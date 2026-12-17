@@ -2939,6 +2939,14 @@ export class Game {
     ctx.save();
     if (left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time);
+      if (this.place === "hub") {
+        ctx.lineJoin = "round";
+        for (const [size, color] of [[30,"#19889444"],[18,"#062b45aa"],[8,"#071d36aa"]]) {
+          ctx.lineWidth = size;
+          ctx.strokeStyle = color;
+          ctx.strokeRect(0,4,width,height);
+        }
+      }
       ctx.beginPath();
       ctx.rect(inset,0,width,height);
       ctx.clip();
