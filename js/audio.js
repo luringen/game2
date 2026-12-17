@@ -501,6 +501,23 @@ export class Sfx {
     this.laser = null;
   }
 
+  chime(notes) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const start = ctx.currentTime;
+    notes.forEach((hz,i) => {
+      const t = start + i*.064;
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.value = hz;
+      const gain = envGain(ctx,t,.24,.14);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(t);
+      osc.stop(t+.25);
+    });
+  }
+
   useBlip() {
     if (!this.ctx) return;
     const ctx = this.ctx;

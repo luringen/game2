@@ -504,6 +504,7 @@ export class Game {
     this.smokes = this.smokes.filter((cloud) => cloud.life > 0);
     for (const fighter of this.fighters) {
       fighter.guard = Math.max(0,(fighter.guard || 0)-dt);
+      fighter.counter = Math.max(0,(fighter.counter || 0)-dt);
       fighter.guardCd = Math.max(0,(fighter.guardCd || 0)-dt);
       if (fighter.smokeCd > 0) fighter.smokeCd -= dt;
       if (fighter.surfUntil) fighter.surf = Math.max(0, fighter.surfUntil - this.matchTime);
@@ -839,6 +840,20 @@ export class Game {
     if (f.isPlayer) sfx.useBlip();
   }
 
+  perfectGuard(msg) {
+    const f = this.fighters.find(p => p.id === msg.id);
+    if (!f) return;
+    f.counter = msg.duration;
+    this.spark(f.x,f.y,"#ffdd61",16);
+    if (!f.isPlayer) return;
+    f.dodgeCharges = Math.min(2,f.dodgeCharges+1);
+    if (f.dodgeCharges === 2) f.dodgeCd = 0;
+    this.callout = "PERFEKT PARAD!";
+    this.calloutT = .85;
+    this.fragPop = 0;
+    sfx.chime([659,988,1319]);
+  }
+
   shoot(f, angle = f.angle) {
     if (f.suppressShot) {
       f.suppressShot = false;
@@ -1137,7 +1152,7 @@ export class Game {
     this.celebrate(attacker, victim, knife);
   }
 
-  celebrate(attacker, victim, knife) {
+  celebrate(attacker, victim, knife, combo = 0) {
     const killer = attacker?.name || "Någon";
     const streakPop = (attacker?.streak || 0) > 0 && attacker.streak % 3 === 0;
     let text = `${killer} fraggade ${victim.name}`;
@@ -1149,7 +1164,12 @@ export class Game {
       text = `${killer} fraggade dig`;
       color = "#a33b32";
     }
-    if (streakPop) {
+    if (attacker?.isPlayer && combo >= 2) {
+      this.callout = combo === 2 ? "DUBBELFRAGG!" : combo === 3 ? "TRIPPELFRAGG!" : combo + " I RAD!";
+      this.calloutT = 1.4;
+      this.fragPop = 0;
+      sfx.chime(combo === 2 ? [440,554,659] : [554,659,831,1109]);
+    } else if (streakPop) {
       this.callout = "MONSTER KILL";
       this.calloutT = 2.4;
       this.fragPop = 0;
@@ -1613,6 +1633,7 @@ export class Game {
       if (dancer) dancer.danceUntil = this.time+2;
     }
     else if (msg.t === "powerup") sfx.powerUp();
+    else if (msg.t === "parry") this.perfectGuard(msg);
     else if (msg.t === "guard") {
       const owner = this.fighters.find(f => f.id === msg.id);
       if (owner) this.activateGuard(owner);
@@ -1666,6 +1687,7 @@ export class Game {
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
+      f.counter = p.counter || 0;
       if (typeof p.frags === "number") f.frags = p.frags;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
@@ -1732,6 +1754,10 @@ export class Game {
     if (msg.packs) this.applyPacks(msg.packs);
     if (msg.match) this.applyServerMatch(msg.match);
     if (this.place !== prevPlace && this.player) {
+      if (this.place === "arena") {
+        const key = this.input.touch ? "Parad" : "F";
+        this.feed.unshift({text:`${key} precis före träff → dash + kontring`, life:6, color:"#006477"});
+      }
       this.bullets = [];
       this.grenades = [];
       this.blasts = [];
@@ -1907,6 +1933,12 @@ export class Game {
     const before = victim.hp;
     const soaked = msg.soaked || 0;
     const dealt = Math.max(0, Math.round(before - msg.hp));
+    if (msg.counter) {
+      const attacker = this.fighters.find(f => f.id === msg.attacker);
+      if (attacker) attacker.counter = 0;
+      this.spark(victim.x,victim.y,"#ffd34d",12);
+      if (attacker?.isPlayer) sfx.chime([988,1480]);
+    }
     if (msg.knife || dealt > 0 || soaked > 0) {
       victim.hitFlash = 1;
       const blocked = soaked > 0 && dealt <= 0;
@@ -1914,10 +1946,10 @@ export class Game {
         x: victim.x + (Math.random() - 0.5) * 12,
         y: victim.y - 20,
         vy: -28,
-        text: blocked ? String(soaked) : msg.knife ? "KNIV" : String(dealt),
+        text: msg.counter ? "KONTRING " + (dealt+soaked) : blocked ? String(soaked) : msg.knife ? "KNIV" : String(dealt),
         life: 0.65,
         max: 0.65,
-        color: blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
+        color: msg.counter ? "#ffdd59" : blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
         size: msg.knife ? 18 : 16,
       });
       if (victim.isPlayer && !blocked) this.vignette = Math.min(1, this.vignette + 0.62);
@@ -1927,6 +1959,7 @@ export class Game {
     if (msg.hp <= 0) {
       this.noteDeath(victim, {
         attackerId: msg.attacker,
+        combo: msg.combo,
         knife: !!msg.knife,
         frags: msg.frags,
         streak: msg.streak,
@@ -1964,7 +1997,7 @@ export class Game {
       if (typeof info.frags === "number") attacker.frags = info.frags;
       if (typeof info.streak === "number") attacker.streak = info.streak;
     }
-    this.celebrate(attacker, victim, !!info.knife);
+    this.celebrate(attacker, victim, !!info.knife, info.combo);
   }
 
   onHealed(msg) {

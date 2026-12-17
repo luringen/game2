@@ -45,6 +45,10 @@ MAP_BUTTONS = {"beach": (640, 324), "riviera": (920, 324)}
 COINS_ON = False
 MATCH_MODE_LEN = 300
 GUN_DAMAGE = 34
+PARRY_WINDOW = .18
+COUNTER_TIME = 2.5
+COUNTER_DAMAGE = 18
+COMBO_TIME = 4
 HEAL = 40
 PACK_WAIT = 8.0
 GUN_REACH = 1920
@@ -514,6 +518,7 @@ def public_player(room, p, ult=False):
         "frags": p["frags"],
         "deaths": p["deaths"],
         "streak": p["streak"],
+        "counter": round(max(0, p.get("counter_until", 0) - time.monotonic()), 2),
         "dodge": 1 if p["dodge"] else 0,
         "knife": 1 if p["knife"] else 0,
         "laser": 1 if p.get("laser") else 0,
@@ -912,6 +917,7 @@ def hist_at(player, when):
 
 
 def kill_player(room, victim, attacker):
+    victim.update(counter_until=0, combo=0, combo_until=0)
     victim["alive"] = False
     if victim.get("bot"):
         victim["respawn_at"] = time.monotonic() + 2.2
@@ -929,6 +935,9 @@ def kill_player(room, victim, attacker):
     if attacker is not None and attacker is not victim:
         attacker["frags"] += 1
         attacker["streak"] += 1
+        now = time.monotonic()
+        attacker["combo"] = attacker["combo"] + 1 if now < attacker.get("combo_until", 0) else 1
+        attacker["combo_until"] = now + COMBO_TIME
         if room.get("mode") == "dm" and attacker["streak"] >= 7 and not attacker.get("surf_used"):
             attacker["surf_used"] = True
             attacker["surf_until"] = time.monotonic() + 10
@@ -944,13 +953,25 @@ def absorb(victim, amount):
 
 
 def hurt_player(room, victim, attacker, amount, knife=False):
-    if time.monotonic() < victim.get("guard_until", 0):
+    now = time.monotonic()
+    if now < victim.get("guard_until", 0):
+        # A burst or shotgun volley can trigger just one reward per guard.
+        if attacker and now < victim.get("parry_until", 0):
+            victim["parry_until"] = 0
+            victim["counter_until"] = now + COUNTER_TIME
+            broadcast(room, {"t": "parry", "id": victim["id"], "duration": COUNTER_TIME})
         return
+    counter = bool(attacker and now < attacker.get("counter_until", 0))
+    if counter:
+        amount += COUNTER_DAMAGE
+        attacker["counter_until"] = 0
     soaked = absorb(victim, amount)
     if victim["hp"] <= 0:
         kill_player(room, victim, attacker)
     broadcast(room, {
         "t": "hurt",
+        "counter": counter,
+        "combo": attacker["combo"] if attacker and victim["hp"] <= 0 else 0,
         "id": victim["id"],
         "hp": victim["hp"],
         "shield": int(victim.get("shield") or 0),
@@ -1598,6 +1619,7 @@ def begin_match(room, mode, now):
     players = list(room["players"].values())
     for i, p in enumerate(players):
         p["guard_ready"] = p["guard_until"] = 0
+        p.update(parry_until=0, counter_until=0, combo=0, combo_until=0)
         p["beach_shots"] = {}
         p["team"] = ("teal" if i % 2 == 0 else "coral") if mode == "ctf" else ""
         spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else SPAWNS
@@ -1643,7 +1665,7 @@ def end_match(room, now):
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
         spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
-        p.update(dodge=False, knife=False, laser=False, streak=0)
+        p.update(dodge=False, knife=False, laser=False, streak=0, counter_until=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
         p["alive"] = True
@@ -1938,6 +1960,7 @@ async def handle_message(session, writer, host, raw):
         now = time.monotonic()
         if room.get("place") == "arena" and player["alive"] and now >= player.get("guard_ready", 0):
             player["guard_until"] = now + .45
+            player["parry_until"] = now + PARRY_WINDOW
             player["guard_ready"] = now + 8
             broadcast(room, {"t": "guard", "id": player["id"]})
     elif kind == "shoot":
