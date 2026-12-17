@@ -34,6 +34,12 @@
     <button id="continue-game" type="button">Fortsätt till lobbyn</button>
     <button id="victory-music" type="button">Tysta</button>
   </div>
+  <dialog id="owner-panel" aria-label="Ägarkonsol">
+    <header><strong>BEACH BRAWL / ÄGARKONSOL</strong><button type="button">Stäng · Esc</button></header>
+    <output aria-live="polite">Låst. Välj din privata nyckelfil för den här anslutningen.</output>
+    <label>Välj ägarnyckel<input type="file" accept=".key" hidden></label>
+    <form hidden><input type="text" aria-label="Kommando" placeholder="Kommando" autocomplete="off" spellcheck="false" maxlength="60"></form>
+  </dialog>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -603,7 +603,7 @@ export class Game {
   }
 
   updatePlayer(f, dt) {
-    if (this.chatOpen) {
+    if (this.chatOpen || this.consoleOpen) {
       f.spaceLock = true;
       f.knifeLock = true;
       f.hookLock = true;
@@ -1591,6 +1591,20 @@ export class Game {
       this.linkLost = true;
       sfx.circusStop();
       this.feed.unshift({ text: "Tappade kontakten med rummet", life: 8, color: "#a33b32" });
+      return;
+    }
+    if (msg.t === "console") return this.consoleReply(msg);
+    if (msg.t === "lobby_reset") {
+      this.closeChat();
+      if (this.victory) sfx.setVictory(false);
+      if (this.player?.laserOn) sfx.laserStop();
+      this.victory = this.result = this.beam = null;
+      this.partyUntil = this.waiting = 0;
+      this.smokes = [];
+      this.beginOnline({...msg, id:this.netId, room:this.roomCode, share:this.shareLink,
+        place:"hub", mode:"dm", phase:"hub"},this.net);
+      this.applyServerMatch(msg.match);
+      this.net.send({t:"lobby_ready"});
       return;
     }
     if (msg.t === "snap") this.onSnap(msg);

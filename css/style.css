@@ -482,3 +482,51 @@ body.victory #game { cursor: default !important; }
   font-size: 15px;
   border-color: #b19dce;
 }
+
+#owner-panel {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: 30dvh;
+  max-height: none;
+  margin: 0;
+  padding: 14px max(20px, 4vw);
+  border: none;
+  border-bottom: 3px solid #53e3c3;
+  color: #e6fff8;
+  background: linear-gradient(110deg, #0d1d32fa, #192541ee);
+  box-shadow: 0 8px 36px #071a3566;
+  font: 15px/1.5 Consolas, monospace;
+  user-select: text;
+}
+#owner-panel[open] { animation: console-in .17s ease-out; }
+@keyframes console-in { from { transform: translateY(-100%); } }
+#owner-panel::backdrop { background: #04142922; }
+#owner-panel [hidden] { display: none; }
+#owner-panel header { display: flex; justify-content: space-between; align-items: center; color: #67edd1; }
+#owner-panel button, #owner-panel label {
+  display: inline-block;
+  background: #203851;
+  border: 1px solid #598496;
+  color: white;
+  width: auto;
+  margin: 0;
+  padding: 6px 12px;
+  font: inherit;
+  box-shadow: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#owner-panel output { display: block; margin: 10px 0; }
+#owner-panel input[type=text] {
+  border: 1px solid #53e3c3;
+  border-radius: 7px;
+  font: inherit;
+  padding: 8px 12px;
+  color: #ffe193;
+  background: #091932;
+}
+@media (prefers-reduced-motion: reduce) {
+  #owner-panel[open] { animation: none; }
+}

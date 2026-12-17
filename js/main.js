@@ -1,3 +1,4 @@
+import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
@@ -40,6 +41,8 @@ victoryMusic.addEventListener("click", () => {
   victoryMusic.textContent = sfx.musicMuted ? "Slå på" : "Tysta";
 });
 installTouch(input, game, openChat);
+installConsole(game, input, closeChat);
+game.closeChat = closeChat;
 
 function pointerPos(event) {
   const rect = canvas.getBoundingClientRect();
@@ -48,7 +51,7 @@ function pointerPos(event) {
 }
 
 window.addEventListener("pointermove", (event) => {
-  if (game.victory || input.touch || event.pointerType === "touch") return;
+  if (game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (!musicDrag) return;
   const amount = volumeFromPointer(event);
@@ -78,7 +81,7 @@ function volumeFromPointer(event) {
 }
 
 window.addEventListener("pointerdown", (event) => {
-  if (game.victory || input.touch || event.pointerType === "touch") return;
+  if (game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (event.button === 2) {
     event.preventDefault();
@@ -102,7 +105,7 @@ window.addEventListener("pointerdown", (event) => {
   sfx.unlock();
 });
 window.addEventListener("pointerup", (event) => {
-  if (game.victory || input.touch || event.pointerType === "touch") return;
+  if (game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   musicDrag = false;
   if (event.button === 0) input.mouse.down = false;
   if (event.button === 2) input.mouse.right = false;
