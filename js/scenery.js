@@ -190,3 +190,23 @@ export function motes(c,w,h,t) {
   }
   c.restore();
 }
+
+// World-anchored ripples remain visible beyond the playable shore.
+export function drawOffshore(ctx, x, y, w, h, time) {
+  ctx.fillStyle = "#104961";
+  ctx.fillRect(x-1,y-1,w+2,h+2);
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  for (let row = Math.floor(y/32)-1; row <= Math.ceil((y+h)/32); row++) {
+    for (let col = Math.floor(x/100)-1; col <= Math.ceil((x+w)/100); col++) {
+      const seed = row*131 + col;
+      const a = col*100 + noise(seed)*70 + wave(time+seed)*4;
+      const b = row*32 + noise(seed+57)*22 + wave(time*1.3+row)*2;
+      ctx.strokeStyle = noise(seed+5) > .5 ? "#65daca35" : "#072e4755";
+      ctx.beginPath();
+      ctx.moveTo(a,b);
+      ctx.quadraticCurveTo(a+11,b+4,a+24+noise(seed+12)*20,b);
+      ctx.stroke();
+    }
+  }
+}

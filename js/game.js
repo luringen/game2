@@ -1,4 +1,4 @@
-import { sunset } from "./scenery.js";
+import { sunset, drawOffshore } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_START, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
@@ -274,9 +274,6 @@ export class Game {
     this.matchTime = 0;
     this.phaseName = "play";
     this.podiumRows = [];
-    this.camX = WORLD_W / 2;
-    this.camY = WORLD_H / 2;
-    this.camSnap = true;
     this.online = false;
     this.net = null;
     this.netId = "";
@@ -302,7 +299,6 @@ export class Game {
   }
 
   view() {
-    const b = this.bounds || boundsFor(this.place, this.mode);
     const spanW = this.place === "hub" ? HUB_W : this.mode === "ctf" ? WORLD_W : INNER_R - INNER_X;
     const spanH = this.place === "hub" ? HUB_H : WORLD_H;
     const originX = this.place === "hub" || this.mode === "ctf" ? 0 : INNER_X;
@@ -310,13 +306,10 @@ export class Game {
       const scale = Math.min(this.cssW / spanW, this.cssH / spanH);
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
     }
-    let scale = this.cssH / CAMERA_HEIGHT;
-    if (this.cssW / scale > spanW) scale = this.cssW / spanW;
-    const halfW = this.cssW / scale / 2;
-    const halfH = this.cssH / scale / 2;
-    const camX = halfW * 2 >= spanW ? originX + spanW / 2 : clamp(this.camX, originX + halfW, originX + spanW - halfW);
-    const camY = halfH * 2 >= spanH ? spanH / 2 : clamp(this.camY, halfH, spanH - halfH);
-    return { scale, camX, camY, spanW, spanH };
+    // Aim and rendering share the same centre, even during a dash or respawn.
+    const scale = Math.max(this.cssH / CAMERA_HEIGHT, this.cssW / spanW);
+    return { scale, camX: this.player?.x ?? originX + spanW/2,
+      camY: this.player?.y ?? spanH/2 };
   }
 
   screenToWorld(cssX, cssY) {
@@ -385,9 +378,6 @@ export class Game {
       }));
     });
     this.player = this.fighters[0];
-    this.camX = this.player.x;
-    this.camY = this.player.y;
-    this.camSnap = true;
     this.beginRound();
   }
 
@@ -451,12 +441,6 @@ export class Game {
     this.healFlash = Math.max(0, this.healFlash - dt);
     this.fragPop = Math.max(0, this.fragPop - dt);
     this.calloutT = Math.max(0, this.calloutT - dt);
-    if (this.player) {
-      const follow = this.camSnap ? 1 : Math.min(1, dt * 7);
-      this.camX += (this.player.x - this.camX) * follow;
-      this.camY += (this.player.y - this.camY) * follow;
-      this.camSnap = false;
-    }
 
     for (const item of this.items) {
       if (item.wait <= 0) continue;
@@ -1370,7 +1354,6 @@ export class Game {
     f.angle = Math.atan2(WORLD_H / 2 - f.y, WORLD_W / 2 - f.x);
     f.down = false;
     f.announced = false;
-    if (f.isPlayer) this.camSnap = true;
     if (this.online && f.isPlayer && this.net) {
       this.spawnWait = 1.05;
       this.net.send({ t: "spawn", x: Math.round(f.x), y: Math.round(f.y) });
@@ -1458,7 +1441,6 @@ export class Game {
       this.blocks = shotBlocks(nextMode);
       this.room = buildRoomCanvas(nextMode);
     }
-    this.camSnap = true;
   }
 
   leaveNet() {
@@ -1503,11 +1485,6 @@ export class Game {
     this.applyPacks(msg.packs);
     this.fighters = (msg.players || []).map((p) => this.fighterFromNet(p, p.id === msg.id));
     this.player = this.fighters.find((f) => f.id === msg.id) || null;
-    if (this.player) {
-      this.camX = this.player.x;
-      this.camY = this.player.y;
-    }
-    this.camSnap = true;
     const shown = (this.shareLink || this.roomCode).replace(/^https?:\/\//, "");
     this.feed.unshift({ text: "Välkommen till Beach Brawl", life: 6, color: "#2f6b45" });
     const place = msg.place === "arena" ? "arena" : "hub";
@@ -1738,9 +1715,6 @@ export class Game {
         this.player.guard = this.player.guardCd = 0;
         this.player.slots = [{ kind: "pistol" }];
         this.player.slot = 0;
-        this.camX = me.x;
-        this.camY = me.y;
-        this.camSnap = true;
       }
     }
   }
@@ -1996,7 +1970,6 @@ export class Game {
     this.player.shield = 0;
     this.player.down = false;
     this.player.announced = false;
-    this.camSnap = true;
   }
 
   beginRound() {
@@ -2650,7 +2623,6 @@ export class Game {
       f.slot = 0;
       f.grapple = null;
     });
-    if (this.player) this.camSnap = true;
   }
 
   updateClowns(dt) {
@@ -2777,7 +2749,6 @@ export class Game {
     this.player.ultUntil = 0;
     this.player.down = false;
     this.player.respawn = 0;
-    this.camSnap = true;
     for (const f of this.fighters) {
       if (f.isPlayer) continue;
       f.frags = 0;
@@ -2897,8 +2868,19 @@ export class Game {
     ctx.translate(this.cssW / 2, this.cssH / 2);
     ctx.scale(view.scale, view.scale);
     ctx.translate(-view.camX, -view.camY);
-    ctx.fillStyle = "rgba(60,40,20,0.16)";
-    ctx.fillRect(10, 12, WORLD_W, WORLD_H);
+    const inset = this.place === "arena" && this.mode !== "ctf" ? INNER_X : 0;
+    const width = this.room.width - inset*2;
+    const height = this.room.height;
+    const halfW = this.cssW / (2*view.scale);
+    const halfH = this.cssH / (2*view.scale);
+    const left = view.camX-halfW, top = view.camY-halfH;
+    ctx.save();
+    if (left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+      drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time);
+      ctx.beginPath();
+      ctx.rect(inset,0,width,height);
+      ctx.clip();
+    }
     ctx.drawImage(this.room, 0, 0);
     if (this.place !== "hub") drawRoomLife(ctx, this.time, this.phase === "play" && this.phaseName === "alarm");
     drawBeachLife(ctx, {
@@ -2914,9 +2896,12 @@ export class Game {
       prompt: this.input.touch ? "" : this.prompt,
     });
 
-    for (const pack of this.packs) drawPack(ctx, pack, this.time);
+    if (this.place !== "hub") {
+      for (const pack of this.packs) drawPack(ctx, pack, this.time);
+    }
     for (const coin of this.coins) drawCoin(ctx, coin, this.time);
     for (const item of this.items) drawPickup(ctx, item, this.time);
+    ctx.restore();
     this.drawRopes(ctx);
     for (const p of this.particles) drawParticle(ctx, p);
     const actors = this.fighters.filter((f) => f.respawn <= 0).sort((a, b) => a.y - b.y);
