@@ -24,6 +24,10 @@ export class Sfx {
     this.musicVolume = 0.4;
     this.tracks = ["sfx/brawl.mp3", "sfx/ektor.mp3"];
     this.trackIndex = 0;
+    this.victory = this.makeClip("sfx/winner.mp3");
+    this.victory.addEventListener("ended", () => {
+      if (this.celebrating) this.startMusic();
+    });
     this.music = new Audio(this.tracks[0]);
     this.music.loop = false;
     this.music.preload = "auto";
@@ -39,13 +43,35 @@ export class Sfx {
   setMusicVolume(amount) {
     this.musicVolume = Math.max(0, Math.min(1, amount));
     if (this.music) this.music.volume = this.musicVolume;
+    this.victory.volume = this.musicVolume;
     if (this.circusBus) this.circusBus.gain.value = this.musicMuted ? 0 : this.musicVolume;
   }
 
   startMusic() {
     if (this.circus || this.musicMuted || !this.music) return;
-    const pending = this.music.play();
+    const track = this.celebrating && !this.victory.ended ? this.victory : this.music;
+    const pending = track.play();
     if (pending && pending.catch) pending.catch(() => {});
+  }
+
+  // Prime this separate audio element during the player's join gesture.
+  prepareVictory() {
+    const clip = this.victory;
+    clip.volume = 0;
+    clip.play().then(() => {
+      if (this.celebrating) return;
+      clip.pause();
+      clip.currentTime = 0;
+    }).catch(() => {});
+  }
+
+  setVictory(active) {
+    this.celebrating = active;
+    this.music.pause();
+    this.victory.pause();
+    this.victory.currentTime = 0;
+    this.victory.volume = this.musicVolume;
+    this.startMusic();
   }
 
   toggleMusic() {
@@ -53,6 +79,7 @@ export class Sfx {
     this.setMusicVolume(this.musicVolume);
     if (this.musicMuted) {
       this.music.pause();
+      this.victory.pause();
       return;
     }
     this.startMusic();

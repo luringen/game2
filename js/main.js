@@ -29,6 +29,16 @@ const input = {
 const game = new Game(canvas, input);
 game.resize();
 let connecting = false;
+const victoryActions = document.getElementById("victory-actions");
+const victoryMusic = document.getElementById("victory-music");
+document.getElementById("continue-game").addEventListener("click", () => {
+  game.continueToHub();
+  canvas.focus();
+});
+victoryMusic.addEventListener("click", () => {
+  sfx.toggleMusic();
+  victoryMusic.textContent = sfx.musicMuted ? "Slå på" : "Tysta";
+});
 installTouch(input, game, openChat);
 
 function pointerPos(event) {
@@ -38,7 +48,7 @@ function pointerPos(event) {
 }
 
 window.addEventListener("pointermove", (event) => {
-  if (input.touch || event.pointerType === "touch") return;
+  if (game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (!musicDrag) return;
   const amount = volumeFromPointer(event);
@@ -68,7 +78,7 @@ function volumeFromPointer(event) {
 }
 
 window.addEventListener("pointerdown", (event) => {
-  if (input.touch || event.pointerType === "touch") return;
+  if (game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (event.button === 2) {
     event.preventDefault();
@@ -92,7 +102,7 @@ window.addEventListener("pointerdown", (event) => {
   sfx.unlock();
 });
 window.addEventListener("pointerup", (event) => {
-  if (input.touch || event.pointerType === "touch") return;
+  if (game.victory || input.touch || event.pointerType === "touch") return;
   musicDrag = false;
   if (event.button === 0) input.mouse.down = false;
   if (event.button === 2) input.mouse.right = false;
@@ -132,6 +142,13 @@ function closeChat() {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (game.victory) {
+    if (event.code === "Enter" && !event.repeat && event.target !== victoryMusic) {
+      event.preventDefault();
+      game.continueToHub();
+    }
+    return;
+  }
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
   if (event.code === "Enter" && game.phase === "play") {
@@ -192,6 +209,7 @@ function enterMatch() {
 async function goOnline() {
   if (connecting) return;
   sfx.unlock();
+  sfx.prepareVictory();
   game.calm = !!(calmInput && calmInput.checked);
   setBusy(true);
   setStatus("Ansluter...");
@@ -230,6 +248,15 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
+  if (victoryActions.hidden === !!game.victory) {
+    victoryActions.hidden = !game.victory;
+    document.body.classList.toggle("victory",!!game.victory);
+    victoryMusic.textContent = sfx.musicMuted ? "Slå på" : "Tysta";
+    if (game.victory) {
+      closeChat();
+      musicDrag = false;
+    }
+  }
   game.update(dt);
   input.touch?.taps.clear();
   game.draw();

@@ -1,0 +1,136 @@
+import { drawCharacter, LOOKS } from "./draw.js";
+import { glow, wash } from "./scenery.js";
+
+const tau = Math.PI*2;
+const prizes = ["#ffcf49","#b7e5ff","#ff9560"];
+const paper = [...prizes,"#47efcc","#ff618d","#fff7d9"];
+
+function confetti(c,w,h,t,count) {
+  c.save();
+  for (let i=0;i<count;i++) {
+    const x = ((i*.618034)%1)*w + Math.sin(t*2+i)*28;
+    const y = (i*197+t*(73+i%8*11))%(h+40)-20;
+    c.save();
+    c.translate(x,y);
+    c.rotate(t*2+i);
+    c.fillStyle = paper[i%paper.length];
+    c.fillRect(-3,-5,6*Math.cos(t*4+i),10);
+    c.restore();
+  }
+  c.restore();
+}
+
+function box(c,x,y,w,h,r,fill) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.roundRect(x,y,w,h,r);
+  c.fill();
+}
+
+function text(c,value,x,y,size,color,max,display=false) {
+  c.fillStyle = color;
+  c.font = display ? size+"px 'Lilita One', Fredoka, sans-serif" : "700 "+size+"px Fredoka, sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(value,x,y,max);
+}
+
+function crown(c,x,y) {
+  c.save();
+  c.translate(x,y);
+  c.fillStyle = "#ffda53";
+  c.strokeStyle = "#662e41";
+  c.lineWidth = 3;
+  c.beginPath();
+  for (const [a,b] of [[-21,8],[-26,-13],[-12,-5],[0,-23],[12,-5],[26,-13],[21,8]]) c.lineTo(a,b);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  box(c,-4,-7,8,10,4,"#f75668");
+  c.restore();
+}
+
+export function drawVictory(c,w,h,result,id,elapsed,calm) {
+  const t = calm ? 0 : elapsed;
+  const portrait = h > w;
+  const W = portrait ? 630 : 960, H = portrait ? 790 : 550;
+  const scale = Math.max(.01,Math.min(w/W, (h-72)/H));
+  const mid = W/2, step = portrait ? 198 : 286;
+  const floor = H-74;
+  c.save();
+  c.fillStyle = wash(c,0,h,"#151333","#3e2365","#994076","#253667");
+  c.fillRect(0,0,w,h);
+  glow(c,w/2,h*.45,Math.max(w,h)*.6,"#ff995b83");
+  c.save();
+  c.translate(w/2,h*.52);
+  c.rotate(t*.08);
+  const reach = Math.hypot(w,h);
+  c.fillStyle = "#ffd68710";
+  for (let i=0;i<18;i++) {
+    c.rotate(tau/18);
+    c.beginPath();
+    c.moveTo(0,0);
+    c.lineTo(reach,0);
+    c.lineTo(reach,reach*.16);
+    c.fill();
+  }
+  c.restore();
+  if (!calm) confetti(c,w,h,t,Math.min(170,Math.ceil(w/7)));
+  c.translate((w-W*scale)/2,Math.max(0,(h-72-H*scale)/2));
+  c.scale(scale,scale);
+  const titleY = portrait ? 114 : 86;
+  text(c,"★   W I N N E R   ★",mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
+  text(c,result.title,mid,titleY+5,portrait?68:64,"#9d434a",W-62,true);
+  text(c,result.title,mid,titleY,portrait?68:64,"#fff8df",W-62,true);
+  for (const rank of [1,2,0]) {
+    const row = result.rows[rank];
+    if (!row) continue;
+    const x = mid+[0,-step,step][rank], wide = step-10;
+    const height = (portrait ? 260 : 175)-[0,44,66][rank];
+    const y = floor-height;
+    const color = prizes[rank];
+    const me = row.id === id;
+    const beat = t*5.7+rank*2;
+    const hop = Math.abs(Math.sin(beat))*(rank===0?16:9);
+    glow(c,x,y-50,step*.65,color+"60");
+    box(c,x-wide/2,y+5,wide,height,16,"#170f32");
+    box(c,x-wide/2,y,wide,height,16,wash(c,y,floor,rank===0?"#743856":"#393559","#181831"));
+    box(c,x-wide/2,y,wide,10,5,color);
+    const size = portrait?32:25;
+    text(c,String(rank+1),x,y+height*.24,portrait?54:34,color,wide-10,true);
+    text(c,row.name+(me?" (du)":""),x,y+height*.48,size,"#fff5dc",wide-16);
+    text(c,row.frags+" fraggar",x,y+height*.69,size,color,wide-14);
+    text(c,row.deaths+" dödsfall  ·  "+row.clowns+" clowner",x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
+    c.save();
+    c.translate(x,y-(portrait?78:60)-hop);
+    const zoom = portrait?2.45:1.9;
+    c.scale(zoom,zoom);
+    drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
+      look:LOOKS[row.look] || LOOKS.ember,emote:true,isPlayer:me},t+rank);
+    c.restore();
+    if (rank===0) crown(c,x,y-(portrait?156:122)-hop);
+  }
+  const last = result.rows[3];
+  if (last) {
+    box(c,mid-step*1.5+5,floor+16,step*3-10,46,16,"#1b1638dc");
+    c.save();
+    c.translate(mid-step*1.5+38,floor+39);
+    c.scale(.66,.66);
+    drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[last.look] || LOOKS.ember,
+      emote:true,isPlayer:last.id===id},t);
+    c.restore();
+    text(c,"4.  "+last.name+(last.id===id?" (du)":"")+"    ·    "+last.frags+" fraggar    ·    "+last.deaths+" dödsfall    ·    "+last.clowns+" clowner",
+      mid+21,floor+40,22,"#fff1c9",step*3-88);
+  }
+  c.restore();
+}
+
+export function lobbyParty(c,time,calm) {
+  c.save();
+  for (let i=0;i<8;i++) {
+    const a = i*tau/8+(calm?0:time*.43);
+    glow(c,780+Math.cos(a)*280,460+Math.sin(a)*165,165,paper[i%6]+"53");
+  }
+  if (!calm) confetti(c,1560,1000,time,310);
+  c.restore();
+}

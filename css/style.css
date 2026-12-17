@@ -453,3 +453,32 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
   pointer-events: auto;
   overflow-y: auto;
 }
+
+body.victory #touch, body.victory #mobile-log { display: none !important; }
+body.victory #game { cursor: default !important; }
+#victory-actions:not([hidden]) {
+  position: fixed;
+  inset: auto 0 max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  z-index: 5;
+}
+#victory-actions button {
+  width: auto;
+  margin: 0;
+  padding: 10px 18px;
+  font-size: clamp(15px, 2vw, 21px);
+  background: linear-gradient(#ffe797,#ffb537);
+  color: #281c40;
+  text-shadow: none;
+  box-shadow: 0 4px #402044;
+  touch-action: manipulation;
+}
+#victory-actions #victory-music {
+  background: #261b44;
+  color: #fff3da;
+  font-size: 15px;
+  border-color: #b19dce;
+}

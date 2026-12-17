@@ -1,3 +1,4 @@
+import { drawVictory, lobbyParty } from "./celebration.js";
 import { sunset, drawOffshore } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_START, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
@@ -265,6 +266,8 @@ export class Game {
     this.flags = [];
     this.prompt = "";
     this.result = null;
+    this.victory = null;
+    this.partyUntil = 0;
     this.calm = false;
     this.beam = null;
     this.hunt = -1;
@@ -435,7 +438,7 @@ export class Game {
 
   update(dt) {
     this.time += dt;
-    if (this.phase !== "play") return;
+    if (this.phase !== "play" || this.victory) return;
     this.playTime += dt;
     this.vignette = Math.max(0, this.vignette - dt * 1.4);
     this.healFlash = Math.max(0, this.healFlash - dt);
@@ -610,6 +613,10 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || touch?.taps.has(code);
+    if (this.place === "hub" && pressed("KeyR") && !f.danceLock) {
+      this.net?.send({t:"dance"});
+    }
+    f.danceLock = keys.has("KeyR");
     const hook = mouse.right || touch?.taps.has("hook");
     const firing = mouse.down || touch?.firing;
     let mx = touch?.x || 0;
@@ -1587,6 +1594,10 @@ export class Game {
       return;
     }
     if (msg.t === "snap") this.onSnap(msg);
+    else if (msg.t === "dance") {
+      const dancer = this.fighters.find(f => f.id === msg.id);
+      if (dancer) dancer.danceUntil = this.time+2;
+    }
     else if (msg.t === "powerup") sfx.powerUp();
     else if (msg.t === "guard") {
       const owner = this.fighters.find(f => f.id === msg.id);
@@ -1706,6 +1717,29 @@ export class Game {
     if (msg.packs) this.applyPacks(msg.packs);
     if (msg.match) this.applyServerMatch(msg.match);
     if (this.place !== prevPlace && this.player) {
+      this.bullets = [];
+      this.grenades = [];
+      this.blasts = [];
+      this.echoes = [];
+      this.smokes = [];
+      this.hooks = [];
+      this.particles = [];
+      this.floaters = [];
+      this.beam = null;
+      this.player.grapple = null;
+      this.player.respawn = this.player.dodgeT = this.player.knifeT = 0;
+      this.player.smokeCd = this.player.grappleCd = 0;
+      this.player.dodgeCharges = 2;
+      if (this.player.laserOn) sfx.laserStop();
+      this.player.laserOn = false;
+      if (this.place === "hub" && this.result?.rows?.length) {
+        this.input.clear();
+        this.victory = {result:this.result, started:this.time};
+        this.feed = [];
+        this.fragPop = this.calloutT = this.vignette = 0;
+        sfx.circusStop();
+        sfx.setVictory(true);
+      }
       const me = (msg.players || []).find((p) => p.id === this.netId);
       if (me) {
         this.player.x = me.x;
@@ -2687,6 +2721,7 @@ export class Game {
     this.mode = mode;
     this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
     this.result = msg.result || null;
+    this.waiting = msg.waiting || 0;
     if (msg.ctf) this.ctf = msg.ctf;
     const tones = ["#ef5b4c", "#3d8bfd", "#3cbf8e", "#f2c14e"];
     const previous = new Map(this.clowns.map((c) => [c.id, c]));
@@ -2823,6 +2858,15 @@ export class Game {
     ctx.restore();
   }
 
+  continueToHub() {
+    if (!this.victory) return;
+    this.victory = null;
+    this.partyUntil = this.time + 25;
+    this.input.clear();
+    sfx.setVictory(false);
+    this.net?.send({t:"continue"});
+  }
+
   drawTitle(ctx) {
     sunset(ctx, this.cssW, this.cssH, this.calm ? 0 : this.time);
   }
@@ -2856,6 +2900,10 @@ export class Game {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.cssW, this.cssH);
+    if (this.victory) {
+      drawVictory(ctx,this.cssW,this.cssH,this.victory.result,this.netId,this.time-this.victory.started,this.calm);
+      return;
+    }
     if (this.phase === "title") {
       this.drawTitle(ctx);
       return;
@@ -2893,6 +2941,9 @@ export class Game {
       flags: this.flags,
       beams: this.laserBeams(),
       result: this.result,
+      waiting: this.waiting,
+      tvWidth: Math.min(460,halfW*1.45),
+      touch: !!this.input.touch,
       prompt: this.input.touch ? "" : this.prompt,
     });
 
@@ -2902,12 +2953,16 @@ export class Game {
     for (const coin of this.coins) drawCoin(ctx, coin, this.time);
     for (const item of this.items) drawPickup(ctx, item, this.time);
     ctx.restore();
+    if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     for (const p of this.particles) drawParticle(ctx, p);
     const actors = this.fighters.filter((f) => f.respawn <= 0).sort((a, b) => a.y - b.y);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     for (const blast of this.blasts) this.drawBlast(ctx, blast);
-    for (const f of actors) drawCharacter(ctx, f, this.time);
+    for (const f of actors) {
+      f.emote = this.place === "hub" && f.danceUntil > this.time;
+      drawCharacter(ctx, f, this.time);
+    }
     for (const c of this.clowns) drawClown(ctx, c, this.time);
     if (this.place !== "hub") drawHangings(ctx, this.time, this.phaseName === "alarm");
 
@@ -2973,6 +3028,7 @@ export class Game {
     const {mouse,touch} = this.input;
     const hud = {
       touch: !!touch,
+      lounge: this.place === "hub",
       player: this.player,
       showCoins: COINS_ON,
       smokeCd: this.player.smokeCd || 0,

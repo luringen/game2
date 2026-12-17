@@ -39,6 +39,7 @@ export function installTouch(input, game, openChat) {
   const vitals = find(".vitals");
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
+  const dance = find(".smoke");
   const dash = find(".dash");
   const charges = find(".charges");
   const dashHelp = find("#dash-help");
@@ -159,10 +160,11 @@ export function installTouch(input, game, openChat) {
     dashHelp.hidden = !hub || game.playTime > 12 || !!hud.prompt || count < 2;
     dash.classList.toggle("cooling",count === 0);
     label(charges,count ? "●".repeat(count)+"○".repeat(2-count) : Math.ceil(f.dodgeCd || 0)+" s");
-    const timers = [f.guardCd, f.smokeCd, 0, f.grappleCd];
-    const names = ["Parad","Rök","Kniv","Krok"];
+    dance.dataset.action = hub ? "KeyR" : "KeyG";
+    const timers = [f.guardCd, hub ? 0 : f.smokeCd, 0, f.grappleCd];
+    const names = ["Parad",hub ? "Dansa" : "Rök","Kniv","Krok"];
     buttons.forEach((button,i) => {
-      const hide = hub && (i===0 || i===1);
+      const hide = hub && (i===0 || (i===1 && !!hud.prompt));
       if (button.hidden !== hide) button.hidden = hide;
       const cooling = timers[i] > 0;
       button.classList.toggle("cooling",cooling);

@@ -582,6 +582,7 @@ def match_blob(room):
         "mode": room.get("mode") or "",
         "flags": public_flags(room, now) if room.get("mode") == "ctf" else [],
         "result": room.get("result"),
+        "waiting": len(room["pending"]),
         "ctf": room.get("ctf_score") or {"teal": 0, "coral": 0},
     }
 
@@ -675,7 +676,7 @@ def fresh_room():
         "flags": fresh_flags(),
         "ctf_score": {"teal": 0, "coral": 0},
         "result": None,
-        "result_until": 0.0,
+        "pending": set(),
         "starting": False,
     }
 
@@ -766,6 +767,7 @@ def new_player(room, pid, name, spot, team=""):
 
 
 def forget_player(room, pid):
+    room["pending"].discard(pid)
     room["scores"].pop(pid, None)
     for other in room["players"].values():
         if other.get("target") and other["target"]["id"] == pid:
@@ -1597,36 +1599,32 @@ def begin_match(room, mode, now):
 def end_match(room, now):
     if room.get("phase") == "result":
         return
-    mode = room.get("mode")
-    if mode == "ctf":
-        teal = room["ctf_score"]["teal"]
-        coral = room["ctf_score"]["coral"]
-        if teal > coral:
-            title = "TURKOS VINNER"
-        elif coral > teal:
-            title = "KORALL VINNER"
-        else:
-            title = "OAVGJORT"
-        lines = [f"Turkos {teal}", f"Korall {coral}"]
-    else:
-        ranked = sorted(room["players"].values(), key=lambda p: (-p["frags"], p["deaths"]))
-        title = ranked[0]["name"] if ranked else "INGEN VINNARE"
-        lines = [f"{p['name']}  {p['frags']}" for p in ranked[:3]]
-        if room.get("scores"):
-            top = max(room["scores"].items(), key=lambda kv: kv[1])
-            if top[1] and top[0] in room["players"]:
-                lines.append(f"Clowner: {room['players'][top[0]]['name']} {top[1]}")
-    room["result"] = {"title": title, "lines": lines}
+    # Freeze all four scores and costumes before removing the bots.
+    standings = sorted(room["players"].values(), key=lambda p: (-p["frags"], p["deaths"]))
+    title = standings[0]["name"] if standings else ""
+    if room.get("mode") == "ctf":
+        teal, coral = room["ctf_score"]["teal"], room["ctf_score"]["coral"]
+        title = "OAVGJORT" if teal == coral else ("TURKOS" if teal > coral else "KORALL")
+    room["result"] = {
+        "title": title,
+        "rows": [dict(id=p["id"], name=p["name"], look=p["look"], frags=p["frags"],
+                      deaths=p["deaths"], clowns=room["scores"].get(p["id"], 0))
+                 for p in standings],
+    }
     for pid, p in list(room["players"].items()):
         if p.get("bot"):
             remove_bot(room, pid)
     room["phase"] = "result"
     room["place"] = "hub"
-    room["result_until"] = now + 8
+    room["pending"] = set(room["players"])
+    room["ult"] = ""
+    room["ult_until"] = 0
     room["clowns"] = []
     room["items"] = []
     for i, p in enumerate(room["players"].values()):
-        spot = HUB_SPAWNS[i % len(HUB_SPAWNS)]
+        # Return facing the scoreboard, outside the TV collision box.
+        spot = ((750, 300), (810, 300), (750, 358), (810, 358))[i]
+        p.update(dodge=False, knife=False, laser=False, streak=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
         p["alive"] = True
@@ -1639,9 +1637,8 @@ def end_match(room, now):
 
 def update_match(room, dt, now):
     if room.get("place") != "arena":
-        if room.get("phase") == "result" and now >= room.get("result_until", 0):
+        if room.get("phase") == "result" and not room["pending"]:
             room["phase"] = "hub"
-            room["result"] = None
             room["mode"] = ""
         if now >= room.get("next_snap", 0):
             room["next_snap"] = now + 0.2
@@ -1849,7 +1846,17 @@ async def handle_message(session, writer, host, raw):
     if not player:
         return
     room = rooms[code]
-    if kind == "state":
+    if kind == "continue":
+        room["pending"].discard(player["id"])
+        return
+    if player["id"] in room["pending"]:
+        return
+    if kind == "dance" and room["place"] == "hub":
+        now = time.monotonic()
+        if now >= player.get("dance_ready", 0):
+            player["dance_ready"] = now + 2
+            broadcast(room, {"t":"dance", "id":player["id"]})
+    elif kind == "state":
         await on_state(room, player, msg)
     elif kind == "guard":
         now = time.monotonic()

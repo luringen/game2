@@ -2184,7 +2184,8 @@ export function drawCharacter(ctx, f, time) {
   }
   const look = f.look;
   const flash = f.hitFlash || 0;
-  const bob = f.moving ? Math.cos(time * 20) * 1.35 : Math.sin(time * 2.4) * 0.65;
+  const dance = f.emote ? Math.sin(time*8) : 0;
+  const bob = f.emote ? -Math.abs(dance)*3 : f.moving ? Math.cos(time * 20) * 1.35 : Math.sin(time * 2.4) * 0.65;
   const step = f.moving ? Math.sin(time * 10) : 0;
 
   ctx.save();
@@ -2206,7 +2207,7 @@ export function drawCharacter(ctx, f, time) {
   ctx.save();
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   ctx.translate(f.x, f.y + bob);
-  ctx.rotate(f.angle);
+  ctx.rotate(f.angle + dance*.17);
   ctx.scale(1.22 * ((f.dodgeT || 0) > 0 ? 1.16 : 1), 1.22 * ((f.dodgeT || 0) > 0 ? 0.86 : 1));
 
   // Striped rescue float strapped across the back.
@@ -2225,8 +2226,10 @@ export function drawCharacter(ctx, f, time) {
   limb(ctx, -2, -7, -6 + footA, -12, tint(look.cloth, flash), 5);
   limb(ctx, -2, 7, -6 - footA, 12, tint(look.cloth, flash), 5);
 
-  limb(ctx, 0, -8, 12, -18, tint(look.cloth, flash), 5);
-  blob(ctx, 14, -18, 4.6, 4.6, 0, tint(look.skin, flash), 2);
+  if (!f.emote) {
+    limb(ctx, 0, -8, 12, -18, tint(look.cloth, flash), 5);
+    blob(ctx, 14, -18, 4.6, 4.6, 0, tint(look.skin, flash), 2);
+  }
 
   blob(ctx, 0, 0, 16, 13.5, 0, tint(look.body, flash), 3);
   blob(ctx, 3, 0, 8, 7.2, 0, tint(look.shade, flash), 2);
@@ -2257,35 +2260,44 @@ export function drawCharacter(ctx, f, time) {
   const sway = f.moving ? Math.sin(time*10-.55) : Math.sin(time*2.4)*.36;
   drawBeachHead(ctx, look, flash, sway, f.recoil || 0);
 
-  limb(ctx, 4, 7, 14, 11, tint(look.cloth, flash), 5);
-  blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
-  if ((f.knifeT || 0) > 0) {
-    const swing = 1 - f.knifeT / 0.34;
-    drawSlash(ctx, 34, 6, swing);
-    drawKnife(ctx, 16, 12, swing);
+  if (f.emote) {
+    for (const side of [-1,1]) {
+      const x = -10+side*dance*8;
+      const y = side*(25+Math.cos(time*8)*3);
+      limb(ctx,0,side*15,x,y,tint(look.cloth,flash),5);
+      blob(ctx,x,y,4.7,4.7,0,tint(look.skin,flash),2);
+    }
   } else {
-    const kind = heldKind(f);
-    const kick = f.recoil || 0;
-    if (beachColors[kind]) {
-      beachGun(ctx,kind,27-kick,10);
-      if (kick>3) drawMuzzle(ctx,46-kick,10);
-    } else if (kind === "sniper") {
-      drawRifle(ctx, 16 - kick, 11, look, flash);
-      if (kick > 3.2) drawMuzzle(ctx, 62 - kick, 11);
-    } else if (kind === "grenade") {
-      drawLauncher(ctx, 16 - kick, 11, look, flash);
-    } else if (kind === "fire") {
-      drawHeldFlame(ctx, 18 - kick * 0.4, 8);
-    } else if (kind === "board") {
-      drawHeldBoard(ctx, 16 - kick * 0.3, 10);
-    } else if (kind === "laser") {
-      drawHeldLaser(ctx, 16 - kick, 11);
-    } else if (kind === "ak") {
-      drawHeldAk(ctx, 14 - kick, 11, flash);
-      if (kick > 2) drawMuzzle(ctx, 48 - kick, 11);
+    limb(ctx, 4, 7, 14, 11, tint(look.cloth, flash), 5);
+    blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
+    if ((f.knifeT || 0) > 0) {
+      const swing = 1 - f.knifeT / 0.34;
+      drawSlash(ctx, 34, 6, swing);
+      drawKnife(ctx, 16, 12, swing);
     } else {
-      drawGun(ctx, 16 - kick, 11, look, flash);
-      if (kick > 3.2) drawMuzzle(ctx, 40 - kick, 11);
+      const kind = heldKind(f);
+      const kick = f.recoil || 0;
+      if (beachColors[kind]) {
+        beachGun(ctx,kind,27-kick,10);
+        if (kick>3) drawMuzzle(ctx,46-kick,10);
+      } else if (kind === "sniper") {
+        drawRifle(ctx, 16 - kick, 11, look, flash);
+        if (kick > 3.2) drawMuzzle(ctx, 62 - kick, 11);
+      } else if (kind === "grenade") {
+        drawLauncher(ctx, 16 - kick, 11, look, flash);
+      } else if (kind === "fire") {
+        drawHeldFlame(ctx, 18 - kick * 0.4, 8);
+      } else if (kind === "board") {
+        drawHeldBoard(ctx, 16 - kick * 0.3, 10);
+      } else if (kind === "laser") {
+        drawHeldLaser(ctx, 16 - kick, 11);
+      } else if (kind === "ak") {
+        drawHeldAk(ctx, 14 - kick, 11, flash);
+        if (kick > 2) drawMuzzle(ctx, 48 - kick, 11);
+      } else {
+        drawGun(ctx, 16 - kick, 11, look, flash);
+        if (kick > 3.2) drawMuzzle(ctx, 40 - kick, 11);
+      }
     }
   }
 
@@ -2505,7 +2517,7 @@ function abilityChip(ctx, x, y, label, ready, charged, w = 108) {
 
 function drawMatchHud(ctx, hud, cssW, cssH) {
   const phase = hud.phase || "play";
-  if (phase === "hub") {
+  if (phase === "hub" || phase === "result") {
     if (hud.prompt) {
       ctx.font = "700 20px Fredoka, Trebuchet MS, sans-serif";
       ctx.textAlign = "center";
@@ -2855,7 +2867,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
     }
   }
 
-  if (!hud.touch && rows?.length) {
+  if (!hud.touch && rows?.length && !hud.lounge) {
     ctx.font = "700 14px Fredoka, Trebuchet MS, sans-serif";
     const w = 124;
     const h = 30;
@@ -2957,7 +2969,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
   if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
   if (!hud.touch) {
-    const hint = "WASD rör  ·  1 pistol  ·  Högerklick krok  ·  Tab tavla  ·  Enter chatt";
+    const hint = hud.phase === "hub" || hud.phase === "result" ? "WASD rör  ·  R dansa  ·  E starta  ·  Enter chatt" : "WASD rör  ·  1 pistol  ·  Högerklick krok  ·  Tab tavla  ·  Enter chatt";
     ctx.font = "600 15px Fredoka, Trebuchet MS, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -3005,6 +3017,67 @@ export function drawHud(ctx, hud, cssW, cssH) {
   ctx.restore();
 }
 
+// Two woven lounge mats with sunset stripes and a fringe of tropical leaves.
+function drawLounge(ctx) {
+  ctx.save();
+  for (const x of [345,1215]) {
+    ctx.save();
+    ctx.translate(x,520);
+    ctx.rotate(x<780 ? -.14 : .14);
+    glow(ctx,0,0,310,"#ffaf5455");
+    for (let i=0;i<42;i++) {
+      ctx.fillStyle = i%2 ? "#f6d5a5" : "#c49461";
+      ctx.fillRect(-123+6*i,-167,3,334);
+    }
+    ctx.fillStyle = wash(ctx,-155,155,"#185560","#157f80","#174556");
+    ctx.fillRect(-130,-155,260,310);
+    for (const side of [-1,1]) {
+      for (let i=0;i<4;i++) {
+        ctx.fillStyle = ["#fff1c1","#ef8364","#f6bb62","#fff1c1"][i];
+        ctx.fillRect(-130,side*(146-i*10)-2,260,i===1?8:3);
+      }
+    }
+    ctx.fillStyle = "#ffb761";
+    ctx.beginPath();
+    ctx.arc(0,0,65,Math.PI,Math.PI*2);
+    ctx.fill();
+    for (let j=0;j<5;j++) {
+      ctx.fillStyle = j%2 ? "#ff9472" : "#ffeab0";
+      ctx.fillRect(-66+j*7,6+j*11,132-j*14,6);
+    }
+    ctx.restore();
+    for (const y of [265,780]) {
+      glow(ctx,x,y,125,"#ffb35777");
+      blob(ctx,x,y,38,34,0,"#ce704d",3);
+      blob(ctx,x,y,31,27,0,"#523747",2);
+      for (let j=0;j<11;j++) {
+        const a = j*2.4;
+        const dx = Math.cos(a), dy = Math.sin(a);
+        blob(ctx,x+dx*27,y+dy*27,28,10,a,["#1bb390","#64cf83","#267961"][j%3],1.6);
+      }
+      for (let j=0;j<5;j++) blob(ctx,x+Math.cos(j*1.257)*10,y+Math.sin(j*1.257)*10,10,7,j*1.257,"#ff6377",1);
+      blob(ctx,x,y,6,6,0,"#ffe885",1);
+    }
+  }
+  for (const x of [540,1020]) {
+    ctx.beginPath();
+    ctx.moveTo(x,205);
+    ctx.quadraticCurveTo(x+(x<780?-90:90),465,x,724);
+    ctx.strokeStyle = "#44263d";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    for (let i=1;i<10;i++) {
+      const k=i/10, a=x+(x<780?-180:180)*k*(1-k), b=205+519*k;
+      const color = ["#ff907a","#ffda68","#7debd1"][i%3];
+      glow(ctx,a,b,59,color+"85");
+      blob(ctx,a,b,7,10,0,color,1.5);
+      ctx.fillStyle="#fff6c1";
+      ctx.fillRect(a-5,b-2,10,3);
+    }
+  }
+  ctx.restore();
+}
+
 export function buildHubCanvas() {
   const canvas = document.createElement("canvas");
   canvas.width = HUB_W;
@@ -3013,6 +3086,7 @@ export function buildHubCanvas() {
   ctx.fillStyle = "#6a4630";
   ctx.fillRect(0, 0, HUB_W, HUB_H);
   boards(ctx,HUB_W,HUB_H);
+  drawLounge(ctx);
   ctx.fillStyle = wash(ctx,648,848,"#782442","#be4051","#6f193e");
   ctx.fillRect(560, 648, 440, 200);
   ctx.strokeStyle = "#e2b43a";
@@ -3263,22 +3337,34 @@ function drawHubLife(ctx, scene) {
   ctx.restore();
   const tv = HUB_TV;
   ctx.save();
-  ctx.fillStyle = "#102033";
-  ctx.fillRect(tv.x + 36, tv.y + 16, tv.w - 72, 118);
-  ctx.fillStyle = "#d7ecff";
-  ctx.font = "700 22px Fredoka, Trebuchet MS, sans-serif";
+  const cx = tv.x+tv.w/2;
+  ctx.fillStyle = wash(ctx,tv.y,tv.y+150,"#182348","#351e4d","#131b39");
+  ctx.fillRect(tv.x+36,tv.y+16,tv.w-72,118);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const result = scene.result;
-  if (result) {
-    ctx.fillText(result.title || "RESULTAT", tv.x + tv.w / 2, tv.y + 48);
-    ctx.font = "600 16px Fredoka, Trebuchet MS, sans-serif";
-    (result.lines || []).slice(0, 3).forEach((line, i) => {
-      ctx.fillText(line, tv.x + tv.w / 2, tv.y + 78 + i * 18);
+  if (result?.rows) {
+    ctx.fillStyle = "#ffdb66";
+    ctx.font = "700 24px Fredoka, sans-serif";
+    ctx.fillText("★  VINNARE   "+result.title+"  ★",cx,tv.y+36,scene.tvWidth);
+    ctx.font = "600 15px Fredoka, sans-serif";
+    result.rows.forEach((row,i) => {
+      ctx.fillStyle = i === 0 ? "#fff2b0" : "#e4faff";
+      ctx.fillText((i+1)+".  "+row.name+"     "+row.frags+" fraggar   ·   "+row.deaths+" dödsfall",
+        cx,tv.y+61+i*19,scene.tvWidth);
     });
   } else {
-    ctx.fillText("START", tv.x + tv.w / 2, tv.y + 70);
+    ctx.fillStyle = "#ffda79";
+    ctx.font = "38px 'Lilita One', Fredoka, sans-serif";
+    ctx.fillText("BEACH CLUB",cx,tv.y+58,scene.tvWidth);
+    ctx.fillStyle = "#9ceede";
+    ctx.font = "600 17px Fredoka, sans-serif";
+    ctx.fillText("Välkommen till stranden!",cx,tv.y+101,scene.tvWidth);
   }
+  ctx.font = "700 16px Fredoka, sans-serif";
+  ctx.fillStyle = "#fff1bd";
+  ctx.fillText(scene.waiting ? "Väntar på "+scene.waiting+" vid vinstpallen" :
+    (scene.touch ? "Tryck på Dansa för att fira!" : "Tryck R för att dansa!"),cx,tv.y+175,scene.tvWidth);
   ctx.restore();
   if (scene.prompt) {
     ctx.font = "700 16px Fredoka, Trebuchet MS, sans-serif";
