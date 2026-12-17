@@ -1,0 +1,2971 @@
+import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_START, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { sfx } from "./audio.js";
+import {
+  LOOKS,
+  buildRoomCanvas,
+  loadSprites,
+  drawPack,
+  drawPickup,
+  drawBullet,
+  drawParticle,
+  drawFloater,
+  drawCharacter,
+  drawClown,
+  drawCoin,
+  drawHud,
+  drawRoomLife,
+  drawHangings,
+  buildHubCanvas,
+  drawBeachLife,
+} from "./draw.js";
+
+const PLAYER_SPEED = 330;
+const BOT_SPEED = 175;
+const BULLET_SPEED = 740;
+const HEAL_AMOUNT = 40;
+const PACK_WAIT = 8;
+const RESPAWN_DELAY = 2.2;
+const CAMERA_HEIGHT = 620;
+const DODGE_SPEED = 740;
+const DODGE_TIME = 0.17;
+const DODGE_CD = 2;
+const KNIFE_REACH = 88;
+const GRAPPLE_CD = 7.5;
+const GRAPPLE_RANGE = 780;
+const GRAPPLE_SPEED = 1120;
+const MATCH_LEN = 300;
+const HUNTS = [150];
+const HUNT_LEN = 30;
+const CLOWN_CAP = 56;
+const CLOWN_START = 40;
+const CLOWN_SPEED = 420;
+const PODIUM_LEN = 8;
+const ULT_TIME = 8;
+const COINS_ON = false;
+const PISTOL_RATE = 0.42;
+const SCOUT_RATE = 1.7;
+const FIRE_GAP = 0.22;
+const FIRE_MAG = 6;
+const FIRE_RELOAD = 1.7;
+const FIRE_DAMAGE = 40;
+const SPELL_WAIT = 30;
+const LASER_RANGE = 380;
+const LASER_DAMAGE = 7;
+const AK_RATE = 0.14;
+const AK_DAMAGE = 16;
+const BOARD_DAMAGE = 62;
+const GRENADE_RADIUS = 190;
+
+const KIND = {
+  pistol: { name: "Pistol", detail: "" },
+  sniper: { name: "Scout", detail: "∞", color: "#d7ecff" },
+  grenade: { name: "Granat", detail: "∞", color: "#d6ff7a" },
+  fire: { name: "Eld", detail: "6", color: "#ffb03a" },
+  shield: { name: "Sköld", detail: "1 gång", ammo: 1, color: "#f4d56a" },
+  armor: { name: "Armor", detail: "50", color: "#7ec8ef" },
+  board: { name: "Bräda", detail: "∞", color: "#f4d27a" },
+  laser: { name: "Laser", detail: "håll", color: "#7ef0ff" },
+  ak: { name: "AK-47", detail: "∞", color: "#c45c26" },
+  ultimate: { name: "ULT", detail: "snabb" },
+  empty: { name: "—", detail: "" },
+};
+
+function clamp(v, a, b) {
+  return Math.max(a, Math.min(b, v));
+}
+
+function cleanName(raw) {
+  const chars = Array.from(String(raw || "").replace(/\s+/g, " ").trim());
+  return chars.slice(0, 16).join("") || "Spelare";
+}
+
+function angleDelta(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function lerpAngle(a, b, t) {
+  return a + angleDelta(a, b) * t;
+}
+
+function circleHitsBox(x, y, r, box) {
+  const cx = clamp(x, box.x, box.x + box.w);
+  const cy = clamp(y, box.y, box.y + box.h);
+  const dx = x - cx;
+  const dy = y - cy;
+  return dx * dx + dy * dy < r * r;
+}
+
+function pushOutEllipse(ent, e) {
+  let dx = ent.x - e.x;
+  let dy = ent.y - e.y;
+  const nx = dx / e.rx;
+  const ny = dy / e.ry;
+  const dist = Math.hypot(nx, ny) || 0.0001;
+  const limit = 1 + (ent.r * 0.65) / Math.min(e.rx, e.ry);
+  if (dist >= limit) return;
+  const scale = limit / dist;
+  ent.x = e.x + dx * scale;
+  ent.y = e.y + dy * scale;
+}
+
+function pushOutCircle(ent, spot) {
+  let dx = ent.x - spot.x;
+  let dy = ent.y - spot.y;
+  const dist = Math.hypot(dx, dy) || 0.0001;
+  const need = spot.r + ent.r;
+  if (dist >= need) return;
+  ent.x = spot.x + (dx / dist) * need;
+  ent.y = spot.y + (dy / dist) * need;
+}
+
+function pushOut(ent, box) {
+  const closestX = clamp(ent.x, box.x, box.x + box.w);
+  const closestY = clamp(ent.y, box.y, box.y + box.h);
+  let dx = ent.x - closestX;
+  let dy = ent.y - closestY;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= ent.r * ent.r) return;
+  if (d2 === 0) {
+    const left = ent.x - box.x;
+    const right = box.x + box.w - ent.x;
+    const top = ent.y - box.y;
+    const bottom = box.y + box.h - ent.y;
+    const min = Math.min(left, right, top, bottom);
+    if (min === left) ent.x = box.x - ent.r;
+    else if (min === right) ent.x = box.x + box.w + ent.r;
+    else if (min === top) ent.y = box.y - ent.r;
+    else ent.y = box.y + box.h + ent.r;
+    return;
+  }
+  const d = Math.sqrt(d2);
+  const overlap = ent.r - d;
+  ent.x += (dx / d) * overlap;
+  ent.y += (dy / d) * overlap;
+}
+
+function segmentHitsBox(x1, y1, x2, y2, box) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - box.x, box.x + box.w - x1, y1 - box.y, box.y + box.h - y1];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) {
+      if (q[i] < 0) return false;
+    } else {
+      const r = q[i] / p[i];
+      if (p[i] < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return true;
+}
+
+function pushOnly(a, b) {
+  let dx = a.x - b.x;
+  let dy = a.y - b.y;
+  let dist = Math.hypot(dx, dy);
+  const min = a.r + b.r;
+  if (dist >= min) return;
+  if (dist === 0) {
+    dx = 1;
+    dy = 0;
+    dist = 1;
+  }
+  const push = min - dist;
+  a.x += (dx / dist) * push;
+  a.y += (dy / dist) * push;
+}
+
+function separate(a, b) {
+  let dx = b.x - a.x;
+  let dy = b.y - a.y;
+  let dist = Math.hypot(dx, dy);
+  const min = a.r + b.r;
+  if (dist >= min) return;
+  if (dist === 0) {
+    dx = 1;
+    dy = 0;
+    dist = 1;
+  }
+  const push = (min - dist) / 2;
+  const nx = dx / dist;
+  const ny = dy / dist;
+  a.x -= nx * push;
+  a.y -= ny * push;
+  b.x += nx * push;
+  b.y += ny * push;
+}
+
+export class Game {
+  constructor(canvas, input) {
+    this.canvas = canvas;
+    this.input = input;
+    this.ctx = canvas.getContext("2d");
+    this.phase = "title";
+    this.place = "hub";
+    this.mode = "dm";
+    this.time = 0;
+    this.playTime = 0;
+    this.cssW = 1;
+    this.cssH = 1;
+    this.dpr = 1;
+    this.room = buildHubCanvas();
+    this.bounds = boundsFor("hub", "dm");
+    loadSprites(() => {
+      if (this.place !== "hub") this.room = buildRoomCanvas(this.mode);
+    });
+    this.blocks = hubBlocks();
+    this.crates = crateBoxes();
+    this.fighters = [];
+    this.player = null;
+    this.bullets = [];
+    this.particles = [];
+    this.floaters = [];
+    this.feed = [];
+    this.chat = [];
+    this.chatOpen = false;
+    this.packs = [];
+    this.vignette = 0;
+    this.healFlash = 0;
+    this.fragPop = 0;
+    this.callout = "";
+    this.calloutT = 0;
+    this.shots = 0;
+    this.grenades = [];
+    this.blasts = [];
+    this.echoes = [];
+    this.hooks = [];
+    this.clowns = [];
+    this.coins = [];
+    this.smokes = [];
+    this.flags = [];
+    this.prompt = "";
+    this.result = null;
+    this.calm = false;
+    this.beam = null;
+    this.hunt = -1;
+    this.clownSeq = 0;
+    this.clownSpawn = 0;
+    this.items = [];
+    this.matchTime = 0;
+    this.phaseName = "play";
+    this.podiumRows = [];
+    this.camX = WORLD_W / 2;
+    this.camY = WORLD_H / 2;
+    this.camSnap = true;
+    this.online = false;
+    this.net = null;
+    this.netId = "";
+    this.roomCode = "";
+    this.shareLink = "";
+    this.linkLost = false;
+    this.spawnWait = 0;
+    this.stateAcc = 0;
+    this.resetPacks();
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        this.room = this.place === "hub" ? buildHubCanvas() : buildRoomCanvas(this.mode);
+      });
+    }
+  }
+
+  resize() {
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.cssW = window.innerWidth;
+    this.cssH = window.innerHeight;
+    this.canvas.width = Math.floor(this.cssW * this.dpr);
+    this.canvas.height = Math.floor(this.cssH * this.dpr);
+  }
+
+  view() {
+    const b = this.bounds || boundsFor(this.place, this.mode);
+    const spanW = this.place === "hub" ? HUB_W : this.mode === "ctf" ? WORLD_W : INNER_R - INNER_X;
+    const spanH = this.place === "hub" ? HUB_H : WORLD_H;
+    const originX = this.place === "hub" || this.mode === "ctf" ? 0 : INNER_X;
+    if (this.phase !== "play") {
+      const scale = Math.min(this.cssW / spanW, this.cssH / spanH);
+      return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
+    }
+    let scale = this.cssH / CAMERA_HEIGHT;
+    if (this.cssW / scale > spanW) scale = this.cssW / spanW;
+    const halfW = this.cssW / scale / 2;
+    const halfH = this.cssH / scale / 2;
+    const camX = halfW * 2 >= spanW ? originX + spanW / 2 : clamp(this.camX, originX + halfW, originX + spanW - halfW);
+    const camY = halfH * 2 >= spanH ? spanH / 2 : clamp(this.camY, halfH, spanH - halfH);
+    return { scale, camX, camY, spanW, spanH };
+  }
+
+  screenToWorld(cssX, cssY) {
+    const { scale, camX, camY } = this.view();
+    return {
+      x: (cssX - this.cssW / 2) / scale + camX,
+      y: (cssY - this.cssH / 2) / scale + camY,
+    };
+  }
+
+  resetPacks() {
+    this.packs = PACK_SPOTS.map((spot, i) => ({
+      i,
+      x: spot.x,
+      y: spot.y,
+      r: 16,
+      ready: true,
+      timer: 0,
+      wait: PACK_WAIT,
+      pending: 0,
+    }));
+  }
+
+  start(name) {
+    this.leaveNet();
+    this.linkLost = false;
+    this.spawnWait = 0;
+    this.input.clear();
+    this.phase = "play";
+    this.time = 0;
+    this.playTime = 0;
+    this.bullets = [];
+    this.particles = [];
+    this.floaters = [];
+    this.feed = [];
+    this.chat = [];
+    this.chatOpen = false;
+    this.vignette = 0;
+    this.healFlash = 0;
+    this.fragPop = 0;
+    this.callout = "";
+    this.calloutT = 0;
+    this.shots = 0;
+    this.resetPacks();
+    const bots = [
+      ["Tusch", "tusch"],
+      ["Pastell", "pastell"],
+      ["Skiss", "skiss"],
+    ];
+    this.fighters = [
+      this.makeFighter({
+        id: "player",
+        name: cleanName(name),
+        spawn: SPAWNS[0],
+        look: LOOKS.ember,
+        isPlayer: true,
+      }),
+    ];
+    bots.forEach(([botName, look], i) => {
+      this.fighters.push(this.makeFighter({
+        id: "bot" + i,
+        name: botName,
+        spawn: SPAWNS[i + 1],
+        look: LOOKS[look],
+        isPlayer: false,
+      }));
+    });
+    this.player = this.fighters[0];
+    this.camX = this.player.x;
+    this.camY = this.player.y;
+    this.camSnap = true;
+    this.beginRound();
+  }
+
+  makeFighter({ id, name, spawn, look, isPlayer }) {
+    return {
+      id,
+      name,
+      look,
+      isPlayer,
+      x: spawn.x,
+      y: spawn.y,
+      r: 20,
+      angle: Math.atan2(WORLD_H / 2 - spawn.y, WORLD_W / 2 - spawn.x),
+      hp: 100,
+      maxHp: 100,
+      coins: 0,
+      frags: 0,
+      deaths: 0,
+      cooldown: 0,
+      fireRate: isPlayer ? 0.2 : 0.85 + Math.random() * 0.25,
+      respawn: 0,
+      invuln: isPlayer ? 2 : 0.6,
+      hitFlash: 0,
+      recoil: 0,
+      moving: false,
+      dodgeCharges: 2,
+      dodgeCd: 0,
+      dodgeCdMax: 2,
+      dodgeT: 0,
+      dodgeVx: 1,
+      dodgeVy: 0,
+      spaceLock: false,
+      knifeCd: 0,
+      knifeT: 0,
+      knifeLock: false,
+      grappleCd: 0,
+      grapple: null,
+      hookLock: false,
+      castLock: false,
+      slots: [{ kind: "pistol" }],
+      slot: 0,
+      shield: 0,
+      fireMag: 5,
+      fireReload: 0,
+      spent: {},
+      hist: [],
+      clownScore: 0,
+      ultUntil: 0,
+      streak: 0,
+      strafe: Math.random() < 0.5 ? -1 : 1,
+      think: 0.4,
+      wander: null,
+    };
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (this.phase !== "play") return;
+    this.playTime += dt;
+    this.vignette = Math.max(0, this.vignette - dt * 1.4);
+    this.healFlash = Math.max(0, this.healFlash - dt);
+    this.fragPop = Math.max(0, this.fragPop - dt);
+    this.calloutT = Math.max(0, this.calloutT - dt);
+    if (this.player) {
+      const follow = this.camSnap ? 1 : Math.min(1, dt * 7);
+      this.camX += (this.player.x - this.camX) * follow;
+      this.camY += (this.player.y - this.camY) * follow;
+      this.camSnap = false;
+    }
+
+    for (const item of this.items) {
+      if (item.wait > 0) item.wait = Math.max(0, item.wait - dt);
+    }
+
+    for (const pack of this.packs) {
+      if (pack.pending > 0) pack.pending = Math.max(0, pack.pending - dt);
+      if (pack.ready) continue;
+      pack.timer -= dt;
+      if (pack.timer <= 0) {
+        pack.timer = 0;
+        if (!this.online) pack.ready = true;
+      }
+    }
+
+    for (const f of this.fighters) this.updateFighter(f, dt);
+
+    const living = this.fighters.filter((f) => f.respawn <= 0);
+    if (this.online) {
+      const me = this.player;
+      if (me && me.respawn <= 0) {
+        for (const other of living) {
+          if (other !== me) pushOnly(me, other);
+        }
+        this.solve(me);
+      }
+    } else {
+      for (let i = 0; i < living.length; i++) {
+        for (let j = i + 1; j < living.length; j++) separate(living[i], living[j]);
+      }
+      for (const f of living) this.solve(f);
+    }
+
+    this.updateBullets(dt);
+    this.updateGrenades(dt);
+    this.updateFx(dt);
+    this.collectPacks();
+    this.collectCoins();
+    this.updatePickups();
+    if (!this.online) {
+      this.matchTime += dt;
+      this.advanceMatch(dt);
+    } else if (this.matchSyncAt) {
+      this.matchTime = this.matchSync + (performance.now() - this.matchSyncAt) / 1000;
+    }
+    sfx.tickCircus(dt);
+    for (const cloud of this.smokes) cloud.life -= dt;
+    this.smokes = this.smokes.filter((cloud) => cloud.life > 0);
+    for (const fighter of this.fighters) {
+      if (fighter.smokeCd > 0) fighter.smokeCd -= dt;
+      if (fighter.surfUntil) fighter.surf = Math.max(0, fighter.surfUntil - this.matchTime);
+      else fighter.surf = 0;
+    }
+    this.prompt = this.promptText();
+    this.expireUlt();
+    if (this.online) {
+      for (const clown of this.clowns) {
+        if (clown.tx == null) continue;
+        clown.x += (clown.tx - clown.x) * Math.min(1, dt * 8);
+        clown.y += (clown.ty - clown.y) * Math.min(1, dt * 8);
+      }
+    }
+
+    for (const p of this.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.9;
+      p.vy *= 0.9;
+      p.life -= dt;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0).slice(-90);
+
+    for (const fl of this.floaters) {
+      fl.y += fl.vy * dt;
+      fl.life -= dt;
+    }
+    this.floaters = this.floaters.filter((fl) => fl.life > 0).slice(-24);
+
+    for (const item of this.feed) item.life -= dt;
+    this.feed = this.feed.filter((item) => item.life > 0);
+    this.sendState(dt);
+  }
+
+  updateFighter(f, dt) {
+    if (f.say) {
+      f.say.life -= dt;
+      if (f.say.life <= 0) f.say = null;
+    }
+    f.cooldown = Math.max(0, f.cooldown - dt);
+    if ((f.dodgeCharges ?? 2) < 2) {
+      f.dodgeCd = Math.max(0, (f.dodgeCd || 0) - dt);
+      if (f.dodgeCd <= 0) {
+        f.dodgeCharges = Math.min(2, (f.dodgeCharges ?? 0) + 1);
+        f.dodgeCd = f.dodgeCharges < 2 ? (f.dodgeCdMax || DODGE_CD) : 0;
+      }
+    } else {
+      f.dodgeCd = 0;
+    }
+    f.dodgeT = Math.max(0, f.dodgeT - dt);
+    f.knifeCd = Math.max(0, f.knifeCd - dt);
+    f.grappleCd = Math.max(0, (f.grappleCd || 0) - dt);
+    if (f.fireReload && f.fireReload <= this.matchTime && (f.fireMag || 0) <= 0) {
+      f.fireMag = FIRE_MAG;
+      f.fireReload = 0;
+    }
+    f.knifeT = Math.max(0, f.knifeT - dt);
+    f.hitFlash = Math.max(0, f.hitFlash - dt * 4.5);
+    f.recoil = Math.max(0, f.recoil - dt * 32);
+    f.invuln = Math.max(0, f.invuln - dt);
+    if (f.isRemote) {
+      this.updateRemote(f, dt);
+      return;
+    }
+    if (f.respawn > 0) {
+      if (f.isPlayer) {
+        f.spaceLock = this.input.keys.has("Space");
+        f.knifeLock = this.input.keys.has("KeyQ");
+      }
+      f.respawn -= dt;
+      f.moving = false;
+      if (f.respawn <= 0) this.respawn(f);
+      return;
+    }
+    const prevX = f.x;
+    const prevY = f.y;
+    if (f.isPlayer) {
+      this.remember(f);
+      this.updatePlayer(f, dt);
+    } else this.updateBot(f, dt);
+    f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 0.35;
+    if (f.moving && Math.random() < dt * 10) {
+      this.particles.push({
+        x: f.x + (Math.random() - 0.5) * 8,
+        y: f.y + 12,
+        vx: (Math.random() - 0.5) * 16,
+        vy: 10,
+        life: 0.28,
+        max: 0.28,
+        s: 2,
+        color: "rgba(120,90,50,0.35)",
+        kind: "dust",
+        rot: 0,
+      });
+    }
+  }
+
+  updatePlayer(f, dt) {
+    if (this.chatOpen) {
+      f.spaceLock = true;
+      f.knifeLock = true;
+      f.hookLock = true;
+      if (f.grapple) this.pullGrapple(f, dt);
+      else if (f.dodgeT > 0) this.moveEntity(f, f.dodgeVx * DODGE_SPEED * dt, f.dodgeVy * DODGE_SPEED * dt);
+      return;
+    }
+    const keys = this.input.keys;
+    let mx = 0;
+    let my = 0;
+    if (keys.has("KeyW")) my -= 1;
+    if (keys.has("KeyS")) my += 1;
+    if (keys.has("KeyA")) mx -= 1;
+    if (keys.has("KeyD")) mx += 1;
+
+    if (keys.has("Space") && !f.spaceLock && (f.dodgeCharges ?? 2) > 0) this.startDodge(f, mx, my);
+    f.spaceLock = keys.has("Space");
+    if (keys.has("KeyQ") && !f.knifeLock) this.knife(f);
+    f.knifeLock = keys.has("KeyQ");
+    if (this.input.mouse.right && !f.hookLock && f.grappleCd <= 0 && !f.grapple && this.phaseName !== "podium") this.fireGrapple(f);
+    f.hookLock = !!this.input.mouse.right;
+    if (keys.has("KeyE") && !f.useLock) this.tryUse(f);
+    f.useLock = keys.has("KeyE");
+    if (keys.has("KeyG") && !f.smokeLock && this.place !== "hub") this.trySmoke(f);
+    f.smokeLock = keys.has("KeyG");
+    if (!this.input.mouse.down) f.castLock = false;
+    if (!f.digitWas) f.digitWas = new Set();
+    for (let i = 0; i < 9; i++) {
+      const code = `Digit${i + 1}`;
+      const down = keys.has(code);
+      const slot = f.slots[i];
+      if (down && !f.digitWas.has(code) && slot && slot.kind !== "empty") {
+        f.slot = i;
+        if (slot.kind === "shield" && this.phaseName !== "podium") this.castShield(f);
+      }
+      if (down) f.digitWas.add(code);
+      else f.digitWas.delete(code);
+    }
+
+    const speed = PLAYER_SPEED * (this.hasUlt(f) ? 2.2 : 1);
+    if (f.grapple) this.pullGrapple(f, dt);
+    else if (f.dodgeT > 0) {
+      this.moveEntity(f, f.dodgeVx * DODGE_SPEED * dt, f.dodgeVy * DODGE_SPEED * dt);
+    } else {
+      const len = Math.hypot(mx, my);
+      if (len > 0) this.moveEntity(f, (mx / len) * speed * dt, (my / len) * speed * dt);
+    }
+
+    const mouse = this.screenToWorld(this.input.mouse.cssX, this.input.mouse.cssY);
+    f.angle = Math.atan2(mouse.y - f.y, mouse.x - f.x);
+    const held = f.slots[f.slot]?.kind;
+    if (!this.input.mouse.down || held !== "laser") {
+      this.beam = null;
+      if (f.laserOn) sfx.laserStop();
+      f.beaming = false;
+      f.laserOn = false;
+    }
+    if (this.input.mouse.down) this.shoot(f);
+  }
+
+  startDodge(f, mx, my) {
+    const len = Math.hypot(mx, my);
+    if (len > 0) {
+      f.dodgeVx = mx / len;
+      f.dodgeVy = my / len;
+    } else {
+      f.dodgeVx = Math.cos(f.angle);
+      f.dodgeVy = Math.sin(f.angle);
+    }
+    f.dodgeT = DODGE_TIME;
+    f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
+    if ((f.dodgeCd || 0) <= 0) {
+      f.dodgeCdMax = f.surf > 0 ? DODGE_CD * 0.5 : DODGE_CD;
+      f.dodgeCd = f.dodgeCdMax;
+    }
+    if (f.surf > 0) {
+      this.particles.push({
+        x: f.x, y: f.y, vx: -f.dodgeVx * 30, vy: -f.dodgeVy * 30,
+        life: 0.35, max: 0.35, s: 10, color: "#ef6b4a", kind: "spark", rot: 0,
+      });
+    }
+    sfx.dodge();
+    for (let i = 0; i < 7; i++) {
+      this.particles.push({
+        x: f.x,
+        y: f.y,
+        vx: -f.dodgeVx * (40 + Math.random() * 80) + (Math.random() - 0.5) * 40,
+        vy: -f.dodgeVy * (40 + Math.random() * 80) + (Math.random() - 0.5) * 40,
+        life: 0.22,
+        max: 0.22,
+        s: 3 + Math.random() * 3,
+        color: i % 2 ? "#fffaf0" : f.look.accent,
+        kind: "spark",
+        rot: Math.random() * 6,
+      });
+    }
+  }
+
+  knife(f) {
+    f.knifeT = 0.34;
+    sfx.swing();
+    let target = null;
+    let best = KNIFE_REACH;
+    for (const other of this.fighters) {
+      if (other === f || other.respawn > 0 || other.invuln > 0 || other.dodgeT > 0) continue;
+      const dist = Math.hypot(other.x - f.x, other.y - f.y);
+      if (dist < best && this.hasLos(f.x, f.y, other.x, other.y)) {
+        best = dist;
+        target = other;
+      }
+    }
+    let clown = null;
+    for (const c of this.clowns) {
+      if (c.hp <= 0) continue;
+      const dist = Math.hypot(c.x - f.x, c.y - f.y);
+      if (dist < best && this.hasLos(f.x, f.y, c.x, c.y)) {
+        best = dist;
+        clown = c;
+        target = null;
+      }
+    }
+    if (clown) {
+      this.hurtClown(clown, clown.hp, f.id, "knife");
+      return;
+    }
+    if (target && this.online) {
+      if (target.isRemote && this.net) this.net.send({ t: "hit", target: target.id, knife: true, w: "knife" });
+      return;
+    }
+    if (target) this.damage(target, target.hp, f, { knife: true });
+  }
+
+  updateBot(bot, dt) {
+    const living = this.fighters.filter((f) => f !== bot && f.respawn <= 0);
+    let target = null;
+    let best = 460;
+    for (const other of living) {
+      const dist = Math.hypot(other.x - bot.x, other.y - bot.y);
+      if (dist < best) {
+        best = dist;
+        target = other;
+      }
+    }
+
+    let pack = null;
+    if (bot.hp < 62) {
+      let packDist = Infinity;
+      for (const item of this.packs) {
+        if (!item.ready) continue;
+        const dist = Math.hypot(item.x - bot.x, item.y - bot.y);
+        if (dist < packDist) {
+          packDist = dist;
+          pack = item;
+        }
+      }
+    }
+
+    let dx = 0;
+    let dy = 0;
+    let face = bot.angle;
+    if (pack && (bot.hp < 42 || !target || best > 260)) {
+      dx = pack.x - bot.x;
+      dy = pack.y - bot.y;
+      face = Math.atan2(dy, dx);
+    } else if (target) {
+      const ang = Math.atan2(target.y - bot.y, target.x - bot.x);
+      face = ang;
+      const los = this.hasLos(bot.x, bot.y, target.x, target.y);
+      if (los && best < 540) {
+        dx = -Math.sin(ang) * bot.strafe;
+        dy = Math.cos(ang) * bot.strafe;
+        if (best > 280) {
+          dx += Math.cos(ang) * 0.85;
+          dy += Math.sin(ang) * 0.85;
+        } else if (best < 130) {
+          dx -= Math.cos(ang) * 0.95;
+          dy -= Math.sin(ang) * 0.95;
+        }
+      } else {
+        dx = target.x - bot.x;
+        dy = target.y - bot.y;
+      }
+    } else {
+      if (!bot.wander || Math.hypot(bot.wander.x - bot.x, bot.wander.y - bot.y) < 26) {
+        bot.wander = this.randomOpenPoint();
+      }
+      dx = bot.wander.x - bot.x;
+      dy = bot.wander.y - bot.y;
+      face = Math.atan2(dy, dx);
+    }
+
+    const len = Math.hypot(dx, dy);
+    if (len > 0.001) this.moveEntity(bot, (dx / len) * BOT_SPEED * dt, (dy / len) * BOT_SPEED * dt);
+    bot.angle = lerpAngle(bot.angle, face, 0.28);
+
+    if (target && best < 360 && this.hasLos(bot.x, bot.y, target.x, target.y)) {
+      const aim = Math.atan2(target.y - bot.y, target.x - bot.x);
+      if (Math.abs(angleDelta(bot.angle, aim)) < 0.28) {
+        this.shoot(bot, aim + (Math.random() - 0.5) * 0.42);
+      }
+    }
+
+    bot.think -= dt;
+    if (bot.think <= 0) {
+      bot.think = 0.55 + Math.random() * 0.9;
+      bot.strafe = Math.random() < 0.5 ? -1 : 1;
+      if (Math.random() < 0.35) bot.wander = this.randomOpenPoint();
+    }
+  }
+
+  shoot(f, angle = f.angle) {
+    if (f.suppressShot) {
+      f.suppressShot = false;
+      return;
+    }
+    if (this.phaseName === "podium") return;
+    if (f.respawn > 0 || f.cooldown > 0) return;
+    if (f.isPlayer) {
+      const selected = f.slots[f.slot]?.kind || "pistol";
+      if (selected === "shield" && !f.castLock) {
+        f.castLock = true;
+        this.castShield(f);
+      }
+      if (selected === "shield") return;
+      if (selected === "fire") {
+        this.launchFire(f, angle);
+        return;
+      }
+      if (selected === "laser") {
+        this.holdLaser(f);
+        return;
+      }
+      if (selected === "board") {
+        this.launchBoard(f, angle);
+        return;
+      }
+      const kind = selected === "ultimate" || selected === "empty" ? "pistol" : selected;
+      const slot = kind === "pistol" ? null : f.slots[f.slot];
+      if (slot && slot.ammo != null && slot.ammo <= 0) return;
+      const ult = this.hasUlt(f) ? 0.32 : 1;
+      const rate = kind === "sniper" ? SCOUT_RATE : kind === "ak" ? AK_RATE : kind === "grenade" ? 0.75 : PISTOL_RATE;
+      f.cooldown = rate * ult;
+      f.recoil = kind === "sniper" ? 8 : kind === "ak" ? 3.2 : 5.5;
+      if (kind === "grenade") {
+        this.launchGrenade(f, angle, false);
+        return;
+      }
+      const speed = kind === "sniper" ? 1500 : kind === "ak" ? 880 : BULLET_SPEED;
+      const life = kind === "sniper" ? 0.85 : kind === "ak" ? 1.2 : 1.5;
+      const damage = kind === "sniper" ? 50 : kind === "ak" ? AK_DAMAGE : 34;
+      const color = kind === "sniper" ? "#fffaf0" : kind === "ak" ? "#f0d2a0" : f.look.body;
+      this.spawnShot(f, angle, { speed, life, damage, r: kind === "sniper" ? 3 : kind === "ak" ? 3.5 : 5, weapon: kind, color });
+      if (slot && slot.ammo != null) this.spendAmmo(f, slot);
+      this.shots += 1;
+      if (kind === "sniper") sfx.scout();
+      else if (kind === "ak") sfx.shoot(0.42);
+      else sfx.shoot(1);
+      return;
+    }
+    f.cooldown = f.fireRate;
+    f.recoil = 5.5;
+    const spawn = f.angle;
+    const bullet = {
+      x: f.x + Math.cos(spawn) * 58,
+      y: f.y + Math.sin(spawn) * 58,
+      vx: Math.cos(angle) * BULLET_SPEED,
+      vy: Math.sin(angle) * BULLET_SPEED,
+      r: 5,
+      owner: f.id,
+      color: f.look.body,
+      life: 0.62,
+      damage: 18,
+      weapon: "pistol",
+    };
+    this.bullets.push(bullet);
+    if (this.online && f.isPlayer && this.net) {
+      this.net.send({
+        t: "shoot",
+        x: Math.round(bullet.x),
+        y: Math.round(bullet.y),
+        a: Math.round(angle * 1000) / 1000,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      const spread = angle + (Math.random() - 0.5) * 0.7;
+      const speed = 40 + Math.random() * 90;
+      this.particles.push({
+        x: f.x + Math.cos(spawn) * 52,
+        y: f.y + Math.sin(spawn) * 52,
+        vx: Math.cos(spread) * speed,
+        vy: Math.sin(spread) * speed,
+        life: 0.12 + Math.random() * 0.08,
+        max: 0.2,
+        s: 4 + Math.random() * 4,
+        color: i % 2 ? "#fff4c2" : f.look.gunTrim,
+        kind: "spark",
+        rot: spread,
+      });
+    }
+    if (f.isPlayer) {
+      this.shots += 1;
+      sfx.shoot(1);
+    } else sfx.shoot(0.14);
+  }
+
+  updateBullets(dt) {
+    const next = [];
+    for (const b of this.bullets) {
+      b.life -= dt;
+      if (b.life <= 0) {
+        if (b.weapon === "board") {
+          const owner = this.fighters.find((f) => f.id === b.owner);
+          if (owner) owner.board = false;
+        }
+        continue;
+      }
+      if (b.weapon === "board") {
+        b.spin = (b.spin || 0) + dt * 14;
+        b.age = (b.age || 0) + dt;
+        const owner = this.fighters.find((f) => f.id === b.owner);
+        if (b.age > 1.05) b.returning = true;
+        if (b.returning) {
+          if (!b.returnSound) {
+            b.returnSound = true;
+            sfx.whoosh();
+          }
+          if (owner) {
+            const ang = Math.atan2(owner.y - b.y, owner.x - b.x);
+            const nx = Math.cos(ang);
+            const ny = Math.sin(ang);
+            const homeBlocked = this.blocks.some((box) => circleHitsBox(b.x + nx * 22, b.y + ny * 22, b.r, box));
+            if (!homeBlocked) {
+              b.vx = nx * 820;
+              b.vy = ny * 820;
+            }
+            if (!homeBlocked && Math.hypot(owner.x - b.x, owner.y - b.y) < 34) {
+              owner.board = false;
+              continue;
+            }
+          }
+        }
+      }
+      const dist = Math.hypot(b.vx, b.vy) * dt;
+      const steps = Math.max(1, Math.ceil(dist / 12));
+      let hit = false;
+      for (let i = 0; i < steps; i++) {
+        b.prevX = b.x;
+        b.prevY = b.y;
+        b.x += (b.vx * dt) / steps;
+        b.y += (b.vy * dt) / steps;
+        if (this.bulletImpact(b)) {
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) next.push(b);
+    }
+    this.bullets = next;
+    for (const f of this.fighters) {
+      if (!f.board) continue;
+      if (!this.bullets.some((b) => b.weapon === "board" && b.owner === f.id)) f.board = false;
+    }
+  }
+
+  bulletImpact(b) {
+    if (this.place === "hub") {
+      if (Math.hypot(HUB_DUMMY.x - b.x, HUB_DUMMY.y - b.y) < HUB_DUMMY.r + b.r) {
+        this.spark(b.x, b.y, "#fff4c2", 8);
+        return true;
+      }
+      return false;
+    }
+    for (const box of this.blocks) {
+      if (!circleHitsBox(b.x, b.y, b.r, box)) continue;
+      if (b.weapon === "fire" && (b.bounces || 0) < 1 && this.bounceFire(b, box)) {
+        this.spark(b.x, b.y, "#ffb03a", 4);
+        return false;
+      }
+      if (b.weapon === "board") {
+        this.spark(b.x, b.y, "#f4d27a", 5);
+        b.returning = true;
+        b.age = Math.max(b.age || 0, 1.06);
+        this.bounceFire(b, box);
+        b.bounces = 0;
+        return false;
+      }
+      this.spark(b.x, b.y, b.weapon === "fire" ? "#ffb03a" : "#cbb48a", 5);
+      return true;
+    }
+    for (const c of this.clowns) {
+      if (c.hp <= 0) continue;
+      if (Math.hypot(c.x - b.x, c.y - b.y) > (c.r || 16) + b.r) continue;
+      this.hurtClown(c, b.weapon === "fire" ? c.hp : b.damage, b.owner, b.weapon || "pistol");
+      this.spark(b.x, b.y, "#fff4c2", 6);
+      return true;
+    }
+    for (const f of this.fighters) {
+      if (f.id === b.owner || f.respawn > 0 || f.dodgeT > 0) continue;
+      if (this.mode === "ctf" && f.team && b.team && f.team === b.team) continue;
+      if (Math.hypot(f.x - b.x, f.y - b.y) > f.r + b.r) continue;
+      if (b.weapon === "board") {
+        const leg = b.returning ? "back" : "out";
+        const key = f.id + ":" + leg;
+        if (!b.hitIds) b.hitIds = new Set();
+        if (b.hitIds.has(key)) return false;
+        b.hitIds.add(key);
+        if (b.returning && b.hitIds.has(f.id + ":out") && b.owner === this.player?.id) {
+          this.callout = "SNYGG RETUR!";
+          this.calloutT = 1.1;
+        }
+        const attacker = this.fighters.find((item) => item.id === b.owner);
+        if (b.cosmetic) {
+          this.spark(b.x, b.y, "#f4d27a", 6);
+          return false;
+        }
+        if (!(this.online && f.isRemote)) this.damage(f, b.damage, attacker);
+        else this.net?.send({ t: "hit", target: f.id, knife: false, w: "board", bid: b.bid || 0, leg });
+        this.spark(b.x, b.y, "#f4d27a", 6);
+        sfx.shoot(0.35);
+        return false;
+      }
+      if (b.cosmetic) {
+        this.spark(b.x, b.y, "#fffaf0", 6);
+        return true;
+      }
+      if (this.online && f.isRemote) {
+        if (this.net) this.net.send({ t: "hit", target: f.id, knife: false, w: b.weapon || "pistol" });
+        this.spark(b.x, b.y, "#fffaf0", 6);
+        return true;
+      }
+      const attacker = this.fighters.find((item) => item.id === b.owner);
+      this.damage(f, b.damage, attacker);
+      this.spark(b.x, b.y, "#fffaf0", 6);
+      return true;
+    }
+    return false;
+  }
+
+  bounceFire(b, box) {
+    const prevX = b.prevX ?? b.x;
+    const prevY = b.prevY ?? b.y;
+    const hitX = circleHitsBox(b.x, prevY, b.r, box);
+    const hitY = circleHitsBox(prevX, b.y, b.r, box);
+    if (hitX && !hitY) b.vx *= -1;
+    else if (hitY && !hitX) b.vy *= -1;
+    else if (Math.abs(b.vx) >= Math.abs(b.vy)) b.vx *= -1;
+    else b.vy *= -1;
+    const mag = Math.hypot(b.vx, b.vy) || 1;
+    b.x = prevX + (b.vx / mag) * 8;
+    b.y = prevY + (b.vy / mag) * 8;
+    b.bounces = 1;
+    return !circleHitsBox(b.x, b.y, b.r, box);
+  }
+
+  damage(victim, amount, attacker, opts = {}) {
+    if (this.place === "hub" || this.phaseName === "result") return;
+    if (this.mode === "ctf" && attacker && victim.team && attacker.team === victim.team) return;
+    if (victim.respawn > 0 || victim.invuln > 0 || victim.dodgeT > 0) return;
+    const knife = !!opts.knife;
+    const soaked = Math.min(victim.shield || 0, amount);
+    victim.shield = (victim.shield || 0) - soaked;
+    const hpHit = amount - soaked;
+    victim.hp -= hpHit;
+    victim.hitFlash = 1;
+    this.floaters.push({
+      x: victim.x + (Math.random() - 0.5) * 12,
+      y: victim.y - 20,
+      vy: -28,
+      text: soaked > 0 && hpHit <= 0 ? String(soaked) : knife ? "KNIV" : String(hpHit || amount),
+      life: 0.65,
+      max: 0.65,
+      color: soaked > 0 && hpHit <= 0 ? "#2f6fbf" : knife ? "#f2f6fb" : "#8a2e22",
+      size: knife ? 18 : 16,
+    });
+    if (victim.isPlayer && hpHit > 0) this.vignette = Math.min(1, this.vignette + 0.62);
+    if (victim.hp > 0) return;
+    this.clearKit(victim);
+    victim.hp = 0;
+    victim.respawn = RESPAWN_DELAY;
+    victim.deaths += 1;
+    victim.down = true;
+    victim.announced = true;
+    if (victim.isPlayer) victim.streak = 0;
+    if (attacker && attacker !== victim) {
+      attacker.frags += 1;
+      if (attacker.isPlayer) attacker.streak += 1;
+    }
+    this.burst(victim);
+    this.celebrate(attacker, victim, knife);
+  }
+
+  celebrate(attacker, victim, knife) {
+    const killer = attacker?.name || "Någon";
+    const streakPop = (attacker?.streak || 0) > 0 && attacker.streak % 3 === 0;
+    let text = `${killer} fraggade ${victim.name}`;
+    let color = "#2a241c";
+    if (attacker?.isPlayer) {
+      text = knife ? `Du knivade ${victim.name}` : `Du fraggade ${victim.name}`;
+      color = "#c45c12";
+    } else if (victim.isPlayer) {
+      text = `${killer} fraggade dig`;
+      color = "#a33b32";
+    }
+    if (streakPop) {
+      this.callout = "MONSTER KILL";
+      this.calloutT = 2.4;
+      this.fragPop = 0;
+      sfx.monsterKill(knife ? 1000 : 350);
+      if (knife) sfx.humiliation();
+      else if (attacker?.isPlayer) sfx.kill();
+    } else if (knife) {
+      this.callout = "HUMILIATION";
+      this.calloutT = 1.6;
+      this.fragPop = 0;
+      sfx.humiliation();
+    } else if (attacker?.isPlayer) {
+      this.fragPop = 1;
+      sfx.kill();
+    }
+    if (victim.isPlayer && !attacker?.isPlayer) sfx.down();
+    this.feed.unshift({ text, life: 4.2, color });
+    if (this.feed.length > 4) this.feed.length = 4;
+  }
+
+  burst(f) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 50 + Math.random() * 170;
+      this.particles.push({
+        x: f.x,
+        y: f.y,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        life: 0.35 + Math.random() * 0.28,
+        max: 0.63,
+        s: 2 + Math.random() * 3.2,
+        color: i % 2 ? f.look.body : f.look.accent,
+        kind: "chunk",
+        rot: Math.random() * 6,
+      });
+    }
+  }
+
+  spark(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 30 + Math.random() * 80;
+      this.particles.push({
+        x, y,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        life: 0.16,
+        max: 0.16,
+        s: 3,
+        color,
+        kind: "spark",
+        rot: a,
+      });
+    }
+  }
+
+  scatterCoins() {
+    this.coins = [];
+    if (!COINS_ON) return;
+    for (let i = 0; i < 4; i++) {
+      let spot = this.randomOpenPoint();
+      for (let n = 0; n < 8; n++) {
+        const next = this.randomOpenPoint();
+        const far = this.coins.every((coin) => Math.hypot(coin.x - next.x, coin.y - next.y) > 180);
+        if (far) {
+          spot = next;
+          break;
+        }
+      }
+      this.coins.push({ id: "g" + i, x: spot.x, y: spot.y, holder: null, pending: 0 });
+    }
+  }
+
+  collectCoins() {
+    if (!COINS_ON) return;
+    const f = this.player;
+    if (!f || f.respawn > 0 || this.phaseName === "podium") return;
+    for (const coin of this.coins) {
+      if (coin.holder || coin.pending > 0) continue;
+      if (Math.hypot(coin.x - f.x, coin.y - f.y) > 48) continue;
+      if (this.online) {
+        coin.pending = 0.5;
+        this.net?.send({ t: "coin", id: coin.id });
+      }
+      this.takeCoin(f, coin);
+      break;
+    }
+    for (const coin of this.coins) {
+      if (coin.pending > 0) coin.pending = Math.max(0, coin.pending - 0.016);
+    }
+  }
+
+  takeCoin(f, coin) {
+    if (!f || coin.holder) return;
+    coin.holder = f.id;
+    this.syncCoinHolders();
+    f.hp = Math.min(f.maxHp, f.hp + 10);
+    f.coinAt = this.time;
+    sfx.heal();
+    this.spark(coin.x, coin.y, "#f4d56a", 10);
+    this.floaters.push({
+      x: f.x,
+      y: f.y - 28,
+      vy: -20,
+      text: "+10",
+      life: 0.7,
+      max: 0.7,
+      color: "#e2b43a",
+      size: 18,
+    });
+  }
+
+  dropCoins(victim) {
+    if (!victim) return;
+    victim.coins = 0;
+    victim.maxHp = 100;
+    if (this.online) return;
+    let i = 0;
+    for (const coin of this.coins) {
+      if (coin.holder !== victim.id) continue;
+      coin.holder = null;
+      coin.pending = 0;
+      coin.x = victim.x + (i - 0.5) * 34;
+      coin.y = victim.y + (i % 2) * 16;
+      i += 1;
+    }
+    this.syncCoinHolders();
+  }
+
+  syncCoinHolders() {
+    for (const f of this.fighters) {
+      const n = this.coins.filter((coin) => coin.holder === f.id).length;
+      f.coins = n;
+      f.maxHp = 100 + n * 10;
+    }
+  }
+
+  applyServerCoins(list) {
+    for (const src of list) {
+      let coin = this.coins.find((entry) => entry.id === src.id);
+      if (!coin) {
+        coin = { id: src.id, x: src.x, y: src.y, holder: null, pending: 0 };
+        this.coins.push(coin);
+      }
+      const next = src.holder || null;
+      if (!(coin.pending > 0 && coin.holder === this.netId && !next)) {
+        coin.holder = next;
+        coin.pending = 0;
+      }
+      if (!next) {
+        coin.x = src.x;
+        coin.y = src.y;
+      }
+    }
+    this.syncCoinHolders();
+  }
+
+  collectPacks() {
+    if (this.online) {
+      const f = this.player;
+      if (!f || f.respawn > 0 || f.hp >= f.maxHp || !this.net) return;
+      for (const pack of this.packs) {
+        if (!pack.ready || pack.pending > 0) continue;
+        if (Math.hypot(pack.x - f.x, pack.y - f.y) > f.r + pack.r + 8) continue;
+        pack.pending = 0.7;
+        this.net.send({ t: "pack", i: pack.i });
+        break;
+      }
+      return;
+    }
+    for (const f of this.fighters) {
+      if (f.respawn > 0 || f.hp >= f.maxHp) continue;
+      for (const pack of this.packs) {
+        if (!pack.ready) continue;
+        if (Math.hypot(pack.x - f.x, pack.y - f.y) > f.r + pack.r) continue;
+        const before = f.hp;
+        f.hp = Math.min(f.maxHp, f.hp + HEAL_AMOUNT);
+        pack.ready = false;
+        pack.timer = pack.wait;
+        this.floaters.push({
+          x: pack.x,
+          y: pack.y - 10,
+          vy: -22,
+          text: `+${f.hp - before}`,
+          life: 0.8,
+          max: 0.8,
+          color: "#2f8f3a",
+          size: 18,
+        });
+        if (f.isPlayer) {
+          this.healFlash = 0.35;
+          sfx.heal();
+        }
+        break;
+      }
+    }
+  }
+
+  respawn(f) {
+    const spot = this.spawnAwayFromCrowd();
+    f.x = spot.x;
+    f.y = spot.y;
+    f.hp = f.maxHp;
+    f.invuln = 1.15;
+    f.respawn = 0;
+    f.cooldown = 0.25;
+    f.angle = Math.atan2(WORLD_H / 2 - f.y, WORLD_W / 2 - f.x);
+    f.down = false;
+    f.announced = false;
+    if (f.isPlayer) this.camSnap = true;
+    if (this.online && f.isPlayer && this.net) {
+      this.spawnWait = 1.05;
+      this.net.send({ t: "spawn", x: Math.round(f.x), y: Math.round(f.y) });
+    }
+  }
+
+  spawnAwayFromCrowd() {
+    let best = SPAWNS[0];
+    let bestScore = -1;
+    for (const spot of SPAWNS) {
+      let minDist = Infinity;
+      for (const f of this.fighters) {
+        if (f.respawn > 0) continue;
+        minDist = Math.min(minDist, Math.hypot(f.x - spot.x, f.y - spot.y));
+      }
+      const score = minDist + Math.random() * 30;
+      if (score > bestScore) {
+        bestScore = score;
+        best = spot;
+      }
+    }
+    return best;
+  }
+
+  randomOpenPoint() {
+    for (let i = 0; i < 24; i++) {
+      const x = WALL + 90 + Math.random() * (WORLD_W - WALL * 2 - 180);
+      const y = WALL + 90 + Math.random() * (WORLD_H - WALL * 2 - 180);
+      let blocked = false;
+      for (const box of this.blocks) {
+        if (circleHitsBox(x, y, 22, box)) blocked = true;
+      }
+      if (inLagoon(x, y, 22) || inPalm(x, y, 22)) blocked = true;
+      if (!blocked) return { x, y };
+    }
+    return { x: 400, y: 400 };
+  }
+
+  hasLos(x1, y1, x2, y2) {
+    for (const box of this.blocks) {
+      if (segmentHitsBox(x1, y1, x2, y2, box)) return false;
+    }
+    return true;
+  }
+
+  moveEntity(ent, dx, dy) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+    for (let i = 0; i < steps; i++) {
+      ent.x += dx / steps;
+      this.solve(ent);
+      ent.y += dy / steps;
+      this.solve(ent);
+    }
+  }
+
+  solve(ent) {
+    const b = this.bounds || boundsFor(this.place, this.mode);
+    for (let i = 0; i < 2; i++) {
+      ent.x = clamp(ent.x, b.minX + ent.r, b.maxX - ent.r);
+      ent.y = clamp(ent.y, b.minY + ent.r, b.maxY - ent.r);
+      for (const box of this.blocks) pushOut(ent, box);
+      if (this.place !== "hub") {
+        for (const lagoon of LAGOONS) {
+          const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
+          const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
+          if (dx * dx + dy * dy < 1) pushOutEllipse(ent, lagoon);
+        }
+        for (const palm of PALMS) {
+          if (Math.hypot(ent.x - palm.x, ent.y - palm.y) < palm.r + ent.r) pushOutCircle(ent, palm);
+        }
+      }
+    }
+  }
+
+  setScene(place, mode) {
+    const nextMode = mode || this.mode || "dm";
+    if (this.place === place && this.mode === nextMode && this.room) return;
+    this.place = place;
+    this.mode = nextMode;
+    this.bounds = boundsFor(place, nextMode);
+    if (place === "hub") {
+      this.blocks = hubBlocks();
+      this.room = buildHubCanvas();
+    } else {
+      this.blocks = shotBlocks(nextMode);
+      this.room = buildRoomCanvas(nextMode);
+    }
+    this.camSnap = true;
+  }
+
+  leaveNet() {
+    const net = this.net;
+    this.net = null;
+    this.online = false;
+    this.netId = "";
+    this.roomCode = "";
+    this.shareLink = "";
+    if (net) net.close();
+  }
+
+  beginOnline(msg, net) {
+    this.input.clear();
+    this.phase = "play";
+    this.online = true;
+    this.net = net;
+    this.netId = msg.id;
+    this.roomCode = msg.room || "";
+    this.shareLink = msg.share || "";
+    this.linkLost = false;
+    this.spawnWait = 0;
+    this.stateAcc = 0;
+    this.time = 0;
+    this.playTime = 0;
+    this.bullets = [];
+    this.particles = [];
+    this.floaters = [];
+    this.feed = [];
+    this.chat = (msg.chat || []).slice(-6).map((row) => ({
+      name: String(row.name || ""),
+      text: String(row.text || ""),
+    })).filter((row) => row.text);
+    this.chatOpen = false;
+    this.vignette = 0;
+    this.healFlash = 0;
+    this.fragPop = 0;
+    this.callout = "";
+    this.calloutT = 0;
+    this.shots = 0;
+    this.resetPacks();
+    this.applyPacks(msg.packs);
+    this.fighters = (msg.players || []).map((p) => this.fighterFromNet(p, p.id === msg.id));
+    this.player = this.fighters.find((f) => f.id === msg.id) || null;
+    if (this.player) {
+      this.camX = this.player.x;
+      this.camY = this.player.y;
+    }
+    this.camSnap = true;
+    const shown = (this.shareLink || this.roomCode).replace(/^https?:\/\//, "");
+    this.feed.unshift({ text: "Välkommen till Beach Brawl", life: 6, color: "#2f6b45" });
+    const place = msg.place === "arena" ? "arena" : "hub";
+    const mode = msg.mode === "ctf" ? "ctf" : "dm";
+    this.mode = mode;
+    this.setScene(place, mode);
+    if (place === "hub") {
+      this.beginRound();
+      this.phaseName = "hub";
+      this.items = [];
+    } else {
+      this.phaseName = msg.phase === "alarm" ? "alarm" : "play";
+    }
+  }
+
+  fighterFromNet(p, isPlayer) {
+    const f = this.makeFighter({
+      id: p.id,
+      name: p.name,
+      spawn: { x: p.x, y: p.y },
+      look: LOOKS[p.look] || LOOKS.ember,
+      isPlayer,
+    });
+    f.isRemote = !isPlayer;
+    f.hp = p.hp ?? 100;
+    f.frags = p.frags || 0;
+    f.deaths = p.deaths || 0;
+    f.streak = p.streak || 0;
+    f.angle = p.a || f.angle;
+    f.tx = p.x;
+    f.ty = p.y;
+    f.ta = f.angle;
+    f.down = f.hp <= 0;
+    f.announced = f.down;
+    f.invuln = isPlayer ? 1 : 0;
+    if (typeof p.team === "string") f.team = p.team;
+    if (f.down) f.respawn = 2;
+    return f;
+  }
+
+  updateRemote(f, dt) {
+    if (f.respawn > 0) {
+      f.respawn -= dt;
+      f.moving = false;
+      if (f.respawn <= 0) f.respawn = f.hp <= 0 ? 0.3 : 0;
+      return;
+    }
+    const prevX = f.x;
+    const prevY = f.y;
+    const tx = f.tx ?? f.x;
+    const ty = f.ty ?? f.y;
+    if (Math.hypot(tx - f.x, ty - f.y) > 180) {
+      f.x = tx;
+      f.y = ty;
+    } else {
+      const k = 1 - Math.exp(-14 * dt);
+      f.x += (tx - f.x) * k;
+      f.y += (ty - f.y) * k;
+      f.angle = lerpAngle(f.angle, f.ta ?? f.angle, k);
+    }
+    f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 0.35;
+  }
+
+  sendState(dt) {
+    if (!this.online || !this.net || !this.player || this.linkLost) return;
+    if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
+    this.stateAcc += dt;
+    if (this.stateAcc < 0.05) return;
+    this.stateAcc = 0;
+    const p = this.player;
+    this.net.send({
+      t: "state",
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      a: Math.round(p.angle * 1000) / 1000,
+      dodge: p.dodgeT > 0 ? 1 : 0,
+      knife: p.knifeT > 0 ? 1 : 0,
+      laser: this.place !== "hub" && p.beaming ? 1 : 0,
+    });
+  }
+
+  applyPacks(list) {
+    if (!list) return;
+    list.forEach((p, i) => {
+      const pack = this.packs[i];
+      if (!pack) return;
+      if (pack.pending > 0 && p.ready) return;
+      pack.ready = !!p.ready;
+      pack.timer = p.ready ? 0 : Number(p.timer) || 0;
+    });
+  }
+
+  onNet(msg) {
+    if (!this.online && msg.t !== "closed") return;
+    if (msg.t === "closed") {
+      if (!this.online) return;
+      this.linkLost = true;
+      this.feed.unshift({ text: "Tappade kontakten med rummet", life: 8, color: "#a33b32" });
+      return;
+    }
+    if (msg.t === "snap") this.onSnap(msg);
+    else if (msg.t === "shot") this.onShot(msg);
+    else if (msg.t === "hurt") this.onHurt(msg);
+    else if (msg.t === "healed") this.onHealed(msg);
+    else if (msg.t === "packno") this.onPackNo(msg);
+    else if (msg.t === "left") this.onLeft(msg);
+    else if (msg.t === "spawned") this.onSpawned(msg);
+    else if (msg.t === "reset") this.onReset(msg);
+    else if (msg.t === "nova") this.onNova(msg);
+    else if (msg.t === "say") this.onSay(msg);
+    else if (msg.t === "smoke") this.smokes.push({ x: msg.x, y: msg.y, life: 4 });
+    else if (msg.t === "notice") {
+      this.feed.unshift({ text: String(msg.text || ""), life: 3.5, color: "#c45c12" });
+      if (String(msg.text || "").includes("FLAGGA")) sfx.useBlip();
+    }
+  }
+
+  say(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!clean || this.phase !== "play") return;
+    if (this.online && this.net) this.net.send({ t: "say", text: clean });
+    else this.showSay(this.player, this.player?.name || "", clean);
+  }
+
+  showSay(fighter, name, text) {
+    this.chat.push({ name: name || "?", text });
+    if (this.chat.length > 6) this.chat.shift();
+    if (fighter) fighter.say = { text, life: 4.5 };
+  }
+
+  onSay(msg) {
+    const text = String(msg.text || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!text) return;
+    const name = String(msg.name || "").slice(0, 16);
+    const fighter = this.fighters.find((f) => f.id === msg.id);
+    this.showSay(fighter, name || fighter?.name || "", text);
+  }
+
+  onSnap(msg) {
+    const seen = new Set();
+    for (const p of msg.players || []) {
+      seen.add(p.id);
+      let f = this.fighters.find((item) => item.id === p.id);
+      if (!f) {
+        f = this.fighterFromNet(p, p.id === this.netId);
+        this.fighters.push(f);
+        if (f.isPlayer) this.player = f;
+      }
+      if (typeof p.name === "string" && p.name) f.name = p.name;
+      if (typeof p.frags === "number") f.frags = p.frags;
+      if (typeof p.deaths === "number") f.deaths = p.deaths;
+      if (typeof p.streak === "number") f.streak = p.streak;
+      if (typeof p.shield === "number") {
+        if (!(f.isPlayer && f.shield > p.shield && f.shieldAt && this.time - f.shieldAt < 0.45)) f.shield = p.shield;
+      }
+      if (COINS_ON && typeof p.coins === "number") {
+        f.coins = p.coins;
+        f.maxHp = 100 + f.coins * 10;
+      }
+      if (typeof p.team === "string") f.team = p.team;
+      if (typeof p.surf === "number" && p.surf > 0) {
+        const was = f.surf || 0;
+        f.surfUntil = this.matchTime + p.surf;
+        f.surf = p.surf;
+        if (f.isPlayer && was <= 0) {
+          this.callout = "SURF RUSH!";
+          this.calloutT = 1.2;
+          sfx.surf();
+        }
+      } else if (typeof p.surf === "number") {
+        f.surf = 0;
+        f.surfUntil = 0;
+      }
+      if (f.isPlayer && p.kit) this.syncKitAmmo(f, p.kit);
+      if (!f.isPlayer && p.kit) this.showRemoteKit(f, p.kit, p.ult);
+      if (f.isPlayer) {
+        if (this.spawnWait > 0 && p.hp < f.hp) continue;
+        if (p.hp <= 0) {
+          if (!f.down) this.noteDeath(f, { deaths: p.deaths });
+        } else if (!(f.coinAt && this.time - f.coinAt < 0.45 && p.hp < f.hp)) {
+          f.hp = p.hp;
+          f.down = false;
+          f.announced = false;
+        }
+      } else {
+        f.tx = p.x;
+        f.ty = p.y;
+        f.ta = p.a || 0;
+        if (p.dodge) f.dodgeT = Math.max(f.dodgeT, 0.12);
+        if (p.knife) f.knifeT = Math.max(f.knifeT, 0.2);
+        f.laserOn = !!p.laser;
+        if (p.hp > 0) {
+          if (f.down || f.respawn > 0) {
+            f.x = p.x;
+            f.y = p.y;
+            f.angle = f.ta;
+            f.respawn = 0;
+          }
+          f.hp = p.hp;
+          f.down = false;
+          f.announced = false;
+        } else if (!f.down) {
+          f.hp = 0;
+          this.noteDeath(f, { deaths: p.deaths });
+        }
+      }
+    }
+    this.fighters = this.fighters.filter((f) => seen.has(f.id));
+    const prevPlace = this.place;
+    if (msg.packs) this.applyPacks(msg.packs);
+    if (msg.match) this.applyServerMatch(msg.match);
+    if (this.place !== prevPlace && this.player) {
+      const me = (msg.players || []).find((p) => p.id === this.netId);
+      if (me) {
+        this.player.x = me.x;
+        this.player.y = me.y;
+        this.player.hp = me.hp;
+        this.player.shield = me.shield || 0;
+        this.player.slots = [{ kind: "pistol" }];
+        this.player.slot = 0;
+        this.camX = me.x;
+        this.camY = me.y;
+        this.camSnap = true;
+      }
+    }
+  }
+
+  syncKitAmmo(f, kit) {
+    const guns = new Set(["sniper", "grenade", "fire", "board", "laser", "ak"]);
+    for (const [kind, ammo] of Object.entries(kit || {})) {
+      if (ammo <= 0 || f.spent?.[kind]) continue;
+      const slot = f.slots.find((entry) => entry.kind === kind);
+      const nextAmmo = guns.has(kind) ? null : ammo;
+      if (slot) slot.ammo = nextAmmo;
+      else {
+        f.slots.push({ kind, ammo: nextAmmo });
+        if (kind === "fire" && f.fireMag == null) {
+          f.fireMag = FIRE_MAG;
+          f.fireReload = 0;
+        }
+        if (f.isPlayer && (kind === "fire" || kind === "shield")) sfx.equip();
+      }
+    }
+    for (const kind of Object.keys(f.spent || {})) {
+      if (!((kit || {})[kind] > 0)) delete f.spent[kind];
+    }
+    f.slots = f.slots.filter((slot) => {
+      if (slot.kind === "pistol" || slot.kind === "ultimate" || slot.kind === "empty") return true;
+      if (f.spent?.[slot.kind]) return false;
+      return (kit[slot.kind] || 0) > 0;
+    });
+    if (!f.slots.some((slot) => slot.kind === "pistol")) f.slots.unshift({ kind: "pistol" });
+    this.placeUlt(f);
+    if (f.slot >= f.slots.length || f.slots[f.slot]?.kind === "empty") f.slot = 0;
+  }
+
+  showRemoteKit(f, kit, ult) {
+    const guns = new Set(["sniper", "grenade", "fire", "board", "laser", "ak"]);
+    const kinds = Object.keys(kit).filter((kind) => kit[kind] > 0);
+    f.slots = [{ kind: "pistol" }, ...kinds.map((kind) => ({ kind, ammo: guns.has(kind) ? null : kit[kind] }))];
+    if (ult) f.slots.push({ kind: "ultimate" });
+    f.slot = kinds.length ? 1 : 0;
+    if (ult) this.placeUlt(f);
+  }
+
+  onNova(msg) {
+    const owner = this.fighters.find((f) => f.id === msg.id);
+    if (!owner || owner.isPlayer) return;
+    sfx.whoosh();
+    for (let i = 0; i < 12; i++) {
+      const angle = (Math.PI * 2 * i) / 12;
+      this.bullets.push({
+        x: owner.x + Math.cos(angle) * 28,
+        y: owner.y + Math.sin(angle) * 28,
+        vx: Math.cos(angle) * 520,
+        vy: Math.sin(angle) * 520,
+        r: 8,
+        owner: owner.id,
+        color: "#ffb03a",
+        life: 0.95,
+        damage: 0,
+        weapon: "fire",
+        cosmetic: true,
+      });
+    }
+  }
+
+  onShot(msg) {
+    const owner = this.fighters.find((f) => f.id === msg.id);
+    if (owner?.isPlayer) return;
+    if (owner) owner.recoil = 5.5;
+    const angle = msg.a || 0;
+    if (msg.w === "grenade" && owner) {
+      this.launchGrenade(owner, angle, true);
+      return;
+    }
+    if (msg.w === "board") {
+      this.bullets.push({
+        x: msg.x,
+        y: msg.y,
+        vx: Math.cos(angle) * 900,
+        vy: Math.sin(angle) * 900,
+        r: 12,
+        owner: msg.id,
+        color: "#f4d27a",
+        life: 3.2,
+        damage: 0,
+        weapon: "board",
+        bounces: 0,
+        hitIds: new Set(),
+        age: 0,
+        cosmetic: true,
+      });
+      sfx.whoosh();
+      return;
+    }
+    if (msg.w === "fire") {
+      this.bullets.push({
+        x: msg.x,
+        y: msg.y,
+        vx: Math.cos(angle) * 880,
+        vy: Math.sin(angle) * 880,
+        r: 8,
+        owner: msg.id,
+        color: "#ffb03a",
+        life: 2.2,
+        damage: 0,
+        weapon: "fire",
+        bounces: 0,
+        cosmetic: true,
+      });
+      sfx.whoosh();
+      return;
+    }
+    const sniper = msg.w === "sniper";
+    const ak = msg.w === "ak";
+    this.bullets.push({
+      x: msg.x,
+      y: msg.y,
+      vx: Math.cos(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
+      vy: Math.sin(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
+      r: sniper ? 3 : ak ? 3.5 : 5,
+      owner: msg.id,
+      color: sniper ? "#fffaf0" : ak ? "#f0d2a0" : (owner?.look.body || "#4a4e57"),
+      life: sniper ? 0.85 : ak ? 1.2 : 1.5,
+      damage: 0,
+      weapon: sniper ? "sniper" : ak ? "ak" : "pistol",
+      cosmetic: true,
+    });
+    if (sniper) sfx.scout();
+    else sfx.shoot(ak ? 0.28 : 0.14);
+  }
+
+  onHurt(msg) {
+    const victim = this.fighters.find((f) => f.id === msg.id);
+    if (!victim) return;
+    if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
+    const before = victim.hp;
+    const soaked = msg.soaked || 0;
+    const dealt = Math.max(0, Math.round(before - msg.hp));
+    if (msg.knife || dealt > 0 || soaked > 0) {
+      victim.hitFlash = 1;
+      const blocked = soaked > 0 && dealt <= 0;
+      this.floaters.push({
+        x: victim.x + (Math.random() - 0.5) * 12,
+        y: victim.y - 20,
+        vy: -28,
+        text: blocked ? String(soaked) : msg.knife ? "KNIV" : String(dealt),
+        life: 0.65,
+        max: 0.65,
+        color: blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
+        size: msg.knife ? 18 : 16,
+      });
+      if (victim.isPlayer && !blocked) this.vignette = Math.min(1, this.vignette + 0.62);
+    }
+    if (typeof msg.shield === "number") victim.shield = msg.shield;
+    victim.hp = Math.max(0, msg.hp);
+    if (msg.hp <= 0) {
+      this.noteDeath(victim, {
+        attackerId: msg.attacker,
+        knife: !!msg.knife,
+        frags: msg.frags,
+        streak: msg.streak,
+        deaths: msg.deaths,
+      });
+    }
+  }
+
+  noteDeath(victim, info) {
+    const first = !victim.down;
+    victim.down = true;
+    victim.hp = 0;
+    if (first) this.clearKit(victim);
+    if (first) {
+      victim.respawn = RESPAWN_DELAY;
+      if (typeof info.deaths === "number") victim.deaths = info.deaths;
+      else victim.deaths += 1;
+      if (victim.isPlayer) {
+        victim.streak = 0;
+        this.vignette = Math.min(1, this.vignette + 0.62);
+      }
+      this.burst(victim);
+    } else if (typeof info.deaths === "number") {
+      victim.deaths = info.deaths;
+    }
+    if (victim.announced) return;
+    if (!info.attackerId) {
+      victim.announced = true;
+      this.celebrate(null, victim, false);
+      return;
+    }
+    victim.announced = true;
+    const attacker = this.fighters.find((f) => f.id === info.attackerId);
+    if (attacker && attacker !== victim) {
+      if (typeof info.frags === "number") attacker.frags = info.frags;
+      if (typeof info.streak === "number") attacker.streak = info.streak;
+    }
+    this.celebrate(attacker, victim, !!info.knife);
+  }
+
+  onHealed(msg) {
+    const pack = this.packs[msg.i];
+    if (pack) {
+      pack.ready = false;
+      pack.timer = PACK_WAIT;
+      pack.pending = 0;
+    }
+    const f = this.fighters.find((item) => item.id === msg.id);
+    if (!f) return;
+    const before = f.hp;
+    f.hp = msg.hp;
+    const gain = f.hp - before;
+    if (gain > 0) {
+      this.floaters.push({
+        x: pack ? pack.x : f.x,
+        y: (pack ? pack.y : f.y) - 10,
+        vy: -22,
+        text: `+${gain}`,
+        life: 0.8,
+        max: 0.8,
+        color: "#2f8f3a",
+        size: 18,
+      });
+      if (f.isPlayer) {
+        this.healFlash = 0.35;
+        sfx.heal();
+      }
+    }
+  }
+
+  onPackNo(msg) {
+    const pack = this.packs[msg.i];
+    if (!pack) return;
+    pack.pending = 0;
+    if (typeof msg.ready === "boolean") pack.ready = msg.ready;
+  }
+
+  onLeft(msg) {
+    const f = this.fighters.find((item) => item.id === msg.id);
+    if (!f || f.isPlayer) return;
+    this.fighters = this.fighters.filter((item) => item.id !== msg.id);
+    this.feed.unshift({ text: `${f.name} lämnade`, life: 3.5, color: "#6b5844" });
+    if (this.feed.length > 4) this.feed.length = 4;
+  }
+
+  onSpawned(msg) {
+    if (!this.player) return;
+    this.player.x = msg.x;
+    this.player.y = msg.y;
+    this.player.hp = 100;
+    this.player.shield = 0;
+    this.player.down = false;
+    this.player.announced = false;
+    this.camSnap = true;
+  }
+
+  beginRound() {
+    this.matchTime = 0;
+    this.matchSync = 0;
+    this.matchSyncAt = 0;
+    this.phaseName = "play";
+    this.clowns = [];
+    this.grenades = [];
+    this.blasts = [];
+    this.echoes = [];
+    this.hooks = [];
+    this.podiumRows = [];
+    this.hunt = -1;
+    this.clownSpawn = 0;
+    this.scatterCoins();
+    sfx.circusStop();
+    this.items = PLATEAUS.map((p) => {
+      const spot = itemPoint(p);
+      const kind = "sniper";
+      return {
+        id: p.id,
+        kind,
+        name: KIND[kind].name,
+        x: spot.x,
+        y: spot.y,
+        holder: null,
+        color: KIND[kind].color,
+        pending: 0,
+        wait: 15,
+      };
+    });
+  }
+
+  huntNow(t = this.matchTime) {
+    for (let i = 0; i < HUNTS.length; i++) {
+      if (t >= HUNTS[i] && t < HUNTS[i] + HUNT_LEN) return i;
+    }
+    return -1;
+  }
+
+  matchLeft() {
+    if (this.phaseName === "podium") return Math.max(0, MATCH_LEN + PODIUM_LEN - this.matchTime);
+    const hunt = this.huntNow();
+    if (this.phaseName === "alarm" && hunt >= 0) return Math.max(0, HUNTS[hunt] + HUNT_LEN - this.matchTime);
+    return Math.max(0, MATCH_LEN - this.matchTime);
+  }
+
+  hasUlt(f) {
+    return !!f && f.ultUntil > this.matchTime;
+  }
+
+  remember(f) {
+    if (!f.hist) f.hist = [];
+    f.hist.push({
+      t: this.matchTime,
+      x: f.x,
+      y: f.y,
+      hp: f.hp,
+      slot: f.slot,
+      slots: (f.slots || []).map((s) => ({ ...s })),
+    });
+    const cut = this.matchTime - 4.4;
+    while (f.hist.length && f.hist[0].t < cut) f.hist.shift();
+  }
+
+  sampleHist(f, seconds) {
+    if (!f.hist?.length) return null;
+    const want = this.matchTime - seconds;
+    let best = f.hist[0];
+    for (const row of f.hist) {
+      if (row.t <= want) best = row;
+    }
+    return best;
+  }
+
+  clearKit(victim) {
+    for (const item of this.items) {
+      if (item.holder === victim.id) item.holder = null;
+    }
+    victim.shield = 0;
+    victim.fireMag = FIRE_MAG;
+    victim.fireReload = 0;
+    victim.spent = {};
+    this.dropCoins(victim);
+    const ult = (victim.slots || []).find((slot) => slot.kind === "ultimate");
+    victim.slots = [{ kind: "pistol" }];
+    if (ult && this.hasUlt(victim)) victim.slots.push(ult);
+    victim.slot = 0;
+    victim.grapple = null;
+    this.placeUlt(victim);
+  }
+
+  spawnShot(f, angle, spec) {
+    const spawn = f.angle;
+    const bullet = {
+      x: f.x + Math.cos(spawn) * (spec.weapon === "sniper" ? 70 : 46),
+      y: f.y + Math.sin(spawn) * (spec.weapon === "sniper" ? 70 : 46),
+      vx: Math.cos(angle) * spec.speed,
+      vy: Math.sin(angle) * spec.speed,
+      r: spec.r,
+      owner: f.id,
+      color: spec.color,
+      life: spec.life,
+      damage: spec.damage,
+      weapon: spec.weapon,
+      bounces: spec.bounces || 0,
+    };
+    this.bullets.push(bullet);
+    if (this.online && f.isPlayer && this.net) {
+      this.net.send({
+        t: "shoot",
+        x: Math.round(bullet.x),
+        y: Math.round(bullet.y),
+        a: Math.round(angle * 1000) / 1000,
+        w: spec.weapon,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      const spread = angle + (Math.random() - 0.5) * 0.5;
+      const speed = 40 + Math.random() * 80;
+      this.particles.push({
+        x: bullet.x,
+        y: bullet.y,
+        vx: Math.cos(spread) * speed,
+        vy: Math.sin(spread) * speed,
+        life: 0.12,
+        max: 0.16,
+        s: 3 + Math.random() * 3,
+        color: spec.weapon === "sniper" ? "#fffaf0" : "#fff4c2",
+        kind: "spark",
+        rot: spread,
+      });
+    }
+  }
+
+  launchGrenade(f, angle, cosmetic) {
+    const spawn = f.angle;
+    this.grenades.push({
+      x: f.x + Math.cos(spawn) * 40,
+      y: f.y + Math.sin(spawn) * 40,
+      vx: Math.cos(angle) * 430,
+      vy: Math.sin(angle) * 430,
+      owner: f.id,
+      life: 0.72,
+      weapon: "grenade",
+      cosmetic: !!cosmetic,
+    });
+    sfx.shoot(0.4);
+    if (!cosmetic && this.online && f.isPlayer && this.net) {
+      this.net.send({
+        t: "shoot",
+        x: Math.round(f.x),
+        y: Math.round(f.y),
+        a: Math.round(angle * 1000) / 1000,
+        w: "grenade",
+      });
+    }
+  }
+
+  updateGrenades(dt) {
+    const next = [];
+    for (const g of this.grenades) {
+      g.life -= dt;
+      g.x += g.vx * dt;
+      g.y += g.vy * dt;
+      let boom = g.life <= 0;
+      if (!boom) {
+        for (const box of this.blocks) {
+          if (circleHitsBox(g.x, g.y, 8, box)) boom = true;
+        }
+      }
+      if (boom) this.explode(g);
+      else next.push(g);
+    }
+    this.grenades = next;
+  }
+
+  updateFx(dt) {
+    this.blasts = this.blasts.filter((blast) => {
+      blast.life -= dt;
+      return blast.life > 0;
+    });
+    this.echoes = this.echoes.filter((echo) => {
+      echo.life -= dt;
+      return echo.life > 0;
+    });
+  }
+
+  explode(g) {
+    sfx.boom();
+    this.blasts.push({ x: g.x, y: g.y, life: 0.48, max: 0.48, r: GRENADE_RADIUS });
+    this.spark(g.x, g.y, "#ffb03a", 28);
+    this.spark(g.x, g.y, "#fff4c2", 16);
+    this.spark(g.x, g.y, "#ff5a2a", 12);
+    if (g.cosmetic) return;
+    if (this.online && this.net) {
+      this.net.send({ t: "boom", x: Math.round(g.x), y: Math.round(g.y) });
+      return;
+    }
+    const radius = GRENADE_RADIUS;
+    const attacker = this.fighters.find((f) => f.id === g.owner);
+    for (const f of this.fighters) {
+      if (f.respawn > 0 || f.dodgeT > 0) continue;
+      const dist = Math.hypot(f.x - g.x, f.y - g.y);
+      if (dist > radius) continue;
+      if (attacker && f === attacker) continue;
+      if (this.mode === "ctf" && attacker && f.team && attacker.team === f.team) continue;
+      const amount = Math.max(24, Math.round(120 * (1 - dist / radius)));
+      this.damage(f, Math.min(100, amount), attacker);
+    }
+    for (const c of this.clowns) {
+      if (c.hp <= 0) continue;
+      const dist = Math.hypot(c.x - g.x, c.y - g.y);
+      if (dist > radius) continue;
+      this.hurtClown(c, c.hp, g.owner, "grenade");
+    }
+  }
+
+  spendAmmo(f, slot) {
+    if (slot.ammo == null) return;
+    slot.ammo -= 1;
+    if (slot.ammo > 0) return;
+    const index = f.slots.indexOf(slot);
+    f.slots = f.slots.filter((s) => s !== slot);
+    if (f.slot >= f.slots.length) f.slot = 0;
+    else if (index >= 0 && f.slot > index) f.slot -= 1;
+    this.placeUlt(f);
+  }
+
+  consumeSpell(f, kind) {
+    const index = f.slots.findIndex((slot) => slot.kind === kind);
+    if (index < 0) return false;
+    if (!f.spent) f.spent = {};
+    f.spent[kind] = true;
+    f.slots = f.slots.filter((slot) => slot.kind !== kind);
+    if (f.slot >= f.slots.length) f.slot = 0;
+    else if (f.slot > index) f.slot -= 1;
+    this.placeUlt(f);
+    return true;
+  }
+
+  launchBoard(f, angle) {
+    if (f.board || this.place === "hub") return;
+    f.board = true;
+    f.boardId = (f.boardId || 0) + 1;
+    f.recoil = 5;
+    this.spawnShot(f, angle, { speed: 900, life: 3.2, damage: BOARD_DAMAGE, r: 12, weapon: "board", color: "#f4d27a", bounces: 0 });
+    const shot = this.bullets[this.bullets.length - 1];
+    if (shot) {
+      shot.bid = f.boardId;
+      shot.team = f.team || "";
+      shot.hitIds = new Set();
+      shot.age = 0;
+    }
+    sfx.whoosh();
+  }
+
+  laserBeams() {
+    const beams = [];
+    if (this.beam) beams.push(this.beam);
+    for (const f of this.fighters) {
+      if (f.isPlayer || !f.laserOn || f.respawn > 0) continue;
+      const reach = this.rayUntil(f.x, f.y, f.angle, LASER_RANGE);
+      beams.push({ x1: f.x, y1: f.y, x2: reach.x, y2: reach.y });
+    }
+    return beams;
+  }
+
+  holdLaser(f) {
+    if (this.place === "hub") return;
+    const reach = this.rayUntil(f.x, f.y, f.angle, LASER_RANGE);
+    this.beam = { x1: f.x, y1: f.y, x2: reach.x, y2: reach.y };
+    f.beaming = true;
+    if (!f.laserOn) {
+      f.laserOn = true;
+      sfx.laserStart();
+    }
+    const hit = reach.fighter;
+    if (!hit || hit.dodgeT > 0) return;
+    if (this.mode === "ctf" && hit.team && hit.team === f.team) return;
+    const now = this.time;
+    if (f.laserTick && now - f.laserTick < 0.2) return;
+    f.laserTick = now;
+    if (this.online && hit.isRemote) this.net?.send({ t: "hit", target: hit.id, knife: false, w: "laser" });
+    else this.damage(hit, LASER_DAMAGE, f);
+    this.spark(hit.x, hit.y, "#7ef0ff", 3);
+  }
+
+  rayUntil(x, y, angle, range) {
+    const steps = Math.ceil(range / 8);
+    const dx = Math.cos(angle) * 8;
+    const dy = Math.sin(angle) * 8;
+    let px = x;
+    let py = y;
+    for (let i = 0; i < steps; i++) {
+      px += dx;
+      py += dy;
+      for (const box of this.blocks) {
+        if (circleHitsBox(px, py, 3, box)) return { x: px - dx, y: py - dy, fighter: null };
+      }
+      if (this.place !== "hub") {
+        for (const f of this.fighters) {
+          if (f.respawn > 0) continue;
+          if (Math.hypot(f.x - px, f.y - py) < f.r + 4 && Math.hypot(f.x - x, f.y - y) > 8) {
+            return { x: px, y: py, fighter: f };
+          }
+        }
+      }
+    }
+    return { x: x + Math.cos(angle) * range, y: y + Math.sin(angle) * range, fighter: null };
+  }
+
+  trySmoke(f) {
+    if ((f.smokeCd || 0) > 0 || f.respawn > 0) return;
+    f.smokeCd = 60;
+    this.smokes.push({ x: f.x, y: f.y, life: 4 });
+    sfx.whoosh();
+    if (this.online) this.net?.send({ t: "smoke", x: f.x, y: f.y });
+  }
+
+  tryUse(f) {
+    if (f.respawn > 0) return;
+    if (this.place === "hub") {
+      const b = HUB_START;
+      const cx = b.x + b.w / 2;
+      const cy = b.y + b.h / 2;
+      if (Math.hypot(f.x - cx, f.y - cy) < 150) {
+        sfx.useBlip();
+        if (this.online) this.net?.send({ t: "mode", mode: "dm" });
+      }
+      return;
+    }
+    if (this.online) this.net?.send({ t: "use" });
+    sfx.useBlip();
+  }
+
+  launchFire(f, angle) {
+    if ((f.fireReload || 0) > this.matchTime) return;
+    if ((f.fireMag ?? FIRE_MAG) <= 0) f.fireMag = FIRE_MAG;
+    const ult = this.hasUlt(f) ? 0.6 : 1;
+    f.cooldown = FIRE_GAP * ult;
+    f.fireMag -= 1;
+    f.recoil = 4;
+    if (f.fireMag <= 0) f.fireReload = this.matchTime + FIRE_RELOAD;
+    this.spawnShot(f, angle, {
+      speed: 880,
+      life: 2.2,
+      damage: FIRE_DAMAGE,
+      r: 8,
+      weapon: "fire",
+      color: "#ffb03a",
+      bounces: 0,
+    });
+    sfx.whoosh();
+  }
+
+  castShield(f) {
+    if ((f.shield || 0) >= 100) return;
+    if (!this.consumeSpell(f, "shield")) return;
+    f.shield = 100;
+    f.shieldAt = this.time;
+    sfx.heal();
+    this.spark(f.x, f.y, "#f4d56a", 16);
+    this.spark(f.x, f.y, "#9ad7ff", 12);
+    this.floaters.push({
+      x: f.x,
+      y: f.y - 36,
+      vy: -22,
+      text: "SKÖLD",
+      life: 0.7,
+      max: 0.7,
+      color: "#2f6fbf",
+      size: 18,
+    });
+    if (this.online && this.net) this.net.send({ t: "shield" });
+  }
+
+  fireGrapple(f) {
+    const hit = this.rayBlock(f.x, f.y, f.angle, GRAPPLE_RANGE);
+    sfx.hook();
+    if (!hit) {
+      f.grappleCd = 0;
+      this.hooks.push({
+        x: f.x,
+        y: f.y,
+        tx: f.x + Math.cos(f.angle) * GRAPPLE_RANGE,
+        ty: f.y + Math.sin(f.angle) * GRAPPLE_RANGE,
+        life: 0.18,
+      });
+      return;
+    }
+    f.grappleCd = GRAPPLE_CD;
+    f.grapple = { x: hit.x, y: hit.y };
+  }
+
+  rayBlock(x, y, angle, range) {
+    const steps = Math.ceil(range / 8);
+    const dx = Math.cos(angle) * 8;
+    const dy = Math.sin(angle) * 8;
+    let px = x;
+    let py = y;
+    for (let i = 0; i < steps; i++) {
+      px += dx;
+      py += dy;
+      for (const box of this.blocks) {
+        if (circleHitsBox(px, py, 4, box)) return { x: px - dx, y: py - dy };
+      }
+    }
+    return null;
+  }
+
+  pullGrapple(f, dt) {
+    const dx = f.grapple.x - f.x;
+    const dy = f.grapple.y - f.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 28) {
+      f.grapple = null;
+      return;
+    }
+    const step = Math.min(dist - 22, GRAPPLE_SPEED * dt);
+    this.moveEntity(f, (dx / dist) * step, (dy / dist) * step);
+  }
+
+  drawRopes(ctx) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#2a241c";
+    ctx.lineWidth = 3;
+    for (const f of this.fighters) {
+      if (!f.grapple || f.respawn > 0) continue;
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y);
+      ctx.lineTo(f.grapple.x, f.grapple.y);
+      ctx.stroke();
+      ctx.fillStyle = "#6d5344";
+      ctx.beginPath();
+      ctx.arc(f.grapple.x, f.grapple.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const hook of this.hooks) {
+      ctx.globalAlpha = Math.max(0, hook.life * 4);
+      ctx.beginPath();
+      ctx.moveTo(hook.x, hook.y);
+      ctx.lineTo(hook.tx, hook.ty);
+      ctx.stroke();
+    }
+    ctx.restore();
+    this.hooks = this.hooks.filter((hook) => {
+      hook.life -= 0.016;
+      return hook.life > 0;
+    });
+  }
+
+  updatePickups() {
+    const f = this.player;
+    if (!f || f.respawn > 0 || this.phaseName === "podium") return;
+    for (const item of this.items) {
+      if (item.wait > 0) continue;
+      if (Math.hypot(item.x - f.x, item.y - f.y) > 48) continue;
+      if (this.online) {
+        if (item.pending > 0) continue;
+        item.pending = 0.6;
+        item.wait = SPELL_WAIT;
+        if (item.kind === "fire") {
+          f.fireMag = FIRE_MAG;
+          f.fireReload = 0;
+        }
+        if (item.kind === "armor") f.shield = 50;
+        this.net?.send({ t: "take", id: item.id });
+      } else if (item.kind === "armor") {
+        f.shield = 50;
+        item.wait = SPELL_WAIT;
+        sfx.heal();
+      } else this.giveItem(f, item);
+      break;
+    }
+    for (const item of this.items) {
+      if (item.pending > 0) item.pending = Math.max(0, item.pending - 0.016);
+    }
+  }
+
+  giveItem(f, item) {
+    if (!f) return;
+    const spell = item.kind === "fire" || item.kind === "shield";
+    const gun = item.kind === "sniper" || item.kind === "grenade" || item.kind === "fire" || item.kind === "board" || item.kind === "laser" || item.kind === "ak";
+    if (!spell && item.holder) return;
+    if (spell) {
+      item.wait = SPELL_WAIT;
+      item.holder = null;
+    } else item.holder = f.id;
+    if (f.slots.some((slot) => slot.kind === item.kind)) {
+      item.wait = SPELL_WAIT;
+      item.holder = null;
+      if (item.kind === "fire") {
+        f.fireMag = FIRE_MAG;
+        f.fireReload = 0;
+      }
+      if (f.isPlayer) sfx.equip();
+      return;
+    }
+    if (item.kind === "fire") {
+      f.fireMag = FIRE_MAG;
+      f.fireReload = 0;
+    }
+    f.slots.push({ kind: item.kind, ammo: gun ? null : (KIND[item.kind]?.ammo ?? 1) });
+    f.slot = f.slots.length - 1;
+    this.placeUlt(f);
+    if (f.isPlayer) sfx.equip();
+  }
+
+  placeUlt(f) {
+    const ult = f.slots.find((s) => s.kind === "ultimate");
+    if (!ult) return;
+    f.slots = f.slots.filter((s) => s.kind !== "ultimate" && s.kind !== "empty");
+    while (f.slots.length < 4) f.slots.push({ kind: "empty" });
+    f.slots.splice(4, 0, ult);
+    if (f.slots[f.slot]?.kind === "empty") f.slot = 0;
+  }
+
+  giveUlt(f) {
+    if (!f) return;
+    f.ultUntil = this.matchTime + ULT_TIME;
+    if (!f.slots.some((s) => s.kind === "ultimate")) f.slots.push({ kind: "ultimate" });
+    this.placeUlt(f);
+    f.slot = f.slots.findIndex((s) => s.kind === "ultimate");
+    if (f.isPlayer) this.feed.unshift({ text: "Du fick ultimate", life: 4, color: "#c45c12" });
+  }
+
+  expireUlt() {
+    for (const f of this.fighters) {
+      if (!f.ultUntil || f.ultUntil > this.matchTime) continue;
+      f.ultUntil = 0;
+      f.slots = (f.slots || []).filter((s) => s.kind !== "ultimate" && s.kind !== "empty");
+      if (!f.slots.length) f.slots = [{ kind: "pistol" }];
+      if (f.slot >= f.slots.length) f.slot = 0;
+    }
+  }
+
+  advanceMatch(dt) {
+    const t = this.matchTime;
+    if (t >= MATCH_LEN + PODIUM_LEN) {
+      this.resetSoloRound();
+      return;
+    }
+    if (t >= MATCH_LEN) {
+      if (this.phaseName !== "podium") this.openPodium();
+      return;
+    }
+    const hunt = this.huntNow(t);
+    if (hunt >= 0) {
+      if (this.hunt !== hunt) this.beginAlarm(hunt);
+      this.updateClowns(dt);
+      return;
+    }
+    if (this.phaseName === "alarm") this.endAlarm();
+  }
+
+  beginAlarm(index) {
+    this.phaseName = "alarm";
+    this.hunt = index;
+    this.clowns = [];
+    this.clownSeq = index * 100;
+    for (let i = 0; i < CLOWN_START; i++) this.spawnClown();
+    this.clownSpawn = 0.45;
+    for (const f of this.fighters) f.clownScore = 0;
+  }
+
+  spawnClown() {
+    const spot = CLOWN_SPOTS[Math.floor(Math.random() * CLOWN_SPOTS.length)];
+    const open = this.randomOpenPoint();
+    const useSpot = Math.random() < 0.75;
+    let x = useSpot ? spot.x + (Math.random() - 0.5) * 90 : open.x;
+    let y = useSpot ? spot.y + (Math.random() - 0.5) * 70 : open.y;
+    if (inLagoon(x, y, 20) || inPalm(x, y, 20)) {
+      x = open.x;
+      y = open.y;
+    }
+    this.clownSeq += 1;
+    const tones = ["#ef5b4c", "#f2c14e", "#3cbf8e", "#ee5a8a", "#7a4cff"];
+    this.clowns.push({
+      id: "c" + this.clownSeq,
+      x,
+      y,
+      tx: x,
+      ty: y,
+      hp: 1,
+      r: 26,
+      tint: tones[this.clownSeq % tones.length],
+      hair: this.clownSeq % 2 ? "#39b54a" : "#f27a1a",
+      hit: 0,
+    });
+  }
+
+  endAlarm() {
+    this.phaseName = "play";
+    this.hunt = -1;
+    sfx.circusStop();
+    let best = null;
+    let score = 0;
+    for (const f of this.fighters) {
+      if ((f.clownScore || 0) > score) {
+        score = f.clownScore;
+        best = f;
+      }
+    }
+    this.clowns = [];
+    if (best) this.giveUlt(best);
+  }
+
+  openPodium() {
+    this.phaseName = "podium";
+    this.hunt = -1;
+    sfx.circusStop();
+    this.clowns = [];
+    const ranked = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
+    this.podiumRows = ranked.slice(0, 3).map((f) => ({ name: f.name, frags: f.frags }));
+  }
+
+  resetSoloRound() {
+    this.beginRound();
+    this.fighters.forEach((f, i) => {
+      const spot = SPAWNS[i % SPAWNS.length];
+      f.x = spot.x;
+      f.y = spot.y;
+      f.hp = 100;
+      f.maxHp = 100;
+      f.coins = 0;
+      f.shield = 0;
+      f.frags = 0;
+      f.deaths = 0;
+      f.streak = 0;
+      f.clownScore = 0;
+      f.respawn = 0;
+      f.down = false;
+      f.announced = false;
+      f.ultUntil = 0;
+      f.slots = [{ kind: "pistol" }];
+      f.slot = 0;
+      f.grapple = null;
+    });
+    if (this.player) this.camSnap = true;
+  }
+
+  updateClowns(dt) {
+    this.clownSpawn -= dt;
+    if (this.clownSpawn <= 0) {
+      this.clownSpawn = 0.45;
+      if (this.clowns.filter((c) => c.hp > 0).length < CLOWN_CAP) this.spawnClown();
+    }
+    for (const c of this.clowns) {
+      if (c.hp <= 0) continue;
+      let target = null;
+      let best = Infinity;
+      for (const f of this.fighters) {
+        if (f.respawn > 0) continue;
+        const dist = Math.hypot(f.x - c.x, f.y - c.y);
+        if (dist < best) {
+          best = dist;
+          target = f;
+        }
+      }
+      if (!target) continue;
+      const dx = target.x - c.x;
+      const dy = target.y - c.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      c.x += (dx / dist) * CLOWN_SPEED * dt;
+      c.y += (dy / dist) * CLOWN_SPEED * dt;
+      if (dist < 40) {
+        c.hit = (c.hit || 0) - dt;
+        if (c.hit <= 0) {
+          c.hit = 0.8;
+          this.damage(target, 10, null);
+        }
+      }
+    }
+    this.clowns = this.clowns.filter((c) => c.hp > 0);
+  }
+
+  hurtClown(c, amount, ownerId, weapon) {
+    if (!c || c.hp <= 0) return;
+    if (this.online && this.net && ownerId === this.netId) {
+      this.net.send({ t: "hit", target: c.id, knife: weapon === "knife", w: weapon || "pistol" });
+    }
+    if (this.online) return;
+    c.hp -= amount;
+    if (c.hp > 0) return;
+    c.hp = 0;
+    const owner = this.fighters.find((f) => f.id === ownerId);
+    if (owner) owner.clownScore = (owner.clownScore || 0) + 1;
+    this.spark(c.x, c.y, "#ef5b4c", 8);
+    sfx.kill();
+  }
+
+  applyServerMatch(msg) {
+    if (!msg) return;
+    this.matchSync = msg.e || 0;
+    this.matchSyncAt = performance.now();
+    this.matchTime = this.matchSync;
+    const prev = this.phaseName;
+    this.phaseName = msg.phase || "play";
+    const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
+    const mode = msg.mode || this.mode || "dm";
+    if (place !== this.place || (place === "arena" && mode !== this.mode)) this.setScene(place, mode);
+    this.mode = mode;
+    this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
+    this.result = msg.result || null;
+    if (msg.ctf) this.ctf = msg.ctf;
+    if (this.phaseName === "alarm" && prev !== "alarm") sfx.circusStop();
+    if (prev === "alarm" && this.phaseName !== "alarm") sfx.circusStop();
+    if (prev === "podium" && this.phaseName === "play") sfx.circusStop();
+    const tones = ["#ef5b4c", "#3d8bfd", "#3cbf8e", "#f2c14e"];
+    const previous = new Map(this.clowns.map((c) => [c.id, c]));
+    this.clowns = (msg.clowns || []).filter((c) => c.hp > 0).map((c, i) => {
+      const old = previous.get(c.id);
+      return {
+        id: c.id,
+        x: old ? old.x : c.x,
+        y: old ? old.y : c.y,
+        tx: c.x,
+        ty: c.y,
+        hp: c.hp,
+        r: 26,
+        tint: old?.tint || tones[i % tones.length],
+        hair: "#f2c14e",
+      };
+    });
+    if (msg.scores) {
+      for (const f of this.fighters) f.clownScore = msg.scores[f.id] || 0;
+    }
+    this.podiumRows = msg.podium || [];
+    if (msg.items) this.applyServerItems(msg.items);
+    if (msg.coins) this.applyServerCoins(msg.coins);
+    if (this.player && msg.ult === this.netId && msg.ultLeft > 0 && !this.hasUlt(this.player)) this.giveUlt(this.player);
+    if (this.player && msg.ult === this.netId && msg.ultLeft > 0) {
+      this.player.ultUntil = this.matchTime + msg.ultLeft;
+    }
+    if (this.player && (!msg.ult || msg.ult !== this.netId || msg.ultLeft <= 0)) {
+      this.player.ultUntil = 0;
+    }
+  }
+
+  applyServerItems(list) {
+    this.items = (list || []).map((src) => ({
+      id: src.id,
+      kind: src.kind,
+      name: KIND[src.kind]?.name || src.kind,
+      x: src.x,
+      y: src.y,
+      wait: src.wait || 0,
+      holder: src.holder || null,
+      color: KIND[src.kind]?.color || "#fff6d0",
+      pending: 0,
+    }));
+  }
+
+  onReset(msg) {
+    this.beginRound();
+    if (!this.player) return;
+    this.player.x = msg.x;
+    this.player.y = msg.y;
+    this.player.hp = 100;
+    this.player.shield = 0;
+    this.player.frags = 0;
+    this.player.deaths = 0;
+    this.player.streak = 0;
+    this.player.clownScore = 0;
+    this.player.slots = [{ kind: "pistol" }];
+    this.player.slot = 0;
+    this.player.ultUntil = 0;
+    this.player.down = false;
+    this.player.respawn = 0;
+    this.camSnap = true;
+    for (const f of this.fighters) {
+      if (f.isPlayer) continue;
+      f.frags = 0;
+      f.deaths = 0;
+      f.clownScore = 0;
+      f.hp = 100;
+    }
+  }
+
+  drawEcho(ctx, echo) {
+    const fade = Math.max(0, echo.life / echo.max);
+    ctx.save();
+    ctx.globalAlpha = fade * 0.85;
+    ctx.strokeStyle = "#9ad7ff";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([8, 7]);
+    ctx.beginPath();
+    ctx.moveTo(echo.x, echo.y);
+    ctx.lineTo(echo.tx, echo.ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = fade * 0.55;
+    drawCharacter(ctx, {
+      x: echo.x,
+      y: echo.y,
+      angle: echo.angle,
+      look: echo.look,
+      name: "",
+      hp: 100,
+      maxHp: 100,
+      respawn: 0,
+      moving: false,
+    }, this.time);
+    ctx.restore();
+    const ring = (1 - fade) * 46 + 12;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = "#fffaf0";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(echo.tx, echo.ty, ring, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#9ad7ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(echo.x, echo.y, ring * 0.65, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawBlast(ctx, blast) {
+    const t = 1 - blast.life / blast.max;
+    const radius = blast.r * (0.35 + 0.65 * t);
+    ctx.save();
+    ctx.globalAlpha = (1 - t) * 0.9;
+    ctx.fillStyle = "#ff7a2a";
+    ctx.beginPath();
+    ctx.arc(blast.x, blast.y, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fff4c2";
+    ctx.lineWidth = 8 * (1 - t) + 3;
+    ctx.beginPath();
+    ctx.arc(blast.x, blast.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#ff5a2a";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(blast.x, blast.y, radius * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawTitle(ctx) {
+    ctx.fillStyle = "#1b3a58";
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+    const g = ctx.createLinearGradient(0, 0, 0, this.cssH);
+    g.addColorStop(0, "#24365c");
+    g.addColorStop(0.55, "#3a4d78");
+    g.addColorStop(0.62, "#e6c48a");
+    g.addColorStop(1, "#c99862");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+    ctx.fillStyle = "#1f8f93";
+    ctx.beginPath();
+    ctx.ellipse(this.cssW * 0.7, this.cssH * 0.68, 190, 64, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#2f8a45";
+    ctx.fillRect(this.cssW * 0.22, this.cssH * 0.48, 16, 90);
+    ctx.font = "400 86px 'Lilita One', Fredoka, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#2a241c";
+    ctx.strokeText("BEACH BRAWL", this.cssW / 2, this.cssH * 0.36);
+    ctx.fillStyle = "#fff1c2";
+    ctx.fillText("BEACH BRAWL", this.cssW / 2, this.cssH * 0.36);
+    ctx.font = "600 24px Fredoka, Trebuchet MS, sans-serif";
+    ctx.fillStyle = "#fffaf0";
+    ctx.fillText("Kväll på stranden", this.cssW / 2, this.cssH * 0.46);
+  }
+
+  promptText() {
+    const f = this.player;
+    if (!f || f.respawn > 0 || this.chatOpen) return "";
+    if (this.place === "hub") {
+      if (this.phaseName === "result") return "";
+      const b = HUB_START;
+      if (Math.hypot(f.x - (b.x + b.w / 2), f.y - (b.y + b.h / 2)) < 150) return "Tryck E för att starta";
+      return "";
+    }
+    for (const flag of this.flags || []) {
+      if (flag.state === "home" && flag.team !== f.team && Math.hypot(flag.x - f.x, flag.y - f.y) < 56) return "Tryck E för att ta flaggan";
+      if (flag.state === "dropped" && Math.hypot(flag.x - f.x, flag.y - f.y) < 56) {
+        return flag.team === f.team ? "Tryck E för att återföra flaggan" : "Tryck E för att plocka upp flaggan";
+      }
+    }
+    const carried = (this.flags || []).find((flag) => flag.state === "carried" && flag.carrier === f.id);
+    if (carried) {
+      const home = (this.flags || []).find((flag) => flag.team === f.team);
+      if (home && Math.hypot(home.x - f.x, home.y - f.y) < 70) {
+        return home.state === "home" ? "Tryck E för att ta poäng" : "Din flagga måste vara hemma";
+      }
+    }
+    return "";
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.cssW, this.cssH);
+    if (this.phase === "title") {
+      this.drawTitle(ctx);
+      return;
+    }
+    ctx.fillStyle = "#16324a";
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+
+    const view = this.view();
+    ctx.save();
+    ctx.translate(this.cssW / 2, this.cssH / 2);
+    ctx.scale(view.scale, view.scale);
+    ctx.translate(-view.camX, -view.camY);
+    ctx.fillStyle = "rgba(60,40,20,0.16)";
+    ctx.fillRect(10, 12, WORLD_W, WORLD_H);
+    ctx.drawImage(this.room, 0, 0);
+    if (this.place !== "hub") drawRoomLife(ctx, this.time, this.phase === "play" && this.phaseName === "alarm");
+    drawBeachLife(ctx, {
+      time: this.time,
+      place: this.place,
+      alarm: this.phaseName === "alarm",
+      calm: this.calm,
+      player: this.player,
+      smokes: this.smokes,
+      flags: this.flags,
+      beams: this.laserBeams(),
+      result: this.result,
+      prompt: this.prompt,
+    });
+
+    for (const pack of this.packs) drawPack(ctx, pack, this.time);
+    for (const coin of this.coins) drawCoin(ctx, coin, this.time);
+    for (const item of this.items) drawPickup(ctx, item, this.time);
+    this.drawRopes(ctx);
+    for (const p of this.particles) drawParticle(ctx, p);
+    const actors = this.fighters.filter((f) => f.respawn <= 0).sort((a, b) => a.y - b.y);
+    for (const echo of this.echoes) this.drawEcho(ctx, echo);
+    for (const blast of this.blasts) this.drawBlast(ctx, blast);
+    for (const f of actors) drawCharacter(ctx, f, this.time);
+    for (const c of this.clowns) drawClown(ctx, c, this.time);
+    drawHangings(ctx, this.time, this.phase === "play" && this.phaseName === "alarm");
+
+    if (this.phase === "lobby") {
+      drawCharacter(ctx, {
+        x: 210 + Math.sin(this.time * 0.8) * 26,
+        y: 590,
+        angle: Math.sin(this.time * 0.6) * 0.9,
+        moving: true,
+        look: LOOKS.ember,
+        name: "",
+        hp: 100,
+        maxHp: 100,
+        isPlayer: true,
+        recoil: 0,
+        hitFlash: 0,
+        invuln: 0,
+        respawn: 0,
+      }, this.time);
+      drawCharacter(ctx, {
+        x: 1060,
+        y: 210 + Math.cos(this.time * 0.7) * 20,
+        angle: Math.PI + Math.sin(this.time * 0.5) * 0.5,
+        moving: true,
+        look: LOOKS.tusch,
+        name: "",
+        hp: 100,
+        maxHp: 100,
+        isPlayer: false,
+        recoil: 0,
+        hitFlash: 0,
+        invuln: 0,
+        respawn: 0,
+      }, this.time);
+    }
+
+    for (const b of this.bullets) drawBullet(ctx, b);
+    for (const g of this.grenades) drawBullet(ctx, g);
+    for (const fl of this.floaters) drawFloater(ctx, fl);
+    ctx.restore();
+
+    if (this.phase !== "play" || !this.player) {
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = "#c8b48a";
+      ctx.fillRect(0, 0, this.cssW, this.cssH);
+      ctx.restore();
+      return;
+    }
+
+    const rows = [...this.fighters]
+      .sort((a, b) => b.frags - a.frags || a.name.localeCompare(b.name, "sv"))
+      .map((f) => ({
+        name: f.name,
+        frags: f.frags,
+        deaths: f.deaths,
+        clowns: f.clownScore || 0,
+        isPlayer: f.isPlayer,
+        color: f.look.body,
+      }));
+
+    const mouse = this.input.mouse;
+    drawHud(ctx, {
+      player: this.player,
+      showCoins: COINS_ON,
+      smokeCd: this.player.smokeCd || 0,
+      surf: this.player.surf || 0,
+      prompt: this.prompt,
+      clownYou: this.player.clownScore || 0,
+      clownLead: Math.max(0, ...this.fighters.map((f) => f.clownScore || 0)),
+      ctf: this.ctf,
+      feed: this.feed,
+      rows,
+      time: this.time,
+      vignette: this.vignette,
+      healFlash: this.healFlash,
+      fragPop: this.fragPop,
+      callout: this.callout,
+      calloutT: this.calloutT,
+      hintStrong: this.playTime < 7,
+      banner: this.linkLost ? "Tappade kontakten" : this.player.respawn > 0 ? "Utslagen" : "",
+      bannerSub: this.linkLost ? "Anslutningen till rummet dog" : this.player.respawn > 0 ? `Tillbaka om ${Math.ceil(this.player.respawn)}` : "",
+      musicMuted: !!sfx.musicMuted,
+      musicVolume: sfx.musicVolume ?? 0.4,
+      crosshair: { x: mouse.cssX, y: mouse.cssY },
+      roomCode: "",
+      shareLink: this.shareLink,
+      chat: this.chat,
+      chatOpen: this.chatOpen,
+      calm: this.calm,
+      phase: this.phaseName,
+      matchLeft: this.matchLeft(),
+      board: this.input.keys.has("Tab") || this.phaseName === "podium",
+      slots: (this.player.slots || []).map((slot, index) => ({
+        key: index + 1,
+        name: KIND[slot.kind]?.name || slot.kind,
+        skip: slot.kind === "empty",
+        detail: slot.kind === "ultimate"
+          ? `${Math.max(0, Math.ceil((this.player.ultUntil || 0) - this.matchTime))}s`
+          : slot.kind === "fire"
+            ? (this.player.fireReload > this.matchTime ? "laddar" : String(this.player.fireMag ?? FIRE_MAG))
+            : slot.ammo != null ? String(slot.ammo) : KIND[slot.kind]?.detail || "",
+      })).filter((slot) => !slot.skip),
+      slot: this.player.slot || 0,
+      podium: this.podiumRows,
+    }, this.cssW, this.cssH);
+  }
+}
