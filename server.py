@@ -43,7 +43,6 @@ INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 1560, 1000
 MAP_BUTTONS = {"beach": (640, 324), "riviera": (920, 324)}
 COINS_ON = False
-MATCH_MODE_LEN = 300
 GUN_DAMAGE = 34
 PARRY_WINDOW = .18
 COUNTER_TIME = 2.5
@@ -54,11 +53,8 @@ PACK_WAIT = 8.0
 GUN_REACH = 1920
 KNIFE_REACH = 190
 SAFE_TIME = 1.15
-MATCH_LEN = 300
-HUNTS = (150,)
-HUNT_LEN = 15
-CLOWN_CAP = 56
-CLOWN_START = 40
+MATCH_LEN = 120
+BOUNTY_SHIELD = 25
 PODIUM_LEN = 8
 ULT_TIME = 8
 AMMO = {"fire": 1, "shield": 1}
@@ -104,32 +100,6 @@ PLATS = (
     ('p1', 'deck', 1598, 964, 244, 160, 'both'),
     ('p2', 'deck', 1598, 220, 244, 160, 'both'),
     ('p3', 'deck', 598, 964, 244, 160, 'both'),
-)
-CLOWN_SPOTS = (
-    (510, 410),
-    (1930, 934),
-    (1930, 410),
-    (510, 934),
-    (930, 412),
-    (1510, 932),
-    (1510, 412),
-    (930, 932),
-    (810, 521),
-    (1630, 823),
-    (1630, 521),
-    (810, 823),
-    (380, 780),
-    (2060, 564),
-    (2060, 780),
-    (380, 564),
-    (1120, 600),
-    (1320, 744),
-    (1320, 600),
-    (1120, 744),
-    (1090, 335),
-    (1350, 1009),
-    (1350, 335),
-    (1090, 1009),
 )
 LAGOONS = (
     (740, 672, 88, 52),
@@ -516,6 +486,7 @@ def public_player(room, p, ult=False):
         "a": round(p["a"], 3),
         "hp": p["hp"],
         "frags": p["frags"],
+        "bounties": p["bounties"],
         "deaths": p["deaths"],
         "streak": p["streak"],
         "counter": round(max(0, p.get("counter_until", 0) - time.monotonic()), 2),
@@ -569,6 +540,15 @@ def public_flags(room, now):
     return rows
 
 
+def bounty_target(room):
+    if room["place"] != "arena" or room["mode"] != "dm":
+        return ""
+    ranked = sorted(room["players"].values(), key=lambda p: -p["frags"])
+    if len(ranked) < 2 or ranked[0]["frags"] == ranked[1]["frags"]:
+        return ""
+    return ranked[0]["id"] if ranked[0]["alive"] else ""
+
+
 def match_blob(room):
     now = time.monotonic()
     elapsed = 0 if room.get("place") != "arena" else now - room["started"]
@@ -581,9 +561,8 @@ def match_blob(room):
         podium = [{"name": p["name"], "frags": p["frags"]} for p in ranked[:3]]
     return {
         "e": round(elapsed, 2),
+        "bounty": bounty_target(room),
         "phase": phase,
-        "clowns": [{"id": c["id"], "x": round(c["x"]), "y": round(c["y"]), "hp": c["hp"]} for c in room["clowns"] if c["hp"] > 0],
-        "scores": room["scores"],
         "ult": ult_id,
         "ultLeft": round(ult_left, 2),
         "items": public_items(room, now),
@@ -675,16 +654,10 @@ def fresh_room():
         "place": "hub",
         "mode": "",
         "map": "beach",
-        "clowns": [],
-        "scores": {},
         "ult": "",
         "ult_until": 0.0,
-        "alarmed": False,
-        "awarded": False,
         "items": [],
         "coins": [],
-        "hunt": -1,
-        "clown_seq": 0,
         "next_snap": 0.0,
         "chat": [],
         "flags": fresh_flags(),
@@ -757,6 +730,7 @@ def new_player(room, pid, name, spot, team=""):
         "a": math.atan2(WORLD_H / 2 - spot[1], WORLD_W / 2 - spot[0]),
         "hp": 100,
         "frags": 0,
+        "bounties": 0,
         "deaths": 0,
         "streak": 0,
         "dodge": False,
@@ -782,7 +756,6 @@ def new_player(room, pid, name, spot, team=""):
 
 def forget_player(room, pid):
     room["pending"].discard(pid)
-    room["scores"].pop(pid, None)
     for other in room["players"].values():
         if other.get("target") and other["target"]["id"] == pid:
             other.update(target=None, path=[], think=0)
@@ -816,7 +789,6 @@ def fill_bots(room, now):
         bot.update(bot=True, think=0, fire_at=now+.65, strafe=random.choice((-1, 1)),
                    switch=now+1, path=[], dodge_until=0, dodge_ready=now+1, aim_error=0)
         room["players"][pid] = bot
-        room["scores"][pid] = 0
 
 
 async def on_hello(session, writer, msg, host):
@@ -917,6 +889,12 @@ def hist_at(player, when):
 
 
 def kill_player(room, victim, attacker):
+    # Check the lead before applying the frag, including a kill that ties the score.
+    if attacker and attacker is not victim and attacker["alive"] and bounty_target(room) == victim["id"]:
+        attacker["bounties"] += 1
+        bonus = min(BOUNTY_SHIELD, max(0, SHIELD_HP - attacker["shield"]))
+        attacker["shield"] += bonus
+        broadcast(room, {"t":"bounty", "id":attacker["id"], "bonus":bonus, "shield":attacker["shield"]})
     victim.update(counter_until=0, combo=0, combo_until=0)
     victim["alive"] = False
     if victim.get("bot"):
@@ -1049,21 +1027,6 @@ async def on_hit(room, player, msg):
         if knife or not shots or not player["kit"].get(weapon):
             return
         shots.pop(0)
-    if target_id.startswith("c"):
-        clown = next((c for c in room["clowns"] if c["id"] == target_id and c["hp"] > 0), None)
-        if not clown:
-            return
-        dist = math.hypot(clown["x"] - player["x"], clown["y"] - player["y"])
-        reach = KNIFE_REACH if knife else (1400 if weapon == "sniper" else 1200 if weapon == "fire" else 900 if weapon == "ak" else 760)
-        if weapon in BEACH_GUNS:
-            reach = BEACH_GUNS[weapon][2]
-        if dist > reach:
-            return
-        clown["hp"] = 0
-        if clown["hp"] <= 0:
-            room["scores"][player["id"]] = room["scores"].get(player["id"], 0) + 1
-            room["clowns"] = [c for c in room["clowns"] if c["hp"] > 0]
-        return
     target = room["players"].get(target_id)
     if not target or target is player or not target["alive"]:
         return
@@ -1145,16 +1108,6 @@ async def on_boom(room, player, msg):
         victims.append((other, amount))
     for other, amount in victims:
         hurt_player(room, other, player, amount, False)
-    gained = 0
-    for clown in room["clowns"]:
-        if clown["hp"] <= 0:
-            continue
-        if math.hypot(clown["x"] - x, clown["y"] - y) <= radius:
-            clown["hp"] = 0
-            gained += 1
-    if gained:
-        room["scores"][player["id"]] = room["scores"].get(player["id"], 0) + gained
-    room["clowns"] = [c for c in room["clowns"] if c["hp"] > 0]
 
 
 async def on_nova(room, player, msg):
@@ -1204,107 +1157,19 @@ def on_take(room, player, msg):
     broadcast(room, snap_of(room))
 
 
-def clown_spot(room):
-    living = [(p["x"], p["y"]) for p in room["players"].values() if p["alive"]]
-    for _ in range(30):
-        spot = random.choice(CLOWN_SPOTS)
-        x = spot[0] + random.uniform(-50, 50)
-        y = spot[1] + random.uniform(-36, 36)
-        if point_blocked(x, y, 16) or in_lagoon(x, y) or in_palm(x, y):
-            continue
-        if any(math.hypot(x - px, y - py) < 120 for px, py in living):
-            continue
-        return x, y
-    spot = random.choice(CLOWN_SPOTS)
-    return spot[0], spot[1]
-
-
-def spawn_clown(room, x=None, y=None):
-    if x is None:
-        x, y = clown_spot(room)
-    room["clown_seq"] = room.get("clown_seq", 0) + 1
-    room["clowns"].append({
-        "id": f"c{room['clown_seq']}",
-        "x": x,
-        "y": y,
-        "hp": 1,
-        "swing": 0.0,
-    })
-
-
-def spawn_clowns(room):
-    room["clowns"] = []
-    room["scores"] = {pid: 0 for pid in room["players"]}
-    for i in range(CLOWN_START):
-        spot = CLOWN_SPOTS[i % len(CLOWN_SPOTS)]
-        x = spot[0] + (i % 3 - 1) * 28
-        y = spot[1] + (i % 2) * 18
-        if in_lagoon(x, y) or in_palm(x, y) or point_blocked(x, y, 16):
-            x, y = clown_spot(room)
-        spawn_clown(room, x, y)
-
-
-def active_hunt(elapsed):
-    for index, start in enumerate(HUNTS):
-        if start <= elapsed < start + HUNT_LEN:
-            return index
-    return -1
-
-
-def move_clowns(room, dt, now):
-    living = [p for p in room["players"].values() if p["alive"]]
-    for clown in room["clowns"]:
-        if clown["hp"] <= 0 or not living:
-            continue
-        target = min(living, key=lambda p: math.hypot(p["x"] - clown["x"], p["y"] - clown["y"]))
-        dx = target["x"] - clown["x"]
-        dy = target["y"] - clown["y"]
-        dist = math.hypot(dx, dy) or 1
-        step = 350 * dt
-        nx = clown["x"] + (dx / dist) * step
-        ny = clown["y"] + (dy / dist) * step
-        if INNER_X + 14 <= nx <= INNER_R - 14 and not point_blocked(nx, clown["y"], 14):
-            clown["x"] = nx
-        if not point_blocked(clown["x"], ny, 14):
-            clown["y"] = ny
-        if dist < 42 and now - clown["swing"] > 0.8:
-            clown["swing"] = now
-            if not target["dodge"] and now >= target["safe"]:
-                hurt_player(room, target, None, 10, False)
-
-
-def award_ult(room, now):
-    best = ""
-    score = 0
-    for pid, n in room["scores"].items():
-        if n > score and pid in room["players"]:
-            score = n
-            best = pid
-    room["clowns"] = []
-    if best:
-        room["ult"] = best
-        room["ult_until"] = now + ULT_TIME
-
-
 def reset_match(room, now):
     room["started"] = now
     room["phase"] = "play"
-    room["clowns"] = []
-    room["scores"] = {}
     room["ult"] = ""
     room["ult_until"] = 0.0
-    room["alarmed"] = False
-    room["awarded"] = False
     room["items"] = make_items(room)
     room["coins"] = place_coins()
-    room["hunt"] = -1
-    room["clowns"] = []
-    room["clown_seq"] = 0
     for i, player in enumerate(room["players"].values()):
         spot = SPAWNS[i % len(SPAWNS)]
         player["x"], player["y"] = spot
         player["hp"] = 100
         player["alive"] = True
+        player["bounties"] = 0
         player["frags"] = 0
         player["deaths"] = 0
         player["streak"] = 0
@@ -1432,8 +1297,6 @@ def position(p):
 def plan_bot(room, bot, now):
     pos = position(bot)
     enemies = [p for p in room["players"].values() if p is not bot and p["alive"]]
-    if room["hunt"] >= 0:
-        enemies += [c for c in room["clowns"] if c["hp"] > 0]
     enemies.sort(key=lambda p: math.dist(pos, position(p)))
     target = next((p for p in enemies if math.dist(pos, position(p)) < 690
                    and clear_shot(room, pos, position(p))), None)
@@ -1549,11 +1412,6 @@ def advance_bot_shot(room, shot, dt, now):
         x,y = position(shot)
         if not shot["pierce"] and point_blocked(x,y,r):
             return False
-        for clown in room["clowns"]:
-            if clown["hp"] > 0 and math.dist((x,y),position(clown)) <= 26+r:
-                clown["hp"] = 0
-                room["scores"][owner["id"]] += 1
-                return False
         for p in room["players"].values():
             if p is owner or not p["alive"] or p["dodge"]:
                 continue
@@ -1606,9 +1464,6 @@ def begin_match(room, mode, now):
     room["smoke"] = []
     fill_bots(room, now)
     room["started"] = now
-    room["hunt"] = -1
-    room["clowns"] = []
-    room["scores"] = {pid: 0 for pid in room["players"]}
     room["ult"] = ""
     room["ult_until"] = 0.0
     room["items"] = make_items(room)
@@ -1629,6 +1484,7 @@ def begin_match(room, mode, now):
         p["alive"] = True
         p["shield"] = 0
         p["kit"] = {}
+        p["bounties"] = 0
         p["frags"] = 0
         p["deaths"] = 0
         p["streak"] = 0
@@ -1649,7 +1505,7 @@ def end_match(room, now):
     room["result"] = {
         "title": title,
         "rows": [dict(id=p["id"], name=p["name"], look=p["look"], frags=p["frags"],
-                      deaths=p["deaths"], clowns=room["scores"].get(p["id"], 0))
+                      deaths=p["deaths"], bounties=p["bounties"])
                  for p in standings],
     }
     for pid, p in list(room["players"].items()):
@@ -1660,7 +1516,6 @@ def end_match(room, now):
     room["pending"] = set(room["players"])
     room["ult"] = ""
     room["ult_until"] = 0
-    room["clowns"] = []
     room["items"] = []
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
@@ -1694,23 +1549,6 @@ def update_match(room, dt, now):
     if elapsed >= MATCH_LEN:
         end_match(room, now)
         return
-    hunt = active_hunt(elapsed) if room.get("mode") == "dm" else -1
-    room["phase"] = "alarm" if hunt >= 0 else "play"
-    prev = room.get("hunt", -1)
-    if hunt != prev:
-        if prev >= 0:
-            award_ult(room, now)
-        if hunt >= 0:
-            spawn_clowns(room)
-            room["clown_at"] = now + 0.45
-        room["hunt"] = hunt
-    elif hunt >= 0:
-        move_clowns(room, dt, now)
-        alive = [c for c in room["clowns"] if c["hp"] > 0]
-        room["clowns"] = alive
-        if now >= room.get("clown_at", 0) and len(alive) < CLOWN_CAP:
-            spawn_clown(room)
-            room["clown_at"] = now + 0.45
     if room.get("ult") and now > room.get("ult_until", 0):
         room["ult"] = ""
     tick_items(room, now)

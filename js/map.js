@@ -41,11 +41,6 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
   id: "p"+i, kind: "deck", name: "Däck", x:x-122, y:y-80, w:244, h:160, ramp:"both",
 }));
 
-export const CLOWN_SPOTS = [
-  ...corners(510,410), ...corners(930,412), ...corners(810,521),
-  ...corners(380,780), ...corners(1120,600), ...corners(1090,335),
-].map(({x,y}) => [x,y]);
-
 export const TERRACES = {
   teal: { x: 52, y: 462, w: 120, h: 420, team: "teal" },
   coral: { x: INNER_R + 16, y: 462, w: 140, h: 420, team: "coral" },

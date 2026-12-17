@@ -1256,112 +1256,6 @@ export function drawPack(ctx, pack, time) {
 }
 
 // Paint the detailed mask once at double resolution for the whole horde.
-let clownMask;
-function makeClownMask() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 144;
-  canvas.height = 144;
-  const c = canvas.getContext("2d");
-  c.scale(2,2);
-  c.translate(36,44);
-  const oval = (x,y,w,h,color,angle=0) => {
-    c.fillStyle = color;
-    c.beginPath();
-    c.ellipse(x,y,w,h,angle,0,Math.PI*2);
-    c.fill();
-  };
-  for (const side of [-1,1]) {
-    for (let i=0;i<7;i++) {
-      const x = side*(18+Math.sin(i*.65)*7), y = -16+i*4;
-      blob(c,x,y,7,6,0,i%2 ? "#b51736" : "#791333",1.6);
-      oval(x-2,y-2,2.7,1.3,"#fb643f",-.5);
-    }
-  }
-  blob(c,0,-1,20,21,0,"#efe6cb",2.4);
-  // Bent striped party hat with a tarnished brass bell.
-  c.save();
-  c.translate(-5,-17);
-  c.rotate(-.29);
-  c.beginPath();
-  c.moveTo(-11,1);
-  c.lineTo(1,-21);
-  c.lineTo(11,1);
-  c.closePath();
-  c.fillStyle = "#392345";
-  c.fill();
-  c.clip();
-  c.fillStyle = "#ea3b43";
-  for (let y=-19;y<2;y+=8) c.fillRect(-12,y,24,4);
-  c.restore();
-  blob(c,-10,-37,4,4,0,"#ffbe49",1.4);
-  for (const side of [-1,1]) {
-    c.save();
-    c.scale(side,1);
-    c.fillStyle = "#a51d41";
-    c.beginPath();
-    c.moveTo(5,-5);
-    c.lineTo(13,-17);
-    c.lineTo(11,-5);
-    c.lineTo(13,6);
-    c.closePath();
-    c.fill();
-    oval(8,-5,6.6,4.7,"#251627",-.42);
-    glow(c,7,-5,7,"#ff381bbf");
-    oval(7,-5,2.4,2.1,"#ffb326");
-    oval(7,-5,.8,1.8,"#340e29");
-    oval(6,-6,.7,.7,"#fffceb");
-    oval(14,3,2,1.4,"#bf3050");
-    c.restore();
-  }
-  c.beginPath();
-  c.moveTo(-15,4);
-  c.quadraticCurveTo(0,11,15,4);
-  c.bezierCurveTo(11,21,-11,21,-15,4);
-  c.fillStyle = "#240f21";
-  c.fill();
-  c.strokeStyle = "#ad1231";
-  c.lineWidth = 3;
-  c.stroke();
-  for (let i=-3;i<=3;i++) {
-    const x=i*3.1,y=8-i*i*.22;
-    c.fillStyle = "#fff4d9";
-    c.beginPath();
-    c.moveTo(x-1.4,y);
-    c.lineTo(x+.3,y+3.3+(i%2));
-    c.lineTo(x+1.4,y);
-    c.fill();
-  }
-  blob(c,0,1,5,4.5,0,"#e0193d",1.3);
-  oval(-1,-1,1.7,1,"#ffe3bd");
-  return canvas;
-}
-
-export function drawClown(ctx, c, time) {
-  if (c.hp <= 0) return;
-  clownMask ??= makeClownMask();
-  const phase = time*10 + hash(String(c.id).charCodeAt(String(c.id).length-1))*6;
-  const stride = Math.sin(phase);
-  ctx.save();
-  ctx.translate(c.x,c.y);
-  ctx.fillStyle = "#27122e55";
-  ctx.beginPath();
-  ctx.ellipse(0,27,22,7,0,0,Math.PI*2);
-  ctx.fill();
-  for (const side of [-1,1]) {
-    const step = side*stride;
-    blob(ctx,side*10,23+step*4,9,5,side*.18,"#841537",2);
-    limb(ctx,side*9,8,side*20,13-step*6,"#452849",8);
-    blob(ctx,side*21,13-step*6,5,5,0,"#fff1c8",1.6);
-  }
-  ctx.translate(0,Math.cos(phase*2)*1.5);
-  blob(ctx,0,10,14,13,0,c.tint || "#a52744",2);
-  for (const x of [-10,-5,0,5,10]) blob(ctx,x,6-Math.abs(x)*.25,4,5,x*.06,"#ffe6b9",1);
-  blob(ctx,0,16,3,3,0,"#412241",1);
-  ctx.rotate(stride*.1+.12*Math.sin(phase*.31));
-  ctx.drawImage(clownMask,-36,-54,72,72);
-  ctx.restore();
-}
-
 export function drawCoin(ctx, coin, time) {
   if (coin.holder) return;
   const bob = Math.sin(time * 4 + coin.x) * 4;
@@ -2360,6 +2254,27 @@ export function drawCharacter(ctx, f, time) {
 
   if (!f.name) return;
   const plateY = f.y - 50;
+  if (f.bounty) {
+    ctx.save();
+    ctx.translate(f.x,plateY-21);
+    glow(ctx,0,0,26,"#ffac29aa");
+    ctx.beginPath();
+    ctx.moveTo(-12,7);
+    ctx.lineTo(-16,-7);
+    ctx.lineTo(-6,0);
+    ctx.lineTo(0,-11);
+    ctx.lineTo(6,0);
+    ctx.lineTo(16,-7);
+    ctx.lineTo(12,7);
+    ctx.closePath();
+    ctx.fillStyle = wash(ctx,-10,8,"#fffde0","#ffdc4a","#f18c23");
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    blob(ctx,0,2,2.5,3,0,"#ec354b",1);
+    ctx.restore();
+  }
   ctx.font = "700 14px Fredoka, Trebuchet MS, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -2585,40 +2500,33 @@ function drawMatchHud(ctx, hud, cssW, cssH) {
     }
     return;
   }
-  const left = Math.max(0, hud.matchLeft ?? 0);
+  const left = Math.ceil(Math.max(0, hud.matchLeft ?? 0));
   const m = Math.floor(left / 60);
   const s = Math.floor(left % 60);
   const clock = `${m}:${String(s).padStart(2, "0")}`;
-  const label = phase === "alarm" ? `CLOWN ${clock}` : phase === "podium" ? `NYTT GAME ${clock}` : clock;
+  const label = phase === "podium" ? `NYTT GAME ${clock}` : clock;
   ctx.font = "700 22px Fredoka, Trebuchet MS, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const w = ctx.measureText(label).width + 28;
-  ctx.fillStyle = phase === "alarm" ? "rgba(255, 214, 214, 0.94)" : "rgba(255,248,235,0.92)";
+  ctx.fillStyle = left <= 15 ? "#ffdbab" : "rgba(255,248,235,0.92)";
   roundBox(ctx, cssW / 2 - w / 2, 54, w, 32, 12);
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  ctx.fillStyle = phase === "alarm" ? "#a32020" : INK;
+  ctx.fillStyle = left <= 15 ? "#a32020" : INK;
   ctx.fillText(label, cssW / 2, 70);
-  if (phase === "alarm") {
-    const you = hud.clownYou || 0;
-    const lead = hud.clownLead || 0;
-    ctx.font = "700 46px Fredoka, Trebuchet MS, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const line = `DU ${you}    LEDAREN ${lead}`;
-    const tw = ctx.measureText(line).width + 56;
-    const by = cssH * 0.4;
-    ctx.fillStyle = "rgba(255, 236, 236, 0.94)";
-    roundBox(ctx, cssW / 2 - tw / 2, by - 36, tw, 72, 18);
+  const leader = hud.rows.find(row => row.bounty);
+  if (leader) {
+    ctx.save();
+    ctx.fillStyle = "#281931e8";
+    roundBox(ctx,cssW/2-102,89,204,25,11);
     ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#9a1414";
-    ctx.stroke();
-    ctx.fillStyle = "#7a1010";
-    ctx.fillText(line, cssW / 2, by);
+    ctx.font = "700 15px Fredoka,sans-serif";
+    ctx.fillStyle = "#ffda69";
+    ctx.fillText(leader.isPlayer ? "BOUNTY  /  DU JAGAS!" : "BOUNTY  /  "+leader.name,cssW/2,102,190);
+    ctx.restore();
   }
   if ((hud.surf || 0) > 0) {
     ctx.font = "700 18px Fredoka, Trebuchet MS, sans-serif";
@@ -2675,7 +2583,7 @@ function drawMatchHud(ctx, hud, cssW, cssH) {
   }
 
   if (hud.board && hud.rows?.length) {
-    const board = [...hud.rows].sort((a, b) => b.frags - a.frags || (b.clowns || 0) - (a.clowns || 0) || a.deaths - b.deaths);
+    const board = [...hud.rows].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
     const rowH = 36;
     const bh = 64 + board.length * rowH;
     const bw = 460;
@@ -2698,7 +2606,7 @@ function drawMatchHud(ctx, hud, cssW, cssH) {
     ctx.fillText("Namn", bx + 78, by + 52);
     ctx.textAlign = "right";
     ctx.fillText("Fraggar", bx + bw - 150, by + 52);
-    ctx.fillText("Clowns", bx + bw - 70, by + 52);
+    ctx.fillText("Bounty", bx + bw - 70, by + 52);
     ctx.fillText("Död", bx + bw - 18, by + 52);
     board.forEach((row, i) => {
       const y = by + 64 + i * rowH + 16;
@@ -2719,7 +2627,7 @@ function drawMatchHud(ctx, hud, cssW, cssH) {
       ctx.fillText(row.name, bx + 74, y, 160);
       ctx.textAlign = "right";
       ctx.fillText(String(row.frags), bx + bw - 150, y);
-      ctx.fillText(String(row.clowns || 0), bx + bw - 70, y);
+      ctx.fillText(String(row.bounties || 0), bx + bw - 70, y);
       ctx.fillText(String(row.deaths), bx + bw - 18, y);
     });
   }
@@ -2779,12 +2687,6 @@ function drawChatLog(ctx, hud, cssW, cssH) {
 
 export function drawHud(ctx, hud, cssW, cssH) {
   const { player, feed, rows, time } = hud;
-
-  if (hud.phase === "alarm" && !hud.calm) {
-    const wave = 0.5 + 0.5 * Math.sin(time * 15);
-    ctx.fillStyle = `rgba(190, 6, 14, ${0.2 + 0.48 * wave})`;
-    ctx.fillRect(0, 0, cssW, cssH);
-  }
 
   if (hud.vignette > 0.02) {
     const g = ctx.createRadialGradient(cssW / 2, cssH / 2, cssW * 0.28, cssW / 2, cssH / 2, cssW * 0.62);

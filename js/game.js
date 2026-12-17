@@ -1,6 +1,6 @@
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { sunset, drawOffshore } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -12,7 +12,6 @@ import {
   drawParticle,
   drawFloater,
   drawCharacter,
-  drawClown,
   drawCoin,
   drawHud,
   drawRoomLife,
@@ -35,12 +34,7 @@ const KNIFE_REACH = 88;
 const GRAPPLE_CD = 7.5;
 const GRAPPLE_RANGE = 780;
 const GRAPPLE_SPEED = 1120;
-const MATCH_LEN = 300;
-const HUNTS = [150];
-const HUNT_LEN = 15;
-const CLOWN_CAP = 56;
-const CLOWN_START = 40;
-const CLOWN_SPEED = 350;
+const MATCH_LEN = 120;
 const PODIUM_LEN = 8;
 const ULT_TIME = 8;
 const COINS_ON = false;
@@ -260,7 +254,6 @@ export class Game {
     this.blasts = [];
     this.echoes = [];
     this.hooks = [];
-    this.clowns = [];
     this.coins = [];
     this.smokes = [];
     this.flags = [];
@@ -270,9 +263,6 @@ export class Game {
     this.partyUntil = 0;
     this.calm = false;
     this.beam = null;
-    this.hunt = -1;
-    this.clownSeq = 0;
-    this.clownSpawn = 0;
     this.items = [];
     this.matchTime = 0;
     this.phaseName = "play";
@@ -427,7 +417,7 @@ export class Game {
       fireReload: 0,
       spent: {},
       hist: [],
-      clownScore: 0,
+      bounties: 0,
       ultUntil: 0,
       streak: 0,
       strafe: Math.random() < 0.5 ? -1 : 1,
@@ -492,14 +482,10 @@ export class Game {
     this.updatePickups();
     if (!this.online) {
       this.matchTime += dt;
-      this.advanceMatch(dt);
+      this.advanceMatch();
     } else if (this.matchSyncAt) {
       this.matchTime = this.matchSync + (performance.now() - this.matchSyncAt) / 1000;
     }
-    if (this.phaseName === "alarm" && !this.linkLost) {
-      sfx.circusStart();
-      sfx.tickCircus();
-    } else sfx.circusStop();
     for (const cloud of this.smokes) cloud.life -= dt;
     this.smokes = this.smokes.filter((cloud) => cloud.life > 0);
     for (const fighter of this.fighters) {
@@ -512,14 +498,6 @@ export class Game {
     }
     this.prompt = this.promptText();
     this.expireUlt();
-    if (this.online) {
-      for (const clown of this.clowns) {
-        if (clown.tx == null) continue;
-        clown.x += (clown.tx - clown.x) * Math.min(1, dt * 8);
-        clown.y += (clown.ty - clown.y) * Math.min(1, dt * 8);
-      }
-    }
-
     for (const p of this.particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -733,20 +711,6 @@ export class Game {
         best = dist;
         target = other;
       }
-    }
-    let clown = null;
-    for (const c of this.clowns) {
-      if (c.hp <= 0) continue;
-      const dist = Math.hypot(c.x - f.x, c.y - f.y);
-      if (dist < best && this.hasLos(f.x, f.y, c.x, c.y)) {
-        best = dist;
-        clown = c;
-        target = null;
-      }
-    }
-    if (clown) {
-      this.hurtClown(clown, clown.hp, f.id, "knife");
-      return;
     }
     if (target && this.online) {
       if (target.isRemote && this.net) this.net.send({ t: "hit", target: target.id, knife: true, w: "knife" });
@@ -1048,13 +1012,6 @@ export class Game {
         return false;
       }
       this.spark(b.x, b.y, b.weapon === "fire" ? "#ffb03a" : "#cbb48a", 5);
-      return true;
-    }
-    for (const c of this.clowns) {
-      if (c.hp <= 0) continue;
-      if (Math.hypot(c.x - b.x, c.y - b.y) > (c.r || 16) + b.r) continue;
-      this.hurtClown(c, b.weapon === "fire" ? c.hp : b.damage, b.owner, b.weapon || "pistol");
-      this.spark(b.x, b.y, "#fff4c2", 6);
       return true;
     }
     for (const f of this.fighters) {
@@ -1523,7 +1480,7 @@ export class Game {
       this.phaseName = "hub";
       this.items = [];
     } else {
-      this.phaseName = msg.phase === "alarm" ? "alarm" : "play";
+      this.phaseName = "play";
     }
   }
 
@@ -1609,7 +1566,6 @@ export class Game {
     if (msg.t === "closed") {
       if (!this.online) return;
       this.linkLost = true;
-      sfx.circusStop();
       this.feed.unshift({ text: "Tappade kontakten med rummet", life: 8, color: "#a33b32" });
       return;
     }
@@ -1633,6 +1589,15 @@ export class Game {
       if (dancer) dancer.danceUntil = this.time+2;
     }
     else if (msg.t === "powerup") sfx.powerUp();
+    else if (msg.t === "bounty") {
+      const hunter = this.fighters.find(f => f.id === msg.id);
+      if (!hunter) return;
+      hunter.shield = msg.shield;
+      this.spark(hunter.x,hunter.y,"#ffcf47",14);
+      const reward = msg.bonus ? " +" + msg.bonus + " armor" : "";
+      this.feed.unshift({text:"Bounty! " + hunter.name + reward, life:3, color:"#a45113"});
+      if (hunter.isPlayer) sfx.chime([523,784,1047]);
+    }
     else if (msg.t === "parry") this.perfectGuard(msg);
     else if (msg.t === "guard") {
       const owner = this.fighters.find(f => f.id === msg.id);
@@ -1689,6 +1654,7 @@ export class Game {
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
       f.counter = p.counter || 0;
       if (typeof p.frags === "number") f.frags = p.frags;
+      f.bounties = p.bounties || 0;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
       if (typeof p.shield === "number") {
@@ -1778,7 +1744,6 @@ export class Game {
         this.victory = {result:this.result, started:this.time};
         this.feed = [];
         this.fragPop = this.calloutT = this.vignette = 0;
-        sfx.circusStop();
         sfx.setVictory(true);
       }
       const me = (msg.players || []).find((p) => p.id === this.netId);
@@ -2060,16 +2025,12 @@ export class Game {
     this.matchSync = 0;
     this.matchSyncAt = 0;
     this.phaseName = "play";
-    this.clowns = [];
     this.grenades = [];
     this.blasts = [];
     this.echoes = [];
     this.hooks = [];
     this.podiumRows = [];
-    this.hunt = -1;
-    this.clownSpawn = 0;
     this.scatterCoins();
-    sfx.circusStop();
     const pool = [...UPGRADES];
     this.items = PLATEAUS.map((p) => {
       const spot = itemPoint(p);
@@ -2088,17 +2049,8 @@ export class Game {
     });
   }
 
-  huntNow(t = this.matchTime) {
-    for (let i = 0; i < HUNTS.length; i++) {
-      if (t >= HUNTS[i] && t < HUNTS[i] + HUNT_LEN) return i;
-    }
-    return -1;
-  }
-
   matchLeft() {
     if (this.phaseName === "podium") return Math.max(0, MATCH_LEN + PODIUM_LEN - this.matchTime);
-    const hunt = this.huntNow();
-    if (this.phaseName === "alarm" && hunt >= 0) return Math.max(0, HUNTS[hunt] + HUNT_LEN - this.matchTime);
     return Math.max(0, MATCH_LEN - this.matchTime);
   }
 
@@ -2274,12 +2226,6 @@ export class Game {
       if (this.mode === "ctf" && attacker && f.team && attacker.team === f.team) continue;
       const amount = Math.max(18, Math.round(100 * (1 - dist / radius)));
       this.damage(f, Math.min(100, amount), attacker);
-    }
-    for (const c of this.clowns) {
-      if (c.hp <= 0) continue;
-      const dist = Math.hypot(c.x - g.x, c.y - g.y);
-      if (dist > radius) continue;
-      this.hurtClown(c, c.hp, g.owner, "grenade");
     }
   }
 
@@ -2602,7 +2548,7 @@ export class Game {
     }
   }
 
-  advanceMatch(dt) {
+  advanceMatch() {
     const t = this.matchTime;
     if (t >= MATCH_LEN + PODIUM_LEN) {
       this.resetSoloRound();
@@ -2612,72 +2558,10 @@ export class Game {
       if (this.phaseName !== "podium") this.openPodium();
       return;
     }
-    const hunt = this.huntNow(t);
-    if (hunt >= 0) {
-      if (this.hunt !== hunt) this.beginAlarm(hunt);
-      this.updateClowns(dt);
-      return;
-    }
-    if (this.phaseName === "alarm") this.endAlarm();
-  }
-
-  beginAlarm(index) {
-    this.phaseName = "alarm";
-    this.hunt = index;
-    this.clowns = [];
-    this.clownSeq = index * 100;
-    for (let i = 0; i < CLOWN_START; i++) this.spawnClown();
-    this.clownSpawn = 0.45;
-    for (const f of this.fighters) f.clownScore = 0;
-  }
-
-  spawnClown() {
-    const spot = CLOWN_SPOTS[Math.floor(Math.random() * CLOWN_SPOTS.length)];
-    const open = this.randomOpenPoint();
-    const useSpot = Math.random() < 0.75;
-    let x = useSpot ? spot.x + (Math.random() - 0.5) * 90 : open.x;
-    let y = useSpot ? spot.y + (Math.random() - 0.5) * 70 : open.y;
-    if (inLagoon(x, y, 20) || inPalm(x, y, 20)) {
-      x = open.x;
-      y = open.y;
-    }
-    this.clownSeq += 1;
-    const tones = ["#ef5b4c", "#f2c14e", "#3cbf8e", "#ee5a8a", "#7a4cff"];
-    this.clowns.push({
-      id: "c" + this.clownSeq,
-      x,
-      y,
-      tx: x,
-      ty: y,
-      hp: 1,
-      r: 26,
-      tint: tones[this.clownSeq % tones.length],
-      hair: this.clownSeq % 2 ? "#39b54a" : "#f27a1a",
-      hit: 0,
-    });
-  }
-
-  endAlarm() {
-    this.phaseName = "play";
-    this.hunt = -1;
-    sfx.circusStop();
-    let best = null;
-    let score = 0;
-    for (const f of this.fighters) {
-      if ((f.clownScore || 0) > score) {
-        score = f.clownScore;
-        best = f;
-      }
-    }
-    this.clowns = [];
-    if (best) this.giveUlt(best);
   }
 
   openPodium() {
     this.phaseName = "podium";
-    this.hunt = -1;
-    sfx.circusStop();
-    this.clowns = [];
     const ranked = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
     this.podiumRows = ranked.slice(0, 3).map((f) => ({ name: f.name, frags: f.frags }));
   }
@@ -2695,7 +2579,6 @@ export class Game {
       f.frags = 0;
       f.deaths = 0;
       f.streak = 0;
-      f.clownScore = 0;
       f.respawn = 0;
       f.down = false;
       f.announced = false;
@@ -2704,56 +2587,6 @@ export class Game {
       f.slot = 0;
       f.grapple = null;
     });
-  }
-
-  updateClowns(dt) {
-    this.clownSpawn -= dt;
-    if (this.clownSpawn <= 0) {
-      this.clownSpawn = 0.45;
-      if (this.clowns.filter((c) => c.hp > 0).length < CLOWN_CAP) this.spawnClown();
-    }
-    for (const c of this.clowns) {
-      if (c.hp <= 0) continue;
-      let target = null;
-      let best = Infinity;
-      for (const f of this.fighters) {
-        if (f.respawn > 0) continue;
-        const dist = Math.hypot(f.x - c.x, f.y - c.y);
-        if (dist < best) {
-          best = dist;
-          target = f;
-        }
-      }
-      if (!target) continue;
-      const dx = target.x - c.x;
-      const dy = target.y - c.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      c.x += (dx / dist) * CLOWN_SPEED * dt;
-      c.y += (dy / dist) * CLOWN_SPEED * dt;
-      if (dist < 40) {
-        c.hit = (c.hit || 0) - dt;
-        if (c.hit <= 0) {
-          c.hit = 0.8;
-          this.damage(target, 10, null);
-        }
-      }
-    }
-    this.clowns = this.clowns.filter((c) => c.hp > 0);
-  }
-
-  hurtClown(c, amount, ownerId, weapon) {
-    if (!c || c.hp <= 0) return;
-    if (this.online && this.net && ownerId === this.netId) {
-      this.net.send({ t: "hit", target: c.id, knife: weapon === "knife", w: weapon || "pistol" });
-    }
-    if (this.online) return;
-    c.hp -= amount;
-    if (c.hp > 0) return;
-    c.hp = 0;
-    const owner = this.fighters.find((f) => f.id === ownerId);
-    if (owner) owner.clownScore = (owner.clownScore || 0) + 1;
-    this.spark(c.x, c.y, "#ef5b4c", 8);
-    sfx.kill();
   }
 
   applyServerMatch(msg) {
@@ -2770,25 +2603,7 @@ export class Game {
     this.result = msg.result || null;
     this.waiting = msg.waiting || 0;
     if (msg.ctf) this.ctf = msg.ctf;
-    const tones = ["#ef5b4c", "#3d8bfd", "#3cbf8e", "#f2c14e"];
-    const previous = new Map(this.clowns.map((c) => [c.id, c]));
-    this.clowns = (msg.clowns || []).filter((c) => c.hp > 0).map((c, i) => {
-      const old = previous.get(c.id);
-      return {
-        id: c.id,
-        x: old ? old.x : c.x,
-        y: old ? old.y : c.y,
-        tx: c.x,
-        ty: c.y,
-        hp: c.hp,
-        r: 26,
-        tint: old?.tint || tones[i % tones.length],
-        hair: "#f2c14e",
-      };
-    });
-    if (msg.scores) {
-      for (const f of this.fighters) f.clownScore = msg.scores[f.id] || 0;
-    }
+    for (const f of this.fighters) f.bounty = f.id === msg.bounty;
     this.podiumRows = msg.podium || [];
     if (msg.items) this.applyServerItems(msg.items);
     if (msg.coins) this.applyServerCoins(msg.coins);
@@ -2825,7 +2640,6 @@ export class Game {
     this.player.frags = 0;
     this.player.deaths = 0;
     this.player.streak = 0;
-    this.player.clownScore = 0;
     this.player.slots = [{ kind: "pistol" }];
     this.player.slot = 0;
     this.player.ultUntil = 0;
@@ -2835,7 +2649,6 @@ export class Game {
       if (f.isPlayer) continue;
       f.frags = 0;
       f.deaths = 0;
-      f.clownScore = 0;
       f.hp = 100;
     }
   }
@@ -2985,11 +2798,11 @@ export class Game {
       ctx.clip();
     }
     ctx.drawImage(this.room, 0, 0);
-    if (this.place !== "hub") drawRoomLife(ctx, this.time, this.phase === "play" && this.phaseName === "alarm");
+    if (this.place !== "hub") drawRoomLife(ctx, this.time, false);
     drawBeachLife(ctx, {
       time: this.time,
       place: this.place,
-      alarm: this.phaseName === "alarm",
+      alarm: false,
       calm: this.calm,
       player: this.player,
       smokes: this.smokes,
@@ -3018,8 +2831,7 @@ export class Game {
       f.emote = this.place === "hub" && f.danceUntil > this.time;
       drawCharacter(ctx, f, this.time);
     }
-    for (const c of this.clowns) drawClown(ctx, c, this.time);
-    if (this.place !== "hub") drawHangings(ctx, this.time, this.phaseName === "alarm");
+    if (this.place !== "hub") drawHangings(ctx, this.time, false);
 
     if (this.phase === "lobby") {
       drawCharacter(ctx, {
@@ -3075,7 +2887,8 @@ export class Game {
         name: f.name,
         frags: f.frags,
         deaths: f.deaths,
-        clowns: f.clownScore || 0,
+        bounties: f.bounties,
+        bounty: f.bounty,
         isPlayer: f.isPlayer,
         color: f.look.body,
       }));
@@ -3089,8 +2902,6 @@ export class Game {
       smokeCd: this.player.smokeCd || 0,
       surf: this.player.surf || 0,
       prompt: this.prompt,
-      clownYou: this.player.clownScore || 0,
-      clownLead: Math.max(0, ...this.fighters.map((f) => f.clownScore || 0)),
       ctf: this.ctf,
       feed: this.feed,
       rows,

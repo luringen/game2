@@ -44,11 +44,10 @@ export class Sfx {
     this.musicVolume = Math.max(0, Math.min(1, amount));
     if (this.music) this.music.volume = this.musicVolume;
     this.victory.volume = this.musicVolume;
-    if (this.circusBus) this.circusBus.gain.value = this.musicMuted ? 0 : this.musicVolume;
   }
 
   startMusic() {
-    if (this.circus || this.musicMuted || !this.music) return;
+    if (this.musicMuted || !this.music) return;
     const track = this.celebrating && !this.victory.ended ? this.victory : this.music;
     const pending = track.play();
     if (pending && pending.catch) pending.catch(() => {});
@@ -399,25 +398,6 @@ export class Sfx {
     osc.stop(t + 0.14);
   }
 
-  circusStart() {
-    if (this.circus || !this.ctx) return;
-    this.music.pause();
-    this.circus = true;
-    this.circusBus = this.ctx.createGain();
-    this.circusBus.gain.value = this.musicMuted ? 0 : this.musicVolume;
-    this.circusBus.connect(this.master);
-    this.circusStep = 0;
-    this.nextBeat = this.ctx.currentTime;
-  }
-
-  circusStop() {
-    if (!this.circus) return;
-    this.circus = false;
-    this.circusBus.disconnect();
-    this.circusBus = null;
-    this.startMusic();
-  }
-
   themeLoud() {
     this.theme = "loud";
     this.themeStep = 0;
@@ -548,43 +528,7 @@ export class Sfx {
     osc.stop(t + 0.34);
   }
 
-  tickCircus() {
-    if (!this.circus) return;
-    // A crooked minor-key carousel waltz, scheduled on the audio clock.
-    const ctx = this.ctx;
-    const melody = [74,77,81,80,81,77,76,73,69,72,73,76,
-                    74,77,82,81,77,74,73,76,79,82,81,73];
-    const roots = [50,45,46,45];
-    const beat = 15 / 96;
-    if (this.nextBeat < ctx.currentTime - beat) this.nextBeat = ctx.currentTime;
-    while (this.nextBeat < ctx.currentTime + 0.1) {
-      const t = Math.max(this.nextBeat,ctx.currentTime);
-      const n = this.circusStep++;
-      this.nextBeat += beat;
-      const root = roots[Math.floor(n/6)%4];
-      const note = melody[n%melody.length];
-      const pipe = (midi,type,length,level,bend=0) => {
-        const osc = ctx.createOscillator();
-        osc.type = type;
-        osc.frequency.value = 440 * 2 ** ((midi-69)/12);
-        osc.detune.setValueAtTime(bend,t);
-        osc.detune.linearRampToValueAtTime(-bend,t+length);
-        const gain = envGain(ctx,t,length,level);
-        osc.connect(gain);
-        gain.connect(this.circusBus);
-        osc.start(t);
-        osc.stop(t+length);
-      };
-      pipe(note,"triangle",0.39,0.29,18);
-      pipe(note,"square",0.27,0.06,-12);
-      if (n%6 === 0) pipe(root-12,"triangle",0.8,0.48);
-      else if (n%2 === 0) {
-        pipe(root+7,"triangle",0.29,0.19);
-        pipe(root+(root===50 ? 3 : 4),"triangle",0.29,0.19);
-      }
-      if (n%3 === 0) pipe(note+12,"sine",0.7,0.09,7);
-    }
-  }
+
 }
 
 export const sfx = new Sfx();
