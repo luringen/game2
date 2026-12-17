@@ -1396,14 +1396,14 @@ def plan_bot(room, bot, now):
     target = next((p for p in enemies if math.dist(pos, position(p)) < 690
                    and clear_shot(room, pos, position(p))), None)
     if bot.get("target") is not target:
-        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.16,.29))
+        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.23,.36))
         bot["target"] = target
     bot["think"] = now+random.uniform(.13,.21)
     distance = math.dist(pos, position(target)) if target else math.inf
     if now >= bot["switch"]:
         bot["switch"] = now+random.uniform(.52,1.05)
         bot["strafe"] *= -1
-    bot["aim_error"] = random.gauss(0,.044)
+    bot["aim_error"] = random.gauss(0,.055)
     # Choose a weapon for this distance rather than always using the last pickup.
     preferred = ["shell","bubble"] if distance < 215 else []
     if distance > 425:
@@ -1412,7 +1412,7 @@ def plan_bot(room, bot, now):
         preferred.append("starfish")
     preferred += ["ak","coconut","sniper"]
     bot["armed"] = next((w for w in preferred if w in bot["kit"]), "pistol")
-    if target and distance < 360 and now >= bot["dodge_ready"] and random.random() < .18:
+    if target and distance < 360 and now >= bot["dodge_ready"] and random.random() < .14:
         bot["dodge_until"] = now+.17
         bot["dodge_ready"] = now+random.uniform(2.2,3.8)
 
@@ -1478,7 +1478,7 @@ def fire_bot(room, bot, now):
     speed, life, radius, damage, gap = BOT_WEAPONS[weapon]
     x,y = position(bot)
     dx,dy = target["x"]-x,target["y"]-y
-    lead = min(.55, math.hypot(dx,dy)/speed)*.84
+    lead = min(.55, math.hypot(dx,dy)/speed)*.77
     angle = math.atan2(dy+target.get("vy",0)*lead,dx+target.get("vx",0)*lead)
     bot["a"] = angle = angle+bot["aim_error"]
     if now < bot["fire_at"] or not clear_shot(room, (x,y),position(target)):

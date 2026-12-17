@@ -16,7 +16,14 @@ export function installTouch(input, game, openChat) {
     </div>
     <div class="stick move"><span>GÅ</span></div>
     <div class="stick aim"><span>SIKTA</span></div>
-    <button class="action dash" data-action="Space">Ducka</button>
+    <button class="action dash" data-action="Space" aria-describedby="dash-help">
+      <svg width="23" height="13" viewBox="0 0 24 14" aria-hidden="true">
+        <path d="M2 7h9M8 2l5 5-5 5M16 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Dash
+      <span class="charges"></span>
+    </button>
+    <div id="dash-help" hidden>Styr med vänster spak och tryck på Dash för att snabbt undvika skott.</div>
     <button class="action block" data-action="KeyF">Parad</button>
     <button class="action smoke" data-action="KeyG">Rök</button>
     <button class="action blade" data-action="KeyQ">Kniv</button>
@@ -32,7 +39,10 @@ export function installTouch(input, game, openChat) {
   const vitals = find(".vitals");
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
-  const buttons = [...panel.querySelectorAll(".action")];
+  const dash = find(".dash");
+  const charges = find(".charges");
+  const dashHelp = find("#dash-help");
+  const buttons = [...panel.querySelectorAll(".action:not(.dash)")];
   const owners = new Map();
   const taps = new Set();
   const label = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -145,14 +155,18 @@ export function installTouch(input, game, openChat) {
     if (use.hidden !== !hud.prompt) use.hidden = !hud.prompt;
     if (!use.hidden) label(use,hud.prompt.replace("Tryck E för att ","").toUpperCase());
     const hub = game.place === "hub";
-    const timers = [f.dodgeCharges ? 0 : f.dodgeCd, f.guardCd, f.smokeCd, 0, f.grappleCd];
-    const names = [`Ducka ${f.dodgeCharges ?? 2}`,"Parad","Rök","Kniv","Krok"];
+    const count = f.dodgeCharges ?? 2;
+    dashHelp.hidden = !hub || game.playTime > 12 || !!hud.prompt || count < 2;
+    dash.classList.toggle("cooling",count === 0);
+    label(charges,count ? "●".repeat(count)+"○".repeat(2-count) : Math.ceil(f.dodgeCd || 0)+" s");
+    const timers = [f.guardCd, f.smokeCd, 0, f.grappleCd];
+    const names = ["Parad","Rök","Kniv","Krok"];
     buttons.forEach((button,i) => {
-      const hide = hub && (i===1 || i===2);
+      const hide = hub && (i===0 || i===1);
       if (button.hidden !== hide) button.hidden = hide;
       const cooling = timers[i] > 0;
       button.classList.toggle("cooling",cooling);
-      label(button,cooling ? names[i].split(" ")[0]+" "+Math.ceil(timers[i]) : names[i]);
+      label(button,cooling ? names[i]+"\n"+Math.ceil(timers[i])+" s" : names[i]);
     });
     const next = hud.slots.map(s => s.key+s.name).join("|");
     if (next !== signature) {

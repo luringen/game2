@@ -299,6 +299,8 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
 }
 #touch .aim span { background: #cb432bd9; }
 #touch .action {
+  white-space: pre-line;
+  text-shadow: none;
   position: absolute;
   border-radius: 50%;
   width: var(--key);
@@ -311,7 +313,36 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
 #touch .cooling { background: #25324b8c; color: #eee; }
 #touch .blade { left: calc(var(--edge) + var(--stick) - var(--key)); }
 #touch .smoke { left: var(--edge); }
-#touch .dash { right: var(--edge); }
+#touch .dash {
+  right: var(--edge);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  white-space: normal;
+  gap: 1px;
+  font-size: 13px;
+}
+#touch .dash:not(.cooling) {
+  background: linear-gradient(#ffe899, #ffae36);
+  color: #20233e;
+  border-color: #fff7ce;
+}
+#touch .dash:active { scale: .94; }
+#touch .charges { font-size: 10px; letter-spacing: 1px; }
+#touch #dash-help {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 66px;
+  width: min(320px, 48vw);
+  padding: 6px 10px;
+  text-align: center;
+  background: #182743e6;
+  border-radius: 12px;
+}
+@media (orientation: portrait) {
+  #touch #dash-help { top: 60px; bottom: auto; width: 82vw; }
+}
 #touch .hook { right: calc(var(--edge) + var(--stick) - var(--key)); }
 #touch .block {
   right: calc(var(--edge) + var(--stick) + 6px);
