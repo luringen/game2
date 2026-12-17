@@ -17,6 +17,7 @@ import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from navigation import Navigation
 from urllib.parse import unquote, urljoin
 
 PORT = 8734
@@ -499,6 +500,7 @@ def public_player(room, p, ult=False):
         "id": p["id"],
         "name": p["name"],
         "look": p["look"],
+        "armed": p.get("armed", "pistol") if p.get("bot") else None,
         "x": round(p["x"]),
         "y": round(p["y"]),
         "a": round(p["a"], 3),
@@ -689,12 +691,14 @@ async def remove_player(code, pid):
     task = player.get("pump")
     if task:
         task.cancel()
-    if not room["players"]:
+    forget_player(room, pid)
+    if not any(not p.get("bot") for p in room["players"].values()):
         rooms.pop(code, None)
         print(f"Rum {code} stängt", flush=True)
         return
     drop_coins(room, player)
     release_items(room, pid)
+    fill_bots(room, time.monotonic())
     broadcast(room, {"t": "left", "id": pid})
     broadcast(room, snap_of(room))
 
@@ -727,34 +731,12 @@ def nearest_spawn(x, y):
     return best, best_d
 
 
-async def on_hello(session, writer, msg, host):
-    if session["id"]:
-        return
-    code = "BEACH"
-    created = code not in rooms
-    if created:
-        rooms[code] = fresh_room()
-    room = rooms[code]
-    if len(room["players"]) >= 8:
-        await send_json(writer, {"t": "error", "msg": "Rummet är fullt"})
-        return
-    spot = HUB_SPAWNS[len(room["players"]) % len(HUB_SPAWNS)]
-    team = ""
-    if room.get("place") == "arena":
-        mode = room.get("mode") or "dm"
-        if mode == "ctf":
-            teal = sum(1 for existing in room["players"].values() if existing.get("team") == "teal")
-            coral = sum(1 for existing in room["players"].values() if existing.get("team") == "coral")
-            team = "teal" if teal <= coral else "coral"
-            spots = TEAM_SPAWNS[team]
-        else:
-            spots = SPAWNS
-        spot = spots[len(room["players"]) % len(spots)]
-    pid = new_id(room)
-    player = {
+def new_player(room, pid, name, spot, team=""):
+    used = {p["look"] for p in room["players"].values()}
+    return {
         "id": pid,
-        "name": clean_name(msg.get("name")),
-        "look": LOOKS[len(room["players"]) % len(LOOKS)],
+        "name": name,
+        "look": next(look for look in LOOKS if look not in used),
         "x": spot[0],
         "y": spot[1],
         "a": math.atan2(WORLD_H / 2 - spot[1], WORLD_W / 2 - spot[0]),
@@ -780,9 +762,69 @@ async def on_hello(session, writer, msg, host):
         "hist": [],
         "nova_until": 0.0,
         "last_sniper": 0.0,
-        "writer": writer,
-        "queue": asyncio.Queue(),
     }
+
+
+def forget_player(room, pid):
+    room["scores"].pop(pid, None)
+    for other in room["players"].values():
+        if other.get("target") and other["target"]["id"] == pid:
+            other.update(target=None, path=[], think=0)
+    if room["ult"] == pid:
+        room["ult"] = ""
+    room["bot_shots"] = [s for s in room.get("bot_shots", []) if s["owner"] != pid]
+
+
+def remove_bot(room, pid):
+    room["players"].pop(pid)
+    forget_player(room, pid)
+
+
+def fill_bots(room, now):
+    if room["place"] != "arena" or room["mode"] != "dm":
+        return
+    for i, name in enumerate(("Koko", "Fenris", "Mango")):
+        if len(room["players"]) >= 4:
+            break
+        pid = f"bot{i}"
+        if pid in room["players"]:
+            continue
+        bot = new_player(room, pid, name + " [BOT]", pick_spawn(room))
+        bot.update(bot=True, think=0, fire_at=now+.65, strafe=random.choice((-1, 1)),
+                   switch=now+1, path=[], dodge_until=0, dodge_ready=now+1, aim_error=0)
+        room["players"][pid] = bot
+        room["scores"][pid] = 0
+
+
+async def on_hello(session, writer, msg, host):
+    if session["id"]:
+        return
+    code = "BEACH"
+    created = code not in rooms
+    if created:
+        rooms[code] = fresh_room()
+    room = rooms[code]
+    replacement = next((p for p in room["players"].values() if p.get("bot")), None)
+    if replacement:
+        remove_bot(room, replacement["id"])
+    if len(room["players"]) >= 4:
+        await send_json(writer, {"t": "error", "msg": "Rummet är fullt"})
+        return
+    spot = HUB_SPAWNS[len(room["players"]) % len(HUB_SPAWNS)]
+    team = ""
+    if room.get("place") == "arena":
+        mode = room.get("mode") or "dm"
+        if mode == "ctf":
+            teal = sum(1 for existing in room["players"].values() if existing.get("team") == "teal")
+            coral = sum(1 for existing in room["players"].values() if existing.get("team") == "coral")
+            team = "teal" if teal <= coral else "coral"
+            spots = TEAM_SPAWNS[team]
+        else:
+            spots = SPAWNS
+        spot = pick_spawn(room) if mode == "dm" else spots[len(room["players"]) % len(spots)]
+    pid = new_id(room)
+    player = new_player(room, pid, clean_name(msg.get("name")), spot, team)
+    player.update(writer=writer, queue=asyncio.Queue())
     player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player
     session["id"] = pid
@@ -850,6 +892,8 @@ def hist_at(player, when):
 
 def kill_player(room, victim, attacker):
     victim["alive"] = False
+    if victim.get("bot"):
+        victim["respawn_at"] = time.monotonic() + 2.2
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -1091,7 +1135,7 @@ async def on_shield(room, player, msg):
     broadcast(room, snap_of(room))
 
 
-async def on_take(room, player, msg):
+def on_take(room, player, msg):
     if room.get("place") != "arena" or not player["alive"]:
         return
     item_id = str(msg.get("id") or "")
@@ -1289,10 +1333,236 @@ def tick_flags(room, now):
                 flag["x"], flag["y"] = carrier["x"], carrier["y"]
 
 
+# Bot projectiles use the same speeds, lifetimes and hit radii as the client.
+# Each profile has speed, lifetime, radius, damage and seconds between shots.
+BOT_WEAPONS = {
+    "pistol": (830, 1.5, 5, GUN_DAMAGE, .42),
+    "ak": (880, 1.2, 3.5, AK_DAMAGE, .14),
+    "sniper": (1500, .85, 3, 50, 1.55),
+    "starfish": (1000, .55, 5, 13, .13),
+    "shell": (850, .44, 5, 19, .7),
+    "bubble": (480, 1.05, 17, 28, .39),
+    "coconut": (650, 1.24, 10, 54, .76),
+}
+
+
+def walkable(x, y):
+    if not (INNER_X+RADIUS <= x <= INNER_R-RADIUS and WALL+RADIUS <= y <= WORLD_H-WALL-RADIUS):
+        return False
+    if any(((x-a)/(rx+13))**2 + ((y-b)/(ry+13))**2 < 1 for a,b,rx,ry in LAGOONS):
+        return False
+    if any(math.hypot(x-a, y-b) < r+RADIUS for a,b,r in PALMS):
+        return False
+    return not point_blocked(x, y, RADIUS)
+
+
+navigation = Navigation(walkable)
+
+
+def clear_shot(room, start, end):
+    # Clip the sight line against each rectangular blocker.
+    x, y = start
+    dx, dy = end[0]-x, end[1]-y
+    for cx, cy, _ in room["smoke"]:
+        t = clamp(((cx-x)*dx+(cy-y)*dy)/max(1,dx*dx+dy*dy),0,1)
+        if math.hypot(x+t*dx-cx,y+t*dy-cy) < 60:
+            return False
+    for a, b, w, h in BLOCKERS:
+        lo, hi = 0, 1
+        for offset, delta, size in ((a-x, dx, w), (b-y, dy, h)):
+            if abs(delta) < .001:
+                if not -size-4 <= offset <= 4:
+                    break
+            else:
+                u, v = (offset-4)/delta, (offset+size+4)/delta
+                lo, hi = max(lo, min(u,v)), min(hi, max(u,v))
+                if hi < lo:
+                    break
+        else:
+            return False
+    return True
+
+
+def position(p):
+    return p["x"], p["y"]
+
+
+def plan_bot(room, bot, now):
+    pos = position(bot)
+    enemies = [p for p in room["players"].values() if p is not bot and p["alive"]]
+    if room["hunt"] >= 0:
+        enemies += [c for c in room["clowns"] if c["hp"] > 0]
+    enemies.sort(key=lambda p: math.dist(pos, position(p)))
+    target = next((p for p in enemies if math.dist(pos, position(p)) < 690
+                   and clear_shot(room, pos, position(p))), None)
+    if bot.get("target") is not target:
+        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.16,.29))
+        bot["target"] = target
+    bot["think"] = now+random.uniform(.13,.21)
+    distance = math.dist(pos, position(target)) if target else math.inf
+    if now >= bot["switch"]:
+        bot["switch"] = now+random.uniform(.52,1.05)
+        bot["strafe"] *= -1
+    bot["aim_error"] = random.gauss(0,.044)
+    # Choose a weapon for this distance rather than always using the last pickup.
+    preferred = ["shell","bubble"] if distance < 215 else []
+    if distance > 425:
+        preferred.append("sniper")
+    if distance < 470:
+        preferred.append("starfish")
+    preferred += ["ak","coconut","sniper"]
+    bot["armed"] = next((w for w in preferred if w in bot["kit"]), "pistol")
+    if target and distance < 360 and now >= bot["dodge_ready"] and random.random() < .18:
+        bot["dodge_until"] = now+.17
+        bot["dodge_ready"] = now+random.uniform(2.2,3.8)
+
+    supplies = []
+    if bot["hp"] <= 55:
+        supplies = [spot for spot, pack in zip(PACK_SPOTS, room["packs"]) if pack["ready"]]
+    if not supplies and distance > 290:
+        supplies = [position(item) for item in room["items"] if item["parked"] and
+                    (item["kind"] == "armor" and not bot["shield"] or
+                     item["kind"] in BOT_WEAPONS and item["kind"] not in bot["kit"])]
+    goal = min(supplies, key=lambda spot: math.dist(pos,spot), default=None)
+    if goal and math.dist(pos,goal) > (1050 if bot["hp"] <= 55 else 480):
+        goal = None
+    if goal is None and target is None and enemies:
+        goal = position(enemies[0])
+    if goal is None and not enemies:
+        goal = (WORLD_W/2, WORLD_H/2)
+    if goal is None:
+        bot["path"] = []
+    elif not bot["path"] or math.dist(bot["path"][-1], goal) > 85:
+        bot["path"] = navigation.route(pos,goal)
+
+
+def move_bot(room, bot, dt, now):
+    x,y = pos = position(bot)
+    path, target = bot["path"], bot.get("target")
+    bot["dodge"] = bot["dodge_until"] > now
+    while path and math.dist(pos,path[0]) < 15:
+        path.pop(0)
+    if path and not bot["dodge"]:
+        angle = math.atan2(path[0][1]-y,path[0][0]-x)
+    elif target:
+        dx,dy = target["x"]-x,target["y"]-y
+        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-290)/115,-1,1)
+        angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
+    else:
+        return
+    speed = 740 if bot["dodge"] else 310
+    if room["ult"] == bot["id"] and not bot["dodge"]:
+        speed *= 1.45
+    for offset in (0,.62,-.62,1.35,-1.35):
+        nx = x + math.cos(angle+offset)*speed*dt
+        ny = y + math.sin(angle+offset)*speed*dt
+        if not navigation.clear(pos,(nx,ny)):
+            continue
+        if any(other is not bot and other["alive"] and math.dist((nx,ny),position(other)) < 39
+               and math.dist(pos,position(other)) >= math.dist((nx,ny),position(other))
+               for other in room["players"].values()):
+            continue
+        bot["x"],bot["y"] = nx,ny
+        if not target:
+            bot["a"] = angle+offset
+        return
+    bot["path"] = []
+    bot["strafe"] *= -1
+
+
+def fire_bot(room, bot, now):
+    target = bot.get("target")
+    if not target or target["hp"] <= 0 or bot["dodge"]:
+        return
+    weapon = bot["armed"]
+    speed, life, radius, damage, gap = BOT_WEAPONS[weapon]
+    x,y = position(bot)
+    dx,dy = target["x"]-x,target["y"]-y
+    lead = min(.55, math.hypot(dx,dy)/speed)*.84
+    angle = math.atan2(dy+target.get("vy",0)*lead,dx+target.get("vx",0)*lead)
+    bot["a"] = angle = angle+bot["aim_error"]
+    if now < bot["fire_at"] or not clear_shot(room, (x,y),position(target)):
+        return
+    bot["fire_at"] = now + gap*(.45 if room["ult"] == bot["id"] else 1)
+    muzzle = 70 if weapon == "sniper" else 46
+    x,y = x+math.cos(angle)*muzzle,y+math.sin(angle)*muzzle
+    broadcast(room, {"t":"shot","id":bot["id"],"x":round(x),"y":round(y),"a":angle,"w":weapon})
+    for spread in ((-.17,0,.17) if weapon == "shell" else (0,)):
+        room["bot_shots"].append(dict(owner=bot["id"], x=x, y=y, radius=radius,
+            vx=math.cos(angle+spread)*speed, vy=math.sin(angle+spread)*speed,
+            damage=damage, life=life, pierce=weapon=="sniper"))
+
+
+def advance_bot_shot(room, shot, dt, now):
+    owner = room["players"].get(shot["owner"])
+    if not owner:
+        return False
+    dt = min(dt,shot["life"])
+    shot["life"] -= dt
+    steps = math.ceil(math.hypot(shot["vx"],shot["vy"])*dt/12)
+    r = shot["radius"]
+    for _ in range(steps):
+        shot["x"] += shot["vx"]*dt/steps
+        shot["y"] += shot["vy"]*dt/steps
+        x,y = position(shot)
+        if not shot["pierce"] and point_blocked(x,y,r):
+            return False
+        for clown in room["clowns"]:
+            if clown["hp"] > 0 and math.dist((x,y),position(clown)) <= 26+r:
+                clown["hp"] = 0
+                room["scores"][owner["id"]] += 1
+                return False
+        for p in room["players"].values():
+            if p is owner or not p["alive"] or p["dodge"]:
+                continue
+            if math.dist((x,y),position(p)) <= RADIUS+r:
+                if now >= p["safe"]:
+                    hurt_player(room,p,owner,shot["damage"])
+                return False
+    return shot["life"] > 0
+
+
+def tick_bots(room, dt, now):
+    room["smoke"] = [cloud for cloud in room["smoke"] if cloud[2] > now]
+    if not any(p.get("bot") for p in room["players"].values()):
+        return
+    players = room["players"].values()
+    for p in players:
+        x,y = p.get("previous", position(p))
+        p["previous"] = position(p)
+        for axis, delta in (("vx",p["x"]-x),("vy",p["y"]-y)):
+            p[axis] = .55*p.get(axis,0)+.45*clamp(delta/max(dt,.001),-330,330)
+    for bot in players:
+        if not bot.get("bot"):
+            continue
+        if not bot["alive"]:
+            if now < bot["respawn_at"]:
+                continue
+            x,y = pick_spawn(room)
+            bot.update(x=x,y=y,hp=100,alive=True,safe=now+SAFE_TIME,path=[],think=0,
+                       target=None,fire_at=now+.45,dodge_until=0)
+        if now >= bot["think"]:
+            plan_bot(room,bot,now)
+        move_bot(room,bot,dt,now)
+        for i, spot in enumerate(PACK_SPOTS):
+            if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
+                on_pack(room,bot,{"i":i})
+        for item in room["items"]:
+            if item["parked"] and math.dist(position(bot),position(item)) < 48 and (
+                    (item["kind"] in BOT_WEAPONS and item["kind"] not in bot["kit"]) or
+                    (item["kind"] == "armor" and bot["shield"] < SHIELD_HP)):
+                on_take(room,bot,item)
+        fire_bot(room,bot,now)
+    room["bot_shots"] = [s for s in room["bot_shots"] if advance_bot_shot(room,s,dt,now)]
+
+
 def begin_match(room, mode, now):
     room["place"] = "arena"
     room["phase"] = "play"
     room["mode"] = mode
+    room["bot_shots"] = []
+    room["smoke"] = []
+    fill_bots(room, now)
     room["started"] = now
     room["hunt"] = -1
     room["clowns"] = []
@@ -1347,6 +1617,9 @@ def end_match(room, now):
             if top[1] and top[0] in room["players"]:
                 lines.append(f"Clowner: {room['players'][top[0]]['name']} {top[1]}")
     room["result"] = {"title": title, "lines": lines}
+    for pid, p in list(room["players"].items()):
+        if p.get("bot"):
+            remove_bot(room, pid)
     room["phase"] = "result"
     room["place"] = "hub"
     room["result_until"] = now + 8
@@ -1403,6 +1676,8 @@ def update_match(room, dt, now):
     if room.get("ult") and now > room.get("ult_until", 0):
         room["ult"] = ""
     tick_items(room, now)
+    if room["mode"] == "dm":
+        tick_bots(room, dt, now)
     for player in room["players"].values():
         note_hist(player, now)
     if now >= room.get("next_snap", 0):
@@ -1475,6 +1750,7 @@ async def on_smoke(room, player, msg):
     if now < player.get("smoke_ready", 0):
         return
     player["smoke_ready"] = now + 60
+    room.setdefault("smoke", []).append((player["x"], player["y"], now+4))
     broadcast(room, {"t": "smoke", "x": round(player["x"]), "y": round(player["y"]), "id": player["id"]}, skip=player["id"])
 
 
@@ -1490,7 +1766,7 @@ async def world_tick():
                 update_match(room, dt, now)
 
 
-async def on_pack(room, player, msg):
+def on_pack(room, player, msg):
     try:
         index = int(msg.get("i"))
     except (TypeError, ValueError):
@@ -1586,7 +1862,7 @@ async def handle_message(session, writer, host, raw):
     elif kind == "hit":
         await on_hit(room, player, msg)
     elif kind == "pack":
-        await on_pack(room, player, msg)
+        on_pack(room, player, msg)
     elif kind == "spawn":
         await on_spawn(room, player, msg)
     elif kind == "boom":
@@ -1596,7 +1872,7 @@ async def handle_message(session, writer, host, raw):
     elif kind == "shield":
         await on_shield(room, player, msg)
     elif kind == "take":
-        await on_take(room, player, msg)
+        on_take(room, player, msg)
     elif kind == "say":
         await on_say(room, player, msg)
     elif kind == "coin":

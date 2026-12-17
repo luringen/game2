@@ -147,6 +147,7 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => {
   input.keys.delete(event.code);
 });
+chatForm.querySelector("button").addEventListener("pointerdown",e => e.preventDefault());
 chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (chatArmed) return;
@@ -164,7 +165,9 @@ chatInput.addEventListener("keydown", (event) => {
     closeChat();
   }
 });
-chatInput.addEventListener("blur", () => closeChat());
+chatInput.addEventListener("blur", e => {
+  if (!chatForm.contains(e.relatedTarget)) closeChat();
+});
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 window.addEventListener("resize", () => game.resize());
 

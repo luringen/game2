@@ -1688,7 +1688,10 @@ export class Game {
         f.surfUntil = 0;
       }
       if (f.isPlayer && p.kit) this.syncKitAmmo(f, p.kit);
-      if (!f.isPlayer && p.kit) this.showRemoteKit(f, p.kit, p.ult);
+      if (!f.isPlayer && p.kit) {
+        this.showRemoteKit(f, p.kit, p.ult);
+        if (p.armed) f.slot = Math.max(0, f.slots.findIndex(slot => slot.kind === p.armed));
+      }
       if (f.isPlayer) {
         if (this.spawnWait > 0 && p.hp < f.hp) continue;
         if (p.hp <= 0) {

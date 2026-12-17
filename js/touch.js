@@ -112,7 +112,31 @@ export function installTouch(input, game, openChat) {
   });
   slider.addEventListener("input",() => sfx.setMusicVolume(Number(slider.value)));
 
+  const log = document.getElementById("mobile-log");
+  let previousLine, expanded, expires = 0;
+  function updateChat(hud) {
+    const last = hud.chat.at(-1);
+    if (last !== previousLine) expires = game.time + 6;
+    if (!hud.chatOpen && game.time >= expires) {
+      if (log.childElementCount) log.replaceChildren();
+      expanded = false;
+      return;
+    }
+    if (last === previousLine && expanded === hud.chatOpen) return;
+    previousLine = last;
+    expanded = hud.chatOpen;
+    log.replaceChildren(...hud.chat.slice(expanded ? -6 : -2).map(row => {
+      const line = document.createElement("div");
+      const name = document.createElement("b");
+      name.textContent = row.name + " ";
+      line.append(name,row.text);
+      return line;
+    }));
+    log.scrollTop = log.scrollHeight;
+  }
+
   function render(hud) {
+    updateChat(hud);
     if (panel.hidden !== hud.chatOpen) panel.hidden = hud.chatOpen;
     const f = hud.player;
     label(vitals,`♥ ${Math.ceil(f.hp)}   ◆ ${f.shield || 0}   ·   ${f.frags} frag`);

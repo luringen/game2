@@ -2366,6 +2366,17 @@ function wrapLines(ctx, text, maxW) {
     } else {
       line = next;
     }
+    if (ctx.measureText(line).width > maxW) {
+      let chunk = "";
+      for (const char of line) {
+        if (ctx.measureText(chunk+char).width > maxW) {
+          lines.push(chunk);
+          chunk = "";
+        }
+        chunk += char;
+      }
+      line = chunk;
+    }
   }
   if (line) lines.push(line);
   return lines.slice(0, 3);
@@ -2943,7 +2954,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
   }
 
   drawMatchHud(ctx, hud, cssW, cssH);
-  drawChatLog(ctx, hud, cssW, cssH);
+  if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
   if (!hud.touch) {
     const hint = "WASD rör  ·  1 pistol  ·  Högerklick krok  ·  Tab tavla  ·  Enter chatt";
