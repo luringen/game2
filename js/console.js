@@ -1,6 +1,5 @@
 export function installConsole(game, input, closeChat) {
   const panel = document.getElementById("owner-panel");
-  const file = panel.querySelector("[type=file]");
   const form = panel.querySelector("form");
   const command = form.querySelector("input");
   const status = panel.querySelector("output");
@@ -39,40 +38,11 @@ export function installConsole(game, input, closeChat) {
   });
   panel.querySelector("button").addEventListener("click", () => panel.close());
 
-  file.addEventListener("change", async () => {
-    const selected = file.files[0];
-    file.value = "";
-    if (!selected) return;
-    if (!window.isSecureContext) {
-      status.textContent = "Öppna spelet via HTTPS eller localhost för att låsa upp.";
-      return;
-    }
-    if (selected.size !== 43 || selected.name !== "Beach-Brawl-owner.key") {
-      status.textContent = "Välj Beach-Brawl-owner.key från spelmappen.";
-      return;
-    }
-    try {
-      const key = await selected.text();
-      if (!/^[\w-]{43}$/.test(key)) throw new Error();
-      game.net.send({t:"owner_login",key});
-    } catch {
-      status.textContent = "Nyckelfilen kunde inte läsas.";
-    }
-  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     const name = command.value.trim().toLowerCase();
     command.value = "";
-    if (name === "admin") {
-      file.click();
-      return;
-    }
-    if (name) game.net.send({t:"owner_command",command:name});
+    if (name) game.net.send({t:"console_command",command:name});
   });
-  game.consoleReply = msg => {
-    if (typeof msg.authorized === "boolean") {
-      if (panel.open) command.focus();
-      status.textContent = msg.authorized ? "Inloggad som ägare." : "Åtkomst nekad. Kontrollera nyckelfilen.";
-    } else status.textContent = msg.text;
-  };
+  game.consoleReply = msg => { status.textContent = msg.text; };
 }

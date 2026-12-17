@@ -7,7 +7,6 @@ port 8734 can join a room. Solo play does not need the socket.
 import asyncio
 import base64
 import hashlib
-import hmac
 import json
 import math
 import random
@@ -22,7 +21,6 @@ from navigation import Navigation
 from urllib.parse import unquote, urljoin
 
 PORT = 8734
-OWNER_DIGEST = "5cb277b58f70c44f36fbd58249d8eaef2e11dd3e1eda6eadca4fc2fd879c7f9c"
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1848,26 +1846,13 @@ def restart_lobby(room):
     broadcast(room, {**snap_of(room), "t": "lobby_reset"})
 
 
-OWNER_COMMANDS = {"lobby": restart_lobby}
+CONSOLE_COMMANDS = {"lobby": restart_lobby}
 
 
-def owner_message(session, room, player, msg):
-    if msg["t"] == "owner_login":
-        now = time.monotonic()
-        if now < session.get("login_after", 0):
-            enqueue(player, {"t": "console", "text": "Vänta en sekund och försök igen."})
-            return
-        session["login_after"] = now + 1
-        session["owner"] = False
-        key = msg.get("key")
-        if isinstance(key, str) and key.isascii() and len(key) == 43:
-            digest = hashlib.sha256(key.encode("ascii")).hexdigest()
-            session["owner"] = hmac.compare_digest(digest, OWNER_DIGEST)
-        enqueue(player, {"t": "console", "authorized": bool(session.get("owner"))})
-        return
+def console_message(room, player, msg):
     name = msg.get("command")
-    command = OWNER_COMMANDS.get(name) if isinstance(name, str) else None
-    if not session.get("owner") or command is None:
+    command = CONSOLE_COMMANDS.get(name) if isinstance(name, str) else None
+    if command is None:
         enqueue(player, {"t": "console", "text": "Okänt kommando."})
         return
     command(room)
@@ -1890,13 +1875,13 @@ async def handle_message(session, writer, host, raw):
     if not player:
         return
     room = rooms[code]
-    if kind in ("owner_login", "owner_command"):
-        owner_message(session, room, player, msg)
-        return
     # Ignore arena updates already in transit when the lobby was reset.
     if player.get("resetting"):
         if kind == "lobby_ready":
             player["resetting"] = False
+        return
+    if kind == "console_command":
+        console_message(room, player, msg)
         return
     if kind == "continue":
         room["pending"].discard(player["id"])
