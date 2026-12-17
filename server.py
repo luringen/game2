@@ -656,6 +656,7 @@ def fresh_flags():
 def fresh_room():
     return {
         "players": {},
+        "bot_limit": 3,
         "packs": [{"ready": True, "timer": 0.0} for _ in PACK_SPOTS],
         "started": time.monotonic(),
         "phase": "hub",
@@ -778,6 +779,8 @@ def forget_player(room, pid):
 
 
 def remove_bot(room, pid):
+    drop_coins(room, room["players"][pid])
+    release_items(room, pid)
     room["players"].pop(pid)
     forget_player(room, pid)
 
@@ -785,8 +788,13 @@ def remove_bot(room, pid):
 def fill_bots(room, now):
     if room["place"] != "arena" or room["mode"] != "dm":
         return
+    bots = [pid for pid, p in room["players"].items() if p.get("bot")]
+    humans = len(room["players"]) - len(bots)
+    target = min(4, humans + room["bot_limit"])
+    while len(room["players"]) > target:
+        remove_bot(room, bots.pop())
     for i, name in enumerate(("Koko", "Fenris", "Mango")):
-        if len(room["players"]) >= 4:
+        if len(room["players"]) >= target:
             break
         pid = f"bot{i}"
         if pid in room["players"]:
@@ -807,7 +815,7 @@ async def on_hello(session, writer, msg, host):
         rooms[code] = fresh_room()
     room = rooms[code]
     replacement = next((p for p in room["players"].values() if p.get("bot")), None)
-    if replacement:
+    if replacement and len(room["players"]) >= 4:
         remove_bot(room, replacement["id"])
     if len(room["players"]) >= 4:
         await send_json(writer, {"t": "error", "msg": "Rummet är fullt"})
@@ -1833,8 +1841,10 @@ async def on_spawn(room, player, msg):
 def restart_lobby(room):
     # Keep each live WebSocket and its outbound queue, but discard round state.
     humans = [p for p in room["players"].values() if not p.get("bot")]
+    bot_limit = room["bot_limit"]
     room.clear()
     room.update(fresh_room())
+    room["bot_limit"] = bot_limit
     for i, old in enumerate(humans):
         pid = old["id"]
         player = new_player(room, pid, old["name"], HUB_SPAWNS[i])
@@ -1851,6 +1861,19 @@ CONSOLE_COMMANDS = {"lobby": restart_lobby}
 
 def console_message(room, player, msg):
     name = msg.get("command")
+    if name in ("bot0", "bot1", "bot2", "bot3"):
+        limit = room["bot_limit"] = int(name[-1])
+        if room["place"] == "arena" and room["mode"] == "dm":
+            fill_bots(room, time.monotonic())
+            broadcast(room, snap_of(room))
+            count = sum(bool(p.get("bot")) for p in room["players"].values())
+            text = f"Antal bottar i matchen: {count}."
+            if count < limit:
+                text += f" Max {limit} när fler platser blir lediga."
+        else:
+            text = f"Nästa match får upp till {limit} bottar."
+        enqueue(player, {"t": "console", "text": text})
+        return
     command = CONSOLE_COMMANDS.get(name) if isinstance(name, str) else None
     if command is None:
         enqueue(player, {"t": "console", "text": "Okänt kommando."})
