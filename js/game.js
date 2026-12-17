@@ -1,3 +1,4 @@
+import { sunset } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_START, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
@@ -21,7 +22,7 @@ import {
 
 const PLAYER_SPEED = 330;
 const BOT_SPEED = 175;
-const BULLET_SPEED = 740;
+const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 2.2;
@@ -35,28 +36,41 @@ const GRAPPLE_RANGE = 780;
 const GRAPPLE_SPEED = 1120;
 const MATCH_LEN = 300;
 const HUNTS = [150];
-const HUNT_LEN = 30;
+const HUNT_LEN = 15;
 const CLOWN_CAP = 56;
 const CLOWN_START = 40;
-const CLOWN_SPEED = 420;
+const CLOWN_SPEED = 350;
 const PODIUM_LEN = 8;
 const ULT_TIME = 8;
 const COINS_ON = false;
 const PISTOL_RATE = 0.42;
-const SCOUT_RATE = 1.7;
+const SCOUT_RATE = 1.55;
 const FIRE_GAP = 0.22;
 const FIRE_MAG = 6;
 const FIRE_RELOAD = 1.7;
-const FIRE_DAMAGE = 40;
+const FIRE_DAMAGE = 35;
 const SPELL_WAIT = 30;
+const BEACH = {
+  coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
+  ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
+  starfish: {name:"Sjöstjärna", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
+  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:.44, r:5, damage:19, rate:.7},
+  bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
+};
+const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
+const UPGRADES = [...GUNS, "armor"];
+const SLOT_CODES = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0","KeyZ","KeyX","KeyC"];
+
+
 const LASER_RANGE = 380;
-const LASER_DAMAGE = 7;
+const LASER_DAMAGE = 13;
 const AK_RATE = 0.14;
-const AK_DAMAGE = 16;
-const BOARD_DAMAGE = 62;
-const GRENADE_RADIUS = 190;
+const AK_DAMAGE = 15;
+const BOARD_DAMAGE = 55;
+const GRENADE_RADIUS = 160;
 
 const KIND = {
+  ...BEACH,
   pistol: { name: "Pistol", detail: "" },
   sniper: { name: "Scout", detail: "∞", color: "#d7ecff" },
   grenade: { name: "Granat", detail: "∞", color: "#d6ff7a" },
@@ -416,7 +430,7 @@ export class Game {
       slots: [{ kind: "pistol" }],
       slot: 0,
       shield: 0,
-      fireMag: 5,
+      fireMag: FIRE_MAG,
       fireReload: 0,
       spent: {},
       hist: [],
@@ -445,7 +459,14 @@ export class Game {
     }
 
     for (const item of this.items) {
-      if (item.wait > 0) item.wait = Math.max(0, item.wait - dt);
+      if (item.wait <= 0) continue;
+      item.wait = Math.max(0, item.wait - dt);
+      if (!this.online && !item.wait) {
+        const choices = UPGRADES.filter(k => !this.items.some(other => other.kind === k && !other.wait));
+        const kind = choices[Math.floor(Math.random()*choices.length)];
+        const deck = PLATEAUS.find(p => p.id === item.id);
+        Object.assign(item, itemPoint(deck), {kind, name: KIND[kind].name, color: KIND[kind].color});
+      }
     }
 
     for (const pack of this.packs) {
@@ -488,10 +509,15 @@ export class Game {
     } else if (this.matchSyncAt) {
       this.matchTime = this.matchSync + (performance.now() - this.matchSyncAt) / 1000;
     }
-    sfx.tickCircus(dt);
+    if (this.phaseName === "alarm" && !this.linkLost) {
+      sfx.circusStart();
+      sfx.tickCircus();
+    } else sfx.circusStop();
     for (const cloud of this.smokes) cloud.life -= dt;
     this.smokes = this.smokes.filter((cloud) => cloud.life > 0);
     for (const fighter of this.fighters) {
+      fighter.guard = Math.max(0,(fighter.guard || 0)-dt);
+      fighter.guardCd = Math.max(0,(fighter.guardCd || 0)-dt);
       if (fighter.smokeCd > 0) fighter.smokeCd -= dt;
       if (fighter.surfUntil) fighter.surf = Math.max(0, fighter.surfUntil - this.matchTime);
       else fighter.surf = 0;
@@ -614,12 +640,17 @@ export class Game {
     f.hookLock = !!this.input.mouse.right;
     if (keys.has("KeyE") && !f.useLock) this.tryUse(f);
     f.useLock = keys.has("KeyE");
+    if (keys.has("KeyF") && !f.guardLock && !f.guardCd && this.place === "arena") {
+      if (this.online) this.net?.send({t:"guard"});
+      else this.activateGuard(f);
+    }
+    f.guardLock = keys.has("KeyF");
     if (keys.has("KeyG") && !f.smokeLock && this.place !== "hub") this.trySmoke(f);
     f.smokeLock = keys.has("KeyG");
     if (!this.input.mouse.down) f.castLock = false;
     if (!f.digitWas) f.digitWas = new Set();
-    for (let i = 0; i < 9; i++) {
-      const code = `Digit${i + 1}`;
+    for (let i = 0; i < SLOT_CODES.length; i++) {
+      const code = SLOT_CODES[i];
       const down = keys.has(code);
       const slot = f.slots[i];
       if (down && !f.digitWas.has(code) && slot && slot.kind !== "empty") {
@@ -801,6 +832,13 @@ export class Game {
     }
   }
 
+  activateGuard(f) {
+    f.guard = .45;
+    f.guardCd = 8;
+    this.spark(f.x,f.y,"#a4ffff",12);
+    if (f.isPlayer) sfx.useBlip();
+  }
+
   shoot(f, angle = f.angle) {
     if (f.suppressShot) {
       f.suppressShot = false;
@@ -831,6 +869,15 @@ export class Game {
       const slot = kind === "pistol" ? null : f.slots[f.slot];
       if (slot && slot.ammo != null && slot.ammo <= 0) return;
       const ult = this.hasUlt(f) ? 0.32 : 1;
+      if (BEACH[kind]) {
+        const spec = BEACH[kind];
+        f.cooldown = spec.rate * (this.hasUlt(f) ? .55 : 1);
+        this.shots += 1;
+        f.recoil = kind === "starfish" ? 2 : 6;
+        this.spawnShot(f, angle, {...spec, weapon:kind});
+        sfx.shoot(kind === "starfish" ? .2 : .55);
+        return;
+      }
       const rate = kind === "sniper" ? SCOUT_RATE : kind === "ak" ? AK_RATE : kind === "grenade" ? 0.75 : PISTOL_RATE;
       f.cooldown = rate * ult;
       f.recoil = kind === "sniper" ? 8 : kind === "ak" ? 3.2 : 5.5;
@@ -964,7 +1011,16 @@ export class Game {
       return false;
     }
     for (const box of this.blocks) {
+      if (b.weapon === "sniper") break;
       if (!circleHitsBox(b.x, b.y, b.r, box)) continue;
+      if (b.weapon === "ball" && (b.bounces || 0) < 2) {
+        const count = (b.bounces || 0)+1;
+        if (this.bounceFire(b,box)) {
+          b.bounces = count;
+          this.spark(b.x,b.y,"#ffdf67",4);
+          return false;
+        }
+      }
       if (b.weapon === "fire" && (b.bounces || 0) < 1 && this.bounceFire(b, box)) {
         this.spark(b.x, b.y, "#ffb03a", 4);
         return false;
@@ -1048,7 +1104,7 @@ export class Game {
   damage(victim, amount, attacker, opts = {}) {
     if (this.place === "hub" || this.phaseName === "result") return;
     if (this.mode === "ctf" && attacker && victim.team && attacker.team === victim.team) return;
-    if (victim.respawn > 0 || victim.invuln > 0 || victim.dodgeT > 0) return;
+    if (victim.guard > 0 || victim.respawn > 0 || victim.invuln > 0 || victim.dodgeT > 0) return;
     const knife = !!opts.knife;
     const soaked = Math.min(victim.shield || 0, amount);
     victim.shield = (victim.shield || 0) - soaked;
@@ -1540,10 +1596,16 @@ export class Game {
     if (msg.t === "closed") {
       if (!this.online) return;
       this.linkLost = true;
+      sfx.circusStop();
       this.feed.unshift({ text: "Tappade kontakten med rummet", life: 8, color: "#a33b32" });
       return;
     }
     if (msg.t === "snap") this.onSnap(msg);
+    else if (msg.t === "powerup") sfx.powerUp();
+    else if (msg.t === "guard") {
+      const owner = this.fighters.find(f => f.id === msg.id);
+      if (owner) this.activateGuard(owner);
+    }
     else if (msg.t === "shot") this.onShot(msg);
     else if (msg.t === "hurt") this.onHurt(msg);
     else if (msg.t === "healed") this.onHealed(msg);
@@ -1661,6 +1723,7 @@ export class Game {
         this.player.y = me.y;
         this.player.hp = me.hp;
         this.player.shield = me.shield || 0;
+        this.player.guard = this.player.guardCd = 0;
         this.player.slots = [{ kind: "pistol" }];
         this.player.slot = 0;
         this.camX = me.x;
@@ -1671,11 +1734,10 @@ export class Game {
   }
 
   syncKitAmmo(f, kit) {
-    const guns = new Set(["sniper", "grenade", "fire", "board", "laser", "ak"]);
     for (const [kind, ammo] of Object.entries(kit || {})) {
       if (ammo <= 0 || f.spent?.[kind]) continue;
       const slot = f.slots.find((entry) => entry.kind === kind);
-      const nextAmmo = guns.has(kind) ? null : ammo;
+      const nextAmmo = GUNS.has(kind) ? null : ammo;
       if (slot) slot.ammo = nextAmmo;
       else {
         f.slots.push({ kind, ammo: nextAmmo });
@@ -1683,7 +1745,7 @@ export class Game {
           f.fireMag = FIRE_MAG;
           f.fireReload = 0;
         }
-        if (f.isPlayer && (kind === "fire" || kind === "shield")) sfx.equip();
+        if (f.isPlayer && kind === "shield") sfx.equip();
       }
     }
     for (const kind of Object.keys(f.spent || {})) {
@@ -1700,9 +1762,8 @@ export class Game {
   }
 
   showRemoteKit(f, kit, ult) {
-    const guns = new Set(["sniper", "grenade", "fire", "board", "laser", "ak"]);
     const kinds = Object.keys(kit).filter((kind) => kit[kind] > 0);
-    f.slots = [{ kind: "pistol" }, ...kinds.map((kind) => ({ kind, ammo: guns.has(kind) ? null : kit[kind] }))];
+    f.slots = [{ kind: "pistol" }, ...kinds.map((kind) => ({ kind, ammo: GUNS.has(kind) ? null : kit[kind] }))];
     if (ult) f.slots.push({ kind: "ultimate" });
     f.slot = kinds.length ? 1 : 0;
     if (ult) this.placeUlt(f);
@@ -1775,6 +1836,13 @@ export class Game {
         cosmetic: true,
       });
       sfx.whoosh();
+      return;
+    }
+    if (BEACH[msg.w]) {
+      const spec = BEACH[msg.w];
+      this.addVolley({...spec, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
+        vx:Math.cos(angle)*spec.speed, vy:Math.sin(angle)*spec.speed, cosmetic:true, damage:0},angle);
+      sfx.shoot(.2);
       return;
     }
     const sniper = msg.w === "sniper";
@@ -1934,9 +2002,10 @@ export class Game {
     this.clownSpawn = 0;
     this.scatterCoins();
     sfx.circusStop();
+    const pool = [...UPGRADES];
     this.items = PLATEAUS.map((p) => {
       const spot = itemPoint(p);
-      const kind = "sniper";
+      const [kind] = pool.splice(Math.floor(Math.random()*pool.length),1);
       return {
         id: p.id,
         kind,
@@ -1946,7 +2015,7 @@ export class Game {
         holder: null,
         color: KIND[kind].color,
         pending: 0,
-        wait: 15,
+        wait: 0,
       };
     });
   }
@@ -2010,6 +2079,15 @@ export class Game {
     this.placeUlt(victim);
   }
 
+  addVolley(bullet,angle) {
+    this.bullets.push(bullet);
+    if (bullet.weapon !== "shell") return;
+    for (const offset of [-.17,.17]) {
+      this.bullets.push({...bullet, vx:Math.cos(angle+offset)*BEACH.shell.speed,
+        vy:Math.sin(angle+offset)*BEACH.shell.speed});
+    }
+  }
+
   spawnShot(f, angle, spec) {
     const spawn = f.angle;
     const bullet = {
@@ -2025,7 +2103,7 @@ export class Game {
       weapon: spec.weapon,
       bounces: spec.bounces || 0,
     };
-    this.bullets.push(bullet);
+    this.addVolley(bullet,angle);
     if (this.online && f.isPlayer && this.net) {
       this.net.send({
         t: "shoot",
@@ -2125,7 +2203,7 @@ export class Game {
       if (dist > radius) continue;
       if (attacker && f === attacker) continue;
       if (this.mode === "ctf" && attacker && f.team && attacker.team === f.team) continue;
-      const amount = Math.max(24, Math.round(120 * (1 - dist / radius)));
+      const amount = Math.max(18, Math.round(100 * (1 - dist / radius)));
       this.damage(f, Math.min(100, amount), attacker);
     }
     for (const c of this.clowns) {
@@ -2387,11 +2465,13 @@ export class Game {
         }
         if (item.kind === "armor") f.shield = 50;
         this.net?.send({ t: "take", id: item.id });
-      } else if (item.kind === "armor") {
-        f.shield = 50;
-        item.wait = SPELL_WAIT;
-        sfx.heal();
-      } else this.giveItem(f, item);
+      } else {
+        if (item.kind === "armor") {
+          f.shield = 50;
+          item.wait = SPELL_WAIT;
+        } else this.giveItem(f, item);
+        sfx.powerUp();
+      }
       break;
     }
     for (const item of this.items) {
@@ -2402,12 +2482,12 @@ export class Game {
   giveItem(f, item) {
     if (!f) return;
     const spell = item.kind === "fire" || item.kind === "shield";
-    const gun = item.kind === "sniper" || item.kind === "grenade" || item.kind === "fire" || item.kind === "board" || item.kind === "laser" || item.kind === "ak";
+    const gun = GUNS.has(item.kind);
     if (!spell && item.holder) return;
     if (spell) {
       item.wait = SPELL_WAIT;
       item.holder = null;
-    } else item.holder = f.id;
+    } else item.wait = SPELL_WAIT;
     if (f.slots.some((slot) => slot.kind === item.kind)) {
       item.wait = SPELL_WAIT;
       item.holder = null;
@@ -2616,7 +2696,6 @@ export class Game {
     this.matchSync = msg.e || 0;
     this.matchSyncAt = performance.now();
     this.matchTime = this.matchSync;
-    const prev = this.phaseName;
     this.phaseName = msg.phase || "play";
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
     const mode = msg.mode || this.mode || "dm";
@@ -2625,9 +2704,6 @@ export class Game {
     this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
     this.result = msg.result || null;
     if (msg.ctf) this.ctf = msg.ctf;
-    if (this.phaseName === "alarm" && prev !== "alarm") sfx.circusStop();
-    if (prev === "alarm" && this.phaseName !== "alarm") sfx.circusStop();
-    if (prev === "podium" && this.phaseName === "play") sfx.circusStop();
     const tones = ["#ef5b4c", "#3d8bfd", "#3cbf8e", "#f2c14e"];
     const previous = new Map(this.clowns.map((c) => [c.id, c]));
     this.clowns = (msg.clowns || []).filter((c) => c.hp > 0).map((c, i) => {
@@ -2765,32 +2841,7 @@ export class Game {
   }
 
   drawTitle(ctx) {
-    ctx.fillStyle = "#1b3a58";
-    ctx.fillRect(0, 0, this.cssW, this.cssH);
-    const g = ctx.createLinearGradient(0, 0, 0, this.cssH);
-    g.addColorStop(0, "#24365c");
-    g.addColorStop(0.55, "#3a4d78");
-    g.addColorStop(0.62, "#e6c48a");
-    g.addColorStop(1, "#c99862");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, this.cssW, this.cssH);
-    ctx.fillStyle = "#1f8f93";
-    ctx.beginPath();
-    ctx.ellipse(this.cssW * 0.7, this.cssH * 0.68, 190, 64, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#2f8a45";
-    ctx.fillRect(this.cssW * 0.22, this.cssH * 0.48, 16, 90);
-    ctx.font = "400 86px 'Lilita One', Fredoka, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = "#2a241c";
-    ctx.strokeText("BEACH BRAWL", this.cssW / 2, this.cssH * 0.36);
-    ctx.fillStyle = "#fff1c2";
-    ctx.fillText("BEACH BRAWL", this.cssW / 2, this.cssH * 0.36);
-    ctx.font = "600 24px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = "#fffaf0";
-    ctx.fillText("Kväll på stranden", this.cssW / 2, this.cssH * 0.46);
+    sunset(ctx, this.cssW, this.cssH, this.calm ? 0 : this.time);
   }
 
   promptText() {
@@ -2861,7 +2912,7 @@ export class Game {
     for (const blast of this.blasts) this.drawBlast(ctx, blast);
     for (const f of actors) drawCharacter(ctx, f, this.time);
     for (const c of this.clowns) drawClown(ctx, c, this.time);
-    drawHangings(ctx, this.time, this.phase === "play" && this.phaseName === "alarm");
+    if (this.place !== "hub") drawHangings(ctx, this.time, this.phaseName === "alarm");
 
     if (this.phase === "lobby") {
       drawCharacter(ctx, {
@@ -2956,6 +3007,7 @@ export class Game {
       board: this.input.keys.has("Tab") || this.phaseName === "podium",
       slots: (this.player.slots || []).map((slot, index) => ({
         key: index + 1,
+        label: SLOT_CODES[index]?.slice(-1),
         name: KIND[slot.kind]?.name || slot.kind,
         skip: slot.kind === "empty",
         detail: slot.kind === "ultimate"

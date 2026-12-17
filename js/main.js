@@ -200,6 +200,8 @@ form.addEventListener("submit", (event) => {
 sfx.unlock();
 title.classList.add("hidden");
 lobby.classList.remove("hidden");
+game.calm = calmInput.checked;
+calmInput.addEventListener("change", () => { game.calm = calmInput.checked; });
 nameInput.focus();
 
 fetch("/whoami")

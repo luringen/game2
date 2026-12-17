@@ -24,16 +24,16 @@ ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LOOKS = ("ember", "tusch", "pastell", "skiss")
-SPAWNS = ((1584, 800), (2184, 780), (1584, 1280), (2184, 1300), (1884, 800), (1884, 1280), (1364, 1040), (2404, 1040))
-PACK_SPOTS = ((400, 180), (3360, 180), (400, 1900), (3360, 1900))
+SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
+PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_SPAWNS = ((780, 640), (680, 720), (900, 700), (740, 800), (980, 760), (620, 640), (1040, 660), (860, 840))
 TEAM_SPAWNS = {
-    "teal": ((340, 980), (340, 1120), (420, 1040), (380, 900)),
-    "coral": ((3428, 980), (3428, 1120), (3348, 1040), (3388, 900)),
+    "teal": ((320, 612), (320, 732), (370, 672), (320, 550)),
+    "coral": ((2120, 612), (2120, 732), (2070, 672), (2120, 550)),
 }
-FLAG_HOME = {"teal": (112, 1040), "coral": (3634, 1040)}
-WORLD_W, WORLD_H, WALL, RADIUS = 3768, 2080, 48, 20
-INNER_X, INNER_R = 220, 3548
+FLAG_HOME = {"teal": (112, 672), "coral": (2306, 672)}
+WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
+INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 1560, 1000
 COINS_ON = False
 MATCH_MODE_LEN = 300
@@ -45,71 +45,89 @@ KNIFE_REACH = 190
 SAFE_TIME = 1.15
 MATCH_LEN = 300
 HUNTS = (150,)
-HUNT_LEN = 30
+HUNT_LEN = 15
 CLOWN_CAP = 56
 CLOWN_START = 40
 PODIUM_LEN = 8
 ULT_TIME = 8
 AMMO = {"fire": 1, "shield": 1}
-GUNS = ("sniper", "grenade", "board", "laser", "ak")
+# Damage per projectile, minimum interval, range tolerance, flight time, volley size.
+BEACH_GUNS = {
+    "coconut": (54, .69, 950, 1.24, 1),
+    "ball": (36, .44, 1280, 1.65, 1),
+    "starfish": (13, .105, 690, .55, 1),
+    "shell": (19, .62, 510, .44, 3),
+    "bubble": (28, .34, 660, 1.05, 1),
+}
+GUNS = ("sniper", "grenade", "board", "laser", "ak", *BEACH_GUNS)
 SPELLS = ("fire",)
 SPELL_WAIT = 30.0
 SHIELD_HP = 50
-POOL = ("sniper", "grenade", "fire", "armor", "board", "laser", "ak")
+POOL = (*GUNS, "fire", "armor")
 LASER_REACH = 430
-LASER_DAMAGE = 7
-AK_DAMAGE = 16
-SCOUT_GAP = 1.45
+LASER_DAMAGE = 13
+AK_DAMAGE = 15
+SCOUT_GAP = 1.35
 FIRE_RELOAD = 1.7
-FIRE_DAMAGE = 40
+FIRE_DAMAGE = 35
 KNIFE_GAP = 1.35
-GRENADE_RADIUS = 190
+GRENADE_RADIUS = 160
 CRATES = (
-    (1364, 580, 150, 96),
-    (2244, 560, 160, 100),
-    (1744, 940, 240, 170),
-    (1324, 1320, 170, 100),
-    (2264, 1340, 180, 110),
-    (1244, 880, 78, 200),
-    (2444, 860, 78, 210),
-    (1764, 670, 180, 78),
-    (1784, 1360, 190, 78),
-    (980, 860, 140, 90),
-    (2500, 1180, 170, 72),
-    (700, 760, 150, 88),
-    (1480, 1500, 140, 90),
-    (2620, 500, 72, 160),
-    (1180, 1620, 150, 90),
-    (2040, 520, 170, 70),
-    (3300, 620, 150, 88),
-    (420, 1240, 150, 88),
-    (1680, 400, 150, 88),
-    (1100, 1760, 150, 88),
-    (1980, 1760, 150, 88),
-    (3100, 1120, 140, 90),
-    (1500, 160, 140, 90),
+    (1000, 514, 114, 28),
+    (1326, 802, 114, 28),
+    (1326, 514, 114, 28),
+    (1000, 802, 114, 28),
+    (1000, 542, 28, 68),
+    (1412, 734, 28, 68),
+    (1412, 542, 28, 68),
+    (1000, 734, 28, 68),
+    (966, 202, 36, 118),
+    (1438, 1024, 36, 118),
+    (1438, 202, 36, 118),
+    (966, 1024, 36, 118),
+    (1158, 342, 124, 48),
+    (1158, 954, 124, 48),
 )
 PLATS = (
-    ("p0", "deck", 900, 200, 360, 250, "both"),
-    ("p1", "deck", 2780, 180, 360, 250, "both"),
-    ("p2", "deck", 560, 1480, 360, 250, "both"),
-    ("p3", "deck", 2520, 1520, 360, 250, "both"),
+    ('p0', 'deck', 598, 220, 244, 160, 'both'),
+    ('p1', 'deck', 1598, 964, 244, 160, 'both'),
+    ('p2', 'deck', 1598, 220, 244, 160, 'both'),
+    ('p3', 'deck', 598, 964, 244, 160, 'both'),
 )
 CLOWN_SPOTS = (
-    (1884, 800), (1420, 700), (2320, 720), (1884, 1100),
-    (1080, 640), (2720, 660), (1120, 1240), (2680, 1220),
-    (1620, 520), (2180, 540), (1580, 1320), (2200, 1340),
-    (920, 980), (2840, 980), (1884, 900), (1720, 1180),
-    (1320, 1500), (2520, 1480), (1980, 420), (820, 1500),
+    (510, 410),
+    (1930, 934),
+    (1930, 410),
+    (510, 934),
+    (930, 412),
+    (1510, 932),
+    (1510, 412),
+    (930, 932),
+    (810, 521),
+    (1630, 823),
+    (1630, 521),
+    (810, 823),
+    (380, 780),
+    (2060, 564),
+    (2060, 780),
+    (380, 564),
+    (1120, 600),
+    (1320, 744),
+    (1320, 600),
+    (1120, 744),
+    (1090, 335),
+    (1350, 1009),
+    (1350, 335),
+    (1090, 1009),
 )
 LAGOONS = (
-    (2100, 1540, 115, 68),
-    (1000, 640, 120, 70),
-    (900, 1100, 115, 68),
-    (2860, 980, 120, 70),
-    (3240, 1360, 108, 62),
+    (740, 672, 88, 52),
+    (1700, 672, 88, 52),
 )
-PALMS = ((1960, 1488, 16), (860, 560, 16), (760, 1020, 16), (2740, 900, 16), (3360, 1280, 16))
+PALMS = (
+    (660, 611, 13),
+    (1780, 733, 13),
+)
 
 def plateau_boxes():
     boxes = []
@@ -161,50 +179,11 @@ def plat_point(index):
     return x + w / 2, y + h / 2
 
 
-def take_kinds(room, n=4):
-    bag = [kind for kind in (room.get("kind_bag") or []) if kind in POOL]
-    pool = list(POOL)
-    while len(bag) < n:
-        random.shuffle(pool)
-        for kind in pool:
-            if kind not in bag:
-                bag.append(kind)
-        if len(bag) < n:
-            break
-    room["kind_bag"] = bag[n:]
-    return bag[:n]
-
-
-def assign_plats(kinds, avoid):
-    plats = list(range(len(PLATS)))
-    best = None
-    for _ in range(24):
-        random.shuffle(plats)
-        used = set()
-        pairs = []
-        stuck = 0
-        order = sorted(kinds, key=lambda kind: -sum(1 for k, _p in avoid if k == kind))
-        for kind in order:
-            ban = {p for k, p in avoid if k == kind}
-            choices = [p for p in plats if p not in used and p not in ban]
-            if not choices:
-                choices = [p for p in plats if p not in used]
-                stuck += 1
-            pick = random.choice(choices)
-            used.add(pick)
-            pairs.append((kind, pick))
-        if best is None or stuck < best[0]:
-            best = (stuck, pairs)
-        if stuck == 0:
-            break
-    return best[1]
-
-
 def make_items(room):
-    kinds = take_kinds(room, 4)
-    avoid = {(item["kind"], item["plat"]) for item in room.get("items") or [] if "plat" in item}
     items = []
-    for n, (kind, plat) in enumerate(assign_plats(kinds, avoid)):
+    kinds = random.sample(POOL, len(PLATS))
+    for n, kind in enumerate(kinds):
+        plat = n
         x, y = plat_point(plat)
         items.append({
             "id": f"i{n}",
@@ -236,6 +215,7 @@ TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
+    ".wav": "audio/wav",
     ".mp3": "audio/mpeg",
     ".png": "image/png",
     ".svg": "image/svg+xml",
@@ -835,7 +815,8 @@ async def on_state(room, player, msg):
         player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
         player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
     else:
-        player["x"] = clamp(num(msg.get("x"), player["x"]), WALL + RADIUS, WORLD_W - WALL - RADIUS)
+        left, right = (INNER_X, INNER_R) if room.get("mode") == "dm" else (WALL, WORLD_W - WALL)
+        player["x"] = clamp(num(msg.get("x"), player["x"]), left + RADIUS, right - RADIUS)
         player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + RADIUS, WORLD_H - WALL - RADIUS)
     player["a"] = num(msg.get("a"), player["a"])
     player["dodge"] = bool(msg.get("dodge"))
@@ -872,6 +853,7 @@ def kill_player(room, victim, attacker):
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
+    victim["beach_shots"] = {}
     victim["kit"] = {}
     victim["shield"] = 0
     victim["surf_until"] = 0.0
@@ -897,6 +879,8 @@ def absorb(victim, amount):
 
 
 def hurt_player(room, victim, attacker, amount, knife=False):
+    if time.monotonic() < victim.get("guard_until", 0):
+        return
     soaked = absorb(victim, amount)
     if victim["hp"] <= 0:
         kill_player(room, victim, attacker)
@@ -921,7 +905,9 @@ async def on_shoot(room, player, msg):
     weapon = str(msg.get("w") or "pistol")
     ult = room.get("ult") == player["id"] and now < room.get("ult_until", 0)
     gap = 0.1 if ult else 0.28
-    if weapon == "sniper":
+    if weapon in BEACH_GUNS:
+        gap = BEACH_GUNS[weapon][1] * (.5 if ult else 1)
+    elif weapon == "sniper":
         gap = 0.42 if ult else SCOUT_GAP
     elif weapon == "grenade":
         gap = 0.2 if ult else 0.55
@@ -947,6 +933,10 @@ async def on_shoot(room, player, msg):
     if weapon in GUNS:
         if player["kit"].get(weapon, 0) <= 0:
             return
+    if weapon in BEACH_GUNS:
+        _, _, _, life, count = BEACH_GUNS[weapon]
+        shots = player.setdefault("beach_shots", {})
+        shots[weapon] = [end for end in shots.get(weapon, []) if end > now] + [now + life + .25] * count
     player["armed"] = weapon
     player["last_shot"] = now
     broadcast(room, {
@@ -966,12 +956,21 @@ async def on_hit(room, player, msg):
     knife = bool(msg.get("knife"))
     weapon = str(msg.get("w") or ("knife" if knife else "pistol"))
     target_id = str(msg.get("target") or "")
+    if weapon in BEACH_GUNS:
+        shots = player.get("beach_shots", {}).get(weapon, [])
+        while shots and shots[0] < now:
+            shots.pop(0)
+        if knife or not shots or not player["kit"].get(weapon):
+            return
+        shots.pop(0)
     if target_id.startswith("c"):
         clown = next((c for c in room["clowns"] if c["id"] == target_id and c["hp"] > 0), None)
         if not clown:
             return
         dist = math.hypot(clown["x"] - player["x"], clown["y"] - player["y"])
         reach = KNIFE_REACH if knife else (1400 if weapon == "sniper" else 1200 if weapon == "fire" else 900 if weapon == "ak" else 760)
+        if weapon in BEACH_GUNS:
+            reach = BEACH_GUNS[weapon][2]
         if dist > reach:
             return
         clown["hp"] = 0
@@ -992,6 +991,10 @@ async def on_hit(room, player, msg):
             return
         player["last_knife"] = now
         amount = target["hp"]
+    elif weapon in BEACH_GUNS:
+        amount, _, reach, _, _ = BEACH_GUNS[weapon]
+        if dist > reach:
+            return
     elif weapon == "sniper":
         if player.get("armed") != "sniper" or dist > 1400 or now - player["last_sniper"] < (0.38 if room.get("ult") == player["id"] and now < room.get("ult_until", 0) else SCOUT_GAP):
             return
@@ -1020,7 +1023,7 @@ async def on_hit(room, player, msg):
         if key in seen:
             return
         seen.add(key)
-        amount = 62
+        amount = 55
     else:
         gun_gap = 0.1 if room.get("ult") == player["id"] and now < room.get("ult_until", 0) else 0.28
         if dist > GUN_REACH or now - player["last_gun"] < gun_gap:
@@ -1108,6 +1111,7 @@ async def on_take(room, player, msg):
         if kind == "fire":
             player["fire_mag"] = 6
             player["fire_reload"] = 0.0
+    enqueue(player, {"t": "powerup"})
     item["until"] = now + SPELL_WAIT
     item["holder"] = ""
     item["parked"] = False
@@ -1170,10 +1174,10 @@ def move_clowns(room, dt, now):
         dx = target["x"] - clown["x"]
         dy = target["y"] - clown["y"]
         dist = math.hypot(dx, dy) or 1
-        step = 420 * dt
+        step = 350 * dt
         nx = clown["x"] + (dx / dist) * step
         ny = clown["y"] + (dy / dist) * step
-        if not point_blocked(nx, clown["y"], 14):
+        if INNER_X + 14 <= nx <= INNER_R - 14 and not point_blocked(nx, clown["y"], 14):
             clown["x"] = nx
         if not point_blocked(clown["x"], ny, 14):
             clown["y"] = ny
@@ -1256,29 +1260,10 @@ def bring_back_item(room, item):
         for other in room["items"]
         if other is not item and other.get("until", 0) <= 0
     }
-    bag = [kind for kind in (room.get("kind_bag") or []) if kind in POOL]
-    extra = list(POOL)
-    random.shuffle(extra)
-    for kind in extra:
-        if kind not in bag:
-            bag.append(kind)
-    pick = None
-    rest = []
-    for kind in bag:
-        if pick is None and kind not in visible:
-            pick = kind
-        else:
-            rest.append(kind)
-    if pick is None and rest:
-        pick = rest.pop(0)
-    item["kind"] = pick or item["kind"]
-    room["kind_bag"] = rest
-    others = [other for other in room["items"] if other is not item]
-    if others:
-        swap = random.choice(others)
-        item["plat"], swap["plat"] = swap["plat"], item["plat"]
-        item["x"], item["y"] = plat_point(item["plat"])
-        swap["x"], swap["y"] = plat_point(swap["plat"])
+    # Keep other pickups stationary while rerolling this deck.
+    choices = [kind for kind in POOL if kind not in visible and kind != item["kind"]]
+    item["kind"] = random.choice(choices)
+    item["x"], item["y"] = plat_point(item["plat"])
     item["until"] = 0.0
     item["holder"] = ""
     item["parked"] = True
@@ -1321,6 +1306,8 @@ def begin_match(room, mode, now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
+        p["guard_ready"] = p["guard_until"] = 0
+        p["beach_shots"] = {}
         p["team"] = ("teal" if i % 2 == 0 else "coral") if mode == "ctf" else ""
         spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else SPAWNS
         spot = spots[i % len(spots)]
@@ -1588,6 +1575,12 @@ async def handle_message(session, writer, host, raw):
     room = rooms[code]
     if kind == "state":
         await on_state(room, player, msg)
+    elif kind == "guard":
+        now = time.monotonic()
+        if room.get("place") == "arena" and player["alive"] and now >= player.get("guard_ready", 0):
+            player["guard_until"] = now + .45
+            player["guard_ready"] = now + 8
+            broadcast(room, {"t": "guard", "id": player["id"]})
     elif kind == "shoot":
         await on_shoot(room, player, msg)
     elif kind == "hit":
