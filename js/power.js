@@ -1,12 +1,12 @@
 import { glow, wash } from "./scenery.js";
 
-export const POWER_WAIT = 15;
+export const POWER_WAIT = 7;
 export const unlocks = {3:"shell", 6:"ak", 9:"sniper"};
 export const rewards = [
   "", "Pistol", "Snabbare pistol", "Snäckhagel", "+15 rustning",
-  "Snabbare dash", "AK-47", "+8 HP per kristall", "Snabbare hagel",
-  "Scout", "Eldringen", "+4 % fart", "+8 rustning per frag",
-  "Snabbare krok", "Snabbare AK", "Trippelglöd",
+  "Snabbare dash", "AK-47", "+8 HP per kristall", "Snabbare omladdning",
+  "AWP", "Eldringen", "+20 % fart", "+8 rustning per frag",
+  "Krok var 5:e sekund", "Snabbare AK", "Trippelglöd",
 ];
 
 const ink = "#211c3e";
@@ -64,6 +64,7 @@ export function drawCrystal(c,item,t,level) {
 // Keep the radius and angular speed aligned with the server's tick_orbits.
 export function drawOrbits(c,f,time,calm) {
   const count = f.level === 15 ? 3 : 2;
+  const radius = 122 - 70*Math.cos(time*2.4);
   c.save();
   c.translate(f.x,f.y);
   if (!calm) glow(c,0,0,54,count===3 ? "#ffbc3988" : "#ff632d5c");
@@ -77,7 +78,7 @@ export function drawOrbits(c,f,time,calm) {
   }
   c.restore();
   c.beginPath();
-  c.arc(0,0,66,0,tau);
+  c.arc(0,0,radius,0,tau);
   c.strokeStyle="#ffcc514f";
   c.lineWidth=1.5;
   c.stroke();
@@ -85,7 +86,7 @@ export function drawOrbits(c,f,time,calm) {
   for(let i=0;i<count;i++) {
     c.rotate(tau/count);
     c.save();
-    c.translate(66,0);
+    c.translate(radius,0);
     if (!calm) {
       glow(c,0,0,26,"#ff6a1cb0");
       c.fillStyle=wash(c,-29,1,"#ffbc3100","#ff412eb0","#ffc929");

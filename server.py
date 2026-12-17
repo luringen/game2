@@ -41,7 +41,7 @@ FLAG_HOME = {"teal": (112, 672), "coral": (2306, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 1560, 1000
-MAP_BUTTONS = {"beach": (640, 324), "riviera": (920, 324)}
+MAP_BUTTONS = {"riviera": (780, 324)}
 COINS_ON = False
 GUN_DAMAGE = 34
 PARRY_WINDOW = .18
@@ -63,18 +63,19 @@ BEACH_GUNS = {
     "coconut": (54, .69, 950, 1.24, 1),
     "ball": (36, .44, 1280, 1.65, 1),
     "starfish": (13, .105, 690, .55, 1),
-    "shell": (19, .62, 510, .44, 3),
+    "shell": (19, .62, 1160, 1.0, 3),
     "bubble": (28, .34, 660, 1.05, 1),
 }
 GUNS = ("sniper", "grenade", "board", "laser", "ak", *BEACH_GUNS)
-POWER_WAIT = 15.0
+POWER_WAIT = 7.0
 MAX_LEVEL = 15
 UNLOCKS = {3: "shell", 6: "ak", 9: "sniper"}
 SHIELD_HP = 50
 LASER_REACH = 430
 LASER_DAMAGE = 13
 AK_DAMAGE = 15
-SCOUT_GAP = 1.35
+AWP_GAP = 1.35
+AWP_DAMAGE = 150
 FIRE_RELOAD = 1.7
 FIRE_DAMAGE = 35
 KNIFE_GAP = 1.35
@@ -166,6 +167,7 @@ def make_items(room):
     for i in range(len(PLATS)):
         x, y = plat_point(i)
         items.append(dict(id=f"i{i}", kind="power", x=x, y=y, until=0.0, holder=""))
+    items.append(dict(id="center", kind="power", x=WORLD_W/2, y=WORLD_H/2, until=0.0, holder=""))
     return items
 
 
@@ -650,7 +652,7 @@ def fresh_room():
         "phase": "hub",
         "place": "hub",
         "mode": "",
-        "map": "beach",
+        "map": "riviera",
         "ult": "",
         "ult_until": 0.0,
         "items": [],
@@ -738,7 +740,6 @@ def new_player(room, pid, name, spot, team=""):
         "safe": time.monotonic() + SAFE_TIME,
         "last_gun": 0.0,
         "last_knife": 0.0,
-        "last_shot": 0.0,
         "last_state": 0.0,
         "kit": {},
         "shield": 0,
@@ -748,7 +749,7 @@ def new_player(room, pid, name, spot, team=""):
         "smoke_ready": 0.0,
         "hist": [],
         "nova_until": 0.0,
-        "last_sniper": 0.0,
+        "shot_ready": 0.0,
     }
 
 
@@ -977,9 +978,9 @@ async def on_shoot(room, player, msg):
     ult = room.get("ult") == player["id"] and now < room.get("ult_until", 0)
     gap = 0.1 if ult else (.28 if player["level"] >= 2 else .36)
     if weapon in BEACH_GUNS:
-        gap = (.52 if weapon == "shell" and player["level"] >= 8 else BEACH_GUNS[weapon][1]) * (.5 if ult else 1)
+        gap = (.29 if weapon == "shell" and player["level"] >= 8 else BEACH_GUNS[weapon][1]) * (.5 if ult else 1)
     elif weapon == "sniper":
-        gap = 0.42 if ult else SCOUT_GAP
+        gap = 0.42 if ult else AWP_GAP
     elif weapon == "grenade":
         gap = 0.2 if ult else 0.55
     elif weapon == "ak":
@@ -999,17 +1000,18 @@ async def on_shoot(room, player, msg):
         if mag <= 0:
             player["fire_reload"] = now + FIRE_RELOAD
         gap = 0
-    if now - player["last_shot"] < gap:
+    # Cooldown belongs to the gun just fired, even when switching to the AWP.
+    if now < player["shot_ready"]:
         return
     if weapon in GUNS:
         if player["kit"].get(weapon, 0) <= 0:
             return
-    if weapon in BEACH_GUNS:
-        _, _, _, life, count = BEACH_GUNS[weapon]
+    if weapon in BEACH_GUNS or weapon == "sniper":
+        life, count = (.85, 1) if weapon == "sniper" else BEACH_GUNS[weapon][3:]
         shots = player.setdefault("beach_shots", {})
         shots[weapon] = [end for end in shots.get(weapon, []) if end > now] + [now + life + .25] * count
     player["armed"] = weapon
-    player["last_shot"] = now
+    player["shot_ready"] = now + gap
     broadcast(room, {
         "t": "shot",
         "id": player["id"],
@@ -1027,7 +1029,7 @@ async def on_hit(room, player, msg):
     knife = bool(msg.get("knife"))
     weapon = str(msg.get("w") or ("knife" if knife else "pistol"))
     target_id = str(msg.get("target") or "")
-    if weapon in BEACH_GUNS:
+    if weapon in BEACH_GUNS or weapon == "sniper":
         shots = player.get("beach_shots", {}).get(weapon, [])
         while shots and shots[0] < now:
             shots.pop(0)
@@ -1052,10 +1054,9 @@ async def on_hit(room, player, msg):
         if dist > reach:
             return
     elif weapon == "sniper":
-        if not player["kit"].get("sniper") or dist > 1400 or now - player["last_sniper"] < (0.38 if room.get("ult") == player["id"] and now < room.get("ult_until", 0) else SCOUT_GAP):
+        if dist > 1750:
             return
-        player["last_sniper"] = now
-        amount = 50
+        amount = AWP_DAMAGE
     elif weapon == "fire":
         if player.get("armed") != "fire" or now > player.get("fire_until", 0) or dist > 2100:
             return
@@ -1220,21 +1221,23 @@ def tick_items(room, now):
 
 
 def tick_orbits(room, now):
+    elapsed = now - room["started"]
+    radius = 122 - 70*math.cos(elapsed*2.4)
     for owner in room["players"].values():
         if not owner["alive"] or owner["level"] < 10 or now < owner["safe"]:
             continue
         count = 3 if owner["level"] == MAX_LEVEL else 2
-        angle = (now - room["started"]) * 3.2
+        angle = elapsed * 3.2
         for target in room["players"].values():
             if target is owner or not target["alive"] or target["dodge"] or now < target["safe"]:
                 continue
-            if now < target.get("orbit_ready", 0) or math.dist(position(owner), position(target)) > 96:
+            if now < target.get("orbit_ready", 0) or abs(math.dist(position(owner), position(target)) - radius) > RADIUS+9:
                 continue
             if not clear_shot(room, position(owner), position(target)):
                 continue
             for i in range(count):
                 a = angle + math.tau*i/count
-                x, y = owner["x"] + 66*math.cos(a), owner["y"] + 66*math.sin(a)
+                x, y = owner["x"] + radius*math.cos(a), owner["y"] + radius*math.sin(a)
                 if math.hypot(target["x"]-x, target["y"]-y) <= RADIUS+9:
                     target["orbit_ready"] = now + .8
                     hurt_player(room, target, owner, 5, orbit=True)
@@ -1258,9 +1261,9 @@ def tick_flags(room, now):
 BOT_WEAPONS = {
     "pistol": (830, 1.5, 5, GUN_DAMAGE, .42),
     "ak": (880, 1.2, 3.5, AK_DAMAGE, .14),
-    "sniper": (1500, .85, 3, 50, 1.55),
+    "sniper": (1500, .85, 3, AWP_DAMAGE, 1.55),
     "starfish": (1000, .55, 5, 13, .13),
-    "shell": (850, .44, 5, 19, .7),
+    "shell": (850, 1.0, 5, 19, .7),
     "bubble": (480, 1.05, 17, 28, .39),
     "coconut": (650, 1.24, 10, 54, .76),
 }
@@ -1332,7 +1335,7 @@ def plan_bot(room, bot, now):
     bot["armed"] = next((w for w in preferred if w in bot["kit"]), "pistol")
     if target and distance < 360 and now >= bot["dodge_ready"] and random.random() < .14:
         bot["dodge_until"] = now+.17
-        bot["dodge_ready"] = now+random.uniform(2.2,3.8)
+        bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(1.5/2 if bot["level"] >= 5 else 1)
 
     supplies = []
     if bot["hp"] <= 55:
@@ -1366,9 +1369,9 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = 740 if bot["dodge"] else 310
+    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 310
     if bot["level"] >= 11 and not bot["dodge"]:
-        speed *= 1.04
+        speed *= 1.2
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     for offset in (0,.62,-.62,1.35,-1.35):
@@ -1397,7 +1400,7 @@ def fire_bot(room, bot, now):
     if weapon == "pistol" and bot["level"] >= 2:
         gap = .34
     elif weapon == "shell" and bot["level"] >= 8:
-        gap = .60
+        gap = .35
     elif weapon == "ak" and bot["level"] >= 14:
         gap = .12
     x,y = position(bot)
@@ -1411,7 +1414,7 @@ def fire_bot(room, bot, now):
     muzzle = 70 if weapon == "sniper" else 46
     x,y = x+math.cos(angle)*muzzle,y+math.sin(angle)*muzzle
     broadcast(room, {"t":"shot","id":bot["id"],"x":round(x),"y":round(y),"a":angle,"w":weapon})
-    for spread in ((-.17,0,.17) if weapon == "shell" else (0,)):
+    for spread in ((-.11,0,.11) if weapon == "shell" else (0,)):
         room["bot_shots"].append(dict(owner=bot["id"], x=x, y=y, radius=radius,
             vx=math.cos(angle+spread)*speed, vy=math.sin(angle+spread)*speed,
             damage=damage, life=life, pierce=weapon=="sniper"))
@@ -1496,6 +1499,7 @@ def begin_match(room, mode, now):
         p["guard_ready"] = p["guard_until"] = 0
         p.update(parry_until=0, counter_until=0, combo=0, combo_until=0)
         p["beach_shots"] = {}
+        p["shot_ready"] = 0
         p["team"] = ("teal" if i % 2 == 0 else "coral") if mode == "ctf" else ""
         spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else SPAWNS
         spot = spots[i % len(spots)]
@@ -1588,7 +1592,7 @@ async def on_mode(room, player, msg):
     mode = str(msg.get("mode") or "")
     if mode != "dm" or room.get("starting"):
         return
-    map_id = msg.get("map", "beach")
+    map_id = msg.get("map", "riviera")
     if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
         return
     x, y = MAP_BUTTONS[map_id]

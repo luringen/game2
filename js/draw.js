@@ -2681,7 +2681,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
     const dodgeFill = dodgeCharges >= 2 ? 1 : 1 - (player.dodgeCd || 0) / (player.dodgeCdMax || 2);
     abilityChip(ctx, x, y - 40, `SPACE ${dodgeCharges}`, dodgeCharges > 0 && dodgeFill >= 1, dodgeFill);
     abilityChip(ctx, x + 116, y - 40, "Q KNIV", true, 1);
-    abilityChip(ctx, x, y - 74, "HÖGER KROK", (player.grappleCd || 0) <= 0, 1 - (player.grappleCd || 0) / (player.level >= 13 ? 6 : 7.5), 132);
+    abilityChip(ctx, x, y - 74, "HÖGER KROK", (player.grappleCd || 0) <= 0, 1 - (player.grappleCd || 0) / (player.level >= 13 ? 5 : 7.5), 132);
     abilityChip(ctx,x+140,y-74,"F PARAD",!player.guardCd,1-(player.guardCd || 0)/8,92);
     drawMusicButton(ctx, cssH, !!hud.musicMuted, hud.musicVolume);
 

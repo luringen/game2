@@ -69,8 +69,7 @@ export const HUB_SPAWNS = [
   { x: 860, y: 840 },
 ];
 export const HUB_MAPS = [
-  { id:"beach", label:"Beach", x:546, y:292, w:188, h:64, light:"#55ffef", dark:"#00646e" },
-  { id:"riviera", label:"Riviera", x:826, y:292, w:188, h:64, light:"#ff98da", dark:"#87236f" },
+  { id:"riviera", label:"Riviera", x:686, y:292, w:188, h:64, light:"#ff98da", dark:"#87236f" },
 ];
 export function nearbyMap(player) {
   return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
@@ -191,7 +190,7 @@ export function hubBlocks() {
     { x: 500, y: 36, w: 560, h: 215 },
     { x: 48, y: 180, w: 86, h: 150 },
     { x: 1228, y: 678, w: 24, h: 24 },
-    ...HUB_MAPS, ...HUB_SEATS, ...HUB_ARCADES,
+    ...HUB_MAPS, ...HUB_ARCADES,
   ];
 }
 

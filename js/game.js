@@ -28,7 +28,7 @@ const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 2.2;
 const CAMERA_HEIGHT = 620;
-const DODGE_SPEED = 740;
+const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
 const DODGE_CD = 2;
 const KNIFE_REACH = 88;
@@ -40,7 +40,7 @@ const PODIUM_LEN = 8;
 const ULT_TIME = 8;
 const COINS_ON = false;
 const PISTOL_RATE = 0.42;
-const SCOUT_RATE = 1.55;
+const AWP_RATE = 1.55;
 const FIRE_GAP = 0.22;
 const FIRE_MAG = 6;
 const FIRE_RELOAD = 1.7;
@@ -49,7 +49,7 @@ const BEACH = {
   coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
   ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
   starfish: {name:"Sjöstjärna", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
-  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:.44, r:5, damage:19, rate:.7},
+  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:1, r:5, damage:19, rate:.7},
   bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
@@ -66,7 +66,7 @@ const GRENADE_RADIUS = 160;
 const KIND = {
   ...BEACH,
   pistol: { name: "Pistol", detail: "" },
-  sniper: { name: "Scout", detail: "∞", color: "#d7ecff" },
+  sniper: { name: "AWP", detail: "∞", color: "#d7ecff" },
   grenade: { name: "Granat", detail: "∞", color: "#d6ff7a" },
   fire: { name: "Eld", detail: "6", color: "#ffb03a" },
   shield: { name: "Sköld", detail: "1 gång", ammo: 1, color: "#f4d56a" },
@@ -576,12 +576,13 @@ export class Game {
   }
 
   updatePlayer(f, dt) {
+    const dashStep = dashSpeed(f) * dt;
     if (this.chatOpen || this.consoleOpen) {
       f.spaceLock = true;
       f.knifeLock = true;
       f.hookLock = true;
       if (f.grapple) this.pullGrapple(f, dt);
-      else if (f.dodgeT > 0) this.moveEntity(f, f.dodgeVx * DODGE_SPEED * dt, f.dodgeVy * DODGE_SPEED * dt);
+      else if (f.dodgeT > 0) this.moveEntity(f, f.dodgeVx * dashStep, f.dodgeVy * dashStep);
       return;
     }
     const {keys, touch, mouse} = this.input;
@@ -632,10 +633,10 @@ export class Game {
       else f.digitWas.delete(code);
     }
 
-    const speed = PLAYER_SPEED * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.04 : 1);
+    const speed = PLAYER_SPEED * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if (f.grapple) this.pullGrapple(f, dt);
     else if (f.dodgeT > 0) {
-      this.moveEntity(f, f.dodgeVx * DODGE_SPEED * dt, f.dodgeVy * DODGE_SPEED * dt);
+      this.moveEntity(f, f.dodgeVx * dashStep, f.dodgeVy * dashStep);
     } else {
       const len = Math.hypot(mx, my);
       if (len > 0) this.moveEntity(f, (mx / len) * speed * dt, (my / len) * speed * dt);
@@ -667,7 +668,7 @@ export class Game {
     f.dodgeT = DODGE_TIME;
     f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
     if ((f.dodgeCd || 0) <= 0) {
-      f.dodgeCdMax = (f.level >= 5 ? 1.75 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
+      f.dodgeCdMax = (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
       f.dodgeCd = f.dodgeCdMax;
     }
     if (f.surf > 0) {
@@ -844,14 +845,14 @@ export class Game {
       const ult = this.hasUlt(f) ? 0.32 : 1;
       if (BEACH[kind]) {
         const spec = BEACH[kind];
-        f.cooldown = (kind === "shell" && f.level >= 8 ? .6 : spec.rate) * (this.hasUlt(f) ? .55 : 1);
+        f.cooldown = (kind === "shell" && f.level >= 8 ? .35 : spec.rate) * (this.hasUlt(f) ? .55 : 1);
         this.shots += 1;
         f.recoil = kind === "starfish" ? 2 : 6;
         this.spawnShot(f, angle, {...spec, weapon:kind});
         sfx.shoot(kind === "starfish" ? .2 : .55);
         return;
       }
-      const rate = kind === "sniper" ? SCOUT_RATE : kind === "ak" ? (f.level >= 14 ? .12 : AK_RATE)
+      const rate = kind === "sniper" ? AWP_RATE : kind === "ak" ? (f.level >= 14 ? .12 : AK_RATE)
         : kind === "grenade" ? .75 : (f.level >= 2 ? .34 : PISTOL_RATE);
       f.cooldown = rate * ult;
       f.recoil = kind === "sniper" ? 8 : kind === "ak" ? 3.2 : 5.5;
@@ -861,7 +862,7 @@ export class Game {
       }
       const speed = kind === "sniper" ? 1500 : kind === "ak" ? 880 : BULLET_SPEED;
       const life = kind === "sniper" ? 0.85 : kind === "ak" ? 1.2 : 1.5;
-      const damage = kind === "sniper" ? 50 : kind === "ak" ? AK_DAMAGE : 34;
+      const damage = kind === "sniper" ? 150 : kind === "ak" ? AK_DAMAGE : 34;
       this.spawnShot(f, angle, { speed, life, damage, r: kind === "sniper" ? 3 : kind === "ak" ? 3.5 : 5, weapon: kind });
       if (slot && slot.ammo != null) this.spendAmmo(f, slot);
       this.shots += 1;
@@ -1406,7 +1407,7 @@ export class Game {
     }
   }
 
-  setScene(place, mode, mapId = "beach") {
+  setScene(place, mode, mapId = "riviera") {
     const nextMode = mode || this.mode || "dm";
     if (this.place === place && this.mode === nextMode && this.mapId === mapId && this.room) return;
     this.mapId = mapId;
@@ -2038,6 +2039,7 @@ export class Game {
     this.podiumRows = [];
     this.scatterCoins();
     this.items = PLATEAUS.map(p => ({id:p.id, ...itemPoint(p), kind:"power", wait:0}));
+    this.items.push({id:"center", x:WORLD_W/2, y:WORLD_H/2, kind:"power", wait:0});
   }
 
   matchLeft() {
@@ -2097,7 +2099,7 @@ export class Game {
   addVolley(bullet,angle) {
     this.bullets.push(bullet);
     if (bullet.weapon !== "shell") return;
-    for (const offset of [-.17,.17]) {
+    for (const offset of [-.11,.11]) {
       this.bullets.push({...bullet, vx:Math.cos(angle+offset)*BEACH.shell.speed,
         vy:Math.sin(angle+offset)*BEACH.shell.speed});
     }
@@ -2394,7 +2396,7 @@ export class Game {
       });
       return;
     }
-    f.grappleCd = f.level >= 13 ? 6 : GRAPPLE_CD;
+    f.grappleCd = f.level >= 13 ? 5 : GRAPPLE_CD;
     f.grapple = { x: hit.x, y: hit.y };
   }
 
