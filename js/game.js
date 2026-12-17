@@ -888,8 +888,7 @@ export class Game {
       const speed = kind === "sniper" ? 1500 : kind === "ak" ? 880 : BULLET_SPEED;
       const life = kind === "sniper" ? 0.85 : kind === "ak" ? 1.2 : 1.5;
       const damage = kind === "sniper" ? 50 : kind === "ak" ? AK_DAMAGE : 34;
-      const color = kind === "sniper" ? "#fffaf0" : kind === "ak" ? "#f0d2a0" : f.look.body;
-      this.spawnShot(f, angle, { speed, life, damage, r: kind === "sniper" ? 3 : kind === "ak" ? 3.5 : 5, weapon: kind, color });
+      this.spawnShot(f, angle, { speed, life, damage, r: kind === "sniper" ? 3 : kind === "ak" ? 3.5 : 5, weapon: kind });
       if (slot && slot.ammo != null) this.spendAmmo(f, slot);
       this.shots += 1;
       if (kind === "sniper") sfx.scout();
@@ -1665,6 +1664,7 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;
+      if (LOOKS[p.look]) f.look = LOOKS[p.look];
       if (typeof p.frags === "number") f.frags = p.frags;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
@@ -1816,7 +1816,7 @@ export class Game {
         vy: Math.sin(angle) * 520,
         r: 8,
         owner: owner.id,
-        color: "#ffb03a",
+        color: owner.look.body,
         life: 0.95,
         damage: 0,
         weapon: "fire",
@@ -1829,6 +1829,7 @@ export class Game {
     const owner = this.fighters.find((f) => f.id === msg.id);
     if (owner?.isPlayer) return;
     if (owner) owner.recoil = 5.5;
+    const color = owner?.look.body || "#ffb03a";
     const angle = msg.a || 0;
     if (msg.w === "grenade" && owner) {
       this.launchGrenade(owner, angle, true);
@@ -1842,7 +1843,7 @@ export class Game {
         vy: Math.sin(angle) * 900,
         r: 12,
         owner: msg.id,
-        color: "#f4d27a",
+        color,
         life: 3.2,
         damage: 0,
         weapon: "board",
@@ -1862,7 +1863,7 @@ export class Game {
         vy: Math.sin(angle) * 880,
         r: 8,
         owner: msg.id,
-        color: "#ffb03a",
+        color,
         life: 2.2,
         damage: 0,
         weapon: "fire",
@@ -1874,7 +1875,7 @@ export class Game {
     }
     if (BEACH[msg.w]) {
       const spec = BEACH[msg.w];
-      this.addVolley({...spec, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
+      this.addVolley({...spec, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
         vx:Math.cos(angle)*spec.speed, vy:Math.sin(angle)*spec.speed, cosmetic:true, damage:0},angle);
       sfx.shoot(.2);
       return;
@@ -1888,7 +1889,7 @@ export class Game {
       vy: Math.sin(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
       r: sniper ? 3 : ak ? 3.5 : 5,
       owner: msg.id,
-      color: sniper ? "#fffaf0" : ak ? "#f0d2a0" : (owner?.look.body || "#4a4e57"),
+      color,
       life: sniper ? 0.85 : ak ? 1.2 : 1.5,
       damage: 0,
       weapon: sniper ? "sniper" : ak ? "ak" : "pistol",
@@ -2130,7 +2131,7 @@ export class Game {
       vy: Math.sin(angle) * spec.speed,
       r: spec.r,
       owner: f.id,
-      color: spec.color,
+      color: f.look.body,
       life: spec.life,
       damage: spec.damage,
       weapon: spec.weapon,
@@ -2173,6 +2174,7 @@ export class Game {
       vy: Math.sin(angle) * 430,
       owner: f.id,
       life: 0.72,
+      color: f.look.body,
       weapon: "grenade",
       cosmetic: !!cosmetic,
     });
@@ -2275,7 +2277,7 @@ export class Game {
     f.board = true;
     f.boardId = (f.boardId || 0) + 1;
     f.recoil = 5;
-    this.spawnShot(f, angle, { speed: 900, life: 3.2, damage: BOARD_DAMAGE, r: 12, weapon: "board", color: "#f4d27a", bounces: 0 });
+    this.spawnShot(f, angle, { speed: 900, life: 3.2, damage: BOARD_DAMAGE, r: 12, weapon: "board", bounces: 0 });
     const shot = this.bullets[this.bullets.length - 1];
     if (shot) {
       shot.bid = f.boardId;
@@ -2379,7 +2381,6 @@ export class Game {
       damage: FIRE_DAMAGE,
       r: 8,
       weapon: "fire",
-      color: "#ffb03a",
       bounces: 0,
     });
     sfx.whoosh();

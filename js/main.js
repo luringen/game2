@@ -3,7 +3,7 @@ import { installTouch } from "./touch.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { connectGame } from "./net.js";
-import { musicButtonRect, musicVolumeRect } from "./draw.js";
+import { musicButtonRect, musicVolumeRect, LOOKS, drawCharacter } from "./draw.js";
 
 const canvas = document.getElementById("game");
 const chatForm = document.getElementById("chat");
@@ -145,6 +145,7 @@ function closeChat() {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (!lobby.classList.contains("hidden")) return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat && event.target !== victoryMusic) {
       event.preventDefault();
@@ -198,6 +199,8 @@ function setStatus(text, ok) {
 
 function setBusy(busy) {
   connecting = busy;
+  roster.inert = busy;
+  backName.disabled = busy;
   const play = document.getElementById("play");
   if (play) play.disabled = busy;
 }
@@ -217,7 +220,7 @@ async function goOnline() {
   setBusy(true);
   setStatus("Ansluter...");
   try {
-    await connectGame(game, { name: nameInput.value, room: "" });
+    await connectGame(game, { name: nameInput.value, room: "", look: selected.key });
     setStatus("Du är i command centret.", true);
     enterMatch();
   } catch (err) {
@@ -226,10 +229,64 @@ async function goOnline() {
   }
 }
 
-form.addEventListener("submit", (event) => {
+const picker = document.getElementById("picker");
+const roster = document.getElementById("roster");
+const backName = document.getElementById("back-name");
+const spotlight = document.querySelector("#spotlight canvas");
+let selected = LOOKS.ducky;
+
+function portrait(canvas, look, time) {
+  const c = canvas.getContext("2d");
+  const size = canvas.width;
+  c.clearRect(0,0,size,size);
+  c.save();
+  c.translate(size/2,size*.55);
+  c.scale(size/93,size/93);
+  drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look,emote:true},time);
+  c.restore();
+}
+
+function selectLook(look) {
+  selected = look;
+  picker.style.setProperty("--shot",look.body);
+  picker.querySelector("strong").textContent = look.name;
+  for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
+  portrait(spotlight,look,0);
+}
+
+function buildRoster() {
+  for (const look of Object.values(LOOKS)) {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.dataset.look = look.key;
+    tile.style.setProperty("--suit",look.body);
+    const art = document.createElement("canvas");
+    art.width = art.height = 180;
+    portrait(art,look,0);
+    tile.append(art,look.name);
+    tile.addEventListener("click",()=>selectLook(look));
+    roster.append(tile);
+  }
+  selectLook(selected);
+}
+
+form.addEventListener("submit", event => {
   event.preventDefault();
-  goOnline();
+  nameInput.blur();
+  if (!roster.children.length) buildRoster();
+  form.hidden = true;
+  picker.hidden = false;
+  lobby.classList.add("choosing");
+  roster.querySelector('[aria-pressed="true"]').focus();
 });
+backName.addEventListener("click",()=>{
+  picker.hidden = true;
+  lobby.classList.remove("choosing");
+  form.hidden = false;
+  setStatus("");
+  nameInput.focus();
+});
+document.getElementById("play").addEventListener("click",goOnline);
 
 sfx.unlock();
 title.classList.add("hidden");
@@ -263,6 +320,9 @@ function frame(now) {
   game.update(dt);
   input.touch?.taps.clear();
   game.draw();
+  if (!picker.hidden && !lobby.classList.contains("hidden") && !game.calm) {
+    portrait(spotlight,selected,now/1000);
+  }
   placeChat();
   requestAnimationFrame(frame);
 }

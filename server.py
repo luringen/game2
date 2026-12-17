@@ -24,7 +24,12 @@ PORT = 8734
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("ember", "tusch", "pastell", "skiss")
+LOOKS = ("ember", "tusch", "pastell", "skiss",
+         "ducky", "octo", "melon", "bunny", "pirate",
+         "frog", "unicorn", "burger", "viking", "bee",
+         "alien", "cat", "cactus", "donut", "robot",
+         "bat", "mushroom", "puffer", "wizard", "palm",
+)
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_SPAWNS = ((780, 640), (680, 720), (900, 700), (740, 800), (980, 760), (620, 640), (1040, 660), (860, 840))
@@ -738,7 +743,7 @@ def new_player(room, pid, name, spot, team=""):
     return {
         "id": pid,
         "name": name,
-        "look": next(look for look in LOOKS if look not in used),
+        "look": random.choice([look for look in LOOKS if look not in used]),
         "x": spot[0],
         "y": spot[1],
         "a": math.atan2(WORLD_H / 2 - spot[1], WORLD_W / 2 - spot[0]),
@@ -834,6 +839,8 @@ async def on_hello(session, writer, msg, host):
         spot = pick_spawn(room) if mode == "dm" else spots[len(room["players"]) % len(spots)]
     pid = new_id(room)
     player = new_player(room, pid, clean_name(msg.get("name")), spot, team)
+    if msg.get("look") in LOOKS:
+        player["look"] = msg["look"]
     player.update(writer=writer, queue=asyncio.Queue())
     player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player

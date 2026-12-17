@@ -1,10 +1,13 @@
+import { crew, costume } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, CRATES, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, PALMS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, HUB_START, HUB_WOOD, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
 export const LOOKS = {
+  ...crew,
   ember: {
+    name: "Krabban",
     key: "ember",
     body: "#f0843a",
     shade: "#d86a28",
@@ -20,6 +23,7 @@ export const LOOKS = {
     pack: "#c45c28",
   },
   tusch: {
+    name: "Hajen",
     key: "tusch",
     body: "#3d8bfd",
     shade: "#2a62c4",
@@ -35,6 +39,7 @@ export const LOOKS = {
     pack: "#24507a",
   },
   pastell: {
+    name: "Flamingo",
     key: "pastell",
     body: "#ee5a8a",
     shade: "#d43d72",
@@ -50,6 +55,7 @@ export const LOOKS = {
     pack: "#c45b86",
   },
   skiss: {
+    name: "Ananas",
     key: "skiss",
     body: "#3cbf8e",
     shade: "#24906a",
@@ -1725,6 +1731,21 @@ export function drawPickup(ctx, item, time) {
 }
 
 export function drawBullet(ctx, b) {
+  if (b.color) {
+    ctx.save();
+    glow(ctx,b.x,b.y,19,b.color+"ad");
+    if (beachColors[b.weapon] || ["fire","board","grenade"].includes(b.weapon)) {
+      const length = 20/(Math.hypot(b.vx,b.vy)||1);
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(b.x,b.y);
+      ctx.lineTo(b.x-b.vx*length,b.y-b.vy*length);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (beachColors[b.weapon]) {
     ctx.save();
     ctx.translate(b.x,b.y);
@@ -1732,11 +1753,6 @@ export function drawBullet(ctx, b) {
     beachRound(ctx,b.weapon,Math.max(7,b.r));
     ctx.restore();
     return;
-  }
-  if (b.weapon !== "board") {
-    ctx.save();
-    glow(ctx,b.x,b.y,18,"#ffb23994");
-    ctx.restore();
   }
   if (b.weapon === "board") {
     ctx.save();
@@ -1789,12 +1805,15 @@ export function drawBullet(ctx, b) {
   if (b.weapon === "sniper") {
     const mag = Math.hypot(b.vx, b.vy) || 1;
     ctx.save();
-    ctx.strokeStyle = "#fffaf0";
-    ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(b.x - (b.vx / mag) * 22, b.y - (b.vy / mag) * 22);
     ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.strokeStyle = "#fffaf0";
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
     return;
@@ -1942,6 +1961,8 @@ function drawBeachHead(ctx, look, flash, sway, recoil) {
       blob(ctx,-7+Math.cos(a)*4,y+Math.sin(a)*4,3.7,2.6,a,"#fff2d6",1);
     }
     dot(-7,y,2.6,"#ff9b14");
+  } else if (crew[style]) {
+    costume(ctx,style,suit,trim,sway,blob,patch,dot);
   } else {
     blob(ctx,-2,0,11,11,0,"#ffbf35",1.6);
     for (const x of [-7,-2]) for (const y of [-5,1,7]) {

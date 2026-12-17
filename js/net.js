@@ -1,4 +1,4 @@
-export function connectGame(game, { name, room }) {
+export function connectGame(game, { name, room, look }) {
   return new Promise((resolve, reject) => {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -23,7 +23,7 @@ export function connectGame(game, { name, room }) {
     };
 
     ws.addEventListener("open", () => {
-      net.send({ t: "hello", name, room: room || "" });
+      net.send({ t: "hello", name, look, room: room || "" });
     });
     ws.addEventListener("error", () => fail("Kunde inte ansluta"));
     ws.addEventListener("close", () => {

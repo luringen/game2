@@ -21,9 +21,21 @@
       <label for="name">Välj namn</label>
       <input id="name" name="name" maxlength="16" placeholder="Ditt namn" autocomplete="off" spellcheck="false" />
       <label class="check"><input id="calm" type="checkbox" /> Mindre ljuseffekter</label>
-      <button type="submit" id="play">Spela</button>
-      <p class="status" id="status" role="status"></p>
+      <button type="submit">Välj figur</button>
     </form>
+    <section id="picker" hidden aria-labelledby="pick-title">
+      <header>
+        <button type="button" id="back-name">‹ Byt namn</button>
+        <h2 id="pick-title">Välj din figur</h2>
+      </header>
+      <div id="spotlight">
+        <canvas width="440" height="440" aria-hidden="true"></canvas>
+        <div><strong aria-live="polite"></strong><span>Skottfärg</span></div>
+        <button type="button" id="play">Spela</button>
+        <p class="status" id="status" role="status"></p>
+      </div>
+      <div id="roster" role="group" aria-label="Figurer"></div>
+    </section>
   </div>
   <form id="chat" class="hidden" autocomplete="off">
     <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Skriv ett meddelande" autocomplete="off" spellcheck="false" />
