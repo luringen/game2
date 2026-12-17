@@ -67,10 +67,10 @@ BEACH_GUNS = {
     "bubble": (28, .34, 660, 1.05, 1),
 }
 GUNS = ("sniper", "grenade", "board", "laser", "ak", *BEACH_GUNS)
-SPELLS = ("fire",)
-SPELL_WAIT = 30.0
+POWER_WAIT = 15.0
+MAX_LEVEL = 15
+UNLOCKS = {3: "shell", 6: "ak", 9: "sniper"}
 SHIELD_HP = 50
-POOL = (*GUNS, "fire", "armor")
 LASER_REACH = 430
 LASER_DAMAGE = 13
 AK_DAMAGE = 15
@@ -161,22 +161,19 @@ def plat_point(index):
 
 
 def make_items(room):
+    room["drop_seq"] = 0
     items = []
-    kinds = random.sample(POOL, len(PLATS))
-    for n, kind in enumerate(kinds):
-        plat = n
-        x, y = plat_point(plat)
-        items.append({
-            "id": f"i{n}",
-            "kind": kind,
-            "plat": plat,
-            "x": x,
-            "y": y,
-            "holder": "",
-            "until": 0.0,
-            "parked": True,
-        })
+    for i in range(len(PLATS)):
+        x, y = plat_point(i)
+        items.append(dict(id=f"i{i}", kind="power", x=x, y=y, until=0.0, holder=""))
     return items
+
+
+def set_level(player, level):
+    player["level"] = level
+    player["kit"] = {gun: 1 for rank, gun in UNLOCKS.items() if rank <= level}
+    if player.get("armed") not in player["kit"]:
+        player["armed"] = "pistol"
 
 
 def in_lagoon(x, y):
@@ -480,7 +477,8 @@ def public_player(room, p, ult=False):
         "id": p["id"],
         "name": p["name"],
         "look": p["look"],
-        "armed": p.get("armed", "pistol") if p.get("bot") else None,
+        "armed": p.get("armed", "pistol"),
+        "level": p["level"],
         "x": round(p["x"]),
         "y": round(p["y"]),
         "a": round(p["a"], 3),
@@ -510,11 +508,10 @@ def public_items(room, now):
     rows = []
     for item in room["items"]:
         wait = max(0.0, item.get("until", 0) - now)
-        holder = "" if item["kind"] in SPELLS or wait > 0 else (item.get("holder") or "")
         rows.append({
             "id": item["id"],
             "kind": item["kind"],
-            "holder": "",
+            "expires": round(max(0, item.get("expires", 0) - now), 2),
             "wait": round(wait, 2),
             "x": round(item.get("x", 0)),
             "y": round(item.get("y", 0)),
@@ -729,6 +726,7 @@ def new_player(room, pid, name, spot, team=""):
         "y": spot[1],
         "a": math.atan2(WORLD_H / 2 - spot[1], WORLD_W / 2 - spot[0]),
         "hp": 100,
+        "level": 1,
         "frags": 0,
         "bounties": 0,
         "deaths": 0,
@@ -895,6 +893,13 @@ def kill_player(room, victim, attacker):
         bonus = min(BOUNTY_SHIELD, max(0, SHIELD_HP - attacker["shield"]))
         attacker["shield"] += bonus
         broadcast(room, {"t":"bounty", "id":attacker["id"], "bonus":bonus, "shield":attacker["shield"]})
+    if victim["level"] >= 3:
+        room["drop_seq"] += 1
+        room["items"].append(dict(id=f'd{room["drop_seq"]}', kind="drop",
+                                  x=victim["x"], y=victim["y"], until=0, holder="",
+                                  expires=time.monotonic()+8))
+    victim["level"] = max(1, victim["level"] - 2)
+    victim["armed"] = "pistol"
     victim.update(counter_until=0, combo=0, combo_until=0)
     victim["alive"] = False
     if victim.get("bot"):
@@ -911,6 +916,8 @@ def kill_player(room, victim, attacker):
     drop_coins(room, victim)
     release_items(room, victim["id"])
     if attacker is not None and attacker is not victim:
+        if attacker["level"] >= 12 and attacker["alive"]:
+            attacker["shield"] = min(SHIELD_HP, attacker["shield"] + 8)
         attacker["frags"] += 1
         attacker["streak"] += 1
         now = time.monotonic()
@@ -930,16 +937,16 @@ def absorb(victim, amount):
     return soaked
 
 
-def hurt_player(room, victim, attacker, amount, knife=False):
+def hurt_player(room, victim, attacker, amount, knife=False, *, orbit=False):
     now = time.monotonic()
     if now < victim.get("guard_until", 0):
         # A burst or shotgun volley can trigger just one reward per guard.
-        if attacker and now < victim.get("parry_until", 0):
+        if not orbit and attacker and now < victim.get("parry_until", 0):
             victim["parry_until"] = 0
             victim["counter_until"] = now + COUNTER_TIME
             broadcast(room, {"t": "parry", "id": victim["id"], "duration": COUNTER_TIME})
         return
-    counter = bool(attacker and now < attacker.get("counter_until", 0))
+    counter = bool(not orbit and attacker and now < attacker.get("counter_until", 0))
     if counter:
         amount += COUNTER_DAMAGE
         attacker["counter_until"] = 0
@@ -968,15 +975,15 @@ async def on_shoot(room, player, msg):
         return
     weapon = str(msg.get("w") or "pistol")
     ult = room.get("ult") == player["id"] and now < room.get("ult_until", 0)
-    gap = 0.1 if ult else 0.28
+    gap = 0.1 if ult else (.28 if player["level"] >= 2 else .36)
     if weapon in BEACH_GUNS:
-        gap = BEACH_GUNS[weapon][1] * (.5 if ult else 1)
+        gap = (.52 if weapon == "shell" and player["level"] >= 8 else BEACH_GUNS[weapon][1]) * (.5 if ult else 1)
     elif weapon == "sniper":
         gap = 0.42 if ult else SCOUT_GAP
     elif weapon == "grenade":
         gap = 0.2 if ult else 0.55
     elif weapon == "ak":
-        gap = 0.07 if ult else 0.1
+        gap = 0.07 if ult else (.09 if player["level"] >= 14 else .10)
     elif weapon == "fire":
         if player["kit"].get("fire", 0) < 1 or now < player.get("fire_reload", 0):
             return
@@ -1045,7 +1052,7 @@ async def on_hit(room, player, msg):
         if dist > reach:
             return
     elif weapon == "sniper":
-        if player.get("armed") != "sniper" or dist > 1400 or now - player["last_sniper"] < (0.38 if room.get("ult") == player["id"] and now < room.get("ult_until", 0) else SCOUT_GAP):
+        if not player["kit"].get("sniper") or dist > 1400 or now - player["last_sniper"] < (0.38 if room.get("ult") == player["id"] and now < room.get("ult_until", 0) else SCOUT_GAP):
             return
         player["last_sniper"] = now
         amount = 50
@@ -1074,7 +1081,9 @@ async def on_hit(room, player, msg):
         seen.add(key)
         amount = 55
     else:
-        gun_gap = 0.1 if room.get("ult") == player["id"] and now < room.get("ult_until", 0) else 0.28
+        gun_gap = .28 if player["level"] >= 2 else .36
+        if room.get("ult") == player["id"] and now < room.get("ult_until", 0):
+            gun_gap = .1
         if dist > GUN_REACH or now - player["last_gun"] < gun_gap:
             return
         player["last_gun"] = now
@@ -1138,22 +1147,23 @@ def on_take(room, player, msg):
     if not item:
         return
     now = time.monotonic()
-    if now < item.get("until", 0):
+    if now < item["until"] or now >= item.get("expires", math.inf) or player["level"] >= MAX_LEVEL:
         return
     if math.hypot(item["x"] - player["x"], item["y"] - player["y"]) > 80:
         return
-    kind = item["kind"]
-    if kind == "armor":
-        player["shield"] = SHIELD_HP
+    if "expires" in item:
+        room["items"].remove(item)
     else:
-        player["kit"][kind] = 1
-        if kind == "fire":
-            player["fire_mag"] = 6
-            player["fire_reload"] = 0.0
-    enqueue(player, {"t": "powerup"})
-    item["until"] = now + SPELL_WAIT
-    item["holder"] = ""
-    item["parked"] = False
+        item["until"] = now + POWER_WAIT
+    level = player["level"] + 1
+    set_level(player, level)
+    if level in UNLOCKS:
+        player["armed"] = UNLOCKS[level]
+    if level == 4:
+        player["shield"] = min(SHIELD_HP, player["shield"] + 15)
+    if level >= 7:
+        player["hp"] = min(max_hp(room, player), player["hp"] + 8)
+    enqueue(player, {"t": "powerup", "level": level})
     broadcast(room, snap_of(room))
 
 
@@ -1173,7 +1183,7 @@ def reset_match(room, now):
         player["frags"] = 0
         player["deaths"] = 0
         player["streak"] = 0
-        player["kit"] = {}
+        set_level(player, 1)
         player["shield"] = 0
         player["hist"] = []
         player["dodge"] = False
@@ -1205,27 +1215,30 @@ def drop_flag(room, victim, now):
         flag["drop"] = now
 
 
-def bring_back_item(room, item):
-    visible = {
-        other["kind"]
-        for other in room["items"]
-        if other is not item and other.get("until", 0) <= 0
-    }
-    # Keep other pickups stationary while rerolling this deck.
-    choices = [kind for kind in POOL if kind not in visible and kind != item["kind"]]
-    item["kind"] = random.choice(choices)
-    item["x"], item["y"] = plat_point(item["plat"])
-    item["until"] = 0.0
-    item["holder"] = ""
-    item["parked"] = True
-
-
 def tick_items(room, now):
-    for item in room.get("items") or []:
-        if item.get("parked"):
+    room["items"][:] = [item for item in room["items"] if now < item.get("expires", math.inf)]
+
+
+def tick_orbits(room, now):
+    for owner in room["players"].values():
+        if not owner["alive"] or owner["level"] < 10 or now < owner["safe"]:
             continue
-        if item.get("until", 0) > 0 and now >= item["until"]:
-            bring_back_item(room, item)
+        count = 3 if owner["level"] == MAX_LEVEL else 2
+        angle = (now - room["started"]) * 3.2
+        for target in room["players"].values():
+            if target is owner or not target["alive"] or target["dodge"] or now < target["safe"]:
+                continue
+            if now < target.get("orbit_ready", 0) or math.dist(position(owner), position(target)) > 96:
+                continue
+            if not clear_shot(room, position(owner), position(target)):
+                continue
+            for i in range(count):
+                a = angle + math.tau*i/count
+                x, y = owner["x"] + 66*math.cos(a), owner["y"] + 66*math.sin(a)
+                if math.hypot(target["x"]-x, target["y"]-y) <= RADIUS+9:
+                    target["orbit_ready"] = now + .8
+                    hurt_player(room, target, owner, 5, orbit=True)
+                    break
 
 
 def tick_flags(room, now):
@@ -1324,10 +1337,8 @@ def plan_bot(room, bot, now):
     supplies = []
     if bot["hp"] <= 55:
         supplies = [spot for spot, pack in zip(PACK_SPOTS, room["packs"]) if pack["ready"]]
-    if not supplies and distance > 290:
-        supplies = [position(item) for item in room["items"] if item["parked"] and
-                    (item["kind"] == "armor" and not bot["shield"] or
-                     item["kind"] in BOT_WEAPONS and item["kind"] not in bot["kit"])]
+    if not supplies and distance > 290 and bot["level"] < MAX_LEVEL:
+        supplies = [position(item) for item in room["items"] if now >= item["until"]]
     goal = min(supplies, key=lambda spot: math.dist(pos,spot), default=None)
     if goal and math.dist(pos,goal) > (1050 if bot["hp"] <= 55 else 480):
         goal = None
@@ -1356,6 +1367,8 @@ def move_bot(room, bot, dt, now):
     else:
         return
     speed = 740 if bot["dodge"] else 310
+    if bot["level"] >= 11 and not bot["dodge"]:
+        speed *= 1.04
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     for offset in (0,.62,-.62,1.35,-1.35):
@@ -1381,6 +1394,12 @@ def fire_bot(room, bot, now):
         return
     weapon = bot["armed"]
     speed, life, radius, damage, gap = BOT_WEAPONS[weapon]
+    if weapon == "pistol" and bot["level"] >= 2:
+        gap = .34
+    elif weapon == "shell" and bot["level"] >= 8:
+        gap = .60
+    elif weapon == "ak" and bot["level"] >= 14:
+        gap = .12
     x,y = position(bot)
     dx,dy = target["x"]-x,target["y"]-y
     lead = min(.55, math.hypot(dx,dy)/speed)*.77
@@ -1439,6 +1458,7 @@ def tick_bots(room, dt, now):
             if now < bot["respawn_at"]:
                 continue
             x,y = pick_spawn(room)
+            set_level(bot,bot["level"])
             bot.update(x=x,y=y,hp=100,alive=True,safe=now+SAFE_TIME,path=[],think=0,
                        target=None,fire_at=now+.45,dodge_until=0)
         if now >= bot["think"]:
@@ -1447,11 +1467,11 @@ def tick_bots(room, dt, now):
         for i, spot in enumerate(PACK_SPOTS):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
-        for item in room["items"]:
-            if item["parked"] and math.dist(position(bot),position(item)) < 48 and (
-                    (item["kind"] in BOT_WEAPONS and item["kind"] not in bot["kit"]) or
-                    (item["kind"] == "armor" and bot["shield"] < SHIELD_HP)):
-                on_take(room,bot,item)
+        if bot["level"] < MAX_LEVEL:
+            for item in room["items"]:
+                if now >= item["until"] and math.dist(position(bot),position(item)) < 48:
+                    on_take(room,bot,item)
+                    break
         fire_bot(room,bot,now)
     room["bot_shots"] = [s for s in room["bot_shots"] if advance_bot_shot(room,s,dt,now)]
 
@@ -1483,7 +1503,7 @@ def begin_match(room, mode, now):
         p["hp"] = 100
         p["alive"] = True
         p["shield"] = 0
-        p["kit"] = {}
+        set_level(p, 1)
         p["bounties"] = 0
         p["frags"] = 0
         p["deaths"] = 0
@@ -1525,7 +1545,7 @@ def end_match(room, now):
         p["hp"] = 100
         p["alive"] = True
         p["shield"] = 0
-        p["kit"] = {}
+        set_level(p, 1)
         p["team"] = ""
         p["surf_until"] = 0.0
     broadcast(room, snap_of(room))
@@ -1554,6 +1574,7 @@ def update_match(room, dt, now):
     tick_items(room, now)
     if room["mode"] == "dm":
         tick_bots(room, dt, now)
+        tick_orbits(room, now)
     for player in room["players"].values():
         note_hist(player, now)
     if now >= room.get("next_snap", 0):
@@ -1709,6 +1730,7 @@ async def on_spawn(room, player, msg):
     player["alive"] = True
     player["dodge"] = False
     player["knife"] = False
+    set_level(player, player["level"])
     player["safe"] = time.monotonic() + SAFE_TIME
     enqueue(player, {"t": "spawned", "x": spot[0], "y": spot[1]})
     broadcast(room, snap_of(room))

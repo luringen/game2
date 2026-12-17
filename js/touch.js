@@ -150,7 +150,7 @@ export function installTouch(input, game, openChat) {
     updateChat(hud);
     if (panel.hidden !== hud.chatOpen) panel.hidden = hud.chatOpen;
     const f = hud.player;
-    label(vitals,`♥ ${Math.ceil(f.hp)}   ◆ ${f.shield || 0}   ·   ${f.frags} frag`);
+    label(vitals,(hud.lounge ? "" : "LV "+f.level+"  ")+`♥ ${Math.ceil(f.hp)}   ◆ ${f.shield || 0}   ·   ${f.frags} frag`);
     label(mute,sfx.musicMuted ? "Slå på" : "Tysta");
     label(score,board ? "Stäng" : "Tavla");
     if (use.hidden !== !hud.prompt) use.hidden = !hud.prompt;

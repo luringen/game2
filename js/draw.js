@@ -1,3 +1,4 @@
+import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
@@ -1579,7 +1580,7 @@ function beachGun(ctx,kind,x,y) {
   ctx.restore();
 }
 
-export function drawPickup(ctx, item, time) {
+export function drawPickup(ctx, item, time, level = 1) {
   if (item.holder) return;
   if ((item.wait || 0) > 0) {
     ctx.save();
@@ -1587,7 +1588,7 @@ export function drawPickup(ctx, item, time) {
     ctx.strokeStyle = "#e2b43a";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    const left = Math.min(0.999, Math.max(0.04, item.wait / 30));
+    const left = Math.min(0.999, Math.max(0.04, item.wait / POWER_WAIT));
     ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
     ctx.stroke();
     ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
@@ -1598,42 +1599,7 @@ export function drawPickup(ctx, item, time) {
     ctx.restore();
     return;
   }
-  const bob = Math.sin(time * 3 + item.x) * 4;
-  ctx.save();
-  ctx.translate(item.x, item.y + bob);
-  glow(ctx,0,0,38,"#ffef9da8");
-  groundShadow(ctx);
-  if (beachColors[item.kind]) beachGun(ctx,item.kind,0,0);
-  else if (item.kind === "sniper") drawGroundScout(ctx);
-  else if (item.kind === "grenade") drawGroundLauncher(ctx);
-  else if (item.kind === "fire") drawGroundFire(ctx, time);
-  else if (item.kind === "board") drawGroundBoard(ctx);
-  else if (item.kind === "laser") drawGroundLaser(ctx);
-  else if (item.kind === "ak") drawGroundAk(ctx);
-  else if (item.kind === "armor") drawGroundShield(ctx);
-  else if (item.kind === "shield") drawGroundShield(ctx);
-  else {
-    ctx.fillStyle = "#fffaf0";
-    ctx.beginPath();
-    ctx.roundRect(-16, -16, 32, 32, 8);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = item.color || "#e2b43a";
-    ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-  ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#fffaf0";
-  ctx.strokeText(item.name, item.x, item.y - 34);
-  ctx.fillStyle = INK;
-  ctx.fillText(item.name, item.x, item.y - 34);
+  drawCrystal(ctx,item,time,level);
 }
 
 export function drawBullet(ctx, b) {
@@ -2253,7 +2219,7 @@ export function drawCharacter(ctx, f, time) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - 50;
+  const plateY = f.y - (f.level >= 10 ? 94 : 50);
   if (f.bounty) {
     ctx.save();
     ctx.translate(f.x,plateY-21);
@@ -2282,9 +2248,10 @@ export function drawCharacter(ctx, f, time) {
   ctx.strokeStyle = "#fffaf0";
   ctx.strokeStyle = "#17233b";
   ctx.lineWidth = 4;
-  ctx.strokeText(f.name, f.x, plateY);
+  const tag = f.level > 1 ? "LV "+f.level+"  "+f.name : f.name;
+  ctx.strokeText(tag, f.x, plateY);
   ctx.fillStyle = f.isPlayer ? "#ffe680" : "#ffffff";
-  ctx.fillText(f.name, f.x, plateY);
+  ctx.fillText(tag, f.x, plateY);
 
   const bw = 48;
   const bh = 6;
@@ -2709,11 +2676,12 @@ export function drawHud(ctx, hud, cssW, cssH) {
     ctx.strokeStyle = INK;
     ctx.stroke();
 
+    if (!hud.lounge) levelBar(ctx,x,y-121,player.level || 1);
     const dodgeCharges = player.dodgeCharges ?? 2;
     const dodgeFill = dodgeCharges >= 2 ? 1 : 1 - (player.dodgeCd || 0) / (player.dodgeCdMax || 2);
     abilityChip(ctx, x, y - 40, `SPACE ${dodgeCharges}`, dodgeCharges > 0 && dodgeFill >= 1, dodgeFill);
     abilityChip(ctx, x + 116, y - 40, "Q KNIV", true, 1);
-    abilityChip(ctx, x, y - 74, "HÖGER KROK", (player.grappleCd || 0) <= 0, 1 - (player.grappleCd || 0) / 7.5, 132);
+    abilityChip(ctx, x, y - 74, "HÖGER KROK", (player.grappleCd || 0) <= 0, 1 - (player.grappleCd || 0) / (player.level >= 13 ? 6 : 7.5), 132);
     abilityChip(ctx,x+140,y-74,"F PARAD",!player.guardCd,1-(player.guardCd || 0)/8,92);
     drawMusicButton(ctx, cssH, !!hud.musicMuted, hud.musicVolume);
 
@@ -2925,8 +2893,8 @@ export function drawHud(ctx, hud, cssW, cssH) {
   drawMatchHud(ctx, hud, cssW, cssH);
   if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
-  if (!hud.touch) {
-    const hint = hud.phase === "hub" || hud.phase === "result" ? "WASD rör  ·  R dansa  ·  E starta  ·  Enter chatt" : "WASD rör  ·  1 pistol  ·  Högerklick krok  ·  Tab tavla  ·  Enter chatt";
+  if (!hud.touch && hud.lounge) {
+    const hint = "WASD rör  ·  R dansa  ·  E starta  ·  Enter chatt";
     ctx.font = "600 15px Fredoka, Trebuchet MS, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

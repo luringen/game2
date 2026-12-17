@@ -1,3 +1,4 @@
+import { rewards, unlocks, drawOrbits, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { sunset, drawOffshore } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
@@ -44,7 +45,6 @@ const FIRE_GAP = 0.22;
 const FIRE_MAG = 6;
 const FIRE_RELOAD = 1.7;
 const FIRE_DAMAGE = 35;
-const SPELL_WAIT = 30;
 const BEACH = {
   coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
   ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
@@ -53,7 +53,6 @@ const BEACH = {
   bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
-const UPGRADES = [...GUNS, "armor"];
 const SLOT_CODES = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0","KeyZ","KeyX","KeyC"];
 
 
@@ -418,6 +417,7 @@ export class Game {
       spent: {},
       hist: [],
       bounties: 0,
+      level: 1,
       ultUntil: 0,
       streak: 0,
       strafe: Math.random() < 0.5 ? -1 : 1,
@@ -438,12 +438,6 @@ export class Game {
     for (const item of this.items) {
       if (item.wait <= 0) continue;
       item.wait = Math.max(0, item.wait - dt);
-      if (!this.online && !item.wait) {
-        const choices = UPGRADES.filter(k => !this.items.some(other => other.kind === k && !other.wait));
-        const kind = choices[Math.floor(Math.random()*choices.length)];
-        const deck = PLATEAUS.find(p => p.id === item.id);
-        Object.assign(item, itemPoint(deck), {kind, name: KIND[kind].name, color: KIND[kind].color});
-      }
     }
 
     for (const pack of this.packs) {
@@ -638,7 +632,7 @@ export class Game {
       else f.digitWas.delete(code);
     }
 
-    const speed = PLAYER_SPEED * (this.hasUlt(f) ? 2.2 : 1);
+    const speed = PLAYER_SPEED * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.04 : 1);
     if (f.grapple) this.pullGrapple(f, dt);
     else if (f.dodgeT > 0) {
       this.moveEntity(f, f.dodgeVx * DODGE_SPEED * dt, f.dodgeVy * DODGE_SPEED * dt);
@@ -673,7 +667,7 @@ export class Game {
     f.dodgeT = DODGE_TIME;
     f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
     if ((f.dodgeCd || 0) <= 0) {
-      f.dodgeCdMax = f.surf > 0 ? DODGE_CD * 0.5 : DODGE_CD;
+      f.dodgeCdMax = (f.level >= 5 ? 1.75 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
       f.dodgeCd = f.dodgeCdMax;
     }
     if (f.surf > 0) {
@@ -850,14 +844,15 @@ export class Game {
       const ult = this.hasUlt(f) ? 0.32 : 1;
       if (BEACH[kind]) {
         const spec = BEACH[kind];
-        f.cooldown = spec.rate * (this.hasUlt(f) ? .55 : 1);
+        f.cooldown = (kind === "shell" && f.level >= 8 ? .6 : spec.rate) * (this.hasUlt(f) ? .55 : 1);
         this.shots += 1;
         f.recoil = kind === "starfish" ? 2 : 6;
         this.spawnShot(f, angle, {...spec, weapon:kind});
         sfx.shoot(kind === "starfish" ? .2 : .55);
         return;
       }
-      const rate = kind === "sniper" ? SCOUT_RATE : kind === "ak" ? AK_RATE : kind === "grenade" ? 0.75 : PISTOL_RATE;
+      const rate = kind === "sniper" ? SCOUT_RATE : kind === "ak" ? (f.level >= 14 ? .12 : AK_RATE)
+        : kind === "grenade" ? .75 : (f.level >= 2 ? .34 : PISTOL_RATE);
       f.cooldown = rate * ult;
       f.recoil = kind === "sniper" ? 8 : kind === "ak" ? 3.2 : 5.5;
       if (kind === "grenade") {
@@ -1493,6 +1488,7 @@ export class Game {
       isPlayer,
     });
     f.isRemote = !isPlayer;
+    f.level = p.level || 1;
     f.hp = p.hp ?? 100;
     f.frags = p.frags || 0;
     f.deaths = p.deaths || 0;
@@ -1588,7 +1584,7 @@ export class Game {
       const dancer = this.fighters.find(f => f.id === msg.id);
       if (dancer) dancer.danceUntil = this.time+2;
     }
-    else if (msg.t === "powerup") sfx.powerUp();
+    else if (msg.t === "powerup") this.levelUp(msg.level);
     else if (msg.t === "bounty") {
       const hunter = this.fighters.find(f => f.id === msg.id);
       if (!hunter) return;
@@ -1678,7 +1674,17 @@ export class Game {
         f.surf = 0;
         f.surfUntil = 0;
       }
-      if (f.isPlayer && p.kit) this.syncKitAmmo(f, p.kit);
+      const previousLevel = f.level;
+      f.level = p.level || 1;
+      if (f.isPlayer && f.level < previousLevel && p.hp <= 0) {
+        this.feed.unshift({text:"Tillbaka på LV " + f.level, life:2.2, color:"#a33b32"});
+      }
+      if (f.isPlayer && p.kit) {
+        this.syncKitAmmo(f, p.kit);
+        if (f.level > previousLevel && unlocks[f.level]) {
+          f.slot = Math.max(0, f.slots.findIndex(slot => slot.kind === unlocks[f.level]));
+        }
+      }
       if (!f.isPlayer && p.kit) {
         this.showRemoteKit(f, p.kit, p.ult);
         if (p.armed) f.slot = Math.max(0, f.slots.findIndex(slot => slot.kind === p.armed));
@@ -2031,22 +2037,7 @@ export class Game {
     this.hooks = [];
     this.podiumRows = [];
     this.scatterCoins();
-    const pool = [...UPGRADES];
-    this.items = PLATEAUS.map((p) => {
-      const spot = itemPoint(p);
-      const [kind] = pool.splice(Math.floor(Math.random()*pool.length),1);
-      return {
-        id: p.id,
-        kind,
-        name: KIND[kind].name,
-        x: spot.x,
-        y: spot.y,
-        holder: null,
-        color: KIND[kind].color,
-        pending: 0,
-        wait: 0,
-      };
-    });
+    this.items = PLATEAUS.map(p => ({id:p.id, ...itemPoint(p), kind:"power", wait:0}));
   }
 
   matchLeft() {
@@ -2086,6 +2077,7 @@ export class Game {
     for (const item of this.items) {
       if (item.holder === victim.id) item.holder = null;
     }
+    if (!this.online) victim.level = Math.max(1,victim.level-2);
     victim.shield = 0;
     victim.fireMag = FIRE_MAG;
     victim.fireReload = 0;
@@ -2093,6 +2085,9 @@ export class Game {
     this.dropCoins(victim);
     const ult = (victim.slots || []).find((slot) => slot.kind === "ultimate");
     victim.slots = [{ kind: "pistol" }];
+    if (!this.online) for (const [lv,kind] of Object.entries(unlocks)) {
+      if (lv <= victim.level) victim.slots.push({kind, ammo:null});
+    }
     if (ult && this.hasUlt(victim)) victim.slots.push(ult);
     victim.slot = 0;
     victim.grapple = null;
@@ -2399,7 +2394,7 @@ export class Game {
       });
       return;
     }
-    f.grappleCd = GRAPPLE_CD;
+    f.grappleCd = f.level >= 13 ? 6 : GRAPPLE_CD;
     f.grapple = { x: hit.x, y: hit.y };
   }
 
@@ -2461,63 +2456,37 @@ export class Game {
     });
   }
 
+  levelUp(level) {
+    const f = this.player;
+    if (!f || !rewards[level]) return;
+    sfx.powerUp();
+    if (level === 10 || level === 15) sfx.chime([523,659,784,1047,1319]);
+    this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
+    this.callout = "LV " + level + "  " + rewards[level].toUpperCase();
+    this.calloutT = 1.25;
+    this.fragPop = 0;
+  }
+
   updatePickups() {
     const f = this.player;
-    if (!f || f.respawn > 0 || this.phaseName === "podium") return;
+    if (!f || f.respawn > 0 || f.level >= 15 || this.place !== "arena" || this.phaseName === "podium") return;
     for (const item of this.items) {
-      if (item.wait > 0) continue;
-      if (Math.hypot(item.x - f.x, item.y - f.y) > 48) continue;
+      if (item.wait > 0 || Math.hypot(item.x-f.x,item.y-f.y) > 48) continue;
+      item.wait = POWER_WAIT;
       if (this.online) {
-        if (item.pending > 0) continue;
-        item.pending = 0.6;
-        item.wait = SPELL_WAIT;
-        if (item.kind === "fire") {
-          f.fireMag = FIRE_MAG;
-          f.fireReload = 0;
-        }
-        if (item.kind === "armor") f.shield = 50;
-        this.net?.send({ t: "take", id: item.id });
+        this.net?.send({ t:"take", id:item.id });
       } else {
-        if (item.kind === "armor") {
-          f.shield = 50;
-          item.wait = SPELL_WAIT;
-        } else this.giveItem(f, item);
-        sfx.powerUp();
+        f.level++;
+        if (unlocks[f.level]) {
+          f.slots.push({kind:unlocks[f.level], ammo:null});
+          f.slot = f.slots.length-1;
+        }
+        if (f.level === 4) f.shield = Math.min(50,f.shield+15);
+        if (f.level >= 7) f.hp = Math.min(f.maxHp,f.hp+8);
+        this.levelUp(f.level);
       }
       break;
     }
-    for (const item of this.items) {
-      if (item.pending > 0) item.pending = Math.max(0, item.pending - 0.016);
-    }
-  }
-
-  giveItem(f, item) {
-    if (!f) return;
-    const spell = item.kind === "fire" || item.kind === "shield";
-    const gun = GUNS.has(item.kind);
-    if (!spell && item.holder) return;
-    if (spell) {
-      item.wait = SPELL_WAIT;
-      item.holder = null;
-    } else item.wait = SPELL_WAIT;
-    if (f.slots.some((slot) => slot.kind === item.kind)) {
-      item.wait = SPELL_WAIT;
-      item.holder = null;
-      if (item.kind === "fire") {
-        f.fireMag = FIRE_MAG;
-        f.fireReload = 0;
-      }
-      if (f.isPlayer) sfx.equip();
-      return;
-    }
-    if (item.kind === "fire") {
-      f.fireMag = FIRE_MAG;
-      f.fireReload = 0;
-    }
-    f.slots.push({ kind: item.kind, ammo: gun ? null : (KIND[item.kind]?.ammo ?? 1) });
-    f.slot = f.slots.length - 1;
-    this.placeUlt(f);
-    if (f.isPlayer) sfx.equip();
   }
 
   placeUlt(f) {
@@ -2576,6 +2545,7 @@ export class Game {
       f.maxHp = 100;
       f.coins = 0;
       f.shield = 0;
+      f.level = 1;
       f.frags = 0;
       f.deaths = 0;
       f.streak = 0;
@@ -2617,17 +2587,7 @@ export class Game {
   }
 
   applyServerItems(list) {
-    this.items = (list || []).map((src) => ({
-      id: src.id,
-      kind: src.kind,
-      name: KIND[src.kind]?.name || src.kind,
-      x: src.x,
-      y: src.y,
-      wait: src.wait || 0,
-      holder: src.holder || null,
-      color: KIND[src.kind]?.color || "#fff6d0",
-      pending: 0,
-    }));
+    this.items = list || [];
   }
 
   onReset(msg) {
@@ -2637,6 +2597,7 @@ export class Game {
     this.player.y = msg.y;
     this.player.hp = 100;
     this.player.shield = 0;
+    this.player.level = 1;
     this.player.frags = 0;
     this.player.deaths = 0;
     this.player.streak = 0;
@@ -2647,6 +2608,7 @@ export class Game {
     this.player.respawn = 0;
     for (const f of this.fighters) {
       if (f.isPlayer) continue;
+      f.level = 1;
       f.frags = 0;
       f.deaths = 0;
       f.hp = 100;
@@ -2819,7 +2781,7 @@ export class Game {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
     for (const coin of this.coins) drawCoin(ctx, coin, this.time);
-    for (const item of this.items) drawPickup(ctx, item, this.time);
+    for (const item of this.items) drawPickup(ctx, item, this.time, this.player?.level || 1);
     ctx.restore();
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
@@ -2829,6 +2791,7 @@ export class Game {
     for (const blast of this.blasts) this.drawBlast(ctx, blast);
     for (const f of actors) {
       f.emote = this.place === "hub" && f.danceUntil > this.time;
+      if (this.place === "arena" && f.level >= 10) drawOrbits(ctx,f,this.matchTime,this.calm);
       drawCharacter(ctx, f, this.time);
     }
     if (this.place !== "hub") drawHangings(ctx, this.time, false);
