@@ -1,3 +1,4 @@
+import { installTouch } from "./touch.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { connectGame } from "./net.js";
@@ -18,6 +19,7 @@ const input = {
   keys: new Set(),
   mouse: { cssX: window.innerWidth / 2, cssY: window.innerHeight / 2, down: false, right: false },
   clear() {
+    this.touch?.reset();
     this.keys.clear();
     this.mouse.down = false;
     this.mouse.right = false;
@@ -27,6 +29,7 @@ const input = {
 const game = new Game(canvas, input);
 game.resize();
 let connecting = false;
+installTouch(input, game, openChat);
 
 function pointerPos(event) {
   const rect = canvas.getBoundingClientRect();
@@ -35,6 +38,7 @@ function pointerPos(event) {
 }
 
 window.addEventListener("pointermove", (event) => {
+  if (input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (!musicDrag) return;
   const amount = volumeFromPointer(event);
@@ -64,6 +68,7 @@ function volumeFromPointer(event) {
 }
 
 window.addEventListener("pointerdown", (event) => {
+  if (input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (event.button === 2) {
     event.preventDefault();
@@ -87,6 +92,7 @@ window.addEventListener("pointerdown", (event) => {
   sfx.unlock();
 });
 window.addEventListener("pointerup", (event) => {
+  if (input.touch || event.pointerType === "touch") return;
   musicDrag = false;
   if (event.button === 0) input.mouse.down = false;
   if (event.button === 2) input.mouse.right = false;
@@ -95,6 +101,10 @@ window.addEventListener("blur", () => input.clear());
 
 function placeChat() {
   if (chatForm.classList.contains("hidden")) return;
+  if (input.touch) {
+    chatForm.style.bottom = "auto";
+    return;
+  }
   const boxH = game.shareLink ? 46 : 30;
   let anchor = window.innerHeight - 192;
   if (game.roomCode) anchor = Math.min(anchor, window.innerHeight - 166 - boxH);
@@ -109,7 +119,7 @@ function openChat() {
   chatInput.value = "";
   input.clear();
   game.chatOpen = true;
-  chatArmed = true;
+  chatArmed = !input.touch;
   placeChat();
   chatInput.focus();
 }
@@ -202,7 +212,7 @@ title.classList.add("hidden");
 lobby.classList.remove("hidden");
 game.calm = calmInput.checked;
 calmInput.addEventListener("change", () => { game.calm = calmInput.checked; });
-nameInput.focus();
+if (!input.touch) nameInput.focus();
 
 fetch("/whoami")
   .then((res) => res.json())
@@ -218,6 +228,7 @@ function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
   game.update(dt);
+  input.touch?.taps.clear();
   game.draw();
   placeChat();
   requestAnimationFrame(frame);

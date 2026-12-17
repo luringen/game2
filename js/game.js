@@ -624,34 +624,41 @@ export class Game {
       else if (f.dodgeT > 0) this.moveEntity(f, f.dodgeVx * DODGE_SPEED * dt, f.dodgeVy * DODGE_SPEED * dt);
       return;
     }
-    const keys = this.input.keys;
-    let mx = 0;
-    let my = 0;
-    if (keys.has("KeyW")) my -= 1;
-    if (keys.has("KeyS")) my += 1;
-    if (keys.has("KeyA")) mx -= 1;
-    if (keys.has("KeyD")) mx += 1;
+    const {keys, touch, mouse} = this.input;
+    const pressed = code => keys.has(code) || touch?.taps.has(code);
+    const hook = mouse.right || touch?.taps.has("hook");
+    const firing = mouse.down || touch?.firing;
+    let mx = touch?.x || 0;
+    let my = touch?.y || 0;
+    if (touch) {
+      if (touch.angle != null) f.angle = touch.angle;
+      else if (mx || my) f.angle = Math.atan2(my,mx);
+    }
+    if (pressed("KeyW")) my -= 1;
+    if (pressed("KeyS")) my += 1;
+    if (pressed("KeyA")) mx -= 1;
+    if (pressed("KeyD")) mx += 1;
 
-    if (keys.has("Space") && !f.spaceLock && (f.dodgeCharges ?? 2) > 0) this.startDodge(f, mx, my);
+    if (pressed("Space") && !f.spaceLock && (f.dodgeCharges ?? 2) > 0) this.startDodge(f, mx, my);
     f.spaceLock = keys.has("Space");
-    if (keys.has("KeyQ") && !f.knifeLock) this.knife(f);
+    if (pressed("KeyQ") && !f.knifeLock) this.knife(f);
     f.knifeLock = keys.has("KeyQ");
-    if (this.input.mouse.right && !f.hookLock && f.grappleCd <= 0 && !f.grapple && this.phaseName !== "podium") this.fireGrapple(f);
-    f.hookLock = !!this.input.mouse.right;
-    if (keys.has("KeyE") && !f.useLock) this.tryUse(f);
+    if (hook && !f.hookLock && f.grappleCd <= 0 && !f.grapple && this.phaseName !== "podium") this.fireGrapple(f);
+    f.hookLock = !!hook;
+    if (pressed("KeyE") && !f.useLock) this.tryUse(f);
     f.useLock = keys.has("KeyE");
-    if (keys.has("KeyF") && !f.guardLock && !f.guardCd && this.place === "arena") {
+    if (pressed("KeyF") && !f.guardLock && !f.guardCd && this.place === "arena") {
       if (this.online) this.net?.send({t:"guard"});
       else this.activateGuard(f);
     }
     f.guardLock = keys.has("KeyF");
-    if (keys.has("KeyG") && !f.smokeLock && this.place !== "hub") this.trySmoke(f);
+    if (pressed("KeyG") && !f.smokeLock && this.place !== "hub") this.trySmoke(f);
     f.smokeLock = keys.has("KeyG");
-    if (!this.input.mouse.down) f.castLock = false;
+    if (!firing) f.castLock = false;
     if (!f.digitWas) f.digitWas = new Set();
     for (let i = 0; i < SLOT_CODES.length; i++) {
       const code = SLOT_CODES[i];
-      const down = keys.has(code);
+      const down = pressed(code);
       const slot = f.slots[i];
       if (down && !f.digitWas.has(code) && slot && slot.kind !== "empty") {
         f.slot = i;
@@ -670,16 +677,18 @@ export class Game {
       if (len > 0) this.moveEntity(f, (mx / len) * speed * dt, (my / len) * speed * dt);
     }
 
-    const mouse = this.screenToWorld(this.input.mouse.cssX, this.input.mouse.cssY);
-    f.angle = Math.atan2(mouse.y - f.y, mouse.x - f.x);
+    if (!touch) {
+      const cursor = this.screenToWorld(mouse.cssX,mouse.cssY);
+      f.angle = Math.atan2(cursor.y-f.y,cursor.x-f.x);
+    }
     const held = f.slots[f.slot]?.kind;
-    if (!this.input.mouse.down || held !== "laser") {
+    if (!firing || held !== "laser") {
       this.beam = null;
       if (f.laserOn) sfx.laserStop();
       f.beaming = false;
       f.laserOn = false;
     }
-    if (this.input.mouse.down) this.shoot(f);
+    if (firing) this.shoot(f);
   }
 
   startDodge(f, mx, my) {
@@ -2899,7 +2908,7 @@ export class Game {
       flags: this.flags,
       beams: this.laserBeams(),
       result: this.result,
-      prompt: this.prompt,
+      prompt: this.input.touch ? "" : this.prompt,
     });
 
     for (const pack of this.packs) drawPack(ctx, pack, this.time);
@@ -2973,8 +2982,9 @@ export class Game {
         color: f.look.body,
       }));
 
-    const mouse = this.input.mouse;
-    drawHud(ctx, {
+    const {mouse,touch} = this.input;
+    const hud = {
+      touch: !!touch,
       player: this.player,
       showCoins: COINS_ON,
       smokeCd: this.player.smokeCd || 0,
@@ -3004,7 +3014,7 @@ export class Game {
       calm: this.calm,
       phase: this.phaseName,
       matchLeft: this.matchLeft(),
-      board: this.input.keys.has("Tab") || this.phaseName === "podium",
+      board: touch?.board || this.input.keys.has("Tab") || this.phaseName === "podium",
       slots: (this.player.slots || []).map((slot, index) => ({
         key: index + 1,
         label: SLOT_CODES[index]?.slice(-1),
@@ -3018,6 +3028,28 @@ export class Game {
       })).filter((slot) => !slot.skip),
       slot: this.player.slot || 0,
       podium: this.podiumRows,
-    }, this.cssW, this.cssH);
+    };
+    if (!touch) {
+      drawHud(ctx,hud,this.cssW,this.cssH);
+      return;
+    }
+    touch.render(hud);
+    // Keep world rendering and device pixel ratio identical. Scale only the HUD.
+    const scale = Math.min(1,this.cssH/600,this.cssW/620);
+    const distance = Math.min(95,this.cssH*.19);
+    const x = (this.player.x-view.camX)*view.scale + this.cssW/2;
+    const y = (this.player.y-view.camY)*view.scale + this.cssH/2;
+    hud.crosshair = this.player.respawn > 0 ? null : {
+      x:(x+Math.cos(this.player.angle)*distance)/scale,
+      y:(y+Math.sin(this.player.angle)*distance)/scale,
+    };
+    hud.slots = [];
+    hud.prompt = "";
+    hud.feed = hud.feed.slice(0,2);
+    hud.chat = this.chatOpen ? hud.chat : hud.chat.slice(-2);
+    ctx.save();
+    ctx.scale(scale,scale);
+    drawHud(ctx,hud,this.cssW/scale,this.cssH/scale);
+    ctx.restore();
   }
 }

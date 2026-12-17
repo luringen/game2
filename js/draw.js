@@ -2671,7 +2671,7 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   const w = 280;
   const rowH = 22;
   const pad = 8;
-  let bottom = cssH - 200;
+  let bottom = hud.touch ? 190 : cssH - 200;
   if (hud.roomCode) {
     const boxH = hud.shareLink ? 46 : 30;
     bottom = Math.min(bottom, cssH - 174 - boxH);
@@ -2716,7 +2716,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
     ctx.fillRect(0, 0, cssW, cssH);
   }
 
-  if (player) {
+  if (player && !hud.touch) {
     const x = 18;
     const y = cssH - 118;
     ctx.fillStyle = "#191e3f59";
@@ -2844,7 +2844,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
     }
   }
 
-  if (rows?.length) {
+  if (!hud.touch && rows?.length) {
     ctx.font = "700 14px Fredoka, Trebuchet MS, sans-serif";
     const w = 124;
     const h = 30;
@@ -2885,7 +2885,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
     const pad = 14;
     const boxW = textW + pad * 2;
     const bx = cssW - 16 - boxW;
-    const by = 70 + i * 44;
+    const by = (hud.touch ? 104 : 70) + i * 44;
     ctx.fillStyle = "rgba(255,248,235,0.95)";
     roundBox(ctx, bx, by, boxW, rowH, 12);
     ctx.fill();
@@ -2945,21 +2945,23 @@ export function drawHud(ctx, hud, cssW, cssH) {
   drawMatchHud(ctx, hud, cssW, cssH);
   drawChatLog(ctx, hud, cssW, cssH);
 
-  const hint = "WASD rör  ·  1 pistol  ·  Högerklick krok  ·  Tab tavla  ·  Enter chatt";
-  ctx.font = "600 15px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const hintW = ctx.measureText(hint).width;
-  ctx.globalAlpha = hud.hintStrong ? 0.96 : 0.78;
-  ctx.fillStyle = "rgba(255,248,235,0.92)";
-  roundBox(ctx, cssW / 2 - hintW / 2 - 14, cssH - 40, hintW + 28, 28, 14);
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = INK;
-  ctx.fillText(hint, cssW / 2, cssH - 26);
+  if (!hud.touch) {
+    const hint = "WASD rör  ·  1 pistol  ·  Högerklick krok  ·  Tab tavla  ·  Enter chatt";
+    ctx.font = "600 15px Fredoka, Trebuchet MS, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const hintW = ctx.measureText(hint).width;
+    ctx.globalAlpha = hud.hintStrong ? 0.96 : 0.78;
+    ctx.fillStyle = "rgba(255,248,235,0.92)";
+    roundBox(ctx, cssW / 2 - hintW / 2 - 14, cssH - 40, hintW + 28, 28, 14);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = INK;
+    ctx.fillText(hint, cssW / 2, cssH - 26);
+  }
 
   if (hud.crosshair) {
     const { x, y } = hud.crosshair;
