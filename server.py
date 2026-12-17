@@ -41,6 +41,7 @@ FLAG_HOME = {"teal": (112, 672), "coral": (2306, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 1560, 1000
+MAP_BUTTONS = {"beach": (640, 324), "riviera": (920, 324)}
 COINS_ON = False
 MATCH_MODE_LEN = 300
 GUN_DAMAGE = 34
@@ -585,6 +586,7 @@ def match_blob(room):
         "podium": podium,
         "place": room.get("place") or "hub",
         "mode": room.get("mode") or "",
+        "map": room["map"],
         "flags": public_flags(room, now) if room.get("mode") == "ctf" else [],
         "result": room.get("result"),
         "waiting": len(room["pending"]),
@@ -667,6 +669,7 @@ def fresh_room():
         "phase": "hub",
         "place": "hub",
         "mode": "",
+        "map": "beach",
         "clowns": [],
         "scores": {},
         "ult": "",
@@ -856,6 +859,7 @@ async def on_hello(session, writer, msg, host):
         "packs": public_packs(room),
         "place": room.get("place") or "hub",
         "mode": room.get("mode") or "",
+        "map": room["map"],
         "phase": room.get("phase") or "hub",
         "chat": [{"name": row["name"], "text": row["text"]} for row in room.get("chat", [])],
     })
@@ -1637,8 +1641,8 @@ def end_match(room, now):
     room["clowns"] = []
     room["items"] = []
     for i, p in enumerate(room["players"].values()):
-        # Return facing the scoreboard, outside the TV collision box.
-        spot = ((750, 300), (810, 300), (750, 358), (810, 358))[i]
+        # Clear both the map buttons and the front edge of the sofas.
+        spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
         p.update(dodge=False, knife=False, laser=False, streak=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
@@ -1703,8 +1707,13 @@ async def on_mode(room, player, msg):
     mode = str(msg.get("mode") or "")
     if mode != "dm" or room.get("starting"):
         return
-    if math.hypot(player["x"] - 780, player["y"] - 520) > 150:
+    map_id = msg.get("map", "beach")
+    if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
         return
+    x, y = MAP_BUTTONS[map_id]
+    if math.hypot(player["x"] - x, player["y"] - y) > 160:
+        return
+    room["map"] = map_id
     room["starting"] = True
     begin_match(room, "dm", time.monotonic())
 

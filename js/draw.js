@@ -1,6 +1,7 @@
+import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, CRATES, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, PALMS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, HUB_START, HUB_WOOD, HUB_DUMMY, HUB_HOOK } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, CRATES, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, PALMS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
@@ -186,16 +187,20 @@ function blob(ctx, x, y, rx, ry, rot, fill, line = 3) {
   ctx.stroke();
 }
 
-export function buildRoomCanvas(mode = "dm") {
+export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = WORLD_W;
   canvas.height = WORLD_H;
   const ctx = canvas.getContext("2d");
 
-  drawGrass(ctx);
-  drawGrassDecor(ctx);
-  drawFacilityFloor(ctx);
-  drawArena(ctx);
+  const club = mode === "dm" && mapId === "riviera";
+  if (club) clubFloor(ctx);
+  else {
+    drawGrass(ctx);
+    drawGrassDecor(ctx);
+    drawFacilityFloor(ctx);
+    drawArena(ctx);
+  }
   // Compass rose keeps the open centre legible during close fights.
   ctx.save();
   ctx.translate(WORLD_W/2,WORLD_H/2);
@@ -244,7 +249,7 @@ export function buildRoomCanvas(mode = "dm") {
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
   for (const palm of PALMS) drawPalmTrunk(ctx, palm);
   if (mode === "ctf") drawTerraces(ctx);
-  else for (const wall of sealWalls()) {
+  else if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
     for (let y = WALL; y < WORLD_H-WALL; y += 104) {
       drawTimber(ctx,{x,y,w:12,h:104});
@@ -252,8 +257,15 @@ export function buildRoomCanvas(mode = "dm") {
   }
   for (const lamp of LAMPS) drawLampPost(ctx, lamp);
 
-  drawWalls(ctx);
-  drawPosters(ctx);
+  if (club) {
+    ctx.save();
+    ctx.translate(INNER_X,0);
+    drawPierRail(ctx,INNER_W,WORLD_H);
+    ctx.restore();
+  } else {
+    drawWalls(ctx);
+    drawPosters(ctx);
+  }
   ctx.fillStyle = wash(ctx, 0, WORLD_H, "#744d9133", "#ffd06d12", "#3b266a42");
   ctx.fillRect(0,0,WORLD_W,WORLD_H);
   return canvas;
@@ -3067,7 +3079,7 @@ function drawLounge(ctx) {
       ctx.fillRect(-66+j*7,6+j*11,132-j*14,6);
     }
     ctx.restore();
-    for (const y of [265,780]) {
+    for (const y of (x<780 ? [265,780] : [780])) {
       glow(ctx,x,y,125,"#ffb35777");
       blob(ctx,x,y,38,34,0,"#ce704d",3);
       blob(ctx,x,y,31,27,0,"#523747",2);
@@ -3100,11 +3112,11 @@ function drawLounge(ctx) {
 }
 
 // The rail sits on the existing 36px collision strip. Bake it once with the deck.
-function drawPierRail(c) {
+function drawPierRail(c,w=HUB_W,h=HUB_H) {
   c.save();
   c.lineCap = "round";
-  for (const [x,y,length,bays,turn] of [[0,0,HUB_W,10,0],[HUB_W,0,HUB_H,6,1],
-                                         [HUB_W,HUB_H,HUB_W,10,2],[0,HUB_H,HUB_H,6,3]]) {
+  for (const [x,y,length,bays,turn] of [[0,0,w,10,0],[w,0,h,6,1],
+                                         [w,h,w,10,2],[0,h,h,6,3]]) {
     c.save();
     c.translate(x,y);
     c.rotate(turn*Math.PI/2);
@@ -3136,10 +3148,10 @@ function drawPierRail(c) {
     }
     c.restore();
   }
-  for (const [length,bays,vertical] of [[HUB_W,10,false],[HUB_H,6,true]]) {
+  for (const [length,bays,vertical] of [[w,10,false],[h,6,true]]) {
     for (let i=vertical?1:0;i<=(vertical?bays-1:bays);i++) {
       const pos = 18+i*(length-36)/bays;
-      for (const side of [18,(vertical?HUB_W:HUB_H)-18]) {
+      for (const side of [18,(vertical?w:h)-18]) {
         const x=vertical?side:pos, y=vertical?pos:side;
         blob(c,x,y+4,17,14,0,"#492131",2);
         blob(c,x,y,17,15,0,"#bc693e",2);
@@ -3251,25 +3263,6 @@ export function buildHubCanvas() {
     ctx.fill();
     ctx.restore();
   }
-  glow(ctx,780,210,345,"#59deff66");
-  ctx.fillStyle = "#5c4030";
-  ctx.fillRect(HUB_TV.x, HUB_TV.y + 150, HUB_TV.w, 54);
-  ctx.fillStyle = "#2a241c";
-  ctx.fillRect(HUB_TV.x + 20, HUB_TV.y, HUB_TV.w - 40, 150);
-  ctx.strokeStyle = "#c4925a";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(HUB_TV.x + 20, HUB_TV.y, HUB_TV.w - 40, 150);
-  for (const beam of HUB_WOOD) {
-    ctx.fillStyle = "#6b3a22";
-    ctx.fillRect(beam.x, beam.y, beam.w, beam.h);
-    ctx.fillStyle = "#c4925a";
-    const lip = Math.max(4, Math.min(beam.w, beam.h) * 0.28);
-    if (beam.w >= beam.h) ctx.fillRect(beam.x + 4, beam.y + 4, beam.w - 8, lip);
-    else ctx.fillRect(beam.x + 4, beam.y + 4, lip, beam.h - 8);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.strokeRect(beam.x, beam.y, beam.w, beam.h);
-  }
   for (const y of [65,887]) {
     ctx.beginPath();
     ctx.moveTo(36,y);
@@ -3287,28 +3280,7 @@ export function buildHubCanvas() {
       ctx.fill();
     }
   }
-  const b = HUB_START;
-  glow(ctx,b.x+b.w/2,b.y+b.h/2,120,"#ff713889");
-  ctx.fillStyle = "#9a1e24";
-  ctx.beginPath();
-  ctx.roundRect(b.x, b.y, b.w, b.h, 14);
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.fillStyle = "#e23b3b";
-  ctx.beginPath();
-  ctx.roundRect(b.x + 4, b.y + 4, b.w - 8, b.h - 14, 12);
-  ctx.fill();
-  ctx.fillStyle = "#ffb4b0";
-  ctx.beginPath();
-  ctx.roundRect(b.x + 10, b.y + 6, b.w - 20, 12, 6);
-  ctx.fill();
-  ctx.fillStyle = "#fffaf0";
-  ctx.font = "700 18px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 - 2);
+  furnishClub(ctx);
   drawPierRail(ctx);
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
@@ -3317,11 +3289,6 @@ export function buildHubCanvas() {
   ctx.fill();
   ctx.restore();
   drawRecordCorner(ctx);
-  ctx.fillStyle = "#f2c14e";
-  ctx.beginPath();
-  ctx.arc(1180, 160, 28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
   ctx.fillStyle = "#f0843a";
   ctx.beginPath();
   ctx.arc(HUB_DUMMY.x, HUB_DUMMY.y, HUB_DUMMY.r, 0, Math.PI * 2);
@@ -3471,19 +3438,16 @@ function drawHubLife(ctx, scene) {
     }
     ctx.restore();
   }
-  ctx.save();
-  ctx.translate(1320, 180);
-  ctx.rotate(time * 3);
-  ctx.strokeStyle = "#5c4030";
-  ctx.lineWidth = 4;
-  for (let i = 0; i < 3; i++) {
-    ctx.rotate((Math.PI * 2) / 3);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(26, 6);
+  arcadeScreens(ctx,scene.calm ? 0 : time);
+  const pad = scene.player && !scene.waiting && nearbyMap(scene.player);
+  if (pad) {
+    ctx.save();
+    ctx.strokeStyle = pad.light;
+    ctx.lineWidth = scene.calm ? 3 : 4+Math.sin(time*5);
+    roundBox(ctx,pad.x-5,pad.y-5,pad.w+10,pad.h+10,22);
     ctx.stroke();
+    ctx.restore();
   }
-  ctx.restore();
   const tv = HUB_TV;
   ctx.save();
   const cx = tv.x+tv.w/2;

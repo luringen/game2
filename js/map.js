@@ -73,17 +73,20 @@ export const HUB_SPAWNS = [
   { x: 1040, y: 660 },
   { x: 860, y: 840 },
 ];
-export const HUB_START = { x: 720, y: 492, w: 120, h: 56, label: "START" };
-export const HUB_WOOD = [
-  { x: 628, y: 428, w: 117, h: 28 },
-  { x: 815, y: 428, w: 117, h: 28 },
-  { x: 628, y: 584, w: 117, h: 28 },
-  { x: 815, y: 584, w: 117, h: 28 },
-  { x: 628, y: 456, w: 28, h: 29 },
-  { x: 628, y: 555, w: 28, h: 29 },
-  { x: 904, y: 456, w: 28, h: 29 },
-  { x: 904, y: 555, w: 28, h: 29 },
+export const HUB_MAPS = [
+  { id:"beach", label:"Beach", x:546, y:292, w:188, h:64, light:"#55ffef", dark:"#00646e" },
+  { id:"riviera", label:"Riviera", x:826, y:292, w:188, h:64, light:"#ff98da", dark:"#87236f" },
 ];
+export function nearbyMap(player) {
+  return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
+}
+export const HUB_SEATS = [
+  { x:526, y:472, w:204, h:100 }, { x:830, y:472, w:204, h:100 },
+  { x:372, y:414, w:92, h:94, turn:1 }, { x:1096, y:414, w:92, h:94, turn:-1 },
+];
+export const HUB_ARCADES = ["SURF","ORBIT","RUSH"].map((name,i)=>({
+  name, x:1114+i*131, y:117, w:112, h:165, color:["#49ffde","#ff78be","#ffcd55"][i],
+}));
 export const HUB_TV = { x: 500, y: 48, w: 560, h: 210 };
 export const HUB_DUMMY = { x: 1360, y: 820, r: 26 };
 export const HUB_HOOK = { x: 1240, y: 690 };
@@ -190,11 +193,10 @@ export function hubBlocks() {
     { x: 0, y: HUB_H - t, w: HUB_W, h: t },
     { x: 0, y: 0, w: t, h: HUB_H },
     { x: HUB_W - t, y: 0, w: t, h: HUB_H },
-    { x: 500, y: 36, w: 560, h: 168 },
+    { x: 500, y: 36, w: 560, h: 215 },
     { x: 48, y: 180, w: 86, h: 150 },
     { x: 1228, y: 678, w: 24, h: 24 },
-    { x: HUB_START.x, y: HUB_START.y, w: HUB_START.w, h: HUB_START.h },
-    ...HUB_WOOD,
+    ...HUB_MAPS, ...HUB_SEATS, ...HUB_ARCADES,
   ];
 }
 

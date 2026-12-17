@@ -1,6 +1,6 @@
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { sunset, drawOffshore } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_START, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, CLOWN_SPOTS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -237,7 +237,7 @@ export class Game {
     this.room = buildHubCanvas();
     this.bounds = boundsFor("hub", "dm");
     loadSprites(() => {
-      if (this.place !== "hub") this.room = buildRoomCanvas(this.mode);
+      if (this.place !== "hub") this.room = buildRoomCanvas(this.mode,this.mapId);
     });
     this.blocks = hubBlocks();
     this.crates = crateBoxes();
@@ -288,7 +288,7 @@ export class Game {
     this.resetPacks();
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
-        this.room = this.place === "hub" ? buildHubCanvas() : buildRoomCanvas(this.mode);
+        this.room = this.place === "hub" ? buildHubCanvas() : buildRoomCanvas(this.mode,this.mapId);
       });
     }
   }
@@ -1434,9 +1434,10 @@ export class Game {
     }
   }
 
-  setScene(place, mode) {
+  setScene(place, mode, mapId = "beach") {
     const nextMode = mode || this.mode || "dm";
-    if (this.place === place && this.mode === nextMode && this.room) return;
+    if (this.place === place && this.mode === nextMode && this.mapId === mapId && this.room) return;
+    this.mapId = mapId;
     this.place = place;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
@@ -1445,7 +1446,7 @@ export class Game {
       this.room = buildHubCanvas();
     } else {
       this.blocks = shotBlocks(nextMode);
-      this.room = buildRoomCanvas(nextMode);
+      this.room = buildRoomCanvas(nextMode,mapId);
     }
   }
 
@@ -1496,7 +1497,7 @@ export class Game {
     const place = msg.place === "arena" ? "arena" : "hub";
     const mode = msg.mode === "ctf" ? "ctf" : "dm";
     this.mode = mode;
-    this.setScene(place, mode);
+    this.setScene(place, mode, msg.map);
     if (place === "hub") {
       this.beginRound();
       this.phaseName = "hub";
@@ -2354,12 +2355,10 @@ export class Game {
   tryUse(f) {
     if (f.respawn > 0) return;
     if (this.place === "hub") {
-      const b = HUB_START;
-      const cx = b.x + b.w / 2;
-      const cy = b.y + b.h / 2;
-      if (Math.hypot(f.x - cx, f.y - cy) < 150) {
+      const button = nearbyMap(f);
+      if (button && this.phaseName !== "result") {
         sfx.useBlip();
-        if (this.online) this.net?.send({ t: "mode", mode: "dm" });
+        if (this.online) this.net?.send({ t: "mode", mode: "dm", map: button.id });
       }
       return;
     }
@@ -2732,7 +2731,7 @@ export class Game {
     this.phaseName = msg.phase || "play";
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
     const mode = msg.mode || this.mode || "dm";
-    if (place !== this.place || (place === "arena" && mode !== this.mode)) this.setScene(place, mode);
+    this.setScene(place, mode, msg.map);
     this.mode = mode;
     this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
     this.result = msg.result || null;
@@ -2891,8 +2890,8 @@ export class Game {
     if (!f || f.respawn > 0 || this.chatOpen) return "";
     if (this.place === "hub") {
       if (this.phaseName === "result") return "";
-      const b = HUB_START;
-      if (Math.hypot(f.x - (b.x + b.w / 2), f.y - (b.y + b.h / 2)) < 150) return "Tryck E för att starta";
+      const button = nearbyMap(f);
+      if (button) return "Tryck E för att starta " + button.label;
       return "";
     }
     for (const flag of this.flags || []) {
