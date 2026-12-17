@@ -49,7 +49,7 @@ const BEACH = {
   coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
   ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
   starfish: {name:"Sjöstjärna", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
-  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:1, r:5, damage:19, rate:.7},
+  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:1, r:5, damage:26, rate:.7},
   bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
