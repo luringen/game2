@@ -1,16 +1,9 @@
 export function installConsole(game, input, closeChat) {
   const panel = document.getElementById("owner-panel");
   const file = panel.querySelector("[type=file]");
-  const unlock = panel.querySelector("label");
   const form = panel.querySelector("form");
   const command = form.querySelector("input");
   const status = panel.querySelector("output");
-
-  function setAuthorized(ok) {
-    unlock.hidden = ok;
-    form.hidden = !ok;
-    if (ok && panel.open) command.focus();
-  }
 
   function toggle() {
     input.clear();
@@ -21,7 +14,8 @@ export function installConsole(game, input, closeChat) {
     closeChat();
     game.consoleOpen = true;
     panel.showModal();
-    if (!form.hidden) command.focus();
+    status.textContent = "";
+    command.focus();
   }
 
   window.addEventListener("keydown", event => {
@@ -69,12 +63,16 @@ export function installConsole(game, input, closeChat) {
     event.preventDefault();
     const name = command.value.trim().toLowerCase();
     command.value = "";
-    if (name && !form.hidden) game.net.send({t:"owner_command",command:name});
+    if (name === "admin") {
+      file.click();
+      return;
+    }
+    if (name) game.net.send({t:"owner_command",command:name});
   });
   game.consoleReply = msg => {
     if (typeof msg.authorized === "boolean") {
-      setAuthorized(msg.authorized);
-      status.textContent = msg.authorized ? "Upplåst. Skriv lobby och tryck Enter för att starta om för alla." : "Åtkomst nekad. Kontrollera nyckelfilen.";
+      if (panel.open) command.focus();
+      status.textContent = msg.authorized ? "Inloggad som ägare." : "Åtkomst nekad. Kontrollera nyckelfilen.";
     } else status.textContent = msg.text;
   };
 }

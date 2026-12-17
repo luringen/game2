@@ -1865,13 +1865,10 @@ def owner_message(session, room, player, msg):
             session["owner"] = hmac.compare_digest(digest, OWNER_DIGEST)
         enqueue(player, {"t": "console", "authorized": bool(session.get("owner"))})
         return
-    if not session.get("owner"):
-        enqueue(player, {"t": "console", "authorized": False})
-        return
     name = msg.get("command")
     command = OWNER_COMMANDS.get(name) if isinstance(name, str) else None
-    if command is None:
-        enqueue(player, {"t": "console", "text": "Okänt kommando. Tillgängligt: lobby"})
+    if not session.get("owner") or command is None:
+        enqueue(player, {"t": "console", "text": "Okänt kommando."})
         return
     command(room)
     enqueue(player, {"t": "console", "text": "Lobbyn har startats om för alla."})
