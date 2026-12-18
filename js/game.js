@@ -321,7 +321,7 @@ export class Game {
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
     }
     // Aim and rendering share the same centre, even during a dash or respawn.
-    const scale = Math.max(this.cssH / CAMERA_HEIGHT, this.cssW / spanW) * (this.input.touch ? 1.12 : 1);
+    const scale = Math.max(this.cssH / CAMERA_HEIGHT, this.cssW / spanW);
     return { scale, camX: this.player?.x ?? originX + spanW/2,
       camY: this.player?.y ?? spanH/2 };
   }
