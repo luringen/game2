@@ -80,7 +80,8 @@ FIRE_DAMAGE = 35
 KNIFE_GAP = 1.5
 READY, FREEZE, INTRO, CHASE = 5, 5, 4.286, 55
 BITE_RANGE, BITE_GAP, GOAL = 100, .5, 10
-CHASE_RESPAWN, CHASE_IMMUNITY = 1, 1
+RESPAWN_DELAY = 0.5
+CHASE_IMMUNITY = 1
 MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
 WALL_TIME, WALL_CD = 3, 6
@@ -962,7 +963,7 @@ def kill_player(room, victim, attacker):
     victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
     if victim.get("bot"):
-        victim["respawn_at"] = time.monotonic() + 1
+        victim["respawn_at"] = time.monotonic() + RESPAWN_DELAY
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -2003,7 +2004,7 @@ def bite(room,p,now):
                    for b in BLOCKERS) for i in range(1,10)):
             continue
         victim=q["id"]
-        q.update(alive=False,respawn_at=now+CHASE_RESPAWN,dodge=False)
+        q.update(alive=False,respawn_at=now+RESPAWN_DELAY,dodge=False)
         room["eaten"]+=1
         p.update(root=now+2,bite_at=now+2)
         break

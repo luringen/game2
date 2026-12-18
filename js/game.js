@@ -30,7 +30,7 @@ const BOT_SPEED = 175;
 const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
-const RESPAWN_DELAY = 1;
+const RESPAWN_DELAY = 0.5;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -1903,7 +1903,7 @@ export class Game {
         f.life=p.life;
         f.invuln=p.safe||0;
         f.eaten=!p.hp || p.eaten;
-        f.respawn=f.eaten?1:0;
+        f.respawn=f.eaten?RESPAWN_DELAY:0;
         f.down=false; f.hp=p.hp;
         if(next!=="ready"){ f.level=1; if(transition)f.slots=[{kind:"pistol"}]; f.slot=0; f.bounty=false; continue; }
       } else f.eaten=false;
