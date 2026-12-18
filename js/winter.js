@@ -1,4 +1,3 @@
-import {unlocks} from "./power.js";
 import {RANGE_COVER,INNER_W,WORLD_H,WALL} from "./map.js";
 import {glow} from "./scenery.js";
 import {drawCharacter,LOOKS} from "./draw.js";
@@ -106,24 +105,18 @@ export function training(g,dt){
  if(f.x<1550)return;
  const i=Math.round((f.x-1640)/70);
  if(i>=0&&i<14&&Math.hypot(f.x-1640-i*70,f.y-211)<32&&t>=g.station[i]&&f.level<15){
-   g.station[i]=t+4;g.levelUp(++f.level);kit(g,true);
+   g.station[i]=t+4;g.levelUp(++f.level);g.equipBest(f);
    if(f.level===4)f.shield=15;
    if(f.level>=7)f.hp=Math.min(100,f.hp+8);
  }
  if(f.y>832&&f.y<901&&Math.abs(f.x-2480)<78){
    resetPracticeKills(g);
-   g.burst(f);sfx.down();f.level=Math.max(1,f.level-2);f.hp=100;f.shield=0;f.gold=false;f.active=0;kit(g,false);f.y=774;
+   g.burst(f);sfx.down();f.level=Math.max(1,f.level-2);f.hp=100;f.shield=0;f.gold=false;f.active=0;g.equipBest(f);f.y=774;
  }
  if(t>(g.nextTargetShot||0)&&f.y>380&&f.y<765){
    g.nextTargetShot=t+2;
    if(g.range.some(b=>b.hp&&Math.hypot(f.x-b.x,f.y-b.y)<200)){f.hp=Math.max(10,f.hp-Math.max(0,10-f.shield));f.shield=Math.max(0,f.shield-10);g.vignette=.25}
  }
-}
-function kit(g,equip){
- const f=g.player;
- const weapons=Object.entries(unlocks).filter(([level])=>f.level>=Number(level)).map(([,kind])=>kind);
- f.slots=["pistol",...weapons].map(kind=>({kind}));
- f.slot=(!equip||unlocks[f.level])?f.slots.length-1:Math.min(f.slot,f.slots.length-1);
 }
 export function practiceHit(g,x,y,r,damage){
  const b=g.range?.find(b=>b.hp&&Math.hypot(b.x-x,b.y-y)<r);

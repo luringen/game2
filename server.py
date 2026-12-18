@@ -177,11 +177,14 @@ def make_items(room):
     return items
 
 
+def level_weapon(level):
+    return next((gun for rank,gun in reversed(UNLOCKS.items()) if rank<=level), "pistol")
+
+
 def set_level(player, level):
     player["level"] = level
     player["kit"] = {gun: 1 for rank, gun in UNLOCKS.items() if rank <= level}
-    if player.get("armed") not in player["kit"]:
-        player["armed"] = "pistol"
+    player["armed"] = level_weapon(level)
 
 
 def in_lagoon(x, y, r=0):
@@ -925,7 +928,7 @@ async def on_state(room, player, msg):
         if level!=player["level"]:set_level(player,level)
         player["gold"]=bool(msg.get("gold"))
         player["active"]=now+clamp(num(msg.get("active"),0),0,6)
-    if msg.get("armed") in ("pistol",*player["kit"]):
+    if room["phase"]!="hub" and room["mode"]!="dm" and msg.get("armed") in ("pistol",*player["kit"]):
         player["armed"]=msg["armed"]
 
 
@@ -1036,7 +1039,7 @@ async def on_shoot(room, player, msg):
     now = time.monotonic()
     if room["phase"]=="hub":
         weapon=msg.get("w")
-        if weapon in ("pistol",*UNLOCKS.values()) and now>=player.get("practice_shot",0):
+        if weapon==level_weapon(player["level"]) and now>=player.get("practice_shot",0):
             player["practice_shot"]=now+.06
             a=num(msg.get("a"),player["a"])
             x,y=position(player)
@@ -1046,6 +1049,8 @@ async def on_shoot(room, player, msg):
     if room.get("place") != "arena" or not player["alive"]:
         return
     weapon = str(msg.get("w") or "pistol")
+    if room["mode"]=="dm" and weapon!=level_weapon(player["level"]):
+        return
     ult = room.get("ult") == player["id"] and now < room.get("ult_until", 0)
     gap = 0.1 if ult else (.28 if player["level"] >= 2 else .36)
     if weapon in BEACH_GUNS:
@@ -1243,8 +1248,6 @@ def on_take(room, player, msg):
         item["until"] = now + POWER_WAIT
     level = player["level"] + 1
     set_level(player, level)
-    if level in UNLOCKS:
-        player["armed"] = UNLOCKS[level]
     if level == 4:
         player["shield"] = min(SHIELD_HP, player["shield"] + 15)
     if level >= 7:
@@ -1423,7 +1426,7 @@ def plan_bot(room, bot, now):
     if distance < 470:
         preferred.append("starfish")
     preferred += ["arc","ak","coconut","sniper"]
-    bot["armed"] = next((w for w in preferred if w in bot["kit"]), "pistol")
+    bot["armed"] = level_weapon(bot["level"]) if room["mode"]=="dm" else next((w for w in preferred if w in bot["kit"]), "pistol")
     if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
         bot["dodge_until"] = now+.17
         bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(1.5/2 if bot["level"] >= 5 else 1)

@@ -60,6 +60,7 @@ const BEACH = {
   bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
+const weaponRanks = Object.entries(unlocks).reverse();
 const SLOT_CODES = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0","KeyZ","KeyX","KeyC"];
 
 
@@ -1908,14 +1909,16 @@ export class Game {
       if (f.isPlayer && f.level < previousLevel && p.hp <= 0) {
         this.feed.unshift({text:"Tillbaka på LV " + f.level, life:2.2, color:"#a33b32"});
       }
-      if (f.isPlayer && p.kit) {
+      if (this.mode==="dm" || next==="hub") {
+        this.equipBest(f);
+        if(f.isPlayer && f.level>previousLevel && unlocks[f.level])f.unlocked=.6;
+      } else if (f.isPlayer && p.kit) {
         this.syncKitAmmo(f, p.kit);
         if (!f.wall && f.level > previousLevel && unlocks[f.level]) {
           f.slot = Math.max(0, f.slots.findIndex(slot => slot.kind === unlocks[f.level]));
           f.unlocked=.6;
         }
-      }
-      if (!f.isPlayer && p.kit) {
+      } else if (p.kit) {
         this.showRemoteKit(f, p.kit, p.ult);
         if (p.armed) f.slot = Math.max(0, f.slots.findIndex(slot => slot.kind === p.armed));
       }
@@ -2260,10 +2263,9 @@ export class Game {
   }
 
   equipBest(f){
-    const available=Object.entries(unlocks).filter(([level])=>Number(level)<=f.level);
-    this.syncKitAmmo(f,Object.fromEntries(available.map(([,kind])=>[kind,1])));
-    const best=available.at(-1)?.[1]??"pistol";
-    f.slot=Math.max(0,f.slots.findIndex(slot=>slot.kind===best));
+    const kind=weaponRanks.find(([level])=>f.level>=level)?.[1]??"pistol";
+    if(f.slots.length!==1 || f.slots[0].kind!==kind)f.slots=[{kind,ammo:null}];
+    f.slot=0;
   }
 
   onSpawned(msg) {
@@ -2316,7 +2318,8 @@ export class Game {
     this.dropCoins(victim);
     const ult = (victim.slots || []).find((slot) => slot.kind === "ultimate");
     victim.slots = [{ kind: "pistol" }];
-    if (!this.online) for (const [lv,kind] of Object.entries(unlocks)) {
+    if (this.mode==="dm") this.equipBest(victim);
+    else if (!this.online) for (const [lv,kind] of Object.entries(unlocks)) {
       if (lv <= victim.level) victim.slots.push({kind, ammo:null});
     }
     if (ult && this.hasUlt(victim)) victim.slots.push(ult);
@@ -2758,7 +2761,8 @@ export class Game {
         this.net?.send({ t:"take", id:item.id });
       } else {
         f.level++;
-        if (unlocks[f.level]) {
+        if(this.mode==="dm")this.equipBest(f);
+        else if (unlocks[f.level]) {
           f.slots.push({kind:unlocks[f.level], ammo:null});
           f.slot = f.slots.length-1;
         }
