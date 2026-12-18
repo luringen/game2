@@ -1,3 +1,4 @@
+import {unlocks} from "./power.js";
 import {RANGE_COVER,INNER_W,WORLD_H,WALL} from "./map.js";
 import {glow} from "./scenery.js";
 import {drawCharacter,LOOKS} from "./draw.js";
@@ -120,8 +121,9 @@ export function training(g,dt){
 }
 function kit(g,equip){
  const f=g.player;
- f.slots=["pistol","shell","ak","arc"].filter((_,i)=>f.level>=[1,3,8,9][i]).map(kind=>({kind}));
- f.slot=equip&&[3,8,9].includes(f.level)?f.slots.length-1:Math.min(f.slot,f.slots.length-1);
+ const weapons=Object.entries(unlocks).filter(([level])=>f.level>=Number(level)).map(([,kind])=>kind);
+ f.slots=["pistol",...weapons].map(kind=>({kind}));
+ f.slot=equip&&unlocks[f.level]?f.slots.length-1:Math.min(f.slot,f.slots.length-1);
 }
 export function practiceHit(g,x,y,r,damage){
  const b=g.range?.find(b=>b.hp&&Math.hypot(b.x-x,b.y-y)<r);

@@ -45,11 +45,11 @@ export class Sfx {
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
     node.level=c.createGain();
-    node.level.gain.value=i===8 ? 1 : i>=18&&i<=22 ? .76 : i===5 ? .23 : .4;
+    node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .23 : .4;
     node.connect(node.level);
-    if(i===2){
-      // Lift the quiet one-minute announcement and limit its loudest peaks.
-      node.level.gain.value=1.6;
+    if(i===2 || i===8 || i===13){
+      // Limit peaks on boosted announcements and pickups.
+      node.level.gain.value=i===8 ? 1.8 : i===13 ? .95 : 1.6;
       const limiter=c.createDynamicsCompressor();
       limiter.threshold.value=-4;
       limiter.knee.value=0;

@@ -2164,7 +2164,7 @@ export function drawCharacter(ctx, f, time) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - (f.level >= 10 ? 94 : 50);
+  const plateY = f.y - 50;
   if (f.bounty) {
     ctx.save();
     ctx.translate(f.x,plateY-21);

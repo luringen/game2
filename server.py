@@ -68,7 +68,7 @@ BEACH_GUNS = {
 GUNS = ("sniper", "grenade", "board", "laser", "ak", *BEACH_GUNS)
 POWER_WAIT = 7.0
 MAX_LEVEL = 15
-UNLOCKS = {3: "shell", 8: "ak", 9: "arc"}
+UNLOCKS = {3: "shell", 8: "ak", 9: "arc", 15: "sniper"}
 SHIELD_HP = 50
 LASER_REACH = 430
 LASER_DAMAGE = 13
@@ -1360,7 +1360,7 @@ def plan_bot(room, bot, now):
     # Choose a weapon for this distance rather than always using the last pickup.
     preferred = ["shell","bubble"] if distance < 215 else []
     if distance > 425:
-        preferred.append("arc")
+        preferred.extend(["sniper","arc"])
     if distance < 470:
         preferred.append("starfish")
     preferred += ["arc","ak","coconut","sniper"]
