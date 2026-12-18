@@ -79,11 +79,18 @@ export function winter(c,hub){
  }
  c.restore();
 }
+function resetPracticeKills(g){
+ g.practiceStreak=0;
+ g.practiceCombo=0;
+ g.practiceComboUntil=0;
+}
+
 export function training(g,dt){
  const f=g.player,t=g.time;
  if(!g.range){
    g.range=Array.from({length:3},(_,i)=>({id:"target"+i,name:"BOT "+(i+1),look:Object.values(LOOKS)[i+3],angle:Math.PI,hp:100,maxHp:100,unarmed:true,moving:true,r:20,hitFlash:0,recoil:0,invuln:0}));
    g.station=Array(14).fill(0);
+   resetPracticeKills(g);
  }
  g.range.forEach((b,i)=>{
    if(t<b.until)return;
@@ -106,6 +113,7 @@ export function training(g,dt){
    if(f.level>=7)f.hp=Math.min(100,f.hp+8);
  }
  if(f.y>832&&f.y<901&&Math.abs(f.x-2480)<78){
+   resetPracticeKills(g);
    g.burst(f);sfx.down();f.level=Math.max(1,f.level-2);f.hp=100;f.shield=0;f.gold=false;f.active=0;kit(g,false);f.y=774;
  }
  if(t>(g.nextTargetShot||0)&&f.y>380&&f.y<765){
@@ -122,7 +130,14 @@ export function practiceHit(g,x,y,r,damage){
  const b=g.range?.find(b=>b.hp&&Math.hypot(b.x-x,b.y-y)<r);
  if(!b)return false;
  b.hp=Math.max(0,b.hp-damage);g.spark(x,y,gold,9);
- if(!b.hp){if(g.player.level>=12)g.player.shield=Math.min(50,g.player.shield+8);b.until=g.time+1;g.burst(b)}
+ if(!b.hp){
+   if(g.player.level>=12)g.player.shield=Math.min(50,g.player.shield+8);
+   b.until=g.time+1;
+   g.burst(b);
+   g.practiceCombo=g.time<g.practiceComboUntil?g.practiceCombo+1:1;
+   g.practiceComboUntil=g.time+3;
+   sfx.frag(++g.practiceStreak,g.practiceCombo);
+ }
  return true;
 }
 export function practiceSpecial(g,ray=false){

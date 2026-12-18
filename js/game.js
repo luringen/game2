@@ -2024,8 +2024,7 @@ export class Game {
     if (typeof msg.shield === "number") victim.shield = msg.shield;
     victim.hp = Math.max(0, msg.hp);
     if(msg.hp<=0&&msg.attacker===this.netId){
-      sfx.cue(18+((msg.streak||1)-1)%5);
-      if(msg.combo===2)sfx.cue(0);
+      sfx.frag(msg.streak,msg.combo);
     }
     if (msg.hp <= 0) {
       this.noteDeath(victim, {

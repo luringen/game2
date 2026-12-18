@@ -53,6 +53,11 @@ export class Sfx {
     return node;
   }
 
+  frag(streak,combo){
+    this.cue(18+((streak||1)-1)%5);
+    if(combo===2)this.cue(0);
+  }
+
   phaseSound(phase){
     this.sequence?.stop();
     this.sequence=null;
@@ -475,7 +480,7 @@ export class Sfx {
   pulse(hz,length,volume) {
     if(!this.ctx)return;
     const c=this.ctx, t=c.currentTime, o=c.createOscillator();
-    o.type=music?"triangle":"sine";
+    o.type="sine";
     o.frequency.setValueAtTime(hz,t);
     o.frequency.exponentialRampToValueAtTime(hz*.45,t+length);
     const gain=envGain(c,t,length,volume);
