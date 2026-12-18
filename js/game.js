@@ -26,7 +26,7 @@ const BOT_SPEED = 175;
 const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
-const RESPAWN_DELAY = 2.2;
+const RESPAWN_DELAY = 1;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -49,7 +49,7 @@ const BEACH = {
   coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
   ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
   starfish: {name:"Sjöstjärna", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
-  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:1, r:5, damage:26, rate:.7},
+  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:1, r:5, damage:16, rate:.7},
   bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
@@ -666,10 +666,12 @@ export class Game {
       f.dodgeVy = Math.sin(f.angle);
     }
     f.dodgeT = DODGE_TIME;
-    f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
-    if ((f.dodgeCd || 0) <= 0) {
-      f.dodgeCdMax = (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
-      f.dodgeCd = f.dodgeCdMax;
+    if (this.place !== "hub") {
+      f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
+      if ((f.dodgeCd || 0) <= 0) {
+        f.dodgeCdMax = (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
+        f.dodgeCd = f.dodgeCdMax;
+      }
     }
     if (f.surf > 0) {
       this.particles.push({
@@ -1502,7 +1504,7 @@ export class Game {
     f.announced = f.down;
     f.invuln = isPlayer ? 1 : 0;
     if (typeof p.team === "string") f.team = p.team;
-    if (f.down) f.respawn = 2;
+    if (f.down) f.respawn = RESPAWN_DELAY;
     return f;
   }
 
@@ -1744,6 +1746,7 @@ export class Game {
       this.player.respawn = this.player.dodgeT = this.player.knifeT = 0;
       this.player.smokeCd = this.player.grappleCd = 0;
       this.player.dodgeCharges = 2;
+      this.player.dodgeCd = 0;
       if (this.player.laserOn) sfx.laserStop();
       this.player.laserOn = false;
       if (this.place === "hub" && this.result?.rows?.length) {
@@ -2099,7 +2102,7 @@ export class Game {
   addVolley(bullet,angle) {
     this.bullets.push(bullet);
     if (bullet.weapon !== "shell") return;
-    for (const offset of [-.11,.11]) {
+    for (const offset of [-.17,-.085,.085,.17]) {
       this.bullets.push({...bullet, vx:Math.cos(angle+offset)*BEACH.shell.speed,
         vy:Math.sin(angle+offset)*BEACH.shell.speed});
     }
@@ -2396,7 +2399,7 @@ export class Game {
       });
       return;
     }
-    f.grappleCd = f.level >= 13 ? 5 : GRAPPLE_CD;
+    f.grappleCd = this.place === "hub" ? 0 : (f.level >= 13 ? 5 : GRAPPLE_CD);
     f.grapple = { x: hit.x, y: hit.y };
   }
 

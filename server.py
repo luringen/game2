@@ -63,7 +63,7 @@ BEACH_GUNS = {
     "coconut": (54, .69, 950, 1.24, 1),
     "ball": (36, .44, 1280, 1.65, 1),
     "starfish": (13, .105, 690, .55, 1),
-    "shell": (26, .62, 1160, 1.0, 3),
+    "shell": (16, .62, 1160, 1.0, 5),
     "bubble": (28, .34, 660, 1.05, 1),
 }
 GUNS = ("sniper", "grenade", "board", "laser", "ak", *BEACH_GUNS)
@@ -904,7 +904,7 @@ def kill_player(room, victim, attacker):
     victim.update(counter_until=0, combo=0, combo_until=0)
     victim["alive"] = False
     if victim.get("bot"):
-        victim["respawn_at"] = time.monotonic() + 2.2
+        victim["respawn_at"] = time.monotonic() + 1
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -1314,17 +1314,17 @@ def plan_bot(room, bot, now):
     pos = position(bot)
     enemies = [p for p in room["players"].values() if p is not bot and p["alive"]]
     enemies.sort(key=lambda p: math.dist(pos, position(p)))
-    target = next((p for p in enemies if math.dist(pos, position(p)) < 690
+    target = next((p for p in enemies if math.dist(pos, position(p)) < 520
                    and clear_shot(room, pos, position(p))), None)
     if bot.get("target") is not target:
-        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.4,.6))
+        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.75,1.05))
         bot["target"] = target
-    bot["think"] = now+random.uniform(.13,.21)
+    bot["think"] = now+random.uniform(.24,.38)
     distance = math.dist(pos, position(target)) if target else math.inf
     if now >= bot["switch"]:
         bot["switch"] = now+random.uniform(.52,1.05)
         bot["strafe"] *= -1
-    bot["aim_error"] = random.gauss(0,.09)
+    bot["aim_error"] = random.gauss(0,.19)
     # Choose a weapon for this distance rather than always using the last pickup.
     preferred = ["shell","bubble"] if distance < 215 else []
     if distance > 425:
@@ -1333,7 +1333,7 @@ def plan_bot(room, bot, now):
         preferred.append("starfish")
     preferred += ["ak","coconut","sniper"]
     bot["armed"] = next((w for w in preferred if w in bot["kit"]), "pistol")
-    if target and distance < 360 and now >= bot["dodge_ready"] and random.random() < .08:
+    if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
         bot["dodge_until"] = now+.17
         bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(1.5/2 if bot["level"] >= 5 else 1)
 
@@ -1369,7 +1369,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 310
+    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265
     if bot["level"] >= 11 and not bot["dodge"]:
         speed *= 1.2
     if room["ult"] == bot["id"] and not bot["dodge"]:
@@ -1405,16 +1405,16 @@ def fire_bot(room, bot, now):
         gap = .12
     x,y = position(bot)
     dx,dy = target["x"]-x,target["y"]-y
-    lead = min(.55, math.hypot(dx,dy)/speed)*.55
+    lead = min(.55, math.hypot(dx,dy)/speed)*.22
     angle = math.atan2(dy+target.get("vy",0)*lead,dx+target.get("vx",0)*lead)
     bot["a"] = angle = angle+bot["aim_error"]
     if now < bot["fire_at"] or not clear_shot(room, (x,y),position(target)):
         return
-    bot["fire_at"] = now + gap*(.45 if room["ult"] == bot["id"] else 1.15)
+    bot["fire_at"] = now + gap*(.45 if room["ult"] == bot["id"] else 1.7)
     muzzle = 70 if weapon == "sniper" else 46
     x,y = x+math.cos(angle)*muzzle,y+math.sin(angle)*muzzle
     broadcast(room, {"t":"shot","id":bot["id"],"x":round(x),"y":round(y),"a":angle,"w":weapon})
-    for spread in ((-.11,0,.11) if weapon == "shell" else (0,)):
+    for spread in ((-.17,-.085,0,.085,.17) if weapon == "shell" else (0,)):
         room["bot_shots"].append(dict(owner=bot["id"], x=x, y=y, radius=radius,
             vx=math.cos(angle+spread)*speed, vy=math.sin(angle+spread)*speed,
             damage=damage, life=life, pierce=weapon=="sniper"))
