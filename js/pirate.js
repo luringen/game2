@@ -198,7 +198,7 @@ export function drawCargo(c,b,hp){
  }
  const timber=wash(c,-r,r,"#ffcf74","#bf672e","#632a27");
  c.fillStyle="#110e2277";c.fillRect(4-r,7-r,b.w,b.h);
- if(b.cargo>=4&&b.cargo<8){
+ if(b.cargo===1||b.cargo===2){
    dot(c,0,0,r,ink);dot(c,0,0,r-3,timber);
    dot(c,0,0,r-6,"#45232b");dot(c,0,0,r-9,"#bc6937");
    for(let j=0;j<8;j++){

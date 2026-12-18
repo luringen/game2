@@ -67,7 +67,7 @@ const decks=Object.fromEntries(Object.entries(lanes).map(([mode,list])=>[
     return [x,FORT_WIDTH-x-w].flatMap(x=>[y,WORLD_H-y-h].map(y=>({x,y,w,h,kind})));
   })
 ]));
-export function terrain(mode){ return decks[mode] ?? CRATES; }
+export function terrain(mode){ return mode==="dm" ? [] : decks[mode] ?? CRATES; }
 export const wideDeck=mode=>mode==="ctf"||mode==="hill";
 export const PACK_SPOTS = corners(322,148);
 export const SPAWNS = [
@@ -84,13 +84,15 @@ export const DM_PAD=67, DM_H=WORLD_H+2*DM_PAD, DM_EDGE=20;
 export const DM_SPAWNS=[[186,326],[2254,1152],[2254,326],[186,1152],[1220,170],[1220,1308],[270,739],[2170,739]].map(([x,y])=>({x,y}));
 export const DM_PACKS=[[130,150],[2310,1328],[2310,150],[130,1328]].map(([x,y])=>({x,y}));
 export const DM_LAGOONS=LAGOONS.map(p=>({...p,y:p.y+DM_PAD}));
-export const DM_PLATFORMS=[...PLATEAUS,...[148,2048].map(x=>({kind:"deck",x,y:592,w:244,h:160,ramp:"both"}))];
 function mirroredDeck(parts){
   return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
     [y,DM_H-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
-export const DM_TIMBER=mirroredDeck([[316,253,36,128],[172,423,130,32],[495,503,92,32],[818,171,104,30],[858,592,36,84]]);
-export const CARGO=mirroredDeck([[507,307,58,58],[787,458,54,54],[1144,639,54,54]])
+export const DM_TIMBER=[
+  ...mirroredDeck([[316,253,36,128],[1000,581,114,28]]),
+  ...[472,1872].map(x=>({x,y:727,w:96,h:24,kind:"timber"}))
+];
+export const CARGO=mirroredDeck([[507,307,58,58]])
   .map((b,cargo)=>({...b,cargo}));
 
 export const HUB_W = 3680;
@@ -172,7 +174,7 @@ export function shotBlocks(mode) {
   if(mode==="dm")return [
     {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_H-WALL,w:WORLD_W,h:WALL},
     {x:0,y:0,w:DM_EDGE,h:DM_H},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_H},
-    ...DM_TIMBER,...[...CRATES,...plateauBoxes(DM_PLATFORMS)].map(b=>({...b,y:b.y+DM_PAD})),...CARGO
+    ...DM_TIMBER,...plateauBoxes().map(b=>({...b,y:b.y+DM_PAD})),...CARGO
   ];
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes().map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());

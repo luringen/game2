@@ -1,8 +1,8 @@
-import {DM_H,DM_EDGE,DM_PACKS,DM_PLATFORMS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
-import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
+import { deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
@@ -1132,7 +1132,7 @@ function drawMetalBlock(ctx, c) {
 }
 
 const deckTiles=new Map();
-export function drawRoomLife(ctx, time, alarm, dm=false) {
+export function drawRoomLife(ctx, time, alarm) {
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
   ctx.save();
@@ -1158,7 +1158,7 @@ export function drawRoomLife(ctx, time, alarm, dm=false) {
   }
   ctx.restore();
 
-  for (const p of dm?DM_PLATFORMS:PLATEAUS) {
+  for (const p of PLATEAUS) {
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
       tile.width=p.w+40;tile.height=p.h+180;
@@ -1168,7 +1168,6 @@ export function drawRoomLife(ctx, time, alarm, dm=false) {
       deckTiles.set(p,tile);
     }
     ctx.drawImage(deckTiles.get(p),p.x-20,p.y-90);
-    if(!p.id)skull(ctx,p.x+p.w/2,p.y+p.h/2,1.25);
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
   }

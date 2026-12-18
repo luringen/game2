@@ -195,17 +195,17 @@ BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes())
 DM_H, DM_EDGE, DM_PAD = 1478, 20, 67
 DM_SPAWNS = ((186, 326), (2254, 1152), (2254, 326), (186, 1152), (1220, 170), (1220, 1308), (270, 739), (2170, 739))
 DM_PACKS = ((130,150),(2310,1328),(2310,150),(130,1328))
-DM_WINGS = (("west","deck",148,592,244,160,"both"),("east","deck",2048,592,244,160,"both"))
 
 def dm_corners(*boxes):
     return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,DM_H-y-h))
 
-DM_TIMBER = dm_corners((316, 253, 36, 128), (172, 423, 130, 32), (495, 503, 92, 32), (818, 171, 104, 30), (858, 592, 36, 84))
-CARGO = dm_corners((507, 307, 58, 58), (787, 458, 54, 54), (1144, 639, 54, 54))
+DM_TIMBER = dm_corners((316,253,36,128),(1000,581,114,28)) + (
+    (472,727,96,24),(1872,727,96,24))
+CARGO = dm_corners((507,307,58,58))
 CARGO_HP = 90
 DM_FIXED = ((0,0,WORLD_W,WALL),(0,DM_H-WALL,WORLD_W,WALL),
             (0,0,DM_EDGE,DM_H),(WORLD_W-DM_EDGE,0,DM_EDGE,DM_H),
-            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in (*CRATES,*plateau_boxes(PLATS+DM_WINGS))))
+            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes()))
 
 def arena_height(room):
     return DM_H if room["mode"]=="dm" else WORLD_H

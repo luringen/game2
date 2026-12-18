@@ -3127,7 +3127,7 @@ export class Game {
     if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm)ctx.translate(0,DM_PAD);
-      drawRoomLife(ctx,this.time,false,dm);
+      drawRoomLife(ctx,this.time,false);
       ctx.restore();
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
     }
