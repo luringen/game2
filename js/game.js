@@ -39,6 +39,7 @@ const KNIFE_REACH = 88;
 const THROW_SPEED=710, BOMB_FUSE=1.5;
 const GRAPPLE_CD = 7.5;
 const GRAPPLE_RANGE = 780;
+const TAUNT_RANGE = 450;
 const GRAPPLE_SPEED = 1120;
 const MATCH_LEN = 180;
 const PODIUM_LEN = 8;
@@ -1863,7 +1864,8 @@ export class Game {
         f.surfUntil = 0;
       }
       if(!f.isPlayer){
-        if(p.dancing&&!f.wasDancing)sfx.cue(27);
+        if(p.dancing && !f.wasDancing && this.player &&
+           Math.hypot(p.x-this.player.x,p.y-this.player.y)<=TAUNT_RANGE)sfx.cue(27);
         f.wasDancing=p.dancing;
         f.danceUntil=p.dancing?this.time+.25:0;
         f.grapple=p.rope?{x:p.rope[0],y:p.rope[1]}:null;
