@@ -1349,14 +1349,14 @@ def plan_bot(room, bot, now):
     target = next((p for p in enemies if math.dist(pos, position(p)) < 520
                    and clear_shot(room, pos, position(p))), None)
     if bot.get("target") is not target:
-        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.75,1.05))
+        bot["fire_at"] = max(bot["fire_at"], now+random.uniform(.60,.88))
         bot["target"] = target
     bot["think"] = now+random.uniform(.24,.38)
     distance = math.dist(pos, position(target)) if target else math.inf
     if now >= bot["switch"]:
         bot["switch"] = now+random.uniform(.52,1.05)
         bot["strafe"] *= -1
-    bot["aim_error"] = random.gauss(0,.19)
+    bot["aim_error"] = random.gauss(0,.165)
     # Choose a weapon for this distance rather than always using the last pickup.
     preferred = ["shell","bubble"] if distance < 215 else []
     if distance > 425:
@@ -1437,7 +1437,7 @@ def fire_bot(room, bot, now):
         gap = .12
     x,y = position(bot)
     dx,dy = target["x"]-x,target["y"]-y
-    lead = min(.55, math.hypot(dx,dy)/speed)*.22
+    lead = min(.55, math.hypot(dx,dy)/speed)*.30
     angle = math.atan2(dy+target.get("vy",0)*lead,dx+target.get("vx",0)*lead)
     bot["a"] = angle = angle+bot["aim_error"]
     if now < bot["fire_at"] or not clear_shot(room, (x,y),position(target)):

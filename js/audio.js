@@ -46,7 +46,18 @@ export class Sfx {
     node.buffer=this.buffers[i];
     node.level=c.createGain();
     node.level.gain.value=i===8 ? 1 : i>=18&&i<=22 ? .76 : i===5 ? .23 : .4;
-    node.connect(node.level);node.level.connect(c.destination);
+    node.connect(node.level);
+    if(i===2){
+      // Lift the quiet one-minute announcement and limit its loudest peaks.
+      node.level.gain.value=1.6;
+      const limiter=c.createDynamicsCompressor();
+      limiter.threshold.value=-4;
+      limiter.knee.value=0;
+      limiter.ratio.value=16;
+      limiter.attack.value=.002;
+      node.level.connect(limiter);
+      limiter.connect(c.destination);
+    }else node.level.connect(c.destination);
     // Place the spoken ZERO at the end of the ten-second freeze.
     if(i===10)node.playbackRate.value=(10.60-.18)/10;
     node.start(when,i===10?.18:i===9?.5:offset);
