@@ -1,10 +1,11 @@
+import {drawEnergy,drawAnchors,drawJumps} from "./energy.js";
 import {training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt } from "./pirate.js";
 import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, ANCHORS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -48,6 +49,7 @@ const FIRE_MAG = 6;
 const FIRE_RELOAD = 1.7;
 const FIRE_DAMAGE = 35;
 const BEACH = {
+  arc: {name:"Arc Cannon", color:"#50edff", speed:690, life:1.32, r:8, damage:58, rate:.59},
   coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
   ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
   starfish: {name:"Sjöstjärna", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
@@ -656,7 +658,7 @@ export class Game {
     if(this.chase && f.monster) {
       const len=Math.hypot(mx,my);
       if(len) this.moveEntity(f,mx/len*PLAYER_SPEED*this.monsterSpeed*dt,my/len*PLAYER_SPEED*this.monsterSpeed*dt);
-      if(firing && !f.biteCd){
+      if(pressed("KeyE") && !f.biteCd){
         this.stateAcc=.05;
         this.sendState(0);
         f.biteCd=.5;
@@ -727,7 +729,7 @@ export class Game {
     if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
-        f.dodgeCdMax = (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
+        f.dodgeCdMax = this.chase ? .95 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
         f.dodgeCd = f.dodgeCdMax;
       }
     }
@@ -754,13 +756,25 @@ export class Game {
     }
   }
 
+  blade({id,x,y,a}) {
+    sfx.cue(24);
+    for(const angle of [a-.31,a,a+.31]){
+      this.bullets.push({weapon:"blade",owner:id,x,y,vx:620*Math.cos(angle),vy:620*Math.sin(angle),
+        r:26,life:.48,damage:36,cosmetic:this.place!=="hub",hits:new Set()});
+    }
+  }
+
   knife(f) {
-    f.knifeCd = .5;
+    const phantom=f.level>=10,reach=KNIFE_REACH+(phantom?24:0);
+    f.knifeCd = phantom?.8:.5;
     f.knifeT = 0.34;
-    sfx.cue(4);
-    if(this.place==="hub"){practiceHit(this,f.x,f.y,KNIFE_REACH,500);return}
+    if(phantom){
+      this.blade({id:f.id,x:f.x,y:f.y,a:f.angle});
+      if(this.place!=="hub")this.net?.send({t:"blade",a:f.angle});
+    }else sfx.cue(4);
+    if(this.place==="hub"){practiceHit(this,f.x,f.y,reach,500);return}
     let target = null;
-    let best = KNIFE_REACH;
+    let best = reach;
     for (const other of this.fighters) {
       if (other === f || other.respawn > 0 || other.invuln > 0 || other.dodgeT > 0) continue;
       const dist = Math.hypot(other.x - f.x, other.y - f.y);
@@ -896,7 +910,8 @@ export class Game {
         this.shots += 1;
         f.recoil = kind === "starfish" ? 2 : 6;
         this.spawnShot(f, angle, {...spec, weapon:kind});
-        sfx.shoot(kind === "starfish" ? .2 : .55);
+        if(kind==="arc")sfx.laserShot(true);
+        else sfx.shoot(kind === "starfish" ? .2 : .55);
         return;
       }
       const rate = kind === "sniper" ? VOID_RATE : kind === "ak" ? (f.level >= 14 ? .12 : AK_RATE)
@@ -1025,8 +1040,26 @@ export class Game {
   }
 
   bulletImpact(b) {
+    if(b.weapon==="blade"){
+      if(this.blocks.some(box=>circleHitsBox(b.x,b.y,b.r,box)))return true;
+      if(this.place==="hub")for(const q of this.range||[]){
+        if(q.hp&&!b.hits.has(q)&&Math.hypot(q.x-b.x,q.y-b.y)<46){
+          b.hits.add(q);practiceHit(this,q.x,q.y,2,36);
+        }
+      }
+      return false;
+    }
     if (this.place === "hub") {
-      if(!b.cosmetic && practiceHit(this,b.x,b.y,20+b.r,b.damage))return true;
+      if(!b.cosmetic && practiceHit(this,b.x,b.y,20+b.r,b.damage)){
+        if(b.weapon==="arc"){
+          const q=this.range.find(q=>q.hp&&Math.hypot(q.x-b.x,q.y-b.y)>28&&Math.hypot(q.x-b.x,q.y-b.y)<=205);
+          if(q){
+            (this.jumps??=[]).push({x:b.x,y:b.y,tx:q.x,ty:q.y,start:this.time});
+            practiceHit(this,q.x,q.y,2,26);
+          }
+        }
+        return true;
+      }
       if(!b.pierce&&b.weapon!=="sniper"&&this.blocks.some(box=>circleHitsBox(b.x,b.y,b.r,box)))return true;
       if (Math.hypot(HUB_DUMMY.x - b.x, HUB_DUMMY.y - b.y) < HUB_DUMMY.r + b.r) {
         this.spark(b.x, b.y, "#fff4c2", 8);
@@ -1617,6 +1650,12 @@ export class Game {
       this.feed.unshift({ text: "Tappade kontakten med rummet", life: 8, color: "#a33b32" });
       return;
     }
+    if(msg.t==="blade")return this.blade(msg);
+    if(msg.t==="arc"){
+      (this.jumps??=[]).push({...msg,start:this.time});
+      this.spark(msg.tx,msg.ty,"#74faff",14);
+      return;
+    }
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
     if(msg.t==="launch")return sfx.cue(1);
@@ -1673,6 +1712,7 @@ export class Game {
       if(!f)return;
       if(msg.t==="bite"){
         f.bite=.36;
+        if(msg.victim){f.root=2;sfx.cue(23)}
         f.devouring=!!msg.victim;
         sfx.pulse(msg.victim?100:180,.32,.21);
         const victim=this.fighters.find(p=>p.id===msg.victim);
@@ -2489,7 +2529,7 @@ export class Game {
       });
       return;
     }
-    f.grappleCd = this.place === "hub" ? 0 : (f.level >= 13 ? 5 : GRAPPLE_CD);
+    f.grappleCd = this.place === "hub" ? 0 : this.chase ? 2.5 : (f.level >= 13 ? 5 : GRAPPLE_CD);
     f.grapple = { x: hit.x, y: hit.y };
   }
 
@@ -2502,6 +2542,7 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       px += dx;
       py += dy;
+      if(this.chase && ANCHORS.some(p=>Math.hypot(px-p.x,py-p.y)<28))return {x:px,y:py};
       for (const box of this.blocks) {
         if (circleHitsBox(px, py, 4, box)) return { x: px - dx, y: py - dy };
       }
@@ -2518,7 +2559,9 @@ export class Game {
       return;
     }
     const step = Math.min(dist - 22, GRAPPLE_SPEED * dt);
+    const x=f.x,y=f.y;
     this.moveEntity(f, (dx / dist) * step, (dy / dist) * step);
+    if(step>0 && Math.hypot(f.x-x,f.y-y)<step*.1)f.grapple=null;
   }
 
   drawRopes(ctx) {
@@ -2554,7 +2597,7 @@ export class Game {
   levelUp(level) {
     const f = this.player;
     if (!f || !rewards[level]) return;
-    sfx.cue([null,14,13,12,9,8,14,13,12,14,14,16,14,13,12,14][level]);
+    sfx.cue([null,14,13,12,9,8,14,13,12,14,16,14,14,13,12,14][level]);
     if (level === 10 || level === 15) sfx.chime([523,659,784,1047,1319]);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
     this.callout = "LV " + level + "  " + rewards[level].toUpperCase();
@@ -2675,19 +2718,19 @@ export class Game {
     if(changed){
       sfx.phaseSound(msg.phase);
       this.spoken=0;
-      if(msg.phase==="ready"){this.minutePlayed=false;this.input.clear()}
-      if(msg.phase==="play")sfx.cue(14);
-      if(msg.phase==="freeze" || msg.phase==="versus" || msg.phase==="triumph"){
+      if(msg.phase==="ready"){
+        this.minutePlayed=false;
+        this.victory=null;
+        this.spawnWait=0;
         this.input.clear();
-        this.echoes=[];this.floaters=[];this.particles=[];
+      }
+      if(msg.phase==="play")sfx.cue(14);
+      if(msg.phase==="ready" || msg.phase==="freeze" || msg.phase==="versus" || msg.phase==="triumph"){
+        this.input.clear();
+        this.effects=[];this.jumps=[];this.echoes=[];this.floaters=[];this.particles=[];
         this.bullets=[];this.grenades=[];this.hooks=[];this.blasts=[];this.feed=[];
         this.fragPop=this.calloutT=0;
-        for(const f of this.fighters)Object.assign(f,{grapple:null,dodgeT:0,dodgeCd:0,grappleCd:0,dodgeCharges:2,knifeT:0,wall:0});
-      }
-      if(msg.phase==="versus"){
-        this.blocks=this.blocks.filter(b=>!b.platform);
-        for(const p of PLATEAUS)this.spark(p.x+p.w/2,p.y+p.h/2,"#f2ae62",26);
-        sfx.boom();
+        for(const f of this.fighters)Object.assign(f,{cooldown:0,knifeCd:0,biteCd:0,grapple:null,dodgeT:0,dodgeCd:0,grappleCd:0,dodgeCharges:2,knifeT:0,wall:0});
       }
     }
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
@@ -2887,7 +2930,7 @@ export class Game {
       ctx.clip();
     }
     ctx.drawImage(this.room, 0, 0);
-    if (this.place !== "hub" && !this.chase && !["versus","triumph"].includes(this.phaseName)) drawRoomLife(ctx, this.time, false);
+    if (this.place !== "hub") drawRoomLife(ctx, this.time, false);
     for(const g of this.bombs) bombArt(ctx,g);
     drawBeachLife(ctx, {
       time: this.time,
@@ -2906,6 +2949,7 @@ export class Game {
       touch: !!this.input.touch,
     });
 
+    if(this.chase)drawAnchors(ctx,ANCHORS,this.time);
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
@@ -2921,13 +2965,8 @@ export class Game {
     for (const blast of this.blasts) this.drawBlast(ctx, blast);
     for (const f of actors) {
       ctx.save();
-      if(f.pulled){
-        const k=Math.min(1,Math.max(0,(f.pulled.start+.4-this.time)/.22));
-        ctx.translate(k*f.pulled.x,k*f.pulled.y);
-        if(!k)f.pulled=null;
-      }
       f.emote = this.place === "hub" && f.danceUntil > this.time;
-      if (f.level >= 10) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
+      if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster) seaBeast(ctx,f,this.time,this.chase && this.remaining<=10,this.calm);
       else {
         f.unarmed=this.chase || ["versus","triumph"].includes(this.phaseName) || f.wall>0 || f.gold;
@@ -2972,7 +3011,11 @@ export class Game {
       }, this.time);
     }
 
-    for (const b of this.bullets) drawBullet(ctx, b);
+    for (const b of this.bullets) {
+      if(b.weapon==="blade"||b.weapon==="arc")drawEnergy(ctx,b);
+      else drawBullet(ctx,b);
+    }
+    if(this.jumps?.length)this.jumps=drawJumps(ctx,this.jumps,this.time);
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
     ctx.restore();

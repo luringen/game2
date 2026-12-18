@@ -9,6 +9,7 @@ export function installTouch(input, game, openChat) {
   panel.hidden = true;
   panel.innerHTML = `
 
+    <button data-ui="full" aria-label="Helskärm">⛶</button>
     <div class="toolbar">
       <button data-ui="board">Tavla</button><button data-ui="chat">Chatt</button>
       <button data-ui="music" aria-label="Musik">${svg("music")}</button>
@@ -31,7 +32,7 @@ export function installTouch(input, game, openChat) {
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
   const buttons = [...panel.querySelectorAll(".action")];
-  let shieldId;
+  let shieldId,lastAim=-Infinity;
   const owners = new Map();
   const taps = new Set();
   const label = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -54,6 +55,7 @@ export function installTouch(input, game, openChat) {
 
   function reset() {
     for (const id of owners.keys()) release(id);
+    lastAim=-Infinity;
     taps.clear();
     pad.shield=false;shieldId=undefined;
     board = false;
@@ -76,7 +78,7 @@ export function installTouch(input, game, openChat) {
       pad.y = live ? y/distance : 0;
     } else {
       if (live) pad.angle = Math.atan2(y,x);
-      pad.firing = distance > rect.width*.25;
+      pad.firing = live;
       label(stick.firstElementChild,pad.firing ? "SKJUT" : "SIKTA");
     }
   }
@@ -97,6 +99,11 @@ export function installTouch(input, game, openChat) {
       stick.setPointerCapture(e.pointerId);
       owners.set(e.pointerId,stick);
       steer(e);
+      if(stick.classList.contains("aim")){
+        if(e.timeStamp-lastAim<290){
+          taps.add("Space");lastAim=-Infinity;
+        }else lastAim=e.timeStamp;
+      }
     }
   });
   panel.addEventListener("pointermove",steer);
@@ -109,6 +116,15 @@ export function installTouch(input, game, openChat) {
     if (!button) return;
     if (button.dataset.slot) taps.add(button.dataset.slot);
     switch (button.dataset.ui) {
+      case "full": {
+        const root=document.documentElement;
+        const exit=document.fullscreenElement||document.webkitFullscreenElement;
+        const fn=exit?(document.exitFullscreen||document.webkitExitFullscreen):(root.requestFullscreen||root.webkitRequestFullscreen);
+        const unavailable=()=>{label(button,"Helskärm stöds ej");setTimeout(()=>label(button,"⛶"),2000)};
+        if(fn)Promise.resolve(fn.call(exit?document:root)).catch(unavailable);
+        else unavailable();
+        break;
+      }
       case "chat": openChat(); break;
       case "board": board = !board; break;
       case "music": sound.hidden = !sound.hidden; slider.value = sfx.musicVolume; break;
@@ -148,11 +164,11 @@ export function installTouch(input, game, openChat) {
     label(mute,sfx.musicMuted ? "Slå på" : "Tysta");
     score.hidden=hud.chase;
     label(score,board ? "Stäng" : "Tavla");
-    use.hidden=!hud.prompt||hud.chase;
-    if(!use.hidden)label(use,hud.prompt.replace("Tryck E för att ","").toUpperCase());
+    use.hidden=hud.chase?!f.monster:!hud.prompt;
+    if(!use.hidden)label(use,hud.chase?"ÄT":hud.prompt.replace("Tryck E för att ","").toUpperCase());
     const list=hud.chase&&f.monster?[]:abilities(hud);
     const aim=find(".aim span");
-    label(aim,f.monster?"BIT":pad.firing&&!hud.chase&&!f.wall?"SKJUT":"SIKTA");
+    label(aim,pad.firing&&!hud.chase&&!f.wall?"SKJUT":"SIKTA");
     for(const b of buttons){
       const a=list.find(v=>v.id===b.dataset.id);
       if(b.hidden!==!a)b.hidden=!a;
@@ -164,7 +180,7 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:"Dash",blade:"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat"})[a.id]);
+      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;

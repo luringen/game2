@@ -1903,7 +1903,7 @@ function drawLauncher(ctx, x, y, look, flash) {
 
 function heldKind(f) {
   const kind = f.slots?.[f.slot]?.kind;
-  if (beachColors[kind]) return kind;
+  if (kind==="arc"||beachColors[kind]) return kind;
   if (kind === "sniper" || kind === "grenade" || kind === "fire" || kind === "board" || kind === "laser" || kind === "ak") return kind;
   return "pistol";
 }
@@ -2118,12 +2118,18 @@ export function drawCharacter(ctx, f, time) {
     if ((f.knifeT || 0) > 0) {
       const swing = 1 - f.knifeT / 0.34;
       drawSlash(ctx, 34, 6, swing);
-      drawKnife(ctx, 16, 12, swing);
+      if(f.level>=10){
+        ctx.save();ctx.translate(16,12);ctx.rotate(-1.55+2.9*swing);
+        ctx.shadowBlur=14;ctx.shadowColor="#bd39ff";ctx.strokeStyle="#f1bcff";ctx.lineWidth=3;
+        ctx.fillStyle="#200539";ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(58,-9);
+        ctx.lineTo(87,0);ctx.lineTo(58,9);ctx.lineTo(0,6);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle="#c15cff";ctx.fillRect(3,-2,67,4);ctx.fillRect(0,-15,6,30);ctx.restore();
+      }else drawKnife(ctx, 16, 12, swing);
     } else {
       const kind = heldKind(f);
       const kick = f.recoil || 0;
-      if(kind==="ak" || kind==="sniper"){
-        const heavy=kind==="sniper", length=heavy?45:30, beam=heavy?"#cf90ff":"#5efff1";
+      if(kind==="arc" || kind==="ak" || kind==="sniper"){
+        const heavy=kind==="sniper", length=heavy?45:kind==="arc"?39:30, beam=kind==="arc"?"#54ddff":heavy?"#cf90ff":"#5efff1";
         ctx.save();ctx.translate(14-kick,11);
         ctx.fillStyle=INK;roundBox(ctx,0,-6,length,12,4);ctx.fill();
         ctx.fillStyle="#657594";ctx.fillRect(4,-5,length-8,3);
@@ -2742,7 +2748,7 @@ export function drawBeachLife(ctx, scene) {
   ctx.save();
   const alarmFlash = alarm && !calm ? 0.34 + 0.3 * (0.5 + 0.5 * Math.sin(time * 15)) : 0.18;
   ctx.fillStyle = alarm ? `rgba(170, 8, 16, ${alarmFlash})` : "rgba(43, 38, 91, 0.10)";
-  if(scene.danger)ctx.fillStyle="#200e32" + (calm?"28":"44");
+  if(scene.danger)ctx.fillStyle="#040b38a8";
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
   ctx.globalCompositeOperation = "lighter";
   LAMPS.forEach((lamp, i) => {

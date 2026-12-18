@@ -521,3 +521,8 @@ dialog::backdrop{background:#02101de0}
 
 @media(max-height:650px) and (min-width:701px){#lobby:not(.choosing){padding-block:10px}.card{padding-block:16px}h1{font-size:48px}}
 @media(max-width:425px){#touch .special{right:calc(var(--edge) + var(--gap)*3.95)}}
+
+#touch [data-ui="full"] {
+  position:absolute; left:max(6px,env(safe-area-inset-left)); top:max(51px,env(safe-area-inset-top));
+  min-width:40px; min-height:40px; font-size:21px;
+}

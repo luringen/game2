@@ -1,12 +1,12 @@
 import { glow, wash } from "./scenery.js";
 
 export const POWER_WAIT = 7;
-export const unlocks = {3:"shell", 8:"ak", 9:"sniper"};
+export const unlocks = {3:"shell", 8:"ak", 9:"arc"};
 export const rewards = [
   "", "Pistol", "Snabbare pistol", "Snäckhagel", "+15 rustning",
   "Snabbare dash", "Snabbare omladdning", "+8 HP per kristall", "Pulse Laser",
-  "Void Sniper", "Eldringen", "+20 % fart", "+8 rustning per frag",
-  "Hook var 5:e sekund", "Snabbare Pulse", "Trippelglöd",
+  "Arc Cannon", "Phantom Blade", "+20 % fart", "+8 rustning per frag",
+  "Hook var 5:e sekund", "Snabbare Pulse", "Trippelglöd med krona",
 ];
 
 const ink = "#211c3e";
@@ -63,25 +63,11 @@ export function drawCrystal(c,item,t,level) {
 
 // Keep the radius and angular speed aligned with the server's tick_orbits.
 export function drawOrbits(c,f,time,calm) {
-  const count = f.level === 15 ? 3 : 2;
+  const count = f.level === 15 ? 3 : f.level>=6 ? 2 : 1;
   const radius = 122 - 70*Math.cos(time*2.4);
   c.save();
   c.translate(f.x,f.y);
   if (!calm) glow(c,0,0,54,count===3 ? "#ffbc3988" : "#ff632d5c");
-  // A scalloped sunburst behind the costume leaves the face and weapon visible.
-  c.save();
-  c.rotate(calm ? 0 : -time*.7);
-  for (let i=0;i<12;i++) {
-    c.rotate(tau/12);
-    facet(c,count===3 ? "#ffdf63ed" : "#ff782ac9",[[19,-6],[35,0],[19,6]]);
-    facet(c,"#fff4a8",[[21,-3],[31,0],[21,3]]);
-  }
-  c.restore();
-  c.beginPath();
-  c.arc(0,0,radius,0,tau);
-  c.strokeStyle="#ffcc514f";
-  c.lineWidth=1.5;
-  c.stroke();
   c.rotate(time*3.2);
   for(let i=0;i<count;i++) {
     c.rotate(tau/count);
@@ -120,7 +106,7 @@ export function levelBar(c,x,y,level) {
   c.fillStyle=level>=10 ? "#ffd054" : "#69ffeb";
   c.fillText("LV "+level+" / 15",11,17);
   c.fillStyle="#fff5ce";
-  c.fillText(level===15 ? "MAX · Trippelglöd" : "Nästa · "+rewards[level+1],87,17,154);
+  c.fillText(level===15 ? "MAX · Trippelglöd med krona" : "Nästa · "+rewards[level+1],87,17,154);
   for(let i=1;i<=15;i++) {
     c.fillStyle=i>level ? "#464462" : i>=10 ? "#ffbe39" : "#47e4cd";
     c.fillRect(11+(i-1)*15.3,25,13,6);

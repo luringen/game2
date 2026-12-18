@@ -95,17 +95,14 @@ export function training(g,dt){
  g.range.forEach((b,i)=>{
    if(t<b.until)return;
    if(!b.hp)b.hp=100;
-   if(t<b.root)return;
+   if(b.pull){
+     const p=b.pull,u=Math.max(0,Math.min(1,(t-p.start-.14)/.56)),k=u*u*(3-2*u);
+     b.x=p.x+(p.tx-p.x)*k;b.y=p.y+(p.ty-p.y)*k;
+     return;
+   }
    b.x=2080+(i===1?184:340)*Math.cos(t*(.8+i*.2)+i*2);b.y=428+i*134+26*Math.sin(t*2+i);
  });
  if(f.x<1550)return;
- if(f.level>=10&&t>=(g.nextOrbit||0)){
-   const r=122-70*Math.cos(t*2.4),n=f.level===15?3:2;
-   for(let j=0;j<n;j++){
-     const a=t*3.2+j*2*Math.PI/n;
-     if(practiceHit(g,f.x+r*Math.cos(a),f.y+r*Math.sin(a),29,5))g.nextOrbit=t+.8;
-   }
- }
  const i=Math.round((f.x-1640)/70);
  if(i>=0&&i<14&&Math.hypot(f.x-1640-i*70,f.y-211)<32&&t>=g.station[i]&&f.level<15){
    g.station[i]=t+4;g.levelUp(++f.level);kit(g,true);
@@ -123,7 +120,7 @@ export function training(g,dt){
 }
 function kit(g,equip){
  const f=g.player;
- f.slots=["pistol","shell","ak","sniper"].filter((_,i)=>f.level>=[1,3,8,9][i]).map(kind=>({kind}));
+ f.slots=["pistol","shell","ak","arc"].filter((_,i)=>f.level>=[1,3,8,9][i]).map(kind=>({kind}));
  f.slot=equip&&[3,8,9].includes(f.level)?f.slots.length-1:Math.min(f.slot,f.slots.length-1);
 }
 export function practiceHit(g,x,y,r,damage){
@@ -132,7 +129,7 @@ export function practiceHit(g,x,y,r,damage){
  b.hp=Math.max(0,b.hp-damage);g.spark(x,y,gold,9);
  if(!b.hp){
    if(g.player.level>=12)g.player.shield=Math.min(50,g.player.shield+8);
-   b.until=g.time+1;
+   b.pull=null;b.until=g.time+1;
    g.burst(b);
    g.practiceCombo=g.time<g.practiceComboUntil?g.practiceCombo+1:1;
    g.practiceComboUntil=g.time+3;
@@ -159,7 +156,10 @@ export function practiceSpecial(g,ray=false){
      if(ray){if(practiceHit(g,m.tx,m.ty,27,500))break}
      else{
        const b=g.range.find(b=>b.hp&&Math.hypot(b.x-m.tx,b.y-m.ty)<65);
-       if(b){b.x=x+38*Math.cos(a);b.y=y+38*Math.sin(a);b.root=g.time+1.15;break}
+       if(b){
+         b.pull={x:b.x,y:b.y,tx:x+44*Math.cos(a),ty:y+44*Math.sin(a),start:g.time};
+         b.root=g.time+1.15;break;
+       }
      }
    }
  }
@@ -167,8 +167,6 @@ export function practiceSpecial(g,ray=false){
 }
 export function specialFx(g,m){
  const {key,x,y}=m;
- const grabbed=g.fighters.find(f=>f.id===m.target);
- if(grabbed)grabbed.pulled={x:grabbed.x-m.tx,y:grabbed.y-m.ty,start:g.time};
  sfx.pulse(({ray:1090,hand:270,heal:660,boots:380,blast:70,pierce:920,golden:1400})[key],.42,.23);
  if(key==="blast")g.explode({x,y,r:270,cosmetic:true});
  if(key==="heal")sfx.heal();
@@ -201,13 +199,13 @@ export function effects(g,c){
      }
    }else{c.strokeStyle="#bf7aff";c.lineWidth=3;c.beginPath();c.arc(f.x,f.y,35,g.time*5,g.time*5+5);c.stroke()}
  }
- g.effects=(g.effects||[]).filter(m=>g.time-m.start<.42);
+ g.effects=(g.effects||[]).filter(m=>g.time-m.start<(m.key==='hand'?.7:.42));
  for(const m of g.effects){
-   const t=(g.time-m.start)/.42;
+   const t=(g.time-m.start)/(m.key==='hand'?.7:.42);
    c.save();c.translate(m.x,m.y);c.rotate(m.a);c.globalAlpha=1-t;
    if(m.key==="ray"){box(c,0,-8,m.d,16,"#ff9400");box(c,0,-3,m.d,6,"white")}
    if(m.key==="hand"){
-     const d=Math.sin(t*Math.PI)*(m.d||600);
+     const u=Math.max(0,(t-.2)/.8),d=(t<.2?t*5:1-u*u*(3-2*u))*(m.d||600);
      box(c,0,-8,d,16,"#bc7540");dot(c,d,0,24,"#231a23");dot(c,d,0,20,gold);
      for(let i=-2;i<=2;i++){const len=46-i*i*3;box(c,d,i*10-6,len,12,ink);box(c,d+1,i*10-4,len-3,8,gold)}
    }

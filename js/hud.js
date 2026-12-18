@@ -19,6 +19,7 @@ export const icons={
   pistol:"M2 6h19v5H10l-2 8H3l2-8H2ZM14 11v4h-4",
   shell:"M2 12l5-3h15v3H10l-6 5H2ZM12 14h7",
   ak:"M2 8h14l2 2h4v3h-6l-2 5h-3l1-5H8l-3 4H3l2-5H2ZM9 6h5",
+  arc:"M14 2 4 14h7l-1 8 10-13h-7Z",
   sniper:"M1 9h12v3H7l-2 4H2ZM13 10h10m-3-2v4M7 6h6m-3 0v3",
   music:"M4 10h4l5-5v14l-5-5H4ZM16 9q3 3 0 6M19 6q6 6 0 12",
   dance:"M9 17V5l11-2v12m-11 2a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3",
@@ -64,8 +65,8 @@ export function abilities(h){
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
-  if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,.5,f.knifeT>0);
-  add("hook","RMB","hook",f.grappleCd,f.level>=13?5:7.5,!!f.grapple);
+  if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,f.level>=10?.8:.5,f.knifeT>0);
+  add("hook","RMB","hook",f.grappleCd,h.chase?2.5:f.level>=13?5:7.5,!!f.grapple);
   if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
     add(f.special,"E","KeyE",f.specialCd,h.lounge?5:cooldown[f.special],!!(f.active||f.gold));
   if(h.lounge)add("dance","R","KeyR");
@@ -135,7 +136,7 @@ function header(c,h,w){
     text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:25,tiny?10:14,color,tiny?width-9:width-66);
     text(c,r.monster?"☠":r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
-    if(!i&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
+    if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
   });
   if(h.chase){
     panel(c,mid-84,52,168,34,hot);
@@ -160,12 +161,12 @@ function intro(c,h,w,height){
     text(c,m?.name||"",-176,75,22,hot,180);
     text(c,"VS",0,0,75+(h.calm?0:6*Math.sin(h.time*6)),gold);
     others.forEach((r,i)=>{portrait(c,r,105,-56+i*56,58);text(c,r.name,221,-56+i*56,19,r.isPlayer?mint:"white",164);});
-    text(c,n,0,91,44);
+
   }else{
     panel(c,-192,-63,384,126,mint);
     if(h.phase==="freeze"){
       const r=h.rows[1+Math.floor(h.time*9)%Math.max(1,h.rows.length-1)];
-      text(c,"VEM BLIR MONSTRET?",0,-35,23,hot);text(c,n,0,-133,95,gold);
+      text(c,"VEM BLIR MONSTRET?",0,-35,23,hot);
       portrait(c,r,-124,17,78);text(c,r?.name||"",32,17,31,"white",238);
     }else text(c,h.fight?"FIGHT!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
   }
@@ -189,8 +190,8 @@ export function arenaHud(c,h,w,height){
     if(h.chase&&h.player.monster){
       const y=h.touch&&w<521?132:91;
       panel(c,w/2-110,y,220,26,hot);
-      text(c,h.touch?"Dra skjutspaken nära bytet":"Skjut på nära håll för att äta",w/2,y+13,14);
-      line(c,w/2-95,y+22,190,1-(h.player.biteCd||0)*2,hot);
+      text(c,h.player.root>0?"Äter…":h.touch?"Tryck ÄT nära bytet":"E · Ät på nära håll",w/2,y+13,14);
+      line(c,w/2-95,y+22,190,1-(h.player.root>0?h.player.root/2:(h.player.biteCd||0)*2),hot);
     }else if(!h.touch)bar(c,h,w,height);
     if(!h.touch){
       const y=height-(w<700?140:43);

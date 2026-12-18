@@ -211,7 +211,7 @@ export function seaBeast(c,f,t,enraged=false,calm=false){
   const bite=Math.sin(Math.PI*phase);
   const stride=f.moving?Math.sin(t*13):0;
   const pulse=calm?0:Math.sin(t*(enraged?7:3));
-  const size=f.r/40;
+  const size=f.monster?1:f.r/40;
   c.save();
   c.translate(f.x,f.y);
   c.rotate(f.angle-Math.PI/2);

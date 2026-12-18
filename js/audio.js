@@ -8,9 +8,9 @@ function envGain(ctx, time, duration, peak) {
 
 export class Sfx {
   constructor() {
-    // 0–4 double, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
+    // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
     // Gomu, Gear, ten, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
-    // 18–22 are the five consecutive frag cues.
+    // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
     this.buffers=[];
     this.ctx = null;
     this.master = null;
@@ -40,30 +40,38 @@ export class Sfx {
     if (this.music) this.music.volume = this.musicVolume;
   }
 
-  cue(i,offset=0) {
+  cue(i,offset=0,when=0) {
     if(!this.buffers[i])return;
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
     node.level=c.createGain();
-    node.level.gain.value=i===8 ? 1.0 : 0.4;
+    node.level.gain.value=i===8 ? 1 : i>=18&&i<=22 ? .76 : i===5 ? .23 : .4;
     node.connect(node.level);node.level.connect(c.destination);
-    if(i===10)node.playbackRate.value=(node.buffer.duration-.18)/10;
-    node.start(0,i===10?.18:offset);
+    // Place the spoken ZERO at the end of the ten-second freeze.
+    if(i===10)node.playbackRate.value=(10.60-.18)/10;
+    node.start(when,i===10?.18:i===9?.5:offset);
     if(i===4)node.stop(c.currentTime+.65);
     return node;
   }
 
-  frag(streak,combo){
+  frag(streak){
     this.cue(18+((streak||1)-1)%5);
-    if(combo===2)this.cue(0);
   }
 
   phaseSound(phase){
-    this.sequence?.stop();
+    const when=(this.ctx?.currentTime||0)+.015;
+    this.inBoss=phase==="versus"||phase==="chase";
+    if(!this.inBoss){
+      this.boss?.stop();
+      this.boss=null;
+    }else if(!this.boss)this.boss=this.cue(5,0,when);
+    // Let the final syllable play over the opening chord.
+    if(phase!=="versus"||this.previousPhase!=="freeze")this.sequence?.stop();
+    this.previousPhase=phase;
     this.sequence=null;
     this.pauseBackground(phase!=="hub");
     const i={ready:11,play:15,freeze:10,versus:6,triumph:7}[phase];
-    if(i!=null)this.sequence=this.cue(i);
+    if(i!=null)this.sequence=this.cue(i,0,when);
   }
 
   pauseBackground(active) {
@@ -110,9 +118,12 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(let i=0;i<23;i++)if(i!==5 && i!==3)fetch("sfx/update/"+i+".mp3")
+      for(let i=1;i<=24;i++)if(i!==3)fetch("sfx/update/"+i+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
-        .then(b=>this.buffers[i]=b).catch(()=>console.warn("Missing clip",i));
+        .then(b=>{
+          this.buffers[i]=b;
+          if(i===5 && this.inBoss && !this.boss)this.boss=this.cue(5);
+        }).catch(()=>console.warn("Missing clip",i));
       this.master = ctx.createGain();
       this.master.gain.value = 0.55;
       this.master.connect(ctx.destination);
