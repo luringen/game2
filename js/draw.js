@@ -1,7 +1,8 @@
+import {DM_H,DM_EDGE,DM_PACKS,DM_PLATFORMS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
-import { deckProps,launcherArt,bombArt } from "./pirate.js";
+import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
@@ -197,13 +198,15 @@ import {battlefield,banner,stronghold} from "./forts.js";
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = wideDeck(mode)?FORT_WIDTH:WORLD_W;
-  canvas.height = WORLD_H;
+  const dm=mode==="dm";
+  canvas.height = dm?DM_H:WORLD_H;
   const ctx = canvas.getContext("2d");
 
   const club = mapId === "riviera";
+  if(dm)ctx.translate(0,DM_PAD);
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
-  if (club) clubFloor(ctx);
+  if (club) clubFloor(ctx,dm?DM_PAD:0,dm?DM_EDGE:INNER_X);
   else {
     drawGrass(ctx);
     drawGrassDecor(ctx);
@@ -243,7 +246,9 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   }
   ctx.restore();
 
-  for (const spot of PACK_SPOTS) {
+  ctx.save();
+  if(dm)ctx.translate(0,-DM_PAD);
+  for (const spot of dm?DM_PACKS:PACK_SPOTS) {
     ctx.fillStyle = "#f4e7c8";
     ctx.beginPath();
     ctx.arc(spot.x, spot.y, 20, 0, Math.PI * 2);
@@ -254,9 +259,10 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   }
 
 
+  ctx.restore();
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
-  if(club&&!wideDeck(mode))deckProps(ctx);
+  if(club&&!wideDeck(mode))deckProps(ctx,dm?DM_PAD:0);
   if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
     for (let y = WALL; y < WORLD_H-WALL; y += 104) {
@@ -267,7 +273,21 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   if (club) {
     ctx.save();
-    if(wideDeck(mode))drawPierRail(ctx,WORLD_W,WORLD_H);
+    if(dm){
+      ctx.translate(0,-DM_PAD);
+      for(const b of DM_TIMBER){
+        drawTimber(ctx,b);
+        const x=b.x+b.w/2,y=b.y+b.h/2;
+        ctx.fillStyle="#2a2032";ctx.fillRect(x-10,y-10,20,20);
+        ctx.fillStyle="#ffd172";ctx.fillRect(x-6,y-7,12,14);
+        ctx.fillStyle="#fff6c1";ctx.fillRect(x-3,y-5,6,9);
+        glow(ctx,x,y,112,"#ffa23899");
+      }
+      ctx.translate(DM_EDGE,0);
+      drawPierRail(ctx,WORLD_W-2*DM_EDGE,DM_H);
+      ctx.scale((WORLD_W-2*DM_EDGE)/INNER_W,DM_H/WORLD_H);
+      winter(ctx,false);
+    }
     else {
       ctx.translate(INNER_X,0);
       drawPierRail(ctx,INNER_W,WORLD_H);
@@ -278,8 +298,9 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawWalls(ctx);
     drawPosters(ctx);
   }
-  ctx.fillStyle = wash(ctx, 0, WORLD_H, "#744d9133", "#ffd06d12", "#3b266a42");
-  ctx.fillRect(0,0,WORLD_W,WORLD_H);
+  if(dm)ctx.translate(0,-DM_PAD);
+  ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
+  ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
 }
 
@@ -1111,7 +1132,7 @@ function drawMetalBlock(ctx, c) {
 }
 
 const deckTiles=new Map();
-export function drawRoomLife(ctx, time, alarm) {
+export function drawRoomLife(ctx, time, alarm, dm=false) {
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
   ctx.save();
@@ -1137,7 +1158,7 @@ export function drawRoomLife(ctx, time, alarm) {
   }
   ctx.restore();
 
-  for (const p of PLATEAUS) {
+  for (const p of dm?DM_PLATFORMS:PLATEAUS) {
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
       tile.width=p.w+40;tile.height=p.h+180;
@@ -1147,6 +1168,7 @@ export function drawRoomLife(ctx, time, alarm) {
       deckTiles.set(p,tile);
     }
     ctx.drawImage(deckTiles.get(p),p.x-20,p.y-90);
+    if(!p.id)skull(ctx,p.x+p.w/2,p.y+p.h/2,1.25);
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
   }
@@ -2729,7 +2751,9 @@ export function drawBeachLife(ctx, scene) {
   const alarmFlash = alarm && !calm ? 0.34 + 0.3 * (0.5 + 0.5 * Math.sin(time * 15)) : 0.18;
   ctx.fillStyle = alarm ? `rgba(170, 8, 16, ${alarmFlash})` : "rgba(43, 38, 91, 0.10)";
   if(scene.danger)ctx.fillStyle="#040b38a8";
-  ctx.fillRect(0, 0, wideDeck(scene.mode)?FORT_WIDTH:WORLD_W, WORLD_H);
+  const dm=scene.mode==="dm";
+  ctx.fillRect(0,0,wideDeck(scene.mode)?FORT_WIDTH:WORLD_W,dm?DM_H:WORLD_H);
+  if(dm)ctx.translate(0,DM_PAD);
   ctx.globalCompositeOperation = "lighter";
   if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
     const pulse = alarm && !calm ? 0.55 + Math.sin(time * 6 + i) * 0.45 : 0.85 + Math.sin(time * 1.4 + i) * 0.08;
@@ -2745,7 +2769,7 @@ export function drawBeachLife(ctx, scene) {
   ctx.restore();
   if (!calm) motes(ctx,WORLD_W,WORLD_H,time);
 
-  if(!wideDeck(scene.mode))for(const lagoon of LAGOONS)drawWater(ctx,calm?0:time,lagoon);
+  if(!wideDeck(scene.mode))for(const lagoon of dm?DM_LAGOONS:LAGOONS)drawWater(ctx,calm?0:time,lagoon);
   if(scene.mode==="hill")stronghold(ctx,calm?0:time,scene.tint,calm?0:scene.pulse);
   for(const flag of scene.flags||[])if(flag.state!=="carried")banner(ctx,flag,calm?0:time);
   if (scene.beams?.length) {

@@ -130,7 +130,7 @@ export function hull(c,t){
  skull(c,2370,672,2.4);
  c.restore();
 }
-export function deckProps(c){
+export function deckProps(c,pad=0){
  c.save();
  for(let i=0;i<500;i++){
    let x=270+(i*137.87)%1850,y=62+(i*111.9)%1214;
@@ -143,7 +143,28 @@ export function deckProps(c){
  for(const [x,y] of [[740,672],[1700,672]]){
    for(let i=0;i<24;i++){let a=tau*i/24;dot(c,x+99*Math.cos(a),y+63*Math.sin(a),4,ink);dot(c,x+99*Math.cos(a),y+63*Math.sin(a),2.6,gold)}
  }
- for(const y of [65,1279]){
+ if(pad)for(const x of [154,2286])for(const y of [34,1310]){
+   c.save();c.translate(x,y);
+   if(y>672)c.rotate(Math.PI);
+   // Coiled hawser, iron clasps and a gold-trimmed captain's chest.
+   for(let r=25;r>4;r-=5){
+     c.beginPath();c.arc(-55,0,r,0,tau);
+     c.strokeStyle="#50252a";c.lineWidth=6;c.stroke();
+     c.strokeStyle="#e0a55c";c.lineWidth=3;c.stroke();
+   }
+   for(const [w,h,color] of [[78,52,ink],[72,46,"#6e2923"],[66,40,"#9f4730"]]){
+     c.fillStyle=color;c.beginPath();c.roundRect(-w/2,-h/2,w,h,7);c.fill();
+   }
+   for(const d of [-1,1]){
+     line(c,d*24,-22,d*24,22,gold,6);
+     for(const v of [-16,16])dot(c,d*24,v,2,ink);
+   }
+   line(c,-36,0,36,0,ink,7);line(c,-35,-3,35,-3,gold,3);
+   dot(c,0,0,11,gold);dot(c,0,-2,4,ink);line(c,0,0,0,6,ink,3);
+   glow(c,0,-5,90,"#ffc54e58");
+   c.restore();
+ }
+ for(const y of [65-pad,1279+pad]){
   for(const x of [430,850,1590,2010]){
     c.save();c.translate(x,y);if(y>670)c.rotate(Math.PI);
     for(let i=-1;i<=1;i+=2)line(c,15*i,-4,15*i,24,"#482634",12);
@@ -161,6 +182,50 @@ export function deckProps(c){
  }
  c.restore();
 }
+// Gold cross-bracing and a skull mark distinguish breakable cargo from hook rails.
+export function drawCargo(c,b,hp){
+ c.save();
+ c.translate(b.x+b.w/2,b.y+b.h/2);
+ c.lineJoin="round";
+ const r=b.w/2;
+ if(!hp){
+   dot(c,0,0,r,"#24142650");
+   for(let i=0;i<8;i++){
+     c.rotate(2.4);
+     line(c,7+i,6,16+i,9,i%2?"#511f23":"#d28543",3);
+   }
+   c.restore();return;
+ }
+ const timber=wash(c,-r,r,"#ffcf74","#bf672e","#632a27");
+ c.fillStyle="#110e2277";c.fillRect(4-r,7-r,b.w,b.h);
+ if(b.cargo>=4&&b.cargo<8){
+   dot(c,0,0,r,ink);dot(c,0,0,r-3,timber);
+   dot(c,0,0,r-6,"#45232b");dot(c,0,0,r-9,"#bc6937");
+   for(let j=0;j<8;j++){
+     c.rotate(tau/8);dot(c,0,r-5,1.8,gold);
+   }
+   dot(c,0,0,14,"#7c2933");skull(c,0,0,.62);
+ }else{
+   c.fillStyle=timber;c.fillRect(-r,-r,b.w,b.h);
+   c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(-r,-r,b.w,b.h);
+   for(let i=-1;i<=1;i++)line(c,i*13,-r,i*13,r,"#692c25",2);
+   for(const d of [-1,1]){
+     for(const [w,col] of [[11,"#602a29"],[7,"#ffbb58"]])line(c,3-r,d*(3-r),r-3,d*(r-3),col,w);
+     for(const e of [-1,1])dot(c,d*(r-5),e*(r-5),3,ink);
+   }
+   dot(c,0,0,13,ink);skull(c,0,0,.56);
+ }
+ if(hp<90){
+   for(const d of hp<45?[-1,1]:[1]) {
+     line(c,19*d,-19,8*d,-6,ink,4);line(c,8*d,-6,13*d,4,ink,4);
+     line(c,13*d,4,-3*d,21,ink,4);
+   }
+   line(c,-21,r+5,21,r+5,ink,6);
+   line(c,-21,r+5,-21+42*hp/90,r+5,hp<45?"#ff6953":gold,3);
+ }
+ c.restore();
+}
+
 export function barrier(c,f,t,calm){
  c.save();c.translate(f.x,f.y);c.rotate(f.angle);c.translate(34,0);
  c.globalAlpha=calm?1:f.wall<1?.65+.34*Math.sin(32*t):.9+.08*Math.sin(7*t);

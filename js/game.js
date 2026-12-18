@@ -1,3 +1,5 @@
+import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
+import {drawCargo} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
@@ -315,8 +317,9 @@ export class Game {
   }
 
   view() {
+    // Keep the original desktop/mobile zoom even on very wide displays.
     const spanW = this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
-    const spanH = this.place === "hub" ? HUB_H : WORLD_H;
+    const spanH = this.bounds.h;
     const originX = this.place === "hub" || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
       const scale = Math.min(this.cssW / spanW, this.cssH / spanH);
@@ -1134,6 +1137,11 @@ export class Game {
     for (const box of this.blocks) {
       if (b.weapon === "sniper" || b.pierce) break;
       if (!circleHitsBox(b.x, b.y, b.r, box)) continue;
+      if(box.cargo!=null && b.shot!=null && !b.cosmetic && b.owner===this.player?.id){
+        this.net?.send({t:"hit",cargo:box.cargo,shot:b.shot,w:b.weapon,x:b.x,y:b.y});
+        this.spark(b.x,b.y,"#ffb465",6);
+        return true;
+      }
       if (b.weapon === "ball" && (b.bounces || 0) < 2) {
         const count = (b.bounces || 0)+1;
         if (this.bounceFire(b,box)) {
@@ -1497,9 +1505,10 @@ export class Game {
   }
 
   spawnAwayFromCrowd() {
-    let best = SPAWNS[0];
+    const spots=this.mode==="dm"?DM_SPAWNS:SPAWNS;
+    let best = spots[0];
     let bestScore = -1;
-    for (const spot of SPAWNS) {
+    for (const spot of spots) {
       let minDist = Infinity;
       for (const f of this.fighters) {
         if (f.respawn > 0) continue;
@@ -1522,7 +1531,7 @@ export class Game {
       for (const box of this.blocks) {
         if (circleHitsBox(x, y, 22, box)) blocked = true;
       }
-      if ((!wideDeck(this.mode)&&inLagoon(x, y, 22)) || inPalm(x, y, 22)) blocked = true;
+      if ((!wideDeck(this.mode)&&inLagoon(x, y-(this.mode==="dm"?DM_PAD:0), 22)) || inPalm(x, y, 22)) blocked = true;
       if (!blocked) return { x, y };
     }
     return { x: 400, y: 400 };
@@ -1552,7 +1561,7 @@ export class Game {
       ent.y = clamp(ent.y, b.minY + ent.r, b.maxY - ent.r);
       for (const box of this.blocks) pushOut(ent, box);
       if (this.place !== "hub") {
-        if(!wideDeck(this.mode))for (const lagoon of LAGOONS) {
+        if(!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
           const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
           if (dx * dx + dy * dy < 1) pushOutEllipse(ent, lagoon);
@@ -1571,15 +1580,18 @@ export class Game {
     this.place = place;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
+    this.cargo=null;
     for(const pack of this.packs){
-      const x=PACK_SPOTS[pack.i].x;
+      if(place==="arena"&&nextMode==="dm"){Object.assign(pack,DM_PACKS[pack.i]);continue}
+      const {x,y}=PACK_SPOTS[pack.i];
+      pack.y=y;
       pack.x=x+(place==="arena"&&wideDeck(nextMode)&&x>WORLD_W/2?this.bounds.w-WORLD_W:0);
     }
     if (place === "hub") {
       this.blocks = hubBlocks();
       this.room = this.hubArt??=buildHubCanvas();
     } else {
-      this.blocks = shotBlocks(nextMode);
+      this.blocks = this.baseBlocks = shotBlocks(nextMode);
       const key=nextMode+":"+mapId;
       if(this.arenaKey!==key){
         this.arenaArt?.close?.();
@@ -2308,6 +2320,7 @@ export class Game {
     this.scatterCoins();
     this.items = PLATEAUS.map(p => ({id:p.id, ...itemPoint(p), kind:"power", wait:0}));
     this.items.push({id:"center", x:WORLD_W/2, y:WORLD_H/2, kind:"power", wait:0});
+    if(this.place==="arena"&&this.mode==="dm")for(const item of this.items)item.y+=DM_PAD;
   }
 
   matchLeft() {
@@ -2415,8 +2428,8 @@ export class Game {
       for(const axis of ["x","y"]){
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
-        if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<WALL+8||g.y>WORLD_H-WALL-8||
-           (!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+        if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<WALL+8||g.y>this.bounds.maxY-8||
+           (!wideDeck(this.mode)&&inLagoon(g.x,g.y-(this.mode==="dm"?DM_PAD:0),8))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -2932,6 +2945,19 @@ export class Game {
     const mode = msg.mode || "dm";
     this.setScene(place, mode, msg.map);
     this.mode = mode;
+    if(place==="arena" && mode==="dm" && msg.cargo?.length){
+      if(!this.cargo || msg.cargo.some((hp,i)=>hp!==this.cargo[i])){
+        if(this.cargo)msg.cargo.forEach((hp,i)=>{
+          const b=CARGO[i];
+          if(b && this.cargo[i] && !hp){
+            this.spark(b.x+b.w/2,b.y+b.h/2,"#f7b658",20);
+            this.spark(b.x+b.w/2,b.y+b.h/2,"#8f5036",14);
+          }
+        });
+        this.cargo=msg.cargo;
+        this.blocks=this.baseBlocks.filter(b=>b.cargo==null||this.cargo[b.cargo]>0);
+      }
+    }
     this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
     this.result = msg.result || null;
     this.waiting = msg.waiting || 0;
@@ -3069,7 +3095,8 @@ export class Game {
     if(!this.calm && this.shake)ctx.translate(Math.sin(this.time*93)*this.shake,Math.cos(this.time*111)*this.shake);
     ctx.scale(view.scale, view.scale);
     ctx.translate(-view.camX, -view.camY);
-    const inset = this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
+    const dm=this.place==="arena"&&this.mode==="dm";
+    const inset = dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     const width = this.room.width - inset*2;
     const height = this.room.height;
     const halfW = this.cssW / (2*view.scale);
@@ -3078,7 +3105,12 @@ export class Game {
     ctx.save();
     if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time);
-      if(inset) hull(ctx,this.calm?0:this.time);
+      if(inset){
+        ctx.save();
+        if(dm){ctx.translate(DM_EDGE,0);ctx.scale(width/(INNER_R-INNER_X),height/WORLD_H);ctx.translate(-INNER_X,0)}
+        hull(ctx,this.calm?0:this.time);
+        ctx.restore();
+      }
       if (this.place === "hub" && view.camX+halfW<2700) {
         ctx.lineJoin = "round";
         for (const [size, color] of [[30,"#19889444"],[18,"#062b45aa"],[8,"#071d36aa"]]) {
@@ -3092,7 +3124,13 @@ export class Game {
       ctx.clip();
     }
     ctx.drawImage(this.room, 0, 0);
-    if (this.place !== "hub"&&!wideDeck(this.mode)) drawRoomLife(ctx, this.time, false);
+    if(this.place!=="hub"&&!wideDeck(this.mode)){
+      ctx.save();
+      if(dm)ctx.translate(0,DM_PAD);
+      drawRoomLife(ctx,this.time,false,dm);
+      ctx.restore();
+      if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
+    }
 
     drawBeachLife(ctx, {
       time: this.time,

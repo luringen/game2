@@ -118,10 +118,10 @@ LAGOONS = (
 )
 PALMS = ()  # Pool flags are decorative.
 
-def plateau_boxes():
+def plateau_boxes(plats=PLATS):
     boxes = []
     lip, gap = 28, 110
-    for _iid, _kind, x, y, w, h, ramp in PLATS:
+    for _iid, _kind, x, y, w, h, ramp in plats:
         gx = x + (w - gap) / 2
 
         def add(ax, ay, aw, ah):
@@ -153,7 +153,7 @@ FORT_WIDTH = 2800
 FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPOTS)
 
 def pack_spots(room):
-    return FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
+    return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
 def arena_width(room):
     return FORT_WIDTH if room["mode"] in WIDE else WORLD_W
@@ -191,6 +191,34 @@ COVER = {
 }
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes())
 
+# Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
+DM_H, DM_EDGE, DM_PAD = 1478, 20, 67
+DM_SPAWNS = ((186, 326), (2254, 1152), (2254, 326), (186, 1152), (1220, 170), (1220, 1308), (270, 739), (2170, 739))
+DM_PACKS = ((130,150),(2310,1328),(2310,150),(130,1328))
+DM_WINGS = (("west","deck",148,592,244,160,"both"),("east","deck",2048,592,244,160,"both"))
+
+def dm_corners(*boxes):
+    return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,DM_H-y-h))
+
+DM_TIMBER = dm_corners((316, 253, 36, 128), (172, 423, 130, 32), (495, 503, 92, 32), (818, 171, 104, 30), (858, 592, 36, 84))
+CARGO = dm_corners((507, 307, 58, 58), (787, 458, 54, 54), (1144, 639, 54, 54))
+CARGO_HP = 90
+DM_FIXED = ((0,0,WORLD_W,WALL),(0,DM_H-WALL,WORLD_W,WALL),
+            (0,0,DM_EDGE,DM_H),(WORLD_W-DM_EDGE,0,DM_EDGE,DM_H),
+            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in (*CRATES,*plateau_boxes(PLATS+DM_WINGS))))
+
+def arena_height(room):
+    return DM_H if room["mode"]=="dm" else WORLD_H
+
+def spawns(room):
+    return DM_SPAWNS if room["mode"]=="dm" else SPAWNS
+
+def horizontal_limits(mode):
+    if mode=="dm":
+        return DM_EDGE,WORLD_W-DM_EDGE
+    return (WALL,FORT_WIDTH-WALL) if mode in WIDE else (INNER_X,INNER_R)
+
+
 
 def circle_hits(x, y, r, box):
     bx, by, bw, bh = box
@@ -203,7 +231,34 @@ def circle_hits(x, y, r, box):
 
 FIELDS = {mode: (*wall_boxes(FORT_WIDTH), *pieces) for mode,pieces in COVER.items()}
 
-def point_blocked(x, y, r=16, mode="dm"):
+FIELDS["dm"]=DM_FIXED+CARGO
+
+def blockers(room):
+    return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
+
+def room_blocked(room,x,y,r):
+    return any(circle_hits(x,y,r,b) for b in blockers(room))
+
+def refresh_deck(room):
+    room["deck"]=DM_FIXED+tuple(b for i,b in enumerate(CARGO) if room["cargo"][i])
+
+def break_cover(room,i,damage,now):
+    if not room["cargo"][i]:
+        return
+    room["cargo"][i]=max(0,room["cargo"][i]-damage)
+    if not room["cargo"][i]:
+        room["repairs"][i]=now+15
+        refresh_deck(room)
+
+def repair_deck(room,now):
+    for i,at in list(room["repairs"].items()):
+        if now<at or any(p["alive"] and circle_hits(*position(p),30,CARGO[i]) for p in room["players"].values()):
+            continue
+        del room["repairs"][i]
+        room["cargo"][i]=CARGO_HP
+        refresh_deck(room)
+
+def point_blocked(x, y, r=16, mode="monster"):
     return any(circle_hits(x, y, r, box) for box in FIELDS.get(mode,BLOCKERS))
 
 
@@ -217,10 +272,11 @@ def make_items(room):
     items = []
     for i in range(len(PLATS)):
         x, y = plat_point(i)
+        if room["mode"]=="dm":y+=DM_PAD
         if room.get("mode") in WIDE:
             x = 660 if x < 1220 else 2140
         items.append(dict(id=f"i{i}", kind="power", x=x, y=y, until=0.0, holder=""))
-    items.append(dict(id="center", kind="power", x=arena_width(room)/2, y=WORLD_H/2, until=0.0, holder=""))
+    items.append(dict(id="center", kind="power", x=arena_width(room)/2, y=arena_height(room)/2, until=0.0, holder=""))
     return items
 
 
@@ -234,7 +290,8 @@ def set_level(player, level):
     player["armed"] = level_weapon(level)
 
 
-def in_lagoon(x, y, r=0):
+def in_lagoon(x, y, r=0,mode="monster"):
+    if mode=="dm":y-=DM_PAD
     for lx, ly, rx, ry in LAGOONS:
         dx = (x - lx) / (rx+r*.65)
         dy = (y - ly) / (ry+r*.65)
@@ -469,10 +526,10 @@ def new_id(room):
 
 
 def pick_spawn(room):
-    best = SPAWNS[0]
+    best = spawns(room)[0]
     best_score = -1.0
     living = [p for p in room["players"].values() if p["alive"]]
-    for spot in SPAWNS:
+    for spot in spawns(room):
         if living:
             score = min(math.hypot(p["x"] - spot[0], p["y"] - spot[1]) for p in living)
         else:
@@ -652,6 +709,7 @@ def match_blob(room):
         "flags": public_flags(room, now) if room.get("mode") == "ctf" else [],
         "result": room.get("result"),
         "waiting": len(room["pending"]),
+        "cargo":room.get("cargo") if room["mode"]=="dm" else None,
         "ctf": room.get("ctf_score") or {"blue": 0, "red": 0},
     }
 
@@ -963,10 +1021,10 @@ async def on_state(room, player, msg):
         player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
         player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
     else:
-        left, right = (INNER_X, INNER_R) if room.get("mode") not in WIDE else (WALL, FORT_WIDTH - WALL)
+        left, right = horizontal_limits(room["mode"])
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
-        player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, WORLD_H - WALL - radius)
+        player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, arena_height(room) - WALL - radius)
     player["a"] = num(msg.get("a"), player["a"])
     rope=msg.get("rope")
     player["rope"]=[clamp(num(v,0),0,HUB_W) for v in rope] if isinstance(rope,list) and len(rope)==2 else None
@@ -1155,7 +1213,7 @@ async def on_shoot(room, player, msg):
         "pierce":player.get("special")=="pierce" and player.get("active",0)>now,
         "id": player["id"],
         "x": round(clamp(num(msg.get("x"), player["x"]), 0, arena_width(room))),
-        "y": round(clamp(num(msg.get("y"), player["y"]), 0, WORLD_H)),
+        "y": round(clamp(num(msg.get("y"), player["y"]), 0, arena_height(room))),
         "a": round(num(msg.get("a"), player["a"]), 3),
         "w": weapon,
     }, skip=player["id"])
@@ -1175,6 +1233,17 @@ async def on_hit(room, player, msg):
         origin=consume_projectile(player,msg,weapon,now)
         if origin is None:
             return
+    if "cargo" in msg and room["mode"]=="dm" and room["phase"]=="play" and weapon in PROJECTILES:
+        i=msg["cargo"]
+        if type(i) is not int or not 0<=i<len(CARGO) or not room["cargo"][i]:
+            return
+        hit=(num(msg.get("x"),-100),num(msg.get("y"),-100))
+        reach=BEACH_GUNS[weapon][2] if weapon in BEACH_GUNS else 1350
+        if (circle_hits(*hit,22,CARGO[i]) and math.dist(origin,hit)<=reach
+                and clear_shot(room,origin,hit,ignore=CARGO[i])):
+            damage=BEACH_GUNS[weapon][0] if weapon in BEACH_GUNS else AK_DAMAGE if weapon=="ak" else GUN_DAMAGE
+            break_cover(room,i,damage,now)
+        return
     target = room["players"].get(target_id)
     if not target or target is player or not target["alive"]:
         return
@@ -1249,7 +1318,7 @@ async def on_boom(room, player, msg):
     if room.get("phase") == "podium" or not player["alive"]:
         return
     x = clamp(num(msg.get("x"), player["x"]), 0, arena_width(room))
-    y = clamp(num(msg.get("y"), player["y"]), 0, WORLD_H)
+    y = clamp(num(msg.get("y"), player["y"]), 0, arena_height(room))
     if math.hypot(x - player["x"], y - player["y"]) > 520:
         return
     radius = GRENADE_RADIUS
@@ -1326,7 +1395,7 @@ def reset_match(room, now):
     room["items"] = make_items(room)
     room["coins"] = place_coins()
     for i, player in enumerate(room["players"].values()):
-        spot = SPAWNS[i % len(SPAWNS)]
+        spot = spawns(room)[i % len(spawns(room))]
         player["x"], player["y"] = spot
         player["hp"] = 100
         player["alive"] = True
@@ -1422,10 +1491,10 @@ BOT_WEAPONS = {
 
 
 def walkable(x, y, mode="dm"):
-    lo,hi=(WALL,FORT_WIDTH-WALL) if mode in WIDE else (INNER_X,INNER_R)
-    if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= WORLD_H-WALL-RADIUS):
+    lo,hi=horizontal_limits(mode)
+    if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= (DM_H if mode=="dm" else WORLD_H)-WALL-RADIUS):
         return False
-    if mode not in WIDE and any(((x-a)/(rx+13))**2 + ((y-b)/(ry+13))**2 < 1 for a,b,rx,ry in LAGOONS):
+    if mode not in WIDE and in_lagoon(x,y,RADIUS,mode):
         return False
     if any(math.hypot(x-a, y-b) < r+RADIUS for a,b,r in PALMS):
         return False
@@ -1436,20 +1505,22 @@ navigation = Navigation(walkable)
 routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in WIDE}
 
 
-def beast_path(x,y):
+def beast_path(x,y,mode="monster"):
     radius=RADIUS*MONSTER_SIZE
-    return (INNER_X+radius<x<INNER_R-radius and WALL+radius<y<WORLD_H-WALL-radius
-            and not point_blocked(x,y,radius) and not in_lagoon(x,y,radius))
+    lo,hi=horizontal_limits(mode)
+    return (lo+radius<x<hi-radius and WALL+radius<y<(DM_H if mode=="dm" else WORLD_H)-WALL-radius
+            and not point_blocked(x,y,radius,mode) and not in_lagoon(x,y,radius,mode))
+
+beast_routes={m:Navigation(lambda x,y,mode=m:beast_path(x,y,mode)) for m in ("monster","dm")}
 
 
-beast_nav=Navigation(beast_path)
-
-
-def clear_shot(room, start, end):
+def clear_shot(room, start, end, ignore=None):
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
-    for a, b, w, h in FIELDS.get(room["mode"],BLOCKERS):
+    for box in blockers(room):
+        if box is ignore:continue
+        a,b,w,h=box
         lo, hi = 0, 1
         for offset, delta, size in ((a-x, dx, w), (b-y, dy, h)):
             if abs(delta) < .001:
@@ -1467,6 +1538,18 @@ def clear_shot(room, start, end):
 
 def position(p):
     return p["x"], p["y"]
+
+
+def deck_clear(room,start,end,radius):
+    # The cached grid avoids all cargo. Test shortcuts against this room's
+    # surviving cover so bots can follow a player through a freshly opened gap.
+    steps=max(1,math.ceil(math.dist(start,end)/10))
+    for n in range(1,steps+1):
+        x=start[0]+(end[0]-start[0])*n/steps
+        y=start[1]+(end[1]-start[1])*n/steps
+        if room_blocked(room,x,y,radius) or in_lagoon(x,y,radius,"dm"):
+            return False
+    return True
 
 
 def plan_bot(room, bot, now):
@@ -1525,6 +1608,8 @@ def plan_bot(room, bot, now):
             goal=position(enemy)
     if goal is None:
         bot["path"] = []
+    elif room.get("repairs") and math.dist(pos,goal)<350 and deck_clear(room,pos,goal,RADIUS):
+        bot["path"]=[goal]
     elif not bot["path"] or math.dist(bot["path"][-1], goal) > 85:
         bot["path"] = routes.get(room["mode"],navigation).route(pos,goal)
 
@@ -1551,7 +1636,9 @@ def move_bot(room, bot, dt, now):
     for offset in (0,.62,-.62,1.35,-1.35):
         nx = x + math.cos(angle+offset)*speed*dt
         ny = y + math.sin(angle+offset)*speed*dt
-        if not routes.get(room["mode"],navigation).clear(pos,(nx,ny)):
+        if room.get("repairs"):
+            if not deck_clear(room,pos,(nx,ny),RADIUS):continue
+        elif not routes.get(room["mode"],navigation).clear(pos,(nx,ny)):
             continue
         if any(other is not bot and other["alive"] and math.dist((nx,ny),position(other)) < 39
                and math.dist(pos,position(other)) >= math.dist((nx,ny),position(other))
@@ -1609,7 +1696,12 @@ def advance_bot_shot(room, shot, dt, now):
         shot["x"] += shot["vx"]*dt/steps
         shot["y"] += shot["vy"]*dt/steps
         x,y = position(shot)
-        if not shot["pierce"] and point_blocked(x,y,r,room["mode"]):
+        if not shot["pierce"] and room_blocked(room,x,y,r):
+            if room["mode"]=="dm":
+                for i,b in enumerate(CARGO):
+                    if room["cargo"][i] and circle_hits(x,y,r,b):
+                        break_cover(room,i,shot["damage"],now)
+                        break
             return False
         for p in room["players"].values():
             if p is owner or allies(p,owner) or not p["alive"] or p["dodge"] or p["id"] in shot.get("hits",()):
@@ -1716,6 +1808,10 @@ def begin_match(room, mode, now):
     room.update(control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
+    room.update(deck=None,cargo=[],repairs={})
+    if mode=="dm":
+        room["cargo"]=[CARGO_HP]*len(CARGO)
+        refresh_deck(room)
     room["bot_shots"] = []
     room.update(overtime=False,control="",invite=0,ready=set(),pending=set(),phase="ready",deadline=now+READY,bombs=[],monster="",eaten=0,standings=None)
     fill_bots(room, now)
@@ -1736,7 +1832,7 @@ def begin_match(room, mode, now):
         p["pending_shots"] = {}
         p["shot_ready"] = 0
         p["team"] = ("blue" if i % 2 == 0 else "red") if mode == "ctf" else ""
-        spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else HILL_START if mode=="hill" else SPAWNS
+        spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else HILL_START if mode=="hill" else spawns(room)
         spot = spots[i//2 if mode=="ctf" else i % len(spots)]
         p["x"], p["y"] = spot
         p["hp"] = 100
@@ -1853,6 +1949,7 @@ def end_match(room, now):
 
 
 def update_match(room, dt, now):
+    if room.get("repairs") and room["place"]=="arena":repair_deck(room,now)
     if room.get("invite"):
         resolve_invite(room,now)
     if room.get("place") != "arena":
@@ -2008,12 +2105,12 @@ def special_move(room,p,msg,now):
         for d in range(24,651,10):
             x,y=p["x"]+dx*d,p["y"]+dy*d
             event.update(tx=x,ty=y)
-            if point_blocked(x,y,5,room["mode"]):
+            if room_blocked(room,x,y,5):
                 break
             q=next((q for q in others if math.dist((x,y),position(q))<65 and now>=q["safe"]),None)
             if q:
                 x,y=p["x"]+dx*44,p["y"]+dy*44
-                if point_blocked(x,y,20,room["mode"]) or (room["mode"] not in WIDE and in_lagoon(x,y,20)) or in_palm(x,y,20):
+                if room_blocked(room,x,y,20) or (room["mode"] not in WIDE and in_lagoon(x,y,20,room["mode"])) or in_palm(x,y,20):
                     x,y=position(p)
                 q.update(pull=(now,*position(q),p["id"],x-p["x"],y-p["y"]),root=now+1.15,dodge=False)
                 event.update(target=q["id"],tx=x,ty=y,d=d)
@@ -2058,16 +2155,16 @@ def blocks_shot(room,p,angle,amt,x=None,y=None):
 
 
 def advance_bomb(room,g,dt):
-    left,right=(WALL,FORT_WIDTH-WALL) if room["mode"] in WIDE else (INNER_X,INNER_R)
+    left,right=horizontal_limits(room["mode"])
     # Sweep the barrel as well as the flight so a close wall still deflects it.
     steps=max(1,math.ceil(dt*THROW_SPEED/6))
     for _ in range(steps):
-        for axis,lo,hi in (("x",left,right),("y",WALL,WORLD_H-WALL)):
+        for axis,lo,hi in (("x",left,right),("y",WALL,arena_height(room)-WALL)):
             v="v"+axis
             old=g[axis]
             g[axis]+=g[v]*dt/steps
-            if (not lo+8 <= g[axis] <= hi-8 or point_blocked(g["x"],g["y"],8,room["mode"])
-                    or in_palm(g["x"],g["y"],8) or (room["mode"] not in WIDE and in_lagoon(g["x"],g["y"],8))):
+            if (not lo+8 <= g[axis] <= hi-8 or room_blocked(room,g["x"],g["y"],8)
+                    or in_palm(g["x"],g["y"],8) or (room["mode"] not in WIDE and in_lagoon(g["x"],g["y"],8,room["mode"]))):
                 g[axis]=old
                 g[v]*=-.86
 
@@ -2081,7 +2178,7 @@ def tick_combat(room,dt,now):
                 p.update(pull=None,root=0,x=x,y=y)
                 continue
             tx,ty=owner["x"]+ox,owner["y"]+oy
-            if point_blocked(tx,ty,20,room["mode"]) or (room["mode"] not in WIDE and in_lagoon(tx,ty,20)) or in_palm(tx,ty,20):
+            if room_blocked(room,tx,ty,20) or (room["mode"] not in WIDE and in_lagoon(tx,ty,20,room["mode"])) or in_palm(tx,ty,20):
                 tx,ty=position(owner)
             t=clamp((now-start-.14)/.46,0,1)
             k=t*t*(3-2*t)
@@ -2099,6 +2196,10 @@ def tick_combat(room,dt,now):
         if now < g["end"]:
             continue
         room["bombs"].remove(g)
+        if room["mode"]=="dm":
+            for i,b in enumerate(CARGO):
+                if circle_hits(g["x"],g["y"],GRENADE_RADIUS,b):
+                    break_cover(room,i,BOMB_DAMAGE,now)
         broadcast(room,dict(t="blast",owner=g["owner"],x=g["x"],y=g["y"],r=GRENADE_RADIUS))
         owner=room["players"].get(g["owner"])
         for p in room["players"].values():
@@ -2130,7 +2231,7 @@ def bite(room,p,now):
             break
         # Do not bite through surviving timbers.
         if any(any(circle_hits(p["x"]+(q["x"]-p["x"])*i/10,p["y"]+(q["y"]-p["y"])*i/10,2,b)
-                   for b in BLOCKERS) for i in range(1,10)):
+                   for b in blockers(room)) for i in range(1,10)):
             continue
         victim=q["id"]
         q.update(alive=False,respawn_at=now+RESPAWN_DELAY,dodge=False)
@@ -2177,7 +2278,7 @@ def finale(room,dt,now):
         if room["mode"]=="monster":
             order.sort(key=lambda p:p["id"]!=room["monster"])
         for i,p in enumerate(order):
-            x,y=(HUNT_START if room["mode"]=="monster" else SPAWNS)[i]
+            x,y=(HUNT_START if room["mode"]=="monster" else spawns(room))[i]
             p.update(active=0,root=0,pull=None,gold=False,x=x,y=y,alive=True,hp=100,safe=0,shield=0,wall_end=0,
                      dodge=False,knife=False,surf_until=0,bite_at=0,boost_at=0,boost_end=0,rope=None,evade_at=0,evade_end=0,route_at=0,life=1)
             set_level(p,1)
@@ -2193,12 +2294,13 @@ def finale(room,dt,now):
     if room["phase"]=="versus" and now>=room["deadline"]:
         room.update(phase="chase",deadline=now+(65 if room["mode"]=="monster" else CHASE))
     if room["phase"]=="chase":
+        beast_nav=beast_routes[room["mode"]]
         if now>=room["deadline"]:
             end_match(room,now)
             return
         for p in players.values():
             if not p["alive"] and now>=p["respawn_at"]:
-                x,y=max(SPAWNS,key=lambda spot:min(math.dist(spot,position(q)) for q in players.values() if q["alive"]))
+                x,y=max(spawns(room),key=lambda spot:min(math.dist(spot,position(q)) for q in players.values() if q["alive"]))
                 p.update(x=x,y=y,alive=True,safe=now+CHASE_IMMUNITY,dodge=False,life=p["life"]+1)
             if not p["alive"] or not p.get("bot"):
                 continue
@@ -2211,11 +2313,15 @@ def finale(room,dt,now):
             a=math.atan2(target["y"]-p["y"],target["x"]-p["x"])+(0 if beast else math.pi)
             if beast:
                 pos,goal=position(p),position(target)
-                if now>=p.get("boost_at",0) and math.dist(pos,goal)>350 and beast_nav.clear(pos,goal):
+                plan=now>=p["route_at"] or p.get("quarry")!=target["id"]
+                boost=now>=p.get("boost_at",0) and math.dist(pos,goal)>350
+                if plan or boost:
+                    direct=deck_clear(room,pos,goal,RADIUS*MONSTER_SIZE) if room.get("repairs") else beast_nav.clear(pos,goal)
+                if boost and direct:
                     p.update(boost_end=now+1.5,boost_at=now+8)
-                if now>=p["route_at"] or p.get("quarry")!=target["id"]:
+                if plan:
                     p.update(route_at=now+.28,quarry=target["id"],
-                             path=[] if beast_nav.clear(pos,goal) else beast_nav.route(pos,goal))
+                             path=[] if direct else beast_nav.route(pos,goal))
                 path=p["path"]
                 while path and math.dist(pos,path[0])<18:
                     path.pop(0)
@@ -2231,7 +2337,9 @@ def finale(room,dt,now):
             for turn in (0,.8,-.8,1.56,-1.56,math.pi):
                 step=dt*(330*MONSTER_SPEED*(1.85 if now<p.get("boost_end",0) else 1) if beast else 740 if p['dodge'] else 330)
                 x,y=p["x"]+step*math.cos(a+turn),p["y"]+step*math.sin(a+turn)
-                if INNER_X+r<x<INNER_R-r and WALL+r<y<WORLD_H-WALL-r and not point_blocked(x,y,r) and not in_lagoon(x,y,r) and not in_palm(x,y,r):
+                lo,hi=horizontal_limits(room["mode"])
+                if (lo+r<x<hi-r and WALL+r<y<arena_height(room)-WALL-r and not room_blocked(room,x,y,r)
+                    and not in_lagoon(x,y,r,room["mode"]) and not in_palm(x,y,r)):
                     p.update(x=x,y=y,a=a+turn)
                     break
             if beast and math.dist(position(p),position(target))<=BITE_RANGE:
@@ -2243,10 +2351,12 @@ def finale(room,dt,now):
 
 async def warm_routes():
     # Build navigation caches in small batches before the first chase.
-    for x in range(224,INNER_R,beast_nav.step):
-        for y in range(64,WORLD_H,beast_nav.step):
-            if beast_nav.valid((x,y)):beast_nav.neighbors((x,y))
-        await asyncio.sleep(.01)
+    for mode,nav in beast_routes.items():
+        lo,hi=horizontal_limits(mode)
+        for x in range((lo//32)*32,hi,nav.step):
+            for y in range(64,DM_H if mode=="dm" else WORLD_H,nav.step):
+                if nav.valid((x,y)):nav.neighbors((x,y))
+            await asyncio.sleep(.01)
 
 
 async def world_tick():
@@ -2318,10 +2428,12 @@ async def on_spawn(room, player, msg):
         return
     x = num(msg.get("x"), player["x"])
     y = num(msg.get("y"), player["y"])
-    spot, dist = nearest_spawn(x, y)
-    if dist > 140:
-        spot = pick_spawn(room)
-    if room["mode"] in WIDE:spot=respawn_spot(room,player)
+    if room["mode"] in (*WIDE,"dm"):
+        spot=respawn_spot(room,player)
+    else:
+        spot, dist = nearest_spawn(x, y)
+        if dist > 140:
+            spot = pick_spawn(room)
     player["x"], player["y"] = spot
     player["hp"] = 100
     player["alive"] = True

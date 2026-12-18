@@ -79,6 +79,20 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
   id: "p"+i, kind: "deck", name: "Deck", x:x-122, y:y-80, w:244, h:160, ramp:"both",
 }));
 
+// The Deathmatch finale uses the same extended deck as the gunfight.
+export const DM_PAD=67, DM_H=WORLD_H+2*DM_PAD, DM_EDGE=20;
+export const DM_SPAWNS=[[186,326],[2254,1152],[2254,326],[186,1152],[1220,170],[1220,1308],[270,739],[2170,739]].map(([x,y])=>({x,y}));
+export const DM_PACKS=[[130,150],[2310,1328],[2310,150],[130,1328]].map(([x,y])=>({x,y}));
+export const DM_LAGOONS=LAGOONS.map(p=>({...p,y:p.y+DM_PAD}));
+export const DM_PLATFORMS=[...PLATEAUS,...[148,2048].map(x=>({kind:"deck",x,y:592,w:244,h:160,ramp:"both"}))];
+function mirroredDeck(parts){
+  return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
+    [y,DM_H-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
+}
+export const DM_TIMBER=mirroredDeck([[316,253,36,128],[172,423,130,32],[495,503,92,32],[818,171,104,30],[858,592,36,84]]);
+export const CARGO=mirroredDeck([[507,307,58,58],[787,458,54,54],[1144,639,54,54]])
+  .map((b,cargo)=>({...b,cargo}));
+
 export const HUB_W = 3680;
 export const HUB_H = 1000;
 export const HUB_SPAWNS = [
@@ -155,6 +169,11 @@ export function crateBoxes() {
 }
 
 export function shotBlocks(mode) {
+  if(mode==="dm")return [
+    {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_H-WALL,w:WORLD_W,h:WALL},
+    {x:0,y:0,w:DM_EDGE,h:DM_H},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_H},
+    ...DM_TIMBER,...[...CRATES,...plateauBoxes(DM_PLATFORMS)].map(b=>({...b,y:b.y+DM_PAD})),...CARGO
+  ];
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes().map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;
@@ -200,6 +219,7 @@ export function hubBlocks() {
 
 export function boundsFor(place, mode) {
   if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
+  if(mode==="dm")return {w:WORLD_W,h:DM_H,minX:DM_EDGE,minY:WALL,maxX:WORLD_W-DM_EDGE,maxY:DM_H-WALL};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };
   return { w: WORLD_W, h: WORLD_H, minX: INNER_X, minY: WALL, maxX: INNER_R, maxY: WORLD_H - WALL };
 }

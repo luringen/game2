@@ -274,7 +274,8 @@ export function arenaHud(c,h,w,height){
       }
       for(const row of h.rows){
         if(row.eaten)continue;
-        const x=rx+5+(row.x-220)/2000*(rw-10),py=ry+5+row.y/1344*(rh-10);
+        const dm=h.mode==="dm";
+        const x=rx+5+(row.x-(dm?20:220))/(dm?2400:2000)*(rw-10),py=ry+5+row.y/(dm?1478:1344)*(rh-10);
         c.beginPath();c.arc(x,py,row.monster?5:3.5,0,Math.PI*2);
         c.fillStyle=row.monster?hot:mint;c.fill();c.strokeStyle="white";c.stroke();
       }

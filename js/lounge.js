@@ -194,10 +194,13 @@ export function furnishClub(c) {
   c.restore();
 }
 
-export function clubFloor(c) {
+export function clubFloor(c,pad=0,edge=INNER_X) {
   c.save();
-  boards(c,WORLD_W,WORLD_H);
-  const x=INNER_X+22,y=WALL+12,w=INNER_W-44,h=WORLD_H-2*y;
+  c.save();
+  c.translate(0,-pad);
+  boards(c,WORLD_W,WORLD_H+pad*2);
+  c.restore();
+  const x=edge+22,y=WALL+12-pad,w=WORLD_W-2*x,h=WORLD_H-2*y;
   for(const inset of [0,7]) box(c,x+inset,y+inset,w-inset*2,h-inset*2,16,"#21143014","#edb66c",inset?1:3);
   for(const {x,y,rx,ry} of LAGOONS) {
     for(const pad of [17,9]) {
