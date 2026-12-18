@@ -1,5 +1,6 @@
 import { glow, wash } from "./scenery.js";
 
+export const KNIFE_CD = 1.5;
 export const WALL_TIME=3, WALL_CD=6;
 export const CHASE_HOOK_CD = 1.2;
 export const POWER_WAIT = 7;

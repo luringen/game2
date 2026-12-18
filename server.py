@@ -77,7 +77,7 @@ VOID_GAP = 1.35
 VOID_DAMAGE = 150
 FIRE_RELOAD = 1.7
 FIRE_DAMAGE = 35
-KNIFE_GAP = .5
+KNIFE_GAP = 1.5
 READY, FREEZE, INTRO, CHASE = 5, 5, 4.286, 55
 BITE_RANGE, BITE_GAP, GOAL = 100, .5, 10
 CHASE_RESPAWN, CHASE_IMMUNITY = 1, 1
@@ -2367,7 +2367,7 @@ async def handle_message(session, writer, host, raw):
             return
         if kind=="blade" and player["alive"] and player["level"]>=10 and room["mode"]=="dm":
             if now<player.get("blade_ready",0) or player["wall_end"]>now or player.get("gold"):return
-            player["blade_ready"]=now+.78
+            player["blade_ready"]=now+KNIFE_GAP
             a=num(msg.get("a"),player["a"])
             x,y=position(player)
             broadcast(room,dict(t="blade",id=player["id"],x=x,y=y,a=a),skip=player["id"])

@@ -2,7 +2,7 @@ import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
-import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
+import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
@@ -823,7 +823,7 @@ export class Game {
   knife(f) {
     f.danceUntil=0;
     const phantom=f.level>=10,reach=KNIFE_REACH+(phantom?24:0);
-    f.knifeCd = phantom?.8:.5;
+    f.knifeCd = KNIFE_CD;
     f.knifeT = 0.34;
     if(phantom){
       this.blade({id:f.id,x:f.x,y:f.y,a:f.angle});

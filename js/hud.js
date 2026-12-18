@@ -1,7 +1,7 @@
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter} from "./draw.js";
-import {rewards,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
+import {rewards,KNIFE_CD,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
@@ -71,7 +71,7 @@ export function abilities(h){
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
-  if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,f.level>=10?.8:.5,f.knifeT>0);
+  if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,KNIFE_CD,f.knifeT>0);
   add("hook","RMB","hook",f.grappleCd,h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5,!!f.grapple);
   if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
     add(f.special,"E","KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
