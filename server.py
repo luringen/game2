@@ -35,10 +35,10 @@ SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_SPAWNS = ((780, 640), (680, 720), (900, 700), (740, 800), (980, 760), (620, 640), (1040, 660), (860, 840))
 TEAM_SPAWNS = {
-    "teal": ((320, 612), (320, 732), (370, 672), (400, 550)),
-    "coral": ((2120, 612), (2120, 732), (2070, 672), (2040, 550)),
+    "blue": ((310, 525), (310, 819), (160, 510), (160, 834)),
+    "red": ((2490, 525), (2490, 819), (2640, 510), (2640, 834)),
 }
-FLAG_HOME = {"teal": (112, 672), "coral": (2328, 672)}
+FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 3680, 1000
@@ -137,32 +137,57 @@ def plateau_boxes():
     return boxes
 
 
-def wall_boxes():
+def wall_boxes(width=WORLD_W):
     t = WALL
     return (
-        (0, 0, WORLD_W, t),
-        (0, WORLD_H - t, WORLD_W, t),
+        (0, 0, width, t),
+        (0, WORLD_H - t, width, t),
         (0, 0, t, WORLD_H),
-        (WORLD_W - t, 0, t, WORLD_H),
+        (width - t, 0, t, WORLD_H),
     )
 
 
 MODES = ("dm", "ctf", "hill", "monster")
 WIDE = ("ctf", "hill")
-HILL_START = ((410,420),(2030,924),(2030,420),(410,924))
+FORT_WIDTH = 2800
+FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPOTS)
+
+def pack_spots(room):
+    return FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
+
+def arena_width(room):
+    return FORT_WIDTH if room["mode"] in WIDE else WORLD_W
+
+HILL_START = ((470,390),(2330,954),(2330,390),(470,954))
 HUNT_START = ((1220,672),(480,890),(1960,890),(1220,210))
-HILL_RADIUS = 212
+HILL_RADIUS = 226
 HILL_TARGET = 45
 
 def mirrored(*pieces):
-    return [(u,v,w,h) for x,y,w,h in pieces for u in (x,WORLD_W-x-w)
+    return [(u,v,w,h) for x,y,w,h in pieces for u in (x,FORT_WIDTH-x-w)
             for v in (y,WORLD_H-y-h)]
 
 COVER = {
-    "ctf": mirrored((290,412,32,158),(480,494,142,30),(901,440,34,132),
-                    (1090,285,96,32),(1020,570,32,46)),
-    "hill": mirrored((365,298,140,32),(500,505,32,118),(846,467,114,30),
-                     (1030,320,36,90),(240,593,116,30))
+    "ctf": mirrored((940, 48, 140, 130),
+                    (940, 394, 140, 166),
+                    (410, 420, 42, 158),
+                    (225, 409, 114, 32),
+                    (532, 220, 38, 116),
+                    (576, 550, 93, 33),
+                    (1158, 365, 136, 35),
+                    (1250, 525, 38, 84),
+                    (1304, 184, 58, 45),
+                    (760, 387, 53, 118),
+                    (720, 130, 110, 38)),
+    "hill": mirrored((990, 274, 202, 190),
+                    (1212, 578, 66, 34),
+                    (910, 300, 42, 165),
+                    (488, 541, 137, 40),
+                    (345, 245, 144, 36),
+                    (606, 148, 46, 87),
+                    (1274, 237, 40, 52),
+                    (295, 511, 36, 95),
+                    (723, 530, 43, 82)),
 }
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes())
 
@@ -176,7 +201,7 @@ def circle_hits(x, y, r, box):
     return dx * dx + dy * dy < r * r
 
 
-FIELDS = {mode: (*wall_boxes(), *pieces, *plateau_boxes()) for mode,pieces in COVER.items()}
+FIELDS = {mode: (*wall_boxes(FORT_WIDTH), *pieces) for mode,pieces in COVER.items()}
 
 def point_blocked(x, y, r=16, mode="dm"):
     return any(circle_hits(x, y, r, box) for box in FIELDS.get(mode,BLOCKERS))
@@ -192,8 +217,10 @@ def make_items(room):
     items = []
     for i in range(len(PLATS)):
         x, y = plat_point(i)
+        if room.get("mode") in WIDE:
+            x = 660 if x < 1220 else 2140
         items.append(dict(id=f"i{i}", kind="power", x=x, y=y, until=0.0, holder=""))
-    items.append(dict(id="center", kind="power", x=WORLD_W/2, y=WORLD_H/2, until=0.0, holder=""))
+    items.append(dict(id="center", kind="power", x=arena_width(room)/2, y=WORLD_H/2, until=0.0, holder=""))
     return items
 
 
@@ -607,6 +634,7 @@ def match_blob(room):
         "proposal":room.get("proposal",""),"control":room.get("control",""),
         "invite":left(room,"invite"),"ready":list(room.get("ready",())),
         "remaining": left(room,"deadline"),
+        "overtime": room.get("overtime",False) and phase=="play",
         "selected": room.get("monster","") if phase=="reveal" else "",
         "monster": room.get("monster","") if phase in ("versus","chase","triumph","outro") else "",
         "eaten": room.get("eaten",0), "goal":GOAL, "scale":MONSTER_SIZE, "speed":MONSTER_SPEED,
@@ -624,7 +652,7 @@ def match_blob(room):
         "flags": public_flags(room, now) if room.get("mode") == "ctf" else [],
         "result": room.get("result"),
         "waiting": len(room["pending"]),
-        "ctf": room.get("ctf_score") or {"teal": 0, "coral": 0},
+        "ctf": room.get("ctf_score") or {"blue": 0, "red": 0},
     }
 
 
@@ -690,7 +718,7 @@ async def pump(player):
 def fresh_flags():
     return {
         team: {"state": "home", "x": FLAG_HOME[team][0], "y": FLAG_HOME[team][1], "carrier": "", "drop": 0.0}
-        for team in ("teal", "coral")
+        for team in ("blue", "red")
     }
 
 
@@ -711,7 +739,7 @@ def fresh_room():
         "next_snap": 0.0,
         "chat": [],
         "flags": fresh_flags(),
-        "ctf_score": {"teal": 0, "coral": 0},
+        "ctf_score": {"blue": 0, "red": 0},
         "result": None,
         "pending": set(),
         "starting": False,
@@ -935,7 +963,7 @@ async def on_state(room, player, msg):
         player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
         player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
     else:
-        left, right = (INNER_X, INNER_R) if room.get("mode") not in WIDE else (WALL, WORLD_W - WALL)
+        left, right = (INNER_X, INNER_R) if room.get("mode") not in WIDE else (WALL, FORT_WIDTH - WALL)
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
         player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, WORLD_H - WALL - radius)
@@ -1126,7 +1154,7 @@ async def on_shoot(room, player, msg):
         "t": "shot",
         "pierce":player.get("special")=="pierce" and player.get("active",0)>now,
         "id": player["id"],
-        "x": round(clamp(num(msg.get("x"), player["x"]), 0, WORLD_W)),
+        "x": round(clamp(num(msg.get("x"), player["x"]), 0, arena_width(room))),
         "y": round(clamp(num(msg.get("y"), player["y"]), 0, WORLD_H)),
         "a": round(num(msg.get("a"), player["a"]), 3),
         "w": weapon,
@@ -1220,7 +1248,7 @@ def arc_jump(room,owner,hit,now):
 async def on_boom(room, player, msg):
     if room.get("phase") == "podium" or not player["alive"]:
         return
-    x = clamp(num(msg.get("x"), player["x"]), 0, WORLD_W)
+    x = clamp(num(msg.get("x"), player["x"]), 0, arena_width(room))
     y = clamp(num(msg.get("y"), player["y"]), 0, WORLD_H)
     if math.hypot(x - player["x"], y - player["y"]) > 520:
         return
@@ -1394,10 +1422,10 @@ BOT_WEAPONS = {
 
 
 def walkable(x, y, mode="dm"):
-    lo,hi=(WALL,WORLD_W-WALL) if mode in WIDE else (INNER_X,INNER_R)
+    lo,hi=(WALL,FORT_WIDTH-WALL) if mode in WIDE else (INNER_X,INNER_R)
     if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= WORLD_H-WALL-RADIUS):
         return False
-    if any(((x-a)/(rx+13))**2 + ((y-b)/(ry+13))**2 < 1 for a,b,rx,ry in LAGOONS):
+    if mode not in WIDE and any(((x-a)/(rx+13))**2 + ((y-b)/(ry+13))**2 < 1 for a,b,rx,ry in LAGOONS):
         return False
     if any(math.hypot(x-a, y-b) < r+RADIUS for a,b,r in PALMS):
         return False
@@ -1445,6 +1473,11 @@ def plan_bot(room, bot, now):
     pos = position(bot)
     enemies = [p for p in room["players"].values() if p is not bot and p["alive"] and not allies(p,bot)]
     enemies.sort(key=lambda p: math.dist(pos, position(p)))
+    if room["mode"]=="ctf":
+        carrier=room["flags"][bot["team"]]["carrier"]
+        enemies.sort(key=lambda p:p["id"]!=carrier)
+    elif room["mode"]=="hill":
+        enemies.sort(key=lambda p:math.dist(position(p),(1400,672))>HILL_RADIUS)
     target = next((p for p in enemies if math.dist(pos, position(p)) < 520
                    and clear_shot(room, pos, position(p))), None)
     if bot.get("target") is not target:
@@ -1463,7 +1496,7 @@ def plan_bot(room, bot, now):
 
     supplies = []
     if bot["hp"] <= 55:
-        supplies = [spot for spot, pack in zip(PACK_SPOTS, room["packs"]) if pack["ready"]]
+        supplies = [spot for spot, pack in zip(pack_spots(room), room["packs"]) if pack["ready"]]
     if not supplies and distance > 290 and bot["level"] < MAX_LEVEL:
         supplies = [position(item) for item in room["items"] if now >= item["until"]]
     goal = min(supplies, key=lambda spot: math.dist(pos,spot), default=None)
@@ -1474,17 +1507,20 @@ def plan_bot(room, bot, now):
     if goal is None and not enemies:
         goal = (WORLD_W/2, WORLD_H/2)
     if room["mode"]=="hill":
-        goal=(1220,672) if math.dist(pos,(1220,672))>125 else None
+        goal=(1400,672) if math.dist(pos,(1400,672))>125 else None
     if room["mode"]=="ctf":
         own=room["flags"][bot["team"]]
-        enemy=room["flags"]["teal" if bot["team"]=="coral" else "coral"]
-        # Intercept the opposing carrier if both flags are away.
-        if own["state"]!="home" and (enemy["carrier"]==bot["id"] or enemy["state"]=="carried"):
+        enemy=room["flags"]["blue" if bot["team"]=="red" else "red"]
+        mate=next((p for p in room["players"].values() if p!=bot and p["team"]==bot["team"] and p["alive"]),None)
+        # One runner, one flank guard. Escort a returning carrier from the home side.
+        if own["state"]!="home":
             goal=position(own)
         elif enemy["carrier"]==bot["id"]:
             goal=FLAG_HOME[bot["team"]]
-        elif own["state"]=="dropped":
-            goal=position(own)
+        elif mate and enemy["carrier"]==mate["id"]:
+            goal=(clamp(mate["x"]+(-125 if bot["team"]=="blue" else 125),224,2576),mate["y"])
+        elif mate and (not mate.get("bot") or mate["id"]<bot["id"]) and math.dist(position(mate),FLAG_HOME[bot["team"]])>490:
+            goal=(635 if bot["team"]=="blue" else 2165,300 if target and target["y"]<470 else 1044 if target and target["y"]>874 else 672)
         else:
             goal=position(enemy)
     if goal is None:
@@ -1629,7 +1665,7 @@ def tick_bots(room, dt, now):
         if now >= bot["think"]:
             plan_bot(room,bot,now)
         move_bot(room,bot,dt,now)
-        for i, spot in enumerate(PACK_SPOTS):
+        for i, spot in enumerate(pack_spots(room)):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
         if bot["level"] < MAX_LEVEL:
@@ -1681,13 +1717,13 @@ def begin_match(room, mode, now):
     room["place"] = "arena"
     room["mode"] = mode
     room["bot_shots"] = []
-    room.update(invite=0,ready=set(),pending=set(),phase="ready",deadline=now+READY,bombs=[],monster="",eaten=0,standings=None)
+    room.update(overtime=False,control="",invite=0,ready=set(),pending=set(),phase="ready",deadline=now+READY,bombs=[],monster="",eaten=0,standings=None)
     fill_bots(room, now)
     room["started"] = now+READY
     room["ult"] = ""
     room["ult_until"] = 0.0
     room["items"] = make_items(room)
-    room["ctf_score"] = {"teal": 0, "coral": 0}
+    room["ctf_score"] = {"blue": 0, "red": 0}
     room["flags"] = fresh_flags()
     room["result"] = None
     room["starting"] = False
@@ -1699,7 +1735,7 @@ def begin_match(room, mode, now):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
         p["pending_shots"] = {}
         p["shot_ready"] = 0
-        p["team"] = ("teal" if i % 2 == 0 else "coral") if mode == "ctf" else ""
+        p["team"] = ("blue" if i % 2 == 0 else "red") if mode == "ctf" else ""
         spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else HILL_START if mode=="hill" else SPAWNS
         spot = spots[i//2 if mode=="ctf" else i % len(spots)]
         p["x"], p["y"] = spot
@@ -1764,13 +1800,13 @@ def end_match(room, now):
     draw=False
     if mode=="ctf":
         scores=room["ctf_score"]
-        draw=scores["teal"]==scores["coral"]
+        draw=scores["blue"]==scores["red"]
         team=max(scores,key=scores.get)
         title="Draw" if draw else team.title()+" Crew"
         winners={p["id"] for p in standings if p["team"]==team and not draw}
-        detail=f'Teal {scores["teal"]}  ·  {scores["coral"]} Coral'
+        detail=f'Blue {scores["blue"]}  ·  {scores["red"]} Red'
     elif mode=="hill" and standings:
-        detail=f'{standings[0]["objective"]:.1f} seconds in control'
+        detail=f'{standings[0]["objective"]:.2f} seconds in control'
         draw=len(standings)>1 and standings[0]["objective"]==standings[1]["objective"]
         if draw:title,winners="Draw",set()
     elif mode=="monster":
@@ -1779,6 +1815,8 @@ def end_match(room, now):
         detail=f'{room["eaten"]} / {GOAL} devoured'
     room["result"]=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
                         comeback=comeback,rows=standings)
+    if mode=="ctf":
+        room["result"]["scores"]=dict(scores)
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
     ranked=len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
@@ -1855,23 +1893,35 @@ def update_match(room, dt, now):
         return
     if now >= room["deadline"]:
         rows = ranking(room)
-        if room["mode"] in WIDE or len(rows)<2:
+        if room["mode"]=="hill" and len(rows)>1 and round(rows[0]["objective"],2)==round(rows[1]["objective"],2):
+            # Keep combat active while overtime has no fixed end.
+            room.update(overtime=True,deadline=now+3600)
+            broadcast(room,snap_of(room))
+        elif room["mode"] in WIDE or len(rows)<2:
             end_match(room,now)
             return
-        room.update(phase="freeze",deadline=now+FREEZE,standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
-        broadcast(room,snap_of(room))
-        return
+        if not room.get("overtime"):
+            room.update(phase="freeze",deadline=now+FREEZE,standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
+            broadcast(room,snap_of(room))
+            return
     tick_combat(room,dt,now)
     if room.get("ult") and now > room.get("ult_until", 0):
         room["ult"] = ""
     tick_items(room, now)
     if room["mode"]=="hill":
-        inside=[p for p in room["players"].values() if p["alive"] and math.dist(position(p),(1220,672))<=HILL_RADIUS]
+        inside=[p for p in room["players"].values() if p["alive"] and math.dist(position(p),(1400,672))<=HILL_RADIUS]
         room["control"]="contested" if len(inside)>1 else inside[0]["id"] if inside else ""
         if len(inside)==1:
             leader=inside[0]
-            leader["objective"]=min(HILL_TARGET,leader["objective"]+dt)
-            if leader["objective"]>=HILL_TARGET:
+            leader["objective"]+=dt
+            if not room.get("overtime"):
+                leader["objective"]=min(HILL_TARGET,leader["objective"])
+            if leader["objective"]>=HILL_TARGET and not room.get("overtime"):
+                end_match(room,now)
+                return
+        if room.get("overtime"):
+            scores=sorted((round(p["objective"],2) for p in room["players"].values()),reverse=True)
+            if len(scores)<2 or scores[0]>scores[1]:
                 end_match(room,now)
                 return
     tick_bots(room, dt, now)
@@ -1903,7 +1953,7 @@ def flag_contact(room, player, now):
     if room.get("place") != "arena" or room.get("mode") != "ctf" or not player["alive"]:
         return
     team = player.get("team") or ""
-    if team not in ("teal", "coral"):
+    if team not in ("blue", "red"):
         return
     flags = room["flags"]
     carried = next(((name, flag) for name, flag in flags.items() if flag.get("carrier") == player["id"]), None)
@@ -1925,9 +1975,6 @@ def flag_contact(room, player, now):
         if flag["state"] == "home" and name != team:
             flag["state"] = "carried"
             flag["carrier"] = player["id"]
-            for other in room["players"].values():
-                if other.get("team") == name:
-                    enqueue(other, {"t": "notice", "text": "OUR FLAG WAS TAKEN!"})
             broadcast(room, snap_of(room))
             return
         if flag["state"] == "dropped":
@@ -1966,7 +2013,7 @@ def special_move(room,p,msg,now):
             q=next((q for q in others if math.dist((x,y),position(q))<65 and now>=q["safe"]),None)
             if q:
                 x,y=p["x"]+dx*44,p["y"]+dy*44
-                if point_blocked(x,y,20,room["mode"]) or in_lagoon(x,y,20) or in_palm(x,y,20):
+                if point_blocked(x,y,20,room["mode"]) or (room["mode"] not in WIDE and in_lagoon(x,y,20)) or in_palm(x,y,20):
                     x,y=position(p)
                 q.update(pull=(now,*position(q),p["id"],x-p["x"],y-p["y"]),root=now+1.15,dodge=False)
                 event.update(target=q["id"],tx=x,ty=y,d=d)
@@ -2011,7 +2058,7 @@ def blocks_shot(room,p,angle,amt,x=None,y=None):
 
 
 def advance_bomb(room,g,dt):
-    left,right=(WALL,WORLD_W-WALL) if room["mode"] in WIDE else (INNER_X,INNER_R)
+    left,right=(WALL,FORT_WIDTH-WALL) if room["mode"] in WIDE else (INNER_X,INNER_R)
     # Sweep the barrel as well as the flight so a close wall still deflects it.
     steps=max(1,math.ceil(dt*THROW_SPEED/6))
     for _ in range(steps):
@@ -2020,7 +2067,7 @@ def advance_bomb(room,g,dt):
             old=g[axis]
             g[axis]+=g[v]*dt/steps
             if (not lo+8 <= g[axis] <= hi-8 or point_blocked(g["x"],g["y"],8,room["mode"])
-                    or in_palm(g["x"],g["y"],8) or in_lagoon(g["x"],g["y"],8)):
+                    or in_palm(g["x"],g["y"],8) or (room["mode"] not in WIDE and in_lagoon(g["x"],g["y"],8))):
                 g[axis]=old
                 g[v]*=-.86
 
@@ -2034,7 +2081,7 @@ def tick_combat(room,dt,now):
                 p.update(pull=None,root=0,x=x,y=y)
                 continue
             tx,ty=owner["x"]+ox,owner["y"]+oy
-            if point_blocked(tx,ty,20,room["mode"]) or in_lagoon(tx,ty,20) or in_palm(tx,ty,20):
+            if point_blocked(tx,ty,20,room["mode"]) or (room["mode"] not in WIDE and in_lagoon(tx,ty,20)) or in_palm(tx,ty,20):
                 tx,ty=position(owner)
             t=clamp((now-start-.14)/.46,0,1)
             k=t*t*(3-2*t)
@@ -2223,7 +2270,7 @@ def on_pack(room, player, msg):
     if index < 0 or index >= len(room["packs"]):
         return
     pack = room["packs"][index]
-    dist = math.hypot(PACK_SPOTS[index][0] - player["x"], PACK_SPOTS[index][1] - player["y"])
+    dist = math.dist(pack_spots(room)[index],position(player))
     cap = max_hp(room, player)
     if not player["alive"] or not pack["ready"] or player["hp"] >= cap or dist > 90:
         enqueue(player, {"t": "packno", "i": index, "ready": pack["ready"]})

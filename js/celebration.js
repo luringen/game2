@@ -1,4 +1,5 @@
 import { drawCharacter, LOOKS } from "./draw.js";
+import {crews,banner} from "./forts.js";
 import {seaBeast} from "./pirate.js";
 import { glow, wash } from "./scenery.js";
 
@@ -79,6 +80,48 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   if (!calm) confetti(c,w,h,t,Math.min(170,Math.ceil(w/7)));
   c.translate((w-W*scale)/2,Math.max(0,(h-72-H*scale)/2));
   c.scale(scale,scale);
+  if(result.mode==="ctf"){
+    text(c,result.draw?"DRAW":result.title.toUpperCase()+" WINS",mid,58,56,"#fff4d3",W-40,true);
+    text(c,"CAPTURE THE FLAG",mid,111,24,"#51ffdf",W-40);
+    for(const team of ["blue","red"]){
+      const x=mid+(team==="blue"?-1:1)*W*.24, width=W*.45;
+      const col=crews[team], rows=result.rows.filter(r=>r.team===team);
+      box(c,x-width/2,150,width,H-166,24,"#05152bef");
+      box(c,x-width/2,150,width,8,4,col);
+      banner(c,{x:x+(team==="blue"?-1:1)*(width/2-36),y:279,team},t);
+      text(c,team.toUpperCase()+" CREW",x,201,26,col,width*.46,true);
+      text(c,String(result.scores[team]),x,262,64,"#fff",96,true);
+      rows.forEach((row,i)=>{
+        const y=320+i*(H-315)/2;
+        c.save();c.translate(x-width*.34,y+16);c.scale(1.05,1.05);
+        drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[row.look]||LOOKS.ember,
+          emote:result.winners.includes(row.id)&&!calm,isPlayer:id===row.id},t+i);
+        c.restore();
+        text(c,row.name+(row.id===id?" (you)":""),x+width*.09,y,24,"#fff",width*.66);
+        text(c,row.objective+" caps   /   "+row.frags+" kills   /   "+row.deaths+" deaths",x+width*.09,y+34,17,col,width*.66);
+      });
+    }
+    c.restore();return;
+  }
+  if(result.mode==="hill"){
+    text(c,"KING OF THE HILL",mid,43,38,"#ffdf79",W-40,true);
+    const top=result.rows[0];
+    text(c,result.title,mid,95,48,"#fff",W-32,true);
+    text(c,result.detail,mid,142,24,"#69ffe7",W-44);
+    result.rows.forEach((row,i)=>{
+      const y=205+i*(H-190)/4, color=prizes[i]||"#4ee6d7";
+      box(c,36,y-35,W-72,76,15,"#07152bef");
+      text(c,i?String(i+1):"\u265b",75,y,32,color,45);
+      c.save();c.translate(143,y);c.scale(.88,.88);
+      drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[row.look]||LOOKS.ember,
+        emote:i===0&&!calm,isPlayer:id===row.id},t);
+      c.restore();
+      text(c,row.name+(row.id===id?" (you)":""),W*.47,y-7,24,"#fff",W*.36);
+      box(c,200,y+17,(W-410)*row.objective/(top.objective||1),7,3,color);
+      text(c,row.objective.toFixed(2)+" s",W-125,y,26,color,142);
+    });
+    c.restore();return;
+  }
   const titleY = portrait ? 114 : 86;
   const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" s held":
     result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+(row.objective===1?" capture":" captures"):

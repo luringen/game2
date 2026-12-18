@@ -6,7 +6,7 @@ import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
@@ -192,13 +192,16 @@ function blob(ctx, x, y, rx, ry, rot, fill, line = 3) {
   ctx.stroke();
 }
 
+import {battlefield,banner,stronghold} from "./forts.js";
+
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
-  canvas.width = WORLD_W;
+  canvas.width = wideDeck(mode)?FORT_WIDTH:WORLD_W;
   canvas.height = WORLD_H;
   const ctx = canvas.getContext("2d");
 
   const club = mapId === "riviera";
+  if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
   if (club) clubFloor(ctx);
   else {
@@ -254,8 +257,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
   if(club&&!wideDeck(mode))deckProps(ctx);
-  if (mode === "ctf") drawTerraces(ctx);
-  else if (!club) for (const wall of sealWalls()) {
+  if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
     for (let y = WALL; y < WORLD_H-WALL; y += 104) {
       drawTimber(ctx,{x,y,w:12,h:104});
@@ -312,33 +314,6 @@ function drawLagoonBase(ctx, lagoon) {
     ctx.fill();
   }
   ctx.restore();
-}
-
-function drawTerraces(ctx) {
-  for (const t of [TERRACES.teal, TERRACES.coral]) {
-    const accent=t.team==="teal"?"#4fffe3":"#ff785d";
-    ctx.fillStyle=accent;
-    ctx.fillRect(t.x, t.y, t.w, t.h);
-    ctx.fillStyle = "#c4925a";
-    ctx.fillRect(t.x + 8, t.y + 8, t.w - 16, t.h - 16);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(t.x, t.y, t.w, t.h);
-    ctx.fillStyle = "rgba(90, 50, 24, 0.35)";
-    for (let y = t.y + 14; y < t.y + t.h; y += 14) ctx.fillRect(t.x + 8, y, t.w - 16, 2);
-    ctx.save();
-    ctx.translate(t.x+t.w/2,t.y+t.h/2);
-    ctx.fillStyle=t.team==="teal"?"#064345eb":"#682431eb";
-    ctx.strokeStyle=accent;ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(0,0,49,0,2*Math.PI);ctx.fill();ctx.stroke();
-    ctx.font="bold 17px Fredoka,sans-serif";ctx.textAlign="center";
-    for(const d of [-1,1]){
-      roundBox(ctx,-50,d*129-17,100,34,8);ctx.fill();ctx.stroke();
-      ctx.fillStyle=accent;ctx.fillText(t.team.toUpperCase()+" BASE",0,d*129+6,91);
-      ctx.fillStyle=t.team==="teal"?"#064345eb":"#682431eb";
-    }
-    ctx.restore();
-  }
 }
 
 function drawLampPost(ctx, lamp) {
@@ -2754,9 +2729,9 @@ export function drawBeachLife(ctx, scene) {
   const alarmFlash = alarm && !calm ? 0.34 + 0.3 * (0.5 + 0.5 * Math.sin(time * 15)) : 0.18;
   ctx.fillStyle = alarm ? `rgba(170, 8, 16, ${alarmFlash})` : "rgba(43, 38, 91, 0.10)";
   if(scene.danger)ctx.fillStyle="#040b38a8";
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(0, 0, wideDeck(scene.mode)?FORT_WIDTH:WORLD_W, WORLD_H);
   ctx.globalCompositeOperation = "lighter";
-  LAMPS.forEach((lamp, i) => {
+  if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
     const pulse = alarm && !calm ? 0.55 + Math.sin(time * 6 + i) * 0.45 : 0.85 + Math.sin(time * 1.4 + i) * 0.08;
     const color = alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
     const g = ctx.createRadialGradient(lamp.x, lamp.y, 4, lamp.x, lamp.y, 150);
@@ -2770,18 +2745,9 @@ export function drawBeachLife(ctx, scene) {
   ctx.restore();
   if (!calm) motes(ctx,WORLD_W,WORLD_H,time);
 
-  for (const lagoon of LAGOONS) drawWater(ctx, calm ? 0 : time, lagoon);
-
-  if(scene.mode==="hill"){
-    const color=scene.control==="contested"?"#ff7450":scene.control?"#4fffee":"#ffd570";
-    ctx.save();ctx.translate(1220,672);
-    ctx.strokeStyle=color;ctx.fillStyle=color+"22";ctx.lineWidth=5;
-    ctx.beginPath();ctx.arc(0,0,212,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.setLineDash([26,10]);ctx.lineDashOffset=calm?0:-time*18;
-    ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,201,0,Math.PI*2);ctx.stroke();
-    ctx.restore();
-  }
-  for(const flag of scene.flags||[])if(flag.state!=="carried")drawFlag(ctx,flag,time);
+  if(!wideDeck(scene.mode))for(const lagoon of LAGOONS)drawWater(ctx,calm?0:time,lagoon);
+  if(scene.mode==="hill")stronghold(ctx,calm?0:time,scene.tint,calm?0:scene.pulse);
+  for(const flag of scene.flags||[])if(flag.state!=="carried")banner(ctx,flag,calm?0:time);
   if (scene.beams?.length) {
     ctx.save();
     ctx.strokeStyle = "rgba(126, 240, 255, 0.9)";
@@ -2812,30 +2778,6 @@ function drawWater(ctx, time, lagoon) {
     ctx.beginPath();
     ctx.moveTo(a,b);
     ctx.quadraticCurveTo(a+7,b+3,a+10+hash(i+9)*18,b);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawFlag(ctx, flag, time) {
-  ctx.save();
-  ctx.translate(flag.x, flag.y);
-  ctx.fillStyle = flag.team === "teal" ? "#2aa7a0" : "#ef6b4a";
-  ctx.fillRect(-3, -28, 5, 36);
-  ctx.beginPath();
-  const wave = Math.sin(time * 4) * 3;
-  ctx.moveTo(2, -28);
-  ctx.lineTo(22, -20 + wave);
-  ctx.lineTo(2, -12);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  if (flag.state === "dropped" && flag.left > 0) {
-    ctx.strokeStyle = "#fffaf0";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.04, flag.left / 5));
     ctx.stroke();
   }
   ctx.restore();

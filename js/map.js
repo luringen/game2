@@ -34,13 +34,40 @@ export const CRATES = [
 ];
 
 // Side decks are open on objective maps. Each lane is mirrored across both axes.
+export const FORT_WIDTH=2800;
 const lanes = {
-  ctf: [[290,412,32,158],[480,494,142,30],[901,440,34,132],[1090,285,96,32],[1020,570,32,46]],
-  hill: [[365,298,140,32],[500,505,32,118],[846,467,114,30],[1030,320,36,90],[240,593,116,30]],
+  ctf: [
+    [940, 48, 140, 130],
+    [940, 394, 140, 166],
+    [410, 420, 42, 158],
+    [225, 409, 114, 32],
+    [532, 220, 38, 116],
+    [576, 550, 93, 33],
+    [1158, 365, 136, 35],
+    [1250, 525, 38, 84],
+    [1304, 184, 58, 45],
+    [760, 387, 53, 118],
+    [720, 130, 110, 38]
+  ],
+  hill: [
+    [990, 274, 202, 190],
+    [1212, 578, 66, 34],
+    [910, 300, 42, 165],
+    [488, 541, 137, 40],
+    [345, 245, 144, 36],
+    [606, 148, 46, 87],
+    [1274, 237, 40, 52],
+    [295, 511, 36, 95],
+    [723, 530, 43, 82]
+  ],
 };
-export function terrain(mode){
-  return lanes[mode]?.flatMap(([x,y,w,h])=>cover(x,y,w,h,"timber")) ?? CRATES;
-}
+const decks=Object.fromEntries(Object.entries(lanes).map(([mode,list])=>[
+  mode,list.flatMap(([x,y,w,h],i)=>{
+    const kind=i<(mode==="hill"?1:2)?"channel":"timber";
+    return [x,FORT_WIDTH-x-w].flatMap(x=>[y,WORLD_H-y-h].map(y=>({x,y,w,h,kind})));
+  })
+]));
+export function terrain(mode){ return decks[mode] ?? CRATES; }
 export const wideDeck=mode=>mode==="ctf"||mode==="hill";
 export const PACK_SPOTS = corners(322,148);
 export const SPAWNS = [
@@ -51,21 +78,6 @@ export const SPAWNS = [
 export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
   id: "p"+i, kind: "deck", name: "Deck", x:x-122, y:y-80, w:244, h:160, ramp:"both",
 }));
-
-export const TERRACES = {
-  teal: { x: 52, y: 462, w: 120, h: 420, team: "teal" },
-  coral: { x: INNER_R + 48, y: 462, w: 120, h: 420, team: "coral" },
-};
-
-export const FLAG_HOME = {
-  teal: { x: TERRACES.teal.x + TERRACES.teal.w / 2, y: TERRACES.teal.y + TERRACES.teal.h / 2 },
-  coral: { x: TERRACES.coral.x + TERRACES.coral.w / 2, y: TERRACES.coral.y + TERRACES.coral.h / 2 },
-};
-
-export const TEAM_SPAWNS = {
-  teal: [{x:320,y:612}, {x:320,y:732}, {x:370,y:672}, {x:400,y:550}],
-  coral: [{x:2120,y:612}, {x:2120,y:732}, {x:2070,y:672}, {x:2040,y:550}],
-};
 
 export const HUB_W = 3680;
 export const HUB_H = 1000;
@@ -143,7 +155,7 @@ export function crateBoxes() {
 }
 
 export function shotBlocks(mode) {
-  const boxes = [...outerWalls(), ...terrain(mode), ...plateauBoxes().map(b=>({...b,platform:true}))];
+  const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes().map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;
 }
@@ -188,6 +200,6 @@ export function hubBlocks() {
 
 export function boundsFor(place, mode) {
   if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
-  if (wideDeck(mode)) return { w: WORLD_W, h: WORLD_H, minX: WALL, minY: WALL, maxX: WORLD_W - WALL, maxY: WORLD_H - WALL };
+  if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };
   return { w: WORLD_W, h: WORLD_H, minX: INNER_X, minY: WALL, maxX: INNER_R, maxY: WORLD_H - WALL };
 }

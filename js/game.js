@@ -5,6 +5,7 @@ import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
+import {banner,crews} from "./forts.js";
 import { wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
@@ -313,7 +314,7 @@ export class Game {
   }
 
   view() {
-    const spanW = this.place === "hub" ? HUB_W : wideDeck(this.mode) ? WORLD_W : INNER_R - INNER_X;
+    const spanW = this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.place === "hub" ? HUB_H : WORLD_H;
     const originX = this.place === "hub" || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
@@ -788,7 +789,7 @@ export class Game {
     if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
-        f.dodgeCdMax = this.chase ? .95 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1);
+        f.dodgeCdMax = this.chase ? .95 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1)*(this.mode==="ctf" ? .9 : 1);
         f.dodgeCd = f.dodgeCdMax;
       }
     }
@@ -1520,7 +1521,7 @@ export class Game {
       for (const box of this.blocks) {
         if (circleHitsBox(x, y, 22, box)) blocked = true;
       }
-      if (inLagoon(x, y, 22) || inPalm(x, y, 22)) blocked = true;
+      if ((!wideDeck(this.mode)&&inLagoon(x, y, 22)) || inPalm(x, y, 22)) blocked = true;
       if (!blocked) return { x, y };
     }
     return { x: 400, y: 400 };
@@ -1550,7 +1551,7 @@ export class Game {
       ent.y = clamp(ent.y, b.minY + ent.r, b.maxY - ent.r);
       for (const box of this.blocks) pushOut(ent, box);
       if (this.place !== "hub") {
-        for (const lagoon of LAGOONS) {
+        if(!wideDeck(this.mode))for (const lagoon of LAGOONS) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
           const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
           if (dx * dx + dy * dy < 1) pushOutEllipse(ent, lagoon);
@@ -1569,6 +1570,10 @@ export class Game {
     this.place = place;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
+    for(const pack of this.packs){
+      const x=PACK_SPOTS[pack.i].x;
+      pack.x=x+(place==="arena"&&wideDeck(nextMode)&&x>WORLD_W/2?this.bounds.w-WORLD_W:0);
+    }
     if (place === "hub") {
       this.blocks = hubBlocks();
       this.room = this.hubArt??=buildHubCanvas();
@@ -2410,7 +2415,7 @@ export class Game {
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
         if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<WALL+8||g.y>WORLD_H-WALL-8||
-           inLagoon(g.x,g.y,8)||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+           (!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -2683,7 +2688,8 @@ export class Game {
       });
       return;
     }
-    f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD);
+    f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD)*(this.mode==="hill" ? .72 : this.mode==="ctf" ? .84 : 1);
+    f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
   }
 
@@ -2863,6 +2869,30 @@ export class Game {
     this.phaseName = msg.phase || "play";
     this.invite=msg.invite;
     this.proposal=msg.proposal;
+    if(msg.phase==="play"||msg.phase==="outro"){
+      if(msg.mode==="hill"){
+        if(msg.overtime&&!this.overtime)sfx.chime([196,294,392,196,392,587]);
+        if(msg.control!==this.control){
+          this.hillFlash=this.time+.75;
+          if(msg.control==="contested")sfx.chime([196,185,147]);
+          else if(msg.control)sfx.chime([330,494,659]);
+        }
+      }
+      if(msg.mode==="ctf")for(const flag of msg.flags||[]){
+        const old=this.flags.find(o=>o.team===flag.team);
+        if(!old||old.state===flag.state)continue;
+        const team=flag.team==="blue"?"red":"blue";
+        const scored=msg.ctf[team]>this.ctf?.[team];
+        const event=scored?"CAPTURED":flag.state==="home"?"RETURNED":flag.state==="carried"?"STOLEN":"DROPPED";
+        sfx.chime({CAPTURED:[392,494,587,784,988],STOLEN:[440,659,880],RETURNED:[659,523,659,784],DROPPED:[392,294,196]}[event]);
+        const pos=scored?msg.flags.find(o=>o.team===team):flag;
+        this.spark(pos.x,pos.y,crews[flag.team],scored?32:16);
+        this.flagMessage=flag.team.toUpperCase()+" FLAG "+event;
+        this.flagUntil=this.time+1.6;
+      }
+    }
+    if(msg.phase==="ready")this.flagUntil=0;
+    this.overtime=msg.overtime;
     this.control=msg.control;
     this.accepted=msg.ready?.includes(this.netId);
     this.readyCount=msg.ready?.length||0;
@@ -3061,7 +3091,7 @@ export class Game {
       ctx.clip();
     }
     ctx.drawImage(this.room, 0, 0);
-    if (this.place !== "hub") drawRoomLife(ctx, this.time, false);
+    if (this.place !== "hub"&&!wideDeck(this.mode)) drawRoomLife(ctx, this.time, false);
 
     drawBeachLife(ctx, {
       time: this.time,
@@ -3073,6 +3103,8 @@ export class Game {
       player: this.player,
 
       flags: this.flags, mode:this.mode, control:this.control,
+      tint:this.control==="contested"?"#ff633b":this.fighters.find(f=>f.id===this.control)?.look.body||"#ffd062",
+      pulse:Math.max(0,((this.hillFlash||0)-this.time)/.75),
       beams: this.laserBeams(),
       result: this.result,
       waiting: this.waiting,
@@ -3102,12 +3134,10 @@ export class Game {
     for (const f of actors) {
       ctx.save();
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
-        ctx.strokeStyle=f.team==="teal"?"#29ffdd":"#ff735f";
+        ctx.strokeStyle=crews[f.team];
         ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(f.x,f.y+10,29,18,0,0,Math.PI*2);ctx.stroke();
-        if(this.flags.some(flag=>flag.carrier===f.id)){
-          ctx.fillStyle=f.team==="teal"?"#ff735f":"#29ffdd";
-          ctx.font="bold 32px sans-serif";ctx.fillText("⚑",f.x+24,f.y-42);
-        }
+        const carried=this.flags.find(flag=>flag.carrier===f.id);
+        if(carried)banner(ctx,{team:carried.team,x:f.x,y:f.y},this.calm?0:this.time,true);
       }
       f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
@@ -3198,6 +3228,7 @@ export class Game {
 
       surf: this.player.surf || 0,
       prompt: this.prompt,
+      flagMessage:this.time<this.flagUntil?this.flagMessage:"",overtime:this.overtime,
       ctf: this.ctf, mode:this.mode, flags:this.flags, control:this.control,
       feed: this.feed,
       rows,

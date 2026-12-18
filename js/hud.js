@@ -72,7 +72,7 @@ export function abilities(h){
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
   if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,KNIFE_CD,f.knifeT>0);
-  add("hook","RMB","hook",f.grappleCd,h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5,!!f.grapple);
+  add("hook","RMB","hook",f.grappleCd,f.grappleMax||(h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5),!!f.grapple);
   if(!h.chase&&f.special&&(!h.lounge||(f.x>1550&&f.x<2650)))
     add(f.special,"E","KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
@@ -133,16 +133,16 @@ function header(c,h,w){
   const col=urgent||h.chase?hot:mint;
   if(urgent&&!h.calm){ c.shadowColor=hot; c.shadowBlur=13+8*Math.sin(h.time*10); }
   panel(c,mid-tw/2,5,tw,43,col,urgent?"#481523ee":"#041624f5");c.shadowBlur=0;
-  text(c,h.lounge?"LOBBY":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
+  text(c,h.lounge?"LOBBY":h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
   h.rows.slice(0,4).forEach((r,i)=>{
     const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
-    const color=r.team==="coral"?hot:r.team==="teal"||r.isPlayer?mint:r.monster?hot:"#f5faff";
+    const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
     panel(c,x,7,width-3,37,r.isPlayer?mint:"#34536a",r.isPlayer?"#063d44ee":"#071625e8");
     portrait(c,r,x+16,tiny?19:25,tiny?26:36);
     text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:25,tiny?10:14,color,tiny?width-9:width-66);
-    text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
+    text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     if(r.team && !h.lounge){
-      c.fillStyle=r.team==="teal"?mint:hot;
+      c.fillStyle=r.team==="blue"?"#429aff":hot;
       c.fillRect(x+8,43,width-19,3);
     }
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
@@ -152,22 +152,28 @@ function header(c,h,w){
     const half=Math.min(178,w*.47);
     panel(c,mid-half,52,half*2,32,mint);
     h.flags.forEach(flag=>{
-      const side=flag.team==="teal"?-1:1;
+      const side=flag.team==="blue"?-1:1;
       const status=flag.carrier===h.player.id?"YOURS":flag.state==="carried"?"TAKEN":flag.state==="home"?"HOME":"DROP "+Math.ceil(flag.left);
-      text(c,flag.team.toUpperCase()+"  "+h.ctf[flag.team]+" / 3  ·  "+status,mid+side*half/2,68,14,side<0?mint:hot,half-8);
+      text(c,flag.team.toUpperCase()+"  "+h.ctf[flag.team]+" / 3  ·  "+status,mid+side*half/2,68,14,side<0?"#68bdff":"#ff6375",half-8);
     });
-    if(h.flags.some(flag=>flag.carrier===h.player.id)){
+    if(h.flagMessage){
+      panel(c,mid-113,87,226,24,gold);
+      text(c,h.flagMessage,mid,99,13,gold);
+    }else if(h.flags.some(flag=>flag.carrier===h.player.id)){
       const team=h.player.team;
       const base=h.flags.find(flag=>flag.team===team);
-      const home=team==="teal"?"← TEAL":"CORAL →";
+      const home=team==="blue"?"← BLUE":"RED →";
       panel(c,mid-113,87,226,24,gold);
       text(c,base?.state==="home"?"RETURN TO BASE   "+home:"RECOVER YOUR FLAG FIRST",mid,99,13,gold);
     }
   }
   if(!h.lounge&&h.mode==="hill"){
     const owner=h.rows.find(r=>r.id===h.control);
-    panel(c,mid-138,52,276,32,owner?mint:gold);
-    text(c,owner?owner.name+"  ·  "+Math.floor(owner.objective)+" / 45 s":h.control?"CONTESTED":"TAKE THE HILL",mid,68,16,owner?mint:gold,260);
+    const col=owner?.color||gold, half=Math.min(w*.47,185);
+    panel(c,mid-half,52,half*2,36,col);
+    text(c,(h.overtime?"OVERTIME  ":"YOU  ")+(h.player.objective||0).toFixed(2)+" s",mid-half*.54,68,14,gold,half*.86);
+    text(c,owner?owner.name+"  "+owner.objective.toFixed(2)+" s":h.control?"CONTESTED":"TAKE THE HILL",mid+half*.45,68,14,"#fff",half);
+    line(c,mid-half+8,80,half*2-16,(h.player.objective||0)/45,mint);
   }
   if(h.chase){
     panel(c,mid-84,52,168,34,hot);
