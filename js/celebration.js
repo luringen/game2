@@ -107,7 +107,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     const zoom = portrait?2.45:1.9;
     c.scale(zoom,zoom);
     if(result.comeback && rank===0 && t<2.2 && !calm)
-      seaBeast(c,{x:0,y:0,r:34,angle:Math.PI/2,bite:.18+.17*Math.sin(t*9)},t);
+      seaBeast(c,{x:0,y:0,r:21,angle:Math.PI/2,bite:.18+.17*Math.sin(t*9)},t);
     else drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
       look:LOOKS[row.look] || LOOKS.ember,emote:true,isPlayer:me},t+rank);
     c.restore();

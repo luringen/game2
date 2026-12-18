@@ -176,7 +176,7 @@ export function bombArt(c,g){
  const on=Math.sin(23*g.life-8*g.life*g.life)>0;
  glow(c,g.x,g.y,28,on?"#ff633abb":"#ffd54355");dot(c,g.x,g.y,11,ink);dot(c,g.x,g.y,8,on?"#ff543b":gold);dot(c,g.x,g.y,5,ink);
 }
-export function seaBeast(c,f,t){
+function fallbackBeast(c,f,t){
  c.save();c.translate(f.x,f.y);c.rotate(f.angle);c.scale(f.r/40,f.r/40);
  const bite=Math.sin((f.bite||0)/.36*Math.PI);
  glow(c,0,0,78,"#ff341584");
@@ -198,4 +198,66 @@ export function seaBeast(c,f,t){
    c.restore();
  }
  line(c,-20,-28,-20,28,"#b6364c",12);skull(c,-21,0,.7);c.restore();
+}
+const beastAtlas=new Image();
+beastAtlas.src=new URL("../img/keelbreaker.png",import.meta.url).href;
+
+// Sprite pivots are in deck coordinates. Only the core collides with cover.
+export function seaBeast(c,f,t,enraged=false,calm=false){
+  if(!beastAtlas.naturalWidth)return fallbackBeast(c,f,t);
+  const w=beastAtlas.naturalWidth/2,h=beastAtlas.naturalHeight/2;
+  const sprite=(col,row,x,y,width,height)=>c.drawImage(beastAtlas,col*w,row*h,w,h,x,y,width,height);
+  const phase=1-(f.bite||0)/.36;
+  const bite=Math.sin(Math.PI*phase);
+  const stride=f.moving?Math.sin(t*13):0;
+  const pulse=calm?0:Math.sin(t*(enraged?7:3));
+  const size=f.r/40;
+  c.save();
+  c.translate(f.x,f.y);
+  c.rotate(f.angle-Math.PI/2);
+  c.scale(size,size);
+  c.beginPath();c.ellipse(0,6,91,76,0,0,tau);
+  c.fillStyle="#100b22a0";c.fill();
+  glow(c,0,0,133+6*pulse,enraged?"#ff2806ca":"#17daff51");
+
+  for(const side of [-1,1]){
+    c.save();
+    c.scale(side,1);
+    // Each tentacle swings from the back of the carapace.
+    for(let i=0;i<3;i++){
+      const wave=Math.sin(t*(f.moving?6:3)+i*2+side);
+      c.save();
+      c.translate(25+i*9,-31+i*19);
+      c.rotate(.2+i*.65+.16*wave-.22*bite);
+      sprite(1,1,-17,-89+wave*5,64,100);
+      c.restore();
+    }
+    const step=side*stride;
+    c.translate(62+step*4,2+step*12+16*bite);
+    c.rotate(-.27+.14*step+.4*bite);
+    c.scale(-1,1);
+    sprite(0,1,-56,-39,112,123);
+    c.restore();
+  }
+
+  c.translate(0,5*stride*stride+11*bite);
+  const breath=1+.016*pulse;
+  c.scale(breath,breath);
+  const open=phase>.12&&phase<.77;
+  sprite(open?1:0,0,-89,-89,178,178);
+  if(open){
+    glow(c,0,61,38,"#ff6500bd");
+    if(f.devouring){
+      for(let i=0;i<12;i++){
+        const a=i*tau/12+t*6,r=60*(1-phase);
+        dot(c,Math.cos(a)*r,61+Math.sin(a)*r,2.4,gold);
+      }
+    }
+  }
+  for(const d of [-1,1]){
+    const x=d*18,y=open?34:42;
+    glow(c,x,y,enraged?23+pulse*3:9,enraged?"#ff1000ff":"#ff8b1177");
+    if(enraged)line(c,x-3*d,y+1,x+3*d,y-2,"#ffdec6",2);
+  }
+  c.restore();
 }

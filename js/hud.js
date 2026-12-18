@@ -1,3 +1,4 @@
+import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter} from "./draw.js";
 import {rewards} from "./power.js";
@@ -154,7 +155,9 @@ function intro(c,h,w,height){
     bg.addColorStop(0,"#751e25f7");bg.addColorStop(.5,"#080f20fa");bg.addColorStop(1,"#07434aef");
     panel(c,-335,-135,670,270,hot,bg);
     text(c,"MONSTER FINALE – ONE LAST CHANCE!",0,-103,26,gold);
-    portrait(c,m,-184,-7,145);text(c,m?.name||"",-184,73,24,hot,230);
+    seaBeast(c,{x:-184,y:-6,angle:Math.PI/2,r:25,bite:n===1?.18:0},h.time,false,h.calm);
+    portrait(c,m,-294,69,46);
+    text(c,m?.name||"",-176,75,22,hot,180);
     text(c,"VS",0,0,75+(h.calm?0:6*Math.sin(h.time*6)),gold);
     others.forEach((r,i)=>{portrait(c,r,105,-56+i*56,58);text(c,r.name,221,-56+i*56,19,r.isPlayer?mint:"white",164);});
     text(c,n,0,91,44);

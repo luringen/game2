@@ -1673,6 +1673,7 @@ export class Game {
       if(!f)return;
       if(msg.t==="bite"){
         f.bite=.36;
+        f.devouring=!!msg.victim;
         sfx.pulse(msg.victim?100:180,.32,.21);
         const victim=this.fighters.find(p=>p.id===msg.victim);
         if(victim){this.spark(victim.x,victim.y,"#ff6742",26);this.shake=4;}
@@ -2914,7 +2915,8 @@ export class Game {
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     for (const p of this.particles) drawParticle(ctx, p);
-    const actors = this.fighters.filter((f) => f.respawn <= 0).sort((a, b) => a.y - b.y);
+    const actors = this.fighters.filter((f) => f.respawn <= 0)
+      .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     for (const blast of this.blasts) this.drawBlast(ctx, blast);
     for (const f of actors) {
@@ -2926,7 +2928,7 @@ export class Game {
       }
       f.emote = this.place === "hub" && f.danceUntil > this.time;
       if (f.level >= 10) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
-      if(f.monster) seaBeast(ctx,f,this.time);
+      if(f.monster) seaBeast(ctx,f,this.time,this.chase && this.remaining<=10,this.calm);
       else {
         f.unarmed=this.chase || ["versus","triumph"].includes(this.phaseName) || f.wall>0 || f.gold;
         drawCharacter(ctx,f,this.time);
