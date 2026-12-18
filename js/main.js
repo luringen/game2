@@ -1,3 +1,4 @@
+import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
 import { Game } from "./game.js";
@@ -267,23 +268,33 @@ function buildRoster() {
   selectLook(selected);
 }
 
-let guest=false;
-fetch("/storage").then(r=>r.json()).then(data=>{
-  if(data.accounts)return;
+let guest=false,accountsEnabled=false;
+form.inert=true;
+fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=>({accounts:false})).then(data=>{
+  form.inert=false;
+  accountsEnabled=!!data.accounts;
+  if(accountsEnabled){
+    document.getElementById("guest").hidden=false;
+    form.querySelector(".fine").textContent="2–16 bokstäver, siffror, _ eller - · minst 8 tecken i lösenordet";
+    return;
+  }
   guest=true;
   for(const el of form.querySelectorAll("#pass,#create")){el.disabled=true;el.hidden=true}
   nameInput.required=false;nameInput.minLength=0;nameInput.placeholder="Ditt namn";nameInput.autocomplete="off";
   form.querySelector(".sub").textContent="Gästläge";
   form.querySelector(".fine").textContent="Välj ett namn för den här sessionen. Statistik sparas inte.";
   form.querySelector("button").textContent="Välj figur";backName.textContent="‹ Byt namn";
-}).catch(()=>{});
+  form.querySelector(".auth").classList.add("solo");
+});
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if(form.inert)return;
   const pass=document.querySelector("#pass"),error=document.querySelector("#error");
   form.inert=true;error.textContent="Ansluter…";
   try{
-    nameInput.value=await authenticate(nameInput.value.trim(),pass.value,event.submitter?.id==="create",guest);
+    guest=!accountsEnabled||event.submitter?.id==="guest";
+    nameInput.value=await authenticate(nameInput.value.trim(),guest?"":pass.value,event.submitter?.id==="create",guest);
+    backName.textContent=guest?"‹ Byt namn":"‹ Logga ut";
     pass.value="";error.textContent="";
   }catch(e){error.textContent=e.message;return}
   finally{form.inert=false}
@@ -315,28 +326,59 @@ for(const [id,title,desc] of [
 }
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 ready.onclick=()=>game.net.send({t:"ready"});
-stats.onclick=()=>{input.clear();game.net.send({t:"stats"});records.showModal()};
+stats.onclick=()=>{
+  input.clear();refresh=performance.now()+15000;
+  records.querySelector("section").textContent="Hämtar resultat…";
+  game.net.send({t:"stats"});records.showModal();
+};
 records.querySelector("button").onclick=()=>records.close();
-let sort=3;
-game.records=({rows,rivals})=>{
-  const root=records.querySelector("section");root.replaceChildren();
-  const values=([n,g,w,k,d])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g):0];
+let sort=7;
+game.records=data=>{
+  const root=records.querySelector("section");
+  root.replaceChildren();
+  if(data.error){root.textContent=data.error;return;}
+  const {rows,rivals,personal}=data;
+  function add(tag,content){
+    const el=document.createElement(tag);el.textContent=content;root.append(el);return el;
+  }
+  if(personal.length){
+    const rating=personal[0][5],next=ranks[Math.floor(rating/500)+1];
+    const title=add("h3",rankLabel(rating)+" · "+rating+" RP");
+    title.style.color=rankOf(rating)[1];
+    if(next){
+      const progress=add("progress","");progress.max=500;progress.value=rating%500;
+      add("small",(500-rating%500)+" RP till "+next[0]);
+    }
+  }else if(guest)add("h3","Gäst · logga in för att spara poäng");
+  add("p","Minst två människor måste spela klart. Vinst ger 30 RP, övriga får 10 RP. K/D räknar dueller mellan konton.");
   function table(title,list,cols,global=false){
-    const h=document.createElement("h3");h.textContent=title;
-    const t=document.createElement("table");root.append(h,t);
-    function row(data,head=false){
-      const tr=t.insertRow();
+    add("h3",title);
+    if(!list.length){add("p","Inga resultat ännu.");return;}
+    const table=add("table","");
+    function row(dataRow,head=false){
+      const tr=table.insertRow();
       for(const i of cols){
-        const td=tr.insertCell();td.textContent=data[i]+(!head&&i===6?"%":"");
-        if(head&&global&&i){td.onclick=()=>{sort=i;game.records({rows,rivals})};td.style.cursor="pointer";if(i===sort)td.append(" ↓")}
+        const td=tr.insertCell();td.textContent=dataRow[i];
+        if(!head&&i===8)td.style.color=rankOf(dataRow[7])[1];
+        if(head&&global&&i>0&&i!==8){
+          td.onclick=()=>{sort=i;game.records(data)};td.style.cursor="pointer";
+          if(i===sort)td.append(" ↓");
+        }
       }
     }
-    row(["Namn","Matcher","Vinster","Kills","Döda","K/D","Vinst %"],true);
-    list.map(values).sort((a,b)=>b[sort]-a[sort]).forEach(r=>row(r));
+    row(["Namn","Matcher","Vinster","Kills","Döda","K/D","Vinst %","RP","Rank"],true);
+    const entries=list.map(([n,g,w,k,d,r=0])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g):0,r,rankLabel(r)]);
+    if(global)entries.sort((a,b)=>b[sort]-a[sort]);
+    entries.forEach(entry=>row(entry));
   }
-  table("Din statistik",rows.filter(r=>r[0]===game.player.name),[0,1,2,3,4,5,6]);
-  table("Motståndare",rivals,[0,3,4,5]);
-  table("Global leaderboard · tryck på en rubrik",rows,[0,1,2,3,4,5,6],true);
+  if(personal.length)table("Din statistik",personal,[0,1,2,3,4,5,6]);
+  table("Global topp 100",rows,[0,8,7,1,2,3,4,5,6],true);
+  if(rivals.length)table("Dina dueller",rivals,[0,3,4,5]);
+};
+game.rating=msg=>{
+  const out=document.getElementById("rank-result");
+  out.textContent=msg.total==null?"RP kunde inte sparas":"+"+msg.points+" RP · "+rankLabel(msg.total)+" · "+msg.total;
+  out.style.color=msg.total==null?"#ff986e":rankOf(msg.total)[1];
 };
 let refresh=0;
 
@@ -355,19 +397,21 @@ function frame(now) {
     victoryActions.hidden = !game.victory;
     document.body.classList.toggle("victory",!!game.victory);
     if (game.victory) {
+      document.getElementById("rank-result").textContent=guest?"":game.victory.result.ranked?"Sparar RP…":"Orankad match";
+      if(game.victory.rating)game.rating(game.victory.rating);
       closeChat();
       musicDrag = false;
     }
   }
   const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
-  stats.hidden=guest||!hub||game.chatOpen||!!game.invite;
+  stats.hidden=!accountsEnabled||!hub||game.chatOpen||!!game.invite;
   ready.hidden=!hub||!game.invite;
   if(!ready.hidden){
     if(records.open)records.close();ready.disabled=game.accepted;
     ready.textContent=(game.accepted?"REDO ✓":input.touch?"READY · TRYCK HÄR":"READY · KLICKA HÄR")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
   }
   if(!hub&&records.open)records.close();
-  if(records.open&&now>refresh){refresh=now+4000;game.net.send({t:"stats"})}
+  if(records.open&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
   input.touch?.taps.clear();
   game.draw();

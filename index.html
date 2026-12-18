@@ -23,7 +23,8 @@
       <input id="pass" required minlength="8" maxlength="128" type="password" placeholder="Lösenord" autocomplete="current-password">
       <output id="error"></output>
       <label class="check"><input id="calm" type="checkbox" /> Mindre ljuseffekter</label>
-      <div class="auth"><button type="submit">LOG IN</button><button type="submit" id="create">CREATE ACCOUNT</button></div>
+      <div class="auth"><button type="submit">Logga in</button><button type="submit" id="create">Skapa konto</button></div>
+      <button id="guest" type="submit" formnovalidate hidden>Spela som gäst</button>
     </form>
     <section id="picker" hidden aria-labelledby="pick-title">
       <header>
@@ -40,15 +41,16 @@
     </section>
   </div>
   <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Tillbaka</button></dialog>
-  <button id="stats" hidden>STATS</button>
+  <button id="stats" hidden>🏆 Topplista</button>
   <button id="ready" hidden></button>
-  <dialog id="records"><button>Stäng</button><h2>Statistik</h2><section></section></dialog>
+  <dialog id="records"><button>Stäng</button><h2>Topplista</h2><section></section></dialog>
   <form id="chat" class="hidden" autocomplete="off">
     <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Skriv ett meddelande" autocomplete="off" spellcheck="false" />
     <button type="submit">Skicka</button>
   </form>
   <div id="mobile-log" role="log"></div>
   <div id="victory-actions" hidden>
+    <output id="rank-result"></output>
     <button id="continue-game" type="button">Fortsätt till lobbyn</button>
   </div>
   <dialog id="owner-panel" aria-label="Konsol">

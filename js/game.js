@@ -1688,6 +1688,7 @@ export class Game {
       this.spark(msg.tx,msg.ty,"#74faff",14);
       return;
     }
+    if(msg.t==="rating"){if(this.victory)this.victory.rating=msg;return this.rating?.(msg)}
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
     if(msg.t==="launch"){
@@ -1793,6 +1794,7 @@ export class Game {
         this.fighters.push(f);
         if (f.isPlayer) this.player = f;
       }
+      f.rating=p.rating;
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
       if (typeof p.frags === "number") f.frags = p.frags;

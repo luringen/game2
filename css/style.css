@@ -527,3 +527,15 @@ dialog::backdrop{background:#02101de0}
   position:absolute; left:max(6px,env(safe-area-inset-left)); top:max(51px,env(safe-area-inset-top));
   min-width:40px; min-height:40px; font-size:21px;
 }
+
+#join #guest{background:#102a38;border:1px solid #34717c;color:#b9ebe7;box-shadow:none;padding:9px;font-size:15px;grid-column:2}
+#join button[hidden],#join input[hidden],#rank-result:empty{display:none}
+#join{max-height:96dvh;overflow-y:auto}
+#join .auth button{flex:1}
+#records table{width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+#records td:not(:first-child){text-align:right}
+#records progress{accent-color:#58ffda;width:100%;display:block}
+#records p,#records small{color:#acd3df;max-width:62ch}
+#rank-result{padding:9px 14px;background:#061426ed;border-radius:12px;font-weight:bold}
+.touch-mode #stats{left:max(54px,calc(env(safe-area-inset-left) + 48px));font-size:13px}
+@media(max-width:540px){#victory-actions{gap:4px}#rank-result{font-size:12px;padding:6px}}

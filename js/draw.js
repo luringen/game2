@@ -1,3 +1,4 @@
+import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
 import { deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
@@ -2166,6 +2167,11 @@ export function drawCharacter(ctx, f, time) {
   ctx.strokeStyle = "#17233b";
   ctx.lineWidth = 4;
   const tag = f.level > 1 ? "LV "+f.level+"  "+f.name : f.name;
+  if(Number.isFinite(f.rating)){
+    const [,color,symbol]=rankOf(f.rating);
+    const x=f.x-ctx.measureText(tag).width/2-11;
+    ctx.strokeText(symbol,x,plateY);ctx.fillStyle=color;ctx.fillText(symbol,x,plateY);
+  }
   ctx.strokeText(tag, f.x, plateY);
   ctx.fillStyle = f.isPlayer ? "#ffe680" : "#ffffff";
   ctx.fillText(tag, f.x, plateY);

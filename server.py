@@ -488,6 +488,7 @@ def public_player(room, p, ult=False):
         "name": p["name"],
         "look": p["look"],
         "armed": p.get("armed", "pistol"),
+        "rating": p.get("session",{}).get("rating"),
         "level": p["level"],
         "special":p.get("special"),"specialCd":left(p,"skill_at"),"active":left(p,"active"),
         "root":left(p,"root"),"gold":p.get("gold",False),
@@ -817,7 +818,9 @@ async def on_hello(session, writer, msg, host):
     special=msg.get("special")
     if not name or not isinstance(special,str) or special not in SPECIALS:
         return
-    if any(q["name"]==name for r in rooms.values() for q in r["players"].values()):
+    if any(q["name"].casefold()==name.casefold() and
+           (q.get("session",{}).get("rating") is None)==(session.get("rating") is None)
+           for r in rooms.values() for q in r["players"].values()):
         await send_json(writer,dict(t="error",msg="Kontot spelar redan."))
         return
     code=next((k for k,r in rooms.items() if r["phase"]=="hub" and not r.get("invite") and len(r["players"])<4),secrets.token_hex(6))
@@ -939,8 +942,10 @@ def kill_player(room, victim, attacker):
     if attacker is not None and attacker is not victim:
         if attacker["level"] >= 12 and attacker["alive"]:
             attacker["shield"] = min(SHIELD_HP, attacker["shield"] + 8)
-        if not attacker.get("bot") and not victim.get("bot"):
-            room["duels"].append((attacker["name"].casefold(),victim["name"].casefold()))
+        killer=attacker.get("session",{}).get("user")
+        killed=victim.get("session",{}).get("user")
+        if killer and killed:
+            room["duels"].append((killer,killed))
         attacker["frags"] += 1
         attacker["streak"] += 1
         now = time.monotonic()
@@ -1575,7 +1580,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(duels=[],participants={p["id"]:p["name"].casefold() for p in room["players"].values() if not p.get("bot")})
+    room.update(duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["bot_shots"] = []
@@ -1614,6 +1619,24 @@ def begin_match(room, mode, now):
     broadcast(room, snap_of(room))
 
 
+pending_saves=set()
+
+
+async def save_scores(entries,duels):
+    scores=[(session["user"],int(points==30),points) for session,_,points in entries]
+    try:
+        async with accounts.writes:
+            totals=await asyncio.to_thread(accounts.record,scores,duels)
+    except (sqlite3.Error,OSError,ValueError):
+        print("Kunde inte spara matchresultat",flush=True)
+        totals={}
+    for session,player,points in entries:
+        total=totals.get(session["user"])
+        if total is not None:
+            session["rating"]=total
+        enqueue(player,dict(t="rating",total=total,points=points if total is not None else 0))
+
+
 def end_match(room, now):
     if room.get("phase") == "result":
         return
@@ -1629,11 +1652,6 @@ def end_match(room, now):
     comeback = room.get("eaten",0) >= GOAL
     if comeback:
         standings = sorted(standings,key=lambda p:p["id"] != room["monster"])
-    if standings and len(room.get("participants",{}))>=2 and accounts.available():
-        try:
-            accounts.record(room["participants"],standings[0]["id"],room["duels"])
-        except (sqlite3.Error,OSError):
-            print("Statistik kunde inte sparas",flush=True)
     room.update(bombs=[],deadline=0,monster="")
     title = standings[0]["name"] if standings else ""
     if room.get("mode") == "ctf":
@@ -1645,6 +1663,16 @@ def end_match(room, now):
                       deaths=p["deaths"], bounties=p["bounties"])
                  for p in standings],
     }
+    finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
+    ranked=room["mode"]=="dm" and len(finishers)>=2 and bool(standings)
+    room["result"]["ranked"]=ranked
+    if ranked:
+        entries=[(p["session"],p,30 if p["id"]==standings[0]["id"] else 10)
+                 for p in finishers if p.get("session",{}).get("user")]
+        if entries:
+            task=asyncio.create_task(save_scores(entries,room["duels"]))
+            pending_saves.add(task)
+            task.add_done_callback(pending_saves.discard)
     for pid, p in list(room["players"].items()):
         if p.get("bot"):
             remove_bot(room, pid)
@@ -2122,6 +2150,7 @@ def console_message(room, player, msg):
         if room["place"]!="arena" or room["mode"]!="dm" or room["phase"]!="play" or room["deadline"]<=now:
             enqueue(player,dict(t="console",text="Kräver en pågående Deathmatch."))
             return
+        room["participants"]=set()
         room["deadline"]=now+10
         snap=snap_of(room)
         snap["match"]["timerReset"]=True
@@ -2173,7 +2202,8 @@ async def handle_message(session, writer, host, raw):
     if not isinstance(msg, dict):
         return
     kind = msg.get("t")
-    if kind=="guest" and not session["id"] and not accounts.available():
+    if kind=="guest" and not session["id"]:
+        session.update(user=None,rating=None)
         session["account"]=clean_name(msg.get("name")) if str(msg.get("name") or "").strip() else "Gäst-"+secrets.token_hex(3)
         await send_json(writer,dict(t="account",name=session["account"]))
         return
@@ -2186,11 +2216,12 @@ async def handle_message(session, writer, host, raw):
         session["retry"]=time.monotonic()+1
         try:
             async with accounts.gate:
-                name=await asyncio.to_thread(accounts.login,msg.get("name"),msg.get("password"),msg.get("create") is True)
-        except (OSError,sqlite3.Error):
-            await send_json(writer,dict(t="error",msg="Kontolagring saknas. Kontrollera serverns disk."))
+                account=await asyncio.to_thread(accounts.login,msg.get("name"),msg.get("password"),msg.get("create") is True)
+        except (OSError,sqlite3.Error,ValueError):
+            await send_json(writer,dict(t="error",msg="Kontotjänsten svarar inte. Prova gästläge."))
             return
-        session["account"]=name
+        name,rating=account or (None,None)
+        session.update(account=name,user=name.casefold() if name else None,rating=rating)
         await send_json(writer,dict(t="account",name=name) if name else dict(t="error",msg="Namnet är upptaget eller uppgifterna är fel."))
         return
     if kind == "hello":
@@ -2202,7 +2233,12 @@ async def handle_message(session, writer, host, raw):
         return
     room = rooms[code]
     if kind=="stats" and room["phase"]=="hub" and accounts.available() and now_stats(player):
-        enqueue(player,accounts.stats(player["name"].casefold()))
+        try:
+            async with accounts.gate:
+                data=await asyncio.to_thread(accounts.stats,session.get("user") or "")
+            enqueue(player,data)
+        except (OSError,sqlite3.Error,ValueError):
+            enqueue(player,dict(t="stats",error="Topplistan är tillfälligt otillgänglig."))
         return
     if kind=="ready" and room.get("invite") and time.monotonic()<room["invite"]:
         room["ready"].add(player["id"])
