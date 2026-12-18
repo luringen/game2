@@ -84,7 +84,8 @@ CHASE_RESPAWN, CHASE_IMMUNITY = 1, 1
 MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 510, 25, 100
 WALL_TIME, WALL_CD = 5, 30
-FINALS = ("freeze", "versus", "chase","triumph")
+REVEAL, OUTRO = 1.65, 2.25
+FINALS = ("freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
 CRATES = (
     (1000, 514, 114, 28),
@@ -496,7 +497,7 @@ def public_player(room, p, ult=False):
         "y": round(p["y"]),
         "a": round(p["a"], 3),
         "hp": p["hp"],
-        "eaten": not p["alive"] and room["phase"]=="chase",
+        "eaten": not p["alive"] and room["phase"] in ("chase","triumph","outro"),
         "life":p.get("life",0),
         "frags": p["frags"],
         "bounties": p["bounties"],
@@ -574,7 +575,8 @@ def match_blob(room):
         "e": round(elapsed, 3),
         "invite":left(room,"invite"),"ready":list(room.get("ready",())),
         "remaining": left(room,"deadline"),
-        "monster": room.get("monster","") if phase in ("versus","chase","triumph") else "",
+        "selected": room.get("monster","") if phase=="reveal" else "",
+        "monster": room.get("monster","") if phase in ("versus","chase","triumph","outro") else "",
         "eaten": room.get("eaten",0), "goal":GOAL, "scale":MONSTER_SIZE, "speed":MONSTER_SPEED,
         "bombs": [dict(x=g["x"],y=g["y"],life=left(g,"end")) for g in room.get("bombs",[])],
         "bounty": bounty_target(room),
@@ -756,7 +758,6 @@ def new_player(room, pid, name, spot, team=""):
         "laser": False,
         "alive": True,
         "safe": time.monotonic() + SAFE_TIME,
-        "last_gun": 0.0,
         "last_knife": 0.0,
         "last_state": 0.0,
         "kit": {},
@@ -925,7 +926,7 @@ def kill_player(room, victim, attacker):
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
-    victim["beach_shots"] = {}
+    victim["pending_shots"] = {}
     victim["kit"] = {}
     victim["shield"] = 0
     victim["surf_until"] = 0.0
@@ -976,6 +977,24 @@ def hurt_player(room, victim, attacker, amount, knife=False):
     })
 
 
+# Track each volley from its firing position. Close-together impacts are valid
+# even when the shooter moved or switched weapons during the flight.
+PROJECTILES = {"pistol": (1.5, 1), "ak": (1.2, 1), "sniper": (.85, 1),
+               **{name: spec[3:] for name,spec in BEACH_GUNS.items()}}
+
+
+def consume_projectile(player,msg,weapon,now):
+    shots=player.get("pending_shots",{}).get(weapon,[])
+    for shot in shots:
+        if shot["expires"] < now or shot["id"] != msg.get("shot"):
+            continue
+        shot["left"]-=1
+        if not shot["left"]:
+            shots.remove(shot)
+        return shot["origin"]
+    return None
+
+
 async def on_shoot(room, player, msg):
     now = time.monotonic()
     if room.get("place") != "arena" or not player["alive"]:
@@ -990,7 +1009,7 @@ async def on_shoot(room, player, msg):
     elif weapon == "grenade":
         gap = 0.2 if ult else 0.55
     elif weapon == "ak":
-        gap = 0.07 if ult else (.09 if player["level"] >= 14 else .10)
+        gap = (.038 if player["level"] >= 14 else .044) if ult else (.09 if player["level"] >= 14 else .10)
     elif weapon == "fire":
         if player["kit"].get("fire", 0) < 1 or now < player.get("fire_reload", 0):
             return
@@ -1006,18 +1025,19 @@ async def on_shoot(room, player, msg):
         if mag <= 0:
             player["fire_reload"] = now + FIRE_RELOAD
         gap = 0
-    # Cooldown belongs to the gun just fired, even when switching to Void Sniper.
-    if now < player["shot_ready"]:
+    # Allow short network jitter, carrying early time forward instead of
+    # reducing the sustained cooldown. Never rate-limit arrival times of hits.
+    ready=player["shot_ready"]
+    if now+.055 < ready or (weapon in GUNS and player["kit"].get(weapon,0)<=0):
         return
-    if weapon in GUNS:
-        if player["kit"].get(weapon, 0) <= 0:
-            return
-    if weapon in BEACH_GUNS or weapon == "sniper":
-        life, count = (.85, 1) if weapon == "sniper" else BEACH_GUNS[weapon][3:]
-        shots = player.setdefault("beach_shots", {})
-        shots[weapon] = [end for end in shots.get(weapon, []) if end > now] + [now + life + .25] * count
+    if weapon in PROJECTILES:
+        life,count=PROJECTILES[weapon]
+        shots=player.setdefault("pending_shots",{})
+        live=[s for s in shots.get(weapon,[]) if s["expires"]>now]
+        live.append(dict(id=msg.get("shot"),origin=position(player),expires=now+life+.3,left=count))
+        shots[weapon]=live
     player["armed"] = weapon
-    player["shot_ready"] = now + gap
+    player["shot_ready"] = max(now,ready) + gap
     broadcast(room, {
         "t": "shot",
         "pierce":player.get("special")=="pierce" and player.get("active",0)>now,
@@ -1036,19 +1056,19 @@ async def on_hit(room, player, msg):
     knife = bool(msg.get("knife"))
     weapon = str(msg.get("w") or ("knife" if knife else "pistol"))
     target_id = str(msg.get("target") or "")
-    if weapon in BEACH_GUNS or weapon == "sniper":
-        shots = player.get("beach_shots", {}).get(weapon, [])
-        while shots and shots[0] < now:
-            shots.pop(0)
-        if knife or not shots or not player["kit"].get(weapon):
+    origin=position(player)
+    if weapon in PROJECTILES:
+        if knife or (weapon!="pistol" and not player["kit"].get(weapon)):
             return
-        shots.pop(0)
+        origin=consume_projectile(player,msg,weapon,now)
+        if origin is None:
+            return
     target = room["players"].get(target_id)
     if not target or target is player or not target["alive"]:
         return
     if room.get("mode") == "ctf" and target.get("team") and target["team"] == player.get("team"):
         return
-    dist = math.hypot(target["x"] - player["x"], target["y"] - player["y"])
+    dist = math.dist(origin,position(target))
     if weapon == "grenade":
         return
     if knife:
@@ -1074,10 +1094,8 @@ async def on_hit(room, player, msg):
         player["last_laser"] = now
         amount = LASER_DAMAGE
     elif weapon == "ak":
-        ult = room.get("ult") == player["id"] and now < room.get("ult_until", 0)
-        if player["kit"].get("ak", 0) < 1 or dist > 2280 or now - player.get("last_ak", 0) < (0.07 if ult else 0.1):
+        if dist > 2280:
             return
-        player["last_ak"] = now
         amount = AK_DAMAGE
     elif weapon == "board":
         if player["kit"].get("board", 0) < 1 or dist > 1800:
@@ -1088,14 +1106,10 @@ async def on_hit(room, player, msg):
             return
         seen.add(key)
         amount = 55
-    else:
-        gun_gap = .28 if player["level"] >= 2 else .36
-        if room.get("ult") == player["id"] and now < room.get("ult_until", 0):
-            gun_gap = .1
-        if dist > GUN_REACH or now - player["last_gun"] < gun_gap:
-            return
-        player["last_gun"] = now
+    elif weapon=="pistol" and dist<=GUN_REACH:
         amount = GUN_DAMAGE
+    else:
+        return
     if target["dodge"] or now < target["safe"]:
         return
     if not knife and blocks_shot(room,target,num(msg.get("angle"), math.atan2(target["y"]-player["y"],target["x"]-player["x"])),amount,msg.get("x"),msg.get("y")):
@@ -1443,12 +1457,13 @@ def fire_bot(room, bot, now):
     if now < bot["fire_at"] or not clear_shot(room, (x,y),position(target)):
         return
     bot["fire_at"] = now + gap*(.45 if room["ult"] == bot["id"] else 1.7)
-    muzzle = 70 if weapon == "sniper" else 46
+    muzzle = RADIUS
     x,y = x+math.cos(angle)*muzzle,y+math.sin(angle)*muzzle
     broadcast(room, {"t":"shot","id":bot["id"],"x":round(x),"y":round(y),"a":angle,"w":weapon})
     for spread in ((-.17,-.085,0,.085,.17) if weapon == "shell" else (0,)):
         room["bot_shots"].append(dict(owner=bot["id"], x=x, y=y, radius=radius,
             vx=math.cos(angle+spread)*speed, vy=math.sin(angle+spread)*speed,
+            muzzle_time=((70 if weapon=="sniper" else 46)-muzzle)/speed,
             weapon=weapon, damage=damage, life=life, pierce=weapon=="sniper"))
 
 
@@ -1458,9 +1473,11 @@ def advance_bot_shot(room, shot, dt, now):
         return False
     dt = min(dt,shot["life"])
     shot["life"] -= dt
+    dt+=shot.pop("muzzle_time",0)
     steps = math.ceil(math.hypot(shot["vx"],shot["vy"])*dt/12)
     r = shot["radius"]
     for _ in range(steps):
+        px,py=position(shot)
         shot["x"] += shot["vx"]*dt/steps
         shot["y"] += shot["vy"]*dt/steps
         x,y = position(shot)
@@ -1474,7 +1491,10 @@ def advance_bot_shot(room, shot, dt, now):
                 depth=(x-p["x"])*nx+(y-p["y"])*ny
                 if 22<=depth<=34 and blocks_shot(room,p,math.atan2(shot["vy"],shot["vx"]),shot["damage"],x,y):
                     return False
-            if math.dist((x,y),position(p)) <= RADIUS+r:
+            # Closest point on the traveled segment, including grazing shots.
+            dx,dy=x-px,y-py
+            u=clamp(((p["x"]-px)*dx+(p["y"]-py)*dy)/max(.000001,dx*dx+dy*dy),0,1)
+            if math.hypot(px+u*dx-p["x"],py+u*dy-p["y"]) <= RADIUS+r:
                 if now >= p["safe"] and not blocks_shot(room,p,math.atan2(shot["vy"],shot["vx"]),shot["damage"],x,y):
                     hurt_player(room,p,owner,shot["damage"])
                     if shot.get("weapon")=="arc":
@@ -1573,7 +1593,7 @@ def begin_match(room, mode, now):
         p.update(combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
-        p["beach_shots"] = {}
+        p["pending_shots"] = {}
         p["shot_ready"] = 0
         p["team"] = ("teal" if i % 2 == 0 else "coral") if mode == "ctf" else ""
         spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else SPAWNS
@@ -1594,6 +1614,13 @@ def begin_match(room, mode, now):
 
 def end_match(room, now):
     if room.get("phase") == "result":
+        return
+    # Triumph already holds the last bite on screen for the victory cue.
+    if room["phase"] not in ("triumph","outro"):
+        room.update(phase="outro",deadline=now+OUTRO)
+        broadcast(room,snap_of(room))
+        return
+    if now<room["deadline"]:
         return
     # Freeze all four scores and costumes before removing the bots.
     standings = room.get("standings") or ranking(room)
@@ -1661,6 +1688,9 @@ def update_match(room, dt, now):
             room["next_snap"] = now + 0.2
             broadcast(room, snap_of(room))
         return
+    if room["phase"] in FINALS:
+        finale(room,dt,now)
+        return
     if room.get("mode") == "ctf":
         tick_flags(room, now)
         if max(room["ctf_score"].values() or [0]) >= 3:
@@ -1670,9 +1700,6 @@ def update_match(room, dt, now):
         if now >= room["deadline"]:
             room.update(phase="play", deadline=room["started"]+MATCH_LEN)
             broadcast(room,snap_of(room))
-        return
-    if room["phase"] in FINALS:
-        finale(room,dt,now)
         return
     if now >= room["deadline"]:
         rows = ranking(room)
@@ -1898,7 +1925,7 @@ def bite(room,p,now):
 
 def finale(room,dt,now):
     players=room["players"]
-    if room["phase"]=="triumph":
+    if room["phase"] in ("triumph","outro"):
         if now>=room["deadline"]:
             end_match(room,now)
         return
@@ -1909,7 +1936,15 @@ def finale(room,dt,now):
         if not eligible:
             end_match(room,now)
             return
-        room.update(phase="versus",monster=room.pop("test_monster",None) or random.choice(eligible),deadline=now+INTRO)
+        forced=room.pop("test_monster",None)
+        room.update(phase="reveal",monster=forced or random.choice(eligible),deadline=now+(0 if forced else REVEAL))
+        if not forced:
+            broadcast(room,snap_of(room))
+            return
+    if room["phase"]=="reveal":
+        if now<room["deadline"]:
+            return
+        room.update(phase="versus",deadline=now+INTRO)
         for i,p in enumerate(players.values()):
             x,y=SPAWNS[i]
             p.update(active=0,root=0,pull=None,gold=False,x=x,y=y,alive=True,hp=100,safe=0,shield=0,wall_end=0,
@@ -2167,7 +2202,7 @@ async def handle_message(session, writer, host, raw):
     if player["id"] in room["pending"]:
         return
     now=time.monotonic()
-    if room["phase"] in ("ready","freeze","versus","triumph") and kind!="say":
+    if room["phase"] in ("ready","freeze","reveal","versus","triumph","outro") and kind!="say":
         return
     if room["phase"]=="chase":
         if kind=="bite":
@@ -2175,7 +2210,9 @@ async def handle_message(session, writer, host, raw):
         if kind not in ("state","say"):
             return
     if room["phase"]=="play":
-        if player.get("root",0)>now and kind!="say":
+        # A projectile that left the weapon before a shield or stun can still land.
+        in_flight = kind=="hit" and not msg.get("knife") and str(msg.get("w")) in PROJECTILES
+        if player.get("root",0)>now and kind!="say" and not in_flight:
             return
         if now>=room["deadline"]:
             return
@@ -2202,9 +2239,9 @@ async def handle_message(session, writer, host, raw):
             enqueue(player,dict(t="wall_ack",up=bool(msg.get("up"))))
             broadcast(room,snap_of(room))
             return
-        if player["wall_end"]>now and kind not in ("state","say"):
+        if player["wall_end"]>now and kind not in ("state","say") and not in_flight:
             return
-        if player.get("gold") and kind in ("shoot","hit") and not msg.get("knife"):
+        if player.get("gold") and kind in ("shoot","hit") and not msg.get("knife") and not in_flight:
             return
         if kind=="gold" and player.get("gold") and player["alive"]:
             player["gold"]=False

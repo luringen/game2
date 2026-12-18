@@ -71,17 +71,17 @@ export class Sfx {
 
   phaseSound(phase){
     const when=(this.ctx?.currentTime||0)+.015;
-    this.inBoss=phase==="versus"||phase==="chase";
+    this.inBoss=phase==="chase";
     if(!this.inBoss){
       this.boss?.stop();
       this.boss=null;
     }else if(!this.boss)this.boss=this.cue(5,0,when);
-    // Let the final syllable play over the opening chord.
-    if(phase!=="versus"||this.previousPhase!=="freeze")this.sequence?.stop();
+    // Let the final syllable play during the lottery result.
+    if(phase!=="reveal"||this.previousPhase!=="freeze")this.sequence?.stop();
     this.previousPhase=phase;
     this.sequence=null;
     this.pauseBackground(phase!=="hub");
-    const i={ready:11,play:15,freeze:10,versus:6,triumph:7}[phase];
+    const i={ready:11,play:15,freeze:10,chase:6,triumph:7}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
   }
 

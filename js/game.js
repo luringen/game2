@@ -481,7 +481,10 @@ export class Game {
       }
     }
 
-    for (const f of this.fighters) this.updateFighter(f, dt);
+    for (const f of this.fighters) {
+      f.frameX=f.x;f.frameY=f.y;
+      this.updateFighter(f, dt);
+    }
 
     const living = this.fighters.filter((f) => f.respawn <= 0);
     if (this.online) {
@@ -982,12 +985,13 @@ export class Game {
   updateBullets(dt) {
     const next = [];
     for (const b of this.bullets) {
+      // Sweep the muzzle span on the first frame too, preserving full range.
+      const travel=Math.min(dt,b.life)+(b.muzzleTravel||0);
+      b.muzzleTravel=0;
       b.life -= dt;
-      if (b.life <= 0) {
-        if (b.weapon === "board") {
-          const owner = this.fighters.find((f) => f.id === b.owner);
-          if (owner) owner.board = false;
-        }
+      if (b.life <= 0 && b.weapon==="board") {
+        const owner = this.fighters.find((f) => f.id === b.owner);
+        if (owner) owner.board = false;
         continue;
       }
 
@@ -1017,20 +1021,20 @@ export class Game {
           }
         }
       }
-      const dist = Math.hypot(b.vx, b.vy) * dt;
+      const dist = Math.hypot(b.vx, b.vy) * travel;
       const steps = Math.max(1, Math.ceil(dist / 12));
       let hit = false;
       for (let i = 0; i < steps; i++) {
         b.prevX = b.x;
         b.prevY = b.y;
-        b.x += (b.vx * dt) / steps;
-        b.y += (b.vy * dt) / steps;
-        if (this.bulletImpact(b)) {
+        b.x += (b.vx * travel) / steps;
+        b.y += (b.vy * travel) / steps;
+        if (this.bulletImpact(b,i/steps,1/steps)) {
           hit = true;
           break;
         }
       }
-      if (!hit) next.push(b);
+      if (!hit && b.life>0) next.push(b);
     }
     this.bullets = next;
     for (const f of this.fighters) {
@@ -1039,7 +1043,7 @@ export class Game {
     }
   }
 
-  bulletImpact(b) {
+  bulletImpact(b,start=0,span=1) {
     if(b.weapon==="blade"){
       if(this.blocks.some(box=>circleHitsBox(b.x,b.y,b.r,box)))return true;
       if(this.place==="hub")for(const q of this.range||[]){
@@ -1109,7 +1113,13 @@ export class Game {
           }
         }
       }
-      if (Math.hypot(f.x - b.x, f.y - b.y) > f.r + b.r) continue;
+      // Sweep in the target’s moving frame. Do not sweep across teleports.
+      const moving=Math.hypot(f.x-f.frameX,f.y-f.frameY)<90;
+      const mx=moving?f.x-f.frameX:0,my=moving?f.y-f.frameY:0;
+      const x=b.prevX-f.x+mx*(1-start),y=b.prevY-f.y+my*(1-start);
+      const dx=b.x-b.prevX-mx*span,dy=b.y-b.prevY-my*span;
+      const u=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,1);
+      if(Math.hypot(x+dx*u,y+dy*u)>f.r+b.r)continue;
       if (b.weapon === "board") {
         const leg = b.returning ? "back" : "out";
         const key = f.id + ":" + leg;
@@ -1131,13 +1141,10 @@ export class Game {
         sfx.shoot(0.35);
         return false;
       }
-      if (b.cosmetic) {
-        this.spark(b.x,b.y,b.weapon==="sniper"?"#da9cff":b.weapon==="ak"?"#6efbff":"#fffaf0",b.weapon==="sniper"?16:6);
-        return true;
-      }
+      if (b.cosmetic) return true;
       if (this.online && f.isRemote) {
-        if (this.net) this.net.send({ t: "hit", target: f.id, knife: false, x:b.x, y:b.y, angle: Math.atan2(b.vy,b.vx), w: b.weapon || "pistol" });
-        this.spark(b.x,b.y,b.weapon==="sniper"?"#da9cff":b.weapon==="ak"?"#6efbff":"#fffaf0",b.weapon==="sniper"?16:6);
+        this.net?.send({t:"hit",target:f.id,shot:b.shot,x:b.x,y:b.y,
+          angle:Math.atan2(b.vy,b.vx),w:b.weapon||"pistol"});
         return true;
       }
       const attacker = this.fighters.find((item) => item.id === b.owner);
@@ -1800,7 +1807,7 @@ export class Game {
       f.bombCd=p.bombCd||0;
       f.monster=msg.match?.monster===f.id;
       f.r=f.monster ? 20*msg.match.scale : 20;
-      if(next==="chase" || next==="versus" || next==="ready"){
+      if(next==="chase" || next==="versus" || next==="ready" || ((next==="outro"||next==="triumph") && msg.match.monster)){
         if(!f.isPlayer){
           f.tx=p.x; f.ty=p.y; f.ta=p.a;
           if(p.dodge)f.dodgeT=.12;
@@ -1847,7 +1854,8 @@ export class Game {
         f.tx = p.x;
         f.ty = p.y;
         f.ta = p.a || 0;
-        if (p.dodge) f.dodgeT = Math.max(f.dodgeT, 0.12);
+        f.invuln=p.safe||0;
+        f.dodgeT=p.dodge ? .12 : 0;
         if (p.knife) f.knifeT = Math.max(f.knifeT, 0.2);
         f.laserOn = !!p.laser;
         if (p.hp > 0) {
@@ -2016,7 +2024,7 @@ export class Game {
     }
     if (BEACH[msg.w]) {
       const spec = BEACH[msg.w];
-      this.addVolley({...spec, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
+      this.addVolley({...spec, muzzleTravel:26/spec.speed, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
         vx:Math.cos(angle)*spec.speed, vy:Math.sin(angle)*spec.speed, cosmetic:true, damage:0},angle);
       sfx.shoot(.2);
       return;
@@ -2028,6 +2036,7 @@ export class Game {
       y: msg.y,
       vx: Math.cos(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
       vy: Math.sin(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
+      muzzleTravel:sniper?50/1500:26/(ak?880:BULLET_SPEED),
       r: sniper ? 3 : ak ? 3.5 : 5,
       owner: msg.id,
       color,
@@ -2049,6 +2058,7 @@ export class Game {
     const dealt = Math.max(0, Math.round(before - msg.hp));
     if (msg.knife || dealt > 0 || soaked > 0) {
       victim.hitFlash = 1;
+      this.spark(victim.x,victim.y,soaked?"#6efbff":"#fffaf0",7);
       const blocked = soaked > 0 && dealt <= 0;
       this.floaters.push({
         x: victim.x + (Math.random() - 0.5) * 12,
@@ -2246,9 +2256,13 @@ export class Game {
 
   spawnShot(f, angle, spec) {
     const spawn = f.angle;
+    const muzzle=spec.weapon==="board"||spec.weapon==="fire"?46:f.r;
+    this.shotSequence=(this.shotSequence||0)+1;
     const bullet = {
-      x: f.x + Math.cos(spawn) * (spec.weapon === "sniper" ? 70 : 46),
-      y: f.y + Math.sin(spawn) * (spec.weapon === "sniper" ? 70 : 46),
+      shot:this.shotSequence,
+      muzzleTravel:((spec.weapon==="sniper"?70:46)-muzzle)/spec.speed,
+      x: f.x + Math.cos(spawn) * muzzle,
+      y: f.y + Math.sin(spawn) * muzzle,
       vx: Math.cos(angle) * spec.speed,
       vy: Math.sin(angle) * spec.speed,
       r: spec.r,
@@ -2267,7 +2281,7 @@ export class Game {
         x: Math.round(bullet.x),
         y: Math.round(bullet.y),
         a: Math.round(angle * 1000) / 1000,
-        w: spec.weapon,
+        w: spec.weapon,shot:bullet.shot,
       });
     }
     for (let i = 0; i < 4; i++) {
@@ -2596,7 +2610,7 @@ export class Game {
 
   levelUp(level) {
     const f = this.player;
-    if (!f || !rewards[level]) return;
+    if (!f || level<2 || !rewards[level]) return;
     sfx.cue([null,14,13,12,9,8,14,13,12,14,16,14,14,13,12,14][level]);
     if (level === 10 || level === 15) sfx.chime([523,659,784,1047,1319]);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
@@ -2709,7 +2723,8 @@ export class Game {
     this.readyCount=msg.ready?.length||0;
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
-    this.frozen=["ready","freeze","versus","triumph"].includes(msg.phase);
+    this.selectedMonster=msg.selected;
+    this.frozen=["ready","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
     this.chase=msg.phase==="chase";
     this.monsterSpeed=msg.speed;
     this.eaten=msg.eaten;
@@ -2724,7 +2739,7 @@ export class Game {
         this.spawnWait=0;
         this.input.clear();
       }
-      if(msg.phase==="play")sfx.cue(14);
+      if(msg.phase==="outro")this.input.clear();
       if(msg.phase==="ready" || msg.phase==="freeze" || msg.phase==="versus" || msg.phase==="triumph"){
         this.input.clear();
         this.effects=[];this.jumps=[];this.echoes=[];this.floaters=[];this.particles=[];
@@ -2936,7 +2951,7 @@ export class Game {
       time: this.time,
       place: this.place,
       alarm: false,
-      danger:this.chase||this.phaseName==="versus",
+      danger:this.chase||["versus","triumph","outro"].includes(this.phaseName),
       cursor:this.place==="hub"&&!this.input.touch?this.screenToWorld(this.input.mouse.cssX,this.input.mouse.cssY):null,
       calm: this.calm,
       player: this.player,
@@ -2969,7 +2984,7 @@ export class Game {
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster) seaBeast(ctx,f,this.time,this.chase && this.remaining<=10,this.calm);
       else {
-        f.unarmed=this.chase || ["versus","triumph"].includes(this.phaseName) || f.wall>0 || f.gold;
+        f.unarmed=this.chase || ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         drawCharacter(ctx,f,this.time);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
@@ -3045,7 +3060,7 @@ export class Game {
 
     const {mouse,touch} = this.input;
     const hud = {
-      touch: !!touch, remaining:this.remaining, chase:this.chase, goal:this.goal,eaten:this.eaten, frozen:this.frozen, linked:!this.linkLost,
+      selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase, goal:this.goal,eaten:this.eaten, frozen:this.frozen, linked:!this.linkLost,
       fight:this.phaseName==="play" && this.matchTime<.85,
       lounge: this.place === "hub",
       player: this.player,

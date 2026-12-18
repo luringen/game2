@@ -148,7 +148,20 @@ function intro(c,h,w,height){
   const mid=w/2,y=height/2, n=Math.max(1,Math.ceil(h.remaining));
   c.save();c.translate(mid,y);
   const k=Math.min(1,w/690,height/510);c.scale(k,k);
-  if(h.phase==="triumph"){
+  if(h.phase==="outro"){
+    const boss=h.rows.some(r=>r.monster);
+    panel(c,-186,-height*.23-38,372,76,mint);
+    text(c,boss?"TIDEN ÄR UTE":"MATCHEN ÄR SLUT",0,-height*.23-12,24,mint);
+    text(c,boss?h.eaten+" / "+h.goal+" uppätna":"Resultat följer",0,-height*.23+16,18);
+  }else if(h.phase==="reveal"){
+    const chosen=h.rows.find(r=>r.id===h.selected);
+    panel(c,-192,-63,384,126,gold);
+    text(c,"MONSTRET ÄR",0,-35,22,gold);
+    if(chosen){
+      portrait(c,chosen,-124,17,78);
+      text(c,chosen.name,32,17,31,chosen.isPlayer?mint:"white",238);
+    }
+  }else if(h.phase==="triumph"){
     text(c,"☠",0,-100,66,hot);
   }else if(h.phase==="versus"){
     const m=h.rows.find(r=>r.monster), others=h.rows.filter(r=>!r.monster);
@@ -174,7 +187,7 @@ function intro(c,h,w,height){
 }
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
-  if(h.phase==="freeze"||h.phase==="triumph"){
+  if(["freeze","reveal","triumph"].includes(h.phase)){
     c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.08:.45)+")";c.fillRect(0,0,w,height);
   }
   if(h.player.gold&&!h.frozen&&h.crosshair){
