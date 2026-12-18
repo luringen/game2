@@ -9,16 +9,16 @@ export function installTouch(input, game, openChat) {
   panel.hidden = true;
   panel.innerHTML = `
 
-    <button data-ui="full" aria-label="Helskärm">⛶</button>
+    <button data-ui="full" aria-label="Fullscreen">⛶</button>
     <div class="toolbar">
-      <button data-ui="board">Tavla</button><button data-ui="chat">Chatt</button>
-      <button data-ui="music" aria-label="Musik">${svg("music")}</button>
+      <button data-ui="board">Scores</button><button data-ui="chat">Chat</button>
+      <button data-ui="music" aria-label="Music">${svg("music")}</button>
     </div>
     <div class="sound" hidden><button data-ui="mute"></button>
-      <input aria-label="Musikvolym" type="range" min="0" max="1" step=".05">
+      <input aria-label="Music volume" type="range" min="0" max="1" step=".05">
     </div>
-    <div class="stick move"><span>GÅ</span></div>
-    <div class="stick aim"><span>SIKTA</span></div>
+    <div class="stick move"><span>MOVE</span></div>
+    <div class="stick aim"><span>AIM</span></div>
     ${["dash","blade","hook","wall","bomb","dance","hand","boots","heal","golden","blast","pierce"].map(id=>
       `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<b></b><small></small>${id==="dash"?"<i></i><i></i>":""}</button>`).join("")}
     <button class="use" data-action="KeyE" hidden></button>
@@ -48,7 +48,7 @@ export function installTouch(input, game, openChat) {
     if (stick.classList.contains("move")) pad.x = pad.y = 0;
     else {
       pad.firing = false;
-      label(stick.firstElementChild,"SIKTA");
+      label(stick.firstElementChild,"AIM");
     }
   }
 
@@ -117,13 +117,13 @@ export function installTouch(input, game, openChat) {
         const root=document.documentElement;
         const exit=document.fullscreenElement||document.webkitFullscreenElement;
         const fn=exit?(document.exitFullscreen||document.webkitExitFullscreen):(root.requestFullscreen||root.webkitRequestFullscreen);
-        const unavailable=()=>{label(button,"Helskärm stöds ej");setTimeout(()=>label(button,"⛶"),2000)};
+        const unavailable=()=>{label(button,"Fullscreen unavailable");setTimeout(()=>label(button,"⛶"),2000)};
         if(fn)Promise.resolve(fn.call(exit?document:root)).catch(unavailable);
         else unavailable();
         break;
       }
       case "chat": openChat(); break;
-      case "board": board = !board; break;
+      case "board": if(game.phaseName==="hub")game.openBoard();else board = !board; break;
       case "music": sound.hidden = !sound.hidden; slider.value = sfx.musicVolume; break;
       case "mute": sfx.toggleMusic(); sfx.unlock(); break;
     }
@@ -158,14 +158,14 @@ export function installTouch(input, game, openChat) {
     panel.hidden=!!(hud.chatOpen||hud.frozen);
     if(panel.hidden){ reset(); return; }
     const f=hud.player;
-    label(mute,sfx.musicMuted ? "Slå på" : "Tysta");
+    label(mute,sfx.musicMuted ? "Unmute" : "Mute");
     score.hidden=hud.chase;
-    label(score,board ? "Stäng" : "Tavla");
+    label(score,hud.lounge?"Ranks":board?"Close":"Scores");
     use.hidden=hud.chase?!f.monster:!hud.prompt;
-    if(!use.hidden)label(use,hud.chase?"ÄT":hud.prompt.replace("Tryck E för att ","").toUpperCase());
+    if(!use.hidden)label(use,hud.chase?"EAT":hud.prompt.replace("Press E to ","").toUpperCase());
     const list=abilities(hud);
     const aim=find(".aim span");
-    label(aim,pad.firing&&!hud.chase&&!f.wall?"SKJUT":"SIKTA");
+    label(aim,pad.firing&&!hud.chase&&!f.wall?"FIRE":"AIM");
     for(const b of buttons){
       const a=list.find(v=>v.id===b.dataset.id);
       if(b.hidden!==!a)b.hidden=!a;
@@ -177,7 +177,7 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dansa",wall:f.wall?"Sänk":"Sköld",bomb:"Granat"})[a.id]);
+      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dance",wall:f.wall?"Lower":"Shield",bomb:"Grenade"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;

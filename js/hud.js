@@ -73,7 +73,7 @@ export function abilities(h){
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
   if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,KNIFE_CD,f.knifeT>0);
   add("hook","RMB","hook",f.grappleCd,h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5,!!f.grapple);
-  if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
+  if(!h.chase&&f.special&&(!h.lounge||(f.x>1550&&f.x<2650)))
     add(f.special,"E","KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
   if(!h.lounge&&!h.chase){
@@ -136,14 +136,39 @@ function header(c,h,w){
   text(c,h.lounge?"LOBBY":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
   h.rows.slice(0,4).forEach((r,i)=>{
     const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
-    const color=r.isPlayer?mint:r.monster?hot:"#f5faff";
+    const color=r.team==="coral"?hot:r.team==="teal"||r.isPlayer?mint:r.monster?hot:"#f5faff";
     panel(c,x,7,width-3,37,r.isPlayer?mint:"#34536a",r.isPlayer?"#063d44ee":"#071625e8");
     portrait(c,r,x+16,tiny?19:25,tiny?26:36);
     text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:25,tiny?10:14,color,tiny?width-9:width-66);
-    text(c,r.monster?"☠":r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
+    text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
+    if(r.team && !h.lounge){
+      c.fillStyle=r.team==="teal"?mint:hot;
+      c.fillRect(x+8,43,width-19,3);
+    }
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
     if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
   });
+  if(!h.lounge&&h.mode==="ctf"){
+    const half=Math.min(178,w*.47);
+    panel(c,mid-half,52,half*2,32,mint);
+    h.flags.forEach(flag=>{
+      const side=flag.team==="teal"?-1:1;
+      const status=flag.carrier===h.player.id?"YOURS":flag.state==="carried"?"TAKEN":flag.state==="home"?"HOME":"DROP "+Math.ceil(flag.left);
+      text(c,flag.team.toUpperCase()+"  "+h.ctf[flag.team]+" / 3  ·  "+status,mid+side*half/2,68,14,side<0?mint:hot,half-8);
+    });
+    if(h.flags.some(flag=>flag.carrier===h.player.id)){
+      const team=h.player.team;
+      const base=h.flags.find(flag=>flag.team===team);
+      const home=team==="teal"?"← TEAL":"CORAL →";
+      panel(c,mid-113,87,226,24,gold);
+      text(c,base?.state==="home"?"RETURN TO BASE   "+home:"RECOVER YOUR FLAG FIRST",mid,99,13,gold);
+    }
+  }
+  if(!h.lounge&&h.mode==="hill"){
+    const owner=h.rows.find(r=>r.id===h.control);
+    panel(c,mid-138,52,276,32,owner?mint:gold);
+    text(c,owner?owner.name+"  ·  "+Math.floor(owner.objective)+" / 45 s":h.control?"CONTESTED":"TAKE THE HILL",mid,68,16,owner?mint:gold,260);
+  }
   if(h.chase){
     panel(c,mid-84,52,168,34,hot);
     text(c,h.eaten+"/"+h.goal+"  DEVOURED",mid,65,14,hot);
@@ -157,12 +182,12 @@ function intro(c,h,w,height){
   if(h.phase==="outro"){
     const boss=h.rows.some(r=>r.monster);
     panel(c,-186,-height*.23-38,372,76,mint);
-    text(c,boss?"TIDEN ÄR UTE":"MATCHEN ÄR SLUT",0,-height*.23-12,24,mint);
-    text(c,boss?h.eaten+" / "+h.goal+" uppätna":"Resultat följer",0,-height*.23+16,18);
+    text(c,boss?"TIME IS UP":"MATCH OVER",0,-height*.23-12,24,mint);
+    text(c,boss?h.eaten+" / "+h.goal+" devoured":"Results coming up",0,-height*.23+16,18);
   }else if(h.phase==="reveal"){
     const chosen=h.rows.find(r=>r.id===h.selected);
     panel(c,-192,-63,384,126,gold);
-    text(c,"MONSTRET ÄR",0,-35,22,gold);
+    text(c,"THE MONSTER IS",0,-35,22,gold);
     if(chosen){
       portrait(c,chosen,-124,17,78);
       text(c,chosen.name,32,17,31,chosen.isPlayer?mint:"white",238);
@@ -174,7 +199,7 @@ function intro(c,h,w,height){
     const bg=c.createLinearGradient(-340,0,340,0);
     bg.addColorStop(0,"#751e25f7");bg.addColorStop(.5,"#080f20fa");bg.addColorStop(1,"#07434aef");
     panel(c,-335,-135,670,270,hot,bg);
-    text(c,"MONSTER FINALE – ONE LAST CHANCE!",0,-103,26,gold);
+    text(c,h.mode==="monster"?"MONSTER MODE · SURVIVE THE HUNT":"MONSTER FINALE – ONE LAST CHANCE!",0,-103,26,gold);
     seaBeast(c,{x:-184,y:-6,angle:Math.PI/2,r:25,bite:n===1?.18:0},h.time,false,h.calm);
     portrait(c,m,-294,69,46);
     text(c,m?.name||"",-176,75,22,hot,180);
@@ -184,8 +209,9 @@ function intro(c,h,w,height){
   }else{
     panel(c,-192,-63,384,126,mint);
     if(h.phase==="freeze"){
-      const r=h.rows[1+Math.floor(Math.max(0,5-h.remaining)*9)%Math.max(1,h.rows.length-1)];
-      text(c,"VEM BLIR MONSTRET?",0,-35,23,hot);
+      const start=h.mode==="monster"?0:1;
+      const r=h.rows[start+Math.floor(Math.max(0,5-h.remaining)*9)%Math.max(1,h.rows.length-start)];
+      text(c,"WHO WILL HUNT?",0,-35,23,hot);
       portrait(c,r,-124,17,78);text(c,r?.name||"",32,17,31,"white",238);
     }else text(c,h.fight?"FIGHT!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
   }
@@ -250,11 +276,11 @@ export function arenaHud(c,h,w,height){
       const f=h.player;
       if(!h.touch){
         panel(c,w/2-85,height-50,170,34,hot);
-        text(c,f.boost>0?"RUSNING":f.boostCd>0?"BOOST · "+f.boostCd.toFixed(1)+" s":"SPACE · BOOST",w/2,height-34,15);
+        text(c,f.boost>0?"BOOSTING":f.boostCd>0?"BOOST · "+f.boostCd.toFixed(1)+" s":"SPACE · BOOST",w/2,height-34,15);
         line(c,w/2-76,height-22,152,1-f.boostCd/8,hot);
       }
       panel(c,w/2-110,y,220,26,hot);
-      text(c,h.player.root>0?"Äter…":h.touch?"Tryck ÄT nära bytet":"E · Ät på nära håll",w/2,y+13,14);
+      text(c,h.player.root>0?"Eating…":h.touch?"Tap EAT near your prey":"E · Eat at close range",w/2,y+13,14);
       line(c,w/2-95,y+22,190,1-(h.player.root>0?h.player.root/2:(h.player.biteCd||0)*2),hot);
     }else if(!h.touch)bar(c,h,w,height);
     if(!h.touch){
@@ -273,15 +299,15 @@ export function arenaHud(c,h,w,height){
       const scale=Math.min(1,(w-16)/404,(height-16)/232);
       c.scale(scale,scale);
       panel(c,-202,-116,404,232,mint);
-      text(c,"SPELARE",-90,-93,14,mint);
-      text(c,"FRAGS",27,-93,14,gold);
-      text(c,"DÖDA",88,-93,14,dim);
+      text(c,"PLAYER",-90,-93,14,mint);
+      text(c,h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
+      text(c,"DEATHS",88,-93,14,dim);
       text(c,"POWERUPS",156,-93,13,mint);
       h.rows.forEach((r,i)=>{
         const cy=-51+i*42;
         portrait(c,r,-174,cy,38);
         text(c,r.name,-80,cy,15,r.isPlayer?mint:"white",136);
-        text(c,r.frags,27,cy,17,gold);
+        text(c,["hill","ctf"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
         text(c,r.deaths,88,cy,16);
         text(c,r.powerups,156,cy,17,mint);
       });

@@ -5,7 +5,7 @@ import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -53,11 +53,11 @@ const FIRE_RELOAD = 1.7;
 const FIRE_DAMAGE = 35;
 const BEACH = {
   arc: {name:"Arc Cannon", color:"#50edff", speed:690, life:1.32, r:8, damage:58, rate:.59},
-  coconut: {name:"Kokos", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
-  ball: {name:"Badboll", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
-  starfish: {name:"Sjöstjärna", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
-  shell: {name:"Snäckhagel", color:"#ffa7cc", speed:850, life:1, r:5, damage:16, rate:.7},
-  bubble: {name:"Bubblor", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
+  coconut: {name:"Coconut", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
+  ball: {name:"Beach Ball", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
+  starfish: {name:"Starfish", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
+  shell: {name:"Shell Shotgun", color:"#ffa7cc", speed:850, life:1, r:5, damage:16, rate:.7},
+  bubble: {name:"Bubbles", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
 const weaponRanks = Object.entries(unlocks).reverse();
@@ -75,14 +75,14 @@ const KIND = {
   ...BEACH,
   pistol: { name: "Pistol", detail: "" },
   sniper: { name: "Void Sniper", detail: "∞", color: "#d7ecff" },
-  grenade: { name: "Granat", detail: "∞", color: "#d6ff7a" },
-  fire: { name: "Eld", detail: "6", color: "#ffb03a" },
-  shield: { name: "Sköld", detail: "1 gång", ammo: 1, color: "#f4d56a" },
+  grenade: { name: "Grenade", detail: "∞", color: "#d6ff7a" },
+  fire: { name: "Fire", detail: "6", color: "#ffb03a" },
+  shield: { name: "Shield", detail: "1 use", ammo: 1, color: "#f4d56a" },
   armor: { name: "Armor", detail: "50", color: "#7ec8ef" },
-  board: { name: "Bräda", detail: "∞", color: "#f4d27a" },
-  laser: { name: "Laser", detail: "håll", color: "#7ef0ff" },
+  board: { name: "Board", detail: "∞", color: "#f4d27a" },
+  laser: { name: "Laser", detail: "hold", color: "#7ef0ff" },
   ak: { name: "Pulse Laser", detail: "∞", color: "#c45c26" },
-  ultimate: { name: "ULT", detail: "snabb" },
+  ultimate: { name: "ULT", detail: "fast" },
   empty: { name: "—", detail: "" },
 };
 
@@ -92,7 +92,7 @@ function clamp(v, a, b) {
 
 function cleanName(raw) {
   const chars = Array.from(String(raw || "").replace(/\s+/g, " ").trim());
-  return chars.slice(0, 16).join("") || "Spelare";
+  return chars.slice(0, 16).join("") || "Player";
 }
 
 function angleDelta(a, b) {
@@ -313,9 +313,9 @@ export class Game {
   }
 
   view() {
-    const spanW = this.place === "hub" ? HUB_W : this.mode === "ctf" ? WORLD_W : INNER_R - INNER_X;
+    const spanW = this.place === "hub" ? HUB_W : wideDeck(this.mode) ? WORLD_W : INNER_R - INNER_X;
     const spanH = this.place === "hub" ? HUB_H : WORLD_H;
-    const originX = this.place === "hub" || this.mode === "ctf" ? 0 : INNER_X;
+    const originX = this.place === "hub" || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
       const scale = Math.min(this.cssW / spanW, this.cssH / spanH);
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
@@ -369,9 +369,9 @@ export class Game {
     this.shots = 0;
     this.resetPacks();
     const bots = [
-      ["Tusch", "tusch"],
-      ["Pastell", "pastell"],
-      ["Skiss", "skiss"],
+      ["Ink", "tusch"],
+      ["Pastel", "pastell"],
+      ["Sketch", "skiss"],
     ];
     this.fighters = [
       this.makeFighter({
@@ -455,7 +455,7 @@ export class Game {
     this.shake=Math.max(0,(this.shake||0)-dt*28);
     this.remaining=Math.max(0,((this.phaseEnd||0)-performance.now())/1000);
 
-    if(this.chase || (this.phaseName==="play" && this.place==="arena" && this.mode==="dm")){
+    if(this.chase || (this.phaseName==="play" && this.place==="arena" && (this.mode!=="monster"))){
       sfx.finalSeconds(this.remaining);
     }
     if(this.phaseName==="play"&&this.phaseEnd&&this.place==="arena"&&this.remaining<=60&&!this.minutePlayed){this.minutePlayed=true;sfx.cue(2)}
@@ -691,7 +691,7 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    const canDance=this.phaseName==="hub" || (this.phaseName==="play" && this.mode==="dm");
+    const canDance=this.phaseName==="hub" || (this.phaseName==="play" && (this.mode!=="monster"));
     if(canDance && pressed("KeyR") && !f.danceLock && !f.root && !f.knifeT){
       if(!(f.danceUntil>this.time))sfx.cue(27);
       f.danceUntil=Infinity;
@@ -708,7 +708,7 @@ export class Game {
       const len=Math.hypot(mx,my);
       if(pressed("Space")&&!f.spaceLock&&!f.boostCd)this.net?.send({t:"boost"});
       f.spaceLock=keys.has("Space");
-      const step=PLAYER_SPEED*this.monsterSpeed*(f.boost>0?1.32:1)*dt;
+      const step=PLAYER_SPEED*this.monsterSpeed*(f.boost>0?1.85:1)*dt;
       if(len)this.moveEntity(f,mx/len*step,my/len*step);
       if(pressed("KeyE") && !f.biteCd){
         this.stateAcc=.05;
@@ -836,7 +836,7 @@ export class Game {
     let target = null;
     let best = reach;
     for (const other of this.fighters) {
-      if (other === f || other.respawn > 0 || other.invuln > 0 || other.dodgeT > 0) continue;
+      if ((f.team && other.team===f.team) || other === f || other.respawn > 0 || other.invuln > 0 || other.dodgeT > 0) continue;
       const dist = Math.hypot(other.x - f.x, other.y - f.y);
       if (dist < best && this.hasLos(f.x, f.y, other.x, other.y)) {
         best = dist;
@@ -1157,7 +1157,10 @@ export class Game {
     }
     for (const f of this.fighters) {
       if (f.id === b.owner || f.respawn > 0 || f.dodgeT > 0) continue;
-      if (this.mode === "ctf" && f.team && b.team && f.team === b.team) continue;
+      if(this.mode==="ctf" && f.team){
+        b.team ||= this.fighters.find(owner=>owner.id===b.owner)?.team;
+        if(f.team===b.team)continue;
+      }
       if(f.wall){
         const nx=Math.cos(f.angle),ny=Math.sin(f.angle);
         const before=(b.prevX-f.x)*nx+(b.prevY-f.y)*ny;
@@ -1185,7 +1188,7 @@ export class Game {
         if (b.hitIds.has(key)) return false;
         b.hitIds.add(key);
         if (b.returning && b.hitIds.has(f.id + ":out") && b.owner === this.player?.id) {
-          this.callout = "SNYGG RETUR!";
+          this.callout = "NICE RETURN!";
           this.calloutT = 1.1;
         }
         const attacker = this.fighters.find((item) => item.id === b.owner);
@@ -1243,7 +1246,7 @@ export class Game {
       x: victim.x + (Math.random() - 0.5) * 12,
       y: victim.y - 20,
       vy: -28,
-      text: soaked > 0 && hpHit <= 0 ? String(soaked) : knife ? "KNIV" : String(hpHit || amount),
+      text: soaked > 0 && hpHit <= 0 ? String(soaked) : knife ? "KNIFE" : String(hpHit || amount),
       life: 0.65,
       max: 0.65,
       color: soaked > 0 && hpHit <= 0 ? "#2f6fbf" : knife ? "#f2f6fb" : "#8a2e22",
@@ -1267,19 +1270,19 @@ export class Game {
   }
 
   celebrate(attacker, victim, knife, combo = 0) {
-    const killer = attacker?.name || "Någon";
+    const killer = attacker?.name || "Someone";
     const streakPop = (attacker?.streak || 0) > 0 && attacker.streak % 3 === 0;
-    let text = `${killer} fraggade ${victim.name}`;
+    let text = `${killer} eliminated ${victim.name}`;
     let color = "#2a241c";
     if (attacker?.isPlayer) {
-      text = knife ? `Du knivade ${victim.name}` : `Du fraggade ${victim.name}`;
+      text = knife ? `You stabbed ${victim.name}` : `You eliminated ${victim.name}`;
       color = "#c45c12";
     } else if (victim.isPlayer) {
-      text = `${killer} fraggade dig`;
+      text = `${killer} eliminated you`;
       color = "#a33b32";
     }
     if (attacker?.isPlayer && combo >= 2) {
-      this.callout = combo === 2 ? "DUBBELFRAGG!" : combo === 3 ? "TRIPPELFRAGG!" : combo + " I RAD!";
+      this.callout = combo === 2 ? "DOUBLE KILL!" : combo === 3 ? "TRIPLE KILL!" : combo + " IN A ROW!";
       this.calloutT = 1.4;
       this.fragPop = 0;
     } else if(streakPop || knife){
@@ -1481,7 +1484,7 @@ export class Game {
     f.respawn = 0;
     f.sniperTime=0;
     f.cooldown = 0.25;
-    if(this.mode==="dm")this.equipBest(f);
+    if(this.mode!=="monster")this.equipBest(f);
     f.angle = Math.atan2(WORLD_H / 2 - f.y, WORLD_W / 2 - f.x);
     f.down = false;
     f.announced = false;
@@ -1626,7 +1629,7 @@ export class Game {
     this.player = this.fighters.find((f) => f.id === msg.id) || null;
 
     const place = msg.place === "arena" ? "arena" : "hub";
-    const mode = msg.mode === "ctf" ? "ctf" : "dm";
+    const mode = msg.mode || "dm";
     this.mode = mode;
     this.setScene(place, mode, msg.map);
     if (place === "hub") {
@@ -1725,7 +1728,7 @@ export class Game {
     if (msg.t === "closed") {
       if (!this.online) return;
       this.linkLost = true;
-      this.feed.unshift({ text: "Tappade kontakten med rummet", life: 8, color: "#a33b32" });
+      this.feed.unshift({ text: "Lost connection to the room", life: 8, color: "#a33b32" });
       return;
     }
     if(msg.t==="blade")return this.blade(msg);
@@ -1803,7 +1806,7 @@ export class Game {
     }
     else if (msg.t === "notice") {
       this.feed.unshift({ text: String(msg.text || ""), life: 3.5, color: "#c45c12" });
-      if (String(msg.text || "").includes("FLAGGA")) sfx.useBlip();
+      if (String(msg.text || "").includes("FLAG")) sfx.useBlip();
     }
   }
 
@@ -1846,6 +1849,7 @@ export class Game {
       if (typeof p.frags === "number") f.frags = p.frags;
       f.bounties = p.bounties || 0;
       f.powerups = p.powerups || 0;
+      f.objective=p.objective||0;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
       if (typeof p.shield === "number" && !(f.isPlayer&&next==="hub"&&!transition)) {
@@ -1910,9 +1914,9 @@ export class Game {
       const previousLevel = f.level;
       f.level = p.level || 1;
       if (f.isPlayer && f.level < previousLevel && p.hp <= 0) {
-        this.feed.unshift({text:"Tillbaka på LV " + f.level, life:2.2, color:"#a33b32"});
+        this.feed.unshift({text:"Back to LV " + f.level, life:2.2, color:"#a33b32"});
       }
-      if (this.mode==="dm" || next==="hub") {
+      if ((this.mode!=="monster") || next==="hub") {
         this.equipBest(f);
         if(f.isPlayer && f.level>previousLevel && unlocks[f.level])f.unlocked=.6;
       } else if (f.isPlayer && p.kit) {
@@ -1989,7 +1993,7 @@ export class Game {
         this.victory = {result:this.result, started:this.time};
         this.feed = [];
         this.fragPop = this.calloutT = this.vignette = 0;
-        sfx.setVictory(true,this.result.rows[0]?.id===this.netId);
+        sfx.setVictory(true,this.result.winners?.includes(this.netId)??(this.result.rows[0]?.id===this.netId));
       }
       const me = (msg.players || []).find((p) => p.id === this.netId);
       if (me) {
@@ -2163,7 +2167,7 @@ export class Game {
         x: victim.x + (Math.random() - 0.5) * 12,
         y: victim.y - 20,
         vy: -28,
-        text: blocked ? String(soaked) : msg.knife ? "KNIV" : String(dealt),
+        text: blocked ? String(soaked) : msg.knife ? "KNIFE" : String(dealt),
         life: 0.65,
         max: 0.65,
         color: blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
@@ -2261,7 +2265,7 @@ export class Game {
     const f = this.fighters.find((item) => item.id === msg.id);
     if (!f || f.isPlayer) return;
     this.fighters = this.fighters.filter((item) => item.id !== msg.id);
-    this.feed.unshift({ text: `${f.name} lämnade`, life: 3.5, color: "#6b5844" });
+    this.feed.unshift({ text: `${f.name} left`, life: 3.5, color: "#6b5844" });
     if (this.feed.length > 4) this.feed.length = 4;
   }
 
@@ -2275,7 +2279,7 @@ export class Game {
     if (!this.player) return;
     this.player.x = msg.x;
     this.player.y = msg.y;
-    if(this.mode==="dm"){
+    if(this.mode!=="monster"){
       this.player.level=msg.level??this.player.level;
       this.equipBest(this.player);
     }
@@ -2321,7 +2325,7 @@ export class Game {
     this.dropCoins(victim);
     const ult = (victim.slots || []).find((slot) => slot.kind === "ultimate");
     victim.slots = [{ kind: "pistol" }];
-    if (this.mode==="dm") this.equipBest(victim);
+    if (this.mode!=="monster") this.equipBest(victim);
     else if (!this.online) for (const [lv,kind] of Object.entries(unlocks)) {
       if (lv <= victim.level) victim.slots.push({kind, ammo:null});
     }
@@ -2405,7 +2409,7 @@ export class Game {
       for(const axis of ["x","y"]){
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
-        if(g.x<INNER_X+8||g.x>INNER_R-8||g.y<WALL+8||g.y>WORLD_H-WALL-8||
+        if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<WALL+8||g.y>WORLD_H-WALL-8||
            inLagoon(g.x,g.y,8)||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
@@ -2611,10 +2615,10 @@ export class Game {
     if (this.place === "hub") {
       if(atArcade(f)&&!this.invite)return this.openArcade?.();
       const button = nearbyMap(f);
-      if(!button&&f.x>1550&&this.phaseName==="hub")practiceSpecial(this);
+      if(!button&&f.x>1550&&f.x<2650&&this.phaseName==="hub")practiceSpecial(this);
       if (button && this.phaseName !== "result") {
         sfx.useBlip();
-        if (this.online) this.net?.send({ t: "mode", mode: "dm", map: button.id });
+        if(this.online&&!this.invite)this.chooseMode?.(button.id);
       }
       return;
     }
@@ -2656,7 +2660,7 @@ export class Game {
       x: f.x,
       y: f.y - 36,
       vy: -22,
-      text: "SKÖLD",
+      text: "SHIELD",
       life: 0.7,
       max: 0.7,
       color: "#2f6fbf",
@@ -2765,7 +2769,7 @@ export class Game {
       } else {
         f.level++;
         f.powerups++;
-        if(this.mode==="dm")this.equipBest(f);
+        if(this.mode!=="monster")this.equipBest(f);
         else if (unlocks[f.level]) {
           f.slots.push({kind:unlocks[f.level], ammo:null});
           f.slot = f.slots.length-1;
@@ -2793,7 +2797,7 @@ export class Game {
     if (!f.slots.some((s) => s.kind === "ultimate")) f.slots.push({ kind: "ultimate" });
     this.placeUlt(f);
     f.slot = f.slots.findIndex((s) => s.kind === "ultimate");
-    if (f.isPlayer) this.feed.unshift({ text: "Du fick ultimate", life: 4, color: "#c45c12" });
+    if (f.isPlayer) this.feed.unshift({ text: "Ultimate ready", life: 4, color: "#c45c12" });
   }
 
   expireUlt() {
@@ -2858,6 +2862,8 @@ export class Game {
     const changed=this.phaseName!==msg.phase;
     this.phaseName = msg.phase || "play";
     this.invite=msg.invite;
+    this.proposal=msg.proposal;
+    this.control=msg.control;
     this.accepted=msg.ready?.includes(this.netId);
     this.readyCount=msg.ready?.length||0;
     if(msg.timerReset){
@@ -2892,7 +2898,7 @@ export class Game {
       }
     }
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
-    const mode = msg.mode || this.mode || "dm";
+    const mode = msg.mode || "dm";
     this.setScene(place, mode, msg.map);
     this.mode = mode;
     this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
@@ -3004,22 +3010,9 @@ export class Game {
     if (this.place === "hub") {
       if (this.phaseName === "result") return "";
       const button = nearbyMap(f);
-      if(atArcade(f))return this.input.touch?"Statistik":"E · Rivaler";
+      if(atArcade(f))return this.input.touch?"Stats":"E · Rivals";
       if (button) return this.input.touch ? "START GAME" : "E  ·  START GAME";
       return "";
-    }
-    for (const flag of this.flags || []) {
-      if (flag.state === "home" && flag.team !== f.team && Math.hypot(flag.x - f.x, flag.y - f.y) < 56) return "Tryck E för att ta flaggan";
-      if (flag.state === "dropped" && Math.hypot(flag.x - f.x, flag.y - f.y) < 56) {
-        return flag.team === f.team ? "Tryck E för att återföra flaggan" : "Tryck E för att plocka upp flaggan";
-      }
-    }
-    const carried = (this.flags || []).find((flag) => flag.state === "carried" && flag.carrier === f.id);
-    if (carried) {
-      const home = (this.flags || []).find((flag) => flag.team === f.team);
-      if (home && Math.hypot(home.x - f.x, home.y - f.y) < 70) {
-        return home.state === "home" ? "Tryck E för att ta poäng" : "Din flagga måste vara hemma";
-      }
     }
     return "";
   }
@@ -3045,17 +3038,17 @@ export class Game {
     if(!this.calm && this.shake)ctx.translate(Math.sin(this.time*93)*this.shake,Math.cos(this.time*111)*this.shake);
     ctx.scale(view.scale, view.scale);
     ctx.translate(-view.camX, -view.camY);
-    const inset = this.place === "arena" && this.mode !== "ctf" ? INNER_X : 0;
+    const inset = this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     const width = this.room.width - inset*2;
     const height = this.room.height;
     const halfW = this.cssW / (2*view.scale);
     const halfH = this.cssH / (2*view.scale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if (left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time);
       if(inset) hull(ctx,this.calm?0:this.time);
-      if (this.place === "hub") {
+      if (this.place === "hub" && view.camX+halfW<2700) {
         ctx.lineJoin = "round";
         for (const [size, color] of [[30,"#19889444"],[18,"#062b45aa"],[8,"#071d36aa"]]) {
           ctx.lineWidth = size;
@@ -3079,7 +3072,7 @@ export class Game {
       calm: this.calm,
       player: this.player,
 
-      flags: this.flags,
+      flags: this.flags, mode:this.mode, control:this.control,
       beams: this.laserBeams(),
       result: this.result,
       waiting: this.waiting,
@@ -3108,6 +3101,14 @@ export class Game {
     }
     for (const f of actors) {
       ctx.save();
+      if(this.place==="arena"&&this.mode==="ctf"&&f.team){
+        ctx.strokeStyle=f.team==="teal"?"#29ffdd":"#ff735f";
+        ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(f.x,f.y+10,29,18,0,0,Math.PI*2);ctx.stroke();
+        if(this.flags.some(flag=>flag.carrier===f.id)){
+          ctx.fillStyle=f.team==="teal"?"#ff735f":"#29ffdd";
+          ctx.font="bold 32px sans-serif";ctx.fillText("⚑",f.x+24,f.y-42);
+        }
+      }
       f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster) seaBeast(ctx,f,this.time,this.chase && (this.remaining<=10||f.boost>0),this.calm);
@@ -3174,10 +3175,10 @@ export class Game {
     }
 
     const rows = [...this.fighters]
-      .sort((a, b) => b.frags - a.frags || a.deaths-b.deaths)
+      .sort((a,b)=>(this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
         id:f.id, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
-        name: f.name,
+        name: f.name, team:f.team, objective:f.objective||0,
         frags: f.frags,
         deaths: f.deaths,
         bounties: f.bounties,
@@ -3197,7 +3198,7 @@ export class Game {
 
       surf: this.player.surf || 0,
       prompt: this.prompt,
-      ctf: this.ctf,
+      ctf: this.ctf, mode:this.mode, flags:this.flags, control:this.control,
       feed: this.feed,
       rows,
       time: this.time,
@@ -3207,8 +3208,8 @@ export class Game {
       callout: this.callout,
       calloutT: this.calloutT,
       hintStrong: this.playTime < 7,
-      banner: this.linkLost ? "Tappade kontakten" : this.player.respawn > 0 ? "Utslagen" : "",
-      bannerSub: this.linkLost ? "Anslutningen till rummet dog" : this.player.respawn > 0 ? `Tillbaka om ${Math.ceil(this.player.respawn)}` : "",
+      banner: this.linkLost ? "Disconnected" : this.player.respawn > 0 ? "Knocked out" : "",
+      bannerSub: this.linkLost ? "Room connection lost" : this.player.respawn > 0 ? `Back in ${this.player.respawn.toFixed(1)} s` : "",
       musicMuted: !!sfx.musicMuted,
       musicVolume: sfx.musicVolume ?? 0.4,
       crosshair: { x: mouse.cssX, y: mouse.cssY },
@@ -3228,7 +3229,7 @@ export class Game {
         detail: slot.kind === "ultimate"
           ? `${Math.max(0, Math.ceil((this.player.ultUntil || 0) - this.matchTime))}s`
           : slot.kind === "fire"
-            ? (this.player.fireReload > this.matchTime ? "laddar" : String(this.player.fireMag ?? FIRE_MAG))
+            ? (this.player.fireReload > this.matchTime ? "reloading" : String(this.player.fireMag ?? FIRE_MAG))
             : slot.ammo != null ? String(slot.ammo) : KIND[slot.kind]?.detail || "",
       })).filter((slot) => !slot.skip),
       slot: this.player.slot || 0,

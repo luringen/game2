@@ -1,69 +1,79 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Smash Brawl</title>
+  <title>Rogue Seas</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <canvas id="game" tabindex="0" aria-label="Spelplan"></canvas>
+  <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
   <div id="title" class="title-screen" aria-hidden="true"></div>
   <div id="lobby">
     <form class="card" id="join">
-      <h1>Smash <em>Brawl</em></h1>
-      <p class="sub">Besättningskonto</p>
-      <p class="fine">2–16 tecken i namnet · minst 8 i lösenordet</p>
-      <p class="controls">SPACE · Dash　 Q · Knife　 Högerklick · Hook<br>CTRL · Granat　 SHIFT · Sköld　 Mouse4 · Sänk sköld</p>
-      <label for="name">Välj namn</label>
-      <input id="name" name="name" maxlength="16" placeholder="Användarnamn" required minlength="2" autocomplete="username" spellcheck="false" />
-      <input id="pass" required minlength="8" maxlength="128" type="password" placeholder="Lösenord" autocomplete="current-password">
+      <h1>Rogue <em>Seas</em></h1>
+      <p class="sub">Crew account</p>
+      <p class="fine">Name: 2–16 characters · Password: 8 or more</p>
+      <p class="controls">SPACE · Dash　 Q · Knife　 Right click · Hook<br>CTRL · Grenade　 SHIFT · Shield　 Mouse4 · Lower shield</p>
+      <label for="name">Choose a name</label>
+      <input id="name" name="name" maxlength="16" placeholder="Username" required minlength="2" autocomplete="username" spellcheck="false" />
+      <input id="pass" required minlength="8" maxlength="128" type="password" placeholder="Password" autocomplete="current-password">
       <output id="error"></output>
-      <label class="check"><input id="calm" type="checkbox" /> Mindre ljuseffekter</label>
-      <div class="auth"><button type="submit">Logga in</button><button type="submit" id="create">Skapa konto</button></div>
-      <button id="guest" type="submit" formnovalidate hidden>Spela som gäst</button>
+      <label class="check"><input id="calm" type="checkbox" /> Reduce lighting effects</label>
+      <div class="auth"><button type="submit">Sign in</button><button type="submit" id="create">Create account</button></div>
+      <button id="guest" type="submit" formnovalidate hidden>Play as guest</button>
     </form>
     <section id="picker" hidden aria-labelledby="pick-title">
       <header>
-        <button type="button" id="back-name">‹ Logga ut</button>
-        <h2 id="pick-title">Välj din figur</h2>
+        <button type="button" id="back-name">‹ Sign out</button>
+        <h2 id="pick-title">Choose your pirate</h2>
       </header>
       <div id="spotlight">
         <canvas width="440" height="440" aria-hidden="true"></canvas>
-        <div><strong aria-live="polite"></strong><span>Skottfärg</span></div>
-        <button type="button" id="play">Välj förmåga</button>
+        <div><strong aria-live="polite"></strong><span>Shot color</span></div>
+        <button type="button" id="play">Choose ability</button>
         <p class="status" id="status" role="status"></p>
       </div>
-      <div id="roster" role="group" aria-label="Figurer"></div>
+      <div id="roster" role="group" aria-label="Characters"></div>
     </section>
   </div>
-  <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Tillbaka</button></dialog>
+  <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Back</button></dialog>
   <dialog id="harbor" aria-labelledby="harbor-title">
-    <header><h2 id="harbor-title">Välj lobby</h2><span>Max 4 spelare</span></header>
+    <header><h2 id="harbor-title">Choose a lobby</h2><span>Up to 4 players</span></header>
     <div id="room-list"></div>
     <output role="status"></output>
-    <footer><button id="back-skill">‹ Förmågor</button><button id="new-room">+ Ny lobby</button></footer>
+    <footer><button id="back-skill">‹ Abilities</button><button id="new-room">+ New lobby</button></footer>
   </dialog>
-  <button id="outfit" hidden>Byt figur</button>
-  <button id="stats" hidden>🏆 Topplista</button>
+  <button id="outfit" hidden>Change pirate</button>
+  <button id="stats" hidden>🏆 Leaderboard</button>
   <button id="ready" hidden></button>
-  <dialog id="records"><button>Stäng</button><h2>Topplista</h2><section></section></dialog>
+  <dialog id="modes" aria-labelledby="mode-title">
+    <header><h2 id="mode-title">Start Game</h2><button aria-label="Close">×</button></header>
+    <div>
+      <button data-mode="dm"><b>⚔</b>Deathmatch<small>Most kills in 3 minutes. Finish with the monster draw.</small></button>
+      <button data-mode="ctf"><b>⚑</b>Capture the Flag<small>Touch enemy flags to steal. Bring 3 home with your flag safe.</small></button>
+      <button data-mode="hill"><b>♛</b>King of the Hill<small>Hold the ring alone for 45 seconds. Rivals pause scoring.</small></button>
+      <button data-mode="monster"><b>☠</b>Monster Mode<small>One random hunter. Devour 10 pirates or survive 65 seconds.</small></button>
+    </div>
+    <footer>Pick a mode to ready up. Only players who accept join you.</footer>
+  </dialog>
+  <dialog id="records"><button>Close</button><h2>Leaderboard</h2><nav><button>Leaderboard</button><button>Rivals</button></nav><section></section></dialog>
   <form id="chat" class="hidden" autocomplete="off">
-    <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Skriv ett meddelande" autocomplete="off" spellcheck="false" />
-    <button type="submit">Skicka</button>
+    <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Write a message" autocomplete="off" spellcheck="false" />
+    <button type="submit">Send</button>
   </form>
   <div id="mobile-log" role="log"></div>
   <div id="victory-actions" hidden>
     <output id="rank-result"></output>
-    <button id="continue-game" type="button">Fortsätt till lobbyn</button>
+    <button id="continue-game" type="button">Return to lobby</button>
   </div>
-  <dialog id="owner-panel" aria-label="Konsol">
-    <header><strong>SMASH BRAWL / KONSOL</strong><button type="button">Stäng · Esc</button></header>
+  <dialog id="owner-panel" aria-label="Console">
+    <header><strong>ROGUE SEAS / CONSOLE</strong><button type="button">Close · Esc</button></header>
     <output aria-live="polite"></output>
-    <form><input type="text" aria-label="Kommando" placeholder="Kommando" autocomplete="off" spellcheck="false" maxlength="60"></form>
+    <form><input type="text" aria-label="Command" placeholder="Command" autocomplete="off" spellcheck="false" maxlength="60"></form>
   </dialog>
   <script type="module" src="js/main.js"></script>
 </body>

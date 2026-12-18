@@ -33,6 +33,15 @@ export const CRATES = [
   {x:1158,y:954,w:124,h:48,kind:"bench"},
 ];
 
+// Side decks are open on objective maps. Each lane is mirrored across both axes.
+const lanes = {
+  ctf: [[290,412,32,158],[480,494,142,30],[901,440,34,132],[1090,285,96,32],[1020,570,32,46]],
+  hill: [[365,298,140,32],[500,505,32,118],[846,467,114,30],[1030,320,36,90],[240,593,116,30]],
+};
+export function terrain(mode){
+  return lanes[mode]?.flatMap(([x,y,w,h])=>cover(x,y,w,h,"timber")) ?? CRATES;
+}
+export const wideDeck=mode=>mode==="ctf"||mode==="hill";
 export const PACK_SPOTS = corners(322,148);
 export const SPAWNS = [
   ...corners(420,330),
@@ -40,12 +49,12 @@ export const SPAWNS = [
 ];
 
 export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
-  id: "p"+i, kind: "deck", name: "Däck", x:x-122, y:y-80, w:244, h:160, ramp:"both",
+  id: "p"+i, kind: "deck", name: "Deck", x:x-122, y:y-80, w:244, h:160, ramp:"both",
 }));
 
 export const TERRACES = {
   teal: { x: 52, y: 462, w: 120, h: 420, team: "teal" },
-  coral: { x: INNER_R + 16, y: 462, w: 140, h: 420, team: "coral" },
+  coral: { x: INNER_R + 48, y: 462, w: 120, h: 420, team: "coral" },
 };
 
 export const FLAG_HOME = {
@@ -54,11 +63,11 @@ export const FLAG_HOME = {
 };
 
 export const TEAM_SPAWNS = {
-  teal: [{x:320,y:612}, {x:320,y:732}, {x:370,y:672}, {x:320,y:550}],
-  coral: [{x:2120,y:612}, {x:2120,y:732}, {x:2070,y:672}, {x:2120,y:550}],
+  teal: [{x:320,y:612}, {x:320,y:732}, {x:370,y:672}, {x:400,y:550}],
+  coral: [{x:2120,y:612}, {x:2120,y:732}, {x:2070,y:672}, {x:2040,y:550}],
 };
 
-export const HUB_W = 2700;
+export const HUB_W = 3680;
 export const HUB_H = 1000;
 export const HUB_SPAWNS = [
   { x: 780, y: 640 },
@@ -112,32 +121,6 @@ function plateauBoxes(list = PLATEAUS) {
   return boxes;
 }
 
-function terraceBoxes(t) {
-  const lip = 20;
-  const stair = 108;
-  const side = 86;
-  const boxes = [];
-  const add = (x, y, w, h) => {
-    if (w > 2 && h > 2) boxes.push({ x, y, w, h });
-  };
-  const innerLeft = t.team === "teal";
-  add(t.x, t.y, t.w, lip);
-  add(t.x, t.y + t.h - lip, (t.w - side) / 2, lip);
-  add(t.x + (t.w + side) / 2, t.y + t.h - lip, (t.w - side) / 2, lip);
-  if (innerLeft) {
-    add(t.x, t.y, lip, t.h);
-    const gy = t.y + (t.h - stair) / 2;
-    add(t.x + t.w - lip, t.y, lip, gy - t.y);
-    add(t.x + t.w - lip, gy + stair, lip, t.y + t.h - (gy + stair));
-  } else {
-    add(t.x + t.w - lip, t.y, lip, t.h);
-    const gy = t.y + (t.h - stair) / 2;
-    add(t.x, t.y, lip, gy - t.y);
-    add(t.x, gy + stair, lip, t.y + t.h - (gy + stair));
-  }
-  return boxes;
-}
-
 export function outerWalls(w = WORLD_W, h = WORLD_H) {
   const t = WALL;
   return [
@@ -160,9 +143,8 @@ export function crateBoxes() {
 }
 
 export function shotBlocks(mode) {
-  const boxes = [...outerWalls(), ...crateBoxes(), ...plateauBoxes().map(b=>({...b,platform:true}))];
-  if (mode !== "ctf") boxes.push(...sealWalls());
-  else boxes.push(...terraceBoxes(TERRACES.teal), ...terraceBoxes(TERRACES.coral));
+  const boxes = [...outerWalls(), ...terrain(mode), ...plateauBoxes().map(b=>({...b,platform:true}))];
+  if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;
 }
 
@@ -193,12 +175,19 @@ export function hubBlocks() {
     { x: 500, y: 36, w: 560, h: 215 },
     { x: 48, y: 180, w: 86, h: 150 },
     { x: 1228, y: 678, w: 24, h: 24 },
+    ...[0,1].flatMap(side=>[
+      {x:2650,y:side?626:36,w:54,h:338},
+      ...Array.from({length:24},(_,i)=>{
+        const h=46+Math.pow(i/24,2)*350;
+        return {x:2704+i*40,y:side?HUB_H-h:0,w:40,h};
+      }),
+    ]),
     ...HUB_MAPS, ...HUB_ARCADES, ...RANGE_COVER,
   ];
 }
 
 export function boundsFor(place, mode) {
   if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
-  if (mode === "ctf") return { w: WORLD_W, h: WORLD_H, minX: WALL, minY: WALL, maxX: WORLD_W - WALL, maxY: WORLD_H - WALL };
+  if (wideDeck(mode)) return { w: WORLD_W, h: WORLD_H, minX: WALL, minY: WALL, maxX: WORLD_W - WALL, maxY: WORLD_H - WALL };
   return { w: WORLD_W, h: WORLD_H, minX: INNER_X, minY: WALL, maxX: INNER_R, maxY: WORLD_H - WALL };
 }

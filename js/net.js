@@ -6,7 +6,7 @@ export function authenticate(name,password,create,guest){
   return new Promise((resolve,reject)=>{
     socket.onopen=()=>{
       if(!guest&&!window.isSecureContext){
-        reject(Error("Öppna spelet via HTTPS för att logga in."));socket.close();return;
+        reject(Error("Use HTTPS to sign in."));socket.close();return;
       }
       socket.send(JSON.stringify(guest?{t:"guest",name}:{t:"account",name,password,create}));
       socket.onopen=null;
@@ -16,12 +16,12 @@ export function authenticate(name,password,create,guest){
       if(msg.name)resolve(msg.name);
       else reject(Error(msg.msg));
     };
-    socket.onclose=()=>reject(Error("Anslutningen stängdes"));
+    socket.onclose=()=>reject(Error("Connection closed"));
   });
 }
 export function requestLobbies(show,failed){
-  if(ws?.readyState!==1)return failed("Logga in igen");
-  ws.onclose=()=>failed("Anslutningen stängdes. Logga in igen.");
+  if(ws?.readyState!==1)return failed("Sign in again");
+  ws.onclose=()=>failed("Connection closed. Sign in again.");
   ws.onmessage=e=>{
     const msg=JSON.parse(e.data);
     if(msg.t==="lobbies")show(msg.rows);
@@ -31,9 +31,9 @@ export function requestLobbies(show,failed){
 export function connectGame(game,{look,special,room}){
   return new Promise((resolve,reject)=>{
     const socket=ws;
-    if(socket?.readyState!==1)return reject(Error("Logga in igen"));
+    if(socket?.readyState!==1)return reject(Error("Sign in again"));
     const net={send(obj){if(socket.readyState===1)socket.send(JSON.stringify(obj))},close(){socket.close()}};
-    socket.onclose=()=>game.net===net?game.onNet({t:"closed"}):reject(Error("Logga in igen"));
+    socket.onclose=()=>game.net===net?game.onNet({t:"closed"}):reject(Error("Sign in again"));
     socket.onmessage=e=>{
       const msg=JSON.parse(e.data);
       if(msg.t==="welcome"){game.beginOnline(msg,net);resolve(net)}

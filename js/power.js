@@ -6,10 +6,10 @@ export const CHASE_HOOK_CD = 1.2;
 export const POWER_WAIT = 7;
 export const unlocks = {3:"shell", 8:"ak", 12:"arc", 15:"sniper"};
 export const rewards = [
-  "", "Pistol", "Snabbare pistol", "Snäckhagel", "+15 rustning",
-  "Snabbare dash", "Snabbare omladdning", "+8 HP per kristall", "Pulse Laser",
-  "+8 rustning per frag", "Phantom Blade", "+20 % fart", "Arc Cannon",
-  "Hook var 5:e sekund", "Snabbare Pulse", "Void Sniper",
+  "", "Pistol", "Faster pistol", "Shell Shotgun", "+15 armor",
+  "Faster dash", "Faster reload", "+8 HP per crystal", "Pulse Laser",
+  "+8 armor per frag", "Phantom Blade", "+20 % speed", "Arc Cannon",
+  "Hook every 5 seconds", "Faster Pulse", "Void Sniper",
 ];
 
 const ink = "#211c3e";
@@ -109,7 +109,7 @@ export function levelBar(c,x,y,level) {
   c.fillStyle=level>=10 ? "#ffd054" : "#69ffeb";
   c.fillText("LV "+level+" / 15",11,17);
   c.fillStyle="#fff5ce";
-  c.fillText(level===15 ? "MAX · Trippelglöd med krona" : "Nästa · "+rewards[level+1],87,17,154);
+  c.fillText(level===15 ? "MAX · Triple crown fire" : "Next · "+rewards[level+1],87,17,154);
   for(let i=1;i<=15;i++) {
     c.fillStyle=i>level ? "#464462" : i>=10 ? "#ffbe39" : "#47e4cd";
     c.fillRect(11+(i-1)*15.3,25,13,6);

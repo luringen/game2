@@ -1,6 +1,7 @@
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
+import { nearbyMap } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
@@ -92,6 +93,14 @@ window.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     input.mouse.right = true;
   }
+  if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
+    const pos=game.screenToWorld(event.clientX,event.clientY);
+    const pad=nearbyMap(game.player);
+    if(pad && pos.x>=pad.x && pos.x<=pad.x+pad.w && pos.y>=pad.y && pos.y<=pad.y+pad.h){
+      game.chooseMode(pad.id);
+      return;
+    }
+  }
   if (event.button === 0 && game.phase !== "title") {
     const amount = volumeFromPointer(event);
     if (amount != null) {
@@ -150,7 +159,7 @@ function closeChat() {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (records.open || !lobby.classList.contains("hidden")) return;
+  if (modes.open || records.open || !lobby.classList.contains("hidden")) return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat) {
       event.preventDefault();
@@ -161,6 +170,17 @@ window.addEventListener("keydown", (event) => {
   if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
+  if(event.code==="Tab" && game.phaseName==="hub" && !game.invite && !game.menuOpen && !game.consoleOpen){
+    event.preventDefault();
+    if(!event.repeat)openRecords(false);
+    return;
+  }
+  if(event.code==="KeyE" && !event.repeat && game.phaseName==="hub" && game.player &&
+     !game.menuOpen && !game.invite && !game.consoleOpen && !game.chatOpen && nearbyMap(game.player)){
+    event.preventDefault();
+    game.tryUse(game.player);
+    return;
+  }
   if(event.code==="ShiftLeft"||event.code==="ShiftRight"){
     if(!event.repeat)game.setWall(true);
     return;
@@ -242,10 +262,10 @@ function refreshRooms(){
       }
       stale.delete(code);
       const [label,count,players,action]=button.children;
-      label.textContent=title+(code===preferredRoom?" · Inbjudan":"");
+      label.textContent=title+(code===preferredRoom?" · Invitation":"");
       count.textContent=names.length+"/4";
-      players.textContent=names.join(" · ")||"Ledig lobby";
-      action.textContent=status||"Gå med ›";
+      players.textContent=names.join(" · ")||"Empty lobby";
+      action.textContent=status||"Join ›";
       button.disabled=!!status;
     }
     for(const b of stale.values())b.remove();
@@ -279,17 +299,17 @@ async function goOnline(room) {
   sfx.unlock();
   game.calm = !!(calmInput && calmInput.checked);
   setBusy(true);
-  setStatus("Ansluter...");
+  setStatus("Connecting...");
   try {
     harbor.inert=true;
-    roomStatus.textContent="Ansluter…";
+    roomStatus.textContent="Connecting…";
     await connectGame(game, { special:chosenSkill,look:selected.key,room });
-    setStatus("Välkommen ombord.", true);
+    setStatus("Welcome aboard.", true);
     harbor.close(); enterMatch();
   } catch (err) {
     harbor.inert=false;
     roomStatus.textContent=err.message;
-    setStatus(err.message || "Kunde inte ansluta");
+    setStatus(err.message || "Could not connect");
     setBusy(false);
     refreshRooms();
   }
@@ -343,26 +363,26 @@ fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){
     document.getElementById("guest").hidden=false;
-    form.querySelector(".fine").textContent="2–16 bokstäver, siffror, _ eller - · minst 8 tecken i lösenordet";
+    form.querySelector(".fine").textContent="2–16 letters, numbers, _ or - · Password: 8 characters minimum";
     return;
   }
   guest=true;
   for(const el of form.querySelectorAll("#pass,#create")){el.disabled=true;el.hidden=true}
-  nameInput.required=false;nameInput.minLength=0;nameInput.placeholder="Ditt namn";nameInput.autocomplete="off";
-  form.querySelector(".sub").textContent="Gästläge";
-  form.querySelector(".fine").textContent="Välj ett namn för den här sessionen. Statistik sparas inte.";
-  form.querySelector("button").textContent="Välj figur";backName.textContent="‹ Byt namn";
+  nameInput.required=false;nameInput.minLength=0;nameInput.placeholder="Your name";nameInput.autocomplete="off";
+  form.querySelector(".sub").textContent="Guest mode";
+  form.querySelector(".fine").textContent="Choose a name for this session. Stats will not be saved.";
+  form.querySelector("button").textContent="Choose pirate";backName.textContent="‹ Change name";
   form.querySelector(".auth").classList.add("solo");
 });
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if(form.inert)return;
   const pass=document.querySelector("#pass"),error=document.querySelector("#error");
-  form.inert=true;error.textContent="Ansluter…";
+  form.inert=true;error.textContent="Connecting…";
   try{
     guest=!accountsEnabled||event.submitter?.id==="guest";
     nameInput.value=await authenticate(nameInput.value.trim(),guest?"":pass.value,event.submitter?.id==="create",guest);
-    backName.textContent=guest?"‹ Byt namn":"‹ Logga ut";
+    backName.textContent=guest?"‹ Change name":"‹ Sign out";
     pass.value="";error.textContent="";
   }catch(e){error.textContent=e.message;return}
   finally{form.inert=false}
@@ -380,7 +400,7 @@ outfit.onclick=()=>{
   changing=true;game.menuOpen=true;
   input.clear();setBusy(false);
   selectLook(game.player.look);
-  backName.textContent="‹ Avbryt";
+  backName.textContent="‹ Cancel";
   setStatus("");
   lobby.classList.remove("hidden");
 };
@@ -401,27 +421,47 @@ const skills=document.querySelector("#skills"),ready=document.querySelector("#re
 document.querySelector("#play").onclick=()=>skills.showModal();
 skills.querySelector("button").onclick=()=>skills.close();
 for(const [id,title,desc] of [
-  ["hand","Mega Hook","Dra in och lås fienden · 18 s"],["boots","Rocket Boots","Dubbel fart i 2 s · 14 s"],
-  ["heal","Heal","+40 HP · 22 s"],["golden","Golden Gun","Ett dödligt skott · 35 s"],
-  ["blast","Suicide Bomber","Spräng alla i närheten · 90 s"],["pierce","Wallhacker","Skjut genom väggar i 6 s · 25 s"]]){
+  ["hand","Mega Hook","Pull in and stun an enemy · 18 s"],["boots","Rocket Boots","Double speed for 2 s · 14 s"],
+  ["heal","Heal","+40 HP · 22 s"],["golden","Golden Gun","One lethal shot · 35 s"],
+  ["blast","Suicide Bomber","Blast nearby enemies · 90 s"],["pierce","Wallhacker","Shoot through walls for 6 s · 25 s"]]){
   const b=document.createElement("button");
   b.innerHTML=`<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${icons[id]}"/></svg><strong>${title}</strong><small>${desc}</small>`;
   b.onclick=()=>chooseLobby(id);skills.querySelector("div").append(b);
 }
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
-ready.onclick=()=>game.net.send({t:"ready"});
+const modes=document.getElementById("modes");
+const modeNames={dm:"Deathmatch",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};
+modes.onpointerdown=e=>e.stopPropagation();
+modes.querySelector("header button").onclick=()=>modes.close();
+modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
+game.chooseMode=map=>{
+  if(modes.open||game.invite||game.phaseName!=="hub")return;
+  game.menuOpen=true;
+  input.clear();
+  modes.showModal();
+  modes.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+    game.net.send({t:"mode",map,mode:b.dataset.mode});
+    modes.close();
+  });
+};
+ready.onclick=()=>game.net.send({t:"ready",mode:game.proposal});
 let arcade=false;
 stats.onclick=()=>openRecords(false);
 game.openArcade=()=>openRecords(true);
+game.openBoard=()=>openRecords(false);
 records.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
 function openRecords(atMachine){
   arcade=atMachine;game.menuOpen=true;
-  records.querySelector("h2").textContent=arcade?"Arkad · Rivaler":"Topplista";
+  records.querySelector("h2").textContent="Crew records";
+  records.querySelectorAll("nav button").forEach((b,i)=>{
+    b.setAttribute("aria-pressed",String(Boolean(i)===arcade));
+    b.onclick=()=>openRecords(Boolean(i));
+  });
   input.clear();refresh=performance.now()+15000;
-  records.querySelector("section").textContent="Hämtar resultat…";
-  records.showModal();
+  records.querySelector("section").textContent="Loading results…";
+  if(!records.open)records.showModal();
   if(!accountsEnabled||arcade&&guest){
-    records.querySelector("section").textContent="Logga in med ett konto för att samla rivalstatistik.";
+    records.querySelector("section").textContent=accountsEnabled?"Sign in to track your rivals.":"Records are unavailable in guest-only mode.";
     return;
   }
   game.net.send({t:"stats"});
@@ -429,6 +469,7 @@ function openRecords(atMachine){
 records.querySelector("button").onclick=()=>records.close();
 let sort=7;
 game.records=data=>{
+  if(arcade && guest)return;
   const root=records.querySelector("section");
   root.replaceChildren();
   if(data.error){root.textContent=data.error;return;}
@@ -437,23 +478,23 @@ game.records=data=>{
     const el=document.createElement(tag);el.textContent=content;root.append(el);return el;
   }
   if(arcade){
-    add("p","Mest mötta spelare först. Högre slutplacering ger vinst i mötet. Träning och gäster räknas inte.");
-    table("Dina möten",rivals,[0,1,2,9,3,4,5,6]);
+    add("p","Most frequent rivals first. Only ranked encounters against other accounts count.");
+    table("Rival history",rivals,[0,1,2,9,3,4,5,6]);
     return;
   }
   if(personal.length){
     const rating=personal[0][5],next=ranks[Math.floor(rating/500)+1];
-    const title=add("h3",rankLabel(rating)+" · "+rating+" RP");
+    const title=add("h3",rankLabel(rating)+" · "+rating+" SR");
     title.style.color=rankOf(rating)[1];
     if(next){
       const progress=add("progress","");progress.max=500;progress.value=rating%500;
-      add("small",(500-rating%500)+" RP till "+next[0]);
+      add("small",(500-rating%500)+" SR to "+next[0]);
     }
-  }else if(guest)add("h3","Gäst · logga in för att spara poäng");
-  add("p","Minst två människor måste spela klart. Vinst ger 30 RP, övriga får 10 RP. K/D räknar dueller mellan konton.");
+  }else if(guest)add("h3","Guest · sign in to save points");
+  add("p","Two human finishers required. Winners get 30 SR, others get 10 SR. Draws are unranked. K/D counts account duels.");
   function table(title,list,cols,global=false){
     add("h3",title);
-    if(!list.length){add("p","Inga resultat ännu.");return;}
+    if(!list.length){add("p","No results yet.");return;}
     const table=add("table","");
     function row(dataRow,head=false){
       const tr=table.insertRow();
@@ -466,18 +507,18 @@ game.records=data=>{
         }
       }
     }
-    row(["Namn","Matcher","Vinster","Kills","Döda","K/D","Vinst %","RP","Rank","Förluster"],true);
+    row(["Name","Matches","Wins","Kills","Deaths","K/D","Win %","SR","Rank","Losses"],true);
     const entries=list.map(([n,g,w,k,d,r=0])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g)+"%":"–",r,rankLabel(r),g-w]);
     if(global)entries.sort((a,b)=>(parseFloat(b[sort])||0)-(parseFloat(a[sort])||0));
     entries.forEach(entry=>row(entry));
   }
-  if(personal.length)table("Din statistik",personal,[0,1,2,3,4,5,6]);
-  table("Global topp 100",rows,[0,8,7,1,2,3,4,5,6],true);
-  if(rivals.length)table("Dina dueller",rivals,[0,3,4,5]);
+  if(personal.length)table("Your stats",personal,[0,1,2,3,4,5,6]);
+  table("Global top 100",rows,[0,8,7,1,2,3,4,5,6],true);
+  if(rivals.length)table("Your duels",rivals,[0,3,4,5]);
 };
 game.rating=msg=>{
   const out=document.getElementById("rank-result");
-  out.textContent=msg.total==null?"RP kunde inte sparas":"+"+msg.points+" RP · "+rankLabel(msg.total)+" · "+msg.total;
+  out.textContent=msg.total==null?"Could not save SR":"+"+msg.points+" SR · "+rankLabel(msg.total)+" · "+msg.total;
   out.style.color=msg.total==null?"#ff986e":rankOf(msg.total)[1];
 };
 let refresh=0;
@@ -498,7 +539,7 @@ function frame(now) {
     victoryActions.hidden = !game.victory;
     document.body.classList.toggle("victory",!!game.victory);
     if (game.victory) {
-      document.getElementById("rank-result").textContent=guest?"":game.victory.result.ranked?"Sparar RP…":"Orankad match";
+      document.getElementById("rank-result").textContent=guest?"":game.victory.result.ranked?"Saving SR…":"Unranked match";
       if(game.victory.rating)game.rating(game.victory.rating);
       closeChat();
       musicDrag = false;
@@ -508,10 +549,11 @@ function frame(now) {
   if(changing&&(!hub||game.invite))finishChange();
   outfit.hidden=!hub||game.chatOpen||!!game.invite||changing||game.consoleOpen;
   stats.hidden=changing||!accountsEnabled||!hub||game.chatOpen||!!game.invite;
+  if(modes.open&&(!hub||game.invite))modes.close();
   ready.hidden=!hub||!game.invite;
   if(!ready.hidden){
     if(records.open)records.close();ready.disabled=game.accepted;
-    ready.textContent=(game.accepted?"REDO ✓":input.touch?"READY · TRYCK HÄR":"READY · KLICKA HÄR")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
+    ready.textContent=modeNames[game.proposal]+" · "+(game.accepted?"READY ✓":input.touch?"TAP TO JOIN":"CLICK TO JOIN")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
   }
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}

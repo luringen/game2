@@ -562,3 +562,18 @@ dialog::backdrop{background:#02101de0}
 #records{overflow:auto;overscroll-behavior:contain}
 #records td:first-child{position:sticky;left:0}
 body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
+
+#modes{width:min(590px,96vw);max-height:92dvh;overflow:auto;box-sizing:border-box;border:1px solid #45d8ca;border-radius:22px;padding:clamp(12px,3vw,26px);background:radial-gradient(ellipse at top left,#124553,#061523 70%);color:#eaffff;box-shadow:0 15px 65px #00131ee6}
+#modes::backdrop{background:#010a16bf}
+#modes header,#records nav{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#modes h2{margin:0;color:#7affea;font-size:26px}
+#modes header button{width:36px;padding:4px;margin:0}
+#modes div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#modes [data-mode],#records nav button{margin:0;float:none;border:1px solid #286577;background:#0a2939;color:white;box-shadow:inset 0 1px #ffffff18;text-align:left;padding:13px;border-radius:14px;font:600 clamp(14px,2.4vw,19px) Fredoka,sans-serif}
+#modes [data-mode]:is(:focus,:hover),#records nav [aria-pressed=true]{background:#105051;border-color:#64ffe3;color:#98ffef}
+#modes b{font:26px sans-serif;display:block;color:#62ffdb}
+#modes small,#modes footer{display:block;color:#b9dbe7;font:500 14px/1.3 Fredoka,sans-serif;margin-top:6px;white-space:normal}
+#records nav{justify-content:flex-start;margin:12px 0}
+#records nav button{font-size:15px;padding:8px 14px}
+#ready{max-width:96vw;white-space:normal;font-size:clamp(14px,2.3vw,22px)}
+@media(max-height:500px){#modes [data-mode]{padding:8px}#modes b{float:left;margin-right:8px;font-size:18px}#modes small{clear:left;font-size:12px}#modes div{margin:6px 0}}

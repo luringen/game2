@@ -102,7 +102,7 @@ export function training(g,dt){
    const clock=t+(g.practiceOffset||0);
    b.x=2080+(i===1?184:340)*Math.cos(clock*(.8+i*.2)+i*2);b.y=428+i*134+26*Math.sin(clock*2+i);
  });
- if(f.x<1550)return;
+ if(f.x<1550||f.x>2650)return;
  const i=Math.round((f.x-1640)/70);
  if(i>=0&&i<14&&Math.hypot(f.x-1640-i*70,f.y-211)<32&&t>=g.station[i]&&f.level<15){
    g.station[i]=t+4;g.levelUp(++f.level);g.equipBest(f);

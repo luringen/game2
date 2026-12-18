@@ -80,7 +80,11 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   c.translate((w-W*scale)/2,Math.max(0,(h-72-H*scale)/2));
   c.scale(scale,scale);
   const titleY = portrait ? 114 : 86;
-  text(c,result.comeback?"MONSTER WINS – THE ULTIMATE COMEBACK!":"★   W I N N E R   ★",mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
+  const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" s held":
+    result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+(row.objective===1?" capture":" captures"):
+    result.mode==="monster"?(row.id===result.hunter?row.objective+" devoured":"Crew · "+row.deaths+" eaten"):
+    row.frags+" kills  ·  "+row.powerups+" powerups";
+  text(c,result.detail || (result.comeback?"MONSTER WINS – THE ULTIMATE COMEBACK!":"★   W I N N E R   ★"),mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
   text(c,result.title,mid,titleY+5,portrait?68:64,"#9d434a",W-62,true);
   text(c,result.title,mid,titleY,portrait?68:64,"#fff8df",W-62,true);
   for (const rank of [1,2,0]) {
@@ -98,10 +102,10 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     box(c,x-wide/2,y,wide,height,16,wash(c,y,floor,rank===0?"#743856":"#393559","#181831"));
     box(c,x-wide/2,y,wide,10,5,color);
     const size = portrait?32:25;
-    text(c,String(rank+1),x,y+height*.24,portrait?54:34,color,wide-10,true);
-    text(c,row.name+(me?" (du)":""),x,y+height*.48,size,"#fff5dc",wide-16);
-    text(c,row.frags+" fraggar  ·  "+row.powerups+" powerups",x,y+height*.69,portrait?19:20,color,wide-14);
-    text(c,row.deaths+" dödsfall  ·  "+row.bounties+" bounty",x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
+    text(c,result.draw?"–":String(rank+1),x,y+height*.24,portrait?54:34,color,wide-10,true);
+    text(c,row.name+(me?" (you)":""),x,y+height*.48,size,"#fff5dc",wide-16);
+    text(c,summary(row),x,y+height*.69,portrait?19:20,color,wide-14);
+    text(c,(result.mode==="dm"?row.deaths+" deaths  ·  "+row.bounties+" bounty":result.mode==="monster"?(result.winners.includes(row.id)?"Victory":"Defeat"):row.frags+" kills · "+row.deaths+" deaths"),x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
     c.save();
     c.translate(x,y-(portrait?78:60)-hop);
     const zoom = portrait?2.45:1.9;
@@ -111,7 +115,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     else drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
       look:LOOKS[row.look] || LOOKS.ember,emote:true,isPlayer:me},t+rank);
     c.restore();
-    if (rank===0) crown(c,x,y-(portrait?156:122)-hop);
+    if (result.winners?.includes(row.id)) crown(c,x,y-(portrait?156:122)-hop);
   }
   const last = result.rows[3];
   if (last) {
@@ -122,7 +126,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[last.look] || LOOKS.ember,
       emote:true,isPlayer:last.id===id},t);
     c.restore();
-    text(c,"4.  "+last.name+(last.id===id?" (du)":"")+"    ·    "+last.frags+" fraggar    ·    "+last.deaths+" dödsfall    ·    "+last.bounties+" bounty    ·    "+last.powerups+" powerups",
+    text(c,"4.  "+last.name+(last.id===id?" (you)":"")+"    ·    "+summary(last)+"    ·    "+last.deaths+" deaths"+(result.mode==="dm"?" · "+last.bounties+" bounty":""),
       mid+21,floor+40,22,"#fff1c9",step*3-88);
   }
   c.restore();

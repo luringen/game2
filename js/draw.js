@@ -1,3 +1,4 @@
+import {quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
 import { deckProps,launcherArt,bombArt } from "./pirate.js";
@@ -5,14 +6,14 @@ import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, CRATES, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
 export const LOOKS = {
   ...crew,
   ember: {
-    name: "Krabban",
+    name: "Crab",
     key: "ember",
     body: "#f0843a",
     shade: "#d86a28",
@@ -28,7 +29,7 @@ export const LOOKS = {
     pack: "#c45c28",
   },
   tusch: {
-    name: "Hajen",
+    name: "Shark",
     key: "tusch",
     body: "#3d8bfd",
     shade: "#2a62c4",
@@ -60,7 +61,7 @@ export const LOOKS = {
     pack: "#c45b86",
   },
   skiss: {
-    name: "Ananas",
+    name: "Pineapple",
     key: "skiss",
     body: "#3cbf8e",
     shade: "#24906a",
@@ -197,7 +198,8 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   canvas.height = WORLD_H;
   const ctx = canvas.getContext("2d");
 
-  const club = mode === "dm" && mapId === "riviera";
+  const club = mapId === "riviera";
+  const CRATES=terrain(mode);
   if (club) clubFloor(ctx);
   else {
     drawGrass(ctx);
@@ -251,7 +253,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
-  if(club)deckProps(ctx);
+  if(club&&!wideDeck(mode))deckProps(ctx);
   if (mode === "ctf") drawTerraces(ctx);
   else if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
@@ -263,9 +265,12 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   if (club) {
     ctx.save();
-    ctx.translate(INNER_X,0);
-    drawPierRail(ctx,INNER_W,WORLD_H);
-    winter(ctx,false);
+    if(wideDeck(mode))drawPierRail(ctx,WORLD_W,WORLD_H);
+    else {
+      ctx.translate(INNER_X,0);
+      drawPierRail(ctx,INNER_W,WORLD_H);
+      winter(ctx,false);
+    }
     ctx.restore();
   } else {
     drawWalls(ctx);
@@ -311,7 +316,8 @@ function drawLagoonBase(ctx, lagoon) {
 
 function drawTerraces(ctx) {
   for (const t of [TERRACES.teal, TERRACES.coral]) {
-    ctx.fillStyle = t.team === "teal" ? "#2aa7a0" : "#ef6b4a";
+    const accent=t.team==="teal"?"#4fffe3":"#ff785d";
+    ctx.fillStyle=accent;
     ctx.fillRect(t.x, t.y, t.w, t.h);
     ctx.fillStyle = "#c4925a";
     ctx.fillRect(t.x + 8, t.y + 8, t.w - 16, t.h - 16);
@@ -320,6 +326,18 @@ function drawTerraces(ctx) {
     ctx.strokeRect(t.x, t.y, t.w, t.h);
     ctx.fillStyle = "rgba(90, 50, 24, 0.35)";
     for (let y = t.y + 14; y < t.y + t.h; y += 14) ctx.fillRect(t.x + 8, y, t.w - 16, 2);
+    ctx.save();
+    ctx.translate(t.x+t.w/2,t.y+t.h/2);
+    ctx.fillStyle=t.team==="teal"?"#064345eb":"#682431eb";
+    ctx.strokeStyle=accent;ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(0,0,49,0,2*Math.PI);ctx.fill();ctx.stroke();
+    ctx.font="bold 17px Fredoka,sans-serif";ctx.textAlign="center";
+    for(const d of [-1,1]){
+      roundBox(ctx,-50,d*129-17,100,34,8);ctx.fill();ctx.stroke();
+      ctx.fillStyle=accent;ctx.fillText(t.team.toUpperCase()+" BASE",0,d*129+6,91);
+      ctx.fillStyle=t.team==="teal"?"#064345eb":"#682431eb";
+    }
+    ctx.restore();
   }
 }
 
@@ -2705,6 +2723,7 @@ export function buildHubCanvas() {
   ctx.fillStyle = "#fff";
   ctx.fill();
   ctx.restore();
+  quarters(ctx);
   drawRecordCorner(ctx);
   ctx.fillStyle = "#f0843a";
   ctx.beginPath();
@@ -2753,7 +2772,16 @@ export function drawBeachLife(ctx, scene) {
 
   for (const lagoon of LAGOONS) drawWater(ctx, calm ? 0 : time, lagoon);
 
-  for (const flag of scene.flags || []) drawFlag(ctx, flag, time);
+  if(scene.mode==="hill"){
+    const color=scene.control==="contested"?"#ff7450":scene.control?"#4fffee":"#ffd570";
+    ctx.save();ctx.translate(1220,672);
+    ctx.strokeStyle=color;ctx.fillStyle=color+"22";ctx.lineWidth=5;
+    ctx.beginPath();ctx.arc(0,0,212,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.setLineDash([26,10]);ctx.lineDashOffset=calm?0:-time*18;
+    ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,201,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+  for(const flag of scene.flags||[])if(flag.state!=="carried")drawFlag(ctx,flag,time);
   if (scene.beams?.length) {
     ctx.save();
     ctx.strokeStyle = "rgba(126, 240, 255, 0.9)";
@@ -2852,25 +2880,29 @@ function drawHubLife(ctx, scene) {
   if (result?.rows) {
     ctx.fillStyle = "#ffdb66";
     ctx.font = "700 24px Fredoka, sans-serif";
-    ctx.fillText("★  VINNARE   "+result.title+"  ★",cx,tv.y+36,scene.tvWidth);
+    ctx.fillText(result.draw?"MATCH DRAWN":"★  WINNER   "+result.title+"  ★",cx,tv.y+36,scene.tvWidth);
     ctx.font = "600 15px Fredoka, sans-serif";
     result.rows.forEach((row,i) => {
-      ctx.fillStyle = i === 0 ? "#fff2b0" : "#e4faff";
-      ctx.fillText((i+1)+".  "+row.name+"     "+row.frags+" fraggar   ·   "+row.deaths+" dödsfall   ·   "+row.powerups+" powerups",
+      ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
+      const score=result.mode==="hill"?row.objective.toFixed(1)+" s held":
+        result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
+        result.mode==="monster"?(row.id===result.hunter?row.objective+" devoured":row.deaths+" times eaten"):
+        row.frags+" kills   ·   "+row.deaths+" deaths";
+      ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" powerups",
         cx,tv.y+61+i*19,scene.tvWidth);
     });
   } else {
     ctx.fillStyle = "#ffda79";
     ctx.font = "38px 'Lilita One', Fredoka, sans-serif";
-    ctx.fillText("SMASH BRAWL",cx,tv.y+58,scene.tvWidth);
+    ctx.fillText("ROGUE SEAS",cx,tv.y+58,scene.tvWidth);
     ctx.fillStyle = "#9ceede";
     ctx.font = "600 17px Fredoka, sans-serif";
-    ctx.fillText("Välkommen ombord!",cx,tv.y+101,scene.tvWidth);
+    ctx.fillText("Welcome aboard!",cx,tv.y+101,scene.tvWidth);
   }
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";
-  ctx.fillText(scene.waiting ? "Väntar på "+scene.waiting+" vid vinstpallen" :
-    (scene.touch ? "Tryck på Dansa för att fira!" : "Tryck R för att dansa!"),cx,tv.y+175,scene.tvWidth);
+  ctx.fillText(scene.waiting ? "Waiting for "+scene.waiting+" at the podium" :
+    (scene.touch ? "Tap Dance to celebrate!" : "Press R to dance!"),cx,tv.y+175,scene.tvWidth);
   ctx.restore();
 
 }

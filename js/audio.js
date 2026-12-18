@@ -60,8 +60,6 @@ export class Sfx {
       node.level.connect(limiter);
       limiter.connect(c.destination);
     }else node.level.connect(c.destination);
-    // The interval from "five" to "zero" in lottery.mp3 is 5.03 s.
-    if(i===10)node.playbackRate.value=1.006;
     node.start(when,i===9?.5:offset);
     if(i===4)node.stop(c.currentTime+.65);
     return node;
@@ -91,13 +89,32 @@ export class Sfx {
       this.boss?.stop();
       this.boss=null;
     }else if(!this.boss)this.boss=this.cue(5,0,when);
-    // Let the final syllable play during the lottery result.
-    if(phase!=="reveal"||this.previousPhase!=="freeze")this.sequence?.stop();
-    this.previousPhase=phase;
+    this.sequence?.stop();
     this.sequence=null;
     this.pauseBackground(true);
-    const i={ready:11,play:15,freeze:10,chase:6,triumph:7}[phase];
-    if(i!=null)this.sequence=this.cue(i,i===10?Math.max(0,5-remaining)*1.006:0,when);
+    if(phase==="freeze"&&this.ctx){
+      // A ratcheting wheel speeds up into a brass chord at the reveal.
+      const ctx=this.ctx, bus=ctx.createGain(), end=ctx.currentTime+remaining;
+      bus.connect(this.master);
+      const note=(at,hz,length,volume,type)=>{
+        if(at<ctx.currentTime)return;
+        const osc=ctx.createOscillator(), gain=envGain(ctx,at,length,volume);
+        osc.type=type;
+        osc.frequency.setValueAtTime(hz,at);
+        osc.frequency.exponentialRampToValueAtTime(hz*.75,at+length);
+        osc.connect(gain);gain.connect(bus);
+        osc.start(at);osc.stop(at+length);
+      };
+      for(let t=0;t<4.82;t+=.245-.039*t){
+        note(end-5+t,460+t*130,.067,.25,"triangle");
+        note(end-5+t,96+t*12,.12,.32,"sine");
+      }
+      for(const hz of [196,294,392,494])note(end-.165,hz,.165,.22,"triangle");
+      this.sequence={stop:()=>bus.disconnect()};
+      return;
+    }
+    const i={ready:11,play:15,chase:6,triumph:7}[phase];
+    if(i!=null)this.sequence=this.cue(i,0,when);
   }
 
   golden(){
@@ -150,8 +167,8 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      const clips={10:"lottery",25:"arc-pulse",26:"void-strike"};
-      for(let i=1;i<=27;i++)if(i!==3)fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      const clips={25:"arc-pulse",26:"void-strike"};
+      for(let i=1;i<=27;i++)if(i!==3&&i!==10)fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

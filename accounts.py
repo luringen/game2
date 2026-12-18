@@ -75,9 +75,9 @@ def login(label,password,create):
         return row[0],row[3]
 
 
-def record(scores,duels):
+def record(scores,duels,teams=False):
     # Entries arrive in final placement order, including monster comebacks.
-    pairs=[(a[0],b[0],int(i<j)) for i,a in enumerate(scores) for j,b in enumerate(scores) if i!=j]
+    pairs=[(a[0],b[0],int(i<j)) for i,a in enumerate(scores) for j,b in enumerate(scores) if i!=j and (not teams or a[1]!=b[1])]
     if cloud:
         return rpc("record",scores=scores,duels=duels,pairs=pairs)
     with closing(database()) as db,db:
