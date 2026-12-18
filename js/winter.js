@@ -97,7 +97,7 @@ export function training(g,dt){
    if(t<b.until)return;
    if(!b.hp)b.hp=100;
    if(b.pull){
-     pullPosition(b,b.pull,t);
+     if(!pullPosition(b,b.pull,t))b.pull.owner=null;
      return;
    }
    b.x=2080+(i===1?184:340)*Math.cos(t*(.8+i*.2)+i*2);b.y=428+i*134+26*Math.sin(t*2+i);
@@ -159,7 +159,7 @@ export function practiceSpecial(g,ray=false){
      else{
        const b=g.range.find(b=>b.hp&&Math.hypot(b.x-m.tx,b.y-m.ty)<65);
        if(b){
-         b.pull={x:b.x,y:b.y,tx:x+44*Math.cos(a),ty:y+44*Math.sin(a),start:g.time};
+         b.pull={owner:f,ox:x,oy:y,x:b.x,y:b.y,tx:x+44*Math.cos(a),ty:y+44*Math.sin(a),start:g.time};
          Object.assign(m,{target:b.id,tx:b.pull.tx,ty:b.pull.ty});
          b.root=g.time+1.15;break;
        }
@@ -172,6 +172,11 @@ const castTime=.14,pullTime=.46;
 export function pullPosition(f,p,time){
   const u=Math.max(0,Math.min(1,(time-p.start-castTime)/pullTime));
   const k=u*u*(3-2*u);
+  if(p.owner){
+    p.tx+=p.owner.x-p.ox;
+    p.ty+=p.owner.y-p.oy;
+    p.ox=p.owner.x;p.oy=p.owner.y;
+  }
   f.x=p.x+(p.tx-p.x)*k;
   f.y=p.y+(p.ty-p.y)*k;
   return u<1;
@@ -213,7 +218,7 @@ export function specialFx(g,m){
  const {key,x,y}=m;
  const grabbed=m.target&&g.fighters.find(f=>f.id===m.target);
  if(key==="hand"&&grabbed){
-   grabbed.tow={start:g.time,x:grabbed.x,y:grabbed.y,tx:m.tx,ty:m.ty};
+   grabbed.tow={owner:g.fighters.find(f=>f.id===m.id),ox:m.x,oy:m.y,start:g.time,x:grabbed.x,y:grabbed.y,tx:m.tx,ty:m.ty};
    grabbed.grapple=null;grabbed.dodgeT=0;
  }
  sfx.pulse(({ray:1090,hand:270,heal:660,boots:380,blast:70,pierce:920,golden:1400})[key],.42,.23);

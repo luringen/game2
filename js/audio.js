@@ -93,7 +93,7 @@ export class Sfx {
     if(phase!=="reveal"||this.previousPhase!=="freeze")this.sequence?.stop();
     this.previousPhase=phase;
     this.sequence=null;
-    this.pauseBackground(phase!=="hub");
+    this.pauseBackground(true);
     const i={ready:11,play:15,freeze:10,chase:6,triumph:7}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
   }
@@ -114,7 +114,7 @@ export class Sfx {
   setVictory(active,won=true) {
     this.loss?.stop();
     this.loss=null;
-    this.pauseBackground(active);
+    if(active)this.pauseBackground(true);
     if(active && !won)this.loss=this.cue(17);
     if(active && won)this.chime([523,659,784,1047]);
   }

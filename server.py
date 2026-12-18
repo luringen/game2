@@ -1843,7 +1843,7 @@ def special_move(room,p,msg,now):
                 x,y=p["x"]+dx*44,p["y"]+dy*44
                 if point_blocked(x,y,20) or in_lagoon(x,y,20) or in_palm(x,y,20):
                     x,y=position(p)
-                q.update(pull=(now,*position(q),x,y),root=now+1.15,dodge=False)
+                q.update(pull=(now,*position(q),p["id"],x-p["x"],y-p["y"]),root=now+1.15,dodge=False)
                 event.update(target=q["id"],tx=x,ty=y,d=d)
                 break
     elif key=="golden":
@@ -1902,7 +1902,14 @@ def advance_bomb(g,dt):
 def tick_combat(room,dt,now):
     for p in room["players"].values():
         if p.get("pull"):
-            start,x,y,tx,ty=p["pull"]
+            start,x,y,owner_id,ox,oy=p["pull"]
+            owner=room["players"].get(owner_id)
+            if not owner or not owner["alive"]:
+                p.update(pull=None,root=0,x=x,y=y)
+                continue
+            tx,ty=owner["x"]+ox,owner["y"]+oy
+            if point_blocked(tx,ty,20) or in_lagoon(tx,ty,20) or in_palm(tx,ty,20):
+                tx,ty=position(owner)
             t=clamp((now-start-.14)/.46,0,1)
             k=t*t*(3-2*t)
             p.update(x=x+(tx-x)*k,y=y+(ty-y)*k)

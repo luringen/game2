@@ -1550,6 +1550,7 @@ export class Game {
   }
 
   beginOnline(msg, net) {
+    sfx.pauseBackground(true);
     this.input.clear();
     this.phase = "play";
     this.online = true;
