@@ -27,6 +27,8 @@ export const CRATES = [
   ...cover(1000,514,114,28,"timber"),
   ...cover(1000,542,28,68,"timber"),
   ...cover(966,202,36,118,"timber"),
+  {x:472,y:660,w:96,h:24,kind:"timber"},
+  {x:1872,y:660,w:96,h:24,kind:"timber"},
   {x:1158,y:342,w:124,h:48,kind:"bench"},
   {x:1158,y:954,w:124,h:48,kind:"bench"},
 ];
