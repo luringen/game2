@@ -1016,7 +1016,7 @@ def kill_player(room, victim, attacker):
     victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
     if victim.get("bot") or room["mode"] == "hill":
-        victim["respawn_at"] = time.monotonic() + (1.0 if room["mode"] == "hill" else RESPAWN_DELAY)
+        victim["respawn_at"] = time.monotonic() + (5.0 if room["mode"] == "hill" else RESPAWN_DELAY)
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0

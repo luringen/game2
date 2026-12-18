@@ -32,7 +32,7 @@ const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
-const respawnDelay = mode => mode === "hill" ? 1 : RESPAWN_DELAY;
+const respawnDelay = mode => mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
