@@ -32,6 +32,7 @@ const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
+const respawnDelay = mode => mode === "hill" ? 1 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -1257,7 +1258,7 @@ export class Game {
     if (victim.hp > 0) return;
     this.clearKit(victim);
     victim.hp = 0;
-    victim.respawn = RESPAWN_DELAY;
+    victim.respawn = respawnDelay(this.mode);
     victim.deaths += 1;
     victim.down = true;
     victim.announced = true;
@@ -1669,7 +1670,7 @@ export class Game {
     f.announced = f.down;
     f.invuln = isPlayer ? 1 : 0;
     if (typeof p.team === "string") f.team = p.team;
-    if (f.down) f.respawn = RESPAWN_DELAY;
+    if (f.down) f.respawn = respawnDelay(this.mode);
     return f;
   }
 
@@ -2203,7 +2204,7 @@ export class Game {
     victim.hp = 0;
     if (first) this.clearKit(victim);
     if (first) {
-      victim.respawn = RESPAWN_DELAY;
+      victim.respawn = respawnDelay(this.mode);
       if (typeof info.deaths === "number") victim.deaths = info.deaths;
       else victim.deaths += 1;
       if (victim.isPlayer) {

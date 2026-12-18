@@ -1015,8 +1015,8 @@ def kill_player(room, victim, attacker):
     lower_wall(victim,time.monotonic())
     victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
-    if victim.get("bot"):
-        victim["respawn_at"] = time.monotonic() + RESPAWN_DELAY
+    if victim.get("bot") or room["mode"] == "hill":
+        victim["respawn_at"] = time.monotonic() + (1.0 if room["mode"] == "hill" else RESPAWN_DELAY)
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -2312,6 +2312,8 @@ async def on_say(room, player, msg):
 
 
 async def on_spawn(room, player, msg):
+    if room["mode"] == "hill" and time.monotonic() < player.get("respawn_at", 0):
+        return
     if player["alive"] and player["hp"] > 0:
         return
     x = num(msg.get("x"), player["x"])
