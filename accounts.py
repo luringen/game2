@@ -41,6 +41,7 @@ def database():
     db.executescript("""
     CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, label TEXT, salt BLOB, digest BLOB,
         games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS meetings(player TEXT, other TEXT, games INTEGER, wins INTEGER, PRIMARY KEY(player,other));
     CREATE TABLE IF NOT EXISTS duels(killer TEXT, victim TEXT, n INTEGER, PRIMARY KEY(killer,victim));
     """)
     if "rating" not in {row[1] for row in db.execute("PRAGMA table_info(users)")}:
@@ -75,11 +76,14 @@ def login(label,password,create):
 
 
 def record(scores,duels):
+    # Entries arrive in final placement order, including monster comebacks.
+    pairs=[(a[0],b[0],int(i<j)) for i,a in enumerate(scores) for j,b in enumerate(scores) if i!=j]
     if cloud:
-        return rpc("record",scores=scores,duels=duels)
+        return rpc("record",scores=scores,duels=duels,pairs=pairs)
     with closing(database()) as db,db:
         db.executemany("UPDATE users SET games=games+1,wins=wins+?,rating=rating+? WHERE name=?",
                        [(won,points,key) for key,won,points in scores])
+        db.executemany("INSERT INTO meetings VALUES(?,?,1,?) ON CONFLICT(player,other) DO UPDATE SET games=games+1,wins=wins+excluded.wins",pairs)
         db.executemany("INSERT INTO duels VALUES(?,?,1) ON CONFLICT(killer,victim) DO UPDATE SET n=n+1",duels)
         return {key:db.execute("SELECT rating FROM users WHERE name=?",(key,)).fetchone()[0]
                 for key,_,_ in scores}
@@ -92,7 +96,8 @@ def stats(name):
         rows=db.execute("""SELECT label,games,wins,coalesce(k.total,0),coalesce(d.total,0),rating
           FROM users LEFT JOIN (SELECT killer,sum(n) total FROM duels GROUP BY killer) k ON name=k.killer
           LEFT JOIN (SELECT victim,sum(n) total FROM duels GROUP BY victim) d ON name=d.victim ORDER BY rating DESC,wins DESC,label""").fetchall()
-        rivals=db.execute("""SELECT label,0,0,coalesce(a.n,0),coalesce(b.n,0) FROM users
+        rivals=db.execute("""SELECT label,coalesce(m.games,0),coalesce(m.wins,0),coalesce(a.n,0),coalesce(b.n,0) FROM users
+          LEFT JOIN meetings m ON m.player=? AND m.other=name
           LEFT JOIN duels a ON a.killer=? AND a.victim=name
-          LEFT JOIN duels b ON b.victim=? AND b.killer=name WHERE a.n OR b.n""",(name,name)).fetchall()
+          LEFT JOIN duels b ON b.victim=? AND b.killer=name WHERE m.games OR a.n OR b.n ORDER BY 2 DESC,1""",(name,name,name)).fetchall()
         return dict(t="stats",rows=rows[:100],personal=[r for r in rows if r[0].casefold()==name],rivals=rivals[:100])

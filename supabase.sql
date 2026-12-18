@@ -15,6 +15,12 @@ create table if not exists brawl_private.duels (
     killer text references brawl_private.players, victim text references brawl_private.players,
     n integer not null default 1, primary key(killer,victim)
 );
+create table if not exists brawl_private.meetings (
+    player text references brawl_private.players, other text references brawl_private.players,
+    games integer not null default 1, wins integer not null,
+    primary key(player,other)
+);
+alter table brawl_private.meetings enable row level security;
 create index if not exists leaderboard on brawl_private.players(rating desc,wins desc,label);
 create or replace function public.brawl(action text,payload jsonb,token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -42,6 +48,9 @@ begin
         insert into brawl_private.duels as d(killer,victim,n)
         select value->>0,value->>1,count(*)::integer from jsonb_array_elements(payload->'duels')
         group by 1,2 on conflict(killer,victim) do update set n=d.n+excluded.n;
+        insert into brawl_private.meetings as m(player,other,wins)
+        select value->>0,value->>1,(value->>2)::integer from jsonb_array_elements(payload->'pairs')
+        on conflict(player,other) do update set games=m.games+1,wins=m.wins+excluded.wins;
         return totals;
     elsif action='stats' then
         return (with board as (
@@ -51,11 +60,12 @@ begin
             from brawl_private.players p
             where name=who or name in (select name from brawl_private.players order by rating desc,wins desc,label limit 100)
         ), rivals as (
-            select jsonb_build_array(p.label,0,0,coalesce(a.n,0),coalesce(b.n,0)) as data
+            select jsonb_build_array(p.label,coalesce(m.games,0),coalesce(m.wins,0),coalesce(a.n,0),coalesce(b.n,0)) as data
             from brawl_private.players p
+            left join brawl_private.meetings m on m.player=who and m.other=p.name
             left join brawl_private.duels a on a.killer=who and a.victim=p.name
             left join brawl_private.duels b on b.victim=who and b.killer=p.name
-            where a.n is not null or b.n is not null order by a.n desc nulls last limit 100
+            where m.games is not null or a.n is not null or b.n is not null order by m.games desc nulls last,p.label limit 100
         )
         select jsonb_build_object('t','stats',
           'rows',coalesce((select jsonb_agg(data) from (select data from board order by rating desc,wins desc,label limit 100) top_players),'[]'),

@@ -1,11 +1,11 @@
-import {drawEnergy,drawAnchors,drawJumps} from "./energy.js";
+import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, ANCHORS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -24,6 +24,7 @@ import {
   drawBeachLife,
 } from "./draw.js";
 
+const atArcade=f=>HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
 const PLAYER_SPEED = 330;
 const BOT_SPEED = 175;
 const BULLET_SPEED = 830;
@@ -232,10 +233,23 @@ export class Game {
     this.cssW = 1;
     this.cssH = 1;
     this.dpr = 1;
-    this.room = buildHubCanvas();
+    this.room = null;
     this.bounds = boundsFor("hub", "dm");
-    loadSprites(() => {
-      if (this.place !== "hub") this.room = buildRoomCanvas(this.mode,this.mapId);
+    loadSprites(()=>{
+      // Rasterize the static deck once, before the match countdown.
+      const warm=()=>{
+        if(this.place!=="hub"||this.arenaKey)return;
+        const deck=buildRoomCanvas("dm","riviera");
+        this.arenaKey="dm:riviera";
+        this.arenaArt=deck;
+        if(window.createImageBitmap)createImageBitmap(deck).then(bitmap=>{
+          if(this.arenaArt!==deck){bitmap.close();return}
+          if(this.room===deck)this.room=bitmap;
+          this.arenaArt=bitmap;
+        }).catch(()=>{ /* The canvas is already usable. */ });
+      };
+      if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});
+      else setTimeout(warm,100);
     });
     this.blocks = hubBlocks();
     this.crates = crateBoxes();
@@ -282,7 +296,8 @@ export class Game {
     this.resetPacks();
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
-        this.room = this.place === "hub" ? buildHubCanvas() : buildRoomCanvas(this.mode,this.mapId);
+        this.hubArt??=buildHubCanvas();
+        if(this.place==="hub")this.room=this.hubArt;
       });
     }
   }
@@ -530,14 +545,17 @@ export class Game {
     }
     this.prompt = this.promptText();
     this.expireUlt();
+    let aliveParticles=0;
     for (const p of this.particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vx *= 0.9;
       p.vy *= 0.9;
       p.life -= dt;
+      if(p.life>0)this.particles[aliveParticles++]=p;
     }
-    this.particles = this.particles.filter((p) => p.life > 0).slice(-90);
+    this.particles.length=aliveParticles;
+    if(aliveParticles>90)this.particles.splice(0,aliveParticles-90);
 
     for (const fl of this.floaters) {
       fl.y += fl.vy * dt;
@@ -556,6 +574,8 @@ export class Game {
       if (f.say.life <= 0) f.say = null;
     }
     f.cooldown = Math.max(0, f.cooldown - dt);
+    if(f.sniperTime&&f.cooldown>0)f.cooldown=Math.max(0,(f.sniperEnd-performance.now())/1000);
+    if(!f.cooldown)f.sniperTime=0;
     if ((f.dodgeCharges ?? 2) < 2) {
       f.dodgeCd = Math.max(0, (f.dodgeCd || 0) - dt);
       if (f.dodgeCd <= 0) {
@@ -634,7 +654,7 @@ export class Game {
       }
     }
     f.heldShift=!!holding;
-    if (this.chatOpen || this.consoleOpen) {
+    if (this.chatOpen || this.consoleOpen || this.menuOpen) {
       f.spaceLock = true;
       f.knifeLock = true;
       f.hookLock = true;
@@ -663,6 +683,7 @@ export class Game {
     }
     const canDance=this.phaseName==="hub" || (this.phaseName==="play" && this.mode==="dm");
     if(canDance && pressed("KeyR") && !f.danceLock && !f.root && !f.knifeT){
+      if(!(f.danceUntil>this.time))sfx.cue(27);
       f.danceUntil=Infinity;
     }
     f.danceLock=keys.has("KeyR");
@@ -675,7 +696,10 @@ export class Game {
     }
     if(this.chase && f.monster) {
       const len=Math.hypot(mx,my);
-      if(len) this.moveEntity(f,mx/len*PLAYER_SPEED*this.monsterSpeed*dt,my/len*PLAYER_SPEED*this.monsterSpeed*dt);
+      if(pressed("Space")&&!f.spaceLock&&!f.boostCd)this.net?.send({t:"boost"});
+      f.spaceLock=keys.has("Space");
+      const step=PLAYER_SPEED*this.monsterSpeed*(f.boost>0?1.32:1)*dt;
+      if(len)this.moveEntity(f,mx/len*step,my/len*step);
       if(pressed("KeyE") && !f.biteCd){
         this.stateAcc=.05;
         this.sendState(0);
@@ -785,7 +809,7 @@ export class Game {
     sfx.cue(24);
     for(const angle of [a-.31,a,a+.31]){
       this.bullets.push({weapon:"blade",owner:id,x,y,vx:620*Math.cos(angle),vy:620*Math.sin(angle),
-        r:26,life:.48,damage:36,cosmetic:this.place!=="hub",hits:new Set()});
+        r:26,life:.48,damage:36,cosmetic:this.place!=="hub"||id!==this.netId,hits:new Set()});
     }
   }
 
@@ -796,7 +820,7 @@ export class Game {
     f.knifeT = 0.34;
     if(phantom){
       this.blade({id:f.id,x:f.x,y:f.y,a:f.angle});
-      if(this.place!=="hub")this.net?.send({t:"blade",a:f.angle});
+      this.net?.send({t:this.place==="hub"?"practice_fx":"blade",key:"blade",a:f.angle});
     }else sfx.cue(4);
     if(this.place==="hub"){practiceHit(this,f.x,f.y,reach,500);return}
     let target = null;
@@ -955,7 +979,7 @@ export class Game {
       this.spawnShot(f, angle, { speed, life, damage, r: kind === "sniper" ? 3 : kind === "ak" ? 3.5 : 5, weapon: kind });
       if (slot && slot.ammo != null) this.spendAmmo(f, slot);
       this.shots += 1;
-      if (kind === "sniper") { sfx.laserShot(true); this.shake=4; }
+      if (kind === "sniper") { this.sniperShot(f,f.reloadTime); this.shake=4; }
       else if (kind === "ak") sfx.laserShot(false);
       else sfx.shoot(1);
       return;
@@ -976,7 +1000,7 @@ export class Game {
       weapon: "pistol",
     };
     this.bullets.push(bullet);
-    if (this.online && f.isPlayer && this.net && this.place!=="hub") {
+    if (this.online && f.isPlayer && this.net) {
       this.net.send({
         t: "shoot",
         x: Math.round(bullet.x),
@@ -1070,7 +1094,7 @@ export class Game {
   bulletImpact(b,start=0,span=1) {
     if(b.weapon==="blade"){
       if(this.blocks.some(box=>circleHitsBox(b.x,b.y,b.r,box)))return true;
-      if(this.place==="hub")for(const q of this.range||[]){
+      if(this.place==="hub"&&!b.cosmetic)for(const q of this.range||[]){
         if(q.hp&&!b.hits.has(q)&&Math.hypot(q.x-b.x,q.y-b.y)<46){
           b.hits.add(q);practiceHit(this,q.x,q.y,2,36);
         }
@@ -1532,10 +1556,16 @@ export class Game {
     this.bounds = boundsFor(place, nextMode);
     if (place === "hub") {
       this.blocks = hubBlocks();
-      this.room = buildHubCanvas();
+      this.room = this.hubArt??=buildHubCanvas();
     } else {
       this.blocks = shotBlocks(nextMode);
-      this.room = buildRoomCanvas(nextMode,mapId);
+      const key=nextMode+":"+mapId;
+      if(this.arenaKey!==key){
+        this.arenaArt?.close?.();
+        this.arenaArt=buildRoomCanvas(nextMode,mapId);
+        this.arenaKey=key;
+      }
+      this.room=this.arenaArt;
     }
   }
 
@@ -1650,7 +1680,7 @@ export class Game {
     if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
     this.stateAcc += dt;
     if (this.stateAcc < 0.05) return;
-    this.stateAcc = 0;
+    this.stateAcc %= .05;
     const p = this.player;
     this.net.send({
       t: "state", life:p.life,
@@ -1659,6 +1689,8 @@ export class Game {
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
       dance:p.danceUntil>this.time,
+      rope:p.grapple?[Math.round(p.grapple.x),Math.round(p.grapple.y)]:null,
+      level:p.level,armed:p.slots[p.slot]?.kind,gold:!!p.gold,active:p.active,
       knife: p.knifeT > 0 ? 1 : 0,
       laser: this.place !== "hub" && p.beaming ? 1 : 0,
     });
@@ -1821,7 +1853,13 @@ export class Game {
         f.surf = 0;
         f.surfUntil = 0;
       }
-      if(!f.isPlayer)f.danceUntil=p.dancing?this.time+.25:0;
+      if(!f.isPlayer){
+        if(p.dancing&&!f.wasDancing)sfx.cue(27);
+        f.wasDancing=p.dancing;
+        f.danceUntil=p.dancing?this.time+.25:0;
+        f.grapple=p.rope?{x:p.rope[0],y:p.rope[1]}:null;
+      }
+      f.boost=p.boost;f.boostCd=p.boostCd;
       if(!p.hp||transition){f.danceUntil=0;f.launch=null;}
       f.special=p.special;
       if(f.isPlayer && next==="hub" && !transition)continue;
@@ -1852,7 +1890,7 @@ export class Game {
         f.eaten=!p.hp || p.eaten;
         f.respawn=f.eaten?1:0;
         f.down=false; f.hp=p.hp;
-        if(next!=="ready"){ f.level=1; f.slots=[{kind:"pistol"}]; f.slot=0; f.bounty=false; continue; }
+        if(next!=="ready"){ f.level=1; if(transition)f.slots=[{kind:"pistol"}]; f.slot=0; f.bounty=false; continue; }
       } else f.eaten=false;
       const previousLevel = f.level;
       f.level = p.level || 1;
@@ -1885,7 +1923,11 @@ export class Game {
         f.ta = p.a || 0;
         f.invuln=p.safe||0;
         f.dodgeT=p.dodge ? .12 : 0;
-        if (p.knife) f.knifeT = Math.max(f.knifeT, 0.2);
+        if(p.knife&&!f.wasKnife){
+          f.knifeT=.34;
+          if(f.level<10)sfx.cue(4);
+        }
+        f.wasKnife=p.knife;
         f.laserOn = !!p.laser;
         if (p.hp > 0) {
           if (f.down || f.respawn > 0) {
@@ -1975,6 +2017,7 @@ export class Game {
 
   showRemoteKit(f, kit, ult) {
     const kinds = Object.keys(kit).filter((kind) => kit[kind] > 0);
+    if(!ult&&f.slots.length===kinds.length+1&&kinds.every((kind,i)=>f.slots[i+1].kind===kind))return;
     f.slots = [{ kind: "pistol" }, ...kinds.map((kind) => ({ kind, ammo: GUNS.has(kind) ? null : kit[kind] }))];
     if (ult) f.slots.push({ kind: "ultimate" });
     f.slot = kinds.length ? 1 : 0;
@@ -2001,6 +2044,14 @@ export class Game {
         cosmetic: true,
       });
     }
+  }
+
+  sniperShot(owner,duration){
+    if(owner){
+      owner.sniperTime=owner.reloadTime=owner.cooldown=duration;
+      owner.sniperEnd=performance.now()+duration*1000;
+    }
+    sfx.sniper(duration);
   }
 
   onShot(msg) {
@@ -2057,9 +2108,10 @@ export class Game {
     }
     if (BEACH[msg.w]) {
       const spec = BEACH[msg.w];
-      this.addVolley({...spec, muzzleTravel:26/spec.speed, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
+      this.addVolley({...spec, pierce:msg.pierce, muzzleTravel:26/spec.speed, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
         vx:Math.cos(angle)*spec.speed, vy:Math.sin(angle)*spec.speed, cosmetic:true, damage:0},angle);
-      sfx.shoot(.2);
+      if(msg.w==="arc")sfx.laserShot(true);
+      else sfx.shoot(msg.w==="starfish"?.2:.55);
       return;
     }
     const sniper = msg.w === "sniper";
@@ -2069,6 +2121,7 @@ export class Game {
       y: msg.y,
       vx: Math.cos(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
       vy: Math.sin(angle) * (sniper ? 1500 : ak ? 880 : BULLET_SPEED),
+      pierce:msg.pierce,
       muzzleTravel:sniper?50/1500:26/(ak?880:BULLET_SPEED),
       r: sniper ? 3 : ak ? 3.5 : 5,
       owner: msg.id,
@@ -2078,7 +2131,10 @@ export class Game {
       weapon: sniper ? "sniper" : ak ? "ak" : "pistol",
       cosmetic: true,
     });
-    if (sniper || ak) sfx.laserShot(sniper);
+    if(sniper){
+      const duration=VOID_RATE*(owner && this.hasUlt(owner) ? .32 : 1);
+      this.sniperShot(owner,duration);
+    }else if(ak)sfx.laserShot(false);
     else sfx.shoot(ak ? 0.28 : 0.14);
   }
 
@@ -2309,7 +2365,7 @@ export class Game {
       bounces: spec.bounces || 0,
     };
     this.addVolley(bullet,angle);
-    if (this.online && f.isPlayer && this.net && this.place!=="hub") {
+    if (this.online && f.isPlayer && this.net) {
       this.net.send({
         t: "shoot",
         x: Math.round(bullet.x),
@@ -2556,6 +2612,7 @@ export class Game {
   tryUse(f) {
     if (f.respawn > 0) return;
     if (this.place === "hub") {
+      if(atArcade(f)&&!this.invite)return this.openArcade?.();
       const button = nearbyMap(f);
       if(!button&&f.x>1550&&this.phaseName==="hub")practiceSpecial(this);
       if (button && this.phaseName !== "result") {
@@ -2638,7 +2695,6 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       px += dx;
       py += dy;
-      if(this.chase && ANCHORS.some(p=>Math.hypot(px-p.x,py-p.y)<28))return {x:px,y:py};
       for (const box of this.blocks) {
         if (circleHitsBox(px, py, 4, box)) return { x: px - dx, y: py - dy };
       }
@@ -2796,6 +2852,7 @@ export class Game {
   applyServerMatch(msg) {
     if (!msg) return;
     this.matchSync = msg.e || 0;
+    if(msg.phase==="hub"&&Number.isFinite(msg.practiceClock))this.practiceOffset=msg.practiceClock-this.time;
     this.matchSyncAt = performance.now();
     this.matchTime = this.matchSync;
     const changed=this.phaseName!==msg.phase;
@@ -2817,7 +2874,7 @@ export class Game {
     this.goal=msg.goal;
     this.syncBombs(msg.bombs||[],changed);
     if(changed){
-      sfx.phaseSound(msg.phase);
+      sfx.phaseSound(msg.phase,msg.remaining);
       this.spoken=0;
       if(msg.phase==="ready"){
         this.minutePlayed=false;
@@ -2946,6 +3003,7 @@ export class Game {
     if (this.place === "hub") {
       if (this.phaseName === "result") return "";
       const button = nearbyMap(f);
+      if(atArcade(f))return this.input.touch?"Statistik":"E · Rivaler";
       if (button) return this.input.touch ? "START GAME" : "E  ·  START GAME";
       return "";
     }
@@ -3028,7 +3086,6 @@ export class Game {
       touch: !!this.input.touch,
     });
 
-    if(this.chase)drawAnchors(ctx,ANCHORS,this.time);
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
@@ -3052,7 +3109,7 @@ export class Game {
       ctx.save();
       f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
-      if(f.monster) seaBeast(ctx,f,this.time,this.chase && this.remaining<=10,this.calm);
+      if(f.monster) seaBeast(ctx,f,this.time,this.chase && (this.remaining<=10||f.boost>0),this.calm);
       else {
         f.unarmed=this.chase || ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         drawCharacter(ctx,f,this.time);
@@ -3118,7 +3175,7 @@ export class Game {
     const rows = [...this.fighters]
       .sort((a, b) => b.frags - a.frags || a.deaths-b.deaths)
       .map((f) => ({
-        id:f.id, look:f.look, monster:f.monster,
+        id:f.id, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
         name: f.name,
         frags: f.frags,
         deaths: f.deaths,

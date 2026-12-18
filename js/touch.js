@@ -167,7 +167,7 @@ export function installTouch(input, game, openChat) {
     label(score,board ? "Stäng" : "Tavla");
     use.hidden=hud.chase?!f.monster:!hud.prompt;
     if(!use.hidden)label(use,hud.chase?"ÄT":hud.prompt.replace("Tryck E för att ","").toUpperCase());
-    const list=hud.chase&&f.monster?[]:abilities(hud);
+    const list=abilities(hud);
     const aim=find(".aim span");
     label(aim,pad.firing&&!hud.chase&&!f.wall?"SKJUT":"SIKTA");
     for(const b of buttons){
@@ -181,7 +181,7 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat"})[a.id]);
+      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;

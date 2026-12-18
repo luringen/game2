@@ -78,12 +78,12 @@ VOID_DAMAGE = 150
 FIRE_RELOAD = 1.7
 FIRE_DAMAGE = 35
 KNIFE_GAP = .5
-READY, FREEZE, INTRO, CHASE = 5, 10, 4.286, 55
-BITE_RANGE, BITE_GAP, GOAL = 88, .5, 10
+READY, FREEZE, INTRO, CHASE = 5, 5, 4.286, 55
+BITE_RANGE, BITE_GAP, GOAL = 100, .5, 10
 CHASE_RESPAWN, CHASE_IMMUNITY = 1, 1
 MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
-WALL_TIME, WALL_CD = 4, 6
+WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
 FINALS = ("freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
@@ -491,6 +491,8 @@ def public_player(room, p, ult=False):
         "rating": p.get("session",{}).get("rating"),
         "level": p["level"],
         "special":p.get("special"),"specialCd":left(p,"skill_at"),"active":left(p,"active"),
+        "boost":left(p,"boost_end"),"boostCd":left(p,"boost_at"),
+        "rope":p.get("rope"),
         "root":left(p,"root"),"gold":p.get("gold",False),
         "wall": left(p,"wall_end"), "wallCd": left(p,"wall_ready"),
         "bombCd": left(p,"bomb_ready"), "safe": left(p,"safe"),
@@ -575,6 +577,7 @@ def match_blob(room):
         podium = [{"name": p["name"], "frags": p["frags"]} for p in ranked[:3]]
     return {
         "e": round(elapsed, 3),
+        "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         "invite":left(room,"invite"),"ready":list(room.get("ready",())),
         "remaining": left(room,"deadline"),
         "selected": room.get("monster","") if phase=="reveal" else "",
@@ -904,6 +907,8 @@ async def on_state(room, player, msg):
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
         player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, WORLD_H - WALL - radius)
     player["a"] = num(msg.get("a"), player["a"])
+    rope=msg.get("rope")
+    player["rope"]=[clamp(num(v,0),0,3000) for v in rope] if isinstance(rope,list) and len(rope)==2 else None
     if room["phase"]=="chase":
         player["dodge"] = player["id"]!=room["monster"] and bool(msg.get("dodge"))
         player["knife"]=player["laser"]=False
@@ -913,7 +918,14 @@ async def on_state(room, player, msg):
     player["dodge"] = can_act and bool(msg.get("dodge"))
     player["knife"] = can_act and bool(msg.get("knife"))
     player["laser"] = can_act and bool(msg.get("laser"))
-    broadcast(room, snap_of(room))
+    if room["phase"]=="hub":
+        # Cosmetic practice state only. begin_match resets all combat values.
+        level=int(clamp(num(msg.get("level"),1),1,15))
+        if level!=player["level"]:set_level(player,level)
+        player["gold"]=bool(msg.get("gold"))
+        player["active"]=now+clamp(num(msg.get("active"),0),0,6)
+    if msg.get("armed") in ("pistol",*player["kit"]):
+        player["armed"]=msg["armed"]
 
 
 def release_items(room, pid):
@@ -1035,6 +1047,15 @@ def consume_projectile(player,msg,weapon,now):
 
 async def on_shoot(room, player, msg):
     now = time.monotonic()
+    if room["phase"]=="hub":
+        weapon=msg.get("w")
+        if weapon in ("pistol",*UNLOCKS.values()) and now>=player.get("practice_shot",0):
+            player["practice_shot"]=now+.06
+            a=num(msg.get("a"),player["a"])
+            x,y=position(player)
+            broadcast(room,dict(t="shot",id=player["id"],w=weapon,a=a,
+                x=x+20*math.cos(a),y=y+20*math.sin(a)),skip=player["id"])
+        return
     if room.get("place") != "arena" or not player["alive"]:
         return
     weapon = str(msg.get("w") or "pistol")
@@ -1701,6 +1722,8 @@ def end_match(room, now):
         entries=[(p["session"],p,30 if p["id"]==standings[0]["id"] else 10)
                  for p in finishers if p.get("session",{}).get("user")]
         if entries:
+            places={row["id"]:i for i,row in enumerate(standings)}
+            entries.sort(key=lambda e:places.get(e[1]["id"],len(places)))
             task=asyncio.create_task(save_scores(entries,room["duels"]))
             pending_saves.add(task)
             task.add_done_callback(pending_saves.discard)
@@ -1746,7 +1769,7 @@ def update_match(room, dt, now):
                 broadcast(lobby,snap_of(lobby))
                 return
         if now >= room.get("next_snap", 0):
-            room["next_snap"] = now + 0.2
+            room["next_snap"] = now + 0.045
             broadcast(room, snap_of(room))
         return
     if room["phase"] in FINALS:
@@ -1780,7 +1803,7 @@ def update_match(room, dt, now):
     for player in room["players"].values():
         note_hist(player, now)
     if now >= room.get("next_snap", 0):
-        room["next_snap"] = now + 0.2
+        room["next_snap"] = now + 0.045
         broadcast(room, snap_of(room))
 
 
@@ -2025,11 +2048,16 @@ def finale(room,dt,now):
         for i,p in enumerate(players.values()):
             x,y=SPAWNS[i]
             p.update(active=0,root=0,pull=None,gold=False,x=x,y=y,alive=True,hp=100,safe=0,shield=0,wall_end=0,
-                     dodge=False,knife=False,surf_until=0,bite_at=0,evade_at=0,evade_end=0,route_at=0,life=1)
+                     dodge=False,knife=False,surf_until=0,bite_at=0,boost_at=0,boost_end=0,rope=None,evade_at=0,evade_end=0,route_at=0,life=1)
             set_level(p,1)
     monster=players.get(room["monster"])
     if not monster or len(players)<2:
         end_match(room,now)
+        return
+    if room["phase"]=="versus" and now<room["deadline"]:
+        if room.get("intro_deadline")!=room["deadline"]:
+            room["intro_deadline"]=room["deadline"]
+            broadcast(room,snap_of(room))
         return
     if room["phase"]=="versus" and now>=room["deadline"]:
         room.update(phase="chase",deadline=now+CHASE)
@@ -2080,7 +2108,16 @@ def finale(room,dt,now):
     broadcast(room,snap_of(room))
 
 
+async def warm_routes():
+    # Build navigation caches in small batches before the first chase.
+    for x in range(224,INNER_R,beast_nav.step):
+        for y in range(64,WORLD_H,beast_nav.step):
+            if beast_nav.valid((x,y)):beast_nav.neighbors((x,y))
+        await asyncio.sleep(.01)
+
+
 async def world_tick():
+    asyncio.create_task(warm_routes())
     last = time.monotonic()
     while True:
         await asyncio.sleep(0.05)
@@ -2273,10 +2310,36 @@ async def handle_message(session, writer, host, raw):
     if not player:
         return
     room = rooms[code]
-    if kind=="stats" and room["phase"]=="hub" and accounts.available() and now_stats(player):
+    if kind=="outfit":
+        if (room["phase"]=="hub" and not room.get("invite")
+                and isinstance(msg.get("look"),str) and msg["look"] in LOOKS
+                and isinstance(msg.get("special"),str) and msg["special"] in SPECIALS):
+            player.update(look=msg["look"],special=msg["special"],gold=False,active=0)
+            broadcast(room,snap_of(room))
+        return
+    if kind=="practice_fx" and room["phase"]=="hub":
+        now=time.monotonic()
+        if now<player.get("fx_at",0):return
+        player["fx_at"]=now+.08
+        key=msg.get("key")
+        x,y=position(player)
+        a=num(msg.get("a"),player["a"])
+        if key=="blade":
+            broadcast(room,dict(t="blade",id=player["id"],x=x,y=y,a=a),skip=player["id"])
+        elif key in (player["special"],"ray") and x>1500:
+            d=clamp(num(msg.get("d"),0),0,2000)
+            broadcast(room,dict(t="special",id=player["id"],key=key,x=x,y=y,a=a,d=d,
+                target=msg.get("target") if msg.get("target") in ("target0","target1","target2") else None,
+                tx=x+d*math.cos(a),ty=y+d*math.sin(a)),skip=player["id"])
+        return
+    if kind=="stats" and room["phase"]=="hub" and accounts.available():
+        if not now_stats(player):
+            enqueue(player,player.get("recent_stats",dict(t="stats",error="Försök igen om en sekund.")))
+            return
         try:
             async with accounts.gate:
                 data=await asyncio.to_thread(accounts.stats,session.get("user") or "")
+            player["recent_stats"]=data
             enqueue(player,data)
         except (OSError,sqlite3.Error,ValueError):
             enqueue(player,dict(t="stats",error="Topplistan är tillfälligt otillgänglig."))
@@ -2304,6 +2367,9 @@ async def handle_message(session, writer, host, raw):
     if room["phase"] in ("ready","freeze","reveal","versus","triumph","outro") and kind!="say":
         return
     if room["phase"]=="chase":
+        if kind=="boost" and player["id"]==room["monster"] and now>=max(player.get("boost_at",0),player.get("root",0)):
+            player.update(boost_end=now+1.5,boost_at=now+8)
+            broadcast(room,snap_of(room))
         if kind=="bite":
             bite(room,player,now)
         if kind not in ("state","say"):

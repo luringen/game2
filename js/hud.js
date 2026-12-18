@@ -63,12 +63,16 @@ export function abilities(h){
     list.push({id,key,action,cd,on,fill:1-cd/max,flash:h.time<state.until&&!h.calm,
       timer:cd>0?(cd<1?cd.toFixed(1):Math.ceil(cd)):""});
   }
+  if(h.chase&&f.monster){
+    add("dash","SPACE","Space",f.boostCd,8,f.boost>0);
+    return list;
+  }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
   if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,f.level>=10?.8:.5,f.knifeT>0);
   add("hook","RMB","hook",f.grappleCd,h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5,!!f.grapple);
   if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
-    add(f.special,"E","KeyE",f.specialCd,h.lounge?5:cooldown[f.special],!!(f.active||f.gold));
+    add(f.special,"E","KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
   if(!h.lounge&&!h.chase){
     add("bomb","CTRL","ControlLeft",f.bombCd,25);
@@ -178,7 +182,7 @@ function intro(c,h,w,height){
   }else{
     panel(c,-192,-63,384,126,mint);
     if(h.phase==="freeze"){
-      const r=h.rows[1+Math.floor(h.time*9)%Math.max(1,h.rows.length-1)];
+      const r=h.rows[1+Math.floor(Math.max(0,5-h.remaining)*9)%Math.max(1,h.rows.length-1)];
       text(c,"VEM BLIR MONSTRET?",0,-35,23,hot);
       portrait(c,r,-124,17,78);text(c,r?.name||"",32,17,31,"white",238);
     }else text(c,h.fight?"FIGHT!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
@@ -213,7 +217,7 @@ function compassSight(c,{x,y},golden){
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
   if(["freeze","reveal","triumph"].includes(h.phase)){
-    c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.08:.45)+")";c.fillRect(0,0,w,height);
+    c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.16:.45)+")";c.fillRect(0,0,w,height);
   }
   if(!h.frozen)header(c,h,w);
   if(h.prompt&&!h.touch&&!h.frozen){
@@ -224,6 +228,28 @@ export function arenaHud(c,h,w,height){
   if(!h.frozen){
     if(h.chase&&h.player.monster){
       const y=h.touch&&w<521?132:91;
+      const rw=Math.min(158,w*.29,height*.36),rh=rw*.64;
+      const rx=w-rw-12,ry=h.touch?57:136;
+      panel(c,rx,ry,rw,rh,"#57838d","#021825e8");
+      c.save();
+      c.strokeStyle="#99faff33";
+      for(let i=1;i<4;i++){
+        c.beginPath();c.moveTo(rx+rw*i/4,ry);c.lineTo(rx+rw*i/4,ry+rh);
+        c.moveTo(rx,ry+rh*i/4);c.lineTo(rx+rw,ry+rh*i/4);c.stroke();
+      }
+      for(const row of h.rows){
+        if(row.eaten)continue;
+        const x=rx+5+(row.x-220)/2000*(rw-10),py=ry+5+row.y/1344*(rh-10);
+        c.beginPath();c.arc(x,py,row.monster?5:3.5,0,Math.PI*2);
+        c.fillStyle=row.monster?hot:mint;c.fill();c.strokeStyle="white";c.stroke();
+      }
+      c.restore();
+      const f=h.player;
+      if(!h.touch){
+        panel(c,w/2-85,height-50,170,34,hot);
+        text(c,f.boost>0?"RUSNING":f.boostCd>0?"BOOST · "+f.boostCd.toFixed(1)+" s":"SPACE · BOOST",w/2,height-34,15);
+        line(c,w/2-76,height-22,152,1-f.boostCd/8,hot);
+      }
       panel(c,w/2-110,y,220,26,hot);
       text(c,h.player.root>0?"Äter…":h.touch?"Tryck ÄT nära bytet":"E · Ät på nära håll",w/2,y+13,14);
       line(c,w/2-95,y+22,190,1-(h.player.root>0?h.player.root/2:(h.player.biteCd||0)*2),hot);

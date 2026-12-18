@@ -2109,7 +2109,8 @@ export function drawCharacter(ctx, f, time) {
         ctx.fillStyle=beam;ctx.fillRect(6,-1,length-5,2);
         for(let i=0;i<3;i++)ctx.fillRect(i*4+5,3,2,2);
         if(heavy){ctx.fillStyle=INK;ctx.fillRect(7,-10,17,5);ctx.fillStyle=beam;ctx.fillRect(20,-9,4,3)}
-        if(heavy && f.cooldown>0 && f.reloadTime){
+        if(heavy && f.cooldown>0 && f.sniperTime){
+          drawSlash(ctx,20,-7,1-f.cooldown/f.sniperTime);
           const t=1-f.cooldown/f.reloadTime;
           const bolt=19-12*Math.sin(Math.PI*t)**2;
           ctx.fillStyle=INK;ctx.fillRect(6,-3,20,6);
@@ -2144,17 +2145,6 @@ export function drawCharacter(ctx, f, time) {
   ctx.restore();
 
   if (!f.name) return;
-  if(f.level===15 && !f.isRemote && !f.unarmed && heldKind(f)==="sniper" && f.cooldown>0 && f.reloadTime){
-    const progress=Math.max(0,1-f.cooldown/f.reloadTime);
-    ctx.save();
-    ctx.translate(f.x,f.y+37);
-    ctx.fillStyle=INK;roundBox(ctx,-25,-5,50,10,5);ctx.fill();
-    ctx.fillStyle="#594472";roundBox(ctx,-22,-2,44,4,2);ctx.fill();
-    ctx.fillStyle="#c789ff";ctx.fillRect(-22,-2,44*progress,4);
-    ctx.shadowColor="#ad57ff";ctx.shadowBlur=6;
-    ctx.fillStyle="#fff";ctx.fillRect(-23+44*progress,-3,2,6);
-    ctx.restore();
-  }
   const plateY = f.y - 50;
   if (f.bounty) {
     ctx.save();

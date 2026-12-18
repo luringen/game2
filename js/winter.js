@@ -100,7 +100,8 @@ export function training(g,dt){
      if(!pullPosition(b,b.pull,t))b.pull.owner=null;
      return;
    }
-   b.x=2080+(i===1?184:340)*Math.cos(t*(.8+i*.2)+i*2);b.y=428+i*134+26*Math.sin(t*2+i);
+   const clock=t+(g.practiceOffset||0);
+   b.x=2080+(i===1?184:340)*Math.cos(clock*(.8+i*.2)+i*2);b.y=428+i*134+26*Math.sin(clock*2+i);
  });
  if(f.x<1550)return;
  const i=Math.round((f.x-1640)/70);
@@ -143,7 +144,7 @@ export function practiceSpecial(g,ray=false){
  if(!ray&&(f.specialCd||f.gold))return;
  const {x,y,angle:a}=f,m={key,x,y,a,id:f.id};
  if(ray||key==="hand"||key==="blast")f.danceUntil=0;
- if(!ray)f.specialCd=Math.min(5,cooldown[key]);
+ if(!ray)f.specialCd=1;
  if(key==="heal")f.hp=Math.min(100,f.hp+40);
  if(key==="boots"||key==="pierce")f.active=key==="boots"?2:6;
  if(key==="golden")f.gold=true;
@@ -166,6 +167,7 @@ export function practiceSpecial(g,ray=false){
      }
    }
  }
+ g.net?.send({t:"practice_fx",key,a,d:m.d,target:m.target});
  specialFx(g,m);
 }
 const castTime=.14,pullTime=.46;
@@ -216,6 +218,18 @@ function drawChain(g,c,m,age){
 
 export function specialFx(g,m){
  const {key,x,y}=m;
+ if(key==="ray"){
+   sfx.golden();
+   const owner=g.fighters.find(f=>f.id===m.id);
+   if(owner){owner.gold=false;owner.recoil=12;owner.danceUntil=0}
+   const d=Math.min(64,m.d);
+   g.spark(x+d*Math.cos(m.a),y+d*Math.sin(m.a),"#ffe989",12);
+   g.spark(x+m.d*Math.cos(m.a),y+m.d*Math.sin(m.a),"#ffb321",14);
+ }
+ if(key==="hand"&&m.target&&m.id!==g.netId){
+   const b=g.range?.find(b=>b.id===m.target),owner=g.fighters.find(f=>f.id===m.id);
+   if(b&&owner)b.pull={owner,ox:x,oy:y,x:b.x,y:b.y,tx:x+44*Math.cos(m.a),ty:y+44*Math.sin(m.a),start:g.time};
+ }
  const grabbed=m.target&&g.fighters.find(f=>f.id===m.target);
  if(key==="hand"&&grabbed){
    grabbed.tow={owner:g.fighters.find(f=>f.id===m.id),ox:m.x,oy:m.y,start:g.time,x:grabbed.x,y:grabbed.y,tx:m.tx,ty:m.ty};
@@ -241,8 +255,20 @@ export function effects(g,c){
  for(const f of g.fighters){
    if(f.gold){
      c.save();c.translate(f.x,f.y);c.rotate(f.angle);
-     box(c,12,2,48,16,ink);box(c,15,4,43,11,gold);box(c,25,6,26,3,"white");
-     if(f.isPlayer){c.setLineDash([12,6]);box(c,60,-1,1250,2,"#ffda67ae")}
+     glow(c,38,5,39,"#ffb31e52");
+     box(c,14,4,14,22,ink);box(c,17,7,8,16,"#814123");
+     for(let i=0;i<3;i++)box(c,17,11+i*4,8,1,gold);
+     box(c,11,-7,54,21,ink);box(c,14,-4,48,14,"#d77814");
+     box(c,14,-4,48,5,"#ffed91");box(c,40,2,20,3,"#643014");
+     for(let i=0;i<3;i++)box(c,44+i*6,-6,3,5,gold);
+     dot(c,27,4,13,ink);dot(c,27,4,10,gold);dot(c,27,4,7,"#984515");
+     dot(c,27,4,4,"#fff9da");
+     box(c,59,-9,9,23,ink);box(c,61,-6,5,17,gold);
+     glow(c,68,0,12+3*Math.sin(g.time*7),"#ffda67cf");
+     if(f.isPlayer){
+       c.setLineDash([12,6]);c.strokeStyle="#ffda67ae";c.lineWidth=1.5;
+       c.beginPath();c.moveTo(69,0);c.lineTo(1319,0);c.stroke();
+     }
      c.restore();
    }
    if(!f.active)continue;
@@ -260,7 +286,14 @@ export function effects(g,c){
    if(m.key==="hand")drawChain(g,c,m,age);
    if(m.key==="ray"){
      c.translate(m.x,m.y);c.rotate(m.a);c.globalAlpha=1-age/.42;
-     box(c,0,-8,m.d,16,"#ff9400");box(c,0,-3,m.d,6,"white");
+     const r=1-age/.42,d=m.d;
+     box(c,0,-11*r,d,22*r,"#ff790056");box(c,0,-5*r,d,10*r,gold);
+     box(c,0,-2*r,d,4*r,"white");
+     glow(c,Math.min(d,64),0,58*r,"#fffad4");glow(c,d,0,64*r,"#ffae22");
+     for(const x of [Math.min(d,64),d]){
+       c.beginPath();c.ellipse(x,0,6+age*28,9+age*72,0,0,7);
+       c.strokeStyle="#fff6bb";c.lineWidth=3*r;c.stroke();
+     }
    }
    c.restore();
  }

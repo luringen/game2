@@ -43,16 +43,3 @@ export function drawJumps(c,jumps,time){
   c.restore();
   return live;
 }
-
-export function drawAnchors(c,points,time){
-  c.save();c.lineWidth=3;c.lineCap="round";
-  for(const {x,y} of points){
-    glow(c,x,y,52+5*Math.sin(time*3+x),"#26dfff88");
-    c.beginPath();c.arc(x,y,15,0,Math.PI*2);
-    c.fillStyle="#0a2141";c.fill();c.strokeStyle="#42ddee";c.stroke();
-    c.beginPath();c.arc(x,y-6,3,0,Math.PI*2);c.moveTo(x,y-3);c.lineTo(x,y+8);
-    c.moveTo(x-8,y+1);c.quadraticCurveTo(x,y+14,x+8,y+1);
-    c.strokeStyle="#e1ffff";c.stroke();
-  }
-  c.restore();
-}

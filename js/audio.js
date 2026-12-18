@@ -9,8 +9,9 @@ function envGain(ctx, time, duration, peak) {
 export class Sfx {
   constructor() {
     // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
-    // Gomu, Gear, ten, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
+    // Gomu, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
+    // 25 sniper shot, 26 charge, 27 dance.
     this.buffers=[];
     this.ctx = null;
     this.master = null;
@@ -23,9 +24,10 @@ export class Sfx {
     this.musicVolume = 0.4;
     this.tracks = ["sfx/brawl.mp3", "sfx/ektor.mp3"];
     this.trackIndex = 0;
-    this.music = new Audio(this.tracks[0]);
+    this.backgroundPaused=true;
+    this.music = new Audio();
     this.music.loop = false;
-    this.music.preload = "auto";
+    this.music.preload = "none";
     this.music.volume = this.musicVolume;
     this.music.addEventListener("ended", () => {
       this.trackIndex = (this.trackIndex + 1) % this.tracks.length;
@@ -58,9 +60,9 @@ export class Sfx {
       node.level.connect(limiter);
       limiter.connect(c.destination);
     }else node.level.connect(c.destination);
-    // Place the spoken ZERO at the end of the ten-second freeze.
-    if(i===10)node.playbackRate.value=(10.60-.18)/10;
-    node.start(when,i===10?.18:i===9?.5:offset);
+    // The interval from "five" to "zero" in lottery.mp3 is 5.03 s.
+    if(i===10)node.playbackRate.value=1.006;
+    node.start(when,i===9?.5:offset);
     if(i===4)node.stop(c.currentTime+.65);
     return node;
   }
@@ -81,7 +83,7 @@ export class Sfx {
     this.lastFive=null;
   }
 
-  phaseSound(phase){
+  phaseSound(phase,remaining=5){
     this.resetFinalSeconds();
     const when=(this.ctx?.currentTime||0)+.015;
     this.inBoss=phase==="chase";
@@ -95,7 +97,19 @@ export class Sfx {
     this.sequence=null;
     this.pauseBackground(true);
     const i={ready:11,play:15,freeze:10,chase:6,triumph:7}[phase];
-    if(i!=null)this.sequence=this.cue(i,0,when);
+    if(i!=null)this.sequence=this.cue(i,i===10?Math.max(0,5-remaining)*1.006:0,when);
+  }
+
+  sniper(duration){
+    this.cue(25);
+    const charge=this.cue(26,0,(this.ctx?.currentTime||0)+duration*.16);
+    if(charge)charge.playbackRate.value=charge.buffer.duration/(duration*.84);
+  }
+
+  golden(){
+    this.boom();
+    this.laserShot(true);
+    this.pulse(78,.42,.42);
   }
 
   pauseBackground(active) {
@@ -142,7 +156,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(let i=1;i<=24;i++)if(i!==3)fetch("sfx/update/"+i+".mp3")
+      for(let i=1;i<=27;i++)if(i!==3)fetch("sfx/update/"+(i===10?"lottery":i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

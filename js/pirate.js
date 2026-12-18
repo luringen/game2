@@ -290,12 +290,29 @@ function fallbackBeast(c,f,t){
 }
 const beastAtlas=new Image();
 beastAtlas.src=new URL("../img/keelbreaker.png",import.meta.url).href;
+// Decode and downsample each moving part once instead of scaling a 627px
+// crop for each tentacle in both the arena and the versus portrait.
+const beastParts=[];
+beastAtlas.decode?.().then(async()=>{
+  if(!window.createImageBitmap)return;
+  const w=beastAtlas.naturalWidth/2,h=beastAtlas.naturalHeight/2;
+  for(const [index,width,height] of [[0,178,178],[1,178,178],[2,112,123],[3,64,100]]){
+    const scale=Math.min(w/width,Math.max(1.5,Math.min(devicePixelRatio,2)*Math.max(1,innerHeight/800)));
+    beastParts[index]=await createImageBitmap(beastAtlas,index%2*w,(index>>1)*h,w,h,{
+      resizeWidth:Math.ceil(width*scale),resizeHeight:Math.ceil(height*scale),resizeQuality:"high"
+    });
+  }
+}).catch(()=>{});
 
 // Sprite pivots are in deck coordinates. Only the core collides with cover.
 export function seaBeast(c,f,t,enraged=false,calm=false){
   if(!beastAtlas.naturalWidth)return fallbackBeast(c,f,t);
   const w=beastAtlas.naturalWidth/2,h=beastAtlas.naturalHeight/2;
-  const sprite=(col,row,x,y,width,height)=>c.drawImage(beastAtlas,col*w,row*h,w,h,x,y,width,height);
+  const sprite=(col,row,x,y,width,height)=>{
+    const part=beastParts[row*2+col];
+    if(part)c.drawImage(part,x,y,width,height);
+    else c.drawImage(beastAtlas,col*w,row*h,w,h,x,y,width,height);
+  };
   const phase=1-(f.bite||0)/.36;
   const bite=Math.sin(Math.PI*phase);
   const stride=f.moving?Math.sin(t*13):0;

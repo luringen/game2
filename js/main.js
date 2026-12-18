@@ -48,7 +48,7 @@ function pointerPos(event) {
 }
 
 window.addEventListener("pointermove", (event) => {
-  if (game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
+  if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (!musicDrag) return;
   const amount = volumeFromPointer(event);
@@ -78,7 +78,7 @@ function volumeFromPointer(event) {
 }
 
 window.addEventListener("pointerdown", (event) => {
-  if (game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
+  if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if (event.button === 2) {
     event.preventDefault();
@@ -102,7 +102,7 @@ window.addEventListener("pointerdown", (event) => {
   sfx.unlock();
 });
 window.addEventListener("pointerup", (event) => {
-  if (game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
+  if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   musicDrag = false;
   if (event.button === 0) input.mouse.down = false;
   if (event.button === 2) input.mouse.right = false;
@@ -240,6 +240,12 @@ function refreshRooms(){
   },message=>roomStatus.textContent=message);
 }
 function chooseLobby(id){
+  if(changing){
+    game.net.send({t:"outfit",special:id,look:selected.key});
+    Object.assign(game.player,{active:0,gold:false});
+    finishChange();
+    return;
+  }
   chosenSkill=id;
   skills.close();
   roomList.replaceChildren();
@@ -355,7 +361,23 @@ form.addEventListener("submit", async event => {
   lobby.classList.add("choosing");
   roster.querySelector('[aria-pressed="true"]').focus();
 });
+const outfit=document.querySelector("#outfit");
+let changing=false;
+outfit.onpointerdown=e=>e.stopPropagation();
+outfit.onclick=()=>{
+  changing=true;game.menuOpen=true;
+  input.clear();setBusy(false);
+  selectLook(game.player.look);
+  backName.textContent="‹ Avbryt";
+  setStatus("");
+  lobby.classList.remove("hidden");
+};
+function finishChange(){
+  changing=false;game.menuOpen=false;
+  skills.close();input.clear();enterMatch();
+}
 backName.addEventListener("click",()=>{
+  if(changing){finishChange();return}
   logout();
   picker.hidden = true;
   lobby.classList.remove("choosing");
@@ -376,10 +398,21 @@ for(const [id,title,desc] of [
 }
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 ready.onclick=()=>game.net.send({t:"ready"});
-stats.onclick=()=>{
+let arcade=false;
+stats.onclick=()=>openRecords(false);
+game.openArcade=()=>openRecords(true);
+records.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
+function openRecords(atMachine){
+  arcade=atMachine;game.menuOpen=true;
+  records.querySelector("h2").textContent=arcade?"Arkad · Rivaler":"Topplista";
   input.clear();refresh=performance.now()+15000;
   records.querySelector("section").textContent="Hämtar resultat…";
-  game.net.send({t:"stats"});records.showModal();
+  records.showModal();
+  if(!accountsEnabled||arcade&&guest){
+    records.querySelector("section").textContent="Logga in med ett konto för att samla rivalstatistik.";
+    return;
+  }
+  game.net.send({t:"stats"});
 };
 records.querySelector("button").onclick=()=>records.close();
 let sort=7;
@@ -390,6 +423,11 @@ game.records=data=>{
   const {rows,rivals,personal}=data;
   function add(tag,content){
     const el=document.createElement(tag);el.textContent=content;root.append(el);return el;
+  }
+  if(arcade){
+    add("p","Mest mötta spelare först. Högre slutplacering ger vinst i mötet. Träning och gäster räknas inte.");
+    table("Dina möten",rivals,[0,1,2,9,3,4,5,6]);
+    return;
   }
   if(personal.length){
     const rating=personal[0][5],next=ranks[Math.floor(rating/500)+1];
@@ -416,9 +454,9 @@ game.records=data=>{
         }
       }
     }
-    row(["Namn","Matcher","Vinster","Kills","Döda","K/D","Vinst %","RP","Rank"],true);
-    const entries=list.map(([n,g,w,k,d,r=0])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g):0,r,rankLabel(r)]);
-    if(global)entries.sort((a,b)=>b[sort]-a[sort]);
+    row(["Namn","Matcher","Vinster","Kills","Döda","K/D","Vinst %","RP","Rank","Förluster"],true);
+    const entries=list.map(([n,g,w,k,d,r=0])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g)+"%":"–",r,rankLabel(r),g-w]);
+    if(global)entries.sort((a,b)=>(parseFloat(b[sort])||0)-(parseFloat(a[sort])||0));
     entries.forEach(entry=>row(entry));
   }
   if(personal.length)table("Din statistik",personal,[0,1,2,3,4,5,6]);
@@ -454,14 +492,16 @@ function frame(now) {
     }
   }
   const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
-  stats.hidden=!accountsEnabled||!hub||game.chatOpen||!!game.invite;
+  if(changing&&(!hub||game.invite))finishChange();
+  outfit.hidden=!hub||game.chatOpen||!!game.invite||changing||game.consoleOpen;
+  stats.hidden=changing||!accountsEnabled||!hub||game.chatOpen||!!game.invite;
   ready.hidden=!hub||!game.invite;
   if(!ready.hidden){
     if(records.open)records.close();ready.disabled=game.accepted;
     ready.textContent=(game.accepted?"REDO ✓":input.touch?"READY · TRYCK HÄR":"READY · KLICKA HÄR")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
   }
   if(!hub&&records.open)records.close();
-  if(records.open&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
+  if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
   input.touch?.taps.clear();
   game.draw();

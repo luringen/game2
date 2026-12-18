@@ -21,8 +21,6 @@ function cover(x,y,w,h,kind) {
 
 export const LAGOONS = [740,1700].map(x => ({x,y:672,rx:88,ry:52}));
 export const PALMS = []; // Decorative flags have no collision.
-export const ANCHORS = [...corners(435,424), ...corners(875,495), ...corners(1090,140),
-  ...corners(525,600), {x:1220,y:520},{x:1220,y:824}];
 export const LAMPS = [...corners(545,168), ...corners(906,512), {x:1220,y:1084}];
 
 export const CRATES = [
