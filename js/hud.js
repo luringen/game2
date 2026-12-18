@@ -1,8 +1,15 @@
+import {cooldown} from "./winter.js";
 import {drawCharacter} from "./draw.js";
 import {rewards} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  hand:"M5 13V6Q7 3 8 6V12V3Q10 1 11 3V11V2Q13 0 14 2V12V5Q17 2 17 5V14L21 11Q23 11 22 14L15 22H8L2 13Z",
+  heal:"M9 2h6v7h7v6h-7v7H9v-7H2V9h7Z",
+  boots:"M8 3h7v9l6 3v3H8ZM2 6h4M1 10h5M4 20l-2 3M8 20l-2 3",
+  pierce:"M9 2v7m0 6v7m6-20v7m0 6v7M1 12h21l-5-5m5 5-5 5",
+  golden:"M2 9h20v4H10l-2 7H3l2-7H2ZM13 6l3-4 3 4",
+  blast:"M10 7l4-6 1 7 7-3-4 8 5 5-8-1-4 6-2-7-8 2 5-7-4-7Z",
   dash:"M2 12h10M7 5l7 7-7 7M14 5l7 7-7 7",
   blade:"M3 21l6-6m-4-3 7 7M8 13L20 2q2 8-9 14",
   hook:"M13 7a2.6 2.6 0 1 1 .1 0M13 7v9a5 5 0 1 1-10 0v-5l4 4M13 15l7-7v5",
@@ -59,6 +66,8 @@ export function abilities(h){
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
   if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,.5,f.knifeT>0);
   add("hook","RMB","hook",f.grappleCd,f.level>=13?5:7.5,!!f.grapple);
+  if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
+    add(f.special,"E","KeyE",f.specialCd,h.lounge?5:cooldown[f.special],!!(f.active||f.gold));
   if(h.lounge)add("dance","R","KeyR");
   else if(!h.chase){
     add("bomb","CTRL","ControlLeft",f.bombCd,25);
@@ -71,7 +80,7 @@ export function abilities(h){
 function bar(c,h,w,height){
   const f=h.player, list=abilities(h), slots=h.chase?[]:h.slots;
   const total=list.length*57+slots.length*47+(slots.length?18:0);
-  const scale=Math.min(1,(w-12)/total,height/410);
+  const scale=Math.min(1,(w-(w>=700?154:12))/total,height/410);
   c.save(); c.translate(Math.max(w/2-total*scale/2,Math.min(146,w-total*scale-6)),height-9);c.scale(scale,scale);
   if(slots.length){
     const current=slots.find(s=>s.key===h.slot+1);
@@ -87,7 +96,7 @@ function bar(c,h,w,height){
       text(c,boosts.join(" "),size/2,-99,12,gold);
     }
     panel(c,0,-87,Math.max(138,slots.length*47),22,f.unlocked?gold:dim);
-    text(c,"LV "+f.level+"  ·  "+(f.unlocked?rewards[f.level]:current?.name||""),Math.max(69,slots.length*23.5),-76,13,f.unlocked?gold:mint,Math.max(130,slots.length*47-6));
+    text(c,"LV "+f.level+"  ·  "+(f.gold?"Golden Gun · 1":f.unlocked?rewards[f.level]:current?.name||""),Math.max(69,slots.length*23.5),-76,13,f.unlocked?gold:mint,Math.max(130,slots.length*47-6));
     for(const s of slots){
       const active=s===current, color=active?gold:dim;
       panel(c,0,-59,43,59,color,active?"#332816ef":"#061622e6");
@@ -139,7 +148,9 @@ function intro(c,h,w,height){
   const mid=w/2,y=height/2, n=Math.max(1,Math.ceil(h.remaining));
   c.save();c.translate(mid,y);
   const k=Math.min(1,w/690,height/510);c.scale(k,k);
-  if(h.phase==="versus"){
+  if(h.phase==="triumph"){
+    text(c,"☠",0,-100,66,hot);
+  }else if(h.phase==="versus"){
     const m=h.rows.find(r=>r.monster), others=h.rows.filter(r=>!r.monster);
     const bg=c.createLinearGradient(-340,0,340,0);
     bg.addColorStop(0,"#751e25f7");bg.addColorStop(.5,"#080f20fa");bg.addColorStop(1,"#07434aef");
@@ -153,14 +164,20 @@ function intro(c,h,w,height){
     panel(c,-192,-63,384,126,mint);
     if(h.phase==="freeze"){
       const r=h.rows[1+Math.floor(h.time*9)%Math.max(1,h.rows.length-1)];
-      text(c,"VEM BLIR MONSTRET?",0,-35,23,hot);
+      text(c,"VEM BLIR MONSTRET?",0,-35,23,hot);text(c,n,0,-133,95,gold);
       portrait(c,r,-124,17,78);text(c,r?.name||"",32,17,31,"white",238);
-    }else text(c,h.fight?"FIGHT!":"READY?  "+n,0,0,60,h.fight?gold:mint);
+    }else text(c,h.fight?"FIGHT!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
   }
   c.restore();
 }
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
+  if(h.phase==="freeze"||h.phase==="triumph"){
+    c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.08:.45)+")";c.fillRect(0,0,w,height);
+  }
+  if(h.player.gold&&!h.frozen&&h.crosshair){
+    c.strokeStyle=gold;c.lineWidth=3;c.beginPath();c.arc(h.crosshair.x,h.crosshair.y,17,0,7);c.stroke();
+  }
   if(!h.frozen)header(c,h,w);
   if(h.prompt&&!h.touch&&!h.frozen){
     panel(c,w/2-80,55,160,29,mint);

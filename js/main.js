@@ -2,7 +2,8 @@ import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
-import { connectGame } from "./net.js";
+import { icons } from "./hud.js";
+import { authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS, drawCharacter } from "./draw.js";
 
 const canvas = document.getElementById("game");
@@ -145,7 +146,7 @@ function closeChat() {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (!lobby.classList.contains("hidden")) return;
+  if (records.open || !lobby.classList.contains("hidden")) return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat && event.target !== victoryMusic) {
       event.preventDefault();
@@ -213,7 +214,7 @@ function enterMatch() {
   canvas.focus();
 }
 
-async function goOnline() {
+async function goOnline(special) {
   if (connecting) return;
   sfx.unlock();
   sfx.prepareVictory();
@@ -221,10 +222,11 @@ async function goOnline() {
   setBusy(true);
   setStatus("Ansluter...");
   try {
-    await connectGame(game, { name: nameInput.value, room: "", look: selected.key });
+    await connectGame(game, { special,look: selected.key });
     setStatus("Välkommen ombord.", true);
-    enterMatch();
+    skills.close(); enterMatch();
   } catch (err) {
+    skills.querySelector("output").textContent=err.message;
     setStatus(err.message || "Kunde inte ansluta");
     setBusy(false);
   }
@@ -271,8 +273,26 @@ function buildRoster() {
   selectLook(selected);
 }
 
-form.addEventListener("submit", event => {
+let guest=false;
+fetch("/storage").then(r=>r.json()).then(data=>{
+  if(data.accounts)return;
+  guest=true;
+  for(const el of form.querySelectorAll("#pass,#create")){el.disabled=true;el.hidden=true}
+  nameInput.required=false;nameInput.minLength=0;nameInput.placeholder="Ditt namn";nameInput.autocomplete="off";
+  form.querySelector(".sub").textContent="Gästläge";
+  form.querySelector(".fine").textContent="Välj ett namn för den här sessionen. Statistik sparas inte.";
+  form.querySelector("button").textContent="Välj figur";backName.textContent="‹ Byt namn";
+}).catch(()=>{});
+form.addEventListener("submit", async event => {
   event.preventDefault();
+  if(form.inert)return;
+  const pass=document.querySelector("#pass"),error=document.querySelector("#error");
+  form.inert=true;error.textContent="Ansluter…";
+  try{
+    nameInput.value=await authenticate(nameInput.value.trim(),pass.value,event.submitter?.id==="create",guest);
+    pass.value="";error.textContent="";
+  }catch(e){error.textContent=e.message;return}
+  finally{form.inert=false}
   nameInput.blur();
   if (!roster.children.length) buildRoster();
   form.hidden = true;
@@ -281,13 +301,50 @@ form.addEventListener("submit", event => {
   roster.querySelector('[aria-pressed="true"]').focus();
 });
 backName.addEventListener("click",()=>{
+  logout();
   picker.hidden = true;
   lobby.classList.remove("choosing");
   form.hidden = false;
   setStatus("");
   nameInput.focus();
 });
-document.getElementById("play").addEventListener("click",goOnline);
+const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
+document.querySelector("#play").onclick=()=>skills.showModal();
+skills.querySelector("button").onclick=()=>skills.close();
+for(const [id,title,desc] of [
+  ["hand","Mega Hook","Dra in och lås fienden · 18 s"],["boots","Rocket Boots","Dubbel fart i 2 s · 14 s"],
+  ["heal","Heal","+40 HP · 22 s"],["golden","Golden Gun","Ett dödligt skott · 35 s"],
+  ["blast","Suicide Bomber","Spräng alla i närheten · 90 s"],["pierce","Wallhacker","Skjut genom väggar i 6 s · 25 s"]]){
+  const b=document.createElement("button");
+  b.innerHTML=`<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${icons[id]}"/></svg><strong>${title}</strong><small>${desc}</small>`;
+  b.onclick=()=>goOnline(id);skills.querySelector("div").append(b);
+}
+for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
+ready.onclick=()=>game.net.send({t:"ready"});
+stats.onclick=()=>{input.clear();game.net.send({t:"stats"});records.showModal()};
+records.querySelector("button").onclick=()=>records.close();
+let sort=3;
+game.records=({rows,rivals})=>{
+  const root=records.querySelector("section");root.replaceChildren();
+  const values=([n,g,w,k,d])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g):0];
+  function table(title,list,cols,global=false){
+    const h=document.createElement("h3");h.textContent=title;
+    const t=document.createElement("table");root.append(h,t);
+    function row(data,head=false){
+      const tr=t.insertRow();
+      for(const i of cols){
+        const td=tr.insertCell();td.textContent=data[i]+(!head&&i===6?"%":"");
+        if(head&&global&&i){td.onclick=()=>{sort=i;game.records({rows,rivals})};td.style.cursor="pointer";if(i===sort)td.append(" ↓")}
+      }
+    }
+    row(["Namn","Matcher","Vinster","Kills","Döda","K/D","Vinst %"],true);
+    list.map(values).sort((a,b)=>b[sort]-a[sort]).forEach(r=>row(r));
+  }
+  table("Din statistik",rows.filter(r=>r[0]===game.player.name),[0,1,2,3,4,5,6]);
+  table("Motståndare",rivals,[0,3,4,5]);
+  table("Global leaderboard · tryck på en rubrik",rows,[0,1,2,3,4,5,6],true);
+};
+let refresh=0;
 
 sfx.unlock();
 title.classList.add("hidden");
@@ -309,6 +366,15 @@ function frame(now) {
       musicDrag = false;
     }
   }
+  const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
+  stats.hidden=guest||!hub||game.chatOpen||!!game.invite;
+  ready.hidden=!hub||!game.invite;
+  if(!ready.hidden){
+    if(records.open)records.close();ready.disabled=game.accepted;
+    ready.textContent=(game.accepted?"REDO":"READY?")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
+  }
+  if(!hub&&records.open)records.close();
+  if(records.open&&now>refresh){refresh=now+4000;game.net.send({t:"stats"})}
   game.update(dt);
   input.touch?.taps.clear();
   game.draw();

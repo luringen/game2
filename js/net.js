@@ -1,51 +1,36 @@
-export function connectGame(game, { name, room, look }) {
-  return new Promise((resolve, reject) => {
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${location.host}/ws`);
-    let settled = false;
-    const net = {
-      ws,
-      id: "",
-      room: "",
-      send(obj) {
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
-      },
-      close() {
-        try { ws.close(); } catch { /* already closing */ }
-      },
-    };
-
-    const fail = (message) => {
-      if (settled) return;
-      settled = true;
-      net.close();
-      reject(new Error(message));
-    };
-
-    ws.addEventListener("open", () => {
-      net.send({ t: "hello", name, look, room: room || "" });
-    });
-    ws.addEventListener("error", () => fail("Kunde inte ansluta"));
-    ws.addEventListener("close", () => {
-      if (!settled) fail("Anslutningen stängdes");
-      else if (game.net === net) game.onNet({ t: "closed" });
-    });
-    ws.addEventListener("message", (event) => {
-      let msg;
-      try { msg = JSON.parse(event.data); } catch { return; }
-      if (!settled) {
-        if (msg.t === "welcome") {
-          net.id = msg.id;
-          net.room = msg.room;
-          game.beginOnline(msg, net);
-          settled = true;
-          resolve(net);
-        } else if (msg.t === "error") {
-          fail(msg.msg || "Kunde inte gå med");
-        }
-        return;
+let ws;
+export function logout(){ws?.close();ws=null}
+export function authenticate(name,password,create,guest){
+  ws?.close();
+  const socket=ws=new WebSocket((location.protocol==="https:"?"wss":"ws")+"://"+location.host+"/ws");
+  return new Promise((resolve,reject)=>{
+    socket.onopen=()=>{
+      if(!guest&&!window.isSecureContext){
+        reject(Error("Öppna spelet via HTTPS för att logga in."));socket.close();return;
       }
-      game.onNet(msg);
-    });
+      socket.send(JSON.stringify(guest?{t:"guest",name}:{t:"account",name,password,create}));
+      socket.onopen=null;
+    };
+    socket.onmessage=e=>{
+      const msg=JSON.parse(e.data);
+      if(msg.name)resolve(msg.name);
+      else reject(Error(msg.msg));
+    };
+    socket.onclose=()=>reject(Error("Anslutningen stängdes"));
+  });
+}
+export function connectGame(game,{look,special}){
+  return new Promise((resolve,reject)=>{
+    const socket=ws;
+    if(socket?.readyState!==1)return reject(Error("Logga in igen"));
+    const net={send(obj){if(socket.readyState===1)socket.send(JSON.stringify(obj))},close(){socket.close()}};
+    socket.onclose=()=>game.net===net?game.onNet({t:"closed"}):reject(Error("Logga in igen"));
+    socket.onmessage=e=>{
+      const msg=JSON.parse(e.data);
+      if(msg.t==="welcome"){game.beginOnline(msg,net);resolve(net)}
+      else if(msg.t==="error")reject(Error(msg.msg));
+      else game.onNet(msg);
+    };
+    net.send({t:"hello",look,special});
   });
 }

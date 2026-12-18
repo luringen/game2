@@ -495,3 +495,28 @@ body.victory #game { cursor: default !important; }
   #spotlight #play { margin-top: 8px; padding: 5px; font-size: 17px; }
   #roster canvas { width: min(100%,18dvh); }
 }
+
+#join #pass{background:#071828;border:1px solid #305664;color:white;margin-top:8px}
+.auth{display:flex;gap:8px}
+#join .auth button{font-size:14px;padding:12px 4px}
+#error,#skills output{color:#ffb58c}
+#records,#skills{background:#071926;color:white;border:1px solid #54f9dd;border-radius:20px;max-height:92dvh;max-width:96vw;padding:20px}
+dialog::backdrop{background:#02101de0}
+#skills div{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+#skills button,#records button,#stats,#ready{background:#0b3140;border:1px solid #4eead3;color:#8effea;text-shadow:none;box-shadow:none;border-radius:12px;font-size:16px}
+#skills div button{margin:0;display:grid;justify-items:center;gap:6px}
+#skills small{color:white;font-size:12px}
+#stats,#ready{position:fixed;z-index:5;width:auto;left:12px;top:56px;margin:0;padding:8px}
+#ready{left:50%;transform:translateX(-50%);background:#56ffce;color:#022333;padding:12px 24px;white-space:nowrap;opacity:1}
+#records button{float:right;width:auto;margin:0}
+#records td{padding:7px;background:#102e3e}
+#records tr:first-child,h3{color:#6effdb}
+@media(max-width:600px){#records{padding:6px;font-size:12px}#records td{padding:3px}#skills div button{padding:8px}}
+@media(max-height:550px) and (min-width:560px){.auth,#error{grid-column:2}#join .controls{display:none}}
+
+#touch .special{bottom:calc(var(--base) + var(--gap));right:calc(var(--edge) + var(--gap)*3);color:#ffdc81}
+@media(max-width:425px){#touch .special{bottom:calc(var(--base) + var(--gap)*3);right:calc(var(--edge) + var(--gap)*3.6)}}
+@media(max-width:520px){#ready{top:50px;padding:8px 18px}}
+
+@media(max-height:650px) and (min-width:701px){#lobby:not(.choosing){padding-block:10px}.card{padding-block:16px}h1{font-size:48px}}
+@media(max-width:425px){#touch .special{right:calc(var(--edge) + var(--gap)*3.95)}}

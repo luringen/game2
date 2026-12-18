@@ -1,3 +1,4 @@
+import {winter} from "./winter.js";
 import { deckProps } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
@@ -249,7 +250,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
-  if(club) deckProps(ctx);
+  if(club){deckProps(ctx);winter(ctx,false)}
   if (mode === "ctf") drawTerraces(ctx);
   else if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
@@ -2739,7 +2740,7 @@ export function buildHubCanvas() {
       ctx.fill();
     }
   }
-  furnishClub(ctx);
+  furnishClub(ctx);winter(ctx,true);
   drawPierRail(ctx);
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";

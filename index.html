@@ -15,28 +15,34 @@
   <div id="lobby">
     <form class="card" id="join">
       <h1>Smash <em>Brawl</em></h1>
-      <p class="sub">Skriv ditt namn</p>
-      <p class="fine">Fyra platser per match. Bottar fyller lediga platser.</p>
+      <p class="sub">Besättningskonto</p>
+      <p class="fine">2–16 tecken i namnet · minst 8 i lösenordet</p>
       <p class="controls">SPACE · Dash　 Q · Knife　 Högerklick · Hook<br>CTRL · Granat　 Håll SHIFT · Sköld　 F · Parad</p>
       <label for="name">Välj namn</label>
-      <input id="name" name="name" maxlength="16" placeholder="Ditt namn" autocomplete="off" spellcheck="false" />
+      <input id="name" name="name" maxlength="16" placeholder="Användarnamn" required minlength="2" autocomplete="username" spellcheck="false" />
+      <input id="pass" required minlength="8" maxlength="128" type="password" placeholder="Lösenord" autocomplete="current-password">
+      <output id="error"></output>
       <label class="check"><input id="calm" type="checkbox" /> Mindre ljuseffekter</label>
-      <button type="submit">Välj figur</button>
+      <div class="auth"><button type="submit">LOG IN</button><button type="submit" id="create">CREATE ACCOUNT</button></div>
     </form>
     <section id="picker" hidden aria-labelledby="pick-title">
       <header>
-        <button type="button" id="back-name">‹ Byt namn</button>
+        <button type="button" id="back-name">‹ Logga ut</button>
         <h2 id="pick-title">Välj din figur</h2>
       </header>
       <div id="spotlight">
         <canvas width="440" height="440" aria-hidden="true"></canvas>
         <div><strong aria-live="polite"></strong><span>Skottfärg</span></div>
-        <button type="button" id="play">Spela</button>
+        <button type="button" id="play">Välj förmåga</button>
         <p class="status" id="status" role="status"></p>
       </div>
       <div id="roster" role="group" aria-label="Figurer"></div>
     </section>
   </div>
+  <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Tillbaka</button></dialog>
+  <button id="stats" hidden>STATS</button>
+  <button id="ready" hidden></button>
+  <dialog id="records"><button>Stäng</button><h2>Statistik</h2><section></section></dialog>
   <form id="chat" class="hidden" autocomplete="off">
     <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Skriv ett meddelande" autocomplete="off" spellcheck="false" />
     <button type="submit">Skicka</button>

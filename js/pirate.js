@@ -106,7 +106,28 @@ export function hull(c,t){
    line(c,2300,672+d*545,2820,672,ink,5);
    poly(c,"#e4b684",2320,672+d*518,2780,672,2320,672+d*60);
  }
+ // Brass-capped forecastle and twin stays.
+ for(const d of [-1,1]){
+   for(let j=0;j<3;j++)line(c,2220,672+d*(650-j*13),2910,672+d*(536-j*13),["#341c27","#b57142",gold][j],9);
+   for(let i=0;i<8;i++){
+     const x=2260+i*85,y=672+d*(638-i*14);
+     dot(c,x,y,17,ink);dot(c,x,y,13,gold);dot(c,x,y,8,"#714033");
+     if(i%2===0)glow(c,x,y,60,"#ffaf3488");
+   }
+   for(let j=1;j<=6;j++){
+     const y=672+d*j*75;
+     line(c,2320,y,2790,672,"#59372a66",3);
+     line(c,2240,y,2400,y-d*13,"#edcb85a1",2);
+   }
+   line(c,2244,672+d*550,2620,672,ink,7);
+   line(c,2244,672+d*550,2620,672,gold,2);
+ }
+ for(let r=108;r>10;r-=14)dot(c,2370,672,r,r%28>12?"#683829":"#cf9657");
  line(c,2260,672,3500,672,"#3e2525",54);line(c,2260,660,3500,660,"#be8052",14);
+ for(let x=2290;x<3100;x+=110){
+   for(let j=0;j<4;j++)line(c,x+j*6,644,x+j*6+5,699,"#efca83",4);
+ }
+ skull(c,2370,672,2.4);
  c.restore();
 }
 export function deckProps(c){

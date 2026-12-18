@@ -8,15 +8,16 @@ function envGain(ctx, time, duration, peak) {
 
 export class Sfx {
   constructor() {
+    // 0–4 double, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
+    // Gomu, Gear, ten, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
+    // 18–22 are the five consecutive frag cues.
+    this.buffers=[];
+    this.clips=new Set();
     this.ctx = null;
     this.master = null;
     this.noise = null;
     this.voices = {
-      power: this.makeClip("sfx/power-up.wav"),
-      humiliation: this.makeClip("sfx/humiliation.mp3"),
-      monster: this.makeClip("sfx/monster-kill.mp3"),
       equip: this.makeClip("sfx/equip.mp3"),
-      knife: this.makeClip("sfx/knife.mp3"),
     };
     this.voicesReady = false;
     this.musicMuted = false;
@@ -41,8 +42,32 @@ export class Sfx {
 
   setMusicVolume(amount) {
     this.musicVolume = Math.max(0, Math.min(1, amount));
+    for(const node of this.clips)node.level.gain.value=this.musicMuted?0:this.musicVolume;
     if (this.music) this.music.volume = this.musicVolume;
     this.victory.volume = this.musicVolume;
+  }
+
+  cue(i,offset=0) {
+    if(!this.buffers[i])return;
+    const c=this.ctx, node=c.createBufferSource();
+    node.buffer=this.buffers[i]; node.loop=i===5;
+    node.level=c.createGain();
+    node.level.gain.value=this.musicMuted?0:this.musicVolume;
+    node.connect(node.level);node.level.connect(c.destination);
+    this.clips.add(node);
+    node.onended=()=>this.clips.delete(node);
+    if(i===10)node.playbackRate.value=(node.buffer.duration-.18)/10;
+    node.start(0,i===10?.18:offset);
+    if(i===4)node.stop(c.currentTime+.65);
+    return node;
+  }
+
+  phaseSound(phase){
+    this.sequence?.stop();
+    this.sequence=null;
+    this.setFinale(["ready","freeze","versus","chase","triumph"].includes(phase));
+    const i={ready:11,play:15,freeze:10,versus:6,chase:5,triumph:7}[phase];
+    if(i!=null)this.sequence=this.cue(i);
   }
 
   setFinale(active) {
@@ -70,7 +95,14 @@ export class Sfx {
     }).catch(() => {});
   }
 
-  setVictory(active) {
+  setVictory(active,won=true) {
+    this.loss?.stop();this.loss=null;
+    if(active&&!won){
+      this.setFinale(true);
+      this.loss=this.cue(17);
+      return;
+    }
+    this.setFinale(false);
     this.celebrating = active;
     this.music.pause();
     this.victory.pause();
@@ -103,6 +135,9 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
+      for(let i=0;i<23;i++)fetch("sfx/update/"+i+".mp3")
+        .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+        .then(b=>this.buffers[i]=b).catch(()=>console.warn("Missing clip",i));
       this.master = ctx.createGain();
       this.master.gain.value = 0.55;
       this.master.connect(ctx.destination);
@@ -140,18 +175,6 @@ export class Sfx {
     };
     if (delayMs > 0) window.setTimeout(start, delayMs);
     else start();
-  }
-
-  powerUp() {
-    this.playClip(this.voices.power, 0, 0.78);
-  }
-
-  humiliation() {
-    this.playClip(this.voices.humiliation, 0, 0.32);
-  }
-
-  monsterKill(delayMs = 0) {
-    this.playClip(this.voices.monster, delayMs, 0.32);
   }
 
   equip() {
@@ -210,10 +233,6 @@ export class Sfx {
     noiseGain.connect(this.master);
     src.start(t);
     src.stop(t + 0.14);
-  }
-
-  swing() {
-    this.playClip(this.voices.knife, 0, 0.7);
   }
 
   shoot(volume = 1) {
@@ -481,16 +500,6 @@ export class Sfx {
       this.laser.osc.stop(t + 0.06);
     } catch { /* already stopped */ }
     this.laser = null;
-  }
-
-  announce(text) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    const voice = new SpeechSynthesisUtterance(text);
-    voice.lang="en-US";
-    voice.pitch=.62;
-    voice.rate=text.length>3 ? .9 : 1.18;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(voice);
   }
 
   pulse(hz,length,volume,music=false) {

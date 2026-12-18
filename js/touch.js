@@ -18,7 +18,7 @@ export function installTouch(input, game, openChat) {
     </div>
     <div class="stick move"><span>GÅ</span></div>
     <div class="stick aim"><span>SIKTA</span></div>
-    ${["dash","blade","hook","wall","bomb","block","dance"].map(id=>
+    ${["dash","blade","hook","wall","bomb","block","dance","hand","boots","heal","golden","blast","pierce"].map(id=>
       `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<b></b><small></small>${id==="dash"?"<i></i><i></i>":""}</button>`).join("")}
     <button class="use" data-action="KeyE" hidden></button>
     <div class="loadout"></div>`;
@@ -158,12 +158,13 @@ export function installTouch(input, game, openChat) {
       if(b.hidden!==!a)b.hidden=!a;
       if(!a)continue;
       if(b.dataset.action!==a.action)b.dataset.action=a.action;
+      b.classList.toggle("special",a.key==="E");
       b.classList.toggle("cooling",!!a.cd);
       b.classList.toggle("live",!!a.on);
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),({dash:"Dash",blade:"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat",block:"Parad"})[a.id]);
+      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:"Dash",blade:"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat",block:"Parad"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;
@@ -185,7 +186,7 @@ export function installTouch(input, game, openChat) {
       const button = slots.children[i];
       const selected = s.key-1 === hud.slot;
       button.classList.toggle("selected",selected);
-      label(button.lastElementChild,selected?"LV "+f.level+" · "+(s.detail||"∞")+(f.level>=10?" ✦":""):"");
+      label(button.lastElementChild,selected&&f.gold?"GOLD · 1":selected?"LV "+f.level+" · "+(s.detail||"∞")+(f.level>=10?" ✦":""):"");
       button.style.setProperty("--load",100*(selected?1-f.cooldown/(f.reloadTime||1):0)+"%");
       if (selected && activeSlot !== hud.slot) {
         slots.scrollLeft = button.offsetLeft - (slots.clientWidth-button.offsetWidth)/2;

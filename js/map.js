@@ -56,7 +56,7 @@ export const TEAM_SPAWNS = {
   coral: [{x:2120,y:612}, {x:2120,y:732}, {x:2070,y:672}, {x:2120,y:550}],
 };
 
-export const HUB_W = 1560;
+export const HUB_W = 2700;
 export const HUB_H = 1000;
 export const HUB_SPAWNS = [
   { x: 780, y: 640 },
@@ -180,6 +180,7 @@ export function inPalm(x, y, r = 0) {
   return PALMS.some((palm) => Math.hypot(x - palm.x, y - palm.y) < palm.r + r);
 }
 
+export const RANGE_COVER=[{x:1850,y:500,w:26,h:132},{x:2340,y:480,w:26,h:132}];
 export function hubBlocks() {
   const t = 36;
   return [
@@ -190,7 +191,7 @@ export function hubBlocks() {
     { x: 500, y: 36, w: 560, h: 215 },
     { x: 48, y: 180, w: 86, h: 150 },
     { x: 1228, y: 678, w: 24, h: 24 },
-    ...HUB_MAPS, ...HUB_ARCADES,
+    ...HUB_MAPS, ...HUB_ARCADES, ...RANGE_COVER,
   ];
 }
 
