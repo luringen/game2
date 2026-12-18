@@ -4,7 +4,7 @@ import { installTouch } from "./touch.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
-import { authenticate, connectGame, logout } from "./net.js";
+import { authenticate, connectGame, logout, requestLobbies } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS, drawCharacter } from "./draw.js";
 
 const canvas = document.getElementById("game");
@@ -210,20 +210,70 @@ function enterMatch() {
   canvas.focus();
 }
 
-async function goOnline(special) {
+const harbor=document.querySelector("#harbor"), roomList=document.querySelector("#room-list");
+const roomStatus=harbor.querySelector("output");
+const preferredRoom=new URLSearchParams(location.search).get("rum");
+let chosenSkill,roomTimer;
+function refreshRooms(){
+  if(!harbor.open||connecting)return;
+  requestLobbies(rows=>{
+    if(!harbor.open)return;
+    const stale=new Map([...roomList.children].map(b=>[b.dataset.code,b]));
+    for(const {code,title,names,status} of rows){
+      let button=stale.get(code);
+      if(!button){
+        button=document.createElement("button");
+        button.dataset.code=code;
+        button.innerHTML="<strong></strong><span></span><small></small><b></b>";
+        button.onclick=()=>goOnline(code);
+        roomList.append(button);
+      }
+      stale.delete(code);
+      const [label,count,players,action]=button.children;
+      label.textContent=title+(code===preferredRoom?" · Inbjudan":"");
+      count.textContent=names.length+"/4";
+      players.textContent=names.join(" · ")||"Ledig lobby";
+      action.textContent=status||"Gå med ›";
+      button.disabled=!!status;
+    }
+    for(const b of stale.values())b.remove();
+  },message=>roomStatus.textContent=message);
+}
+function chooseLobby(id){
+  chosenSkill=id;
+  skills.close();
+  roomList.replaceChildren();
+  roomStatus.textContent="";
+  harbor.showModal();
+  refreshRooms();
+  roomTimer=setInterval(refreshRooms,2500);
+}
+harbor.oncancel=e=>{if(connecting)e.preventDefault()};
+harbor.onclose=()=>{
+  clearInterval(roomTimer);
+  if(!connecting)skills.showModal();
+};
+document.querySelector("#back-skill").onclick=()=>harbor.close();
+document.querySelector("#new-room").onclick=()=>goOnline("new");
+
+async function goOnline(room) {
   if (connecting) return;
   sfx.unlock();
   game.calm = !!(calmInput && calmInput.checked);
   setBusy(true);
   setStatus("Ansluter...");
   try {
-    await connectGame(game, { special,look: selected.key });
+    harbor.inert=true;
+    roomStatus.textContent="Ansluter…";
+    await connectGame(game, { special:chosenSkill,look:selected.key,room });
     setStatus("Välkommen ombord.", true);
-    skills.close(); enterMatch();
+    harbor.close(); enterMatch();
   } catch (err) {
-    skills.querySelector("output").textContent=err.message;
+    harbor.inert=false;
+    roomStatus.textContent=err.message;
     setStatus(err.message || "Kunde inte ansluta");
     setBusy(false);
+    refreshRooms();
   }
 }
 
@@ -322,7 +372,7 @@ for(const [id,title,desc] of [
   ["blast","Suicide Bomber","Spräng alla i närheten · 90 s"],["pierce","Wallhacker","Skjut genom väggar i 6 s · 25 s"]]){
   const b=document.createElement("button");
   b.innerHTML=`<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${icons[id]}"/></svg><strong>${title}</strong><small>${desc}</small>`;
-  b.onclick=()=>goOnline(id);skills.querySelector("div").append(b);
+  b.onclick=()=>chooseLobby(id);skills.querySelector("div").append(b);
 }
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 ready.onclick=()=>game.net.send({t:"ready"});

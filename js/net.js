@@ -19,7 +19,16 @@ export function authenticate(name,password,create,guest){
     socket.onclose=()=>reject(Error("Anslutningen stängdes"));
   });
 }
-export function connectGame(game,{look,special}){
+export function requestLobbies(show,failed){
+  if(ws?.readyState!==1)return failed("Logga in igen");
+  ws.onclose=()=>failed("Anslutningen stängdes. Logga in igen.");
+  ws.onmessage=e=>{
+    const msg=JSON.parse(e.data);
+    if(msg.t==="lobbies")show(msg.rows);
+  };
+  ws.send(JSON.stringify({t:"lobbies"}));
+}
+export function connectGame(game,{look,special,room}){
   return new Promise((resolve,reject)=>{
     const socket=ws;
     if(socket?.readyState!==1)return reject(Error("Logga in igen"));
@@ -29,8 +38,8 @@ export function connectGame(game,{look,special}){
       const msg=JSON.parse(e.data);
       if(msg.t==="welcome"){game.beginOnline(msg,net);resolve(net)}
       else if(msg.t==="error")reject(Error(msg.msg));
-      else game.onNet(msg);
+      else if(msg.t!=="lobbies")game.onNet(msg);
     };
-    net.send({t:"hello",look,special});
+    net.send({t:"hello",look,special,room});
   });
 }

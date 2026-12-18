@@ -539,3 +539,18 @@ dialog::backdrop{background:#02101de0}
 #rank-result{padding:9px 14px;background:#061426ed;border-radius:12px;font-weight:bold}
 .touch-mode #stats{left:max(54px,calc(env(safe-area-inset-left) + 48px));font-size:13px}
 @media(max-width:540px){#victory-actions{gap:4px}#rank-result{font-size:12px;padding:6px}}
+
+#harbor{width:min(94vw,540px);max-height:92dvh;overflow:auto;padding:clamp(12px,3vw,24px);background:linear-gradient(150deg,#0c2838,#04111e);color:#effcff;border:1px solid #43bba9;border-radius:22px;box-shadow:0 20px 70px #0009}
+#harbor header,#harbor footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#harbor h2{margin:0;font-size:clamp(21px,5vw,28px)}
+#harbor header span,#room-list small{color:#abc6d4;font-size:13px;font-weight:500}
+#harbor button{margin:0;padding:12px 15px;border-radius:13px;background:#0d2b3d;color:#eefaff;border:1px solid #285168;box-shadow:none;text-shadow:none;font-size:16px}
+#room-list{display:grid;gap:8px;margin:17px 0}
+#room-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;text-align:left;width:100%;align-items:center}
+#room-list small{overflow-wrap:anywhere}
+#room-list b,#room-list span{text-align:right;font-size:14px;color:#62f5d6}
+#room-list button:disabled{opacity:.68;cursor:default}
+#room-list button:disabled b{color:#ffcb87}
+#harbor button:enabled:is(:hover,:focus-visible){border-color:#64ffe3;background:#124456}
+#harbor #new-room{background:#59efd3;color:#032028}
+#harbor output:not(:empty){display:block;color:#ffca88;margin-bottom:12px}

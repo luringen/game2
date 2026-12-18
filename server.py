@@ -811,6 +811,28 @@ def fill_bots(room, now):
         room["players"][pid] = bot
 
 
+LOBBIES = {"01":"Kaptenens kaj", "02":"Skattviken", "03":"Korallrevet", "04":"Piratbukten"}
+
+
+def lobby_list():
+    rows=[]
+    for code in dict.fromkeys([*LOBBIES,*rooms]):
+        room=rooms.get(code)
+        if room and room.get("return_to"):
+            continue
+        names=[p["name"] for p in room["players"].values() if not p.get("bot")] if room else []
+        status=""
+        if room:
+            if room["phase"]!="hub":
+                status="Resultat" if room["phase"]=="result" else "Match pågår"
+            elif room.get("invite"):
+                status="Startar"
+            elif len(room["players"])>=4:
+                status="Full"
+        rows.append(dict(code=code,title=LOBBIES.get(code,"Lobby "+code),names=names,status=status))
+    return rows
+
+
 async def on_hello(session, writer, msg, host):
     if session["id"]:
         return
@@ -823,7 +845,16 @@ async def on_hello(session, writer, msg, host):
            for r in rooms.values() for q in r["players"].values()):
         await send_json(writer,dict(t="error",msg="Kontot spelar redan."))
         return
-    code=next((k for k,r in rooms.items() if r["phase"]=="hub" and not r.get("invite") and len(r["players"])<4),secrets.token_hex(6))
+    code=msg.get("room")
+    if code=="new" or code is None:
+        code=new_code()
+    elif not isinstance(code,str) or (code not in rooms and code not in LOBBIES):
+        await send_json(writer,dict(t="error",msg="Lobbyn finns inte kvar. Välj en annan."))
+        return
+    existing=rooms.get(code)
+    if existing and (existing["phase"]!="hub" or existing.get("invite") or len(existing["players"])>=4):
+        await send_json(writer,dict(t="error",msg="Lobbyn är full eller har startat. Välj en annan."))
+        return
     room=rooms.setdefault(code,fresh_room())
     spot=HUB_SPAWNS[len(room["players"])%len(HUB_SPAWNS)]
     pid=secrets.token_hex(8)
@@ -2230,6 +2261,9 @@ async def handle_message(session, writer, host, raw):
         name,rating=account or (None,None)
         session.update(account=name,user=name.casefold() if name else None,rating=rating)
         await send_json(writer,dict(t="account",name=name) if name else dict(t="error",msg="Namnet är upptaget eller uppgifterna är fel."))
+        return
+    if kind=="lobbies" and session.get("account") and not session["id"]:
+        await send_json(writer,dict(t="lobbies",rows=lobby_list()))
         return
     if kind == "hello":
         await on_hello(session, writer, msg, host)
