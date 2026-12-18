@@ -123,7 +123,7 @@ function kit(g,equip){
  const f=g.player;
  const weapons=Object.entries(unlocks).filter(([level])=>f.level>=Number(level)).map(([,kind])=>kind);
  f.slots=["pistol",...weapons].map(kind=>({kind}));
- f.slot=equip&&unlocks[f.level]?f.slots.length-1:Math.min(f.slot,f.slots.length-1);
+ f.slot=(!equip||unlocks[f.level])?f.slots.length-1:Math.min(f.slot,f.slots.length-1);
 }
 export function practiceHit(g,x,y,r,damage){
  const b=g.range?.find(b=>b.hp&&Math.hypot(b.x-x,b.y-y)<r);

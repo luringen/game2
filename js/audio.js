@@ -11,7 +11,7 @@ export class Sfx {
     // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
     // Gomu, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
-    // 25 sniper shot, 26 charge, 27 dance.
+    // 25 Arc Cannon and sniper shot, 27 dance.
     this.buffers=[];
     this.ctx = null;
     this.master = null;
@@ -100,10 +100,8 @@ export class Sfx {
     if(i!=null)this.sequence=this.cue(i,i===10?Math.max(0,5-remaining)*1.006:0,when);
   }
 
-  sniper(duration){
+  energyShot(){
     this.cue(25);
-    const charge=this.cue(26,0,(this.ctx?.currentTime||0)+duration*.16);
-    if(charge)charge.playbackRate.value=charge.buffer.duration/(duration*.84);
   }
 
   golden(){
@@ -156,7 +154,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(let i=1;i<=27;i++)if(i!==3)fetch("sfx/update/"+(i===10?"lottery":i)+".mp3")
+      for(let i=1;i<=27;i++)if(i!==3&&i!==26)fetch("sfx/update/"+(i===10?"lottery":i===25?"064-laser-thum_hYpSdXS":i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

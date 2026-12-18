@@ -771,7 +771,6 @@ def new_player(room, pid, name, spot, team=""):
         "surf_until": 0.0,
         "surf_used": False,
         "wall_end": 0, "wall_ready": 0, "bomb_ready": 0,
-        "hist": [],
         "nova_until": 0.0,
         "shot_ready": 0.0,
     }
@@ -935,20 +934,6 @@ def release_items(room, pid):
     holder = room["players"].get(pid)
     if holder is not None:
         holder["kit"] = {}
-
-
-def note_hist(player, now):
-    player["hist"].append((now, player["hp"], dict(player["kit"])))
-    cut = now - 4.3
-    player["hist"] = [row for row in player["hist"] if row[0] >= cut]
-
-
-def hist_at(player, when):
-    best = None
-    for row in player["hist"]:
-        if row[0] <= when:
-            best = row
-    return best or (player["hist"][0] if player["hist"] else None)
 
 
 def kill_player(room, victim, attacker):
@@ -1284,7 +1269,6 @@ def reset_match(room, now):
         player["streak"] = 0
         set_level(player, 1)
         player["shield"] = 0
-        player["hist"] = []
         player["dodge"] = False
         player["knife"] = False
         player["safe"] = now + 0.4
@@ -1800,8 +1784,6 @@ def update_match(room, dt, now):
     if room["mode"] == "dm":
         tick_bots(room, dt, now)
         tick_orbits(room, now)
-    for player in room["players"].values():
-        note_hist(player, now)
     if now >= room.get("next_snap", 0):
         room["next_snap"] = now + 0.045
         broadcast(room, snap_of(room))
@@ -2192,8 +2174,10 @@ async def on_spawn(room, player, msg):
     player["dodge"] = False
     player["knife"] = False
     set_level(player, player["level"])
+    if room["mode"]=="dm":
+        player["armed"]=next(reversed(player["kit"]),"pistol")
     player["safe"] = time.monotonic() + SAFE_TIME
-    enqueue(player, {"t": "spawned", "x": spot[0], "y": spot[1]})
+    enqueue(player, {"t": "spawned", "x": spot[0], "y": spot[1], "level":player["level"]})
     broadcast(room, snap_of(room))
 
 

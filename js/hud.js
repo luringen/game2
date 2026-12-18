@@ -30,15 +30,17 @@ function icon(c,key,x,y,size,color){
   c.lineWidth=2; c.strokeStyle=color; c.lineCap=c.lineJoin="round";
   c.stroke(paths[key]??=new Path2D(icons[key]||icons.pistol)); c.restore();
 }
-function portrait(c,r,x,y,size){
-  if(!r)return;
+function portraitArt(r){
   if(!portraits.has(r.look)){
     const a=document.createElement("canvas"); a.width=a.height=192;
     const g=a.getContext("2d"); g.translate(96,108); g.scale(2.35,2.35);
     drawCharacter(g,{x:0,y:0,angle:Math.PI/2,look:r.look,emote:true},0);
     portraits.set(r.look,a);
   }
-  c.drawImage(portraits.get(r.look),x-size/2,y-size/2,size,size);
+  return portraits.get(r.look);
+}
+function portrait(c,r,x,y,size){
+  if(r)c.drawImage(portraitArt(r),x-size/2,y-size/2,size,size);
 }
 function panel(c,x,y,w,h,edge="#356071",bg="#051521ed"){
   c.beginPath(); c.roundRect(x,y,w,h,Math.min(10,h/4)); c.fillStyle=bg;c.fill();
@@ -219,6 +221,7 @@ export function arenaHud(c,h,w,height){
   if(["freeze","reveal","triumph"].includes(h.phase)){
     c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.16:.45)+")";c.fillRect(0,0,w,height);
   }
+  if(h.phase==="ready")for(const row of h.rows)portraitArt(row);
   if(!h.frozen)header(c,h,w);
   if(h.prompt&&!h.touch&&!h.frozen){
     panel(c,w/2-80,55,160,29,mint);

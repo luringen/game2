@@ -435,7 +435,6 @@ export class Game {
       fireMag: FIRE_MAG,
       fireReload: 0,
       spent: {},
-      hist: [],
       bounties: 0,
       level: 1,
       ultUntil: 0,
@@ -619,7 +618,6 @@ export class Game {
     const prevX = f.x;
     const prevY = f.y;
     if (f.isPlayer) {
-      this.remember(f);
       this.updatePlayer(f, dt);
     } else this.updateBot(f, dt);
     f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 0.35;
@@ -961,7 +959,7 @@ export class Game {
         this.shots += 1;
         f.recoil = kind === "starfish" ? 2 : 6;
         this.spawnShot(f, angle, {...spec, weapon:kind});
-        if(kind==="arc")sfx.laserShot(true);
+        if(kind==="arc")sfx.energyShot();
         else sfx.shoot(kind === "starfish" ? .2 : .55);
         return;
       }
@@ -1469,7 +1467,9 @@ export class Game {
     f.hp = f.maxHp;
     f.invuln = 1.15;
     f.respawn = 0;
+    f.sniperTime=0;
     f.cooldown = 0.25;
+    if(this.mode==="dm")this.equipBest(f);
     f.angle = Math.atan2(WORLD_H / 2 - f.y, WORLD_W / 2 - f.x);
     f.down = false;
     f.announced = false;
@@ -2051,7 +2051,7 @@ export class Game {
       owner.sniperTime=owner.reloadTime=owner.cooldown=duration;
       owner.sniperEnd=performance.now()+duration*1000;
     }
-    sfx.sniper(duration);
+    sfx.energyShot();
   }
 
   onShot(msg) {
@@ -2110,7 +2110,7 @@ export class Game {
       const spec = BEACH[msg.w];
       this.addVolley({...spec, pierce:msg.pierce, muzzleTravel:26/spec.speed, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
         vx:Math.cos(angle)*spec.speed, vy:Math.sin(angle)*spec.speed, cosmetic:true, damage:0},angle);
-      if(msg.w==="arc")sfx.laserShot(true);
+      if(msg.w==="arc")sfx.energyShot();
       else sfx.shoot(msg.w==="starfish"?.2:.55);
       return;
     }
@@ -2255,10 +2255,21 @@ export class Game {
     if (this.feed.length > 4) this.feed.length = 4;
   }
 
+  equipBest(f){
+    const available=Object.entries(unlocks).filter(([level])=>Number(level)<=f.level);
+    this.syncKitAmmo(f,Object.fromEntries(available.map(([,kind])=>[kind,1])));
+    const best=available.at(-1)?.[1]??"pistol";
+    f.slot=Math.max(0,f.slots.findIndex(slot=>slot.kind===best));
+  }
+
   onSpawned(msg) {
     if (!this.player) return;
     this.player.x = msg.x;
     this.player.y = msg.y;
+    if(this.mode==="dm"){
+      this.player.level=msg.level??this.player.level;
+      this.equipBest(this.player);
+    }
     this.player.hp = 100;
     this.player.shield = 0;
     this.player.down = false;
@@ -2287,30 +2298,6 @@ export class Game {
 
   hasUlt(f) {
     return !!f && f.ultUntil > this.matchTime;
-  }
-
-  remember(f) {
-    if (!f.hist) f.hist = [];
-    f.hist.push({
-      t: this.matchTime,
-      x: f.x,
-      y: f.y,
-      hp: f.hp,
-      slot: f.slot,
-      slots: (f.slots || []).map((s) => ({ ...s })),
-    });
-    const cut = this.matchTime - 4.4;
-    while (f.hist.length && f.hist[0].t < cut) f.hist.shift();
-  }
-
-  sampleHist(f, seconds) {
-    if (!f.hist?.length) return null;
-    const want = this.matchTime - seconds;
-    let best = f.hist[0];
-    for (const row of f.hist) {
-      if (row.t <= want) best = row;
-    }
-    return best;
   }
 
   clearKit(victim) {
@@ -2749,8 +2736,8 @@ export class Game {
   levelUp(level) {
     const f = this.player;
     if (!f || level<2 || !rewards[level]) return;
-    sfx.cue([null,14,13,12,9,8,14,13,12,14,16,14,14,13,12,14][level]);
-    if (level === 10 || level === 15) sfx.chime([523,659,784,1047,1319]);
+    if(level<15)sfx.cue([null,14,13,12,9,8,14,13,12,14,16,14,14,13,12][level]);
+    if (level === 10) sfx.chime([523,659,784,1047,1319]);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
     this.callout = "LV " + level + "  " + rewards[level].toUpperCase();
     this.calloutT = 1.25;
