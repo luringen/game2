@@ -438,6 +438,7 @@ export class Game {
       fireReload: 0,
       spent: {},
       bounties: 0,
+      powerups: 0,
       level: 1,
       ultUntil: 0,
       streak: 0,
@@ -1649,6 +1650,7 @@ export class Game {
     f.level = p.level || 1;
     f.hp = p.hp ?? 100;
     f.frags = p.frags || 0;
+    f.powerups = p.powerups || 0;
     f.deaths = p.deaths || 0;
     f.streak = p.streak || 0;
     f.angle = p.a || f.angle;
@@ -1843,6 +1845,7 @@ export class Game {
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
       if (typeof p.frags === "number") f.frags = p.frags;
       f.bounties = p.bounties || 0;
+      f.powerups = p.powerups || 0;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
       if (typeof p.shield === "number" && !(f.isPlayer&&next==="hub"&&!transition)) {
@@ -2761,6 +2764,7 @@ export class Game {
         this.net?.send({ t:"take", id:item.id });
       } else {
         f.level++;
+        f.powerups++;
         if(this.mode==="dm")this.equipBest(f);
         else if (unlocks[f.level]) {
           f.slots.push({kind:unlocks[f.level], ammo:null});
@@ -2832,6 +2836,7 @@ export class Game {
       f.shield = 0;
       f.level = 1;
       f.frags = 0;
+      f.powerups = 0;
       f.deaths = 0;
       f.streak = 0;
       f.respawn = 0;
@@ -2931,6 +2936,7 @@ export class Game {
       if (f.isPlayer) continue;
       f.level = 1;
       f.frags = 0;
+      f.powerups = 0;
       f.deaths = 0;
       f.hp = 100;
     }
@@ -3175,6 +3181,7 @@ export class Game {
         frags: f.frags,
         deaths: f.deaths,
         bounties: f.bounties,
+        powerups: f.powerups,
         bounty: f.bounty,
         isPlayer: f.isPlayer,
         color: f.look.body,

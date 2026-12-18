@@ -100,7 +100,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     const size = portrait?32:25;
     text(c,String(rank+1),x,y+height*.24,portrait?54:34,color,wide-10,true);
     text(c,row.name+(me?" (du)":""),x,y+height*.48,size,"#fff5dc",wide-16);
-    text(c,row.frags+" fraggar",x,y+height*.69,size,color,wide-14);
+    text(c,row.frags+" fraggar  ·  "+row.powerups+" powerups",x,y+height*.69,portrait?19:20,color,wide-14);
     text(c,row.deaths+" dödsfall  ·  "+row.bounties+" bounty",x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
     c.save();
     c.translate(x,y-(portrait?78:60)-hop);
@@ -122,7 +122,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[last.look] || LOOKS.ember,
       emote:true,isPlayer:last.id===id},t);
     c.restore();
-    text(c,"4.  "+last.name+(last.id===id?" (du)":"")+"    ·    "+last.frags+" fraggar    ·    "+last.deaths+" dödsfall    ·    "+last.bounties+" bounty",
+    text(c,"4.  "+last.name+(last.id===id?" (du)":"")+"    ·    "+last.frags+" fraggar    ·    "+last.deaths+" dödsfall    ·    "+last.bounties+" bounty    ·    "+last.powerups+" powerups",
       mid+21,floor+40,22,"#fff1c9",step*3-88);
   }
   c.restore();

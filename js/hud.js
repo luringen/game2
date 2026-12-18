@@ -268,13 +268,24 @@ export function arenaHud(c,h,w,height){
     }
     if(h.board&&!h.chase){
       const x=w/2,y=height/2;
-      panel(c,x-150,y-116,300,232,mint);
-      text(c,"SPELARE                  FRAGS    DÖDA",x,y-93,14,mint);
+      c.save();
+      c.translate(x,y);
+      const scale=Math.min(1,(w-16)/404,(height-16)/232);
+      c.scale(scale,scale);
+      panel(c,-202,-116,404,232,mint);
+      text(c,"SPELARE",-90,-93,14,mint);
+      text(c,"FRAGS",27,-93,14,gold);
+      text(c,"DÖDA",88,-93,14,dim);
+      text(c,"POWERUPS",156,-93,13,mint);
       h.rows.forEach((r,i)=>{
-        const cy=y-51+i*42;
-        portrait(c,r,x-124,cy,38);text(c,r.name,x-45,cy,15,r.isPlayer?mint:"white",115);
-        text(c,r.frags,x+58,cy,17,gold);text(c,r.deaths,x+115,cy,16);
+        const cy=-51+i*42;
+        portrait(c,r,-174,cy,38);
+        text(c,r.name,-80,cy,15,r.isPlayer?mint:"white",136);
+        text(c,r.frags,27,cy,17,gold);
+        text(c,r.deaths,88,cy,16);
+        text(c,r.powerups,156,cy,17,mint);
       });
+      c.restore();
     }
   }
   if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold);

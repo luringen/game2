@@ -509,6 +509,7 @@ def public_player(room, p, ult=False):
         "life":p.get("life",0),
         "frags": p["frags"],
         "bounties": p["bounties"],
+        "powerups": p["powerups"],
         "deaths": p["deaths"],
         "streak": p["streak"],
         "dodge": 1 if p["dodge"] else 0,
@@ -761,6 +762,7 @@ def new_player(room, pid, name, spot, team=""):
         "level": 1,
         "frags": 0,
         "bounties": 0,
+        "powerups": 0,
         "deaths": 0,
         "streak": 0,
         "dodge": False,
@@ -1246,6 +1248,7 @@ def on_take(room, player, msg):
         room["items"].remove(item)
     else:
         item["until"] = now + POWER_WAIT
+    player["powerups"] += 1
     level = player["level"] + 1
     set_level(player, level)
     if level == 4:
@@ -1269,6 +1272,7 @@ def reset_match(room, now):
         player["hp"] = 100
         player["alive"] = True
         player["bounties"] = 0
+        player["powerups"] = 0
         player["frags"] = 0
         player["deaths"] = 0
         player["streak"] = 0
@@ -1652,6 +1656,7 @@ def begin_match(room, mode, now):
         p["shield"] = 0
         set_level(p, 1)
         p["bounties"] = 0
+        p["powerups"] = 0
         p["frags"] = 0
         p["deaths"] = 0
         p["streak"] = 0
@@ -1701,7 +1706,7 @@ def end_match(room, now):
     room["result"] = {
         "title": title, "comeback": comeback,
         "rows": [dict(id=p["id"], name=p["name"], look=p["look"], frags=p["frags"],
-                      deaths=p["deaths"], bounties=p["bounties"])
+                      deaths=p["deaths"], bounties=p["bounties"], powerups=p["powerups"])
                  for p in standings],
     }
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
@@ -1977,7 +1982,7 @@ def tick_combat(room,dt,now):
 
 def ranking(room):
     rows=sorted(room["players"].values(),key=lambda p:(-p["frags"],p["deaths"]))
-    return [{k:p[k] for k in ("id","look","name","frags","deaths","bounties")} for p in rows]
+    return [{k:p[k] for k in ("id","look","name","frags","deaths","bounties","powerups")} for p in rows]
 
 
 def bite(room,p,now):

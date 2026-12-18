@@ -2856,7 +2856,7 @@ function drawHubLife(ctx, scene) {
     ctx.font = "600 15px Fredoka, sans-serif";
     result.rows.forEach((row,i) => {
       ctx.fillStyle = i === 0 ? "#fff2b0" : "#e4faff";
-      ctx.fillText((i+1)+".  "+row.name+"     "+row.frags+" fraggar   ·   "+row.deaths+" dödsfall",
+      ctx.fillText((i+1)+".  "+row.name+"     "+row.frags+" fraggar   ·   "+row.deaths+" dödsfall   ·   "+row.powerups+" powerups",
         cx,tv.y+61+i*19,scene.tvWidth);
     });
   } else {
