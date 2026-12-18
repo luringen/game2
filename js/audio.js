@@ -12,7 +12,6 @@ export class Sfx {
     // Gomu, Gear, ten, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues.
     this.buffers=[];
-    this.clips=new Set();
     this.ctx = null;
     this.master = null;
     this.noise = null;
@@ -24,10 +23,6 @@ export class Sfx {
     this.musicVolume = 0.4;
     this.tracks = ["sfx/brawl.mp3", "sfx/ektor.mp3"];
     this.trackIndex = 0;
-    this.victory = this.makeClip("sfx/winner.mp3");
-    this.victory.addEventListener("ended", () => {
-      if (this.celebrating) this.startMusic();
-    });
     this.music = new Audio(this.tracks[0]);
     this.music.loop = false;
     this.music.preload = "auto";
@@ -42,20 +37,16 @@ export class Sfx {
 
   setMusicVolume(amount) {
     this.musicVolume = Math.max(0, Math.min(1, amount));
-    for(const node of this.clips)node.level.gain.value=this.musicMuted?0:this.musicVolume;
     if (this.music) this.music.volume = this.musicVolume;
-    this.victory.volume = this.musicVolume;
   }
 
   cue(i,offset=0) {
     if(!this.buffers[i])return;
     const c=this.ctx, node=c.createBufferSource();
-    node.buffer=this.buffers[i]; node.loop=i===5;
+    node.buffer=this.buffers[i];
     node.level=c.createGain();
-    node.level.gain.value=this.musicMuted?0:this.musicVolume;
+    node.level.gain.value=i===8 ? 1.0 : 0.4;
     node.connect(node.level);node.level.connect(c.destination);
-    this.clips.add(node);
-    node.onended=()=>this.clips.delete(node);
     if(i===10)node.playbackRate.value=(node.buffer.duration-.18)/10;
     node.start(0,i===10?.18:offset);
     if(i===4)node.stop(c.currentTime+.65);
@@ -65,50 +56,30 @@ export class Sfx {
   phaseSound(phase){
     this.sequence?.stop();
     this.sequence=null;
-    this.setFinale(["ready","freeze","versus","chase","triumph"].includes(phase));
-    const i={ready:11,play:15,freeze:10,versus:6,chase:5,triumph:7}[phase];
+    this.pauseBackground(phase!=="hub");
+    const i={ready:11,play:15,freeze:10,versus:6,triumph:7}[phase];
     if(i!=null)this.sequence=this.cue(i);
   }
 
-  setFinale(active) {
-    if (this.finale===active) return;
-    this.finale=active;
+  pauseBackground(active) {
+    if (this.backgroundPaused===active) return;
+    this.backgroundPaused=active;
     if(active)this.music.pause();
     else this.startMusic();
   }
 
   startMusic() {
-    if (this.finale || this.musicMuted || !this.music) return;
-    const track = this.celebrating && !this.victory.ended ? this.victory : this.music;
-    const pending = track.play();
+    if (this.backgroundPaused || this.musicMuted || !this.music) return;
+    const pending = this.music.play();
     if (pending && pending.catch) pending.catch(() => {});
   }
 
-  // Prime this separate audio element during the player's join gesture.
-  prepareVictory() {
-    const clip = this.victory;
-    clip.volume = 0;
-    clip.play().then(() => {
-      if (this.celebrating) return;
-      clip.pause();
-      clip.currentTime = 0;
-    }).catch(() => {});
-  }
-
   setVictory(active,won=true) {
-    this.loss?.stop();this.loss=null;
-    if(active&&!won){
-      this.setFinale(true);
-      this.loss=this.cue(17);
-      return;
-    }
-    this.setFinale(false);
-    this.celebrating = active;
-    this.music.pause();
-    this.victory.pause();
-    this.victory.currentTime = 0;
-    this.victory.volume = this.musicVolume;
-    this.startMusic();
+    this.loss?.stop();
+    this.loss=null;
+    this.pauseBackground(active);
+    if(active && !won)this.loss=this.cue(17);
+    if(active && won)this.chime([523,659,784,1047]);
   }
 
   toggleMusic() {
@@ -116,7 +87,6 @@ export class Sfx {
     this.setMusicVolume(this.musicVolume);
     if (this.musicMuted) {
       this.music.pause();
-      this.victory.pause();
       return;
     }
     this.startMusic();
@@ -135,7 +105,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(let i=0;i<23;i++)fetch("sfx/update/"+i+".mp3")
+      for(let i=0;i<23;i++)if(i!==5 && i!==3)fetch("sfx/update/"+i+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>this.buffers[i]=b).catch(()=>console.warn("Missing clip",i));
       this.master = ctx.createGain();
@@ -502,13 +472,13 @@ export class Sfx {
     this.laser = null;
   }
 
-  pulse(hz,length,volume,music=false) {
-    if(!this.ctx || (music && this.musicMuted))return;
+  pulse(hz,length,volume) {
+    if(!this.ctx)return;
     const c=this.ctx, t=c.currentTime, o=c.createOscillator();
     o.type=music?"triangle":"sine";
     o.frequency.setValueAtTime(hz,t);
     o.frequency.exponentialRampToValueAtTime(hz*.45,t+length);
-    const gain=envGain(c,t,length,volume*(music?this.musicVolume:1));
+    const gain=envGain(c,t,length,volume);
     o.connect(gain); gain.connect(this.master);
     o.start(t); o.stop(t+length);
   }

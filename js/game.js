@@ -486,7 +486,7 @@ export class Game {
       const me = this.player;
       if (me && me.respawn <= 0) {
         for (const other of living) {
-          if (other !== me && !me.wall && !this.chase) pushOnly(me, other);
+          if (other !== me && !this.chase) pushOnly(me, other);
         }
         this.solve(me);
       }
@@ -509,9 +509,6 @@ export class Game {
     }
 
     for (const fighter of this.fighters) {
-      fighter.guard = Math.max(0,(fighter.guard || 0)-dt);
-      fighter.counter = Math.max(0,(fighter.counter || 0)-dt);
-      fighter.guardCd = Math.max(0,(fighter.guardCd || 0)-dt);
       for(const key of ["active","root","specialCd","bombCd","wallCd","wall","impact","bite","biteCd","unlocked"])
         fighter[key]=Math.max(0,(fighter[key]||0)-dt);
       if (fighter.surfUntil) fighter.surf = Math.max(0, fighter.surfUntil - this.matchTime);
@@ -609,7 +606,7 @@ export class Game {
     if (this.phaseName==="play" && this.place==="arena") {
       if(holding && !f.heldShift && !f.wallCd && !this.chatOpen && !this.consoleOpen) {
         f.wallPending=true; this.net?.send({t:"wall",up:true,a:f.angle});
-        f.wall=5; f.grapple=null; f.dodgeT=f.knifeT=f.guard=0;
+        f.wall=5; f.grapple=null; f.dodgeT=f.knifeT=0;
         sfx.pulse(810,.25,.13);
       }
       if(!holding && f.heldShift){
@@ -649,7 +646,13 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    if(f.wall>0 || f.root>0) return;
+    if(f.root>0) return;
+    const speed = PLAYER_SPEED * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    if(f.wall>0){
+      const len=Math.hypot(mx,my);
+      if(len)this.moveEntity(f,mx/len*speed*dt,my/len*speed*dt);
+      return;
+    }
     if(this.chase && f.monster) {
       const len=Math.hypot(mx,my);
       if(len) this.moveEntity(f,mx/len*PLAYER_SPEED*this.monsterSpeed*dt,my/len*PLAYER_SPEED*this.monsterSpeed*dt);
@@ -669,11 +672,6 @@ export class Game {
     f.hookLock = !!hook;
     if (!this.chase && pressed("KeyE") && !f.useLock) this.tryUse(f);
     f.useLock = keys.has("KeyE");
-    if (!this.chase && pressed("KeyF") && !f.guardLock && !f.guardCd && this.place === "arena") {
-      if (this.online) this.net?.send({t:"guard"});
-      else this.activateGuard(f);
-    }
-    f.guardLock = keys.has("KeyF");
     const bomb=pressed("ControlLeft")||pressed("ControlRight");
     if(bomb && !f.bombHeld && !f.bombCd && this.phaseName==="play" && this.place==="arena"){
       this.net?.send({t:"bomb",a:f.angle});
@@ -694,7 +692,6 @@ export class Game {
       else f.digitWas.delete(code);
     }
 
-    const speed = PLAYER_SPEED * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if (f.grapple) this.pullGrapple(f, dt);
     else if (f.dodgeT > 0) {
       this.moveEntity(f, f.dodgeVx * dashStep, f.dodgeVy * dashStep);
@@ -855,27 +852,6 @@ export class Game {
       bot.strafe = Math.random() < 0.5 ? -1 : 1;
       if (Math.random() < 0.35) bot.wander = this.randomOpenPoint();
     }
-  }
-
-  activateGuard(f) {
-    f.guard = .45;
-    f.guardCd = 8;
-    this.spark(f.x,f.y,"#a4ffff",12);
-    if (f.isPlayer) sfx.useBlip();
-  }
-
-  perfectGuard(msg) {
-    const f = this.fighters.find(p => p.id === msg.id);
-    if (!f) return;
-    f.counter = msg.duration;
-    this.spark(f.x,f.y,"#ffdd61",16);
-    if (!f.isPlayer) return;
-    f.dodgeCharges = Math.min(2,f.dodgeCharges+1);
-    if (f.dodgeCharges === 2) f.dodgeCd = 0;
-    this.callout = "PERFEKT PARAD!";
-    this.calloutT = .85;
-    this.fragPop = 0;
-    sfx.chime([659,988,1319]);
   }
 
   shoot(f, angle = f.angle) {
@@ -1158,7 +1134,7 @@ export class Game {
   damage(victim, amount, attacker, opts = {}) {
     if (this.place === "hub" || this.phaseName === "result") return;
     if (this.mode === "ctf" && attacker && victim.team && attacker.team === victim.team) return;
-    if (victim.guard > 0 || victim.respawn > 0 || victim.invuln > 0 || victim.dodgeT > 0) return;
+    if (victim.respawn > 0 || victim.invuln > 0 || victim.dodgeT > 0) return;
     const knife = !!opts.knife;
     const soaked = Math.min(victim.shield || 0, amount);
     victim.shield = (victim.shield || 0) - soaked;
@@ -1676,11 +1652,6 @@ export class Game {
       this.feed.unshift({text:"Bounty! " + hunter.name + reward, life:3, color:"#a45113"});
       if (hunter.isPlayer) sfx.chime([523,784,1047]);
     }
-    else if (msg.t === "parry") this.perfectGuard(msg);
-    else if (msg.t === "guard") {
-      const owner = this.fighters.find(f => f.id === msg.id);
-      if (owner) this.activateGuard(owner);
-    }
     else if (msg.t === "shot") {
       const first=this.bullets.length;
       this.onShot(msg);
@@ -1751,7 +1722,6 @@ export class Game {
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
-      f.counter = p.counter || 0;
       if (typeof p.frags === "number") f.frags = p.frags;
       f.bounties = p.bounties || 0;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
@@ -1785,7 +1755,6 @@ export class Game {
       if(f.wallPending==null){
         f.wall=p.wall||0;
         f.wallCd=p.wallCd||0;
-        if(f.wall && f.isPlayer){f.x=p.x;f.y=p.y;}
       }
       f.bombCd=p.bombCd||0;
       f.monster=msg.match?.monster===f.id;
@@ -1863,10 +1832,6 @@ export class Game {
     if (this.place !== prevPlace && this.player) {
       this.player.cooldown=this.player.knifeCd=0;
       this.range=null;this.effects=[];
-      if (this.place === "arena") {
-        const key = this.input.touch ? "Parad" : "F";
-        this.feed.unshift({text:`${key} precis före träff → dash + kontring`, life:6, color:"#006477"});
-      }
       this.bullets = [];
       this.grenades = [];
       this.blasts = [];
@@ -1896,7 +1861,6 @@ export class Game {
         this.player.y = me.y;
         this.player.hp = me.hp;
         this.player.shield = me.shield || 0;
-        this.player.guard = this.player.guardCd = 0;
         this.player.slots = [{ kind: "pistol" }];
         this.player.slot = 0;
       }
@@ -2042,12 +2006,6 @@ export class Game {
     const before = victim.hp;
     const soaked = msg.soaked || 0;
     const dealt = Math.max(0, Math.round(before - msg.hp));
-    if (msg.counter) {
-      const attacker = this.fighters.find(f => f.id === msg.attacker);
-      if (attacker) attacker.counter = 0;
-      this.spark(victim.x,victim.y,"#ffd34d",12);
-      if (attacker?.isPlayer) sfx.chime([988,1480]);
-    }
     if (msg.knife || dealt > 0 || soaked > 0) {
       victim.hitFlash = 1;
       const blocked = soaked > 0 && dealt <= 0;
@@ -2055,10 +2013,10 @@ export class Game {
         x: victim.x + (Math.random() - 0.5) * 12,
         y: victim.y - 20,
         vy: -28,
-        text: msg.counter ? "KONTRING " + (dealt+soaked) : blocked ? String(soaked) : msg.knife ? "KNIV" : String(dealt),
+        text: blocked ? String(soaked) : msg.knife ? "KNIV" : String(dealt),
         life: 0.65,
         max: 0.65,
-        color: msg.counter ? "#ffdd59" : blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
+        color: blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
         size: msg.knife ? 18 : 16,
       });
       if (victim.isPlayer && !blocked) this.vignette = Math.min(1, this.vignette + 0.62);
@@ -2596,7 +2554,7 @@ export class Game {
   levelUp(level) {
     const f = this.player;
     if (!f || !rewards[level]) return;
-    sfx.cue([null,14,13,12,9,8,14,13,12,14,3,16,14,13,12,3][level]);
+    sfx.cue([null,14,13,12,9,8,14,13,12,14,14,16,14,13,12,14][level]);
     if (level === 10 || level === 15) sfx.chime([523,659,784,1047,1319]);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
     this.callout = "LV " + level + "  " + rewards[level].toUpperCase();
@@ -2724,7 +2682,7 @@ export class Game {
         this.echoes=[];this.floaters=[];this.particles=[];
         this.bullets=[];this.grenades=[];this.hooks=[];this.blasts=[];this.feed=[];
         this.fragPop=this.calloutT=0;
-        for(const f of this.fighters)Object.assign(f,{grapple:null,guard:0,dodgeT:0,dodgeCd:0,grappleCd:0,dodgeCharges:2,knifeT:0,wall:0});
+        for(const f of this.fighters)Object.assign(f,{grapple:null,dodgeT:0,dodgeCd:0,grappleCd:0,dodgeCharges:2,knifeT:0,wall:0});
       }
       if(msg.phase==="versus"){
         this.blocks=this.blocks.filter(b=>!b.platform);

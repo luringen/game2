@@ -32,14 +32,9 @@ const game = new Game(canvas, input);
 game.resize();
 let connecting = false;
 const victoryActions = document.getElementById("victory-actions");
-const victoryMusic = document.getElementById("victory-music");
 document.getElementById("continue-game").addEventListener("click", () => {
   game.continueToHub();
   canvas.focus();
-});
-victoryMusic.addEventListener("click", () => {
-  sfx.toggleMusic();
-  victoryMusic.textContent = sfx.musicMuted ? "Slå på" : "Tysta";
 });
 installTouch(input, game, openChat);
 installConsole(game, input, closeChat);
@@ -148,7 +143,7 @@ function closeChat() {
 window.addEventListener("keydown", (event) => {
   if (records.open || !lobby.classList.contains("hidden")) return;
   if (game.victory) {
-    if (event.code === "Enter" && !event.repeat && event.target !== victoryMusic) {
+    if (event.code === "Enter" && !event.repeat) {
       event.preventDefault();
       game.continueToHub();
     }
@@ -162,7 +157,7 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
-  if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyF" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
+  if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
     event.preventDefault();
   }
   input.keys.add(event.code);
@@ -217,7 +212,6 @@ function enterMatch() {
 async function goOnline(special) {
   if (connecting) return;
   sfx.unlock();
-  sfx.prepareVictory();
   game.calm = !!(calmInput && calmInput.checked);
   setBusy(true);
   setStatus("Ansluter...");
@@ -360,7 +354,6 @@ function frame(now) {
   if (victoryActions.hidden === !!game.victory) {
     victoryActions.hidden = !game.victory;
     document.body.classList.toggle("victory",!!game.victory);
-    victoryMusic.textContent = sfx.musicMuted ? "Slå på" : "Tysta";
     if (game.victory) {
       closeChat();
       musicDrag = false;
@@ -371,7 +364,7 @@ function frame(now) {
   ready.hidden=!hub||!game.invite;
   if(!ready.hidden){
     if(records.open)records.close();ready.disabled=game.accepted;
-    ready.textContent=(game.accepted?"REDO":"READY?")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
+    ready.textContent=(game.accepted?"REDO ✓":input.touch?"READY · TRYCK HÄR":"READY · KLICKA HÄR")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
   }
   if(!hub&&records.open)records.close();
   if(records.open&&now>refresh){refresh=now+4000;game.net.send({t:"stats"})}

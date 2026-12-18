@@ -250,7 +250,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
-  if(club){deckProps(ctx);winter(ctx,false)}
+  if(club)deckProps(ctx);
   if (mode === "ctf") drawTerraces(ctx);
   else if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
@@ -264,6 +264,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.save();
     ctx.translate(INNER_X,0);
     drawPierRail(ctx,INNER_W,WORLD_H);
+    winter(ctx,false);
     ctx.restore();
   } else {
     drawWalls(ctx);
@@ -2026,42 +2027,6 @@ export function drawCharacter(ctx, f, time) {
   if (f.respawn > 0) return;
   glow(ctx,f.x+5,f.y+10,33,"#301c46aa");
   drawAuras(ctx, f, time);
-  if (f.guard > 0) {
-    ctx.save();
-    ctx.translate(f.x,f.y);
-    ctx.rotate(time*3);
-    ctx.fillStyle = f.guard > .27 ? "#ffdc624c" : "#68ffff42";
-    ctx.strokeStyle = f.guard > .27 ? "#ffe578" : "#bfffff";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (let i=0;i<6;i++) ctx.lineTo(39*Math.cos(i*Math.PI/3),39*Math.sin(i*Math.PI/3));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (f.counter > 0) {
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(f.x,f.y,35,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,f.counter/2.5));
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#ffde53";
-    ctx.stroke();
-    if (f.isPlayer) {
-      ctx.font = "700 13px Fredoka,sans-serif";
-      ctx.textAlign = "center";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = INK;
-      ctx.strokeText("KONTRING +18",f.x,f.y+51);
-      ctx.fillStyle = "#ffe782";
-      ctx.fillText("KONTRING +18",f.x,f.y+51);
-    }
-    ctx.restore();
-  }
   const look = f.look;
   const flash = f.hitFlash || 0;
   const dance = f.emote ? Math.sin(time*8) : 0;
@@ -2441,7 +2406,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
     ctx.lineWidth = 7;
     ctx.strokeStyle = INK;
     ctx.strokeText(hud.callout, 0, 0, cssW*.8);
-    ctx.fillStyle = hud.callout === "MONSTER KILL" || hud.callout === "PERFEKT PARAD!" ? "#ffcf4a" : "#ff7a62";
+    ctx.fillStyle = hud.callout === "MONSTER KILL" ? "#ffcf4a" : "#ff7a62";
     ctx.fillText(hud.callout, 0, 0, cssW*.8);
     ctx.restore();
   }

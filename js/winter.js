@@ -1,4 +1,4 @@
-import {RANGE_COVER} from "./map.js";
+import {RANGE_COVER,INNER_W,WORLD_H,WALL} from "./map.js";
 import {glow} from "./scenery.js";
 import {drawCharacter,LOOKS} from "./draw.js";
 import {sfx} from "./audio.js";
@@ -10,8 +10,13 @@ function label(c,text,x,y){c.font="700 18px Fredoka,sans-serif";c.textAlign="cen
 export function winter(c,hub){
  c.save();
  if(!hub){
+   // The rail canvas starts at the left edge of the playable deck.
+   c.beginPath();
+   c.rect(0,0,INNER_W,WALL);
+   c.rect(0,WORLD_H-WALL,INNER_W,WALL);
+   c.clip();
    if(snow)for(let i=0;i<34;i++){
-     const x=268+Math.abs(Math.sin(i*37))*1880,y=78+i*173%1190;
+     const x=50+(i*431)%(INNER_W-100),y=i%2?WORLD_H-14:14;
      c.save();c.translate(x,y);c.rotate(Math.sin(i)*.45);c.scale(1,.54);
      for(const dy of [4,0])for(let j=0;j<16;j++){
        const u=(j-8)*(2+i%4),v=9*Math.sin(j*3+i);
@@ -51,7 +56,6 @@ export function winter(c,hub){
  label(c,"DEATH TRAP   −2 LV",2480,825);
  box(c,2410,840,140,51,"#751f35");
  for(let i=0;i<7;i++){c.beginPath();c.moveTo(2410+i*20,890);c.lineTo(2420+i*20,840);c.lineTo(2430+i*20,890);c.fillStyle="#eedbbe";c.fill()}
- for(const x of [1010,1390])label(c,"TRÄNING  →",x,588);
  if(snow){
    c.translate(300,545);
    glow(c,0,0,226,"#ffcb554d");box(c,-21,80,42,94,"#62302c");

@@ -15,7 +15,6 @@ export const icons={
   hook:"M13 7a2.6 2.6 0 1 1 .1 0M13 7v9a5 5 0 1 1-10 0v-5l4 4M13 15l7-7v5",
   bomb:"M9 8l1-4 6 2-1 4M13 5l2-3h4M7 8l9 3 2 6-4 5-9-3-2-6zM7 14l7 2",
   wall:"M3 6l9-4 9 4q0 12-9 16Q3 18 3 6ZM8 9l4-2 4 2v5l-4 2-4-2Z",
-  block:"M3 4l17 16m-5-1 4-4M21 4l-7 7m-4 3-6 6m5-1-4-4",
   pistol:"M2 6h19v5H10l-2 8H3l2-8H2ZM14 11v4h-4",
   shell:"M2 12l5-3h15v3H10l-6 5H2ZM12 14h7",
   ak:"M2 8h14l2 2h4v3h-6l-2 5h-3l1-5H8l-3 4H3l2-5H2ZM9 6h5",
@@ -73,7 +72,6 @@ export function abilities(h){
     add("bomb","CTRL","ControlLeft",f.bombCd,25);
     add("wall","SHIFT","shield",f.wallCd,30,f.wall>0);
     if(f.wall)Object.assign(list.at(-1),{fill:f.wall/5,timer:f.wall.toFixed(1)});
-    add("block","F","KeyF",f.guardCd,8,f.guard>0);
   }
   return list;
 }

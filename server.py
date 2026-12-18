@@ -45,9 +45,6 @@ HUB_W, HUB_H = 2700, 1000
 MAP_BUTTONS = {"riviera": (780, 324)}
 COINS_ON = False
 GUN_DAMAGE = 34
-PARRY_WINDOW = .18
-COUNTER_TIME = 2.5
-COUNTER_DAMAGE = 18
 COMBO_TIME = 3
 HEAL = 40
 PACK_WAIT = 8.0
@@ -507,7 +504,6 @@ def public_player(room, p, ult=False):
         "bounties": p["bounties"],
         "deaths": p["deaths"],
         "streak": p["streak"],
-        "counter": round(max(0, p.get("counter_until", 0) - time.monotonic()), 2),
         "dodge": 1 if p["dodge"] else 0,
         "knife": 1 if p["knife"] else 0,
         "laser": 1 if p.get("laser") else 0,
@@ -865,10 +861,6 @@ async def on_state(room, player, msg):
     if player.get("root",0)>now:return
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
-    if player["wall_end"] > now:
-        player["a"] = num(msg.get("a"),player["a"])
-        broadcast(room,snap_of(room))
-        return
     if room.get("place") == "hub":
         player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
         player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
@@ -882,9 +874,10 @@ async def on_state(room, player, msg):
         player["dodge"] = player["id"]!=room["monster"] and bool(msg.get("dodge"))
         player["knife"]=player["laser"]=False
         return  # Finale snapshots go out once per server tick.
-    player["dodge"] = bool(msg.get("dodge"))
-    player["knife"] = bool(msg.get("knife"))
-    player["laser"] = bool(msg.get("laser"))
+    can_act = player["wall_end"] <= now
+    player["dodge"] = can_act and bool(msg.get("dodge"))
+    player["knife"] = can_act and bool(msg.get("knife"))
+    player["laser"] = can_act and bool(msg.get("laser"))
     broadcast(room, snap_of(room))
 
 
@@ -925,7 +918,7 @@ def kill_player(room, victim, attacker):
                                   expires=time.monotonic()+8))
     victim["level"] = max(1, victim["level"] - 2)
     victim["armed"] = "pistol"
-    victim.update(counter_until=0, combo=0, combo_until=0)
+    victim.update(combo=0, combo_until=0)
     lower_wall(victim,time.monotonic())
     victim.update(active=0,gold=False,root=0)
     victim["alive"] = False
@@ -966,25 +959,12 @@ def absorb(victim, amount):
     return soaked
 
 
-def hurt_player(room, victim, attacker, amount, knife=False, *, orbit=False):
-    now = time.monotonic()
-    if now < victim.get("guard_until", 0):
-        # A burst or shotgun volley can trigger just one reward per guard.
-        if not orbit and attacker and now < victim.get("parry_until", 0):
-            victim["parry_until"] = 0
-            victim["counter_until"] = now + COUNTER_TIME
-            broadcast(room, {"t": "parry", "id": victim["id"], "duration": COUNTER_TIME})
-        return
-    counter = bool(not orbit and attacker and now < attacker.get("counter_until", 0))
-    if counter:
-        amount += COUNTER_DAMAGE
-        attacker["counter_until"] = 0
+def hurt_player(room, victim, attacker, amount, knife=False):
     soaked = absorb(victim, amount)
     if victim["hp"] <= 0:
         kill_player(room, victim, attacker)
     broadcast(room, {
         "t": "hurt",
-        "counter": counter,
         "combo": attacker["combo"] if attacker and victim["hp"] <= 0 else 0,
         "id": victim["id"],
         "hp": victim["hp"],
@@ -1271,7 +1251,7 @@ def tick_orbits(room, now):
                 x, y = owner["x"] + radius*math.cos(a), owner["y"] + radius*math.sin(a)
                 if math.hypot(target["x"]-x, target["y"]-y) <= RADIUS+9:
                     target["orbit_ready"] = now + .8
-                    hurt_player(room, target, owner, 5, orbit=True)
+                    hurt_player(room, target, owner, 5)
                     break
 
 
@@ -1560,8 +1540,7 @@ def begin_match(room, mode, now):
     players = list(room["players"].values())
     for i, p in enumerate(players):
         p.update(skill_at=0,active=0,gold=False,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
-        p["guard_ready"] = p["guard_until"] = 0
-        p.update(parry_until=0, counter_until=0, combo=0, combo_until=0)
+        p.update(combo=0, combo_until=0)
         p["beach_shots"] = {}
         p["shot_ready"] = 0
         p["team"] = ("teal" if i % 2 == 0 else "coral") if mode == "ctf" else ""
@@ -1617,7 +1596,7 @@ def end_match(room, now):
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
         spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
-        p.update(skill_at=0,active=0,gold=False,root=0,dodge=False, knife=False, laser=False, streak=0, counter_until=0,safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
+        p.update(skill_at=0,active=0,gold=False,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
         p["alive"] = True
@@ -1783,7 +1762,6 @@ def special_move(room,p,msg,now):
     elif key=="blast":
         for q in others:
             if math.dist(position(p),position(q))<=270:
-                q["guard_until"]=0
                 hurt_player(room,q,p,500)
         p["hp"]=100
     else:
@@ -1890,8 +1868,8 @@ def finale(room,dt,now):
         room.update(phase="versus",monster=random.choice(eligible),deadline=now+INTRO)
         for i,p in enumerate(players.values()):
             x,y=SPAWNS[i]
-            p.update(active=0,root=0,gold=False,x=x,y=y,alive=True,hp=100,safe=0,shield=0,guard_until=0,wall_end=0,
-                     dodge=False,knife=False,counter_until=0,surf_until=0,bite_at=0,life=1)
+            p.update(active=0,root=0,gold=False,x=x,y=y,alive=True,hp=100,safe=0,shield=0,wall_end=0,
+                     dodge=False,knife=False,surf_until=0,bite_at=0,life=1)
             set_level(p,1)
     monster=players.get(room["monster"])
     if not monster or len(players)<2:
@@ -2131,7 +2109,7 @@ async def handle_message(session, writer, host, raw):
             return
         if kind=="wall" and player["alive"]:
             if msg.get("up") and now>=player["wall_ready"] and not player["wall_end"]:
-                player.update(a=num(msg.get("a"),player["a"]),wall_end=now+WALL_TIME,dodge=False,knife=False,guard_until=0)
+                player.update(a=num(msg.get("a"),player["a"]),wall_end=now+WALL_TIME,dodge=False,knife=False)
             elif not msg.get("up"):
                 lower_wall(player,now)
             enqueue(player,dict(t="wall_ack",up=bool(msg.get("up"))))
@@ -2150,7 +2128,6 @@ async def handle_message(session, writer, host, raw):
                 q=next((v for v in room["players"].values() if v is not player and v["alive"] and math.dist(position(v),(x+dx*d,y+dy*d))<27),None)
                 if q:
                     if not blocks_shot(room,q,a,500):
-                        q["guard_until"]=0
                         hurt_player(room,q,player,500)
                     break
             broadcast(room,dict(t="special",key="ray",id=player["id"],x=x,y=y,a=a,d=d))
@@ -2174,13 +2151,6 @@ async def handle_message(session, writer, host, raw):
             broadcast(room, {"t":"dance", "id":player["id"]})
     elif kind == "state":
         await on_state(room, player, msg)
-    elif kind == "guard":
-        now = time.monotonic()
-        if room.get("place") == "arena" and player["alive"] and now >= player.get("guard_ready", 0):
-            player["guard_until"] = now + .45
-            player["parry_until"] = now + PARRY_WINDOW
-            player["guard_ready"] = now + 8
-            broadcast(room, {"t": "guard", "id": player["id"]})
     elif kind == "shoot":
         await on_shoot(room, player, msg)
     elif kind == "hit":
