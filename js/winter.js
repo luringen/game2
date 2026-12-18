@@ -219,7 +219,7 @@ function drawChain(g,c,m,age){
 export function specialFx(g,m){
  const {key,x,y}=m;
  if(key==="ray"){
-   sfx.golden();
+   if(m.id===g.player.id)sfx.golden();
    const owner=g.fighters.find(f=>f.id===m.id);
    if(owner){owner.gold=false;owner.recoil=12;owner.danceUntil=0}
    const d=Math.min(64,m.d);
@@ -235,8 +235,8 @@ export function specialFx(g,m){
    grabbed.tow={owner:g.fighters.find(f=>f.id===m.id),ox:m.x,oy:m.y,start:g.time,x:grabbed.x,y:grabbed.y,tx:m.tx,ty:m.ty};
    grabbed.grapple=null;grabbed.dodgeT=0;
  }
- sfx.pulse(({ray:1090,hand:270,heal:660,boots:380,blast:70,pierce:920,golden:1400})[key],.42,.23);
- if(key==="blast")g.explode({x,y,r:270,cosmetic:true});
+ if(m.id===g.player.id||!["ray","golden","blast"].includes(key))sfx.pulse(({ray:1090,hand:270,heal:660,boots:380,blast:70,pierce:920,golden:1400})[key],.42,.23);
+ if(key==="blast")g.explode({x,y,owner:m.id,r:270,cosmetic:true});
  if(key==="heal")sfx.heal();
  g.spark(x,y,key==="heal"?"#48ff9f":gold,20);
  (g.effects??=[]).push({...m,start:g.time});

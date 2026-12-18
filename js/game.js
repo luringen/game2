@@ -469,7 +469,7 @@ export class Game {
       const decay=Math.exp(-dt*21);
       g.offsetX=(g.offsetX||0)*decay;
       g.offsetY=(g.offsetY||0)*decay;
-      if(g.life>0 && this.time>(this.beep||0)){
+      if(g.owner===this.player?.id && g.life>0 && this.time>(this.beep||0)){
         this.beep=this.time+.06+g.life*.2;
         sfx.pulse(1200-g.life*300,.06,.06);
       }
@@ -637,21 +637,30 @@ export class Game {
     }
   }
 
+  setWall(up) {
+    const f=this.player;
+    if(!f || this.phaseName!=="play" || this.place!=="arena" || this.victory ||
+       this.chatOpen || this.consoleOpen || this.menuOpen || f.down || f.respawn>0 || f.root>0)return;
+    if(up){
+      if(f.wall || f.wallCd || f.wallPending!=null)return;
+      // The shield overlays the held weapon. Never replace the inventory slot.
+      f.wall=WALL_TIME;
+      f.grapple=null;
+      f.dodgeT=f.knifeT=0;
+      sfx.pulse(810,.25,.13);
+    }else{
+      if(!f.wall)return;
+      f.wall=0;
+      f.wallCd=WALL_CD;
+    }
+    if(this.net){
+      f.wallPending=up;
+      this.net.send({t:"wall",up,a:f.angle});
+    }
+  }
+
   updatePlayer(f, dt) {
     const dashStep = dashSpeed(f) * dt;
-    const holding = this.input.touch?.shield || this.input.keys.has("ShiftLeft") || this.input.keys.has("ShiftRight");
-    if (this.phaseName==="play" && this.place==="arena") {
-      if(holding && !f.heldShift && !f.wallCd && !this.chatOpen && !this.consoleOpen) {
-        f.wallPending=true; this.net?.send({t:"wall",up:true,a:f.angle});
-        f.wall=WALL_TIME; f.grapple=null; f.dodgeT=f.knifeT=0;
-        sfx.pulse(810,.25,.13);
-      }
-      if(!holding && f.heldShift){
-        f.wallPending=false; this.net?.send({t:"wall",up:false});
-        if(f.wall){ f.wall=0; f.wallCd=WALL_CD; }
-      }
-    }
-    f.heldShift=!!holding;
     if (this.chatOpen || this.consoleOpen || this.menuOpen) {
       f.spaceLock = true;
       f.knifeLock = true;
@@ -804,7 +813,7 @@ export class Game {
   }
 
   blade({id,x,y,a}) {
-    sfx.cue(24);
+    if(id===this.player?.id)sfx.cue(24);
     for(const angle of [a-.31,a,a+.31]){
       this.bullets.push({weapon:"blade",owner:id,x,y,vx:620*Math.cos(angle),vy:620*Math.sin(angle),
         r:26,life:.48,damage:36,cosmetic:this.place!=="hub"||id!==this.netId,hits:new Set()});
@@ -959,7 +968,7 @@ export class Game {
         this.shots += 1;
         f.recoil = kind === "starfish" ? 2 : 6;
         this.spawnShot(f, angle, {...spec, weapon:kind});
-        if(kind==="arc")sfx.energyShot();
+        if(kind==="arc")sfx.cue(25);
         else sfx.shoot(kind === "starfish" ? .2 : .55);
         return;
       }
@@ -1025,7 +1034,7 @@ export class Game {
     if (f.isPlayer) {
       this.shots += 1;
       sfx.shoot(1);
-    } else sfx.shoot(0.14);
+    }
   }
 
   updateBullets(dt) {
@@ -1049,7 +1058,7 @@ export class Game {
         if (b.returning) {
           if (!b.returnSound) {
             b.returnSound = true;
-            sfx.whoosh();
+            if(owner?.isPlayer)sfx.whoosh();
           }
           if (owner) {
             const ang = Math.atan2(owner.y - b.y, owner.x - b.x);
@@ -1184,7 +1193,7 @@ export class Game {
         if (!(this.online && f.isRemote)) this.damage(f, b.damage, attacker);
         else this.net?.send({ t: "hit", target: f.id, knife: false, w: "board", bid: b.bid || 0, leg });
         this.spark(b.x, b.y, "#f4d27a", 6);
-        sfx.shoot(0.35);
+        if(b.owner===this.player?.id)sfx.shoot(0.35);
         return false;
       }
       if (b.cosmetic) return true;
@@ -1899,7 +1908,7 @@ export class Game {
       }
       if (f.isPlayer && p.kit) {
         this.syncKitAmmo(f, p.kit);
-        if (f.level > previousLevel && unlocks[f.level]) {
+        if (!f.wall && f.level > previousLevel && unlocks[f.level]) {
           f.slot = Math.max(0, f.slots.findIndex(slot => slot.kind === unlocks[f.level]));
           f.unlocked=.6;
         }
@@ -1925,7 +1934,6 @@ export class Game {
         f.dodgeT=p.dodge ? .12 : 0;
         if(p.knife&&!f.wasKnife){
           f.knifeT=.34;
-          if(f.level<10)sfx.cue(4);
         }
         f.wasKnife=p.knife;
         f.laserOn = !!p.laser;
@@ -2027,7 +2035,6 @@ export class Game {
   onNova(msg) {
     const owner = this.fighters.find((f) => f.id === msg.id);
     if (!owner || owner.isPlayer) return;
-    sfx.whoosh();
     for (let i = 0; i < 12; i++) {
       const angle = (Math.PI * 2 * i) / 12;
       this.bullets.push({
@@ -2051,7 +2058,7 @@ export class Game {
       owner.sniperTime=owner.reloadTime=owner.cooldown=duration;
       owner.sniperEnd=performance.now()+duration*1000;
     }
-    sfx.energyShot();
+    if(owner?.isPlayer)sfx.cue(26);
   }
 
   onShot(msg) {
@@ -2085,7 +2092,6 @@ export class Game {
         age: 0,
         cosmetic: true,
       });
-      sfx.whoosh();
       return;
     }
     if (msg.w === "fire") {
@@ -2103,15 +2109,12 @@ export class Game {
         bounces: 0,
         cosmetic: true,
       });
-      sfx.whoosh();
       return;
     }
     if (BEACH[msg.w]) {
       const spec = BEACH[msg.w];
       this.addVolley({...spec, pierce:msg.pierce, muzzleTravel:26/spec.speed, color, x:msg.x, y:msg.y, owner:msg.id, weapon:msg.w,
         vx:Math.cos(angle)*spec.speed, vy:Math.sin(angle)*spec.speed, cosmetic:true, damage:0},angle);
-      if(msg.w==="arc")sfx.energyShot();
-      else sfx.shoot(msg.w==="starfish"?.2:.55);
       return;
     }
     const sniper = msg.w === "sniper";
@@ -2134,8 +2137,7 @@ export class Game {
     if(sniper){
       const duration=VOID_RATE*(owner && this.hasUlt(owner) ? .32 : 1);
       this.sniperShot(owner,duration);
-    }else if(ak)sfx.laserShot(false);
-    else sfx.shoot(ak ? 0.28 : 0.14);
+    }
   }
 
   onHurt(msg) {
@@ -2386,7 +2388,7 @@ export class Game {
       f.knifeT=0;
       f.recoil=9;
     }
-    sfx.cue(1);
+    if(f?.isPlayer)sfx.cue(1);
   }
 
   advanceBomb(g,dt){
@@ -2437,7 +2439,7 @@ export class Game {
       weapon: "grenade",
       cosmetic: !!cosmetic,
     });
-    sfx.shoot(0.4);
+    if(f.isPlayer)sfx.shoot(0.4);
     if (!cosmetic && this.online && f.isPlayer && this.net) {
       this.net.send({
         t: "shoot",
@@ -2479,7 +2481,7 @@ export class Game {
   }
 
   explode(g) {
-    sfx.boom();
+    if(g.owner===this.player?.id)sfx.boom();
     this.blasts.push({ x: g.x, y: g.y, life: 0.48, max: 0.48, r: g.r || GRENADE_RADIUS });
     this.spark(g.x, g.y, "#ffb03a", 12);
     this.spark(g.x, g.y, "#fff4c2", 6);

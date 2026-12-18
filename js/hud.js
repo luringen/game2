@@ -78,7 +78,7 @@ export function abilities(h){
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
   if(!h.lounge&&!h.chase){
     add("bomb","CTRL","ControlLeft",f.bombCd,25);
-    add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
+    add("wall",f.wall?"M4":"SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
     if(f.wall)Object.assign(list.at(-1),{fill:f.wall/WALL_TIME,timer:f.wall.toFixed(1)});
   }
   return list;

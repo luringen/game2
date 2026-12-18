@@ -77,6 +77,14 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
+// Mouse4 is the browser Back button. Consume it only during Deathmatch.
+for(const type of ["mousedown","mouseup","auxclick"]){
+  window.addEventListener(type,event=>{
+    if(event.button!==3 || game.phaseName!=="play" || game.place!=="arena")return;
+    event.preventDefault();
+    if(type==="mousedown")game.setWall(false);
+  },true);
+}
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
@@ -153,6 +161,10 @@ window.addEventListener("keydown", (event) => {
   if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
+  if(event.code==="ShiftLeft"||event.code==="ShiftRight"){
+    if(!event.repeat)game.setWall(true);
+    return;
+  }
   if (event.code === "Enter" && game.phase === "play") {
     event.preventDefault();
     openChat();

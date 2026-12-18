@@ -32,7 +32,7 @@ export function installTouch(input, game, openChat) {
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
   const buttons = [...panel.querySelectorAll(".action")];
-  let shieldId,lastAim=-Infinity;
+  let lastAim=-Infinity;
   const owners = new Map();
   const taps = new Set();
   const label = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -41,7 +41,6 @@ export function installTouch(input, game, openChat) {
   let board = false;
 
   function release(id) {
-    if(id===shieldId){ pad.shield=false; shieldId=undefined; }
     const stick = owners.get(id);
     if (!stick) return;
     owners.delete(id);
@@ -57,7 +56,6 @@ export function installTouch(input, game, openChat) {
     for (const id of owners.keys()) release(id);
     lastAim=-Infinity;
     taps.clear();
-    pad.shield=false;shieldId=undefined;
     board = false;
     sound.hidden = true;
     pad.angle = null;
@@ -87,9 +85,7 @@ export function installTouch(input, game, openChat) {
     if (action) {
       e.preventDefault();
       if(action.dataset.action==="shield"){
-        action.setPointerCapture(e.pointerId);
-        shieldId=e.pointerId;
-        pad.shield=true;
+        game.setWall(!game.player?.wall);
       }else taps.add(action.dataset.action);
     } else if (stick) {
       e.preventDefault();
@@ -181,7 +177,7 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat"})[a.id]);
+      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dansa",wall:f.wall?"Sänk":"Sköld",bomb:"Granat"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;
