@@ -68,7 +68,7 @@ BEACH_GUNS = {
 GUNS = ("sniper", "grenade", "board", "laser", "ak", *BEACH_GUNS)
 POWER_WAIT = 7.0
 MAX_LEVEL = 15
-UNLOCKS = {3: "shell", 8: "ak", 9: "arc", 15: "sniper"}
+UNLOCKS = {3: "shell", 8: "ak", 12: "arc", 15: "sniper"}
 SHIELD_HP = 50
 LASER_REACH = 430
 LASER_DAMAGE = 13
@@ -968,7 +968,7 @@ def kill_player(room, victim, attacker):
     drop_coins(room, victim)
     release_items(room, victim["id"])
     if attacker is not None and attacker is not victim:
-        if attacker["level"] >= 12 and attacker["alive"]:
+        if attacker["level"] >= 9 and attacker["alive"]:
             attacker["shield"] = min(SHIELD_HP, attacker["shield"] + 8)
         killer=attacker.get("session",{}).get("user")
         killed=victim.get("session",{}).get("user")

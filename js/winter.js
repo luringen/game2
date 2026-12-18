@@ -130,7 +130,7 @@ export function practiceHit(g,x,y,r,damage){
  if(!b)return false;
  b.hp=Math.max(0,b.hp-damage);g.spark(x,y,gold,9);
  if(!b.hp){
-   if(g.player.level>=12)g.player.shield=Math.min(50,g.player.shield+8);
+   if(g.player.level>=9)g.player.shield=Math.min(50,g.player.shield+8);
    b.pull=null;b.until=g.time+1;
    g.burst(b);
    g.practiceCombo=g.time<g.practiceComboUntil?g.practiceCombo+1:1;

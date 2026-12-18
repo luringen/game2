@@ -3,11 +3,11 @@ import { glow, wash } from "./scenery.js";
 export const WALL_TIME=3, WALL_CD=6;
 export const CHASE_HOOK_CD = 1.2;
 export const POWER_WAIT = 7;
-export const unlocks = {3:"shell", 8:"ak", 9:"arc", 15:"sniper"};
+export const unlocks = {3:"shell", 8:"ak", 12:"arc", 15:"sniper"};
 export const rewards = [
   "", "Pistol", "Snabbare pistol", "Snäckhagel", "+15 rustning",
   "Snabbare dash", "Snabbare omladdning", "+8 HP per kristall", "Pulse Laser",
-  "Arc Cannon", "Phantom Blade", "+20 % fart", "+8 rustning per frag",
+  "+8 rustning per frag", "Phantom Blade", "+20 % fart", "Arc Cannon",
   "Hook var 5:e sekund", "Snabbare Pulse", "Void Sniper",
 ];
 
