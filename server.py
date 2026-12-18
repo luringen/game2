@@ -504,7 +504,7 @@ def public_player(room, p, ult=False):
         "deaths": p["deaths"],
         "streak": p["streak"],
         "dodge": 1 if p["dodge"] else 0,
-        "dancing": p.get("dancing",False) and p["alive"] and not left(p,"root") and room["phase"] in ("hub","play"),
+        "dancing": p.get("dancing",False) and p["alive"] and room["phase"] in ("hub","play"),
         "knife": 1 if p["knife"] else 0,
         "laser": 1 if p.get("laser") else 0,
         "kit": p.get("kit") or {},
@@ -875,7 +875,7 @@ async def on_state(room, player, msg):
         player["knife"]=player["laser"]=False
         return  # Finale snapshots go out once per server tick.
     can_act = player["wall_end"] <= now
-    player["dancing"] = can_act and bool(msg.get("dance")) and not (msg.get("knife") or msg.get("dodge"))
+    player["dancing"] = bool(msg.get("dance")) and not msg.get("knife")
     player["dodge"] = can_act and bool(msg.get("dodge"))
     player["knife"] = can_act and bool(msg.get("knife"))
     player["laser"] = can_act and bool(msg.get("laser"))

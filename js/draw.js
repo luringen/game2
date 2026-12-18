@@ -2422,7 +2422,7 @@ export function drawHud(ctx, hud, cssW, cssH) {
 
   if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
-  if (hud.crosshair && !hud.frozen) {
+  if (hud.touch && hud.crosshair && !hud.frozen) {
     const { x, y } = hud.crosshair;
     ctx.save();
     ctx.translate(x, y);

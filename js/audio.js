@@ -69,7 +69,16 @@ export class Sfx {
     this.cue(18+((streak||1)-1)%5);
   }
 
+  finalSeconds(remaining){
+    if(this.lastFive || !(remaining>0 && remaining<=5.25) || !this.buffers[11])return;
+    // Schedule against the same deadline as the HUD. Skip elapsed audio on a late frame.
+    const delta=remaining-5;
+    this.lastFive=this.cue(11,Math.max(0,-delta),this.ctx.currentTime+Math.max(0,delta));
+  }
+
   phaseSound(phase){
+    this.lastFive?.stop();
+    this.lastFive=null;
     const when=(this.ctx?.currentTime||0)+.015;
     this.inBoss=phase==="chase";
     if(!this.inBoss){
@@ -81,7 +90,7 @@ export class Sfx {
     this.previousPhase=phase;
     this.sequence=null;
     this.pauseBackground(phase!=="hub");
-    const i={ready:11,play:15,freeze:10,chase:6,triumph:7}[phase];
+    const i={play:15,freeze:10,chase:6,triumph:7}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
   }
 

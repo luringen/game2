@@ -2,7 +2,7 @@ import {drawEnergy,drawAnchors,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
-import { rewards, unlocks, drawOrbits, POWER_WAIT } from "./power.js";
+import { rewards, unlocks, drawOrbits, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, ANCHORS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
@@ -437,6 +437,7 @@ export class Game {
     this.shake=Math.max(0,(this.shake||0)-dt*28);
     this.remaining=Math.max(0,((this.phaseEnd||0)-performance.now())/1000);
 
+    if(this.phaseName==="play" && this.place==="arena" && this.mode==="dm")sfx.finalSeconds(this.remaining);
     if(this.phaseName==="play"&&this.phaseEnd&&this.place==="arena"&&this.remaining<=60&&!this.minutePlayed){this.minutePlayed=true;sfx.cue(2)}
 
     if(this.phaseName==="hub"&&this.player)training(this,dt);
@@ -656,11 +657,12 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    const acting=mx||my||firing||hook||f.grapple||f.dodgeT||f.root||f.wall||f.knifeT||
+    const deathmatch=this.phaseName==="play" && this.place==="arena" && this.mode==="dm";
+    const busy=mx||my||firing||hook||f.grapple||f.dodgeT||f.root||f.wall||f.knifeT||
       pressed("Space")||pressed("KeyQ")||pressed("KeyE")||pressed("ControlLeft")||pressed("ControlRight");
-    if(acting)f.danceUntil=0;
-    else if(!this.chase && pressed("KeyR") && !f.danceLock && !(f.danceUntil>this.time)){
-      f.danceUntil=this.time+2;
+    if(!deathmatch && busy)f.danceUntil=0;
+    else if(!this.chase && pressed("KeyR") && !f.danceLock && !f.root && !f.knifeT){
+      f.danceUntil=deathmatch?Infinity:this.time+2;
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
@@ -691,6 +693,7 @@ export class Game {
     f.useLock = keys.has("KeyE");
     const bomb=pressed("ControlLeft")||pressed("ControlRight");
     if(bomb && !f.bombHeld && !f.bombCd && this.phaseName==="play" && this.place==="arena"){
+      f.danceUntil=0;
       this.net?.send({t:"bomb",a:f.angle});
       f.bombCd=25;
     }
@@ -780,6 +783,7 @@ export class Game {
   }
 
   knife(f) {
+    f.danceUntil=0;
     const phantom=f.level>=10,reach=KNIFE_REACH+(phantom?24:0);
     f.knifeCd = phantom?.8:.5;
     f.knifeT = 0.34;
@@ -891,6 +895,7 @@ export class Game {
     }
     if (this.phaseName === "podium") return;
     if (f.respawn > 0 || f.cooldown > 0) return;
+    if(f.gold||f.slots[f.slot]?.kind!=="shield")f.danceUntil=0;
     if(f.gold){
       if(this.place==="hub")practiceSpecial(this,true);
       else this.net.send({t:"gold",a:angle});
@@ -1804,8 +1809,6 @@ export class Game {
         f.surfUntil = this.matchTime + p.surf;
         f.surf = p.surf;
         if (f.isPlayer && was <= 0) {
-          this.callout = "SURF RUSH!";
-          this.calloutT = 1.2;
           sfx.surf();
         }
       } else if (typeof p.surf === "number") {
@@ -2511,7 +2514,10 @@ export class Game {
       }
       return;
     }
-    if(this.online&&!f.specialCd)this.net?.send({t:"special",a:f.angle});
+    if(this.online&&!f.specialCd){
+      if(f.special==="hand"||f.special==="blast")f.danceUntil=0;
+      this.net?.send({t:"special",a:f.angle});
+    }
     sfx.useBlip();
   }
 
@@ -2569,7 +2575,7 @@ export class Game {
       });
       return;
     }
-    f.grappleCd = this.place === "hub" ? 0 : this.chase ? 2.5 : (f.level >= 13 ? 5 : GRAPPLE_CD);
+    f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD);
     f.grapple = { x: hit.x, y: hit.y };
   }
 
@@ -2985,7 +2991,7 @@ export class Game {
     for(const g of this.bombs)bombArt(ctx,g);
     for (const f of actors) {
       ctx.save();
-      f.emote = !this.frozen && !this.chase && !f.root && f.danceUntil > this.time;
+      f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster) seaBeast(ctx,f,this.time,this.chase && this.remaining<=10,this.calm);
       else {

@@ -1,5 +1,6 @@
 import { glow, wash } from "./scenery.js";
 
+export const CHASE_HOOK_CD = 1.75;
 export const POWER_WAIT = 7;
 export const unlocks = {3:"shell", 8:"ak", 9:"arc", 15:"sniper"};
 export const rewards = [

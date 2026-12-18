@@ -213,7 +213,7 @@ export function specialFx(g,m){
  const grabbed=m.target&&g.fighters.find(f=>f.id===m.target);
  if(key==="hand"&&grabbed){
    grabbed.tow={start:g.time,x:grabbed.x,y:grabbed.y,tx:m.tx,ty:m.ty};
-   grabbed.grapple=null;grabbed.dodgeT=0;grabbed.danceUntil=0;
+   grabbed.grapple=null;grabbed.dodgeT=0;
  }
  sfx.pulse(({ray:1090,hand:270,heal:660,boots:380,blast:70,pierce:920,golden:1400})[key],.42,.23);
  if(key==="blast")g.explode({x,y,r:270,cosmetic:true});

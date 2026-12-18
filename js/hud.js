@@ -1,7 +1,7 @@
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter} from "./draw.js";
-import {rewards} from "./power.js";
+import {rewards,CHASE_HOOK_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
@@ -66,7 +66,7 @@ export function abilities(h){
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
   if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,f.level>=10?.8:.5,f.knifeT>0);
-  add("hook","RMB","hook",f.grappleCd,h.chase?2.5:f.level>=13?5:7.5,!!f.grapple);
+  add("hook","RMB","hook",f.grappleCd,h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5,!!f.grapple);
   if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
     add(f.special,"E","KeyE",f.specialCd,h.lounge?5:cooldown[f.special],!!(f.active||f.gold));
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
@@ -185,13 +185,35 @@ function intro(c,h,w,height){
   }
   c.restore();
 }
+// Open compass rose: stationary center, brass bezel and a red north needle.
+function compassSight(c,{x,y},golden){
+  c.save();
+  c.translate(x,y);
+  c.lineJoin="round";
+  c.lineCap="round";
+  const edge="#081423";
+  for(let i=0;i<4;i++){
+    c.beginPath();c.arc(0,0,12.5,.29,Math.PI/2-.29);
+    c.strokeStyle=edge;c.lineWidth=3.8;c.stroke();
+    c.strokeStyle=golden?"#fff6b3":"#ffce70";c.lineWidth=1.65;c.stroke();
+    c.beginPath();c.moveTo(0,-5);c.lineTo(-2.6,-13);
+    c.lineTo(0,i===0?-19:-16);c.lineTo(2.6,-13);c.closePath();
+    c.strokeStyle=edge;c.lineWidth=2.8;c.stroke();
+    c.fillStyle=i===0?"#ff6748":golden?"#ffcf49":"#fffaf0";c.fill();
+    c.beginPath();c.moveTo(0,-6);c.lineTo(0,-13);c.lineTo(2.4,-13);c.closePath();
+    c.fillStyle=i===0?"#ffeac4":"#cf933c";c.fill();
+    c.rotate(Math.PI/2);
+  }
+  c.beginPath();c.arc(0,0,1.55,0,Math.PI*2);
+  c.strokeStyle=edge;c.lineWidth=2.4;c.stroke();
+  c.fillStyle=golden?"#ffe45e":"#59fff2";c.fill();
+  c.restore();
+}
+
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
   if(["freeze","reveal","triumph"].includes(h.phase)){
     c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.08:.45)+")";c.fillRect(0,0,w,height);
-  }
-  if(h.player.gold&&!h.frozen&&h.crosshair){
-    c.strokeStyle=gold;c.lineWidth=3;c.beginPath();c.arc(h.crosshair.x,h.crosshair.y,17,0,7);c.stroke();
   }
   if(!h.frozen)header(c,h,w);
   if(h.prompt&&!h.touch&&!h.frozen){
@@ -226,5 +248,6 @@ export function arenaHud(c,h,w,height){
       });
     }
   }
+  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold);
   c.restore();
 }
