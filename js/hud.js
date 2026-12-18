@@ -69,10 +69,10 @@ export function abilities(h){
   add("hook","RMB","hook",f.grappleCd,h.chase?2.5:f.level>=13?5:7.5,!!f.grapple);
   if(!h.chase&&f.special&&(!h.lounge||f.x>1550))
     add(f.special,"E","KeyE",f.specialCd,h.lounge?5:cooldown[f.special],!!(f.active||f.gold));
-  if(h.lounge)add("dance","R","KeyR");
-  else if(!h.chase){
+  if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
+  if(!h.lounge&&!h.chase){
     add("bomb","CTRL","ControlLeft",f.bombCd,25);
-    add("wall","SHIFT","shield",f.wallCd,30,f.wall>0);
+    add("wall","SHIFT","shield",f.wallCd,25,f.wall>0);
     if(f.wall)Object.assign(list.at(-1),{fill:f.wall/5,timer:f.wall.toFixed(1)});
   }
   return list;

@@ -83,7 +83,7 @@ BITE_RANGE, BITE_GAP, GOAL = 88, .5, 10
 CHASE_RESPAWN, CHASE_IMMUNITY = 1, 1
 MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 510, 25, 100
-WALL_TIME, WALL_CD = 5, 30
+WALL_TIME, WALL_CD = 5, 25
 REVEAL, OUTRO = 1.65, 2.25
 FINALS = ("freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
@@ -504,6 +504,7 @@ def public_player(room, p, ult=False):
         "deaths": p["deaths"],
         "streak": p["streak"],
         "dodge": 1 if p["dodge"] else 0,
+        "dancing": p.get("dancing",False) and p["alive"] and not left(p,"root") and room["phase"] in ("hub","play"),
         "knife": 1 if p["knife"] else 0,
         "laser": 1 if p.get("laser") else 0,
         "kit": p.get("kit") or {},
@@ -578,7 +579,7 @@ def match_blob(room):
         "selected": room.get("monster","") if phase=="reveal" else "",
         "monster": room.get("monster","") if phase in ("versus","chase","triumph","outro") else "",
         "eaten": room.get("eaten",0), "goal":GOAL, "scale":MONSTER_SIZE, "speed":MONSTER_SPEED,
-        "bombs": [dict(x=g["x"],y=g["y"],life=left(g,"end")) for g in room.get("bombs",[])],
+        "bombs": [dict(x=g["x"],y=g["y"],vx=g["vx"],vy=g["vy"],life=left(g,"end")) for g in room.get("bombs",[])],
         "bounty": bounty_target(room),
         "phase": phase,
         "ult": ult_id,
@@ -874,6 +875,7 @@ async def on_state(room, player, msg):
         player["knife"]=player["laser"]=False
         return  # Finale snapshots go out once per server tick.
     can_act = player["wall_end"] <= now
+    player["dancing"] = can_act and bool(msg.get("dance")) and not (msg.get("knife") or msg.get("dodge"))
     player["dodge"] = can_act and bool(msg.get("dodge"))
     player["knife"] = can_act and bool(msg.get("knife"))
     player["laser"] = can_act and bool(msg.get("laser"))
@@ -919,7 +921,7 @@ def kill_player(room, victim, attacker):
     victim["armed"] = "pistol"
     victim.update(combo=0, combo_until=0)
     lower_wall(victim,time.monotonic())
-    victim.update(active=0,gold=False,pull=None,root=0)
+    victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
     if victim.get("bot"):
         victim["respawn_at"] = time.monotonic() + 1
@@ -1589,7 +1591,7 @@ def begin_match(room, mode, now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
-        p.update(skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
+        p.update(dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
@@ -1655,7 +1657,7 @@ def end_match(room, now):
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
         spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
-        p.update(skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
+        p.update(dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
         p["alive"] = True
@@ -1859,7 +1861,7 @@ def tick_combat(room,dt,now):
     for p in room["players"].values():
         if p.get("pull"):
             start,x,y,tx,ty=p["pull"]
-            t=clamp((now-start-.14)/.56,0,1)
+            t=clamp((now-start-.14)/.46,0,1)
             k=t*t*(3-2*t)
             p.update(x=x+(tx-x)*k,y=y+(ty-y)*k)
             if t>=1:
@@ -2261,19 +2263,14 @@ async def handle_message(session, writer, host, raw):
             special_move(room,player,msg,now)
             return
         if kind=="bomb" and player["alive"] and now>=player["bomb_ready"]:
-            broadcast(room,dict(t="launch"))
             player["bomb_ready"]=now+BOMB_CD
             a=num(msg.get("a"),player["a"])
+            broadcast(room,dict(t="launch",id=player["id"],a=a))
             room["bombs"].append(dict(owner=player["id"],x=player["x"],y=player["y"],
                                       vx=THROW_SPEED*math.cos(a),vy=THROW_SPEED*math.sin(a),end=now+FUSE))
             broadcast(room,snap_of(room))
             return
-    if kind == "dance" and room["place"] == "hub":
-        now = time.monotonic()
-        if now >= player.get("dance_ready", 0):
-            player["dance_ready"] = now + 2
-            broadcast(room, {"t":"dance", "id":player["id"]})
-    elif kind == "state":
+    if kind == "state":
         await on_state(room, player, msg)
     elif kind == "shoot":
         await on_shoot(room, player, msg)

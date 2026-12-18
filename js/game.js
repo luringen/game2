@@ -1,6 +1,6 @@
 import {drawEnergy,drawAnchors,drawJumps} from "./energy.js";
-import {training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
-import { seaMenu, hull, seaBeast, barrier, bombArt } from "./pirate.js";
+import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
+import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
@@ -445,6 +445,10 @@ export class Game {
       sfx.pulse(150,.3,.04);
     }
     for(const g of this.bombs){
+      // Interpolate at most one server tick between position updates.
+      const step=Math.min(dt,Math.max(0,.05-(g.predicted||0)));
+      g.predicted=(g.predicted||0)+step;
+      g.x+=(g.vx||0)*step;g.y+=(g.vy||0)*step;
       g.life-=dt;
       if(g.life>0 && this.time>(this.beep||0)){
         this.beep=this.time+.06+g.life*.2;
@@ -567,6 +571,11 @@ export class Game {
     f.hitFlash = Math.max(0, f.hitFlash - dt * 4.5);
     f.recoil = Math.max(0, f.recoil - dt * 32);
     f.invuln = Math.max(0, f.invuln - dt);
+    if(f.tow){
+      if(pullPosition(f,f.tow,this.time))return;
+      f.tow=null;
+      f.tx=f.x;f.ty=f.y;
+    }
     if (this.chase && f.eaten) { f.moving=false; return; }
     if (f.isRemote) {
       this.updateRemote(f, dt);
@@ -616,7 +625,7 @@ export class Game {
       }
       if(!holding && f.heldShift){
         f.wallPending=false; this.net?.send({t:"wall",up:false});
-        if(f.wall){ f.wall=0; f.wallCd=30; }
+        if(f.wall){ f.wall=0; f.wallCd=25; }
       }
     }
     f.heldShift=!!holding;
@@ -630,10 +639,6 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || touch?.taps.has(code);
-    if (this.place === "hub" && pressed("KeyR") && !f.danceLock) {
-      this.net?.send({t:"dance"});
-    }
-    f.danceLock = keys.has("KeyR");
     const hook = mouse.right || touch?.taps.has("hook");
     const firing = mouse.down || touch?.firing;
     let mx = touch?.x || 0;
@@ -651,6 +656,13 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
+    const acting=mx||my||firing||hook||f.grapple||f.dodgeT||f.root||f.wall||f.knifeT||
+      pressed("Space")||pressed("KeyQ")||pressed("KeyE")||pressed("ControlLeft")||pressed("ControlRight");
+    if(acting)f.danceUntil=0;
+    else if(!this.chase && pressed("KeyR") && !f.danceLock && !(f.danceUntil>this.time)){
+      f.danceUntil=this.time+2;
+    }
+    f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
     const speed = PLAYER_SPEED * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
@@ -1633,6 +1645,7 @@ export class Game {
       y: Math.round(p.y),
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
+      dance:p.danceUntil>this.time,
       knife: p.knifeT > 0 ? 1 : 0,
       laser: this.place !== "hub" && p.beaming ? 1 : 0,
     });
@@ -1665,7 +1678,15 @@ export class Game {
     }
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
-    if(msg.t==="launch")return sfx.cue(1);
+    if(msg.t==="launch"){
+      const shooter=this.fighters.find(f=>f.id===msg.id);
+      if(shooter){
+        shooter.danceUntil=0;
+        shooter.launch={start:this.time,angle:msg.a};
+        shooter.recoil=9;
+      }
+      return sfx.cue(1);
+    }
     if (msg.t === "console") return this.consoleReply(msg);
     if (msg.t === "lobby_reset") {
       this.effects=[];
@@ -1684,10 +1705,6 @@ export class Game {
     }
     if(msg.t==="wall_ack" && this.player?.wallPending===msg.up)this.player.wallPending=null;
     if (msg.t === "snap") this.onSnap(msg);
-    else if (msg.t === "dance") {
-      const dancer = this.fighters.find(f => f.id === msg.id);
-      if (dancer) dancer.danceUntil = this.time+2;
-    }
     else if (msg.t === "powerup") this.levelUp(msg.level);
     else if (msg.t === "bounty") {
       const hunter = this.fighters.find(f => f.id === msg.id);
@@ -1713,7 +1730,7 @@ export class Game {
     else if (msg.t === "say") this.onSay(msg);
     else if(msg.t==="blast") {
       this.explode({...msg,cosmetic:true});
-      this.shake=Math.max(0,6-Math.hypot(msg.x-this.player.x,msg.y-this.player.y)/110);
+      this.shake=this.calm?0:Math.max(0,4-Math.hypot(msg.x-this.player.x,msg.y-this.player.y)/110);
     } else if(msg.t==="deflect" || msg.t==="bite"){
       const f=this.fighters.find(p=>p.id===msg.id);
       if(!f)return;
@@ -1795,10 +1812,13 @@ export class Game {
         f.surf = 0;
         f.surfUntil = 0;
       }
+      if(!f.isPlayer)f.danceUntil=p.dancing?this.time+.25:0;
+      if(!p.hp||transition){f.danceUntil=0;f.launch=null;}
       f.special=p.special;
       if(f.isPlayer && next==="hub" && !transition)continue;
       f.specialCd=p.specialCd;f.active=p.active;f.gold=p.gold;f.root=p.root;
-      if(f.root){f.x=f.tx=p.x;f.y=f.ty=p.y;f.grapple=null;f.dodgeT=0}
+      if(transition||!p.hp||!f.root)f.tow=null;
+      if(f.root&&!f.tow){f.x=f.tx=p.x;f.y=f.ty=p.y;f.grapple=null;f.dodgeT=0}
       if(transition || !p.hp)f.wallPending=null;
       if(f.wallPending==null){
         f.wall=p.wall||0;
@@ -1977,7 +1997,11 @@ export class Game {
   onShot(msg) {
     const owner = this.fighters.find((f) => f.id === msg.id);
     if (owner?.isPlayer) return;
-    if (owner) owner.recoil = 5.5;
+    if(owner){
+      if(owner.launch && this.time-owner.launch.start>.2)owner.launch=null;
+      owner.recoil=5.5;
+      owner.danceUntil=0;
+    }
     const color = owner?.look.body || "#ffb03a";
     const angle = msg.a || 0;
     if (msg.w === "grenade" && owner) {
@@ -2256,6 +2280,7 @@ export class Game {
 
   spawnShot(f, angle, spec) {
     const spawn = f.angle;
+    if(f.launch && this.time-f.launch.start>.2)f.launch=null;
     const muzzle=spec.weapon==="board"||spec.weapon==="fire"?46:f.r;
     this.shotSequence=(this.shotSequence||0)+1;
     const bullet = {
@@ -2303,6 +2328,7 @@ export class Game {
   }
 
   launchGrenade(f, angle, cosmetic) {
+    f.launch={start:this.time,angle};
     const spawn = f.angle;
     this.grenades.push({
       x: f.x + Math.cos(spawn) * 40,
@@ -2359,9 +2385,9 @@ export class Game {
   explode(g) {
     sfx.boom();
     this.blasts.push({ x: g.x, y: g.y, life: 0.48, max: 0.48, r: g.r || GRENADE_RADIUS });
-    this.spark(g.x, g.y, "#ffb03a", 28);
-    this.spark(g.x, g.y, "#fff4c2", 16);
-    this.spark(g.x, g.y, "#ff5a2a", 12);
+    this.spark(g.x, g.y, "#ffb03a", 12);
+    this.spark(g.x, g.y, "#fff4c2", 6);
+    this.spark(g.x, g.y, "#ff5a2a", 6);
     if (g.cosmetic) return;
     if (this.online && this.net) {
       this.net.send({ t: "boom", x: Math.round(g.x), y: Math.round(g.y) });
@@ -2841,28 +2867,6 @@ export class Game {
     ctx.restore();
   }
 
-  drawBlast(ctx, blast) {
-    const t = 1 - blast.life / blast.max;
-    const radius = blast.r * (0.35 + 0.65 * t);
-    ctx.save();
-    ctx.globalAlpha = (1 - t) * 0.9;
-    ctx.fillStyle = "#ff7a2a";
-    ctx.beginPath();
-    ctx.arc(blast.x, blast.y, radius * 0.42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#fff4c2";
-    ctx.lineWidth = 8 * (1 - t) + 3;
-    ctx.beginPath();
-    ctx.arc(blast.x, blast.y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = "#ff5a2a";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(blast.x, blast.y, radius * 0.72, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
   continueToHub() {
     if (!this.victory) return;
     this.victory = null;
@@ -2946,7 +2950,7 @@ export class Game {
     }
     ctx.drawImage(this.room, 0, 0);
     if (this.place !== "hub") drawRoomLife(ctx, this.time, false);
-    for(const g of this.bombs) bombArt(ctx,g);
+
     drawBeachLife(ctx, {
       time: this.time,
       place: this.place,
@@ -2977,10 +2981,11 @@ export class Game {
     const actors = this.fighters.filter((f) => f.respawn <= 0)
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
-    for (const blast of this.blasts) this.drawBlast(ctx, blast);
+    for (const blast of this.blasts) shockwave(ctx,blast);
+    for(const g of this.bombs)bombArt(ctx,g);
     for (const f of actors) {
       ctx.save();
-      f.emote = this.place === "hub" && f.danceUntil > this.time;
+      f.emote = !this.frozen && !this.chase && !f.root && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster) seaBeast(ctx,f,this.time,this.chase && this.remaining<=10,this.calm);
       else {

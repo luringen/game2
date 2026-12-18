@@ -1,5 +1,5 @@
 import {winter} from "./winter.js";
-import { deckProps } from "./pirate.js";
+import { deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
@@ -1643,19 +1643,7 @@ export function drawBullet(ctx, b) {
     ctx.restore();
     return;
   }
-  if (b.weapon === "grenade") {
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.fillStyle = "#6d7a52";
-    ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
+  if (b.weapon === "grenade")return bombArt(ctx,b);
   const mag = Math.hypot(b.vx, b.vy) || 1;
   const nx = b.vx / mag;
   const ny = b.vy / mag;
@@ -1878,29 +1866,6 @@ function drawRifle(ctx, x, y, look, flash) {
   ctx.restore();
 }
 
-function drawLauncher(ctx, x, y, look, flash) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = tint("#3d4a38", flash);
-  ctx.beginPath();
-  ctx.roundRect(-2, 3, 8, 8, 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = tint("#6d7a52", flash);
-  ctx.beginPath();
-  ctx.roundRect(2, -5, 20, 10, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = tint(look.gunTrim, flash);
-  ctx.beginPath();
-  ctx.arc(22, 0, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
 function heldKind(f) {
   const kind = f.slots?.[f.slot]?.kind;
   if (kind==="arc"||beachColors[kind]) return kind;
@@ -2115,7 +2080,14 @@ export function drawCharacter(ctx, f, time) {
   } else if (!f.unarmed) {
     limb(ctx, 4, 7, 14, 11, tint(look.cloth, flash), 5);
     blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
-    if ((f.knifeT || 0) > 0) {
+    const age=f.launch?time-f.launch.start:Infinity;
+    if(age>=0&&age<.54&&!(f.knifeT>0)){
+      ctx.save();
+      ctx.rotate(f.launch.angle-f.angle);
+      ctx.translate(14,7);
+      launcherArt(ctx,age,look.gunTrim);
+      ctx.restore();
+    }else if ((f.knifeT || 0) > 0) {
       const swing = 1 - f.knifeT / 0.34;
       drawSlash(ctx, 34, 6, swing);
       if(f.level>=10){
@@ -2144,7 +2116,7 @@ export function drawCharacter(ctx, f, time) {
         drawRifle(ctx, 16 - kick, 11, look, flash);
         if (kick > 3.2) drawMuzzle(ctx, 62 - kick, 11);
       } else if (kind === "grenade") {
-        drawLauncher(ctx, 16 - kick, 11, look, flash);
+        ctx.save();ctx.translate(16-kick,11);launcherArt(ctx,.38,look.gunTrim);ctx.restore();
       } else if (kind === "fire") {
         drawHeldFlame(ctx, 18 - kick * 0.4, 8);
       } else if (kind === "board") {

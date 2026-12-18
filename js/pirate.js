@@ -172,10 +172,96 @@ export function barrier(c,f,t,calm){
  if(f.impact){const r=(.32-f.impact)*(f.heavy?135:78);glow(c,0,f.impactY,r+12,"#8effffdf");c.beginPath();c.arc(0,f.impactY,r,0,tau);c.stroke()}
  c.restore();
 }
-export function bombArt(c,g){
- const on=Math.sin(23*g.life-8*g.life*g.life)>0;
- glow(c,g.x,g.y,28,on?"#ff633abb":"#ffd54355");dot(c,g.x,g.y,11,ink);dot(c,g.x,g.y,8,on?"#ff543b":gold);dot(c,g.x,g.y,5,ink);
+// Local coordinates: the grip is at the origin and the barrel points right.
+export function launcherArt(c,age,trim){
+ c.save();
+ const recoil=age<.24?Math.sin(Math.PI*Math.sqrt(age/.24)):0;
+ const lower=Math.max(0,(age-.38)/.16);
+ c.rotate(-.16*recoil+.45*lower);
+ c.translate(-9*recoil,0);
+ c.scale(1-.55*lower,1-.55*lower);
+ c.globalAlpha*=1-lower;
+ const body=(x,y,w,h,r,fill)=>{
+   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();
+   c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();
+ };
+ body(-6,-4,9,15,2,"#a25031");
+ body(5,-13,15,6,2,"#344559");
+ line(c,8,-11,15,-11,aqua,2);
+ const steel=c.createLinearGradient(0,-8,0,8);
+ for(const [stop,color] of [[0,"#253346"],[.22,"#acc6d7"],[.4,"#52657c"],[.74,"#22354c"],[1,"#122134"]])steel.addColorStop(stop,color);
+ body(-4,-8,43,16,5,steel);
+ for(const x of [19,31])body(x,-9,4,18,1,"#df9239");
+ for(let i=0;i<3;i++)line(c,24+i*2.2,-4,24+i*2.2,0,ink,1.3);
+ body(36-recoil*4,-10,8,20,2,steel);
+ line(c,42-recoil*4,-7,42-recoil*4,7,ink,3);
+ dot(c,8,2,12,ink);dot(c,8,2,10,"#ac6030");dot(c,8,2,8,"#273549");
+ for(let i=0;i<6;i++)dot(c,8+9*Math.cos(i*tau/6),2+9*Math.sin(i*tau/6),1.2,gold);
+ skull(c,8,2,.34);
+ line(c,-3,-5,2,-5,trim||aqua,2);
+ c.translate(44-4*recoil,0);
+ if(age<.12){
+   c.save();c.globalAlpha*=1-age/.12;
+   glow(c,5,0,39,"#ff9b23ee");
+   poly(c,"#ff741b",0,-6,16,-14,12,-5,35,0,12,6,16,14,0,6);
+   poly(c,"#fff8b7",0,-5,23,0,0,5);
+   c.restore();
+ }
+ for(let i=0;i<5;i++){
+   const k=(age-.024*i)/.39;
+   if(k<=0||k>=1)continue;
+   dot(c,5+k*(26+i*4),Math.sin(i*9)*(3+12*k),3+7*k,
+       "rgba(214,227,234,"+(.42*(1-k))+")");
+ }
+ c.restore();
 }
+
+export function bombArt(c,g){
+ const pulse=.5+.5*Math.cos(21*g.life-5*g.life*g.life);
+ const speed=Math.hypot(g.vx,g.vy)||1;
+ const angle=Math.atan2(g.vy,g.vx);
+ c.save();c.translate(g.x,g.y);
+ dot(c,2,5,12,"#07132255");
+ glow(c,0,0,28+7*pulse,g.life<.48?"#ff280dbb":"#ffb32a80");
+ c.rotate(angle);
+ for(let i=1;i<=5;i++){
+   const x=-i*Math.min(8,speed*.016);
+   dot(c,x,Math.sin(i+g.life*23)*2,6-i,"rgba(255,157,48,"+(.55-i*.09)+")");
+ }
+ c.rotate(g.life*10);
+ dot(c,0,0,12,ink);dot(c,0,0,10,"#53657a");dot(c,1,1,9,"#152638");
+ line(c,-7,-6,5,-8,"#aac6dc",1.6);
+ line(c,-9,3,9,3,gold,3);
+ dot(c,0,0,6,ink);dot(c,0,0,3+pulse,g.life<.48?"#ff4328":gold);
+ dot(c,-1,-1,1.8,"#fffada");
+ line(c,6,-6,11,-11,ink,5);line(c,6,-6,11,-11,gold,2);
+ for(let i=0;i<5;i++){
+   const a=tau*i/5+g.life*14;
+   line(c,11,-11,11+(4+3*pulse)*Math.cos(a),-11+(4+3*pulse)*Math.sin(a),"#fff5b4",1.5);
+ }
+ c.restore();
+}
+
+export function shockwave(c,blast){
+ const t=1-blast.life/blast.max,r=blast.r,k=1-(1-t)**3;
+ c.save();c.translate(blast.x,blast.y);
+ c.globalAlpha=(1-t)**1.4;
+ glow(c,0,0,r*(.42+.5*k),"#ff7219b0");
+ if(t<.32)glow(c,0,0,r*.38,"#fff9c6ef");
+ c.lineCap="round";
+ for(let i=0;i<16;i++){
+   c.rotate(tau/16);
+   const length=r*(.55+.33*Math.sin(13*i)**2);
+   const d=length*k;
+   line(c,d*(.46+.5*t),0,d,0,i%2?gold:"#ff6936",2+3*(1-t));
+   dot(c,d,0,2.4,"#fffbdd");
+   if(i%2)dot(c,d*.7,6,6+17*t,"#3928384d");
+   c.beginPath();c.arc(0,0,r*(.14+.86*k),.02,.34);
+   c.lineWidth=1.5+5*(1-t);c.strokeStyle=i%2?"#ffb245":"#fff6b8";c.stroke();
+ }
+ c.restore();
+}
+
 function fallbackBeast(c,f,t){
  c.save();c.translate(f.x,f.y);c.rotate(f.angle);c.scale(f.r/40,f.r/40);
  const bite=Math.sin((f.bite||0)/.36*Math.PI);
