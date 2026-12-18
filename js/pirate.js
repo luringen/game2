@@ -175,9 +175,12 @@ export function barrier(c,f,t,calm){
 // Local coordinates: the grip is at the origin and the barrel points right.
 export function launcherArt(c,age,trim){
  c.save();
- const recoil=age<.24?Math.sin(Math.PI*Math.sqrt(age/.24)):0;
- const lower=Math.max(0,(age-.38)/.16);
- c.rotate(-.16*recoil+.45*lower);
+ const kick=Math.min(1,age/.045);
+ const recover=Math.max(0,Math.min(1,(age-.045)/.145));
+ const recoil=(1-(1-kick)**3)*(1-recover*recover*(3-2*recover));
+ const fade=Math.max(0,Math.min(1,(age-.23)/.12));
+ const lower=fade*fade*(3-2*fade);
+ c.rotate(-.13*recoil+.3*lower);
  c.translate(-9*recoil,0);
  c.scale(1-.55*lower,1-.55*lower);
  c.globalAlpha*=1-lower;
@@ -200,15 +203,15 @@ export function launcherArt(c,age,trim){
  skull(c,8,2,.34);
  line(c,-3,-5,2,-5,trim||aqua,2);
  c.translate(44-4*recoil,0);
- if(age<.12){
-   c.save();c.globalAlpha*=1-age/.12;
+ if(age<.095){
+   c.save();c.globalAlpha*=1-age/.095;
    glow(c,5,0,39,"#ff9b23ee");
    poly(c,"#ff741b",0,-6,16,-14,12,-5,35,0,12,6,16,14,0,6);
    poly(c,"#fff8b7",0,-5,23,0,0,5);
    c.restore();
  }
  for(let i=0;i<5;i++){
-   const k=(age-.024*i)/.39;
+   const k=(age-.013*i)/.28;
    if(k<=0||k>=1)continue;
    dot(c,5+k*(26+i*4),Math.sin(i*9)*(3+12*k),3+7*k,
        "rgba(214,227,234,"+(.42*(1-k))+")");

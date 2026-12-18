@@ -1,7 +1,7 @@
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter} from "./draw.js";
-import {rewards,CHASE_HOOK_CD} from "./power.js";
+import {rewards,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
@@ -72,8 +72,8 @@ export function abilities(h){
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
   if(!h.lounge&&!h.chase){
     add("bomb","CTRL","ControlLeft",f.bombCd,25);
-    add("wall","SHIFT","shield",f.wallCd,25,f.wall>0);
-    if(f.wall)Object.assign(list.at(-1),{fill:f.wall/5,timer:f.wall.toFixed(1)});
+    add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
+    if(f.wall)Object.assign(list.at(-1),{fill:f.wall/WALL_TIME,timer:f.wall.toFixed(1)});
   }
   return list;
 }

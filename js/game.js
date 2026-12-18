@@ -2,7 +2,7 @@ import {drawEnergy,drawAnchors,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
-import { rewards, unlocks, drawOrbits, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
+import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, ANCHORS, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
@@ -35,6 +35,7 @@ const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
 const DODGE_CD = 2;
 const KNIFE_REACH = 88;
+const THROW_SPEED=710, BOMB_FUSE=1.5;
 const GRAPPLE_CD = 7.5;
 const GRAPPLE_RANGE = 780;
 const GRAPPLE_SPEED = 1120;
@@ -446,11 +447,12 @@ export class Game {
       sfx.pulse(150,.3,.04);
     }
     for(const g of this.bombs){
-      // Interpolate at most one server tick between position updates.
-      const step=Math.min(dt,Math.max(0,.05-(g.predicted||0)));
-      g.predicted=(g.predicted||0)+step;
-      g.x+=(g.vx||0)*step;g.y+=(g.vy||0)*step;
-      g.life-=dt;
+      const step=Math.min(dt,Math.max(0,g.life));
+      if(step>0)this.advanceBomb(g,step);
+      g.life-=step;
+      const decay=Math.exp(-dt*21);
+      g.offsetX=(g.offsetX||0)*decay;
+      g.offsetY=(g.offsetY||0)*decay;
       if(g.life>0 && this.time>(this.beep||0)){
         this.beep=this.time+.06+g.life*.2;
         sfx.pulse(1200-g.life*300,.06,.06);
@@ -621,12 +623,12 @@ export class Game {
     if (this.phaseName==="play" && this.place==="arena") {
       if(holding && !f.heldShift && !f.wallCd && !this.chatOpen && !this.consoleOpen) {
         f.wallPending=true; this.net?.send({t:"wall",up:true,a:f.angle});
-        f.wall=5; f.grapple=null; f.dodgeT=f.knifeT=0;
+        f.wall=WALL_TIME; f.grapple=null; f.dodgeT=f.knifeT=0;
         sfx.pulse(810,.25,.13);
       }
       if(!holding && f.heldShift){
         f.wallPending=false; this.net?.send({t:"wall",up:false});
-        if(f.wall){ f.wall=0; f.wallCd=25; }
+        if(f.wall){ f.wall=0; f.wallCd=WALL_CD; }
       }
     }
     f.heldShift=!!holding;
@@ -692,8 +694,14 @@ export class Game {
     if (!this.chase && pressed("KeyE") && !f.useLock) this.tryUse(f);
     f.useLock = keys.has("KeyE");
     const bomb=pressed("ControlLeft")||pressed("ControlRight");
-    if(bomb && !f.bombHeld && !f.bombCd && this.phaseName==="play" && this.place==="arena"){
+    if(bomb && !f.bombHeld && !f.bombCd && this.phaseName==="play" && this.place==="arena"
+       && !this.bombs.some(g=>g.owner===f.id)){
       f.danceUntil=0;
+      this.startLaunch(f,f.angle);
+      const g={owner:f.id,x:f.x,y:f.y,vx:THROW_SPEED*Math.cos(f.angle),
+        vy:THROW_SPEED*Math.sin(f.angle),life:BOMB_FUSE,pendingUntil:this.time+.8};
+      this.advanceBomb(g,64/THROW_SPEED);
+      this.bombs.push(g);
       this.net?.send({t:"bomb",a:f.angle});
       f.bombCd=25;
     }
@@ -1684,13 +1692,8 @@ export class Game {
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
     if(msg.t==="launch"){
-      const shooter=this.fighters.find(f=>f.id===msg.id);
-      if(shooter){
-        shooter.danceUntil=0;
-        shooter.launch={start:this.time,angle:msg.a};
-        shooter.recoil=9;
-      }
-      return sfx.cue(1);
+      if(msg.id!==this.netId)this.startLaunch(this.fighters.find(f=>f.id===msg.id),msg.a);
+      return;
     }
     if (msg.t === "console") return this.consoleReply(msg);
     if (msg.t === "lobby_reset") {
@@ -1734,6 +1737,7 @@ export class Game {
     else if (msg.t === "nova") this.onNova(msg);
     else if (msg.t === "say") this.onSay(msg);
     else if(msg.t==="blast") {
+      this.bombs=this.bombs.filter(g=>g.owner!==msg.owner);
       this.explode({...msg,cosmetic:true});
       this.shake=this.calm?0:Math.max(0,4-Math.hypot(msg.x-this.player.x,msg.y-this.player.y)/110);
     } else if(msg.t==="deflect" || msg.t==="bite"){
@@ -2330,14 +2334,58 @@ export class Game {
     }
   }
 
+  startLaunch(f,angle){
+    if(f){
+      f.danceUntil=0;
+      f.launch={start:this.time,angle};
+      f.knifeT=0;
+      f.recoil=9;
+    }
+    sfx.cue(1);
+  }
+
+  advanceBomb(g,dt){
+    const steps=Math.max(1,Math.ceil(dt*THROW_SPEED/6));
+    for(let i=0;i<steps;i++){
+      for(const axis of ["x","y"]){
+        const velocity=axis==="x"?"vx":"vy",old=g[axis];
+        g[axis]+=g[velocity]*dt/steps;
+        if(g.x<INNER_X+8||g.x>INNER_R-8||g.y<WALL+8||g.y>WORLD_H-WALL-8||
+           inLagoon(g.x,g.y,8)||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+          g[axis]=old;
+          g[velocity]*=-.86;
+        }
+      }
+    }
+  }
+
+  syncBombs(incoming,changed){
+    // Cooldown exceeds the fuse, so each player has at most one live grenade.
+    const previous=changed?[]:this.bombs;
+    const next=incoming.map(state=>{
+      const old=previous.find(g=>g.owner===state.owner);
+      if(old && old.serverLife===state.life)return old;
+      const g={...state,serverLife:state.life};
+      if(old){
+        const dx=old.x+(old.offsetX||0)-g.x,dy=old.y+(old.offsetY||0)-g.y;
+        if(Math.hypot(dx,dy)<180){g.offsetX=dx;g.offsetY=dy;}
+      }
+      return g;
+    });
+    for(const g of previous){
+      if(g.pendingUntil>this.time&&!next.some(b=>b.owner===g.owner))next.push(g);
+    }
+    this.bombs=next;
+  }
+
   launchGrenade(f, angle, cosmetic) {
     f.launch={start:this.time,angle};
     const spawn = f.angle;
     this.grenades.push({
       x: f.x + Math.cos(spawn) * 40,
       y: f.y + Math.sin(spawn) * 40,
-      vx: Math.cos(angle) * 430,
-      vy: Math.sin(angle) * 430,
+      vx: Math.cos(angle) * THROW_SPEED,
+      vy: Math.sin(angle) * THROW_SPEED,
       owner: f.id,
       life: 0.72,
       color: f.look.body,
@@ -2761,7 +2809,7 @@ export class Game {
     this.monsterSpeed=msg.speed;
     this.eaten=msg.eaten;
     this.goal=msg.goal;
-    this.bombs=msg.bombs||[];
+    this.syncBombs(msg.bombs||[],changed);
     if(changed){
       sfx.phaseSound(msg.phase);
       this.spoken=0;
@@ -2988,7 +3036,12 @@ export class Game {
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     for (const blast of this.blasts) shockwave(ctx,blast);
-    for(const g of this.bombs)bombArt(ctx,g);
+    for(const g of this.bombs){
+      ctx.save();
+      ctx.translate(g.offsetX||0,g.offsetY||0);
+      bombArt(ctx,g);
+      ctx.restore();
+    }
     for (const f of actors) {
       ctx.save();
       f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;

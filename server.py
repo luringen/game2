@@ -82,8 +82,8 @@ READY, FREEZE, INTRO, CHASE = 5, 10, 4.286, 55
 BITE_RANGE, BITE_GAP, GOAL = 88, .5, 10
 CHASE_RESPAWN, CHASE_IMMUNITY = 1, 1
 MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
-FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 510, 25, 100
-WALL_TIME, WALL_CD = 5, 25
+FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
+WALL_TIME, WALL_CD = 4, 6
 REVEAL, OUTRO = 1.65, 2.25
 FINALS = ("freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
@@ -579,7 +579,7 @@ def match_blob(room):
         "selected": room.get("monster","") if phase=="reveal" else "",
         "monster": room.get("monster","") if phase in ("versus","chase","triumph","outro") else "",
         "eaten": room.get("eaten",0), "goal":GOAL, "scale":MONSTER_SIZE, "speed":MONSTER_SPEED,
-        "bombs": [dict(x=g["x"],y=g["y"],vx=g["vx"],vy=g["vy"],life=left(g,"end")) for g in room.get("bombs",[])],
+        "bombs": [dict(owner=g["owner"],x=g["x"],y=g["y"],vx=g["vx"],vy=g["vy"],life=g["end"]-g["updated"]) for g in room.get("bombs",[])],
         "bounty": bounty_target(room),
         "phase": phase,
         "ult": ult_id,
@@ -1857,6 +1857,20 @@ def blocks_shot(room,p,angle,amt,x=None,y=None):
     return True
 
 
+def advance_bomb(g,dt):
+    # Sweep the barrel as well as the flight so a close wall still deflects it.
+    steps=max(1,math.ceil(dt*THROW_SPEED/6))
+    for _ in range(steps):
+        for axis,lo,hi in (("x",INNER_X,INNER_R),("y",WALL,WORLD_H-WALL)):
+            v="v"+axis
+            old=g[axis]
+            g[axis]+=g[v]*dt/steps
+            if (not lo+8 <= g[axis] <= hi-8 or point_blocked(g["x"],g["y"],8)
+                    or in_palm(g["x"],g["y"],8) or in_lagoon(g["x"],g["y"],8)):
+                g[axis]=old
+                g[v]*=-.86
+
+
 def tick_combat(room,dt,now):
     for p in room["players"].values():
         if p.get("pull"):
@@ -1871,18 +1885,13 @@ def tick_combat(room,dt,now):
         if 0 < p["wall_end"] <= now:
             lower_wall(p,now)
     for g in room["bombs"][:]:
-        for _ in range(max(1,math.ceil(dt*THROW_SPEED/6))):
-            for axis,lo,hi in (("x",INNER_X,INNER_R),("y",WALL,WORLD_H-WALL)):
-                v="v"+axis
-                old=g[axis]
-                g[axis]+=g[v]*dt/max(1,math.ceil(dt*THROW_SPEED/6))
-                if not lo+8 <= g[axis] <= hi-8 or point_blocked(g["x"],g["y"],8) or in_palm(g["x"],g["y"],8) or in_lagoon(g["x"],g["y"],8):
-                    g[axis]=old
-                    g[v]*=-.86
+        until=min(now,g["end"])
+        advance_bomb(g,until-g["updated"])
+        g["updated"]=until
         if now < g["end"]:
             continue
         room["bombs"].remove(g)
-        broadcast(room,dict(t="blast",x=g["x"],y=g["y"],r=GRENADE_RADIUS))
+        broadcast(room,dict(t="blast",owner=g["owner"],x=g["x"],y=g["y"],r=GRENADE_RADIUS))
         owner=room["players"].get(g["owner"])
         for p in room["players"].values():
             d=math.dist(position(g),position(p))
@@ -2266,8 +2275,10 @@ async def handle_message(session, writer, host, raw):
             player["bomb_ready"]=now+BOMB_CD
             a=num(msg.get("a"),player["a"])
             broadcast(room,dict(t="launch",id=player["id"],a=a))
-            room["bombs"].append(dict(owner=player["id"],x=player["x"],y=player["y"],
-                                      vx=THROW_SPEED*math.cos(a),vy=THROW_SPEED*math.sin(a),end=now+FUSE))
+            g=dict(owner=player["id"],x=player["x"],y=player["y"],updated=now,
+                   vx=THROW_SPEED*math.cos(a),vy=THROW_SPEED*math.sin(a),end=now+FUSE)
+            advance_bomb(g,64/THROW_SPEED)
+            room["bombs"].append(g)
             broadcast(room,snap_of(room))
             return
     if kind == "state":

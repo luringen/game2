@@ -2081,7 +2081,7 @@ export function drawCharacter(ctx, f, time) {
     limb(ctx, 4, 7, 14, 11, tint(look.cloth, flash), 5);
     blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
     const age=f.launch?time-f.launch.start:Infinity;
-    if(age>=0&&age<.54&&!(f.knifeT>0)){
+    if(age>=0&&age<.35&&!(f.knifeT>0)){
       ctx.save();
       ctx.rotate(f.launch.angle-f.angle);
       ctx.translate(14,7);
@@ -2116,7 +2116,7 @@ export function drawCharacter(ctx, f, time) {
         drawRifle(ctx, 16 - kick, 11, look, flash);
         if (kick > 3.2) drawMuzzle(ctx, 62 - kick, 11);
       } else if (kind === "grenade") {
-        ctx.save();ctx.translate(16-kick,11);launcherArt(ctx,.38,look.gunTrim);ctx.restore();
+        ctx.save();ctx.translate(16-kick,11);launcherArt(ctx,.22,look.gunTrim);ctx.restore();
       } else if (kind === "fire") {
         drawHeldFlame(ctx, 18 - kick * 0.4, 8);
       } else if (kind === "board") {
