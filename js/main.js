@@ -482,7 +482,8 @@ game.rating=msg=>{
 };
 let refresh=0;
 
-sfx.unlock();
+// On touch devices create the audio context inside a real user gesture.
+if (!input.touch) sfx.unlock();
 title.classList.add("hidden");
 lobby.classList.remove("hidden");
 game.calm = calmInput.checked;

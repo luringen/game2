@@ -166,7 +166,9 @@ export class Sfx {
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
       this.noise = buffer;
     }
-    if (this.ctx.state === "suspended") this.ctx.resume();
+    if (["suspended","interrupted"].includes(this.ctx.state)) {
+      this.ctx.resume().catch(() => {}); // Retry on the next gesture.
+    }
     if (this.voicesReady) return;
     this.voicesReady = true;
     for (const audio of Object.values(this.voices)) {

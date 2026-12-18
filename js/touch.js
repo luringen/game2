@@ -217,6 +217,31 @@ export function installTouch(input, game, openChat) {
     panel.hidden = !on || game.phase !== "play";
   }
   enable(matchMedia("(pointer: coarse)").matches);
+  // Capture releases even when a game control consumes the pointer event.
+  let primed = false;
+  function activateAudio() {
+    if (!primed) {
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = "playback";
+      } catch { /* Optional on mobile browsers. */ }
+    }
+    if (!primed || sfx.ctx?.state !== "running") sfx.unlock();
+    const ctx = sfx.ctx;
+    if (!ctx || primed) return;
+    // Prime the Web Audio output in the gesture, before any MP3 has decoded.
+    const source = ctx.createBufferSource();
+    source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    source.connect(ctx.destination);
+    source.start();
+    primed = true;
+  }
+  window.addEventListener("touchend",activateAudio,{capture:true,passive:true});
+  window.addEventListener("pointerup",e=>{
+    if(e.pointerType==="touch")activateAudio();
+  },true);
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden && primed && sfx.ctx?.state!=="running")sfx.unlock();
+  });
   window.addEventListener("pointerdown",e => {
     if (e.pointerType === "touch") enable(true);
     if (e.pointerType === "mouse" && !panel.contains(e.target)) enable(false);

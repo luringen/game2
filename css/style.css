@@ -9,6 +9,7 @@
 * { box-sizing: border-box; }
 
 html, body {
+  touch-action: manipulation;
   margin: 0;
   height: 100%;
   background: var(--desk);
@@ -18,6 +19,7 @@ html, body {
 }
 
 body { user-select: none; }
+body.touch-mode :is(button, a, input, [role="button"]) { touch-action: manipulation; }
 
 canvas {
   display: block;
