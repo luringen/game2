@@ -438,7 +438,9 @@ export class Game {
     this.shake=Math.max(0,(this.shake||0)-dt*28);
     this.remaining=Math.max(0,((this.phaseEnd||0)-performance.now())/1000);
 
-    if(this.phaseName==="play" && this.place==="arena" && this.mode==="dm")sfx.finalSeconds(this.remaining);
+    if(this.chase || (this.phaseName==="play" && this.place==="arena" && this.mode==="dm")){
+      sfx.finalSeconds(this.remaining);
+    }
     if(this.phaseName==="play"&&this.phaseEnd&&this.place==="arena"&&this.remaining<=60&&!this.minutePlayed){this.minutePlayed=true;sfx.cue(2)}
 
     if(this.phaseName==="hub"&&this.player)training(this,dt);

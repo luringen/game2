@@ -45,7 +45,7 @@ export class Sfx {
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
     node.level=c.createGain();
-    node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .52 : .4;
+    node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .85 : .4;
     node.connect(node.level);
     if(i===2 || i===8 || i===13){
       // Limit peaks on boosted announcements and pickups.
