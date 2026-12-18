@@ -78,8 +78,6 @@ export function installTouch(input, game, openChat) {
       pad.y = live ? y/distance : 0;
     } else {
       if (live) pad.angle = Math.atan2(y,x);
-      pad.firing = live;
-      label(stick.firstElementChild,pad.firing ? "SKJUT" : "SIKTA");
     }
   }
 
@@ -100,6 +98,9 @@ export function installTouch(input, game, openChat) {
       owners.set(e.pointerId,stick);
       steer(e);
       if(stick.classList.contains("aim")){
+        // The dead zone only affects direction. A stationary thumb still fires.
+        pad.angle ??= game.player?.angle ?? 0;
+        pad.firing=true;
         if(e.timeStamp-lastAim<290){
           taps.add("Space");lastAim=-Infinity;
         }else lastAim=e.timeStamp;

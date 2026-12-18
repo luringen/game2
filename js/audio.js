@@ -76,9 +76,13 @@ export class Sfx {
     this.lastFive=this.cue(11,Math.max(0,-delta),this.ctx.currentTime+Math.max(0,delta));
   }
 
-  phaseSound(phase){
+  resetFinalSeconds(){
     this.lastFive?.stop();
     this.lastFive=null;
+  }
+
+  phaseSound(phase){
+    this.resetFinalSeconds();
     const when=(this.ctx?.currentTime||0)+.015;
     this.inBoss=phase==="chase";
     if(!this.inBoss){

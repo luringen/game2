@@ -2117,6 +2117,17 @@ CONSOLE_COMMANDS = {"lobby": restart_lobby}
 
 def console_message(room, player, msg):
     name = msg.get("command")
+    if name=="10":
+        now=time.monotonic()
+        if room["place"]!="arena" or room["mode"]!="dm" or room["phase"]!="play" or room["deadline"]<=now:
+            enqueue(player,dict(t="console",text="Kräver en pågående Deathmatch."))
+            return
+        room["deadline"]=now+10
+        snap=snap_of(room)
+        snap["match"]["timerReset"]=True
+        broadcast(room,snap)
+        enqueue(player,dict(t="console",text="10 sekunder kvar av Deathmatch."))
+        return
     if name in ("restart","monster"):
         now=time.monotonic()
         if name=="restart" or room["place"]!="arena" or room["mode"]!="dm":
@@ -2203,7 +2214,7 @@ async def handle_message(session, writer, host, raw):
             player["resetting"] = False
         return
     if kind == "console_command":
-        if room["phase"] in FINALS and msg.get("command") not in ("lobby","restart","monster"):
+        if room["phase"] in FINALS and msg.get("command") not in ("lobby","restart","monster","10"):
             return
         console_message(room, player, msg)
         return

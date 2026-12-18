@@ -142,6 +142,7 @@ export function practiceSpecial(g,ray=false){
  const f=g.player,key=ray?"ray":f.special;
  if(!ray&&(f.specialCd||f.gold))return;
  const {x,y,angle:a}=f,m={key,x,y,a,id:f.id};
+ if(ray||key==="hand"||key==="blast")f.danceUntil=0;
  if(!ray)f.specialCd=Math.min(5,cooldown[key]);
  if(key==="heal")f.hp=Math.min(100,f.hp+40);
  if(key==="boots"||key==="pierce")f.active=key==="boots"?2:6;

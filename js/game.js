@@ -659,12 +659,9 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    const deathmatch=this.phaseName==="play" && this.place==="arena" && this.mode==="dm";
-    const busy=mx||my||firing||hook||f.grapple||f.dodgeT||f.root||f.wall||f.knifeT||
-      pressed("Space")||pressed("KeyQ")||pressed("KeyE")||pressed("ControlLeft")||pressed("ControlRight");
-    if(!deathmatch && busy)f.danceUntil=0;
-    else if(!this.chase && pressed("KeyR") && !f.danceLock && !f.root && !f.knifeT){
-      f.danceUntil=deathmatch?Infinity:this.time+2;
+    const canDance=this.phaseName==="hub" || (this.phaseName==="play" && this.mode==="dm");
+    if(canDance && pressed("KeyR") && !f.danceLock && !f.root && !f.knifeT){
+      f.danceUntil=Infinity;
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
@@ -2801,6 +2798,10 @@ export class Game {
     this.invite=msg.invite;
     this.accepted=msg.ready?.includes(this.netId);
     this.readyCount=msg.ready?.length||0;
+    if(msg.timerReset){
+      this.minutePlayed=true;
+      sfx.resetFinalSeconds();
+    }
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
     this.selectedMonster=msg.selected;
