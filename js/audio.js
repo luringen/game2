@@ -94,7 +94,7 @@ export class Sfx {
     this.previousPhase=phase;
     this.sequence=null;
     this.pauseBackground(phase!=="hub");
-    const i={play:15,freeze:10,chase:6,triumph:7}[phase];
+    const i={ready:11,play:15,freeze:10,chase:6,triumph:7}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
   }
 
