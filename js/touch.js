@@ -1,3 +1,5 @@
+import {abilities,icons} from "./hud.js";
+const svg=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`;
 import { sfx } from "./audio.js";
 
 // One pointer owns each stick. Button taps are latched until the next game tick.
@@ -6,28 +8,18 @@ export function installTouch(input, game, openChat) {
   panel.id = "touch";
   panel.hidden = true;
   panel.innerHTML = `
-    <div class="vitals"></div>
+
     <div class="toolbar">
       <button data-ui="board">Tavla</button><button data-ui="chat">Chatt</button>
-      <button data-ui="music">Musik</button>
+      <button data-ui="music" aria-label="Musik">${svg("music")}</button>
     </div>
     <div class="sound" hidden><button data-ui="mute"></button>
       <input aria-label="Musikvolym" type="range" min="0" max="1" step=".05">
     </div>
     <div class="stick move"><span>GÅ</span></div>
     <div class="stick aim"><span>SIKTA</span></div>
-    <button class="action dash" data-action="Space" aria-describedby="dash-help">
-      <svg width="23" height="13" viewBox="0 0 24 14" aria-hidden="true">
-        <path d="M2 7h9M8 2l5 5-5 5M16 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      Dash
-      <span class="charges"></span>
-    </button>
-    <div id="dash-help" hidden>Styr med vänster spak och tryck på Dash för att snabbt undvika skott.</div>
-    <button class="action block" data-action="KeyF">Parad</button>
-    <button class="action smoke" data-action="KeyG">Rök</button>
-    <button class="action blade" data-action="KeyQ">Kniv</button>
-    <button class="action hook" data-action="hook">Krok</button>
+    ${["dash","blade","hook","wall","bomb","block","dance"].map(id=>
+      `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<b></b><small></small>${id==="dash"?"<i></i><i></i>":""}</button>`).join("")}
     <button class="use" data-action="KeyE" hidden></button>
     <div class="loadout"></div>`;
   document.body.append(panel);
@@ -36,14 +28,10 @@ export function installTouch(input, game, openChat) {
   const slider = find("input");
   const slots = find(".loadout");
   const use = find(".use");
-  const vitals = find(".vitals");
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
-  const dance = find(".smoke");
-  const dash = find(".dash");
-  const charges = find(".charges");
-  const dashHelp = find("#dash-help");
-  const buttons = [...panel.querySelectorAll(".action:not(.dash)")];
+  const buttons = [...panel.querySelectorAll(".action")];
+  let shieldId;
   const owners = new Map();
   const taps = new Set();
   const label = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -52,6 +40,7 @@ export function installTouch(input, game, openChat) {
   let board = false;
 
   function release(id) {
+    if(id===shieldId){ pad.shield=false; shieldId=undefined; }
     const stick = owners.get(id);
     if (!stick) return;
     owners.delete(id);
@@ -66,6 +55,7 @@ export function installTouch(input, game, openChat) {
   function reset() {
     for (const id of owners.keys()) release(id);
     taps.clear();
+    pad.shield=false;shieldId=undefined;
     board = false;
     sound.hidden = true;
     pad.angle = null;
@@ -96,7 +86,11 @@ export function installTouch(input, game, openChat) {
     const action = e.target.closest("[data-action]");
     if (action) {
       e.preventDefault();
-      taps.add(action.dataset.action);
+      if(action.dataset.action==="shield"){
+        action.setPointerCapture(e.pointerId);
+        shieldId=e.pointerId;
+        pad.shield=true;
+      }else taps.add(action.dataset.action);
     } else if (stick) {
       e.preventDefault();
       if ([...owners.values()].includes(stick)) return;
@@ -148,34 +142,41 @@ export function installTouch(input, game, openChat) {
 
   function render(hud) {
     updateChat(hud);
-    if (panel.hidden !== hud.chatOpen) panel.hidden = hud.chatOpen;
-    const f = hud.player;
-    label(vitals,(hud.lounge ? "" : "LV "+f.level+"  ")+`♥ ${Math.ceil(f.hp)}   ◆ ${f.shield || 0}   ·   ${f.frags} frag`);
+    panel.hidden=!!(hud.chatOpen||hud.frozen);
+    if(panel.hidden){ reset(); return; }
+    const f=hud.player;
     label(mute,sfx.musicMuted ? "Slå på" : "Tysta");
+    score.hidden=hud.chase;
     label(score,board ? "Stäng" : "Tavla");
-    if (use.hidden !== !hud.prompt) use.hidden = !hud.prompt;
-    if (!use.hidden) label(use,hud.prompt.replace("Tryck E för att ","").toUpperCase());
-    const hub = game.place === "hub";
-    const count = f.dodgeCharges ?? 2;
-    dashHelp.hidden = !hub || game.playTime > 12 || !!hud.prompt || count < 2;
-    dash.classList.toggle("cooling",count === 0);
-    label(charges,count ? "●".repeat(count)+"○".repeat(2-count) : Math.ceil(f.dodgeCd || 0)+" s");
-    dance.dataset.action = hub ? "KeyR" : "KeyG";
-    const timers = [f.guardCd, hub ? 0 : f.smokeCd, 0, f.grappleCd];
-    const names = ["Parad",hub ? "Dansa" : "Rök","Kniv","Krok"];
-    buttons.forEach((button,i) => {
-      const hide = hub && (i===0 || (i===1 && !!hud.prompt));
-      if (button.hidden !== hide) button.hidden = hide;
-      const cooling = timers[i] > 0;
-      button.classList.toggle("cooling",cooling);
-      label(button,cooling ? names[i]+"\n"+Math.ceil(timers[i])+" s" : names[i]);
-    });
+    use.hidden=!hud.prompt||hud.chase;
+    if(!use.hidden)label(use,hud.prompt.replace("Tryck E för att ","").toUpperCase());
+    const list=hud.chase&&f.monster?[]:abilities(hud);
+    const aim=find(".aim span");
+    label(aim,f.monster?"BIT":pad.firing&&!hud.chase&&!f.wall?"SKJUT":"SIKTA");
+    for(const b of buttons){
+      const a=list.find(v=>v.id===b.dataset.id);
+      if(b.hidden!==!a)b.hidden=!a;
+      if(!a)continue;
+      if(b.dataset.action!==a.action)b.dataset.action=a.action;
+      b.classList.toggle("cooling",!!a.cd);
+      b.classList.toggle("live",!!a.on);
+      b.classList.toggle("flash",a.flash);
+      b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
+      label(b.querySelector("b"),a.timer);
+      label(b.querySelector("small"),({dash:"Dash",blade:"Knife",hook:"Hook",dance:"Dansa",wall:"Sköld",bomb:"Granat",block:"Parad"})[a.id]);
+      if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
+    }
+    slots.hidden=hud.chase||!hud.slots.length;
+    if(slots.hidden)return;
+    slots.classList.toggle("pickup",f.unlocked>0);
     const next = hud.slots.map(s => s.key+s.name).join("|");
     if (next !== signature) {
       signature = next;
       slots.replaceChildren(...hud.slots.map(s => {
         const button = document.createElement("button");
         button.dataset.slot = /^\d$/.test(s.label) ? "Digit"+s.label : "Key"+s.label;
+        button.innerHTML=svg(s.kind)+"<small></small>";
+        button.title=s.name;
         return button;
       }));
       activeSlot = -1;
@@ -184,7 +185,8 @@ export function installTouch(input, game, openChat) {
       const button = slots.children[i];
       const selected = s.key-1 === hud.slot;
       button.classList.toggle("selected",selected);
-      label(button,s.name+(s.detail && s.detail!=="∞" ? " "+s.detail : ""));
+      label(button.lastElementChild,selected?"LV "+f.level+" · "+(s.detail||"∞")+(f.level>=10?" ✦":""):"");
+      button.style.setProperty("--load",100*(selected?1-f.cooldown/(f.reloadTime||1):0)+"%");
       if (selected && activeSlot !== hud.slot) {
         slots.scrollLeft = button.offsetLeft - (slots.clientWidth-button.offsetWidth)/2;
         activeSlot = hud.slot;

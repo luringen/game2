@@ -15,7 +15,6 @@ export class Sfx {
       power: this.makeClip("sfx/power-up.wav"),
       humiliation: this.makeClip("sfx/humiliation.mp3"),
       monster: this.makeClip("sfx/monster-kill.mp3"),
-      scout: this.makeClip("sfx/scout.mp3"),
       equip: this.makeClip("sfx/equip.mp3"),
       knife: this.makeClip("sfx/knife.mp3"),
     };
@@ -46,8 +45,15 @@ export class Sfx {
     this.victory.volume = this.musicVolume;
   }
 
+  setFinale(active) {
+    if (this.finale===active) return;
+    this.finale=active;
+    if(active)this.music.pause();
+    else this.startMusic();
+  }
+
   startMusic() {
-    if (this.musicMuted || !this.music) return;
+    if (this.finale || this.musicMuted || !this.music) return;
     const track = this.celebrating && !this.victory.ended ? this.victory : this.music;
     const pending = track.play();
     if (pending && pending.catch) pending.catch(() => {});
@@ -146,10 +152,6 @@ export class Sfx {
 
   monsterKill(delayMs = 0) {
     this.playClip(this.voices.monster, delayMs, 0.32);
-  }
-
-  scout() {
-    this.playClip(this.voices.scout, 0, 0.1);
   }
 
   equip() {
@@ -479,6 +481,33 @@ export class Sfx {
       this.laser.osc.stop(t + 0.06);
     } catch { /* already stopped */ }
     this.laser = null;
+  }
+
+  announce(text) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const voice = new SpeechSynthesisUtterance(text);
+    voice.lang="en-US";
+    voice.pitch=.62;
+    voice.rate=text.length>3 ? .9 : 1.18;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(voice);
+  }
+
+  pulse(hz,length,volume,music=false) {
+    if(!this.ctx || (music && this.musicMuted))return;
+    const c=this.ctx, t=c.currentTime, o=c.createOscillator();
+    o.type=music?"triangle":"sine";
+    o.frequency.setValueAtTime(hz,t);
+    o.frequency.exponentialRampToValueAtTime(hz*.45,t+length);
+    const gain=envGain(c,t,length,volume*(music?this.musicVolume:1));
+    o.connect(gain); gain.connect(this.master);
+    o.start(t); o.stop(t+length);
+  }
+
+  laserShot(heavy) {
+    this.pulse(heavy?760:1780,heavy?.4:.1,.15);
+    this.pulse(heavy?150:540,heavy?.55:.14,heavy?.36:.08);
+    if(heavy)this.chime([196,392,784]);
   }
 
   chime(notes) {

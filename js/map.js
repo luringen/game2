@@ -21,7 +21,7 @@ function cover(x,y,w,h,kind) {
 
 export const LAGOONS = [740,1700].map(x => ({x,y:672,rx:88,ry:52}));
 export const PALMS = [{x:660,y:611,r:13},{x:1780,y:733,r:13}];
-export const LAMPS = [...corners(545,168), ...corners(906,512), {x:1220,y:260}, {x:1220,y:1084}];
+export const LAMPS = [...corners(545,168), ...corners(906,512), {x:1220,y:1084}];
 
 export const CRATES = [
   ...cover(1000,514,114,28,"timber"),
@@ -69,7 +69,7 @@ export const HUB_SPAWNS = [
   { x: 860, y: 840 },
 ];
 export const HUB_MAPS = [
-  { id:"riviera", label:"Riviera", x:686, y:292, w:188, h:64, light:"#ff98da", dark:"#87236f" },
+  { id:"riviera", label:"START GAME", x:686, y:292, w:188, h:64, light:"#58ffec", dark:"#006857" },
 ];
 export function nearbyMap(player) {
   return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
@@ -158,7 +158,7 @@ export function crateBoxes() {
 }
 
 export function shotBlocks(mode) {
-  const boxes = [...outerWalls(), ...crateBoxes(), ...plateauBoxes()];
+  const boxes = [...outerWalls(), ...crateBoxes(), ...plateauBoxes().map(b=>({...b,platform:true}))];
   if (mode !== "ctf") boxes.push(...sealWalls());
   else boxes.push(...terraceBoxes(TERRACES.teal), ...terraceBoxes(TERRACES.coral));
   return boxes;

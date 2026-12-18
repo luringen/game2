@@ -158,14 +158,14 @@ function mapPad(c,b) {
   const {x,y,w,h,light,dark}=b;
   glow(c,x+w/2,y+34,137,light+"75");
   box(c,x,y+7,w,h,20,"#301c35a6",null);
-  box(c,x,y,w,h,18,brass(c,y,h),ink,4);
-  box(c,x+5,y+4,w-10,h-11,14,wash(c,y,y+h,light,dark,"#171934"),ink,3);
+  box(c,x,y,w,h,18,"#092735",light,3);
+  box(c,x+5,y+4,w-10,h-11,14,wash(c,y,y+h,dark,"#0a1c31","#061322"),ink,3);
   box(c,x+10,y+9,w-20,h-22,10,"#07152b44",light,1.6);
   c.fillStyle="#fff9db";
   c.font="bold 23px Fredoka,sans-serif";
   c.textAlign="center";
   c.textBaseline="middle";
-  c.fillText(b.label.toUpperCase(),x+w/2+14,y+31);
+  c.fillText(b.label.toUpperCase(),x+w/2+14,y+31,125);
   c.fillStyle=light;
   c.beginPath();
   c.moveTo(x+24,y+18);
@@ -203,7 +203,7 @@ export function clubFloor(c) {
     for(const pad of [17,9]) {
       c.beginPath();
       c.ellipse(x,y,rx+pad,ry+pad,0,0,Math.PI*2);
-      c.fillStyle=pad===17?"#291b31":"#158387";
+      c.fillStyle=pad===17?"#291b31":"#995937";
       c.fill();
       c.strokeStyle=gold;
       c.lineWidth=3;

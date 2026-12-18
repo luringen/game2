@@ -1,8 +1,9 @@
+import { deckProps } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, costume } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, CRATES, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, PALMS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, CRATES, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, TERRACES, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
@@ -230,7 +231,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   ctx.shadowOffsetX = 7;
   ctx.shadowOffsetY = 12;
   ctx.fillStyle = "#51244244";
-  for (const box of [...PLATEAUS, ...CRATES]) {
+  for (const box of CRATES) {
     ctx.fillRect(box.x, box.y, box.w, box.h);
   }
   ctx.restore();
@@ -245,10 +246,10 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.stroke();
   }
 
-  for (const plateau of PLATEAUS) drawPlateauArt(ctx, plateau);
+
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
-  for (const palm of PALMS) drawPalmTrunk(ctx, palm);
+  if(club) deckProps(ctx);
   if (mode === "ctf") drawTerraces(ctx);
   else if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
@@ -302,21 +303,6 @@ function drawLagoonBase(ctx, lagoon) {
     ctx.ellipse(Math.cos(a)*r,Math.sin(a)*r,2+hash(i+1)*6,2,a+1.57,0,Math.PI*2);
     ctx.fill();
   }
-  ctx.restore();
-}
-
-function drawPalmTrunk(ctx, palm) {
-  ctx.save();
-  ctx.translate(palm.x, palm.y);
-  ctx.fillStyle = "#6a4428";
-  ctx.beginPath();
-  ctx.moveTo(-10, 28);
-  ctx.quadraticCurveTo(-4, -10, 2, -46);
-  ctx.quadraticCurveTo(8, -10, 12, 30);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
   ctx.restore();
 }
 
@@ -1128,6 +1114,7 @@ function drawMetalBlock(ctx, c) {
   ctx.fillRect(x + 4, y + 4, Math.max(8, w - 8), 4);
 }
 
+const deckTiles=new Map();
 export function drawRoomLife(ctx, time, alarm) {
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
@@ -1155,6 +1142,15 @@ export function drawRoomLife(ctx, time, alarm) {
   ctx.restore();
 
   for (const p of PLATEAUS) {
+    if(!deckTiles.has(p)){
+      const tile=document.createElement("canvas");
+      tile.width=p.w+40;tile.height=p.h+180;
+      const c=tile.getContext("2d");
+      c.translate(20-p.x,90-p.y);
+      drawPlateauArt(c,p);
+      deckTiles.set(p,tile);
+    }
+    ctx.drawImage(deckTiles.get(p),p.x-20,p.y-90);
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
   }
@@ -1185,32 +1181,6 @@ function drawPennant(ctx, p, time, alarm, side) {
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.restore();
-}
-
-export function drawHangings(ctx, time, alarm) {
-  const sway = Math.sin(time * (alarm ? 6 : 1.2)) * (alarm ? 0.28 : 0.16);
-  ctx.save();
-  ctx.translate(WORLD_W/2, 60);
-  ctx.rotate(sway);
-  ctx.strokeStyle = "#1b2430";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(0, -80);
-  ctx.lineTo(0, 6);
-  ctx.stroke();
-  ctx.fillStyle = "#8b949e";
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 18, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = alarm ? "#e23b3b" : "#7ec8f0";
-  ctx.beginPath();
-  ctx.ellipse(0, 4, 10, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#1b2430";
   ctx.stroke();
   ctx.restore();
 }
@@ -1603,6 +1573,16 @@ export function drawPickup(ctx, item, time, level = 1) {
 }
 
 export function drawBullet(ctx, b) {
+  if(b.weapon==="sniper" || b.weapon==="ak"){
+    const heavy=b.weapon==="sniper", length=heavy?115:44;
+    ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
+    ctx.lineCap="round";
+    for(const [color,w] of [[b.color+"60",heavy?22:10],[heavy?"#c472ff":"#41fbed",heavy?10:4],["white",heavy?4:1.6]]){
+      ctx.beginPath();ctx.moveTo(-length,0);ctx.lineTo(0,0);ctx.lineWidth=w;ctx.strokeStyle=color;ctx.stroke();
+    }
+    glow(ctx,0,0,heavy?30:14,"#dffaffbe");
+    ctx.restore();return;
+  }
   if (b.color) {
     ctx.save();
     glow(ctx,b.x,b.y,19,b.color+"ad");
@@ -1669,22 +1649,6 @@ export function drawBullet(ctx, b) {
     ctx.arc(0, 0, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-  if (b.weapon === "sniper") {
-    const mag = Math.hypot(b.vx, b.vy) || 1;
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(b.x - (b.vx / mag) * 22, b.y - (b.vy / mag) * 22);
-    ctx.lineTo(b.x, b.y);
-    ctx.strokeStyle = b.color;
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    ctx.strokeStyle = "#fffaf0";
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
@@ -2182,7 +2146,7 @@ export function drawCharacter(ctx, f, time) {
       limb(ctx,0,side*15,x,y,tint(look.cloth,flash),5);
       blob(ctx,x,y,4.7,4.7,0,tint(look.skin,flash),2);
     }
-  } else {
+  } else if (!f.unarmed) {
     limb(ctx, 4, 7, 14, 11, tint(look.cloth, flash), 5);
     blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
     if ((f.knifeT || 0) > 0) {
@@ -2192,7 +2156,16 @@ export function drawCharacter(ctx, f, time) {
     } else {
       const kind = heldKind(f);
       const kick = f.recoil || 0;
-      if (beachColors[kind]) {
+      if(kind==="ak" || kind==="sniper"){
+        const heavy=kind==="sniper", length=heavy?45:30, beam=heavy?"#cf90ff":"#5efff1";
+        ctx.save();ctx.translate(14-kick,11);
+        ctx.fillStyle=INK;roundBox(ctx,0,-6,length,12,4);ctx.fill();
+        ctx.fillStyle="#657594";ctx.fillRect(4,-5,length-8,3);
+        ctx.fillStyle=beam;ctx.fillRect(6,-1,length-5,2);
+        for(let i=0;i<3;i++)ctx.fillRect(i*4+5,3,2,2);
+        if(heavy){ctx.fillStyle=INK;ctx.fillRect(7,-10,17,5);ctx.fillStyle=beam;ctx.fillRect(20,-9,4,3)}
+        glow(ctx,length,0,10,beam+"a0");ctx.restore();
+      } else if (beachColors[kind]) {
         beachGun(ctx,kind,27-kick,10);
         if (kick>3) drawMuzzle(ctx,46-kick,10);
       } else if (kind === "sniper") {
@@ -2385,237 +2358,8 @@ function roundBox(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
-export function musicButtonRect(cssH) {
-  return { x: 276, y: cssH - 108, w: 78, h: 34 };
-}
-
-export function musicVolumeRect(cssH) {
-  return { x: 360, y: cssH - 108, w: 110, h: 34 };
-}
-
-function drawMusicButton(ctx, cssH, muted, volume = 0.4) {
-  const box = musicButtonRect(cssH);
-  ctx.fillStyle = muted ? "rgba(255,248,235,0.88)" : "#fff4d2";
-  roundBox(ctx, box.x, box.y, box.w, box.h, 12);
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = INK;
-  ctx.fillText(muted ? "TYST" : "MUSIK", box.x + box.w / 2, box.y + box.h / 2);
-
-  const bar = musicVolumeRect(cssH);
-  const level = Math.max(0, Math.min(1, volume));
-  ctx.fillStyle = "rgba(255,248,235,0.9)";
-  roundBox(ctx, bar.x, bar.y, bar.w, bar.h, 12);
-  ctx.fill();
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bar.x, bar.y, Math.max(8, bar.w * level), bar.h);
-  ctx.clip();
-  ctx.fillStyle = "#ffe08a";
-  roundBox(ctx, bar.x, bar.y, bar.w, bar.h, 12);
-  ctx.fill();
-  ctx.restore();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = INK;
-  roundBox(ctx, bar.x, bar.y, bar.w, bar.h, 12);
-  ctx.stroke();
-}
-
-function abilityChip(ctx, x, y, label, ready, charged, w = 108) {
-  const h = 28;
-  ctx.fillStyle = ready ? "#fff4d2" : "rgba(255,248,235,0.82)";
-  roundBox(ctx, x, y, w, h, 10);
-  ctx.fill();
-  if (!ready) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w * Math.max(0, Math.min(1, charged)), h);
-    ctx.clip();
-    ctx.fillStyle = "#ffe08a";
-    roundBox(ctx, x, y, w, h, 10);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = INK;
-  roundBox(ctx, x, y, w, h, 10);
-  ctx.stroke();
-  ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = INK;
-  ctx.fillText(label, x + w / 2, y + h / 2);
-}
-
-function drawMatchHud(ctx, hud, cssW, cssH) {
-  const phase = hud.phase || "play";
-  if (phase === "hub" || phase === "result") {
-    if (hud.prompt) {
-      ctx.font = "700 20px Fredoka, Trebuchet MS, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = INK;
-      ctx.strokeText(hud.prompt, cssW / 2, 120);
-      ctx.fillStyle = "#fffaf0";
-      ctx.fillText(hud.prompt, cssW / 2, 120);
-    }
-    return;
-  }
-  const left = Math.ceil(Math.max(0, hud.matchLeft ?? 0));
-  const m = Math.floor(left / 60);
-  const s = Math.floor(left % 60);
-  const clock = `${m}:${String(s).padStart(2, "0")}`;
-  const label = phase === "podium" ? `NYTT GAME ${clock}` : clock;
-  ctx.font = "700 22px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const w = ctx.measureText(label).width + 28;
-  ctx.fillStyle = left <= 15 ? "#ffdbab" : "rgba(255,248,235,0.92)";
-  roundBox(ctx, cssW / 2 - w / 2, 54, w, 32, 12);
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.fillStyle = left <= 15 ? "#a32020" : INK;
-  ctx.fillText(label, cssW / 2, 70);
-  const leader = hud.rows.find(row => row.bounty);
-  if (leader) {
-    ctx.save();
-    ctx.fillStyle = "#281931e8";
-    roundBox(ctx,cssW/2-102,89,204,25,11);
-    ctx.fill();
-    ctx.font = "700 15px Fredoka,sans-serif";
-    ctx.fillStyle = "#ffda69";
-    ctx.fillText(leader.isPlayer ? "BOUNTY  /  DU JAGAS!" : "BOUNTY  /  "+leader.name,cssW/2,102,190);
-    ctx.restore();
-  }
-  if ((hud.surf || 0) > 0) {
-    ctx.font = "700 18px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = "#ef6b4a";
-    ctx.fillText(`SURF RUSH · ${Math.ceil(hud.surf)} s`, cssW / 2, 128);
-  }
-  if (hud.prompt) {
-    ctx.font = "700 18px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = "#fffaf0";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
-    ctx.strokeText(hud.prompt, cssW / 2, 150);
-    ctx.fillText(hud.prompt, cssW / 2, 150);
-  }
-  if (hud.ctf) {
-    ctx.font = "700 16px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = "#166e6a";
-    ctx.fillText(`${hud.ctf.teal || 0}`, cssW / 2 - 36, 96);
-    ctx.fillStyle = "#a33b32";
-    ctx.fillText(`${hud.ctf.coral || 0}`, cssW / 2 + 36, 96);
-  }
-
-  const slots = hud.slots || [];
-  if (slots.length) {
-    const chipW = 92;
-    const gap = 8;
-    const columns = Math.max(1,Math.floor((cssW-304)/(chipW+gap)));
-    const width = Math.min(columns,slots.length)*(chipW+gap)-gap;
-    const left = Math.max(285,(cssW-width)/2);
-    const rows = Math.ceil(slots.length/columns);
-    slots.forEach((slot, i) => {
-      const x = left+(i%columns)*(chipW+gap);
-      const y = cssH-56-(rows-1-Math.floor(i/columns))*43;
-      const on = (slot.key ? slot.key - 1 : i) === hud.slot;
-      ctx.fillStyle = on ? "#ffe08a" : "rgba(255,248,235,0.9)";
-      roundBox(ctx, x, y, chipW, 36, 10);
-      ctx.fill();
-      ctx.lineWidth = on ? 3 : 2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.fillStyle = INK;
-      ctx.font = "700 12px Fredoka, Trebuchet MS, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(String(slot.label || slot.key || i + 1), x + 8, y + 18);
-      ctx.textAlign = "center";
-      ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
-      ctx.fillText(slot.name, x + chipW / 2 + 4, y + 14, chipW - 28);
-      if (slot.detail) {
-        ctx.font = "600 11px Fredoka, Trebuchet MS, sans-serif";
-        ctx.fillStyle = "#6b5844";
-        ctx.fillText(slot.detail, x + chipW / 2 + 4, y + 28, chipW - 16);
-      }
-    });
-  }
-
-  if (hud.board && hud.rows?.length) {
-    const board = [...hud.rows].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
-    const rowH = 36;
-    const bh = 64 + board.length * rowH;
-    const bw = 460;
-    const bx = cssW / 2 - bw / 2;
-    const by = cssH / 2 - bh / 2;
-    ctx.fillStyle = "rgba(255,248,235,0.96)";
-    roundBox(ctx, bx, by, bw, bh, 18);
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = INK;
-    ctx.font = "700 22px Fredoka, Trebuchet MS, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(phase === "podium" ? "Slutresultat" : "Tavla", cssW / 2, by + 28);
-    ctx.font = "700 14px Fredoka, Trebuchet MS, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#6b5844";
-    ctx.fillText("Plats", bx + 18, by + 52);
-    ctx.fillText("Namn", bx + 78, by + 52);
-    ctx.textAlign = "right";
-    ctx.fillText("Fraggar", bx + bw - 150, by + 52);
-    ctx.fillText("Bounty", bx + bw - 70, by + 52);
-    ctx.fillText("Död", bx + bw - 18, by + 52);
-    board.forEach((row, i) => {
-      const y = by + 64 + i * rowH + 16;
-      if (row.isPlayer) {
-        ctx.fillStyle = "rgba(255, 224, 138, 0.7)";
-        roundBox(ctx, bx + 10, y - 14, bw - 20, 30, 8);
-        ctx.fill();
-      }
-      ctx.fillStyle = INK;
-      ctx.textAlign = "left";
-      ctx.font = "700 16px Fredoka, Trebuchet MS, sans-serif";
-      ctx.fillText(String(i + 1), bx + 24, y);
-      ctx.fillStyle = row.color || INK;
-      ctx.beginPath();
-      ctx.arc(bx + 58, y, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = INK;
-      ctx.fillText(row.name, bx + 74, y, 160);
-      ctx.textAlign = "right";
-      ctx.fillText(String(row.frags), bx + bw - 150, y);
-      ctx.fillText(String(row.bounties || 0), bx + bw - 70, y);
-      ctx.fillText(String(row.deaths), bx + bw - 18, y);
-    });
-  }
-
-  if (phase === "podium" && hud.podium?.length) {
-    const titles = ["Vinnare", "Andra", "Tredje"];
-    hud.podium.slice(0, 3).forEach((row, i) => {
-      ctx.save();
-      ctx.translate(cssW / 2, cssH * 0.28 + i * 64);
-      ctx.font = i === 0 ? "400 48px 'Lilita One', Fredoka, sans-serif" : "700 28px Fredoka, Trebuchet MS, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = INK;
-      ctx.strokeText(`${titles[i]}  ${row.name}`, 0, 0);
-      ctx.fillStyle = i === 0 ? "#ffcf4a" : "#fffaf0";
-      ctx.fillText(`${titles[i]}  ${row.name}`, 0, 0);
-      ctx.restore();
-    });
-  }
-}
+export function musicButtonRect(h) { return {x:12,y:h-(window.innerWidth<700?140:43),w:34,h:32}; }
+export function musicVolumeRect(h) { return {x:51,y:h-(window.innerWidth<700?140:43),w:83,h:32}; }
 
 function drawChatLog(ctx, hud, cssW, cssH) {
   const lines = hud.chat || [];
@@ -2632,7 +2376,7 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   if (hud.chatOpen) bottom -= 48;
   const h = lines.length * rowH + pad;
   const y = bottom - h;
-  ctx.fillStyle = "rgba(255,248,235,0.92)";
+  ctx.fillStyle = "#021320df";
   roundBox(ctx, x, y, w, h, 12);
   ctx.fill();
   ctx.lineWidth = 2;
@@ -2644,10 +2388,10 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   lines.forEach((line, i) => {
     const ly = y + pad / 2 + i * rowH + rowH / 2;
     const name = `${line.name}: `;
-    ctx.fillStyle = "#c45c12";
+    ctx.fillStyle = "#5affdf";
     ctx.fillText(name, x + 10, ly);
     const nameW = ctx.measureText(name).width;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = "#effffe";
     ctx.fillText(line.text, x + 10 + nameW, ly, Math.max(20, w - 20 - nameW));
   });
 }
@@ -2663,185 +2407,26 @@ export function drawHud(ctx, hud, cssW, cssH) {
     ctx.fillRect(0, 0, cssW, cssH);
   }
 
-  if (player && !hud.touch) {
-    const x = 18;
-    const y = cssH - 118;
-    ctx.fillStyle = "#191e3f59";
-    roundBox(ctx,x,y+5,250,100,16);
-    ctx.fill();
-    ctx.fillStyle = wash(ctx,y,y+100,"#fffdf1f7","#ffe7bdf5");
-    roundBox(ctx, x, y, 250, 100, 16);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
+  ctx.textAlign="right";
+  ctx.textBaseline="middle";
+  ctx.font="600 14px Fredoka,sans-serif";
+  feed.slice(0,2).forEach((item, i) => {
 
-    if (!hud.lounge) levelBar(ctx,x,y-121,player.level || 1);
-    const dodgeCharges = player.dodgeCharges ?? 2;
-    const dodgeFill = dodgeCharges >= 2 ? 1 : 1 - (player.dodgeCd || 0) / (player.dodgeCdMax || 2);
-    abilityChip(ctx, x, y - 40, `SPACE ${dodgeCharges}`, dodgeCharges > 0 && dodgeFill >= 1, dodgeFill);
-    abilityChip(ctx, x + 116, y - 40, "Q KNIV", true, 1);
-    abilityChip(ctx, x, y - 74, "HÖGER KROK", (player.grappleCd || 0) <= 0, 1 - (player.grappleCd || 0) / (player.level >= 13 ? 5 : 7.5), 132);
-    abilityChip(ctx,x+140,y-74,"F PARAD",!player.guardCd,1-(player.guardCd || 0)/8,92);
-    drawMusicButton(ctx, cssH, !!hud.musicMuted, hud.musicVolume);
-
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.font = "700 20px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = INK;
-    ctx.fillText(player.name, x + 16, y + 16, player.streak > 0 ? 140 : 210);
-    if (player.streak > 0) {
-      ctx.textAlign = "right";
-      ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
-      ctx.fillStyle = player.streak >= 3 ? "#c45c12" : "#6b5844";
-      ctx.fillText(`${player.streak} i rad`, x + 232, y + 16);
-    }
-
-    const pct = Math.max(0, player.hp / player.maxHp);
-    const low = pct <= 0.3;
-    const pulse = low ? 0.75 + 0.25 * Math.sin(time * 8) : 1;
-    const shieldPct = Math.max(0, Math.min(1, (player.shield || 0) / 50));
-    if (shieldPct > 0) {
-      ctx.fillStyle = "rgba(42,36,28,0.12)";
-      roundBox(ctx, x + 16, y + 34, 180, 8, 4);
-      ctx.fill();
-      ctx.fillStyle = "#7ec8ef";
-      roundBox(ctx, x + 16, y + 34, Math.max(8, 180 * shieldPct), 8, 4);
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#2f6fbf";
-      roundBox(ctx, x + 16, y + 34, 180, 8, 4);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "rgba(42,36,28,0.12)";
-    roundBox(ctx, x + 16, y + 46, 180, 14, 7);
-    ctx.fill();
-    ctx.fillStyle = low ? `rgba(239,91,76,${pulse})` : hud.healFlash > 0 ? "#b6f27a" : "#7dce4a";
-    roundBox(ctx, x + 16, y + 46, Math.max(8, 180 * pct), 14, 7);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    roundBox(ctx, x + 16, y + 46, 180, 14, 7);
-    ctx.stroke();
-
-    ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = INK;
-    ctx.textAlign = "right";
-    ctx.fillText(String(Math.ceil(player.hp)), x + 218, y + 53);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#6b5844";
-    ctx.font = "600 15px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillText(`Fraggar ${player.frags}   ·   Dödsfall ${player.deaths}`, x + 16, y + 78);
-
-    if (hud.showCoins !== false) {
-    const coins = player.coins || 0;
-    const badge = `${coins}/4`;
-    ctx.font = "700 28px Fredoka, Trebuchet MS, sans-serif";
-    const badgeW = ctx.measureText(badge).width + 48;
-    const bx = x + 262;
-    const by = y + 22;
-    ctx.fillStyle = coins > 0 ? "#f4d56a" : "rgba(255,248,235,0.96)";
-    roundBox(ctx, bx, by, badgeW, 52, 14);
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = coins > 0 ? "#a97820" : INK;
-    ctx.stroke();
-    ctx.fillStyle = "#e2b43a";
-    ctx.beginPath();
-    ctx.arc(bx + 22, by + 26, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = "#fff6d0";
-    star(ctx, bx + 22, by + 26, 5, 3, 6);
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(badge, bx + 40, by + 26);
-    }
-  }
-
-  if (hud.roomCode) {
-    const line1 = "RUM " + hud.roomCode;
-    const line2 = (hud.shareLink || "").replace(/^https?:\/\//, "");
-    ctx.font = "700 15px Fredoka, Trebuchet MS, sans-serif";
-    const w1 = ctx.measureText(line1).width;
-    ctx.font = "600 13px Fredoka, Trebuchet MS, sans-serif";
-    const w2 = line2 ? ctx.measureText(line2).width : 0;
-    const w = Math.max(w1, w2) + 24;
-    const h = line2 ? 46 : 30;
-    const x = 18;
-    const y = cssH - 166 - h;
-    ctx.fillStyle = "rgba(255,248,235,0.92)";
-    roundBox(ctx, x, y, w, h, 12);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.font = "700 15px Fredoka, Trebuchet MS, sans-serif";
-    ctx.fillStyle = INK;
-    ctx.fillText(line1, x + 12, y + 15);
-    if (line2) {
-      ctx.font = "600 13px Fredoka, Trebuchet MS, sans-serif";
-      ctx.fillStyle = "#6b5844";
-      ctx.fillText(line2, x + 12, y + 33);
-    }
-  }
-
-  if (!hud.touch && rows?.length && !hud.lounge) {
-    ctx.font = "700 14px Fredoka, Trebuchet MS, sans-serif";
-    const w = 124;
-    const h = 30;
-    const gap = 8;
-    const total = rows.length * (w + gap) - gap;
-    let rx = cssW / 2 - total / 2;
-    for (const row of rows) {
-      ctx.fillStyle = row.isPlayer ? "#ffe08a" : "rgba(255,248,235,0.9)";
-      roundBox(ctx, rx, 18, w, h, 12);
-      ctx.fill();
-      ctx.lineWidth = row.isPlayer ? 3 : 2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.fillStyle = row.color;
-      ctx.beginPath();
-      ctx.arc(rx + 16, 33, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = INK;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(row.name, rx + 28, 33, 68);
-      ctx.textAlign = "right";
-      ctx.fillText(String(row.frags), rx + w - 10, 33);
-      rx += w + gap;
-    }
-  }
-
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.font = "700 22px Fredoka, Trebuchet MS, sans-serif";
-  feed.forEach((item, i) => {
     ctx.globalAlpha = Math.min(1, item.life);
     const textW = Math.min(360, ctx.measureText(item.text).width);
     const rowH = 36;
     const pad = 14;
     const boxW = textW + pad * 2;
-    const bx = cssW - 16 - boxW;
-    const by = (hud.touch ? 104 : 70) + i * 44;
-    ctx.fillStyle = "rgba(255,248,235,0.95)";
+    const bx = (hud.touch ? cssW/2-boxW/2 : cssW-16-boxW);
+    const by = (hud.touch ? (cssW*hud.scale<521?138:91)/hud.scale : 70) + i * 44;
+    ctx.fillStyle = "#03152bdd";
     roundBox(ctx, bx, by, boxW, rowH, 12);
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.fillStyle = item.color;
-    ctx.fillText(item.text, cssW - 16 - pad, by + rowH / 2, textW);
+    ctx.fillStyle = "#ccfff7";
+    ctx.fillText(item.text, bx+boxW-pad, by + rowH / 2, textW);
   });
   ctx.globalAlpha = 1;
 
@@ -2890,28 +2475,10 @@ export function drawHud(ctx, hud, cssW, cssH) {
     ctx.fillText(hud.bannerSub, cssW / 2, cssH / 2 + 36);
   }
 
-  drawMatchHud(ctx, hud, cssW, cssH);
+
   if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
-  if (!hud.touch && hud.lounge) {
-    const hint = "WASD rör  ·  R dansa  ·  E starta  ·  Enter chatt";
-    ctx.font = "600 15px Fredoka, Trebuchet MS, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const hintW = ctx.measureText(hint).width;
-    ctx.globalAlpha = hud.hintStrong ? 0.96 : 0.78;
-    ctx.fillStyle = "rgba(255,248,235,0.92)";
-    roundBox(ctx, cssW / 2 - hintW / 2 - 14, cssH - 40, hintW + 28, 28, 14);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = INK;
-    ctx.fillText(hint, cssW / 2, cssH - 26);
-  }
-
-  if (hud.crosshair) {
+  if (hud.crosshair && !hud.frozen) {
     const { x, y } = hud.crosshair;
     ctx.save();
     ctx.translate(x, y);
@@ -3209,6 +2776,7 @@ export function drawBeachLife(ctx, scene) {
   ctx.save();
   const alarmFlash = alarm && !calm ? 0.34 + 0.3 * (0.5 + 0.5 * Math.sin(time * 15)) : 0.18;
   ctx.fillStyle = alarm ? `rgba(170, 8, 16, ${alarmFlash})` : "rgba(43, 38, 91, 0.10)";
+  if(scene.danger)ctx.fillStyle="#200e32" + (calm?"28":"44");
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
   ctx.globalCompositeOperation = "lighter";
   LAMPS.forEach((lamp, i) => {
@@ -3224,9 +2792,9 @@ export function drawBeachLife(ctx, scene) {
   });
   ctx.restore();
   if (!calm) motes(ctx,WORLD_W,WORLD_H,time);
-  for (const palm of PALMS) drawPalmFronds(ctx, calm ? 0 : time, scene.player, palm);
+
   for (const lagoon of LAGOONS) drawWater(ctx, calm ? 0 : time, lagoon);
-  for (const cloud of scene.smokes || []) drawSmoke(ctx, cloud, time);
+
   for (const flag of scene.flags || []) drawFlag(ctx, flag, time);
   if (scene.beams?.length) {
     ctx.save();
@@ -3259,34 +2827,6 @@ function drawWater(ctx, time, lagoon) {
     ctx.moveTo(a,b);
     ctx.quadraticCurveTo(a+7,b+3,a+10+hash(i+9)*18,b);
     ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawPalmFronds(ctx, time, player, palm) {
-  const under = player && Math.hypot(player.x - palm.x, player.y - (palm.y - 20)) < 70;
-  ctx.save();
-  ctx.translate(palm.x, palm.y - 40);
-  ctx.globalAlpha = under ? 0.35 : 1;
-  ctx.fillStyle = "#45294c35";
-  ctx.beginPath();
-  ctx.ellipse(17,52,55,23,.22,0,Math.PI*2);
-  ctx.fill();
-  crown(ctx,time+palm.x);
-  ctx.restore();
-}
-
-function drawSmoke(ctx, cloud, time) {
-  const a = Math.max(0, Math.min(1, cloud.life / 4));
-  ctx.save();
-  ctx.globalAlpha = 0.55 * a;
-  for (let i = 0; i < 7; i++) {
-    const ox = Math.sin(time * 0.8 + i) * 18;
-    const oy = Math.cos(time * 0.6 + i * 1.3) * 12;
-    ctx.fillStyle = i % 2 ? "#d9dde2" : "#bfc6cc";
-    ctx.beginPath();
-    ctx.ellipse(cloud.x + ox, cloud.y + oy, 46 + i * 4, 32 + i * 2, i, 0, Math.PI * 2);
-    ctx.fill();
   }
   ctx.restore();
 }
@@ -3331,11 +2871,14 @@ function drawHubLife(ctx, scene) {
     ctx.restore();
   }
   arcadeScreens(ctx,scene.calm ? 0 : time);
-  const pad = scene.player && !scene.waiting && nearbyMap(scene.player);
+  const m=scene.cursor;
+  const hover=m && HUB_MAPS.find(b=>m.x>=b.x && m.x<=b.x+b.w && m.y>=b.y && m.y<=b.y+b.h);
+  const pad = scene.player && !scene.waiting && (hover || nearbyMap(scene.player));
   if (pad) {
     ctx.save();
     ctx.strokeStyle = pad.light;
     ctx.lineWidth = scene.calm ? 3 : 4+Math.sin(time*5);
+    glow(ctx,pad.x+94,pad.y+32,135,"#52ffed42");
     roundBox(ctx,pad.x-5,pad.y-5,pad.w+10,pad.h+10,22);
     ctx.stroke();
     ctx.restore();
@@ -3361,23 +2904,15 @@ function drawHubLife(ctx, scene) {
   } else {
     ctx.fillStyle = "#ffda79";
     ctx.font = "38px 'Lilita One', Fredoka, sans-serif";
-    ctx.fillText("BEACH CLUB",cx,tv.y+58,scene.tvWidth);
+    ctx.fillText("SMASH BRAWL",cx,tv.y+58,scene.tvWidth);
     ctx.fillStyle = "#9ceede";
     ctx.font = "600 17px Fredoka, sans-serif";
-    ctx.fillText("Välkommen till stranden!",cx,tv.y+101,scene.tvWidth);
+    ctx.fillText("Välkommen ombord!",cx,tv.y+101,scene.tvWidth);
   }
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";
   ctx.fillText(scene.waiting ? "Väntar på "+scene.waiting+" vid vinstpallen" :
     (scene.touch ? "Tryck på Dansa för att fira!" : "Tryck R för att dansa!"),cx,tv.y+175,scene.tvWidth);
   ctx.restore();
-  if (scene.prompt) {
-    ctx.font = "700 16px Fredoka, Trebuchet MS, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fffaf0";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
-    ctx.strokeText(scene.prompt, HUB_W / 2, HUB_H - 80);
-    ctx.fillText(scene.prompt, HUB_W / 2, HUB_H - 80);
-  }
+
 }

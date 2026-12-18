@@ -14,7 +14,7 @@ const form = document.getElementById("join");
 const nameInput = document.getElementById("name");
 const calmInput = document.getElementById("calm");
 const statusEl = document.getElementById("status");
-const addressEl = document.getElementById("address");
+
 
 const input = {
   keys: new Set(),
@@ -153,6 +153,7 @@ window.addEventListener("keydown", (event) => {
     }
     return;
   }
+  if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
   if (event.code === "Enter" && game.phase === "play") {
@@ -160,7 +161,7 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
-  if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyF" || event.code === "KeyE" || event.code === "KeyG" || event.code === "Tab" || event.code.startsWith("Digit")) {
+  if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyF" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
     event.preventDefault();
   }
   input.keys.add(event.code);
@@ -221,7 +222,7 @@ async function goOnline() {
   setStatus("Ansluter...");
   try {
     await connectGame(game, { name: nameInput.value, room: "", look: selected.key });
-    setStatus("Du är i command centret.", true);
+    setStatus("Välkommen ombord.", true);
     enterMatch();
   } catch (err) {
     setStatus(err.message || "Kunde inte ansluta");
@@ -294,15 +295,6 @@ lobby.classList.remove("hidden");
 game.calm = calmInput.checked;
 calmInput.addEventListener("change", () => { game.calm = calmInput.checked; });
 if (!input.touch) nameInput.focus();
-
-fetch("/whoami")
-  .then((res) => res.json())
-  .then((info) => {
-    if (info.url) addressEl.textContent = info.url;
-  })
-  .catch(() => {
-    addressEl.textContent = location.origin + "/";
-  });
 
 let last = performance.now();
 function frame(now) {

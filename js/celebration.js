@@ -1,4 +1,5 @@
 import { drawCharacter, LOOKS } from "./draw.js";
+import {seaBeast} from "./pirate.js";
 import { glow, wash } from "./scenery.js";
 
 const tau = Math.PI*2;
@@ -58,7 +59,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   const mid = W/2, step = portrait ? 198 : 286;
   const floor = H-74;
   c.save();
-  c.fillStyle = wash(c,0,h,"#151333","#3e2365","#994076","#253667");
+  c.fillStyle = result.comeback ? wash(c,0,h,"#1e0921","#7b2131","#221133") : wash(c,0,h,"#071826","#084457","#0d2439");
   c.fillRect(0,0,w,h);
   glow(c,w/2,h*.45,Math.max(w,h)*.6,"#ff995b83");
   c.save();
@@ -79,7 +80,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   c.translate((w-W*scale)/2,Math.max(0,(h-72-H*scale)/2));
   c.scale(scale,scale);
   const titleY = portrait ? 114 : 86;
-  text(c,"★   W I N N E R   ★",mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
+  text(c,result.comeback?"MONSTER WINS – THE ULTIMATE COMEBACK!":"★   W I N N E R   ★",mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
   text(c,result.title,mid,titleY+5,portrait?68:64,"#9d434a",W-62,true);
   text(c,result.title,mid,titleY,portrait?68:64,"#fff8df",W-62,true);
   for (const rank of [1,2,0]) {
@@ -105,7 +106,9 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     c.translate(x,y-(portrait?78:60)-hop);
     const zoom = portrait?2.45:1.9;
     c.scale(zoom,zoom);
-    drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
+    if(result.comeback && rank===0 && t<2.2 && !calm)
+      seaBeast(c,{x:0,y:0,r:34,angle:Math.PI/2,bite:.18+.17*Math.sin(t*9)},t);
+    else drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
       look:LOOKS[row.look] || LOOKS.ember,emote:true,isPlayer:me},t+rank);
     c.restore();
     if (rank===0) crown(c,x,y-(portrait?156:122)-hop);
