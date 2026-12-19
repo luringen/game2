@@ -49,12 +49,12 @@ export function finalScore(c,g){
   c.scale(z,z);c.shadowBlur=22;c.shadowColor=color;
   const ink=c.createLinearGradient(0,-124,0,4);
   [win?"#fffce2":"#fff",color,r.draw?"#3bafbd":win?"#cc771a":"#890f21"].forEach((v,i)=>ink.addColorStop(i/2,v));
-  if(win&&!r.draw){
+  if(!r.draw){
     c.translate(0,-54);c.transform(1,0,-.21,1,0,0);
-    c.shadowBlur=9;c.shadowColor="#ff8700";
+    c.shadowBlur=win?9:5;c.shadowColor=win?"#ff8700":"#df002e";
     const amber=c.createLinearGradient(0,-60,0,54);
     amber.addColorStop(0,"#ffac29");amber.addColorStop(.48,"#ffda67");amber.addColorStop(1,"#ff9b18");
-    label(c,title,0,0,152,amber,414,'Impact,"Arial Black",sans-serif');
+    label(c,title,0,0,152,win?amber:"#ff0035",win?414:310,'Impact,"Arial Black",sans-serif');
   }else label(c,title,0,-61,119,ink,740,"Georgia,serif");
   c.restore();
   c.globalAlpha=rise((t-.18)*3);
