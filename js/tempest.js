@@ -24,7 +24,7 @@ export function finalScore(c,g){
   const row=r.rows.find(p=>p.id===g.netId);
   if(!row)return;
   const win=r.winners.includes(row.id),color=r.draw?aqua:win?gold:"#ff6a5a";
-  const title=r.draw?"DRAW":win?"VICTORY":"DEFEAT";
+  const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
   const sub=r.mode==="dm"?"DEATHMATCH   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
     r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" S HELD":
@@ -49,7 +49,14 @@ export function finalScore(c,g){
   c.scale(z,z);c.shadowBlur=22;c.shadowColor=color;
   const ink=c.createLinearGradient(0,-124,0,4);
   [win?"#fffce2":"#fff",color,r.draw?"#3bafbd":win?"#cc771a":"#890f21"].forEach((v,i)=>ink.addColorStop(i/2,v));
-  label(c,title,0,-61,119,ink,740,"Georgia,serif");c.restore();
+  if(win&&!r.draw){
+    c.translate(0,-54);c.transform(1,0,-.21,1,0,0);
+    c.shadowBlur=9;c.shadowColor="#ff8700";
+    const amber=c.createLinearGradient(0,-60,0,54);
+    amber.addColorStop(0,"#ffac29");amber.addColorStop(.48,"#ffda67");amber.addColorStop(1,"#ff9b18");
+    label(c,title,0,0,152,amber,414,'Impact,"Arial Black",sans-serif');
+  }else label(c,title,0,-61,119,ink,740,"Georgia,serif");
+  c.restore();
   c.globalAlpha=rise((t-.18)*3);
   label(c,"F I N A L   S C O R E",0,45,19,color);
   label(c,sub,0,80,20,"#eefbff",710);
