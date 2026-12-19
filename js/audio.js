@@ -22,19 +22,12 @@ export class Sfx {
     this.voicesReady = false;
     this.musicMuted = false;
     this.musicVolume = 0.4;
-    this.tracks = ["sfx/brawl.mp3", "sfx/ektor.mp3"];
-    this.trackIndex = 0;
-    this.backgroundPaused=true;
-    this.music = new Audio();
-    this.music.loop = false;
-    this.music.preload = "none";
-    this.music.volume = this.musicVolume;
-    this.music.addEventListener("ended", () => {
-      this.trackIndex = (this.trackIndex + 1) % this.tracks.length;
-      this.music.src = this.tracks[this.trackIndex];
-      this.music.volume = this.musicVolume;
-      if (!this.musicMuted) this.startMusic();
-    });
+    this.backgroundPaused=false;
+    this.music=new Audio("sfx/update/theme.mp3");
+    this.music.loop=true;
+    this.music.volume=this.musicVolume;
+    this.select=this.makeClip("sfx/update/select.mp3");
+    this.choose=this.makeClip("sfx/update/choose.mp3");
   }
 
   setMusicVolume(amount) {
@@ -89,9 +82,11 @@ export class Sfx {
       this.boss?.stop();
       this.boss=null;
     }else if(!this.boss)this.boss=this.cue(5,0,when);
-    this.sequence?.stop();
+    // Let GO ring out across the ready -> play boundary.
+    if(phase!=="play"&&phase!=="chase")this.sequence?.stop();
     this.sequence=null;
     this.pauseBackground(true);
+    this.goAt=null;
     if(phase==="freeze"&&this.ctx){
       // A ratcheting wheel speeds up into a brass chord at the reveal.
       const ctx=this.ctx, bus=ctx.createGain(), end=ctx.currentTime+remaining;
@@ -113,8 +108,20 @@ export class Sfx {
       this.sequence={stop:()=>bus.disconnect()};
       return;
     }
-    const i={ready:11,play:15,chase:6,triumph:7}[phase];
+    if(phase==="ready")return this.countIn(remaining);
+    const i={chase:6,triumph:7}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
+  }
+
+  countIn(remaining){
+    if(!this.ctx)return;
+    this.goAt=this.ctx.currentTime+remaining;
+    this.scheduleGo();
+  }
+
+  scheduleGo(){
+    const start=this.goAt-3.48;
+    this.sequence=this.cue(29,Math.max(0,this.ctx.currentTime-start),Math.max(start,this.ctx.currentTime));
   }
 
   golden(){
@@ -130,18 +137,27 @@ export class Sfx {
     else this.startMusic();
   }
 
+  menuSound(voice=false){
+    this.unlock();
+    const clip=voice?this.choose:this.select;
+    clip.volume=voice ? .68 : .28;
+    clip.currentTime=0;
+    clip.play().catch(()=>{});
+  }
+
   startMusic() {
-    if (this.backgroundPaused || this.musicMuted || !this.music) return;
+    if (this.backgroundPaused || this.musicMuted || !this.music.paused) return;
     const pending = this.music.play();
     if (pending && pending.catch) pending.catch(() => {});
   }
 
-  setVictory(active,won=true) {
-    this.loss?.stop();
-    this.loss=null;
-    if(active)this.pauseBackground(true);
-    if(active && !won)this.loss=this.cue(17);
-    if(active && won)this.chime([523,659,784,1047]);
+  setVictory(active) {
+    this.results?.stop();
+    this.results=null;
+    if(active){
+      this.pauseBackground(true);
+      this.results=this.cue(28);
+    }
   }
 
   toggleMusic() {
@@ -167,11 +183,12 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      const clips={25:"arc-pulse",26:"void-strike"};
-      for(let i=1;i<=27;i++)if(i!==3&&i!==10)fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
+      for(let i=1;i<=29;i++)if(![3,10,15,17].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;
+          if(i===29&&this.goAt>ctx.currentTime)this.scheduleGo();
           if(i===5 && this.inBoss && !this.boss)this.boss=this.cue(5);
         }).catch(()=>console.warn("Missing clip",i));
       this.master = ctx.createGain();

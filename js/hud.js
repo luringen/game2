@@ -188,11 +188,12 @@ function header(c,h,w){
   }
   if(!h.lounge&&h.mode==="hill"){
     const owner=h.rows.find(r=>r.id===h.control);
-    const col=owner?.color||gold, half=Math.min(w*.47,185);
+    const col=h.control==="contested"?hot:owner?.color||gold, half=Math.min(w*.47,185);
     panel(c,mid-half,52,half*2,36,col);
     text(c,(h.overtime?"OVERTIME  ":"YOU  ")+(h.player.objective||0).toFixed(2)+" s",mid-half*.54,68,14,gold,half*.86);
-    text(c,owner?owner.name+"  "+owner.objective.toFixed(2)+" s":h.control?"CONTESTED":"TAKE THE HILL",mid+half*.45,68,14,"#fff",half);
-    line(c,mid-half+8,80,half*2-16,(h.player.objective||0)/45,mint);
+    text(c,owner?owner.name+"  "+owner.objective.toFixed(2)+" s":h.control?"CONTESTED · PAUSED":"TAKE THE HILL",mid+half*.45,68,14,"#fff",half);
+    line(c,mid-half+8,80,half*2-16,(h.player.objective||0)/45,h.control==="contested"?hot:mint);
+    if(h.point&&h.control===h.player.id)text(c,"+1",mid,101,17,mint);
   }
   if(h.chase){
     panel(c,mid-84,52,168,34,hot);
@@ -201,7 +202,7 @@ function header(c,h,w){
   }
 }
 function intro(c,h,w,height){
-  const mid=w/2,y=height/2, n=Math.max(1,Math.ceil(h.remaining));
+  const mid=w/2,y=height/2, n=(h.phase==="ready"||h.phase==="versus"&&h.mode==="monster")?(h.remaining>1.98?3:h.remaining>1.04?2:1):Math.max(1,Math.ceil(h.remaining));
   c.save();c.translate(mid,y);
   const k=Math.min(1,w/690,height/510);c.scale(k,k);
   if(h.phase==="outro"){
@@ -228,7 +229,7 @@ function intro(c,h,w,height){
     seaBeast(c,{x:-184,y:-6,angle:Math.PI/2,r:25,bite:n===1?.18:0},h.time,false,h.calm);
     portrait(c,m,-294,69,46);
     text(c,m?.name||"",-176,75,22,hot,180);
-    text(c,"VS",0,0,75+(h.calm?0:6*Math.sin(h.time*6)),gold);
+    text(c,h.mode==="monster"&&h.remaining<=3?n:"VS",0,0,75+(h.calm?0:6*Math.sin(h.time*6)),gold);
     others.forEach((r,i)=>{portrait(c,r,105,-56+i*56,58);text(c,r.name,221,-56+i*56,19,r.isPlayer?mint:"white",164);});
 
   }else{
@@ -238,7 +239,7 @@ function intro(c,h,w,height){
       const r=h.rows[start+Math.floor(Math.max(0,5-h.remaining)*9)%Math.max(1,h.rows.length-start)];
       text(c,"WHO WILL HUNT?",0,-35,23,hot);
       portrait(c,r,-124,17,78);text(c,r?.name||"",32,17,31,"white",238);
-    }else text(c,h.fight?"FIGHT!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
+    }else text(c,h.fight?"GO!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
   }
   c.restore();
 }

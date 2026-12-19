@@ -9,7 +9,7 @@ import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
-import {banner,crews} from "./forts.js";
+import {banner,crews,vaultFoam,tideMark} from "./forts.js";
 import { wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
@@ -708,7 +708,7 @@ export class Game {
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
-    const speed = PLAYER_SPEED * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = PLAYER_SPEED * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       const len=Math.hypot(mx,my);
       if(len)this.moveEntity(f,mx/len*speed*dt,my/len*speed*dt);
@@ -1508,6 +1508,13 @@ export class Game {
   }
 
   respawn(f) {
+    // Stay down until the server confirms the berth. Never send a provisional
+    // Deathmatch position that can overwrite a team spawn on a slow link.
+    if(this.online&&f.isPlayer&&wideDeck(this.mode)&&this.net){
+      f.respawn=.25;
+      this.net.send({t:"spawn"});
+      return;
+    }
     const spot = this.spawnAwayFromCrowd();
     f.x = spot.x;
     f.y = spot.y;
@@ -1604,11 +1611,15 @@ export class Game {
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
+    this.packs.length=Math.min(4,this.packs.length);
     for(const pack of this.packs){
       if(place==="arena"&&nextMode==="dm"){Object.assign(pack,DM_PACKS[pack.i]);continue}
       const {x,y}=PACK_SPOTS[pack.i];
       pack.y=y;
       pack.x=x+(place==="arena"&&wideDeck(nextMode)&&x>WORLD_W/2?this.bounds.w-WORLD_W:0);
+    }
+    if(place==="arena"&&nextMode==="hill"){
+      this.packs.push({i:4,x:1400,y:982,r:16,ready:true,timer:0,wait:18,pending:0});
     }
     if (place === "hub") {
       this.blocks = hubBlocks();
@@ -1666,7 +1677,6 @@ export class Game {
     this.calloutT = 0;
     this.shots = 0;
     this.resetPacks();
-    this.applyPacks(msg.packs);
     this.fighters = (msg.players || []).map((p) => this.fighterFromNet(p, p.id === msg.id));
     this.player = this.fighters.find((f) => f.id === msg.id) || null;
 
@@ -1674,6 +1684,7 @@ export class Game {
     const mode = msg.mode || "dm";
     this.mode = mode;
     this.setScene(place, mode, msg.map);
+    this.applyPacks(msg.packs);
     if (place === "hub") {
       this.beginRound();
       this.phaseName = "hub";
@@ -1736,6 +1747,7 @@ export class Game {
   sendState(dt) {
     if (!this.online || !this.net || !this.player || this.linkLost) return;
     if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
+    if(this.player.respawn>0&&wideDeck(this.mode))return;
     this.stateAcc += dt;
     if (this.stateAcc < 0.05) return;
     this.stateAcc %= .05;
@@ -1759,6 +1771,7 @@ export class Game {
     list.forEach((p, i) => {
       const pack = this.packs[i];
       if (!pack) return;
+      if(i===4&&p.y!=null)pack.y=p.y;
       if (pack.pending > 0 && p.ready) return;
       pack.ready = !!p.ready;
       pack.timer = p.ready ? 0 : Number(p.timer) || 0;
@@ -1899,6 +1912,16 @@ export class Game {
       if (typeof p.frags === "number") f.frags = p.frags;
       f.bounties = p.bounties || 0;
       f.powerups = p.powerups || 0;
+      if(f.isPlayer&&next==="play"&&msg.match.mode==="hill"&&Math.floor(p.objective)>Math.floor(f.objective||0)){
+        sfx.pulse(1060,.13,.11);
+        sfx.pulse(1590,.09,.06);
+        this.pointAt=this.time;
+      }
+      if(p.tide>0&&!f.tide&&next==="play"){
+        this.spark(p.x,p.y,"#83fff4",10);
+        if(f.isPlayer){sfx.pulse(340,.27,.15);sfx.chime([587,440,294])}
+      }
+      f.tide=p.tide||0;
       f.objective=p.objective||0;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
@@ -2018,8 +2041,8 @@ export class Game {
     }
     this.fighters = this.fighters.filter((f) => seen.has(f.id));
     const prevPlace = this.place;
-    if (msg.packs) this.applyPacks(msg.packs);
     if (msg.match) this.applyServerMatch(msg.match);
+    if (msg.packs) this.applyPacks(msg.packs);
     if (this.place !== prevPlace && this.player) {
       this.player.cooldown=this.player.knifeCd=0;
       this.range=null;this.effects=[];
@@ -2044,7 +2067,7 @@ export class Game {
         this.victory = {result:this.result, started:this.time};
         this.feed = [];
         this.fragPop = this.calloutT = this.vignette = 0;
-        sfx.setVictory(true,this.result.winners?.includes(this.netId)??(this.result.rows[0]?.id===this.netId));
+        sfx.setVictory(true);
       }
       const me = (msg.players || []).find((p) => p.id === this.netId);
       if (me) {
@@ -2319,7 +2342,7 @@ export class Game {
     const pack = this.packs[msg.i];
     if (pack) {
       pack.ready = false;
-      pack.timer = PACK_WAIT;
+      pack.timer = pack.wait;
       pack.pending = 0;
     }
     const f = this.fighters.find((item) => item.id === msg.id);
@@ -2370,6 +2393,10 @@ export class Game {
     if (!this.player) return;
     this.player.x = msg.x;
     this.player.y = msg.y;
+    if(wideDeck(this.mode)){
+      Object.assign(this.player,{respawn:0,invuln:1.15,cooldown:.25,sniperTime:0,tide:0});
+      this.player.angle=Math.atan2(672-msg.y,1400-msg.x);
+    }
     if(this.mode!=="monster"){
       this.player.level=msg.level??this.player.level;
       this.equipBest(this.player);
@@ -2970,6 +2997,9 @@ export class Game {
         const team=flag.team==="blue"?"red":"blue";
         const scored=msg.ctf[team]>this.ctf?.[team];
         const event=scored?"CAPTURED":flag.state==="home"?"RETURNED":flag.state==="carried"?"STOLEN":"DROPPED";
+        sfx.pulse(scored?155:event==="STOLEN"?212:330,.38,.2);
+        if(scored)sfx.chime([196,247,294,392,494]);
+        else if(event==="STOLEN")sfx.whoosh();
         sfx.chime({CAPTURED:[392,494,587,784,988],STOLEN:[440,659,880],RETURNED:[659,523,659,784],DROPPED:[392,294,196]}[event]);
         const pos=scored?msg.flags.find(o=>o.team===team):flag;
         this.spark(pos.x,pos.y,crews[flag.team],scored?32:16);
@@ -3001,6 +3031,8 @@ export class Game {
     this.syncBombs(msg.bombs||[],changed);
     if(changed){
       sfx.phaseSound(msg.phase,msg.remaining);
+      if(msg.mode==="monster"&&msg.phase==="versus")sfx.countIn(msg.remaining);
+      if(msg.mode==="monster"&&msg.phase==="chase")this.huntGo=this.time+.8;
       this.spoken=0;
       if(msg.phase==="highlight"){
         this.input.clear();
@@ -3240,6 +3272,7 @@ export class Game {
     });
 
     harbour(ctx,this,this.calm?0:this.time);
+    if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
@@ -3290,6 +3323,7 @@ export class Game {
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
         ctx.strokeStyle=crews[f.team];
         ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(f.x,f.y+10,29,18,0,0,Math.PI*2);ctx.stroke();
+        if(f.tide>0)tideMark(ctx,f,this.calm?0:this.time);
         const carried=this.flags.find(flag=>flag.carrier===f.id);
         if(carried)banner(ctx,{team:carried.team,x:f.x,y:f.y},this.calm?0:this.time,true);
       }
@@ -3380,7 +3414,8 @@ export class Game {
     const {mouse,touch} = this.input;
     const hud = {
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase, goal:this.goal,eaten:this.eaten, frozen:this.frozen, linked:!this.linkLost,
-      fight:this.phaseName==="play" && this.matchTime<.85,
+      fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
+      point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
       player: this.player,
       showCoins: COINS_ON,

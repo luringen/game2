@@ -1206,6 +1206,13 @@ export function drawPack(ctx, pack, time) {
   const bob = pack.ready ? Math.sin(time * 3 + pack.x * 0.01) * 3 : 0;
   ctx.save();
   ctx.translate(pack.x, pack.y + bob);
+  if(pack.wait===18){
+    glow(ctx,0,0,46,pack.ready?"#55ffbf88":"#150f2b88");
+    if(!pack.ready){
+      ctx.font="bold 14px sans-serif";ctx.textAlign="center";ctx.fillStyle="#fff";
+      ctx.fillText(Math.ceil(pack.timer)+"s",0,-21);
+    }
+  }
   if (!pack.ready) ctx.globalAlpha = 0.32;
   ctx.fillStyle = "rgba(50,30,20,0.16)";
   ctx.beginPath();

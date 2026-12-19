@@ -34,10 +34,17 @@ LOOKS = ("ember", "tusch", "pastell", "skiss",
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_SPAWNS = ((780, 640), (680, 720), (900, 700), (740, 800), (980, 760), (620, 640), (1040, 660), (860, 840))
-TEAM_SPAWNS = {
-    "blue": ((310, 525), (310, 819), (160, 510), (160, 834)),
-    "red": ((2490, 525), (2490, 819), (2640, 510), (2640, 834)),
-}
+BLUE_BERTH = ((615,170),(786,246),(615,246),(786,170))
+TEAM_SPAWNS = {"blue": BLUE_BERTH, "red": tuple((2800-x,1344-y) for x,y in BLUE_BERTH)}
+
+def in_vault(x,y):
+    return min(x,FORT_WIDTH-x)<=474 and 390<=y<=954
+
+def vault_crossing(p,old,now):
+    if in_vault(*old)!=in_vault(p["x"],p["y"]) and now>=p.get("tide_until",0):
+        p["tide_until"]=now+.65
+
+
 FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
@@ -78,7 +85,7 @@ VOID_DAMAGE = 150
 FIRE_RELOAD = 1.7
 FIRE_DAMAGE = 35
 KNIFE_GAP = 1.5
-READY, FREEZE, INTRO, CHASE = 5, 5, 4.286, 55
+READY, FREEZE, INTRO, CHASE = 3, 5, 4.286, 55
 BITE_RANGE, BITE_GAP, GOAL = 100, .5, 10
 RESPAWN_DELAY = 0.5
 CHASE_IMMUNITY = 1
@@ -153,7 +160,10 @@ WIDE = ("ctf", "hill")
 FORT_WIDTH = 2800
 FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPOTS)
 
+HILL_PACKS = FORT_PACKS+((1400,982),)
+HILL_NORTH = FORT_PACKS+((1400,362),)
 def pack_spots(room):
+    if room["mode"]=="hill":return HILL_NORTH if room.get("north_pack") else HILL_PACKS
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
 def arena_width(room):
@@ -169,26 +179,28 @@ def mirrored(*pieces):
             for v in (y,WORLD_H-y-h)]
 
 COVER = {
-    "ctf": mirrored((940, 48, 140, 130),
-                    (940, 394, 140, 166),
-                    (410, 420, 42, 158),
-                    (225, 409, 114, 32),
-                    (532, 220, 38, 116),
-                    (576, 550, 93, 33),
-                    (1158, 365, 136, 35),
-                    (1250, 525, 38, 84),
-                    (1304, 184, 58, 45),
-                    (760, 387, 53, 118),
-                    (720, 130, 110, 38)),
-    "hill": mirrored((990, 274, 202, 190),
-                    (1212, 578, 66, 34),
-                    (910, 300, 42, 165),
-                    (488, 541, 137, 40),
-                    (345, 245, 144, 36),
-                    (606, 148, 46, 87),
-                    (1274, 237, 40, 52),
-                    (295, 511, 36, 95),
-                    (723, 530, 43, 82)),
+    "ctf": mirrored(
+        (940,48,140,130),
+        (940,394,140,166),
+        (438,404,36,166),
+        (246,390,116,32),
+        (130,515,58,40),
+        (553,343,210,32),
+        (628,521,51,86),
+        (1158,365,136,35),
+        (1230,529,40,67),
+        (765,438,48,80),
+        (1300,160,50,53)),
+    "hill": mirrored(
+        (758,227,166,210),
+        (940,212,230,38),
+        (940,250,38,215),
+        (1080,415,56,56),
+        (1190,522,44,54),
+        (515,280,42,110),
+        (590,558,105,38),
+        (290,480,44,88),
+        (1248,114,52,54)),
 }
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes())
 
@@ -268,14 +280,24 @@ def plat_point(index):
     return x + w / 2, y + h / 2
 
 
+# Paired supply runs. The Crown Hall itself has no level pickups.
+SUPPLIES = {
+    "ctf": [(x,y) for x in (520,2280) for y in (275,1069)]
+           +[(x,y) for x in (1010,1790) for y in (282,1062)]
+           +[(846,672),(1954,672),(1400,440),(1400,904),(1400,672)],
+    "hill": [(x,y) for a,b in ((400,330),(695,197),(860,526),(1110,134))
+             for x in (a,2800-a) for y in (b,1344-b)]+[(616,672),(2184,672)]
+}
+
 def make_items(room):
     room["drop_seq"] = 0
+    if room["mode"] in SUPPLIES:
+        return [dict(id=f"i{i}",kind="power",x=x,y=y,until=0.0,holder="")
+                for i,(x,y) in enumerate(SUPPLIES[room["mode"]])]
     items = []
     for i in range(len(PLATS)):
         x, y = plat_point(i)
         if room["mode"]=="dm":y+=DM_PAD
-        if room.get("mode") in WIDE:
-            x = 660 if x < 1220 else 2140
         items.append(dict(id=f"i{i}", kind="power", x=x, y=y, until=0.0, holder=""))
     items.append(dict(id="center", kind="power", x=arena_width(room)/2, y=arena_height(room)/2, until=0.0, holder=""))
     return items
@@ -601,6 +623,7 @@ def public_player(room, p, ult=False):
         "rating": p.get("session",{}).get("rating"),
         "level": p["level"],
         "special":p.get("special"),"specialCd":left(p,"skill_at"),"active":left(p,"active"),
+        "tide":left(p,"tide_until") if room["mode"]=="ctf" else 0,
         "boost":left(p,"boost_end"),"boostCd":left(p,"boost_at"),
         "rope":p.get("rope"),
         "root":left(p,"root"),"gold":p.get("gold",False),
@@ -632,7 +655,10 @@ def public_player(room, p, ult=False):
 
 
 def public_packs(room):
-    return [{"ready": pack["ready"], "timer": round(max(0.0, pack["timer"]), 2)} for pack in room["packs"]]
+    rows=[{"ready": pack["ready"], "timer": round(max(0.0, pack["timer"]), 2)} for pack in room["packs"]]
+    if room["mode"]=="hill" and len(rows)==5:
+        rows[4]["y"]=pack_spots(room)[4][1]
+    return rows
 
 
 def public_items(room, now):
@@ -937,7 +963,9 @@ def fill_bots(room, now):
         if room["mode"]=="ctf":
             team=min(TEAM_SPAWNS,key=lambda t:sum(p["team"]==t for p in room["players"].values()))
             bot.update(team=team)
-            bot["x"],bot["y"]=random.choice(TEAM_SPAWNS[team])
+            bot["x"],bot["y"]=respawn_spot(room,bot)
+        elif room["mode"]=="hill":
+            bot["x"],bot["y"]=respawn_spot(room,bot)
         room["players"][pid] = bot
 
 
@@ -1023,6 +1051,7 @@ async def on_state(room, player, msg):
     if not player["alive"]:
         return
     if player.get("root",0)>now:return
+    old=position(player)
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
     if room.get("place") == "hub":
@@ -1033,6 +1062,7 @@ async def on_state(room, player, msg):
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
         player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, arena_height(room) - WALL - radius)
+    if room["mode"]=="ctf" and room["phase"]=="play":vault_crossing(player,old,now)
     player["a"] = num(msg.get("a"), player["a"])
     rope=msg.get("rope")
     player["rope"]=[clamp(num(v,0),0,HUB_W) for v in rope] if isinstance(rope,list) and len(rope)==2 else None
@@ -1748,7 +1778,12 @@ def plan_bot(room, bot, now):
     if room.get("treasure") and math.dist(pos,position(room["treasure"]))<850:
         goal=position(room["treasure"])
     if room["mode"]=="hill":
-        goal=(1400,672) if math.dist(pos,(1400,672))>125 else None
+        distance_to_zone=math.dist(pos,(1400,672))
+        medicine=pack_spots(room)[4]
+        if bot["hp"]<45 and room["packs"][4]["ready"] and math.dist(pos,medicine)<400:
+            goal=medicine
+        elif not (distance_to_zone>520 and supplies and goal and math.dist(pos,goal)<175):
+            goal=(1400,672) if distance_to_zone>125 else None
     if room["mode"]=="ctf":
         own=room["flags"][bot["team"]]
         enemy=room["flags"]["blue" if bot["team"]=="red" else "red"]
@@ -1791,6 +1826,7 @@ def move_bot(room, bot, dt, now):
         speed *= 1.2
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
+    if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
     for offset in (0,.62,-.62,1.35,-1.35):
         nx = x + math.cos(angle+offset)*speed*dt
         ny = y + math.sin(angle+offset)*speed*dt
@@ -1803,6 +1839,7 @@ def move_bot(room, bot, dt, now):
                for other in room["players"].values()):
             continue
         bot["x"],bot["y"] = nx,ny
+        if room["mode"]=="ctf":vault_crossing(bot,pos,now)
         if not target:
             bot["a"] = angle+offset
         return
@@ -1919,7 +1956,7 @@ def tick_bots(room, dt, now):
                 continue
             x,y = respawn_spot(room,bot)
             set_level(bot,bot["level"])
-            bot.update(x=x,y=y,hp=100,alive=True,safe=now+SAFE_TIME,path=[],think=0,
+            bot.update(x=x,y=y,hp=100,alive=True,tide_until=0,safe=now+SAFE_TIME,path=[],think=0,
                        target=None,fire_at=now+.45,dodge_until=0)
         if now<bot.get("root",0):continue
         if now >= bot["think"]:
@@ -1976,6 +2013,8 @@ def begin_match(room, mode, now):
     room.update(history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
+    room["north_pack"]=False
+    room["packs"]=[dict(ready=True,timer=0.) for _ in pack_spots(room)]
     room.update(deck=None,cargo=[],repairs={})
     if mode=="dm":
         room["cargo"]=[CARGO_HP]*len(CARGO)
@@ -1993,7 +2032,7 @@ def begin_match(room, mode, now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
-        p.update(dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
+        p.update(tide_until=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
@@ -2574,7 +2613,7 @@ def on_pack(room, player, msg):
         index = int(msg.get("i"))
     except (TypeError, ValueError):
         return
-    if index < 0 or index >= len(room["packs"]):
+    if room["place"]!="arena" or index < 0 or index >= len(room["packs"]):
         return
     pack = room["packs"][index]
     dist = math.dist(pack_spots(room)[index],position(player))
@@ -2586,6 +2625,10 @@ def on_pack(room, player, msg):
     player["hp"] = min(cap, player["hp"] + HEAL)
     pack["ready"] = False
     pack["timer"] = PACK_WAIT
+    if room["mode"]=="hill" and index==4:
+        # Only one active infirmary. The next one opens across the hall.
+        room["north_pack"]=not room["north_pack"]
+        pack["timer"]=18
     broadcast(room, {"t": "healed", "id": player["id"], "hp": player["hp"], "i": index, "gain": player["hp"] - before})
 
 
@@ -2632,6 +2675,7 @@ async def on_spawn(room, player, msg):
         if dist > 140:
             spot = pick_spawn(room)
     player["x"], player["y"] = spot
+    player["tide_until"]=0
     player["hp"] = 100
     player["alive"] = True
     player["dodge"] = False

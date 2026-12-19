@@ -32,6 +32,12 @@ const input = {
 };
 
 const game = new Game(canvas, input);
+document.addEventListener("click",event=>{
+  const button=event.target.closest("button");
+  if(button && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
+},true);
+document.addEventListener("keydown",()=>sfx.unlock(),{once:true});
+document.addEventListener("pointerdown",()=>sfx.unlock(),{once:true});
 game.resize();
 let connecting = false;
 const victoryActions = document.getElementById("victory-actions");
@@ -391,6 +397,7 @@ form.addEventListener("submit", async event => {
   if (!roster.children.length) buildRoster();
   form.hidden = true;
   picker.hidden = false;
+  sfx.menuSound(true);
   lobby.classList.add("choosing");
   roster.querySelector('[aria-pressed="true"]').focus();
 });
@@ -401,6 +408,7 @@ outfit.onclick=()=>{
   changing=true;game.menuOpen=true;
   input.clear();setBusy(false);
   selectLook(game.player.look);
+  sfx.menuSound(true);
   backName.textContent="‹ Cancel";
   setStatus("");
   lobby.classList.remove("hidden");
@@ -420,7 +428,7 @@ backName.addEventListener("click",()=>{
 });
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
 document.querySelector("#play").onclick=()=>skills.showModal();
-skills.querySelector("button").onclick=()=>skills.close();
+skills.querySelector("button").onclick=()=>{skills.close();sfx.menuSound(true)};
 for(const [id,title,desc] of [
   ["hand","Mega Hook","Pull in and stun an enemy · 18 s"],["boots","Rocket Boots","Double speed for 2 s · 14 s"],
   ["heal","Heal","+40 HP · 22 s"],["golden","Golden Gun","One lethal shot · 35 s"],
