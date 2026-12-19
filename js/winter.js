@@ -139,7 +139,7 @@ export function practiceSpecial(g,ray=false){
  if(ray||key==="hand"||key==="blast")f.danceUntil=0;
  if(!ray)f.specialCd=1;
  if(key==="heal")f.hp=Math.min(100,f.hp+40);
- if(key==="boots"||key==="pierce")f.active=key==="boots"?2:6;
+ if(key==="boots"||key==="pierce")f.active=key==="boots"?1:6;
  if(key==="golden")f.gold=true;
  if(key==="blast"){
    f.hp=100;

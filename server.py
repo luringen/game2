@@ -90,7 +90,7 @@ BITE_RANGE, BITE_GAP, GOAL = 100, .5, 10
 RESPAWN_DELAY = 0.5
 CHASE_IMMUNITY = 1
 MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
-FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
+FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 10, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
 PLAY_WINDOW = 18.0
@@ -261,7 +261,24 @@ def break_cover(room,i,damage,now):
     room["cargo"][i]=max(0,room["cargo"][i]-damage)
     if not room["cargo"][i]:
         room["repairs"][i]=now+15
+        if random.random()<.35:
+            x,y,w,h=CARGO[i]
+            room["doubloons"][i]=(x+w/2,y+h/2,now+15)
         refresh_deck(room)
+
+def collect_doubloons(room,now):
+    drops=room["doubloons"]
+    for i,(x,y,expiry) in list(drops.items()):
+        if now>=expiry:
+            del drops[i]
+            continue
+        candidates=[p for p in room["players"].values() if p["alive"] and math.dist(position(p),(x,y))<=43]
+        if candidates:
+            p=min(candidates,key=lambda q:math.dist(position(q),(x,y)))
+            p.update(drain_end=now+15,drain_credit=0)
+            del drops[i]
+            broadcast(room,dict(t="doubloon",id=p["id"],x=x,y=y))
+
 
 def repair_deck(room,now):
     for i,at in list(room["repairs"].items()):
@@ -623,6 +640,7 @@ def public_player(room, p, ult=False):
         "rating": p.get("session",{}).get("rating"),
         "level": p["level"],
         "special":p.get("special"),"specialCd":left(p,"skill_at"),"active":left(p,"active"),
+        "drain":left(p,"drain_end") if room["phase"]=="play" else 0,
         "tide":left(p,"tide_until") if room["mode"]=="ctf" else 0,
         "boost":left(p,"boost_end"),"boostCd":left(p,"boost_at"),
         "rope":p.get("rope"),
@@ -738,6 +756,7 @@ def match_blob(room):
         "flags": public_flags(room, now) if room.get("mode") == "ctf" else [],
         "result": room.get("result"),
         "waiting": len(room["pending"]),
+        "doubloons":[[x,y,round(end-now,2)] for x,y,end in room.get("doubloons",{}).values()] if phase=="play" else [],
         "cargo":room.get("cargo") if room["mode"]=="dm" else None,
         "ctf": room.get("ctf_score") or {"blue": 0, "red": 0},
     }
@@ -1123,7 +1142,7 @@ def kill_player(room, victim, attacker):
                                   expires=time.monotonic()+8))
     victim["level"] = max(1, victim["level"] - 2)
     victim["armed"] = "pistol"
-    victim.update(combo=0, combo_until=0)
+    victim.update(combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,time.monotonic())
     victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
@@ -1185,7 +1204,7 @@ def save_moment(room,now,event=None):
             room["cast"][pid]=[p["name"],p["look"],p.get("special")]
             if not p["alive"]:continue
             bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],p.get("dancing"),
-                p.get("gold"),p["safe"]>now,p.get("active",0)>now)) if v)
+                p.get("gold"),p["safe"]>now,p.get("active",0)>now,p.get("drain_end",0)>now)) if v)
             actors[pid]=[round(p["x"]),round(p["y"]),round(p["a"],3),p["hp"],p["level"],
                          p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
         bombs=[[g["owner"],round(g["x"]),round(g["y"]),round(g["end"]-now,2),round(g["vx"]),round(g["vy"])] for g in room["bombs"]]
@@ -1261,6 +1280,13 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if attacker and victim is not attacker and room["phase"]=="play":
         now=time.monotonic()
         attacker["damage"]=attacker.get("damage",0)+before-victim["hp"]+soaked
+        if attacker["alive"] and now<attacker.get("drain_end",0):
+            # One HP per four actual HP lost, carrying fractions across pellets.
+            heal,attacker["drain_credit"]=divmod(attacker.get("drain_credit",0)+before-victim["hp"],4)
+            gain=min(heal,max_hp(room,attacker)-attacker["hp"])
+            if gain>0:
+                attacker["hp"]+=gain
+                broadcast(room,dict(t="healed",id=attacker["id"],hp=attacker["hp"],gain=gain,drain=True))
         helpers=victim.setdefault("helpers",{})
         helpers[attacker["id"]]=now
         if not victim["hp"]:
@@ -2015,7 +2041,7 @@ def begin_match(room, mode, now):
     room["mode"] = mode
     room["north_pack"]=False
     room["packs"]=[dict(ready=True,timer=0.) for _ in pack_spots(room)]
-    room.update(deck=None,cargo=[],repairs={})
+    room.update(deck=None,cargo=[],repairs={},doubloons={})
     if mode=="dm":
         room["cargo"]=[CARGO_HP]*len(CARGO)
         refresh_deck(room)
@@ -2032,7 +2058,7 @@ def begin_match(room, mode, now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
-        p.update(tide_until=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
+        p.update(drain_end=0,tide_until=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
@@ -2169,6 +2195,8 @@ def update_match(room, dt, now):
     if room.get("invite"):
         resolve_invite(room,now)
     if room.get("place") != "arena":
+        for p in room["players"].values():
+            if 0<p["wall_end"]<=now:lower_wall(p,now)
         if room.get("phase") == "result" and not room["pending"]:
             room["phase"] = "hub"
             room["mode"] = ""
@@ -2226,6 +2254,7 @@ def update_match(room, dt, now):
         history=room["history"]
         if not history or now-history[-1][0]>=.045:
             save_moment(room,now)
+        collect_doubloons(room,now)
         treasure_tick(room,now)
     tick_combat(room,dt,now)
     if room.get("ult") and now > room.get("ult_until", 0):
@@ -2349,9 +2378,18 @@ def special_move(room,p,msg,now):
                 hurt_player(room,q,p,500,source="blast")
         p["hp"]=100
     else:
-        p["active"]=now+(2 if key=="boots" else 6)
+        p["active"]=now+(1 if key=="boots" else 6)
     p["skill_at"]=now+SPECIALS[key]
     broadcast(room,event)
+    broadcast(room,snap_of(room))
+
+
+def shield_command(room,player,msg,now):
+    if msg.get("up") and now>=player["wall_ready"] and not player["wall_end"]:
+        player.update(a=num(msg.get("a"),player["a"]),wall_end=now+WALL_TIME,dodge=False,knife=False)
+    elif not msg.get("up"):
+        lower_wall(player,now)
+    enqueue(player,dict(t="wall_ack",up=bool(msg.get("up"))))
     broadcast(room,snap_of(room))
 
 
@@ -2823,7 +2861,7 @@ async def handle_message(session, writer, host, raw):
         a=num(msg.get("a"),player["a"])
         if key=="blade":
             broadcast(room,dict(t="blade",id=player["id"],x=x,y=y,a=a),skip=player["id"])
-        elif key in (player["special"],"ray") and x>1500:
+        elif key in (player["special"],"ray"):
             d=clamp(num(msg.get("d"),0),0,2000)
             broadcast(room,dict(t="special",id=player["id"],key=key,x=x,y=y,a=a,d=d,
                 target=msg.get("target") if msg.get("target") in ("target0","target1","target2") else None,
@@ -2871,6 +2909,17 @@ async def handle_message(session, writer, host, raw):
             bite(room,player,now)
         if kind not in ("state","say"):
             return
+    if room["phase"]=="hub":
+        if kind=="wall":
+            shield_command(room,player,msg,now)
+            return
+        if kind=="bomb":
+            if now>=max(player["bomb_ready"],player["wall_end"]):
+                player["bomb_ready"]=now+BOMB_CD
+                # Only relay a visual launch. Never add a damaging projectile.
+                broadcast(room,dict(t="practice_bomb",id=player["id"],x=player["x"],y=player["y"],
+                                    a=num(msg.get("a"),player["a"])),skip=player["id"])
+            return
     if room["phase"]=="play":
         # A projectile that left the weapon before a shield or stun can still land.
         in_flight = kind=="hit" and not msg.get("knife") and str(msg.get("w")) in PROJECTILES
@@ -2894,12 +2943,7 @@ async def handle_message(session, writer, host, raw):
                 blocks_shot(room,target,num(msg.get("angle")),150 if msg.get("w")=="sniper" else 34,msg.get("x"),msg.get("y"))
             return
         if kind=="wall" and player["alive"]:
-            if msg.get("up") and now>=player["wall_ready"] and not player["wall_end"]:
-                player.update(a=num(msg.get("a"),player["a"]),wall_end=now+WALL_TIME,dodge=False,knife=False)
-            elif not msg.get("up"):
-                lower_wall(player,now)
-            enqueue(player,dict(t="wall_ack",up=bool(msg.get("up"))))
-            broadcast(room,snap_of(room))
+            shield_command(room,player,msg,now)
             return
         if player["wall_end"]>now and kind not in ("state","say") and not in_flight:
             return

@@ -74,11 +74,11 @@ export function abilities(h){
   list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
   if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,KNIFE_CD,f.knifeT>0);
   add("hook","RMB","hook",f.grappleCd,f.grappleMax||(h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5),!!f.grapple);
-  if(!h.chase&&f.special&&(!h.lounge||(f.x>1550&&f.x<2650)))
-    add(f.special,"E","KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
+  if(!h.chase&&f.special)
+    add(f.special,h.interacting?"V":"E",h.lounge?"KeyV":"KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
   if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
-  if(!h.lounge&&!h.chase){
-    add("bomb","CTRL","ControlLeft",f.bombCd,25);
+  if(!h.chase){
+    add("bomb","CTRL","ControlLeft",f.bombCd,10);
     add("wall",f.wall?"M4":"SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
     if(f.wall)Object.assign(list.at(-1),{fill:f.wall/WALL_TIME,timer:f.wall.toFixed(1)});
   }
@@ -153,6 +153,11 @@ function header(c,h,w){
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
     if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
   });
+  if(h.player.drain>0&&!h.duelTitle){
+    const y=h.chest?98:59;
+    panel(c,mid-78,y,156,25,"#54ff9c","#082924ee");
+    text(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",mid,y+13,15,"#75ffb1");
+  }
   if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&h.duelTitle){
     const span=Math.min(244,w*.6);
     panel(c,mid-span/2,59,span,27,gold,"#09172af2");

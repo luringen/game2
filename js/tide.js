@@ -90,9 +90,32 @@ export function rigging(c,f,t){
   c.restore();
 }
 
+export function drawDoubloon(c,[x,y,left],t){
+  c.save();c.translate(x,y);
+  glow(c,0,0,66,"#26ff85aa");
+  ring(c,0,0,26,"#75ffb5",3,-tau/4,-tau/4+tau*Math.max(0,left/15));
+  c.translate(0,Math.sin(t*4)*4);
+  c.scale(.72+.28*Math.cos(t*3),1);
+  c.fillStyle="#ffbf35";c.beginPath();c.arc(0,0,18,0,tau);c.fill();
+  ring(c,0,0,18,"#713514",3);ring(c,0,0,15,"#fff4aa",2);
+  c.fillStyle="#075338";c.beginPath();c.arc(0,-2,10,0,tau);c.fill();
+  c.fillRect(-6,4,12,6);c.fillStyle="#7dffc7";
+  for(const a of [-6,2])c.fillRect(a,-4,4,5);
+  c.restore();
+}
+
 export function motion(c,f,t){
   c.save();c.translate(f.x,f.y);
   c.fillStyle="#130c2444";c.beginPath();c.ellipse(6,16,24,10,.12,0,tau);c.fill();
+  if(f.drain>0){
+    glow(c,0,4,74+6*Math.sin(t*5),"#42ff80a6");
+    c.strokeStyle="#65ffab";c.lineWidth=2;
+    c.beginPath();c.ellipse(0,12,34,21,0,0,tau);c.stroke();
+    for(let i=0;i<9;i++){
+      const u=(i/9+t*.72)%1,x=34*Math.cos(i*2.4+t),y=18-58*u;
+      c.fillStyle="#9cffba";c.fillRect(x-3,y,8,2);c.fillRect(x,y-3,2,8);
+    }
+  }
   if(f.invuln>0&&!f.monster){
     ring(c,0,0,32,"#b8ffff99",2,-Math.PI/2,-Math.PI/2+tau*Math.min(1,f.invuln));
   }

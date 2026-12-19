@@ -1,5 +1,5 @@
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
-import {finishDeck,harbour,motion,rigging,signals} from "./tide.js";
+import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
 import {playOfGame,startReplay,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
@@ -484,6 +484,10 @@ export class Game {
         sfx.pulse(1200-g.life*300,.06,.06);
       }
     }
+    if(this.phaseName==="hub"&&this.bombs.length){
+      for(const g of this.bombs)if(g.life<=0)this.explode({...g,cosmetic:true});
+      this.bombs=this.bombs.filter(g=>g.life>0);
+    }
     if(this.frozen){
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
@@ -651,7 +655,7 @@ export class Game {
 
   setWall(up) {
     const f=this.player;
-    if(!f || this.phaseName!=="play" || this.place!=="arena" || this.victory ||
+    if(!f || !["play","hub"].includes(this.phaseName) || this.victory ||
        this.chatOpen || this.consoleOpen || this.menuOpen || f.down || f.respawn>0 || f.root>0)return;
     if(up){
       if(f.wall || f.wallCd || f.wallPending!=null)return;
@@ -748,10 +752,13 @@ export class Game {
       this.fireGrapple(f);
     }
     f.hookLock = !!hook;
+    // V remains available when E is reserved for an arcade or the map table.
+    if(this.phaseName==="hub"&&pressed("KeyV")&&!f.practiceLock)practiceSpecial(this);
+    f.practiceLock=keys.has("KeyV");
     if (!this.chase && pressed("KeyE") && !f.useLock) this.tryUse(f);
     f.useLock = keys.has("KeyE");
     const bomb=pressed("ControlLeft")||pressed("ControlRight");
-    if(bomb && !f.bombHeld && !f.bombCd && this.phaseName==="play" && this.place==="arena"
+    if(bomb && !f.bombHeld && !f.bombCd && ["play","hub"].includes(this.phaseName)
        && !this.bombs.some(g=>g.owner===f.id)){
       f.danceUntil=0;
       this.startLaunch(f,f.angle);
@@ -760,7 +767,7 @@ export class Game {
       this.advanceBomb(g,64/THROW_SPEED);
       this.bombs.push(g);
       this.net?.send({t:"bomb",a:f.angle});
-      f.bombCd=25;
+      f.bombCd=10;
     }
     f.bombHeld=bomb;
     if (!firing) f.castLock = false;
@@ -1786,6 +1793,22 @@ export class Game {
       this.feed.unshift({ text: "Lost connection to the room", life: 8, color: "#a33b32" });
       return;
     }
+    if(msg.t==="practice_bomb"&&this.phaseName==="hub"){
+      this.startLaunch(this.fighters.find(f=>f.id===msg.id),msg.a);
+      const g={owner:msg.id,x:msg.x,y:msg.y,vx:THROW_SPEED*Math.cos(msg.a),
+        vy:THROW_SPEED*Math.sin(msg.a),life:BOMB_FUSE};
+      this.advanceBomb(g,64/THROW_SPEED);
+      this.bombs.push(g);
+      return;
+    }
+    if(msg.t==="doubloon"){
+      this.spark(msg.x,msg.y,"#58ff9b",24);
+      if(msg.id===this.netId){
+        this.duelTitle="LIFESTEAL  +15s";this.duelUntil=this.time+1.6;
+        sfx.chime([523,784,1047,1319]);
+      }
+      return;
+    }
     if(msg.t==="loot"){
       const winner=this.fighters.find(f=>f.id===msg.id);
       this.spark(msg.x,msg.y,"#ffcf55",24);
@@ -1955,7 +1978,11 @@ export class Game {
       f.boost=p.boost;f.boostCd=p.boostCd;
       if(!p.hp||transition){f.danceUntil=0;f.launch=null;}
       f.special=p.special;
-      if(f.isPlayer && next==="hub" && !transition)continue;
+      f.drain=p.drain||0;
+      if(f.isPlayer && next==="hub" && !transition){
+        if(f.wallPending==null){f.wall=p.wall||0;f.wallCd=p.wallCd||0}
+        continue;
+      }
       f.specialCd=p.specialCd;f.active=p.active;f.gold=p.gold;f.root=p.root;
       if(transition||!p.hp||!f.root)f.tow=null;
       if(f.root&&!f.tow){f.x=f.tx=p.x;f.y=f.ty=p.y;f.grapple=null;f.dodgeT=0}
@@ -2363,7 +2390,7 @@ export class Game {
       });
       if (f.isPlayer) {
         this.healFlash = 0.35;
-        sfx.heal();
+        if(!msg.drain)sfx.heal();
       }
     }
   }
@@ -2528,8 +2555,8 @@ export class Game {
       for(const axis of ["x","y"]){
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
-        if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<WALL+8||g.y>this.bounds.maxY-8||
-           (!wideDeck(this.mode)&&inLagoon(g.x,g.y-(this.mode==="dm"?DM_PAD:0),8))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+        if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<this.bounds.minY+8||g.y>this.bounds.maxY-8||
+           (this.place!=="hub"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y-(this.mode==="dm"?DM_PAD:0),8))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -2735,7 +2762,7 @@ export class Game {
     if (this.place === "hub") {
       if(atArcade(f)&&!this.invite)return this.openArcade?.();
       const button = nearbyMap(f);
-      if(!button&&f.x>1550&&f.x<2650&&this.phaseName==="hub")practiceSpecial(this);
+      if(!button&&this.phaseName==="hub")practiceSpecial(this);
       if (button && this.phaseName !== "result") {
         sfx.useBlip();
         if(this.online&&!this.invite)this.chooseMode?.(button.id);
@@ -3028,7 +3055,8 @@ export class Game {
     this.monsterSpeed=msg.speed;
     this.eaten=msg.eaten;
     this.goal=msg.goal;
-    this.syncBombs(msg.bombs||[],changed);
+    this.doubloons=msg.doubloons||[];
+    if(msg.phase!=="hub"||changed)this.syncBombs(msg.bombs||[],changed);
     if(changed){
       sfx.phaseSound(msg.phase,msg.remaining);
       if(msg.mode==="monster"&&msg.phase==="versus")sfx.countIn(msg.remaining);
@@ -3276,6 +3304,7 @@ export class Game {
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
+    for(const coin of this.doubloons||[])drawDoubloon(ctx,coin,this.calm?0:this.time);
     if(this.treasure)treasureArt(ctx,this.treasure,this.calm?0:this.time);
     for (const coin of this.coins) drawCoin(ctx, coin, this.time);
     for (const item of this.items){
@@ -3417,6 +3446,7 @@ export class Game {
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
+      interacting:this.place==="hub"&&!!(atArcade(this.player)||nearbyMap(this.player)),
       player: this.player,
       showCoins: COINS_ON,
 

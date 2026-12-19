@@ -193,7 +193,7 @@ function sample(r,t){
       angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
       hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
       dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,emote:!!(bits&4),gold:!!(bits&8),
-      invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
+      drain:bits&64,invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
     if(f.deadLife!==life)g.fighters.push(f);
   }
   while(r.cursor<reel.events.length&&reel.events[r.cursor][0]<=t){

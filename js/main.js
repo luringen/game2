@@ -430,7 +430,7 @@ const skills=document.querySelector("#skills"),ready=document.querySelector("#re
 document.querySelector("#play").onclick=()=>skills.showModal();
 skills.querySelector("button").onclick=()=>{skills.close();sfx.menuSound(true)};
 for(const [id,title,desc] of [
-  ["hand","Mega Hook","Pull in and stun an enemy · 18 s"],["boots","Rocket Boots","Double speed for 2 s · 14 s"],
+  ["hand","Mega Hook","Pull in and stun an enemy · 18 s"],["boots","Rocket Boots","Double speed for 1 s · 14 s"],
   ["heal","Heal","+40 HP · 22 s"],["golden","Golden Gun","One lethal shot · 35 s"],
   ["blast","Suicide Bomber","Blast nearby enemies · 90 s"],["pierce","Wallhacker","Shoot through walls for 6 s · 25 s"]]){
   const b=document.createElement("button");
