@@ -1,5 +1,5 @@
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
-import {drawCargo} from "./pirate.js";
+import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
@@ -1870,6 +1870,7 @@ export class Game {
       f.objective=p.objective||0;
       if (typeof p.deaths === "number") f.deaths = p.deaths;
       if (typeof p.streak === "number") f.streak = p.streak;
+      if(f.isPlayer)f.nemeses=p.nemeses||[];
       if (typeof p.shield === "number" && !(f.isPlayer&&next==="hub"&&!transition)) {
         if (!(f.isPlayer && f.shield > p.shield && f.shieldAt && this.time - f.shieldAt < 0.45)) f.shield = p.shield;
       }
@@ -2207,6 +2208,24 @@ export class Game {
         streak: msg.streak,
         deaths: msg.deaths,
       });
+      if(this.mode==="dm" && this.phaseName==="play"){
+        const killer=this.fighters.find(f=>f.id===msg.attacker);
+        const mine=killer?.isPlayer;
+        let title="";
+        if(msg.rivalry==="first")title=mine?"FIRST BLOOD":"FIRST BLOOD  ·  "+(killer?.name||"Pirate");
+        if(msg.rivalry==="revenge"&&mine)title="REVENGE";
+        if(msg.rivalry==="nemesis"&&victim.isPlayer&&killer)title="NEMESIS  ·  "+killer.name;
+        if(!title&&mine&&[3,5,7,10].includes(msg.streak))title=msg.streak+" KILL STREAK";
+        if(title){
+          this.duelTitle=title;
+          this.duelUntil=this.time+1.85;
+          this.fragPop=0;
+          if(mine&&msg.rivalry==="revenge"){
+            this.spark(victim.x,victim.y,"#ffcc61",18);
+            sfx.chime([392,523,784]);
+          }
+        }
+      }
     }
   }
 
@@ -2928,6 +2947,7 @@ export class Game {
       this.spoken=0;
       if(msg.phase==="ready"){
         this.minutePlayed=false;
+        this.duelUntil=0;
         this.victory=null;
         this.spawnWait=0;
         this.input.clear();
@@ -3178,6 +3198,9 @@ export class Game {
         const carried=this.flags.find(flag=>flag.carrier===f.id);
         if(carried)banner(ctx,{team:carried.team,x:f.x,y:f.y},this.calm?0:this.time,true);
       }
+      if(this.mode==="dm"&&this.phaseName==="play"&&this.place==="arena"){
+        pirateWake(ctx,f,this.calm?0:this.time,this.player?.nemeses?.includes(f.id));
+      }
       f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster) seaBeast(ctx,f,this.time,this.chase && (this.remaining<=10||f.boost>0),this.calm);
@@ -3267,6 +3290,7 @@ export class Game {
 
       surf: this.player.surf || 0,
       prompt: this.prompt,
+      duelTitle:this.time<this.duelUntil?this.duelTitle:"",
       flagMessage:this.time<this.flagUntil?this.flagMessage:"",overtime:this.overtime,
       ctf: this.ctf, mode:this.mode, flags:this.flags, control:this.control,
       feed: this.feed,

@@ -148,7 +148,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     text(c,result.draw?"–":String(rank+1),x,y+height*.24,portrait?54:34,color,wide-10,true);
     text(c,row.name+(me?" (you)":""),x,y+height*.48,size,"#fff5dc",wide-16);
     text(c,summary(row),x,y+height*.69,portrait?19:20,color,wide-14);
-    text(c,(result.mode==="dm"?row.deaths+" deaths  ·  "+row.bounties+" bounty":result.mode==="monster"?(result.winners.includes(row.id)?"Victory":"Defeat"):row.frags+" kills · "+row.deaths+" deaths"),x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
+    text(c,(result.mode==="dm"?row.deaths+" deaths  ·  "+row.bounties+" bounty  ·  Best streak "+(row.bestRun||0):result.mode==="monster"?(result.winners.includes(row.id)?"Victory":"Defeat"):row.frags+" kills · "+row.deaths+" deaths"),x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
     c.save();
     c.translate(x,y-(portrait?78:60)-hop);
     const zoom = portrait?2.45:1.9;
@@ -169,7 +169,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[last.look] || LOOKS.ember,
       emote:true,isPlayer:last.id===id},t);
     c.restore();
-    text(c,"4.  "+last.name+(last.id===id?" (you)":"")+"    ·    "+summary(last)+"    ·    "+last.deaths+" deaths"+(result.mode==="dm"?" · "+last.bounties+" bounty":""),
+    text(c,"4.  "+last.name+(last.id===id?" (you)":"")+"    ·    "+summary(last)+"    ·    "+last.deaths+" deaths"+(result.mode==="dm"?" · "+last.bounties+" bounty · Best streak "+(last.bestRun||0):""),
       mid+21,floor+40,22,"#fff1c9",step*3-88);
   }
   c.restore();

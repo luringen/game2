@@ -21,6 +21,33 @@ export function skull(c,x,y,s){
  for(let i=-1;i<=1;i++)line(c,i*5,5,i*5,13,"#fff2c2",4);
  c.restore();
 }
+// Short ember wakes stay below the weapon, name and health bar.
+const wakeColors=["#4bffe0","#ffd05b","#ff783d","#db89ff"];
+export function pirateWake(c,f,t,marked){
+ const tier=f.streak>=10?4:f.streak>=7?3:f.streak>=5?2:f.streak>=3?1:0;
+ if(!marked&&!tier)return;
+ c.save();
+ c.translate(f.x,f.y+19);
+ if(tier){
+   const col=wakeColors[tier-1];
+   glow(c,0,1,34,col+"68");
+   for(let i=0;i<4+tier*2;i++){
+     const life=(i*.618+t*1.35)%1;
+     const x=(i%2?1:-1)*(17+10*life+3*Math.sin(i+t*4));
+     const y=6-life*(16+tier*5);
+     c.globalAlpha=1-life;
+     poly(c,col,x-2,y,x,y-4-tier,x+2,y,x,y+3);
+     dot(c,x,y,1,"#fff9c9");
+   }
+   c.globalAlpha=1;
+ }
+ if(marked){
+   c.translate(0,16);
+   dot(c,0,0,12,ink);dot(c,0,0,10,"#c02749");
+   skull(c,0,0,.49);
+ }
+ c.restore();
+}
 export function seaMenu(c,w,h,t){
  c.save();
  const portrait=w<700 && h>w;

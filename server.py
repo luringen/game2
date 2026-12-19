@@ -616,6 +616,7 @@ def public_player(room, p, ult=False):
         "powerups": p["powerups"], "objective":round(p.get("objective",0),2),
         "deaths": p["deaths"],
         "streak": p["streak"],
+        "nemeses": [pid for pid,n in p.get("losses",{}).items() if n>=3] if room["mode"]=="dm" and room["phase"]=="play" else [],
         "dodge": 1 if p["dodge"] else 0,
         "dancing": p.get("dancing",False) and p["alive"] and room["phase"] in ("hub","play"),
         "knife": 1 if p["knife"] else 0,
@@ -894,6 +895,7 @@ def new_player(room, pid, name, spot, team=""):
 def forget_player(room, pid):
     room["pending"].discard(pid)
     for other in room["players"].values():
+        other.get("losses",{}).pop(pid,None)
         if other.get("target") and other["target"]["id"] == pid:
             other.update(target=None, path=[], think=0)
     if room["ult"] == pid:
@@ -1055,6 +1057,22 @@ def release_items(room, pid):
         holder["kit"] = {}
 
 
+def rivalry(room,victim,attacker):
+    if room["mode"]!="dm" or room["phase"]!="play":
+        return ""
+    # Pairwise, so fighting a third pirate cannot erase an outstanding rivalry.
+    aid,vid=attacker["id"],victim["id"]
+    revenge=attacker.setdefault("losses",{}).pop(vid,0)>=3
+    losses=victim.setdefault("losses",{})
+    losses[aid]=losses.get(aid,0)+1
+    attacker["bestRun"]=max(attacker.get("bestRun",0),attacker["streak"])
+    if not room.get("firstBlood"):
+        room["firstBlood"]=True
+        return "first"
+    if revenge:return "revenge"
+    return "nemesis" if losses[aid]==3 else ""
+
+
 def kill_player(room, victim, attacker):
     # Check the lead before applying the frag, including a kill that ties the score.
     if attacker and attacker is not victim and attacker["alive"] and bounty_target(room) == victim["id"]:
@@ -1101,6 +1119,7 @@ def kill_player(room, victim, attacker):
         if room.get("mode") == "dm" and attacker["streak"] >= 7 and not attacker.get("surf_used"):
             attacker["surf_used"] = True
             attacker["surf_until"] = time.monotonic() + 10
+        return rivalry(room,victim,attacker)
 
 
 def absorb(victim, amount):
@@ -1119,10 +1138,9 @@ def allies(a,b):
 def hurt_player(room, victim, attacker, amount, knife=False):
     if attacker and victim is not attacker and allies(victim,attacker):return
     soaked = absorb(victim, amount)
-    if victim["hp"] <= 0:
-        kill_player(room, victim, attacker)
+    event=kill_player(room,victim,attacker) if victim["hp"]<=0 else ""
     broadcast(room, {
-        "t": "hurt",
+        "t": "hurt", "rivalry":event,
         "combo": attacker["combo"] if attacker and victim["hp"] <= 0 else 0,
         "id": victim["id"],
         "hp": victim["hp"],
@@ -1805,7 +1823,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room.update(deck=None,cargo=[],repairs={})
@@ -1826,7 +1844,7 @@ def begin_match(room, mode, now):
     players = list(room["players"].values())
     for i, p in enumerate(players):
         p.update(dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
-        p.update(combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
+        p.update(losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
         p["pending_shots"] = {}
@@ -2213,7 +2231,7 @@ def ranking(room):
         team_score=room["ctf_score"].get(p["team"],0)
         return (-team_score,-p.get("objective",0),-p["frags"],p["deaths"])
     rows=sorted(room["players"].values(),key=order)
-    return [{k:p.get(k,0) for k in ("id","look","name","team","frags","deaths","bounties","powerups","objective")} for p in rows]
+    return [{k:p.get(k,0) for k in ("id","look","name","team","frags","deaths","bounties","powerups","objective","bestRun")} for p in rows]
 
 
 def bite(room,p,now):

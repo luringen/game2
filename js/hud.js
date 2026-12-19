@@ -139,6 +139,10 @@ function header(c,h,w){
     const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
     panel(c,x,7,width-3,37,r.isPlayer?mint:"#34536a",r.isPlayer?"#063d44ee":"#071625e8");
     portrait(c,r,x+16,tiny?19:25,tiny?26:36);
+    if(h.mode==="dm"&&h.phase==="play"&&h.player.nemeses?.includes(r.id)){
+      panel(c,x+3,39,width-9,15,"#fa5974","#681636");
+      text(c,"NEMESIS",x+width/2,47,10,"#fff",width-13);
+    }
     text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:25,tiny?10:14,color,tiny?width-9:width-66);
     text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     if(r.team && !h.lounge){
@@ -148,6 +152,11 @@ function header(c,h,w){
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
     if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
   });
+  if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&h.duelTitle){
+    const span=Math.min(244,w*.6);
+    panel(c,mid-span/2,59,span,27,gold,"#09172af2");
+    text(c,h.duelTitle,mid,73,16,gold,span-16);
+  }
   if(!h.lounge&&h.mode==="ctf"){
     const half=Math.min(178,w*.47);
     panel(c,mid-half,52,half*2,32,mint);
