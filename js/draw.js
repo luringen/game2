@@ -607,7 +607,7 @@ function drawDeckRamp(ctx, p, side) {
   ctx.stroke();
 }
 
-function drawPlateauArt(ctx, p) {
+function drawPlateauArt(ctx, p, escape) {
   ctx.fillStyle = "rgba(12, 18, 24, 0.35)";
   ctx.beginPath();
   ctx.roundRect(p.x + 8, p.y + 10, p.w, p.h, 16);
@@ -632,7 +632,17 @@ function drawPlateauArt(ctx, p) {
   drawDeckRamp(ctx, p, "bottom");
 
   if (p.kind === "deck") {
-    for (const x of [p.x,p.x+p.w-28]) drawTimber(ctx,{x,y:p.y,w:28,h:p.h});
+    for (const x of [p.x,p.x+p.w-28]){
+      if(escape){
+        for(const y of [p.y,p.y+p.h-36])drawTimber(ctx,{x,y,w:28,h:36});
+        ctx.fillStyle="#54323a";ctx.fillRect(x-9,p.y+36,46,88);
+        for(let i=0;i<8;i++){
+          ctx.fillStyle=i%2?"#bb794d":"#dc9e60";
+          ctx.fillRect(x-8,p.y+37+11*i,44,9);
+        }
+        ctx.fillStyle="#79ffec";ctx.fillRect(x+11,p.y+43,5,74);
+      }else drawTimber(ctx,{x,y:p.y,w:28,h:p.h});
+    }
     const rail = (p.w-110)/2-28;
     for (const y of [p.y,p.y+p.h-28]) {
       for (const x of [p.x+28,p.x+p.w-28-rail]) drawTimber(ctx,{x,y,w:rail,h:28});
@@ -1131,8 +1141,9 @@ function drawMetalBlock(ctx, c) {
   ctx.fillRect(x + 4, y + 4, Math.max(8, w - 8), 4);
 }
 
-const deckTiles=new Map();
-export function drawRoomLife(ctx, time, alarm) {
+const deckCache=[new Map(),new Map()];
+export function drawRoomLife(ctx, time, alarm, escape=false) {
+  const deckTiles=deckCache[Number(escape)];
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
   ctx.save();
@@ -1164,7 +1175,7 @@ export function drawRoomLife(ctx, time, alarm) {
       tile.width=p.w+40;tile.height=p.h+180;
       const c=tile.getContext("2d");
       c.translate(20-p.x,90-p.y);
-      drawPlateauArt(c,p);
+      drawPlateauArt(c,p,escape);
       deckTiles.set(p,tile);
     }
     ctx.drawImage(deckTiles.get(p),p.x-20,p.y-90);
@@ -2923,7 +2934,7 @@ function drawHubLife(ctx, scene) {
       ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
       const score=result.mode==="hill"?row.objective.toFixed(1)+" s held":
         result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
-        result.mode==="monster"?(row.id===result.hunter?row.objective+" devoured":row.deaths+" times eaten"):
+        result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
         row.frags+" kills   ·   "+row.deaths+" deaths";
       ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" powerups",
         cx,tv.y+61+i*19,scene.tvWidth);

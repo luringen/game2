@@ -1,10 +1,11 @@
+import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
 import {playOfGame,startReplay,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
-import { seaMenu, hull, seaBeast, barrier, bombArt, shockwave } from "./pirate.js";
+import { seaMenu, hull, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
@@ -47,7 +48,7 @@ const GRAPPLE_CD = 7.5;
 const GRAPPLE_RANGE = 780;
 const TAUNT_RANGE = 450;
 const GRAPPLE_SPEED = 1120;
-const MATCH_LEN = 180;
+const MATCH_LEN = 300;
 const PODIUM_LEN = 8;
 const ULT_TIME = 8;
 const COINS_ON = false;
@@ -329,8 +330,9 @@ export class Game {
     }
     // Aim and rendering share the same centre, even during a dash or respawn.
     const scale = Math.max(this.cssH / CAMERA_HEIGHT, this.cssW / spanW) * (this.input.touch ? 1 : 0.85);
-    return { scale, camX: this.player?.x ?? originX + spanW/2,
-      camY: this.player?.y ?? spanH/2 };
+    const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
+      (this.chase&&this.watching)||this.player;
+    return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
   }
 
   screenToWorld(cssX, cssY) {
@@ -462,7 +464,8 @@ export class Game {
     this.shake=Math.max(0,(this.shake||0)-dt*28);
     this.remaining=Math.max(0,((this.phaseEnd||0)-performance.now())/1000);
 
-    if(this.chase || (this.phaseName==="play" && this.place==="arena" && (this.mode!=="monster"))){
+    if(this.chase)huntUpdate(this);
+    if(this.phaseName==="play" && this.place==="arena"){
       sfx.finalSeconds(this.remaining);
     }
     if(this.phaseName==="play"&&this.phaseEnd&&this.place==="arena"&&this.remaining<=60&&!this.minutePlayed){this.minutePlayed=true;sfx.cue(2)}
@@ -712,7 +715,7 @@ export class Game {
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
-    const speed = PLAYER_SPEED * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = PLAYER_SPEED * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       const len=Math.hypot(mx,my);
       if(len)this.moveEntity(f,mx/len*speed*dt,my/len*speed*dt);
@@ -722,14 +725,12 @@ export class Game {
       const len=Math.hypot(mx,my);
       if(pressed("Space")&&!f.spaceLock&&!f.boostCd)this.net?.send({t:"boost"});
       f.spaceLock=keys.has("Space");
-      const step=PLAYER_SPEED*this.monsterSpeed*(f.boost>0?1.85:1)*dt;
+      const step=PLAYER_SPEED*this.monsterSpeed*(f.tired>0?.48:f.boost>0?1.65:1)*dt;
       if(len)this.moveEntity(f,mx/len*step,my/len*step);
-      if(pressed("KeyE") && !f.biteCd){
-        this.stateAcc=.05;
-        this.sendState(0);
-        f.biteCd=.5;
-        this.net?.send({t:"bite"});
-      }
+      if(pressed("KeyE")&&!f.scanLock)this.net?.send({t:"vision"});
+      f.scanLock=keys.has("KeyE");
+      if(touch?.taps.has("Devour"))this.net?.send({t:"bite"});
+      if(touch?.taps.has("Slam"))this.net?.send({t:"slam"});
       return;
     }
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
@@ -805,6 +806,10 @@ export class Game {
       f.laserOn = false;
     }
     if (firing && !this.chase) this.shoot(f);
+    if(firing && this.chase && !f.cooldown){
+      f.cooldown=f.charge>0?.14:.225;
+      this.net?.send({t:"pulse",a:f.angle});
+    }
   }
 
   startDodge(f, mx, my) {
@@ -820,7 +825,7 @@ export class Game {
     if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
-        f.dodgeCdMax = this.chase ? .95 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1)*(this.mode==="ctf" ? .9 : 1);
+        f.dodgeCdMax = this.chase ? .78 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1)*(this.mode==="ctf" ? .9 : 1);
         f.dodgeCd = f.dodgeCdMax;
       }
     }
@@ -1195,6 +1200,7 @@ export class Game {
       return true;
     }
     for (const f of this.fighters) {
+      if(this.chase&&!f.monster)continue;
       if (f.id === b.owner || f.respawn > 0 || f.dodgeT > 0 || f.invuln>0) continue;
       if(this.mode==="ctf" && f.team){
         b.team ||= this.fighters.find(owner=>owner.id===b.owner)?.team;
@@ -1786,6 +1792,7 @@ export class Game {
   }
 
   onNet(msg) {
+    if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);
     if (!this.online && msg.t !== "closed") return;
     if (msg.t === "closed") {
       if (!this.online) return;
@@ -1995,6 +2002,12 @@ export class Game {
       f.monster=msg.match?.monster===f.id;
       f.r=f.monster ? 20*msg.match.scale : 20;
       if(next==="chase" || next==="versus" || next==="ready" || ((next==="outro"||next==="triumph") && msg.match.monster)){
+        if(p.cap){
+          if(p.recharges!==f.recharges||f.life!==p.life){f.dodgeCharges=2;f.dodgeCd=0}
+          if(f.life!==p.life)f.grappleCd=0;
+          if(f.monster&&p.root)f.angle=p.a;
+          for(const k of ["energy","cap","lives","slam","slam_at","scan_at","vision","haste","ward","charge","fury","recharges","tired"])f[k]=p[k];
+        }
         if(!f.isPlayer){
           f.tx=p.x; f.ty=p.y; f.ta=p.a;
           if(p.dodge)f.dodgeT=.12;
@@ -2007,10 +2020,10 @@ export class Game {
         }
         f.life=p.life;
         f.invuln=p.safe||0;
-        f.eaten=!p.hp || p.eaten;
+        f.eaten=!f.monster&&(!p.hp||p.eaten);
         f.respawn=f.eaten?RESPAWN_DELAY:0;
         f.down=false; f.hp=p.hp;
-        if(next!=="ready"){ f.level=1; if(transition)f.slots=[{kind:"pistol"}]; f.slot=0; f.bounty=false; continue; }
+        if(next!=="ready"){ f.level=1; if(transition)f.slots=[{kind:next==="chase"&&!f.monster?"ak":"pistol"}]; f.slot=0; f.bounty=false; continue; }
       } else f.eaten=false;
       const previousLevel = f.level;
       f.level = p.level || 1;
@@ -2176,7 +2189,10 @@ export class Game {
 
   onShot(msg) {
     const owner = this.fighters.find((f) => f.id === msg.id);
-    if (owner?.isPlayer) return;
+    if(owner?.isPlayer){
+      if(!this.chase)return;
+      sfx.laserShot(false);
+    }
     if(owner){
       if(owner.launch && this.time-owner.launch.start>.2)owner.launch=null;
       owner.recoil=5.5;
@@ -3053,8 +3069,11 @@ export class Game {
     this.frozen=["ready","highlight","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
     this.chase=msg.phase==="chase";
     this.monsterSpeed=msg.speed;
-    this.eaten=msg.eaten;
-    this.goal=msg.goal;
+    this.supplies=msg.supplies;
+    if(changed){
+      this.watching=null;this.huntFx={};
+      if(msg.phase==="triumph"){sfx.pulse(74,1.5,.4);sfx.chime([294,220,147,73])}
+    }
     this.doubloons=msg.doubloons||[];
     if(msg.phase!=="hub"||changed)this.syncBombs(msg.bombs||[],changed);
     if(changed){
@@ -3192,7 +3211,7 @@ export class Game {
   }
 
   continueToHub() {
-    if (!this.victory) return;
+    if (!this.victory || this.time-this.victory.started<1.6) return;
     this.victory = null;
     this.partyUntil = this.time + 25;
     this.input.clear();
@@ -3275,7 +3294,7 @@ export class Game {
     if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm)ctx.translate(0,DM_PAD);
-      drawRoomLife(ctx,this.time,false);
+      drawRoomLife(ctx,this.time,false,!dm);
       ctx.restore();
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
     }
@@ -3300,6 +3319,7 @@ export class Game {
     });
 
     harbour(ctx,this,this.calm?0:this.time);
+    if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
@@ -3361,9 +3381,9 @@ export class Game {
       }
       f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
-      if(f.monster) seaBeast(ctx,f,this.time,this.chase && (this.remaining<=10||f.boost>0),this.calm);
+      if(f.monster)drawBoss(ctx,this,f);
       else {
-        f.unarmed=this.chase || ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
+        f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         drawCharacter(ctx,f,this.time);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
@@ -3442,7 +3462,7 @@ export class Game {
 
     const {mouse,touch} = this.input;
     const hud = {
-      selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase, goal:this.goal,eaten:this.eaten, frozen:this.frozen, linked:!this.linkLost,
+      selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
@@ -3466,8 +3486,8 @@ export class Game {
       callout: this.callout,
       calloutT: this.calloutT,
       hintStrong: this.playTime < 7,
-      banner: this.linkLost ? "Disconnected" : this.player.respawn > 0 ? "Knocked out" : "",
-      bannerSub: this.linkLost ? "Room connection lost" : this.player.respawn > 0 ? `Back in ${this.player.respawn.toFixed(1)} s` : "",
+      banner: this.linkLost ? "Disconnected" : !this.chase && this.player.respawn > 0 ? "Knocked out" : "",
+      bannerSub: this.linkLost ? "Room connection lost" : !this.chase && this.player.respawn > 0 ? `Back in ${this.player.respawn.toFixed(1)} s` : "",
       musicMuted: !!sfx.musicMuted,
       musicVolume: sfx.musicVolume ?? 0.4,
       crosshair: { x: mouse.cssX, y: mouse.cssY },
@@ -3493,6 +3513,7 @@ export class Game {
       slot: this.player.slot || 0,
       podium: this.podiumRows,
     };
+    if(this.chase)huntHud(ctx,this);
     if (!touch) {
       drawHud(ctx,hud,this.cssW,this.cssH);
       arenaHud(ctx,hud,this.cssW,this.cssH);

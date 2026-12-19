@@ -6,6 +6,9 @@ import {rewards,KNIFE_CD,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  devour:"M2 5Q12 0 22 5L19 17L15 21H9L5 17ZM4 5L8 13L10 4M14 4L16 13L20 5M8 20L11 16L13 20L16 16",
+  vision:"M1 12Q12 -3 23 12Q12 27 1 12ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z",
+  slam:"M5 3H19V12H5ZM9 12L12 17L15 12M2 13L6 18L1 20M22 13L18 18L23 20M7 22L12 20L17 22",
   hand:"M5 13V6Q7 3 8 6V12V3Q10 1 11 3V11V2Q13 0 14 2V12V5Q17 2 17 5V14L21 11Q23 11 22 14L15 22H8L2 13Z",
   heal:"M9 2h6v7h7v6h-7v7H9v-7H2V9h7Z",
   boots:"M8 3h7v9l6 3v3H8ZM2 6h4M1 10h5M4 20l-2 3M8 20l-2 3",
@@ -56,6 +59,7 @@ function line(c,x,y,w,f,color=mint){
 }
 export function abilities(h){
   const f=h.player, n=f.dodgeCharges??2, d=f.dodgeCd||0;
+  if(h.chase&&f.eaten)return [];
   let cache=cooldowns.get(f);
   if(!cache)cooldowns.set(f,cache={});
   const list=[];
@@ -67,7 +71,11 @@ export function abilities(h){
       timer:cd>0?(cd<1?cd.toFixed(1):Math.ceil(cd)):""});
   }
   if(h.chase&&f.monster){
-    add("dash","SPACE","Space",f.boostCd,8,f.boost>0);
+    add("dash","SPACE","Space",f.boostCd,2.6,f.boost>0);
+    add("blade","M4","Devour",f.slam?0:f.root,2,f.bite>0);
+    add("bomb","M5","Slam",f.slam_at,6,f.slam>0);
+    add("hook","E","KeyE",f.scan_at,11,f.vision>0);
+    list.forEach((a,i)=>a.icon=["dash","devour","slam","vision"][i]);
     return list;
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
@@ -119,7 +127,7 @@ function bar(c,h,w,height){
     const col=a.flash?gold:a.on?"white":a.cd||f.wall?dim:mint;
     c.shadowColor=col;c.shadowBlur=a.on&&!h.calm?10+6*Math.sin(h.time*13):a.flash?16:a.cd?0:4;
     panel(c,0,top,51,-top,col,a.on?"#057e84":"#051421f2");c.shadowBlur=0;
-    icon(c,a.id,25,top+21,big?29:23,a.timer?"#335067":col);
+    icon(c,a.icon||a.id,25,top+21,big?29:23,a.timer?"#335067":col);
     if(a.timer)text(c,a.timer,25,top+21,18);
     text(c,a.key,25,-16,11,col);
     if(a.bars)a.bars.forEach((v,i)=>line(c,4+i*23,-7,20,v));
@@ -200,21 +208,15 @@ function header(c,h,w){
     line(c,mid-half+8,80,half*2-16,(h.player.objective||0)/45,h.control==="contested"?hot:mint);
     if(h.point&&h.control===h.player.id)text(c,"+1",mid,101,17,mint);
   }
-  if(h.chase){
-    panel(c,mid-84,52,168,34,hot);
-    text(c,h.eaten+"/"+h.goal+"  DEVOURED",mid,65,14,hot);
-    line(c,mid-74,77,148,h.eaten/h.goal,hot);
-  }
 }
 function intro(c,h,w,height){
   const mid=w/2,y=height/2, n=(h.phase==="ready"||h.phase==="versus"&&h.mode==="monster")?(h.remaining>1.98?3:h.remaining>1.04?2:1):Math.max(1,Math.ceil(h.remaining));
   c.save();c.translate(mid,y);
   const k=Math.min(1,w/690,height/510);c.scale(k,k);
   if(h.phase==="outro"){
-    const boss=h.rows.some(r=>r.monster);
     panel(c,-186,-height*.23-38,372,76,mint);
-    text(c,boss?"TIME IS UP":"MATCH OVER",0,-height*.23-12,24,mint);
-    text(c,boss?h.eaten+" / "+h.goal+" devoured":"Results coming up",0,-height*.23+16,18);
+    text(c,"MATCH OVER",0,-height*.23-12,24,mint);
+    text(c,"Results coming up",0,-height*.23+16,18);
   }else if(h.phase==="reveal"){
     const chosen=h.rows.find(r=>r.id===h.selected);
     panel(c,-192,-63,384,126,gold);
@@ -224,7 +226,7 @@ function intro(c,h,w,height){
       text(c,chosen.name,32,17,31,chosen.isPlayer?mint:"white",238);
     }
   }else if(h.phase==="triumph"){
-    text(c,"☠",0,-100,66,hot);
+    // The final impact is rendered in world space.
   }else if(h.phase==="versus"){
     const m=h.rows.find(r=>r.monster), others=h.rows.filter(r=>!r.monster);
     const bg=c.createLinearGradient(-340,0,340,0);
@@ -240,8 +242,7 @@ function intro(c,h,w,height){
   }else{
     panel(c,-192,-63,384,126,mint);
     if(h.phase==="freeze"){
-      const start=h.mode==="monster"?0:1;
-      const r=h.rows[start+Math.floor(Math.max(0,5-h.remaining)*9)%Math.max(1,h.rows.length-start)];
+      const r=h.rows[Math.floor(Math.max(0,5-h.remaining)*9)%Math.max(1,h.rows.length)];
       text(c,"WHO WILL HUNT?",0,-35,23,hot);
       portrait(c,r,-124,17,78);text(c,r?.name||"",32,17,31,"white",238);
     }else text(c,h.fight?"GO!":n,0,0,h.fight?60:84+(h.calm?0:20*(h.remaining%1)),h.fight?gold:mint);
@@ -279,42 +280,15 @@ export function arenaHud(c,h,w,height){
     c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.16:.45)+")";c.fillRect(0,0,w,height);
   }
   if(h.phase==="ready")for(const row of h.rows)portraitArt(row);
-  if(!h.frozen)header(c,h,w);
+  if(!h.frozen&&!h.chase)header(c,h,w);
   if(h.prompt&&!h.touch&&!h.frozen){
     panel(c,w/2-80,55,160,29,mint);
     text(c,h.prompt,w/2,70,15,mint,146);
   }
-  if(h.frozen||h.fight)intro(c,h,w,height);
+  if(h.fight&&h.chase)text(c,"GO!",w/2,height*.32,34,gold);
+  else if(h.frozen||h.fight)intro(c,h,w,height);
   if(!h.frozen){
-    if(h.chase&&h.player.monster){
-      const y=h.touch&&w<521?132:91;
-      const rw=Math.min(158,w*.29,height*.36),rh=rw*.64;
-      const rx=w-rw-12,ry=h.touch?57:136;
-      panel(c,rx,ry,rw,rh,"#57838d","#021825e8");
-      c.save();
-      c.strokeStyle="#99faff33";
-      for(let i=1;i<4;i++){
-        c.beginPath();c.moveTo(rx+rw*i/4,ry);c.lineTo(rx+rw*i/4,ry+rh);
-        c.moveTo(rx,ry+rh*i/4);c.lineTo(rx+rw,ry+rh*i/4);c.stroke();
-      }
-      for(const row of h.rows){
-        if(row.eaten)continue;
-        const dm=h.mode==="dm";
-        const x=rx+5+(row.x-(dm?20:220))/(dm?2400:2000)*(rw-10),py=ry+5+row.y/(dm?1478:1344)*(rh-10);
-        c.beginPath();c.arc(x,py,row.monster?5:3.5,0,Math.PI*2);
-        c.fillStyle=row.monster?hot:mint;c.fill();c.strokeStyle="white";c.stroke();
-      }
-      c.restore();
-      const f=h.player;
-      if(!h.touch){
-        panel(c,w/2-85,height-50,170,34,hot);
-        text(c,f.boost>0?"BOOSTING":f.boostCd>0?"BOOST · "+f.boostCd.toFixed(1)+" s":"SPACE · BOOST",w/2,height-34,15);
-        line(c,w/2-76,height-22,152,1-f.boostCd/8,hot);
-      }
-      panel(c,w/2-110,y,220,26,hot);
-      text(c,h.player.root>0?"Eating…":h.touch?"Tap EAT near your prey":"E · Eat at close range",w/2,y+13,14);
-      line(c,w/2-95,y+22,190,1-(h.player.root>0?h.player.root/2:(h.player.biteCd||0)*2),hot);
-    }else if(!h.touch)bar(c,h,w,height);
+    if(!h.touch&&!(h.chase&&h.player.eaten))bar(c,h,w,height);
     if(!h.touch){
       const y=height-(w<700?140:43);
       const over=h.crosshair.x>=12 && h.crosshair.x<=134 && h.crosshair.y>=y && h.crosshair.y<=y+32;

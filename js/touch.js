@@ -161,23 +161,27 @@ export function installTouch(input, game, openChat) {
     label(mute,sfx.musicMuted ? "Unmute" : "Mute");
     score.hidden=hud.chase;
     label(score,hud.lounge?"Ranks":board?"Close":"Scores");
-    use.hidden=hud.chase?!f.monster:!hud.prompt;
-    if(!use.hidden)label(use,hud.chase?"EAT":hud.prompt.replace("Press E to ","").toUpperCase());
+    use.hidden=hud.chase?f.lives!==0:!hud.prompt;
+    if(!use.hidden)label(use,hud.chase?"NEXT":hud.prompt.replace("Press E to ","").toUpperCase());
     const list=abilities(hud);
     const aim=find(".aim span");
-    label(aim,pad.firing&&!hud.chase&&!f.wall?"FIRE":"AIM");
+    label(aim,pad.firing&&!f.monster&&!f.wall?"FIRE":"AIM");
     for(const b of buttons){
       const a=list.find(v=>v.id===b.dataset.id);
       if(b.hidden!==!a)b.hidden=!a;
       if(!a)continue;
-      if(b.dataset.action!==a.action)b.dataset.action=a.action;
+      if(b.dataset.action!==a.action){
+        b.dataset.action=a.action;
+        b.querySelector("path").setAttribute("d",icons[a.icon||a.id]);
+        b.setAttribute("aria-label",a.icon||a.id);
+      }
       b.classList.toggle("special",a.key==="E");
       b.classList.toggle("cooling",!!a.cd);
       b.classList.toggle("live",!!a.on);
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dance",wall:f.wall?"Lower":"Shield",bomb:"Grenade"})[a.id]);
+      label(b.querySelector("small"),f.monster?({dash:"Rage 38",blade:"Devour",bomb:"Slam 55",hook:"Vision"})[a.id]:({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dance",wall:f.wall?"Lower":"Shield",bomb:"Grenade"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;

@@ -554,7 +554,6 @@ dialog::backdrop{background:#02101de0}
 #room-list button:disabled{opacity:.68;cursor:default}
 #room-list button:disabled b{color:#ffcb87}
 #harbor button:enabled:is(:hover,:focus-visible){border-color:#64ffe3;background:#124456}
-#harbor #new-room{background:#59efd3;color:#032028}
 #harbor output:not(:empty){display:block;color:#ffca88;margin-bottom:12px}
 
 #outfit{top:100px;font-size:14px}

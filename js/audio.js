@@ -39,6 +39,7 @@ export class Sfx {
     if(!this.buffers[i])return;
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
+    node.loop=i===5;
     node.level=c.createGain();
     node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .85 : i===25||i===26 ? .58 : .4;
     node.connect(node.level);
@@ -109,7 +110,7 @@ export class Sfx {
       return;
     }
     if(phase==="ready")return this.countIn(remaining);
-    const i={chase:6,triumph:7}[phase];
+    const i={chase:6}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
   }
 

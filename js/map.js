@@ -131,16 +131,18 @@ export function itemPoint(plateau) {
 const LIP = 28;
 const GAP = 110;
 
-function plateauBoxes(list = PLATEAUS) {
+function plateauBoxes(escape=false) {
   const boxes = [];
   const add = (x, y, w, h) => {
     if (w > 2 && h > 2) boxes.push({ x, y, w, h });
   };
-  for (const p of list) {
+  for (const p of PLATEAUS) {
     const { x, y, w, h } = p;
     const gx = x + (w - GAP) / 2;
-    add(x, y, LIP, h);
-    add(x + w - LIP, y, LIP, h);
+    for(const edge of [x,x+w-LIP]){
+      if(escape)for(const base of [y,y+h-36])add(edge,base,LIP,36);
+      else add(edge,y,LIP,h);
+    }
     add(x, y, gx - x, LIP);
     add(gx + GAP, y, x + w - (gx + GAP), LIP);
     add(x, y + h - LIP, gx - x, LIP);
@@ -176,7 +178,7 @@ export function shotBlocks(mode) {
     {x:0,y:0,w:DM_EDGE,h:DM_H},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_H},
     ...DM_TIMBER,...plateauBoxes().map(b=>({...b,y:b.y+DM_PAD})),...CARGO
   ];
-  const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes().map(b=>({...b,platform:true})))];
+  const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;
 }

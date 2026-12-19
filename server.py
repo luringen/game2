@@ -58,7 +58,7 @@ PACK_WAIT = 8.0
 GUN_REACH = 1920
 KNIFE_REACH = 190
 SAFE_TIME = 1.15
-MATCH_LEN = 180
+MATCH_LEN = 300
 BOUNTY_SHIELD = 25
 PODIUM_LEN = 8
 ULT_TIME = 8
@@ -85,11 +85,11 @@ VOID_DAMAGE = 150
 FIRE_RELOAD = 1.7
 FIRE_DAMAGE = 35
 KNIFE_GAP = 1.5
-READY, FREEZE, INTRO, CHASE = 3, 5, 4.286, 55
-BITE_RANGE, BITE_GAP, GOAL = 100, .5, 10
+READY, FREEZE, INTRO = 3, 5, 4.286
+BITE_RANGE = 86
 RESPAWN_DELAY = 0.5
-CHASE_IMMUNITY = 1
-MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
+CHASE_IMMUNITY = 2
+MONSTER_SPEED, MONSTER_SIZE = 1.12, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 10, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
@@ -126,7 +126,7 @@ LAGOONS = (
 )
 PALMS = ()  # Pool flags are decorative.
 
-def plateau_boxes(plats=PLATS):
+def plateau_boxes(plats=PLATS,escape=False):
     boxes = []
     lip, gap = 28, 110
     for _iid, _kind, x, y, w, h, ramp in plats:
@@ -136,8 +136,10 @@ def plateau_boxes(plats=PLATS):
             if aw > 2 and ah > 2:
                 boxes.append((ax, ay, aw, ah))
 
-        add(x, y, lip, h)
-        add(x + w - lip, y, lip, h)
+        for edge in (x,x+w-lip):
+            if escape:
+                for base in (y,y+h-36):add(edge,base,lip,36)
+            else:add(edge,y,lip,h)
         add(x, y, gx - x, lip)
         add(gx + gap, y, x + w - (gx + gap), lip)
         add(x, y + h - lip, gx - x, lip)
@@ -202,7 +204,7 @@ COVER = {
         (290,480,44,88),
         (1248,114,52,54)),
 }
-BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes())
+BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
 DM_H, DM_EDGE, DM_PAD = 1478, 20, 67
@@ -551,12 +553,6 @@ def clamp(value, low, high):
     return max(low, min(high, value))
 
 
-def new_code():
-    while True:
-        code = "".join(random.choice(ALPH) for _ in range(4))
-        if code not in rooms:
-            return code
-
 
 def new_id(room):
     while True:
@@ -633,6 +629,9 @@ def left(p, key):
 
 def public_player(room, p, ult=False):
     return {
+        **({**{k:left(p,k) for k in ("tired","slam","slam_at","scan_at","vision","haste","ward","charge","fury")},
+            "energy":round(p["energy"],1),"lives":p["lives"],"cap":p["cap"],"recharges":p["recharges"]}
+            if room["phase"] in ("chase","triumph") else {}),
         "id": p["id"],
         "name": p["name"],
         "look": p["look"],
@@ -741,7 +740,8 @@ def match_blob(room):
         "overtime": room.get("overtime",False) and phase=="play",
         "selected": room.get("monster","") if phase=="reveal" else "",
         "monster": room.get("monster","") if phase in ("versus","chase","triumph","outro") else "",
-        "eaten": room.get("eaten",0), "goal":GOAL, "scale":MONSTER_SIZE, "speed":MONSTER_SPEED,
+        "scale":MONSTER_SIZE, "speed":MONSTER_SPEED*(1.22 if phase=="chase" and room["players"].get(room.get("monster"),{}).get("hunting") else 1),
+        "supplies":hunt_items(room,now) if phase=="chase" else [],
         "bombs": [dict(owner=g["owner"],x=g["x"],y=g["y"],vx=g["vx"],vy=g["vy"],life=g["end"]-g["updated"]) for g in room.get("bombs",[])],
         "bounty": bounty_target(room),
         "phase": phase,
@@ -800,7 +800,7 @@ def enqueue(player, obj):
 
 
 def broadcast(room, obj, skip=None):
-    if room.get("mode")=="dm" and room.get("phase")=="play" and obj.get("t") in PLAY_EVENTS:
+    if room.get("phase") in ("play","chase") and obj.get("t") in PLAY_EVENTS:
         save_moment(room,time.monotonic(),obj)
     raw = encode_frame(json.dumps(obj, separators=(",", ":")))
     for pid, player in list(room["players"].items()):
@@ -865,6 +865,12 @@ async def remove_player(code, pid):
     task = player.get("pump")
     if task:
         task.cancel()
+    if room["phase"]=="chase" and pid!=room["monster"] and len(room["players"])>1:
+        boss=room["players"].get(room["monster"])
+        if boss and player.get("lives"):
+            room["crew_size"]-=1
+            cap=BOSS_HP[room["crew_size"]]
+            boss.update(hp=math.ceil(boss["hp"]*cap/boss["cap"]),cap=cap)
     drop_flag(room,player,time.monotonic())
     forget_player(room, pid)
     if not any(not p.get("bot") for p in room["players"].values()):
@@ -1023,9 +1029,7 @@ async def on_hello(session, writer, msg, host):
         await send_json(writer,dict(t="error",msg="Account already playing."))
         return
     code=msg.get("room")
-    if code=="new" or code is None:
-        code=new_code()
-    elif not isinstance(code,str) or (code not in rooms and code not in LOBBIES):
+    if not isinstance(code,str) or code not in LOBBIES:
         await send_json(writer,dict(t="error",msg="Lobby no longer available. Choose another."))
         return
     existing=rooms.get(code)
@@ -1192,7 +1196,7 @@ def allies(a,b):
 
 # Compact immutable samples for a rolling window plus the current winning cut.
 # Only public gameplay data is retained. Never copy a player/session object.
-PLAY_EVENTS={"shot","hurt","special","blast","blade","deflect","arc","nova","loot","launch"}
+PLAY_EVENTS={"shot","hurt","special","blast","blade","deflect","arc","nova","loot","launch","wave","pulse_hit","supply","bite"}
 
 def save_moment(room,now,event=None):
     if event:
@@ -1201,17 +1205,21 @@ def save_moment(room,now,event=None):
     else:
         actors={}
         for pid,p in room["players"].items():
-            room["cast"][pid]=[p["name"],p["look"],p.get("special")]
+            room["cast"][pid]=[p["name"],p["look"],p.get("special"),p.get("team"),p.get("cap",100)]
             if not p["alive"]:continue
             bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],p.get("dancing"),
                 p.get("gold"),p["safe"]>now,p.get("active",0)>now,p.get("drain_end",0)>now)) if v)
             actors[pid]=[round(p["x"]),round(p["y"]),round(p["a"],3),p["hp"],p["level"],
                          p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
+            if room["phase"]=="chase":
+                actors[pid].extend((p["boost_end"]>now,p["tired"]>now,round(max(0,p["slam"]-now),2),p["ward"]>now))
         bombs=[[g["owner"],round(g["x"]),round(g["y"]),round(g["end"]-now,2),round(g["vx"]),round(g["vy"])] for g in room["bombs"]]
         items=[[round(i["x"]),round(i["y"]),round(max(0,i["until"]-now),1)] for i in room["items"]]
         chest=room.get("treasure")
         row=(now,actors,room["cargo"][:],bounty_target(room),bombs,items,
-             {k:chest[k] for k in ("x","y","progress","owner")} if chest else None)
+             {k:chest[k] for k in ("x","y","progress","owner")} if chest else None,
+             public_flags(room,now) if room["mode"]=="ctf" else room["control"] if room["mode"]=="hill" else
+             hunt_items(room,now) if room["phase"]=="chase" else None)
         key="history"
     rows=room[key]
     rows.append(row)
@@ -1257,6 +1265,16 @@ def record_highlight(room,killer,victim,weapon):
                       end=max(now+1.5,min(now+4,frames[0][0]+9)),history=frames,events=events)
 
 
+def moment(room,p,value,title):
+    if (value,)<=room["best_play"]:return
+    now=time.monotonic()
+    save_moment(room,now)
+    frames=[r for r in room["history"] if r[0]>=now-11]
+    start=frames[0][0]
+    room["best_play"]=(value,)
+    room["clip"]=dict(hero=p["id"],count=0,title=title,span=0,start=start,finish=now,end=now+2,
+                      history=frames,events=[r for r in room["events"] if r[0]>=start])
+
 def finish_reel(room,now):
     clip=room["clip"]
     if not clip:return None
@@ -1266,7 +1284,7 @@ def finish_reel(room,now):
     def relative(rows):
         return [[round(t-start,3),*data] for t,*data in rows]
     # Preserve real time except for a short slow-motion finish.
-    return dict(hero=clip["hero"],count=clip["count"],span=clip["span"],cast=room["cast"],
+    return dict(mode=room["mode"],monster=room.get("monster"),title=clip.get("title",""),hero=clip["hero"],count=clip["count"],span=clip["span"],cast=room["cast"],
                 frames=relative(clip["history"]),events=relative(clip["events"]),
                 offset=round(start-room["started"],3),length=length,finish=clip["finish"]-start,
                 intro=3,duration=3+max(10,length+1.1))
@@ -1294,8 +1312,11 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
                 helper=room["players"].get(pid)
                 if helper and helper is not attacker and now-at<=5:
                     helper["assists"]=helper.get("assists",0)+1
-            if room["mode"]=="dm":
-                record_highlight(room,attacker,victim,source)
+            record_highlight(room,attacker,victim,source)
+            if room["mode"]=="ctf" and any(f.get("carrier")==victim["id"] for f in room["flags"].values()):
+                moment(room,attacker,49,"LAST LINE OF DEFENCE")
+            if room["mode"]=="hill" and min(math.dist(position(q),(1400,672)) for q in (attacker,victim))<=HILL_RADIUS:
+                moment(room,attacker,36+10*len(room["runs"][attacker["id"]]),"FORTRESS GUARD")
     if not victim["hp"]:
         victim["helpers"]={}
         room.get("runs",{}).pop(victim["id"],None)
@@ -1935,7 +1956,10 @@ def advance_bot_shot(room, shot, dt, now):
             # Closest point on the traveled segment, including grazing shots.
             dx,dy=x-px,y-py
             u=clamp(((p["x"]-px)*dx+(p["y"]-py)*dy)/max(.000001,dx*dx+dy*dy),0,1)
-            if math.hypot(px+u*dx-p["x"],py+u*dy-p["y"]) <= RADIUS+r:
+            if math.hypot(px+u*dx-p["x"],py+u*dy-p["y"]) <= RADIUS*(MONSTER_SIZE if room["phase"]=="chase" else 1)+r:
+                if room["phase"]=="chase":
+                    boss_hit(room,p,owner,shot["damage"],now)
+                    return False
                 if now >= p["safe"] and not blocks_shot(room,p,math.atan2(shot["vy"],shot["vx"]),shot["damage"],x,y):
                     hurt_player(room,p,owner,shot["damage"],source=shot.get("weapon","blade"),origin=shot.get("origin"))
                     if shot.get("weapon")=="arc":
@@ -2036,7 +2060,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["north_pack"]=False
@@ -2106,22 +2130,24 @@ async def save_scores(entries,duels,teams=False):
 def end_match(room, now):
     if room.get("phase") == "result":
         return
-    # Triumph already holds the last bite on screen for the victory cue.
-    if room["phase"] not in ("triumph","outro"):
-        room.update(phase="outro",deadline=now+OUTRO)
-        broadcast(room,snap_of(room))
+    if room["phase"] not in ("highlight","outro"):
+        if not room["clip"] and room["history"] and room["players"]:
+            moment(room,max(room["players"].values(),key=lambda p:p["damage"]),1,"ON THE HIGH SEAS")
+        replay=finish_reel(room,now)
+        room.update(phase="highlight" if replay else "outro",deadline=now+(replay["duration"] if replay else OUTRO),
+                    runs={},history=[],events=[],cast={},clip=None,standings=ranking(room),items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
+        snap=snap_of(room)
+        if replay:snap["match"]["highlight"]=replay
+        broadcast(room,snap)
         return
-    if now<room["deadline"]:
-        return
+    if now<room["deadline"]:return
     # Freeze all four scores and costumes before removing the bots.
     standings = room.get("standings") or ranking(room)
-    comeback = room.get("eaten",0) >= GOAL
-    if comeback:
-        standings = sorted(standings,key=lambda p:p["id"] != room["monster"])
+    comeback = room.get("boss_won",False)
     mode=room["mode"]
     monster=room.get("monster")
     if mode=="monster":
-        standings=sorted(ranking(room),key=lambda p:((p["id"]==monster)!=comeback,p["deaths"]))
+        standings=sorted(standings,key=lambda p:((p["id"]==monster)!=comeback,p["deaths"]))
     room.update(bombs=[],deadline=0,monster="")
     title = standings[0]["name"] if standings else ""
     winners={standings[0]["id"]} if standings else set()
@@ -2141,7 +2167,7 @@ def end_match(room, now):
     elif mode=="monster":
         winners={p["id"] for p in standings if (p["id"]==monster)==comeback}
         title=title if comeback else "Survivors"
-        detail=f'{room["eaten"]} / {GOAL} devoured'
+        detail=f'{room["eaten"]} lives taken'
     room["result"]=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
                         comeback=comeback,rows=standings)
     awards=[]
@@ -2230,7 +2256,7 @@ def update_match(room, dt, now):
     if room["phase"] == "ready":
         if now >= room["deadline"]:
             room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150}.get(room["mode"],MATCH_LEN))
-            if room["mode"]=="dm":save_moment(room,now)
+            save_moment(room,now)
             broadcast(room,snap_of(room))
         return
     if now >= room["deadline"]:
@@ -2239,21 +2265,13 @@ def update_match(room, dt, now):
             # Keep combat active while overtime has no fixed end.
             room.update(overtime=True,deadline=now+3600)
             broadcast(room,snap_of(room))
-        elif room["mode"] in WIDE or len(rows)<2:
+        else:
             end_match(room,now)
             return
-        if not room.get("overtime"):
-            replay=finish_reel(room,now)
-            room.update(phase="highlight" if replay else "freeze",runs={},deadline=now+(replay["duration"] if replay else FREEZE),
-                        history=[],events=[],cast={},clip=None,standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
-            snap=snap_of(room)
-            if replay:snap["match"]["highlight"]=replay
-            broadcast(room,snap)
-            return
+    history=room["history"]
+    if not history or now-history[-1][0]>=.045:
+        save_moment(room,now)
     if room["mode"]=="dm":
-        history=room["history"]
-        if not history or now-history[-1][0]>=.045:
-            save_moment(room,now)
         collect_doubloons(room,now)
         treasure_tick(room,now)
     tick_combat(room,dt,now)
@@ -2266,6 +2284,8 @@ def update_match(room, dt, now):
         if len(inside)==1:
             leader=inside[0]
             leader["objective"]+=dt
+            if int(leader["objective"]/4)!=int((leader["objective"]-dt)/4) or room["overtime"]:
+                moment(room,leader,65 if room["overtime"] else 18+leader["objective"]*.45,"KING OF THE KEEP")
             if not room.get("overtime"):
                 leader["objective"]=min(HILL_TARGET,leader["objective"])
             if leader["objective"]>=HILL_TARGET and not room.get("overtime"):
@@ -2319,6 +2339,9 @@ def flag_contact(room, player, now):
             flag["state"] = "home"
             flag["carrier"] = ""
             flag["x"], flag["y"] = FLAG_HOME[name]
+        escapes=sum(1 for _,actors,*_ in room["history"][-160:]
+                    if (pose:=actors.get(player["id"])) and (pose[6]&1 or pose[7]))
+        moment(room,player,70+player["objective"]*3+min(12,100-player["hp"])+min(12,escapes),"PLUNDER RUN")
         broadcast(room, snap_of(room))
         return
     for name, flag in flags.items():
@@ -2327,6 +2350,7 @@ def flag_contact(room, player, now):
         if flag["state"] == "home" and name != team:
             flag["state"] = "carried"
             flag["carrier"] = player["id"]
+            moment(room,player,22,"FLAG HEIST")
             broadcast(room, snap_of(room))
             return
         if flag["state"] == "dropped":
@@ -2334,6 +2358,7 @@ def flag_contact(room, player, now):
                 flag["state"] = "home"
                 flag["carrier"] = ""
                 flag["x"], flag["y"] = FLAG_HOME[name]
+                moment(room,player,44,"SAVED THE COLOURS")
             else:
                 flag["state"] = "carried"
                 flag["carrier"] = player["id"]
@@ -2480,79 +2505,184 @@ def ranking(room):
     return [{k:p.get(k,0) for k in ("id","look","name","team","frags","deaths","bounties","powerups","objective","bestRun","assists","damage")} for p in rows]
 
 
-def bite(room,p,now):
-    if p["id"]!=room["monster"] or now<p.get("bite_at",0) or now>=room["deadline"]:
-        return
-    p["bite_at"]=now+BITE_GAP
-    targets=sorted((q for q in room["players"].values() if q is not p and q["alive"] and now>=q["safe"]),
-                   key=lambda q:math.dist(position(p),position(q)))
-    victim=""
-    for q in targets:
-        d=math.dist(position(p),position(q))
-        if q["dodge"]:
-            continue
-        if d>BITE_RANGE:
-            break
-        # Do not bite through surviving timbers.
-        if any(any(circle_hits(p["x"]+(q["x"]-p["x"])*i/10,p["y"]+(q["y"]-p["y"])*i/10,2,b)
-                   for b in blockers(room)) for i in range(1,10)):
-            continue
-        victim=q["id"]
-        q.update(alive=False,respawn_at=now+RESPAWN_DELAY,dodge=False)
-        room["eaten"]+=1
-        if room["mode"]=="monster":
-            killer=p.get("session",{}).get("user")
-            killed=q.get("session",{}).get("user")
-            if killer and killed:room["duels"].append((killer,killed))
-            p["objective"]+=1
-            q["deaths"]+=1
-        p.update(root=now+2,bite_at=now+2)
-        break
-    broadcast(room,dict(t="bite",id=p["id"],victim=victim))
-    if room["eaten"]>=GOAL:
-        room.update(phase="triumph",deadline=now+8.307)
-        broadcast(room,snap_of(room))
-    else:
-        broadcast(room,snap_of(room))
+# Hunt combat is authoritative. Both bot and human shots use the same sweep.
+BOSS_HP=(0,900,3400,6200)
+HUNT_DROPS=(("Heal",360,672,16),("Heal",2080,672,16),("Haste",740,260,18),
+            ("Haste",1700,1084,18),("Fury",1700,260,22),("Fury",740,1084,22),
+            ("Ward",1220,170,24),("Ward",1220,1174,24),("Overcharge",1220,672,32),
+            ("Dash",370,890,12),("Dash",2070,454,12))
 
+def hunt_setup(room,boss,now):
+    n=len(room["players"])-1
+    room.update(deadline=0,standings=None,phase="chase",supplies=[0]*len(HUNT_DROPS),shots=[],crew_size=n,last_contact=now)
+    for p in room["players"].values():
+        beast=p is boss
+        hp=BOSS_HP[n] if beast else 100
+        p.update(lives=1 if beast else 3,hp=hp,cap=hp,team="beast" if beast else "crew",
+                 armed="pistol" if beast else "ak",energy=100,regen=0,tired=0,vision=0,scan_at=0,
+                 slam=0,slam_at=0,safe=0,fire_at=0,ward=0,haste=0,fury=0,charge=0,recharges=0,
+                 push_until=0,pressure=0,chain=0,last_kill=0,evaded=0,last_hit=now,rope=None)
+    save_moment(room,now)
+
+def hunt_loss(room,boss,q,now):
+    q.update(alive=False,hp=0,respawn_at=now+2,dodge=False,lives=q["lives"]-1,
+             deaths=q["deaths"]+1,ward=0,haste=0,fury=0,charge=0,rope=None)
+    boss["objective"]+=1
+    boss["frags"]+=1
+    room["eaten"]+=1
+    room["last_contact"]=now
+    a,b=[p.get("session",{}).get("user") for p in (boss,q)]
+    if a and b:room["duels"].append((a,b))
+    boss["chain"]=boss.get("chain",0)+1 if now-boss.get("last_kill",0)<9 else 1
+    boss["last_kill"]=now
+    moment(room,boss,20*boss["chain"]+5*(not q["lives"]),"TERROR OF THE DEEP")
+
+def exposed(p,now):
+    return p["alive"] and not p["dodge"] and now>=max(p["safe"],p["ward"])
+
+def hunt_action(room,p,key,now):
+    if not p["alive"] or not p["hp"] or now<p["root"] or p["slam"]:return
+    if key=="bite":
+        if now<p["bite_at"]:return
+        targets=[q for q in room["players"].values() if q is not p and exposed(q,now)
+                 and math.dist(position(p),position(q))<=BITE_RANGE and clear_shot(room,position(p),position(q))]
+        if not targets:return
+        q=min(targets,key=lambda q:math.dist(position(p),position(q)))
+        p.update(a=math.atan2(q["y"]-p["y"],q["x"]-p["x"]),root=now+2,bite_at=now+2,boost_end=0,hp=min(p["cap"],p["hp"]+round(p["cap"]*.024)))
+        hunt_loss(room,p,q,now)
+        broadcast(room,dict(t="bite",id=p["id"],victim=q["id"]))
+        return
+    if now<p["tired"]:return
+    if key=="vision" and now>=p["scan_at"]:
+        p.update(vision=now+4,scan_at=now+11)
+        return
+    if key=="boost" and now>=p["boost_at"]:
+        p.update(boost_end=now+1.25,boost_at=now+2.6)
+        cost=38
+    elif key=="slam" and now>=p["slam_at"]:
+        p.update(slam=now+.65,root=now+.65,slam_at=now+6,boost_end=0)
+        cost=55
+    else:return
+    p["energy"]=max(0,p["energy"]-cost)
+    p["regen"]=now+2.4
+    if not p["energy"]:
+        p.update(tired=now+3.6,boost_end=0,vision=0,regen=now+3.6)
+
+def slam_wave(room,boss,now):
+    boss["slam"]=0
+    x,y=position(boss)
+    broadcast(room,dict(t="wave",x=x,y=y))
+    for q in room["players"].values():
+        if q is boss or not exposed(q,now) or math.dist(position(q),(x,y))>226 or not clear_shot(room,(x,y),position(q)):continue
+        q["hp"]=max(0,q["hp"]-42-5*room["crew_size"])
+        if not q["hp"]:
+            hunt_loss(room,boss,q,now)
+            continue
+        a=math.atan2(q["y"]-y,q["x"]-x)
+        q.update(push_until=now+.22,root=now+.22,impulse=a,rope=None)
+
+def pulse(room,p,a,now):
+    if not p["alive"] or now<p["fire_at"] or now<p["root"]:return
+    charged=now<p["charge"]
+    p.update(fire_at=now+(.14 if charged else .225),a=a)
+    x,y=position(p)
+    damage=(22 if charged else 16)*(1.45 if now<p["fury"] else 1)
+    room["shots"].append(dict(owner=p["id"],x=x,y=y,vx=880*math.cos(a),vy=880*math.sin(a),
+                              radius=4,life=1.2,muzzle_time=26/880,damage=damage,pierce=False,weapon="ak"))
+    broadcast(room,dict(t="shot",id=p["id"],x=x,y=y,a=a,w="ak"))
+
+def boss_hit(room,boss,p,damage,now):
+    if boss["hp"]<=0:return
+    hit=min(boss["hp"],round(damage*(1.55 if now<boss["tired"] else 1)))
+    boss["hp"]-=hit
+    room["last_contact"]=now
+    p["damage"]+=hit
+    p["objective"]+=hit
+    p["pressure"]=(p["pressure"] if now-p["last_hit"]<2 else 0)+hit
+    p["last_hit"]=now
+    broadcast(room,dict(t="pulse_hit",id=p["id"],damage=hit,x=boss["x"],y=boss["y"]))
+    if not boss["hp"]:
+        boss["deaths"]=1
+        boss["lives"]=0
+        a,b=[q.get("session",{}).get("user") for q in (p,boss)]
+        if a and b:room["duels"].append((a,b))
+        p["frags"]+=1
+        moment(room,p,57+min(18,p["pressure"]/12),"KRAKEN SLAYER")
+    elif p["alive"] and p["pressure"]>=60:
+        moment(room,p,min(52,p["pressure"]/5)+(14 if boss["tired"]>now else 0),"BREAKER OF CHAINS")
+
+def hunt_tick(room,boss,dt,now):
+    # Close idle chases without putting the fight on a timer.
+    boss["hunting"]=now-room["last_contact"]>15
+    if boss["slam"] and now>=boss["slam"]:slam_wave(room,boss,now)
+    if now>=boss["regen"] and now>=boss["root"]:
+        boss["energy"]=min(100,boss["energy"]+dt*13)
+    for p in room["players"].values():
+        if p is boss or not p["alive"]:continue
+        if p["push_until"]>now:
+            for _ in range(8):
+                x=p["x"]+math.cos(p["impulse"])*dt*70
+                y=p["y"]+math.sin(p["impulse"])*dt*70
+                if walkable(x,y,"monster"):p.update(x=x,y=y)
+            continue
+        if (p["dodge"] or p["rope"]) and math.dist(position(p),position(boss))<165 and now>=p.get("evaded",0):
+            p["evaded"]=now+1
+            moment(room,p,12+min(28,p["pressure"]/6),"ESCAPE ARTIST")
+        for i,(name,x,y,delay) in enumerate(HUNT_DROPS):
+            if now<room["supplies"][i] or math.dist(position(p),(x,y))>42:continue
+            if name=="Heal":
+                if p["hp"]>=100:continue
+                p["hp"]=min(100,p["hp"]+45)
+            elif name=="Dash":
+                p["recharges"]+=1
+                p["evade_at"]=0
+            elif name=="Ward":p["ward"]=now+2.5
+            elif name=="Haste":p["haste"]=now+4
+            elif name=="Overcharge":p["charge"]=now+5
+            else:p["fury"]=now+6
+            p["powerups"]+=1
+            room["supplies"][i]=now+delay
+            broadcast(room,dict(t="supply",id=p["id"],name=name,x=x,y=y))
+    room["shots"]=[s for s in room["shots"] if advance_bot_shot(room,s,dt,now)]
+    if now-room["history"][-1][0]>=.045:save_moment(room,now)
+
+
+def hunt_items(room,now):
+    return [[name,x,y] for i,(name,x,y,_) in enumerate(HUNT_DROPS) if now>=room["supplies"][i]]
 
 def finale(room,dt,now):
     players=room["players"]
-    if room["phase"]=="highlight":
-        if now>=room["deadline"]:
-            room.update(phase="freeze",deadline=now+FREEZE,clip=None,history=[])
-            broadcast(room,snap_of(room))
-        return
-    if room["phase"] in ("triumph","outro"):
+    if room["phase"] in ("highlight","triumph","outro"):
         if now>=room["deadline"]:
             end_match(room,now)
         return
+    if room["phase"] in ("reveal","versus") and room["monster"] not in players:
+        room.update(phase="freeze",monster="",deadline=now+FREEZE)
+        broadcast(room,snap_of(room))
     if room["phase"]=="freeze":
         if now<room["deadline"]:
             return
-        eligible=[row["id"] for row in room["standings"][0 if room["mode"]=="monster" else 1:] if row["id"] in players]
-        if not eligible:
-            end_match(room,now)
+        eligible=list(players)
+        if len(eligible)<2:
+            restart_lobby(room)
             return
-        forced=room.pop("test_monster",None)
-        room.update(phase="reveal",monster=forced or random.choice(eligible),deadline=now+(0 if forced else REVEAL))
-        if not forced:
-            broadcast(room,snap_of(room))
-            return
+        room.update(phase="reveal",monster=random.choice(eligible),deadline=now+REVEAL)
+        broadcast(room,snap_of(room))
+        return
     if room["phase"]=="reveal":
         if now<room["deadline"]:
             return
         room.update(phase="versus",deadline=now+INTRO)
         order=list(players.values())
-        if room["mode"]=="monster":
-            order.sort(key=lambda p:p["id"]!=room["monster"])
+        order.sort(key=lambda p:p["id"]!=room["monster"])
         for i,p in enumerate(order):
-            x,y=(HUNT_START if room["mode"]=="monster" else spawns(room))[i]
+            x,y=HUNT_START[i]
             p.update(active=0,root=0,pull=None,gold=False,x=x,y=y,alive=True,hp=100,safe=0,shield=0,wall_end=0,
                      dodge=False,knife=False,surf_until=0,bite_at=0,boost_at=0,boost_end=0,rope=None,evade_at=0,evade_end=0,route_at=0,life=1)
             set_level(p,1)
     monster=players.get(room["monster"])
     if not monster or len(players)<2:
+        room["boss_won"]=bool(monster)
         end_match(room,now)
         return
     if room["phase"]=="versus" and now<room["deadline"]:
@@ -2561,21 +2691,24 @@ def finale(room,dt,now):
             broadcast(room,snap_of(room))
         return
     if room["phase"]=="versus" and now>=room["deadline"]:
-        room.update(phase="chase",deadline=now+(65 if room["mode"]=="monster" else CHASE))
+        hunt_setup(room,monster,now)
     if room["phase"]=="chase":
         beast_nav=beast_routes[room["mode"]]
-        if now>=room["deadline"]:
-            end_match(room,now)
+        def crew_alive():return any(p["lives"] for p in players.values() if p is not monster)
+        if crew_alive():hunt_tick(room,monster,dt,now)
+        if monster["hp"]<=0 or not crew_alive():
+            room.update(phase="triumph",deadline=now+2,boss_won=monster["hp"]>0)
+            broadcast(room,snap_of(room))
             return
         for p in players.values():
-            if not p["alive"] and now>=p["respawn_at"]:
+            if not p["alive"] and p["lives"] and now>=p["respawn_at"]:
                 # Separate survivors without respawning one beside the beast.
                 def escape(spot):
                     gap=math.dist(spot,position(monster))
                     spacing=min((math.dist(spot,position(q)) for q in players.values() if q["alive"]),default=0)
                     return min(gap,1000)+min(spacing,370)
                 x,y=max(spawns(room),key=escape)
-                p.update(x=x,y=y,alive=True,safe=now+CHASE_IMMUNITY,dodge=False,life=p["life"]+1)
+                p.update(x=x,y=y,alive=True,hp=100,safe=now+CHASE_IMMUNITY,dodge=False,life=p["life"]+1)
             if not p["alive"] or not p.get("bot"):
                 continue
             if now<p.get("root",0):continue
@@ -2592,7 +2725,10 @@ def finale(room,dt,now):
                 if plan or boost:
                     direct=deck_clear(room,pos,goal,RADIUS*MONSTER_SIZE) if room.get("repairs") else beast_nav.clear(pos,goal)
                 if boost and direct:
-                    p.update(boost_end=now+1.5,boost_at=now+8)
+                    hunt_action(room,p,"boost",now)
+                if 105<math.dist(pos,goal)<205 and now>=p["slam_at"] and now>=p["tired"]:
+                    hunt_action(room,p,"slam",now)
+                    continue
                 if plan:
                     p.update(route_at=now+.28,quarry=target["id"],
                              path=[] if direct else beast_nav.route(pos,goal))
@@ -2602,6 +2738,12 @@ def finale(room,dt,now):
                 if path and math.dist(pos,goal)>BITE_RANGE:
                     a=math.atan2(path[0][1]-p["y"],path[0][0]-p["x"])
             else:
+                distance=math.dist(position(p),position(monster))
+                if distance<850 and now>=p["fire_at"] and clear_shot(room,position(p),position(monster)):
+                    pulse(room,p,a-math.pi+random.uniform(-.135,.135),now)
+                    p["fire_at"]+=.15
+                if distance>550:a+=math.pi
+                elif distance>320:a+=1.4*p["strafe"]
                 if now>=p["evade_at"] and math.dist(position(p),position(monster))<150:
                     p.update(evade_at=now+2.6,evade_end=now+.17,evade_angle=a+random.choice((-1.15,1.15)))
                 p["dodge"]=now<p["evade_end"]
@@ -2609,15 +2751,15 @@ def finale(room,dt,now):
                     a=p["evade_angle"]
             r=RADIUS*(MONSTER_SIZE if beast else 1)
             for turn in (0,.8,-.8,1.56,-1.56,math.pi):
-                step=dt*(330*MONSTER_SPEED*(1.85 if now<p.get("boost_end",0) else 1) if beast else 740 if p['dodge'] else 330)
+                step=dt*(330*MONSTER_SPEED*(1.22 if p["hunting"] else 1)*(1.65 if now<p["boost_end"] else .48 if now<p["tired"] else 1) if beast else 740 if p['dodge'] else 410 if now<p['haste'] else 330)
                 x,y=p["x"]+step*math.cos(a+turn),p["y"]+step*math.sin(a+turn)
                 lo,hi=horizontal_limits(room["mode"])
                 if (lo+r<x<hi-r and WALL+r<y<arena_height(room)-WALL-r and not room_blocked(room,x,y,r)
                     and not in_lagoon(x,y,r,room["mode"]) and not in_palm(x,y,r)):
-                    p.update(x=x,y=y,a=a+turn)
+                    p.update(x=x,y=y,a=a+turn if beast else math.atan2(monster["y"]-y,monster["x"]-x))
                     break
             if beast and math.dist(position(p),position(target))<=BITE_RANGE:
-                bite(room,p,now)
+                hunt_action(room,p,"bite",now)
                 if room["phase"]!="chase":
                     return
     broadcast(room,snap_of(room))
@@ -2769,18 +2911,10 @@ def console_message(room, player, msg):
                 room.update(invite=now+20,proposal="dm" if name=="restart" else "monster",ready={player["id"]})
                 broadcast(room,snap_of(room))
             return
-        if name=="restart" or room["place"]!="arena" or room["mode"]!="dm":
-            if name=="monster" and len(room["players"])<2 and room["bot_limit"]==0:
-                enqueue(player,dict(t="console",text="Set bot1 or higher to test solo."))
-                return
-            begin_match(room,"dm",now)
-        if name=="monster":
-            if len(room["players"])<2:
-                enqueue(player,dict(t="console",text="At least two players required."))
-                return
-            room.update(phase="freeze",deadline=now,standings=ranking(room),items=[],bombs=[],participants={},
-                        bot_shots=[],ult="",ult_until=0,eaten=0,test_monster=player["id"])
-            finale(room,0,now)
+        if name=="monster" and len(room["players"])<2 and room["bot_limit"]==0:
+            enqueue(player,dict(t="console",text="Set bot1 or higher to test solo."))
+            return
+        begin_match(room,"monster" if name=="monster" else "dm",now)
         enqueue(player,dict(t="console",text="Monster phase starting." if name=="monster" else "Restarting Deathmatch."))
         return
     if name in ("bot0", "bot1", "bot2", "bot3"):
@@ -2902,11 +3036,10 @@ async def handle_message(session, writer, host, raw):
     if room["phase"] in ("ready","highlight","freeze","reveal","versus","triumph","outro") and kind!="say":
         return
     if room["phase"]=="chase":
-        if kind=="boost" and player["id"]==room["monster"] and now>=max(player.get("boost_at",0),player.get("root",0)):
-            player.update(boost_end=now+1.5,boost_at=now+8)
-            broadcast(room,snap_of(room))
-        if kind=="bite":
-            bite(room,player,now)
+        if player["id"]==room["monster"] and kind in ("boost","bite","vision","slam"):
+            hunt_action(room,player,kind,now)
+        elif kind=="pulse" and player["id"]!=room["monster"]:
+            pulse(room,player,num(msg.get("a"),player["a"]),now)
         if kind not in ("state","say"):
             return
     if room["phase"]=="hub":

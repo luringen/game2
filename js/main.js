@@ -85,9 +85,15 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
-// Mouse4 is the browser Back button. Consume it only during Deathmatch.
+// Intercept browser navigation while the hunter uses side buttons.
 for(const type of ["mousedown","mouseup","auxclick"]){
   window.addEventListener(type,event=>{
+    if(game.chase&&game.player?.monster&&[3,4].includes(event.button)){
+      event.preventDefault();
+      if(type==="mousedown"&&!game.menuOpen&&!game.consoleOpen&&!game.chatOpen)
+        game.net?.send({t:event.button===3?"bite":"slam"});
+      return;
+    }
     if(event.button!==3 || game.phaseName!=="play" || game.place!=="arena")return;
     event.preventDefault();
     if(type==="mousedown")game.setWall(false);
@@ -299,7 +305,6 @@ harbor.onclose=()=>{
   if(!connecting)skills.showModal();
 };
 document.querySelector("#back-skill").onclick=()=>harbor.close();
-document.querySelector("#new-room").onclick=()=>goOnline("new");
 
 async function goOnline(room) {
   if (connecting) return;
@@ -544,8 +549,9 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
-  if (victoryActions.hidden === !!game.victory) {
-    victoryActions.hidden = !game.victory;
+  const reveal=!!game.victory&&game.time-game.victory.started>=1.6;
+  if (victoryActions.hidden === reveal) {
+    victoryActions.hidden = !reveal;
     document.body.classList.toggle("victory",!!game.victory);
     if (game.victory) {
       document.getElementById("rank-result").textContent=guest?"":game.victory.result.ranked?"Saving SR…":"Unranked match";

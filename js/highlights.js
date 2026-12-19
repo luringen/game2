@@ -1,3 +1,5 @@
+import {drawBoss,huntEvent,huntWorld} from "./hunt.js";
+import {banner,stronghold,vaultFoam} from "./forts.js";
 import {drawBullet,drawParticle,drawPickup} from "./draw.js";
 import {drawOffshore} from "./scenery.js";
 import {barrier,bombArt,shockwave} from "./pirate.js";
@@ -59,17 +61,17 @@ export function treasureArt(c,chest,time){
 // input handler or references to live fighters.
 export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
-    place:"arena",mode:"dm",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
-    room:game.room,base:shotBlocks("dm"),fighters:[],effects:[],particles:[],bullets:[],
+    place:"arena",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
+    room:game.room,base:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
     grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
   });
   const cast=new Map();
-  for(const [id,[name,key,special]] of Object.entries(reel.cast)){
-    cast.set(id,{id,name,special,look:LOOKS[key]||LOOKS.ember,r:20,maxHp:100,slot:0,
+  for(const [id,[name,key,special,team,cap]] of Object.entries(reel.cast)){
+    cast.set(id,{id,name,special,team,cap,monster:id===reel.monster,look:LOOKS[key]||LOOKS.ember,r:id===reel.monster?26:20,maxHp:100,slot:0,
       slots:[{kind:"pistol"}],recoil:0,respawn:1,hitFlash:0});
   }
   sim.player=cast.get(reel.hero);
-  const kills=reel.events.filter(([at,m])=>at<=reel.finish+.01&&m.t==="hurt"&&m.hp<=0&&m.attacker===reel.hero&&m.id!==reel.hero).slice(-reel.count);
+  const kills=!reel.count?[]:reel.events.filter(([at,m])=>at<=reel.finish+.01&&m.t==="hurt"&&m.hp<=0&&m.attacker===reel.hero&&m.id!==reel.hero).slice(-reel.count);
   return {sim,cast,reel,kills,index:0,cursor:0,shown:0,time:0,age:0,transition:false};
 }
 
@@ -114,7 +116,7 @@ function intro(c,w,h,r,t,calm){
   label(c,"PLAY OF THE GAME",0,-64,43,gold,470);
   label(c,hero.name,0,13,65,"#fff4d9",470);
   label(c,hero.look.name.toUpperCase(),0,72,23,mint,425);
-  const tally=r.reel.count===1?"SINGLE KILL":r.reel.count+" KILLS  /  "+r.reel.span.toFixed(1)+"s";
+  const tally=r.reel.title||(r.reel.count===1?"SHARPSHOOTER":r.reel.count>=4?"SCOURGE OF THE SEAS":"DECK SWEEPER");
   label(c,tally,0,132,22,gold,420);
   c.restore();
 }
@@ -122,6 +124,8 @@ function intro(c,w,h,r,t,calm){
 function act(r,m){
   const {sim:g,cast,reel}=r, f=cast.get(m.id), own=m.id===reel.hero;
   switch(m.t){
+    case "pulse_hit":case "supply":case "wave":huntEvent(g,m);break;
+    case "bite":if(f){f.bite=.36;f.devouring=true}sfx.cue(23);break;
     case "shot":
       g.onShot(m);
       g.spark(m.x,m.y,m.w==="sniper"?"#da9cff":"#fff4c2",4);
@@ -163,7 +167,7 @@ function act(r,m){
 function sample(r,t){
   const {sim:g,reel,cast}=r, frames=reel.frames;
   while(r.index+1<frames.length&&frames[r.index+1][0]<=t)r.index++;
-  const [stamp,poses,cargo,bounty,bombs,items,chest]=frames[r.index];
+  const [stamp,poses,cargo,bounty,bombs,items,chest,objective]=frames[r.index];
   const [end,next,,,future]=frames[r.index+1]||frames[r.index];
   const u=clamp((t-stamp)/(end-stamp||1));
   g.time=t;g.matchTime=reel.offset+t;
@@ -171,6 +175,8 @@ function sample(r,t){
     g.cargo=cargo;g.blocks=g.base.filter(b=>b.cargo==null||cargo[b.cargo]);
   }
   g.items=items;g.chest=chest;
+  g.objective=objective;
+  if(g.chase)g.supplies=objective;
   g.bombs=bombs.map(([owner,x,y,life,vx,vy])=>{
     const b=future.find(v=>v[0]===owner);
     return {owner,x:b?mix(x,b[1],u):x,y:b?mix(y,b[2],u):y,life,vx,vy};
@@ -180,6 +186,7 @@ function sample(r,t){
     const f=cast.get(id),[x,y,a,hp,level,weapon,bits,rope,wall,life]=p;
     const q=next[id]?.[9]===life?next[id]:p, da=q[2]-a;
     const hero=id===reel.hero;
+    if(f.monster&&p[10]&&!f.boost)sfx.whoosh();
     if(hero&&f.life===life){
       if(bits&1&&!f.dodgeT)sfx.dodge();
       if(bits&2&&!f.knifeT&&level<10)sfx.cue(4);
@@ -191,7 +198,7 @@ function sample(r,t){
     f.slots[0].kind=weapon;
     Object.assign(f,{frameX:f.x??x,frameY:f.y??y,x:mix(x,q[0],u),y:mix(y,q[1],u),
       angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
-      hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
+      boost:p[10],tired:p[11],slam:p[12]||0,ward:p[13],hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
       dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,emote:!!(bits&4),gold:!!(bits&8),
       drain:bits&64,invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
     if(f.deadLife!==life)g.fighters.push(f);
@@ -217,7 +224,7 @@ function advance(r,target){
     sample(r,r.time);
     g.updateBullets(dt);g.updateGrenades(dt);g.updateFx(dt);
     for(const f of g.fighters){
-      for(const key of ["recoil","hitFlash","impact","cooldown"])f[key]=Math.max(0,(f[key]||0)-dt*(key==="recoil"?38:key==="hitFlash"?6:1));
+      for(const key of ["bite","recoil","hitFlash","impact","cooldown"])f[key]=Math.max(0,(f[key]||0)-dt*(key==="recoil"?38:key==="hitFlash"?6:1));
     }
     for(const p of g.particles){
       p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -242,11 +249,11 @@ function clock(reel,elapsed,calm){
 function deck(c,w,h,r,dt,age){
   const {sim:g,reel}=r,hero=g.player;
   const upcoming=r.kills.find(([at])=>at>=r.time-.16);
-  const victim=upcoming&&r.cast.get(upcoming[1].id);
-  const lead=victim&&Number.isFinite(victim.x)?ease((2.5-upcoming[0]+r.time)/1.8):0;
+  const victim=upcoming?r.cast.get(upcoming[1].id):g.chase&&!hero.monster?r.cast.get(reel.monster):null;
+  const lead=victim&&Number.isFinite(victim.x)&&Number.isFinite(hero.x)?(upcoming?ease((2.5-upcoming[0]+r.time)/1.8):1):0;
   const dx=lead?(victim.x-hero.x)*lead:0,dy=lead?(victim.y-hero.y)*lead:0;
   const x=(hero.x??1220)+dx*.48,y=(hero.y??739)+dy*.48;
-  const zoom=Math.min(w/Math.max(950,Math.abs(dx)+330),h/Math.max(640,Math.abs(dy)*1.3+380));
+  const zoom=Math.min(w/Math.max(1190,Math.abs(dx)+330),h/Math.max(755,Math.abs(dy)*1.3+380));
   const k=1-Math.exp(-5.4*dt);
   r.x=mix(r.x??x,x,k);r.y=mix(r.y??y,y,k);r.zoom=mix(r.zoom??zoom,zoom,k);
   c.save();c.translate(w/2,h/2);
@@ -255,8 +262,21 @@ function deck(c,w,h,r,dt,age){
   const time=g.calm?0:g.time;
   drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time);
   c.drawImage(g.room,0,0);
-  c.save();c.translate(0,DM_PAD);drawRoomLife(c,time,false);c.restore();
-  for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo]);
+  if(g.mode==="dm"||g.chase){
+    c.save();if(!g.chase)c.translate(0,DM_PAD);drawRoomLife(c,time,false,g.chase);c.restore();
+    if(g.chase){
+      c.fillStyle="#130c3866";c.fillRect(0,0,2440,1344);huntWorld(c,g);
+    }else for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo]);
+  }else if(g.mode==="hill"){
+    stronghold(c,time,g.objective==="contested"?"#ff633b":r.cast.get(g.objective)?.look.body||gold,0);
+  }else if(g.mode==="ctf"){
+    vaultFoam(c,time);
+    for(const flag of g.objective||[]){
+      const carrier=r.cast.get(flag.carrier);
+      if(carrier)banner(c,{team:flag.team,x:carrier.x,y:carrier.y},time,true);
+      else banner(c,flag,time);
+    }
+  }
   harbour(c,g,time);
   for(const [x,y,wait] of g.items)drawPickup(c,{x,y,wait},time,hero.level||1);
   if(g.chest)treasureArt(c,g.chest,time);
@@ -270,7 +290,8 @@ function deck(c,w,h,r,dt,age){
     }
     motion(c,f,time);
     if(f.bounty)drawOrbits(c,f,g.matchTime,g.calm);
-    drawCharacter(c,f,g.time);
+    if(f.monster)drawBoss(c,g,f);
+    else drawCharacter(c,f,g.time);
     if(f.wall)barrier(c,f,time,g.calm);
   }
   effects(g,c);
@@ -303,7 +324,7 @@ export function playOfGame(c,w,h,r,remaining,calm){
     for(const [t] of r.kills)circle(c,w*t/(reel.length||1),h-bar,4,t<=r.time?gold:mint);
     const recent=r.notice&&g.time-r.notice.at<2;
     label(c,recent?r.notice.text:"ROGUE SEAS",w*.36,h-bar*.48,bar*.4,recent?gold:mint,w*.65);
-    label(c,r.shown+" / "+reel.count+" KILLS",w*.84,h-bar*.48,bar*.39,gold,w*.29);
+    label(c,reel.title||r.shown+" / "+reel.count+" KILLS",w*.84,h-bar*.48,bar*.39,gold,w*.29);
     if(remaining<.38){c.fillStyle="rgba(3,14,30,"+clamp(1-remaining/.38)+")";c.fillRect(0,0,w,h)}
   }
   if(age<reel.intro)intro(c,w,h,r,age,calm);

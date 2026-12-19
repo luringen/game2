@@ -81,6 +81,12 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   if (!calm) confetti(c,w,h,t,Math.min(170,Math.ceil(w/7)));
   c.translate((w-W*scale)/2,Math.max(0,(h-72-total*scale)/2));
   c.scale(scale,scale);
+  if(elapsed<1.15){
+    text(c,result.draw?"DRAW":result.mode==="monster"?(result.comeback?"THE KRAKEN PREVAILS":"KRAKEN SLAIN"):"VICTORY",mid,H*.36,34,"#ffdc70",W-60,true);
+    text(c,result.title,mid,H*.51,72,"#fff8df",W-60,true);
+    c.restore();
+    return;
+  }
   if(awards.length){
     const span=(W-28)/awards.length;
     awards.forEach(([title,name,value,stat],i)=>{
@@ -137,7 +143,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   const titleY = portrait ? 114 : 86;
   const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" s held":
     result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+(row.objective===1?" capture":" captures"):
-    result.mode==="monster"?(row.id===result.hunter?row.objective+" devoured":"Crew · "+row.deaths+" eaten"):
+    result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
     row.frags+(row.frags===1?" kill":" kills")+"  ·  "+row.powerups+(row.powerups===1?" powerup":" powerups");
   text(c,result.detail || (result.comeback?"MONSTER WINS – THE ULTIMATE COMEBACK!":"★   W I N N E R   ★"),mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
   text(c,result.title,mid,titleY+5,portrait?68:64,"#9d434a",W-62,true);
