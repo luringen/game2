@@ -194,8 +194,23 @@ export function motes(c,w,h,t) {
 // World-anchored ripples remain visible beyond the playable shore.
 export function drawOffshore(ctx, x, y, w, h, time) {
   // Depth bands and broken reflections stay anchored to sea coordinates.
+  ctx.save();
   ctx.fillStyle = wash(ctx,-300,1760,"#133354","#096978","#0d485f","#102b4b");
   ctx.fillRect(x-1,y-1,w+2,h+2);
+  // Passing schools of fish below the reflected light.
+  for(let row=Math.floor(y/440)-1;row<=Math.ceil((y+h)/440);row++){
+    const drift=time*36+row*173;
+    for(let col=Math.floor((x-drift)/780)-1;col<=Math.ceil((x+w-drift)/780);col++){
+      const a=col*780+drift,b=row*440+95+42*Math.sin(time*.6+col);
+      for(let i=0;i<6;i++){
+        const u=a-i*17,v=b+(i%2?1:-1)*i*7+Math.sin(time*4+i)*3;
+        oval(ctx,u,v,10,3.8,"#02182a69");
+        ctx.fillStyle="#02182a69";ctx.beginPath();ctx.moveTo(u-8,v);
+        ctx.lineTo(u-15,v-4);ctx.lineTo(u-15,v+4);ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
   for (let row = Math.floor(y/32)-1; row <= Math.ceil((y+h)/32); row++) {

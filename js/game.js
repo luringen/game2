@@ -1,4 +1,5 @@
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
+import {finishDeck,harbour,motion,rigging,signals} from "./tide.js";
 import {playOfGame,replayClock,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
@@ -560,12 +561,13 @@ export class Game {
     }
     this.prompt = this.promptText();
     this.expireUlt();
+    const damping=Math.pow(.9,60*dt);
     let aliveParticles=0;
     for (const p of this.particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.9;
-      p.vy *= 0.9;
+      p.vx *= damping;
+      p.vy *= damping;
       p.life -= dt;
       if(p.life>0)this.particles[aliveParticles++]=p;
     }
@@ -600,7 +602,7 @@ export class Game {
     } else {
       f.dodgeCd = 0;
     }
-    f.dodgeT = Math.max(0, f.dodgeT - dt);
+    if (!f.isPlayer) f.dodgeT = Math.max(0, f.dodgeT - dt);
     f.knifeCd = Math.max(0, f.knifeCd - dt);
     f.grappleCd = Math.max(0, (f.grappleCd || 0) - dt);
     if (f.fireReload && f.fireReload <= this.matchTime && (f.fireMag || 0) <= 0) {
@@ -635,6 +637,7 @@ export class Game {
     const prevY = f.y;
     if (f.isPlayer) {
       this.updatePlayer(f, dt);
+      f.dodgeT=Math.max(0,f.dodgeT-dt);
     } else this.updateBot(f, dt);
     f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 0.35;
     if (f.moving && Math.random() < dt * 10) {
@@ -662,7 +665,7 @@ export class Game {
       // The shield overlays the held weapon. Never replace the inventory slot.
       f.wall=WALL_TIME;
       f.grapple=null;
-      f.dodgeT=f.knifeT=0;
+      f.dodgeT=f.knifeT=f.dashIntent=f.hookIntent=f.stabIntent=0;
       sfx.pulse(810,.25,.13);
     }else{
       if(!f.wall)return;
@@ -676,7 +679,8 @@ export class Game {
   }
 
   updatePlayer(f, dt) {
-    const dashStep = dashSpeed(f) * dt;
+    // Clamp the final step to the fraction of dash time still available.
+    const dashStep = dashSpeed(f) * Math.min(dt,f.dodgeT);
     if (this.chatOpen || this.consoleOpen || this.menuOpen) {
       f.spaceLock = true;
       f.knifeLock = true;
@@ -687,8 +691,8 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || touch?.taps.has(code);
-    const hook = mouse.right || touch?.taps.has("hook");
-    const firing = mouse.down || touch?.firing;
+    const hook = mouse.right || mouse.hookTap || touch?.taps.has("hook");
+    const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
     let my = touch?.y || 0;
     if (touch) {
@@ -731,11 +735,25 @@ export class Game {
       }
       return;
     }
-    if (pressed("Space") && !f.spaceLock && (f.dodgeCharges ?? 2) > 0) this.startDodge(f, mx, my);
+    // Buffer a fresh press for 110 ms. Holding a key never repeats it.
+    if(pressed("Space")&&!f.spaceLock)f.dashIntent=this.time+.11;
+    if(pressed("KeyQ")&&!f.knifeLock&&!this.chase)f.stabIntent=this.time+.11;
+    if(hook&&!f.hookLock)f.hookIntent=this.time+.11;
+    if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
+      f.dashIntent=0;
+      this.startDodge(f,mx,my);
+      this.stateAcc=.05;
+    }
     f.spaceLock = keys.has("Space");
-    if (!this.chase && !f.knifeCd && pressed("KeyQ") && !f.knifeLock) this.knife(f);
+    if(!this.chase&&!f.knifeCd&&f.stabIntent>this.time){
+      f.stabIntent=0;
+      this.knife(f);
+    }
     f.knifeLock = keys.has("KeyQ");
-    if (hook && !f.hookLock && f.grappleCd <= 0 && !f.grapple && this.phaseName !== "podium") this.fireGrapple(f);
+    if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"){
+      f.hookIntent=0;
+      this.fireGrapple(f);
+    }
     f.hookLock = !!hook;
     if (!this.chase && pressed("KeyE") && !f.useLock) this.tryUse(f);
     f.useLock = keys.has("KeyE");
@@ -768,7 +786,8 @@ export class Game {
 
     if (f.grapple) this.pullGrapple(f, dt);
     else if (f.dodgeT > 0) {
-      this.moveEntity(f, f.dodgeVx * dashStep, f.dodgeVy * dashStep);
+      const step=dashStep||dashSpeed(f)*Math.min(dt,f.dodgeT);
+      this.moveEntity(f,f.dodgeVx*step,f.dodgeVy*step);
     } else {
       const len = Math.hypot(mx, my);
       if (len > 0) this.moveEntity(f, (mx / len) * speed * dt, (my / len) * speed * dt);
@@ -837,6 +856,8 @@ export class Game {
   }
 
   knife(f) {
+    // Send the closing step before the server checks melee reach.
+    if(this.online){this.stateAcc=.05;this.sendState(0)}
     f.danceUntil=0;
     const phantom=f.level>=10,reach=KNIFE_REACH+(phantom?24:0);
     f.knifeCd = KNIFE_CD;
@@ -1174,7 +1195,7 @@ export class Game {
       return true;
     }
     for (const f of this.fighters) {
-      if (f.id === b.owner || f.respawn > 0 || f.dodgeT > 0) continue;
+      if (f.id === b.owner || f.respawn > 0 || f.dodgeT > 0 || f.invuln>0) continue;
       if(this.mode==="ctf" && f.team){
         b.team ||= this.fighters.find(owner=>owner.id===b.owner)?.team;
         if(f.team===b.team)continue;
@@ -1586,6 +1607,7 @@ export class Game {
     if (this.place === place && this.mode === nextMode && this.mapId === mapId && this.room) return;
     this.mapId = mapId;
     this.place = place;
+    this.ripples=[];this.warning=null;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
@@ -1604,6 +1626,7 @@ export class Game {
       if(this.arenaKey!==key){
         this.arenaArt?.close?.();
         this.arenaArt=buildRoomCanvas(nextMode,mapId);
+        finishDeck(this.arenaArt,nextMode);
         this.arenaKey=key;
       }
       this.room=this.arenaArt;
@@ -1709,7 +1732,7 @@ export class Game {
       f.x = tx;
       f.y = ty;
     } else {
-      const k = 1 - Math.exp(-14 * dt);
+      const k = 1 - Math.exp(-((f.dodgeT||f.grapple)?32:21)*dt);
       f.x += (tx - f.x) * k;
       f.y += (ty - f.y) * k;
       f.angle = lerpAngle(f.angle, f.ta ?? f.angle, k);
@@ -2196,7 +2219,14 @@ export class Game {
       if(victim.isPlayer&&msg.hp<=0&&killer){
         this.killCard={killer,source:weaponName(msg.source),until:this.time+2.6};
       }
+      if(victim.isPlayer&&killer&&msg.hp>0){
+        this.warning={angle:Math.atan2(killer.y-victim.y,killer.x-victim.x),end:this.time+.7};
+      }
       if(killer?.isPlayer){
+        if(msg.hp>0&&this.time>=(this.confirmAt||0)){
+          sfx.pulse(msg.soaked?620:1280,.085,.065);
+          this.confirmAt=this.time+.09;
+        }
         this.hitUntil=this.time+.16;
         this.finisher=msg.hp<=0;
       }
@@ -2259,7 +2289,11 @@ export class Game {
     const first = !victim.down;
     victim.down = true;
     victim.hp = 0;
-    if (first) this.clearKit(victim);
+    if(first){
+      victim.dashIntent=victim.stabIntent=victim.hookIntent=victim.dodgeT=0;
+      victim.grapple=null;
+      this.clearKit(victim);
+    }
     if (first) {
       victim.respawn = respawnDelay(this.mode);
       if (typeof info.deaths === "number") victim.deaths = info.deaths;
@@ -2268,6 +2302,7 @@ export class Game {
         victim.streak = 0;
         this.vignette = Math.min(1, this.vignette + 0.62);
       }
+      if(!this.calm)(this.ripples??=[]).push({x:victim.x,y:victim.y,color:victim.look.body,end:this.time+.43});
       this.burst(victim);
     } else if (typeof info.deaths === "number") {
       victim.deaths = info.deaths;
@@ -2546,6 +2581,7 @@ export class Game {
   }
 
   updateFx(dt) {
+    if(this.hooks.length)this.hooks=this.hooks.filter(h=>(h.life-=dt)>0);
     this.blasts = this.blasts.filter((blast) => {
       blast.life -= dt;
       return blast.life > 0;
@@ -2750,22 +2786,26 @@ export class Game {
     f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD)*(this.mode==="hill" ? .72 : this.mode==="ctf" ? .84 : 1);
     f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
+    this.stateAcc=.05;
   }
 
   rayBlock(x, y, angle, range) {
     const steps = Math.ceil(range / 8);
     const dx = Math.cos(angle) * 8;
     const dy = Math.sin(angle) * 8;
-    let px = x;
-    let py = y;
-    for (let i = 0; i < steps; i++) {
-      px += dx;
-      py += dy;
-      for (const box of this.blocks) {
-        if (circleHitsBox(px, py, 4, box)) return { x: px - dx, y: py - dy };
+    // Clip each box to the ray, then sample only its candidate steps.
+    // Preview and actual hook share the same 4px rounded contact test.
+    let nearest=steps+1;
+    for(const box of this.blocks){
+      const x0=box.x-4-x,x1=x0+box.w+8,y0=box.y-4-y,y1=y0+box.h+8;
+      if((!dx&&(x0>0||x1<0))||(!dy&&(y0>0||y1<0)))continue;
+      const enter=Math.max(1,dx?(dx>0?x0:x1)/dx:1,dy?(dy>0?y0:y1)/dy:1);
+      const exit=Math.min(nearest-1,dx?(dx>0?x1:x0)/dx:steps,dy?(dy>0?y1:y0)/dy:steps);
+      for(let i=Math.ceil(enter);i<=exit;i++){
+        if(circleHitsBox(x+dx*i,y+dy*i,4,box)){nearest=i;break}
       }
     }
-    return null;
+    return nearest>steps?null:{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
   }
 
   pullGrapple(f, dt) {
@@ -2789,14 +2829,7 @@ export class Game {
     ctx.lineWidth = 3;
     for (const f of this.fighters) {
       if (!f.grapple || f.respawn > 0) continue;
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y);
-      ctx.lineTo(f.grapple.x, f.grapple.y);
-      ctx.stroke();
-      ctx.fillStyle = "#6d5344";
-      ctx.beginPath();
-      ctx.arc(f.grapple.x, f.grapple.y, 5, 0, Math.PI * 2);
-      ctx.fill();
+      rigging(ctx,f,this.calm?0:this.time);
     }
     for (const hook of this.hooks) {
       ctx.globalAlpha = Math.max(0, hook.life * 4);
@@ -2806,10 +2839,7 @@ export class Game {
       ctx.stroke();
     }
     ctx.restore();
-    this.hooks = this.hooks.filter((hook) => {
-      hook.life -= 0.016;
-      return hook.life > 0;
-    });
+
   }
 
   levelUp(level) {
@@ -2925,6 +2955,10 @@ export class Game {
     this.matchSyncAt = performance.now();
     this.matchTime = this.matchSync;
     const changed=this.phaseName!==msg.phase;
+    if(changed&&this.player){
+      this.player.hookIntent=this.player.stabIntent=this.player.dashIntent=0;
+      this.warning=null;
+    }
     this.phaseName = msg.phase || "play";
     this.invite=msg.invite;
     this.proposal=msg.proposal;
@@ -3212,19 +3246,44 @@ export class Game {
       touch: !!this.input.touch,
     });
 
+    harbour(ctx,this,this.calm?0:this.time);
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
     if(this.treasure)treasureArt(ctx,this.treasure,this.calm?0:this.time);
     for (const coin of this.coins) drawCoin(ctx, coin, this.time);
-    for (const item of this.items) drawPickup(ctx, item, this.time, this.player?.level || 1);
+    for (const item of this.items){
+      if(Math.abs(item.x-view.camX)<halfW+96&&Math.abs(item.y-view.camY)<halfH+96)
+        drawPickup(ctx,item,this.calm?0:this.time,this.player?.level||1);
+    }
     ctx.restore();
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
-    for (const p of this.particles) drawParticle(ctx, p);
+    const me=this.player;
+    if(me&&!this.frozen&&!me.monster&&!me.eaten&&!me.respawn&&!me.grapple&&!me.grappleCd&&!me.wall&&!me.root){
+      const lock=this.rayBlock(me.x,me.y,me.angle,GRAPPLE_RANGE);
+      if(lock){
+        ctx.save();ctx.translate(lock.x,lock.y);
+        ctx.strokeStyle="#112033";ctx.lineWidth=5;
+        ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
+        ctx.strokeStyle="#6bffdf";ctx.lineWidth=2;ctx.stroke();
+        ctx.fillStyle="#ffffff";ctx.fillRect(-2,-2,4,4);ctx.restore();
+      }
+    }
+    for(const p of this.particles){
+      if(Math.abs(p.x-view.camX)<halfW+32&&Math.abs(p.y-view.camY)<halfH+32)drawParticle(ctx,p);
+    }
     const actors = this.fighters.filter((f) => f.respawn <= 0)
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
+    if(this.ripples?.length){
+      this.ripples=this.ripples.filter(r=>r.end>this.time);
+      for(const r of this.ripples){
+        const k=(r.end-this.time)/.43;
+        ctx.save();ctx.globalAlpha=k;ctx.strokeStyle=r.color;ctx.lineWidth=6*k;
+        ctx.beginPath();ctx.arc(r.x,r.y,18+61*(1-k*k),0,Math.PI*2);ctx.stroke();ctx.restore();
+      }
+    }
     for (const blast of this.blasts) shockwave(ctx,blast);
     for(const g of this.bombs){
       ctx.save();
@@ -3234,6 +3293,7 @@ export class Game {
     }
     for (const f of actors) {
       ctx.save();
+      motion(ctx,f,this.calm?0:this.time);
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
         ctx.strokeStyle=crews[f.team];
         ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(f.x,f.y+10,29,18,0,0,Math.PI*2);ctx.stroke();
@@ -3256,6 +3316,7 @@ export class Game {
 
 
     effects(this,ctx);
+    signals(ctx,this);
     if (this.phase === "lobby") {
       drawCharacter(ctx, {
         x: 210 + Math.sin(this.time * 0.8) * 26,
@@ -3290,6 +3351,7 @@ export class Game {
     }
 
     for (const b of this.bullets) {
+      if(Math.abs(b.x-view.camX)>halfW+130||Math.abs(b.y-view.camY)>halfH+130)continue;
       if(b.weapon==="blade"||b.weapon==="arc")drawEnergy(ctx,b);
       else drawBullet(ctx,b);
     }

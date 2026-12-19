@@ -343,6 +343,14 @@ export function shockwave(c,blast){
  c.globalAlpha=(1-t)**1.4;
  glow(c,0,0,r*(.42+.5*k),"#ff7219b0");
  if(t<.32)glow(c,0,0,r*.38,"#fff9c6ef");
+ // Secondary pressure front with cooling brass fragments.
+ c.beginPath();c.arc(0,0,r*k*.82,0,tau);
+ c.strokeStyle="#ffe7a572";c.lineWidth=2+7*(1-t);c.stroke();
+ for(let i=0;i<12;i++){
+   c.rotate(tau/12);
+   const d=r*(.16+.76*t)*(.8+.2*Math.cos(i*17));
+   line(c,d,0,d+8*(1-t),3,i%2?gold:"#fff7bf",2);
+ }
  c.lineCap="round";
  for(let i=0;i<16;i++){
    c.rotate(tau/16);

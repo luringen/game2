@@ -1572,7 +1572,8 @@ export function drawPickup(ctx, item, time, level = 1) {
   if ((item.wait || 0) > 0) {
     ctx.save();
     ctx.translate(item.x, item.y);
-    ctx.strokeStyle = "#e2b43a";
+    ctx.fillStyle="#071a30e0";ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle = item.wait<2?"#63ffde":"#ffd279";
     ctx.lineWidth = 3;
     ctx.beginPath();
     const left = Math.min(0.999, Math.max(0.04, item.wait / POWER_WAIT));
@@ -1581,7 +1582,7 @@ export function drawPickup(ctx, item, time, level = 1) {
     ctx.font = "700 13px Fredoka, Trebuchet MS, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = INK;
+    ctx.fillStyle = "#fff4d9";
     ctx.fillText(String(Math.ceil(item.wait)), 0, 1);
     ctx.restore();
     return;
@@ -1664,6 +1665,10 @@ export function drawBullet(ctx, b) {
   const ny = b.vy / mag;
   ctx.save();
   ctx.lineCap = "round";
+  const trail=ctx.createLinearGradient(b.x-nx*37,b.y-ny*37,b.x,b.y);
+  trail.addColorStop(0,"transparent");trail.addColorStop(1,b.color||"#ffe482");
+  ctx.strokeStyle=trail;ctx.lineWidth=9;
+  ctx.beginPath();ctx.moveTo(b.x-nx*37,b.y-ny*37);ctx.lineTo(b.x,b.y);ctx.stroke();
   ctx.strokeStyle = b.color;
   ctx.lineWidth = 7;
   ctx.beginPath();

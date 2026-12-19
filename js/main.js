@@ -27,6 +27,7 @@ const input = {
     this.keys.clear();
     this.mouse.down = false;
     this.mouse.right = false;
+    this.mouse.shotTap=this.mouse.hookTap=false;
   },
 };
 
@@ -91,7 +92,7 @@ window.addEventListener("pointerdown", (event) => {
   pointerPos(event);
   if (event.button === 2) {
     event.preventDefault();
-    input.mouse.right = true;
+    input.mouse.right = input.mouse.hookTap = true;
   }
   if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
     const pos=game.screenToWorld(event.clientX,event.clientY);
@@ -115,7 +116,7 @@ window.addEventListener("pointerdown", (event) => {
       return;
     }
   }
-  if (event.button === 0) input.mouse.down = true;
+  if (event.button === 0) input.mouse.down = input.mouse.shotTap = true;
   sfx.unlock();
 });
 window.addEventListener("pointerup", (event) => {
@@ -558,6 +559,7 @@ function frame(now) {
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
+  input.mouse.shotTap=input.mouse.hookTap=false;
   input.touch?.taps.clear();
   game.draw();
   if (!picker.hidden && !lobby.classList.contains("hidden") && !game.calm) {

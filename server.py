@@ -1835,11 +1835,21 @@ def advance_bot_shot(room, shot, dt, now):
 
 
 def respawn_spot(room,p):
-    if room["mode"]=="ctf":
-        return random.choice(TEAM_SPAWNS[p["team"]])
-    if room["mode"]=="hill":
-        return max(HILL_START,key=lambda xy:min((math.dist(xy,position(q)) for q in room["players"].values() if q["alive"]),default=0))
-    return pick_spawn(room)
+    mode=room["mode"]
+    spots=TEAM_SPAWNS[p["team"]] if mode=="ctf" else HILL_START if mode=="hill" else spawns(room)
+    living=[q for q in room["players"].values() if q is not p and q["alive"]]
+    def safety(spot):
+        # Prefer cover against nearby opponents, but never stack teammates.
+        score=1200
+        for q in living:
+            distance=math.dist(spot,position(q))
+            if distance<85:return distance-1000
+            if allies(p,q):continue
+            if distance<620 and clear_shot(room,spot,position(q)):
+                distance-=165
+            score=min(score,distance)
+        return score
+    return max(random.sample(spots,len(spots)),key=safety)
 
 
 def tick_bots(room, dt, now):
@@ -2429,7 +2439,12 @@ def finale(room,dt,now):
             return
         for p in players.values():
             if not p["alive"] and now>=p["respawn_at"]:
-                x,y=max(spawns(room),key=lambda spot:min(math.dist(spot,position(q)) for q in players.values() if q["alive"]))
+                # Separate survivors without respawning one beside the beast.
+                def escape(spot):
+                    gap=math.dist(spot,position(monster))
+                    spacing=min((math.dist(spot,position(q)) for q in players.values() if q["alive"]),default=0)
+                    return min(gap,1000)+min(spacing,370)
+                x,y=max(spawns(room),key=escape)
                 p.update(x=x,y=y,alive=True,safe=now+CHASE_IMMUNITY,dodge=False,life=p["life"]+1)
             if not p["alive"] or not p.get("bot"):
                 continue
