@@ -1,4 +1,5 @@
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
+import {finalBlow,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
@@ -483,6 +484,10 @@ export class Game {
       }
     }
     if(this.frozen){
+      if(this.phaseName==="highlight"&&!this.impactPlayed&&this.remaining<=.72){
+        this.impactPlayed=true;
+        sfx.pulse(120,.32,.24);
+      }
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
           p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -1749,6 +1754,14 @@ export class Game {
       this.feed.unshift({ text: "Lost connection to the room", life: 8, color: "#a33b32" });
       return;
     }
+    if(msg.t==="loot"){
+      const winner=this.fighters.find(f=>f.id===msg.id);
+      this.spark(msg.x,msg.y,"#ffcf55",24);
+      this.duelTitle=(winner?.isPlayer?"You":winner?.name||"Pirate")+" claimed the gold";
+      this.duelUntil=this.time+2;
+      if(winner?.isPlayer)sfx.chime([523,659,784,1047]);
+      return;
+    }
     if(msg.t==="blade")return this.blade(msg);
     if(msg.t==="arc"){
       (this.jumps??=[]).push({...msg,start:this.time});
@@ -2175,6 +2188,16 @@ export class Game {
     const victim = this.fighters.find((f) => f.id === msg.id);
     if (!victim) return;
     if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
+    if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
+      const killer=this.fighters.find(f=>f.id===msg.attacker);
+      if(victim.isPlayer&&msg.hp<=0&&killer){
+        this.killCard={killer,source:weaponName(msg.source),until:this.time+2.6};
+      }
+      if(killer?.isPlayer){
+        this.hitUntil=this.time+.16;
+        this.finisher=msg.hp<=0;
+      }
+    }
     const before = victim.hp;
     const soaked = msg.soaked || 0;
     const dealt = Math.max(0, Math.round(before - msg.hp));
@@ -2936,7 +2959,10 @@ export class Game {
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
     this.selectedMonster=msg.selected;
-    this.frozen=["ready","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
+    this.clip=msg.highlight;
+    if(msg.treasure&&!this.treasure)sfx.chime([494,740,988]);
+    this.treasure=msg.treasure;
+    this.frozen=["ready","highlight","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
     this.chase=msg.phase==="chase";
     this.monsterSpeed=msg.speed;
     this.eaten=msg.eaten;
@@ -2945,6 +2971,12 @@ export class Game {
     if(changed){
       sfx.phaseSound(msg.phase,msg.remaining);
       this.spoken=0;
+      if(msg.phase==="highlight"){
+        this.input.clear();
+        this.impactPlayed=false;
+        sfx.pulse(185,.48,.21);
+      }
+      if(msg.phase!=="play"){this.killCard=null;this.hitUntil=0}
       if(msg.phase==="ready"){
         this.minutePlayed=false;
         this.duelUntil=0;
@@ -3098,6 +3130,11 @@ export class Game {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.cssW, this.cssH);
+    if(this.phase==="play"&&this.phaseName==="highlight"&&this.clip&&this.room&&this.place==="arena"){
+      this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
+      finalBlow(ctx,this.cssW,this.cssH,this.room,this.clip,this.remaining,this.calm);
+      return;
+    }
     if (this.victory) {
       drawVictory(ctx,this.cssW,this.cssH,this.victory.result,this.netId,this.time-this.victory.started,this.calm);
       return;
@@ -3174,6 +3211,7 @@ export class Game {
     if (this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
+    if(this.treasure)treasureArt(ctx,this.treasure,this.calm?0:this.time);
     for (const coin of this.coins) drawCoin(ctx, coin, this.time);
     for (const item of this.items) drawPickup(ctx, item, this.time, this.player?.level || 1);
     ctx.restore();
@@ -3290,6 +3328,8 @@ export class Game {
 
       surf: this.player.surf || 0,
       prompt: this.prompt,
+      chest:this.treasure,card:this.killCard?.until>this.time?this.killCard:null,
+      hit:this.hitUntil>this.time,finisher:this.finisher,
       duelTitle:this.time<this.duelUntil?this.duelTitle:"",
       flagMessage:this.time<this.flagUntil?this.flagMessage:"",overtime:this.overtime,
       ctf: this.ctf, mode:this.mode, flags:this.flags, control:this.control,

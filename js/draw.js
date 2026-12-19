@@ -2005,6 +2005,21 @@ function drawAuras(ctx, f, time) {
 
 export function drawCharacter(ctx, f, time) {
   if (f.respawn > 0) return;
+  ctx.save();
+  ctx.fillStyle="#140e2852";
+  ctx.beginPath();ctx.ellipse(f.x+7,f.y+14,25,14,.21,0,Math.PI*2);ctx.fill();
+  if(f.dodgeT>0){
+    ctx.translate(f.x,f.y);
+    ctx.rotate(Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x)));
+    const trail=ctx.createLinearGradient(-68,0,0,0);
+    trail.addColorStop(0,"#62eaff00");trail.addColorStop(1,"#a4fff9ce");
+    ctx.fillStyle=trail;
+    for(const d of [-1,1]){
+      ctx.beginPath();ctx.moveTo(-68,12*d);ctx.lineTo(0,21*d);
+      ctx.lineTo(-8,11*d);ctx.fill();
+    }
+  }
+  ctx.restore();
   glow(ctx,f.x+5,f.y+10,33,"#301c46aa");
   drawAuras(ctx, f, time);
   const look = f.look;
@@ -2450,6 +2465,17 @@ export function drawHud(ctx, hud, cssW, cssH) {
 
   if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
+  if(hud.hit&&hud.crosshair&&!hud.frozen){
+    ctx.save();ctx.translate(hud.crosshair.x,hud.crosshair.y);
+    ctx.lineCap="round";
+    for(let i=0;i<4;i++){
+      ctx.rotate(Math.PI/2);
+      ctx.beginPath();ctx.moveTo(12,12);ctx.lineTo(17,17);
+      ctx.strokeStyle="#051524";ctx.lineWidth=5;ctx.stroke();
+      ctx.strokeStyle=hud.finisher?"#ff6552":"#fff7b4";ctx.lineWidth=2.5;ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (hud.touch && hud.crosshair && !hud.frozen) {
     const { x, y } = hud.crosshair;
     ctx.save();
@@ -2752,6 +2778,16 @@ export function drawBeachLife(ctx, scene) {
   if(scene.danger)ctx.fillStyle="#040b38a8";
   const dm=scene.mode==="dm";
   ctx.fillRect(0,0,wideDeck(scene.mode)?FORT_WIDTH:WORLD_W,dm?DM_H:WORLD_H);
+  if(scene.danger){
+    // Cool pools of moonlight across the planks leave combat silhouettes readable.
+    const tide=calm?0:Math.sin(time*.49)*18;
+    ctx.globalCompositeOperation="lighter";
+    for(const pool of dm?DM_LAGOONS:LAGOONS){
+      glow(ctx,pool.x+tide,pool.y,245,"#289cdd49");
+    }
+    const p=scene.player;
+    if(p)glow(ctx,p.x,p.y,174,p.monster?"#f4432540":"#4edcea32");
+  }
   if(dm)ctx.translate(0,DM_PAD);
   ctx.globalCompositeOperation = "lighter";
   if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
@@ -2764,6 +2800,15 @@ export function drawBeachLife(ctx, scene) {
     ctx.beginPath();
     ctx.arc(lamp.x, lamp.y, 150, 0, Math.PI * 2);
     ctx.fill();
+    if(!calm){
+      ctx.fillStyle="#ffdb8d";
+      for(let j=0;j<5;j++){
+        const age=(time*.48+j*.21+i*.33)%1;
+        ctx.globalAlpha=(1-age)*.72;
+        ctx.fillRect(lamp.x+Math.sin(j*12+time)*age*25,lamp.y-24-age*58,2,2);
+      }
+      ctx.globalAlpha=1;
+    }
   });
   ctx.restore();
   if (!calm) motes(ctx,WORLD_W,WORLD_H,time);
@@ -2792,6 +2837,21 @@ function drawWater(ctx, time, lagoon) {
   ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip();
   ctx.lineCap = "round";
+  // A soft moving caustic net under the surface.
+  ctx.strokeStyle="#b6fff531";ctx.lineWidth=1.5;
+  for(let i=-5;i<=5;i++){
+    ctx.beginPath();
+    for(let j=-5;j<=5;j++){
+      const u=x+i*19+Math.sin(j*.92+time)*8;
+      const v=y+j*13+Math.cos(i*.9+time)*5;
+      ctx.lineTo(u,v);
+      if(i<5&&j<5){
+        ctx.lineTo(u+14,v+5);
+        ctx.moveTo(u,v);
+      }
+    }
+    ctx.stroke();
+  }
   for (let i=0;i<38;i++) {
     const a = x + (hash(i)*2-1)*rx + Math.sin(time+i)*6;
     const b = y + (hash(i+44)*2-1)*ry + Math.sin(time*1.6+i)*3;

@@ -1,3 +1,4 @@
+import {rankLabel} from "./ranks.js";
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter} from "./draw.js";
@@ -157,6 +158,15 @@ function header(c,h,w){
     panel(c,mid-span/2,59,span,27,gold,"#09172af2");
     text(c,h.duelTitle,mid,73,16,gold,span-16);
   }
+  if(h.chest&&!h.duelTitle){
+    const t=h.chest,dx=t.x-h.player.x,dy=t.y-h.player.y;
+    const hint=t.owner==="contested"?"CONTESTED":t.owner===h.player.id?"STAY IN THE RING":
+      Math.abs(dx)>Math.abs(dy)?(dx<0?"WEST":"EAST"):(dy<0?"NORTH":"SOUTH");
+    const span=Math.min(264,w*.62);
+    panel(c,mid-span/2,58,span,31,gold);
+    text(c,"GOLD CHEST   /   "+hint+"   /   "+Math.ceil(t.left)+"s",mid,72,13,gold,span-12);
+    line(c,mid-span/2+6,84,span-12,t.progress,mint);
+  }
   if(!h.lounge&&h.mode==="ctf"){
     const half=Math.min(178,w*.47);
     panel(c,mid-half,52,half*2,32,mint);
@@ -307,6 +317,17 @@ export function arenaHud(c,h,w,height){
       icon(c,"music",29,y+16,20,h.musicMuted?dim:mint);
       if(h.musicMuted)text(c,"╱",29,y+16,22,hot);
       line(c,51,y+15,83,h.musicVolume);text(c,"●",51+83*h.musicVolume,y+16,14,mint);c.shadowBlur=0;
+    }
+    if(h.card&&!h.board&&!h.lounge&&h.phase==="play"){
+      const {killer,source}=h.card;
+      const rank=killer.rating==null?(killer.name.endsWith("[BOT]")?"BOT":"GUEST"):rankLabel(killer.rating);
+      const width=Math.min(w*.88,306),x=(w-width)/2,y=height-(h.touch?63:146);
+      c.save();c.globalAlpha=Math.min(1,(h.card.until-h.time)*4);
+      panel(c,x,y,width,54,hot,"#061524f5");
+      portrait(c,killer,x+27,y+26,45);
+      text(c,"SLAIN BY  /  "+rank,x+width/2+20,y+15,12,hot,width-64);
+      text(c,killer.name+"   ·   "+source,x+width/2+20,y+35,16,"#fff",width-64);
+      c.restore();
     }
     if(h.board&&!h.chase){
       const x=w/2,y=height/2;

@@ -193,7 +193,8 @@ export function motes(c,w,h,t) {
 
 // World-anchored ripples remain visible beyond the playable shore.
 export function drawOffshore(ctx, x, y, w, h, time) {
-  ctx.fillStyle = "#104961";
+  // Depth bands and broken reflections stay anchored to sea coordinates.
+  ctx.fillStyle = wash(ctx,-300,1760,"#133354","#096978","#0d485f","#102b4b");
   ctx.fillRect(x-1,y-1,w+2,h+2);
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
@@ -202,7 +203,15 @@ export function drawOffshore(ctx, x, y, w, h, time) {
       const seed = row*131 + col;
       const a = col*100 + noise(seed)*70 + wave(time+seed)*4;
       const b = row*32 + noise(seed+57)*22 + wave(time*1.3+row)*2;
-      ctx.strokeStyle = noise(seed+5) > .5 ? "#65daca35" : "#072e4755";
+      const light=wave(time*1.35+seed*.4)+wave(col*.73+row*.16-time*.6);
+      if(light>1.3){
+        const k=(light-1.3)*.65;
+        ctx.fillStyle="rgba(133,247,233,"+k+")";
+        ctx.fillRect(a+7,b-4,9,1.6);
+        ctx.fillRect(a-5,b+6,19,1);
+        ctx.fillRect(a+24,b+10,6,2);
+      }
+      ctx.strokeStyle = light>1.3?"#a5fff6a1":noise(seed+5) > .5 ? "#65daca35" : "#072e4755";
       ctx.beginPath();
       ctx.moveTo(a,b);
       ctx.quadraticCurveTo(a+11,b+4,a+24+noise(seed+12)*20,b);

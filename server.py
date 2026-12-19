@@ -86,7 +86,8 @@ MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
-FINALS = ("freeze", "reveal", "versus", "chase", "triumph", "outro")
+HIGHLIGHT = 2.25
+FINALS = ("highlight","freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
 CRATES = (
     (1000, 514, 114, 28),
@@ -692,6 +693,8 @@ def match_blob(room):
         "proposal":room.get("proposal",""),"control":room.get("control",""),
         "invite":left(room,"invite"),"ready":list(room.get("ready",())),
         "remaining": left(room,"deadline"),
+        "highlight":room.get("clip") if phase=="highlight" else None,
+        "treasure":{k:v for k,v in room["treasure"].items() if k!="until"} if phase=="play" and room.get("treasure") else None,
         "overtime": room.get("overtime",False) and phase=="play",
         "selected": room.get("monster","") if phase=="reveal" else "",
         "monster": room.get("monster","") if phase in ("versus","chase","triumph","outro") else "",
@@ -894,7 +897,9 @@ def new_player(room, pid, name, spot, team=""):
 
 def forget_player(room, pid):
     room["pending"].discard(pid)
+    for _,actors in room.get("history",[]):actors.pop(pid,None)
     for other in room["players"].values():
+        other.get("helpers",{}).pop(pid,None)
         other.get("losses",{}).pop(pid,None)
         if other.get("target") and other["target"]["id"] == pid:
             other.update(target=None, path=[], think=0)
@@ -1135,12 +1140,45 @@ def allies(a,b):
     return a.get("team") and a["team"]==b.get("team")
 
 
-def hurt_player(room, victim, attacker, amount, knife=False):
+def pose(p):
+    return [round(p["x"]),round(p["y"]),round(p["a"],3)]
+
+
+def record_highlight(room,killer,victim,weapon,origin):
+    # Only the last second of movement, never frames from a previous life.
+    samples=[]
+    for stamp,actors in reversed(room.get("history",[])):
+        if killer["id"] not in actors or victim["id"] not in actors:break
+        samples.append([actors[killer["id"]],actors[victim["id"]]])
+    samples.reverse()
+    samples.append([pose(killer),pose(victim)])
+    room["clip"]=dict(players=[[p["name"],p["look"]] for p in (killer,victim)],
+                      frames=samples,weapon=weapon,origin=origin,cargo=room["cargo"][:])
+
+
+def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
     if attacker and victim is not attacker and allies(victim,attacker):return
+    before=victim["hp"]
     soaked = absorb(victim, amount)
+    source=source or ("knife" if knife else "pistol")
+    if attacker and victim is not attacker and room["phase"]=="play":
+        now=time.monotonic()
+        attacker["damage"]=attacker.get("damage",0)+before-victim["hp"]+soaked
+        helpers=victim.setdefault("helpers",{})
+        helpers[attacker["id"]]=now
+        if not victim["hp"]:
+            for pid,at in helpers.items():
+                helper=room["players"].get(pid)
+                if helper and helper is not attacker and now-at<=5:
+                    helper["assists"]=helper.get("assists",0)+1
+            if room["mode"]=="dm":
+                record_highlight(room,attacker,victim,source,origin)
+    if not victim["hp"]:
+        victim["helpers"]={}
+        for _,actors in room.get("history",[]):actors.pop(victim["id"],None)
     event=kill_player(room,victim,attacker) if victim["hp"]<=0 else ""
     broadcast(room, {
-        "t": "hurt", "rivalry":event,
+        "t": "hurt", "rivalry":event,"source":source,
         "combo": attacker["combo"] if attacker and victim["hp"] <= 0 else 0,
         "id": victim["id"],
         "hp": victim["hp"],
@@ -1313,7 +1351,7 @@ async def on_hit(room, player, msg):
         return
     if not knife and blocks_shot(room,target,num(msg.get("angle"), math.atan2(target["y"]-player["y"],target["x"]-player["x"])),amount,msg.get("x"),msg.get("y")):
         return
-    hurt_player(room, target, player, amount, knife)
+    hurt_player(room,target,player,amount,knife,"knife" if knife else weapon,origin if not knife else None)
     if weapon=="arc":
         arc_jump(room,player,target,now)
 
@@ -1328,7 +1366,7 @@ def arc_jump(room,owner,hit,now):
         x,y=position(hit)
         broadcast(room,dict(t="arc",x=x,y=y,tx=q["x"],ty=q["y"]))
         if not blocks_shot(room,q,math.atan2(q["y"]-y,q["x"]-x),26,x,y):
-            hurt_player(room,q,owner,26)
+            hurt_player(room,q,owner,26,source="arc",origin=position(hit))
 
 
 
@@ -1355,7 +1393,7 @@ async def on_boom(room, player, msg):
         amount = min(100, max(18, round(100 * (1 - dist / radius))))
         victims.append((other, amount))
     for other, amount in victims:
-        hurt_player(room, other, player, amount, False)
+        hurt_player(room,other,player,amount,source="grenade")
 
 
 async def on_nova(room, player, msg):
@@ -1394,6 +1432,11 @@ def on_take(room, player, msg):
         room["items"].remove(item)
     else:
         item["until"] = now + POWER_WAIT
+    grant_power(player,room)
+    broadcast(room, snap_of(room))
+
+
+def grant_power(player,room):
     player["powerups"] += 1
     level = player["level"] + 1
     set_level(player, level)
@@ -1402,7 +1445,35 @@ def on_take(room, player, msg):
     if level >= 7:
         player["hp"] = min(max_hp(room, player), player["hp"] + 8)
     enqueue(player, {"t": "powerup", "level": level})
-    broadcast(room, snap_of(room))
+
+
+def treasure_tick(room,now):
+    chest=room["treasure"]
+    if not chest and room["drops"] and now-room["started"]>=room["drops"][0][0]:
+        _,y=room["drops"].pop(0)
+        if room["deadline"]-now<18:return
+        chest=room["treasure"]=dict(x=1220,y=y,until=now+18,owner="",progress=0)
+    if not chest:return
+    chest["left"]=round(chest["until"]-now,1)
+    if now>=chest["until"]:
+        room["treasure"]=None
+        return
+    inside=[p for p in room["players"].values() if p["alive"] and math.dist(position(p),position(chest))<=85]
+    if len(inside)!=1:
+        chest.update(owner="contested" if inside else "",progress=0)
+        return
+    p=inside[0]
+    if chest["owner"]!=p["id"]:
+        chest.update(owner=p["id"],progress=0)
+        room["hold_since"]=now
+    elapsed=now-room["hold_since"]
+    chest["progress"]=round(elapsed/2,3)
+    if elapsed>=2:
+        room["treasure"]=None
+        if p["level"]<MAX_LEVEL:grant_power(p,room)
+        p["hp"]=min(max_hp(room,p),p["hp"]+20)
+        broadcast(room,dict(t="loot",id=p["id"],x=1220,y=chest["y"]))
+        broadcast(room,snap_of(room))
 
 
 def reset_match(room, now):
@@ -1478,7 +1549,7 @@ def tick_orbits(room, now):
                 x, y = owner["x"] + radius*math.cos(a), owner["y"] + radius*math.sin(a)
                 if math.hypot(target["x"]-x, target["y"]-y) <= RADIUS+9:
                     target["orbit_ready"] = now + .8
-                    hurt_player(room, target, owner, 7)
+                    hurt_player(room,target,owner,7,source="orbit")
                     break
 
 
@@ -1607,6 +1678,8 @@ def plan_bot(room, bot, now):
         goal = position(enemies[0])
     if goal is None and not enemies:
         goal = (WORLD_W/2, WORLD_H/2)
+    if room.get("treasure") and math.dist(pos,position(room["treasure"]))<850:
+        goal=position(room["treasure"])
     if room["mode"]=="hill":
         goal=(1400,672) if math.dist(pos,(1400,672))>125 else None
     if room["mode"]=="ctf":
@@ -1694,7 +1767,7 @@ def fire_bot(room, bot, now):
     x,y = x+math.cos(angle)*muzzle,y+math.sin(angle)*muzzle
     broadcast(room, {"t":"shot","id":bot["id"],"x":round(x),"y":round(y),"a":angle,"w":weapon})
     for spread in ((-.17,-.085,0,.085,.17) if weapon == "shell" else (0,)):
-        room["bot_shots"].append(dict(owner=bot["id"], x=x, y=y, radius=radius,
+        room["bot_shots"].append(dict(owner=bot["id"], origin=position(bot), x=x, y=y, radius=radius,
             vx=math.cos(angle+spread)*speed, vy=math.sin(angle+spread)*speed,
             muzzle_time=((70 if weapon=="sniper" else 46)-muzzle)/speed,
             weapon=weapon, damage=damage, life=life, pierce=weapon=="sniper"))
@@ -1734,7 +1807,7 @@ def advance_bot_shot(room, shot, dt, now):
             u=clamp(((p["x"]-px)*dx+(p["y"]-py)*dy)/max(.000001,dx*dx+dy*dy),0,1)
             if math.hypot(px+u*dx-p["x"],py+u*dy-p["y"]) <= RADIUS+r:
                 if now >= p["safe"] and not blocks_shot(room,p,math.atan2(shot["vy"],shot["vx"]),shot["damage"],x,y):
-                    hurt_player(room,p,owner,shot["damage"])
+                    hurt_player(room,p,owner,shot["damage"],source=shot.get("weapon","blade"),origin=shot.get("origin"))
                     if shot.get("weapon")=="arc":
                         arc_jump(room,owner,p,now)
                 if "hits" in shot:
@@ -1823,7 +1896,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(history=[],clip=None,treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room.update(deck=None,cargo=[],repairs={})
@@ -1844,7 +1917,7 @@ def begin_match(room, mode, now):
     players = list(room["players"].values())
     for i, p in enumerate(players):
         p.update(dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
-        p.update(losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
+        p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
         p["pending_shots"] = {}
@@ -1929,6 +2002,15 @@ def end_match(room, now):
         detail=f'{room["eaten"]} / {GOAL} devoured'
     room["result"]=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
                         comeback=comeback,rows=standings)
+    awards=[]
+    if mode!="monster":
+        # Medal ties are shared. They never affect the team or solo win conditions.
+        for key,label in (("damage","DAMAGE MVP"),("assists","SUPPORT MVP"),("bestRun","STREAK MVP")):
+            best=max((r[key] for r in standings),default=0)
+            if best:
+                names=[r["name"] for r in standings if r[key]==best]
+                awards.append([label," & ".join(names),best,key])
+    room["result"]["awards"]=awards
     if mode=="ctf":
         room["result"]["scores"]=dict(scores)
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
@@ -2016,9 +2098,16 @@ def update_match(room, dt, now):
             end_match(room,now)
             return
         if not room.get("overtime"):
-            room.update(phase="freeze",deadline=now+FREEZE,standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
+            replay=room.get("clip") is not None
+            room.update(phase="highlight" if replay else "freeze",deadline=now+(HIGHLIGHT if replay else FREEZE),standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
             broadcast(room,snap_of(room))
             return
+    if room["mode"]=="dm":
+        history=room["history"]
+        if not history or now-history[-1][0]>=.06:
+            history.append((now,{pid:pose(p) for pid,p in room["players"].items() if p["alive"]}))
+            del history[:-15]
+        treasure_tick(room,now)
     tick_combat(room,dt,now)
     if room.get("ult") and now > room.get("ult_until", 0):
         room["ult"] = ""
@@ -2138,7 +2227,7 @@ def special_move(room,p,msg,now):
     elif key=="blast":
         for q in others:
             if math.dist(position(p),position(q))<=270:
-                hurt_player(room,q,p,500)
+                hurt_player(room,q,p,500,source="blast")
         p["hp"]=100
     else:
         p["active"]=now+(2 if key=="boots" else 6)
@@ -2223,7 +2312,7 @@ def tick_combat(room,dt,now):
         for p in room["players"].values():
             d=math.dist(position(g),position(p))
             if owner and p is not owner and p["alive"] and not p["dodge"] and now>=p["safe"] and d<GRENADE_RADIUS:
-                hurt_player(room,p,owner,max(1,round(BOMB_DAMAGE*(1-d/GRENADE_RADIUS))))
+                hurt_player(room,p,owner,max(1,round(BOMB_DAMAGE*(1-d/GRENADE_RADIUS))),source="grenade")
 
 
 def ranking(room):
@@ -2231,7 +2320,7 @@ def ranking(room):
         team_score=room["ctf_score"].get(p["team"],0)
         return (-team_score,-p.get("objective",0),-p["frags"],p["deaths"])
     rows=sorted(room["players"].values(),key=order)
-    return [{k:p.get(k,0) for k in ("id","look","name","team","frags","deaths","bounties","powerups","objective","bestRun")} for p in rows]
+    return [{k:p.get(k,0) for k in ("id","look","name","team","frags","deaths","bounties","powerups","objective","bestRun","assists","damage")} for p in rows]
 
 
 def bite(room,p,now):
@@ -2272,6 +2361,11 @@ def bite(room,p,now):
 
 def finale(room,dt,now):
     players=room["players"]
+    if room["phase"]=="highlight":
+        if now>=room["deadline"]:
+            room.update(phase="freeze",deadline=now+FREEZE,clip=None,history=[])
+            broadcast(room,snap_of(room))
+        return
     if room["phase"] in ("triumph","outro"):
         if now>=room["deadline"]:
             end_match(room,now)
@@ -2638,7 +2732,7 @@ async def handle_message(session, writer, host, raw):
     if player["id"] in room["pending"]:
         return
     now=time.monotonic()
-    if room["phase"] in ("ready","freeze","reveal","versus","triumph","outro") and kind!="say":
+    if room["phase"] in ("ready","highlight","freeze","reveal","versus","triumph","outro") and kind!="say":
         return
     if room["phase"]=="chase":
         if kind=="boost" and player["id"]==room["monster"] and now>=max(player.get("boost_at",0),player.get("root",0)):
@@ -2691,7 +2785,7 @@ async def handle_message(session, writer, host, raw):
                 q=next((v for v in room["players"].values() if v is not player and v["alive"] and not allies(v,player) and math.dist(position(v),(x+dx*d,y+dy*d))<27),None)
                 if q:
                     if not blocks_shot(room,q,a,500):
-                        hurt_player(room,q,player,500)
+                        hurt_player(room,q,player,500,source="golden",origin=position(player))
                     break
             broadcast(room,dict(t="special",key="ray",id=player["id"],x=x,y=y,a=a,d=d))
             broadcast(room,snap_of(room))
