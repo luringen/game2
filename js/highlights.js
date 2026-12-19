@@ -46,10 +46,20 @@ export function treasureArt(c,chest,time){
   c.restore();
 }
 
+// Shared clock keeps the impact sound and image on the same cut.
+export function replayClock(reel,remaining){
+  const progress=Math.max(0,Math.min(1,1-remaining/reel.duration));
+  const cursor=progress*reel.plays.length;
+  const index=Math.min(reel.plays.length-1,Math.floor(cursor));
+  return {index,progress,t:2.25*(cursor-index)};
+}
+
 // Play back server poses, interpolating the shortest rotation through the aim wrap.
-export function finalBlow(c,w,h,room,clip,remaining,calm){
+export function playOfGame(c,w,h,room,reel,remaining,calm){
+  const {index,progress,t}=replayClock(reel,remaining);
+  const clip=reel.plays[index];
   const {frames,players,weapon}=clip;
-  const t=Math.max(0,2.25-remaining), at=Math.min(1,t/1.53);
+  const at=Math.min(1,t/1.53);
   const u=(calm?1:at)*(frames.length-1), i=Math.floor(u), f=u-i;
   const actors=frames[i].map(([x,y,a],j)=>{
     const [ex,ey,ea]=frames[Math.min(i+1,frames.length-1)][j];
@@ -101,8 +111,14 @@ export function finalBlow(c,w,h,room,clip,remaining,calm){
   c.restore();
   const bar=Math.min(76,h*.16);
   c.fillStyle="#020c1def";c.fillRect(0,0,w,bar);c.fillRect(0,h-bar,w,bar);
-  c.fillStyle=gold;c.fillRect(0,h-bar,w*t/2.25,2);
-  label(c,"FINAL BLOW",w/2,bar*.52,Math.min(32,bar*.55),gold,w*.9);
-  label(c,players[0][0]+"   /   "+weaponName(weapon)+"   /   "+players[1][0],w/2,h-bar/2,Math.min(21,bar*.39),mint,w*.9);
+  const segment=w/reel.plays.length;
+  for(let n=0;n<reel.plays.length;n++){
+    c.fillStyle="#286071";c.fillRect(n*segment,h-bar,segment-3,3);
+    c.fillStyle=gold;c.fillRect(n*segment,h-bar,Math.min(segment-3,Math.max(0,w*progress-n*segment)),3);
+  }
+  const stat=reel.count>1?"   /   "+reel.count+" KILLS IN "+reel.span.toFixed(1)+"s":"";
+  label(c,"PLAY OF THE GAME",w/2,bar*.32,Math.min(29,bar*.42),gold,w*.9);
+  label(c,players[0][0]+stat,w/2,bar*.76,Math.min(20,bar*.31),mint,w*.92);
+  label(c,weaponName(weapon)+"   /   "+players[1][0],w/2,h-bar/2,Math.min(21,bar*.39),t>=1.53?gold:mint,w*.9);
   c.restore();
 }

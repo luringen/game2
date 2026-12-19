@@ -1,5 +1,5 @@
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
-import {finalBlow,treasureArt,weaponName} from "./highlights.js";
+import {playOfGame,replayClock,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
@@ -484,9 +484,12 @@ export class Game {
       }
     }
     if(this.frozen){
-      if(this.phaseName==="highlight"&&!this.impactPlayed&&this.remaining<=.72){
-        this.impactPlayed=true;
-        sfx.pulse(120,.32,.24);
+      if(this.phaseName==="highlight"&&this.clip){
+        const {index,t}=replayClock(this.clip,this.remaining);
+        if(t>=1.53&&this.impactBeat!==index){
+          this.impactBeat=index;
+          sfx.pulse(120+20*index,.32,.24);
+        }
       }
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
@@ -2973,7 +2976,8 @@ export class Game {
       this.spoken=0;
       if(msg.phase==="highlight"){
         this.input.clear();
-        this.impactPlayed=false;
+        this.impactBeat=-1;
+        sfx.chime([392,494,587,784]);
         sfx.pulse(185,.48,.21);
       }
       if(msg.phase!=="play"){this.killCard=null;this.hitUntil=0}
@@ -3132,7 +3136,7 @@ export class Game {
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     if(this.phase==="play"&&this.phaseName==="highlight"&&this.clip&&this.room&&this.place==="arena"){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
-      finalBlow(ctx,this.cssW,this.cssH,this.room,this.clip,this.remaining,this.calm);
+      playOfGame(ctx,this.cssW,this.cssH,this.room,this.clip,this.remaining,this.calm);
       return;
     }
     if (this.victory) {

@@ -86,7 +86,7 @@ MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
-HIGHLIGHT = 2.25
+PLAY_WINDOW = 7.0
 FINALS = ("highlight","freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
 CRATES = (
@@ -897,6 +897,7 @@ def new_player(room, pid, name, spot, team=""):
 
 def forget_player(room, pid):
     room["pending"].discard(pid)
+    room.get("runs",{}).pop(pid,None)
     for _,actors in room.get("history",[]):actors.pop(pid,None)
     for other in room["players"].values():
         other.get("helpers",{}).pop(pid,None)
@@ -1152,8 +1153,23 @@ def record_highlight(room,killer,victim,weapon,origin):
         samples.append([actors[killer["id"]],actors[victim["id"]]])
     samples.reverse()
     samples.append([pose(killer),pose(victim)])
-    room["clip"]=dict(players=[[p["name"],p["look"]] for p in (killer,victim)],
+    beat=dict(players=[[p["name"],p["look"]] for p in (killer,victim)],
                       frames=samples,weapon=weapon,origin=origin,cargo=room["cargo"][:])
+    now=time.monotonic()
+    runs=room["runs"]
+    run=[entry for entry in runs.get(killer["id"],[]) if now-entry[0]<=PLAY_WINDOW]
+    run.append((now,victim["id"],beat))
+    runs[killer["id"]]=run
+    span=now-run[0][0]
+    distance=math.dist(samples[-1][0][:2],samples[-1][1][:2])
+    score=(len(run),len({entry[1] for entry in run}),-span,distance)
+    if score<=room["best_play"]:return
+    room["best_play"]=score
+    # Limit montage time and payload, keeping both ends of a long streak.
+    cuts=min(5,len(run))
+    plays=[run[round(i*(len(run)-1)/max(1,cuts-1))][2] for i in range(cuts)]
+    room["clip"]=dict(plays=plays,count=len(run),span=round(span,1),
+                      duration=2.8 if cuts==1 else 1.4*cuts+0.6)
 
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
@@ -1175,6 +1191,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
                 record_highlight(room,attacker,victim,source,origin)
     if not victim["hp"]:
         victim["helpers"]={}
+        room.get("runs",{}).pop(victim["id"],None)
         for _,actors in room.get("history",[]):actors.pop(victim["id"],None)
     event=kill_player(room,victim,attacker) if victim["hp"]<=0 else ""
     broadcast(room, {
@@ -1896,7 +1913,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(history=[],clip=None,treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(history=[],clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room.update(deck=None,cargo=[],repairs={})
@@ -2099,7 +2116,7 @@ def update_match(room, dt, now):
             return
         if not room.get("overtime"):
             replay=room.get("clip") is not None
-            room.update(phase="highlight" if replay else "freeze",deadline=now+(HIGHLIGHT if replay else FREEZE),standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
+            room.update(phase="highlight" if replay else "freeze",runs={},deadline=now+(room["clip"]["duration"] if replay else FREEZE),standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
             broadcast(room,snap_of(room))
             return
     if room["mode"]=="dm":
