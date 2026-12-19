@@ -18,6 +18,34 @@ function label(c,s,x,y,n,color,width=800,face="Fredoka,sans-serif"){
   c.fillStyle=color;c.fillText(s,x,y,width);
 }
 
+// Narrow ship lettering, drawn consistently without system fonts.
+const scoreGlyphs=Object.fromEntries(Object.entries({
+  V:"M0 0 L12 100 H20 L32 0",I:"M16 0 V100",
+  C:"M32 20 V10 Q32 0 22 0 H10 Q0 0 0 10 V90 Q0 100 10 100 H22 Q32 100 32 90 V80",
+  T:"M0 0 H32 M16 0 V100",O:"M10 0 H22 Q32 0 32 10 V90 Q32 100 22 100 H10 Q0 100 0 90 V10 Q0 0 10 0Z",
+  R:"M0 100 V0 H22 Q32 0 32 10 V40 Q32 50 22 50 H0 M16 50 L33 100",
+  Y:"M0 0 L16 48 L32 0 M16 48 V100","!":"M16 0 V69 M16 96 V100",
+  D:"M0 0 H15 Q32 0 32 17 V83 Q32 100 15 100 H0Z",
+  E:"M32 0 H0 V100 H32 M0 49 H26",F:"M32 0 H0 V100 M0 49 H26",
+  A:"M0 100 L13 0 H19 L32 100 M6 62 H26",
+  L:"M0 0 V100 H32",S:"M32 18 V10 Q32 0 22 0 H10 Q0 0 0 10 V32 Q0 40 16 50 T32 68 V90 Q32 100 22 100 H10 Q0 100 0 90 V82",
+  N:"M0 100 V0 L32 100 V0",W:"M0 0 L6 100 L16 45 L26 100 L32 0"
+}).map(([key,path])=>[key,new Path2D(path)]));
+function inscription(c,word,y,size,ink,glow){
+  const advance=ch=>"I!".includes(ch)?30:ch===" "?35:56;
+  c.save();c.translate(0,y);c.scale(size/100,size/100);c.transform(1,0,-.22,1,0,0);
+  c.translate(-[...word].reduce((w,ch)=>w+advance(ch),0)/2,-50);
+  c.lineWidth=15;c.lineJoin="round";c.lineCap="round";
+  c.shadowColor=glow;c.shadowBlur=size*.13;c.strokeStyle=ink;
+  for(const ch of word){
+    const dx=advance(ch)/2-16;
+    c.translate(dx,0);
+    if(ch!==" ")c.stroke(scoreGlyphs[ch]);
+    c.translate(advance(ch)-dx,0);
+  }
+  c.restore();
+}
+
 export function finalScore(c,g){
   const r=g.score,w=g.cssW,h=g.cssH,t=Math.max(0,4-g.remaining);
   if(!r)return;
@@ -36,41 +64,44 @@ export function finalScore(c,g){
   c.translate(w/2,h*.48);
   const k=Math.min(w/810,h/490,1.48);c.scale(k,k);
   c.globalAlpha=rise(t*3);
-  const span=352*rise(t*1.65);
-  for(const d of [-1,1]){
-    line(c,d*26,-151,d*span,-151,color,2);
-    line(c,d*64,-156,d*span*.88,-156,color+"88");
-    line(c,d*124,45,d*span,45,color,2);
-    oval(c,d*span,45,4,4,color);
-  }
-  skull(c,0,-151,.8);
-  c.save();
-  const z=g.calm?1:1+.45*(1-rise(t*2.7));
-  c.scale(z,z);c.shadowBlur=22;c.shadowColor=color;
-  const ink=c.createLinearGradient(0,-124,0,4);
-  [win?"#fffce2":"#fff",color,r.draw?"#3bafbd":win?"#cc771a":"#890f21"].forEach((v,i)=>ink.addColorStop(i/2,v));
-  if(!r.draw){
-    c.translate(0,-54);c.transform(1,0,-.21,1,0,0);
-    c.shadowBlur=win?9:5;c.shadowColor=win?"#ff8700":"#df002e";
-    const amber=c.createLinearGradient(0,-60,0,54);
-    amber.addColorStop(0,"#ffac29");amber.addColorStop(.48,"#ffda67");amber.addColorStop(1,"#ff9b18");
-    label(c,title,0,0,152,win?amber:"#ff0035",win?414:310,'Impact,"Arial Black",sans-serif');
-  }else label(c,title,0,-61,119,ink,740,"Georgia,serif");
+  const z=g.calm?1:1+.32*(1-rise(t*2.7));
+  c.save();c.translate(0,-140);c.scale(z,z);
+  inscription(c,title,0,82,r.draw?aqua:win?"#ffc139":"#ff103e",win?"#ff8811":color);
   c.restore();
-  c.globalAlpha=rise((t-.18)*3);
-  label(c,"F I N A L   S C O R E",0,45,19,color);
-  label(c,sub,0,80,20,"#eefbff",710);
-  const ratio=row.frags/Math.max(1,row.deaths);
-  [row.frags,row.deaths,ratio.toFixed(2)].forEach((v,i)=>{
-    const a=rise((t-.35-i*.09)*2.8),x=(i-1)*195;
-    c.globalAlpha=a;
-    label(c,v,x,136+14*(1-a),48,"#ffffff");
-    label(c,["KILLS","DEATHS","K/D RATIO"][i],x,177,17,color);
-  });
-  if(!g.calm)for(let i=1;i<=38;i++){
-    const u=(t*.24+i*.618)%1;c.globalAlpha=Math.sin(u*Math.PI)*.65;
-    oval(c,390*Math.cos(i*44)+u*30,220-u*440,1+i%3,1+i%3,color);
+  inscription(c,"FINAL SCORE",-60,21,"white",color);
+  const reach=w/(2*k),open=rise((t-.16)*3);
+  c.save();c.translate(0,53);c.transform(1,0,-.15,1,0,0);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    const tint=side<0?"#5376ff":"#ff394f";
+    const band=c.createLinearGradient(0,0,reach,0);
+    band.addColorStop(0,tint+"bb");band.addColorStop(.4,tint+"60");band.addColorStop(1,tint+"15");
+    c.globalAlpha=open;c.fillStyle=band;c.fillRect(0,-78,reach*open+14,156);
+    for(const y of [-78,78])line(c,0,y,reach*open+14,y,tint,1.5);
+    c.shadowColor=tint;c.shadowBlur=16;
+    line(c,side*3,-94,side*3,94,tint,7);
+    for(let i=1;i<=38;i++){
+      const u=(i*.618+(g.calm?0:t*.29))%1;
+      c.globalAlpha=open*(1-u)*.85;
+      oval(c,u*310,Math.sin(i*71+u*3)*74,1+i%3,1+i%3,i%4?tint:"white");
+    }
+    c.restore();
   }
+  c.globalAlpha=open;c.shadowBlur=12;c.shadowColor="white";
+  line(c,0,-91,0,91,"white",3);c.restore();
+  [row.frags,row.deaths].forEach((value,i)=>{
+    const a=rise((t-.28-i*.07)*3);
+    c.save();c.globalAlpha=a;c.translate(i?99:-99,38+12*(1-a));
+    c.shadowColor=i?"#ff3455":"#528fff";c.shadowBlur=18;
+    c.transform(.72,0,-.2,1,0,0);
+    c.font="900 112px Arial,sans-serif";c.textAlign="center";c.textBaseline="middle";
+    c.fillStyle="white";c.fillText(String(value),0,0,184);
+    c.restore();
+    c.globalAlpha=a;label(c,i?"DEATHS":"KILLS",i?99:-99,105,19,"white");
+  });
+  c.globalAlpha=rise((t-.48)*3);
+  label(c,"K/D   "+(row.frags/Math.max(1,row.deaths)).toFixed(2),0,164,29,color);
+  label(c,sub,0,202,18,"#eefbff",710);
   c.restore();
   if(t>3.47){
     const u=sat((t-3.47)/.53);

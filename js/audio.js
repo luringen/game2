@@ -90,11 +90,11 @@ export class Sfx {
     if(!this.buffers[i])return;
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
-    node.playbackRate.value=i===31?.94:i===32?.81:this.slow?.68:1;
+    node.playbackRate.value=i===32 ? 1 : this.slow ? .68 : 1;
     node.loop=i===5;
     node.level=c.createGain();
     node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .85 : i===25||i===26 ? .58 : .4;
-    if(i>=30)node.level.gain.value=i===30?.26:1;
+    if(i>=30)node.level.gain.value=i===30?.13:1;
     node.connect(node.level);
     if(i===2 || i===8 || i===13){
       // Limit peaks on boosted announcements and pickups.
