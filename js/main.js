@@ -42,7 +42,7 @@ game.resize();
 let connecting = false;
 const victoryActions = document.getElementById("victory-actions");
 document.getElementById("continue-game").addEventListener("click", () => {
-  game.continueToHub();
+  advanceResult();
   canvas.focus();
 });
 installTouch(input, game, openChat);
@@ -176,7 +176,7 @@ window.addEventListener("keydown", (event) => {
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat) {
       event.preventDefault();
-      game.continueToHub();
+      advanceResult();
     }
     return;
   }
@@ -530,11 +530,15 @@ game.records=data=>{
   table("Global top 100",rows,[0,8,7,1,2,3,4,5,6],true);
   if(rivals.length)table("Your duels",rivals,[0,3,4,5]);
 };
-game.rating=msg=>{
-  const out=document.getElementById("rank-result");
-  out.textContent=msg.total==null?"Could not save SR":"+"+msg.points+" SR · "+rankLabel(msg.total)+" · "+msg.total;
-  out.style.color=msg.total==null?"#ff986e":rankOf(msg.total)[1];
-};
+const continueButton=document.getElementById("continue-game");
+function advanceResult(){
+  const v=game.victory;
+  if(!v||game.time-v.started<1.6)return;
+  if(v.progressAt!=null)return game.continueToHub();
+  v.progressAt=game.time;
+  v.guest=guest;
+  continueButton.textContent="Continue";
+}
 let refresh=0;
 
 // On touch devices create the audio context inside a real user gesture.
@@ -554,8 +558,7 @@ function frame(now) {
     victoryActions.hidden = !reveal;
     document.body.classList.toggle("victory",!!game.victory);
     if (game.victory) {
-      document.getElementById("rank-result").textContent=guest?"":game.victory.result.ranked?"Saving SR…":"Unranked match";
-      if(game.victory.rating)game.rating(game.victory.rating);
+      continueButton.textContent="Return to lobby";
       closeChat();
       musicDrag = false;
     }

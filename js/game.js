@@ -1,4 +1,4 @@
-import {forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
+import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
@@ -1838,7 +1838,7 @@ export class Game {
       this.spark(msg.tx,msg.ty,"#74faff",14);
       return;
     }
-    if(msg.t==="rating"){if(this.victory)this.victory.rating=msg;return this.rating?.(msg)}
+    if(msg.t==="rating"){if(this.victory)this.victory.rating=msg;return}
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
     if(msg.t==="launch"){
@@ -3269,6 +3269,7 @@ export class Game {
       return;
     }
     if (this.victory) {
+      if(this.victory.progressAt!=null)return rankScreen(ctx,this);
       drawVictory(ctx,this.cssW,this.cssH,this.victory.result,this.netId,this.time-this.victory.started,this.calm);
       return;
     }
