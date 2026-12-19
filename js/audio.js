@@ -1,3 +1,5 @@
+export const stormFade=t=>Math.max(0,Math.min(1,(40-t)/3));
+
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, time);
@@ -55,7 +57,7 @@ export class Sfx {
       noise.start();this.wind=noise;this.windLevel=level;
       this.rumble();
     }
-    this.windLevel.gain.setTargetAtTime(.32*Math.min(1,(30-t)/3)*(.77+.22*Math.sin(t*2)),now,.23);
+    this.windLevel.gain.setTargetAtTime(.32*stormFade(t)*(.77+.22*Math.sin(t*2)),now,.23);
     if(!(t<this.creakAt)){
       this.creakAt=t+3.4;
       for(let j=0;j<6;j++){
@@ -235,7 +237,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(const [i,name] of [[30,"challenger.mp3"],[31,"captain.wav"],[32,"play.wav"]]){
+      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.wav"]]){
         fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }

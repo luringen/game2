@@ -59,6 +59,7 @@ GUN_REACH = 1920
 KNIFE_REACH = 190
 SAFE_TIME = 1.15
 MATCH_LEN = 300
+STORM_DURATION = 40
 BOUNTY_SHIELD = 25
 PODIUM_LEN = 8
 ULT_TIME = 8
@@ -631,17 +632,20 @@ def combat_time(room,real=None):
     return real-.75*clamp(real-room["deadline"],0,3)
 
 def storm_tick(room,now):
-    age=now-room["storm_at"]
-    if age<0 or age>=30:
+    remaining=room["deadline"]-now
+    start=180 if remaining>STORM_DURATION else STORM_DURATION
+    age=start-remaining
+    if room["overtime"] or room["started"]+start>room["deadline"] or not 0<=age<STORM_DURATION:
         room["weather"]=None
         return
-    if not room.get("weather"):
+    if not room.get("weather") or room.get("storm_start")!=start:
+        room["storm_start"]=start
         room.update(slams=[],next_wave=5,paths=[])
         # Sweep separate lanes with different phases, leaving room to dodge.
         for i in range(3):
             room["paths"].append((random.uniform(.26,.74),random.random()*math.tau))
     slams=room["slams"]
-    if room["next_wave"]<=age<26:
+    if room["next_wave"]<=age<STORM_DURATION-4:
         room["next_wave"]=age+2.35
         targets=[p for p in room["players"].values() if p["alive"] and now>=p.get("vortex_safe",0)]
         for p in random.sample(targets,min(2,len(targets))):
@@ -669,7 +673,7 @@ def storm_tick(room,now):
             if vulnerable(p) and math.hypot(p["x"]-x,p["y"]-y)<93:
                 p["brine"]=now+1.6
                 hurt_player(room,p,None,12,source="kraken")
-    if 6.5<=age<27:
+    if 6.5<=age<STORM_DURATION-3:
         for p in room["players"].values():
             if not vulnerable(p) or now<p.get("vortex_safe",0):continue
             if any(math.hypot(p["x"]-x,p["y"]-y)<41 for x,y in vortices):
@@ -2348,7 +2352,7 @@ def update_match(room, dt, now):
     if room["phase"] == "ready":
         if now >= room["deadline"]:
             room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150}.get(room["mode"],MATCH_LEN))
-            room["storm_at"]=(room["started"]+room["deadline"])/2-4.5
+            storm_tick(room,now)
             save_moment(room,now)
             broadcast(room,snap_of(room))
         return

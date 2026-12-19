@@ -1,4 +1,4 @@
-import {sfx} from "./audio.js";
+import {sfx,stormFade} from "./audio.js";
 import {skull} from "./pirate.js";
 
 const tau=Math.PI*2, gold="#ffe2a1", aqua="#74fff1";
@@ -127,7 +127,7 @@ export function stormDeck(c,weather){
   const [t,slams,swirls]=weather;
   c.save();
   for(const [x,y] of swirls){
-    c.globalAlpha=sat((t-4.5)/2)*sat((30-t)/3);
+    c.globalAlpha=sat((t-4.5)/2)*stormFade(t);
     oval(c,x,y,42,42,"#05344b93",aqua,2);
     for(let i=0;i<24;i++){
       const u=(i*.618+t*1.1)%1,angle=i*4+t*8,r=23+u*48;
@@ -161,7 +161,7 @@ export function lift(c,f){
 export function seaSpray(c,g,left,top,width,height){
   if(!g.weather||g.calm)return;
   const t=g.weather[0];
-  c.save();c.globalAlpha=sat((t-4)/3)*sat((30-t)/3);
+  c.save();c.globalAlpha=sat((t-4)/3)*stormFade(t);
   for(let i=0;i<60;i++){
     const u=(i*.39+t*.46)%1,x=left+width*((i*.618+t*.12)%1),y=top+height*((i*.371+u*.06)%1);
     c.beginPath();c.moveTo(x-70,y);c.quadraticCurveTo(x,y-38*u,x+62,y-5);
@@ -173,7 +173,7 @@ export function seaSpray(c,g,left,top,width,height){
 export function atmosphere(c,g){
   const w=g.cssW,h=g.cssH,t=g.weather?.[0]||0;
   if(!t&&!g.slow)return;
-  const force=sat((t-4)/3)*sat((30-t)/3),slow=sat((g.slow||0)/3);
+  const force=sat((t-4)/3)*stormFade(t),slow=sat((g.slow||0)/3);
   c.save();
   c.fillStyle="rgba(5,15,37,"+(.39*force+.42*slow)+")";c.fillRect(0,0,w,h);
   const grad=c.createRadialGradient(w/2,h/2,1,w/2,h/2,Math.hypot(w,h)/2);
@@ -218,7 +218,6 @@ export function forecast(g,msg){
   g.slow=msg.slow||0;
   sfx.cinematic(g.slow>0,t);
   if(t==null)return;
-  if(last<0&&t<1)sfx.cue(31);
   if(t>=4.5&&Math.floor(t/6)!==Math.floor(last/6))sfx.rumble();
   for(const [x,y,at] of msg.weather[1]){
     if(t>=at&&last<at){
