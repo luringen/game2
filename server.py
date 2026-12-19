@@ -94,7 +94,7 @@ FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 10, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
 PLAY_WINDOW = 18.0
-FINALS = ("highlight","freeze", "reveal", "versus", "chase", "triumph", "outro")
+FINALS = ("score","highlight","freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
 CRATES = (
     (1000, 514, 114, 28),
@@ -623,11 +623,63 @@ def drop_coins(room, player):
         n += 1
 
 
-def left(p, key):
-    return round(max(0, p.get(key, 0) - time.monotonic()), 3)
+# Only the combat clock slows. Transport, score and replay deadlines use real time.
+def combat_time(room,real=None):
+    if real is None:real=time.monotonic()
+    if room["phase"]!="play":return real
+    if room.get("overtime"):return real-2.25
+    return real-.75*clamp(real-room["deadline"],0,3)
+
+def storm_tick(room,now):
+    age=now-room["storm_at"]
+    if age<0 or age>=30:
+        room["weather"]=None
+        return
+    if not room.get("weather"):
+        room.update(slams=[],next_wave=5,paths=[])
+        # Sweep separate lanes with different phases, leaving room to dodge.
+        for i in range(3):
+            room["paths"].append((random.uniform(.26,.74),random.random()*math.tau))
+    slams=room["slams"]
+    if room["next_wave"]<=age<26:
+        room["next_wave"]=age+2.35
+        targets=[p for p in room["players"].values() if p["alive"] and now>=p.get("vortex_safe",0)]
+        for p in random.sample(targets,min(2,len(targets))):
+            a=random.random()*math.tau
+            x,y=round(p["x"]+40*math.cos(a)),round(p["y"]+40*math.sin(a))
+            if not walkable(x,y,room["mode"]):x,y=map(round,position(p))
+            if all(math.hypot(x-u,y-v)>200 for u,v,*_ in slams):
+                slams.append([x,y,age+1.25,False])
+    room["slams"]=slams=[s for s in slams if age-s[2]<1.05]
+    lo,hi=horizontal_limits(room["mode"])
+    vortices=[]
+    if age>=4.5:
+        for i,(base,phase) in enumerate(room["paths"]):
+            x=round(lo+(hi-lo)*(.18+.32*i+.105*math.sin(age*.65+phase)))
+            y=round(arena_height(room)*(base+.16*math.cos(age*.78+phase)))
+            vortices.append([x,y])
+    room["weather"]=[round(age,3),[[x,y,round(at,3)] for x,y,at,_ in slams],vortices]
+    def vulnerable(p):
+        return p["alive"] and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
+    for slam in slams:
+        x,y,at,done=slam
+        if done or age<at:continue
+        slam[3]=True
+        for p in room["players"].values():
+            if vulnerable(p) and math.hypot(p["x"]-x,p["y"]-y)<93:
+                p["brine"]=now+1.6
+                hurt_player(room,p,None,12,source="kraken")
+    if 6.5<=age<27:
+        for p in room["players"].values():
+            if not vulnerable(p) or now<p.get("vortex_safe",0):continue
+            if any(math.hypot(p["x"]-x,p["y"]-y)<41 for x,y in vortices):
+                p.update(pull=None,root=now+2.7,stun_end=now+2.7,vortex_safe=now+6,dodge=False,rope=None)
+
 
 
 def public_player(room, p, ult=False):
+    now=combat_time(room)
+    def left(p,key):return round(max(0,p.get(key,0)-now),3)
     return {
         **({**{k:left(p,k) for k in ("tired","slam","slam_at","scan_at","vision","haste","ward","charge","fury")},
             "energy":round(p["energy"],1),"lives":p["lives"],"cap":p["cap"],"recharges":p["recharges"]}
@@ -643,6 +695,7 @@ def public_player(room, p, ult=False):
         "tide":left(p,"tide_until") if room["mode"]=="ctf" else 0,
         "boost":left(p,"boost_end"),"boostCd":left(p,"boost_at"),
         "rope":p.get("rope"),
+        "brine":left(p,"brine"),"stun":left(p,"stun_end"),
         "root":left(p,"root"),"gold":p.get("gold",False),
         "wall": left(p,"wall_end"), "wallCd": left(p,"wall_ready"),
         "bombCd": left(p,"bomb_ready"), "safe": left(p,"safe"),
@@ -666,7 +719,7 @@ def public_player(room, p, ult=False):
         "shield": int(p.get("shield") or 0),
         "coins": held_coins(room, p["id"]) if COINS_ON else 0,
         "team": p.get("team") or "",
-        "surf": round(max(0.0, p.get("surf_until", 0) - time.monotonic()), 2),
+        "surf": round(max(0.0, p.get("surf_until", 0) - combat_time(room)), 2),
         "ult": 1 if ult else 0,
     }
 
@@ -721,7 +774,8 @@ def bounty_target(room):
 
 
 def match_blob(room):
-    now = time.monotonic()
+    real=time.monotonic()
+    now=combat_time(room,real)
     elapsed = 0 if room.get("place") != "arena" else now - room["started"]
     phase = room.get("phase") or "hub"
     ult_id = room.get("ult") or ""
@@ -734,8 +788,11 @@ def match_blob(room):
         "e": round(elapsed, 3),
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         "proposal":room.get("proposal",""),"control":room.get("control",""),
-        "invite":left(room,"invite"),"ready":list(room.get("ready",())),
-        "remaining": left(room,"deadline"),
+        "invite":round(max(0,room.get("invite",0)-real),3),"ready":list(room.get("ready",())),
+        "remaining":round(max(0,room.get("deadline",0)-real),3),
+        "slow":round(clamp(real-room["deadline"],0,3),3) if phase=="play" and not room.get("overtime") else 0,
+        "weather":room.get("weather") if phase=="play" else None,
+        "score":room.get("locked") if phase=="score" else None,
         "treasure":{k:v for k,v in room["treasure"].items() if k!="until"} if phase=="play" and room.get("treasure") else None,
         "overtime": room.get("overtime",False) and phase=="play",
         "selected": room.get("monster","") if phase=="reveal" else "",
@@ -764,7 +821,7 @@ def match_blob(room):
 
 def snap_of(room):
     ult_id = room.get("ult") or ""
-    now = time.monotonic()
+    now = combat_time(room)
     ult_on = bool(ult_id) and now < room.get("ult_until", 0)
     return {
         "t": "snap",
@@ -801,7 +858,7 @@ def enqueue(player, obj):
 
 def broadcast(room, obj, skip=None):
     if room.get("phase") in ("play","chase") and obj.get("t") in PLAY_EVENTS:
-        save_moment(room,time.monotonic(),obj)
+        save_moment(room,combat_time(room),obj)
     raw = encode_frame(json.dumps(obj, separators=(",", ":")))
     for pid, player in list(room["players"].items()):
         if pid == skip:
@@ -871,7 +928,7 @@ async def remove_player(code, pid):
             room["crew_size"]-=1
             cap=BOSS_HP[room["crew_size"]]
             boss.update(hp=math.ceil(boss["hp"]*cap/boss["cap"]),cap=cap)
-    drop_flag(room,player,time.monotonic())
+    drop_flag(room,player,combat_time(room))
     forget_player(room, pid)
     if not any(not p.get("bot") for p in room["players"].values()):
         rooms.pop(code, None)
@@ -880,7 +937,7 @@ async def remove_player(code, pid):
     drop_coins(room, player)
     release_items(room, pid)
     if room["phase"] not in FINALS:
-        fill_bots(room, time.monotonic())
+        fill_bots(room, combat_time(room))
     broadcast(room, {"t": "left", "id": pid})
     broadcast(room, snap_of(room))
 
@@ -961,7 +1018,7 @@ def forget_player(room, pid):
 
 
 def remove_bot(room, pid):
-    drop_flag(room,room["players"][pid],time.monotonic())
+    drop_flag(room,room["players"][pid],combat_time(room))
     drop_coins(room, room["players"][pid])
     release_items(room, pid)
     room["players"].pop(pid)
@@ -1074,6 +1131,7 @@ async def on_state(room, player, msg):
     if not player["alive"]:
         return
     if player.get("root",0)>now:return
+    now=combat_time(room,now)
     old=position(player)
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
@@ -1143,15 +1201,15 @@ def kill_player(room, victim, attacker):
         room["drop_seq"] += 1
         room["items"].append(dict(id=f'd{room["drop_seq"]}', kind="drop",
                                   x=victim["x"], y=victim["y"], until=0, holder="",
-                                  expires=time.monotonic()+8))
+                                  expires=combat_time(room)+8))
     victim["level"] = max(1, victim["level"] - 2)
     victim["armed"] = "pistol"
-    victim.update(combo=0, combo_until=0,drain_end=0)
-    lower_wall(victim,time.monotonic())
+    victim.update(brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
+    lower_wall(victim,combat_time(room))
     victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
     if victim.get("bot") or room["mode"] == "hill":
-        victim["respawn_at"] = time.monotonic() + (5.0 if room["mode"] == "hill" else RESPAWN_DELAY)
+        victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] == "hill" else RESPAWN_DELAY)
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -1160,7 +1218,7 @@ def kill_player(room, victim, attacker):
     victim["shield"] = 0
     victim["surf_until"] = 0.0
     victim["surf_used"] = False
-    drop_flag(room, victim, time.monotonic())
+    drop_flag(room, victim, combat_time(room))
     drop_coins(room, victim)
     release_items(room, victim["id"])
     if attacker is not None and attacker is not victim:
@@ -1172,12 +1230,12 @@ def kill_player(room, victim, attacker):
             room["duels"].append((killer,killed))
         attacker["frags"] += 1
         attacker["streak"] += 1
-        now = time.monotonic()
+        now = combat_time(room)
         attacker["combo"] = attacker["combo"] + 1 if now < attacker.get("combo_until", 0) else 1
         attacker["combo_until"] = now + COMBO_TIME
         if room.get("mode") == "dm" and attacker["streak"] >= 7 and not attacker.get("surf_used"):
             attacker["surf_used"] = True
-            attacker["surf_until"] = time.monotonic() + 10
+            attacker["surf_until"] = combat_time(room) + 10
         return rivalry(room,victim,attacker)
 
 
@@ -1213,13 +1271,15 @@ def save_moment(room,now,event=None):
                          p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
             if room["phase"]=="chase":
                 actors[pid].extend((p["boost_end"]>now,p["tired"]>now,round(max(0,p["slam"]-now),2),p["ward"]>now))
+            elif now<p.get("stun_end",0):
+                actors[pid].extend((0,0,0,0,round(p["stun_end"]-now,3)))
         bombs=[[g["owner"],round(g["x"]),round(g["y"]),round(g["end"]-now,2),round(g["vx"]),round(g["vy"])] for g in room["bombs"]]
         items=[[round(i["x"]),round(i["y"]),round(max(0,i["until"]-now),1)] for i in room["items"]]
         chest=room.get("treasure")
         row=(now,actors,room["cargo"][:],bounty_target(room),bombs,items,
              {k:chest[k] for k in ("x","y","progress","owner")} if chest else None,
              public_flags(room,now) if room["mode"]=="ctf" else room["control"] if room["mode"]=="hill" else
-             hunt_items(room,now) if room["phase"]=="chase" else None)
+             hunt_items(room,now) if room["phase"]=="chase" else None,room.get("weather"))
         key="history"
     rows=room[key]
     rows.append(row)
@@ -1229,7 +1289,7 @@ def save_moment(room,now,event=None):
 
 
 def record_highlight(room,killer,victim,weapon):
-    now=time.monotonic()
+    now=combat_time(room)
     pid=killer["id"]
     save_moment(room,now)
     run=[r for r in room["runs"].get(pid,[]) if now-r[0]<=PLAY_WINDOW]
@@ -1267,7 +1327,7 @@ def record_highlight(room,killer,victim,weapon):
 
 def moment(room,p,value,title):
     if (value,)<=room["best_play"]:return
-    now=time.monotonic()
+    now=combat_time(room)
     save_moment(room,now)
     frames=[r for r in room["history"] if r[0]>=now-11]
     start=frames[0][0]
@@ -1296,7 +1356,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     soaked = absorb(victim, amount)
     source=source or ("knife" if knife else "pistol")
     if attacker and victim is not attacker and room["phase"]=="play":
-        now=time.monotonic()
+        now=combat_time(room)
         attacker["damage"]=attacker.get("damage",0)+before-victim["hp"]+soaked
         if attacker["alive"] and now<attacker.get("drain_end",0):
             # One HP per four actual HP lost, carrying fractions across pellets.
@@ -1355,7 +1415,7 @@ def consume_projectile(player,msg,weapon,now):
 
 
 async def on_shoot(room, player, msg):
-    now = time.monotonic()
+    now = combat_time(room)
     if room["phase"]=="hub":
         weapon=msg.get("w")
         if weapon==level_weapon(player["level"]) and now>=player.get("practice_shot",0):
@@ -1422,7 +1482,7 @@ async def on_shoot(room, player, msg):
 async def on_hit(room, player, msg):
     if room.get("place") != "arena" or not player["alive"]:
         return
-    now = time.monotonic()
+    now = combat_time(room)
     knife = bool(msg.get("knife"))
     weapon = str(msg.get("w") or ("knife" if knife else "pistol"))
     target_id = str(msg.get("target") or "")
@@ -1522,7 +1582,7 @@ async def on_boom(room, player, msg):
     if math.hypot(x - player["x"], y - player["y"]) > 520:
         return
     radius = GRENADE_RADIUS
-    now = time.monotonic()
+    now = combat_time(room)
     victims = []
     for other in list(room["players"].values()):
         if not other["alive"] or other["dodge"] or now < other["safe"]:
@@ -1546,7 +1606,7 @@ async def on_nova(room, player, msg):
     if player["kit"].get("fire", 0) < 1:
         return
     player["kit"].pop("fire", None)
-    player["nova_until"] = time.monotonic() + 1.4
+    player["nova_until"] = combat_time(room) + 1.4
     broadcast(room, {"t": "nova", "id": player["id"]}, skip=player["id"])
 
 
@@ -1567,7 +1627,7 @@ def on_take(room, player, msg):
     item = next((entry for entry in room["items"] if entry["id"] == item_id), None)
     if not item:
         return
-    now = time.monotonic()
+    now = combat_time(room)
     if now < item["until"] or now >= item.get("expires", math.inf) or player["level"] >= MAX_LEVEL:
         return
     if math.hypot(item["x"] - player["x"], item["y"] - player["y"]) > 80:
@@ -1874,6 +1934,7 @@ def move_bot(room, bot, dt, now):
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
+    if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
     for offset in (0,.62,-.62,1.35,-1.35):
         nx = x + math.cos(angle+offset)*speed*dt
         ny = y + math.sin(angle+offset)*speed*dt
@@ -2060,7 +2121,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["north_pack"]=False
@@ -2082,6 +2143,7 @@ def begin_match(room, mode, now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
+        p.update(brine=0,stun_end=0,vortex_safe=0)
         p.update(drain_end=0,tide_until=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
@@ -2127,32 +2189,43 @@ async def save_scores(entries,duels,teams=False):
         enqueue(player,dict(t="rating",total=total,points=points if total is not None else 0))
 
 
-def end_match(room, now):
-    if room.get("phase") == "result":
-        return
-    if room["phase"] not in ("highlight","outro"):
+def end_match(room,now):
+    phase=room["phase"]
+    if phase=="result":return
+    if phase not in ("score","highlight","outro"):
         if not room["clip"] and room["history"] and room["players"]:
             moment(room,max(room["players"].values(),key=lambda p:p["damage"]),1,"ON THE HIGH SEAS")
-        replay=finish_reel(room,now)
-        room.update(phase="highlight" if replay else "outro",deadline=now+(replay["duration"] if replay else OUTRO),
-                    runs={},history=[],events=[],cast={},clip=None,standings=ranking(room),items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
-        snap=snap_of(room)
-        if replay:snap["match"]["highlight"]=replay
-        broadcast(room,snap)
+        room["reel"]=finish_reel(room,now)
+        room.update(runs={},history=[],events=[],cast={},clip=None,standings=ranking(room),bot_shots=[],ult="",ult_until=0)
+        room["locked"]=final_score(room)
+        room.update(phase="score",deadline=time.monotonic()+4,result=None,weather=None)
+        broadcast(room,snap_of(room))
         return
     if now<room["deadline"]:return
-    # Freeze all four scores and costumes before removing the bots.
-    standings = room.get("standings") or ranking(room)
-    comeback = room.get("boss_won",False)
+    if phase=="score":
+        replay=room.pop("reel",None)
+        if replay:
+            room.update(phase="highlight",deadline=now+replay["duration"])
+            snap=snap_of(room)
+            snap["match"]["highlight"]=replay
+            broadcast(room,snap)
+            return
+    publish_result(room)
+
+
+def final_score(room):
+    standings=room["standings"]
+    comeback=room.get("boss_won",False)
     mode=room["mode"]
     monster=room.get("monster")
     if mode=="monster":
         standings=sorted(standings,key=lambda p:((p["id"]==monster)!=comeback,p["deaths"]))
-    room.update(bombs=[],deadline=0,monster="")
     title = standings[0]["name"] if standings else ""
     winners={standings[0]["id"]} if standings else set()
     detail=""
     draw=False
+    if mode=="dm" and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
+        title,winners,draw="Draw",set(),True
     if mode=="ctf":
         scores=room["ctf_score"]
         draw=scores["blue"]==scores["red"]
@@ -2168,7 +2241,7 @@ def end_match(room, now):
         winners={p["id"] for p in standings if (p["id"]==monster)==comeback}
         title=title if comeback else "Survivors"
         detail=f'{room["eaten"]} lives taken'
-    room["result"]=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
+    result=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
                         comeback=comeback,rows=standings)
     awards=[]
     if mode!="monster":
@@ -2178,9 +2251,16 @@ def end_match(room, now):
             if best:
                 names=[r["name"] for r in standings if r[key]==best]
                 awards.append([label," & ".join(names),best,key])
-    room["result"]["awards"]=awards
+    result["awards"]=awards
     if mode=="ctf":
-        room["result"]["scores"]=dict(scores)
+        result["scores"]=dict(scores)
+    return result
+
+
+def publish_result(room):
+    result=room["result"]=room.pop("locked")
+    mode,standings,winners,draw=(result[k] for k in ("mode","rows","winners","draw"))
+    room.update(bombs=[],deadline=0,monster="")
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
     ranked=len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
@@ -2205,7 +2285,7 @@ def end_match(room, now):
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
         spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
-        p.update(dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
+        p.update(stun_end=0,vortex_safe=0,brine=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
         p["alive"] = True
@@ -2244,30 +2324,34 @@ def update_match(room, dt, now):
     if room["phase"] in FINALS:
         finale(room,dt,now)
         return
-    if room["phase"]=="play" and room["mode"]=="ctf" and now<room["deadline"]:
+    real=now
+    if room["phase"]=="play":
+        now=combat_time(room,real)
+        dt=max(0,now-combat_time(room,real-dt))
+        if not room["overtime"] and real>=room["deadline"]+3:
+            rows=ranking(room)
+            if room["mode"]=="hill" and len(rows)>1 and round(rows[0]["objective"],2)==round(rows[1]["objective"],2):
+                room.update(overtime=True,deadline=real+3600)
+            else:
+                end_match(room,now)
+                return
+        storm_tick(room,now)
+    if room["phase"]=="play" and room["mode"]=="ctf":
         tick_flags(room,now)
         for p in room["players"].values():
             if p["alive"] and p["team"]:
                 flag_contact(room,p,now)
                 if max(room["ctf_score"].values())>=3:break
-        if max(room["ctf_score"].values() or [0]) >= 3:
+        if max(room["ctf_score"].values() or [0])>=3 and now<room["deadline"]:
             end_match(room, now)
             return
     if room["phase"] == "ready":
         if now >= room["deadline"]:
             room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150}.get(room["mode"],MATCH_LEN))
+            room["storm_at"]=(room["started"]+room["deadline"])/2-4.5
             save_moment(room,now)
             broadcast(room,snap_of(room))
         return
-    if now >= room["deadline"]:
-        rows = ranking(room)
-        if room["mode"]=="hill" and len(rows)>1 and round(rows[0]["objective"],2)==round(rows[1]["objective"],2):
-            # Keep combat active while overtime has no fixed end.
-            room.update(overtime=True,deadline=now+3600)
-            broadcast(room,snap_of(room))
-        else:
-            end_match(room,now)
-            return
     history=room["history"]
     if not history or now-history[-1][0]>=.045:
         save_moment(room,now)
@@ -2288,7 +2372,7 @@ def update_match(room, dt, now):
                 moment(room,leader,65 if room["overtime"] else 18+leader["objective"]*.45,"KING OF THE KEEP")
             if not room.get("overtime"):
                 leader["objective"]=min(HILL_TARGET,leader["objective"])
-            if leader["objective"]>=HILL_TARGET and not room.get("overtime"):
+            if leader["objective"]>=HILL_TARGET and now<room["deadline"] and not room.get("overtime"):
                 end_match(room,now)
                 return
         if room.get("overtime"):
@@ -2299,8 +2383,8 @@ def update_match(room, dt, now):
     tick_bots(room, dt, now)
     if room["mode"]=="dm":
         tick_orbits(room, now)
-    if now >= room.get("next_snap", 0):
-        room["next_snap"] = now + 0.045
+    if real >= room.get("next_snap", 0):
+        room["next_snap"] = real + 0.045
         broadcast(room, snap_of(room))
 
 
@@ -2388,7 +2472,7 @@ def special_move(room,p,msg,now):
             if room_blocked(room,x,y,5):
                 break
             q=next((q for q in others if math.dist((x,y),position(q))<65 and now>=q["safe"]),None)
-            if q:
+            if q and now>=q.get("stun_end",0):
                 x,y=p["x"]+dx*44,p["y"]+dy*44
                 if room_blocked(room,x,y,20) or (room["mode"] not in WIDE and in_lagoon(x,y,20,room["mode"])) or in_palm(x,y,20):
                     x,y=position(p)
@@ -2425,7 +2509,7 @@ def lower_wall(p,now):
 
 
 def blocks_shot(room,p,angle,amt,x=None,y=None):
-    if p["wall_end"] <= time.monotonic():
+    if p["wall_end"] <= combat_time(room):
         return False
     # Trace the actual projectile line back to the finite shield plane.
     delta = angle + math.pi - p["a"]
@@ -2652,7 +2736,7 @@ def hunt_items(room,now):
 
 def finale(room,dt,now):
     players=room["players"]
-    if room["phase"] in ("highlight","triumph","outro"):
+    if room["phase"] in ("score","highlight","triumph","outro"):
         if now>=room["deadline"]:
             end_match(room,now)
         return
@@ -2842,7 +2926,7 @@ async def on_say(room, player, msg):
 
 
 async def on_spawn(room, player, msg):
-    if room["mode"] == "hill" and time.monotonic() < player.get("respawn_at", 0):
+    if room["mode"] == "hill" and combat_time(room) < player.get("respawn_at", 0):
         return
     if player["alive"] and player["hp"] > 0:
         return
@@ -2861,7 +2945,7 @@ async def on_spawn(room, player, msg):
     player["dodge"] = False
     player["knife"] = False
     set_level(player, player["level"])
-    player["safe"] = time.monotonic() + SAFE_TIME
+    player["safe"] = combat_time(room) + SAFE_TIME
     enqueue(player, {"t": "spawned", "x": spot[0], "y": spot[1], "level":player["level"]})
     broadcast(room, snap_of(room))
 
@@ -3033,7 +3117,7 @@ async def handle_message(session, writer, host, raw):
     if player["id"] in room["pending"]:
         return
     now=time.monotonic()
-    if room["phase"] in ("ready","highlight","freeze","reveal","versus","triumph","outro") and kind!="say":
+    if room["phase"] in ("ready","score","highlight","freeze","reveal","versus","triumph","outro") and kind!="say":
         return
     if room["phase"]=="chase":
         if player["id"]==room["monster"] and kind in ("boost","bite","vision","slam"):
@@ -3058,8 +3142,8 @@ async def handle_message(session, writer, host, raw):
         in_flight = kind=="hit" and not msg.get("knife") and str(msg.get("w")) in PROJECTILES
         if player.get("root",0)>now and kind!="say" and not in_flight:
             return
-        if now>=room["deadline"]:
-            return
+        if not room["overtime"] and now>=room["deadline"]+3:return
+        now=combat_time(room,now)
         if kind=="blade" and player["alive"] and player["level"]>=10 and room["mode"] in ("dm","ctf","hill"):
             if now<player.get("blade_ready",0) or player["wall_end"]>now or player.get("gold"):return
             player["blade_ready"]=now+KNIFE_GAP

@@ -81,12 +81,6 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   if (!calm) confetti(c,w,h,t,Math.min(170,Math.ceil(w/7)));
   c.translate((w-W*scale)/2,Math.max(0,(h-72-total*scale)/2));
   c.scale(scale,scale);
-  if(elapsed<1.15){
-    text(c,result.draw?"DRAW":result.mode==="monster"?(result.comeback?"THE KRAKEN PREVAILS":"KRAKEN SLAIN"):"VICTORY",mid,H*.36,34,"#ffdc70",W-60,true);
-    text(c,result.title,mid,H*.51,72,"#fff8df",W-60,true);
-    c.restore();
-    return;
-  }
   if(awards.length){
     const span=(W-28)/awards.length;
     awards.forEach(([title,name,value,stat],i)=>{

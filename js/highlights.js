@@ -1,3 +1,4 @@
+import {atmosphere,lift,seaSpray,stormDeck} from "./tempest.js";
 import {drawBoss,huntEvent,huntWorld} from "./hunt.js";
 import {banner,stronghold,vaultFoam} from "./forts.js";
 import {drawBullet,drawParticle,drawPickup} from "./draw.js";
@@ -167,15 +168,21 @@ function act(r,m){
 function sample(r,t){
   const {sim:g,reel,cast}=r, frames=reel.frames;
   while(r.index+1<frames.length&&frames[r.index+1][0]<=t)r.index++;
-  const [stamp,poses,cargo,bounty,bombs,items,chest,objective]=frames[r.index];
-  const [end,next,,,future]=frames[r.index+1]||frames[r.index];
+  const [stamp,poses,cargo,bounty,bombs,items,chest,objective,weather]=frames[r.index];
+  const [end,next,,,future,,,,weatherNext]=frames[r.index+1]||frames[r.index];
   const u=clamp((t-stamp)/(end-stamp||1));
   g.time=t;g.matchTime=reel.offset+t;
   if(g.cargo!==cargo){
     g.cargo=cargo;g.blocks=g.base.filter(b=>b.cargo==null||cargo[b.cargo]);
   }
   g.items=items;g.chest=chest;
-  g.objective=objective;
+  g.objective=objective;g.weather=weather;
+  if(weather&&weatherNext){
+    g.weather=[mix(weather[0],weatherNext[0],u),weather[1],weather[2].map(([x,y],i)=>{
+      const dest=weatherNext[2][i];
+      return dest?[mix(x,dest[0],u),mix(y,dest[1],u)]:[x,y];
+    })];
+  }
   if(g.chase)g.supplies=objective;
   g.bombs=bombs.map(([owner,x,y,life,vx,vy])=>{
     const b=future.find(v=>v[0]===owner);
@@ -198,7 +205,7 @@ function sample(r,t){
     f.slots[0].kind=weapon;
     Object.assign(f,{frameX:f.x??x,frameY:f.y??y,x:mix(x,q[0],u),y:mix(y,q[1],u),
       angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
-      boost:p[10],tired:p[11],slam:p[12]||0,ward:p[13],hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
+      stun:p[14],boost:p[10],tired:p[11],slam:p[12]||0,ward:p[13],hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
       dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,emote:!!(bits&4),gold:!!(bits&8),
       drain:bits&64,invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
     if(f.deadLife!==life)g.fighters.push(f);
@@ -261,6 +268,7 @@ function deck(c,w,h,r,dt,age){
   c.scale(z,z);c.translate(-r.x,-r.y);
   const time=g.calm?0:g.time;
   drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time);
+  if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   c.drawImage(g.room,0,0);
   if(g.mode==="dm"||g.chase){
     c.save();if(!g.chase)c.translate(0,DM_PAD);drawRoomLife(c,time,false,g.chase);c.restore();
@@ -278,6 +286,11 @@ function deck(c,w,h,r,dt,age){
     }
   }
   harbour(c,g,time);
+  if(g.weather){
+    c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);
+    g.cssW=w;g.cssH=h;atmosphere(c,g);c.restore();
+    stormDeck(c,g.weather);
+  }
   for(const [x,y,wait] of g.items)drawPickup(c,{x,y,wait},time,hero.level||1);
   if(g.chest)treasureArt(c,g.chest,time);
   for(const b of g.bombs)bombArt(c,b);
@@ -288,11 +301,12 @@ function deck(c,w,h,r,dt,age){
       glow(c,f.x,f.y,85,"#ffdb755c");
       c.strokeStyle=gold;c.lineWidth=2;c.beginPath();c.ellipse(f.x,f.y+12,29,17,0,0,tau);c.stroke();
     }
-    motion(c,f,time);
+    c.save();lift(c,f);motion(c,f,time);
     if(f.bounty)drawOrbits(c,f,g.matchTime,g.calm);
     if(f.monster)drawBoss(c,g,f);
     else drawCharacter(c,f,g.time);
     if(f.wall)barrier(c,f,time,g.calm);
+    c.restore();
   }
   effects(g,c);
   for(const b of g.bullets){
@@ -324,7 +338,7 @@ export function playOfGame(c,w,h,r,remaining,calm){
     for(const [t] of r.kills)circle(c,w*t/(reel.length||1),h-bar,4,t<=r.time?gold:mint);
     const recent=r.notice&&g.time-r.notice.at<2;
     label(c,recent?r.notice.text:"ROGUE SEAS",w*.36,h-bar*.48,bar*.4,recent?gold:mint,w*.65);
-    label(c,reel.title||r.shown+" / "+reel.count+" KILLS",w*.84,h-bar*.48,bar*.39,gold,w*.29);
+    label(c,reel.title||r.shown+" / "+reel.count+(reel.count===1?" KILL":" KILLS"),w*.84,h-bar*.48,bar*.39,gold,w*.29);
     if(remaining<.38){c.fillStyle="rgba(3,14,30,"+clamp(1-remaining/.38)+")";c.fillRect(0,0,w,h)}
   }
   if(age<reel.intro)intro(c,w,h,r,age,calm);

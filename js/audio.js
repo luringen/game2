@@ -35,13 +35,64 @@ export class Sfx {
     if (this.music) this.music.volume = this.musicVolume;
   }
 
+  cinematic(slow,t){
+    const c=this.ctx;if(!c||!this.filter)return;
+    const now=c.currentTime;
+    if(this.slow!==slow){
+      this.slow=slow;
+      this.filter.frequency.setTargetAtTime(slow?1050:20000,now,.08);
+      if(slow){this.whoosh();this.pulse(78,2.7,.28)}
+    }
+    if(t==null||t<4.5){
+      if(this.wind){this.wind.stop();this.wind=null}
+      this.creakAt=0;return;
+    }
+    if(!this.wind){
+      const noise=c.createBufferSource(),bp=c.createBiquadFilter(),level=c.createGain();
+      noise.buffer=this.noise;noise.loop=true;noise.playbackRate.value=.56;
+      bp.type="bandpass";bp.frequency.value=460;bp.Q.value=.75;
+      level.gain.value=0;noise.connect(bp);bp.connect(level);level.connect(this.master);
+      noise.start();this.wind=noise;this.windLevel=level;
+      this.rumble();
+    }
+    this.windLevel.gain.setTargetAtTime(.32*Math.min(1,(30-t)/3)*(.77+.22*Math.sin(t*2)),now,.23);
+    if(!(t<this.creakAt)){
+      this.creakAt=t+3.4;
+      for(let j=0;j<6;j++){
+        const o=c.createOscillator(),start=now+j*.06;
+        o.type="triangle";o.frequency.value=180+j*13;
+        const v=envGain(c,start,.17,.055);
+        o.connect(v);v.connect(this.master);o.start(start);o.stop(start+.18);
+      }
+    }
+  }
+
+  rumble(){
+    const c=this.ctx;if(!c)return;
+    const t=c.currentTime;
+    for(const hz of [48,69,105]){
+      const o=c.createOscillator(),v=envGain(c,t,2.2,.23);
+      o.type="sawtooth";o.frequency.setValueAtTime(hz,t);
+      o.frequency.linearRampToValueAtTime(hz*1.6,t+.45);
+      o.frequency.exponentialRampToValueAtTime(29,t+2);
+      const low=c.createBiquadFilter();low.frequency.value=188;
+      o.connect(low);low.connect(v);v.connect(this.master);o.start(t);o.stop(t+2.25);
+    }
+    const src=c.createBufferSource(),v=envGain(c,t,1.8,.72);
+    src.buffer=this.noise;src.loop=true;src.playbackRate.value=.34;
+    const low=c.createBiquadFilter();low.frequency.value=340;
+    src.connect(low);low.connect(v);v.connect(this.master);src.start(t);src.stop(t+1.85);
+  }
+
   cue(i,offset=0,when=0) {
     if(!this.buffers[i])return;
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
+    node.playbackRate.value=i===31?.94:i===32?.81:this.slow?.68:1;
     node.loop=i===5;
     node.level=c.createGain();
     node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .85 : i===25||i===26 ? .58 : .4;
+    if(i>=30)node.level.gain.value=i===30?.26:1;
     node.connect(node.level);
     if(i===2 || i===8 || i===13){
       // Limit peaks on boosted announcements and pickups.
@@ -184,6 +235,10 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
+      for(const [i,name] of [[30,"challenger.mp3"],[31,"captain.wav"],[32,"play.wav"]]){
+        fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+          .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
+      }
       const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
       for(let i=1;i<=29;i++)if(![3,10,15,17].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
@@ -194,7 +249,8 @@ export class Sfx {
         }).catch(()=>console.warn("Missing clip",i));
       this.master = ctx.createGain();
       this.master.gain.value = 0.55;
-      this.master.connect(ctx.destination);
+      this.filter=ctx.createBiquadFilter();this.filter.frequency.value=20000;
+      this.master.connect(this.filter);this.filter.connect(ctx.destination);
       const len = Math.floor(ctx.sampleRate * 0.25);
       const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buffer.getChannelData(0);

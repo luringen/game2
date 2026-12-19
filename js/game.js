@@ -1,3 +1,4 @@
+import {forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
@@ -458,6 +459,12 @@ export class Game {
   }
 
   update(dt) {
+    const realDt=dt;
+    if(this.phaseName==="score"){
+      this.remaining=Math.max(0,(this.phaseEnd-performance.now())/1000);
+      return;
+    }
+    if(this.slow || (this.phaseName==="play"&&this.place==="arena"&&!this.overtime&&this.phaseEnd&&performance.now()>=this.phaseEnd))dt*=.25;
     this.time += dt;
     if (this.phase !== "play" || this.victory) return;
     this.playTime += dt;
@@ -550,7 +557,7 @@ export class Game {
       this.matchTime += dt;
       this.advanceMatch();
     } else if (this.matchSyncAt) {
-      this.matchTime = this.matchSync + (performance.now() - this.matchSyncAt) / 1000;
+      this.matchTime = this.matchSync + (performance.now() - this.matchSyncAt) / (this.slow?4000:1000);
     }
 
     for (const fighter of this.fighters) {
@@ -582,7 +589,7 @@ export class Game {
 
     for (const item of this.feed) item.life -= dt;
     this.feed = this.feed.filter((item) => item.life > 0);
-    this.sendState(dt);
+    this.sendState(realDt);
   }
 
   updateFighter(f, dt) {
@@ -591,7 +598,6 @@ export class Game {
       if (f.say.life <= 0) f.say = null;
     }
     f.cooldown = Math.max(0, f.cooldown - dt);
-    if(f.sniperTime&&f.cooldown>0)f.cooldown=Math.max(0,(f.sniperEnd-performance.now())/1000);
     if(!f.cooldown)f.sniperTime=0;
     if ((f.dodgeCharges ?? 2) < 2) {
       f.dodgeCd = Math.max(0, (f.dodgeCd || 0) - dt);
@@ -715,7 +721,7 @@ export class Game {
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
-    const speed = PLAYER_SPEED * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       const len=Math.hypot(mx,my);
       if(len)this.moveEntity(f,mx/len*speed*dt,my/len*speed*dt);
@@ -1657,6 +1663,7 @@ export class Game {
     this.netId = "";
     this.roomCode = "";
     this.shareLink = "";
+    sfx.cinematic(false,null);
     if (net) net.close();
   }
 
@@ -1795,6 +1802,7 @@ export class Game {
     if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);
     if (!this.online && msg.t !== "closed") return;
     if (msg.t === "closed") {
+      sfx.cinematic(false,null);
       if (!this.online) return;
       this.linkLost = true;
       this.feed.unshift({ text: "Lost connection to the room", life: 8, color: "#a33b32" });
@@ -1925,6 +1933,10 @@ export class Game {
   }
 
   onSnap(msg) {
+    if(msg.match?.phase==="score"){
+      this.applyServerMatch(msg.match);
+      return;
+    }
     const next=msg.match?.phase;
     const transition=next!==this.phaseName;
     const seen = new Set();
@@ -1991,6 +2003,8 @@ export class Game {
         continue;
       }
       f.specialCd=p.specialCd;f.active=p.active;f.gold=p.gold;f.root=p.root;
+      f.brine=p.brine;f.stun=p.stun;
+      if(f.stun)f.tow=null;
       if(transition||!p.hp||!f.root)f.tow=null;
       if(f.root&&!f.tow){f.x=f.tx=p.x;f.y=f.ty=p.y;f.grapple=null;f.dodgeT=0}
       if(transition || !p.hp)f.wallPending=null;
@@ -2182,7 +2196,6 @@ export class Game {
   sniperShot(owner,duration){
     if(owner){
       owner.sniperTime=owner.reloadTime=owner.cooldown=duration;
-      owner.sniperEnd=performance.now()+duration*1000;
     }
     if(owner?.isPlayer)sfx.cue(26);
   }
@@ -3059,6 +3072,14 @@ export class Game {
       this.minutePlayed=true;
       sfx.resetFinalSeconds();
     }
+    forecast(this,msg);
+    this.score=msg.score;
+    if(this.score)this.shake=0;
+    if(changed&&this.score){
+      this.input.clear();
+      sfx.pulse(88,.85,.32);
+      sfx.chime(this.score.draw?[392,494,392]:this.score.winners.includes(this.netId)?[392,494,587,784]:[330,247,165]);
+    }
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
     this.selectedMonster=msg.selected;
@@ -3066,7 +3087,7 @@ export class Game {
     else if(msg.highlight)this.clip=startReplay(this,msg.highlight);
     if(msg.treasure&&!this.treasure)sfx.chime([494,740,988]);
     this.treasure=msg.treasure;
-    this.frozen=["ready","highlight","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
+    this.frozen=["ready","score","highlight","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
     this.chase=msg.phase==="chase";
     this.monsterSpeed=msg.speed;
     this.supplies=msg.supplies;
@@ -3083,6 +3104,8 @@ export class Game {
       this.spoken=0;
       if(msg.phase==="highlight"){
         this.input.clear();
+        sfx.cue(30);
+        if(sfx.ctx)sfx.cue(32,0,sfx.ctx.currentTime+.47);
         sfx.chime([392,494,587,784]);
         sfx.pulse(185,.48,.21);
       }
@@ -3272,6 +3295,7 @@ export class Game {
     ctx.save();
     if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time);
+      seaSpray(ctx,this,left,top,halfW*2,halfH*2);
       if(inset){
         ctx.save();
         if(dm){ctx.translate(DM_EDGE,0);ctx.scale(width/(INNER_R-INNER_X),height/WORLD_H);ctx.translate(-INNER_X,0)}
@@ -3332,6 +3356,9 @@ export class Game {
         drawPickup(ctx,item,this.calm?0:this.time,this.player?.level||1);
     }
     ctx.restore();
+    ctx.save();ctx.translate(view.camX-halfW,view.camY-halfH);ctx.scale(1/view.scale,1/view.scale);
+    atmosphere(ctx,this);ctx.restore();
+    stormDeck(ctx,this.weather);
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     const me=this.player;
@@ -3368,6 +3395,7 @@ export class Game {
     }
     for (const f of actors) {
       ctx.save();
+      lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
         ctx.strokeStyle=crews[f.team];
@@ -3435,6 +3463,11 @@ export class Game {
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
     ctx.restore();
+    if(this.score){
+      this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
+      finalScore(ctx,this);return;
+    }
+    warning(ctx,this);
 
     if (this.phase !== "play" || !this.player) {
       ctx.save();
