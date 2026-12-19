@@ -2,6 +2,39 @@ import {abilities,icons} from "./hud.js";
 const svg=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`;
 import { sfx } from "./audio.js";
 
+// Keep the browser's native first click for menus, fullscreen and chat.
+// The sticks and abilities already act on pointerdown and need no extra click.
+function guardGameGestures(input) {
+  const active = {capture:true, passive:false};
+  const ends = new WeakMap();
+  const block = e => {
+    if (e.cancelable && !e.target.closest("input,textarea")) e.preventDefault();
+  };
+  for (const surface of document.querySelectorAll(
+    "#game, #touch, #outfit, #ready, #stats, #victory-actions, #chat, #modes, #records"
+  )) {
+    const scrollable = surface.matches("dialog");
+    const direct = e => surface.id==="game" || e.target.closest(".stick,[data-action]");
+    surface.addEventListener("touchstart", e => {
+      if (direct(e)) block(e);
+    },active);
+    if (!scrollable) surface.addEventListener("touchmove",block,active);
+    surface.addEventListener("touchend", e => {
+      if (direct(e)) return block(e);
+      const target=e.target.closest("button,td") || surface;
+      const previous=ends.get(target);
+      ends.set(target,e.timeStamp);
+      if (e.timeStamp-previous<320) block(e);
+    },active);
+    for (const type of ["gesturestart","gesturechange","gestureend"]) {
+      surface.addEventListener(type,block,active);
+    }
+    for (const type of ["dblclick","contextmenu","selectstart","dragstart"]) {
+      surface.addEventListener(type,e=>{if(input.touch)block(e)},active);
+    }
+  }
+}
+
 // One pointer owns each stick. Button taps are latched until the next game tick.
 export function installTouch(input, game, openChat) {
   const panel = document.createElement("section");
@@ -24,6 +57,7 @@ export function installTouch(input, game, openChat) {
     <button class="use" data-action="KeyE" hidden></button>
     <div class="loadout"></div>`;
   document.body.append(panel);
+  guardGameGestures(input);
   const find = selector => panel.querySelector(selector);
   const sound = find(".sound");
   const slider = find("input");
@@ -33,6 +67,7 @@ export function installTouch(input, game, openChat) {
   const score = find('[data-ui="board"]');
   const buttons = [...panel.querySelectorAll(".action")];
   let lastAim=-Infinity;
+  const lastAction=new WeakMap();
   const owners = new Map();
   const taps = new Set();
   const label = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -84,6 +119,11 @@ export function installTouch(input, game, openChat) {
     const action = e.target.closest("[data-action]");
     if (action) {
       e.preventDefault();
+      if(e.pointerType==="touch"){
+        const previous=lastAction.get(action);
+        if(e.timeStamp-previous<290)return;
+        lastAction.set(action,e.timeStamp);
+      }
       if(action.dataset.action==="shield"){
         game.setWall(!game.player?.wall);
       }else taps.add(action.dataset.action);
@@ -102,7 +142,7 @@ export function installTouch(input, game, openChat) {
         }else lastAim=e.timeStamp;
       }
     }
-  });
+  },{passive:false});
   panel.addEventListener("pointermove",steer);
   for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
     panel.addEventListener(type,e => release(e.pointerId));

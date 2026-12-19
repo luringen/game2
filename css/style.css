@@ -21,6 +21,16 @@ html, body {
 body { user-select: none; }
 body.touch-mode :is(button, a, input, [role="button"]) { touch-action: manipulation; }
 
+/* The HUD is a sibling of the canvas, including in browser fullscreen. */
+body.touch-mode, html:has(body.touch-mode) { overscroll-behavior: none; }
+:is(#game, #touch, #touch *, #outfit, #ready, #stats, #victory-actions, #victory-actions button, #chat button) {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:is(#records, #modes) { touch-action: pan-y; overscroll-behavior: contain; }
+
 canvas {
   display: block;
   width: 100%;
@@ -358,7 +368,7 @@ body.victory #game { cursor: default !important; }
   color: #281c40;
   text-shadow: none;
   box-shadow: 0 4px #402044;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 
