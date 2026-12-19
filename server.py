@@ -86,7 +86,7 @@ MONSTER_SPEED, MONSTER_SIZE = 1.46, 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 25, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
-PLAY_WINDOW = 7.0
+PLAY_WINDOW = 18.0
 FINALS = ("highlight","freeze", "reveal", "versus", "chase", "triumph", "outro")
 GRENADE_RADIUS = 160
 CRATES = (
@@ -693,7 +693,6 @@ def match_blob(room):
         "proposal":room.get("proposal",""),"control":room.get("control",""),
         "invite":left(room,"invite"),"ready":list(room.get("ready",())),
         "remaining": left(room,"deadline"),
-        "highlight":room.get("clip") if phase=="highlight" else None,
         "treasure":{k:v for k,v in room["treasure"].items() if k!="until"} if phase=="play" and room.get("treasure") else None,
         "overtime": room.get("overtime",False) and phase=="play",
         "selected": room.get("monster","") if phase=="reveal" else "",
@@ -756,6 +755,8 @@ def enqueue(player, obj):
 
 
 def broadcast(room, obj, skip=None):
+    if room.get("mode")=="dm" and room.get("phase")=="play" and obj.get("t") in PLAY_EVENTS:
+        save_moment(room,time.monotonic(),obj)
     raw = encode_frame(json.dumps(obj, separators=(",", ":")))
     for pid, player in list(room["players"].items()):
         if pid == skip:
@@ -898,7 +899,6 @@ def new_player(room, pid, name, spot, team=""):
 def forget_player(room, pid):
     room["pending"].discard(pid)
     room.get("runs",{}).pop(pid,None)
-    for _,actors in room.get("history",[]):actors.pop(pid,None)
     for other in room["players"].values():
         other.get("helpers",{}).pop(pid,None)
         other.get("losses",{}).pop(pid,None)
@@ -1141,35 +1141,86 @@ def allies(a,b):
     return a.get("team") and a["team"]==b.get("team")
 
 
-def pose(p):
-    return [round(p["x"]),round(p["y"]),round(p["a"],3)]
+# Compact immutable samples for a rolling window plus the current winning cut.
+# Only public gameplay data is retained. Never copy a player/session object.
+PLAY_EVENTS={"shot","hurt","special","blast","blade","deflect","arc","nova","loot","launch"}
+
+def save_moment(room,now,event=None):
+    if event:
+        row=(now,event)
+        key="events"
+    else:
+        actors={}
+        for pid,p in room["players"].items():
+            room["cast"][pid]=[p["name"],p["look"],p.get("special")]
+            if not p["alive"]:continue
+            bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],p.get("dancing"),
+                p.get("gold"),p["safe"]>now,p.get("active",0)>now)) if v)
+            actors[pid]=[round(p["x"]),round(p["y"]),round(p["a"],3),p["hp"],p["level"],
+                         p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
+        bombs=[[g["owner"],round(g["x"]),round(g["y"]),round(g["end"]-now,2),round(g["vx"]),round(g["vy"])] for g in room["bombs"]]
+        items=[[round(i["x"]),round(i["y"]),round(max(0,i["until"]-now),1)] for i in room["items"]]
+        chest=room.get("treasure")
+        row=(now,actors,room["cargo"][:],bounty_target(room),bombs,items,
+             {k:chest[k] for k in ("x","y","progress","owner")} if chest else None)
+        key="history"
+    rows=room[key]
+    rows.append(row)
+    while rows and rows[0][0]<now-PLAY_WINDOW-9:rows.pop(0)
+    clip=room.get("clip")
+    if clip and now<=clip["end"]:clip[key].append(row)
 
 
-def record_highlight(room,killer,victim,weapon,origin):
-    # Only the last second of movement, never frames from a previous life.
-    samples=[]
-    for stamp,actors in reversed(room.get("history",[])):
-        if killer["id"] not in actors or victim["id"] not in actors:break
-        samples.append([actors[killer["id"]],actors[victim["id"]]])
-    samples.reverse()
-    samples.append([pose(killer),pose(victim)])
-    beat=dict(players=[[p["name"],p["look"]] for p in (killer,victim)],
-                      frames=samples,weapon=weapon,origin=origin,cargo=room["cargo"][:])
+def record_highlight(room,killer,victim,weapon):
     now=time.monotonic()
-    runs=room["runs"]
-    run=[entry for entry in runs.get(killer["id"],[]) if now-entry[0]<=PLAY_WINDOW]
-    run.append((now,victim["id"],beat))
-    runs[killer["id"]]=run
+    pid=killer["id"]
+    save_moment(room,now)
+    run=[r for r in room["runs"].get(pid,[]) if now-r[0]<=PLAY_WINDOW]
+    if run and now-run[-1][0]>7:run=[]
+    run.append((now,victim["id"],weapon))
+    room["runs"][pid]=run
     span=now-run[0][0]
-    distance=math.dist(samples[-1][0][:2],samples[-1][1][:2])
-    score=(len(run),len({entry[1] for entry in run}),-span,distance)
+    start=run[0][0]-max(4.5,8.5-span)
+    frames=[r for r in room["history"] if r[0]>=start]
+    # Start on the featured life, even if a respawn falls in the lead-in.
+    first=next((i for i,(_,actors,*_) in enumerate(frames)
+                if pid in actors and actors[pid][9]==killer["deaths"]),0)
+    frames=frames[first:]
+    events=[r for r in room["events"] if r[0]>=frames[0][0]]
+    # Reward a fast chain, different victims and setup moves near a finish.
+    rapid=sum(b[0]-a[0]<=2.5 for a,b in zip(run,run[1:]))
+    actions={k[2] for k in run if k[2] in ("blast","blade","golden","grenade")}
+    for stamp,m in events:
+        if m.get("id")==pid and m["t"] in ("special","deflect","blade") and any(0<=k[0]-stamp<=2.5 for k in run):
+            if m.get("key")!="hand" or m.get("target"):
+                actions.add(m.get("key",m["t"]))
+    for stamp,actors,*_ in frames:
+        p=actors.get(pid)
+        if p and p[9]==killer["deaths"] and any(0<=k[0]-stamp<=1.8 for k in run):
+            if p[7]:actions.add("hook")
+            if p[6]&1 and any(q!=pid and math.dist(v[:2],p[:2])<330 for q,v in actors.items()):
+                actions.add("evade")
+    style=min(3,len(actions))+min(2,len({r[2] for r in run})-1)
+    score=(10*len(run)+3*rapid+2*style+len({r[1] for r in run}),-span,math.dist(position(killer),position(victim)))
     if score<=room["best_play"]:return
     room["best_play"]=score
-    # Limit montage time and payload, keeping both ends of a long streak.
-    cuts=min(5,len(run))
-    plays=[run[round(i*(len(run)-1)/max(1,cuts-1))][2] for i in range(cuts)]
-    room["clip"]=dict(plays=plays,count=len(run),span=round(span,1),
-                      duration=2.8 if cuts==1 else 1.4*cuts+0.6)
+    room["clip"]=dict(hero=pid,count=len(run),span=round(span,1),start=frames[0][0],finish=now,
+                      end=max(now+1.5,min(now+4,frames[0][0]+9)),history=frames,events=events)
+
+
+def finish_reel(room,now):
+    clip=room["clip"]
+    if not clip:return None
+    start=clip["start"]
+    # Give particles and the frag cue time to finish even at the buzzer.
+    length=max(clip["finish"]+.65,min(now,clip["end"]))-start
+    def relative(rows):
+        return [[round(t-start,3),*data] for t,*data in rows]
+    # Preserve real time except for a short slow-motion finish.
+    return dict(hero=clip["hero"],count=clip["count"],span=clip["span"],cast=room["cast"],
+                frames=relative(clip["history"]),events=relative(clip["events"]),
+                offset=round(start-room["started"],3),length=length,finish=clip["finish"]-start,
+                intro=3,duration=3+max(10,length+1.1))
 
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
@@ -1188,11 +1239,10 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
                 if helper and helper is not attacker and now-at<=5:
                     helper["assists"]=helper.get("assists",0)+1
             if room["mode"]=="dm":
-                record_highlight(room,attacker,victim,source,origin)
+                record_highlight(room,attacker,victim,source)
     if not victim["hp"]:
         victim["helpers"]={}
         room.get("runs",{}).pop(victim["id"],None)
-        for _,actors in room.get("history",[]):actors.pop(victim["id"],None)
     event=kill_player(room,victim,attacker) if victim["hp"]<=0 else ""
     broadcast(room, {
         "t": "hurt", "rivalry":event,"source":source,
@@ -1923,7 +1973,7 @@ def resolve_invite(room,now):
 
 
 def begin_match(room, mode, now):
-    room.update(history=[],clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room.update(deck=None,cargo=[],repairs={})
@@ -2113,6 +2163,7 @@ def update_match(room, dt, now):
     if room["phase"] == "ready":
         if now >= room["deadline"]:
             room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150}.get(room["mode"],MATCH_LEN))
+            if room["mode"]=="dm":save_moment(room,now)
             broadcast(room,snap_of(room))
         return
     if now >= room["deadline"]:
@@ -2125,15 +2176,17 @@ def update_match(room, dt, now):
             end_match(room,now)
             return
         if not room.get("overtime"):
-            replay=room.get("clip") is not None
-            room.update(phase="highlight" if replay else "freeze",runs={},deadline=now+(room["clip"]["duration"] if replay else FREEZE),standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
-            broadcast(room,snap_of(room))
+            replay=finish_reel(room,now)
+            room.update(phase="highlight" if replay else "freeze",runs={},deadline=now+(replay["duration"] if replay else FREEZE),
+                        history=[],events=[],cast={},clip=None,standings=rows,items=[],bombs=[],bot_shots=[],ult="",ult_until=0)
+            snap=snap_of(room)
+            if replay:snap["match"]["highlight"]=replay
+            broadcast(room,snap)
             return
     if room["mode"]=="dm":
         history=room["history"]
-        if not history or now-history[-1][0]>=.06:
-            history.append((now,{pid:pose(p) for pid,p in room["players"].items() if p["alive"]}))
-            del history[:-15]
+        if not history or now-history[-1][0]>=.045:
+            save_moment(room,now)
         treasure_tick(room,now)
     tick_combat(room,dt,now)
     if room.get("ult") and now > room.get("ult_until", 0):

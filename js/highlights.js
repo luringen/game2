@@ -1,3 +1,12 @@
+import {drawBullet,drawParticle,drawPickup} from "./draw.js";
+import {drawOffshore} from "./scenery.js";
+import {barrier,bombArt,shockwave} from "./pirate.js";
+import {drawOrbits} from "./power.js";
+import {effects,specialFx} from "./winter.js";
+import {drawEnergy,drawJumps} from "./energy.js";
+import {motion,rigging,harbour} from "./tide.js";
+import {shotBlocks} from "./map.js";
+import {sfx} from "./audio.js";
 import {drawCharacter,LOOKS,drawRoomLife} from "./draw.js";
 import {glow,wash} from "./scenery.js";
 import {drawCargo,skull} from "./pirate.js";
@@ -46,79 +55,256 @@ export function treasureArt(c,chest,time){
   c.restore();
 }
 
-// Shared clock keeps the impact sound and image on the same cut.
-export function replayClock(reel,remaining){
-  const progress=Math.max(0,Math.min(1,1-remaining/reel.duration));
-  const cursor=progress*reel.plays.length;
-  const index=Math.min(reel.plays.length-1,Math.floor(cursor));
-  return {index,progress,t:2.25*(cursor-index)};
+// A separate cosmetic world reuses live weapon physics without a socket,
+// input handler or references to live fighters.
+export function startReplay(game,reel){
+  const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
+    place:"arena",mode:"dm",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
+    room:game.room,base:shotBlocks("dm"),fighters:[],effects:[],particles:[],bullets:[],
+    grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
+  });
+  const cast=new Map();
+  for(const [id,[name,key,special]] of Object.entries(reel.cast)){
+    cast.set(id,{id,name,special,look:LOOKS[key]||LOOKS.ember,r:20,maxHp:100,slot:0,
+      slots:[{kind:"pistol"}],recoil:0,respawn:1,hitFlash:0});
+  }
+  sim.player=cast.get(reel.hero);
+  const kills=reel.events.filter(([at,m])=>at<=reel.finish+.01&&m.t==="hurt"&&m.hp<=0&&m.attacker===reel.hero&&m.id!==reel.hero).slice(-reel.count);
+  return {sim,cast,reel,kills,index:0,cursor:0,shown:0,time:0,age:0,transition:false};
 }
 
-// Play back server poses, interpolating the shortest rotation through the aim wrap.
-export function playOfGame(c,w,h,room,reel,remaining,calm){
-  const {index,progress,t}=replayClock(reel,remaining);
-  const clip=reel.plays[index];
-  const {frames,players,weapon}=clip;
-  const at=Math.min(1,t/1.53);
-  const u=(calm?1:at)*(frames.length-1), i=Math.floor(u), f=u-i;
-  const actors=frames[i].map(([x,y,a],j)=>{
-    const [ex,ey,ea]=frames[Math.min(i+1,frames.length-1)][j];
-    const delta=ea-a;
-    return {x:x+(ex-x)*f,y:y+(ey-y)*f,angle:a+Math.atan2(Math.sin(delta),Math.cos(delta))*f,
-      moving:!calm&&at<1&&Math.hypot(ex-x,ey-y)>1,look:LOOKS[players[j][1]]||LOOKS.ember,
-      slots:[{kind:j?"pistol":weapon}],slot:0,knifeT:!j&&["knife","blade"].includes(weapon)&&at>.78 ? .19 : 0,
-      level:weapon==="blade"?10:1,gold:!j&&weapon==="golden"};
+const clamp=x=>Math.min(1,Math.max(0,x));
+const ease=x=>clamp(x)**2*(3-2*clamp(x));
+const mix=(a,b,k)=>a+(b-a)*k;
+
+function intro(c,w,h,r,t,calm){
+  const hero=r.sim.player, size=Math.min(w/900,h/480);
+  const k=calm?1:ease(t/.62);
+  c.save();
+  c.globalAlpha=1-ease((t-2.48)/.52);
+  c.fillStyle=wash(c,0,h,"#0b3043","#061831","#020916");c.fillRect(0,0,w,h);
+  c.translate(w/2,h/2);c.scale(size,size);
+  glow(c,-220,0,410,"#0fbaa981");glow(c,315,-210,350,"#dfa7413a");
+  for(let i=0;i<60;i++){
+    const u=(i*.618+(calm?0:t*.18))%1;
+    circle(c,670*Math.sin(i*81)+u*60,260-u*520,1+i%3,"#fbd57563");
+  }
+  c.save();c.translate(-220,0);
+  c.scale(.74+.26*k,.74+.26*k);
+  for(const rad of [141,150,169]){
+    c.strokeStyle=rad===150?gold:"#94ffeb70";c.lineWidth=rad===150?4:2;
+    c.beginPath();c.arc(0,0,rad,0,tau);c.stroke();
+  }
+  c.save();c.rotate(calm?0:t*.17);
+  for(let i=0;i<48;i++){
+    c.rotate(tau/48);c.fillStyle=i%6?"#97ede885":gold;
+    c.fillRect(-1.5,154,3,i%6?8:24);
+    if(!(i%6)){
+      c.beginPath();c.moveTo(-10,138);c.lineTo(0,106);c.lineTo(10,138);c.fill();
+    }
+  }
+  c.restore();
+  glow(c,0,0,124,"#67ffe59d");
+  c.scale(3.35,3.35);
+  drawCharacter(c,{...hero,name:"",x:0,y:0,angle:Math.PI/2,respawn:0,emote:true,unarmed:true},calm?0:t);
+  c.restore();
+  c.translate(185+(1-k)*90,0);
+  skull(c,0,-125,1.3);
+  for(const x of [-219,43]){c.fillStyle="#eac478b0";c.fillRect(x,-125,176,2)}
+  label(c,"PLAY OF THE GAME",0,-64,43,gold,470);
+  label(c,hero.name,0,13,65,"#fff4d9",470);
+  label(c,hero.look.name.toUpperCase(),0,72,23,mint,425);
+  const tally=r.reel.count===1?"SINGLE KILL":r.reel.count+" KILLS  /  "+r.reel.span.toFixed(1)+"s";
+  label(c,tally,0,132,22,gold,420);
+  c.restore();
+}
+
+function act(r,m){
+  const {sim:g,cast,reel}=r, f=cast.get(m.id), own=m.id===reel.hero;
+  switch(m.t){
+    case "shot":
+      g.onShot(m);
+      g.spark(m.x,m.y,m.w==="sniper"?"#da9cff":"#fff4c2",4);
+      if(own){
+        if(m.w==="arc")sfx.cue(25);
+        else if(m.w==="sniper")sfx.cue(26);
+        else if(m.w==="ak")sfx.laserShot(false);
+        else sfx.shoot(m.w==="shell"?.55:1);
+      }
+      break;
+    case "launch":g.startLaunch(f,m.a);if(own)sfx.cue(1);break;
+    case "special":specialFx(g,m);break;
+    case "blade":g.blade(m);break;
+    case "nova":g.onNova(m);break;
+    case "arc":g.jumps.push({...m,start:g.time});g.spark(m.tx,m.ty,"#74faff",14);break;
+    case "deflect":
+      if(f)Object.assign(f,{impact:.3,impactY:m.offset,heavy:m.heavy});
+      sfx.pulse(630,.1,.07);break;
+    case "blast":g.explode({...m,cosmetic:true});break;
+    case "loot":g.spark(m.x,m.y,gold,24);if(own)sfx.chime([523,659,784,1047]);break;
+    case "hurt":
+      if(!f)break;
+      f.hitFlash=1;f.hp=m.hp;
+      g.spark(f.x,f.y,m.soaked?mint:"#fffaf0",7);
+      if(m.hp<=0){
+        f.deadLife=f.life;
+        g.burst(f);
+        if(m.attacker===reel.hero&&!own&&r.kills.some(([,event])=>event===m)){
+          sfx.frag(m.streak,m.combo);
+          r.shown++;
+          r.notice={at:g.time,text:weaponName(m.source)+"   /   "+f.name};
+        }
+      }else if(m.attacker===reel.hero&&g.time>=(r.confirmAt||0)){
+        sfx.pulse(m.soaked?620:1280,.085,.065);r.confirmAt=g.time+.09;
+      }
+  }
+}
+
+function sample(r,t){
+  const {sim:g,reel,cast}=r, frames=reel.frames;
+  while(r.index+1<frames.length&&frames[r.index+1][0]<=t)r.index++;
+  const [stamp,poses,cargo,bounty,bombs,items,chest]=frames[r.index];
+  const [end,next,,,future]=frames[r.index+1]||frames[r.index];
+  const u=clamp((t-stamp)/(end-stamp||1));
+  g.time=t;g.matchTime=reel.offset+t;
+  if(g.cargo!==cargo){
+    g.cargo=cargo;g.blocks=g.base.filter(b=>b.cargo==null||cargo[b.cargo]);
+  }
+  g.items=items;g.chest=chest;
+  g.bombs=bombs.map(([owner,x,y,life,vx,vy])=>{
+    const b=future.find(v=>v[0]===owner);
+    return {owner,x:b?mix(x,b[1],u):x,y:b?mix(y,b[2],u):y,life,vx,vy};
   });
-  const [a,b]=actors, impact=Math.max(0,(t-1.53)/.72);
-  const zoom=Math.min(2.15,w/(Math.abs(b.x-a.x)+210),h*.63/(Math.abs(b.y-a.y)+180));
-  c.save();c.fillStyle="#061b2b";c.fillRect(0,0,w,h);
+  g.fighters=[];
+  for(const [id,p] of Object.entries(poses)){
+    const f=cast.get(id),[x,y,a,hp,level,weapon,bits,rope,wall,life]=p;
+    const q=next[id]?.[9]===life?next[id]:p, da=q[2]-a;
+    const hero=id===reel.hero;
+    if(hero&&f.life===life){
+      if(bits&1&&!f.dodgeT)sfx.dodge();
+      if(bits&2&&!f.knifeT&&level<10)sfx.cue(4);
+      if(bits&4&&!f.emote)sfx.cue(27);
+      if(rope&&!f.grapple)sfx.hook();
+      if(wall&&!f.wall)sfx.pulse(810,.25,.13);
+      if(level>f.level)g.levelUp(level);
+    }
+    f.slots[0].kind=weapon;
+    Object.assign(f,{frameX:f.x??x,frameY:f.y??y,x:mix(x,q[0],u),y:mix(y,q[1],u),
+      angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
+      hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
+      dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,emote:!!(bits&4),gold:!!(bits&8),
+      invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
+    if(f.deadLife!==life)g.fighters.push(f);
+  }
+  while(r.cursor<reel.events.length&&reel.events[r.cursor][0]<=t){
+    act(r,reel.events[r.cursor++][1]);
+  }
+  g.fighters=g.fighters.filter(f=>f.life!==f.deadLife);
+}
+
+function advance(r,target){
+  const g=r.sim;
+  // Bound catch-up work after a background tab resumes.
+  if(target-r.time>1){
+    r.time=target-.25;
+    while(r.cursor<r.reel.events.length&&r.reel.events[r.cursor][0]<r.time)r.cursor++;
+    r.shown=r.kills.filter(([at])=>at<r.time).length;
+    g.bullets=[];g.particles=[];g.blasts=[];
+  }
+  do{
+    const dt=Math.min(.025,Math.max(0,target-r.time));
+    r.time+=dt;
+    sample(r,r.time);
+    g.updateBullets(dt);g.updateGrenades(dt);g.updateFx(dt);
+    for(const f of g.fighters){
+      for(const key of ["recoil","hitFlash","impact","cooldown"])f[key]=Math.max(0,(f[key]||0)-dt*(key==="recoil"?38:key==="hitFlash"?6:1));
+    }
+    for(const p of g.particles){
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+      p.vx*=Math.exp(-6*dt);p.vy*=Math.exp(-6*dt);
+    }
+    g.particles=g.particles.filter(p=>p.life>0).slice(-90);
+  }while(r.time<target);
+}
+
+// Map the shared deadline to match time. Spend the extra second on
+// the decisive exchange instead of pausing on an empty deck.
+function clock(reel,elapsed,calm){
+  const n=reel.length, total=reel.duration-reel.intro;
+  if(calm)return n*clamp(elapsed/total);
+  const a=Math.max(0,reel.finish-1.25), b=Math.min(n,reel.finish+.3);
+  const slow=Math.min(1.1,total-n), u=clamp(elapsed/total)*(n+slow);
+  if(u<a)return u;
+  if(u>b+slow)return u-slow;
+  return mix(a,b,(u-a)/(b-a+slow));
+}
+
+function deck(c,w,h,r,dt,age){
+  const {sim:g,reel}=r,hero=g.player;
+  const upcoming=r.kills.find(([at])=>at>=r.time-.16);
+  const victim=upcoming&&r.cast.get(upcoming[1].id);
+  const lead=victim&&Number.isFinite(victim.x)?ease((2.5-upcoming[0]+r.time)/1.8):0;
+  const dx=lead?(victim.x-hero.x)*lead:0,dy=lead?(victim.y-hero.y)*lead:0;
+  const x=(hero.x??1220)+dx*.48,y=(hero.y??739)+dy*.48;
+  const zoom=Math.min(w/Math.max(950,Math.abs(dx)+330),h/Math.max(640,Math.abs(dy)*1.3+380));
+  const k=1-Math.exp(-5.4*dt);
+  r.x=mix(r.x??x,x,k);r.y=mix(r.y??y,y,k);r.zoom=mix(r.zoom??zoom,zoom,k);
   c.save();c.translate(w/2,h/2);
-  const k=zoom*(calm?1:.8+.2*at);
-  c.scale(k,k);c.translate(-(a.x+b.x)/2,-(a.y+b.y)/2);
-  c.drawImage(room,0,0);
-  c.save();c.translate(0,DM_PAD);drawRoomLife(c,calm?0:t*.42,false,true);c.restore();
-  for(const box of CARGO)drawCargo(c,box,clip.cargo[box.cargo]);
-  c.fillStyle="#020d27a3";c.fillRect(0,0,room.width,room.height);
-  for(const actor of actors)glow(c,actor.x,actor.y,112,actor===a?"#39ffe575":"#ff624d87");
-  // Trace the final projectile from the recorded firing point to impact.
-  if(clip.origin&&!calm&&at<1){
-    const [x,y]=clip.origin, end=frames.at(-1)[1];
-    const distance=Math.hypot(end[0]-x,end[1]-y);
-    const flight=Math.min(.95,Math.max(.22,distance/(weapon==="sniper"?1300:750)));
-    const p=1-(1-at)/flight;
-    if(p>0){
-      const col=weapon==="sniper"?"#da9cff":weapon==="arc"?"#60edff":gold;
-      c.save();c.translate(x,y);c.rotate(Math.atan2(end[1]-y,end[0]-x));
-      const d=p*distance;
-      c.shadowColor=col;c.shadowBlur=14;
-      c.strokeStyle=col;c.lineWidth=5;c.lineCap="round";
-      c.beginPath();c.moveTo(Math.max(0,d-58),0);c.lineTo(d,0);c.stroke();
-      circle(c,d,0,4,"#fff");c.restore();
+  const z=r.zoom*(g.calm?1:1+.22*(1-ease((age-2.45)/1.5)));
+  c.scale(z,z);c.translate(-r.x,-r.y);
+  const time=g.calm?0:g.time;
+  drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time);
+  c.drawImage(g.room,0,0);
+  c.save();c.translate(0,DM_PAD);drawRoomLife(c,time,false);c.restore();
+  for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo]);
+  harbour(c,g,time);
+  for(const [x,y,wait] of g.items)drawPickup(c,{x,y,wait},time,hero.level||1);
+  if(g.chest)treasureArt(c,g.chest,time);
+  for(const b of g.bombs)bombArt(c,b);
+  for(const b of g.blasts)shockwave(c,b);
+  for(const f of g.fighters)if(f.grapple)rigging(c,f,time);
+  for(const f of g.fighters){
+    if(f===hero){
+      glow(c,f.x,f.y,85,"#ffdb755c");
+      c.strokeStyle=gold;c.lineWidth=2;c.beginPath();c.ellipse(f.x,f.y+12,29,17,0,0,tau);c.stroke();
     }
+    motion(c,f,time);
+    if(f.bounty)drawOrbits(c,f,g.matchTime,g.calm);
+    drawCharacter(c,f,g.time);
+    if(f.wall)barrier(c,f,time,g.calm);
   }
-  drawCharacter(c,a,t*.4);
-  c.save();c.globalAlpha=calm?1:Math.max(0,1-impact*3);
-  drawCharacter(c,b,t*.4);c.restore();
-  if(impact>0&&!calm){
-    c.save();c.translate(b.x,b.y);c.globalAlpha=1-impact;
-    glow(c,0,0,106,"#ffde7399");
-    for(let n=0;n<24;n++){
-      c.rotate(tau/24);
-      c.fillStyle=n%2?gold:"#fff";c.fillRect(16+impact*(n%3*24+55),0,18,3);
-    }
-    c.restore();
+  effects(g,c);
+  for(const b of g.bullets){
+    if(b.weapon==="blade"||b.weapon==="arc")drawEnergy(c,b);
+    else drawBullet(c,b);
   }
+  for(const b of g.grenades)drawBullet(c,b);
+  g.jumps=drawJumps(c,g.jumps,g.time);
+  for(const p of g.particles)drawParticle(c,p);
   c.restore();
-  const bar=Math.min(76,h*.16);
-  c.fillStyle="#020c1def";c.fillRect(0,0,w,bar);c.fillRect(0,h-bar,w,bar);
-  const segment=w/reel.plays.length;
-  for(let n=0;n<reel.plays.length;n++){
-    c.fillStyle="#286071";c.fillRect(n*segment,h-bar,segment-3,3);
-    c.fillStyle=gold;c.fillRect(n*segment,h-bar,Math.min(segment-3,Math.max(0,w*progress-n*segment)),3);
+}
+
+export function playOfGame(c,w,h,r,remaining,calm){
+  const {reel,sim:g}=r,age=Math.max(0,reel.duration-remaining);
+  const dt=Math.max(0,age-r.age);r.age=age;
+  if(age>1.12&&!r.salute&&age<2.42){
+    r.salute=true;
+    sfx.pulse(94,.8,.21);sfx.chime([587,784,988,1175]);
   }
-  const stat=reel.count>1?"   /   "+reel.count+" KILLS IN "+reel.span.toFixed(1)+"s":"";
-  label(c,"PLAY OF THE GAME",w/2,bar*.32,Math.min(29,bar*.42),gold,w*.9);
-  label(c,players[0][0]+stat,w/2,bar*.76,Math.min(20,bar*.31),mint,w*.92);
-  label(c,weaponName(weapon)+"   /   "+players[1][0],w/2,h-bar/2,Math.min(21,bar*.39),t>=1.53?gold:mint,w*.9);
-  c.restore();
+  if(age>2.42&&!r.transition){r.transition=true;sfx.whoosh()}
+  if(age>=2.4){
+    advance(r,clock(reel,age-reel.intro,calm));
+    deck(c,w,h,r,dt,age);
+    const bar=Math.min(55,h*.09);
+    c.fillStyle="#020c1de8";c.fillRect(0,0,w,bar);c.fillRect(0,h-bar,w,bar);
+    label(c,"PLAY OF THE GAME",w*.23,bar*.52,bar*.45,gold,w*.4);
+    label(c,g.player.name,w*.7,bar*.52,bar*.48,mint,w*.5);
+    c.fillStyle=gold;c.fillRect(0,h-bar,w*r.time/(reel.length||1),2);
+    for(const [t] of r.kills)circle(c,w*t/(reel.length||1),h-bar,4,t<=r.time?gold:mint);
+    const recent=r.notice&&g.time-r.notice.at<2;
+    label(c,recent?r.notice.text:"ROGUE SEAS",w*.36,h-bar*.48,bar*.4,recent?gold:mint,w*.65);
+    label(c,r.shown+" / "+reel.count+" KILLS",w*.84,h-bar*.48,bar*.39,gold,w*.29);
+    if(remaining<.38){c.fillStyle="rgba(3,14,30,"+clamp(1-remaining/.38)+")";c.fillRect(0,0,w,h)}
+  }
+  if(age<reel.intro)intro(c,w,h,r,age,calm);
 }

@@ -1,6 +1,6 @@
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {finishDeck,harbour,motion,rigging,signals} from "./tide.js";
-import {playOfGame,replayClock,treasureArt,weaponName} from "./highlights.js";
+import {playOfGame,startReplay,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
@@ -485,13 +485,6 @@ export class Game {
       }
     }
     if(this.frozen){
-      if(this.phaseName==="highlight"&&this.clip){
-        const {index,t}=replayClock(this.clip,this.remaining);
-        if(t>=1.53&&this.impactBeat!==index){
-          this.impactBeat=index;
-          sfx.pulse(120+20*index,.32,.24);
-        }
-      }
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
           p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -2996,7 +2989,8 @@ export class Game {
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
     this.selectedMonster=msg.selected;
-    this.clip=msg.highlight;
+    if(msg.phase!=="highlight")this.clip=null;
+    else if(msg.highlight)this.clip=startReplay(this,msg.highlight);
     if(msg.treasure&&!this.treasure)sfx.chime([494,740,988]);
     this.treasure=msg.treasure;
     this.frozen=["ready","highlight","freeze","reveal","versus","triumph","outro"].includes(msg.phase);
@@ -3010,7 +3004,6 @@ export class Game {
       this.spoken=0;
       if(msg.phase==="highlight"){
         this.input.clear();
-        this.impactBeat=-1;
         sfx.chime([392,494,587,784]);
         sfx.pulse(185,.48,.21);
       }
@@ -3170,7 +3163,7 @@ export class Game {
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     if(this.phase==="play"&&this.phaseName==="highlight"&&this.clip&&this.room&&this.place==="arena"){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
-      playOfGame(ctx,this.cssW,this.cssH,this.room,this.clip,this.remaining,this.calm);
+      playOfGame(ctx,this.cssW,this.cssH,this.clip,this.remaining,this.calm);
       return;
     }
     if (this.victory) {
