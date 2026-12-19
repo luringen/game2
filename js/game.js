@@ -1,3 +1,5 @@
+import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
+import {follow,run,sampleRemote,interpolate} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
@@ -42,6 +44,11 @@ const respawnDelay = mode => mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
+function dashDistance(f,dt){
+  // Integrate a front-loaded speed curve. Its area is exactly the original dash.
+  const remaining=Math.max(0,f.dodgeT),span=Math.min(dt,remaining);
+  return dashSpeed(f)*span*(1+.18*((2*remaining-span)/DODGE_TIME-1));
+}
 const DODGE_CD = 2;
 const KNIFE_REACH = 88;
 const THROW_SPEED=710, BOMB_FUSE=1.5;
@@ -250,6 +257,7 @@ export class Game {
       const warm=()=>{
         if(this.place!=="hub"||this.arenaKey)return;
         const deck=buildRoomCanvas("dm","riviera");
+        finishDeck(deck,"dm");
         this.arenaKey="dm:riviera";
         this.arenaArt=deck;
         if(window.createImageBitmap)createImageBitmap(deck).then(bitmap=>{
@@ -303,6 +311,7 @@ export class Game {
     this.linkLost = false;
     this.spawnWait = 0;
     this.stateAcc = 0;
+    this.sentStates=[];this.sequence=0;
     this.resetPacks();
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
@@ -313,7 +322,8 @@ export class Game {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.detail??=2;
+    this.dpr = Math.min(window.devicePixelRatio || 1, [1,1.3,1.65,2][this.detail]);
     this.cssW = window.innerWidth;
     this.cssH = window.innerHeight;
     this.canvas.width = Math.floor(this.cssW * this.dpr);
@@ -321,7 +331,7 @@ export class Game {
   }
 
   view() {
-    // Keep the original desktop/mobile zoom even on very wide displays.
+    // Keep landscape framing. Reserve enough lateral visibility in portrait.
     const spanW = this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.bounds.h;
     const originX = this.place === "hub" || wideDeck(this.mode) ? 0 : INNER_X;
@@ -330,9 +340,17 @@ export class Game {
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
     }
     // Aim and rendering share the same centre, even during a dash or respawn.
-    const scale = Math.max(this.cssH / CAMERA_HEIGHT, this.cssW / spanW) * (this.input.touch ? 1 : 0.85);
+    const heightScale=this.cssH/CAMERA_HEIGHT;
+    const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
+      : Math.max(heightScale,this.cssW/spanW)*.85;
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
       (this.chase&&this.watching)||this.player;
+    const cam=this.camera;
+    if(cam){
+      const shake=this.calm?0:Math.min(3,this.shake||0);
+      return {scale,camX:cam.x+(cam.leadX-Math.sin(this.time*93)*shake)/scale,
+        camY:cam.y+(cam.leadY-Math.cos(this.time*111)*shake)/scale};
+    }
     return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
   }
 
@@ -472,6 +490,7 @@ export class Game {
     this.remaining=Math.max(0,((this.phaseEnd||0)-performance.now())/1000);
 
     if(this.chase)huntUpdate(this);
+    follow(this,dt);
     if(this.phaseName==="play" && this.place==="arena"){
       sfx.finalSeconds(this.remaining);
     }
@@ -531,6 +550,7 @@ export class Game {
     for (const f of this.fighters) {
       f.frameX=f.x;f.frameY=f.y;
       this.updateFighter(f, dt);
+      animateCrew(f,dt);
     }
 
     const living = this.fighters.filter((f) => f.respawn <= 0);
@@ -620,6 +640,7 @@ export class Game {
     f.recoil = Math.max(0, f.recoil - dt * 32);
     f.invuln = Math.max(0, f.invuln - dt);
     if(f.tow){
+      f.segment=null;
       if(pullPosition(f,f.tow,this.time))return;
       f.tow=null;
       f.tx=f.x;f.ty=f.y;
@@ -686,7 +707,7 @@ export class Game {
 
   updatePlayer(f, dt) {
     // Clamp the final step to the fraction of dash time still available.
-    const dashStep = dashSpeed(f) * Math.min(dt,f.dodgeT);
+    const dashStep = dashDistance(f,dt);
     if (this.chatOpen || this.consoleOpen || this.menuOpen) {
       f.spaceLock = true;
       f.knifeLock = true;
@@ -723,16 +744,14 @@ export class Game {
     if(f.root>0) return;
     const speed = PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
-      const len=Math.hypot(mx,my);
-      if(len)this.moveEntity(f,mx/len*speed*dt,my/len*speed*dt);
+      run(this,f,mx,my,speed,dt);
       return;
     }
     if(this.chase && f.monster) {
-      const len=Math.hypot(mx,my);
       if(pressed("Space")&&!f.spaceLock&&!f.boostCd)this.net?.send({t:"boost"});
       f.spaceLock=keys.has("Space");
       const step=PLAYER_SPEED*this.monsterSpeed*(f.tired>0?.48:f.boost>0?1.65:1)*dt;
-      if(len)this.moveEntity(f,mx/len*step,my/len*step);
+      run(this,f,mx,my,step/(dt||1),dt);
       if(pressed("KeyE")&&!f.scanLock)this.net?.send({t:"vision"});
       f.scanLock=keys.has("KeyE");
       if(touch?.taps.has("Devour"))this.net?.send({t:"bite"});
@@ -793,11 +812,10 @@ export class Game {
 
     if (f.grapple) this.pullGrapple(f, dt);
     else if (f.dodgeT > 0) {
-      const step=dashStep||dashSpeed(f)*Math.min(dt,f.dodgeT);
+      const step=dashStep||dashDistance(f,dt);
       this.moveEntity(f,f.dodgeVx*step,f.dodgeVy*step);
     } else {
-      const len = Math.hypot(mx, my);
-      if (len > 0) this.moveEntity(f, (mx / len) * speed * dt, (my / len) * speed * dt);
+      run(this,f,mx,my,speed,dt);
     }
 
     if (!touch) {
@@ -1089,9 +1107,11 @@ export class Game {
     const next = [];
     for (const b of this.bullets) {
       // Sweep the muzzle span on the first frame too, preserving full range.
-      const travel=Math.min(dt,b.life)+(b.muzzleTravel||0);
+      const extra=b.catchup?Math.min(dt*.5,b.catchup):0;
+      if(extra)b.catchup-=extra;
+      const travel=Math.min(dt+extra,b.life)+(b.muzzleTravel||0);
       b.muzzleTravel=0;
-      b.life -= dt;
+      b.life -= dt+extra;
       if (b.life <= 0 && b.weapon==="board") {
         const owner = this.fighters.find((f) => f.id === b.owner);
         if (owner) owner.board = false;
@@ -1202,6 +1222,7 @@ export class Game {
         b.bounces = 0;
         return false;
       }
+      (this.marks??=[]).push({x:b.x,y:b.y,at:this.time,type:"hole"});
       this.spark(b.x, b.y, b.weapon === "fire" ? "#ffb03a" : "#cbb48a", 5);
       return true;
     }
@@ -1596,7 +1617,6 @@ export class Game {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
     for (let i = 0; i < steps; i++) {
       ent.x += dx / steps;
-      this.solve(ent);
       ent.y += dy / steps;
       this.solve(ent);
     }
@@ -1607,7 +1627,10 @@ export class Game {
     for (let i = 0; i < 2; i++) {
       ent.x = clamp(ent.x, b.minX + ent.r, b.maxX - ent.r);
       ent.y = clamp(ent.y, b.minY + ent.r, b.maxY - ent.r);
-      for (const box of this.blocks) pushOut(ent, box);
+      for (const box of this.blocks) {
+        if(ent.x+ent.r<=box.x||ent.x-ent.r>=box.x+box.w||ent.y+ent.r<=box.y||ent.y-ent.r>=box.y+box.h)continue;
+        pushOut(ent,box);
+      }
       if (this.place !== "hub") {
         if(!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
@@ -1626,7 +1649,7 @@ export class Game {
     if (this.place === place && this.mode === nextMode && this.mapId === mapId && this.room) return;
     this.mapId = mapId;
     this.place = place;
-    this.ripples=[];this.warning=null;
+    this.sentStates.length=0;this.marks=[];this.camera=null;this.ripples=[];this.warning=null;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
@@ -1752,7 +1775,9 @@ export class Game {
     const prevY = f.y;
     const tx = f.tx ?? f.x;
     const ty = f.ty ?? f.y;
-    if (Math.hypot(tx - f.x, ty - f.y) > 180) {
+    if (interpolate(f,dt)) {
+      f.angle=lerpAngle(f.angle,f.ta??f.angle,1-Math.exp(-34*dt));
+    } else if (Math.hypot(tx - f.x, ty - f.y) > 310) {
       f.x = tx;
       f.y = ty;
     } else {
@@ -1772,8 +1797,10 @@ export class Game {
     if (this.stateAcc < 0.05) return;
     this.stateAcc %= .05;
     const p = this.player;
+    const seq=++this.sequence;
+    this.sentStates[seq%32]={seq,at:performance.now(),x:Math.round(p.x),y:Math.round(p.y),scene:this.room};
     this.net.send({
-      t: "state", life:p.life,
+      t: "state",seq, life:p.life,
       x: Math.round(p.x),
       y: Math.round(p.y),
       a: Math.round(p.angle * 1000) / 1000,
@@ -1876,7 +1903,14 @@ export class Game {
     else if (msg.t === "shot") {
       const first=this.bullets.length;
       this.onShot(msg);
-      if(msg.pierce)for(let i=first;i<this.bullets.length;i++)this.bullets[i].pierce=true;
+      for(let i=first;i<this.bullets.length;i++){
+        const b=this.bullets[i];
+        if(msg.pierce)b.pierce=true;
+        // Only remote visuals catch up. Collision and damage for local shots
+        // still use their original swept path and server lifetime.
+        if(b.cosmetic&&!this.chase&&!this.slow&&b.weapon!=="board")
+          b.catchup=Math.min(.055,Math.max(0,((this.roundTrip||0)-25)/2000));
+      }
     }
     else if (msg.t === "hurt") this.onHurt(msg);
     else if (msg.t === "healed") this.onHealed(msg);
@@ -1949,6 +1983,20 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
+      if(f.isPlayer&&p.ack&&p.ack!==this.lastAck){
+        const sent=this.sentStates[p.ack%32];
+        this.lastAck=p.ack;
+        if(sent?.seq===p.ack&&sent.scene===this.room&&!transition){
+          const elapsed=performance.now()-sent.at;
+          if(elapsed<500)this.roundTrip=(this.roundTrip??elapsed)*.8+elapsed*.2;
+          const dx=p.x-sent.x,dy=p.y-sent.y,dist=Math.hypot(dx,dy);
+          // Correct only small server clamps, keeping movement since this send.
+          // Spawn, grapple and forced movement use dedicated authoritative paths.
+          if(dist>1&&dist<12&&elapsed<200&&!p.root&&!f.root&&!f.tow&&!f.respawn&&!f.grapple&&p.hp>0){
+            this.moveEntity(f,dx,dy);
+          }
+        }
+      }
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
       if (typeof p.frags === "number") f.frags = p.frags;
@@ -2023,7 +2071,7 @@ export class Game {
           for(const k of ["energy","cap","lives","slam","slam_at","scan_at","vision","haste","ward","charge","fury","recharges","tired"])f[k]=p[k];
         }
         if(!f.isPlayer){
-          f.tx=p.x; f.ty=p.y; f.ta=p.a;
+          sampleRemote(f,p,this.time,transition||f.life!==p.life||next!=="chase");
           if(p.dodge)f.dodgeT=.12;
         }
         if(f.life!==p.life || p.eaten){
@@ -2067,9 +2115,7 @@ export class Game {
           f.announced = false;
         }
       } else {
-        f.tx = p.x;
-        f.ty = p.y;
-        f.ta = p.a || 0;
+        sampleRemote(f,p,this.time,transition||!p.hp);
         f.invuln=p.safe||0;
         f.dodgeT=p.dodge ? .12 : 0;
         if(p.knife&&!f.wasKnife){
@@ -2303,6 +2349,10 @@ export class Game {
         this.finisher=msg.hp<=0;
       }
     }
+    if(msg.source==="grenade"||msg.source==="blast"){
+      const attacker=this.fighters.find(f=>f.id===msg.attacker);
+      if(attacker)victim.hitDirection=Math.atan2(victim.y-attacker.y,victim.x-attacker.x);
+    }else victim.hitDirection=null;
     const before = victim.hp;
     const soaked = msg.soaked || 0;
     const dealt = Math.max(0, Math.round(before - msg.hp));
@@ -2362,6 +2412,7 @@ export class Game {
     victim.down = true;
     victim.hp = 0;
     if(first){
+      (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall"});
       victim.dashIntent=victim.stabIntent=victim.hookIntent=victim.dodgeT=0;
       victim.grapple=null;
       this.clearKit(victim);
@@ -2447,6 +2498,7 @@ export class Game {
 
   onSpawned(msg) {
     if (!this.player) return;
+    this.camera=null;
     this.player.x = msg.x;
     this.player.y = msg.y;
     if(wideDeck(this.mode)){
@@ -2892,7 +2944,7 @@ export class Game {
       f.grapple = null;
       return;
     }
-    const step = Math.min(dist - 22, GRAPPLE_SPEED * dt);
+    const step = Math.min(dist - 22, GRAPPLE_SPEED * dt * Math.min(1,.58+dist/170));
     const x=f.x,y=f.y;
     this.moveEntity(f, (dx / dist) * step, (dy / dist) * step);
     if(step>0 && Math.hypot(f.x-x,f.y-y)<step*.1)f.grapple=null;
@@ -3167,6 +3219,7 @@ export class Game {
   onReset(msg) {
     this.beginRound();
     if (!this.player) return;
+    this.camera=null;
     this.player.x = msg.x;
     this.player.y = msg.y;
     this.player.hp = 100;
@@ -3283,11 +3336,12 @@ export class Game {
     const view = this.view();
     ctx.save();
     ctx.translate(this.cssW / 2, this.cssH / 2);
-    if(!this.calm && this.shake)ctx.translate(Math.sin(this.time*93)*this.shake,Math.cos(this.time*111)*this.shake);
+
     ctx.scale(view.scale, view.scale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
     const inset = dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
+    this.bank=inset;
     const width = this.room.width - inset*2;
     const height = this.room.height;
     const halfW = this.cssW / (2*view.scale);
@@ -3295,7 +3349,7 @@ export class Game {
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
     if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
-      drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time);
+      drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
       if(inset){
         ctx.save();
@@ -3324,6 +3378,8 @@ export class Game {
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
     }
 
+    lightDeck(ctx,this,left,top,halfW*2,halfH*2);
+    floorFX(ctx,this);
     drawBeachLife(ctx, {
       time: this.time,
       place: this.place,
@@ -3468,6 +3524,7 @@ export class Game {
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
       finalScore(ctx,this);return;
     }
+    finishFrame(ctx,this);
     warning(ctx,this);
 
     if (this.phase !== "play" || !this.player) {

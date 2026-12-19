@@ -16,6 +16,7 @@ function halo(c,x,y,r,color){
   const g=c.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color);g.addColorStop(1,"transparent");disk(c,x,y,r,g);
 }
+import {relief} from "./materials.js";
 function boards(c,x,y,w,h,vertical=false,light=false){
   c.save();c.translate(x,y);
   if(vertical){c.translate(w,0);c.rotate(Math.PI/2);[w,h]=[h,w]}
@@ -34,6 +35,7 @@ function boards(c,x,y,w,h,vertical=false,light=false){
       for(const u of [6,228])for(const v of [6,24])disk(c,i+u,j+v,1.7,"#291929");
     }
   }
+  relief(c,w,h,32);
   c.restore();
 }
 function bridge(c,x,y,w,h,vertical){

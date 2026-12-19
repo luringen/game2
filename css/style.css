@@ -586,3 +586,27 @@ body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
 #records nav button{font-size:15px;padding:8px 14px}
 #ready{max-width:96vw;white-space:normal;font-size:clamp(14px,2.3vw,22px)}
 @media(max-height:500px){#modes [data-mode]{padding:8px}#modes b{float:left;margin-right:8px;font-size:18px}#modes small{clear:left;font-size:12px}#modes div{margin:6px 0}}
+
+/* Brass fittings and enamel panels share the palette of the deck HUD. */
+#join .quality{display:flex;align-items:center;justify-content:space-between;margin:9px 0 0;color:#a6eae9;font-size:14px;grid-column:2}
+#quality{font:inherit;border:1px solid #357079;color:#9bffec;background:#061925;border-radius:9px;padding:5px 12px}
+#lobby .card,#lobby #picker,dialog:is(#skills,#records,#modes,#harbor){
+ background:radial-gradient(ellipse at 0 0,#16495b66,transparent 58%),linear-gradient(152deg,#112f43fa,#051322fa 80%);
+ border:1px solid #609ca1;border-top-color:#f0c67b;
+ box-shadow:inset 0 0 0 4px #071a2a,inset 0 0 0 5px #c59d544d,0 20px 55px #01081799;
+}
+#lobby h2,dialog h2{color:#ffdc94;letter-spacing:.025em;text-shadow:0 2px 2px #020f20}
+#picker #roster button{background:radial-gradient(ellipse at 50% 30%,#21455a,#09192a 76%);border-radius:16px}
+#picker #roster button[aria-pressed=true]{background:radial-gradient(ellipse at 50% 24%,#297d81,#0c3041);border-color:#f6cb79;box-shadow:inset 0 -3px #f3b551,0 0 16px #36ceb535}
+:is(#lobby,dialog) button:focus-visible,#quality:focus-visible{outline:3px solid #f7d080;outline-offset:2px}
+#records tr:nth-child(even){background:#6ee6ff08}
+#records th{color:#ffdd99}
+#touch .stick{border-color:#a9f9e8a6;background:radial-gradient(circle,#11364888,#04132280);box-shadow:inset 0 0 0 4px #05142366,inset 0 0 0 5px #87ffec55}
+#touch .stick span{box-shadow:inset 0 2px 5px #fff4,0 3px 8px #0006}
+@media (prefers-reduced-motion:no-preference){
+  #picker:not([hidden]),dialog[open],#join:not([hidden]){animation:deck-entry .22s ease-out}
+  :is(#picker,#modes,#skills,#harbor,#records) button{transition:border-color .15s,box-shadow .15s,filter .15s}
+  @keyframes deck-entry{from{opacity:.15;translate:0 7px}to{opacity:1;translate:0}}
+}
+@media (max-height:550px) and (min-width:560px){#join .quality{margin:0}#join #quality{padding:2px 8px}}
+@media (max-height:740px){#join h1{font-size:clamp(36px,7vh,54px);margin-bottom:10px}#join.card{padding:15px 20px}}

@@ -166,6 +166,7 @@ export function boards(c,w,h) {
       for (const dx of [6,244]) oval(c,x+dx,y+13,1.8,2,"#58343a");
     }
   }
+  relief(c,w,h,28);
   c.fillStyle = wash(c,0,h,"#21163499","#49224233","#241534aa");
   c.fillRect(0,0,w,h);
   for (let i = 0; i < 5; i++) {
@@ -192,11 +193,13 @@ export function motes(c,w,h,t) {
 }
 
 // World-anchored ripples remain visible beyond the playable shore.
-export function drawOffshore(ctx, x, y, w, h, time) {
+import {ocean,relief} from "./materials.js";
+export function drawOffshore(ctx, x, y, w, h, time,g) {
   // Depth bands and broken reflections stay anchored to sea coordinates.
   ctx.save();
   ctx.fillStyle = wash(ctx,-300,1760,"#133354","#096978","#0d485f","#102b4b");
-  ctx.fillRect(x-1,y-1,w+2,h+2);
+  const waves=ocean(ctx,x,y,w,h,time,g);
+  if(!waves)ctx.fillRect(x-1,y-1,w+2,h+2);
   // Passing schools of fish below the reflected light.
   for(let row=Math.floor(y/440)-1;row<=Math.ceil((y+h)/440);row++){
     const drift=time*36+row*173;
@@ -211,6 +214,7 @@ export function drawOffshore(ctx, x, y, w, h, time) {
     }
   }
   ctx.restore();
+  if(waves)return;
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
   for (let row = Math.floor(y/32)-1; row <= Math.ceil((y+h)/32); row++) {

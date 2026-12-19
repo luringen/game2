@@ -91,6 +91,15 @@ export function huntWorld(c,g){
 export function drawBoss(c,g,b){
   const t=g.calm?0:g.time,final=g.phaseName==="triumph",u=final?Math.min(1,1-g.remaining/2):0;
   c.save();c.translate(b.x,b.y);
+  for(let j=0;j<7;j++){
+    const a=j*.898+t*.14;
+    const r=96+12*Math.sin(t*3+j);
+    c.save();c.rotate(a);
+    c.beginPath();c.moveTo(29,0);c.bezierCurveTo(57,48,88,-35,r,4);
+    c.strokeStyle="#170d28";c.lineWidth=10;c.stroke();
+    c.lineWidth=3;c.strokeStyle=b.boost?"#ff3e37":"#ba426e";c.stroke();
+    c.fillStyle="#ffb089";c.fillRect(r-3,1,6,6);c.restore();
+  }
   if(b.root&&!b.slam&&!b.tired&&!final)c.scale(1+.045*Math.sin(t*19),1-.05*Math.sin(t*19));
   if(b.tired)c.scale(1.09,.72+.06*Math.sin(t*7));
   if(b.slam)c.scale(1,1+.28*Math.sin(Math.PI*b.slam/.65));

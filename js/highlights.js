@@ -13,7 +13,8 @@ import {sfx} from "./audio.js";
 import {drawCharacter,LOOKS,drawRoomLife} from "./draw.js";
 import {glow,wash} from "./scenery.js";
 import {drawCargo,skull} from "./pirate.js";
-import {CARGO,DM_PAD} from "./map.js";
+import {lightDeck,animateCrew} from "./lighting.js";
+import {CARGO,DM_PAD,DM_EDGE,INNER_X} from "./map.js";
 
 const gold="#ffda79",mint="#57ffdd",ink="#051428",tau=2*Math.PI;
 const weapons={pistol:"Pistol",shell:"Shell Shotgun",ak:"Pulse Laser",arc:"Arc Cannon",
@@ -62,6 +63,7 @@ export function treasureArt(c,chest,time){
 // input handler or references to live fighters.
 export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
+    detail:game.detail,bank:reel.mode==="dm"?DM_EDGE:reel.mode==="monster"?INNER_X:0,
     place:"arena",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
     room:game.room,base:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
     grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
@@ -202,12 +204,14 @@ function sample(r,t){
       if(wall&&!f.wall)sfx.pulse(810,.25,.13);
       if(level>f.level)g.levelUp(level);
     }
+    const elapsed=t-(f.lastPose??t);
     f.slots[0].kind=weapon;
     Object.assign(f,{frameX:f.x??x,frameY:f.y??y,x:mix(x,q[0],u),y:mix(y,q[1],u),
       angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
       stun:p[14],boost:p[10],tired:p[11],slam:p[12]||0,ward:p[13],hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
       dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,emote:!!(bits&4),gold:!!(bits&8),
       drain:bits&64,invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
+    animateCrew(f,elapsed);
     if(f.deadLife!==life)g.fighters.push(f);
   }
   while(r.cursor<reel.events.length&&reel.events[r.cursor][0]<=t){
@@ -264,10 +268,11 @@ function deck(c,w,h,r,dt,age){
   const k=1-Math.exp(-5.4*dt);
   r.x=mix(r.x??x,x,k);r.y=mix(r.y??y,y,k);r.zoom=mix(r.zoom??zoom,zoom,k);
   c.save();c.translate(w/2,h/2);
-  const z=r.zoom*(g.calm?1:1+.22*(1-ease((age-2.45)/1.5)));
+  const cut=upcoming?Math.max(0,1-Math.abs(upcoming[0]-r.time)/.82):0;
+  const z=r.zoom*(g.calm?1:1+.22*(1-ease((age-2.45)/1.5))+.038*ease(cut));
   c.scale(z,z);c.translate(-r.x,-r.y);
   const time=g.calm?0:g.time;
-  drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time);
+  drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
   if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   c.drawImage(g.room,0,0);
   if(g.mode==="dm"||g.chase){
@@ -285,6 +290,9 @@ function deck(c,w,h,r,dt,age){
       else banner(c,flag,time);
     }
   }
+  g.control=g.objective;
+  g.flags=g.mode==="ctf"?g.objective||[]:[];
+  lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   harbour(c,g,time);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);

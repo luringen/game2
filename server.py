@@ -691,6 +691,7 @@ def public_player(room, p, ult=False):
         "id": p["id"],
         "name": p["name"],
         "look": p["look"],
+        "ack":p.get("state_ack",0),
         "armed": p.get("armed", "pistol"),
         "rating": p.get("session",{}).get("rating"),
         "level": p["level"],
@@ -1147,6 +1148,9 @@ async def on_state(room, player, msg):
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
         player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, arena_height(room) - WALL - radius)
+    seq=msg.get("seq")
+    if type(seq) is int and 0<seq<2**31:
+        player["state_ack"]=seq
     if room["mode"]=="ctf" and room["phase"]=="play":vault_crossing(player,old,now)
     player["a"] = num(msg.get("a"), player["a"])
     rope=msg.get("rope")
@@ -1483,6 +1487,24 @@ async def on_shoot(room, player, msg):
     }, skip=player["id"])
 
 
+def projectile_distance(room, target, origin, impact, now):
+    # Compare against a recent position only when it matches the reported
+    # contact better. Never rewind across a death, shield, dash or spawn.
+    closest = position(target)
+    error = math.dist(impact, closest)
+    for stamp, actors, *_ in reversed(room.get("history", ())):
+        if now-stamp > .14:
+            break
+        row = actors.get(target["id"])
+        if not row or row[9]!=target["deaths"] or row[6]&17 or row[8]:
+            break
+        point = row[:2]
+        gap = math.dist(impact, point)
+        if gap < error and gap <= RADIUS+12:
+            error, closest = gap, point
+    return math.dist(origin, closest)
+
+
 async def on_hit(room, player, msg):
     if room.get("place") != "arena" or not player["alive"]:
         return
@@ -1514,6 +1536,9 @@ async def on_hit(room, player, msg):
     if room.get("mode") == "ctf" and target.get("team") and target["team"] == player.get("team"):
         return
     dist = math.dist(origin,position(target))
+    if weapon in PROJECTILES and "x" in msg and "y" in msg and now>=target["wall_end"]:
+        impact=(num(msg["x"],target["x"]),num(msg["y"],target["y"]))
+        dist=min(dist,projectile_distance(room,target,origin,impact,now))
     if weapon == "grenade":
         return
     if knife:
@@ -2865,15 +2890,20 @@ async def warm_routes():
 
 async def world_tick():
     asyncio.create_task(warm_routes())
-    last = time.monotonic()
+    # Anchor 20 Hz simulation to monotonic deadlines, not tick processing time.
+    # Limit catch-up to two steps after a stall to avoid a snapshot burst.
+    step = .05
+    due = time.monotonic()+step
     while True:
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(max(0, due-time.monotonic()))
         now = time.monotonic()
-        dt = min(0.1, now - last)
-        last = now
-        for room in list(rooms.values()):
-            if room["players"]:
-                update_match(room, dt, now)
+        if now-due >= 2*step:
+            due = now-step
+        while due <= now:
+            for room in list(rooms.values()):
+                if room["players"]:
+                    update_match(room, step, due)
+            due += step
 
 
 def on_pack(room, player, msg):

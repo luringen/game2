@@ -65,7 +65,26 @@ export function seaMenu(c,w,h,t){
      c.fillStyle="#aec6de16";c.fill();
    }
  }
+ // Layers of distant headlands, sail silhouettes and reflected sunset.
+ for(let i=0;i<3;i++){
+   const x=w*(.12+i*.42);
+   c.beginPath();c.moveTo(x-w*.26,horizon);
+   for(let j=0;j<=32;j++){
+     const a=j/32;
+     c.lineTo(x+w*(a-.5)*.51,horizon-h*(.09+.04*Math.cos(a*15+i)+.009*Math.sin(j*23))*Math.sin(a*Math.PI));
+   }
+   c.fillStyle=["#362d49aa","#40334dc0","#182a43ce"][i];c.fill();
+ }
+ for(let i=0;i<8;i++){
+   const x=w*((i*.049+t*.013+.45)%1),y=h*(.24+.058*Math.sin(i*31+t*.5)),k=5*Math.sin(t*4+i);
+   c.beginPath();c.moveTo(x-11,y-k);c.quadraticCurveTo(x-4,y-4,x,y+2);c.quadraticCurveTo(x+4,y-4,x+11,y-k);
+   c.strokeStyle="#171e38";c.lineWidth=1.6;c.stroke();
+ }
  c.fillStyle=wash(c,horizon,h,"#138e99","#053e57","#051629");c.fillRect(0,horizon,w,screenHeight-horizon);
+ for(let i=0;i<54;i++){
+   const y=horizon+h*.28*i/54;
+   line(c,w*.78-20-42*Math.sin(i*4+t),y,w*.78+34+33*Math.cos(i*17+t),y,"#ffe5a668",1+i%3);
+ }
  c.save();c.translate(w*(portrait?.54:w>800?.72:.69),h*.76+4*Math.sin(t));const s=Math.min(w/810,h/600);
  c.scale(s,s);c.rotate(Math.sin(t*.66)*.015);
  for(const [x,H] of [[-192,256],[-28,400],[130,315]]){
@@ -131,7 +150,28 @@ export function hull(c,t){
  }
  for(let d of [-1,1]){
    line(c,2300,672+d*545,2820,672,ink,5);
-   poly(c,"#e4b684",2320,672+d*518,2780,672,2320,672+d*60);
+   // Stitched canvas panels, a bellied leech and brass reef points.
+   c.save();c.translate(2320,672);c.scale(1,d);
+   const roll=10*Math.sin(t*1.6+d);
+   c.beginPath();c.moveTo(0,518);c.quadraticCurveTo(224+roll,364,460,0);
+   c.quadraticCurveTo(226,95+roll,0,60);c.closePath();
+   c.fillStyle=wash(c,0,510,"#9f6247","#f4cd94","#ffebb9","#be764f");
+   c.fill();c.strokeStyle="#592c29";c.lineWidth=5;c.stroke();c.clip();
+   for(let i=0;i<12;i++){
+     c.beginPath();c.moveTo(0,56+i*43);c.quadraticCurveTo(230,110+i*22+roll,460,0);
+     c.strokeStyle="#75393042";c.lineWidth=5;c.stroke();
+     c.strokeStyle="#fff6dba8";c.lineWidth=1.8;c.stroke();
+     dot(c,9,65+i*43,4,ink);dot(c,9,65+i*43,2,gold);
+   }
+   for(let i=0;i<3;i++)line(c,30+i*12,0,30+i*12,545,"#902833ad",8);
+   c.translate(142,213+roll*.32);c.scale(1,d);c.rotate(-d*.49);
+   dot(c,0,0,69,"#78233bcc");dot(c,0,0,64,"#271b30dd");skull(c,0,0,2.4);
+   c.restore();
+   for(let i=0;i<5;i++){
+     const x=2260,y=672+d*(155+80*i);
+     dot(c,x,y,32,"#170e2077");dot(c,x,y,28,"#512827");
+     for(let r=23;r>4;r-=5){c.beginPath();c.arc(x,y,r,0,tau);c.lineWidth=3;c.strokeStyle="#ce9056";c.stroke()}
+   }
  }
  // Brass-capped forecastle and twin stays.
  for(const d of [-1,1]){

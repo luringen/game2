@@ -1,0 +1,113 @@
+// A tileable tangent-space height field. Bake the directional light once per
+// plank atlas, so the same relief works on both static decks and mobile.
+let oak;
+function buildOak(){
+  const w=512,h=224,tile=document.createElement("canvas");
+  tile.width=w;tile.height=h;
+  const c=tile.getContext("2d"),im=c.createImageData(w,h);
+  const height=new Float32Array(w*h),normal=new Int8Array(w*h*3);
+  let seed=8127;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x*Math.PI/256,v=y+2*Math.sin(u*2+y*.04)+.8*Math.sin(5*u+y*.25);
+    const knot=Math.hypot((x%256-100-38*Math.sin(Math.floor(y/56)*3))*.37,y%56-28);
+    const grain=v+Math.sin(knot*.78)*Math.exp(-knot*.08)*3;
+    height[y*w+x]=Math.sin(grain*1.6)+.6*Math.sin(grain*.47)+.4*rand()-3*Math.exp(-knot*.4);
+  }
+  for(let i=0;i<height.length;i++){
+    const dx=height[i]-height[i%w?i-1:i+w-1],dy=height[i]-height[i<w?i+w*(h-1):i-w];
+    const k=125/Math.hypot(dx,dy,2);
+    normal.set([-dx*k,-dy*k,2*k],3*i);
+    const light=normal[i*3]*.35+normal[i*3+1]*.78+normal[i*3+2]*.45;
+    const bright=light>50;
+    im.data.set(bright?[255,208,129,(light-50)*.71]:[34,8,24,(50-light)*.48],4*i);
+  }
+  c.putImageData(im,0,0);
+  return tile;
+}
+export function relief(c,w,h,pitch){
+  oak??=buildOak();
+  c.save();
+  c.fillStyle=c.createPattern(oak,"repeat");c.fillRect(0,0,w,h);
+  for(let i=0;i<h/pitch;i++){
+    const y=i*pitch,x=(i*317+43)%w;
+    c.fillStyle="#130c2550";c.fillRect(0,y,w,2);
+    c.fillStyle="#ffdda53b";c.fillRect(0,y+2,w,1);
+    c.strokeStyle="#29132377";c.lineWidth=1;
+    c.beginPath();c.moveTo(x,y+3);c.lineTo(x+29,y+6);c.lineTo(x+40,y+5);c.lineTo(x+68,y+9);c.stroke();
+    for(let j=12;j<w;j+=248){
+      c.fillStyle="#efb47780";c.fillRect(j,y+8,3,2);
+      c.fillStyle="#251422";c.fillRect(j,y+6,3,3);
+    }
+  }
+  c.restore();
+}
+
+// WebGL2 only shades water. No full-size readback of the game or HUD.
+let sea;
+function createSea(){
+  const canvas=document.createElement("canvas");
+  const gl=canvas.getContext("webgl2",{alpha:false,antialias:false,depth:false,powerPreference:"low-power"});
+  if(!gl)return false;
+  const program=gl.createProgram();
+  function stage(type,src){
+    const sh=gl.createShader(type);gl.shaderSource(sh,"#version 300 es\n"+src);gl.compileShader(sh);
+    gl.attachShader(program,sh);gl.deleteShader(sh);
+  }
+  stage(gl.VERTEX_SHADER,`out vec2 uv;
+  void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}`);
+  stage(gl.FRAGMENT_SHADER,`precision highp float;
+  in vec2 uv;out vec4 color;
+  uniform vec4 view,deck;uniform float clock,night;
+  void main(){
+    vec2 p=view.xy+view.zw*uv;
+    vec2 q=max(deck.xy-p,p-deck.zw);
+    if(max(q.x,q.y)<-8.){color=vec4(0.,.31,.43,1.);return;}
+    float d=length(max(q,0.));
+    float t=clock;
+    float swell=sin(p.x*.027+p.y*.014+t)+sin(p.y*.084-t*1.35+sin(p.x*.011));
+    float chop=sin(p.y*.22+swell*2.+t*1.8)+sin(dot(p,vec2(.068,.31))-t*1.65);
+    float crest=sin(p.y*.46+chop+swell+t);
+    float foam=1.-smoothstep(2.,11.,abs(d-12.-swell*6.-chop*3.));
+    vec3 cyan=vec3(.02,.68,.71),blue=vec3(.018,.19,.36);
+    vec3 sea=mix(cyan,blue,smoothstep(0.,320.,d+35.*swell));
+    sea+=vec3(.02,.067,.064)*(swell+.38*chop);
+    sea*=1.-.53*exp(-d*.042);
+    float sun=pow(max(0.,.42*crest+.29*chop),10.);
+    sea=mix(sea,sea*vec3(.43,.39,.61),night);
+    sea+=foam*(.46+.18*chop)*vec3(.68,1.,1.)+sun*vec3(1.,.94,.72)*(.9-.55*night);
+    color=vec4(sea,1.);
+  }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(program));return false}
+  gl.useProgram(program);
+  const loc=n=>gl.getUniformLocation(program,n);
+  const v=loc("view"),d=loc("deck"),t=loc("clock"),n=loc("night");
+  canvas.addEventListener("webglcontextrestored",()=>{sea=undefined});
+  // Keep a world-space guard band so camera motion stays at display rate
+  // even when the wave simulation refreshes at a lower rate.
+  const buffer=document.createElement("canvas"),paint=buffer.getContext("2d");
+  let cache;
+  return (ctx,x,y,w,h,time,g)=>{
+    if(gl.isContextLost())return false;
+    const width=[384,576,832,1152][g.detail],height=Math.max(1,Math.min(1440,Math.round(width*h/w)));
+    const duration=1/[20,30,45,60][g.detail];
+    const night=g.chase?1:g.weather?Math.max(0,Math.min(1,(g.weather[0]-4)/3,(40-g.weather[0])/3))*.58:0;
+    if(cache&&cache.mode===g.mode&&cache.place===g.place&&cache.width===width&&cache.height===height&&time>=cache.time&&time-cache.time<duration&&
+       x>=cache.x&&x+w<=cache.x+cache.w&&y>=cache.y&&y+h<=cache.y+cache.h){
+      ctx.drawImage(buffer,cache.x,cache.y,cache.w,cache.h);return true;
+    }
+    x-=42;y-=42;w+=84;h+=84;
+    cache={mode:g.mode,place:g.place,width,height,x,y,w,h,time};
+    if(canvas.width!==width||canvas.height!==height){canvas.width=buffer.width=width;canvas.height=buffer.height=height;gl.viewport(0,0,width,height)}
+    gl.uniform4f(v,x,y,w,h);gl.uniform4f(d,g.bank,0,g.room.width-g.bank,g.room.height);
+    gl.uniform1f(t,time%4096);gl.uniform1f(n,night);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    paint.drawImage(canvas,0,0);ctx.drawImage(buffer,x,y,w,h);return true;
+  };
+}
+export function ocean(c,x,y,w,h,t,g){
+  if(!g||!g.detail)return false;
+  sea??=createSea();
+  return sea&&sea(c,x,y,w,h,t,g);
+}

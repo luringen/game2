@@ -2047,9 +2047,13 @@ export function drawCharacter(ctx, f, time) {
   drawAuras(ctx, f, time);
   const look = f.look;
   const flash = f.hitFlash || 0;
-  const dance = f.emote ? Math.sin(time*8) : 0;
-  const bob = f.emote ? -Math.abs(dance)*3 : f.moving ? Math.cos(time * 20) * 1.35 : Math.sin(time * 2.4) * 0.65;
-  const step = f.moving ? Math.sin(time * 10) : 0;
+  const dance = f.emote ? Math.sin(time*(7.2+(look.key?.length||0)*.17)) : 0;
+  const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
+  const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
+  const breath=Math.sin(time*(2.25+personality*.085)+personality);
+  const bob=(1-gait)*breath*.95+gait*Math.cos(phase*2)*1.6-Math.abs(dance)*3;
+  const step=Math.sin(phase)*gait;
+  const lean=(f.strafe||0)*.24;
 
   ctx.save();
   if (f.invuln > 0) ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 26));
@@ -2069,25 +2073,40 @@ export function drawCharacter(ctx, f, time) {
 
   ctx.save();
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
-  ctx.translate(f.x, f.y + bob);
+  const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
+  ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
   ctx.rotate(f.angle + dance*.17);
   ctx.scale(1.22 * ((f.dodgeT || 0) > 0 ? 1.16 : 1), 1.22 * ((f.dodgeT || 0) > 0 ? 0.86 : 1));
 
+  // Split silk sash follows the legs while weapons stay locked to aim.
+  ctx.save();ctx.translate(-9,0);
+  for(const d of [-1,1]){
+    const flap=3*Math.sin(time*5+d)+step*3-lean*24;
+    ctx.beginPath();ctx.moveTo(0,d*5);
+    ctx.quadraticCurveTo(-11,flap+d*6,-17-6*gait,flap+d*5);
+    ctx.lineTo(-14,flap+d*2);ctx.lineTo(-18,flap);ctx.lineTo(0,0);
+    ctx.fillStyle=d<0?look.body:"#ffc164";ctx.fill();ctx.strokeStyle="#191129";ctx.lineWidth=1.5;ctx.stroke();
+  }
+  ctx.restore();
   // Striped rescue float strapped across the back.
   ctx.save();
   ctx.translate(-15, step*1.3);
-  ctx.rotate(step*.12);
+  ctx.rotate(step*.12-lean+breath*.035);
   blob(ctx,0,0,6,12,0,tint(look.pack,flash),2);
   for (const side of [-1,1]) {
     blob(ctx,0,side*6,5.4,2.4,side*.22,"#fff5ce",1);
   }
   ctx.restore();
 
-  const footA = step * 6;
-  blob(ctx, -6 + footA, -12, 7, 4.6, 0.2, tint(look.boot, flash), 2);
-  blob(ctx, -6 - footA, 12, 7, 4.6, -0.2, tint(look.boot, flash), 2);
-  limb(ctx, -2, -7, -6 + footA, -12, tint(look.cloth, flash), 5);
-  limb(ctx, -2, 7, -6 - footA, 12, tint(look.cloth, flash), 5);
+  for(const d of [-1,1]){
+    const x=-7-d*(step*8*(f.forward??1)+dance*4)-(f.grapple?5:0);
+    const y=d*12-d*step*6*(f.strafe||0);
+    limb(ctx,-2,7*d,x,y,tint(look.cloth,flash),5);
+    blob(ctx,x,y,7,4.6,lean-.2*d,tint(look.boot,flash),2);
+    limb(ctx,x-2,y-2,x+2,y-2,"#f8be68",1.3);
+  }
+  ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*5);
+  ctx.scale(1+breath*.017,1-breath*.014);
 
   if (!f.emote) {
     limb(ctx, 0, -8, 12, -18, tint(look.cloth, flash), 5);
@@ -2169,7 +2188,16 @@ export function drawCharacter(ctx, f, time) {
           ctx.fillStyle="#f2dfff";ctx.fillRect(bolt,-2,6,4);
           ctx.fillStyle=beam;ctx.fillRect(bolt+2,2,3,5);
         }
-        glow(ctx,length,0,10,beam+"a0");ctx.restore();
+        glow(ctx,length,0,10,beam+"a0");
+        if(kick>2){
+          ctx.translate(length,0);ctx.scale(kick/5,kick/5);
+          glow(ctx,6,0,24,beam+"99");
+          ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(13,-9);
+          ctx.lineTo(8,-3);ctx.lineTo(heavy?39:23,0);ctx.lineTo(9,3);
+          ctx.lineTo(13,8);ctx.lineTo(0,4);ctx.fill();
+          ctx.fillStyle="#ffffff";ctx.fillRect(0,-1.5,17,3);
+        }
+        ctx.restore();
       } else if (beachColors[kind]) {
         beachGun(ctx,kind,27-kick,10);
         if (kick>3) drawMuzzle(ctx,46-kick,10);
@@ -2435,7 +2463,8 @@ export function drawHud(ctx, hud, cssW, cssH) {
     ctx.lineWidth = 3;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.fillStyle = "#ccfff7";
+    ctx.fillStyle=item.color||"#55ffdf";ctx.fillRect(bx+4,by+9,3,rowH-18);
+    ctx.fillStyle = "#e5fff9";
     ctx.fillText(item.text, bx+boxW-pad, by + rowH / 2, textW);
   });
   ctx.globalAlpha = 1;

@@ -1,3 +1,4 @@
+import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
@@ -46,6 +47,7 @@ document.getElementById("continue-game").addEventListener("click", () => {
   canvas.focus();
 });
 installTouch(input, game, openChat);
+const adapt=quality(game,document.getElementById("quality"));
 installConsole(game, input, closeChat);
 game.closeChat = closeChat;
 
@@ -551,6 +553,7 @@ if (!input.touch) nameInput.focus();
 
 let last = performance.now();
 function frame(now) {
+  adapt((now-last)/1000);
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
   const reveal=!!game.victory&&game.time-game.victory.started>=1.6;

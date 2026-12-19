@@ -83,6 +83,11 @@ export function rigging(c,f,t){
   c.strokeStyle="#b88046";c.lineWidth=3.5;c.stroke();
   c.setLineDash([3,5]);c.lineDashOffset=-t*54;
   c.strokeStyle="#ffe6aa";c.lineWidth=2;c.stroke();c.setLineDash([]);
+  for(let i=15;i<len-14;i+=13){
+    c.beginPath();c.ellipse(i,0,6,i%2?3:1.6,0,0,tau);
+    c.strokeStyle="#172136";c.lineWidth=3;c.stroke();
+    c.strokeStyle=i%2?"#fff0c8":"#8caac8";c.lineWidth=1.4;c.stroke();
+  }
   glow(c,0,0,30,"#51ffdf88");
   ring(c,0,0,9,"#102133",6,-.7,4.9);
   ring(c,0,0,9,"#eaffff",3,-.7,4.9);
