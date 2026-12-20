@@ -1700,6 +1700,11 @@ function drawSlash(ctx, x, y, swing) {
   ctx.restore();
 }
 
+function bladeSwing(ctx,swing,phantom){
+  drawSlash(ctx,34,6,swing);
+  cutlass(ctx,swing,phantom);
+}
+
 function drawAuras(ctx, f, time) {
   const coins = f.coins || 0;
   if (coins > 0) {
@@ -1751,7 +1756,8 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const walkX=f.walkX??(f.moving?xAim:0),walkY=f.walkY??(f.moving?yAim:0);
   const lunge=f.lunge??(f.dodgeT>0?1:0);
   const kick=f.kick??Math.min(1,(f.recoil||0)/7);
-  const slash=f.knifeT>0?Math.sin(Math.PI*f.knifeT/.34):0;
+  const slashTime=f.saber?time-f.swingAt:f.knifeT;
+  const slash=slashTime>0&&slashTime<.34?Math.sin(Math.PI*slashTime/.34):0;
   const stride=step*(1-lunge*.65);
   const reach=slash*3-kick*2.7+cast*2.2;
   ctx.save();
@@ -1814,16 +1820,22 @@ const styles={
 function heroGrip(c,f,look,t){
   const [col,dir,weight]=styles[look.key],age=f.castAge??1;
   const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
-  const saber=f.saber,blade=f.spell==="q"&&(saber?t-f.swingAt<.56:u<1);
-  c.save();c.rotate(f.angle);c.translate(8,Math.cos(f.angle)*5);
-  if(blade){
-    const swing=saber?Math.min(1,(t-f.swingAt)/.32):u;
-    c.scale(1,dir);c.rotate((swing-.5)*weight);
+  c.save();c.rotate(f.angle);
+  if(f.saber&&t-f.swingAt<.56){
+    // Original Phantom Blade sweep, with a brief hold at the end of the cut.
+    const elapsed=t-f.swingAt;
+    c.translate(-Math.min(3,(f.recoil||0)*.45),(f.strafe||0)*1.2);
+    c.scale(.82,.82);
+    c.globalAlpha*=Math.min(1,(.56-elapsed)/.09);
+    bladeSwing(c,Math.min(1,elapsed/.34),true);
+    c.restore();return;
+  }
+  c.translate(8,Math.cos(f.angle)*5);
+  if(f.spell==="q"&&!f.saber&&u<1){
+    c.scale(1,dir);c.rotate((u-.5)*weight);
     glow(c,43,4,36,col+"88");
-    if(saber)c.filter="hue-rotate("+({wick:-132,rook:100,hex:0,pearl:47,brine:-70,dredge:80}[look.key])+"deg)";
-    if(saber)c.scale(.68,.68);
-    cutlass(c,swing,saber);c.filter="none";
-    c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,saber?98:59,-1.2,-1.2+u*2.7);c.stroke();
+    cutlass(c,u,false);
+    c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
   }else if(f.spell==="r"&&age<.34){
     c.rotate(-kick*.022*dir);firearm(c,"sniper",kick,t,col);
     glow(c,54,6,19,col+"bb");c.fillStyle=col;c.fillRect(22,4,36,2);
@@ -1871,8 +1883,7 @@ function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
       ctx.restore();
     }else if ((f.knifeT || 0) > 0) {
       const swing = 1 - f.knifeT / 0.34;
-      drawSlash(ctx, 34, 6, swing);
-      cutlass(ctx,swing,f.level>=10);
+      bladeSwing(ctx,swing,f.level>=10);
     } else {
       const kind=f.gold?"golden":heldKind(f), kick=f.recoil||0;
       if(f.hero&&look.key==="pearl"){
@@ -1965,7 +1976,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if(f.hero?.buff[1])ctx.translate(0,-62*Math.sin(Math.PI*f.hero.buff[1]/.75));
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(f.angle),side=Math.cos(f.angle);
-  const behind=pitch<-.44 && !(f.knifeT>0);
+  const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
   ctx.scale(1.22,1.22);
   if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   if(!f.unarmed || (f.gold&&!f.wall)){

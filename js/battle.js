@@ -1,3 +1,4 @@
+import {drawEnergy} from "./energy.js";
 import {drawCharacter} from "./draw.js";
 import {drawCrystal} from "./power.js";
 import {kraken,portUnit} from "./harbor.js";
@@ -125,12 +126,13 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   const color=kits[key]?.color||"#ff6748";
   c.save();c.translate(x,y);c.rotate(a);
   c.translate(Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed,0);
-  glow(c,0,0,Math.min(86,r*4),color+"76");
   if(slot==="blade"){
-    line(c,color+"80",7,-32,0,3,0);
-    line(c,color,6,-6,-10,5,0,-6,10);
-    line(c,"#fffaff",2,-6,-10,5,0,-6,10);
-  }else if(slot==="r"||key==="wick"){
+    c.scale(.55,.55);
+    drawEnergy(c,{weapon:"blade",x:0,y:0,vx:1,vy:0,life:1});
+    c.restore();return;
+  }
+  glow(c,0,0,Math.min(86,r*4),color+"76");
+  if(slot==="r"||key==="wick"){
     const len=slot==="r"?155:62;
     line(c,color+"66",12,-len,0,8,0);line(c,color,6,-len*.7,0,9,0);line(c,"white",2,-len*.45,0,11,0);
     if(slot==="r"){
@@ -253,7 +255,7 @@ export function battleArt(c,g){
         if(x<m.length)oval(c,x,0,4+u*6,10+u*28,"#0000",m.color);
       }
     }else if(m.kind==="cast"){
-      if(m.slot==="q"){
+      if(m.slot==="q"&&!m.saber){
         c.save();c.rotate(m.a);
         const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
         c.scale(1,dir);
@@ -262,7 +264,7 @@ export function battleArt(c,g){
         c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
         c.restore();
       }
-      if(m.slot!=="a")glow(c,0,0,84,m.color+"a0");
+      if(m.slot!=="a")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);
