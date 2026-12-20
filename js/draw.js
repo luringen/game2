@@ -2674,7 +2674,7 @@ function drawHubLife(ctx, scene) {
     ctx.font = "600 15px Fredoka, sans-serif";
     result.rows.forEach((row,i) => {
       ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
-      const score=result.mode==="hill"?row.objective.toFixed(1)+" s held":
+      const score=result.mode==="harbor"?row.objective+" secured gold":result.mode==="hill"?row.objective.toFixed(1)+" s held":
         result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
         result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
         row.frags+" kills   ·   "+row.deaths+" deaths";
@@ -2692,7 +2692,7 @@ function drawHubLife(ctx, scene) {
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";
   ctx.fillText(scene.waiting ? "Waiting for "+scene.waiting+" at the podium" :
-    "Deathmatch · Four heroes · Five minutes",cx,tv.y+175,scene.tvWidth);
+    "Dead Man’s Harbor · Bank gold and escape",cx,tv.y+175,scene.tvWidth);
   ctx.restore();
 
 }

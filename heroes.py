@@ -31,6 +31,7 @@ def cap(p):
 
 def rank(p,slot):
     upgrades={"a":(1,6,11),"q":(1,3,7),"e":(2,4,9),"r":(5,10,12)}
+    if p.get("harbor"):upgrades={"a":(1,),"q":(1,3),"e":(2,5),"r":(4,6)}
     return sum(p["level"]>=n for n in upgrades[slot])
 
 
@@ -40,7 +41,7 @@ def spec(p,slot):
     n=max(0,rank(p,slot)-1)
     if slot=="a":
         damage=kit[3]+(int(n==2) if key=="rook" else n)
-        rate=kit[2]/(1+p["heat"]*(.09 if p["level"]>=8 else .065))
+        rate=(.65 if p.get("harbor") else kit[2])/(1+p["heat"]*(.09 if p["level"]>=8 else .065))
         return damage,rate,kit[4]+(40 if key=="rook" and n else 0)
     damage={"wick":(21+4*n,30+5*n,5+n),"rook":(22+4*n,13+3*n,32+6*n),
             "hex":(13+3*n,4+n,31+6*n),"pearl":(12+2*n,0,16+3*n)}[key]["qer".index(slot)]
@@ -54,7 +55,7 @@ def public(p,now):
     steps=p["steps"] if now<p["combo_end"] else 0
     if now<p["shadow"]:cds[2]=0
     if steps:cds[3]=0
-    return dict(steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
+    return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 cds=cds,
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
                 stacks={"rook":p["iron"],"wick":p["heat"],"hex":max((n for n,t in p["curse"].values() if t>now),default=0),
@@ -65,9 +66,10 @@ def public(p,now):
 def award(room,p,xp,coins=0):
     if p.get("practice"):return
     gap=max(q["level"] for q in room["players"].values())-p["level"]
-    p["xp"]=min(XP[-1],p["xp"]+xp*(1+min(.45,max(0,gap-1)*.12)))
+    limit=6 if p.get("harbor") else 12
+    p["xp"]=min(XP[limit-1],p["xp"]+xp*(1+min(.45,max(0,gap-1)*.12)))
     p["wallet"]+=coins
-    while p["level"]<12 and p["xp"]>=XP[p["level"]]:
+    while p["level"]<limit and p["xp"]>=XP[p["level"]]:
         p["level"]+=1
 
 
@@ -77,10 +79,10 @@ def credit(room,p,v,lost,now,bounty):
     award(room,p,paid*.16)
     if v["hp"]<=0:
         bonus=min(4,v["streak"])*6+int(bounty)*12
-        award(room,p,35+bonus,18+bonus)
+        award(room,p,35+bonus,0 if p.get("harbor") else 18+bonus)
         for pid,t in v.get("helpers",{}).items():
             if pid!=p["id"] and now-t<=5 and pid in room["players"]:
-                award(room,room["players"][pid],22,9)
+                award(room,room["players"][pid],22,0 if p.get("harbor") else 9)
 
 
 def mitigate(v,amount,now):
@@ -94,6 +96,7 @@ def mitigate(v,amount,now):
 class Arena:
     def __init__(self,api,room,practice=False):
         self.api,self.room,self.practice=api,room,practice
+        self.port=room.get("portgame")
         self.shots=[]
         self.barrels=[]
         self.zones=[]
@@ -116,6 +119,9 @@ class Arena:
             for v in self.units:
                 if v["hp"]>0:yield v
 
+    def water(self,x,y,r):
+        return not self.api.harbor.dry(x,y) if self.port else self.api.in_lagoon(x,y,r,"dm")
+
     def blocked(self,x,y,r=5):
         if self.practice:
             return any(self.api.circle_hits(x,y,r,b) for b in self.api.RANGE_COVER)
@@ -126,7 +132,7 @@ class Arena:
             step=min(7,length)
             x,y=v["x"]+step*cos(a),v["y"]+step*sin(a)
             if self.practice and not (56<x<self.api.HUB_W-56 and 56<y<self.api.HUB_H-56):break
-            if self.blocked(x,y,20) or (not self.practice and self.api.in_lagoon(x,y,20,"dm")):
+            if self.blocked(x,y,20) or (not self.practice and self.water(x,y,20)):
                 if stun:v["stun_end"]=self.now+.57
                 break
             v.update(x=x,y=y)
@@ -154,9 +160,14 @@ class Arena:
         if v.get("npc"):
             v["hp"]=max(0,v["hp"]-damage)
             if not v["hp"]:
-                v["return_at"]=now+(3 if self.practice else 35 if v["npc"]=="captain" else 23)
+                v["return_at"]=now+(3 if self.practice else (105 if v["npc"]=="captain" else 50) if self.port else 35 if v["npc"]=="captain" else 23)
                 elite=v["npc"]=="captain"
-                award(self.room,p,30 if elite else 11,17 if elite else 6)
+                if self.port and v["npc"]=="kraken":
+                    v["return_at"]=float("inf")
+                    self.port.scatter(pos(v),200,10)
+                    award(self.room,p,85)
+                else:
+                    award(self.room,p,30 if elite else 11,(50 if elite else 10) if self.port else (17 if elite else 6))
         else:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=hero+slot if hero else "creep")
         if v.get("npc"):
@@ -166,7 +177,7 @@ class Arena:
     def projectile(self,p,a,slot,damage,length,speed,radius):
         self.seq+=1
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
-                               left=length,speed=speed,r=radius,hits=set(),back=False))
+                               left=length,speed=speed*.78 if self.port else speed,r=radius,hits=set(),back=False))
 
     def cast(self,p,slot,a,d=300):
         now=self.now
@@ -177,17 +188,28 @@ class Arena:
         if not (recall or repeat) and p["cd"].get(slot,0)>now:return
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
-            if len(p["dashes"])>=2 or now<p["dash_end"]:return
-            p["dashes"].append(max([now]+p["dashes"])+(1.5 if p["level"]>=5 else 2))
+            if len(p["dashes"])>=(1 if self.port else 2) or now<p["dash_end"]:return
+            p["dashes"].append(max([now]+p["dashes"])+(5 if self.port else 1.5 if p["level"]>=5 else 2))
             p["dash_end"]=now+.17
             p["dodge"]=True
             return
         if slot=="hook":
-            if not self.practice:
+            if self.port:
+                water=False
+                for length in range(8,781,8):
+                    x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
+                    if self.blocked(x,y,6):return
+                    if not self.api.harbor.dry(x,y):water=True
+                    elif water and self.api.harbor.walk(x,y):
+                        p.update(x=x,y=y,root=now+.2)
+                        break
+                else:return
+                if not water:return
+            elif not self.practice:
                 contact=next((d for d in range(8,809,8) if self.blocked(p["x"]+d*cos(a),p["y"]+d*sin(a),7)),None)
                 if contact is None:return
                 p["hook_until"]=now+contact/1120+.14
-            p["cd"]["hook"]=now+(0 if self.practice else 7.5)
+            p["cd"]["hook"]=now+(0 if self.practice else 7 if self.port else 7.5)
             return
         if slot=="dance":
             p["dance"]=now+2.5
@@ -220,7 +242,7 @@ class Arena:
             if slot=="e":
                 for i in range(8,int(min(460,max(56,d)))+1,8):
                     u,v=p["x"]+cos(a)*i,p["y"]+sin(a)*i
-                    if (self.practice and not (32<u<self.api.HUB_W-32 and 32<v<self.api.HUB_H-32)) or self.blocked(u,v,19) or (not self.practice and self.api.in_lagoon(u,v,19,"dm")):break
+                    if (self.practice and not (32<u<self.api.HUB_W-32 and 32<v<self.api.HUB_H-32)) or self.blocked(u,v,19) or (not self.practice and self.water(u,v,19)):break
                     x,y=u,v
                 self.barrels.append(dict(p=p,x=x,y=y,start=pos(p),land=now+.28,end=now+12,damage=damage,r=136+n*14))
             else:p.update(barrage=now+1.55+n*.25,next_fire=now)
@@ -265,7 +287,7 @@ class Arena:
             x,y=pos(b)
             if b["back"] and dist(pos(p),(x,y))<21:return False
             if not b["back"] and self.blocked(x,y,5):
-                if not self.practice and not p.get("npc"):
+                if not self.port and not self.practice and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.api.circle_hits(x,y,5,box):self.api.break_cover(self.room,i,b["damage"],self.now)
                 if b.get("bounces",0) and b["left"]>.01:
@@ -332,7 +354,7 @@ class Arena:
         self.now=now
         for p in self.room["players"].values():
             if p.get("hero_key")!=p["look"] or p.get("practice")!=self.practice:reset(p,self.practice)
-            if not self.practice:award(self.room,p,dt*1.22)
+            if not self.practice and not self.port:award(self.room,p,dt*1.22)
             if not p["alive"]:continue
             if not p.get("bot") or p["look"]=="pearl":p["dodge"]=now<p["dash_end"]
             if now>=p["heat_end"]:p["heat"]=0
@@ -378,6 +400,11 @@ class Arena:
     def populate(self):
         camps=[(334,554,"skeleton"),(2030,540,"gunner"),(415,1690,"crab"),
                (2050,1750,"captain"),(1210,1980,"gunner"),(1230,235,"skeleton")]
+        if self.port:
+            for point,k in self.api.harbor.CAMPS:
+                hp={"captain":90,"gunner":36,"skeleton":42}[k]
+                self.units.append(dict(id="npc"+str(len(self.units)),npc=k,x=point[0],y=point[1],home=point,hp=hp,cap=hp,base=hp,next=0,a=0,brine=0))
+            return
         if self.practice:camps=[(1880,430,"dummy"),(2170,550,"dummy"),(2020,697,"dummy")]
         for x,y,kind in camps:
             for i,k in enumerate([kind] if self.practice else [kind,"crab" if kind!="crab" else "skeleton"]):
@@ -387,11 +414,11 @@ class Arena:
         if not self.practice:
             self.coins=[dict(x=x,y=y,at=0) for x in (185,680,1220,1760,2255)
                         for y in (190,505,1100,1685,2010) if not self.blocked(x,y,25)
-                        and not self.api.in_lagoon(x,y,20,"dm")]
+                        and not self.water(x,y,20)]
 
     def npcs(self,dt):
         now=self.now
-        stage=0 if self.practice else min(4,int((now-self.room["started"])/65))
+        stage=self.port.stage if self.port else 0 if self.practice else min(4,int((now-self.room["started"])/65))
         for v in self.units:
             if not v["hp"]:
                 if now<v["return_at"]:continue
@@ -399,6 +426,11 @@ class Arena:
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
             if self.practice:
                 v["x"]=v["home"][0]+95*sin(now*1.3+v["home"][1])
+                continue
+            if v["npc"]=="kraken":
+                if now>=v["next"]:
+                    v["next"]=now+2.6
+                    for i in range(12):self.projectile(v,i*pi/6+now,"npc",14,530,320,16)
                 continue
             if v.get("stun_end",0)>now:continue
             home=v["home"]
@@ -426,7 +458,7 @@ class Arena:
                 for offset in (0,.8,-.8,1.5,-1.5):
                     a=v["a"]+offset
                     u,w=v["x"]+step*cos(a),v["y"]+step*sin(a)
-                    if not self.blocked(u,w,14) and not self.api.in_lagoon(u,w,14,"dm"):
+                    if not self.blocked(u,w,14) and not self.water(u,w,14):
                         v.update(x=u,y=w)
                         break
 

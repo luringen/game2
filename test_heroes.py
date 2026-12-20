@@ -137,7 +137,7 @@ class Deathmatch(TestCase):
     def test_map(self):
         self.assertTrue(all(server.walkable(*spot) for spot in server.DM_SPAWNS))
         self.assertTrue(all(server.walkable(*v["home"]) for v in self.sim.units))
-        self.assertEqual(server.MODES,("dm",))
+        self.assertEqual(server.MODES,("harbor","dm"))
         self.assertEqual(set(server.LOOKS),set(heroes.KITS))
         self.assertTrue(1.5<(server.DM_H-96)/(1478-96)<1.8)
 

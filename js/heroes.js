@@ -24,7 +24,9 @@ export const kits={
       ["PHANTOM DANCE","Dash through enemies. Aim and press R 3 times in 5s.",16,3,40,"dash"]]}
 };
 export const gates=[[1,3,7],[2,4,9],[5,10,12]];
-export function upgrade(look,l){
+export const portGates=[[1,3],[2,5],[4,6]];
+export function upgrade(look,l,port=false){
+  const gates=port?portGates:[[1,3,7],[2,4,9],[5,10,12]];
   const k=kits[look.key],i=gates.findIndex(list=>list.includes(l));
   return i>=0?k.skills[i][0]+(l===12?" · Evolved":l===gates[i][0]?" · Unlocked":" +"):l===8?k.passive+" +":k.basic+" +";
 }
@@ -34,15 +36,15 @@ export function syncHero(g,f,p,phase){
   const prev=f.hero;
   f.hero=p.hero;f.maxHp=p.hero.cap;
   if(f.isPlayer){
-    if(prev?.cds[3]>0&&!f.hero.cds[3]&&p.level>=5)sfx.chime([520,781,1040]);
-    f.dodgeCharges=2-p.hero.dash.length;
+    if(prev?.cds[3]>0&&!f.hero.cds[3]&&p.level>=(p.hero.harbor?4:5))sfx.chime([520,781,1040]);
+    f.dodgeCharges=(p.hero.harbor?1:2)-p.hero.dash.length;
     f.dodgeCd=p.hero.dash[0]||0;
     f.grappleCd=p.hero.hook;
   }
   if(phase==="play"&&p.level>f.level){
     f.ascend=g.time;
-    g.spark(f.x,f.y,kits[p.look].color,p.level===12?30:14);
-    if(f.isPlayer)sfx.chime(p.level===12?[392,494,587,784,988,1175]:p.level===5?[440,660,880,1320]:[440,554,660]);
+    g.spark(f.x,f.y,kits[p.look].color,p.level===(p.hero.harbor?6:12)?30:14);
+    if(f.isPlayer)sfx.chime(p.level===(p.hero.harbor?6:12)?[392,494,587,784,988,1175]:p.level===(p.hero.harbor?4:5)?[440,660,880,1320]:[440,554,660]);
   }
   if(phase==="hub"&&f.isPlayer){
     f.level=p.level;f.hp=p.hp;f.root=p.root;f.stun=p.stun;
@@ -60,10 +62,10 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const edge=down&&!f["held"+slot];
     f["held"+slot]=!!down;
     if(i===2&&interact){if(edge)g.tryUse(f);continue}
-    if(!(i===0?down:edge)||h.cds[i]>0||h.buff[0]>0||f.level<([1,1,2,5,1][i]))continue;
+    if(!(i===0?down:edge)||h.cds[i]>0||h.buff[0]>0||f.level<([1,1,2,h.harbor?4:5,1][i]))continue;
     if(i===0&&f.cooldown>0)continue;
     if(i===0){
-      f.cooldown=k.rate/(1+(key==="wick"?h.stacks*(f.level>=8?.09:.065):0));
+      f.cooldown=(h.harbor?.65:k.rate)/(1+(key==="wick"?h.stacks*(f.level>=8?.09:.065):0));
       f.recoil=key==="rook"?7:4;
     }
     g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});

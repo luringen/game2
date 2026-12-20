@@ -1,4 +1,5 @@
-import {kits,xp,gates,upgrade} from "./heroes.js";
+import {portHud} from "./harbor.js";
+import {kits,xp,gates as baseGates,portGates,upgrade} from "./heroes.js";
 import {front,atlas} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {rankLabel} from "./ranks.js";
@@ -91,6 +92,7 @@ function line(c,x,y,w,f,color=mint){
   c.fillStyle=color;c.fillRect(x,y,w*Math.max(0,Math.min(1,f)),3);
 }
 export function abilities(h){
+  const gates=h.port?portGates:baseGates;
   const f=h.player, n=f.dodgeCharges??2, d=f.dodgeCd||0;
   if(h.chase&&f.eaten)return [];
   let cache=cooldowns.get(f);
@@ -117,15 +119,16 @@ export function abilities(h){
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(i===1?2:5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","RMB","hook",f.grappleCd,7.5,!!f.grapple);
-  Object.assign(list.at(-1),{name:"Grappling Hook",desc:"Pull yourself to solid cover.",rank:1,max:h.lounge?0:7.5});
+  add("hook",h.port?"M4":"RMB","hook",f.grappleCd,h.port?7:7.5,!!f.grapple);
+  Object.assign(list.at(-1),{name:"Grappling Hook",desc:h.port?"Cross water to the opposite pier.":"Pull yourself to solid cover.",rank:1,max:h.lounge?0:h.port?7:7.5});
   add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
-  Object.assign(list.at(-1),{name:"Shield",desc:"Block frontal shots. Mouse4 lowers the shield.",rank:1,max:WALL_CD});
+  Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse4 lowers the shield.",rank:1,max:WALL_CD});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
-  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:f.level>=5?1.5:2,bars:[0,1].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
+  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:h.port?5:f.level>=5?1.5:2,bars:(h.port?[0]:[0,1]).map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
 }
 function bar(c,h,w,height){
+  const gates=h.port?portGates:baseGates;
   const f=h.player,k=kits[f.look.key];if(!k)return;
   const level=f.level||1,hero=f.hero,mouse=h.crosshair;
   const width=h.touch?214:568;
@@ -136,15 +139,15 @@ function bar(c,h,w,height){
   panel(c,0,-80,width,80,"#9d7441","#05121cf7");
   portrait(c,f,32,-45,60);
   panel(c,17,-23,30,20,gold);text(c,level,32,-13,14,gold);
-  const ratio=level===12?1:Math.max(0,((hero?.xp||0)-xp[level-1])/(xp[level]-xp[level-1]));
+  const ratio=level===(h.port?6:12)?1:Math.max(0,((hero?.xp||0)-xp[level-1])/(xp[level]-xp[level-1]));
   c.fillStyle="#3d2630";c.fillRect(66,-69,140,16);
   c.fillStyle="#178667";c.fillRect(66,-69,140*f.hp/f.maxHp,16);
   c.fillStyle="#82f7be";c.fillRect(66,-69,140*f.hp/f.maxHp,2);
   text(c,f.hp+" / "+f.maxHp,136,-61,13);
   line(c,66,-50,140,ratio,"#50ccff");
   text(c,"◉ "+(hero?.wallet||0),94,-36,13,gold);
-  text(c,level===12?"MAX":(hero?.xp||0)+" / "+xp[level]+" XP",166,-36,11,mint,79);
-  text(c,level===12?k.basic:"Next · "+upgrade(f.look,level+1),136,-16,11,gold,140);
+  text(c,level===(h.port?6:12)?"MAX":(hero?.xp||0)+" / "+xp[level]+" XP",166,-36,11,mint,79);
+  text(c,level===(h.port?6:12)?k.basic:"Next · "+upgrade(f.look,level+1,h.port),136,-16,11,gold,140);
   if(h.touch){c.restore();return}
   let tip;
   panel(c,214,-68,48,57,k.color);
@@ -195,7 +198,7 @@ function header(c,h,w){
       text(c,"NEMESIS",x+width/2,47,10,"#fff",width-13);
     }
     text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:25,tiny?10:14,color,tiny?width-9:width-66);
-    text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
+    text(c,r.monster?"☠":h.port||h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     if(r.team && !h.lounge){
       c.fillStyle=r.team==="blue"?"#429aff":hot;
       c.fillRect(x+8,43,width-19,3);
@@ -353,6 +356,7 @@ export function arenaHud(c,h,w,height){
   }
   if(h.phase==="ready")for(const row of h.rows)portraitArt(row);
   if(!h.frozen&&!h.chase)header(c,h,w);
+  if(h.port&&!h.frozen)portHud(c,h,w,height);
   if(h.prompt&&!h.touch&&!h.frozen){
     panel(c,w/2-80,55,160,29,mint);
     text(c,h.prompt,w/2,70,15,mint,146);
@@ -389,14 +393,14 @@ export function arenaHud(c,h,w,height){
       c.scale(scale,scale);
       panel(c,-202,-116,404,232,mint);
       text(c,"PLAYER",-90,-93,14,mint);
-      text(c,h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
+      text(c,h.port?"BANK":h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
       text(c,"DEATHS",88,-93,14,dim);
-      text(c,"COINS",156,-93,13,mint);
+      text(c,h.port?"CARRIED":"COINS",156,-93,13,mint);
       h.rows.forEach((r,i)=>{
         const cy=-51+i*42;
         portrait(c,r,-174,cy,38);
         text(c,r.name,-80,cy,15,r.isPlayer?mint:"white",136);
-        text(c,["hill","ctf"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
+        text(c,["hill","ctf","harbor"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
         text(c,r.deaths,88,cy,16);
         text(c,r.powerups,156,cy,17,mint);
       });

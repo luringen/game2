@@ -1,3 +1,4 @@
+import {kraken} from "./harbor.js";
 import {crew,pirateBody} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
@@ -20,6 +21,7 @@ function coin(c,x,y,t){
   c.fillStyle="white";c.fillRect(4,-9,3,2);c.restore();
 }
 function unit(c,[id,kind,x,y,hp,max,a,wind],t){
+  if(kind==="kraken")return kraken(c,x,y,t,hp/max);
   c.save();c.translate(x,y);
   const elite=kind==="captain",gun=kind==="gunner",crab=kind==="crab";
   const color=wind?"#ff7245":elite?"#e2a5ff":gun?"#ffba61":"#58ead4";
@@ -138,7 +140,7 @@ export function battleArt(c,g){
   for(const f of g.fighters){
     const age=g.time-Math.max(f.ascend??-2,f.spawnAt??-2);
     if(age>=0&&age<1.6){
-      const max=f.level===12;
+      const max=f.level===(g.port?6:12);
       c.save();c.translate(f.x,f.y);c.globalAlpha=1-age/1.6;
       const col=max?"#ffdb68":"#70ffe6";
       for(let j=0;j<(max?18:9);j++){
@@ -148,8 +150,8 @@ export function battleArt(c,g){
       oval(c,0,10,28+age*64,13+age*31,"#0000",col);
       c.fillStyle=col;
       if(f.ascend>=g.time-1.6){
-        c.fillText("LEVEL "+f.level+(f.level===5?" · ULTIMATE UNLOCKED":max?" · MAX":""),0,-107);
-        if(f.isPlayer)c.fillText(upgrade(f.look,f.level),0,-87);
+        c.fillText("LEVEL "+f.level+(f.level===(g.port?4:5)?" · ULTIMATE UNLOCKED":max?" · MAX":""),0,-107);
+        if(f.isPlayer)c.fillText(upgrade(f.look,f.level,g.port),0,-87);
       }
       c.restore();
     }

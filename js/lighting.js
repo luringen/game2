@@ -16,7 +16,7 @@ function pool(c,x,y,r,color,alpha){
 const fire="#ff9e38",ice="#43ecff",blood="#ff2946";
 const tone={sniper:"#ad80ff",arc:ice,fire,blade:"#a74aff",golden:"#ffd64a",ak:"#ffbb53"};
 export function lightDeck(c,g,left,top,w,h){
-  const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=g.room.width/2;
+  const t=g.calm?0:g.time,q=g.detail,night=g.chase||g.mode==="harbor",hub=g.place==="hub",mid=g.room.width/2;
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();

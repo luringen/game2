@@ -95,7 +95,7 @@ for(const type of ["mousedown","mouseup","auxclick"]){
   window.addEventListener(type,event=>{
     if(event.button!==3 || game.phaseName!=="play" || game.place!=="arena")return;
     event.preventDefault();
-    if(type==="mousedown")game.setWall(false);
+    if(type==="mousedown"){if(game.port)input.mouse.hookTap=true;else game.setWall(false)}
   },true);
 }
 window.addEventListener("pointerdown", (event) => {
@@ -461,7 +461,7 @@ const skills=document.querySelector("#skills"),ready=document.querySelector("#re
 document.querySelector("#play").onclick=()=>chooseLobby("hand");
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
-const modeNames={dm:"Deathmatch",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};
+const modeNames={harbor:"Dead Man's Harbor",dm:"Deathmatch",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};
 modes.onpointerdown=e=>e.stopPropagation();
 modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};

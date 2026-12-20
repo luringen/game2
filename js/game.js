@@ -1,3 +1,4 @@
+import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
@@ -43,7 +44,7 @@ const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
-const respawnDelay = mode => mode === "hill" ? 5 : RESPAWN_DELAY;
+const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.level >= 5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -489,7 +490,7 @@ export class Game {
       this.remaining=Math.max(0,(this.phaseEnd-performance.now())/1000);
       return;
     }
-    if(this.slow || (this.phaseName==="play"&&this.place==="arena"&&!this.overtime&&this.phaseEnd&&performance.now()>=this.phaseEnd))dt*=.25;
+    if(this.slow || (this.phaseName==="play"&&this.place==="arena"&&!this.port&&!this.overtime&&this.phaseEnd&&performance.now()>=this.phaseEnd))dt*=.25;
     this.time += dt;
     if (this.phase !== "play" || this.victory) return;
     this.playTime += dt;
@@ -524,6 +525,7 @@ export class Game {
       for(const g of this.bombs)if(g.life<=0)this.explode({...g,cosmetic:true});
       this.bombs=this.bombs.filter(g=>g.life>0);
     }
+    if(this.port?.winner)return;
     if(this.frozen){
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
@@ -627,13 +629,13 @@ export class Game {
     }
     f.cooldown = Math.max(0, f.cooldown - dt);
     if(!f.cooldown)f.sniperTime=0;
-    if ((f.dodgeCharges ?? 2) < 2) {
+    if (!this.port && (f.dodgeCharges ?? 2) < 2) {
       f.dodgeCd = Math.max(0, (f.dodgeCd || 0) - dt);
       if (f.dodgeCd <= 0) {
         f.dodgeCharges = Math.min(2, (f.dodgeCharges ?? 0) + 1);
         f.dodgeCd = f.dodgeCharges < 2 ? (f.dodgeCdMax || DODGE_CD) : 0;
       }
-    } else {
+    } else if(!this.port) {
       f.dodgeCd = 0;
     }
     if (!f.isPlayer) f.dodgeT = Math.max(0, f.dodgeT - dt);
@@ -744,7 +746,7 @@ export class Game {
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
     if(f.root>0) return;
-    const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = f.hero?PLAYER_SPEED*(this.port?.8:1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -864,7 +866,7 @@ export class Game {
     if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
-        f.dodgeCdMax = this.chase ? .78 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1)*(this.mode==="ctf" ? .9 : 1);
+        f.dodgeCdMax = this.port?5:this.chase ? .78 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1)*(this.mode==="ctf" ? .9 : 1);
         f.dodgeCd = f.dodgeCdMax;
       }
     }
@@ -1629,8 +1631,8 @@ export class Game {
   moveEntity(ent, dx, dy) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
     for (let i = 0; i < steps; i++) {
-      ent.x += dx / steps;
-      ent.y += dy / steps;
+      if(!this.port||dry(this,ent.x+dx/steps,ent.y))ent.x += dx / steps;
+      if(!this.port||dry(this,ent.x,ent.y+dy/steps))ent.y += dy / steps;
       this.solve(ent);
     }
   }
@@ -1644,13 +1646,17 @@ export class Game {
         if(ent.x+ent.r<=box.x||ent.x-ent.r>=box.x+box.w||ent.y+ent.r<=box.y||ent.y-ent.r>=box.y+box.h)continue;
         pushOut(ent,box);
       }
+      if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
+        [ent.x,ent.y]=ent.shore;
+      }
+      if(this.port&&dry(this,ent.x,ent.y))ent.shore=[ent.x,ent.y];
       if (this.place !== "hub") {
-        if(!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
+        if(!this.port&&!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
           const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
           if (dx * dx + dy * dy < 1) pushOutEllipse(ent, lagoon);
         }
-        for (const palm of PALMS) {
+        for (const palm of this.port?[]:PALMS) {
           if (Math.hypot(ent.x - palm.x, ent.y - palm.y) < palm.r + ent.r) pushOutCircle(ent, palm);
         }
       }
@@ -1666,6 +1672,7 @@ export class Game {
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
+    if(nextMode==="harbor"&&place==="arena"){this.arenaKey=null;buildPort(this);return}
     this.packs.length=Math.min(4,this.packs.length);
     for(const pack of this.packs){
       if(place==="arena"&&nextMode==="dm"){Object.assign(pack,DM_PACKS[pack.i]);continue}
@@ -1739,6 +1746,8 @@ export class Game {
     const place = msg.place === "arena" ? "arena" : "hub";
     const mode = msg.mode || "dm";
     this.mode = mode;
+    if(msg.layout)this.layout=msg.layout;
+    portSound(this,msg.port);this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.applyPacks(msg.packs);
     if (place === "hub") {
@@ -2926,6 +2935,10 @@ export class Game {
       });
       return;
     }
+    if(this.port){
+      this.net.send({t:"cast",slot:"hook",a:f.angle});
+      this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
+    }
     f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD)*(this.mode==="hill" ? .72 : this.mode==="ctf" ? .84 : 1);
     this.net?.send({t:"cast",slot:"hook",a:f.angle});
     f.grappleMax=f.grappleCd;
@@ -2934,6 +2947,16 @@ export class Game {
   }
 
   rayBlock(x, y, angle, range) {
+    if(this.port){
+      let water=false;
+      for(let d=8;d<=range;d+=8){
+        const u=x+d*Math.cos(angle),v=y+d*Math.sin(angle);
+        if(this.blocks.some(b=>circleHitsBox(u,v,6,b)))break;
+        if(!dry(this,u,v))water=true;
+        else if(water&&!this.blocks.some(b=>circleHitsBox(u,v,21,b)))return {x:u,y:v};
+      }
+      return null;
+    }
     const steps = Math.ceil(range / 8);
     const dx = Math.cos(angle) * 8;
     const dy = Math.sin(angle) * 8;
@@ -3198,6 +3221,8 @@ export class Game {
     }
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
     const mode = msg.mode || "dm";
+    if(msg.layout)this.layout=msg.layout;
+    portSound(this,msg.port);this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.mode = mode;
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
@@ -3359,7 +3384,7 @@ export class Game {
     ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
-    const inset = dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
+    const inset = this.port?0:dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     this.bank=inset;
     this.sky=voyage(this);
     const width = this.room.width - inset*2;
@@ -3368,7 +3393,7 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if (this.port || (this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
@@ -3391,7 +3416,8 @@ export class Game {
       ctx.clip();
     }
     ctx.drawImage(this.room, 0, 0);
-    if(this.place!=="hub"&&!wideDeck(this.mode)){
+    if(this.port)portArt(ctx,this);
+    else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm)ctx.translate(0,DM_PAD);
       drawRoomLife(ctx,this.time,false,!dm);
@@ -3401,7 +3427,7 @@ export class Game {
 
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
-    drawBeachLife(ctx, {
+    if(!this.port)drawBeachLife(ctx, {
       time: this.time,
       place: this.place,
       alarm: false,
@@ -3421,8 +3447,8 @@ export class Game {
       touch: !!this.input.touch,
     });
 
-    tideWater(ctx,this);
-    harbour(ctx,this,this.calm?0:this.time);
+    if(!this.port)tideWater(ctx,this);
+    if(!this.port)harbour(ctx,this,this.calm?0:this.time);
     if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
     if (!this.online&&this.place !== "hub" && !this.chase && !this.frozen) {
@@ -3497,6 +3523,11 @@ export class Game {
         if(f.tide>0)tideMark(ctx,f,this.calm?0:this.time);
         const carried=this.flags.find(flag=>flag.carrier===f.id);
         if(carried)banner(ctx,{team:carried.team,x:f.x,y:f.y},this.calm?0:this.time,true);
+      }
+      if(this.port?.winner===f.id&&this.depart!=null){
+        const dock=this.port.ships.find(s=>s.id===f.id)?.port;
+        const distance=Math.min(400,(this.time-this.depart)*510);
+        ctx.translate([0,-1,1,0][dock]*distance,[-1,0,0,1][dock]*distance);
       }
       if(this.mode==="dm"&&this.phaseName==="play"&&this.place==="arena"){
         pirateWake(ctx,f,this.calm?0:this.time,this.player?.nemeses?.includes(f.id));
@@ -3574,7 +3605,7 @@ export class Game {
     }
 
     const rows = [...this.fighters]
-      .sort((a,b)=>(this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
+      .sort((a,b)=>(this.port||this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
         id:f.id, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
         name: f.name, team:f.team, objective:f.objective||0,
@@ -3588,7 +3619,7 @@ export class Game {
       }));
 
     const {mouse,touch} = this.input;
-    const hud = {
+    const hud = {port:this.port,layout:this.layout,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       rush:this.rush,point:this.time-this.pointAt<.42,

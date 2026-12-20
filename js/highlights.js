@@ -1,3 +1,4 @@
+import {portArt} from "./harbor.js";
 import {battleArt} from "./battle.js";
 import {kits} from "./heroes.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
@@ -72,7 +73,7 @@ export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
     detail:game.detail,bank:reel.mode==="dm"?DM_EDGE:reel.mode==="monster"?INNER_X:0,
     place:"arena",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
-    room:game.room,base:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
+    room:game.room,planks:game.planks,port:game.port,base:game.port?game.blocks:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
     grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
   });
   const cast=new Map();
@@ -177,7 +178,7 @@ function act(r,m){
 function sample(r,t){
   const {sim:g,reel,cast}=r, frames=reel.frames;
   while(r.index+1<frames.length&&frames[r.index+1][0]<=t)r.index++;
-  const [stamp,poses,cargo,bounty,bombs,items,chest,objective,weather,battle]=frames[r.index];
+  const [stamp,poses,cargo,bounty,bombs,items,chest,objective,weather,battle,port]=frames[r.index];
   const [end,next,,,future,,,,weatherNext]=frames[r.index+1]||frames[r.index];
   const u=clamp((t-stamp)/(end-stamp||1));
   g.time=t;g.matchTime=reel.offset+t;
@@ -185,6 +186,7 @@ function sample(r,t){
     g.cargo=cargo;g.blocks=g.base.filter(b=>b.cargo==null||cargo[b.cargo]);
   }
   g.items=items;g.chest=chest;
+  if(port)g.port=port;
   g.objective=objective;g.weather=weather;g.battle=battle;g.battleAt=g.time;
   if(weather&&weatherNext){
     g.weather=[mix(weather[0],weatherNext[0],u),weather[1],weather[2].map(([x,y],i)=>{
@@ -302,7 +304,7 @@ function deck(c,w,h,r,dt,age){
   g.flags=g.mode==="ctf"?g.objective||[]:[];
   lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   tideWater(c,g);
-  harbour(c,g,time);battleArt(c,g);
+  if(g.port)portArt(c,g);else harbour(c,g,time);battleArt(c,g);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);
     g.cssW=w;g.cssH=h;atmosphere(c,g);c.restore();
