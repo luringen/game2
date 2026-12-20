@@ -1,3 +1,4 @@
+import {direction} from "./crew.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
 const blooms=new Map();
@@ -127,6 +128,16 @@ export function animateCrew(f,dt){
   f.stride=(f.stride||0)+(run?Math.min(d,dt*380)*.048:0);
   f.gait=(f.gait||0)+(run-(f.gait||0))*blend;
   const a=f.angle||0;
+  f.pose=direction(a,f.pose);
+  // Screen-space foot travel stays independent of aiming, even while backpedalling.
+  const walkX=run?dx*run/d:0,walkY=run?dy*run/d:0;
+  f.walkX=(f.walkX||0)+(walkX-(f.walkX||0))*blend;
+  f.walkY=(f.walkY||0)+(walkY-(f.walkY||0))*blend;
+  const turn=a-(f.lastAim??a);
+  f.lastAim=a;
+  const speed=dt>0?Math.atan2(Math.sin(turn),Math.cos(turn))/dt:0;
+  f.turnLean=(f.turnLean||0)+(Math.max(-1,Math.min(1,speed*.08))-(f.turnLean||0))*blend;
+  f.lunge=(f.lunge||0)+((f.dodgeT>0?1:f.grapple ? .65 : 0)-(f.lunge||0))*blend;
   const forward=run?(dx*Math.cos(a)+dy*Math.sin(a))/d:0;
   const side=run?(dy*Math.cos(a)-dx*Math.sin(a))/d:0;
   f.forward=(f.forward||0)+(forward-(f.forward||0))*blend;

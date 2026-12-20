@@ -1,3 +1,4 @@
+import {front,atlas} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {rankLabel} from "./ranks.js";
 import {seaBeast} from "./pirate.js";
@@ -34,6 +35,7 @@ function icon(c,key,x,y,size,color){
   c.lineWidth=2; c.strokeStyle=color; c.lineCap=c.lineJoin="round";
   c.stroke(paths[key]??=new Path2D(icons[key]||icons.pistol)); c.restore();
 }
+for(const image of [front.image,atlas])image.addEventListener("load",()=>portraits.clear(),{once:true});
 function portraitArt(r){
   if(!portraits.has(r.look)){
     const a=document.createElement("canvas"); a.width=a.height=192;

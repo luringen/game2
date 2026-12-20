@@ -12,22 +12,52 @@ const designs = [
   ["mimic", "#ffdb32","#70302a","#ff5486","#a35431",1598,410,366,352],
 ];
 
-export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame]) =>
-  [key,{key,name:key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,
+export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
+  [key,{key,name:key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
 export const atlas = new Image();
 atlas.src = "img/crew.png";
 
-// Alpha-masked rim light. At most four small masks per character.
+// Each direction has its own bounds so belts and feet stay anchored through a turn.
+function sheet(name,frames){
+  const image=new Image();
+  image.src="img/crew-"+name+".webp";
+  return {image,frames};
+}
+export const front=sheet("front",[
+  [20,0,366,388],[406,0,376,388],[804,0,376,388],[1190,51,400,343],[1604,0,379,391],
+  [10,407,386,366],[413,398,370,374],[800,396,380,377],[1190,396,398,378],[1618,394,360,382]
+]);
+const back=sheet("back",[
+  [37,0,352,393],[425,12,354,380],[825,2,350,388],[1187,56,381,336],[1626,4,326,390],
+  [27,404,370,364],[411,401,371,367],[800,416,376,356],[1194,399,367,372],[1597,398,368,372]
+]);
+const away=sheet("turn",[
+  [27,0,352,387],[409,20,358,368],[782,0,373,387],[1182,40,393,347],[1590,10,380,379],
+  [7,398,378,370],[410,396,358,379],[791,402,378,371],[1182,394,393,380],[1588,392,389,378]
+]);
+const side=sheet("side",[
+  [24,0,357,390],[412,22,374,369],[795,2,365,389],[1196,51,332,340],[1584,3,382,389],
+  [16,402,361,371],[414,396,367,375],[794,406,391,365],[1188,396,392,379],[1598,395,368,378]
+]);
+const views=[side,null,front,null,side,away,back,away];
+const octant=Math.PI/4;
+export function direction(angle,previous){
+  // A small dead band prevents aim jitter from swapping frames at sector edges.
+  if(previous!=null && Math.cos(angle-previous*octant)>Math.cos(octant*.58))return previous;
+  return (Math.round(angle/octant)%8+8)%8;
+}
+
+// Rim masks are shared across players, keyed by outfit, pose and phase.
 const rims=new Map();
-function rim(look,color){
-  const key=look.key+color;
+function rim(look,color,view,image,frame){
+  const key=look.key+view+color;
   if(rims.has(key))return rims.get(key);
   const mask=document.createElement("canvas");
   mask.width=mask.height=96;
   const c=mask.getContext("2d");
-  c.drawImage(atlas,...look.frame,0,0,96,96);
+  c.drawImage(image,...frame,0,0,96,96);
   c.globalCompositeOperation="source-in";
   const light=c.createLinearGradient(10,0,68,85);
   light.addColorStop(0,color);light.addColorStop(.45,color+"00");light.addColorStop(1,color+"77");
@@ -35,8 +65,11 @@ function rim(look,color){
   rims.set(key,mask);return mask;
 }
 // Keep the torso upright independently of the weapon.
-export function pirateBody(c,look,step,breath,flash,time,sky) {
-  const [x,y,w,h]=look.frame;
+export function pirateBody(c,look,step,breath,flash,time,sky,pose) {
+  const view=views[pose]?.image.naturalWidth?views[pose]:null;
+  const image=view?.image??atlas;
+  const frame=view?.frames[look.index]??look.frame;
+  const [x,y,w,h]=frame;
   const scale=39/Math.max(w,h);
   const hover=look.key==="wick"?3+2*breath:0;
   c.save();
@@ -49,23 +82,23 @@ export function pirateBody(c,look,step,breath,flash,time,sky) {
       c.beginPath();c.arc(-14+Math.sin(i*7+time)*4,4-u*29,1.6*(1-u),0,Math.PI*2);c.fill();
     }
   }
-  if(atlas.naturalWidth){
+  if(image.naturalWidth){
     const dw=w*scale, dh=h*scale;
-    c.drawImage(atlas,x,y,w,h,-dw/2,-dh,dw,dh);
+    c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
     if(sky){
       c.save();c.globalCompositeOperation="screen";
       const alpha=c.globalAlpha*sky.strength*(.41+.17*sky.pulse+.35*sky.flash);
       for(const [phase,strength] of [[sky.a,1-sky.k],[sky.b,sky.k]]){
         if(!strength)continue;
         c.globalAlpha=alpha*strength;
-        c.drawImage(rim(look,phase.light),-dw/2,-dh,dw,dh);
+        c.drawImage(rim(look,phase.light,view?pose:-1,image,frame),-dw/2,-dh,dw,dh);
       }
       c.restore();
     }
     if(flash>0){
       c.globalCompositeOperation="lighter";
       c.globalAlpha*=Math.min(.85,flash);
-      c.drawImage(atlas,x,y,w,h,-dw/2,-dh,dw,dh);
+      c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
     }
   }else{
     c.fillStyle=look.body;

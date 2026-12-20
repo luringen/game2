@@ -6,7 +6,7 @@ import {winter} from "./winter.js";
 import { deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
-import { crew, pirateBody } from "./crew.js";
+import { crew, pirateBody, direction } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
@@ -1707,23 +1707,36 @@ function drawAuras(ctx, f, time) {
   }
 }
 
-function drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky) {
+function drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky) {
+  const xAim=Math.cos(f.angle), yAim=Math.sin(f.angle);
+  const walkX=f.walkX??(f.moving?xAim:0),walkY=f.walkY??(f.moving?yAim:0);
+  const lunge=f.lunge??(f.dodgeT>0?1:0);
+  const kick=Math.min(1,(f.recoil||0)/7);
+  const slash=f.knifeT>0?Math.sin(Math.PI*f.knifeT/.34):0;
+  const stride=step*(1-lunge*.65);
+  const reach=slash*3-kick*2.7;
   ctx.save();
-  ctx.scale(facing*1.27,1.27);
-  ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*4);
-  if(f.dodgeT>0)ctx.scale(1.12,.86);
+  ctx.scale(1.27,1.27);
   if(look.key!=="wick"){
+    // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
-      const x=d*7+d*step*4;
-      const y=13-Math.max(0,d*step)*6;
-      limb(ctx,d*6,5,x,y,tint(look.cloth,flash),6);
-      blob(ctx,x+1,y,6,4.2,-step*.26,tint(look.boot,flash),1.6);
-      blob(ctx,x,y-1,4,1.3,0,"#a46132",.6);
-      blob(ctx,x+1,y-1,1.5,1.5,0,"#ffcc65",.5);
+      const swing=d*stride, lift=Math.max(0,d*Math.cos(f.stride??time*10))*(f.gait??(f.moving?1:0));
+      const x=d*(6-2*Math.abs(walkX))+swing*walkX*8-walkX*lunge*6;
+      const y=13+swing*walkY*5-lift*5-lunge*3;
+      const kneeX=(x+d*5)*.5+walkX*lift*3;
+      limb(ctx,d*5,5,kneeX,8-lift*2,tint(look.cloth,flash),6);
+      limb(ctx,kneeX,8-lift*2,x,y,tint(look.cloth,flash),5);
+      ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
+      blob(ctx,xAim,0,6,4.2,0,tint(look.boot,flash),1.6);
+      blob(ctx,0,-1,4,1.3,0,"#a46132",.6);
+      blob(ctx,xAim,-1,1.5,1.5,0,"#ffcc65",.5);
+      ctx.restore();
     }
   }
-  ctx.scale(1+breath*.017,1-breath*.014);
-  pirateBody(ctx,look,step,breath,flash,time,sky);
+  ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2);
+  ctx.rotate(walkX*(.075+lunge*.14)-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
+  ctx.scale(facing*(1+breath*.017+lunge*.06),1-breath*.014-lunge*.13);
+  pirateBody(ctx,look,stride*facing,breath,flash,time,sky,pose);
   ctx.restore();
 }
 
@@ -1775,14 +1788,22 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
-  const facing=Math.cos(f.angle)<-.001?-1:1;
+  const pose=direction(f.angle,f.pose);
+  const facing=pose>=3&&pose<=5?-1:1;
   ctx.scale(1.22,1.22);
-  const behind=Math.sin(f.angle)<-.52 && !(f.knifeT>0);
-  if(!behind) drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky);
+  const behind=pose>=5 && !(f.knifeT>0);
+  if(!behind) drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky);
   ctx.save();
   if (!f.unarmed || (f.gold && !f.wall)) {
     ctx.rotate(f.angle);
-    if(!f.knifeT)ctx.scale(1,facing);
+    if(!f.knifeT){
+      ctx.scale(1,facing);
+      // Raise the grip beside the shoulder on rear views, clear of the hat.
+      const pitch=Math.sin(f.angle);
+      const offset=(pitch<0?12:-6)*pitch*pitch;
+      if(behind)limb(ctx,1,7,9,10+offset,tint(look.cloth,flash),6);
+      ctx.translate(0,offset);
+    }
     ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*5);
     limb(ctx, 7, 9, 14, 11, tint(look.cloth, flash), 5);
     blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
@@ -1815,7 +1836,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
     }
   }
   ctx.restore();
-  if(behind) drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky);
+  if(behind) drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky);
   ctx.restore();
 
   if (!f.name) return;
