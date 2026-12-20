@@ -1,3 +1,4 @@
+import {kits,xp,gates,upgrade} from "./heroes.js";
 import {front,atlas} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {rankLabel} from "./ranks.js";
@@ -8,6 +9,14 @@ import {rewards,KNIFE_CD,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  barrage:"M2 3L12 13 9 16 6 13 3 16 1 13 5 9 1 5ZM22 3L12 13 15 16 18 13 21 16 23 13 19 9 23 5ZM9 20L12 17 15 20",
+  anchor:"M15 5A3 3 0 1 1 9 5A3 3 0 1 1 15 5M12 8V22M6 10H18M2 13Q3 20 12 22Q21 20 22 13M2 13L6 15M22 13L18 15",
+  hull:"M4 10V4L8 7 12 2 16 7 20 4V10M2 14L12 10 22 14 18 20 12 23 6 20ZM12 10V22M6 16L8 17M18 16L16 17",
+  curse:"M5 10Q2 2 12 2Q22 2 19 10L16 12V15H8V12ZM9 8L10 9M15 8L14 9M6 16Q-3 19 12 22Q27 19 18 16",
+  vortex:"M3 21C24 24 27 3 13 4S1 22 13 18Q21 15 15 10Q10 7 9 13L12 14M2 9Q4 3 10 2",
+  jet:"M2 15L22 4 11 19 12 13ZM3 21L8 17M15 21L21 13",
+  mist:"M2 8H12C19 8 15 0 11 4M5 12H19C24 12 23 6 20 6M2 16H13C20 16 16 24 12 20",
+  wave:"M1 19C8 19 5 3 16 3Q22 3 23 10C14 3 12 18 22 16Q20 22 12 21ZM8 18L11 13M3 9L5 7",
   devour:"M2 5Q12 0 22 5L19 17L15 21H9L5 17ZM4 5L8 13L10 4M14 4L16 13L20 5M8 20L11 16L13 20L16 16",
   vision:"M1 12Q12 -3 23 12Q12 27 1 12ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z",
   slam:"M5 3H19V12H5ZM9 12L12 17L15 12M2 13L6 18L1 20M22 13L18 18L23 20M7 22L12 20L17 22",
@@ -92,83 +101,75 @@ export function abilities(h){
     list.push({id,key,action,cd,on,fill:1-cd/max,flash:h.time<state.until&&!h.calm,
       timer:cd>0?(cd<1?cd.toFixed(1):Math.ceil(cd)):""});
   }
-  if(h.chase&&f.monster){
-    add("dash","SPACE","Space",f.boostCd,2.6,f.boost>0);
-    add("blade","M1","Devour",f.slam?0:f.root,2,f.bite>0);
-    add("bomb","M2","Slam",f.slam_at,6,f.slam>0);
-    add("hook","E","KeyE",f.scan_at,11,f.vision>0);
-    list.forEach((a,i)=>a.icon=["dash","devour","slam","vision"][i]);
-    return list;
+  const k=kits[f.look.key];
+  if(!k)return [];
+  const state=f.hero;
+  for(let i=0;i<3;i++){
+    const [name,desc,base,step,delay,art]=k.skills[i];
+    const rank=gates[i].filter(v=>v<=f.level).length;
+    const cd=state?.cds[i+1]||0, key="QER"[i];
+    const max=h.lounge?2:delay-Math.max(0,rank-1)*(i===2?3:.6);
+    add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!(state?.buff[0]||state?.buff[1]));
+    Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax,f.dodgeT>0);
-  list[0].bars=[0,1].map(i=>i<n?1:i===n?1-d/f.dodgeCdMax:0);
-  if(!h.chase)add("blade","Q","KeyQ",f.knifeCd,KNIFE_CD,f.knifeT>0);
-  add("hook","RMB","hook",f.grappleCd,f.grappleMax||(h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5),!!f.grapple);
-  if(!h.chase&&f.special)
-    add(f.special,h.interacting?"V":"E",h.lounge?"KeyV":"KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
-  if(!h.chase){
-    add("bomb","CTRL","ControlLeft",f.bombCd,10);
-    add("wall",f.wall?"M4":"SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
-    if(f.wall)Object.assign(list.at(-1),{fill:f.wall/WALL_TIME,timer:f.wall.toFixed(1)});
-  }
+  add("hook","RMB","hook",f.grappleCd,7.5,!!f.grapple);
+  Object.assign(list.at(-1),{name:"Grappling Hook",desc:"Pull yourself to solid cover.",rank:1,max:h.lounge?0:7.5});
+  add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
+  Object.assign(list.at(-1),{name:"Shield",desc:"Block frontal shots. Mouse4 lowers the shield.",rank:1,max:WALL_CD});
+  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
+  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:f.level>=5?1.5:2,bars:[0,1].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
 }
 function bar(c,h,w,height){
-  const f=h.player, list=abilities(h), slots=h.chase?[]:h.slots;
-  const total=list.length*57+slots.length*47+(slots.length?18:0);
-  const scale=Math.min(1,(w-(w>=700?154:12))/total,height/410);
-  c.save(); c.translate(Math.max(w/2-total*scale/2,Math.min(146,w-total*scale-6)),height-9);c.scale(scale,scale);
-  panel(c,-6,-73,total+8,78,"#534029","#041218ed");
-  if(slots.length){
-    const current=slots.find(s=>s.key===h.slot+1);
-    const boosts=[];
-    if(current?.kind==="pistol" && f.level>=2)boosts.push("»");
-    if(current?.kind==="shell" && f.level>=6)boosts.push("»");
-    if(current?.kind==="ak" && f.level>=14)boosts.push("»");
-    if(f.level>=10)boosts.push(f.level>=15?"✦✦✦":"✦✦");
-    if(f.level>=11)boosts.push("+20%");
-    if(boosts.length){
-      const size=boosts.join(" ").length*8+12;
-      panel(c,0,-109,size,19,dim);
-      text(c,boosts.join(" "),size/2,-99,12,gold);
-    }
-    panel(c,0,-87,Math.max(138,slots.length*47),22,f.unlocked?gold:dim);
-    text(c,"LV "+f.level+"  ·  "+(f.gold?"Golden Gun · 1":f.unlocked?rewards[f.level]:current?.name||""),Math.max(69,slots.length*23.5),-76,13,f.unlocked?gold:mint,Math.max(130,slots.length*47-6));
-    for(const s of slots){
-      const active=s===current, color=active?gold:dim;
-      panel(c,0,-59,43,59,color,active?"#332816ef":"#061622e6");
-      icon(c,s.kind,21,-40,active?32+6*(f.unlocked||0):26,color);
-      text(c,s.label+"  "+(s.detail||"∞"),21,-16,13,color,39);
-      if(active)line(c,5,-6,33,1-f.cooldown/(f.reloadTime||1),gold);
-      c.translate(47,0);
-    }
-    c.translate(18,0);
-  }
-  for(const a of list){
-    const big=["dash","blade","hook"].includes(a.id),top=big?-67:-59;
-    const gem=({blade:"#b1d5ff",bomb:"#ff9953",heal:"#60ffa3",golden:gold,boots:"#ff9147",pierce:"#db98ff",wall:"#6dc5ff",blast:"#ff7854"})[a.id]||mint;
-    const col=a.flash?gold:a.on?"white":a.cd||f.wall?dim:gem;
-    c.shadowColor=col;c.shadowBlur=a.on&&!h.calm?10+6*Math.sin(h.time*13):a.flash?16:0;
-    panel(c,0,top,51,-top,col,a.on?"#057e84":"#051421f2");c.shadowBlur=0;
-    const haze=c.createRadialGradient(25,top+22,0,25,top+22,24);
-    haze.addColorStop(0,gem+(a.timer?"19":"69"));haze.addColorStop(1,gem+"00");
-    c.fillStyle=haze;c.fillRect(2,top+2,47,44);
-    if(!a.timer){
-      c.fillStyle=gem+"99";
-      for(let j=0;j<7;j++)c.fillRect(7+(j*17)%37,top+6+(j*31)%28,1.4,1.4);
-    }
-    icon(c,a.icon||a.id,25,top+21,big?29:23,a.timer?"#335067":col);
+  const f=h.player,k=kits[f.look.key];if(!k)return;
+  const level=f.level||1,hero=f.hero,mouse=h.crosshair;
+  const width=h.touch?214:568;
+  const scale=Math.min(1,(w-(w>=740&&!h.touch?276:12))/width,height/440);
+  const x=(w-width*scale)/2,y=height-6;
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  const hover=(u,v,a,b)=>!h.touch&&mouse&&(mouse.x-x)/scale>=u&&(mouse.x-x)/scale<=u+a&&(mouse.y-y)/scale>=v&&(mouse.y-y)/scale<=v+b;
+  panel(c,0,-80,width,80,"#9d7441","#05121cf7");
+  portrait(c,f,32,-45,60);
+  panel(c,17,-23,30,20,gold);text(c,level,32,-13,14,gold);
+  const ratio=level===12?1:Math.max(0,((hero?.xp||0)-xp[level-1])/(xp[level]-xp[level-1]));
+  c.fillStyle="#3d2630";c.fillRect(66,-69,140,16);
+  c.fillStyle="#178667";c.fillRect(66,-69,140*f.hp/f.maxHp,16);
+  c.fillStyle="#82f7be";c.fillRect(66,-69,140*f.hp/f.maxHp,2);
+  text(c,f.hp+" / "+f.maxHp,136,-61,13);
+  line(c,66,-50,140,ratio,"#50ccff");
+  text(c,"◉ "+(hero?.wallet||0),94,-36,13,gold);
+  text(c,level===12?"MAX":(hero?.xp||0)+" / "+xp[level]+" XP",166,-36,11,mint,79);
+  text(c,level===12?k.basic:"Next · "+upgrade(f.look,level+1),136,-16,11,gold,140);
+  if(h.touch){c.restore();return}
+  let tip;
+  panel(c,214,-68,48,57,k.color);
+  icon(c,k.gun,238,-49,25,k.color);text(c,hero?.stacks||0,238,-23,13,k.color);
+  if(hover(214,-68,48,57))tip=[k.passive,k.trait,k.basic+" · Passive rank "+(level>=8?2:1),level>=8?"Max rank":"Next upgrade · Level 8"];
+  let u=271;
+  for(const a of abilities(h)){
+    const ult=a.key==="R",size=ult?54:42,v=ult?-74:-67;
+    const ready=ult&&!a.cd&&!a.locked;
+    const col=a.locked?"#66818d":a.on||ready?gold:"QER".includes(a.key)?k.color:mint;
+    const up=h.time-f.ascend<1.6&&gates["QER".indexOf(a.key)]?.includes(level);
+    if((ready||up||a.flash)&&!h.calm){c.shadowColor=col;c.shadowBlur=9+4*Math.sin(h.time*5)}
+    panel(c,u,v,size,size,col,ready?"#412e12":"#071d2c");c.shadowBlur=0;
+    const cx=u+size/2,cy=v+size/2;
+    icon(c,a.icon||a.id,cx,cy,size*.59,a.timer?"#45556a":col);
     if(a.timer){
-      c.beginPath();c.moveTo(25,top+21);c.arc(25,top+21,18,Math.PI*(2*a.fill-.5),1.5*Math.PI);
-      c.fillStyle="#010813b3";c.fill();
-      c.beginPath();c.arc(25,top+21,17,-Math.PI/2,Math.PI*(2*a.fill-.5));
-      c.strokeStyle=mint;c.lineWidth=2;c.stroke();
-      text(c,a.timer,25,top+21,18);
+      c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,size*.43,Math.PI*(2*a.fill-.5),1.5*Math.PI);
+      c.fillStyle="#00091cc9";c.fill();
+      text(c,a.timer,cx,cy,15,a.locked?gold:"white");
     }
-    text(c,a.key,25,-16,11,col);
-    if(a.bars)a.bars.forEach((v,i)=>line(c,4+i*23,-7,20,v));
-    else line(c,5,-7,41,a.fill,col);
-    c.translate(57,0);
+    text(c,a.key,cx,-12,11,col);
+    if(a.bars)a.bars.forEach((b,i)=>line(c,u+3+i*19,v+size-5,17,b));
+    if(hover(u,v,size,-v))tip=[a.name,a.desc,"Damage "+(a.damage||0)+"  ·  "+a.max.toFixed(1)+"s cooldown  ·  Rank "+a.rank,
+      a.next?(a.locked?"Unlock":"Next upgrade")+" · Level "+a.next:"Max rank"];
+    u+=size+6;
+  }
+  if(tip){
+    panel(c,184,-184,376,97,gold,"#06121bfa");
+    tip.forEach((t,i)=>text(c,t,372,-166+i*21,i?13:16,[gold,"white",mint,gold][i],360));
   }
   c.restore();
 }
@@ -354,7 +355,7 @@ export function arenaHud(c,h,w,height){
   if(h.fight&&h.chase)text(c,"GO!",w/2,height*.32,34,gold);
   else if(h.frozen||h.fight)intro(c,h,w,height);
   if(!h.frozen){
-    if(!h.touch&&!(h.chase&&h.player.eaten))bar(c,h,w,height);
+    if(!h.chase)bar(c,h,w,height);
     if(!h.touch){
       const y=height-(w<700?140:43);
       const over=h.crosshair.x>=12 && h.crosshair.x<=134 && h.crosshair.y>=y && h.crosshair.y<=y+32;
@@ -385,7 +386,7 @@ export function arenaHud(c,h,w,height){
       text(c,"PLAYER",-90,-93,14,mint);
       text(c,h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
       text(c,"DEATHS",88,-93,14,dim);
-      text(c,"POWERUPS",156,-93,13,mint);
+      text(c,"COINS",156,-93,13,mint);
       h.rows.forEach((r,i)=>{
         const cy=-51+i*42;
         portrait(c,r,-174,cy,38);

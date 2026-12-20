@@ -630,3 +630,11 @@ body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
   border-color:#8cffe3;
   box-shadow:inset 0 0 19px #23feb33d,0 0 16px #2cf8dd4a;
 }
+
+#hero-select{overflow:auto;min-width:0;touch-action:pan-y}
+#hero-select #roster{grid-template-columns:repeat(4,minmax(0,1fr))}
+#hero-guide{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+#hero-guide div{border-left:2px solid var(--shot);padding-left:12px;text-align:left}
+#hero-guide strong{display:block;color:#ffda8b;font-size:16px;white-space:pre}
+#hero-guide span{font-size:14px;color:#b8d5db}
+@media(max-width:600px){#hero-guide{grid-template-columns:1fr}#hero-guide strong{font-size:14px}}

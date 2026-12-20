@@ -210,10 +210,11 @@ export function installTouch(input, game, openChat) {
       const a=list.find(v=>v.id===b.dataset.id);
       if(b.hidden!==!a)b.hidden=!a;
       if(!a)continue;
-      if(b.dataset.action!==a.action){
+      if(b.dataset.action!==a.action||b.dataset.art!==(a.icon||"")){
+        b.dataset.art=a.icon||"";
         b.dataset.action=a.action;
         b.querySelector("path").setAttribute("d",icons[a.icon||a.id]);
-        b.setAttribute("aria-label",a.icon||a.id);
+        b.setAttribute("aria-label",a.name||a.id);
       }
       b.classList.toggle("special",a.key==="E");
       b.classList.toggle("cooling",!!a.cd);
@@ -221,7 +222,8 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),f.monster?({dash:"Rage 38",blade:"Devour",bomb:"Slam 55",hook:"Vision"})[a.id]:({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",wall:f.wall?"Lower":"Shield",bomb:"Grenade"})[a.id]);
+      label(b.querySelector("small"),"QER".includes(a.key)?a.key:a.id==="hook"?"Hook":a.name);
+
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;

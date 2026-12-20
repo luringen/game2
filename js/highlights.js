@@ -1,3 +1,5 @@
+import {battleArt} from "./battle.js";
+import {kits} from "./heroes.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {atmosphere,lift,seaSpray,stormDeck} from "./tempest.js";
 import {drawBoss,huntEvent,huntWorld} from "./hunt.js";
@@ -21,7 +23,11 @@ const gold="#ffda79",mint="#57ffdd",ink="#051428",tau=2*Math.PI;
 const weapons={pistol:"Pistol",shell:"Shell Shotgun",ak:"Pulse Laser",arc:"Arc Cannon",
   sniper:"Void Sniper",knife:"Knife",blade:"Phantom Blade",golden:"Golden Gun",blast:"Suicide Bomber",
   grenade:"Grenade",orbit:"Crown fire",bubble:"Bubble",coconut:"Coconut",starfish:"Starfish"};
-export const weaponName=id=>weapons[id]||"Direct hit";
+export function weaponName(id){
+  const k=kits[id?.slice(0,-1)],slot=id?.slice(-1);
+  if(k)return slot==="a"?k.basic:k.skills["qer".indexOf(slot)]?.[0]||"Direct hit";
+  return id==="creep"?"Deck patrol":weapons[id]||"Direct hit";
+}
 function circle(c,x,y,r,color){
   c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=color;c.fill();
 }
@@ -71,7 +77,7 @@ export function startReplay(game,reel){
   });
   const cast=new Map();
   for(const [id,[name,key,special,team,cap]] of Object.entries(reel.cast)){
-    cast.set(id,{id,name,special,team,cap,monster:id===reel.monster,look:LOOKS[key]||LOOKS.rook,r:id===reel.monster?26:20,maxHp:100,slot:0,
+    cast.set(id,{id,name,special,team,cap,monster:id===reel.monster,look:LOOKS[key]||LOOKS.rook,r:id===reel.monster?26:20,maxHp:cap||100,slot:0,
       slots:[{kind:"pistol"}],recoil:0,respawn:1,hitFlash:0});
   }
   sim.player=cast.get(reel.hero);
@@ -171,7 +177,7 @@ function act(r,m){
 function sample(r,t){
   const {sim:g,reel,cast}=r, frames=reel.frames;
   while(r.index+1<frames.length&&frames[r.index+1][0]<=t)r.index++;
-  const [stamp,poses,cargo,bounty,bombs,items,chest,objective,weather]=frames[r.index];
+  const [stamp,poses,cargo,bounty,bombs,items,chest,objective,weather,battle]=frames[r.index];
   const [end,next,,,future,,,,weatherNext]=frames[r.index+1]||frames[r.index];
   const u=clamp((t-stamp)/(end-stamp||1));
   g.time=t;g.matchTime=reel.offset+t;
@@ -179,7 +185,7 @@ function sample(r,t){
     g.cargo=cargo;g.blocks=g.base.filter(b=>b.cargo==null||cargo[b.cargo]);
   }
   g.items=items;g.chest=chest;
-  g.objective=objective;g.weather=weather;
+  g.objective=objective;g.weather=weather;g.battle=battle;g.battleAt=g.time;
   if(weather&&weatherNext){
     g.weather=[mix(weather[0],weatherNext[0],u),weather[1],weather[2].map(([x,y],i)=>{
       const dest=weatherNext[2][i];
@@ -296,7 +302,7 @@ function deck(c,w,h,r,dt,age){
   g.flags=g.mode==="ctf"?g.objective||[]:[];
   lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   tideWater(c,g);
-  harbour(c,g,time);
+  harbour(c,g,time);battleArt(c,g);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);
     g.cssW=w;g.cssH=h;atmosphere(c,g);c.restore();

@@ -145,6 +145,20 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if (dm && club) {
     ctx.save();ctx.translate(0,-DM_PAD);
     oak(ctx,WORLD_W,DM_H);
+    ctx.save();
+    for(const [x,y,name,hue] of [[1220,220,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2020,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]){
+      glow(ctx,x,y,340,hue+"36");
+      ctx.textAlign="center";ctx.fillStyle=hue+"92";ctx.font="bold 23px Georgia";
+      ctx.fillText(name,x,y);
+      for(const d of [-1,1])ctx.fillRect(x+150*d-20,y-9,40,2);
+    }
+    for(let i=0;i<8;i++){
+      ctx.fillStyle=wash(ctx,363+i*8,371+i*8,"#a87c4f","#43302a","#201a1b");
+      ctx.fillRect(1115,363+i*8,210,8);
+    }
+    for(const x of [1800,2150])mast(ctx,x,299);
+    for(const x of [1020,1420])mast(ctx,x,215);
+    ctx.restore();
     ctx.restore();
     for(const y of [279,WORLD_H-279])rose(ctx,1220,y,82);
     rose(ctx,1220,672,164);
@@ -190,7 +204,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   ctx.save();
   if(dm)ctx.translate(0,-DM_PAD);
-  for (const spot of dm?DM_PACKS:PACK_SPOTS) {
+  for (const spot of dm?[]:PACK_SPOTS) {
     ctx.fillStyle = "#f4e7c8";
     ctx.beginPath();
     ctx.arc(spot.x, spot.y, 20, 0, Math.PI * 2);
@@ -1771,6 +1785,30 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.restore();
 }
 
+// The glow follows the casting focus while the shaft stays fixed in the grip.
+const fork=new Path2D("M-12 0 Q-6 -10 5 -8 L10 -11 Q7 -4 -5 -3 L-8 0Z");
+const crescent=new Path2D("M-11 0 Q-5 -14 10 -7 Q-2 -8 -4 0Z");
+function castFocus(c,hex,kick,t,age){
+  const light=hex?"#dd98ff":"#81fff5", trim=hex?"#bd8446":"#7bbada";
+  c.translate(36-kick,9);
+  c.fillStyle="#10152b";c.fillRect(-28,-3,20,6);
+  c.fillStyle=trim;c.fillRect(-27,-2,18,2);
+  for(let x=-19;x<-10;x+=4)c.fillRect(x,-3,2,6);
+  for(let i=0;i<2;i++){
+    c.scale(1,-1);c.lineWidth=2;c.strokeStyle="#151222";
+    c.stroke(hex?crescent:fork);
+    c.fillStyle=wash(c,-9,0,"#ffffd3",trim,"#4c3241");c.fill(hex?crescent:fork);
+  }
+  c.translate(2+1.4*Math.sin(t*4),0);
+  glow(c,0,0,16+18*Math.max(0,1-(age??1)*4),light+"ac");
+  c.beginPath();c.arc(0,0,4.7,0,Math.PI*2);
+  c.fillStyle=wash(c,-5,5,"#fff",light,hex?"#601393":"#046393");c.fill();
+  if(hex){c.fillStyle="#23103b";c.fillRect(-1,-3,2,6)}
+  c.fillStyle="white";c.fillRect(-2,-3,1.8,1.8);
+  c.rotate(t*3);c.fillStyle=light;
+  for(let i=0;i<3;i++){c.rotate(Math.PI*2/3);c.fillRect(7,-1,2,2)}
+}
+
 function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
     if(opacity<=0)return;
     ctx.save();ctx.globalAlpha*=opacity;
@@ -1799,7 +1837,8 @@ function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
       cutlass(ctx,swing,f.level>=10);
     } else {
       const kind=f.gold?"golden":heldKind(f), kick=f.recoil||0;
-      if(kind==="fire"){weapon(ctx,"pistol",6-kick,7);drawHeldFlame(ctx,44-kick,8)}
+      if(f.hero&&(look.key==="hex"||look.key==="pearl"))castFocus(ctx,look.key==="hex",kick,time,f.castAge);
+      else if(kind==="fire"){weapon(ctx,"pistol",6-kick,7);drawHeldFlame(ctx,44-kick,8)}
       else if(kind==="board") drawHeldBoard(ctx,16-kick*.3,10);
       else if(kind==="grenade"){
         ctx.translate(16-kick,11);launcherArt(ctx,.22,look.gunTrim);
@@ -1872,21 +1911,32 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
+  const dance=f.hero?.buff[3]>0;
+  if(dance){ctx.translate(0,-8*Math.abs(Math.sin(time*8)));ctx.rotate(.22*Math.sin(time*8))}
+  if(f.hero?.buff[2]){ctx.globalAlpha*=.68;glow(ctx,0,0,54,"#3dfbefc9")}
+  if(f.hero?.buff[1]){ctx.scale(1.13,1.13);glow(ctx,0,0,52,"#ff69419f")}
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(f.angle),side=Math.cos(f.angle);
   const behind=pitch<-.44 && !(f.knifeT>0);
   ctx.scale(1.22,1.22);
   if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   if(!f.unarmed || (f.gold&&!f.wall)){
-    const hand=f.knifeT?1:Math.max(0,Math.min(1,.5+side*3));
-    drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,hand);
-    drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1-hand);
+    if(f.hero?.buff[0]){
+      ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
+      drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
+      ctx.restore();
+    }
+    drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
   }
   if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   ctx.restore();
 
   if (!f.name) return;
   const plateY = f.y - 62;
+  if(f.stun>0||f.brine>0){
+    ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
+    ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
+  }
   if (f.bounty) {
     ctx.save();
     ctx.translate(f.x,plateY-21);
@@ -2624,7 +2674,7 @@ function drawHubLife(ctx, scene) {
         result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
         result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
         row.frags+" kills   ·   "+row.deaths+" deaths";
-      ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" powerups",
+      ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" coins",
         cx,tv.y+61+i*19,scene.tvWidth);
     });
   } else {
@@ -2638,7 +2688,7 @@ function drawHubLife(ctx, scene) {
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";
   ctx.fillText(scene.waiting ? "Waiting for "+scene.waiting+" at the podium" :
-    "Choose a mode to set sail!",cx,tv.y+175,scene.tvWidth);
+    "Deathmatch · Four heroes · Five minutes",cx,tv.y+175,scene.tvWidth);
   ctx.restore();
 
 }

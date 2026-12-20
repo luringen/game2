@@ -1,3 +1,4 @@
+import {kits} from "./heroes.js";
 import {atlas,front} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
@@ -209,6 +210,9 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
+  if(["KeyQ","KeyE","KeyR","KeyT","Space"].includes(event.code)&&!event.repeat){
+    input.buffer??=new Set();input.buffer.add(event.code);
+  }
   if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
     event.preventDefault();
   }
@@ -308,7 +312,7 @@ function chooseLobby(id){
 harbor.oncancel=e=>{if(connecting)e.preventDefault()};
 harbor.onclose=()=>{
   clearInterval(roomTimer);
-  if(!connecting)skills.showModal();
+
 };
 document.querySelector("#back-skill").onclick=()=>harbor.close();
 
@@ -352,14 +356,22 @@ function portrait(canvas, look, time) {
 
 function selectLook(look) {
   selected = look;
+  picker.querySelector("#spotlight span").textContent=({wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Cursed One · Control",pearl:"Tidecaller · Sustain"})[look.key];
   picker.style.setProperty("--shot",look.body);
   picker.querySelector("strong").textContent = look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
+  const kit=kits[look.key],summary=document.querySelector("#hero-guide");
+  summary.replaceChildren();
+  for(const [key,name,detail] of [["M1",kit.basic,kit.passive+" · "+kit.trait],...kit.skills.map(([name,detail],i)=>["QER"[i],name,detail])]){
+    const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
+    title.textContent=key+"   "+name;body.textContent=detail;
+    row.append(title,body);summary.append(row);
+  }
   portrait(spotlight,look,0);
 }
 
 function buildRoster() {
-  for (const look of Object.values(LOOKS)) {
+  for (const look of [LOOKS.wick,LOOKS.rook,LOOKS.hex,LOOKS.pearl]) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.dataset.look = look.key;
@@ -441,16 +453,7 @@ backName.addEventListener("click",()=>{
   nameInput.focus();
 });
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
-document.querySelector("#play").onclick=()=>skills.showModal();
-skills.querySelector("button").onclick=()=>{skills.close();sfx.menuSound(true)};
-for(const [id,title,desc] of [
-  ["hand","Mega Hook","Pull in and stun an enemy · 18 s"],["boots","Rocket Boots","Double speed for 1 s · 14 s"],
-  ["heal","Heal","+40 HP · 22 s"],["golden","Golden Gun","One lethal shot · 35 s"],
-  ["blast","Suicide Bomber","Blast nearby enemies · 90 s"],["pierce","Wallhacker","Shoot through walls for 6 s · 25 s"]]){
-  const b=document.createElement("button");
-  b.innerHTML=`<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${icons[id]}"/></svg><strong>${title}</strong><small>${desc}</small>`;
-  b.onclick=()=>chooseLobby(id);skills.querySelector("div").append(b);
-}
+document.querySelector("#play").onclick=()=>chooseLobby("hand");
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
 const modeNames={dm:"Deathmatch",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};
@@ -587,7 +590,7 @@ function frame(now) {
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
   input.mouse.shotTap=input.mouse.hookTap=false;
-  input.touch?.taps.clear();
+  input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
   if (!picker.hidden && !lobby.classList.contains("hidden") && !game.calm) {
     portrait(spotlight,selected,now/1000);

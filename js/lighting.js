@@ -136,7 +136,7 @@ export function lightDeck(c,g,left,top,w,h){
 // Integrating both parts analytically keeps even a 180 degree turn independent of FPS.
 export function followAim(current,target,dt){
   const gap=Math.atan2(Math.sin(target-current),Math.cos(target-current));
-  const rate=46,limit=32,tail=limit/rate;
+  const rate=68,limit=51,tail=limit/rate;
   const linear=Math.min(dt,Math.max(0,(Math.abs(gap)-tail)/limit));
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
@@ -156,16 +156,9 @@ export function animateCrew(f,dt){
   const previous=f.visualAim??a;
   f.visualAim=followAim(previous,a,dt);
   const turn=f.visualAim-previous;
-  // Track an unwrapped sector across the 7/0 seam. Settle on a single crisp
-  // sprite at rest, including when the cursor stops exactly between views.
-  const sector=f.visualAim*4/Math.PI;
-  const prev=f.viewIndex??sector;
-  const near=sector+8*Math.round((prev-sector)/8);
-  if(f.viewTarget==null||Math.abs(near-f.viewTarget)>.54)f.viewTarget=Math.round(near);
+  // Keep the continuous angle through the 7/0 seam. Only quantise at draw time.
+  f.viewIndex=f.visualAim*4/Math.PI;
   const omega=Math.atan2(Math.sin(turn),Math.cos(turn))/dt;
-  const moving=Math.min(1,Math.abs(omega)/3);
-  const goal=f.viewTarget+(near-f.viewTarget)*moving;
-  f.viewIndex=prev+(goal-prev)*(-Math.expm1(-dt*(48+Math.abs(omega))));
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
@@ -193,11 +186,7 @@ export function settleTurn(f,dt){
   const gap=Math.atan2(Math.sin(delta),Math.cos(delta));
   const reset=f.respawn>0||Math.hypot(f.x-f.frameX,f.y-f.frameY)>160;
   f.coatAngle=reset?angle:angle-gap*Math.exp(-dt*13);
-  if(f.viewIndex==null)return;
-  const diff=f.viewIndex-(f.displayView??f.viewIndex);
-  const offset=diff-8*Math.round(diff/8);
-  const lag=Math.exp(-dt*(34+Math.abs(offset)*22));
-  f.viewIndex=f.displayView=reset?f.viewIndex:f.viewIndex-offset*lag;
+
 }
 
 export function floorFX(c,g,drawCharacter){

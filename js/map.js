@@ -79,8 +79,8 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 }));
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
-export const DM_PAD=67, DM_H=WORLD_H+2*DM_PAD, DM_EDGE=20;
-export const DM_SPAWNS=[[186,326],[2254,1152],[2254,326],[186,1152],[1220,170],[1220,1308],[270,739],[2170,739]].map(([x,y])=>({x,y}));
+export const DM_PAD=467, DM_H=WORLD_H+2*DM_PAD, DM_EDGE=20;
+export const DM_SPAWNS=[[186,326],[2254,1152],[2254,326],[186,1152],[1220,170],[1220,1308],[270,739],[2170,739],[1220,-55],[1220,1533]].map(([x,y])=>({x,y:y+400}));
 export const DM_PACKS=[[130,150],[2310,1328],[2310,150],[130,1328]].map(([x,y])=>({x,y}));
 export const DM_LAGOONS=LAGOONS.map(p=>({...p,y:p.y+DM_PAD}));
 function mirroredDeck(parts){
@@ -88,10 +88,10 @@ function mirroredDeck(parts){
     [y,DM_H-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
 export const DM_TIMBER=[
-  ...mirroredDeck([[316,253,36,128],[1000,581,114,28]]),
-  ...[472,1872].map(x=>({x,y:727,w:96,h:24,kind:"timber"}))
+  ...mirroredDeck([[316,653,36,128],[1000,981,114,28],[545,330,160,40],[745,474,38,124],[1050,428,110,34],[920,165,36,96],[222,908,130,38]]),
+  ...[472,1872].map(x=>({x,y:1127,w:96,h:24,kind:"timber"}))
 ];
-export const CARGO=mirroredDeck([[507,307,58,58]])
+export const CARGO=mirroredDeck([[507,707,58,58],[410,321,58,58],[960,500,58,58]])
   .map((b,cargo)=>({...b,cargo}));
 
 export const HUB_W = 3680;

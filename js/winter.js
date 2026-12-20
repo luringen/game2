@@ -38,7 +38,7 @@ export function winter(c,hub){
    dot(c,1520,y,34,ink);dot(c,1520,y,30,"#a86738");
    for(let i=0;i<5;i++){c.strokeStyle=i%2?"#754227":gold;c.lineWidth=3;c.beginPath();c.arc(1520,y,26-i*4,0,7);c.stroke()}
  }
- box(c,1570,135,1050,124,ink);label(c,"POWER-UP STATION   /   LV 1 → 15",2095,162);
+ box(c,1570,135,1050,124,ink);label(c,"HERO TRAINING   /   ALL SKILLS UNLOCKED",2095,162);
  box(c,1620,330,980,460,"#0318327f");
  for(const y of [318,790]){
    box(c,1610,y,1000,14,ink);box(c,1610,y+3,1000,5,gold);
@@ -52,11 +52,8 @@ export function winter(c,hub){
    box(c,x,y,w,h,ink);box(c,x+3,y+3,w-6,h-6,"#995537");
    for(const v of [10,105]){box(c,x,y+v,w,11,gold);dot(c,x+13,y+v+5,4,ink)}
  }
- label(c,"FIRING RANGE   /   E · SPECIAL",2130,355);
- label(c,"DEATH TRAP   −2 LV",2480,825);
- box(c,2410,840,140,51,"#751f35");
- for(let i=0;i<7;i++){c.beginPath();c.moveTo(2410+i*20,890);c.lineTo(2420+i*20,840);c.lineTo(2430+i*20,890);c.fillStyle="#eedbbe";c.fill()}
-
+ label(c,"FIRING RANGE   /   Q   E   R",2130,355);
+ label(c,"TRAINING ONLY   /   SHORT COOLDOWNS",2130,830);
  c.restore();
 }
 function resetPracticeKills(g){

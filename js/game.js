@@ -1,3 +1,5 @@
+import {kits,controls,heroEvent,syncHero} from "./heroes.js";
+import {battleArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,settleTurn,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate} from "./helm.js";
@@ -501,7 +503,7 @@ export class Game {
     }
     if(this.phaseName==="play"&&this.phaseEnd&&this.place==="arena"&&this.remaining<=60&&!this.minutePlayed){this.minutePlayed=true;sfx.cue(2)}
 
-    if(this.phaseName==="hub"&&this.player)training(this,dt);
+
     if(this.player?.wall && this.time>(this.nextHum||0)){
       this.nextHum=this.time+.32;
       sfx.pulse(150,.3,.04);
@@ -564,7 +566,7 @@ export class Game {
       const me = this.player;
       if (me && me.respawn <= 0) {
         for (const other of living) {
-          if (other !== me && !this.chase) pushOnly(me, other);
+          if (other !== me && !this.chase&&!me.hero?.buff[2]&&!other.hero?.buff[2]) pushOnly(me, other);
         }
         this.solve(me);
       }
@@ -578,7 +580,7 @@ export class Game {
     this.updateBullets(dt);
     this.updateGrenades(dt);
     this.updateFx(dt);
-    if (!this.chase && !this.player?.wall) { this.collectPacks(); this.collectCoins(); this.updatePickups(); }
+    if (!this.online && !this.chase && !this.player?.wall) { this.collectPacks(); this.collectCoins(); this.updatePickups(); }
     if (!this.online) {
       this.matchTime += dt;
       this.advanceMatch();
@@ -694,7 +696,7 @@ export class Game {
     if(!f || !["play","hub"].includes(this.phaseName) || this.victory ||
        this.chatOpen || this.consoleOpen || this.menuOpen || f.down || f.respawn>0 || f.root>0)return;
     if(up){
-      if(f.wall || f.wallCd || f.wallPending!=null)return;
+      if(f.wall || f.wallCd || f.wallPending!=null||f.hero?.buff[0])return;
       // The shield overlays the held weapon. Never replace the inventory slot.
       f.wall=WALL_TIME;
       f.grapple=null;
@@ -723,7 +725,7 @@ export class Game {
       return;
     }
     const {keys, touch, mouse} = this.input;
-    const pressed = code => keys.has(code) || touch?.taps.has(code);
+    const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
     const hook = mouse.right || mouse.hookTap || touch?.taps.has("hook");
     const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
@@ -742,7 +744,7 @@ export class Game {
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
     if(f.root>0) return;
-    const speed = PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1)*(f.hero.buff[2]>0?1.64:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -760,7 +762,7 @@ export class Game {
     }
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
     if(pressed("Space")&&!f.spaceLock)f.dashIntent=this.time+.11;
-    if(pressed("KeyQ")&&!f.knifeLock&&!this.chase)f.stabIntent=this.time+.11;
+    if(!this.online&&pressed("KeyQ")&&!f.knifeLock&&!this.chase)f.stabIntent=this.time+.11;
     if(hook&&!f.hookLock)f.hookIntent=this.time+.11;
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
@@ -778,6 +780,19 @@ export class Game {
       this.fireGrapple(f);
     }
     f.hookLock = !!hook;
+    if(this.online){
+      if(f.grapple)this.pullGrapple(f,dt);
+      else if(f.dodgeT>0){
+        const step=dashStep||dashDistance(f,dt);
+        this.moveEntity(f,f.dodgeVx*step,f.dodgeVy*step);
+      }else run(this,f,mx,my,speed,dt);
+      if(!touch){
+        const target=this.screenToWorld(mouse.cssX,mouse.cssY);
+        f.angle=Math.atan2(target.y-f.y,target.x-f.x);
+      }
+      controls(this,f,pressed,firing,touch,mouse,this.phaseName==="hub"&&(atArcade(f)||nearbyMap(f)));
+      return;
+    }
     // V remains available when E is reserved for an arcade or the map table.
     if(this.phaseName==="hub"&&pressed("KeyV")&&!f.practiceLock)practiceSpecial(this);
     f.practiceLock=keys.has("KeyV");
@@ -845,6 +860,7 @@ export class Game {
       f.dodgeVy = Math.sin(f.angle);
     }
     f.dodgeT = DODGE_TIME;
+    if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",a:f.angle});
     if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
@@ -1547,7 +1563,7 @@ export class Game {
   respawn(f) {
     // Stay down until the server confirms the berth. Never send a provisional
     // Deathmatch position that can overwrite a team spawn on a slow link.
-    if(this.online&&f.isPlayer&&wideDeck(this.mode)&&this.net){
+    if(this.online&&f.isPlayer&&this.net){
       f.respawn=.25;
       this.net.send({t:"spawn"});
       return;
@@ -1789,7 +1805,7 @@ export class Game {
   sendState(dt) {
     if (!this.online || !this.net || !this.player || this.linkLost) return;
     if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
-    if(this.player.respawn>0&&wideDeck(this.mode))return;
+    if(this.player.respawn>0)return;
     this.stateAcc += dt;
     if (this.stateAcc < 0.05) return;
     this.stateAcc %= .05;
@@ -1822,6 +1838,7 @@ export class Game {
   }
 
   onNet(msg) {
+    if(msg.t==="hero")return heroEvent(this,msg);
     if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);
     if (!this.online && msg.t !== "closed") return;
     if (msg.t === "closed") {
@@ -1963,6 +1980,8 @@ export class Game {
   }
 
   onSnap(msg) {
+    this.battle=msg.battle;
+    this.battleAt=this.time;
     if(msg.match?.phase==="score"){
       this.applyServerMatch(msg.match);
       return;
@@ -1990,11 +2009,16 @@ export class Game {
           // Spawn, grapple and forced movement use dedicated authoritative paths.
           if(dist>1&&dist<12&&elapsed<200&&!p.root&&!f.root&&!f.tow&&!f.respawn&&!f.grapple&&p.hp>0){
             this.moveEntity(f,dx,dy);
+          }else if(dist>=12&&next==="play"&&!p.root&&!f.root&&!f.respawn&&!f.grapple&&p.hp>0){
+            f.x=p.x;f.y=p.y;
+            this.sentStates.length=0;
           }
         }
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
+      syncHero(this,f,p,next);
+      if(f.hero)this.equipBest(f);
       if (typeof p.frags === "number") f.frags = p.frags;
       f.bounties = p.bounties || 0;
       f.powerups = p.powerups || 0;
@@ -2015,7 +2039,7 @@ export class Game {
       if (typeof p.shield === "number" && !(f.isPlayer&&next==="hub"&&!transition)) {
         if (!(f.isPlayer && f.shield > p.shield && f.shieldAt && this.time - f.shieldAt < 0.45)) f.shield = p.shield;
       }
-      if (COINS_ON && typeof p.coins === "number") {
+      if (!p.hero && COINS_ON && typeof p.coins === "number") {
         f.coins = p.coins;
         f.maxHp = 100 + f.coins * 10;
       }
@@ -2086,7 +2110,7 @@ export class Game {
       }
       if ((this.mode!=="monster") || next==="hub") {
         this.equipBest(f);
-        if(f.isPlayer && f.level>previousLevel && unlocks[f.level])f.unlocked=.6;
+
       } else if (f.isPlayer && p.kit) {
         this.syncKitAmmo(f, p.kit);
         if (!f.wall && f.level > previousLevel && unlocks[f.level]) {
@@ -2136,6 +2160,7 @@ export class Game {
     if (msg.match) this.applyServerMatch(msg.match);
     if (msg.packs) this.applyPacks(msg.packs);
     if (this.place !== prevPlace && this.player) {
+      this.heroFX=[];
       this.player.cooldown=this.player.knifeCd=0;
       this.range=null;this.effects=[];
       this.bullets = [];
@@ -2167,7 +2192,7 @@ export class Game {
         this.player.y = me.y;
         this.player.hp = me.hp;
         this.player.shield = me.shield || 0;
-        this.player.slots = [{ kind: "pistol" }];
+        this.equipBest(this.player);
         this.player.slot = 0;
       }
     }
@@ -2340,7 +2365,7 @@ export class Game {
         this.finisher=msg.hp<=0;
       }
     }
-    if(msg.source==="grenade"||msg.source==="blast"){
+    if(msg.attacker){
       const attacker=this.fighters.find(f=>f.id===msg.attacker);
       if(attacker)victim.hitDirection=Math.atan2(victim.y-attacker.y,victim.x-attacker.x);
     }else victim.hitDirection=null;
@@ -2482,7 +2507,7 @@ export class Game {
   }
 
   equipBest(f){
-    const kind=weaponRanks.find(([level])=>f.level>=level)?.[1]??"pistol";
+    const kind=kits[f.look.key]?.gun??weaponRanks.find(([level])=>f.level>=level)?.[1]??"pistol";
     if(f.slots.length!==1 || f.slots[0].kind!==kind)f.slots=[{kind,ammo:null}];
     f.slot=0;
   }
@@ -2492,7 +2517,8 @@ export class Game {
     this.camera=null;
     this.player.x = msg.x;
     this.player.y = msg.y;
-    if(wideDeck(this.mode)){
+    if(this.online){
+      this.player.spawnAt=this.time;
       Object.assign(this.player,{respawn:0,invuln:1.15,cooldown:.25,sniperTime:0,tide:0});
       this.player.angle=Math.atan2(672-msg.y,1400-msg.x);
     }
@@ -2500,7 +2526,7 @@ export class Game {
       this.player.level=msg.level??this.player.level;
       this.equipBest(this.player);
     }
-    this.player.hp = 100;
+    this.player.hp = this.player.maxHp;
     this.player.shield = 0;
     this.player.down = false;
     this.player.announced = false;
@@ -2540,7 +2566,7 @@ export class Game {
     victim.fireMag = FIRE_MAG;
     victim.fireReload = 0;
     victim.spent = {};
-    this.dropCoins(victim);
+    if (COINS_ON) this.dropCoins(victim);
     const ult = (victim.slots || []).find((slot) => slot.kind === "ultimate");
     victim.slots = [{ kind: "pistol" }];
     if (this.mode!=="monster") this.equipBest(victim);
@@ -2833,7 +2859,7 @@ export class Game {
     if (this.place === "hub") {
       if(atArcade(f)&&!this.invite)return this.openArcade?.();
       const button = nearbyMap(f);
-      if(!button&&this.phaseName==="hub")practiceSpecial(this);
+
       if (button && this.phaseName !== "result") {
         sfx.useBlip();
         if(this.online&&!this.invite)this.chooseMode?.(button.id);
@@ -2901,6 +2927,7 @@ export class Game {
       return;
     }
     f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD)*(this.mode==="hill" ? .72 : this.mode==="ctf" ? .84 : 1);
+    this.net?.send({t:"cast",slot:"hook",a:f.angle});
     f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
     this.stateAcc=.05;
@@ -3174,6 +3201,10 @@ export class Game {
     this.setScene(place, mode, msg.map);
     this.mode = mode;
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
+      if(msg.inset&&this.bounds.minY!==msg.inset){
+        this.bounds.minY=msg.inset;this.bounds.maxY=this.room.height-msg.inset;
+        this.baseBlocks=[...this.baseBlocks,...[0,this.bounds.maxY].map(y=>({x:0,y,w:this.room.width,h:msg.inset}))];
+      }
       if(!this.cargo || msg.cargo.some((hp,i)=>hp!==this.cargo[i])){
         if(this.cargo)msg.cargo.forEach((hp,i)=>{
           const b=CARGO[i];
@@ -3193,7 +3224,7 @@ export class Game {
     for (const f of this.fighters) f.bounty = !this.chase && f.id === msg.bounty;
     this.podiumRows = msg.podium || [];
     if (msg.items) this.applyServerItems(msg.items);
-    if (msg.coins) this.applyServerCoins(msg.coins);
+    if (COINS_ON && msg.coins) this.applyServerCoins(msg.coins);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0 && !this.hasUlt(this.player)) this.giveUlt(this.player);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0) {
       this.player.ultUntil = this.matchTime + msg.ultLeft;
@@ -3213,7 +3244,7 @@ export class Game {
     this.camera=null;
     this.player.x = msg.x;
     this.player.y = msg.y;
-    this.player.hp = 100;
+    this.player.hp = this.player.maxHp;
     this.player.shield = 0;
     this.player.level = 1;
     this.player.frags = 0;
@@ -3397,7 +3428,7 @@ export class Game {
     harbour(ctx,this,this.calm?0:this.time);
     if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
-    if (this.place !== "hub" && !this.chase && !this.frozen) {
+    if (!this.online&&this.place !== "hub" && !this.chase && !this.frozen) {
       for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
     for(const coin of this.doubloons||[])drawDoubloon(ctx,coin,this.calm?0:this.time);
@@ -3434,6 +3465,14 @@ export class Game {
     }
     const actors = this.fighters.filter((f) => f.respawn <= 0)
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
+    if(dm&&this.bounds.minY>48){
+      ctx.fillStyle="#040e1ec7";
+      for(const y of [0,this.bounds.maxY])ctx.fillRect(0,y,this.room.width,this.bounds.minY);
+      for(const y of [this.bounds.minY,this.bounds.maxY]){
+        ctx.fillStyle="#a88750";ctx.fillRect(0,y-3,this.room.width,6);
+      }
+    }
+    battleArt(ctx,this);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
       this.ripples=this.ripples.filter(r=>r.end>this.time);
@@ -3590,7 +3629,7 @@ export class Game {
       phase: this.phaseName,
       matchLeft: this.matchLeft(),
       board: touch?.board || this.input.keys.has("Tab") || this.phaseName === "podium",
-      slots: (this.player.slots || []).map((slot, index) => ({
+      slots: (this.online?[]:this.player.slots || []).map((slot, index) => ({
         kind:slot.kind, key: index + 1,
         label: SLOT_CODES[index]?.slice(-1),
         name: KIND[slot.kind]?.name || slot.kind,

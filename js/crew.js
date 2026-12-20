@@ -1,8 +1,9 @@
+import {motionFields} from "./motion-fields.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
   ["rook",  "#ff385c","#881c39","#ffd569","#ad613b", 30,  8,360,374],
   ["brine", "#549fff","#274478","#ffcc44","#7097cb",428,34,336,346],
-  ["wick",  "#38ffa6","#114944","#adffdc","#59ffc5",810, 8,320,372],
+  ["wick",  "#ff8c35","#77341e","#ffdb76","#59ffc5",810, 8,320,372],
   ["pinch", "#ff5929","#9a2919","#ffc359","#f44824",1202,70,344,326],
   ["pearl", "#ff42b0","#891252","#ffcb6e","#ed9967",1604,10,352,372],
   ["dredge","#ffaf35","#854527","#fff29c","#af672c",24,410,344,348],
@@ -42,9 +43,6 @@ const side=sheet("side",[
   [16,402,361,371],[414,396,367,375],[794,406,391,365],[1188,396,392,379],[1598,395,368,378]
 ]);
 const views=[side,null,front,null,side,away,back,away];
-// Blend only the two adjacent views. A shared transparent layer keeps their
-// combined alpha solid even over bright decks and translucent spawn protection.
-let layer;
 function paintView(c,look,pose,sky,flash){
   const view=views[pose]?.image.naturalWidth?views[pose]:null;
   const image=view?.image??atlas,frame=view?.frames[look.index]??look.frame;
@@ -91,38 +89,74 @@ function rim(look,color,view,image,frame){
   c.fillStyle=light;c.fillRect(0,0,96,96);
   rims.set(key,mask);return mask;
 }
-// Anchor every view at the belt. The weapon and hit scan still use the raw aim.
-export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
-  const sector=((viewIndex??Math.round(angle*4/Math.PI))%8+8)%8, first=Math.floor(sector);
-  const u=Math.min(1,Math.max(0,(sector-first-.14)/.72));
-  const weight=u*u*(3-2*u);
-  const residual=angle-(first+weight)*Math.PI/4;
-  const hover=look.key==="wick"?3+2*breath:0;
-  c.save();c.translate(0,11-hover);c.rotate(step*.055+.085*Math.sin(residual));
-  if(look.key==="wick" || look.key==="hex"){
-    for(let i=0;i<5;i++){
-      const life=(time*.65+i*.2)%1;
-      c.fillStyle=look.accent;
-      c.beginPath();c.arc(-14*Math.cos(angle)+Math.sin(i*7+time)*4,4-life*29,1.6*(1-life),0,Math.PI*2);c.fill();
+// Warp the closest key pose along its local optical flow. Each pixel has a
+// single source, even at the 7/0 seam. Only the baked 64 frames are drawn.
+const strips=new Map(),N=128,steps=8;
+function turns(look){
+  if(strips.has(look.key))return strips.get(look.key);
+  if(!motionFields[look.key]||![atlas,front.image,side.image,away.image,back.image].every(im=>im.naturalWidth))return;
+  const field=Int8Array.from(atob(motionFields[look.key]),v=>v.charCodeAt(0));
+  const canvas=document.createElement("canvas");
+  canvas.width=8*N;canvas.height=steps*N;
+  const c=canvas.getContext("2d",{willReadFrequently:true});
+  const out=c.createImageData(N,N);
+  for(let i=0;i<8;i++){
+    c.setTransform(N/40,0,0,N/40,(i+.5)*N,N);
+    paintView(c,look,i,null,0);
+    const src=c.getImageData(i*N,0,N,N).data;
+    c.resetTransform();
+    for(const dir of [1,-1]){
+      const offset=1600*i+(dir<0?800:0);
+      const flow=new Float32Array(N*N*2);
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+        const u=Math.min(18.999,Math.max(0,(x+.5)*20/N-.5));
+        const v=Math.min(18.999,Math.max(0,(y+.5)*20/N-.5));
+        const a=u%1,b=v%1;
+        for(let d=0;d<2;d++){
+          const j=offset+2*(Math.floor(u)+20*Math.floor(v))+d;
+          flow[2*(y*N+x)+d]=((field[j]*(1-a)+field[j+2]*a)*(1-b)
+            +(field[j+40]*(1-a)+field[j+42]*a)*b)*N/320;
+        }
+      }
+      for(let j=1;j<=(dir===1?4:3);j++){
+        const weight=j/steps;
+        out.data.fill(0);
+        const dst=new Uint32Array(out.data.buffer),pixels=new Uint32Array(src.buffer);
+        for(let k=0;k<N*N;k++){
+          const x=k%N,y=k/N|0;
+          let u=x,v=y;
+          for(let iter=0;iter<2;iter++){
+            const l=2*(v*N+u);
+            u=Math.round(x-flow[l]*weight);v=Math.round(y-flow[l+1]*weight);
+            if(u<0||u>=N||v<0||v>=N)break;
+          }
+          if(u>=0&&u<N&&v>=0&&v<N)dst[k]=pixels[v*N+u];
+        }
+        c.putImageData(out,(dir===1?i:(i+7)%8)*N,(dir===1?j:steps-j)*N);
+      }
     }
   }
-  const next=(first+1)%8;
-  if(weight===0||weight===1){
-    paintView(c,look,weight===0?first:next,sky,flash);
-  }else{
-    if(!layer){
-      const canvas=document.createElement("canvas");
-      canvas.width=canvas.height=144;
-      layer=canvas.getContext("2d");
-      layer.setTransform(3.6,0,0,3.6,72,144);
+  strips.set(look.key,canvas);
+  return canvas;
+}
+
+export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
+  const sector=((viewIndex??angle*4/Math.PI)%8+8)%8;
+  const index=Math.round(sector*steps)%(8*steps);
+  const hover=look.key==="wick"?3+2*breath:0;
+  c.save();c.translate(Math.cos(angle)*1.3,11-hover+Math.sin(angle)*.85);
+  c.rotate(step*.055+.055*Math.cos(angle));
+  const sheet=turns(look);
+  if(!sheet)paintView(c,look,Math.round(sector)%8,sky,flash);
+  else{
+    const frame=[Math.floor(index/steps)*N,(index%steps)*N,N,N];
+    c.drawImage(sheet,...frame,-20,-40,40,40);
+    if(sky||flash){
+      c.globalCompositeOperation="screen";
+      c.globalAlpha*=Math.min(.86,flash+(sky?.strength||0)*.42);
+      const color=flash?"#fff1c9":sky.k<.5?sky.a.light:sky.b.light;
+      c.drawImage(rim(look,color,"turn"+index,sheet,frame),-20,-40,40,40);
     }
-    layer.clearRect(-20,-40,40,40);
-    layer.save();layer.globalAlpha=1-weight;
-    paintView(layer,look,first,sky,flash);
-    layer.globalCompositeOperation="lighter";layer.globalAlpha=weight;
-    paintView(layer,look,next,sky,flash);
-    layer.restore();
-    c.drawImage(layer.canvas,-20,-40,40,40);
   }
   c.restore();
 }

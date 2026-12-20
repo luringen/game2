@@ -138,7 +138,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" pts":
     result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+(row.objective===1?" capture":" captures"):
     result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
-    row.frags+(row.frags===1?" kill":" kills")+"  ·  "+row.powerups+(row.powerups===1?" powerup":" powerups");
+    row.frags+(row.frags===1?" kill":" kills")+"  ·  "+row.powerups+(row.powerups===1?" coin":" coins");
   text(c,result.detail || (result.comeback?"MONSTER WINS – THE ULTIMATE COMEBACK!":"★   W I N N E R   ★"),mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
   text(c,result.title,mid,titleY+5,portrait?68:64,"#9d434a",W-62,true);
   text(c,result.title,mid,titleY,portrait?68:64,"#fff8df",W-62,true);

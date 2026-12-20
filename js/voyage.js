@@ -92,7 +92,7 @@ export function deckSky(c,g,x,y,w,h,pool){
     c.stroke();c.globalAlpha=1;
   }
   // Light catches the engraved compass and the brass inlay on each platform.
-  c.save();c.translate(1220,739);c.strokeStyle=s.light;
+  c.save();c.translate(1220,1139);c.strokeStyle=s.light;
   c.globalAlpha=s.strength*(.38+.21*pulse+.19*end);c.lineWidth=1.6;
   c.beginPath();
   for(let i=0;i<64;i++){
@@ -100,7 +100,7 @@ export function deckSky(c,g,x,y,w,h,pool){
   }
   c.stroke();c.beginPath();c.arc(0,0,85,0,Math.PI*2);c.stroke();
   c.restore();
-  for(const yy of [346,1132]){
+  for(const yy of [746,1532]){
     c.strokeStyle=s.light;c.lineWidth=2;c.globalAlpha=s.strength*(.28+.23*pulse);
     c.beginPath();c.arc(1220,yy,82,0,Math.PI*2);c.stroke();
   }
@@ -109,23 +109,23 @@ export function deckSky(c,g,x,y,w,h,pool){
     if(!weight)continue;
     const fire=phase===chapters[1],moon=phase===chapters[3];
     for(let i=0;i<(low?7:13);i++){
-      const u=((i*457+t*phase.wind)%3000)-280,v=80+(i*617)%1340+55*Math.sin(i+t*.45);
+      const u=((i*457+t*phase.wind)%3000)-280,v=80+(i*617)%2120+55*Math.sin(i+t*.45);
       if(u<x-410||u>x+w+410||v<y-210||v>y+h+210)continue;
       c.save();c.translate(u,v);c.scale(1,fire?.23:.44);
       pool(c,0,0,390,phase.mist,weight*(.18+pulse*.11+end*.13));c.restore();
     }
     if(!fire){
-      c.save();c.translate(1220,739);c.rotate(t*.14);c.scale(1,.21);
+      c.save();c.translate(1220,1139);c.rotate(t*.14);c.scale(1,.21);
       pool(c,0,0,370,phase.mist,.21*weight);c.restore();
     }
     const intensity=moon?.16+end*.17+pulse*.21:.19+.07*pulse;
-    pool(c,1220,740,570,phase.light,weight*intensity);
+    pool(c,1220,1139,570,phase.light,weight*intensity);
     if(g.calm)continue;
     c.fillStyle=phase.light;
     for(let i=0;i<(low?65:155);i++){
       const life=(i*.382+t*(fire?.31:.14))%1;
       const u=(i*313+phase.wind*t+14*Math.sin(t+i))%2480;
-      const v=(i*97+1590-life*(fire?247:105))%1510;
+      const v=(i*97+2390-life*(fire?247:105))%2310;
       if(u<x||u>x+w||v<y||v>y+h)continue;
       c.globalAlpha=weight*Math.sin(life*Math.PI)*.8;
       c.fillRect(u,v,1.3+i%3,fire?5:2);

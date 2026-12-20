@@ -17,7 +17,7 @@
       <h1>Rogue <em>Seas</em></h1>
       <p class="sub">Crew account</p>
       <p class="fine">Name: 2–16 characters · Password: 8 or more</p>
-      <p class="controls">SPACE · Dash　 Q · Knife　 Right click · Hook<br>CTRL · Grenade　 SHIFT · Shield　 Mouse4 · Lower shield</p>
+      <p class="controls">WASD · Move　 LMB · Attack　 Q / E · Skills　 R · Ultimate<br>Space · Dash　 RMB · Hook　 Shift · Shield　 T · Dance</p>
       <label for="name">Choose a name</label>
       <input id="name" name="name" maxlength="16" placeholder="Username" required minlength="2" autocomplete="username" spellcheck="false" />
       <input id="pass" required minlength="8" maxlength="128" type="password" placeholder="Password" autocomplete="current-password">
@@ -34,11 +34,11 @@
       </header>
       <div id="spotlight">
         <canvas width="440" height="440" aria-hidden="true"></canvas>
-        <div><strong aria-live="polite"></strong><span>Shot color</span></div>
-        <button type="button" id="play">Choose ability</button>
+        <div><strong aria-live="polite"></strong><span>Iron Captain</span></div>
+        <button type="button" id="play">Choose lobby</button>
         <p class="status" id="status" role="status"></p>
       </div>
-      <div id="roster" role="group" aria-label="Characters"></div>
+      <div id="hero-select"><div id="roster" role="group" aria-label="Characters"></div><div id="hero-guide"></div></div>
     </section>
   </div>
   <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Back</button></dialog>
@@ -46,20 +46,17 @@
     <header><h2 id="harbor-title">Choose a lobby</h2><span>Up to 4 players</span></header>
     <div id="room-list"></div>
     <output role="status"></output>
-    <footer><button id="back-skill">‹ Abilities</button></footer>
+    <footer><button id="back-skill">‹ Heroes</button></footer>
   </dialog>
   <button id="outfit" hidden>Change pirate</button>
   <button id="stats" hidden>🏆 Leaderboard</button>
   <button id="ready" hidden></button>
   <dialog id="modes" aria-labelledby="mode-title">
-    <header><h2 id="mode-title">Start Game</h2><button aria-label="Close">×</button></header>
+    <header><h2 id="mode-title">Deathmatch</h2><button aria-label="Close">×</button></header>
     <div>
       <button data-mode="dm"><b>⚔</b>Deathmatch<small>Most kills in 5 minutes.</small></button>
-      <button data-mode="ctf"><b>⚑</b>Capture the Flag<small>Touch enemy flags to steal. Bring 3 home with your flag safe.</small></button>
-      <button data-mode="hill"><b>♛</b>King of the Hill<small>First to 45 points. Hold alone. Center scores double during Crown Rush.</small></button>
-      <button data-mode="monster"><b>☠</b>Monster Mode<small>One random hunter. Three lives each. Slay the beast or devour the crew.</small></button>
     </div>
-    <footer>Pick a mode to ready up. Only players who accept join you.</footer>
+    <footer>Free-for-all · Five minutes · Most eliminations wins.</footer>
   </dialog>
   <dialog id="records"><button>Close</button><h2>Leaderboard</h2><nav><button>Leaderboard</button><button>Rivals</button></nav><section></section></dialog>
   <form id="chat" class="hidden" autocomplete="off">
