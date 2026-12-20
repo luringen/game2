@@ -177,6 +177,7 @@ function mapPad(c,b) {
 export function furnishClub(c) {
   c.save();
   // Curved brass TV surround, walnut speaker grilles and a fluted console.
+  c.translate(1040,0);
   glow(c,780,180,360,"#59deff66");
   box(c,491,44,578,216,21,"#2b1539aa",null);
   box(c,500,40,560,178,15,brass(c,40,178),ink,4);
@@ -188,8 +189,10 @@ export function furnishClub(c) {
     for(let j=0;j<12;j++) box(c,x+(x<780?1:-1)*j*5,207,3.5,32,1,"#bd8359",null);
   }
   box(c,577,204,406,38,8,"#271931","#d69d63",1);
-  for(const b of HUB_MAPS) mapPad(c,b);
+
   for(const s of HUB_SEATS) seat(c,s);
+  c.translate(-1040,0);
+  for(const b of HUB_MAPS) mapPad(c,b);
   for(const b of HUB_ARCADES) cabinet(c,b);
   c.restore();
 }

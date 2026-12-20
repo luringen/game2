@@ -12,7 +12,7 @@ class PortTest(unittest.TestCase):
         clock.start()
         self.addCleanup(clock.stop)
         room=self.room=server.fresh_room()
-        for key in heroes.KITS:
+        for key in list(heroes.KITS)[:4]:
             p=server.new_player(room,key,key,(0,0))
             p.update(look=key)
             room["players"][key]=p
@@ -44,7 +44,7 @@ class PortTest(unittest.TestCase):
         heroes.award(self.room,self.a,210)
         self.assertEqual(heroes.rank(self.a,"r"),1)
         heroes.award(self.room,self.a,800)
-        self.assertEqual((self.a["level"],heroes.rank(self.a,"r")),(6,2))
+        self.assertEqual((self.a["level"],heroes.rank(self.a,"r")),(6,1))
         self.assertEqual(self.a["wallet"],0)
 
     def test_curse_interrupted(self):

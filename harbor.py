@@ -112,7 +112,7 @@ class Harbor:
         self.stage=0
         used=set()
         for p in room["players"].values():
-            i=("wick","rook","hex","pearl").index(p["look"])
+            i=tuple(heroes.KITS).index(p["look"])%4
             if i in used:i=min(set(range(4))-used)
             self.assign(p,i)
             used.add(i)
@@ -210,7 +210,7 @@ class Harbor:
 
     def bot(self,sim,p,now,dt):
         here=pos(p)
-        players=[v for v in sim.targets(p) if not v.get("npc")]
+        players=[v for v in sim.targets(p) if not v.get("npc") and v.get("hidden",0)<=now]
         chasing=next((v for v in players if v["escape"]),None)
         home=PORTS[p["port"]]
         if p["wallet"]>=165 or p["wallet"]+p["objective"]>=1000 or p["hp"]<38:p["homebound"]=True
@@ -234,6 +234,6 @@ class Harbor:
             x,y=p["x"]+step*cos(a),p["y"]+step*sin(a)
             if walk(x,y):p.update(x=x,y=y)
             else:p["path"]=[]
-        target=min((v for v in sim.targets(p) if dist(here,pos(v))<560 and sim.api.clear_shot(self.room,here,pos(v))),
+        target=min((v for v in sim.targets(p) if v.get("hidden",0)<=now and dist(here,pos(v))<560 and sim.api.clear_shot(self.room,here,pos(v))),
                    key=lambda v:dist(here,pos(v)),default=None)
         p.update(target=target,aim_error=.12*sin(now*3+p["port"]))

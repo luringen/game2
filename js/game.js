@@ -567,7 +567,7 @@ export class Game {
       settleTurn(f,dt);
     }
 
-    const living = this.fighters.filter((f) => f.respawn <= 0);
+    const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
       if (me && me.respawn <= 0) {
@@ -2940,7 +2940,7 @@ export class Game {
       });
       return;
     }
-    if(this.port){
+    if(this.port&&!hit.solid){
       this.net.send({t:"cast",slot:"hook",a:f.angle});
       this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
     }
@@ -2956,7 +2956,7 @@ export class Game {
       let water=false;
       for(let d=8;d<=range;d+=8){
         const u=x+d*Math.cos(angle),v=y+d*Math.sin(angle);
-        if(this.blocks.some(b=>circleHitsBox(u,v,6,b)))break;
+        if(this.blocks.some(b=>circleHitsBox(u,v,6,b)))return water?null:{x:u,y:v,solid:true};
         if(!dry(this,u,v))water=true;
         else if(water&&!this.blocks.some(b=>circleHitsBox(u,v,21,b)))return {x:u,y:v};
       }
@@ -3399,7 +3399,7 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if (this.port || (this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if (this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
@@ -3409,7 +3409,7 @@ export class Game {
         hull(ctx,this.calm?0:this.time);
         ctx.restore();
       }
-      if (this.place === "hub" && view.camX+halfW<2700) {
+      if (this.place === "hub" && left>=1040) {
         ctx.lineJoin = "round";
         for (const [size, color] of [[30,"#19889444"],[18,"#062b45aa"],[8,"#071d36aa"]]) {
           ctx.lineWidth = size;
@@ -3474,25 +3474,15 @@ export class Game {
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     const me=this.player;
-    if(me&&!this.frozen&&!me.monster&&!me.eaten&&!me.respawn&&!me.grapple&&!me.grappleCd&&!me.wall&&!me.root){
-      const lock=this.rayBlock(me.x,me.y,me.angle,GRAPPLE_RANGE);
-      if(lock){
-        ctx.save();ctx.translate(lock.x,lock.y);
-        ctx.strokeStyle="#112033";ctx.lineWidth=5;
-        ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
-        ctx.strokeStyle="#6bffdf";ctx.lineWidth=2;ctx.stroke();
-        ctx.rotate(me.angle);
-        for(let i=0;i<4;i++){
-          ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(12,-4);
-          ctx.lineTo(17,0);ctx.lineTo(12,4);ctx.stroke();
-        }
-        ctx.fillStyle="#ffffff";ctx.fillRect(-2,-2,4,4);ctx.restore();
-      }
+    if(me?.scoped&&!me.respawn){
+      ctx.save();ctx.translate(me.x,me.y);ctx.rotate(me.angle);
+      ctx.strokeStyle=kits[me.look.key].color;ctx.lineWidth=1.6;
+      ctx.setLineDash([14,5]);ctx.beginPath();ctx.moveTo(32,0);ctx.lineTo(1500,0);ctx.stroke();ctx.restore();
     }
     for(const p of this.particles){
       if(Math.abs(p.x-view.camX)<halfW+32&&Math.abs(p.y-view.camY)<halfH+32)drawParticle(ctx,p);
     }
-    const actors = this.fighters.filter((f) => f.respawn <= 0)
+    const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     if(dm&&this.bounds.minY>48){
       ctx.fillStyle="#040e1ec7";

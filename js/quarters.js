@@ -60,7 +60,7 @@ function cargo(c,x,y,kind){
     for(let i=-15;i<=15;i+=10)line(c,"#68301e",2,i,-18,i,18);
     oval(c,0,0,15,15,kind==="wine"?"#831e46":"#ffba47");
     c.rotate(-x*.01);c.fillStyle=kind==="wine"?"white":ink;c.font="bold 10px sans-serif";
-    c.textAlign="center";c.fillText(kind==="wine"?"WINE":"ALE",0,3);
+    c.textAlign="center";c.save();c.scale(-1,1);c.fillText(kind==="wine"?"WINE":"ALE",0,3);c.restore();
   }
   c.restore();
 }
@@ -82,7 +82,7 @@ export function quarters(c){
     line(c,"#ffdd9c65",2,x,564,x+18,545,x+36,564);
   }
   c.font="bold 22px Fredoka,sans-serif";c.textAlign="center";c.fillStyle="#ffdda0";
-  c.fillText("C R E W   Q U A R T E R S",421,507);
+  c.save();c.translate(421,507);c.scale(-1,1);c.fillText("C R E W   C A B I N",0,0);c.restore();
   for(const bottom of [false,true]){
     c.save();
     if(bottom){c.translate(0,1000);c.scale(1,-1)}

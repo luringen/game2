@@ -250,11 +250,11 @@ export function standard(c,x,y,t,skull){
 export function tails(c,f,look,a,t){
   const run=f.gait||0, dash=f.lunge||0;
   const dx=-Math.cos(a)*.58-(f.walkX||0)*(.68+dash),dy=-Math.sin(a)*.45-(f.walkY||0)*.62;
-  const length=[23,19,32,14,30,17,28,16,24,18][look.index]??20;
+  const length=16+run*3;
   const turn=f.turnLean||0;
   for(const d of [-1,1]){
     const x=dx*length+d*10+9*turn+Math.sin(t*4+d)*3;
-    const y=8+dy*length+Math.sin(t*5+d)*2-run*4;
+    const y=8+Math.max(-8,Math.min(15,dy*length))+Math.sin(t*5+d)*1.4-run*2;
     const g=c.createLinearGradient(0,-7,x,y);
     g.addColorStop(0,ink);g.addColorStop(.64,look.cloth);g.addColorStop(1,look.body);
     c.beginPath();c.moveTo(d*3,-7);c.lineTo(d*13,-9);

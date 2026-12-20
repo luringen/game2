@@ -14,9 +14,11 @@ const designs = [
 ];
 
 export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
-  [key,{key,name:key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
+  [key,{key,name:({brine:"Rime",dredge:"Fuse"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
+// Rime shares Pearl's eight-direction rig with a separate ice palette.
+Object.assign(crew.brine,{index:crew.pearl.index,frame:crew.pearl.frame,cloth:"#173d77",body:"#6edfff",accent:"#b8ffff"});
 export const atlas = new Image();
 atlas.src = "img/crew.png";
 
@@ -55,7 +57,16 @@ function paintView(c,look,pose,sky,flash){
     c.beginPath();c.arc(0,-12,16,0,Math.PI*2);c.fill();
     c.restore();return;
   }
+  if(look.key==="brine")c.filter="hue-rotate(-128deg) saturate(.86) brightness(1.28)";
   c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
+  if(look.key==="brine"){
+    c.filter="none";
+    for(let i=-2;i<=2;i++){
+      const u=i*3.1,v=-dh*.81+Math.abs(i)*.45;
+      c.beginPath();c.moveTo(u-2,v);c.lineTo(u,v-8+Math.abs(i)*1.6);c.lineTo(u+2,v);
+      c.fillStyle=i%2?"#74eaff":"#e4fffc";c.fill();
+    }
+  }
   if(sky){
     c.save();c.globalCompositeOperation="screen";
     const alpha=c.globalAlpha*sky.strength*(.41+.17*sky.pulse+.35*sky.flash);
@@ -94,8 +105,9 @@ function rim(look,color,view,image,frame){
 const strips=new Map(),N=128,steps=8;
 function turns(look){
   if(strips.has(look.key))return strips.get(look.key);
-  if(!motionFields[look.key]||![atlas,front.image,side.image,away.image,back.image].every(im=>im.naturalWidth))return;
-  const field=Int8Array.from(atob(motionFields[look.key]),v=>v.charCodeAt(0));
+  const rig=look.key==="brine"?"pearl":look.key;
+  if(!motionFields[rig]||![atlas,front.image,side.image,away.image,back.image].every(im=>im.naturalWidth))return;
+  const field=Int8Array.from(atob(motionFields[rig]),v=>v.charCodeAt(0));
   const canvas=document.createElement("canvas");
   canvas.width=8*N;canvas.height=steps*N;
   const c=canvas.getContext("2d",{willReadFrequently:true});

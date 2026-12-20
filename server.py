@@ -24,11 +24,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 6
+HERO_PROTOCOL = 7
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("wick","rook","hex","pearl")
+LOOKS = tuple(heroes.KITS)
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_SPAWNS = ((780, 640), (680, 720), (900, 700), (740, 800), (980, 760), (620, 640), (1040, 660), (860, 840))
@@ -50,9 +50,10 @@ FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 3680, 1000
-MAP_BUTTONS = {"riviera": (780, 324)}
+HUB_SPAWNS=tuple((x+1040,y) for x,y in HUB_SPAWNS)
+MAP_BUTTONS = {"riviera": (1820, 324)}
 COINS_ON = False
-RANGE_COVER=((1850,500,26,132),(2340,480,26,132))
+RANGE_COVER=((2790,500,26,132),(3450,480,26,132))
 GUN_DAMAGE = 34
 COMBO_TIME = 3
 HEAL = 40
@@ -234,9 +235,11 @@ def dm_corners(*boxes):
 DM_TIMBER = dm_corners((316,653,36,128),(545,330,160,40),(1000,981,114,28))
 CARGO = dm_corners((960,500,58,58))
 CARGO_HP = 90
+DM_PLATS=tuple((i,k,x+(-150 if x<1220 else 150),y+(-105 if y<672 else 105),w,h,r) for i,k,x,y,w,h,r in PLATS)
+DM_CENTERS=[(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
 DM_FIXED = ((0,0,WORLD_W,WALL),(0,DM_H-WALL,WORLD_W,WALL),
             (0,0,DM_EDGE,DM_H),(WORLD_W-DM_EDGE,0,DM_EDGE,DM_H),
-            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes()))
+            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes(DM_PLATS)))
 
 def arena_height(room):
     if room["mode"]=="harbor":return harbor.HEIGHT
@@ -1249,6 +1252,7 @@ def kill_player(room, victim, attacker):
         attacker["shield"] += bonus
         broadcast(room, {"t":"bounty", "id":attacker["id"], "bonus":bonus, "shield":attacker["shield"]})
     if room.get("portgame"):room["portgame"].death(victim,attacker,combat_time(room))
+    if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     victim.update(brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
@@ -1404,7 +1408,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
         if room["portgame"].done:return
         victim.update(channel=None,interrupted=combat_time(room)+.15)
         if attacker:amount=max(1,round(amount*.76))
-    if room["mode"] in MODES:amount=heroes.mitigate(victim,amount,combat_time(room))
+    if attacker and source in (attacker["look"]+"q",attacker["look"]+"r"):amount=heroes.cap(victim)+victim["shield"]
     before=victim["hp"]
     soaked = absorb(victim, amount)
     source=source or ("knife" if knife else "pistol")
@@ -1923,7 +1927,7 @@ def deck_clear(room,start,end,radius):
 
 def plan_bot(room, bot, now):
     pos = position(bot)
-    enemies = [p for p in room["players"].values() if p is not bot and p["alive"] and not allies(p,bot)]
+    enemies = [p for p in room["players"].values() if p is not bot and p["alive"] and p.get("hidden",0)<=now and not allies(p,bot)]
     enemies.sort(key=lambda p: math.dist(pos, position(p)))
     if room["mode"]=="ctf":
         carrier=room["flags"][bot["team"]]["carrier"]
@@ -1947,7 +1951,10 @@ def plan_bot(room, bot, now):
         bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(1.5/2 if bot["level"] >= 5 else 1)
 
     supplies = []
-    if bot["hp"] <= 55:
+    if room["mode"]=="dm":
+        supplies=[position(item) for item in room["battle"].coins if now>=item["at"]
+                  and (bot["hp"]<=55 if item.get("heal") else distance>290 and bot["level"]<6)]
+    elif bot["hp"] <= 55:
         supplies = [spot for spot, pack in zip(pack_spots(room), room["packs"]) if pack["ready"]]
     if not supplies and distance > 290 and bot["level"] < MAX_LEVEL:
         supplies = [position(item) for item in room["items"] if now >= item["until"]]
@@ -2142,7 +2149,7 @@ def tick_bots(room, dt, now):
                 continue
             x,y = respawn_spot(room,bot)
             set_level(bot,bot["level"])
-            bot.update(x=x,y=y,hp=heroes.cap(bot),xp_budget=heroes.cap(bot),alive=True,tide_until=0,safe=now+SAFE_TIME,path=[],think=0,
+            bot.update(weapon=heroes.best(bot),x=x,y=y,hp=heroes.cap(bot),xp_budget=heroes.cap(bot),alive=True,tide_until=0,safe=now+SAFE_TIME,path=[],think=0,
                        target=None,fire_at=now+.45,dodge_until=0)
         if now<bot.get("root",0):continue
         if room.get("portgame"):
@@ -2150,7 +2157,7 @@ def tick_bots(room, dt, now):
         else:
             if now >= bot["think"]:plan_bot(room,bot,now)
             move_bot(room,bot,dt,now)
-        for i, spot in enumerate(pack_spots(room)):
+        for i, spot in enumerate(() if room["mode"] in MODES else pack_spots(room)):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
         if bot["level"] < MAX_LEVEL:
@@ -2159,16 +2166,17 @@ def tick_bots(room, dt, now):
                     on_take(room,bot,item)
                     break
         target=bot.get("target")
-        if target and target.get("alive",True) and now>=bot["fire_at"]:
+        if target and target.get("hidden",0)<=now and target.get("alive",True) and now>=bot["fire_at"]:
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             for slot in ("r","q","e","a"):
-                if bot["look"]=="rook" and d>{"q":530,"e":250,"r":285,"a":340}[slot]:continue
+                if slot=="q" and d>99:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if bot["look"]=="pearl" and slot=="r" and d>300:continue
-                repeat=slot=="r" and bot["steps"] and bot["combo_end"]>now
-                if (repeat or bot["cd"].get(slot,0)<=now) and heroes.rank(bot,slot):
+                if slot=="a" and bot["weapon"]==3 and d>157:
+                    bot["weapon"]=1
+                elif slot=="a" and d<145:bot["weapon"]=heroes.best(bot)
+                if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17
                     break
@@ -3063,6 +3071,7 @@ async def on_spawn(room, player, msg):
             spot = pick_spawn(room)
     player["x"], player["y"] = spot
     player["tide_until"]=0
+    player["weapon"]=heroes.best(player)
     player["hp"] = player["xp_budget"] = heroes.cap(player)
     player["alive"] = True
     player["dodge"] = False

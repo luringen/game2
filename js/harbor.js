@@ -166,7 +166,7 @@ export function portHud(c,h,w,height){
   const event=p.winner?"THE GREAT ESCAPE":p.note||(fleeing?fleeing.name+" · ESCAPE "+Math.ceil(fleeing.escape)+"s":p.open?"CURSED CHEST  ·  MAIN DECK": "CURSED CHEST IN "+p.next+"s");
   label(c,stages[p.stage]+"   •   "+me.gold+" / 1000 BANKED",w/2,68,colors[p.stage],13);
   label(c,event,w/2,89,gold,w<600?11:15);
-  if(h.player.hero?.wallet>0&&!h.touch)label(c,h.player.hero.wallet+" AT RISK  ·  RETURN TO THE GOLD SHIP",w/2,height-102,gold,12);
+  if(h.player.hero?.wallet>0&&!h.touch)label(c,h.player.hero.wallet+" AT RISK  ·  RETURN TO YOUR SHIP",w/2,height-169,gold,12);
   const [,,world,docks,[cx,cy]]=h.layout;
   const size=h.chart?Math.min(w-32,(height-180)*1.5):Math.min(172,w*.21,height*.3);
   const x=h.chart?(w-size)/2:w-size-14,y=h.chart?94:h.touch?98:110;

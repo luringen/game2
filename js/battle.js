@@ -1,3 +1,4 @@
+import {drawCrystal} from "./power.js";
 import {kraken,portUnit} from "./harbor.js";
 import {crew,pirateBody} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
@@ -69,7 +70,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind],t){
 function zone(c,[owner,slot,x,y,r,left],me,t){
   c.save();c.translate(x,y);
   const edge=owner===me?"#80ffdf":"#ff8b67",vortex=slot==="r";
-  const tint=slot==="slam"?"#ffa452":vortex?"#bf66ff":"#6cde9c";
+  const tint=slot==="ice"?"#78eaff":slot==="slam"?"#ffa452":vortex?"#bf66ff":"#6cde9c";
   oval(c,0,0,r,r,tint+"21",edge);
   c.rotate(vortex?-t*2:t*.42);
   for(let j=0;j<12;j++){
@@ -78,7 +79,12 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
     c.beginPath();c.moveTo(r-14,0);c.quadraticCurveTo(r*.39,r*.32,12,0);
     c.strokeStyle=tint+"91";c.lineWidth=vortex?4:1.6;c.stroke();
   }
-  if(vortex){
+  if(slot==="ice"){
+    for(let i=0;i<6;i++){
+      c.rotate(tau/6);line(c,"#a4f6ff",2,0,0,69,0,50,13,69,0,50,-13);
+      for(let j=0;j<7;j++)oval(c,23+j*18,23*Math.sin(t*3+i*j),2,3,"#d4ffff");
+    }
+  }else if(vortex){
     oval(c,0,0,30,30,"#180928",tint);
     c.beginPath();c.arc(0,0,r*Math.min(1,Math.max(0,left/1.65)),0,tau);
     c.strokeStyle=edge;c.lineWidth=3;c.stroke();
@@ -93,18 +99,25 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   c.save();c.translate(x,y);c.rotate(a);
   c.translate(Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed,0);
   glow(c,0,0,Math.min(86,r*4),color+"76");
-  if(key==="pearl"){
+  if(slot==="r"||key==="wick"){
+    const len=slot==="r"?155:62;
+    line(c,color+"66",12,-len,0,8,0);line(c,color,6,-len*.7,0,9,0);line(c,"white",2,-len*.45,0,11,0);
+    if(slot==="r"){
+      const n={wick:1,hex:3,brine:6,pearl:2,rook:4,dredge:5}[key];
+      for(let j=0;j<n;j++){
+        const s=Math.sin(t*22+j*tau/n);
+        line(c,color,2,-80,s*13,-36,-s*10,8,0);
+      }
+    }
+    if(slot==="e")line(c,color,4,-8,-14,10,0,-8,14);
+  }else if(key==="brine"){
+    c.rotate(t*6);for(let i=0;i<6;i++){c.rotate(tau/6);line(c,color,3,0,0,13,0,9,4)}
+  }else if(key==="dredge"){
+    oval(c,0,0,10,10,"#281b24",color);line(c,"#ffd450",3,-7,0,-18,4,-28,-2);
+  }else if(key==="pearl"){
     line(c,"#ff468b99",5,-56,0,0,0);
     line(c,"#ffc867",3,-7,-6,-7,6);
     line(c,"#fff6ff",3,-6,-3,16,0,-6,3,-6,-3);
-  }else if(key==="rook"&&slot==="q"){
-    const f=g.fighters.find(v=>v.id===owner);
-    if(f){
-      c.save();c.rotate(-a);c.setLineDash([6,3]);
-      line(c,"#e8c585",4,0,0,f.x-x,f.y-y);c.restore();
-    }
-    line(c,"#ffdb93",5,-16,0,13,0,1,-14,13,0,1,14);
-    line(c,"#fff",4,-8,-9,-8,9);
   }else{
     const length=key==="rook"?26:key==="pearl"?86:50;
     const tail=c.createLinearGradient(-length,0,0,0);
@@ -112,14 +125,20 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
     c.fillStyle=tail;c.beginPath();c.moveTo(-length,0);c.lineTo(0,r*.72);c.lineTo(0,-r*.72);c.fill();
     oval(c,0,0,r,r*.75,key==="hex"?"#511475":"#fff7cf",owner===g.netId?color:"#ff8657");
     if(key==="hex"){c.rotate(t*7);skull(c,0,0,r*.037)}
-    if(slot==="q"&&key==="wick"){c.rotate(t*9);line(c,"#ff9944",3,-r,0,r,0,0,0,0,r)}
+
   }
   c.restore();
 }
 export function battleArt(c,g){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
-  for(const [x,y] of b.coins)coin(c,x,y,t);
+  for(const [x,y,heal] of b.coins){
+    if(!heal){drawCrystal(c,{x,y,xp:true},t,1);continue}
+    glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
+    c.fillStyle="#125f4d";c.strokeStyle="#ffe5ae";c.lineWidth=2;
+    c.beginPath();c.roundRect(-18,-14,36,28,6);c.fill();c.stroke();
+    line(c,"#aaffd1",6,-10,0,10,0);line(c,"#aaffd1",6,0,-10,0,10);c.restore();
+  }
   for(const [x,y,ox,oy,left] of b.barrels||[]){
     const u=Math.max(0,Math.min(1,left/.28));
     c.save();c.translate(x+(ox-x)*u,y+(oy-y)*u-180*u*(1-u));
@@ -131,16 +150,21 @@ export function battleArt(c,g){
   for(const [x,y,left] of b.shadows||[]){
     c.save();c.translate(x,y);c.globalAlpha=.55;
     c.strokeStyle="#ff82da";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
-    c.scale(1.22,1.22);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5,t);c.restore();
+    c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);
   for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t);
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
+    if(f.hero?.caught){
+      const caster=g.fighters.find(q=>q.id===f.hero.caught);
+      if(caster)line(c,"#4affaa",4,caster.x,caster.y,f.x,f.y);
+      for(let j=0;j<3;j++)oval(c,f.x,f.y-15+j*10,30,9,"#39ff7344","#66ffaf");
+    }
     const age=g.time-Math.max(f.ascend??-2,f.spawnAt??-2);
     if(age>=0&&age<1.6){
-      const max=f.level===(g.port?6:12);
+      const max=f.level===(6);
       c.save();c.translate(f.x,f.y);c.globalAlpha=1-age/1.6;
       const col=max?"#ffdb68":"#70ffe6";
       for(let j=0;j<(max?18:9);j++){
@@ -150,7 +174,7 @@ export function battleArt(c,g){
       oval(c,0,10,28+age*64,13+age*31,"#0000",col);
       c.fillStyle=col;
       if(f.ascend>=g.time-1.6){
-        c.fillText("LEVEL "+f.level+(f.level===(g.port?4:5)?" · ULTIMATE UNLOCKED":max?" · MAX":""),0,-107);
+        c.fillText("LEVEL "+f.level+(f.level===(4)?" · DEADEYE UNLOCKED":max?" · MAX":""),0,-107);
         if(f.isPlayer)c.fillText(upgrade(f.look,f.level,g.port),0,-87);
       }
       c.restore();
@@ -164,6 +188,23 @@ export function battleArt(c,g){
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){
+      if(m.slot==="q"||m.slot==="a"&&m.n===3){
+        c.save();c.rotate(m.a);
+        const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
+        c.scale(1,dir);
+        const r=m.slot==="q"?96:148;
+        c.strokeStyle=m.color;c.lineWidth=7*(1-u)+1;
+        c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
+        c.restore();
+      }
+      if(m.slot==="r"){
+        c.save();c.rotate(m.a);
+        for(let i=0;i<6;i++){
+          const x=45+i*42*u;
+          oval(c,x,0,4+u*5,10+u*28,"#0000",m.color);
+        }
+        c.restore();
+      }
       if(m.slot!=="a")glow(c,0,0,m.n===3?137:84,m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"){
         c.rotate(m.a);

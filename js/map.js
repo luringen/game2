@@ -79,6 +79,7 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 }));
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
+export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x+(p.x<1220?-150:150),y:p.y+(p.y<672?-105:105)}));
 export const DM_PAD=467, DM_H=WORLD_H+2*DM_PAD, DM_EDGE=20;
 export const DM_SPAWNS=[[186,326],[2254,1152],[2254,326],[186,1152],[1220,170],[1220,1308],[270,739],[2170,739],[1220,-55],[1220,1533]].map(([x,y])=>({x,y:y+400}));
 export const DM_PACKS=[[130,150],[2310,1328],[2310,150],[130,1328]].map(([x,y])=>({x,y}));
@@ -102,9 +103,9 @@ export const HUB_SPAWNS = [
   { x: 620, y: 640 },
   { x: 1040, y: 660 },
   { x: 860, y: 840 },
-];
+ ].map(p=>({...p,x:p.x+1040}));
 export const HUB_MAPS = [
-  { id:"riviera", label:"START GAME", x:686, y:292, w:188, h:64, light:"#58ffec", dark:"#006857" },
+  { id:"riviera", label:"START GAME", x:1726, y:292, w:188, h:64, light:"#58ffec", dark:"#006857" },
 ];
 export function nearbyMap(player) {
   return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
@@ -114,9 +115,9 @@ export const HUB_SEATS = [
   { x:372, y:414, w:92, h:94, turn:1 }, { x:1096, y:414, w:92, h:94, turn:-1 },
 ];
 export const HUB_ARCADES = ["SURF","ORBIT","RUSH"].map((name,i)=>({
-  name, x:1114+i*131, y:117, w:112, h:165, color:["#49ffde","#ff78be","#ffcd55"][i],
+  name, x:2154+i*131, y:117, w:112, h:165, color:["#49ffde","#ff78be","#ffcd55"][i],
 }));
-export const HUB_TV = { x: 500, y: 48, w: 560, h: 210 };
+export const HUB_TV = { x: 1540, y: 48, w: 560, h: 210 };
 export const HUB_DUMMY = { x: 1360, y: 820, r: 26 };
 export const HUB_HOOK = { x: 1240, y: 690 };
 
@@ -127,12 +128,12 @@ export function itemPoint(plateau) {
 const LIP = 28;
 const GAP = 110;
 
-function plateauBoxes(escape=false) {
+function plateauBoxes(escape=false,plats=PLATEAUS) {
   const boxes = [];
   const add = (x, y, w, h) => {
     if (w > 2 && h > 2) boxes.push({ x, y, w, h });
   };
-  for (const p of PLATEAUS) {
+  for (const p of plats) {
     const { x, y, w, h } = p;
     const gx = x + (w - GAP) / 2;
     for(const edge of [x,x+w-LIP]){
@@ -172,7 +173,7 @@ export function shotBlocks(mode) {
   if(mode==="dm")return [
     {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_H-WALL,w:WORLD_W,h:WALL},
     {x:0,y:0,w:DM_EDGE,h:DM_H},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_H},
-    ...DM_TIMBER,...plateauBoxes().map(b=>({...b,y:b.y+DM_PAD})),...CARGO
+    ...DM_TIMBER,...plateauBoxes(false,DM_PLATFORMS).map(b=>({...b,y:b.y+DM_PAD})),...CARGO
   ];
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
@@ -195,7 +196,7 @@ export function inPalm(x, y, r = 0) {
   return PALMS.some((palm) => Math.hypot(x - palm.x, y - palm.y) < palm.r + r);
 }
 
-export const RANGE_COVER=[{x:1850,y:500,w:26,h:132},{x:2340,y:480,w:26,h:132}];
+export const RANGE_COVER=[{x:2790,y:500,w:26,h:132},{x:3450,y:480,w:26,h:132}];
 export function hubBlocks() {
   const t = 36;
   return [
@@ -203,14 +204,13 @@ export function hubBlocks() {
     { x: 0, y: HUB_H - t, w: HUB_W, h: t },
     { x: 0, y: 0, w: t, h: HUB_H },
     { x: HUB_W - t, y: 0, w: t, h: HUB_H },
-    { x: 500, y: 36, w: 560, h: 215 },
-    { x: 48, y: 180, w: 86, h: 150 },
-    { x: 1228, y: 678, w: 24, h: 24 },
+    { x: 1540, y: 36, w: 560, h: 215 },
+    { x: 1088, y: 180, w: 86, h: 150 },
     ...[0,1].flatMap(side=>[
-      {x:2650,y:side?626:36,w:54,h:338},
+      {x:976,y:side?626:36,w:54,h:338},
       ...Array.from({length:24},(_,i)=>{
         const h=46+Math.pow(i/24,2)*350;
-        return {x:2704+i*40,y:side?HUB_H-h:0,w:40,h};
+        return {x:936-i*40,y:side?HUB_H-h:0,w:40,h};
       }),
     ]),
     ...HUB_MAPS, ...HUB_ARCADES, ...RANGE_COVER,

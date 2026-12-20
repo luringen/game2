@@ -106,7 +106,7 @@ export function deckSky(c,g,x,y,w,h,pool){
   }
   c.stroke();c.beginPath();c.arc(0,0,85,0,Math.PI*2);c.stroke();
   c.restore();
-  for(const yy of g.port?[875,2060]:[746,1532]){
+  for(const yy of g.port?[875,2060]:[]){
     c.strokeStyle=s.light;c.lineWidth=2;c.globalAlpha=s.strength*(.28+.23*pulse);
     c.beginPath();c.arc(cx,yy,82,0,Math.PI*2);c.stroke();
   }

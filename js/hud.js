@@ -1,3 +1,4 @@
+import {weapon} from "./arsenal.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates,upgrade} from "./heroes.js";
 import {front,atlas} from "./crew.js";
@@ -112,73 +113,73 @@ export function abilities(h){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
     const cd=state?.cds[i+1]||0, key="QER"[i];
-    const max=h.lounge?2:delay-Math.max(0,rank-1)*(i===2?3:.6);
+    const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
-    if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(i===1?2:5)});
+    if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook",h.port?"M4":"RMB","hook",f.grappleCd,h.port?7:7.5,!!f.grapple);
+  add("hook","M5","hook",f.grappleCd,h.port?7:7.5,!!f.grapple);
   Object.assign(list.at(-1),{name:"Grappling Hook",desc:h.port?"Cross water to the opposite pier.":"Pull yourself to solid cover.",rank:1,max:h.lounge?0:h.port?7:7.5});
   add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
-  Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse4 lowers the shield.",rank:1,max:WALL_CD});
+  Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse 1 lowers the shield.",rank:1,max:WALL_CD});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:h.port?5:f.level>=5?1.5:2,bars:(h.port?[0]:[0,1]).map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
 }
 function bar(c,h,w,height){
-  const gates=h.port?portGates:baseGates;
-  const f=h.player,k=kits[f.look.key];if(!k)return;
-  const level=f.level||1,hero=f.hero,mouse=h.crosshair;
-  const width=h.touch?214:568;
-  const scale=Math.min(1,(w-(w>=740&&!h.touch?276:12))/width,height/440);
-  const x=(w-width*scale)/2,y=height-6;
-  c.save();c.translate(x,y);c.scale(scale,scale);
-  const hover=(u,v,a,b)=>!h.touch&&mouse&&(mouse.x-x)/scale>=u&&(mouse.x-x)/scale<=u+a&&(mouse.y-y)/scale>=v&&(mouse.y-y)/scale<=v+b;
-  panel(c,0,-80,width,80,"#9d7441","#05121cf7");
-  portrait(c,f,32,-45,60);
-  panel(c,17,-23,30,20,gold);text(c,level,32,-13,14,gold);
-  const ratio=level===(h.port?6:12)?1:Math.max(0,((hero?.xp||0)-xp[level-1])/(xp[level]-xp[level-1]));
-  c.fillStyle="#3d2630";c.fillRect(66,-69,140,16);
-  c.fillStyle="#178667";c.fillRect(66,-69,140*f.hp/f.maxHp,16);
-  c.fillStyle="#82f7be";c.fillRect(66,-69,140*f.hp/f.maxHp,2);
-  text(c,f.hp+" / "+f.maxHp,136,-61,13);
-  line(c,66,-50,140,ratio,"#50ccff");
-  text(c,"◉ "+(hero?.wallet||0),94,-36,13,gold);
-  text(c,level===(h.port?6:12)?"MAX":(hero?.xp||0)+" / "+xp[level]+" XP",166,-36,11,mint,79);
-  text(c,level===(h.port?6:12)?k.basic:"Next · "+upgrade(f.look,level+1,h.port),136,-16,11,gold,140);
-  if(h.touch){c.restore();return}
-  let tip;
-  panel(c,214,-68,48,57,k.color);
-  icon(c,k.gun,238,-49,25,k.color);text(c,f.look.key==="pearl"?"35%":hero?.stacks||0,238,-23,13,k.color);
-  if(hover(214,-68,48,57))tip=[k.passive,k.trait,k.basic+" · Passive rank "+(level>=8?2:1),level>=8?"Max rank":"Next upgrade · Level 8"];
-  let u=271;
-  for(const a of abilities(h)){
-    const ult=a.key==="R",size=ult?54:42,v=ult?-74:-67;
-    const ready=ult&&!a.cd&&!a.locked;
-    const col=a.locked?"#66818d":a.on||ready?gold:"QER".includes(a.key)?k.color:mint;
-    const up=h.time-f.ascend<1.6&&gates["QER".indexOf(a.key)]?.includes(level);
-    if((ready||up||a.flash)&&!h.calm){c.shadowColor=col;c.shadowBlur=9+4*Math.sin(h.time*5)}
-    panel(c,u,v,size,size,col,ready?"#412e12":"#071d2c");c.shadowBlur=0;
-    const cx=u+size/2,cy=v+size/2;
-    icon(c,a.icon||a.id,cx,cy,size*.59,a.timer?"#45556a":col);
+  const f=h.player,k=kits[f.look.key],level=f.level||1,s=f.hero;
+  if(!k||!s)return;
+  c.save();
+  c.translate(13,w<1270?60:12);
+  panel(c,28,3,200,h.port?86:62,gold);
+  portrait(c,f,34,32,74);
+  text(c,f.name+"   ·   Lv "+level,145,20,14,gold,143);
+  const hp=c.createLinearGradient(0,32,0,53);
+  hp.addColorStop(0,"#85f590");hp.addColorStop(1,"#08754d");
+  c.fillStyle="#44152a";c.fillRect(73,32,144,21);
+  c.fillStyle=hp;c.fillRect(73,32,144*f.hp/s.cap,21);
+  text(c,f.hp+" / "+s.cap,145,43,13);
+  if(h.port)text(c,"Bag "+s.wallet+"   •   Ship "+(h.port.ships.find(a=>a.id===f.id)?.gold||0),129,74,14,gold);
+  c.restore();
+  c.save();c.translate(w/2,height-10);
+  const scale=Math.min(1,w/690);c.scale(scale,scale);
+  panel(c,-248,-104,496,104,gold);
+  const ratio=level>=6?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
+  c.fillStyle="#271738";c.fillRect(-240,-99,480,17);
+  c.fillStyle="#a052f3";c.fillRect(-240,-99,480*ratio,17);
+  c.fillStyle="#e1aeff";c.fillRect(-240,-99,480*ratio,3);
+  for(let i=1;i<20;i++){c.fillStyle="#090d2588";c.fillRect(-240+i*24,-99,1,17)}
+  text(c,level>=6?"MAX LEVEL":s.xp+" / "+xp[level]+" XP   •   Next  "+upgrade(f.look,level+1),0,-90,12);
+  const list=abilities(h);
+  for(const [i,a] of list.entries()){
+    const x=-195+i*78,y=-48,col=a.locked?dim:i===1?k.color:i<3?gold:mint;
+    const bg=c.createRadialGradient(x,y,1,x,y,39);
+    bg.addColorStop(0,col+"80");bg.addColorStop(1,"#04101e");
+    panel(c,x-31,y-29,62,58,col,bg);
+    c.shadowBlur=7;c.shadowColor=col;
+    if(i===0||i===2){
+      c.save();c.translate(x,y);c.rotate(-.64);
+      const n=i===0?41:62;c.scale(54/n,54/n);
+      weapon(c,i===0?"knife":"sniper",-n/2,-1);c.restore();
+    }else icon(c,a.icon||a.id,x,y,38,col);
+    if(i===1){
+      c.save();c.translate(x,y);c.rotate(.26);
+      for(let n=0;n<12;n++){c.rotate(Math.PI/6);c.fillStyle=col;c.fillRect(0,-26,1,n%3?2:5)}
+      c.restore();
+    }c.shadowBlur=0;
     if(a.timer){
-      c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,size*.43,Math.PI*(2*a.fill-.5),1.5*Math.PI);
-      c.fillStyle="#00091cc9";c.fill();
-      text(c,a.timer,cx,cy,15,a.locked?gold:"white");
+      c.beginPath();c.moveTo(x,y);c.arc(x,y,29,-Math.PI/2,Math.PI*(1.5-2*a.fill));c.fillStyle="#02091bd9";c.fill();
+      text(c,a.timer,x,y,19);
     }
-    text(c,a.recast||a.key,cx,-12,a.recast?9:11,col);
-    if(a.recast)line(c,u+3,v+size-5,size-6,a.fill,gold);
-    if(a.bars)a.bars.forEach((b,i)=>line(c,u+3+i*19,v+size-5,17,b));
-    if(hover(u,v,size,-v))tip=[a.name,a.desc,"Damage "+(a.damage||0)+"  ·  "+a.max.toFixed(1)+"s cooldown  ·  Rank "+a.rank,
-      a.next?(a.locked?"Unlock":"Next upgrade")+" · Level "+a.next:"Max rank"];
-    u+=size+6;
+    text(c,a.recast||a.key,x,-10,12,col);
+    if(Math.abs(h.crosshair?.x-w/2-x*scale)<32*scale&&Math.abs(h.crosshair.y-height+10-y*scale)<30*scale){
+      panel(c,-219,-174,438,56,col);text(c,a.name,0,-157,16,col);text(c,a.desc,0,-135,13,"white",420);
+    }
   }
-  if(tip){
-    panel(c,184,-184,376,97,gold,"#06121bfa");
-    tip.forEach((t,i)=>text(c,t,372,-166+i*21,i?13:16,[gold,"white",mint,gold][i],360));
-  }
+  if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
+  text(c,f.scoped?"DEADEYE   •   M1 FIRE   /   RMB CANCEL":("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shotgun "+(level<4?"[4]":"")+"     3  Saber "+(level<6?"[6]":"")+"     •     Equipped "+s.weapon),0,-118,14,f.scoped?gold:mint);
   c.restore();
 }
 function header(c,h,w){
@@ -408,6 +409,15 @@ export function arenaHud(c,h,w,height){
       c.restore();
     }
   }
-  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold);
+  if(h.player?.scoped&&!h.frozen&&h.crosshair){
+    const {x,y}=h.crosshair;
+    c.save();c.translate(x,y);
+    c.strokeStyle="#ffe7b0";c.lineWidth=1.6;
+    c.beginPath();c.arc(0,0,49,0,Math.PI*2);c.stroke();
+    for(let i=0;i<4;i++){c.rotate(Math.PI/2);c.fillStyle="#ffe7b0";c.fillRect(22,-1,42,2);
+      for(let j=0;j<4;j++)c.fillRect(28+j*6,-4,1,8)}
+    c.restore();
+  }
+  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.scoped||h.player.gold);
   c.restore();
 }

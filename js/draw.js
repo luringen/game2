@@ -1,6 +1,6 @@
 import {oak,rose,bulwark,lantern,platform,mast,standard,tails} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
-import {DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_PLATFORMS,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -165,15 +165,11 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.save();ctx.translate(0,-DM_PAD);
     deckFloor(ctx,WORLD_W,DM_H,[[1220,220,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2020,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]);
     ctx.save();
-    for(let i=0;i<8;i++){
-      ctx.fillStyle=wash(ctx,363+i*8,371+i*8,"#a87c4f","#43302a","#201a1b");
-      ctx.fillRect(1115,363+i*8,210,8);
-    }
     for(const x of [1800,2150])mast(ctx,x,299);
     for(const x of [1020,1420])mast(ctx,x,215);
     ctx.restore();
     ctx.restore();
-    for(const y of [279,WORLD_H-279])rose(ctx,1220,y,82);
+
     rose(ctx,1220,672,164);
   } else if (club) clubFloor(ctx);
   else {
@@ -1131,7 +1127,7 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
   }
   ctx.restore();
 
-  for (const p of PLATEAUS) {
+  for (const p of escape?PLATEAUS:DM_PLATFORMS) {
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
       tile.width=p.w+40;tile.height=p.h+180;
@@ -1783,12 +1779,6 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2-cast*2+brace*1.4);
   ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
   ctx.scale(1+breath*idle*.017+lunge*.06+cast*.035,1-breath*idle*.014-lunge*.13-brace*.035);
-  if(cast>0){
-    const handX=xAim*20-yAim*13,handY=yAim*14+xAim*13-6;
-    glow(ctx,handX,handY,cast*19,look.accent+"a8");
-    limb(ctx,0,3,handX*cast,handY*cast,look.cloth,5);
-    blob(ctx,handX*cast,handY*cast,4,4,0,look.skin,1.5);
-  }
   pirateBody(ctx,look,stride,breath,flash,time,sky,angle,f.viewIndex);
   ctx.restore();
 }
@@ -1817,8 +1807,50 @@ function castFocus(c,hex,kick,t,age){
   for(let i=0;i<3;i++){c.rotate(Math.PI*2/3);c.fillRect(7,-1,2,2)}
 }
 
+const styles={
+  wick:["#43ff96",1,.7],rook:["#ffae43",-1,1.3],hex:["#d07aff",1,1.1],
+  pearl:["#ff7ddb",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
+};
+function heroGrip(c,f,look,t){
+  const [col,dir,weight]=styles[look.key],age=f.castAge??1;
+  const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
+  const blade=f.spell==="q"&&u<1,saber=f.hero.weapon===3;
+  const firing=f.spell==="a"&&u<1;
+  c.save();c.rotate(f.angle);c.translate(8,Math.cos(f.angle)*5);
+  if(blade||(saber&&!f.scoped&&!(f.spell==="r"&&age<.34))){
+    const swing=blade||firing?u:.48;
+    c.scale(1,dir);c.rotate((swing-.5)*weight);
+    glow(c,43,4,36,col+"88");
+    if(saber&&!blade)c.filter="hue-rotate("+({wick:-132,rook:100,hex:0,pearl:47,brine:-70,dredge:80}[look.key])+"deg)";
+    cutlass(c,swing,saber&&!blade);c.filter="none";
+    if(u<1){
+      c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,blade?59:98,-1.2,-1.2+u*2.7);c.stroke();
+    }
+  }else if(f.scoped||(f.spell==="r"&&age<.34)){
+    c.rotate(-kick*.022*dir);firearm(c,"sniper",kick,t,col);
+    glow(c,54,6,19,col+"bb");c.fillStyle=col;c.fillRect(22,4,36,2);
+  }else if(look.key==="pearl"){
+    c.rotate(-.27+Math.sin(u*Math.PI)*1.3);
+    c.fillStyle="#dfb865";c.fillRect(7,-4,5,21);
+    c.fillStyle=wash(c,0,12,"#4f2da2","#fff","#a14af4");c.beginPath();
+    c.moveTo(12,1);c.lineTo(62,-3);c.lineTo(48,9);c.lineTo(12,12);c.fill();
+    c.strokeStyle="#79faff";c.lineWidth=2;c.beginPath();
+    for(let i=0;i<9;i++)c.lineTo(11+i*6,5+Math.sin(t*31+i*4)*4);c.stroke();
+  }else if(look.key==="hex"||look.key==="brine"){
+    c.rotate(dir*.34*Math.sin(u*Math.PI));castFocus(c,look.key==="hex",kick,t,age);
+    glow(c,38,8,18,col+"92");
+  }else if(look.key==="dredge"){
+    c.translate(15-kick,7);launcherArt(c,Math.min(.33,age),look.accent);
+  }else{
+    firearm(c,look.key==="rook"?"shell":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol",kick,t,col);
+    if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
+  }
+  c.restore();
+}
+
 function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
     if(opacity<=0)return;
+    if(f.hero&&styles[look.key])return heroGrip(ctx,f,look,time);
     ctx.save();ctx.globalAlpha*=opacity;
     ctx.rotate(f.angle);
     if(!f.knifeT){
@@ -1923,6 +1955,12 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
+  if(f.hero?.hidden)ctx.globalAlpha*=.38;
+  if(f.hero?.drain){
+    glow(ctx,0,0,65,"#24ff808c");
+    ctx.strokeStyle="#75ff99";ctx.lineWidth=2;ctx.beginPath();
+    ctx.ellipse(0,14,34+4*Math.sin(time*8),13,0,0,7);ctx.stroke();
+  }
   const dance=f.hero?.buff[3]>0;
   if(dance){ctx.translate(0,-8*Math.abs(Math.sin(time*8)));ctx.rotate(.22*Math.sin(time*8))}
   if(f.hero?.buff[2]&&f.root){ctx.globalAlpha*=.68;glow(ctx,0,0,54,"#3dfbefc9")}
@@ -1941,6 +1979,19 @@ export function drawCharacter(ctx, f, time, sky=null) {
     drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
   }
   if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
+  if(f.hero?.harbor&&f.hero.wallet>0){
+    const size=.6+Math.min(1,f.hero.wallet/400);
+    ctx.save();ctx.translate(-side*13,5+size*2+Math.sin(time*6)*.8);ctx.scale(size,size);
+    blob(ctx,0,0,10,10,0,"#713d24",2);
+    ctx.fillStyle="#f1b753";ctx.fillRect(-8,-4,16,2);
+    for(let i=0;i<7;i++)blob(ctx,i*2-6,-8-3*Math.sin(i),2.6,2,0,"#ffcf36",.6);
+    for(const d of [-1,1]){
+      ctx.save();ctx.translate(d*5,-11);ctx.rotate(.785);
+      ctx.fillStyle="#57e6ff";ctx.fillRect(-2,-2,4,4);
+      ctx.fillStyle="#ffffff";ctx.fillRect(-2,-2,2,2);ctx.restore();
+    }
+    ctx.restore();
+  }
   ctx.restore();
 
   if (!f.name) return;
@@ -2469,6 +2520,7 @@ export function buildHubCanvas() {
   ctx.fillStyle = "#6a4630";
   ctx.fillRect(0, 0, HUB_W, HUB_H);
   oak(ctx,HUB_W,HUB_H);
+  ctx.save();ctx.translate(1040,0);
   drawLounge(ctx);
   ctx.fillStyle = wash(ctx,648,848,"#351927","#802f36","#341625");
   ctx.fillRect(560, 648, 440, 200);
@@ -2498,8 +2550,9 @@ export function buildHubCanvas() {
       ctx.fill();
     }
   }
-  furnishClub(ctx);winter(ctx,true);
+  drawRecordCorner(ctx);
   for(const x of [269,1291])mast(ctx,x,608);
+  ctx.restore();furnishClub(ctx);
   bulwark(ctx,HUB_W,HUB_H);
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
@@ -2507,21 +2560,18 @@ export function buildHubCanvas() {
   ctx.fillStyle = "#fff";
   ctx.fill();
   ctx.restore();
-  quarters(ctx);
-  drawRecordCorner(ctx);
-  ctx.fillStyle = "#f0843a";
-  ctx.beginPath();
-  ctx.arc(HUB_DUMMY.x, HUB_DUMMY.y, HUB_DUMMY.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.fillStyle = "#fffaf0";
-  ctx.beginPath();
-  ctx.arc(HUB_DUMMY.x, HUB_DUMMY.y, 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#3a342c";
-  ctx.fillRect(HUB_HOOK.x - 6, HUB_HOOK.y - 6, 12, 28);
+  ctx.save();ctx.translate(HUB_W,0);ctx.scale(-1,1);quarters(ctx);ctx.restore();
+  ctx.save();ctx.textAlign="center";ctx.font="bold 21px Georgia";
+  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3120,164,"THE PROVING GROUNDS"]]){
+    glow(ctx,x,y,185,"#fdb44b44");ctx.fillStyle="#ffda91";ctx.fillText(title,x,y);
+    for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
+  }
+  ctx.fillStyle="#b4fff3";ctx.font="bold 16px Georgia";
+  ctx.fillText("1–3   Weapons     •     Q   Knife     •     E   Class skill     •     R   Deadeye",3120,203);
+  for(const x of [2790,3450])drawTimber(ctx,{x,y:x===2790?500:480,w:26,h:132});
+  for(const x of [2640,3540])for(const y of [145,873])mast(ctx,x,y);
+  for(const x of [2930,3310,3040])rose(ctx,x,x===2930?345:x===3310?530:738,71);
+  ctx.restore();
   return canvas;
 }
 
@@ -2637,7 +2687,7 @@ function drawHubLife(ctx, scene) {
   const time = scene.time || 0;
   if (!scene.calm) {
     ctx.save();
-    ctx.translate(91,224);
+    ctx.translate(1131,224);
     ctx.rotate(time*2.6);
     ctx.strokeStyle="#8ffbffab";
     ctx.lineWidth=3;
@@ -2648,7 +2698,7 @@ function drawHubLife(ctx, scene) {
     }
     ctx.restore();
   }
-  for(const x of [269,1291])standard(ctx,x,608,scene.calm?0:time,skull);
+  for(const x of [1309,2331])standard(ctx,x,608,scene.calm?0:time,skull);
   arcadeScreens(ctx,scene.calm ? 0 : time);
   const m=scene.cursor;
   const hover=m && HUB_MAPS.find(b=>m.x>=b.x && m.x<=b.x+b.w && m.y>=b.y && m.y<=b.y+b.h);
@@ -2695,7 +2745,7 @@ function drawHubLife(ctx, scene) {
     ctx.fillText("ROGUE SEAS",cx,tv.y+58,scene.tvWidth);
     ctx.fillStyle = "#9ceede";
     ctx.font = "600 17px Fredoka, sans-serif";
-    ctx.fillText("Welcome aboard!",cx,tv.y+101,scene.tvWidth);
+    ctx.fillText("Crew Cabin   ←     Captain’s Lounge     →   Gun Deck",cx,tv.y+101,scene.tvWidth);
   }
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";

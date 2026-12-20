@@ -5,7 +5,7 @@ export function follow(g,dt){
   const cam=g.camera??={x:f.x,y:f.y,leadX:0,leadY:0};
   const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
   const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
-  const gain=Math.min(1,Math.hypot(x,y)/140)*.068;
+  const gain=Math.min(1,Math.hypot(x,y)/140)*(f.scoped?.59:.068);
   const k=1-Math.exp(-dt*9);
   cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
   const rate=1-Math.exp(-dt*(f.respawn?9:f.grapple||f.dodgeT?34:25));

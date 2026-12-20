@@ -90,12 +90,12 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
-// Keep Mouse4 for lowering the shield during normal combat.
+// Mouse 5 fires the grappling hook.
 for(const type of ["mousedown","mouseup","auxclick"]){
   window.addEventListener(type,event=>{
-    if(event.button!==3 || game.phaseName!=="play" || game.place!=="arena")return;
+    if(event.button!==4 || !["play","hub"].includes(game.phaseName))return;
     event.preventDefault();
-    if(type==="mousedown"){if(game.port)input.mouse.hookTap=true;else game.setWall(false)}
+    if(type==="mousedown")input.mouse.hookTap=true;
   },true);
 }
 window.addEventListener("pointerdown", (event) => {
@@ -112,7 +112,7 @@ window.addEventListener("pointerdown", (event) => {
   }
   if (event.button === 2) {
     event.preventDefault();
-    input.mouse.right = input.mouse.hookTap = true;
+    if(game.player)game.player.scoped=false;
   }
   if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
     const pos=game.screenToWorld(event.clientX,event.clientY);
@@ -122,6 +122,7 @@ window.addEventListener("pointerdown", (event) => {
       return;
     }
   }
+  if(event.button===0&&game.player?.wall)game.setWall(false);
   if (event.button === 0 && game.phase !== "title") {
     const amount = volumeFromPointer(event);
     if (amount != null) {
@@ -211,7 +212,7 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
-  if(["KeyQ","KeyE","KeyR","KeyT","Space"].includes(event.code)&&!event.repeat){
+  if(["KeyQ","KeyE","KeyR","Digit1","Digit2","Digit3","Space"].includes(event.code)&&!event.repeat){
     input.buffer??=new Set();input.buffer.add(event.code);
   }
   if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
@@ -357,7 +358,7 @@ function portrait(canvas, look, time) {
 
 function selectLook(look) {
   selected = look;
-  picker.querySelector("#spotlight span").textContent=({wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key];
+  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key];
   picker.style.setProperty("--shot",look.body);
   picker.querySelector("strong").textContent = look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
@@ -372,7 +373,7 @@ function selectLook(look) {
 }
 
 function buildRoster() {
-  for (const look of [LOOKS.wick,LOOKS.rook,LOOKS.hex,LOOKS.pearl]) {
+  for (const look of [LOOKS.wick,LOOKS.rook,LOOKS.hex,LOOKS.pearl,LOOKS.brine,LOOKS.dredge]) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.dataset.look = look.key;
