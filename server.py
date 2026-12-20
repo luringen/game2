@@ -1189,7 +1189,7 @@ async def on_state(room, player, msg):
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
-        speed=(272 if room.get("portgame") else 340)*(.63 if player.get("brine",0)>now else 1)
+        speed=340*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=1140
         elif player.get("dash_end",0)>now:speed=990
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)

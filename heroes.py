@@ -41,7 +41,7 @@ def spec(p,slot):
     n=max(0,rank(p,slot)-1)
     if slot=="a":
         damage=kit[3]+(int(n==2) if key=="rook" else n)
-        rate=(.65 if p.get("harbor") else kit[2])/(1+p["heat"]*(.09 if p["level"]>=8 else .065))
+        rate=kit[2]/(1+p["heat"]*(.09 if p["level"]>=8 else .065))
         return damage,rate,kit[4]+(40 if key=="rook" and n else 0)
     damage={"wick":(21+4*n,30+5*n,5+n),"rook":(22+4*n,13+3*n,32+6*n),
             "hex":(13+3*n,4+n,31+6*n),"pearl":(12+2*n,0,16+3*n)}[key]["qer".index(slot)]
@@ -177,7 +177,7 @@ class Arena:
     def projectile(self,p,a,slot,damage,length,speed,radius):
         self.seq+=1
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
-                               left=length,speed=speed*.78 if self.port else speed,r=radius,hits=set(),back=False))
+                               left=length,speed=speed,r=radius,hits=set(),back=False))
 
     def cast(self,p,slot,a,d=300):
         now=self.now

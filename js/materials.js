@@ -58,12 +58,12 @@ function createSea(){
   void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}`);
   stage(gl.FRAGMENT_SHADER,`precision highp float;
   in vec2 uv;out vec4 color;
-  uniform vec4 view,deck;uniform float clock,night;
+  uniform vec4 view,deck;uniform float clock,night;uniform bool harbor;
   void main(){
     vec2 p=view.xy+view.zw*uv;
     vec2 q=max(deck.xy-p,p-deck.zw);
-    if(max(q.x,q.y)<-8.){color=vec4(0.,.31,.43,1.);return;}
-    float d=length(max(q,0.));
+    if(!harbor && max(q.x,q.y)<-8.){color=vec4(0.,.31,.43,1.);return;}
+    float d=harbor ? 176.+42.*sin(p.x*.006+p.y*.009) : length(max(q,0.));
     float t=clock;
     float swell=sin(p.x*.027+p.y*.014+t)+sin(p.y*.084-t*1.35+sin(p.x*.011));
     float chop=sin(p.y*.22+swell*2.+t*1.8)+sin(dot(p,vec2(.068,.31))-t*1.65);
@@ -77,7 +77,7 @@ function createSea(){
     sea+=vec3(.14,.46,.39)*ridge*(.54+.35*crest);
     foam+=ridge*smoothstep(.22,.9,crest+crossWave*.46);
     float lamp=abs(mod(p.x-deck.x-128.+197.+chop*9.,394.)-197.);
-    sea+=vec3(.7,.31,.072)*exp(-lamp*.042-d*.009)*max(0.,crest+.46*chop);
+    if(!harbor)sea+=vec3(.7,.31,.072)*exp(-lamp*.042-d*.009)*max(0.,crest+.46*chop);
     sea*=1.-.53*exp(-d*.042);
     float sun=pow(max(0.,.42*crest+.29*chop),10.);
     sea=mix(sea,sea*vec3(.43,.39,.61),night);
@@ -88,7 +88,7 @@ function createSea(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(program));return false}
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
-  const v=loc("view"),d=loc("deck"),t=loc("clock"),n=loc("night");
+  const port=loc("harbor"),v=loc("view"),d=loc("deck"),t=loc("clock"),n=loc("night");
   canvas.addEventListener("webglcontextrestored",()=>{sea=undefined});
   // Keep a world-space guard band so camera motion stays at display rate
   // even when the wave simulation refreshes at a lower rate.
@@ -107,7 +107,7 @@ function createSea(){
     cache={mode:g.mode,place:g.place,width,height,x,y,w,h,time};
     if(canvas.width!==width||canvas.height!==height){canvas.width=buffer.width=width;canvas.height=buffer.height=height;gl.viewport(0,0,width,height)}
     gl.uniform4f(v,x,y,w,h);gl.uniform4f(d,g.bank,0,g.room.width-g.bank,g.room.height);
-    gl.uniform1f(t,time%4096);gl.uniform1f(n,night);
+    gl.uniform1i(port,g.port?1:0);gl.uniform1f(t,time%4096);gl.uniform1f(n,night);
     gl.drawArrays(gl.TRIANGLES,0,3);
     paint.drawImage(canvas,0,0);ctx.drawImage(buffer,x,y,w,h);return true;
   };

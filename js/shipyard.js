@@ -98,14 +98,14 @@ export function rose(c,x,y,r){
   c.restore();
 }
 
-function rope(c,x,y,w,sag){
+export function rope(c,x,y,w,sag){
   c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+w*.5,y+2*sag,x+w,y);
   for(const [color,width,dash] of [[ink,9,[]],["#815338",6,[]],["#d7ad72",5,[3,2]]]){
     c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();
   }
   c.setLineDash([]);
 }
-function barrel(c,x,y){
+export function barrel(c,x,y){
   c.save();c.translate(x,y);
   oval(c,6,6,33,19,"#04080eb3");
   const wood=c.createLinearGradient(-28,0,28,0);
@@ -122,7 +122,7 @@ function barrel(c,x,y){
   for(let i=-1;i<2;i++){c.fillStyle="#1c1717";c.fillRect(-17,-44+i*5,34,1)}
   stud(c,8,-39);c.restore();
 }
-function gun(c,x,y,d){
+export function gun(c,x,y,d){
   c.save();c.translate(x,y);c.scale(d,1);
   oval(c,7,10,73,23,"#050c12a8");
   for(const z of [-18,9]){

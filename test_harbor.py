@@ -28,6 +28,15 @@ class PortTest(unittest.TestCase):
         self.sim.now=self.now
         self.game.tick(self.now,self.sim)
 
+    def test_shared_combat_tempo(self):
+        for p in self.room["players"].values():
+            with self.subTest(hero=p["look"]):
+                for heat in (0,3):
+                    p["heat"]=heat
+                    self.assertEqual(heroes.spec(p,"a")[1],heroes.spec(dict(p,harbor=False),"a")[1])
+                self.sim.projectile(p,0,"a",10,650,925,6)
+                self.assertEqual(self.sim.shots[-1]["speed"],925)
+
     def test_ports_and_progression(self):
         self.assertEqual([heroes.pos(p) for p in self.room["players"].values()],list(harbor.PORTS))
         for goal in [*harbor.PORTS,*harbor.LOOT,*(v["home"] for v in self.sim.units)]:

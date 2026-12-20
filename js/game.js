@@ -347,7 +347,7 @@ export class Game {
       const size=this.bounds.w;
       return {scale:Math.min(this.cssW,this.cssH)/size,camX:size/2,camY:size/2};
     }
-    const heightScale=this.cssH/(this.port?920:CAMERA_HEIGHT);
+    const heightScale=this.cssH/CAMERA_HEIGHT;
     const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
@@ -750,7 +750,7 @@ export class Game {
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
     if(f.root>0) return;
-    const speed = f.hero?PLAYER_SPEED*(this.port?.8:1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -1750,7 +1750,8 @@ export class Game {
     const place = msg.place === "arena" ? "arena" : "hub";
     const mode = msg.mode || "dm";
     this.mode = mode;
-    if(msg.layout)this.layout=msg.layout;
+    // Ready snapshots repeat the same immutable map. Keep its scenery cache.
+    if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
     portSound(this,msg.port);this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.applyPacks(msg.packs);
@@ -3225,7 +3226,8 @@ export class Game {
     }
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
     const mode = msg.mode || "dm";
-    if(msg.layout)this.layout=msg.layout;
+    // Ready snapshots repeat the same immutable map. Keep its scenery cache.
+    if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
     portSound(this,msg.port);this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.mode = mode;
@@ -3400,7 +3402,7 @@ export class Game {
     if (this.port || (this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       if(this.port){
-        ctx.fillStyle=this.phaseName==="ready"?"#02131ded":"#011f26bc";
+        ctx.fillStyle="#011f263d";
         ctx.fillRect(left-1,top-1,halfW*2+2,halfH*2+2);
       }
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);

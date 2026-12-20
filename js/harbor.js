@@ -1,10 +1,10 @@
+import {harborTerrain} from "./harbor-terrain.js";
 import {glow,wash} from "./scenery.js";
 
 import {sfx} from "./audio.js";
 
-const treasure=new Image(),chart=new Image(),crew=new Image(),gold="#ffd876";
+const treasure=new Image(),crew=new Image(),gold="#ffd876";
 treasure.src="img/harbor-treasure.png";
-chart.src="img/harbor-night.png";
 crew.src="img/harbor-crews.png";
 const hulls=[
   "M411 79Q480 9 629 22Q865 20 821 133L776 162 656 162V146H599V163L479 152Z",
@@ -12,8 +12,8 @@ const hulls=[
   "M1152 810Q1250 664 1201 453Q1147 337 1099 468L1094 564H1119V611H1094L1100 719Z",
   "M401 1104Q472 1035 623 1042Q870 1035 813 1152Q782 1209 541 1192Q433 1183 401 1104Z"
 ].map(d=>new Path2D(d));
-const lamps=[[418,176],[836,176],[172,383],[1080,383],[172,786],[1080,786],[420,1014],[836,1014],
-[532,248],[719,248],[532,918],[720,918],[269,519],[269,649],[981,519],[981,649],
+const lamps=[[425,183],[829,183],[182,391],[1072,391],[182,786],[1072,786],[426,1009],[828,1009],
+[550,242],[704,242],[550,932],[704,932],[263,523],[263,647],[991,523],[991,647],
 [526,367],[729,367],[391,494],[851,494],[522,798],[737,798]];
 const fires=[[282,139],[1156,150],[125,1073],[1167,1074]];
 const vaults=[[765,110],[101,709],[1157,714],[762,1122]];
@@ -93,24 +93,8 @@ export function portArt(c,g){
   const captain=h.ships.find(s=>s.id===h.winner);
   const leaving=captain&&g.depart!=null;
   c.save();c.scale(k,k);
-  if(chart.naturalWidth){
-    c.save();
-    if(leaving){
-      const cut=new Path2D(hulls[captain.port]);cut.rect(0,0,1254,1254);c.clip(cut,"evenodd");
-    }
-    c.drawImage(chart,0,0,1254,1254);
-    c.restore();
-    // Fade the chart's outer strip into the live open sea.
-    for(let i=0;i<4;i++){
-      c.save();c.translate(627,627);c.rotate(i*Math.PI/2);c.translate(-627,-627);
-      box(c,0,0,1254,25,wash(c,0,25,"#011f26","#01212a70","#01242b00"));c.restore();
-    }
-    if(leaving){
-      const i=captain.port,d=Math.min(400,(g.time-g.depart)*510)/k;
-      c.save();c.translate([0,-1,1,0][i]*d,[-1,0,0,1][i]*d);
-      c.clip(hulls[i]);c.drawImage(chart,0,0,1254,1254);c.restore();
-    }
-  }
+  harborTerrain(c,g.layout,hulls,lamps,fires,t,leaving?captain.port:-1,
+    leaving?Math.min(400,(g.time-g.depart)*510)/k:0);
   c.globalCompositeOperation="screen";
   for(const [x,y] of lamps)glow(c,x,y,18+3*Math.sin(t*6+x),"#ff9b353e");
   for(const [x,y] of fires){
@@ -204,7 +188,7 @@ export function portHud(c,h,w,height){
   const x=h.chart?(w-size)/2:w-size-14,y=h.chart?94:h.touch?98:110;
   if(!h.touch&&!h.chart)label(c,"M  ·  CHART",x+size/2,y+size+14,gold,11);
   c.translate(x,y);c.scale(size/world,size/world);box(c,0,0,world,world,"#04131ee6",gold);
-  if(chart.naturalWidth)c.drawImage(chart,0,0,world,world);
+  harborTerrain(c,h.layout,hulls,lamps,fires,0,-1,0,true);
   if(!h.chart)box(c,0,0,world,world,"#03152260");
   for(const s of p.ships){
     const [a,b]=docks[s.port];

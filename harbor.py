@@ -3,7 +3,7 @@ from math import dist,cos,sin,atan2,pi
 from navigation import Navigation
 import heroes
 
-# Author geometry in the illustrated chart's pixel coordinates.
+# Author geometry in a 1254-unit design grid.
 SIZE=4264
 SCALE=SIZE/1254
 def point(x,y):return round(x*SCALE),round(y*SCALE)
@@ -231,7 +231,7 @@ class Harbor:
         if p["path"] and dist(here,goal)>32:
             u,v=p["path"][0]
             a=atan2(v-p["y"],u-p["x"])
-            step=min(dist(here,(u,v)),dt*(160 if p["brine"]>now else 253))
+            step=min(dist(here,(u,v)),dt*265*(.63 if p["brine"]>now else 1))
             x,y=p["x"]+step*cos(a),p["y"]+step*sin(a)
             if walk(x,y):p.update(x=x,y=y)
             else:p["path"]=[]

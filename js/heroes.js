@@ -65,7 +65,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(!(i===0?down:edge)||h.cds[i]>0||h.buff[0]>0||f.level<([1,1,2,h.harbor?4:5,1][i]))continue;
     if(i===0&&f.cooldown>0)continue;
     if(i===0){
-      f.cooldown=(h.harbor?.65:k.rate)/(1+(key==="wick"?h.stacks*(f.level>=8?.09:.065):0));
+      f.cooldown=k.rate/(1+(key==="wick"?h.stacks*(f.level>=8?.09:.065):0));
       f.recoil=key==="rook"?7:4;
     }
     g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
