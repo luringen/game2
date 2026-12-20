@@ -120,7 +120,7 @@ export function abilities(h){
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M5","hook",f.grappleCd,h.port?7:7.5,!!f.grapple);
+  add("hook","M2","hook",f.grappleCd,h.port?7:7.5,!!f.grapple);
   Object.assign(list.at(-1),{name:"Grappling Hook",desc:h.port?"Cross water to the opposite pier.":"Pull yourself to solid cover.",rank:1,max:h.lounge?0:h.port?7:7.5});
   add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
   Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse 1 lowers the shield.",rank:1,max:WALL_CD});

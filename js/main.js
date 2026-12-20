@@ -90,7 +90,17 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
-// Mouse 5 fires the grappling hook.
+// mousedown also fires when the attack button is already held.
+canvas.addEventListener("mousedown", event => {
+  if(event.button !== 2 || !["play","hub"].includes(game.phaseName) || !game.player ||
+     game.menuOpen || game.consoleOpen || game.chatOpen || game.victory || input.touch ||
+     (game.chase && game.player.monster)) return;
+  event.preventDefault();
+  pointerPos(event);
+  if(game.player.scoped) game.player.scoped = false;
+  else input.mouse.hookTap = true;
+});
+// Mouse 5 remains an alternate hook binding.
 for(const type of ["mousedown","mouseup","auxclick"]){
   window.addEventListener(type,event=>{
     if(event.button!==4 || !["play","hub"].includes(game.phaseName))return;
@@ -109,10 +119,6 @@ window.addEventListener("pointerdown", (event) => {
       sfx.unlock();
       return;
     }
-  }
-  if (event.button === 2) {
-    event.preventDefault();
-    if(game.player)game.player.scoped=false;
   }
   if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
     const pos=game.screenToWorld(event.clientX,event.clientY);
