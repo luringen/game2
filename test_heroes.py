@@ -121,14 +121,10 @@ class Deathmatch(TestCase):
         self.advance(3)
         self.assertAlmostEqual(self.sim.shots[0]["a"],0,places=4)
 
-    def test_creeps_and_coins(self):
-        v=self.sim.units[0]
-        self.sim.hit(self.hex,v,500,"a",0)
-        self.assertEqual(self.hex["frags"],0)
-        self.assertGreater(self.hex["wallet"],0)
-        self.now=v["return_at"]
-        self.advance()
-        self.assertGreater(v["hp"],0)
+    def test_no_mobs_and_coins_still_available(self):
+        self.assertEqual(self.sim.units,[])
+        self.advance(30)
+        self.assertEqual(self.sim.units,[])
         spot=self.sim.coins[0]
         self.pearl.update(x=spot["x"],y=spot["y"])
         self.advance(3)
@@ -136,7 +132,7 @@ class Deathmatch(TestCase):
 
     def test_map(self):
         self.assertTrue(all(server.walkable(*spot) for spot in server.DM_SPAWNS))
-        self.assertTrue(all(server.walkable(*v["home"]) for v in self.sim.units))
+        self.assertEqual((len(server.DM_TIMBER),len(server.CARGO)),(12,4))
         self.assertEqual(server.MODES,("harbor","dm"))
         self.assertEqual(set(server.LOOKS),set(heroes.KITS))
         self.assertTrue(1.5<(server.DM_H-96)/(1478-96)<1.8)
@@ -170,7 +166,7 @@ class Deathmatch(TestCase):
         self.now+=server.READY+.1
         server.update_match(room,.05,self.now)
         self.assertEqual(server.snap_of(room)["match"]["items"],[])
-        self.assertEqual(len(room["battle"].units),len(self.sim.units))
+        self.assertEqual(room["battle"].units,[])
         self.assertTrue(room["battle"].coins)
 
         async def walk():

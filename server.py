@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 5
+HERO_PROTOCOL = 6
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -231,9 +231,8 @@ DM_PACKS = ((130,150),(2310,1328),(2310,150),(130,1328))
 def dm_corners(*boxes):
     return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,DM_H-y-h))
 
-DM_TIMBER = dm_corners((316,653,36,128),(1000,981,114,28),(545,330,160,40),(745,474,38,124),(1050,428,110,34),(920,165,36,96),(222,908,130,38)) + (
-    (472,1127,96,24),(1872,1127,96,24))
-CARGO = dm_corners((507,707,58,58),(410,321,58,58),(960,500,58,58))
+DM_TIMBER = dm_corners((316,653,36,128),(545,330,160,40),(1000,981,114,28))
+CARGO = dm_corners((960,500,58,58))
 CARGO_HP = 90
 DM_FIXED = ((0,0,WORLD_W,WALL),(0,DM_H-WALL,WORLD_W,WALL),
             (0,0,DM_EDGE,DM_H),(WORLD_W-DM_EDGE,0,DM_EDGE,DM_H),

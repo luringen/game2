@@ -87,11 +87,8 @@ function mirroredDeck(parts){
   return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
     [y,DM_H-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
-export const DM_TIMBER=[
-  ...mirroredDeck([[316,653,36,128],[1000,981,114,28],[545,330,160,40],[745,474,38,124],[1050,428,110,34],[920,165,36,96],[222,908,130,38]]),
-  ...[472,1872].map(x=>({x,y:1127,w:96,h:24,kind:"timber"}))
-];
-export const CARGO=mirroredDeck([[507,707,58,58],[410,321,58,58],[960,500,58,58]])
+export const DM_TIMBER=mirroredDeck([[316,653,36,128],[545,330,160,40],[1000,981,114,28]]);
+export const CARGO=mirroredDeck([[960,500,58,58]])
   .map((b,cargo)=>({...b,cargo}));
 
 export const HUB_W = 3680;

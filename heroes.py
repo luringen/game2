@@ -398,20 +398,16 @@ class Arena:
                     break
 
     def populate(self):
-        camps=[(334,554,"skeleton"),(2030,540,"gunner"),(415,1690,"crab"),
-               (2050,1750,"captain"),(1210,1980,"gunner"),(1230,235,"skeleton")]
         if self.port:
             for point,k in self.api.harbor.CAMPS:
                 hp={"crab":40,"captain":90,"gunner":36,"skeleton":42}[k]
                 self.units.append(dict(id="npc"+str(len(self.units)),npc=k,x=point[0],y=point[1],home=point,hp=hp,cap=hp,base=hp,next=0,a=0,brine=0))
             return
-        if self.practice:camps=[(1880,430,"dummy"),(2170,550,"dummy"),(2020,697,"dummy")]
-        for x,y,kind in camps:
-            for i,k in enumerate([kind] if self.practice else [kind,"crab" if kind!="crab" else "skeleton"]):
-                hp={"dummy":120,"skeleton":42,"crab":28,"gunner":36,"captain":94}[k]
-                self.units.append(dict(npc=k,id="npc"+str(len(self.units)),x=x+i*64,y=y,home=(x+i*64,y),
-                                       hp=hp,base=hp,cap=hp,next=0,a=0,brine=0))
-        if not self.practice:
+        if self.practice:
+            for i,(x,y) in enumerate([(1880,430),(2170,550),(2020,697)]):
+                self.units.append(dict(npc="dummy",id=f"npc{i}",x=x,y=y,home=(x,y),
+                                       hp=120,base=120,cap=120,next=0,a=0,brine=0))
+        else:
             self.coins=[dict(x=x,y=y,at=0) for x in (185,680,1220,1760,2255)
                         for y in (190,505,1100,1685,2010) if not self.blocked(x,y,25)
                         and not self.water(x,y,20)]
