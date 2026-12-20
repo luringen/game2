@@ -39,17 +39,31 @@ for(const image of [front.image,atlas])image.addEventListener("load",()=>portrai
 function portraitArt(r){
   if(!portraits.has(r.look)){
     const a=document.createElement("canvas"); a.width=a.height=192;
-    const g=a.getContext("2d"); g.translate(96,118); g.scale(2.18,2.18);
+    const g=a.getContext("2d"); g.translate(96,145); g.scale(3.05,3.05);
     drawCharacter(g,{x:0,y:0,angle:Math.PI/2,look:r.look,unarmed:true},0);
     portraits.set(r.look,a);
   }
   return portraits.get(r.look);
 }
 function portrait(c,r,x,y,size){
-  if(r)c.drawImage(portraitArt(r),x-size/2,y-size/2,size,size);
+  if(!r)return;
+  c.save();
+  c.beginPath();c.arc(x,y,size*.45,0,Math.PI*2);
+  c.fillStyle="#101e2b";c.fill();c.strokeStyle=gold;c.lineWidth=2;c.stroke();
+  c.clip();c.drawImage(portraitArt(r),x-size/2,y-size/2,size,size);c.restore();
 }
 function panel(c,x,y,w,h,edge="#356071",bg="#051521ed"){
-  c.beginPath(); c.roundRect(x,y,w,h,Math.min(10,h/4)); c.fillStyle=bg;c.fill();
+  const trim=h>=34&&w>=40;
+  c.beginPath(); c.roundRect(x,y,w,h,trim?5:Math.min(10,h/4)); c.fillStyle=bg;c.fill();
+  if(trim){
+    c.strokeStyle="#010a11";c.lineWidth=5;c.stroke();
+    const rim=c.createLinearGradient(0,y,0,y+h);
+    ["#fff1b7","#9c723e","#503421","#c6964d","#ffdf89"].forEach((v,i)=>rim.addColorStop(i/4,v));
+    c.strokeStyle=rim;c.lineWidth=2.6;c.stroke();
+    c.beginPath();c.roundRect(x+2,y+2,w-4,h-4,4);
+    c.fillStyle=rim;
+    for(const a of [x+4,x+w-5])for(const b of [y+4,y+h-5])c.fillRect(a,b,2,2);
+  }
   c.lineWidth=1.3;c.strokeStyle=edge;c.stroke();
   if(w>30&&h>18){
     const gloss=c.createLinearGradient(0,y,0,y+h);
@@ -104,6 +118,7 @@ function bar(c,h,w,height){
   const total=list.length*57+slots.length*47+(slots.length?18:0);
   const scale=Math.min(1,(w-(w>=700?154:12))/total,height/410);
   c.save(); c.translate(Math.max(w/2-total*scale/2,Math.min(146,w-total*scale-6)),height-9);c.scale(scale,scale);
+  panel(c,-6,-73,total+8,78,"#534029","#041218ed");
   if(slots.length){
     const current=slots.find(s=>s.key===h.slot+1);
     const boosts=[];
@@ -131,11 +146,21 @@ function bar(c,h,w,height){
   }
   for(const a of list){
     const big=["dash","blade","hook"].includes(a.id),top=big?-67:-59;
-    const col=a.flash?gold:a.on?"white":a.cd||f.wall?dim:mint;
-    c.shadowColor=col;c.shadowBlur=a.on&&!h.calm?10+6*Math.sin(h.time*13):a.flash?16:a.cd?0:4;
+    const gem=({blade:"#b1d5ff",bomb:"#ff9953",heal:"#60ffa3",golden:gold,boots:"#ff9147",pierce:"#db98ff",wall:"#6dc5ff",blast:"#ff7854"})[a.id]||mint;
+    const col=a.flash?gold:a.on?"white":a.cd||f.wall?dim:gem;
+    c.shadowColor=col;c.shadowBlur=a.on&&!h.calm?10+6*Math.sin(h.time*13):a.flash?16:0;
     panel(c,0,top,51,-top,col,a.on?"#057e84":"#051421f2");c.shadowBlur=0;
+    const haze=c.createRadialGradient(25,top+22,0,25,top+22,24);
+    haze.addColorStop(0,gem+(a.timer?"19":"69"));haze.addColorStop(1,gem+"00");
+    c.fillStyle=haze;c.fillRect(2,top+2,47,44);
+    if(!a.timer){
+      c.fillStyle=gem+"99";
+      for(let j=0;j<7;j++)c.fillRect(7+(j*17)%37,top+6+(j*31)%28,1.4,1.4);
+    }
     icon(c,a.icon||a.id,25,top+21,big?29:23,a.timer?"#335067":col);
     if(a.timer){
+      c.beginPath();c.moveTo(25,top+21);c.arc(25,top+21,18,Math.PI*(2*a.fill-.5),1.5*Math.PI);
+      c.fillStyle="#010813b3";c.fill();
       c.beginPath();c.arc(25,top+21,17,-Math.PI/2,Math.PI*(2*a.fill-.5));
       c.strokeStyle=mint;c.lineWidth=2;c.stroke();
       text(c,a.timer,25,top+21,18);

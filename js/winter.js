@@ -3,7 +3,7 @@ import {glow} from "./scenery.js";
 import {drawCharacter,LOOKS} from "./draw.js";
 import {sfx} from "./audio.js";
 export const cooldown={hand:18,boots:14,heal:22,golden:35,blast:90,pierce:25};
-const snow=true, gold="#ffd471", ink="#061827";
+const gold="#ffd471", ink="#061827";
 function dot(c,x,y,r,color){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill()}
 function box(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function label(c,text,x,y){c.font="700 18px Fredoka,sans-serif";c.textAlign="center";c.fillStyle=gold;c.fillText(text,x,y)}
@@ -15,7 +15,7 @@ export function winter(c,hub){
    c.rect(0,0,INNER_W,WALL);
    c.rect(0,WORLD_H-WALL,INNER_W,WALL);
    c.clip();
-   if(snow)for(let i=0;i<34;i++){
+   for(let i=0;i<34;i++){
      const x=50+(i*431)%(INNER_W-100),y=i%2?WORLD_H-14:14;
      c.save();c.translate(x,y);c.rotate(Math.sin(i)*.45);c.scale(1,.54);
      for(const dy of [4,0])for(let j=0;j<16;j++){
@@ -56,27 +56,7 @@ export function winter(c,hub){
  label(c,"DEATH TRAP   −2 LV",2480,825);
  box(c,2410,840,140,51,"#751f35");
  for(let i=0;i<7;i++){c.beginPath();c.moveTo(2410+i*20,890);c.lineTo(2420+i*20,840);c.lineTo(2430+i*20,890);c.fillStyle="#eedbbe";c.fill()}
- if(snow){
-   c.translate(300,545);
-   glow(c,0,0,226,"#ffcb554d");box(c,-21,80,42,94,"#62302c");
-   for(let i=0;i<5;i++){
-     const w=148-i*20,y=131-i*55;
-     for(const d of [0,-9]){
-       c.beginPath();c.moveTo(-w,y+d);c.lineTo(0,y-140+d);c.lineTo(w,y+d);c.quadraticCurveTo(0,y+40+d,-w,y+d);
-       c.fillStyle=d?["#006456","#09856b"][i%2]:ink;c.fill();
-     }
-     for(let j=-4;j<=4;j++){
-       const x=w*j/5,v=y-15-j*j*1.6,col=["#ff466e",gold,"#4ffffa","#c88aff"][(j+8+i)%4];
-       glow(c,x,v,33,col+"bc");dot(c,x,v,6,col);dot(c,x-1,v-2,2,"white");
-     }
-   }
-   glow(c,0,-227,72,"#ffdb5cbb");c.font="64px serif";c.fillStyle=gold;c.fillText("★",0,-203);
-   for(let i=0;i<6;i++){
-     const x=i*48-145,y=160+i%2*22;
-     box(c,x,y,44,41,["#bd2944","#009996","#755ab1"][i%3]);box(c,x+17,y,9,41,gold);box(c,x-2,y+7,48,6,gold);
-     for(const d of [-1,1])dot(c,x+22+6*d,y,7,gold);
-   }
- }
+
  c.restore();
 }
 function resetPracticeKills(g){
@@ -263,6 +243,31 @@ export function effects(g,c){
    const age=g.time-m.start;
    c.save();
    if(m.key==="hand")drawChain(g,c,m,age);
+   const color={heal:"#51ffa6",hand:"#52ffeb",boots:"#ff8836",blast:"#ff5634",pierce:"#c37cff",golden:"#ffd753"}[m.key];
+   if(color&&age>=0&&age<.42){
+     const u=age/.42;
+     c.save();c.translate(m.x,m.y);c.globalAlpha=(1-u)*(g.calm?.32:.88);
+     glow(c,0,0,93,color+"73");
+     c.strokeStyle=color;c.lineWidth=2;
+     const r=g.calm?40:19+44*(1-(1-u)**3);
+     c.rotate(m.a||0);
+     if(m.key==="hand"){
+       c.fillStyle=color+"70";c.beginPath();c.moveTo(12,-5);c.lineTo(91,0);c.lineTo(12,5);c.fill();
+     }else for(let j=0;j<8;j++){
+       c.rotate(Math.PI/4);
+       if(m.key==="heal"){
+         box(c,r-5,-2,10,4,color);box(c,r-2,-5,4,10,color);
+       }else if(m.key==="pierce"){
+         c.beginPath();c.moveTo(r-9,-6);c.lineTo(r,0);c.lineTo(r-9,6);c.stroke();
+       }else if(m.key==="boots"){
+         box(c,r,-2,18*(1-u),3,color);
+       }else{
+         c.beginPath();c.arc(0,0,r,0,.62);c.stroke();
+         box(c,r-3,-2,m.key==="blast"?22:8,4,color);
+       }
+     }
+     c.restore();
+   }
    if(m.key==="ray"){
      c.translate(m.x,m.y);c.rotate(m.a);c.globalAlpha=1-age/.42;
      const r=1-age/.42,d=m.d;

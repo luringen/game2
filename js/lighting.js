@@ -1,4 +1,5 @@
 import {direction} from "./crew.js";
+import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
 const blooms=new Map();
@@ -25,8 +26,8 @@ export function lightDeck(c,g,left,top,w,h){
   const strength=phase?.strength??0;
   {
     const sky=c.createLinearGradient(0,0,0,g.room.height);
-    sky.addColorStop(0,night?"#12083073":hub?"#ff8e3630":"#ffe1a134");
-    sky.addColorStop(.55,night?"#30123833":"#ffd89108");
+    sky.addColorStop(0,night?"#12083073":hub?"#03223355":phase?"#06202e42":"#ffe1a134");
+    sky.addColorStop(.55,night?"#30123833":hub?"#03414022":"#ffd89108");
     sky.addColorStop(1,night?"#050f3066":"#07204a41");
     c.fillStyle=sky;c.fillRect(left,top,w,h);
   }
@@ -81,6 +82,10 @@ export function lightDeck(c,g,left,top,w,h){
       c.restore();
     }
   }
+  if(q)for(const m of g.effects||[]){
+    const fade=1-(g.time-m.start)/.42;
+    if(fade>0)pool(c,m.x,m.y,135,({boots:fire,heal:"#32ff98",pierce:"#ae65ff",golden:"#ffdc4c",blast:fire,ray:fire})[m.key]||ice,.42*fade);
+  }
   if(q)for(const b of g.bullets)if(visible(b.x,b.y,55))pool(c,b.x,b.y,43,tone[b.weapon]||fire,.22);
   if(!hub&&g.mode==="hill"){
     const owner=g.fighters.find(f=>f.id===g.control);
@@ -106,10 +111,16 @@ export function lightDeck(c,g,left,top,w,h){
         }
       }
       c.globalAlpha=1;c.globalCompositeOperation="source-over";
-      c.fillStyle="#211a29";c.fillRect(x-9,y-14,18,26);
-      c.fillStyle="#e6993e";c.fillRect(x-7,y-10,14,18);
-      c.fillStyle="#fff6ad";c.fillRect(x-4,y-8,8,14);
-      c.fillStyle="#683825";c.fillRect(x-8,y-2,16,2);
+      lantern(c,x,y);
+      if(q){
+        c.save();c.translate(x,y);c.globalCompositeOperation="screen";
+        c.scale(1,y<100?1:-1);
+        for(let j=0;j<12;j++){
+          c.globalAlpha=(1-j/12)*(.19+.08*Math.sin(t*5+j));
+          c.fillStyle="#ffa247";c.fillRect(14*Math.sin(j*51)-16,21+j*8,16+18*Math.sin(j*8),1.6);
+        }
+        c.restore();
+      }
       c.globalCompositeOperation="screen";pool(c,x,y,38,fire,.95);
     }
   }
@@ -143,7 +154,22 @@ export function animateCrew(f,dt){
   f.forward=(f.forward||0)+(forward-(f.forward||0))*blend;
   f.strafe=(f.strafe||0)+(side-(f.strafe||0))*blend;
 }
-export function floorFX(c,g){
+// Secondary motion has its own time constant. Use the short arc across north
+// and suppress pose jitter between sparse mouse or network samples.
+export function settleTurn(f,dt){
+  const angle=f.visualAim??f.angle;
+  const delta=angle-(f.coatAngle??angle);
+  const gap=Math.atan2(Math.sin(delta),Math.cos(delta));
+  const reset=f.respawn>0||Math.hypot(f.x-f.frameX,f.y-f.frameY)>160;
+  f.coatAngle=reset?angle:angle-gap*Math.exp(-dt*13);
+  if(f.viewIndex==null)return;
+  const diff=f.viewIndex-(f.displayView??f.viewIndex);
+  const offset=diff-8*Math.round(diff/8);
+  const lag=Math.exp(-dt*(34+Math.abs(offset)*22));
+  f.viewIndex=f.displayView=reset?f.viewIndex:f.viewIndex-offset*lag;
+}
+
+export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];
   for(const f of g.fighters){
@@ -159,6 +185,12 @@ export function floorFX(c,g){
     marks[keep++]=m;
     c.save();c.translate(m.x,m.y);c.globalAlpha=.66*(1-k);
     if(m.type==="fall"){
+      if(drawCharacter&&m.look&&!g.calm){
+        c.save();c.translate(12*k,-23*Math.sin(Math.PI*k));
+        c.rotate(Math.cos(m.angle)*k*2);c.scale(1-k*.42,1-k*.68);
+        drawCharacter(c,{x:0,y:0,look:m.look,angle:m.angle,unarmed:true},t);
+        c.restore();
+      }
       for(let j=0;j<12;j++){
         c.rotate(2.4);c.fillStyle=j%2?"#ffe298":"#85e8ff";c.fillRect(18+62*k,j%3*3,11*(1-k),3);
       }

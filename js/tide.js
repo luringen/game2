@@ -55,7 +55,7 @@ export function harbour(c,g,t){
     }
   }
   // Ship lights stay along the rail, clear of the playable routes.
-  for(const y of [33,h-33]){
+  if(g.place!=="hub"&&g.mode!=="dm")for(const y of [33,h-33]){
     for(let x=390;x<w-250;x+=410){
       const flicker=Math.sin(4*t+x)+Math.sin(7*t+y+x);
       const cold=g.chase||(g.mode==="monster"&&g.place==="arena");

@@ -69,9 +69,15 @@ function createSea(){
     float chop=sin(p.y*.22+swell*2.+t*1.8)+sin(dot(p,vec2(.068,.31))-t*1.65);
     float crest=sin(p.y*.46+chop+swell+t);
     float foam=1.-smoothstep(2.,11.,abs(d-12.-swell*6.-chop*3.));
-    vec3 cyan=vec3(.02,.68,.71),blue=vec3(.018,.19,.36);
+    vec3 cyan=vec3(.014,.42,.41),blue=vec3(.006,.085,.17);
     vec3 sea=mix(cyan,blue,smoothstep(0.,320.,d+35.*swell));
     sea+=vec3(.02,.067,.064)*(swell+.38*chop);
+    float crossWave=sin(p.x*.081-p.y*.056+swell*1.4-t*.72);
+    float ridge=smoothstep(1.35,2.25,swell+crossWave*.64+.28*chop);
+    sea+=vec3(.14,.46,.39)*ridge*(.54+.35*crest);
+    foam+=ridge*smoothstep(.22,.9,crest+crossWave*.46);
+    float lamp=abs(mod(p.x-deck.x-128.+197.+chop*9.,394.)-197.);
+    sea+=vec3(.7,.31,.072)*exp(-lamp*.042-d*.009)*max(0.,crest+.46*chop);
     sea*=1.-.53*exp(-d*.042);
     float sun=pow(max(0.,.42*crest+.29*chop),10.);
     sea=mix(sea,sea*vec3(.43,.39,.61),night);

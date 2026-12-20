@@ -21,11 +21,10 @@ export function voyage(g){
   if(g.mode!=="dm"||g.place!=="arena"||g.chase)return null;
   const clock=g.phaseName==="play"?300-g.remaining:g.matchTime;
   const age=g.phaseName==="ready"?0:g.phaseName==="freeze"?300:Math.max(0,clock||0);
-  if(age<=75)return null;
-  const strength=.45*smooth(clamp((age-75)/8));
-  const i=Math.min(4,Math.floor((age+4)/75));
-  const a=chapters[Math.min(3,Math.max(1,i-1))],b=chapters[Math.min(3,i)];
-  const k=i===1||i>3?0:smooth(clamp((age+4-i*75)/8));
+  const strength=.56;
+  const i=Math.min(3,Math.floor((age+4)/75));
+  const a=chapters[Math.max(0,i-1)],b=chapters[i];
+  const k=i===0?0:smooth(clamp((age+4-i*75)/8));
   const t=g.calm?0:age, end=clamp((age-225)/75);
   const flash=!g.calm&&g.weather?Math.pow(Math.max(0,1-(g.weather[0]%6)*3),3):0;
   const mix=key=>blend(a[key],b[key],k);
@@ -103,7 +102,7 @@ export function deckSky(c,g,x,y,w,h,pool){
   c.restore();
   for(const yy of [346,1132]){
     c.strokeStyle=s.light;c.lineWidth=2;c.globalAlpha=s.strength*(.28+.23*pulse);
-    c.beginPath();c.roundRect(1068,yy-82,304,164,10);c.stroke();
+    c.beginPath();c.arc(1220,yy,82,0,Math.PI*2);c.stroke();
   }
   const low=g.detail<2||g.input?.touch;
   for(const [phase,weight] of [[s.a,(1-s.k)*s.strength],[s.b,s.k*s.strength]]){

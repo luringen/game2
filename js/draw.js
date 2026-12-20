@@ -1,13 +1,14 @@
+import {oak,rose,bulwark,lantern,platform,mast,standard,tails} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
-import { deckProps,launcherArt,bombArt } from "./pirate.js";
+import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, pirateBody, direction } from "./crew.js";
-import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
+import { wash, glow, crown, sand, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
@@ -141,7 +142,13 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if(dm)ctx.translate(0,DM_PAD);
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
-  if (club) clubFloor(ctx,dm?DM_PAD:0,dm?DM_EDGE:INNER_X);
+  if (dm && club) {
+    ctx.save();ctx.translate(0,-DM_PAD);
+    oak(ctx,WORLD_W,DM_H);
+    ctx.restore();
+    for(const y of [279,WORLD_H-279])rose(ctx,1220,y,82);
+    rose(ctx,1220,672,164);
+  } else if (club) clubFloor(ctx);
   else {
     drawGrass(ctx);
     drawGrassDecor(ctx);
@@ -197,14 +204,14 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   ctx.restore();
   for (const crate of CRATES) drawFurniture(ctx, crate);
   for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
-  if(club&&!wideDeck(mode))deckProps(ctx,dm?DM_PAD:0);
+  if(club&&!dm)deckProps(ctx,dm?DM_PAD:0);
   if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
     for (let y = WALL; y < WORLD_H-WALL; y += 104) {
       drawTimber(ctx,{x,y,w:12,h:104});
     }
   }
-  for (const lamp of LAMPS) drawLampPost(ctx, lamp);
+  for (const lamp of LAMPS) dm?lantern(ctx,lamp.x,lamp.y):drawLampPost(ctx, lamp);
 
   if (club) {
     ctx.save();
@@ -213,15 +220,12 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       for(const b of DM_TIMBER){
         drawTimber(ctx,b);
         const x=b.x+b.w/2,y=b.y+b.h/2;
-        ctx.fillStyle="#2a2032";ctx.fillRect(x-10,y-10,20,20);
-        ctx.fillStyle="#ffd172";ctx.fillRect(x-6,y-7,12,14);
-        ctx.fillStyle="#fff6c1";ctx.fillRect(x-3,y-5,6,9);
-        glow(ctx,x,y,112,"#ffa23899");
+        lantern(ctx,x,y);
+        glow(ctx,x,y,112,"#ffa23855");
       }
       ctx.translate(DM_EDGE,0);
-      drawPierRail(ctx,WORLD_W-2*DM_EDGE,DM_H);
-      ctx.scale((WORLD_W-2*DM_EDGE)/INNER_W,DM_H/WORLD_H);
-      winter(ctx,false);
+      bulwark(ctx,WORLD_W-2*DM_EDGE,DM_H);
+      for(const x of [40,WORLD_W-2*DM_EDGE-40])for(const y of [509,1132])mast(ctx,x,y);
     }
     else {
       ctx.translate(INNER_X,0);
@@ -234,6 +238,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawPosters(ctx);
   }
   if(dm)ctx.translate(0,-DM_PAD);
+  if(dm)return canvas;
   ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
   ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
@@ -625,7 +630,7 @@ function drawTimber(ctx, {x,y,w,h}) {
     ctx.rotate(Math.PI/2);
     [w,h] = [h,w];
   }
-  ctx.fillStyle = wash(ctx,0,h,"#ffd591","#cd8047","#86402b","#522837");
+  ctx.fillStyle = wash(ctx,0,h,"#bf915e","#785039","#4b3025","#21191a");
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -1087,7 +1092,7 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
     : `rgba(255, 241, 194, ${0.25 + pulse * 0.35})`;
   ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.roundRect(x + 8, y + 8, w - 16, h - 16, 12);
+  if(escape)ctx.roundRect(x + 8, y + 8, w - 16, h - 16, 12);
   ctx.stroke();
   ctx.restore();
 
@@ -1110,7 +1115,8 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
       tile.width=p.w+40;tile.height=p.h+180;
       const c=tile.getContext("2d");
       c.translate(20-p.x,90-p.y);
-      drawPlateauArt(c,p,escape);
+      if(escape)drawPlateauArt(c,p,escape);
+      else platform(c,p,drawTimber);
       deckTiles.set(p,tile);
     }
     ctx.drawImage(deckTiles.get(p),p.x-20,p.y-90);
@@ -1488,6 +1494,16 @@ export function drawPickup(ctx, item, time, level = 1) {
 }
 
 export function drawBullet(ctx, b) {
+  if(b.color && b.vx!=null){
+    ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
+    const length=b.weapon==="sniper"?132:b.weapon==="shell"?44:63;
+    const wake=ctx.createLinearGradient(-length,0,0,0);
+    wake.addColorStop(0,"#00000000");wake.addColorStop(.8,b.color);wake.addColorStop(1,"white");
+    ctx.globalCompositeOperation="screen";ctx.globalAlpha*=.78;ctx.fillStyle=wake;
+    ctx.beginPath();ctx.moveTo(-length,0);ctx.lineTo(0,-5);ctx.lineTo(0,5);ctx.fill();
+    for(let i=1;i<6;i++)ctx.fillRect(-i*length/6,Math.sin(i*13+b.life*8)*7,4,1.3);
+    ctx.restore();
+  }
   if(b.weapon==="sniper" || b.weapon==="ak"){
     const heavy=b.weapon==="sniper", length=heavy?115:44;
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
@@ -1717,6 +1733,7 @@ function drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky) {
   const reach=slash*3-kick*2.7;
   ctx.save();
   ctx.scale(1.27,1.27);
+  tails(ctx,f,look,f.coatAngle??f.angle,time);
   if(look.key!=="wick"){
     // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
@@ -1743,6 +1760,14 @@ function drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky) {
 export function drawCharacter(ctx, f, time, sky=null) {
   if (f.respawn > 0) return;
   ctx.save();
+  ctx.save();
+  ctx.translate(f.x+7,f.y+19);ctx.scale(1,.5);
+  glow(ctx,0,0,39,"#050919da");
+  ctx.rotate(-.43);
+  ctx.fillStyle="#070b1780";
+  ctx.beginPath();ctx.roundRect(-8,0,22,44,10);ctx.fill();
+  ctx.beginPath();ctx.ellipse(1,37,17,13,0,0,Math.PI*2);ctx.fill();
+  ctx.restore();
   ctx.fillStyle="#140e2852";
   ctx.beginPath();ctx.ellipse(f.x+7,f.y+14,25,14,.21,0,Math.PI*2);ctx.fill();
   if(f.dodgeT>0){
@@ -1879,12 +1904,14 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.fillStyle = f.isPlayer ? "#ffe680" : "#ffffff";
   ctx.fillText(tag, f.x, plateY);
 
-  const bw = 48;
-  const bh = 6;
+  const bw = 62;
+  const bh = 7;
   const pct = Math.max(0, f.hp / f.maxHp);
   const bx = f.x - bw / 2;
   const by = plateY + 12;
-  ctx.fillStyle = "rgba(42,36,28,0.2)";
+  ctx.fillStyle=wash(ctx,by-2,by+bh+2,"#f7d697","#67482e","#e3b46b");
+  ctx.fillRect(bx-3,by-2,bw+6,bh+4);
+  ctx.fillStyle="#09121b";
   ctx.beginPath();
   ctx.roundRect(bx, by, bw, bh, 3);
   ctx.fill();
@@ -1897,6 +1924,8 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.beginPath();
   ctx.roundRect(bx, by, bw, bh, 3);
   ctx.stroke();
+  ctx.fillStyle="#081c2799";
+  for(let i=1;i<5;i++)ctx.fillRect(bx+bw*i/5,by,1,bh);
   if ((f.shield || 0) > 0) {
     const sp = Math.max(0, Math.min(1, f.shield / 50));
     const ay = by + bh + 3;
@@ -2186,7 +2215,7 @@ function drawLounge(ctx) {
       ctx.fillStyle = i%2 ? "#f6d5a5" : "#c49461";
       ctx.fillRect(-123+6*i,-167,3,334);
     }
-    ctx.fillStyle = wash(ctx,-155,155,"#185560","#157f80","#174556");
+    ctx.fillStyle = wash(ctx,-155,155,"#091c28","#165053","#0b2132");
     ctx.fillRect(-130,-155,260,310);
     for (const side of [-1,1]) {
       for (let i=0;i<4;i++) {
@@ -2194,14 +2223,7 @@ function drawLounge(ctx) {
         ctx.fillRect(-130,side*(146-i*10)-2,260,i===1?8:3);
       }
     }
-    ctx.fillStyle = "#ffb761";
-    ctx.beginPath();
-    ctx.arc(0,0,65,Math.PI,Math.PI*2);
-    ctx.fill();
-    for (let j=0;j<5;j++) {
-      ctx.fillStyle = j%2 ? "#ff9472" : "#ffeab0";
-      ctx.fillRect(-66+j*7,6+j*11,132-j*14,6);
-    }
+    rose(ctx,0,0,94);
     ctx.restore();
     for (const y of (x<780 ? [265,780] : [780])) {
       glow(ctx,x,y,125,"#ffb35777");
@@ -2363,9 +2385,9 @@ export function buildHubCanvas() {
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#6a4630";
   ctx.fillRect(0, 0, HUB_W, HUB_H);
-  boards(ctx,HUB_W,HUB_H);
+  oak(ctx,HUB_W,HUB_H);
   drawLounge(ctx);
-  ctx.fillStyle = wash(ctx,648,848,"#782442","#be4051","#6f193e");
+  ctx.fillStyle = wash(ctx,648,848,"#351927","#802f36","#341625");
   ctx.fillRect(560, 648, 440, 200);
   ctx.strokeStyle = "#e2b43a";
   ctx.lineWidth = 8;
@@ -2375,18 +2397,7 @@ export function buildHubCanvas() {
   ctx.setLineDash([6,5]);
   ctx.strokeRect(582,670,396,156);
   ctx.setLineDash([]);
-  for (let i=0;i<8;i++) {
-    ctx.save();
-    ctx.translate(780,748);
-    ctx.rotate(i*Math.PI/4);
-    ctx.fillStyle = i%2 ? "#e78152" : "#ffd17c";
-    ctx.beginPath();
-    ctx.moveTo(-10,0);
-    ctx.lineTo(0,i%2 ? 40 : 64);
-    ctx.lineTo(10,0);
-    ctx.fill();
-    ctx.restore();
-  }
+  rose(ctx,780,748,76);
   for (const y of [65,887]) {
     ctx.beginPath();
     ctx.moveTo(36,y);
@@ -2405,7 +2416,8 @@ export function buildHubCanvas() {
     }
   }
   furnishClub(ctx);winter(ctx,true);
-  drawPierRail(ctx);
+  for(const x of [269,1291])mast(ctx,x,608);
+  bulwark(ctx,HUB_W,HUB_H);
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
   roundBox(ctx,0,0,HUB_W,HUB_H,17);
@@ -2455,7 +2467,12 @@ export function drawBeachLife(ctx, scene) {
     const p=scene.player;
     if(p)glow(ctx,p.x,p.y,174,p.monster?"#f4432540":"#4edcea32");
   }
-  if(dm)ctx.translate(0,DM_PAD);
+  if(dm){
+    for(const x of [DM_EDGE+40,WORLD_W-DM_EDGE-40]){
+      for(const y of [509,1132])standard(ctx,x,y,calm?0:time,skull);
+    }
+    ctx.translate(0,DM_PAD);
+  }
   ctx.globalCompositeOperation = "lighter";
   if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
     const pulse = alarm && !calm ? 0.55 + Math.sin(time * 6 + i) * 0.45 : 0.85 + Math.sin(time * 1.4 + i) * 0.08;
@@ -2548,6 +2565,7 @@ function drawHubLife(ctx, scene) {
     }
     ctx.restore();
   }
+  for(const x of [269,1291])standard(ctx,x,608,scene.calm?0:time,skull);
   arcadeScreens(ctx,scene.calm ? 0 : time);
   const m=scene.cursor;
   const hover=m && HUB_MAPS.find(b=>m.x>=b.x && m.x<=b.x+b.w && m.y>=b.y && m.y<=b.y+b.h);
@@ -2556,6 +2574,11 @@ function drawHubLife(ctx, scene) {
     ctx.save();
     ctx.strokeStyle = pad.light;
     ctx.lineWidth = scene.calm ? 3 : 4+Math.sin(time*5);
+    for(const d of [-1,1]){
+      const x=pad.x+94+d*(111+(scene.calm?0:5*Math.sin(time*5)));
+      ctx.beginPath();ctx.moveTo(x+d*10,pad.y+21);ctx.lineTo(x,pad.y+32);
+      ctx.lineTo(x+d*10,pad.y+43);ctx.stroke();
+    }
     glow(ctx,pad.x+94,pad.y+32,135,"#52ffed42");
     roundBox(ctx,pad.x-5,pad.y-5,pad.w+10,pad.h+10,22);
     ctx.stroke();

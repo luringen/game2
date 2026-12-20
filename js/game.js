@@ -1,5 +1,5 @@
 import {voyage,tideSky,tideWater} from "./voyage.js";
-import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
+import {animateCrew,settleTurn,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
@@ -348,17 +348,22 @@ export class Game {
     const cam=this.camera;
     if(cam){
       const shake=this.calm?0:Math.min(3,this.shake||0);
-      return {scale,camX:cam.x+(cam.leadX-Math.sin(this.time*93)*shake)/scale,
-        camY:cam.y+(cam.leadY-Math.cos(this.time*111)*shake)/scale};
+      const kick=this.calm||this.input.touch?0:Math.min(2.6,(focus?.recoil||0)**2*.045);
+      return {scale,camX:cam.x+(cam.leadX-kick*Math.cos(focus?.angle||0)-Math.sin(this.time*93)*shake)/scale,
+        camY:cam.y+(cam.leadY-kick*Math.sin(focus?.angle||0)-Math.cos(this.time*111)*shake)/scale};
     }
     return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
+  }
+
+  get pitchScale(){
+    return !this.input.touch&&(this.place==="hub"||this.mode==="dm"&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
     const { scale, camX, camY } = this.view();
     return {
       x: (cssX - this.cssW / 2) / scale + camX,
-      y: (cssY - this.cssH / 2) / scale + camY,
+      y: (cssY - this.cssH / 2) / (scale*this.pitchScale) + camY,
     };
   }
 
@@ -551,6 +556,7 @@ export class Game {
       f.frameX=f.x;f.frameY=f.y;
       this.updateFighter(f, dt);
       animateCrew(f,dt);
+      settleTurn(f,dt);
     }
 
     const living = this.fighters.filter((f) => f.respawn <= 0);
@@ -2397,7 +2403,7 @@ export class Game {
     victim.down = true;
     victim.hp = 0;
     if(first){
-      (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall"});
+      (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall",look:victim.look,angle:victim.angle});
       victim.dashIntent=victim.stabIntent=victim.hookIntent=victim.dodgeT=0;
       victim.grapple=null;
       this.clearKit(victim);
@@ -3322,7 +3328,7 @@ export class Game {
     ctx.save();
     ctx.translate(this.cssW / 2, this.cssH / 2);
 
-    ctx.scale(view.scale, view.scale);
+    ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
     const inset = dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
@@ -3331,7 +3337,7 @@ export class Game {
     const width = this.room.width - inset*2;
     const height = this.room.height;
     const halfW = this.cssW / (2*view.scale);
-    const halfH = this.cssH / (2*view.scale);
+    const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
     if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
@@ -3366,7 +3372,7 @@ export class Game {
     }
 
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
-    floorFX(ctx,this);
+    floorFX(ctx,this,drawCharacter);
     drawBeachLife(ctx, {
       time: this.time,
       place: this.place,
@@ -3402,7 +3408,7 @@ export class Game {
         drawPickup(ctx,item,this.calm?0:this.time,this.player?.level||1);
     }
     ctx.restore();
-    ctx.save();ctx.translate(view.camX-halfW,view.camY-halfH);ctx.scale(1/view.scale,1/view.scale);
+    ctx.save();ctx.translate(view.camX-halfW,view.camY-halfH);ctx.scale(1/view.scale,1/(view.scale*this.pitchScale));
     atmosphere(ctx,this);ctx.restore();
     stormDeck(ctx,this.weather);
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
@@ -3415,6 +3421,11 @@ export class Game {
         ctx.strokeStyle="#112033";ctx.lineWidth=5;
         ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
         ctx.strokeStyle="#6bffdf";ctx.lineWidth=2;ctx.stroke();
+        ctx.rotate(me.angle);
+        for(let i=0;i<4;i++){
+          ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(12,-4);
+          ctx.lineTo(17,0);ctx.lineTo(12,4);ctx.stroke();
+        }
         ctx.fillStyle="#ffffff";ctx.fillRect(-2,-2,4,4);ctx.restore();
       }
     }
@@ -3440,6 +3451,7 @@ export class Game {
       ctx.restore();
     }
     for (const f of actors) {
+      if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       ctx.save();
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
@@ -3604,7 +3616,7 @@ export class Game {
     const scale = Math.min(1,this.cssH/600,this.cssW/620);
     const distance = Math.min(95,this.cssH*.19);
     const x = (this.player.x-view.camX)*view.scale + this.cssW/2;
-    const y = (this.player.y-view.camY)*view.scale + this.cssH/2;
+    const y = (this.player.y-view.camY)*view.scale*this.pitchScale + this.cssH/2;
     hud.crosshair = this.player.respawn > 0 ? null : {
       x:(x+Math.cos(this.player.angle)*distance)/scale,
       y:(y+Math.sin(this.player.angle)*distance)/scale,

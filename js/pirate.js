@@ -124,9 +124,20 @@ export function seaMenu(c,w,h,t){
 
 export function hull(c,t){
  c.save();
- const fill=wash(c,0,1344,"#261925","#965234","#402434");
+ const fill=wash(c,0,1344,"#171c26","#503428","#15272c","#392825","#101824");
  c.beginPath();c.moveTo(220,0);c.bezierCurveTo(-145,35,-145,1310,220,1344);c.closePath();
  c.fillStyle=fill;c.fill();c.strokeStyle=gold;c.lineWidth=10;c.stroke();
+ c.save();c.clip();
+ for(let i=0;i<56;i++){
+   let y=i*25;
+   line(c,-80,y,220,y-28,"#090d14",3);
+   line(c,-80,y+2,220,y-26,"#b0946855",1);
+ }
+ for(let x=0;x<200;x+=74){
+   line(c,x,0,x,1344,ink,18);line(c,x-4,0,x-4,1344,"#627376",3);
+   for(let y=0;y<1344;y+=37)dot(c,x,y,3,"#a3804a");
+ }
+ c.restore();
  poly(c,fill,2220,0,2910,120,3450,672,2910,1224,2220,1344);
  for(const d of [-1,1]){
    line(c,2220,672+d*668,2910,672+d*552,gold,10);
@@ -147,7 +158,7 @@ export function hull(c,t){
  for(let i=0;i<16;i++){
    let y=110+i*74;
    line(c,2220,y,2760,y,"#dea25755",3);
-   dot(c,167,y,21,ink);dot(c,167,y,16,"#ae693d");dot(c,167,y,12,gold);glow(c,167,y,56,"#ffb13b89");
+   dot(c,167,y,21,ink);dot(c,167,y,16,"#ae693d");dot(c,167,y,12,"#112433");dot(c,163,y-4,5,"#51aeab");glow(c,167,y,56,"#ffb13b89");
  }
  for(let d of [-1,1]){
    line(c,2300,672+d*545,2820,672,ink,5);
