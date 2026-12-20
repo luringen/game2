@@ -33,6 +33,41 @@ class Deathmatch(TestCase):
             self.now+=.05
             self.sim.tick(.05,self.now)
 
+    def test_fleet(self):
+        self.assertEqual(len(set(v[:2] for v in heroes.FLEET.values())),50)
+        for key,(form,effect,cd) in heroes.FLEET.items():
+            with self.subTest(key=key):
+                p=self.wick
+                p.update(look=key,x=1100,y=1139,shield=0,root=0)
+                heroes.reset(p)
+                for level in range(1,16):
+                    for weapon in range(1,4):
+                        p.update(level=level,weapon=weapon)
+                        for slot in ("a","q","r"):
+                            self.assertEqual(heroes.spec(p,slot),heroes.spec(dict(p,look="rook"),slot))
+                self.sim.zones.clear()
+                self.sim.cast(p,"e",0,200)
+                count=len(self.sim.zones)
+                self.assertGreater(count,0)
+                self.sim.cast(p,"e",0,200)
+                self.assertEqual(len(self.sim.zones),count)
+                self.assertEqual(p["cd"]["e"],self.now+cd)
+                z=self.sim.zones[0]
+                v=self.rook
+                v.update(x=z["x"]+35,y=z["y"],hp=136,shield=0,brine=0,root=0)
+                self.sim.update_zone(z,.05)
+                self.assertEqual(v["hp"],136)
+                self.sim.now=z["next"]
+                p["hp"]=70
+                self.sim.update_zone(z,.05)
+                self.sim.update_zone(z,.05)
+                self.assertEqual(v["hp"],104 if effect=="blast" else 119)
+                if effect=="slow":self.assertGreater(v["brine"],self.sim.now)
+                if effect=="drain":self.assertGreater(p["hp"],70)
+                if effect=="push":self.assertGreater(v["x"],z["x"]+35)
+                if effect=="pull":self.assertLess(v["x"],z["x"]+35)
+                self.sim.now=self.now
+
     def test_knife(self):
         self.sim.cast(self.wick,"q",0)
         self.assertEqual(self.rook["hp"],0)
@@ -283,6 +318,19 @@ class Deathmatch(TestCase):
         self.sim.coins=[dict(item,expires=self.now+.04)]
         self.advance()
         self.assertFalse(self.sim.coins)
+
+    def test_reset_while_on_crystal(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(x=4054,y=202,level=15)
+        sim.cast(p,"reset",0)
+        sim.train(p)
+        self.assertEqual(p["level"],1)
+        p["y"]=280
+        sim.train(p)
+        p["y"]=202
+        sim.train(p)
+        self.assertEqual(p["level"],2)
 
     def test_reset_and_partial_training_xp(self):
         p=self.wick

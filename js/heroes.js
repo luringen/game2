@@ -1,3 +1,4 @@
+import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
 
 export const xp=[0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340];
@@ -22,12 +23,27 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Knife","Lethal slash. At level 6, follow with three light blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
+const forms={
+  mark:["barrage","Mark a distant circle"],leap:["jet","Blink up to 220 and pulse on arrival"],
+  cone:["wave","Sweep a short fan"],fork:["twin","Strike two flanks at midrange"],
+  trail:["bounce","Send four bursts down a line"],trap:["anchor","Arm a 4s proximity trap"],
+  veil:["mist","Hide for 1.65s and pulse at departure"],guard:["hull","Gain 12 armor and pulse around you"],
+  recoil:["jet","Jump back and strike ahead"],pool:["vortex","Place a field for 2.1s"]
+};
+const effects={blast:"32 damage",slow:"17 damage and 1.15s slow",drain:"17 damage and heal 13 per hit",
+  push:"17 damage and knockback",pull:"17 damage and pull inward"};
+fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
+  const [icon,text]=forms[form];
+  kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+(i*137)%647,
+    skills:[kits.wick.skills[0],[spell,text+" · "+effects[effect]+".",effect==="blast"?32:17,0,cd,icon],kits.wick.skills[2]]};
+});
 export const gates=[[1],[1],[1]],portGates=gates;
 export function upgrade(look,l){return upgrades[l]}
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
   f.hero=p.hero;f.maxHp=p.hero.cap;
   if(f.isPlayer){
     f.dodgeCdMax=p.hero.dashMax;
@@ -82,8 +98,9 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){g.shake=4;sfx.cue(26)}
     }
-    const hz={wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
+    const hz=k?.hz??{wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
     if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<900){
+      if(k?.hz&&m.slot==="a"&&m.n>1)sfx.pulse(hz*(m.n===2?.62:1.32),.14,f.isPlayer?.08:.03);
       if(m.slot==="a"&&m.n===3){if(f.isPlayer)sfx.cue(25)}
       else if(m.slot==="a"&&m.n===2)sfx.shoot(f.isPlayer?.55:.18);
       else if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);

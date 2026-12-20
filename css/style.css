@@ -632,7 +632,10 @@ body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
 }
 
 #hero-select{overflow:auto;min-width:0;touch-action:pan-y}
-#hero-select #roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+#hero-select #roster{grid-template-columns:repeat(5,minmax(0,1fr));max-height:42vh;overflow-y:auto;scrollbar-color:#ad8749 #081b28;padding:6px}
+#hero-select #roster button{min-width:0;font-size:14px;padding:4px}
+#hero-select #hero-guide strong{white-space:normal}
+#hero-guide canvas{width:26px;height:26px;margin-left:4px}
 #hero-select #roster canvas{width:min(100%,12vh,96px)}
 #hero-guide{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
 #hero-guide div{border-left:2px solid var(--shot);padding-left:12px;text-align:left}

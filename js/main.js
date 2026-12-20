@@ -1,5 +1,5 @@
 import {kits} from "./heroes.js";
-import {atlas,front} from "./crew.js";
+import {atlas,front,fleetAtlas} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -368,7 +368,7 @@ function portrait(canvas, look, time) {
 
 function selectLook(look) {
   selected = look;
-  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key];
+  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key]||"Crew #"+(look.fleet+1)+" · "+look.effect.toUpperCase();
   picker.style.setProperty("--shot",look.body);
   picker.querySelector("strong").textContent = look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
@@ -377,13 +377,19 @@ function selectLook(look) {
   for(const [key,name,detail] of [["M1",kit.basic,kit.passive+" · "+kit.trait],...kit.skills.map(([name,detail],i)=>["QER"[i],name,detail])]){
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     title.textContent=key+"   "+name;body.textContent=detail;
+    if(key==="E"){
+      const glyph=document.createElement("canvas");glyph.width=glyph.height=26;
+      const pen=glyph.getContext("2d");pen.strokeStyle=kit.color;pen.lineWidth=2;
+      pen.stroke(new Path2D(icons[kit.skills[1][5]]));glyph.style.float="right";row.append(glyph);
+      title.textContent+=" · "+kit.skills[1][4]+"s";
+    }
     row.append(title,body);summary.append(row);
   }
   portrait(spotlight,look,0);
 }
 
 function buildRoster() {
-  for (const look of [LOOKS.wick,LOOKS.rook,LOOKS.hex,LOOKS.pearl,LOOKS.brine,LOOKS.dredge]) {
+  for (const look of Object.keys(kits).map(key=>LOOKS[key])) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.dataset.look = look.key;
@@ -396,7 +402,7 @@ function buildRoster() {
     roster.append(tile);
   }
   selectLook(selected);
-  for(const image of [front.image,atlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
+  for(const image of [front.image,atlas,fleetAtlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
     for(const tile of roster.children) portrait(tile.firstChild,LOOKS[tile.dataset.look],0);
   },{once:true});
 }

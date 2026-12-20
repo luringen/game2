@@ -1825,8 +1825,59 @@ const styles={
   wick:["#43ff96",1,.7],rook:["#ffae43",-1,1.3],hex:["#d07aff",1,1.1],
   pearl:["#ff7ddb",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
 };
+// Weapon attachments use the same local origin for each progression tier.
+function fleetGun(c,f,look,t,kick,u){
+  const n=look.fleet,profile=look.profile,col=look.body;
+  const swap=Math.sin(Math.PI*Math.min(1,(t-(f.swapAt??-1))/.24));
+  const cycle=Math.sin(u*Math.PI),side=n%2?1:-1;
+  const arc=f.hero.weapon===3,shell=f.hero.weapon===2;
+  c.save();
+  c.rotate(side*(swap*.65-kick*.018+cycle*.009*(1+n%9)));
+  c.translate(-kick*.55-swap*7,cycle*1.6);
+  firearm(c,arc?"arc":shell?"shell":f.level>=3?"ak":"pistol",kick,t,col);
+  // A sliding breech follows the shot. Stock bands identify the crew.
+  c.fillStyle=look.cloth;c.fillRect(6,4,13,7);
+  c.fillStyle=look.accent;
+  for(let j=0;j<=Math.floor(n/10);j++)c.fillRect(7+j*2.4,4,1.3,7);
+  c.fillStyle=col;c.fillRect(17-cycle*5,1,6,3);
+  c.translate(25+(n%5)-cycle*4,5);
+  c.lineWidth=2;c.strokeStyle="#23192b";c.fillStyle=col;
+  const metal=wash(c,-9,10,look.accent,look.cloth,col);
+  function plate(points){
+    c.beginPath();for(const [x,y] of points)c.lineTo(x,y);
+    c.closePath();c.fillStyle=metal;c.fill();c.stroke();
+  }
+  switch(profile){
+    case "scope":plate([[-11,-10],[8,-11],[8,-5],[-11,-5]]);break;
+    case "axe":plate([[1,-7],[12,-12],[16,12],[0,8],[6,0]]);break;
+    case "fan":case "cards":
+      for(let j=-1;j<=1;j++){
+        c.save();c.rotate(j*(.44+cycle*.24));
+        plate([[0,-2],[16,-4],[profile==="fan"?22:16,3],[0,2]]);c.restore();
+      }break;
+    case "mortar":plate([[-9,-5],[12,-9],[12,9],[-9,5]]);break;
+    case "foil":case "spear":plate([[-5,-2],[15,-3],[12,-7],[27,0],[12,profile==="spear"?8:3],[-5,2]]);break;
+    case "saw":case "orb":
+      c.rotate(t*(profile==="saw"?5:1)+cycle);
+      for(let j=0;j<6;j++){c.rotate(Math.PI/3);plate([[0,-3],[11,-4],[7,4]])}break;
+    case "fist":case "furnace":
+      plate([[-8,-7],[10,-7],[14,0],[10,7],[-8,7]]);
+      for(let j=0;j<3;j++){c.fillStyle=profile==="fist"?look.accent:"#ff7014";c.fillRect(j*4,-5,2,10)}break;
+    case "horn":case "sling":case "fang":
+      for(const d of [-1,1])plate([[0,0],[10,d*6],[19,d*(profile==="fang"?2:10)],[9,d*10]]);break;
+    case "needle":case "beak":plate([[0,-6],[14,-5],[25,profile==="needle"?0:6],[10,3],[0,6]]);break;
+    case "twin":case "pump":case "pipe":
+      for(const d of [-1,1]){c.fillStyle=look.cloth;c.fillRect(-6,d*5-2,21,5);c.fillStyle=col;c.fillRect(11,d*5-2,3,5)}
+      if(profile==="pump")plate([[-6,-4],[-3,-12],[4,-12],[6,-4]]);break;
+    case "coil":for(let j=0;j<4;j++){c.fillStyle=j%2?col:look.accent;c.fillRect(j*4,-7+cycle,2,14)}break;
+  }
+  glow(c,0,0,12+cycle*6,col+"99");
+  c.fillStyle=col;c.beginPath();c.arc(0,0,4,0,7);c.fill();c.stroke();
+  c.fillStyle="white";c.fillRect(-2,-2,2,2);
+  c.restore();
+}
 function heroGrip(c,f,look,t){
-  const [col,dir,weight]=styles[look.key],age=f.castAge??1;
+  const [col,dir,weight]=styles[look.key]??[look.body,look.fleet%2?1:-1,.78+(look.fleet%8)*.063],age=f.castAge??1;
   const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
   c.save();c.rotate(f.angle);
   if(f.saber&&t-f.swingAt<.56){
@@ -1850,6 +1901,8 @@ function heroGrip(c,f,look,t){
     const progress=(t-f.voidAt)/1.55;
     drawSlash(c,32,1,progress);
     c.fillStyle="#f2dfff";c.fillRect(32-10*Math.sin(Math.PI*progress),4,7,3);
+  }else if(look.fleet!=null){
+    fleetGun(c,f,look,t,kick,u);
   }else if(f.hero.weapon===3){
     firearm(c,"arc",kick,t,look.gunTrim);
   }else if(look.key==="pearl"){
@@ -1873,7 +1926,7 @@ function heroGrip(c,f,look,t){
 
 function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
     if(opacity<=0)return;
-    if(f.hero&&styles[look.key])return heroGrip(ctx,f,look,time);
+    if(f.hero&&(styles[look.key]||look.fleet!=null))return heroGrip(ctx,f,look,time);
     ctx.save();ctx.globalAlpha*=opacity;
     ctx.rotate(f.angle);
     if(!f.knifeT){

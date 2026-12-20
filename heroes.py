@@ -1,4 +1,6 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
+import json
+from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist
 
 # Base HP, weapon sprite, class ability cooldown.
@@ -10,6 +12,11 @@ KITS = {
     "brine": (110,"arc",9),
     "dredge": (126,"grenade",8),
 }
+# The roster is shared with the browser. Only parse its JSON array.
+_catalog=Path(__file__).with_name("js").joinpath("fleet.js").read_text(encoding="utf-8-sig")
+FLEET={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,profile in
+       json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
+KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in FLEET.items()})
 XP=(0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340)
 TRAINING_ORBS=[(2780+98*i,202) for i in range(14)]
 RESET=(4120,315)
@@ -193,6 +200,7 @@ class Arena:
         now=self.now
         if slot=="reset" and self.practice and p["alive"] and dist(pos(p),RESET)<245:
             reset(p,True)
+            p["skip_orb"]=next((pt for pt in TRAINING_ORBS if dist(pos(p),pt)<37),None)
             p.update(wall_end=0,wall_ready=0,shield=0,drain_end=0,root=0,rope=None)
             self.shots=[b for b in self.shots if b["p"] is not p]
             self.blades=[b for b in self.blades if b[1] is not p]
@@ -248,7 +256,8 @@ class Arena:
         if slot=="e":
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
-            if key=="wick":self.projectile(p,a,"e",8,745,1070,11)
+            if key in FLEET:self.fleet_spell(p,a,d)
+            elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
             elif key=="rook":p.update(drain_end=now+5,rapid=now+5,drain_credit=0)
             elif key=="pearl":p.update(origin=pos(p),shadow=now+5,hidden=now+3)
             elif key=="dredge":
@@ -332,8 +341,59 @@ class Arena:
                 return False
         return b["left"]>.01
 
+    def fleet_spell(self,p,a,d):
+        form,effect,_=FLEET[p["look"]]
+        now=self.now
+        start=pos(p)
+        group=set()
+        def field(center,r,delay=.36,duration=.24):
+            self.zones.append(dict(p=p,x=center[0],y=center[1],r=r,slot=p["look"],
+                                   next=now+delay,end=now+delay+duration,group=group))
+        def offset(distance,angle=a):
+            return (start[0]+distance*cos(angle),start[1]+distance*sin(angle))
+        if form=="leap":
+            self.push(p,a,min(220,d))
+            field(pos(p),147,.22)
+        elif form=="recoil":
+            self.push(p,a+pi,142)
+            field(offset(min(d,320)),133,.28)
+        elif form=="veil":
+            p["hidden"]=now+1.65
+            field(start,155,.45)
+        elif form=="guard":
+            p["shield"]=min(self.api.SHIELD_HP,p["shield"]+12)
+            field(start,139,.32)
+        elif form=="fork":
+            for angle in (a-.35,a+.35):field(offset(320,angle),106)
+        elif form=="cone":
+            for angle in (a-.55,a,a+.55):field(offset(132,angle),104,.19)
+        elif form=="trail":
+            for i in range(4):field(offset(105+i*126),87,.2+i*.14)
+        elif form=="trap":field(offset(min(540,d)),85,.65,4)
+        elif form=="pool":field(offset(min(450,d)),135,.52,2.1)
+        else:field(offset(min(620,d)),151,.55)
+
+    def fleet_zone(self,z):
+        p=z["p"]
+        if not p["alive"] or p["look"]!=z["slot"]:return False
+        if self.now<z["next"]:return True
+        form,effect,_=FLEET[z["slot"]]
+        for v in list(self.targets(p)):
+            if v["id"] in z["group"] or dist(pos(z),pos(v))>z["r"]:continue
+            z["group"].add(v["id"])
+            a=atan2(v["y"]-z["y"],v["x"]-z["x"])
+            if not self.hit(p,v,32 if effect=="blast" else 17,"e",a):continue
+            if effect=="drain":p["hp"]=min(cap(p),p["hp"]+13)
+            if not v["hp"]:continue
+            if effect=="slow":v["brine"]=max(v.get("brine",0),self.now+1.15)
+            if effect in ("push","pull") and v.get("hook_until",0)<=self.now:
+                if effect=="push":self.push(v,a,112)
+                else:self.push(v,a+pi,min(100,dist(pos(z),pos(v))))
+        return form!="trap" or not z["group"]
+
     def update_zone(self,z,dt):
         if self.now>=z["end"]:return False
+        if z["slot"] in FLEET:return self.fleet_zone(z)
         pulse=self.now>=z["next"]
         if pulse:z["next"]=self.now+.4
         for v in self.targets(z["p"]):
@@ -412,6 +472,9 @@ class Arena:
             self.emit("trap",id=p["id"],x=TRAP[0],y=TRAP[1])
         else:
             if p["level"]>=len(XP):return
+            if p.get("skip_orb"):
+                if dist(pos(p),p["skip_orb"])<37:return
+                p.pop("skip_orb")
             for i,point in enumerate(TRAINING_ORBS):
                 if self.orbs[i]<=self.now and dist(pos(p),point)<37:
                     self.orbs[i]=self.now+3
@@ -503,5 +566,5 @@ class Arena:
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind")))]
                            for v in self.units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]] for b in self.shots],
-                    zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)] for z in self.zones],
+                    zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2),round(z["next"]-self.now,2)] for z in self.zones],
                     coins=[[c["x"],c["y"],int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now])

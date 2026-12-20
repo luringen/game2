@@ -1,3 +1,4 @@
+import {fleet} from "./fleet.js";
 import {motionFields} from "./motion-fields.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
@@ -16,6 +17,15 @@ const designs = [
 export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
   [key,{key,name:({brine:"Rime",dredge:"Fuse"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
+
+export const fleetAtlas=new Image();
+fleetAtlas.src="img/fleet.webp";
+fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
+  const key=name.toLowerCase(),body="#"+hex;
+  const cloth="#"+hex.match(/../g).map(v=>Math.round(parseInt(v,16)*.42).toString(16).padStart(2,"0")).join("");
+  crew[key]={key,name,body,cloth,accent:"#ffcd74",skin:"#ca854c",boot:"#482933",
+    gun:"#272432",gunTrim:body,fleet:i,form,effect,profile,frame:[i%10*192,Math.floor(i/10)*170,192,170]};
+});
 
 // Rime shares Pearl's eight-direction rig with a separate ice palette.
 Object.assign(crew.brine,{index:crew.pearl.index,frame:crew.pearl.frame,cloth:"#173d77",body:"#6edfff",accent:"#b8ffff"});
@@ -158,6 +168,32 @@ export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const hover=look.key==="wick"?3+2*breath:0;
   c.save();c.translate(Math.cos(angle)*1.3,11-hover+Math.sin(angle)*.85);
   c.rotate(step*.055+.055*Math.cos(angle));
+  if(look.fleet!=null){
+    const yaw=Math.cos(angle),away=Math.max(0,Math.min(1,-Math.sin(angle)*2+.12));
+    c.translate(yaw*2,0);
+    c.scale(1-.17*yaw*yaw,1);
+    if(fleetAtlas.naturalWidth)c.drawImage(fleetAtlas,...look.frame,-21,-36,42,37);
+    // Raise the embroidered collar across the face as the pirate turns away.
+    if(away){
+      c.save();c.globalAlpha*=away;
+      c.translate(-yaw*6,0);
+      const silk=c.createLinearGradient(-17,0,17,0);
+      silk.addColorStop(0,look.cloth);silk.addColorStop(.38,look.body);silk.addColorStop(.85,look.cloth);
+      c.fillStyle=silk;c.strokeStyle="#251926";c.lineWidth=1.3;
+      c.beginPath();c.moveTo(-17,0);c.bezierCurveTo(-21,-37,21,-37,17,0);
+      c.quadraticCurveTo(0,5+breath,-17,0);c.fill();c.stroke();
+      c.strokeStyle=look.accent;c.beginPath();c.moveTo(-15,-14);c.quadraticCurveTo(0,-5,15,-14);c.stroke();
+      // Double piping, stitched pleats and a class badge.
+      c.lineWidth=.75;c.beginPath();c.moveTo(-14,-16);c.quadraticCurveTo(0,-7,14,-16);c.stroke();
+      for(const d of [-1,1]){
+        c.strokeStyle="#100a2680";c.lineWidth=2;
+        c.beginPath();c.moveTo(d*5,-8);c.lineTo(d*9,0);c.stroke();
+        c.strokeStyle="#ffffff55";c.lineWidth=.7;c.stroke();
+      }
+      c.fillStyle=look.accent;c.translate(0,-9);c.rotate(Math.PI/4);c.fillRect(-3,-3,6,6);c.fillStyle=look.cloth;c.fillRect(-2,-2,4,4);c.restore();
+    }
+    c.restore();return;
+  }
   const sheet=turns(look);
   if(!sheet)paintView(c,look,Math.round(sector)%8,sky,flash);
   else{
