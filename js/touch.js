@@ -222,7 +222,7 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),"QER".includes(a.key)?a.key:a.id==="hook"?"Hook":a.name);
+      label(b.querySelector("small"),a.recast||("QER".includes(a.key)?a.key:a.id==="hook"?"Hook":a.name));
 
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }

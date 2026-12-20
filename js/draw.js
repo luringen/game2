@@ -1837,7 +1837,11 @@ function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
       cutlass(ctx,swing,f.level>=10);
     } else {
       const kind=f.gold?"golden":heldKind(f), kick=f.recoil||0;
-      if(f.hero&&(look.key==="hex"||look.key==="pearl"))castFocus(ctx,look.key==="hex",kick,time,f.castAge);
+      if(f.hero&&look.key==="pearl"){
+        ctx.translate(14-kick,9);ctx.fillStyle="#ffba59";ctx.fillRect(2,-6,3,12);
+        ctx.beginPath();ctx.moveTo(5,-3);ctx.lineTo(27,0);ctx.lineTo(5,4);ctx.closePath();
+        ctx.fillStyle=wash(ctx,-3,4,"#fff","#ffdeef","#923657");ctx.fill();
+      }else if(f.hero&&look.key==="hex")castFocus(ctx,true,kick,time,f.castAge);
       else if(kind==="fire"){weapon(ctx,"pistol",6-kick,7);drawHeldFlame(ctx,44-kick,8)}
       else if(kind==="board") drawHeldBoard(ctx,16-kick*.3,10);
       else if(kind==="grenade"){
@@ -1913,8 +1917,8 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
   const dance=f.hero?.buff[3]>0;
   if(dance){ctx.translate(0,-8*Math.abs(Math.sin(time*8)));ctx.rotate(.22*Math.sin(time*8))}
-  if(f.hero?.buff[2]){ctx.globalAlpha*=.68;glow(ctx,0,0,54,"#3dfbefc9")}
-  if(f.hero?.buff[1]){ctx.scale(1.13,1.13);glow(ctx,0,0,52,"#ff69419f")}
+  if(f.hero?.buff[2]&&f.root){ctx.globalAlpha*=.68;glow(ctx,0,0,54,"#3dfbefc9")}
+  if(f.hero?.buff[1])ctx.translate(0,-62*Math.sin(Math.PI*f.hero.buff[1]/.75));
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(f.angle),side=Math.cos(f.angle);
   const behind=pitch<-.44 && !(f.knifeT>0);

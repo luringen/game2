@@ -566,7 +566,7 @@ export class Game {
       const me = this.player;
       if (me && me.respawn <= 0) {
         for (const other of living) {
-          if (other !== me && !this.chase&&!me.hero?.buff[2]&&!other.hero?.buff[2]) pushOnly(me, other);
+          if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
         this.solve(me);
       }
@@ -744,7 +744,7 @@ export class Game {
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
     if(f.root>0) return;
-    const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1)*(f.hero.buff[2]>0?1.64:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;

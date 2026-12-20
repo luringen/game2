@@ -357,7 +357,7 @@ function portrait(canvas, look, time) {
 
 function selectLook(look) {
   selected = look;
-  picker.querySelector("#spotlight span").textContent=({wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Cursed One · Control",pearl:"Tidecaller · Sustain"})[look.key];
+  picker.querySelector("#spotlight span").textContent=({wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key];
   picker.style.setProperty("--shot",look.body);
   picker.querySelector("strong").textContent = look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);

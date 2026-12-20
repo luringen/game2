@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 1
+HERO_PROTOCOL = 2
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1180,7 +1180,7 @@ async def on_state(room, player, msg):
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
-        speed=340*(1.64 if player.get("mist",0)>now else 1)*(.63 if player.get("brine",0)>now else 1)
+        speed=340*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=1140
         elif player.get("dash_end",0)>now:speed=990
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
@@ -1238,7 +1238,7 @@ def kill_player(room, victim, attacker):
         bonus = min(BOUNTY_SHIELD, max(0, SHIELD_HP - attacker["shield"]))
         attacker["shield"] += bonus
         broadcast(room, {"t":"bounty", "id":attacker["id"], "bonus":bonus, "shield":attacker["shield"]})
-    victim.update(barrage=0,fortify=0,mist=0,ram=0,iron=0,heat=0,shots_left=0,dance=0,flow=0)
+    victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     victim.update(brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
@@ -1989,7 +1989,6 @@ def move_bot(room, bot, dt, now):
     else:
         return
     speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265
-    if now<bot.get("mist",0):speed*=1.64
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
@@ -2146,9 +2145,11 @@ def tick_bots(room, dt, now):
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             for slot in ("r","q","e","a"):
-                if bot["look"]=="rook" and d>{"q":145,"e":250,"r":285,"a":340}[slot]:continue
+                if bot["look"]=="rook" and d>{"q":530,"e":250,"r":285,"a":340}[slot]:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
+                if bot["look"]=="pearl" and slot=="r" and d>300:continue
+                repeat=slot=="r" and bot["steps"] and bot["combo_end"]>now
+                if (repeat or bot["cd"].get(slot,0)<=now) and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17
                     break

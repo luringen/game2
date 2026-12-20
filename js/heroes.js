@@ -4,24 +4,24 @@ export const xp=[0,60,130,210,300,400,510,630,760,900,1050,1210];
 export const kits={
   wick:{color:"#ffab41",gun:"pistol",basic:"Flintlock",passive:"Hot Barrel",trait:"Hits increase fire rate for 2.2s.",rate:.30,
     skills:[
-      ["Powder Shot","Explodes on impact or at maximum range.",21,4,6,"blast"],
-      ["Quickdraw","Evade forward. Empower your next three shots.",4,2,10,"boots"],
-      ["Deadeye Barrage","Move and aim two pistols during the barrage.",5,1,38,"barrage"]]},
+      ["Ricochet Shot","Bounces off walls up to 2 / 3 / 4 times.",21,4,6,"bounce"],
+      ["Powder Barrel","Throw a keg. Shoot it to blast nearby enemies.",30,5,10,"bomb"],
+      ["BULLET STORM","Aim both pistols while moving and firing.",5,1,38,"barrage"]]},
   rook:{color:"#ff6a56",gun:"shell",basic:"Blunderbuss",passive:"Iron Hull",trait:"Taking hits builds up to four armor stacks.",rate:.74,
     skills:[
-      ["Anchor Slam","Strike nearby enemies and slow them for 1.65s.",22,4,7,"anchor"],
-      ["Boarding Charge","Ram enemies into cover to stun them.",13,3,11,"slam"],
-      ["Dreadnought","Gain armor, bonus shielding and pellet damage.",2,1,45,"hull"]]},
-  hex:{color:"#d593ff",gun:"arc",basic:"Soul Bolt",passive:"Curse",trait:"Three bolts or orb hits trigger bonus damage.",rate:.49,
+      ["Anchor Throw","Hook the first target and haul it towards you.",22,4,7,"anchor"],
+      ["Shoulder Charge","Ram enemies into cover to stun them.",13,3,11,"slam"],
+      ["SHIPBREAKER","Slam the deck and launch enemies for 0.75s.",32,6,45,"hull"]]},
+  hex:{color:"#d593ff",gun:"arc",basic:"Shadow Bolt",passive:"Curse",trait:"Every third hit on a target deals bonus damage.",rate:.49,
     skills:[
-      ["Phantom Orb","Pierce enemies on the way out and back.",13,3,7,"vision"],
-      ["Cursed Waters","Slow enemies and deal damage every half second.",4,1,12,"curse"],
-      ["Abyssal Vortex","Pull enemies in, then detonate after 1.65s.",31,6,43,"vortex"]]},
-  pearl:{color:"#59ffeb",gun:"ak",basic:"Tidal Shard",passive:"Flow",trait:"Move to build Flow. At 50+, spells heal on hit.",rate:.34,
+      ["Soul Bolt","Pierce enemies on the way out and back.",13,3,7,"vision"],
+      ["Spectral Rift","Slow and damage enemies every half second.",4,1,12,"curse"],
+      ["MAELSTROM","Pull enemies in, then detonate after 1.65s.",31,6,43,"vortex"]]},
+  pearl:{color:"#ff609a",gun:"blade",basic:"Throwing Knife",passive:"Bloodlust",trait:"Deal 30% more below 35% target HP. 45% at level 8.",rate:.34,
     skills:[
-      ["Piercing Tide","A high-speed jet pierces all targets.",22,4,6,"jet"],
-      ["Mistform","Move faster and slip through opponents.",0,0,11,"mist"],
-      ["Ocean's Wrath","Send out a wide wave, knock enemies back and heal.",29,6,40,"wave"]]}
+      ["Twin Daggers","Cross two blades. Hit both for +10 damage.",12,2,6,"twin"],
+      ["Shadow Step","Dash. Press E again within 2s to return.",0,0,11,"mist"],
+      ["PHANTOM DANCE","Dash through enemies. Aim and press R 3 times in 5s.",16,3,40,"dash"]]}
 };
 export const gates=[[1,3,7],[2,4,9],[5,10,12]];
 export function upgrade(look,l){

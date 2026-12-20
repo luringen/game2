@@ -9,6 +9,8 @@ import {rewards,KNIFE_CD,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  bounce:"M2 3V21M22 3V21M6 20L17 12 6 4M6 10V4H12",
+  twin:"M3 21L19 5 22 2 21 8 8 18M4 14L10 20M21 21L5 5 2 2 3 8 16 18M20 14L14 20",
   barrage:"M2 3L12 13 9 16 6 13 3 16 1 13 5 9 1 5ZM22 3L12 13 15 16 18 13 21 16 23 13 19 9 23 5ZM9 20L12 17 15 20",
   anchor:"M15 5A3 3 0 1 1 9 5A3 3 0 1 1 15 5M12 8V22M6 10H18M2 13Q3 20 12 22Q21 20 22 13M2 13L6 15M22 13L18 15",
   hull:"M4 10V4L8 7 12 2 16 7 20 4V10M2 14L12 10 22 14 18 20 12 23 6 20ZM12 10V22M6 16L8 17M18 16L16 17",
@@ -109,8 +111,10 @@ export function abilities(h){
     const rank=gates[i].filter(v=>v<=f.level).length;
     const cd=state?.cds[i+1]||0, key="QER"[i];
     const max=h.lounge?2:delay-Math.max(0,rank-1)*(i===2?3:.6);
-    add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!(state?.buff[0]||state?.buff[1]));
+    add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
+    if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(i===1?2:5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","RMB","hook",f.grappleCd,7.5,!!f.grapple);
@@ -144,7 +148,7 @@ function bar(c,h,w,height){
   if(h.touch){c.restore();return}
   let tip;
   panel(c,214,-68,48,57,k.color);
-  icon(c,k.gun,238,-49,25,k.color);text(c,hero?.stacks||0,238,-23,13,k.color);
+  icon(c,k.gun,238,-49,25,k.color);text(c,f.look.key==="pearl"?"35%":hero?.stacks||0,238,-23,13,k.color);
   if(hover(214,-68,48,57))tip=[k.passive,k.trait,k.basic+" · Passive rank "+(level>=8?2:1),level>=8?"Max rank":"Next upgrade · Level 8"];
   let u=271;
   for(const a of abilities(h)){
@@ -161,7 +165,8 @@ function bar(c,h,w,height){
       c.fillStyle="#00091cc9";c.fill();
       text(c,a.timer,cx,cy,15,a.locked?gold:"white");
     }
-    text(c,a.key,cx,-12,11,col);
+    text(c,a.recast||a.key,cx,-12,a.recast?9:11,col);
+    if(a.recast)line(c,u+3,v+size-5,size-6,a.fill,gold);
     if(a.bars)a.bars.forEach((b,i)=>line(c,u+3+i*19,v+size-5,17,b));
     if(hover(u,v,size,-v))tip=[a.name,a.desc,"Damage "+(a.damage||0)+"  ·  "+a.max.toFixed(1)+"s cooldown  ·  Rank "+a.rank,
       a.next?(a.locked?"Unlock":"Next upgrade")+" · Level "+a.next:"Max rank"];
