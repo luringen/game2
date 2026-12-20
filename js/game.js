@@ -742,8 +742,7 @@ export class Game {
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
-    const hillSlow=this.phaseName==="play"&&this.mode==="hill"&&(f.brine>0||Math.hypot(f.x-1400,f.y-672)<=94);
-    const speed = PLAYER_SPEED * (hillSlow?.38:f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;

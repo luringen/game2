@@ -216,15 +216,13 @@ function header(c,h,w){
     text(c,(h.overtime?"OVERTIME  ":"YOU  ")+(h.player.objective||0).toFixed(2)+" pts",mid-half*.54,68,14,gold,half*.86);
     text(c,owner?owner.name+"  "+owner.objective.toFixed(2)+" pts":h.control?"CONTESTED · PAUSED":"TAKE THE HILL",mid+half*.45,68,14,"#fff",half);
     line(c,mid-half+8,80,half*2-16,(h.player.objective||0)/45,h.control==="contested"?hot:mint);
-    const center=Math.hypot(h.player.x-1400,h.player.y-672)<=94;
-    const slow=center||h.player.brine>0;
-    if(h.rush||slow){
-      const label=h.rush?"CROWN RUSH   ·   "+Math.ceil(h.rush)+"s   ·   2× CENTER":"SLOWED   ·   38% SPEED";
+    if(h.rush){
+      const label="CROWN RUSH   ·   "+Math.ceil(h.rush)+"s   ·   2× CENTER";
       const size=Math.min(246,w*.58);
-      panel(c,mid-size/2,91,size,24,h.rush?gold:mint);
-      text(c,label,mid,103,13,h.rush?gold:mint,size-10);
+      panel(c,mid-size/2,91,size,24,gold);
+      text(c,label,mid,103,13,gold,size-10);
     }
-    if(h.point&&h.control===h.player.id)text(c,"+1",mid,h.rush||slow?127:101,17,mint);
+    if(h.point&&h.control===h.player.id)text(c,"+1",mid,h.rush?127:101,17,mint);
   }
 }
 function intro(c,h,w,height){

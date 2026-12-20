@@ -40,9 +40,15 @@ TEAM_SPAWNS = {"blue": BLUE_BERTH, "red": tuple((2800-x,1344-y) for x,y in BLUE_
 def in_vault(x,y):
     return min(x,FORT_WIDTH-x)<=474 and 390<=y<=954
 
+CTF_SLOW_TIME = 1.8
+CTF_TIDE_RADIUS = 126
+
+def in_mid_tide(x,y):
+    return (x-FORT_WIDTH/2)**2+(y-WORLD_H/2)**2 <= CTF_TIDE_RADIUS**2
+
 def vault_crossing(p,old,now):
-    if in_vault(*old)!=in_vault(p["x"],p["y"]) and now>=p.get("tide_until",0):
-        p["tide_until"]=now+.65
+    if in_vault(*old)!=in_vault(p["x"],p["y"]) or in_mid_tide(*old) or in_mid_tide(p["x"],p["y"]):
+        p["tide_until"]=now+CTF_SLOW_TIME
 
 
 FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
@@ -213,7 +219,6 @@ COVER = {
         (940,212,230,38),
         (940,250,38,215),
         (1080,415,56,56),
-        (1190,522,44,54),
         (515,280,42,110),
         (590,558,105,38),
         (290,480,44,88),
@@ -685,7 +690,8 @@ def storm_tick(room,now):
         slam[3]=True
         for p in room["players"].values():
             if vulnerable(p) and math.hypot(p["x"]-x,p["y"]-y)<93:
-                p["brine"]=now+1.6
+                if room["mode"]!="hill":
+                    p["brine"]=now+(CTF_SLOW_TIME if room["mode"]=="ctf" else 1.6)
                 hurt_player(room,p,None,12,source="kraken")
     if 6.5<=age<STORM_DURATION-3:
         for p in room["players"].values():
@@ -1978,11 +1984,7 @@ def move_bot(room, bot, dt, now):
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
-    if not bot["dodge"]:
-        brine=now<bot.get("brine",0)
-        if room["mode"]=="hill" and (brine or math.dist(pos,(1400,672))<=HILL_CORE):
-            speed*=.38
-        elif brine:speed*=.63
+    if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
     for offset in (0,.62,-.62,1.35,-1.35):
         nx = x + math.cos(angle+offset)*speed*dt
         ny = y + math.sin(angle+offset)*speed*dt
@@ -2388,6 +2390,8 @@ def update_match(room, dt, now):
         tick_flags(room,now)
         for p in room["players"].values():
             if p["alive"] and p["team"]:
+                if in_mid_tide(p["x"],p["y"]):
+                    p["tide_until"]=now+CTF_SLOW_TIME
                 flag_contact(room,p,now)
                 if max(room["ctf_score"].values())>=3:break
         if max(room["ctf_score"].values() or [0])>=3 and now<room["deadline"]:
