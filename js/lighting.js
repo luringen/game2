@@ -1,4 +1,3 @@
-import {direction} from "./crew.js";
 import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
@@ -133,26 +132,58 @@ export function lightDeck(c,g,left,top,w,h){
   c.restore();
 }
 
+// Follow the shortest arc at a bounded speed, then ease into the final sector.
+// Integrating both parts analytically keeps even a 180 degree turn independent of FPS.
+export function followAim(current,target,dt){
+  const gap=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+  const rate=46,limit=32,tail=limit/rate;
+  const linear=Math.min(dt,Math.max(0,(Math.abs(gap)-tail)/limit));
+  const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
+  return target-Math.sign(gap)*left;
+}
 export function animateCrew(f,dt){
-  const dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy),run=d<65&&dt>0?Math.min(1,d/(dt*215)):0;
-  const blend=1-Math.exp(-dt*22);
-  f.stride=(f.stride||0)+(run?Math.min(d,dt*380)*.048:0);
-  f.gait=(f.gait||0)+(run-(f.gait||0))*blend;
-  const a=f.angle||0;
-  f.pose=direction(a,f.pose);
-  // Screen-space foot travel stays independent of aiming, even while backpedalling.
-  const walkX=run?dx*run/d:0,walkY=run?dy*run/d:0;
-  f.walkX=(f.walkX||0)+(walkX-(f.walkX||0))*blend;
-  f.walkY=(f.walkY||0)+(walkY-(f.walkY||0))*blend;
-  const turn=a-(f.lastAim??a);
-  f.lastAim=a;
-  const speed=dt>0?Math.atan2(Math.sin(turn),Math.cos(turn))/dt:0;
-  f.turnLean=(f.turnLean||0)+(Math.max(-1,Math.min(1,speed*.08))-(f.turnLean||0))*blend;
-  f.lunge=(f.lunge||0)+((f.dodgeT>0?1:f.grapple ? .65 : 0)-(f.lunge||0))*blend;
-  const forward=run?(dx*Math.cos(a)+dy*Math.sin(a))/d:0;
-  const side=run?(dy*Math.cos(a)-dx*Math.sin(a))/d:0;
-  f.forward=(f.forward||0)+(forward-(f.forward||0))*blend;
-  f.strafe=(f.strafe||0)+(side-(f.strafe||0))*blend;
+  const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
+  if(!Number.isFinite(d)||d>160||f.respawn>0){
+    f.visualAim=a;
+    f.viewIndex=f.viewTarget=Math.round(a*4/Math.PI);
+    f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
+    f.castAge=null;
+    return;
+  }
+  if(!(dt>0))return;
+  const blend=-Math.expm1(-dt*22);
+  const approach=(value,target)=>(value||0)+(target-(value||0))*blend;
+  const previous=f.visualAim??a;
+  f.visualAim=followAim(previous,a,dt);
+  const turn=f.visualAim-previous;
+  // Track an unwrapped sector across the 7/0 seam. Settle on a single crisp
+  // sprite at rest, including when the cursor stops exactly between views.
+  const sector=f.visualAim*4/Math.PI;
+  const prev=f.viewIndex??sector;
+  const near=sector+8*Math.round((prev-sector)/8);
+  if(f.viewTarget==null||Math.abs(near-f.viewTarget)>.54)f.viewTarget=Math.round(near);
+  const omega=Math.atan2(Math.sin(turn),Math.cos(turn))/dt;
+  const moving=Math.min(1,Math.abs(omega)/3);
+  const goal=f.viewTarget+(near-f.viewTarget)*moving;
+  f.viewIndex=prev+(goal-prev)*(-Math.expm1(-dt*(48+Math.abs(omega))));
+  f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
+
+  // One continuous distance clock for idle, walking, sprinting and changing direction.
+  const speed=Math.min(440,d/dt), gait=Math.min(1,speed/150);
+  const x=d?dx/d:0,y=d?dy/d:0;
+  f.gait=approach(f.gait,gait);
+  f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(speed-155)/165)));
+  f.stride=((f.stride||0)+dt*speed*(.057-.009*Math.max(0,Math.min(1,(speed-155)/165))))%(2*Math.PI);
+  f.walkX=approach(f.walkX,x*gait);
+  f.walkY=approach(f.walkY,y*gait);
+  f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
+  f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));
+  f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
+  f.kick=approach(f.kick,Math.min(1,(f.recoil||0)/6));
+  if(f.castAge!=null){
+    f.castAge+=dt;
+    if(f.castAge>.38)f.castAge=null;
+  }
 }
 // Secondary motion has its own time constant. Use the short arc across north
 // and suppress pose jitter between sparse mouse or network samples.

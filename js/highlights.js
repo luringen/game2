@@ -112,7 +112,7 @@ function intro(c,w,h,r,t,calm){
   c.restore();
   glow(c,0,0,124,"#67ffe59d");
   c.scale(3.35,3.35);
-  drawCharacter(c,{...hero,name:"",x:0,y:0,angle:Math.PI/2,respawn:0,unarmed:true},calm?0:t);
+  drawCharacter(c,{...hero,name:"",x:0,y:0,visualAim:Math.PI/2,viewIndex:2,angle:Math.PI/2,respawn:0,unarmed:true},calm?0:t);
   c.restore();
   c.translate(185+(1-k)*90,0);
   skull(c,0,-125,1.3);

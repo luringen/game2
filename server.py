@@ -1,10 +1,10 @@
 """Game room server. Serves the files and connects browsers over WebSocket.
 
-Listens on every interface, so anyone who can open this computer's IP on
-port 8734 can join a room. Solo play does not need the socket.
+Use python server.py --local for loopback multiplayer with local accounts.
 """
 
 import asyncio
+import sys
 import accounts, secrets, sqlite3
 import base64
 import hashlib
@@ -21,6 +21,7 @@ from pathlib import Path
 from navigation import Navigation
 from urllib.parse import unquote, urljoin
 
+LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -3403,6 +3404,8 @@ async def serve_static(writer, url_path):
         await writer.drain()
         return
     body = target.read_bytes()
+    if LOCAL_ONLY and target.name == "index.html":
+        body = b"".join(line for line in body.splitlines(True) if b"https://fonts." not in line)
     kind = TYPES[target.suffix.lower()]
     head = (
         "HTTP/1.1 200 OK\r\n"
@@ -3447,15 +3450,20 @@ async def handle(reader, writer):
 
 async def main():
     global PUBLIC_IP, LAN_IP, PORT_OPEN
-    egress = lan_ip()
-    LAN_IP = home_lan()
-    looked_up = await asyncio.to_thread(fetch_public_ip)
-    # A VPN exit is not this computer. A normal router address is, once the port is open.
-    PUBLIC_IP = looked_up if looked_up and (looked_up in set(interface_ips()) or egress == LAN_IP) else ""
-    PORT_OPEN = await asyncio.to_thread(open_router_port, PORT, LAN_IP)
-    server = await asyncio.start_server(handle, "0.0.0.0", PORT)
+    host = "127.0.0.1" if LOCAL_ONLY else "0.0.0.0"
+    if LOCAL_ONLY:
+        accounts.cloud = False
+        accounts.url = accounts.api_key = accounts.token = ""
+    else:
+        egress = lan_ip()
+        LAN_IP = home_lan()
+        looked_up = await asyncio.to_thread(fetch_public_ip)
+        # A VPN exit is not this computer. A normal router address is, once the port is open.
+        PUBLIC_IP = looked_up if looked_up and (looked_up in set(interface_ips()) or egress == LAN_IP) else ""
+        PORT_OPEN = await asyncio.to_thread(open_router_port, PORT, LAN_IP)
+    server = await asyncio.start_server(handle, host, PORT)
     origin = share_origin()
-    print(f"Listening on 0.0.0.0:{PORT}", flush=True)
+    print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Server address: {origin}/", flush=True)
     if PORT_OPEN:
         print(f"Port {PORT} is open to your IP.", flush=True)

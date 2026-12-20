@@ -7,7 +7,7 @@ import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
-import { crew, pirateBody, direction } from "./crew.js";
+import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
@@ -1723,38 +1723,97 @@ function drawAuras(ctx, f, time) {
   }
 }
 
-function drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky) {
-  const xAim=Math.cos(f.angle), yAim=Math.sin(f.angle);
+function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
+  const xAim=Math.cos(angle),yAim=Math.sin(angle);
+  const run=f.runWeight??(f.moving?1:0);
+  const gait=f.gait??(f.moving?1:0);
+  const idle=1-gait;
+  const cast=f.castAge==null?0:Math.sin(Math.PI*f.castAge/.38);
+  const brace=f.wall?1:0;
   const walkX=f.walkX??(f.moving?xAim:0),walkY=f.walkY??(f.moving?yAim:0);
   const lunge=f.lunge??(f.dodgeT>0?1:0);
-  const kick=Math.min(1,(f.recoil||0)/7);
+  const kick=f.kick??Math.min(1,(f.recoil||0)/7);
   const slash=f.knifeT>0?Math.sin(Math.PI*f.knifeT/.34):0;
   const stride=step*(1-lunge*.65);
-  const reach=slash*3-kick*2.7;
+  const reach=slash*3-kick*2.7+cast*2.2;
   ctx.save();
   ctx.scale(1.27,1.27);
   tails(ctx,f,look,f.coatAngle??f.angle,time);
   if(look.key!=="wick"){
     // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
-      const swing=d*stride, lift=Math.max(0,d*Math.cos(f.stride??time*10))*(f.gait??(f.moving?1:0));
-      const x=d*(6-2*Math.abs(walkX))+swing*walkX*8-walkX*lunge*6;
-      const y=13+swing*walkY*5-lift*5-lunge*3;
+      const swing=d*stride;
+      const lift=Math.max(0,d*Math.cos(f.stride??time*10))*gait;
+      const travel=5+run*3;
+      const x=d*(6+brace-2*Math.abs(walkX))+swing*walkX*travel-walkX*lunge*6;
+      const y=13+swing*walkY*travel*.62-lift*(3+run*2.5)-lunge*3;
       const kneeX=(x+d*5)*.5+walkX*lift*3;
       limb(ctx,d*5,5,kneeX,8-lift*2,tint(look.cloth,flash),6);
       limb(ctx,kneeX,8-lift*2,x,y,tint(look.cloth,flash),5);
       ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
-      blob(ctx,xAim,0,6,4.2,0,tint(look.boot,flash),1.6);
+      const toe=xAim*idle+walkX*gait;
+      blob(ctx,toe,0,6,4.2,0,tint(look.boot,flash),1.6);
       blob(ctx,0,-1,4,1.3,0,"#a46132",.6);
-      blob(ctx,xAim,-1,1.5,1.5,0,"#ffcc65",.5);
+      blob(ctx,toe,-1,1.5,1.5,0,"#ffcc65",.5);
       ctx.restore();
     }
   }
-  ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2);
-  ctx.rotate(walkX*(.075+lunge*.14)-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
-  ctx.scale(facing*(1+breath*.017+lunge*.06),1-breath*.014-lunge*.13);
-  pirateBody(ctx,look,stride*facing,breath,flash,time,sky,pose);
+  ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2-cast*2+brace*1.4);
+  ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
+  ctx.scale(1+breath*idle*.017+lunge*.06+cast*.035,1-breath*idle*.014-lunge*.13-brace*.035);
+  if(cast>0){
+    const handX=xAim*20-yAim*13,handY=yAim*14+xAim*13-6;
+    glow(ctx,handX,handY,cast*19,look.accent+"a8");
+    limb(ctx,0,3,handX*cast,handY*cast,look.cloth,5);
+    blob(ctx,handX*cast,handY*cast,4,4,0,look.skin,1.5);
+  }
+  pirateBody(ctx,look,stride,breath,flash,time,sky,angle,f.viewIndex);
   ctx.restore();
+}
+
+function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
+    if(opacity<=0)return;
+    ctx.save();ctx.globalAlpha*=opacity;
+    ctx.rotate(f.angle);
+    if(!f.knifeT){
+      // Keep the muzzle on the aim axis while the grip changes hands.
+      const offset=7*side+(pitch<0?14*pitch**4:-5*side*pitch*pitch);
+      if(behind)limb(ctx,1,7*side,9,offset+3*side,tint(look.cloth,flash),6);
+      ctx.translate(0,offset);
+      ctx.scale(1,facing);
+      ctx.translate(0,-7);
+    }
+    ctx.translate(-Math.min(3,(f.recoil||0)*.45),(f.strafe||0)*1.2);
+    limb(ctx, 7, 9, 14, 11, tint(look.cloth, flash), 5);
+    blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
+    const age=f.launch?time-f.launch.start:Infinity;
+    if(age>=0&&age<.35&&!(f.knifeT>0)){
+      ctx.save();
+      ctx.rotate(facing*(f.launch.angle-f.angle));
+      ctx.translate(14,7);
+      launcherArt(ctx,age,look.gunTrim);
+      ctx.restore();
+    }else if ((f.knifeT || 0) > 0) {
+      const swing = 1 - f.knifeT / 0.34;
+      drawSlash(ctx, 34, 6, swing);
+      cutlass(ctx,swing,f.level>=10);
+    } else {
+      const kind=f.gold?"golden":heldKind(f), kick=f.recoil||0;
+      if(kind==="fire"){weapon(ctx,"pistol",6-kick,7);drawHeldFlame(ctx,44-kick,8)}
+      else if(kind==="board") drawHeldBoard(ctx,16-kick*.3,10);
+      else if(kind==="grenade"){
+        ctx.translate(16-kick,11);launcherArt(ctx,.22,look.gunTrim);
+      }else if(beachColors[kind] && kind!=="shell") beachGun(ctx,kind,27-kick,10);
+      else {
+        firearm(ctx,kind==="laser"?"ak":kind,kick,time,look.gunTrim);
+        if(kind==="sniper" && f.cooldown>0 && f.sniperTime){
+          const progress=1-f.cooldown/f.sniperTime;
+          drawSlash(ctx,32,1,progress);
+          ctx.fillStyle="#f2dfff";ctx.fillRect(32-10*Math.sin(Math.PI*progress),4,7,3);
+        }
+      }
+    }
+    ctx.restore();
 }
 
 export function drawCharacter(ctx, f, time, sky=null) {
@@ -1789,9 +1848,9 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
-  const bob=(1-gait)*breath*.95+gait*Math.cos(phase*2)*1.6;
+  const bob=(1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95);
   const step=Math.sin(phase)*gait;
-  const lean=(f.strafe||0)*.24;
+
 
   ctx.save();
   if (f.invuln > 0) ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 26));
@@ -1813,55 +1872,17 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
-  const pose=direction(f.angle,f.pose);
-  const facing=pose>=3&&pose<=5?-1:1;
+  const angle=f.visualAim??f.angle;
+  const pitch=Math.sin(f.angle),side=Math.cos(f.angle);
+  const behind=pitch<-.44 && !(f.knifeT>0);
   ctx.scale(1.22,1.22);
-  const behind=pose>=5 && !(f.knifeT>0);
-  if(!behind) drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky);
-  ctx.save();
-  if (!f.unarmed || (f.gold && !f.wall)) {
-    ctx.rotate(f.angle);
-    if(!f.knifeT){
-      ctx.scale(1,facing);
-      // Raise the grip beside the shoulder on rear views, clear of the hat.
-      const pitch=Math.sin(f.angle);
-      const offset=(pitch<0?12:-6)*pitch*pitch;
-      if(behind)limb(ctx,1,7,9,10+offset,tint(look.cloth,flash),6);
-      ctx.translate(0,offset);
-    }
-    ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*5);
-    limb(ctx, 7, 9, 14, 11, tint(look.cloth, flash), 5);
-    blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
-    const age=f.launch?time-f.launch.start:Infinity;
-    if(age>=0&&age<.35&&!(f.knifeT>0)){
-      ctx.save();
-      ctx.rotate(facing*(f.launch.angle-f.angle));
-      ctx.translate(14,7);
-      launcherArt(ctx,age,look.gunTrim);
-      ctx.restore();
-    }else if ((f.knifeT || 0) > 0) {
-      const swing = 1 - f.knifeT / 0.34;
-      drawSlash(ctx, 34, 6, swing);
-      cutlass(ctx,swing,f.level>=10);
-    } else {
-      const kind=f.gold?"golden":heldKind(f), kick=f.recoil||0;
-      if(kind==="fire"){weapon(ctx,"pistol",6-kick,7);drawHeldFlame(ctx,44-kick,8)}
-      else if(kind==="board") drawHeldBoard(ctx,16-kick*.3,10);
-      else if(kind==="grenade"){
-        ctx.translate(16-kick,11);launcherArt(ctx,.22,look.gunTrim);
-      }else if(beachColors[kind] && kind!=="shell") beachGun(ctx,kind,27-kick,10);
-      else {
-        firearm(ctx,kind==="laser"?"ak":kind,kick,time,look.gunTrim);
-        if(kind==="sniper" && f.cooldown>0 && f.sniperTime){
-          const progress=1-f.cooldown/f.sniperTime;
-          drawSlash(ctx,32,1,progress);
-          ctx.fillStyle="#f2dfff";ctx.fillRect(32-10*Math.sin(Math.PI*progress),4,7,3);
-        }
-      }
-    }
+  if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
+  if(!f.unarmed || (f.gold&&!f.wall)){
+    const hand=f.knifeT?1:Math.max(0,Math.min(1,.5+side*3));
+    drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,hand);
+    drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1-hand);
   }
-  ctx.restore();
-  if(behind) drawCrewMember(ctx,look,f,pose,facing,step,breath,flash,time,sky);
+  if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   ctx.restore();
 
   if (!f.name) return;

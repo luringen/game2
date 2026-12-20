@@ -42,11 +42,38 @@ const side=sheet("side",[
   [16,402,361,371],[414,396,367,375],[794,406,391,365],[1188,396,392,379],[1598,395,368,378]
 ]);
 const views=[side,null,front,null,side,away,back,away];
-const octant=Math.PI/4;
-export function direction(angle,previous){
-  // A small dead band prevents aim jitter from swapping frames at sector edges.
-  if(previous!=null && Math.cos(angle-previous*octant)>Math.cos(octant*.58))return previous;
-  return (Math.round(angle/octant)%8+8)%8;
+// Blend only the two adjacent views. A shared transparent layer keeps their
+// combined alpha solid even over bright decks and translucent spawn protection.
+let layer;
+function paintView(c,look,pose,sky,flash){
+  const view=views[pose]?.image.naturalWidth?views[pose]:null;
+  const image=view?.image??atlas,frame=view?.frames[look.index]??look.frame;
+  const [x,y,w,h]=frame,scale=39/Math.max(w,h);
+  const dw=w*scale,dh=h*scale;
+  c.save();
+  if(pose>=3&&pose<=5)c.scale(-1,1);
+  if(!image.naturalWidth){
+    c.fillStyle=look.body;
+    c.beginPath();c.arc(0,-12,16,0,Math.PI*2);c.fill();
+    c.restore();return;
+  }
+  c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
+  if(sky){
+    c.save();c.globalCompositeOperation="screen";
+    const alpha=c.globalAlpha*sky.strength*(.41+.17*sky.pulse+.35*sky.flash);
+    for(const [phase,strength] of [[sky.a,1-sky.k],[sky.b,sky.k]]){
+      if(!strength)continue;
+      c.globalAlpha=alpha*strength;
+      c.drawImage(rim(look,phase.light,view?pose:-1,image,frame),-dw/2,-dh,dw,dh);
+    }
+    c.restore();
+  }
+  if(flash>0){
+    c.globalCompositeOperation="lighter";
+    c.globalAlpha*=Math.min(.85,flash);
+    c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
+  }
+  c.restore();
 }
 
 // Rim masks are shared across players, keyed by outfit, pose and phase.
@@ -64,47 +91,38 @@ function rim(look,color,view,image,frame){
   c.fillStyle=light;c.fillRect(0,0,96,96);
   rims.set(key,mask);return mask;
 }
-// Keep the torso upright independently of the weapon.
-export function pirateBody(c,look,step,breath,flash,time,sky,pose) {
-  const view=views[pose]?.image.naturalWidth?views[pose]:null;
-  const image=view?.image??atlas;
-  const frame=view?.frames[look.index]??look.frame;
-  const [x,y,w,h]=frame;
-  const scale=39/Math.max(w,h);
+// Anchor every view at the belt. The weapon and hit scan still use the raw aim.
+export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
+  const sector=((viewIndex??Math.round(angle*4/Math.PI))%8+8)%8, first=Math.floor(sector);
+  const u=Math.min(1,Math.max(0,(sector-first-.14)/.72));
+  const weight=u*u*(3-2*u);
+  const residual=angle-(first+weight)*Math.PI/4;
   const hover=look.key==="wick"?3+2*breath:0;
-  c.save();
-  c.translate(0,11-hover);
-  c.rotate(step*.065);
+  c.save();c.translate(0,11-hover);c.rotate(step*.055+.085*Math.sin(residual));
   if(look.key==="wick" || look.key==="hex"){
     for(let i=0;i<5;i++){
-      const u=(time*.65+i*.2)%1;
+      const life=(time*.65+i*.2)%1;
       c.fillStyle=look.accent;
-      c.beginPath();c.arc(-14+Math.sin(i*7+time)*4,4-u*29,1.6*(1-u),0,Math.PI*2);c.fill();
+      c.beginPath();c.arc(-14*Math.cos(angle)+Math.sin(i*7+time)*4,4-life*29,1.6*(1-life),0,Math.PI*2);c.fill();
     }
   }
-  if(image.naturalWidth){
-    const dw=w*scale, dh=h*scale;
-    c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
-    if(sky){
-      c.save();c.globalCompositeOperation="screen";
-      const alpha=c.globalAlpha*sky.strength*(.41+.17*sky.pulse+.35*sky.flash);
-      for(const [phase,strength] of [[sky.a,1-sky.k],[sky.b,sky.k]]){
-        if(!strength)continue;
-        c.globalAlpha=alpha*strength;
-        c.drawImage(rim(look,phase.light,view?pose:-1,image,frame),-dw/2,-dh,dw,dh);
-      }
-      c.restore();
-    }
-    if(flash>0){
-      c.globalCompositeOperation="lighter";
-      c.globalAlpha*=Math.min(.85,flash);
-      c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
-    }
+  const next=(first+1)%8;
+  if(weight===0||weight===1){
+    paintView(c,look,weight===0?first:next,sky,flash);
   }else{
-    c.fillStyle=look.body;
-    c.beginPath();c.arc(0,-12,16,0,Math.PI*2);c.fill();
-    c.fillStyle="#132035";c.font="bold 17px sans-serif";c.textAlign="center";
-    c.fillText(look.name[0],0,-6);
+    if(!layer){
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=144;
+      layer=canvas.getContext("2d");
+      layer.setTransform(3.6,0,0,3.6,72,144);
+    }
+    layer.clearRect(-20,-40,40,40);
+    layer.save();layer.globalAlpha=1-weight;
+    paintView(layer,look,first,sky,flash);
+    layer.globalCompositeOperation="lighter";layer.globalAlpha=weight;
+    paintView(layer,look,next,sky,flash);
+    layer.restore();
+    c.drawImage(layer.canvas,-20,-40,40,40);
   }
   c.restore();
 }

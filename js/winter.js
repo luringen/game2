@@ -190,6 +190,8 @@ function drawChain(g,c,m,age){
 
 export function specialFx(g,m){
  const {key,x,y}=m;
+ const caster=g.fighters.find(f=>f.id===m.id);
+ if(caster&&key!=="ray")caster.castAge=0;
  if(key==="ray"){
    if(m.id===g.player.id)sfx.golden();
    const owner=g.fighters.find(f=>f.id===m.id);
