@@ -334,9 +334,7 @@ class Arena:
         camps=[(334,554,"skeleton"),(2030,540,"gunner"),(415,1690,"crab"),
                (2050,1750,"captain"),(1210,1980,"gunner"),(1230,235,"skeleton")]
         if self.practice:camps=[(1880,430,"dummy"),(2170,550,"dummy"),(2020,697,"dummy")]
-        pad=self.room.get("inset",0)
         for x,y,kind in camps:
-            if not self.practice and not pad+32<y<self.api.DM_H-pad-32:continue
             for i,k in enumerate([kind] if self.practice else [kind,"crab" if kind!="crab" else "skeleton"]):
                 hp={"dummy":120,"skeleton":42,"crab":28,"gunner":36,"captain":94}[k]
                 self.units.append(dict(npc=k,id="npc"+str(len(self.units)),x=x+i*64,y=y,home=(x+i*64,y),

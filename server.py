@@ -24,6 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
+HERO_PROTOCOL = 1
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -242,7 +243,7 @@ def arena_height(room):
     return DM_H if room["mode"]=="dm" else WORLD_H
 
 def spawns(room):
-    return (DM_SPAWNS[:8] if room.get("inset") else DM_SPAWNS) if room["mode"]=="dm" else SPAWNS
+    return DM_SPAWNS if room["mode"]=="dm" else SPAWNS
 
 def horizontal_limits(mode):
     if mode=="dm":
@@ -271,9 +272,7 @@ def room_blocked(room,x,y,r):
     return any(circle_hits(x,y,r,b) for b in blockers(room))
 
 def refresh_deck(room):
-    pad=room.get("inset",0)
-    rails=((0,0,WORLD_W,pad),(0,DM_H-pad,WORLD_W,pad)) if pad else ()
-    room["deck"]=DM_FIXED+rails+tuple(b for i,b in enumerate(CARGO) if room["cargo"][i])
+    room["deck"]=DM_FIXED+tuple(b for i,b in enumerate(CARGO) if room["cargo"][i])
 
 def break_cover(room,i,damage,now):
     if not room["cargo"][i]:
@@ -841,7 +840,6 @@ def match_blob(room):
         "result": room.get("result"),
         "waiting": len(room["pending"]),
         "doubloons":[[x,y,round(end-now,2)] for x,y,end in room.get("doubloons",{}).values()] if phase=="play" else [],
-        "inset":room.get("inset",0),
         "cargo":room.get("cargo") if room["mode"]=="dm" else None,
         "ctf": room.get("ctf_score") or {"blue": 0, "red": 0},
     }
@@ -1107,6 +1105,9 @@ def lobby_list():
 async def on_hello(session, writer, msg, host):
     if session["id"]:
         return
+    if msg.get("heroProtocol")!=HERO_PROTOCOL:
+        await send_json(writer,dict(t="error",msg="Game version changed. Reload this page before joining."))
+        return
     name=session.get("account")
     special=msg.get("special")
     if msg.get("look") not in LOOKS or not name or not isinstance(special,str) or special not in SPECIALS:
@@ -1139,6 +1140,7 @@ async def on_hello(session, writer, msg, host):
     origin = share_origin(host)
     enqueue(player, {
         "t": "welcome",
+        "heroProtocol": HERO_PROTOCOL,
         "id": pid,
         "room": code,
         "share": f"{origin}/?rum={code}",
@@ -1178,8 +1180,6 @@ async def on_state(room, player, msg):
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
-        pad=max(WALL,room.get("inset",0))
-        player["y"]=clamp(player["y"],pad+RADIUS,DM_H-pad-RADIUS)
         speed=340*(1.64 if player.get("mist",0)>now else 1)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=1140
         elif player.get("dash_end",0)>now:speed=990
@@ -2132,8 +2132,6 @@ def tick_bots(room, dt, now):
         if now >= bot["think"]:
             plan_bot(room,bot,now)
         move_bot(room,bot,dt,now)
-        if room.get("inset"):
-            bot["y"]=clamp(bot["y"],room["inset"]+RADIUS,DM_H-room["inset"]-RADIUS)
         for i, spot in enumerate(pack_spots(room)):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
@@ -2199,8 +2197,7 @@ def begin_match(room, mode, now):
     room["mode"] = mode
     room["north_pack"]=False
     room["packs"]=[dict(ready=True,timer=0.) for _ in pack_spots(room)]
-    seats=min(4,sum(not p.get("bot") for p in room["players"].values())+room["bot_limit"])
-    room.update(deck=None,cargo=[],repairs={},doubloons={},inset={1:400,2:400,3:265}.get(seats,0))
+    room.update(deck=None,cargo=[],repairs={},doubloons={})
     if mode=="dm":
         room["cargo"]=[CARGO_HP]*len(CARGO)
         refresh_deck(room)
@@ -2355,7 +2352,6 @@ def publish_result(room):
     room["phase"] = "result"
     room["place"] = "hub"
     room.pop("battle",None)
-    room["inset"]=0
     room["pending"] = set(room["players"])
     room["ult"] = ""
     room["ult_until"] = 0
@@ -3328,7 +3324,7 @@ def safe_file(url_path):
 
 async def serve_static(writer, url_path):
     if url_path=="/storage":
-        body=json.dumps({"accounts":accounts.available()}).encode()
+        body=json.dumps({"accounts":accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"+body)
         await writer.drain()
         return
@@ -3416,6 +3412,7 @@ async def main():
         PORT_OPEN = await asyncio.to_thread(open_router_port, PORT, LAN_IP)
     server = await asyncio.start_server(handle, host, PORT)
     origin = share_origin()
+    print(f"Hero Arena v{HERO_PROTOCOL} | Deathmatch {WORLD_W} x {DM_H}", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Server address: {origin}/", flush=True)
     if PORT_OPEN:

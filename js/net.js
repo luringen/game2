@@ -1,3 +1,5 @@
+export const heroProtocol=1;
+export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}
 export function authenticate(name,password,create,guest){
@@ -36,10 +38,13 @@ export function connectGame(game,{look,special,room}){
     socket.onclose=()=>game.net===net?game.onNet({t:"closed"}):reject(Error("Sign in again"));
     socket.onmessage=e=>{
       const msg=JSON.parse(e.data);
-      if(msg.t==="welcome"){game.beginOnline(msg,net);resolve(net)}
+      if(msg.t==="welcome"){
+        if(msg.heroProtocol!==heroProtocol){reject(Error(versionError));socket.close();return}
+        game.beginOnline(msg,net);resolve(net);
+      }
       else if(msg.t==="error")reject(Error(msg.msg));
       else if(msg.t!=="lobbies")game.onNet(msg);
     };
-    net.send({t:"hello",look,special,room});
+    net.send({t:"hello",look,special,room,heroProtocol});
   });
 }

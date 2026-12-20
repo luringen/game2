@@ -2542,10 +2542,10 @@ export class Game {
     this.echoes = [];
     this.hooks = [];
     this.podiumRows = [];
+    if(this.mode==="dm"||this.place==="hub"){this.items=[];this.coins=[];return}
     this.scatterCoins();
     this.items = PLATEAUS.map(p => ({id:p.id, ...itemPoint(p), kind:"power", wait:0}));
     this.items.push({id:"center", x:WORLD_W/2, y:WORLD_H/2, kind:"power", wait:0});
-    if(this.place==="arena"&&this.mode==="dm")for(const item of this.items)item.y+=DM_PAD;
   }
 
   matchLeft() {
@@ -3201,10 +3201,6 @@ export class Game {
     this.setScene(place, mode, msg.map);
     this.mode = mode;
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
-      if(msg.inset&&this.bounds.minY!==msg.inset){
-        this.bounds.minY=msg.inset;this.bounds.maxY=this.room.height-msg.inset;
-        this.baseBlocks=[...this.baseBlocks,...[0,this.bounds.maxY].map(y=>({x:0,y,w:this.room.width,h:msg.inset}))];
-      }
       if(!this.cargo || msg.cargo.some((hp,i)=>hp!==this.cargo[i])){
         if(this.cargo)msg.cargo.forEach((hp,i)=>{
           const b=CARGO[i];
@@ -3223,7 +3219,8 @@ export class Game {
     if (msg.ctf) this.ctf = msg.ctf;
     for (const f of this.fighters) f.bounty = !this.chase && f.id === msg.bounty;
     this.podiumRows = msg.podium || [];
-    if (msg.items) this.applyServerItems(msg.items);
+    if (mode==="dm") this.items.length=0;
+    else if (msg.items) this.applyServerItems(msg.items);
     if (COINS_ON && msg.coins) this.applyServerCoins(msg.coins);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0 && !this.hasUlt(this.player)) this.giveUlt(this.player);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0) {

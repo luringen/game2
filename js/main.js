@@ -4,11 +4,11 @@ import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
-import { nearbyMap } from "./map.js";
+import { DM_H, nearbyMap } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
-import { authenticate, connectGame, logout, requestLobbies } from "./net.js";
+import { heroProtocol, versionError, authenticate, connectGame, logout, requestLobbies } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS, drawCharacter } from "./draw.js";
 
 const canvas = document.getElementById("game");
@@ -28,6 +28,7 @@ const input = {
   clear() {
     this.touch?.reset();
     this.keys.clear();
+    this.buffer?.clear();
     this.mouse.down = false;
     this.mouse.right = false;
     this.mouse.shotTap=this.mouse.hookTap=false;
@@ -391,7 +392,11 @@ function buildRoster() {
 
 let guest=false,accountsEnabled=false;
 form.inert=true;
-fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=>({accounts:false})).then(data=>{
+fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=>null).then(data=>{
+  if(data?.heroProtocol!==heroProtocol||data.deckHeight!==DM_H){
+    document.getElementById("error").textContent=data?versionError:"Server unavailable. Check the connection and reload.";
+    return;
+  }
   form.inert=false;
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){

@@ -1,6 +1,7 @@
 """Run with python -B -m unittest test_heroes. No accounts or sockets."""
 from unittest import TestCase
 from unittest.mock import patch
+import asyncio
 import json
 import heroes
 import server
@@ -128,3 +129,46 @@ class Deathmatch(TestCase):
     def test_hero_health_snapshot(self):
         for p in self.room["players"].values():
             self.assertEqual(heroes.public(p,self.now)["cap"],p["hp"])
+
+    def test_solo_can_walk_to_both_rails_without_legacy_pickups(self):
+        room=server.fresh_room()
+        room["bot_limit"]=0
+        p=server.new_player(room,"one","One",(0,0))
+        p.update(look="hex")
+        room["players"]["one"]=p
+        server.begin_match(room,"dm",self.now)
+        self.now+=server.READY+.1
+        server.update_match(room,.05,self.now)
+        self.assertEqual(server.snap_of(room)["match"]["items"],[])
+        self.assertEqual(len(room["battle"].units),len(self.sim.units))
+        self.assertTrue(room["battle"].coins)
+
+        async def walk():
+            edge=server.WALL+server.RADIUS
+            for target in (server.DM_H-edge,edge):
+                for _ in range(150):
+                    if p["y"]==target:break
+                    self.now+=.05
+                    y=p["y"]+max(-16,min(16,target-p["y"]))
+                    await server.on_state(room,p,dict(x=186,y=y))
+                self.assertEqual(p["y"],target)
+        asyncio.run(walk())
+
+    def test_deathmatch_cast_messages_for_all_heroes(self):
+        async def send(p,slot):
+            await server.handle_message(dict(room="test",id=p["id"]),None,"localhost",
+                                        json.dumps(dict(t="cast",slot=slot,a=0,d=250)))
+
+        async def play():
+            for p in self.room["players"].values():
+                p.update(bot=False)
+                for slot in "er":
+                    await send(p,slot)
+                    self.assertNotIn(slot,p["cd"])
+                for slot,level in zip("aqer",(1,1,2,5)):
+                    p.update(level=level)
+                    await send(p,slot)
+                    self.assertGreater(p["cd"][slot],self.now)
+                    self.now+=.5
+        with patch.dict(server.rooms,{"test":self.room}):
+            asyncio.run(play())
