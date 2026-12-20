@@ -49,18 +49,12 @@ function combatLight(c,g,t,q,visible){
 }
 
 export function lightDeck(c,g,left,top,w,h){
-  const t=g.calm?0:g.time,q=g.detail,night=g.chase||g.mode==="harbor",hub=g.place==="hub",mid=g.room.width/2;
+  const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=g.room.width/2;
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
-  // The illustrated fort already includes lanterns and cast shadows.
-  if(g.port){
-    c.globalCompositeOperation="screen";
-    combatLight(c,g,t,q,visible);
-    c.restore();
-    return;
-  }
-  c.beginPath();c.rect(g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip();
+  if(g.port&&g.deckMask){c.save();c.clip(g.deckMask)}
+  else{c.beginPath();c.rect(g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
   {
@@ -95,6 +89,7 @@ export function lightDeck(c,g,left,top,w,h){
     }
     c.globalAlpha=1;
   }
+  if(g.port&&g.deckMask)c.restore();
   c.globalCompositeOperation="screen";
   combatLight(c,g,t,q,visible);
   if(!hub&&g.mode==="hill"){
@@ -108,7 +103,7 @@ export function lightDeck(c,g,left,top,w,h){
       pool(c,p.x,p.y,220,flag.team==="blue"?"#367aff":blood,.38);
     }
   }
-  for(const y of [62,g.room.height-62]){
+  if(!g.port)for(const y of [62,g.room.height-62]){
     for(let x=g.bank+128;x<g.room.width-g.bank-60;x+=394){
       if(!visible(x,y,190))continue;
       pool(c,x,y,170,night?blood:fire,(1-strength)*(.38+.05*Math.sin(t*9+x)));

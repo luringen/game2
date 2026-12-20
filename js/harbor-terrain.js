@@ -1,6 +1,7 @@
-import {drawTimber} from "./draw.js";
-import {drawCargo} from "./pirate.js";
-import {oak,platform,rose,barrel,gun,lantern,rope} from "./shipyard.js";
+import {finishDeck} from "./tide.js";
+import {drawTimber,deckFloor,deckCover,drawPennant} from "./draw.js";
+import {drawCargo,skull} from "./pirate.js";
+import {railSection,mast,standard,oak,platform,rose,barrel,gun,lantern,rope} from "./shipyard.js";
 import {glow,wash} from "./scenery.js";
 
 // Geometry comes from the same polygons as movement. Cache only individual
@@ -105,9 +106,13 @@ function makeScene(layout,hulls){
     return cache(p,[x-w,y-h,w*2,h*2],k,(c,path)=>
       ship(c,path,i,pattern(c,wood,k,vertical?90:0),k));
   });
-  const stage=patch(652,911,c=>{
-    c.translate(38,225);c.scale(2.4,2.85);
-    platform(c,{x:0,y:0,w:240,h:160},drawTimber);
+  // Older running servers still send the original, wider rail positions.
+  const rail=walls[walls.length-platforms.length*6];
+  const wide=rail[3]>160;
+  const stage=patch(wide?652:284,wide?911:340,c=>{
+    if(wide){c.translate(38,225);c.scale(2.4,2.85)}
+    else c.translate(20,90);
+    platform(c,{x:0,y:0,w:wide?240:244,h:160},drawTimber);
   });
   const miniature=patch(768,512,c=>{
     c.scale(.5,.5);
@@ -119,13 +124,38 @@ function makeScene(layout,hulls){
     c.fillStyle="#120f12";
     for(const [x,y,w,h] of walls)c.fillRect(x/k,y/k,w/k,h/k);
   });
-  const bolts=[];
-  const outline=floor[8];
-  outline.forEach(([x,y],i)=>{
-    const [u,v]=outline[(i+1)%outline.length],n=Math.ceil(Math.hypot(u-x,v-y)/160);
-    for(let j=0;j<n;j++)bolts.push([(x+(u-x)*j/n)/k,(y+(v-y)*j/n)/k]);
+  // Paint the entire continuous deck once, just as buildRoomCanvas does.
+  // Limit the backing surface to 4096 pixels on mobile GPUs.
+  const scale=Math.min(1,4096/size);
+  const surface=patch(size*scale,height*scale,c=>{
+    c.scale(scale,scale);
+    const outlinePath=new Path2D();
+    outlinePath.addPath(deck,new DOMMatrix().scale(k));c.clip(outlinePath);
+    deckFloor(c,size,height,[
+      [2304,626,"THE QUARTERDECK","#f3bd72"],[793,963,"THE CARGO HOLD","#d39561"],
+      [3820,966,"THE GUN DECK","#ff9752"],[2304,1740,"THE MAIN DECK","#7bd8c2"],
+      [2304,2460,"THE BOW","#5adffc"],[3680,2180,"THE CURSED DECK","#b585ff"]
+    ]);
+    rose(c,2304,1440,164);
+    for(const y of [875,2060])rose(c,2304,y,82);
+    const outline=floor[8];
+    outline.forEach(([x,y],i)=>{
+      const [u,v]=outline[(i+1)%outline.length];
+      c.save();c.translate(x,y);c.rotate(Math.atan2(v-y,u-x));c.scale(1,-1);
+      railSection(c,Math.hypot(u-x,v-y));c.restore();
+    });
+    for(const y of [340,2700])for(const x of [690,1084,1478,3130,3524,3918]){
+      const d=x<size/2?1:-1;
+      gun(c,x,y,d);barrel(c,x-d*80,y+9);
+    }
+    for(const x of [540,4068])for(const y of [500,2320]){
+      mast(c,x,y);barrel(c,x-79,y+36);barrel(c,x-38,y+62);
+    }
   });
-  return {deck,bolts,paths,wood,ships,miniature,k,stage,platforms};
+  finishDeck(surface,"dm");
+  const lightMask=new Path2D();
+  lightMask.addPath(deck,new DOMMatrix().scale(k));
+  return {lightMask,surface,paths,wood,ships,miniature,k,stage,wide,platforms};
 }
 function canopy(c,x,y,width,color,t){
   c.save();c.translate(x,y);
@@ -144,49 +174,31 @@ function canopy(c,x,y,width,color,t){
 }
 export function harborTerrain(c,layout,hulls,lamps,t,depart=-1,distance=0,mini=false){
   if(!scenes.has(layout))scenes.set(layout,makeScene(layout,hulls));
-  const {deck,bolts,paths,wood,ships,miniature,k,stage,platforms}=scenes.get(layout);
+  const {lightMask,surface,paths,wood,ships,miniature,k,stage,wide,platforms}=scenes.get(layout);
   if(mini){c.drawImage(miniature,0,0,layout[2],layout[5]);return}
   c.save();
   const m=c.getTransform(),w=c.canvas.width,h=c.canvas.height;
   const visible=(x,y,r=70)=> (x-r)*m.a+m.e<w&&(y-r)*m.d+m.f<h&&(x+r)*m.a+m.e>0&&(y+r)*m.d+m.f>0;
-  c.save();c.translate(0,9);trim(c,deck,[26,"#30dbc533"],[19,ink],[12,"#442b20"]);c.restore();
-  trim(c,deck,[15,ink],[11,brass],[9,"#44352c"],[5,"#293335"]);
-  c.fillStyle=pattern(c,wood,k);c.fill(deck);
-  c.save();c.clip(deck);
-  c.fillStyle=wash(c,80,940,"#05191cac","#062b236b","#143c3259","#061c20ab");
-  c.fillRect(0,0,1536,1024);
-  trim(c,deck,[36,"#01111945"],[16,"#01111966"]);
-  glow(c,768,480,310,"#16d1a329");
-  c.globalAlpha=.72;rose(c,768,480,154);c.restore();
-  for(const [x,y] of bolts)if(visible(x,y,10)){
-    c.fillStyle="#223338";c.fillRect(x-4,y-5,8,10);ellipse(c,x,y,1.7,1.7,brass);
-  }
-  // The final six rails per platform are painted by the Deathmatch model.
   c.save();c.scale(1/k,1/k);
-  for(const [x,y] of platforms)if(visible(x/k,y/k,210))c.drawImage(stage,x-38,y-225);
+  c.drawImage(surface,0,0,layout[2],layout[5]);
+  for(const [x,y] of platforms)if(visible(x/k,y/k,210)){
+    c.drawImage(stage,x-(wide?38:20),y-(wide?225:90));
+    c.save();c.translate(x,y);if(wide)c.scale(2.4,2.85);
+    for(const side of ["top","bottom"])drawPennant(c,{x:0,y:0,w:wide?240:244,h:160,kind:"deck"},t,false,side);
+    c.restore();
+  }
   const walls=layout[1];
   for(let i=0;i<walls.length-platforms.length*6;i++){
     const [x,y,w,h]=walls[i];
     if(!visible(x/k,y/k,120))continue;
     const b={x,y,w,h};
-    c.fillStyle="#02121677";c.fillRect(x+8,y+13,w,h);
     if(w===h)drawCargo(c,b,90);
-    else{
-      drawTimber(c,b);
-      if(Math.max(w,h)>180)lantern(c,x+w/2,y+h/2);
-    }
+    else deckCover(c,b);
   }
-  for(const x of [180,1356])for(const y of [159,764]){
-    if(!visible(x,y,124))continue;
-    const d=x<768?1:-1;
-    barrel(c,x*k,y*k+38);barrel(c,x*k+53*d,y*k+20);
-    barrel(c,x*k-28*d,y*k+102);
-    for(let j=0;j<4;j++)ellipse(c,x*k+90*d,y*k+78-j*4,24,10,j%2?brass:ink);
+  for(const x of [540,4068])for(const y of [500,2320]){
+    if(visible(x/k,y/k,120))standard(c,x,y,t,skull);
   }
   c.restore();
-  for(const x of [180,1356])for(const y of [159,764]){
-    if(visible(x,y,100))canopy(c,x-30,y-29,60,"#518379",t);
-  }
   for(let i=0;i<4;i++){
     const [x,y]=anchors[i],d=i===depart?distance:Math.sin(t*1.6+i);
     if(!visible(x,y,350))continue;
@@ -208,4 +220,5 @@ export function harborTerrain(c,layout,hulls,lamps,t,depart=-1,distance=0,mini=f
     c.save();c.translate(x,y-5);c.scale(1/k,1/k);lantern(c,0,0);c.restore();
   }
   c.restore();
+  return lightMask;
 }

@@ -35,27 +35,29 @@ quarter=[(768,148),(601,148),(568,107),(505,107),(485,85),(350,85),(325,102),
 left=quarter+[(x,974-y+min(42,(487-y)*.3)) for x,y in reversed(quarter[:-1])]
 polygon(*left,*[(1536-x,y) for x,y in reversed(left[1:-1])])
 
-def wall(x,y,w,h):
-    WALLS.append((*point(x,y),*point(w,h)))
+# Deathmatch-sized timber and cargo, spaced across the larger deck.
+def wall(cx,cy,w,h):
+    x,y=point(cx,cy)
+    WALLS.append((x-w//2,y-h//2,w,h))
 
-for x,y,w,h in [(498,156,20,52),(518,185,79,23),(626,244,17,58),
-                (915,224,67,23),(998,212,65,26),(1063,193,19,45),
-                (921,309,16,46),(937,309,32,18),(546,619,78,25),
-                (866,674,62,25),(928,654,17,45),(606,755,19,52),
-                (625,755,58,24),(978,759,19,48),(997,783,65,24)]:
+for x,y,w,h in [(508,180,36,128),(534,196,120,32),(635,273,38,124),
+                (948,235,114,28),(1042,225,130,38),(1070,215,36,96),
+                (929,332,36,96),(951,321,96,24),(585,631,160,40),
+                (903,687,114,28),(928,676,36,96),(616,781,36,96),
+                (643,770,126,30),(988,783,36,96),(1015,794,126,30)]:
     wall(x,y,w,h)
-for x in (261,1249):
-    for y in (309,584):wall(x,y,26,78)
+for x in (274,1262):
+    for y in (348,623):wall(x,y,36,128)
 for x,y in [(518,265),(1101,294),(548,461),(998,502),(500,749),(1045,690)]:
-    wall(x-20,y-20,40,40)
-# Platform rails match the 240 x 160 shipyard model. Both stairs stay open.
+    wall(x,y,58,58)
+
 PLATFORMS=[]
 for cx in (417,1119):
-    x,y=cx-96,395
-    PLATFORMS.append(point(x,y))
-    for u in (0,212):wall(x+u*.8,y,22.4,152)
-    for u in (28,175):
-        for v in (0,132):wall(x+u*.8,y+v*.95,29.6,26.6)
+    x,y=cx*SCALE-122,471*SCALE-80
+    PLATFORMS.append((x,y))
+    for u in (0,216):WALLS.append((x+u,y,28,160))
+    for u in (28,177):
+        for v in (0,132):WALLS.append((x+u,y+v,39,28))
 
 LOOT=[point(x,y) for x in (275,1261) for y in (171,421,552,785)]
 LOOT+=[point(x,y) for x in (417,1119) for y in (279,672)]

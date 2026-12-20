@@ -131,6 +131,25 @@ function blob(ctx, x, y, rx, ry, rot, fill, line = 3) {
 
 import {battlefield,banner,stronghold} from "./forts.js";
 
+export function deckFloor(ctx,w,h,zones){
+    oak(ctx,w,h);
+    ctx.save();
+    for(const [x,y,name,hue] of zones){
+      glow(ctx,x,y,340,hue+"36");
+      ctx.textAlign="center";ctx.fillStyle=hue+"92";ctx.font="bold 23px Georgia";
+      ctx.fillText(name,x,y);
+      for(const d of [-1,1])ctx.fillRect(x+150*d-20,y-9,40,2);
+    }
+    ctx.restore();
+}
+
+export function deckCover(ctx,b){
+  drawTimber(ctx,b);
+  const x=b.x+b.w/2,y=b.y+b.h/2;
+  lantern(ctx,x,y);
+  glow(ctx,x,y,112,"#ffa23855");
+}
+
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -144,14 +163,8 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const CRATES=terrain(mode);
   if (dm && club) {
     ctx.save();ctx.translate(0,-DM_PAD);
-    oak(ctx,WORLD_W,DM_H);
+    deckFloor(ctx,WORLD_W,DM_H,[[1220,220,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2020,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]);
     ctx.save();
-    for(const [x,y,name,hue] of [[1220,220,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2020,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]){
-      glow(ctx,x,y,340,hue+"36");
-      ctx.textAlign="center";ctx.fillStyle=hue+"92";ctx.font="bold 23px Georgia";
-      ctx.fillText(name,x,y);
-      for(const d of [-1,1])ctx.fillRect(x+150*d-20,y-9,40,2);
-    }
     for(let i=0;i<8;i++){
       ctx.fillStyle=wash(ctx,363+i*8,371+i*8,"#a87c4f","#43302a","#201a1b");
       ctx.fillRect(1115,363+i*8,210,8);
@@ -231,12 +244,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.save();
     if(dm){
       ctx.translate(0,-DM_PAD);
-      for(const b of DM_TIMBER){
-        drawTimber(ctx,b);
-        const x=b.x+b.w/2,y=b.y+b.h/2;
-        lantern(ctx,x,y);
-        glow(ctx,x,y,112,"#ffa23855");
-      }
+      for(const b of DM_TIMBER)deckCover(ctx,b);
       ctx.translate(DM_EDGE,0);
       bulwark(ctx,WORLD_W-2*DM_EDGE,DM_H);
       for(const x of [40,WORLD_W-2*DM_EDGE-40])for(const y of [509,1132])mast(ctx,x,y);
@@ -1139,7 +1147,7 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
   }
 }
 
-function drawPennant(ctx, p, time, alarm, side) {
+export function drawPennant(ctx, p, time, alarm, side) {
   const gap = 110;
   const gx = p.x + (p.w - gap) / 2;
   const x = gx - 18;

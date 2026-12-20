@@ -3401,10 +3401,6 @@ export class Game {
     ctx.save();
     if (this.port || (this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
-      if(this.port){
-        ctx.fillStyle="#011f263d";
-        ctx.fillRect(left-1,top-1,halfW*2+2,halfH*2+2);
-      }
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
       if(inset){

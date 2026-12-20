@@ -92,11 +92,11 @@ export function portArt(c,g){
   const captain=h.ships.find(s=>s.id===h.winner);
   const leaving=captain&&g.depart!=null;
   c.save();c.scale(k,k);
-  harborTerrain(c,g.layout,hulls,lamps,t,leaving?captain.port:-1,
+  g.deckMask=harborTerrain(c,g.layout,hulls,lamps,t,leaving?captain.port:-1,
     leaving?Math.min(400,(g.time-g.depart)*510)/k:0);
   c.restore();
   c.save();
-  if(h.stage)box(c,0,0,size,g.layout[5],col+"18");
+
   if(h.stage>=2){
     for(let i=0;i<340;i++)box(c,i*353%size,(i*657+t*630)%g.layout[5],1,29,"#bfdbff40");
     for(const x of [30,1506])for(const y of [315,675])tentacle(c,x*k,y*k,t);

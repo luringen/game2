@@ -154,12 +154,7 @@ export function lantern(c,x,y){
   glow(c,0,0,52,"#ff911c77");c.restore();
 }
 
-export function bulwark(c,w,h){
-  c.save();
-  for(let i=0;i<4;i++){
-    c.save();
-    const l=i%2?h:w;
-    c.translate(i===1||i===2?w:0,i>=2?h:0);c.rotate(i*Math.PI/2);
+export function railSection(c,l){
     c.fillStyle=wash(c,0,93,"#040a10ee","#040c125c","#00000000");c.fillRect(0,0,l,93);
     c.fillStyle=wash(c,0,39,"#8a6c4c","#263036","#0d171e","#54382a","#10151a");c.fillRect(0,0,l,39);
     c.fillStyle="#cfab74";c.fillRect(0,1,l,2);
@@ -171,6 +166,15 @@ export function bulwark(c,w,h){
       stud(c,x,6);stud(c,x,34);
       for(let k=0;k<8;k++)oval(c,x+17+k*7,12+Math.sin(k*.45)*12,5,k%2?2:4,"#0000","#ba9463",1.6);
     }
+}
+
+export function bulwark(c,w,h){
+  c.save();
+  for(let i=0;i<4;i++){
+    c.save();
+    const l=i%2?h:w;
+    c.translate(i===1||i===2?w:0,i>=2?h:0);c.rotate(i*Math.PI/2);
+    railSection(c,l);
     c.restore();
   }
   for(const y of [62,h-56]){
