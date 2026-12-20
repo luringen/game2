@@ -344,8 +344,8 @@ export class Game {
     }
     // Aim and rendering share the same centre, even during a dash or respawn.
     if(this.port&&this.phaseName==="ready"){
-      const size=this.bounds.w;
-      return {scale:Math.min(this.cssW,this.cssH)/size,camX:size/2,camY:size/2};
+      const {w,h}=this.bounds;
+      return {scale:Math.min(this.cssW/w,this.cssH/h),camX:w/2,camY:h/2};
     }
     const heightScale=this.cssH/CAMERA_HEIGHT;
     const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))

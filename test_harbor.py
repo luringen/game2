@@ -102,14 +102,23 @@ class PortTest(unittest.TestCase):
         server.fill_bots(self.room,self.now)
         self.assertEqual({s["port"] for s in self.game.snapshot(self.now)["ships"]},set(range(4)))
 
+        server.tick_bots(self.room,.05,self.now+.1)
+
+    def test_deck_routes(self):
+        for cx in (417,1119):
+            self.assertTrue(harbor.nav.clear(harbor.point(cx,330),harbor.point(cx,625)))
+            self.assertFalse(harbor.nav.clear(harbor.point(cx-130,480),harbor.point(cx,480)))
+        for dock in harbor.PORTS:
+            self.assertTrue(harbor.nav.route(dock,harbor.CENTER))
+
     def test_crossing(self):
-        self.a.update(x=harbor.point(400,272)[0],y=harbor.point(400,272)[1])
+        self.a.update(x=harbor.point(130,430)[0],y=harbor.point(130,430)[1])
         self.sim.cast(self.a,"hook",0)
-        self.assertGreaterEqual(self.a["x"],harbor.point(556,272)[0])
+        self.assertGreaterEqual(self.a["x"],harbor.point(159,430)[0])
         self.assertEqual(self.a["cd"]["hook"],self.sim.now+7)
 
     def test_wall_stops_hook(self):
-        x,y=harbor.point(470,236)
+        x,y=harbor.point(510,130)
         self.a.update(x=x,y=y)
         self.sim.cast(self.a,"hook",1.5708)
         self.assertEqual(heroes.pos(self.a),(x,y))

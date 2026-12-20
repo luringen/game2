@@ -3,14 +3,14 @@ from math import dist,cos,sin,atan2,pi
 from navigation import Navigation
 import heroes
 
-# Author geometry in a 1254-unit design grid.
-SIZE=4264
-SCALE=SIZE/1254
+# Concept grid, in deck units after scaling.
+SCALE=3
+SIZE,HEIGHT=1536*SCALE,1024*SCALE
 def point(x,y):return round(x*SCALE),round(y*SCALE)
 
-CENTER=point(627,586)
-BOSS=point(627,654)
-PORTS=tuple(point(*v) for v in [(627,118),(116,586),(1138,586),(627,1109)])
+CENTER=point(768,480)
+BOSS=point(768,558)
+PORTS=tuple(point(*v) for v in [(768,88),(109,487),(1427,487),(768,939)])
 FLOOR=[]
 WALLS=[]
 def polygon(*vertices):
@@ -19,55 +19,52 @@ def polygon(*vertices):
 def rect(x,y,r,b):
     polygon((x,y),(r,y),(r,b),(x,b))
 
-# Ship decks and their narrow gangways.
-polygon((448,90),(496,67),(756,67),(803,87),(781,131),(710,142),(523,142),(474,128))
-polygon((444,1116),(508,1070),(748,1070),(794,1096),(794,1144),(743,1165),(498,1165))
-polygon((105,424),(142,455),(151,522),(151,677),(131,730),(94,751),(61,704),(59,493),(78,447))
-polygon((1145,422),(1188,459),(1196,674),(1160,752),(1112,716),(1103,486))
-rect(605,118,649,207)
-rect(606,984,648,1120)
-rect(118,569,217,604)
-rect(1029,568,1135,603)
-# Stone courtyard and the four open gates.
-polygon((510,381),(741,381),(869,480),(869,694),(746,796),(509,796),(386,693),(386,482))
-rect(588,227,666,396)
-rect(589,778,666,954)
-rect(226,547,412,623)
-rect(846,547,1005,623)
-# Octagonal pier circuit, mirrored left to right.
-rect(429,183,825,242)
-rect(556,168,698,313)
-rect(426,932,827,1009)
-rect(558,870,698,1033)
-for flip in (False,True):
-    def mirror(*vs):
-        polygon(*[(1254-x if flip else x,y) for x,y in vs])
-    mirror((183,391),(263,391),(263,783),(183,783))
-    mirror((183,391),(427,183),(469,183),(446,244),(262,405),(183,417))
-    mirror((183,750),(262,750),(450,933),(470,1009),(426,1009),(183,792))
-    mirror((60,180),(157,111),(240,108),(312,180),(368,244),(282,321),(170,281),(76,253))
-    mirror((62,992),(147,920),(224,889),(270,842),(346,930),(302,1068),(204,1126),(89,1064))
-    def wall(x,y,w,h):
-        WALLS.append((*point(1254-x-w if flip else x,y),*point(w,h)))
-    for y in (364,800):
-        wall(496,y,84,14)
-    for y in (474,632):wall(363,y,17,68)
-    for i in range(7):
-        wall(365+19*i,465-15*i,22,18)
-        wall(365+19*i,688+16*i,22,18)
-    for i in range(4):
-        wall(466+17*i,496-i*13,18,18)
-        wall(448+i*20,668+i*17,23,21)
-    wall(262,141,33,23)
-    wall(110,1060,30,22)
-LOOT=[point(*v) for v in [(420,214),(833,214),(222,420),(1032,424),
-      (222,770),(1032,770),(420,968),(833,968),(156,191),(1098,191),
-      (171,1003),(1083,1003),(404,554),(851,619),(620,408),(635,768)]]
+# Ship interiors, then the four gangways.
+polygon((610,76),(652,52),(884,52),(926,76),(896,105),(640,105))
+polygon((610,944),(650,917),(886,917),(926,944),(892,978),(644,978))
+for west in (True,False):
+    polygon(*[(x if west else 1536-x,y) for x,y in
+              [(95,346),(133,389),(133,577),(95,624),(62,580),(62,390)]])
+rect(743,85,793,172)
+rect(743,850,793,945)
+rect(105,464,187,510)
+rect(1349,464,1431,510)
+quarter=[(768,148),(601,148),(568,107),(505,107),(485,85),(350,85),(325,102),
+         (181,102),(158,125),(130,125),(100,168),(100,238),(78,256),(78,296),
+         (131,323),(159,391),(159,487)]
+left=quarter+[(x,974-y+min(42,(487-y)*.3)) for x,y in reversed(quarter[:-1])]
+polygon(*left,*[(1536-x,y) for x,y in reversed(left[1:-1])])
+
+def wall(x,y,w,h):
+    WALLS.append((*point(x,y),*point(w,h)))
+
+for x,y,w,h in [(498,156,20,52),(518,185,79,23),(626,244,17,58),
+                (915,224,67,23),(998,212,65,26),(1063,193,19,45),
+                (921,309,16,46),(937,309,32,18),(546,619,78,25),
+                (866,674,62,25),(928,654,17,45),(606,755,19,52),
+                (625,755,58,24),(978,759,19,48),(997,783,65,24)]:
+    wall(x,y,w,h)
+for x in (261,1249):
+    for y in (309,584):wall(x,y,26,78)
+for x,y in [(518,265),(1101,294),(548,461),(998,502),(500,749),(1045,690)]:
+    wall(x-20,y-20,40,40)
+# Platform rails match the 240 x 160 shipyard model. Both stairs stay open.
+PLATFORMS=[]
+for cx in (417,1119):
+    x,y=cx-96,395
+    PLATFORMS.append(point(x,y))
+    for u in (0,212):wall(x+u*.8,y,22.4,152)
+    for u in (28,175):
+        for v in (0,132):wall(x+u*.8,y+v*.95,29.6,26.6)
+
+LOOT=[point(x,y) for x in (275,1261) for y in (171,421,552,785)]
+LOOT+=[point(x,y) for x in (417,1119) for y in (279,672)]
+LOOT+=[point(x,y) for x in (681,855) for y in (305,658)]
 CAMPS=[(point(x,y),kind) for kind,spots in (
-    ("skeleton",[(119,206),(203,150),(238,232)]),
-    ("gunner",[(992,194),(1062,145),(1115,230)]),
-    ("crab",[(157,964),(242,1048)]),
-    ("captain",[(1029,964),(1103,1049)])) for x,y in spots]
+    ("skeleton",[(282,219),(336,172),(207,261)]),
+    ("gunner",[(1217,170),(1276,211),(1330,260)]),
+    ("crab",[(302,774),(243,827)]),
+    ("captain",[(1228,784),(1301,825)])) for x,y in spots]
 
 # Polygonal floor pieces. Reject by bounds before checking their edges.
 def prepare(vertices):
@@ -121,7 +118,7 @@ class Harbor:
     def assign(self,p,i):
         x,y=PORTS[i]
         p.update(port=i,x=x,y=y,objective=0,escape=0,reveal=0,heal=0,channel=None,
-                 harbor=True,homebound=False,think=0,retry=0)
+                 harbor=True,brine=0,homebound=False,think=0,retry=0)
 
     def announce(self,text,now):
         self.note=text

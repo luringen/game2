@@ -636,7 +636,7 @@ function drawPlateauArt(ctx, p, escape) {
   ctx.fill();
 }
 
-function drawTimber(ctx, {x,y,w,h}) {
+export function drawTimber(ctx, {x,y,w,h}) {
   ctx.save();
   ctx.translate(x,y);
   if (h>w) {

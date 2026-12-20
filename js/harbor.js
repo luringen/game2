@@ -7,16 +7,15 @@ const treasure=new Image(),crew=new Image(),gold="#ffd876";
 treasure.src="img/harbor-treasure.png";
 crew.src="img/harbor-crews.png";
 const hulls=[
-  "M411 79Q480 9 629 22Q865 20 821 133L776 162 656 162V146H599V163L479 152Z",
-  "M92 814Q-20 624 52 447Q104 339 154 460L159 562H134V610H160L151 729Z",
-  "M1152 810Q1250 664 1201 453Q1147 337 1099 468L1094 564H1119V611H1094L1100 719Z",
-  "M401 1104Q472 1035 623 1042Q870 1035 813 1152Q782 1209 541 1192Q433 1183 401 1104Z"
+  "M585 75 Q610 24 768 31 Q926 24 951 75 Q930 129 768 122 Q606 129 585 75Z",
+  "M96 318 Q155 351 147 487 Q155 620 96 656 Q28 625 35 487 Q28 350 96 318Z",
+  "M1440 318 Q1508 350 1501 487 Q1508 625 1440 656 Q1381 620 1389 487 Q1381 351 1440 318Z",
+  "M585 947 Q606 890 768 896 Q930 890 951 947 Q926 1003 768 996 Q610 1003 585 947Z"
 ].map(d=>new Path2D(d));
-const lamps=[[425,183],[829,183],[182,391],[1072,391],[182,786],[1072,786],[426,1009],[828,1009],
-[550,242],[704,242],[550,932],[704,932],[263,523],[263,647],[991,523],[991,647],
-[526,367],[729,367],[391,494],[851,494],[522,798],[737,798]];
-const fires=[[282,139],[1156,150],[125,1073],[1167,1074]];
-const vaults=[[765,110],[101,709],[1157,714],[762,1122]];
+const lamps=[[731,144],[805,144],[731,870],[805,870],[164,455],[164,522],[1372,455],[1372,522],
+[284,133],[1375,187],[200,259],[239,734],[143,789],[1393,788],[1223,672],[319,672],
+[656,302],[1038,194],[928,374],[610,609],[912,655],[590,804]];
+const vaults=[[718,85],[107,540],[1429,540],[698,937]];
 const stages=["THE ARRIVAL","RISING TIDES","THE CURSE","BLOOD MOON"];
 const colors=["#53ffbd","#47defc","#c887ff","#ff655a"];
 function label(c,s,x,y,color=gold,n=15){
@@ -28,10 +27,10 @@ function box(c,x,y,w,h,body,edge){
   if(edge){c.lineWidth=3;c.strokeStyle=edge;c.strokeRect(x,y,w,h)}
 }
 export function buildPort(g){
-  const [floor,walls,size]=g.layout;
+  const [floor,walls,size,,,height]=g.layout;
   g.blocks=g.baseBlocks=walls.map(([x,y,w,h])=>({x,y,w,h}));
-  g.bounds={w:size,h:size,minX:0,minY:0,maxX:size,maxY:size};
-  g.room={width:size,height:size};
+  g.bounds={w:size,h:height,minX:0,minY:0,maxX:size,maxY:height};
+  g.room={width:size,height};
   g.shores=floor.map(poly=>{
     const xs=poly.map(v=>v[0]),ys=poly.map(v=>v[1]);
     return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys),poly];
@@ -89,44 +88,28 @@ function chest(c,x,y,big=false){
 export function portArt(c,g){
   const h=g.port;if(!h)return;
   const t=g.calm?0:g.time,col=colors[h.stage];
-  const [,,size,docks,[cx,cy]]=g.layout,k=size/1254;
+  const [,,size,docks,[cx,cy]]=g.layout,k=size/1536;
   const captain=h.ships.find(s=>s.id===h.winner);
   const leaving=captain&&g.depart!=null;
   c.save();c.scale(k,k);
-  harborTerrain(c,g.layout,hulls,lamps,fires,t,leaving?captain.port:-1,
+  harborTerrain(c,g.layout,hulls,lamps,t,leaving?captain.port:-1,
     leaving?Math.min(400,(g.time-g.depart)*510)/k:0);
-  c.globalCompositeOperation="screen";
-  for(const [x,y] of lamps)glow(c,x,y,18+3*Math.sin(t*6+x),"#ff9b353e");
-  for(const [x,y] of fires){
-    glow(c,x,y,33+4*Math.cos(t*9+x),"#ff792b6b");
-    for(let i=0;i<8;i++){
-      const u=(t*.63+i*.177)%1;
-      box(c,x+6*Math.sin(i+t*3),y-38*u,1,1.8,"#ffcc6c");
-    }
-  }
-  for(let i=0;i<130;i++){
-    const a=i*13.72,r=343+34*Math.sin(i*37+t*.6);
-    const x=627+Math.cos(a)*r,y=585+Math.sin(a)*r*.9;
-    if(Math.abs(x-627)>100&&Math.abs(y-585)>83){
-      c.fillStyle="#82ffde66";c.fillRect(x,y,1+3*Math.sin(t*2+i),.65);
-    }
-  }
   c.restore();
   c.save();
-  if(h.stage)box(c,0,0,size,size,col+"18");
+  if(h.stage)box(c,0,0,size,g.layout[5],col+"18");
   if(h.stage>=2){
-    for(let i=0;i<340;i++)box(c,i*353%size,(i*657+t*630)%size,1,29,"#bfdbff40");
-    for(const x of [100,1160])for(const y of [431,741])tentacle(c,x*k,y*k,t);
+    for(let i=0;i<340;i++)box(c,i*353%size,(i*657+t*630)%g.layout[5],1,29,"#bfdbff40");
+    for(const x of [30,1506])for(const y of [315,675])tentacle(c,x*k,y*k,t);
   }
-  if(h.stage===3)glow(c,934*k,12*k,450,"#ff2638dd");
+  if(h.stage===3)glow(c,768*k,12*k,450,"#ff2638dd");
   for(const s of h.ships){
     if(leaving&&captain===s)continue;
     const [x,y]=docks[s.port],[a,b]=vaults[s.port],tier=Math.min(4,Math.floor(s.gold/250));
     if(tier){
-      const lanterns=[[505,751],[456,681],[478,672],[503,752]][s.port];
+      const lanterns=[[650,886],[413,561],[413,561],[650,886]][s.port];
       for(const u of lanterns){
         const vertical=s.port===1||s.port===2;
-        const axis=[85,92,1163,1090][s.port];
+        const axis=[75,94,1442,947][s.port];
         glow(c,(vertical?axis:u)*k,(vertical?u:axis)*k,110,tier>=3?"#67ffcaad":"#ffba3a99");
       }
       glow(c,a*k,b*k,75+tier*32,"#ffbf4399");
@@ -142,6 +125,7 @@ export function portArt(c,g){
   }
   for(const [x,y] of h.chests)chest(c,x,y);
   for(const [x,y,n] of h.piles){glow(c,x,y,45,"#ffd83a95");label(c,"● "+n,x,y)}
+  if(g.phaseName==="ready")chest(c,cx,cy,true);
   if(h.open){
     glow(c,cx,cy,290,"#1bff9ecd");
     box(c,cx-44,cy-430,88,430,wash(c,cy-430,cy,"#29ffbb00","#28ffbb42","#5bffbfcc"));
@@ -179,17 +163,17 @@ export function portHud(c,h,w,height){
   const p=h.port,me=p.ships.find(s=>s.id===h.player.id);if(!me)return;
   c.save();
   const fleeing=p.ships.find(s=>s.escape);
-  const event=p.winner?"THE GREAT ESCAPE":p.note||(fleeing?fleeing.name+" · ESCAPE "+Math.ceil(fleeing.escape)+"s":p.open?"CURSED CHEST  ·  FORT": "CURSED CHEST IN "+p.next+"s");
+  const event=p.winner?"THE GREAT ESCAPE":p.note||(fleeing?fleeing.name+" · ESCAPE "+Math.ceil(fleeing.escape)+"s":p.open?"CURSED CHEST  ·  MAIN DECK": "CURSED CHEST IN "+p.next+"s");
   label(c,stages[p.stage]+"   •   "+me.gold+" / 1000 BANKED",w/2,68,colors[p.stage],13);
   label(c,event,w/2,89,gold,w<600?11:15);
   if(h.player.hero?.wallet>0&&!h.touch)label(c,h.player.hero.wallet+" AT RISK  ·  RETURN TO THE GOLD SHIP",w/2,height-102,gold,12);
   const [,,world,docks,[cx,cy]]=h.layout;
-  const size=h.chart?Math.min(w-32,height-100):Math.min(146,w*.19,height*.23);
+  const size=h.chart?Math.min(w-32,(height-180)*1.5):Math.min(172,w*.21,height*.3);
   const x=h.chart?(w-size)/2:w-size-14,y=h.chart?94:h.touch?98:110;
   if(!h.touch&&!h.chart)label(c,"M  ·  CHART",x+size/2,y+size+14,gold,11);
-  c.translate(x,y);c.scale(size/world,size/world);box(c,0,0,world,world,"#04131ee6",gold);
-  harborTerrain(c,h.layout,hulls,lamps,fires,0,-1,0,true);
-  if(!h.chart)box(c,0,0,world,world,"#03152260");
+  c.translate(x,y);c.scale(size/world,size/world);box(c,0,0,world,h.layout[5],"#04131ee6",gold);
+  harborTerrain(c,h.layout,hulls,lamps,0,-1,0,true);
+  if(!h.chart)box(c,0,0,world,h.layout[5],"#03152260");
   for(const s of p.ships){
     const [a,b]=docks[s.port];
     if(!h.chart)box(c,a-135,b-135,270,270,s.escape?"#f65":s===me?gold:"#aba090");
