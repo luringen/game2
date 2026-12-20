@@ -1762,7 +1762,8 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const reach=slash*3-kick*2.7+cast*2.2;
   ctx.save();
   ctx.scale(1.27,1.27);
-  tails(ctx,f,look,f.coatAngle??f.angle,time);
+  const back=Math.max(0,Math.min(1,-yAim*2));
+  if(back<1)tails(ctx,f,look,angle,time);
   if(look.key!=="wick"){
     // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
@@ -1776,11 +1777,18 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       limb(ctx,kneeX,8-lift*2,x,y,tint(look.cloth,flash),5);
       ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
       const toe=xAim*idle+walkX*gait;
+      ctx.scale(1-.2*back,1);
       blob(ctx,toe,0,6,4.2,0,tint(look.boot,flash),1.6);
+      ctx.globalAlpha*=1-back;
       blob(ctx,0,-1,4,1.3,0,"#a46132",.6);
       blob(ctx,toe,-1,1.5,1.5,0,"#ffcc65",.5);
       ctx.restore();
     }
+  }
+  if(back>0){
+    ctx.save();ctx.globalAlpha*=back;
+    tails(ctx,f,look,angle,time);
+    ctx.restore();
   }
   ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2-cast*2+brace*1.4);
   ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);

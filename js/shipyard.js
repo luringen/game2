@@ -246,21 +246,37 @@ export function standard(c,x,y,t,skull){
   c.restore();
 }
 
-// A pair of independently flexing coattails, anchored behind the belt.
+// The belt follows the torso. Only the hem trails turns and movement.
 export function tails(c,f,look,a,t){
-  const run=f.gait||0, dash=f.lunge||0;
-  const dx=-Math.cos(a)*.58-(f.walkX||0)*(.68+dash),dy=-Math.sin(a)*.45-(f.walkY||0)*.62;
-  const length=16+run*3;
-  const turn=f.turnLean||0;
-  for(const d of [-1,1]){
-    const x=dx*length+d*10+9*turn+Math.sin(t*4+d)*3;
-    const y=8+Math.max(-8,Math.min(15,dy*length))+Math.sin(t*5+d)*1.4-run*2;
-    const g=c.createLinearGradient(0,-7,x,y);
-    g.addColorStop(0,ink);g.addColorStop(.64,look.cloth);g.addColorStop(1,look.body);
-    c.beginPath();c.moveTo(d*3,-7);c.lineTo(d*13,-9);
-    c.quadraticCurveTo(x*.6+d*9,y*.5-5,x+d*5,y+5);
-    c.lineTo(x,y+2);c.lineTo(x-d*4,y+4);
-    c.quadraticCurveTo(x*.4,y*.4,d*3,-7);c.fillStyle=g;c.fill();
-    c.strokeStyle=look.accent;c.lineWidth=.85;c.stroke();
+  const run=f.gait||0,dash=f.lunge||0;
+  const wind=f.coatAngle??a,back=Math.max(0,-Math.sin(a));
+  const sway=Math.sin(t*3.4+.6)*(1+run)+2*(f.turnLean||0);
+  const x=1.3*Math.cos(a)-11*Math.cos(wind)-6*(f.walkX||0)*(1+dash)+sway;
+  const y=10-4*Math.sin(wind)+Math.sin(t*4.2)*.65+run*(.6-Math.cos(f.stride??t*9)*.8);
+  const w=10+back*3+run;
+  const anchor=-3*Math.cos(a);
+  const tilt=.75*Math.sin(t*4.2)+.09*x;
+  function hem(){
+    c.quadraticCurveTo(x-w*.55,y+tilt-1,x-2,y+.5);
+    c.lineTo(x,y-2);c.lineTo(x+2,y+.5);
+    c.quadraticCurveTo(x+w*.6,y-tilt-1,x+w,y+1-tilt);
   }
+  c.save();
+  c.lineJoin="round";
+  const cloth=c.createLinearGradient(x-w,y,x+w,y);
+  [ink,look.cloth,look.body,look.cloth,look.cloth,ink,look.cloth,look.body,look.cloth,ink]
+    .forEach((color,i)=>cloth.addColorStop(i/9,color));
+  c.beginPath();c.moveTo(anchor-9,-4);
+  c.quadraticCurveTo(x*.42-9,4,x-w,y+1+tilt);
+  hem();
+  c.quadraticCurveTo(x*.42+9,4,anchor+9,-4);
+  c.closePath();c.fillStyle=cloth;c.fill();
+  c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();
+  c.clip();
+  const shade=c.createLinearGradient(0,0,0,y);
+  shade.addColorStop(0,"#070b19ed");shade.addColorStop(.64,"#140e204d");shade.addColorStop(1,"#12092422");
+  c.fillStyle=shade;c.fillRect(-42,-5,84,28);
+  c.translate(0,-1);c.strokeStyle=look.accent;c.lineWidth=.85;
+  c.beginPath();c.moveTo(x-w,y+1+tilt);hem();c.stroke();
+  c.restore();
 }
