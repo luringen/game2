@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 3
+HERO_PROTOCOL = 4
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -816,7 +816,7 @@ def match_blob(room):
     return {
         "e": round(elapsed, 3),
         "port":room["portgame"].snapshot(now) if room.get("portgame") else None,
-        "layout":[harbor.FLOOR,harbor.WALLS] if room.get("portgame") and phase=="ready" else None,
+        "layout":[harbor.FLOOR,harbor.WALLS,harbor.SIZE,harbor.PORTS,harbor.CENTER] if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         "proposal":room.get("proposal",""),"control":room.get("control",""),

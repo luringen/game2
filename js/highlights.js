@@ -73,7 +73,7 @@ export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
     detail:game.detail,bank:reel.mode==="dm"?DM_EDGE:reel.mode==="monster"?INNER_X:0,
     place:"arena",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
-    room:game.room,planks:game.planks,port:game.port,base:game.port?game.blocks:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
+    room:game.room,layout:game.layout,shores:game.shores,port:game.port,base:game.port?game.blocks:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
     grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
   });
   const cast=new Map();
@@ -284,7 +284,7 @@ function deck(c,w,h,r,dt,age){
   drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
   tideSky(c,g.sky,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  c.drawImage(g.room,0,0);
+  if(!g.port)c.drawImage(g.room,0,0);
   if(g.mode==="dm"||g.chase){
     c.save();if(!g.chase)c.translate(0,DM_PAD);drawRoomLife(c,time,false,g.chase);c.restore();
     if(g.chase){
@@ -302,9 +302,13 @@ function deck(c,w,h,r,dt,age){
   }
   g.control=g.objective;
   g.flags=g.mode==="ctf"?g.objective||[]:[];
-  lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  if(!g.port)lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   tideWater(c,g);
-  if(g.port)portArt(c,g);else harbour(c,g,time);battleArt(c,g);
+  if(g.port){
+    portArt(c,g);
+    lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  }else harbour(c,g,time);
+  battleArt(c,g);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);
     g.cssW=w;g.cssH=h;atmosphere(c,g);c.restore();

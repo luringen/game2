@@ -3,34 +3,89 @@ from math import dist,cos,sin,atan2,pi
 from navigation import Navigation
 import heroes
 
-SIZE=3800
-CENTER=(1900,1900)
-PORTS=((1900,230),(230,1900),(3570,1900),(1900,3570))
-FLOOR=[(1280,1280,1240,1240),(1750,150,300,3500),(150,1750,3500,300)]
-WALLS=[]
-LOOT=[]
-CAMPS=[]
-for i in range(4):
-    def turn(x,y):
-        for _ in range(i):x,y=SIZE-y,x
-        return x,y
-    def box(x,y,w,h):
-        a,b=turn(x,y)
-        c,d=turn(x+w,y+h)
-        return min(a,c),min(b,d),abs(a-c),abs(b-d)
-    FLOOR.extend([box(1650,40,500,440),box(850,850,2100,200),box(1480,710,840,480)])
-    WALLS.extend([box(1510,815,65,65),box(2110,1020,75,75),box(1330,1480,205,64),
-                  box(2060,1610,70,70),box(1660,1290,55,120),box(920,914,60,60)])
-    LOOT.extend([turn(1650,980),turn(2220,870),turn(1110,960),turn(1610,1650)])
-    CAMPS.extend([(turn(2010,860),"skeleton"),(turn(1250,950),"gunner"),(turn(1750,1510),"captain" if i%2==0 else "skeleton")])
+# Author geometry in the illustrated chart's pixel coordinates.
+SIZE=4264
+SCALE=SIZE/1254
+def point(x,y):return round(x*SCALE),round(y*SCALE)
 
-def dry(x,y):
-    for a,b,w,h in FLOOR:
-        if not (a<=x<=a+w and b<=y<=b+h):continue
-        if max(w,h)!=500:return True
-        side=min(x,y,SIZE-x,SIZE-y)
-        u=abs((x if w==500 else y)-1900)
-        if side>=65 and u<min(222,90+side*.65):return True
+CENTER=point(627,586)
+BOSS=point(627,654)
+PORTS=tuple(point(*v) for v in [(627,118),(116,586),(1138,586),(627,1109)])
+FLOOR=[]
+WALLS=[]
+def polygon(*vertices):
+    FLOOR.append([point(*v) for v in vertices])
+
+def rect(x,y,r,b):
+    polygon((x,y),(r,y),(r,b),(x,b))
+
+# Ship decks and their narrow gangways.
+polygon((448,90),(496,67),(756,67),(803,87),(781,131),(710,142),(523,142),(474,128))
+polygon((444,1116),(508,1070),(748,1070),(794,1096),(794,1144),(743,1165),(498,1165))
+polygon((105,424),(142,455),(151,522),(151,677),(131,730),(94,751),(61,704),(59,493),(78,447))
+polygon((1145,422),(1188,459),(1196,674),(1160,752),(1112,716),(1103,486))
+rect(605,118,649,207)
+rect(606,984,648,1120)
+rect(118,569,217,604)
+rect(1029,568,1135,603)
+# Stone courtyard and the four open gates.
+polygon((510,381),(741,381),(869,480),(869,694),(746,796),(509,796),(386,693),(386,482))
+rect(588,227,666,396)
+rect(589,778,666,954)
+rect(226,547,412,623)
+rect(846,547,1005,623)
+# Octagonal pier circuit, mirrored left to right.
+rect(429,183,825,242)
+rect(556,168,698,313)
+rect(426,932,827,1009)
+rect(558,870,698,1033)
+for flip in (False,True):
+    def mirror(*vs):
+        polygon(*[(1254-x if flip else x,y) for x,y in vs])
+    mirror((183,391),(263,391),(263,783),(183,783))
+    mirror((183,391),(427,183),(469,183),(446,244),(262,405),(183,417))
+    mirror((183,750),(262,750),(450,933),(470,1009),(426,1009),(183,792))
+    mirror((60,180),(157,111),(240,108),(312,180),(368,244),(282,321),(170,281),(76,253))
+    mirror((62,992),(147,920),(224,889),(270,842),(346,930),(302,1068),(204,1126),(89,1064))
+    def wall(x,y,w,h):
+        WALLS.append((*point(1254-x-w if flip else x,y),*point(w,h)))
+    for y in (364,800):
+        wall(496,y,84,14)
+    for y in (474,632):wall(363,y,17,68)
+    for i in range(7):
+        wall(365+19*i,465-15*i,22,18)
+        wall(365+19*i,688+16*i,22,18)
+    for i in range(4):
+        wall(466+17*i,496-i*13,18,18)
+        wall(448+i*20,668+i*17,23,21)
+    wall(262,141,33,23)
+    wall(110,1060,30,22)
+LOOT=[point(*v) for v in [(420,214),(833,214),(222,420),(1032,424),
+      (222,770),(1032,770),(420,968),(833,968),(156,191),(1098,191),
+      (171,1003),(1083,1003),(404,554),(851,619),(620,408),(635,768)]]
+CAMPS=[(point(x,y),kind) for kind,spots in (
+    ("skeleton",[(119,206),(203,150),(238,232)]),
+    ("gunner",[(992,194),(1062,145),(1115,230)]),
+    ("crab",[(157,964),(242,1048)]),
+    ("captain",[(1029,964),(1103,1049)])) for x,y in spots]
+
+# Polygonal floor pieces. Reject by bounds before checking their edges.
+def prepare(vertices):
+    xs,ys=zip(*vertices)
+    edges=[(a,b,c-a,d-b) for (a,b),(c,d) in zip(vertices,vertices[1:]+vertices[:1])]
+    return min(xs),max(xs),min(ys),max(ys),edges
+AREAS=[prepare(v) for v in FLOOR]
+
+def on_ship(p):
+    return dry(*pos(p),[AREAS[(0,2,3,1)[p["port"]]]])
+
+def dry(x,y,areas=AREAS):
+    for l,r,t,b,edges in areas:
+        if l<=x<=r and t<=y<=b:
+            inside=False
+            for u,v,dx,dy in edges:
+                if (v>y)!=(v+dy>y) and x<u+(y-v)*dx/dy:inside=not inside
+            if inside:return True
     return False
 
 def walk(x,y):
@@ -89,7 +144,7 @@ class Harbor:
         if p["escape"]:
             p.update(escape=0,objective=p["objective"]-150)
             x,y=PORTS[p["port"]]
-            self.scatter((x+(1900-x)*.21,y+(1900-y)*.21),150,5)
+            self.scatter((x+(CENTER[0]-x)*.21,y+(CENTER[1]-y)*.21),150,5)
             self.announce("ESCAPE STOPPED  ·  150 GOLD SPILLED",now)
 
     def tick(self,now,sim):
@@ -105,20 +160,20 @@ class Harbor:
             self.announce("THE CURSED TREASURE HAS SURFACED!",now)
         if t>=300 and not self.kraken:
             self.kraken=True
-            sim.units.append(dict(npc="kraken",id="kraken",x=1900,y=2090,home=(1900,2090),
+            sim.units.append(dict(npc="kraken",id="kraken",x=BOSS[0],y=BOSS[1],home=BOSS,
                                    hp=390,cap=390,base=390,next=now,a=0,brine=0))
         for p in self.room["players"].values():
             if not p["alive"]:continue
             d=dist(pos(p),PORTS[p["port"]])
             if p["escape"]:
-                if d>300:
+                if d>300 and not on_ship(p):
                     p.update(escape=0,retry=now+3)
                     self.announce("CAPTAIN LEFT THE SHIP  ·  ESCAPE CANCELLED",now)
                 elif now>=p["escape"]:
                     self.winner=p["id"]
                     self.done=True
                     return
-            elif d<185 and now<self.limit:
+            elif (d<115 or on_ship(p)) and now<self.limit:
                 p.update(objective=p["objective"]+p["wallet"],wallet=0,homebound=False)
                 if p["objective"]>=1000 and now>=p.get("retry",0):
                     p.update(escape=now+20,safe=0)
@@ -164,18 +219,19 @@ class Harbor:
         elif chasing and p["hp"]>30:goal=PORTS[chasing["port"]]
         elif p["homebound"]:goal=home
         elif self.open or self.next-now<6:goal=CENTER
-        elif self.kraken and any(v['npc']=='kraken' and v['hp'] for v in sim.units):goal=(1900,2090)
+        elif self.kraken and any(v['npc']=='kraken' and v['hp'] for v in sim.units):goal=BOSS
         else:
             points=[v for i,v in enumerate(LOOT) if self.chests[i]<=now]
             points.extend(tuple(v[:2]) for v in self.drops)
             goal=min(points,key=lambda v:dist(here,v),default=CENTER)
         if now>=p["think"]:
             p.update(think=now+.65,path=nav.route(here,goal))
-        while p["path"] and dist(here,p["path"][0])<20:p["path"].pop(0)
+        while len(p["path"])>1 and dist(here,p["path"][0])<48 and nav.clear(here,p["path"][1]):
+            p["path"].pop(0)
         if p["path"] and dist(here,goal)>32:
             u,v=p["path"][0]
             a=atan2(v-p["y"],u-p["x"])
-            step=dt*(160 if p["brine"]>now else 253)
+            step=min(dist(here,(u,v)),dt*(160 if p["brine"]>now else 253))
             x,y=p["x"]+step*cos(a),p["y"]+step*sin(a)
             if walk(x,y):p.update(x=x,y=y)
             else:p["path"]=[]

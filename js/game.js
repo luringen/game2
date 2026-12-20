@@ -335,7 +335,7 @@ export class Game {
 
   view() {
     // Keep landscape framing. Reserve enough lateral visibility in portrait.
-    const spanW = this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
+    const spanW = this.port?this.bounds.w:this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.bounds.h;
     const originX = this.place === "hub" || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
@@ -343,7 +343,11 @@ export class Game {
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
     }
     // Aim and rendering share the same centre, even during a dash or respawn.
-    const heightScale=this.cssH/CAMERA_HEIGHT;
+    if(this.port&&this.phaseName==="ready"){
+      const size=this.bounds.w;
+      return {scale:Math.min(this.cssW,this.cssH)/size,camX:size/2,camY:size/2};
+    }
+    const heightScale=this.cssH/(this.port?920:CAMERA_HEIGHT);
     const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
@@ -3395,6 +3399,10 @@ export class Game {
     ctx.save();
     if (this.port || (this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
+      if(this.port){
+        ctx.fillStyle=this.phaseName==="ready"?"#02131ded":"#011f26bc";
+        ctx.fillRect(left-1,top-1,halfW*2+2,halfH*2+2);
+      }
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
       if(inset){
@@ -3415,7 +3423,7 @@ export class Game {
       ctx.rect(inset,0,width,height);
       ctx.clip();
     }
-    ctx.drawImage(this.room, 0, 0);
+    if(!this.port)ctx.drawImage(this.room, 0, 0);
     if(this.port)portArt(ctx,this);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
@@ -3619,7 +3627,7 @@ export class Game {
       }));
 
     const {mouse,touch} = this.input;
-    const hud = {port:this.port,layout:this.layout,
+    const hud = {chart:this.input.keys.has("KeyM")&&!this.chatOpen,port:this.port,layout:this.layout,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       rush:this.rush,point:this.time-this.pointAt<.42,

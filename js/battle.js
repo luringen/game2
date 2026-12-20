@@ -1,4 +1,4 @@
-import {kraken} from "./harbor.js";
+import {kraken,portUnit} from "./harbor.js";
 import {crew,pirateBody} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
@@ -134,7 +134,7 @@ export function battleArt(c,g){
     c.scale(1.22,1.22);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5,t);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);
-  for(const u of b.units)unit(c,u,t);
+  for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t);
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){

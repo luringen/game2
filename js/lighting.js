@@ -15,11 +15,51 @@ function pool(c,x,y,r,color,alpha){
 }
 const fire="#ff9e38",ice="#43ecff",blood="#ff2946";
 const tone={sniper:"#ad80ff",arc:ice,fire,blade:"#a74aff",golden:"#ffd64a",ak:"#ffbb53"};
+function combatLight(c,g,t,q,visible){
+  for(const f of g.fighters){
+    if(f.respawn>0)continue;
+    const x=f.x,y=f.y;
+    if(f.monster)pool(c,x,y,265,blood,.43+.09*Math.sin(t*5));
+    if(f.wall||f.dodgeT||f.active||f.grapple)pool(c,x,y,104,f.gold?fire:ice,.28);
+    if(f.hitFlash)pool(c,x,y,95,blood,.35);
+    if(f.recoil>0){
+      const a=f.angle,kind=f.slots?.[f.slot]?.kind;
+      pool(c,x+Math.cos(a)*53,y+Math.sin(a)*53,kind==="sniper"?165:102,tone[kind]||fire,g.calm?.1:f.recoil*.09);
+    }
+  }
+  for(const b of g.blasts){
+    const u=1-b.life/b.max;
+    pool(c,b.x,b.y,1.8*b.r,fire,(g.calm?.24:1)*(1-u));
+    if(q&&!g.calm){
+      c.save();c.globalCompositeOperation="source-over";
+      for(let j=0;j<q*4;j++){
+        const a=j*2.4,r=b.r*(.28+u*.44);
+        const x=b.x+Math.sin(a)*r,y=b.y+Math.cos(a)*r-36*u;
+        pool(c,x,y,18+u*43,"#392338",.44*Math.sin(Math.PI*u));
+        pool(c,x,y,9,fire,1-u);
+      }
+      c.restore();
+    }
+  }
+  if(q)for(const m of g.effects||[]){
+    const fade=1-(g.time-m.start)/.42;
+    if(fade>0)pool(c,m.x,m.y,135,({boots:fire,heal:"#32ff98",pierce:"#ae65ff",golden:"#ffdc4c",blast:fire,ray:fire})[m.key]||ice,.42*fade);
+  }
+  if(q)for(const b of g.bullets)if(visible(b.x,b.y,55))pool(c,b.x,b.y,43,tone[b.weapon]||fire,.22);
+}
+
 export function lightDeck(c,g,left,top,w,h){
   const t=g.calm?0:g.time,q=g.detail,night=g.chase||g.mode==="harbor",hub=g.place==="hub",mid=g.room.width/2;
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
+  // The illustrated fort already includes lanterns and cast shadows.
+  if(g.port){
+    c.globalCompositeOperation="screen";
+    combatLight(c,g,t,q,visible);
+    c.restore();
+    return;
+  }
   c.beginPath();c.rect(g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip();
   const phase=g.sky;
   const strength=phase?.strength??0;
@@ -56,36 +96,7 @@ export function lightDeck(c,g,left,top,w,h){
     c.globalAlpha=1;
   }
   c.globalCompositeOperation="screen";
-  for(const f of g.fighters){
-    if(f.respawn>0)continue;
-    const x=f.x,y=f.y;
-    if(f.monster)pool(c,x,y,265,blood,.43+.09*Math.sin(t*5));
-    if(f.wall||f.dodgeT||f.active||f.grapple)pool(c,x,y,104,f.gold?fire:ice,.28);
-    if(f.hitFlash)pool(c,x,y,95,blood,.35);
-    if(f.recoil>0){
-      const a=f.angle,kind=f.slots?.[f.slot]?.kind;
-      pool(c,x+Math.cos(a)*53,y+Math.sin(a)*53,kind==="sniper"?165:102,tone[kind]||fire,g.calm?.1:f.recoil*.09);
-    }
-  }
-  for(const b of g.blasts){
-    const u=1-b.life/b.max;
-    pool(c,b.x,b.y,1.8*b.r,fire,(g.calm?.24:1)*(1-u));
-    if(q&&!g.calm){
-      c.save();c.globalCompositeOperation="source-over";
-      for(let j=0;j<q*4;j++){
-        const a=j*2.4,r=b.r*(.28+u*.44);
-        const x=b.x+Math.sin(a)*r,y=b.y+Math.cos(a)*r-36*u;
-        pool(c,x,y,18+u*43,"#392338",.44*Math.sin(Math.PI*u));
-        pool(c,x,y,9,fire,1-u);
-      }
-      c.restore();
-    }
-  }
-  if(q)for(const m of g.effects||[]){
-    const fade=1-(g.time-m.start)/.42;
-    if(fade>0)pool(c,m.x,m.y,135,({boots:fire,heal:"#32ff98",pierce:"#ae65ff",golden:"#ffdc4c",blast:fire,ray:fire})[m.key]||ice,.42*fade);
-  }
-  if(q)for(const b of g.bullets)if(visible(b.x,b.y,55))pool(c,b.x,b.y,43,tone[b.weapon]||fire,.22);
+  combatLight(c,g,t,q,visible);
   if(!hub&&g.mode==="hill"){
     const owner=g.fighters.find(f=>f.id===g.control);
     const color=g.control==="contested"?blood:owner?.look?.body||"#ffd166";

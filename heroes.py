@@ -402,7 +402,7 @@ class Arena:
                (2050,1750,"captain"),(1210,1980,"gunner"),(1230,235,"skeleton")]
         if self.port:
             for point,k in self.api.harbor.CAMPS:
-                hp={"captain":90,"gunner":36,"skeleton":42}[k]
+                hp={"crab":40,"captain":90,"gunner":36,"skeleton":42}[k]
                 self.units.append(dict(id="npc"+str(len(self.units)),npc=k,x=point[0],y=point[1],home=point,hp=hp,cap=hp,base=hp,next=0,a=0,brine=0))
             return
         if self.practice:camps=[(1880,430,"dummy"),(2170,550,"dummy"),(2020,697,"dummy")]

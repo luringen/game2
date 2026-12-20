@@ -39,7 +39,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.a["wallet"],0)
 
     def test_curse_interrupted(self):
-        self.a.update(x=1900,y=1900)
+        self.a.update(x=harbor.CENTER[0],y=harbor.CENTER[1])
         self.at(60)
         self.at(62)
         server.hurt_player(self.room,self.a,self.b,5)
@@ -94,7 +94,13 @@ class PortTest(unittest.TestCase):
         self.assertEqual({s["port"] for s in self.game.snapshot(self.now)["ships"]},set(range(4)))
 
     def test_crossing(self):
-        self.a.update(x=1300,y=1030)
-        self.sim.cast(self.a,"hook",1.5708)
-        self.assertGreaterEqual(self.a["y"],1280)
+        self.a.update(x=harbor.point(400,272)[0],y=harbor.point(400,272)[1])
+        self.sim.cast(self.a,"hook",0)
+        self.assertGreaterEqual(self.a["x"],harbor.point(556,272)[0])
         self.assertEqual(self.a["cd"]["hook"],self.sim.now+7)
+
+    def test_wall_stops_hook(self):
+        x,y=harbor.point(470,236)
+        self.a.update(x=x,y=y)
+        self.sim.cast(self.a,"hook",1.5708)
+        self.assertEqual(heroes.pos(self.a),(x,y))
