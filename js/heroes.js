@@ -29,19 +29,10 @@ const stormSkills={
   flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],
   sonic:["vortex","Fire a long-range shockwave. Knock back and stun nearby foes for 0.65s."]
 };
-const forms={
-  mark:["barrage","Mark a distant circle"],leap:["jet","Blink up to 220 and pulse on arrival"],
-  cone:["wave","Sweep a short fan"],fork:["twin","Strike two flanks at midrange"],
-  trail:["bounce","Send four bursts down a line"],trap:["anchor","Arm a 4s proximity trap"],
-  veil:["mist","Hide for 1.65s and pulse at departure"],guard:["hull","Gain 12 armor and pulse around you"],
-  recoil:["jet","Jump back and strike ahead"],pool:["vortex","Place a field for 2.1s"]
-};
-const effects={blast:"32 damage",slow:"17 damage and 1.15s slow",drain:"17 damage and heal 13 per hit",
-  push:"17 damage and knockback",pull:"17 damage and pull inward"};
 fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
-  const [icon,text]=stormSkills[form]||forms[form];
-  kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+(i*137)%647,
-    skills:[kits.wick.skills[0],[spell,stormSkills[form]?text:text+" · "+effects[effect]+".",stormSkills[form]?(form==="sonic"?16:0):effect==="blast"?32:17,0,cd,icon],kits.wick.skills[2]]};
+  const [icon,text]=stormSkills[form];
+  kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+((50+i)*137)%647,
+    skills:[kits.wick.skills[0],[spell,text,form==="sonic"?16:0,0,cd,icon],kits.wick.skills[2]]};
 });
 export const gates=[[1],[1],[1]],portGates=gates;
 export function upgrade(look,l){return upgrades[l]}

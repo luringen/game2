@@ -60,40 +60,10 @@ class Deathmatch(TestCase):
             self.assertEqual(v["hp"],heroes.cap(v)-16)
         self.assertGreater(self.rook["x"],1180)
 
-    def test_fleet(self):
-        self.assertEqual(len(set(v[:2] for v in heroes.FLEET.values())),50)
-        for key,(form,effect,cd) in heroes.FLEET.items():
-            with self.subTest(key=key):
-                p=self.wick
-                p.update(look=key,x=1100,y=1139,shield=0,root=0)
-                heroes.reset(p)
-                for level in range(1,16):
-                    for weapon in range(1,4):
-                        p.update(level=level,weapon=weapon)
-                        for slot in ("a","q","r"):
-                            self.assertEqual(heroes.spec(p,slot),heroes.spec(dict(p,look="rook"),slot))
-                self.sim.zones.clear()
-                self.sim.cast(p,"e",0,200)
-                count=len(self.sim.zones)
-                self.assertGreater(count,0)
-                self.sim.cast(p,"e",0,200)
-                self.assertEqual(len(self.sim.zones),count)
-                self.assertEqual(p["cd"]["e"],self.now+cd)
-                z=self.sim.zones[0]
-                v=self.rook
-                v.update(x=z["x"]+35,y=z["y"],hp=136,shield=0,brine=0,root=0)
-                self.sim.update_zone(z,.05)
-                self.assertEqual(v["hp"],136)
-                self.sim.now=z["next"]
-                p["hp"]=70
-                self.sim.update_zone(z,.05)
-                self.sim.update_zone(z,.05)
-                self.assertEqual(v["hp"],104 if effect=="blast" else 119)
-                if effect=="slow":self.assertGreater(v["brine"],self.sim.now)
-                if effect=="drain":self.assertGreater(p["hp"],70)
-                if effect=="push":self.assertGreater(v["x"],z["x"]+35)
-                if effect=="pull":self.assertLess(v["x"],z["x"]+35)
-                self.sim.now=self.now
+    def test_playable_roster(self):
+        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo"}
+        self.assertEqual(set(server.LOOKS),expected)
+        self.assertEqual(set(heroes.KITS),expected)
 
     def test_knife(self):
         self.sim.cast(self.wick,"q",0)

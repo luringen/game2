@@ -95,22 +95,9 @@ function unit(c,[id,kind,x,y,hp,max,a,wind],t,g){
   }
   c.restore();
 }
-function zone(c,[owner,slot,x,y,r,left,wind],me,t){
+function zone(c,[owner,slot,x,y,r,left],me,t){
   c.save();c.translate(x,y);
   const edge=owner===me?"#80ffdf":"#ff8b67",vortex=slot==="r";
-  if(crew[slot]?.fleet!=null){
-    const {body,effect}=crew[slot],armed=wind<=0;
-    oval(c,0,0,r,r,body+(armed?"47":"19"),edge);
-    c.strokeStyle=body;c.lineWidth=3;c.beginPath();
-    c.arc(0,0,r*(armed?.93:Math.max(.06,1-wind/.65)),0,tau);c.stroke();
-    c.rotate(t*.65);
-    for(let i=0;i<8;i++){
-      c.rotate(tau/8);
-      const dir=effect==="pull"?-1:1;
-      line(c,body,3,r-14,-6,r-14+dir*9,0,r-14,6);
-    }
-    c.restore();return;
-  }
   const tint=slot==="ice"?"#78eaff":slot==="slam"?"#ffa452":vortex?"#bf66ff":"#6cde9c";
   oval(c,0,0,r,r,tint+"21",edge);
   c.rotate(vortex?-t*2:t*.42);

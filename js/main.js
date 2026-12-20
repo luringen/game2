@@ -1,5 +1,5 @@
 import {kits} from "./heroes.js";
-import {atlas,front,fleetAtlas,stormAtlas} from "./crew.js";
+import {atlas,front,stormAtlas} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -368,7 +368,7 @@ function portrait(canvas, look, time) {
 
 function selectLook(look) {
   selected = look;
-  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key]||"Crew #"+(look.fleet+1)+" · "+look.effect.toUpperCase();
+  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key]||look.effect.toUpperCase();
   picker.style.setProperty("--shot",look.body);
   picker.querySelector("strong").textContent = look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
@@ -389,7 +389,7 @@ function selectLook(look) {
 }
 
 function buildRoster() {
-  for (const look of Object.keys(kits).map(key=>LOOKS[key]).sort((a,b)=>Number(b.fleet>=50)-Number(a.fleet>=50))) {
+  for (const look of Object.keys(kits).map(key=>LOOKS[key]).sort((a,b)=>Number(b.fleet!=null)-Number(a.fleet!=null))) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.dataset.look = look.key;
@@ -402,7 +402,7 @@ function buildRoster() {
     roster.append(tile);
   }
   selectLook(selected);
-  for(const image of [front.image,atlas,fleetAtlas,stormAtlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
+  for(const image of [front.image,atlas,stormAtlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
     for(const tile of roster.children) portrait(tile.firstChild,LOOKS[tile.dataset.look],0);
   },{once:true});
 }
