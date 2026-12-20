@@ -1636,7 +1636,7 @@ export function drawFloater(ctx, fl) {
   ctx.font = `700 ${fl.size || 16}px Fredoka, Trebuchet MS, sans-serif`;
   ctx.textAlign = "center";
   ctx.lineWidth = 3;
-  ctx.strokeStyle = "#fffaf0";
+  ctx.strokeStyle = fl.outline||"#fffaf0";
   ctx.strokeText(fl.text, fl.x, fl.y);
   ctx.fillStyle = fl.color;
   ctx.fillText(fl.text, fl.x, fl.y);
@@ -1844,9 +1844,14 @@ function heroGrip(c,f,look,t){
     glow(c,43,4,36,col+"88");
     cutlass(c,u,false);
     c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
-  }else if(f.spell==="r"&&age<.34){
+  }else if(f.spell==="r"&&t-f.voidAt<1.55){
     c.rotate(-kick*.022*dir);firearm(c,"sniper",kick,t,col);
     glow(c,54,6,19,col+"bb");c.fillStyle=col;c.fillRect(22,4,36,2);
+    const progress=(t-f.voidAt)/1.55;
+    drawSlash(c,32,1,progress);
+    c.fillStyle="#f2dfff";c.fillRect(32-10*Math.sin(Math.PI*progress),4,7,3);
+  }else if(f.hero.weapon===3){
+    firearm(c,"arc",kick,t,look.gunTrim);
   }else if(look.key==="pearl"){
     c.rotate(-.27+Math.sin(u*Math.PI)*1.3);
     c.fillStyle="#dfb865";c.fillRect(7,-4,5,21);
@@ -2485,18 +2490,17 @@ export function buildHubCanvas() {
   ctx.globalCompositeOperation="source-over";
   quarters(ctx);
   ctx.save();ctx.textAlign="center";ctx.font="bold 21px Georgia";
-  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,158,"THE PROVING GROUNDS"]]){
+  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,120,"THE PROVING GROUNDS"]]){
     glow(ctx,x,y,185,"#fdb44b44");ctx.fillStyle="#ffda91";ctx.fillText(title,x,y);
     for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
   }
   ctx.fillStyle="#b4fff3";ctx.font="bold 16px Georgia";
-  ctx.fillText("1–2   Weapons     •     Q   Knife / Saber     •     E   Class skill     •     R   Deadeye",3410,196);
+  ctx.fillText("1–3   Weapons     •     Q   Knife / Saber     •     E   Class skill     •     R   Void Sniper",3410,261);
   for(const cover of RANGE_COVER)drawTimber(ctx,cover);
-  for(const x of [2650,3990])for(const y of [166,905])mast(ctx,x,y);
+  for(const x of [2650,4190])for(const y of [142,905])mast(ctx,x,y);
   for(const y of [320,502,684])rose(ctx,3410,y,65);
   ctx.fillStyle="#ffe0a2";ctx.font="bold 17px Georgia";
-  ctx.fillText("+1 LEVEL",4160,181);
-  ctx.fillText("4s RESPAWN",4160,822);
+  ctx.fillText("Click to restart training",4120,365);
   ctx.restore();
   return canvas;
 }

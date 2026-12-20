@@ -1,6 +1,6 @@
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
-import {kits,controls,heroEvent,syncHero} from "./heroes.js";
+import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
 import {battleArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,settleTurn,lightDeck,floorFX,finishFrame} from "./lighting.js";
@@ -758,7 +758,7 @@ export class Game {
       }
       return;
     }
-    const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const speed = f.hero?PLAYER_SPEED*(f.hero.move??1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -878,7 +878,7 @@ export class Game {
     if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
-        f.dodgeCdMax = this.port?5:this.chase ? .78 : (f.level >= 5 ? 1.5 : DODGE_CD) * (f.surf > 0 ? .5 : 1)*(this.mode==="ctf" ? .9 : 1);
+        f.dodgeCdMax = this.chase ? .78 : (f.hero?.dashMax??DODGE_CD);
         f.dodgeCd = f.dodgeCdMax;
       }
     }
@@ -2935,15 +2935,16 @@ export class Game {
   }
 
   fireGrapple(f) {
-    const hit = this.rayBlock(f.x, f.y, f.angle, GRAPPLE_RANGE);
+    const range=f.hero?.hookRange??GRAPPLE_RANGE;
+    const hit = this.rayBlock(f.x, f.y, f.angle, range);
     sfx.hook();
     if (!hit) {
       f.grappleCd = 0;
       this.hooks.push({
         x: f.x,
         y: f.y,
-        tx: f.x + Math.cos(f.angle) * GRAPPLE_RANGE,
-        ty: f.y + Math.sin(f.angle) * GRAPPLE_RANGE,
+        tx: f.x + Math.cos(f.angle) * range,
+        ty: f.y + Math.sin(f.angle) * range,
         life: 0.18,
       });
       return;
@@ -2952,7 +2953,7 @@ export class Game {
       this.net.send({t:"cast",slot:"hook",a:f.angle});
       this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
     }
-    f.grappleCd = this.place === "hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.level >= 13 ? 5 : GRAPPLE_CD)*(this.mode==="hill" ? .72 : this.mode==="ctf" ? .84 : 1);
+    f.grappleCd = this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
     this.net?.send({t:"cast",slot:"hook",a:f.angle});
     f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
@@ -3025,8 +3026,7 @@ export class Game {
   levelUp(level) {
     const f = this.player;
     if (!f || level<2 || !rewards[level]) return;
-    if(level<15)sfx.cue([null,14,13,12,9,8,14,13,12,14,16,14,14,13,12][level]);
-    if (level === 10) sfx.chime([523,659,784,1047,1319]);
+    powerSound(level);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
     this.callout = "LV " + level + "  " + rewards[level].toUpperCase();
     this.calloutT = 1.25;
@@ -3603,7 +3603,7 @@ export class Game {
         frags: f.frags,
         deaths: f.deaths,
         bounties: f.bounties,
-        powerups: f.powerups,
+        powerups: f.powerups,level:f.level,xp:f.hero?.xp??0,
         bounty: f.bounty,
         isPlayer: f.isPlayer,
         color: f.look.body,

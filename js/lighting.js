@@ -23,7 +23,7 @@ function combatLight(c,g,t,q,visible){
     if(f.wall||f.dodgeT||f.active||f.grapple)pool(c,x,y,104,f.gold?fire:ice,.28);
     if(f.hitFlash)pool(c,x,y,95,blood,.35);
     if(f.recoil>0){
-      const a=f.angle,kind=f.slots?.[f.slot]?.kind;
+      const a=f.angle,kind=f.spell==="r"?"sniper":f.hero?.weapon===3?"arc":f.slots?.[f.slot]?.kind;
       pool(c,x+Math.cos(a)*53,y+Math.sin(a)*53,kind==="sniper"?165:102,tone[kind]||fire,g.calm?.1:f.recoil*.09);
     }
   }

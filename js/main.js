@@ -121,6 +121,11 @@ window.addEventListener("pointerdown", (event) => {
   }
   if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
     const pos=game.screenToWorld(event.clientX,event.clientY);
+    const reset=game.battle?.reset;
+    if(reset&&Math.abs(pos.x-reset[0])<=91&&Math.abs(pos.y-reset[1])<=26&&
+       Math.hypot(game.player.x-reset[0],game.player.y-reset[1])<245){
+      game.net.send({t:"cast",slot:"reset"});return;
+    }
     const pad=nearbyMap(game.player);
     if(pad && pos.x>=pad.x && pos.x<=pad.x+pad.w && pos.y>=pad.y && pos.y<=pad.y+pad.h){
       game.chooseMode(pad.id);

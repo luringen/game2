@@ -39,7 +39,7 @@ class Deathmatch(TestCase):
         self.assertEqual(self.wick["cd"]["q"],self.now+1.5)
 
     def test_saber(self):
-        heroes.award(self.room,self.wick,400)
+        heroes.award(self.room,self.wick,heroes.XP[5])
         for p,a in zip((self.rook,self.hex,self.pearl),(-.24,0,.24)):
             p.update(x=1100+230*heroes.cos(a),y=1139+230*heroes.sin(a))
         self.sim.cast(self.wick,"q",0)
@@ -55,7 +55,7 @@ class Deathmatch(TestCase):
         self.assertFalse(self.sim.shots)
 
     def test_saber_matches_knife_reach(self):
-        heroes.award(self.room,self.wick,400)
+        heroes.award(self.room,self.wick,heroes.XP[5])
         self.hex.update(x=self.wick["x"]+105)
         self.sim.cast(self.wick,"q",0)
         self.assertFalse(self.rook["alive"])
@@ -76,8 +76,8 @@ class Deathmatch(TestCase):
         self.now+=4
         sim.tick(.05,self.now)
         self.assertEqual(sim.snapshot()["orbs"],heroes.TRAINING_ORBS)
-        self.assertEqual(p["level"],6)
-        for level in (5,4,3,2,1,1):
+        self.assertEqual(p["level"],15)
+        for level in [*range(14,0,-1),1]:
             p.update(x=heroes.TRAP[0],y=heroes.TRAP[1])
             self.now+=.4
             sim.tick(.05,self.now)
@@ -105,10 +105,10 @@ class Deathmatch(TestCase):
         self.assertFalse(p["hook_until"])
 
     def test_protection(self):
-        heroes.award(self.room,self.hex,400)
+        heroes.award(self.room,self.hex,heroes.XP[5])
         for _ in range(10):heroes.lose(self.hex)
         self.assertEqual(self.hex["level"],5)
-        self.assertEqual(self.hex["weapon"],2)
+        self.assertEqual(self.hex["weapon"],3)
 
     def test_clone(self):
         self.sim.cast(self.pearl,"e",0)
@@ -125,11 +125,11 @@ class Deathmatch(TestCase):
         self.rook.update(x=1220,y=1139)
         self.advance()
         self.assertGreater(self.rook["xp"],0)
-        self.assertEqual(self.sim.coins[0]["at"],self.now+15)
+        self.assertEqual(self.sim.coins[0]["at"],self.now+7)
 
     def test_shotgun(self):
         for level in (3,4,5):
-            self.wick.update(level=level,weapon=heroes.best({"level":level}),cd={})
+            self.wick.update(level=level,weapon=2,cd={})
             self.sim.shots=[]
             self.sim.cast(self.wick,"a",0)
             self.sim.cast(self.wick,"a",0)
@@ -177,8 +177,10 @@ class Deathmatch(TestCase):
         self.rook.update(x=1170,y=990,shield=25)
         self.assertFalse(server.clear_shot(self.room,heroes.pos(self.wick),heroes.pos(self.rook)))
         self.sim.cast(self.wick,"r",0)
-        self.assertEqual(self.wick["cd"]["r"],self.now+4)
-        self.assertFalse(self.rook["alive"])
+        self.assertEqual(self.wick["cd"]["r"],self.now+1.55)
+        self.assertTrue(self.rook["alive"])
+        self.advance(5)
+        self.assertEqual(self.rook["hp"],11)
         self.assertFalse(self.sim.shots)
 
     def test_hook_and_stun(self):
@@ -191,6 +193,7 @@ class Deathmatch(TestCase):
         self.assertGreater(self.rook["stun_end"],self.now+.7)
 
     def test_crate_break(self):
+        self.sim.coins=[]
         self.wick.update(x=855,y=530)
         with patch.object(server.random,"random",return_value=.1):
             for hp in (60,30,0):
@@ -231,6 +234,71 @@ class Deathmatch(TestCase):
         self.advance(3)
         self.assertGreater(self.rook["hp"],60)
 
+    def test_progression_and_passives(self):
+        p=self.wick
+        for level,threshold in enumerate(heroes.XP,1):
+            heroes.award(self.room,p,threshold-p["xp"])
+            self.assertEqual(p["level"],level)
+            self.assertEqual(p["weapon"],3 if level>=4 else 2 if level==3 else 1)
+            h=heroes.public(p,self.now)
+            self.assertAlmostEqual(h["move"],1.2 if level>=15 else 1.14 if level>=11 else 1.08 if level>=7 else 1)
+            self.assertEqual(h["hookMax"],5 if level>=13 else 7.5)
+            self.assertEqual(h["hookRange"],920 if level>=10 else 780)
+            self.assertEqual(h["dashMax"],1.25 if level>=12 else 1.5 if level>=5 else 2)
+            self.assertEqual(heroes.spec(p,"r"),(150,1.55,1275))
+            self.assertEqual(heroes.spec(p,"q")[1],1.5)
+            if level>=3:
+                self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(15,.09 if level>=14 else .11))
+                self.assertEqual(heroes.spec(dict(p,weapon=2),"a")[:2],(16,.49 if level>=8 else .7))
+        self.sim.cast(p,"q",0)
+        self.assertEqual(p["shield"],8)
+        self.sim.cast(p,"dash",0)
+        self.assertAlmostEqual(p["dashes"][0]-self.now,1.25)
+
+    def test_arc_chain(self):
+        p=self.wick
+        p.update(level=4,weapon=3)
+        self.sim.cast(p,"a",0)
+        self.assertEqual(p["cd"]["a"],self.now+.59)
+        shot=self.sim.shots[0]
+        self.assertEqual(shot["speed"],690)
+        self.assertGreater(shot["left"],690*1.32)
+        self.advance(3)
+        self.assertEqual(self.rook["hp"],136-58)
+        self.assertEqual(self.hex["hp"],110-26)
+        self.assertEqual(self.pearl["hp"],122)
+
+    def test_drop_expires_or_awards_xp(self):
+        self.sim.coins=[]
+        self.rook.update(level=3,xp=120)
+        self.sim.cast(self.wick,"q",0)
+        self.assertEqual(len(self.sim.coins),1)
+        item=self.sim.coins[0]
+        self.assertEqual(item["expires"],self.now+8)
+        self.hex.update(x=item["x"],y=item["y"])
+        self.advance(2)
+        self.assertFalse(self.sim.coins)
+        self.assertGreaterEqual(self.hex["xp"],25)
+        self.assertLess(self.hex["xp"],55)
+        self.sim.coins=[dict(item,expires=self.now+.04)]
+        self.advance()
+        self.assertFalse(self.sim.coins)
+
+    def test_reset_and_partial_training_xp(self):
+        p=self.wick
+        sim=heroes.Arena(server,self.room,True)
+        p.update(xp=49,x=2780,y=202)
+        sim.tick(.05,self.now)
+        self.assertEqual((p["level"],p["xp"]),(2,55))
+        sim.cast(p,"reset",0)
+        self.assertEqual(p["level"],2)
+        p.update(level=9,x=4120,y=315)
+        sim.hit(p,dict(npc="dummy",hp=1,x=3950,y=315),15,"a",0)
+        self.assertEqual(p["shield"],8)
+        sim.cast(p,"reset",0)
+        self.assertEqual(p["shield"],0)
+        self.assertEqual((p["level"],p["peak"],p["xp"],p["weapon"]),(1,1,0,1))
+
     def test_vortex(self):
         self.sim.cast(self.hex,"e",0,0)
         self.advance(4)
@@ -251,10 +319,10 @@ class Deathmatch(TestCase):
     def test_weapon_selection(self):
         self.sim.cast(self.wick,"3",0)
         self.assertEqual(self.wick["weapon"],1)
-        heroes.award(self.room,self.wick,400)
+        heroes.award(self.room,self.wick,heroes.XP[5])
         self.sim.cast(self.wick,"3",0)
-        self.assertEqual(self.wick["weapon"],2)
-        for group in (1,2):
+        self.assertEqual(self.wick["weapon"],3)
+        for group in (1,2,3):
             self.sim.cast(self.wick,str(group),0)
             self.assertEqual(self.wick["weapon"],group)
 

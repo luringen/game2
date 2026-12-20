@@ -43,8 +43,8 @@ class PortTest(unittest.TestCase):
             self.assertTrue(harbor.nav.route(harbor.CENTER,goal),goal)
         heroes.award(self.room,self.a,210)
         self.assertEqual(heroes.rank(self.a,"r"),1)
-        heroes.award(self.room,self.a,800)
-        self.assertEqual((self.a["level"],heroes.rank(self.a,"r")),(6,1))
+        heroes.award(self.room,self.a,heroes.XP[-1])
+        self.assertEqual((self.a["level"],heroes.rank(self.a,"r")),(15,1))
         self.assertEqual(self.a["wallet"],0)
 
     def test_curse_interrupted(self):

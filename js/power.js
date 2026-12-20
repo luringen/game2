@@ -58,7 +58,7 @@ export function drawCrystal(c,item,t,level) {
   c.lineWidth=4;
   c.strokeStyle=ink;
   c.fillStyle="#fffbe7";
-  const label = item.training?"+1 LV":item.xp?"+XP":level >= 15 ? "MAX" : drop ? "+1 LV · "+Math.ceil(item.expires)+" s" : rewards[level+1];
+  const label = item.training?"+1 LV":item.xp?(drop?"+XP · "+Math.ceil(item.expires)+" s":"+XP"):level >= 15 ? "MAX" : drop ? "+1 LV · "+Math.ceil(item.expires)+" s" : rewards[level+1];
   c.strokeText(label,0,-31);
   c.fillText(label,0,-31);
   c.restore();

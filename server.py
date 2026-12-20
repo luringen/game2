@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 10
+HERO_PROTOCOL = 11
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1191,7 +1191,7 @@ async def on_state(room, player, msg):
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
-        speed=340*(.63 if player.get("brine",0)>now else 1)
+        speed=340*(1+heroes.speed_bonus(player["level"]))*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=1140
         elif player.get("dash_end",0)>now:speed=990
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
@@ -1252,6 +1252,9 @@ def kill_player(room, victim, attacker):
         attacker["shield"] += bonus
         broadcast(room, {"t":"bounty", "id":attacker["id"], "bonus":bonus, "shield":attacker["shield"]})
     if room.get("portgame"):room["portgame"].death(victim,attacker,combat_time(room))
+    if room["mode"]=="dm" and room["phase"]=="play" and victim["level"]>=3 and room.get("battle"):
+        now=combat_time(room)
+        room["battle"].coins.append(dict(x=victim["x"],y=victim["y"],at=now,expires=now+8))
     if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     victim.update(brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
@@ -1407,8 +1410,8 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if room.get("portgame"):
         if room["portgame"].done:return
         victim.update(channel=None,interrupted=combat_time(room)+.15)
-        if attacker:amount=max(1,round(amount*.76))
-    if attacker and source in (attacker["look"]+"q",attacker["look"]+"r"):amount=heroes.cap(victim)+victim["shield"]
+        if attacker and source not in ("sniper","arc"):amount=max(1,round(amount*.76))
+    if attacker and source==attacker["look"]+"q":amount=heroes.cap(victim)+victim["shield"]
     before=victim["hp"]
     soaked = absorb(victim, amount)
     source=source or ("knife" if knife else "pistol")
@@ -1640,16 +1643,19 @@ async def on_hit(room, player, msg):
         arc_jump(room,player,target,now)
 
 
-def arc_jump(room,owner,hit,now):
-    nearby=[p for p in room["players"].values() if p is not owner and p is not hit
-            and p["alive"] and not p["dodge"] and now>=p["safe"]
-            and not (owner["team"] and p["team"]==owner["team"])
+def arc_jump(room,owner,hit,now,arena=None):
+    targets=arena.targets(owner) if arena else (p for p in room["players"].values()
+            if p is not owner and p["alive"] and not p["dodge"] and now>=p["safe"])
+    nearby=[p for p in targets if p is not hit
+            and not (owner.get("team") and p.get("team")==owner["team"])
             and math.dist(position(p),position(hit))<=205 and clear_shot(room,position(hit),position(p))]
     if nearby:
         q=min(nearby,key=lambda p:math.dist(position(p),position(hit)))
         x,y=position(hit)
         broadcast(room,dict(t="arc",x=x,y=y,tx=q["x"],ty=q["y"]))
-        if not blocks_shot(room,q,math.atan2(q["y"]-y,q["x"]-x),26,x,y):
+        if q.get("npc"):
+            arena.hit(owner,q,26,"arc",0)
+        elif not blocks_shot(room,q,math.atan2(q["y"]-y,q["x"]-x),26,x,y):
             hurt_player(room,q,owner,26,source="arc",origin=position(hit))
 
 
@@ -1854,8 +1860,8 @@ def tick_flags(room, now):
 BOT_WEAPONS = {
     "pistol": (830, 1.5, 5, GUN_DAMAGE, .42),
     "ak": (880, 1.2, 3.5, AK_DAMAGE, .14),
-    "arc": (690, 1.32, 8, 58, .59),
-    "sniper": (1500, .85, 3, VOID_DAMAGE, 1.55),
+    "arc": heroes.ARC,
+    "sniper": heroes.VOID,
     "starfish": (1000, .55, 5, 13, .13),
     "shell": (850, 1.0, 5, BEACH_GUNS["shell"][0], .7),
     "bubble": (480, 1.05, 17, 28, .39),
@@ -1948,12 +1954,12 @@ def plan_bot(room, bot, now):
     bot["armed"] = heroes.KITS[bot["look"]][1]
     if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
         bot["dodge_until"] = now+.17
-        bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(1.5/2 if bot["level"] >= 5 else 1)
+        bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(heroes.dash_cd(bot["level"])/2)
 
     supplies = []
     if room["mode"]=="dm":
         supplies=[position(item) for item in room["battle"].coins if now>=item["at"]
-                  and (bot["hp"]<=55 if item.get("heal") else distance>290 and bot["level"]<6)]
+                  and (bot["hp"]<=55 if item.get("heal") else distance>290 and bot["level"]<MAX_LEVEL)]
     elif bot["hp"] <= 55:
         supplies = [spot for spot, pack in zip(pack_spots(room), room["packs"]) if pack["ready"]]
     if not supplies and distance > 290 and bot["level"] < MAX_LEVEL:
@@ -2011,7 +2017,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265
+    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265*(1+heroes.speed_bonus(bot["level"]))
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
@@ -2173,7 +2179,7 @@ def tick_bots(room, dt, now):
             for slot in ("r","q","e","a"):
                 if slot=="q" and d>99:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if slot=="a":bot["weapon"]=heroes.best(bot) if d<850 else 1
+                if slot=="a":bot["weapon"]=min(2,heroes.best(bot)) if d<320 else heroes.best(bot)
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17

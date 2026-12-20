@@ -136,16 +136,13 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
     c.restore();return;
   }
   glow(c,0,0,Math.min(86,r*4),color+"76");
-  if(slot==="r"||key==="wick"){
-    const len=slot==="r"?155:62;
+  if(slot==="r"){
+    drawBullet(c,{x:0,y:0,vx:speed,vy:0,weapon:"sniper",color:crew[key]?.body||color,life:t,r});
+  }else if(slot==="arc"){
+    drawEnergy(c,{x:0,y:0,vx:speed,vy:0,weapon:"arc",life:t});
+  }else if(key==="wick"){
+    const len=62;
     line(c,color+"66",12,-len,0,8,0);line(c,color,6,-len*.7,0,9,0);line(c,"white",2,-len*.45,0,11,0);
-    if(slot==="r"){
-      const n={wick:1,hex:3,brine:6,pearl:2,rook:4,dredge:5}[key];
-      for(let j=0;j<n;j++){
-        const s=Math.sin(t*22+j*tau/n);
-        line(c,color,2,-80,s*13,-36,-s*10,8,0);
-      }
-    }
     if(slot==="e")line(c,color,4,-8,-14,10,0,-8,14);
   }else if(key==="brine"){
     c.rotate(t*6);for(let i=0;i<6;i++){c.rotate(tau/6);line(c,color,3,0,0,13,0,9,4)}
@@ -168,16 +165,11 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
 }
 function practiceDeck(c,b,t){
   c.save();c.textAlign="center";c.textBaseline="middle";
-  for(const [x,y] of b.orbs){
-    const phase=t+y*.003;
-    glow(c,x,y,69,"#24f1bf42");
-    drawCrystal(c,{x,y,training:true},phase,1);
-    for(let i=0;i<5;i++){
-      const angle=i*tau/5+phase*2;
-      const h=(phase*35+i*11)%55;
-      oval(c,x+Math.sin(angle)*24,y+12-h,1.4,2,"#ffe9a1");
-    }
-  }
+  for(const [x,y] of b.orbs)drawCrystal(c,{x,y,training:true},t,1);
+  const [rx,ry]=b.reset;
+  c.fillStyle="#321521";c.strokeStyle="#ffcc80";c.lineWidth=2;
+  c.beginPath();c.roundRect(rx-91,ry-26,182,52,10);c.fill();c.stroke();
+  c.font="bold 17px Georgia";c.fillStyle="#ffe0a2";c.fillText("RESET LEVEL",rx,ry);
   const [x,y]=b.trap;
   glow(c,x,y,70,"#ff352988");
   oval(c,x,y,43,43,"#360f16","#f5a444");
@@ -191,8 +183,8 @@ export function battleArt(c,g){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   if(b.orbs)practiceDeck(c,b,t);
-  for(const [x,y,heal] of b.coins){
-    if(!heal){drawCrystal(c,{x,y,xp:true},t,1);continue}
+  for(const [x,y,heal,expires] of b.coins){
+    if(!heal){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
     glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
     c.fillStyle="#125f4d";c.strokeStyle="#ffe5ae";c.lineWidth=2;
     c.beginPath();c.roundRect(-18,-14,36,28,6);c.fill();c.stroke();
@@ -223,7 +215,7 @@ export function battleArt(c,g){
     }
     const age=g.time-Math.max(f.ascend??-2,f.spawnAt??-2);
     if(age>=0&&age<1.6){
-      const max=f.level===(6);
+      const max=f.level===15;
       c.save();c.translate(f.x,f.y);c.globalAlpha=1-age/1.6;
       const col=max?"#ffdb68":"#70ffe6";
       for(let j=0;j<(max?18:9);j++){
@@ -242,7 +234,7 @@ export function battleArt(c,g){
         c.fillStyle=col;c.strokeStyle="#091828";c.lineWidth=4;
         c.strokeText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
         c.fillText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
-        if(f.isPlayer&&f.level!==4){
+        if(f.isPlayer){
           const label=upgrade(f.look,f.level,g.port);
           c.strokeText(label,0,-87);c.fillText(label,0,-87);
         }
@@ -254,21 +246,9 @@ export function battleArt(c,g){
     const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="coin"&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
+    if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
-    }else if(m.kind==="beam"){
-      c.rotate(m.a);c.lineCap="round";
-      const head=Math.min(43,m.length),fade=(1-u)**2;
-      for(const [color,width] of [[m.color+"48",46],["#a935ff88",27],["#c472ff",15],["#fffaff",7]]){
-        line(c,color,width*fade+.4,head,0,m.length,0);
-      }
-      glow(c,head,0,75*fade,"#fffaffdd");
-      glow(c,m.length,0,64*fade,"#da9cffdd");
-      for(let i=0;i<4;i++){
-        const x=42+i*65+u*125;
-        if(x<m.length)oval(c,x,0,4+u*6,10+u*28,"#0000",m.color);
-      }
     }else if(m.kind==="cast"){
       if(m.slot==="q"&&!m.saber){
         c.save();c.rotate(m.a);
