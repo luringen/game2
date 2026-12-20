@@ -185,17 +185,6 @@ export function animateCrew(f,dt){
     if(f.castAge>.38)f.castAge=null;
   }
 }
-// Secondary motion has its own time constant. Use the short arc across north
-// and suppress pose jitter between sparse mouse or network samples.
-export function settleTurn(f,dt){
-  const angle=f.visualAim??f.angle;
-  const delta=angle-(f.coatAngle??angle);
-  const gap=Math.atan2(Math.sin(delta),Math.cos(delta));
-  const reset=f.respawn>0||Math.hypot(f.x-f.frameX,f.y-f.frameY)>160;
-  f.coatAngle=reset?angle:angle-gap*Math.exp(-dt*13);
-
-}
-
 export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];

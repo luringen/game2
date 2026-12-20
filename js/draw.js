@@ -1,4 +1,4 @@
-import {oak,rose,bulwark,lantern,platform,mast,standard,tails} from "./shipyard.js";
+import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
@@ -1763,7 +1763,6 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.save();
   ctx.scale(1.27,1.27);
   const back=Math.max(0,Math.min(1,-yAim*2));
-  if(back<1)tails(ctx,f,look,angle,time);
   if(look.key!=="wick"){
     // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
@@ -1784,11 +1783,6 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       blob(ctx,toe,-1,1.5,1.5,0,"#ffcc65",.5);
       ctx.restore();
     }
-  }
-  if(back>0){
-    ctx.save();ctx.globalAlpha*=back;
-    tails(ctx,f,look,angle,time);
-    ctx.restore();
   }
   ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2-cast*2+brace*1.4);
   ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);

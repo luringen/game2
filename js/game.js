@@ -3,7 +3,7 @@ import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
 import {battleArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
-import {animateCrew,settleTurn,lightDeck,floorFX,finishFrame} from "./lighting.js";
+import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
@@ -565,7 +565,6 @@ export class Game {
       f.frameX=f.x;f.frameY=f.y;
       this.updateFighter(f, dt);
       animateCrew(f,dt);
-      settleTurn(f,dt);
     }
 
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
