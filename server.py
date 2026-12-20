@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 9
+HERO_PROTOCOL = 10
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -49,11 +49,11 @@ def vault_crossing(p,old,now):
 FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
-HUB_W, HUB_H = 3680, 1000
+HUB_W, HUB_H = 4320, 1000
 HUB_SPAWNS=tuple((x+1040,y) for x,y in HUB_SPAWNS)
 MAP_BUTTONS = {"riviera": (1820, 324)}
 COINS_ON = False
-RANGE_COVER=((2790,500,26,132),(3450,480,26,132))
+RANGE_COVER=((2840,434,26,132),(3930,434,26,132))
 GUN_DAMAGE = 34
 COMBO_TIME = 3
 HEAL = 40
@@ -2173,7 +2173,7 @@ def tick_bots(room, dt, now):
             for slot in ("r","q","e","a"):
                 if slot=="q" and d>99:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if slot=="a":bot["weapon"]=heroes.best(bot) if d<360 else 1
+                if slot=="a":bot["weapon"]=heroes.best(bot) if d<850 else 1
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17

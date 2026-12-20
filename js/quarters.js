@@ -65,13 +65,13 @@ function cargo(c,x,y,kind){
   c.restore();
 }
 
-// Painted once into the cached deck. The inner rail follows the collision steps.
+// The visible deck and its lights share the same curved bow.
+export function cabinOutline(c,width){
+  c.beginPath();c.moveTo(width,0);c.lineTo(976,0);c.quadraticCurveTo(488,0,0,350);
+  c.lineTo(0,650);c.quadraticCurveTo(488,1000,976,1000);c.lineTo(width,1000);c.closePath();
+}
 export function quarters(c){
-  c.save();c.translate(2704,0);c.lineCap="round";
-  c.globalCompositeOperation="destination-in";
-  c.beginPath();c.moveTo(-2704,0);c.lineTo(0,0);c.quadraticCurveTo(488,0,976,350);
-  c.lineTo(976,650);c.quadraticCurveTo(488,1000,0,1000);c.lineTo(-2704,1000);c.closePath();
-  c.fillStyle="white";c.fill();c.globalCompositeOperation="source-over";
+  c.save();c.translate(976,0);c.scale(-1,1);c.lineCap="round";
   c.fillStyle="#32162850";c.fillRect(0,38,927,924);
   c.beginPath();c.roundRect(75,409,707,182,76);
   c.fillStyle=wash(c,404,596,"#481528","#8e3140","#52172d");c.fill();

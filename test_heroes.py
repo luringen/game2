@@ -66,10 +66,17 @@ class Deathmatch(TestCase):
         p=self.wick
         self.assertEqual(p["level"],1)
         self.assertTrue(all(v["npc"] in heroes.KITS for v in sim.units))
-        for x,y,n in heroes.PADS:
+        for n,(x,y) in enumerate(heroes.TRAINING_ORBS,2):
             p.update(x=x,y=y)
             sim.tick(.05,self.now)
+            sim.tick(.05,self.now+.05)
             self.assertEqual(p["level"],n)
+            self.assertEqual(p["xp"],heroes.XP[n-1])
+        self.assertFalse(sim.snapshot()["orbs"])
+        self.now+=4
+        sim.tick(.05,self.now)
+        self.assertEqual(sim.snapshot()["orbs"],heroes.TRAINING_ORBS)
+        self.assertEqual(p["level"],6)
         for level in (5,4,3,2,1,1):
             p.update(x=heroes.TRAP[0],y=heroes.TRAP[1])
             self.now+=.4
@@ -121,11 +128,41 @@ class Deathmatch(TestCase):
         self.assertEqual(self.sim.coins[0]["at"],self.now+15)
 
     def test_shotgun(self):
-        for level,count in [(4,5),(5,6)]:
-            self.wick.update(level=level,weapon=2,cd={})
+        for level in (3,4,5):
+            self.wick.update(level=level,weapon=heroes.best({"level":level}),cd={})
             self.sim.shots=[]
             self.sim.cast(self.wick,"a",0)
-            self.assertEqual(len(self.sim.shots),count)
+            self.sim.cast(self.wick,"a",0)
+            self.assertEqual(self.wick["cd"]["a"],self.now+.7)
+            self.assertEqual([b["a"] for b in self.sim.shots],[-.17,-.085,0,.085,.17])
+            for b in self.sim.shots:
+                self.assertEqual((b["speed"],b["left"],b["damage"],b["r"]),(850,850,16,5))
+
+    def test_shell_distance(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(level=3,weapon=2,x=3000,y=320)
+        for distance,damage in [(70,80),(850,16),(930,0)]:
+            target=sim.units[0]
+            target.update(x=p["x"]+distance,y=p["y"],hp=100)
+            p["cd"].clear()
+            sim.shots.clear()
+            sim.cast(p,"a",0)
+            for b in sim.shots:self.assertFalse(sim.advance(b,1))
+            self.assertEqual(target["hp"],100-damage)
+
+    def test_training_patrol(self):
+        sim=heroes.Arena(server,self.room,True)
+        paths=[[] for v in sim.units]
+        for i in range(220):
+            sim.tick(.05,self.now+i*.05)
+            for path,v in zip(paths,sim.units):
+                if path:self.assertLessEqual(heroes.dist(path[-1],heroes.pos(v)),23.01)
+                path.append(heroes.pos(v))
+        for i,path in enumerate(paths):
+            x,y=zip(*path)
+            self.assertGreater(max(x)-min(x),350 if i==1 else 650)
+            self.assertGreater(max(y)-min(y),50)
 
     def test_new_classes(self):
         for key in ("brine","dredge"):

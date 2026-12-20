@@ -22,50 +22,108 @@ function disc(c,x,y,r,color) {
   c.fillStyle=color;
   c.fill();
 }
+// All upholstery, stitching and textile grain are baked once on the deck canvas.
+function diamond(c,x,y,w,h,fill,edge){
+  c.beginPath();c.moveTo(x,y-h);c.lineTo(x+w,y);c.lineTo(x,y+h);c.lineTo(x-w,y);c.closePath();
+  c.fillStyle=fill;c.fill();
+  if(edge){c.lineWidth=1;c.strokeStyle=edge;c.stroke()}
+}
+function grain(c,x,y,w,h,n){
+  let seed=127;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(let i=0;i<n;i++){
+    c.fillStyle=i%2?"#ffe09e1c":"#1008102b";
+    c.fillRect(x+rand()*w,y+rand()*h,1+2*rand(),.9);
+  }
+}
 function seat(c,{x,y,w,h,turn}) {
   c.save();
   c.translate(x+w/2,y+h/2);
-  box(c,-w/2+3,-h/2+11,w+6,h+5,23,"#230f3099",null);
-  if (turn) c.rotate(turn*Math.PI/2);
-  const a=w/2, count=turn?1:3;
-  const velvet=(top,bottom)=>wash(c,top,bottom,"#84ded1","#209a99","#106075","#123850");
-  box(c,-a,-47,w,97,19,brass(c,-47,97),ink,4);
-  box(c,4-a,-44,w-8,90,16,"#103749");
-  const span=(w-42)/count;
-  for(let i=0;i<count;i++) {
-    const left=21-a+i*span;
-    box(c,left,-40,span,63,10,velvet(-40,25),"#093346",2);
-    box(c,left+4,-36,span-8,55,8,"#ffffff04","#baffda68",1);
-    for(const k of [.29,.71]) {
-      const px=left+span*k;
-      disc(c,px,-12,4,"#15435b66");
-      disc(c,px,-11,2.1,"#122e45");
-      disc(c,px,-12,1.3,gold);
+  if(turn)c.rotate(turn*Math.PI/2);
+  const a=w/2,count=turn?1:3;
+  const wood=wash(c,-53,54,"#df9959","#63311f","#241012","#a55630","#421d14","#140c11");
+  const leather=(top,bottom)=>wash(c,top,bottom,"#668473","#246153","#134338","#092c29","#051515");
+  c.shadowBlur=22;c.shadowOffsetY=13;c.shadowColor="#04050cee";
+  box(c,-a,-47,w,101,21,wood,"#120e0f",4);
+  c.shadowColor="transparent";
+  box(c,-a+3,-49,w-6,97,18,wood,"#bb804c",2);
+  box(c,-a+9,-48,w-18,86,14,"#120f0e","#5b301f");
+  // Rounded leather back with recessed buttons and diamond quilting.
+  c.save();
+  box(c,11-a,-45,w-22,53,13,leather(-46,8),"#091818");
+  c.clip();
+  const pitch=(w-28)/(count*2);
+  for(let row=0;row<5;row++){
+    for(let i=-1;i<=count*2;i++){
+      const u=14-a+pitch*(i+row%2*.5),v=-45+13*row;
+      diamond(c,u,v,pitch*.5,13,"#03382b24","#00121190");
+      glow(c,u,v-4,10,"#b8e3ae3c");
+      if(row&&row<4){
+        glow(c,u,v+10,7,"#00120fed");
+        disc(c,u,v+12,2.4,"#051b1d");disc(c,u,v+12,1.3,"#d2a668");
+      }
     }
   }
-  for(const d of [-1,1]) {
-    const arm=d*(a-12);
-    box(c,arm-10,-47,20,85,10,velvet(-48,39),ink,2);
-    box(c,arm-8,-43,16,6,3,brass(c,-43,6),null);
-    if (!turn) {
-      c.save();
-      c.translate(d*(a-42),1);
-      c.rotate(d*.32);
-      box(c,-17,-14,36,35,7,"#11224085",null);
-      box(c,-18,-18,36,34,8,wash(c,-18,16,"#ffd398","#ee7765","#9c3658"),gold,2);
-      c.rotate(Math.PI/4);
-      box(c,-8,-8,16,16,2,"#b44652",gold,1.5);
-      disc(c,0,0,3,gold);
+  grain(c,-a,-44,w,52,850);
+  c.restore();
+  const span=(w-32)/count;
+  for(let i=0;i<count;i++){
+    const u=16-a+i*span;
+    box(c,u,3,span,38,8,leather(3,41),"#071411",2);
+    box(c,u+3,6,span-6,28,6,"#b9ecd009","#9fbf8761",1);
+    glow(c,u+span*.48,13,18,"#b5d7ab24");
+    grain(c,u+3,7,span-6,27,105);
+  }
+  for(const d of [-1,1]){
+    const u=d*(a-12);
+    box(c,u-11,-40,22,82,10,wood,"#22110f");
+    const roll=c.createLinearGradient(u-10,0,u+10,0);
+    ["#041815","#39695a","#184536","#081614"].forEach((col,i)=>roll.addColorStop(i/3,col));
+    box(c,u-10,-41,20,73,9,roll,"#0e201c");
+    for(const v of [-34,23])box(c,u-10,v,20,5,2,brass(c,v,5),"#63351a",1);
+    disc(c,u,34,8,"#3e2219");disc(c,u,33,6,brass(c,27,11));disc(c,u,33,3,"#613a1c");
+    if(!turn){
+      c.save();c.translate(d*(a-40),5);c.rotate(d*.36);
+      box(c,-17,-14,36,37,8,"#100e0a88",null);
+      box(c,-18,-19,36,36,7,wash(c,-20,17,"#bb6550","#742538","#380f21"),"#dfb470",1.5);
+      diamond(c,0,-1,14,14,"#531731","#d79350");diamond(c,0,-1,6,8,"#b98445",gold);
       c.restore();
     }
   }
-  box(c,-a+3,17,w-6,29,12,velvet(17,45),ink,3);
-  box(c,-a+8,20,w-16,22,10,"#ffffff08","#fbe3a6",1.3);
-  for(let i=0;i<count*3;i++) {
-    const px=(i+.5)*(w-22)/(count*3)-a+11;
-    disc(c,px,32,3,"#13394d");
-    disc(c,px,31,1.6,gold);
+  for(let i=19;i<w-14;i+=10)disc(c,i-a,45,1.5,"#f5c27b");
+  c.restore();
+}
+
+export function rug(c,x,y,w,h){
+  c.save();c.translate(x,y);
+  const a=w/2,b=h/2;
+  c.shadowColor="#09070ce6";c.shadowBlur=13;c.shadowOffsetY=6;
+  box(c,-a,-b,w,h,4,"#35121c","#1e1015");
+  c.shadowColor="transparent";
+  for(let i=2;i<w;i+=4){
+    c.fillStyle=i%3?"#c69c61":"#80562f";
+    for(const d of [-1,1])c.fillRect(i-a,d*b,2,d*(5+i%5));
   }
+  for(const [k,tone] of [[3,"#c39054"],[6,"#451725"],[10,"#c3955d"],[12,"#112c30"],[30,"#d4a36a"],[33,"#712439"],[39,"#ad7747"]]){
+    box(c,k-a,k-b,w-k*2,h-k*2,3,tone,null);
+  }
+  box(c,41-a,41-b,w-82,h-82,3,wash(c,-b,b,"#371521","#762036","#912e3a","#541724","#31101c"),null);
+  for(const d of [-1,1]){
+    for(let u=24-a;u<a-16;u+=20)diamond(c,u,d*(b-21),9,7,"#ac5b37","#ffcb7c");
+    for(let v=42-b;v<b-32;v+=20)diamond(c,d*(a-21),v,7,9,"#ae5732","#eebb77");
+  }
+  for(let j=0;j<h-94;j+=24)for(let i=0;i<w-96;i+=24){
+    const u=47-a+i+(j%48?12:0);
+    if(u<a-44)diamond(c,u,j+47-b,4,6,"#fecc852f");
+  }
+  for(const d of [-1,1])for(const k of [-1,1]){
+    c.save();c.scale(d,k);c.translate(41-a,41-b);
+    c.beginPath();c.moveTo(0,0);c.lineTo(53,0);c.lineTo(0,53);c.closePath();
+    c.fillStyle="#113b3a";c.fill();c.strokeStyle="#d0a05a";c.stroke();
+    diamond(c,14,14,9,9,"#9f5434",gold);c.restore();
+  }
+  for(let j=0;j<h;j+=3){c.fillStyle="#14081622";c.fillRect(-a,j-b,w,1)}
+  grain(c,-a,-b,w,h,Math.round(w*h/33));
   c.restore();
 }
 
@@ -178,7 +236,7 @@ export function furnishClub(c) {
   c.save();
   // Curved brass TV surround, walnut speaker grilles and a fluted console.
   c.translate(1040,0);
-  glow(c,780,180,360,"#59deff66");
+  glow(c,780,180,360,"#fdb65646");
   box(c,491,44,578,216,21,"#2b1539aa",null);
   box(c,500,40,560,178,15,brass(c,40,178),ink,4);
   box(c,506,46,548,166,11,"#2b2236");
@@ -190,7 +248,16 @@ export function furnishClub(c) {
   }
   box(c,577,204,406,38,8,"#271931","#d69d63",1);
 
-  for(const s of HUB_SEATS) seat(c,s);
+  for(const s of HUB_SEATS)seat(c,s);
+  // Raking light from the four brass lanterns on the carpet corners.
+  c.globalCompositeOperation="screen";
+  for(const x of [496,1064]){
+    for(const y of [411,881]){
+      c.save();c.translate(x,y);c.scale(1,.54);
+      glow(c,0,0,188,"#ffab492e");c.restore();
+    }
+  }
+  c.globalCompositeOperation="source-over";
   c.translate(-1040,0);
   for(const b of HUB_MAPS) mapPad(c,b);
   for(const b of HUB_ARCADES) cabinet(c,b);

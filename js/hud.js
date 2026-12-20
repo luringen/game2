@@ -182,7 +182,7 @@ function bar(c,h,w,height){
     }
   }
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
-  text(c,("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shotgun "+(level<4?"[4]":"")+"     Q  "+(level<6?"Knife":"Laser saber")+"     •     Equipped "+s.weapon),0,-118,14,mint);
+  text(c,("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shell Shotgun "+(level<3?"[3]":"")+"     Q  "+(level<6?"Knife":"Laser saber")+"     •     Equipped "+s.weapon),0,-118,14,mint);
   c.restore();
 }
 function header(c,h,w){

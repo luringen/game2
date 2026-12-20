@@ -92,7 +92,7 @@ export const DM_TIMBER=mirroredDeck([[316,653,36,128],[545,330,160,40],[1000,981
 export const CARGO=mirroredDeck([[960,500,58,58]])
   .map((b,cargo)=>({...b,cargo}));
 
-export const HUB_W = 3680;
+export const HUB_W = 4320;
 export const HUB_H = 1000;
 export const HUB_SPAWNS = [
   { x: 780, y: 640 },
@@ -111,8 +111,8 @@ export function nearbyMap(player) {
   return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
 }
 export const HUB_SEATS = [
-  { x:526, y:472, w:204, h:100 }, { x:830, y:472, w:204, h:100 },
-  { x:372, y:414, w:92, h:94, turn:1 }, { x:1096, y:414, w:92, h:94, turn:-1 },
+  { x:514, y:452, w:214, h:100 }, { x:832, y:452, w:214, h:100 },
+  { x:324, y:456, w:104, h:104, turn:1 }, { x:1132, y:456, w:104, h:104, turn:-1 },
 ];
 export const HUB_ARCADES = ["SURF","ORBIT","RUSH"].map((name,i)=>({
   name, x:2154+i*131, y:117, w:112, h:165, color:["#49ffde","#ff78be","#ffcd55"][i],
@@ -196,7 +196,7 @@ export function inPalm(x, y, r = 0) {
   return PALMS.some((palm) => Math.hypot(x - palm.x, y - palm.y) < palm.r + r);
 }
 
-export const RANGE_COVER=[{x:2790,y:500,w:26,h:132},{x:3450,y:480,w:26,h:132}];
+export const RANGE_COVER=[{x:2840,y:434,w:26,h:132},{x:3930,y:434,w:26,h:132}];
 export function hubBlocks() {
   const t = 36;
   return [
@@ -205,7 +205,7 @@ export function hubBlocks() {
     { x: 0, y: 0, w: t, h: HUB_H },
     { x: HUB_W - t, y: 0, w: t, h: HUB_H },
     { x: 1540, y: 36, w: 560, h: 215 },
-    { x: 1088, y: 180, w: 86, h: 150 },
+    { x: 1377, y: 110, w: 86, h: 150 },
     ...[0,1].flatMap(side=>[
       {x:976,y:side?626:36,w:54,h:338},
       ...Array.from({length:24},(_,i)=>{

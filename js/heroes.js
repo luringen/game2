@@ -14,7 +14,7 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   [e,desc,0,0,delay,art],
   ["Deadeye","Press R to fire instantly through walls.",100,0,4,"sniper"]]};
 export const gates=[[1],[1],[1]],portGates=gates;
-export function upgrade(look,l){return ["","Sidearm","Rapid fire","Machine gun","Shotgun","Long shotgun","Q • Laser saber"][l]}
+export function upgrade(look,l){return ["","Sidearm","Rapid fire","Shell Shotgun + Machine gun","Level 4","Faster dash","Q • Laser saber"][l]}
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
@@ -26,12 +26,13 @@ export function syncHero(g,f,p,phase){
     f.dodgeCd=p.hero.dash[0]||0;
     f.grappleCd=p.hero.hook;
   }
-  if(phase==="play"&&p.level>f.level){
+  if((phase==="play"||phase==="hub"&&prev)&&p.level>f.level){
     f.ascend=g.time;
     g.spark(f.x,f.y,kits[p.look].color,p.level===6?30:14);
     if(f.isPlayer)sfx.chime(p.level===6?[392,494,587,784,988,1175]:p.level===4?[440,660,880,1320]:[440,554,660]);
   }
   if(phase==="hub"&&f.isPlayer){
+    if(p.level<f.level)f.ascend=undefined;
     f.level=p.level;f.hp=p.hp;f.root=p.root;f.stun=p.stun;
     if(p.root){f.x=p.x;f.y=p.y;f.grapple=null;f.dodgeT=0}
   }
@@ -51,8 +52,12 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(slot==="e"&&interact){g.tryUse(f);continue}
     if(slot!=="r"||!h.cds[3])send(slot);
   }
-  if(firing&&!h.cds[0]&&!f.cooldown){
-    send("a");f.cooldown=.085;
+  // Don't wait an extra snapshot for the last fraction of a shell reload.
+  // The server still enforces the full interval, including rapid-fire buffs.
+  const shotgun=h.weapon===2;
+  const ready=shotgun?h.cds[0]<=Math.max(0,g.time-g.battleAt):!h.cds[0];
+  if(firing&&ready&&!f.cooldown){
+    send("a");f.cooldown=shotgun&&h.cds[0]?.018:.085;
   }
 }
 
@@ -63,11 +68,12 @@ export function heroEvent(g,m){
     if(m.slot!=="a"||!((f.saber&&g.time-f.swingAt<.56)||(f.spell==="r"&&g.time-f.swingAt<.28))){
       f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
     }
-    f.recoil=m.slot==="a"?4:6;
+    f.recoil=m.slot==="a"&&m.n!==2?4:6;
     if(f.isPlayer&&m.slot==="r"){g.shake=4;f.recoil=8;sfx.cue(26)}
     const hz={wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
     if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<900){
-      if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
+      if(m.slot==="a"&&m.n===2)sfx.shoot(f.isPlayer?.55:.18);
+      else if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }
   }else if(m.kind==="beam")g.spark(m.x+Math.cos(m.a)*m.length,m.y+Math.sin(m.a)*m.length,color,10);

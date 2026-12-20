@@ -11,11 +11,14 @@ KITS = {
     "dredge": (126,"grenade",8),
 }
 XP=(0,60,130,210,300,400)
-PADS=[(2840+i*112,272,i+1) for i in range(6)]
-TRAP=(3330,745)
+TRAINING_ORBS=[(4160,260+120*i) for i in range(5)]
+TRAP=(3850,812)
+SHELL_SPREAD=(-.17,-.085,0,.085,.17)
+SHELL_SPEED=850
+SHELL_LIFE=1.0
 
 def best(p):
-    return 2 if p["level"]>=4 else 1
+    return 2 if p["level"]>=3 else 1
 
 def pos(p):
     return p["x"],p["y"]
@@ -42,7 +45,7 @@ def spec(p,slot):
     if slot=="r":return 0,4,1500
     if slot=="e":return 0,KITS[p["look"]][2],650
     l=p["level"]
-    if p["weapon"]==2:return 12,.68,525 if l>=5 else 360
+    if p["weapon"]==2:return 16,.7,SHELL_SPEED*SHELL_LIFE
     return (13,.13,810) if l>=3 else (20,.23 if l==2 else .34,760)
 
 def in_vortex(p,now):
@@ -96,6 +99,7 @@ class Arena:
         self.zones=[]
         self.units=[]
         self.coins=[]
+        self.orbs=[0]*len(TRAINING_ORBS) if practice else []
         self.seq=0
         self.now=api.combat_time(room)
         for p in room["players"].values():reset(p,practice)
@@ -137,6 +141,7 @@ class Arena:
     def hit(self,p,v,damage,slot,a):
         now=self.now
         if v["hp"]<=0:return False
+        if slot=="shell":slot="a"
         if slot in ("q","r"):damage=v["cap"] if v.get("npc") else cap(v)
         if not v.get("npc") and self.api.blocks_shot(self.room,v,a,damage):return False
         hero=p.get("look")
@@ -244,9 +249,13 @@ class Arena:
                 self.advance(ray,1)
                 self.emit("beam",id=p["id"],look=key,x=origin[0],y=origin[1],a=a,length=dist(origin,pos(ray)))
                 continue
-            count=(6 if p["level"]>=5 else 5) if slot=="a" and p["weapon"]==2 else 1
-            for j in range(count):
-                self.projectile(p,a+(j-(count-1)/2)*.094,slot,damage,length,960,8)
+            if p["weapon"]==2:
+                # The original volley shared one muzzle, then spread over a one-second flight.
+                for offset in SHELL_SPREAD:
+                    self.projectile(p,a+offset,"shell",damage,length,SHELL_SPEED,5)
+                    self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=26)
+            else:
+                self.projectile(p,a,slot,damage,length,960,8)
                 self.shots[-1].update(x=origin[0],y=origin[1])
 
     def explode(self,b):
@@ -258,6 +267,10 @@ class Arena:
 
     def advance(self,b,dt):
         p,a=b["p"],b["a"]
+        if "muzzle" in b:
+            extra=b.pop("muzzle")
+            b["left"]+=extra
+            dt+=extra/b["speed"]
         travel=min(b["left"],b["speed"]*dt)
         count=max(1,ceil(travel/8))
         for _ in range(count):
@@ -356,9 +369,13 @@ class Arena:
                      dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
             self.emit("trap",id=p["id"],x=TRAP[0],y=TRAP[1])
         else:
-            level=next((i for x,y,i in PADS if dist(pos(p),(x,y))<34),None)
-            if not level or level==p["level"]:return
-            self.emit("coin",id=p["id"],x=p["x"],y=p["y"])
+            if p["level"]>=len(XP):return
+            for i,point in enumerate(TRAINING_ORBS):
+                if self.orbs[i]<=self.now and dist(pos(p),point)<37:
+                    self.orbs[i]=self.now+4
+                    level=p["level"]+1
+                    break
+            else:return
         p.update(level=level,peak=level,xp=XP[level-1])
         p["weapon"]=best(p)
 
@@ -369,11 +386,11 @@ class Arena:
                 self.units.append(dict(id="npc"+str(len(self.units)),npc=k,x=point[0],y=point[1],home=point,hp=hp,cap=hp,base=hp,next=0,a=0,brine=0))
             return
         if self.practice:
-            for i,(x,y) in enumerate([(2930,415),(3310,530),(3040,738)]):
+            for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684)]):
                 key=list(KITS)[i]
                 hp=KITS[key][0]
                 self.units.append(dict(npc=key,id=f"npc{i}",x=x,y=y,home=(x,y),
-                                       hp=hp,base=hp,cap=hp,next=0,a=pi,brine=0))
+                                       lane=i,hp=hp,base=hp,cap=hp,next=0,a=pi,brine=0))
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [(1220,1139),*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x in (154,2286) for y in (330,1139,1948))
@@ -393,8 +410,12 @@ class Arena:
                 if v.get("stun_end",0)>now or v.get("caught"):continue
                 # Walk back to the patrol after a pull rather than snapping home.
                 x,y=v["home"]
-                dx,dy=x+95*sin(now*1.3+y)-v["x"],y-v["y"]
-                step=min(1,dt*(90 if v["brine"]>now else 160)/max(.001,hypot(dx,dy)))
+                i=v["lane"]
+                clock=now-self.room["started"]
+                phase=clock*(.8+i*.2)+i*2
+                dx=x+(184 if i==1 else 340)*cos(phase)-v["x"]
+                dy=y+26*sin(clock*2+i)+15*sin(phase*3.1)-v["y"]
+                step=min(1,dt*(250 if v["brine"]>now else 460)/max(.001,hypot(dx,dy)))
                 v["x"]+=dx*step
                 v["y"]+=dy*step
                 continue
@@ -434,7 +455,7 @@ class Arena:
                         break
 
     def snapshot(self):
-        return dict(**(dict(pads=PADS,trap=TRAP) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
+        return dict(**(dict(orbs=[pt for pt,end in zip(TRAINING_ORBS,self.orbs) if end<=self.now],trap=TRAP) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind")))]
                            for v in self.units if v["hp"]],

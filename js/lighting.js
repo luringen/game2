@@ -67,6 +67,7 @@ export function lightDeck(c,g,left,top,w,h){
   if(phase)deckSky(c,g,left,top,w,h,pool);
   // Project down-sun silhouettes and contact shadows outside actual cover.
   for(const b of g.blocks){
+    if(hub&&b.x<1040)continue;
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
     const z=Math.min(28,Math.min(b.w,b.h)*.7);
     c.save();c.beginPath();c.rect(b.x-40,b.y-40,b.w+80,b.h+80);c.rect(b.x,b.y,b.w,b.h);c.clip("evenodd");
@@ -105,7 +106,7 @@ export function lightDeck(c,g,left,top,w,h){
   }
   if(!g.port)for(const y of [62,g.room.height-62]){
     for(let x=g.bank+128;x<g.room.width-g.bank-60;x+=394){
-      if(!visible(x,y,190))continue;
+      if((hub&&x<1040)||!visible(x,y,190))continue;
       pool(c,x,y,170,night?blood:fire,(1-strength)*(.38+.05*Math.sin(t*9+x)));
       if(phase){
         const flicker=strength*(.41+.09*Math.sin(t*9+x)+.06*Math.sin(t*17+x));

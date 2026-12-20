@@ -1,15 +1,15 @@
 import {oak,rose,bulwark,lantern,platform,mast,standard,tails} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
-import {quarters} from "./quarters.js";
+import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
-import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
+import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
@@ -2354,58 +2354,24 @@ export function drawHud(ctx, hud, cssW, cssH) {
   ctx.restore();
 }
 
-// Two woven lounge mats with sunset stripes and a fringe of tropical leaves.
+// Local coordinates are relative to the cabin bulkhead.
 function drawLounge(ctx) {
-  ctx.save();
-  for (const x of [345,1215]) {
-    ctx.save();
-    ctx.translate(x,520);
-    ctx.rotate(x<780 ? -.14 : .14);
-    glow(ctx,0,0,310,"#ffaf5455");
-    for (let i=0;i<42;i++) {
-      ctx.fillStyle = i%2 ? "#f6d5a5" : "#c49461";
-      ctx.fillRect(-123+6*i,-167,3,334);
-    }
-    ctx.fillStyle = wash(ctx,-155,155,"#091c28","#165053","#0b2132");
-    ctx.fillRect(-130,-155,260,310);
-    for (const side of [-1,1]) {
-      for (let i=0;i<4;i++) {
-        ctx.fillStyle = ["#fff1c1","#ef8364","#f6bb62","#fff1c1"][i];
-        ctx.fillRect(-130,side*(146-i*10)-2,260,i===1?8:3);
-      }
-    }
-    rose(ctx,0,0,94);
-    ctx.restore();
-    for (const y of (x<780 ? [265,780] : [780])) {
-      glow(ctx,x,y,125,"#ffb35777");
-      blob(ctx,x,y,38,34,0,"#ce704d",3);
-      blob(ctx,x,y,31,27,0,"#523747",2);
-      for (let j=0;j<11;j++) {
-        const a = j*2.4;
-        const dx = Math.cos(a), dy = Math.sin(a);
-        blob(ctx,x+dx*27,y+dy*27,28,10,a,["#1bb390","#64cf83","#267961"][j%3],1.6);
-      }
-      for (let j=0;j<5;j++) blob(ctx,x+Math.cos(j*1.257)*10,y+Math.sin(j*1.257)*10,10,7,j*1.257,"#ff6377",1);
-      blob(ctx,x,y,6,6,0,"#ffe885",1);
-    }
+  rug(ctx,780,646,602,464);
+  rose(ctx,780,717,108);
+  for(const x of [376,1184]){
+    rug(ctx,x,508,168,256);
+    for(const y of [416,600])glow(ctx,x,y,98,"#ffaf493d");
   }
-  for (const x of [540,1020]) {
-    ctx.beginPath();
-    ctx.moveTo(x,205);
-    ctx.quadraticCurveTo(x+(x<780?-90:90),465,x,724);
-    ctx.strokeStyle = "#44263d";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    for (let i=1;i<10;i++) {
-      const k=i/10, a=x+(x<780?-180:180)*k*(1-k), b=205+519*k;
-      const color = ["#ff907a","#ffda68","#7debd1"][i%3];
-      glow(ctx,a,b,59,color+"85");
-      blob(ctx,a,b,7,10,0,color,1.5);
-      ctx.fillStyle="#fff6c1";
-      ctx.fillRect(a-5,b-2,10,3);
-    }
+  for(const x of [226,1334]){
+    glow(ctx,x,503,242,"#ffc27550");
+    mast(ctx,x,580);
+    glow(ctx,x,478,127,"#ff972862");
+    lantern(ctx,x,474);
   }
-  ctx.restore();
+  for(const x of [496,1064])for(const y of [411,881]){
+    glow(ctx,x,y,148,"#ff92277a");
+    lantern(ctx,x,y);
+  }
 }
 
 // The rail sits on the existing 36px collision strip. Bake it once with the deck.
@@ -2470,8 +2436,8 @@ function drawPierRail(c,w=HUB_W,h=HUB_H) {
 
 function drawRecordCorner(c) {
   c.save();
-  c.translate(91,255);
-  glow(c,0,0,118,"#25fdea65");
+  c.translate(380,185);
+  glow(c,0,0,118,"#ffa72c6a");
   function panel(w,top,bottom,r,fill) {
     roundBox(c,-w/2,top,w,bottom-top,r);
     c.fillStyle=fill;
@@ -2482,8 +2448,8 @@ function drawRecordCorner(c) {
   }
   panel(90,-59,82,12,"#311b32aa");
   panel(88,49,74,7,"#803b38");
-  panel(84,-74,65,[42,42,8,8],wash(c,-74,65,"#ffce70","#d64c50","#672349"));
-  panel(74,-68,58,[37,37,5,5],"#62ffea");
+  panel(84,-74,65,[42,42,8,8],wash(c,-74,65,"#ffce70","#995130","#441e21"));
+  panel(74,-68,58,[37,37,5,5],"#ffbf57");
   panel(61,-61,56,[30,30,4,4],"#252248");
   for (const r of [25,21,17,13,9]) blob(c,0,-31,r,r,0,r===9?"#ff537c":"#34325c",1);
   blob(c,0,-31,3,3,0,"#ffeda1",0);
@@ -2499,34 +2465,6 @@ function drawRecordCorner(c) {
   }
   c.restore();
 
-  // Brass and enamel compass inlay, flush with the walkable boards.
-  c.save();
-  c.translate(121,512);
-  for (const [r,color] of [[65,"#603340"],[61,"#dea257"],[56,"#163d51"],[42,"#288481"]])
-    blob(c,0,0,r,r,0,color,1.5);
-  for (let i=0;i<32;i++) {
-    c.rotate(Math.PI/16);
-    c.fillStyle="#ffdb8d";
-    c.fillRect(-1,-53,2,i%4?5:10);
-  }
-  for (let i=0;i<8;i++) {
-    c.rotate(Math.PI/4);
-    for (const side of [-1,1]) {
-      c.beginPath();
-      c.moveTo(0,0);
-      c.lineTo(side*10,-10);
-      c.lineTo(0,i%2?48:31);
-      c.closePath();
-      c.fillStyle=side<0?"#ffe09c":i===3?"#ff5e58":"#b97040";
-      c.fill();
-      c.strokeStyle="#552e36";
-      c.lineWidth=1;
-      c.stroke();
-    }
-  }
-  blob(c,0,0,9,9,0,"#ffc056",2);
-  blob(c,0,0,5,5,0,"#32eada",1);
-  c.restore();
 }
 
 export function buildHubCanvas() {
@@ -2539,55 +2477,26 @@ export function buildHubCanvas() {
   oak(ctx,HUB_W,HUB_H);
   ctx.save();ctx.translate(1040,0);
   drawLounge(ctx);
-  ctx.fillStyle = wash(ctx,648,848,"#351927","#802f36","#341625");
-  ctx.fillRect(560, 648, 440, 200);
-  ctx.strokeStyle = "#e2b43a";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(572, 660, 416, 176);
-  ctx.strokeStyle = "#ffe298";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6,5]);
-  ctx.strokeRect(582,670,396,156);
-  ctx.setLineDash([]);
-  rose(ctx,780,748,76);
-  for (const y of [65,887]) {
-    ctx.beginPath();
-    ctx.moveTo(36,y);
-    ctx.quadraticCurveTo(780,y+90,1524,y);
-    ctx.strokeStyle = "#33253b";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    for (let i=0;i<=18;i++) {
-      if (y === 65 && i>=6 && i<=12) continue;
-      const k=i/18, x=36+k*1488, py=y+180*k*(1-k);
-      glow(ctx,x,py,104,"#ffab3899");
-      ctx.fillStyle="#fff6bb";
-      ctx.beginPath();
-      ctx.arc(x,py+5,6,0,Math.PI*2);
-      ctx.fill();
-    }
-  }
   drawRecordCorner(ctx);
-  for(const x of [269,1291])mast(ctx,x,608);
   ctx.restore();furnishClub(ctx);
   bulwark(ctx,HUB_W,HUB_H);
-  ctx.save();
-  ctx.globalCompositeOperation = "destination-in";
-  roundBox(ctx,0,0,HUB_W,HUB_H,17);
-  ctx.fillStyle = "#fff";
-  ctx.fill();
-  ctx.restore();
-  ctx.save();ctx.translate(HUB_W,0);ctx.scale(-1,1);quarters(ctx);ctx.restore();
+  ctx.globalCompositeOperation="destination-in";
+  cabinOutline(ctx,HUB_W);ctx.fillStyle="white";ctx.fill();
+  ctx.globalCompositeOperation="source-over";
+  quarters(ctx);
   ctx.save();ctx.textAlign="center";ctx.font="bold 21px Georgia";
-  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3120,164,"THE PROVING GROUNDS"]]){
+  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,158,"THE PROVING GROUNDS"]]){
     glow(ctx,x,y,185,"#fdb44b44");ctx.fillStyle="#ffda91";ctx.fillText(title,x,y);
     for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
   }
   ctx.fillStyle="#b4fff3";ctx.font="bold 16px Georgia";
-  ctx.fillText("1–2   Weapons     •     Q   Knife / Saber     •     E   Class skill     •     R   Deadeye",3120,203);
-  for(const x of [2790,3450])drawTimber(ctx,{x,y:x===2790?500:480,w:26,h:132});
-  for(const x of [2640,3540])for(const y of [145,873])mast(ctx,x,y);
-  for(const x of [2930,3310,3040])rose(ctx,x,x===2930?415:x===3310?530:738,71);
+  ctx.fillText("1–2   Weapons     •     Q   Knife / Saber     •     E   Class skill     •     R   Deadeye",3410,196);
+  for(const cover of RANGE_COVER)drawTimber(ctx,cover);
+  for(const x of [2650,3990])for(const y of [166,905])mast(ctx,x,y);
+  for(const y of [320,502,684])rose(ctx,3410,y,65);
+  ctx.fillStyle="#ffe0a2";ctx.font="bold 17px Georgia";
+  ctx.fillText("+1 LEVEL",4160,181);
+  ctx.fillText("4s RESPAWN",4160,822);
   ctx.restore();
   return canvas;
 }
@@ -2704,7 +2613,7 @@ function drawHubLife(ctx, scene) {
   const time = scene.time || 0;
   if (!scene.calm) {
     ctx.save();
-    ctx.translate(1131,224);
+    ctx.translate(1420,154);
     ctx.rotate(time*2.6);
     ctx.strokeStyle="#8ffbffab";
     ctx.lineWidth=3;
@@ -2715,7 +2624,15 @@ function drawHubLife(ctx, scene) {
     }
     ctx.restore();
   }
-  for(const x of [1309,2331])standard(ctx,x,608,scene.calm?0:time,skull);
+  for(const x of [1266,2374,1536,2104]){
+    const pillar=x===1266||x===2374;
+    const pulse=scene.calm?0:Math.sin(time*4+x)*9+Math.cos(time*7+x)*4;
+    for(const y of pillar?[474]:[411,881]){
+      glow(ctx,x,y,92+pulse,"#ffae382d");
+      ctx.save();ctx.translate(x,y+21);ctx.scale(.35,1);
+      glow(ctx,0,0,72+pulse,"#ffbf513a");ctx.restore();
+    }
+  }
   arcadeScreens(ctx,scene.calm ? 0 : time);
   const m=scene.cursor;
   const hover=m && HUB_MAPS.find(b=>m.x>=b.x && m.x<=b.x+b.w && m.y>=b.y && m.y<=b.y+b.h);

@@ -1,5 +1,5 @@
 import {drawEnergy} from "./energy.js";
-import {drawCharacter} from "./draw.js";
+import {drawCharacter,drawBullet} from "./draw.js";
 import {drawCrystal} from "./power.js";
 import {kraken,portUnit} from "./harbor.js";
 import {crew,pirateBody} from "./crew.js";
@@ -126,6 +126,10 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   const color=kits[key]?.color||"#ff6748";
   c.save();c.translate(x,y);c.rotate(a);
   c.translate(Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed,0);
+  if(slot==="shell"){
+    drawBullet(c,{x:0,y:0,vx:speed,vy:0,weapon:slot,r,color,life:t});
+    c.restore();return;
+  }
   if(slot==="blade"){
     c.scale(.55,.55);
     drawEnergy(c,{weapon:"blade",x:0,y:0,vx:1,vy:0,life:1});
@@ -162,17 +166,17 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }
   c.restore();
 }
-function practiceDeck(c,b,t,level){
+function practiceDeck(c,b,t){
   c.save();c.textAlign="center";c.textBaseline="middle";
-  for(const [x,y,n] of b.pads){
-    const color=level===n?"#75ffd6":n===6?"#cf9aff":"#ffcf73";
-    const v=y+3*Math.sin(t*3+n);
-    glow(c,x,v,53,color+"65");
-    oval(c,x,y+11,32,21,"#071522aa","#815428");
-    oval(c,x,v,29,29,"#362519",color);
-    oval(c,x,v,24,24,"#0a2630","#a17a45");
-    c.fillStyle=color;c.font="bold 11px Georgia";c.fillText("LV",x,v-10);
-    c.font="bold 24px Georgia";c.fillText(n,x,v+8);
+  for(const [x,y] of b.orbs){
+    const phase=t+y*.003;
+    glow(c,x,y,69,"#24f1bf42");
+    drawCrystal(c,{x,y,training:true},phase,1);
+    for(let i=0;i<5;i++){
+      const angle=i*tau/5+phase*2;
+      const h=(phase*35+i*11)%55;
+      oval(c,x+Math.sin(angle)*24,y+12-h,1.4,2,"#ffe9a1");
+    }
   }
   const [x,y]=b.trap;
   glow(c,x,y,70,"#ff352988");
@@ -186,7 +190,7 @@ function practiceDeck(c,b,t,level){
 export function battleArt(c,g){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
-  if(b.pads)practiceDeck(c,b,t,g.player?.level);
+  if(b.orbs)practiceDeck(c,b,t);
   for(const [x,y,heal] of b.coins){
     if(!heal){drawCrystal(c,{x,y,xp:true},t,1);continue}
     glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
@@ -229,8 +233,19 @@ export function battleArt(c,g){
       oval(c,0,10,28+age*64,13+age*31,"#0000",col);
       c.fillStyle=col;
       if(f.ascend>=g.time-1.6){
+        glow(c,0,-12,84*(1-age/1.6),col+"7a");
+        for(let i=0;i<8;i++){
+          const a=i*tau/8+age*1.6,r=23+age*40;
+          const x=r*Math.cos(a),y=r*.52*Math.sin(a)-age*45;
+          line(c,"#ffe4a0",2,x-4,y,x+4,y);line(c,"#fff5cd",2,x,y-6,x,y+6);
+        }
+        c.fillStyle=col;c.strokeStyle="#091828";c.lineWidth=4;
+        c.strokeText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
         c.fillText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
-        if(f.isPlayer)c.fillText(upgrade(f.look,f.level,g.port),0,-87);
+        if(f.isPlayer&&f.level!==4){
+          const label=upgrade(f.look,f.level,g.port);
+          c.strokeText(label,0,-87);c.fillText(label,0,-87);
+        }
       }
       c.restore();
     }

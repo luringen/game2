@@ -1,3 +1,4 @@
+import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleArt} from "./battle.js";
@@ -3416,16 +3417,8 @@ export class Game {
         hull(ctx,this.calm?0:this.time);
         ctx.restore();
       }
-      if (this.place === "hub" && left>=1040) {
-        ctx.lineJoin = "round";
-        for (const [size, color] of [[30,"#19889444"],[18,"#062b45aa"],[8,"#071d36aa"]]) {
-          ctx.lineWidth = size;
-          ctx.strokeStyle = color;
-          ctx.strokeRect(0,4,width,height);
-        }
-      }
-      ctx.beginPath();
-      ctx.rect(inset,0,width,height);
+      if(this.place==="hub")cabinOutline(ctx,width);
+      else{ctx.beginPath();ctx.rect(inset,0,width,height)}
       ctx.clip();
     }
     if(!this.port)ctx.drawImage(this.room, 0, 0);
