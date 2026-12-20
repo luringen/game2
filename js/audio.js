@@ -19,6 +19,7 @@ export class Sfx {
     this.master = null;
     this.noise = null;
     this.voices = {
+      saber: this.makeClip("sfx/lightsaber-clash-04.mp3"),
       equip: this.makeClip("sfx/equip.mp3"),
     };
     this.voicesReady = false;

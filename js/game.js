@@ -749,7 +749,14 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    if(f.root>0) return;
+    if(f.root>0){
+      if(f.hero?.vortex){
+        if(hook&&!f.hookLock&&!f.grappleCd&&!f.grapple)this.fireGrapple(f);
+        f.hookLock=!!hook;
+        if(f.grapple)this.pullGrapple(f,dt);
+      }
+      return;
+    }
     const speed = f.hero?PLAYER_SPEED*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
@@ -2084,7 +2091,7 @@ export class Game {
       f.brine=p.brine;f.stun=p.stun;
       if(f.stun)f.tow=null;
       if(transition||!p.hp||!f.root)f.tow=null;
-      if(f.root&&!f.tow){f.x=f.tx=p.x;f.y=f.ty=p.y;f.grapple=null;f.dodgeT=0}
+      if(f.root&&!f.tow&&!(p.hero?.vortex&&f.grapple)){f.x=f.tx=p.x;f.y=f.ty=p.y;f.grapple=null;f.dodgeT=0}
       if(transition || !p.hp)f.wallPending=null;
       if(f.wallPending==null){
         f.wall=p.wall||0;

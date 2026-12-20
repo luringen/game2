@@ -24,6 +24,17 @@ function coin(c,x,y,t){
 function unit(c,[id,kind,x,y,hp,max,a,wind],t){
   if(kind==="kraken")return kraken(c,x,y,t,hp/max);
   c.save();c.translate(x,y);
+  if(kits[kind]){
+    const look=crew[kind],color=kits[kind].color;
+    oval(c,2,14,24,10,"#03152199");
+    c.save();c.scale(1.65,1.65);
+    pirateBody(c,look,Math.sin(t*8),Math.sin(t*3),0,t,null,a+.34*Math.cos(t*1.3+y));c.restore();
+    c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
+    c.strokeText(look.name,0,-59);c.fillStyle=color;c.fillText(look.name,0,-59);
+    c.fillStyle="#091720";c.fillRect(-33,-54,66,8);
+    c.fillStyle=color;c.fillRect(-31,-52,62*hp/max,4);
+    c.restore();return;
+  }
   const elite=kind==="captain",gun=kind==="gunner",crab=kind==="crab";
   const color=wind?"#ff7245":elite?"#e2a5ff":gun?"#ffba61":"#58ead4";
   oval(c,3,10,20,9,"#040e1aad");
@@ -62,8 +73,8 @@ function unit(c,[id,kind,x,y,hp,max,a,wind],t){
   }
   c.fillStyle="#081323";c.fillRect(-21,-40,42,6);
   c.fillStyle=color;c.fillRect(-20,-39,40*hp/max,4);
-  if(elite||kind==="dummy"){
-    c.font="bold 11px sans-serif";c.textAlign="center";c.fillText(elite?"Undead Captain":"Training dummy",0,-44);
+  if(elite){
+    c.font="bold 11px sans-serif";c.textAlign="center";c.fillText("Undead Captain",0,-44);
   }
   c.restore();
 }
@@ -99,7 +110,11 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   c.save();c.translate(x,y);c.rotate(a);
   c.translate(Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed,0);
   glow(c,0,0,Math.min(86,r*4),color+"76");
-  if(slot==="r"||key==="wick"){
+  if(slot==="q"){
+    line(c,color+"80",7,-32,0,3,0);
+    line(c,color,6,-6,-10,5,0,-6,10);
+    line(c,"#fffaff",2,-6,-10,5,0,-6,10);
+  }else if(slot==="r"||key==="wick"){
     const len=slot==="r"?155:62;
     line(c,color+"66",12,-len,0,8,0);line(c,color,6,-len*.7,0,9,0);line(c,"white",2,-len*.45,0,11,0);
     if(slot==="r"){
@@ -129,9 +144,31 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }
   c.restore();
 }
+function practiceDeck(c,b,t,level){
+  c.save();c.textAlign="center";c.textBaseline="middle";
+  for(const [x,y,n] of b.pads){
+    const color=level===n?"#75ffd6":n===6?"#cf9aff":"#ffcf73";
+    const v=y+3*Math.sin(t*3+n);
+    glow(c,x,v,53,color+"65");
+    oval(c,x,y+11,32,21,"#071522aa","#815428");
+    oval(c,x,v,29,29,"#362519",color);
+    oval(c,x,v,24,24,"#0a2630","#a17a45");
+    c.fillStyle=color;c.font="bold 11px Georgia";c.fillText("LV",x,v-10);
+    c.font="bold 24px Georgia";c.fillText(n,x,v+8);
+  }
+  const [x,y]=b.trap;
+  glow(c,x,y,70,"#ff352988");
+  oval(c,x,y,43,43,"#360f16","#f5a444");
+  oval(c,x,y,35,35,"#190e19","#ff5949");
+  skull(c,x,y,1.35);
+  c.font="bold 15px Georgia";c.strokeStyle="#160a12";c.lineWidth=5;c.fillStyle="#ffae83";
+  c.strokeText("DEATH TRAP   −1 LV",x,y+61);c.fillText("DEATH TRAP   −1 LV",x,y+61);
+  c.restore();
+}
 export function battleArt(c,g){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
+  if(b.pads)practiceDeck(c,b,t,g.player?.level);
   for(const [x,y,heal] of b.coins){
     if(!heal){drawCrystal(c,{x,y,xp:true},t,1);continue}
     glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
@@ -188,11 +225,11 @@ export function battleArt(c,g){
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){
-      if(m.slot==="q"||m.slot==="a"&&m.n===3){
+      if(m.slot==="q"){
         c.save();c.rotate(m.a);
         const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
         c.scale(1,dir);
-        const r=m.slot==="q"?96:148;
+        const r=m.saber?148:96;
         c.strokeStyle=m.color;c.lineWidth=7*(1-u)+1;
         c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
         c.restore();

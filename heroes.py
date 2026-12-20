@@ -11,9 +11,11 @@ KITS = {
     "dredge": (126,"grenade",8),
 }
 XP=(0,60,130,210,300,400)
+PADS=[(2840+i*112,272,i+1) for i in range(6)]
+TRAP=(3330,745)
 
 def best(p):
-    return 3 if p["level"]>=6 else 2 if p["level"]>=4 else 1
+    return 2 if p["level"]>=4 else 1
 
 def pos(p):
     return p["x"],p["y"]
@@ -21,7 +23,7 @@ def pos(p):
 
 def reset(p, practice=False):
     key=p["look"]
-    p.update(xp=XP[-1] if practice else 0,level=6 if practice else 1,peak=6 if practice else 1,weapon=1,hidden=0,rapid=0,caught=None,
+    p.update(xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -36,13 +38,15 @@ def rank(p,slot):
     return int(slot!="r" or p["level"]>=4)
 
 def spec(p,slot):
-    if slot=="q":return 0,2,104
+    if slot=="q":return 0,1.5,157 if p["level"]>=6 else 104
     if slot=="r":return 0,4,1500
     if slot=="e":return 0,KITS[p["look"]][2],650
     l=p["level"]
-    if p["weapon"]==3:return 38,.42,157
     if p["weapon"]==2:return 9,.68,525 if l>=5 else 360
     return (9,.13,810) if l>=3 else (14,.23 if l==2 else .34,760)
+
+def in_vortex(p,now):
+    return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
 
 def public(p,now):
     if p.get("hero_key")!=p["look"]:return {}
@@ -52,7 +56,7 @@ def public(p,now):
     if now<p["shadow"]:cds[2]=0
     if steps:cds[3]=0
     return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
-                cds=cds,
+                cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -161,8 +165,9 @@ class Arena:
 
     def cast(self,p,slot,a,d=300):
         now=self.now
-        if not p["alive"] or p.get("root",0)>now or p["wall_end"]>now:return
-        if slot in ("1","2","3"):
+        if not p["alive"] or p["wall_end"]>now:return
+        if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
+        if slot in ("1","2"):
             if int(slot)<=best(p):p["weapon"]=int(slot)
             return
         if slot not in ("a","q","e","r","dash","hook"):return
@@ -179,6 +184,7 @@ class Arena:
             return
         if now<p["cd"].get(slot,0):return
         if slot=="hook":
+            escaping=in_vortex(p,now)
             water=False
             for length in range(8,809,8):
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
@@ -192,13 +198,18 @@ class Arena:
                         p.update(x=x,y=y,root=now+.2)
                         break
             else:return
+            if escaping:
+                if in_vortex(p,now):p["root"]=0
+                if p.get("stun_end")==p["vortex_end"]:p["stun_end"]=0
+                p["vortex_end"]=0
             p["cd"]["hook"]=now+(0 if self.practice else 7 if self.port else 7.5)
             return
         if not rank(p,slot):return
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd*(.55 if slot=="a" and p["rapid"]>now else 1)
         if slot!="e":p["hidden"]=0
-        self.emit("cast",id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
+        saber=slot=="q" and p["level"]>=6
+        self.emit("cast",saber=saber,id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
         if slot=="e":
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
@@ -216,7 +227,9 @@ class Arena:
         origins=[pos(p)]
         if p["shadow"]>now and slot in ("a","r"):origins.append(p["origin"])
         for origin in origins:
-            if slot=="q" or (slot=="a" and p["weapon"]==3):
+            if slot=="q":
+                if saber:
+                    for spread in (-.24,0,.24):self.projectile(p,a+spread,"q",0,300,920,6)
                 for v in list(self.targets(p)):
                     dx,dy=v["x"]-origin[0],v["y"]-origin[1]
                     if hypot(dx,dy)<=length and dx*cos(a)+dy*sin(a)>=hypot(dx,dy)*.26 and self.api.clear_shot(self.room,origin,pos(v)):
@@ -275,7 +288,9 @@ class Arena:
             if d>z["r"]:continue
             a=atan2(z["y"]-v["y"],z["x"]-v["x"])
             if z["slot"]=="ice":v["brine"]=self.now+.45
-            elif d>8:self.push(v,a,min(d,dt*205))
+            elif d>8 and v.get("hook_until",0)<=self.now and (v.get("root",0)<=self.now or in_vortex(v,self.now)):
+                self.push(v,a,min(d,dt*205))
+                if not v.get("npc"):v["vortex_end"]=v["root"]
             if pulse:self.hit(z["p"],v,6,"e",a)
         return True
 
@@ -283,6 +298,7 @@ class Arena:
         self.now=now
         for p in self.room["players"].values():
             if p.get("hero_key")!=p["look"] or p.get("practice")!=self.practice:reset(p,self.practice)
+            if self.practice:self.train(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
         for v in [*self.room["players"].values(),*self.units]:
             if not v.get("caught"):continue
@@ -316,6 +332,21 @@ class Arena:
                     coin["at"]=now+15
                     break
 
+    def train(self,p):
+        if not p["alive"] or p.get("root",0)>self.now:return
+        trap=dist(pos(p),TRAP)<43
+        if trap:
+            level=max(1,p["level"]-1)
+            p.update(x=TRAP[0]-105,y=TRAP[1],root=self.now+.22,hp=cap(p),rope=None,
+                     dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
+            self.emit("trap",id=p["id"],x=TRAP[0],y=TRAP[1])
+        else:
+            level=next((i for x,y,i in PADS if dist(pos(p),(x,y))<34),None)
+            if not level or level==p["level"]:return
+            self.emit("coin",id=p["id"],x=p["x"],y=p["y"])
+        p.update(level=level,peak=level,xp=XP[level-1])
+        p["weapon"]=best(p)
+
     def populate(self):
         if self.port:
             for point,k in self.api.harbor.CAMPS:
@@ -323,9 +354,11 @@ class Arena:
                 self.units.append(dict(id="npc"+str(len(self.units)),npc=k,x=point[0],y=point[1],home=point,hp=hp,cap=hp,base=hp,next=0,a=0,brine=0))
             return
         if self.practice:
-            for i,(x,y) in enumerate([(2930,345),(3310,530),(3040,738)]):
-                self.units.append(dict(npc="dummy",id=f"npc{i}",x=x,y=y,home=(x,y),
-                                       hp=120,base=120,cap=120,next=0,a=0,brine=0))
+            for i,(x,y) in enumerate([(2930,415),(3310,530),(3040,738)]):
+                key=list(KITS)[i]
+                hp=KITS[key][0]
+                self.units.append(dict(npc=key,id=f"npc{i}",x=x,y=y,home=(x,y),
+                                       hp=hp,base=hp,cap=hp,next=0,a=pi,brine=0))
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [(1220,1139),*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x in (154,2286) for y in (330,1139,1948))
@@ -336,6 +369,9 @@ class Arena:
         for v in self.units:
             if not v["hp"]:
                 if now<v["return_at"]:continue
+                if self.practice:
+                    v["npc"]=list(KITS)[(list(KITS).index(v["npc"])+3)%len(KITS)]
+                    v["base"]=KITS[v["npc"]][0]
                 hp=v["base"]+stage*5
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
             if self.practice:
@@ -378,7 +414,7 @@ class Arena:
                         break
 
     def snapshot(self):
-        return dict(barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
+        return dict(**(dict(pads=PADS,trap=TRAP) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind")))]
                            for v in self.units if v["hp"]],

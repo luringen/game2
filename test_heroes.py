@@ -36,7 +36,55 @@ class Deathmatch(TestCase):
     def test_knife(self):
         self.sim.cast(self.wick,"q",0)
         self.assertEqual(self.rook["hp"],0)
-        self.assertEqual(self.wick["cd"]["q"],self.now+2)
+        self.assertEqual(self.wick["cd"]["q"],self.now+1.5)
+
+    def test_saber(self):
+        heroes.award(self.room,self.wick,400)
+        for p,a in zip((self.rook,self.hex,self.pearl),(-.24,0,.24)):
+            p.update(x=1100+230*heroes.cos(a),y=1139+230*heroes.sin(a))
+        self.sim.cast(self.wick,"q",0)
+        self.assertEqual(len(self.sim.shots),3)
+        self.assertEqual(self.wick["cd"]["q"],self.now+1.5)
+        self.advance(7)
+        self.assertTrue(all(not p["hp"] for p in (self.rook,self.hex,self.pearl)))
+        self.sim.cast(self.wick,"q",0)
+        self.assertFalse(self.sim.shots)
+
+    def test_training(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        self.assertEqual(p["level"],1)
+        self.assertTrue(all(v["npc"] in heroes.KITS for v in sim.units))
+        for x,y,n in heroes.PADS:
+            p.update(x=x,y=y)
+            sim.tick(.05,self.now)
+            self.assertEqual(p["level"],n)
+        for level in (5,4,3,2,1,1):
+            p.update(x=heroes.TRAP[0],y=heroes.TRAP[1])
+            self.now+=.4
+            sim.tick(.05,self.now)
+            self.assertEqual(p["level"],level)
+            self.assertGreater(heroes.dist(heroes.pos(p),heroes.TRAP),43)
+            self.assertEqual(p["weapon"],heroes.best(p))
+
+    def test_hook_escape(self):
+        self.sim.cast(self.hex,"e",0,0)
+        self.advance()
+        p=self.rook
+        self.assertTrue(heroes.in_vortex(p,self.now))
+        with patch.object(self.sim,"blocked",return_value=False):
+            self.sim.cast(p,"hook",0)
+            self.assertTrue(heroes.in_vortex(p,self.now))
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.sim.cast(p,"hook",0)
+        self.assertFalse(p["root"])
+        x=p["x"]
+        self.advance(2)
+        self.assertEqual(p["x"],x)
+        p.update(root=self.now+1,cd={},hook_until=0)
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.sim.cast(p,"hook",0)
+        self.assertFalse(p["hook_until"])
 
     def test_protection(self):
         heroes.award(self.room,self.hex,400)
@@ -156,7 +204,9 @@ class Deathmatch(TestCase):
         self.sim.cast(self.wick,"3",0)
         self.assertEqual(self.wick["weapon"],1)
         heroes.award(self.room,self.wick,400)
-        for group in (3,1,2):
+        self.sim.cast(self.wick,"3",0)
+        self.assertEqual(self.wick["weapon"],2)
+        for group in (1,2):
             self.sim.cast(self.wick,str(group),0)
             self.assertEqual(self.wick["weapon"],group)
 

@@ -1,4 +1,4 @@
-import {weapon} from "./arsenal.js";
+import {weapon,cutlass} from "./arsenal.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates,upgrade} from "./heroes.js";
 import {front,atlas} from "./crew.js";
@@ -104,7 +104,7 @@ export function abilities(h){
     if((state.cd>0 && !cd) || (id==="dash" && n>state.n)) state.until=h.time+.35;
     state.cd=cd; state.n=n;
     list.push({id,key,action,cd,on,fill:1-cd/max,flash:h.time<state.until&&!h.calm,
-      timer:cd>0?(cd<1?cd.toFixed(1):Math.ceil(cd)):""});
+      timer:cd>0?(cd<1||key==="Q"?(Math.ceil(cd*10)/10).toFixed(1):Math.ceil(cd)):""});
   }
   const k=kits[f.look.key];
   if(!k)return [];
@@ -116,6 +116,7 @@ export function abilities(h){
     const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    if(i===0&&f.level>=6)Object.assign(list.at(-1),{name:"Laser saber",desc:"Lethal slash and three short-range energy blades."});
     const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
@@ -162,7 +163,9 @@ function bar(c,h,w,height){
     if(i===0||i===2){
       c.save();c.translate(x,y);c.rotate(-.64);
       const n=i===0?41:62;c.scale(54/n,54/n);
-      weapon(c,i===0?"knife":"sniper",-n/2,-1);c.restore();
+      if(i===0&&level>=6){c.scale(.41,.41);c.translate(-59,-12);cutlass(c,.5,true)}
+      else weapon(c,i===0?"knife":"sniper",-n/2,-1);
+      c.restore();
     }else icon(c,a.icon||a.id,x,y,38,col);
     if(i===1){
       c.save();c.translate(x,y);c.rotate(.26);
@@ -179,7 +182,7 @@ function bar(c,h,w,height){
     }
   }
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
-  text(c,f.scoped?"DEADEYE   •   M1 FIRE   /   RMB CANCEL":("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shotgun "+(level<4?"[4]":"")+"     3  Saber "+(level<6?"[6]":"")+"     •     Equipped "+s.weapon),0,-118,14,f.scoped?gold:mint);
+  text(c,f.scoped?"DEADEYE   •   M1 FIRE   /   RMB CANCEL":("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shotgun "+(level<4?"[4]":"")+"     Q  "+(level<6?"Knife":"Laser saber")+"     •     Equipped "+s.weapon),0,-118,14,f.scoped?gold:mint);
   c.restore();
 }
 function header(c,h,w){

@@ -1814,18 +1814,15 @@ const styles={
 function heroGrip(c,f,look,t){
   const [col,dir,weight]=styles[look.key],age=f.castAge??1;
   const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
-  const blade=f.spell==="q"&&u<1,saber=f.hero.weapon===3;
-  const firing=f.spell==="a"&&u<1;
+  const blade=f.spell==="q"&&u<1,saber=f.saber;
   c.save();c.rotate(f.angle);c.translate(8,Math.cos(f.angle)*5);
-  if(blade||(saber&&!f.scoped&&!(f.spell==="r"&&age<.34))){
-    const swing=blade||firing?u:.48;
+  if(blade){
+    const swing=u;
     c.scale(1,dir);c.rotate((swing-.5)*weight);
     glow(c,43,4,36,col+"88");
-    if(saber&&!blade)c.filter="hue-rotate("+({wick:-132,rook:100,hex:0,pearl:47,brine:-70,dredge:80}[look.key])+"deg)";
-    cutlass(c,swing,saber&&!blade);c.filter="none";
-    if(u<1){
-      c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,blade?59:98,-1.2,-1.2+u*2.7);c.stroke();
-    }
+    if(saber)c.filter="hue-rotate("+({wick:-132,rook:100,hex:0,pearl:47,brine:-70,dredge:80}[look.key])+"deg)";
+    cutlass(c,swing,saber);c.filter="none";
+    c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,saber?98:59,-1.2,-1.2+u*2.7);c.stroke();
   }else if(f.scoped||(f.spell==="r"&&age<.34)){
     c.rotate(-kick*.022*dir);firearm(c,"sniper",kick,t,col);
     glow(c,54,6,19,col+"bb");c.fillStyle=col;c.fillRect(22,4,36,2);
@@ -2567,10 +2564,10 @@ export function buildHubCanvas() {
     for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
   }
   ctx.fillStyle="#b4fff3";ctx.font="bold 16px Georgia";
-  ctx.fillText("1–3   Weapons     •     Q   Knife     •     E   Class skill     •     R   Deadeye",3120,203);
+  ctx.fillText("1–2   Weapons     •     Q   Knife / Saber     •     E   Class skill     •     R   Deadeye",3120,203);
   for(const x of [2790,3450])drawTimber(ctx,{x,y:x===2790?500:480,w:26,h:132});
   for(const x of [2640,3540])for(const y of [145,873])mast(ctx,x,y);
-  for(const x of [2930,3310,3040])rose(ctx,x,x===2930?345:x===3310?530:738,71);
+  for(const x of [2930,3310,3040])rose(ctx,x,x===2930?415:x===3310?530:738,71);
   ctx.restore();
   return canvas;
 }

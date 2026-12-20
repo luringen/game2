@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 7
+HERO_PROTOCOL = 8
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -701,9 +701,9 @@ def storm_tick(room,now):
                 hurt_player(room,p,None,12,source="kraken")
     if 6.5<=age<duration-3:
         for p in room["players"].values():
-            if not vulnerable(p) or now<p.get("vortex_safe",0):continue
+            if not vulnerable(p) or now<max(p.get("vortex_safe",0),p.get("hook_until",0)):continue
             if any(math.hypot(p["x"]-x,p["y"]-y)<41 for x,y in vortices):
-                p.update(pull=None,root=now+2.7,stun_end=now+2.7,vortex_safe=now+6,dodge=False,rope=None)
+                p.update(pull=None,root=now+2.7,vortex_end=now+2.7,stun_end=now+2.7,vortex_safe=now+6,dodge=False,rope=None)
 
 
 
@@ -1891,7 +1891,7 @@ def clear_shot(room, start, end, ignore=None):
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
-    for box in blockers(room):
+    for box in (RANGE_COVER if room.get('phase')=='hub' else blockers(room)):
         if box is ignore:continue
         a,b,w,h=box
         lo, hi = 0, 1
@@ -2171,11 +2171,9 @@ def tick_bots(room, dt, now):
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             for slot in ("r","q","e","a"):
-                if slot=="q" and d>99:continue
+                if slot=="q" and d>(270 if bot["level"]>=6 else 99):continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if slot=="a" and bot["weapon"]==3 and d>157:
-                    bot["weapon"]=1
-                elif slot=="a" and d<145:bot["weapon"]=heroes.best(bot)
+                if slot=="a":bot["weapon"]=heroes.best(bot) if d<360 else 1
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17

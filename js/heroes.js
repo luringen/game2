@@ -9,12 +9,12 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["pearl","#ff71dc","blade","Stormblade","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
   ["brine","#83eeff","arc","Glacier Staff","Permafrost","Slow and damage enemies for four seconds.",9,"mist"],
   ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
-])kits[key]={color,gun,basic,passive:"1–3",trait:"Gun • Shotgun • Saber",skills:[
-  ["Knife","Slash for a full health bar.",100,0,2,"blade"],
+])kits[key]={color,gun,basic,passive:"1–2",trait:"Gun • Shotgun • Q upgrades at 6",skills:[
+  ["Knife","Lethal slash. At level 6, launch three short-range blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
   ["Deadeye","Level 4 • R to aim, M1 to fire through walls.",100,0,4,"sniper"]]};
 export const gates=[[1],[1],[4]],portGates=gates;
-export function upgrade(look,l){return ["","Sidearm","Rapid fire","Machine gun","Shotgun + Deadeye","Long shotgun","Laser saber"][l]}
+export function upgrade(look,l){return ["","Sidearm","Rapid fire","Machine gun","Shotgun + Deadeye","Long shotgun","Q • Laser saber"][l]}
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
@@ -34,7 +34,7 @@ export function syncHero(g,f,p,phase){
   }
   if(phase==="hub"&&f.isPlayer){
     f.level=p.level;f.hp=p.hp;f.root=p.root;f.stun=p.stun;
-    if(p.root){f.x=p.x;f.y=p.y}
+    if(p.root){f.x=p.x;f.y=p.y;f.grapple=null;f.dodgeT=0}
   }
 }
 
@@ -44,8 +44,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=slot=>g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
-  for(const slot of ["1","2","3","q","e","r"]){
-    const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
+  for(const slot of ["1","2","q","e","r"]){
+    const down=pressed(slot<="2"?"Digit"+slot:"Key"+slot.toUpperCase());
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
     if(!edge)continue;
@@ -67,12 +67,13 @@ export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const color=k?.color||"#ffb274";
   if(m.kind==="cast"&&f){
-    f.castAge=0;f.swingAt=g.time;f.spell=m.slot;
+    f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
     f.recoil=m.slot==="a"?4:6;
     if(f.isPlayer&&m.slot==="r")g.shake=2.6;
     const hz={wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
     if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<900){
-      sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
+      if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
+      else sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
       if(m.slot==="r")sfx.chime([hz,hz*1.5,hz*2]);
     }
   }else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
