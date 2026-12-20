@@ -397,16 +397,16 @@ export class Game {
     this.shots = 0;
     this.resetPacks();
     const bots = [
-      ["Ink", "tusch"],
-      ["Pastel", "pastell"],
-      ["Sketch", "skiss"],
+      ["Brine", "brine"],
+      ["Wick", "wick"],
+      ["Pinch", "pinch"],
     ];
     this.fighters = [
       this.makeFighter({
         id: "player",
         name: cleanName(name),
         spawn: SPAWNS[0],
-        look: LOOKS.ember,
+        look: LOOKS.rook,
         isPlayer: true,
       }),
     ];
@@ -1742,7 +1742,7 @@ export class Game {
       id: p.id,
       name: p.name,
       spawn: { x: p.x, y: p.y },
-      look: LOOKS[p.look] || LOOKS.ember,
+      look: LOOKS[p.look] || LOOKS.rook,
       isPlayer,
     });
     f.isRemote = !isPlayer;
@@ -3487,7 +3487,7 @@ export class Game {
         y: 590,
         angle: Math.sin(this.time * 0.6) * 0.9,
         moving: true,
-        look: LOOKS.ember,
+        look: LOOKS.rook,
         name: "",
         hp: 100,
         maxHp: 100,
@@ -3502,7 +3502,7 @@ export class Game {
         y: 210 + Math.cos(this.time * 0.7) * 20,
         angle: Math.PI + Math.sin(this.time * 0.5) * 0.5,
         moving: true,
-        look: LOOKS.tusch,
+        look: LOOKS.brine,
         name: "",
         hp: 100,
         maxHp: 100,

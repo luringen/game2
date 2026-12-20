@@ -1,3 +1,4 @@
+import {atlas} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -336,15 +337,15 @@ const picker = document.getElementById("picker");
 const roster = document.getElementById("roster");
 const backName = document.getElementById("back-name");
 const spotlight = document.querySelector("#spotlight canvas");
-let selected = LOOKS.ducky;
+let selected = LOOKS.rook;
 
 function portrait(canvas, look, time) {
   const c = canvas.getContext("2d");
   const size = canvas.width;
   c.clearRect(0,0,size,size);
   c.save();
-  c.translate(size/2,size*.55);
-  c.scale(size/93,size/93);
+  c.translate(size/2,size*.59);
+  c.scale(size/65,size/65);
   drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look,emote:true},time);
   c.restore();
 }
@@ -371,6 +372,9 @@ function buildRoster() {
     roster.append(tile);
   }
   selectLook(selected);
+  if(!atlas.naturalWidth) atlas.addEventListener("load",()=>{
+    for(const tile of roster.children) portrait(tile.firstChild,LOOKS[tile.dataset.look],0);
+  },{once:true});
 }
 
 let guest=false,accountsEnabled=false;

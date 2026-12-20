@@ -5,79 +5,13 @@ import {winter} from "./winter.js";
 import { deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
-import { crew, costume } from "./crew.js";
+import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, boards, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, INNER_X, INNER_W, HUB_MAPS, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
-export const LOOKS = {
-  ...crew,
-  ember: {
-    name: "Crab",
-    key: "ember",
-    body: "#f0843a",
-    shade: "#d86a28",
-    accent: "#ffe08a",
-    cloth: "#5a382c",
-    boot: "#2c2622",
-    visor: "#9ad7ff",
-    hair: "#f2c14e",
-    costume: "crab",
-    gun: "#4a4e57",
-    gunTrim: "#ffd56a",
-    skin: "#f3c2a3",
-    pack: "#c45c28",
-  },
-  tusch: {
-    name: "Shark",
-    key: "tusch",
-    body: "#3d8bfd",
-    shade: "#2a62c4",
-    accent: "#d7ecff",
-    cloth: "#24324a",
-    boot: "#1d2430",
-    visor: "#ffd0e4",
-    hair: "#2a3a55",
-    costume: "shark",
-    gun: "#3c4250",
-    gunTrim: "#8fd0ff",
-    skin: "#8d5a3c",
-    pack: "#24507a",
-  },
-  pastell: {
-    name: "Flamingo",
-    key: "pastell",
-    body: "#ee5a8a",
-    shade: "#d43d72",
-    accent: "#ffe0ef",
-    cloth: "#6a3048",
-    boot: "#3a2430",
-    visor: "#fff3a8",
-    hair: "#f7d27a",
-    costume: "flamingo",
-    gun: "#5a4450",
-    gunTrim: "#ffd0e4",
-    skin: "#f0c0b0",
-    pack: "#c45b86",
-  },
-  skiss: {
-    name: "Pineapple",
-    key: "skiss",
-    body: "#3cbf8e",
-    shade: "#24906a",
-    accent: "#e4ffe8",
-    cloth: "#214838",
-    boot: "#1c2a24",
-    visor: "#c8fff4",
-    hair: "#2f6b4a",
-    costume: "pineapple",
-    gun: "#3e4a44",
-    gunTrim: "#d6ff7a",
-    skin: "#e8b896",
-    pack: "#2f6b45",
-  },
-};
+export const LOOKS = crew;
 
 export const SPRITES = {};
 
@@ -1746,116 +1680,6 @@ function limb(ctx, x1, y1, x2, y2, color, width) {
   ctx.stroke();
 }
 
-// Local +X follows the aim direction. Only the costume sways.
-function drawBeachHead(ctx, look, flash, sway, recoil) {
-  ctx.save();
-  ctx.translate(-1 - recoil * .18, 0);
-  ctx.rotate(sway * .065);
-  ctx.lineJoin = "round";
-  const suit = tint(look.body,flash);
-  const trim = tint(look.accent,flash);
-  const style = look.costume;
-  function patch(color, ...points) {
-    ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    for (const point of points.slice(1)) ctx.lineTo(...point);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-  }
-  function dot(x,y,r,color) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x,y,r,0,Math.PI*2);
-    ctx.fill();
-  }
-  if (style === "pineapple") {
-    // Layered leaves follow the runner a fraction behind each stride.
-    for (const i of [-2,2,-1,1,0]) {
-      const tip = i*6 + sway*3;
-      patch(i%2 ? "#32bd78" : "#91df57",[-7,-4],[-20,tip-4],[-27+Math.abs(i)*3,tip],[-16,tip+4],[-7,4]);
-    }
-  }
-  if (style === "crab") {
-    for (const side of [-1,1]) {
-      ctx.save();
-      ctx.scale(1,side);
-      ctx.translate(-9,13);
-      ctx.rotate(.18*side*sway);
-      blob(ctx,0,3,6,6,0,"#ff5136",1.8);
-      patch("#ff9851",[-5,4],[-5,10],[0,6],[5,10],[5,3]);
-      ctx.restore();
-    }
-  }
-  if (style === "flamingo") {
-    for (let i=-1;i<=1;i++) {
-      blob(ctx,-14,i*6+sway*2,9,4,-i*.48,i ? "#ff85b4" : "#fa376f",1.6);
-    }
-  }
-  blob(ctx,0,0,15,14,0,suit,2.4);
-  if (style === "shark") {
-    blob(ctx,5,0,10,12,0,"#d4f7ff",1.4);
-    patch("#3574db",[-3,-5],[-21,-4+sway*2],[-12,5],[0,5]);
-    patch("#84dfff",[-4,-3],[-15,-2],[-8,1]);
-    for (const side of [-1,1]) {
-      dot(-2,side*10,2.5,INK);
-      dot(-1,side*9.5,.9,"white");
-      for (let i=0;i<3;i++) {
-        const y=side*(2+i*3);
-        patch("#fffcea",[11,y-1.6],[16-i*.6,y],[11,y+1.6]);
-      }
-    }
-  } else if (style === "crab") {
-    for (const side of [-1,1]) {
-      const y = side*(10.5+sway);
-      blob(ctx,-3,y,4.7,4.7,0,"#fff9db",1.6);
-      dot(-1.6,y,2.2,INK);
-      dot(-1,y-1,.8,"white");
-    }
-    blob(ctx,-7,-2,4,2,-.4,"#ffcf64",1);
-  } else if (style === "flamingo") {
-    blob(ctx,12,0,7,4,0,"#ffbb51",1.7);
-    blob(ctx,18,0,3,3.8,0,INK,1);
-    const y = -11+sway;
-    for (let i=0;i<5;i++) {
-      const a=i*Math.PI*.4;
-      blob(ctx,-7+Math.cos(a)*4,y+Math.sin(a)*4,3.7,2.6,a,"#fff2d6",1);
-    }
-    dot(-7,y,2.6,"#ff9b14");
-  } else if (crew[style]) {
-    costume(ctx,style,suit,trim,sway,blob,patch,dot);
-  } else {
-    blob(ctx,-2,0,11,11,0,"#ffbf35",1.6);
-    for (const x of [-7,-2]) for (const y of [-5,1,7]) {
-      ctx.fillStyle = "#b7641e";
-      ctx.beginPath();
-      ctx.moveTo(x-2,y);
-      ctx.lineTo(x,y-2);
-      ctx.lineTo(x+2,y);
-      ctx.lineTo(x,y+2);
-      ctx.fill();
-    }
-  }
-  // Mirrored sunglasses with a bright horizon and dark lower rim.
-  ctx.fillStyle = INK;
-  ctx.fillRect(5,-9,4,18);
-  for (const side of [-1,1]) {
-    const y = side*5.7;
-    blob(ctx,7,y,5.2,5.6,side*.1,trim,1.8);
-    blob(ctx,7,y,4.3,4.6,0,wash(ctx,y-5,y+5,look.visor,"#257a97","#141839"),1);
-    ctx.strokeStyle = "#ffffffdb";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(4,y+.2);
-    ctx.lineTo(7,y-2.8);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function drawGun(ctx, x, y, look, flash) {
   ctx.save();
   ctx.translate(x, y);
@@ -2026,6 +1850,42 @@ function drawAuras(ctx, f, time) {
   }
 }
 
+function drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time) {
+  ctx.save();
+  ctx.scale(facing,1);
+  ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*4);
+  if(f.dodgeT>0)ctx.scale(1.12,.86);
+  if(look.key!=="wick"){
+    for(const d of [-1,1]){
+      const x=d*7+d*(step*4+ dance*2);
+      const y=13-Math.max(0,d*step)*6+d*dance*3;
+      limb(ctx,d*6,5,x,y,tint(look.cloth,flash),6);
+      blob(ctx,x+1,y,6,4.2,-step*.26,tint(look.boot,flash),1.6);
+      blob(ctx,x,y-1,4,1.3,0,"#a46132",.6);
+      blob(ctx,x+1,y-1,1.5,1.5,0,"#ffcc65",.5);
+    }
+  }
+  ctx.scale(1+breath*.017,1-breath*.014);
+  if(f.emote && look.key!=="mimic" && look.key!=="pinch"){
+    for(const d of [-1,1]){
+      const wave=d*dance;
+      ctx.save();
+      ctx.translate(d*12,3);
+      ctx.scale(d,1);
+      ctx.rotate(-.64+wave*.72);
+      limb(ctx,0,0,9,0,tint(look.cloth,flash),6);
+      blob(ctx,8,0,2.4,5,0,"#aa5c20",1);
+      blob(ctx,9,0,1.4,4.7,0,"#ffcf60",.7);
+      blob(ctx,13,0,4.3,4.3,0,tint(look.skin,flash),1.2);
+      ctx.fillStyle="#ffffff66";ctx.beginPath();ctx.ellipse(13,-2,2.8,1,0,0,Math.PI*2);ctx.fill();
+      blob(ctx,12,2,2,1.7,.3,look.skin,.7);
+      ctx.restore();
+    }
+  }
+  pirateBody(ctx,look,step,dance,breath,flash,time);
+  ctx.restore();
+}
+
 export function drawCharacter(ctx, f, time) {
   if (f.respawn > 0) return;
   ctx.save();
@@ -2075,82 +1935,15 @@ export function drawCharacter(ctx, f, time) {
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
-  ctx.rotate(f.angle + dance*.17);
-  ctx.scale(1.22 * ((f.dodgeT || 0) > 0 ? 1.16 : 1), 1.22 * ((f.dodgeT || 0) > 0 ? 0.86 : 1));
-
-  // Split silk sash follows the legs while weapons stay locked to aim.
-  ctx.save();ctx.translate(-9,0);
-  for(const d of [-1,1]){
-    const flap=3*Math.sin(time*5+d)+step*3-lean*24;
-    ctx.beginPath();ctx.moveTo(0,d*5);
-    ctx.quadraticCurveTo(-11,flap+d*6,-17-6*gait,flap+d*5);
-    ctx.lineTo(-14,flap+d*2);ctx.lineTo(-18,flap);ctx.lineTo(0,0);
-    ctx.fillStyle=d<0?look.body:"#ffc164";ctx.fill();ctx.strokeStyle="#191129";ctx.lineWidth=1.5;ctx.stroke();
-  }
-  ctx.restore();
-  // Striped rescue float strapped across the back.
+  const facing=Math.cos(f.angle)<-.001?-1:1;
+  ctx.scale(1.22,1.22);
+  const behind=Math.sin(f.angle)<-.52 && !(f.knifeT>0);
+  if(!behind) drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time);
   ctx.save();
-  ctx.translate(-15, step*1.3);
-  ctx.rotate(step*.12-lean+breath*.035);
-  blob(ctx,0,0,6,12,0,tint(look.pack,flash),2);
-  for (const side of [-1,1]) {
-    blob(ctx,0,side*6,5.4,2.4,side*.22,"#fff5ce",1);
-  }
-  ctx.restore();
-
-  for(const d of [-1,1]){
-    const x=-7-d*(step*8*(f.forward??1)+dance*4)-(f.grapple?5:0);
-    const y=d*12-d*step*6*(f.strafe||0);
-    limb(ctx,-2,7*d,x,y,tint(look.cloth,flash),5);
-    blob(ctx,x,y,7,4.6,lean-.2*d,tint(look.boot,flash),2);
-    limb(ctx,x-2,y-2,x+2,y-2,"#f8be68",1.3);
-  }
-  ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*5);
-  ctx.scale(1+breath*.017,1-breath*.014);
-
-  if (!f.emote) {
-    limb(ctx, 0, -8, 12, -18, tint(look.cloth, flash), 5);
-    blob(ctx, 14, -18, 4.6, 4.6, 0, tint(look.skin, flash), 2);
-  }
-
-  blob(ctx, 0, 0, 16, 13.5, 0, tint(look.body, flash), 3);
-  blob(ctx, 3, 0, 8, 7.2, 0, tint(look.shade, flash), 2);
-
-  ctx.fillStyle = "#fffaf0";
-  ctx.beginPath();
-  ctx.arc(4, 0, 4.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.fillStyle = tint(look.accent, flash);
-  star(ctx, 4, 0, 5, 1.5, 3.1);
-  ctx.fill();
-
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.roundRect(1, -12, 5, 5, 1);
-  ctx.roundRect(1, 7, 5, 5, 1);
-  ctx.fill();
-
-  blob(ctx, 2, -15, 9, 5.6, -0.35, tint(look.shade, flash), 2.5);
-  blob(ctx, 2, 15, 9, 5.6, 0.35, tint(look.shade, flash), 2.5);
-  ctx.fillStyle = tint(look.accent, flash);
-  ctx.fillRect(-1, -16.2, 6, 2.2);
-  ctx.fillRect(-1, 14, 6, 2.2);
-
-  const sway = f.moving ? Math.sin(time*10-.55) : Math.sin(time*2.4)*.36;
-  drawBeachHead(ctx, look, flash, sway, f.recoil || 0);
-
-  if (f.emote) {
-    for (const side of [-1,1]) {
-      const x = -10+side*dance*8;
-      const y = side*(25+Math.cos(time*8)*3);
-      limb(ctx,0,side*15,x,y,tint(look.cloth,flash),5);
-      blob(ctx,x,y,4.7,4.7,0,tint(look.skin,flash),2);
-    }
-  } else if (!f.unarmed) {
-    limb(ctx, 4, 7, 14, 11, tint(look.cloth, flash), 5);
+  if (!f.emote && !f.unarmed) {
+    ctx.rotate(f.angle);
+    ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*5);
+    limb(ctx, 7, 9, 14, 11, tint(look.cloth, flash), 5);
     blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
     const age=f.launch?time-f.launch.start:Infinity;
     if(age>=0&&age<.35&&!(f.knifeT>0)){
@@ -2222,6 +2015,8 @@ export function drawCharacter(ctx, f, time) {
     }
   }
 
+  ctx.restore();
+  if(behind) drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time);
   ctx.restore();
 
   if (!f.name) return;

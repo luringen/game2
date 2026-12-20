@@ -106,7 +106,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
       rows.forEach((row,i)=>{
         const y=320+i*(H-315)/2;
         c.save();c.translate(x-width*.34,y+16);c.scale(1.05,1.05);
-        drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[row.look]||LOOKS.ember,
+        drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[row.look]||LOOKS.rook,
           emote:result.winners.includes(row.id)&&!calm,isPlayer:id===row.id},t+i);
         c.restore();
         text(c,row.name+(row.id===id?" (you)":""),x+width*.09,y,24,"#fff",width*.66);
@@ -125,7 +125,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
       box(c,36,y-35,W-72,76,15,"#07152bef");
       text(c,i?String(i+1):"\u265b",75,y,32,color,45);
       c.save();c.translate(143,y);c.scale(.88,.88);
-      drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[row.look]||LOOKS.ember,
+      drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[row.look]||LOOKS.rook,
         emote:i===0&&!calm,isPlayer:id===row.id},t);
       c.restore();
       text(c,row.name+(row.id===id?" (you)":""),W*.47,y-7,24,"#fff",W*.36);
@@ -168,7 +168,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     if(result.comeback && rank===0 && t<2.2 && !calm)
       seaBeast(c,{x:0,y:0,r:21,angle:Math.PI/2,bite:.18+.17*Math.sin(t*9)},t);
     else drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
-      look:LOOKS[row.look] || LOOKS.ember,emote:true,isPlayer:me},t+rank);
+      look:LOOKS[row.look] || LOOKS.rook,emote:true,isPlayer:me},t+rank);
     c.restore();
     if (result.winners?.includes(row.id)) crown(c,x,y-(portrait?156:122)-hop);
   }
@@ -178,7 +178,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     c.save();
     c.translate(mid-step*1.5+38,floor+39);
     c.scale(.66,.66);
-    drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[last.look] || LOOKS.ember,
+    drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look:LOOKS[last.look] || LOOKS.rook,
       emote:true,isPlayer:last.id===id},t);
     c.restore();
     text(c,"4.  "+last.name+(last.id===id?" (you)":"")+"    ·    "+summary(last)+"    ·    "+last.deaths+" deaths"+(result.mode==="dm"?" · "+last.bounties+" bounty · Best streak "+(last.bestRun||0):""),

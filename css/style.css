@@ -464,7 +464,7 @@ body.victory #game { cursor: default !important; }
 #spotlight #play { margin: 18px 0 6px; padding: 9px; }
 #spotlight .status { color: #ffdc92; margin: 6px 0 0; }
 #roster {
-  display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+  display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
   overflow-y: auto; overscroll-behavior: contain; gap: 8px; padding: 4px 5px 8px;
   align-content: start; touch-action: pan-y;
 }
@@ -474,7 +474,7 @@ body.victory #game { cursor: default !important; }
   background: linear-gradient(color-mix(in srgb,var(--suit) 38%,white),#fffaf0);
   border: 2px solid #6a4860; box-shadow: 0 3px #714555;
 }
-#roster canvas { width: min(100%,14dvh,98px); height: auto; margin: auto; pointer-events: none; }
+#roster canvas { width: min(100%,19dvh,128px); height: auto; margin: auto; pointer-events: none; }
 #roster button[aria-pressed=true] {
   background: #ffdf71; border-color: var(--ink); box-shadow: 0 0 0 3px #fa713e,0 5px var(--ink);
 }

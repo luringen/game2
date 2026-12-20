@@ -70,7 +70,7 @@ export function startReplay(game,reel){
   });
   const cast=new Map();
   for(const [id,[name,key,special,team,cap]] of Object.entries(reel.cast)){
-    cast.set(id,{id,name,special,team,cap,monster:id===reel.monster,look:LOOKS[key]||LOOKS.ember,r:id===reel.monster?26:20,maxHp:100,slot:0,
+    cast.set(id,{id,name,special,team,cap,monster:id===reel.monster,look:LOOKS[key]||LOOKS.rook,r:id===reel.monster?26:20,maxHp:100,slot:0,
       slots:[{kind:"pistol"}],recoil:0,respawn:1,hitFlash:0});
   }
   sim.player=cast.get(reel.hero);
