@@ -3481,11 +3481,6 @@ export class Game {
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     const me=this.player;
-    if(me?.scoped&&!me.respawn){
-      ctx.save();ctx.translate(me.x,me.y);ctx.rotate(me.angle);
-      ctx.strokeStyle=kits[me.look.key].color;ctx.lineWidth=1.6;
-      ctx.setLineDash([14,5]);ctx.beginPath();ctx.moveTo(32,0);ctx.lineTo(1500,0);ctx.stroke();ctx.restore();
-    }
     for(const p of this.particles){
       if(Math.abs(p.x-view.camX)<halfW+32&&Math.abs(p.y-view.camY)<halfH+32)drawParticle(ctx,p);
     }

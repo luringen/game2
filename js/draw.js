@@ -1814,16 +1814,17 @@ const styles={
 function heroGrip(c,f,look,t){
   const [col,dir,weight]=styles[look.key],age=f.castAge??1;
   const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
-  const blade=f.spell==="q"&&u<1,saber=f.saber;
+  const saber=f.saber,blade=f.spell==="q"&&(saber?t-f.swingAt<.56:u<1);
   c.save();c.rotate(f.angle);c.translate(8,Math.cos(f.angle)*5);
   if(blade){
-    const swing=u;
+    const swing=saber?Math.min(1,(t-f.swingAt)/.32):u;
     c.scale(1,dir);c.rotate((swing-.5)*weight);
     glow(c,43,4,36,col+"88");
     if(saber)c.filter="hue-rotate("+({wick:-132,rook:100,hex:0,pearl:47,brine:-70,dredge:80}[look.key])+"deg)";
+    if(saber)c.scale(.68,.68);
     cutlass(c,swing,saber);c.filter="none";
     c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,saber?98:59,-1.2,-1.2+u*2.7);c.stroke();
-  }else if(f.scoped||(f.spell==="r"&&age<.34)){
+  }else if(f.spell==="r"&&age<.34){
     c.rotate(-kick*.022*dir);firearm(c,"sniper",kick,t,col);
     glow(c,54,6,19,col+"bb");c.fillStyle=col;c.fillRect(22,4,36,2);
   }else if(look.key==="pearl"){

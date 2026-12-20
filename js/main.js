@@ -97,8 +97,7 @@ canvas.addEventListener("mousedown", event => {
      (game.chase && game.player.monster)) return;
   event.preventDefault();
   pointerPos(event);
-  if(game.player.scoped) game.player.scoped = false;
-  else input.mouse.hookTap = true;
+  input.mouse.hookTap = true;
 });
 // Mouse 5 remains an alternate hook binding.
 for(const type of ["mousedown","mouseup","auxclick"]){

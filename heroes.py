@@ -35,15 +35,15 @@ def cap(p):
 
 
 def rank(p,slot):
-    return int(slot!="r" or p["level"]>=4)
+    return 1
 
 def spec(p,slot):
-    if slot=="q":return 0,1.5,157 if p["level"]>=6 else 104
+    if slot=="q":return 0,1.5,104
     if slot=="r":return 0,4,1500
     if slot=="e":return 0,KITS[p["look"]][2],650
     l=p["level"]
-    if p["weapon"]==2:return 9,.68,525 if l>=5 else 360
-    return (9,.13,810) if l>=3 else (14,.23 if l==2 else .34,760)
+    if p["weapon"]==2:return 12,.68,525 if l>=5 else 360
+    return (13,.13,810) if l>=3 else (20,.23 if l==2 else .34,760)
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
@@ -91,6 +91,7 @@ class Arena:
         self.api,self.room,self.practice=api,room,practice
         self.port=room.get("portgame")
         self.shots=[]
+        self.blades=[]
         self.barrels=[]
         self.zones=[]
         self.units=[]
@@ -229,15 +230,23 @@ class Arena:
         for origin in origins:
             if slot=="q":
                 if saber:
-                    for spread in (-.24,0,.24):self.projectile(p,a+spread,"q",0,300,920,6)
+                    self.blades.append((now+.18,p,origin,a))
                 for v in list(self.targets(p)):
                     dx,dy=v["x"]-origin[0],v["y"]-origin[1]
                     if hypot(dx,dy)<=length and dx*cos(a)+dy*sin(a)>=hypot(dx,dy)*.26 and self.api.clear_shot(self.room,origin,pos(v)):
                         self.hit(p,v,damage,slot,a)
                 continue
+            if slot=="r":
+                # Resolve the full path now, including shield and bomb collisions.
+                self.projectile(p,a,"r",damage,length,length,5)
+                ray=self.shots.pop()
+                ray.update(x=origin[0],y=origin[1])
+                self.advance(ray,1)
+                self.emit("beam",id=p["id"],look=key,x=origin[0],y=origin[1],a=a,length=dist(origin,pos(ray)))
+                continue
             count=(6 if p["level"]>=5 else 5) if slot=="a" and p["weapon"]==2 else 1
             for j in range(count):
-                self.projectile(p,a+(j-(count-1)/2)*.094,slot,damage,length,1500 if slot=="r" else 960,5 if slot=="r" else 8)
+                self.projectile(p,a+(j-(count-1)/2)*.094,slot,damage,length,960,8)
                 self.shots[-1].update(x=origin[0],y=origin[1])
 
     def explode(self,b):
@@ -317,6 +326,12 @@ class Arena:
         self.npcs(dt)
         self.shots=[b for b in self.shots if b["p"].get("npc") or b["p"]["id"] in self.room["players"]]
         self.shots=[b for b in self.shots if self.advance(b,dt)]
+        while self.blades and self.blades[0][0]<=now:
+            _,p,origin,a=self.blades.pop(0)
+            if p["id"] not in self.room["players"] or not p["alive"]:continue
+            for spread in (-.24,0,.24):
+                self.projectile(p,a+spread,"blade",12,300,920,6)
+                self.shots[-1].update(x=origin[0],y=origin[1])
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt)]
         for coin in self.coins:
             if coin["at"]>now:continue
@@ -376,7 +391,12 @@ class Arena:
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
             if self.practice:
                 if v.get("stun_end",0)>now or v.get("caught"):continue
-                v["x"]=v["home"][0]+95*sin(now*1.3+v["home"][1])
+                # Walk back to the patrol after a pull rather than snapping home.
+                x,y=v["home"]
+                dx,dy=x+95*sin(now*1.3+y)-v["x"],y-v["y"]
+                step=min(1,dt*(90 if v["brine"]>now else 160)/max(.001,hypot(dx,dy)))
+                v["x"]+=dx*step
+                v["y"]+=dy*step
                 continue
             if v["npc"]=="kraken":
                 if now>=v["next"]:

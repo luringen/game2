@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 8
+HERO_PROTOCOL = 9
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -2171,7 +2171,7 @@ def tick_bots(room, dt, now):
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             for slot in ("r","q","e","a"):
-                if slot=="q" and d>(270 if bot["level"]>=6 else 99):continue
+                if slot=="q" and d>99:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
                 if slot=="a":bot["weapon"]=heroes.best(bot) if d<360 else 1
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):

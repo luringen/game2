@@ -10,19 +10,18 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["brine","#83eeff","arc","Glacier Staff","Permafrost","Slow and damage enemies for four seconds.",9,"mist"],
   ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
 ])kits[key]={color,gun,basic,passive:"1–2",trait:"Gun • Shotgun • Q upgrades at 6",skills:[
-  ["Knife","Lethal slash. At level 6, launch three short-range blades.",100,0,1.5,"blade"],
+  ["Knife","Lethal slash. At level 6, follow with three light blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
-  ["Deadeye","Level 4 • R to aim, M1 to fire through walls.",100,0,4,"sniper"]]};
-export const gates=[[1],[1],[4]],portGates=gates;
-export function upgrade(look,l){return ["","Sidearm","Rapid fire","Machine gun","Shotgun + Deadeye","Long shotgun","Q • Laser saber"][l]}
+  ["Deadeye","Press R to fire instantly through walls.",100,0,4,"sniper"]]};
+export const gates=[[1],[1],[1]],portGates=gates;
+export function upgrade(look,l){return ["","Sidearm","Rapid fire","Machine gun","Shotgun","Long shotgun","Q • Laser saber"][l]}
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
-  if(!p.hp||p.level<4||p.hero.cds[3])f.scoped=false;
   f.hero=p.hero;f.maxHp=p.hero.cap;
   if(f.isPlayer){
-    if(prev?.cds[3]>0&&!f.hero.cds[3]&&p.level>=4)sfx.chime([520,781,1040]);
+    if(prev?.cds[3]>0&&!f.hero.cds[3])sfx.chime([520,781,1040]);
     f.dodgeCharges=(p.hero.harbor?1:2)-p.hero.dash.length;
     f.dodgeCd=p.hero.dash[0]||0;
     f.grappleCd=p.hero.hook;
@@ -50,33 +49,29 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f["held"+slot]=down;
     if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
-    if(slot==="r"){
-      if(f.level>=4&&!h.cds[3])f.scoped=!f.scoped;
-    }else{f.scoped=false;send(slot)}
+    if(slot!=="r"||!h.cds[3])send(slot);
   }
-  if(f.scoped){
-    if(firing&&!f.trigger){send("r");f.scoped=false;f.waitRelease=true}
-  }else if(firing&&!f.waitRelease&&!h.cds[0]&&!f.cooldown){
+  if(firing&&!h.cds[0]&&!f.cooldown){
     send("a");f.cooldown=.085;
   }
-  f.trigger=!!firing;
-  if(!firing)f.waitRelease=false;
 }
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const color=k?.color||"#ffb274";
   if(m.kind==="cast"&&f){
-    f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
+    if(m.slot!=="a"||!((f.saber&&g.time-f.swingAt<.56)||(f.spell==="r"&&g.time-f.swingAt<.28))){
+      f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
+    }
     f.recoil=m.slot==="a"?4:6;
-    if(f.isPlayer&&m.slot==="r")g.shake=2.6;
+    if(f.isPlayer&&m.slot==="r"){g.shake=4;f.recoil=8;sfx.cue(26)}
     const hz={wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
     if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<900){
       if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
-      else sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
-      if(m.slot==="r")sfx.chime([hz,hz*1.5,hz*2]);
+      else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }
-  }else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
+  }else if(m.kind==="beam")g.spark(m.x+Math.cos(m.a)*m.length,m.y+Math.sin(m.a)*m.length,color,10);
+  else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
   else if(m.kind==="impact"){
     g.spark(m.x,m.y,color,5);
     if(m.n&&f?.isPlayer){g.hitUntil=g.time+.13;sfx.pulse(980,.08,.05)}

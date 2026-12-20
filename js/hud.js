@@ -116,7 +116,7 @@ export function abilities(h){
     const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
-    if(i===0&&f.level>=6)Object.assign(list.at(-1),{name:"Laser saber",desc:"Lethal slash and three short-range energy blades."});
+    if(i===0&&f.level>=6)Object.assign(list.at(-1),{name:"Laser saber",desc:"Lethal slash, then three blades for 12 damage each."});
     const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
@@ -182,7 +182,7 @@ function bar(c,h,w,height){
     }
   }
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
-  text(c,f.scoped?"DEADEYE   •   M1 FIRE   /   RMB CANCEL":("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shotgun "+(level<4?"[4]":"")+"     Q  "+(level<6?"Knife":"Laser saber")+"     •     Equipped "+s.weapon),0,-118,14,f.scoped?gold:mint);
+  text(c,("1  "+(level>=3?"Machine gun":"Pistol")+"     2  Shotgun "+(level<4?"[4]":"")+"     Q  "+(level<6?"Knife":"Laser saber")+"     •     Equipped "+s.weapon),0,-118,14,mint);
   c.restore();
 }
 function header(c,h,w){
@@ -412,15 +412,6 @@ export function arenaHud(c,h,w,height){
       c.restore();
     }
   }
-  if(h.player?.scoped&&!h.frozen&&h.crosshair){
-    const {x,y}=h.crosshair;
-    c.save();c.translate(x,y);
-    c.strokeStyle="#ffe7b0";c.lineWidth=1.6;
-    c.beginPath();c.arc(0,0,49,0,Math.PI*2);c.stroke();
-    for(let i=0;i<4;i++){c.rotate(Math.PI/2);c.fillStyle="#ffe7b0";c.fillRect(22,-1,42,2);
-      for(let j=0;j<4;j++)c.fillRect(28+j*6,-4,1,8)}
-    c.restore();
-  }
-  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.scoped||h.player.gold);
+  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold);
   c.restore();
 }

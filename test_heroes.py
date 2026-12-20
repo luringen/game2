@@ -43,12 +43,23 @@ class Deathmatch(TestCase):
         for p,a in zip((self.rook,self.hex,self.pearl),(-.24,0,.24)):
             p.update(x=1100+230*heroes.cos(a),y=1139+230*heroes.sin(a))
         self.sim.cast(self.wick,"q",0)
-        self.assertEqual(len(self.sim.shots),3)
         self.assertEqual(self.wick["cd"]["q"],self.now+1.5)
+        self.advance(3)
+        self.assertFalse(self.sim.shots)
+        self.advance()
+        self.assertEqual(len(self.sim.shots),3)
         self.advance(7)
-        self.assertTrue(all(not p["hp"] for p in (self.rook,self.hex,self.pearl)))
+        for p in (self.rook,self.hex,self.pearl):
+            self.assertEqual(p["hp"],heroes.cap(p)-12)
         self.sim.cast(self.wick,"q",0)
         self.assertFalse(self.sim.shots)
+
+    def test_saber_matches_knife_reach(self):
+        heroes.award(self.room,self.wick,400)
+        self.hex.update(x=self.wick["x"]+105)
+        self.sim.cast(self.wick,"q",0)
+        self.assertFalse(self.rook["alive"])
+        self.assertEqual(self.hex["hp"],heroes.cap(self.hex))
 
     def test_training(self):
         sim=heroes.Arena(server,self.room,True)
@@ -125,13 +136,13 @@ class Deathmatch(TestCase):
             else:self.assertLess(self.rook["hp"],136)
 
     def test_sniper_pierces_cover(self):
-        self.wick.update(x=850,y=990,level=4)
+        self.wick.update(x=850,y=990,level=1)
         self.rook.update(x=1170,y=990,shield=25)
         self.assertFalse(server.clear_shot(self.room,heroes.pos(self.wick),heroes.pos(self.rook)))
         self.sim.cast(self.wick,"r",0)
         self.assertEqual(self.wick["cd"]["r"],self.now+4)
-        self.advance(6)
         self.assertFalse(self.rook["alive"])
+        self.assertFalse(self.sim.shots)
 
     def test_hook_and_stun(self):
         self.wick.update(x=869)
@@ -246,11 +257,8 @@ class Deathmatch(TestCase):
         async def play():
             for p in self.room["players"].values():
                 p.update(bot=False,y=200+300*list(heroes.KITS).index(p["look"]))
-                for slot in "r":
-                    await send(p,slot)
-                    self.assertNotIn(slot,p["cd"])
-                for slot,level in zip("aqer",(1,1,1,4)):
-                    p.update(level=level)
+                for slot in "aqer":
+                    p.update(level=1)
                     await send(p,slot)
                     self.assertGreater(p["cd"][slot],self.now)
                     self.now+=.5

@@ -1,3 +1,4 @@
+import {drawCharacter} from "./draw.js";
 import {drawCrystal} from "./power.js";
 import {kraken,portUnit} from "./harbor.js";
 import {crew,pirateBody} from "./crew.js";
@@ -21,20 +22,35 @@ function coin(c,x,y,t){
   oval(c,0,0,9,10,"#995815");skull(c,0,0,.39);
   c.fillStyle="white";c.fillRect(4,-9,3,2);c.restore();
 }
-function unit(c,[id,kind,x,y,hp,max,a,wind],t){
+function unit(c,[id,kind,x,y,hp,max,a,wind],t,g){
   if(kind==="kraken")return kraken(c,x,y,t,hp/max);
-  c.save();c.translate(x,y);
   if(kits[kind]){
     const look=crew[kind],color=kits[kind].color;
-    oval(c,2,14,24,10,"#03152199");
-    c.save();c.scale(1.65,1.65);
-    pirateBody(c,look,Math.sin(t*8),Math.sin(t*3),0,t,null,a+.34*Math.cos(t*1.3+y));c.restore();
+    const cache=g.trainingActors??=new Map();
+    let f=cache.get(id);
+    if(!f||f.look!==look||g.time-f.at>.3){
+      f={x,y,look,angle:a,hero:{weapon:1,buff:[0,0,0,0]},level:1,at:g.time,stride:0,gait:0,walkX:0,walkY:0,recoil:0};
+      cache.set(id,f);
+    }
+    // Smooth the last network position every frame and tie the gait to distance.
+    const dt=Math.max(0,g.time-f.at),k=1-Math.exp(-dt*22);
+    const dx=(x-f.x)*k,dy=(y-f.y)*k,d=Math.hypot(dx,dy);
+    f.x+=dx;f.y+=dy;f.at=g.time;
+    f.stride+=d*.084;
+    f.gait+=(Math.min(1,d/Math.max(.01,dt*110))-f.gait)*k;
+    f.walkX+=(dx/Math.max(.01,d)-f.walkX)*k;
+    f.walkY+=(dy/Math.max(.01,d)-f.walkY)*k;
+    f.angle=a+.25*Math.sin(t*1.3+Number(id.slice(3)));
+    f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
+    drawCharacter(c,f,g.time,g.sky);
+    c.save();c.translate(f.x,f.y);
     c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
     c.strokeText(look.name,0,-59);c.fillStyle=color;c.fillText(look.name,0,-59);
     c.fillStyle="#091720";c.fillRect(-33,-54,66,8);
     c.fillStyle=color;c.fillRect(-31,-52,62*hp/max,4);
     c.restore();return;
   }
+  c.save();c.translate(x,y);
   const elite=kind==="captain",gun=kind==="gunner",crab=kind==="crab";
   const color=wind?"#ff7245":elite?"#e2a5ff":gun?"#ffba61":"#58ead4";
   oval(c,3,10,20,9,"#040e1aad");
@@ -110,7 +126,7 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   c.save();c.translate(x,y);c.rotate(a);
   c.translate(Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed,0);
   glow(c,0,0,Math.min(86,r*4),color+"76");
-  if(slot==="q"){
+  if(slot==="blade"){
     line(c,color+"80",7,-32,0,3,0);
     line(c,color,6,-6,-10,5,0,-6,10);
     line(c,"#fffaff",2,-6,-10,5,0,-6,10);
@@ -190,7 +206,7 @@ export function battleArt(c,g){
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);
-  for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t);
+  for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t,g);
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
@@ -211,7 +227,7 @@ export function battleArt(c,g){
       oval(c,0,10,28+age*64,13+age*31,"#0000",col);
       c.fillStyle=col;
       if(f.ascend>=g.time-1.6){
-        c.fillText("LEVEL "+f.level+(f.level===(4)?" · DEADEYE UNLOCKED":max?" · MAX":""),0,-107);
+        c.fillText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
         if(f.isPlayer)c.fillText(upgrade(f.look,f.level,g.port),0,-87);
       }
       c.restore();
@@ -224,25 +240,29 @@ export function battleArt(c,g){
     if(m.kind==="coin"&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
+    }else if(m.kind==="beam"){
+      c.rotate(m.a);c.lineCap="round";
+      const head=Math.min(43,m.length),fade=(1-u)**2;
+      for(const [color,width] of [[m.color+"48",46],["#a935ff88",27],["#c472ff",15],["#fffaff",7]]){
+        line(c,color,width*fade+.4,head,0,m.length,0);
+      }
+      glow(c,head,0,75*fade,"#fffaffdd");
+      glow(c,m.length,0,64*fade,"#da9cffdd");
+      for(let i=0;i<4;i++){
+        const x=42+i*65+u*125;
+        if(x<m.length)oval(c,x,0,4+u*6,10+u*28,"#0000",m.color);
+      }
     }else if(m.kind==="cast"){
       if(m.slot==="q"){
         c.save();c.rotate(m.a);
         const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
         c.scale(1,dir);
-        const r=m.saber?148:96;
+        const r=96;
         c.strokeStyle=m.color;c.lineWidth=7*(1-u)+1;
         c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
         c.restore();
       }
-      if(m.slot==="r"){
-        c.save();c.rotate(m.a);
-        for(let i=0;i<6;i++){
-          const x=45+i*42*u;
-          oval(c,x,0,4+u*5,10+u*28,"#0000",m.color);
-        }
-        c.restore();
-      }
-      if(m.slot!=="a")glow(c,0,0,m.n===3?137:84,m.color+"a0");
+      if(m.slot!=="a")glow(c,0,0,84,m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);
