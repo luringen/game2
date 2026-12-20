@@ -21,25 +21,28 @@ export function voyage(g){
   if(g.mode!=="dm"||g.place!=="arena"||g.chase)return null;
   const clock=g.phaseName==="play"?300-g.remaining:g.matchTime;
   const age=g.phaseName==="ready"?0:g.phaseName==="freeze"?300:Math.max(0,clock||0);
+  if(age<=75)return null;
+  const strength=.45*smooth(clamp((age-75)/8));
   const i=Math.min(4,Math.floor((age+4)/75));
-  const a=chapters[Math.min(3,Math.max(0,i-1))],b=chapters[Math.min(3,i)];
-  const k=i===0||i>3?0:smooth(clamp((age+4-i*75)/8));
+  const a=chapters[Math.min(3,Math.max(1,i-1))],b=chapters[Math.min(3,i)];
+  const k=i===1||i>3?0:smooth(clamp((age+4-i*75)/8));
   const t=g.calm?0:age, end=clamp((age-225)/75);
   const flash=!g.calm&&g.weather?Math.pow(Math.max(0,1-(g.weather[0]%6)*3),3):0;
   const mix=key=>blend(a[key],b[key],k);
-  return {a,b,k,t,end,flash,light:mix("light"),sea:mix("sea"),zenith:mix("zenith"),deck:mix("deck"),
+  return {a,b,k,t,end,strength,flash,light:mix("light"),sea:mix("sea"),zenith:mix("zenith"),deck:mix("deck"),
     wind:a.wind*(1-k)+b.wind*k,pulse:.5+.5*Math.sin(t*(2+end*2.7))};
 }
 
 export function tideSky(c,s,x,y,w,h){
   if(!s)return;
   c.save();
+  c.globalAlpha=s.strength;
   const sky=c.createLinearGradient(0,y,0,y+h);
   sky.addColorStop(0,s.zenith+"ca");sky.addColorStop(.46,s.sea+"81");sky.addColorStop(1,s.zenith+"ae");
   c.fillStyle=sky;c.fillRect(x,y,w,h);
   c.globalCompositeOperation="screen";
   c.strokeStyle=s.light;c.lineWidth=1.6;
-  c.globalAlpha=.27+s.flash*.4;
+  c.globalAlpha=s.strength*(.27+s.flash*.4);
   c.beginPath();
   for(let i=0;i<70;i++){
     const u=x+w*((i*.618+s.t*.013)%1),v=y+h*((i*.372+s.t*.05)%1);
@@ -53,6 +56,7 @@ export function tideSky(c,s,x,y,w,h){
 export function tideWater(c,g){
   const s=g.sky;if(!s)return;
   c.save();
+  c.globalAlpha=s.strength;
   for(const p of DM_LAGOONS){
     c.beginPath();c.ellipse(p.x,p.y,p.rx,p.ry,0,0,Math.PI*2);
     c.fillStyle=s.sea+"94";c.fill();
@@ -72,10 +76,11 @@ export function deckSky(c,g,x,y,w,h,pool){
   c.save();
   const sky=c.createLinearGradient(0,0,0,g.room.height);
   sky.addColorStop(0,s.zenith+"d6");sky.addColorStop(.45,s.deck+"c4");sky.addColorStop(1,s.zenith+"b5");
+  c.globalAlpha=s.strength;
   c.globalCompositeOperation="multiply";c.fillStyle=sky;c.fillRect(x,y,w,h);
   c.globalCompositeOperation="screen";
   if(s.flash){
-    c.globalAlpha=s.flash*.24;c.fillStyle="#bbdfff";c.fillRect(x,y,w,h);
+    c.globalAlpha=s.flash*.12;c.fillStyle="#bbdfff";c.fillRect(x,y,w,h);
     c.globalAlpha=s.flash*.65;c.strokeStyle="#caf6ff";c.lineWidth=2;
     const seed=Math.floor(g.weather[0]/6);
     c.beginPath();
@@ -89,7 +94,7 @@ export function deckSky(c,g,x,y,w,h,pool){
   }
   // Light catches the engraved compass and the brass inlay on each platform.
   c.save();c.translate(1220,739);c.strokeStyle=s.light;
-  c.globalAlpha=.38+.21*pulse+.19*end;c.lineWidth=1.6;
+  c.globalAlpha=s.strength*(.38+.21*pulse+.19*end);c.lineWidth=1.6;
   c.beginPath();
   for(let i=0;i<64;i++){
     c.rotate(Math.PI/32);c.moveTo(0,91);c.lineTo(0,i%8?95:108);
@@ -97,11 +102,11 @@ export function deckSky(c,g,x,y,w,h,pool){
   c.stroke();c.beginPath();c.arc(0,0,85,0,Math.PI*2);c.stroke();
   c.restore();
   for(const yy of [346,1132]){
-    c.strokeStyle=s.light;c.lineWidth=2;c.globalAlpha=.28+.23*pulse;
+    c.strokeStyle=s.light;c.lineWidth=2;c.globalAlpha=s.strength*(.28+.23*pulse);
     c.beginPath();c.roundRect(1068,yy-82,304,164,10);c.stroke();
   }
   const low=g.detail<2||g.input?.touch;
-  for(const [phase,weight] of [[s.a,1-s.k],[s.b,s.k]]){
+  for(const [phase,weight] of [[s.a,(1-s.k)*s.strength],[s.b,s.k*s.strength]]){
     if(!weight)continue;
     const fire=phase===chapters[1],moon=phase===chapters[3];
     for(let i=0;i<(low?7:13);i++){

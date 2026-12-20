@@ -1709,7 +1709,7 @@ function drawAuras(ctx, f, time) {
 
 function drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky) {
   ctx.save();
-  ctx.scale(facing*1.18,1.18);
+  ctx.scale(facing*1.27,1.27);
   ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*4);
   if(f.dodgeT>0)ctx.scale(1.12,.86);
   if(look.key!=="wick"){
@@ -1819,7 +1819,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - 58;
+  const plateY = f.y - 62;
   if (f.bounty) {
     ctx.save();
     ctx.translate(f.x,plateY-21);

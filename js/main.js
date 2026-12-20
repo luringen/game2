@@ -345,7 +345,7 @@ function portrait(canvas, look, time) {
   c.clearRect(0,0,size,size);
   c.save();
   c.translate(size/2,size*.64);
-  c.scale(size/74,size/74);
+  c.scale(size/79,size/79);
   drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look,unarmed:true},time);
   c.restore();
 }

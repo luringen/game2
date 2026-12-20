@@ -54,7 +54,7 @@ export function pirateBody(c,look,step,breath,flash,time,sky) {
     c.drawImage(atlas,x,y,w,h,-dw/2,-dh,dw,dh);
     if(sky){
       c.save();c.globalCompositeOperation="screen";
-      const alpha=c.globalAlpha*(.41+.17*sky.pulse+.35*sky.flash);
+      const alpha=c.globalAlpha*sky.strength*(.41+.17*sky.pulse+.35*sky.flash);
       for(const [phase,strength] of [[sky.a,1-sky.k],[sky.b,sky.k]]){
         if(!strength)continue;
         c.globalAlpha=alpha*strength;

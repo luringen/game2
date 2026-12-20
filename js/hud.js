@@ -37,7 +37,7 @@ function icon(c,key,x,y,size,color){
 function portraitArt(r){
   if(!portraits.has(r.look)){
     const a=document.createElement("canvas"); a.width=a.height=192;
-    const g=a.getContext("2d"); g.translate(96,118); g.scale(2.32,2.32);
+    const g=a.getContext("2d"); g.translate(96,118); g.scale(2.18,2.18);
     drawCharacter(g,{x:0,y:0,angle:Math.PI/2,look:r.look,unarmed:true},0);
     portraits.set(r.look,a);
   }
