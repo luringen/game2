@@ -149,6 +149,11 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
     }
     c.restore();
   }
+  if(slot==="sonic"){
+    glow(c,0,0,40,"#f351ffbc");
+    for(let i=0;i<4;i++)oval(c,-i*10,0,5,16-i*2,"#fc94ff33",i?"#ea73ff":"#fff");
+    c.restore();return;
+  }
   if(slot==="shell"){
     drawBullet(c,{x:0,y:0,vx:speed,vy:0,weapon:slot,r,color,life:t});
     c.restore();return;
@@ -206,6 +211,26 @@ export function battleArt(c,g){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   if(b.orbs)practiceDeck(c,b,t);
+  for(const f of g.fighters){
+    if(f.look.key!=="jet"&&!f.embers?.length)continue;
+    const trail=f.embers??=[];
+    while(trail.length&&g.time-trail[0].born>.48)trail.shift();
+    const last=trail.at(-1);
+    if(f.look.key==="jet"&&f.hero?.storm>0&&(!last||g.time-last.born>.025))
+      trail.push({x:f.x,y:f.y+18,born:g.time});
+    c.save();
+    for(const {x,y,born} of trail){
+      const size=Math.max(0,1-(g.time-born)/.48);
+      c.globalAlpha=size*.8;
+      glow(c,x,y,27*size,"#ff5306cc");
+      for(const d of [-1,1]){
+        const h=size*(17+7*Math.sin(t*23+x*d));
+        line(c,"#ff570d",8*size,x+d*6,y,x+d*8,y-h*.6,x+d*4,y-h);
+        line(c,"#ffe379",4*size,x+d*6,y,x+d*8,y-h*.6);
+      }
+    }
+    c.restore();
+  }
   for(const [x,y,heal,expires] of b.coins){
     if(!heal){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
     glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
@@ -270,6 +295,12 @@ export function battleArt(c,g){
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
     if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
+    else if(m.kind==="sonic"){
+      for(let j=0;j<3;j++){
+        const radius=m.r*Math.min(1,Math.sqrt(u)*(1-j*.16));
+        oval(c,0,0,radius,radius,"#f759ff13",j?"#ff8bff":"white");
+      }
+    }
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){

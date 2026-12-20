@@ -23,6 +23,12 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Knife","Lethal slash. At level 6, follow with three light blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
+const stormSkills={
+  titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
+  rocket:["jet","Blaze across the deck at 235% speed for 1s."],
+  flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],
+  sonic:["vortex","Fire a long-range shockwave. Knock back and stun nearby foes for 0.65s."]
+};
 const forms={
   mark:["barrage","Mark a distant circle"],leap:["jet","Blink up to 220 and pulse on arrival"],
   cone:["wave","Sweep a short fan"],fork:["twin","Strike two flanks at midrange"],
@@ -33,9 +39,9 @@ const forms={
 const effects={blast:"32 damage",slow:"17 damage and 1.15s slow",drain:"17 damage and heal 13 per hit",
   push:"17 damage and knockback",pull:"17 damage and pull inward"};
 fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
-  const [icon,text]=forms[form];
+  const [icon,text]=stormSkills[form]||forms[form];
   kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+(i*137)%647,
-    skills:[kits.wick.skills[0],[spell,text+" · "+effects[effect]+".",effect==="blast"?32:17,0,cd,icon],kits.wick.skills[2]]};
+    skills:[kits.wick.skills[0],[spell,stormSkills[form]?text:text+" · "+effects[effect]+".",stormSkills[form]?(form==="sonic"?16:0):effect==="blast"?32:17,0,cd,icon],kits.wick.skills[2]]};
 });
 export const gates=[[1],[1],[1]],portGates=gates;
 export function upgrade(look,l){return upgrades[l]}
@@ -106,6 +112,9 @@ export function heroEvent(g,m){
       else if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }
+  }else if(m.kind==="sonic"){
+    g.spark(m.x,m.y,color,25);
+    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<600){sfx.pulse(78,.36,.19);g.shake=3}
   }else if(m.kind==="void")g.spark(m.x,m.y,"#da9cff",16);
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);

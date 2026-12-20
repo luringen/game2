@@ -1,5 +1,5 @@
 import {kits} from "./heroes.js";
-import {atlas,front,fleetAtlas} from "./crew.js";
+import {atlas,front,fleetAtlas,stormAtlas} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -389,7 +389,7 @@ function selectLook(look) {
 }
 
 function buildRoster() {
-  for (const look of Object.keys(kits).map(key=>LOOKS[key])) {
+  for (const look of Object.keys(kits).map(key=>LOOKS[key]).sort((a,b)=>Number(b.fleet>=50)-Number(a.fleet>=50))) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.dataset.look = look.key;
@@ -402,7 +402,7 @@ function buildRoster() {
     roster.append(tile);
   }
   selectLook(selected);
-  for(const image of [front.image,atlas,fleetAtlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
+  for(const image of [front.image,atlas,fleetAtlas,stormAtlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
     for(const tile of roster.children) portrait(tile.firstChild,LOOKS[tile.dataset.look],0);
   },{once:true});
 }

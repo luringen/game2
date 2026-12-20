@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 12
+HERO_PROTOCOL = 13
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1191,7 +1191,7 @@ async def on_state(room, player, msg):
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
-        speed=340*(1+heroes.speed_bonus(player["level"]))*(.63 if player.get("brine",0)>now else 1)
+        speed=340*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=1140
         elif player.get("dash_end",0)>now:speed=990
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
@@ -1257,7 +1257,7 @@ def kill_player(room, victim, attacker):
         room["battle"].coins.append(dict(x=victim["x"],y=victim["y"],at=now,expires=now+8))
     if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
-    victim.update(brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
+    victim.update(storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
@@ -1407,11 +1407,13 @@ def finish_reel(room,now):
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"]:return
+    if heroes.active(victim,"astra",combat_time(room)):return
     if room.get("portgame"):
         if room["portgame"].done:return
         victim.update(channel=None,interrupted=combat_time(room)+.15)
         if attacker and source not in ("sniper","arc"):amount=max(1,round(amount*.76))
     if attacker and source==attacker["look"]+"q":amount=heroes.cap(victim)+victim["shield"]
+    if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]
     soaked = absorb(victim, amount)
     source=source or ("knife" if knife else "pistol")
@@ -2017,7 +2019,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265*(1+heroes.speed_bonus(bot["level"]))
+    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265*heroes.movement(bot,now)
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64

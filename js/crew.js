@@ -18,13 +18,15 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
   [key,{key,name:({brine:"Rime",dredge:"Fuse"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
+export const stormAtlas=new Image();
+stormAtlas.src="img/storm.png";
 export const fleetAtlas=new Image();
 fleetAtlas.src="img/fleet.webp";
 fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
   const key=name.toLowerCase(),body="#"+hex;
   const cloth="#"+hex.match(/../g).map(v=>Math.round(parseInt(v,16)*.42).toString(16).padStart(2,"0")).join("");
   crew[key]={key,name,body,cloth,accent:"#ffcd74",skin:"#ca854c",boot:"#482933",
-    gun:"#272432",gunTrim:body,fleet:i,form,effect,profile,frame:[i%10*192,Math.floor(i/10)*170,192,170]};
+    gun:"#272432",gunTrim:body,fleet:i,form,effect,profile,frame:i>=50?[(i%2)*624,i>=52?624:0,624,624]:[i%10*192,Math.floor(i/10)*170,192,170]};
 });
 
 // Rime shares Pearl's eight-direction rig with a separate ice palette.
@@ -172,7 +174,8 @@ export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
     const yaw=Math.cos(angle),away=Math.max(0,Math.min(1,-Math.sin(angle)*2+.12));
     c.translate(yaw*2,0);
     c.scale(1-.17*yaw*yaw,1);
-    if(fleetAtlas.naturalWidth)c.drawImage(fleetAtlas,...look.frame,-21,-36,42,37);
+    const art=look.fleet>=50?stormAtlas:fleetAtlas;
+    if(art.naturalWidth)c.drawImage(art,...look.frame,-21,-36,42,37);
     // Raise the embroidered collar across the face as the pirate turns away.
     if(away){
       c.save();c.globalAlpha*=away;

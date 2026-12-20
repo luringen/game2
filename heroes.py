@@ -16,7 +16,8 @@ KITS = {
 _catalog=Path(__file__).with_name("js").joinpath("fleet.js").read_text(encoding="utf-8-sig")
 FLEET={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,profile in
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
-KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in FLEET.items()})
+STORM={key:FLEET.pop(key) for key in ("jarl","jet","astra","echo")}
+KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in {**FLEET,**STORM}.items()})
 XP=(0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340)
 TRAINING_ORBS=[(2780+98*i,202) for i in range(14)]
 RESET=(4120,315)
@@ -49,7 +50,7 @@ def pos(p):
 
 def reset(p, practice=False):
     key=p["look"]
-    p.update(xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
+    p.update(storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -75,6 +76,13 @@ def spec(p,slot):
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
 
+def active(p,look,now):
+    return p.get("look")==look and p.get("storm_end",0)>now
+
+def movement(p,now):
+    boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
+    return (1+speed_bonus(p["level"]))*boost
+
 def public(p,now):
     if p.get("hero_key")!=p["look"]:return {}
     left=lambda end:round(max(0,end-now),2)
@@ -83,7 +91,7 @@ def public(p,now):
     if now<p["shadow"]:cds[2]=0
     if steps:cds[3]=0
     return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
-                move=1+speed_bonus(p["level"]),hookRange=hook_range(p["level"]),hookMax=hook_cd(p),
+                move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=hook_range(p["level"]),hookMax=hook_cd(p),
                 dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
@@ -136,7 +144,7 @@ class Arena:
     def targets(self,p):
         if not self.practice:
             for v in self.room["players"].values():
-                if v is not p and v["alive"] and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and not v["dodge"]:
+                if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and not v["dodge"]:
                     yield v
         if not p.get("npc"):
             for v in self.units:
@@ -256,7 +264,9 @@ class Arena:
         if slot=="e":
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
-            if key in FLEET:self.fleet_spell(p,a,d)
+            if key=="echo":self.projectile(p,a,"sonic",0,1080,860,14)
+            elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1,"astra":2}[key]
+            elif key in FLEET:self.fleet_spell(p,a,d)
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
             elif key=="rook":p.update(drain_end=now+5,rapid=now+5,drain_credit=0)
             elif key=="pearl":p.update(origin=pos(p),shadow=now+5,hidden=now+3)
@@ -300,6 +310,17 @@ class Arena:
         for v in list(self.targets(b["p"])):
             if dist(pos(b),pos(v))<=145:self.hit(b["p"],v,54,"e",atan2(v["y"]-b["y"],v["x"]-b["x"]))
 
+    def sonic_burst(self,b):
+        p=b["p"]
+        self.emit("sonic",id=p["id"],look="echo",x=b["x"],y=b["y"],r=215)
+        for v in list(self.targets(p)):
+            if dist(pos(v),pos(b))>215:continue
+            a=atan2(v["y"]-b["y"],v["x"]-b["x"])
+            if self.hit(p,v,16,"sonic",a) and v["hp"]:
+                self.push(v,a,175)
+                v.update(rope=None,hook_until=0,stun_end=max(self.now+.65,v.get("stun_end",0)))
+                v["root"]=max(v.get("root",0),v["stun_end"])
+
     def advance(self,b,dt):
         p,a=b["p"],b["a"]
         if "muzzle" in b:
@@ -313,6 +334,12 @@ class Arena:
             b["y"]+=sin(a)*travel/count
             b["left"]-=travel/count
             x,y=pos(b)
+            if b["slot"]=="sonic":
+                if (b["left"]<=.01 or self.blocked(x,y,14) or
+                        any(dist((x,y),pos(v))<=35 for v in self.targets(p))):
+                    self.sonic_burst(b)
+                    return False
+                continue
             if b["slot"]!="r" and self.blocked(x,y,5):
                 if not self.port and not self.practice and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):

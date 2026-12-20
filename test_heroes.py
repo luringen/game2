@@ -33,6 +33,33 @@ class Deathmatch(TestCase):
             self.now+=.05
             self.sim.tick(.05,self.now)
 
+    def test_storm_crew(self):
+        p=self.wick
+        for key,duration,move,loss in [("jarl",6,1,26),("jet",1,2.35,40),("astra",2,1.55,0)]:
+            p.update(look=key)
+            heroes.reset(p)
+            self.sim.cast(p,"e",0)
+            self.assertEqual(heroes.public(p,self.now)["storm"],duration)
+            self.assertEqual(heroes.movement(p,self.now),move)
+            server.hurt_player(self.room,p,self.rook,40)
+            self.assertEqual(p["hp"],116-loss)
+            self.now+=duration
+            self.sim.now=self.now
+            self.assertEqual(heroes.movement(p,self.now),1)
+            server.hurt_player(self.room,p,self.rook,40)
+            self.assertEqual(p["hp"],76-loss)
+
+    def test_sonic(self):
+        p=self.wick
+        p.update(look="echo")
+        heroes.reset(p)
+        self.sim.cast(p,"e",0)
+        self.advance(2)
+        for v in (self.rook,self.hex,self.pearl):
+            self.assertGreater(v["stun_end"],self.now)
+            self.assertEqual(v["hp"],heroes.cap(v)-16)
+        self.assertGreater(self.rook["x"],1180)
+
     def test_fleet(self):
         self.assertEqual(len(set(v[:2] for v in heroes.FLEET.values())),50)
         for key,(form,effect,cd) in heroes.FLEET.items():

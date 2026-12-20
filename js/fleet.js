@@ -48,5 +48,9 @@ export const fleet = [
   ["Lumi", "Plasma Bell", "Forked Sting", "719aff", "fork", "slow", 8, "coil"],
   ["Dune", "Sand Rifle", "Dust Devil", "f8bc6a", "veil", "push", 11, "scope"],
   ["Luna", "Orbit Scope", "Moonwalk", "bb90ff", "recoil", "slow", 9, "scope"],
-  ["Shen", "Dragon Maw", "Dragon's Breath", "ff5052", "recoil", "pull", 9, "horn"]
+  ["Shen", "Dragon Maw", "Dragon's Breath", "ff5052", "recoil", "pull", 9, "horn"],
+  ["Jarl", "Thunder Forge", "Storm Titan", "42e6ff", "titan", "defense", 15, "coil"],
+  ["Jet", "Ignition Pipe", "Rocket Boots", "ff7524", "rocket", "speed", 8, "pipe"],
+  ["Astra", "Halo Lance", "Sky Ascension", "ffe593", "flight", "flight", 16, "spear"],
+  ["Echo", "Bass Driver", "Sonic Break", "fa62ff", "sonic", "control", 12, "horn"]
 ];

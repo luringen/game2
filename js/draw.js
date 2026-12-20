@@ -1974,6 +1974,50 @@ function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
     ctx.restore();
 }
 
+function stormArt(c,f,t,left){
+  const key=f.look.key;
+  const ramp=Math.min(1,left*5,Math.max(0,({astra:2,jarl:6,jet:1}[key]-left)*5));
+  const open=Math.sin(ramp*Math.PI/2);
+  if(key==="astra"){
+    c.translate(0,-open*(32+3*Math.sin(t*7)));
+    glow(c,0,0,60,"#ffd75399");
+    for(const d of [-1,1]){
+      c.save();c.scale(d*open,1);c.translate(10,0);c.rotate(-.33+.21*Math.sin(t*12));
+      const feather=wash(c,-26,20,"#fff","#fff4c8","#71baff");
+      for(let i=0;i<8;i++){
+        c.rotate(.115);const w=57-i*4;
+        c.fillStyle=feather;c.strokeStyle="#b47e37";c.beginPath();c.moveTo(0,0);
+        c.quadraticCurveTo(13,-18,w,-24);c.quadraticCurveTo(w*.68,-4,0,0);c.fill();c.stroke();
+      }
+      c.restore();
+    }
+  }else if(key==="jarl"){
+    c.scale(1+.2*open,1+.2*open);
+    glow(c,0,0,53,"#18ccff9a");
+    c.save();c.rotate(t*2);c.shadowColor="#12dbff";c.shadowBlur=6;c.strokeStyle="#bbffff";c.lineWidth=1.6;
+    for(let i=0;i<3;i++){
+      c.rotate(2*Math.PI/3);c.beginPath();
+      for(let j=0;j<14;j++){
+        const a=j*.115,r=32+4*Math.sin(j*21+t*28+i*9);
+        c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }else if(key==="jet"){
+    for(const d of [-1,1]){
+      c.save();c.translate(d*9,19);c.rotate(Math.atan2(f.walkY||0,f.walkX||0));
+      for(let i=0;i<3;i++){
+        const w=(62-i*16+8*Math.sin(t*36+d))*open;
+        c.fillStyle=["#ff3803bc","#ff9f11","#fff9b4"][i];c.beginPath();c.moveTo(0,-7+i*2);
+        c.quadraticCurveTo(-w*.5,-9+i*3,-w,Math.sin(t*35)*4);
+        c.quadraticCurveTo(-w*.45,11-i*3,0,7-i*2);c.fill();
+      }
+      glow(c,0,0,21,"#ff9b17cf");c.restore();
+    }
+  }
+}
+
 export function drawCharacter(ctx, f, time, sky=null) {
   if (f.respawn > 0) return;
   ctx.save();
@@ -2030,6 +2074,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
+  if(f.hero?.storm>0)stormArt(ctx,f,time,f.hero.storm);
   if(f.hero?.hidden)ctx.globalAlpha*=.38;
   if(f.hero?.drain){
     glow(ctx,0,0,65,"#24ff808c");
@@ -2070,7 +2115,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - 62;
+  const plateY = f.y - 62 - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
