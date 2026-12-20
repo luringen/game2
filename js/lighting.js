@@ -1,3 +1,4 @@
+import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
 const blooms=new Map();
 function pool(c,x,y,r,color,alpha){
@@ -19,24 +20,38 @@ export function lightDeck(c,g,left,top,w,h){
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
   c.beginPath();c.rect(g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip();
-  const sky=c.createLinearGradient(0,0,0,g.room.height);
-  sky.addColorStop(0,night?"#12083073":hub?"#ff8e3630":"#ffe1a134");
-  sky.addColorStop(.55,night?"#30123833":"#ffd89108");
-  sky.addColorStop(1,night?"#050f3066":"#07204a41");
-  c.fillStyle=sky;c.fillRect(left,top,w,h);
+  const phase=g.sky;
+  if(phase)deckSky(c,g,left,top,w,h,pool);
+  else {
+    const sky=c.createLinearGradient(0,0,0,g.room.height);
+    sky.addColorStop(0,night?"#12083073":hub?"#ff8e3630":"#ffe1a134");
+    sky.addColorStop(.55,night?"#30123833":"#ffd89108");
+    sky.addColorStop(1,night?"#050f3066":"#07204a41");
+    c.fillStyle=sky;c.fillRect(left,top,w,h);
+  }
   // Project down-sun silhouettes and contact shadows outside actual cover.
   for(const b of g.blocks){
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
     const z=Math.min(28,Math.min(b.w,b.h)*.7);
     c.save();c.beginPath();c.rect(b.x-40,b.y-40,b.w+80,b.h+80);c.rect(b.x,b.y,b.w,b.h);c.clip("evenodd");
-    c.fillStyle="#09082144";
+    c.fillStyle=phase?phase.zenith+"88":"#09082144";
     for(let i=1;i<=3;i++){
       c.globalAlpha=.88/i;
       c.fillRect(b.x-i*2,b.y-i*2,b.w+i*4,b.h+i*4);
     }
     c.globalAlpha=.74;
-    c.translate(b.x+z*(.52+.22*drift),b.y+z*.75);c.fillRect(0,0,b.w,b.h);
+    c.translate(b.x+z*(.52+.22*drift),b.y+z*(phase?.58+.35*phase.pulse:.75));c.fillRect(0,0,b.w,b.h);
     c.restore();
+  }
+  if(phase){
+    c.globalAlpha=.38+phase.flash*.5;
+    c.fillStyle=phase.light;
+    for(const b of g.blocks){
+      if(!visible(b.x,b.y,Math.max(b.w,b.h)+10))continue;
+      c.fillRect(b.x,b.y,b.w,2);
+      c.fillRect(b.x,b.y,1.5,b.h);
+    }
+    c.globalAlpha=1;
   }
   c.globalCompositeOperation="screen";
   for(const f of g.fighters){
@@ -79,16 +94,24 @@ export function lightDeck(c,g,left,top,w,h){
   for(const y of [62,g.room.height-62]){
     for(let x=g.bank+128;x<g.room.width-g.bank-60;x+=394){
       if(!visible(x,y,190))continue;
-      pool(c,x,y,170,night?blood:fire,.38+.05*Math.sin(t*9+x));
+      const lamp=phase?.light||(night?blood:fire);
+      if(phase){
+        const flicker=.54+.09*Math.sin(t*9+x)+.06*Math.sin(t*17+x);
+        for(const [color,weight] of [[phase.a.light,1-phase.k],[phase.b.light,phase.k]]){
+          pool(c,x,y,205,color,weight*flicker);
+          c.save();c.translate(x,y);c.scale(.28,1);
+          pool(c,0,y<100?82:-82,158,color,weight*flicker*.52);c.restore();
+        }
+      }else pool(c,x,y,170,lamp,.38+.05*Math.sin(t*9+x));
       c.globalAlpha=1;c.globalCompositeOperation="source-over";
       c.fillStyle="#211a29";c.fillRect(x-9,y-14,18,26);
-      c.fillStyle="#e6993e";c.fillRect(x-7,y-10,14,18);
+      c.fillStyle=phase?lamp:"#e6993e";c.fillRect(x-7,y-10,14,18);
       c.fillStyle="#fff6ad";c.fillRect(x-4,y-8,8,14);
       c.fillStyle="#683825";c.fillRect(x-8,y-2,16,2);
-      c.globalCompositeOperation="screen";pool(c,x,y,38,fire,.95);
+      c.globalCompositeOperation="screen";pool(c,x,y,38,phase?(phase.k<.5?phase.a.light:phase.b.light):fire,.95);
     }
   }
-  if(q>0){
+  if(q>0&&!phase){
     for(let i=0;i<4;i++){
       const x=mid+840*Math.cos(i*1.63+t*.12),y=g.room.height*(.5+.39*Math.sin(i*1.3+t*.18));
       pool(c,x,y,night?380:495,night?"#8899c7":"#ffcf83",night?.14:.096);

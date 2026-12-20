@@ -1,3 +1,4 @@
+import {voyage,tideSky,tideWater} from "./voyage.js";
 import {atmosphere,lift,seaSpray,stormDeck} from "./tempest.js";
 import {drawBoss,huntEvent,huntWorld} from "./hunt.js";
 import {banner,stronghold,vaultFoam} from "./forts.js";
@@ -111,7 +112,7 @@ function intro(c,w,h,r,t,calm){
   c.restore();
   glow(c,0,0,124,"#67ffe59d");
   c.scale(3.35,3.35);
-  drawCharacter(c,{...hero,name:"",x:0,y:0,angle:Math.PI/2,respawn:0,emote:true,unarmed:true},calm?0:t);
+  drawCharacter(c,{...hero,name:"",x:0,y:0,angle:Math.PI/2,respawn:0,unarmed:true},calm?0:t);
   c.restore();
   c.translate(185+(1-k)*90,0);
   skull(c,0,-125,1.3);
@@ -183,7 +184,7 @@ function sample(r,t){
     g.weather=[mix(weather[0],weatherNext[0],u),weather[1],weather[2].map(([x,y],i)=>{
       const dest=weatherNext[2][i];
       return dest?[mix(x,dest[0],u),mix(y,dest[1],u)]:[x,y];
-    })];
+    }),weather[3]];
   }
   if(g.chase)g.supplies=objective;
   g.bombs=bombs.map(([owner,x,y,life,vx,vy])=>{
@@ -199,7 +200,6 @@ function sample(r,t){
     if(hero&&f.life===life){
       if(bits&1&&!f.dodgeT)sfx.dodge();
       if(bits&2&&!f.knifeT&&level<10)sfx.cue(4);
-      if(bits&4&&!f.emote)sfx.cue(27);
       if(rope&&!f.grapple)sfx.hook();
       if(wall&&!f.wall)sfx.pulse(810,.25,.13);
       if(level>f.level)g.levelUp(level);
@@ -209,7 +209,7 @@ function sample(r,t){
     Object.assign(f,{frameX:f.x??x,frameY:f.y??y,x:mix(x,q[0],u),y:mix(y,q[1],u),
       angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
       stun:p[14],boost:p[10],tired:p[11],slam:p[12]||0,ward:p[13],hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),
-      dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,emote:!!(bits&4),gold:!!(bits&8),
+      dodgeT:bits&1,knifeT:bits&2?(f.knifeT?Math.max(.01,f.knifeT-(t-(f.lastPose??t))):.34):0,lastPose:t,gold:!!(bits&8),
       drain:bits&64,invuln:bits&16,active:bits&32,grapple:rope?{x:rope[0],y:rope[1]}:null});
     animateCrew(f,elapsed);
     if(f.deadLife!==life)g.fighters.push(f);
@@ -272,7 +272,9 @@ function deck(c,w,h,r,dt,age){
   const z=r.zoom*(g.calm?1:1+.22*(1-ease((age-2.45)/1.5))+.038*ease(cut));
   c.scale(z,z);c.translate(-r.x,-r.y);
   const time=g.calm?0:g.time;
+  g.sky=voyage(g);
   drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
+  tideSky(c,g.sky,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   c.drawImage(g.room,0,0);
   if(g.mode==="dm"||g.chase){
@@ -293,6 +295,7 @@ function deck(c,w,h,r,dt,age){
   g.control=g.objective;
   g.flags=g.mode==="ctf"?g.objective||[]:[];
   lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  tideWater(c,g);
   harbour(c,g,time);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);
@@ -312,7 +315,7 @@ function deck(c,w,h,r,dt,age){
     c.save();lift(c,f);motion(c,f,time);
     if(f.bounty)drawOrbits(c,f,g.matchTime,g.calm);
     if(f.monster)drawBoss(c,g,f);
-    else drawCharacter(c,f,g.time);
+    else drawCharacter(c,f,g.time,g.sky);
     if(f.wall)barrier(c,f,time,g.calm);
     c.restore();
   }

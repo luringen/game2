@@ -136,7 +136,6 @@ export function practiceSpecial(g,ray=false){
  const f=g.player,key=ray?"ray":f.special;
  if(!ray&&(f.specialCd||f.gold))return;
  const {x,y,angle:a}=f,m={key,x,y,a,id:f.id};
- if(ray||key==="hand"||key==="blast")f.danceUntil=0;
  if(!ray)f.specialCd=1;
  if(key==="heal")f.hp=Math.min(100,f.hp+40);
  if(key==="boots"||key==="pierce")f.active=key==="boots"?1:6;
@@ -214,7 +213,7 @@ export function specialFx(g,m){
  if(key==="ray"){
    if(m.id===g.player.id)sfx.golden();
    const owner=g.fighters.find(f=>f.id===m.id);
-   if(owner){owner.gold=false;owner.recoil=12;owner.danceUntil=0}
+   if(owner){owner.gold=false;owner.recoil=12;}
    const d=Math.min(64,m.d);
    g.spark(x+d*Math.cos(m.a),y+d*Math.sin(m.a),"#ffe989",12);
    g.spark(x+m.d*Math.cos(m.a),y+m.d*Math.sin(m.a),"#ffb321",14);
@@ -246,23 +245,10 @@ export function effects(g,c){
    for(const b of g.range)if(b.hp)drawCharacter(c,b,g.time);
  }
  for(const f of g.fighters){
-   if(f.gold){
+   if(f.gold&&f.isPlayer){
      c.save();c.translate(f.x,f.y);c.rotate(f.angle);
-     glow(c,38,5,39,"#ffb31e52");
-     box(c,14,4,14,22,ink);box(c,17,7,8,16,"#814123");
-     for(let i=0;i<3;i++)box(c,17,11+i*4,8,1,gold);
-     box(c,11,-7,54,21,ink);box(c,14,-4,48,14,"#d77814");
-     box(c,14,-4,48,5,"#ffed91");box(c,40,2,20,3,"#643014");
-     for(let i=0;i<3;i++)box(c,44+i*6,-6,3,5,gold);
-     dot(c,27,4,13,ink);dot(c,27,4,10,gold);dot(c,27,4,7,"#984515");
-     dot(c,27,4,4,"#fff9da");
-     box(c,59,-9,9,23,ink);box(c,61,-6,5,17,gold);
-     glow(c,68,0,12+3*Math.sin(g.time*7),"#ffda67cf");
-     if(f.isPlayer){
-       c.setLineDash([12,6]);c.strokeStyle="#ffda67ae";c.lineWidth=1.5;
-       c.beginPath();c.moveTo(69,0);c.lineTo(1319,0);c.stroke();
-     }
-     c.restore();
+     c.setLineDash([12,6]);c.strokeStyle="#ffda67ae";c.lineWidth=1.5;
+     c.beginPath();c.moveTo(69,0);c.lineTo(1319,0);c.stroke();c.restore();
    }
    if(!f.active)continue;
    if(f.special==="boots"){

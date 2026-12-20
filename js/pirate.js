@@ -1,3 +1,4 @@
+import {weapon} from "./arsenal.js";
 import {wash,glow} from "./scenery.js";
 const tau=Math.PI*2,ink="#071322",gold="#ffc96b",aqua="#43ffec";
 function poly(c,color,...v){
@@ -316,24 +317,7 @@ export function launcherArt(c,age,trim){
  c.translate(-9*recoil,0);
  c.scale(1-.55*lower,1-.55*lower);
  c.globalAlpha*=1-lower;
- const body=(x,y,w,h,r,fill)=>{
-   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();
-   c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();
- };
- body(-6,-4,9,15,2,"#a25031");
- body(5,-13,15,6,2,"#344559");
- line(c,8,-11,15,-11,aqua,2);
- const steel=c.createLinearGradient(0,-8,0,8);
- for(const [stop,color] of [[0,"#253346"],[.22,"#acc6d7"],[.4,"#52657c"],[.74,"#22354c"],[1,"#122134"]])steel.addColorStop(stop,color);
- body(-4,-8,43,16,5,steel);
- for(const x of [19,31])body(x,-9,4,18,1,"#df9239");
- for(let i=0;i<3;i++)line(c,24+i*2.2,-4,24+i*2.2,0,ink,1.3);
- body(36-recoil*4,-10,8,20,2,steel);
- line(c,42-recoil*4,-7,42-recoil*4,7,ink,3);
- dot(c,8,2,12,ink);dot(c,8,2,10,"#ac6030");dot(c,8,2,8,"#273549");
- for(let i=0;i<6;i++)dot(c,8+9*Math.cos(i*tau/6),2+9*Math.sin(i*tau/6),1.2,gold);
- skull(c,8,2,.34);
- line(c,-3,-5,2,-5,trim||aqua,2);
+ weapon(c,"grenade",-12,0);
  c.translate(44-4*recoil,0);
  if(age<.095){
    c.save();c.globalAlpha*=1-age/.095;

@@ -172,7 +172,7 @@ export function stormDeck(c,weather){
   const [t,slams,swirls]=weather;
   c.save();
   for(const [x,y] of swirls){
-    c.globalAlpha=sat((t-4.5)/2)*stormFade(t);
+    c.globalAlpha=sat((t-4.5)/2)*stormFade(t,weather[3]);
     oval(c,x,y,42,42,"#05344b93",aqua,2);
     for(let i=0;i<24;i++){
       const u=(i*.618+t*1.1)%1,angle=i*4+t*8,r=23+u*48;
@@ -206,7 +206,7 @@ export function lift(c,f){
 export function seaSpray(c,g,left,top,width,height){
   if(!g.weather||g.calm)return;
   const t=g.weather[0];
-  c.save();c.globalAlpha=sat((t-4)/3)*stormFade(t);
+  c.save();c.globalAlpha=sat((t-4)/3)*stormFade(t,g.weather?.[3]);
   for(let i=0;i<60;i++){
     const u=(i*.39+t*.46)%1,x=left+width*((i*.618+t*.12)%1),y=top+height*((i*.371+u*.06)%1);
     c.beginPath();c.moveTo(x-70,y);c.quadraticCurveTo(x,y-38*u,x+62,y-5);
@@ -218,9 +218,9 @@ export function seaSpray(c,g,left,top,width,height){
 export function atmosphere(c,g){
   const w=g.cssW,h=g.cssH,t=g.weather?.[0]||0;
   if(!t&&!g.slow)return;
-  const force=sat((t-4)/3)*stormFade(t),slow=sat((g.slow||0)/3);
+  const force=sat((t-4)/3)*stormFade(t,g.weather?.[3]),slow=sat((g.slow||0)/3);
   c.save();
-  c.fillStyle="rgba(5,15,37,"+(.39*force+.42*slow)+")";c.fillRect(0,0,w,h);
+  c.fillStyle="rgba(5,15,37,"+((g.mode==="dm"?.08:.39)*force+.42*slow)+")";c.fillRect(0,0,w,h);
   const grad=c.createRadialGradient(w/2,h/2,1,w/2,h/2,Math.hypot(w,h)/2);
   grad.addColorStop(0,"#fff4c72b");grad.addColorStop(.58,"#121c3000");grad.addColorStop(1,"#000521d9");
   c.globalAlpha=Math.max(force,slow);c.fillStyle=grad;c.fillRect(0,0,w,h);
@@ -236,7 +236,7 @@ export function atmosphere(c,g){
       c.fillStyle=fog;c.fillRect(x-w*.28,0,w*.56,h);
     }
     if(!g.calm){
-      if(t%6<.15){c.fillStyle="#befaff25";c.fillRect(0,0,w,h)}
+      if(g.mode!=="dm"&&t%6<.15){c.fillStyle="#befaff25";c.fillRect(0,0,w,h)}
       for(let i=0;i<(g.input?.touch?46:96);i++){
         const x=(i*.618+t*(.81+i%4*.11))%1*w,y=(i*.803+t*.42)%1*h;
         line(c,x,y,x+16+i%25,y+9,"#d1ffff58",1);
@@ -261,7 +261,7 @@ export function forecast(g,msg){
   const t=msg.weather?.[0],last=g.weather?.[0]??-1;
   g.weather=msg.weather;
   g.slow=msg.slow||0;
-  sfx.cinematic(g.slow>0,t);
+  sfx.cinematic(g.slow>0,t,msg.weather?.[3]);
   if(t==null)return;
   if(t>=4.5&&Math.floor(t/6)!==Math.floor(last/6))sfx.rumble();
   for(const [x,y,at] of msg.weather[1]){

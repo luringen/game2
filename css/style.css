@@ -277,10 +277,9 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
 #touch .action i+i {left:52%;}
 #touch .dash,#touch .blade {right:calc(var(--edge) + var(--stick) + 7px);}
 #touch .dash {bottom:calc(var(--base) + var(--gap));padding-bottom:6px;}
-#touch .hook,#touch .bomb,#touch .dance,#touch .wall {bottom:calc(var(--base) + var(--gap)*2);}
+#touch .hook,#touch .bomb,#touch .wall {bottom:calc(var(--base) + var(--gap)*2);}
 #touch .wall {right:calc(var(--edge) + var(--gap));}
-#touch .bomb,#touch .dance {right:calc(var(--edge) + var(--gap)*2);}
-#touch:has(.bomb:not([hidden])) .dance {right:calc(var(--edge) + var(--gap)*3);}
+#touch .bomb {right:calc(var(--edge) + var(--gap)*2);}
 #touch .cooling {color:white;border-color:#789299;}
 #touch .live,#touch .flash,#touch .pickup .selected {animation:energize .36s ease-in-out infinite alternate;}
 @keyframes energize {to{box-shadow:0 0 16px #75ffe2,inset 0 0 12px #fff8;}}

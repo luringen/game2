@@ -1,3 +1,4 @@
+import {chapters} from "./voyage.js";
 import {rankLabel} from "./ranks.js";
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
@@ -26,7 +27,6 @@ export const icons={
   arc:"M14 2 4 14h7l-1 8 10-13h-7Z",
   sniper:"M1 9h12v3H7l-2 4H2ZM13 10h10m-3-2v4M7 6h6m-3 0v3",
   music:"M4 10h4l5-5v14l-5-5H4ZM16 9q3 3 0 6M19 6q6 6 0 12",
-  dance:"M9 17V5l11-2v12m-11 2a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3",
 };
 const paths={}, portraits=new Map(), cooldowns=new WeakMap();
 function icon(c,key,x,y,size,color){
@@ -37,8 +37,8 @@ function icon(c,key,x,y,size,color){
 function portraitArt(r){
   if(!portraits.has(r.look)){
     const a=document.createElement("canvas"); a.width=a.height=192;
-    const g=a.getContext("2d"); g.translate(96,108); g.scale(2.35,2.35);
-    drawCharacter(g,{x:0,y:0,angle:Math.PI/2,look:r.look,emote:true},0);
+    const g=a.getContext("2d"); g.translate(96,118); g.scale(2.32,2.32);
+    drawCharacter(g,{x:0,y:0,angle:Math.PI/2,look:r.look,unarmed:true},0);
     portraits.set(r.look,a);
   }
   return portraits.get(r.look);
@@ -90,7 +90,6 @@ export function abilities(h){
   add("hook","RMB","hook",f.grappleCd,f.grappleMax||(h.chase?CHASE_HOOK_CD:f.level>=13?5:7.5),!!f.grapple);
   if(!h.chase&&f.special)
     add(f.special,h.interacting?"V":"E",h.lounge?"KeyV":"KeyE",f.specialCd,h.lounge?1:cooldown[f.special],!!(f.active||f.gold));
-  if(!h.chase)add("dance","R","KeyR",0,2,f.emote);
   if(!h.chase){
     add("bomb","CTRL","ControlLeft",f.bombCd,10);
     add("wall",f.wall?"M4":"SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
@@ -171,6 +170,11 @@ function header(c,h,w){
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
     if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
   });
+  if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&!h.duelTitle&&!h.chest&&!h.player.drain){
+    const chapter=chapters[Math.min(3,Math.max(0,Math.floor((300-seconds)/75)))];
+    panel(c,mid-84,56,168,22,chapter.light,"#071522e6");
+    text(c,chapter.name,mid,67,13,chapter.light,158);
+  }
   if(h.player.drain>0&&!h.duelTitle){
     const y=h.chest?98:59;
     panel(c,mid-78,y,156,25,"#54ff9c","#082924ee");

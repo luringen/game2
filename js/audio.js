@@ -1,4 +1,4 @@
-export const stormFade=t=>Math.max(0,Math.min(1,(40-t)/3));
+export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
@@ -13,7 +13,7 @@ export class Sfx {
     // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
     // Gomu, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
-    // 25 Arc Cannon, 26 Void Sniper, 27 dance.
+    // 25 Arc Cannon, 26 Void Sniper.
     this.buffers=[];
     this.ctx = null;
     this.master = null;
@@ -37,7 +37,7 @@ export class Sfx {
     if (this.music) this.music.volume = this.musicVolume;
   }
 
-  cinematic(slow,t){
+  cinematic(slow,t,duration){
     const c=this.ctx;if(!c||!this.filter)return;
     const now=c.currentTime;
     if(this.slow!==slow){
@@ -57,7 +57,7 @@ export class Sfx {
       noise.start();this.wind=noise;this.windLevel=level;
       this.rumble();
     }
-    this.windLevel.gain.setTargetAtTime(.32*stormFade(t)*(.77+.22*Math.sin(t*2)),now,.23);
+    this.windLevel.gain.setTargetAtTime(.32*stormFade(t,duration)*(.77+.22*Math.sin(t*2)),now,.23);
     if(!(t<this.creakAt)){
       this.creakAt=t+3.4;
       for(let j=0;j<6;j++){
@@ -242,7 +242,7 @@ export class Sfx {
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }
       const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
-      for(let i=1;i<=29;i++)if(![3,10,15,17].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      for(let i=1;i<=29;i++)if(![3,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

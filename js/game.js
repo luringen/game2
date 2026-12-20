@@ -1,3 +1,4 @@
+import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
@@ -54,7 +55,6 @@ const KNIFE_REACH = 88;
 const THROW_SPEED=710, BOMB_FUSE=1.5;
 const GRAPPLE_CD = 7.5;
 const GRAPPLE_RANGE = 780;
-const TAUNT_RANGE = 450;
 const GRAPPLE_SPEED = 1120;
 const MATCH_LEN = 300;
 const PODIUM_LEN = 8;
@@ -735,12 +735,6 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    const canDance=this.phaseName==="hub" || (this.phaseName==="play" && (this.mode!=="monster"));
-    if(canDance && pressed("KeyR") && !f.danceLock && !f.root && !f.knifeT){
-      if(!(f.danceUntil>this.time))sfx.cue(27);
-      f.danceUntil=Infinity;
-    }
-    f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
     const speed = PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
@@ -786,7 +780,6 @@ export class Game {
     const bomb=pressed("ControlLeft")||pressed("ControlRight");
     if(bomb && !f.bombHeld && !f.bombCd && ["play","hub"].includes(this.phaseName)
        && !this.bombs.some(g=>g.owner===f.id)){
-      f.danceUntil=0;
       this.startLaunch(f,f.angle);
       const g={owner:f.id,x:f.x,y:f.y,vx:THROW_SPEED*Math.cos(f.angle),
         vy:THROW_SPEED*Math.sin(f.angle),life:BOMB_FUSE,pendingUntil:this.time+.8};
@@ -887,7 +880,6 @@ export class Game {
   knife(f) {
     // Send the closing step before the server checks melee reach.
     if(this.online){this.stateAcc=.05;this.sendState(0)}
-    f.danceUntil=0;
     const phantom=f.level>=10,reach=KNIFE_REACH+(phantom?24:0);
     f.knifeCd = KNIFE_CD;
     f.knifeT = 0.34;
@@ -999,7 +991,6 @@ export class Game {
     }
     if (this.phaseName === "podium") return;
     if (f.respawn > 0 || f.cooldown > 0) return;
-    if(f.gold||f.slots[f.slot]?.kind!=="shield")f.danceUntil=0;
     if(f.gold){
       if(this.place==="hub")practiceSpecial(this,true);
       else this.net.send({t:"gold",a:angle});
@@ -1805,7 +1796,6 @@ export class Game {
       y: Math.round(p.y),
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
-      dance:p.danceUntil>this.time,
       rope:p.grapple?[Math.round(p.grapple.x),Math.round(p.grapple.y)]:null,
       level:p.level,armed:p.slots[p.slot]?.kind,gold:!!p.gold,active:p.active,
       knife: p.knifeT > 0 ? 1 : 0,
@@ -2036,14 +2026,10 @@ export class Game {
         f.surfUntil = 0;
       }
       if(!f.isPlayer){
-        if(p.dancing && !f.wasDancing && this.player &&
-           Math.hypot(p.x-this.player.x,p.y-this.player.y)<=TAUNT_RANGE)sfx.cue(27);
-        f.wasDancing=p.dancing;
-        f.danceUntil=p.dancing?this.time+.25:0;
         f.grapple=p.rope?{x:p.rope[0],y:p.rope[1]}:null;
       }
       f.boost=p.boost;f.boostCd=p.boostCd;
-      if(!p.hp||transition){f.danceUntil=0;f.launch=null;}
+      if(!p.hp||transition){f.launch=null;}
       f.special=p.special;
       f.drain=p.drain||0;
       if(f.isPlayer && next==="hub" && !transition){
@@ -2255,7 +2241,6 @@ export class Game {
     if(owner){
       if(owner.launch && this.time-owner.launch.start>.2)owner.launch=null;
       owner.recoil=5.5;
-      owner.danceUntil=0;
     }
     const color = owner?.look.body || "#ffb03a";
     const angle = msg.a || 0;
@@ -2622,7 +2607,6 @@ export class Game {
 
   startLaunch(f,angle){
     if(f){
-      f.danceUntil=0;
       f.launch={start:this.time,angle};
       f.knifeT=0;
       f.recoil=9;
@@ -2851,7 +2835,6 @@ export class Game {
       return;
     }
     if(this.online&&!f.specialCd){
-      if(f.special==="hand"||f.special==="blast")f.danceUntil=0;
       this.net?.send({t:"special",a:f.angle});
     }
     sfx.useBlip();
@@ -3344,6 +3327,7 @@ export class Game {
     const dm=this.place==="arena"&&this.mode==="dm";
     const inset = dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     this.bank=inset;
+    this.sky=voyage(this);
     const width = this.room.width - inset*2;
     const height = this.room.height;
     const halfW = this.cssW / (2*view.scale);
@@ -3352,6 +3336,7 @@ export class Game {
     ctx.save();
     if ((this.place==="hub" && view.camX+halfW>2700) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
+      tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
       if(inset){
         ctx.save();
@@ -3402,6 +3387,7 @@ export class Game {
       touch: !!this.input.touch,
     });
 
+    tideWater(ctx,this);
     harbour(ctx,this,this.calm?0:this.time);
     if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
@@ -3467,12 +3453,11 @@ export class Game {
       if(this.mode==="dm"&&this.phaseName==="play"&&this.place==="arena"){
         pirateWake(ctx,f,this.calm?0:this.time,this.player?.nemeses?.includes(f.id));
       }
-      f.emote = !this.frozen && !this.chase && f.danceUntil > this.time;
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster)drawBoss(ctx,this,f);
       else {
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
-        drawCharacter(ctx,f,this.time);
+        drawCharacter(ctx,f,this.time,this.sky);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();

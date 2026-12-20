@@ -19,14 +19,29 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
 export const atlas = new Image();
 atlas.src = "img/crew.png";
 
-// Keep the torso upright independently of the weapon, which rotates through 360 degrees.
-export function pirateBody(c,look,step,dance,breath,flash,time) {
+// Alpha-masked rim light. At most four small masks per character.
+const rims=new Map();
+function rim(look,color){
+  const key=look.key+color;
+  if(rims.has(key))return rims.get(key);
+  const mask=document.createElement("canvas");
+  mask.width=mask.height=96;
+  const c=mask.getContext("2d");
+  c.drawImage(atlas,...look.frame,0,0,96,96);
+  c.globalCompositeOperation="source-in";
+  const light=c.createLinearGradient(10,0,68,85);
+  light.addColorStop(0,color);light.addColorStop(.45,color+"00");light.addColorStop(1,color+"77");
+  c.fillStyle=light;c.fillRect(0,0,96,96);
+  rims.set(key,mask);return mask;
+}
+// Keep the torso upright independently of the weapon.
+export function pirateBody(c,look,step,breath,flash,time,sky) {
   const [x,y,w,h]=look.frame;
   const scale=39/Math.max(w,h);
   const hover=look.key==="wick"?3+2*breath:0;
   c.save();
-  c.translate(dance*3,11-hover);
-  c.rotate(step*.065+dance*.22);
+  c.translate(0,11-hover);
+  c.rotate(step*.065);
   if(look.key==="wick" || look.key==="hex"){
     for(let i=0;i<5;i++){
       const u=(time*.65+i*.2)%1;
@@ -37,6 +52,16 @@ export function pirateBody(c,look,step,dance,breath,flash,time) {
   if(atlas.naturalWidth){
     const dw=w*scale, dh=h*scale;
     c.drawImage(atlas,x,y,w,h,-dw/2,-dh,dw,dh);
+    if(sky){
+      c.save();c.globalCompositeOperation="screen";
+      const alpha=c.globalAlpha*(.41+.17*sky.pulse+.35*sky.flash);
+      for(const [phase,strength] of [[sky.a,1-sky.k],[sky.b,sky.k]]){
+        if(!strength)continue;
+        c.globalAlpha=alpha*strength;
+        c.drawImage(rim(look,phase.light),-dw/2,-dh,dw,dh);
+      }
+      c.restore();
+    }
     if(flash>0){
       c.globalCompositeOperation="lighter";
       c.globalAlpha*=Math.min(.85,flash);

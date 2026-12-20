@@ -645,9 +645,10 @@ def combat_time(room,real=None):
 
 def storm_tick(room,now):
     remaining=room["deadline"]-now
-    start=180 if remaining>STORM_DURATION else STORM_DURATION
+    duration=75 if room["mode"]=="dm" else STORM_DURATION
+    start=150 if room["mode"]=="dm" else (180 if remaining>duration else duration)
     age=start-remaining
-    if room["overtime"] or room["started"]+start>room["deadline"] or not 0<=age<STORM_DURATION:
+    if room["overtime"] or room["started"]+start>room["deadline"] or not 0<=age<duration:
         room["weather"]=None
         return
     if not room.get("weather") or room.get("storm_start")!=start:
@@ -657,7 +658,7 @@ def storm_tick(room,now):
         for i in range(3):
             room["paths"].append((random.uniform(.26,.74),random.random()*math.tau))
     slams=room["slams"]
-    if room["next_wave"]<=age<STORM_DURATION-4:
+    if room["next_wave"]<=age<duration-4:
         room["next_wave"]=age+2.35
         targets=[p for p in room["players"].values() if p["alive"] and now>=p.get("vortex_safe",0)]
         for p in random.sample(targets,min(2,len(targets))):
@@ -674,7 +675,7 @@ def storm_tick(room,now):
             x=round(lo+(hi-lo)*(.18+.32*i+.105*math.sin(age*.65+phase)))
             y=round(arena_height(room)*(base+.16*math.cos(age*.78+phase)))
             vortices.append([x,y])
-    room["weather"]=[round(age,3),[[x,y,round(at,3)] for x,y,at,_ in slams],vortices]
+    room["weather"]=[round(age,3),[[x,y,round(at,3)] for x,y,at,_ in slams],vortices,duration]
     def vulnerable(p):
         return p["alive"] and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
     for slam in slams:
@@ -686,7 +687,7 @@ def storm_tick(room,now):
                 if room["mode"]!="hill":
                     p["brine"]=now+(CTF_SLOW_TIME if room["mode"]=="ctf" else 1.6)
                 hurt_player(room,p,None,12,source="kraken")
-    if 6.5<=age<STORM_DURATION-3:
+    if 6.5<=age<duration-3:
         for p in room["players"].values():
             if not vulnerable(p) or now<p.get("vortex_safe",0):continue
             if any(math.hypot(p["x"]-x,p["y"]-y)<41 for x,y in vortices):
@@ -730,7 +731,6 @@ def public_player(room, p, ult=False):
         "streak": p["streak"],
         "nemeses": [pid for pid,n in p.get("losses",{}).items() if n>=3] if room["mode"]=="dm" and room["phase"]=="play" else [],
         "dodge": 1 if p["dodge"] else 0,
-        "dancing": p.get("dancing",False) and p["alive"] and room["phase"] in ("hub","play"),
         "knife": 1 if p["knife"] else 0,
         "laser": 1 if p.get("laser") else 0,
         "kit": p.get("kit") or {},
@@ -1174,7 +1174,6 @@ async def on_state(room, player, msg):
         player["knife"]=player["laser"]=False
         return  # Finale snapshots go out once per server tick.
     can_act = player["wall_end"] <= now
-    player["dancing"] = bool(msg.get("dance")) and not msg.get("knife")
     player["dodge"] = can_act and bool(msg.get("dodge"))
     player["knife"] = can_act and bool(msg.get("knife"))
     player["laser"] = can_act and bool(msg.get("laser"))
@@ -1228,7 +1227,7 @@ def kill_player(room, victim, attacker):
     victim["armed"] = "pistol"
     victim.update(brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
-    victim.update(dancing=False,active=0,gold=False,pull=None,root=0)
+    victim.update(active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
     if victim.get("bot") or room["mode"] == "hill":
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] == "hill" else RESPAWN_DELAY)
@@ -1287,7 +1286,7 @@ def save_moment(room,now,event=None):
         for pid,p in room["players"].items():
             room["cast"][pid]=[p["name"],p["look"],p.get("special"),p.get("team"),p.get("cap",100)]
             if not p["alive"]:continue
-            bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],p.get("dancing"),
+            bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],False,  # Reserved replay bit.
                 p.get("gold"),p["safe"]>now,p.get("active",0)>now,p.get("drain_end",0)>now)) if v)
             actors[pid]=[round(p["x"]),round(p["y"]),round(p["a"],3),p["hp"],p["level"],
                          p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
@@ -2187,7 +2186,7 @@ def begin_match(room, mode, now):
     players = list(room["players"].values())
     for i, p in enumerate(players):
         p.update(brine=0,stun_end=0,vortex_safe=0)
-        p.update(drain_end=0,tide_until=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
+        p.update(drain_end=0,tide_until=0,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
@@ -2328,7 +2327,7 @@ def publish_result(room):
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
         spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
-        p.update(stun_end=0,vortex_safe=0,brine=0,dancing=False,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
+        p.update(stun_end=0,vortex_safe=0,brine=0,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
         p["alive"] = True

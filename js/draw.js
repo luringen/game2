@@ -1,3 +1,4 @@
+import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
@@ -1385,37 +1386,6 @@ function drawGroundAk(ctx) {
   ctx.stroke();
 }
 
-function drawHeldAk(ctx, x, y, flash) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = tint("#8a5a32", flash);
-  ctx.beginPath();
-  ctx.roundRect(-10, -2, 12, 8, 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = tint("#2a3128", flash);
-  ctx.beginPath();
-  ctx.roundRect(-2, -3.4, 30, 7, 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = tint("#171b1e", flash);
-  ctx.fillRect(26, -1.6, 16, 3.4);
-  ctx.strokeRect(26, -1.6, 16, 3.4);
-  ctx.fillStyle = tint("#c45c26", flash);
-  ctx.fillRect(10, -5, 4, 2.4);
-  ctx.fillStyle = tint("#4a4034", flash);
-  ctx.beginPath();
-  ctx.moveTo(4, 3.2);
-  ctx.quadraticCurveTo(8, 15, 16, 12);
-  ctx.lineTo(11, 3.2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
 function drawGroundLaser(ctx) {
   ctx.fillStyle = "#243044";
   ctx.beginPath();
@@ -1435,13 +1405,7 @@ function drawHeldBoard(ctx, x, y) {
   ctx.translate(x, y);
   ctx.rotate(-0.6);
   drawGroundBoard(ctx);
-  ctx.restore();
-}
-
-function drawHeldLaser(ctx, x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  drawGroundLaser(ctx);
+  weapon(ctx,"knife",-18,0);
   ctx.restore();
 }
 
@@ -1495,26 +1459,7 @@ function beachRound(ctx,kind,r) {
 function beachGun(ctx,kind,x,y) {
   ctx.save();
   ctx.translate(x,y);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  const barrel = (a,b,w,h,color) => {
-    ctx.fillStyle=color;
-    ctx.beginPath();
-    ctx.roundRect(a,b,w,h,2);
-    ctx.fill();
-    ctx.stroke();
-  };
-  barrel(-7,1,6,9,"#594054");
-  barrel(-13,-5,25,10,beachColors[kind]);
-  if (kind==="shell") {
-    for (const dy of [-5,0,5]) barrel(6,dy-2,12,4,"#ffe4b2");
-  } else if (kind==="bubble") {
-    blob(ctx,13,0,4,9,0,"#adfaff",1.8);
-    blob(ctx,13,0,2,6,0,"#196088",1);
-  } else {
-    barrel(7,-4,10,8,"#33415c");
-    barrel(14,-6,4,12,"#ffd76c");
-  }
+  weapon(ctx,kind==="bubble"?"arc":"grenade",-22,0);
   beachRound(ctx,kind,8);
   ctx.restore();
 }
@@ -1680,54 +1625,6 @@ function limb(ctx, x1, y1, x2, y2, color, width) {
   ctx.stroke();
 }
 
-function drawGun(ctx, x, y, look, flash) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = tint("#2c3038", flash);
-  ctx.beginPath();
-  ctx.roundRect(1, 3.5, 7, 9, 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = tint(look.gun, flash);
-  ctx.beginPath();
-  ctx.roundRect(0, -4.5, 16, 9, 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = tint(look.gunTrim, flash);
-  ctx.fillRect(6, -4.5, 3, 9);
-  ctx.fillStyle = tint("#1c2026", flash);
-  ctx.beginPath();
-  ctx.roundRect(14, -2.4, 7, 5, 1.5);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawRifle(ctx, x, y, look, flash) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = tint("#6a3d24", flash);
-  ctx.beginPath();
-  ctx.roundRect(-2, 2, 9, 8, 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = tint(look.gun, flash);
-  ctx.beginPath();
-  ctx.roundRect(-6, -3.2, 34, 6.5, 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = tint("#1c2026", flash);
-  ctx.fillRect(24, -2, 16, 4);
-  ctx.strokeRect(24, -2, 16, 4);
-  ctx.fillStyle = tint(look.gunTrim, flash);
-  ctx.fillRect(8, -4.4, 10, 2.2);
-  ctx.restore();
-}
-
 function heldKind(f) {
   const kind = f.slots?.[f.slot]?.kind;
   if (kind==="arc"||beachColors[kind]) return kind;
@@ -1756,33 +1653,6 @@ function drawHeldFlame(ctx, x, y) {
   ctx.restore();
 }
 
-function drawKnife(ctx, x, y, swing) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-1.1 + swing * 2.1);
-  ctx.fillStyle = "#e7eef6";
-  ctx.beginPath();
-  ctx.moveTo(0, -3);
-  ctx.lineTo(26, -1.2);
-  ctx.lineTo(28, 0.4);
-  ctx.lineTo(0, 3.4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.fillStyle = "#c5d0dc";
-  ctx.fillRect(8, -1.1, 12, 2);
-  ctx.fillStyle = "#6a3d24";
-  ctx.beginPath();
-  ctx.roundRect(-9, -3.4, 11, 7, 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#f0c14e";
-  ctx.fillRect(-1.5, -3.6, 2.4, 7.2);
-  ctx.restore();
-}
-
 function drawSlash(ctx, x, y, swing) {
   ctx.save();
   ctx.translate(x, y);
@@ -1793,19 +1663,6 @@ function drawSlash(ctx, x, y, swing) {
   ctx.beginPath();
   ctx.arc(0, 0, 16, -0.9, 0.8);
   ctx.stroke();
-  ctx.restore();
-}
-
-function drawMuzzle(ctx, x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = "#fff4c2";
-  star(ctx, 0, 0, 6, 3, 9);
-  ctx.fill();
-  ctx.fillStyle = "#ffb03a";
-  ctx.beginPath();
-  ctx.arc(0, 0, 4, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
@@ -1850,15 +1707,15 @@ function drawAuras(ctx, f, time) {
   }
 }
 
-function drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time) {
+function drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky) {
   ctx.save();
-  ctx.scale(facing,1);
+  ctx.scale(facing*1.18,1.18);
   ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*4);
   if(f.dodgeT>0)ctx.scale(1.12,.86);
   if(look.key!=="wick"){
     for(const d of [-1,1]){
-      const x=d*7+d*(step*4+ dance*2);
-      const y=13-Math.max(0,d*step)*6+d*dance*3;
+      const x=d*7+d*step*4;
+      const y=13-Math.max(0,d*step)*6;
       limb(ctx,d*6,5,x,y,tint(look.cloth,flash),6);
       blob(ctx,x+1,y,6,4.2,-step*.26,tint(look.boot,flash),1.6);
       blob(ctx,x,y-1,4,1.3,0,"#a46132",.6);
@@ -1866,27 +1723,11 @@ function drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time) {
     }
   }
   ctx.scale(1+breath*.017,1-breath*.014);
-  if(f.emote && look.key!=="mimic" && look.key!=="pinch"){
-    for(const d of [-1,1]){
-      const wave=d*dance;
-      ctx.save();
-      ctx.translate(d*12,3);
-      ctx.scale(d,1);
-      ctx.rotate(-.64+wave*.72);
-      limb(ctx,0,0,9,0,tint(look.cloth,flash),6);
-      blob(ctx,8,0,2.4,5,0,"#aa5c20",1);
-      blob(ctx,9,0,1.4,4.7,0,"#ffcf60",.7);
-      blob(ctx,13,0,4.3,4.3,0,tint(look.skin,flash),1.2);
-      ctx.fillStyle="#ffffff66";ctx.beginPath();ctx.ellipse(13,-2,2.8,1,0,0,Math.PI*2);ctx.fill();
-      blob(ctx,12,2,2,1.7,.3,look.skin,.7);
-      ctx.restore();
-    }
-  }
-  pirateBody(ctx,look,step,dance,breath,flash,time);
+  pirateBody(ctx,look,step,breath,flash,time,sky);
   ctx.restore();
 }
 
-export function drawCharacter(ctx, f, time) {
+export function drawCharacter(ctx, f, time, sky=null) {
   if (f.respawn > 0) return;
   ctx.save();
   ctx.fillStyle="#140e2852";
@@ -1907,11 +1748,10 @@ export function drawCharacter(ctx, f, time) {
   drawAuras(ctx, f, time);
   const look = f.look;
   const flash = f.hitFlash || 0;
-  const dance = f.emote ? Math.sin(time*(7.2+(look.key?.length||0)*.17)) : 0;
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
-  const bob=(1-gait)*breath*.95+gait*Math.cos(phase*2)*1.6-Math.abs(dance)*3;
+  const bob=(1-gait)*breath*.95+gait*Math.cos(phase*2)*1.6;
   const step=Math.sin(phase)*gait;
   const lean=(f.strafe||0)*.24;
 
@@ -1938,89 +1778,48 @@ export function drawCharacter(ctx, f, time) {
   const facing=Math.cos(f.angle)<-.001?-1:1;
   ctx.scale(1.22,1.22);
   const behind=Math.sin(f.angle)<-.52 && !(f.knifeT>0);
-  if(!behind) drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time);
+  if(!behind) drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky);
   ctx.save();
-  if (!f.emote && !f.unarmed) {
+  if (!f.unarmed || (f.gold && !f.wall)) {
     ctx.rotate(f.angle);
+    if(!f.knifeT)ctx.scale(1,facing);
     ctx.translate(-Math.min(3,(f.recoil||0)*.45),lean*5);
     limb(ctx, 7, 9, 14, 11, tint(look.cloth, flash), 5);
     blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
     const age=f.launch?time-f.launch.start:Infinity;
     if(age>=0&&age<.35&&!(f.knifeT>0)){
       ctx.save();
-      ctx.rotate(f.launch.angle-f.angle);
+      ctx.rotate(facing*(f.launch.angle-f.angle));
       ctx.translate(14,7);
       launcherArt(ctx,age,look.gunTrim);
       ctx.restore();
     }else if ((f.knifeT || 0) > 0) {
       const swing = 1 - f.knifeT / 0.34;
       drawSlash(ctx, 34, 6, swing);
-      if(f.level>=10){
-        ctx.save();ctx.translate(16,12);ctx.rotate(-1.55+2.9*swing);
-        ctx.shadowBlur=14;ctx.shadowColor="#bd39ff";ctx.strokeStyle="#f1bcff";ctx.lineWidth=3;
-        ctx.fillStyle="#200539";ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(58,-9);
-        ctx.lineTo(87,0);ctx.lineTo(58,9);ctx.lineTo(0,6);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.fillStyle="#c15cff";ctx.fillRect(3,-2,67,4);ctx.fillRect(0,-15,6,30);ctx.restore();
-      }else drawKnife(ctx, 16, 12, swing);
+      cutlass(ctx,swing,f.level>=10);
     } else {
-      const kind = heldKind(f);
-      const kick = f.recoil || 0;
-      if(kind==="arc" || kind==="ak" || kind==="sniper"){
-        const heavy=kind==="sniper", length=heavy?45:kind==="arc"?39:30, beam=kind==="arc"?"#54ddff":heavy?"#cf90ff":"#5efff1";
-        ctx.save();ctx.translate(14-kick,11);
-        ctx.fillStyle=INK;roundBox(ctx,0,-6,length,12,4);ctx.fill();
-        ctx.fillStyle="#657594";ctx.fillRect(4,-5,length-8,3);
-        ctx.fillStyle=beam;ctx.fillRect(6,-1,length-5,2);
-        for(let i=0;i<3;i++)ctx.fillRect(i*4+5,3,2,2);
-        if(heavy){ctx.fillStyle=INK;ctx.fillRect(7,-10,17,5);ctx.fillStyle=beam;ctx.fillRect(20,-9,4,3)}
-        if(heavy && f.cooldown>0 && f.sniperTime){
-          drawSlash(ctx,20,-7,1-f.cooldown/f.sniperTime);
-          const t=1-f.cooldown/f.reloadTime;
-          const bolt=19-12*Math.sin(Math.PI*t)**2;
-          ctx.fillStyle=INK;ctx.fillRect(6,-3,20,6);
-          ctx.fillStyle="#f2dfff";ctx.fillRect(bolt,-2,6,4);
-          ctx.fillStyle=beam;ctx.fillRect(bolt+2,2,3,5);
+      const kind=f.gold?"golden":heldKind(f), kick=f.recoil||0;
+      if(kind==="fire"){weapon(ctx,"pistol",6-kick,7);drawHeldFlame(ctx,44-kick,8)}
+      else if(kind==="board") drawHeldBoard(ctx,16-kick*.3,10);
+      else if(kind==="grenade"){
+        ctx.translate(16-kick,11);launcherArt(ctx,.22,look.gunTrim);
+      }else if(beachColors[kind] && kind!=="shell") beachGun(ctx,kind,27-kick,10);
+      else {
+        firearm(ctx,kind==="laser"?"ak":kind,kick,time,look.gunTrim);
+        if(kind==="sniper" && f.cooldown>0 && f.sniperTime){
+          const progress=1-f.cooldown/f.sniperTime;
+          drawSlash(ctx,32,1,progress);
+          ctx.fillStyle="#f2dfff";ctx.fillRect(32-10*Math.sin(Math.PI*progress),4,7,3);
         }
-        glow(ctx,length,0,10,beam+"a0");
-        if(kick>2){
-          ctx.translate(length,0);ctx.scale(kick/5,kick/5);
-          glow(ctx,6,0,24,beam+"99");
-          ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(13,-9);
-          ctx.lineTo(8,-3);ctx.lineTo(heavy?39:23,0);ctx.lineTo(9,3);
-          ctx.lineTo(13,8);ctx.lineTo(0,4);ctx.fill();
-          ctx.fillStyle="#ffffff";ctx.fillRect(0,-1.5,17,3);
-        }
-        ctx.restore();
-      } else if (beachColors[kind]) {
-        beachGun(ctx,kind,27-kick,10);
-        if (kick>3) drawMuzzle(ctx,46-kick,10);
-      } else if (kind === "sniper") {
-        drawRifle(ctx, 16 - kick, 11, look, flash);
-        if (kick > 3.2) drawMuzzle(ctx, 62 - kick, 11);
-      } else if (kind === "grenade") {
-        ctx.save();ctx.translate(16-kick,11);launcherArt(ctx,.22,look.gunTrim);ctx.restore();
-      } else if (kind === "fire") {
-        drawHeldFlame(ctx, 18 - kick * 0.4, 8);
-      } else if (kind === "board") {
-        drawHeldBoard(ctx, 16 - kick * 0.3, 10);
-      } else if (kind === "laser") {
-        drawHeldLaser(ctx, 16 - kick, 11);
-      } else if (kind === "ak") {
-        drawHeldAk(ctx, 14 - kick, 11, flash);
-        if (kick > 2) drawMuzzle(ctx, 48 - kick, 11);
-      } else {
-        drawGun(ctx, 16 - kick, 11, look, flash);
-        if (kick > 3.2) drawMuzzle(ctx, 40 - kick, 11);
       }
     }
   }
-
   ctx.restore();
-  if(behind) drawCrewMember(ctx,look,f,facing,lean,step,dance,breath,flash,time);
+  if(behind) drawCrewMember(ctx,look,f,facing,lean,step,breath,flash,time,sky);
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - 50;
+  const plateY = f.y - 58;
   if (f.bounty) {
     ctx.save();
     ctx.translate(f.x,plateY-21);
@@ -2774,7 +2573,7 @@ function drawHubLife(ctx, scene) {
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";
   ctx.fillText(scene.waiting ? "Waiting for "+scene.waiting+" at the podium" :
-    (scene.touch ? "Tap Dance to celebrate!" : "Press R to dance!"),cx,tv.y+175,scene.tvWidth);
+    "Choose a mode to set sail!",cx,tv.y+175,scene.tvWidth);
   ctx.restore();
 
 }

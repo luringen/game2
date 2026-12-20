@@ -92,7 +92,7 @@ function createSea(){
     if(gl.isContextLost())return false;
     const width=[384,576,832,1152][g.detail],height=Math.max(1,Math.min(1440,Math.round(width*h/w)));
     const duration=1/[20,30,45,60][g.detail];
-    const night=g.chase?1:g.weather?Math.max(0,Math.min(1,(g.weather[0]-4)/3,(40-g.weather[0])/3))*.58:0;
+    const night=g.chase?1:g.weather?Math.max(0,Math.min(1,(g.weather[0]-4)/3,((g.weather[3]??40)-g.weather[0])/3))*.58:0;
     if(cache&&cache.mode===g.mode&&cache.place===g.place&&cache.width===width&&cache.height===height&&time>=cache.time&&time-cache.time<duration&&
        x>=cache.x&&x+w<=cache.x+cache.w&&y>=cache.y&&y+h<=cache.y+cache.h){
       ctx.drawImage(buffer,cache.x,cache.y,cache.w,cache.h);return true;

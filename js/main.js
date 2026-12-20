@@ -344,9 +344,9 @@ function portrait(canvas, look, time) {
   const size = canvas.width;
   c.clearRect(0,0,size,size);
   c.save();
-  c.translate(size/2,size*.59);
-  c.scale(size/65,size/65);
-  drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look,emote:true},time);
+  c.translate(size/2,size*.64);
+  c.scale(size/74,size/74);
+  drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look,unarmed:true},time);
   c.restore();
 }
 

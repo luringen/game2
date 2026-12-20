@@ -52,7 +52,7 @@ export function installTouch(input, game, openChat) {
     </div>
     <div class="stick move"><span>MOVE</span></div>
     <div class="stick aim"><span>AIM</span></div>
-    ${["dash","blade","hook","wall","bomb","dance","hand","boots","heal","golden","blast","pierce"].map(id=>
+    ${["dash","blade","hook","wall","bomb","hand","boots","heal","golden","blast","pierce"].map(id=>
       `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<b></b><small></small>${id==="dash"?"<i></i><i></i>":""}</button>`).join("")}
     <button class="use" data-action="KeyE" hidden></button>
     <div class="loadout"></div>`;
@@ -221,7 +221,7 @@ export function installTouch(input, game, openChat) {
       b.classList.toggle("flash",a.flash);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
       label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),f.monster?({dash:"Rage 38",blade:"Devour",bomb:"Slam 55",hook:"Vision"})[a.id]:({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",dance:"Dance",wall:f.wall?"Lower":"Shield",bomb:"Grenade"})[a.id]);
+      label(b.querySelector("small"),f.monster?({dash:"Rage 38",blade:"Devour",bomb:"Slam 55",hook:"Vision"})[a.id]:({hand:"Mega",boots:"Boost",heal:"Heal",golden:"Gold",blast:"Boom",pierce:"Pierce",dash:f.monster?"Boost":"Dash",blade:f.level>=10?"Blade":"Knife",hook:"Hook",wall:f.wall?"Lower":"Shield",bomb:"Grenade"})[a.id]);
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
     slots.hidden=hud.chase||!hud.slots.length;
