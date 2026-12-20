@@ -2866,7 +2866,7 @@ export function drawBeachLife(ctx, scene) {
   if (!calm) motes(ctx,WORLD_W,WORLD_H,time);
 
   if(!wideDeck(scene.mode))for(const lagoon of dm?DM_LAGOONS:LAGOONS)drawWater(ctx,calm?0:time,lagoon);
-  if(scene.mode==="hill")stronghold(ctx,calm?0:time,scene.tint,calm?0:scene.pulse);
+  if(scene.mode==="hill")stronghold(ctx,calm?0:time,scene.tint,calm?0:scene.pulse,scene.rush);
   for(const flag of scene.flags||[])if(flag.state!=="carried")banner(ctx,flag,calm?0:time);
   if (scene.beams?.length) {
     ctx.save();

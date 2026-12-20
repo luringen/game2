@@ -174,7 +174,21 @@ def arena_width(room):
 
 HILL_START = ((470,390),(2330,954),(2330,390),(470,954))
 HUNT_START = ((1220,672),(480,890),(1960,890),(1220,210))
+SLAM_RADIUS = 290
 HILL_RADIUS = 226
+HILL_CORE = 94
+
+def crown_rush(room, now):
+    if room["mode"]!="hill" or room["phase"]!="play" or room.get("overtime") or now>=room["deadline"]:
+        return 0
+    left=30-(now-room["started"])%30
+    return left if left<=6 else 0
+
+def hill_gain(room,leader,now,dt):
+    bonus=crown_rush(room,now) and math.dist(position(leader),(1400,672))<=HILL_CORE
+    return dt*2 if bonus else dt
+
+
 HILL_TARGET = 45
 
 def mirrored(*pieces):
@@ -791,6 +805,7 @@ def match_blob(room):
         podium = [{"name": p["name"], "frags": p["frags"]} for p in ranked[:3]]
     return {
         "e": round(elapsed, 3),
+        "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         "proposal":room.get("proposal",""),"control":room.get("control",""),
         "invite":round(max(0,room.get("invite",0)-real),3),"ready":list(room.get("ready",())),
@@ -1919,7 +1934,7 @@ def plan_bot(room, bot, now):
         if bot["hp"]<45 and room["packs"][4]["ready"] and math.dist(pos,medicine)<400:
             goal=medicine
         elif not (distance_to_zone>520 and supplies and goal and math.dist(pos,goal)<175):
-            goal=(1400,672) if distance_to_zone>125 else None
+            goal=(1400,672) if distance_to_zone>(55 if crown_rush(room,now) else 125) else None
     if room["mode"]=="ctf":
         own=room["flags"][bot["team"]]
         enemy=room["flags"]["blue" if bot["team"]=="red" else "red"]
@@ -1963,7 +1978,11 @@ def move_bot(room, bot, dt, now):
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
-    if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
+    if not bot["dodge"]:
+        brine=now<bot.get("brine",0)
+        if room["mode"]=="hill" and (brine or math.dist(pos,(1400,672))<=HILL_CORE):
+            speed*=.38
+        elif brine:speed*=.63
     for offset in (0,.62,-.62,1.35,-1.35):
         nx = x + math.cos(angle+offset)*speed*dt
         ny = y + math.sin(angle+offset)*speed*dt
@@ -2263,7 +2282,7 @@ def final_score(room):
         winners={p["id"] for p in standings if p["team"]==team and not draw}
         detail=f'Blue {scores["blue"]}  ·  {scores["red"]} Red'
     elif mode=="hill" and standings:
-        detail=f'{standings[0]["objective"]:.2f} seconds in control'
+        detail=f'{standings[0]["objective"]:.2f} control points'
         draw=len(standings)>1 and standings[0]["objective"]==standings[1]["objective"]
         if draw:title,winners="Draw",set()
     elif mode=="monster":
@@ -2396,8 +2415,9 @@ def update_match(room, dt, now):
         room["control"]="contested" if len(inside)>1 else inside[0]["id"] if inside else ""
         if len(inside)==1:
             leader=inside[0]
-            leader["objective"]+=dt
-            if int(leader["objective"]/4)!=int((leader["objective"]-dt)/4) or room["overtime"]:
+            gain=hill_gain(room,leader,now,dt)
+            leader["objective"]+=gain
+            if int(leader["objective"]/4)!=int((leader["objective"]-gain)/4) or room["overtime"]:
                 moment(room,leader,65 if room["overtime"] else 18+leader["objective"]*.45,"KING OF THE KEEP")
             if not room.get("overtime"):
                 leader["objective"]=min(HILL_TARGET,leader["objective"])
@@ -2686,7 +2706,7 @@ def slam_wave(room,boss,now):
     x,y=position(boss)
     broadcast(room,dict(t="wave",x=x,y=y))
     for q in room["players"].values():
-        if q is boss or not exposed(q,now) or math.dist(position(q),(x,y))>226 or not clear_shot(room,(x,y),position(q)):continue
+        if q is boss or not exposed(q,now) or math.dist(position(q),(x,y))>SLAM_RADIUS or not clear_shot(room,(x,y),position(q)):continue
         q["hp"]=max(0,q["hp"]-42-5*room["crew_size"])
         if not q["hp"]:
             hunt_loss(room,boss,q,now)
@@ -2839,7 +2859,7 @@ def finale(room,dt,now):
                     direct=deck_clear(room,pos,goal,RADIUS*MONSTER_SIZE) if room.get("repairs") else beast_nav.clear(pos,goal)
                 if boost and direct:
                     hunt_action(room,p,"boost",now)
-                if 105<math.dist(pos,goal)<205 and now>=p["slam_at"] and now>=p["tired"]:
+                if 105<math.dist(pos,goal)<SLAM_RADIUS-21 and now>=p["slam_at"] and now>=p["tired"]:
                     hunt_action(room,p,"slam",now)
                     continue
                 if plan:

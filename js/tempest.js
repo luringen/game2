@@ -62,7 +62,7 @@ export function finalScore(c,g){
   const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
   const sub=r.mode==="dm"?"DEATHMATCH   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
-    r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" S HELD":
+    r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" PTS":
     row.id===r.hunter?"KRAKEN   /   "+row.objective+" LIVES TAKEN":"CREW   /   "+row.damage+" DAMAGE";
   c.save();
   const fade=c.createRadialGradient(w/2,h*.46,0,w/2,h*.46,Math.hypot(w,h)*.54);

@@ -742,7 +742,8 @@ export class Game {
     }
     f.danceLock=keys.has("KeyR");
     if(f.root>0) return;
-    const speed = PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    const hillSlow=this.phaseName==="play"&&this.mode==="hill"&&(f.brine>0||Math.hypot(f.x-1400,f.y-672)<=94);
+    const speed = PLAYER_SPEED * (hillSlow?.38:f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -3117,6 +3118,8 @@ export class Game {
     }
     if(msg.phase==="ready")this.flagUntil=0;
     this.overtime=msg.overtime;
+    if(msg.rush&&!this.rush)sfx.chime([392,523,659,784]);
+    this.rush=msg.rush||0;
     this.control=msg.control;
     this.accepted=msg.ready?.includes(this.netId);
     this.readyCount=msg.ready?.length||0;
@@ -3391,6 +3394,7 @@ export class Game {
 
       flags: this.flags, mode:this.mode, control:this.control,
       tint:this.control==="contested"?"#ff633b":this.fighters.find(f=>f.id===this.control)?.look.body||"#ffd062",
+      rush:this.rush,
       pulse:Math.max(0,((this.hillFlash||0)-this.time)/.75),
       beams: this.laserBeams(),
       result: this.result,
@@ -3555,7 +3559,7 @@ export class Game {
     const hud = {
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
-      point:this.time-this.pointAt<.42,
+      rush:this.rush,point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
       interacting:this.place==="hub"&&!!(atArcade(this.player)||nearbyMap(this.player)),
       player: this.player,

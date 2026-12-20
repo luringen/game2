@@ -78,8 +78,8 @@ export function abilities(h){
   }
   if(h.chase&&f.monster){
     add("dash","SPACE","Space",f.boostCd,2.6,f.boost>0);
-    add("blade","M4","Devour",f.slam?0:f.root,2,f.bite>0);
-    add("bomb","M5","Slam",f.slam_at,6,f.slam>0);
+    add("blade","M1","Devour",f.slam?0:f.root,2,f.bite>0);
+    add("bomb","M2","Slam",f.slam_at,6,f.slam>0);
     add("hook","E","KeyE",f.scan_at,11,f.vision>0);
     list.forEach((a,i)=>a.icon=["dash","devour","slam","vision"][i]);
     return list;
@@ -213,10 +213,18 @@ function header(c,h,w){
     const owner=h.rows.find(r=>r.id===h.control);
     const col=h.control==="contested"?hot:owner?.color||gold, half=Math.min(w*.47,185);
     panel(c,mid-half,52,half*2,36,col);
-    text(c,(h.overtime?"OVERTIME  ":"YOU  ")+(h.player.objective||0).toFixed(2)+" s",mid-half*.54,68,14,gold,half*.86);
-    text(c,owner?owner.name+"  "+owner.objective.toFixed(2)+" s":h.control?"CONTESTED · PAUSED":"TAKE THE HILL",mid+half*.45,68,14,"#fff",half);
+    text(c,(h.overtime?"OVERTIME  ":"YOU  ")+(h.player.objective||0).toFixed(2)+" pts",mid-half*.54,68,14,gold,half*.86);
+    text(c,owner?owner.name+"  "+owner.objective.toFixed(2)+" pts":h.control?"CONTESTED · PAUSED":"TAKE THE HILL",mid+half*.45,68,14,"#fff",half);
     line(c,mid-half+8,80,half*2-16,(h.player.objective||0)/45,h.control==="contested"?hot:mint);
-    if(h.point&&h.control===h.player.id)text(c,"+1",mid,101,17,mint);
+    const center=Math.hypot(h.player.x-1400,h.player.y-672)<=94;
+    const slow=center||h.player.brine>0;
+    if(h.rush||slow){
+      const label=h.rush?"CROWN RUSH   ·   "+Math.ceil(h.rush)+"s   ·   2× CENTER":"SLOWED   ·   38% SPEED";
+      const size=Math.min(246,w*.58);
+      panel(c,mid-size/2,91,size,24,h.rush?gold:mint);
+      text(c,label,mid,103,13,h.rush?gold:mint,size-10);
+    }
+    if(h.point&&h.control===h.player.id)text(c,"+1",mid,h.rush||slow?127:101,17,mint);
   }
 }
 function intro(c,h,w,height){
@@ -227,6 +235,21 @@ function intro(c,h,w,height){
     panel(c,-186,-height*.23-38,372,76,mint);
     text(c,"MATCH OVER",0,-height*.23-12,24,mint);
     text(c,"Results coming up",0,-height*.23+16,18);
+  }else if(h.mode==="ctf"&&h.phase==="ready"&&h.player.team){
+    const blue=h.player.team==="blue",accent=blue?"#74ccff":"#ff7685";
+    const team=blue?"BLUE":"RED",enemy=blue?"RED":"BLUE";
+    panel(c,-294,-115,588,230,accent,blue?"#082853f7":"#490e24f7");
+    text(c,"YOU ARE ON", -64,-83,17,"#fff4cd");
+    text(c,team+" CREW",-64,-42,43,accent);
+    const crew=h.rows.filter(r=>r.team===h.player.team);
+    crew.forEach((r,i)=>{
+      const x=-64+(i-(crew.length-1)/2)*190;
+      portrait(c,r,x-67,16,46);
+      text(c,r.isPlayer?"YOU":r.name,x+24,16,18,r.isPlayer?gold:"white",122);
+    });
+    text(c,"STEAL THE "+enemy+" FLAG",-64,79,20,"#fff4cd");
+    panel(c,151,-67,116,134,accent);
+    text(c,n,209,0,74,accent);
   }else if(h.phase==="reveal"){
     const chosen=h.rows.find(r=>r.id===h.selected);
     panel(c,-192,-63,384,126,gold);

@@ -130,12 +130,12 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
       c.restore();
       text(c,row.name+(row.id===id?" (you)":""),W*.47,y-7,24,"#fff",W*.36);
       box(c,200,y+17,(W-410)*row.objective/(top.objective||1),7,3,color);
-      text(c,row.objective.toFixed(2)+" s",W-125,y,26,color,142);
+      text(c,row.objective.toFixed(2)+" pts",W-125,y,26,color,142);
     });
     c.restore();return;
   }
   const titleY = portrait ? 114 : 86;
-  const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" s held":
+  const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" pts":
     result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+(row.objective===1?" capture":" captures"):
     result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
     row.frags+(row.frags===1?" kill":" kills")+"  ·  "+row.powerups+(row.powerups===1?" powerup":" powerups");

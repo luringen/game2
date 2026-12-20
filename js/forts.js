@@ -273,7 +273,8 @@ export function banner(c,flag,t,back=false){
   const mark=flag.team==="blue"?"⚓":"☠";
   c.strokeText(mark,0,0);c.fillText(mark,0,0);c.restore();
 }
-export function stronghold(c,t,color,pulse){
+const crownCover=terrain("hill").filter(b=>Math.hypot(b.x+b.w/2-1400,b.y+b.h/2-672)<226);
+export function stronghold(c,t,color,pulse,rush=0){
   c.save();c.translate(1400,672);
   c.shadowBlur=15;c.shadowColor=color;
   disk(c,0,0,226,color+"38",color,6);
@@ -291,6 +292,32 @@ export function stronghold(c,t,color,pulse){
   disk(c,0,0,214,null,"#fff5ce",2);c.setLineDash([]);
   if(pulse>0){c.globalAlpha=pulse;disk(c,0,0,226*(1-pulse),null,color,8);c.globalAlpha=1}
   c.shadowBlur=0;halo(c,0,0,162,color+"94");
+  const core=rush?"#ffdb68":"#63ebff";
+  disk(c,0,0,94,rush?"#994606ab":"#0b345abb",core,3);
+  c.save();
+  for(let i=0;i<3;i++){
+    c.rotate(t*.32+2.094);
+    c.beginPath();c.arc(0,0,80-i*10,0,1.66);c.strokeStyle=core+"99";c.lineWidth=3;c.stroke();
+  }
+  c.restore();
+  c.fillStyle=ink;c.fillRect(-68,40,136,25);
+  c.textAlign="center";c.font="900 16px sans-serif";c.fillStyle=core;
+  c.fillText(rush?"SLOW  /  2×":"SLOW",0,58);
+  // Paint collision faces last, above the rotating scoring boundary.
+  for(const b of crownCover){
+    const x=b.x-1400,y=b.y-672;
+    c.lineWidth=6;c.strokeStyle="#100f22";c.strokeRect(x,y,b.w,b.h);
+    c.fillStyle="#402536";c.fillRect(x,y,b.w,b.h);
+    c.lineWidth=3;c.strokeStyle="#ffcc72";c.strokeRect(x+2,y+2,b.w-4,b.h-4);
+    for(const dy of [7,23,39]){
+      c.fillStyle="#b86a42";c.fillRect(x+5,y+dy,b.w-10,11);
+      c.fillStyle="#ffbb65";c.fillRect(x+5,y+dy,b.w-10,2);
+    }
+    for(const dx of [7,b.w-13]){
+      c.fillStyle="#152537";c.fillRect(x+dx,y+4,6,b.h-8);
+      for(const dy of [10,b.h-10])disk(c,x+dx+3,y+dy,2,brass);
+    }
+  }
   c.translate(0,-53+Math.sin(t*3)*3);
   path(c,[[-54,-29],[-23,-7],[0,-43],[23,-7],[54,-29],[40,24],[-40,24]],ink,6,brass);
   path(c,[[-40,6],[40,6],[39,18],[-39,18]],"#995025",3,"#ffc248");

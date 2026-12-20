@@ -87,15 +87,9 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
-// Intercept browser navigation while the hunter uses side buttons.
+// Keep Mouse4 for lowering the shield during normal combat.
 for(const type of ["mousedown","mouseup","auxclick"]){
   window.addEventListener(type,event=>{
-    if(game.chase&&game.player?.monster&&[3,4].includes(event.button)){
-      event.preventDefault();
-      if(type==="mousedown"&&!game.menuOpen&&!game.consoleOpen&&!game.chatOpen)
-        game.net?.send({t:event.button===3?"bite":"slam"});
-      return;
-    }
     if(event.button!==3 || game.phaseName!=="play" || game.place!=="arena")return;
     event.preventDefault();
     if(type==="mousedown")game.setWall(false);
@@ -104,6 +98,15 @@ for(const type of ["mousedown","mouseup","auxclick"]){
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
+  if(game.chase&&game.player?.monster&&event.target===canvas&&(event.button===0||event.button===2)){
+    if(game.chatOpen)return;
+    if(event.button===2||(!overMusicButton(event)&&volumeFromPointer(event)==null)){
+      event.preventDefault();
+      game.net?.send({t:event.button===0?"bite":"slam"});
+      sfx.unlock();
+      return;
+    }
+  }
   if (event.button === 2) {
     event.preventDefault();
     input.mouse.right = input.mouse.hookTap = true;

@@ -281,7 +281,7 @@ function deck(c,w,h,r,dt,age){
       c.fillStyle="#130c3866";c.fillRect(0,0,2440,1344);huntWorld(c,g);
     }else for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo]);
   }else if(g.mode==="hill"){
-    stronghold(c,time,g.objective==="contested"?"#ff633b":r.cast.get(g.objective)?.look.body||gold,0);
+    stronghold(c,time,g.objective==="contested"?"#ff633b":r.cast.get(g.objective)?.look.body||gold,0,g.matchTime<150&&g.matchTime%30>=24);
   }else if(g.mode==="ctf"){
     vaultFoam(c,time);
     for(const flag of g.objective||[]){

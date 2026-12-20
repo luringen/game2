@@ -2,6 +2,7 @@ import {seaBeast} from "./pirate.js";
 import {sfx} from "./audio.js";
 
 const gold="#ffcf80", ice="#85fff1", red="#ff7054", tau=Math.PI*2;
+const SLAM_RADIUS=290;
 const drops={Heal:["+","#5effac"],Ward:["◆","#78cfff"],Overcharge:["ϟ","#fb9aff"],
   Dash:["»",ice],Fury:["↑",red],Haste:["➤",gold]};
 function ring(c,x,y,r,color,width=2,fill=""){
@@ -74,16 +75,16 @@ export function huntWorld(c,g){
     if(f.ward)ring(c,f.x,f.y,39,ice,3,"#50ccff40");
     if(f.haste||f.fury||f.charge)ring(c,f.x,f.y,34,f.fury?red:f.charge?"#fb9aff":gold);
     if(f.slam){
-      ring(c,f.x,f.y,226,red,4,"#ff44221f");
-      ring(c,f.x,f.y,226*Math.max(0,1-f.slam/.65),gold,5);
+      ring(c,f.x,f.y,SLAM_RADIUS,red,4,"#ff44221f");
+      ring(c,f.x,f.y,SLAM_RADIUS*Math.max(0,1-f.slam/.65),gold,5);
     }
   }
   const wave=g.huntFx?.wave;
   if(wave&&g.time-wave.at<.46){
     const u=(g.time-wave.at)/.46;
     c.globalAlpha=1-u;
-    ring(c,wave.x,wave.y,226*(1-(1-u)**5),gold,13*(1-u),"#ff653533");
-    ring(c,wave.x,wave.y,226*u,red,5);
+    ring(c,wave.x,wave.y,SLAM_RADIUS*(1-(1-u)**5),gold,13*(1-u),"#ff653533");
+    ring(c,wave.x,wave.y,SLAM_RADIUS*u,red,5);
   }
   c.restore();
 }
@@ -180,6 +181,6 @@ export function huntHud(c,g){
     p.eaten?"RESPAWNING":p.monster?"STAMINA "+Math.floor(b.energy)+(p.vision?"   VISION "+Math.ceil(p.vision):""):
     "PULSE LASER   "+p.hp+" HP   "+(fx.until>g.time?fx.pick:boosts);
   text(c,info,x,h-(mobile?22:94),mobile?13:16,ice,mobile?w*.49:w*.8);
-  if(p.monster&&!mobile)text(c,"Rage 38    Devour    Slam 55    Vision",x,h-114,14,gold);
+  if(p.monster&&!mobile)text(c,"SPACE Rage    M1 Devour    M2 Slam    E Vision",x,h-114,14,gold);
   c.restore();
 }
