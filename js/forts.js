@@ -101,37 +101,27 @@ function berth(c,x,y,team){
 }
 
 // The dashed waterline coincides with the server's slow boundary.
-export function vaultFoam(c,t){
-  c.save();c.translate(1400,672);
-  disk(c,0,0,126,"#075477ad","#78fff2",4);
-  for(let i=0;i<4;i++){
-    c.rotate(t*.32+tau/4);
-    c.beginPath();c.arc(0,0,116-i*14,0,1.35);
-    c.strokeStyle=i%2?"#42dcdbaa":"#d6ffffbb";c.lineWidth=3;c.stroke();
+function foamLine(c,t,x,y,a,len){
+  c.save();c.translate(x,y);c.rotate(a);
+  c.fillStyle="#0d4067bc";c.fillRect(0,-9,len,18);
+  for(let j=0;j<2;j++){
+    c.beginPath();
+    for(let i=0;i<=len;i+=4)c.lineTo(i,Math.sin(i*.11+t*4+j)*3+j*6-3);
+    c.strokeStyle=j?"#2feacc":"#b9ffff";c.lineWidth=2;c.stroke();
   }
+  for(let i=0;i<8;i++)disk(c,((i+t*.45)%8)*len/8,6*Math.sin(i+t*3),2,"#eaffff");
   c.restore();
-  c.save();c.translate(1400,672);
-  c.fillStyle="#072135ed";c.fillRect(-50,64,100,26);
-  c.textAlign="center";c.font="900 16px sans-serif";c.fillStyle="#91fff1";
-  c.fillText("SLOW",0,83);
-  c.restore();
-  c.save();
+}
+
+export function vaultFoam(c,t){
+  foamLine(c,t,1400,0,Math.PI/2,1344);
   for(const mirror of [false,true]){
     c.save();if(mirror){c.translate(2800,0);c.scale(-1,1)}
     for(const [x,y,a,len] of [[55,390,0,189],[365,390,0,109],[55,954,0,189],[365,954,0,109],[474,570,Math.PI/2,204]]){
-      c.save();c.translate(x,y);c.rotate(a);
-      c.fillStyle="#0d4067bc";c.fillRect(0,-9,len,18);
-      for(let j=0;j<2;j++){
-        c.beginPath();
-        for(let i=0;i<=len;i+=4)c.lineTo(i,Math.sin(i*.11+t*4+j)*3+j*6-3);
-        c.strokeStyle=j?"#2feacc":"#b9ffff";c.lineWidth=2;c.stroke();
-      }
-      for(let i=0;i<8;i++)disk(c,((i+t*.45)%8)*len/8,6*Math.sin(i+t*3),2,"#eaffff");
-      c.restore();
+      foamLine(c,t,x,y,a,len);
     }
     c.restore();
   }
-  c.restore();
 }
 
 export function tideMark(c,f,t){

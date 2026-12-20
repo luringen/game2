@@ -41,13 +41,10 @@ def in_vault(x,y):
     return min(x,FORT_WIDTH-x)<=474 and 390<=y<=954
 
 CTF_SLOW_TIME = 1.8
-CTF_TIDE_RADIUS = 126
-
-def in_mid_tide(x,y):
-    return (x-FORT_WIDTH/2)**2+(y-WORLD_H/2)**2 <= CTF_TIDE_RADIUS**2
 
 def vault_crossing(p,old,now):
-    if in_vault(*old)!=in_vault(p["x"],p["y"]) or in_mid_tide(*old) or in_mid_tide(p["x"],p["y"]):
+    crossed_mid = (old[0] < FORT_WIDTH/2) != (p["x"] < FORT_WIDTH/2)
+    if crossed_mid or in_vault(*old)!=in_vault(p["x"],p["y"]):
         p["tide_until"]=now+CTF_SLOW_TIME
 
 
@@ -2390,8 +2387,6 @@ def update_match(room, dt, now):
         tick_flags(room,now)
         for p in room["players"].values():
             if p["alive"] and p["team"]:
-                if in_mid_tide(p["x"],p["y"]):
-                    p["tide_until"]=now+CTF_SLOW_TIME
                 flag_contact(room,p,now)
                 if max(room["ctf_score"].values())>=3:break
         if max(room["ctf_score"].values() or [0])>=3 and now<room["deadline"]:
