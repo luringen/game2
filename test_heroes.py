@@ -327,7 +327,7 @@ class Deathmatch(TestCase):
         heroes.reset(p)
         p.update(weapon=2,level=3)
         self.sim.cast(p,"a",0)
-        self.assertEqual([s[9] for s in self.sim.snapshot()["shots"]],list(range(5)))
+        self.assertEqual(len(self.sim.snapshot()["shots"]),5)
         self.assertEqual([s["a"] for s in self.sim.shots],list(heroes.SHELL_SPREAD))
         self.assertEqual([s["damage"] for s in self.sim.shots],[16]*5)
 

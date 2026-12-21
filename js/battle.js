@@ -127,7 +127,7 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
   if(slot==="slam")line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
   c.restore();
 }
-function shot(c,[id,owner,key,slot,x,y,a,r,speed,pellet=0],g,t){
+function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   const color=kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
@@ -156,7 +156,7 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed,pellet=0],g,t){
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
   if(key==="jet"){
-    jetShot(c,slot,id,t,pellet);c.restore();return;
+    jetShot(c,slot,id,t);c.restore();return;
   }
   const skin=crew[key]?.fleet;
   if(skin!=null){

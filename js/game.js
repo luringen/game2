@@ -2412,7 +2412,7 @@ export class Game {
       }
       if(killer?.isPlayer){
         if(msg.hp>0&&this.time>=(this.confirmAt||0)){
-          sfx.pulse(msg.soaked?620:killer.look.key==="jet"?1510:1280,.085,.065);
+          sfx.pulse(msg.soaked?620:1280,.085,.065);
           this.confirmAt=this.time+.09;
         }
         this.hitUntil=this.time+.16;

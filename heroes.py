@@ -318,9 +318,9 @@ class Arena:
                 self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50 if sniper else 26)
             elif p["weapon"]==2:
                 # The original volley shared one muzzle, then spread over a one-second flight.
-                for index,offset in enumerate(SHELL_SPREAD):
+                for offset in SHELL_SPREAD:
                     self.projectile(p,a+offset,"shell",damage,length,SHELL_SPEED,5)
-                    self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=26,pellet=index)
+                    self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=26)
             else:
                 self.projectile(p,a,slot,damage,length,960,8)
                 self.shots[-1].update(x=origin[0],y=origin[1])
@@ -592,7 +592,6 @@ class Arena:
                            for v in self.units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
-                           + ([b["pellet"]] if "pellet" in b and b["p"].get("look")=="jet" else [])
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)] for z in self.zones],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

@@ -22,24 +22,27 @@ function ring(c,r,color,w,start=0,end=2*Math.PI){
 }
 
 // Shoulder, elbow and wrist follow the same release pose as the projectile.
-function arm(c,x,y,side,open){
+function arm(c,x,y,side,open,down){
   c.save();
-  const ex=x*.47-1,ey=y*.51+side*11;
-  stroke(c,ink,8,4,side*8,ex,ey,x,y);
-  stroke(c,"#434238",5,4,side*8,ex,ey,x,y);
+  // Keep the shoulder at belt height even when the aim turns left.
+  const sy=5*down+side*5,ex=x*.52,ey=y*.42+sy+side*2;
+  stroke(c,ink,6,5,sy,ex,ey,x,y);
+  stroke(c,"#514734",4,5,sy,ex,ey,x,y);
   c.translate(x,y);c.rotate(Math.atan2(y-ey,x-ex));
-  c.save();c.translate(-12,0);
-  plate(c,cuff,"#263336",ink,1.4);
-  stroke(c,brass,1.4,1,-3,1,3);
-  stroke(c,lime,1.1,3,-2,8,0,3,2);
+  c.save();c.translate(-9,0);c.scale(.66,.7);
+  plate(c,cuff,"#39352f",ink,1.3);
+  stroke(c,brass,1.5,2,-3,2,3);
+  stroke(c,"#acc647",1,5,-2,8,0,5,2);
   c.restore();
-  stroke(c,ink,7,-2,0,1,0);
+  // Leather palm with curled knuckles that open on release.
+  stroke(c,ink,6.6,-2,0,1,0);
+  stroke(c,"#59412c",4.6,-2,0,1,0);
   for(let j=-1;j<=1;j++){
-    const end=2+open*(j===0?4:3);
-    stroke(c,"#8d693b",1.65,0,j*1.8,end,j*(1.55+open));
-    stroke(c,"#ffe2a1",.75,1,j*1.8,end,j*(1.55+open));
+    const end=2+open*(j===0?3:2);
+    stroke(c,ink,1.9,0,j*1.55,end,j*(1.3+open));
+    stroke(c,"#b08a54",1.1,.5,j*1.55,end,j*(1.3+open));
   }
-  stroke(c,brass,2,-1,-3*side,2,-2*side);
+  stroke(c,"#d4ab69",1.7,-1,-2*side,1,-1*side);
   c.restore();
 }
 function disc(c,t,size){
@@ -53,7 +56,7 @@ function disc(c,t,size){
   }
   c.restore();
 }
-function cut(c,u,saber){
+function cut(c,u,saber,down){
   const swing=ease(clamp(u*1.58)),fade=clamp((1-u)*5);
   const a=-1.24+2.48*swing;
   const x=22+6*Math.sin(swing*Math.PI),y=8*Math.sin(a);
@@ -65,8 +68,7 @@ function cut(c,u,saber){
     ring(c,(saber?65:36)-i*2,i===0?"#dcffbf":"#63ff8066",i===0?1.8:2,-span,0);
   }
   c.restore();
-  arm(c,11,-14,-1,.45);
-  arm(c,x,y,1,0);
+  arm(c,x,y,1,0,down);
   c.translate(x,y);c.rotate(a);
   stroke(c,ink,5,-11,0,5,0);
   for(let i=-9;i<0;i+=3)stroke(c,brass,1,i,-2,i+1,2);
@@ -87,9 +89,10 @@ function cut(c,u,saber){
 
 export function jetGrip(c,f,t,record){
   c.lineCap=c.lineJoin="round";
+  const down=Math.cos(f.visualAim??f.angle);
   const age=t-f.swingAt,duration=f.saber?.56:.26;
   if(f.spell==="q"&&age>=0&&age<duration&&!(f.firedAt>f.swingAt)){
-    cut(c,age/duration,f.saber);return;
+    cut(c,age/duration,f.saber,down);return;
   }
   const elapsed=t-(f.firedAt??-5);
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
@@ -102,11 +105,11 @@ export function jetGrip(c,f,t,record){
   const swap=Math.sin(Math.PI*clamp((t-(f.swapAt??-1))/.21));
   const wind=f.hero.storm>0?Math.min(1,f.hero.storm*6,(1-f.hero.storm)*6):0;
   const x=20+lift*6+(sniper?-5:arc?4:shell?12:rapid?6:10)*snap-4*recover-5*swap-5*wind;
-  const y=8+lift*10+(shell?6:3)*recover-7*snap+3*wind+Math.sin(t*4)*.68;
+  const y=down*(6+(shell?5:3)*recover-5*snap+3*wind)+lift*12+Math.sin(t*4)*.5;
   const brace=arc||sniper;
-  const axis=brace?lift*16:y;
-  arm(c,brace?x+4:11+4*recover,brace?axis-5:-13-2*snap,-1,brace?0:.45);
-  arm(c,x,y,1,brace?0:snap);
+  const axis=brace?lift*14+down*4:y;
+  if(brace)arm(c,x+3,axis-4,-1,0,down);
+  arm(c,x,brace?axis+4:y,1,brace?0:snap,down);
   c.translate(x+7,axis);
   if(f.shotView&&f.muzzle?.at!==f.firedAt)record(c,f);
   if(sniper){
@@ -124,22 +127,20 @@ export function jetGrip(c,f,t,record){
       ring(c,11,lime,1.3,t*12,t*12+1.6);
       ring(c,11,brass,1.3,t*12+Math.PI,t*12+Math.PI+1.6);
     }
-    for(let i=shell?-1:0;i<=(shell?1:0);i++){
-      c.save();c.translate(-Math.abs(i)*4,i*9*size);
-      shuriken(c,t*.024+recover*.07+i*.04,size*(shell?.46:rapid?.58:.76));
+    for(let i=shell?-2:0;i<=(shell?2:0);i++){
+      c.save();c.translate(-Math.abs(i)*2,i*6*size);
+      shuriken(c,t*.024+recover*.07+i*.04,size*(shell?.34:rapid?.58:.76));
       c.restore();
     }
   }
 }
 
-export function jetShot(c,slot,id,t,pellet){
+export function jetShot(c,slot,id,t){
   const beam=slot==="r",arc=slot==="arc",shell=slot==="shell";
-  const thin=shell&&pellet%2===1;
   const len=beam?230:arc?68:shell?28:46;
   const trail=c.createLinearGradient(-len,0,0,0);
   trail.addColorStop(0,"#37ff7300");trail.addColorStop(1,arc?mint:lime);
-  stroke(c,trail,thin?1.6:beam?8:arc?9:4,-len,0,0,0);
-  if(thin)return;
+  stroke(c,trail,shell?2:beam?8:arc?9:4,-len,0,0,0);
   if(beam){
     stroke(c,"#efffd9",2.4,-len,0,12,0);
     plate(c,needle,"white",lime,1.6);
@@ -162,14 +163,11 @@ export function jetSound(m,f){
     gain.gain.exponentialRampToValueAtTime(.0001,t+length);
     o.connect(gain);gain.connect(sfx.master);o.start(t);o.stop(t+length);
   }
-  if(m.slot==="r"){tone(2600,125,.53,.2);tone(168,42,.49,.25,"sine")}
-  else if(m.saber){tone(110,680,.24,.14);tone(560,70,.46,.16,"triangle",.085)}
-  else if(m.slot==="q"){tone(1950,430,.16,.13);tone(3300,2700,.12,.046,"sine")}
-  else if(m.n===3){tone(212,910,.31,.15);tone(418,138,.44,.12,"sine")}
+  if(m.n===3){tone(212,910,.31,.15);tone(418,138,.44,.12,"sine")}
   else{
-    const fan=m.n===2,fast=f.level>=3&&!fan;
-    tone(fan?780:fast?1060+((m.firstShot??0)%2)*110:1310,205,fast?.085:.165,.12);
-    tone(2590,1750,fast?.065:.14,.052,"sine");
-    if(fan){tone(135,45,.29,.26,"sine");tone(910,170,.19,.14,"triangle",.018)}
+    tone(780,205,.165,.12);
+    tone(2590,1750,.14,.052,"sine");
+    tone(135,45,.29,.26,"sine");
+    tone(910,170,.19,.14,"triangle",.018);
   }
 }
