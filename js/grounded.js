@@ -1,4 +1,4 @@
-import {sternKraken} from './stern.js';
+import {sternKraken,loadKraken} from './stern.js';
 import {winterCabin,winterLife} from "./hearth.js";
 import {metal,stud,barrel,mast,rope,oak,lantern} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
@@ -9,10 +9,10 @@ import {seat} from "./lounge.js";
 const lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
 export async function loadSaloon(){
   const art=[[lounge,"grounded"],[gallery,"gallery"],[tree,"festive-tree"],[broadcastArt,"dreadwake"]];
-  await Promise.all(art.map(([image,file])=>{
+  await Promise.all([loadKraken(),...art.map(([image,file])=>{
     if(!image.src)image.src="img/"+file+".webp";
     return image.decode();
-  }));
+  })]);
 }
 
 function plaque(c,x,y,width,text){
@@ -87,7 +87,7 @@ function cushions(c){
 
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
-    glow(c,cx,cy,232,"#48c48641");
+    glow(c,cx,cy,232,"#fd93472b");
     c.save();c.translate(cx,cy);c.rotate(-sofa.turn*Math.PI/2);
     const wide=sofa.places===3;
     seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
@@ -347,9 +347,9 @@ function compartment(bow){
     trace(anchor,[[29,"#150f16"],[21,"#a3612d"],[13,"#efbf70"],[4,"#fff1b1"]]);c.restore();
   }else{
     const deep=c.createRadialGradient(221,670,90,221,670,610);
-    deep.addColorStop(0,"#020913");deep.addColorStop(.59,"#012424ed");deep.addColorStop(1,"#0108177a");
+    deep.addColorStop(0,"#020913");deep.addColorStop(.59,"#0e1020ed");deep.addColorStop(1,"#0108177a");
     c.fillStyle=deep;c.fillRect(0,0,544,1340);
-    glow(c,254,585,358,"#00af795c");
+    glow(c,254,585,358,"#5d74c046");
   }
   for(const y of [195,490,850,1145]){
     lantern(c,59,y);glow(c,59,y,120,"#ff9b354c");

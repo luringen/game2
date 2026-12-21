@@ -4,12 +4,6 @@ const tau=Math.PI*2;
 function oval(c,x,y,w,h,color){
   c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fillStyle=color;c.fill();
 }
-function shape(c,d,paint,rim,width=2){
-  const path=new Path2D(d);
-  c.fillStyle=paint;
-  if(rim){c.lineWidth=width;c.strokeStyle=rim;c.stroke(path)}
-  c.fill(path);
-}
 function layer(w,h,draw){
   const canvas=document.createElement("canvas");
   canvas.width=w;canvas.height=h;
@@ -50,73 +44,70 @@ function tentacle(c,points){
     for(let j=spine.length-1;j>=0;j--)side(spine[j],hi);
     c.closePath();c.fillStyle=color;c.fill();
   }
-  strip(-1.1,1.1,"#010710b0",9);
-  strip(-1.07,1.07,"#050d18");
-  strip(-1,1,"#20142f");
-  strip(-1,-.87,"#68ebc9");
-  strip(-.94,.37,"#452558");
-  strip(-.84,.07,"#62386d");
-  strip(-.73,-.37,"#925787");
-  strip(-.69,-.61,"#d1a2b9");
-  strip(.19,.89,"#944565");
-  let gap=0;
+  strip(-1.09,1.09,"#00030acd",9);
+  strip(-1.04,1.04,"#07070f");
+  // Bake continuous surface lighting along the curved spine. Each cross
+  // section gets a warm grazing highlight and a cool reflected edge.
+  let seed=127;
+  const noise=()=> (seed=seed*16807%2147483647)/2147483647;
+  let length=0,gap=0;
+  const cups=[];
   for(let i=1;i<spine.length;i++){
-    const {x,y,r,angle}=spine[i],last=spine[i-1];
-    gap+=Math.hypot(x-last.x,y-last.y);
-    if(gap<r*.72)continue;
-    gap=0;
+    const p=spine[i],a=spine[i-1];
+    const step=Math.hypot(p.x-a.x,p.y-a.y);
+    length+=step;gap+=step;
+    const r=p.r,fold=Math.pow(Math.abs(Math.cos(length*.19)),14);
+    c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.scale(1,r);
+    const skin=wash(c,-1,1,"#e09a65","#663346","#3b1e33","#4b2941","#2e182c","#1a1120","#100b14","#371622","#4c1c24","#220f1c","#0b0913");
+    c.fillStyle=skin;c.fillRect(-step-1,-1,step+2,2);
+    c.globalAlpha=.08*noise()+.31*fold;
+    c.fillStyle="#030611";c.fillRect(-step-1,-1,step+2,2);
+    c.globalAlpha=1;
+    for(let n=0;n<6;n++){
+      const v=noise()*1.7-.95;
+      oval(c,0,v,noise()*1.8,.012+noise()*.035,n%2?"#05041762":"#ffbaab25");
+    }
+    if(noise()<.27)oval(c,0,-.55+noise()*.35,1.45,.026,"#4ad8b676");
+    c.restore();
+    if(gap>r*.58){cups.push(p);gap=0}
+  }
+  for(const {x,y,r,angle} of cups){
     c.save();c.translate(x,y);c.rotate(angle);c.scale(r,r);
-    oval(c,0,.53,.35,.32,"#401a3c");
-    oval(c,0,.48,.31,.29,"#ec998d");
-    oval(c,0,.49,.21,.21,"#812749");
-    oval(c,0,.46,.15,.13,"#381533");
-    oval(c,-.12,.29,.12,.04,"#ffcfad");
-    oval(c,0,-.34,.09,.07,"#7bfdd6");
-    oval(c,.23,-.52,.04,.05,"#cef8dd");
+    for(const [u,v,s] of [[0,.66,1],[.24,.32,.71]]){
+      c.save();c.translate(u,v);c.scale(s,s*.78);
+      oval(c,.03,.046,.31,.29,"#090711b3");
+      oval(c,0,0,.293,.27,wash(c,-.27,.27,"#ba6953","#7b3232","#421825","#230d1b"));
+      oval(c,0,0,.19,.16,wash(c,-.16,.16,"#09070d","#250f1a","#742e32"));
+      oval(c,-.09,-.2,.087,.018,"#fdb67c93");c.restore();
+    }
     c.restore();
   }
 }
 
+// The menu and stern share the same high-detail mantle. Coordinates below
+// are in the original 1672 x 941 artwork; discard sky and waves at bake time.
+const portrait=new Image();
+portrait.src="img/dreadwake-night.png";
+export const loadKraken=()=>portrait.decode();
 function mantle(c){
-  const skin=c.createRadialGradient(-34,-101,10,0,-22,184);
-  ["#a36591","#643566","#3b214e","#110f26","#020e1a"].forEach((v,i)=>skin.addColorStop(i/4,v));
-  shape(c,"M0 -189 C130 -189 183 -45 139 33 Q113 103 0 118 Q-113 103 -139 33 C-183 -45 -130 -189 0 -189Z",skin,"#60c3bf",3);
-  for(const d of [-1,1]){
-    c.save();c.scale(d,1);
-    for(let i=0;i<5;i++){
-      c.save();c.translate(0,-12);c.rotate(i*.192);
-      const ridge=wash(c,-165,25,"#b5879e","#633666","#1a1432","#080c1a");
-      shape(c,"M0 24 Q-10 -64 20 -154 Q54 -116 0 24",ridge,"#311738");
-      shape(c,"M3 -24 Q8 -128 22 -145 L14 -110Z","#75ecdb83");c.restore();
-    }
-    shape(c,"M16 32 Q71 7 151 -57 Q164 46 92 64 Q38 72 16 32","#07091b","#774775",5);
-    shape(c,"M9 34 Q45 -23 154 -90 Q130 -17 32 36Z",wash(c,-90,36,"#9c6596","#4f2358","#1f142b"),"#130e21",4);
-    shape(c,"M11 26 Q43 -41 148 -86 Q114 -65 11 26","#f9bed5");
-    shape(c,"M25 51 Q93 97 147 1 Q140 64 68 90Z","#47274d","#111128");
-    for(let j=0;j<38;j++){
-      const a=j*2.39,x=55+Math.sin(a)*31+j*1.25,y=-95+Math.cos(a)*37+j*.84;
-      oval(c,x,y,2+j%4,3+j%3,"#1f163b88");
-      oval(c,x,y-2,1.6+j%3,1.5,j%5?"#d394be88":"#7ef6ce");
-    }
-    c.restore();
-  }
-  shape(c,"M0 31 Q43 52 0 88 Q-43 52 0 31",wash(c,15,145,"#341731","#b97a4e","#ffe3ac","#53353d"),"#140d20",5);
-  // Folded oral arms cover the beak and blend into the longer limbs.
-  for(const d of [-1,1]){
-    c.save();c.scale(d,1);
-    shape(c,"M0 25 C56 59 19 107 88 100 C146 94 118 46 95 69 C128 65 110 96 87 85 C55 68 64 50 0 25Z",
-      wash(c,23,105,"#241231","#95598b","#542c67","#141329"),"#170f24",3);
-    shape(c,"M9 34 C43 46 51 98 99 90 Q65 111 36 62Z","#cc8ca3");
-    for(let i=0;i<6;i++)oval(c,39+i*8,59+7*i+6*Math.sin(i*.68),2.6,2,"#6afbd0");
-    c.restore();
-  }
-  shape(c,"M0 -83 L17 -58 L0 -18 L-17 -58Z","#071927","#be874b",4);
-  shape(c,"M0 -76 L10 -58 L0 -28 L-10 -58Z","#66ffd1");
+  c.translate(-912,-209);
+  c.save();
+  c.clip(new Path2D("M752 199 Q743 175 761 147 Q783 88 833 63 Q901 18 1003 9 L1034 11 L1016 22 L1096 29 L1078 40 L1122 77 L1105 78 Q1166 154 1085 207 L1036 219 L1063 247 L1016 258 L979 242 L992 284 L936 271 L907 241 L860 296 L814 276 L833 248 L762 278 Q776 248 799 228Z"));
+  c.drawImage(portrait,0,0);
+  c.restore();
+  c.globalCompositeOperation="destination-in";
+  const rim=c.createRadialGradient(910,156,80,910,156,207);
+  rim.addColorStop(0,"#000");rim.addColorStop(.58,"#000");rim.addColorStop(1,"#0000");
+  c.fillStyle=rim;
+  c.fillRect(670,-50,490,400);
+  c.fillStyle=wash(c,0,280,"#0000","#000","#000","#000","#000","#000","#000","#0000");
+  c.fillRect(670,-50,490,400);
 }
 
 let parts;
 export function sternKraken(c,t){
-  if(!parts)parts={head:layer(350,400,mantle),arms:arms.map(path=>layer(480,1120,ctx=>tentacle(ctx,path)))};
+  if(!portrait.naturalWidth)return;
+  if(!parts)parts={head:layer(480,460,mantle),arms:arms.map(path=>layer(480,1120,ctx=>tentacle(ctx,path)))};
   c.save();c.translate(776,638);
   const breath=Math.sin(t*1.34);
   function pair(i){
@@ -124,27 +115,28 @@ export function sternKraken(c,t){
       c.save();c.scale(d,1);
       const [x,y]=arms[i][0];
       c.translate(x,y+breath*4);
-      c.scale(1,d===1?1:.93+i*.012);
-      c.rotate(.051*Math.sin(t*(.67+i*.13)+i*2+d*.93));
+      c.scale(1,d===1?1:.91+i*.012);
+      c.rotate(.057*Math.sin(t*(.67+i*.13)+i*2+d*.93));
       c.drawImage(parts.arms[i],-240-x,-560-y);c.restore();
     }
   }
   pair(0);pair(1);pair(2);pair(3);
   c.save();c.translate(0,breath*4);
-  c.drawImage(parts.head,-175,-200);
-  for(const d of [-1,1]){
-    c.save();c.scale(d,1);c.translate(83,22);c.rotate(-.43);
-    const open=1-.93*Math.max(0,Math.cos(t*1.07+3))**180;
-    glow(c,0,0,82+breath*8,"#00dc997e");
-    c.scale(1,open);
-    shape(c,"M-46 -5 Q-12 0 46 -20 Q28 46 -46 -5",wash(c,-20,22,"#069b88","#7bffdb","#eeffea","#0cbba1"),"#0fc59e");
-    oval(c,5+Math.sin(t*.8)*5,3,4,14,"#00212a");
-    oval(c,-3,-1,4,3,"#ffffff");c.restore();
+  c.scale(1.07,1.1);c.rotate(.115+breath*.009);
+  // A soft recess joins the mantle to the roots of the arms.
+  glow(c,0,-42,223,"#060611");
+  glow(c,0,48,151,"#070410eb");
+  c.drawImage(parts.head,-240,-230);
+  c.globalCompositeOperation="screen";
+  const pulse=.5+.5*Math.sin(t*1.75);
+  for(const [x,y] of [[-97,17],[95,-15]]){
+    c.globalAlpha=.35+pulse*.57;
+    glow(c,x,y,49,"#0cdb94a3");glow(c,x,y,17,"#8effd2dc");
   }
   c.restore();
-  for(let j=0;j<28;j++){
+  for(let j=0;j<20;j++){
     const x=183*Math.sin(j*39+t*.24),y=455-((j*119+18*t)%910);
-    glow(c,x,y,6+j%6,"#46fdbe87");
+    glow(c,x,y,4+j%5,"#46fdbe67");
   }
   c.restore();
 }

@@ -124,6 +124,41 @@ function hearth(c){
   c.restore();
 }
 
+// Bake the window projections before the furniture casts its shadows.
+function moonlight(c){
+  c.save();
+  c.globalCompositeOperation="screen";
+  c.filter="blur(4px)";
+  for(const [x,y,angle,length] of [[1092,385,-.58,630],[1990,301,-.58,563],[2870,145,-.6,520],[3670,145,-.6,500]]){
+    c.save();c.translate(x,y);c.rotate(angle);
+    const light=wash(c,0,length,"#819dff00","#8cbfff4d","#80acff1c","#87aeff00");
+    for(let i=0;i<5;i++){
+      const u=i*51;
+      c.fillStyle=light;
+      c.beginPath();c.moveTo(u,0);c.lineTo(u+40,0);
+      c.lineTo(u+52,length);c.lineTo(u-7,length);c.fill();
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
+const candles=[[1720,761,23],[1736,764,14],[1914,674,23],[1898,678,15],
+  [1238,1222,28],[1254,1226,19],[2355,1222,25],[2372,1226,16]];
+function candlelight(c,t){
+  for(const [x,y,h] of candles){
+    const phase=t*4.9+x,f=Math.sin(phase)+.44*Math.sin(phase*2.7);
+    c.save();c.translate(x,y-h);
+    c.globalCompositeOperation="screen";
+    glow(c,0,0,(h*5)+6*f,"#fc782848");
+    glow(c,0,-6,32+2*f,"#ffad38a4");
+    c.globalCompositeOperation="source-over";
+    c.fillStyle=wash(c,-17,0,"#ff7839","#fff5bc","#ffc53f");
+    c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-8,-3,2*f,-15-f);
+    c.quadraticCurveTo(8,-2,0,0);c.fill();dot(c,0,-4,2.1,"#fffde8");c.restore();
+  }
+}
+
 function relicTable(c,[x,y,w,h]){
   c.save();c.translate(x+w/2,y+h/2);
   c.shadowBlur=22;c.shadowOffsetY=16;c.shadowColor="#05060bec";
@@ -156,8 +191,8 @@ function relicLight(c,t){
   c.save();c.translate(x+w/2,y+h/2-9);
   c.globalCompositeOperation="screen";
   c.globalAlpha=.46+.48*pulse;
-  glow(c,0,0,233+pulse*47,"#00834e94");
-  glow(c,0,0,75+10*pulse,"#00ac6e96");
+  glow(c,0,0,233+pulse*47,"#006d4748");
+  glow(c,0,0,75+10*pulse,"#00835f75");
   for(const d of [-1,1]){
     glow(c,d*8,-10,11,"#09ff9a");dot(c,d*8,-10,2,"#baffd8");
     glow(c,d*91,0,40,"#00de7d98");
@@ -177,12 +212,18 @@ export function winterCabin(c){
   }
   rug(c,1820,720,930,734);
   rug(c,2630,630,604,154);
+  moonlight(c);
   for(const x of [2510,2580,2650]){
     c.save();c.translate(x,626);c.fillStyle="#ffda92";c.fill(new Path2D("M-12 -17L11 0L-12 17L-4 0Z"));c.restore();
   }
   for(const b of bays)winterView(c,...b);
   hearth(c);
   for(const table of cabin.tables)relicTable(c,table);
+  for(const [x,y,h] of candles){
+    dot(c,x+2,y+2,10,"#070513a3");dot(c,x,y,9,"#d69d4b");dot(c,x,y,7,"#502626");
+    box(c,x-5,y-h,10,h,3,wash(c,y-h,y,"#fff0c4","#e1bd86","#925932"),"#5e3526");
+    box(c,x-4,y-h,2,h*.45,1,"#fff6d2");dot(c,x,y-h,2,"#2e1522");
+  }
   for(const x of [2250,2675,3100,3525,3950])swag(c,x,1280,380,29);
   for(const x of [2630,3050,3470,3890])swag(c,x,115,412,21);
 }
@@ -202,6 +243,7 @@ export function winterLife(c,t,focus){
   }
   if(focus>2930)return;
   relicLight(c,t);
+  candlelight(c,t);
   c.save();c.translate(1284,315);
   const heat=Math.sin(t*7)+.5*Math.sin(t*17);
   c.globalCompositeOperation="screen";
