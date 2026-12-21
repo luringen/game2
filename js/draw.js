@@ -153,6 +153,49 @@ export function deckCover(ctx,b,ghost=false){
   glow(ctx,x,y,112,ghost?"#36b59b28":"#ffa23855");
 }
 
+// Worn pigment baked into the boards, beneath the existing Deathmatch rug.
+function deckCompass(ctx,x,y){
+  const stamp=document.createElement("canvas");
+  stamp.width=stamp.height=1024;
+  const c=stamp.getContext("2d"),tau=Math.PI*2;
+  c.translate(512,512);
+  c.strokeStyle="#c28a43";
+  for(const r of [356,430,440]){
+    c.lineWidth=r===430?3:1.6;
+    c.beginPath();c.arc(0,0,r,0,tau);c.stroke();
+  }
+  c.fillStyle="#bc853d";
+  for(let i=0;i<256;i++){
+    c.rotate(tau/256);
+    c.fillRect(-1,432,2,i%8?6:14);
+  }
+  for(let i=0;i<16;i++){
+    const major=i%2===0,tip=major?(i%4?478:506):338;
+    const half=major?36:24;
+    c.save();c.rotate(i*tau/16);
+    for(const sign of [-1,1]){
+      c.beginPath();c.moveTo(0,-tip);c.lineTo(sign*half,-tip*.79);
+      c.lineTo(sign*half*.75,-90);c.lineTo(0,-90);c.closePath();
+      c.fillStyle=major?(sign>0?"#86501e":"#d89b48"):(sign>0?"#52321c":"#91602d");
+      c.fill();c.strokeStyle=major?"#d09747":"#ab7535";c.lineWidth=1.6;c.stroke();
+    }
+    if(!major){
+      c.translate(0,-393);
+      for(let j=0;j<4;j++){
+        c.rotate(tau/4);c.beginPath();c.moveTo(-4,0);c.lineTo(0,-21);c.lineTo(4,0);c.fill();
+      }
+    }
+    c.restore();
+  }
+  // Deterministic flecks keep the same wear on every client.
+  let seed=97;
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+  c.rotate(-.114);c.globalCompositeOperation="destination-out";
+  c.fillStyle="#0008";
+  for(let i=0;i<12000;i++)c.fillRect(rand()*1024-512,rand()*1024-512,2+rand()*12,1+rand()*3);
+  ctx.save();ctx.globalAlpha=.35;ctx.drawImage(stamp,x-512,y-512);ctx.restore();
+}
+
 function shipRug(c,x,y,w,h){
   c.save();c.translate(x,y);
   const a=w/2,b=h/2,center=w===h;
@@ -208,6 +251,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.fillRect(0,0,DM_W,DM_H);ctx.restore();
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
+    deckCompass(ctx,cx,cy);
     shipRug(ctx,cx,cy,342,342);
     for(const {x,y} of DM_PACKS){
       ctx.save();ctx.translate(x,y);
