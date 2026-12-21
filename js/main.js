@@ -313,7 +313,7 @@ let selected=LOOKS.jarl;
 let requested=selected.key;
 const cards=[15.2,29.6,43.45,57.4,71.75].map((left,i)=>{
   const tile=document.createElement("button");
-  tile.style.left=left+"%";
+  tile.style.setProperty("--card-x",left+"cqw");
   tile.setAttribute("aria-pressed",i===2);
   tile.onclick=()=>browse(tile.dataset.look);
   roster.insertBefore(tile,document.querySelector("#next-pirate"));
