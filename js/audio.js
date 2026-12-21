@@ -238,7 +238,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"]]){
+      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"]]){
         fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }
@@ -324,30 +324,12 @@ export class Sfx {
   }
 
   dodge() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(240, t);
-    osc.frequency.exponentialRampToValueAtTime(80, t + 0.16);
-    const gain = envGain(ctx, t, 0.16, 0.1);
-    osc.connect(gain);
-    gain.connect(this.master);
-    osc.start(t);
-    osc.stop(t + 0.18);
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const noiseGain = envGain(ctx, t, 0.12, 0.16);
-    const band = ctx.createBiquadFilter();
-    band.type = "bandpass";
-    band.frequency.setValueAtTime(900, t);
-    band.frequency.exponentialRampToValueAtTime(280, t + 0.14);
-    src.connect(band);
-    band.connect(noiseGain);
-    noiseGain.connect(this.master);
-    src.start(t);
-    src.stop(t + 0.14);
+    const buffer=this.buffers[34];
+    if(!buffer)return;
+    const source=this.ctx.createBufferSource();
+    source.buffer=buffer;
+    source.connect(this.master);
+    source.start();
   }
 
   shotgun(volume=1) {
