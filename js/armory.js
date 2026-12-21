@@ -3,10 +3,10 @@
 const cache=new Map();
 const lengths={pistol:32,ak:43,shell:37,arc:41,sniper:53};
 const finishes={
-  jarl:["#321b28","#af4730","#ff7627","#ffeb70"],
+  jarl:["#201636","#494698","#59d7ff","#ffe480"],
   jet:["#203931","#778b31","#baff19","#ecffba"],
   astra:["#192649","#bf3624","#ffca4b","#fff2b0"],
-  echo:["#271a46","#633393","#e577ff","#ffe4ff"]
+  echo:["#231832","#773375","#ffbe59","#ffdaec"]
 };
 function forge(key,kind){
   const image=document.createElement("canvas");

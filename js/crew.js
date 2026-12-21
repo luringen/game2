@@ -14,7 +14,7 @@ const designs = [
 ];
 
 export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
-  [key,{key,name:({brine:"Rime",dredge:"Fuse"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
+  [key,{key,name:({brine:"Rime",dredge:"Bell"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
 export const stormAtlas=new Image();
@@ -30,10 +30,11 @@ fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
 for(const [row,key] of ["jarl","jet","astra","echo","brine","dredge"].entries())
   crew[key].row=row;
 Object.assign(crew.brine,{cloth:"#25307f",body:"#769fff",accent:"#c891ff",skin:"#898cff"});
-Object.assign(crew.jarl,{body:"#ff521d",cloth:"#572022",skin:"#593237"});
+Object.assign(crew.jarl,{name:"Storm",body:"#759eff",cloth:"#452366",skin:"#6468c4",floating:true});
 Object.assign(crew.jet,{body:"#aeed29",cloth:"#313226",skin:"#91ba25"});
 Object.assign(crew.astra,{body:"#f24330",cloth:"#263b84",skin:"#cb4726"});
-Object.assign(crew.echo,{body:"#b462ff",cloth:"#40186d",skin:"#9149ca"});
+Object.assign(crew.echo,{name:"Sable",body:"#cd5898",cloth:"#451c59",skin:"#392d40",boot:"#221927"});
+Object.assign(crew.dredge,{body:"#46e2d5",cloth:"#4b332e",skin:"#aa713d",boot:"#774825"});
 
 export const atlas = new Image();
 atlas.src = "img/crew.png";
@@ -110,23 +111,27 @@ function rim(look,color,view,image,frame){
 }
 // Eight columns of key poses, eight substeps down each column.
 // Load asynchronously instead of computing motion fields on the render thread.
+// Keep the original network and save keys across crew changes.
+const outfits={jarl:"storm",echo:"sable",dredge:"bell"};
 const N=128,steps=8, strips=new Map();
 for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","hex","pearl"]){
   const image=new Image();
   image.decoding="async";
-  image.src="img/turns/"+key+".webp";
+  image.src="img/turns/"+(outfits[key]??key)+".webp";
   strips.set(key,image);
 }
+
+export const portraitSources=[front.image,atlas,stormAtlas,...strips.values()];
 
 export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const sector=((viewIndex??angle*4/Math.PI)%8+8)%8;
   const index=Math.round(sector*steps)%(8*steps);
-  const hover=look.key==="wick"?3+2*breath:0;
+  const hover=(look.key==="wick"||look.floating)?3+2*breath:0;
   c.save();c.translate(Math.cos(angle)*1.3,11-hover+Math.sin(angle)*.85);
   c.rotate(step*.055+.055*Math.cos(angle));
   const strip=strips.get(look.key);
   const baked=strip?.naturalWidth>0;
-  const sheet=baked?strip:look.row!=null&&stormAtlas.naturalWidth?stormAtlas:null;
+  const sheet=baked?strip:!outfits[look.key]&&look.row!=null&&stormAtlas.naturalWidth?stormAtlas:null;
   if(!sheet&&look.row!=null){
     c.fillStyle=look.body;c.beginPath();c.arc(0,-16,15,0,Math.PI*2);c.fill();
   }else if(!sheet)paintView(c,look,Math.round(sector)%8,sky,flash);

@@ -1890,6 +1890,27 @@ function drawAuras(ctx, f, time) {
   }
 }
 
+function stormCloud(c,time,breath){
+  c.save();
+  c.translate(0,8-2*breath);
+  const curl=Math.sin(time*3);
+  for(let i=0;i<8;i++){
+    const x=[-11,11,-7,7,0,3,-2,-6][i]+curl*(i>4?2:.6);
+    const y=[0,0,3,3,4,8,11,10][i]+Math.sin(time*4+i);
+    const r=[4,4,6,6,7,5,3,2][i];
+    const mist=c.createRadialGradient(x-1,y-r*.45,0,x,y,r);
+    mist.addColorStop(0,"#a9cbff");mist.addColorStop(.4,"#646fc7");
+    mist.addColorStop(.85,"#30245f");mist.addColorStop(1,"#495fd800");
+    c.fillStyle=mist;c.fillRect(x-r,y-r,2*r,2*r);
+  }
+  c.globalAlpha*=.55+.4*Math.sin(time*8);
+  c.beginPath();c.moveTo(-14,0);c.lineTo(-8,5+curl);c.lineTo(-9,2);
+  c.lineTo(-3,6);c.lineTo(3,5);c.lineTo(7,8+curl);c.lineTo(6,5);c.lineTo(14,1);
+  c.strokeStyle="#429fff";c.lineWidth=1.6;c.stroke();
+  c.strokeStyle="#daffff";c.lineWidth=.65;c.stroke();
+  c.restore();
+}
+
 function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const xAim=Math.cos(angle),yAim=Math.sin(angle);
   const run=f.runWeight??(f.moving?1:0);
@@ -1907,7 +1928,7 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.save();
   ctx.scale(1.27,1.27);
   const back=Math.max(0,Math.min(1,-yAim*2));
-  if(look.key!=="wick"){
+  if(look.key!=="wick"&&!look.floating){
     // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
       const swing=d*stride;
@@ -1934,6 +1955,7 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2-cast*2+brace*1.4);
   ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
   ctx.scale(1+breath*idle*.017+lunge*.06+cast*.035,1-breath*idle*.014-lunge*.13-brace*.035);
+  if(look.floating)stormCloud(ctx,time,breath);
   pirateBody(ctx,look,stride,breath,flash,time,sky,angle,f.viewIndex);
   ctx.restore();
 }
