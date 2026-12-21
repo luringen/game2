@@ -1,3 +1,4 @@
+import {arm,grip} from "./limbs.js";
 import {glow} from "./scenery.js";
 
 // Leather, raised seam, metal, energy and attack timing.
@@ -22,10 +23,6 @@ export function crewSword(c,key,u,down){
   edge(c,key,u,true,down);
   return true;
 }
-const sole=new Path2D("M-5 -5 Q-1 -7 3 -5 L4 -2 Q9 0 7 3 Q3 5 -5 3Z");
-const vamp=new Path2D("M-5 -5 Q-1 -6 3 -5 L3 -2 Q8 -1 7 1 Q4 3 -5 1Z");
-const palm=new Path2D("M-5 -2 Q-2 -4 1 -3 Q4 -2 3 2 Q1 4 -4 2Z");
-const bracer=new Path2D("M-11 -3 Q-8 -5 -3 -2 L-3 2 Q-8 5 -11 3Z");
 const point=new Path2D("M0 -4 L10 -6 Q24 -3 35 -6 Q25 4 0 4Z");
 const thorn=new Path2D("M0 -3 Q17 -9 32 -1 L18 0 L23 4 L0 3Z");
 const prism=new Path2D("M0 -3 L17 -5 L36 -1 L19 4 L0 3Z");
@@ -41,44 +38,6 @@ function line(c,color,w,...p){
 function arc(c,x,r,a,b,color,w){
   c.beginPath();c.arc(x,0,r,a,b);c.strokeStyle=color;c.lineWidth=w;c.stroke();
 }
-export function boot(c,key,toe,lift){
-  const [leather,seam,metal,light]=rigs[key];
-  c.rotate(toe*.18-lift*.14);
-  c.transform(.86,0,toe*.28,key==="pearl"?.88:1,toe*1.5,0);
-  fill(c,sole,"#161220");fill(c,vamp,leather);
-  line(c,seam,2,-4,-3,2,-3,4,-1);
-  line(c,metal,.8,-4,-4,2,-4,3,-2);
-  line(c,light,1,-1,-3,1,-3);
-  line(c,seam,1,4,0,6,.2);
-}
-
-// Solve a bent elbow from a fixed shoulder and the weapon's moving grip.
-export function arm(c,key,x,y,side,open,down){
-  const [leather,seam,metal,light]=rigs[key]??swordKits[key];
-  const sy=5*down+side*5,dx=x-5,dy=y-sy,d=Math.max(1,Math.hypot(dx,dy));
-  const bend=side*Math.sqrt(Math.max(0,121-d*d*.25))*.62;
-  const ex=5+dx*.5-dy*bend/d,ey=sy+dy*.5+dx*bend/d;
-  c.save();c.lineCap=c.lineJoin="round";
-  line(c,"#100e19",7,5,sy,ex,ey,x,y);
-  line(c,leather,5,5,sy,ex,ey,x,y);
-  line(c,seam,1.3,5,sy-1,ex,ey-1);
-  c.translate(x,y);c.rotate(Math.atan2(y-ey,x-ex));
-  c.save();c.scale(Math.min(1,d/18),.86);
-  fill(c,bracer,leather);
-  line(c,metal,1,-9,-3,-9,3);
-  line(c,light,1,-7,-1.6,-5,0,-7,1.6);
-  c.restore();
-  fill(c,palm,seam);
-  for(let j=0;j<4;j++){
-    const v=(j-1.5)*1.32,end=2.2+open*(j===1?3:2)-.18*j;
-    line(c,"#130f1a",1.55,0,v,end,v*(.8+open*.4));
-    line(c,metal,.84,.3,v,end-.35,v*(.8+open*.4));
-  }
-  line(c,leather,2.4,-2,-side*2,1,-side*1.3);
-  line(c,metal,.85,-2,-side*2.5,1,-side*1.8);
-  c.restore();
-}
-
 function edge(c,key,u,saber,down){
   const [,seam,metal,light,rate]=rigs[key]??swordKits[key];
   const sign=key==="pearl"||key==="echo"||key==="brine"?-1:1;
@@ -129,8 +88,9 @@ export function arsenal(c,f,t,record){
   const angle=down*(swap*.5+cycle*(key==="pearl"?.28:key==="hex"?-.17:.07)-kick*.1)*rate;
   const tip=sniper?51:arcGun?37:fan?30:fast?33:24;
   const support=13-cycle*(fan?6:2);
-  if(key!=="pearl"&&(mode>1||fast))
-    arm(c,key,reach+support*Math.cos(angle),y+support*Math.sin(angle)-2,-1,0,down);
+  const braced=key!=="pearl"&&(mode>1||fast);
+  const sx=reach+support*Math.cos(angle),sy=y+support*Math.sin(angle)+2;
+  if(braced)arm(c,key,sx,sy,-1,0,down,6,false);
   c.save();c.translate(reach,y);c.rotate(angle);
   line(c,leather,6,-6,0,tip,0);
   line(c,metal,2,-5,-1,tip,-1);
@@ -168,5 +128,6 @@ export function arsenal(c,f,t,record){
   if(f.shotView&&f.muzzle?.at!==f.firedAt)record(c,f);
   if(kick)glow(c,0,0,12+kick*14,light+"bc");
   c.restore();
+  if(braced)grip(c,key,sx,sy,-1,0,angle);
   arm(c,key,reach,y,1,0,down);
 }

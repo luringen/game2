@@ -1,5 +1,6 @@
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
-import {rigs,boot,arsenal,crewSword} from "./rig.js";
+import {leg,arm,grip} from "./limbs.js";
+import {rigs,arsenal,crewSword} from "./rig.js";
 import {jetGrip} from "./jet.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
@@ -1908,10 +1909,12 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const reach=jet?slash*3.5+cast*1.3+(f.hero?.weapon===1?kick*1.6:-kick*2):slash*3-kick*2.7+cast*2.2;
   ctx.save();
   ctx.scale(1.27,1.27);
-  const back=Math.max(0,Math.min(1,-yAim*2));
+
   {
-    // Plant the supporting foot while the other boot lifts and passes it.
-    for(const d of [-1,1]){
+    // Draw the planted boot last where the ankles cross.
+    const front=stride*walkY>=0?1:-1;
+    for(let i=0;i<2;i++){
+      const d=i?front:-front;
       const swing=d*stride;
       const lift=Math.max(0,d*Math.cos(f.stride??time*10))*gait;
       const travel=6+run*3.5;
@@ -1919,20 +1922,7 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       const x=d*(6+brace-2*Math.abs(walkX))+swing*walkX*travel-walkX*lunge*6;
       const y=13+swing*walkY*travel*.76-lift*(3+run*2.5)-lunge*3+tuck;
       const kneeX=(x+d*5)*.5+walkX*lift*3;
-      limb(ctx,d*5,5,kneeX,8-lift*2,tint(look.cloth,flash),6);
-      limb(ctx,kneeX,8-lift*2,x,y,tint(look.cloth,flash),5);
-      ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
-      const toe=xAim*idle+walkX*gait;
-      ctx.scale(1-.2*back,1);
-      if(rigs[look.key]){
-        boot(ctx,look.key,toe,lift);
-        ctx.restore();continue;
-      }
-      blob(ctx,toe,0,6,4.2,0,tint(look.boot,flash),1.6);
-      ctx.globalAlpha*=1-back;
-      blob(ctx,0,-1,4,1.3,0,"#a46132",.6);
-      blob(ctx,toe,-1,1.5,1.5,0,"#ffcc65",.5);
-      ctx.restore();
+      leg(ctx,look.key,d,x,y,kneeX,9.5-lift*2,xAim*idle+walkX*gait,lift,swing*walkX,yAim*idle+walkY*gait);
     }
   }
   ctx.translate((f.strafe||0)*1.3,brace*3+(f.land||0)*5);
@@ -1974,12 +1964,6 @@ const styles={
 };
 // Joint and weapon share one local coordinate system. The forehand
 // tracks the sliding action while the trigger hand stays on the grip.
-function glove(c,x,y,look){
-  blob(c,x,y,3.8,3.4,0,look.cloth,1.3);
-  c.fillStyle=look.accent;c.fillRect(x-2,y-2,1,4);
-  c.fillStyle="#ffffff78";c.fillRect(x,y-2,2,1);
-}
-
 function recordMuzzle(c,f){
   const matrix=f.shotView.multiply(c.getTransform());
   f.muzzle={at:f.firedAt,x:matrix.e,y:matrix.f,id:f.shotId,count:f.pellets};
@@ -2000,11 +1984,12 @@ function equipped(c,f,look,t,col,weight){
   const dir=f.gripSide??(Math.cos(f.angle)<0?-1:1);
   const size=kind==="pistol"?.9:1;
   c.scale(1,dir);
-  c.translate(10-kick*.7-swap*4,-2*Math.abs(Math.cos(f.angle))+swap*3);
+  const reach=10-kick*.7-swap*4;
+  c.translate(reach,-2*Math.abs(Math.cos(f.angle))+swap*3);
   c.rotate(-kick*.018+swap*.52+cycle*(sniper?.16:.044));
   const hand=12*size-cycle*(kind==="shell"?6:2);
-  limb(c,-11,6,0,4,look.cloth,5);
-  limb(c,0,5,hand,4,look.cloth,4);
+  if(kind!=="pistol")arm(c,look.key,hand,3,-1,0,1,6-reach,false);
+  arm(c,look.key,1,4,1,0,1,6-reach,false);
   let tip;
   c.save();
   if(look.fleet!=null){
@@ -2046,8 +2031,8 @@ function equipped(c,f,look,t,col,weight){
     if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
   }
   c.restore();
-  glove(c,1,4,look);
-  if(kind!=="pistol"&&look.key!=="pearl")glove(c,hand,4,look);
+  grip(c,look.key,1,4);
+  if(kind!=="pistol"&&look.key!=="pearl")grip(c,look.key,hand,3,-1);
   if(sniper){
     drawSlash(c,22,-6,phase);
     c.fillStyle="#f2dfff";c.fillRect(22-10*cycle,-3,7,3);
@@ -2087,9 +2072,9 @@ function heroGrip(c,f,look,t){
     c.scale(.82,.82);
     c.globalAlpha*=Math.min(1,(.56-elapsed)/.09);
     const swing=Math.min(1,elapsed/.34);
-    limb(c,0,5,14,12,look.cloth,5);
+    arm(c,look.key,14,12,1,0,1);
     bladeSwing(c,swing,true);
-    glove(c,14,12,look);
+    grip(c,look.key,14,12);
     if(look.fleet!=null)signatureEdge(c,look,swing,true);
     c.restore();return;
   }
@@ -2097,9 +2082,9 @@ function heroGrip(c,f,look,t){
   if(f.spell==="q"&&!f.saber&&u<1&&!(f.firedAt>f.swingAt)){
     c.scale(1,dir);c.rotate((u-.5)*weight);
     glow(c,43,4,36,col+"88");
-    limb(c,-5,4,14,12,look.cloth,5);
+    arm(c,look.key,14,12,1,0,1,-2,false);
     cutlass(c,u,false);
-    glove(c,14,12,look);
+    grip(c,look.key,14,12);
     if(look.fleet!=null)signatureEdge(c,look,u,false);
     c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
   }else{
@@ -2122,8 +2107,7 @@ function drawGrip(ctx,f,look,time,flash,facing,pitch,side,behind,opacity){
       ctx.translate(0,-7);
     }
     ctx.translate(-Math.min(3,(f.recoil||0)*.45),(f.strafe||0)*1.2);
-    limb(ctx, 7, 9, 14, 11, tint(look.cloth, flash), 5);
-    blob(ctx, 14, 11, 4.8, 4.8, 0, tint(look.skin, flash), 2);
+    arm(ctx,look.key,14,11,1,0,1);
     const age=f.launch?time-f.launch.start:Infinity;
     if(age>=0&&age<.35&&!(f.knifeT>0)){
       ctx.save();

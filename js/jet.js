@@ -1,3 +1,4 @@
+import {arm} from "./limbs.js";
 import {shuriken} from "./spell-art.js";
 import {glow} from "./scenery.js";
 import {sfx} from "./audio.js";
@@ -6,7 +7,6 @@ const lime="#baff48", ink="#091819", brass="#dfab58", mint="#5affd9";
 const knife=new Path2D("M1 -3 L14 -6 L33 -1 L13 5 L1 3Z");
 const katana=new Path2D("M2 -3 Q39 -3 61 -12 Q56 -1 36 1 L2 3Z");
 const needle=new Path2D("M-12 0 L-5 -5 L21 0 L-5 5Z");
-import {arm} from "./rig.js";
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>x*x*(3-2*x);
 function stroke(c,color,w,...points){
