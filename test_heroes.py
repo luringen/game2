@@ -3,6 +3,7 @@ from unittest import TestCase
 from unittest.mock import patch
 import asyncio
 import json
+import math
 import heroes
 import server
 
@@ -12,9 +13,9 @@ class Deathmatch(TestCase):
         self.assertEqual(server.DM_CENTER,(1400,1220))
         self.assertEqual(server.DM_CENTERS,[(695,810),(2090,765),(690,1665),(2115,1665)])
         left,right=server.horizontal_limits("dm")
-        self.assertEqual(right-left,round(3024*1.15))
+        self.assertEqual(right-left,round(3024*1.15)-96)
         self.assertEqual(server.DM_H-2*server.DM_EDGE,round(1720*1.15))
-        for x,y,dx,dy in [(-155,1220,-1,0),(3323,1220,1,0),
+        for x,y,dx,dy in [(-155,1220,-1,0),(3227,1220,1,0),
                           (1400,231,0,-1),(1400,2209,0,1)]:
             with self.subTest(rail=(x,y)):
                 self.assertTrue(server.walkable(x-21*dx,y-21*dy))
@@ -29,7 +30,7 @@ class Deathmatch(TestCase):
         for start in [*server.DM_SPAWNS,*server.DM_CENTERS,*server.DM_HEALS,*pools]:
             with self.subTest(start=start):
                 self.assertTrue(server.walkable(*start))
-                for goal in [(3260,1220),(-100,1220)]:
+                for goal in [(3160,1220),(-100,1220)]:
                     prev=start
                     path = server.navigation.route(start,goal)
                     self.assertTrue(path)
@@ -50,12 +51,14 @@ class Deathmatch(TestCase):
                     self.assertEqual(server.clear_shot(self.room,entry,(x,y)),open_side)
 
     def test_side_hook_walls_and_crate_bounds(self):
-        for x,y,w,h in server.DM_HOOK_WALLS:
-            self.assertTrue(server.room_blocked(self.room,x+w/2,y+h/2,7))
+        for x,y,w,h,c,s in server.DM_HOOK_WALLS:
+            self.assertTrue(server.room_blocked(self.room,x,y,7))
             p=self.wick
-            p.update(x=x+w/2,y=y-120,hook_until=0)
+            p.update(x=x+s*80,y=y-c*80,hook_until=0)
+            self.assertFalse(server.clear_shot(self.room,(x+s*80,y-c*80),(x-s*80,y+c*80)))
+            self.assertFalse(server.room_blocked(self.room,x+s*40,y-c*40,7))
             p["cd"]["hook"]=0
-            self.sim.cast(p,"hook",1.570796)
+            self.sim.cast(p,"hook",math.atan2(c,-s))
             self.assertGreater(p["hook_until"],self.now)
         for x,y,w,h in server.CARGO:
             self.assertEqual((w,h),(60,60))
@@ -473,9 +476,9 @@ class Deathmatch(TestCase):
         async def walk():
             edge=server.WALL+server.RADIUS
             p.update(x=1220,y=1220)
-            for tx,ty in [(2200,1220),(2200,1120),(2850,1120),(2850,1220),
-                          (server.DM_X+server.DM_W-edge,1220),(2850,1220),(2850,1120),(2200,1120),
-                          (2200,1220),(500,1220),(500,1100),(80,1100),(80,1220),(server.DM_X+edge,1220)]:
+            for tx,ty in [(2200,1220),(2200,1070),(3050,1070),(3050,1220),
+                          (server.DM_X+server.DM_W-edge,1220),(3050,1220),(3050,1070),(2200,1070),
+                          (2200,1220),(500,1220),(500,1040),(80,1040),(80,1220),(server.DM_X+edge,1220)]:
                 for _ in range(190):
                     if (p["x"],p["y"])==(tx,ty):break
                     self.now+=.05

@@ -126,7 +126,16 @@ function lerpAngle(a, b, t) {
   return a + angleDelta(a, b) * t;
 }
 
+function beamPoint(b,x,y){
+  const u=x-b.cx,v=y-b.cy;
+  return {x:u*b.cos+v*b.sin,y:v*b.cos-u*b.sin};
+}
 function circleHitsBox(x, y, r, box) {
+  if(box.local){
+    if(x+r<=box.x||x-r>=box.x+box.w||y+r<=box.y||y-r>=box.y+box.h)return false;
+    const p=beamPoint(box,x,y);
+    return circleHitsBox(p.x,p.y,r,box.local);
+  }
   const cx = clamp(x, box.x, box.x + box.w);
   const cy = clamp(y, box.y, box.y + box.h);
   const dx = x - cx;
@@ -158,6 +167,14 @@ function pushOutCircle(ent, spot) {
 }
 
 function pushOut(ent, box) {
+  if(box.local){
+    const p=beamPoint(box,ent.x,ent.y);
+    p.r=ent.r;
+    pushOut(p,box.local);
+    ent.x=box.cx+p.x*box.cos-p.y*box.sin;
+    ent.y=box.cy+p.x*box.sin+p.y*box.cos;
+    return;
+  }
   const closestX = clamp(ent.x, box.x, box.x + box.w);
   const closestY = clamp(ent.y, box.y, box.y + box.h);
   let dx = ent.x - closestX;
@@ -183,6 +200,10 @@ function pushOut(ent, box) {
 }
 
 function segmentHitsBox(x1, y1, x2, y2, box) {
+  if(box.local){
+    const a=beamPoint(box,x1,y1),b=beamPoint(box,x2,y2);
+    return segmentHitsBox(a.x,a.y,b.x,b.y,box.local);
+  }
   let t0 = 0;
   let t1 = 1;
   const dx = x2 - x1;
@@ -1318,6 +1339,15 @@ export class Game {
   bounceFire(b, box) {
     const prevX = b.prevX ?? b.x;
     const prevY = b.prevY ?? b.y;
+    if(box.local){
+      const p=beamPoint(box,b.x,b.y),prev=beamPoint(box,prevX,prevY);
+      const {cos:c,sin:s}=box;
+      Object.assign(p,{prevX:prev.x,prevY:prev.y,r:b.r,vx:b.vx*c+b.vy*s,vy:b.vy*c-b.vx*s});
+      const ok=this.bounceFire(p,box.local);
+      b.x=box.cx+p.x*c-p.y*s;b.y=box.cy+p.x*s+p.y*c;
+      b.vx=p.vx*c-p.vy*s;b.vy=p.vy*c+p.vx*s;b.bounces=p.bounces;
+      return ok;
+    }
     const hitX = circleHitsBox(b.x, prevY, b.r, box);
     const hitY = circleHitsBox(prevX, b.y, b.r, box);
     if (hitX && !hitY) b.vx *= -1;

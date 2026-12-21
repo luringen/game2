@@ -1,4 +1,4 @@
-import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX,outerY} from "./map.js";
+import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX,outerY,bowX} from "./map.js";
 import {gun,metal,stud,railSection,rope,lantern,mast} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
@@ -149,21 +149,25 @@ function prow(c){
   for(let i=0;i<5;i++){c.fillStyle=metal(c,-22,44,true);c.fillRect(-22+i*2,131+i*33,44-i*4,11)}
   c.translate(0,68);c.scale(1.45,1.45);c.rotate(Math.PI/2);face(c);
 }
-export function hookWall(c,{x,y,w,h}){
-  c.save();c.translate(x+w,y);c.rotate(Math.PI/2);[w,h]=[h,w];
+export function hookWall(c,{cx,cy,angle,local}){
+  const {x,y,w,h}=local;
+  c.save();c.translate(cx,cy);c.rotate(angle);c.translate(x,y);
   c.shadowBlur=8;c.shadowOffsetY=5;c.shadowColor="#0d061ddd";
   c.fillStyle=wash(c,0,h,"#ad794c","#5b3826","#3b231d","#21141a","#100c10");
   c.beginPath();c.roundRect(0,0,w,h,4);c.fill();
   c.shadowColor="transparent";c.lineWidth=2;c.strokeStyle=ink;c.stroke();
   for(let i=0;i<8;i++){
-    c.fillStyle=i%2?"#f6ce8f48":"#13081099";c.fillRect(6+i*7,3+i*2,22,1);
+    c.fillStyle=i%2?"#f6ce8f48":"#13081099";c.fillRect(6+i*18,3+i*2,44,1);
   }
   for(const u of [10,w-10]){
     c.fillStyle=metal(c,u-8,16,true);c.fillRect(u-8,0,16,h);
     for(const z of [-6,5]){c.fillStyle=gold;c.fillRect(u+z,1,1,h-2)}
     for(const v of [5,h-5])stud(c,u,v);
   }
-  disk(c,w/2,h/2,10,ink);disk(c,w/2,h/2,8,metal(c,w/2-8,16));disk(c,w/2,h/2,5,ink);
+  for(const u of [w/4,3*w/4]){
+    disk(c,u,h/2,10,ink);disk(c,u,h/2,8,metal(c,u-8,16));disk(c,u,h/2,5,ink);
+  }
+  c.fillStyle=metal(c,w/2-6,12,true);c.fillRect(w/2-6,0,12,h);stud(c,w/2,h/2);
   c.restore();
 }
 export function flagship(c){
@@ -200,9 +204,9 @@ export function flagship(c){
     }
     // Quarter galleries and paired bow guns follow the rake of the rail.
     for(const [dx,y,a] of [[599,118,-.93],[773,338,-.43],[750,2590,.72],[473,2820,.92]]){
-      c.save();c.translate(outerY(center+d*dx),outerX(y));c.rotate(d*a);gun(c,0,0,d);c.restore();
+      c.save();c.translate(outerY(center+d*dx),bowX(y));c.rotate(d*a);gun(c,0,0,d);c.restore();
     }
-    c.save();c.translate(outerY(center+d*113),outerX(3081));c.rotate(-d*.374);
+    c.save();c.translate(outerY(center+d*113),bowX(3081));c.rotate(-d*.374);
     rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
   }
   // Paired pennants are wrapped around the rail, outside the traversable deck.

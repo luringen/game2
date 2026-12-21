@@ -69,11 +69,13 @@ export function lightDeck(c,g,left,top,w,h){
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
   // Project down-sun silhouettes and contact shadows outside actual cover.
-  for(const b of g.blocks){
+  for(let b of g.blocks){
     if(hub&&b.x<1040)continue;
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
+    c.save();
+    if(b.local){c.translate(b.cx,b.cy);c.rotate(b.angle);b=b.local}
     const z=Math.min(28,Math.min(b.w,b.h)*.7);
-    c.save();c.beginPath();c.rect(b.x-40,b.y-40,b.w+80,b.h+80);c.rect(b.x,b.y,b.w,b.h);c.clip("evenodd");
+    c.beginPath();c.rect(b.x-40,b.y-40,b.w+80,b.h+80);c.rect(b.x,b.y,b.w,b.h);c.clip("evenodd");
     c.fillStyle="#09082144";
     for(let i=1;i<=3;i++){
       c.globalAlpha=.88/i;
@@ -86,10 +88,13 @@ export function lightDeck(c,g,left,top,w,h){
   if(phase){
     c.globalAlpha=strength*(.38+phase.flash*.5);
     c.fillStyle=phase.light;
-    for(const b of g.blocks){
+    for(let b of g.blocks){
       if(!visible(b.x,b.y,Math.max(b.w,b.h)+10))continue;
+      const rotated=!!b.local;
+      if(rotated){c.save();c.translate(b.cx,b.cy);c.rotate(b.angle);b=b.local}
       c.fillRect(b.x,b.y,b.w,2);
       c.fillRect(b.x,b.y,1.5,b.h);
+      if(rotated)c.restore();
     }
     c.globalAlpha=1;
   }

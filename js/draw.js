@@ -177,7 +177,7 @@ function shipRug(c,x,y,w,h){
   }
   c.restore();
 }
-const deckLights=[[1410,690],[1405,1730],[outerX(2880),1220]].map(([u,v])=>({x:v,y:u-DM_PAD}));
+const deckLights=[[1410,690],[1405,1730]].map(([u,v])=>({x:v,y:u-DM_PAD}));
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -198,7 +198,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     const [cx,cy]=DM_CENTER;
     shipRug(ctx,cx,cy,342,342);
     shipRug(ctx,outerX(210),outerY(1190),136,206);
-    shipRug(ctx,outerX(2740),1220,136,206);
+    shipRug(ctx,3045,1220,136,206);
     for(const y of [520,1920]){
       ctx.save();ctx.translate(1400,outerY(y));ctx.rotate(Math.PI/2);
       shipRug(ctx,0,0,136,206);ctx.restore();
