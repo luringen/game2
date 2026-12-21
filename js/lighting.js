@@ -209,7 +209,7 @@ export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];
   for(const f of g.fighters){
-    if(f.respawn||f.monster||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
+    if(f.look?.key==="wick"||f.look?.key==="astra"||f.respawn||f.monster||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
     f.printAt=t+.15;
     marks.push({x:f.x,y:f.y+12,at:t,type:"print",angle:f.angle+Math.atan2(f.strafe,f.forward)});
   }

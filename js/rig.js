@@ -1,4 +1,4 @@
-import {arm,grip} from "./limbs.js";
+import {hold} from "./models.js";
 import {glow} from "./scenery.js";
 
 // Leather, raised seam, metal, energy and attack timing.
@@ -44,7 +44,7 @@ function edge(c,key,u,saber,down){
   const phase=Math.min(1,u*1.58*rate),s=phase*phase*(3-2*phase);
   const a=sign*(s-.5)*2.46,x=19+7*Math.sin(Math.PI*s),y=5*down+6*Math.sin(a);
   c.globalAlpha*=Math.min(1,(1-u)*7);
-  arm(c,key,x,y,1,0,down);
+  hold(c,x,y,1,0);
   c.translate(x,y);c.rotate(a);
   const length=saber?61:34;
   c.save();c.scale(1,sign);
@@ -88,9 +88,14 @@ export function arsenal(c,f,t,record){
   const angle=down*(swap*.5+cycle*(key==="pearl"?.28:key==="hex"?-.17:.07)-kick*.1)*rate;
   const tip=sniper?51:arcGun?37:fan?30:fast?33:24;
   const support=13-cycle*(fan?6:2);
-  const braced=key!=="pearl"&&(mode>1||fast);
+  const pistol=key==="hex"&&mode===1;
+  const braced=key!=="pearl"&&!pistol&&(mode>1||fast);
   const sx=reach+support*Math.cos(angle),sy=y+support*Math.sin(angle)+2;
-  if(braced)arm(c,key,sx,sy,-1,0,down,6,false);
+  if(pistol){
+    // Offset the firing hand outside the brim when aiming away.
+    const back=Math.max(0,-Math.sin(f.visualAim??f.angle));
+    c.translate(4*down,-13*down-21*back*back);
+  }
   c.save();c.translate(reach,y);c.rotate(angle);
   line(c,leather,6,-6,0,tip,0);
   line(c,metal,2,-5,-1,tip,-1);
@@ -102,6 +107,28 @@ export function arsenal(c,f,t,record){
       line(c,light,1.4,10,dy-1,tip,dy-1);
     }
     for(let x=6;x<tip-4;x+=8)line(c,metal,1.6,x,-4,x,4);
+  }else if(pistol){
+    c.save();
+    c.scale(1,down<0?-1:1);
+    const steel=c.createLinearGradient(0,-3,0,3);
+    ["#342436","#f3e7d6","#898598","#39303f","#211725"].forEach((col,i)=>steel.addColorStop(i/4,col));
+    line(c,"#532414",5,-2,5,2,1,tip-4,1);
+    line(c,"#ab6233",1,3,2,tip-5,2);
+    line(c,steel,5,-3,0,tip,0);
+    for(const x of [3,tip-4,tip-1]){
+      line(c,"#8a4921",3,x,-2,x,2);
+      line(c,metal,1.8,x,-2.5,x,1);
+      line(c,"#fff6bc",1,x,-2.5,x,-1.8);
+    }
+    line(c,"#442939",3,2,0,-1,-5,1,-6);
+    line(c,metal,1.4,2,-1,-1,-5,1,-6);
+    arc(c,4,2.1,0,6.29,metal,1);
+    line(c,light,2,4,0,4,.2);
+    line(c,"#170e1c",2.5,tip,1,tip,-1);
+    line(c,"#ffe4a0",.7,tip+.6,1,tip+.6,-1);
+    line(c,"#fff8dd",.7,6,-1.7,tip-6,-1.7);
+    arc(c,6,3,.1,2.7,"#da9643",1);
+    c.restore();
   }else if(key==="hex"){
     const orb=tip-6;
     for(let x=4;x<orb;x+=6)line(c,seam,2,x,-3,x+3,3);
@@ -128,6 +155,6 @@ export function arsenal(c,f,t,record){
   if(f.shotView&&f.muzzle?.at!==f.firedAt)record(c,f);
   if(kick)glow(c,0,0,12+kick*14,light+"bc");
   c.restore();
-  if(braced)grip(c,key,sx,sy,-1,0,angle);
-  arm(c,key,reach,y,1,0,down);
+  if(braced)hold(c,sx,sy,-1);
+  hold(c,reach,y,1,0);
 }

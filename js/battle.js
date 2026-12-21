@@ -5,7 +5,8 @@ import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
 import {drawCrystal} from "./power.js";
 import {kraken,portUnit} from "./harbor.js";
-import {crew,pirateBody} from "./crew.js";
+import {character} from "./models.js";
+import {crew} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
 import {skull} from "./pirate.js";
@@ -65,7 +66,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
     f.brine=slow;f.stun=stun;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
     drawCharacter(c,f,g.time,g.sky);
-    c.save();c.translate(f.x,f.y);
+    c.save();c.translate(f.x,f.y-(kind==="wick"?17:10));
     c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
     if(stun||slow){
       c.fillStyle=stun?"#ffcd65":"#8affff";
@@ -277,7 +278,7 @@ export function battleArt(c,g){
   for(const [x,y,left] of b.shadows||[]){
     c.save();c.translate(x,y);c.globalAlpha=.55;
     c.strokeStyle="#ff82da";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
-    c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
+    c.scale(1.22,1.22);character(c,{look:crew.pearl,angle:t*.5},t,g.sky,0,0);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);
   for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t,g);

@@ -1,4 +1,4 @@
-import {arm} from "./limbs.js";
+import {hold} from "./models.js";
 import {shuriken} from "./spell-art.js";
 import {glow} from "./scenery.js";
 import {sfx} from "./audio.js";
@@ -44,7 +44,7 @@ function cut(c,u,saber,down){
     ring(c,(saber?65:36)-i*2,i===0?"#dcffbf":"#63ff8066",i===0?1.8:2,-span,0);
   }
   c.restore();
-  arm(c,"jet",x,y,1,0,down);
+  hold(c,x,y,1,0);
   c.translate(x,y);c.rotate(a);
   stroke(c,ink,5,-11,0,5,0);
   for(let i=-9;i<0;i+=3)stroke(c,brass,1,i,-2,i+1,2);
@@ -84,8 +84,8 @@ export function jetGrip(c,f,t,record){
   const y=down*(6+(shell?5:3)*recover-5*snap+3*wind)+lift*12+Math.sin(t*4)*.5;
   const brace=arc||sniper;
   const axis=brace?lift*14+down*4:y;
-  if(brace)arm(c,"jet",x+3,axis-4,-1,0,down);
-  arm(c,"jet",x,brace?axis+4:y,1,brace?0:snap,down);
+  if(brace)hold(c,x+3,axis-4,-1,0);
+  hold(c,x,brace?axis+4:y,1,brace?0:snap);
   c.translate(x+7,axis);
   if(f.shotView&&f.muzzle?.at!==f.firedAt)record(c,f);
   if(sniper){
