@@ -1,4 +1,5 @@
 """Riptide's aimed kit. All positions, hit tests and deadlines are owned by Arena."""
+from duels import BODY, touches_fan
 from math import atan2, ceil, cos, hypot, sin
 
 CD = {"a": 1.5, "m": 7, "q": 6, "e": 10, "r": 19}
@@ -93,9 +94,9 @@ def resolve(sim, z):
     for v in list(sim.targets(p)):
         dx, dy = v["x"]-x, v["y"]-y
         length = hypot(dx, dy)
-        if length > z["r"]:
+        if length > z["r"]+BODY:
             continue
-        if kind == "breakwater" and dx*cos(a)+dy*sin(a) < length*cos(1.05):
+        if kind == "breakwater" and not touches_fan(dx*cos(a)+dy*sin(a),dy*cos(a)-dx*sin(a),z["r"]):
             continue
         n = max(1, ceil(length/6))
         if any(sim.blocked(x+dx*i/n, y+dy*i/n, 3) for i in range(1, n)):

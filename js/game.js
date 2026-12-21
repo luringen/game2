@@ -1,3 +1,4 @@
+import {available} from "./available.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast} from "./nocturne.js";
 import {drawCabinEnds} from "./grounded.js";
@@ -50,7 +51,7 @@ const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
 const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
-const dashSpeed = f => f.hero&&f.look.key==='riptide'?790:f.level >= (f.hero?9:5) ? 815 : 740;
+const dashSpeed = f => f.hero&&kits[f.look.key]?.primary?790:f.level >= (f.hero?9:5) ? 815 : 740;
 const DODGE_TIME = 0.17;
 function dashDistance(f,dt){
   // Integrate a front-loaded speed curve. Its area is exactly the original dash.
@@ -427,17 +428,13 @@ export class Game {
     this.calloutT = 0;
     this.shots = 0;
     this.resetPacks();
-    const bots = [
-      ["Brine", "brine"],
-      ["Wick", "wick"],
-      ["Pinch", "pinch"],
-    ];
+    const bots=available.slice(1).map(key=>[LOOKS[key].name,key]);
     this.fighters = [
       this.makeFighter({
         id: "player",
         name: cleanName(name),
         spawn: SPAWNS[0],
-        look: LOOKS.rook,
+        look: LOOKS[available[0]],
         isPlayer: true,
       }),
     ];
@@ -719,7 +716,7 @@ export class Game {
     const f=this.player;
     if(!f || !["play","hub"].includes(this.phaseName) || this.victory ||
        this.chatOpen || this.consoleOpen || this.menuOpen || f.down || f.respawn>0 || f.root>0)return;
-    if(f.look.key==="riptide"&&f.hero&&!this.chase){
+    if(kits[f.look.key]?.primary&&f.hero&&!this.chase){
       if(up)this.input.mouse.hookTap=true;
       return;
     }
@@ -1830,7 +1827,7 @@ export class Game {
       id: p.id,
       name: p.name,
       spawn: { x: p.x, y: p.y },
-      look: LOOKS[p.look] || LOOKS.rook,
+      look: LOOKS[p.look] || LOOKS[available[0]],
       isPlayer,
     });
     f.isRemote = !isPlayer;
@@ -3637,7 +3634,7 @@ export class Game {
         y: 590,
         angle: Math.sin(this.time * 0.6) * 0.9,
         moving: true,
-        look: LOOKS.rook,
+        look: LOOKS[available[0]],
         name: "",
         hp: 100,
         maxHp: 100,
@@ -3652,7 +3649,7 @@ export class Game {
         y: 210 + Math.cos(this.time * 0.7) * 20,
         angle: Math.PI + Math.sin(this.time * 0.5) * 0.5,
         moving: true,
-        look: LOOKS.brine,
+        look: LOOKS[available[1]],
         name: "",
         hp: 100,
         maxHp: 100,

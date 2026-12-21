@@ -2141,7 +2141,7 @@ function recordMuzzle(c,f){
 
 function equipped(c,f,look,t,col,weight,grip){
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
-  const kind=look.key==="riptide"?"pistol":sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
+  const kind=f.hero.cds?.length===5?"pistol":sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
   const elapsed=Math.max(0,t-(f.firedAt??-10));
   const duration=sniper?1.55:kind==="arc"?.59:kind==="shell"?(f.level>=10?.49:.7):
     f.level>=3?(f.level>=6?.09:.11):f.level===2?.23:.34;
@@ -2272,12 +2272,12 @@ function heroGrip(c,f,look,t,grip){
     c.restore();return;
   }
   c.translate(8,0);
-  if(look.key==="riptide"&&age<.38&&f.spell?.startsWith("surf-")&&f.spell!=="surf-a"){
+  if(age<.38&&f.spell?.startsWith("surf-")&&f.spell!=="surf-a"){
     const charge=Math.sin(age*Math.PI/.38);
     c.rotate((f.spell==="surf-r"?-.85:.36)*charge);
     const reach=14+charge*14;
     if(!grip)limb(c,-5,4,reach,0,look.cloth,5);
-    glow(c,reach,0,20+charge*14,"#17ecff98");
+    glow(c,reach,0,20+charge*14,col+"98");
     if(grip)grip(c,reach,0);else glove(c,reach,0,look);
     c.restore();return;
   }

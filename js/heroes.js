@@ -1,3 +1,5 @@
+import {duels} from "./duels.js";
+import {duelEvent} from "./duel-art.js";
 import {surfEvent} from "./riptide.js";
 import {jetSound} from "./jet.js";
 import {crew} from "./crew.js";
@@ -50,8 +52,11 @@ fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
   kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+((50+i)*137)%647,
     skills:[kits.wick.skills[0],[spell,text,form==="claws"?20:0,0,cd,icon],kits.wick.skills[2]]};
 });
+for(const [key,d] of Object.entries(duels)){
+  kits[key]={...kits[key],...d,basic:d.a[0],primary:d.a,secondary:d.m,skills:[d.q,d.e,d.r]};
+}
 export const gates=[[1],[1],[1]],portGates=gates;
-export function upgrade(look,l){return look.key==="riptide"?(l===14?"Armor on kill":l===15?"Faster hook":"Saltbite · +8 combo damage"):upgrades[l]}
+export function upgrade(look,l){return kits[look.key]?.primary?(l===14?"Armor on kill":l===15?"Faster hook":kits[look.key].passive):upgrades[l]}
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
@@ -83,24 +88,24 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=slot=>g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
-  const shark=key==="riptide";
-  if(shark){
+  const customKit=!!k.primary;
+  if(customKit){
     if(mouse.pullTap||touch?.taps.has("pull"))send("m");
     if(mouse.shotTap||touch?.firing&&!f.heldFang)send("a");
     f.heldFang=!!touch?.firing;
   }
-  for(const slot of shark?["q","e","r"]:["1","2","3","q","e","r"]){
+  for(const slot of customKit?["q","e","r"]:["1","2","3","q","e","r"]){
     const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
     if(!edge||key==="echo"&&h.storm>0)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
-    if(shark||slot!=="r"||!h.cds[3])send(slot);
+    if(customKit||slot!=="r"||!h.cds[3])send(slot);
   }
   // Don't wait an extra snapshot for the last fraction of a reload.
   // The server still enforces the full interval, including rapid-fire buffs.
   const ready=h.cds[0]<=Math.max(0,g.time-g.battleAt);
-  if(!shark&&firing&&ready&&!f.cooldown){
+  if(!customKit&&firing&&ready&&!f.cooldown){
     send("a");f.cooldown=h.cds[0] ? .018 : .065;
   }
 }
@@ -108,6 +113,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const color=k?.color||"#ffb274";
+  if(m.kind==="duel")return duelEvent(g,m,f);
   if(m.kind==="surf"){
     surfEvent(g,m,f);
     return;

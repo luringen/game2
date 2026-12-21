@@ -9,6 +9,7 @@ import { DM_H, nearbyMap, overGate } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
+import {available} from "./available.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
@@ -99,7 +100,7 @@ canvas.addEventListener("mousedown", event => {
      (game.chase && game.player.monster)) return;
   event.preventDefault();
   pointerPos(event);
-  if(game.player.look.key==="riptide"&&game.player.hero&&!game.chase)input.mouse.pullTap=true;
+  if(available.includes(game.player.look.key)&&game.player.hero&&!game.chase)input.mouse.pullTap=true;
   else input.mouse.hookTap = true;
 });
 // Mouse 5 remains an alternate hook binding.
@@ -309,8 +310,10 @@ const pirates=["jarl","jet","astra","echo","tick","wick",
 const art=document.querySelector("#crew-art");
 const ability=document.querySelector("#details");
 const wrap=i=>pirates[(i+pirates.length)%pirates.length];
+const rotation=pirates.filter(key=>available.includes(key));
+const paused=pirates.filter(key=>!available.includes(key));
 const asset=key=>"img/crew/"+LOOKS[key].name.toLowerCase()+".webp";
-let selected=LOOKS.jarl;
+let selected=LOOKS[available[0]];
 let requested=selected.key;
 const cards=[15.2,29.6,43.45,57.4,71.75].map((left,i)=>{
   const tile=document.createElement("button");
@@ -327,6 +330,7 @@ function browse(key){
   pendingArt=loadPirate(key);
 }
 async function loadPirate(key){
+  if(!available.includes(key))return;
   requested=key;
   if(key===selected.key)return;
   const next=new Image();
@@ -344,7 +348,7 @@ async function loadPirate(key){
   selectLook(LOOKS[key]);
 }
 function step(delta){
-  browse(wrap(pirates.indexOf(requested)+delta));
+  browse(rotation[(rotation.indexOf(requested)+delta+rotation.length)%rotation.length]);
 }
 
 function selectLook(look) {
@@ -352,19 +356,26 @@ function selectLook(look) {
   guide.style.setProperty("--shot",look.body);
   guide.querySelector("h2").textContent=look.name;
   requested=look.key;
-  const index=pirates.indexOf(look.key);
+  const index=rotation.indexOf(look.key);
+  const at=delta=>rotation[(index+delta+rotation.length)%rotation.length];
+  const rowKeys=[paused[2*index],at(-1),look.key,at(1),paused[2*index+1]];
   art.src=asset(look.key);
   lobby.style.setProperty("--crew",'url("'+art.src+'")');
   picker.dataset.hero=look.key;
   cards.forEach((card,i)=>{
-    const key=wrap(index+i-2);
+    // Each screen contains the full row. Sample the same column from the
+    // illustration where this pirate naturally occupies it.
+    const key=rowKeys[i]??wrap(pirates.indexOf(look.key)+i-2);
+    const sheet=wrap(pirates.indexOf(key)+2-i);
+    card.style.setProperty("--crew",'url("'+new URL(asset(sheet),document.baseURI).href+'")');
     card.dataset.look=key;
-    card.setAttribute("aria-label",LOOKS[key].name);
+    card.disabled=!available.includes(key);
+    card.setAttribute("aria-label",LOOKS[key].name+(card.disabled?" (locked)":""));
   });
   for(const delta of [-1,1]){
     const neighbour=new Image();
     neighbour.fetchPriority="low";
-    neighbour.src=asset(wrap(index+delta));
+    neighbour.src=asset(at(delta));
   }
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   const [name,detail,,,cooldown]=kit.skills[1];

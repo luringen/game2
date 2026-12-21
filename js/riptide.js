@@ -131,8 +131,9 @@ export function surfDetails(c,g,t){
     const unit=!f&&b.units.find(v=>v[0]===id);
     if(!f&&!unit)continue;
     c.save();c.translate(f?.x??unit[2],f?.y??unit[3]);
-    const color=id===g.netId?"#ff8760":gold;
-    arc(c,45,.3,.3+2.54*left/3,color,2.4);
+    const hex=g.fighters.find(v=>v.id===owner)?.look.key==="hex";
+    const color=id===g.netId?"#ff8760":hex?"#de89ff":gold;
+    arc(c,45,.3,.3+2.54*left/(hex?4:3),color,2.4);
     c.translate(0,43);c.scale(.65,.65);c.fillStyle=color;c.fill(tooth);c.restore();
   }
   if(!g.surfFX)return;

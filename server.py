@@ -24,11 +24,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 26
+HERO_PROTOCOL = 27
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = tuple(heroes.KITS)
+LOOKS = heroes.AVAILABLE
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1316,7 +1316,7 @@ def kill_player(room, victim, attacker):
     if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     if victim.get("timeline"):victim["timeline"].clear()
-    victim.update(pull_until=0,rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
+    victim.update(ice_guard=0,wind_end=0,pull_until=0,rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
@@ -1482,7 +1482,9 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if attacker and source==attacker["look"]+"q":amount=heroes.cap(victim)+victim["shield"]
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]
-    soaked = absorb(victim, amount)
+    guard=min(amount,victim.get("ice_guard",0)) if victim.get("ice_end",0)>combat_time(room) else 0
+    if guard:victim["ice_guard"]-=guard
+    soaked = guard+absorb(victim, amount-guard)
     if victim.get("training_bot"):
         apply_lifesteal(room,attacker,before-victim["hp"],combat_time(room))
         return  # Arena handles practice respawns without match stats or rewards.
@@ -2025,8 +2027,9 @@ def plan_bot(room, bot, now):
     bot["aim_error"] = random.gauss(0,.165)
     bot["armed"] = heroes.KITS[bot["look"]][1]
     if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
-        bot["dodge_until"] = now+.17
-        bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(heroes.dash_cd(bot["level"])/2)
+        bot["dodge_until"] = bot["dash_end"] = now+.17
+        if bot["look"]=="jet":bot["wind_end"]=now+3
+        bot["dodge_ready"] = now+random.uniform(2.8,3.8)
 
     supplies = []
     if room["mode"]=="dm":
@@ -2096,7 +2099,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = (815 if bot["level"] >= 9 else 740) if bot["dodge"] else 265*heroes.movement(bot,now)
+    speed = 790 if bot["dodge"] else 265*heroes.movement(bot,now)
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
@@ -2252,12 +2255,7 @@ def tick_bots(room, dt, now):
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
-            shark=bot["look"]=="riptide"
-            for slot in (("q","e","m","r","a") if shark else ("r","q","e","a")):
-                if shark and (d>755 or slot=="m" and d>510 or slot=="r" and d>630 or slot=="e" and d>590):continue
-                if slot=="q" and d>99:continue
-                if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if slot=="a":bot["weapon"]=min(2,heroes.best(bot)) if d<320 else heroes.best(bot)
+            for slot in heroes.bot_slots(bot,d,now):
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17
@@ -3275,6 +3273,7 @@ async def handle_message(session, writer, host, raw):
         if (room["phase"]=="hub" and not room.get("invite")
                 and isinstance(msg.get("look"),str) and msg["look"] in LOOKS
                 and isinstance(msg.get("special"),str) and msg["special"] in SPECIALS):
+            if room.get("battle"):room["battle"].clear_attacks(player)
             player.update(look=msg["look"],special=msg["special"],gold=False,active=0)
             broadcast(room,snap_of(room))
         return
@@ -3347,7 +3346,7 @@ async def handle_message(session, writer, host, raw):
         if kind not in ("wall","state","spawn","mode","say"):return
         if kind=="spawn" and room["phase"]!="play":return
     if kind=="wall":
-        if player["look"]=="riptide" and room.get("battle"):return
+        if player["look"] in LOOKS and room.get("battle"):return
         clock=combat_time(room)
         if player["alive"] and player.get("root",0)<=clock and player.get("barrage",0)<=clock:
             shield_command(room,player,msg,clock)
