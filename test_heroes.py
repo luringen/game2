@@ -8,6 +8,14 @@ import heroes
 import server
 
 
+class LobbySelection(TestCase):
+    def test_only_public_lobbies_are_listed(self):
+        with patch.dict(server.rooms, {"02": server.fresh_room(), "match": server.fresh_room()}, clear=True):
+            rows = server.lobby_list()
+            self.assertEqual([(r["code"], r["title"]) for r in rows],
+                             [("01", "Lobby 1"), ("02", "Lobby 2")])
+
+
 class Deathmatch(TestCase):
     def test_expanded_hull_keeps_central_layout(self):
         self.assertEqual(server.DM_CENTER,(1400,1220))

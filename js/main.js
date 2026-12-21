@@ -1,3 +1,4 @@
+import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {quality} from "./helm.js";
@@ -297,7 +298,7 @@ function refreshRooms(){
       }
       stale.delete(code);
       const [label,count,players,action]=button.children;
-      label.textContent=title+(code===preferredRoom?" · Invitation":"");
+      label.textContent=title+(code==="02"?"  /  The Sandbar":"  /  Classic")+(code===preferredRoom?" · Invitation":"");
       count.textContent=names.length+"/4";
       players.textContent=names.join(" · ")||"Empty lobby";
       action.textContent=status||"Join ›";
@@ -337,6 +338,7 @@ async function goOnline(room) {
   try {
     harbor.inert=true;
     roomStatus.textContent="Connecting…";
+    if(room==="02")await loadSaloon();
     await connectGame(game, { special:chosenSkill,look:selected.key,room });
     setStatus("Welcome aboard.", true);
     harbor.close(); enterMatch();

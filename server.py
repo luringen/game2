@@ -1148,12 +1148,12 @@ def fill_bots(room, now):
             room["portgame"].assign(bot,min(set(range(4))-used))
 
 
-LOBBIES = {"01":"Captain's Wharf", "02":"Treasure Cove", "03":"Coral Reef", "04":"Pirate Bay"}
+LOBBIES = {"01": "Lobby 1", "02": "Lobby 2"}
 
 
 def lobby_list():
     rows=[]
-    for code in dict.fromkeys([*LOBBIES,*rooms]):
+    for code, title in LOBBIES.items():
         room=rooms.get(code)
         if room and room.get("return_to"):
             continue
@@ -1166,7 +1166,7 @@ def lobby_list():
                 status="Starting"
             elif len(room["players"])>=4:
                 status="Full"
-        rows.append(dict(code=code,title=LOBBIES.get(code,"Lobby "+code),names=names,status=status))
+        rows.append(dict(code=code,title=title,names=names,status=status))
     return rows
 
 

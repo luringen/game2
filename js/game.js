@@ -1,4 +1,5 @@
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
+import {drawShoal} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -342,7 +343,7 @@ export class Game {
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
         this.hubArt??=buildHubCanvas();
-        if(this.place==="hub")this.room=this.hubArt;
+        if(this.place==="hub"&&!this.grounded)this.room=this.hubArt;
       });
     }
   }
@@ -370,7 +371,11 @@ export class Game {
       const {w,h}=this.bounds;
       return {scale:Math.min(this.cssW/w,this.cssH/h),camX:w/2,camY:h/2};
     }
-    const heightScale=this.cssH/CAMERA_HEIGHT;
+    // Ease out over the saloon, returning to normal aim scale before the range.
+    const distance=Math.abs((this.camera?.x??this.player?.x??1820)-1820);
+    const mix=this.grounded ? Math.max(0,Math.min(1,(780-distance)/470)) : 0;
+    const lounge=mix*mix*(3-2*mix);
+    const heightScale=this.cssH/(CAMERA_HEIGHT+216*lounge);
     const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
@@ -380,7 +385,7 @@ export class Game {
       const shake=this.calm?0:Math.min(3,this.shake||0);
       const kick=this.calm||this.input.touch?0:Math.min(2.6,(focus?.recoil||0)**2*.045);
       return {scale,camX:cam.x+(cam.leadX-kick*Math.cos(focus?.angle||0)-Math.sin(this.time*93)*shake)/scale,
-        camY:cam.y+(cam.leadY-kick*Math.sin(focus?.angle||0)-Math.cos(this.time*111)*shake)/scale};
+        camY:cam.y+(505-cam.y)*lounge*.54+(cam.leadY-kick*Math.sin(focus?.angle||0)-Math.cos(this.time*111)*shake)/scale};
     }
     return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
   }
@@ -1709,7 +1714,9 @@ export class Game {
 
   setScene(place, mode, mapId = "riviera") {
     const nextMode = mode || this.mode || "dm";
-    if (this.place === place && this.mode === nextMode && this.mapId === mapId && this.room) return;
+    const grounded=place==="hub" && this.roomCode==="02";
+    if (this.place === place && this.mode === nextMode && this.mapId === mapId && this.room && this.grounded===grounded) return;
+    this.grounded=grounded;
     this.mapId = mapId;
     this.place = place;
     this.sentStates.length=0;this.marks=[];this.camera=null;this.ripples=[];this.warning=null;
@@ -1728,8 +1735,8 @@ export class Game {
       this.packs.push({i:4,x:1400,y:982,r:16,ready:true,timer:0,wait:18,pending:0});
     }
     if (place === "hub") {
-      this.blocks = hubBlocks();
-      this.room = this.hubArt??=buildHubCanvas();
+      this.blocks = hubBlocks(grounded);
+      this.room = grounded ? (this.sandbarArt??=buildHubCanvas(true)) : (this.hubArt??=buildHubCanvas());
     } else {
       this.blocks = this.baseBlocks = shotBlocks(nextMode);
       const key=nextMode+":"+mapId;
@@ -3468,6 +3475,7 @@ export class Game {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
+      if(this.grounded)drawShoal(ctx,this.calm?0:this.time);
       if(dm)wake(ctx,this.calm?0:this.time);
       else{
         if(inset)hull(ctx,this.calm?0:this.time);
@@ -3490,6 +3498,7 @@ export class Game {
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
     if(!this.port)drawBeachLife(ctx, {
+      grounded:this.grounded,
       sky:this.sky,
       time: this.time,
       place: this.place,

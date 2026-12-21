@@ -5,6 +5,7 @@ import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {paintSaloon,saloonLife} from "./grounded.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -2976,7 +2977,7 @@ function drawRecordCorner(c) {
 
 }
 
-export function buildHubCanvas() {
+export function buildHubCanvas(grounded=false) {
   const canvas = document.createElement("canvas");
   canvas.width = HUB_W;
   canvas.height = HUB_H;
@@ -2984,17 +2985,20 @@ export function buildHubCanvas() {
   ctx.fillStyle = "#6a4630";
   ctx.fillRect(0, 0, HUB_W, HUB_H);
   oak(ctx,HUB_W,HUB_H);
-  ctx.save();ctx.translate(1040,0);
-  drawLounge(ctx);
-  drawRecordCorner(ctx);
-  ctx.restore();furnishClub(ctx);
+  if(!grounded){
+    ctx.save();ctx.translate(1040,0);
+    drawLounge(ctx);
+    drawRecordCorner(ctx);
+    ctx.restore();furnishClub(ctx);
+  }
   bulwark(ctx,HUB_W,HUB_H);
   ctx.globalCompositeOperation="destination-in";
   cabinOutline(ctx,HUB_W);ctx.fillStyle="white";ctx.fill();
   ctx.globalCompositeOperation="source-over";
   quarters(ctx);
+  if(grounded)paintSaloon(ctx);
   ctx.save();ctx.textAlign="center";ctx.font="bold 21px Georgia";
-  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,120,"THE PROVING GROUNDS"]]){
+  for(const [x,y,title] of grounded?[[3410,120,"PRACTICE RANGE"]]:[[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,120,"THE PROVING GROUNDS"]]){
     glow(ctx,x,y,185,"#fdb44b44");ctx.fillStyle="#ffda91";ctx.fillText(title,x,y);
     for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
   }
@@ -3127,29 +3131,32 @@ function drawWater(ctx, time, lagoon) {
 
 function drawHubLife(ctx, scene) {
   const time = scene.time || 0;
-  if (!scene.calm) {
-    ctx.save();
-    ctx.translate(1420,154);
-    ctx.rotate(time*2.6);
-    ctx.strokeStyle="#8ffbffab";
-    ctx.lineWidth=3;
-    for (const angle of [0,Math.PI]) {
-      ctx.beginPath();
-      ctx.arc(0,0,19,angle,angle+.65);
-      ctx.stroke();
+  if(scene.grounded)saloonLife(ctx,scene);
+  else{
+    if (!scene.calm) {
+      ctx.save();
+      ctx.translate(1420,154);
+      ctx.rotate(time*2.6);
+      ctx.strokeStyle="#8ffbffab";
+      ctx.lineWidth=3;
+      for (const angle of [0,Math.PI]) {
+        ctx.beginPath();
+        ctx.arc(0,0,19,angle,angle+.65);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
-  }
-  for(const x of [1266,2374,1536,2104]){
-    const pillar=x===1266||x===2374;
-    const pulse=scene.calm?0:Math.sin(time*4+x)*9+Math.cos(time*7+x)*4;
-    for(const y of pillar?[474]:[411,881]){
-      glow(ctx,x,y,92+pulse,"#ffae382d");
-      ctx.save();ctx.translate(x,y+21);ctx.scale(.35,1);
-      glow(ctx,0,0,72+pulse,"#ffbf513a");ctx.restore();
+    for(const x of [1266,2374,1536,2104]){
+      const pillar=x===1266||x===2374;
+      const pulse=scene.calm?0:Math.sin(time*4+x)*9+Math.cos(time*7+x)*4;
+      for(const y of pillar?[474]:[411,881]){
+        glow(ctx,x,y,92+pulse,"#ffae382d");
+        ctx.save();ctx.translate(x,y+21);ctx.scale(.35,1);
+        glow(ctx,0,0,72+pulse,"#ffbf513a");ctx.restore();
+      }
     }
+    arcadeScreens(ctx,scene.calm ? 0 : time);
   }
-  arcadeScreens(ctx,scene.calm ? 0 : time);
   const m=scene.cursor;
   const hover=m && HUB_MAPS.find(b=>m.x>=b.x && m.x<=b.x+b.w && m.y>=b.y && m.y<=b.y+b.h);
   const pad = scene.player && !scene.waiting && (hover || nearbyMap(scene.player));
@@ -3167,6 +3174,7 @@ function drawHubLife(ctx, scene) {
     ctx.stroke();
     ctx.restore();
   }
+  if(scene.grounded&&!scene.result?.rows)return;
   const tv = HUB_TV;
   ctx.save();
   const cx = tv.x+tv.w/2;

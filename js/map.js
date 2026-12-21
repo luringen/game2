@@ -247,15 +247,26 @@ export function inPalm(x, y, r = 0) {
 }
 
 export const RANGE_COVER=[{x:2840,y:434,w:26,h:132},{x:3930,y:434,w:26,h:132}];
-export function hubBlocks() {
+// Furniture footprints in the painted lounge. The middle lane connects both decks.
+const sandbarFurniture = [
+  {x:1030,y:36,w:1580,h:50}, {x:1030,y:921,w:1580,h:43},
+  {x:1090,y:86,w:350,h:209}, {x:1710,y:100,w:220,h:192},
+  {x:2095,y:110,w:482,h:190},
+  {x:1085,y:630,w:315,h:165}, {x:2340,y:570,w:218,h:148},
+  {x:2260,y:702,w:160,h:75}, {x:2427,y:761,w:71,h:44},
+];
+export function hubBlocks(grounded=false) {
   const t = 36;
   return [
     { x: 0, y: 0, w: HUB_W, h: t },
     { x: 0, y: HUB_H - t, w: HUB_W, h: t },
     { x: 0, y: 0, w: t, h: HUB_H },
     { x: HUB_W - t, y: 0, w: t, h: HUB_H },
-    { x: 1540, y: 36, w: 560, h: 215 },
-    { x: 1377, y: 110, w: 86, h: 150 },
+    ...(grounded ? sandbarFurniture : [
+      { x: 1540, y: 36, w: 560, h: 215 },
+      { x: 1377, y: 110, w: 86, h: 150 },
+      ...HUB_ARCADES,
+    ]),
     ...[0,1].flatMap(side=>[
       {x:976,y:side?626:36,w:54,h:338},
       ...Array.from({length:24},(_,i)=>{
@@ -263,7 +274,7 @@ export function hubBlocks() {
         return {x:936-i*40,y:side?HUB_H-h:0,w:40,h};
       }),
     ]),
-    ...HUB_MAPS, ...HUB_ARCADES, ...RANGE_COVER,
+    ...HUB_MAPS, ...RANGE_COVER,
   ];
 }
 
