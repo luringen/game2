@@ -29,10 +29,14 @@
       <output id="error" role="status"></output>
     </form>
     <section id="picker" hidden aria-label="Choose your pirate">
-      <div id="roster" role="group" aria-label="Characters"></div>
+      <img id="crew-art" alt="" draggable="false">
+      <div id="roster" role="group" aria-label="Characters">
+        <button id="prev-pirate" aria-label="Previous pirate"></button>
+        <button id="next-pirate" aria-label="Next pirate"></button>
+      </div>
       <button id="back-name" aria-label="Back"></button>
       <button id="play" aria-label="Choose pirate"></button>
-      <button id="details">Ability</button>
+      <button id="details" aria-haspopup="dialog"></button>
       <p id="status" role="status"></p>
     </section>
   </div>

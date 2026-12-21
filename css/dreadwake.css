@@ -3,7 +3,7 @@ body #lobby:not(.choosing), body #lobby.choosing {
   --art: url("../img/dreadwake-night.png");
   padding:0; place-items:center; overflow:hidden; background:#020b14;
 }
-body #lobby.choosing { --art:url("../img/pirate-select.webp"); }
+body #lobby.choosing { --art:var(--crew); }
 #lobby::before {
   content:""; position:absolute; inset:-5%; background:var(--art) center/cover;
   filter:blur(24px) brightness(.42);
@@ -120,94 +120,36 @@ body #lobby #join, body #lobby #picker {
   font:bold max(14px,1.08cqw) Georgia,serif;background:#021322f5;border:1px solid #bb8944;
   color:#ffdf9a;border-radius:1em;pointer-events:none;
 }
-#lobby #picker #status:not(:empty) {top:84%}
-#lobby #picker #roster {inset:0}
-/* Each frame samples the same source rectangle as its button. */
+#lobby #picker #status:not(:empty) {top:50%}
+#lobby #picker #crew-art {inset:0;width:100%;height:100%;pointer-events:none}
+#lobby #picker #roster {inset:57.6% 0 15%;touch-action:pan-y}
 #lobby #picker #roster button[aria-pressed] {
-  border-radius:2cqw; transition:transform .19s cubic-bezier(.21,.82,.33,1.22),box-shadow .16s;
+  top:5%;height:92%;width:13.1%;border-radius:1.55cqw;cursor:pointer;
+  transition:backdrop-filter .14s,box-shadow .14s;
 }
-#roster .portrait, #roster .breathing, #roster .nod {
-  position:absolute; inset:0; pointer-events:none; background:var(--art) var(--sheet) no-repeat;
+#lobby #picker #roster button[aria-pressed=true] {top:1%;height:98%;width:13.2%}
+#lobby #picker #roster button[aria-pressed=true]::after {content:none}
+#lobby #picker #roster button[id] {
+  all:unset;position:absolute;top:24%;height:52%;width:6%;cursor:pointer;
+  border-radius:50%;
 }
-#roster .portrait {
-  border-radius:inherit; overflow:hidden; filter:brightness(.91); transition:filter .17s;
+#lobby #picker #roster #prev-pirate {left:8.6%}
+#lobby #picker #roster #next-pirate {right:8.6%}
+#lobby #picker #roster button[id]:hover {backdrop-filter:brightness(1.45)}
+#lobby #picker #roster button[id]:focus-visible {outline:2px solid gold}
+#lobby #picker #back-name {left:1%;top:90%;width:12%;height:6.5%}
+#lobby #picker #play {left:33.8%;top:87.2%;width:32.4%;height:10%;border-radius:4cqw}
+#lobby #picker #details {left:59.4%;top:14%;width:32.4%;height:35%;border-radius:3cqw}
+#lobby #picker #details:hover {backdrop-filter:brightness(1.09)}
+/* Two illustrations have outdated timings. Keep the original icon and title. */
+#lobby #picker #details span {
+  position:absolute;display:flex;align-items:center;text-align:left;
+  color:#fff1cf;font:normal 1.84cqw/1.1 Georgia,serif;text-shadow:0 2px 3px black;
+  inset:59% 3% 14% 40%;padding-left:.5cqw;background:linear-gradient(110deg,#030608,#020b0b);
 }
-#roster .breathing {
-  mask:linear-gradient(transparent 4%,black 10% 70%,transparent 82%),
-       linear-gradient(90deg,transparent 1%,black 6% 94%,transparent 99%);
-  mask-composite:intersect;
-  transform-origin:50% 80%;
-  --motion:inhale;
+#lobby #picker[data-hero=tick] #details span {
+  inset:62% 4% 8% 41%;padding-left:.44cqw;font-size:1.75cqw;background:linear-gradient(110deg,#050808,#020d11);
 }
-#roster [data-look=riptide] .reef {
-  position:absolute; inset:5% 3% 18%; border-radius:14% 14% 5% 5%; opacity:1;
-  background:radial-gradient(ellipse at 50% 62%,#057e99,#092443 59%,#060814 95%);
-}
-#roster [data-look=riptide] .breathing {
-  inset:auto -6% 1%; aspect-ratio:1; mask:none; opacity:1;
-  background:url("../img/riptide.png") 0 0/200% 200% no-repeat;
-  filter:drop-shadow(0 .3cqw .22cqw #0009);
-}
-#roster [data-look=riptide] b {
-  position:absolute; inset:83% 15% 5%; display:grid; place-items:center;
-  background:#06171e; color:#ffe392; font:bold 1.57cqw Georgia,serif;
-  text-shadow:0 .1cqw .17cqw black;
-}
-#roster .nod {
-  mask:radial-gradient(ellipse 42% 42% at var(--pivot),black 48%,transparent 87%);
-  transform-origin:var(--pivot);
-  --motion:nod;
-}
-#roster :is([data-look=wick],[data-look=jarl]) .breathing {--motion:levitate}
-@media (prefers-reduced-motion:no-preference) {
-  #roster button:hover :is(.breathing,.nod),
-  #roster:not(:has(button:hover)) [aria-pressed=true] :is(.breathing,.nod) {
-    animation:var(--motion) var(--tempo) ease-in-out infinite;
-  }
-}
-#roster .eye-glow {
-  position:absolute;translate:-50% -50%;width:13%;aspect-ratio:1.55;
-  background:radial-gradient(ellipse,white,var(--tint) 18%,transparent 70%);
-  mix-blend-mode:screen;animation:eye-pulse var(--tempo) ease-in-out var(--phase) infinite;
-}
-@keyframes eye-pulse {0%,45%,100%{opacity:0} 21%{opacity:.72}}
-#roster .glint {
-  position:absolute; width:24%; aspect-ratio:1; border-radius:50%;
-  background:radial-gradient(white, var(--tint) 7%,transparent 67%);
-  mix-blend-mode:screen; translate:-50% -50%;
-  animation:gleam calc(.65 * var(--tempo)) ease-in-out var(--phase) infinite;
-}
-#roster .glint::before,#roster .glint::after {
-  content:""; position:absolute; left:45%; top:-16%; width:10%; height:130%;
-  background:linear-gradient(transparent,white,transparent);
-  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-}
-#roster .glint::after {transform:rotate(90deg)}
-@keyframes inhale {50%{transform:translateY(-1.12%) scale(1.018,1.014)}}
-@keyframes levitate {50%{transform:translateY(-2%) rotate(1deg)}}
-@keyframes nod {
-  24%{transform:rotate(-1.8deg) translateY(.35%)}
-  65%{transform:rotate(1.6deg) translateY(-.42%)}
-}
-@keyframes gleam {
-  0%,64%,100%{opacity:.04;scale:.63}
-  76%{opacity:.63;scale:1}
-}
-#lobby #picker #roster button[aria-pressed=true] {
-  box-shadow:0 0 0 .18cqw #96fff3,0 0 1.4cqw #00ffc8;
-}
-#roster [aria-pressed=true] .portrait {filter:brightness(1.07)}
-#lobby #picker #roster button[aria-pressed=true]::after {
-  top:.85cqw;right:.7cqw;background:#005055;border:2px solid #90fff0;
-  width:1.65cqw;text-align:center;font:bold 1.2cqw/1.65cqw sans-serif;
-}
-#lobby #picker #roster button[aria-pressed]:is(:enabled:hover,:focus-visible) {
-  z-index:2; transform:translateY(-1.45%) scale(1.053);
-  box-shadow:0 .55cqw 1.45cqw #01061ff0,0 0 .85cqw #ffdb72aa;
-}
-#roster button:is(:hover,:focus-visible) .portrait {filter:brightness(1.18) saturate(1.09)}
-#roster button:nth-child(even) .nod {animation-direction:reverse}
-#roster button:hover .glint {animation-duration:1.35s}
 
 .hatch {
   position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;
@@ -242,26 +184,6 @@ body > .hatch {
 }
 @keyframes ignite {to{opacity:0}}
 @keyframes spectral {0%,30%{opacity:0}75%{opacity:1}100%{opacity:.55}}
-@media (prefers-reduced-motion:reduce) {
-  #roster .portrait span {animation:none;opacity:0}
-  #lobby #picker #roster button[aria-pressed]:is(:enabled:hover,:focus-visible) {transform:none}
-}
-
-/* Dim the glow already painted around Wick when another pirate is picked. */
-#lobby #picker #roster:has([data-look=wick][aria-pressed=false])::after {
-  content:"";position:absolute;box-sizing:border-box;
-  left:76.7%;top:15.7%;width:14.25%;height:33.55%;
-  pointer-events:none; padding:.96cqw; border-radius:2.55cqw;
-  backdrop-filter:brightness(.53) saturate(.25);
-  mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);
-  mask-composite:exclude;
-}
-#lobby #picker #back-name {left:8.4%;top:87.7%;width:7.6%;height:6%}
-#lobby #picker #play {left:34.7%;top:85.9%;width:30.6%;height:9.3%}
-#lobby #picker #details {
-  right:9%;top:88%;padding:.55cqw 1.3cqw;background:#021a27ee;
-  border:1px solid #deae5d;font:bold 1.32cqw Georgia,serif;text-transform:uppercase;
-}
 dialog.sea-menu {
   background:radial-gradient(ellipse at top,#123746,#02131f 80%);color:#eafcfa;
   border:2px solid #cc9744;border-radius:20px;padding:30px;width:min(460px,85vw);

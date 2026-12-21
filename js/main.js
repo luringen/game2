@@ -1,4 +1,4 @@
-import {animatePortrait,animateTitle,shutters} from "./portraits.js";
+import {animateTitle,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
 import {quality} from "./helm.js";
@@ -311,18 +311,84 @@ const picker = document.getElementById("picker");
 const roster = document.getElementById("roster");
 const backName = document.getElementById("back-name");
 const guide = document.querySelector("#guide");
-let selected = LOOKS.wick;
+// Each illustration includes the selected hero and its four neighbours.
+const pirates=["jarl","jet","astra","echo","tick","wick",
+               "rook","hex","riptide","pearl","brine","dredge"];
+const art=document.querySelector("#crew-art");
+const ability=document.querySelector("#details");
+const wrap=i=>pirates[(i+pirates.length)%pirates.length];
+const asset=key=>"img/crew/"+LOOKS[key].name.toLowerCase()+".webp";
+let selected=LOOKS.jarl;
+let requested=selected.key;
+const cards=[15.2,29.6,43.45,57.4,71.75].map((left,i)=>{
+  const tile=document.createElement("button");
+  tile.style.left=left+"%";
+  tile.setAttribute("aria-pressed",i===2);
+  tile.onpointerenter=()=>sfx.browsePirate();
+  tile.onclick=()=>browse(tile.dataset.look);
+  roster.insertBefore(tile,document.querySelector("#next-pirate"));
+  return tile;
+});
+
+// Commit the artwork, click targets and playable character together.
+let pendingArt;
+function browse(key){
+  pendingArt=loadPirate(key);
+}
+async function loadPirate(key){
+  requested=key;
+  if(key===selected.key)return;
+  sfx.browsePirate();
+  const next=new Image();
+  next.src=asset(key);
+  try{await next.decode()}
+  catch{
+    if(requested===key){
+      requested=selected.key;
+      setStatus("Could not load pirate. Please try again.");
+    }
+    return;
+  }
+  if(key!==requested||picker.inert||roster.inert||picker.hidden)return;
+  setStatus("");
+  selectLook(LOOKS[key]);
+}
+function step(delta){
+  browse(wrap(pirates.indexOf(requested)+delta));
+}
 
 function selectLook(look) {
   selected = look;
   guide.style.setProperty("--shot",look.body);
   guide.querySelector("h2").textContent=look.name;
-  for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
+  requested=look.key;
+  const index=pirates.indexOf(look.key);
+  art.src=asset(look.key);
+  lobby.style.setProperty("--crew",'url("'+art.src+'")');
+  picker.dataset.hero=look.key;
+  cards.forEach((card,i)=>{
+    const key=wrap(index+i-2);
+    card.dataset.look=key;
+    card.setAttribute("aria-label",LOOKS[key].name);
+  });
+  for(const delta of [-1,1]){
+    const neighbour=new Image();
+    neighbour.fetchPriority="low";
+    neighbour.src=asset(wrap(index+delta));
+  }
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   const [name,detail,,,cooldown,icon]=kit.skills[1];
   const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
   title.textContent="E   "+name+"  \u00b7  "+cooldown+"s";
   body.textContent=detail;
+  ability.setAttribute("aria-label",look.name+" - "+title.textContent+" - "+detail);
+  const correction={jet:"Sprint at high speed for 1 second.",tick:"Rewind yourself 3 seconds in time."}[look.key];
+  ability.replaceChildren();
+  if(correction){
+    const text=document.createElement("span");
+    text.textContent=correction;
+    ability.append(text);
+  }
   const glyph=document.createElement("canvas");
   glyph.width=glyph.height=26;
   const pen=glyph.getContext("2d");
@@ -333,33 +399,33 @@ function selectLook(look) {
   summary.replaceChildren(row);
 }
 
-// Portrait order and bounds in the 1672 × 941 selection illustration.
-const pirates = ["jarl","jet","astra","echo","tick","wick",
-                 "rook","hex","riptide","pearl","brine","dredge"];
-const columns = [[159,379],[392,608],[620,832],[845,1058],[1069,1281],[1293,1510]];
-pirates.forEach((key,i)=>{
-  const tile = document.createElement("button");
-  const [left,right] = columns[i%6];
-  tile.dataset.look = key;
-  tile.setAttribute("aria-label",LOOKS[key].name);
-  tile.style.left = left/1672*100+"%";
-  tile.style.width = (right-left)/1672*100+"%";
-  tile.style.top = (i<6?158:470)/941*100+"%";
-  tile.style.height = (i<6?294:305)/941*100+"%";
-  animatePortrait(tile,left,i<6?158:470,right-left,i<6?294:305);
-  tile.onpointerenter=()=>sfx.browsePirate();
-  tile.onclick=()=>selectLook(LOOKS[key]);
-  roster.append(tile);
-});
 selectLook(selected);
-roster.onkeydown=event=>{
-  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6}[event.key];
-  if(!delta)return;
-  event.preventDefault();
-  const next=roster.children[(pirates.indexOf(event.target.dataset.look)+delta+12)%12];
-  sfx.browsePirate();
-  next.focus();
-  selectLook(LOOKS[next.dataset.look]);
+document.querySelector("#prev-pirate").onclick=()=>step(-1);
+document.querySelector("#next-pirate").onclick=()=>step(1);
+picker.onkeydown=event=>{
+  if(roster.inert)return;
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[event.key];
+  if(delta){
+    event.preventDefault();
+    cards[2].focus({preventScroll:true});
+    step(delta);
+  }else if(event.key==="Escape")backName.click();
+};
+let swipe;
+roster.onpointerdown=e=>{
+  if(e.pointerType==="touch")swipe=e.clientX;
+};
+roster.onpointercancel=()=>{swipe=null};
+roster.onpointerup=e=>{
+  if(swipe==null)return;
+  const dx=e.clientX-swipe;
+  swipe=null;
+  if(Math.abs(dx)<32)return;
+  roster.addEventListener("click",cancel,true);
+  function cancel(event){event.stopPropagation();clear()}
+  function clear(){roster.removeEventListener("click",cancel,true)}
+  setTimeout(clear,350);
+  step(dx>0?-1:1);
 };
 
 const registration=document.querySelector("#registration");
@@ -460,12 +526,14 @@ outfit.onclick=()=>{
   backName.setAttribute("aria-label","Back");
   setStatus("");
   lobby.classList.remove("hidden");
+  cards[2].focus({preventScroll:true});
 };
 function finishChange(){
   changing=false;game.menuOpen=false;
   skills.close();input.clear();enterMatch();
 }
 backName.addEventListener("click",()=>{
+  requested=selected.key;
   if(changing){finishChange();return}
   logout();
   restoreName();
@@ -478,6 +546,11 @@ backName.addEventListener("click",()=>{
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
 document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
+  if(requested!==selected.key){
+    const target=requested;
+    await pendingArt;
+    if(target!==selected.key||picker.inert||picker.hidden||lobby.classList.contains("hidden"))return;
+  }
   picker.inert=true;
   try{
     if(changing)await enterDeck();

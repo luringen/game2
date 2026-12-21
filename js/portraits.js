@@ -1,26 +1,5 @@
 import {sfx} from "./audio.js";
 
-// Pivot, magical highlight and idle period in the original portrait sheet.
-const poses = {
-  jarl:   [294,266,300,306,3.8,"#62baff"],
-  jet:    [513,277,539,363,2.7,"#caff38"],
-  astra:  [743,276,724,206,3.4,"#ffcf70"],
-  echo:   [961,279,965,331,3.1,"#df81ff"],
-  tick:   [1192,282,1174,225,2.5,"#5affdf"],
-  wick:   [1409,283,1411,256,3.2,"#39ffb6"],
-  rook:   [291,595,302,535,4.1,"#ff5166"],
-  hex:    [523,602,441,580,3.5,"#ff64ff"],
-  riptide:[732,616,652,561,3,"#55efff"],
-  pearl:  [972,603,972,529,3.8,"#bbccff"],
-  brine:  [1190,599,1196,538,4.3,"#9fddff"],
-  dredge: [1410,605,1412,567,3.6,"#3affef"]
-};
-const eyes={
-  jarl:[283,246,305,249],jet:[505,255,542,263],astra:[728,239,765,239],
-  echo:[940,253,977,252],tick:[1179,258,1214,255],wick:[1400,254,1424,254],
-  rook:[282,563,307,565],hex:[509,575,536,576],
-  pearl:[962,580,987,580],brine:[1178,566,1205,566],dredge:[1401,564,1423,563]
-};
 const still=matchMedia("(prefers-reduced-motion: reduce)");
 
 // Sample small regions in the login illustration's native coordinates.
@@ -92,45 +71,6 @@ export function animateTitle(form,calm){
   const lighting=()=>scene.classList.toggle("dim",calm.checked);
   calm.addEventListener("change",lighting);
   lighting();
-}
-
-export function animatePortrait(tile,left,top,width,height){
-  const key=tile.dataset.look;
-  const [neckX,neckY,lightX,lightY,period,tint]=poses[key];
-  const x=v=>(v-left)/width*100+"%",y=v=>(v-top)/height*100+"%";
-  const art=document.createElement("span");
-  art.className="portrait";
-  art.setAttribute("aria-hidden","true");
-  art.style.setProperty("--sheet",`${left/(1672-width)*100}% ${top/(941-height)*100}% / ${1672/width*100}% ${941/height*100}%`);
-  art.style.setProperty("--pivot",x(neckX)+" "+y(neckY));
-  art.style.setProperty("--tempo",period+"s");
-  art.style.setProperty("--phase",-(left+top)%31/9+"s");
-  art.style.setProperty("--tint",tint);
-  if(key==="riptide"){
-    art.innerHTML='<span class="reef"><span class="breathing"></span></span><b>Riptide</b>';
-    tile.append(art);
-    return;
-  }
-  const torso=document.createElement("span");
-  torso.className="breathing";
-  const head=document.createElement("span");
-  head.className="nod";
-  torso.append(head);
-  const [lx,ly,rx,ry]=eyes[key];
-  for(const [px,py] of [[lx,ly],[rx,ry]]){
-    const glow=document.createElement("span");
-    glow.className="eye-glow";
-    glow.style.left=x(px);
-    glow.style.top=y(py);
-    head.append(glow);
-  }
-  const light=document.createElement("span");
-  light.className="glint";
-  light.style.left=x(lightX);
-  light.style.top=y(lightY);
-  (lightY<neckY?head:torso).append(light);
-  art.append(torso);
-  tile.append(art);
 }
 
 // The two halves meet on the same frame. Swap the menu while the latch is shut.
