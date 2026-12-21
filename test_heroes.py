@@ -161,14 +161,23 @@ class Deathmatch(TestCase):
         self.assertEqual(set(server.LOOKS),expected)
         self.assertEqual(set(heroes.KITS),expected)
 
-    def test_tick_auto_rewind(self):
+    def record_tick(self):
         p=self.wick
         p.update(look="tick")
         heroes.reset(p)
+        self.sim.coins=[]
+        for i in range(61):
+            p.update(x=1100+i*4,y=1210+i%30,hp=96-i)
+            self.advance()
+        return p
+
+    def test_tick_auto_rewind(self):
+        p=self.record_tick()
+        p.update(shield=7,level=8,weapon=2)
         with patch.object(self.sim,"emit") as send:
-            self.sim.cast(p,"e",0)
-            for i in range(4):
-                self.assertEqual(heroes.pos(p),(1100-84*(i+1),1220))
+            self.sim.cast(p,"e",math.pi/2)
+            for i in (45,30,15,0):
+                self.assertEqual(heroes.pos(p),(1100+i*4,1210+i%30))
                 self.sim.cast(p,"e",math.pi)
                 self.advance(2)
             self.advance(4)
@@ -176,32 +185,30 @@ class Deathmatch(TestCase):
             hops=[call.kwargs["n"] for call in send.call_args_list if call.args[0]=="rewind"]
             self.assertEqual(hops,[0,1,2,3])
             self.assertIsNone(p["rewind"])
-            self.assertEqual(heroes.pos(p),(764,1220))
+            self.assertEqual((p["hp"],p["shield"],p["level"],p["weapon"]),(96,7,8,2))
 
-    def test_tick_hull(self):
-        p=self.wick
-        p.update(look="tick",x=1400,y=350)
-        heroes.reset(p)
-        self.sim.cast(p,"e",math.pi/2)
-        self.advance(9)
-        self.assertFalse(server.outside_hull(*heroes.pos(p),20))
-        self.assertLess(p["y"],350)
+    def test_tick_lower_hp_and_repaired_cover(self):
+        p=self.record_tick()
+        p["hp"]=116
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:x<1120):
+            self.sim.cast(p,"e",0)
+            self.advance(8)
+        self.assertEqual(heroes.pos(p),(1120,1215))
+        self.assertEqual(p["hp"],96)
 
-    def test_tick_cover_and_interrupt(self):
-        p=self.wick
-        p.update(look="tick",x=2950,y=500)
-        sim=heroes.Arena(server,self.room,True)
-        sim.now=self.now
-        sim.cast(p,"e",0)
-        self.assertGreaterEqual(p["x"],2886)
-        sim.tick(.4,self.now+.4)
-        self.assertGreaterEqual(p["x"],2886)
-        p.update(cd={},root=0,x=3400)
-        sim.cast(p,"e",0)
-        p["alive"]=False
-        sim.tick(.2,self.now+.6)
-        self.assertEqual(p["x"],3316)
+    def test_tick_new_life_and_interrupt(self):
+        p=self.record_tick()
+        self.sim.cast(p,"e",0)
+        p.update(alive=False,hp=0)
+        self.advance(4)
         self.assertIsNone(p["rewind"])
+        self.assertFalse(p["timeline"])
+        p.update(alive=True,hp=116,cd={},root=0,x=900)
+        self.advance(12)
+        self.sim.cast(p,"e",0)
+        self.assertNotIn("e",p["cd"])
+        self.assertGreater(heroes.public(p,self.now)["cds"][2],2)
+        self.assertEqual(p["x"],900)
 
     def test_hex2_uses_hex_vortex(self):
         self.assertEqual(heroes.KITS["hex2"],heroes.KITS["hex"])

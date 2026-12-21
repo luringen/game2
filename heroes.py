@@ -1,5 +1,6 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
+from collections import deque
 from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist
 
@@ -50,8 +51,15 @@ def pos(p):
     return p["x"],p["y"]
 
 
+REWIND_SECONDS=3.0
+
+def rewind_wait(p,now):
+    history=p.get("timeline")
+    return max(0,history[0][0]+REWIND_SECONDS-now) if history else REWIND_SECONDS
+
 def reset(p, practice=False):
     key=p["look"]
+    p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
     p.update(rewind=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
@@ -95,6 +103,7 @@ def public(p,now):
     left=lambda end:round(max(0,end-now),2)
     cds=[left(p["cd"].get(s,0)) for s in "aqer"]
     steps=p["steps"] if now<p["combo_end"] else 0
+    if p["look"]=="tick":cds[2]=max(cds[2],round(rewind_wait(p,now),2))
     if now<p["shadow"]:cds[2]=0
     if steps:cds[3]=0
     return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
@@ -276,6 +285,7 @@ class Arena:
             p["cd"]["hook"]=now+hook_cd(p)
             return
         if not rank(p,slot):return
+        if key=="tick" and slot=="e" and rewind_wait(p,now)>1e-6:return
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd*(.55 if slot=="a" and p["rapid"]>now else 1)
         if slot!="e":p["hidden"]=0
@@ -287,7 +297,7 @@ class Arena:
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
             if key=="echo":self.projectile(p,a,"sonic",0,1080,860,14)
             elif key=="tick":
-                p.update(rewind=(a,now,0),root=now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)
+                p.update(rewind=(a,now,0,tuple(p["timeline"])),root=now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)
                 self.rewind(p)
             elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1,"astra":2}[key]
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
@@ -413,19 +423,38 @@ class Arena:
             if pulse:self.hit(z["p"],v,6,"e",a)
         return True
 
+    def rewind_clear(self,x,y):
+        if self.port:return self.api.harbor.walk(x,y)
+        if self.practice:
+            return (56<=x<=self.api.HUB_W-56 and 56<=y<=self.api.HUB_H-56
+                    and not self.blocked(x,y,20))
+        if self.room["mode"]!="dm":
+            lo,hi=self.api.horizontal_limits(self.room["mode"])
+            if not (lo+20<=x<=hi-20 and self.api.WALL+20<=y<=self.api.arena_height(self.room)-self.api.WALL-20):
+                return False
+        return not self.blocked(x,y,20) and not self.water(x,y,20)
+
     def rewind(self,p):
-        # Keep the cast direction fixed. Sweep each hop against the same
-        # deck, cover and water tests as knockback, never teleport through.
-        angle,start,index=p["rewind"]
+        # Freeze the route at cast time. The animation must not move the
+        # three-second target or read positions produced by its own hops.
+        angle,start,index,history=p["rewind"]
         if not p["alive"] or p.get("caught") or p.get("stun_end",0)>self.now:
             p["rewind"]=None
             return
         while index<4 and self.now+1e-6>=start+index*.1:
             x,y=pos(p)
-            self.push(p,angle+pi,84)
+            target=start-REWIND_SECONDS*(index+1)/4
+            i=len(history)-1
+            while i and history[i][0]>target+1e-6:i-=1
+            # A repaired crate can occupy a previously valid position.
+            for _,tx,ty,_ in history[i:]:
+                if self.rewind_clear(tx,ty):
+                    p.update(x=tx,y=ty)
+                    break
+            if index==3:p["hp"]=history[i][3]
             self.emit("rewind",id=p["id"],look="tick",x=x,y=y,tx=p["x"],ty=p["y"],a=angle,n=index)
             index+=1
-        p["rewind"]=(angle,start,index) if index<4 else None
+        p["rewind"]=(angle,start,index,history) if index<4 else None
 
     def tick(self,dt,now):
         self.now=now
@@ -499,10 +528,21 @@ class Arena:
                     else:coin.update(at=now+self.api.POWER_WAIT,collector=p["id"])
                     break
 
+        for p in self.room["players"].values():
+            if p["look"]!="tick":continue
+            history=p["timeline"]
+            if not p["alive"] or p["hp"]<=0:
+                history.clear()
+                continue
+            history.append((now,p["x"],p["y"],p["hp"]))
+            while len(history)>1 and history[1][0]<=now-REWIND_SECONDS:
+                history.popleft()
+
     def train(self,p):
         if not p["alive"] or p.get("root",0)>self.now:return
         trap=dist(pos(p),TRAP)<43
         if trap:
+            if p.get("timeline"):p["timeline"].clear()
             level=max(1,p["level"]-1)
             p.update(training_streak=0,training_until=0,x=TRAP[0]-105,y=TRAP[1],root=self.now+.22,hp=cap(p),shield=0,rope=None,
                      rewind=None,dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)

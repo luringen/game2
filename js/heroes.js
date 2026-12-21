@@ -26,7 +26,7 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
 kits.hex2=kits.hex;
 const stormSkills={
-  rewind:["rewind","Blink backwards four times opposite your aim. Walls stop your retreat."],
+  rewind:["rewind","Retrace your last 3 seconds in four blinks. Restore your position and HP from that moment."],
   titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
   rocket:["jet","Blaze across the deck at 235% speed for 1s."],
   flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],

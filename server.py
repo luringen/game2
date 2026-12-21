@@ -1314,6 +1314,7 @@ def kill_player(room, victim, attacker):
         room["battle"].coins.append(dict(x=victim["x"],y=victim["y"],at=now,expires=now+8))
     if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
+    if victim.get("timeline"):victim["timeline"].clear()
     victim.update(rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
