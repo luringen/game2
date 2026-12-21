@@ -46,7 +46,7 @@ function coin(c,x,y,t){
 function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
 
   if(kits[kind]){
-    const look=crew[kind],color=kits[kind].color;
+    const look=crew[kind];
     const cache=g.trainingActors??=new Map();
     let f=cache.get(id);
     if(!f||f.look!==look||g.time-f.at>.3){
@@ -63,17 +63,9 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;f.air=air;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
+    f.name=look.name;f.maxHp=max;
     drawCharacter(c,f,g.time,g.sky);
-    c.save();c.translate(f.x,f.y-62*Math.sin(Math.PI*air/.75));
-    c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
-    if(stun||slow){
-      c.fillStyle=stun?"#ffcd65":"#8affff";
-      c.fillText(stun?"STUN":"SLOW",0,-76);
-    }
-    c.strokeText(look.name,0,-59);c.fillStyle=color;c.fillText(look.name,0,-59);
-    c.fillStyle="#091720";c.fillRect(-33,-54,66,8);
-    c.fillStyle=color;c.fillRect(-31,-52,62*hp/max,4);
-    c.restore();return;
+    return;
   }
   c.save();c.translate(x,y);
   const elite=kind==="captain",gun=kind==="gunner",crab=kind==="crab";

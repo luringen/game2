@@ -2565,7 +2565,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - lift - 62 - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const plateY = f.y - lift - (f.isPlayer?76:68) - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
@@ -2591,45 +2591,39 @@ export function drawCharacter(ctx, f, time, sky=null) {
     blob(ctx,0,2,2.5,3,0,"#ec354b",1);
     ctx.restore();
   }
-  ctx.font = "700 14px Fredoka, Trebuchet MS, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#fffaf0";
-  ctx.strokeStyle = "#17233b";
-  ctx.lineWidth = 4;
-  const tag = f.level > 1 ? "LV "+f.level+"  "+f.name : f.name;
+  ctx.save();
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#040712e6";
+  ctx.font="bold 16px Georgia, serif";
+  const nameW=Math.min(152,ctx.measureText(f.name).width);
+  const level=f.isPlayer||f.level>1?"Lv "+(f.level||1):"";
+  const offset=level?20:0;
+  ctx.strokeText(f.name,f.x+offset,plateY,152);
+  ctx.fillStyle="#fffaf0";ctx.fillText(f.name,f.x+offset,plateY,152);
+  if(level){
+    ctx.font="bold 13px Georgia, serif";
+    ctx.strokeText(level,f.x-nameW/2-4,plateY);
+    ctx.fillStyle="#ffda83";ctx.fillText(level,f.x-nameW/2-4,plateY);
+  }
   if(Number.isFinite(f.rating)){
     const [,color,symbol]=rankOf(f.rating);
-    const x=f.x-ctx.measureText(tag).width/2-11;
+    const x=f.x-nameW/2-offset-13;
     ctx.strokeText(symbol,x,plateY);ctx.fillStyle=color;ctx.fillText(symbol,x,plateY);
   }
-  ctx.strokeText(tag, f.x, plateY);
-  ctx.fillStyle = f.isPlayer ? "#ffe680" : "#ffffff";
-  ctx.fillText(tag, f.x, plateY);
-
-  const bw = 62;
-  const bh = 7;
-  const pct = Math.max(0, f.hp / f.maxHp);
-  const bx = f.x - bw / 2;
-  const by = plateY + 12;
-  ctx.fillStyle=wash(ctx,by-2,by+bh+2,"#f7d697","#67482e","#e3b46b");
-  ctx.fillRect(bx-3,by-2,bw+6,bh+4);
-  ctx.fillStyle="#09121b";
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bw, bh, 3);
-  ctx.fill();
-  ctx.fillStyle = pct > 0.35 ? wash(ctx,by,by+bh,"#a4ff99","#14ba84") : "#ff535b";
-  ctx.beginPath();
-  ctx.roundRect(bx, by, Math.max(3, bw * pct), bh, 3);
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bw, bh, 3);
-  ctx.stroke();
-  ctx.fillStyle="#081c2799";
-  for(let i=1;i<5;i++)ctx.fillRect(bx+bw*i/5,by,1,bh);
+  const bw=f.isPlayer?100:75,bh=6,bx=f.x-bw/2,by=plateY+10;
+  const pct=Math.max(0,Math.min(1,f.hp/f.maxHp));
+  ctx.beginPath();ctx.roundRect(bx-2,by-2,bw+4,bh+4,5);
+  ctx.fillStyle="#040a12";ctx.fill();ctx.strokeStyle="#02070e";ctx.lineWidth=3;ctx.stroke();
+  ctx.strokeStyle=wash(ctx,by-2,by+bh+2,"#f7d697","#67482e","#e3b46b");ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle=pct<=.35?"#ff535b":wash(ctx,by,by+bh,"#a4fff3",f.isPlayer?"#00dada":"#00dc95","#006862");
+  ctx.beginPath();ctx.roundRect(bx,by,bw*pct,bh,3);ctx.fill();
+  if(f.isPlayer){
+    const y=by+bh+(f.shield?9:4);
+    ctx.beginPath();ctx.moveTo(f.x-7,y);ctx.lineTo(f.x,y+6);ctx.lineTo(f.x+7,y);
+    ctx.strokeStyle="#021521";ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle="#33fff1";ctx.lineWidth=2.7;ctx.stroke();
+  }
+  ctx.restore();
   if ((f.shield || 0) > 0) {
     const sp = Math.max(0, Math.min(1, f.shield / 50));
     const ay = by + bh + 3;
@@ -2659,7 +2653,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
     ctx.fillStyle = INK;
     ctx.fillText(label, f.x, ly + 8);
   }
-  drawSay(ctx, f);
+  drawSay(ctx,f,plateY-((f.bounty||f.stun||f.brine)?47:20));
 }
 
 function wrapLines(ctx, text, maxW) {
@@ -2690,7 +2684,7 @@ function wrapLines(ctx, text, maxW) {
   return lines.slice(0, 3);
 }
 
-function drawSay(ctx, f) {
+function drawSay(ctx,f,bottom) {
   if (!f.say || f.say.life <= 0) return;
   ctx.save();
   ctx.globalAlpha = f.say.life < 0.45 ? Math.max(0, f.say.life / 0.45) : 1;
@@ -2701,7 +2695,7 @@ function drawSay(ctx, f) {
   const width = Math.min(220, Math.max(36, ...lines.map((line) => ctx.measureText(line).width)) + 16);
   const height = lines.length * 16 + 10;
   const x = f.x - width / 2;
-  const y = f.y - 68 - height;
+  const y = bottom - height;
   ctx.fillStyle = "rgba(255,248,235,0.96)";
   roundBox(ctx, x, y, width, height, 10);
   ctx.fill();
@@ -2799,7 +2793,7 @@ export function compassSight(c,{x,y},golden,hit,finisher){
   }
   c.beginPath();c.arc(0,0,1.45,0,Math.PI*2);
   c.strokeStyle="#071424";c.lineWidth=2.6;c.stroke();
-  c.fillStyle="#fff6c1";c.fill();c.restore();
+  c.fillStyle=tint;c.fill();c.restore();
 }
 
 export function drawHud(ctx, hud, cssW, cssH) {
@@ -2815,27 +2809,28 @@ export function drawHud(ctx, hud, cssW, cssH) {
 
   ctx.textAlign="right";
   ctx.textBaseline="middle";
-  ctx.font="600 14px Fredoka,sans-serif";
-  feed.slice(0,2).forEach((item, i) => {
-
-    ctx.globalAlpha = Math.min(1, item.life);
-    const textW = Math.min(360, ctx.measureText(item.text).width);
-    const rowH = 36;
-    const pad = 14;
-    const boxW = textW + pad * 2;
-    const bx = (hud.touch ? cssW/2-boxW/2 : cssW-16-boxW);
-    const by = (hud.touch ? (cssW*hud.scale<521?138:91)/hud.scale : 70) + i * 44;
-    ctx.fillStyle = "#03152bdd";
-    roundBox(ctx, bx, by, boxW, rowH, 12);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle=item.color||"#55ffdf";ctx.fillRect(bx+4,by+9,3,rowH-18);
-    ctx.fillStyle = "#e5fff9";
-    ctx.fillText(item.text, bx+boxW-pad, by + rowH / 2, textW);
+  ctx.font="bold 16px Georgia,serif";
+  feed.slice(0,2).forEach((item,i)=>{
+    ctx.save();ctx.globalAlpha=Math.min(1,item.life);
+    const split=item.text.match(/^(.*? (?:eliminated|stabbed) )(.+)$/);
+    const width=Math.min(360,cssW*.39),tw=Math.min(width,ctx.measureText(item.text).width);
+    const boxW=tw+(split?67:30),rowH=37;
+    const bx=hud.touch?cssW/2-boxW/2:cssW-12-boxW;
+    const by=(hud.touch?(cssW*hud.scale<521?138:91)/hud.scale:hud.lounge&&cssW>970?14:70)+i*43;
+    ctx.fillStyle="#030912e0";roundBox(ctx,bx,by,boxW,rowH,9);ctx.fill();
+    ctx.lineWidth=1;ctx.strokeStyle="#b18c52";ctx.stroke();
+    ctx.translate(bx+boxW-15,by+19);
+    if(split){
+      ctx.fillStyle="#fffae9";ctx.fillText("\u2620",-tw-12,0);
+      ctx.scale(Math.min(1,tw/ctx.measureText(item.text).width),1);
+      ctx.fillStyle="#58fff3";ctx.fillText(split[2],0,0);
+      ctx.fillStyle="#fffbec";ctx.fillText(split[1],-ctx.measureText(split[2]).width,0);
+    }else{
+      ctx.fillStyle="#fffbec";ctx.fillText(item.text,0,0,tw);
+    }
+    ctx.restore();
   });
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha=1;
 
   if (hud.calloutT > 0 && hud.callout) {
     ctx.save();
