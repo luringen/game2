@@ -13,7 +13,7 @@ import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScor
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {hullContact,DM_X,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
-import {playOfGame,startReplay,treasureArt,weaponName} from "./highlights.js";
+import {playOfGame,startReplay,treasureArt} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
@@ -311,9 +311,6 @@ export class Game {
     this.packs = [];
     this.vignette = 0;
     this.healFlash = 0;
-    this.fragPop = 0;
-    this.callout = "";
-    this.calloutT = 0;
     this.shots = 0;
     this.grenades = [];
     this.blasts = [];
@@ -423,9 +420,6 @@ export class Game {
     this.chatOpen = false;
     this.vignette = 0;
     this.healFlash = 0;
-    this.fragPop = 0;
-    this.callout = "";
-    this.calloutT = 0;
     this.shots = 0;
     this.resetPacks();
     const bots = [
@@ -562,8 +556,6 @@ export class Game {
     }
     this.vignette = Math.max(0, this.vignette - dt * 1.4);
     this.healFlash = Math.max(0, this.healFlash - dt);
-    this.fragPop = Math.max(0, this.fragPop - dt);
-    this.calloutT = Math.max(0, this.calloutT - dt);
 
     for (const item of this.items) {
       if (item.wait <= 0) continue;
@@ -1313,10 +1305,6 @@ export class Game {
         if (!b.hitIds) b.hitIds = new Set();
         if (b.hitIds.has(key)) return false;
         b.hitIds.add(key);
-        if (b.returning && b.hitIds.has(f.id + ":out") && b.owner === this.player?.id) {
-          this.callout = "NICE RETURN!";
-          this.calloutT = 1.1;
-        }
         const attacker = this.fighters.find((item) => item.id === b.owner);
         if (b.cosmetic) {
           this.spark(b.x, b.y, "#f4d27a", 6);
@@ -1401,34 +1389,7 @@ export class Game {
       if (attacker.isPlayer) attacker.streak += 1;
     }
     this.burst(victim);
-    this.celebrate(attacker, victim, knife);
-  }
-
-  celebrate(attacker, victim, knife, combo = 0) {
-    const killer = attacker?.name || "Someone";
-    const streakPop = (attacker?.streak || 0) > 0 && attacker.streak % 3 === 0;
-    let text = `${killer} eliminated ${victim.name}`;
-    let color = "#2a241c";
-    if (attacker?.isPlayer) {
-      text = knife ? `You stabbed ${victim.name}` : `You eliminated ${victim.name}`;
-      color = "#c45c12";
-    } else if (victim.isPlayer) {
-      text = `${killer} eliminated you`;
-      color = "#a33b32";
-    }
-    if (attacker?.isPlayer && combo >= 2) {
-      this.callout = combo === 2 ? "DOUBLE KILL!" : combo === 3 ? "TRIPLE KILL!" : combo + " IN A ROW!";
-      this.calloutT = 1.4;
-      this.fragPop = 0;
-    } else if(streakPop || knife){
-      this.callout=streakPop?"MONSTER KILL":"HUMILIATION";
-      this.calloutT=1.5;this.fragPop=0;
-    } else if (attacker?.isPlayer) {
-      this.fragPop=1;
-    }
     if (victim.isPlayer && !attacker?.isPlayer) sfx.down();
-    this.feed.unshift({ text, life: 4.2, color });
-    if (this.feed.length > 4) this.feed.length = 4;
   }
 
   burst(f) {
@@ -1797,9 +1758,6 @@ export class Game {
     this.chatOpen = false;
     this.vignette = 0;
     this.healFlash = 0;
-    this.fragPop = 0;
-    this.callout = "";
-    this.calloutT = 0;
     this.shots = 0;
     this.resetPacks();
     this.fighters = (msg.players || []).map((p) => this.fighterFromNet(p, p.id === msg.id));
@@ -1932,7 +1890,6 @@ export class Game {
     if(msg.t==="doubloon"){
       this.spark(msg.x,msg.y,"#58ff9b",24);
       if(msg.id===this.netId){
-        this.duelTitle="LIFESTEAL  +15s";this.duelUntil=this.time+1.6;
         sfx.chime([523,784,1047,1319]);
       }
       return;
@@ -1940,8 +1897,6 @@ export class Game {
     if(msg.t==="loot"){
       const winner=this.fighters.find(f=>f.id===msg.id);
       this.spark(msg.x,msg.y,"#ffcf55",24);
-      this.duelTitle=(winner?.isPlayer?"You":winner?.name||"Pirate")+" claimed the gold";
-      this.duelUntil=this.time+2;
       if(winner?.isPlayer)sfx.chime([523,659,784,1047]);
       return;
     }
@@ -1982,8 +1937,6 @@ export class Game {
       if (!hunter) return;
       hunter.shield = msg.shield;
       this.spark(hunter.x,hunter.y,"#ffcf47",14);
-      const reward = msg.bonus ? " +" + msg.bonus + " armor" : "";
-      this.feed.unshift({text:"Bounty! " + hunter.name + reward, life:3, color:"#a45113"});
       if (hunter.isPlayer) sfx.chime([523,784,1047]);
     }
     else if (msg.t === "shot") {
@@ -2184,9 +2137,6 @@ export class Game {
       } else f.eaten=false;
       const previousLevel = f.level;
       f.level = p.level || 1;
-      if (f.isPlayer && f.level < previousLevel && p.hp <= 0) {
-        this.feed.unshift({text:"Back to LV " + f.level, life:2.2, color:"#a33b32"});
-      }
       if ((this.mode!=="monster") || next==="hub") {
         this.equipBest(f);
 
@@ -2262,7 +2212,7 @@ export class Game {
         this.input.clear();
         this.victory = {result:this.result, started:this.time};
         this.feed = [];
-        this.fragPop = this.calloutT = this.vignette = 0;
+        this.vignette = 0;
         sfx.setVictory(true);
       }
       const me = (msg.players || []).find((p) => p.id === this.netId);
@@ -2430,9 +2380,6 @@ export class Game {
     if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
       const killer=this.fighters.find(f=>f.id===msg.attacker);
       if(killer?.look.key==="jet"&&!msg.soaked)this.spark(victim.x,victim.y,"#bbff58",6);
-      if(victim.isPlayer&&msg.hp<=0&&killer){
-        this.killCard={killer,source:weaponName(msg.source),until:this.time+2.6};
-      }
       if(victim.isPlayer&&killer&&msg.hp>0){
         this.warning={angle:Math.atan2(killer.y-victim.y,killer.x-victim.x),end:this.time+.7};
       }
@@ -2474,6 +2421,10 @@ export class Game {
       sfx.frag(msg.streak,msg.combo);
     }
     if (msg.hp <= 0) {
+      if(this.mode==="dm"&&this.phaseName==="play"&&msg.rivalry==="revenge"&&msg.attacker===this.netId){
+        this.spark(victim.x,victim.y,"#ffcc61",18);
+        sfx.chime([392,523,784]);
+      }
       this.noteDeath(victim, {
         attackerId: msg.attacker,
         combo: msg.combo,
@@ -2482,24 +2433,6 @@ export class Game {
         streak: msg.streak,
         deaths: msg.deaths,
       });
-      if(this.mode==="dm" && this.phaseName==="play"){
-        const killer=this.fighters.find(f=>f.id===msg.attacker);
-        const mine=killer?.isPlayer;
-        let title="";
-        if(msg.rivalry==="first")title=mine?"FIRST BLOOD":"FIRST BLOOD  ·  "+(killer?.name||"Pirate");
-        if(msg.rivalry==="revenge"&&mine)title="REVENGE";
-        if(msg.rivalry==="nemesis"&&victim.isPlayer&&killer)title="NEMESIS  ·  "+killer.name;
-        if(!title&&mine&&[3,5,7,10].includes(msg.streak))title=msg.streak+" KILL STREAK";
-        if(title){
-          this.duelTitle=title;
-          this.duelUntil=this.time+1.85;
-          this.fragPop=0;
-          if(mine&&msg.rivalry==="revenge"){
-            this.spark(victim.x,victim.y,"#ffcc61",18);
-            sfx.chime([392,523,784]);
-          }
-        }
-      }
     }
   }
 
@@ -2541,7 +2474,7 @@ export class Game {
     if (victim.announced) return;
     if (!info.attackerId) {
       victim.announced = true;
-      this.celebrate(null, victim, false);
+      if (victim.isPlayer) sfx.down();
       return;
     }
     victim.announced = true;
@@ -2550,7 +2483,7 @@ export class Game {
       if (typeof info.frags === "number") attacker.frags = info.frags;
       if (typeof info.streak === "number") attacker.streak = info.streak;
     }
-    this.celebrate(attacker, victim, !!info.knife, info.combo);
+    if (victim.isPlayer && !attacker?.isPlayer) sfx.down();
   }
 
   onHealed(msg) {
@@ -2594,8 +2527,6 @@ export class Game {
     const f = this.fighters.find((item) => item.id === msg.id);
     if (!f || f.isPlayer) return;
     this.fighters = this.fighters.filter((item) => item.id !== msg.id);
-    this.feed.unshift({ text: `${f.name} left`, life: 3.5, color: "#6b5844" });
-    if (this.feed.length > 4) this.feed.length = 4;
   }
 
   equipBest(f){
@@ -3103,9 +3034,6 @@ export class Game {
     if (!f || level<2 || !rewards[level]) return;
     powerSound(level);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
-    this.callout = "LV " + level + "  " + rewards[level].toUpperCase();
-    this.calloutT = 1.25;
-    this.fragPop = 0;
   }
 
   updatePickups() {
@@ -3147,7 +3075,6 @@ export class Game {
     if (!f.slots.some((s) => s.kind === "ultimate")) f.slots.push({ kind: "ultimate" });
     this.placeUlt(f);
     f.slot = f.slots.findIndex((s) => s.kind === "ultimate");
-    if (f.isPlayer) this.feed.unshift({ text: "Ultimate ready", life: 4, color: "#c45c12" });
   }
 
   expireUlt() {
@@ -3290,10 +3217,9 @@ export class Game {
         sfx.chime([392,494,587,784]);
         sfx.pulse(185,.48,.21);
       }
-      if(msg.phase!=="play"){this.killCard=null;this.hitUntil=0}
+      if(msg.phase!=="play"){this.hitUntil=0}
       if(msg.phase==="ready"){
         this.minutePlayed=false;
-        this.duelUntil=0;
         this.victory=null;
         this.spawnWait=0;
         this.input.clear();
@@ -3303,7 +3229,6 @@ export class Game {
         this.input.clear();
         this.effects=[];this.jumps=[];this.echoes=[];this.floaters=[];this.particles=[];
         this.bullets=[];this.grenades=[];this.hooks=[];this.blasts=[];this.feed=[];
-        this.fragPop=this.calloutT=0;
         for(const f of this.fighters)Object.assign(f,{cooldown:0,knifeCd:0,biteCd:0,grapple:null,dodgeT:0,dodgeCd:0,grappleCd:0,dodgeCharges:2,knifeT:0,wall:0});
       }
     }
@@ -3717,9 +3642,8 @@ export class Game {
 
       surf: this.player.surf || 0,
       prompt: this.prompt,
-      chest:this.treasure,card:this.killCard?.until>this.time?this.killCard:null,
+      chest:this.treasure,
       hit:this.hitUntil>this.time,finisher:this.finisher,
-      duelTitle:this.time<this.duelUntil?this.duelTitle:"",
       flagMessage:this.time<this.flagUntil?this.flagMessage:"",overtime:this.overtime,
       ctf: this.ctf, mode:this.mode, flags:this.flags, control:this.control,
       feed: this.feed,
@@ -3727,9 +3651,6 @@ export class Game {
       time: this.time,
       vignette: this.vignette,
       healFlash: this.healFlash,
-      fragPop: this.fragPop,
-      callout: this.callout,
-      calloutT: this.calloutT,
       hintStrong: this.playTime < 7,
       banner: this.linkLost ? "Disconnected" : !this.chase && this.player.respawn > 0 ? "Knocked out" : "",
       bannerSub: this.linkLost ? "Room connection lost" : !this.chase && this.player.respawn > 0 ? `Back in ${this.player.respawn.toFixed(1)} s` : "",

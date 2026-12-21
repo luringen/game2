@@ -2813,56 +2813,16 @@ export function drawHud(ctx, hud, cssW, cssH) {
   ctx.font="bold 16px Georgia,serif";
   feed.slice(0,2).forEach((item,i)=>{
     ctx.save();ctx.globalAlpha=Math.min(1,item.life);
-    const split=item.text.match(/^(.*? (?:eliminated|stabbed) )(.+)$/);
     const width=Math.min(360,cssW*.39),tw=Math.min(width,ctx.measureText(item.text).width);
-    const boxW=tw+(split?67:30),rowH=37;
+    const boxW=tw+30,rowH=37;
     const bx=hud.touch?cssW/2-boxW/2:cssW-12-boxW;
     const by=(hud.touch?(cssW*hud.scale<521?138:91)/hud.scale:hud.lounge&&cssW>970?14:70)+i*43;
     ctx.fillStyle="#030912e0";roundBox(ctx,bx,by,boxW,rowH,9);ctx.fill();
     ctx.lineWidth=1;ctx.strokeStyle="#b18c52";ctx.stroke();
-    ctx.translate(bx+boxW-15,by+19);
-    if(split){
-      ctx.fillStyle="#fffae9";ctx.fillText("\u2620",-tw-12,0);
-      ctx.scale(Math.min(1,tw/ctx.measureText(item.text).width),1);
-      ctx.fillStyle="#58fff3";ctx.fillText(split[2],0,0);
-      ctx.fillStyle="#fffbec";ctx.fillText(split[1],-ctx.measureText(split[2]).width,0);
-    }else{
-      ctx.fillStyle="#fffbec";ctx.fillText(item.text,0,0,tw);
-    }
+    ctx.fillStyle="#fffbec";ctx.fillText(item.text,bx+boxW-15,by+19,tw);
     ctx.restore();
   });
   ctx.globalAlpha=1;
-
-  if (hud.calloutT > 0 && hud.callout) {
-    ctx.save();
-    ctx.translate(cssW / 2, cssH * 0.24);
-    ctx.globalAlpha = Math.min(1, hud.calloutT * 1.5);
-    ctx.font = "400 46px 'Lilita One', Fredoka, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = INK;
-    ctx.strokeText(hud.callout, 0, 0, cssW*.8);
-    ctx.fillStyle = hud.callout === "MONSTER KILL" ? "#ffcf4a" : "#ff7a62";
-    ctx.fillText(hud.callout, 0, 0, cssW*.8);
-    ctx.restore();
-  }
-
-  if (hud.fragPop > 0) {
-    const t = hud.fragPop;
-    ctx.save();
-    ctx.translate(cssW / 2, cssH * 0.22);
-    ctx.globalAlpha = Math.min(1, t * 1.6);
-    ctx.font = "400 64px 'Lilita One', Fredoka, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = INK;
-    ctx.strokeText("FRAG", 0, 0);
-    ctx.fillStyle = "#ffe08a";
-    ctx.fillText("FRAG", 0, 0);
-    ctx.restore();
-  }
 
   if (hud.banner) {
     ctx.textAlign = "center";

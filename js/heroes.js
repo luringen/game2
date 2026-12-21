@@ -104,7 +104,6 @@ export function heroEvent(g,m){
     g.trainingActors?.delete(m.target);
     if(f?.isPlayer){
       sfx.frag(m.streak,m.combo);
-      g.celebrate({name:f.name,isPlayer:true,streak:m.streak},victim,false,m.combo);
     }
     return;
   }

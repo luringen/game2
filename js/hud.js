@@ -3,7 +3,6 @@ import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates,upgrade} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
-import {rankLabel} from "./ranks.js";
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter,compassSight} from "./draw.js";
@@ -337,22 +336,17 @@ function header(c,h,w){
     c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
     if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
   });
-  if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&!h.duelTitle&&!h.chest&&!h.player.drain){
+  if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&!h.chest&&!h.player.drain){
     const chapter=chapters[Math.min(3,Math.max(0,Math.floor((300-seconds)/75)))];
     panel(c,mid-84,56,168,22,chapter.light,"#071522e6");
     text(c,chapter.name,mid,67,13,chapter.light,158);
   }
-  if(h.player.drain>0&&!h.duelTitle){
+  if(h.player.drain>0){
     const y=h.chest?98:59;
     panel(c,mid-78,y,156,25,"#54ff9c","#082924ee");
     text(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",mid,y+13,15,"#75ffb1");
   }
-  if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&h.duelTitle){
-    const span=Math.min(244,w*.6);
-    panel(c,mid-span/2,59,span,27,gold,"#09172af2");
-    text(c,h.duelTitle,mid,73,16,gold,span-16);
-  }
-  if(h.chest&&!h.duelTitle){
+  if(h.chest){
     const t=h.chest,dx=t.x-h.player.x,dy=t.y-h.player.y;
     const hint=t.owner==="contested"?"CONTESTED":t.owner===h.player.id?"STAY IN THE RING":
       Math.abs(dx)>Math.abs(dy)?(dx<0?"WEST":"EAST"):(dy<0?"NORTH":"SOUTH");
@@ -477,17 +471,6 @@ export function arenaHud(c,h,w,height){
       icon(c,"music",29,y+16,20,h.musicMuted?dim:mint);
       if(h.musicMuted)text(c,"╱",29,y+16,22,hot);
       line(c,51,y+15,83,h.musicVolume);text(c,"●",51+83*h.musicVolume,y+16,14,mint);c.shadowBlur=0;
-    }
-    if(h.card&&!h.board&&!h.lounge&&h.phase==="play"){
-      const {killer,source}=h.card;
-      const rank=killer.rating==null?(killer.name.endsWith("[BOT]")?"BOT":"GUEST"):rankLabel(killer.rating);
-      const width=Math.min(w*.88,306),x=(w-width)/2,y=height-(h.touch?95:163);
-      c.save();c.globalAlpha=Math.min(1,(h.card.until-h.time)*4);
-      panel(c,x,y,width,54,hot,"#061524f5");
-      portrait(c,killer,x+27,y+26,45);
-      text(c,"SLAIN BY  /  "+rank,x+width/2+20,y+15,12,hot,width-64);
-      text(c,killer.name+"   ·   "+source,x+width/2+20,y+35,16,"#fff",width-64);
-      c.restore();
     }
     if(h.board&&!h.chase){
       const x=w/2,y=height/2;
