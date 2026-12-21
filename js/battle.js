@@ -124,8 +124,31 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
 }
 function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   const color=kits[key]?.color||"#ff6748";
+  const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
+  x+=travel*Math.cos(a);y+=travel*Math.sin(a);
+  // Only bridge the first snapshot. Never change server hit detection or
+  // drag an older round along with a moving shooter.
+  const source=g.fighters.find(f=>f.id===owner);
+  if(source&&g.time-source.firedAt<.16){
+    // Older rooms don't announce projectile IDs. Restrict their visual
+    // correction to the launch corridor during the first snapshot.
+    const legacy=source.shotId==null&&g.time-source.firedAt<.075&&
+      Math.hypot(x-source.fireX,y-source.fireY)<120&&Math.cos(a-source.fireAngle)>.97;
+    const current=legacy||id>=source.shotId&&id<source.shotId+source.pellets;
+    const m=current?source.muzzle:source.previousShot;
+    if(current&&(!m||m.at!==source.firedAt)&&g.time-source.firedAt<.045)return;
+    if(m&&(legacy||id>=m.id&&id<m.id+m.count)&&g.time-m.at<.15){
+      const along=(x-m.x)*Math.cos(a)+(y-m.y)*Math.sin(a);
+      if(along<0)return;
+      if(along<65){
+        const u=along/65;
+        x+=(1-u)*(m.x+along*Math.cos(a)-x);
+        y+=(1-u)*(m.y+along*Math.sin(a)-y);
+        line(c,color+"94",2,m.x,m.y,x,y);
+      }
+    }
+  }
   c.save();c.translate(x,y);c.rotate(a);
-  c.translate(Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed,0);
   const skin=crew[key]?.fleet;
   if(skin!=null){
     const length=slot==="shell"?16:32+skin%7*3;

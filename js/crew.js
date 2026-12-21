@@ -1,5 +1,4 @@
 import {fleet} from "./fleet.js";
-import {motionFields} from "./motion-fields.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
   ["rook",  "#ff385c","#881c39","#ffd569","#ad613b", 30,  8,360,374],
@@ -18,10 +17,8 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
   [key,{key,name:({brine:"Rime",dredge:"Fuse"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
-const stormBack=new Image();
-stormBack.src="img/storm-back.png";
 export const stormAtlas=new Image();
-stormAtlas.src="img/storm.png";
+stormAtlas.src="img/refit.webp";
 fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
   const key=name.toLowerCase(),body="#"+hex;
   const cloth="#"+hex.match(/../g).map(v=>Math.round(parseInt(v,16)*.42).toString(16).padStart(2,"0")).join("");
@@ -29,8 +26,15 @@ fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
     gun:"#272432",gunTrim:body,fleet:50+i,form,effect,profile,frame:[i%2*624,Math.floor(i/2)*624,624,624]};
 });
 
-// Rime shares Pearl's eight-direction rig with a separate ice palette.
-Object.assign(crew.brine,{index:crew.pearl.index,frame:crew.pearl.frame,cloth:"#173d77",body:"#6edfff",accent:"#b8ffff"});
+// The front and all seven rotated poses share a belt anchor.
+for(const [row,key] of ["jarl","jet","astra","echo","brine","dredge"].entries())
+  crew[key].row=row;
+Object.assign(crew.brine,{cloth:"#25307f",body:"#769fff",accent:"#c891ff",skin:"#898cff"});
+Object.assign(crew.jarl,{body:"#ff521d",cloth:"#572022",skin:"#593237"});
+Object.assign(crew.jet,{body:"#aeed29",cloth:"#313226",skin:"#91ba25"});
+Object.assign(crew.astra,{body:"#f24330",cloth:"#263b84",skin:"#cb4726"});
+Object.assign(crew.echo,{body:"#b462ff",cloth:"#40186d",skin:"#9149ca"});
+
 export const atlas = new Image();
 atlas.src = "img/crew.png";
 
@@ -69,16 +73,7 @@ function paintView(c,look,pose,sky,flash){
     c.beginPath();c.arc(0,-12,16,0,Math.PI*2);c.fill();
     c.restore();return;
   }
-  if(look.key==="brine")c.filter="hue-rotate(-128deg) saturate(.86) brightness(1.28)";
   c.drawImage(image,x,y,w,h,-dw/2,-dh,dw,dh);
-  if(look.key==="brine"){
-    c.filter="none";
-    for(let i=-2;i<=2;i++){
-      const u=i*3.1,v=-dh*.81+Math.abs(i)*.45;
-      c.beginPath();c.moveTo(u-2,v);c.lineTo(u,v-8+Math.abs(i)*1.6);c.lineTo(u+2,v);
-      c.fillStyle=i%2?"#74eaff":"#e4fffc";c.fill();
-    }
-  }
   if(sky){
     c.save();c.globalCompositeOperation="screen";
     const alpha=c.globalAlpha*sky.strength*(.41+.17*sky.pulse+.35*sky.flash);
@@ -110,58 +105,17 @@ function rim(look,color,view,image,frame){
   const light=c.createLinearGradient(10,0,68,85);
   light.addColorStop(0,color);light.addColorStop(.45,color+"00");light.addColorStop(1,color+"77");
   c.fillStyle=light;c.fillRect(0,0,96,96);
+  if(rims.size>=256)rims.delete(rims.keys().next().value);
   rims.set(key,mask);return mask;
 }
-// Warp the closest key pose along its local optical flow. Each pixel has a
-// single source, even at the 7/0 seam. Only the baked 64 frames are drawn.
-const strips=new Map(),N=128,steps=8;
-function turns(look){
-  if(strips.has(look.key))return strips.get(look.key);
-  const rig=look.key==="brine"?"pearl":look.key;
-  if(!motionFields[rig]||![atlas,front.image,side.image,away.image,back.image].every(im=>im.naturalWidth))return;
-  const field=Int8Array.from(atob(motionFields[rig]),v=>v.charCodeAt(0));
-  const canvas=document.createElement("canvas");
-  canvas.width=8*N;canvas.height=steps*N;
-  const c=canvas.getContext("2d",{willReadFrequently:true});
-  const out=c.createImageData(N,N);
-  for(let i=0;i<8;i++){
-    c.setTransform(N/40,0,0,N/40,(i+.5)*N,N);
-    paintView(c,look,i,null,0);
-    const src=c.getImageData(i*N,0,N,N).data;
-    c.resetTransform();
-    for(const dir of [1,-1]){
-      const offset=1600*i+(dir<0?800:0);
-      const flow=new Float32Array(N*N*2);
-      for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-        const u=Math.min(18.999,Math.max(0,(x+.5)*20/N-.5));
-        const v=Math.min(18.999,Math.max(0,(y+.5)*20/N-.5));
-        const a=u%1,b=v%1;
-        for(let d=0;d<2;d++){
-          const j=offset+2*(Math.floor(u)+20*Math.floor(v))+d;
-          flow[2*(y*N+x)+d]=((field[j]*(1-a)+field[j+2]*a)*(1-b)
-            +(field[j+40]*(1-a)+field[j+42]*a)*b)*N/320;
-        }
-      }
-      for(let j=1;j<=(dir===1?4:3);j++){
-        const weight=j/steps;
-        out.data.fill(0);
-        const dst=new Uint32Array(out.data.buffer),pixels=new Uint32Array(src.buffer);
-        for(let k=0;k<N*N;k++){
-          const x=k%N,y=k/N|0;
-          let u=x,v=y;
-          for(let iter=0;iter<2;iter++){
-            const l=2*(v*N+u);
-            u=Math.round(x-flow[l]*weight);v=Math.round(y-flow[l+1]*weight);
-            if(u<0||u>=N||v<0||v>=N)break;
-          }
-          if(u>=0&&u<N&&v>=0&&v<N)dst[k]=pixels[v*N+u];
-        }
-        c.putImageData(out,(dir===1?i:(i+7)%8)*N,(dir===1?j:steps-j)*N);
-      }
-    }
-  }
-  strips.set(look.key,canvas);
-  return canvas;
+// Eight columns of key poses, eight substeps down each column.
+// Load asynchronously instead of computing motion fields on the render thread.
+const N=128,steps=8, strips=new Map();
+for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","hex","pearl"]){
+  const image=new Image();
+  image.decoding="async";
+  image.src="img/turns/"+key+".webp";
+  strips.set(key,image);
 }
 
 export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
@@ -170,28 +124,21 @@ export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const hover=look.key==="wick"?3+2*breath:0;
   c.save();c.translate(Math.cos(angle)*1.3,11-hover+Math.sin(angle)*.85);
   c.rotate(step*.055+.055*Math.cos(angle));
-  if(look.fleet!=null){
-    const yaw=Math.cos(angle),away=Math.max(0,Math.min(1,-Math.sin(angle)*4));
-    c.translate(yaw*2,0);
-    c.scale(1-.17*yaw*yaw,1);
-    const blend=stormBack.naturalWidth?away:0;
-    if(blend<1&&stormAtlas.naturalWidth)c.drawImage(stormAtlas,...look.frame,-21,-36,42,37);
-    if(blend>0){
-      c.globalAlpha*=blend;
-      c.drawImage(stormBack,...look.frame,-21,-36,42,37);
-    }
-    c.restore();return;
-  }
-  const sheet=turns(look);
-  if(!sheet)paintView(c,look,Math.round(sector)%8,sky,flash);
+  const strip=strips.get(look.key);
+  const baked=strip?.naturalWidth>0;
+  const sheet=baked?strip:look.row!=null&&stormAtlas.naturalWidth?stormAtlas:null;
+  if(!sheet&&look.row!=null){
+    c.fillStyle=look.body;c.beginPath();c.arc(0,-16,15,0,Math.PI*2);c.fill();
+  }else if(!sheet)paintView(c,look,Math.round(sector)%8,sky,flash);
   else{
-    const frame=[Math.floor(index/steps)*N,(index%steps)*N,N,N];
+    const frame=baked?[Math.floor(index/steps)*N,(index%steps)*N,N,N]:
+      [Math.round(sector)%8*N,look.row*N,N,N];
     c.drawImage(sheet,...frame,-20,-40,40,40);
     if(sky||flash){
       c.globalCompositeOperation="screen";
       c.globalAlpha*=Math.min(.86,flash+(sky?.strength||0)*.42);
       const color=flash?"#fff1c9":sky.k<.5?sky.a.light:sky.b.light;
-      c.drawImage(rim(look,color,"turn"+index,sheet,frame),-20,-40,40,40);
+      c.drawImage(rim(look,color,(baked?"turn":"pose")+index,sheet,frame),-20,-40,40,40);
     }
   }
   c.restore();

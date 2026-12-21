@@ -259,7 +259,8 @@ class Arena:
         p["cd"][slot]=now+cd*(.55 if slot=="a" and p["rapid"]>now else 1)
         if slot!="e":p["hidden"]=0
         saber=slot=="q" and p["level"]>=6
-        self.emit("cast",saber=saber,id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
+        self.emit("cast",firstShot=self.seq+1,pellets=len(SHELL_SPREAD) if slot=="a" and p["weapon"]==2 else 1,
+                  saber=saber,id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
         if slot=="e":
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d

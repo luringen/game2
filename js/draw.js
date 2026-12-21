@@ -1,3 +1,4 @@
+import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
@@ -1752,13 +1753,13 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const gait=f.gait??(f.moving?1:0);
   const idle=1-gait;
   const cast=f.castAge==null?0:Math.sin(Math.PI*f.castAge/.38);
-  const brace=f.wall?1:0;
+  const brace=f.brace??(f.wall?1:0);
   const walkX=f.walkX??(f.moving?xAim:0),walkY=f.walkY??(f.moving?yAim:0);
   const lunge=f.lunge??(f.dodgeT>0?1:0);
   const kick=f.kick??Math.min(1,(f.recoil||0)/7);
   const slashTime=f.saber?time-f.swingAt:f.knifeT;
   const slash=slashTime>0&&slashTime<.34?Math.sin(Math.PI*slashTime/.34):0;
-  const stride=step*(1-lunge*.65);
+  const stride=step*(1-lunge*.65)*(f.airborne?.12:1);
   const reach=slash*3-kick*2.7+cast*2.2;
   ctx.save();
   ctx.scale(1.27,1.27);
@@ -1768,9 +1769,10 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
     for(const d of [-1,1]){
       const swing=d*stride;
       const lift=Math.max(0,d*Math.cos(f.stride??time*10))*gait;
-      const travel=5+run*3;
+      const travel=6+run*3.5;
+      const tuck=f.airborne?3+d:0;
       const x=d*(6+brace-2*Math.abs(walkX))+swing*walkX*travel-walkX*lunge*6;
-      const y=13+swing*walkY*travel*.62-lift*(3+run*2.5)-lunge*3;
+      const y=13+swing*walkY*travel*.76-lift*(3+run*2.5)-lunge*3+tuck;
       const kneeX=(x+d*5)*.5+walkX*lift*3;
       limb(ctx,d*5,5,kneeX,8-lift*2,tint(look.cloth,flash),6);
       limb(ctx,kneeX,8-lift*2,x,y,tint(look.cloth,flash),5);
@@ -1784,6 +1786,8 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       ctx.restore();
     }
   }
+  ctx.translate((f.strafe||0)*1.3,brace*3+(f.land||0)*5);
+  ctx.scale(1+.045*brace,1-.09*brace-.1*(f.land||0));
   ctx.translate(xAim*reach+walkX*(1.4+lunge*3),yAim*reach+walkY*1.3+lunge*2-cast*2+brace*1.4);
   ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
   ctx.scale(1+breath*idle*.017+lunge*.06+cast*.035,1-breath*idle*.014-lunge*.13-brace*.035);
@@ -1819,86 +1823,128 @@ const styles={
   wick:["#43ff96",1,.7],rook:["#ffae43",-1,1.3],hex:["#d07aff",1,1.1],
   pearl:["#ff7ddb",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
 };
-// Weapon attachments use the same local origin for each progression tier.
-function fleetGun(c,f,look,t,kick,u){
-  const n=look.fleet,profile=look.profile,col=look.body;
-  const swap=Math.sin(Math.PI*Math.min(1,(t-(f.swapAt??-1))/.24));
-  const cycle=Math.sin(u*Math.PI),side=n%2?1:-1;
-  const arc=f.hero.weapon===3,shell=f.hero.weapon===2;
-  c.save();
-  c.rotate(side*(swap*.65-kick*.018+cycle*.009*(1+n%9)));
-  c.translate(-kick*.55-swap*7,cycle*1.6);
-  firearm(c,arc?"arc":shell?"shell":f.level>=3?"ak":"pistol",kick,t,col);
-  // A sliding breech follows the shot. Stock bands identify the crew.
-  c.fillStyle=look.cloth;c.fillRect(6,4,13,7);
-  c.fillStyle=look.accent;
-  for(let j=0;j<=Math.floor(n/10);j++)c.fillRect(7+j*2.4,4,1.3,7);
-  c.fillStyle=col;c.fillRect(17-cycle*5,1,6,3);
-  c.translate(25+(n%5)-cycle*4,5);
-  c.lineWidth=2;c.strokeStyle="#23192b";c.fillStyle=col;
-  const metal=wash(c,-9,10,look.accent,look.cloth,col);
-  function plate(points){
-    c.beginPath();for(const [x,y] of points)c.lineTo(x,y);
-    c.closePath();c.fillStyle=metal;c.fill();c.stroke();
-  }
-  switch(profile){
-    case "spear":plate([[-5,-2],[15,-3],[12,-7],[27,0],[12,8],[-5,2]]);break;
-    case "horn":
-      for(const d of [-1,1])plate([[0,0],[10,d*6],[19,d*10],[9,d*10]]);break;
-    case "pipe":
-      for(const d of [-1,1]){c.fillStyle=look.cloth;c.fillRect(-6,d*5-2,21,5);c.fillStyle=col;c.fillRect(11,d*5-2,3,5)}
-      break;
-    case "coil":for(let j=0;j<4;j++){c.fillStyle=j%2?col:look.accent;c.fillRect(j*4,-7+cycle,2,14)}break;
-  }
-  glow(c,0,0,12+cycle*6,col+"99");
-  c.fillStyle=col;c.beginPath();c.arc(0,0,4,0,7);c.fill();c.stroke();
-  c.fillStyle="white";c.fillRect(-2,-2,2,2);
-  c.restore();
+// Joint and weapon share one local coordinate system. The forehand
+// tracks the sliding action while the trigger hand stays on the grip.
+function glove(c,x,y,look){
+  blob(c,x,y,3.8,3.4,0,look.cloth,1.3);
+  c.fillStyle=look.accent;c.fillRect(x-2,y-2,1,4);
+  c.fillStyle="#ffffff78";c.fillRect(x,y-2,2,1);
 }
+
+function equipped(c,f,look,t,col,weight){
+  const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
+  const kind=sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
+  const elapsed=Math.max(0,t-(f.firedAt??-10));
+  const duration=sniper?1.55:kind==="arc"?.59:kind==="shell"?(f.level>=8?.49:.7):
+    f.level>=3?(f.level>=14?.09:.11):f.level===2?.23:.34;
+  const phase=Math.min(1,Math.max(0,elapsed/duration));
+  const cycle=Math.sin(phase*Math.PI);
+  const kick=weight*({sniper:7,shell:6,ak:2.6,arc:4,pistol:3.5}[kind])*
+    Math.pow(Math.max(0,1-elapsed/Math.min(.2,duration)),2);
+  const swap=Math.sin(Math.PI*Math.min(1,Math.max(0,(t-(f.swapAt??-1))/.21)));
+  const dir=f.gripSide??(Math.cos(f.angle)<0?-1:1);
+  const size=kind==="pistol"?.9:1;
+  c.scale(1,dir);
+  c.translate(10-kick*.7-swap*4,-2*Math.abs(Math.cos(f.angle))+swap*3);
+  c.rotate(-kick*.018+swap*.52+cycle*(sniper?.16:.044));
+  const hand=12*size-cycle*(kind==="shell"?6:2);
+  limb(c,-11,6,0,4,look.cloth,5);
+  limb(c,0,5,hand,4,look.cloth,4);
+  let tip;
+  c.save();
+  if(look.fleet!=null){
+    tip=signatureGun(c,look.key,kind,cycle,t);
+  }else if(sniper||kind==="arc"){
+    tip=sniper?55:44;
+    c.translate(-12,-7);firearm(c,kind,0,t,col);
+    c.fillStyle=col;c.fillRect(22,4,16,2);
+    // Match the shared long guns to the captain's original weapon.
+    if(look.key!=="brine"){
+      c.translate(25-cycle*6,7);
+      if(look.key==="hex"||look.key==="pearl"){
+        c.rotate(look.key==="hex"?-Math.PI/2:.36);
+        c.fillStyle=col;c.fill(look.key==="hex"?crescent:fork);
+      }else if(look.key==="rook"){
+        for(let i=0;i<3;i++)blob(c,i*4,-1,2.1,4,0,"#da9747",1);
+      }else if(look.key==="wick"){
+        glow(c,5,0,13,"#32fe9699");c.fillStyle=col;c.fillRect(-6,-3,20,2);
+      }else{
+        blob(c,1,-1,5,5,0,"#ab6532",1);blob(c,1,-1,3,3,0,col,1);
+      }
+    }
+  }else if(look.key==="pearl"){
+    tip=52;c.rotate(cycle*.45);
+    c.fillStyle="#dfb865";c.fillRect(0,-10,5,21);
+    c.fillStyle=wash(c,-6,6,"#4f2da2","#fff","#a14af4");c.beginPath();
+    c.moveTo(5,-5);c.lineTo(tip,0);c.lineTo(39,3);c.lineTo(5,6);c.fill();
+    c.strokeStyle="#79faff";c.lineWidth=2;c.beginPath();
+    for(let i=0;i<9;i++)c.lineTo(5+i*5,Math.sin(t*31+i*4)*4);c.stroke();
+  }else if(look.key==="hex"||look.key==="brine"){
+    tip=29+1.4*Math.sin(t*4);
+    c.translate(-9,-9);castFocus(c,look.key==="hex",0,t,elapsed);
+  }else if(look.key==="dredge"){
+    tip=44;weapon(c,"grenade",-12,0);
+  }else{
+    const type=look.key==="rook"?"shell":kind;
+    tip=({pistol:39,shell:47,ak:52}[type])-7;
+    c.translate(-12,-7);firearm(c,type,0,t,col);
+    if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
+  }
+  c.restore();
+  glove(c,1,4,look);
+  if(kind!=="pistol"&&look.key!=="pearl")glove(c,hand,4,look);
+  if(sniper){
+    drawSlash(c,22,-6,phase);
+    c.fillStyle="#f2dfff";c.fillRect(22-10*cycle,-3,7,3);
+  }
+  if(elapsed>=0&&elapsed<.085){
+    const light=look.fleet!=null?look.body:col;
+    c.translate(tip,0);
+    // Convert the actual barrel tip back to deck coordinates once per shot.
+    if(f.shotView&&f.muzzle?.at!==f.firedAt){
+      const matrix=f.shotView.multiply(c.getTransform());
+      f.muzzle={at:f.firedAt,x:matrix.e,y:matrix.f,id:f.shotId,count:f.pellets};
+      f.shotView=null;
+    }
+    c.globalAlpha*=1-elapsed/.085;
+    glow(c,0,0,kind==="arc"?30:20,light+"cb");
+    const length=({sniper:36,shell:16,ak:13,pistol:18,arc:23})[kind];
+    c.beginPath();c.moveTo(-2,0);c.lineTo(6,-6);c.lineTo(length,0);c.lineTo(6,6);c.fillStyle=light;c.fill();
+    c.fillStyle="#fffbe7";c.fillRect(0,-1.3,length*.74,2.6);
+  }
+}
+
 function heroGrip(c,f,look,t){
   const [col,dir,weight]=styles[look.key]??[look.body,look.fleet%2?1:-1,.78+(look.fleet%8)*.063],age=f.castAge??1;
   const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
-  c.save();c.rotate(f.angle);
-  if(f.saber&&t-f.swingAt<.56){
+  const aim=f.visualAim??f.angle;
+  const shotDelta=(f.fireAngle??aim)-aim;
+  const release=Math.max(0,1-(t-(f.firedAt??-1))/.052);
+  c.save();c.rotate(aim+Math.atan2(Math.sin(shotDelta),Math.cos(shotDelta))*release**2);
+  if(f.saber&&t-f.swingAt<.56&&!(f.firedAt>f.swingAt)){
     // Original Phantom Blade sweep, with a brief hold at the end of the cut.
     const elapsed=t-f.swingAt;
     c.translate(-Math.min(3,(f.recoil||0)*.45),(f.strafe||0)*1.2);
     c.scale(.82,.82);
     c.globalAlpha*=Math.min(1,(.56-elapsed)/.09);
-    bladeSwing(c,Math.min(1,elapsed/.34),true);
+    const swing=Math.min(1,elapsed/.34);
+    limb(c,0,5,14,12,look.cloth,5);
+    bladeSwing(c,swing,true);
+    glove(c,14,12,look);
+    if(look.fleet!=null)signatureEdge(c,look,swing,true);
     c.restore();return;
   }
-  c.translate(8,Math.cos(f.angle)*5);
-  if(f.spell==="q"&&!f.saber&&u<1){
+  c.translate(8,0);
+  if(f.spell==="q"&&!f.saber&&u<1&&!(f.firedAt>f.swingAt)){
     c.scale(1,dir);c.rotate((u-.5)*weight);
     glow(c,43,4,36,col+"88");
+    limb(c,-5,4,14,12,look.cloth,5);
     cutlass(c,u,false);
+    glove(c,14,12,look);
+    if(look.fleet!=null)signatureEdge(c,look,u,false);
     c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
-  }else if(f.spell==="r"&&t-f.voidAt<1.55){
-    c.rotate(-kick*.022*dir);firearm(c,"sniper",kick,t,col);
-    glow(c,54,6,19,col+"bb");c.fillStyle=col;c.fillRect(22,4,36,2);
-    const progress=(t-f.voidAt)/1.55;
-    drawSlash(c,32,1,progress);
-    c.fillStyle="#f2dfff";c.fillRect(32-10*Math.sin(Math.PI*progress),4,7,3);
-  }else if(look.fleet!=null){
-    fleetGun(c,f,look,t,kick,u);
-  }else if(f.hero.weapon===3){
-    firearm(c,"arc",kick,t,look.gunTrim);
-  }else if(look.key==="pearl"){
-    c.rotate(-.27+Math.sin(u*Math.PI)*1.3);
-    c.fillStyle="#dfb865";c.fillRect(7,-4,5,21);
-    c.fillStyle=wash(c,0,12,"#4f2da2","#fff","#a14af4");c.beginPath();
-    c.moveTo(12,1);c.lineTo(62,-3);c.lineTo(48,9);c.lineTo(12,12);c.fill();
-    c.strokeStyle="#79faff";c.lineWidth=2;c.beginPath();
-    for(let i=0;i<9;i++)c.lineTo(11+i*6,5+Math.sin(t*31+i*4)*4);c.stroke();
-  }else if(look.key==="hex"||look.key==="brine"){
-    c.rotate(dir*.34*Math.sin(u*Math.PI));castFocus(c,look.key==="hex",kick,t,age);
-    glow(c,38,8,18,col+"92");
-  }else if(look.key==="dredge"){
-    c.translate(15-kick,7);launcherArt(c,Math.min(.33,age),look.accent);
   }else{
-    firearm(c,look.key==="rook"?"shell":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol",kick,t,col);
-    if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
+    equipped(c,f,look,t,col,weight);
   }
   c.restore();
 }
@@ -1999,6 +2045,7 @@ function stormArt(c,f,t,left){
 
 export function drawCharacter(ctx, f, time, sky=null) {
   if (f.respawn > 0) return;
+  if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
   ctx.save();
   ctx.save();
   ctx.translate(f.x+7,f.y+19);ctx.scale(1,.5);
@@ -2051,8 +2098,9 @@ export function drawCharacter(ctx, f, time, sky=null) {
 
   ctx.save();
   if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
-  const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*7:0;
+  const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*6:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
+  if(impact)ctx.rotate(Math.sin(f.hitDirection-f.angle)*impact*.017);
   if(f.hero?.storm>0)stormArt(ctx,f,time,f.hero.storm);
   if(f.hero?.hidden)ctx.globalAlpha*=.38;
   if(f.hero?.drain){
@@ -2065,7 +2113,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   if(f.hero?.buff[2]&&f.root){ctx.globalAlpha*=.68;glow(ctx,0,0,54,"#3dfbefc9")}
   if(f.hero?.buff[1])ctx.translate(0,-62*Math.sin(Math.PI*f.hero.buff[1]/.75));
   const angle=f.visualAim??f.angle;
-  const pitch=Math.sin(f.angle),side=Math.cos(f.angle);
+  const pitch=Math.sin(angle),side=Math.cos(angle);
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
   ctx.scale(1.22,1.22);
   if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);

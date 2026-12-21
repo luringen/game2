@@ -90,6 +90,14 @@ export function heroEvent(g,m){
     if(m.slot!=="a"||!((f.saber&&g.time-f.swingAt<.56)||(f.spell==="r"&&g.time-f.swingAt<.28))){
       f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
     }
+    if(m.slot==="a"||m.slot==="r"){
+      f.previousShot=f.muzzle;
+      f.shotId=m.firstShot;f.pellets=m.pellets;
+      f.fireX=m.x;f.fireY=m.y;
+      f.firedAt=g.time;
+      f.fireAngle=m.a;
+      f.gunSlot=m.slot;
+    }
     f.recoil=m.slot==="a"&&m.n!==2?4:6;
     if(m.slot==="r"){
       f.recoil=8;f.voidAt=g.time;

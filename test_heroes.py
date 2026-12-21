@@ -60,6 +60,16 @@ class Deathmatch(TestCase):
             self.assertEqual(v["hp"],heroes.cap(v)-16)
         self.assertGreater(self.rook["x"],1180)
 
+    def test_volley_animation_ids(self):
+        p=self.wick
+        p.update(level=5,weapon=2)
+        with patch.object(self.sim,"emit") as emit:
+            self.sim.cast(p,"a",0)
+            event=emit.call_args.kwargs
+        ids=[shot["id"] for shot in self.sim.shots if shot["p"] is p]
+        self.assertEqual(len(ids),len(heroes.SHELL_SPREAD))
+        self.assertEqual(ids,list(range(event["firstShot"],event["firstShot"]+event["pellets"])))
+
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo"}
         self.assertEqual(set(server.LOOKS),expected)

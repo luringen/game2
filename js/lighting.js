@@ -24,7 +24,8 @@ function combatLight(c,g,t,q,visible){
     if(f.hitFlash)pool(c,x,y,95,blood,.35);
     if(f.recoil>0){
       const a=f.angle,kind=f.spell==="r"?"sniper":f.hero?.weapon===3?"arc":f.slots?.[f.slot]?.kind;
-      pool(c,x+Math.cos(a)*53,y+Math.sin(a)*53,kind==="sniper"?165:102,tone[kind]||fire,g.calm?.1:f.recoil*.09);
+      const muzzle=f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
+      pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,tone[kind]||fire,g.calm?.1:f.recoil*.09);
     }
   }
   for(const b of g.blasts){
@@ -143,7 +144,7 @@ export function lightDeck(c,g,left,top,w,h){
 // Integrating both parts analytically keeps even a 180 degree turn independent of FPS.
 export function followAim(current,target,dt){
   const gap=Math.atan2(Math.sin(target-current),Math.cos(target-current));
-  const rate=68,limit=51,tail=limit/rate;
+  const rate=85,limit=67,tail=limit/rate;
   const linear=Math.min(dt,Math.max(0,(Math.abs(gap)-tail)/limit));
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
@@ -152,7 +153,8 @@ export function animateCrew(f,dt){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   if(!Number.isFinite(d)||d>160||f.respawn>0){
     f.visualAim=a;
-    f.viewIndex=f.viewTarget=Math.round(a*4/Math.PI);
+    f.viewIndex=a*4/Math.PI;
+    f.land=f.brace=f.airborne=0;f.firedAt=undefined;
     f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
     f.castAge=null;
     return;
@@ -163,17 +165,27 @@ export function animateCrew(f,dt){
   const previous=f.visualAim??a;
   f.visualAim=followAim(previous,a,dt);
   const turn=f.visualAim-previous;
+  // A small dead band stops the stock flipping on vertical aim jitter.
+  const horizontal=Math.cos(f.visualAim);
+  if(!f.gripSide||Math.abs(horizontal)>.14)f.gripSide=horizontal<0?-1:1;
   // Keep the continuous angle through the 7/0 seam. Only quantise at draw time.
   f.viewIndex=f.visualAim*4/Math.PI;
   const omega=Math.atan2(Math.sin(turn),Math.cos(turn))/dt;
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
-  const speed=Math.min(440,d/dt), gait=Math.min(1,speed/150);
+  const speed=Math.min(790,d/dt), gait=Math.min(1,speed/150);
+  const flying=f.look?.key==="astra"&&f.hero?.storm>0;
+  const air=flying||f.hero?.buff?.[1]>0;
+  if(f.airborne&&!air)f.land=1;
+  f.airborne=air;
+  f.land=(f.land||0)*Math.exp(-dt*12);
+  f.brace=approach(f.brace,f.wall?1:f.dodgeT>0?.8:f.hero?.cds?.[3]>1.35?.44:0);
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(speed-155)/165)));
-  f.stride=((f.stride||0)+dt*speed*(.057-.009*Math.max(0,Math.min(1,(speed-155)/165))))%(2*Math.PI);
+  const pace=air?0:Math.min(d,dt*520);
+  f.stride=((f.stride||0)+pace*(.085-.018*f.runWeight))%(2*Math.PI);
   f.walkX=approach(f.walkX,x*gait);
   f.walkY=approach(f.walkY,y*gait);
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
@@ -202,8 +214,8 @@ export function floorFX(c,g,drawCharacter){
     c.save();c.translate(m.x,m.y);c.globalAlpha=.66*(1-k);
     if(m.type==="fall"){
       if(drawCharacter&&m.look&&!g.calm){
-        c.save();c.translate(12*k,-23*Math.sin(Math.PI*k));
-        c.rotate(Math.cos(m.angle)*k*2);c.scale(1-k*.42,1-k*.68);
+        c.save();c.translate(16*Math.cos(m.angle)*k,15*k*k-24*Math.sin(Math.PI*k));
+        c.rotate((Math.cos(m.angle)<0?-1:1)*1.45*k*(2-k));c.scale(1-k*.28,1-k*.54);
         drawCharacter(c,{x:0,y:0,look:m.look,angle:m.angle,unarmed:true},t);
         c.restore();
       }
