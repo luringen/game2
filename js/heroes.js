@@ -119,14 +119,15 @@ export function heroEvent(g,m){
     }
     const hz=k?.hz??{wick:260,rook:112,hex:417,hex2:417,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
-    if(m.look==="jet"&&m.slot==="a"&&m.n>1){
+    if(m.look==="jet"&&m.slot==="a"&&m.n===3){
       if(audible)jetSound(m,f);
       return;
     }
     if(audible){
-      if(k?.hz&&m.slot==="a"&&m.n>1)sfx.pulse(hz*(m.n===2?.62:1.32),.14,f.isPlayer?.08:.03);
-      if(m.slot==="a"&&m.n===3){if(f.isPlayer)sfx.cue(25)}
-      else if(m.slot==="a"&&m.n===2)sfx.shoot(f.isPlayer?.55:.18);
+      if(m.slot==="a"&&m.n===3){
+        if(k?.hz)sfx.pulse(hz*1.32,.14,f.isPlayer?.08:.03);
+        if(f.isPlayer)sfx.cue(25);
+      }else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
       else if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }

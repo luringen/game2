@@ -238,7 +238,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"]]){
+      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"]]){
         fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }
@@ -348,6 +348,21 @@ export class Sfx {
     noiseGain.connect(this.master);
     src.start(t);
     src.stop(t + 0.14);
+  }
+
+  shotgun(volume=1) {
+    if(!this.ctx)return;
+    const buffer=this.buffers[33];
+    if(!buffer){
+      // Same three Wick pulses while the sample is loading.
+      for(const hz of [260,245,275])this.pulse(hz,.09,.11*1.45*volume);
+      return;
+    }
+    const node=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+    node.buffer=buffer;
+    gain.gain.value=volume;
+    node.connect(gain);gain.connect(this.master);
+    node.start();
   }
 
   shoot(volume = 1) {

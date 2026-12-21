@@ -145,7 +145,8 @@ function act(r,m){
         if(m.w==="arc")sfx.cue(25);
         else if(m.w==="sniper")sfx.cue(26);
         else if(m.w==="ak")sfx.laserShot(false);
-        else sfx.shoot(m.w==="shell"?.55:1);
+        else if(m.w==="shell")sfx.shotgun();
+        else sfx.shoot(1);
       }
       break;
     case "launch":g.startLaunch(f,m.a);if(own)sfx.cue(1);break;

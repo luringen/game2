@@ -1083,6 +1083,7 @@ export class Game {
         f.recoil = kind === "starfish" ? 2 : 6;
         this.spawnShot(f, angle, {...spec, weapon:kind});
         if(kind==="arc")sfx.cue(25);
+        else if(kind==="shell")sfx.shotgun();
         else sfx.shoot(kind === "starfish" ? .2 : .55);
         return;
       }
