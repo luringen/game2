@@ -53,7 +53,7 @@ def pos(p):
 def reset(p, practice=False):
     key=p["look"]
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
+    p.update(rewind=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -286,6 +286,9 @@ class Arena:
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
             if key=="echo":self.projectile(p,a,"sonic",0,1080,860,14)
+            elif key=="tick":
+                p.update(rewind=(a,now,0),root=now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)
+                self.rewind(p)
             elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1,"astra":2}[key]
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
             elif key=="rook":p.update(drain_end=max(p.get("drain_end",0),now+5),rapid=now+5,drain_credit=0)
@@ -410,10 +413,25 @@ class Arena:
             if pulse:self.hit(z["p"],v,6,"e",a)
         return True
 
+    def rewind(self,p):
+        # Keep the cast direction fixed. Sweep each hop against the same
+        # deck, cover and water tests as knockback, never teleport through.
+        angle,start,index=p["rewind"]
+        if not p["alive"] or p.get("caught") or p.get("stun_end",0)>self.now:
+            p["rewind"]=None
+            return
+        while index<4 and self.now+1e-6>=start+index*.1:
+            x,y=pos(p)
+            self.push(p,angle+pi,84)
+            self.emit("rewind",id=p["id"],look="tick",x=x,y=y,tx=p["x"],ty=p["y"],a=angle,n=index)
+            index+=1
+        p["rewind"]=(angle,start,index) if index<4 else None
+
     def tick(self,dt,now):
         self.now=now
         for p in self.room["players"].values():
             if p.get("hero_key")!=p["look"] or p.get("practice")!=self.practice:reset(p,self.practice)
+            if p.get("rewind"):self.rewind(p)
             if self.practice:self.train(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
         for v in [*self.room["players"].values(),*self.units]:
@@ -487,7 +505,7 @@ class Arena:
         if trap:
             level=max(1,p["level"]-1)
             p.update(training_streak=0,training_until=0,x=TRAP[0]-105,y=TRAP[1],root=self.now+.22,hp=cap(p),shield=0,rope=None,
-                     dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
+                     rewind=None,dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
             self.emit("trap",id=p["id"],x=TRAP[0],y=TRAP[1])
         else:
             if p["level"]>=len(XP):return

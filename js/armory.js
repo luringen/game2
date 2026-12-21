@@ -5,7 +5,8 @@ const lengths={pistol:32,ak:43,shell:37,arc:41,sniper:53};
 const finishes={
   jarl:["#201636","#494698","#59d7ff","#ffe480"],
   jet:["#203931","#778b31","#baff19","#ecffba"],
-  astra:["#192649","#bf3624","#ffca4b","#fff2b0"],
+  astra:["#192649","#137972","#ffca4b","#fff2b0"],
+  tick:["#332325","#076c68","#ffd05c","#a7ffeb"],
   echo:["#231832","#773375","#ffbe59","#ffdaec"]
 };
 function forge(key,kind){
@@ -57,8 +58,12 @@ function forge(key,kind){
   }else if(key==="jet"){
     band(2,-11,7,13,base,3);band(3,-9,5,10,light,2);band(2,-12,7,3,gold);
     for(let i=0;i<3;i++)poly(mid,9+i*4,-3,16+i*4,-9,13+i*4,-3);
+  }else if(key==="tick"){
+    band(-8,-9,15,16,gold,6);band(-6,-7,11,12,base,5);
+    poly(light,-4,-5,3,-5,-4,3,3,3);
+    for(let i=0;i<3;i++)band(8+3*i,-6,2,12,gold);
   }else if(key==="astra"){
-    for(const [j,color] of ["#3459ad","#fa3831","#ffdd72"].entries())
+    for(const [j,color] of ["#1e8999","#36e8cd","#ffdd72"].entries())
       poly(color,6,0,-17+j*2,-3-j*4,-8,-6-j*2,7,-4);
     poly(gold,6,-5,17,-2,20,3,12,0,5,4);
   }else{

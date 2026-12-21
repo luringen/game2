@@ -11,7 +11,8 @@ const motifs={
   dredge:["#52ffe4","#127184",1.22,1.18,19],
   jet:["#b5ff3b","#218239",.65,.58,23],
   jarl:["#69caff","#443cce",1.06,1.1,29],
-  astra:["#ff7547","#b42b45",.92,.8,26],
+  tick:["#6dffdd","#a55a11",.67,.81,26],
+  astra:["#47efdc","#13668a",.92,.8,26],
   echo:["#f583ff","#721a9a",.8,1,21]
 };
 const tau=2*Math.PI;
@@ -117,6 +118,11 @@ function crest(c,key,light,t,arc){
       c.rotate(-spin);ring(c,6,"#d99446",2.4);ring(c,4,light,2);
       for(let j=0;j<4;j++){c.rotate(tau/4);c.fillStyle="#fff8d1";c.fillRect(6,-1,2,2)}
       if(arc)ring(c,10,light,1.3,.5,4.7);break;
+    case "tick":
+      c.rotate(-spin);ring(c,6,light,1.5);
+      stroke(c,"#ffe38b",2,-4,-4,4,-4,-4,4,4,4,-4,-4);
+      if(arc)ring(c,9,"#fff4c2",1,1,5);
+      break;
     case "astra":
       c.rotate(.23*Math.sin(spin));jewel(c,feather,light);
       stroke(c,"#ffe777",1.4,-13,0,6,0);

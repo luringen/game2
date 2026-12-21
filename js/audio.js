@@ -9,6 +9,21 @@ function envGain(ctx, time, duration, peak) {
 }
 
 export class Sfx {
+  rewind(step,volume){
+    const ctx=this.ctx;
+    if(!ctx||!this.master)return;
+    const start=Math.max(ctx.currentTime,this.nextBlink||0);
+    this.nextBlink=start+.072;
+    const pitch=[659,554,440,330][step];
+    for(const ratio of [1,2.01]){
+      const osc=ctx.createOscillator(),gain=envGain(ctx,start,.115,.14*volume/ratio);
+      osc.frequency.setValueAtTime(pitch*ratio*.46,start);
+      osc.frequency.exponentialRampToValueAtTime(pitch*ratio*1.52,start+.038);
+      osc.frequency.exponentialRampToValueAtTime(pitch*ratio,start+.092);
+      osc.connect(gain);gain.connect(this.master);osc.start(start);osc.stop(start+.12);
+    }
+  }
+
   constructor() {
     // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
     // Gomu, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.

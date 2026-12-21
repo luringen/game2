@@ -15,7 +15,7 @@ const designs = [
 ];
 
 export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
-  [key,{key,name:({brine:"Rime",dredge:"Bell"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
+  [key,{key,name:({brine:"Shiver",dredge:"Bell"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
 crew.hex2={...crew.hex,key:"hex2",name:"Hex2"};
@@ -32,10 +32,10 @@ fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
 // The front and all seven rotated poses share a belt anchor.
 for(const [row,key] of ["jarl","jet","astra","echo","brine","dredge"].entries())
   crew[key].row=row;
-Object.assign(crew.brine,{cloth:"#25307f",body:"#769fff",accent:"#c891ff",skin:"#898cff"});
+Object.assign(crew.brine,{cloth:"#172c53",body:"#88ccff",accent:"#ffcf77",skin:"#bf8360"});
 Object.assign(crew.jarl,{name:"Storm",body:"#759eff",cloth:"#452366",skin:"#6468c4",floating:true});
 Object.assign(crew.jet,{body:"#aeed29",cloth:"#313226",skin:"#91ba25"});
-Object.assign(crew.astra,{body:"#f24330",cloth:"#263b84",skin:"#cb4726"});
+Object.assign(crew.astra,{name:"Shellwind",body:"#45e0ca",cloth:"#182e55",skin:"#75a647"});
 Object.assign(crew.echo,{name:"Sable",body:"#cd5898",cloth:"#451c59",skin:"#392d40",boot:"#221927"});
 Object.assign(crew.dredge,{body:"#46e2d5",cloth:"#4b332e",skin:"#aa713d",boot:"#774825"});
 
@@ -115,9 +115,11 @@ function rim(look,color,view,image,frame){
 // Each turn strip contains 16 columns of 8 frames, anchored at the belt.
 // Load asynchronously instead of computing motion fields on the render thread.
 // Keep the original network and save keys across crew changes.
-const outfits={jarl:"storm",echo:"sable",dredge:"bell"};
+crew.tick.row=6;
+Object.assign(crew.tick,{cloth:"#116660",skin:"#df7d29"});
+const outfits={brine:"shiver",astra:"shellwind",tick:"tick",jarl:"storm",echo:"sable",dredge:"bell"};
 const N=128,steps=8, strips=new Map();
-for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","hex","pearl"]){
+for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","hex","pearl","tick"]){
   const image=new Image();
   image.decoding="async";
   image.src="img/turns/"+(outfits[key]??key)+".webp";

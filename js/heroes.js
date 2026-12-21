@@ -26,6 +26,7 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
 kits.hex2=kits.hex;
 const stormSkills={
+  rewind:["rewind","Blink backwards four times opposite your aim. Walls stop your retreat."],
   titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
   rocket:["jet","Blaze across the deck at 235% speed for 1s."],
   flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],
@@ -116,6 +117,7 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){g.shake=4;sfx.cue(26)}
     }
+    if(m.look==="tick"&&m.slot==="e")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,hex2:417,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(m.look==="jet"&&m.slot==="a"&&m.n===3){
@@ -133,6 +135,13 @@ export function heroEvent(g,m){
   }else if(m.kind==="catch"||m.kind==="reel"){
     g.spark(m.x,m.y,"#58ff92",m.kind==="catch"?10:21);
     if(f?.isPlayer)sfx.pulse(m.kind==="catch"?610:145,.17,.12);
+  }else if(m.kind==="rewind"){
+    if(f){
+      f.x=f.tx=m.tx;f.y=f.ty=m.ty;f.grapple=null;f.dodgeT=0;
+      f.rewindAt=g.time;
+    }
+    const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
+    if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<600){sfx.pulse(78,.36,.19);g.shake=3}

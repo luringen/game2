@@ -328,7 +328,37 @@ export function battleArt(c,g){
     const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="splinters"){
+    if(m.kind==="rewind"){
+      const age=g.time-m.start,fade=Math.max(0,1-age/.26);
+      const dx=m.tx-m.x,dy=m.ty-m.y;
+      if(fade){
+        c.globalAlpha=fade*.6;
+        drawCharacter(c,{x:0,y:0,angle:m.a,look:crew.tick,unarmed:true,moving:true,stride:m.n},m.start);
+        c.globalCompositeOperation="lighter";
+        c.globalAlpha=fade*.78;
+        c.strokeStyle="#ffe785";c.lineWidth=1.2;
+        c.beginPath();c.arc(0,0,24+age*29,-age*16,5-age*16);c.stroke();
+        for(let i=0;i<12;i++){
+          const a=i*tau/12-age*4;
+          line(c,"#ffe197",1,20*Math.cos(a),20*Math.sin(a),24*Math.cos(a),24*Math.sin(a));
+        }
+        if(age<.095){
+          const k=1-age/.095;
+          for(let j=1;j<=7;j++){
+            c.save();c.translate(dx*j/8,dy*j/8);
+            c.globalAlpha=k*.13;c.scale(1.54,1.54);
+            pirateBody(c,crew.tick,0,0,0,t,null,m.a);
+            c.restore();
+          }
+          c.globalAlpha=k*.8;
+          for(let i=-2;i<=2;i++){
+            const x=i*7*Math.sin(m.a),y=-i*7*Math.cos(m.a);
+            line(c,i?"#59ffe2":"#fff7cd",i?1.4:3,x,y,x+dx,y+dy);
+          }
+          glow(c,dx,dy,40,"#42ffdaa6");
+        }
+      }
+    }else if(m.kind==="splinters"){
       for(let j=0;j<13;j++){
         c.save();c.rotate(j*2.4);c.translate((22+j%5*10)*Math.sqrt(u),0);
         c.rotate(j+u*5);c.fillStyle=j%2?"#a55b2a":"#edb974";

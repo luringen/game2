@@ -157,9 +157,51 @@ class Deathmatch(TestCase):
         self.assertEqual(ids,list(range(event["firstShot"],event["firstShot"]+event["pellets"])))
 
     def test_playable_roster(self):
-        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","hex2"}
+        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","hex2","tick"}
         self.assertEqual(set(server.LOOKS),expected)
         self.assertEqual(set(heroes.KITS),expected)
+
+    def test_tick_auto_rewind(self):
+        p=self.wick
+        p.update(look="tick")
+        heroes.reset(p)
+        with patch.object(self.sim,"emit") as send:
+            self.sim.cast(p,"e",0)
+            for i in range(4):
+                self.assertEqual(heroes.pos(p),(1100-84*(i+1),1220))
+                self.sim.cast(p,"e",math.pi)
+                self.advance(2)
+            self.advance(4)
+            self.sim.cast(p,"e",0)
+            hops=[call.kwargs["n"] for call in send.call_args_list if call.args[0]=="rewind"]
+            self.assertEqual(hops,[0,1,2,3])
+            self.assertIsNone(p["rewind"])
+            self.assertEqual(heroes.pos(p),(764,1220))
+
+    def test_tick_hull(self):
+        p=self.wick
+        p.update(look="tick",x=1400,y=350)
+        heroes.reset(p)
+        self.sim.cast(p,"e",math.pi/2)
+        self.advance(9)
+        self.assertFalse(server.outside_hull(*heroes.pos(p),20))
+        self.assertLess(p["y"],350)
+
+    def test_tick_cover_and_interrupt(self):
+        p=self.wick
+        p.update(look="tick",x=2950,y=500)
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        sim.cast(p,"e",0)
+        self.assertGreaterEqual(p["x"],2886)
+        sim.tick(.4,self.now+.4)
+        self.assertGreaterEqual(p["x"],2886)
+        p.update(cd={},root=0,x=3400)
+        sim.cast(p,"e",0)
+        p["alive"]=False
+        sim.tick(.2,self.now+.6)
+        self.assertEqual(p["x"],3316)
+        self.assertIsNone(p["rewind"])
 
     def test_hex2_uses_hex_vortex(self):
         self.assertEqual(heroes.KITS["hex2"],heroes.KITS["hex"])

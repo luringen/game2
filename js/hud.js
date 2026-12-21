@@ -30,6 +30,7 @@ export const icons={
   pierce:"M9 2v7m0 6v7m6-20v7m0 6v7M1 12h21l-5-5m5 5-5 5",
   golden:"M2 9h20v4H10l-2 7H3l2-7H2ZM13 6l3-4 3 4",
   blast:"M10 7l4-6 1 7 7-3-4 8 5 5-8-1-4 6-2-7-8 2 5-7-4-7Z",
+  rewind:"M4 10a9 9 0 1 1 1 7M4 4v6h6M12 6v6l-4 3",
   dash:"M2 12h10M7 5l7 7-7 7M14 5l7 7-7 7",
   blade:"M3 21l6-6m-4-3 7 7M8 13L20 2q2 8-9 14",
   hook:"M13 7a2.6 2.6 0 1 1 .1 0M13 7v9a5 5 0 1 1-10 0v-5l4 4M13 15l7-7v5",
