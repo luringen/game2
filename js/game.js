@@ -3588,7 +3588,7 @@ export class Game {
     for (const f of actors) {
       if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       ctx.save();
-      if(this.grounded)fireCast(ctx,f,this.calm?0:this.time,true);
+      if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
@@ -3613,7 +3613,7 @@ export class Game {
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky);
         }else drawCharacter(ctx,f,this.time,this.sky);
-        if(this.grounded)fireCast(ctx,f,this.calm?0:this.time,false);
+        if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();

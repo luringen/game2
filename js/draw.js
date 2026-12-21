@@ -1,3 +1,4 @@
+import {embroidery} from "./nocturne.js";
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
 import {muzzle,barrelLift,arcCore} from "./shot-art.js";
 import {shuriken} from "./spell-art.js";
@@ -161,7 +162,7 @@ function flagshipFloor(ctx,w,h){
     oak(ctx,w,h,true);
     // Stain only the bare boards. Keep the lanterns and embroidered gold bright.
     ctx.save();ctx.globalCompositeOperation="multiply";
-    ctx.fillStyle=wash(ctx,0,h,"#847971","#aa9d96","#b1a49d","#aa9d96","#847971");
+    ctx.fillStyle=wash(ctx,0,h,"#505574","#847e92","#9e939e","#847e92","#505574");
     ctx.fillRect(0,0,w,h);ctx.restore();
 }
 
@@ -287,7 +288,13 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     flagshipFloor(ctx,DM_W,DM_H);
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
+    // Bake the lounge's contact shadows and brass stitching below the furniture.
+    for(const p of DM_PLATFORMS){
+      ctx.save();ctx.translate(p.cx,p.cy+19);ctx.scale(.72,1.22);
+      glow(ctx,0,0,249,"#02051cda");ctx.restore();
+    }
     deckCompass(ctx,cx,cy);
+    embroidery(ctx,cx,cy,true);
     shipRug(ctx,cx,cy,342,342);
     for(const {x,y} of DM_PACKS.slice(0,4)){
       ctx.save();ctx.translate(x,y);

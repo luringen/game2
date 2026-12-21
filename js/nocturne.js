@@ -2,7 +2,7 @@
 import {glow,wash} from "./scenery.js";
 import {screenArm} from "./stern.js";
 import {lantern} from "./shipyard.js";
-import {deckSofas} from "./map.js";
+import {deckSofas,DM_CENTER} from "./map.js";
 
 const tau=Math.PI*2;
 const gems=[[1460,288,0],[2170,288,1],[1340,1218,1],[2290,1218,0]];
@@ -28,11 +28,12 @@ const facet=new Path2D("M0 -16L-9 -2L1 3L0 15L4 -2Z");
 const shard=new Path2D("M0 -16L9 -2L0 15L-9 -2Z");
 
 // Embroidered compass and tide calendar, drawn once into the room canvas.
-export function embroidery(c){
-  c.save();c.translate(1820,720);
+export function embroidery(c,x=1820,y=720,deck=false){
+  c.save();c.translate(x,y);
+  if(deck){c.scale(430/252,430/252);c.globalAlpha=.64}
   const gold="#e9b67576";
   glow(c,0,0,371,"#06152fb3");
-  for(const r of [197,202,215,252,257,280]){
+  for(const r of deck?[202,215]:[197,202,215,252,257,280]){
     arc(c,0,0,r,0,tau,gold,r===252?2:1);
   }
   for(let i=0;i<16;i++){
@@ -55,7 +56,7 @@ export function embroidery(c){
     c.fillStyle="#07232d";c.fill(shard);stroke(c,shard,"#d4ad68",1);
     c.fillStyle="#74c1b4";c.fill(star);c.restore();
   }
-  for(const d of [-1,1])for(const v of [-1,1]){
+  if(!deck)for(const d of [-1,1])for(const v of [-1,1]){
     c.save();c.scale(d,v);c.translate(418,319);
     const vine=new Path2D("M0 -88Q-30 -30 -104 0 M-104 -5Q-58 -10 -60 -40Q-62 -56 -76 -44Q-79 -35 -68 -35 M-5 -80Q-8 -21 -33 -28Q-50 -40 -29 -48");
     stroke(c,vine,"#d19958",2);
@@ -201,9 +202,22 @@ export function nightLight(c,t,player,detail){
     c.restore();
   }
 }
-export function fireCast(c,f,t,shadow){
-  const dx=f.x-1284,dy=f.y-304;
-  const level=clamp(1-Math.hypot(dx,dy)/565);
+export function fireCast(c,f,t,shadow,deck=false){
+  let dx=f.x-1284,dy=f.y-304,level;
+  if(deck){
+    // Blend all four fire directions. Opposing shadows cancel at the centre.
+    const x=f.x-DM_CENTER[0],y=f.y-DM_CENTER[1];
+    if(Math.abs(x)>470||Math.abs(y)>470)return;
+    let weight=0;
+    dx=dy=0;
+    for(const a of [-150,150])for(const b of [-150,150]){
+      const light=clamp(1-Math.hypot(x-a,y-b)/320)**2;
+      weight+=light;dx+=(x-a)*light;dy+=(y-b)*light;
+    }
+    if(!weight)return;
+    dx/=weight;dy/=weight;
+    level=Math.sqrt(weight)*.72*(shadow?clamp(Math.hypot(dx,dy)/50):1);
+  }else level=clamp(1-Math.hypot(dx,dy)/565);
   if(!level||f.respawn>0)return;
   c.save();c.translate(f.x,f.y);
   c.globalAlpha=level*(.72+.12*Math.sin(t*7)+.09*Math.sin(t*17));

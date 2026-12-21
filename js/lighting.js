@@ -1,4 +1,4 @@
-import {RANGE_COVER,DM_X} from "./map.js";
+import {RANGE_COVER,DM_X,DM_CENTER,DM_PLATFORMS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
@@ -51,6 +51,92 @@ function combatLight(c,g,t,q,visible){
   if(q)for(const b of g.bullets)if(visible(b.x,b.y,55))pool(c,b.x,b.y,43,tone[b.weapon]||fire,.22);
 }
 
+// Broken highlights in the grain, baked once. Two scales slide at different
+// speeds so light rolls over stationary planks without distorting the deck.
+let sheen;
+function grainLight(){
+  if(sheen)return sheen;
+  const tile=document.createElement("canvas");
+  tile.width=640;tile.height=320;
+  const b=tile.getContext("2d");
+  let seed=79;
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+  b.lineCap="round";
+  for(let i=0;i<100;i++){
+    const y=rand()*320;
+    const x=238+72*Math.sin(y*.038)+112*Math.sin(y*.017)+110*(rand()-.5);
+    const length=16+rand()*133;
+    b.beginPath();b.moveTo(x,y);b.quadraticCurveTo(x+length*.58,y-3,x+length,y);
+    for(const [width,tone] of [[15,"#409be309"],[5,"#5bdde81f"],[1.4,"#bcfff864"]]){
+      b.strokeStyle=tone;b.lineWidth=width;b.stroke();
+    }
+  }
+  const fade=b.createRadialGradient(320,160,20,320,160,316);
+  fade.addColorStop(0,"#000");fade.addColorStop(1,"#0000");
+  b.globalCompositeOperation="destination-in";b.scale(1,.5);
+  b.fillStyle=fade;b.fillRect(0,0,640,640);
+  sheen=tile;
+  return tile;
+}
+
+function deckReflections(c,t,detail,visible,sky){
+  const [cx,cy]=DM_CENTER;
+  const tide=Math.sin(t*.78),strength=1-(sky?.strength||0);
+  c.save();
+  c.globalCompositeOperation="screen";
+  for(const {cx:x,cy:y} of DM_PLATFORMS){
+    if(!visible(x,y,480))continue;
+    const phase=t*.94+x*.013+y*.021;
+    const swell=Math.sin(phase);
+    pool(c,x+92*swell,y+46*tide,456,"#384ce2",.15*strength);
+    for(const d of [-1,1]){
+      const fire=.21+.037*Math.sin(t*7+x+d)+.021*Math.sin(t*17+y);
+      pool(c,x,y+d*168,152,"#ff862b",fire);
+      c.save();c.translate(x+d*110,y+d*25);c.scale(.54,1);
+      pool(c,0,0,163,"#18d4cd",(.15+.06*swell)*strength);c.restore();
+    }
+  }
+  if(visible(cx,cy,620)){
+    pool(c,cx,cy,570,"#522689",.25);
+    for(const d of [-1,1]){
+      const a=t*.22+(d===1?0:Math.PI);
+      const x=cx+430*Math.cos(a),y=cy+430*Math.sin(a);
+      pool(c,x,y,168,"#27ebd8",.17*strength);
+      for(let j=0;j<16;j++){
+        const angle=j*Math.PI/8,shine=Math.max(0,Math.cos(angle-a))**120;
+        if(shine>.012)pool(c,cx+398*Math.cos(angle),cy+398*Math.sin(angle),42,"#7efdef",shine*.64);
+      }
+    }
+  }
+  c.beginPath();c.rect(DM_X,0,DM_W,DM_H);
+  c.rect(cx-171,cy-171,342,342);
+  for(const {x,y} of DM_PACKS.slice(0,4)){
+    const w=x===cx?103:68,h=x===cx?68:103;
+    c.rect(x-w,y-h,2*w,2*h);
+  }
+  for(const {cx:x,cy:y} of DM_PLATFORMS)c.rect(x-90,y-160,180,320);
+  c.clip("evenodd");
+  for(let i=0;i<15;i++){
+    const phase=i*4.85+t*.43;
+    const x=202+(i%5)*602+136*Math.sin(phase);
+    const y=498+Math.floor(i/5)*715+90*Math.cos(phase*.79)+55*Math.sin(i*17+t*.72);
+    if(!visible(x,y,410))continue;
+    c.save();c.translate(x,y);c.rotate(-.114);
+    c.scale(1,.48+.1*Math.sin(t*.86+i));
+    pool(c,0,0,395,"#138cbd",(.17+.07*Math.sin(phase))*strength);
+    if(detail>0){
+      c.globalAlpha=strength*(.32+.14*Math.sin(t*1.17+i));
+      c.drawImage(grainLight(),-320,-160);
+      if(detail>1){
+        c.scale(-.78,-.8);c.globalAlpha*=.68;
+        c.drawImage(sheen,-315+64*Math.sin(t*.83+i),-160+34*Math.cos(phase));
+      }
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 export function lightDeck(c,g,left,top,w,h){
   const origin=g.mode==="dm"&&g.place==="arena"?DM_X:0;
   const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=origin+g.room.width/2;
@@ -68,6 +154,7 @@ export function lightDeck(c,g,left,top,w,h){
     c.fillStyle=sky;c.fillRect(left,top,w,h);
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
+  if(!hub&&g.mode==="dm")deckReflections(c,t,q,visible,phase);
   // Project down-sun silhouettes and contact shadows outside actual cover.
   if(!g.port)for(let b of g.blocks){
     if(hub&&(b.x<1040||g.grounded&&!RANGE_COVER.includes(b)))continue;
