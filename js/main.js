@@ -298,7 +298,7 @@ function refreshRooms(){
       }
       stale.delete(code);
       const [label,count,players,action]=button.children;
-      label.textContent=title+(code==="02"?"  /  The Sandbar":"  /  Classic")+(code===preferredRoom?" · Invitation":"");
+      label.textContent=title+(code==="02"?"  /  Moonlit Keep":"  /  Classic")+(code===preferredRoom?" · Invitation":"");
       count.textContent=names.length+"/4";
       players.textContent=names.join(" · ")||"Empty lobby";
       action.textContent=status||"Join ›";

@@ -2982,23 +2982,25 @@ export function buildHubCanvas(grounded=false) {
   canvas.width = HUB_W;
   canvas.height = HUB_H;
   const ctx = canvas.getContext("2d");
+  if(grounded){
+    paintSaloon(ctx);
+    for(const cover of RANGE_COVER)drawTimber(ctx,cover);
+    return canvas;
+  }
   ctx.fillStyle = "#6a4630";
   ctx.fillRect(0, 0, HUB_W, HUB_H);
   oak(ctx,HUB_W,HUB_H);
-  if(!grounded){
-    ctx.save();ctx.translate(1040,0);
-    drawLounge(ctx);
-    drawRecordCorner(ctx);
-    ctx.restore();furnishClub(ctx);
-  }
+  ctx.save();ctx.translate(1040,0);
+  drawLounge(ctx);
+  drawRecordCorner(ctx);
+  ctx.restore();furnishClub(ctx);
   bulwark(ctx,HUB_W,HUB_H);
   ctx.globalCompositeOperation="destination-in";
   cabinOutline(ctx,HUB_W);ctx.fillStyle="white";ctx.fill();
   ctx.globalCompositeOperation="source-over";
   quarters(ctx);
-  if(grounded)paintSaloon(ctx);
   ctx.save();ctx.textAlign="center";ctx.font="bold 21px Georgia";
-  for(const [x,y,title] of grounded?[[3410,120,"PRACTICE RANGE"]]:[[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,120,"THE PROVING GROUNDS"]]){
+  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,120,"THE PROVING GROUNDS"]]){
     glow(ctx,x,y,185,"#fdb44b44");ctx.fillStyle="#ffda91";ctx.fillText(title,x,y);
     for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
   }

@@ -63,12 +63,12 @@ function createSea(){
   void main(){
     vec2 p=view.xy+view.zw*uv;
     vec2 q=max(deck.xy-p,p-deck.zw);
-    if(flagship){
+    if(flagship && !lobby){
       float coast=-10000.;
       for(int i=0;i<${hullPlanes.length};i++)coast=max(coast,dot(cuts[i].xy,p)+cuts[i].z);
       q=vec2(coast-42.,-10000.);
     }
-    if(lobby){
+    if(lobby && !flagship){
       float bow=clamp(1.-p.x/976.,0.,1.);
       q.y+=350.*bow*bow;
     }
@@ -130,15 +130,15 @@ function createSea(){
     const width=[384,576,832,1152][g.detail],height=Math.max(1,Math.min(1440,Math.round(width*h/w)));
     const duration=1/[20,30,45,60][g.detail];
     const night=g.chase?1:g.weather?Math.max(0,Math.min(1,(g.weather[0]-4)/3,((g.weather[3]??40)-g.weather[0])/3))*.58:0;
-    if(cache&&cache.mode===g.mode&&cache.place===g.place&&cache.width===width&&cache.height===height&&time>=cache.time&&time-cache.time<duration&&
+    if(cache&&cache.grounded===g.grounded&&cache.mode===g.mode&&cache.place===g.place&&cache.width===width&&cache.height===height&&time>=cache.time&&time-cache.time<duration&&
        x>=cache.x&&x+w<=cache.x+cache.w&&y>=cache.y&&y+h<=cache.y+cache.h){
       ctx.drawImage(buffer,cache.x,cache.y,cache.w,cache.h);return true;
     }
     x-=42;y-=42;w+=84;h+=84;
-    cache={mode:g.mode,place:g.place,width,height,x,y,w,h,time};
+    cache={grounded:g.grounded,mode:g.mode,place:g.place,width,height,x,y,w,h,time};
     if(canvas.width!==width||canvas.height!==height){canvas.width=buffer.width=width;canvas.height=buffer.height=height;gl.viewport(0,0,width,height)}
-    gl.uniform4f(v,x,y,w,h);gl.uniform4f(d,g.bank,0,g.room.width-g.bank,g.room.height);
-    gl.uniform1i(ship,g.mode==="dm"&&g.place==="arena"&&!g.port?1:0);
+    gl.uniform4f(v,x,y,w,h);gl.uniform4f(d,g.grounded?1030:g.bank,0,g.room.width-g.bank,g.room.height);
+    gl.uniform1i(ship,g.grounded||(g.mode==="dm"&&g.place==="arena"&&!g.port)?1:0);
     gl.uniform1i(lobby,g.place==="hub"?1:0);gl.uniform1i(port,g.port?1:0);gl.uniform1f(t,time%4096);gl.uniform1f(n,night);
     gl.drawArrays(gl.TRIANGLES,0,3);
     paint.drawImage(canvas,0,0);ctx.drawImage(buffer,x,y,w,h);return true;

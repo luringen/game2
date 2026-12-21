@@ -1,3 +1,4 @@
+import {RANGE_COVER} from "./map.js";
 import {DM_X} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
@@ -58,7 +59,7 @@ export function lightDeck(c,g,left,top,w,h){
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
   if(g.port&&g.deckMask){c.save();c.clip(g.deckMask)}
-  else{c.beginPath();c.rect(origin+g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip()}
+  else{c.beginPath();const start=g.grounded?1030:origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
   {
@@ -71,7 +72,7 @@ export function lightDeck(c,g,left,top,w,h){
   if(phase)deckSky(c,g,left,top,w,h,pool);
   // Project down-sun silhouettes and contact shadows outside actual cover.
   for(let b of g.blocks){
-    if(hub&&b.x<(g.grounded?2610:1040))continue;
+    if(hub&&(b.x<1040||g.grounded&&!RANGE_COVER.includes(b)))continue;
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
     c.save();
     if(b.local){c.translate(b.cx,b.cy);c.rotate(b.angle);b=b.local}
@@ -113,9 +114,9 @@ export function lightDeck(c,g,left,top,w,h){
       pool(c,p.x,p.y,220,flag.team==="blue"?"#367aff":blood,.38);
     }
   }
-  if(!g.port)for(const y of [62,g.room.height-62]){
+  if(!g.port&&!g.grounded)for(const y of [62,g.room.height-62]){
     for(let x=origin+g.bank+128;x<origin+g.room.width-g.bank-60;x+=394){
-      if((hub&&x<(g.grounded?2610:1040))||!visible(x,y,190))continue;
+      if((hub&&x<1040)||!visible(x,y,190))continue;
       pool(c,x,y,170,night?blood:fire,(1-strength)*(.38+.05*Math.sin(t*9+x)));
       if(phase){
         const flicker=strength*(.41+.09*Math.sin(t*9+x)+.06*Math.sin(t*17+x));

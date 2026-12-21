@@ -1,5 +1,4 @@
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
-import {drawShoal} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -40,7 +39,7 @@ import {
   drawBeachLife,
 } from "./draw.js";
 
-const atArcade=f=>HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
+const atArcade=(f,grounded)=>grounded ? f.x>=2270&&f.x<=2550&&f.y>=304&&f.y<=398 : HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
 const PLAYER_SPEED = 330;
 const BOT_SPEED = 175;
 const BULLET_SPEED = 830;
@@ -371,11 +370,7 @@ export class Game {
       const {w,h}=this.bounds;
       return {scale:Math.min(this.cssW/w,this.cssH/h),camX:w/2,camY:h/2};
     }
-    // Ease out over the saloon, returning to normal aim scale before the range.
-    const distance=Math.abs((this.camera?.x??this.player?.x??1820)-1820);
-    const mix=this.grounded ? Math.max(0,Math.min(1,(780-distance)/470)) : 0;
-    const lounge=mix*mix*(3-2*mix);
-    const heightScale=this.cssH/(CAMERA_HEIGHT+216*lounge);
+    const heightScale=this.cssH/CAMERA_HEIGHT;
     const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
@@ -385,7 +380,7 @@ export class Game {
       const shake=this.calm?0:Math.min(3,this.shake||0);
       const kick=this.calm||this.input.touch?0:Math.min(2.6,(focus?.recoil||0)**2*.045);
       return {scale,camX:cam.x+(cam.leadX-kick*Math.cos(focus?.angle||0)-Math.sin(this.time*93)*shake)/scale,
-        camY:cam.y+(505-cam.y)*lounge*.54+(cam.leadY-kick*Math.sin(focus?.angle||0)-Math.cos(this.time*111)*shake)/scale};
+        camY:cam.y+(cam.leadY-kick*Math.sin(focus?.angle||0)-Math.cos(this.time*111)*shake)/scale};
     }
     return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
   }
@@ -830,7 +825,7 @@ export class Game {
         const target=this.screenToWorld(mouse.cssX,mouse.cssY);
         f.angle=Math.atan2(target.y-f.y,target.x-f.x);
       }
-      controls(this,f,pressed,firing,touch,mouse,this.phaseName==="hub"&&(atArcade(f)||nearbyMap(f)));
+      controls(this,f,pressed,firing,touch,mouse,this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f)));
       return;
     }
     // V remains available when E is reserved for an arcade or the map table.
@@ -1722,6 +1717,7 @@ export class Game {
     this.sentStates.length=0;this.marks=[];this.camera=null;this.ripples=[];this.warning=null;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
+    if(grounded)Object.assign(this.bounds,{minX:1090,maxX:4248,minY:145,maxY:900});
     this.cargo=null;
     if(nextMode==="harbor"&&place==="arena"){this.arenaKey=null;buildPort(this);return}
     this.packs.length=Math.min(4,this.packs.length);
@@ -2934,7 +2930,7 @@ export class Game {
   tryUse(f) {
     if (f.respawn > 0) return;
     if (this.place === "hub") {
-      if(atArcade(f)&&!this.invite)return this.openArcade?.();
+      if(atArcade(f,this.grounded)&&!this.invite)return this.openArcade?.();
       const button = nearbyMap(f);
 
       if (button && this.phaseName !== "result") {
@@ -3427,7 +3423,7 @@ export class Game {
     if (this.place === "hub") {
       if (this.phaseName === "result") return "";
       const button = nearbyMap(f);
-      if(atArcade(f))return this.input.touch?"Stats":"E · Rivals";
+      if(atArcade(f,this.grounded))return this.input.touch?"Stats":"E · Rivals";
       if (button) return this.input.touch ? "START GAME" : "E  ·  START GAME";
       return "";
     }
@@ -3475,11 +3471,11 @@ export class Game {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
-      if(this.grounded)drawShoal(ctx,this.calm?0:this.time);
       if(dm)wake(ctx,this.calm?0:this.time);
       else{
         if(inset)hull(ctx,this.calm?0:this.time);
-        if(this.place==="hub")cabinOutline(ctx,width);
+        if(this.grounded){ctx.beginPath();ctx.rect(1030,0,width-1030,height)}
+        else if(this.place==="hub")cabinOutline(ctx,width);
         else{ctx.beginPath();ctx.rect(inset,0,width,height)}
         ctx.clip();
       }
@@ -3674,7 +3670,7 @@ export class Game {
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       rush:this.rush,point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
-      interacting:this.place==="hub"&&!!(atArcade(this.player)||nearbyMap(this.player)),
+      interacting:this.place==="hub"&&!!(atArcade(this.player,this.grounded)||nearbyMap(this.player)),
       player: this.player,
       showCoins: COINS_ON,
 
