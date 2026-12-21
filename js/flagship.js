@@ -32,13 +32,9 @@ function disk(c,x,y,r,color){
 export function kraken(c,x,y){
   c.save();c.translate(x,y);c.rotate(Math.PI/2);
   const brass=wash(c,-108,108,"#553719","#f6d692","#ab6c31","#ffe4a0","#866332");
-  glow(c,0,0,194,"#fdaf3e20");
-  for(const [r,v] of [[121,ink],[117,brass],[112,"#2c201a"],[101,brass],[98,"#082426"]])disk(c,0,0,r,v);
-  for(let i=0;i<80;i++){
-    c.rotate(Math.PI/40);c.fillStyle=i%5?gold:"#ffd177";c.fillRect(-1,103,2,i%5?5:8);
-    if(!(i%10))stud(c,0,108);
-  }
-  glow(c,0,0,99,"#ad6b2442");c.lineCap="round";
+  // Gold thread on the rug itself, without a separate medallion or bevel.
+  glow(c,0,0,135,"#5bebba21");
+  c.lineCap="round";
   const arms=["M15 -15 C58 0 52 -57 72 -38 C85 -22 60 -22 65 -34",
     "M18 -6 C44 29 73 -15 82 7 C87 24 65 24 71 12",
     "M12 -3 C10 40 77 17 61 48 C55 60 33 47 49 40",
@@ -93,8 +89,8 @@ function canvasFold(c){
   for(let i=0;i<6;i++){
     const p=new Path2D();p.moveTo(0,0);p.lineTo(128,0);
     p.quadraticCurveTo(89-i*9,162-i*22,0,0);
-    c.fillStyle=wash(c,0,82-i*11,"#210e15","#7f2021","#cf4731","#721921","#2c0f1a");
-    c.fill(p);stroke(c,p,1.7,i?"#ffb37690":gold);
+    c.fillStyle=wash(c,0,82-i*11,"#130824","#44205f","#8751a3","#38124f","#160b26");
+    c.fill(p);stroke(c,p,1.7,i?"#d8b8ff88":gold);
   }
   for(const x of [0,128])for(let i=-1;i<=1;i++)line(c,x+i*4,0,x+i*4,19);
 }
@@ -153,29 +149,26 @@ function prow(c){
   for(let i=0;i<5;i++){c.fillStyle=metal(c,-22,44,true);c.fillRect(-22+i*2,131+i*33,44-i*4,11)}
   c.translate(0,68);c.scale(1.45,1.45);c.rotate(Math.PI/2);face(c);
 }
-// Decorative future treasure spawn. No pickup or collision until the event exists.
-function treasure(c){
-  c.save();c.translate(2740,1220);
-  c.fillStyle=wash(c,-100,100,"#530d19","#992431","#420c15");
-  c.fillRect(-69,-103,138,206);
-  for(const w of [67,60]){
-    c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(-w,-w-34,2*w,2*w+68);
-    for(const d of [-1,1])for(let x=-65;x<66;x+=5)c.fillRect(x,d*102,2,7);
+export function hookWall(c,{x,y,w,h}){
+  c.save();c.translate(x+w,y);c.rotate(Math.PI/2);[w,h]=[h,w];
+  c.shadowBlur=8;c.shadowOffsetY=5;c.shadowColor="#0d061ddd";
+  c.fillStyle=wash(c,0,h,"#ad794c","#5b3826","#3b231d","#21141a","#100c10");
+  c.beginPath();c.roundRect(0,0,w,h,4);c.fill();
+  c.shadowColor="transparent";c.lineWidth=2;c.strokeStyle=ink;c.stroke();
+  for(let i=0;i<8;i++){
+    c.fillStyle=i%2?"#f6ce8f48":"#13081099";c.fillRect(6+i*7,3+i*2,22,1);
   }
-  c.shadowBlur=15;c.shadowOffsetY=8;c.shadowColor=ink;
-  c.fillStyle=wash(c,-75,75,"#3e1b14","#96542c","#572615","#311611");
-  c.fillRect(-45,-74,90,148);c.shadowBlur=0;c.shadowOffsetY=0;
-  for(let i=-38;i<=38;i+=15){c.fillStyle="#2a100c80";c.fillRect(i,-74,2,148)}
-  for(const y of [-73,-50,37,60]){
-    c.fillStyle=metal(c,-46,92);c.fillRect(-46,y,92,13);
-    for(const x of [-36,0,36])stud(c,x,y+7);
+  for(const u of [10,w-10]){
+    c.fillStyle=metal(c,u-8,16,true);c.fillRect(u-8,0,16,h);
+    for(const z of [-6,5]){c.fillStyle=gold;c.fillRect(u+z,1,1,h-2)}
+    for(const v of [5,h-5])stud(c,u,v);
   }
-  disk(c,-36,0,19,gold);disk(c,-36,-3,6,ink);c.fillStyle=ink;c.fillRect(-39,0,6,10);
+  disk(c,w/2,h/2,10,ink);disk(c,w/2,h/2,8,metal(c,w/2-8,16));disk(c,w/2,h/2,5,ink);
   c.restore();
 }
 export function flagship(c){
   c.save();c.lineJoin="round";
-  c.save();c.resetTransform();treasure(c);c.restore();
+
 
   c.save();c.clip(localHull);
   for(const [w,color] of [[175,"#04101b22"],[110,"#04101b35"],[54,"#08101771"],[13,"#916139"]])stroke(c,localHull,w,color);
@@ -216,7 +209,7 @@ export function flagship(c){
   for(const d of [-1,1])for(const y of [730,1960]){
     c.save();c.translate(center+d*(center-DM_EDGE+14),y);c.rotate(Math.PI/2);
     const cloth=new Path2D("M-62 -103 Q0 -88 62 -103 L51 -71 V71 L62 103 Q0 88 -62 103 L-51 71 V-71Z");
-    c.fillStyle=wash(c,-103,103,"#ad452c","#591225","#281019","#751b26","#a84630");
+    c.fillStyle=wash(c,-103,103,"#794996","#39114d","#190e27","#43185a","#784895");
     c.fill(cloth);stroke(c,cloth,3,gold);
     for(const z of [-64,64]){
       c.save();c.translate(0,z);c.scale(.37,.37);face(c);c.restore();
@@ -276,7 +269,7 @@ export function shipLife(c,t,sky){
     c.scale(1,.32+.04*Math.sin(t*1.7));glow(c,0,0,340,"#000912af");c.restore();
   }
   c.globalCompositeOperation="lighter";
-  glow(c,center,1400,151+8*Math.sin(t*2),light+"17");
+  glow(c,center,1400,151+8*Math.sin(t*2),light+"0b");
   for(const [x,y] of lamps){
     const pulse=Math.sin(t*4+x);
     glow(c,x,y,119+13*pulse,light+"15");

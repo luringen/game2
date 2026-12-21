@@ -233,7 +233,12 @@ export function platform(c,{x,y,w,h},timber){
   }
   for(const d of [-1,1]){
     c.save();c.scale(1,d);c.translate(0,h/2-3);staircase(c,timber,110,76);c.restore();
-    c.save();c.translate(d*(w/2-3),0);c.rotate(-d*Math.PI/2);staircase(c,timber,88,72);c.restore();
+    const left=d<0?-w/2:w/2-28;
+    timber(c,{x:left,y:-h/2,w:28,h});
+    for(const v of [-34,34]){
+      c.fillStyle=metal(c,left,28,true);c.fillRect(left,v-5,28,10);
+      stud(c,left+6,v);stud(c,left+22,v);
+    }
   }
   for(const d of [-1,1])for(const e of [-1,1]){
     c.save();c.scale(d,e);c.translate(w/2-15,h/2-15);

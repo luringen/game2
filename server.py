@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 15
+HERO_PROTOCOL = 16
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -255,14 +255,26 @@ DM_HEALS=((400,1730),(400,710),(1400,1970),(1400,470),(2420,1700),(2420,740))
 def dm_corners(*boxes):
     return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
 
-DM_TIMBER = dm_corners((630,1150,38,38),(940,292,38,38),(1030,1234,80,32))
-CARGO = dm_corners((850,430,92,92))
+DM_TIMBER = dm_corners((1030,1234,80,32))
+DM_HOOK_WALLS=((326,1142,24,96),(2618,1172,24,96))
+CARGO=tuple((x-30,y-30,60,60) for x,y in (
+    (175,770),(1225,470),(2440,585),(300,1815),(1585,1985),(2620,1735)))
 CARGO_HP = 90
-DM_PLATS=tuple((i,k,760 if x<1220 else 1500,-28 if y<672 else 1212,180,160,r) for i,k,x,y,w,h,r in PLATS)
-DM_CENTERS=[deck_point(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
+# Blueprint centres in world coordinates, followed by the vertical ramp axis.
+DM_PLATS=((695,810,True),(2090,765,False),(690,1665,False),(2115,1665,True))
+DM_CENTERS=[(x,y) for x,y,_ in DM_PLATS]
+
+def platform_walls():
+    for cx,cy,vertical in DM_PLATS:
+        for x,y,w,h in plateau_boxes((("","deck",-90,-80,180,160,"both"),)):
+            if vertical:
+                yield cx+x,cy+y,w,h
+            else:
+                yield cx-y-h,cy+x,h,w
+
 DM_FIXED = ((0,0,DM_W,DM_EDGE),(0,DM_H-DM_EDGE,DM_W,DM_EDGE),
             (0,0,WALL,DM_H),(DM_W-WALL,0,WALL,DM_H),
-            *DM_TIMBER,*(deck_box(x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes(DM_PLATS,escape=True)))
+            *DM_TIMBER,*DM_HOOK_WALLS,*platform_walls())
 
 def arena_height(room):
     if room["mode"]=="harbor":return harbor.HEIGHT

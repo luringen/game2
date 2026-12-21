@@ -99,15 +99,17 @@ export function deckSky(c,g,x,y,w,h,pool){
     }
     c.stroke();c.globalAlpha=1;
   }
-  // Light catches the engraved compass and the brass inlay on each platform.
-  c.save();c.translate(cx,cy);c.strokeStyle=s.light;
-  c.globalAlpha=s.strength*(.38+.21*pulse+.19*end);c.lineWidth=1.6;
-  c.beginPath();
-  for(let i=0;i<64;i++){
-    c.rotate(Math.PI/32);c.moveTo(0,91);c.lineTo(0,i%8?95:108);
+  if(g.port){
+    // Light catches the engraved compass and the brass inlay on each platform.
+    c.save();c.translate(cx,cy);c.strokeStyle=s.light;
+    c.globalAlpha=s.strength*(.38+.21*pulse+.19*end);c.lineWidth=1.6;
+    c.beginPath();
+    for(let i=0;i<64;i++){
+      c.rotate(Math.PI/32);c.moveTo(0,91);c.lineTo(0,i%8?95:108);
+    }
+    c.stroke();c.beginPath();c.arc(0,0,85,0,Math.PI*2);c.stroke();
+    c.restore();
   }
-  c.stroke();c.beginPath();c.arc(0,0,85,0,Math.PI*2);c.stroke();
-  c.restore();
   for(const yy of g.port?[875,2060]:[]){
     c.strokeStyle=s.light;c.lineWidth=2;c.globalAlpha=s.strength*(.28+.23*pulse);
     c.beginPath();c.arc(cx,yy,82,0,Math.PI*2);c.stroke();

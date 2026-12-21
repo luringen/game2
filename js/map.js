@@ -79,10 +79,12 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 }));
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
-export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x<1220?760:1500,y:p.y<672?-28:1212,w:180,h:160}));
 export const DM_PAD=728, DM_W=3120, DM_H=WORLD_W, DM_EDGE=360;
 export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
 // Map transverse/longitudinal art coordinates into the east-facing arena.
+// Local Y becomes world X. Rotate the two vertical landings about their centres.
+export const DM_PLATFORMS=[[695,810,true],[2090,765,false],[690,1665,false],[2115,1665,true]]
+  .map(([cx,cy,vertical])=>({cx,cy,vertical,x:DM_H-cy-90,y:cx-DM_PAD-80,w:180,h:160}));
 const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
@@ -113,9 +115,17 @@ function mirroredDeck(parts){
   return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
     [y,WORLD_H+2*DM_PAD-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
-export const DM_TIMBER=mirroredDeck([[630,1150,38,38],[940,292,38,38],[1030,1234,80,32]]);
-export const CARGO=mirroredDeck([[850,430,92,92]])
-  .map((b,cargo)=>({...deckBox(b),cargo}));
+export const DM_TIMBER=mirroredDeck([[1030,1234,80,32]]);
+export const DM_HOOK_WALLS=[[326,1142],[2618,1172]].map(([x,y])=>({x,y,w:24,h:96,kind:"timber"}));
+export const CARGO=[[175,770],[1225,470],[2440,585],[300,1815],[1585,1985],[2620,1735]]
+  .map(([x,y],cargo)=>({x:x-30,y:y-30,w:60,h:60,cargo}));
+
+function platformWalls(){
+  const local=plateauBoxes(false,[{x:-90,y:-80,w:180,h:160}]);
+  return DM_PLATFORMS.flatMap(({cx,cy,vertical})=>local.map(({x,y,w,h})=>vertical
+    ? {x:cx+x,y:cy+y,w,h}
+    : {x:cx-y-h,y:cy+x,w:h,h:w}));
+}
 
 export const HUB_W = 4320;
 export const HUB_H = 1000;
@@ -198,8 +208,8 @@ export function shotBlocks(mode) {
   if(mode==="dm")return [
     {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_W-WALL,w:WORLD_W,h:WALL},
     {x:0,y:0,w:DM_EDGE,h:DM_W},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_W},
-    ...DM_TIMBER,...plateauBoxes(true,DM_PLATFORMS).map(b=>({...b,y:b.y+DM_PAD}))
-  ].map(deckBox).concat(CARGO);
+    ...DM_TIMBER
+  ].map(deckBox).concat(DM_HOOK_WALLS,platformWalls(),CARGO);
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;

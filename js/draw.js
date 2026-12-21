@@ -1,9 +1,9 @@
-import {flagship,shipLife,hullPath,kraken,shipRig,shipAxes} from "./flagship.js";
+import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
-import {DM_PLATFORMS,DM_CENTER,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -153,7 +153,31 @@ export function deckCover(ctx,b,ghost=false){
   glow(ctx,x,y,112,ghost?"#36b59b28":"#ffa23855");
 }
 
-const deckLights=[[780,1220],[2020,1220],[310,1220],[2890,1220]].map(([u,v])=>({x:v,y:u-DM_PAD}));
+function shipRug(c,x,y,w,h){
+  c.save();c.translate(x,y);
+  const a=w/2,b=h/2;
+  c.fillStyle=wash(c,-b,b,"#210e32","#431e59","#351646","#220e31");
+  c.shadowColor="#12091999";c.shadowBlur=4;c.shadowOffsetY=2;
+  c.fillRect(-a,-b,w,h);c.shadowColor="transparent";
+  for(let i=-b;i<b;i+=3){c.fillStyle="#11062330";c.fillRect(-a,i,w,1)}
+  for(let i=-a+3;i<a;i+=4){
+    c.fillStyle=i%3?"#c89551":"#80512f";
+    for(const d of [-1,1])c.fillRect(i,d*b,2,d*(4+Math.abs(i%4)));
+  }
+  c.strokeStyle="#d6aa64";c.lineWidth=1.6;
+  for(const inset of [4,17])c.strokeRect(-a+inset,-b+inset,w-2*inset,h-2*inset);
+  for(const d of [-1,1]){
+    c.fillStyle="#cc995e";
+    for(let i=-a+11;i<a;i+=16)c.fillRect(i,d*(b-10),7,1.7);
+    for(let i=-b+11;i<b;i+=16)c.fillRect(d*(a-10),i,1.7,7);
+    for(const e of [-1,1]){
+      c.save();c.scale(d,e);c.translate(a-17,b-17);
+      c.fill(new Path2D("M0 0H-32L-14 -7L-19 -19L-7 -14L0 -32Z"));c.restore();
+    }
+  }
+  c.restore();
+}
+const deckLights=[[1410,690],[1405,1730],[2880,1220]].map(([u,v])=>({x:v,y:u-DM_PAD}));
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -171,15 +195,14 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     // Use the cabin's plank direction, oak stain and embroidered furnishings.
     oak(ctx,DM_W,DM_H);
     const [cx,cy]=DM_CENTER;
-    rug(ctx,cx,cy,350,350);
-    // Flush corner braces leave each lane visibly open through the medallion.
-    for(const dx of [-1,1])for(const dy of [-1,1]){
-      ctx.save();ctx.translate(cx+dx*150,cy+dy*150);ctx.scale(dx,dy);
-      drawTimber(ctx,{x:-86,y:23,w:137,h:28});
-      drawTimber(ctx,{x:23,y:-86,w:28,h:137});
-      glow(ctx,0,0,236,"#ffad4b42");
-      ctx.scale(1,.54);glow(ctx,0,0,188,"#ffab492e");ctx.restore();
+    shipRug(ctx,cx,cy,342,342);
+    shipRug(ctx,210,1190,136,206);
+    shipRug(ctx,2740,1220,136,206);
+    for(const y of [520,1920]){
+      ctx.save();ctx.translate(1400,y);ctx.rotate(Math.PI/2);
+      shipRug(ctx,0,0,136,206);ctx.restore();
     }
+    for(const wall of DM_HOOK_WALLS)hookWall(ctx,wall);
     ctx.restore();
 
     kraken(ctx,1220,672);
@@ -190,28 +213,30 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawFacilityFloor(ctx);
     drawArena(ctx);
   }
-  // Compass rose keeps the open centre legible during close fights.
-  ctx.save();
-  ctx.translate(WORLD_W/2,WORLD_H/2);
-  ctx.strokeStyle = "#ffda8b88";
-  ctx.lineWidth = 3;
-  for (const r of [78,86]) {
-    ctx.beginPath();
-    ctx.arc(0,0,r,0,Math.PI*2);
-    ctx.stroke();
-  }
-  for (let i=0;i<8;i++) {
-    ctx.rotate(Math.PI/4);
-    for (const side of [-1,1]) {
-      ctx.fillStyle = side < 0 ? "#ffc55a99" : "#ffeabbaa";
+  if(!dm){
+    // Compass rose keeps the open centre legible during close fights.
+    ctx.save();
+    ctx.translate(WORLD_W/2,WORLD_H/2);
+    ctx.strokeStyle = "#ffda8b88";
+    ctx.lineWidth = 3;
+    for (const r of [78,86]) {
       ctx.beginPath();
-      ctx.moveTo(0,0);
-      ctx.lineTo(side*13,29);
-      ctx.lineTo(0,i%2 ? 103 : 64);
-      ctx.fill();
+      ctx.arc(0,0,r,0,Math.PI*2);
+      ctx.stroke();
     }
+    for (let i=0;i<8;i++) {
+      ctx.rotate(Math.PI/4);
+      for (const side of [-1,1]) {
+        ctx.fillStyle = side < 0 ? "#ffc55a99" : "#ffeabbaa";
+        ctx.beginPath();
+        ctx.moveTo(0,0);
+        ctx.lineTo(side*13,29);
+        ctx.lineTo(0,i%2 ? 103 : 64);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
-  ctx.restore();
   ctx.save();
   ctx.shadowColor = "#42234670";
   ctx.shadowBlur = 14;
@@ -260,7 +285,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
         drawTimber(ctx,{x:-w/2,y:-h/2,w,h});
         ctx.shadowColor="transparent";
         ctx.scale(1.16,1.16);lantern(ctx,0,0);
-        glow(ctx,0,0,165,"#ffab4959");ctx.restore();
+        glow(ctx,0,0,132,b.w===80?"#ffbb6320":"#ffab4959");ctx.restore();
       }
     }
     else {
@@ -1156,7 +1181,10 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
       else platform(c,p,drawTimber);
       deckTiles.set(p,tile);
     }
-    ctx.drawImage(deckTiles.get(p),p.x-padX,p.y-padY);
+    ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);
+    if(p.vertical)ctx.rotate(Math.PI/2);
+    ctx.drawImage(deckTiles.get(p),-p.w/2-padX,-p.h/2-padY);
+    ctx.restore();
     if(!escape)continue;
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
