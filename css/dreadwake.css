@@ -157,6 +157,14 @@ body > .hatch {
     repeating-conic-gradient(#daa552 0deg 4deg,#0c212d 5deg 30deg);
   border:clamp(3px,2cqw,14px) ridge #ecae52;box-shadow:0 0 3cqw #020813;
 }
+.hatch.arrival > div {border-inline:none}
+.hatch.arrival > div::after {display:none}
+.hatch.arrival > div > span {
+  position:absolute;top:50%;right:0;translate:50% -50%;
+  width:min(38vw,39vh);aspect-ratio:1;
+  background:url("../img/captains-seal.svg") center/contain no-repeat;
+}
+.hatch.arrival > div:last-child > span {right:auto;left:0;translate:-50% -50%}
 .hatch > div:last-child::after {left:0;right:auto;translate:-50% -50%}
 @media (prefers-reduced-motion:reduce) {
   #roster .portrait span {animation:none;opacity:0}

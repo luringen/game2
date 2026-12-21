@@ -38,7 +38,7 @@ export class Sfx {
       equip: this.makeClip("sfx/equip.mp3"),
     };
     this.voicesReady = false;
-    this.musicMuted = false;
+    this.musicMuted = true;
     this.musicVolume = 0.4;
     this.backgroundPaused=false;
     this.music=new Audio("sfx/update/theme.mp3");
@@ -205,6 +205,23 @@ export class Sfx {
     this.backgroundPaused=active;
     if(active)this.music.pause();
     else this.startMusic();
+  }
+
+  openSeal(){
+    const ctx=this.ctx;
+    if(!ctx)return;
+    const now=ctx.currentTime;
+    // Soft, staggered open fifths with a long bell-like decay.
+    for(const [hz,delay,peak] of [[196,0,.097],[293.66,.08,.063],[392,.17,.047],[587.33,.28,.022]]){
+      const tone=ctx.createOscillator(),gain=ctx.createGain(),start=now+delay;
+      tone.frequency.value=hz;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(peak,start+.115);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+1.85);
+      tone.connect(gain).connect(this.master);
+      tone.start(start);
+      tone.stop(start+1.9);
+    }
   }
 
   menuSound(voice=false){

@@ -485,10 +485,11 @@ async function signIn(event){
     form.inert=false;
     picker.hidden=false;
     backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
-    sfx.menuSound(true);
+    picker.inert=true;
     lobby.classList.add("choosing");
-    roster.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
-  });
+  },()=>sfx.openSeal());
+  picker.inert=false;
+  roster.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
 }
 registration.oncancel=e=>{if(signup.inert)e.preventDefault()};
 form.addEventListener("submit",signIn);

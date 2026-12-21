@@ -42,7 +42,7 @@ export function animatePortrait(tile,left,top,width,height){
 }
 
 // The two halves meet on the same frame. Swap the menu while the latch is shut.
-export async function shutters(host,swap){
+export async function shutters(host,swap,onReveal){
   if(still.matches){swap?.();return}
   host.querySelector(":scope > .hatch")?.remove();
   const gate=document.createElement("div");
@@ -54,6 +54,35 @@ export async function shutters(host,swap){
     gate.append(door);
     return door;
   });
+  // Only successful authentication uses the four-second entrance.
+  if(onReveal){
+    gate.classList.add("arrival");
+    const doors=sides.map((door,i)=>{
+      const open="translateX("+(i?101:-101)+"%)";
+      const closed="translateX(0)";
+      const emblem=document.createElement("span");
+      door.append(emblem);
+      emblem.animate([
+        {filter:"brightness(.45)"},
+        {filter:"brightness(1.38) drop-shadow(0 0 24px #18ffed)",offset:.84},
+        {filter:"brightness(1.12) drop-shadow(0 0 14px #2cfff1)"}
+      ],{delay:1200,duration:1400,fill:"both",easing:"ease-in-out"});
+      return door.animate([
+        {transform:open,easing:"cubic-bezier(.58,.05,.38,1)"},
+        {transform:closed,offset:.3},
+        {transform:closed,offset:.65,easing:"cubic-bezier(.55,0,.23,1)"},
+        {transform:open}
+      ],4000);
+    });
+    try{
+      await gate.animate([],1200).finished;
+      swap();
+      await gate.animate([],1400).finished;
+      onReveal();
+      await Promise.all(doors.map(door=>door.finished));
+    }finally{gate.remove()}
+    return;
+  }
   const slide=async opening=>{
     await Promise.all(sides.map((door,i)=>{
       const frames=[{transform:"translateX("+(i?101:-101)+"%)"},{transform:"translateX(0)"}];
