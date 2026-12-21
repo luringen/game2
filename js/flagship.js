@@ -84,7 +84,7 @@ function yard(c){
     for(const x of [-27,-8,9,27])stud(c,x,y+7);
   }
 }
-function canvasFold(c){
+export function canvasFold(c){
   c.translate(9,8);
   for(let i=0;i<6;i++){
     const p=new Path2D();p.moveTo(0,0);p.lineTo(128,0);

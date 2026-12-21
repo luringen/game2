@@ -156,7 +156,15 @@ export function deckCover(ctx,b,ghost=false){
   glow(ctx,x,y,112,ghost?"#36b59b28":"#ffa23855");
 }
 
-// Worn pigment baked into the boards, beneath the existing Deathmatch rug.
+function flagshipFloor(ctx,w,h){
+    oak(ctx,w,h,true);
+    // Stain only the bare boards. Keep the lanterns and embroidered gold bright.
+    ctx.save();ctx.globalCompositeOperation="multiply";
+    ctx.fillStyle=wash(ctx,0,h,"#847971","#aa9d96","#b1a49d","#aa9d96","#847971");
+    ctx.fillRect(0,0,w,h);ctx.restore();
+}
+
+// Worn pigment baked into the boards, beneath the rug.
 function deckCompass(ctx,x,y){
   const stamp=document.createElement("canvas");
   stamp.width=stamp.height=1024;
@@ -275,11 +283,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if (dm && club) {
     ctx.save();ctx.resetTransform();
     // Use the cabin's plank direction, oak stain and embroidered furnishings.
-    oak(ctx,DM_W,DM_H,true);
-    // Stain only the bare boards. Keep the lanterns and embroidered gold bright.
-    ctx.save();ctx.globalCompositeOperation="multiply";
-    ctx.fillStyle=wash(ctx,0,DM_H,"#847971","#aa9d96","#b1a49d","#aa9d96","#847971");
-    ctx.fillRect(0,0,DM_W,DM_H);ctx.restore();
+    flagshipFloor(ctx,DM_W,DM_H);
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
     deckCompass(ctx,cx,cy);
@@ -2983,6 +2987,16 @@ export function buildHubCanvas(grounded=false) {
   canvas.height = HUB_H;
   const ctx = canvas.getContext("2d");
   if(grounded){
+    ctx.save();ctx.translate(1030,0);
+    flagshipFloor(ctx,HUB_W-1030,HUB_H);
+    ctx.restore();
+    for(const [x,y,size] of [[1820,616,.69],[3410,520,.58]]){
+      ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+      deckCompass(ctx,0,0);ctx.restore();
+    }
+    shipRug(ctx,1820,616,306,306);
+    ctx.save();ctx.translate(1820,616);ctx.rotate(-Math.PI/2);
+    kraken(ctx,0,0);ctx.restore();
     paintSaloon(ctx);
     for(const cover of RANGE_COVER)drawTimber(ctx,cover);
     return canvas;

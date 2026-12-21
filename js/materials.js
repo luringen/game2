@@ -84,6 +84,13 @@ function createSea(){
       float b=sin(dot(uvSea,vec2(-.83,1.3))-t*.67+a);
       float ripple=sin(dot(uvSea,vec2(2.2,-1.7))+b*2.+t*1.6);
       float cap=sin(dot(uvSea,vec2(3.2,3.8))+a*2.+b+ripple-t*1.4);
+      if(lobby){
+        // Below the waterline the swells cast moving caustics instead of surface foam.
+        float caustic=smoothstep(1.48,2.,a+b)*(.35+.25*cap+.2*ripple);
+        vec3 water=mix(vec3(.002,.047,.097),vec3(.006,.21,.25),exp(-d*.006));
+        color=vec4(water+vec3(.04,.31,.32)*caustic+vec3(.0,.017,.024)*(a+b+ripple),1.);
+        return;
+      }
       float edge=abs(d-13.-a*7.-b*8.-ripple*3.);
       float frost=(1.-smoothstep(0.,13.,edge))*(.44+.25*cap+.17*ripple);
       float sparkle=smoothstep(2.5,3.8,a+b+ripple+cap)*(.65+.35*sin(uvSea.y*11.+cap*4.));

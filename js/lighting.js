@@ -1,5 +1,4 @@
-import {RANGE_COVER} from "./map.js";
-import {DM_X} from "./map.js";
+import {RANGE_COVER,DM_X} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.

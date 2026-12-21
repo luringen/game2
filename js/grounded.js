@@ -1,3 +1,5 @@
+import {metal,stud,lantern,barrel,mast,rope} from "./shipyard.js";
+import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
 import {HUB_MAPS} from "./map.js";
 
@@ -22,34 +24,102 @@ function plaque(c,x,y,width,text){
   c.restore();
 }
 
+const ports=[
+  [1310,163,76],[1540,163,76],[2100,163,76],[2330,163,76],
+  [2764,76,51],[4162,76,51],
+  ...[1230,1510,1820,2130,2410,2890,3240,3590,4020].map(x=>[x,950,36])
+];
+const lights=[[1688,477],[1952,477],[1688,755],[1952,755],
+  ...[1140,1425,1660,1980,2215,2500].map(x=>[x,225]),
+  ...[1135,1370,1665,1975,2270,2540,2770,3065,3410,3770,4130].map(x=>[x,884])];
+const galleryLights=[273,475,650,884,1059,1264].map(x=>[2610+x*1710/1536,98]);
+
+function circle(c,r,fill){
+  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=fill;c.fill();
+}
+
+function frame(c,x,y,r){
+  c.save();c.translate(x,y);c.scale(r/76,r/76);
+  c.shadowColor="#020912";c.shadowBlur=15;c.shadowOffsetY=9;
+  circle(c,98,"#090e15");c.shadowColor="transparent";
+  circle(c,95,metal(c,-94,188,true));
+  circle(c,91,wash(c,-90,90,"#fed593","#9e642c","#53301f","#bf8549"));
+  for(let i=0;i<16;i++){c.rotate(Math.PI/8);stud(c,84,0)}
+  circle(c,79,"#0a1a21");circle(c,76,wash(c,-76,76,"#13878a","#094861","#011521"));
+  c.save();c.beginPath();c.arc(0,0,76,0,7);c.clip();
+  // Submerged shafts and distant kelp, fixed behind the moving shoals.
+  for(let i=-2;i<=2;i++){
+    c.translate(i*17,0);
+    c.fillStyle=wash(c,-74,65,"#a4fff742","#1ab5b400");
+    c.fill(new Path2D("M20 -80 L36 -80 L-32 75 L-72 75Z"));
+    c.translate(-i*17,0);
+  }
+  for(let i=-7;i<=7;i++){
+    c.save();c.translate(i*11,78);
+    c.scale(1,.32+Math.cos(i+x)*.24+Math.abs(i)*.08);
+    c.fillStyle=i%2?"#062a34":"#063e43";
+    c.fill(new Path2D("M0 0 Q-16 -23 2 -45 Q14 -57 0 -81 Q27 -66 12 -39 Q-1 -22 8 0Z"));
+    c.restore();
+  }
+  c.restore();c.restore();
+}
+
+function beam(c,x,y,length,angle){
+  c.save();c.translate(x,y);c.rotate(angle);
+  c.fillStyle=wash(c,-15,15,"#150f13","#a98258","#62402b","#2f1917","#130e11");
+  c.fillRect(0,-15,length,30);
+  const n=Math.ceil(length/137);
+  for(let i=0;i<=n;i++){
+    const u=i*length/n;
+    c.fillStyle=metal(c,u-10,20);c.fillRect(u-10,-18,20,36);
+    stud(c,u,-9);stud(c,u,9);
+  }
+  c.restore();
+}
+
 export function paintSaloon(c){
   c.save();
-  c.drawImage(lounge,1030,0,1580,1000);
-  // Compress only the target wall so the level pickups have a clear lane.
-  c.drawImage(gallery,0,0,1536,205,2610,0,1710,145);
-  c.drawImage(gallery,0,205,1536,819,2610,145,1710,855);
-  // Flush slatted walkways join the decks without a step in the passage.
-  {
-    const x=2610;
-    for(let i=-2;i<=2;i++){
-      const left=x+i*12-6;
-      c.fillStyle=wash(c,375,625,"#492a1c","#855438","#452d21","#775031","#39241a");
-      c.fillRect(left,374,11,252);
-      c.fillStyle="#c99353";
-      for(const y of [388,612])c.fillRect(left+4,y,3,3);
-    }
-    // The posts leave a wide opening into the gallery.
-    const edge=c.createLinearGradient(x-15,0,x+15,0);
-    ["#120f13","#a86b32","#59311e","#37201c","#bc8441","#150e10"].forEach((col,i)=>edge.addColorStop(i/5,col));
-    for(const y of [0,626]){
-      c.fillStyle=edge;c.fillRect(x-15,y,30,374);
-      for(const dy of [22,302,355]){
-        c.fillStyle=wash(c,y+dy-8,y+dy+8,"#ffe096","#764020","#dfaa5b");
-        c.fillRect(x-19,y+dy-8,38,16);
-        c.fillStyle="#44251d";c.beginPath();c.arc(x,y+dy,4,0,7);c.fill();
-      }
+  // Recessed planking and heavy internal ribs, with the original gun rack above the range.
+  for(const [x,y,w,h] of [[1030,0,1580,281],[1030,900,3290,100],[1030,0,60,1000],[4248,0,72,1000]]){
+    c.fillStyle="#130f1799";c.fillRect(x,y,w,h);
+    for(let i=0;i<w;i+=46){
+      c.fillStyle=metal(c,x+i,46,true);c.globalAlpha=.13;
+      c.fillRect(x+i,y,Math.min(w-i,44),h);c.globalAlpha=1;
     }
   }
+  c.drawImage(gallery,0,0,1536,205,2610,0,1710,145);
+  c.fillStyle=wash(c,281,383,"#05050bc4","#03080a00");c.fillRect(1030,281,1580,102);
+  c.fillStyle=wash(c,800,900,"#070b1200","#0a0613c4");c.fillRect(1030,800,3290,100);
+  for(const [x,y,length,angle] of [[1048,25,1550,0],[1048,266,1550,0],
+    [1048,912,3250,0],[1048,985,3250,0],[1060,25,960,Math.PI/2],
+    [4285,145,840,Math.PI/2],[2610,0,360,Math.PI/2],[2610,635,350,Math.PI/2]]){
+    beam(c,x,y,length,angle);
+  }
+  for(const x of [1155,1425,1660,1980,2215,2485]){
+    mast(c,x,254,true);
+    c.save();c.translate(x,54);
+    c.fillStyle=metal(c,-36,72);c.fillRect(-36,-9,72,22);
+    stud(c,-24,2);stud(c,24,2);c.restore();
+  }
+  for(const x of [1185,1447,1998,2229]){
+    const span=x===1185||x===2229?222:185;
+    c.save();c.translate(x,18);c.scale(span/128,.74);canvasFold(c);c.restore();
+  }
+  for(const p of ports)frame(c,...p);
+  for(const x of [1105,2540,2680,4206]){
+    barrel(c,x,882);barrel(c,x+(x===1105||x===2680?55:-55),883);
+  }
+  for(const x of [1144,2506]){
+    mast(c,x,882);
+    rope(c,x-27,741,54,9);
+  }
+  for(const [x,y] of lights){
+    glow(c,x,y,135,"#ff9b343f");lantern(c,x,y);
+  }
+  // Clip just the original anchor gate; none of the old room is visible.
+  c.save();c.translate(1030,0);c.scale(1580/1536,1000/1024);
+  c.clip(new Path2D("M653 309 L657 271 H666 V210 H661 Q673 143 730 120 Q768 82 806 120 Q862 141 874 210 H867 V271 H878 L882 309Z"));
+  c.drawImage(lounge,0,0);c.restore();
   plaque(c,2755,415,152,"\u2190  LOUNGE");
   plaque(c,2470,415,202,"PRACTICE RANGE  \u2192");
   plaque(c,2410,319,134,"RIVALS");
@@ -57,46 +127,41 @@ export function paintSaloon(c){
   c.restore();
 }
 
-const flames=[
-  [1670,178],[1970,178],[1494,489],[2145,489],[1494,831],[2145,831],
-  [1260,610],[2310,728],[1530,180],[2415,203],
-  ...[273,475,650,884,1059,1264].map(x=>[2610+x*1710/1536,98]),
-  [2875,890],[4064,890],[4280,357],[4280,696],
-];
-const candles=[[1149,132],[1328,126],[1430,216],[1575,218],[2060,215],[2205,217],
-  [1303,580],[2275,690],[2532,548],[2667,92],[2840,96],[4080,100],[4222,96]];
-
-function hearth(c,t){
-  c.save();
-  c.translate(1247,260);
-  glow(c,0,0,170+Math.sin(7*t)*13,"#ff86284c");
-  for(let i=0;i<9;i++){
-    const x=(i-4)*8, sway=5*Math.sin(6*t+i),h=39+15*Math.cos(i*4+t*8)-Math.abs(x)*.68;
-    c.beginPath();c.moveTo(x-7,0);
-    c.bezierCurveTo(x-13,-15,x+5,-18,x+sway,-h);
-    c.quadraticCurveTo(x+18,-8,x+4,0);
-    c.fillStyle=wash(c,-h,0,"#ff680000","#ff81219a","#fff59fda");c.fill();
-    const p=(t*.57+i*.38)%1;
-    c.globalAlpha=1-p;
-    glow(c,x+sway,-15-55*p,3,"#ffe591ef");
-    c.globalAlpha=1;
+function underwater(c,x,y,r,t){
+  c.save();c.translate(x,y);c.scale(r/76,r/76);
+  c.beginPath();c.arc(0,0,76,0,7);c.clip();
+  const clock=t+x*.043;
+  for(let i=0;i<5;i++){
+    c.save();
+    const u=(clock*21+i*37)%300-160;
+    c.translate(u,Math.sin(clock*.76+i*4)*13+12*i-30);
+    c.scale(.72+.2*Math.cos(x+i),.8);
+    c.fillStyle="#021727bd";c.beginPath();c.ellipse(0,0,14,6,0,0,7);c.fill();
+    c.scale(1,.8+.24*Math.sin(t*9+i));
+    c.fill(new Path2D("M-9 0 L-21 -7 L-19 0 L-21 7Z"));c.restore();
   }
+  for(let j=0;j<11;j++){
+    const h=(clock*24+j*37)%160;
+    c.beginPath();c.arc(Math.sin(x+j*12)*58+Math.sin(h*.12)*3,80-h,1+j%4,0,7);
+    c.strokeStyle="#96fff986";c.lineWidth=1;c.stroke();
+  }
+  c.strokeStyle="#caffff66";c.lineWidth=3;c.beginPath();c.arc(0,0,69,3.55,4.52);c.stroke();
   c.restore();
-}
-export function saloonLife(c,scene){
-  const t=scene.calm?0:scene.time;
-  c.save();
-  c.globalCompositeOperation="screen";
-  const focus=scene.player?.x??1820;
-  if(focus<2410)hearth(c,t);
-  for(const [x,y] of candles){
-    if(Math.abs(x-focus)>1200)continue;
-    const wave=Math.sin(t*5+x);
-    glow(c,x,y,66+wave*8,"#16ffb33d");
-    glow(c,x+wave,y-3,12+wave*3,"#acfff7ab");
+  c.save();c.translate(x,y);c.scale(1,.55);
+  glow(c,0,0,r*2.35,"#36edd931");c.restore();
+  if(y<270){
+    c.save();c.translate(x,y+r);c.scale(1,1.9);
+    glow(c,0,49,r*1.65,"#29dcca24");c.restore();
   }
-  for(const [x,y] of flames){
-    if(Math.abs(x-focus)>1200)continue;
+}
+
+export function saloonLife(c,scene){
+  const t=scene.calm?0:scene.time,focus=scene.player?.x??1820;
+  c.save();
+  for(const p of ports)if(Math.abs(p[0]-focus)<1300)underwater(c,...p,t);
+  c.globalCompositeOperation="screen";
+  for(const list of [lights,galleryLights])for(const [x,y] of list){
+    if(Math.abs(x-focus)>1300)continue;
     const pulse=Math.sin(t*7+x)*6+Math.sin(t*11+y)*4;
     glow(c,x,y,102+pulse,"#ffa83d42");
     glow(c,x,y-4,17+pulse*.5,"#ffdd8abc");
