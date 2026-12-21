@@ -80,12 +80,10 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
 // The deck texture starts west of world zero. Only perimeter anchors expand.
-export const DM_PAD=728, DM_X=-203, DM_W=3478, DM_H=WORLD_W, DM_EDGE=231;
+export const DM_PAD=728, DM_X=-203, DM_W=3292, DM_H=WORLD_W, DM_EDGE=231;
 export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
 // Map transverse/longitudinal art coordinates into the east-facing arena.
 export const outerX=x=>Math.round(DM_CENTER[0]+(x-DM_CENTER[0])*1.15);
-// Shorten only the tapered bow, by 5% of the former centre-to-tip span.
-export const bowX=x=>outerX(x)-Math.round(96*Math.max(0,x-2290)/782);
 export const outerY=y=>Math.round(DM_CENTER[1]+(y-DM_CENTER[1])*1.15);
 const outerPoint=([x,y])=>({x:outerX(x),y:outerY(y)});
 // Local Y becomes world X. Rotate the two vertical landings about their centres.
@@ -95,9 +93,10 @@ const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
   [1860,1220],[1400,1880],[1400,560],[305,1220],[2460,1220]].map(outerPoint);
-export const DM_PACKS=[[615,1870],[2285,570],[2285,1870],[615,570]].map(outerPoint);
+export const DM_PACKS=[[615,1870],[2160,570],[2160,1870],[615,570]].map(outerPoint);
 export const DM_LAGOONS=[];
-const portSide=[[735,48],[525,210],[360,560],[360,2290],[450,2500],[660,2740],[930,2950],[1110,3072]].map(([u,v])=>[outerY(u),bowX(v)]);
+// Keep the shoulders broad until the last bend. Coordinates match server.DM_SIDE.
+const portSide=[[662,-155],[421,32],[231,434],[231,2424],[275,2650],[477,2830],[820,2980],[1080,3041]];
 export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).reverse()];
 // Inward normals of the convex hull. Resolve circular bodies along the normal
 // so running diagonally along the bow never catches on a stair-step collider.
@@ -130,11 +129,11 @@ function beam(cx,cy,degrees){
     local:{x:-96,y:-12,w:192,h:24}};
 }
 export const DM_HOOK_WALLS=[
-  beam(188,1186,90),beam(2920,1220,90),beam(1400,530,0),beam(1400,1910,0),
-  beam(300,540,-38),beam(2530,620,47),beam(220,1830,62),beam(2590,1890,-47)
+  beam(188,1186,90),beam(2734,1220,90),beam(1400,530,0),beam(1400,1910,0),
+  beam(300,540,-38),beam(2344,620,47),beam(220,1830,62),beam(2404,1890,-47)
 ];
-export const CARGO=[[175,770],[1225,470],[2440,585],[300,1815],[1585,1985],[2620,1735]]
-  .map(([x,y],cargo)=>({x:outerX(x)-30,y:outerY(y)-30,w:60,h:60,cargo}));
+export const CARGO=[[-9,703],[1199,358],[2410,490],[135,1904],[1613,2100],[2617,1812]]
+  .map(([x,y],cargo)=>({x:x-30,y:y-30,w:60,h:60,cargo}));
 
 function platformWalls(){
   const local=plateauBoxes(false,[{x:-90,y:-80,w:180,h:160}]);

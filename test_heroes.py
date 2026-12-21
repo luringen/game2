@@ -13,13 +13,20 @@ class Deathmatch(TestCase):
         self.assertEqual(server.DM_CENTER,(1400,1220))
         self.assertEqual(server.DM_CENTERS,[(695,810),(2090,765),(690,1665),(2115,1665)])
         left,right=server.horizontal_limits("dm")
-        self.assertEqual(right-left,round(3024*1.15)-96)
+        self.assertEqual(right-left,3196)
         self.assertEqual(server.DM_H-2*server.DM_EDGE,round(1720*1.15))
-        for x,y,dx,dy in [(-155,1220,-1,0),(3227,1220,1,0),
+        for x,y,dx,dy in [(-155,1220,-1,0),(3041,1220,1,0),
                           (1400,231,0,-1),(1400,2209,0,1)]:
             with self.subTest(rail=(x,y)):
                 self.assertTrue(server.walkable(x-21*dx,y-21*dy))
                 self.assertTrue(server.outside_hull(x-19*dx,y-19*dy,20))
+
+    def test_bow_lanes(self):
+        self.assertEqual(server.DM_HOOK_WALLS[1][:2],(2734,1220))
+        for y in (720,1720):
+            self.assertTrue(server.deck_clear(self.room,(2650,y),(2840,y),20))
+        for point in server.DM_PACKS:
+            self.assertTrue(server.walkable(*point))
 
     def test_open_deck_and_bow_routes(self):
         pools = [(1450,1700),(1450,740)]
@@ -30,7 +37,7 @@ class Deathmatch(TestCase):
         for start in [*server.DM_SPAWNS,*server.DM_CENTERS,*server.DM_HEALS,*pools]:
             with self.subTest(start=start):
                 self.assertTrue(server.walkable(*start))
-                for goal in [(3160,1220),(-100,1220)]:
+                for goal in [(2980,1220),(-100,1220)]:
                     prev=start
                     path = server.navigation.route(start,goal)
                     self.assertTrue(path)
@@ -66,7 +73,7 @@ class Deathmatch(TestCase):
             self.assertTrue(server.room_blocked(self.room,x-19,y+30,20))
 
     def test_rail_hooks_and_dash(self):
-        for x,y,a in [(3010,1220,0),(30,1220,3.142),(2920,1750,.83)]:
+        for x,y,a in [(2840,1220,0),(30,1220,3.142),(2800,1750,.83)]:
             p=self.wick
             p.update(x=x,y=y,hook_until=0)
             p["cd"]["hook"]=0
@@ -476,8 +483,8 @@ class Deathmatch(TestCase):
         async def walk():
             edge=server.WALL+server.RADIUS
             p.update(x=1220,y=1220)
-            for tx,ty in [(2200,1220),(2200,1070),(3050,1070),(3050,1220),
-                          (server.DM_X+server.DM_W-edge,1220),(3050,1220),(3050,1070),(2200,1070),
+            for tx,ty in [(2200,1220),(2200,1070),(2860,1070),(2860,1220),
+                          (server.DM_X+server.DM_W-edge,1220),(2860,1220),(2860,1070),(2200,1070),
                           (2200,1220),(500,1220),(500,1040),(80,1040),(80,1220),(server.DM_X+edge,1220)]:
                 for _ in range(190):
                     if (p["x"],p["y"])==(tx,ty):break

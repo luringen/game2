@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 18
+HERO_PROTOCOL = 19
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -228,7 +228,7 @@ COVER = {
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
-DM_X, DM_W, DM_H, DM_EDGE, DM_PAD = -203, 3478, WORLD_W, 231, 728
+DM_X, DM_W, DM_H, DM_EDGE, DM_PAD = -203, 3292, WORLD_W, 231, 728
 DM_CENTER=(WORLD_H//2+DM_PAD,DM_H//2)
 
 # Ship artwork uses transverse, longitudinal coordinates. World +X points to the bow.
@@ -243,11 +243,7 @@ def outer_point(x,y):
     return tuple(math.floor(c+(v-c)*1.15+.5) for c,v in zip(DM_CENTER,(x,y)))
 
 # Inner face of the port rail. Starboard is its mirror (see js/map.js).
-def rail_point(u,v):
-    x,y=outer_point(v,u)
-    return y,x-math.floor(96*max(0,v-2290)/782+.5)
-
-DM_SIDE=tuple(rail_point(u,v) for u,v in ((735,48),(525,210),(360,560),(360,2290),(450,2500),(660,2740),(930,2950),(1110,3072)))
+DM_SIDE=((662,-155),(421,32),(231,434),(231,2424),(275,2650),(477,2830),(820,2980),(1080,3041))
 DM_PLANES=tuple((x,y,(u-x)/(v-y),math.hypot(u-x,v-y)/(v-y))
                 for (x,y),(u,v) in zip(DM_SIDE,DM_SIDE[1:]) if x!=u)
 
@@ -260,8 +256,8 @@ def outside_hull(x,y,r):
 
 DM_SPAWNS=tuple(outer_point(*p) for p in ((780,1900),(2020,540),(2020,1900),(780,540),(940,1220),
            (1860,1220),(1400,1880),(1400,560),(305,1220),(2460,1220)))
-DM_PACKS=tuple(outer_point(*p) for p in ((615,1870),(2285,570),(2285,1870),(615,570)))
-DM_HEALS=tuple(outer_point(*p) for p in ((400,1730),(400,710),(1400,1970),(1400,470),(2420,1700),(2330,765)))
+DM_PACKS=tuple(outer_point(*p) for p in ((615,1870),(2160,570),(2160,1870),(615,570)))
+DM_HEALS=tuple(outer_point(*p) for p in ((400,1730),(400,710),(1400,1970),(1400,470),(2330,1675),(2330,765)))
 
 def dm_corners(*boxes):
     return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
@@ -269,10 +265,10 @@ def dm_corners(*boxes):
 DM_TIMBER = dm_corners((1030,1234,80,32))
 # Oriented boxes store centre, dimensions and a precomputed unit direction.
 DM_HOOK_WALLS=tuple((x,y,192,24,math.cos(math.radians(a)),math.sin(math.radians(a)))
-                    for x,y,a in ((188,1186,90),(2920,1220,90),(1400,530,0),(1400,1910,0),
-                                  (300,540,-38),(2530,620,47),(220,1830,62),(2590,1890,-47)))
-CARGO=tuple((x-30,y-30,60,60) for x,y in (outer_point(*p) for p in (
-    (175,770),(1225,470),(2440,585),(300,1815),(1585,1985),(2620,1735))))
+                    for x,y,a in ((188,1186,90),(2734,1220,90),(1400,530,0),(1400,1910,0),
+                                  (300,540,-38),(2344,620,47),(220,1830,62),(2404,1890,-47)))
+CARGO=tuple((x-30,y-30,60,60) for x,y in (
+    (-9,703),(1199,358),(2410,490),(135,1904),(1613,2100),(2617,1812)))
 CARGO_HP = 90
 # Blueprint centres in world coordinates, followed by the vertical ramp axis.
 DM_PLATS=((695,810,True),(2090,765,True),(690,1665,True),(2115,1665,True))

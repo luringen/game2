@@ -1,4 +1,4 @@
-import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX,outerY,bowX} from "./map.js";
+import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX} from "./map.js";
 import {gun,metal,stud,railSection,rope,lantern,mast} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
@@ -203,10 +203,10 @@ export function flagship(c){
       c.restore();
     }
     // Quarter galleries and paired bow guns follow the rake of the rail.
-    for(const [dx,y,a] of [[599,118,-.93],[773,338,-.43],[750,2590,.72],[473,2820,.92]]){
-      c.save();c.translate(outerY(center+d*dx),bowX(y));c.rotate(d*a);gun(c,0,0,d);c.restore();
+    for(const [dx,y,a] of [[689,-74,-.93],[889,179,-.43],[860,2740,.84],[572,2905,1.16]]){
+      c.save();c.translate(center+d*dx,y);c.rotate(d*a);gun(c,0,0,d);c.restore();
     }
-    c.save();c.translate(outerY(center+d*113),bowX(3081));c.rotate(-d*.374);
+    c.save();c.translate(center+d*140,DM_X+DM_W-40);c.rotate(-d*.23);
     rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
   }
   // Paired pennants are wrapped around the rail, outside the traversable deck.

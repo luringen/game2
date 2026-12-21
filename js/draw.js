@@ -198,7 +198,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     const [cx,cy]=DM_CENTER;
     shipRug(ctx,cx,cy,342,342);
     shipRug(ctx,outerX(210),outerY(1190),136,206);
-    shipRug(ctx,3045,1220,136,206);
+    shipRug(ctx,2859,1220,136,206);
     for(const y of [520,1920]){
       ctx.save();ctx.translate(1400,outerY(y));ctx.rotate(Math.PI/2);
       shipRug(ctx,0,0,136,206);ctx.restore();
