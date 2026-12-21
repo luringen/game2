@@ -1,4 +1,4 @@
-import {animatePortrait,shutters} from "./portraits.js";
+import {animatePortrait,animateTitle,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
 import {quality} from "./helm.js";
@@ -20,6 +20,7 @@ const title = document.getElementById("title");
 const form = document.getElementById("join");
 const nameInput = document.getElementById("name");
 const calmInput = document.getElementById("calm");
+animateTitle(form,calmInput);
 const statusEl = document.getElementById("status");
 
 

@@ -19,6 +19,32 @@ body #lobby #join, body #lobby #picker {
 #lobby #join #guest, #lobby #join :is(#pass,#name) {
   all:unset; box-sizing:border-box; position:absolute;
 }
+#lobby #join .night-sea {inset:0;overflow:hidden;pointer-events:none}
+.night-sea span {position:absolute}
+.night-sea .drift {
+  background:var(--art) no-repeat;
+  background-size:100cqw auto;
+  mask-image:radial-gradient(ellipse 50% 50%,black 55%,transparent 100%);
+  transform-origin:50% 78%;
+  animation:sea-sway ease-in-out infinite;
+}
+.sea-light {
+  background:radial-gradient(ellipse,#adfff7 0%,#00ffbb88 26%,transparent 70%);
+  animation:sea-pulse 6.4s ease-in-out infinite;
+}
+.fire-light {
+  background:radial-gradient(#ffe49eaa,#ff860047 35%,transparent 70%);
+  animation:fire-pulse 1.83s ease-in-out infinite;
+}
+@keyframes sea-sway {50%{transform:var(--sway)}}
+@keyframes sea-pulse {0%,100%{opacity:.04} 43%{opacity:.58} 60%{opacity:.39}}
+@keyframes fire-pulse {
+  0%,100%{opacity:.25} 21%,71%{opacity:.65} 47%{opacity:.38} 83%{opacity:.45}
+}
+.night-sea.dim :is(.sea-light,.fire-light) {display:none}
+@media (prefers-reduced-motion:reduce) {
+  #lobby #join .night-sea {display:none}
+}
 #lobby :is(#join,#picker) button:is([id],[data-look]) {
   cursor:pointer; border-radius:1cqw; transition:box-shadow .14s,backdrop-filter .14s;
 }
