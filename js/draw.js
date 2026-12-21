@@ -1,4 +1,5 @@
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
+import {muzzle,barrelLift,arcCore} from "./shot-art.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
@@ -1912,20 +1913,62 @@ function stormCloud(c,time,breath){
   c.restore();
 }
 
-// Sable's boots and gauntlets use the crew's existing foot and grip pivots.
-const sableBoot=new Path2D("M-4 -5 Q-1 -6 3 -5 L4 -2 Q7 -1 6 2 Q5 5 -4 4 Q-6 3 -5 0Z");
-const sablePalm=new Path2D("M-5 -2 L-2 -3 Q1 -5 3 -3 Q5 0 3 3 Q1 4 -2 3 L-5 2Z");
-function drawSableBoot(c,toe,back,flash){
-  c.translate(toe,0);
-  c.fillStyle=wash(c,-5,4,"#823c71",tint("#352235",flash),"#120e20");
-  c.strokeStyle=INK;c.lineWidth=1.3;c.fill(sableBoot);c.stroke(sableBoot);
-  c.strokeStyle=wash(c,-4,2,"#ffe494","#ae6234","#f6c164");c.lineWidth=.85;
-  c.beginPath();c.moveTo(-4,-3);c.quadraticCurveTo(0,-1,3,-3);
-  c.stroke();
-  c.strokeStyle="#96603b";c.beginPath();c.moveTo(-4,2);c.quadraticCurveTo(2,4,5,2);c.stroke();
+// All boots and gauntlets share the crew foot and grip pivots.
+// Leather highlight, base, trim, seam, scale, fitting.
+const kitTrim={
+  echo:["#a26394","#352235","#ffcc65","#c498aa",1,"buckle"],
+  rook:["#b2523a","#431b20","#ffd264","#e69153",1.08,"buckle"],
+  pearl:["#ae5944","#512038","#ffcb79","#ed94a6",.94,"lace"],
+  hex:["#b75dda","#411755","#ffb962","#db90fa",1,"gem"],
+  brine:["#86daff","#213676","#a1faff","#b8bdff",.95,"gem"],
+  astra:["#d36f2e","#67261c","#ffc845","#ffdab0",.98,"talon"],
+  jet:["#879839","#242931","#b6ff36","#acca62",.92,"lace"],
+  dredge:["#d79953","#473032","#fbd683","#66e0d3",1.13,"plate"],
+  jarl:["#91bcff","#35206e","#ffe094","#a2eeff",1.1,"gem"],
+  wick:["#7cffbc","#155043","#f9bc51","#bdffe3",.96,"gem"]
+};
+const highBoot=new Path2D("M-4 -5 Q-1 -6 3 -5 L4 -2 Q7 -1 6 2 Q5 5 -4 4 Q-6 3 -5 0Z");
+const platedBoot=new Path2D("M-5 -5 L4 -5 4 -2 6 0 6 3 4 4 -5 4 -6 2Z");
+const palm=new Path2D("M-5 -2 L-2 -3 Q1 -5 3 -3 Q5 0 3 3 Q1 4 -2 3 L-5 2Z");
+const inset=new Path2D("M0 -4 L2 -2 0 0 -2 -2Z");
+function drawBoot(c,key,toe,back,flash){
+  const [shine,base,metal,seam,size,type]=kitTrim[key];
+  c.translate(toe,0);c.scale(size,size);
+  const path=type==="plate"?platedBoot:highBoot;
+  c.fillStyle=wash(c,-5,4,shine,tint(base,flash),"#120e20");
+  c.strokeStyle=INK;c.lineWidth=1.3;c.fill(path);c.stroke(path);
+  c.strokeStyle=wash(c,-4,2,"#ffe494",base,metal);c.lineWidth=.85;
+  c.beginPath();c.moveTo(-4,-3);c.quadraticCurveTo(0,-1,3,-3);c.stroke();
+  c.strokeStyle=shine;c.beginPath();c.moveTo(-4,2);c.quadraticCurveTo(2,4,5,2);c.stroke();
   c.globalAlpha*=1-back;
-  c.strokeStyle="#ffcc65";c.strokeRect(-1.5,-3,2.4,2);
-  c.strokeStyle="#c498aa";c.beginPath();c.moveTo(1,0);c.lineTo(3,.3);c.stroke();
+  c.globalAlpha*=.78;
+  c.strokeStyle=metal;
+  if(type==="talon"){
+    for(let i=-1;i<=1;i++){
+      c.beginPath();c.moveTo(i*2,0);c.quadraticCurveTo(i*3+2,1,i*3+1,3.8);c.stroke();
+    }
+  }else if(type==="gem"){
+    c.fillStyle=seam;c.fill(inset);c.stroke(inset);
+  }else if(type==="lace"){
+    c.beginPath();c.moveTo(-2,-3);c.lineTo(2,0);c.moveTo(2,-3);c.lineTo(-2,0);c.stroke();
+  }else if(type==="plate"){
+    c.fillStyle=wash(c,-1,3,metal,shine,base);c.fillRect(-4,-1,9,3);
+    c.fillStyle=seam;for(let i=-1;i<=1;i++)c.fillRect(3*i,0,1,1);
+  }else c.strokeRect(-1.5,-3,2.4,2);
+  c.strokeStyle=seam;c.beginPath();c.moveTo(1,0);c.lineTo(3,.3);c.stroke();
+}
+
+function wickMist(c,t,breath,walk){
+  c.save();c.translate(0,6-2*breath);
+  glow(c,0,5,16,"#1bdc8c75");
+  for(let i=-2;i<=2;i++){
+    const x=i*4,tip=x+Math.sin(t*4+i)*4-6*walk,y=10-Math.abs(i)*1.4+Math.sin(t*5+i*3)*2;
+    c.fillStyle=wash(c,-1,y,"#101a2d","#183b48","#1dd88aa3","#85ffbd00");
+    c.beginPath();c.moveTo(x-4,-3);
+    c.bezierCurveTo(x-5,4,tip+3,y-3,tip-3,y);
+    c.bezierCurveTo(tip+6,y-2,x+1,2,x+4,-3);c.fill();
+  }
+  c.restore();
 }
 
 function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
@@ -1960,9 +2003,9 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
       const toe=xAim*idle+walkX*gait;
       ctx.scale(1-.2*back,1);
-      if(look.key==="echo"){
+      if(kitTrim[look.key]){
         ctx.scale(d,1);
-        drawSableBoot(ctx,d*toe,back,flash);
+        drawBoot(ctx,look.key,d*toe,back,flash);
         ctx.restore();
         continue;
       }
@@ -1979,6 +2022,7 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.rotate(walkX*(.04+run*.055+lunge*.14)+breath*idle*.019-kick*xAim*.1+(f.turnLean||0)*.09+slash*xAim*.12);
   ctx.scale(1+breath*idle*.017+lunge*.06+cast*.035,1-breath*idle*.014-lunge*.13-brace*.035);
   if(look.floating)stormCloud(ctx,time,breath);
+  if(look.key==="wick")wickMist(ctx,time,breath,walkX);
   pirateBody(ctx,look,stride,breath,flash,time,sky,angle,f.viewIndex);
   ctx.restore();
 }
@@ -2014,13 +2058,17 @@ const styles={
 // Joint and weapon share one local coordinate system. The forehand
 // tracks the sliding action while the trigger hand stays on the grip.
 function glove(c,x,y,look){
-  if(look.key==="echo"){
-    c.save();c.translate(x,y);
-    c.fillStyle=wash(c,-4,3,"#a26394","#432442","#191324");
-    c.strokeStyle=INK;c.lineWidth=1.2;c.fill(sablePalm);c.stroke(sablePalm);
-    c.fillStyle=wash(c,-3,3,"#ffe5a7","#ae6635","#ffcc61");
+  if(kitTrim[look.key]){
+    const [shine,base,metal,seam,size,type]=kitTrim[look.key];
+    c.save();c.translate(x,y);c.scale(size,size);
+    c.fillStyle=wash(c,-4,3,shine,base,"#191324");
+    c.strokeStyle=INK;c.lineWidth=1.2;c.fill(palm);c.stroke(palm);
+    c.fillStyle=wash(c,-3,3,"#ffe5a7",shine,metal);
     c.fillRect(-4,-3,1.8,6);
-    c.strokeStyle="#bf8e87";c.lineWidth=.6;c.lineCap="round";
+    if(type==="gem"||type==="plate"){
+      c.fillStyle=seam;c.fillRect(-3.9,-1,1.6,2);
+    }
+    c.strokeStyle=seam;c.lineWidth=type==="plate"?1:.6;c.lineCap="round";
     c.beginPath();
     for(let i=-1;i<=1;i++){c.moveTo(.6,i*1.65);c.lineTo(2.8,i*1.5)}
     c.stroke();c.restore();return;
@@ -2049,6 +2097,7 @@ function equipped(c,f,look,t,col,weight,grip){
   const swap=Math.sin(Math.PI*Math.min(1,Math.max(0,(t-(f.swapAt??-1))/.21)));
   const dir=f.gripSide??(Math.cos(f.angle)<0?-1:1);
   const size=kind==="pistol"?.9:1;
+  const themed=kind==="shell"||kind==="arc";
   const throwing=look.key==="jet"&&!sniper&&kind!=="arc";
   if(throwing){
     const extension=12*Math.max(0,1-elapsed/.14)-cycle*5;
@@ -2057,12 +2106,14 @@ function equipped(c,f,look,t,col,weight,grip){
     glove(c,7,0,look);
     if(phase>.35)shuriken(c,t*.13+cycle,Math.min(.78,(phase-.35)*2));
     c.translate(10,0);
+    if(themed&&elapsed<.105)muzzle(c,look.key,false,elapsed);
     if(f.shotView&&f.muzzle?.at!==f.firedAt)recordMuzzle(c,f);
     return;
   }
   c.scale(1,dir);
   c.translate(10-kick*.7-swap*4,-2*Math.abs(Math.cos(f.angle))+swap*3);
-  c.rotate(-kick*.018+swap*.52+cycle*(sniper?.16:.044));
+  const lift=themed?barrelLift(look.key,kind==="arc",kick,cycle):-kick*.018+cycle*(sniper?.16:.044);
+  c.rotate(lift+swap*.52);
   const hand=12*size-cycle*(kind==="shell"?6:2);
   if(!grip){
     limb(c,-11,6,0,4,look.cloth,5);
@@ -2074,7 +2125,9 @@ function equipped(c,f,look,t,col,weight,grip){
     tip=signatureGun(c,look.key,kind,cycle,t);
   }else if(sniper||kind==="arc"){
     tip=sniper?55:44;
-    c.translate(-12,-7);firearm(c,kind,0,t,col);
+    c.translate(-12,-7);
+    if(sniper)firearm(c,kind,0,t,col);
+    else weapon(c,kind,5,7); // arcCore supplies the captain's own glow.
     c.fillStyle=col;c.fillRect(22,4,16,2);
     // Match the shared long guns to the captain's original weapon.
     if(look.key!=="brine"){
@@ -2117,20 +2170,23 @@ function equipped(c,f,look,t,col,weight,grip){
     glove(c,1,4,look);
     if(support)glove(c,hand,4,look);
   }
+  if(kind==="arc")arcCore(c,look.key,look.fleet!=null?23:35,phase,t);
   if(sniper){
     drawSlash(c,22,-6,phase);
     c.fillStyle="#f2dfff";c.fillRect(22-10*cycle,-3,7,3);
   }
-  if(elapsed>=0&&elapsed<.085){
+  if(elapsed>=0&&elapsed<(themed?.105:.085)){
     const light=look.fleet!=null?look.body:col;
+    if(look.key==="pearl"&&kind==="shell")c.rotate(cycle*.45);
     c.translate(tip,0);
     // Convert the actual barrel tip back to deck coordinates once per shot.
     if(f.shotView&&f.muzzle?.at!==f.firedAt){
       recordMuzzle(c,f);
     }
+    if(themed)return muzzle(c,look.key,kind==="arc",elapsed);
     c.globalAlpha*=1-elapsed/.085;
-    glow(c,0,0,kind==="arc"?30:20,light+"cb");
-    const length=({sniper:36,shell:16,ak:13,pistol:18,arc:23})[kind];
+    glow(c,0,0,20,light+"cb");
+    const length=({sniper:36,ak:13,pistol:18})[kind];
     c.beginPath();c.moveTo(-2,0);c.lineTo(6,-6);c.lineTo(length,0);c.lineTo(6,6);c.fillStyle=light;c.fill();
     c.fillStyle="#fffbe7";c.fillRect(0,-1.3,length*.74,2.6);
   }

@@ -1,3 +1,4 @@
+import {roundArt,shotLight} from "./shot-art.js";
 import {sfx} from "./audio.js";
 import {shuriken,soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
@@ -128,7 +129,8 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
 }
 function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   if(key==="hex2")key="hex";
-  const color=kits[key]?.color||"#ff6748";
+  const special=(slot==="shell"||slot==="arc")&&shotLight(key);
+  const color=special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
   // Only bridge the first snapshot. Never change server hit detection or
@@ -155,10 +157,13 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
-  if(key==="jet"&&(slot==="a"||slot==="shell")){
-    const shell=slot==="shell";
-    line(c,"#4fff167a",shell?3:6,shell?-25:-46,0,0,0);
-    shuriken(c,t+id,shell?.55:.86);c.restore();return;
+  if(special){
+    roundArt(c,key,slot==="arc",t,id);
+    c.restore();return;
+  }
+  if(key==="jet"&&slot==="a"){
+    line(c,"#4fff167a",6,-46,0,0,0);
+    shuriken(c,t+id,.86);c.restore();return;
   }
   const skin=crew[key]?.fleet;
   if(skin!=null){
