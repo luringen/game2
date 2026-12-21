@@ -195,7 +195,7 @@ export function shotBlocks(mode) {
   if(mode==="dm")return [
     {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_H-WALL,w:WORLD_W,h:WALL},
     {x:0,y:0,w:DM_EDGE,h:DM_H},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_H},
-    ...DM_TIMBER,...plateauBoxes(false,DM_PLATFORMS).map(b=>({...b,y:b.y+DM_PAD})),...CARGO
+    ...DM_TIMBER,...plateauBoxes(true,DM_PLATFORMS).map(b=>({...b,y:b.y+DM_PAD})),...CARGO
   ];
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());

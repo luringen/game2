@@ -75,6 +75,25 @@ function createSea(){
     if(!harbor && max(q.x,q.y)<-8.){color=vec4(0.,.31,.43,1.);return;}
     float d=harbor ? 176.+42.*sin(p.x*.006+p.y*.009) : length(max(q,0.));
     float t=clock;
+    if(flagship){
+      // Cross two moving swells, then refract the finer ripples through both.
+      vec2 uvSea=p*.024;
+      uvSea+=1.3*sin(uvSea.yx*.64+clock*.28)+.56*cos(uvSea*1.35+uvSea.yx*.62-clock*.42);
+      uvSea+=.18*sin(uvSea.yx*3.23+clock*.57);
+      float a=sin(dot(uvSea,vec2(.72,.68))+t*.82);
+      float b=sin(dot(uvSea,vec2(-.83,1.3))-t*.67+a);
+      float ripple=sin(dot(uvSea,vec2(2.2,-1.7))+b*2.+t*1.6);
+      float cap=sin(dot(uvSea,vec2(3.2,3.8))+a*2.+b+ripple-t*1.4);
+      float edge=abs(d-13.-a*7.-b*8.-ripple*3.);
+      float frost=(1.-smoothstep(0.,13.,edge))*(.44+.25*cap+.17*ripple);
+      float sparkle=smoothstep(2.5,3.8,a+b+ripple+cap)*(.65+.35*sin(uvSea.y*11.+cap*4.));
+      float beam=abs(mod(p.y-1450.+ripple*10.+167.,334.)-167.);
+      vec3 deep=mix(vec3(.006,.075,.105),vec3(.008,.23,.22),exp(-d*.005));
+      deep+=vec3(.009,.058,.056)*(a+b+.65*ripple+.32*cap);
+      deep+=vec3(.04,.44,.27)*exp(-beam*.023-d*.009)*max(0.,cap+.5*ripple);
+      color=vec4((deep+vec3(.33,.9,.82)*(frost+sparkle))*(1.-night*.46),1.);
+      return;
+    }
     float swell=sin(p.x*.027+p.y*.014+t)+sin(p.y*.084-t*1.35+sin(p.x*.011));
     float chop=sin(p.y*.22+swell*2.+t*1.8)+sin(dot(p,vec2(.068,.31))-t*1.65);
     float crest=sin(p.y*.46+chop+swell+t);

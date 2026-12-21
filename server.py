@@ -252,7 +252,7 @@ DM_PLATS=tuple((i,k,x+(-150 if x<1220 else 150),y+(-105 if y<672 else 105),w,h,r
 DM_CENTERS=[(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
 DM_FIXED = ((0,0,WORLD_W,WALL),(0,DM_H-WALL,WORLD_W,WALL),
             (0,0,DM_EDGE,DM_H),(WORLD_W-DM_EDGE,0,DM_EDGE,DM_H),
-            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes(DM_PLATS)))
+            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes(DM_PLATS,escape=True)))
 
 def arena_height(room):
     if room["mode"]=="harbor":return harbor.HEIGHT

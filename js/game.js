@@ -1,4 +1,4 @@
-import {hullPath,wake} from "./flagship.js";
+import {hullPath,wake,shipRig} from "./flagship.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -3425,7 +3425,7 @@ export class Game {
       }
     }
     if(!this.port)ctx.drawImage(this.room,0,0);
-    if(dm)ctx.clip(hullPath);
+    if(dm){shipRig(ctx,this.calm?0:this.time,this.sky,{left,top,right:left+2*halfW,bottom:top+2*halfH});ctx.clip(hullPath)}
     if(this.port)portArt(ctx,this);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
@@ -3438,6 +3438,7 @@ export class Game {
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
     if(!this.port)drawBeachLife(ctx, {
+      sky:this.sky,
       time: this.time,
       place: this.place,
       alarm: false,

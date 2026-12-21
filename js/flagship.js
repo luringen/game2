@@ -1,5 +1,5 @@
 import {deckOutline,WORLD_W,DM_EDGE,DM_H} from "./map.js";
-import {gun,barrel,railSection,rope,lantern,mast,standard} from "./shipyard.js";
+import {gun,metal,stud,railSection,rope,lantern,mast} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
 export const hullPath=new Path2D();
@@ -20,73 +20,137 @@ const sides=deckOutline.map(([x,y],i)=>{
 function stroke(c,path,width,color){
   c.lineWidth=width;c.strokeStyle=color;c.stroke(path);
 }
-function pennant(c,x,d){
-  c.save();c.translate(x,45);c.scale(d,1);
-  // Folded oxblood canvas hung along the transom.
-  for(let i=0;i<5;i++){
-    const p=new Path2D();
-    p.moveTo(0,-29);p.quadraticCurveTo(168,55-i*10,336,-29);
-    p.lineTo(336,-36);p.quadraticCurveTo(168,34-i*10,0,-36);
-    c.fillStyle=wash(c,-36,12,"#431326","#b73b36","#4c1823");c.fill(p);
-    stroke(c,p,1.3,i?"#ef825a":"#ffcb71");
-  }
-  rope(c,0,-34,336,12);c.restore();
+const gold="#e9be72",ink="#041515";
+function disk(c,x,y,r,color){
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
 }
-function wheel(c){
-  c.save();c.translate(center,103);
-  c.shadowBlur=14;c.shadowColor="#000";c.shadowOffsetY=9;
-  for(const [r,w,col] of [[57,19,"#321a14"],[57,13,"#965328"],[63,2,"#f7ca78"],[51,2,"#eab15b"]]){
-    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle=col;c.lineWidth=w;c.stroke();
-    c.shadowBlur=c.shadowOffsetY=0;
+export function kraken(c,x,y){
+  c.save();c.translate(x,y);
+  const brass=wash(c,-108,108,"#553719","#f6d692","#ab6c31","#ffe4a0","#866332");
+  glow(c,0,0,194,"#1bfcad47");
+  for(const [r,v] of [[121,ink],[117,brass],[112,"#2c201a"],[101,brass],[98,"#082426"]])disk(c,0,0,r,v);
+  for(let i=0;i<80;i++){
+    c.rotate(Math.PI/40);c.fillStyle=i%5?gold:"#56ffbd";c.fillRect(-1,103,2,i%5?5:8);
+    if(!(i%10))stud(c,0,108);
   }
-  for(let i=0;i<10;i++){
-    c.rotate(Math.PI/5);
-    c.fillStyle="#301919";c.fillRect(-6,0,12,83);
-    c.fillStyle="#b86e34";c.fillRect(-4,0,8,82);
-    c.fillStyle="#ffcc72";c.fillRect(-4,0,2,82);
-    for(const y of [28,54,76])c.fillRect(-7,y,14,5);
-  }
-  for(const [r,col] of [[22,"#41251a"],[18,"#ffd383"],[12,"#183743"],[6,"#a4ffef"]]){
-    c.fillStyle=col;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();
-  }
-  c.restore();
-}
-function forecastle(c){
-  c.save();c.clip(hullPath);
-  // The curved stair lips point into the two platform lanes. All treads are open.
-  for(const [base,d] of [[566,-1],[2350,1]]){
-    c.save();c.translate(center,base);c.scale(1,d);
-    c.fillStyle=wash(c,-65,600,"#00000000","#130c0c88","#a76c2220");
-    c.fillRect(-1100,-65,2200,800);
-    for(let i=0;i<5;i++){
-      const y=i*12;
-      const tread=new Path2D();
-      tread.moveTo(-1100,y-54);
-      for(const h of [-650,650]){
-        tread.lineTo(h-220,y-54);
-        tread.quadraticCurveTo(h,y+36,h+220,y-54);
-      }
-      tread.lineTo(1100,y-54);
-      c.translate(0,12);
-      stroke(c,tread,15,"#110f13");stroke(c,tread,10,"#805133");
-      c.translate(0,-4);stroke(c,tread,2,i===0||i===4?"#f3bf72":"#bc8853");
-      c.translate(0,-8);
+  glow(c,0,0,99,"#12da9561");c.lineCap="round";
+  const arms=["M15 -15 C58 0 52 -57 72 -38 C85 -22 60 -22 65 -34",
+    "M18 -6 C44 29 73 -15 82 7 C87 24 65 24 71 12",
+    "M12 -3 C10 40 77 17 61 48 C55 60 33 47 49 40",
+    "M4 -2 C-6 28 41 59 22 73 C6 83 1 61 15 62"];
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    for(const a of arms){
+      const p=new Path2D(a);stroke(c,p,13,ink);stroke(c,p,8,brass);stroke(c,p,2,"#ffe7aa");
     }
     c.restore();
   }
-  c.translate(center,2690);
-  c.globalAlpha=.68;
-  const anchor=new Path2D("M0 -64V108 M-53 -37H53 M-108 30Q-99 86 0 109Q99 86 108 30 M-126 54L-108 30L-77 56 M126 54L108 30L77 56");
-  anchor.moveTo(22,-86);anchor.arc(0,-86,22,0,Math.PI*2);
-  stroke(c,anchor,16,"#152325");stroke(c,anchor,10,"#ad813c");stroke(c,anchor,3,"#ffe2a1");
-  for(let i=0;i<64;i++){
-    c.rotate(Math.PI/32);c.fillStyle="#daba79";c.fillRect(-1,138,2,i%4?5:13);
-  }
+  c.fillStyle=brass;c.fill(new Path2D("M0 -77 C-56 -76 -24 -34 -27 -14 Q0 16 27 -14 C24 -34 56 -76 0 -77"));
+  for(const d of [-1,1]){disk(c,d*15,-18,6,ink);disk(c,d*15,-18,3,"#72ffda")}
   c.restore();
 }
-export function flagship(c,skull){
+
+// Small local canvases keep costly rope, brass, carving and cloth work off the frame loop.
+const cache=new Map();
+function sprite(key,w,h,paint){
+  if(!cache.has(key)){
+    const a=document.createElement("canvas");a.width=w;a.height=h;paint(a.getContext("2d"));cache.set(key,a);
+  }
+  return cache.get(key);
+}
+function line(c,x,y,u,v){
+  c.save();c.translate(x,y);c.rotate(Math.atan2(v-y,u-x));rope(c,0,0,Math.hypot(u-x,v-y),0);c.restore();
+}
+function yard(c){
+  c.translate(600,280);
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    line(c,16,-242,520,-191);
+    for(const x of [442,515])line(c,x,-185,x+58,0);
+    for(let i=1;i<9;i++)line(c,442+i*6,-185+i*20,516+i*6,-185+i*20);
+    c.fillStyle=wash(c,-205,-172,"#140e11","#bc905f","#583724","#1a1516");
+    c.fillRect(0,-205,527,33);
+    for(const x of [40,168,296,424,515]){
+      c.fillStyle=metal(c,x-11,22);c.fillRect(x-11,-211,22,44);
+      stud(c,x,-190);
+    }
+    line(c,87,-173,87,-101);lantern(c,87,-89,true);
+    c.restore();
+  }
+  c.scale(1.33,1.35);mast(c,0,0,true);
+  for(const y of [-177,-115,-56,-19]){
+    c.fillStyle=metal(c,-37,74);c.fillRect(-37,y,74,14);
+    for(const x of [-27,-8,9,27])stud(c,x,y+7);
+  }
+}
+function canvasFold(c){
+  c.translate(9,8);
+  for(let i=0;i<6;i++){
+    const p=new Path2D();p.moveTo(0,0);p.lineTo(128,0);
+    p.quadraticCurveTo(89-i*9,162-i*22,0,0);
+    c.fillStyle=wash(c,0,82-i*11,"#011315","#083d35","#18735c","#0b362d","#031517");
+    c.fill(p);stroke(c,p,1.7,i?"#48ac8870":gold);
+  }
+  for(const x of [0,128])for(let i=-1;i<=1;i++)line(c,x+i*4,0,x+i*4,19);
+}
+function ensign(c){
+  const cloth=new Path2D("M0 0 H235 L231 97 L211 145 L228 127 L234 238 L199 212 L214 269 L162 251 L136 285 L112 257 L53 282 L72 245 L25 272 L39 221 L0 250Z");
+  c.clip(cloth);c.fillStyle=metal(c,0,235,true);
+  c.fillRect(0,0,235,290);c.fillStyle="#001819d9";c.fillRect(0,0,235,290);
+  stroke(c,cloth,8,"#ab8b4e");
+  for(let i=0;i<5;i++){
+    const x=i*48;
+    c.fillStyle=wash(c,0,281,"#00000000","#043b2f80","#11242514");
+    const fold=new Path2D();fold.moveTo(x,0);fold.bezierCurveTo(x+52,105,x-36,173,x+5,285);
+    fold.lineTo(x+29,285);fold.bezierCurveTo(x-15,182,x+65,62,x,0);
+    c.fill(fold);stroke(c,fold,2,"#86cfbd33");
+  }
+  c.translate(117,134);c.rotate(Math.PI);
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    c.fillStyle="#e1cf9f";c.fill(new Path2D("M-65 74 Q33 13 83 -7 Q60 15 -61 83Z"));
+    stroke(c,new Path2D("M-46 79L-64 56 M-55 68L-79 84"),7,gold);c.restore();
+  }
+  face(c);
+}
+function face(c){
+  c.fillStyle=wash(c,-65,38,"#ffefbf","#bb8842","#fff4bd","#976329");
+  const head=new Path2D("M-33 10 C-85 -85 85 -85 33 10 L21 16 L18 37 H-18 L-21 16Z");
+  stroke(c,head,7,ink);c.fill(head);
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    c.fillStyle=ink;c.fill(new Path2D("M4 -11 Q20 -19 32 -23 Q38 -4 23 4 Q5 8 4 -11"));
+    c.fillStyle="#64402b";c.fill(new Path2D("M37 -4 L20 12 L20 22 L41 3Z M4 -17 L29 -31 L7 -24Z"));
+    glow(c,17,-7,14,"#43ffa984");disk(c,17,-7,3,"#86ffe3");
+    c.restore();
+    for(let i=1;i<=2;i++){c.fillStyle=ink;c.fillRect(i*d*7,23,2,15)}
+  }
+  c.fillStyle=ink;c.fill(new Path2D("M0 2L-6 15H6Z"));
+}
+function prow(c){
+  c.translate(300,16);
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    line(c,30,271,290,-12);
+    for(let j=0;j<10;j++){
+      c.save();c.translate(20,j*7);c.rotate(j*.104-.25);c.scale(1-j*.051,1);
+      const feather=new Path2D("M0 0 Q98 35 218 -6 Q161 68 0 36Z");
+      stroke(c,feather,7,ink);c.fillStyle=wash(c,0,48,"#633f21","#ffd885","#815022","#332117");c.fill(feather);
+      stroke(c,new Path2D("M12 19 Q120 39 194 9"),2,gold);
+      for(let k=0;k<8;k++){
+        const x=52+k*14;
+        stroke(c,new Path2D("M"+x+" 26 l14 -9"),2,"#462b1f8a");
+      }c.restore();
+    }
+    c.restore();
+  }
+  c.fillStyle=metal(c,-22,44);c.fill(new Path2D("M-22 60H22L11 275L0 315L-11 275Z"));
+  for(let i=0;i<5;i++){c.fillStyle=metal(c,-22,44,true);c.fillRect(-22+i*2,131+i*33,44-i*4,11)}
+  c.translate(0,68);c.scale(1.45,1.45);face(c);
+}
+export function flagship(c){
   c.save();c.lineJoin="round";
-  forecastle(c);
+
   c.save();c.clip(hullPath);
   for(const [w,color] of [[175,"#04101b22"],[110,"#04101b35"],[54,"#08101771"],[13,"#916139"]])stroke(c,hullPath,w,color);
   c.restore();
@@ -100,13 +164,21 @@ export function flagship(c,skull){
     c.save();c.translate(x,y);c.rotate(angle);c.translate(-3,-40);
     railSection(c,length+6);c.restore();
   }
-  for(const [x,y] of lamps){glow(c,x,y,140,"#ff92185a");lantern(c,x,y)}
+  for(const [x,y] of lamps){
+    c.save();c.clip(hullPath);c.translate(x,y);
+    for(let i=-6;i<=6;i++){
+      c.save();c.translate(0,i*10);c.scale(1,.035);
+      glow(c,0,0,144-12*Math.abs(i),"#61ffcf43");c.restore();
+    }
+    c.restore();glow(c,x,y,165,"#13e7b53c");lantern(c,x,y,true);
+  }
   for(const d of [-1,1]){
-    pennant(c,center+d*125,d);
     const x=center+d*(center-DM_EDGE+14);
-    for(const y of [644,1010,1270,1620,1880,2220])gun(c,x,y,d);
-    for(const y of [830,1450,2060])mast(c,x,y);
-    for(const y of [578,1190,1710,2270])barrel(c,x,y);
+    for(const y of [644,1010,1270,1620,1880,2220]){
+      c.save();c.translate(x,y);c.scale(1.16,1.16);gun(c,0,0,d);
+      for(const z of [-17,17]){disk(c,0,z,9,metal(c,-9,18));stud(c,0,z)}
+      c.restore();
+    }
     // Quarter galleries and paired bow guns follow the rake of the rail.
     for(const [dx,y,a] of [[681,103,-1.23],[875,231,-.85],[837,2630,.75],[551,2868,.98]]){
       c.save();c.translate(center+d*dx,y);c.rotate(d*a);gun(c,0,0,d);c.restore();
@@ -114,24 +186,70 @@ export function flagship(c,skull){
     c.save();c.translate(center+d*113,3081);c.rotate(-d*.374);
     rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
   }
-  // Gilded beakhead, entirely flush with the deck at the tip.
-  c.save();c.translate(center,DM_H-66);
-  const crest=new Path2D("M-161 34 Q-81 19 -44 -46 L0 -76 L44 -46 Q81 19 161 34 L0 60 Z");
-  c.fillStyle=wash(c,-74,60,"#561319","#9c3327","#2c1517");c.fill(crest);
-  stroke(c,crest,11,"#361c10");stroke(c,crest,5,"#f4bb50");
-  for(const [r,color] of [[48,"#c68b38"],[43,"#1b1821"]]){
-    c.fillStyle=color;c.beginPath();c.arc(0,-8,r,0,Math.PI*2);c.fill();
+  for(const [x,y] of deckOutline){
+    disk(c,x,y,17,ink);disk(c,x,y,14,metal(c,x-14,28));disk(c,x,y,8,"#244344");stud(c,x,y);
   }
-  skull(c,0,-8,1.9);c.restore();
-  wheel(c);c.restore();
+  c.restore();
 }
-export function shipLife(c,t,skull){
-  for(const d of [-1,1]){
-    const x=center+d*(center-DM_EDGE+14);
-    for(const y of [830,1450,2060])standard(c,x,y,t,skull);
+export function shipRig(c,t,sky,view){
+  const wind=1+(sky?.wind||0)/200;
+  c.save();
+  if(!view||view.top<70){
+    const flag=sprite("ensign",235,290,ensign);
+    c.save();c.translate(center,25);c.rotate(Math.PI);
+    for(let i=0;i<290;i+=5){
+      const offset=15*(i/290)*Math.sin(i*.031-t*3*wind);
+      c.drawImage(flag,0,i,235,5,-117+offset,i,235,5.6);
+    }
+    c.fillStyle=wash(c,-9,10,ink,gold,"#503720");c.fillRect(-142,-9,284,19);
+    for(const x of [-132,132])disk(c,x,0,13,gold);
+    c.restore();
   }
-  c.save();c.globalCompositeOperation="lighter";
-  for(const [x,y] of lamps)glow(c,x,y,97+7*Math.sin(t*5+x),"#ff9b2448");
+  if(!view||view.bottom>3020)c.drawImage(sprite("prow",600,340,prow),center-300,3050);
+  for(const d of [-1,1]){
+    const x=center+d*(center-DM_EDGE+15);
+    if(view&&(view.top>2060||view.bottom<840||(d<0?view.left>x+90:view.right<x-90)))continue;
+    c.save();c.translate(x,1450);c.rotate(d*Math.PI/2);
+    const sway=Math.sin(t*1.6*wind)*.014;
+    c.transform(1,0,sway,1,0,0);
+    for(const v of [-1,1]){
+      c.save();c.scale(v,1);rope(c,0,-12,525,6+3*Math.sin(t*2));c.restore();
+    }
+    c.drawImage(sprite("yard",1200,365,yard),-600,-280);
+    const fold=sprite("fold",147,100,canvasFold);
+    for(const v of [-1,1])for(let i=0;i<3;i++){
+      const swell=Math.sin(t*2.7*wind+i*.9+v);
+      c.save();c.scale(v,1);c.translate(31+128*i,-184);
+      c.transform(1,0,.05*swell,1+.07*swell,0,0);
+      c.drawImage(fold,0,0);c.restore();
+    }
+    c.restore();
+  }
+  c.restore();
+}
+export function shipLife(c,t,sky){
+  const light=sky?.light||"#54ffd0";
+  c.save();
+  for(const d of [-1,1]){
+    c.save();c.translate(center+d*(center-DM_EDGE),1450);c.rotate(d*Math.PI/2);
+    c.scale(1,.32+.04*Math.sin(t*1.7));glow(c,0,0,340,"#000912af");c.restore();
+  }
+  c.globalCompositeOperation="lighter";
+  glow(c,center,1450,151+8*Math.sin(t*2),light+"29");
+  for(const [x,y] of lamps){
+    const pulse=Math.sin(t*4+x);
+    glow(c,x,y,119+13*pulse,light+"28");
+    c.fillStyle=light+"91";
+    for(let i=0;i<3;i++){
+      const age=(t*.31+x*.1+i/3)%1;
+      c.fillRect(x+12*Math.sin(age*6+y+i),y-16-46*age,2,3*(1-age));
+    }
+  }
+  for(let i=0;i<14;i++){
+    c.save();c.translate(418+i%4*512+54*Math.sin(t*.32+i),330+i*173);
+    c.rotate(.23*Math.sin(i+t*.17));c.scale(1,.23);
+    glow(c,0,0,334,light+"13");c.restore();
+  }
   c.restore();
 }
 export function wake(c,t){

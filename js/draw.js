@@ -1,4 +1,4 @@
-import {flagship,shipLife,hullPath} from "./flagship.js";
+import {flagship,shipLife,hullPath,kraken,shipRig} from "./flagship.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
@@ -146,11 +146,11 @@ export function deckFloor(ctx,w,h,zones){
     ctx.restore();
 }
 
-export function deckCover(ctx,b){
+export function deckCover(ctx,b,ghost=false){
   drawTimber(ctx,b);
   const x=b.x+b.w/2,y=b.y+b.h/2;
-  lantern(ctx,x,y);
-  glow(ctx,x,y,112,"#ffa23855");
+  lantern(ctx,x,y,ghost);
+  glow(ctx,x,y,112,ghost?"#30ffba51":"#ffa23855");
 }
 
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
@@ -170,7 +170,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     deckFloor(ctx,WORLD_W,DM_H,[[1220,252,"THE QUARTERDECK","#f3bd72"],[560,750,"THE CARGO HOLD","#d39561"],[1880,750,"THE GUN DECK","#ff9752"],[1220,1671,"THE MAIN DECK","#7bd8c2"],[1220,2480,"THE BOW","#5adffc"],[1880,2170,"THE CURSED DECK","#b585ff"]]);
     ctx.restore();
 
-    rose(ctx,1220,672,164);
+    kraken(ctx,1220,672);
   } else if (club) clubFloor(ctx);
   else {
     drawGrass(ctx);
@@ -234,13 +234,13 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       drawTimber(ctx,{x,y,w:12,h:104});
     }
   }
-  for (const lamp of LAMPS) dm?lantern(ctx,lamp.x,lamp.y):drawLampPost(ctx, lamp);
+  for (const lamp of LAMPS) dm?lantern(ctx,lamp.x,lamp.y,true):drawLampPost(ctx, lamp);
 
   if (club) {
     ctx.save();
     if(dm){
       ctx.translate(0,-DM_PAD);
-      for(const b of DM_TIMBER)deckCover(ctx,b);
+      for(const b of DM_TIMBER)deckCover(ctx,b,true);
     }
     else {
       ctx.translate(INNER_X,0);
@@ -253,7 +253,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawPosters(ctx);
   }
   if(dm)ctx.translate(0,-DM_PAD);
-  if(dm){ctx.restore();flagship(ctx,skull);return canvas}
+  if(dm){ctx.restore();flagship(ctx);return canvas}
   ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
   ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
@@ -1127,14 +1127,15 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
   for (const p of escape?PLATEAUS:DM_PLATFORMS) {
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
-      tile.width=p.w+40;tile.height=p.h+180;
+      tile.width=p.w+140;tile.height=p.h+180;
       const c=tile.getContext("2d");
-      c.translate(20-p.x,90-p.y);
+      c.translate(70-p.x,90-p.y);
       if(escape)drawPlateauArt(c,p,escape);
       else platform(c,p,drawTimber);
       deckTiles.set(p,tile);
     }
-    ctx.drawImage(deckTiles.get(p),p.x-20,p.y-90);
+    ctx.drawImage(deckTiles.get(p),p.x-70,p.y-90);
+    if(!escape)continue;
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
   }
@@ -2677,22 +2678,22 @@ export function drawBeachLife(ctx, scene) {
     if(p)glow(ctx,p.x,p.y,174,p.monster?"#f4432540":"#4edcea32");
   }
   if(dm){
-    shipLife(ctx,calm?0:time,skull);
+    shipLife(ctx,calm?0:time,scene.sky);
     ctx.translate(0,DM_PAD);
   }
   ctx.globalCompositeOperation = "lighter";
   if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
     const pulse = alarm && !calm ? 0.55 + Math.sin(time * 6 + i) * 0.45 : 0.85 + Math.sin(time * 1.4 + i) * 0.08;
-    const color = alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
+    const color = dm ? `rgba(58,255,190,${.23*pulse})` : alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
     const g = ctx.createRadialGradient(lamp.x, lamp.y, 4, lamp.x, lamp.y, 150);
     g.addColorStop(0, color);
-    g.addColorStop(1, "rgba(255,180,60,0)");
+    g.addColorStop(1, dm?"#18ce9000":"rgba(255,180,60,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(lamp.x, lamp.y, 150, 0, Math.PI * 2);
     ctx.fill();
     if(!calm){
-      ctx.fillStyle="#ffdb8d";
+      ctx.fillStyle=dm?"#8afeda":"#ffdb8d";
       for(let j=0;j<5;j++){
         const age=(time*.48+j*.21+i*.33)%1;
         ctx.globalAlpha=(1-age)*.72;
@@ -2846,10 +2847,11 @@ export function drawWorldFlagship(ctx,deck,x,y,length,time=0,markers=null,headin
   ctx.scale(length/DM_H,length/DM_H);
   ctx.translate(-WORLD_W/2,-DM_H/2);
   ctx.drawImage(deck,0,0);
+  shipRig(ctx,time);
   ctx.save();ctx.translate(0,DM_PAD);
   drawRoomLife(ctx,time,false,false);
   ctx.restore();
-  shipLife(ctx,time,skull);
+  shipLife(ctx,time);
   if(markers)markers(ctx);
   ctx.restore();
 }

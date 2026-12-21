@@ -26,6 +26,15 @@ class Deathmatch(TestCase):
                         prev=point
                     self.assertTrue(server.navigation.clear(prev,goal))
 
+    def test_four_open_stairs_per_platform(self):
+        for x,y in server.DM_CENTERS:
+            for dx,dy in [(158,0),(-158,0),(0,145),(0,-145)]:
+                with self.subTest(center=(x,y),direction=(dx,dy)):
+                    entry=(x+dx,y+dy)
+                    self.assertTrue(server.deck_clear(self.room,entry,(x,y),server.RADIUS))
+                    self.assertTrue(server.navigation.clear(entry,(x,y)))
+            self.assertTrue(server.room_blocked(self.room,x-108,y-65,server.RADIUS))
+
     def test_rail_hooks_and_dash(self):
         for x,y,a in [(1220,2800,1.571),(1220,300,-1.571),(620,2710,2.4)]:
             p=self.wick

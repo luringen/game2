@@ -2,7 +2,7 @@ import {wash, glow} from "./scenery.js";
 import {relief} from "./materials.js";
 
 const tau=Math.PI*2, ink="#0a141c";
-function metal(c,x,w,iron=false){
+export function metal(c,x,w,iron=false){
   const g=c.createLinearGradient(x,0,x+w,0);
   const colors=iron?["#0c1820","#516773","#96a79e","#34464b","#19272f","#080f19","#5e7069"]:
     ["#39251e","#a16a38","#fff3b3","#d89643","#814922","#523121","#deb265"];
@@ -18,7 +18,7 @@ function shape(c,fill,...p){
   for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
   c.closePath();c.fillStyle=fill;c.fill();
 }
-function stud(c,x,y){
+export function stud(c,x,y){
   oval(c,x,y,2.7,2.5,"#201b1a");
   oval(c,x,y-1,2,1.8,"#a48258");
   oval(c,x-.5,y-2,1,.7,"#ffedb9");
@@ -142,16 +142,16 @@ export function gun(c,x,y,d){
   c.restore();c.restore();
 }
 
-export function lantern(c,x,y){
+export function lantern(c,x,y,ghost=false){
   c.save();c.translate(x,y);
   oval(c,2,12,17,7,"#13101399");
   oval(c,0,-21,5,6,"#0000","#c08347",2);
   shape(c,ink,-15,-13,0,-21,15,-13,11,13,-11,13);
-  shape(c,wash(c,-12,10,"#b74812","#ffa321","#fff08a","#ff7715"),-11,-11,11,-11,8,9,-8,9);
+  shape(c,ghost?wash(c,-12,10,"#006657","#04c490","#cbfff5","#19fdb5"):wash(c,-12,10,"#b74812","#ffa321","#fff08a","#ff7715"),-11,-11,11,-11,8,9,-8,9);
   oval(c,0,2,4,7,"#fff9c1");
   for(const dy of [-13,9]){c.fillStyle=metal(c,-14,28);c.fillRect(-14,dy,28,4)}
   for(const dx of [-7,6]){c.fillStyle="#54311c";c.fillRect(dx,-10,2,20)}
-  glow(c,0,0,52,"#ff911c77");c.restore();
+  glow(c,0,0,52,ghost?"#32ffbf94":"#ff911c77");c.restore();
 }
 
 export function railSection(c,l){
@@ -203,12 +203,26 @@ export function platform(c,{x,y,w,h},timber){
     }
     c.restore();
   }
-  for(const a of [0,w-28])timber(c,{x:a,y:0,w:28,h});
+  for(const a of [0,w-28])for(const b of [0,h-36])timber(c,{x:a,y:b,w:28,h:36});
+  for(const d of [-1,1]){
+    c.save();c.translate(w/2+d*w/2,h/2);c.rotate(-d*Math.PI/2);
+    for(let i=0;i<7;i++){
+      const r=43+i*1.25,z=i*7;
+      c.fillStyle=wash(c,z,z+7,"#d1ae71","#674939","#15181b");c.fillRect(-r,z,2*r,7);
+      for(const sign of [-1,1]){c.fillStyle="#cb995e";c.fillRect(sign*r-2,z,4,7)}
+    }
+    c.restore();
+  }
   for(const b of [0,h-28])for(const a of [28,w/2+55])timber(c,{x:a,y:b,w:(w-110)/2-28,h:28});
+  for(const a of [14,w-14])for(const b of [16,h-16]){
+    oval(c,a,b,16,16,metal(c,a-16,32,true),ink,2);
+    oval(c,a,b,11,11,"#133535","#ecc07c",2);
+    oval(c,a,b,5,5,"#84ffe4");glow(c,a,b,22,"#37ffc150");
+  }
   rose(c,w/2,h/2,47);c.restore();
 }
 
-export function mast(c,x,y){
+export function mast(c,x,y,ghost=false){
   c.save();c.translate(x,y);
   oval(c,13,7,67,36,"#05091199");
   for(let i=0;i<3;i++){
@@ -229,6 +243,7 @@ export function mast(c,x,y){
   }
   oval(c,0,-177,34,16,"#503225",ink,3);
   for(let i=1;i<5;i++)oval(c,0,-177,6*i,3*i,"#0000","#271b1b");
+  if(ghost){c.restore();return}
   lantern(c,47,-54);glow(c,48,-46,112,"#ff7b166a");
   c.restore();
 }
