@@ -9,15 +9,15 @@ import server
 
 class Deathmatch(TestCase):
     def test_open_deck_and_bow_routes(self):
-        pools = [(740,1450),(1700,1450)]
+        pools = [(1450,1700),(1450,740)]
         for x,y in pools:
             self.assertFalse(server.in_lagoon(x,y,20,"dm"))
             self.assertTrue(server.deck_clear(self.room,(x-115,y),(x+115,y),20))
-        self.assertFalse(server.walkable(250,2720))
+        self.assertFalse(server.walkable(2720,2190))
         for start in [*server.DM_SPAWNS,*server.DM_CENTERS,*server.DM_HEALS,*pools]:
             with self.subTest(start=start):
                 self.assertTrue(server.walkable(*start))
-                for goal in [(1220,3010),(1220,120)]:
+                for goal in [(3010,1220),(120,1220)]:
                     prev=start
                     path = server.navigation.route(start,goal)
                     self.assertTrue(path)
@@ -28,15 +28,15 @@ class Deathmatch(TestCase):
 
     def test_four_open_stairs_per_platform(self):
         for x,y in server.DM_CENTERS:
-            for dx,dy in [(158,0),(-158,0),(0,145),(0,-145)]:
+            for dx,dy in [(145,0),(-145,0),(0,158),(0,-158)]:
                 with self.subTest(center=(x,y),direction=(dx,dy)):
                     entry=(x+dx,y+dy)
                     self.assertTrue(server.deck_clear(self.room,entry,(x,y),server.RADIUS))
                     self.assertTrue(server.navigation.clear(entry,(x,y)))
-            self.assertTrue(server.room_blocked(self.room,x-108,y-65,server.RADIUS))
+            self.assertTrue(server.room_blocked(self.room,x-65,y-108,server.RADIUS))
 
     def test_rail_hooks_and_dash(self):
-        for x,y,a in [(1220,2800,1.571),(1220,300,-1.571),(620,2710,2.4)]:
+        for x,y,a in [(2800,1220,0),(300,1220,3.142),(2710,1820,.83)]:
             p=self.wick
             p.update(x=x,y=y,hook_until=0)
             p["cd"]["hook"]=0
@@ -64,7 +64,7 @@ class Deathmatch(TestCase):
         self.sim.now=self.now
         self.wick,self.rook,self.hex,self.pearl=self.room["players"].values()
         for i,p in enumerate(self.room["players"].values()):
-            p.update(x=1100+80*i,y=1450,safe=0)
+            p.update(x=1100+80*i,y=1220,safe=0)
 
     def advance(self,n=1):
         for _ in range(n):
@@ -121,7 +121,7 @@ class Deathmatch(TestCase):
     def test_saber(self):
         heroes.award(self.room,self.wick,heroes.XP[5])
         for p,a in zip((self.rook,self.hex,self.pearl),(-.24,0,.24)):
-            p.update(x=1100+230*heroes.cos(a),y=1450+230*heroes.sin(a))
+            p.update(x=1100+230*heroes.cos(a),y=1220+230*heroes.sin(a))
         self.sim.cast(self.wick,"q",0)
         self.assertEqual(self.wick["cd"]["q"],self.now+1.5)
         self.advance(3)
@@ -202,7 +202,7 @@ class Deathmatch(TestCase):
     def test_no_mobs_and_xp(self):
         self.assertFalse(self.sim.units)
         self.assertEqual(len(self.sim.coins),11)
-        self.rook.update(x=1220,y=1450)
+        self.rook.update(x=1450,y=1220)
         self.advance()
         self.assertGreater(self.rook["xp"],0)
         self.assertEqual(self.sim.coins[0]["at"],self.now+7)
@@ -253,8 +253,8 @@ class Deathmatch(TestCase):
             else:self.assertLess(self.rook["hp"],136)
 
     def test_sniper_pierces_cover(self):
-        self.wick.update(x=850,y=server.DM_TIMBER[8][1]+9,level=1)
-        self.rook.update(x=1170,y=server.DM_TIMBER[8][1]+9,shield=25)
+        self.wick.update(x=1190,y=server.DM_TIMBER[8][1]+9,level=1)
+        self.rook.update(x=1430,y=server.DM_TIMBER[8][1]+9,shield=25)
         self.assertFalse(server.clear_shot(self.room,heroes.pos(self.wick),heroes.pos(self.rook)))
         self.sim.cast(self.wick,"r",0)
         self.assertEqual(self.wick["cd"]["r"],self.now+1.55)
@@ -281,7 +281,7 @@ class Deathmatch(TestCase):
 
     def test_crate_break(self):
         self.sim.coins=[]
-        self.wick.update(x=855,y=server.CARGO[0][1]+30)
+        self.wick.update(x=server.CARGO[0][0]-105,y=server.CARGO[0][1]+30)
         with patch.object(server.random,"random",return_value=.1):
             for hp in (60,30,0):
                 self.sim.cast(self.wick,"a",0)
@@ -445,14 +445,14 @@ class Deathmatch(TestCase):
 
         async def walk():
             edge=server.WALL+server.RADIUS
-            p.update(x=1220,y=1450)
-            for target in (server.DM_H-edge,edge):
+            p.update(x=1220,y=1220)
+            for target in (server.DM_W-edge,edge):
                 for _ in range(190):
-                    if p["y"]==target:break
+                    if p["x"]==target:break
                     self.now+=.05
-                    y=p["y"]+max(-16,min(16,target-p["y"]))
-                    await server.on_state(room,p,dict(x=1220,y=y))
-                self.assertEqual(p["y"],target)
+                    x=p["x"]+max(-16,min(16,target-p["x"]))
+                    await server.on_state(room,p,dict(x=x,y=1220))
+                self.assertEqual(p["x"],target)
         asyncio.run(walk())
 
     def test_deathmatch_cast_messages_for_all_heroes(self):

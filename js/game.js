@@ -1,4 +1,4 @@
-import {hullPath,wake,shipRig} from "./flagship.js";
+import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -3403,7 +3403,7 @@ export class Game {
     ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
-    const inset = this.port?0:dm?DM_EDGE:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
+    const inset = this.port?0:dm?WALL:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     this.bank=inset;
     this.sky=voyage(this);
     const width = this.room.width - inset*2;
@@ -3412,7 +3412,7 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if ((dm&&(top<560||top+halfH*2>2290)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
@@ -3429,7 +3429,7 @@ export class Game {
     if(this.port)portArt(ctx,this);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
-      if(dm)ctx.translate(0,DM_PAD);
+      if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
       drawRoomLife(ctx,this.time,false,!dm);
       ctx.restore();
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
@@ -3484,13 +3484,6 @@ export class Game {
     }
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
-    if(dm&&this.bounds.minY>48){
-      ctx.fillStyle="#040e1ec7";
-      for(const y of [0,this.bounds.maxY])ctx.fillRect(0,y,this.room.width,this.bounds.minY);
-      for(const y of [this.bounds.minY,this.bounds.maxY]){
-        ctx.fillStyle="#a88750";ctx.fillRect(0,y-3,this.room.width,6);
-      }
-    }
     battleArt(ctx,this);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){

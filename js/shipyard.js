@@ -151,7 +151,7 @@ export function lantern(c,x,y,ghost=false){
   oval(c,0,2,4,7,"#fff9c1");
   for(const dy of [-13,9]){c.fillStyle=metal(c,-14,28);c.fillRect(-14,dy,28,4)}
   for(const dx of [-7,6]){c.fillStyle="#54311c";c.fillRect(dx,-10,2,20)}
-  glow(c,0,0,52,ghost?"#32ffbf94":"#ff911c77");c.restore();
+  glow(c,0,0,52,ghost?"#41d5b54d":"#ff911c77");c.restore();
 }
 
 export function railSection(c,l){

@@ -80,11 +80,14 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
 export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x+(p.x<1220?-150:150),y:p.y+(p.y<672?-105:105)}));
-export const DM_PAD=778, DM_H=3120, DM_EDGE=210;
-export const DM_CENTER=[WORLD_W/2,WORLD_H/2+DM_PAD];
+export const DM_PAD=778, DM_W=3120, DM_H=WORLD_W, DM_EDGE=210;
+export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
+// Map transverse/longitudinal art coordinates into the east-facing arena.
+const deckPoint=([x,y])=>({x:y,y:DM_H-x});
+const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[316,850],[2124,2050],[2124,850],[316,2050],[1220,860],
-  [1220,2040],[345,1450],[2095,1450],[1220,365],[1220,2560]].map(([x,y])=>({x,y}));
-export const DM_PACKS=[[375,615],[2065,2285],[2065,615],[375,2285]].map(([x,y])=>({x,y}));
+  [1220,2040],[345,1450],[2095,1450],[1220,365],[1220,2560]].map(deckPoint);
+export const DM_PACKS=[[375,615],[2065,2285],[2065,615],[375,2285]].map(deckPoint);
 export const DM_LAGOONS=[];
 const portSide=[[735,48],[490,128],[315,285],[210,560],[210,2290],[295,2510],[520,2750],[850,2970],[1110,3072]];
 export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).reverse()];
@@ -92,7 +95,7 @@ export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).re
 // so running diagonally along the bow never catches on a stair-step collider.
 export const hullPlanes=deckOutline.map(([x,y],i)=>{
   const [u,v]=deckOutline[(i+1)%deckOutline.length],length=Math.hypot(u-x,v-y);
-  return {x,y,nx:(v-y)/length,ny:(x-u)/length};
+  return {...deckPoint([x,y]),nx:(x-u)/length,ny:(y-v)/length};
 });
 export function hullContact(x,y,r,body=null){
   let hit=false;
@@ -112,7 +115,7 @@ function mirroredDeck(parts){
 }
 export const DM_TIMBER=mirroredDeck([[350,964,36,128],[545,641,160,40],[1000,1292,114,28]]);
 export const CARGO=mirroredDeck([[960,811,58,58]])
-  .map((b,cargo)=>({...b,cargo}));
+  .map((b,cargo)=>({...deckBox(b),cargo}));
 
 export const HUB_W = 4320;
 export const HUB_H = 1000;
@@ -193,10 +196,10 @@ export function crateBoxes() {
 
 export function shotBlocks(mode) {
   if(mode==="dm")return [
-    {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_H-WALL,w:WORLD_W,h:WALL},
-    {x:0,y:0,w:DM_EDGE,h:DM_H},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_H},
-    ...DM_TIMBER,...plateauBoxes(true,DM_PLATFORMS).map(b=>({...b,y:b.y+DM_PAD})),...CARGO
-  ];
+    {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_W-WALL,w:WORLD_W,h:WALL},
+    {x:0,y:0,w:DM_EDGE,h:DM_W},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_W},
+    ...DM_TIMBER,...plateauBoxes(true,DM_PLATFORMS).map(b=>({...b,y:b.y+DM_PAD}))
+  ].map(deckBox).concat(CARGO);
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;
@@ -241,7 +244,7 @@ export function hubBlocks() {
 
 export function boundsFor(place, mode) {
   if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
-  if(mode==="dm")return {w:WORLD_W,h:DM_H,minX:DM_EDGE,minY:WALL,maxX:WORLD_W-DM_EDGE,maxY:DM_H-WALL};
+  if(mode==="dm")return {w:DM_W,h:DM_H,minX:WALL,minY:DM_EDGE,maxX:DM_W-WALL,maxY:DM_H-DM_EDGE};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };
   return { w: WORLD_W, h: WORLD_H, minX: INNER_X, minY: WALL, maxX: INNER_R, maxY: WORLD_H - WALL };
 }

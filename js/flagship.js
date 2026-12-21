@@ -1,10 +1,15 @@
-import {deckOutline,WORLD_W,DM_EDGE,DM_H} from "./map.js";
+import {deckOutline,WORLD_W,DM_EDGE,DM_W} from "./map.js";
 import {gun,metal,stud,railSection,rope,lantern,mast} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
+const localHull=new Path2D();
+for(const [x,y] of deckOutline)localHull.lineTo(x,y);
+localHull.closePath();
 export const hullPath=new Path2D();
-for(const [x,y] of deckOutline)hullPath.lineTo(x,y);
-hullPath.closePath();
+hullPath.addPath(localHull,new DOMMatrix([0,-1,1,0,0,WORLD_W]));
+export function shipAxes(c){
+  c.transform(0,-1,1,0,0,WORLD_W);
+}
 const center=WORLD_W/2;
 const lamps=[];
 const sides=deckOutline.map(([x,y],i)=>{
@@ -25,9 +30,9 @@ function disk(c,x,y,r,color){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
 }
 export function kraken(c,x,y){
-  c.save();c.translate(x,y);
+  c.save();c.translate(x,y);c.rotate(Math.PI/2);
   const brass=wash(c,-108,108,"#553719","#f6d692","#ab6c31","#ffe4a0","#866332");
-  glow(c,0,0,194,"#1bfcad47");
+  glow(c,0,0,194,"#1bfcad2a");
   for(const [r,v] of [[121,ink],[117,brass],[112,"#2c201a"],[101,brass],[98,"#082426"]])disk(c,0,0,r,v);
   for(let i=0;i<80;i++){
     c.rotate(Math.PI/40);c.fillStyle=i%5?gold:"#56ffbd";c.fillRect(-1,103,2,i%5?5:8);
@@ -105,7 +110,7 @@ function ensign(c){
     fold.lineTo(x+29,285);fold.bezierCurveTo(x-15,182,x+65,62,x,0);
     c.fill(fold);stroke(c,fold,2,"#86cfbd33");
   }
-  c.translate(117,134);c.rotate(Math.PI);
+  c.translate(117,134);c.rotate(-Math.PI/2);
   for(const d of [-1,1]){
     c.save();c.scale(d,1);
     c.fillStyle="#e1cf9f";c.fill(new Path2D("M-65 74 Q33 13 83 -7 Q60 15 -61 83Z"));
@@ -146,31 +151,31 @@ function prow(c){
   }
   c.fillStyle=metal(c,-22,44);c.fill(new Path2D("M-22 60H22L11 275L0 315L-11 275Z"));
   for(let i=0;i<5;i++){c.fillStyle=metal(c,-22,44,true);c.fillRect(-22+i*2,131+i*33,44-i*4,11)}
-  c.translate(0,68);c.scale(1.45,1.45);face(c);
+  c.translate(0,68);c.scale(1.45,1.45);c.rotate(Math.PI/2);face(c);
 }
 export function flagship(c){
   c.save();c.lineJoin="round";
 
-  c.save();c.clip(hullPath);
-  for(const [w,color] of [[175,"#04101b22"],[110,"#04101b35"],[54,"#08101771"],[13,"#916139"]])stroke(c,hullPath,w,color);
+  c.save();c.clip(localHull);
+  for(const [w,color] of [[175,"#04101b22"],[110,"#04101b35"],[54,"#08101771"],[13,"#916139"]])stroke(c,localHull,w,color);
   c.restore();
   // Place fittings on the seaward side of the collision line.
   c.save();
-  const outside=new Path2D();outside.rect(0,0,WORLD_W,DM_H);outside.addPath(hullPath);
+  const outside=new Path2D();outside.rect(0,0,WORLD_W,DM_W);outside.addPath(localHull);
   c.clip(outside,"evenodd");
-  for(const [w,color] of [[94,"#040e16"],[84,"#68402d"],[77,"#271919"],[70,"#a98051"]])stroke(c,hullPath,w,color);
+  for(const [w,color] of [[94,"#040e16"],[84,"#68402d"],[77,"#271919"],[70,"#a98051"]])stroke(c,localHull,w,color);
   c.restore();
   for(const {x,y,angle,length} of sides){
     c.save();c.translate(x,y);c.rotate(angle);c.translate(-3,-40);
     railSection(c,length+6);c.restore();
   }
   for(const [x,y] of lamps){
-    c.save();c.clip(hullPath);c.translate(x,y);
+    c.save();c.clip(localHull);c.translate(x,y);
     for(let i=-6;i<=6;i++){
       c.save();c.translate(0,i*10);c.scale(1,.035);
-      glow(c,0,0,144-12*Math.abs(i),"#61ffcf43");c.restore();
+      glow(c,0,0,144-12*Math.abs(i),"#61ffcf24");c.restore();
     }
-    c.restore();glow(c,x,y,165,"#13e7b53c");lantern(c,x,y,true);
+    c.restore();glow(c,x,y,165,"#229e8720");lantern(c,x,y,true);
   }
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+14);
@@ -191,9 +196,11 @@ export function flagship(c){
   }
   c.restore();
 }
-export function shipRig(c,t,sky,view){
+export function shipRig(c,t,sky,world){
+  const view=world&&{left:WORLD_W-world.bottom,right:WORLD_W-world.top,top:world.left,bottom:world.right};
   const wind=1+(sky?.wind||0)/200;
   c.save();
+  shipAxes(c);
   if(!view||view.top<70){
     const flag=sprite("ensign",235,290,ensign);
     c.save();c.translate(center,25);c.rotate(Math.PI);
@@ -235,10 +242,10 @@ export function shipLife(c,t,sky){
     c.scale(1,.32+.04*Math.sin(t*1.7));glow(c,0,0,340,"#000912af");c.restore();
   }
   c.globalCompositeOperation="lighter";
-  glow(c,center,1450,151+8*Math.sin(t*2),light+"29");
+  glow(c,center,1450,151+8*Math.sin(t*2),light+"17");
   for(const [x,y] of lamps){
     const pulse=Math.sin(t*4+x);
-    glow(c,x,y,119+13*pulse,light+"28");
+    glow(c,x,y,119+13*pulse,light+"15");
     c.fillStyle=light+"91";
     for(let i=0;i<3;i++){
       const age=(t*.31+x*.1+i/3)%1;
@@ -248,12 +255,12 @@ export function shipLife(c,t,sky){
   for(let i=0;i<14;i++){
     c.save();c.translate(418+i%4*512+54*Math.sin(t*.32+i),330+i*173);
     c.rotate(.23*Math.sin(i+t*.17));c.scale(1,.23);
-    glow(c,0,0,334,light+"13");c.restore();
+    glow(c,0,0,334,light+"0b");c.restore();
   }
   c.restore();
 }
 export function wake(c,t){
-  c.save();c.lineCap="round";
+  c.save();shipAxes(c);c.lineCap="round";
   for(const {x,y,length,angle} of sides){
     c.save();c.translate(x,y);c.rotate(angle);
     for(let i=0;i<3;i++){

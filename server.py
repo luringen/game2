@@ -173,6 +173,7 @@ def pack_spots(room):
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
 def arena_width(room):
+    if room['mode']=='dm':return DM_W
     return FORT_WIDTH if room["mode"] in WIDE else WORLD_W
 
 HILL_START = ((470,390),(2330,954),(2330,390),(470,954))
@@ -224,35 +225,43 @@ COVER = {
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
-DM_H, DM_EDGE, DM_PAD = 3120, 210, 778
-DM_CENTER=(WORLD_W//2,WORLD_H//2+DM_PAD)
+DM_W, DM_H, DM_EDGE, DM_PAD = 3120, WORLD_W, 210, 778
+DM_CENTER=(WORLD_H//2+DM_PAD,DM_H//2)
+
+# Ship artwork uses transverse, longitudinal coordinates. World +X points to the bow.
+def deck_point(u,v):
+    return v,DM_H-u
+
+def deck_box(u,v,w,h):
+    return v,DM_H-u-w,h,w
+
 # Inner face of the port rail. Starboard is its mirror (see js/map.js).
 DM_SIDE=((735,48),(490,128),(315,285),(210,560),(210,2290),(295,2510),(520,2750),(850,2970),(1110,3072))
 DM_PLANES=tuple((x,y,(u-x)/(v-y),math.hypot(u-x,v-y)/(v-y))
                 for (x,y),(u,v) in zip(DM_SIDE,DM_SIDE[1:]) if x!=u)
 
 def outside_hull(x,y,r):
-    margin=min(x,WORLD_W-x)
-    if margin<DM_EDGE+r or y<WALL+r or y>DM_H-WALL-r:return True
+    x,y=DM_H-y,x
+    margin=min(x,DM_H-x)
+    if margin<DM_EDGE+r or y<WALL+r or y>DM_W-WALL-r:return True
     if 560+r<y<2290-r:return False
     return any(margin<a+(y-b)*slope+r*scale-1e-6 for a,b,slope,scale in DM_PLANES)
 
-DM_SPAWNS=((316,850),(2124,2050),(2124,850),(316,2050),(1220,860),
-           (1220,2040),(345,1450),(2095,1450),(1220,365),(1220,2560))
-DM_PACKS=((375,615),(2065,2285),(2065,615),(375,2285))
-DM_HEALS=((575,430),(1865,430),(320,1450),(2120,1450),(600,2540),(1840,2540))
+DM_SPAWNS=((850, 2124), (2050, 316), (850, 316), (2050, 2124), (860, 1220), (2040, 1220), (1450, 2095), (1450, 345), (365, 1220), (2560, 1220))
+DM_PACKS=((615, 2065), (2285, 375), (615, 375), (2285, 2065))
+DM_HEALS=((430, 1865), (430, 575), (1450, 2120), (1450, 320), (2540, 1840), (2540, 600))
 
 def dm_corners(*boxes):
-    return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
+    return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
 
 DM_TIMBER = dm_corners((350,964,36,128),(545,641,160,40),(1000,1292,114,28))
 CARGO = dm_corners((960,811,58,58))
 CARGO_HP = 90
 DM_PLATS=tuple((i,k,x+(-150 if x<1220 else 150),y+(-105 if y<672 else 105),w,h,r) for i,k,x,y,w,h,r in PLATS)
-DM_CENTERS=[(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
-DM_FIXED = ((0,0,WORLD_W,WALL),(0,DM_H-WALL,WORLD_W,WALL),
-            (0,0,DM_EDGE,DM_H),(WORLD_W-DM_EDGE,0,DM_EDGE,DM_H),
-            *DM_TIMBER,*((x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes(DM_PLATS,escape=True)))
+DM_CENTERS=[deck_point(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
+DM_FIXED = ((0,0,DM_W,DM_EDGE),(0,DM_H-DM_EDGE,DM_W,DM_EDGE),
+            (0,0,WALL,DM_H),(DM_W-WALL,0,WALL,DM_H),
+            *DM_TIMBER,*(deck_box(x,y+DM_PAD,w,h) for x,y,w,h in plateau_boxes(DM_PLATS,escape=True)))
 
 def arena_height(room):
     if room["mode"]=="harbor":return harbor.HEIGHT
@@ -264,7 +273,7 @@ def spawns(room):
 def horizontal_limits(mode):
     if mode=="harbor":return 0,harbor.SIZE
     if mode=="dm":
-        return DM_EDGE,WORLD_W-DM_EDGE
+        return WALL,DM_W-WALL
     return (WALL,FORT_WIDTH-WALL) if mode in WIDE else (INNER_X,INNER_R)
 
 
@@ -3499,7 +3508,7 @@ async def main():
         server = await asyncio.start_server(handle, host, PORT)
     except OSError as error:
         raise SystemExit(f"Cannot listen on {host}:{PORT}. Check for another running server. {error}") from error
-    print(f"Hero Arena v{HERO_PROTOCOL} | Dead Man's Harbor + Deathmatch {WORLD_W} x {DM_H}", flush=True)
+    print(f"Hero Arena v{HERO_PROTOCOL} | Dead Man's Harbor + Deathmatch {DM_W} x {DM_H}", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Local game: http://127.0.0.1:{PORT}/", flush=True)
     if not LOCAL_ONLY:

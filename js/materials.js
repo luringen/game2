@@ -87,10 +87,10 @@ function createSea(){
       float edge=abs(d-13.-a*7.-b*8.-ripple*3.);
       float frost=(1.-smoothstep(0.,13.,edge))*(.44+.25*cap+.17*ripple);
       float sparkle=smoothstep(2.5,3.8,a+b+ripple+cap)*(.65+.35*sin(uvSea.y*11.+cap*4.));
-      float beam=abs(mod(p.y-1450.+ripple*10.+167.,334.)-167.);
+      float beam=abs(mod(p.x-1450.+ripple*10.+167.,334.)-167.);
       vec3 deep=mix(vec3(.006,.075,.105),vec3(.008,.23,.22),exp(-d*.005));
       deep+=vec3(.009,.058,.056)*(a+b+.65*ripple+.32*cap);
-      deep+=vec3(.04,.44,.27)*exp(-beam*.023-d*.009)*max(0.,cap+.5*ripple);
+      deep+=vec3(.04,.25,.19)*exp(-beam*.023-d*.009)*max(0.,cap+.5*ripple);
       color=vec4((deep+vec3(.33,.9,.82)*(frost+sparkle))*(1.-night*.46),1.);
       return;
     }

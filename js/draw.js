@@ -1,9 +1,9 @@
-import {flagship,shipLife,hullPath,kraken,shipRig} from "./flagship.js";
+import {flagship,shipLife,hullPath,kraken,shipRig,shipAxes} from "./flagship.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
-import {DM_PLATFORMS,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_PLATFORMS,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -150,24 +150,31 @@ export function deckCover(ctx,b,ghost=false){
   drawTimber(ctx,b);
   const x=b.x+b.w/2,y=b.y+b.h/2;
   lantern(ctx,x,y,ghost);
-  glow(ctx,x,y,112,ghost?"#30ffba51":"#ffa23855");
+  glow(ctx,x,y,112,ghost?"#36b59b28":"#ffa23855");
 }
 
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
-  canvas.width = wideDeck(mode)?FORT_WIDTH:WORLD_W;
+  canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
   const dm=mode==="dm";
   canvas.height = dm?DM_H:WORLD_H;
   const ctx = canvas.getContext("2d");
 
   const club = dm||mapId === "riviera";
-  if(dm){ctx.save();ctx.clip(hullPath)}
+  if(dm){ctx.save();ctx.clip(hullPath);shipAxes(ctx)}
   if(dm)ctx.translate(0,DM_PAD);
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
   if (dm && club) {
     ctx.save();ctx.translate(0,-DM_PAD);
-    deckFloor(ctx,WORLD_W,DM_H,[[1220,252,"THE QUARTERDECK","#f3bd72"],[560,750,"THE CARGO HOLD","#d39561"],[1880,750,"THE GUN DECK","#ff9752"],[1220,1671,"THE MAIN DECK","#7bd8c2"],[1220,2480,"THE BOW","#5adffc"],[1880,2170,"THE CURSED DECK","#b585ff"]]);
+    oak(ctx,WORLD_W,DM_W);
+    ctx.resetTransform();
+    ctx.textAlign="center";ctx.font="bold 21px Georgia";
+    ctx.fillStyle="#cec69e66";
+    for(const [x,y,label] of [[295,1220,"THE QUARTERDECK"],[750,1880,"THE CARGO HOLD"],
+      [750,560,"THE GUN DECK"],[1450,1440,"THE MAIN DECK"],[2690,1220,"THE BOW"],[2170,560,"THE CURSED DECK"]]){
+      ctx.fillText(label,x,y);
+    }
     ctx.restore();
 
     kraken(ctx,1220,672);
@@ -253,7 +260,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawPosters(ctx);
   }
   if(dm)ctx.translate(0,-DM_PAD);
-  if(dm){ctx.restore();flagship(ctx);return canvas}
+  if(dm){ctx.restore();ctx.save();shipAxes(ctx);flagship(ctx);ctx.restore();return canvas}
   ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
   ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
@@ -2666,7 +2673,7 @@ export function drawBeachLife(ctx, scene) {
   ctx.fillStyle = alarm ? `rgba(170, 8, 16, ${alarmFlash})` : "rgba(43, 38, 91, 0.10)";
   if(scene.danger)ctx.fillStyle="#040b38a8";
   const dm=scene.mode==="dm";
-  ctx.fillRect(0,0,wideDeck(scene.mode)?FORT_WIDTH:WORLD_W,dm?DM_H:WORLD_H);
+  ctx.fillRect(0,0,dm?DM_W:wideDeck(scene.mode)?FORT_WIDTH:WORLD_W,dm?DM_H:WORLD_H);
   if(scene.danger){
     // Cool pools of moonlight across the planks leave combat silhouettes readable.
     const tide=calm?0:Math.sin(time*.49)*18;
@@ -2678,13 +2685,14 @@ export function drawBeachLife(ctx, scene) {
     if(p)glow(ctx,p.x,p.y,174,p.monster?"#f4432540":"#4edcea32");
   }
   if(dm){
+    shipAxes(ctx);
     shipLife(ctx,calm?0:time,scene.sky);
     ctx.translate(0,DM_PAD);
   }
   ctx.globalCompositeOperation = "lighter";
   if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
     const pulse = alarm && !calm ? 0.55 + Math.sin(time * 6 + i) * 0.45 : 0.85 + Math.sin(time * 1.4 + i) * 0.08;
-    const color = dm ? `rgba(58,255,190,${.23*pulse})` : alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
+    const color = dm ? `rgba(58,255,190,${.105*pulse})` : alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
     const g = ctx.createRadialGradient(lamp.x, lamp.y, 4, lamp.x, lamp.y, 150);
     g.addColorStop(0, color);
     g.addColorStop(1, dm?"#18ce9000":"rgba(255,180,60,0)");
@@ -2843,15 +2851,15 @@ function drawHubLife(ctx, scene) {
 export function drawWorldFlagship(ctx,deck,x,y,length,time=0,markers=null,heading=0){
   ctx.save();
   ctx.translate(x,y);
-  ctx.rotate(heading-Math.PI/2);
-  ctx.scale(length/DM_H,length/DM_H);
-  ctx.translate(-WORLD_W/2,-DM_H/2);
+  ctx.rotate(heading);
+  ctx.scale(length/DM_W,length/DM_W);
+  ctx.translate(-DM_W/2,-DM_H/2);
   ctx.drawImage(deck,0,0);
   shipRig(ctx,time);
-  ctx.save();ctx.translate(0,DM_PAD);
+  ctx.save();shipAxes(ctx);ctx.translate(0,DM_PAD);
   drawRoomLife(ctx,time,false,false);
   ctx.restore();
-  shipLife(ctx,time);
+  ctx.save();shipAxes(ctx);shipLife(ctx,time);ctx.restore();
   if(markers)markers(ctx);
   ctx.restore();
 }
