@@ -20,8 +20,9 @@ class BelowDeck(TestCase):
             for i,(x,y) in enumerate(server.HUB_SEATS):
                 for p in (a,b):
                     # Approach each cushion from the open side facing the table.
-                    p.update(x=x+(88 if x<1820 else -88),y=y)
-                    self.assertFalse(any(server.circle_hits(p["x"],y,20,box)
+                    if i<6:p.update(x=x+(88 if x<1820 else -88),y=y)
+                    else:p.update(x=x,y=y-80)
+                    self.assertFalse(any(server.circle_hits(p["x"],p["y"],20,box)
                                          for box in server.range_cover(room)))
                 await sit(a,i)
                 await sit(b,i)
@@ -33,7 +34,7 @@ class BelowDeck(TestCase):
                 await sit(b,None)
             await sit(b,0)
             self.assertIsNone(b.get("seat"))
-            self.assertEqual(len(server.HUB_SEATS),10)
+            self.assertEqual(len(server.HUB_SEATS),8)
             for x,y in server.HUB_SPAWNS:
                 self.assertFalse(any(server.circle_hits(x,y,21,box) for box in server.range_cover(room)))
             sim=heroes.Arena(server,room,True)
@@ -416,7 +417,7 @@ class Deathmatch(TestCase):
         sim.cast(p,"reset",0)
         self.assertEqual(p["level"],3)
         p.update(level=1)
-        self.assertIsNone(sim.snapshot()["reset"])
+        self.assertNotIn("reset",sim.snapshot())
         wall=server.REFIT_COVER[-1]
         self.assertTrue(sim.blocked(wall[0],202,7))
         self.assertLess(wall[0]-heroes.REFIT_ORBS[0][0]+80,heroes.HOOK_RANGE)
@@ -752,19 +753,6 @@ class Deathmatch(TestCase):
         self.advance()
         self.assertFalse(self.sim.coins)
 
-    def test_reset_while_on_crystal(self):
-        sim=heroes.Arena(server,self.room,True)
-        p=self.wick
-        p.update(x=heroes.TRAINING_ORBS[-1][0],y=202,level=15)
-        sim.cast(p,"reset",0)
-        sim.train(p)
-        self.assertEqual(p["level"],1)
-        p["y"]=280
-        sim.train(p)
-        p["y"]=202
-        sim.train(p)
-        self.assertEqual(p["level"],3)
-
     def test_reset_and_partial_training_xp(self):
         p=self.wick
         sim=heroes.Arena(server,self.room,True)
@@ -780,8 +768,8 @@ class Deathmatch(TestCase):
         sim.hit(p,dict(npc="dummy",hp=1,x=3950,y=315),15,"a",0)
         self.assertEqual(p["shield"],8)
         sim.cast(p,"reset",0)
-        self.assertEqual(p["shield"],0)
-        self.assertEqual((p["level"],p["peak"],p["xp"],p["weapon"]),(1,1,0,1))
+        self.assertNotIn("reset",sim.snapshot())
+        self.assertEqual((p["level"],p["shield"]),(14,8))
 
     def test_vortex(self):
         self.sim.cast(self.hex,"e",0,0)

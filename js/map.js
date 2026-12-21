@@ -244,11 +244,12 @@ import {cabin} from "./cabin.js";
 const rect=([x,y,w,h])=>({x,y,w,h});
 export const RANGE_COVER=cabin.range.map(rect);
 export const deckSofas=cabin.sofas;
+const [tableX,tableY,tableW,tableH]=cabin.tables[0];
 export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,places})=>
-  (places===3?[-79,0,79]:[0]).map(offset=>({
-    x:x+w/2+15*turn,y:y+h/2+offset,
-    angle:turn===1?0:Math.PI
-  })));
+  (places===3?[-79,0,79]:[0]).map(offset=>{
+    const sx=x+w/2+15*turn,sy=y+h/2+offset-(turn===0?15:0);
+    return {x:sx,y:sy,angle:Math.atan2(tableY+tableH/2-sy,tableX+tableW/2-sx)};
+  }));
 export function freeSeat(f,players){
   let nearest=-1,distance=108;
   for(const [i,s] of deckSeats.entries()){

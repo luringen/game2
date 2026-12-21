@@ -123,11 +123,6 @@ window.addEventListener("pointerdown", (event) => {
   }
   if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
     const pos=game.screenToWorld(event.clientX,event.clientY);
-    const reset=game.battle?.reset;
-    if(reset&&Math.abs(pos.x-reset[0])<=91&&Math.abs(pos.y-reset[1])<=26&&
-       Math.hypot(game.player.x-reset[0],game.player.y-reset[1])<245){
-      game.net.send({t:"cast",slot:"reset"});return;
-    }
     const pad=nearbyMap(game.player);
     if(pad && overGate(pos,pad)){
       game.chooseMode(pad.id);
@@ -159,10 +154,6 @@ window.addEventListener("pointerup", (event) => {
   if (event.button === 2) input.mouse.right = false;
 });
 window.addEventListener("blur", () => input.clear());
-document.addEventListener("visibilitychange",()=>{
-  if(document.hidden)sfx.loungeSound(null,0);
-});
-
 function placeChat() {
   if (chatForm.classList.contains("hidden")) return;
   if (input.touch) {

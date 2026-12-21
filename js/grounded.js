@@ -89,19 +89,8 @@ function cushions(c){
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
     glow(c,cx,cy,201,"#a383ea28");
-    c.save();c.translate(cx,cy);c.rotate(-sofa.turn*Math.PI/2);
-    const wide=sofa.places===3;
+    c.save();c.translate(cx,cy);c.rotate(sofa.turn===0?Math.PI:-sofa.turn*Math.PI/2);
     seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
-    if(wide){
-      c.translate(cx<1820?77:-77,-48);
-      const folds=c.createLinearGradient(-24,0,24,0);
-      ["#230e37","#89548f","#4d2862","#6e4082","#301c56","#9368a5","#281138"].forEach((col,i)=>folds.addColorStop(i/6,col));
-      c.fillStyle=folds;c.fillRect(-24,0,48,66);
-      for(const d of [-17,-11,11,17]){
-        c.fillStyle="#e0b16688";c.fillRect(d,0,2,66);c.fillRect(-24,d+35,48,2);
-      }
-      for(let i=-23;i<=23;i+=4)c.fillRect(i,66,2,5);
-    }
     c.restore();
   }
 }
@@ -207,9 +196,7 @@ export function paintSaloon(c){
     c.save();c.translate(x,18);c.scale(span/128,.74);canvasFold(c);c.restore();
   }
 
-  for(const x of [2680,4206]){
-    barrel(c,x,1222);barrel(c,x+(x===2680?55:-55),1223);
-  }
+  barrel(c,2680,1222);barrel(c,2735,1223);
   for(const x of [1144,2506]){
     mast(c,x,1222,true);
     rope(c,x-27,1081,54,9);
@@ -363,7 +350,73 @@ function compartment(bow){
   return image;
 }
 
+// Match the outer edge of both compartments. Draw below the deck, in world space.
+const waterline=new Path2D(
+  "M1030 1 H4320 C4616 42 4894 289 5078 611 Q5114 670 5078 729 "+
+  "C4894 1051 4616 1298 4320 1339 H1030 Q614 1306 534 1025 "+
+  "Q440 670 534 315 Q614 34 1030 1Z"
+);
+function shipWater(c,left,right,t){
+  c.save();
+  c.lineJoin="round";
+  function rim(width,color){
+    c.strokeStyle=color;c.lineWidth=width;c.stroke(waterline);
+  }
+  // Submerged keel, shifting teal fringe and broken foam along the planks.
+  for(const [width,col] of [[214,"#01071b18"],[166,"#000c1c32"],[128,"#020d1e65"],[98,"#01647667"],[80,"#1ac7c673"]])rim(width,col);
+  // Curved sections break the waves differently from the long sides.
+  c.save();c.lineCap="round";
+  c.beginPath();c.rect(0,-200,1030,1740);c.rect(4320,-200,1000,1740);c.clip();
+  c.translate(2675,670);c.scale(1.018,1.06);c.translate(-2675,-670);
+  for(let i=0;i<3;i++){
+    c.setLineDash([[13,22,4,36,53,18,8,12],[2,18,15,37,5,9],[3,12,1,16,6,37]][i]);
+    c.lineDashOffset=t*(i===1?-31:18)+i*91;
+    c.translate(0,2*Math.sin(t*1.6+i));
+    rim(8-i*3,["#88fff663","#c9ffffbd","#e1fffedb"][i]);
+    c.translate(2675,670);c.scale(1.002,1.01);c.translate(-2675,-670);
+  }
+  c.restore();
+  for(const [width,col] of [[67,"#06121c"],[60,"#28363a"],[53,"#100e17"],[47,"#45262a"],[40,"#94613a"],[36,"#24191c"],[24,"#684127"],[20,"#211722"],[12,"#bc8853"]])rim(width,col);
+  for(const d of [-1,1]){
+    c.save();c.translate(0,d===1?1340:0);c.scale(1,d);
+    for(let x=1048;x<4310;x+=132){
+      if(x<left-100||x>right+100)continue;
+      c.fillStyle="#10151c";c.fillRect(x-9,0,18,30);
+      c.fillStyle=metal(c,x-7,14);c.fillRect(x-7,0,14,27);
+      stud(c,x,16);
+      if((x-1048)%396===0){
+        c.save();c.translate(x,39);c.scale(1,1.35);
+        glow(c,0,0,66,"#ffaf5538");c.restore();
+      }
+    }
+    const start=Math.max(1030,Math.floor(left/8)*8-24),end=Math.min(4320,right+24);
+    for(let layer=0;layer<3;layer++){
+      const swell=x=>Math.sin(x*.027+t*1.52+d)+.52*Math.cos(x*.054-t*2+layer)+.3*Math.sin(x*.13+t);
+      c.beginPath();
+      for(let x=start;x<end;x+=4){
+        const y=40+layer*11+(4+3*layer)*swell(x)+1.15*Math.sin(x*.27+t+layer);
+        if(Math.sin(x*.019-t+layer*7)+.4*Math.cos(x*.123+t)<layer*.38-.8)c.moveTo(x,y);
+        else c.lineTo(x,y);
+      }
+      c.lineWidth=7-layer*2;c.strokeStyle=["#3fffea42","#31cdd536","#56dce22d"][layer];c.stroke();
+      c.lineWidth=1.6;c.strokeStyle=["#baffea91","#88edf657","#83fff838"][layer];c.stroke();
+    }
+    for(let i=0;i<273;i++){
+      const x=1030+i*12+6*Math.sin(i+t);
+      if(x<left-40||x>right+40)continue;
+      const a=i*5.7+t*1.65;
+      const y=46+6*Math.sin(a)+6*Math.cos(.29*i+t)+i%7*3;
+      c.fillStyle=i%3?"#8afff6":"#edffff";
+      c.globalAlpha=.31+.28*Math.cos(a);
+      c.beginPath();c.ellipse(x,y,1+i%6,.7+i%3*.43,.17*Math.cos(a),0,Math.PI*2);c.fill();
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 export function drawCabinEnds(c,left,right,t){
+  shipWater(c,left,right,t);
   if(left<1030){
     const stern=ends[0]??=compartment(false);
     c.drawImage(stern,1030-stern.width,0);

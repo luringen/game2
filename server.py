@@ -55,7 +55,7 @@ HUB_SPAWNS=tuple((1820+dx,y) for y in (462,386,609) for dx in (0,-80,80,-160,160
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
 CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
-HUB_SEATS=[(s["x"]+s["w"]/2+15*s["turn"],s["y"]+s["h"]/2+dy)
+HUB_SEATS=[(s["x"]+s["w"]/2+15*s["turn"],s["y"]+s["h"]/2+dy-(0 if s["turn"] else 15))
            for s in CABIN["sofas"] for dy in ([-79,0,79] if s.get("places")==3 else [0])]
 RANGE_COVER=tuple(map(tuple,CABIN["range"]))
 CABIN_COVER=tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(

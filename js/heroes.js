@@ -170,9 +170,6 @@ export function heroEvent(g,m){
     g.fallFX({...f,x:m.x,y:m.y});
     g.spark(m.x,m.y+105,"#7ffff0",18);
     if(f.isPlayer)sfx.pulse(78,.28,.15);
-  }else if(m.kind==="reset"&&f){
-    f.ascend=undefined;f.pickupLevel=null;f.grapple=null;f.dodgeT=0;f.cooldown=0;f.spell=null;f.saber=false;
-    g.spark(m.x,m.y,"#ffca73",18);
   }
   else if(m.kind==="drain"){
     g.spark(m.x,m.y,"#35ff84",20);

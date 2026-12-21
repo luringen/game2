@@ -26,7 +26,6 @@ XP=(0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580)
 TRAINING_ORBS=[(3466+98*i,202) for i in range(7)]
 REFIT_ORBS=[(2976+98*i,202) for i in range(7)]
 REFIT_TRAP=(4030,202)
-RESET=(4120,315)
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,150,1.55)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
@@ -251,13 +250,7 @@ class Arena:
 
     def cast(self,p,slot,a,d=300):
         now=self.now
-        if slot=="reset" and self.practice and not self.refit and p["alive"] and dist(pos(p),RESET)<245:
-            reset(p,True)
-            p["skip_orb"]=next((pt for pt in TRAINING_ORBS if dist(pos(p),pt)<37),None)
-            p.update(wall_end=0,wall_ready=0,shield=0,drain_end=0,root=0,rope=None)
-            self.clear_attacks(p)
-            self.emit("reset",id=p["id"],x=p["x"],y=p["y"])
-            return
+        if slot=="reset":return
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         claws=active(p,"echo",now)
@@ -636,9 +629,6 @@ class Arena:
             self.emit("trap",id=p["id"],x=self.trap[0],y=self.trap[1],step=self.trap_step)
         else:
             if p["level"]>=len(XP):return
-            if p.get("skip_orb"):
-                if dist(pos(p),p["skip_orb"])<37:return
-                p.pop("skip_orb")
             for i,point in enumerate(self.orb_points):
                 if self.orbs[i]<=self.now and dist(pos(p),point)<37:
                     self.orbs[i]=self.now+3
@@ -733,7 +723,7 @@ class Arena:
                         break
 
     def snapshot(self):
-        return dict(**(dict(reset=None if self.refit else RESET,step=self.level_step,trapStep=self.trap_step,
+        return dict(**(dict(step=self.level_step,trapStep=self.trap_step,
                             orbs=[pt for pt,end in zip(self.orb_points,self.orbs) if end<=self.now],trap=self.trap) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     xpWait=[[c["x"],c["y"],round(c["at"]-self.now,2)] for c in self.coins
                             if c["at"]>self.now and not c.get("heal") and "expires" not in c],

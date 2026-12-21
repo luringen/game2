@@ -232,7 +232,7 @@ export function drawOffshore(ctx, x, y, w, h, time,g) {
     for(let i=0;i<60;i++){
       const u=(i*389)%4700-150+6*Math.sin(time*.4+i);
       const v=(i*647)%2180-420+3*Math.sin(time+i);
-      if(u>x+w+80||u<x-80||v<y-60||v>y+h+60||(u>1110&&u<4240&&v>45&&v<1290))continue;
+      if(u>x+w+80||u<x-80||v<y-60||v>y+h+60||(u>430&&u<5150&&v>-101&&v<1441))continue;
       driftIce(ctx,u,v,i);
     }
     ctx.fillStyle="#e0f6ffbb";

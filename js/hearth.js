@@ -36,7 +36,7 @@ function swag(c,x,y,width,sag){
   c.restore();
 }
 
-const bays=[[2433,72,114,145],[1520,1248,600,82]];
+const bays=[[2433,72,114,145]];
 function winterView(c,x,y,w,h){
   c.save();c.translate(x,y);
   c.shadowColor="#040b14";c.shadowBlur=15;

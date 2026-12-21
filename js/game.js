@@ -509,8 +509,6 @@ export class Game {
 
   update(dt) {
     const realDt=dt;
-    const inLounge=this.phase==="play"&&this.place==="hub"&&this.online&&!this.linkLost;
-    if(inLounge||sfx.cabin)sfx.loungeSound(inLounge?this.player:null,this.time);
     if(this.phaseName==="score"){
       this.remaining=Math.max(0,(this.phaseEnd-performance.now())/1000);
       return;
@@ -1763,7 +1761,6 @@ export class Game {
   }
 
   leaveNet() {
-    sfx.loungeSound(null,0);
     const net = this.net;
     this.net = null;
     this.online = false;
@@ -3608,7 +3605,8 @@ export class Game {
           ctx.translate(cushion.x-f.x,cushion.y-f.y+9);
           ctx.translate(f.x,f.y);ctx.scale(1,.87);ctx.translate(-f.x,-f.y);
           drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
-            moving:false,gait:0,unarmed:true},this.time,this.sky);
+            viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
+            moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky);
         }else drawCharacter(ctx,f,this.time,this.sky);
         if(this.grounded)fireCast(ctx,f,this.calm?0:this.time,false);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
