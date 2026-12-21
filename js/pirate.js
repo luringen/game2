@@ -277,23 +277,14 @@ export function drawCargo(c,b,hp){
  }
  const timber=wash(c,-r,r,"#ffcf74","#bf672e","#632a27");
  c.fillStyle="#110e2277";c.fillRect(4-r,7-r,b.w,b.h);
- if(b.cargo===1||b.cargo===2){
-   dot(c,0,0,r,ink);dot(c,0,0,r-3,timber);
-   dot(c,0,0,r-6,"#45232b");dot(c,0,0,r-9,"#bc6937");
-   for(let j=0;j<8;j++){
-     c.rotate(tau/8);dot(c,0,r-5,1.8,gold);
-   }
-   dot(c,0,0,14,"#7c2933");skull(c,0,0,.62);
- }else{
-   c.fillStyle=timber;c.fillRect(-r,-r,b.w,b.h);
-   c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(-r,-r,b.w,b.h);
-   for(let i=-1;i<=1;i++)line(c,i*13,-r,i*13,r,"#692c25",2);
-   for(const d of [-1,1]){
-     for(const [w,col] of [[11,"#602a29"],[7,"#ffbb58"]])line(c,3-r,d*(3-r),r-3,d*(r-3),col,w);
-     for(const e of [-1,1])dot(c,d*(r-5),e*(r-5),3,ink);
-   }
-   dot(c,0,0,13,ink);skull(c,0,0,.56);
+ c.fillStyle=timber;c.fillRect(-r,-r,b.w,b.h);
+ c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(-r,-r,b.w,b.h);
+ for(let i=-1;i<=1;i++)line(c,i*13,-r,i*13,r,"#692c25",2);
+ for(const d of [-1,1]){
+   for(const [w,col] of [[11,"#602a29"],[7,"#ffbb58"]])line(c,3-r,d*(3-r),r-3,d*(r-3),col,w);
+   for(const e of [-1,1])dot(c,d*(r-5),e*(r-5),3,ink);
  }
+ dot(c,0,0,r*.39,ink);skull(c,0,0,r*.023);
  if(hp<90){
    for(const d of hp<45?[-1,1]:[1]) {
      line(c,19*d,-19,8*d,-6,ink,4);line(c,8*d,-6,13*d,4,ink,4);

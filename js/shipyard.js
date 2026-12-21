@@ -25,7 +25,7 @@ export function stud(c,x,y){
 }
 
 // World-space oak. Shear the courses independently of physics and floor markings.
-export function oak(c,w,h){
+export function oak(c,w,h,warm=false){
   let seed=3819;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   c.save();
@@ -60,7 +60,7 @@ export function oak(c,w,h){
         shape(c,"#f9d99d66",2,z+2,38,z+1,5,z+3);
         c.restore();
       }
-      if(rand()<.14){
+      if(rand()<.14&&!warm){
         glow(c,l*.5,35,83,"#20ffc74d");
         shape(c,"#70ffdb",l*.21,36,l*.46,34,l*.49,30,l*.48,35,l*.77,36);
       }
@@ -71,11 +71,11 @@ export function oak(c,w,h){
   c.restore();
   c.save();
   c.globalCompositeOperation="multiply";
-  c.fillStyle=wash(c,0,h,"#334457","#b9aaa1","#99b9b8","#a8998a","#344753");c.fillRect(0,0,w,h);
+  c.fillStyle=warm?wash(c,0,h,"#927462","#dbb38e","#c7a582","#bc987c","#806752"):wash(c,0,h,"#334457","#b9aaa1","#99b9b8","#a8998a","#344753");c.fillRect(0,0,w,h);
   c.globalCompositeOperation="screen";
   for(let i=0;i<42;i++){
     c.save();c.translate(rand()*w,rand()*h);c.rotate(-.114);c.scale(1,.08+rand()*.21);
-    glow(c,0,0,100+rand()*270,"#89dadc19");c.restore();
+    glow(c,0,0,100+rand()*270,warm?"#edb97418":"#89dadc19");c.restore();
   }
   c.restore();
 }
@@ -192,7 +192,7 @@ export function platform(c,{x,y,w,h},timber){
   c.fillStyle=ink;c.fillRect(0,0,w,h);c.shadowColor="transparent";
   for(let j=0;j<10;j++){
     const v=j*h/10;
-    c.fillStyle=wash(c,v,v+16,"#987553","#684737","#50332c","#241d20");c.fillRect(0,v,w,16);
+    c.fillStyle=wash(c,v,v+16,"#ae7649","#87452c","#633326","#271918");c.fillRect(0,v,w,16);
   }
   for(const d of [-1,1]){
     c.save();c.translate(w/2,h/2);c.scale(1,d);c.translate(0,h/2-5);
@@ -213,7 +213,7 @@ export function platform(c,{x,y,w,h},timber){
     }
     c.restore();
   }
-  for(const b of [0,h-28])for(const a of [28,w/2+55])timber(c,{x:a,y:b,w:(w-110)/2-28,h:28});
+  for(const b of [0,h-28])for(const a of [0,w/2+55])timber(c,{x:a,y:b,w:(w-110)/2,h:28});
   for(const a of [14,w-14])for(const b of [16,h-16]){
     oval(c,a,b,16,16,metal(c,a-16,32,true),ink,2);
     oval(c,a,b,11,11,"#133535","#ecc07c",2);

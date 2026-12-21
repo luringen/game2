@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 14
+HERO_PROTOCOL = 15
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -225,7 +225,7 @@ COVER = {
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
-DM_W, DM_H, DM_EDGE, DM_PAD = 3120, WORLD_W, 210, 778
+DM_W, DM_H, DM_EDGE, DM_PAD = 3120, WORLD_W, 360, 728
 DM_CENTER=(WORLD_H//2+DM_PAD,DM_H//2)
 
 # Ship artwork uses transverse, longitudinal coordinates. World +X points to the bow.
@@ -236,7 +236,7 @@ def deck_box(u,v,w,h):
     return v,DM_H-u-w,h,w
 
 # Inner face of the port rail. Starboard is its mirror (see js/map.js).
-DM_SIDE=((735,48),(490,128),(315,285),(210,560),(210,2290),(295,2510),(520,2750),(850,2970),(1110,3072))
+DM_SIDE=((735,48),(525,210),(360,560),(360,2290),(450,2500),(660,2740),(930,2950),(1110,3072))
 DM_PLANES=tuple((x,y,(u-x)/(v-y),math.hypot(u-x,v-y)/(v-y))
                 for (x,y),(u,v) in zip(DM_SIDE,DM_SIDE[1:]) if x!=u)
 
@@ -247,17 +247,18 @@ def outside_hull(x,y,r):
     if 560+r<y<2290-r:return False
     return any(margin<a+(y-b)*slope+r*scale-1e-6 for a,b,slope,scale in DM_PLANES)
 
-DM_SPAWNS=((850, 2124), (2050, 316), (850, 316), (2050, 2124), (860, 1220), (2040, 1220), (1450, 2095), (1450, 345), (365, 1220), (2560, 1220))
-DM_PACKS=((615, 2065), (2285, 375), (615, 375), (2285, 2065))
-DM_HEALS=((430, 1865), (430, 575), (1450, 2120), (1450, 320), (2540, 1840), (2540, 600))
+DM_SPAWNS=((780,1900),(2020,540),(2020,1900),(780,540),(940,1220),
+           (1860,1220),(1400,1880),(1400,560),(305,1220),(2460,1220))
+DM_PACKS=((615,1870),(2285,570),(2285,1870),(615,570))
+DM_HEALS=((400,1730),(400,710),(1400,1970),(1400,470),(2420,1700),(2420,740))
 
 def dm_corners(*boxes):
     return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
 
-DM_TIMBER = dm_corners((350,964,36,128),(545,641,160,40),(1000,1292,114,28))
-CARGO = dm_corners((960,811,58,58))
+DM_TIMBER = dm_corners((630,1150,38,38),(940,292,38,38),(1030,1234,80,32))
+CARGO = dm_corners((850,430,92,92))
 CARGO_HP = 90
-DM_PLATS=tuple((i,k,x+(-150 if x<1220 else 150),y+(-105 if y<672 else 105),w,h,r) for i,k,x,y,w,h,r in PLATS)
+DM_PLATS=tuple((i,k,760 if x<1220 else 1500,-28 if y<672 else 1212,180,160,r) for i,k,x,y,w,h,r in PLATS)
 DM_CENTERS=[deck_point(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
 DM_FIXED = ((0,0,DM_W,DM_EDGE),(0,DM_H-DM_EDGE,DM_W,DM_EDGE),
             (0,0,WALL,DM_H),(DM_W-WALL,0,WALL,DM_H),

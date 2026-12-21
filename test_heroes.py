@@ -33,10 +33,10 @@ class Deathmatch(TestCase):
                     entry=(x+dx,y+dy)
                     self.assertTrue(server.deck_clear(self.room,entry,(x,y),server.RADIUS))
                     self.assertTrue(server.navigation.clear(entry,(x,y)))
-            self.assertTrue(server.room_blocked(self.room,x-65,y-108,server.RADIUS))
+            self.assertTrue(server.room_blocked(self.room,x-65,y-76,server.RADIUS))
 
     def test_rail_hooks_and_dash(self):
-        for x,y,a in [(2800,1220,0),(300,1220,3.142),(2710,1820,.83)]:
+        for x,y,a in [(2800,1220,0),(300,1220,3.142),(2710,1690,.83)]:
             p=self.wick
             p.update(x=x,y=y,hook_until=0)
             p["cd"]["hook"]=0
@@ -202,7 +202,7 @@ class Deathmatch(TestCase):
     def test_no_mobs_and_xp(self):
         self.assertFalse(self.sim.units)
         self.assertEqual(len(self.sim.coins),11)
-        self.rook.update(x=1450,y=1220)
+        self.rook.update(x=server.DM_CENTER[0],y=server.DM_CENTER[1])
         self.advance()
         self.assertGreater(self.rook["xp"],0)
         self.assertEqual(self.sim.coins[0]["at"],self.now+7)

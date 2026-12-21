@@ -25,14 +25,16 @@ export function voyage(g){
   const clock=g.port?75*(stage+clamp((elapsed-times[stage])/(times[stage+1]-times[stage]))):
     g.phaseName==="play"?300-g.remaining:g.matchTime;
   const age=g.phaseName==="ready"?0:g.phaseName==="freeze"?300:Math.max(0,clock||0);
-  const strength=.56;
+  // Start on natural oak, then fade in the curse like the other chapters.
+  const onset=g.port ? 1 : smooth(clamp(age/12));
+  const strength=g.port ? .56 : .44*onset;
   const i=Math.min(3,Math.floor((age+4)/75));
   const a=chapters[Math.max(0,i-1)],b=chapters[i];
   const k=i===0?0:smooth(clamp((age+4-i*75)/8));
   const t=g.calm?0:age, end=clamp((age-225)/75);
   const flash=!g.calm&&g.weather?Math.pow(Math.max(0,1-(g.weather[0]%6)*3),3):0;
   const mix=key=>blend(a[key],b[key],k);
-  return {a,b,k,t,end,strength,flash,light:mix("light"),sea:mix("sea"),zenith:mix("zenith"),deck:mix("deck"),
+  return {a,b,k,t,end,strength,flash,light:blend("#ffb04e",mix("light"),onset),sea:mix("sea"),zenith:mix("zenith"),deck:mix("deck"),
     wind:a.wind*(1-k)+b.wind*k,pulse:.5+.5*Math.sin(t*(2+end*2.7))};
 }
 

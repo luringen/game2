@@ -79,17 +79,17 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 }));
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
-export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x+(p.x<1220?-150:150),y:p.y+(p.y<672?-105:105)}));
-export const DM_PAD=778, DM_W=3120, DM_H=WORLD_W, DM_EDGE=210;
+export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x<1220?760:1500,y:p.y<672?-28:1212,w:180,h:160}));
+export const DM_PAD=728, DM_W=3120, DM_H=WORLD_W, DM_EDGE=360;
 export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
 // Map transverse/longitudinal art coordinates into the east-facing arena.
 const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
-export const DM_SPAWNS=[[316,850],[2124,2050],[2124,850],[316,2050],[1220,860],
-  [1220,2040],[345,1450],[2095,1450],[1220,365],[1220,2560]].map(deckPoint);
-export const DM_PACKS=[[375,615],[2065,2285],[2065,615],[375,2285]].map(deckPoint);
+export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
+  [1860,1220],[1400,1880],[1400,560],[305,1220],[2460,1220]].map(([x,y])=>({x,y}));
+export const DM_PACKS=[[615,1870],[2285,570],[2285,1870],[615,570]].map(([x,y])=>({x,y}));
 export const DM_LAGOONS=[];
-const portSide=[[735,48],[490,128],[315,285],[210,560],[210,2290],[295,2510],[520,2750],[850,2970],[1110,3072]];
+const portSide=[[735,48],[525,210],[360,560],[360,2290],[450,2500],[660,2740],[930,2950],[1110,3072]];
 export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).reverse()];
 // Inward normals of the convex hull. Resolve circular bodies along the normal
 // so running diagonally along the bow never catches on a stair-step collider.
@@ -113,8 +113,8 @@ function mirroredDeck(parts){
   return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
     [y,WORLD_H+2*DM_PAD-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
-export const DM_TIMBER=mirroredDeck([[350,964,36,128],[545,641,160,40],[1000,1292,114,28]]);
-export const CARGO=mirroredDeck([[960,811,58,58]])
+export const DM_TIMBER=mirroredDeck([[630,1150,38,38],[940,292,38,38],[1030,1234,80,32]]);
+export const CARGO=mirroredDeck([[850,430,92,92]])
   .map((b,cargo)=>({...deckBox(b),cargo}));
 
 export const HUB_W = 4320;

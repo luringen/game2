@@ -153,6 +153,7 @@ export function deckCover(ctx,b,ghost=false){
   glow(ctx,x,y,112,ghost?"#36b59b28":"#ffa23855");
 }
 
+const deckLights=[[780,1220],[2020,1220],[310,1220],[2890,1220]].map(([u,v])=>({x:v,y:u-DM_PAD}));
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -167,14 +168,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const CRATES=terrain(mode);
   if (dm && club) {
     ctx.save();ctx.translate(0,-DM_PAD);
-    oak(ctx,WORLD_W,DM_W);
-    ctx.resetTransform();
-    ctx.textAlign="center";ctx.font="bold 21px Georgia";
-    ctx.fillStyle="#cec69e66";
-    for(const [x,y,label] of [[295,1220,"THE QUARTERDECK"],[750,1880,"THE CARGO HOLD"],
-      [750,560,"THE GUN DECK"],[1450,1440,"THE MAIN DECK"],[2690,1220,"THE BOW"],[2170,560,"THE CURSED DECK"]]){
-      ctx.fillText(label,x,y);
-    }
+    oak(ctx,WORLD_W,DM_W,true);
     ctx.restore();
 
     kraken(ctx,1220,672);
@@ -241,13 +235,13 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       drawTimber(ctx,{x,y,w:12,h:104});
     }
   }
-  for (const lamp of LAMPS) dm?lantern(ctx,lamp.x,lamp.y,true):drawLampPost(ctx, lamp);
+  for (const lamp of dm?deckLights:LAMPS) dm?lantern(ctx,lamp.x,lamp.y):drawLampPost(ctx, lamp);
 
   if (club) {
     ctx.save();
     if(dm){
       ctx.translate(0,-DM_PAD);
-      for(const b of DM_TIMBER)deckCover(ctx,b,true);
+      for(const b of DM_TIMBER)deckCover(ctx,b);
     }
     else {
       ctx.translate(INNER_X,0);
@@ -2690,18 +2684,18 @@ export function drawBeachLife(ctx, scene) {
     ctx.translate(0,DM_PAD);
   }
   ctx.globalCompositeOperation = "lighter";
-  if(!wideDeck(scene.mode))LAMPS.forEach((lamp, i) => {
+  if(!wideDeck(scene.mode))(dm?deckLights:LAMPS).forEach((lamp, i) => {
     const pulse = alarm && !calm ? 0.55 + Math.sin(time * 6 + i) * 0.45 : 0.85 + Math.sin(time * 1.4 + i) * 0.08;
-    const color = dm ? `rgba(58,255,190,${.105*pulse})` : alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
+    const color = dm ? `rgba(255,176,69,${.105*pulse})` : alarm ? `rgba(255, 64, 48, ${0.22 * pulse})` : `rgba(255, 196, 90, ${0.28 * pulse})`;
     const g = ctx.createRadialGradient(lamp.x, lamp.y, 4, lamp.x, lamp.y, 150);
     g.addColorStop(0, color);
-    g.addColorStop(1, dm?"#18ce9000":"rgba(255,180,60,0)");
+    g.addColorStop(1, dm?"#ffb44a00":"rgba(255,180,60,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(lamp.x, lamp.y, 150, 0, Math.PI * 2);
     ctx.fill();
     if(!calm){
-      ctx.fillStyle=dm?"#8afeda":"#ffdb8d";
+      ctx.fillStyle=dm?"#ffdb98":"#ffdb8d";
       for(let j=0;j<5;j++){
         const age=(time*.48+j*.21+i*.33)%1;
         ctx.globalAlpha=(1-age)*.72;

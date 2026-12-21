@@ -32,13 +32,13 @@ function disk(c,x,y,r,color){
 export function kraken(c,x,y){
   c.save();c.translate(x,y);c.rotate(Math.PI/2);
   const brass=wash(c,-108,108,"#553719","#f6d692","#ab6c31","#ffe4a0","#866332");
-  glow(c,0,0,194,"#1bfcad2a");
+  glow(c,0,0,194,"#fdaf3e20");
   for(const [r,v] of [[121,ink],[117,brass],[112,"#2c201a"],[101,brass],[98,"#082426"]])disk(c,0,0,r,v);
   for(let i=0;i<80;i++){
-    c.rotate(Math.PI/40);c.fillStyle=i%5?gold:"#56ffbd";c.fillRect(-1,103,2,i%5?5:8);
+    c.rotate(Math.PI/40);c.fillStyle=i%5?gold:"#ffd177";c.fillRect(-1,103,2,i%5?5:8);
     if(!(i%10))stud(c,0,108);
   }
-  glow(c,0,0,99,"#12da9561");c.lineCap="round";
+  glow(c,0,0,99,"#ad6b2442");c.lineCap="round";
   const arms=["M15 -15 C58 0 52 -57 72 -38 C85 -22 60 -22 65 -34",
     "M18 -6 C44 29 73 -15 82 7 C87 24 65 24 71 12",
     "M12 -3 C10 40 77 17 61 48 C55 60 33 47 49 40",
@@ -51,7 +51,7 @@ export function kraken(c,x,y){
     c.restore();
   }
   c.fillStyle=brass;c.fill(new Path2D("M0 -77 C-56 -76 -24 -34 -27 -14 Q0 16 27 -14 C24 -34 56 -76 0 -77"));
-  for(const d of [-1,1]){disk(c,d*15,-18,6,ink);disk(c,d*15,-18,3,"#72ffda")}
+  for(const d of [-1,1]){disk(c,d*15,-18,6,ink);disk(c,d*15,-18,3,"#ffd47d")}
   c.restore();
 }
 
@@ -79,7 +79,7 @@ function yard(c){
       c.fillStyle=metal(c,x-11,22);c.fillRect(x-11,-211,22,44);
       stud(c,x,-190);
     }
-    line(c,87,-173,87,-101);lantern(c,87,-89,true);
+    line(c,87,-173,87,-101);lantern(c,87,-89);
     c.restore();
   }
   c.scale(1.33,1.35);mast(c,0,0,true);
@@ -93,8 +93,8 @@ function canvasFold(c){
   for(let i=0;i<6;i++){
     const p=new Path2D();p.moveTo(0,0);p.lineTo(128,0);
     p.quadraticCurveTo(89-i*9,162-i*22,0,0);
-    c.fillStyle=wash(c,0,82-i*11,"#011315","#083d35","#18735c","#0b362d","#031517");
-    c.fill(p);stroke(c,p,1.7,i?"#48ac8870":gold);
+    c.fillStyle=wash(c,0,82-i*11,"#210e15","#7f2021","#cf4731","#721921","#2c0f1a");
+    c.fill(p);stroke(c,p,1.7,i?"#ffb37690":gold);
   }
   for(const x of [0,128])for(let i=-1;i<=1;i++)line(c,x+i*4,0,x+i*4,19);
 }
@@ -126,7 +126,7 @@ function face(c){
     c.save();c.scale(d,1);
     c.fillStyle=ink;c.fill(new Path2D("M4 -11 Q20 -19 32 -23 Q38 -4 23 4 Q5 8 4 -11"));
     c.fillStyle="#64402b";c.fill(new Path2D("M37 -4 L20 12 L20 22 L41 3Z M4 -17 L29 -31 L7 -24Z"));
-    glow(c,17,-7,14,"#43ffa984");disk(c,17,-7,3,"#86ffe3");
+    glow(c,17,-7,14,"#ffab4384");disk(c,17,-7,3,"#ffcf69");
     c.restore();
     for(let i=1;i<=2;i++){c.fillStyle=ink;c.fillRect(i*d*7,23,2,15)}
   }
@@ -136,7 +136,7 @@ function prow(c){
   c.translate(300,16);
   for(const d of [-1,1]){
     c.save();c.scale(d,1);
-    line(c,30,271,290,-12);
+    line(c,10,264,180,-12);
     for(let j=0;j<10;j++){
       c.save();c.translate(20,j*7);c.rotate(j*.104-.25);c.scale(1-j*.051,1);
       const feather=new Path2D("M0 0 Q98 35 218 -6 Q161 68 0 36Z");
@@ -153,8 +153,29 @@ function prow(c){
   for(let i=0;i<5;i++){c.fillStyle=metal(c,-22,44,true);c.fillRect(-22+i*2,131+i*33,44-i*4,11)}
   c.translate(0,68);c.scale(1.45,1.45);c.rotate(Math.PI/2);face(c);
 }
+// Decorative future treasure spawn. No pickup or collision until the event exists.
+function treasure(c){
+  c.save();c.translate(2740,1220);
+  c.fillStyle=wash(c,-100,100,"#530d19","#992431","#420c15");
+  c.fillRect(-69,-103,138,206);
+  for(const w of [67,60]){
+    c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(-w,-w-34,2*w,2*w+68);
+    for(const d of [-1,1])for(let x=-65;x<66;x+=5)c.fillRect(x,d*102,2,7);
+  }
+  c.shadowBlur=15;c.shadowOffsetY=8;c.shadowColor=ink;
+  c.fillStyle=wash(c,-75,75,"#3e1b14","#96542c","#572615","#311611");
+  c.fillRect(-45,-74,90,148);c.shadowBlur=0;c.shadowOffsetY=0;
+  for(let i=-38;i<=38;i+=15){c.fillStyle="#2a100c80";c.fillRect(i,-74,2,148)}
+  for(const y of [-73,-50,37,60]){
+    c.fillStyle=metal(c,-46,92);c.fillRect(-46,y,92,13);
+    for(const x of [-36,0,36])stud(c,x,y+7);
+  }
+  disk(c,-36,0,19,gold);disk(c,-36,-3,6,ink);c.fillStyle=ink;c.fillRect(-39,0,6,10);
+  c.restore();
+}
 export function flagship(c){
   c.save();c.lineJoin="round";
+  c.save();c.resetTransform();treasure(c);c.restore();
 
   c.save();c.clip(localHull);
   for(const [w,color] of [[175,"#04101b22"],[110,"#04101b35"],[54,"#08101771"],[13,"#916139"]])stroke(c,localHull,w,color);
@@ -173,23 +194,36 @@ export function flagship(c){
     c.save();c.clip(localHull);c.translate(x,y);
     for(let i=-6;i<=6;i++){
       c.save();c.translate(0,i*10);c.scale(1,.035);
-      glow(c,0,0,144-12*Math.abs(i),"#61ffcf24");c.restore();
+      glow(c,0,0,144-12*Math.abs(i),"#ffd48c30");c.restore();
     }
-    c.restore();glow(c,x,y,165,"#229e8720");lantern(c,x,y,true);
+    c.restore();glow(c,x,y,165,"#ff99254a");lantern(c,x,y);
   }
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+14);
-    for(const y of [644,1010,1270,1620,1880,2220]){
+    for(const y of [610,945,1200,1640,1900,2180]){
       c.save();c.translate(x,y);c.scale(1.16,1.16);gun(c,0,0,d);
       for(const z of [-17,17]){disk(c,0,z,9,metal(c,-9,18));stud(c,0,z)}
       c.restore();
     }
     // Quarter galleries and paired bow guns follow the rake of the rail.
-    for(const [dx,y,a] of [[681,103,-1.23],[875,231,-.85],[837,2630,.75],[551,2868,.98]]){
+    for(const [dx,y,a] of [[599,118,-.93],[773,338,-.43],[750,2590,.72],[473,2820,.92]]){
       c.save();c.translate(center+d*dx,y);c.rotate(d*a);gun(c,0,0,d);c.restore();
     }
     c.save();c.translate(center+d*113,3081);c.rotate(-d*.374);
     rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
+  }
+  // Paired pennants are wrapped around the rail, outside the traversable deck.
+  for(const d of [-1,1])for(const y of [730,1960]){
+    c.save();c.translate(center+d*(center-DM_EDGE+14),y);c.rotate(Math.PI/2);
+    const cloth=new Path2D("M-62 -103 Q0 -88 62 -103 L51 -71 V71 L62 103 Q0 88 -62 103 L-51 71 V-71Z");
+    c.fillStyle=wash(c,-103,103,"#ad452c","#591225","#281019","#751b26","#a84630");
+    c.fill(cloth);stroke(c,cloth,3,gold);
+    for(const z of [-64,64]){
+      c.save();c.translate(0,z);c.scale(.37,.37);face(c);c.restore();
+    }
+    c.fillStyle=wash(c,-31,31,"#351512","#ba8143","#513121","#210f0e");c.fillRect(-76,-31,152,62);
+    for(const a of [-74,-40,32,66]){c.fillStyle=metal(c,a,10);c.fillRect(a,-34,10,68)}
+    c.restore();
   }
   for(const [x,y] of deckOutline){
     disk(c,x,y,17,ink);disk(c,x,y,14,metal(c,x-14,28));disk(c,x,y,8,"#244344");stud(c,x,y);
@@ -215,8 +249,8 @@ export function shipRig(c,t,sky,world){
   if(!view||view.bottom>3020)c.drawImage(sprite("prow",600,340,prow),center-300,3050);
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+15);
-    if(view&&(view.top>2060||view.bottom<840||(d<0?view.left>x+90:view.right<x-90)))continue;
-    c.save();c.translate(x,1450);c.rotate(d*Math.PI/2);
+    if(view&&(view.top>2020||view.bottom<780||(d<0?view.left>x+90:view.right<x-90)))continue;
+    c.save();c.translate(x,1400);c.rotate(d*Math.PI/2);
     const sway=Math.sin(t*1.6*wind)*.014;
     c.transform(1,0,sway,1,0,0);
     for(const v of [-1,1]){
@@ -235,14 +269,14 @@ export function shipRig(c,t,sky,world){
   c.restore();
 }
 export function shipLife(c,t,sky){
-  const light=sky?.light||"#54ffd0";
+  const light=sky?.light||"#ffb04e";
   c.save();
   for(const d of [-1,1]){
-    c.save();c.translate(center+d*(center-DM_EDGE),1450);c.rotate(d*Math.PI/2);
+    c.save();c.translate(center+d*(center-DM_EDGE),1400);c.rotate(d*Math.PI/2);
     c.scale(1,.32+.04*Math.sin(t*1.7));glow(c,0,0,340,"#000912af");c.restore();
   }
   c.globalCompositeOperation="lighter";
-  glow(c,center,1450,151+8*Math.sin(t*2),light+"17");
+  glow(c,center,1400,151+8*Math.sin(t*2),light+"17");
   for(const [x,y] of lamps){
     const pulse=Math.sin(t*4+x);
     glow(c,x,y,119+13*pulse,light+"15");
