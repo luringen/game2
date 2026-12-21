@@ -321,6 +321,118 @@ class Deathmatch(TestCase):
         self.assertGreater(heroes.public(p,self.now)["cds"][2],2)
         self.assertEqual(p["x"],900)
 
+    def shark_duel(self):
+        p,v=self.hex,self.wick
+        p.update(look="riptide",x=1100,y=1220)
+        heroes.reset(p)
+        v.update(x=1300,y=1220)
+        self.rook.update(y=850)
+        self.pearl.update(y=1600)
+        return p,v
+
+    def test_fang_and_saltbite(self):
+        p,v=self.shark_duel()
+        p["level"]=15
+        self.sim.cast(p,"3",0)
+        self.sim.cast(p,"a",0)
+        self.advance(6)
+        self.assertEqual(v["hp"],112-23)
+        self.sim.cast(p,"a",0)
+        self.assertEqual(len(self.sim.shots),0)
+        self.assertEqual(p["weapon"],1)
+        self.sim.cast(p,"e",0)
+        self.advance(7)
+        self.assertEqual(v["hp"],112-23-6-8)
+        self.assertGreater(v["air"],self.now)
+        self.assertFalse(self.sim.salt)
+
+    def test_fang_expires_without_tracking(self):
+        p,v=self.shark_duel()
+        v["y"]+=60
+        self.sim.cast(p,"a",0)
+        self.advance(19)
+        self.assertFalse(self.sim.shots)
+        self.assertEqual(v["hp"],112)
+
+    def test_saltbite_needs_a_different_hit_before_expiry(self):
+        p,v=self.shark_duel()
+        self.sim.cast(p,"a",0)
+        self.advance(31)
+        self.sim.cast(p,"a",0)
+        self.advance(7)
+        self.assertEqual(v["hp"],112-46)
+        self.advance(61)
+        self.assertFalse(self.sim.salt)
+        self.sim.cast(p,"e",0)
+        self.advance(7)
+        self.assertEqual(v["hp"],112-46-6)
+
+    def test_undertow_arm_and_auto_release(self):
+        p,v=self.shark_duel()
+        self.sim.cast(p,"m",0,200)
+        self.advance(5)
+        self.assertFalse(heroes.public(p,self.now)["pull"])
+        self.sim.cast(p,"m",0,200)
+        self.advance(5)
+        self.assertGreater(heroes.public(p,self.now)["pull"],0)
+        self.advance(20)
+        self.assertEqual(v["hp"],112)
+        self.advance(3)
+        self.assertEqual(v["hp"],103)
+        self.assertFalse(heroes.public(p,self.now)["pull"])
+
+    def test_maw_can_be_dodged(self):
+        p,v=self.shark_duel()
+        self.sim.cast(p,"r",0,200)
+        self.advance(19)
+        self.assertEqual(v["hp"],112)
+        v["dodge"]=True
+        self.advance(4)
+        self.assertEqual(v["hp"],112)
+        self.sim.cast(p,"r",0,200)
+        self.assertFalse(self.sim.zones)
+
+    def test_pull_recast_and_bite(self):
+        p,v=self.shark_duel()
+        self.sim.cast(p,"m",0,280)
+        self.advance(5)
+        self.sim.cast(p,"r",0,280)
+        self.advance(10)
+        self.sim.cast(p,"m",math.pi,15)
+        self.advance(6)
+        self.assertAlmostEqual(v["x"],1374)
+        self.assertEqual(v["hp"],103)
+        self.advance(6)
+        self.assertEqual(v["hp"],49)
+        self.assertFalse(self.sim.zones)
+
+    def test_breakwater_front_and_back(self):
+        p,v=self.shark_duel()
+        v["x"]=1210
+        self.sim.cast(p,"q",0)
+        self.sim.projectile(v,math.pi,"a",20,500,700,5)
+        self.advance(4)
+        self.assertTrue(self.sim.zones[0]["charged"])
+        self.assertEqual(p["hp"],110)
+        self.advance(7)
+        self.assertEqual(v["hp"],80)
+        self.assertAlmostEqual(v["x"],1288)
+        self.sim.projectile(self.pearl,0,"a",20,500,700,5)
+        self.sim.shots[-1].update(x=1010,y=1220)
+        p["cd"].clear()
+        self.sim.cast(p,"q",0)
+        self.advance(4)
+        self.assertEqual(p["hp"],90)
+
+    def test_maw_respects_cover(self):
+        p,v=self.shark_duel()
+        v["x"]=1250
+        with patch.object(self.sim,"blocked",lambda x,y,r:1190<x<1210):
+            self.sim.cast(p,"r",0,155)
+            self.assertLessEqual(self.sim.zones[0]["x"],1190)
+            self.advance(23)
+            self.assertEqual(v["hp"],112)
+
     def test_tidal_wall(self):
         self.hex.update(look="riptide",x=1100)
         self.wick.update(x=1290,y=1150)

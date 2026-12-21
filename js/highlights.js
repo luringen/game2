@@ -22,7 +22,10 @@ import {shipAxes,shipRig} from "./flagship.js";
 import {CARGO,DM_PAD,DM_X,WALL,INNER_X} from "./map.js";
 
 const gold="#ffda79",mint="#57ffdd",ink="#051428",tau=2*Math.PI;
-const weapons={pistol:"Pistol",shell:"Shotgun",ak:"Pulse Laser",arc:"Arc Cannon",
+const weapons={
+  riptidefang:"Reef Fang",riptideundertow:"Undertow",riptidebreakwater:"Breakwater",
+  riptidecrest:"Tidal Wall",riptidemaw:"Deadwater Maw",
+  pistol:"Pistol",shell:"Shotgun",ak:"Pulse Laser",arc:"Arc Cannon",
   sniper:"Void Sniper",knife:"Knife",blade:"Phantom Blade",golden:"Golden Gun",blast:"Suicide Bomber",
   grenade:"Grenade",orbit:"Crown fire",bubble:"Bubble",coconut:"Coconut",starfish:"Starfish"};
 export function weaponName(id){

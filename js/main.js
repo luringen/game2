@@ -33,7 +33,7 @@ const input = {
     this.buffer?.clear();
     this.mouse.down = false;
     this.mouse.right = false;
-    this.mouse.shotTap=this.mouse.hookTap=false;
+    this.mouse.shotTap=this.mouse.pullTap=this.mouse.hookTap=false;
   },
 };
 
@@ -99,7 +99,8 @@ canvas.addEventListener("mousedown", event => {
      (game.chase && game.player.monster)) return;
   event.preventDefault();
   pointerPos(event);
-  input.mouse.hookTap = true;
+  if(game.player.look.key==="riptide"&&game.player.hero&&!game.chase)input.mouse.pullTap=true;
+  else input.mouse.hookTap = true;
 });
 // Mouse 5 remains an alternate hook binding.
 for(const type of ["mousedown","mouseup","auxclick"]){
@@ -366,11 +367,8 @@ function selectLook(look) {
     neighbour.src=asset(wrap(index+delta));
   }
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
-  const [name,detail,,,cooldown,icon]=kit.skills[1];
-  const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
-  title.textContent="E   "+name+"  \u00b7  "+cooldown+"s";
-  body.textContent=detail;
-  ability.setAttribute("aria-label",look.name+" - "+title.textContent+" - "+detail);
+  const [name,detail,,,cooldown]=kit.skills[1];
+  ability.setAttribute("aria-label",look.name+" - "+name+" "+cooldown+"s - "+detail);
   const correction={jet:"Sprint at high speed for 1 second.",tick:"Rewind yourself 3 seconds in time."}[look.key];
   ability.replaceChildren();
   if(correction){
@@ -378,14 +376,25 @@ function selectLook(look) {
     text.textContent=correction;
     ability.append(text);
   }
-  const glyph=document.createElement("canvas");
-  glyph.width=glyph.height=26;
-  const pen=glyph.getContext("2d");
-  pen.strokeStyle=kit.color;
-  pen.lineWidth=2;
-  pen.stroke(new Path2D(icons[icon]));
-  row.append(glyph,title,body);
-  summary.replaceChildren(row);
+  const entries=kit.primary?[
+    ["Passive",[kit.passive,kit.trait,0,0,0,"curse"]],
+    ["M1",kit.primary],["M2",kit.secondary],
+    ...kit.skills.map((skill,i)=>["QER"[i],skill]),
+    ["Space",["Dash","Dodge in your movement direction. Shift grapples to cover.",0,0,0,"dash"]]
+  ]:[["E",kit.skills[1]]];
+  summary.replaceChildren(...entries.map(([key,[spell,description,,,cd,symbol]])=>{
+    const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
+    title.textContent=key+"   "+spell+(cd?"  ·  "+cd+"s":"");
+    body.textContent=description;
+    const glyph=document.createElement("canvas");
+    glyph.width=glyph.height=26;
+    const pen=glyph.getContext("2d");
+    pen.strokeStyle=kit.color;
+    pen.lineWidth=2;
+    pen.stroke(new Path2D(icons[symbol]));
+    row.append(glyph,title,body);
+    return row;
+  }));
 }
 
 selectLook(selected);
@@ -683,7 +692,7 @@ function frame(now) {
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
-  input.mouse.shotTap=input.mouse.hookTap=false;
+  input.mouse.shotTap=input.mouse.pullTap=input.mouse.hookTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
   placeChat();

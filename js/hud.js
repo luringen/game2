@@ -125,10 +125,18 @@ export function abilities(h){
     }
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","hook",f.grappleCd,state?.hookMax??7.5,!!f.grapple);
+  const shark=f.look.key==="riptide";
+  if(shark){
+    const [name,desc,,,max,icon]=k.secondary;
+    add("wall","M2","pull",state?.pull?0:state?.cds[4],max,!!state?.pull);
+    Object.assign(list.at(-1),{name,icon,desc,max,rank:1,recast:state?.pull?"PULL":null});
+  }
+  add("hook",shark?"SHIFT":"M2","hook",f.grappleCd,state?.hookMax??7.5,!!f.grapple);
   Object.assign(list.at(-1),{name:"Grappling Hook",desc:h.port?"Cross water to the opposite pier.":"Pull yourself to solid cover.",rank:1,max:state?.hookMax??7.5});
-  add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
-  Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse 1 lowers the shield.",rank:1,max:WALL_CD});
+  if(!shark){
+    add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
+    Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse 1 lowers the shield.",rank:1,max:WALL_CD});
+  }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??2,bars:(h.port?[0]:[0,1]).map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
@@ -266,7 +274,8 @@ function bar(c,h,w,height){
       c.drawImage(art,u+6,v+6,n-12,n-16,x-33,y-30,66,60);
     }else{
       c.shadowBlur=5;c.shadowColor=col;
-      if(i===2||i===0&&s.saber){
+      if(f.look.key==="riptide")icon(c,a.icon||a.id,x,y,45,i===2?"#ff986e":mint);
+      else if(i===2||i===0&&s.saber){
         c.save();c.translate(x,y);c.rotate(-.64);
         if(i===0){c.scale(.54,.54);c.translate(-59,-12);cutlass(c,.5,true)}
         else weapon(c,"sniper",-30,-1);
@@ -286,10 +295,15 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  if(Math.abs(h.crosshair?.x-w/2)<240*scale&&Math.abs(h.crosshair.y-height+8+107*scale)<10*scale&&level<15){
+  if(Math.abs(h.crosshair?.x-w/2)<240*scale&&Math.abs(h.crosshair.y-height+8+107*scale)<10*scale&&level<15&&(f.look.key!=="riptide"||level>=13)){
     panel(c,-130,-188,260,32,gold);label(c,"Next  "+upgrade(f.look,level+1),0,-172,15,gold,250);
   }
-  if(f.look.key==="echo"&&s.storm>0){
+  if(f.look.key==="riptide"){
+    const cd=s.cds[0];
+    line(c,-226,-124,184,1-cd/1.5);
+    label(c,"M1   Reef Fang   "+(cd?cd.toFixed(1)+"s":"READY"),-134,-134,14,cd?gold:mint,200);
+    label(c,"Saltbite   ·   Mix hits within 3s for +8",94,-134,14,gold,270);
+  }else if(f.look.key==="echo"&&s.storm>0){
     label(c,"CLAW POWER   "+s.storm.toFixed(1)+"s    /    MELEE ONLY",0,-134,15,"#f6baff");
   }else{
     const first=f.look.key==="jet"?(level>=3?"Rapid Stars":"Shuriken"):(level>=3?"Machine Gun":"Pistol");

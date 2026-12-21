@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 25
+HERO_PROTOCOL = 26
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1316,7 +1316,7 @@ def kill_player(room, victim, attacker):
     if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     if victim.get("timeline"):victim["timeline"].clear()
-    victim.update(rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
+    victim.update(pull_until=0,rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
@@ -2252,7 +2252,9 @@ def tick_bots(room, dt, now):
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
-            for slot in ("r","q","e","a"):
+            shark=bot["look"]=="riptide"
+            for slot in (("q","e","m","r","a") if shark else ("r","q","e","a")):
+                if shark and (d>755 or slot=="m" and d>510 or slot=="r" and d>630 or slot=="e" and d>590):continue
                 if slot=="q" and d>99:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
                 if slot=="a":bot["weapon"]=min(2,heroes.best(bot)) if d<320 else heroes.best(bot)
@@ -3345,6 +3347,7 @@ async def handle_message(session, writer, host, raw):
         if kind not in ("wall","state","spawn","mode","say"):return
         if kind=="spawn" and room["phase"]!="play":return
     if kind=="wall":
+        if player["look"]=="riptide" and room.get("battle"):return
         clock=combat_time(room)
         if player["alive"] and player.get("root",0)<=clock and player.get("barrage",0)<=clock:
             shield_command(room,player,msg,clock)
