@@ -1,3 +1,4 @@
+import {shuriken,soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
 import {drawCrystal} from "./power.js";
@@ -23,7 +24,7 @@ function coin(c,x,y,t){
   oval(c,0,0,9,10,"#995815");skull(c,0,0,.39);
   c.fillStyle="white";c.fillRect(4,-9,3,2);c.restore();
 }
-function unit(c,[id,kind,x,y,hp,max,a,wind],t,g){
+function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
   if(kind==="kraken")return kraken(c,x,y,t,hp/max);
   if(kits[kind]){
     const look=crew[kind],color=kits[kind].color;
@@ -43,9 +44,15 @@ function unit(c,[id,kind,x,y,hp,max,a,wind],t,g){
     f.walkY+=(dy/Math.max(.01,d)-f.walkY)*k;
     f.angle=a+.25*Math.sin(t*1.3+Number(id.slice(3)));
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
+    f.brine=slow;f.stun=stun;
+    if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
     drawCharacter(c,f,g.time,g.sky);
     c.save();c.translate(f.x,f.y);
     c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
+    if(stun||slow){
+      c.fillStyle=stun?"#ffcd65":"#8affff";
+      c.fillText(stun?"STUN":"SLOW",0,-76);
+    }
     c.strokeText(look.name,0,-59);c.fillStyle=color;c.fillText(look.name,0,-59);
     c.fillStyle="#091720";c.fillRect(-33,-54,66,8);
     c.fillStyle=color;c.fillRect(-31,-52,62*hp/max,4);
@@ -96,30 +103,10 @@ function unit(c,[id,kind,x,y,hp,max,a,wind],t,g){
   c.restore();
 }
 function zone(c,[owner,slot,x,y,r,left],me,t){
+  if(slot==="ice"||slot==="r")return field(c,x,y,r,left,slot==="ice",owner===me,t);
   c.save();c.translate(x,y);
-  const edge=owner===me?"#80ffdf":"#ff8b67",vortex=slot==="r";
-  const tint=slot==="ice"?"#78eaff":slot==="slam"?"#ffa452":vortex?"#bf66ff":"#6cde9c";
-  oval(c,0,0,r,r,tint+"21",edge);
-  c.rotate(vortex?-t*2:t*.42);
-  for(let j=0;j<12;j++){
-    c.rotate(tau/12);
-    line(c,edge,2,r-9,-6,r,0,r-9,6);
-    c.beginPath();c.moveTo(r-14,0);c.quadraticCurveTo(r*.39,r*.32,12,0);
-    c.strokeStyle=tint+"91";c.lineWidth=vortex?4:1.6;c.stroke();
-  }
-  if(slot==="ice"){
-    for(let i=0;i<6;i++){
-      c.rotate(tau/6);line(c,"#a4f6ff",2,0,0,69,0,50,13,69,0,50,-13);
-      for(let j=0;j<7;j++)oval(c,23+j*18,23*Math.sin(t*3+i*j),2,3,"#d4ffff");
-    }
-  }else if(vortex){
-    oval(c,0,0,30,30,"#180928",tint);
-    c.beginPath();c.arc(0,0,r*Math.min(1,Math.max(0,left/1.65)),0,tau);
-    c.strokeStyle=edge;c.lineWidth=3;c.stroke();
-  }else if(slot==="slam"){
-    line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
-    line(c,"#ffe2ac",5,-17,-18,17,-18);
-  }
+  oval(c,0,0,r,r,"#ffa45221",owner===me?"#80ffdf":"#ff8b67");
+  if(slot==="slam")line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
   c.restore();
 }
 function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
@@ -148,7 +135,13 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
       }
     }
   }
+  if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
+  if(key==="jet"&&(slot==="a"||slot==="shell")){
+    const shell=slot==="shell";
+    line(c,"#4fff167a",shell?3:6,shell?-25:-46,0,0,0);
+    shuriken(c,t+id,shell?.55:.86);c.restore();return;
+  }
   const skin=crew[key]?.fleet;
   if(skin!=null){
     const length=slot==="shell"?16:32+skin%7*3;
@@ -181,7 +174,6 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }else if(key==="wick"){
     const len=62;
     line(c,color+"66",12,-len,0,8,0);line(c,color,6,-len*.7,0,9,0);line(c,"white",2,-len*.45,0,11,0);
-    if(slot==="e")line(c,color,4,-8,-14,10,0,-8,14);
   }else if(key==="brine"){
     c.rotate(t*6);for(let i=0;i<6;i++){c.rotate(tau/6);line(c,color,3,0,0,13,0,9,4)}
   }else if(key==="dredge"){
@@ -268,8 +260,7 @@ export function battleArt(c,g){
   for(const f of g.fighters){
     if(f.hero?.caught){
       const caster=g.fighters.find(q=>q.id===f.hero.caught);
-      if(caster)line(c,"#4affaa",4,caster.x,caster.y,f.x,f.y);
-      for(let j=0;j<3;j++)oval(c,f.x,f.y-15+j*10,30,9,"#39ff7344","#66ffaf");
+      soulChain(c,caster,f.x,f.y,t,true);
     }
     const age=g.time-Math.max(f.ascend??-2,f.spawnAt??-2);
     if(age>=0&&age<1.6){

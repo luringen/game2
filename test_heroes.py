@@ -230,8 +230,15 @@ class Deathmatch(TestCase):
         self.sim.cast(self.wick,"e",0)
         self.advance(7)
         self.assertTrue(self.rook["caught"])
-        self.advance(11)
-        self.assertLess(self.rook["x"],930)
+        self.assertEqual(self.rook["x"],1180)
+        self.advance(5)
+        self.assertAlmostEqual(self.rook["x"],1042,places=1)
+        self.assertLessEqual(self.rook.get("stun_end",0),self.now)
+        self.advance(1)
+        self.assertAlmostEqual(self.rook["x"],1042,places=1)
+        self.advance(6)
+        self.assertIsNone(self.rook["caught"])
+        self.assertAlmostEqual(self.rook["x"],904,places=1)
         self.assertGreater(self.rook["stun_end"],self.now+.7)
 
     def test_crate_break(self):

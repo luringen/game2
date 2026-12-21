@@ -2339,7 +2339,7 @@ def final_score(room):
     draw=False
     if mode=="harbor" and standings:
         detail="Escaped with the treasure" if room["portgame"].winner else "Most secured gold"
-        detail+=f' · {standings[0]["objective"]} gold'
+        detail+=f' Â· {standings[0]["objective"]} gold'
     if mode=="dm" and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
         title,winners,draw="Draw",set(),True
     if mode=="ctf":
@@ -2348,7 +2348,7 @@ def final_score(room):
         team=max(scores,key=scores.get)
         title="Draw" if draw else team.title()+" Crew"
         winners={p["id"] for p in standings if p["team"]==team and not draw}
-        detail=f'Blue {scores["blue"]}  ·  {scores["red"]} Red'
+        detail=f'Blue {scores["blue"]}  Â·  {scores["red"]} Red'
     elif mode=="hill" and standings:
         detail=f'{standings[0]["objective"]:.2f} control points'
         draw=len(standings)>1 and standings[0]["objective"]==standings[1]["objective"]
@@ -3456,28 +3456,40 @@ async def handle(reader, writer):
             pass
 
 
-async def main():
+async def discover_sharing():
     global PUBLIC_IP, LAN_IP, PORT_OPEN
+    egress = await asyncio.to_thread(lan_ip)
+    LAN_IP = await asyncio.to_thread(home_lan)
+    print(f"LAN address: http://{LAN_IP}:{PORT}/", flush=True)
+    looked_up = await asyncio.to_thread(fetch_public_ip)
+    interfaces = set(await asyncio.to_thread(interface_ips))
+    PUBLIC_IP = looked_up if looked_up and (looked_up in interfaces or egress == LAN_IP) else ""
+    PORT_OPEN = await asyncio.to_thread(open_router_port, PORT, LAN_IP)
+    print(f"Server address: {share_origin()}/", flush=True)
+    if PORT_OPEN:
+        print(f"Router accepted the TCP {PORT} mapping. External access is unverified.", flush=True)
+    elif PUBLIC_IP and PUBLIC_IP not in interfaces:
+        print(f"Forward TCP {PORT} to {LAN_IP} if {PUBLIC_IP} is unavailable.", flush=True)
+    elif not PUBLIC_IP:
+        print("No public address detected. Local play is available.", flush=True)
+
+
+async def main():
     host = "127.0.0.1" if LOCAL_ONLY else "0.0.0.0"
     if LOCAL_ONLY:
         accounts.cloud = False
         accounts.url = accounts.api_key = accounts.token = ""
-    else:
-        egress = lan_ip()
-        LAN_IP = home_lan()
-        looked_up = await asyncio.to_thread(fetch_public_ip)
-        # A VPN exit is not this computer. A normal router address is, once the port is open.
-        PUBLIC_IP = looked_up if looked_up and (looked_up in set(interface_ips()) or egress == LAN_IP) else ""
-        PORT_OPEN = await asyncio.to_thread(open_router_port, PORT, LAN_IP)
-    server = await asyncio.start_server(handle, host, PORT)
-    origin = share_origin()
+    print(f"Starting Hero Arena on {host}:{PORT} ...", flush=True)
+    try:
+        server = await asyncio.start_server(handle, host, PORT)
+    except OSError as error:
+        raise SystemExit(f"Cannot listen on {host}:{PORT}. Check for another running server. {error}") from error
     print(f"Hero Arena v{HERO_PROTOCOL} | Dead Man's Harbor + Deathmatch {WORLD_W} x {DM_H}", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
-    print(f"Server address: {origin}/", flush=True)
-    if PORT_OPEN:
-        print(f"Port {PORT} is open to your IP.", flush=True)
-    elif PUBLIC_IP and PUBLIC_IP not in set(interface_ips()):
-        print(f"Forward TCP {PORT} to {LAN_IP} if {PUBLIC_IP} is unavailable.", flush=True)
+    print(f"Local game: http://127.0.0.1:{PORT}/", flush=True)
+    if not LOCAL_ONLY:
+        print("Checking public address and router in the background ...", flush=True)
+        asyncio.create_task(discover_sharing())
     asyncio.create_task(ensure_packs())
     asyncio.create_task(world_tick())
     async with server:

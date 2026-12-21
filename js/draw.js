@@ -1,3 +1,4 @@
+import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
@@ -1831,6 +1832,12 @@ function glove(c,x,y,look){
   c.fillStyle="#ffffff78";c.fillRect(x,y-2,2,1);
 }
 
+function recordMuzzle(c,f){
+  const matrix=f.shotView.multiply(c.getTransform());
+  f.muzzle={at:f.firedAt,x:matrix.e,y:matrix.f,id:f.shotId,count:f.pellets};
+  f.shotView=null;
+}
+
 function equipped(c,f,look,t,col,weight){
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
   const kind=sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
@@ -1844,6 +1851,17 @@ function equipped(c,f,look,t,col,weight){
   const swap=Math.sin(Math.PI*Math.min(1,Math.max(0,(t-(f.swapAt??-1))/.21)));
   const dir=f.gripSide??(Math.cos(f.angle)<0?-1:1);
   const size=kind==="pistol"?.9:1;
+  const throwing=look.key==="jet"&&!sniper&&kind!=="arc";
+  if(throwing){
+    const extension=12*Math.max(0,1-elapsed/.14)-cycle*5;
+    c.translate(extension,dir*cycle*4);
+    limb(c,-11-extension,6*dir,7,0,look.cloth,5);
+    glove(c,7,0,look);
+    if(phase>.35)shuriken(c,t*.13+cycle,Math.min(.78,(phase-.35)*2));
+    c.translate(10,0);
+    if(f.shotView&&f.muzzle?.at!==f.firedAt)recordMuzzle(c,f);
+    return;
+  }
   c.scale(1,dir);
   c.translate(10-kick*.7-swap*4,-2*Math.abs(Math.cos(f.angle))+swap*3);
   c.rotate(-kick*.018+swap*.52+cycle*(sniper?.16:.044));
@@ -1902,9 +1920,7 @@ function equipped(c,f,look,t,col,weight){
     c.translate(tip,0);
     // Convert the actual barrel tip back to deck coordinates once per shot.
     if(f.shotView&&f.muzzle?.at!==f.firedAt){
-      const matrix=f.shotView.multiply(c.getTransform());
-      f.muzzle={at:f.firedAt,x:matrix.e,y:matrix.f,id:f.shotId,count:f.pellets};
-      f.shotView=null;
+      recordMuzzle(c,f);
     }
     c.globalAlpha*=1-elapsed/.085;
     glow(c,0,0,kind==="arc"?30:20,light+"cb");
@@ -2071,6 +2087,16 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.restore();
   glow(ctx,f.x+5,f.y+10,33,"#301c46aa");
   drawAuras(ctx, f, time);
+  if(f.brine>0){
+    ctx.save();ctx.translate(f.x,f.y+14);
+    glow(ctx,0,0,42,"#77eaff88");
+    for(let i=0;i<7;i++){
+      const a=i*2*Math.PI/7+time*1.7,x=29*Math.cos(a),y=14*Math.sin(a);
+      ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+2,y-11-3*Math.sin(time*5+i));
+      ctx.lineTo(x+4,y);ctx.fillStyle="#a5faff";ctx.fill();
+    }
+    ctx.restore();
+  }
   const look = f.look;
   const flash = f.hitFlash || 0;
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;

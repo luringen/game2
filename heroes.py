@@ -361,9 +361,9 @@ class Arena:
                 if landed and b["slot"]=="r":
                     self.emit("void",id=p["id"],x=x,y=y)
                 if landed and b["slot"]=="e" and v["hp"]:
-                    v["caught"]=(p,self.now+.28)
-                    v["root"]=v["stun_end"]=self.now+.3
-                    self.emit("catch",id=p["id"],x=v["x"],y=v["y"],r=54)
+                    v.update(caught=(p,self.now,0),rope=None,hook_until=0,dash_end=0)
+                    v["root"]=max(v.get("root",0),self.now+.6)
+                    self.emit("catch",look="wick",id=p["id"],x=v["x"],y=v["y"],r=54)
                 return False
         return b["left"]>.01
 
@@ -390,15 +390,28 @@ class Arena:
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
         for v in [*self.room["players"].values(),*self.units]:
             if not v.get("caught"):continue
-            owner,start=v["caught"]
+            owner,start,previous=v["caught"]
             if not v["hp"] or not owner["alive"] or owner["id"] not in self.room["players"]:
-                v.pop("caught")
-            elif now>=start:
+                v["caught"]=None
+                if v.get("root")==start+.6:v["root"]=v.get("stun_end",0)
+                continue
+            # Grip, reel halfway, hold tension, then pull to contact.
+            age=now-start
+            def ease(u):
+                u=max(0,min(1,u))
+                return u*u*(3-2*u)
+            progress=.5*(ease((age-.10)/.17)+ease((age-.37)/.18))
+            if progress>previous:
                 d=dist(pos(owner),pos(v))
-                self.push(v,atan2(owner["y"]-v["y"],owner["x"]-v["x"]),max(0,min(d-35,dt*1750)))
-                if d<=45 or now-start>.47:
-                    v.pop("caught")
-                    v["root"]=v["stun_end"]=now+1
+                fraction=(progress-previous)/(1-previous)
+                self.push(v,atan2(owner["y"]-v["y"],owner["x"]-v["x"]),max(0,d-35)*fraction)
+            if progress<1:
+                v["caught"]=(owner,start,progress)
+            else:
+                v["caught"]=None
+                v["stun_end"]=max(v.get("stun_end",0),now+1)
+                v["root"]=max(v.get("root",0),v["stun_end"])
+                self.emit("reel",look="wick",id=owner["id"],x=v["x"],y=v["y"],r=72)
         for b in self.barrels:
             if b["end"] and b["end"]<=now:self.explode(b)
         self.barrels=[k for k in self.barrels if k["end"]>now and k["p"]["id"] in self.room["players"]]
@@ -505,7 +518,7 @@ class Arena:
                     v["next"]=now+2.6
                     for i in range(12):self.projectile(v,i*pi/6+now,"npc",14,530,320,16)
                 continue
-            if v.get("stun_end",0)>now:continue
+            if v.get("stun_end",0)>now or v.get("caught"):continue
             home=v["home"]
             if dist(pos(v),home)>315:v["leash"]=True
             if dist(pos(v),home)<12:v["leash"]=False
@@ -538,7 +551,9 @@ class Arena:
     def snapshot(self):
         return dict(**(dict(reset=RESET,orbs=[pt for pt,end in zip(TRAINING_ORBS,self.orbs) if end<=self.now],trap=TRAP) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
-                    units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind")))]
+                    units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
+                            v["caught"][0]["id"] if v.get("caught") else None,
+                            int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now)]
                            for v in self.units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]] for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)] for z in self.zones],

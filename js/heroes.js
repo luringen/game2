@@ -13,11 +13,11 @@ export function powerSound(level){
 }
 export const kits={};
 for(const [key,color,gun,basic,e,desc,delay,art] of [
-  ["wick","#41ff96","laser","Verdant Beam","Soul Hook","Catch, reel in and stun for one second.",8,"hook"],
+  ["wick","#41ff96","laser","Verdant Beam","Soul Hook","Catch, pull halfway, then reel in and stun for 1s.",8,"hook"],
   ["rook","#ffac53","shell","Black Powder","Blood Pact","Fire faster and steal life for five seconds.",13,"wall"],
   ["hex","#cf89ff","arc","Void Staff","Vortex","Pull enemies into a vortex for two seconds.",10,"vortex"],
   ["pearl","#ff71dc","blade","Stormblade","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
-  ["brine","#83eeff","arc","Glacier Staff","Permafrost","Slow and damage enemies for four seconds.",9,"mist"],
+  ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
   ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
 ])kits[key]={color,gun,basic,passive:"1–3",trait:"Gun • Shotgun • Arc Cannon",skills:[
   ["Knife","Lethal slash. At level 6, follow with three light blades.",100,0,1.5,"blade"],
@@ -111,6 +111,9 @@ export function heroEvent(g,m){
       else if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }
+  }else if(m.kind==="catch"||m.kind==="reel"){
+    g.spark(m.x,m.y,"#58ff92",m.kind==="catch"?10:21);
+    if(f?.isPlayer)sfx.pulse(m.kind==="catch"?610:145,.17,.12);
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<600){sfx.pulse(78,.36,.19);g.shake=3}
