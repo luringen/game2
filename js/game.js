@@ -39,7 +39,7 @@ import {
   drawBeachLife,
 } from "./draw.js";
 
-const atArcade=(f,grounded)=>grounded ? f.x>=2270&&f.x<=2550&&f.y>=304&&f.y<=398 : HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
+const atArcade=(f,grounded)=>!grounded&&HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
 const PLAYER_SPEED = 330;
 const BOT_SPEED = 175;
 const BULLET_SPEED = 830;
