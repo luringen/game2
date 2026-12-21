@@ -159,6 +159,9 @@ window.addEventListener("pointerup", (event) => {
   if (event.button === 2) input.mouse.right = false;
 });
 window.addEventListener("blur", () => input.clear());
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)sfx.loungeSound(null,0);
+});
 
 function placeChat() {
   if (chatForm.classList.contains("hidden")) return;

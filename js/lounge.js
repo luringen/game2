@@ -42,7 +42,9 @@ export function seat(c,{x,y,w,h,turn,places}) {
   if(turn)c.rotate(turn*Math.PI/2);
   const a=w/2,count=places??(turn?1:3);
   const wood=wash(c,-53,54,"#df9959","#63311f","#241012","#a55630","#421d14","#140c11");
-  const leather=(top,bottom)=>wash(c,top,bottom,"#668473","#246153","#134338","#092c29","#051515");
+  const velvet=(top,bottom)=>count===1
+    ?wash(c,top,bottom,"#996eb4","#5c3277","#372357","#1a1539","#0b0c1e")
+    :wash(c,top,bottom,"#7dbfb1","#145853","#073439","#102441","#050e22");
   c.shadowBlur=22;c.shadowOffsetY=13;c.shadowColor="#04050cee";
   box(c,-a,-47,w,101,21,wood,"#120e0f",4);
   c.shadowColor="transparent";
@@ -50,7 +52,7 @@ export function seat(c,{x,y,w,h,turn,places}) {
   box(c,-a+9,-48,w-18,86,14,"#120f0e","#5b301f");
   // Rounded leather back with recessed buttons and diamond quilting.
   c.save();
-  box(c,11-a,-45,w-22,53,13,leather(-46,8),"#091818");
+  box(c,11-a,-45,w-22,53,13,velvet(-46,8),"#091818");
   c.clip();
   const pitch=(w-28)/(count*2);
   for(let row=0;row<5;row++){
@@ -75,10 +77,15 @@ export function seat(c,{x,y,w,h,turn,places}) {
   const span=(w-32)/count;
   for(let i=0;i<count;i++){
     const u=16-a+i*span;
-    box(c,u,3,span,38,8,places?wash(c,3,41,"#80ad85","#358567","#195345","#092a24"):leather(3,41),"#071411",2);
+    box(c,u,3,span,38,8,velvet(3,41),"#071411",2);
     box(c,u+3,6,span-6,28,6,"#b9ecd009","#9fbf8761",1);
     glow(c,u+span*.48,13,18,"#b5d7ab24");
-    grain(c,u+3,7,span-6,27,105);
+    grain(c,u+3,7,span-6,27,245);
+    for(let n=0;n<6;n++){
+      const v=u+8+(n*13)%(span-16);
+      c.beginPath();c.moveTo(v,5);c.lineTo(v+1,19-n%4*2);c.lineTo(v+3,5);
+      c.fillStyle="#010b2185";c.fill();
+    }
   }
   for(const d of [-1,1]){
     const u=d*(a-12);
@@ -88,10 +95,11 @@ export function seat(c,{x,y,w,h,turn,places}) {
     box(c,u-10,-41,20,73,9,roll,"#0e201c");
     for(const v of [-34,23])box(c,u-10,v,20,5,2,brass(c,v,5),"#63351a",1);
     disc(c,u,34,8,"#3e2219");disc(c,u,33,6,brass(c,27,11));disc(c,u,33,3,"#613a1c");
-    if(count>1){
+    if(count>1||d===1){
       c.save();c.translate(d*(a-40),places?-14:5);c.rotate(d*.36);
+      if(count===1){c.translate(-8,-15);c.scale(.79,.79)}
       box(c,-17,-14,36,37,8,"#100e0a88",null);
-      box(c,-18,-19,36,36,7,wash(c,-20,17,"#bb6550","#742538","#380f21"),"#dfb470",1.5);
+      box(c,-18,-19,36,36,7,wash(c,-20,17,"#c295be","#662b67","#240e36"),"#dfb470",1.5);
       diamond(c,0,-1,14,14,"#531731","#d79350");diamond(c,0,-1,6,8,"#b98445",gold);
       c.restore();
     }
@@ -113,14 +121,14 @@ export function rug(c,x,y,w,h){
   for(const [k,tone] of [[3,"#c39054"],[6,"#451725"],[10,"#c3955d"],[12,"#112c30"],[30,"#d4a36a"],[33,"#712439"],[39,"#ad7747"]]){
     box(c,k-a,k-b,w-k*2,h-k*2,3,tone,null);
   }
-  box(c,41-a,41-b,w-82,h-82,3,wash(c,-b,b,"#371521","#762036","#912e3a","#541724","#31101c"),null);
+  box(c,41-a,41-b,w-82,h-82,3,wash(c,-b,b,"#130e32","#3d2049","#49204a","#291c40","#0d142f"),null);
   for(const d of [-1,1]){
     for(let u=24-a;u<a-16;u+=20)diamond(c,u,d*(b-21),9,7,"#ac5b37","#ffcb7c");
     for(let v=42-b;v<b-32;v+=20)diamond(c,d*(a-21),v,7,9,"#ae5732","#eebb77");
   }
   for(let j=0;j<h-94;j+=24)for(let i=0;i<w-96;i+=24){
     const u=47-a+i+(j%48?12:0);
-    if(u<a-44)diamond(c,u,j+47-b,4,6,"#fecc852f");
+    if(u<a-44)diamond(c,u,j+47-b,4,6,"#fecc851c");
   }
   for(const d of [-1,1])for(const k of [-1,1]){
     c.save();c.scale(d,k);c.translate(41-a,41-b);

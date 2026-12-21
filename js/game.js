@@ -1,4 +1,5 @@
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
+import {fireCast} from "./nocturne.js";
 import {drawCabinEnds} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt} from "./harbor.js";
@@ -508,6 +509,8 @@ export class Game {
 
   update(dt) {
     const realDt=dt;
+    const inLounge=this.phase==="play"&&this.place==="hub"&&this.online&&!this.linkLost;
+    if(inLounge||sfx.cabin)sfx.loungeSound(inLounge?this.player:null,this.time);
     if(this.phaseName==="score"){
       this.remaining=Math.max(0,(this.phaseEnd-performance.now())/1000);
       return;
@@ -1760,6 +1763,7 @@ export class Game {
   }
 
   leaveNet() {
+    sfx.loungeSound(null,0);
     const net = this.net;
     this.net = null;
     this.online = false;
@@ -3515,7 +3519,7 @@ export class Game {
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
     if(!this.port)drawBeachLife(ctx, {
-      grounded:this.grounded,
+      grounded:this.grounded,detail:this.detail,left,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,
       place: this.place,
@@ -3582,6 +3586,7 @@ export class Game {
     for (const f of actors) {
       if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       ctx.save();
+      if(this.grounded)fireCast(ctx,f,this.calm?0:this.time,true);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
@@ -3605,6 +3610,7 @@ export class Game {
           drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
             moving:false,gait:0,unarmed:true},this.time,this.sky);
         }else drawCharacter(ctx,f,this.time,this.sky);
+        if(this.grounded)fireCast(ctx,f,this.calm?0:this.time,false);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();

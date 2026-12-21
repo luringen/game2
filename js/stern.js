@@ -84,6 +84,22 @@ function tentacle(c,points){
   }
 }
 
+// Small monitor relief, baked independently so the full stern need not be visible.
+let tendril;
+export function screenArm(c,t,side){
+  tendril??=layer(580,420,ctx=>tentacle(ctx,[
+    [-217,167],[-159,-17],[-31,-158],[130,-99],
+    [243,-58],[177,65],[116,19],[83,-8],[128,-49],[138,-20]
+  ]));
+  c.save();
+  c.translate(side===1?101:-27,161);
+  c.scale(side*.27,.26+.026*Math.sin(t*.92+side*2));
+  c.rotate(.12*Math.sin(t*.74+side*2));
+  c.translate(217,-167);
+  c.drawImage(tendril,-290,-210);
+  c.restore();
+}
+
 // The menu and stern share the same high-detail mantle. Coordinates below
 // are in the original 1672 x 941 artwork; discard sky and waves at bake time.
 const portrait=new Image();

@@ -52,6 +52,59 @@ export class Sfx {
     if (this.music) this.music.volume = this.musicVolume;
   }
 
+  // One shared soundscape per local listener. Fade out at the range door.
+  loungeSound(player,t){
+    const c=this.ctx;
+    if(!c||!this.noise)return;
+    const now=c.currentTime;
+    if(!player||player.x>2780||document.hidden){
+      if(this.cabin){
+        this.cabin.bus.gain.setTargetAtTime(0,now,.08);
+        for(const src of this.cabin.sources)src.stop(now+.45);
+        this.cabin=null;
+      }
+      return;
+    }
+    if(!this.cabin){
+      const bus=c.createGain(),sources=[];
+      bus.gain.value=0;bus.connect(this.master);
+      // A long independent loop avoids repeating the short weapon noise burst.
+      if(!this.seaNoise){
+        this.seaNoise=c.createBuffer(1,c.sampleRate*5,c.sampleRate);
+        const samples=this.seaNoise.getChannelData(0);
+        for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+      }
+      const layer=(hz,q,rate)=>{
+        const src=c.createBufferSource(),bp=c.createBiquadFilter(),gain=c.createGain();
+        src.buffer=this.seaNoise;src.loop=true;src.playbackRate.value=rate;
+        bp.type="bandpass";bp.frequency.value=hz;bp.Q.value=q;
+        gain.gain.value=0;src.connect(bp).connect(gain).connect(bus);
+        sources.push(src);src.start();return gain.gain;
+      };
+      this.cabin={bus,sources,sea:layer(145,.69,.43),wind:layer(488,1.38,.67),
+        hearth:layer(760,.54,.88),next:0,crackle:now+.8,arc:0};
+    }
+    const a=this.cabin;
+    if(now<a.next)return;
+    a.next=now+.10;
+    const distance=(x,y,r)=>Math.max(0,1-Math.hypot(player.x-x,player.y-y)/r);
+    const warmth=distance(1284,315,750),magic=distance(1820,711,530);
+    const mix=Math.min(1,(2780-player.x)/400);
+    a.bus.gain.setTargetAtTime(mix,now,.28);
+    a.sea.setTargetAtTime(.055+.021*Math.sin(t*.86)+.012*Math.sin(t*1.35),now,.34);
+    a.wind.setTargetAtTime(.011+.008*Math.sin(t*.53)+.02*distance(1820,1260,610),now,.4);
+    a.hearth.setTargetAtTime(.024*warmth,now,.16);
+    if(now>a.crackle){
+      a.crackle=now+.35+Math.random()*1.14;
+      if(warmth>.08)this.brush(.045+Math.random()*.06,1360+Math.random()*690,370,.072*warmth);
+    }
+    if((t+3)%14<.25&&now>a.arc&&magic>.1){
+      a.arc=now+3;
+      this.brush(.23,2100,680,.035*magic);
+      this.brush(.14,1600,2400,.019*magic,.05);
+    }
+  }
+
   cinematic(slow,t,duration){
     const c=this.ctx;if(!c||!this.filter)return;
     const now=c.currentTime;

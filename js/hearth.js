@@ -2,6 +2,7 @@ import {wash,glow} from "./scenery.js";
 import {stud,metal} from "./shipyard.js";
 import {kraken} from "./flagship.js";
 import {rug} from "./lounge.js";
+import {embroidery,tableProps,relicStorm,seaLife,nightLight} from "./nocturne.js";
 import {cabin} from "./cabin.js";
 
 function box(c,x,y,w,h,r,color,rim){
@@ -35,7 +36,7 @@ function swag(c,x,y,width,sag){
   c.restore();
 }
 
-const bays=[[2433,72,114,145]];
+const bays=[[2433,72,114,145],[1520,1248,600,82]];
 function winterView(c,x,y,w,h){
   c.save();c.translate(x,y);
   c.shadowColor="#040b14";c.shadowBlur=15;
@@ -76,7 +77,7 @@ function winterView(c,x,y,w,h){
     stud(c,u,12);stud(c,u,h-12);
   }
   timber(c,-10,h-5,w+20,14);
-  if(w>200){
+  if(w>200&&h>110){
     for(const side of [0,w]){
       c.save();c.translate(side,0);if(side)c.scale(-1,1);
       for(let j=0;j<4;j++){
@@ -175,6 +176,7 @@ function relicTable(c,[x,y,w,h]){
       c.fill(new Path2D("M"+u+" -27l5 18 -5 18 -5 -18Z"));
     }
   }
+  tableProps(c);
   c.translate(0,-9);
   for(const r of [56,62]){
     c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle="#b38845";c.lineWidth=2;c.stroke();
@@ -210,7 +212,11 @@ export function winterCabin(c){
     for(let u=x;u<x+w-30;u+=33)box(c,u,y,31,h,2,metal(c,u,32,true));
     c.fillStyle="#0a4146c9";c.fillRect(x,y,w,h);
   }
+  const stain=c.createLinearGradient(1030,0,2760,0);
+  stain.addColorStop(0,"#040e2ba8");stain.addColorStop(.85,"#06193795");stain.addColorStop(1,"#06193700");
+  c.fillStyle=stain;c.fillRect(1030,0,1730,1340);
   rug(c,1820,720,930,734);
+  embroidery(c);
   rug(c,2630,630,604,154);
   moonlight(c);
   for(const x of [2510,2580,2650]){
@@ -228,12 +234,15 @@ export function winterCabin(c){
   for(const x of [2630,3050,3470,3890])swag(c,x,115,412,21);
 }
 
-export function winterLife(c,t,focus){
+export function winterLife(c,t,focus,{player,detail,top,bottom}){
+  if(focus<3030)nightLight(c,t,player,detail);
   for(const [x,y,w,h] of bays){
     const pane=w/Math.max(1,Math.round(w/108));
-    if(Math.abs(x+w/2-focus)>1160)continue;
+    if(y>bottom||y+h<top||Math.abs(x+w/2-focus)>1160)continue;
     c.save();c.translate(x,y);
-    c.beginPath();c.roundRect(w>200?42:9,10,w-(w>200?84:18),h-21,10);c.clip();
+    c.beginPath();
+    for(let j=0;j<Math.round(w/pane);j++)c.rect(j*pane+6,7,pane-12,h-15);
+    c.clip();seaLife(c,w,h,t);
     for(let i=0;i<w*.28;i++){
       const u=(i*89+t*(6+i%7)+7*Math.sin(t+i))%w;
       if(Math.abs(u-pane*Math.round(u/pane))<6)continue;
@@ -242,13 +251,13 @@ export function winterLife(c,t,focus){
     c.restore();
   }
   if(focus>2930)return;
-  relicLight(c,t);
+  relicLight(c,t);relicStorm(c,t,player);
   candlelight(c,t);
   c.save();c.translate(1284,315);
   const heat=Math.sin(t*7)+.5*Math.sin(t*17);
   c.globalCompositeOperation="screen";
   glow(c,0,10,224+heat*14,"#ff762b77");
-  glow(c,0,105,227+heat*9,"#ff732529");
+  glow(c,0,105,227+heat*9,"#ff73251f");
   c.globalCompositeOperation="source-over";
   glow(c,0,-28,90,"#ff4a1295");
   for(let i=0;i<11;i++){
@@ -269,9 +278,11 @@ export function winterLife(c,t,focus){
     dot(c,x,-24,5,"#47312a");dot(c,x-1,-26,2,"#f8bc6e");
   }
   timber(c,-92,-9,184,9);
-  for(let i=0;i<17;i++){
+  for(let i=0;i<(detail?25:12);i++){
     const a=(i*.397+t*(.4+i%4*.11))%1;
-    c.globalAlpha=1-a;dot(c,(i%7-3)*14+Math.sin(i+6*a)*9,-26-a*93,1.8,"#ffdb68");
+    const x=(i%7-3)*14+Math.sin(i+6*a)*9,y=-26-a*112;
+    c.globalAlpha=1-a;dot(c,x,y,1.6,"#ffe096");
+    if(detail&&i%3===0)glow(c,x,y,8,"#ff883dcd");
   }
   c.restore();
 }

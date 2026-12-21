@@ -1,4 +1,5 @@
 import {sternKraken,loadKraken} from './stern.js';
+import {cabinFinish,krakenScreen} from "./nocturne.js";
 import {winterCabin,winterLife} from "./hearth.js";
 import {metal,stud,barrel,mast,rope,oak,lantern} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
@@ -87,13 +88,15 @@ function cushions(c){
 
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
-    glow(c,cx,cy,232,"#fd93472b");
+    glow(c,cx,cy,201,"#a383ea28");
     c.save();c.translate(cx,cy);c.rotate(-sofa.turn*Math.PI/2);
     const wide=sofa.places===3;
     seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
     if(wide){
       c.translate(cx<1820?77:-77,-48);
-      c.fillStyle=wash(c,0,66,"#7e2334","#b54a4a","#622539");c.fillRect(-24,0,48,66);
+      const folds=c.createLinearGradient(-24,0,24,0);
+      ["#230e37","#89548f","#4d2862","#6e4082","#301c56","#9368a5","#281138"].forEach((col,i)=>folds.addColorStop(i/6,col));
+      c.fillStyle=folds;c.fillRect(-24,0,48,66);
       for(const d of [-17,-11,11,17]){
         c.fillStyle="#e0b16688";c.fillRect(d,0,2,66);c.fillRect(-24,d+35,48,2);
       }
@@ -211,6 +214,7 @@ export function paintSaloon(c){
     mast(c,x,1222,true);
     rope(c,x-27,1081,54,9);
   }
+  cabinFinish(c);
   cushions(c);
   garlands(c);
   cinema(c);
@@ -224,12 +228,12 @@ export function paintSaloon(c){
 export function saloonLife(c,scene){
   const t=scene.calm?0:scene.time,focus=scene.player?.x??1820;
   c.save();
-  winterLife(c,t,focus);
+  winterLife(c,t,focus,scene);
   c.globalCompositeOperation="screen";
   for(const list of [strings,treeLights])for(const [x,y] of list){
     if(Math.abs(x-focus)>1300)continue;
     const pulse=.5+.5*Math.sin(t*2.7+x*.13+y*.28);
-    c.globalAlpha=.4+.6*pulse;
+    c.globalAlpha=.26+.5*pulse;
     glow(c,x,y,10+11*pulse,"#ffd468cd");
   }
   c.globalAlpha=1;
@@ -237,7 +241,7 @@ export function saloonLife(c,scene){
   glow(c,2488,408,202+14*Math.sin(t*1.6),"#ffaf342d");
   c.translate(480,0);anchorLight(c,t);
   c.restore();
-  tvLife(c,scene,t);
+  if(!(scene.left>REFIT_TV.x+REFIT_TV.w || scene.top>REFIT_TV.y+REFIT_TV.h+60))tvLife(c,scene,t);
 }
 
 function cinema(c){
@@ -276,6 +280,7 @@ function tvLife(c,scene,t){
   if(scene.result?.rows){
     c.fillStyle="#041424";c.fillRect(12-w/2,13,w-24,h-26);
   }else{
+    krakenScreen(c,w,t);
     c.textAlign="center";c.font="bold 25px Georgia";c.fillStyle="#ffde95";
     c.fillText("CAPTAIN’S LOUNGE",0,185);
     c.fillStyle="#a5f5ec";c.font="600 17px Fredoka,sans-serif";
