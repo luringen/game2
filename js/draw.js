@@ -12,6 +12,7 @@ import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
+import {kits} from "./heroes.js";
 import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, REFIT_TV, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
@@ -2565,7 +2566,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - lift - (f.isPlayer?76:68) - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const plateY = f.y - lift - (f.isPlayer?68:64) - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
@@ -2593,35 +2594,28 @@ export function drawCharacter(ctx, f, time, sky=null) {
   }
   ctx.save();
   ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#040712e6";
-  ctx.font="bold 16px Georgia, serif";
-  const nameW=Math.min(152,ctx.measureText(f.name).width);
-  const level=f.isPlayer||f.level>1?"Lv "+(f.level||1):"";
-  const offset=level?20:0;
-  ctx.strokeText(f.name,f.x+offset,plateY,152);
-  ctx.fillStyle="#fffaf0";ctx.fillText(f.name,f.x+offset,plateY,152);
-  if(level){
-    ctx.font="bold 13px Georgia, serif";
-    ctx.strokeText(level,f.x-nameW/2-4,plateY);
-    ctx.fillStyle="#ffda83";ctx.fillText(level,f.x-nameW/2-4,plateY);
-  }
+  const tint=kits[look.key]?.color||look.body;
+  const tag=f.level>1?"LV "+f.level+"  "+f.name:f.name;
+  ctx.font="bold 14px Georgia, serif";
+  ctx.lineJoin="round";ctx.lineWidth=4;ctx.strokeStyle="#091720";
   if(Number.isFinite(f.rating)){
     const [,color,symbol]=rankOf(f.rating);
-    const x=f.x-nameW/2-offset-13;
+    const x=f.x-Math.min(164,ctx.measureText(tag).width)/2-11;
     ctx.strokeText(symbol,x,plateY);ctx.fillStyle=color;ctx.fillText(symbol,x,plateY);
   }
-  const bw=f.isPlayer?100:75,bh=6,bx=f.x-bw/2,by=plateY+10;
+  ctx.strokeText(tag,f.x,plateY,164);
+  ctx.fillStyle=f.isPlayer?"#ffe680":tint;
+  ctx.fillText(tag,f.x,plateY,164);
+
+  const bw=f.isPlayer?82:62,bh=f.isPlayer?7:4;
+  const bx=f.x-bw/2,by=plateY+9;
   const pct=Math.max(0,Math.min(1,f.hp/f.maxHp));
-  ctx.beginPath();ctx.roundRect(bx-2,by-2,bw+4,bh+4,5);
-  ctx.fillStyle="#040a12";ctx.fill();ctx.strokeStyle="#02070e";ctx.lineWidth=3;ctx.stroke();
-  ctx.strokeStyle=wash(ctx,by-2,by+bh+2,"#f7d697","#67482e","#e3b46b");ctx.lineWidth=1;ctx.stroke();
-  ctx.fillStyle=pct<=.35?"#ff535b":wash(ctx,by,by+bh,"#a4fff3",f.isPlayer?"#00dada":"#00dc95","#006862");
-  ctx.beginPath();ctx.roundRect(bx,by,bw*pct,bh,3);ctx.fill();
+  ctx.fillStyle="#091720";ctx.fillRect(bx-2,by-2,bw+4,bh+4);
+  ctx.fillStyle=f.isPlayer?(pct<=.3?"#ff5257":pct<=.55?"#ffc04c":"#40f4ad"):tint;
+  if(pct>0)ctx.fillRect(bx,by,Math.max(1,bw*pct),bh);
   if(f.isPlayer){
-    const y=by+bh+(f.shield?9:4);
-    ctx.beginPath();ctx.moveTo(f.x-7,y);ctx.lineTo(f.x,y+6);ctx.lineTo(f.x+7,y);
-    ctx.strokeStyle="#021521";ctx.lineWidth=5;ctx.stroke();
-    ctx.strokeStyle="#33fff1";ctx.lineWidth=2.7;ctx.stroke();
+    ctx.fillStyle="#09172099";
+    for(let i=1;i<4;i++)ctx.fillRect(bx+Math.round(bw*i/4),by,1,bh);
   }
   ctx.restore();
   if ((f.shield || 0) > 0) {
