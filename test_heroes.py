@@ -279,6 +279,58 @@ class Deathmatch(TestCase):
             for b in sim.shots:self.assertFalse(sim.advance(b,1))
             self.assertEqual(target["hp"],100-damage)
 
+    def test_training_combat(self):
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        p=self.wick
+        bot,other,_=sim.units
+        self.assertTrue(bot["bot"])
+        p.update(x=bot["x"]-90,y=bot["y"],level=9,shield=0)
+        with patch.object(server,"broadcast") as send:
+            sim.cast(p,"q",0)
+            self.assertFalse(bot["alive"])
+            self.assertEqual(p["shield"],8)
+            sim.hit(p,other,200,"a",0)
+            events=[call.args[1] for call in send.call_args_list if call.args[1].get("kind")=="trainingKill"]
+            self.assertEqual([(m["streak"],m["combo"]) for m in events],[(1,1),(2,2)])
+        self.assertEqual(p["frags"],0)
+        bot.update(root=self.now+8,stun_end=self.now+8,brine=self.now+8)
+        sim.tick(.05,self.now+3.1)
+        self.assertTrue(bot["alive"])
+        self.assertEqual(bot["hp"],heroes.cap(bot))
+        self.assertFalse(bot["root"] or bot["brine"] or bot["stun_end"])
+
+    def test_training_control(self):
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        bot=sim.units[0]
+        zone=dict(x=bot["x"]+50,y=bot["y"],p=self.hex,r=120,end=self.now+2,next=self.now+2,slot="vortex")
+        for _ in range(10):
+            sim.now+=.05
+            sim.npcs(.05)
+            sim.update_zone(zone,.05)
+        self.assertLess(heroes.dist(heroes.pos(bot),heroes.pos(zone)),1)
+        sim.sonic_burst(dict(p=self.rook,x=bot["x"]-40,y=bot["y"]))
+        after=heroes.pos(bot)
+        self.assertAlmostEqual(after[0]-zone["x"],175)
+        sim.npcs(.05)
+        self.assertEqual(heroes.pos(bot),after)
+        sim.now+=.7
+        zone.update(x=bot["x"],slot="ice")
+        sim.update_zone(zone,.05)
+        sim.npcs(.05)
+        self.assertAlmostEqual(heroes.dist(after,heroes.pos(bot)),23*.63)
+
+    def test_jet_volley(self):
+        p=self.wick
+        p.update(look="jet")
+        heroes.reset(p)
+        p.update(weapon=2,level=3)
+        self.sim.cast(p,"a",0)
+        self.assertEqual([s[9] for s in self.sim.snapshot()["shots"]],list(range(5)))
+        self.assertEqual([s["a"] for s in self.sim.shots],list(heroes.SHELL_SPREAD))
+        self.assertEqual([s["damage"] for s in self.sim.shots],[16]*5)
+
     def test_training_patrol(self):
         sim=heroes.Arena(server,self.room,True)
         paths=[[] for v in sim.units]
@@ -330,7 +382,7 @@ class Deathmatch(TestCase):
     def test_crate_break(self):
         self.sim.coins=[]
         self.wick.update(x=server.CARGO[0][0]+165,y=server.CARGO[0][1]+30)
-        with patch.object(server.random,"choice",return_value="xp"):
+        with patch.object(server.random,"random",return_value=.5):
             for hp in (60,30,0):
                 self.sim.cast(self.wick,"a",3.14159)
                 self.advance(8)
@@ -342,18 +394,23 @@ class Deathmatch(TestCase):
         self.assertEqual(self.rook["xp"],20)
         self.assertFalse(self.sim.coins)
 
-    def test_crate_heal_and_drain(self):
+    def test_melee_breaks_cargo(self):
+        for i,level in enumerate((1,6)):
+            x,y,w,h=server.CARGO[i]
+            self.wick.update(x=x+w+65,y=y+h/2,level=level,cd={})
+            self.sim.cast(self.wick,"q",3.14159)
+            self.assertEqual(self.room["cargo"][i],0)
+
+    def test_crate_xp_and_drain(self):
         self.sim.coins=[]
-        for i,kind in enumerate(("heal","drain","xp")):
-            with patch.object(server.random,"choice",return_value=kind):
+        for i,roll in enumerate((.019,.02)):
+            with patch.object(server.random,"random",return_value=roll):
                 server.break_cover(self.room,i,90,self.now)
                 server.break_cover(self.room,i,90,self.now)
-        heal,drain,xp=self.sim.snapshot()["coins"]
-        self.assertEqual([heal[2],drain[2],xp[2]],[1,2,0])
-        self.hex.update(x=heal[0],y=heal[1],hp=40)
+        drain,xp=self.sim.snapshot()["coins"]
+        self.assertEqual([drain[2],xp[2]],[2,0])
         self.rook.update(x=drain[0],y=drain[1])
         self.advance()
-        self.assertEqual(self.hex["hp"],85)
         end=self.now+10
         self.assertEqual(self.rook["drain_end"],end)
         self.sim.cast(self.rook,"e",0)

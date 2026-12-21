@@ -26,7 +26,8 @@ function combatLight(c,g,t,q,visible){
     if(f.recoil>0){
       const a=f.angle,kind=f.spell==="r"?"sniper":f.hero?.weapon===3?"arc":f.slots?.[f.slot]?.kind;
       const muzzle=f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
-      pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,tone[kind]||fire,g.calm?.1:f.recoil*.09);
+      const light=f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
+      pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
   }
   for(const b of g.blasts){

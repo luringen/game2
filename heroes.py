@@ -49,6 +49,7 @@ def pos(p):
 
 def reset(p, practice=False):
     key=p["look"]
+    if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
     p.update(storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
@@ -157,7 +158,7 @@ class Arena:
             return any(self.api.circle_hits(x,y,r,b) for b in self.api.RANGE_COVER)
         return self.api.room_blocked(self.room,x,y,r)
 
-    def push(self,v,a,length,stun=False):
+    def push(self,v,a,length,stun=False,patrol=False):
         for _ in range(ceil(length/7)):
             step=min(7,length)
             x,y=v["x"]+step*cos(a),v["y"]+step*sin(a)
@@ -167,7 +168,7 @@ class Arena:
                 break
             v.update(x=x,y=y)
             length-=step
-        if not v.get("npc"):
+        if not patrol and (not v.get("npc") or self.practice):
             v["root"]=max(v.get("root",0),v.get("stun_end",0),self.now+.12)
 
     def hit(self,p,v,damage,slot,a):
@@ -175,12 +176,24 @@ class Arena:
         if v["hp"]<=0:return False
         if slot=="shell":slot="a"
         if slot=="q":damage=v["cap"] if v.get("npc") else cap(v)
-        if not v.get("npc") and self.api.blocks_shot(self.room,v,a,damage):return False
+        if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         hero=p.get("look")
         if v.get("npc"):
-            if p.get("drain_end",0)>now:
-                p["hp"]=min(cap(p),p["hp"]+min(damage,v["hp"])//4)
-            v["hp"]=max(0,v["hp"]-damage)
+            if v.get("training_bot"):
+                before=v["hp"]
+                self.api.hurt_player(self.room,v,p,damage,source=hero+slot)
+                damage=before-v["hp"]
+                if not v["hp"]:
+                    v["alive"]=False
+                    p["training_streak"]+=1
+                    p["training_combo"]=p["training_combo"]+1 if now<p["training_until"] else 1
+                    p["training_until"]=now+self.api.COMBO_TIME
+                    self.emit("trainingKill",id=p["id"],target=v["id"],look=v["look"],x=v["x"],y=v["y"],
+                              a=v["a"],streak=p["training_streak"],combo=p["training_combo"])
+            else:
+                if p.get("drain_end",0)>now:
+                    p["hp"]=min(cap(p),p["hp"]+min(damage,v["hp"])//4)
+                v["hp"]=max(0,v["hp"]-damage)
             if not v["hp"]:
                 if self.practice and p.get("level",1)>=9:
                     p["shield"]=min(self.api.SHIELD_HP,p.get("shield",0)+8)
@@ -195,7 +208,7 @@ class Arena:
         else:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep")
         if v.get("npc"):
-            self.emit("impact",x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage)
+            self.emit("impact",x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=not v["hp"])
         return True
 
     def projectile(self,p,a,slot,damage,length,speed,radius):
@@ -287,6 +300,16 @@ class Arena:
                     dx,dy=v["x"]-origin[0],v["y"]-origin[1]
                     if hypot(dx,dy)<=length and dx*cos(a)+dy*sin(a)>=hypot(dx,dy)*.26 and self.api.clear_shot(self.room,origin,pos(v)):
                         self.hit(p,v,damage,slot,a)
+                if not self.practice and not self.port and self.room["mode"]=="dm":
+                    for i,box in enumerate(self.api.CARGO):
+                        if not self.room["cargo"][i]:continue
+                        x,y,w,h=box
+                        tx,ty=max(x,min(x+w,origin[0])),max(y,min(y+h,origin[1]))
+                        dx,dy=tx-origin[0],ty-origin[1]
+                        reach=hypot(dx,dy)
+                        if (reach<=length and dx*cos(a)+dy*sin(a)>=reach*.26
+                                and self.api.clear_shot(self.room,origin,(tx,ty),ignore=box)):
+                            self.api.break_cover(self.room,i,self.room["cargo"][i],now)
                 continue
             if slot=="r" or p["weapon"]==3:
                 sniper=slot=="r"
@@ -295,9 +318,9 @@ class Arena:
                 self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50 if sniper else 26)
             elif p["weapon"]==2:
                 # The original volley shared one muzzle, then spread over a one-second flight.
-                for offset in SHELL_SPREAD:
+                for index,offset in enumerate(SHELL_SPREAD):
                     self.projectile(p,a+offset,"shell",damage,length,SHELL_SPEED,5)
-                    self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=26)
+                    self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=26,pellet=index)
             else:
                 self.projectile(p,a,slot,damage,length,960,8)
                 self.shots[-1].update(x=origin[0],y=origin[1])
@@ -373,9 +396,9 @@ class Arena:
             if d>z["r"]:continue
             a=atan2(z["y"]-v["y"],z["x"]-v["x"])
             if z["slot"]=="ice":v["brine"]=self.now+.45
-            elif d>8 and v.get("hook_until",0)<=self.now and (v.get("root",0)<=self.now or in_vortex(v,self.now)):
+            elif (d>8 or v.get("training_bot")) and v.get("hook_until",0)<=self.now and (v.get("root",0)<=self.now or in_vortex(v,self.now)):
                 self.push(v,a,min(d,dt*205))
-                if not v.get("npc"):v["vortex_end"]=v["root"]
+                if not v.get("npc") or self.practice:v["vortex_end"]=v["root"]
             if pulse:self.hit(z["p"],v,6,"e",a)
         return True
 
@@ -455,7 +478,7 @@ class Arena:
         trap=dist(pos(p),TRAP)<43
         if trap:
             level=max(1,p["level"]-1)
-            p.update(x=TRAP[0]-105,y=TRAP[1],root=self.now+.22,hp=cap(p),shield=0,rope=None,
+            p.update(training_streak=0,training_until=0,x=TRAP[0]-105,y=TRAP[1],root=self.now+.22,hp=cap(p),shield=0,rope=None,
                      dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
             self.emit("trap",id=p["id"],x=TRAP[0],y=TRAP[1])
         else:
@@ -482,9 +505,11 @@ class Arena:
         if self.practice:
             for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684)]):
                 key=list(KITS)[i]
-                hp=KITS[key][0]
-                self.units.append(dict(npc=key,id=f"npc{i}",x=x,y=y,home=(x,y),
-                                       lane=i,hp=hp,base=hp,cap=hp,next=0,a=pi,brine=0))
+                bot=self.api.new_player(self.room,f"npc{i}",key.title(),(x,y),look=key)
+                bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,
+                           base=KITS[key][0],cap=KITS[key][0],a=pi,brine=0,wall_end=0,alive=True)
+                reset(bot,True)
+                self.units.append(bot)
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)
@@ -497,11 +522,17 @@ class Arena:
                 if now<v["return_at"]:continue
                 if self.practice:
                     v["npc"]=list(KITS)[(list(KITS).index(v["npc"])+3)%len(KITS)]
-                    v["base"]=KITS[v["npc"]][0]
+                    v.update(base=KITS[v["npc"]][0],look=v["npc"],name=v["npc"].title(),alive=True,shield=0,root=0,
+                             stun_end=0,brine=0,x=v["home"][0],y=v["home"][1])
+                    reset(v,True)
                 hp=v["base"]+stage*5
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
             if self.practice:
-                if v.get("stun_end",0)>now or v.get("caught"):continue
+                if max(v.get("root",0),v.get("stun_end",0))>now or v.get("caught"):continue
+                target=min((p for p in self.room["players"].values() if p["alive"] and p.get("hidden",0)<=now),
+                           key=lambda p:dist(pos(p),pos(v)),default=None)
+                if target:
+                    v["a"]=atan2(target["y"]-v["y"],target["x"]-v["x"])
                 # Walk back to the patrol after a pull rather than snapping home.
                 x,y=v["home"]
                 i=v["lane"]
@@ -509,9 +540,13 @@ class Arena:
                 phase=clock*(.8+i*.2)+i*2
                 dx=x+(184 if i==1 else 340)*cos(phase)-v["x"]
                 dy=y+26*sin(clock*2+i)+15*sin(phase*3.1)-v["y"]
-                step=min(1,dt*(250 if v["brine"]>now else 460)/max(.001,hypot(dx,dy)))
-                v["x"]+=dx*step
-                v["y"]+=dy*step
+                # Strafe across the nearest shooter's aim while staying in the lane.
+                if target and dist(pos(target),pos(v))<670:
+                    weave=46*sin(clock*3.2+i)
+                    dx-=sin(v["a"])*weave
+                    dy+=cos(v["a"])*weave
+                step=min(hypot(dx,dy),dt*460*(.63 if v["brine"]>now else 1))
+                self.push(v,atan2(dy,dx),step,patrol=True)
                 continue
             if v["npc"]=="kraken":
                 if now>=v["next"]:
@@ -555,6 +590,9 @@ class Arena:
                             v["caught"][0]["id"] if v.get("caught") else None,
                             int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now)]
                            for v in self.units if v["hp"]],
-                    shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]] for b in self.shots],
+                    shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
+                            round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
+                           + ([b["pellet"]] if "pellet" in b and b["p"].get("look")=="jet" else [])
+                           for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)] for z in self.zones],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

@@ -1,5 +1,6 @@
 import {sfx} from "./audio.js";
-import {shuriken,soulChain,field} from "./spell-art.js";
+import {jetShot} from "./jet.js";
+import {soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
 import {drawCrystal} from "./power.js";
@@ -48,7 +49,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
     const cache=g.trainingActors??=new Map();
     let f=cache.get(id);
     if(!f||f.look!==look||g.time-f.at>.3){
-      f={x,y,look,angle:a,hero:{weapon:1,buff:[0,0,0,0]},level:1,at:g.time,stride:0,gait:0,walkX:0,walkY:0,recoil:0};
+      f={id,x,y,look,angle:a,hero:{weapon:1,buff:[0,0,0,0]},level:1,at:g.time,stride:0,gait:0,walkX:0,walkY:0,recoil:0};
       cache.set(id,f);
     }
     // Smooth the last network position every frame and tie the gait to distance.
@@ -59,7 +60,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
     f.gait+=(Math.min(1,d/Math.max(.01,dt*110))-f.gait)*k;
     f.walkX+=(dx/Math.max(.01,d)-f.walkX)*k;
     f.walkY+=(dy/Math.max(.01,d)-f.walkY)*k;
-    f.angle=a+.25*Math.sin(t*1.3+Number(id.slice(3)));
+    f.angle+=Math.atan2(Math.sin(a-f.angle),Math.cos(a-f.angle))*k;
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
@@ -126,7 +127,7 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
   if(slot==="slam")line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
   c.restore();
 }
-function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
+function shot(c,[id,owner,key,slot,x,y,a,r,speed,pellet=0],g,t){
   const color=kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
@@ -154,10 +155,8 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
-  if(key==="jet"&&(slot==="a"||slot==="shell")){
-    const shell=slot==="shell";
-    line(c,"#4fff167a",shell?3:6,shell?-25:-46,0,0,0);
-    shuriken(c,t+id,shell?.55:.86);c.restore();return;
+  if(key==="jet"){
+    jetShot(c,slot,id,t,pellet);c.restore();return;
   }
   const skin=crew[key]?.fleet;
   if(skin!=null){
@@ -322,7 +321,14 @@ export function battleArt(c,g){
     const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="drain"&&f)drainCoin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
+    if(m.kind==="splinters"){
+      for(let j=0;j<13;j++){
+        c.save();c.rotate(j*2.4);c.translate((22+j%5*10)*Math.sqrt(u),0);
+        c.rotate(j+u*5);c.fillStyle=j%2?"#a55b2a":"#edb974";
+        c.fillRect(-6,-1,8+j%5,2+j%2);c.fillStyle="#653825";c.fillRect(-6,1,9,1);
+        c.restore();
+      }
+    }else if(m.kind==="drain"&&f)drainCoin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if(m.kind==="sonic"){
       for(let j=0;j<3;j++){
@@ -333,7 +339,7 @@ export function battleArt(c,g){
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){
-      if(m.slot==="q"&&!m.saber){
+      if(m.slot==="q"&&!m.saber&&m.look!=="jet"){
         c.save();c.rotate(m.a);
         const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
         c.scale(1,dir);
@@ -342,7 +348,7 @@ export function battleArt(c,g){
         c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
         c.restore();
       }
-      if(m.slot!=="a")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
+      if(m.slot!=="a"&&m.look!=="jet")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);

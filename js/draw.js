@@ -1,5 +1,5 @@
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
-import {shuriken} from "./spell-art.js";
+import {jetGrip} from "./jet.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
@@ -1903,7 +1903,8 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const slashTime=f.saber?time-f.swingAt:f.knifeT;
   const slash=slashTime>0&&slashTime<.34?Math.sin(Math.PI*slashTime/.34):0;
   const stride=step*(1-lunge*.65)*(f.airborne?.12:1);
-  const reach=slash*3-kick*2.7+cast*2.2;
+  const jet=look.key==="jet";
+  const reach=jet?slash*3.5+cast*1.3+(f.hero?.weapon===1?kick*1.6:-kick*2):slash*3-kick*2.7+cast*2.2;
   ctx.save();
   ctx.scale(1.27,1.27);
   const back=Math.max(0,Math.min(1,-yAim*2));
@@ -1922,6 +1923,14 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
       const toe=xAim*idle+walkX*gait;
       ctx.scale(1-.2*back,1);
+      if(jet){
+        ctx.rotate(toe*.19);
+        blob(ctx,toe,1,6.1,4,0,"#101a1c",1.3);
+        blob(ctx,toe,-.7,5.6,3.8,0,tint("#41433a",flash),1);
+        limb(ctx,-3,-3,3,-3,"#ae823f",1.5);
+        limb(ctx,toe-2,1,toe+2,1,"#baff48",1);
+        ctx.restore();continue;
+      }
       blob(ctx,toe,0,6,4.2,0,tint(look.boot,flash),1.6);
       ctx.globalAlpha*=1-back;
       blob(ctx,0,-1,4,1.3,0,"#a46132",.6);
@@ -1993,17 +2002,6 @@ function equipped(c,f,look,t,col,weight){
   const swap=Math.sin(Math.PI*Math.min(1,Math.max(0,(t-(f.swapAt??-1))/.21)));
   const dir=f.gripSide??(Math.cos(f.angle)<0?-1:1);
   const size=kind==="pistol"?.9:1;
-  const throwing=look.key==="jet"&&!sniper&&kind!=="arc";
-  if(throwing){
-    const extension=12*Math.max(0,1-elapsed/.14)-cycle*5;
-    c.translate(extension,dir*cycle*4);
-    limb(c,-11-extension,6*dir,7,0,look.cloth,5);
-    glove(c,7,0,look);
-    if(phase>.35)shuriken(c,t*.13+cycle,Math.min(.78,(phase-.35)*2));
-    c.translate(10,0);
-    if(f.shotView&&f.muzzle?.at!==f.firedAt)recordMuzzle(c,f);
-    return;
-  }
   c.scale(1,dir);
   c.translate(10-kick*.7-swap*4,-2*Math.abs(Math.cos(f.angle))+swap*3);
   c.rotate(-kick*.018+swap*.52+cycle*(sniper?.16:.044));
@@ -2079,6 +2077,7 @@ function heroGrip(c,f,look,t){
   const shotDelta=(f.fireAngle??aim)-aim;
   const release=Math.max(0,1-(t-(f.firedAt??-1))/.052);
   c.save();c.rotate(aim+Math.atan2(Math.sin(shotDelta),Math.cos(shotDelta))*release**2);
+  if(look.key==="jet"){jetGrip(c,f,t,recordMuzzle);c.restore();return}
   if(f.saber&&t-f.swingAt<.56&&!(f.firedAt>f.swingAt)){
     // Original Phantom Blade sweep, with a brief hold at the end of the cut.
     const elapsed=t-f.swingAt;

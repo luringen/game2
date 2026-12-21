@@ -451,6 +451,20 @@ export class Sfx {
     osc.stop(t + 0.32);
   }
 
+  splinter(volume){
+    const c=this.ctx;
+    if(!c||!this.noise||volume<=0)return;
+    this.pulse(148,.19,.23*volume);
+    for(const [delay,hz] of [[0,1450],[.026,2850],[.061,810]]){
+      const t=c.currentTime+delay,src=c.createBufferSource(),filter=c.createBiquadFilter();
+      src.buffer=this.noise;
+      filter.type="bandpass";filter.frequency.value=hz;filter.Q.value=1.6;
+      const gain=envGain(c,t,.094,.36*volume);
+      src.connect(filter);filter.connect(gain);gain.connect(this.master);
+      src.start(t);src.stop(t+.1);
+    }
+  }
+
   crack() {
     if (!this.ctx) return;
     const ctx = this.ctx;

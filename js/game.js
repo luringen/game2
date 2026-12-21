@@ -2403,6 +2403,7 @@ export class Game {
     if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
     if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
       const killer=this.fighters.find(f=>f.id===msg.attacker);
+      if(killer?.look.key==="jet"&&!msg.soaked)this.spark(victim.x,victim.y,"#bbff58",6);
       if(victim.isPlayer&&msg.hp<=0&&killer){
         this.killCard={killer,source:weaponName(msg.source),until:this.time+2.6};
       }
@@ -2411,7 +2412,7 @@ export class Game {
       }
       if(killer?.isPlayer){
         if(msg.hp>0&&this.time>=(this.confirmAt||0)){
-          sfx.pulse(msg.soaked?620:1280,.085,.065);
+          sfx.pulse(msg.soaked?620:killer.look.key==="jet"?1510:1280,.085,.065);
           this.confirmAt=this.time+.09;
         }
         this.hitUntil=this.time+.16;
@@ -2476,12 +2477,17 @@ export class Game {
     }
   }
 
+  fallFX(victim){
+    (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall",look:victim.look,angle:victim.angle});
+    if(!this.calm)(this.ripples??=[]).push({x:victim.x,y:victim.y,color:victim.look.body,end:this.time+.43});
+    this.burst(victim);
+  }
+
   noteDeath(victim, info) {
     const first = !victim.down;
     victim.down = true;
     victim.hp = 0;
     if(first){
-      (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall",look:victim.look,angle:victim.angle});
       victim.dashIntent=victim.stabIntent=victim.hookIntent=victim.dodgeT=0;
       victim.grapple=null;
       this.clearKit(victim);
@@ -2494,8 +2500,7 @@ export class Game {
         victim.streak = 0;
         this.vignette = Math.min(1, this.vignette + 0.62);
       }
-      if(!this.calm)(this.ripples??=[]).push({x:victim.x,y:victim.y,color:victim.look.body,end:this.time+.43});
-      this.burst(victim);
+      this.fallFX(victim);
     } else if (typeof info.deaths === "number") {
       victim.deaths = info.deaths;
     }
@@ -3279,7 +3284,12 @@ export class Game {
         if(this.cargo)msg.cargo.forEach((hp,i)=>{
           const b=CARGO[i];
           if(b && this.cargo[i] && !hp){
-            this.spark(b.x+b.w/2,b.y+b.h/2,"#f7b658",20);
+            const x=b.x+b.w/2,y=b.y+b.h/2;
+            sfx.splinter(1-Math.hypot(x-this.player.x,y-this.player.y)/820);
+            (this.heroFX??=[]).push({kind:"splinters",x,y,start:this.time});
+            if(msg.battle?.coins?.some(([cx,cy,type])=>!type&&Math.hypot(cx-x,cy-y)<3))
+              this.floaters.push({x,y:y-18,vy:-32,text:"XP",life:.64,max:.64,color:"#ffda71",size:16});
+            this.spark(x,y,"#f7b658",12);
             this.spark(b.x+b.w/2,b.y+b.h/2,"#8f5036",14);
           }
         });

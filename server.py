@@ -339,9 +339,9 @@ def break_cover(room,i,damage,now):
         refresh_deck(room)
         if room.get("battle") and room["mode"]=="dm":
             x,y,w,h=CARGO[i]
-            kind=random.choice(("heal","xp","drain"))
+            lifesteal=random.random()<.02
             room["battle"].coins.append(dict(x=x+w//2,y=y+h//2,at=now,expires=now+15,
-                                             heal=kind=="heal",drain=kind=="drain",crate=i))
+                                             drain=lifesteal,crate=i))
 
 def collect_doubloons(room,now):
     drops=room["doubloons"]
@@ -1063,12 +1063,12 @@ def nearest_spawn(x, y):
     return best, best_d
 
 
-def new_player(room, pid, name, spot, team=""):
+def new_player(room, pid, name, spot, team="", look=None):
     used = {p["look"] for p in room["players"].values()}
     return {
         "id": pid,
         "name": name,
-        "look": random.choice([look for look in LOOKS if look not in used]),
+        "look": look or random.choice([key for key in LOOKS if key not in used]),
         "x": spot[0],
         "y": spot[1],
         "a": math.atan2(WORLD_H / 2 - spot[1], WORLD_W / 2 - spot[0]),
@@ -1461,6 +1461,17 @@ def finish_reel(room,now):
                 intro=3,duration=3+max(10,length+1.1))
 
 
+def apply_lifesteal(room,attacker,lost,now):
+    if attacker["alive"] and now<attacker.get("drain_end",0):
+        # Carry fractions across pellets.
+        heal,attacker["drain_credit"]=divmod(attacker.get("drain_credit",0)+lost,4)
+        limit=heroes.cap(attacker) if attacker.get("practice") else max_hp(room,attacker)
+        gain=min(heal,limit-attacker["hp"])
+        if gain>0:
+            attacker["hp"]+=gain
+            broadcast(room,dict(t="healed",id=attacker["id"],hp=attacker["hp"],gain=gain,drain=True))
+
+
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"]:return
@@ -1473,19 +1484,16 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]
     soaked = absorb(victim, amount)
+    if victim.get("training_bot"):
+        apply_lifesteal(room,attacker,before-victim["hp"],combat_time(room))
+        return  # Arena handles practice respawns without match stats or rewards.
     source=source or ("knife" if knife else "pistol")
     if attacker and victim is not attacker and room["phase"]=="play":
         now=combat_time(room)
         if room["mode"] in MODES:
             heroes.credit(room,attacker,victim,before-victim["hp"],now,not victim["hp"] and bounty_target(room)==victim["id"])
         attacker["damage"]=attacker.get("damage",0)+before-victim["hp"]+soaked
-        if attacker["alive"] and now<attacker.get("drain_end",0):
-            # One HP per four actual HP lost, carrying fractions across pellets.
-            heal,attacker["drain_credit"]=divmod(attacker.get("drain_credit",0)+before-victim["hp"],4)
-            gain=min(heal,max_hp(room,attacker)-attacker["hp"])
-            if gain>0:
-                attacker["hp"]+=gain
-                broadcast(room,dict(t="healed",id=attacker["id"],hp=attacker["hp"],gain=gain,drain=True))
+        apply_lifesteal(room,attacker,before-victim["hp"],now)
         helpers=victim.setdefault("helpers",{})
         helpers[attacker["id"]]=now
         if not victim["hp"]:

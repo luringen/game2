@@ -183,7 +183,9 @@ function bar(c,h,w,height){
   }
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
   panel(c,-248,-135,496,29,gold);
-  const guns=[level>=3?"Machine gun":"Pistol","Shell Shotgun","Arc Cannon"];
+  const guns=f.look.key==="jet"
+    ?[level>=3?"Rapid Stars":"Shuriken","Star Shotgun","Arc Disc"]
+    :[level>=3?"Machine gun":"Pistol","Shell Shotgun","Arc Cannon"];
   guns.forEach((name,i)=>{
     const gate=[1,3,4][i],active=s.weapon===i+1;
     text(c,(i+1)+"  "+name+(level<gate?" · L"+gate:""),(i-1)*164,-120,14,active?gold:level<gate?dim:mint,154);

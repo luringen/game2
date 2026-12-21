@@ -1,3 +1,5 @@
+import {jetSound} from "./jet.js";
+import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
 
@@ -86,6 +88,17 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const color=k?.color||"#ffb274";
+  if(m.kind==="trainingKill"){
+    const look=crew[m.look];
+    const victim={id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
+    g.fallFX(victim);
+    g.trainingActors?.delete(m.target);
+    if(f?.isPlayer){
+      sfx.frag(m.streak,m.combo);
+      g.celebrate({name:f.name,isPlayer:true,streak:m.streak},victim,false,m.combo);
+    }
+    return;
+  }
   if(m.kind==="cast"&&f){
     if(m.slot!=="a"||!((f.saber&&g.time-f.swingAt<.56)||(f.spell==="r"&&g.time-f.swingAt<.28))){
       f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
@@ -101,10 +114,15 @@ export function heroEvent(g,m){
     f.recoil=m.slot==="a"&&m.n!==2?4:6;
     if(m.slot==="r"){
       f.recoil=8;f.voidAt=g.time;
-      if(f.isPlayer){g.shake=4;sfx.cue(26)}
+      if(f.isPlayer){g.shake=4;if(m.look!=="jet")sfx.cue(26)}
     }
     const hz=k?.hz??{wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
-    if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<900){
+    const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
+    if(m.look==="jet"&&m.slot!=="e"){
+      if(audible)jetSound(m,f);
+      return;
+    }
+    if(audible){
       if(k?.hz&&m.slot==="a"&&m.n>1)sfx.pulse(hz*(m.n===2?.62:1.32),.14,f.isPlayer?.08:.03);
       if(m.slot==="a"&&m.n===3){if(f.isPlayer)sfx.cue(25)}
       else if(m.slot==="a"&&m.n===2)sfx.shoot(f.isPlayer?.55:.18);
@@ -117,7 +135,7 @@ export function heroEvent(g,m){
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<600){sfx.pulse(78,.36,.19);g.shake=3}
-  }else if(m.kind==="void")g.spark(m.x,m.y,"#da9cff",16);
+  }else if(m.kind==="void")g.spark(m.x,m.y,f?.look.key==="jet"?"#caff75":"#da9cff",16);
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);
     if(f?.isPlayer){
@@ -135,8 +153,14 @@ export function heroEvent(g,m){
   }
   else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
   else if(m.kind==="impact"){
-    g.spark(m.x,m.y,color,5);
-    if(m.n&&f?.isPlayer){g.hitUntil=g.time+.13;sfx.pulse(980,.08,.05)}
+    g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
+    if(m.n&&f?.isPlayer){
+      g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
+      if(!m.lethal&&g.time>=(g.confirmAt||0)){
+        sfx.pulse(f.look.key==="jet"?1510:980,.08,.05);
+        g.confirmAt=g.time+.09;
+      }
+    }
   }else g.spark(m.x,m.y,color,13);
   const list=g.heroFX??=[];
   if(list.length>=48)list.shift();
