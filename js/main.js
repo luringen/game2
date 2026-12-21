@@ -1,3 +1,4 @@
+import {animatePortrait,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
 import {quality} from "./helm.js";
@@ -390,7 +391,11 @@ pirates.forEach((key,i)=>{
   tile.style.width = (right-left)/1672*100+"%";
   tile.style.top = (i<6?158:470)/941*100+"%";
   tile.style.height = (i<6?294:305)/941*100+"%";
-  tile.onclick=()=>selectLook(LOOKS[key]);
+  animatePortrait(tile,left,i<6?158:470,right-left,i<6?294:305);
+  tile.onclick=()=>{
+    selectLook(LOOKS[key]);
+    shutters(tile);
+  };
   roster.append(tile);
 });
 selectLook(selected);
@@ -474,12 +479,16 @@ async function signIn(event){
     if(accountsEnabled)error.textContent="";
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
-  form.hidden=true;
-  picker.hidden=false;
-  backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
-  sfx.menuSound(true);
-  lobby.classList.add("choosing");
-  roster.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  form.inert=true;
+  await shutters(document.body,()=>{
+    form.hidden=true;
+    form.inert=false;
+    picker.hidden=false;
+    backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
+    sfx.menuSound(true);
+    lobby.classList.add("choosing");
+    roster.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  });
 }
 registration.oncancel=e=>{if(signup.inert)e.preventDefault()};
 form.addEventListener("submit",signIn);
@@ -512,7 +521,15 @@ backName.addEventListener("click",()=>{
   nameInput.focus();
 });
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
-document.querySelector("#play").onclick=()=>chooseLobby("hand");
+document.querySelector("#play").onclick=async()=>{
+  if(picker.inert)return;
+  picker.inert=true;
+  try{
+    await shutters(document.body,()=>chooseLobby("hand"));
+  }finally{
+    picker.inert=false;
+  }
+};
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
 const modeNames={harbor:"Dead Man's Harbor",dm:"Deathmatch",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};

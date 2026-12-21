@@ -65,21 +65,104 @@ body #lobby #join, body #lobby #picker {
 }
 #lobby #picker #status:not(:empty) {top:84%}
 #lobby #picker #roster {inset:0}
-#lobby #picker #roster button[aria-pressed] {border-radius:2cqw;backdrop-filter:brightness(.88)}
-#lobby #picker #roster button[aria-pressed=true] {
-  backdrop-filter:brightness(1.1);box-shadow:0 0 0 .18cqw #96fff3,0 0 1.4cqw #00ffc8,inset 0 0 1cqw #00ffcb88;
+/* Each frame samples the same source rectangle as its button. */
+#lobby #picker #roster button[aria-pressed] {
+  border-radius:2cqw; transition:transform .19s cubic-bezier(.21,.82,.33,1.22),box-shadow .16s;
 }
+#roster .portrait, #roster .breathing, #roster .nod {
+  position:absolute; inset:0; pointer-events:none; background:var(--art) var(--sheet) no-repeat;
+}
+#roster .portrait {
+  border-radius:inherit; overflow:hidden; filter:brightness(.91); transition:filter .17s;
+}
+#roster .breathing {
+  mask:linear-gradient(transparent 4%,black 10% 70%,transparent 82%),
+       linear-gradient(90deg,transparent 1%,black 6% 94%,transparent 99%);
+  mask-composite:intersect;
+  transform-origin:50% 80%;
+  animation:inhale var(--tempo) ease-in-out var(--phase) infinite;
+}
+#roster .nod {
+  mask:radial-gradient(ellipse 42% 42% at var(--pivot),black 48%,transparent 87%);
+  transform-origin:var(--pivot);
+  animation:nod calc(2 * var(--tempo)) ease-in-out var(--phase) infinite;
+}
+#roster :is([data-look=wick],[data-look=jarl]) .breathing {animation-name:levitate}
+#roster .glint {
+  position:absolute; width:24%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(white, var(--tint) 7%,transparent 67%);
+  mix-blend-mode:screen; translate:-50% -50%;
+  animation:gleam var(--tempo) ease-in-out var(--phase) infinite;
+}
+#roster .glint::before,#roster .glint::after {
+  content:""; position:absolute; left:45%; top:-16%; width:10%; height:130%;
+  background:linear-gradient(transparent,white,transparent);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+#roster .glint::after {transform:rotate(90deg)}
+@keyframes inhale {50%{transform:translateY(-.68%) scale(1.012,1.009)}}
+@keyframes levitate {50%{transform:translateY(-1.5%) rotate(.8deg)}}
+@keyframes nod {
+  24%{transform:rotate(-1.8deg) translateY(.35%)}
+  65%{transform:rotate(1.6deg) translateY(-.42%)}
+}
+@keyframes gleam {
+  0%,64%,100%{opacity:.04;scale:.63}
+  76%{opacity:.63;scale:1}
+}
+#lobby #picker #roster button[aria-pressed=true] {
+  box-shadow:0 0 0 .18cqw #96fff3,0 0 1.4cqw #00ffc8;
+}
+#roster [aria-pressed=true] .portrait {filter:brightness(1.07)}
 #lobby #picker #roster button[aria-pressed=true]::after {
   top:.85cqw;right:.7cqw;background:#005055;border:2px solid #90fff0;
   width:1.65cqw;text-align:center;font:bold 1.2cqw/1.65cqw sans-serif;
 }
-#lobby #picker #roster button[aria-pressed]:enabled:hover {
-  backdrop-filter:brightness(1.19) saturate(1.08);
-  background:radial-gradient(ellipse,#ffeeb81c,transparent 70%);
+#lobby #picker #roster button[aria-pressed]:is(:enabled:hover,:focus-visible) {
+  z-index:2; transform:translateY(-1.45%) scale(1.053);
+  box-shadow:0 .55cqw 1.45cqw #01061ff0,0 0 .85cqw #ffdb72aa;
 }
-#lobby #picker #roster button[aria-pressed=false]:enabled:hover {
-  box-shadow:inset 0 0 1.6cqw #ffdb725e,0 0 .65cqw #ffd47873;
+#roster button:is(:hover,:focus-visible) .portrait {filter:brightness(1.18) saturate(1.09)}
+#roster button:nth-child(even) .nod {animation-direction:reverse}
+#roster button:hover .glint {animation-duration:1.35s}
+
+.hatch {
+  position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;
+  display:flex;z-index:5;container-type:inline-size;
 }
+body > .hatch {
+  position:fixed;z-index:1000;pointer-events:auto;
+  width:100%;height:100%;padding:0;margin:0;border:none;background:transparent;
+}
+.hatch > div::before {box-shadow:0 2px 6px #000b,inset 0 2px 6px #000a}
+.hatch > div {
+  position:relative;width:50%;overflow:hidden;box-sizing:border-box;
+  background:
+    linear-gradient(90deg,#03071177,transparent 50%,#03071188),
+    repeating-linear-gradient(90deg,#110d11 0 1%,#986439 1% 2%,#492b22 2% 5%,#311d1c 12%,#23151a 16.67%);
+  border-block:clamp(3px,1.5cqw,14px) ridge #c28a44;
+  box-shadow:inset 0 0 10cqw #030710;
+}
+.hatch > div:first-child {border-right:clamp(2px,1cqw,8px) ridge #f0bc63}
+.hatch > div:last-child {border-left:clamp(2px,1cqw,8px) ridge #f0bc63}
+.hatch > div::before {
+  content:"";position:absolute;inset:14% 0;border-block:clamp(5px,4cqw,32px) ridge #775236;
+  background:radial-gradient(circle,#fff6c1 4%,#b4742a 8%,#211312 10%,transparent 14%)
+    center / 20% 5% repeat-x,linear-gradient(#050c1caa,transparent 16% 84%,#050c1caa);
+}
+.hatch > div::after {
+  content:"";position:absolute;top:50%;right:0;translate:50% -50%;
+  width:min(38cqw,30vh);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#fff 1%,#54ffee 5%,#028f90 13%,#052333 15%,#f6c575 16%,#602b18 21%,transparent 22%),
+    repeating-conic-gradient(#daa552 0deg 4deg,#0c212d 5deg 30deg);
+  border:clamp(3px,2cqw,14px) ridge #ecae52;box-shadow:0 0 3cqw #020813;
+}
+.hatch > div:last-child::after {left:0;right:auto;translate:-50% -50%}
+@media (prefers-reduced-motion:reduce) {
+  #roster .portrait span {animation:none;opacity:0}
+  #lobby #picker #roster button[aria-pressed]:is(:enabled:hover,:focus-visible) {transform:none}
+}
+
 /* Dim the glow already painted around Wick when another pirate is picked. */
 #lobby #picker #roster:has([data-look=wick][aria-pressed=false])::after {
   content:"";position:absolute;box-sizing:border-box;
