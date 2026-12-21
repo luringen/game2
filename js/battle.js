@@ -1,3 +1,4 @@
+import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
 import {sfx} from "./audio.js";
 import {shuriken,soulChain,field} from "./spell-art.js";
@@ -54,13 +55,11 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
     }
     // Smooth the last network position every frame and tie the gait to distance.
     const dt=Math.max(0,g.time-f.at),k=1-Math.exp(-dt*22);
-    const dx=(x-f.x)*k,dy=(y-f.y)*k,d=Math.hypot(dx,dy);
+    const dx=(x-f.x)*k,dy=(y-f.y)*k;
+    f.frameX=f.x;f.frameY=f.y;
     f.x+=dx;f.y+=dy;f.at=g.time;
-    f.stride+=d*.084;
-    f.gait+=(Math.min(1,d/Math.max(.01,dt*110))-f.gait)*k;
-    f.walkX+=(dx/Math.max(.01,d)-f.walkX)*k;
-    f.walkY+=(dy/Math.max(.01,d)-f.walkY)*k;
     f.angle+=Math.atan2(Math.sin(a-f.angle),Math.cos(a-f.angle))*k;
+    animateCrew(f,dt);
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);

@@ -163,6 +163,7 @@ export function animateCrew(f,dt){
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
+    f.stepSpeed=0;
     f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
     f.castAge=null;
     return;
@@ -177,7 +178,11 @@ export function animateCrew(f,dt){
   const horizontal=Math.cos(f.visualAim);
   if(!f.gripSide||Math.abs(horizontal)>.14)f.gripSide=horizontal<0?-1:1;
   // Keep the continuous angle through the 7/0 seam. Only quantise at draw time.
-  f.viewIndex=f.visualAim*4/Math.PI;
+  // Hysteresis only affects the sprite frame, never aiming or firing.
+  const view=f.visualAim*4/Math.PI;
+  const gap=view-(f.viewIndex??view);
+  const wrapped=gap-8*Math.round(gap/8);
+  f.viewIndex=view-Math.max(-.012,Math.min(.012,wrapped));
   const omega=Math.atan2(Math.sin(turn),Math.cos(turn))/dt;
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
@@ -192,7 +197,12 @@ export function animateCrew(f,dt){
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(speed-155)/165)));
-  const pace=air?0:Math.min(d,dt*520);
+  // Filter position corrections before they can skip half a footfall.
+  // Integrate the speed over dt so cadence is independent of render rate.
+  const target=air?0:Math.min(speed,520);
+  const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*32));
+  f.stepSpeed=air?0:(f.stepSpeed??0)+delta;
+  const pace=air?0:Math.max(0,target*dt-delta/32);
   f.stride=((f.stride||0)+pace*(.085-.018*f.runWeight))%(2*Math.PI);
   f.walkX=approach(f.walkX,x*gait);
   f.walkY=approach(f.walkY,y*gait);
