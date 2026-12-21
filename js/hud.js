@@ -1,6 +1,7 @@
 import {weapon,cutlass} from "./arsenal.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates,upgrade} from "./heroes.js";
+import {front,atlas,stormAtlas} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {rankLabel} from "./ranks.js";
 import {seaBeast} from "./pirate.js";
@@ -47,6 +48,7 @@ function icon(c,key,x,y,size,color){
   c.lineWidth=2; c.strokeStyle=color; c.lineCap=c.lineJoin="round";
   c.stroke(paths[key]??=new Path2D(icons[key]||icons.pistol)); c.restore();
 }
+for(const image of [front.image,atlas,stormAtlas])image.addEventListener("load",()=>portraits.clear(),{once:true});
 function portraitArt(r){
   if(!portraits.has(r.look)){
     const a=document.createElement("canvas"); a.width=a.height=192;
@@ -182,7 +184,7 @@ function bar(c,h,w,height){
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
   panel(c,-248,-135,496,29,gold);
   const guns=f.look.key==="jet"
-    ?[level>=3?"Rapid Stars":"Shuriken","Shotgun","Arc Disc"]
+    ?[level>=3?"Rapid Stars":"Shuriken","Shotgun","Arc Cannon"]
     :[level>=3?"Machine gun":"Pistol","Shotgun","Arc Cannon"];
   guns.forEach((name,i)=>{
     const gate=[1,3,4][i],active=s.weapon===i+1;

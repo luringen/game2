@@ -1,12 +1,10 @@
 import {sfx} from "./audio.js";
-import {jetShot} from "./jet.js";
-import {soulChain,field} from "./spell-art.js";
+import {shuriken,soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
 import {drawCrystal} from "./power.js";
 import {kraken,portUnit} from "./harbor.js";
-import {character} from "./models.js";
-import {crew} from "./crew.js";
+import {crew,pirateBody} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
 import {skull} from "./pirate.js";
@@ -66,7 +64,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
     f.brine=slow;f.stun=stun;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
     drawCharacter(c,f,g.time,g.sky);
-    c.save();c.translate(f.x,f.y-(kind==="wick"?17:10));
+    c.save();c.translate(f.x,f.y);
     c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
     if(stun||slow){
       c.fillStyle=stun?"#ffcd65":"#8affff";
@@ -156,8 +154,10 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
-  if(key==="jet"){
-    jetShot(c,slot,id,t);c.restore();return;
+  if(key==="jet"&&(slot==="a"||slot==="shell")){
+    const shell=slot==="shell";
+    line(c,"#4fff167a",shell?3:6,shell?-25:-46,0,0,0);
+    shuriken(c,t+id,shell?.55:.86);c.restore();return;
   }
   const skin=crew[key]?.fleet;
   if(skin!=null){
@@ -278,7 +278,7 @@ export function battleArt(c,g){
   for(const [x,y,left] of b.shadows||[]){
     c.save();c.translate(x,y);c.globalAlpha=.55;
     c.strokeStyle="#ff82da";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
-    c.scale(1.22,1.22);character(c,{look:crew.pearl,angle:t*.5},t,g.sky,0,0);c.restore();
+    c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);
   for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t,g);
@@ -340,7 +340,7 @@ export function battleArt(c,g){
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){
-      if(m.slot==="q"&&!m.saber&&m.look!=="jet"){
+      if(m.slot==="q"&&!m.saber){
         c.save();c.rotate(m.a);
         const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
         c.scale(1,dir);
@@ -349,7 +349,7 @@ export function battleArt(c,g){
         c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
         c.restore();
       }
-      if(m.slot!=="a"&&m.look!=="jet")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
+      if(m.slot!=="a")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);

@@ -1,4 +1,5 @@
 import {kits} from "./heroes.js";
+import {atlas,front,stormAtlas} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -401,6 +402,9 @@ function buildRoster() {
     roster.append(tile);
   }
   selectLook(selected);
+  for(const image of [front.image,atlas,stormAtlas])if(!image.naturalWidth) image.addEventListener("load",()=>{
+    for(const tile of roster.children) portrait(tile.firstChild,LOOKS[tile.dataset.look],0);
+  },{once:true});
 }
 
 let guest=false,accountsEnabled=false;
