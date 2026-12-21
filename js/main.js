@@ -341,7 +341,7 @@ pirates.forEach((key,i)=>{
   tile.style.top = (i<6?158:470)/941*100+"%";
   tile.style.height = (i<6?294:305)/941*100+"%";
   animatePortrait(tile,left,i<6?158:470,right-left,i<6?294:305);
-  tile.onpointerenter=()=>sfx.browsePirate(i);
+  tile.onpointerenter=()=>sfx.browsePirate();
   tile.onclick=()=>selectLook(LOOKS[key]);
   roster.append(tile);
 });
@@ -351,9 +351,9 @@ roster.onkeydown=event=>{
   if(!delta)return;
   event.preventDefault();
   const next=roster.children[(pirates.indexOf(event.target.dataset.look)+delta+12)%12];
-  sfx.browsePirate(pirates.indexOf(next.dataset.look));
+  sfx.browsePirate();
   next.focus();
-  next.click();
+  selectLook(LOOKS[next.dataset.look]);
 };
 
 const registration=document.querySelector("#registration");

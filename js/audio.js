@@ -44,7 +44,6 @@ export class Sfx {
     this.music=new Audio("sfx/update/theme.mp3");
     this.music.loop=true;
     this.music.volume=this.musicVolume;
-    this.select=this.makeClip("sfx/update/select.mp3");
     this.choose=this.makeClip("sfx/update/choose.mp3");
   }
 
@@ -207,71 +206,64 @@ export class Sfx {
     else this.startMusic();
   }
 
-  browsePirate(index){
+  // Filtered friction and short damped impacts, without pitched menu notes.
+  menuTexture(from,to,peak,attack,duration,delay=0){
+    const c=this.ctx;
+    if(!c||!this.noise)return;
+    const t=c.currentTime+delay,src=c.createBufferSource(),filter=c.createBiquadFilter(),amp=c.createGain();
+    src.buffer=this.noise;
+    src.loop=true;
+    filter.type="bandpass";
+    filter.Q.value=.85;
+    filter.frequency.setValueAtTime(from,t);
+    filter.frequency.exponentialRampToValueAtTime(to,t+duration);
+    amp.gain.setValueAtTime(0,t);
+    amp.gain.linearRampToValueAtTime(peak,t+attack);
+    amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    src.connect(filter).connect(amp).connect(this.master);
+    src.start(t,Math.random()*this.noise.duration);
+    src.stop(t+duration);
+  }
+
+  browsePirate(){
     this.unlock();
     const c=this.ctx;
     if(!c||c.currentTime<(this.nextBrowse||0))return;
-    this.nextBrowse=c.currentTime+.072;
-    this.softTone([392,440,493.88,587.33,659.25,587.33][index%6],.042,.19);
+    this.nextBrowse=c.currentTime+.105;
+    this.menuTexture(1100,440,.105,.024,.135);
   }
 
-  softTone(hz,peak,duration){
-    const c=this.ctx;
-    if(!c)return;
-    const t=c.currentTime,osc=c.createOscillator(),amp=c.createGain();
-    osc.frequency.value=hz;
-    amp.gain.setValueAtTime(0,t);
-    amp.gain.linearRampToValueAtTime(peak,t+.018);
-    amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    osc.connect(amp).connect(this.master);
-    osc.start(t);osc.stop(t+duration);
-  }
-
-  gateFall(){
-    const c=this.ctx;
-    if(!c)return;
-    const t=c.currentTime,wind=c.createBufferSource(),filter=c.createBiquadFilter(),amp=c.createGain();
-    wind.buffer=this.noise;
-    wind.loop=true;
-    filter.type="bandpass";
-    filter.frequency.setValueAtTime(900,t);
-    filter.frequency.exponentialRampToValueAtTime(140,t+1.18);
-    amp.gain.setValueAtTime(0,t);
-    amp.gain.linearRampToValueAtTime(.26,t+.74);
-    amp.gain.exponentialRampToValueAtTime(.001,t+1.26);
-    wind.connect(filter).connect(amp).connect(this.master);
-    wind.start(t);wind.stop(t+1.27);
+  gateSlide(){
+    this.menuTexture(480,165,.32,.55,1.27);
+    this.menuTexture(160,85,.42,.8,1.28);
   }
 
   latch(){
-    this.softTone(98,.14,.48);
-    this.softTone(148,.075,.36);
-    this.softTone(392,.026,.64);
+    this.menuTexture(320,90,.63,.014,.48);
+    this.menuTexture(670,210,.17,.009,.21,.045);
+    const c=this.ctx;
+    if(!c)return;
+    const t=c.currentTime,body=c.createOscillator(),gain=envGain(c,t,.44,.155);
+    body.frequency.setValueAtTime(115,t);
+    body.frequency.exponentialRampToValueAtTime(49,t+.15);
+    body.connect(gain).connect(this.master);
+    body.start(t);body.stop(t+.45);
   }
 
   openSeal(){
-    const ctx=this.ctx;
-    if(!ctx)return;
-    const now=ctx.currentTime;
-    // Soft, staggered open fifths with a long bell-like decay.
-    for(const [hz,delay,peak] of [[196,0,.097],[293.66,.08,.063],[392,.17,.047],[587.33,.28,.022]]){
-      const tone=ctx.createOscillator(),gain=ctx.createGain(),start=now+delay;
-      tone.frequency.value=hz;
-      gain.gain.setValueAtTime(0,start);
-      gain.gain.linearRampToValueAtTime(peak,start+.115);
-      gain.gain.exponentialRampToValueAtTime(.0001,start+1.85);
-      tone.connect(gain).connect(this.master);
-      tone.start(start);
-      tone.stop(start+1.9);
-    }
+    this.menuTexture(160,580,.25,.49,1.38);
   }
 
   menuSound(voice=false){
     this.unlock();
-    const clip=voice?this.choose:this.select;
-    clip.volume=voice ? .68 : .28;
-    clip.currentTime=0;
-    clip.play().catch(()=>{});
+    if(voice){
+      this.choose.volume=.68;
+      this.choose.currentTime=0;
+      this.choose.play().catch(()=>{});
+      return;
+    }
+    this.menuTexture(610,245,.29,.007,.135);
+    this.menuTexture(285,140,.20,.009,.16,.012);
   }
 
   startMusic() {

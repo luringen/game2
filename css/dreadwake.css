@@ -41,7 +41,38 @@ body #lobby #join, body #lobby #picker {
 @keyframes fire-pulse {
   0%,100%{opacity:.25} 21%,71%{opacity:.65} 47%{opacity:.38} 83%{opacity:.45}
 }
-.night-sea.dim :is(.sea-light,.fire-light) {display:none}
+.night-bird {animation:moon-crossing 15s linear infinite;opacity:0}
+.night-bird::before,.night-bird::after {
+  content:"";position:absolute;inset:0 49% 0 0;background:#130f14;
+  clip-path:polygon(0 15%,42% 18%,82% 40%,100% 66%,100% 98%,62% 56%);
+  transform-origin:right 80%;animation:wingbeat var(--beat) ease-in-out infinite;
+}
+.night-bird::after {left:49%;right:0;scale:-1 1;transform-origin:center 80%}
+@keyframes wingbeat {45%{transform:scaleY(-.48)}}
+@keyframes moon-crossing {
+  0%,38%,100%{opacity:0}
+  12%,29%{opacity:.95}
+  19%{transform:translate(6.6cqw,-2.5cqw)}
+  38%,100%{transform:translate(13.2cqw,-3.1cqw)}
+}
+.ember {
+  background:currentColor;border-radius:50%;box-shadow:0 0 .4cqw currentColor;
+  animation:ember-rise 3.65s ease-out infinite;
+}
+@keyframes ember-rise {
+  0%{opacity:0}
+  17%{opacity:.95;transform:translateY(-1.3cqw)}
+  58%{opacity:.57;transform:translate(var(--wind),-4.1cqw)}
+  100%{opacity:0;transform:translate(calc(var(--wind) * .55),-6cqw) scale(.3)}
+}
+.steel-flash {
+  background:linear-gradient(112deg,transparent 42%,#edffaec9 50%,transparent 58%) 110% 0/300% 100%;
+  clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
+  animation:blade-shine 4.9s ease-in-out infinite;
+}
+.drift:nth-child(even) .steel-flash {animation-delay:-2.1s}
+@keyframes blade-shine {0%,72%{background-position:110% 0} 89%,100%{background-position:-10% 0}}
+.night-sea.dim :is(.sea-light,.fire-light,.ember,.steel-flash) {display:none}
 @media (prefers-reduced-motion:reduce) {
   #lobby #join .night-sea {display:none}
 }
@@ -106,19 +137,31 @@ body #lobby #join, body #lobby #picker {
        linear-gradient(90deg,transparent 1%,black 6% 94%,transparent 99%);
   mask-composite:intersect;
   transform-origin:50% 80%;
-  animation:inhale var(--tempo) ease-in-out var(--phase) infinite;
+  --motion:inhale;
 }
 #roster .nod {
   mask:radial-gradient(ellipse 42% 42% at var(--pivot),black 48%,transparent 87%);
   transform-origin:var(--pivot);
-  animation:nod calc(2 * var(--tempo)) ease-in-out var(--phase) infinite;
+  --motion:nod;
 }
-#roster :is([data-look=wick],[data-look=jarl]) .breathing {animation-name:levitate}
+#roster :is([data-look=wick],[data-look=jarl]) .breathing {--motion:levitate}
+@media (prefers-reduced-motion:no-preference) {
+  #roster button:hover :is(.breathing,.nod),
+  #roster:not(:has(button:hover)) [aria-pressed=true] :is(.breathing,.nod) {
+    animation:var(--motion) var(--tempo) ease-in-out infinite;
+  }
+}
+#roster .eye-glow {
+  position:absolute;translate:-50% -50%;width:13%;aspect-ratio:1.55;
+  background:radial-gradient(ellipse,white,var(--tint) 18%,transparent 70%);
+  mix-blend-mode:screen;animation:eye-pulse var(--tempo) ease-in-out var(--phase) infinite;
+}
+@keyframes eye-pulse {0%,45%,100%{opacity:0} 21%{opacity:.72}}
 #roster .glint {
   position:absolute; width:24%; aspect-ratio:1; border-radius:50%;
   background:radial-gradient(white, var(--tint) 7%,transparent 67%);
   mix-blend-mode:screen; translate:-50% -50%;
-  animation:gleam var(--tempo) ease-in-out var(--phase) infinite;
+  animation:gleam calc(.65 * var(--tempo)) ease-in-out var(--phase) infinite;
 }
 #roster .glint::before,#roster .glint::after {
   content:""; position:absolute; left:45%; top:-16%; width:10%; height:130%;
@@ -126,8 +169,8 @@ body #lobby #join, body #lobby #picker {
   clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
 }
 #roster .glint::after {transform:rotate(90deg)}
-@keyframes inhale {50%{transform:translateY(-.68%) scale(1.012,1.009)}}
-@keyframes levitate {50%{transform:translateY(-1.5%) rotate(.8deg)}}
+@keyframes inhale {50%{transform:translateY(-1.12%) scale(1.018,1.014)}}
+@keyframes levitate {50%{transform:translateY(-2%) rotate(1deg)}}
 @keyframes nod {
   24%{transform:rotate(-1.8deg) translateY(.35%)}
   65%{transform:rotate(1.6deg) translateY(-.42%)}
