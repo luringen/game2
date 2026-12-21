@@ -6,7 +6,7 @@ export const CHASE_HOOK_CD = .95;
 export const POWER_WAIT = 7;
 export const unlocks = {3:"shell", 8:"ak", 12:"arc", 15:"sniper"};
 export const rewards = [
-  "", "Pistol", "Faster pistol", "Shell Shotgun", "+15 armor",
+  "", "Pistol", "Faster pistol", "Shotgun", "+15 armor",
   "Faster dash", "Faster reload", "+8 HP per crystal", "Pulse Laser",
   "+8 armor per frag", "Phantom Blade", "+20 % speed", "Arc Cannon",
   "Hook every 5 seconds", "Faster Pulse", "Void Sniper",

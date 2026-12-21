@@ -1,4 +1,5 @@
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
+import {rigs,boot,arsenal,crewSword} from "./rig.js";
 import {jetGrip} from "./jet.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
@@ -1908,7 +1909,7 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   ctx.save();
   ctx.scale(1.27,1.27);
   const back=Math.max(0,Math.min(1,-yAim*2));
-  if(look.key!=="wick"){
+  {
     // Plant the supporting foot while the other boot lifts and passes it.
     for(const d of [-1,1]){
       const swing=d*stride;
@@ -1923,12 +1924,8 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
       const toe=xAim*idle+walkX*gait;
       ctx.scale(1-.2*back,1);
-      if(jet){
-        ctx.rotate(toe*.19);
-        blob(ctx,toe,1,6.1,4,0,"#101a1c",1.3);
-        blob(ctx,toe,-.7,5.6,3.8,0,tint("#41433a",flash),1);
-        limb(ctx,-3,-3,3,-3,"#ae823f",1.5);
-        limb(ctx,toe-2,1,toe+2,1,"#baff48",1);
+      if(rigs[look.key]){
+        boot(ctx,look.key,toe,lift);
         ctx.restore();continue;
       }
       blob(ctx,toe,0,6,4.2,0,tint(look.boot,flash),1.6);
@@ -2077,8 +2074,13 @@ function heroGrip(c,f,look,t){
   const shotDelta=(f.fireAngle??aim)-aim;
   const release=Math.max(0,1-(t-(f.firedAt??-1))/.052);
   c.save();c.rotate(aim+Math.atan2(Math.sin(shotDelta),Math.cos(shotDelta))*release**2);
-  if(look.key==="jet"){jetGrip(c,f,t,recordMuzzle);c.restore();return}
+  if(rigs[look.key]){
+    const draw=look.key==="jet"?jetGrip:arsenal;
+    draw(c,f,t,recordMuzzle);
+    c.restore();return;
+  }
   if(f.saber&&t-f.swingAt<.56&&!(f.firedAt>f.swingAt)){
+    if(crewSword(c,look.key,(t-f.swingAt)/.56,Math.cos(aim))){c.restore();return}
     // Original Phantom Blade sweep, with a brief hold at the end of the cut.
     const elapsed=t-f.swingAt;
     c.translate(-Math.min(3,(f.recoil||0)*.45),(f.strafe||0)*1.2);

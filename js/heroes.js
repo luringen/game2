@@ -4,8 +4,8 @@ import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
 
 export const xp=[0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340];
-const upgrades=["","Sidearm + Void Sniper","Rapid fire","Shell Shotgun + Machine gun",
-  "Arc Cannon","Faster dash","Phantom Blade","Speed +8%","Shotgun Mastery",
+const upgrades=["","Sidearm + Void Sniper","Rapid fire","Shotgun + Machine gun",
+  "Arc Cannon","Faster dash","Laser Sword (Q)","Speed +8%","Shotgun Mastery",
   "+8 armor per kill","Longer hook","Speed +14%","Dash every 1.25s",
   "Hook every 5s","Machine Gun Mastery","Speed +20%"];
 export function powerSound(level){
@@ -90,7 +90,7 @@ export function heroEvent(g,m){
   const color=k?.color||"#ffb274";
   if(m.kind==="trainingKill"){
     const look=crew[m.look];
-    const victim={id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
+    const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
     g.fallFX(victim);
     g.trainingActors?.delete(m.target);
     if(f?.isPlayer){

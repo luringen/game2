@@ -339,7 +339,7 @@ def break_cover(room,i,damage,now):
         refresh_deck(room)
         if room.get("battle") and room["mode"]=="dm":
             x,y,w,h=CARGO[i]
-            lifesteal=random.random()<.02
+            lifesteal=random.random()<.10
             room["battle"].coins.append(dict(x=x+w//2,y=y+h//2,at=now,expires=now+15,
                                              drain=lifesteal,crate=i))
 

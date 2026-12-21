@@ -61,6 +61,10 @@ def cap(p):
     return KITS[p["look"]][0]
 
 
+def has_saber(p):
+    # Practice level controls can deliberately take the player back to knife.
+    return max(p["level"],p.get("peak",1))>=6
+
 def rank(p,slot):
     return 1
 
@@ -94,7 +98,7 @@ def public(p,now):
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=hook_range(p["level"]),hookMax=hook_cd(p),
                 dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
-                stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
+                stacks=0,saber=has_saber(p),weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
                 dash=[left(t) for t in p["dashes"] if t>now],hook=left(p["cd"].get("hook",0)))
 
@@ -271,7 +275,7 @@ class Arena:
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd*(.55 if slot=="a" and p["rapid"]>now else 1)
         if slot!="e":p["hidden"]=0
-        saber=slot=="q" and p["level"]>=6
+        saber=slot=="q" and has_saber(p)
         self.emit("cast",firstShot=self.seq+1,pellets=len(SHELL_SPREAD) if slot=="a" and p["weapon"]==2 else 1,
                   saber=saber,id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
         if slot=="e":

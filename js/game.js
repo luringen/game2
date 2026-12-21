@@ -76,7 +76,7 @@ const BEACH = {
   coconut: {name:"Coconut", color:"#cc864e", speed:650, life:1.24, r:10, damage:54, rate:.76},
   ball: {name:"Beach Ball", color:"#ff5959", speed:690, life:1.65, r:11, damage:36, rate:.5},
   starfish: {name:"Starfish", color:"#ff9455", speed:1000, life:.55, r:5, damage:13, rate:.13},
-  shell: {name:"Shell Shotgun", color:"#ffa7cc", speed:850, life:1, r:5, damage:16, rate:.7},
+  shell: {name:"Shotgun", color:"#ffa7cc", speed:850, life:1, r:5, damage:16, rate:.7},
   bubble: {name:"Bubbles", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
@@ -2070,6 +2070,9 @@ export class Game {
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
+      // A fatal snapshot may already carry the respawn loadout.
+      if(p.hp<=0&&!f.down&&f.hero)f.finalPose=this.weaponPose(f);
+      else if(p.hp>0)f.finalPose=null;
       syncHero(this,f,p,next);
       if(f.hero)this.equipBest(f);
       if (typeof p.frags === "number") f.frags = p.frags;
@@ -2477,8 +2480,16 @@ export class Game {
     }
   }
 
+  weaponPose(f){
+    const {look,angle,visualAim,viewIndex,level,spell,saber,swingAt,castAge,
+      gunSlot,voidAt,swapAt,firedAt,fireAngle,gripSide,recoil,knifeT}=f;
+    return {look,angle,visualAim,viewIndex,level,spell,saber,swingAt,castAge,
+      gunSlot,voidAt,swapAt,firedAt,fireAngle,gripSide,recoil,knifeT,
+      hero:{weapon:f.hero?.weapon??1,buff:[0,0,0,0]},fallen:true,x:0,y:0};
+  }
+
   fallFX(victim){
-    (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall",look:victim.look,angle:victim.angle});
+    (this.marks??=[]).push({x:victim.x,y:victim.y,at:this.time,type:"fall",pose:victim.finalPose??this.weaponPose(victim),look:victim.look,angle:victim.angle});
     if(!this.calm)(this.ripples??=[]).push({x:victim.x,y:victim.y,color:victim.look.body,end:this.time+.43});
     this.burst(victim);
   }
@@ -2490,6 +2501,7 @@ export class Game {
     if(first){
       victim.dashIntent=victim.stabIntent=victim.hookIntent=victim.dodgeT=0;
       victim.grapple=null;
+      this.fallFX(victim);
       this.clearKit(victim);
     }
     if (first) {
@@ -2500,7 +2512,6 @@ export class Game {
         victim.streak = 0;
         this.vignette = Math.min(1, this.vignette + 0.62);
       }
-      this.fallFX(victim);
     } else if (typeof info.deaths === "number") {
       victim.deaths = info.deaths;
     }

@@ -224,7 +224,7 @@ export function floorFX(c,g,drawCharacter){
       if(drawCharacter&&m.look&&!g.calm){
         c.save();c.translate(16*Math.cos(m.angle)*k,15*k*k-24*Math.sin(Math.PI*k));
         c.rotate((Math.cos(m.angle)<0?-1:1)*1.45*k*(2-k));c.scale(1-k*.28,1-k*.54);
-        drawCharacter(c,{x:0,y:0,look:m.look,angle:m.angle,unarmed:true},t);
+        drawCharacter(c,m.pose,m.at);
         c.restore();
       }
       for(let j=0;j<12;j++){

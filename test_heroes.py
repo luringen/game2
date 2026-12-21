@@ -321,6 +321,20 @@ class Deathmatch(TestCase):
         sim.npcs(.05)
         self.assertAlmostEqual(heroes.dist(after,heroes.pos(bot)),23*.63)
 
+    def test_saber_unlock_survives_loss_and_later_upgrades(self):
+        p=self.wick
+        p.update(level=5,peak=5,xp=heroes.XP[5]-1)
+        heroes.award(self.room,p,1)
+        heroes.lose(p)
+        self.assertEqual(p["level"],5)
+        self.assertTrue(heroes.public(p,self.now)["saber"])
+        self.sim.cast(p,"q",0)
+        self.assertEqual(len(self.sim.blades),1)
+        heroes.award(self.room,p,4000)
+        self.assertTrue(heroes.has_saber(p))
+        heroes.reset(p)
+        self.assertFalse(heroes.has_saber(p))
+
     def test_jet_volley(self):
         p=self.wick
         p.update(look="jet")
@@ -403,7 +417,7 @@ class Deathmatch(TestCase):
 
     def test_crate_xp_and_drain(self):
         self.sim.coins=[]
-        for i,roll in enumerate((.019,.02)):
+        for i,roll in enumerate((.099,.10)):
             with patch.object(server.random,"random",return_value=roll):
                 server.break_cover(self.room,i,90,self.now)
                 server.break_cover(self.room,i,90,self.now)

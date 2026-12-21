@@ -6,7 +6,7 @@ const lime="#baff48", ink="#091819", brass="#dfab58", mint="#5affd9";
 const knife=new Path2D("M1 -3 L14 -6 L33 -1 L13 5 L1 3Z");
 const katana=new Path2D("M2 -3 Q39 -3 61 -12 Q56 -1 36 1 L2 3Z");
 const needle=new Path2D("M-12 0 L-5 -5 L21 0 L-5 5Z");
-const cuff=new Path2D("M0 -4 L10 -3 L12 0 L10 3 L0 4 L-2 0Z");
+import {arm} from "./rig.js";
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>x*x*(3-2*x);
 function stroke(c,color,w,...points){
@@ -21,30 +21,6 @@ function ring(c,r,color,w,start=0,end=2*Math.PI){
   c.beginPath();c.arc(0,0,r,start,end);c.strokeStyle=color;c.lineWidth=w;c.stroke();
 }
 
-// Shoulder, elbow and wrist follow the same release pose as the projectile.
-function arm(c,x,y,side,open,down){
-  c.save();
-  // Keep the shoulder at belt height even when the aim turns left.
-  const sy=5*down+side*5,ex=x*.52,ey=y*.42+sy+side*2;
-  stroke(c,ink,6,5,sy,ex,ey,x,y);
-  stroke(c,"#514734",4,5,sy,ex,ey,x,y);
-  c.translate(x,y);c.rotate(Math.atan2(y-ey,x-ex));
-  c.save();c.translate(-9,0);c.scale(.66,.7);
-  plate(c,cuff,"#39352f",ink,1.3);
-  stroke(c,brass,1.5,2,-3,2,3);
-  stroke(c,"#acc647",1,5,-2,8,0,5,2);
-  c.restore();
-  // Leather palm with curled knuckles that open on release.
-  stroke(c,ink,6.6,-2,0,1,0);
-  stroke(c,"#59412c",4.6,-2,0,1,0);
-  for(let j=-1;j<=1;j++){
-    const end=2+open*(j===0?3:2);
-    stroke(c,ink,1.9,0,j*1.55,end,j*(1.3+open));
-    stroke(c,"#b08a54",1.1,.5,j*1.55,end,j*(1.3+open));
-  }
-  stroke(c,"#d4ab69",1.7,-1,-2*side,1,-1*side);
-  c.restore();
-}
 function disc(c,t,size){
   c.save();c.rotate(t*10);c.scale(size,size);
   glow(c,0,0,28,"#11ffba72");
@@ -68,7 +44,7 @@ function cut(c,u,saber,down){
     ring(c,(saber?65:36)-i*2,i===0?"#dcffbf":"#63ff8066",i===0?1.8:2,-span,0);
   }
   c.restore();
-  arm(c,x,y,1,0,down);
+  arm(c,"jet",x,y,1,0,down);
   c.translate(x,y);c.rotate(a);
   stroke(c,ink,5,-11,0,5,0);
   for(let i=-9;i<0;i+=3)stroke(c,brass,1,i,-2,i+1,2);
@@ -108,8 +84,8 @@ export function jetGrip(c,f,t,record){
   const y=down*(6+(shell?5:3)*recover-5*snap+3*wind)+lift*12+Math.sin(t*4)*.5;
   const brace=arc||sniper;
   const axis=brace?lift*14+down*4:y;
-  if(brace)arm(c,x+3,axis-4,-1,0,down);
-  arm(c,x,brace?axis+4:y,1,brace?0:snap,down);
+  if(brace)arm(c,"jet",x+3,axis-4,-1,0,down);
+  arm(c,"jet",x,brace?axis+4:y,1,brace?0:snap,down);
   c.translate(x+7,axis);
   if(f.shotView&&f.muzzle?.at!==f.firedAt)record(c,f);
   if(sniper){
@@ -121,7 +97,7 @@ export function jetGrip(c,f,t,record){
   }else if(arc){
     disc(c,t,.82-.38*snap);
   }else{
-    const size=Math.max(1-ease(clamp(elapsed/.027)),ease(clamp((u-.22)*2.5)));
+    const size=Math.max(f.fallen?1:0,1-ease(clamp(elapsed/.027)),ease(clamp((u-.22)*2.5)));
     if(size<.01)return;
     if(rapid){
       ring(c,11,lime,1.3,t*12,t*12+1.6);

@@ -116,7 +116,7 @@ export function abilities(h){
     const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
-    if(i===0&&f.level>=6)Object.assign(list.at(-1),{name:"Laser saber",desc:"Lethal slash, then three blades for 12 damage each."});
+    if(i===0&&state?.saber)Object.assign(list.at(-1),{name:"Laser Sword",desc:"Lethal slash, then three blades for 12 damage each."});
     const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
@@ -163,7 +163,7 @@ function bar(c,h,w,height){
     if(i===0||i===2){
       c.save();c.translate(x,y);c.rotate(-.64);
       const n=i===0?41:62;c.scale(54/n,54/n);
-      if(i===0&&level>=6){c.scale(.41,.41);c.translate(-59,-12);cutlass(c,.5,true)}
+      if(i===0&&s.saber){c.scale(.41,.41);c.translate(-59,-12);cutlass(c,.5,true)}
       else weapon(c,i===0?"knife":"sniper",-n/2,-1);
       c.restore();
     }else icon(c,a.icon||a.id,x,y,38,col);
@@ -184,8 +184,8 @@ function bar(c,h,w,height){
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
   panel(c,-248,-135,496,29,gold);
   const guns=f.look.key==="jet"
-    ?[level>=3?"Rapid Stars":"Shuriken","Star Shotgun","Arc Disc"]
-    :[level>=3?"Machine gun":"Pistol","Shell Shotgun","Arc Cannon"];
+    ?[level>=3?"Rapid Stars":"Shuriken","Shotgun","Arc Disc"]
+    :[level>=3?"Machine gun":"Pistol","Shotgun","Arc Cannon"];
   guns.forEach((name,i)=>{
     const gate=[1,3,4][i],active=s.weapon===i+1;
     text(c,(i+1)+"  "+name+(level<gate?" · L"+gate:""),(i-1)*164,-120,14,active?gold:level<gate?dim:mint,154);
