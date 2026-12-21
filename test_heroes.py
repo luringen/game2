@@ -494,6 +494,43 @@ class Deathmatch(TestCase):
             for b in self.sim.shots:
                 self.assertEqual((b["speed"],b["left"],b["damage"],b["r"]),(850,850,16,5))
 
+    def test_crossing_target_and_teleport(self):
+        p,v=self.wick,self.rook
+        v.update(x=1110,y=1236)
+        self.advance()
+        # A crossing target is in the shot path early, outside it at tick end.
+        v["y"]=1258
+        self.sim.projectile(p,0,"a",10,500,960,8)
+        before=v["hp"]
+        self.advance()
+        self.assertEqual(v["hp"],before-10)
+        v["y"]=1170
+        self.sim.projectile(p,0,"a",10,500,960,8)
+        self.advance()
+        self.assertEqual(v["hp"],before-10)
+
+    def test_grazing_shot_and_clear_miss(self):
+        p,v=self.wick,self.rook
+        for offset,damage in [(32,10),(32.1,0)]:
+            v.update(x=1124,y=p["y"]+offset)
+            before=v["hp"]
+            self.sim.projectile(p,0,"a",10,500,800,8)
+            self.sim.advance(self.sim.shots.pop(),.05)
+            self.assertEqual(v["hp"],before-damage)
+
+    def test_vortex_body_overlap_in_range(self):
+        sim=heroes.Arena(server,self.room,True)
+        bot=sim.units[0]
+        bot.update(x=3189,y=320)
+        zone=dict(x=3000,y=320,r=166,end=sim.now+2,next=sim.now,slot="r",p=self.hex)
+        before=bot["hp"]
+        sim.update_zone(zone,.05)
+        self.assertEqual(bot["hp"],before-6)
+        bot["x"]=3191
+        zone["next"]=sim.now
+        sim.update_zone(zone,.05)
+        self.assertEqual(bot["hp"],before-6)
+
     def test_shell_distance(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick

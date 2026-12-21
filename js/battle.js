@@ -54,7 +54,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
       cache.set(id,f);
     }
     // Smooth the last network position every frame and tie the gait to distance.
-    const dt=Math.max(0,g.time-f.at),k=1-Math.exp(-dt*22);
+    const dt=Math.max(0,g.time-f.at),k=1-Math.exp(-dt*36);
     const dx=(x-f.x)*k,dy=(y-f.y)*k;
     f.frameX=f.x;f.frameY=f.y;
     f.x+=dx;f.y+=dy;f.at=g.time;

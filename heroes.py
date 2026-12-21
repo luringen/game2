@@ -51,6 +51,20 @@ SHELL_LIFE=1.0
 def best(p):
     return 3 if p["level"]>=12 else 2 if p["level"]>=8 else 1
 
+# Combat disc covers the torso. Deck collision and navigation keep radius 20.
+BODY_RADIUS = 24
+
+def contact_time(dx,dy,vx,vy,r):
+    """First contact on one relative-motion segment, in [0,1]."""
+    gap=dx*dx+dy*dy-r*r
+    if gap<=0:return 0
+    approach=-(dx*vx+dy*vy)
+    if approach<=0:return None
+    square=approach*approach-(vx*vx+vy*vy)*gap
+    if square<0:return None
+    t=gap/(approach+square**.5)
+    return t if t<=1 else None
+
 def pos(p):
     return p["x"],p["y"]
 
@@ -152,6 +166,7 @@ class Arena:
         self.api,self.room,self.practice=api,room,practice
         self.port=room.get("portgame")
         self.shots=[]
+        self.previous_targets={}
         self.blades=[]
         self.barrels=[]
         self.zones=[]
@@ -381,22 +396,28 @@ class Arena:
                 v.update(rope=None,hook_until=0,stun_end=max(self.now+.65,v.get("stun_end",0)))
                 v["root"]=max(v.get("root",0),v["stun_end"])
 
-    def advance(self,b,dt):
+    def advance(self,b,dt,motion=None):
         p,a=b["p"],b["a"]
+        duration=b["speed"]*dt
+        extra=0
         if "muzzle" in b:
             extra=b.pop("muzzle")
             b["left"]+=extra
             dt+=extra/b["speed"]
         travel=min(b["left"],b["speed"]*dt)
         count=max(1,ceil(travel/8))
-        for _ in range(count):
-            b["x"]+=cos(a)*travel/count
-            b["y"]+=sin(a)*travel/count
+        sx,sy=cos(a)*travel/count,sin(a)*travel/count
+        targets=[(v,motion.get(v["id"],(0,0)) if motion else (0,0)) for v in self.targets(p)]
+        u=0
+        for index in range(count):
+            start_x,start_y=pos(b)
+            b["x"]+=sx
+            b["y"]+=sy
             b["left"]-=travel/count
             x,y=pos(b)
             if b["slot"]=="sonic":
                 if (b["left"]<=.01 or self.blocked(x,y,14) or
-                        any(dist((x,y),pos(v))<=35 for v in self.targets(p))):
+                        any(dist((x,y),pos(v))<=BODY_RADIUS+14 for v,_ in targets)):
                     self.sonic_burst(b)
                     return False
                 continue
@@ -411,8 +432,22 @@ class Arena:
                 if bomb["end"] and dist((x,y),pos(bomb))<23:
                     self.explode(bomb)
                     return False
-            for v in self.targets(p):
-                if dist((x,y),pos(v))>(20 if b["slot"] in ("arc","r","shell") else 21)+b["r"]:continue
+            # Muzzle travel is instantaneous. A round expiring early only
+            # tests the matching fraction of the target's movement.
+            end=max(0,((index+1)*travel/count-extra)/duration) if duration else 0
+            first,victim=2,None
+            for v,(mx,my) in targets:
+                reach=BODY_RADIUS+b["r"]
+                dx=start_x-v["x"]+mx*(1-u)
+                dy=start_y-v["y"]+my*(1-u)
+                vx,vy=sx-mx*(end-u),sy-my*(end-u)
+                if abs(dx)>reach+abs(vx) or abs(dy)>reach+abs(vy):continue
+                contact=contact_time(dx,dy,vx,vy,reach)
+                if contact is not None and contact<first:first,victim=contact,v
+            u=end
+            if victim is not None:
+                v=victim
+                x,y=start_x+sx*first,start_y+sy*first
                 landed=self.hit(p,v,b["damage"],b["slot"],a)
                 if landed and b["slot"]=="arc":
                     self.api.arc_jump(self.room,p,v,self.now,self)
@@ -461,7 +496,7 @@ class Arena:
         if pulse:z["next"]=self.now+.4
         for v in self.targets(z["p"]):
             d=dist(pos(v),pos(z))
-            if d>z["r"]:continue
+            if d>z["r"]+BODY_RADIUS:continue
             a=atan2(z["y"]-v["y"],z["x"]-v["x"])
             if z["slot"]=="ice":v["brine"]=self.now+.45
             elif (d>8 or v.get("training_bot")) and v.get("hook_until",0)<=self.now and (v.get("root",0)<=self.now or in_vortex(v,self.now)):
@@ -566,7 +601,18 @@ class Arena:
         self.barrels=[k for k in self.barrels if k["end"]>now and k["p"]["id"] in self.room["players"]]
         self.npcs(dt)
         self.shots=[b for b in self.shots if b["p"].get("npc") or b["p"]["id"] in self.room["players"]]
-        self.shots=[b for b in self.shots if self.advance(b,dt)]
+        # Never sweep a respawn, rewind or teleport across the map.
+        motion={}
+        current={}
+        for v in [*self.room["players"].values(),*self.units]:
+            if not v["hp"] or v.get("rewind") or v.get("dodge") or active(v,"astra",now):continue
+            key=v["id"]
+            current[key]=pos(v)
+            prior=self.previous_targets.get(key)
+            if prior and dist(prior,pos(v))<=dt*1200:
+                motion[key]=(v["x"]-prior[0],v["y"]-prior[1])
+        self.previous_targets=current
+        self.shots=[b for b in self.shots if self.advance(b,dt,motion)]
         while self.blades and self.blades[0][0]<=now:
             _,p,origin,a=self.blades.pop(0)
             if p["id"] not in self.room["players"] or not p["alive"]:continue

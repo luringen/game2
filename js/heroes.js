@@ -70,7 +70,14 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   if(!h||!k)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
-  const send=slot=>g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
+  const send=slot=>{
+    // Send a due position before firing so strafing doesn't offset the muzzle.
+    if(g.stateAcc>=.033 && (slot==="a"||slot==="r"||slot==="e")){
+      g.stateAcc=.05;
+      g.sendState(0);
+    }
+    g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
+  };
   for(const slot of ["1","2","3","q","e","r"]){
     const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
     const edge=down&&!f["held"+slot];
