@@ -26,13 +26,15 @@ raw, indices, names, matrices = json.loads(subprocess.check_output(
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 12
+scene.cycles.samples = 24
 scene.cycles.use_denoising = True
 scene.render.resolution_x = scene.render.resolution_y = 840
 scene.view_settings.view_transform = "AgX"
 scene.world = bpy.data.worlds.new("Blue hour")
 scene.world.color = (.055,.045,.095)
 coords, normals, groups, faces, materials = [], [], [[] for _ in names], [[] for _ in names], {}
+atlas = bpy.data.images.load(str(root / "img/hex-materials.png"))
+atlas.pack()
 offsets = []
 for i in range(0,len(raw),11):
     x,y,z,nx,ny,nz,r,g,b,finish,j = raw[i:i+11]
@@ -61,7 +63,8 @@ for i in range(0,len(raw),11):
     key = tuple(raw[i+6:i+10])
     if key not in materials:
         mat = bpy.data.materials.new("Hex %02d"%len(materials))
-        mat.use_nodes = True
+        if bpy.app.version < (5,0,0):
+            mat.use_nodes = True
         node = mat.node_tree.nodes.get('Principled BSDF')
         color = (r**2.2,g**2.2,b**2.2,1)
         mat.diffuse_color = node.inputs['Base Color'].default_value = color
@@ -70,6 +73,24 @@ for i in range(0,len(raw),11):
         if finish==2:
             node.inputs['Emission Color'].default_value = color
             node.inputs['Emission Strength'].default_value = 2.5
+        else:
+            tree = mat.node_tree
+            tex = tree.nodes.new("ShaderNodeTexImage")
+            tex.image = atlas
+            tex.location = (-950, 240)
+            tint = tree.nodes.new("ShaderNodeMixRGB")
+            tint.location = (-620, 280)
+            tint.blend_type = 'MULTIPLY'
+            tint.inputs[0].default_value = .64
+            tint.inputs[1].default_value = tuple(c*1.52 for c in color[:3])+(1,)
+            tree.links.new(tex.outputs["Color"], tint.inputs[2])
+            tree.links.new(tint.outputs[0], node.inputs["Base Color"])
+            bump = tree.nodes.new("ShaderNodeBump")
+            bump.location = (-580, -150)
+            bump.inputs["Strength"].default_value = .34
+            bump.inputs["Distance"].default_value = .23
+            tree.links.new(tex.outputs["Color"], bump.inputs["Height"])
+            tree.links.new(bump.outputs["Normal"], node.inputs["Normal"])
         materials[key] = mat
 
 triangles = [indices[i:i+3] for i in range(0,len(indices),3)]
@@ -116,6 +137,17 @@ for j,group in enumerate(groups):
     obj = bpy.data.objects.new(names[j],mesh)
     obj.location = convert(pivot)
     scene.collection.objects.link(obj)
+    # Match the folded material coordinates in the game shader.
+    uv = mesh.uv_layers.new(name="Paint")
+    for loop in mesh.loops:
+        start = group[loop.vertex_index]*11
+        x,y,z,_,_,_,r,g,b,*_ = raw[start:start+11]
+        skin = b > r and r > .53
+        tile = skin or (r > b and r < .48)
+        period = 10 if skin else 19
+        def mirror(q):
+            return .02+.46*abs((q/period)%2-1)
+        uv.data[loop.index].uv = (.5*tile+mirror(x+.49*z), 1-.5*(r>b)-mirror(y-.32*z))
     slots = {}
     for polygon,tri in zip(mesh.polygons,faces[j]):
         key=tuple(raw[tri[0]*11+6:tri[0]*11+10])
@@ -127,7 +159,7 @@ for j,group in enumerate(groups):
     mesh.update()
 def aim(obj):
     obj.rotation_euler=(Vector((0,0,10))-obj.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.object.camera_add(location=(-54,-114,27))
+bpy.ops.object.camera_add(location=(-66,-114,25))
 scene.camera=bpy.context.object
 scene.camera.data.type='ORTHO'
 scene.camera.data.ortho_scale=73
@@ -138,8 +170,9 @@ for pos,color,power in [((-47,-53,73),(1,.81,.67),120000),((39,-34,29),(.69,.7,1
     lamp=bpy.context.object
     lamp.data.energy=power
     lamp.data.color=color
-    lamp.data.size=37
+    lamp.data.size=27
     aim(lamp)
 scene.render.filepath=str(output.with_suffix(".png"))
+bpy.context.preferences.filepaths.file_preview_type = "NONE"
 bpy.ops.wm.save_as_mainfile(filepath=str(output),compress=True)
 bpy.ops.render.render(write_still=True)

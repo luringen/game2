@@ -28,6 +28,15 @@ export function pose(ids,bones,f,t,targets,step,breath){
     const x=right(yaw),c=cos(roll),s=sin(roll);
     put(name,p,add(mul(x,c),mul(vertical,s)),sub(mul(vertical,c),mul(x,s)),front(yaw));
   }
+  // Secondary movement pivots about the attachment, not the model origin.
+  function hinged(name,parent,x,y,roll){
+    const i=ids[parent]*16;
+    const axis=k=>[bones[i+k],bones[i+k+1],bones[i+k+2]];
+    const u=axis(0),v=axis(4),c=cos(roll),s=sin(roll);
+    const dx=add(mul(u,c),mul(v,s)),dy=sub(mul(v,c),mul(u,s));
+    const at=add(axis(12),add(mul(sub(u,dx),x),mul(sub(v,dy),y)));
+    put(name,at,dx,dy,axis(8));
+  }
   function link(name,start,end,length){
     const y=mul(sub(end,start),1/length);
     const x=unit(cross(y,Math.abs(y[2])>.94*hypot(...y)?X:Z));
@@ -35,13 +44,16 @@ export function pose(ids,bones,f,t,targets,step,breath){
   }
   const sway=step*.055+turn*.04;
   body("coat",yaw+.12*step,root,sway);
-  body("vials",yaw+.12*step,root,sway+.08*sin(t*4)+.09*step);
+  hinged("vials","coat",-7,1,.045*sin(t*4)+.13*step-.1*turn);
   const neck=add(root,mul(v,run*1.6));
   body("face",yaw,neck,sway*.4);
   body("hat",yaw-.045*turn,neck,sway*.65+.013*breath);
-  body("gem",yaw-.045*turn,neck,sway*.65+.013*breath+.028*sin(3*t));
+  hinged("gem","hat",-21,-30,.105*sin(3*t)+.18*step-.21*turn);
   for(const s of [-1,1]){
-    for(let i=0;i<3;i++)body("curl"+s+":"+i,yaw,neck,sway*.4+.036*sin(t*3+i+s)+step*.042);
+    for(let i=0;i<3;i++){
+      const drift=.058*sin(t*3+i+s)+.063*step+.048*turn+.065*s*(land-shot);
+      hinged("curl"+s+":"+i,"face",s*(2+i*3),-12,drift);
+    }
     const lift=(.5+.5*cos(phase+(s<0?PI:0)))**3*gait*(3+run*2);
     const stride=s*sin(phase)*(6+run*2);
     const hip=local(s*5,3,0);
@@ -58,11 +70,11 @@ export function pose(ids,bones,f,t,targets,step,breath){
     link("arm"+s,shoulder,elbow,10);
     link("sleeve"+s,elbow,wrist,11);
     const grip=target?target[3]:PI*.5+s*.18+step*.25;
-    function hand(name,angle){
-      put(name,wrist,[cos(angle),sin(angle),0],[-sin(angle),cos(angle),0],Z);
+    put("palm"+s,wrist,[cos(grip),sin(grip),0],[-sin(grip),cos(grip),0],Z);
+    for(let j=0;j<4;j++){
+      const spread=target?(j===0?-.24*shot:0):(j-1.5)*(.16+.055*breath);
+      hinged("digit"+s+":"+j,"palm"+s,0,j*1.48-2.1,spread);
     }
-    hand("palm"+s,grip);
-    for(let j=0;j<4;j++)hand("digit"+s+":"+j,grip+(j===0?-.24*shot:0)+(target?0:(j-1.5)*(.12+.05*breath)));
   }
 }
 
@@ -74,6 +86,7 @@ layout(location=3) in float joint;
 layout(location=4) in float access;
 out float visibility;
 uniform float plane;
+uniform vec3 cloth;
 uniform bool gear;
 uniform mat4 bones[40];
 out vec3 N,P;
@@ -86,9 +99,18 @@ void main(){
     return;
   }
   mat4 b=bones[int(joint)];
-  vec3 p=(b*vec4(position,1.)).xyz;
+  vec3 local=position;
+  // Joint zero contains the coat. Pin the sash and let the hem trail the hips.
+  if(joint==0.){
+    float hem=smoothstep(3.,14.,local.y);
+    local.z-=hem*cloth.x;
+    local.x+=hem*(cloth.y+cloth.z*sin(.46*local.z));
+  }
+  vec3 p=(b*vec4(local,1.)).xyz;
   visibility=access;
-  N=mat3(b)*normal;
+  // Inverse transpose for stretched sleeves and shin bones.
+  vec3 u=b[0].xyz,v=b[1].xyz,w=b[2].xyz;
+  N=normalize(mat3(cross(v,w),cross(w,u),cross(u,v))*normal);
   P=position; M=material;
   gl_Position=vec4(p.x/100.,-p.y/100.,-p.z/100.,1.);
 }`;
@@ -125,14 +147,14 @@ void main(){
     metal>.5?1.+(wear-.83)*1.85:1.+(wear-.45)*1.65;
   vec3 col=M.rgb*clamp(relief,.38,1.52)*(.37+.85*max(sun,0.)+.055*grain);
   col+=vec3(1.,.88,.75)*pow(reflection,16.+32.*metal)*(.17+.62*metal);
-  col+=vec3(.28,.65,1.)*sqrt(rim)*max(0.,dot(n,vec3(-.72,-.7,0.)));
+  col+=vec3(.18,.48,.86)*sqrt(rim)*max(0.,dot(n,vec3(-.72,-.7,0.)));
   // Warm bounce light, cool edges and contact shadow beneath the brim.
   col+=vec3(.22,.08,.04)*max(0.,n.y)*rim;
   col*=mix(vec3(.29,.22,.38),vec3(1.09,1.08,1.12),visibility);
   col*=smoothstep(-.08,.38,n.z)*.68+.32;
   col+=vec3(.18,.52,.9)*rim*max(-n.x*.8-n.y*.7,0.);
   if(skin)col+=vec3(.22,.07,.29)*pow(reflection,9.);
-  if(M.a>1.5)col=M.rgb*1.18;
+  if(M.a>1.5)col=M.rgb*(.62+.65*n.z)+vec3(.39,.17,.24)*pow(reflection,6.);
   result=vec4(col*lighting.x+lighting.y,1.);
 }`;
 
@@ -171,6 +193,7 @@ function build(canvas,gl){
     gl.vertexAttribPointer(4,1,gl.UNSIGNED_BYTE,true,0,0);
   }else gl.vertexAttrib1f(4,1);
   const matrices=gl.getUniformLocation(program,"bones[0]"),light=gl.getUniformLocation(program,"lighting");
+  const cloth=gl.getUniformLocation(program,"cloth");
   const plane=gl.getUniformLocation(program,"plane"),gear=gl.getUniformLocation(program,"gear");
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -207,6 +230,8 @@ function build(canvas,gl){
     pose(ids,bones,f,t,targets,step,breath);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(matrices,false,bones);
+    gl.uniform3f(cloth,1.35*(f.forward||0)+.23*breath,
+      .83*(f.turnLean||0)-.62*(f.strafe||0),.55*step+.12*sin(3*t));
     gl.uniform2f(light,1-.14*(sky?.strength||0),.44*(f.hitFlash||0));
     gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_INT,0);
     if(weapon){
