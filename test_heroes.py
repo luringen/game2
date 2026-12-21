@@ -9,6 +9,36 @@ import server
 
 
 class BelowDeck(TestCase):
+    def test_cabin_seats_and_hook_lane(self):
+        async def run():
+            room=server.fresh_room()
+            a,b=[server.new_player(room,str(i),"guest",(1616,620)) for i in range(2)]
+            room["players"]={p["id"]:p for p in (a,b)}
+            async def sit(p,seat):
+                p["last_state"]=0
+                await server.on_state(room,p,dict(seat=seat))
+            for i,(x,y) in enumerate(server.HUB_SEATS):
+                for p in (a,b):
+                    p.update(x=x,y=y-80)
+                await sit(a,i)
+                await sit(b,i)
+                self.assertEqual(a.get("seat"),i)
+                self.assertIsNone(b.get("seat"))
+                await sit(a,None)
+                await sit(b,i)
+                self.assertEqual(b.get("seat"),i)
+                await sit(b,None)
+            await sit(b,0)
+            self.assertIsNone(b.get("seat"))
+            self.assertEqual(len(server.HUB_SEATS),10)
+            for x,y in server.HUB_SPAWNS:
+                self.assertFalse(any(server.circle_hits(x,y,21,box) for box in server.range_cover(room)))
+            sim=heroes.Arena(server,room,True)
+            wall=server.RANGE_COVER[-1]
+            self.assertTrue(sim.blocked(wall[0],202,7))
+            self.assertLess(wall[0]-heroes.TRAINING_ORBS[0][0]+80,heroes.HOOK_RANGE)
+        asyncio.run(run())
+
     def test_shared_lobby_and_private_matches(self):
         async def run():
             async def join(i):
@@ -286,7 +316,8 @@ class Deathmatch(TestCase):
         p=self.wick
         self.assertEqual(p["level"],1)
         self.assertTrue(all(v["npc"] in heroes.KITS for v in sim.units))
-        for n,(x,y) in enumerate(heroes.TRAINING_ORBS,2):
+        for i,(x,y) in enumerate(heroes.TRAINING_ORBS,1):
+            n=1+i*2
             p.update(x=x,y=y)
             sim.tick(.05,self.now)
             sim.tick(.05,self.now+.05)
@@ -641,7 +672,7 @@ class Deathmatch(TestCase):
     def test_reset_while_on_crystal(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        p.update(x=4054,y=202,level=15)
+        p.update(x=heroes.TRAINING_ORBS[-1][0],y=202,level=15)
         sim.cast(p,"reset",0)
         sim.train(p)
         self.assertEqual(p["level"],1)
@@ -649,16 +680,16 @@ class Deathmatch(TestCase):
         sim.train(p)
         p["y"]=202
         sim.train(p)
-        self.assertEqual(p["level"],2)
+        self.assertEqual(p["level"],3)
 
     def test_reset_and_partial_training_xp(self):
         p=self.wick
         sim=heroes.Arena(server,self.room,True)
-        p.update(xp=49,x=2780,y=202)
+        p.update(xp=49,x=3466,y=202)
         sim.tick(.05,self.now)
-        self.assertEqual((p["level"],p["xp"]),(2,55))
+        self.assertEqual((p["level"],p["xp"]),(3,120))
         sim.cast(p,"reset",0)
-        self.assertEqual(p["level"],2)
+        self.assertEqual(p["level"],3)
         p.update(level=13,x=4120,y=315)
         sim.hit(p,dict(npc="dummy",hp=1,x=3950,y=315),15,"a",0)
         self.assertEqual(p["shield"],0)

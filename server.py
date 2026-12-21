@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 21
+HERO_PROTOCOL = 22
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -51,14 +51,19 @@ FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 4320, 1340
-HUB_SPAWNS=tuple((1820+dx,y) for y in (428,530,630,705) for dx in (0,-100,100,-200,200,-300,300))
+HUB_SPAWNS=tuple((1820+dx,y) for y in (462,386,609) for dx in (0,-90,90,-180,180,-270,270))
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
-RANGE_COVER=((2840,434,26,132),(3930,434,26,132))
+CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+HUB_SEATS=[(s["x"]+s["w"]/2+dx+12*s.get("turn",0),s["y"]+s["h"]/2-(0 if s.get("turn") else 15))
+           for s in CABIN["sofas"] for dx in ([0] if s.get("turn") else [-79,0,79])]
+RANGE_COVER=tuple(map(tuple,CABIN["range"]))
+CABIN_COVER=tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
+    (s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
 REFIT_COVER=RANGE_COVER+((3652,147,26,110),)
 
 def range_cover(room):
-    return REFIT_COVER if room.get("refit") else RANGE_COVER
+    return (REFIT_COVER if room.get("refit") else RANGE_COVER)+CABIN_COVER
 
 GUN_DAMAGE = 34
 COMBO_TIME = 3
@@ -790,6 +795,7 @@ def public_player(room, p, ult=False):
         "tide":left(p,"tide_until") if room["mode"]=="ctf" else 0,
         "boost":left(p,"boost_end"),"boostCd":left(p,"boost_at"),
         "rope":p.get("rope"),
+        "seat":p.get("seat") if room["phase"]=="hub" else None,
         "brine":left(p,"brine"),"stun":left(p,"stun_end"),
         "root":left(p,"root"),"gold":p.get("gold",False),
         "wall": left(p,"wall_end"), "wallCd": left(p,"wall_ready"),
@@ -1222,6 +1228,12 @@ async def on_state(room, player, msg):
     if room.get("place") == "hub":
         player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
         player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
+        seat=msg.get("seat")
+        if type(seat) is int and 0<=seat<len(HUB_SEATS) and math.dist(position(player),HUB_SEATS[seat])<110 and not any(
+                other is not player and other.get("seat")==seat for other in room["players"].values()):
+            player["seat"]=seat
+        else:
+            player.pop("seat",None)
     else:
         left, right = horizontal_limits(room["mode"])
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)

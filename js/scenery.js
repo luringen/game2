@@ -194,12 +194,55 @@ export function motes(c,w,h,t) {
 
 // World-anchored ripples remain visible beyond the playable shore.
 import {ocean,relief} from "./materials.js";
+let floes;
+function driftIce(c,x,y,i){
+  // Cache the broken ice contours. Project thickness vertically after rotation.
+  floes??=Array.from({length:7},(_,seed)=>{
+    const rim=new Path2D(),cracks=new Path2D();
+    for(let k=0;k<13;k++){
+      const a=k*Math.PI*2/13,r=27+32*noise(seed*24+k);
+      const u=Math.cos(a)*r,v=Math.sin(a)*r;
+      if(k===0)rim.moveTo(u,v);else rim.lineTo(u,v);
+      if(k%4===0){
+        cracks.moveTo(u,v);cracks.lineTo(u*.76-4,v*.68+1);cracks.lineTo(u*.48,v*.32);
+      }
+    }
+    rim.closePath();return {rim,cracks};
+  });
+  const {rim,cracks}=floes[i%7];
+  c.save();c.translate(x,y);
+  c.scale(.55+i%5*.18,.41+i%4*.09);
+  glow(c,0,8,90,"#42d9ffaa");
+  c.rotate(i*.5);
+  c.fillStyle="#3b7fa5";c.fill(rim);
+  c.translate(-Math.sin(i*.5)*9,-Math.cos(i*.5)*9);
+  c.fillStyle=wash(c,-50,50,"#fff","#addef5","#80b9df");c.fill(rim);
+  c.lineWidth=2;c.strokeStyle="#ddfcff";c.stroke(rim);
+  c.lineWidth=1.4;c.strokeStyle="#458bb19f";c.stroke(cracks);
+  c.restore();
+}
 export function drawOffshore(ctx, x, y, w, h, time,g) {
   // Depth bands and broken reflections stay anchored to sea coordinates.
   ctx.save();
   ctx.fillStyle = wash(ctx,-300,1760,"#133354","#096978","#0d485f","#102b4b");
   const waves=ocean(ctx,x,y,w,h,time,g);
   if(!waves)ctx.fillRect(x-1,y-1,w+2,h+2);
+  if(g?.grounded){
+    ctx.fillStyle="#26397655";ctx.fillRect(x,y,w,h);
+    for(let i=0;i<60;i++){
+      const u=(i*389)%4700-150+6*Math.sin(time*.4+i);
+      const v=(i*647)%2180-420+3*Math.sin(time+i);
+      if(u>x+w+80||u<x-80||v<y-60||v>y+h+60||(u>1110&&u<4240&&v>45&&v<1290))continue;
+      driftIce(ctx,u,v,i);
+    }
+    ctx.fillStyle="#e0f6ffbb";
+    for(let i=0;i<265;i++){
+      const u=(i*571+time*15)%5200-420,v=(i*887+time*(26+i%30))%2560-610;
+      if(u<x||u>x+w||v<y||v>y+h||(u>1030&&u<4320&&v>0&&v<1340))continue;
+      ctx.fillRect(u,v,1+i%3,1+i%3);
+    }
+    ctx.restore();return;
+  }
   // Passing schools of fish below the reflected light.
   for(let row=Math.floor(y/440)-1;row<=Math.ceil((y+h)/440);row++){
     const drift=time*36+row*173;

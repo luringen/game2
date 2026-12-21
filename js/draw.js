@@ -2989,13 +2989,6 @@ export function buildHubCanvas() {
   ctx.save();ctx.translate(1030,0);
   flagshipFloor(ctx,HUB_W-1030,HUB_H);
   ctx.restore();
-  for(const [x,y,size] of [[1820,557,.69],[3410,620,.58]]){
-    ctx.save();ctx.translate(x,y);ctx.scale(size,size);
-    deckCompass(ctx,0,0);ctx.restore();
-  }
-  shipRug(ctx,1820,557,306,306);
-  ctx.save();ctx.translate(1820,557);ctx.rotate(-Math.PI/2);
-  kraken(ctx,0,0);ctx.restore();
   paintSaloon(ctx);
   for(const cover of RANGE_COVER)drawTimber(ctx,cover);
   return canvas;

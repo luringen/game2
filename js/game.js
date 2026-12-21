@@ -20,7 +20,7 @@ import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
-import { wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
+import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -506,6 +506,11 @@ export class Game {
   }
 
   update(dt) {
+    const home=this.phaseName==="hub"&&this.phase==="play"&&this.player;
+    if(home||this.hearthActive){
+      this.hearthActive=!!home;
+      sfx.cabinAmbience(home?Math.hypot(home.x-1290,home.y-320):Infinity);
+    }
     const realDt=dt;
     if(this.phaseName==="score"){
       this.remaining=Math.max(0,(this.phaseEnd-performance.now())/1000);
@@ -760,6 +765,14 @@ export class Game {
     if (pressed("KeyS")) my += 1;
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
+    if(this.phaseName==="hub"){
+      if(mx||my||hook||firing||f.wall||f.grapple||f.dodgeT||pressed("Space")||
+         pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))f.seat=null;
+      else if(this.input.buffer?.has("KeyF")&&!f.root){
+        const index=freeSeat(f,this.fighters);
+        f.seat=f.seat!=null||index<0?null:index;
+      }
+    }
 
     if(!touch) {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
@@ -1231,7 +1244,7 @@ export class Game {
         return true;
       }
       if(!b.pierce&&b.weapon!=="sniper"&&this.blocks.some(box=>circleHitsBox(b.x,b.y,b.r,box)))return true;
-      if (Math.hypot(HUB_DUMMY.x - b.x, HUB_DUMMY.y - b.y) < HUB_DUMMY.r + b.r) {
+      if (!this.grounded && Math.hypot(HUB_DUMMY.x - b.x, HUB_DUMMY.y - b.y) < HUB_DUMMY.r + b.r) {
         this.spark(b.x, b.y, "#fff4c2", 8);
         return true;
       }
@@ -1862,13 +1875,14 @@ export class Game {
     this.stateAcc %= .05;
     const p = this.player;
     const seq=++this.sequence;
-    this.sentStates[seq%32]={seq,at:performance.now(),x:Math.round(p.x),y:Math.round(p.y),scene:this.room};
+    this.sentStates[seq%32]={seq,at:performance.now(),x:Math.round(p.x),y:Math.round(p.y),seat:p.seat,scene:this.room};
     this.net.send({
       t: "state",seq, life:p.life,
       x: Math.round(p.x),
       y: Math.round(p.y),
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
+      seat:this.phaseName==="hub"?p.seat:undefined,
       rope:p.grapple?[Math.round(p.grapple.x),Math.round(p.grapple.y)]:null,
       level:p.level,armed:p.slots[p.slot]?.kind,gold:!!p.gold,active:p.active,
       knife: p.knifeT > 0 ? 1 : 0,
@@ -2053,6 +2067,7 @@ export class Game {
         const sent=this.sentStates[p.ack%32];
         this.lastAck=p.ack;
         if(sent?.seq===p.ack&&sent.scene===this.room&&!transition){
+          if(next==="hub"&&sent.seat===f.seat&&p.seat==null)f.seat=null;
           const elapsed=performance.now()-sent.at;
           if(elapsed<500)this.roundTrip=(this.roundTrip??elapsed)*.8+elapsed*.2;
           const dx=p.x-sent.x,dy=p.y-sent.y,dist=Math.hypot(dx,dy);
@@ -2071,6 +2086,8 @@ export class Game {
       // A fatal snapshot may already carry the respawn loadout.
       if(p.hp<=0&&!f.down&&f.hero)f.finalPose=this.weaponPose(f);
       else if(p.hp>0)f.finalPose=null;
+      if(next!=="hub"||transition)f.seat=null;
+      else if(!f.isPlayer)f.seat=p.seat;
       syncHero(this,f,p,next);
       if(f.hero)this.equipBest(f);
       if (typeof p.frags === "number") f.frags = p.frags;
@@ -3576,13 +3593,29 @@ export class Game {
       if(f.monster)drawBoss(ctx,this,f);
       else {
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
-        drawCharacter(ctx,f,this.time,this.sky);
+        const cushion=this.place==="hub"&&deckSeats[f.seat];
+        if(cushion){
+          ctx.translate(cushion.x-f.x,cushion.y-f.y+9);
+          ctx.translate(f.x,f.y);ctx.scale(1,.87);ctx.translate(-f.x,-f.y);
+          drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
+            moving:false,gait:0,unarmed:true},this.time,this.sky);
+        }else drawCharacter(ctx,f,this.time,this.sky);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();
     }
 
 
+    if(this.phaseName==="hub"&&me){
+      const spot=deckSeats[me.seat??freeSeat(me,this.fighters)];
+      if(spot){
+        ctx.save();ctx.translate(spot.x,spot.y+45);
+        ctx.fillStyle="#101322ee";ctx.strokeStyle="#dba85a";ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.roundRect(-45,-13,90,26,10);ctx.fill();ctx.stroke();
+        ctx.textAlign="center";ctx.font="bold 14px Georgia";ctx.fillStyle="#fff0bd";
+        ctx.fillText(me.seat!=null?"F   Stand":"F   Sit",0,5);ctx.restore();
+      }
+    }
     effects(this,ctx);
     signals(ctx,this);
     if (this.phase === "lobby") {

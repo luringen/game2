@@ -1,8 +1,9 @@
+import {winterCabin,winterLife} from "./hearth.js";
 import {metal,stud,barrel,mast,rope} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
 import {HUB_MAPS,REFIT_TV,deckSofas} from "./map.js";
-import {seat,rug} from "./lounge.js";
+import {seat} from "./lounge.js";
 
 const lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
 export async function loadSaloon(){
@@ -27,16 +28,11 @@ function plaque(c,x,y,width,text){
   c.restore();
 }
 
-const ports=[
-  [1302,155,83],[2475,158,56],[1090,830,43],[1090,1020,43],[2548,968,43],
-  [2764,76,51],[4162,76,51],
-  ...[1230,1510,1820,2130,2410,2890,3240,3590,4020].map(x=>[x,1290,36])
-];
 // The fixtures, brass and upholstery are baked once. Only the highlights pulse.
 const treeLights=[[543,131],[437,339],[670,308],[374,412],[544,420],[300,535],
   [701,523],[523,529],[365,689],[800,682],[613,600],[257,826],[693,664],
   [879,817],[470,917],[264,960],[577,814],[721,875],[642,987],[522,709]]
-  .map(([x,y])=>[1130+x*.35,216+y*.35]);
+  .map(([x,y])=>[2360+x*.238,124+y*.238]);
 
 const strings=[];
 for(const [a,b,y,sag] of [[1090,1425,26,38],[1425,1660,26,30],[1660,1980,26,42],
@@ -81,16 +77,26 @@ function ribs(c){
 function cushions(c){
   c.save();
   c.imageSmoothingQuality="high";
-  glow(c,1320,510,388,"#ff9b276e");
+  glow(c,2488,320,238,"#ff9b276e");
   c.shadowColor="#06050aeb";c.shadowBlur=15;c.shadowOffsetY=12;
-  c.drawImage(tree,1130,216,380,507);
+  c.drawImage(tree,2360,124,258,344);
+  c.drawImage(tree,1072,1030,148,197);
+  c.drawImage(tree,2434,1030,148,197);
   c.restore();
-  rug(c,1820,854,804,236);
+
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
     glow(c,cx,cy,232,"#ffb54240");
     c.save();c.translate(cx,cy);c.rotate(Math.PI);
     seat(c,{...sofa,x:-sofa.w/2,y:-sofa.h/2});
+    if(!sofa.turn){
+      c.translate(cx<1820?85:-85,-45);
+      c.fillStyle=wash(c,0,66,"#7e2334","#b54a4a","#622539");c.fillRect(-24,0,48,66);
+      for(const d of [-17,-11,11,17]){
+        c.fillStyle="#e0b16688";c.fillRect(d,0,2,66);c.fillRect(-24,d+35,48,2);
+      }
+      for(let i=-23;i<=23;i+=4)c.fillRect(i,66,2,5);
+    }
     c.restore();
   }
 }
@@ -104,32 +110,6 @@ function garlands(c){
 
 function circle(c,r,fill){
   c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=fill;c.fill();
-}
-
-function frame(c,x,y,r){
-  c.save();c.translate(x,y);c.scale(r/76,r/76);
-  c.shadowColor="#020912";c.shadowBlur=15;c.shadowOffsetY=9;
-  circle(c,98,"#090e15");c.shadowColor="transparent";
-  circle(c,95,metal(c,-94,188,true));
-  circle(c,91,wash(c,-90,90,"#fed593","#9e642c","#53301f","#bf8549"));
-  for(let i=0;i<16;i++){c.rotate(Math.PI/8);stud(c,84,0)}
-  circle(c,79,"#0a1a21");circle(c,76,wash(c,-76,76,"#13878a","#094861","#011521"));
-  c.save();c.beginPath();c.arc(0,0,76,0,7);c.clip();
-  // Submerged shafts and distant kelp, fixed behind the moving shoals.
-  for(let i=-2;i<=2;i++){
-    c.translate(i*17,0);
-    c.fillStyle=wash(c,-74,65,"#a4fff742","#1ab5b400");
-    c.fill(new Path2D("M20 -80 L36 -80 L-32 75 L-72 75Z"));
-    c.translate(-i*17,0);
-  }
-  for(let i=-7;i<=7;i++){
-    c.save();c.translate(i*11,78);
-    c.scale(1,.32+Math.cos(i+x)*.24+Math.abs(i)*.08);
-    c.fillStyle=i%2?"#062a34":"#063e43";
-    c.fill(new Path2D("M0 0 Q-16 -23 2 -45 Q14 -57 0 -81 Q27 -66 12 -39 Q-1 -22 8 0Z"));
-    c.restore();
-  }
-  c.restore();c.restore();
 }
 
 function beam(c,x,y,length,angle){
@@ -198,7 +178,8 @@ export function paintSaloon(c){
     [4285,145,1180,Math.PI/2],[2610,0,360,Math.PI/2],[2610,864,461,Math.PI/2]]){
     beam(c,x,y,length,angle);
   }
-  for(const x of [1155,1445,2170,2570]){
+  winterCabin(c);
+  for(const x of [1120,1460,2170,2570]){
     mast(c,x,254,true);
     c.save();c.translate(x,54);
     c.fillStyle=metal(c,-36,72);c.fillRect(-36,-9,72,22);
@@ -208,9 +189,9 @@ export function paintSaloon(c){
     const span=x===1185||x===2229?222:185;
     c.save();c.translate(x,18);c.scale(span/128,.74);canvasFold(c);c.restore();
   }
-  for(const p of ports)frame(c,...p);
-  for(const x of [1105,2540,2680,4206]){
-    barrel(c,x,1222);barrel(c,x+(x===1105||x===2680?55:-55),1223);
+
+  for(const x of [2680,4206]){
+    barrel(c,x,1222);barrel(c,x+(x===2680?55:-55),1223);
   }
   for(const x of [1144,2506]){
     mast(c,x,1222,true);
@@ -220,44 +201,16 @@ export function paintSaloon(c){
   garlands(c);
   cinema(c);
   c.save();c.translate(480,0);anchorGate(c);c.restore();
-  plaque(c,2755,513,152,"\u2190  LOUNGE");
-  plaque(c,2470,513,202,"PRACTICE RANGE  \u2192");
+  plaque(c,2755,527,152,"\u2190  LOUNGE");
+  plaque(c,2470,527,202,"PRACTICE RANGE  \u2192");
   plaque(c,2300,330,178,HUB_MAPS[0].label);
   c.restore();
-}
-
-function underwater(c,x,y,r,t){
-  c.save();c.translate(x,y);c.scale(r/76,r/76);
-  c.beginPath();c.arc(0,0,76,0,7);c.clip();
-  const clock=t+x*.043;
-  for(let i=0;i<5;i++){
-    c.save();
-    const u=(clock*21+i*37)%300-160;
-    c.translate(u,Math.sin(clock*.76+i*4)*13+12*i-30);
-    c.scale(.72+.2*Math.cos(x+i),.8);
-    c.fillStyle="#021727bd";c.beginPath();c.ellipse(0,0,14,6,0,0,7);c.fill();
-    c.scale(1,.8+.24*Math.sin(t*9+i));
-    c.fill(new Path2D("M-9 0 L-21 -7 L-19 0 L-21 7Z"));c.restore();
-  }
-  for(let j=0;j<11;j++){
-    const h=(clock*24+j*37)%160;
-    c.beginPath();c.arc(Math.sin(x+j*12)*58+Math.sin(h*.12)*3,80-h,1+j%4,0,7);
-    c.strokeStyle="#96fff986";c.lineWidth=1;c.stroke();
-  }
-  c.strokeStyle="#caffff66";c.lineWidth=3;c.beginPath();c.arc(0,0,69,3.55,4.52);c.stroke();
-  c.restore();
-  c.save();c.translate(x,y);c.scale(1,.55);
-  glow(c,0,0,r*2.35,"#36edd931");c.restore();
-  if(y<270){
-    c.save();c.translate(x,y+r);c.scale(1,1.9);
-    glow(c,0,49,r*1.65,"#29dcca24");c.restore();
-  }
 }
 
 export function saloonLife(c,scene){
   const t=scene.calm?0:scene.time,focus=scene.player?.x??1820;
   c.save();
-  for(const p of ports)if(Math.abs(p[0]-focus)<1300)underwater(c,...p,t);
+  winterLife(c,t,focus);
   c.globalCompositeOperation="screen";
   for(const list of [strings,treeLights])for(const [x,y] of list){
     if(Math.abs(x-focus)>1300)continue;
@@ -266,8 +219,8 @@ export function saloonLife(c,scene){
     glow(c,x,y,10+11*pulse,"#ffd468cd");
   }
   c.globalAlpha=1;
-  glow(c,1320,262,76+9*Math.sin(t*2),"#ffcb526e");
-  glow(c,1320,634,202+14*Math.sin(t*1.6),"#ffaf342d");
+  glow(c,2488,157,76+9*Math.sin(t*2),"#ffcb526e");
+  glow(c,2488,408,202+14*Math.sin(t*1.6),"#ffaf342d");
   c.translate(480,0);anchorLight(c,t);
   c.restore();
   tvLife(c,scene,t);

@@ -63,8 +63,8 @@ export function lightDeck(c,g,left,top,w,h){
   const strength=phase?.strength??0;
   {
     const sky=c.createLinearGradient(0,0,0,g.room.height);
-    sky.addColorStop(0,night?"#12083073":hub?"#03223355":phase?"#06202e42":"#ffe1a134");
-    sky.addColorStop(.55,night?"#30123833":hub?"#03414022":"#ffd89108");
+    sky.addColorStop(0,night?"#12083073":hub?"#44183124":phase?"#06202e42":"#ffe1a134");
+    sky.addColorStop(.55,night?"#30123833":hub?"#ff924008":"#ffd89108");
     sky.addColorStop(1,night?"#050f3066":"#07204a41");
     c.fillStyle=sky;c.fillRect(left,top,w,h);
   }

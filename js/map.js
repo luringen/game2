@@ -240,15 +240,31 @@ export function inPalm(x, y, r = 0) {
   return PALMS.some((palm) => Math.hypot(x - palm.x, y - palm.y) < palm.r + r);
 }
 
-export const RANGE_COVER=[{x:2840,y:434,w:26,h:132},{x:3930,y:434,w:26,h:132}];
-// Furniture footprints in the painted lounge. The middle lane connects both decks.
-export const deckSofas=[{x:1480,y:799,w:272,h:102},{x:1888,y:799,w:272,h:102}];
+import {cabin} from "./cabin.js";
+const rect=([x,y,w,h])=>({x,y,w,h});
+export const RANGE_COVER=cabin.range.map(rect);
+export const deckSofas=cabin.sofas;
+export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn})=>
+  (turn?[0]:[-79,0,79]).map(offset=>({
+    x:x+w/2+offset+12*(turn||0),y:y+h/2-(turn?0:15),
+    angle:turn===1?0:turn===-1?Math.PI:-Math.PI/2
+  })));
+export function freeSeat(f,players){
+  let nearest=-1,distance=108;
+  for(const [i,s] of deckSeats.entries()){
+    const d=Math.hypot(s.x-f.x,s.y-f.y);
+    if(d<distance&&!players.some(other=>other!==f&&other.seat===i)){
+      nearest=i;distance=d;
+    }
+  }
+  return nearest;
+}
 export function hubBlocks(){
   return [
     {x:1030,y:0,w:60,h:HUB_H}, {x:1090,y:0,w:1520,h:281},
     REFIT_TV,...HUB_MAPS,...deckSofas,
     {x:1090,y:1155,w:120,h:85},{x:2440,y:1155,w:155,h:85},
-    {x:1240,y:338,w:160,h:135},{x:1160,y:473,w:320,h:198},
+    ...cabin.tables.map(rect),...cabin.walls.map(rect),
     {x:2595,y:0,w:30,h:374},{x:2595,y:854,w:30,h:486},
     {x:2610,y:0,w:1710,h:145},{x:4248,y:145,w:72,h:1095},
     {x:1030,y:1240,w:3290,h:100}, ...RANGE_COVER

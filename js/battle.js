@@ -230,7 +230,7 @@ function practiceDeck(c,b,t){
   oval(c,x,y,35,35,"#190e19","#ff5949");
   skull(c,x,y,1.35);
   c.font="bold 15px Georgia";c.strokeStyle="#160a12";c.lineWidth=5;c.fillStyle="#ffae83";
-  const label="DEATH TRAP   -"+(b.step||1)+" LV";
+  const label="DEATH TRAP   -"+(b.trapStep||1)+" LV";
   c.strokeText(label,x,y+61);c.fillText(label,x,y+61);
   c.restore();
 }
