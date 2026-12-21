@@ -216,6 +216,75 @@ function staircase(c,timber,gap,run){
   c.restore();
 }
 
+// Deathmatch only. Baked once per landing, including the amber pools on the deck.
+export function captainPlatform(c,{x,y,w,h}){
+  const half=w/2, gap=55, rise=h/2, run=76, end=rise+run;
+  c.save();c.translate(x+half,y+rise);
+  c.save();
+  c.shadowBlur=30;c.shadowOffsetY=9;c.shadowColor="#090506ee";
+  c.fillStyle="#130c0b";c.beginPath();c.roundRect(-half,-end,w,2*end,8);c.fill();
+  c.shadowBlur=10;c.shadowOffsetY=3;c.fill();
+  c.restore();
+
+  // Short quarter-sawn boards and five worn treads at either end.
+  for(let i=0;i<8;i++){
+    const v=-rise+i*h/8;
+    c.fillStyle=wash(c,v,v+h/8,"#9d6742","#603921","#492619","#291516");
+    c.fillRect(-half,v,w,h/8-1);
+  }
+  for(const d of [-1,1]){
+    c.save();c.scale(1,d);c.translate(0,rise);
+    for(let i=0;i<5;i++){
+      const v=i*run/5;
+      c.fillStyle=wash(c,v,v+run/5,"#c38c54","#764224","#4d2819","#21110e","#100a0c");
+      c.fillRect(-gap-6,v,2*gap+12,run/5-1);
+      for(let j=0;j<10;j++){
+        c.fillStyle=j%3?"#31190c47":"#ffc58445";
+        c.fillRect(-gap+((i*37+j*21)%70),v+1+j*.74,12+(j*17)%30,1);
+      }
+      for(const sign of [-1,1])stud(c,sign*(gap-7),v+4);
+    }
+    c.fillStyle=wash(c,run-8,run+1,"#6b401f","#e8b675","#80512c","#241310");
+    c.fillRect(-gap,run-8,gap*2,9);
+    c.translate(0,run+5);c.scale(1,.58);
+    glow(c,0,0,116,"#ff9b2d4d");glow(c,0,0,64,"#ffbc573d");
+    c.restore();
+  }
+
+  // Walnut cheeks, inset iron straps and small countersunk brass pins.
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    const edge=half-28;
+    const wood=c.createLinearGradient(edge,0,half,0);
+    ["#201311","#ad7851","#68402a","#472920","#2e1b14","#160e0e"].forEach((v,i)=>wood.addColorStop(i/5,v));
+    c.beginPath();c.roundRect(edge,-end,28,2*end,6);
+    c.fillStyle=wood;c.fill();c.strokeStyle="#160f0c";c.lineWidth=2;c.stroke();
+    for(let j=0;j<19;j++){
+      const u=edge+3+j*1.14,v=-end+10+(j*73)%165;
+      c.beginPath();c.moveTo(u,v);c.quadraticCurveTo(u+3*Math.sin(j),v+62,u,v+130);
+      c.strokeStyle=j%3?"#2b130c61":"#d6a86a35";c.lineWidth=.85;c.stroke();
+    }
+    for(const sign of [-1,1]){
+      c.save();c.scale(1,sign);
+      c.fillStyle=wash(c,48,79,"#211714","#745139","#3b251d","#201512");
+      c.beginPath();c.roundRect(gap,47,half-gap,32,5);c.fill();
+      c.fillStyle=metal(c,gap,half-gap,true);c.globalAlpha=.48;
+      c.fillRect(gap,54,half-gap,17);c.globalAlpha=1;
+      for(const v of [62,end-11]){
+        oval(c,half-14,v,5,5,metal(c,half-19,10),"#201411",1.4);
+        stud(c,half-14,v);
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  oval(c,0,0,60,60,"#231510","#120e0c",3);
+  oval(c,0,0,55,55,wash(c,-55,55,"#1d2622","#243c32","#0d191a"),"#966838",2);
+  rose(c,0,0,51);
+  stud(c,0,0);
+  c.restore();
+}
+
 export function platform(c,{x,y,w,h},timber){
   c.save();c.translate(x+w/2,y+h/2);
   // Raised oak sill and tenoned cross braces, baked into the platform tile.

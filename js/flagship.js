@@ -33,7 +33,7 @@ export function kraken(c,x,y){
   c.save();c.translate(x,y);c.rotate(Math.PI/2);
   const brass=wash(c,-108,108,"#553719","#f6d692","#ab6c31","#ffe4a0","#866332");
   // Gold thread on the rug itself, without a separate medallion or bevel.
-  glow(c,0,0,135,"#5bebba21");
+  glow(c,0,0,135,"#ffb76612");
   c.lineCap="round";
   const arms=["M15 -15 C58 0 52 -57 72 -38 C85 -22 60 -22 65 -34",
     "M18 -6 C44 29 73 -15 82 7 C87 24 65 24 71 12",

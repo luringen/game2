@@ -1,7 +1,7 @@
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
-import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
+import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
@@ -155,8 +155,8 @@ export function deckCover(ctx,b,ghost=false){
 
 function shipRug(c,x,y,w,h){
   c.save();c.translate(x,y);
-  const a=w/2,b=h/2;
-  c.fillStyle=wash(c,-b,b,"#210e32","#431e59","#351646","#220e31");
+  const a=w/2,b=h/2,center=w===h;
+  c.fillStyle=wash(c,-b,b,"#190e25","#391d42","#301637","#190d23");
   c.shadowColor="#12091999";c.shadowBlur=4;c.shadowOffsetY=2;
   c.fillRect(-a,-b,w,h);c.shadowColor="transparent";
   for(let i=-b;i<b;i+=3){c.fillStyle="#11062330";c.fillRect(-a,i,w,1)}
@@ -164,13 +164,21 @@ function shipRug(c,x,y,w,h){
     c.fillStyle=i%3?"#c89551":"#80512f";
     for(const d of [-1,1])c.fillRect(i,d*b,2,d*(4+Math.abs(i%4)));
   }
-  c.strokeStyle="#d6aa64";c.lineWidth=1.6;
-  for(const inset of [4,17])c.strokeRect(-a+inset,-b+inset,w-2*inset,h-2*inset);
+  c.strokeStyle="#ba9056";c.lineWidth=1.6;
+  c.strokeRect(-a+4,-b+4,w-8,h-8);
+  if(center){
+    for(const inset of [25,29]){
+      c.beginPath();c.roundRect(-a+inset,-b+inset,w-2*inset,h-2*inset,16);
+      c.strokeStyle=inset===25?"#af7845":"#eec483";
+      c.setLineDash(inset===25?[]:[3,2]);c.stroke();
+    }
+  }else c.strokeRect(-a+17,-b+17,w-34,h-34);
   for(const d of [-1,1]){
     c.fillStyle="#cc995e";
     for(let i=-a+11;i<a;i+=16)c.fillRect(i,d*(b-10),7,1.7);
     for(let i=-b+11;i<b;i+=16)c.fillRect(d*(a-10),i,1.7,7);
     for(const e of [-1,1]){
+      if(center){glow(c,d*(a-21),e*(b-14),100,"#ff973644");continue}
       c.save();c.scale(d,e);c.translate(a-17,b-17);
       c.fill(new Path2D("M0 0H-32L-14 -7L-19 -19L-7 -14L0 -32Z"));c.restore();
     }
@@ -193,7 +201,11 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if (dm && club) {
     ctx.save();ctx.resetTransform();
     // Use the cabin's plank direction, oak stain and embroidered furnishings.
-    oak(ctx,DM_W,DM_H);
+    oak(ctx,DM_W,DM_H,true);
+    // Stain only the bare boards. Keep the lanterns and embroidered gold bright.
+    ctx.save();ctx.globalCompositeOperation="multiply";
+    ctx.fillStyle=wash(ctx,0,DM_H,"#847971","#aa9d96","#b1a49d","#aa9d96","#847971");
+    ctx.fillRect(0,0,DM_W,DM_H);ctx.restore();
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
     shipRug(ctx,cx,cy,342,342);
@@ -1171,14 +1183,14 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
   ctx.restore();
 
   for (const p of escape?PLATEAUS:DM_PLATFORMS) {
-    const padX=escape?70:100,padY=escape?90:100;
+    const padX=escape?70:100,padY=escape?90:184;
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
       tile.width=p.w+2*padX;tile.height=p.h+2*padY;
       const c=tile.getContext("2d");
       c.translate(padX-p.x,padY-p.y);
       if(escape)drawPlateauArt(c,p,escape);
-      else platform(c,p,drawTimber);
+      else captainPlatform(c,p);
       deckTiles.set(p,tile);
     }
     ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);
