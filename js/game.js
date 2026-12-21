@@ -3460,7 +3460,7 @@ export class Game {
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
-      drawRoomLife(ctx,this.time,false,!dm);
+      drawRoomLife(ctx,dm&&this.calm?0:this.time,false,!dm);
       ctx.restore();
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
     }

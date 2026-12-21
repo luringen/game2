@@ -228,7 +228,35 @@ function shipRug(c,x,y,w,h){
   }
   c.restore();
 }
-const deckLights=[[1410,690],[1405,1730]].map(([u,v])=>({x:v,y:u-DM_PAD}));
+// Place the lanterns just inside the two horizontal beams, in ship-local axes.
+const deckLights=DM_HOOK_WALLS.filter(b=>b.angle===0).map(b=>({
+  x:DM_H-b.cy+Math.sign(b.cy-DM_CENTER[1])*44,y:b.cx-DM_PAD
+}));
+
+function torchFire(c,t){
+  const wind=3*Math.sin(t*5)+1.4*Math.sin(t*13);
+  const height=28+3*Math.sin(t*9)+2*Math.sin(t*16);
+  c.save();c.translate(0,-8);
+  c.globalCompositeOperation="lighter";
+  glow(c,0,-10,52+height/2,"#ff671942");
+  function tongue(x,r,h,bend,color){
+    c.fillStyle=color;c.beginPath();c.moveTo(x-r,0);
+    c.bezierCurveTo(x-r*1.3,-h*.4,x+bend-r*.4,-h*.5,x+bend,-h);
+    c.bezierCurveTo(x+bend+r*.25,-h*.55,x+r*1.35,-h*.45,x+r,0);
+    c.quadraticCurveTo(x,r*.8,x-r,0);c.fill();
+  }
+  tongue(0,10,height,wind,"#ff5405e0");
+  tongue(-6,4,15+4*Math.sin(t*12),wind-3,"#ff81079a");
+  tongue(5,4,13+4*Math.cos(t*10),wind+3,"#ff790393");
+  tongue(0,7,height*.71,-wind*.48,"#ffb024ec");
+  tongue(0,4,height*.43,wind*.28,"#fff4c4");
+  for(let i=0;i<2;i++){
+    const u=(t*.86+i*.5)%1;
+    c.globalAlpha=1-u;c.fillStyle="#ffba52";
+    c.fillRect(7*Math.sin(t*4+i*3)+wind*u,-16-u*32,1.6,2.4);
+  }
+  c.restore();
+}
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -327,7 +355,11 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       drawTimber(ctx,{x,y,w:12,h:104});
     }
   }
-  for (const lamp of dm?deckLights:LAMPS) dm?lantern(ctx,lamp.x,lamp.y):drawLampPost(ctx, lamp);
+  for(const lamp of dm?deckLights:LAMPS){
+    if(!dm){drawLampPost(ctx,lamp);continue}
+    ctx.save();ctx.translate(lamp.x,lamp.y);ctx.rotate(Math.PI/2);
+    lantern(ctx,0,0);ctx.restore();
+  }
 
   if (club) {
     ctx.save();
@@ -335,13 +367,17 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       ctx.translate(0,-DM_PAD);
       for(const b of DM_TIMBER){
         ctx.save();ctx.translate(b.x+b.w/2,b.y+b.h/2);ctx.rotate(Math.PI/2);
-        // Keep the plinth aligned with cover, with the lamp upright in world space.
+        // The socket stays within the existing timber footprint.
         const h=b.w,w=b.h;
         ctx.shadowBlur=12;ctx.shadowOffsetY=6;ctx.shadowColor="#110918bb";
         drawTimber(ctx,{x:-w/2,y:-h/2,w,h});
         ctx.shadowColor="transparent";
-        ctx.scale(1.16,1.16);lantern(ctx,0,0);
-        glow(ctx,0,0,132,b.w===80?"#ffbb6320":"#ffab4959");ctx.restore();
+        ctx.fillStyle=wash(ctx,-8,24,"#a76d37","#392219","#160f0c");
+        ctx.fillRect(-6,-8,12,32);
+        ctx.fillStyle="#bc8446";ctx.fillRect(-7,13,14,3);
+        ctx.fillStyle=wash(ctx,-10,8,"#ffbd59","#4a2616","#21181a","#bd854b");
+        ctx.fill(new Path2D("M-14 -10H14L8 7H-8Z"));
+        ctx.fillStyle="#ffbc5f";ctx.fillRect(-14,-10,28,3);ctx.restore();
       }
     }
     else {
@@ -1201,6 +1237,10 @@ function drawMetalBlock(ctx, c) {
 const deckCache=[new Map(),new Map()];
 export function drawRoomLife(ctx, time, alarm, escape=false) {
   const deckTiles=deckCache[Number(escape)];
+  if(!escape)DM_TIMBER.forEach((b,i)=>{
+    ctx.save();ctx.translate(b.x+b.w/2,b.y+b.h/2-DM_PAD);ctx.rotate(Math.PI/2);
+    torchFire(ctx,time+i*1.73);ctx.restore();
+  });
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
   ctx.save();
@@ -2812,7 +2852,8 @@ export function drawBeachLife(ctx, scene) {
       for(let j=0;j<5;j++){
         const age=(time*.48+j*.21+i*.33)%1;
         ctx.globalAlpha=(1-age)*.72;
-        ctx.fillRect(lamp.x+Math.sin(j*12+time)*age*25,lamp.y-24-age*58,2,2);
+        const drift=Math.sin(j*12+time)*age*25,up=24+age*58;
+        ctx.fillRect(lamp.x+(dm?up:drift),lamp.y+(dm?drift:-up),2,2);
       }
       ctx.globalAlpha=1;
     }
