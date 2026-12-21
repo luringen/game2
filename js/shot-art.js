@@ -4,9 +4,9 @@ import {shuriken} from "./spell-art.js";
 // Hot edge, shadow, barrel lift, recovery and tracer length. Visuals only.
 const motifs={
   wick:["#49ffb1","#016a57",.7,.6,32],
-  rook:["#ffae46","#9a3516",1.3,1.3,17],
+  rook:["#ff7256","#8a1232",1.3,1.3,17],
   hex:["#de8bff","#5512a1",.76,.9,22],
-  pearl:["#ff68c3","#8f1b6b",.64,1.4,26],
+  pearl:["#b5caff","#5143ab",.64,1.4,26],
   brine:["#89eeff","#3258d1",.82,.7,24],
   dredge:["#52ffe4","#127184",1.22,1.18,19],
   jet:["#b5ff3b","#218239",.65,.58,23],
@@ -110,7 +110,7 @@ function crest(c,key,light,t,arc){
       ring(c,2,"#ffffff",2);break;
     case "rook":
       c.beginPath();c.arc(0,0,6,0,tau);
-      c.fillStyle=wash(c,-6,5,"#ffd791","#47373e","#160e21");c.fill();
+      c.fillStyle=wash(c,-6,5,"#ffd791","#932538","#160e21");c.fill();
       ring(c,6,light,1.5);ring(c,4,"#fff5b9",1.6,3.8,5.1);
       if(arc){c.rotate(spin);ring(c,9,"#ffdb68",2,0,4.4)}
       break;

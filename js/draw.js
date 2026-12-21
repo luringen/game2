@@ -1917,8 +1917,8 @@ function stormCloud(c,time,breath){
 // Leather highlight, base, trim, seam, scale, fitting.
 const kitTrim={
   echo:["#a26394","#352235","#ffcc65","#c498aa",1,"buckle"],
-  rook:["#b2523a","#431b20","#ffd264","#e69153",1.08,"buckle"],
-  pearl:["#ae5944","#512038","#ffcb79","#ed94a6",.94,"lace"],
+  rook:["#6d3543","#211824","#ffd264","#fc4361",1.08,"buckle"],
+  pearl:["#8083c8","#181d43","#fff2dc","#b4edff",.94,"lace"],
   hex:["#b75dda","#411755","#ffb962","#db90fa",1,"gem"],
   brine:["#86daff","#213676","#a1faff","#b8bdff",.95,"gem"],
   astra:["#beda6b","#23514a","#ffda93","#ffecca",1.14,"talon"],
@@ -2081,8 +2081,8 @@ function castFocus(c,hex,kick,t,age){
 }
 
 const styles={
-  wick:["#43ff96",1,.7],rook:["#ffae43",-1,1.3],hex:["#d07aff",1,1.1],
-  pearl:["#ff7ddb",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
+  wick:["#43ff96",1,.7],rook:["#ff596a",-1,1.3],hex:["#d07aff",1,1.1],
+  pearl:["#b5caff",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
 };
 // Joint and weapon share one local coordinate system. The forehand
 // tracks the sliding action while the trigger hand stays on the grip.
@@ -2174,8 +2174,11 @@ function equipped(c,f,look,t,col,weight,grip){
     }
   }else if(look.key==="pearl"){
     tip=52;c.rotate(cycle*.45);
-    c.fillStyle="#dfb865";c.fillRect(0,-10,5,21);
-    c.fillStyle=wash(c,-6,6,"#4f2da2","#fff","#a14af4");c.beginPath();
+    c.fillStyle=wash(c,-10,10,"#fff9cc","#e5a944","#885023","#fff3bb");
+    c.beginPath();c.arc(2,0,10,-1.7,1.7);c.arc(5,0,8,1.7,-1.7,true);c.fill();
+    c.fillRect(0,-9,4,18);
+    for(const d of [-1,1])blob(c,2,d*9,2,2,0,"#fff3ee",.7);
+    c.fillStyle=wash(c,-6,6,"#5755d1","#fff","#86adff");c.beginPath();
     c.moveTo(5,-5);c.lineTo(tip,0);c.lineTo(39,3);c.lineTo(5,6);c.fill();
     c.strokeStyle="#79faff";c.lineWidth=2;c.beginPath();
     for(let i=0;i<9;i++)c.lineTo(5+i*5,Math.sin(t*31+i*4)*4);c.stroke();
@@ -2185,9 +2188,18 @@ function equipped(c,f,look,t,col,weight,grip){
   }else if(look.key==="dredge"){
     tip=44;weapon(c,"grenade",-12,0);
   }else{
-    const type=look.key==="rook"?"shell":kind;
+    const type=kind;
     tip=({pistol:39,shell:47,ak:52}[type])-7;
     c.translate(-12,-7);firearm(c,type,0,t,col);
+    if(look.key==="rook"){
+      const brass=wash(c,2,12,"#fff4ad","#ad5423","#ffe57c");
+      for(const x of [18,tip+6]){
+        c.fillStyle=brass;c.fillRect(x,2,2.4,10);
+      }
+      blob(c,19,7,5,4,0,"#f8bf56",.9);
+      blob(c,19,7,3.4,2.8,0,"#b4103c",.7);
+      c.fillStyle="#ffdfdb";c.fillRect(17,5,2,1.4);
+    }
     if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
   }
   c.restore();

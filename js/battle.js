@@ -201,8 +201,8 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }else if(key==="dredge"){
     oval(c,0,0,10,10,"#281b24",color);line(c,"#ffd450",3,-7,0,-18,4,-28,-2);
   }else if(key==="pearl"){
-    line(c,"#ff468b99",5,-56,0,0,0);
-    line(c,"#ffc867",3,-7,-6,-7,6);
+    line(c,"#978aff99",5,-56,0,0,0);
+    line(c,"#bdfaff",3,-7,-6,-7,6);
     line(c,"#fff6ff",3,-6,-3,16,0,-6,3,-6,-3);
   }else{
     const length=key==="rook"?26:key==="pearl"?86:50;
@@ -282,7 +282,7 @@ export function battleArt(c,g){
   }
   for(const [x,y,left] of b.shadows||[]){
     c.save();c.translate(x,y);c.globalAlpha=.55;
-    c.strokeStyle="#ff82da";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
+    c.strokeStyle="#b9cbff";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);

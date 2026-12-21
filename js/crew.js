@@ -2,11 +2,11 @@ import {hexTexture} from "./hex.js";
 import {fleet} from "./fleet.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
-  ["rook",  "#ff385c","#881c39","#ffd569","#ad613b", 30,  8,360,374],
+  ["rook",  "#ef3657","#2c1622","#ffd569","#ad613b", 30,  8,360,374],
   ["brine", "#549fff","#274478","#ffcc44","#7097cb",428,34,336,346],
   ["wick",  "#ff8c35","#77341e","#ffdb76","#59ffc5",810, 8,320,372],
   ["pinch", "#ff5929","#9a2919","#ffc359","#f44824",1202,70,344,326],
-  ["pearl", "#ff42b0","#891252","#ffcb6e","#ed9967",1604,10,352,372],
+  ["pearl", "#aabbff","#202653","#f4e3c2","#ffdecf",1604,10,352,372],
   ["dredge","#ffaf35","#854527","#fff29c","#af672c",24,410,344,348],
   ["hex",   "#b26aff","#52208e","#ff94ea","#aa4ac4",430,410,336,356],
   ["gull",  "#effbff","#234783","#ffbd37","#f3efff",810,414,332,350],
@@ -15,7 +15,7 @@ const designs = [
 ];
 
 export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
-  [key,{key,name:({brine:"Shiver",dredge:"Bell"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
+  [key,{key,name:({brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
 crew.hex2={...crew.hex,key:"hex2",name:"Hex2"};
@@ -117,7 +117,7 @@ function rim(look,color,view,image,frame){
 // Keep the original network and save keys across crew changes.
 crew.tick.row=6;
 Object.assign(crew.tick,{cloth:"#116660",skin:"#df7d29"});
-const outfits={brine:"shiver",astra:"shellwind",tick:"tick",jarl:"storm",echo:"sable",dredge:"bell"};
+const outfits={rook:"blackcrown",pearl:"moon",brine:"shiver",astra:"shellwind",tick:"tick",jarl:"storm",echo:"sable",dredge:"bell"};
 const N=128,steps=8, strips=new Map();
 for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","hex","pearl","tick"]){
   const image=new Image();
