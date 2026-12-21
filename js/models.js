@@ -1,3 +1,4 @@
+import {drawHex} from "./hex.js";
 import {begin,solid,project,fingers,relief,shoe,glove} from "./depth.js";
 
 // Coat, lining, skin, fittings, magic, shoulder width, head scale.
@@ -36,10 +37,23 @@ function band(a,b,t,r,h,color){
 // Grip coordinates are sampled from the weapon's actual animated transform.
 const gear=document.createElement("canvas");
 gear.width=gear.height=400;
-const g=gear.getContext("2d"),targets=[];
+const baseGear=gear.getContext("2d"),targets=[];
+let closeup;
+function gearLayer(c,key){
+  if(key!=="hex")return baseGear;
+  const m=c.getTransform();
+  if(Math.hypot(m.a,m.b)<=2)return baseGear;
+  if(!closeup){
+    const sheet=document.createElement("canvas");
+    sheet.width=sheet.height=1200;
+    closeup=sheet.getContext("2d");
+  }
+  return closeup;
+}
 export function hold(c,x,y,side=1,open=0){
   const m=c.getTransform();
-  targets[side<0?0:1]=[(m.a*x+m.c*y+m.e-200)/2,(m.b*x+m.d*y+m.f-200)/2,open];
+  const scale=c.canvas.width/200;
+  targets[side<0?0:1]=[(m.a*x+m.c*y+m.e)/scale-100,(m.b*x+m.d*y+m.f)/scale-100,open,Math.atan2(m.b,m.a)];
 }
 export function character(c,f,t,sky,step,breath,drawWeapon){
   const key=f.look.key,angle=f.visualAim??f.angle;
@@ -47,12 +61,17 @@ export function character(c,f,t,sky,step,breath,drawWeapon){
   const floating=key==="wick"||key==="astra",hover=floating?-3+sin(t*3)*1.5:0;
   c.save();c.translate(0,hover);
   targets.length=0;
+  const g=gearLayer(c,key);
   if(drawWeapon){
-    g.setTransform(2,0,0,2,200,200);g.clearRect(-100,-100,200,200);
+    const ratio=g.canvas.width/200;
+    g.setTransform(ratio,0,0,ratio,100*ratio,100*ratio);g.clearRect(-100,-100,200,200);
     const view=f.shotView;
     if(view)f.shotView=view.multiply(c.getTransform()).multiply(g.getTransform().inverse());
     g.save();drawWeapon(g);g.restore();
     if(f.shotView)f.shotView=view;
+  }
+  if(key==="hex"&&drawHex(c,f,t,sky,targets,step,breath,drawWeapon?g.canvas:null)){
+    c.restore();return;
   }
   begin(f.hitFlash||0,sky);
   const sx=sin(angle),sz=cos(angle),tilt=.27,up=Math.sqrt(1-tilt*tilt);
@@ -154,6 +173,6 @@ export function character(c,f,t,sky,step,breath,drawWeapon){
     glove(key,wrist,elbow,s,target?.[2]||0,near,!target,t);
     fingers(false);
   }
-  project(c,drawWeapon?()=>c.drawImage(gear,-100,-100,200,200):null,!!drawWeapon&&sx<-.44);
+  project(c,drawWeapon?()=>c.drawImage(g.canvas,-100,-100,200,200):null,!!drawWeapon&&sx<-.44);
   c.restore();
 }

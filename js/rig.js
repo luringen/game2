@@ -1,3 +1,4 @@
+import {weapon} from "./arsenal.js";
 import {hold} from "./models.js";
 import {glow} from "./scenery.js";
 
@@ -97,8 +98,10 @@ export function arsenal(c,f,t,record){
     c.translate(4*down,-13*down-21*back*back);
   }
   c.save();c.translate(reach,y);c.rotate(angle);
-  line(c,leather,6,-6,0,tip,0);
-  line(c,metal,2,-5,-1,tip,-1);
+  if(!pistol){
+    line(c,leather,6,-6,0,tip,0);
+    line(c,metal,2,-5,-1,tip,-1);
+  }
   if(key==="wick"){
     fill(c,housing,seam);
     for(let i=0;i<(fan?3:1);i++){
@@ -109,25 +112,10 @@ export function arsenal(c,f,t,record){
     for(let x=6;x<tip-4;x+=8)line(c,metal,1.6,x,-4,x,4);
   }else if(pistol){
     c.save();
-    c.scale(1,down<0?-1:1);
-    const steel=c.createLinearGradient(0,-3,0,3);
-    ["#342436","#f3e7d6","#898598","#39303f","#211725"].forEach((col,i)=>steel.addColorStop(i/4,col));
-    line(c,"#532414",5,-2,5,2,1,tip-4,1);
-    line(c,"#ab6233",1,3,2,tip-5,2);
-    line(c,steel,5,-3,0,tip,0);
-    for(const x of [3,tip-4,tip-1]){
-      line(c,"#8a4921",3,x,-2,x,2);
-      line(c,metal,1.8,x,-2.5,x,1);
-      line(c,"#fff6bc",1,x,-2.5,x,-1.8);
-    }
-    line(c,"#442939",3,2,0,-1,-5,1,-6);
-    line(c,metal,1.4,2,-1,-1,-5,1,-6);
-    arc(c,4,2.1,0,6.29,metal,1);
-    line(c,light,2,4,0,4,.2);
-    line(c,"#170e1c",2.5,tip,1,tip,-1);
-    line(c,"#ffe4a0",.7,tip+.6,1,tip+.6,-1);
-    line(c,"#fff8dd",.7,6,-1.7,tip-6,-1.7);
-    arc(c,6,3,.1,2.7,"#da9643",1);
+    c.translate(tip,0);
+    const scale=tip/31;
+    c.scale(scale,scale*(down<0?-1:1));
+    weapon(c,"pistol",-39,0);
     c.restore();
   }else if(key==="hex"){
     const orb=tip-6;
@@ -156,5 +144,5 @@ export function arsenal(c,f,t,record){
   if(kick)glow(c,0,0,12+kick*14,light+"bc");
   c.restore();
   if(braced)hold(c,sx,sy,-1);
-  hold(c,reach,y,1,0);
+  hold(c,reach,y+(pistol?down*3:0),1,0);
 }
