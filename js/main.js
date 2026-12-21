@@ -204,6 +204,9 @@ window.addEventListener("keydown", (event) => {
   if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
+  if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
+    game.net.send({t:"leave_harbor"});return;
+  }
   if(event.code==="Tab" && game.phaseName==="hub" && !game.invite && !game.menuOpen && !game.consoleOpen){
     event.preventDefault();
     if(!event.repeat)openRecords(false);

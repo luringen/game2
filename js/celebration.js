@@ -135,7 +135,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     c.restore();return;
   }
   const titleY = portrait ? 114 : 86;
-  const summary=row=>result.mode==="harbor"?row.objective+" secured gold · "+row.frags+" kills":result.mode==="hill"?row.objective.toFixed(1)+" pts":
+  const summary=row=>result.mode==="hill"?row.objective.toFixed(1)+" pts":
     result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+(row.objective===1?" capture":" captures"):
     result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
     row.frags+(row.frags===1?" kill":" kills")+"  ·  "+row.powerups+(row.powerups===1?" coin":" coins");

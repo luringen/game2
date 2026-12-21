@@ -221,14 +221,9 @@ class Arena:
             if not v["hp"]:
                 if self.practice and p.get("level",1)>=14:
                     p["shield"]=min(self.api.SHIELD_HP,p.get("shield",0)+8)
-                v["return_at"]=now+(3 if self.practice else (105 if v["npc"]=="captain" else 50) if self.port else 35 if v["npc"]=="captain" else 23)
+                v["return_at"]=now+(3 if self.practice else 35 if v["npc"]=="captain" else 23)
                 elite=v["npc"]=="captain"
-                if self.port and v["npc"]=="kraken":
-                    v["return_at"]=float("inf")
-                    self.port.scatter(pos(v),200,10)
-                    award(self.room,p,85)
-                else:
-                    award(self.room,p,30 if elite else 11,(50 if elite else 10) if self.port else (17 if elite else 6))
+                award(self.room,p,30 if elite else 11,17 if elite else 6)
         else:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep")
         if v.get("npc"):
@@ -579,11 +574,7 @@ class Arena:
         p["weapon"]=best(p)
 
     def populate(self):
-        if self.port:
-            for point,k in self.api.harbor.CAMPS:
-                hp={"crab":40,"captain":90,"gunner":36,"skeleton":42}[k]
-                self.units.append(dict(id="npc"+str(len(self.units)),npc=k,x=point[0],y=point[1],home=point,hp=hp,cap=hp,base=hp,next=0,a=0,brine=0))
-            return
+        if self.port:return
         if self.practice:
             for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684)]):
                 key=list(KITS)[i]
@@ -598,7 +589,7 @@ class Arena:
 
     def npcs(self,dt):
         now=self.now
-        stage=self.port.stage if self.port else 0 if self.practice else min(4,int((now-self.room["started"])/65))
+        stage=0 if self.practice or self.port else min(4,int((now-self.room["started"])/65))
         for v in self.units:
             if not v["hp"]:
                 if now<v["return_at"]:continue

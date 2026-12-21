@@ -5,7 +5,7 @@ import {shuriken,soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
 import {drawCrystal} from "./power.js";
-import {kraken,portUnit} from "./harbor.js";
+
 import {crew,pirateBody} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
@@ -44,7 +44,7 @@ function coin(c,x,y,t){
   c.fillStyle="white";c.fillRect(4,-9,3,2);c.restore();
 }
 function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
-  if(kind==="kraken")return kraken(c,x,y,t,hp/max);
+
   if(kits[kind]){
     const look=crew[kind],color=kits[kind].color;
     const cache=g.trainingActors??=new Map();
@@ -289,7 +289,7 @@ export function battleArt(c,g){
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
   for(const z of b.zones)zone(c,z,g.netId,t);
-  for(const u of b.units)if(!g.port||!portUnit(c,u,t))unit(c,u,t,g);
+  for(const u of b.units)unit(c,u,t,g);
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){

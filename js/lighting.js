@@ -57,11 +57,10 @@ export function lightDeck(c,g,left,top,w,h){
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
-  if(g.port&&g.deckMask){c.save();c.clip(g.deckMask)}
-  else{c.beginPath();const start=g.grounded?1030:origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
+  if(!g.port){c.beginPath();const start=g.grounded?1030:origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
-  {
+  if(!g.port){
     const sky=c.createLinearGradient(0,0,0,g.room.height);
     sky.addColorStop(0,night?"#12083073":hub?"#44183124":phase?"#06202e42":"#ffe1a134");
     sky.addColorStop(.55,night?"#30123833":hub?"#ff924008":"#ffd89108");
@@ -70,7 +69,7 @@ export function lightDeck(c,g,left,top,w,h){
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
   // Project down-sun silhouettes and contact shadows outside actual cover.
-  for(let b of g.blocks){
+  if(!g.port)for(let b of g.blocks){
     if(hub&&(b.x<1040||g.grounded&&!RANGE_COVER.includes(b)))continue;
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
     c.save();
@@ -99,7 +98,7 @@ export function lightDeck(c,g,left,top,w,h){
     }
     c.globalAlpha=1;
   }
-  if(g.port&&g.deckMask)c.restore();
+
   c.globalCompositeOperation="screen";
   combatLight(c,g,t,q,visible);
   if(!hub&&g.mode==="hill"){

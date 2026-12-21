@@ -1,6 +1,6 @@
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {cabinOutline} from "./quarters.js";
-import {buildPort,dry,portArt,portSound} from "./harbor.js";
+import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
 import {battleArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
@@ -551,7 +551,7 @@ export class Game {
       for(const g of this.bombs)if(g.life<=0)this.explode({...g,cosmetic:true});
       this.bombs=this.bombs.filter(g=>g.life>0);
     }
-    if(this.port?.winner)return;
+
     if(this.frozen){
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
@@ -1726,7 +1726,16 @@ export class Game {
     this.bounds = boundsFor(place, nextMode);
     if(grounded)Object.assign(this.bounds,{minX:1090,maxX:4248,minY:145,maxY:HUB_H-100});
     this.cargo=null;
-    if(nextMode==="harbor"&&place==="arena"){this.arenaKey=null;buildPort(this);return}
+    if(nextMode==="harbor"&&place==="arena"){
+      if(this.arenaKey!=="dm:riviera"){
+        this.arenaArt?.close?.();
+        this.arenaArt=buildRoomCanvas("dm","riviera");
+        finishDeck(this.arenaArt,"dm");
+        this.arenaKey="dm:riviera";
+      }
+      buildPort(this);
+      return;
+    }
     this.packs.length=Math.min(4,this.packs.length);
     for(const pack of this.packs){
       if(place==="arena"&&nextMode==="dm"){Object.assign(pack,DM_PACKS[pack.i]);continue}
@@ -1802,7 +1811,7 @@ export class Game {
     this.mode = mode;
     // Ready snapshots repeat the same immutable map. Keep its scenery cache.
     if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
-    portSound(this,msg.port);this.port=msg.port;
+    this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.applyPacks(msg.packs);
     if (place === "hub") {
@@ -3027,9 +3036,9 @@ export class Game {
       let water=false;
       for(let d=8;d<=range;d+=8){
         const u=x+d*Math.cos(angle),v=y+d*Math.sin(angle);
-        if(this.blocks.some(b=>circleHitsBox(u,v,6,b)))return water?null:{x:u,y:v,solid:true};
+        if(this.blocks.some(b=>circleHitsBox(u,v,7,b)))return water?null:{x:u,y:v,solid:true};
         if(!dry(this,u,v))water=true;
-        else if(water&&!this.blocks.some(b=>circleHitsBox(u,v,21,b)))return {x:u,y:v};
+        else if(water&&!this.blocks.some(b=>circleHitsBox(u,v,20,b)))return {x:u,y:v};
       }
       return null;
     }
@@ -3302,7 +3311,7 @@ export class Game {
     const mode = msg.mode || "dm";
     // Ready snapshots repeat the same immutable map. Keep its scenery cache.
     if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
-    portSound(this,msg.port);this.port=msg.port;
+    this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.mode = mode;
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
@@ -3531,7 +3540,7 @@ export class Game {
     if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
     if (!this.online&&this.place !== "hub" && !this.chase && !this.frozen) {
-      for (const pack of this.packs) drawPack(ctx, pack, this.time);
+      if(!this.port)for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
     for(const coin of this.doubloons||[])drawDoubloon(ctx,coin,this.calm?0:this.time);
     if(this.treasure)treasureArt(ctx,this.treasure,this.calm?0:this.time);
@@ -3580,11 +3589,6 @@ export class Game {
         if(f.tide>0)tideMark(ctx,f,this.calm?0:this.time);
         const carried=this.flags.find(flag=>flag.carrier===f.id);
         if(carried)banner(ctx,{team:carried.team,x:f.x,y:f.y},this.calm?0:this.time,true);
-      }
-      if(this.port?.winner===f.id&&this.depart!=null){
-        const dock=this.port.ships.find(s=>s.id===f.id)?.port;
-        const distance=Math.min(400,(this.time-this.depart)*510);
-        ctx.translate([0,-1,1,0][dock]*distance,[-1,0,0,1][dock]*distance);
       }
       if(this.mode==="dm"&&this.phaseName==="play"&&this.place==="arena"){
         pirateWake(ctx,f,this.calm?0:this.time,this.player?.nemeses?.includes(f.id));

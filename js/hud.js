@@ -135,7 +135,7 @@ function bar(c,h,w,height){
   if(!k||!s)return;
   c.save();
   c.translate(13,w<1270?60:12);
-  panel(c,28,3,200,h.port?86:62,gold);
+  panel(c,28,3,200,62,gold);
   portrait(c,f,34,32,74);
   text(c,f.name+"   ·   Lv "+level,145,20,14,gold,143);
   const hp=c.createLinearGradient(0,32,0,53);
@@ -143,7 +143,7 @@ function bar(c,h,w,height){
   c.fillStyle="#44152a";c.fillRect(73,32,144,21);
   c.fillStyle=hp;c.fillRect(73,32,144*f.hp/s.cap,21);
   text(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),145,43,13);
-  if(h.port)text(c,"Bag "+s.wallet+"   •   Ship "+(h.port.ships.find(a=>a.id===f.id)?.gold||0),129,74,14,gold);
+
   c.restore();
   c.save();c.translate(w/2,height-10);
   const scale=Math.min(1,w/690);c.scale(scale,scale);
@@ -195,11 +195,11 @@ function bar(c,h,w,height){
 }
 function header(c,h,w){
   const tiny=w<600, mid=w/2, tw=tiny?64:100, width=Math.min(158,(w-tw-14)/4);
-  const seconds=Math.max(0,Math.ceil(h.remaining||0)), urgent=!h.lounge&&seconds<=10;
+  const seconds=Math.max(0,Math.ceil(h.remaining||0)), urgent=!h.port&&!h.lounge&&seconds<=10;
   const col=urgent||h.chase?hot:mint;
   if(urgent&&!h.calm){ c.shadowColor=hot; c.shadowBlur=13+8*Math.sin(h.time*10); }
   panel(c,mid-tw/2,5,tw,43,col,urgent?"#481523ee":"#041624f5");c.shadowBlur=0;
-  text(c,h.lounge?"LOBBY":h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
+  text(c,h.lounge?"LOBBY":h.port?"ISLE":h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
   h.rows.slice(0,4).forEach((r,i)=>{
     const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
     const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
@@ -212,7 +212,7 @@ function header(c,h,w){
     const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm");
     text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-9:width-66);
     if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width/2+3,34,10,gold);
-    text(c,r.monster?"☠":h.port||h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
+    text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     if(r.team && !h.lounge){
       c.fillStyle=r.team==="blue"?"#429aff":hot;
       c.fillRect(x+8,43,width-19,3);
@@ -408,17 +408,17 @@ export function arenaHud(c,h,w,height){
       c.scale(scale,scale);
       panel(c,-202,-116,404,232,mint);
       text(c,"PLAYER",-90,-93,14,mint);
-      text(c,h.port?"BANK":h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
+      text(c,h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
       text(c,"DEATHS",88,-93,14,dim);
-      text(c,h.port?"CARRIED":"COINS",156,-93,13,mint);
+      text(c,h.port?"LEVEL":"COINS",156,-93,13,mint);
       h.rows.forEach((r,i)=>{
         const cy=-51+i*42;
         portrait(c,r,-174,cy,38);
         text(c,r.name,-80,cy-7,15,r.isPlayer?mint:"white",136);
         text(c,"LV "+r.level+"  •  "+(r.level>=15?"MAX":r.xp+" XP"),-80,cy+10,12,gold,134);
-        text(c,["hill","ctf","harbor"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
+        text(c,["hill","ctf"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
         text(c,r.deaths,88,cy,16);
-        text(c,r.powerups,156,cy,17,mint);
+        text(c,h.port?r.level:r.powerups,156,cy,17,mint);
       });
       c.restore();
     }

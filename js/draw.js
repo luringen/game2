@@ -2510,19 +2510,6 @@ export function drawCharacter(ctx, f, time, sky=null) {
     }
     if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   }
-  if(f.hero?.harbor&&f.hero.wallet>0){
-    const size=.6+Math.min(1,f.hero.wallet/400);
-    ctx.save();ctx.translate(-side*13,5+size*2+Math.sin(time*6)*.8);ctx.scale(size,size);
-    blob(ctx,0,0,10,10,0,"#713d24",2);
-    ctx.fillStyle="#f1b753";ctx.fillRect(-8,-4,16,2);
-    for(let i=0;i<7;i++)blob(ctx,i*2-6,-8-3*Math.sin(i),2.6,2,0,"#ffcf36",.6);
-    for(const d of [-1,1]){
-      ctx.save();ctx.translate(d*5,-11);ctx.rotate(.785);
-      ctx.fillStyle="#57e6ff";ctx.fillRect(-2,-2,4,4);
-      ctx.fillStyle="#ffffff";ctx.fillRect(-2,-2,2,2);ctx.restore();
-    }
-    ctx.restore();
-  }
   ctx.restore();
 
   if (!f.name) return;
@@ -3148,7 +3135,7 @@ function drawHubLife(ctx, scene) {
   ctx.font = "600 15px Fredoka, sans-serif";
   result.rows.forEach((row,i) => {
     ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
-    const score=result.mode==="harbor"?row.objective+" secured gold":result.mode==="hill"?row.objective.toFixed(1)+" s held":
+    const score=result.mode==="hill"?row.objective.toFixed(1)+" s held":
       result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
       result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
       row.frags+" kills   ·   "+row.deaths+" deaths";

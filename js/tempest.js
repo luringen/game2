@@ -60,7 +60,7 @@ export function finalScore(c,g){
   if(!row)return;
   const win=r.winners.includes(row.id),color=r.draw?aqua:win?gold:"#ff6a5a";
   const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
-  const sub=r.mode==="harbor"?r.title.toUpperCase()+"  /  "+r.detail.toUpperCase():r.mode==="dm"?"DEATHMATCH   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
+  const sub=r.mode==="dm"?"DEATHMATCH   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
     r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" PTS":
     row.id===r.hunter?"KRAKEN   /   "+row.objective+" LIVES TAKEN":"CREW   /   "+row.damage+" DAMAGE";
@@ -96,7 +96,7 @@ export function finalScore(c,g){
   }
   c.globalAlpha=open;c.shadowBlur=12;c.shadowColor="white";
   line(c,0,-91,0,91,"white",3);c.restore();
-  [r.mode==="harbor"?row.objective:row.frags,row.deaths].forEach((value,i)=>{
+  [row.frags,row.deaths].forEach((value,i)=>{
     const a=rise((t-.28-i*.07)*3);
     c.save();c.globalAlpha=a;c.translate(i?99:-99,38+12*(1-a));
     c.shadowColor=i?"#ff3455":"#528fff";c.shadowBlur=18;
@@ -104,7 +104,7 @@ export function finalScore(c,g){
     c.font="900 112px Arial,sans-serif";c.textAlign="center";c.textBaseline="middle";
     c.fillStyle="white";c.fillText(String(value),0,0,184);
     c.restore();
-    c.globalAlpha=a;label(c,i?"DEATHS":r.mode==="harbor"?"BANKED":"KILLS",i?99:-99,105,19,"white");
+    c.globalAlpha=a;label(c,i?"DEATHS":"KILLS",i?99:-99,105,19,"white");
   });
   c.globalAlpha=rise((t-.48)*3);
   label(c,"K/D   "+(row.frags/Math.max(1,row.deaths)).toFixed(2),0,164,29,color);
