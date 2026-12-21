@@ -617,6 +617,21 @@ export class Sfx {
     this.laser = null;
   }
 
+  coinHum(strength) {
+    if(!this.ctx)return;
+    const c=this.ctx,t=c.currentTime;
+    const gain=c.createGain();
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.018*strength,t+.06);
+    gain.gain.setValueAtTime(.018*strength,t+.46);
+    gain.gain.linearRampToValueAtTime(0,t+.55);
+    gain.connect(this.master);
+    for(const hz of [188,196]){
+      const o=c.createOscillator();
+      o.type="triangle";o.frequency.value=hz;o.connect(gain);o.start(t);o.stop(t+.56);
+    }
+  }
+
   pulse(hz,length,volume) {
     if(!this.ctx)return;
     const c=this.ctx, t=c.currentTime, o=c.createOscillator();

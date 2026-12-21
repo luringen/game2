@@ -267,7 +267,7 @@ class Arena:
             if key=="echo":self.projectile(p,a,"sonic",0,1080,860,14)
             elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1,"astra":2}[key]
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
-            elif key=="rook":p.update(drain_end=now+5,rapid=now+5,drain_credit=0)
+            elif key=="rook":p.update(drain_end=max(p.get("drain_end",0),now+5),rapid=now+5,drain_credit=0)
             elif key=="pearl":p.update(origin=pos(p),shadow=now+5,hidden=now+3)
             elif key=="dredge":
                 bomb=dict(x=x,y=y,p=p,start=pos(p),land=now,end=now+3)
@@ -344,9 +344,6 @@ class Arena:
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
                             self.api.break_cover(self.room,i,30,self.now)
-                            if not self.room["cargo"][i]:
-                                award(self.room,p,20)
-                                if self.api.random.random()<.25:p.update(drain_end=self.now+8,drain_credit=0)
                             break
                 return False
             for bomb in self.barrels:
@@ -436,17 +433,20 @@ class Arena:
                     if coin.get("heal"):
                         if p["hp"]>=cap(p):continue
                         p["hp"]=min(cap(p),p["hp"]+45)
+                        self.emit("coin",id=p["id"],x=coin["x"],y=coin["y"])
+                    elif coin.get("drain"):
+                        p.update(drain_end=now+10,drain_credit=0)
+                        self.emit("drain",id=p["id"],x=coin["x"],y=coin["y"])
                     else:
                         if p["level"]>=len(XP):continue
                         before=p["xp"]
-                        award(self.room,p,25 if "expires" in coin else 55)
+                        award(self.room,p,20 if "crate" in coin else 25 if "expires" in coin else 55)
                         self.emit("pickup",id=p["id"],x=coin["x"],y=coin["y"],xp=p["xp"]-before,level=p["level"])
                         p["powerups"]=p.get("powerups",0)+1
-                    if coin.get("heal"):
-                        self.emit("coin",id=p["id"],x=coin["x"],y=coin["y"])
-                        coin["at"]=now+15
-                    elif "expires" in coin:
+                    if "expires" in coin:
                         coin["at"]=coin["expires"]=now
+                    elif coin.get("heal"):
+                        coin["at"]=now+15
                     else:coin.update(at=now+self.api.POWER_WAIT,collector=p["id"])
                     break
 
@@ -557,4 +557,4 @@ class Arena:
                            for v in self.units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]] for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)] for z in self.zones],
-                    coins=[[c["x"],c["y"],int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now])
+                    coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

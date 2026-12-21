@@ -129,6 +129,10 @@ export function heroEvent(g,m){
     f.ascend=undefined;f.pickupLevel=null;f.grapple=null;f.dodgeT=0;f.cooldown=0;f.spell=null;f.saber=false;
     g.spark(m.x,m.y,"#ffca73",18);
   }
+  else if(m.kind==="drain"){
+    g.spark(m.x,m.y,"#35ff84",20);
+    if(f?.isPlayer)sfx.chime([392,587,784]);
+  }
   else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
   else if(m.kind==="impact"){
     g.spark(m.x,m.y,color,5);

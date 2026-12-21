@@ -3,7 +3,7 @@ import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
-import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,outerX,outerY,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -197,10 +197,9 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
     shipRug(ctx,cx,cy,342,342);
-    shipRug(ctx,outerX(210),outerY(1190),136,206);
-    shipRug(ctx,2859,1220,136,206);
-    for(const y of [520,1920]){
-      ctx.save();ctx.translate(1400,outerY(y));ctx.rotate(Math.PI/2);
+    for(const {x,y} of DM_PACKS){
+      ctx.save();ctx.translate(x,y);
+      if(x===cx)ctx.rotate(Math.PI/2);
       shipRug(ctx,0,0,136,206);ctx.restore();
     }
     for(const wall of DM_HOOK_WALLS)hookWall(ctx,wall);

@@ -1,3 +1,4 @@
+import {sfx} from "./audio.js";
 import {shuriken,soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
@@ -16,6 +17,22 @@ function line(c,color,w,...points){
   c.strokeStyle=color;c.lineWidth=w;c.beginPath();
   for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
   c.stroke();
+}
+function drainCoin(c,x,y,t){
+  c.save();c.translate(x,y);
+  oval(c,0,9,20,6,"#04161399");
+  glow(c,0,0,60+5*Math.sin(t*7),"#13ff7277");
+  c.translate(0,-8+4*Math.sin(t*4));
+  for(let i=0;i<6;i++){
+    const a=t*3+i*tau/6;
+    oval(c,27*Math.cos(a),15*Math.sin(a)+5*Math.sin(3*a),2,2,"#a4ffad");
+  }
+  c.scale(.32+.68*Math.abs(Math.cos(t*2.7)),1);
+  oval(c,0,0,18,19,wash(c,-18,18,"#ffffbd","#eab34e","#88551d"),"#fff3a1");
+  oval(c,0,0,14,15,"#06482d","#48ff86");
+  skull(c,0,0,.62);
+  for(let i=0;i<12;i++)oval(c,16*Math.cos(i*tau/12),17*Math.sin(i*tau/12),1,1,"#432e11");
+  c.restore();
 }
 function coin(c,x,y,t){
   c.save();c.translate(x,y+3*Math.sin(t*3+x));glow(c,0,0,34,"#ffbe396b");
@@ -233,12 +250,22 @@ export function battleArt(c,g){
     }
     c.restore();
   }
-  for(const [x,y,heal,expires] of b.coins){
-    if(!heal){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
+  let nearest=360;
+  for(const [x,y,type,expires] of b.coins){
+    if(type===2){
+      drainCoin(c,x,y,t);
+      if(g.player&&g.player.respawn<=0)nearest=Math.min(nearest,Math.hypot(g.player.x-x,g.player.y-y));
+      continue;
+    }
+    if(!type){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
     glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
     c.fillStyle="#125f4d";c.strokeStyle="#ffe5ae";c.lineWidth=2;
     c.beginPath();c.roundRect(-18,-14,36,28,6);c.fill();c.stroke();
     line(c,"#aaffd1",6,-10,0,10,0);line(c,"#aaffd1",6,0,-10,0,10);c.restore();
+  }
+  if(nearest<360&&g.time>=(g.nextCoinHum??0)){
+    g.nextCoinHum=g.time+.48;
+    sfx.coinHum(1-nearest/360);
   }
   for(const [x,y,ox,oy,left] of b.barrels||[]){
     const u=Math.max(0,Math.min(1,left/.28));
@@ -295,7 +322,8 @@ export function battleArt(c,g){
     const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
+    if(m.kind==="drain"&&f)drainCoin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
+    else if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if(m.kind==="sonic"){
       for(let j=0;j<3;j++){
         const radius=m.r*Math.min(1,Math.sqrt(u)*(1-j*.16));

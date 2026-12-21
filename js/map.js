@@ -86,14 +86,14 @@ export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
 export const outerX=x=>Math.round(DM_CENTER[0]+(x-DM_CENTER[0])*1.15);
 export const outerY=y=>Math.round(DM_CENTER[1]+(y-DM_CENTER[1])*1.15);
 const outerPoint=([x,y])=>({x:outerX(x),y:outerY(y)});
-// Local Y becomes world X. Rotate the two vertical landings about their centres.
-export const DM_PLATFORMS=[[695,810,true],[2090,765,true],[690,1665,true],[2115,1665,true]]
+// Equal offsets of 700 and 420 from the central rug.
+export const DM_PLATFORMS=[[700,800,true],[2100,800,true],[700,1640,true],[2100,1640,true]]
   .map(([cx,cy,vertical])=>({cx,cy,vertical,x:DM_H-cy-90,y:cx-DM_PAD-80,w:180,h:160}));
 const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
-  [1860,1220],[1400,1880],[1400,560],[305,1220],[2460,1220]].map(outerPoint);
-export const DM_PACKS=[[615,1870],[2160,570],[2160,1870],[615,570]].map(outerPoint);
+  [1860,1220],[1400,1860],[1400,580],[305,1220],[2460,1220]].map(outerPoint);
+export const DM_PACKS=[[32,1220],[2859,1220],[1400,415],[1400,2025]].map(([x,y])=>({x,y}));
 export const DM_LAGOONS=[];
 // Keep the shoulders broad until the last bend. Coordinates match server.DM_SIDE.
 const portSide=[[662,-155],[421,32],[231,434],[231,2424],[275,2650],[477,2830],[820,2980],[1080,3041]];
@@ -129,10 +129,10 @@ function beam(cx,cy,degrees){
     local:{x:-96,y:-12,w:192,h:24}};
 }
 export const DM_HOOK_WALLS=[
-  beam(188,1186,90),beam(2734,1220,90),beam(1400,530,0),beam(1400,1910,0),
-  beam(300,540,-38),beam(2344,620,47),beam(220,1830,62),beam(2404,1890,-47)
+  beam(180,1220,90),beam(2706,1220,90),beam(1400,566,0),beam(1400,1874,0),
+  beam(280,560,-45),beam(2520,560,45),beam(280,1880,45),beam(2520,1880,-45)
 ];
-export const CARGO=[[-9,703],[1199,358],[2410,490],[135,1904],[1613,2100],[2617,1812]]
+export const CARGO=[[480,445],[1199,358],[2320,445],[480,1995],[1613,2100],[2320,1995]]
   .map(([x,y],cargo)=>({x:x-30,y:y-30,w:60,h:60,cargo}));
 
 function platformWalls(){

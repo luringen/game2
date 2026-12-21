@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 19
+HERO_PROTOCOL = 20
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -255,9 +255,8 @@ def outside_hull(x,y,r):
     return any(margin<a+(y-b)*slope+r*scale-1e-6 for a,b,slope,scale in DM_PLANES)
 
 DM_SPAWNS=tuple(outer_point(*p) for p in ((780,1900),(2020,540),(2020,1900),(780,540),(940,1220),
-           (1860,1220),(1400,1880),(1400,560),(305,1220),(2460,1220)))
-DM_PACKS=tuple(outer_point(*p) for p in ((615,1870),(2160,570),(2160,1870),(615,570)))
-DM_HEALS=tuple(outer_point(*p) for p in ((400,1730),(400,710),(1400,1970),(1400,470),(2330,1675),(2330,765)))
+           (1860,1220),(1400,1860),(1400,580),(305,1220),(2460,1220)))
+DM_PACKS=DM_HEALS=((32,1220),(2859,1220),(1400,415),(1400,2025))
 
 def dm_corners(*boxes):
     return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
@@ -265,13 +264,13 @@ def dm_corners(*boxes):
 DM_TIMBER = dm_corners((1030,1234,80,32))
 # Oriented boxes store centre, dimensions and a precomputed unit direction.
 DM_HOOK_WALLS=tuple((x,y,192,24,math.cos(math.radians(a)),math.sin(math.radians(a)))
-                    for x,y,a in ((188,1186,90),(2734,1220,90),(1400,530,0),(1400,1910,0),
-                                  (300,540,-38),(2344,620,47),(220,1830,62),(2404,1890,-47)))
+                    for x,y,a in ((180,1220,90),(2706,1220,90),(1400,566,0),(1400,1874,0),
+                                  (280,560,-45),(2520,560,45),(280,1880,45),(2520,1880,-45)))
 CARGO=tuple((x-30,y-30,60,60) for x,y in (
-    (-9,703),(1199,358),(2410,490),(135,1904),(1613,2100),(2617,1812)))
+    (480,445),(1199,358),(2320,445),(480,1995),(1613,2100),(2320,1995)))
 CARGO_HP = 90
 # Blueprint centres in world coordinates, followed by the vertical ramp axis.
-DM_PLATS=((695,810,True),(2090,765,True),(690,1665,True),(2115,1665,True))
+DM_PLATS=((700,800,True),(2100,800,True),(700,1640,True),(2100,1640,True))
 DM_CENTERS=[(x,y) for x,y,_ in DM_PLATS]
 
 def platform_walls():
@@ -337,8 +336,12 @@ def break_cover(room,i,damage,now):
     room["cargo"][i]=max(0,room["cargo"][i]-damage)
     if not room["cargo"][i]:
         room["repairs"][i]=now+15
-
         refresh_deck(room)
+        if room.get("battle") and room["mode"]=="dm":
+            x,y,w,h=CARGO[i]
+            kind=random.choice(("heal","xp","drain"))
+            room["battle"].coins.append(dict(x=x+w//2,y=y+h//2,at=now,expires=now+15,
+                                             heal=kind=="heal",drain=kind=="drain",crate=i))
 
 def collect_doubloons(room,now):
     drops=room["doubloons"]
@@ -2020,8 +2023,15 @@ def plan_bot(room, bot, now):
 
     supplies = []
     if room["mode"]=="dm":
-        supplies=[position(item) for item in room["battle"].coins if now>=item["at"]
-                  and (bot["hp"]<=55 if item.get("heal") else distance>290 and bot["level"]<MAX_LEVEL)]
+        for item in room["battle"].coins:
+            if now<item["at"] or now>=item.get("expires",now+1):continue
+            if item.get("heal"):
+                wanted=bot["hp"]<=55
+            elif item.get("drain"):
+                wanted=bot.get("drain_end",0)<=now
+            else:
+                wanted=distance>290 and bot["level"]<MAX_LEVEL
+            if wanted:supplies.append(position(item))
     elif bot["hp"] <= 55:
         supplies = [spot for spot, pack in zip(pack_spots(room), room["packs"]) if pack["ready"]]
     if not supplies and distance > 290 and bot["level"] < MAX_LEVEL:

@@ -11,7 +11,7 @@ import server
 class Deathmatch(TestCase):
     def test_expanded_hull_keeps_central_layout(self):
         self.assertEqual(server.DM_CENTER,(1400,1220))
-        self.assertEqual(server.DM_CENTERS,[(695,810),(2090,765),(690,1665),(2115,1665)])
+        self.assertEqual(server.DM_CENTERS,[(700,800),(2100,800),(700,1640),(2100,1640)])
         left,right=server.horizontal_limits("dm")
         self.assertEqual(right-left,3196)
         self.assertEqual(server.DM_H-2*server.DM_EDGE,round(1720*1.15))
@@ -22,7 +22,7 @@ class Deathmatch(TestCase):
                 self.assertTrue(server.outside_hull(x-19*dx,y-19*dy,20))
 
     def test_bow_lanes(self):
-        self.assertEqual(server.DM_HOOK_WALLS[1][:2],(2734,1220))
+        self.assertEqual(server.DM_HOOK_WALLS[1][:2],(2706,1220))
         for y in (720,1720):
             self.assertTrue(server.deck_clear(self.room,(2650,y),(2840,y),20))
         for point in server.DM_PACKS:
@@ -56,6 +56,17 @@ class Deathmatch(TestCase):
                     self.assertEqual(server.deck_clear(self.room,entry,(x,y),server.RADIUS),open_side)
                     self.assertEqual(server.navigation.clear(entry,(x,y)),open_side)
                     self.assertEqual(server.clear_shot(self.room,entry,(x,y)),open_side)
+
+    def test_cover_clearance(self):
+        for x,y,w,h,c,s in server.DM_HOOK_WALLS:
+            self.assertEqual((w,h),(192,24))
+            for side in (-1,1):
+                a=(x-c*110-s*side*64,y-s*110+c*side*64)
+                b=(x+c*110-s*side*64,y+s*110+c*side*64)
+                with self.subTest(wall=(x,y),side=side):
+                    self.assertTrue(server.deck_clear(self.room,a,b,20))
+            for px,py in server.DM_CENTERS:
+                self.assertGreater(math.hypot(x-px,y-py),420)
 
     def test_side_hook_walls_and_crate_bounds(self):
         for x,y,w,h,c,s in server.DM_HOOK_WALLS:
@@ -238,7 +249,7 @@ class Deathmatch(TestCase):
 
     def test_no_mobs_and_xp(self):
         self.assertFalse(self.sim.units)
-        self.assertEqual(len(self.sim.coins),11)
+        self.assertEqual(len(self.sim.coins),9)
         self.rook.update(x=server.DM_CENTER[0],y=server.DM_CENTER[1])
         self.advance()
         self.assertGreater(self.rook["xp"],0)
@@ -319,13 +330,39 @@ class Deathmatch(TestCase):
     def test_crate_break(self):
         self.sim.coins=[]
         self.wick.update(x=server.CARGO[0][0]+165,y=server.CARGO[0][1]+30)
-        with patch.object(server.random,"random",return_value=.1):
+        with patch.object(server.random,"choice",return_value="xp"):
             for hp in (60,30,0):
                 self.sim.cast(self.wick,"a",3.14159)
                 self.advance(8)
                 self.assertEqual(self.room["cargo"][0],hp)
-        self.assertEqual(self.wick["xp"],20)
-        self.assertGreater(self.wick["drain_end"],self.now)
+        self.assertEqual(self.wick["xp"],0)
+        self.assertEqual(len(self.sim.coins),1)
+        self.rook.update(x=self.sim.coins[0]["x"],y=self.sim.coins[0]["y"])
+        self.advance(2)
+        self.assertEqual(self.rook["xp"],20)
+        self.assertFalse(self.sim.coins)
+
+    def test_crate_heal_and_drain(self):
+        self.sim.coins=[]
+        for i,kind in enumerate(("heal","drain","xp")):
+            with patch.object(server.random,"choice",return_value=kind):
+                server.break_cover(self.room,i,90,self.now)
+                server.break_cover(self.room,i,90,self.now)
+        heal,drain,xp=self.sim.snapshot()["coins"]
+        self.assertEqual([heal[2],drain[2],xp[2]],[1,2,0])
+        self.hex.update(x=heal[0],y=heal[1],hp=40)
+        self.rook.update(x=drain[0],y=drain[1])
+        self.advance()
+        self.assertEqual(self.hex["hp"],85)
+        end=self.now+10
+        self.assertEqual(self.rook["drain_end"],end)
+        self.sim.cast(self.rook,"e",0)
+        self.assertEqual(self.rook["drain_end"],end)
+        self.assertEqual(self.sim.snapshot()["coins"],[xp[:3]+[14.95]])
+        self.advance(202)
+        self.assertFalse(heroes.public(self.rook,self.now)["drain"])
+        self.advance(100)
+        self.assertFalse(self.sim.coins)
 
     def test_bomb_timer(self):
         self.wick.update(look="dredge")
