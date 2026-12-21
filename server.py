@@ -224,13 +224,25 @@ COVER = {
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
-DM_H, DM_EDGE, DM_PAD = 2278, 20, 467
-DM_SPAWNS = ((186, 326), (2254, 1152), (2254, 326), (186, 1152), (1220, 170), (1220, 1308), (270, 739), (2170, 739))
-DM_SPAWNS = tuple((x,y+400) for x,y in DM_SPAWNS)+((1220,345),(1220,1933))
-DM_PACKS = ((130,150),(2310,1328),(2310,150),(130,1328))
+DM_H, DM_EDGE, DM_PAD = 2678, 110, 467
+# Inner face of the port rail. Starboard is its mirror (see js/map.js).
+DM_SIDE=((290,48),(110,228),(110,1900),(220,2150),(510,2390),(1020,2630))
+DM_PLANES=tuple((x,y,(u-x)/(v-y),math.hypot(u-x,v-y)/(v-y))
+                for (x,y),(u,v) in zip(DM_SIDE,DM_SIDE[1:]) if x!=u)
+
+def outside_hull(x,y,r):
+    margin=min(x,WORLD_W-x)
+    if margin<DM_EDGE+r or y<WALL+r or y>DM_H-WALL-r:return True
+    if 300+r<y<1850-r:return False
+    return any(margin<a+(y-b)*slope+r*scale-1e-6 for a,b,slope,scale in DM_PLANES)
+
+DM_SPAWNS=((225,726),(2215,1552),(2215,726),(225,1552),(1220,570),
+           (1220,1708),(270,1139),(2170,1139),(1220,345),(1220,2240))
+DM_PACKS=((245,270),(2195,1840),(2195,270),(245,1840))
+DM_HEALS=((245,330),(2195,330),(222,1139),(2218,1139),(620,2225),(1820,2225))
 
 def dm_corners(*boxes):
-    return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,DM_H-y-h))
+    return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
 
 DM_TIMBER = dm_corners((316,653,36,128),(545,330,160,40),(1000,981,114,28))
 CARGO = dm_corners((960,500,58,58))
@@ -273,6 +285,7 @@ def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
 
 def room_blocked(room,x,y,r):
+    if room["mode"]=="dm" and outside_hull(x,y,r):return True
     return any(circle_hits(x,y,r,b) for b in blockers(room))
 
 def refresh_deck(room):
@@ -310,6 +323,7 @@ def repair_deck(room,now):
         refresh_deck(room)
 
 def point_blocked(x, y, r=16, mode="monster"):
+    if mode=="dm" and outside_hull(x,y,r):return True
     return any(circle_hits(x, y, r, box) for box in FIELDS.get(mode,BLOCKERS))
 
 
@@ -355,7 +369,7 @@ def set_level(player, level):
 
 
 def in_lagoon(x, y, r=0,mode="monster"):
-    if mode=="dm":y-=DM_PAD
+    if mode=="dm":return False
     for lx, ly, rx, ry in LAGOONS:
         dx = (x - lx) / (rx+r*.65)
         dy = (y - ly) / (ry+r*.65)

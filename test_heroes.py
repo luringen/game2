@@ -8,6 +8,21 @@ import server
 
 
 class Deathmatch(TestCase):
+    def test_open_deck_and_bow_routes(self):
+        pools = [(740,1139),(1700,1139)]
+        for x,y in pools:
+            self.assertFalse(server.in_lagoon(x,y,20,"dm"))
+            self.assertTrue(server.deck_clear(self.room,(x-115,y),(x+115,y),20))
+        self.assertFalse(server.walkable(250,2400))
+        for start in [*server.DM_SPAWNS,*server.DM_CENTERS,*server.DM_HEALS,*pools]:
+            with self.subTest(start=start):
+                self.assertTrue(server.walkable(*start))
+                goal = (1220,2560)
+                path = server.navigation.route(start,goal)
+                self.assertTrue(path)
+                self.assertTrue(all(server.walkable(*pt) for pt in path))
+                self.assertTrue(server.navigation.clear(path[-1],goal))
+
     def setUp(self):
         self.now=2000.
         clock=patch.object(server.time,"monotonic",lambda:self.now)
@@ -270,7 +285,7 @@ class Deathmatch(TestCase):
         self.assertEqual(self.rook["hp"],82)
 
     def test_heal_and_respawn(self):
-        self.hex.update(x=154,y=330,hp=50)
+        self.hex.update(x=245,y=330,hp=50)
         self.advance()
         self.assertEqual(self.hex["hp"],95)
         self.assertEqual(self.sim.coins[5]["at"],self.now+15)
@@ -407,12 +422,13 @@ class Deathmatch(TestCase):
 
         async def walk():
             edge=server.WALL+server.RADIUS
+            p.update(x=1220,y=1139)
             for target in (server.DM_H-edge,edge):
-                for _ in range(150):
+                for _ in range(190):
                     if p["y"]==target:break
                     self.now+=.05
                     y=p["y"]+max(-16,min(16,target-p["y"]))
-                    await server.on_state(room,p,dict(x=186,y=y))
+                    await server.on_state(room,p,dict(x=1220,y=y))
                 self.assertEqual(p["y"],target)
         asyncio.run(walk())
 

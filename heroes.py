@@ -487,7 +487,7 @@ class Arena:
                                        lane=i,hp=hp,base=hp,cap=hp,next=0,a=pi,brine=0))
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [(1220,1139),*self.api.DM_CENTERS]]
-            self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x in (154,2286) for y in (330,1139,1948))
+            self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)
 
     def npcs(self,dt):
         now=self.now

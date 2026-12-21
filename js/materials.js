@@ -1,3 +1,4 @@
+import {hullPlanes} from "./map.js";
 // A tileable tangent-space height field. Bake the directional light once per
 // plank atlas, so the same relief works on both static decks and mobile.
 let oak;
@@ -58,10 +59,15 @@ function createSea(){
   void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}`);
   stage(gl.FRAGMENT_SHADER,`precision highp float;
   in vec2 uv;out vec4 color;
-  uniform vec4 view,deck;uniform float clock,night;uniform bool harbor,lobby;
+  uniform vec4 view,deck;uniform float clock,night;uniform bool harbor,lobby,flagship;uniform vec3 cuts[${hullPlanes.length}];
   void main(){
     vec2 p=view.xy+view.zw*uv;
     vec2 q=max(deck.xy-p,p-deck.zw);
+    if(flagship){
+      float coast=-10000.;
+      for(int i=0;i<${hullPlanes.length};i++)coast=max(coast,dot(cuts[i].xy,p)+cuts[i].z);
+      q=vec2(coast-42.,-10000.);
+    }
     if(lobby){
       float bow=clamp(1.-p.x/976.,0.,1.);
       q.y+=350.*bow*bow;
@@ -92,6 +98,8 @@ function createSea(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(program));return false}
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
+  const ship=loc("flagship");
+  gl.uniform3fv(loc("cuts[0]"),new Float32Array(hullPlanes.flatMap(({nx,ny,x,y})=>[-nx,-ny,nx*x+ny*y])));
   const lobby=loc("lobby"),port=loc("harbor"),v=loc("view"),d=loc("deck"),t=loc("clock"),n=loc("night");
   canvas.addEventListener("webglcontextrestored",()=>{sea=undefined});
   // Keep a world-space guard band so camera motion stays at display rate
@@ -111,6 +119,7 @@ function createSea(){
     cache={mode:g.mode,place:g.place,width,height,x,y,w,h,time};
     if(canvas.width!==width||canvas.height!==height){canvas.width=buffer.width=width;canvas.height=buffer.height=height;gl.viewport(0,0,width,height)}
     gl.uniform4f(v,x,y,w,h);gl.uniform4f(d,g.bank,0,g.room.width-g.bank,g.room.height);
+    gl.uniform1i(ship,g.mode==="dm"&&g.place==="arena"&&!g.port?1:0);
     gl.uniform1i(lobby,g.place==="hub"?1:0);gl.uniform1i(port,g.port?1:0);gl.uniform1f(t,time%4096);gl.uniform1f(n,night);
     gl.drawArrays(gl.TRIANGLES,0,3);
     paint.drawImage(canvas,0,0);ctx.drawImage(buffer,x,y,w,h);return true;

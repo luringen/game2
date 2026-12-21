@@ -1,3 +1,4 @@
+import {flagship,shipLife,hullPath} from "./flagship.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
@@ -159,17 +160,14 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   canvas.height = dm?DM_H:WORLD_H;
   const ctx = canvas.getContext("2d");
 
-  const club = mapId === "riviera";
+  const club = dm||mapId === "riviera";
+  if(dm){ctx.save();ctx.clip(hullPath)}
   if(dm)ctx.translate(0,DM_PAD);
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
   if (dm && club) {
     ctx.save();ctx.translate(0,-DM_PAD);
-    deckFloor(ctx,WORLD_W,DM_H,[[1220,220,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2020,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]);
-    ctx.save();
-    for(const x of [1800,2150])mast(ctx,x,299);
-    for(const x of [1020,1420])mast(ctx,x,215);
-    ctx.restore();
+    deckFloor(ctx,WORLD_W,DM_H,[[1220,241,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2140,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]);
     ctx.restore();
 
     rose(ctx,1220,672,164);
@@ -228,7 +226,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   ctx.restore();
   for (const crate of CRATES) drawFurniture(ctx, crate);
-  for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
+  if(!dm)for (const lagoon of LAGOONS) drawLagoonBase(ctx, lagoon);
   if(club&&!dm)deckProps(ctx,dm?DM_PAD:0);
   if (!club) for (const wall of sealWalls()) {
     const x = wall.x < WORLD_W/2 ? wall.x + wall.w : wall.x - 12;
@@ -243,9 +241,6 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     if(dm){
       ctx.translate(0,-DM_PAD);
       for(const b of DM_TIMBER)deckCover(ctx,b);
-      ctx.translate(DM_EDGE,0);
-      bulwark(ctx,WORLD_W-2*DM_EDGE,DM_H);
-      for(const x of [40,WORLD_W-2*DM_EDGE-40])for(const y of [509,1132])mast(ctx,x,y);
     }
     else {
       ctx.translate(INNER_X,0);
@@ -258,7 +253,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawPosters(ctx);
   }
   if(dm)ctx.translate(0,-DM_PAD);
-  if(dm)return canvas;
+  if(dm){ctx.restore();flagship(ctx);return canvas}
   ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
   ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
@@ -2682,9 +2677,7 @@ export function drawBeachLife(ctx, scene) {
     if(p)glow(ctx,p.x,p.y,174,p.monster?"#f4432540":"#4edcea32");
   }
   if(dm){
-    for(const x of [DM_EDGE+40,WORLD_W-DM_EDGE-40]){
-      for(const y of [509,1132])standard(ctx,x,y,calm?0:time,skull);
-    }
+    shipLife(ctx,calm?0:time,skull);
     ctx.translate(0,DM_PAD);
   }
   ctx.globalCompositeOperation = "lighter";

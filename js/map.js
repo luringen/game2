@@ -80,13 +80,34 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
 export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x+(p.x<1220?-150:150),y:p.y+(p.y<672?-105:105)}));
-export const DM_PAD=467, DM_H=WORLD_H+2*DM_PAD, DM_EDGE=20;
-export const DM_SPAWNS=[[186,326],[2254,1152],[2254,326],[186,1152],[1220,170],[1220,1308],[270,739],[2170,739],[1220,-55],[1220,1533]].map(([x,y])=>({x,y:y+400}));
-export const DM_PACKS=[[130,150],[2310,1328],[2310,150],[130,1328]].map(([x,y])=>({x,y}));
-export const DM_LAGOONS=LAGOONS.map(p=>({...p,y:p.y+DM_PAD}));
+export const DM_PAD=467, DM_H=2678, DM_EDGE=110;
+export const DM_SPAWNS=[[225,726],[2215,1552],[2215,726],[225,1552],[1220,570],
+  [1220,1708],[270,1139],[2170,1139],[1220,345],[1220,2240]].map(([x,y])=>({x,y}));
+export const DM_PACKS=[[245,270],[2195,1840],[2195,270],[245,1840]].map(([x,y])=>({x,y}));
+export const DM_LAGOONS=[];
+const portSide=[[290,48],[110,228],[110,1900],[220,2150],[510,2390],[1020,2630]];
+export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).reverse()];
+// Inward normals of the convex hull. Resolve circular bodies along the normal
+// so running diagonally along the bow never catches on a stair-step collider.
+export const hullPlanes=deckOutline.map(([x,y],i)=>{
+  const [u,v]=deckOutline[(i+1)%deckOutline.length],length=Math.hypot(u-x,v-y);
+  return {x,y,nx:(v-y)/length,ny:(x-u)/length};
+});
+export function hullContact(x,y,r,body=null){
+  let hit=false;
+  for(const p of hullPlanes){
+    const depth=r-(x-p.x)*p.nx-(y-p.y)*p.ny;
+    if(depth<=1e-6)continue;
+    if(!body)return true;
+    hit=true;x+=p.nx*depth;y+=p.ny*depth;
+  }
+  if(body){body.x=x;body.y=y}
+  return hit;
+}
+
 function mirroredDeck(parts){
   return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
-    [y,DM_H-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
+    [y,WORLD_H+2*DM_PAD-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
 export const DM_TIMBER=mirroredDeck([[316,653,36,128],[545,330,160,40],[1000,981,114,28]]);
 export const CARGO=mirroredDeck([[960,500,58,58]])

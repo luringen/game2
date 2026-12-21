@@ -1,3 +1,4 @@
+import {hullPath,wake} from "./flagship.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt,portSound} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -7,7 +8,7 @@ import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
-import {DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
+import {hullContact,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
 import {playOfGame,startReplay,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
@@ -1626,7 +1627,7 @@ export class Game {
       for (const box of this.blocks) {
         if (circleHitsBox(x, y, 22, box)) blocked = true;
       }
-      if ((!wideDeck(this.mode)&&inLagoon(x, y-(this.mode==="dm"?DM_PAD:0), 22)) || inPalm(x, y, 22)) blocked = true;
+      if ((this.mode==="dm"?hullContact(x,y,22):!wideDeck(this.mode)&&inLagoon(x,y,22)) || inPalm(x, y, 22)) blocked = true;
       if (!blocked) return { x, y };
     }
     return { x: 400, y: 400 };
@@ -1657,6 +1658,7 @@ export class Game {
         if(ent.x+ent.r<=box.x||ent.x-ent.r>=box.x+box.w||ent.y+ent.r<=box.y||ent.y-ent.r>=box.y+box.h)continue;
         pushOut(ent,box);
       }
+      if(this.place==="arena"&&this.mode==="dm")hullContact(ent.x,ent.y,ent.r,ent);
       if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
         [ent.x,ent.y]=ent.shore;
       }
@@ -2674,7 +2676,7 @@ export class Game {
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
         if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<this.bounds.minY+8||g.y>this.bounds.maxY-8||
-           (this.place!=="hub"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y-(this.mode==="dm"?DM_PAD:0),8))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+           (this.place!=="hub"&&(this.mode==="dm"?hullContact(g.x,g.y,8):!wideDeck(this.mode)&&inLagoon(g.x,g.y,8)))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -2984,6 +2986,9 @@ export class Game {
       for(let i=Math.ceil(enter);i<=exit;i++){
         if(circleHitsBox(x+dx*i,y+dy*i,4,box)){nearest=i;break}
       }
+    }
+    if(this.place==="arena"&&this.mode==="dm"){
+      for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
     return nearest>steps?null:{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
   }
@@ -3406,21 +3411,20 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if (this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if ((dm&&(top<240||top+halfH*2>1850)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
-      if(inset){
-        ctx.save();
-        if(dm){ctx.translate(DM_EDGE,0);ctx.scale(width/(INNER_R-INNER_X),height/WORLD_H);ctx.translate(-INNER_X,0)}
-        hull(ctx,this.calm?0:this.time);
-        ctx.restore();
+      if(dm)wake(ctx,this.calm?0:this.time);
+      else{
+        if(inset)hull(ctx,this.calm?0:this.time);
+        if(this.place==="hub")cabinOutline(ctx,width);
+        else{ctx.beginPath();ctx.rect(inset,0,width,height)}
+        ctx.clip();
       }
-      if(this.place==="hub")cabinOutline(ctx,width);
-      else{ctx.beginPath();ctx.rect(inset,0,width,height)}
-      ctx.clip();
     }
-    if(!this.port)ctx.drawImage(this.room, 0, 0);
+    if(!this.port)ctx.drawImage(this.room,0,0);
+    if(dm)ctx.clip(hullPath);
     if(this.port)portArt(ctx,this);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
