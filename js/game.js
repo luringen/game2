@@ -1688,7 +1688,8 @@ export class Game {
     for (let i = 0; i < 2; i++) {
       ent.x = clamp(ent.x, b.minX + ent.r, b.maxX - ent.r);
       ent.y = clamp(ent.y, b.minY + ent.r, b.maxY - ent.r);
-      for (const box of this.blocks) {
+      const flying=ent.look?.key==="astra"&&ent.hero?.storm>0&&ent.hero.storm<=1.8;
+      if(!flying)for (const box of this.blocks) {
         if(ent.x+ent.r<=box.x||ent.x-ent.r>=box.x+box.w||ent.y+ent.r<=box.y||ent.y-ent.r>=box.y+box.h)continue;
         pushOut(ent,box);
       }
@@ -1703,7 +1704,7 @@ export class Game {
           const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
           if (dx * dx + dy * dy < 1) pushOutEllipse(ent, lagoon);
         }
-        for (const palm of this.port?[]:PALMS) {
+        for (const palm of this.port||flying?[]:PALMS) {
           if (Math.hypot(ent.x - palm.x, ent.y - palm.y) < palm.r + ent.r) pushOutCircle(ent, palm);
         }
       }
@@ -2435,7 +2436,7 @@ export class Game {
       }
       if(killer?.isPlayer){
         if(msg.hp>0&&this.time>=(this.confirmAt||0)){
-          sfx.pulse(msg.soaked?620:1280,.085,.065);
+          sfx.impact(msg.soaked?.68:1);
           this.confirmAt=this.time+.09;
         }
         this.hitUntil=this.time+.16;
@@ -3004,7 +3005,7 @@ export class Game {
   fireGrapple(f) {
     const range=f.hero?.hookRange??GRAPPLE_RANGE;
     const hit = this.rayBlock(f.x, f.y, f.angle, range);
-    sfx.hook();
+    sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
     if (!hit) {
       f.grappleCd = 0;
       this.hooks.push({
@@ -3065,6 +3066,7 @@ export class Game {
     const dy = f.grapple.y - f.y;
     const dist = Math.hypot(dx, dy);
     if (dist < 28) {
+      if(f.isPlayer)sfx.impact(.55);
       f.grapple = null;
       return;
     }

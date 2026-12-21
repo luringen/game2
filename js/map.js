@@ -93,7 +93,7 @@ const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
   [1860,1220],[1400,1860],[1400,580],[305,1220],[2460,1220]].map(outerPoint);
-export const DM_PACKS=[[32,1220],[2859,1220],[1400,415],[1400,2025]].map(([x,y])=>({x,y}));
+export const DM_PACKS=[[32,1220],[2859,1220],[1400,415],[1400,2025],[190,470],[2610,470],[190,1970],[2610,1970]].map(([x,y])=>({x,y}));
 export const DM_LAGOONS=[];
 // Keep the shoulders broad until the last bend. Coordinates match server.DM_SIDE.
 const portSide=[[662,-155],[421,32],[231,434],[231,2424],[275,2650],[477,2830],[820,2980],[1080,3041]];

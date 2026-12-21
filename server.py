@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 24
+HERO_PROTOCOL = 25
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -99,7 +99,7 @@ VOID_GAP = 1.35
 VOID_DAMAGE = 150
 FIRE_RELOAD = 1.7
 FIRE_DAMAGE = 35
-KNIFE_GAP = 1.5
+KNIFE_GAP = 1.0
 READY, FREEZE, INTRO = 3, 5, 4.286
 BITE_RANGE = 86
 RESPAWN_DELAY = 0.5
@@ -268,7 +268,8 @@ def outside_hull(x,y,r):
 
 DM_SPAWNS=tuple(outer_point(*p) for p in ((780,1900),(2020,540),(2020,1900),(780,540),(940,1220),
            (1860,1220),(1400,1860),(1400,580),(305,1220),(2460,1220)))
-DM_PACKS=DM_HEALS=((32,1220),(2859,1220),(1400,415),(1400,2025))
+DM_PACKS=DM_HEALS=((32,1220),(2859,1220),(1400,415),(1400,2025),
+                   (190,470),(2610,470),(190,1970),(2610,1970))
 
 def dm_corners(*boxes):
     return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
@@ -1250,7 +1251,15 @@ async def on_state(room, player, msg):
             player["x"]=old[0]+(player["x"]-old[0])*budget/d
             player["y"]=old[1]+(player["y"]-old[1])*budget/d
         player["travel"]=max(0,budget-d)
-        if room.get("portgame"):
+        if heroes.flying(player,now):
+            if room.get("portgame"):
+                steps=max(1,math.ceil(d/6))
+                if any(not harbor.dry(old[0]+(player["x"]-old[0])*i/steps,
+                                      old[1]+(player["y"]-old[1])*i/steps) for i in range(1,steps+1)):
+                    player["x"],player["y"]=old
+            elif room["mode"]=="dm" and outside_hull(*position(player),RADIUS):
+                player["x"],player["y"]=old
+        elif room.get("portgame"):
             if d and not harbor.nav.clear(old,position(player)):player["x"],player["y"]=old
         elif d>0 and not deck_clear(room,old,position(player),RADIUS-3):
             player["x"],player["y"]=old
@@ -1469,6 +1478,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"]:return
     if heroes.active(victim,"astra",combat_time(room)):return
+    if knife and heroes.active(victim,"echo",combat_time(room)):return
     if attacker and source==attacker["look"]+"q":amount=heroes.cap(victim)+victim["shield"]
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]

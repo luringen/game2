@@ -12,7 +12,7 @@ import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
-import { crew, pirateBody, shark } from "./crew.js";
+import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, REFIT_TV, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
@@ -288,7 +288,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     const [cx,cy]=DM_CENTER;
     deckCompass(ctx,cx,cy);
     shipRug(ctx,cx,cy,342,342);
-    for(const {x,y} of DM_PACKS){
+    for(const {x,y} of DM_PACKS.slice(0,4)){
       ctx.save();ctx.translate(x,y);
       if(x===cx)ctx.rotate(Math.PI/2);
       shipRug(ctx,0,0,136,206);ctx.restore();
@@ -1989,7 +1989,6 @@ function wickMist(c,t,breath,walk){
 }
 
 function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
-  if(look.key==="riptide")return drawRiptide(ctx,f,angle,step,breath,flash,time);
   const xAim=Math.cos(angle),yAim=Math.sin(angle);
   const run=f.runWeight??(f.moving?1:0);
   const gait=look.key==="astra"&&f.hero?.storm>0?0:f.gait??(f.moving?1:0);
@@ -2060,6 +2059,25 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   if(look.floating)stormCloud(ctx,time,breath);
   if(look.key==="wick")wickMist(ctx,time,breath,walkX);
   pirateBody(ctx,look,stride,breath,flash,time,sky,angle,f.viewIndex);
+  if(look.key==="jet"&&yAim>-.2){
+    for(const d of [-1,1]){
+      if(d*xAim<-.65)continue;
+      const x=xAim*6+d*5,y=-14+step*.5;
+      glow(ctx,x,y,5,"#12fff9df");
+      blob(ctx,x,y,2,1.1,d*.31,"#73fffa",.25);
+    }
+  }
+  if(look.key==="riptide"){
+    const wave=f.spell==="e"&&cast>0?cast:0;
+    for(const d of [-1,1]){
+      const x=d*(11+3*Math.abs(yAim))+xAim*wave*9,y=wave*yAim*8;
+      glow(ctx,x,y,10+wave*11,"#31faffaa");
+      for(let j=0;j<3;j++){
+        const a=time*4+j*2.094+d,r=5+wave*4;
+        blob(ctx,x+Math.cos(a)*r,y+Math.sin(a)*r,1.7,.75,a+1.57,"#afffff",.1);
+      }
+    }
+  }
   ctx.restore();
 }
 
@@ -2157,7 +2175,9 @@ function equipped(c,f,look,t,col,weight,grip){
   }
   let tip;
   c.save();
-  if(look.fleet!=null){
+  if(look.key==="pearl"){
+    tip=moonStaff(c,kind,cycle,t);
+  }else if(look.fleet!=null||look.key==="wick"||look.key==="riptide"){
     tip=signatureGun(c,look.key,kind,cycle,t);
   }else if(sniper||kind==="arc"){
     tip=sniper?55:44;
@@ -2168,9 +2188,9 @@ function equipped(c,f,look,t,col,weight,grip){
     // Match the shared long guns to the captain's original weapon.
     if(look.key!=="brine"){
       c.translate(25-cycle*6,7);
-      if(look.key==="hex"||look.key==="pearl"){
-        c.rotate(look.key==="hex"?-Math.PI/2:.36);
-        c.fillStyle=col;c.fill(look.key==="hex"?crescent:fork);
+      if(look.key==="hex"){
+        c.rotate(-Math.PI/2);
+        c.fillStyle=col;c.fill(crescent);
       }else if(look.key==="rook"){
         for(let i=0;i<3;i++)blob(c,i*4,-1,2.1,4,0,"#da9747",1);
       }else if(look.key==="wick"){
@@ -2179,16 +2199,6 @@ function equipped(c,f,look,t,col,weight,grip){
         blob(c,1,-1,5,5,0,"#ab6532",1);blob(c,1,-1,3,3,0,col,1);
       }
     }
-  }else if(look.key==="pearl"){
-    tip=52;c.rotate(cycle*.45);
-    c.fillStyle=wash(c,-10,10,"#fff9cc","#e5a944","#885023","#fff3bb");
-    c.beginPath();c.arc(2,0,10,-1.7,1.7);c.arc(5,0,8,1.7,-1.7,true);c.fill();
-    c.fillRect(0,-9,4,18);
-    for(const d of [-1,1])blob(c,2,d*9,2,2,0,"#fff3ee",.7);
-    c.fillStyle=wash(c,-6,6,"#5755d1","#fff","#86adff");c.beginPath();
-    c.moveTo(5,-5);c.lineTo(tip,0);c.lineTo(39,3);c.lineTo(5,6);c.fill();
-    c.strokeStyle="#79faff";c.lineWidth=2;c.beginPath();
-    for(let i=0;i<9;i++)c.lineTo(5+i*5,Math.sin(t*31+i*4)*4);c.stroke();
   }else if(look.key==="hex"||look.key==="brine"){
     tip=29+1.4*Math.sin(t*4);
     c.translate(-9,-9);castFocus(c,look.key==="hex",0,t,elapsed);
@@ -2207,10 +2217,10 @@ function equipped(c,f,look,t,col,weight,grip){
       blob(c,19,7,3.4,2.8,0,"#b4103c",.7);
       c.fillStyle="#ffdfdb";c.fillRect(17,5,2,1.4);
     }
-    if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
+
   }
   c.restore();
-  const support=kind!=="pistol"&&look.key!=="pearl";
+  const support=kind!=="pistol"||look.key==="pearl";
   if(grip){
     grip(c,1,4);
     if(support)grip(c,hand,3,-1);
@@ -2218,14 +2228,14 @@ function equipped(c,f,look,t,col,weight,grip){
     glove(c,1,4,look);
     if(support)glove(c,hand,4,look);
   }
-  if(kind==="arc")arcCore(c,look.key,look.fleet!=null?23:35,phase,t);
+  if(kind==="arc"&&look.key!=="pearl")arcCore(c,look.key,look.fleet!=null||["wick","riptide"].includes(look.key)?23:35,phase,t);
   if(sniper){
     drawSlash(c,22,-6,phase);
     c.fillStyle="#f2dfff";c.fillRect(22-10*cycle,-3,7,3);
   }
   if(elapsed>=0&&elapsed<(themed?.105:.085)){
     const light=look.fleet!=null?look.body:col;
-    if(look.key==="pearl"&&kind==="shell")c.rotate(cycle*.45);
+
     c.translate(tip,0);
     // Convert the actual barrel tip back to deck coordinates once per shot.
     if(f.shotView&&f.muzzle?.at!==f.firedAt){
@@ -2271,6 +2281,12 @@ function heroGrip(c,f,look,t,grip){
     c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
   }else{
     if(look.key==="tick"||look.key==="astra")c.scale(.87,.87);
+    if(look.key==="wick"){c.translate(-1,-2);c.scale(.88,.88)}
+    if(look.key==="pearl"){
+      const cast=f.spell==="e"&&f.castAge!=null?Math.sin(f.castAge*Math.PI/.38):0;
+      c.translate(2+cast*5,Math.sin(t*3)*1.3+(f.gait||0)*Math.sin(f.stride||0));
+      c.rotate(cast*-.35);
+    }
     equipped(c,f,look,t,col,weight,grip);
   }
   c.restore();
@@ -2330,6 +2346,16 @@ const wing=new Image();
 wing.src="img/turns/wing.webp";
 function stormArt(c,f,t,left){
   const key=f.look.key;
+  if(key==="echo"){
+    glow(c,0,0,56+6*Math.sin(t*8),"#280333eb");
+    for(let i=0;i<5;i++){
+      const a=i*1.257+t*2;
+      c.beginPath();c.ellipse(0,13,35,13,0,a,a+.78);
+      c.strokeStyle="#db67ffb5";c.lineWidth=2;c.stroke();
+      glow(c,33*Math.cos(a),12*Math.sin(a)-12*Math.sin(t*5+i),9,"#d858ffac");
+    }
+    return;
+  }
   const ramp=Math.min(1,left*5,Math.max(0,({astra:2,jarl:6,jet:1}[key]-left)*5));
   const open=Math.sin(ramp*Math.PI/2);
   if(key==="astra"){
@@ -2368,58 +2394,68 @@ function stormArt(c,f,t,left){
     for(const d of [-1,1]){
       c.save();c.translate(d*9,19);c.rotate(Math.atan2(f.walkY||0,f.walkX||0));
       for(let i=0;i<3;i++){
-        const w=(62-i*16+8*Math.sin(t*36+d))*open;
-        c.fillStyle=["#ff3803bc","#ff9f11","#fff9b4"][i];c.beginPath();c.moveTo(0,-7+i*2);
+        const w=(85-i*21+10*Math.sin(t*36+d))*open;
+        c.fillStyle=["#04f46768","#83ff27","#edffcb"][i];c.beginPath();c.moveTo(0,-7+i*2);
         c.quadraticCurveTo(-w*.5,-9+i*3,-w,Math.sin(t*35)*4);
         c.quadraticCurveTo(-w*.45,11-i*3,0,7-i*2);c.fill();
       }
-      glow(c,0,0,21,"#ff9b17cf");c.restore();
+      glow(c,0,0,21,"#71ff20cf");c.restore();
     }
   }
 }
 
-// Four painted views, mirrored for the port side. Keep the footing stable
-// while the shoulders roll and the tide gathers around the gauntlets.
-function drawRiptide(c,f,angle,step,breath,flash,t){
-  if(!shark.naturalWidth)return;
-  const pitch=Math.sin(f.viewIndex==null?angle:f.viewIndex*Math.PI/4);
-  const side=f.gripSide??(Math.cos(angle)<0?-1:1);
-  const view=pitch>.38?0:pitch>-.38?1:pitch>-.92?2:3;
-  const size=shark.naturalWidth/2;
-  const surge=f.spell==="e"&&f.castAge!=null?Math.sin(Math.PI*f.castAge/.38):0;
-  c.save();
-  c.scale(side<0?-1:1,1);
-  c.translate(0,17);
-  c.rotate(.047*step+.09*surge);
-  c.scale(1+.012*breath,1-.012*breath);
-  if(flash>.1)c.filter="brightness("+(1+flash)+")";
-  const sx=view%2*size,sy=(view>>1)*size;
-  // Pivot at the trouser cuffs. The profile has overlapping boots, so
-  // rock them together rather than cutting through the forward shoe.
-  if(Math.abs(step)<.02){
-    c.drawImage(shark,sx,sy,size,size,-32,-58,64,64);
-  }else{
-    const seam=478,h=64*seam/size;
-    c.drawImage(shark,sx,sy,size,seam,-32,-58,64,h);
-    for(const leg of (view===1?[1]:[-1,1])){
-      const w=view===1?size:size/2,offset=leg===1?size-w:0;
-      const swing=leg*step;
-      c.save();
-      c.translate(-32+64*offset/size,h-58);
-      c.transform(1,0,swing*(f.walkX??1)*side*.37,1-.23*Math.max(0,swing),0,0);
-      c.drawImage(shark,sx+offset,sy+seam,w,size-seam,0,-.35,64*w/size,64-h+.35);
-      c.restore();
+function clawStrike(c,f,t){
+  const u=Math.min(1,(t-(f.clawAt??-1))/.31),sweep=Math.sin(u*Math.PI);
+  c.save();c.rotate(u<1?f.clawAim:f.visualAim??f.angle);
+  for(const d of [-1,1]){
+    c.save();
+    const attack=d===f.clawSide?sweep:0;
+    c.rotate(d*(.66-attack*1.2));
+    const x=18+attack*15;
+    limb(c,3,d*7,x,d*6,"#391843",5);
+    limb(c,x-6,d*6,x-4,d*6,"#edb554",5.5);
+    glove(c,x,d*6,f.look);
+    glow(c,x+3,d*6,16,"#ee4fff9f");
+    for(let i=-1;i<=1;i++){
+      const y=d*6+i*3;
+      c.beginPath();c.moveTo(x+2,y-1.6);
+      c.quadraticCurveTo(x+10,y-3,x+15-Math.abs(i)*3,y+i*2+2);
+      c.quadraticCurveTo(x+8,y,x+2,y+1);
+      c.fillStyle=wash(c,y-2,y+2,"#fff","#eb9cff","#9635ce");c.fill();
+      if(attack){
+        c.save();c.rotate(d*(u-.5)*1.8);
+        const r=46+i*6+19*attack;
+        c.globalAlpha*=attack;
+        c.beginPath();c.arc(0,0,r,-1,1);
+        c.quadraticCurveTo(r*1.2,0,r*Math.cos(1),-r*Math.sin(1));
+        c.fillStyle="#e457ff73";c.fill();
+        c.beginPath();c.arc(0,0,r,-.72,.72);
+        c.strokeStyle="#ffccff";c.lineWidth=1.5;c.stroke();c.restore();
+      }
     }
-  }
-  for(const x of (view===1?[-2]:[-17,18])){
-    glow(c,x,-20,10+surge*12,"#14faff61");
-    for(let i=0;i<3;i++){
-      const phase=(t*1.6+i/3+1)%1;
-      c.fillStyle="rgba(170,255,255,"+(1-phase)+")";
-      c.beginPath();c.arc(x+8*Math.sin(i*4+t*6),-17-phase*12,1-phase*.75,0,7);c.fill();
-    }
+    c.restore();
   }
   c.restore();
+}
+
+function moonStaff(c,kind,cycle,t){
+  const size=kind==="sniper"?48:kind==="pistol"?31:38;
+  const pulse=1+Math.sin(t*5)*.12+cycle*.45;
+  c.fillStyle=wash(c,-3,3,"#fbf2ff","#736294","#201633","#dfcfff");
+  c.fillRect(-18,-2.5,size+12,5);
+  for(const x of [-18,-11,8,size-12,size-8]){
+    c.fillStyle="#f1ca83";c.fillRect(x,-3.5,2,7);
+  }
+  glow(c,size,0,18*pulse,"#a974ffb5");
+  c.fillStyle=wash(c,-11,11,"#fff","#9f85ff","#f6dbff");
+  c.beginPath();c.arc(size,0,11,1.04,5.24);c.arc(size+4,0,9.6,4.87,1.41,true);c.fill();
+  blob(c,size,0,4*pulse,4*pulse,0,"#ce96ff",.8);
+  blob(c,size,-1,2,2,0,"#fff",.4);
+  for(let i=0;i<3;i++){
+    const a=t*3+i*2.094;
+    blob(c,size+12*Math.cos(a),12*Math.sin(a),1,1,0,"#e1ddff",.4);
+  }
+  return size;
 }
 
 export function drawCharacter(ctx, f, time, sky=null) {
@@ -2516,7 +2552,8 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.scale(1.22,1.22);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
-  if(armed){
+  if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);
+  else if(armed){
     if(f.hero?.buff[0]){
       ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
       drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
@@ -2745,6 +2782,26 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   });
 }
 
+export function compassSight(c,{x,y},golden,hit,finisher){
+  c.save();c.translate(x,y);
+  c.lineCap="round";
+  const tint=hit?(finisher?"#ff7666":"#fff1aa"):golden?"#ffe567":"#71ffed";
+  for(let i=0;i<4;i++){
+    c.rotate(Math.PI/2);
+    c.beginPath();c.moveTo(0,hit?4:6);c.lineTo(0,11);
+    c.strokeStyle="#04101f";c.lineWidth=4;c.stroke();
+    c.strokeStyle=tint;c.lineWidth=1.8;c.stroke();
+    if(hit){
+      c.beginPath();c.moveTo(6,6);c.lineTo(10,10);
+      c.strokeStyle="#04101f";c.lineWidth=3.5;c.stroke();
+      c.strokeStyle=tint;c.lineWidth=1.6;c.stroke();
+    }
+  }
+  c.beginPath();c.arc(0,0,1.45,0,Math.PI*2);
+  c.strokeStyle="#071424";c.lineWidth=2.6;c.stroke();
+  c.fillStyle="#fff6c1";c.fill();c.restore();
+}
+
 export function drawHud(ctx, hud, cssW, cssH) {
   const { player, feed, rows, time } = hud;
 
@@ -2828,39 +2885,8 @@ export function drawHud(ctx, hud, cssW, cssH) {
 
   if (!hud.touch) drawChatLog(ctx, hud, cssW, cssH);
 
-  if(hud.hit&&hud.crosshair&&!hud.frozen){
-    ctx.save();ctx.translate(hud.crosshair.x,hud.crosshair.y);
-    ctx.lineCap="round";
-    for(let i=0;i<4;i++){
-      ctx.rotate(Math.PI/2);
-      ctx.beginPath();ctx.moveTo(12,12);ctx.lineTo(17,17);
-      ctx.strokeStyle="#051524";ctx.lineWidth=5;ctx.stroke();
-      ctx.strokeStyle=hud.finisher?"#ff6552":"#fff7b4";ctx.lineWidth=2.5;ctx.stroke();
-    }
-    ctx.restore();
-  }
-  if (hud.touch && hud.crosshair && !hud.frozen) {
-    const { x, y } = hud.crosshair;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.strokeStyle = "#fffaf0";
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-11, 0); ctx.lineTo(-5, 0);
-    ctx.moveTo(5, 0); ctx.lineTo(11, 0);
-    ctx.moveTo(0, -11); ctx.lineTo(0, -5);
-    ctx.moveTo(0, 5); ctx.lineTo(0, 11);
-    ctx.stroke();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 2, 0, Math.PI * 2);
-    ctx.fillStyle = INK;
-    ctx.fill();
-    ctx.restore();
-  }
+  if(hud.touch&&hud.crosshair&&!hud.frozen)
+    compassSight(ctx,hud.crosshair,hud.player.gold,hud.hit,hud.finisher);
 
   ctx.save();
   ctx.globalAlpha = 0.22;

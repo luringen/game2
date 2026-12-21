@@ -204,16 +204,57 @@ class Deathmatch(TestCase):
             server.hurt_player(self.room,p,self.rook,40)
             self.assertEqual(p["hp"],76-loss)
 
-    def test_sonic(self):
+    def test_claws(self):
         p=self.wick
         p.update(look="echo")
         heroes.reset(p)
+        p.update(level=12,weapon=3)
+        self.sim.cast(p,"a",0)
         self.sim.cast(p,"e",0)
-        self.advance(2)
-        for v in (self.rook,self.hex,self.pearl):
-            self.assertGreater(v["stun_end"],self.now)
-            self.assertEqual(v["hp"],heroes.cap(v)-16)
-        self.assertGreater(self.rook["x"],1180)
+        self.assertEqual(heroes.public(p,self.now)["storm"],10)
+        before=self.rook["hp"]
+        for slot in ("a","q","r","2"):self.sim.cast(p,slot,0)
+        self.assertEqual(self.rook["hp"],before-20)
+        self.assertEqual(p["weapon"],3)
+        self.assertFalse(self.sim.shots or self.sim.blades)
+        for slot in ("q","blade"):
+            self.assertFalse(self.sim.hit(self.rook,p,12,slot,0))
+        self.assertEqual(p["hp"],heroes.cap(p))
+        self.sim.hit(self.rook,p,13,"a",0)
+        self.assertEqual(p["hp"],heroes.cap(p)-13)
+        self.sim.now+=10
+        self.sim.cast(p,"a",0)
+        self.assertEqual(self.sim.shots[0]["slot"],"arc")
+        self.assertTrue(self.sim.hit(self.rook,p,12,"blade",0))
+
+    def test_flight_and_landing(self):
+        p=self.wick
+        p.update(look="astra",x=135,y=1220)
+        heroes.reset(p)
+        self.sim.cast(p,"e",0)
+        self.assertFalse(heroes.flying(p,self.now))
+        self.advance(6)
+        self.assertTrue(heroes.flying(p,self.now))
+        asyncio.run(server.on_state(self.room,p,dict(x=180,y=1220)))
+        self.assertEqual(p["x"],180)
+        self.assertTrue(server.room_blocked(self.room,*heroes.pos(p),20))
+        self.advance(35)
+        self.assertFalse(server.room_blocked(self.room,*heroes.pos(p),20))
+        self.assertLessEqual(math.dist(heroes.pos(p),(180,1220)),35)
+        self.assertFalse(heroes.flying(p,self.now))
+        self.advance(3)
+        landing=heroes.pos(p)
+        asyncio.run(server.on_state(self.room,p,dict(x=180,y=1220)))
+        self.assertEqual(heroes.pos(p),landing)
+
+    def test_flight_hull(self):
+        p=self.wick
+        p.update(look="astra",x=1400,y=265)
+        heroes.reset(p)
+        self.sim.cast(p,"e",0)
+        self.advance(6)
+        asyncio.run(server.on_state(self.room,p,dict(x=1400,y=200)))
+        self.assertFalse(server.outside_hull(*heroes.pos(p),20))
 
     def test_volley_animation_ids(self):
         p=self.wick
@@ -317,7 +358,7 @@ class Deathmatch(TestCase):
     def test_knife(self):
         self.sim.cast(self.wick,"q",0)
         self.assertEqual(self.rook["hp"],0)
-        self.assertEqual(self.wick["cd"]["q"],self.now+1.5)
+        self.assertEqual(self.wick["cd"]["q"],self.now+1)
 
     def test_saber(self):
         heroes.award(self.room,self.wick,heroes.XP[10])
@@ -429,11 +470,17 @@ class Deathmatch(TestCase):
 
     def test_no_mobs_and_xp(self):
         self.assertFalse(self.sim.units)
-        self.assertEqual(len(self.sim.coins),9)
+        self.assertEqual(len(self.sim.coins),13)
         self.rook.update(x=server.DM_CENTER[0],y=server.DM_CENTER[1])
         self.advance()
         self.assertGreater(self.rook["xp"],0)
         self.assertEqual(self.sim.coins[0]["at"],self.now+7)
+        self.assertIn([*server.DM_CENTER,7],self.sim.snapshot()["xpWait"])
+        for x,y in server.DM_HEALS[4:]:
+            self.rook.update(x=x,y=y,hp=20)
+            self.advance()
+            self.assertEqual(self.rook["hp"],65)
+            self.assertNotIn([x,y,15],self.sim.snapshot()["xpWait"])
 
     def test_shotgun(self):
         for level in (8,9,10):
@@ -667,7 +714,7 @@ class Deathmatch(TestCase):
                 self.assertEqual(heroes.spec(p,"a")[:2],(20,.23 if level==2 else .34))
             self.assertEqual(h["dashMax"],1.25 if level>=9 else 2)
             self.assertEqual(heroes.spec(p,"r"),(150,1.55,1275))
-            self.assertEqual(heroes.spec(p,"q")[1],1.5)
+            self.assertEqual(heroes.spec(p,"q")[1],1.5 if level>=11 else 1)
             if level>=3:
                 self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(15,.09 if level>=6 else .11))
                 self.assertEqual(heroes.spec(dict(p,weapon=2),"a")[:2],(16,.49 if level>=10 else .7))

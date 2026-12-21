@@ -66,7 +66,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(rewind=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
+    p.update(rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -85,7 +85,7 @@ def rank(p,slot):
     return 1
 
 def spec(p,slot):
-    if slot=="q":return 0,1.5,104
+    if slot=="q":return 0,1.5 if has_saber(p) else 1,104
     if slot=="r":return VOID[3],VOID[4],VOID[0]*VOID[1]
     if slot=="e":return 0,KITS[p["look"]][2],650
     l=p["level"]
@@ -95,6 +95,10 @@ def spec(p,slot):
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
+
+def flying(p,now):
+    # The first 0.2s of the wing animation are take-off.
+    return active(p,"astra",now) and p["storm_end"]-now<=1.8
 
 def active(p,look,now):
     return p.get("look")==look and p.get("storm_end",0)>now
@@ -201,6 +205,7 @@ class Arena:
     def hit(self,p,v,damage,slot,a):
         now=self.now
         if v["hp"]<=0:return False
+        if slot in ("q","blade") and active(v,"echo",now):return False
         if slot=="shell":slot="a"
         if slot=="q":damage=v["cap"] if v.get("npc") else cap(v)
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
@@ -255,6 +260,8 @@ class Arena:
             return
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
+        claws=active(p,"echo",now)
+        if claws and slot not in ("a","dash","hook"):return
         if slot in ("1","2","3"):
             if int(slot)<=best(p):p["weapon"]=int(slot)
             return
@@ -294,20 +301,26 @@ class Arena:
             return
         if not rank(p,slot):return
         if key=="tick" and slot=="e" and rewind_wait(p,now)>1e-6:return
-        damage,cd,length=spec(p,slot)
+        # Claws use the standard pistol cadence/damage and the knife reach.
+        damage,cd,length=(20,.34,104) if claws else spec(p,slot)
         p["cd"][slot]=now+cd*(.55 if slot=="a" and p["rapid"]>now else 1)
         if slot!="e":p["hidden"]=0
         saber=slot=="q" and has_saber(p)
-        self.emit("cast",firstShot=self.seq+1,pellets=len(SHELL_SPREAD) if slot=="a" and p["weapon"]==2 else 1,
+        self.emit("cast",claws=claws,firstShot=self.seq+1,pellets=len(SHELL_SPREAD) if slot=="a" and p["weapon"]==2 else 1,
                   saber=saber,id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
         if slot=="e":
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
-            if key=="echo":self.projectile(p,a,"sonic",0,1080,860,14)
+            if key=="echo":
+                self.clear_attacks(p)
+                p.update(storm_end=now+10)
+                p["cd"]["a"]=now
+            elif key=="astra":
+                p.update(storm_end=now+2,flight_origin=pos(p))
             elif key=="tick":
                 p.update(rewind=(a,now,0,tuple(p["timeline"])),root=now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)
                 self.rewind(p)
-            elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1,"astra":2}[key]
+            elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1}[key]
             elif key=="riptide":
                 self.zones.append(dict(p=p,x=p["x"],y=p["y"],slot="wave",a=a,r=WAVE_WIDTH/2,
                                        end=now+WAVE_RANGE/WAVE_SPEED,at=now,hits=set(),lanes=(1<<WAVE_LANES)-1))
@@ -325,7 +338,7 @@ class Arena:
         origins=[pos(p)]
         if p["shadow"]>now and slot in ("a","r"):origins.append(p["origin"])
         for origin in origins:
-            if slot=="q":
+            if slot=="q" or claws:
                 if saber:
                     self.blades.append((now+.18,p,origin,a))
                 for v in list(self.targets(p)):
@@ -341,7 +354,7 @@ class Arena:
                         reach=hypot(dx,dy)
                         if (reach<=length and dx*cos(a)+dy*sin(a)>=reach*.26
                                 and self.api.clear_shot(self.room,origin,(tx,ty),ignore=box)):
-                            self.api.break_cover(self.room,i,self.room["cargo"][i],now)
+                            self.api.break_cover(self.room,i,damage if claws else self.room["cargo"][i],now)
                 continue
             if slot=="r" or p["weapon"]==3:
                 sniper=slot=="r"
@@ -497,10 +510,37 @@ class Arena:
             index+=1
         p["rewind"]=(angle,start,index,history) if index<4 else None
 
+    def land(self,p):
+        origin=p["flight_origin"]
+        p["flight_origin"]=None
+        if not p["alive"]:return
+        def valid(x,y):
+            if self.practice:
+                return (56<=x<=self.api.HUB_W-56 and 56<=y<=self.api.HUB_H-56
+                        and not self.blocked(x,y,21))
+            if self.port:return self.api.harbor.walk(x,y)
+            return not self.blocked(x,y,21) and not self.water(x,y,21)
+        x,y=pos(p)
+        if valid(x,y):return
+        # Search outward in 2px rings, then fall back to the take-off point.
+        for r in range(2,241,2):
+            for i in range(48):
+                a=i*pi/24
+                tx,ty=x+r*cos(a),y+r*sin(a)
+                if valid(tx,ty):
+                    origin=(tx,ty)
+                    break
+            else:continue
+            break
+        p.update(x=origin[0],y=origin[1],root=max(p.get("root",0),self.now+.1),
+                 rope=None,hook_until=0,dash_end=0)
+        self.emit("land",id=p["id"],x=p["x"],y=p["y"])
+
     def tick(self,dt,now):
         self.now=now
         for p in self.room["players"].values():
             if p.get("hero_key")!=p["look"] or p.get("practice")!=self.practice:reset(p,self.practice)
+            if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
             if self.practice:self.train(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
@@ -695,6 +735,8 @@ class Arena:
     def snapshot(self):
         return dict(**(dict(reset=None if self.refit else RESET,step=self.level_step,trapStep=self.trap_step,
                             orbs=[pt for pt,end in zip(self.orb_points,self.orbs) if end<=self.now],trap=self.trap) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
+                    xpWait=[[c["x"],c["y"],round(c["at"]-self.now,2)] for c in self.coins
+                            if c["at"]>self.now and not c.get("heal") and "expires" not in c],
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
                             v["caught"][0]["id"] if v.get("caught") else None,

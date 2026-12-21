@@ -7,6 +7,8 @@ const finishes={
   jet:["#203931","#778b31","#baff19","#ecffba"],
   astra:["#192649","#137972","#ffca4b","#fff2b0"],
   tick:["#332325","#076c68","#ffd05c","#a7ffeb"],
+  wick:["#092b2b","#207766","#5bffab","#caffdf"],
+  riptide:["#091a3f","#145798","#37efff","#cdfaff"],
   echo:["#231832","#773375","#ffbe59","#ffdaec"]
 };
 function forge(key,kind){
@@ -52,7 +54,16 @@ function forge(key,kind){
     }else poly(gold,4,-3,2,-11,7,-10,10,-3);
   }
   band(-6,-5,21,10,metal,3);
-  if(key==="jarl"){
+  if(key==="wick"){
+    band(-6,-9,16,16,gold,5);band(-4,-7,12,12,base,3);
+    poly(light,-3,-5,2,-2,7,-5,5,1,2,3,-1,1);
+    for(let i=0;i<3;i++)band(end-11+i*3,-4,1.8,8,light);
+  }else if(key==="riptide"){
+    poly(metal,-6,-3,-11,-13,4,-10,11,-3);
+    poly(light,-4,0,4,-4,2,0,11,-2,4,4);
+    for(let i=0;i<4;i++)poly(shine,8+i*4,3,11+i*4,3,10+i*4,7);
+    band(end-8,-5,3,10,light);
+  }else if(key==="jarl"){
     for(let i=0;i<3;i++)poly(base,-7+i*7,-3,-9+i*7,-10-i%2*4,1+i*7,-3);
     poly(light,-6,2,2,-4,2,0,12,-3,4,4,4,1);
   }else if(key==="jet"){

@@ -6,7 +6,7 @@ import {chapters} from "./voyage.js";
 import {rankLabel} from "./ranks.js";
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
-import {drawCharacter} from "./draw.js";
+import {drawCharacter,compassSight} from "./draw.js";
 import {rewards,KNIFE_CD,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
@@ -114,12 +114,15 @@ export function abilities(h){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
     const cd=state?.cds[i+1]||0, key="QER"[i];
-    const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
+    const max=i===0&&state?.saber?1.5:delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     if(i===0&&state?.saber)Object.assign(list.at(-1),{name:"Laser Sword",desc:"Lethal slash, then three blades for 12 damage each."});
     const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
+    if(f.look.key==="echo"&&state?.storm>0){
+      Object.assign(list.at(-1),i===1?{on:true,timer:state.storm.toFixed(1),fill:state.storm/10,recast:"CLAWS"}:{locked:true,timer:"-",fill:0});
+    }
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","hook",f.grappleCd,state?.hookMax??7.5,!!f.grapple);
@@ -184,6 +187,10 @@ function bar(c,h,w,height){
   }
   if(s.drain)text(c,"LIFESTEAL  "+s.drain.toFixed(1)+"s",0,-142,14,"#7aff96");
   panel(c,-248,-135,496,29,gold);
+  if(f.look.key==="echo"&&s.storm>0){
+    text(c,"CLAW POWER   "+s.storm.toFixed(1)+"s    /    MELEE ONLY",0,-120,15,"#f6baff");
+    c.restore();return;
+  }
   const guns=f.look.key==="jet"
     ?[level>=3?"Rapid Stars":"Shuriken","Shotgun","Arc Cannon"]
     :[level>=3?"Machine gun":"Pistol","Shotgun","Arc Cannon"];
@@ -335,34 +342,6 @@ function intro(c,h,w,height){
   c.restore();
 }
 // Open compass rose: stationary center, brass bezel and a red north needle.
-function compassSight(c,{x,y},golden){
-  c.save();
-  c.translate(x,y);
-  c.lineJoin="round";
-  c.lineCap="round";
-  const edge="#081423";
-  for(let i=0;i<4;i++){
-    c.rotate(Math.PI/2);c.fillStyle="#10192a";c.fillRect(8,8,4,4);
-    c.fillStyle=golden?"#ffe567":"#73ffed";c.fillRect(9,9,2,2);
-  }
-  for(let i=0;i<4;i++){
-    c.beginPath();c.arc(0,0,12.5,.29,Math.PI/2-.29);
-    c.strokeStyle=edge;c.lineWidth=3.8;c.stroke();
-    c.strokeStyle=golden?"#fff6b3":"#ffce70";c.lineWidth=1.65;c.stroke();
-    c.beginPath();c.moveTo(0,-5);c.lineTo(-2.6,-13);
-    c.lineTo(0,i===0?-19:-16);c.lineTo(2.6,-13);c.closePath();
-    c.strokeStyle=edge;c.lineWidth=2.8;c.stroke();
-    c.fillStyle=i===0?"#ff6748":golden?"#ffcf49":"#fffaf0";c.fill();
-    c.beginPath();c.moveTo(0,-6);c.lineTo(0,-13);c.lineTo(2.4,-13);c.closePath();
-    c.fillStyle=i===0?"#ffeac4":"#cf933c";c.fill();
-    c.rotate(Math.PI/2);
-  }
-  c.beginPath();c.arc(0,0,1.55,0,Math.PI*2);
-  c.strokeStyle=edge;c.lineWidth=2.4;c.stroke();
-  c.fillStyle=golden?"#ffe45e":"#59fff2";c.fill();
-  c.restore();
-}
-
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
   if(["freeze","reveal","triumph"].includes(h.phase)){
@@ -423,6 +402,6 @@ export function arenaHud(c,h,w,height){
       c.restore();
     }
   }
-  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold);
+  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold,h.hit,h.finisher);
   c.restore();
 }

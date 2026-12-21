@@ -1,5 +1,5 @@
-export const shark=new Image();
-shark.src="img/riptide.png";
+const shark=new Image();
+shark.src="img/turns/riptide.png";
 import {fleet} from "./fleet.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
@@ -136,10 +136,33 @@ export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const baked=strip?.naturalWidth>0;
   const size=baked?strip.naturalHeight/steps:N;
   const count=baked?strip.naturalWidth/size*steps:8*steps;
-  const index=Math.round(sector*count/8)%count;
+  // Optical-flow frames spanning the face/back seam warp hats and eyes.
+  // Keep the clean keys across those seams, preserving motion elsewhere.
+  let index=Math.round(sector*count/8)%count;
+  if(["rook","pearl","tick"].includes(look.key)){
+    const col=Math.floor(index/steps);
+    if([3,4,5,10,11,12].includes(col))index=Math.round(index/steps)*steps;
+  }
   const hover=(look.key==="wick"||look.floating)?3+2*breath:0;
   c.save();c.translate(Math.cos(angle)*1.3,11-hover+Math.sin(angle)*.85);
   c.rotate(step*.055+.055*Math.cos(angle));
+  if(look.key==="riptide"){
+    const pose=Math.round(sector)%8;
+    const frame=[2,1,0,1,2,5,4,3][pose];
+    if(pose===3||pose===4)c.scale(-1,1);
+    if(shark.naturalWidth){
+      const size=shark.naturalWidth/3;
+      const rect=[frame%3*size,Math.floor(frame/3)*size,size,size];
+      c.translate((sector-Math.round(sector))*Math.sin(angle)*-2,0);
+      c.drawImage(shark,...rect,-20,-40,40,40);
+      if(flash||sky){
+        c.globalCompositeOperation="screen";
+        c.globalAlpha*=Math.min(.86,flash+(sky?.strength||0)*.42);
+        c.drawImage(rim(look,flash?"#fff1c9":sky.a.light,frame,shark,rect),-20,-40,40,40);
+      }
+    }
+    c.restore();return;
+  }
   const sheet=baked?strip:!outfits[look.key]&&look.row!=null&&stormAtlas.naturalWidth?stormAtlas:null;
   if(!sheet&&look.row!=null){
     c.fillStyle=look.body;c.beginPath();c.arc(0,-16,15,0,Math.PI*2);c.fill();

@@ -605,19 +605,39 @@ export class Sfx {
     osc.stop(t + 0.24);
   }
 
-  hook() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(540, t);
-    osc.frequency.exponentialRampToValueAtTime(160, t + 0.12);
-    const gain = envGain(ctx, t, 0.12, 0.14);
-    osc.connect(gain);
-    gain.connect(this.master);
-    osc.start(t);
-    osc.stop(t + 0.14);
+  brush(duration,from,to,volume,delay=0){
+    const c=this.ctx;
+    if(!c||!this.noise)return;
+    const t=c.currentTime+delay,src=c.createBufferSource(),band=c.createBiquadFilter();
+    src.buffer=this.noise;src.loop=true;
+    band.type="bandpass";band.Q.value=.85;
+    band.frequency.setValueAtTime(from,t);
+    band.frequency.exponentialRampToValueAtTime(to,t+duration);
+    src.connect(band).connect(envGain(c,t,duration,volume)).connect(this.master);
+    src.start(t);src.stop(t+duration);
+  }
+
+  thump(hz,end,duration,volume){
+    const c=this.ctx;
+    if(!c)return;
+    const t=c.currentTime,o=c.createOscillator();
+    o.frequency.setValueAtTime(hz,t);
+    o.frequency.exponentialRampToValueAtTime(end,t+duration);
+    o.connect(envGain(c,t,duration,volume)).connect(this.master);
+    o.start(t);o.stop(t+duration);
+  }
+
+  impact(volume=1){
+    const v=.94+Math.random()*.12;
+    this.thump(320*v,103*v,.135,.115*volume);
+    this.thump(710*v,395*v,.076,.044*volume);
+    this.brush(.108,2100*v,490,.15*volume);
+  }
+
+  hook(travel=.28,volume=1){
+    this.thump(290,85,.17,.135*volume);
+    this.brush(.11,1700,420,.15*volume);
+    this.brush(Math.min(.7,Math.max(.09,travel)),550,1550,.13*volume,.04);
   }
 
   themeLoud() {

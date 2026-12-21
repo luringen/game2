@@ -18,11 +18,11 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["rook","#ff596a","shell","Black Powder","Blood Pact","Fire faster and steal life for five seconds.",13,"wall"],
   ["riptide","#41ecff","pistol","Reefbreaker","Tidal Wall","Send a wall of water forward. Enemies caught are lifted for 0.75s.",10,"wave"],
   ["hex","#cf89ff","arc","Void Staff","Vortex","Pull enemies into a vortex for two seconds.",10,"vortex"],
-  ["pearl","#b5caff","blade","Stormblade","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
+  ["pearl","#b5caff","blade","Moonstaff","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
   ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
   ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
 ])kits[key]={color,gun,basic,passive:"1–3",trait:"Gun • Shotgun • Arc Cannon",skills:[
-  ["Knife","Lethal slash. At level 11, follow with three light blades.",100,0,1.5,"blade"],
+  ["Knife","Lethal slash. At level 11, follow with three light blades.",100,0,1,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
 
@@ -31,12 +31,12 @@ const stormSkills={
   titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
   rocket:["jet","Blaze across the deck at 235% speed for 1s."],
   flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],
-  sonic:["vortex","Fire a long-range shockwave. Knock back and stun nearby foes for 0.65s."]
+  claws:["blade","Claws only for 10s. Immune to knives and laser swords."]
 };
 fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
   const [icon,text]=stormSkills[form];
   kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+((50+i)*137)%647,
-    skills:[kits.wick.skills[0],[spell,text,form==="sonic"?16:0,0,cd,icon],kits.wick.skills[2]]};
+    skills:[kits.wick.skills[0],[spell,text,form==="claws"?20:0,0,cd,icon],kits.wick.skills[2]]};
 });
 export const gates=[[1],[1],[1]],portGates=gates;
 export function upgrade(look,l){return upgrades[l]}
@@ -75,7 +75,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
-    if(!edge)continue;
+    if(!edge||key==="echo"&&h.storm>0)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
     if(slot!=="r"||!h.cds[3])send(slot);
   }
@@ -101,7 +101,16 @@ export function heroEvent(g,m){
     }
     return;
   }
+  if(m.kind==="land"&&f){
+    f.x=f.tx=m.x;f.y=f.ty=m.y;f.grapple=null;f.dodgeT=0;
+    g.spark(m.x,m.y,"#59f7eb",9);return;
+  }
   if(m.kind==="cast"&&f){
+    if(m.claws){
+      f.clawAt=g.time;f.clawSide=-(f.clawSide||1);f.clawAim=m.a;f.castAge=0;f.spell="claw";
+      if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<680)sfx.brush(.16,1450,270,f.isPlayer?.2:.07);
+      return;
+    }
     if(m.slot!=="a"||!((f.saber&&g.time-f.swingAt<.56)||(f.spell==="r"&&g.time-f.swingAt<.28))){
       f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
     }
@@ -126,7 +135,8 @@ export function heroEvent(g,m){
       return;
     }
     if(audible){
-      if(m.slot==="a"&&m.n===3){
+      if(m.look==="wick"&&m.slot==="e")sfx.hook(.58,f.isPlayer?1:.4);
+      else if(m.slot==="a"&&m.n===3){
         if(k?.hz)sfx.pulse(hz*1.32,.14,f.isPlayer?.08:.03);
         if(f.isPlayer)sfx.cue(25);
       }else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
@@ -135,7 +145,7 @@ export function heroEvent(g,m){
     }
   }else if(m.kind==="catch"||m.kind==="reel"){
     g.spark(m.x,m.y,"#58ff92",m.kind==="catch"?10:21);
-    if(f?.isPlayer)sfx.pulse(m.kind==="catch"?610:145,.17,.12);
+    if(f?.isPlayer)sfx.impact(m.kind==="catch"?1.3:.85);
   }else if(m.kind==="rewind"){
     if(f){
       f.x=f.tx=m.tx;f.y=f.ty=m.ty;f.grapple=null;f.dodgeT=0;
@@ -174,7 +184,7 @@ export function heroEvent(g,m){
     if(m.n&&f?.isPlayer){
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
       if(!m.lethal&&g.time>=(g.confirmAt||0)){
-        sfx.pulse(980,.08,.05);
+        sfx.impact();
         g.confirmAt=g.time+.09;
       }
     }

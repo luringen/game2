@@ -4,7 +4,7 @@ import {sfx} from "./audio.js";
 import {shuriken,soulChain,field} from "./spell-art.js";
 import {drawEnergy} from "./energy.js";
 import {drawCharacter,drawBullet} from "./draw.js";
-import {drawCrystal} from "./power.js";
+import {POWER_WAIT,drawCrystal} from "./power.js";
 
 import {crew,pirateBody} from "./crew.js";
 import {kits,upgrade} from "./heroes.js";
@@ -156,6 +156,12 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
       c.strokeStyle="#bfffffa3";c.lineWidth=1.3;c.stroke();
     }
     c.restore();
+    for(let v=start+6;v<end;v+=12){
+      const u=(t*2+v*.31+120)%1;
+      const edge=crest(v);
+      oval(c,edge-u*42,v+3*Math.sin(u*6),3*(1-u),1.5*(1-u),"#baffffbb");
+      if(v+12<end)line(c,"#d4ffffb0",1.3,edge-11,v-3,edge-6,v,edge-11,v+3);
+    }
     for(let v=start;v<end;v+=3){
       const phase=(t*2.7+v*1.713+300)%1;
       c.fillStyle=friendly?"#caffff":"#ffc69b";
@@ -286,24 +292,49 @@ export function battleArt(c,g){
   for(const f of g.fighters){
     if(f.look.key!=="jet"&&!f.embers?.length)continue;
     const trail=f.embers??=[];
-    while(trail.length&&g.time-trail[0].born>.48)trail.shift();
+    while(trail.length&&g.time-trail[0].born>.67)trail.shift();
     const last=trail.at(-1);
     if(f.look.key==="jet"&&f.hero?.storm>0&&(!last||g.time-last.born>.025))
       trail.push({x:f.x,y:f.y+18,born:g.time});
     c.save();
+    let previous;
     for(const {x,y,born} of trail){
-      const size=Math.max(0,1-(g.time-born)/.48);
+      const size=Math.max(0,1-(g.time-born)/.67);
       c.globalAlpha=size*.8;
-      glow(c,x,y,27*size,"#ff5306cc");
+      if(previous&&Math.hypot(previous.x-x,previous.y-y)<50){
+        for(const d of [-1,1]){
+          line(c,"#32ff7477",8*size,previous.x+d*6,previous.y,x+d*6,y);
+          line(c,"#bcff8f",2*size,previous.x+d*6,previous.y,x+d*6,y);
+        }
+      }
+      previous={x,y};
+      glow(c,x,y,21*size,"#32ff696b");
+      const bolt=10*Math.sin(x*5+t*32);
+      line(c,"#aaffaf",size,x,y,x+bolt,y-6,x+bolt*.4,y-10);
       for(const d of [-1,1]){
         const h=size*(17+7*Math.sin(t*23+x*d));
-        line(c,"#ff570d",8*size,x+d*6,y,x+d*8,y-h*.6,x+d*4,y-h);
-        line(c,"#ffe379",4*size,x+d*6,y,x+d*8,y-h*.6);
+        line(c,"#48ff55",6*size,x+d*6,y,x+d*8,y-h*.6,x+d*4,y-h);
+        line(c,"#caff88",3*size,x+d*6,y,x+d*8,y-h*.6);
       }
     }
     c.restore();
   }
   let nearest=360;
+  for(const [x,y,remaining] of b.xpWait||[]){
+    const left=Math.max(0,remaining-Math.max(0,g.time-(g.battleAt??g.time)));
+    c.save();c.translate(x,y);
+    if(left<1){
+      glow(c,0,0,47,"#6afaff67");
+      for(let i=0;i<9;i++){
+        c.rotate(tau/9);oval(c,0,16+left*21,1.2,2.4,"#adffff");
+      }
+    }
+    oval(c,0,0,15,15,"#08182fc9");
+    c.beginPath();c.arc(0,0,15,-Math.PI/2,-Math.PI/2+tau*(1-left/POWER_WAIT));
+    c.strokeStyle="#68ffed";c.lineWidth=2;c.stroke();
+    c.fillStyle="#fff4b7";c.font="bold 15px Georgia";c.textAlign="center";c.fillText(Math.ceil(left),0,5);
+    c.restore();
+  }
   for(const [x,y,type,expires] of b.coins){
     if(type===2){
       drainCoin(c,x,y,t);
@@ -378,16 +409,23 @@ export function battleArt(c,g){
     if(m.kind==="rewind"){
       const age=g.time-m.start,fade=Math.max(0,1-age/.26);
       const dx=m.tx-m.x,dy=m.ty-m.y;
+      const travel=Math.atan2(dy,dx);
       if(fade){
         c.globalAlpha=fade*.6;
         drawCharacter(c,{x:0,y:0,angle:m.a,look:crew.tick,unarmed:true,moving:true,stride:m.n},m.start);
         c.globalCompositeOperation="lighter";
         c.globalAlpha=fade*.78;
-        c.strokeStyle="#ffe785";c.lineWidth=1.2;
+        for(let i=0;i<18;i++){
+          const u=(i*.618+age*2)%1,spread=16*Math.sin(i*17+age*42);
+          const x=dx*u-spread*Math.sin(travel),y=dy*u+spread*Math.cos(travel);
+          line(c,"#41ffdf",1.3,x,y,x+dx*.022+4*Math.sin(i),y+dy*.022,x+dx*.053,y+dy*.053);
+          oval(c,x,y,1.6,1.6,"#d1ffff");
+        }
+        c.strokeStyle="#42ffec";c.lineWidth=1.2;
         c.beginPath();c.arc(0,0,24+age*29,-age*16,5-age*16);c.stroke();
         for(let i=0;i<12;i++){
           const a=i*tau/12-age*4;
-          line(c,"#ffe197",1,20*Math.cos(a),20*Math.sin(a),24*Math.cos(a),24*Math.sin(a));
+          line(c,"#9afffa",1,20*Math.cos(a),20*Math.sin(a),24*Math.cos(a),24*Math.sin(a));
         }
         if(age<.095){
           const k=1-age/.095;
@@ -399,7 +437,7 @@ export function battleArt(c,g){
           }
           c.globalAlpha=k*.8;
           for(let i=-2;i<=2;i++){
-            const x=i*7*Math.sin(m.a),y=-i*7*Math.cos(m.a);
+            const x=i*7*Math.sin(travel),y=-i*7*Math.cos(travel);
             line(c,i?"#59ffe2":"#fff7cd",i?1.4:3,x,y,x+dx,y+dy);
           }
           glow(c,dx,dy,40,"#42ffdaa6");
