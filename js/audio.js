@@ -229,14 +229,6 @@ export class Sfx {
     src.stop(t+duration);
   }
 
-  browsePirate(){
-    this.unlock();
-    const c=this.ctx;
-    if(!c||c.currentTime<(this.nextBrowse||0))return;
-    this.nextBrowse=c.currentTime+.105;
-    this.menuTexture(1100,440,.105,.024,.135);
-  }
-
   playMenuClip(clip){
     clip.currentTime=0;
     clip.play().catch(()=>{});

@@ -315,7 +315,6 @@ const cards=[15.2,29.6,43.45,57.4,71.75].map((left,i)=>{
   const tile=document.createElement("button");
   tile.style.left=left+"%";
   tile.setAttribute("aria-pressed",i===2);
-  tile.onpointerenter=()=>sfx.browsePirate();
   tile.onclick=()=>browse(tile.dataset.look);
   roster.insertBefore(tile,document.querySelector("#next-pirate"));
   return tile;
@@ -329,7 +328,6 @@ function browse(key){
 async function loadPirate(key){
   requested=key;
   if(key===selected.key)return;
-  sfx.browsePirate();
   const next=new Image();
   next.src=asset(key);
   try{await next.decode()}
