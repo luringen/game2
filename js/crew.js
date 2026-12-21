@@ -36,7 +36,7 @@ Object.assign(crew.brine,{cloth:"#25307f",body:"#769fff",accent:"#c891ff",skin:"
 Object.assign(crew.jarl,{name:"Storm",body:"#759eff",cloth:"#452366",skin:"#6468c4",floating:true});
 Object.assign(crew.jet,{body:"#aeed29",cloth:"#313226",skin:"#91ba25"});
 Object.assign(crew.astra,{body:"#f24330",cloth:"#263b84",skin:"#cb4726"});
-Object.assign(crew.echo,{name:"Sable",body:"#cd5898",cloth:"#451c59",skin:"#392d40",boot:"#221927"});
+Object.assign(crew.echo,{name:"Sable",body:"#cd5898",cloth:"#451c59",skin:"#392d40",boot:"#221927",turnSize:160});
 Object.assign(crew.dredge,{body:"#46e2d5",cloth:"#4b332e",skin:"#aa713d",boot:"#774825"});
 
 export const atlas = new Image();
@@ -112,7 +112,7 @@ function rim(look,color,view,image,frame){
   if(rims.size>=256)rims.delete(rims.keys().next().value);
   rims.set(key,mask);return mask;
 }
-// Eight columns of key poses, eight substeps down each column.
+// Eight substeps per column. Sable uses 16 columns of higher-resolution frames.
 // Load asynchronously instead of computing motion fields on the render thread.
 // Keep the original network and save keys across crew changes.
 const outfits={jarl:"storm",echo:"sable",dredge:"bell"};
@@ -128,18 +128,20 @@ export const portraitSources=[hexTexture,front.image,atlas,stormAtlas,...strips.
 
 export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const sector=((viewIndex??angle*4/Math.PI)%8+8)%8;
-  const index=Math.round(sector*steps)%(8*steps);
+  const strip=strips.get(look.key);
+  const baked=strip?.naturalWidth>0;
+  const size=look.turnSize??N;
+  const count=baked?strip.naturalWidth/size*steps:8*steps;
+  const index=Math.round(sector*count/8)%count;
   const hover=(look.key==="wick"||look.floating)?3+2*breath:0;
   c.save();c.translate(Math.cos(angle)*1.3,11-hover+Math.sin(angle)*.85);
   c.rotate(step*.055+.055*Math.cos(angle));
-  const strip=strips.get(look.key);
-  const baked=strip?.naturalWidth>0;
   const sheet=baked?strip:!outfits[look.key]&&look.row!=null&&stormAtlas.naturalWidth?stormAtlas:null;
   if(!sheet&&look.row!=null){
     c.fillStyle=look.body;c.beginPath();c.arc(0,-16,15,0,Math.PI*2);c.fill();
   }else if(!sheet)paintView(c,look,Math.round(sector)%8,sky,flash);
   else{
-    const frame=baked?[Math.floor(index/steps)*N,(index%steps)*N,N,N]:
+    const frame=baked?[Math.floor(index/steps)*size,(index%steps)*size,size,size]:
       [Math.round(sector)%8*N,look.row*N,N,N];
     c.drawImage(sheet,...frame,-20,-40,40,40);
     if(sky||flash){

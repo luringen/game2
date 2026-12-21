@@ -1912,6 +1912,22 @@ function stormCloud(c,time,breath){
   c.restore();
 }
 
+// Sable's boots and gauntlets use the crew's existing foot and grip pivots.
+const sableBoot=new Path2D("M-4 -5 Q-1 -6 3 -5 L4 -2 Q7 -1 6 2 Q5 5 -4 4 Q-6 3 -5 0Z");
+const sablePalm=new Path2D("M-5 -2 L-2 -3 Q1 -5 3 -3 Q5 0 3 3 Q1 4 -2 3 L-5 2Z");
+function drawSableBoot(c,toe,back,flash){
+  c.translate(toe,0);
+  c.fillStyle=wash(c,-5,4,"#823c71",tint("#352235",flash),"#120e20");
+  c.strokeStyle=INK;c.lineWidth=1.3;c.fill(sableBoot);c.stroke(sableBoot);
+  c.strokeStyle=wash(c,-4,2,"#ffe494","#ae6234","#f6c164");c.lineWidth=.85;
+  c.beginPath();c.moveTo(-4,-3);c.quadraticCurveTo(0,-1,3,-3);
+  c.stroke();
+  c.strokeStyle="#96603b";c.beginPath();c.moveTo(-4,2);c.quadraticCurveTo(2,4,5,2);c.stroke();
+  c.globalAlpha*=1-back;
+  c.strokeStyle="#ffcc65";c.strokeRect(-1.5,-3,2.4,2);
+  c.strokeStyle="#c498aa";c.beginPath();c.moveTo(1,0);c.lineTo(3,.3);c.stroke();
+}
+
 function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
   const xAim=Math.cos(angle),yAim=Math.sin(angle);
   const run=f.runWeight??(f.moving?1:0);
@@ -1944,6 +1960,12 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
       ctx.save();ctx.translate(x,y);ctx.rotate(-swing*walkX*.32);
       const toe=xAim*idle+walkX*gait;
       ctx.scale(1-.2*back,1);
+      if(look.key==="echo"){
+        ctx.scale(d,1);
+        drawSableBoot(ctx,d*toe,back,flash);
+        ctx.restore();
+        continue;
+      }
       blob(ctx,toe,0,6,4.2,0,tint(look.boot,flash),1.6);
       ctx.globalAlpha*=1-back;
       blob(ctx,0,-1,4,1.3,0,"#a46132",.6);
@@ -1992,6 +2014,17 @@ const styles={
 // Joint and weapon share one local coordinate system. The forehand
 // tracks the sliding action while the trigger hand stays on the grip.
 function glove(c,x,y,look){
+  if(look.key==="echo"){
+    c.save();c.translate(x,y);
+    c.fillStyle=wash(c,-4,3,"#a26394","#432442","#191324");
+    c.strokeStyle=INK;c.lineWidth=1.2;c.fill(sablePalm);c.stroke(sablePalm);
+    c.fillStyle=wash(c,-3,3,"#ffe5a7","#ae6635","#ffcc61");
+    c.fillRect(-4,-3,1.8,6);
+    c.strokeStyle="#bf8e87";c.lineWidth=.6;c.lineCap="round";
+    c.beginPath();
+    for(let i=-1;i<=1;i++){c.moveTo(.6,i*1.65);c.lineTo(2.8,i*1.5)}
+    c.stroke();c.restore();return;
+  }
   blob(c,x,y,3.8,3.4,0,look.cloth,1.3);
   c.fillStyle=look.accent;c.fillRect(x-2,y-2,1,4);
   c.fillStyle="#ffffff78";c.fillRect(x,y-2,2,1);
