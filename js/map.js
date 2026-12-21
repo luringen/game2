@@ -143,28 +143,16 @@ function platformWalls(){
 }
 
 export const HUB_W = 4320;
-export const HUB_H = 1000;
-export const HUB_SPAWNS = [
-  { x: 780, y: 640 },
-  { x: 680, y: 720 },
-  { x: 900, y: 700 },
-  { x: 740, y: 800 },
-  { x: 980, y: 760 },
-  { x: 620, y: 640 },
-  { x: 1040, y: 660 },
-  { x: 860, y: 840 },
- ].map(p=>({...p,x:p.x+1040}));
+export const HUB_H = 1340;
 export const HUB_MAPS = [
-  { id:"riviera", label:"START GAME", x:1726, y:292, w:188, h:64, light:"#58ffec", dark:"#006857" },
+  { id:"riviera",label:"START GAME",x:2206,y:292,w:188,h:64,light:"#58ffec",dark:"#006857" }
 ];
-export const REFIT_GATE={...HUB_MAPS[0],x:1296};
-export const REFIT_TV={x:1520,y:50,w:620,h:266};
+export const REFIT_TV={x:1510,y:50,w:620,h:266};
 export function overGate(point,pad){
-  const top=pad===REFIT_GATE?105:pad.y;
-  return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=top && point.y<=pad.y+pad.h;
+  return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=105 && point.y<=pad.y+pad.h;
 }
-export function nearbyMap(player,refit=false) {
-  return (refit?[REFIT_GATE]:HUB_MAPS).find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
+export function nearbyMap(player) {
+  return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
 }
 export const HUB_SEATS = [
   { x:514, y:452, w:214, h:100 }, { x:832, y:452, w:214, h:100 },
@@ -254,37 +242,16 @@ export function inPalm(x, y, r = 0) {
 
 export const RANGE_COVER=[{x:2840,y:434,w:26,h:132},{x:3930,y:434,w:26,h:132}];
 // Furniture footprints in the painted lounge. The middle lane connects both decks.
-const saloonFurniture = [
-  {x:1030,y:0,w:60,h:1000},
-  {x:1090,y:0,w:1520,h:281},
-  {x:1090,y:815,w:120,h:85}, {x:2440,y:815,w:155,h:85},
-  {x:1240,y:338,w:160,h:135}, {x:1160,y:473,w:320,h:198},
-  {x:1195,y:735,w:250,h:98}, {x:2155,y:535,w:250,h:98},
-  {x:2084,y:725,w:112,h:102}, {x:2368,y:725,w:112,h:102},
-  {x:2595,y:0,w:30,h:374}, {x:2595,y:626,w:30,h:374},
-  {x:2610,y:0,w:1710,h:145}, {x:4248,y:145,w:72,h:755},
-  {x:1030,y:900,w:3290,h:100},
-];
-export const REFIT_WALL={x:3652,y:147,w:26,h:110};
-export function hubBlocks(grounded=false,refit=false) {
-  if(grounded)return [...saloonFurniture, ...HUB_MAPS, ...RANGE_COVER];
-  const t = 36;
+export const deckSofas=[{x:1480,y:799,w:272,h:102},{x:1888,y:799,w:272,h:102}];
+export function hubBlocks(){
   return [
-    { x: 0, y: 0, w: HUB_W, h: t },
-    { x: 0, y: HUB_H - t, w: HUB_W, h: t },
-    { x: 0, y: 0, w: t, h: HUB_H },
-    { x: HUB_W - t, y: 0, w: t, h: HUB_H },
-    refit?REFIT_TV:{ x: 1540, y: 36, w: 560, h: 215 },
-    { x: refit?1117:1377, y: 110, w: 86, h: 150 },
-    ...HUB_ARCADES,
-    ...[0,1].flatMap(side=>[
-      {x:976,y:side?626:36,w:54,h:338},
-      ...Array.from({length:24},(_,i)=>{
-        const h=46+Math.pow(i/24,2)*350;
-        return {x:936-i*40,y:side?HUB_H-h:0,w:40,h};
-      }),
-    ]),
-    ...(refit?[REFIT_GATE,REFIT_WALL,{x:1272,y:100,w:236,h:210}]:HUB_MAPS), ...RANGE_COVER,
+    {x:1030,y:0,w:60,h:HUB_H}, {x:1090,y:0,w:1520,h:281},
+    REFIT_TV,...HUB_MAPS,...deckSofas,
+    {x:1090,y:1155,w:120,h:85},{x:2440,y:1155,w:155,h:85},
+    {x:1240,y:338,w:160,h:135},{x:1160,y:473,w:320,h:198},
+    {x:2595,y:0,w:30,h:374},{x:2595,y:854,w:30,h:486},
+    {x:2610,y:0,w:1710,h:145},{x:4248,y:145,w:72,h:1095},
+    {x:1030,y:1240,w:3290,h:100}, ...RANGE_COVER
   ];
 }
 

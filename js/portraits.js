@@ -1,3 +1,5 @@
+import {sfx} from "./audio.js";
+
 // Pivot, magical highlight and idle period in the original portrait sheet.
 const poses = {
   jarl:   [294,266,300,306,3.8,"#62baff"],
@@ -43,64 +45,37 @@ export function animatePortrait(tile,left,top,width,height){
 
 // The two halves meet on the same frame. Swap the menu while the latch is shut.
 export async function shutters(host,swap,onReveal){
-  if(still.matches){swap?.();return}
+  if(still.matches)return swap?.();
   host.querySelector(":scope > .hatch")?.remove();
   const gate=document.createElement("div");
   gate.className="hatch";
   gate.setAttribute("aria-hidden","true");
   host.append(gate);
-  const sides=[-1,1].map(sign=>{
+  const sides=Array.from({length:2},()=>{
     const door=document.createElement("div");
     gate.append(door);
     return door;
   });
-  // Only successful authentication uses the four-second entrance.
-  if(onReveal){
-    gate.classList.add("arrival");
-    const doors=sides.map((door,i)=>{
-      const open="translateX("+(i?101:-101)+"%)";
-      const closed="translateX(0)";
-      const emblem=document.createElement("span");
-      door.append(emblem);
-      emblem.animate([
-        {filter:"brightness(.45)"},
-        {filter:"brightness(1.38) drop-shadow(0 0 24px #18ffed)",offset:.84},
-        {filter:"brightness(1.12) drop-shadow(0 0 14px #2cfff1)"}
-      ],{delay:1200,duration:1400,fill:"both",easing:"ease-in-out"});
-      return door.animate([
-        {transform:open,easing:"cubic-bezier(.58,.05,.38,1)"},
-        {transform:closed,offset:.3},
-        {transform:closed,offset:.65,easing:"cubic-bezier(.55,0,.23,1)"},
-        {transform:open}
-      ],4000);
-    });
-    try{
-      await gate.animate([],1200).finished;
-      swap();
-      await gate.animate([],1400).finished;
-      onReveal();
-      await Promise.all(doors.map(door=>door.finished));
-    }finally{gate.remove()}
-    return;
+  gate.classList.add("arrival");
+  sfx.gateFall();
+  for(const [i,door] of sides.entries()){
+    const panel=document.createElement("span");
+    panel.append(document.createElement("i"));
+    door.append(panel);
+    door.animate([
+      {transform:"translate("+ (i?32:-32) +"%,-102%)",easing:"cubic-bezier(.42,.03,.35,1)"},
+      {transform:"translate("+ (i?21:-21) +"%,0)",offset:.72,easing:"ease-in-out"},
+      {transform:"translate(0,0)"}
+    ],1200);
   }
-  const slide=async opening=>{
-    await Promise.all(sides.map((door,i)=>{
-      const frames=[{transform:"translateX("+(i?101:-101)+"%)"},{transform:"translateX(0)"}];
-      return door.animate(opening?frames.reverse():frames,{
-        duration:(swap?185:135)*(opening?1.55:1),fill:"forwards",
-        easing:opening?"cubic-bezier(.16,.78,.26,1)":"cubic-bezier(.5,0,.8,.42)"
-      }).finished;
-    }));
-  };
   try{
-    await slide(false);
-    if(!gate.isConnected)return;
-    swap?.();
-    // A modal lobby list enters the browser top layer above the page.
-    if(swap && document.querySelector("dialog:modal") && gate.showPopover){
-      gate.popover="manual";
-      gate.showPopover();
-    }
-    await slide(true);
+    await gate.animate([],1200).finished;
+    gate.classList.add("sealed");
+    sfx.latch();
+    await Promise.all([swap(),gate.animate([],1400).finished]);
+    onReveal();
+    await Promise.all(sides.map((door,i)=>door.animate([
+      {transform:"translateX(0)"},{transform:"translateX("+(i?101:-101)+"%)"}
+    ],{duration:1400,fill:"forwards",easing:"cubic-bezier(.55,0,.23,1)"}).finished));
   }finally{gate.remove()}
 }

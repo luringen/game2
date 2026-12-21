@@ -1,4 +1,4 @@
-export const heroProtocol=20;
+export const heroProtocol=21;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}
@@ -21,16 +21,7 @@ export function authenticate(name,password,create,guest){
     socket.onclose=()=>reject(Error("Connection closed"));
   });
 }
-export function requestLobbies(show,failed){
-  if(ws?.readyState!==1)return failed("Sign in again");
-  ws.onclose=()=>failed("Connection closed. Sign in again.");
-  ws.onmessage=e=>{
-    const msg=JSON.parse(e.data);
-    if(msg.t==="lobbies")show(msg.rows);
-  };
-  ws.send(JSON.stringify({t:"lobbies"}));
-}
-export function connectGame(game,{look,special,room}){
+export function connectGame(game,{look,special}){
   return new Promise((resolve,reject)=>{
     const socket=ws;
     if(socket?.readyState!==1)return reject(Error("Sign in again"));
@@ -43,8 +34,8 @@ export function connectGame(game,{look,special,room}){
         game.beginOnline(msg,net);resolve(net);
       }
       else if(msg.t==="error")reject(Error(msg.msg));
-      else if(msg.t!=="lobbies")game.onNet(msg);
+      else game.onNet(msg);
     };
-    net.send({t:"hello",look,special,room,heroProtocol});
+    net.send({t:"hello",look,special,heroProtocol});
   });
 }

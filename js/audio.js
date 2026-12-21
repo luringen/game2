@@ -207,6 +207,48 @@ export class Sfx {
     else this.startMusic();
   }
 
+  browsePirate(index){
+    this.unlock();
+    const c=this.ctx;
+    if(!c||c.currentTime<(this.nextBrowse||0))return;
+    this.nextBrowse=c.currentTime+.072;
+    this.softTone([392,440,493.88,587.33,659.25,587.33][index%6],.042,.19);
+  }
+
+  softTone(hz,peak,duration){
+    const c=this.ctx;
+    if(!c)return;
+    const t=c.currentTime,osc=c.createOscillator(),amp=c.createGain();
+    osc.frequency.value=hz;
+    amp.gain.setValueAtTime(0,t);
+    amp.gain.linearRampToValueAtTime(peak,t+.018);
+    amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    osc.connect(amp).connect(this.master);
+    osc.start(t);osc.stop(t+duration);
+  }
+
+  gateFall(){
+    const c=this.ctx;
+    if(!c)return;
+    const t=c.currentTime,wind=c.createBufferSource(),filter=c.createBiquadFilter(),amp=c.createGain();
+    wind.buffer=this.noise;
+    wind.loop=true;
+    filter.type="bandpass";
+    filter.frequency.setValueAtTime(900,t);
+    filter.frequency.exponentialRampToValueAtTime(140,t+1.18);
+    amp.gain.setValueAtTime(0,t);
+    amp.gain.linearRampToValueAtTime(.26,t+.74);
+    amp.gain.exponentialRampToValueAtTime(.001,t+1.26);
+    wind.connect(filter).connect(amp).connect(this.master);
+    wind.start(t);wind.stop(t+1.27);
+  }
+
+  latch(){
+    this.softTone(98,.14,.48);
+    this.softTone(148,.075,.36);
+    this.softTone(392,.026,.64);
+  }
+
   openSeal(){
     const ctx=this.ctx;
     if(!ctx)return;

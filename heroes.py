@@ -239,16 +239,19 @@ class Arena:
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
                                left=length,speed=speed,r=radius,hits=set(),back=False))
 
+    def clear_attacks(self,p):
+        self.shots=[b for b in self.shots if b["p"] is not p]
+        self.blades=[b for b in self.blades if b[1] is not p]
+        self.barrels=[b for b in self.barrels if b["p"] is not p]
+        self.zones=[z for z in self.zones if z["p"] is not p]
+
     def cast(self,p,slot,a,d=300):
         now=self.now
         if slot=="reset" and self.practice and not self.refit and p["alive"] and dist(pos(p),RESET)<245:
             reset(p,True)
             p["skip_orb"]=next((pt for pt in TRAINING_ORBS if dist(pos(p),pt)<37),None)
             p.update(wall_end=0,wall_ready=0,shield=0,drain_end=0,root=0,rope=None)
-            self.shots=[b for b in self.shots if b["p"] is not p]
-            self.blades=[b for b in self.blades if b[1] is not p]
-            self.barrels=[b for b in self.barrels if b["p"] is not p]
-            self.zones=[z for z in self.zones if z["p"] is not p]
+            self.clear_attacks(p)
             self.emit("reset",id=p["id"],x=p["x"],y=p["y"])
             return
         if not p["alive"] or p["wall_end"]>now:return

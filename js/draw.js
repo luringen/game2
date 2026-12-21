@@ -5,7 +5,7 @@ import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
-import {paintSaloon,saloonLife,paintRefit,refitLife} from "./grounded.js";
+import {paintSaloon,saloonLife} from "./grounded.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -14,7 +14,7 @@ import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, REFIT_GATE, REFIT_WALL, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, REFIT_TV, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
@@ -2981,56 +2981,23 @@ function drawRecordCorner(c) {
 
 }
 
-export function buildHubCanvas(grounded=false,refit=false) {
-  const canvas = document.createElement("canvas");
-  canvas.width = HUB_W;
-  canvas.height = HUB_H;
-  const ctx = canvas.getContext("2d");
-  if(grounded){
-    ctx.save();ctx.translate(1030,0);
-    flagshipFloor(ctx,HUB_W-1030,HUB_H);
-    ctx.restore();
-    for(const [x,y,size] of [[1820,616,.69],[3410,520,.58]]){
-      ctx.save();ctx.translate(x,y);ctx.scale(size,size);
-      deckCompass(ctx,0,0);ctx.restore();
-    }
-    shipRug(ctx,1820,616,306,306);
-    ctx.save();ctx.translate(1820,616);ctx.rotate(-Math.PI/2);
-    kraken(ctx,0,0);ctx.restore();
-    paintSaloon(ctx);
-    for(const cover of RANGE_COVER)drawTimber(ctx,cover);
-    return canvas;
-  }
-  ctx.fillStyle = "#6a4630";
-  ctx.fillRect(0, 0, HUB_W, HUB_H);
-  oak(ctx,HUB_W,HUB_H);
-  ctx.save();ctx.translate(1040,0);
-  drawLounge(ctx);
-  if(refit)ctx.translate(-260,0);
-  drawRecordCorner(ctx);
-  ctx.restore();furnishClub(ctx,refit);
-  bulwark(ctx,HUB_W,HUB_H,refit);
-  ctx.globalCompositeOperation="destination-in";
-  cabinOutline(ctx,HUB_W);ctx.fillStyle="white";ctx.fill();
-  ctx.globalCompositeOperation="source-over";
-  quarters(ctx,refit);
-  if(refit)paintRefit(ctx);
-  ctx.save();ctx.textAlign="center";ctx.font="bold 21px Georgia";
-  for(const [x,y,title] of [[1310,750,"←   CREW CABIN"],[2320,750,"GUN DECK   →"],[3410,120,"THE PROVING GROUNDS"]]){
-    glow(ctx,x,y,185,"#fdb44b44");ctx.fillStyle="#ffda91";ctx.fillText(title,x,y);
-    for(const d of [-1,1])lantern(ctx,x+174*d,y-8);
-  }
-  ctx.fillStyle="#b4fff3";ctx.font="bold 16px Georgia";
-  ctx.fillText("1–3   Weapons     •     Q   Knife / Saber     •     E   Class skill     •     R   Void Sniper",3410,261);
-  for(const cover of RANGE_COVER)drawTimber(ctx,cover);
-  for(const x of [2650,4190])for(const y of [142,905])mast(ctx,x,y);
-  if(refit)drawTimber(ctx,REFIT_WALL);
-  else{
-    for(const y of [320,502,684])rose(ctx,3410,y,65);
-    ctx.fillStyle="#ffe0a2";ctx.font="bold 17px Georgia";
-    ctx.fillText("Click to restart training",4120,365);
-  }
+export function buildHubCanvas() {
+  const canvas=document.createElement("canvas");
+  canvas.width=HUB_W;
+  canvas.height=HUB_H;
+  const ctx=canvas.getContext("2d");
+  ctx.save();ctx.translate(1030,0);
+  flagshipFloor(ctx,HUB_W-1030,HUB_H);
   ctx.restore();
+  for(const [x,y,size] of [[1820,557,.69],[3410,620,.58]]){
+    ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+    deckCompass(ctx,0,0);ctx.restore();
+  }
+  shipRug(ctx,1820,557,306,306);
+  ctx.save();ctx.translate(1820,557);ctx.rotate(-Math.PI/2);
+  kraken(ctx,0,0);ctx.restore();
+  paintSaloon(ctx);
+  for(const cover of RANGE_COVER)drawTimber(ctx,cover);
   return canvas;
 }
 
@@ -3152,36 +3119,10 @@ function drawWater(ctx, time, lagoon) {
 
 function drawHubLife(ctx, scene) {
   const time = scene.time || 0;
-  if(scene.grounded)saloonLife(ctx,scene);
-  else{
-    if (!scene.calm) {
-      ctx.save();
-      ctx.translate(scene.refit?1160:1420,154);
-      ctx.rotate(time*2.6);
-      ctx.strokeStyle="#8ffbffab";
-      ctx.lineWidth=3;
-      for (const angle of [0,Math.PI]) {
-        ctx.beginPath();
-        ctx.arc(0,0,19,angle,angle+.65);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    for(const x of [1266,2374,1536,2104]){
-      const pillar=x===1266||x===2374;
-      const pulse=scene.calm?0:Math.sin(time*4+x)*9+Math.cos(time*7+x)*4;
-      for(const y of pillar?[474]:[411,881]){
-        glow(ctx,x,y,92+pulse,"#ffae382d");
-        ctx.save();ctx.translate(x,y+21);ctx.scale(.35,1);
-        glow(ctx,0,0,72+pulse,"#ffbf513a");ctx.restore();
-      }
-    }
-    if(scene.refit)refitLife(ctx,scene);
-    arcadeScreens(ctx,scene.calm ? 0 : time);
-  }
+  saloonLife(ctx,scene);
   const m=scene.cursor;
-  const hover=m && (scene.refit?[REFIT_GATE]:HUB_MAPS).find(b=>overGate(m,b));
-  const pad = scene.player && !scene.waiting && (hover || nearbyMap(scene.player,scene.refit));
+  const hover=m && HUB_MAPS.find(b=>overGate(m,b));
+  const pad = scene.player && !scene.waiting && (hover || nearbyMap(scene.player));
   if (pad) {
     ctx.save();
     ctx.strokeStyle = pad.light;
@@ -3196,43 +3137,31 @@ function drawHubLife(ctx, scene) {
     ctx.stroke();
     ctx.restore();
   }
-  if(scene.refit&&!scene.result?.rows)return;
-  if(scene.grounded&&!scene.result?.rows)return;
-  const tv = HUB_TV;
+  if(!scene.result?.rows)return;
+  const tv=HUB_TV;
   ctx.save();
-  if(scene.refit){
-    ctx.translate(1532,64);
-    ctx.scale(596/488,238/210);
-    ctx.translate(-tv.x-36,-tv.y);
-  }
+  ctx.translate(REFIT_TV.x+12,REFIT_TV.y+14);
+  ctx.scale((REFIT_TV.w-24)/488,(REFIT_TV.h-28)/210);
+  ctx.translate(-tv.x-36,-tv.y);
   const cx = tv.x+tv.w/2;
   ctx.fillStyle = wash(ctx,tv.y,tv.y+150,"#182348","#351e4d","#131b39");
   ctx.fillRect(tv.x+36,tv.y+16,tv.w-72,118);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const result = scene.result;
-  if (result?.rows) {
-    ctx.fillStyle = "#ffdb66";
-    ctx.font = "700 24px Fredoka, sans-serif";
-    ctx.fillText(result.draw?"MATCH DRAWN":"★  WINNER   "+result.title+"  ★",cx,tv.y+36,scene.tvWidth);
-    ctx.font = "600 15px Fredoka, sans-serif";
-    result.rows.forEach((row,i) => {
-      ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
-      const score=result.mode==="harbor"?row.objective+" secured gold":result.mode==="hill"?row.objective.toFixed(1)+" s held":
-        result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
-        result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
-        row.frags+" kills   ·   "+row.deaths+" deaths";
-      ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" coins",
-        cx,tv.y+61+i*19,scene.tvWidth);
-    });
-  } else {
-    ctx.fillStyle = "#ffda79";
-    ctx.font = "38px 'Lilita One', Fredoka, sans-serif";
-    ctx.fillText("ROGUE SEAS",cx,tv.y+58,scene.tvWidth);
-    ctx.fillStyle = "#9ceede";
-    ctx.font = "600 17px Fredoka, sans-serif";
-    ctx.fillText("Crew Cabin   ←     Captain’s Lounge     →   Gun Deck",cx,tv.y+101,scene.tvWidth);
-  }
+  ctx.fillStyle = "#ffdb66";
+  ctx.font = "700 24px Fredoka, sans-serif";
+  ctx.fillText(result.draw?"MATCH DRAWN":"★  WINNER   "+result.title+"  ★",cx,tv.y+36,scene.tvWidth);
+  ctx.font = "600 15px Fredoka, sans-serif";
+  result.rows.forEach((row,i) => {
+    ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
+    const score=result.mode==="harbor"?row.objective+" secured gold":result.mode==="hill"?row.objective.toFixed(1)+" s held":
+      result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
+      result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
+      row.frags+" kills   ·   "+row.deaths+" deaths";
+    ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" coins",
+      cx,tv.y+61+i*19,scene.tvWidth);
+  });
   ctx.font = "700 16px Fredoka, sans-serif";
   ctx.fillStyle = "#fff1bd";
   ctx.fillText(scene.waiting ? "Waiting for "+scene.waiting+" at the podium" :

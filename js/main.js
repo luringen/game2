@@ -9,7 +9,7 @@ import { DM_H, nearbyMap, overGate } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
-import { heroProtocol, versionError, authenticate, connectGame, logout, requestLobbies } from "./net.js";
+import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
 const canvas = document.getElementById("game");
@@ -127,7 +127,7 @@ window.addEventListener("pointerdown", (event) => {
        Math.hypot(game.player.x-reset[0],game.player.y-reset[1])<245){
       game.net.send({t:"cast",slot:"reset"});return;
     }
-    const pad=nearbyMap(game.player,game.refit);
+    const pad=nearbyMap(game.player);
     if(pad && overGate(pos,pad)){
       game.chooseMode(pad.id);
       return;
@@ -209,7 +209,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if(event.code==="KeyE" && !event.repeat && game.phaseName==="hub" && game.player &&
-     !game.menuOpen && !game.invite && !game.consoleOpen && !game.chatOpen && nearbyMap(game.player,game.refit)){
+     !game.menuOpen && !game.invite && !game.consoleOpen && !game.chatOpen && nearbyMap(game.player)){
     event.preventDefault();
     game.tryUse(game.player);
     return;
@@ -279,76 +279,24 @@ function enterMatch() {
   canvas.focus();
 }
 
-const harbor=document.querySelector("#harbor"), roomList=document.querySelector("#room-list");
-const roomStatus=harbor.querySelector("output");
-const preferredRoom=new URLSearchParams(location.search).get("rum");
-let chosenSkill,roomTimer;
-function refreshRooms(){
-  if(!harbor.open||connecting)return;
-  requestLobbies(rows=>{
-    if(!harbor.open)return;
-    const stale=new Map([...roomList.children].map(b=>[b.dataset.code,b]));
-    for(const {code,title,names,status} of rows){
-      let button=stale.get(code);
-      if(!button){
-        button=document.createElement("button");
-        button.dataset.code=code;
-        button.innerHTML="<strong></strong><span></span><small></small><b></b>";
-        button.onclick=()=>goOnline(code);
-        roomList.append(button);
-      }
-      stale.delete(code);
-      const [label,count,players,action]=button.children;
-      label.textContent=title+(code==="02"?"  /  Below Deck":code==="03"?"  /  Classic Refit":"  /  Classic")+(code===preferredRoom?" · Invitation":"");
-      count.textContent=names.length+"/4";
-      players.textContent=names.join(" · ")||"Empty lobby";
-      action.textContent=status||"Join ›";
-      button.disabled=!!status;
-    }
-    for(const b of stale.values())b.remove();
-  },message=>roomStatus.textContent=message);
-}
-function chooseLobby(id){
+async function enterDeck(){
   if(changing){
-    game.net.send({t:"outfit",special:id,look:selected.key});
+    game.net.send({t:"outfit",special:"hand",look:selected.key});
     Object.assign(game.player,{active:0,gold:false});
     finishChange();
     return;
   }
-  chosenSkill=id;
-  skills.close();
-  roomList.replaceChildren();
-  roomStatus.textContent="";
-  harbor.showModal();
-  refreshRooms();
-  roomTimer=setInterval(refreshRooms,2500);
-}
-harbor.oncancel=e=>{if(connecting)e.preventDefault()};
-harbor.onclose=()=>{
-  clearInterval(roomTimer);
-
-};
-document.querySelector("#back-skill").onclick=()=>harbor.close();
-
-async function goOnline(room) {
-  if (connecting) return;
-  sfx.unlock();
-  game.calm = !!(calmInput && calmInput.checked);
+  game.calm=calmInput.checked;
   setBusy(true);
   setStatus("Connecting...");
   try {
-    harbor.inert=true;
-    roomStatus.textContent="Connecting…";
-    if(room==="02"||room==="03")await loadSaloon(room==="03");
-    await connectGame(game, { special:chosenSkill,look:selected.key,room });
-    setStatus("Welcome aboard.", true);
-    harbor.close(); enterMatch();
-  } catch (err) {
-    harbor.inert=false;
-    roomStatus.textContent=err.message;
+    await loadSaloon();
+    await connectGame(game,{special:"hand",look:selected.key});
+    setStatus("");
+    enterMatch();
+  } catch(err){
     setStatus(err.message || "Could not connect");
     setBusy(false);
-    refreshRooms();
   }
 }
 
@@ -392,10 +340,8 @@ pirates.forEach((key,i)=>{
   tile.style.top = (i<6?158:470)/941*100+"%";
   tile.style.height = (i<6?294:305)/941*100+"%";
   animatePortrait(tile,left,i<6?158:470,right-left,i<6?294:305);
-  tile.onclick=()=>{
-    selectLook(LOOKS[key]);
-    shutters(tile);
-  };
+  tile.onpointerenter=()=>sfx.browsePirate(i);
+  tile.onclick=()=>selectLook(LOOKS[key]);
   roster.append(tile);
 });
 selectLook(selected);
@@ -404,6 +350,7 @@ roster.onkeydown=event=>{
   if(!delta)return;
   event.preventDefault();
   const next=roster.children[(pirates.indexOf(event.target.dataset.look)+delta+12)%12];
+  sfx.browsePirate(pirates.indexOf(next.dataset.look));
   next.focus();
   next.click();
 };
@@ -526,7 +473,8 @@ document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
   picker.inert=true;
   try{
-    await shutters(document.body,()=>chooseLobby("hand"));
+    if(changing)await enterDeck();
+    else await shutters(document.body,enterDeck,()=>sfx.openSeal());
   }finally{
     picker.inert=false;
   }
@@ -661,7 +609,7 @@ function frame(now) {
   ready.hidden=!hub||!game.invite;
   if(!ready.hidden){
     if(records.open)records.close();ready.disabled=game.accepted;
-    ready.textContent=modeNames[game.proposal]+" · "+(game.accepted?"READY ✓":input.touch?"TAP TO JOIN":"CLICK TO JOIN")+" · "+game.readyCount+"/"+game.fighters.length+" · "+Math.ceil(game.invite)+" s";
+    ready.textContent=modeNames[game.proposal]+" · "+(game.accepted?"READY ✓":input.touch?"TAP TO JOIN":"CLICK TO JOIN")+" · "+game.readyCount+"/"+Math.min(4,game.fighters.length)+" · "+Math.ceil(game.invite)+" s";
   }
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}

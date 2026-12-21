@@ -24,14 +24,15 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 20
+HERO_PROTOCOL = 21
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LOOKS = tuple(heroes.KITS)
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
-HUB_SPAWNS = ((780, 640), (680, 720), (900, 700), (740, 800), (980, 760), (620, 640), (1040, 660), (860, 840))
+HUB_CODE = "02"
+MATCH_SIZE = 4
 BLUE_BERTH = ((615,170),(786,246),(615,246),(786,170))
 TEAM_SPAWNS = {"blue": BLUE_BERTH, "red": tuple((2800-x,1344-y) for x,y in BLUE_BERTH)}
 
@@ -49,9 +50,9 @@ def vault_crossing(p,old,now):
 FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
-HUB_W, HUB_H = 4320, 1000
-HUB_SPAWNS=tuple((x+1040,y) for x,y in HUB_SPAWNS)
-MAP_BUTTONS = {"riviera": (1820, 324)}
+HUB_W, HUB_H = 4320, 1340
+HUB_SPAWNS=tuple((1820+dx,y) for y in (428,530,630,705) for dx in (0,-100,100,-200,200,-300,300))
+MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
 RANGE_COVER=((2840,434,26,132),(3930,434,26,132))
 REFIT_COVER=RANGE_COVER+((3652,147,26,110),)
@@ -1073,7 +1074,7 @@ def new_player(room, pid, name, spot, team="", look=None):
     return {
         "id": pid,
         "name": name,
-        "look": look or random.choice([key for key in LOOKS if key not in used]),
+        "look": look or random.choice([key for key in LOOKS if key not in used] or LOOKS),
         "x": spot[0],
         "y": spot[1],
         "a": math.atan2(WORLD_H / 2 - spot[1], WORLD_W / 2 - spot[0]),
@@ -1104,6 +1105,7 @@ def new_player(room, pid, name, spot, team="", look=None):
 
 def forget_player(room, pid):
     room["pending"].discard(pid)
+    room.get("ready",set()).discard(pid)
     room.get("runs",{}).pop(pid,None)
     for other in room["players"].values():
         other.get("helpers",{}).pop(pid,None)
@@ -1128,7 +1130,7 @@ def fill_bots(room, now):
         return
     bots = [pid for pid, p in room["players"].items() if p.get("bot")]
     humans = len(room["players"]) - len(bots)
-    target = min(4, humans + room["bot_limit"])
+    target = min(MATCH_SIZE, humans + room["bot_limit"])
     while len(room["players"]) > target:
         remove_bot(room, bots.pop())
     for i, name in enumerate(("Koko", "Fenris", "Mango")):
@@ -1153,26 +1155,10 @@ def fill_bots(room, now):
             room["portgame"].assign(bot,min(set(range(4))-used))
 
 
-LOBBIES = {"01": "Lobby 1", "02": "Lobby 2", "03": "Lobby 3"}
-
-
-def lobby_list():
-    rows=[]
-    for code, title in LOBBIES.items():
-        room=rooms.get(code)
-        if room and room.get("return_to"):
-            continue
-        names=[p["name"] for p in room["players"].values() if not p.get("bot")] if room else []
-        status=""
-        if room:
-            if room["phase"]!="hub":
-                status="Results" if room["phase"]=="result" else "In progress"
-            elif room.get("invite"):
-                status="Starting"
-            elif len(room["players"])>=4:
-                status="Full"
-        rows.append(dict(code=code,title=title,names=names,status=status))
-    return rows
+def below_deck():
+    if HUB_CODE not in rooms:
+        rooms[HUB_CODE]=fresh_room()
+    return rooms[HUB_CODE]
 
 
 async def on_hello(session, writer, msg, host):
@@ -1190,22 +1176,12 @@ async def on_hello(session, writer, msg, host):
            for r in rooms.values() for q in r["players"].values()):
         await send_json(writer,dict(t="error",msg="Account already playing."))
         return
-    code=msg.get("room")
-    if not isinstance(code,str) or code not in LOBBIES:
-        await send_json(writer,dict(t="error",msg="Lobby no longer available. Choose another."))
-        return
-    existing=rooms.get(code)
-    if existing and (existing["phase"]!="hub" or existing.get("invite") or len(existing["players"])>=4):
-        await send_json(writer,dict(t="error",msg="Lobby full or already started. Choose another."))
-        return
-    room=rooms.setdefault(code,fresh_room())
-    room["refit"]=code=="03"
+    code=HUB_CODE
+    room=below_deck()
     spot=HUB_SPAWNS[len(room["players"])%len(HUB_SPAWNS)]
     pid=secrets.token_hex(8)
-    player=new_player(room,pid,name,spot)
+    player=new_player(room,pid,name,spot,look=msg["look"])
     player.update(session=session,special=special)
-    if msg.get("look") in LOOKS:
-        player["look"] = msg["look"]
     player.update(writer=writer, queue=asyncio.Queue())
     player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player
@@ -1217,7 +1193,7 @@ async def on_hello(session, writer, msg, host):
         "heroProtocol": HERO_PROTOCOL,
         "id": pid,
         "room": code,
-        "share": f"{origin}/?rum={code}",
+        "share": f"{origin}/",
         "players": [public_player(room, p) for p in room["players"].values()],
         "packs": public_packs(room),
         "place": room.get("place") or "hub",
@@ -2286,7 +2262,7 @@ def resolve_invite(room,now):
     mode=room["proposal"]
     players=room["players"]
     ready=room["ready"] & players.keys()
-    if now<room["invite"] and len(ready)<len(players):
+    if now<room["invite"] and len(ready)<min(MATCH_SIZE,len(players)):
         return
     room.update(invite=0,ready=set())
     if not ready:
@@ -2295,13 +2271,16 @@ def resolve_invite(room,now):
     if mode not in MODES and len(ready)<2 and not room["bot_limit"]:
         broadcast(room,dict(t="notice",text="Invite another player or enable bots."))
         return
-    if len(ready)<len(players):
+    if room is rooms.get(HUB_CODE) or len(ready)<len(players):
         code=secrets.token_hex(6)
         arena=rooms[code]=fresh_room()
         arena["bot_limit"]=room["bot_limit"]
         arena["return_to"]=next(iter(players.values()))["session"]["room"]
         for pid in list(players):
             if pid in ready:
+                # Detach training effects before the same player enters combat.
+                if room.get("battle"):
+                    room["battle"].clear_attacks(players[pid])
                 arena["players"][pid]=players.pop(pid)
                 arena["players"][pid]["session"]["room"]=code
         broadcast(room,snap_of(room))
@@ -2487,7 +2466,7 @@ def publish_result(room):
     room["items"] = []
     for i, p in enumerate(room["players"].values()):
         # Clear both the map buttons and the front edge of the sofas.
-        spot = ((728, 412), (832, 412), (612, 412), (948, 412))[i]
+        spot = HUB_SPAWNS[i]
         p.update(stun_end=0,vortex_safe=0,brine=0,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
         p["x"], p["y"] = spot
         p["hp"] = 100
@@ -2514,16 +2493,8 @@ def update_match(room, dt, now):
         if room.get("phase") == "result" and not room["pending"]:
             room["phase"] = "hub"
             room["mode"] = ""
-            # Reunite a split party if the other players are still waiting.
-            home=room.pop("return_to",None)
-            lobby=rooms.get(home)
-            if lobby and lobby["phase"]=="hub" and not lobby.get("invite") and len(lobby["players"])+len(room["players"])<=4:
-                for p in room["players"].values():
-                    rooms.pop(p["session"]["room"],None)
-                    p["session"]["room"]=home
-                lobby["players"].update(room["players"])
-                lobby["result"]=room["result"]
-                broadcast(lobby,snap_of(lobby))
+            if room.get("return_to"):
+                return_to_deck(room)
                 return
         if now >= room.get("next_snap", 0):
             room["next_snap"] = now + 0.045
@@ -2614,7 +2585,7 @@ async def on_mode(room, player, msg):
     map_id = msg.get("map", "riviera")
     if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
         return
-    x, y = (1390,324) if room.get("refit") else MAP_BUTTONS[map_id]
+    x, y = MAP_BUTTONS[map_id]
     if math.hypot(player["x"] - x, player["y"] - y) > 160:
         return
     room["map"] = map_id
@@ -3173,23 +3144,36 @@ async def on_spawn(room, player, msg):
     broadcast(room, snap_of(room))
 
 
+def return_to_deck(room):
+    lobby=below_deck()
+    for p in room["players"].values():
+        rooms.pop(p["session"]["room"],None)
+        p["session"]["room"]=HUB_CODE
+        heroes.reset(p,True)
+        lobby["players"][p["id"]]=p
+    if room.get("result"):
+        lobby["result"]=room["result"]
+    broadcast(lobby,snap_of(lobby))
+
+
 def restart_lobby(room):
     # Keep each live WebSocket and its outbound queue, but discard round state.
     humans = [p for p in room["players"].values() if not p.get("bot")]
     bot_limit = room["bot_limit"]
-    refit=room.get("refit",False)
+    home=room.get("return_to")
     room.clear()
-    room.update(fresh_room(),refit=refit)
+    room.update(fresh_room())
     room["bot_limit"] = bot_limit
     for i, old in enumerate(humans):
         pid = old["id"]
-        player = new_player(room, pid, old["name"], HUB_SPAWNS[i])
+        player = new_player(room, pid, old["name"], HUB_SPAWNS[i%len(HUB_SPAWNS)],look=old["look"])
         player.update(session=old["session"],special=old["special"],look=old["look"], writer=old["writer"], queue=old["queue"],
                       pump=old["pump"], resetting=True)
         old.clear()
         old.update(player)
         room["players"][pid] = old
     broadcast(room, {**snap_of(room), "t": "lobby_reset"})
+    if home:return_to_deck(room)
 
 
 CONSOLE_COMMANDS = {"lobby": restart_lobby}
@@ -3215,7 +3199,7 @@ def console_message(room, player, msg):
             enqueue(player,dict(t="console",text="Select a mode at Start Game."))
             return
         now=time.monotonic()
-        if room["phase"]=="hub" and len(room["players"])>1:
+        if room["phase"]=="hub" and (len(room["players"])>1 or room is rooms.get(HUB_CODE)):
             if not room.get("invite"):
                 room.update(invite=now+20,proposal="dm" if name=="restart" else "monster",ready={player["id"]})
                 broadcast(room,snap_of(room))
@@ -3277,9 +3261,6 @@ async def handle_message(session, writer, host, raw):
         name,rating=account or (None,None)
         session.update(account=name,user=name.casefold() if name else None,rating=rating)
         await send_json(writer,dict(t="account",name=name) if name else dict(t="error",msg="Name taken or incorrect credentials."))
-        return
-    if kind=="lobbies" and session.get("account") and not session["id"]:
-        await send_json(writer,dict(t="lobbies",rows=lobby_list()))
         return
     if kind == "hello":
         await on_hello(session, writer, msg, host)

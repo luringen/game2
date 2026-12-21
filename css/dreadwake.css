@@ -1,6 +1,6 @@
 /* Keep the controls in the artwork's coordinate system at any desktop aspect ratio. */
 body #lobby:not(.choosing), body #lobby.choosing {
-  --art: url("../img/dreadwake.webp");
+  --art: url("../img/dreadwake-night.png");
   padding:0; place-items:center; overflow:hidden; background:#020b14;
 }
 body #lobby.choosing { --art:url("../img/pirate-select.webp"); }
@@ -36,26 +36,26 @@ body #lobby #join, body #lobby #picker {
 }
 #lobby #join button[id]:disabled {cursor:default;backdrop-filter:grayscale(1) brightness(.48)}
 #lobby #join #user-label {
-  left:41%;top:44.5%;width:7%;height:2.9%;background:#001825;
+  left:40.6%;top:40.9%;width:7%;height:2.9%;background:#100c09;
   font:bold 1.24cqw/1.6cqw Georgia,serif; padding-left:.3cqw;
 }
 #lobby #join #pass-label {clip-path:inset(100%)}
 #lobby #join :is(#pass,#name) {
-  left:43.7%;width:16%;height:4%;top:47.77%;padding:0 .7cqw;
-  background:linear-gradient(#001420,#0b3042); color:#fff9e6;cursor:text;
+  left:43.45%;width:16%;height:4%;top:44.3%;padding:0 .7cqw;
+  background:linear-gradient(#0c0808,#2c201b); color:#fff9e6;cursor:text;
   font:1.16cqw Georgia,serif; border-radius:.4cqw;
 }
-#lobby #join #pass {top:56.44%}
+#lobby #join #pass {top:52.85%}
 #lobby #join input::placeholder {font-style:italic;color:#c3ccd9}
 #lobby #join :is(#pass,#name):focus {box-shadow:inset 0 -2px #60e7df}
 #lobby #join #save-name {
-  left:41.15%;top:61.9%;width:15%;height:3.3%;background:#001825;
+  left:40.8%;top:58.15%;width:15%;height:3.3%;background:#0e0a07;
   display:flex;gap:.55cqw;align-items:center;font:bold 1.09cqw Georgia,serif;cursor:pointer;
 }
 #save-name #remember {margin:0 .15cqw;width:1.44cqw;height:1.44cqw;accent-color:#57e2ca;color-scheme:dark}
-#lobby #join #login {left:39.55%;top:66%;width:22.1%;height:7.4%}
-#lobby #join #guest {left:39.65%;top:74.6%;width:21.7%;height:5.5%}
-#lobby #join #create {left:46%;top:80.8%;width:9%;height:3.6%}
+#lobby #join #login {left:38.9%;top:62.4%;width:22.35%;height:7.4%}
+#lobby #join #guest {left:39.25%;top:70.9%;width:21.55%;height:5.5%}
+#lobby #join #create {left:45.6%;top:76.9%;width:9%;height:3.6%}
 #lobby #join #settings {left:85.7%;top:90.3%;width:6.4%;height:5.4%}
 #lobby #join #quit {left:94.3%;top:90.3%;width:4.5%;height:5.4%}
 #lobby #join #error:not(:empty), #lobby #picker #status:not(:empty) {
@@ -134,38 +134,31 @@ body > .hatch {
   position:fixed;z-index:1000;pointer-events:auto;
   width:100%;height:100%;padding:0;margin:0;border:none;background:transparent;
 }
-.hatch > div::before {box-shadow:0 2px 6px #000b,inset 0 2px 6px #000a}
-.hatch > div {
-  position:relative;width:50%;overflow:hidden;box-sizing:border-box;
-  background:
-    linear-gradient(90deg,#03071177,transparent 50%,#03071188),
-    repeating-linear-gradient(90deg,#110d11 0 1%,#986439 1% 2%,#492b22 2% 5%,#311d1c 12%,#23151a 16.67%);
-  border-block:clamp(3px,1.5cqw,14px) ridge #c28a44;
-  box-shadow:inset 0 0 10cqw #030710;
-}
-.hatch > div:first-child {border-right:clamp(2px,1cqw,8px) ridge #f0bc63}
-.hatch > div:last-child {border-left:clamp(2px,1cqw,8px) ridge #f0bc63}
-.hatch > div::before {
-  content:"";position:absolute;inset:14% 0;border-block:clamp(5px,4cqw,32px) ridge #775236;
-  background:radial-gradient(circle,#fff6c1 4%,#b4742a 8%,#211312 10%,transparent 14%)
-    center / 20% 5% repeat-x,linear-gradient(#050c1caa,transparent 16% 84%,#050c1caa);
-}
-.hatch > div::after {
-  content:"";position:absolute;top:50%;right:0;translate:50% -50%;
-  width:min(38cqw,30vh);aspect-ratio:1;border-radius:50%;
-  background:radial-gradient(circle,#fff 1%,#54ffee 5%,#028f90 13%,#052333 15%,#f6c575 16%,#602b18 21%,transparent 22%),
-    repeating-conic-gradient(#daa552 0deg 4deg,#0c212d 5deg 30deg);
-  border:clamp(3px,2cqw,14px) ridge #ecae52;box-shadow:0 0 3cqw #020813;
-}
-.hatch.arrival > div {border-inline:none}
-.hatch.arrival > div::after {display:none}
+.hatch > div {position:relative;width:50%;overflow:hidden}
+/* Keep both sockets registered to the source even on wider monitors. */
 .hatch.arrival > div > span {
   position:absolute;top:50%;right:0;translate:50% -50%;
-  width:min(38vw,39vh);aspect-ratio:1;
-  background:url("../img/captains-seal.svg") center/contain no-repeat;
+  width:max(200%,177.69vh);aspect-ratio:1672/941;
+  background:url("../img/sea-gate.png") center/contain no-repeat;
 }
 .hatch.arrival > div:last-child > span {right:auto;left:0;translate:-50% -50%}
-.hatch > div:last-child::after {left:0;right:auto;translate:-50% -50%}
+.arrival i,.arrival i::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse 4.8% 2.8% at 47.15% 46.25%,#01090d 33%,transparent 78%),
+             radial-gradient(ellipse 4.8% 2.8% at 52.85% 46.25%,#01090d 33%,transparent 78%);
+}
+.arrival i::after {
+  background:inherit;transform:scaleX(1.02);
+}
+.arrival.sealed i {animation:ignite .85s ease-in forwards}
+.arrival.sealed span::after {
+  content:"";position:absolute;inset:0;mix-blend-mode:screen;
+  background:radial-gradient(ellipse 6% 6% at 47.15% 46.25%,#cfffff 1%,#08ffe8a6 23%,transparent 86%),
+             radial-gradient(ellipse 6% 6% at 52.85% 46.25%,#cfffff 1%,#08ffe8a6 23%,transparent 86%);
+  animation:spectral 1.4s ease-in-out forwards;
+}
+@keyframes ignite {to{opacity:0}}
+@keyframes spectral {0%,30%{opacity:0}75%{opacity:1}100%{opacity:.55}}
 @media (prefers-reduced-motion:reduce) {
   #roster .portrait span {animation:none;opacity:0}
   #lobby #picker #roster button[aria-pressed]:is(:enabled:hover,:focus-visible) {transform:none}

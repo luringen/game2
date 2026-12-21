@@ -20,7 +20,7 @@ import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
-import { wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, HUB_SPAWNS, INNER_X, INNER_R } from "./map.js";
+import { wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -339,12 +339,6 @@ export class Game {
     this.stateAcc = 0;
     this.sentStates=[];this.sequence=0;
     this.resetPacks();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        this.hubArt??=buildHubCanvas();
-        if(this.place==="hub"&&!this.grounded&&!this.refit)this.room=this.hubArt;
-      });
-    }
   }
 
   resize() {
@@ -825,7 +819,7 @@ export class Game {
         const target=this.screenToWorld(mouse.cssX,mouse.cssY);
         f.angle=Math.atan2(target.y-f.y,target.x-f.x);
       }
-      controls(this,f,pressed,firing,touch,mouse,this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f,this.refit)));
+      controls(this,f,pressed,firing,touch,mouse,this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f)));
       return;
     }
     // V remains available when E is reserved for an arcade or the map table.
@@ -1709,17 +1703,15 @@ export class Game {
 
   setScene(place, mode, mapId = "riviera") {
     const nextMode = mode || this.mode || "dm";
-    const grounded=place==="hub" && this.roomCode==="02";
-    const refit=place==="hub" && this.roomCode==="03";
-    if (this.refit===refit && this.place === place && this.mode === nextMode && this.mapId === mapId && this.room && this.grounded===grounded) return;
+    const grounded=place==="hub";
+    if(this.place===place && this.mode===nextMode && this.mapId===mapId && this.room && this.grounded===grounded)return;
     this.grounded=grounded;
-    this.refit=refit;
     this.mapId = mapId;
     this.place = place;
     this.sentStates.length=0;this.marks=[];this.camera=null;this.ripples=[];this.warning=null;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
-    if(grounded)Object.assign(this.bounds,{minX:1090,maxX:4248,minY:145,maxY:900});
+    if(grounded)Object.assign(this.bounds,{minX:1090,maxX:4248,minY:145,maxY:HUB_H-100});
     this.cargo=null;
     if(nextMode==="harbor"&&place==="arena"){this.arenaKey=null;buildPort(this);return}
     this.packs.length=Math.min(4,this.packs.length);
@@ -1733,8 +1725,8 @@ export class Game {
       this.packs.push({i:4,x:1400,y:982,r:16,ready:true,timer:0,wait:18,pending:0});
     }
     if (place === "hub") {
-      this.blocks = hubBlocks(grounded,refit);
-      this.room = refit ? (this.refitArt??=buildHubCanvas(false,true)) : grounded ? (this.sandbarArt??=buildHubCanvas(true)) : (this.hubArt??=buildHubCanvas());
+      this.blocks = hubBlocks();
+      this.room = this.sandbarArt??=buildHubCanvas();
     } else {
       this.blocks = this.baseBlocks = shotBlocks(nextMode);
       const key=nextMode+":"+mapId;
@@ -2933,7 +2925,7 @@ export class Game {
     if (f.respawn > 0) return;
     if (this.place === "hub") {
       if(atArcade(f,this.grounded)&&!this.invite)return this.openArcade?.();
-      const button = nearbyMap(f,this.refit);
+      const button = nearbyMap(f);
 
       if (button && this.phaseName !== "result") {
         sfx.useBlip();
@@ -3424,7 +3416,7 @@ export class Game {
     if (!f || f.respawn > 0 || this.chatOpen) return "";
     if (this.place === "hub") {
       if (this.phaseName === "result") return "";
-      const button = nearbyMap(f,this.refit);
+      const button = nearbyMap(f);
       if(atArcade(f,this.grounded))return this.input.touch?"Stats":"E · Rivals";
       if (button) return this.input.touch ? "START GAME" : "E  ·  START GAME";
       return "";
@@ -3496,7 +3488,7 @@ export class Game {
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
     if(!this.port)drawBeachLife(ctx, {
-      grounded:this.grounded,refit:this.refit,
+      grounded:this.grounded,
       sky:this.sky,
       time: this.time,
       place: this.place,
@@ -3672,7 +3664,7 @@ export class Game {
       fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       rush:this.rush,point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
-      interacting:this.place==="hub"&&!!(atArcade(this.player,this.grounded)||nearbyMap(this.player,this.refit)),
+      interacting:this.place==="hub"&&!!(atArcade(this.player,this.grounded)||nearbyMap(this.player)),
       player: this.player,
       showCoins: COINS_ON,
 

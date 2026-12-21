@@ -115,7 +115,7 @@ export function lightDeck(c,g,left,top,w,h){
   }
   if(!g.port&&!g.grounded)for(const y of [62,g.room.height-62]){
     for(let x=origin+g.bank+128;x<origin+g.room.width-g.bank-60;x+=394){
-      if((hub&&x<1040)||(g.refit&&y<100&&x>1250&&x<2160)||!visible(x,y,190))continue;
+      if((hub&&x<1040)||(hub&&y<100&&x>1450&&x<2450)||!visible(x,y,190))continue;
       pool(c,x,y,170,night?blood:fire,(1-strength)*(.38+.05*Math.sin(t*9+x)));
       if(phase){
         const flicker=strength*(.41+.09*Math.sin(t*9+x)+.06*Math.sin(t*17+x));

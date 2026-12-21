@@ -36,7 +36,7 @@ function grain(c,x,y,w,h,n){
     c.fillRect(x+rand()*w,y+rand()*h,1+2*rand(),.9);
   }
 }
-function seat(c,{x,y,w,h,turn}) {
+export function seat(c,{x,y,w,h,turn}) {
   c.save();
   c.translate(x+w/2,y+h/2);
   if(turn)c.rotate(turn*Math.PI/2);

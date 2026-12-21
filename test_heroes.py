@@ -8,12 +8,40 @@ import heroes
 import server
 
 
-class LobbySelection(TestCase):
-    def test_only_public_lobbies_are_listed(self):
-        with patch.dict(server.rooms, {"02": server.fresh_room(), "match": server.fresh_room()}, clear=True):
-            rows = server.lobby_list()
-            self.assertEqual([(r["code"], r["title"]) for r in rows],
-                             [("01", "Lobby 1"), ("02", "Lobby 2"), ("03", "Lobby 3")])
+class BelowDeck(TestCase):
+    def test_shared_lobby_and_private_matches(self):
+        async def run():
+            async def join(i):
+                session=dict(id=None,account=f"guest{i}")
+                await server.on_hello(session,None,dict(look="hex",special="hand",
+                    heroProtocol=server.HERO_PROTOCOL),"localhost")
+                self.assertEqual(session["room"],server.HUB_CODE)
+                return session["id"]
+
+            ids=[await join(i) for i in range(14)]
+            hub=server.below_deck()
+            now=server.time.monotonic()
+            server.update_match(hub,.05,now)
+            hub.update(invite=now+20,ready=set(ids[:3]),proposal="dm")
+            await join(14)
+            server.resolve_invite(hub,now)
+            self.assertEqual(len(hub["players"]),15)
+            hub["ready"].add(ids[3])
+            server.resolve_invite(hub,now)
+            arena=next(r for r in server.rooms.values() if r is not hub)
+            self.assertEqual(set(arena["players"]),set(ids[:4]))
+            self.assertEqual(hub["phase"],"hub")
+            self.assertEqual(len(hub["players"]),11)
+            await join(15)
+            server.restart_lobby(arena)
+            self.assertEqual(len(hub["players"]),16)
+            self.assertEqual(list(server.rooms),[server.HUB_CODE])
+            self.assertTrue(all(p["session"]["room"]==server.HUB_CODE for p in hub["players"].values()))
+            server.restart_lobby(hub)
+            self.assertEqual(len(hub["players"]),16)
+
+        with patch.dict(server.rooms,{},clear=True),patch("server.pump"),patch("builtins.print"):
+            asyncio.run(run())
 
 
 class Deathmatch(TestCase):
