@@ -36,7 +36,7 @@ function swag(c,x,y,width,sag){
 }
 
 const bays=[[2433,72,114,145]];
-export function winterView(c,x,y,w,h){
+function winterView(c,x,y,w,h){
   c.save();c.translate(x,y);
   c.shadowColor="#040b14";c.shadowBlur=15;
   box(c,-5,-5,w+10,h+10,18,"#231727","#b48649");

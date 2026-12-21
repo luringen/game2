@@ -41,7 +41,7 @@ def hook_speed(level):
 def hook_cd(p):
     return 7 if p.get("harbor") else 7.5
 
-TRAP=(3850,812)
+TRAP=(4125,1110)
 SHELL_SPREAD=(-.17,-.085,0,.085,.17)
 SHELL_SPEED=850
 SHELL_LIFE=1.0
@@ -576,7 +576,7 @@ class Arena:
     def populate(self):
         if self.port:return
         if self.practice:
-            for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684)]):
+            for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684),(3410,870),(3410,1060)]):
                 key=list(KITS)[i]
                 bot=self.api.new_player(self.room,f"npc{i}",key.title(),(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,

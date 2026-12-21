@@ -62,9 +62,9 @@ export function lightDeck(c,g,left,top,w,h){
   const strength=phase?.strength??0;
   if(!g.port){
     const sky=c.createLinearGradient(0,0,0,g.room.height);
-    sky.addColorStop(0,night?"#12083073":hub?"#44183124":phase?"#06202e42":"#ffe1a134");
-    sky.addColorStop(.55,night?"#30123833":hub?"#ff924008":"#ffd89108");
-    sky.addColorStop(1,night?"#050f3066":"#07204a41");
+    sky.addColorStop(0,hub?"#032f2e65":night?"#12083073":phase?"#06202e42":"#ffe1a134");
+    sky.addColorStop(.55,night?"#30123833":hub?"#00362746":"#ffd89108");
+    sky.addColorStop(1,hub?"#021e23a1":night?"#050f3066":"#07204a41");
     c.fillStyle=sky;c.fillRect(left,top,w,h);
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
@@ -141,7 +141,7 @@ export function lightDeck(c,g,left,top,w,h){
   if(q>0){
     for(let i=0;i<4;i++){
       const x=mid+840*Math.cos(i*1.63+t*.12),y=g.room.height*(.5+.39*Math.sin(i*1.3+t*.18));
-      pool(c,x,y,night?380:495,night?"#8899c7":"#ffcf83",night?.14:.096*(1-strength));
+      pool(c,x,y,night?380:495,hub?"#33f1a0":night?"#8899c7":"#ffcf83",night?.14:.096*(1-strength));
     }
   }
   c.restore();

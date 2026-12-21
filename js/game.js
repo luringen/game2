@@ -3491,7 +3491,7 @@ export class Game {
       else{
         if(inset)hull(ctx,this.calm?0:this.time);
         if(this.grounded){
-          drawCabinEnds(ctx,left,left+2*halfW);
+          drawCabinEnds(ctx,left,left+2*halfW,this.calm?0:this.time);
           ctx.beginPath();ctx.rect(1030,0,width-1030,height);
         }
         else if(this.place==="hub")cabinOutline(ctx,width);

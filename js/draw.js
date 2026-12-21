@@ -2977,7 +2977,21 @@ export function buildHubCanvas() {
   flagshipFloor(ctx,HUB_W-1030,HUB_H);
   ctx.restore();
   paintSaloon(ctx);
-  for(const cover of RANGE_COVER)drawTimber(ctx,cover);
+  for(const cover of RANGE_COVER){
+    drawTimber(ctx,cover);
+    const {x,y,w,h}=cover;
+    ctx.save();ctx.translate(x+w/2,y+h/2);
+    if(w<h)ctx.rotate(Math.PI/2);
+    for(const d of [-1,1]){
+      ctx.fillStyle="#ad7946";ctx.fillRect(d*39-3,-13,6,26);
+      ctx.fillStyle="#f1ca7e";ctx.fillRect(d*39-2,-12,2,23);
+    }
+    ctx.lineWidth=4;ctx.strokeStyle="#d49b50";ctx.fillStyle="#0a2624";
+    ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle="#7deac0";ctx.lineWidth=2;ctx.stroke(new Path2D("M0 -7L6 0L0 7L-6 0Z"));
+    glow(ctx,0,0,44,"#25f59872");
+    ctx.restore();
+  }
   return canvas;
 }
 

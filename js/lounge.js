@@ -66,10 +66,16 @@ export function seat(c,{x,y,w,h,turn,places}) {
   }
   grain(c,-a,-44,w,52,850);
   c.restore();
+  // In the cabin local +Y faces the table. Give the outside a tall
+  // rolled back and leave the lighter, stitched seat edge visible inside.
+  if(places){
+    box(c,11-a,-54,w-22,22,10,wash(c,-54,-32,"#b58e50","#3e7864","#14352a","#061717"),"#1e1411",2);
+    for(let i=20;i<w-14;i+=13)disc(c,i-a,-49,1.3,"#f3c778");
+  }
   const span=(w-32)/count;
   for(let i=0;i<count;i++){
     const u=16-a+i*span;
-    box(c,u,3,span,38,8,leather(3,41),"#071411",2);
+    box(c,u,3,span,38,8,places?wash(c,3,41,"#80ad85","#358567","#195345","#092a24"):leather(3,41),"#071411",2);
     box(c,u+3,6,span-6,28,6,"#b9ecd009","#9fbf8761",1);
     glow(c,u+span*.48,13,18,"#b5d7ab24");
     grain(c,u+3,7,span-6,27,105);
@@ -83,7 +89,7 @@ export function seat(c,{x,y,w,h,turn,places}) {
     for(const v of [-34,23])box(c,u-10,v,20,5,2,brass(c,v,5),"#63351a",1);
     disc(c,u,34,8,"#3e2219");disc(c,u,33,6,brass(c,27,11));disc(c,u,33,3,"#613a1c");
     if(count>1){
-      c.save();c.translate(d*(a-40),5);c.rotate(d*.36);
+      c.save();c.translate(d*(a-40),places?-14:5);c.rotate(d*.36);
       box(c,-17,-14,36,37,8,"#100e0a88",null);
       box(c,-18,-19,36,36,7,wash(c,-20,17,"#bb6550","#742538","#380f21"),"#dfb470",1.5);
       diamond(c,0,-1,14,14,"#531731","#d79350");diamond(c,0,-1,6,8,"#b98445",gold);

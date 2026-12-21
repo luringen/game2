@@ -1,5 +1,6 @@
-import {winterCabin,winterLife,winterView} from "./hearth.js";
-import {metal,stud,barrel,mast,rope,oak,rose,lantern} from "./shipyard.js";
+import {sternKraken} from './stern.js';
+import {winterCabin,winterLife} from "./hearth.js";
+import {metal,stud,barrel,mast,rope,oak,lantern} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
 import {HUB_MAPS,REFIT_TV,deckSofas} from "./map.js";
@@ -86,12 +87,12 @@ function cushions(c){
 
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
-    glow(c,cx,cy,232,"#ffb54240");
+    glow(c,cx,cy,232,"#48c48641");
     c.save();c.translate(cx,cy);c.rotate(-sofa.turn*Math.PI/2);
     const wide=sofa.places===3;
     seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
     if(wide){
-      c.translate(cx<1820?85:-85,-45);
+      c.translate(cx<1820?77:-77,-48);
       c.fillStyle=wash(c,0,66,"#7e2334","#b54a4a","#622539");c.fillRect(-24,0,48,66);
       for(const d of [-17,-11,11,17]){
         c.fillStyle="#e0b16688";c.fillRect(d,0,2,66);c.fillRect(-24,d+35,48,2);
@@ -180,6 +181,18 @@ export function paintSaloon(c){
     beam(c,x,y,length,angle);
   }
   winterCabin(c);
+  // Worn brass inlay framing the practice floor, flush with the planks.
+  c.save();
+  c.strokeStyle="#dcac6559";c.lineWidth=2;
+  for(const inset of [0,9]){
+    c.beginPath();c.roundRect(2954+inset,264+inset,912-2*inset,895-2*inset,68);
+    c.stroke();
+  }
+  for(const x of [2980,3840])for(const y of [291,1132]){
+    c.save();c.translate(x,y);c.rotate(Math.PI/4);
+    c.fillStyle="#ae8148";c.fillRect(-8,-8,16,16);stud(c,0,0);c.restore();
+  }
+  c.restore();
   for(const x of [1120,1460,2170,2570]){
     mast(c,x,254,true);
     c.save();c.translate(x,54);
@@ -333,16 +346,10 @@ function compartment(bow){
     anchor.moveTo(28,-91);anchor.arc(0,-91,28,0,Math.PI*2);
     trace(anchor,[[29,"#150f16"],[21,"#a3612d"],[13,"#efbf70"],[4,"#fff1b1"]]);c.restore();
   }else{
-    // Stern gallery behind a closed rib wall.
-    for(const d of [-1,1])winterView(c,93,670+d*309-72,300,144);
-    c.save();c.translate(245,670);
-    circle(c,172,"#191019");circle(c,168,"#9c6332");circle(c,161,"#181325");
-    for(let i=0;i<10;i++){
-      c.rotate(Math.PI/5);beam(c,0,0,191,0);
-      c.fillStyle=metal(c,170,26);c.beginPath();c.roundRect(170,-12,26,24,8);c.fill();
-    }
-    for(const r of [132,119]){c.beginPath();c.arc(0,0,r,0,7);c.strokeStyle="#c18445";c.lineWidth=8;c.stroke()}
-    circle(c,89,"#0a1c24");rose(c,0,0,85);c.restore();
+    const deep=c.createRadialGradient(221,670,90,221,670,610);
+    deep.addColorStop(0,"#020913");deep.addColorStop(.59,"#012424ed");deep.addColorStop(1,"#0108177a");
+    c.fillStyle=deep;c.fillRect(0,0,544,1340);
+    glow(c,254,585,358,"#00af795c");
   }
   for(const y of [195,490,850,1145]){
     lantern(c,59,y);glow(c,59,y,120,"#ff9b354c");
@@ -351,10 +358,11 @@ function compartment(bow){
   return image;
 }
 
-export function drawCabinEnds(c,left,right){
+export function drawCabinEnds(c,left,right,t){
   if(left<1030){
     const stern=ends[0]??=compartment(false);
     c.drawImage(stern,1030-stern.width,0);
+    sternKraken(c,t);
   }
   if(right>4320)c.drawImage(ends[1]??=compartment(true),4320,0);
 }

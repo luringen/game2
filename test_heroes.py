@@ -435,7 +435,7 @@ class Deathmatch(TestCase):
         sim=heroes.Arena(server,self.room,True)
         sim.now=self.now
         p=self.wick
-        bot,other,_=sim.units
+        bot,other,*_=sim.units
         self.assertTrue(bot["bot"])
         p.update(x=bot["x"]-90,y=bot["y"],level=14,shield=0)
         with patch.object(server,"broadcast") as send:
@@ -499,6 +499,11 @@ class Deathmatch(TestCase):
 
     def test_training_patrol(self):
         sim=heroes.Arena(server,self.room,True)
+        self.assertEqual(len(sim.units),5)
+        for x,y,w,h in server.RANGE_COVER:
+            self.assertTrue(sim.blocked(x+w/2,y+h/2,7))
+        for dx in (0,-105):
+            self.assertFalse(sim.blocked(heroes.TRAP[0]+dx,heroes.TRAP[1],20))
         paths=[[] for v in sim.units]
         for i in range(220):
             sim.tick(.05,self.now+i*.05)
