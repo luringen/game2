@@ -43,7 +43,7 @@ function coin(c,x,y,t){
   oval(c,0,0,9,10,"#995815");skull(c,0,0,.39);
   c.fillStyle="white";c.fillRect(4,-9,3,2);c.restore();
 }
-function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
+function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
 
   if(kits[kind]){
     const look=crew[kind],color=kits[kind].color;
@@ -61,10 +61,10 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
     f.angle+=Math.atan2(Math.sin(a-f.angle),Math.cos(a-f.angle))*k;
     animateCrew(f,dt);
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
-    f.brine=slow;f.stun=stun;
+    f.brine=slow;f.stun=stun;f.air=air;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
     drawCharacter(c,f,g.time,g.sky);
-    c.save();c.translate(f.x,f.y);
+    c.save();c.translate(f.x,f.y-62*Math.sin(Math.PI*air/.75));
     c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#091720";
     if(stun||slow){
       c.fillStyle=stun?"#ffcd65":"#8affff";
@@ -79,6 +79,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
   const elite=kind==="captain",gun=kind==="gunner",crab=kind==="crab";
   const color=wind?"#ff7245":elite?"#e2a5ff":gun?"#ffba61":"#58ead4";
   oval(c,3,10,20,9,"#040e1aad");
+  if(air)c.translate(0,-62*Math.sin(Math.PI*air/.75));
   if(elite)c.scale(1.28,1.28);
   if(wind){
     c.save();c.rotate(a);
@@ -119,7 +120,52 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun],t,g){
   }
   c.restore();
 }
-function zone(c,[owner,slot,x,y,r,left],me,t){
+function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
+  c.save();c.translate(x,y);c.rotate(a);
+  c.globalAlpha*=Math.min(1,left*10);
+  const water=c.createLinearGradient(-68,0,9,0);
+  water.addColorStop(0,"#0235a000");
+  water.addColorStop(.55,"#005fca90");
+  water.addColorStop(.83,"#04dce9dc");
+  water.addColorStop(1,"#eaffff");
+  const stride=2*r/count;
+  const crest=v=>5*Math.sin(.096*v+t*10)+3*Math.cos(.22*v-t*13);
+  // Only draw uninterrupted spans of the wave that still survive cover.
+  for(let i=0;i<count;){
+    if(!(mask&(1<<i))){i++;continue}
+    const start=i*stride-r;
+    while(i<count&&(mask&(1<<i)))i++;
+    const end=i*stride-r;
+    c.beginPath();c.moveTo(-68,start);
+    for(let v=start;v<=end;v+=2)c.lineTo(crest(v),v);
+    c.lineTo(-68,end);c.closePath();c.fillStyle=water;c.fill();
+    c.save();c.clip();
+    for(let j=1;j<=4;j++){
+      c.beginPath();
+      for(let v=start;v<=end;v+=2)c.lineTo(crest(v+j*3)-j*j*3,v);
+      c.strokeStyle=j===1?"#edffff":"#95faff77";c.lineWidth=j===1?4:1.5;c.stroke();
+    }
+    // Curled sheets folding back into the wake.
+    for(let v=start+8;v<end;v+=19){
+      const x=crest(v),length=28+13*Math.sin(t*7+v);
+      c.beginPath();c.moveTo(x,v-8);
+      c.bezierCurveTo(x-3,v+5,-length,v-12,-length-12,v+7);
+      c.quadraticCurveTo(-length,v-5,x,v+9);
+      c.fillStyle="#62fff963";c.fill();
+      c.beginPath();c.arc(-length,v+4,5,3,6.6);
+      c.strokeStyle="#bfffffa3";c.lineWidth=1.3;c.stroke();
+    }
+    c.restore();
+    for(let v=start;v<end;v+=3){
+      const phase=(t*2.7+v*1.713+300)%1;
+      c.fillStyle=friendly?"#caffff":"#ffc69b";
+      c.beginPath();c.arc(crest(v)+Math.sin(v*7)*phase*22,v,2.7*(1-phase),0,7);c.fill();
+    }
+  }
+  c.restore();
+}
+function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t){
+  if(slot==="wave")return tidalWall(c,x,y,r,a,mask,count,t,left,owner===me);
   if(slot==="ice"||slot==="r")return field(c,x,y,r,left,slot==="ice",owner===me,t);
   c.save();c.translate(x,y);
   oval(c,0,0,r,r,"#ffa45221",owner===me?"#80ffdf":"#ff8b67");
@@ -127,7 +173,6 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
   c.restore();
 }
 function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
-  if(key==="hex2")key="hex";
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
   const color=special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
@@ -388,7 +433,7 @@ export function battleArt(c,g){
         c.restore();
       }
       if(m.slot!=="a")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
-      if(m.slot==="e"&&m.look!=="hex"&&m.look!=="hex2"){
+      if(m.slot==="e"&&m.look!=="hex"&&m.look!=="riptide"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);
       }

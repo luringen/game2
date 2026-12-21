@@ -1,4 +1,5 @@
-import {hexTexture} from "./hex.js";
+export const shark=new Image();
+shark.src="img/riptide.png";
 import {fleet} from "./fleet.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
@@ -18,7 +19,8 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
   [key,{key,name:({brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
-crew.hex2={...crew.hex,key:"hex2",name:"Hex2"};
+crew.riptide={key:"riptide",name:"Riptide",body:"#4edefb",cloth:"#223456",skin:"#7288c8",
+  accent:"#e9ba62",boot:"#452c36",gun:"#244563",gunTrim:"#69ffff"};
 
 export const stormAtlas=new Image();
 stormAtlas.src="img/refit.webp";
@@ -126,7 +128,7 @@ for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","he
   strips.set(key,image);
 }
 
-export const portraitSources=[hexTexture,front.image,atlas,stormAtlas,...strips.values()];
+export const portraitSources=[shark,front.image,atlas,stormAtlas,...strips.values()];
 
 export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const sector=((viewIndex??angle*4/Math.PI)%8+8)%8;

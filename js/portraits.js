@@ -10,7 +10,7 @@ const poses = {
   wick:   [1409,283,1411,256,3.2,"#39ffb6"],
   rook:   [291,595,302,535,4.1,"#ff5166"],
   hex:    [523,602,441,580,3.5,"#ff64ff"],
-  hex2:   [732,616,652,561,3,"#ea74ff"],
+  riptide:[732,616,652,561,3,"#55efff"],
   pearl:  [972,603,972,529,3.8,"#bbccff"],
   brine:  [1190,599,1196,538,4.3,"#9fddff"],
   dredge: [1410,605,1412,567,3.6,"#3affef"]
@@ -18,7 +18,7 @@ const poses = {
 const eyes={
   jarl:[283,246,305,249],jet:[505,255,542,263],astra:[728,239,765,239],
   echo:[940,253,977,252],tick:[1179,258,1214,255],wick:[1400,254,1424,254],
-  rook:[282,563,307,565],hex:[509,575,536,576],hex2:[716,596,753,597],
+  rook:[282,563,307,565],hex:[509,575,536,576],
   pearl:[962,580,987,580],brine:[1178,566,1205,566],dredge:[1401,564,1423,563]
 };
 const still=matchMedia("(prefers-reduced-motion: reduce)");
@@ -106,6 +106,11 @@ export function animatePortrait(tile,left,top,width,height){
   art.style.setProperty("--tempo",period+"s");
   art.style.setProperty("--phase",-(left+top)%31/9+"s");
   art.style.setProperty("--tint",tint);
+  if(key==="riptide"){
+    art.innerHTML='<span class="reef"><span class="breathing"></span></span><b>Riptide</b>';
+    tile.append(art);
+    return;
+  }
   const torso=document.createElement("span");
   torso.className="breathing";
   const head=document.createElement("span");

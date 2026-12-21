@@ -332,7 +332,7 @@ function selectLook(look) {
 
 // Portrait order and bounds in the 1672 × 941 selection illustration.
 const pirates = ["jarl","jet","astra","echo","tick","wick",
-                 "rook","hex","hex2","pearl","brine","dredge"];
+                 "rook","hex","riptide","pearl","brine","dredge"];
 const columns = [[159,379],[392,608],[620,832],[845,1058],[1069,1281],[1293,1510]];
 pirates.forEach((key,i)=>{
   const tile = document.createElement("button");

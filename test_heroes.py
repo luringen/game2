@@ -226,7 +226,7 @@ class Deathmatch(TestCase):
         self.assertEqual(ids,list(range(event["firstShot"],event["firstShot"]+event["pellets"])))
 
     def test_playable_roster(self):
-        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","hex2","tick"}
+        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
         self.assertEqual(set(server.LOOKS),expected)
         self.assertEqual(set(heroes.KITS),expected)
 
@@ -279,12 +279,40 @@ class Deathmatch(TestCase):
         self.assertGreater(heroes.public(p,self.now)["cds"][2],2)
         self.assertEqual(p["x"],900)
 
-    def test_hex2_uses_hex_vortex(self):
-        self.assertEqual(heroes.KITS["hex2"],heroes.KITS["hex"])
-        self.hex.update(look="hex2")
-        self.sim.cast(self.hex,"e",0)
-        zone=self.sim.zones[-1]
-        self.assertEqual((zone["slot"],zone["end"]),("r",self.now+2))
+    def test_tidal_wall(self):
+        self.hex.update(look="riptide",x=1100)
+        self.wick.update(x=1290,y=1150)
+        self.rook.update(x=1290,y=1290)
+        self.pearl.update(x=1290,y=1360)
+        for _ in range(2):self.sim.cast(self.hex,"e",0)
+        self.assertEqual(len(self.sim.zones),1)
+        z=self.sim.zones[0]
+        self.assertEqual(z["slot"],"wave")
+        self.sim.now+=.27
+        self.sim.update_zone(z,.27)
+        for v in (self.wick,self.rook):
+            self.assertEqual(v["air"],self.sim.now+.75)
+            self.assertEqual(v["root"],v["air"])
+        self.assertFalse(self.pearl["air"] or self.hex["air"])
+        self.sim.now+=1
+        self.assertFalse(self.sim.update_zone(z,1))
+
+    def test_wall_lanes_and_shield(self):
+        self.hex.update(look="riptide",x=2750,y=500)
+        self.wick.update(x=2970,y=500)
+        self.rook.update(x=2970,y=400)
+        self.pearl.update(x=2970,y=600,a=math.pi,wall_end=self.now+2)
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        sim.units=[self.wick,self.rook,self.pearl]
+        sim.cast(self.hex,"e",0)
+        z=sim.zones[0]
+        sim.now+=.4
+        sim.update_zone(z,.4)
+        self.assertFalse(self.wick["air"])  # behind the range post
+        self.assertGreater(self.rook["air"],sim.now)
+        self.assertFalse(self.pearl["air"])  # facing the wave with shield raised
+        self.assertNotEqual(z["lanes"],(1<<heroes.WAVE_LANES)-1)
 
     def test_knife(self):
         self.sim.cast(self.wick,"q",0)

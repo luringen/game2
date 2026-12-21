@@ -16,6 +16,7 @@ export const kits={};
 for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["wick","#41ff96","laser","Verdant Beam","Soul Hook","Catch, pull halfway, then reel in and stun for 1s.",8,"hook"],
   ["rook","#ff596a","shell","Black Powder","Blood Pact","Fire faster and steal life for five seconds.",13,"wall"],
+  ["riptide","#41ecff","pistol","Reefbreaker","Tidal Wall","Send a wall of water forward. Enemies caught are lifted for 0.75s.",10,"wave"],
   ["hex","#cf89ff","arc","Void Staff","Vortex","Pull enemies into a vortex for two seconds.",10,"vortex"],
   ["pearl","#b5caff","blade","Stormblade","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
   ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
@@ -24,7 +25,7 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Knife","Lethal slash. At level 11, follow with three light blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
-kits.hex2=kits.hex;
+
 const stormSkills={
   rewind:["rewind","Retrace your last 3 seconds in four blinks. Restore your position and HP from that moment."],
   titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
@@ -118,7 +119,7 @@ export function heroEvent(g,m){
       if(f.isPlayer){g.shake=4;sfx.cue(26)}
     }
     if(m.look==="tick"&&m.slot==="e")return;
-    const hz=k?.hz??{wick:260,rook:112,hex:417,hex2:417,pearl:656,brine:830,dredge:88}[m.look];
+    const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(m.look==="jet"&&m.slot==="a"&&m.n===3){
       if(audible)jetSound(m,f);

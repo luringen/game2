@@ -5,6 +5,7 @@ import {shuriken} from "./spell-art.js";
 const motifs={
   wick:["#49ffb1","#016a57",.7,.6,32],
   rook:["#ff7256","#8a1232",1.3,1.3,17],
+  riptide:["#70fcff","#08689e",.92,.8,20],
   hex:["#de8bff","#5512a1",.76,.9,22],
   pearl:["#b5caff","#5143ab",.64,1.4,26],
   brine:["#89eeff","#3258d1",.82,.7,24],

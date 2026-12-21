@@ -18,7 +18,10 @@ _catalog=Path(__file__).with_name("js").joinpath("fleet.js").read_text(encoding=
 STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,profile in
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
-KITS["hex2"] = KITS["hex"]
+KITS["riptide"] = (110,"pistol",10)
+WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
+WAVE_LANES = 15
+LIFT_TIME = .75
 XP=(0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580)
 TRAINING_ORBS=[(3466+98*i,202) for i in range(7)]
 REFIT_ORBS=[(2976+98*i,202) for i in range(7)]
@@ -305,6 +308,9 @@ class Arena:
                 p.update(rewind=(a,now,0,tuple(p["timeline"])),root=now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)
                 self.rewind(p)
             elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1,"astra":2}[key]
+            elif key=="riptide":
+                self.zones.append(dict(p=p,x=p["x"],y=p["y"],slot="wave",a=a,r=WAVE_WIDTH/2,
+                                       end=now+WAVE_RANGE/WAVE_SPEED,at=now,hits=set(),lanes=(1<<WAVE_LANES)-1))
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
             elif key=="rook":p.update(drain_end=max(p.get("drain_end",0),now+5),rapid=now+5,drain_credit=0)
             elif key=="pearl":p.update(origin=pos(p),shadow=now+5,hidden=now+3)
@@ -313,8 +319,8 @@ class Arena:
                 self.barrels.append(bomb)
                 if any(dist((x,y),pos(v))<=38 for v in self.targets(p)):self.explode(bomb)
             else:
-                self.zones.append(dict(p=p,x=x,y=y,r=166,slot="r" if key in ("hex","hex2") else "ice",
-                                       end=now+(2 if key in ("hex","hex2") else 4),next=now))
+                self.zones.append(dict(p=p,x=x,y=y,r=166,slot="r" if key=="hex" else "ice",
+                                       end=now+(2 if key=="hex" else 4),next=now))
             return
         origins=[pos(p)]
         if p["shadow"]>now and slot in ("a","r"):origins.append(p["origin"])
@@ -413,7 +419,37 @@ class Arena:
                 return False
         return b["left"]>.01
 
+    def advance_wave(self,z):
+        # Sweep each section independently so cover cuts a gap in the crest.
+        now=min(self.now,z["end"])
+        distance=(now-z["at"])*WAVE_SPEED
+        z["at"]=now
+        ux,uy=cos(z["a"]),sin(z["a"])
+        stride=WAVE_WIDTH/WAVE_LANES
+        steps=max(1,ceil(distance/10))
+        for _ in range(steps):
+            z["x"]+=ux*distance/steps
+            z["y"]+=uy*distance/steps
+            for i in range(WAVE_LANES):
+                side=(i+.5)*stride-z["r"]
+                if z["lanes"]&(1<<i) and self.blocked(z["x"]-uy*side,z["y"]+ux*side,stride/2):
+                    z["lanes"]&=~(1<<i)
+            if not z["lanes"]:return False
+            for v in self.targets(z["p"]):
+                if v["id"] in z["hits"]:continue
+                dx,dy=v["x"]-z["x"],v["y"]-z["y"]
+                if abs(dx*ux+dy*uy)>22:continue
+                lane=int((dy*ux-dx*uy+z["r"])//stride)
+                if not 0<=lane<WAVE_LANES or not z["lanes"]&(1<<lane):continue
+                z["hits"].add(v["id"])
+                if self.api.blocks_shot(self.room,v,z["a"],0):continue
+                until=self.now+LIFT_TIME
+                v.update(air=max(v.get("air",0),until),root=max(v.get("root",0),until),stun_end=max(v.get("stun_end",0),until),
+                         rope=None,hook_until=0,dash_end=0,vortex_end=0)
+        return now<z["end"]
+
     def update_zone(self,z,dt):
+        if z["slot"]=="wave":return self.advance_wave(z)
         if self.now>=z["end"]:return False
         pulse=self.now>=z["next"]
         if pulse:z["next"]=self.now+.4
@@ -662,10 +698,11 @@ class Arena:
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
                             v["caught"][0]["id"] if v.get("caught") else None,
-                            int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now)]
+                            int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now),round(max(0,v.get("air",0)-self.now),3)]
                            for v in self.units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
-                    zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)] for z in self.zones],
+                    zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
+                           +([z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else []) for z in self.zones],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

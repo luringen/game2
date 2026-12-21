@@ -12,13 +12,13 @@ import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
-import { crew, pirateBody } from "./crew.js";
+import { crew, pirateBody, shark } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, REFIT_TV, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
 
 const INK = "#242238";
 
-import {drawHex} from "./hex.js";
+
 export const LOOKS = crew;
 
 export const SPRITES = {};
@@ -1924,6 +1924,7 @@ const kitTrim={
   echo:["#a26394","#352235","#ffcc65","#c498aa",1,"buckle"],
   rook:["#6d3543","#211824","#ffd264","#fc4361",1.08,"buckle"],
   pearl:["#8083c8","#181d43","#fff2dc","#b4edff",.94,"lace"],
+  riptide:["#27b3cb","#142447","#fbc462","#89fdff",1,"gem"],
   hex:["#b75dda","#411755","#ffb962","#db90fa",1,"gem"],
   brine:["#86daff","#213676","#a1faff","#b8bdff",.95,"gem"],
   astra:["#beda6b","#23514a","#ffda93","#ffecca",1.14,"talon"],
@@ -1988,6 +1989,7 @@ function wickMist(c,t,breath,walk){
 }
 
 function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
+  if(look.key==="riptide")return drawRiptide(ctx,f,angle,step,breath,flash,time);
   const xAim=Math.cos(angle),yAim=Math.sin(angle);
   const run=f.runWeight??(f.moving?1:0);
   const gait=look.key==="astra"&&f.hero?.storm>0?0:f.gait??(f.moving?1:0);
@@ -2086,7 +2088,7 @@ function castFocus(c,hex,kick,t,age){
 }
 
 const styles={
-  wick:["#43ff96",1,.7],rook:["#ff596a",-1,1.3],hex:["#d07aff",1,1.1],
+  riptide:["#43e4ff",1,1.05],wick:["#43ff96",1,.7],rook:["#ff596a",-1,1.3],hex:["#d07aff",1,1.1],
   pearl:["#b5caff",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
 };
 // Joint and weapon share one local coordinate system. The forehand
@@ -2376,40 +2378,48 @@ function stormArt(c,f,t,left){
   }
 }
 
-// Render the live weapon into the model's depth plane. Sample the hands
-// from that same transform so the mesh follows recoil and melee swings.
-const gearLayers=new Map();
-const targets=[];
-function captureGrip(c,x,y,side=1){
-  const m=c.getTransform(),scale=c.canvas.width/200;
-  targets[side<0?0:1]=[(m.a*x+m.c*y+m.e)/scale-100,(m.b*x+m.d*y+m.f)/scale-100,0,Math.atan2(m.b,m.a)];
-}
-function renderHex2(c,f,t,sky,step,breath,armed){
-  targets.length=0;
-  let g;
-  if(armed&&!f.hero)return false;
-  if(armed){
-    const m=c.getTransform(),size=Math.hypot(m.a,m.b)>2?1200:400;
-    g=gearLayers.get(size);
-    if(!g){
-      const canvas=document.createElement("canvas");
-      canvas.width=canvas.height=size;
-      g=canvas.getContext("2d");
-      gearLayers.set(size,g);
+// Four painted views, mirrored for the port side. Keep the footing stable
+// while the shoulders roll and the tide gathers around the gauntlets.
+function drawRiptide(c,f,angle,step,breath,flash,t){
+  if(!shark.naturalWidth)return;
+  const pitch=Math.sin(f.viewIndex==null?angle:f.viewIndex*Math.PI/4);
+  const side=f.gripSide??(Math.cos(angle)<0?-1:1);
+  const view=pitch>.38?0:pitch>-.38?1:pitch>-.92?2:3;
+  const size=shark.naturalWidth/2;
+  const surge=f.spell==="e"&&f.castAge!=null?Math.sin(Math.PI*f.castAge/.38):0;
+  c.save();
+  c.scale(side<0?-1:1,1);
+  c.translate(0,17);
+  c.rotate(.047*step+.09*surge);
+  c.scale(1+.012*breath,1-.012*breath);
+  if(flash>.1)c.filter="brightness("+(1+flash)+")";
+  const sx=view%2*size,sy=(view>>1)*size;
+  // Pivot at the trouser cuffs. The profile has overlapping boots, so
+  // rock them together rather than cutting through the forward shoe.
+  if(Math.abs(step)<.02){
+    c.drawImage(shark,sx,sy,size,size,-32,-58,64,64);
+  }else{
+    const seam=478,h=64*seam/size;
+    c.drawImage(shark,sx,sy,size,seam,-32,-58,64,h);
+    for(const leg of (view===1?[1]:[-1,1])){
+      const w=view===1?size:size/2,offset=leg===1?size-w:0;
+      const swing=leg*step;
+      c.save();
+      c.translate(-32+64*offset/size,h-58);
+      c.transform(1,0,swing*(f.walkX??1)*side*.37,1-.23*Math.max(0,swing),0,0);
+      c.drawImage(shark,sx+offset,sy+seam,w,size-seam,0,-.35,64*w/size,64-h+.35);
+      c.restore();
     }
-    g.setTransform(size/200,0,0,size/200,size/2,size/2);
-    g.clearRect(-100,-100,200,200);
-    const view=f.shotView;
-    if(view)f.shotView=view.multiply(m).multiply(g.getTransform().inverse());
-    if(f.hero.buff[0]){
-      g.save();g.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
-      heroGrip(g,f,crew.hex,t,captureGrip);
-      g.restore();
-    }
-    heroGrip(g,f,crew.hex,t,captureGrip);
-    if(f.shotView)f.shotView=view;
   }
-  return drawHex(c,f,t,sky,targets,step,breath,g?.canvas);
+  for(const x of (view===1?[-2]:[-17,18])){
+    glow(c,x,-20,10+surge*12,"#14faff61");
+    for(let i=0;i<3;i++){
+      const phase=(t*1.6+i/3+1)%1;
+      c.fillStyle="rgba(170,255,255,"+(1-phase)+")";
+      c.beginPath();c.arc(x+8*Math.sin(i*4+t*6),-17-phase*12,1-phase*.75,0,7);c.fill();
+    }
+  }
+  c.restore();
 }
 
 export function drawCharacter(ctx, f, time, sky=null) {
@@ -2450,8 +2460,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
     }
     ctx.restore();
   }
-  const hex2=f.look.key==="hex2";
-  const look=hex2?crew.hex:f.look;
+  const look=f.look;
   const flash = f.hitFlash || 0;
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
@@ -2492,28 +2501,34 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const dance=f.hero?.buff[3]>0;
   if(dance){ctx.translate(0,-8*Math.abs(Math.sin(time*8)));ctx.rotate(.22*Math.sin(time*8))}
   if(f.hero?.buff[2]&&f.root){ctx.globalAlpha*=.68;glow(ctx,0,0,54,"#3dfbefc9")}
-  if(f.hero?.buff[1])ctx.translate(0,-62*Math.sin(Math.PI*f.hero.buff[1]/.75));
+  const lift=62*Math.sin(Math.PI*(f.hero?.buff[1]||f.air||0)/.75);
+  if(lift>0){
+    ctx.strokeStyle="#88ffffaf";ctx.lineWidth=2;
+    for(let i=0;i<3;i++){
+      ctx.beginPath();ctx.ellipse(0,14-lift*i/3,23-i*4,6,0,time*11+i*2,time*11+i*2+4);
+      ctx.stroke();
+    }
+    ctx.translate(0,-lift);
+  }
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(angle),side=Math.cos(angle);
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
   ctx.scale(1.22,1.22);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  if(!hex2 || !renderHex2(ctx,f,time,sky,step,breath,armed)){
-    if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
-    if(armed){
-      if(f.hero?.buff[0]){
-        ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
-        drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
-        ctx.restore();
-      }
-      drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
+  if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
+  if(armed){
+    if(f.hero?.buff[0]){
+      ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
+      drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
+      ctx.restore();
     }
-    if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
+    drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
   }
+  if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - 62 - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const plateY = f.y - lift - 62 - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();

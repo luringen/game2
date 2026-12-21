@@ -139,6 +139,20 @@ body #lobby #join, body #lobby #picker {
   transform-origin:50% 80%;
   --motion:inhale;
 }
+#roster [data-look=riptide] .reef {
+  position:absolute; inset:5% 3% 18%; border-radius:14% 14% 5% 5%; opacity:1;
+  background:radial-gradient(ellipse at 50% 62%,#057e99,#092443 59%,#060814 95%);
+}
+#roster [data-look=riptide] .breathing {
+  inset:auto -6% 1%; aspect-ratio:1; mask:none; opacity:1;
+  background:url("../img/riptide.png") 0 0/200% 200% no-repeat;
+  filter:drop-shadow(0 .3cqw .22cqw #0009);
+}
+#roster [data-look=riptide] b {
+  position:absolute; inset:83% 15% 5%; display:grid; place-items:center;
+  background:#06171e; color:#ffe392; font:bold 1.57cqw Georgia,serif;
+  text-shadow:0 .1cqw .17cqw black;
+}
 #roster .nod {
   mask:radial-gradient(ellipse 42% 42% at var(--pivot),black 48%,transparent 87%);
   transform-origin:var(--pivot);
