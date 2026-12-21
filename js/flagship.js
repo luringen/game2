@@ -1,4 +1,4 @@
-import {deckOutline,WORLD_W,DM_EDGE,DM_W} from "./map.js";
+import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX,outerY} from "./map.js";
 import {gun,metal,stud,railSection,rope,lantern,mast} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
@@ -175,7 +175,7 @@ export function flagship(c){
   c.restore();
   // Place fittings on the seaward side of the collision line.
   c.save();
-  const outside=new Path2D();outside.rect(0,0,WORLD_W,DM_W);outside.addPath(localHull);
+  const outside=new Path2D();outside.rect(0,DM_X,WORLD_W,DM_W);outside.addPath(localHull);
   c.clip(outside,"evenodd");
   for(const [w,color] of [[94,"#040e16"],[84,"#68402d"],[77,"#271919"],[70,"#a98051"]])stroke(c,localHull,w,color);
   c.restore();
@@ -194,20 +194,20 @@ export function flagship(c){
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+14);
     for(const y of [610,945,1200,1640,1900,2180]){
-      c.save();c.translate(x,y);c.scale(1.16,1.16);gun(c,0,0,d);
+      c.save();c.translate(x,outerX(y));c.scale(1.16,1.16);gun(c,0,0,d);
       for(const z of [-17,17]){disk(c,0,z,9,metal(c,-9,18));stud(c,0,z)}
       c.restore();
     }
     // Quarter galleries and paired bow guns follow the rake of the rail.
     for(const [dx,y,a] of [[599,118,-.93],[773,338,-.43],[750,2590,.72],[473,2820,.92]]){
-      c.save();c.translate(center+d*dx,y);c.rotate(d*a);gun(c,0,0,d);c.restore();
+      c.save();c.translate(outerY(center+d*dx),outerX(y));c.rotate(d*a);gun(c,0,0,d);c.restore();
     }
-    c.save();c.translate(center+d*113,3081);c.rotate(-d*.374);
+    c.save();c.translate(outerY(center+d*113),outerX(3081));c.rotate(-d*.374);
     rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
   }
   // Paired pennants are wrapped around the rail, outside the traversable deck.
   for(const d of [-1,1])for(const y of [730,1960]){
-    c.save();c.translate(center+d*(center-DM_EDGE+14),y);c.rotate(Math.PI/2);
+    c.save();c.translate(center+d*(center-DM_EDGE+14),outerX(y));c.rotate(Math.PI/2);
     const cloth=new Path2D("M-62 -103 Q0 -88 62 -103 L51 -71 V71 L62 103 Q0 88 -62 103 L-51 71 V-71Z");
     c.fillStyle=wash(c,-103,103,"#794996","#39114d","#190e27","#43185a","#784895");
     c.fill(cloth);stroke(c,cloth,3,gold);
@@ -228,9 +228,9 @@ export function shipRig(c,t,sky,world){
   const wind=1+(sky?.wind||0)/200;
   c.save();
   shipAxes(c);
-  if(!view||view.top<70){
+  if(!view||view.top<DM_X+70){
     const flag=sprite("ensign",235,290,ensign);
-    c.save();c.translate(center,25);c.rotate(Math.PI);
+    c.save();c.translate(center,DM_X+25);c.rotate(Math.PI);
     for(let i=0;i<290;i+=5){
       const offset=15*(i/290)*Math.sin(i*.031-t*3*wind);
       c.drawImage(flag,0,i,235,5,-117+offset,i,235,5.6);
@@ -239,7 +239,7 @@ export function shipRig(c,t,sky,world){
     for(const x of [-132,132])disk(c,x,0,13,gold);
     c.restore();
   }
-  if(!view||view.bottom>3020)c.drawImage(sprite("prow",600,340,prow),center-300,3050);
+  if(!view||view.bottom>DM_X+DM_W-100)c.drawImage(sprite("prow",600,340,prow),center-300,DM_X+DM_W-70);
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+15);
     if(view&&(view.top>2020||view.bottom<780||(d<0?view.left>x+90:view.right<x-90)))continue;

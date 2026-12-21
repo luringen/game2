@@ -8,6 +8,18 @@ import server
 
 
 class Deathmatch(TestCase):
+    def test_expanded_hull_keeps_central_layout(self):
+        self.assertEqual(server.DM_CENTER,(1400,1220))
+        self.assertEqual(server.DM_CENTERS,[(695,810),(2090,765),(690,1665),(2115,1665)])
+        left,right=server.horizontal_limits("dm")
+        self.assertEqual(right-left,round(3024*1.15))
+        self.assertEqual(server.DM_H-2*server.DM_EDGE,round(1720*1.15))
+        for x,y,dx,dy in [(-155,1220,-1,0),(3323,1220,1,0),
+                          (1400,231,0,-1),(1400,2209,0,1)]:
+            with self.subTest(rail=(x,y)):
+                self.assertTrue(server.walkable(x-21*dx,y-21*dy))
+                self.assertTrue(server.outside_hull(x-19*dx,y-19*dy,20))
+
     def test_open_deck_and_bow_routes(self):
         pools = [(1450,1700),(1450,740)]
         for x,y in pools:
@@ -17,7 +29,7 @@ class Deathmatch(TestCase):
         for start in [*server.DM_SPAWNS,*server.DM_CENTERS,*server.DM_HEALS,*pools]:
             with self.subTest(start=start):
                 self.assertTrue(server.walkable(*start))
-                for goal in [(3010,1220),(120,1220)]:
+                for goal in [(3260,1220),(-100,1220)]:
                     prev=start
                     path = server.navigation.route(start,goal)
                     self.assertTrue(path)
@@ -31,7 +43,8 @@ class Deathmatch(TestCase):
             for dx,dy in [(145,0),(-145,0),(0,158),(0,-158)]:
                 with self.subTest(center=(x,y),direction=(dx,dy)):
                     entry=(x+dx,y+dy)
-                    open_side=vertical==bool(dy)
+                    self.assertTrue(vertical)
+                    open_side=bool(dy)
                     self.assertEqual(server.deck_clear(self.room,entry,(x,y),server.RADIUS),open_side)
                     self.assertEqual(server.navigation.clear(entry,(x,y)),open_side)
                     self.assertEqual(server.clear_shot(self.room,entry,(x,y)),open_side)
@@ -50,7 +63,7 @@ class Deathmatch(TestCase):
             self.assertTrue(server.room_blocked(self.room,x-19,y+30,20))
 
     def test_rail_hooks_and_dash(self):
-        for x,y,a in [(2800,1220,0),(300,1220,3.142),(2710,1690,.83)]:
+        for x,y,a in [(3010,1220,0),(30,1220,3.142),(2920,1750,.83)]:
             p=self.wick
             p.update(x=x,y=y,hook_until=0)
             p["cd"]["hook"]=0
@@ -461,8 +474,8 @@ class Deathmatch(TestCase):
             edge=server.WALL+server.RADIUS
             p.update(x=1220,y=1220)
             for tx,ty in [(2200,1220),(2200,1120),(2850,1120),(2850,1220),
-                          (server.DM_W-edge,1220),(2850,1220),(2850,1120),(2200,1120),
-                          (2200,1220),(500,1220),(500,1100),(200,1100),(200,1220),(edge,1220)]:
+                          (server.DM_X+server.DM_W-edge,1220),(2850,1220),(2850,1120),(2200,1120),
+                          (2200,1220),(500,1220),(500,1100),(80,1100),(80,1220),(server.DM_X+edge,1220)]:
                 for _ in range(190):
                     if (p["x"],p["y"])==(tx,ty):break
                     self.now+=.05

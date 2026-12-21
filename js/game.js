@@ -8,7 +8,7 @@ import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
-import {hullContact,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
+import {hullContact,DM_X,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
 import {playOfGame,startReplay,treasureArt,weaponName} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
@@ -3424,7 +3424,7 @@ export class Game {
         ctx.clip();
       }
     }
-    if(!this.port)ctx.drawImage(this.room,0,0);
+    if(!this.port)ctx.drawImage(this.room,dm?DM_X:0,0);
     if(dm){shipRig(ctx,this.calm?0:this.time,this.sky,{left,top,right:left+2*halfW,bottom:top+2*halfH});ctx.clip(hullPath)}
     if(this.port)portArt(ctx,this);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){

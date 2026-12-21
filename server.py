@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 16
+HERO_PROTOCOL = 17
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -172,6 +172,9 @@ def pack_spots(room):
     if room["mode"]=="hill":return HILL_NORTH if room.get("north_pack") else HILL_PACKS
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
+def arena_x(room):
+    return DM_X if room["mode"]=="dm" else 0
+
 def arena_width(room):
     if room['mode']=='dm':return DM_W
     return FORT_WIDTH if room["mode"] in WIDE else WORLD_W
@@ -225,7 +228,7 @@ COVER = {
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
-DM_W, DM_H, DM_EDGE, DM_PAD = 3120, WORLD_W, 360, 728
+DM_X, DM_W, DM_H, DM_EDGE, DM_PAD = -203, 3574, WORLD_W, 231, 728
 DM_CENTER=(WORLD_H//2+DM_PAD,DM_H//2)
 
 # Ship artwork uses transverse, longitudinal coordinates. World +X points to the bow.
@@ -235,33 +238,37 @@ def deck_point(u,v):
 def deck_box(u,v,w,h):
     return v,DM_H-u-w,h,w
 
+def outer_point(x,y):
+    # Match Math.round in map.js, including negative stern coordinates.
+    return tuple(math.floor(c+(v-c)*1.15+.5) for c,v in zip(DM_CENTER,(x,y)))
+
 # Inner face of the port rail. Starboard is its mirror (see js/map.js).
-DM_SIDE=((735,48),(525,210),(360,560),(360,2290),(450,2500),(660,2740),(930,2950),(1110,3072))
+DM_SIDE=tuple(outer_point(v,u)[::-1] for u,v in ((735,48),(525,210),(360,560),(360,2290),(450,2500),(660,2740),(930,2950),(1110,3072)))
 DM_PLANES=tuple((x,y,(u-x)/(v-y),math.hypot(u-x,v-y)/(v-y))
                 for (x,y),(u,v) in zip(DM_SIDE,DM_SIDE[1:]) if x!=u)
 
 def outside_hull(x,y,r):
     x,y=DM_H-y,x
     margin=min(x,DM_H-x)
-    if margin<DM_EDGE+r or y<WALL+r or y>DM_W-WALL-r:return True
-    if 560+r<y<2290-r:return False
+    if margin<DM_EDGE+r or y<DM_X+WALL+r or y>DM_X+DM_W-WALL-r:return True
+    if DM_SIDE[2][1]+r<y<DM_SIDE[3][1]-r:return False
     return any(margin<a+(y-b)*slope+r*scale-1e-6 for a,b,slope,scale in DM_PLANES)
 
-DM_SPAWNS=((780,1900),(2020,540),(2020,1900),(780,540),(940,1220),
-           (1860,1220),(1400,1880),(1400,560),(305,1220),(2460,1220))
-DM_PACKS=((615,1870),(2285,570),(2285,1870),(615,570))
-DM_HEALS=((400,1730),(400,710),(1400,1970),(1400,470),(2420,1700),(2420,740))
+DM_SPAWNS=tuple(outer_point(*p) for p in ((780,1900),(2020,540),(2020,1900),(780,540),(940,1220),
+           (1860,1220),(1400,1880),(1400,560),(305,1220),(2460,1220)))
+DM_PACKS=tuple(outer_point(*p) for p in ((615,1870),(2285,570),(2285,1870),(615,570)))
+DM_HEALS=tuple(outer_point(*p) for p in ((400,1730),(400,710),(1400,1970),(1400,470),(2420,1700),(2420,740)))
 
 def dm_corners(*boxes):
     return tuple(deck_box(u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
 
 DM_TIMBER = dm_corners((1030,1234,80,32))
-DM_HOOK_WALLS=((326,1142,24,96),(2618,1172,24,96))
-CARGO=tuple((x-30,y-30,60,60) for x,y in (
-    (175,770),(1225,470),(2440,585),(300,1815),(1585,1985),(2620,1735)))
+DM_HOOK_WALLS=tuple((x-12,y-48,24,96) for x,y in (outer_point(338,1190),outer_point(2630,1220)))
+CARGO=tuple((x-30,y-30,60,60) for x,y in (outer_point(*p) for p in (
+    (175,770),(1225,470),(2440,585),(300,1815),(1585,1985),(2620,1735))))
 CARGO_HP = 90
 # Blueprint centres in world coordinates, followed by the vertical ramp axis.
-DM_PLATS=((695,810,True),(2090,765,False),(690,1665,False),(2115,1665,True))
+DM_PLATS=((695,810,True),(2090,765,True),(690,1665,True),(2115,1665,True))
 DM_CENTERS=[(x,y) for x,y,_ in DM_PLATS]
 
 def platform_walls():
@@ -272,8 +279,8 @@ def platform_walls():
             else:
                 yield cx-y-h,cy+x,h,w
 
-DM_FIXED = ((0,0,DM_W,DM_EDGE),(0,DM_H-DM_EDGE,DM_W,DM_EDGE),
-            (0,0,WALL,DM_H),(DM_W-WALL,0,WALL,DM_H),
+DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
+            (DM_X,0,WALL,DM_H),(DM_X+DM_W-WALL,0,WALL,DM_H),
             *DM_TIMBER,*DM_HOOK_WALLS,*platform_walls())
 
 def arena_height(room):
@@ -286,7 +293,7 @@ def spawns(room):
 def horizontal_limits(mode):
     if mode=="harbor":return 0,harbor.SIZE
     if mode=="dm":
-        return WALL,DM_W-WALL
+        return DM_X+WALL,DM_X+DM_W-WALL
     return (WALL,FORT_WIDTH-WALL) if mode in WIDE else (INNER_X,INNER_R)
 
 
@@ -1573,7 +1580,7 @@ async def on_shoot(room, player, msg):
         "t": "shot",
         "pierce":player.get("special")=="pierce" and player.get("active",0)>now,
         "id": player["id"],
-        "x": round(clamp(num(msg.get("x"), player["x"]), 0, arena_width(room))),
+        "x": round(clamp(num(msg.get("x"), player["x"]), arena_x(room), arena_x(room)+arena_width(room))),
         "y": round(clamp(num(msg.get("y"), player["y"]), 0, arena_height(room))),
         "a": round(num(msg.get("a"), player["a"]), 3),
         "w": weapon,
@@ -1702,7 +1709,7 @@ def arc_jump(room,owner,hit,now,arena=None):
 async def on_boom(room, player, msg):
     if room.get("phase") == "podium" or not player["alive"]:
         return
-    x = clamp(num(msg.get("x"), player["x"]), 0, arena_width(room))
+    x = clamp(num(msg.get("x"), player["x"]), arena_x(room), arena_x(room)+arena_width(room))
     y = clamp(num(msg.get("y"), player["y"]), 0, arena_height(room))
     if math.hypot(x - player["x"], y - player["y"]) > 520:
         return

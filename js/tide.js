@@ -1,4 +1,4 @@
-import {DM_W} from "./map.js";
+import {DM_W,DM_X} from "./map.js";
 import {hullPath} from "./flagship.js";
 import {glow} from "./scenery.js";
 import {terrain} from "./map.js";
@@ -12,7 +12,7 @@ function ring(c,x,y,r,color,width=2,start=0,end=tau){
 export function finishDeck(canvas,mode){
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   c.save();c.resetTransform();
-  if(mode==="dm"&&w===DM_W)c.clip(hullPath);
+  if(mode==="dm"&&w===DM_W){c.translate(-DM_X,0);c.clip(hullPath);c.translate(DM_X,0)}
   let seed=367;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   for(let i=0;i<4200;i++){

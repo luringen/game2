@@ -19,7 +19,7 @@ import {glow,wash} from "./scenery.js";
 import {drawCargo,skull} from "./pirate.js";
 import {lightDeck,animateCrew} from "./lighting.js";
 import {shipAxes,shipRig} from "./flagship.js";
-import {CARGO,DM_PAD,DM_EDGE,INNER_X} from "./map.js";
+import {CARGO,DM_PAD,DM_X,WALL,INNER_X} from "./map.js";
 
 const gold="#ffda79",mint="#57ffdd",ink="#051428",tau=2*Math.PI;
 const weapons={pistol:"Pistol",shell:"Shell Shotgun",ak:"Pulse Laser",arc:"Arc Cannon",
@@ -72,7 +72,7 @@ export function treasureArt(c,chest,time){
 // input handler or references to live fighters.
 export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
-    detail:game.detail,bank:reel.mode==="dm"?DM_EDGE:reel.mode==="monster"?INNER_X:0,
+    detail:game.detail,bank:reel.mode==="dm"?WALL:reel.mode==="monster"?INNER_X:0,
     place:"arena",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
     room:game.room,layout:game.layout,shores:game.shores,port:game.port,base:game.port?game.blocks:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
     grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
@@ -285,7 +285,7 @@ function deck(c,w,h,r,dt,age){
   drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
   tideSky(c,g.sky,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  if(!g.port)c.drawImage(g.room,0,0);
+  if(!g.port)c.drawImage(g.room,g.mode==="dm"?DM_X:0,0);
   if(g.mode==="dm"||g.chase){
     c.save();if(!g.chase){shipRig(c,time,g.sky);shipAxes(c);c.translate(0,DM_PAD)}drawRoomLife(c,time,false,g.chase);c.restore();
     if(g.chase){

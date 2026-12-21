@@ -1,3 +1,4 @@
+import {DM_X} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
@@ -50,12 +51,13 @@ function combatLight(c,g,t,q,visible){
 }
 
 export function lightDeck(c,g,left,top,w,h){
-  const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=g.room.width/2;
+  const origin=g.mode==="dm"&&g.place==="arena"?DM_X:0;
+  const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=origin+g.room.width/2;
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
   if(g.port&&g.deckMask){c.save();c.clip(g.deckMask)}
-  else{c.beginPath();c.rect(g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip()}
+  else{c.beginPath();c.rect(origin+g.bank,0,g.room.width-2*g.bank,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
   {
@@ -106,7 +108,7 @@ export function lightDeck(c,g,left,top,w,h){
     }
   }
   if(!g.port)for(const y of [62,g.room.height-62]){
-    for(let x=g.bank+128;x<g.room.width-g.bank-60;x+=394){
+    for(let x=origin+g.bank+128;x<origin+g.room.width-g.bank-60;x+=394){
       if((hub&&x<1040)||!visible(x,y,190))continue;
       pool(c,x,y,170,night?blood:fire,(1-strength)*(.38+.05*Math.sin(t*9+x)));
       if(phase){

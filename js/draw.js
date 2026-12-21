@@ -3,7 +3,7 @@ import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
-import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,outerX,outerY,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -177,7 +177,7 @@ function shipRug(c,x,y,w,h){
   }
   c.restore();
 }
-const deckLights=[[1410,690],[1405,1730],[2880,1220]].map(([u,v])=>({x:v,y:u-DM_PAD}));
+const deckLights=[[1410,690],[1405,1730],[outerX(2880),1220]].map(([u,v])=>({x:v,y:u-DM_PAD}));
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -186,7 +186,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const ctx = canvas.getContext("2d");
 
   const club = dm||mapId === "riviera";
-  if(dm){ctx.save();ctx.clip(hullPath);shipAxes(ctx)}
+  if(dm){ctx.translate(-DM_X,0);ctx.save();ctx.clip(hullPath);shipAxes(ctx)}
   if(dm)ctx.translate(0,DM_PAD);
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
@@ -194,12 +194,13 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.save();ctx.resetTransform();
     // Use the cabin's plank direction, oak stain and embroidered furnishings.
     oak(ctx,DM_W,DM_H);
+    ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
     shipRug(ctx,cx,cy,342,342);
-    shipRug(ctx,210,1190,136,206);
-    shipRug(ctx,2740,1220,136,206);
+    shipRug(ctx,outerX(210),outerY(1190),136,206);
+    shipRug(ctx,outerX(2740),1220,136,206);
     for(const y of [520,1920]){
-      ctx.save();ctx.translate(1400,y);ctx.rotate(Math.PI/2);
+      ctx.save();ctx.translate(1400,outerY(y));ctx.rotate(Math.PI/2);
       shipRug(ctx,0,0,136,206);ctx.restore();
     }
     for(const wall of DM_HOOK_WALLS)hookWall(ctx,wall);
@@ -2716,7 +2717,7 @@ export function drawBeachLife(ctx, scene) {
   ctx.fillStyle = alarm ? `rgba(170, 8, 16, ${alarmFlash})` : "rgba(43, 38, 91, 0.10)";
   if(scene.danger)ctx.fillStyle="#040b38a8";
   const dm=scene.mode==="dm";
-  ctx.fillRect(0,0,dm?DM_W:wideDeck(scene.mode)?FORT_WIDTH:WORLD_W,dm?DM_H:WORLD_H);
+  ctx.fillRect(dm?DM_X:0,0,dm?DM_W:wideDeck(scene.mode)?FORT_WIDTH:WORLD_W,dm?DM_H:WORLD_H);
   if(scene.danger){
     // Cool pools of moonlight across the planks leave combat silhouettes readable.
     const tide=calm?0:Math.sin(time*.49)*18;
@@ -2904,8 +2905,8 @@ export function drawWorldFlagship(ctx,deck,x,y,length,time=0,markers=null,headin
   ctx.translate(x,y);
   ctx.rotate(heading);
   ctx.scale(length/DM_W,length/DM_W);
-  ctx.translate(-DM_W/2,-DM_H/2);
-  ctx.drawImage(deck,0,0);
+  ctx.translate(-DM_X-DM_W/2,-DM_H/2);
+  ctx.drawImage(deck,DM_X,0);
   shipRig(ctx,time);
   ctx.save();shipAxes(ctx);ctx.translate(0,DM_PAD);
   drawRoomLife(ctx,time,false,false);

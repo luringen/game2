@@ -79,19 +79,23 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 }));
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
-export const DM_PAD=728, DM_W=3120, DM_H=WORLD_W, DM_EDGE=360;
+// The deck texture starts west of world zero. Only perimeter anchors expand.
+export const DM_PAD=728, DM_X=-203, DM_W=3574, DM_H=WORLD_W, DM_EDGE=231;
 export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
 // Map transverse/longitudinal art coordinates into the east-facing arena.
+export const outerX=x=>Math.round(DM_CENTER[0]+(x-DM_CENTER[0])*1.15);
+export const outerY=y=>Math.round(DM_CENTER[1]+(y-DM_CENTER[1])*1.15);
+const outerPoint=([x,y])=>({x:outerX(x),y:outerY(y)});
 // Local Y becomes world X. Rotate the two vertical landings about their centres.
-export const DM_PLATFORMS=[[695,810,true],[2090,765,false],[690,1665,false],[2115,1665,true]]
+export const DM_PLATFORMS=[[695,810,true],[2090,765,true],[690,1665,true],[2115,1665,true]]
   .map(([cx,cy,vertical])=>({cx,cy,vertical,x:DM_H-cy-90,y:cx-DM_PAD-80,w:180,h:160}));
 const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
-  [1860,1220],[1400,1880],[1400,560],[305,1220],[2460,1220]].map(([x,y])=>({x,y}));
-export const DM_PACKS=[[615,1870],[2285,570],[2285,1870],[615,570]].map(([x,y])=>({x,y}));
+  [1860,1220],[1400,1880],[1400,560],[305,1220],[2460,1220]].map(outerPoint);
+export const DM_PACKS=[[615,1870],[2285,570],[2285,1870],[615,570]].map(outerPoint);
 export const DM_LAGOONS=[];
-const portSide=[[735,48],[525,210],[360,560],[360,2290],[450,2500],[660,2740],[930,2950],[1110,3072]];
+const portSide=[[735,48],[525,210],[360,560],[360,2290],[450,2500],[660,2740],[930,2950],[1110,3072]].map(([u,v])=>[outerY(u),outerX(v)]);
 export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).reverse()];
 // Inward normals of the convex hull. Resolve circular bodies along the normal
 // so running diagonally along the bow never catches on a stair-step collider.
@@ -116,9 +120,9 @@ function mirroredDeck(parts){
     [y,WORLD_H+2*DM_PAD-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
 export const DM_TIMBER=mirroredDeck([[1030,1234,80,32]]);
-export const DM_HOOK_WALLS=[[326,1142],[2618,1172]].map(([x,y])=>({x,y,w:24,h:96,kind:"timber"}));
+export const DM_HOOK_WALLS=[[338,1190],[2630,1220]].map(([x,y])=>({x:outerX(x)-12,y:outerY(y)-48,w:24,h:96,kind:"timber"}));
 export const CARGO=[[175,770],[1225,470],[2440,585],[300,1815],[1585,1985],[2620,1735]]
-  .map(([x,y],cargo)=>({x:x-30,y:y-30,w:60,h:60,cargo}));
+  .map(([x,y],cargo)=>({x:outerX(x)-30,y:outerY(y)-30,w:60,h:60,cargo}));
 
 function platformWalls(){
   const local=plateauBoxes(false,[{x:-90,y:-80,w:180,h:160}]);
@@ -206,8 +210,8 @@ export function crateBoxes() {
 
 export function shotBlocks(mode) {
   if(mode==="dm")return [
-    {x:0,y:0,w:WORLD_W,h:WALL},{x:0,y:DM_W-WALL,w:WORLD_W,h:WALL},
-    {x:0,y:0,w:DM_EDGE,h:DM_W},{x:WORLD_W-DM_EDGE,y:0,w:DM_EDGE,h:DM_W},
+    {x:0,y:DM_X,w:WORLD_W,h:WALL},{x:0,y:DM_X+DM_W-WALL,w:WORLD_W,h:WALL},
+    {x:0,y:DM_X,w:DM_EDGE,h:DM_W},{x:WORLD_W-DM_EDGE,y:DM_X,w:DM_EDGE,h:DM_W},
     ...DM_TIMBER
   ].map(deckBox).concat(DM_HOOK_WALLS,platformWalls(),CARGO);
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
@@ -254,7 +258,7 @@ export function hubBlocks() {
 
 export function boundsFor(place, mode) {
   if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
-  if(mode==="dm")return {w:DM_W,h:DM_H,minX:WALL,minY:DM_EDGE,maxX:DM_W-WALL,maxY:DM_H-DM_EDGE};
+  if(mode==="dm")return {w:DM_W,h:DM_H,minX:DM_X+WALL,minY:DM_EDGE,maxX:DM_X+DM_W-WALL,maxY:DM_H-DM_EDGE};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };
   return { w: WORLD_W, h: WORLD_H, minX: INNER_X, minY: WALL, maxX: INNER_R, maxY: WORLD_H - WALL };
 }
