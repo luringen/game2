@@ -168,7 +168,7 @@ export function railSection(c,l){
     }
 }
 
-export function bulwark(c,w,h){
+export function bulwark(c,w,h,refit=false){
   c.save();
   for(let i=0;i<4;i++){
     c.save();
@@ -177,7 +177,7 @@ export function bulwark(c,w,h){
     railSection(c,l);
     c.restore();
   }
-  for(const y of [62,h-56]){
+  for(const y of refit?[h-56]:[62,h-56]){
     for(let x=282;x<w-120;x+=394){
       gun(c,x,y,x<w/2?1:-1);
       barrel(c,x+(x<w/2?-80:80),y+9);

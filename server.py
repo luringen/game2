@@ -54,6 +54,11 @@ HUB_SPAWNS=tuple((x+1040,y) for x,y in HUB_SPAWNS)
 MAP_BUTTONS = {"riviera": (1820, 324)}
 COINS_ON = False
 RANGE_COVER=((2840,434,26,132),(3930,434,26,132))
+REFIT_COVER=RANGE_COVER+((3652,147,26,110),)
+
+def range_cover(room):
+    return REFIT_COVER if room.get("refit") else RANGE_COVER
+
 GUN_DAMAGE = 34
 COMBO_TIME = 3
 HEAL = 40
@@ -1148,7 +1153,7 @@ def fill_bots(room, now):
             room["portgame"].assign(bot,min(set(range(4))-used))
 
 
-LOBBIES = {"01": "Lobby 1", "02": "Lobby 2"}
+LOBBIES = {"01": "Lobby 1", "02": "Lobby 2", "03": "Lobby 3"}
 
 
 def lobby_list():
@@ -1194,6 +1199,7 @@ async def on_hello(session, writer, msg, host):
         await send_json(writer,dict(t="error",msg="Lobby full or already started. Choose another."))
         return
     room=rooms.setdefault(code,fresh_room())
+    room["refit"]=code=="03"
     spot=HUB_SPAWNS[len(room["players"])%len(HUB_SPAWNS)]
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot)
@@ -1965,7 +1971,7 @@ def clear_shot(room, start, end, ignore=None):
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
-    for box in (RANGE_COVER if room.get('phase')=='hub' else blockers(room)):
+    for box in (range_cover(room) if room.get('phase')=='hub' else blockers(room)):
         if box is ignore:continue
         if len(box)==6:
             cx,cy,w,h,c,s=box
@@ -2608,7 +2614,7 @@ async def on_mode(room, player, msg):
     map_id = msg.get("map", "riviera")
     if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
         return
-    x, y = MAP_BUTTONS[map_id]
+    x, y = (1390,324) if room.get("refit") else MAP_BUTTONS[map_id]
     if math.hypot(player["x"] - x, player["y"] - y) > 160:
         return
     room["map"] = map_id
@@ -3171,8 +3177,9 @@ def restart_lobby(room):
     # Keep each live WebSocket and its outbound queue, but discard round state.
     humans = [p for p in room["players"].values() if not p.get("bot")]
     bot_limit = room["bot_limit"]
+    refit=room.get("refit",False)
     room.clear()
-    room.update(fresh_room())
+    room.update(fresh_room(),refit=refit)
     room["bot_limit"] = bot_limit
     for i, old in enumerate(humans):
         pid = old["id"]

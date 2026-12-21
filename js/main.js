@@ -4,7 +4,7 @@ import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
-import { DM_H, nearbyMap } from "./map.js";
+import { DM_H, nearbyMap, overGate } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
@@ -126,8 +126,8 @@ window.addEventListener("pointerdown", (event) => {
        Math.hypot(game.player.x-reset[0],game.player.y-reset[1])<245){
       game.net.send({t:"cast",slot:"reset"});return;
     }
-    const pad=nearbyMap(game.player);
-    if(pad && pos.x>=pad.x && pos.x<=pad.x+pad.w && pos.y>=pad.y && pos.y<=pad.y+pad.h){
+    const pad=nearbyMap(game.player,game.refit);
+    if(pad && overGate(pos,pad)){
       game.chooseMode(pad.id);
       return;
     }
@@ -208,7 +208,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if(event.code==="KeyE" && !event.repeat && game.phaseName==="hub" && game.player &&
-     !game.menuOpen && !game.invite && !game.consoleOpen && !game.chatOpen && nearbyMap(game.player)){
+     !game.menuOpen && !game.invite && !game.consoleOpen && !game.chatOpen && nearbyMap(game.player,game.refit)){
     event.preventDefault();
     game.tryUse(game.player);
     return;
@@ -298,7 +298,7 @@ function refreshRooms(){
       }
       stale.delete(code);
       const [label,count,players,action]=button.children;
-      label.textContent=title+(code==="02"?"  /  Below Deck":"  /  Classic")+(code===preferredRoom?" · Invitation":"");
+      label.textContent=title+(code==="02"?"  /  Below Deck":code==="03"?"  /  Classic Refit":"  /  Classic")+(code===preferredRoom?" · Invitation":"");
       count.textContent=names.length+"/4";
       players.textContent=names.join(" · ")||"Empty lobby";
       action.textContent=status||"Join ›";
@@ -338,7 +338,7 @@ async function goOnline(room) {
   try {
     harbor.inert=true;
     roomStatus.textContent="Connecting…";
-    if(room==="02")await loadSaloon();
+    if(room==="02"||room==="03")await loadSaloon(room==="03");
     await connectGame(game, { special:chosenSkill,look:selected.key,room });
     setStatus("Welcome aboard.", true);
     harbor.close(); enterMatch();
@@ -363,18 +363,18 @@ function selectLook(look) {
   guide.querySelector("h2").textContent=look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
-  summary.replaceChildren();
-  for(const [key,name,detail] of [["M1",kit.basic,kit.passive+" · "+kit.trait],...kit.skills.map(([name,detail],i)=>["QER"[i],name,detail])]){
-    const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
-    title.textContent=key+"   "+name;body.textContent=detail;
-    if(key==="E"){
-      const glyph=document.createElement("canvas");glyph.width=glyph.height=26;
-      const pen=glyph.getContext("2d");pen.strokeStyle=kit.color;pen.lineWidth=2;
-      pen.stroke(new Path2D(icons[kit.skills[1][5]]));glyph.style.float="right";row.append(glyph);
-      title.textContent+=" · "+kit.skills[1][4]+"s";
-    }
-    row.append(title,body);summary.append(row);
-  }
+  const [name,detail,,,cooldown,icon]=kit.skills[1];
+  const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
+  title.textContent="E   "+name+"  \u00b7  "+cooldown+"s";
+  body.textContent=detail;
+  const glyph=document.createElement("canvas");
+  glyph.width=glyph.height=26;
+  const pen=glyph.getContext("2d");
+  pen.strokeStyle=kit.color;
+  pen.lineWidth=2;
+  pen.stroke(new Path2D(icons[icon]));
+  row.append(glyph,title,body);
+  summary.replaceChildren(row);
 }
 
 // Portrait order and bounds in the 1672 × 941 selection illustration.

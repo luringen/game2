@@ -13,7 +13,7 @@ class LobbySelection(TestCase):
         with patch.dict(server.rooms, {"02": server.fresh_room(), "match": server.fresh_room()}, clear=True):
             rows = server.lobby_list()
             self.assertEqual([(r["code"], r["title"]) for r in rows],
-                             [("01", "Lobby 1"), ("02", "Lobby 2")])
+                             [("01", "Lobby 1"), ("02", "Lobby 2"), ("03", "Lobby 3")])
 
 
 class Deathmatch(TestCase):
@@ -275,6 +275,32 @@ class Deathmatch(TestCase):
             sim.tick(.05,self.now)
             self.assertEqual(p["level"],level)
             self.assertGreater(heroes.dist(heroes.pos(p),heroes.TRAP),43)
+            self.assertEqual(p["weapon"],heroes.best(p))
+
+    def test_refit_range(self):
+        self.room["refit"]=True
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(x=4120,y=315,level=3)
+        sim.cast(p,"reset",0)
+        self.assertEqual(p["level"],3)
+        p.update(level=1)
+        self.assertIsNone(sim.snapshot()["reset"])
+        wall=server.REFIT_COVER[-1]
+        self.assertTrue(sim.blocked(wall[0],202,7))
+        self.assertLess(wall[0]-heroes.REFIT_ORBS[0][0]+80,heroes.HOOK_RANGE)
+        for i,(x,y) in enumerate(heroes.REFIT_ORBS,1):
+            p.update(x=x,y=y)
+            sim.train(p)
+            self.assertEqual(p["level"],1+2*i)
+        self.assertEqual(p["level"],15)
+        for expected in [13,11,9,7,5,3,1,1]:
+            sim.now+=.4
+            x,y=heroes.REFIT_TRAP
+            p.update(x=x,y=y,hp=1)
+            sim.train(p)
+            self.assertEqual((p["x"],p["y"],p["level"],p["hp"]),(x,y+105,expected,heroes.cap(p)))
+            self.assertEqual(p["xp"],heroes.XP[expected-1])
             self.assertEqual(p["weapon"],heroes.best(p))
 
     def test_hook_escape(self):

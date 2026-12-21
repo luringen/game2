@@ -70,7 +70,7 @@ export function cabinOutline(c,width){
   c.beginPath();c.moveTo(width,0);c.lineTo(976,0);c.quadraticCurveTo(488,0,0,350);
   c.lineTo(0,650);c.quadraticCurveTo(488,1000,976,1000);c.lineTo(width,1000);c.closePath();
 }
-export function quarters(c){
+export function quarters(c,refit=false){
   c.save();c.translate(976,0);c.scale(-1,1);c.lineCap="round";
   c.fillStyle="#32162850";c.fillRect(0,38,927,924);
   c.beginPath();c.roundRect(75,409,707,182,76);
@@ -94,17 +94,17 @@ export function quarters(c){
       const x=46*i,y=25+347*(x/953)**2;
       oval(c,x,y,5,5,ink);oval(c,x,y,3,3,brass);
     }
-    for(const [x,y,a,col] of [[160,112,.1,"#208c8d"],[435,180,.32,"#c74747"],[700,294,.46,"#259387"]])
+    if(bottom||!refit)for(const [x,y,a,col] of [[160,112,.1,"#208c8d"],[435,180,.32,"#c74747"],[700,294,.46,"#259387"]])
       hammock(c,x,y,a,col);
     line(c,ink,52,-27,34,-27,350);line(c,"#915035",42,-27,34,-27,350);
     for(const y of [65,110,200,300,355])line(c,brass,7,-50,y,-4,y);
-    for(const [x,y] of [[-27,345],[291,83],[576,185],[858,366]])lamp(c,x,y);
+    if(bottom||!refit)for(const [x,y] of [[-27,345],[291,83],[576,185],[858,366]])lamp(c,x,y);
     c.restore();
   }
   for(const [x,y,k] of [[75,225,"ale"],[144,248,"ale"],[75,304,"crate"],[250,305,"rope"],
     [87,708,"wine"],[165,729,"wine"],[74,784,"crate"],[266,707,"crate"],[469,307,"rope"],[487,686,"ale"],
-    [846,448,"crate"],[866,550,"rope"]])cargo(c,x,y,k);
-  for(const y of [410,500,590]){
+    [846,448,"crate"],[866,550,"rope"]])if(!refit||y>600) cargo(c,x,y,k);
+  if(!refit)for(const y of [410,500,590]){
     oval(c,932,y,24,24,ink);oval(c,932,y,19,19,brass);oval(c,932,y,15,15,"#126b85");
     line(c,"#96edff",3,923,y+4,934,y-7);
   }

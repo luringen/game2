@@ -28,6 +28,12 @@ body #lobby #join, body #lobby #picker {
 #lobby :is(#join,#picker) button:is([id],[data-look]):focus-visible {
   outline:2px solid #fff2ae; outline-offset:2px;
 }
+#lobby #join :is(#guest,#login):enabled:hover {
+  border-radius:3cqw;
+  background:#4dfff91c;
+  box-shadow:inset 0 0 1.1cqw #45ffed96,0 0 1.3cqw #19fff791;
+  backdrop-filter:brightness(1.38);
+}
 #lobby #join button[id]:disabled {cursor:default;backdrop-filter:grayscale(1) brightness(.48)}
 #lobby #join #user-label {
   left:41%;top:44.5%;width:7%;height:2.9%;background:#001825;
@@ -67,6 +73,13 @@ body #lobby #join, body #lobby #picker {
   top:.85cqw;right:.7cqw;background:#005055;border:2px solid #90fff0;
   width:1.65cqw;text-align:center;font:bold 1.2cqw/1.65cqw sans-serif;
 }
+#lobby #picker #roster button[aria-pressed]:enabled:hover {
+  backdrop-filter:brightness(1.19) saturate(1.08);
+  background:radial-gradient(ellipse,#ffeeb81c,transparent 70%);
+}
+#lobby #picker #roster button[aria-pressed=false]:enabled:hover {
+  box-shadow:inset 0 0 1.6cqw #ffdb725e,0 0 .65cqw #ffd47873;
+}
 /* Dim the glow already painted around Wick when another pirate is picked. */
 #lobby #picker #roster:has([data-look=wick][aria-pressed=false])::after {
   content:"";position:absolute;box-sizing:border-box;
@@ -102,5 +115,8 @@ dialog.sea-menu {
   padding:10px 18px;border-radius:24px;font:bold 17px Georgia,serif;margin-top:14px;
 }
 .sea-menu button:hover {filter:brightness(1.25)}
-#guide {width:min(630px,85vw)}
+#guide {width:min(440px,85vw)}
+#guide #hero-guide {grid-template-columns:1fr}
+#guide #hero-guide canvas {float:right}
+#guide #hero-guide strong {margin-bottom:8px}
 #guide #hero-guide strong {white-space:normal}

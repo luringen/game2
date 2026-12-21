@@ -157,8 +157,14 @@ export const HUB_SPAWNS = [
 export const HUB_MAPS = [
   { id:"riviera", label:"START GAME", x:1726, y:292, w:188, h:64, light:"#58ffec", dark:"#006857" },
 ];
-export function nearbyMap(player) {
-  return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
+export const REFIT_GATE={...HUB_MAPS[0],x:1296};
+export const REFIT_TV={x:1520,y:50,w:620,h:266};
+export function overGate(point,pad){
+  const top=pad===REFIT_GATE?105:pad.y;
+  return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=top && point.y<=pad.y+pad.h;
+}
+export function nearbyMap(player,refit=false) {
+  return (refit?[REFIT_GATE]:HUB_MAPS).find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
 }
 export const HUB_SEATS = [
   { x:514, y:452, w:214, h:100 }, { x:832, y:452, w:214, h:100 },
@@ -259,7 +265,8 @@ const saloonFurniture = [
   {x:2610,y:0,w:1710,h:145}, {x:4248,y:145,w:72,h:755},
   {x:1030,y:900,w:3290,h:100},
 ];
-export function hubBlocks(grounded=false) {
+export const REFIT_WALL={x:3652,y:147,w:26,h:110};
+export function hubBlocks(grounded=false,refit=false) {
   if(grounded)return [...saloonFurniture, ...HUB_MAPS, ...RANGE_COVER];
   const t = 36;
   return [
@@ -267,8 +274,8 @@ export function hubBlocks(grounded=false) {
     { x: 0, y: HUB_H - t, w: HUB_W, h: t },
     { x: 0, y: 0, w: t, h: HUB_H },
     { x: HUB_W - t, y: 0, w: t, h: HUB_H },
-    { x: 1540, y: 36, w: 560, h: 215 },
-    { x: 1377, y: 110, w: 86, h: 150 },
+    refit?REFIT_TV:{ x: 1540, y: 36, w: 560, h: 215 },
+    { x: refit?1117:1377, y: 110, w: 86, h: 150 },
     ...HUB_ARCADES,
     ...[0,1].flatMap(side=>[
       {x:976,y:side?626:36,w:54,h:338},
@@ -277,7 +284,7 @@ export function hubBlocks(grounded=false) {
         return {x:936-i*40,y:side?HUB_H-h:0,w:40,h};
       }),
     ]),
-    ...HUB_MAPS, ...RANGE_COVER,
+    ...(refit?[REFIT_GATE,REFIT_WALL,{x:1272,y:100,w:236,h:210}]:HUB_MAPS), ...RANGE_COVER,
   ];
 }
 

@@ -153,6 +153,12 @@ export function heroEvent(g,m){
       f.pickupLevel=m.level;
       g.floaters.push({x:m.x,y:m.y-18,vy:-46,text:"+"+m.xp+" XP",color:"#ffdf88",outline:"#231120",size:20,life:1,max:1});
     }
+  }else if(m.kind==="trap"&&m.step===2&&f){
+    f.ascend=undefined;f.pickupLevel=null;f.grapple=null;f.dodgeT=0;
+    f.vx=f.vy=0;
+    g.fallFX({...f,x:m.x,y:m.y});
+    g.spark(m.x,m.y+105,"#7ffff0",18);
+    if(f.isPlayer)sfx.pulse(78,.28,.15);
   }else if(m.kind==="reset"&&f){
     f.ascend=undefined;f.pickupLevel=null;f.grapple=null;f.dodgeT=0;f.cooldown=0;f.spell=null;f.saber=false;
     g.spark(m.x,m.y,"#ffca73",18);

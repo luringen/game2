@@ -217,18 +217,21 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
 }
 function practiceDeck(c,b,t){
   c.save();c.textAlign="center";c.textBaseline="middle";
-  for(const [x,y] of b.orbs)drawCrystal(c,{x,y,training:true},t,1);
-  const [rx,ry]=b.reset;
-  c.fillStyle="#321521";c.strokeStyle="#ffcc80";c.lineWidth=2;
-  c.beginPath();c.roundRect(rx-91,ry-26,182,52,10);c.fill();c.stroke();
-  c.font="bold 17px Georgia";c.fillStyle="#ffe0a2";c.fillText("RESET LEVEL",rx,ry);
+  for(const [x,y] of b.orbs)drawCrystal(c,{x,y,training:true,step:b.step},t,1);
+  if(b.reset){
+    const [rx,ry]=b.reset;
+    c.fillStyle="#321521";c.strokeStyle="#ffcc80";c.lineWidth=2;
+    c.beginPath();c.roundRect(rx-91,ry-26,182,52,10);c.fill();c.stroke();
+    c.font="bold 17px Georgia";c.fillStyle="#ffe0a2";c.fillText("RESET LEVEL",rx,ry);
+  }
   const [x,y]=b.trap;
   glow(c,x,y,70,"#ff352988");
   oval(c,x,y,43,43,"#360f16","#f5a444");
   oval(c,x,y,35,35,"#190e19","#ff5949");
   skull(c,x,y,1.35);
   c.font="bold 15px Georgia";c.strokeStyle="#160a12";c.lineWidth=5;c.fillStyle="#ffae83";
-  c.strokeText("DEATH TRAP   −1 LV",x,y+61);c.fillText("DEATH TRAP   −1 LV",x,y+61);
+  const label="DEATH TRAP   -"+(b.step||1)+" LV";
+  c.strokeText(label,x,y+61);c.fillText(label,x,y+61);
   c.restore();
 }
 export function battleArt(c,g){

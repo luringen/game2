@@ -21,6 +21,8 @@ KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["hex2"] = KITS["hex"]
 XP=(0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580)
 TRAINING_ORBS=[(2780+98*i,202) for i in range(14)]
+REFIT_ORBS=TRAINING_ORBS[2:9]
+REFIT_TRAP=(4030,202)
 RESET=(4120,315)
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,150,1.55)
@@ -149,7 +151,11 @@ class Arena:
         self.zones=[]
         self.units=[]
         self.coins=[]
-        self.orbs=[0]*len(TRAINING_ORBS) if practice else []
+        self.refit=practice and room.get("refit",False)
+        self.orb_points=REFIT_ORBS if self.refit else TRAINING_ORBS
+        self.trap=REFIT_TRAP if self.refit else TRAP
+        self.level_step=2 if self.refit else 1
+        self.orbs=[0]*len(self.orb_points) if practice else []
         self.seq=0
         self.now=api.combat_time(room)
         for p in room["players"].values():reset(p,practice)
@@ -172,7 +178,7 @@ class Arena:
 
     def blocked(self,x,y,r=5):
         if self.practice:
-            return any(self.api.circle_hits(x,y,r,b) for b in self.api.RANGE_COVER)
+            return any(self.api.circle_hits(x,y,r,b) for b in self.api.range_cover(self.room))
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
@@ -235,7 +241,7 @@ class Arena:
 
     def cast(self,p,slot,a,d=300):
         now=self.now
-        if slot=="reset" and self.practice and p["alive"] and dist(pos(p),RESET)<245:
+        if slot=="reset" and self.practice and not self.refit and p["alive"] and dist(pos(p),RESET)<245:
             reset(p,True)
             p["skip_orb"]=next((pt for pt in TRAINING_ORBS if dist(pos(p),pt)<37),None)
             p.update(wall_end=0,wall_ready=0,shield=0,drain_end=0,root=0,rope=None)
@@ -540,22 +546,28 @@ class Arena:
 
     def train(self,p):
         if not p["alive"] or p.get("root",0)>self.now:return
-        trap=dist(pos(p),TRAP)<43
-        if trap:
+        if dist(pos(p),self.trap)<43:
             if p.get("timeline"):p["timeline"].clear()
-            level=max(1,p["level"]-1)
-            p.update(training_streak=0,training_until=0,x=TRAP[0]-105,y=TRAP[1],root=self.now+.22,hp=cap(p),shield=0,rope=None,
+            level=max(1,p["level"]-self.level_step)
+            x,y=self.trap
+            if self.refit:
+                reset(p,True)
+                p.update(brine=0,stun_end=0,dodge=False)
+                y+=105
+            else:
+                x-=105
+            p.update(training_streak=0,training_until=0,x=x,y=y,root=self.now+.22,hp=cap(p),shield=0,rope=None,
                      rewind=None,dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
-            self.emit("trap",id=p["id"],x=TRAP[0],y=TRAP[1])
+            self.emit("trap",id=p["id"],x=self.trap[0],y=self.trap[1],step=self.level_step)
         else:
             if p["level"]>=len(XP):return
             if p.get("skip_orb"):
                 if dist(pos(p),p["skip_orb"])<37:return
                 p.pop("skip_orb")
-            for i,point in enumerate(TRAINING_ORBS):
+            for i,point in enumerate(self.orb_points):
                 if self.orbs[i]<=self.now and dist(pos(p),point)<37:
                     self.orbs[i]=self.now+3
-                    level=p["level"]+1
+                    level=min(len(XP),p["level"]+self.level_step)
                     self.emit("pickup",id=p["id"],x=point[0],y=point[1],xp=XP[level-1]-p["xp"],level=level)
                     break
             else:return
@@ -650,7 +662,8 @@ class Arena:
                         break
 
     def snapshot(self):
-        return dict(**(dict(reset=RESET,orbs=[pt for pt,end in zip(TRAINING_ORBS,self.orbs) if end<=self.now],trap=TRAP) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
+        return dict(**(dict(reset=None if self.refit else RESET,step=self.level_step,
+                            orbs=[pt for pt,end in zip(self.orb_points,self.orbs) if end<=self.now],trap=self.trap) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
                             v["caught"][0]["id"] if v.get("caught") else None,

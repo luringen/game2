@@ -1,10 +1,17 @@
 import {metal,stud,barrel,mast,rope} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
-import {HUB_MAPS} from "./map.js";
+import {HUB_MAPS,REFIT_GATE,REFIT_TV} from "./map.js";
 
 const lounge = new Image(), gallery = new Image(), seats=new Image(), tree=new Image();
-export async function loadSaloon(){
+const broadcastArt=new Image();
+export async function loadSaloon(refit=false){
+  if(refit){
+    if(!broadcastArt.src)broadcastArt.src="img/dreadwake.webp";
+    if(!lounge.src)lounge.src="img/grounded.webp";
+    await Promise.all([broadcastArt.decode(),lounge.decode()]);
+    return;
+  }
   if(!lounge.src)lounge.src="img/grounded.webp";
   if(!gallery.src)gallery.src="img/gallery.webp";
   if(!seats.src)seats.src="img/festive-seating.webp";
@@ -155,6 +162,27 @@ function beam(c,x,y,length,angle){
   c.restore();
 }
 
+function anchorGate(c){
+  // Clip just the original anchor gate; none of the old room is visible.
+  c.save();c.translate(1030,0);c.scale(1580/1536,1000/1024);
+  c.clip(new Path2D("M653 309 L657 271 H666 V210 H661 Q673 143 730 120 Q768 82 806 120 Q862 141 874 210 H867 V271 H878 L882 309Z"));
+  c.drawImage(lounge,0,0);c.restore();
+}
+function anchorLight(c,t){
+  glow(c,1820,227,144+Math.sin(t*2)*14,"#17e8e736");
+  for(let i=0;i<3;i++){
+    c.beginPath();
+    const a=t*1.6+i*2.094;
+    c.arc(1820,227,47+Math.sin(t*3+i)*5,a,a+1.24);
+    c.strokeStyle="#96fff794";c.lineWidth=2;c.stroke();
+  }
+  for(let i=0;i<20;i++){
+    const p=(t*.42+i*.153)%1;
+    c.globalAlpha=Math.sin(p*Math.PI);
+    glow(c,1820+Math.sin(i*42+p*3)*68,296-p*131,5,"#a4ffffef");
+  }
+}
+
 export function paintSaloon(c){
   c.save();
   // Recessed planking and heavy internal ribs, with the original gun rack above the range.
@@ -207,10 +235,7 @@ export function paintSaloon(c){
   }
   cushions(c);
   garlands(c);
-  // Clip just the original anchor gate; none of the old room is visible.
-  c.save();c.translate(1030,0);c.scale(1580/1536,1000/1024);
-  c.clip(new Path2D("M653 309 L657 271 H666 V210 H661 Q673 143 730 120 Q768 82 806 120 Q862 141 874 210 H867 V271 H878 L882 309Z"));
-  c.drawImage(lounge,0,0);c.restore();
+  anchorGate(c);
   plaque(c,2755,415,152,"\u2190  LOUNGE");
   plaque(c,2470,415,202,"PRACTICE RANGE  \u2192");
   plaque(c,1820,330,178,HUB_MAPS[0].label);
@@ -259,18 +284,100 @@ export function saloonLife(c,scene){
   c.globalAlpha=1;
   glow(c,1320,262,76+9*Math.sin(t*2),"#ffcb526e");
   glow(c,1320,634,202+14*Math.sin(t*1.6),"#ffaf342d");
-  glow(c,1820,227,144+Math.sin(t*2)*14,"#17e8e736");
-  for(let i=0;i<3;i++){
-    c.beginPath();
-    const a=t*1.6+i*2.094;
-    c.arc(1820,227,47+Math.sin(t*3+i)*5,a,a+1.24);
-    c.strokeStyle="#96fff794";c.lineWidth=2;c.stroke();
-  }
-  for(let i=0;i<20;i++){
-    const p=(t*.42+i*.153)%1;
-    c.globalAlpha=Math.sin(p*Math.PI);
-    glow(c,1820+Math.sin(i*42+p*3)*68,296-p*131,5,"#a4ffffef");
-  }
+  anchorLight(c,t);
   c.restore();
   if(scene.waiting)plaque(c,1820,384,395,"Waiting for "+scene.waiting+" at the portal");
+}
+
+// In the refitted stern the upper bunks give way to a gallery over the reef.
+const cabinGlass=[
+  [88,500,58,100],[236,314,63,79],[413,226,65,88],
+  [607,168,67,91],[809,147,68,93]
+];
+function galleryWindow(c,[x,y,rx,ry],t){
+  c.save();
+  c.translate(x,y);
+  c.scale(1,ry/rx);
+  c.translate(-x,-y);
+  if(t===undefined){
+    frame(c,x,y,rx);
+    c.fillStyle=metal(c,x-rx,rx*2);
+    c.fillRect(x-rx-7,y+rx+5,rx*2+14,6);
+  }else underwater(c,x,y,rx,t);
+  c.restore();
+}
+
+function cinema(c){
+  const {x,y,w,h}=REFIT_TV;
+  c.save();c.translate(x,y);
+  function panel(inset,r,fill){
+    c.fillStyle=fill;c.beginPath();c.roundRect(inset,inset,w-2*inset,h-2*inset,r);c.fill();
+  }
+  c.shadowColor="#000c";c.shadowBlur=22;c.shadowOffsetY=14;
+  panel(0,19,"#07111d");
+  c.shadowColor="transparent";
+  panel(2,17,wash(c,0,h,"#ffdf95","#593725","#a67c4c","#37221d"));
+  panel(5,14,wash(c,0,h,"#425060","#080f19","#1a2636"));
+  panel(10,9,"#02070f");
+  c.save();c.beginPath();c.roundRect(13,13,w-26,h-26,7);c.clip();
+  c.drawImage(broadcastArt,0,0,1672,350,13,13,w-26,153);
+  c.fillStyle=wash(c,104,235,"#06192700","#05192c","#071020");
+  c.fillRect(13,104,w-26,h-104);
+  c.fillStyle="#bbfaff0f";
+  c.fill(new Path2D("M90 0H204L60 266H-54Z M218 0H242L98 266H74Z"));
+  c.restore();
+  for(const d of [0,1]){
+    for(let i=0;i<34;i++){
+      c.fillStyle="#000b";c.fillRect(35+385*d+i*5,h-10,3,5);
+    }
+    for(const v of [10,h-10])stud(c,d?w-10:10,v);
+  }
+  c.fillStyle="#6ffff0";c.fillRect(w/2-9,h-9,18,2);
+  c.restore();
+}
+
+const gateShift=REFIT_GATE.x-HUB_MAPS[0].x;
+export function paintRefit(c){
+  c.save();
+  for(const pane of cabinGlass)galleryWindow(c,pane);
+  for(const x of [326,511,708,916]){
+    const y=44+346*((976-x)/953)**2;
+    beam(c,x,y,135,Math.PI/2);
+    rope(c,x-18,y+96,36,9);
+  }
+  for(const x of [1055,1250,2590,4284]){
+    beam(c,x,40,248,Math.PI/2);
+    for(const y of [62,234])rope(c,x-21,y,42,10);
+  }
+  beam(c,1050,49,1536,0);
+  beam(c,2635,55,1620,0);
+  for(const x of [2780,3100,3720,4040]){
+    c.save();c.translate(x,42);c.scale(1.35,.8);canvasFold(c);c.restore();
+  }
+  for(const y of [360,630])beam(c,4275,y,256,Math.PI/2);
+  c.save();c.translate(gateShift,0);anchorGate(c);
+  plaque(c,1820,330,178,REFIT_GATE.label);c.restore();
+  cinema(c);
+  c.restore();
+}
+
+export function refitLife(c,scene){
+  const t=scene.calm?0:scene.time;
+  if(scene.player?.x<2000)for(const pane of cabinGlass)galleryWindow(c,pane,t);
+  c.save();c.translate(gateShift,0);c.globalCompositeOperation="screen";
+  anchorLight(c,t);c.restore();
+  const {x,y,w,h}=REFIT_TV;
+  c.save();c.translate(x+w/2,y);
+  glow(c,0,h,192+Math.sin(t*2)*9,"#45dfff22");
+  if(scene.result?.rows){
+    c.fillStyle="#041424";c.fillRect(12-w/2,13,w-24,h-26);
+  }else{
+    c.textAlign="center";c.font="bold 25px Georgia";c.fillStyle="#ffde95";
+    c.fillText("CAPTAIN’S LOUNGE",0,185);
+    c.fillStyle="#a5f5ec";c.font="600 17px Fredoka,sans-serif";
+    c.fillText(scene.waiting?"Waiting for "+scene.waiting+" at the portal":"←   Start Game        •        Practice Range   →",0,223,w-65);
+    c.fillStyle="#5cefe5";c.fillRect(-239,200,478,1);
+    glow(c,0,h-8,20,"#43fff466");
+  }
+  c.restore();
 }
