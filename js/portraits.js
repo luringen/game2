@@ -100,7 +100,6 @@ export async function shutters(host,swap,onReveal){
   try{
     await Promise.all(closing);
     gate.classList.add("sealed");
-    sfx.latch();
     await Promise.all([swap(),gate.animate([],1400).finished]);
     onReveal();
     await Promise.all(sides.map((door,i)=>door.animate([

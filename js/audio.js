@@ -45,6 +45,10 @@ export class Sfx {
     this.music.loop=true;
     this.music.volume=this.musicVolume;
     this.choose=this.makeClip("sfx/update/choose.mp3");
+    this.seal=this.makeClip("sfx/update/Seal.wav");
+    this.seal.volume=.48;
+    this.tap=this.makeClip("sfx/update/MenuTap.wav");
+    this.tap.volume=.43;
   }
 
   setMusicVolume(amount) {
@@ -233,21 +237,14 @@ export class Sfx {
     this.menuTexture(1100,440,.105,.024,.135);
   }
 
-  gateSlide(){
-    this.menuTexture(480,165,.32,.55,1.27);
-    this.menuTexture(160,85,.42,.8,1.28);
+  playMenuClip(clip){
+    clip.currentTime=0;
+    clip.play().catch(()=>{});
   }
 
-  latch(){
-    this.menuTexture(320,90,.63,.014,.48);
-    this.menuTexture(670,210,.17,.009,.21,.045);
-    const c=this.ctx;
-    if(!c)return;
-    const t=c.currentTime,body=c.createOscillator(),gain=envGain(c,t,.44,.155);
-    body.frequency.setValueAtTime(115,t);
-    body.frequency.exponentialRampToValueAtTime(49,t+.15);
-    body.connect(gain).connect(this.master);
-    body.start(t);body.stop(t+.45);
+  gateSlide(){
+    // Seal.wav contains the latch at the end of the 1200 ms closing motion.
+    this.playMenuClip(this.seal);
   }
 
   openSeal(){
@@ -258,12 +255,10 @@ export class Sfx {
     this.unlock();
     if(voice){
       this.choose.volume=.68;
-      this.choose.currentTime=0;
-      this.choose.play().catch(()=>{});
+      this.playMenuClip(this.choose);
       return;
     }
-    this.menuTexture(610,245,.29,.007,.135);
-    this.menuTexture(285,140,.20,.009,.16,.012);
+    this.playMenuClip(this.tap);
   }
 
   startMusic() {
