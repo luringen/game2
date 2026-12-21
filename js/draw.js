@@ -3,7 +3,7 @@ import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,platform,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
-import {DM_PLATFORMS,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
+import {DM_PLATFORMS,DM_CENTER,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -167,8 +167,19 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}
   const CRATES=terrain(mode);
   if (dm && club) {
-    ctx.save();ctx.translate(0,-DM_PAD);
-    oak(ctx,WORLD_W,DM_W,true);
+    ctx.save();ctx.resetTransform();
+    // Use the cabin's plank direction, oak stain and embroidered furnishings.
+    oak(ctx,DM_W,DM_H);
+    const [cx,cy]=DM_CENTER;
+    rug(ctx,cx,cy,350,350);
+    // Flush corner braces leave each lane visibly open through the medallion.
+    for(const dx of [-1,1])for(const dy of [-1,1]){
+      ctx.save();ctx.translate(cx+dx*150,cy+dy*150);ctx.scale(dx,dy);
+      drawTimber(ctx,{x:-86,y:23,w:137,h:28});
+      drawTimber(ctx,{x:23,y:-86,w:28,h:137});
+      glow(ctx,0,0,236,"#ffad4b42");
+      ctx.scale(1,.54);glow(ctx,0,0,188,"#ffab492e");ctx.restore();
+    }
     ctx.restore();
 
     kraken(ctx,1220,672);
@@ -241,7 +252,16 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     ctx.save();
     if(dm){
       ctx.translate(0,-DM_PAD);
-      for(const b of DM_TIMBER)deckCover(ctx,b);
+      for(const b of DM_TIMBER){
+        ctx.save();ctx.translate(b.x+b.w/2,b.y+b.h/2);ctx.rotate(Math.PI/2);
+        // Keep the plinth aligned with cover, with the lamp upright in world space.
+        const h=b.w,w=b.h;
+        ctx.shadowBlur=12;ctx.shadowOffsetY=6;ctx.shadowColor="#110918bb";
+        drawTimber(ctx,{x:-w/2,y:-h/2,w,h});
+        ctx.shadowColor="transparent";
+        ctx.scale(1.16,1.16);lantern(ctx,0,0);
+        glow(ctx,0,0,165,"#ffab4959");ctx.restore();
+      }
     }
     else {
       ctx.translate(INNER_X,0);
@@ -1126,16 +1146,17 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
   ctx.restore();
 
   for (const p of escape?PLATEAUS:DM_PLATFORMS) {
+    const padX=escape?70:100,padY=escape?90:100;
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
-      tile.width=p.w+140;tile.height=p.h+180;
+      tile.width=p.w+2*padX;tile.height=p.h+2*padY;
       const c=tile.getContext("2d");
-      c.translate(70-p.x,90-p.y);
+      c.translate(padX-p.x,padY-p.y);
       if(escape)drawPlateauArt(c,p,escape);
       else platform(c,p,drawTimber);
       deckTiles.set(p,tile);
     }
-    ctx.drawImage(deckTiles.get(p),p.x-70,p.y-90);
+    ctx.drawImage(deckTiles.get(p),p.x-padX,p.y-padY);
     if(!escape)continue;
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
@@ -2681,6 +2702,14 @@ export function drawBeachLife(ctx, scene) {
   if(dm){
     shipAxes(ctx);
     shipLife(ctx,calm?0:time,scene.sky);
+    ctx.save();ctx.globalCompositeOperation="screen";
+    for(const b of DM_TIMBER){
+      const x=b.x+b.w/2,y=b.y+b.h/2;
+      const flicker=calm?0:Math.sin(time*3+y)*7+Math.sin(time*7+x)*3;
+      ctx.save();ctx.translate(x,y);ctx.scale(.56,1);
+      glow(ctx,0,0,134+flicker,"#ffbb582e");ctx.restore();
+    }
+    ctx.restore();
     ctx.translate(0,DM_PAD);
   }
   ctx.globalCompositeOperation = "lighter";

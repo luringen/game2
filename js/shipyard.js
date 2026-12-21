@@ -186,40 +186,66 @@ export function bulwark(c,w,h){
   c.restore();
 }
 
+// Timber stringers flank the clear opening. Their feet sit flush with the
+// floor and overlap the corner posts at the landing, never the walkable gap.
+function staircase(c,timber,gap,run){
+  const half=gap/2, step=run/5;
+  c.save();
+  c.shadowBlur=12;c.shadowOffsetY=6;c.shadowColor="#070d12de";
+  c.fillStyle="#1a1111";c.fillRect(-half-21,-4,gap+42,run+7);
+  c.shadowColor="transparent";
+  for(let j=0;j<5;j++){
+    const y=j*step,r=half+1+j*1.6;
+    c.fillStyle=wash(c,y,y+step,"#f2c487","#ac7544","#774128","#59311f","#271619","#130d12");
+    c.fillRect(-r,y,r*2,step-1);
+    for(let i=0;i<6;i++){
+      c.fillStyle=i%2?"#ffcea640":"#30101455";
+      c.fillRect(-r+9+((i*29+j*17)%47),y+2+i*1.3,25+i*3,.85);
+    }
+    for(const sign of [-1,1])stud(c,sign*(r-10),y+5);
+  }
+  for(const sign of [-1,1]){
+    c.save();c.translate(sign*(half+12),-11);c.rotate(-sign*.085);
+    timber(c,{x:-13,y:0,w:26,h:run+17});
+    c.fillStyle="#ffe0a990";c.fillRect(-sign*9,13,2,run-10);
+    for(const y of [8,run+9]){
+      oval(c,0,y,6,6,metal(c,-6,12),ink,1.3);stud(c,0,y);
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 export function platform(c,{x,y,w,h},timber){
-  c.save();c.translate(x,y);
-  c.shadowBlur=15;c.shadowOffsetY=10;c.shadowColor="#020813cc";
-  c.fillStyle=ink;c.fillRect(0,0,w,h);c.shadowColor="transparent";
-  for(let j=0;j<10;j++){
-    const v=j*h/10;
-    c.fillStyle=wash(c,v,v+16,"#ae7649","#87452c","#633326","#271918");c.fillRect(0,v,w,16);
+  c.save();c.translate(x+w/2,y+h/2);
+  // Raised oak sill and tenoned cross braces, baked into the platform tile.
+  c.shadowBlur=18;c.shadowOffsetX=-9;c.shadowOffsetY=5;c.shadowColor="#020813db";
+  c.fillStyle=ink;c.fillRect(-w/2-5,-h/2-5,w+10,h+10);
+  c.shadowColor="transparent";
+  for(let j=0;j<8;j++){
+    const v=j*h/8-h/2;
+    c.fillStyle=wash(c,v,v+h/8,"#c08c5f","#824b32","#693924","#3b251f");
+    c.fillRect(-w/2,v,w,h/8-1);
+    for(let i=0;i<12;i++){
+      c.fillStyle=i%2?"#ffd69223":"#32151158";
+      c.fillRect(-w/2+(j*13+i*29)%110,v+1+i*1.4,61,.9);
+    }
   }
   for(const d of [-1,1]){
-    c.save();c.translate(w/2,h/2);c.scale(1,d);c.translate(0,h/2-5);
-    for(let j=0;j<9;j++){
-      const r=55+j*1.6;
-      c.fillStyle=wash(c,j*8,j*8+8,"#b49362","#594333","#261a1b");c.fillRect(-r,j*8,2*r,8);
-      for(const s of [-1,1]){c.fillStyle="#ddaf68";c.fillRect(s*r,j*8,3,8)}
-    }
-    c.restore();
+    c.save();c.scale(1,d);c.translate(0,h/2-3);staircase(c,timber,110,76);c.restore();
+    c.save();c.translate(d*(w/2-3),0);c.rotate(-d*Math.PI/2);staircase(c,timber,88,72);c.restore();
   }
-  for(const a of [0,w-28])for(const b of [0,h-36])timber(c,{x:a,y:b,w:28,h:36});
-  for(const d of [-1,1]){
-    c.save();c.translate(w/2+d*w/2,h/2);c.rotate(-d*Math.PI/2);
-    for(let i=0;i<7;i++){
-      const r=43+i*1.25,z=i*7;
-      c.fillStyle=wash(c,z,z+7,"#d1ae71","#674939","#15181b");c.fillRect(-r,z,2*r,7);
-      for(const sign of [-1,1]){c.fillStyle="#cb995e";c.fillRect(sign*r-2,z,4,7)}
-    }
-    c.restore();
+  for(const d of [-1,1])for(const e of [-1,1]){
+    c.save();c.scale(d,e);c.translate(w/2-15,h/2-15);
+    timber(c,{x:-22,y:-15,w:41,h:34});
+    timber(c,{x:-15,y:-22,w:32,h:41});
+    oval(c,0,0,19,19,metal(c,-19,38,true),ink,2);
+    oval(c,0,0,14,14,"#143333","#e0b376",2);
+    oval(c,0,0,8,8,metal(c,-8,16),ink,2);
+    stud(c,0,0);c.restore();
   }
-  for(const b of [0,h-28])for(const a of [0,w/2+55])timber(c,{x:a,y:b,w:(w-110)/2,h:28});
-  for(const a of [14,w-14])for(const b of [16,h-16]){
-    oval(c,a,b,16,16,metal(c,a-16,32,true),ink,2);
-    oval(c,a,b,11,11,"#133535","#ecc07c",2);
-    oval(c,a,b,5,5,"#84ffe4");glow(c,a,b,22,"#37ffc150");
-  }
-  rose(c,w/2,h/2,47);c.restore();
+  oval(c,0,0,57,57,"#103331","#271a19",5);
+  rose(c,0,0,54);c.restore();
 }
 
 export function mast(c,x,y,ghost=false){
