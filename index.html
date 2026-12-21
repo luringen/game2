@@ -3,44 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Rogue Seas</title>
+  <title>Dreadwake</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/dreadwake.css" />
 </head>
 <body>
   <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
   <div id="title" class="title-screen" aria-hidden="true"></div>
   <div id="lobby">
-    <form class="card" id="join">
-      <h1>Rogue <em>Seas</em></h1>
-      <p class="sub">Crew account</p>
-      <p class="fine">Name: 2–16 characters · Password: 8 or more</p>
-      <p class="controls">WASD · Move　 LMB · Attack　 Q · Knife　 E · Class skill　 R · Sniper<br>Space · Dash　 RMB / Mouse 5 · Hook　 Shift · Shield　 1–3 · Weapons</p>
-      <label for="name">Choose a name</label>
-      <input id="name" name="name" maxlength="16" placeholder="Username" required minlength="2" autocomplete="username" spellcheck="false" />
-      <input id="pass" required minlength="8" maxlength="128" type="password" placeholder="Password" autocomplete="current-password">
-      <output id="error"></output>
-      <label class="quality">Graphics <select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
-      <label class="check"><input id="calm" type="checkbox" /> Reduce lighting effects</label>
-      <div class="auth"><button type="submit">Sign in</button><button type="submit" id="create">Create account</button></div>
-      <button id="guest" type="submit" formnovalidate hidden>Play as guest</button>
+    <form id="join" aria-label="Dreadwake sign in" inert>
+      <label id="user-label" for="name">Username</label>
+      <input id="name" name="name" required minlength="2" maxlength="16" placeholder="Enter your username" autocomplete="username" spellcheck="false">
+      <label id="pass-label" for="pass">Password</label>
+      <input id="pass" name="password" required minlength="8" maxlength="128" type="password" placeholder="Password" autocomplete="current-password">
+      <label id="save-name"><input id="remember" type="checkbox">Remember username</label>
+      <button id="login" type="submit" aria-label="Log in"></button>
+      <button id="guest" type="submit" formnovalidate aria-label="Play as guest"></button>
+      <button id="create" type="button" aria-label="Create account"></button>
+      <button id="settings" type="button" aria-label="Settings"></button>
+      <button id="quit" type="button" aria-label="Quit"></button>
+      <output id="error" role="status"></output>
     </form>
-    <section id="picker" hidden aria-labelledby="pick-title">
-      <header>
-        <button type="button" id="back-name">‹ Sign out</button>
-        <h2 id="pick-title">Choose your pirate</h2>
-      </header>
-      <div id="spotlight">
-        <canvas width="440" height="440" aria-hidden="true"></canvas>
-        <div><strong aria-live="polite"></strong><span>Iron Captain</span></div>
-        <button type="button" id="play">Choose lobby</button>
-        <p class="status" id="status" role="status"></p>
-      </div>
-      <div id="hero-select"><div id="roster" role="group" aria-label="Characters"></div><div id="hero-guide"></div></div>
+    <section id="picker" hidden aria-label="Choose your pirate">
+      <div id="roster" role="group" aria-label="Characters"></div>
+      <button id="back-name" aria-label="Back"></button>
+      <button id="play" aria-label="Choose pirate"></button>
+      <button id="details">Abilities</button>
+      <p id="status" role="status"></p>
     </section>
   </div>
+  <dialog id="registration" class="sea-menu">
+    <form id="signup">
+      <h2>Create account</h2>
+      <label>Username<input name="username" required minlength="2" maxlength="16" autocomplete="username" spellcheck="false"></label>
+      <small>2–16 letters, numbers, underscores or hyphens</small>
+      <label>Password<input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <small>At least 8 characters</small>
+      <output role="status"></output>
+      <footer><button type="button" data-close>Back</button><button type="submit">Create account</button></footer>
+    </form>
+  </dialog>
+  <dialog id="preferences" class="sea-menu">
+    <h2>Settings</h2>
+    <label>Graphics <select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
+    <label><input id="calm" type="checkbox"> Reduce lighting effects</label>
+    <p class="controls">WASD · Move　 LMB · Attack　 Q · Knife　 E · Class skill　 R · Sniper<br>Space · Dash　 RMB / Mouse 5 · Hook　 Shift · Shield　 1–3 · Weapons</p>
+    <button data-close>Done</button>
+  </dialog>
+  <dialog id="exit-game" class="sea-menu">
+    <h2>Quit Dreadwake?</h2>
+    <p>Choose Quit to leave the game. Your browser may require you to close this tab yourself.</p>
+    <footer><button data-close>Back</button><button id="confirm-quit">Quit</button></footer>
+  </dialog>
+  <dialog id="guide" class="sea-menu">
+    <h2></h2><div id="hero-guide"></div><button data-close>Back</button>
+  </dialog>
+
   <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Back</button></dialog>
   <dialog id="harbor" aria-labelledby="harbor-title">
     <header><h2 id="harbor-title">Choose a lobby</h2><span>Up to 4 players</span></header>

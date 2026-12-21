@@ -1,6 +1,5 @@
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
-import {portraitSources} from "./crew.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -10,7 +9,7 @@ import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { icons } from "./hud.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout, requestLobbies } from "./net.js";
-import { musicButtonRect, musicVolumeRect, LOOKS, drawCharacter } from "./draw.js";
+import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
 const canvas = document.getElementById("game");
 const chatForm = document.getElementById("chat");
@@ -267,6 +266,7 @@ function setBusy(busy) {
   connecting = busy;
   roster.inert = busy;
   backName.disabled = busy;
+  document.querySelector("#details").disabled=busy;
   const play = document.getElementById("play");
   if (play) play.disabled = busy;
 }
@@ -354,25 +354,13 @@ async function goOnline(room) {
 const picker = document.getElementById("picker");
 const roster = document.getElementById("roster");
 const backName = document.getElementById("back-name");
-const spotlight = document.querySelector("#spotlight canvas");
-let selected = LOOKS.rook;
-
-function portrait(canvas, look, time) {
-  const c = canvas.getContext("2d");
-  const size = canvas.width;
-  c.clearRect(0,0,size,size);
-  c.save();
-  c.translate(size/2,size*.64);
-  c.scale(size/79,size/79);
-  drawCharacter(c,{x:0,y:0,angle:Math.PI/2,look,unarmed:true},time);
-  c.restore();
-}
+const guide = document.querySelector("#guide");
+let selected = LOOKS.wick;
 
 function selectLook(look) {
   selected = look;
-  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Pirate King · Bruiser",hex:"Dark Mage · Control",hex2:"Dark Mage · Control",pearl:"Moonlit Assassin · Mobility"})[look.key]||look.effect.toUpperCase();
-  picker.style.setProperty("--shot",look.body);
-  picker.querySelector("strong").textContent = look.name;
+  guide.style.setProperty("--shot",look.body);
+  guide.querySelector("h2").textContent=look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   summary.replaceChildren();
@@ -387,72 +375,116 @@ function selectLook(look) {
     }
     row.append(title,body);summary.append(row);
   }
-  portrait(spotlight,look,0);
 }
 
-function buildRoster() {
-  const keys=Object.keys(kits).filter(key=>key!=="hex2");
-  keys.splice(keys.indexOf("hex")+1,0,"hex2");
-  for (const look of keys.map(key=>LOOKS[key]).sort((a,b)=>Number(b.fleet!=null)-Number(a.fleet!=null))) {
-    const tile = document.createElement("button");
-    tile.type = "button";
-    tile.dataset.look = look.key;
-    tile.style.setProperty("--suit",look.body);
-    const art = document.createElement("canvas");
-    art.width = art.height = 180;
-    portrait(art,look,0);
-    tile.append(art,look.name);
-    tile.addEventListener("click",()=>selectLook(look));
-    roster.append(tile);
-  }
-  selectLook(selected);
-  for(const image of portraitSources)if(!image.naturalWidth) image.addEventListener("load",()=>{
-    for(const tile of roster.children) portrait(tile.firstChild,LOOKS[tile.dataset.look],0);
-  },{once:true});
-}
+// Portrait order and bounds in the 1672 × 941 selection illustration.
+const pirates = ["jarl","jet","astra","echo","tick","wick",
+                 "rook","hex","hex2","pearl","brine","dredge"];
+const columns = [[159,379],[392,608],[620,832],[845,1058],[1069,1281],[1293,1510]];
+pirates.forEach((key,i)=>{
+  const tile = document.createElement("button");
+  const [left,right] = columns[i%6];
+  tile.dataset.look = key;
+  tile.setAttribute("aria-label",LOOKS[key].name);
+  tile.style.left = left/1672*100+"%";
+  tile.style.width = (right-left)/1672*100+"%";
+  tile.style.top = (i<6?158:470)/941*100+"%";
+  tile.style.height = (i<6?294:305)/941*100+"%";
+  tile.onclick=()=>selectLook(LOOKS[key]);
+  roster.append(tile);
+});
+selectLook(selected);
+roster.onkeydown=event=>{
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6}[event.key];
+  if(!delta)return;
+  event.preventDefault();
+  const next=roster.children[(pirates.indexOf(event.target.dataset.look)+delta+12)%12];
+  next.focus();
+  next.click();
+};
 
+const registration=document.querySelector("#registration");
+const signup=document.querySelector("#signup");
+const remember=document.querySelector("#remember");
+const pass=document.querySelector("#pass");
+const error=document.querySelector("#error");
+const storageKey="dreadwake-username";
 let guest=false,accountsEnabled=false;
-form.inert=true;
+function restoreName(){
+  let saved="";
+  try{saved=localStorage.getItem(storageKey)||""}catch{}
+  nameInput.value=saved;
+  remember.checked=!!saved;
+}
+remember.onchange=()=>{
+  if(!remember.checked)try{localStorage.removeItem(storageKey)}catch{}
+};
+document.querySelector("#create").onclick=()=>{
+  signup.elements.username.value=nameInput.value.trim();
+  signup.querySelector("output").textContent="";
+  registration.showModal();
+};
+registration.onclose=()=>signup.reset();
+document.querySelector("#details").onclick=()=>guide.showModal();
+document.querySelector("#settings").onclick=()=>document.querySelector("#preferences").showModal();
+document.querySelector("#quit").onclick=()=>document.querySelector("#exit-game").showModal();
+document.querySelector("#confirm-quit").onclick=()=>{
+  if(window.opener)window.close();
+  else location.replace("about:blank");
+};
+for(const button of document.querySelectorAll(".sea-menu [data-close]")){
+  button.onclick=()=>button.closest("dialog").close();
+}
+
 fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=>null).then(data=>{
   if(data?.heroProtocol!==heroProtocol||data.deckHeight!==DM_H){
-    document.getElementById("error").textContent=data?versionError:"Server unavailable. Check the connection and reload.";
+    error.textContent=data?versionError:"Server unavailable. Check the connection and reload.";
     return;
   }
   form.inert=false;
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){
-    document.getElementById("guest").hidden=false;
-    form.querySelector(".fine").textContent="2–16 letters, numbers, _ or - · Password: 8 characters minimum";
+    restoreName();
     return;
   }
-  guest=true;
-  for(const el of form.querySelectorAll("#pass,#create")){el.disabled=true;el.hidden=true}
-  nameInput.required=false;nameInput.minLength=0;nameInput.placeholder="Your name";nameInput.autocomplete="off";
-  form.querySelector(".sub").textContent="Guest mode";
-  form.querySelector(".fine").textContent="Choose a name for this session. Stats will not be saved.";
-  form.querySelector("button").textContent="Choose pirate";backName.textContent="‹ Change name";
-  form.querySelector(".auth").classList.add("solo");
+  for(const el of form.querySelectorAll("#pass,#create,#remember,#login"))el.disabled=true;
+  nameInput.required=false;
+  nameInput.minLength=0;
+  nameInput.placeholder="Guest name (optional)";
+  nameInput.autocomplete="off";
+  error.textContent="Guest mode · Accounts unavailable";
 });
-form.addEventListener("submit", async event => {
+
+async function signIn(event){
   event.preventDefault();
   if(form.inert)return;
-  const pass=document.querySelector("#pass"),error=document.querySelector("#error");
-  form.inert=true;error.textContent="Connecting…";
+  const create=event.currentTarget===signup;
+  const message=create?signup.querySelector("output"):error;
+  const asGuest=!accountsEnabled||event.submitter?.id==="guest";
+  const user=create?signup.elements.username:nameInput;
+  const secret=create?signup.elements.password:pass;
+  form.inert=signup.inert=true;
+  message.textContent="Connecting…";
   try{
-    guest=!accountsEnabled||event.submitter?.id==="guest";
-    nameInput.value=await authenticate(nameInput.value.trim(),guest?"":pass.value,event.submitter?.id==="create",guest);
-    backName.textContent=guest?"‹ Change name":"‹ Sign out";
-    pass.value="";error.textContent="";
-  }catch(e){error.textContent=e.message;return}
-  finally{form.inert=false}
-  nameInput.blur();
-  if (!roster.children.length) buildRoster();
-  form.hidden = true;
-  picker.hidden = false;
+    const name=await authenticate(user.value.trim(),asGuest?"":secret.value,create,asGuest);
+    guest=asGuest;
+    if(!guest&&remember.checked)try{localStorage.setItem(storageKey,name)}catch{}
+    if(create)registration.close();
+    pass.value="";
+    if(accountsEnabled)error.textContent="";
+  }catch(e){message.textContent=e.message;return}
+  finally{form.inert=signup.inert=false}
+  form.hidden=true;
+  picker.hidden=false;
+  backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
   sfx.menuSound(true);
   lobby.classList.add("choosing");
-  roster.querySelector('[aria-pressed="true"]').focus();
-});
+  roster.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+}
+registration.oncancel=e=>{if(signup.inert)e.preventDefault()};
+form.addEventListener("submit",signIn);
+signup.addEventListener("submit",signIn);
+
 const outfit=document.querySelector("#outfit");
 let changing=false;
 outfit.onpointerdown=e=>e.stopPropagation();
@@ -461,7 +493,7 @@ outfit.onclick=()=>{
   input.clear();setBusy(false);
   selectLook(game.player.look);
   sfx.menuSound(true);
-  backName.textContent="‹ Cancel";
+  backName.setAttribute("aria-label","Back");
   setStatus("");
   lobby.classList.remove("hidden");
 };
@@ -472,6 +504,7 @@ function finishChange(){
 backName.addEventListener("click",()=>{
   if(changing){finishChange();return}
   logout();
+  restoreName();
   picker.hidden = true;
   lobby.classList.remove("choosing");
   form.hidden = false;
@@ -618,9 +651,6 @@ function frame(now) {
   input.mouse.shotTap=input.mouse.hookTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
-  if (!picker.hidden && !lobby.classList.contains("hidden") && !game.calm) {
-    portrait(spotlight,selected,now/1000);
-  }
   placeChat();
   requestAnimationFrame(frame);
 }
