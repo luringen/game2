@@ -1,4 +1,4 @@
-import {DM_LAGOONS} from "./map.js";
+import {DM_LAGOONS,DM_CENTER} from "./map.js";
 
 // The same clock drives the live deck, its offshore reflection and the replay.
 export const chapters=[
@@ -76,7 +76,7 @@ export function tideWater(c,g){
 // Project the sky onto the grain, then add drifting vapour and sparks in world space.
 export function deckSky(c,g,x,y,w,h,pool){
   const s=g.sky,{t,end,pulse}=s;
-  const [cx,cy]=g.port?g.layout[4]:[1220,1139];
+  const [cx,cy]=g.port?g.layout[4]:g.mode==="dm"?DM_CENTER:[1220,1139];
   const sx=g.port?g.room.width/2440:1,sy=g.port?g.room.height/2278:1;
   c.save();
   const sky=c.createLinearGradient(0,0,0,g.room.height);

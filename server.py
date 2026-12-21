@@ -224,28 +224,29 @@ COVER = {
 BLOCKERS = (*wall_boxes(), *CRATES, *plateau_boxes(escape=True))
 
 # Extend Riviera around its centre, keeping weapons, hitboxes and lanes at 1:1 scale.
-DM_H, DM_EDGE, DM_PAD = 2678, 110, 467
+DM_H, DM_EDGE, DM_PAD = 3120, 210, 778
+DM_CENTER=(WORLD_W//2,WORLD_H//2+DM_PAD)
 # Inner face of the port rail. Starboard is its mirror (see js/map.js).
-DM_SIDE=((290,48),(110,228),(110,1900),(220,2150),(510,2390),(1020,2630))
+DM_SIDE=((735,48),(490,128),(315,285),(210,560),(210,2290),(295,2510),(520,2750),(850,2970),(1110,3072))
 DM_PLANES=tuple((x,y,(u-x)/(v-y),math.hypot(u-x,v-y)/(v-y))
                 for (x,y),(u,v) in zip(DM_SIDE,DM_SIDE[1:]) if x!=u)
 
 def outside_hull(x,y,r):
     margin=min(x,WORLD_W-x)
     if margin<DM_EDGE+r or y<WALL+r or y>DM_H-WALL-r:return True
-    if 300+r<y<1850-r:return False
+    if 560+r<y<2290-r:return False
     return any(margin<a+(y-b)*slope+r*scale-1e-6 for a,b,slope,scale in DM_PLANES)
 
-DM_SPAWNS=((225,726),(2215,1552),(2215,726),(225,1552),(1220,570),
-           (1220,1708),(270,1139),(2170,1139),(1220,345),(1220,2240))
-DM_PACKS=((245,270),(2195,1840),(2195,270),(245,1840))
-DM_HEALS=((245,330),(2195,330),(222,1139),(2218,1139),(620,2225),(1820,2225))
+DM_SPAWNS=((316,850),(2124,2050),(2124,850),(316,2050),(1220,860),
+           (1220,2040),(345,1450),(2095,1450),(1220,365),(1220,2560))
+DM_PACKS=((375,615),(2065,2285),(2065,615),(375,2285))
+DM_HEALS=((575,430),(1865,430),(320,1450),(2120,1450),(600,2540),(1840,2540))
 
 def dm_corners(*boxes):
     return tuple((u,v,w,h) for x,y,w,h in boxes for u in (x,WORLD_W-x-w) for v in (y,WORLD_H+2*DM_PAD-y-h))
 
-DM_TIMBER = dm_corners((316,653,36,128),(545,330,160,40),(1000,981,114,28))
-CARGO = dm_corners((960,500,58,58))
+DM_TIMBER = dm_corners((350,964,36,128),(545,641,160,40),(1000,1292,114,28))
+CARGO = dm_corners((960,811,58,58))
 CARGO_HP = 90
 DM_PLATS=tuple((i,k,x+(-150 if x<1220 else 150),y+(-105 if y<672 else 105),w,h,r) for i,k,x,y,w,h,r in PLATS)
 DM_CENTERS=[(x+w//2,y+h//2+DM_PAD) for _,_,x,y,w,h,_ in DM_PLATS]
@@ -348,10 +349,10 @@ def make_items(room):
                 for i,(x,y) in enumerate(SUPPLIES[room["mode"]])]
     items = []
     for i in range(len(PLATS)):
-        x, y = plat_point(i)
-        if room["mode"]=="dm":y+=DM_PAD
+        x,y = DM_CENTERS[i] if room["mode"]=="dm" else plat_point(i)
         items.append(dict(id=f"i{i}", kind="power", x=x, y=y, until=0.0, holder=""))
-    items.append(dict(id="center", kind="power", x=arena_width(room)/2, y=arena_height(room)/2, until=0.0, holder=""))
+    cx,cy = DM_CENTER if room["mode"]=="dm" else (arena_width(room)/2,arena_height(room)/2)
+    items.append(dict(id="center", kind="power", x=cx, y=cy, until=0.0, holder=""))
     return items
 
 

@@ -2976,18 +2976,19 @@ export class Game {
     const dx = Math.cos(angle) * 8;
     const dy = Math.sin(angle) * 8;
     // Clip each box to the ray, then sample only its candidate steps.
-    // Preview and actual hook share the same 4px rounded contact test.
+    // Deathmatch hook approval samples a radius of 7 every eight pixels.
+    const ship=this.place==="arena"&&this.mode==="dm",r=ship?7:4;
     let nearest=steps+1;
     for(const box of this.blocks){
-      const x0=box.x-4-x,x1=x0+box.w+8,y0=box.y-4-y,y1=y0+box.h+8;
+      const x0=box.x-r-x,x1=x0+box.w+2*r,y0=box.y-r-y,y1=y0+box.h+2*r;
       if((!dx&&(x0>0||x1<0))||(!dy&&(y0>0||y1<0)))continue;
       const enter=Math.max(1,dx?(dx>0?x0:x1)/dx:1,dy?(dy>0?y0:y1)/dy:1);
       const exit=Math.min(nearest-1,dx?(dx>0?x1:x0)/dx:steps,dy?(dy>0?y1:y0)/dy:steps);
       for(let i=Math.ceil(enter);i<=exit;i++){
-        if(circleHitsBox(x+dx*i,y+dy*i,4,box)){nearest=i;break}
+        if(circleHitsBox(x+dx*i,y+dy*i,r,box)){nearest=i;break}
       }
     }
-    if(this.place==="arena"&&this.mode==="dm"){
+    if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),r)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
     return nearest>steps?null:{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
@@ -3411,7 +3412,7 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if ((dm&&(top<240||top+halfH*2>1850)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if ((dm&&(top<560||top+halfH*2>2290)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);

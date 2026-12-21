@@ -80,12 +80,13 @@ export const PLATEAUS = corners(720,300).map(({x,y},i) => ({
 
 // The Deathmatch finale uses the same extended deck as the gunfight.
 export const DM_PLATFORMS=PLATEAUS.map(p=>({...p,x:p.x+(p.x<1220?-150:150),y:p.y+(p.y<672?-105:105)}));
-export const DM_PAD=467, DM_H=2678, DM_EDGE=110;
-export const DM_SPAWNS=[[225,726],[2215,1552],[2215,726],[225,1552],[1220,570],
-  [1220,1708],[270,1139],[2170,1139],[1220,345],[1220,2240]].map(([x,y])=>({x,y}));
-export const DM_PACKS=[[245,270],[2195,1840],[2195,270],[245,1840]].map(([x,y])=>({x,y}));
+export const DM_PAD=778, DM_H=3120, DM_EDGE=210;
+export const DM_CENTER=[WORLD_W/2,WORLD_H/2+DM_PAD];
+export const DM_SPAWNS=[[316,850],[2124,2050],[2124,850],[316,2050],[1220,860],
+  [1220,2040],[345,1450],[2095,1450],[1220,365],[1220,2560]].map(([x,y])=>({x,y}));
+export const DM_PACKS=[[375,615],[2065,2285],[2065,615],[375,2285]].map(([x,y])=>({x,y}));
 export const DM_LAGOONS=[];
-const portSide=[[290,48],[110,228],[110,1900],[220,2150],[510,2390],[1020,2630]];
+const portSide=[[735,48],[490,128],[315,285],[210,560],[210,2290],[295,2510],[520,2750],[850,2970],[1110,3072]];
 export const deckOutline=[...portSide,...portSide.map(([x,y])=>[WORLD_W-x,y]).reverse()];
 // Inward normals of the convex hull. Resolve circular bodies along the normal
 // so running diagonally along the bow never catches on a stair-step collider.
@@ -109,8 +110,8 @@ function mirroredDeck(parts){
   return parts.flatMap(([x,y,w,h])=>[x,WORLD_W-x-w].flatMap(x=>
     [y,WORLD_H+2*DM_PAD-y-h].map(y=>({x,y,w,h,kind:"timber"}))));
 }
-export const DM_TIMBER=mirroredDeck([[316,653,36,128],[545,330,160,40],[1000,981,114,28]]);
-export const CARGO=mirroredDeck([[960,500,58,58]])
+export const DM_TIMBER=mirroredDeck([[350,964,36,128],[545,641,160,40],[1000,1292,114,28]]);
+export const CARGO=mirroredDeck([[960,811,58,58]])
   .map((b,cargo)=>({...b,cargo}));
 
 export const HUB_W = 4320;

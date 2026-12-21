@@ -1,4 +1,4 @@
-import {deckOutline,WORLD_W,DM_EDGE} from "./map.js";
+import {deckOutline,WORLD_W,DM_EDGE,DM_H} from "./map.js";
 import {gun,barrel,railSection,rope,lantern,mast,standard} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
@@ -53,18 +53,28 @@ function wheel(c){
 }
 function forecastle(c){
   c.save();c.clip(hullPath);
-  c.fillStyle=wash(c,1940,2470,"#00000000","#040e1880","#00978819");
-  c.fillRect(0,1940,WORLD_W,760);
-  // Broad, traversable steps and a brass anchor inlay.
-  for(let i=0;i<5;i++){
-    const y=2025+i*13;
-    c.fillStyle=wash(c,y,y+13,"#a37b52","#684d3c","#241b1b","#0e1114");
-    c.fillRect(0,y,WORLD_W,13);
-    for(let x=0;x<WORLD_W;x+=83){
-      c.fillStyle="#dbab60";c.fillRect(x, y+2,3,2);
+  // The curved stair lips point into the two platform lanes. All treads are open.
+  for(const [base,d] of [[566,-1],[2350,1]]){
+    c.save();c.translate(center,base);c.scale(1,d);
+    c.fillStyle=wash(c,-65,600,"#00000000","#130c0c88","#a76c2220");
+    c.fillRect(-1100,-65,2200,800);
+    for(let i=0;i<5;i++){
+      const y=i*12;
+      const tread=new Path2D();
+      tread.moveTo(-1100,y-54);
+      for(const h of [-650,650]){
+        tread.lineTo(h-220,y-54);
+        tread.quadraticCurveTo(h,y+36,h+220,y-54);
+      }
+      tread.lineTo(1100,y-54);
+      c.translate(0,12);
+      stroke(c,tread,15,"#110f13");stroke(c,tread,10,"#805133");
+      c.translate(0,-4);stroke(c,tread,2,i===0||i===4?"#f3bf72":"#bc8853");
+      c.translate(0,-8);
     }
+    c.restore();
   }
-  c.translate(center,2320);
+  c.translate(center,2690);
   c.globalAlpha=.68;
   const anchor=new Path2D("M0 -64V108 M-53 -37H53 M-108 30Q-99 86 0 109Q99 86 108 30 M-126 54L-108 30L-77 56 M126 54L108 30L77 56");
   anchor.moveTo(22,-86);anchor.arc(0,-86,22,0,Math.PI*2);
@@ -74,7 +84,7 @@ function forecastle(c){
   }
   c.restore();
 }
-export function flagship(c){
+export function flagship(c,skull){
   c.save();c.lineJoin="round";
   forecastle(c);
   c.save();c.clip(hullPath);
@@ -82,7 +92,7 @@ export function flagship(c){
   c.restore();
   // Place fittings on the seaward side of the collision line.
   c.save();
-  const outside=new Path2D();outside.rect(0,0,WORLD_W,3000);outside.addPath(hullPath);
+  const outside=new Path2D();outside.rect(0,0,WORLD_W,DM_H);outside.addPath(hullPath);
   c.clip(outside,"evenodd");
   for(const [w,color] of [[94,"#040e16"],[84,"#68402d"],[77,"#271919"],[70,"#a98051"]])stroke(c,hullPath,w,color);
   c.restore();
@@ -94,22 +104,31 @@ export function flagship(c){
   for(const d of [-1,1]){
     pennant(c,center+d*125,d);
     const x=center+d*(center-DM_EDGE+14);
-    for(const y of [350,795,1410,1770])gun(c,x,y,d);
-    for(const y of [525,1180])mast(c,x,y);
-    for(const y of [257,935,1660])barrel(c,x,y);
-    for(const x0 of [310,590,775]){
-      const y=x0===310?2575:x0===590?2440:2290;
-      c.save();c.translate(center+d*x0,y);c.rotate(d*.68);gun(c,0,0,d);c.restore();
+    for(const y of [644,1010,1270,1620,1880,2220])gun(c,x,y,d);
+    for(const y of [830,1450,2060])mast(c,x,y);
+    for(const y of [578,1190,1710,2270])barrel(c,x,y);
+    // Quarter galleries and paired bow guns follow the rake of the rail.
+    for(const [dx,y,a] of [[681,103,-1.23],[875,231,-.85],[837,2630,.75],[551,2868,.98]]){
+      c.save();c.translate(center+d*dx,y);c.rotate(d*a);gun(c,0,0,d);c.restore();
     }
-    c.save();c.translate(center+d*200,2640);c.rotate(-d*.44);
-    rope(c,0,0,d*560,-34);rope(c,0,0,d*560,-19);c.restore();
+    c.save();c.translate(center+d*113,3081);c.rotate(-d*.374);
+    rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
   }
+  // Gilded beakhead, entirely flush with the deck at the tip.
+  c.save();c.translate(center,DM_H-66);
+  const crest=new Path2D("M-161 34 Q-81 19 -44 -46 L0 -76 L44 -46 Q81 19 161 34 L0 60 Z");
+  c.fillStyle=wash(c,-74,60,"#561319","#9c3327","#2c1517");c.fill(crest);
+  stroke(c,crest,11,"#361c10");stroke(c,crest,5,"#f4bb50");
+  for(const [r,color] of [[48,"#c68b38"],[43,"#1b1821"]]){
+    c.fillStyle=color;c.beginPath();c.arc(0,-8,r,0,Math.PI*2);c.fill();
+  }
+  skull(c,0,-8,1.9);c.restore();
   wheel(c);c.restore();
 }
 export function shipLife(c,t,skull){
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+14);
-    for(const y of [525,1180])standard(c,x,y,t,skull);
+    for(const y of [830,1450,2060])standard(c,x,y,t,skull);
   }
   c.save();c.globalCompositeOperation="lighter";
   for(const [x,y] of lamps)glow(c,x,y,97+7*Math.sin(t*5+x),"#ff9b2448");

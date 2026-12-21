@@ -167,7 +167,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const CRATES=terrain(mode);
   if (dm && club) {
     ctx.save();ctx.translate(0,-DM_PAD);
-    deckFloor(ctx,WORLD_W,DM_H,[[1220,241,"THE QUARTERDECK","#f3bd72"],[430,484,"THE CARGO HOLD","#d39561"],[2050,450,"THE GUN DECK","#ff9752"],[1220,1360,"THE MAIN DECK","#7bd8c2"],[1220,2140,"THE BOW","#5adffc"],[2020,1710,"THE CURSED DECK","#b585ff"]]);
+    deckFloor(ctx,WORLD_W,DM_H,[[1220,252,"THE QUARTERDECK","#f3bd72"],[560,750,"THE CARGO HOLD","#d39561"],[1880,750,"THE GUN DECK","#ff9752"],[1220,1671,"THE MAIN DECK","#7bd8c2"],[1220,2480,"THE BOW","#5adffc"],[1880,2170,"THE CURSED DECK","#b585ff"]]);
     ctx.restore();
 
     rose(ctx,1220,672,164);
@@ -253,7 +253,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawPosters(ctx);
   }
   if(dm)ctx.translate(0,-DM_PAD);
-  if(dm){ctx.restore();flagship(ctx);return canvas}
+  if(dm){ctx.restore();flagship(ctx,skull);return canvas}
   ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
   ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
@@ -2835,4 +2835,21 @@ function drawHubLife(ctx, scene) {
     "Dead Man’s Harbor · Bank gold and escape",cx,tv.y+175,scene.tvWidth);
   ctx.restore();
 
+}
+
+// Place the live arena artwork on a world map, bow east by default.
+// Pass the cached Deathmatch room canvas. Markers use the same local transform.
+export function drawWorldFlagship(ctx,deck,x,y,length,time=0,markers=null,heading=0){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(heading-Math.PI/2);
+  ctx.scale(length/DM_H,length/DM_H);
+  ctx.translate(-WORLD_W/2,-DM_H/2);
+  ctx.drawImage(deck,0,0);
+  ctx.save();ctx.translate(0,DM_PAD);
+  drawRoomLife(ctx,time,false,false);
+  ctx.restore();
+  shipLife(ctx,time,skull);
+  if(markers)markers(ctx);
+  ctx.restore();
 }
