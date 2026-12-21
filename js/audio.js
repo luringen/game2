@@ -238,7 +238,7 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"]]){
+      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"],[35,"Star-Tide.wav"]]){
         fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }
@@ -324,7 +324,16 @@ export class Sfx {
   }
 
   dodge() {
-    const buffer=this.buffers[34];
+    this.playEffect(34);
+  }
+
+  powerup() {
+    if(!this.buffers[35])return this.chime([440,659,880]);
+    this.playEffect(35);
+  }
+
+  playEffect(index) {
+    const buffer=this.buffers[index];
     if(!buffer)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;

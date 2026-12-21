@@ -141,7 +141,7 @@ export function heroEvent(g,m){
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);
     if(f?.isPlayer){
-      powerSound(m.level);
+      sfx.powerup();
       f.pickupLevel=m.level;
       g.floaters.push({x:m.x,y:m.y-18,vy:-46,text:"+"+m.xp+" XP",color:"#ffdf88",outline:"#231120",size:20,life:1,max:1});
     }
