@@ -18,23 +18,25 @@ STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,pro
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["hex2"] = KITS["hex"]
-XP=(0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340)
+XP=(0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580)
 TRAINING_ORBS=[(2780+98*i,202) for i in range(14)]
 RESET=(4120,315)
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,150,1.55)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
 def speed_bonus(level):
-    return .20 if level>=15 else .14 if level>=11 else .08 if level>=7 else 0
+    return .20 if level>=13 else .16 if level>=7 else .13 if level>=5 else .08 if level>=4 else 0
 
 def dash_cd(level):
-    return 1.25 if level>=12 else 1.5 if level>=5 else 2
+    return 1.25 if level>=9 else 2
 
-def hook_range(level):
-    return 920 if level>=10 else 780
+HOOK_RANGE=780
+
+def hook_speed(level):
+    return 1400 if level>=15 else 1120
 
 def hook_cd(p):
-    return 5 if p["level"]>=13 else 7 if p.get("harbor") else 7.5
+    return 7 if p.get("harbor") else 7.5
 
 TRAP=(3850,812)
 SHELL_SPREAD=(-.17,-.085,0,.085,.17)
@@ -42,7 +44,7 @@ SHELL_SPEED=850
 SHELL_LIFE=1.0
 
 def best(p):
-    return 3 if p["level"]>=4 else 2 if p["level"]>=3 else 1
+    return 3 if p["level"]>=12 else 2 if p["level"]>=8 else 1
 
 def pos(p):
     return p["x"],p["y"]
@@ -64,7 +66,7 @@ def cap(p):
 
 def has_saber(p):
     # Practice level controls can deliberately take the player back to knife.
-    return max(p["level"],p.get("peak",1))>=6
+    return max(p["level"],p.get("peak",1))>=11
 
 def rank(p,slot):
     return 1
@@ -75,8 +77,8 @@ def spec(p,slot):
     if slot=="e":return 0,KITS[p["look"]][2],650
     l=p["level"]
     if p["weapon"]==3:return ARC[3],ARC[4],ARC[0]*ARC[1]
-    if p["weapon"]==2:return 16,.49 if l>=8 else .7,SHELL_SPEED*SHELL_LIFE
-    return (15,.09 if l>=14 else .11,810) if l>=3 else (20,.23 if l==2 else .34,760)
+    if p["weapon"]==2:return 16,.49 if l>=10 else .7,SHELL_SPEED*SHELL_LIFE
+    return (15,.09 if l>=6 else .11,810) if l>=3 else (20,.23 if l==2 else .34,760)
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
@@ -96,7 +98,7 @@ def public(p,now):
     if now<p["shadow"]:cds[2]=0
     if steps:cds[3]=0
     return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
-                move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=hook_range(p["level"]),hookMax=hook_cd(p),
+                move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=hook_cd(p),
                 dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
                 stacks=0,saber=has_saber(p),weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
@@ -111,7 +113,8 @@ def award(room,p,xp,coins=0):
     p["wallet"]+=coins
     while p["level"]<len(XP) and p["xp"]>=XP[p["level"]]:
         p["level"]+=1
-        p.update(peak=max(p["peak"],p["level"]),weapon=best(p))
+        p["peak"]=max(p["peak"],p["level"])
+        if p["level"] in (8,12):p["weapon"]=best(p)
 
 def lose(p):
     p["xp"]=max(XP[max(0,p["peak"]-2)],p["xp"]-35)
@@ -200,7 +203,7 @@ class Arena:
                     p["hp"]=min(cap(p),p["hp"]+min(damage,v["hp"])//4)
                 v["hp"]=max(0,v["hp"]-damage)
             if not v["hp"]:
-                if self.practice and p.get("level",1)>=9:
+                if self.practice and p.get("level",1)>=14:
                     p["shield"]=min(self.api.SHIELD_HP,p.get("shield",0)+8)
                 v["return_at"]=now+(3 if self.practice else (105 if v["npc"]=="captain" else 50) if self.port else 35 if v["npc"]=="captain" else 23)
                 elite=v["npc"]=="captain"
@@ -254,11 +257,11 @@ class Arena:
         if slot=="hook":
             escaping=in_vortex(p,now)
             water=False
-            for length in range(8,hook_range(p["level"])+8,8):
+            for length in range(8,HOOK_RANGE+8,8):
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
                 if self.blocked(x,y,7) or (self.practice and (x<40 or x>self.api.HUB_W-40 or y<40 or y>self.api.HUB_H-40)):
                     if water:return
-                    p["hook_until"]=now+length/1120+.14
+                    p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:
                     if not self.api.harbor.dry(x,y):water=True

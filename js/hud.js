@@ -152,7 +152,7 @@ function bar(c,h,w,height){
   c.fillStyle=level>=15?"#b07824":"#a052f3";c.fillRect(-240,-99,480*ratio,17);
   c.fillStyle="#e1aeff";c.fillRect(-240,-99,480*ratio,3);
   for(let i=1;i<20;i++){c.fillStyle="#090d2588";c.fillRect(-240+i*24,-99,1,17)}
-  text(c,level>=15?"MAX LEVEL   •   15 / 15   •   SPEED +20%":s.xp+" / "+xp[level]+" XP   •   Next  "+upgrade(f.look,level+1),0,-90,12);
+  text(c,level>=15?"MAX LEVEL   •   15 / 15   •   HOOK SPEED +25%":s.xp+" / "+xp[level]+" XP   •   Next  "+upgrade(f.look,level+1),0,-90,12);
   const list=abilities(h);
   for(const [i,a] of list.entries()){
     const x=-195+i*78,y=-48,col=a.locked?dim:i===1?k.color:i<3?gold:mint;
@@ -187,7 +187,7 @@ function bar(c,h,w,height){
     ?[level>=3?"Rapid Stars":"Shuriken","Shotgun","Arc Cannon"]
     :[level>=3?"Machine gun":"Pistol","Shotgun","Arc Cannon"];
   guns.forEach((name,i)=>{
-    const gate=[1,3,4][i],active=s.weapon===i+1;
+    const gate=[1,8,12][i],active=s.weapon===i+1;
     text(c,(i+1)+"  "+name+(level<gate?" · L"+gate:""),(i-1)*164,-120,14,active?gold:level<gate?dim:mint,154);
   });
   c.restore();

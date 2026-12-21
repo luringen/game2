@@ -2088,8 +2088,8 @@ function equipped(c,f,look,t,col,weight,grip){
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
   const kind=sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
   const elapsed=Math.max(0,t-(f.firedAt??-10));
-  const duration=sniper?1.55:kind==="arc"?.59:kind==="shell"?(f.level>=8?.49:.7):
-    f.level>=3?(f.level>=14?.09:.11):f.level===2?.23:.34;
+  const duration=sniper?1.55:kind==="arc"?.59:kind==="shell"?(f.level>=10?.49:.7):
+    f.level>=3?(f.level>=6?.09:.11):f.level===2?.23:.34;
   const phase=Math.min(1,Math.max(0,elapsed/duration));
   const cycle=Math.sin(phase*Math.PI);
   const kick=weight*({sniper:7,shell:6,ak:2.6,arc:4,pistol:3.5}[kind])*

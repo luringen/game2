@@ -3,11 +3,10 @@ import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
 
-export const xp=[0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340];
-const upgrades=["","Sidearm + Void Sniper","Rapid fire","Shotgun + Machine gun",
-  "Arc Cannon","Faster dash","Laser Sword (Q)","Speed +8%","Shotgun Mastery",
-  "+8 armor per kill","Longer hook","Speed +14%","Dash every 1.25s",
-  "Hook every 5s","Machine Gun Mastery","Speed +20%"];
+export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
+const upgrades=["","Pistol","Rapid Pistol","Machine Gun","Speed +8%","Speed +13%",
+  "Rapid Machine Gun","Speed +16%","Shotgun","Faster Dash","Rapid Shotgun",
+  "Laser Sword (Q)","Arc Cannon","Speed +20%","+8 armor per kill","Hook speed +25%"];
 export function powerSound(level){
   const cue=[null,14,13,12,9,8,14,13,12,14,16,14,14,13,12][level];
   if(cue)sfx.cue(cue);
@@ -22,7 +21,7 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
   ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
 ])kits[key]={color,gun,basic,passive:"1–3",trait:"Gun • Shotgun • Arc Cannon",skills:[
-  ["Knife","Lethal slash. At level 6, follow with three light blades.",100,0,1.5,"blade"],
+  ["Knife","Lethal slash. At level 11, follow with three light blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
 kits.hex2=kits.hex;

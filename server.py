@@ -1249,7 +1249,7 @@ async def on_state(room, player, msg):
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
         speed=340*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
-        if player.get("hook_until",0)>now:speed=1140
+        if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
         elif player.get("dash_end",0)>now:speed=990
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
         d=math.dist(old,position(player))
@@ -1332,7 +1332,7 @@ def kill_player(room, victim, attacker):
     drop_coins(room, victim)
     release_items(room, victim["id"])
     if attacker is not None and attacker is not victim:
-        if attacker["level"] >= 9 and attacker["alive"]:
+        if attacker["level"] >= 14 and attacker["alive"]:
             attacker["shield"] = min(SHIELD_HP, attacker["shield"] + 8)
         killer=attacker.get("session",{}).get("user")
         killed=victim.get("session",{}).get("user")
@@ -2097,7 +2097,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = (815 if bot["level"] >= 5 else 740) if bot["dodge"] else 265*heroes.movement(bot,now)
+    speed = (815 if bot["level"] >= 9 else 740) if bot["dodge"] else 265*heroes.movement(bot,now)
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64

@@ -48,7 +48,7 @@ const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
 const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
-const dashSpeed = f => f.level >= 5 ? 815 : 740;
+const dashSpeed = f => f.level >= (f.hero?9:5) ? 815 : 740;
 const DODGE_TIME = 0.17;
 function dashDistance(f,dt){
   // Integrate a front-loaded speed curve. Its area is exactly the original dash.
@@ -3049,7 +3049,7 @@ export class Game {
       f.grapple = null;
       return;
     }
-    const step = Math.min(dist - 22, GRAPPLE_SPEED * dt * Math.min(1,.58+dist/170));
+    const step = Math.min(dist - 22, (f.hero?.hookSpeed??GRAPPLE_SPEED) * dt * Math.min(1,.58+dist/170));
     const x=f.x,y=f.y;
     this.moveEntity(f, (dx / dist) * step, (dy / dist) * step);
     if(step>0 && Math.hypot(f.x-x,f.y-y)<step*.1)f.grapple=null;
