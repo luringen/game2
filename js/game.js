@@ -1,3 +1,4 @@
+import {seaBeast} from "./stern.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast} from "./nocturne.js";
 import {drawCabinEnds} from "./grounded.js";
@@ -3490,7 +3491,11 @@ export class Game {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
-      if(dm)wake(ctx,this.calm?0:this.time);
+      if(dm){
+        const time=this.calm?0:this.time;
+        seaBeast(ctx,time,this.sky,this.detail,left,top,halfW*2,halfH*2);
+        wake(ctx,time);
+      }
       else{
         if(inset)hull(ctx,this.calm?0:this.time);
         if(this.grounded){
@@ -3516,7 +3521,7 @@ export class Game {
     lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
     if(!this.port)drawBeachLife(ctx, {
-      grounded:this.grounded,detail:this.detail,left,top,bottom:top+2*halfH,
+      grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,
       place: this.place,

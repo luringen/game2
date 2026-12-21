@@ -3052,7 +3052,7 @@ export function drawBeachLife(ctx, scene) {
   }
   if(dm){
     shipAxes(ctx);
-    shipLife(ctx,calm?0:time,scene.sky);
+    shipLife(ctx,calm?0:time,scene.sky,scene);
     ctx.save();ctx.globalCompositeOperation="screen";
     for(const b of DM_TIMBER){
       const x=b.x+b.w/2,y=b.y+b.h/2;

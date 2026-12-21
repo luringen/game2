@@ -156,3 +156,102 @@ export function sternKraken(c,t){
   }
   c.restore();
 }
+
+// Reuse the cabin relief, with a separate silhouette where the arms surface.
+let surfArm;
+export function seaBeast(c,t,sky,detail,left,top,w,h){
+  if(!portrait.naturalWidth)return;
+  const visible=(x,y,r)=>x+r>left&&x-r<left+w&&y+r>top&&y-r<top+h;
+  const face=visible(562,32,545);
+  const flash=sky?.flash||0;
+  const light=sky?.sea||"#3dccd2";
+  function foam(x,y,size,phase){
+    c.save();c.translate(x,y);c.scale(size,size*.24);
+    glow(c,0,0,1.4,"#010919e0");
+    c.globalCompositeOperation="screen";
+    for(let i=0;i<3;i++){
+      const f=(t*.51+phase+i/3)%1;
+      c.globalAlpha=(1-f)*.8;
+      c.strokeStyle=i===1?light:"#92f9ef";
+      c.lineWidth=.047;
+      c.beginPath();
+      for(let j=0;j<=42;j++){
+        const a=j*tau/42,rad=.7+f*.79+.05*Math.sin(9*a+t*3);
+        if(j%7===0)c.moveTo(rad*Math.cos(a),rad*Math.sin(a));
+        else c.lineTo(rad*Math.cos(a),rad*Math.sin(a));
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+  function rise(x,y,d,s,phase){
+    surfArm??=layer(520,360,ctx=>{
+      tentacle(ctx,[
+      [-187,148],[-151,43],[-94,-99],[64,-106],
+      [228,-115],[209,66],[118,45],[55,28],[97,-47],[122,-7]
+      ]);
+      ctx.globalCompositeOperation="destination-in";
+      ctx.fillStyle=wash(ctx,85,155,"#000","#000","#0006","#0000");
+      ctx.fillRect(-260,-180,520,360);
+    });
+    c.save();c.translate(x,y);
+    const pulse=Math.sin(t*.79+phase);
+    c.scale(d*s,s*(.92+.08*pulse));
+    c.rotate(.095*Math.sin(t*.64+phase));
+    c.drawImage(surfArm,-73,-328);
+    c.restore();
+    foam(x,y-12*s,78*s,phase);
+    c.save();c.translate(x,y-18*s);c.scale(1,.34);
+    glow(c,0,0,108*s,"#089ea994");
+    c.restore();
+    if(detail>0)for(let i=0;i<9;i++){
+      const k=(i*.382+t*.67+phase)%1;
+      const u=x+d*s*(61+i*14+18*k),v=y-s*(100+i*9)*(1-k*k);
+      oval(c,u,v,1.5*s,3*s,"#a6fff692");
+    }
+  }
+  c.save();
+  if(face){
+    parts??={head:layer(480,460,mantle),arms:arms.map(path=>layer(480,1120,ctx=>tentacle(ctx,path)))};
+    c.save();c.translate(562,24);
+    const swell=Math.sin(t*.88);
+    glow(c,0,-12,358,"#020517e8");
+    for(const d of [-1,1]){
+      rise(d*194,52,d,d===1?.59:.77,3+d);
+      rise(d*65,74,d,.63,6+d);
+    }
+    c.save();c.translate(5*Math.sin(t*.43),swell*10);
+    c.rotate(.115+.018*Math.sin(.53*t));c.scale(1.09,1.07);
+    c.drawImage(parts.head,-240,-230);
+    c.globalCompositeOperation="screen";
+    for(const [x,y] of [[-97,17],[95,-15]]){
+      const pulse=.58+.24*Math.sin(t*1.6)+flash*.18;
+      c.globalAlpha=pulse;
+      glow(c,x,y,66,"#16f3c7b5");glow(c,x,y,22,"#76ffdb");
+      oval(c,x,y,6,3,"#d4fff4");
+    }
+    c.restore();
+    foam(0,77,166,1);
+    if(detail>0)for(let i=0;i<42;i++){
+      const k=(i*.618+t*.44)%1,x=192*Math.sin(i*42.1+t*.23);
+      oval(c,x,54+k*44+Math.sin(i+t)*7,3+6*k,1.5,"#93fff55a");
+    }
+    c.globalCompositeOperation="screen";
+    for(let i=0;i<22;i++){
+      const k=i%11,d=i<11?-1:1;
+      c.globalAlpha=(1-k/11)*(.28+.14*Math.sin(i*12+t*3));
+      const x=d*99+7*Math.sin(i*8+t*2),y=78+5*k;
+      oval(c,x,y,8+7*Math.cos(i+t),1.6,"#3affcc");
+    }
+    c.restore();
+  }
+  for(const [x,y,d,s,phase] of [[-249,871,-1,.86,1],[2597,156,1,.91,4],
+      [440,2375,-1,.76,9],[2330,2445,1,.84,14],[3065,1730,1,.73,19]]){
+    if(!visible(x,y,390))continue;
+    const crest=(1+Math.sin(t*.32+phase))*.5;
+    c.save();c.globalAlpha=.35+.65*crest;
+    rise(x,y+47*(1-crest),d,s*(.56+.44*crest),phase);
+    c.restore();
+  }
+  c.restore();
+}

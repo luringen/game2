@@ -265,7 +265,43 @@ export function shipRig(c,t,sky,world){
   }
   c.restore();
 }
-export function shipLife(c,t,sky){
+// Follow the existing compass engraving and gold eyes, below fighters and HUD.
+function compassLight(c,t,sky,scene){
+  c.save();c.translate(center,1400);c.rotate(Math.PI/2);
+  const energy=sky?.light||"#edbd7e";
+  const pulse=.5+.5*Math.sin(t*1.6);
+  const near=scene.player?Math.max(0,1-Math.hypot(scene.player.x-1400,scene.player.y-center)/370):0;
+  c.globalCompositeOperation="screen";
+  for(const d of [-1,1]){
+    c.globalAlpha=.48+.34*pulse+.18*near;
+    glow(c,d*15,-18,18,"#22eaca");
+    disk(c,d*15,-18,3,"#bdfff4");
+    const a=t*.22+(d===1?0:Math.PI);
+    for(let i=0;i<8;i++){
+      c.globalAlpha=(.28+.18*near+.1*pulse)*(1-i/8);
+      c.strokeStyle=energy;c.lineWidth=2;
+      c.beginPath();c.arc(0,0,430,a-(i+1)*.056,a-i*.056);c.stroke();
+    }
+    const x=430*Math.cos(a),y=430*Math.sin(a);
+    glow(c,x,y,38,energy);
+  }
+  for(const x of [-150,150])for(const y of [-150,150]){
+    const fire=.78+.12*Math.sin(t*7+x)+.09*Math.sin(t*11+y);
+    c.globalAlpha=fire*.39;
+    c.save();c.translate(x,y+21);c.scale(.66,1);
+    glow(c,0,0,132,"#ff8b29");c.restore();
+    for(let i=0;i<5;i++){
+      const age=(i*.2+t*.42+.5+x*.001)%1;
+      c.globalAlpha=.82*Math.sin(age*Math.PI);
+      const u=x+age*18*Math.sin(t*2+i+x),v=y-16-age*75;
+      disk(c,u,v,1.6,"#ffe5a0");
+    }
+  }
+  c.restore();
+}
+export function shipLife(c,t,sky,scene){
+  const visible=(x,y,r)=>!scene||(y+r>scene.left&&y-r<scene.right&&WORLD_W-x+r>scene.top&&WORLD_W-x-r<scene.bottom);
+  if(scene&&visible(center,1400,520))compassLight(c,t,sky,scene);
   const light=sky?.light||"#ffb04e";
   c.save();
   for(const d of [-1,1]){
@@ -275,6 +311,7 @@ export function shipLife(c,t,sky){
   c.globalCompositeOperation="lighter";
   glow(c,center,1400,151+8*Math.sin(t*2),light+"0b");
   for(const [x,y] of lamps){
+    if(!visible(x,y,150))continue;
     const pulse=Math.sin(t*4+x);
     glow(c,x,y,119+13*pulse,light+"15");
     c.fillStyle=light+"91";
@@ -284,6 +321,7 @@ export function shipLife(c,t,sky){
     }
   }
   for(let i=0;i<14;i++){
+    if(!visible(418+i%4*512,330+i*173,390))continue;
     c.save();c.translate(418+i%4*512+54*Math.sin(t*.32+i),330+i*173);
     c.rotate(.23*Math.sin(i+t*.17));c.scale(1,.23);
     glow(c,0,0,334,light+"0b");c.restore();
