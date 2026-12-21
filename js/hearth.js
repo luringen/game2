@@ -35,8 +35,8 @@ function swag(c,x,y,width,sag){
   c.restore();
 }
 
-const bays=[[1091,397,106,196],[1516,845,608,142],[2433,72,114,145]];
-function winterView(c,x,y,w,h){
+const bays=[[2433,72,114,145]];
+export function winterView(c,x,y,w,h){
   c.save();c.translate(x,y);
   c.shadowColor="#040b14";c.shadowBlur=15;
   box(c,-5,-5,w+10,h+10,18,"#231727","#b48649");
@@ -124,19 +124,48 @@ function hearth(c){
   c.restore();
 }
 
-function tea(c,[x,y,w,h]){
-  c.save();c.translate(x,y);c.shadowColor="#050512d9";c.shadowOffsetY=12;c.shadowBlur=14;
-  box(c,0,0,w,h,22,"#27121a","#bd8d4a");c.shadowColor="transparent";
-  box(c,1,-7,w-2,h,20,wash(c,-7,h,"#c28047","#72412b","#432427"),"#e4ac6c");
-  box(c,9,-1,w-18,h-14,16,"#481e1d55","#bd8950");
-  for(let i=0;i<6;i++){c.fillStyle="#31160e44";c.fillRect(20,i*7+4,w-40,1)}
-  c.translate(w/2,h/2-7);
+function relicTable(c,[x,y,w,h]){
+  c.save();c.translate(x+w/2,y+h/2);
+  c.shadowBlur=22;c.shadowOffsetY=16;c.shadowColor="#05060bec";
+  box(c,-w/2,-h/2,w,h,42,"#24121a","#9f6b36");
+  c.shadowColor="transparent";
+  box(c,-136,-90,272,164,42,wash(c,-90,74,"#e8ab57","#512923","#976542","#25141a"),"#efbe6a");
+  box(c,-129,-84,258,150,37,wash(c,-84,66,"#341c1d","#804329","#2a1619"),"#160c0c");
+  box(c,-113,-76,226,134,40,wash(c,-76,58,"#041215","#084036","#030d12"),"#c7954c");
   for(const d of [-1,1]){
-    dot(c,d*40,1,15,"#1b0e1a88");dot(c,d*40,-4,14,"#d3a661");
-    dot(c,d*51,-6,5,"#ecdbb7");dot(c,d*40,-7,11,"#ffe8c8");dot(c,d*40,-8,8,"#4b2318");
+    for(const v of [-55,37])stud(c,d*112,v);
+    for(let i=0;i<4;i++){
+      const u=d*(76+i*10);
+      c.fillStyle=metal(c,u-5,10);
+      c.fill(new Path2D("M"+u+" -27l5 18 -5 18 -5 -18Z"));
+    }
   }
-  dot(c,0,0,16,"#172727");dot(c,0,-4,12,"#da9641");
-  glow(c,0,-8,58,"#ffaf45ae");dot(c,0,-9,7,"#ffebaa");dot(c,0,-13,4,"#fff");
+  c.translate(0,-9);
+  for(const r of [56,62]){
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle="#b38845";c.lineWidth=2;c.stroke();
+  }
+  for(let i=0;i<48;i++){
+    c.rotate(Math.PI/24);box(c,-1,-60,2,i%6?3:8,1,"#e3bd6b");
+  }
+  c.rotate(-Math.PI/2);c.scale(.54,.54);kraken(c,0,0);
+  c.restore();
+}
+
+function relicLight(c,t){
+  const [x,y,w,h]=cabin.tables[0],pulse=.5-.5*Math.cos(t*1.72);
+  c.save();c.translate(x+w/2,y+h/2-9);
+  c.globalCompositeOperation="screen";
+  c.globalAlpha=.46+.48*pulse;
+  glow(c,0,0,233+pulse*47,"#00834e94");
+  glow(c,0,0,75+10*pulse,"#00ac6e96");
+  for(const d of [-1,1]){
+    glow(c,d*8,-10,11,"#09ff9a");dot(c,d*8,-10,2,"#baffd8");
+    glow(c,d*91,0,40,"#00de7d98");
+  }
+  for(let i=0;i<16;i++){
+    const a=i*2.4+t*.38,r=46+6*Math.sin(i+t);
+    dot(c,Math.cos(a)*r,Math.sin(a)*r,1.4,"#73ffb0");
+  }
   c.restore();
 }
 
@@ -146,20 +175,14 @@ export function winterCabin(c){
     for(let u=x;u<x+w-30;u+=33)box(c,u,y,31,h,2,metal(c,u,32,true));
     c.fillStyle="#0a4146c9";c.fillRect(x,y,w,h);
   }
-  rug(c,1820,608,851,401);
-  c.save();c.translate(1820,608);c.rotate(-Math.PI/2);c.scale(.79,.79);c.globalAlpha=.72;
-  kraken(c,0,0);c.restore();
-  rug(c,1820,1115,797,211);
-  rug(c,2597,630,686,154);
+  rug(c,1820,720,930,734);
+  rug(c,2630,630,604,154);
   for(const x of [2510,2580,2650]){
     c.save();c.translate(x,626);c.fillStyle="#ffda92";c.fill(new Path2D("M-12 -17L11 0L-12 17L-4 0Z"));c.restore();
   }
-  for(const [x,y,w] of cabin.walls.slice(3,5)){
-    timber(c,x,y,w,34);swag(c,x,y-6,w,14);
-  }
   for(const b of bays)winterView(c,...b);
   hearth(c);
-  for(const table of cabin.tables)tea(c,table);
+  for(const table of cabin.tables)relicTable(c,table);
   for(const x of [2250,2675,3100,3525,3950])swag(c,x,1280,380,29);
   for(const x of [2630,3050,3470,3890])swag(c,x,115,412,21);
 }
@@ -178,13 +201,7 @@ export function winterLife(c,t,focus){
     c.restore();
   }
   if(focus>2930)return;
-  for(const [x,y,w] of cabin.tables){
-    for(const d of [-1,1]){
-      const u=x+w/2+d*40,a=Math.sin(t*2+x+d)*5;
-      c.beginPath();c.moveTo(u,y+15);c.bezierCurveTo(u+a*2,y,u-9,y-4,u+a,y-20);
-      c.strokeStyle=wash(c,y-20,y+15,"#fff9de00","#fff2ddb0");c.lineWidth=2;c.stroke();
-    }
-  }
+  relicLight(c,t);
   c.save();c.translate(1284,315);
   const heat=Math.sin(t*7)+.5*Math.sin(t*17);
   c.globalCompositeOperation="screen";

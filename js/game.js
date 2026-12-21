@@ -1,4 +1,5 @@
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
+import {drawCabinEnds} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -506,11 +507,6 @@ export class Game {
   }
 
   update(dt) {
-    const home=this.phaseName==="hub"&&this.phase==="play"&&this.player;
-    if(home||this.hearthActive){
-      this.hearthActive=!!home;
-      sfx.cabinAmbience(home?Math.hypot(home.x-1290,home.y-320):Infinity);
-    }
     const realDt=dt;
     if(this.phaseName==="score"){
       this.remaining=Math.max(0,(this.phaseEnd-performance.now())/1000);
@@ -3494,7 +3490,10 @@ export class Game {
       if(dm)wake(ctx,this.calm?0:this.time);
       else{
         if(inset)hull(ctx,this.calm?0:this.time);
-        if(this.grounded){ctx.beginPath();ctx.rect(1030,0,width-1030,height)}
+        if(this.grounded){
+          drawCabinEnds(ctx,left,left+2*halfW);
+          ctx.beginPath();ctx.rect(1030,0,width-1030,height);
+        }
         else if(this.place==="hub")cabinOutline(ctx,width);
         else{ctx.beginPath();ctx.rect(inset,0,width,height)}
         ctx.clip();

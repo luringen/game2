@@ -36,11 +36,11 @@ function grain(c,x,y,w,h,n){
     c.fillRect(x+rand()*w,y+rand()*h,1+2*rand(),.9);
   }
 }
-export function seat(c,{x,y,w,h,turn}) {
+export function seat(c,{x,y,w,h,turn,places}) {
   c.save();
   c.translate(x+w/2,y+h/2);
   if(turn)c.rotate(turn*Math.PI/2);
-  const a=w/2,count=turn?1:3;
+  const a=w/2,count=places??(turn?1:3);
   const wood=wash(c,-53,54,"#df9959","#63311f","#241012","#a55630","#421d14","#140c11");
   const leather=(top,bottom)=>wash(c,top,bottom,"#668473","#246153","#134338","#092c29","#051515");
   c.shadowBlur=22;c.shadowOffsetY=13;c.shadowColor="#04050cee";
@@ -82,7 +82,7 @@ export function seat(c,{x,y,w,h,turn}) {
     box(c,u-10,-41,20,73,9,roll,"#0e201c");
     for(const v of [-34,23])box(c,u-10,v,20,5,2,brass(c,v,5),"#63351a",1);
     disc(c,u,34,8,"#3e2219");disc(c,u,33,6,brass(c,27,11));disc(c,u,33,3,"#613a1c");
-    if(!turn){
+    if(count>1){
       c.save();c.translate(d*(a-40),5);c.rotate(d*.36);
       box(c,-17,-14,36,37,8,"#100e0a88",null);
       box(c,-18,-19,36,36,7,wash(c,-20,17,"#bb6550","#742538","#380f21"),"#dfb470",1.5);

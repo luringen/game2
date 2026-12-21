@@ -51,12 +51,12 @@ FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 4320, 1340
-HUB_SPAWNS=tuple((1820+dx,y) for y in (462,386,609) for dx in (0,-90,90,-180,180,-270,270))
+HUB_SPAWNS=tuple((1820+dx,y) for y in (462,386,609) for dx in (0,-80,80,-160,160,-240,240))
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
 CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
-HUB_SEATS=[(s["x"]+s["w"]/2+dx+12*s.get("turn",0),s["y"]+s["h"]/2-(0 if s.get("turn") else 15))
-           for s in CABIN["sofas"] for dx in ([0] if s.get("turn") else [-79,0,79])]
+HUB_SEATS=[(s["x"]+s["w"]/2+15*s["turn"],s["y"]+s["h"]/2+dy)
+           for s in CABIN["sofas"] for dy in ([-79,0,79] if s.get("places")==3 else [0])]
 RANGE_COVER=tuple(map(tuple,CABIN["range"]))
 CABIN_COVER=tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
     (s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])

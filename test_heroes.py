@@ -19,7 +19,10 @@ class BelowDeck(TestCase):
                 await server.on_state(room,p,dict(seat=seat))
             for i,(x,y) in enumerate(server.HUB_SEATS):
                 for p in (a,b):
-                    p.update(x=x,y=y-80)
+                    # Approach each cushion from the open side facing the table.
+                    p.update(x=x+(88 if x<1820 else -88),y=y)
+                    self.assertFalse(any(server.circle_hits(p["x"],y,20,box)
+                                         for box in server.range_cover(room)))
                 await sit(a,i)
                 await sit(b,i)
                 self.assertEqual(a.get("seat"),i)

@@ -225,19 +225,6 @@ export class Sfx {
     src.stop(t+duration);
   }
 
-  cabinAmbience(distance){
-    const c=this.ctx;
-    if(!c||!this.noise||c.state!=="running"||c.currentTime<(this.nextFire||0))return;
-    if(!Number.isFinite(distance)){this.nextFire=0;return}
-    const warmth=Math.max(0,1-distance/790);
-    this.nextFire=c.currentTime+.19+Math.random()*.32;
-    this.menuTexture(180,105,.085,.32,1.42);
-    if(warmth){
-      this.menuTexture(470,190,.19*warmth,.15,.94);
-      this.menuTexture(1350+Math.random()*800,530,.17*warmth,.005,.12,Math.random()*.15);
-    }
-  }
-
   browsePirate(){
     this.unlock();
     const c=this.ctx;

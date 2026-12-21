@@ -1,5 +1,5 @@
-import {winterCabin,winterLife} from "./hearth.js";
-import {metal,stud,barrel,mast,rope} from "./shipyard.js";
+import {winterCabin,winterLife,winterView} from "./hearth.js";
+import {metal,stud,barrel,mast,rope,oak,rose,lantern} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
 import {HUB_MAPS,REFIT_TV,deckSofas} from "./map.js";
@@ -87,9 +87,10 @@ function cushions(c){
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
     glow(c,cx,cy,232,"#ffb54240");
-    c.save();c.translate(cx,cy);c.rotate(Math.PI);
-    seat(c,{...sofa,x:-sofa.w/2,y:-sofa.h/2});
-    if(!sofa.turn){
+    c.save();c.translate(cx,cy);c.rotate(-sofa.turn*Math.PI/2);
+    const wide=sofa.places===3;
+    seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
+    if(wide){
       c.translate(cx<1820?85:-85,-45);
       c.fillStyle=wash(c,0,66,"#7e2334","#b54a4a","#622539");c.fillRect(-24,0,48,66);
       for(const d of [-17,-11,11,17]){
@@ -270,4 +271,90 @@ function tvLife(c,scene,t){
     glow(c,0,h-8,20,"#43fff466");
   }
   c.restore();
+}
+
+// Sealed compartments outside the playable bulkheads. Render after the ocean
+// but before clipping the actors and effects to the walkable room.
+const ends=[];
+function compartment(bow){
+  const image=document.createElement("canvas");
+  image.width=bow?800:568;image.height=1340;
+  const c=image.getContext("2d");
+  if(!bow){c.translate(image.width,0);c.scale(-1,1)}
+  const hull=new Path2D(bow
+    ?"M-8 21 C286 62 562 305 741 621 Q773 670 741 719 C562 1035 286 1278 -8 1319"
+    :"M-8 21 Q400 54 476 320 Q568 670 476 1020 Q400 1286 -8 1319");
+  c.lineCap="round";
+  function trace(path,colors){
+    for(const [w,color] of colors){
+      c.strokeStyle=color;c.lineWidth=w;c.stroke(path);
+    }
+  }
+  trace(hull,[[42,"#09131a"],[34,"#c18a48"],[30,"#3e201b"]]);
+  c.save();c.clip(hull);
+  oak(c,image.width,1340);
+  c.fillStyle="#130c1a8c";c.fillRect(0,0,image.width,1340);
+  for(const [x,length] of [[81,1340],[237,1340],[400,1340],[555,1340],[694,1340]]){
+    beam(c,x,0,length,Math.PI/2);
+    for(const d of [-1,1])beam(c,x,670,250,d*.8);
+  }
+  const shade=c.createLinearGradient(0,0,0,1340);
+  shade.addColorStop(0,"#040612d9");shade.addColorStop(.5,"#0f102029");shade.addColorStop(1,"#050312cd");
+  c.fillStyle=shade;c.fillRect(0,0,image.width,1340);
+  trace(hull,[[170,"#08061277"],[132,"#39211b"],[123,"#b17b42"],[118,"#2b1b19"],
+    [90,"#825136"],[80,"#492a22"],[57,"#120e16"],[42,"#bd8749"],[36,"#663523"],[12,"#39201b"]]);
+  for(const d of [-1,1]){
+    c.save();c.translate(0,670);c.scale(1,d);
+    for(let i=0;i<3;i++){
+      const path=new Path2D(bow?"M0 580 Q350 495 649 9":"M0 580 Q400 533 435 35");
+      c.translate(-11,0);trace(path,[[6,"#291517"],[3,"#d4a967"]]);
+    }
+    for(let j=0;j<3;j++){
+      c.save();c.translate(55+j*57,410-(j%2)*44);c.scale(1,d);barrel(c,0,0);c.restore();
+      if(bow)rope(c,81,270+j*9,156,27);
+    }
+    c.restore();
+  }
+  if(bow){
+    // Gilded anchor and twin chains fixed to the stem.
+    beam(c,0,670,749,0);
+    for(const d of [-1,1]){
+      for(let j=0;j<27;j++){
+        c.save();c.translate(45+j*23,670+d*(478-j*17));c.rotate(-d*.64);
+        c.beginPath();c.ellipse(0,0,18,j%2?4:10,0,0,7);
+        c.lineWidth=9;c.strokeStyle="#100e17";c.stroke();
+        c.lineWidth=5;c.strokeStyle=metal(c,-18,36,true);c.stroke();c.restore();
+      }
+    }
+    c.save();c.translate(307,670);c.rotate(-Math.PI/2);
+    circle(c,171,"#16131d");circle(c,163,"#bd8942");circle(c,157,"#0d282c");
+    for(let i=0;i<28;i++){c.rotate(Math.PI/14);stud(c,0,-147)}
+    const anchor=new Path2D("M0 -63 V116 M-61 -46H61 M-108 34Q0 198 108 34 M-112 73L-108 34L-68 44 M112 73L108 34L68 44");
+    anchor.moveTo(28,-91);anchor.arc(0,-91,28,0,Math.PI*2);
+    trace(anchor,[[29,"#150f16"],[21,"#a3612d"],[13,"#efbf70"],[4,"#fff1b1"]]);c.restore();
+  }else{
+    // Stern gallery behind a closed rib wall.
+    for(const d of [-1,1])winterView(c,93,670+d*309-72,300,144);
+    c.save();c.translate(245,670);
+    circle(c,172,"#191019");circle(c,168,"#9c6332");circle(c,161,"#181325");
+    for(let i=0;i<10;i++){
+      c.rotate(Math.PI/5);beam(c,0,0,191,0);
+      c.fillStyle=metal(c,170,26);c.beginPath();c.roundRect(170,-12,26,24,8);c.fill();
+    }
+    for(const r of [132,119]){c.beginPath();c.arc(0,0,r,0,7);c.strokeStyle="#c18445";c.lineWidth=8;c.stroke()}
+    circle(c,89,"#0a1c24");rose(c,0,0,85);c.restore();
+  }
+  for(const y of [195,490,850,1145]){
+    lantern(c,59,y);glow(c,59,y,120,"#ff9b354c");
+  }
+  c.restore();
+  return image;
+}
+
+export function drawCabinEnds(c,left,right){
+  if(left<1030){
+    const stern=ends[0]??=compartment(false);
+    c.drawImage(stern,1030-stern.width,0);
+  }
+  if(right>4320)c.drawImage(ends[1]??=compartment(true),4320,0);
 }
