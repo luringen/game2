@@ -1,12 +1,8 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
-import riptide
-import duels
 from collections import deque
 from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist
-
-AVAILABLE=duels.ACTIVE
 
 # Base HP, weapon sprite, class ability cooldown.
 KITS = {
@@ -53,7 +49,6 @@ SHELL_SPEED=850
 SHELL_LIFE=1.0
 
 def best(p):
-    if p.get('look') in AVAILABLE:return 1
     return 3 if p["level"]>=12 else 2 if p["level"]>=8 else 1
 
 def pos(p):
@@ -70,7 +65,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(wind_end=0,ice_end=0,ice_guard=0,recover=0,pull_until=0,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
+    p.update(rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -82,7 +77,6 @@ def cap(p):
 
 
 def has_saber(p):
-    if p['look'] in AVAILABLE:return False
     # Practice level controls can deliberately take the player back to knife.
     return max(p["level"],p.get("peak",1))>=11
 
@@ -108,35 +102,21 @@ def flying(p,now):
 def active(p,look,now):
     return p.get("look")==look and p.get("storm_end",0)>now
 
-def recharge(p):
-    return 5 if p.get("harbor") else 2.8 if p["look"] in AVAILABLE else dash_cd(p["level"])
-
-def bot_slots(p,d,now):
-    if now<p.get("recover",0):return
-    if d<(145 if p["look"]!="hex" else 85):yield "q"
-    if d<570:yield "e"
-    if d<490:yield "m"
-    if d<560:yield "r"
-    if d<750:yield "a"
-
 def movement(p,now):
-    if p["look"]=="jet":return 2.35 if active(p,"jet",now) else 1
-    if p["look"] in AVAILABLE:return .62 if now<p.get("recover",0) else .94
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return (1+speed_bonus(p["level"]))*boost
 
 def public(p,now):
     if p.get("hero_key")!=p["look"]:return {}
     left=lambda end:round(max(0,end-now),2)
-    cds=[left(p["cd"].get(s,0)) for s in ("aqerm" if p["look"] in AVAILABLE else "aqer")]
+    cds=[left(p["cd"].get(s,0)) for s in "aqer"]
     steps=p["steps"] if now<p["combo_end"] else 0
     if p["look"]=="tick":cds[2]=max(cds[2],round(rewind_wait(p,now),2))
     if now<p["shadow"]:cds[2]=0
     if steps:cds[3]=0
     return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=hook_cd(p),
-                wind=left(p.get("wind_end",0)),ice=p.get("ice_guard",0) if now<p.get("ice_end",0) else 0,
-                dashMax=recharge(p),pull=left(p.get("pull_until",0)) if p.get("pull_ready",0)<=now else 0,cds=cds,vortex=in_vortex(p,now),
+                dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
                 stacks=0,saber=has_saber(p),weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -171,7 +151,6 @@ class Arena:
     def __init__(self,api,room,practice=False):
         self.api,self.room,self.practice=api,room,practice
         self.port=room.get("portgame")
-        self.salt={}
         self.shots=[]
         self.blades=[]
         self.barrels=[]
@@ -264,8 +243,6 @@ class Arena:
                                left=length,speed=speed,r=radius,hits=set(),back=False))
 
     def clear_attacks(self,p):
-        p["pull_until"]=0
-        self.salt={k:v for k,v in self.salt.items() if p["id"] not in k}
         self.shots=[b for b in self.shots if b["p"] is not p]
         self.blades=[b for b in self.blades if b[1] is not p]
         self.barrels=[b for b in self.barrels if b["p"] is not p]
@@ -276,10 +253,6 @@ class Arena:
         if slot=="reset":return
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
-        if p["look"] in duels.KITS and slot not in ("dash","hook"):
-            return duels.cast(self,p,slot,a,d)
-        if p["look"]=="riptide" and slot not in ("dash","hook"):
-            return riptide.cast(self,p,slot,a,d)
         claws=active(p,"echo",now)
         if claws and slot not in ("a","dash","hook"):return
         if slot in ("1","2","3"):
@@ -289,8 +262,7 @@ class Arena:
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if len(p["dashes"])>=(1 if self.port else 2) or now<p["dash_end"]:return
-            p["dashes"].append(max([now]+p["dashes"])+recharge(p))
-            if p["look"]=="jet":p["wind_end"]=now+3
+            p["dashes"].append(max([now]+p["dashes"])+(5 if self.port else dash_cd(p["level"])))
             p.update(dash_end=now+.17,dodge=True)
             return
         key=p["look"]
@@ -342,6 +314,9 @@ class Arena:
                 p.update(rewind=(a,now,0,tuple(p["timeline"])),root=now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)
                 self.rewind(p)
             elif key in STORM:p["storm_end"]=now+{"jarl":6,"jet":1}[key]
+            elif key=="riptide":
+                self.zones.append(dict(p=p,x=p["x"],y=p["y"],slot="wave",a=a,r=WAVE_WIDTH/2,
+                                       end=now+WAVE_RANGE/WAVE_SPEED,at=now,hits=set(),lanes=(1<<WAVE_LANES)-1))
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
             elif key=="rook":p.update(drain_end=max(p.get("drain_end",0),now+5),rapid=now+5,drain_credit=0)
             elif key=="pearl":p.update(origin=pos(p),shadow=now+5,hidden=now+3)
@@ -419,46 +394,25 @@ class Arena:
             b["y"]+=sin(a)*travel/count
             b["left"]-=travel/count
             x,y=pos(b)
-            if self.zones and riptide.intercept(self,b):return False
             if b["slot"]=="sonic":
                 if (b["left"]<=.01 or self.blocked(x,y,14) or
                         any(dist((x,y),pos(v))<=35 for v in self.targets(p))):
                     self.sonic_burst(b)
                     return False
                 continue
-            radius=b["r"] if b["slot"]=="fang" or b["slot"] in duels.PROJECTILES else 5
-            if b["slot"]!="r" and self.blocked(x,y,radius):
-                if b["slot"]=="fang":riptide.fx(self,p,"spray",x,y,a)
+            if b["slot"]!="r" and self.blocked(x,y,5):
                 if not self.port and not self.practice and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
-                        if self.room["cargo"][i] and self.api.circle_hits(x,y,radius,box):
+                        if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
                             self.api.break_cover(self.room,i,30,self.now)
                             break
-                if b["slot"]=="returner":
-                    b["x"]-=cos(a)*travel/count
-                    b["y"]-=sin(a)*travel/count
-                    return duels.turn(b)
                 return False
             for bomb in self.barrels:
                 if bomb["end"] and dist((x,y),pos(bomb))<23:
                     self.explode(bomb)
                     return False
             for v in self.targets(p):
-                if b["slot"]=="fang" or b["slot"] in duels.PROJECTILES:
-                    # Sweep the whole substep, including a graze between samples.
-                    dx,dy=x-v["x"],y-v["y"]
-                    back=max(0,min(travel/count,dx*cos(a)+dy*sin(a)))
-                    if hypot(dx-back*cos(a),dy-back*sin(a))>duels.BODY+b["r"]:continue
-                elif dist((x,y),pos(v))>(20 if b["slot"] in ("arc","r","shell") else 21)+b["r"]:continue
-                if b["slot"] in duels.PROJECTILES:
-                    if v["id"] in b["hits"] or self.api.allies(p,v):continue
-                    b["hits"].add(v["id"])
-                    if not duels.strike(self,p,v,b["damage"],b["slot"],a):return False
-                    if b["slot"]=="returner":continue
-                    return False
-                if b["slot"]=="fang":
-                    riptide.strike(self,p,v,"fang",b["damage"],a)
-                    return False
+                if dist((x,y),pos(v))>(20 if b["slot"] in ("arc","r","shell") else 21)+b["r"]:continue
                 landed=self.hit(p,v,b["damage"],b["slot"],a)
                 if landed and b["slot"]=="arc":
                     self.api.arc_jump(self.room,p,v,self.now,self)
@@ -469,12 +423,7 @@ class Arena:
                     v["root"]=max(v.get("root",0),self.now+.6)
                     self.emit("catch",look="wick",id=p["id"],x=v["x"],y=v["y"],r=54)
                 return False
-        if b["slot"]=="returner" and b["left"]<=.01:return duels.turn(b)
         return b["left"]>.01
-
-    def launch_wave(self,p,a):
-        self.zones.append(dict(p=p,x=p["x"],y=p["y"],slot="wave",a=a,r=WAVE_WIDTH/2,
-                               end=self.now+WAVE_RANGE/WAVE_SPEED,at=self.now,hits=set(),lanes=(1<<WAVE_LANES)-1))
 
     def advance_wave(self,z):
         # Sweep each section independently so cover cuts a gap in the crest.
@@ -495,41 +444,30 @@ class Arena:
             for v in self.targets(z["p"]):
                 if v["id"] in z["hits"]:continue
                 dx,dy=v["x"]-z["x"],v["y"]-z["y"]
-                front,side=dx*ux+dy*uy,dy*ux-dx*uy
-                if abs(front)>duels.BODY:continue
-                span=(duels.BODY**2-front**2)**.5
-                first=max(0,ceil((side+z["r"]-span)/stride)-1)
-                last=min(WAVE_LANES-1,int((side+z["r"]+span)//stride))
-                if not any(z["lanes"]&(1<<i) for i in range(first,last+1)):continue
+                if abs(dx*ux+dy*uy)>22:continue
+                lane=int((dy*ux-dx*uy+z["r"])//stride)
+                if not 0<=lane<WAVE_LANES or not z["lanes"]&(1<<lane):continue
                 z["hits"].add(v["id"])
-                if not riptide.strike(self,z["p"],v,"crest",6,z["a"]) or not v["hp"]:continue
+                if self.api.blocks_shot(self.room,v,z["a"],0):continue
                 until=self.now+LIFT_TIME
                 v.update(air=max(v.get("air",0),until),root=max(v.get("root",0),until),stun_end=max(v.get("stun_end",0),until),
                          rope=None,hook_until=0,dash_end=0,vortex_end=0)
         return now<z["end"]
 
     def update_zone(self,z,dt):
-        if "lane" in z:return duels.resolve(self,z)
-        if z["slot"] in ("maw","breakwater","undertow"):return riptide.resolve(self,z)
         if z["slot"]=="wave":return self.advance_wave(z)
-        if self.now>=z["end"] or not z["p"]["alive"]:return False
+        if self.now>=z["end"]:return False
         pulse=self.now>=z["next"]
         if pulse:z["next"]=self.now+.4
         for v in self.targets(z["p"]):
             d=dist(pos(v),pos(z))
-            if d>z["r"]+duels.BODY:continue
-            if z["p"].get("look") in duels.KITS:
-                n=max(1,ceil(d/7))
-                if self.api.allies(z["p"],v) or any(self.blocked(z["x"]+(v["x"]-z["x"])*i/n,z["y"]+(v["y"]-z["y"])*i/n,3) for i in range(1,n)):continue
+            if d>z["r"]:continue
             a=atan2(z["y"]-v["y"],z["x"]-v["x"])
-            if z["slot"]=="ice":v["brine"]=max(v.get("brine",0),self.now+.45)
+            if z["slot"]=="ice":v["brine"]=self.now+.45
             elif (d>8 or v.get("training_bot")) and v.get("hook_until",0)<=self.now and (v.get("root",0)<=self.now or in_vortex(v,self.now)):
                 self.push(v,a,min(d,dt*205))
                 if not v.get("npc") or self.practice:v["vortex_end"]=v["root"]
-            if pulse:
-                if z["p"].get("look") in duels.KITS:
-                    duels.strike(self,z["p"],v,3 if z["slot"]=="ice" else 4,"blizzard" if z["slot"]=="ice" else "vortex",a)
-                else:self.hit(z["p"],v,6,"e",a)
+            if pulse:self.hit(z["p"],v,6,"e",a)
         return True
 
     def rewind_clear(self,x,y):
@@ -593,9 +531,6 @@ class Arena:
 
     def tick(self,dt,now):
         self.now=now
-        if self.salt:
-            alive={v["id"] for v in [*self.room["players"].values(),*self.units] if v["hp"]>0}
-            self.salt={k:v for k,v in self.salt.items() if v[1]>now and k[0] in alive and k[1] in alive}
         for p in self.room["players"].values():
             if p.get("hero_key")!=p["look"] or p.get("practice")!=self.practice:reset(p,self.practice)
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
@@ -680,7 +615,6 @@ class Arena:
     def train(self,p):
         if not p["alive"] or p.get("root",0)>self.now:return
         if dist(pos(p),self.trap)<43:
-            if p["look"] in AVAILABLE:self.clear_attacks(p)
             if p.get("timeline"):p["timeline"].clear()
             level=max(1,p["level"]-self.trap_step)
             x,y=self.trap
@@ -709,7 +643,7 @@ class Arena:
         if self.port:return
         if self.practice:
             for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684),(3410,870),(3410,1060)]):
-                key=AVAILABLE[i%len(AVAILABLE)]
+                key=list(KITS)[i]
                 bot=self.api.new_player(self.room,f"npc{i}",key.title(),(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,
                            base=KITS[key][0],cap=KITS[key][0],a=pi,brine=0,wall_end=0,alive=True)
@@ -726,7 +660,7 @@ class Arena:
             if not v["hp"]:
                 if now<v["return_at"]:continue
                 if self.practice:
-                    v["npc"]=AVAILABLE[(AVAILABLE.index(v["npc"])+1)%len(AVAILABLE)]
+                    v["npc"]=list(KITS)[(list(KITS).index(v["npc"])+3)%len(KITS)]
                     v.update(base=KITS[v["npc"]][0],look=v["npc"],name=v["npc"].title(),alive=True,shield=0,root=0,
                              stun_end=0,brine=0,x=v["home"][0],y=v["home"][1])
                     reset(v,True)
@@ -742,15 +676,15 @@ class Arena:
                 x,y=v["home"]
                 i=v["lane"]
                 clock=now-self.room["started"]
-                phase=clock*(.32+i*.048)+i*2
+                phase=clock*(.8+i*.2)+i*2
                 dx=x+(184 if i==1 else 340)*cos(phase)-v["x"]
-                dy=y+32*sin(clock*.82+i)+6*sin(phase*2)-v["y"]
+                dy=y+26*sin(clock*2+i)+15*sin(phase*3.1)-v["y"]
                 # Strafe across the nearest shooter's aim while staying in the lane.
                 if target and dist(pos(target),pos(v))<670:
-                    weave=28*sin(clock*1.6+i)
+                    weave=46*sin(clock*3.2+i)
                     dx-=sin(v["a"])*weave
                     dy+=cos(v["a"])*weave
-                step=min(hypot(dx,dy),dt*(118+17*i)*(.63 if v["brine"]>now else 1))
+                step=min(hypot(dx,dy),dt*460*(.63 if v["brine"]>now else 1))
                 self.push(v,atan2(dy,dx),step,patrol=True)
                 continue
             if v["npc"]=="kraken":
@@ -801,7 +735,6 @@ class Arena:
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
-                    salt=[[i,j,s,round(end-self.now,2)] for (i,j),(s,end) in self.salt.items()],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["a"],z["charged"]] if "charged" in z else [z["a"],z["lane"],z["phase"],z["delay"]] if "lane" in z else []) for z in self.zones],
+                           +([z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else []) for z in self.zones],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

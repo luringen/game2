@@ -1,6 +1,4 @@
-import {duelField,duelShot,duelDetails} from "./duel-art.js";
 import {animateCrew} from "./lighting.js";
-import {fangArt,surfDetails,surfField} from "./riptide.js";
 import {roundArt,shotLight} from "./shot-art.js";
 import {sfx} from "./audio.js";
 import {shuriken,soulChain,field} from "./spell-art.js";
@@ -56,7 +54,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
       cache.set(id,f);
     }
     // Smooth the last network position every frame and tie the gait to distance.
-    const dt=Math.max(0,g.time-f.at),k=1-Math.exp(-dt*36);
+    const dt=Math.max(0,g.time-f.at),k=1-Math.exp(-dt*22);
     const dx=(x-f.x)*k,dy=(y-f.y)*k;
     f.frameX=f.x;f.frameY=f.y;
     f.x+=dx;f.y+=dy;f.at=g.time;
@@ -172,14 +170,11 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t){
   if(slot==="slam")line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
   c.restore();
 }
-
 function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
   const color=special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
-  if(duelShot(c,slot,x,y,a,t))return;
-  if(slot==="fang")return fangArt(c,x,y,a,t);
   // Only bridge the first snapshot. Never change server hit detection or
   // drag an older round along with a moving shooter.
   const source=g.fighters.find(f=>f.id===owner);
@@ -355,13 +350,7 @@ export function battleArt(c,g){
     c.strokeStyle="#b9cbff";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
-  for(const z of b.zones){
-    if(z.length===10)duelField(c,z,g,t);
-    else if(["maw","breakwater","undertow"].includes(z[1]))surfField(c,z,g,t);
-    else zone(c,z,g.netId,t);
-  }
-  surfDetails(c,g,t);
-  duelDetails(c,g,t);
+  for(const z of b.zones)zone(c,z,g.netId,t);
   for(const u of b.units)unit(c,u,t,g);
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";

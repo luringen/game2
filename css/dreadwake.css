@@ -135,7 +135,7 @@ body #lobby #join, body #lobby #picker {
   background:var(--crew) no-repeat;
   background-size:100cqw calc(100cqw * 941 / 1672);
   background-position:calc(0cqw - var(--card-x)) calc(-57.6cqw * 941 / 1672 - var(--card-y));
-  opacity:1;
+  opacity:0;
   transition:transform .18s cubic-bezier(.2,.8,.25,1),filter .16s,opacity .12s,box-shadow .16s;
 }
 #lobby #picker #roster button[data-look]:enabled:is(:hover,:focus-visible)::before {
@@ -148,17 +148,6 @@ body #lobby #join, body #lobby #picker {
   }
 }
 #lobby #picker #roster button[aria-pressed=true]::after {content:none}
-#lobby #picker #roster button[data-look]:disabled {
-  cursor:not-allowed;
-  backdrop-filter:grayscale(.95) brightness(.42);
-  box-shadow:inset 0 0 1.8cqw #020611;
-}
-#lobby #picker #roster button[data-look]:disabled::before {filter:grayscale(.95) brightness(.42)}
-#lobby #picker #roster button[data-look]:disabled::after {
-  content:"";position:absolute;inset:18% 16% 28%;
-  background:linear-gradient(135deg,#ffcc95,#e15c49 45%,#862827);
-  clip-path:polygon(5% 7%,18% 3%,50% 40%,82% 3%,95% 7%,60% 50%,95% 93%,82% 97%,50% 60%,18% 97%,5% 93%,40% 50%);
-}
 #lobby #picker #roster button[id] {
   all:unset;position:absolute;top:24%;height:52%;width:6%;cursor:pointer;
   border-radius:50%;

@@ -2069,7 +2069,7 @@ function drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky) {
     }
   }
   if(look.key==="riptide"){
-    const wave=cast>0?cast:0;
+    const wave=f.spell==="e"&&cast>0?cast:0;
     for(const d of [-1,1]){
       const x=d*(11+3*Math.abs(yAim))+xAim*wave*9,y=wave*yAim*8;
       glow(ctx,x,y,10+wave*11,"#31faffaa");
@@ -2141,7 +2141,7 @@ function recordMuzzle(c,f){
 
 function equipped(c,f,look,t,col,weight,grip){
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
-  const kind=f.hero.cds?.length===5?"pistol":sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
+  const kind=sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
   const elapsed=Math.max(0,t-(f.firedAt??-10));
   const duration=sniper?1.55:kind==="arc"?.59:kind==="shell"?(f.level>=10?.49:.7):
     f.level>=3?(f.level>=6?.09:.11):f.level===2?.23:.34;
@@ -2272,15 +2272,6 @@ function heroGrip(c,f,look,t,grip){
     c.restore();return;
   }
   c.translate(8,0);
-  if(age<.38&&f.spell?.startsWith("surf-")&&f.spell!=="surf-a"){
-    const charge=Math.sin(age*Math.PI/.38);
-    c.rotate((f.spell==="surf-r"?-.85:.36)*charge);
-    const reach=14+charge*14;
-    if(!grip)limb(c,-5,4,reach,0,look.cloth,5);
-    glow(c,reach,0,20+charge*14,col+"98");
-    if(grip)grip(c,reach,0);else glove(c,reach,0,look);
-    c.restore();return;
-  }
   if(f.spell==="q"&&!f.saber&&u<1&&!(f.firedAt>f.swingAt)){
     c.scale(1,dir);c.rotate((u-.5)*weight);
     glow(c,43,4,36,col+"88");

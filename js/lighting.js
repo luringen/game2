@@ -192,8 +192,7 @@ export function animateCrew(f,dt){
   if(f.airborne&&!air)f.land=1;
   f.airborne=air;
   f.land=(f.land||0)*Math.exp(-dt*12);
-  const braced=f.hero?.cds?.length===5 ? f.castAge!=null : f.hero?.cds?.[3]>1.35;
-  f.brace=approach(f.brace,f.wall?1:f.dodgeT>0?.8:braced?.44:0);
+  f.brace=approach(f.brace,f.wall?1:f.dodgeT>0?.8:f.hero?.cds?.[3]>1.35?.44:0);
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(speed-155)/165)));

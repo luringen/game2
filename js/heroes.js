@@ -1,6 +1,3 @@
-import {duels} from "./duels.js";
-import {duelEvent} from "./duel-art.js";
-import {surfEvent} from "./riptide.js";
 import {jetSound} from "./jet.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
@@ -19,6 +16,7 @@ export const kits={};
 for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["wick","#41ff96","laser","Verdant Beam","Soul Hook","Catch, pull halfway, then reel in and stun for 1s.",8,"hook"],
   ["rook","#ff596a","shell","Black Powder","Blood Pact","Fire faster and steal life for five seconds.",13,"wall"],
+  ["riptide","#41ecff","pistol","Reefbreaker","Tidal Wall","Send a wall of water forward. Enemies caught are lifted for 0.75s.",10,"wave"],
   ["hex","#cf89ff","arc","Void Staff","Vortex","Pull enemies into a vortex for two seconds.",10,"vortex"],
   ["pearl","#b5caff","blade","Moonstaff","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
   ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
@@ -27,18 +25,6 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Knife","Lethal slash. At level 11, follow with three light blades.",100,0,1,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
-
-kits.riptide={
-  color:"#44edff",gun:"pistol",basic:"Reef Fang",passive:"Saltbite",
-  trait:"Hit with a different ability within 3s for +8 damage.",
-  primary:["Reef Fang","Aim a single shark tooth. 23 damage per click.",23,0,1.5,"jet"],
-  secondary:["Undertow","Pull after 1.6s for 9. Tap again after 0.32s to collapse early.",9,0,7,"vortex"],
-  skills:[
-    ["Breakwater","Guard 0.48s, then slash for 16. Block a shot for 32 + knockback.",16,0,6,"hull"],
-    ["Tidal Wall","Lift for 0.75s and mark for Saltbite. Cover splits the wave.",6,0,10,"wave"],
-    ["Deadwater Maw","After 1.05s, bite the marked area for 46. Dash out or find cover.",46,0,19,"devour"]
-  ]
-};
 
 const stormSkills={
   rewind:["rewind","Retrace your last 3 seconds in four blinks. Restore your position and HP from that moment."],
@@ -52,11 +38,8 @@ fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
   kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+((50+i)*137)%647,
     skills:[kits.wick.skills[0],[spell,text,form==="claws"?20:0,0,cd,icon],kits.wick.skills[2]]};
 });
-for(const [key,d] of Object.entries(duels)){
-  kits[key]={...kits[key],...d,basic:d.a[0],primary:d.a,secondary:d.m,skills:[d.q,d.e,d.r]};
-}
 export const gates=[[1],[1],[1]],portGates=gates;
-export function upgrade(look,l){return kits[look.key]?.primary?(l===14?"Armor on kill":l===15?"Faster hook":kits[look.key].passive):upgrades[l]}
+export function upgrade(look,l){return upgrades[l]}
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
@@ -88,24 +71,18 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=slot=>g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
-  const customKit=!!k.primary;
-  if(customKit){
-    if(mouse.pullTap||touch?.taps.has("pull"))send("m");
-    if(mouse.shotTap||touch?.firing&&!f.heldFang)send("a");
-    f.heldFang=!!touch?.firing;
-  }
-  for(const slot of customKit?["q","e","r"]:["1","2","3","q","e","r"]){
+  for(const slot of ["1","2","3","q","e","r"]){
     const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
     if(!edge||key==="echo"&&h.storm>0)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
-    if(customKit||slot!=="r"||!h.cds[3])send(slot);
+    if(slot!=="r"||!h.cds[3])send(slot);
   }
   // Don't wait an extra snapshot for the last fraction of a reload.
   // The server still enforces the full interval, including rapid-fire buffs.
   const ready=h.cds[0]<=Math.max(0,g.time-g.battleAt);
-  if(!customKit&&firing&&ready&&!f.cooldown){
+  if(firing&&ready&&!f.cooldown){
     send("a");f.cooldown=h.cds[0] ? .018 : .065;
   }
 }
@@ -113,11 +90,6 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const color=k?.color||"#ffb274";
-  if(m.kind==="duel")return duelEvent(g,m,f);
-  if(m.kind==="surf"){
-    surfEvent(g,m,f);
-    return;
-  }
   if(m.kind==="trainingKill"){
     const look=crew[m.look];
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
