@@ -368,7 +368,7 @@ function portrait(canvas, look, time) {
 
 function selectLook(look) {
   selected = look;
-  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key]||look.effect.toUpperCase();
+  picker.querySelector("#spotlight span").textContent=({brine:"Frost Mage · Control",dredge:"Bombardier · Siege",wick:"Gunslinger · Ranged DPS",rook:"Iron Captain · Bruiser",hex:"Dark Mage · Control",hex2:"Dark Mage · Control",pearl:"Assassin · Mobility"})[look.key]||look.effect.toUpperCase();
   picker.style.setProperty("--shot",look.body);
   picker.querySelector("strong").textContent = look.name;
   for (const tile of roster.children) tile.setAttribute("aria-pressed",tile.dataset.look === look.key);
@@ -389,7 +389,9 @@ function selectLook(look) {
 }
 
 function buildRoster() {
-  for (const look of Object.keys(kits).map(key=>LOOKS[key]).sort((a,b)=>Number(b.fleet!=null)-Number(a.fleet!=null))) {
+  const keys=Object.keys(kits).filter(key=>key!=="hex2");
+  keys.splice(keys.indexOf("hex")+1,0,"hex2");
+  for (const look of keys.map(key=>LOOKS[key]).sort((a,b)=>Number(b.fleet!=null)-Number(a.fleet!=null))) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.dataset.look = look.key;

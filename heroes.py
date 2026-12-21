@@ -17,6 +17,7 @@ _catalog=Path(__file__).with_name("js").joinpath("fleet.js").read_text(encoding=
 STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,profile in
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
+KITS["hex2"] = KITS["hex"]
 XP=(0,55,120,195,295,430,610,830,1090,1390,1720,2080,2470,2890,3340)
 TRAINING_ORBS=[(2780+98*i,202) for i in range(14)]
 RESET=(4120,315)
@@ -291,8 +292,8 @@ class Arena:
                 self.barrels.append(bomb)
                 if any(dist((x,y),pos(v))<=38 for v in self.targets(p)):self.explode(bomb)
             else:
-                self.zones.append(dict(p=p,x=x,y=y,r=166,slot="r" if key=="hex" else "ice",
-                                       end=now+(2 if key=="hex" else 4),next=now))
+                self.zones.append(dict(p=p,x=x,y=y,r=166,slot="r" if key in ("hex","hex2") else "ice",
+                                       end=now+(2 if key in ("hex","hex2") else 4),next=now))
             return
         origins=[pos(p)]
         if p["shadow"]>now and slot in ("a","r"):origins.append(p["origin"])

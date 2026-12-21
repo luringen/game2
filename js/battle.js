@@ -127,6 +127,7 @@ function zone(c,[owner,slot,x,y,r,left],me,t){
   c.restore();
 }
 function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
+  if(key==="hex2")key="hex";
   const color=kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
@@ -350,7 +351,7 @@ export function battleArt(c,g){
         c.restore();
       }
       if(m.slot!=="a")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
-      if(m.slot==="e"&&m.look!=="hex"){
+      if(m.slot==="e"&&m.look!=="hex"&&m.look!=="hex2"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);
       }

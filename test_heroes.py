@@ -157,9 +157,16 @@ class Deathmatch(TestCase):
         self.assertEqual(ids,list(range(event["firstShot"],event["firstShot"]+event["pellets"])))
 
     def test_playable_roster(self):
-        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo"}
+        expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","hex2"}
         self.assertEqual(set(server.LOOKS),expected)
         self.assertEqual(set(heroes.KITS),expected)
+
+    def test_hex2_uses_hex_vortex(self):
+        self.assertEqual(heroes.KITS["hex2"],heroes.KITS["hex"])
+        self.hex.update(look="hex2")
+        self.sim.cast(self.hex,"e",0)
+        zone=self.sim.zones[-1]
+        self.assertEqual((zone["slot"],zone["end"]),("r",self.now+2))
 
     def test_knife(self):
         self.sim.cast(self.wick,"q",0)

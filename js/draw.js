@@ -16,6 +16,7 @@ import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLAT
 
 const INK = "#242238";
 
+import {drawHex} from "./hex.js";
 export const LOOKS = crew;
 
 export const SPRITES = {};
@@ -2002,7 +2003,7 @@ function recordMuzzle(c,f){
   f.shotView=null;
 }
 
-function equipped(c,f,look,t,col,weight){
+function equipped(c,f,look,t,col,weight,grip){
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
   const kind=sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
   const elapsed=Math.max(0,t-(f.firedAt??-10));
@@ -2030,8 +2031,10 @@ function equipped(c,f,look,t,col,weight){
   c.translate(10-kick*.7-swap*4,-2*Math.abs(Math.cos(f.angle))+swap*3);
   c.rotate(-kick*.018+swap*.52+cycle*(sniper?.16:.044));
   const hand=12*size-cycle*(kind==="shell"?6:2);
-  limb(c,-11,6,0,4,look.cloth,5);
-  limb(c,0,5,hand,4,look.cloth,4);
+  if(!grip){
+    limb(c,-11,6,0,4,look.cloth,5);
+    limb(c,0,5,hand,4,look.cloth,4);
+  }
   let tip;
   c.save();
   if(look.fleet!=null){
@@ -2073,8 +2076,14 @@ function equipped(c,f,look,t,col,weight){
     if(look.key==="wick"){c.fillStyle=col;c.fillRect(16,3,26,3);glow(c,41,5,13,"#50ffa98a")}
   }
   c.restore();
-  glove(c,1,4,look);
-  if(kind!=="pistol"&&look.key!=="pearl")glove(c,hand,4,look);
+  const support=kind!=="pistol"&&look.key!=="pearl";
+  if(grip){
+    grip(c,1,4);
+    if(support)grip(c,hand,3,-1);
+  }else{
+    glove(c,1,4,look);
+    if(support)glove(c,hand,4,look);
+  }
   if(sniper){
     drawSlash(c,22,-6,phase);
     c.fillStyle="#f2dfff";c.fillRect(22-10*cycle,-3,7,3);
@@ -2094,7 +2103,7 @@ function equipped(c,f,look,t,col,weight){
   }
 }
 
-function heroGrip(c,f,look,t){
+function heroGrip(c,f,look,t,grip){
   const [col,dir,weight]=styles[look.key]??[look.body,look.fleet%2?1:-1,.78+(look.fleet%8)*.063],age=f.castAge??1;
   const u=Math.min(1,age/(.26*weight)),kick=(f.recoil||0)*weight;
   const aim=f.visualAim??f.angle;
@@ -2108,9 +2117,9 @@ function heroGrip(c,f,look,t){
     c.scale(.82,.82);
     c.globalAlpha*=Math.min(1,(.56-elapsed)/.09);
     const swing=Math.min(1,elapsed/.34);
-    limb(c,0,5,14,12,look.cloth,5);
+    if(!grip)limb(c,0,5,14,12,look.cloth,5);
     bladeSwing(c,swing,true);
-    glove(c,14,12,look);
+    if(grip)grip(c,14,12);else glove(c,14,12,look);
     if(look.fleet!=null)signatureEdge(c,look,swing,true);
     c.restore();return;
   }
@@ -2118,13 +2127,13 @@ function heroGrip(c,f,look,t){
   if(f.spell==="q"&&!f.saber&&u<1&&!(f.firedAt>f.swingAt)){
     c.scale(1,dir);c.rotate((u-.5)*weight);
     glow(c,43,4,36,col+"88");
-    limb(c,-5,4,14,12,look.cloth,5);
+    if(!grip)limb(c,-5,4,14,12,look.cloth,5);
     cutlass(c,u,false);
-    glove(c,14,12,look);
+    if(grip)grip(c,14,12);else glove(c,14,12,look);
     if(look.fleet!=null)signatureEdge(c,look,u,false);
     c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
   }else{
-    equipped(c,f,look,t,col,weight);
+    equipped(c,f,look,t,col,weight,grip);
   }
   c.restore();
 }
@@ -2223,6 +2232,42 @@ function stormArt(c,f,t,left){
   }
 }
 
+// Render the live weapon into the model's depth plane. Sample the hands
+// from that same transform so the mesh follows recoil and melee swings.
+const gearLayers=new Map();
+const targets=[];
+function captureGrip(c,x,y,side=1){
+  const m=c.getTransform(),scale=c.canvas.width/200;
+  targets[side<0?0:1]=[(m.a*x+m.c*y+m.e)/scale-100,(m.b*x+m.d*y+m.f)/scale-100,0,Math.atan2(m.b,m.a)];
+}
+function renderHex2(c,f,t,sky,step,breath,armed){
+  targets.length=0;
+  let g;
+  if(armed&&!f.hero)return false;
+  if(armed){
+    const m=c.getTransform(),size=Math.hypot(m.a,m.b)>2?1200:400;
+    g=gearLayers.get(size);
+    if(!g){
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=size;
+      g=canvas.getContext("2d");
+      gearLayers.set(size,g);
+    }
+    g.setTransform(size/200,0,0,size/200,size/2,size/2);
+    g.clearRect(-100,-100,200,200);
+    const view=f.shotView;
+    if(view)f.shotView=view.multiply(m).multiply(g.getTransform().inverse());
+    if(f.hero.buff[0]){
+      g.save();g.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
+      heroGrip(g,f,crew.hex,t,captureGrip);
+      g.restore();
+    }
+    heroGrip(g,f,crew.hex,t,captureGrip);
+    if(f.shotView)f.shotView=view;
+  }
+  return drawHex(c,f,t,sky,targets,step,breath,g?.canvas);
+}
+
 export function drawCharacter(ctx, f, time, sky=null) {
   if (f.respawn > 0) return;
   if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
@@ -2261,7 +2306,8 @@ export function drawCharacter(ctx, f, time, sky=null) {
     }
     ctx.restore();
   }
-  const look = f.look;
+  const hex2=f.look.key==="hex2";
+  const look=hex2?crew.hex:f.look;
   const flash = f.hitFlash || 0;
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
@@ -2306,16 +2352,19 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const pitch=Math.sin(angle),side=Math.cos(angle);
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
   ctx.scale(1.22,1.22);
-  if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
-  if(!f.unarmed || (f.gold&&!f.wall)){
-    if(f.hero?.buff[0]){
-      ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
-      drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
-      ctx.restore();
+  const armed=!f.unarmed || (f.gold&&!f.wall);
+  if(!hex2 || !renderHex2(ctx,f,time,sky,step,breath,armed)){
+    if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
+    if(armed){
+      if(f.hero?.buff[0]){
+        ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
+        drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
+        ctx.restore();
+      }
+      drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
     }
-    drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
+    if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   }
-  if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   if(f.hero?.harbor&&f.hero.wallet>0){
     const size=.6+Math.min(1,f.hero.wallet/400);
     ctx.save();ctx.translate(-side*13,5+size*2+Math.sin(time*6)*.8);ctx.scale(size,size);

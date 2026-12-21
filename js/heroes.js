@@ -25,6 +25,7 @@ for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["Knife","Lethal slash. At level 6, follow with three light blades.",100,0,1.5,"blade"],
   [e,desc,0,0,delay,art],
   ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
+kits.hex2=kits.hex;
 const stormSkills={
   titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
   rocket:["jet","Blaze across the deck at 235% speed for 1s."],
@@ -116,7 +117,7 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){g.shake=4;sfx.cue(26)}
     }
-    const hz=k?.hz??{wick:260,rook:112,hex:417,pearl:656,brine:830,dredge:88}[m.look];
+    const hz=k?.hz??{wick:260,rook:112,hex:417,hex2:417,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(m.look==="jet"&&m.slot==="a"&&m.n>1){
       if(audible)jetSound(m,f);
