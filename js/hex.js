@@ -1,3 +1,4 @@
+import {shade,folds} from "./hex-bake.js";
 import {sculpt,add,sub,mul,cross,unit} from "./hex-mesh.js";
 
 const {sin,cos,hypot,PI}=Math;
@@ -10,7 +11,7 @@ const right=a=>[sin(a),-cos(a)*tilt,-cos(a)*up];
 const front=a=>[cos(a),sin(a)*tilt,sin(a)*up];
 const clamp=x=>Math.max(0,Math.min(1,x));
 
-function pose(ids,bones,f,t,targets,step,breath){
+export function pose(ids,bones,f,t,targets,step,breath){
   const a=f.visualAim??f.angle,gait=f.gait??(f.moving?1:0),phase=f.stride??t*10;
   const jump=sin(PI*clamp((f.hero?.buff?.[1]||0)/.75));
   const run=f.runWeight||0,land=f.land||0,turn=f.turnLean||0;
@@ -70,6 +71,8 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 material;
 layout(location=3) in float joint;
+layout(location=4) in float access;
+out float visibility;
 uniform float plane;
 uniform bool gear;
 uniform mat4 bones[40];
@@ -84,6 +87,7 @@ void main(){
   }
   mat4 b=bones[int(joint)];
   vec3 p=(b*vec4(position,1.)).xyz;
+  visibility=access;
   N=mat3(b)*normal;
   P=position; M=material;
   gl_Position=vec4(p.x/100.,-p.y/100.,-p.z/100.,1.);
@@ -92,6 +96,7 @@ const fragment=`#version 300 es
 precision highp float;
 in vec3 N,P;
 in vec4 M;
+in float visibility;
 uniform vec2 lighting;
 uniform bool gear;
 uniform sampler2D gun,atlas;
@@ -123,7 +128,7 @@ void main(){
   col+=vec3(.28,.65,1.)*sqrt(rim)*max(0.,dot(n,vec3(-.72,-.7,0.)));
   // Warm bounce light, cool edges and contact shadow beneath the brim.
   col+=vec3(.22,.08,.04)*max(0.,n.y)*rim;
-  col*=1.-.33*smoothstep(12.,20.,-P.y)*(1.-smoothstep(20.,22.,-P.y));
+  col*=mix(vec3(.29,.22,.38),vec3(1.09,1.08,1.12),visibility);
   col*=smoothstep(-.08,.38,n.z)*.68+.32;
   col+=vec3(.18,.52,.9)*rim*max(-n.x*.8-n.y*.7,0.);
   if(skin)col+=vec3(.22,.07,.29)*pow(reflection,9.);
@@ -133,6 +138,14 @@ void main(){
 
 function build(canvas,gl){
   const {vertices,indices,joints}=sculpt();
+  // The Blender bake shares the vertex order of sculpt(). Apply in joint
+  // space before upload, so it follows pose changes without per-frame work.
+  if(shade.length===vertices.length/11){
+    for(let i=0;i<folds.length;i+=4){
+      const offset=folds[i]*11;
+      for(let d=0;d<3;d++)vertices[offset+d]+=folds[i+d+1]*.01;
+    }
+  }
   const ids=Object.fromEntries(joints.map((key,i)=>[key,i]));
   const bones=new Float32Array(joints.length*16);
   const program=gl.createProgram();
@@ -151,6 +164,12 @@ function build(canvas,gl){
   for(const [i,n,start] of [[0,3,0],[1,3,3],[2,4,6],[3,1,10]]){
     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,44,start*4);
   }
+  if(shade.length===vertices.length/11){
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,Uint8Array.from(shade,c=>c.charCodeAt(0)),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4,1,gl.UNSIGNED_BYTE,true,0,0);
+  }else gl.vertexAttrib1f(4,1);
   const matrices=gl.getUniformLocation(program,"bones[0]"),light=gl.getUniformLocation(program,"lighting");
   const plane=gl.getUniformLocation(program,"plane"),gear=gl.getUniformLocation(program,"gear");
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());

@@ -89,6 +89,7 @@ export function sculpt(){
     orb(10.3*cos(a),1,8.3*sin(a),.68,.7,.68,gold,1,0,7);
   }
   orb(0,1,8.6,2.6,2.2,1.3,0xffdb94,0);
+  orb(0,1.9,9.79,.32,.4,.24,ink);
   for(const s of [-1,1])orb(s,1,9.7,.67,.67,.36,ink);
   for(let i=-1;i<=1;i++)orb(i,2.9,9.2,.43,.83,.5,gold,1);
   // Braided shoulder strap with raised edges and a back clasp.
@@ -134,7 +135,9 @@ export function sculpt(){
       sweep(curved(path),i===1?0x9532b6:skin,0,12);
       for(let j=2;j<=8;j++){
         const [u,v,w,r]=path[j];
-        orb(u-s*r*.55,v+.3,w+r*.82,.51,.52,.33,0xf193cc,0,0,7);
+        const x=u-s*r*.55,z=w+r*.82;
+        orb(x,v+.3,z,.61,.56,.37,0xf193cc,0,0,8);
+        orb(x,v+.3,z+.32,.33,.31,.12,0x651647,0,0,6);
       }
     }
     bone("face");
@@ -147,7 +150,7 @@ export function sculpt(){
   bone("hat");
   // A scalloped leather brim, piped edge and bent velvet crown.
   function brim(r,a){
-    return [r*cos(a),-20+(r/21)**2*(-2.6*cos(a)-1.4*cos(3*a)-1.9*sin(a)-4.5*Math.max(0,cos(a))**10),r*.78*sin(a)];
+    return [r*cos(a),-20+(r/21)**2*(-2.6*cos(a)-1.4*cos(3*a)-1.9*sin(a)-7*Math.max(0,cos(a))**10+1.15*sin(5*a+.6)),r*.78*sin(a)];
   }
   grid(48,6,(i,a)=>brim(4+2.9*i,a),0x38174e);
   grid(48,6,(i,a)=>add(brim(4+2.9*i,a),[0,-1.1,0]),violet);
@@ -160,7 +163,7 @@ export function sculpt(){
   for(let i=0;i<15;i++)orb(12.8*cos(i*tau/15),-23,11*sin(i*tau/15),.57,.54,.57,gold,1,0,7);
   sweep(Array.from({length:22},(_,i)=>{
     const a=.19+i/21*4.83;
-    return [3+4.35*cos(a),-25.8+4.35*sin(a),13.3,.13+1.64*sin(PI*i/21)];
+    return [2.3+4.35*cos(a),-25.8+4.35*sin(a),13.7,.13+1.64*sin(PI*i/21)];
   }),gold,1,12);
   // Stitches, repairs, crown folds and bands at the curled tip.
   for(let i=0;i<36;i++){
@@ -174,6 +177,7 @@ export function sculpt(){
   sweep([[-19.8,-33.5,0,3.2],[-20.8,-32.2,0,3]],bronze,1);
   sweep([[-20.7,-32.2,0,3.12],[-21.2,-31.6,0,3]],gold,1);
   bone("gem");
+  for(let i=0;i<3;i++)orb(-21,-29+i,0,.62,.79,.65,bronze,1,0,8);
   sweep([[-21,-31,0,.36],[-21,-26,0,.34]],gold,1);
   sweep([[-21,-27,0,.1],[-21,-23,0,1.9],[-21,-19,0,.05]],0xfa58fe,1,5);
   orb(-21,-27,0,1,.7,1,gold,1);
