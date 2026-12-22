@@ -12,19 +12,25 @@ uniform vec2 view;
 out vec3 n;
 out vec2 tex;
 out vec3 world;
+out vec3 rest;
 uniform vec2 storm;
 
 void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
-  vec3 p=(skin*vec4(position/16384.,1.)).xyz;
+  rest=position/16384.;
+  vec3 p=(skin*vec4(rest,1.)).xyz;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
   mat3 cam=transpose(mat3(side,.875*up-.484*forward,.484*up+.875*forward));
   vec3 norm=mat3(skin)*normal;
-  if(storm.y>0.){
+  if(storm.y==1.){
+    float hair=smoothstep(.04,.21,rest.y)*smoothstep(.36,.52,rest.z)*(1.-smoothstep(.57,.74,rest.z));
+    float hem=(1.-smoothstep(.0,.18,abs(rest.z+.07)))*smoothstep(.28,.5,length(rest.xy));
+    p.z+=hair*.044*sin(storm.x*3.7+rest.x*7.)+hem*.024*sin(storm.x*3.+rest.x*8.);
+    p.y+=hair*.03*cos(storm.x*2.8+rest.x*6.);
     float w=1.-smoothstep(-.86,-.27,position.z/16384.);
-    float twist=w*(.46*sin(storm.x*2.3)+.19*sin(storm.x*3.1+w*3.));
+    float twist=w*(.75*sin(storm.x*2.3)+.28*sin(storm.x*3.1+w*3.));
     mat2 spin=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
     p.xy=spin*p.xy;norm.xy=spin*norm.xy;
   }
@@ -37,16 +43,51 @@ precision highp float;
 in vec3 n;
 in vec2 tex;
 in vec3 world;
+in vec3 rest;
+uniform vec2 storm;
 uniform bool materials;
 uniform sampler2D normalMap,metalMap;
 
 uniform sampler2D skinMap;
 uniform vec2 light;
 out vec4 result;
+// Bind-space masks keep the trim aligned as the coat and hair move.
+vec3 rubyFinish(vec3 src,vec3 p,bool weapon){
+  float value=dot(src,vec3(.28,.50,.22));
+  float blue=src.b-max(src.r,src.g);
+  float cool=smoothstep(-.012,.075,blue);
+  float gold=smoothstep(.04,.20,src.r-src.b);
+  vec3 ruby=vec3(.09,.002,.013)+vec3(1.11,.042,.15)*value
+           +vec3(.09,.21,.17)*smoothstep(.59,.96,value);
+  if(weapon)return mix(ruby,src,gold);
+
+  float cloth=smoothstep(.01,.115,src.b-src.r);
+  vec3 coal=vec3(.018,.021,.029)+vec3(.87,.91,.98)*value;
+  float plum=smoothstep(.25,.48,src.r/max(.01,src.b));
+  float vortex=(1.-smoothstep(-.25,-.06,p.z))*plum;
+  float cuff=smoothstep(.32,.425,abs(p.x))*smoothstep(.07,.17,p.z)*(1.-smoothstep(.29,.38,p.z));
+  float sash=1.-smoothstep(.034,.06,abs(p.z-.12));
+  float tails=(1.-smoothstep(.08,.14,abs(p.x)))*(1.-smoothstep(.04,.11,p.z));
+  float trim=max(max(cuff,sash),tails);
+  vec3 fabric=mix(coal,ruby,max(trim,vortex));
+  vec3 col=mix(src,fabric,max(cloth,cool));
+  float locks=smoothstep(.34,.59,value)*smoothstep(-.09,.025,blue)*smoothstep(.22,.38,p.z);
+  vec3 brown=vec3(.074,.023,.009)+vec3(.42,.20,.09)*value*value+
+    vec3(.16,.105,.052)*smoothstep(.78,.97,value);
+  float backLocks=smoothstep(.08,.15,p.y)*smoothstep(-.245,-.17,p.z)*(1.-smoothstep(.33,.46,p.z));
+  locks=max(locks,backLocks*smoothstep(.33,.51,value)*smoothstep(-.09,-.01,blue));
+  float curl=smoothstep(.18,.28,p.y)*smoothstep(-.32,-.22,p.z)*smoothstep(.43,.64,value);
+  col=mix(col,brown,max(locks,curl));
+  float flesh=smoothstep(.48,.73,src.r)*smoothstep(.28,.57,src.b)*
+    smoothstep(.005,.075,src.r-src.b)*smoothstep(.14,.20,p.z);
+  return mix(col,src*vec3(.83,.69,.58),flesh);
+}
+
 void main(){
   vec3 N=normalize(n);
   vec3 base=texture(skinMap,tex).rgb;
   if(materials){
+    base=rubyFinish(base,rest,storm.y==2.);
     // Reconstruct tangent space from UV derivatives, including mirrored islands.
     vec3 dp=dFdx(world),dq=dFdy(world);
     vec2 du=dFdx(tex),dv=dFdy(tex);
@@ -64,9 +105,10 @@ void main(){
     float glint=pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(50.,7.,rm.x));
     lit+=base*.08+mix(vec3(.045),base*.43,rm.y)*glint;
   }
-  lit+=rim*vec3(.18,.22,.46)*(.55+.45*N.y);
+  lit+=rim*(materials?vec3(.27,.14,.15):vec3(.18,.22,.46))*(.55+.45*N.y);
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
-  lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
+  if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
+  else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
   result=vec4(mix(lit,vec3(1.,.86,.8),light.x*.7),1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
@@ -81,7 +123,7 @@ function vortex(c,t,hover,power,front){
     const h=(i*7%16)/16,r=18-11*h;
     const x=r*Math.cos(a),y=8+18*h+depth*4;
     c.globalAlpha=.34+.19*Math.sin(3*t+i)+.14*power;
-    c.fillStyle=i%2?"#b76aff":"#e7caff";
+    c.fillStyle=i%2?"#ff4261":"#ffd2a5";
     c.fillRect(x,y,.76,.76);
     if(i%5!==0)continue;
     c.beginPath();
@@ -89,8 +131,46 @@ function vortex(c,t,hover,power,front){
       const b=a-j*.057;
       c.lineTo(r*Math.cos(b),8+18*h+4*Math.sin(b)+j*.18+.55*Math.sin(17*t+j*9));
     }
-    c.strokeStyle="#9346ff77";c.lineWidth=1.5;c.stroke();
-    c.strokeStyle="#e1aeff";c.lineWidth=.42;c.stroke();
+    c.strokeStyle="#fc183f85";c.lineWidth=1.5;c.stroke();
+    c.strokeStyle="#ffbec6";c.lineWidth=.42;c.stroke();
+  }
+  c.restore();
+}
+// Project along the animated scepter, in the same camera basis as the mesh.
+function thunder(c,pose,a,t,power){
+  const m=pose.length-16,s=Math.sin(a),d=Math.cos(a);
+  const x=pose[m+12]+.47*pose[m+8],y=pose[m+13]+.47*pose[m+9],z=pose[m+14]+.47*pose[m+10];
+  const depth=.484*z-.875*(x*d+y*s);
+  const dx=s*pose[m+8]-d*pose[m+9],dy=-.484*(d*pose[m+8]+s*pose[m+9])-.875*pose[m+10];
+  const surge=Math.pow(.5+.5*Math.sin(6*t+Math.sin(4*t)),4);
+  const intensity=.46+.37*surge+.65*power;
+  c.save();
+  c.translate(31.2*(s*x-d*y),31.2*(-.484*(x*d+y*s)-.875*z)-8);
+  c.rotate(Math.atan2(dx,-dy));
+  c.globalCompositeOperation="lighter";
+  c.globalAlpha*=Math.min(1,intensity*.86)*Math.max(.15,Math.min(1,depth*2+.72));
+  const glow=c.createRadialGradient(0,0,1,0,0,13+power*4);
+  glow.addColorStop(0,"#ff527755");glow.addColorStop(.48,"#ff153f3d");glow.addColorStop(1,"#ff002200");
+  c.fillStyle=glow;c.fillRect(-18,-18,36,36);
+  c.beginPath();
+  for(const sign of [-1,1]){
+    const phase=t*12+sign*3,r=6.9+power*1.6;
+    const start=sign>0?-4.5:-1.6;
+    c.moveTo(sign*2,start);
+    for(let i=1;i<=12;i++){
+      const u=i/12,jitter=Math.sin(i*2.7+phase)+.55*Math.sin(i*4.4-phase*1.6);
+      const bx=sign*(r*Math.sin(u*3.1)+jitter*1.45),by=start+u*(sign>0?10+4*power:11+4*power)+.44*Math.sin(i*1.75+phase);
+      if(sign>0&&i>8&&power<.35)break;
+      c.lineTo(bx,by);
+      if(i===5&&intensity>.7){
+        c.lineTo(bx+sign*3,by+1);c.lineTo(bx+sign*4,by-1.6);
+        c.moveTo(bx,by);
+      }
+    }
+  }
+  c.lineJoin="round";
+  for(const [color,width] of [["#ff144455",1.5],["#ff8597",.66],["#fffbe6",.32]]){
+    c.strokeStyle=color;c.lineWidth=width;c.stroke();
   }
   c.restore();
 }
@@ -164,7 +244,7 @@ export async function makeCaptain(hero,game){
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const p of parts){
       if(f.unarmed&&p.weapon)continue;
-      gl.uniform2f(storm,game.calm?0:t,!ghost&&!p.weapon?1:0);
+      gl.uniform2f(storm,game.calm?0:t,ghost?0:p.weapon?2:1);
       gl.uniform1i(materials,p.textures.length===3);
       gl.bindVertexArray(p.vao);
       for(let i=0;i<3;i++){
@@ -185,7 +265,10 @@ export async function makeCaptain(hero,game){
     c.translate(0,-29*leap);
     if(!ghost)vortex(c,game.calm?0:t,hover,power,false);
     drawModel(c,canvas,-78,-86,156);
-    if(!ghost)vortex(c,game.calm?0:t,hover,power,true);
+    if(!ghost){
+      vortex(c,game.calm?0:t,hover,power,true);
+      if(!f.unarmed)thunder(c,pose,a,game.calm?0:t,power);
+    }
     c.restore();
     tip.y-=29*1.2*leap;
     return tip;

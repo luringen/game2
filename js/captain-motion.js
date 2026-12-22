@@ -95,18 +95,25 @@ function vortexRig(anchors,profile){
       Math.min(1,(f.hero?.wrath||0)*2));
     // Offset the idle clock per actor without delaying casts or recoil.
     const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
-    const wave=Math.sin(clock*2.7),flow=Math.sin(clock*2.7-.64),drift=Math.sin(clock*1.72);
-    const lean=.15*forward+.21*rush-.09*kick;
-    const tilt=.16*side+.12*bank;
-    turn(hand,anchors.RightHand,.06*drift,.32*kick-.13*charge,-.06*wave);
-    turn(staffArm,anchors.RightArm,.20+.12*flow+.21*kick,-.095*wave-.22*charge,.11*charge+.05*flow,-.055,-.042);
-    turn(palm,anchors.LeftHand,.11*flow,-.15*drift,-.22*charge);
-    turn(free,anchors.LeftArm,.12*drift+.09*bank,-.38*charge-.1*wave,-.33*charge+.11*flow);
-    turn(hair,anchors.Hair,.12*bank+.05*flow,.12*forward+.08*flow,.05*drift);
-    turn(head,anchors.Head,-.80+.08*bank-.04*drift,-.12-.5*lean+.035*wave,-.55*tilt);
-    turn(torso,anchors.Spine,.37+.06*drift+.12*bank,lean,tilt,0,0,.024*flow);
-    const hover=.065*wave+.045*charge-.065*rush;
-    turn(all,root,0,0,0,.02*drift,0,hover);
+    const wave=Math.sin(clock*2.7),flow=Math.sin(clock*2.7-.85),drift=Math.sin(clock*1.72);
+    const speed=Math.min(1,Math.hypot(x,y));
+    // The wind-up leads the release. Hair and staff settle after the torso.
+    const recoil=pulse(t-(f.firedAt??-10),.07,.15,.44);
+    const gust=Math.sin(clock*4.15+.6)*(.32+.68*speed);
+    const sweep=pulse(clock%5.8,1.1,2.4,3.8)*(1-speed)*(1-charge);
+    const lean=.26*forward+.29*rush-.13*kick+.065*recoil+.048*flow;
+    const tilt=.24*side+.16*bank+.055*drift;
+    turn(hand,anchors.RightHand,.12*drift,.5*kick-.14*recoil-.18*charge,-.11*wave-.09*bank);
+    turn(staffArm,anchors.RightArm,.22+.18*flow+.33*kick+.12*forward,
+      -.13*wave-.34*charge+.09*gust,.22*charge+.11*flow-.10*rush,-.065,-.055);
+    turn(palm,anchors.LeftHand,.22*flow,-.24*drift-.25*sweep,-.36*charge-.12*gust);
+    turn(free,anchors.LeftArm,.21*drift+.16*bank-.26*sweep,-.49*charge-.19*wave-.4*sweep+.28*forward,
+      -.39*charge+.18*flow-.24*sweep+.12*gust);
+    turn(hair,anchors.Hair,.18*bank+.10*flow,.22*forward+.13*gust,.09*drift);
+    turn(head,anchors.Head,-.80+.13*bank-.085*drift+.19*sweep,-.12-.56*lean+.064*wave,-.58*tilt);
+    turn(torso,anchors.Spine,.34+.125*drift+.17*bank-.19*kick+.14*sweep,lean,tilt,0,0,.036*flow);
+    const hover=.105*wave+.024*gust+.072*charge-.1*rush;
+    turn(all,root,0,0,0,.043*drift+.032*side,.028*flow,hover);
     pose.copyWithin(weapon,hand[0],hand[0]+16);
     const grip=anchors.RightHand;
     for(let j=0;j<3;j++){
@@ -120,7 +127,7 @@ function vortexRig(anchors,profile){
     const socket=[0,1,2].map(j=>pose[weapon+12+j]+pose[weapon+8+j]*profile.tip);
     const [tx,ty,tz]=socket;
     return {pose,leap:0,power:Math.max(kick,charge),hover,socket,
-      tip:{x:(s*tx-c*ty)*37.44,y:(.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
+      tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
   };
 }
 

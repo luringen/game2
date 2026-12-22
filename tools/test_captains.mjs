@@ -32,7 +32,7 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.deepEqual(move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose,original);
         const [x,y,z]=socket,c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
         assert.ok(Math.abs(tip.x-37.44*(s*x-c*y))<1e-5);
-        assert.ok(Math.abs(tip.y-37.44*(.484*(c*x+s*y)-.875*z)+9.6)<1e-5);
+        assert.ok(Math.abs(tip.y+37.44*(.484*(c*x+s*y)+.875*z)+9.6)<1e-5);
         continue;
       }
       const feet=[];
