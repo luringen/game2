@@ -32,7 +32,7 @@ function combatLight(c,g,t,q,visible){
         if(muzzle&&!f.hero?.shade)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
         continue;
       }
-      const light=f.look?.key==="wick"?ice:f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
+      const light=king?"#37ffcd":f.look?.key==="wick"?ice:f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
   }

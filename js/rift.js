@@ -52,22 +52,22 @@ const clamp=n=>Math.min(1,Math.max(0,n));
 function stroke(c,color,width){
   c.strokeStyle=color;c.lineWidth=width;c.stroke();
 }
-function halo(c,x,y,r,color){
+function halo(c,x,y,r,color,edge="#b8000300"){
   const g=c.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,color);g.addColorStop(1,"#b8000300");
+  g.addColorStop(0,color);g.addColorStop(1,edge);
   c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
 }
 function ring(c,r,color,width,end=tau){
   c.beginPath();c.arc(0,0,r,-tau/4,end-tau/4);stroke(c,color,width);
 }
 // A cut ruby, with one hot edge and a darker face so it reads on bright floors.
-function shard(c,x,y,w,h,a){
+function shard(c,x,y,w,h,a,jade=false){
   c.save();c.translate(x,y);c.rotate(a);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(0,h*.56);c.lineTo(-w,0);c.closePath();
-  c.fillStyle="#661831";c.fill();stroke(c,"#ff693b",.95);
+  c.fillStyle=jade?"#00534a":"#661831";c.fill();stroke(c,jade?"#43ffcb":"#ff693b",.95);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(-w*.5,h*.22);
-  c.fillStyle="#ff4435";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
-  stroke(c,"#ffdc96",1.3);c.restore();
+  c.fillStyle=jade?"#16e9ae":"#ff4435";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
+  stroke(c,jade?"#defff9":"#ffdc96",1.3);c.restore();
 }
 
 // Keep the actual edge and remaining wind-up legible under the ornament.
@@ -142,17 +142,17 @@ export function ghostWake(c,f,t){
   c.restore();
 }
 
-// Each ruby trails its own split wake. Keep the primary tails shorter
+// Each jade round trails its own split wake. Keep the primary tails shorter
 // than the gap between rounds, even while the facets roll in flight.
 export function rubyRound(c,x,y,angle,t,id){
   c.save();
   c.translate(x,y);c.rotate(angle);
   const len=54,width=6, phase=t*19+id*2;
   const wake=c.createLinearGradient(-len,0,6,0);
-  wake.addColorStop(0,"#82002600");wake.addColorStop(.5,"#db062a85");
-  wake.addColorStop(.9,"#ff4c34");wake.addColorStop(1,"#fff8bc");
+  wake.addColorStop(0,"#00495200");wake.addColorStop(.5,"#00b99485");
+  wake.addColorStop(.9,"#2bffbf");wake.addColorStop(1,"#ecfff9");
   c.globalCompositeOperation="lighter";
-  halo(c,-4,0,23,"#ff052c93");
+  halo(c,-4,0,23,"#09ffbd93","#009c8100");
   for(const sign of [-1,1]){
     const wing=sign*width*(1.15+.3*Math.sin(phase));
     c.beginPath();c.moveTo(6,0);
@@ -163,11 +163,11 @@ export function rubyRound(c,x,y,angle,t,id){
     stroke(c,wake,1.3);
   }
   c.globalCompositeOperation="source-over";
-  shard(c,0,0,width*(.93+.09*Math.sin(phase)),11,Math.PI/2);
+  shard(c,0,0,width*(.93+.09*Math.sin(phase)),11,Math.PI/2,true);
   for(let i=0;i<3;i++){
     const u=(i*.39+t*3.1+id*.53)%1;
     c.globalAlpha=1-u;
-    shard(c,-len*(.2+.77*u),width*(i%2?1:-1)*(.65+.9*u),1,2.7,1.3+.6*u);
+    shard(c,-len*(.2+.77*u),width*(i%2?1:-1)*(.65+.9*u),1,2.7,1.3+.6*u,true);
   }
   c.restore();
 }

@@ -163,10 +163,30 @@ void main(){
   lit=lit*1.08-vec3(.022,.019,.012);
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
+    // Rest-space masks stay attached as the captain twists and fires.
+    float x=abs(rest.x), z=rest.z;
+    float warm=smoothstep(.018,.09,base.r-base.g);
+    float skin=warm*(1.-smoothstep(.01,.095,base.g*2.-base.r-base.b));
+    if((x<.175 && rest.y<-.08 && z>.13 && z<.81) || (rest.x>.3 && z<.02))
+      lit*=mix(vec3(1.),vec3(.69,.61,.56),skin);
+    float neutral=1.-smoothstep(.065,.16,max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b)));
+    float hair=max(smoothstep(.454,.493,z),smoothstep(.12,.17,rest.y)*smoothstep(.27,.33,z));
+    if(hair>0.){
+      float strand=dot(lit,vec3(.25,.6,.15));
+      lit=mix(lit,vec3(.83,.9,1.)*(.009+.16*strand/(.38+strand)),neutral*hair);
+    }
     float tide=smoothstep(.35,.47,-rest.x)*smoothstep(-.24,-.05,rest.z);
     float crest=smoothstep(.10,.43,base.g-base.r);
     float wave=.5+.5*sin(4.*storm.x-16.*rest.z+7.*rest.x);
     lit+=tide*(.15+.35*wave)*vec3(.04,.77,.78)*(crest+.24*rim);
+  }
+  if(storm.y==-3.){
+    // Jade crystal in a lacquered deep-sea barrel with the original brass trim.
+    float gem=smoothstep(.08,.31,base.r-base.g)*(1.-smoothstep(.04,.18,base.g-base.b));
+    float brass=smoothstep(.045,.15,base.g-base.b)*smoothstep(.28,.65,base.r);
+    vec3 enamel=vec3(.04,.45,.43)*max(lit.r,lit.g)+vec3(.07,.16,.15)*rim;
+    lit=mix(enamel,lit,brass);
+    lit=mix(lit,vec3(.03,1.,.79)*(.28+base.r*.79+light.y*.42+.09*sin(storm.x*5.)),gem);
   }
   if(shadowform)lit=vec3(.004,.006,.012)+vec3(.039,.052,.072)*rim*rim;
   result=vec4(lit,1.);
@@ -228,7 +248,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.rifle?5:profile.casting?4:ghost?(p.weapon?-1:profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -304,8 +324,8 @@ export async function makeCaptain(hero,game){
       c.globalCompositeOperation="lighter";
       const r=4+power*13;
       const flare=c.createRadialGradient(0,0,0,0,0,r);
-      flare.addColorStop(0,"#fff4bb");flare.addColorStop(.26,profile.pistol?"#ff4829cf":"#62eaffb0");
-      flare.addColorStop(1,profile.pistol?"#f0052300":"#1997ff00");
+      flare.addColorStop(0,"#fff4bb");flare.addColorStop(.26,profile.pistol?"#28ffcecf":"#62eaffb0");
+      flare.addColorStop(1,profile.pistol?"#00aa9700":"#1997ff00");
       c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
       c.restore();
     }
