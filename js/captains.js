@@ -23,7 +23,15 @@ void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
   rest=position/16384.;
-  vec3 p=(skin*vec4(rest,1.)).xyz;
+  vec3 local=rest;
+  if(storm.y==-2.){
+    // Sway only the sculpted wisps above and outside the left palm.
+    float w=smoothstep(.35,.47,rest.x)*(1.-smoothstep(-.04,.04,rest.y))*
+      max(smoothstep(.036,.31,rest.z),smoothstep(.66,.79,rest.x));
+    float phase=storm.x*4.2-rest.z*13.+rest.x*9.;
+    local+=w*vec3(.039*sin(phase)+.013*sin(phase*1.7),.028*cos(phase),.023*sin(phase*.8));
+  }
+  vec3 p=(skin*vec4(local,1.)).xyz;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
   mat3 cam=transpose(mat3(side,.875*up-.484*forward,.484*up+.875*forward));
@@ -142,7 +150,7 @@ void main(){
     lit+=metal*vec3(.36,.25,.12)*polish;
     float ember=smoothstep(.22,.57,base.r-max(base.g,base.b))*smoothstep(.42,.85,base.r);
     float pulse=.55+.3*sin(6.*storm.x-11.*rest.z)+.68*light.y;
-    float runes=storm.y<0.?1.:smoothstep(.46,.59,rest.z);
+    float runes=storm.y==-2.?.12:storm.y<0.?1.:smoothstep(.46,.59,rest.z);
     lit+=ember*runes*pulse*vec3(.76,.12,.06);
     if(storm.y==0.){
       float cheek=(1.-smoothstep(.105,.18,abs(rest.x)))*(1.-smoothstep(-.125,-.09,rest.y));
@@ -155,13 +163,12 @@ void main(){
   lit+=sky*sky*vec3(.09,.145,.225)*(.5+.5*rim);
   lit=lit*1.08-vec3(.022,.019,.012);
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
-  // Match the right glove's bind-space skinning mask, including the cloud
-  // sculpt. Shade after the ruby and flash passes so no red bleeds through.
-  if(storm.y==-2. && rest.x<-.30 && rest.z>-.27 && rest.z<.31){
-    float glove=smoothstep(.095,.165,-rest.y)*smoothstep(.31,.43,-rest.x);
-    float bands=.5+.5*sin(5.*storm.x-32.*rest.z+3.*atan(rest.y+.24,rest.x+.56));
-    vec3 graphite=vec3(.159,.18,.216)*(.12+.82*rim+.52*bands*base.b);
-    lit=mix(lit,graphite,glove);
+  // Retain the painted facets and let a cool glint travel up the smoke.
+  if(storm.y==-2. && rest.x>.32 && rest.z>-.27 && rest.y<.04){
+    float smoke=smoothstep(.32,.44,rest.x)*(1.-smoothstep(-.045,.04,rest.y));
+    float wave=.5+.5*sin(5.*storm.x-22.*rest.z+9.*rest.x);
+    vec3 graphite=lit*vec3(.58,.65,.69)+vec3(.074,.10,.145)*rim*wave*wave;
+    lit=mix(lit,graphite,smoke);
   }
   if(shadowform)lit=vec3(.004,.006,.012)+vec3(.039,.052,.072)*rim*rim;
   result=vec4(lit,1.);

@@ -11,17 +11,13 @@ function halo(c,x,y,r,center,outer="#09091b00"){
   c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
 }
 function tongue(c,x,y,w,h,lean,phase){
-  const k=w*.65*sin(phase),end=x+lean+k;
-  c.beginPath();c.moveTo(x-w,y);
-  c.bezierCurveTo(x-w*1.6,y-h*.28,x+k-w,y-h*.42,x+k-w*1.1,y-h*.62);
-  c.lineTo(x+k-.2*w,y-h*.5);
-  c.quadraticCurveTo(end-w*.7,y-h*.79,end,y-h);
-  c.bezierCurveTo(end+w*.08,y-h*.68,x+k+w*1.5,y-h*.46,x+w*.52,y-h*.21);
-  c.lineTo(x+w*1.15,y-h*.33);c.lineTo(x+w,y);c.closePath();
+  const k=w*sin(phase),end=x+lean+k;
+  c.beginPath();c.moveTo(x,y);
+  c.bezierCurveTo(x-w*2,y-h*.28,x+k+w,y-h*.42,x+k,y-h*.58);
+  c.bezierCurveTo(x+k-w,y-h*.82,end-w*.65,y-h*.76,end,y-h);
+  c.bezierCurveTo(end-w*.03,y-h*.76,x+k+w,y-h*.84,x+k+w*.72,y-h*.55);
+  c.bezierCurveTo(x+w*.6,y-h*.31,x+w*2,y-h*.19,x,y);
   c.fillStyle=ink;c.fill();
-  c.beginPath();c.moveTo(x+k-w,y-h*.59);c.lineTo(x+k+.3*w,y-h*.39);
-  c.lineTo(x+k-.3*w,y-h*.42);c.lineTo(x-w*.55,y-h*.26);
-  c.fillStyle="#414859";c.fill();
 }
 export function kingMist(c,tip,f,t,front){
   const shade=!!f.hero?.shade,hand=tip.hand;
@@ -39,18 +35,15 @@ export function kingMist(c,tip,f,t,front){
   }
   if((hand.depth>0)===front){
     c.translate(hand.x/1.2,hand.y/1.2);
-    const s=.76+tip.cast*.105+(shade?.08:0);
-    c.scale(s,s);
-    halo(c,0,0,14,"#02030894");
+    // The smoke is part of the mesh. Only shed a few motes at the tips.
     const opacity=c.globalAlpha;
-    for(let i=-2;i<=2;i++){
-      const a=i*2.2+t*5;
-      c.globalAlpha=opacity*(.74+.15*sin(a));
-      tongue(c,i*3.1,-.5-Math.abs(i),2.31,13-1.6*Math.abs(i)+3.1*sin(a),
-        i*2.85+1.6*sin(a*.8),a);
-      const u=(t*1.21+.22*(i+2))%1;
-      c.fillStyle=i%2?"#080914":"#8a98b8";
-      c.beginPath();c.ellipse(i*4+sin(a)*2,-8-u*11,.73*(1-u),1.75*(1-u),.5*sin(a),0,tau);c.fill();
+    for(let i=0;i<5;i++){
+      const u=(t*.88+i*.382)%1,a=i*2.4+t*2.6;
+      c.globalAlpha=opacity*(.55+.45*tip.cast)*sin(Math.PI*u);
+      c.fillStyle=i%2?"#080914":tip.cast>.25?"#ccd7ee":"#626b83";
+      c.beginPath();
+      c.ellipse(6*cos(a)+2*sin(u*5),-3-u*14,.58,1.08+tip.cast,.56*sin(a),0,tau);
+      c.fill();
     }
   }
   c.restore();
@@ -59,7 +52,7 @@ export function kingMist(c,tip,f,t,front){
     const opacity=c.globalAlpha;
     for(let i=0;i<6;i++){
       const side=i%2?1:-1,u=(i*.382+t*.67)%1;
-      c.globalAlpha=opacity*.64*sin(u*Math.PI);
+      c.globalAlpha=opacity*.51*sin(u*Math.PI);
       tongue(c,side*(15+6*u),16-22*u,1.7,11+3*sin(i),side*4,i+t*4);
     }
     c.restore();
