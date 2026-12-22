@@ -365,22 +365,7 @@ export function battleArt(c,g){
     if(fighter||npc){
       c.save();
       c.translate(fighter?fighter.x:npc[2],(fighter?fighter.y:npc[3])-7);
-      const manual=g.player.hero.manual;
-      const r=(manual?49:44)+1.6*Math.sin(t*5);
-      if(manual){
-        const ready=Math.hypot((fighter?fighter.x:npc[2])-g.player.x,(fighter?fighter.y:npc[3])-g.player.y)<=430;
-        const tint=ready?"#72fff4":"#ffd28c";
-        c.save();
-        c.rotate(g.calm?0:t*.42);
-        for(let i=0;i<4;i++){
-          c.rotate(tau/4);
-          c.beginPath();c.arc(0,0,r,.12,1.45);
-          c.strokeStyle="#171023dd";c.lineWidth=5;c.stroke();
-          c.strokeStyle=tint;c.lineWidth=1.8;c.stroke();
-          line(c,"#ffdf95",2,r,0,r+4,4,r+8,0,r+4,-4,r,0);
-        }
-        c.restore();
-      }
+      const r=44+1.6*Math.sin(t*5);
       for(let i=0;i<4;i++){
         c.rotate(tau/4);
         for(const [color,width] of [["#301907",5],["#ffdb79",2.5]])

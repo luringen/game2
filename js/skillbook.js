@@ -5,7 +5,7 @@ export const arsenal = {
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "jarl":[
-    ["Gale Blade","Launch enemies into the air with a piercing tornado.",7,"wave"],
+    ["Storm Spiral","Piercing whirlwind. 19 damage, 0.95s airborne. Thunderfall deals +10 in the air.",7,"vortex"],
     ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],
     ["Hurricane Cross","Strike an X. Slam airborne enemies for double damage and a 1s stun.",23,"barrage"],
     ["Stormflight","Fly 80% faster for 2 seconds.",8,"jet"]],

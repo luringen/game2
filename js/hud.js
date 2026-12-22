@@ -120,11 +120,11 @@ export function abilities(h){
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
-    if(state?.skillsPaused&&!thunder)Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
+    if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","target",0,1,!!state?.manual);
-  Object.assign(list.at(-1),{name:"Target",desc:"Right-click an enemy to lock. Click empty ground to release.",icon:"target"});
+  add("hook","M2","target",0,1);
+  Object.assign(list.at(-1),{name:"Target",desc:"Prioritize the enemy nearest your cursor within attack range.",icon:"target"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -215,7 +215,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
+  if(a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
   else icon(c,a.icon||a.id,x,y,44,col);
   c.shadowBlur=0;c.globalAlpha=1;
   if(a.cd>0&&!a.locked){

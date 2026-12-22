@@ -79,7 +79,7 @@ class BelowDeck(TestCase):
 
 
 class PausedSkills(TestCase):
-    def test_all_pirates_ignore_combat_skills(self):
+    def test_inactive_skills_stay_paused(self):
         room=server.fresh_room()
         p=server.new_player(room,"one","one",(0,0))
         room["players"]["one"]=p
@@ -91,7 +91,7 @@ class PausedSkills(TestCase):
                 self.assertTrue(heroes.public(p,sim.now)["skillsPaused"])
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
-                    for slot in "qer":
+                    for slot in ("er" if key=="jarl" else "qer"):
                         self.assertFalse(heroes.rank(p,slot))
                         sim.cast(p,slot,0)
                     emit.assert_not_called()
@@ -99,6 +99,30 @@ class PausedSkills(TestCase):
                 self.assertFalse(p["cd"])
                 for slot in ("a","s","dash","move","hook"):
                     self.assertTrue(heroes.rank(p,slot))
+
+
+    def test_storm_spiral_combo(self):
+        room=server.fresh_room()
+        room["phase"]="hub"
+        p=server.new_player(room,"one","one",(3100,502),look="jarl")
+        room["players"]["one"]=p
+        sim=heroes.Arena(server,room,True)
+        sim.now=100
+        v,other=sim.units[1:3]
+        other.update(x=3500,y=502)
+        sim.cast(p,"thunder",0,310)
+        sim.cast(p,"q",0)
+        sim.cast(p,"q",0)
+        self.assertEqual(len(sim.shots),1)
+        self.assertEqual(p["cd"]["q"],107)
+        sim.now+=.45
+        sim.advance(sim.shots[0],.45)
+        for bot in (v,other):
+            self.assertEqual(bot["hp"],bot["cap"]-19)
+            self.assertGreater(bot["air"],101)
+        sim.now=101
+        sim.update_zone(sim.zones[0],.05)
+        self.assertEqual(v["hp"],v["cap"]-19-54)
 
 
 class Deathmatch(TestCase):
@@ -650,7 +674,7 @@ class Deathmatch(TestCase):
         sim.tick(.1,self.now+.7)
         self.assertEqual(p["focus"],second["id"])
         second.update(hp=0,return_at=self.now+10)
-        sim.units[3]["hp"]=15
+        sim.units[3]["hp"]=7
         first.update(x=3300,y=684,home=(3300,684))
         sim.tick(.05,self.now+1.2)
         self.assertEqual(p["focus"],sim.units[3]["id"])
@@ -680,23 +704,23 @@ class Deathmatch(TestCase):
         heroes.reset(p,True)
         near,far=sim.units[:2]
         near.update(x=3240,y=502,home=(3240,502))
-        sim.select_target(p,far["id"])
+        sim.select_target(p,(3510,470))
         sim.auto_attack(p)
         sim.cast(p,"s",0)
         for shot in sim.shots:
             sim.advance(shot,.4)
         self.assertEqual(p["focus"],far["id"])
         self.assertEqual(near["hp"],near["cap"]-39)
-        self.assertEqual(far["hp"],far["cap"]-32)
+        self.assertEqual(far["hp"],far["cap"]-7)
         p.update(x=2900)
         sim.now+=1
         sim.shots.clear()
         sim.auto_attack(p)
-        self.assertFalse(sim.shots)
-        sim.select_target(p,None)
-        sim.auto_attack(p)
+        self.assertEqual(len(sim.shots),1)
         self.assertEqual(p["focus"],near["id"])
         self.assertFalse(p["manual"])
+        sim.select_target(p,(3410,502))
+        self.assertEqual(p["focus"],near["id"])
 
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)
@@ -841,8 +865,8 @@ class Deathmatch(TestCase):
             self.assertEqual((h["move"],h["hookMax"],h["hookRange"],h["hookSpeed"],h["dashMax"]),(1,7.5,780,1120,10))
             self.assertEqual(heroes.spec(p,"s"),(39,2.8,1275))
             self.assertEqual(heroes.spec(p,"q")[1],7)
-            self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(32,.5))
-            self.assertEqual(heroes.spec(dict(p,weapon=2),"a")[:2],(32,.5))
+            self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(7,.5))
+            self.assertEqual(heroes.spec(dict(p,weapon=2),"a")[:2],(7,.5))
 
     def test_weapon_switch_cannot_skip_reload(self):
         for slot in ("a","2","a","s","s"):self.sim.cast(self.wick,slot,0)

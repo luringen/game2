@@ -34,12 +34,32 @@ export function missile(c,k,color,t,r){
   }
   glow(c,0,0,r*2+19,color+"be");
   for(let i=-1;i<=1;i++)line(c,-55+9*i*i,Math.sin(t*21+i)*7,0,i*3,color+"ac",3);
-  if(k==="gale"||k==="orb"){
+  if(k==="gale"){
+    // Spiral vanes and an electrical wake aligned to the projectile heading.
+    const flicker=5*Math.sin(t*37);
+    c.beginPath();
+    c.moveTo(-92,flicker);c.lineTo(-57,-6);c.lineTo(-63,4);
+    c.lineTo(-33,flicker-3);c.lineTo(-41,9);c.lineTo(0,0);
+    for(const [ink,width] of [["#276dff88",6],["#ccffff",1.7]]){
+      c.strokeStyle=ink;c.lineWidth=width;c.stroke();
+    }
+    c.rotate(t*10);
+    for(let i=0;i<3;i++){
+      c.rotate(tau/3);
+      c.beginPath();c.moveTo(-4,-30);
+      c.bezierCurveTo(25,-27,33,-7,7,9);
+      c.quadraticCurveTo(21,-15,-4,-30);
+      c.fillStyle=i?"#56dcff":"#fff0ab";c.fill();
+      c.strokeStyle="#eaffff";c.lineWidth=1.4;c.stroke();
+    }
+    c.rotate(-t*10);
+    path(c,"M5 -15 L-9 2 L-1 1 L-5 15 L10 -4 L2 -2 Z","#ffffff",1,true);
+  }else if(k==="orb"){
     c.rotate(t*6);
     for(let j=0;j<4;j++){
       c.rotate(tau/4);path(c,"M0 -26 Q37 -5 5 17 Q26 -6 0 -26",j%2?color:"#efffff",1,true);
     }
-    if(k==="orb"){circle(c,13,color,4);circle(c,7,"#180e31",13)}
+    circle(c,13,color,4);circle(c,7,"#180e31",13);
   }else if(k==="ruby"||k==="voidball"){
     c.rotate(t*9);circle(c,r,color,4);
     path(c,"M-13 0 L0 -9 14 0 0 9Z","#fffadf",1,true);

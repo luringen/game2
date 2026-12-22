@@ -3343,7 +3343,8 @@ async def handle_message(session, writer, host, raw):
             if battle and player.get("hero_key")==player["look"] and battle.practice==(room["phase"]=="hub"):
                 battle.now=combat_time(room)
                 if msg.get("slot")=="target":
-                    battle.select_target(player,msg.get("target"))
+                    if "x" in msg and "y" in msg:
+                        battle.select_target(player,(num(msg["x"]),num(msg["y"])))
                     return
                 battle.cast(player,msg.get("slot"),num(msg.get("a")),num(msg.get("d"),300),num(msg.get("drag"),num(msg.get("a"))))
             return

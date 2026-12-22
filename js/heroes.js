@@ -61,18 +61,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
   if(mouse.hookTap||touch?.taps.has("target")){
-    const point=touch?{x:f.x+310*Math.cos(f.angle),y:f.y+310*Math.sin(f.angle)}:cursor;
-    let target=null,best=1;
-    const consider=(id,x,y)=>{
-      const score=((point.x-x)/36)**2+((point.y-y+12)/46)**2;
-      if(score<=best){best=score;target=id}
-    };
-    if(g.phaseName!=="hub")for(const v of g.fighters){
-      if(v===f||v.id===g.netId||v.respawn||v.hp<=0||v.hero?.hidden||(f.team&&v.team===f.team))continue;
-      consider(v.id,v.x,v.y);
-    }
-    for(const [id,,x,y,hp] of g.battle?.units||[])if(hp>0)consider(id,x,y);
-    if(target!=null||h.manual)g.net.send({t:"cast",slot:"target",target});
+    const point=touch?{x:f.x+310*Math.cos(f.angle),y:f.y+310*Math.sin(f.angle)}:mouse.targetPoint||cursor;
+    g.net.send({t:"cast",slot:"target",x:point.x,y:point.y});
   }
   if(f.vector&&(h.skillsPaused||f.vector.key!==key))f.vector=null;
   if(f.vector){
@@ -94,7 +84,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
-    if(h.skillsPaused)continue;
+    if(h.skillsPaused&&!(slot==="q"&&h.qReady))continue;
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};
     }else send(slot);
@@ -148,7 +138,10 @@ export function heroEvent(g,m){
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(audible){
-      if(m.look==="wick"&&m.slot==="e")sfx.hook(.58,f.isPlayer?1:.4);
+      if(m.look==="jarl"&&m.slot==="q"){
+        sfx.brush(.32,320,1900,f.isPlayer?.12:.045);
+        sfx.pulse(185,.18,f.isPlayer?.08:.03);
+      }else if(m.look==="wick"&&m.slot==="e")sfx.hook(.58,f.isPlayer?1:.4);
       else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65,ultimate:.55,mobility:1.15}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }

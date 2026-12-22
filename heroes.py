@@ -87,10 +87,10 @@ def cap(p):
 ACTIVE_KITS = set()
 
 def rank(p,slot):
+    if slot=="q" and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 AUTO_RANGE = 430
-LOCK_RANGE = 900
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
@@ -102,7 +102,7 @@ def spec(p,slot):
         return skill[2],skill[3],skill[6]
     if slot=="s":return VOID[3],VOID[4],VOID[0]*VOID[1]
     if slot=="e":return 0,KITS[p["look"]][2],650
-    return 32,.5,AUTO_RANGE
+    return 7,.5,AUTO_RANGE
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
@@ -128,9 +128,9 @@ def public(p,now):
     wait=left(p["cd"].get("move" if move else "hook",0))
     if p["look"]=="tick":wait=max(wait,round(rewind_wait(p,now),2))
     if now<p["shadow"]:wait=0
-    return dict(skillsPaused=not rank(p,"q"),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
+    return dict(skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
-                focus=p.get("focus"),manual=p.get("manual",False),flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
+                focus=p.get("focus"),flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -265,17 +265,17 @@ class Arena:
         self.barrels=[b for b in self.barrels if b["p"] is not p]
         self.zones=[z for z in self.zones if z["p"] is not p]
 
-    def select_target(self,p,target_id):
+    def select_target(self,p,cursor):
         if not p["alive"]:return
-        if target_id is None:
-            p.update(manual=False,focus=None)
-            return
+        origin=pos(p)
+        best=float("inf")
         for v in self.targets(p):
-            if v["id"]!=target_id:continue
-            if self.api.allies(p,v) or v.get("hidden",0)>self.now:return
-            if dist(pos(p),pos(v))<=LOCK_RANGE:
-                p.update(manual=True,focus=target_id)
-            return
+            if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
+            if dist(origin,pos(v))>AUTO_RANGE:continue
+            score=dist(cursor,pos(v))
+            if score<best and self.api.clear_shot(self.room,origin,pos(v)):
+                best=score
+                p.update(manual=True,focus=v["id"])
 
     def auto_attack(self,p):
         if not p["alive"]:
@@ -294,10 +294,6 @@ class Arena:
             if not current and not ready:continue
             if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
             d=dist(origin,pos(v))
-            if current and p.get("manual") and d<=LOCK_RANGE:
-                if d>AUTO_RANGE or not self.api.clear_shot(self.room,origin,pos(v)):return
-                target=v
-                break
             if d>AUTO_RANGE:continue
             priority=(not current,v["hp"]+v.get("shield",0)>damage,d)
             if best is not None and priority>=best:continue
@@ -516,7 +512,8 @@ class Arena:
             for v in list(self.targets(owner)):
                 if dist(pos(v),pos(z))<=z["r"]:
                     angle=atan2(v["y"]-z["y"],v["x"]-z["x"])
-                    if self.hit(owner,v,z["damage"],"thunder",angle) and v["hp"]>0:
+                    damage=z["damage"]+(10 if v.get("air",0)>self.now else 0)
+                    if self.hit(owner,v,damage,"thunder",angle) and v["hp"]>0:
                         until=self.now+.8
                         v.update(stun_end=max(until,v.get("stun_end",0)),root=max(until,v.get("root",0)),
                                  rope=None,hook_until=0,flight_end=0)

@@ -101,6 +101,7 @@ canvas.addEventListener("mousedown", event => {
      (game.chase && game.player.monster)) return;
   event.preventDefault();
   pointerPos(event);
+  input.mouse.targetPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
   input.mouse.hookTap = true;
 });
 window.addEventListener("pointerdown", (event) => {
