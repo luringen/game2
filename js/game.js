@@ -1,6 +1,6 @@
 import {seaBeast} from "./stern.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
-import {fireCast} from "./nocturne.js";
+import {fireCast,stairShadow} from "./nocturne.js";
 import {drawCabinEnds} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt} from "./harbor.js";
@@ -3403,7 +3403,8 @@ export class Game {
         ctx.clip();
       }
     }
-    if(!this.port)ctx.drawImage(this.room,dm?DM_X:0,0);
+    this.v2=dm&&!!this.renderDeck?.(left,top,2*halfW,2*halfH);
+    if(!this.port&&!this.v2)ctx.drawImage(this.room,dm?DM_X:0,0);
     if(dm){shipRig(ctx,this.calm?0:this.time,this.sky,{left,top,right:left+2*halfW,bottom:top+2*halfH});ctx.clip(hullPath)}
     if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
@@ -3484,6 +3485,7 @@ export class Game {
     for (const f of actors) {
       if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       ctx.save();
+      if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);

@@ -59,7 +59,7 @@ function createSea(){
   void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}`);
   stage(gl.FRAGMENT_SHADER,`precision highp float;
   in vec2 uv;out vec4 color;
-  uniform vec4 view,deck;uniform float clock,night;uniform bool harbor,lobby,flagship;uniform vec3 cuts[${hullPlanes.length}];
+  uniform vec4 view,deck;uniform float clock,night;uniform bool harbor,lobby,flagship,enhanced;uniform vec3 cuts[${hullPlanes.length}];
   void main(){
     vec2 p=view.xy+view.zw*uv;
     vec2 q=max(deck.xy-p,p-deck.zw);
@@ -98,6 +98,17 @@ function createSea(){
       vec3 deep=mix(vec3(.006,.115,.18),vec3(.008,.31,.36),exp(-d*.005));
       deep+=vec3(.009,.058,.056)*(a+b+.65*ripple+.32*cap);
       deep+=vec3(.42,.21,.045)*exp(-beam*.023-d*.009)*max(0.,cap+.5*ripple);
+      if(enhanced){
+        // A second moving crest curls back from the rail. Break the moon's
+        // reflection into slivers along wave peaks instead of a uniform tint.
+        float lace=sin(p.x*.23+p.y*.19+2.*cap+t*1.1);
+        float curl=abs(d-34.-a*8.-b*5.-3.*lace);
+        frost+=.28*(1.-smoothstep(0.,8.,curl))*smoothstep(-.6,.6,cap+lace);
+        float moon=pow(max(0.,.48*a+.32*ripple+.2*cap),6.);
+        deep+=vec3(.21,.57,.72)*moon;
+        deep+=vec3(.75,.32,.07)*exp(-beam*.028-d*.012)*max(0.,cap+lace*.5);
+        deep*=.78+.22*smoothstep(0.,58.,d);
+      }
       color=vec4((deep+vec3(.33,.9,.82)*(frost+sparkle))*(1.-night*.46),1.);
       return;
     }
@@ -124,7 +135,7 @@ function createSea(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(program));return false}
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
-  const ship=loc("flagship");
+  const ship=loc("flagship"),enhanced=loc("enhanced");
   gl.uniform3fv(loc("cuts[0]"),new Float32Array(hullPlanes.flatMap(({nx,ny,x,y})=>[-nx,-ny,nx*x+ny*y])));
   const lobby=loc("lobby"),port=loc("harbor"),v=loc("view"),d=loc("deck"),t=loc("clock"),n=loc("night");
   canvas.addEventListener("webglcontextrestored",()=>{sea=undefined});
@@ -137,12 +148,14 @@ function createSea(){
     const width=[384,576,832,1152][g.detail],height=Math.max(1,Math.min(1440,Math.round(width*h/w)));
     const duration=1/[20,30,45,60][g.detail];
     const night=g.chase?1:g.weather?Math.max(0,Math.min(1,(g.weather[0]-4)/3,((g.weather[3]??40)-g.weather[0])/3))*.58:0;
-    if(cache&&cache.grounded===g.grounded&&cache.mode===g.mode&&cache.place===g.place&&cache.width===width&&cache.height===height&&time>=cache.time&&time-cache.time<duration&&
+    const v2=!!g.v2&&g.detail>0;
+    if(cache&&cache.v2===v2&&cache.grounded===g.grounded&&cache.mode===g.mode&&cache.place===g.place&&cache.width===width&&cache.height===height&&time>=cache.time&&time-cache.time<duration&&
        x>=cache.x&&x+w<=cache.x+cache.w&&y>=cache.y&&y+h<=cache.y+cache.h){
       ctx.drawImage(buffer,cache.x,cache.y,cache.w,cache.h);return true;
     }
     x-=42;y-=42;w+=84;h+=84;
-    cache={grounded:g.grounded,mode:g.mode,place:g.place,width,height,x,y,w,h,time};
+    gl.uniform1i(enhanced,v2?1:0);
+    cache={v2,grounded:g.grounded,mode:g.mode,place:g.place,width,height,x,y,w,h,time};
     if(canvas.width!==width||canvas.height!==height){canvas.width=buffer.width=width;canvas.height=buffer.height=height;gl.viewport(0,0,width,height)}
     gl.uniform4f(v,x,y,w,h);gl.uniform4f(d,g.grounded?1030:g.bank,0,g.room.width-g.bank,g.room.height);
     gl.uniform1i(ship,g.grounded||(g.mode==="dm"&&g.place==="arena"&&!g.port)?1:0);

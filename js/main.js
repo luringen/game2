@@ -1,3 +1,4 @@
+import {graphics} from "./graphics.js";
 import {animateTitle,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
@@ -52,6 +53,7 @@ document.getElementById("continue-game").addEventListener("click", () => {
   canvas.focus();
 });
 installTouch(input, game, openChat);
+const meter=graphics(game);
 const adapt=quality(game,document.getElementById("quality"));
 installConsole(game, input, closeChat);
 game.closeChat = closeChat;
@@ -676,6 +678,7 @@ function frame(now) {
   input.mouse.shotTap=input.mouse.hookTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
+  meter(now);
   placeChat();
   requestAnimationFrame(frame);
 }

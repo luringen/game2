@@ -2,7 +2,7 @@
 import {glow,wash} from "./scenery.js";
 import {screenArm} from "./stern.js";
 import {lantern} from "./shipyard.js";
-import {deckSofas,DM_CENTER} from "./map.js";
+import {deckSofas,DM_CENTER,DM_PLATFORMS} from "./map.js";
 
 const tau=Math.PI*2;
 const gems=[[1460,288,0],[2170,288,1],[1340,1218,1],[2290,1218,0]];
@@ -204,6 +204,23 @@ export function nightLight(c,t,player,detail){
     c.restore();
   }
 }
+// Secondary shadows cast by the lights at the stair landings.
+export function stairShadow(c,f,t){
+  for(const p of DM_PLATFORMS){
+    const dx=f.x-p.cx,dy=f.y-p.cy;
+    if(Math.abs(dx)>268||Math.abs(dy)>430)continue;
+    for(const sign of [-1,1]){
+      const v=dy-sign*156,r=Math.hypot(dx,v);
+      if(r>=268)continue;
+      c.save();
+      c.translate(f.x,f.y+12);
+      c.rotate(Math.atan2(v,dx));c.scale(1,.38);
+      c.globalAlpha=(1-r/268)*(.72+.07*Math.sin(t*5+p.cx+sign));
+      glow(c,23,0,61,"#030319fa");c.restore();
+    }
+  }
+}
+
 export function fireCast(c,f,t,shadow,deck=false){
   let dx=f.x-1284,dy=f.y-304,level;
   if(deck){

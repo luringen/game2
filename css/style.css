@@ -642,3 +642,12 @@ body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
 #hero-guide strong{display:block;color:#ffda8b;font-size:16px;white-space:pre}
 #hero-guide span{font-size:14px;color:#b8d5db}
 @media(max-width:600px){#hero-guide{grid-template-columns:1fr}#hero-guide strong{font-size:14px}}
+
+#frame-meter {
+  position:fixed; right:12px; bottom:12px; z-index:4;
+  color:#b5eee7; background:#03101ddd; border:1px solid #aa8745;
+  border-radius:6px; padding:5px 9px; font:12px monospace; pointer-events:none;
+}
+@media (max-width:780px) {
+  #frame-meter {bottom:auto;top:106px;right:4px;font-size:10px}
+}
