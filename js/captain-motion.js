@@ -101,17 +101,19 @@ function vortexRig(anchors,profile){
     const recoil=pulse(t-(f.firedAt??-10),.07,.15,.44);
     const gust=Math.sin(clock*4.15+.6)*(.32+.68*speed);
     const sweep=pulse(clock%5.8,1.1,2.4,3.8)*(1-speed)*(1-charge);
-    const lean=.26*forward+.29*rush-.13*kick+.065*recoil+.048*flow;
-    const tilt=.24*side+.16*bank+.055*drift;
+    const lean=.17*forward+.20*rush-.13*kick+.065*recoil+.048*flow;
+    const tilt=.135*side+.09*bank+.03*drift;
     turn(hand,anchors.RightHand,.12*drift,.5*kick-.14*recoil-.18*charge,-.11*wave-.09*bank);
     turn(staffArm,anchors.RightArm,.22+.18*flow+.33*kick+.12*forward,
-      -.13*wave-.34*charge+.09*gust,.22*charge+.11*flow-.10*rush,-.065,-.055);
+      -.13*wave-.34*charge+.09*gust,.22*charge+.11*flow-.10*rush,-.065,-.055,-.045);
     turn(palm,anchors.LeftHand,.22*flow,-.24*drift-.25*sweep,-.36*charge-.12*gust);
     turn(free,anchors.LeftArm,.21*drift+.16*bank-.26*sweep,-.49*charge-.19*wave-.4*sweep+.28*forward,
       -.39*charge+.18*flow-.24*sweep+.12*gust);
     turn(hair,anchors.Hair,.18*bank+.10*flow,.22*forward+.13*gust,.09*drift);
-    turn(head,anchors.Head,-.80+.13*bank-.085*drift+.19*sweep,-.12-.56*lean+.064*wave,-.58*tilt);
-    turn(torso,anchors.Spine,.34+.125*drift+.17*bank-.19*kick+.14*sweep,lean,tilt,0,0,.036*flow);
+    turn(head,anchors.Head,-.80+.13*bank-.085*drift+.19*sweep,-.12-.56*lean+.064*wave,-.085-.58*tilt);
+    turn(torso,anchors.Spine,.34+.085*drift+.12*bank-.15*kick+.11*sweep,lean,tilt,0,0,.036*flow);
+    // Balance the asymmetric sculpt over the funnel in character space.
+    turn(torso,anchors.Spine,0,0,-.195,-.037);
     const hover=.105*wave+.024*gust+.072*charge-.1*rush;
     turn(all,root,0,0,0,.043*drift+.032*side,.028*flow,hover);
     pose.copyWithin(weapon,hand[0],hand[0]+16);
@@ -122,7 +124,7 @@ function vortexRig(anchors,profile){
     }
     // Rotate the shaft around the grip, never around its bounding-box centre.
     const [gx,gy,gz]=pose.subarray(weapon+12,weapon+15);
-    turn(pole,[gx,gy,gz],0,-.19,-.06);
+    turn(pole,[gx,gy,gz],0,-.19,.06);
     for(let j=0;j<3;j++)pose[weapon+12+j]+=pose[weapon+8+j]*profile.grip;
     const socket=[0,1,2].map(j=>pose[weapon+12+j]+pose[weapon+8+j]*profile.tip);
     const [tx,ty,tz]=socket;
