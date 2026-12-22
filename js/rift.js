@@ -51,8 +51,12 @@ export const riftPortrait=new Image();
 riftPortrait.src="img/rift-portrait.png";
 let render;
 export function drawRift(c,f,t,flash){
+  // Match Storm's visible height, accounting for the axe clearance in Rift's buffer.
+  c.save();
+  c.scale(1.2,1.2);
   if(render)render(c,f,t,flash);
   else if(riftPortrait.naturalWidth)c.drawImage(riftPortrait,-33,-48,85,85);
+  c.restore();
   return {x:0,y:0};
 }
 async function load(){
