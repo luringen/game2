@@ -1,3 +1,4 @@
+import {link} from "./captain-pass.js";
 import {bolt,skyStrike} from "./storm-weather.js";
 
 // Crimson King's off-hand magic. Silhouettes and cold edges stay legible on
@@ -19,6 +20,84 @@ function tongue(c,x,y,w,h,lean,phase){
   c.bezierCurveTo(x+w*.6,y-h*.31,x+w*2,y-h*.19,x,y);
   c.fillStyle=ink;c.fill();
 }
+// The orb shares the character's depth buffer. Its near hemisphere can
+// cover a fingertip while its far orbit passes behind the hand and coat.
+const orbVertex=`#version 300 es
+uniform vec3 center;
+uniform float radius;
+out vec2 p;
+void main(){
+  p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*4.-2.;
+  gl_Position=vec4((center.xy+p*radius)/2.5,-center.z/4.,1.);
+}`;
+const orbFragment=`#version 300 es
+precision highp float;
+uniform vec3 center;
+uniform float radius;
+uniform vec2 clockCast;
+in vec2 p;
+out vec4 result;
+void main(){
+  float r=length(p);
+  if(r>1.98)discard;
+  float t=clockCast.x,charge=clockCast.y;
+  float a=r<.001?0.:atan(p.y,p.x);
+  float z=sqrt(max(0.,1.-r*r));
+  float wave=sin(3.*a+5.*t+6.*r);
+  vec3 ice=vec3(.62,.75,1.);
+  float shimmer=.5+.5*cos(a-3.*t+.37*wave);
+  float h=r+.025*wave+.024*sin(5.*a-4.*t);
+  float glow=exp(-6.*abs(h-1.));
+  float corona=1.-smoothstep(.01,.085,abs(h-1.));
+  // A black core, cold crescent and broken eddies spiralling into the rim.
+  vec3 color=vec3(.004,.005,.014)+ice*(.08+.36*shimmer)*glow;
+  color+=ice*(.28+.58*shimmer+.18*charge)*corona;
+  float alpha=max(1.-smoothstep(.97,1.04,r),corona+glow*.42);
+  float depth=z;
+  for(int i=0;i<3;i++){
+    float seed=float(i)*2.0944;
+    float angle=a-3.2*t+seed;
+    float arc=pow(.5+.5*cos(angle),3.);
+    float curve=1.19-.11*charge+.24*sin(angle)+.078*wave+.048*sin(6.*a+seed-5.*t);
+    float strand=arc*(1.-smoothstep(.018,.15,abs(r-curve)));
+    color+=ice*strand*(.8+.2*charge);
+    alpha=max(alpha,strand);
+  }
+  // The inclined stream wraps behind the sphere on its far side.
+  float tilt=a+.42+.29*sin(2.6*t);
+  vec2 uv=vec2(cos(tilt),sin(tilt))*r;
+  float band=length(uv*vec2(.62,2.1));
+  float ripple=sin(3.*atan(2.1*sin(tilt),.62*cos(tilt))-5.*t);
+  float orbit=(1.-smoothstep(.02,.17,abs(band-1.+.055*ripple)))*(.62+.34*ripple);
+  if(r>1. || uv.y<0.){
+    color=mix(color,ice,orbit*.8);
+    alpha=max(alpha,orbit);
+    if(orbit>.1)depth=-uv.y*2.8;
+  }
+  if(alpha<.012)discard;
+  gl_FragDepth=.5-(center.z+depth*radius)/8.;
+  result=vec4(color,min(1.,alpha));
+}`;
+
+export function makeMatterOrb(gl){
+  const program=link(gl,orbVertex,orbFragment);
+  const center=gl.getUniformLocation(program,"center");
+  const radius=gl.getUniformLocation(program,"radius");
+  const clockCast=gl.getUniformLocation(program,"clockCast");
+  return ({hand,cast},time)=>{
+    gl.useProgram(program);
+    gl.bindVertexArray(null);
+    // Invert the combat projection of the exact M2 launch point.
+    gl.uniform3f(center,hand.x/37.44,-(hand.y+9.6)/37.44,hand.depth);
+    gl.uniform1f(radius,.16+.008*sin(time*4.8)+.02*cast);
+    gl.uniform2f(clockCast,time,cast);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.disable(gl.BLEND);
+  };
+}
+
 export function kingMist(c,tip,f,t,front){
   const shade=!!f.hero?.shade,hand=tip.hand;
   c.save();
@@ -42,7 +121,8 @@ export function kingMist(c,tip,f,t,front){
       c.globalAlpha=opacity*(.55+.45*tip.cast)*sin(Math.PI*u);
       c.fillStyle=i%2?"#080914":tip.cast>.25?"#ccd7ee":"#626b83";
       c.beginPath();
-      c.ellipse(6*cos(a)+2*sin(u*5),-3-u*14,.58,1.08+tip.cast,.56*sin(a),0,tau);
+      const spiral=1-.6*tip.cast;
+      c.ellipse((7*cos(a)+2*sin(u*5))*spiral,(-3-u*13)*spiral,.55,.95+tip.cast,.56*sin(a),0,tau);
       c.fill();
     }
   }

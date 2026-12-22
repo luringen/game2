@@ -328,7 +328,7 @@ export function rigFor(anchors,profile){
     const counter=ember?drive+.64*follow:step*(forward+.54*side);
     const breath=Math.sin(t*2.85),sway=Math.sin(t*2.1+.73);
     const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
-    const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?.45:-.53)*aim;
+    const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
     // Let the swing or charge supply its own weight at impact.
     const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
     const dash=(f.dashLean||0)*(1-leap)*(1-.6*strike);
@@ -376,16 +376,16 @@ export function rigFor(anchors,profile){
     if(profile.pistol){
       // Cradle the sculpted smoke just outside the chest and roll the wrist
       // inward on the inhale. Only the casting gesture extends the arm.
-      const [gun,orb]=limbs;
+      const [orb,gun]=limbs;
       const cast=pulse(t-(f.matterAt??-1),0,.085,.43);
       const tuck=(.5+.5*Math.sin(1.59*t+.42))**3;
-      const cradle=[shift+.48-.049*tuck-.036*cast,advance-.338+.05*tuck-.035*drive-.18*cast+.055*aim,
+      const cradle=[shift-.512+.062*tuck+.04*cast,advance-.409+.054*tuck-.035*drive-.204*cast+.04*aim,
         -.083-sink+.026*breath+.016*pass+.054*tuck+.052*cast];
       reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
-      rotate(orb.glove,orb.hand,-.08*sway,.085*breath+.28*cast,-.12*tuck-.09*turn,...sub(cradle,orb.hand));
+      rotate(orb.glove,orb.hand,.08*sway,.085*breath+.28*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
       const ready=1-aim;
-      const palm=[shift-.505+.18*aim,advance-.20-.32*aim+.061*recoil+.095*counter*ready,
-        -.182-sink+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
+      const palm=[shift+.51-.17*aim,advance-.216-.33*aim+.061*recoil+.095*counter*ready,
+        -.182-sink-.065*ready*Math.max(0,c)+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
       reach(pose,gun,point(chest[0],gun.arm),palm,twist);
       for(const i of gun.glove)pose.copyWithin(i,gun.lowerArm[0],gun.lowerArm[0]+16);
       // Model +X points back along the barrel. Pivot around the handle,
@@ -393,12 +393,12 @@ export function rigFor(anchors,profile){
       const scale=.57,grip=[.69*scale,0,-.165*scale];
       for(const j of [0,5,10])pose[weapon+j]=scale;
       rotate([weapon],grip,Math.PI/2,0,0,...sub(palm,grip));
-      rotate([weapon],palm,-.27*ready+.105*aim,
-        .78*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
+      rotate([weapon],palm,.27*ready-.105*aim,
+        (.78+.14*Math.max(0,c))*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
       const socket=point(weapon,[-.95,0,.20]);
       const project=([u,v,w])=>({x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6,
         depth:.484*w-.875*(c*u+s*v)});
-      const hand=project(point(orb.glove[0],anchors.LeftFingers));
+      const hand=project(point(orb.glove[0],anchors.RightFingers));
       return {pose,power:recoil,leap:0,raise:0,socket,tip:{...project(socket),hand,cast}};
     }
     if(profile.rifle){

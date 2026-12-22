@@ -83,12 +83,14 @@ for(const [hero,profile] of Object.entries(profiles)){
       const t=i/100, firedAt=gunSlot==="r"?0:Math.min(2,Math.floor(t/.11))*.11;
       const {pose,socket,tip}=move({drawAt:0,firedAt,gunSlot,lastPistol:gunSlot==="a"?firedAt:-5,
         matterAt:gunSlot==="r"?firedAt:-5,gait:1,walkX:1,stride:t*17},t,t*6);
-      const hand=point(pose,index("LeftHand"),anchors.LeftFingers);
+      const hand=point(pose,index("RightHand"),anchors.RightFingers);
       assert.ok(Math.abs(tip.hand.x-37.44*(Math.sin(t*6)*hand[0]-Math.cos(t*6)*hand[1]))<1e-4);
-      assert.ok(Number.isFinite(tip.hand.y));
+      const forward=Math.cos(t*6)*hand[0]+Math.sin(t*6)*hand[1];
+      assert.ok(Math.abs(tip.hand.y+37.44*(.484*forward+.875*hand[2])+9.6)<1e-4);
+      assert.ok(Math.abs(tip.hand.depth-(.484*hand[2]-.875*forward))<1e-4);
       assert.ok(pose.every(Number.isFinite));
-      const palm=point(pose,index("RightHand"),anchors.RightHand);
-      assert.ok(palm[0]<-.2&&hand[0]>.25,"pistol right, dark matter left");
+      const palm=point(pose,index("LeftHand"),anchors.LeftHand);
+      assert.ok(palm[0]>.2&&hand[0]<-.25,"pistol left, dark matter right");
       const weapon=pose.length-16;
       assert.ok(dist(palm,point(pose,weapon,[.69,0,-.165]))<1e-5);
       assert.ok(dist(socket,point(pose,weapon,[-.95,0,.2]))<1e-5);

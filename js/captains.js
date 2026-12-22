@@ -1,4 +1,4 @@
-import {kingMist} from "./dark-matter.js";
+import {kingMist,makeMatterOrb} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
 import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
@@ -25,9 +25,9 @@ void main(){
   rest=position/16384.;
   vec3 local=rest;
   if(storm.y==-2.){
-    // Sway only the sculpted wisps above and outside the left palm.
-    float w=smoothstep(.35,.47,rest.x)*(1.-smoothstep(-.04,.04,rest.y))*
-      max(smoothstep(.036,.31,rest.z),smoothstep(.66,.79,rest.x));
+    // Sway only the sculpted wisps above and outside the right palm.
+    float w=smoothstep(.35,.47,-rest.x)*(1.-smoothstep(-.059,.059,rest.y))*
+      max(smoothstep(.036,.31,rest.z),smoothstep(.66,.79,-rest.x));
     float phase=storm.x*4.2-rest.z*13.+rest.x*9.;
     local+=w*vec3(.039*sin(phase)+.013*sin(phase*1.7),.028*cos(phase),.023*sin(phase*.8));
   }
@@ -164,8 +164,8 @@ void main(){
   lit=lit*1.08-vec3(.022,.019,.012);
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   // Retain the painted facets and let a cool glint travel up the smoke.
-  if(storm.y==-2. && rest.x>.32 && rest.z>-.27 && rest.y<.04){
-    float smoke=smoothstep(.32,.44,rest.x)*(1.-smoothstep(-.045,.04,rest.y));
+  if(storm.y==-2. && rest.x<-.32 && rest.z>-.27 && rest.y<.059){
+    float smoke=smoothstep(.32,.44,-rest.x)*(1.-smoothstep(-.067,.059,rest.y));
     float wave=.5+.5*sin(5.*storm.x-22.*rest.z+9.*rest.x);
     vec3 graphite=lit*vec3(.58,.65,.69)+vec3(.074,.10,.145)*rim*wave*wave;
     lit=mix(lit,graphite,smoke);
@@ -194,6 +194,7 @@ export async function makeCaptain(hero,game){
   if(!gl)throw Error("WebGL2 unavailable");
   const program=link(gl,vertex,fragment);
   const pass=portraitPass(gl,canvas.width,program);
+  const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const parts=await Promise.all(data.parts.map(async part=>{
@@ -266,6 +267,7 @@ export async function makeCaptain(hero,game){
     if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
     pass.begin();
     for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
+    if(orb&&!f.hero?.shade)orb(tip,game.calm?0:t);
     pass.finish();
     if(motion.hands)tip.hands=motion.hands;
     if(lantern&&!f.unarmed)tip.crescent=crescent;
