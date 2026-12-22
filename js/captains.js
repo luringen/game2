@@ -247,6 +247,7 @@ export async function makeCaptain(hero,game){
     pass.begin();
     for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
     pass.finish();
+    if(motion.hands)tip.hands=motion.hands;
     if(lantern&&!f.unarmed)tip.crescent=crescent;
     c.save();
     c.imageSmoothingEnabled=true;

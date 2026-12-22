@@ -175,7 +175,7 @@ class Magic:
             if key=="hex":
                 b=self.fire(p,"orb",a,0,710,325,15,button=slot)
                 p["recasts"]=[b]
-            elif key=="jarl":self.fire(p,"gale",a,19,710,930,30)
+            elif key=="jarl":self.fire(p,"gale",a,19,710,930,54)
             elif key=="rook":self.fire(p,"harpoon",a,21,735,1030,8)
             elif key=="riptide":
                 self.fx(p,"kick",o,a,175,0,.24)

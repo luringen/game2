@@ -1,7 +1,6 @@
 import {riftZone,fissure,shockBlade} from "./rift.js";
-import {gale,chargeGround,thunderHit,shotWake} from "./storm-weather.js";
+import {gale,chargeGround,thunderHit,shotWake,stormBeam} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
-import {stormRenderer} from "./graphics.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
@@ -14,7 +13,7 @@ import {drawCharacter,drawBullet} from "./draw.js";
 import {POWER_WAIT,drawCrystal} from "./power.js";
 
 import {crew,pirateBody} from "./crew.js";
-import {kits} from "./heroes.js";
+import {kits,beamLive} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
 import {skull} from "./pirate.js";
 const tau=Math.PI*2;
@@ -127,33 +126,21 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   c.restore();
 }
 function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
-  if(slot==="thunder"||slot==="bolt"){
-    const bolt=slot==="bolt",charge=Math.max(0,Math.min(1,1-Math.max(0,left-elapsed)/(bolt ? .42 : 1)));
-    const color=owner===me?(bolt?"#ffe09a":"#61ecff"):"#ff795e";
+  if(slot==="thunder"){
+    const charge=Math.max(0,Math.min(1,1-left+elapsed));
+    const color=owner===me?"#61ecff":"#ff795e";
     c.save();c.translate(x,y);
     c.beginPath();c.arc(0,0,r,0,tau);
     c.fillStyle=color+"25";c.fill();
-    const age=charge*(bolt ? .42 : 1);
     c.save();
     if(owner!==me)c.globalAlpha*=.46;
-    const painted=stormFrame(c,bolt?"r_strike":"e",Math.min(age,bolt ? .416 : .99),0,0,r/(bolt?74:100));
+    stormFrame(c,"e",Math.min(charge,.99),0,0,r/100);
     c.restore();
     // Always keep the authoritative rim and countdown above the animated art.
     c.strokeStyle=color;c.lineWidth=2;c.stroke();
     c.beginPath();c.arc(0,0,r-5,-tau/4,tau*(charge-.25));
     c.lineWidth=5;c.stroke();
-    if(!calm)chargeGround(c,r,charge,color,bolt,t);
-    if(painted){c.restore();return}
-    if(bolt){
-      line(c,"#fff4bf",4,6,-23,-10,2,3,0,-6,23,11,-4,0,-2,6,-23);
-      c.rotate(-t*3);
-    }
-    c.rotate(t*.7);
-    for(let i=0;i<8;i++){
-      c.rotate(tau/8);
-      const d=r*(1-.82*charge);
-      line(c,color,2,d+8,-6,d,0,d+8,6);
-    }
+    if(!calm)chargeGround(c,r,charge,color,t);
     c.restore();return;
   }
   if(slot==="wave")return tidalWall(c,x,y,r,a,mask,count,t,left,owner===me);
@@ -173,7 +160,18 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   // Only bridge the first snapshot. Never change server hit detection or
   // drag an older round along with a moving shooter.
   const source=g.fighters.find(f=>f.id===owner);
-  if(source&&key==="wick"){
+  if(source&&key==="jarl"&&(slot==="a"||slot==="r")){
+    const launch=source.launches?.find(m=>m.id===id);
+    const age=g.time-launch?.at;
+    if(age<.045&&!launch.origin)return;
+    if(age<.15&&launch.origin){
+      const blend=(1-age/.15)**2;
+      const dx=launch.origin.x-x,dy=launch.origin.y-y;
+      const distance=Math.max(0,-dx*Math.cos(a)-dy*Math.sin(a));
+      x+=blend*(dx+distance*Math.cos(a));
+      y+=blend*(dy+distance*Math.sin(a));
+    }
+  }else if(source&&key==="wick"){
     const launch=source.launches?.find(m=>id>=m.id&&id<m.id+m.count);
     const age=g.time-launch?.at;
     if(age<.045)return;
@@ -220,7 +218,10 @@ function shot(c,data,g,t){
   const s=positionShot(data,g);
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
-  if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
+  if(key==="jarl"&&slot==="gale"){
+    if(!g.calm)gale(c,x,y,r,t+id,a);
+    if(stormFrame(c,"q",t+id/24,x,y,1.08))return;
+  }
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
   if(key==="corsair"){
     const salvo=slot==="round",heavy=salvo||slot==="r";
@@ -282,23 +283,14 @@ function shot(c,data,g,t){
     c.strokeStyle="#4cf2ff";c.lineWidth=1.6;c.stroke();
     c.restore();return;
   }
-  if(key==="jarl"){
-    const sprite=slot==="a"?"auto":slot==="r"?"m1":slot==="gale"?"q":null;
-    if(!g.calm&&(sprite==="auto"||sprite==="m1")){
-      const distance=source?Math.hypot(x-source.x,y-source.y):100;
-      shotWake(c,t+id,sprite==="m1",Math.min(distance,sprite==="m1"?96:43));
-    }
-    if(sprite&&stormFrame(c,sprite,t+id/24,0,0,sprite==="q" ? .62 : .54,sprite==="q"?-a:0)){
-      c.restore();return;
-    }
-  }
-  if(stormRenderer&&key==="jarl"&&!g.calm&&(slot==="a"||slot==="r")){
-    const length=slot==="r"?66:36;
-    for(const sign of [-1,1]){
-      const wave=sign*(3+Math.sin(38*t+id));
-      line(c,"#46c7ff75",3,-length,0,-length*.6,wave,-length*.46,0,-length*.29,wave,0,0);
-      line(c,"#cbffff",1,-length*.6,wave,-length*.46,0,-length*.29,wave,0,0);
-    }
+  if(key==="jarl"&&(slot==="a"||slot==="r")){
+    const heavy=slot==="r";
+    const distance=source?Math.hypot(x-source.x,y-source.y):100;
+    if(!g.calm)shotWake(c,t+id,heavy,Math.min(distance,heavy?126:74));
+    c.save();c.scale(1,heavy?1.26:1.15);
+    const painted=stormFrame(c,heavy?"m1":"auto",t+id/24,0,0,heavy?.62:.66);
+    c.restore();
+    if(painted){c.restore();return}
   }
   if(missile(c,slot,color,t,r)){c.restore();return}
   if(special){
@@ -370,12 +362,16 @@ function practiceDeck(c,b,t){
   c.strokeText(label,x,y+61);c.fillText(label,x,y+61);
   c.restore();
 }
-// Wick's missiles and tethers are composed after the actors so the chain
-// always attaches to this frame's projected blade, including during recoil.
-export function wickArt(c,g){
+// Compose hand effects after actors to use this frame's projected sockets.
+export function weaponArt(c,g){
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
-    if(f.look.key!=="wick"||f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
+    if(f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
+    if(f.hero?.wrath){
+      const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
+      stormBeam(c,f,g.time,beamLive-left,g.calm,true);
+    }
+    if(f.look.key!=="wick")continue;
     const tip=f.glaive?.at===g.time?f.glaive:null;
     if(f.grapple)soulChain(c,tip||f,f.grapple.x,f.grapple.y,t);
     if(!tip)continue;
@@ -537,6 +533,13 @@ export function battleArt(c,g,view){
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
   }
+  // Run the long discharge under bodies and nameplates. Only the two
+  // short hand-to-focus connections need the post-character pass.
+  for(const f of g.fighters){
+    if(!f.hero?.wrath||f.respawn)continue;
+    const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
+    stormBeam(c,f,g.time,beamLive-left,g.calm,false);
+  }
   for(const u of b.units){
     if(u.length>12){
       if(u[8])g.wickLinks.push([u[8],u[2],u[3]]);
@@ -582,23 +585,18 @@ export function battleArt(c,g,view){
       if(age<.41)fissure(c,m.x,m.y,m.r,m.a,age);
       continue;
     }
-    if(m.kind==="thunder"||m.kind==="bolt"){
-      const bolt=m.kind==="bolt";
+    if(m.kind==="thunder"){
       if(!g.calm)thunderHit(c,m,age);
-      if(stormFrame(c,bolt?"r_strike":"e",age+(bolt ? .46 : 1),m.x,m.y,m.r/(bolt?74:100)))continue;
+      c.save();c.globalAlpha*=g.calm?1:.56;
+      const painted=stormFrame(c,"e",age+1,m.x,m.y,m.r/100);
+      c.restore();
+      if(painted)continue;
     }
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     if(m.kind==="impact"&&f?.look.key==="jarl")stormFrame(c,"impact",age,m.x,m.y,.55);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="thunder"||m.kind==="bolt"){
-      if(m.kind==="bolt"){
-        glow(c,0,0,110,"#ffe091bb");
-        for(const side of [-1,1]){
-          line(c,"#ffdf87",3,0,-112,side*46,-85,side*33,-70,side*62,-33);
-          line(c,"#8effff",2,0,0,side*22,10,side*33,-3,side*82,16);
-        }
-      }
+    if(m.kind==="thunder"){
       glow(c,0,0,m.r,"#6eeaff99");
       c.strokeStyle="#c2fbff";c.lineWidth=4*(1-u);
       c.beginPath();c.arc(0,0,m.r*Math.sqrt(u),0,tau);c.stroke();

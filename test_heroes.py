@@ -973,42 +973,83 @@ class Deathmatch(TestCase):
             self.advance(30)
             self.assertLess(p["cd"]["a"],self.now)
 
-    def test_wrath_and_hook(self):
+    def test_tempest_channel_and_steering(self):
+        p=self.wick
+        p.update(look="jarl",last_state=0)
+        heroes.reset(p)
+        self.sim.cast(p,"move",0)
+        self.sim.cast(p,"hook",math.pi)
+        self.assertNotIn("hook",p["cd"])
+        self.assertEqual(heroes.public(p,self.now)["hook"],8)
+        start=heroes.pos(p)
+        self.sim.cast(p,"r",math.pi-.04)
+        self.assertEqual(p["cd"]["r"],self.now+50)
+        self.assertFalse(p["flight_end"])
+        for slot in ("a","s","thunder","q","dash","move","bolt","hook"):
+            self.sim.cast(p,slot,0)
+        self.assertFalse(self.sim.shots or self.sim.zones or p["dodge"])
+        asyncio.run(server.on_state(self.room,p,dict(x=1500,y=1200,a=-math.pi+.12)))
+        self.advance()
+        self.assertEqual(heroes.pos(p),start)
+        angle=heroes.public(p,self.now)["beamAim"]
+        self.assertTrue(-math.pi<angle<-math.pi+.12)
+        p["beam_goal"]=0
+        self.advance()
+        self.assertAlmostEqual(p["a"]-angle,heroes.BEAM_TURN*.05,places=3)
+        self.advance(55)
+        self.assertNotIn("wrath",heroes.public(p,self.now))
+        self.sim.cast(p,"r",0)
+        self.assertFalse(heroes.channeling(p,self.now))
+        self.sim.cast(p,"a",0)
+        self.assertEqual(len(self.sim.shots),1)
+
+    def test_tempest_beam_damage_cover_and_interrupt(self):
+        p,v=self.wick,self.rook
+        p.update(look="jarl")
+        heroes.reset(p)
+        v.update(x=1290)
+        self.hex.update(x=1500)
+        self.pearl.update(y=940)
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:x>=1400):
+            self.sim.cast(p,"r",0)
+            self.assertAlmostEqual(p["beam_length"],300,delta=1)
+            hp=v["hp"]
+            self.advance(7)
+            self.assertEqual(v["hp"],hp)
+            self.advance()
+            self.assertEqual(v["hp"],hp-15)
+            self.advance(3)
+            self.assertEqual(v["hp"],hp-15)
+            self.advance()
+            self.assertEqual(v["hp"],hp-30)
+            self.assertEqual(self.hex["hp"],heroes.cap(self.hex))
+            self.assertEqual(self.pearl["hp"],heroes.cap(self.pearl))
+        v["dodge"]=True
+        self.advance()
+        self.assertEqual(self.hex["hp"],heroes.cap(self.hex)-15)
+        p["stun_end"]=self.now+.75
+        self.advance(10)
+        self.assertFalse(heroes.stationary(p,self.now))
+        self.assertEqual(v["hp"],hp-30)
+
+    def test_tempest_practice_beam(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
         p.update(look="jarl",x=3100,y=502)
         heroes.reset(p,True)
-        sim.now=100
-        sim.cast(p,"move",0)
-        sim.cast(p,"hook",heroes.pi)
-        self.assertNotIn("hook",p["cd"])
-        self.assertEqual(heroes.public(p,100)["hook"],8)
+        sim.now=self.now
+        p["dodge"]=True
         sim.cast(p,"r",0)
-        sim.cast(p,"a",0)
-        self.assertFalse(sim.shots)
-        self.assertEqual(p["cd"]["r"],150)
+        self.assertFalse(heroes.channeling(p,self.now))
+        p["dodge"]=False
+        sim.cast(p,"q",0)
+        self.assertEqual(sim.shots.pop()["r"],54)
+        sim.cast(p,"r",0)
         v=sim.units[1]
-        for i in range(3):
-            sim.now=100+i
-            sim.cast(p,"bolt",0,310)
-            sim.cast(p,"bolt",0,310)
-            self.assertEqual(len(sim.zones),i+1)
-            z=sim.zones[-1]
-            self.assertTrue(sim.update_zone(z,.05))
-            sim.now=z["end"]
-            self.assertFalse(sim.update_zone(z,.05))
-            self.assertEqual(v["hp"],v["cap"]-25*(i+1))
-            if i<2:self.assertLessEqual(v.get("stun_end",0),sim.now)
-        self.assertEqual(v["stun_end"],sim.now+1)
-        sim.cast(p,"bolt",0,310)
-        self.assertEqual(len(sim.zones),3)
-        sim.cast(p,"s",0)
-        self.assertEqual(len(sim.shots),1)
-        sim.now=151
-        sim.cast(p,"r",0)
-        sim.now=156
-        sim.cast(p,"bolt",0,310)
-        self.assertEqual(len(sim.zones),3)
+        v.update(hp=300,cap=300)
+        for i in range(1,60):sim.tick(.05,self.now+.05*i)
+        self.assertEqual(v["hp"],120)  # Twelve ticks, no extra hit at expiry.
+        self.assertFalse(heroes.stationary(p,sim.now))
 
     def test_storm_flight_and_single_dash(self):
         p=self.wick

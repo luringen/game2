@@ -250,6 +250,9 @@ export function animateCrew(f,dt,time){
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
+    if(f.look?.key==="jarl"){
+      f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
+    }
     if(f.look?.key==="wick"){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=undefined;
@@ -272,7 +275,9 @@ export function animateCrew(f,dt,time){
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const aim=rifle?f.volleyAim:hold?cast.a:volley&&time<volley.until?volley.a:
+  const palm=f.look?.key==="jarl"&&time-f.firedAt<.115&&f.fireAngle!=null;
+  const aim=f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
+    hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):a;
   f.visualAim=followAim(previous,aim,dt);
   const turn=f.visualAim-previous;

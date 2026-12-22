@@ -125,7 +125,21 @@ export function astral(c,motion,front,calm){
   for(let i=0;i<2;i++){
     const {x,y,depth}=hands[i];
     if((depth>-.15)!==front)continue;
-    const energy=power*(i===active?1:.6);
+    const energy=power*(i===active||motion.brace||motion.sweep||motion.gather?1:.48);
+    if(energy>.06&&!calm){
+      // A broken seal coils around the wrist, on its true side of the body.
+      c.save();c.translate(x,y);c.rotate(t*(i?4:-4));c.scale(1,.76);
+      c.globalAlpha=alpha*energy*.86;
+      for(let j=0;j<5;j++){
+        c.rotate(Math.PI*.4);
+        const r=6+energy*6;
+        c.beginPath();c.arc(0,0,r,.12,1.05);
+        c.strokeStyle=motion.brace?"#ffcd74":"#6fdcff";c.lineWidth=.59;c.stroke();
+        c.beginPath();c.moveTo(r-1,0);c.lineTo(r+2,-1);c.lineTo(r+1,1);
+        c.fillStyle="#beefff";c.fill();
+      }
+      c.restore();
+    }
     c.globalAlpha=alpha;
     nimbus(c,x,y,10+energy*6,"#5430ffb3");
     nimbus(c,x,y,4+energy*4,"#62e3ffde");

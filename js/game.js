@@ -7,7 +7,7 @@ import {drawCabinEnds} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
-import {battleArt,wickArt} from "./battle.js";
+import {battleArt,weaponArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
@@ -586,7 +586,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0 && !me.hero?.scope) {
+      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath) {
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
@@ -785,7 +785,7 @@ export class Game {
       }
       return;
     }
-    if(f.hero?.scope){
+    if(f.hero?.scope||f.hero?.wrath){
       f.spaceLock=!!dash;f.hookLock=!!hook;
       controls(this,f,pressed,firing,touch,mouse,false);
       return;
@@ -1872,6 +1872,7 @@ export class Game {
     if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);
     if (!this.online && msg.t !== "closed") return;
     if (msg.t === "closed") {
+      this.player?.stopBeam?.();
       sfx.cinematic(false,null);
       if (!this.online) return;
       this.linkLost = true;
@@ -1914,6 +1915,7 @@ export class Game {
     }
     if (msg.t === "console") return this.consoleReply(msg);
     if (msg.t === "lobby_reset") {
+      this.player?.stopBeam?.();
       this.effects=[];
       sfx.phaseSound("hub");this.range=null;
       this.closeChat();
@@ -2938,7 +2940,7 @@ export class Game {
     }
     const range=f.hero?.hookRange??GRAPPLE_RANGE;
     const hit = this.rayBlock(f.x, f.y, f.angle, range);
-    sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
+    if(f.isPlayer)sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
     if (!hit) {
       f.grappleCd = 0;
       this.hooks.push({
@@ -3552,7 +3554,7 @@ export class Game {
     }
 
 
-    wickArt(ctx,this);
+    weaponArt(ctx,this);
     if(this.phaseName==="hub"&&me){
       const spot=deckSeats[me.seat??freeSeat(me,this.fighters)];
       if(spot){

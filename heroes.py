@@ -3,7 +3,7 @@ import json
 import spells, arcana, hitboxes
 from collections import deque
 from pathlib import Path
-from math import pi, sin, cos, atan2, hypot, ceil, dist
+from math import pi, sin, cos, atan2, hypot, ceil, dist, exp
 
 # Base HP, weapon sprite, class ability cooldown.
 KITS = {
@@ -24,7 +24,10 @@ KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 M2_COOLDOWN = 2.8
-BOLT_COOLDOWN = .38
+BEAM_CHARGE, BEAM_DURATION = .4, 2.4
+BEAM_RANGE, BEAM_RADIUS = 960, 19
+BEAM_DAMAGE, BEAM_INTERVAL = 15, .2
+BEAM_TURN = 4.6  # radians/s before easing into the last few degrees
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
 RIFT = {"a":(15,.85,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
@@ -73,7 +76,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(stance=0,jump_until=0,rift_slow=0,rift_busy=0,wrath_end=0,bolts=0,wrath_hits={},flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(stance=0,jump_until=0,rift_slow=0,rift_busy=0,wrath_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -107,8 +110,7 @@ def spec(p,slot):
         if slot=="q":return 7,7,350
         if slot=="e":return 8,8,745
     if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
-    if slot=="r" and p["look"]=="jarl":return 0,50,850
-    if slot=="bolt":return 25,BOLT_COOLDOWN,850
+    if slot=="r" and p["look"]=="jarl":return BEAM_DAMAGE,50,BEAM_RANGE
     if slot=="thunder":return 44,5,670
     skill=arcana.skill(p["look"],slot)
     if skill:return 0,skill[2],700
@@ -132,6 +134,12 @@ def active(p,look,now):
 def scoped(p,now):
     return p.get("look")=="corsair" and p.get("scope_end",0)>now and p.get("rounds",0)>0
 
+def channeling(p,now):
+    return p.get("look")=="jarl" and p.get("wrath_end",0)>now+1e-6
+
+def stationary(p,now):
+    return scoped(p,now) or channeling(p,now)
+
 def movement(p,now):
     slow=.65 if p.get("rift_slow",0)>now else 1
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
@@ -147,12 +155,11 @@ def public(p,now):
     wait=left(p["cd"].get("move" if move else "hook",0))
     if p["look"]=="tick":wait=max(wait,round(rewind_wait(p,now),2))
     if now<p["shadow"]:wait=0
-    wrath=left(p.get("wrath_end",0))
+    beam=dict(wrath=left(p["wrath_end"]),beamAim=round(p["a"],4),
+              beamLength=round(p["beam_length"])) if channeling(p,now) else {}
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
-    return dict(m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN,boltMax=BOLT_COOLDOWN,boltCd=left(p["cd"].get("bolt",0)),
-                **scope,
-                wrath=wrath,bolts=p.get("bolts",0) if wrath else 0,
+    return dict(m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN,**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
@@ -284,7 +291,7 @@ class Arena:
                                left=length,speed=speed,r=radius,hits=set(),back=False))
 
     def clear_attacks(self,p):
-        p.update(scope_end=0,rounds=0)
+        p.update(scope_end=0,rounds=0,wrath_end=0)
         p["recasts"]=[]
         for group in (self.magic.effects,self.magic.links,self.magic.walls):
             group[:]=[z for z in group if z["p"] is not p]
@@ -299,12 +306,12 @@ class Arena:
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
         if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
-        if slot in ("thunder","bolt") and key!="jarl":return
-        if slot=="bolt" and (now>=p["wrath_end"] or not p["bolts"]):return
-        if slot=="a" and (now<p["wrath_end"] or p["dodge"] or p.get("stun_end",0)>now):return
-        if slot not in ("a","s","thunder","bolt","round","q","e","r","dash","hook","move"):return
+        if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
+        if slot=="a" and (p["dodge"] or p.get("stun_end",0)>now):return
+        if slot not in ("a","s","thunder","round","q","e","r","dash","hook","move"):return
         if scoped(p,now)!=(slot=="round"):return
-        if key=="corsair" and slot in ("r","round"):
+        if key=="jarl" and slot=="r" and (p["dodge"] or p.get("caught")):return
+        if (key=="corsair" and slot in ("r","round")) or (key=="jarl" and slot=="r"):
             if p.get("stun_end",0)>now or p["dash_end"]>now or p["hook_until"]>now:return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
@@ -367,14 +374,9 @@ class Arena:
             self.projectile(p,a,"round",0,length,1680,12)
             return
         if slot=="r" and key=="jarl":
-            p.update(wrath_end=now+5,bolts=3,wrath_hits={})
-            self.emit("wrath",id=p["id"],look=key,x=p["x"],y=p["y"])
-            return
-        if slot=="bolt":
-            x,y=arcana.point(pos(p),a,max(0,min(d,length)))
-            p["bolts"]-=1
-            if not p["bolts"]:p["wrath_end"]=now
-            self.zones.append(dict(p=p,slot=slot,x=x,y=y,r=94,end=now+.42,damage=damage,hits=p["wrath_hits"]))
+            p.update(wrath_end=now+BEAM_CHARGE+BEAM_DURATION,beam_goal=a,a=a,
+                     beam_length=self.beam_length(p,a),beam_hits={},flight_end=0,rope=None)
+            p.pop("seat",None)
             return
         if slot=="thunder":
             x,y=arcana.point(pos(p),a,max(0,min(d,length)))
@@ -406,11 +408,53 @@ class Arena:
             if p["shadow"]>now:origins.append(p["origin"])
             for origin in origins:
                 if slot=="s":
-                    self.projectile(p,a,"r",damage,length,VOID[0],VOID[2])
+                    self.projectile(p,a,"r",damage,length,VOID[0],6 if key=="jarl" else VOID[2])
                     self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
                 else:
-                    self.projectile(p,a,"a",damage,length,BASIC_SPEED,8)
+                    self.projectile(p,a,"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
+
+    def beam_length(self,p,a):
+        # The outer glow can brush cover. Clip the conductive core to the
+        # first wall, including temporary walls and the curved hull.
+        x,y=pos(p)
+        dx,dy=cos(a),sin(a)
+        def blocked(d):
+            bx,by=x+d*dx,y+d*dy
+            if self.practice and not (40<bx<self.api.HUB_W-40 and 40<by<self.api.HUB_H-40):return True
+            return self.blocked(bx,by,10)
+        for end in range(16,BEAM_RANGE+1,16):
+            if not blocked(end):continue
+            start=end-16
+            for _ in range(4):
+                mid=(start+end)/2
+                if blocked(mid):end=mid
+                else:start=mid
+            return start
+        return BEAM_RANGE
+
+    def channel_beam(self,p,dt):
+        now=self.now
+        if (not p["alive"] or p.get("caught") or p.get("root",0)>now or
+                p.get("stun_end",0)>now or p.get("air",0)>now):
+            p["wrath_end"]=0
+            return
+        # Shortest arc, speed-limited, then an exponential tail. Only the
+        # target comes from the client. The actual heading drives hits and VFX.
+        gap=p["beam_goal"]-p["a"]
+        gap=atan2(sin(gap),cos(gap))
+        step=min(dt,max(0,abs(gap)/BEAM_TURN-1/12))
+        remaining=(abs(gap)-BEAM_TURN*step)*exp(-12*(dt-step))
+        a=p["a"]=p["beam_goal"]-(remaining if gap>=0 else -remaining)
+        length=p["beam_length"]=self.beam_length(p,a)
+        if length<=0 or p["wrath_end"]-now>BEAM_DURATION+1e-6:return
+        vx,vy=length*cos(a),length*sin(a)
+        for v in list(self.targets(p)):
+            if p["beam_hits"].get(v["id"],0)>now+1e-6:continue
+            t=hitboxes.sweep(hitboxes.frame(v,now),p["x"]-v["x"],p["y"]-v["y"],vx,vy,BEAM_RADIUS)
+            if t is None or not self.api.clear_shot(self.room,pos(p),pos(v)):continue
+            p["beam_hits"][v["id"]]=now+BEAM_INTERVAL
+            self.hit(p,v,BEAM_DAMAGE,"beam",a)
 
     def rift_cast(self,p,slot,a,d):
         damage,_,reach=RIFT[slot]
@@ -629,21 +673,16 @@ class Arena:
 
     def update_zone(self,z,dt,motion=None):
         if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
-        if z["slot"] in ("thunder","bolt"):
+        if z["slot"]=="thunder":
             if self.now<z["end"]:return True
             owner=z["p"]
-            ultimate=z["slot"]=="bolt"
             self.emit(z["slot"],id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
             for v in list(self.targets(owner)):
                 if dist(pos(v),pos(z))<=z["r"]:
                     angle=atan2(v["y"]-z["y"],v["x"]-z["x"])
-                    damage=z["damage"]+(10 if not ultimate and v.get("air",0)>self.now else 0)
+                    damage=z["damage"]+(10 if v.get("air",0)>self.now else 0)
                     if self.hit(owner,v,damage,z["slot"],angle) and v["hp"]>0:
-                        if ultimate:
-                            hits=z["hits"]
-                            hits[v["id"]]=hits.get(v["id"],0)+1
-                            if hits[v["id"]]<3:continue
-                        until=self.now+(1 if ultimate else .8)
+                        until=self.now+.8
                         v.update(stun_end=max(until,v.get("stun_end",0)),root=max(until,v.get("root",0)),
                                  rope=None,hook_until=0,flight_end=0)
             return False
@@ -774,6 +813,8 @@ class Arena:
                 motion[key]=(v["x"]-prior[0],v["y"]-prior[1])
             v["stance"]=hitboxes.stance(v,*motion.get(key,(0,0)))
         self.previous_targets=current
+        for p in self.room["players"].values():
+            if channeling(p,now):self.channel_beam(p,dt)
         self.shots=[b for b in self.shots if self.advance(b,dt,motion)]
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]

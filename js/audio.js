@@ -2,7 +2,7 @@ export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
 const tempestClips=[
   "storm-bolt-1","storm-bolt-2","storm-bolt-3","thunderpiercer","storm-spiral",
-  "gather","thunderfall","wrath","strike-1","strike-2","strike-3","stormflight","slipstream"
+  "gather","thunderfall","storm-beam","stormflight","slipstream"
 ];
 
 function envGain(ctx, time, duration, peak) {
@@ -31,7 +31,7 @@ export class Sfx {
 
   constructor() {
     // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
-    // unused, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
+    // unused, unused, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
     // 25 Arc Cannon, 26 Void Sniper.
     this.buffers=Object.create(null);
@@ -307,7 +307,7 @@ export class Sfx {
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
       }
       const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
-      for(let i=1;i<=29;i++)if(![3,8,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      for(let i=1;i<=29;i++)if(![3,8,9,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;
@@ -406,14 +406,15 @@ export class Sfx {
     this.playEffect(38,volume*.76,{fadeAt:1});
   }
 
-  playEffect(index,volume=1,{fadeAt,offset=0}={}) {
+  playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false}={}) {
     const buffer=this.buffers[index];
     if(!buffer||offset>=buffer.duration||volume<=0)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
-    if(volume===1&&fadeAt==null&&!offset)source.connect(this.master);
+    let gain;
+    if(volume===1&&fadeAt==null&&!offset&&!interruptible)source.connect(this.master);
     else{
-      const gain=this.ctx.createGain();
+      gain=this.ctx.createGain();
       gain.gain.value=volume;
       if(offset){
         gain.gain.setValueAtTime(0,this.ctx.currentTime);
@@ -428,6 +429,12 @@ export class Sfx {
     }
     source.start(0,offset);
     if(fadeAt!=null)source.stop(this.ctx.currentTime+fadeAt+.25);
+    if(interruptible)return ()=>{
+      const now=this.ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0,now,.018);
+      source.stop(now+.09);
+    };
   }
 
   shotgun(volume=1) {

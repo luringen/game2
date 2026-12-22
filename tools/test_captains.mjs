@@ -166,11 +166,21 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(Math.min(...feet.map(v=>v[2]-anchors.RightFoot[2]))<.03);
     }
     if(!walking){
-      for(const [gunSlot,active] of [["a",0],["r",1]]){
-        const {pose,hands,socket}=move({firedAt:0,gunSlot},.09,1);
+      for(const gunSlot of ["a","r"])for(const active of [0,1]){
+        const {pose,hands,socket}=move({firedAt:0,gunSlot,castHand:active},.09,1);
         assert.equal(hands[active].p,socket);
         assert.ok(dist(socket,point(pose,index(active?"LeftHand":"RightHand"),
           [active?.64:-.64,-.373,-.61]))<1e-5);
+      }
+      for(const event of [{beamAt:0,hero:{wrath:2.8}},{fallAt:0},{galeAt:0}]){
+        const rest=move(event,0,0).hands;
+        const peak=[0,0];
+        for(let i=1;i<fps*1.5;i++){
+          const {pose,hands}=move(event,i/fps,0);
+          assert.ok(pose.every(Number.isFinite));
+          for(const j of [0,1])peak[j]=Math.max(peak[j],dist(rest[j].p,hands[j].p));
+        }
+        assert.ok(peak.every(d=>d>.35));
       }
       continue;
     }

@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 30
+HERO_PROTOCOL = 31
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1222,7 +1222,7 @@ async def on_hello(session, writer, msg, host):
 
 
 def hall_portal(room,p,now):
-    if heroes.scoped(p,now):return
+    if heroes.stationary(p,now):return
     if room["mode"]!="dm2" or room["phase"]!="play" or room["place"]!="arena":return
     if not p["alive"] or p.get("caught") or p.get("pull"):return
     if any(p.get(key,0)>now for key in ("gate_at","root","stun_end","dash_end","hook_until","rift_busy")):return
@@ -1252,6 +1252,9 @@ async def on_state(room, player, msg):
         return
     now=combat_time(room,now)
     if player.get("root",0)>now:return
+    if heroes.channeling(player,now):
+        player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
+        return
     if heroes.scoped(player,now):
         # A scoped marksman can rotate but cannot send movement or a rope.
         player["a"]=num(msg.get("a"),player["a"])
@@ -1359,7 +1362,7 @@ def kill_player(room, victim, attacker):
     victim.update(rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
-    victim.update(alive=False,scope_end=0,rounds=0)
+    victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
     if victim.get("bot") or room["mode"] in ("hill","dm","dm2","harbor"):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
     victim["hp"] = 0
@@ -2276,7 +2279,7 @@ def tick_bots(room, dt, now):
                        target=None,fire_at=now+.45,dodge_until=0)
         if now<bot.get("root",0):continue
         if now >= bot["think"]:plan_bot(room,bot,now)
-        if not heroes.scoped(bot,now):move_bot(room,bot,dt,now)
+        if not heroes.stationary(bot,now):move_bot(room,bot,dt,now)
         for i, spot in enumerate(() if room["mode"] in MODES else pack_spots(room)):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
@@ -2289,16 +2292,19 @@ def tick_bots(room, dt, now):
         if target and target.get("hidden",0)<=now and target.get("alive",True) and now>=bot["fire_at"]:
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
-            bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
-            charged=bot.get("wrath_end",0)>now
-            priority=("bolt","q","thunder") if charged else ("r","q","e","thunder","s","a")
+            aim=math.atan2(dy,dx)+bot["aim_error"]*.46
+            if heroes.channeling(bot,now):
+                bot["beam_goal"]=aim
+                continue
+            bot["a"]=aim
+            priority=("r","q","e","thunder","s","a")
             if bot["look"]=="wick":
                 priority=("e","q","s","a")
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             for slot in priority:
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
-                if slot in ("r","bolt","round") and d>heroes.spec(bot,slot)[2]:continue
+                if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
@@ -2308,7 +2314,7 @@ def tick_bots(room, dt, now):
                     if slot=="q" and d>125 and (target.get("caught") or hook_age<1.25):continue
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
-                    bot["fire_at"]=now+(.75 if slot=="bolt" else .17)
+                    bot["fire_at"]=now+.17
                     break
     room["bot_shots"] = [s for s in room["bot_shots"] if advance_bot_shot(room,s,dt,now)]
 

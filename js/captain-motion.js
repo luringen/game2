@@ -187,29 +187,45 @@ function vortexRig(anchors){
     const forward=x*c+y*s,side=x*s-y*c,bank=f.turnLean||0,rush=f.lunge||0;
     const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
     const wave=Math.sin(clock*2.7),flow=Math.sin(clock*2.7-.85),drift=Math.sin(clock*1.72);
-    const age=t-(f.firedAt??-10),shot=pulse(age,0,.088,.39),recoil=pulse(age,.085,.19,.41);
-    const gust=pulse(t-(f.galeAt??-10),0,.15,.61);
-    const fall=pulse(t-(f.fallAt??-10),0,.29,.86);
-    const wrath=clamp((f.hero?.wrath||0)*2);
-    const bolt=pulse(t-(f.boltAt??-10),0,.09,.39);
-    const power=Math.max(shot,gust,fall,bolt,wrath*.72);
-    const active=f.gunSlot==="r"?1:0;
-    const twist=(active?1:-1)*(.35*shot-.16*recoil)+.073*flow-.13*bank;
-    const lead=runLean(forward,f.runWeight||0,rush)*(1-.55*fall);
+    // Each hand finishes its own stroke even when primary and secondary
+    // are pressed together. The shoulders counter-rotate under the throw.
+    const active=f.castHand??0;
+    const age=t-(f.firedAt??-10);
+    const shot=pulse(age,0,.076,.36),recoil=pulse(age,.077,.18,.46);
+    const spiral=t-(f.galeAt??-10),summon=t-(f.fallAt??-10);
+    const sweep=pulse(spiral,0,.115,.59),unwind=pulse(spiral,.1,.31,.74);
+    const gather=ease(summon/.34)*(1-ease((summon-.82)/.19));
+    const slam=pulse(summon,.83,1.01,1.33);
+    const channel=t-(f.beamAt??-10);
+    const brace=f.hero?.wrath?ease(channel/.29):1-ease((t-(f.beamRelease??-10))/.25);
+    const focus=pulse(channel,0,.27,.5)*brace;
+    const discharge=brace*ease((channel-.29)/.14);
+    const kick=pulse(channel,.38,.48,.74)*brace;
+    const flight=f.hero?.flight?ease((2-f.hero.flight)/.19)*ease(f.hero.flight/.25):0;
+    const power=Math.max(shot,sweep,unwind*.72,gather,slam,brace);
+    const twist=(active?1:-1)*(.46*shot-.18*recoil)+.073*flow-.13*bank+
+      .49*sweep-.43*unwind+.17*gather-.24*slam+.09*discharge*Math.sin(6*t);
+    const lead=runLean(forward,f.runWeight||0,rush)*(1-.55*gather);
     const dash=f.dashLean||0;
-    const lean=.19*forward+.22*lead+.13*(f.drive||0)+.25*rush+.51*dash+.035*flow+.13*gust-.16*fall+.1*shot;
-    const tilt=.17*side+.11*(f.bank||0)+.13*bank+.035*drift;
-    const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.115*fall+.07*wrath-.09*rush;
+    const lean=.19*forward+.22*lead+.13*(f.drive||0)+.25*rush+.51*dash+.035*flow+
+      .21*unwind-.22*gather+.36*slam+.15*shot+.17*discharge-.22*kick+.14*flight*forward;
+    const tilt=.17*side+.11*(f.bank||0)+.13*bank+.035*drift+.13*sweep-.1*unwind;
+    const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.2*gather-.12*slam+.11*brace-.09*rush+.07*flight;
     for(const [i,arm] of arms.entries()){
       const {sign}=arm;
-      const push=(i===active?shot:-.24*shot)+bolt*(i?.46:.78);
-      const lift=.12*Math.sin(clock*3.1+sign)+Math.max(.82*fall,.57*wrath,.55*gust);
-      turn(arm.palm,arm.hand,.21*sign*wave,-.13-.27*push-.2*gust,sign*(.19*flow-.23*fall));
-      turn(arm.cuff,arm.elbow,-sign*(.08+.36*push+.11*drift+.16*gust),
-        -.52-.52*lift-.15*push+.24*recoil,sign*(.08*wave-.12*lift));
-      turn(arm.sleeve,arm.arm,-sign*(.13+.48*push+.19*gust),
-        -.18-.73*push-.7*lift-.14*forward+.06*wave,
-        -sign*(.055+.065*drift+.22*lift-.14*push)+.09*bank);
+      const cast=f.launches?.findLast(m=>m.hand===i);
+      const handAge=cast?t-cast.at:i===active?age:10;
+      const thrust=pulse(handAge,0,.073,.38)*(cast?.slot==="r"?1.14:1);
+      const push=thrust-(i!==active?.22*shot:0)+.95*discharge+.58*slam-.32*focus+.16*unwind;
+      const lift=.12*Math.sin(clock*3.1+sign)+Math.max((i?.92:1.55)*gather,
+        .75*focus,.68*sweep,.41*unwind)+.13*discharge*Math.sin(13*t+sign);
+      const stream=(1-power)*(.47*flight+.58*rush);
+      turn(arm.palm,arm.hand,.21*sign*wave-.29*unwind,-.13-.27*push-.2*sweep,sign*(.19*flow-.23*gather+.4*focus));
+      turn(arm.cuff,arm.elbow,-sign*(.08+.36*push+.11*drift+.16*sweep+.36*focus),
+        -.52-.52*lift-.15*push+.24*recoil+.24*stream,sign*(.08*wave-.12*lift+.45*sweep));
+      turn(arm.sleeve,arm.arm,-sign*(.13+.48*push+.19*sweep+.37*focus)+.37*unwind,
+        -.18-.73*push-.7*lift-.14*forward+.06*wave+.61*stream+.14*kick,
+        -sign*(.055+.065*drift+.22*lift-.14*push+.36*sweep+.18*stream)+.09*bank);
     }
     enlarge(pose,head,anchors.Head,1.19,1.13);
     turn(head,anchors.Head,-.68*twist+.07*bank-.13*c,-.39-.55*lean+.035*wave,-.57*tilt);
@@ -224,7 +240,7 @@ function vortexRig(anchors){
         depth:.484*z-.875*(x*c+y*s)};
     });
     const palm=hands[active];
-    return {pose,leap:0,power,hover,hands,clock,active,socket:palm.p,
+    return {pose,leap:0,power,hover,hands,clock,active,brace,gather,sweep,socket:palm.p,
       tip:{x:palm.x*1.2,y:palm.y*1.2}};
   };
 }

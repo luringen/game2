@@ -7,7 +7,7 @@ import {sfx} from "./audio.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export function powerSound(level){
-  const cue=[null,14,13,12,9,null,14,13,12,14,16,14,14,13,12][level];
+  const cue=[null,14,13,12,null,null,14,13,12,14,16,14,14,13,12][level];
   if(cue)sfx.cue(cue);
   if(level===10||level===15)sfx.chime([523,659,784,1047,1319]);
 }
@@ -41,30 +41,31 @@ export const gates=[[1],[1],[1]],portGates=gates;
 
 // Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral",mobility:"stormflight"};
-function tempestSound(g,f,clip,x,y,offset=0){
-  if(!g.player)return;
-  const distance=Math.hypot(x-g.player.x,y-g.player.y);
-  const volume=f?.isPlayer?1:.42*Math.max(0,1-(distance/900)**2);
-  if(volume>0)sfx.playEffect(clip,volume,{offset});
-}
-
+export const beamDuration=2.8,beamLive=2.4;
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
-  // Targeted lightning uses zone snapshots instead of projectile cast events.
-  if(prev&&p.look==="jarl"){
-    if(p.hero.thunder>prev.thunder){
-      f.fallAt=g.time;
-      // Join the wind-up at the same point as the ground indicator, even on a late snapshot.
-      const zone=g.battle?.zones?.find(z=>z[0]===p.id&&z[1]==="thunder");
-      if(zone)tempestSound(g,f,"gather",zone[2],zone[3],Math.max(0,1-zone[5]));
-    }
-    if(prev.bolts>p.hero.bolts&&prev.wrath>.1)f.boltAt=g.time;
+  if(p.look==="jarl"&&p.hero.thunder>prev?.thunder){
+    // Join the wind-up at the same point as the ground indicator, even on a late snapshot.
+    const zone=g.battle?.zones?.find(z=>z[0]===p.id&&z[1]==="thunder");
+    const offset=zone?Math.max(0,1-zone[5]):0;
+    f.fallAt=g.time-offset;
+    if(zone&&f.isPlayer)sfx.playEffect("gather",1,{offset});
+  }
+  if(p.hero.wrath)f.beamAt=g.time-(beamDuration-p.hero.wrath);
+  if(p.hero.wrath&&!prev?.wrath){
+    if(f.isPlayer)f.stopBeam=sfx.playEffect("storm-beam",1,{
+      offset:Math.max(0,beamDuration-p.hero.wrath),interruptible:true
+    });
+  }else if(!p.hero.wrath&&prev?.wrath){
+    if(prev.wrath>.12||!p.hp)f.stopBeam?.();
+    f.stopBeam=null;
+    f.beamRelease=g.time;
   }
   if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
-  if(p.hero.scope){
-    if(!prev?.scope)f.scopeAt=g.time;
+  if(p.hero.scope||p.hero.wrath){
+    if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){
       f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=0;
       f.grapple=null;f.dodgeT=0;f.seat=null;
@@ -94,7 +95,7 @@ export function syncHero(g,f,p,phase){
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
   const key=f.look.key,k=kits[key],h=f.hero;
-  if(!h||!k)return;
+  if(!h||!k||h.wrath)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=(slot,a=f.angle,range=d,drag=a)=>{
@@ -106,11 +107,11 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  if(tap||(firing&&!h.wrath&&!h.scope&&ready&&g.time>=(f.primaryRetry??0))){
+  if(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
-    send(h.scope?"round":h.wrath?"bolt":"a",angle,range);
+    send(h.scope?"round":"a",angle,range);
     f.primaryRetry=g.time+.11;
   }
   if(h.scope)return;
@@ -169,7 +170,6 @@ export function heroEvent(g,m){
   }
   if(m.kind==="riftCast"||m.kind==="riftHit"){
     const local=f?.isPlayer;
-    const gain=local?1:Math.max(0,1-Math.hypot(m.x-g.player.x,m.y-g.player.y)/820)*.48;
     if(m.kind==="riftCast"){
       if(f){
         // Preserve only the previous strike for its short follow-through.
@@ -180,7 +180,7 @@ export function heroEvent(g,m){
             duration:m.duration,start:performance.now(),cast:f.riftCast};
         }
       }
-      if(gain)sfx.brush(m.slot==="r"?.58:.19,230,1100,.065*gain);
+      if(local)sfx.brush(m.slot==="r"?.58:.19,230,1100,.065);
     }else{
       const big=m.slot==="r";
       if(local&&!g.calm&&m.slot!=="a")g.shake=big?5:2;
@@ -207,9 +207,9 @@ export function heroEvent(g,m){
     if(m.look==="corsair"){
       f.volleyAim=m.a;
       f.scopedShot=!!m.scoped;
-      if(m.scoped&&Math.hypot(f.x-g.player.x,f.y-g.player.y)<1200){
-        sfx.brush(.22,1900,90,f.isPlayer?.15:.07);
-        sfx.pulse(74,.28,f.isPlayer?.19:.09);
+      if(m.scoped&&f.isPlayer){
+        sfx.brush(.22,1900,90,.15);
+        sfx.pulse(74,.28,.19);
       }
     }
     if(m.look==="wick"){
@@ -227,13 +227,20 @@ export function heroEvent(g,m){
     if(m.look==="jarl"&&m.slot==="e")f.fallAt=g.time;
     if(m.claws){
       f.clawAt=g.time;f.clawSide=-(f.clawSide||1);f.clawAim=m.a;f.castAge=0;f.spell="claw";
-      if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<680)sfx.brush(.16,1450,270,f.isPlayer?.2:.07);
+      if(f.isPlayer)sfx.brush(.16,1450,270,.2);
       return;
     }
     if(m.slot!=="a"||f.spell!=="r"||g.time-f.swingAt>=.28){
       f.castAge=0;f.swingAt=g.time;f.spell=m.slot;
     }
     if(m.slot==="a"||m.slot==="r"){
+      if(m.look==="jarl"){
+        // Count accepted casts, never held inputs or rejected cooldown attempts.
+        f.castHand=f.castHand===0?1:0;
+        const launches=f.launches??=[];
+        if(launches.length>=4)launches.shift();
+        launches.push({id:m.firstShot,hand:f.castHand,at:g.time,a:m.a,slot:m.slot});
+      }
       f.previousShot=f.muzzle;
       f.shotId=m.firstShot;f.pellets=m.pellets;
       f.fireX=m.x;f.fireY=m.y;
@@ -251,28 +258,27 @@ export function heroEvent(g,m){
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
-    const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
-    if(audible){
+    if(f.isPlayer){
       if(m.look==="jarl"&&m.slot==="a"){
         f.boltVoice=(f.boltVoice||0)%3+1;
-        tempestSound(g,f,"storm-bolt-"+f.boltVoice,f.x,f.y);
+        sfx.playEffect("storm-bolt-"+f.boltVoice);
       }else if(m.look==="jarl"&&tempestCasts[m.slot]){
-        tempestSound(g,f,tempestCasts[m.slot],f.x,f.y);
+        sfx.playEffect(tempestCasts[m.slot]);
       }else if(m.look==="ember"&&m.slot==="a"){
-        sfx.fireball(f.fireballAlt,f.isPlayer?1:.32);
+        sfx.fireball(f.fireballAlt);
         f.fireballAlt=!f.fireballAlt;
       }else if(m.look==="ember"&&m.slot==="r"){
-        sfx.infernoLance(f.isPlayer?1:.32);
+        sfx.infernoLance();
       }else if(m.look==="wick"&&m.slot==="e"){
-        sfx.hook(.58,f.isPlayer?1:.4);
+        sfx.hook(.58);
       }else if(m.look==="wick"&&m.slot==="q"){
-        sfx.shotgun(f.isPlayer?1:.32);
+        sfx.shotgun();
       }
-      else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
-      else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65,ultimate:.55,mobility:1.15}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
+      else if(m.slot==="a"&&m.n===2)sfx.shotgun();
+      else if(m.slot!=="r")sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65,ultimate:.55,mobility:1.15}[m.slot]),m.slot==="a"?.09:.29,.11);
     }
   }else if(m.kind==="sigil"){
-    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<750){
+    if(f?.isPlayer){
       sfx.brush(.14,780,180,.052);
       sfx.pulse(k?.hz||213,.18,.045);
     }
@@ -296,27 +302,14 @@ export function heroEvent(g,m){
     }
     const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
-  }else if(m.kind==="wrath"){
-    if(f)f.wrathStrike=0;
-    tempestSound(g,f,"wrath",m.x,m.y);
-    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<900){
-      g.spark(m.x,m.y,"#ffdf86",22);
-    }
-  }else if(m.kind==="thunder"||m.kind==="bolt"){
-    // These are zone releases, independent of how many targets were hit.
-    let clip="thunderfall";
-    if(m.kind==="bolt"){
-      const strike=(f?.wrathStrike||0)%3+1;
-      if(f)f.wrathStrike=strike;
-      clip="strike-"+strike;
-    }
-    tempestSound(g,f,clip,m.x,m.y);
+  }else if(m.kind==="thunder"){
+    if(f?.isPlayer)sfx.playEffect("thunderfall");
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){
       g.spark(m.x,m.y,"#8afaff",14);
     }
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);
-    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<600){sfx.pulse(78,.36,.19);g.shake=3}
+    if(f?.isPlayer){sfx.pulse(78,.36,.19);g.shake=3}
   }else if(m.kind==="void")g.spark(m.x,m.y,f?.look.key==="jet"?"#caff75":"#da9cff",16);
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);

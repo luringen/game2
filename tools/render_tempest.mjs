@@ -231,34 +231,39 @@ render("thunderfall",1.32,.172,.39,()=>{
   gust(.097,.82,.16,.25,440,185,4,.3);
 });
 
-render("wrath",1.84,.151,.44,()=>{
-  roll(0,1.55,.97);
-  veil(.033,1.63,.88,219,-.1);
-  veil(.17,1.5,.7,440,-.047);
-  filament(.14,.37,.67,570);
-  gust(0,.58,.24,.78,160,1190,1.55);
-  for(const [i,f] of [147,220,294].entries()){
-    const at=i*.049;
-    gust(at,1.27,.28,.31,f*1.03,f,11,(i-1)*.49);
-    arc(at,1.3,.19,.56,f*.965,f,(i-1)*.4);
+// A gathering breath, a transformer-like arc and a rolling, airy release.
+// Two wandering carriers avoid a static buzz during the 2.4s sustain.
+render("storm-beam",3.42,.155,.38,()=>{
+  gust(0,.46,.32,.88,190,1540,1.35);
+  veil(.015,.51,.45,293,-.29);
+  sparks(.07,.31,21,.29);
+  arc(.39,.66,.017,1.76,315,68);
+  filament(.39,.27,.87,660);
+  gust(.4,.36,.025,1.21,2010,193,1);
+  roll(.4,1.15,.85);
+  for(const side of [-1,1]){
+    let carrier=0,mod=0;
+    layer(.36,2.54,.064,.56,side*.4,(t,u)=>{
+      const gate=fade((2.54-t)/.15);
+      carrier+=tau/rate*(109+side*.86+2.3*Math.sin(13*t)+.85*Math.sin(61*t));
+      mod+=tau/rate*(217+6*Math.sin(t*7+side));
+      const field=carrier+(.65+.25*Math.sin(t*22))*Math.sin(mod);
+      const current=Math.sin(4*field+1.25*Math.sin(mod*1.48)+.45*Math.sin(t*125));
+      return gate*.46*current+gate*(.81+.16*Math.cos(t*31)+.03*Math.sin(t*177))*
+        (Math.sin(field)+.57*Math.sin(2*field)+.3*Math.sin(3*field+.2*Math.cos(t*129)));
+    });
+    for(let i=0;i<9;i++){
+      const at=.31+.256*i+side*.072+.028*random();
+      gust(at,.66,.23,.27,310,175,1.12,side*.49);
+      gust(at,.64,.19,.24,1130+i*53,340,1.91,-side*.61);
+      gust(at,.59,.19,.12,2900,860,1.2,side*.62);
+      corona(at+.057,.48,.46);
+    }
   }
-  sparks(.025,.25,13,.23);
-  gust(.158,.51,.048,.88,2110,211,1.14);
-  arc(.178,.65,.022,1.75,259,73);
-  sparks(.216,.32,11,.33);
-  corona(.225,1.04,.61);
-  for(const p of [-.4,.4])gust(.27,1.19,.25,.29,940,380,3,p);
-});
-
-for(const [i,tone] of [1,1.075,.91].entries())render("strike-"+(i+1),.81,.129+i*.006,.41,()=>{
-  filament(.002,.17,1.4,910*tone);
-  veil(.054,.728,.72,440*tone,.12);
-  corona(.046,.43,.84);
-  gust(.012,.19,.018,.91,2300,345,1.24);
-  arc(.006,.26,.015,1.3,278,98);
-  gust(.031,.37,.036,1.04,705,140,1.08);
-  sparks(.001,.19,15,.7);
-  roll(.023,.6,.58+i*.21);
+  sparks(.4,2.4,180,.69);
+  arc(2.77,.35,.024,.91,190,64);
+  gust(2.74,.44,.071,.65,1402,162,1.2);
+  veil(2.79,.58,.21,219,.1);
 });
 
 render("stormflight",1.68,.107,.32,()=>{
@@ -286,7 +291,7 @@ if(process.argv[2]){
   const preview=stereo(12.85);
   for(const [t,name] of [[.13,"storm-bolt-1"],[.83,"storm-bolt-2"],[1.53,"storm-bolt-3"],
       [2.41,"thunderpiercer"],[3.57,"storm-spiral"],[4.99,"gather"],[5.99,"thunderfall"],
-      [7.49,"wrath"],[8.51,"strike-1"],[8.98,"strike-2"],[9.45,"strike-3"],[10.62,"stormflight"],[12.23,"slipstream"]]){
+      [7.33,"storm-beam"],[10.62,"stormflight"],[12.23,"slipstream"]]){
     for(const [ch,data] of clips.get(name).entries()){
       for(let i=0;i<data.length;i++)preview[ch][frames(t)+i]+=data[i];
     }

@@ -18,7 +18,7 @@ import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
 import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
-import {kits} from "./heroes.js";
+import {kits,beamDuration} from "./heroes.js";
 import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
 import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, RANGE_COVER, HUB_TV, REFIT_TV, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY, HUB_HOOK } from "./map.js";
@@ -2484,14 +2484,16 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   // World passes supply camera zoom. Keep portraits and menu previews at native size.
   const worldScale=zoom==null?1:1.32;
   zoom??=1;
-  const socketView=f.look.key==="wick"&&!f.unarmed?ctx.getTransform().inverse():null;
-  if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
+  const casting=f.look.key==="jarl"&&(f.hero?.wrath||time-f.firedAt<.2);
+  const socketView=(f.look.key==="wick"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
+  if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
   const grounded=f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
   contact(ctx,f.x+6,groundY,42*worldScale,17*worldScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*worldScale,10*worldScale,grounded?.4:.25);
   const dashAngle=Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x));
+  if(f.dodgeT>0&&f.look.key==="jarl")windTrail(ctx,f,time,dashAngle,true);
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
     ctx.translate(f.x,f.y);
     ctx.rotate(dashAngle);
@@ -2524,22 +2526,11 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const flight=f.hero?.flight||0;
   const wrath=f.hero?.wrath||0;
   const liftOff=Math.max(Math.min(1,flight*6,Math.max(0,2-flight)*6),
-    Math.min(1,wrath*5,Math.max(0,5-wrath)*6));
+    Math.min(1,wrath*5,Math.max(0,beamDuration-wrath)*6));
   if(wrath){
     if(time)tempest(ctx,f,time,liftOff);
     stormFrame(ctx,"r_aura",time,f.x,f.y-14*liftOff,.79);
-    ctx.save();ctx.translate(f.x,f.y-14*liftOff);
-    glow(ctx,0,0,78,"#3186ff88");
-    for(let i=0;i<f.hero.bolts;i++){
-      const a=time*2.7+i*Math.PI*2/3;
-      ctx.save();ctx.translate(46*Math.cos(a),30*Math.sin(a)-12);
-      glow(ctx,0,0,18,"#ffcf66bf");
-      ctx.fillStyle="#fff6b8";ctx.beginPath();
-      ctx.moveTo(5,-12);ctx.lineTo(-7,1);ctx.lineTo(0,1);
-      ctx.lineTo(-4,12);ctx.lineTo(7,-2);ctx.lineTo(0,-2);ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
+    glow(ctx,f.x,f.y-14*liftOff,78,"#3186ff88");
   }
   if(time&&flight&&Math.hypot(f.walkX||0,f.walkY||0)>.12)
     windTrail(ctx,f,time,Math.atan2(f.walkY,f.walkX));
@@ -2612,6 +2603,17 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const armed=!f.unarmed || (f.gold&&!f.wall);
   const tip=look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
+    if(socketView&&tip.hands){
+      // Invert the camera transform only. Keep zoom, bob and all joint rotations.
+      const m=socketView.multiply(ctx.getTransform());
+      f.palms=tip.hands.map(({x,y})=>({
+        x:m.e+1.2*(m.a*x+m.c*y),y:m.f+1.2*(m.b*x+m.d*y)
+      }));
+      f.palmsAt=time;
+      for(const cast of f.launches||[]){
+        if(!cast.origin&&time-cast.at<.16)cast.origin=f.palms[cast.hand];
+      }
+    }
     if(socketView&&tip.crescent){
       const matrix=socketView.multiply(ctx.getTransform());
       const x=matrix.a*tip.x+matrix.c*tip.y+matrix.e;
@@ -2640,8 +2642,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   }
   ctx.restore();
 
-  if(look.key==="jarl"&&f.muzzle&&f.muzzle.at===f.firedAt){
-    stormFrame(ctx,"muzzle",time-f.firedAt,f.muzzle.x,f.muzzle.y,.52,f.fireAngle);
+  if(look.key==="jarl")for(const cast of f.launches||[]){
+    if(cast.origin)stormFrame(ctx,"muzzle",time-cast.at,cast.origin.x,cast.origin.y,cast.slot==="r"?.83:.62,cast.a);
   }
   if(f.stormImpactAt!=null)stormFrame(ctx,"impact",time-f.stormImpactAt,f.x,f.y,.55);
   if (!f.name) return;

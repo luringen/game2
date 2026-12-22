@@ -2,7 +2,7 @@ import {corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
-import {kits,xp,gates as baseGates,portGates} from "./heroes.js";
+import {kits,xp,beamDuration,beamLive,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
@@ -127,14 +127,14 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:wrath?state.boltMax:state?.m1Max??(rift?.85:.7);
-  const cd=Math.max(0,((scope?state.roundCd:wrath?state.boltCd:state?.cds[0])||0)-elapsed);
-  add("primary","M1","Mouse1",cd,max,wrath||scope);
+  const max=scope?state.roundMax:state?.m1Max??(rift?.85:.7);
+  const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
+  add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
-    name:scope?k.skills[2][0]:wrath?"Lightning":k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":wrath?state.bolts+" strikes remaining":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
-    icon:scope?"scope":f.look.key==="ember"?"flame":wrath?"arc":rift?"blade":"bolt",max,
-    timer:cd?(Math.ceil(cd*10)/10).toFixed(1):wrath?String(state.bolts):""
+    name:scope?k.skills[2][0]:k.basic,
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    icon:scope?"scope":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
+    timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
@@ -145,7 +145,10 @@ export function abilities(h){
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     if(i===2&&scope)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.rounds),fill:state.scope/6});
-    if(i===2&&state?.wrath)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.bolts),fill:state.wrath/5});
+    if(i===2&&wrath){
+      const left=Math.max(0,state.wrath-elapsed);
+      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/beamDuration});
+    }
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
     if(name==="Locked"||state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
@@ -157,6 +160,9 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
+  if(wrath)for(const item of list)if(item.key!=="R"){
+    Object.assign(item,{on:false,locked:true,desc:"Unavailable while channeling",timer:"—",fill:0});
+  }
   if(scope)for(const item of list)if(["M2","SHIFT","SPACE"].includes(item.key)){
     Object.assign(item,{locked:true,desc:"Unavailable while scoped",timer:"—",fill:0});
   }
@@ -300,9 +306,10 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  const primary=s.wrath?"Lightning · "+s.bolts+" left":k.basic;
+  const primary=k.basic;
   if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
-  else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,s.wrath?mint:gold,455);
+  else if(s.wrath)label(c,(s.wrath>beamLive?"CHARGING":"THUNDER GOD’S WRATH")+"   ·   STEER WITH AIM",0,-137,14,mint,455);
+  else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,gold,455);
   c.restore();
 }
 function header(c,h,w){
