@@ -41,9 +41,51 @@ class PortTest(unittest.TestCase):
         self.now+=650
         server.update_match(self.room,.05,self.now)
         self.assertEqual(self.room["phase"],"play")
-        self.assertFalse(self.sim.units or self.sim.coins or self.room["items"])
+        self.assertFalse(self.sim.coins or self.room["items"])
+        self.assertEqual(len(self.sim.units),48)
+        self.assertEqual({v["camp"]["id"] for v in self.sim.units},{c["id"] for c in harbor.CAMPS})
+        self.assertTrue(all(harbor.walk(v["x"],v["y"]) for v in self.sim.units))
         self.assertFalse(harbor.dry(*harbor.CENTER))
         self.assertEqual(harbor.layout(server)[7]["transfer"]["landings"],server.DM_CENTERS)
+
+    def encounter(self,role):
+        v=next(v for v in self.sim.units if v["npc"]==role)
+        self.sim.units=[v]
+        self.a.update(x=v["x"]+40,y=v["y"],safe=0,dodge=False)
+        self.sim.tick(.05,self.now)
+        self.assertGreater(v["wind"],self.now)
+        return v
+
+    def test_melee_tell(self):
+        v=self.encounter("crab")
+        hp=self.a["hp"]
+        self.a["x"]=v["x"]-40
+        self.sim.tick(.05,self.now+.45)
+        self.assertEqual(self.a["hp"],hp)
+        self.sim.tick(.05,self.now+1.4)
+        self.sim.tick(.05,self.now+1.85)
+        self.assertEqual(self.a["hp"],hp-9)
+
+    def test_boss_salvo(self):
+        self.encounter("warden")
+        self.a["x"]+=220
+        self.sim.tick(.05,self.now+.8)
+        self.assertEqual(len(self.sim.shots),5)
+        hp=self.a["hp"]
+        for n in range(17):self.sim.tick(.05,self.now+.85+n*.05)
+        self.assertEqual(self.a["hp"],hp-16)
+
+    def test_camp_reward_and_respawn(self):
+        v=self.encounter("gunner")
+        wallet=self.a["wallet"]
+        self.sim.projectile(self.a,3.14159,"a",64,300,900,6)
+        self.sim.tick(.05,self.now+.05)
+        self.assertFalse(self.sim.snapshot()["units"])
+        self.assertEqual(self.a["wallet"],wallet+6)
+        self.assertGreater(self.a["xp"],0)
+        self.sim.tick(.05,self.now+24)
+        self.assertEqual(v["hp"],v["cap"])
+        self.assertEqual(len(self.sim.snapshot()["units"]),1)
 
     def test_routes(self):
         for path in harbor.ROUTES:

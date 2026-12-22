@@ -1,3 +1,4 @@
+import {inhabitant} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
@@ -68,51 +69,8 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     drawCharacter(c,f,g.time,g.sky);
     return;
   }
-  c.save();c.translate(x,y);
-  const elite=kind==="captain",gun=kind==="gunner",crab=kind==="crab";
-  const color=wind?"#ff7245":elite?"#e2a5ff":gun?"#ffba61":"#58ead4";
-  oval(c,3,10,20,9,"#040e1aad");
-  if(air)c.translate(0,-62*Math.sin(Math.PI*air/.75));
-  if(elite)c.scale(1.28,1.28);
-  if(wind){
-    c.save();c.rotate(a);
-    if(gun)line(c,"#ff765598",3,14,0,230,0);
-    else {c.fillStyle="#ff562c4d";c.beginPath();c.moveTo(0,0);c.arc(0,0,64,-1,1);c.fill()}
-    c.restore();
-  }
-  c.translate(0,2*Math.sin(t*5+x*.02));
-  glow(c,0,0,30,color+"55");
-  for(const d of [-1,1]){
-    const v=Math.sin(t*11+y)*d*4;
-    if(crab){
-      for(let j=0;j<3;j++)line(c,"#55cfbc",3,0,0,d*16,j*5-6,d*21,j*5+v);
-      oval(c,d*19,-10+v,6,9,"#08686c",color);
-    }else{
-      line(c,"#d1b993",4,d*5,0,d*7,12+v);
-      line(c,"#152432",5,d*5,12+v,d*10,12+v);
-    }
-  }
-  oval(c,0,0,14,10,"#142237",color);
-  if(crab){
-    for(const d of [-1,1])oval(c,5*d,-4,2,3,"#dffff5");
-  }else{
-    skull(c,0,-12,.82);
-    if(elite||gun){
-      line(c,"#102133",10,-14,-21,0,-26,14,-21);
-      line(c,color,2,-14,-24,0,-31,14,-24);
-    }
-    c.rotate(a);
-    line(c,"#0a1424",8,5,8,26,8);
-    line(c,gun?"#c79655":color,4,8,7,wind?34:26,7);
-    c.rotate(-a);
-  }
-  c.fillStyle="#081323";c.fillRect(-21,-40,42,6);
-  c.fillStyle=color;c.fillRect(-20,-39,40*hp/max,4);
-  if(elite){
-    c.font="bold 11px sans-serif";c.textAlign="center";c.fillText("Undead Captain",0,-44);
-  }
-  c.restore();
 }
+
 function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   c.save();c.translate(x,y);c.rotate(a);
   c.globalAlpha*=Math.min(1,left*10);
@@ -357,7 +315,12 @@ export function battleArt(c,g){
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
   }
-  for(const u of b.units)unit(c,u,t,g);
+  for(const u of b.units){
+    if(u.length>12){
+      if(u[8])soulChain(c,g.fighters.find(q=>q.id===u[8]),u[2],u[3],t,true);
+      inhabitant(c,u,t,g);
+    }else unit(c,u,t,g);
+  }
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){

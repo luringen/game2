@@ -230,10 +230,12 @@ class Arena:
                 if p.get("drain_end",0)>now:
                     p["hp"]=min(cap(p),p["hp"]+min(damage,v["hp"])//4)
                 v["hp"]=max(0,v["hp"]-damage)
+                if self.port:
+                    v["alert"]=now+4
             if not v["hp"]:
-                v["return_at"]=now+(3 if self.practice else 35 if v["npc"]=="captain" else 23)
-                elite=v["npc"]=="captain"
-                award(self.room,p,30 if elite else 11,17 if elite else 6)
+                v["return_at"]=now+(v["camp"]["respawn"] if self.port else 3)
+                xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
+                award(self.room,p,xp,gold)
         else:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep")
         if v.get("npc"):
@@ -665,7 +667,9 @@ class Arena:
         p["weapon"]=best(p)
 
     def populate(self):
-        if self.port:return
+        if self.port:
+            self.units.extend(self.api.harbor.inhabitants())
+            return
         if self.practice:
             for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684),(3410,870),(3410,1060)]):
                 key=list(KITS)[i]
@@ -678,6 +682,63 @@ class Arena:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)
 
+    def island_enemy(self,v,dt):
+        now=self.now
+        camp=v["camp"]
+        center=camp["center"]
+        role=v["npc"]
+        boss=role=="warden"
+        ranged=role=="gunner" or boss
+        if max(v.get("stun_end",0),v.get("root",0))>now or v.get("caught"):
+            v["wind"]=0
+            return
+        if dist(pos(v),center)>camp["leash"]:v["leash"]=True
+        if dist(pos(v),v["home"])<10:v["leash"]=False
+        reach=camp["reset"] if v.get("alert",0)>now else camp["aggro"]
+        target=None
+        if not v.get("leash"):
+            target=min((p for p in self.targets(v) if dist(pos(p),center)<reach
+                        and self.api.clear_shot(self.room,pos(v),pos(p))),
+                       key=lambda p:dist(pos(p),pos(v)),default=None)
+        if target:
+            v["alert"]=now+2
+            x,y=pos(target)
+        else:
+            x,y=v["home"]
+            if not v.get("leash"):
+                phase=(now-self.room["started"])*.65+v["phase"]
+                x+=cos(phase)*46
+                y+=sin(phase)*32
+        d=hypot(x-v["x"],y-v["y"])
+        if v["wind"]:
+            # Aim stays locked throughout the tell, including when a player dodges.
+            if now<v["wind"]:return
+            v["wind"]=0
+            if ranged:
+                for offset in ((-.48,-.24,0,.24,.48) if boss else (0,)):
+                    self.projectile(v,v["a"]+offset,"npc",16 if boss else 10,490,325,10)
+            else:
+                for p in self.targets(v):
+                    dx,dy=p["x"]-v["x"],p["y"]-v["y"]
+                    distance=hypot(dx,dy)
+                    if distance<=78 and dx*cos(v["a"])+dy*sin(v["a"])>=distance*cos(1) and self.api.clear_shot(self.room,pos(v),pos(p)):
+                        self.hit(v,p,17 if role=="captain" else 9,"npc",v["a"])
+            return
+        if d<2 and not target:return
+        v["a"]=atan2(y-v["y"],x-v["x"])
+        if target and d<=(340 if ranged else 57):
+            if now>=v["next"]:
+                v.update(wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
+            return
+        speed=186 if role=="crab" else 124
+        step=min(d,dt*speed*(.55 if v["brine"]>now else 1))
+        for offset in (0,.8,-.8,1.5,-1.5):
+            a=v["a"]+offset
+            u,w=v["x"]+step*cos(a),v["y"]+step*sin(a)
+            if self.api.harbor.walk(u,w):
+                v.update(x=u,y=w)
+                break
+
     def npcs(self,dt):
         now=self.now
         stage=0 if self.practice or self.port else min(4,int((now-self.room["started"])/65))
@@ -689,6 +750,8 @@ class Arena:
                     v.update(base=KITS[v["npc"]][0],look=v["npc"],name=v["npc"].title(),alive=True,shield=0,root=0,
                              stun_end=0,brine=0,x=v["home"][0],y=v["home"][1])
                     reset(v,True)
+                if self.port:
+                    v.update(leash=False,alert=0,brine=0,root=0,stun_end=0,caught=None,next=now+.8)
                 hp=v["base"]+stage*5
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
             if self.practice:
@@ -712,40 +775,7 @@ class Arena:
                 step=min(hypot(dx,dy),dt*460*(.63 if v["brine"]>now else 1))
                 self.push(v,atan2(dy,dx),step,patrol=True)
                 continue
-            if v["npc"]=="kraken":
-                if now>=v["next"]:
-                    v["next"]=now+2.6
-                    for i in range(12):self.projectile(v,i*pi/6+now,"npc",14,530,320,16)
-                continue
-            if v.get("stun_end",0)>now or v.get("caught"):continue
-            home=v["home"]
-            if dist(pos(v),home)>315:v["leash"]=True
-            if dist(pos(v),home)<12:v["leash"]=False
-            target=min((p for p in self.targets(v) if dist(pos(p),home)<353 and self.api.clear_shot(self.room,pos(v),pos(p))),
-                       key=lambda p:dist(pos(p),pos(v)),default=None)
-            if v.get("leash"):target=None
-            x,y=pos(target) if target else home
-            d=hypot(x-v["x"],y-v["y"])
-            gun=v["npc"]=="gunner"
-            if v.get("wind"):
-                if now<v["wind"]:continue
-                v["wind"]=0
-                dmg=(12 if v["npc"]=="captain" else 6)+stage
-                if gun:self.projectile(v,v["a"],"npc",dmg,425,318,10)
-                elif target and d<68:self.hit(v,target,dmg,"npc",v["a"])
-            v["a"]=atan2(y-v["y"],x-v["x"])
-            if target and d<(310 if gun else 48):
-                if now>=v["next"]:
-                    v.update(wind=now+.34,next=now+(1.9 if gun else 1.24))
-            elif d>5:
-                speed=224 if v["npc"]=="crab" else 133
-                step=min(d,dt*speed*(.55 if v["brine"]>now else 1))
-                for offset in (0,.8,-.8,1.5,-1.5):
-                    a=v["a"]+offset
-                    u,w=v["x"]+step*cos(a),v["y"]+step*sin(a)
-                    if not self.blocked(u,w,14) and not self.water(u,w,14):
-                        v.update(x=u,y=w)
-                        break
+            if self.port:self.island_enemy(v,dt)
 
     def snapshot(self):
         return dict(**(dict(step=self.level_step,trapStep=self.trap_step,
@@ -756,6 +786,7 @@ class Arena:
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
                             v["caught"][0]["id"] if v.get("caught") else None,
                             int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now),round(max(0,v.get("air",0)-self.now),3)]
+                           +([v["camp"]["biome"]] if self.port else [])
                            for v in self.units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]

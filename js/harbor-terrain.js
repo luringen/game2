@@ -145,6 +145,60 @@ function base(c,layout,i){
   mast(c,x-452*d,y,true);
   c.restore();
 }
+// Broken paving, compass inlay and scattered leaf litter. Bake once per island.
+function clearing(c,camp,rand){
+  const [x,y]=camp.center,i=camp.biome,[w,h]=camp.size;
+  const rock=["#4b214e","#285e48","#6d261d","#306083"][i];
+  c.save();c.translate(x,y);
+  const shade=c.createRadialGradient(0,0,20,0,0,h*.53);
+  shade.addColorStop(0,rock+"52");shade.addColorStop(.7,rock+"99");shade.addColorStop(1,rock+"00");
+  c.fillStyle=shade;c.fillRect(-w/2,-h/2,w,h);
+  for(let row=-13;row<=13;row++)for(let col=-10;col<=10;col++){
+    const u=col*56+(row%2)*28,v=row*33;
+    if(Math.hypot(u/w,v/h)>.46||rand()<.22)continue;
+    const d=rand()*11;
+    const slab=polygon([[u-26,v-10],[u-17,v-15],[u+24-d,v-15],[u+26,v+8],[u+18,v+14],[u-24+d,v+14]]);
+    c.fillStyle=rand()<.45?rock+"27":"#ffe6b32b";c.fill(slab);
+    stroke(c,slab,2,rock+"3d");
+    stroke(c,new Path2D("M"+(u-16)+" "+(v-13)+"h"+(35-d)),2,"#fff4cf52");
+  }
+  const r=camp.kind==="boss"?216:126;
+  for(let n=0;n<32;n++){
+    c.rotate(tau/32);
+    if(rand()<.16)continue;
+    const p=new Path2D();p.arc(0,0,r,.01,.18);
+    stroke(c,p,16,rock+"b3");stroke(c,p,11,"#efcc8d80");
+    disc(c,r-14,12,n%4?2:4,"#ffe7a9");
+    if(n%4===0){
+      const gem=polygon([[r-8,0],[r+6,-10],[r+26,0],[r+6,10]]);
+      c.fillStyle=rock;c.fill(gem);stroke(c,gem,3,"#f9ca80");
+      disc(c,r+6,0,4,leaf[i]);
+    }
+  }
+  for(let n=0;n<102;n++){
+    const a=rand()*tau,d=.2+rand()*.28;
+    c.save();c.translate(Math.cos(a)*w*d,Math.sin(a)*h*d);c.rotate(a*5);
+    c.fillStyle=n%3?rock+"66":"#ffe6a593";c.fill(new Path2D("M0 0 Q4 -8 16 1 Q8 6 0 0"));c.restore();
+  }
+  c.restore();
+}
+
+function campStandard(c,x,y,i,t){
+  c.save();c.translate(x,y);
+  disc(c,4,2,29,"#150c2566",8);
+  c.fillStyle="#291626";c.fillRect(-5,-90,10,95);
+  c.fillStyle="#deb56d";c.fillRect(-3,-90,3,95);
+  const wave=Math.sin(t*2.7+x)*6;
+  const cloth=new Path2D();
+  cloth.moveTo(0,-84);cloth.bezierCurveTo(22,-96,35,-69+wave,65,-84+wave);
+  cloth.lineTo(53,-60+wave);cloth.lineTo(64,-41+wave);
+  cloth.bezierCurveTo(34,-26+wave,24,-53,0,-41);cloth.closePath();
+  c.fillStyle=wash(c,-89,-34,leaf[i],land[i],"#1b1128");c.fill(cloth);stroke(c,cloth,2,"#f8c370");
+  skull(c,26,-61+wave*.3,.94);
+  disc(c,0,-91,7,"#ffcf6a");disc(c,-2,-94,3,"#fffbe0");
+  c.restore();
+}
+
 function bake(layout){
   const [floor,walls,w,,center,h,,world]=layout;
   const image=canvas(w/2,h/2),c=image.getContext("2d");
@@ -188,11 +242,12 @@ function bake(layout){
   }
   for(const [width,tone] of [[273,"#2010223b"],[237,"#ffeab343"],[206,"#dcb37c"],[180,"#ffe0a15e"]])stroke(c,track,width,tone);
   for(const camp of world.camps){
-    const [x,y]=camp.center,i=region(x,y),p=polygon(camp.boundary);
+    const [x,y]=camp.center,i=camp.biome,p=polygon(camp.boundary);
     const g=c.createRadialGradient(x,y,45,x,y,camp.size[0]*.63);
     g.addColorStop(0,sand[i]);g.addColorStop(.68,sand[i]+"ec");g.addColorStop(1,sand[i]+"36");
     stroke(c,p,116,sand[i]+"57");c.fillStyle=g;c.fill(p);
     c.save();c.clip(p);
+    clearing(c,camp,rand);
     for(let j=0;j<90;j++){
       const u=x+(rand()-.5)*camp.size[0],v=y+(rand()-.5)*camp.size[1];
       disc(c,u,v,16+rand()*32,j%2?"#fff1c414":"#3325480a",13+rand()*15);
@@ -294,9 +349,16 @@ export function harborTerrain(c,g){
   for(const camp of world.camps){
     const [x,y]=camp.center;
     if(g.player&&g.phaseName!=="ready"&&Math.hypot(x-g.player.x,y-g.player.y)>1600)continue;
-    for(let j=0;j<12;j++){
-      const a=t*.22+j*2.4;
-      disc(c,x+Math.cos(a)*camp.size[0]*.46,y+Math.sin(a)*camp.size[1]*.45,3,world.bases[camp.biome].color);
+    const i=camp.biome;
+    campStandard(c,...camp.boundary[1],i,t);
+    if(camp.kind==="boss")campStandard(c,...camp.boundary[2],i,t);
+    for(let j=0;j<24;j++){
+      const a=j*2.4,phase=(t*.19+j*.37)%1;
+      const u=x+Math.cos(a)*camp.size[0]*(.26+.16*Math.sin(j))+Math.sin(t+a)*12;
+      const v=y+Math.sin(a)*camp.size[1]*.36+(i===3?1:-1)*phase*85;
+      const r=3*Math.sin(phase*Math.PI);
+      const tint=["#df88ff","#d5ff61","#ff9425","#d6fcff"][i];
+      glow(c,u,v,3+5*r,tint+"7a");disc(c,u,v,r,"#fffbe4",i===2?r*2:r);
     }
   }
 }

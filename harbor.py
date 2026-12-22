@@ -1,4 +1,4 @@
-"""Dead Man's Harbor exploration map. All coordinates are in movement units."""
+"""Dead Man's Harbor island. All coordinates are in movement units."""
 from navigation import Navigation
 
 SIZE,HEIGHT=8400,6600
@@ -32,15 +32,32 @@ ROUTES=[]
 def barrier(x,y,w,h):
     WALLS.append((x-w//2,y-h//2,w,h))
 
+# Formation order matches the central and two flanking spawn points.
+FORMATIONS={
+    "small":("crab","crab"),
+    "medium":("gunner","raider","crab"),
+    "elite":("captain","gunner","raider"),
+    "contested":("gunner","raider","raider"),
+    "boss":("warden",),
+}
+HEALTH={"crab":55,"raider":80,"gunner":64,"captain":144,"warden":360}
+
+def inhabitants():
+    for index,c in enumerate(CAMPS):
+        for lane,(role,(x,y)) in enumerate(zip(FORMATIONS[c["kind"]],c["spawns"])):
+            hp=HEALTH[role]
+            yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
+                       base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2)
+
 def camp(key,name,kind,biome,x,y,w,h):
-    # Convex fight envelope inside the wider landmark perimeter. No actors yet.
+    # Convex fight envelope inside the wider landmark perimeter.
     corners=[(x+round(u*w),y+round(v*h)) for u,v in
              [(-.48,-.26),(-.28,-.5),(.32,-.47),(.5,-.19),(.46,.29),(.24,.5),(-.35,.46),(-.5,.18)]]
     CAMPS.append(dict(id=key,name=name,kind=kind,biome=biome,center=(x,y),size=(w,h),
         boundary=corners,spawns=[(x,y),(x-w//5,y+65),(x+w//5,y-65)],
         difficulty=["small","medium","elite","contested","boss"].index(kind)+1,
         aggro=min(w,h)*.42,leash=max(w,h)*.68,reset=max(w,h)*.85,
-        respawn=None,loot=[],mechanics=[],patrol=[(x-w//4,y),(x,y-h//4),(x+w//4,y),(x,y+h//4)]))
+        respawn=55 if kind=="boss" else 23,loot=["xp","coins"],mechanics=FORMATIONS[kind],patrol=[(x-w//4,y),(x,y-h//4),(x+w//4,y),(x,y+h//4)]))
 
 for i,(region,color,names) in enumerate(BIOMES):
     def at(x,y):return local(i,x,y)
