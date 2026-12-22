@@ -78,6 +78,29 @@ class BelowDeck(TestCase):
             asyncio.run(run())
 
 
+class PausedSkills(TestCase):
+    def test_all_pirates_ignore_combat_skills(self):
+        room=server.fresh_room()
+        p=server.new_player(room,"one","one",(0,0))
+        room["players"]["one"]=p
+        sim=heroes.Arena(server,room,True)
+        for key in heroes.KITS:
+            with self.subTest(key=key):
+                p.update(look=key)
+                heroes.reset(p,True)
+                self.assertTrue(heroes.public(p,sim.now)["skillsPaused"])
+                before=sim.snapshot()
+                with patch.object(sim,"emit") as emit:
+                    for slot in "qer":
+                        self.assertFalse(heroes.rank(p,slot))
+                        sim.cast(p,slot,0)
+                    emit.assert_not_called()
+                self.assertEqual(sim.snapshot(),before)
+                self.assertFalse(p["cd"])
+                for slot in ("a","s","dash","move","hook"):
+                    self.assertTrue(heroes.rank(p,slot))
+
+
 class Deathmatch(TestCase):
     def test_expanded_hull_keeps_central_layout(self):
         self.assertEqual(server.DM_CENTER,(1400,1220))
@@ -165,6 +188,8 @@ class Deathmatch(TestCase):
         self.assertGreater(self.rook["dash_end"],self.now)
 
     def setUp(self):
+        # Keep exercising the saved kits while they are disabled in live play.
+        self.enterContext(patch.object(heroes,"ACTIVE_KITS",set(heroes.KITS)))
         self.now=2000.
         clock=patch.object(server.time,"monotonic",lambda:self.now)
         clock.start()

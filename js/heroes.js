@@ -60,7 +60,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
   if(mouse.hookTap||touch?.taps.has("sniper"))send("s");
-  if(f.vector&&f.vector.key!==key)f.vector=null;
+  if(f.vector&&(h.skillsPaused||f.vector.key!==key))f.vector=null;
   if(f.vector){
     const v=f.vector;
     if(!g.input.keys.has("Key"+v.slot.toUpperCase())){
@@ -76,6 +76,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f["held"+slot]=down;
     if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
+    if(h.skillsPaused)continue;
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};
     }else send(slot);

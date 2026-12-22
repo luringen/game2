@@ -117,7 +117,8 @@ export function abilities(h){
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
-    if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
+    if(state?.skillsPaused)Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
+    else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","sniper",state?.sniper,2.8);
   Object.assign(list.at(-1),{name:"Sniper",desc:"39 damage. Pierces cover.",icon:"sniper",max:2.8});
@@ -280,7 +281,7 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  label(c,"M1   Pistol    ·    M2   Sniper    ·    R   "+k.skills[2][0],0,-134,14,gold,455);
+  label(c,"M1   Pistol    ·    M2   Sniper"+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-134,14,gold,455);
   c.restore();
 }
 function header(c,h,w){

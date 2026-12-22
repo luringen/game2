@@ -83,8 +83,11 @@ def cap(p):
     return KITS[p["look"]][0]
 
 
+# Add pirate keys here as their Q/E/R kits are approved again.
+ACTIVE_KITS = set()
+
 def rank(p,slot):
-    return 1
+    return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 def spec(p,slot):
     skill=arcana.skill(p["look"],slot)
@@ -119,7 +122,7 @@ def public(p,now):
     wait=left(p["cd"].get("move" if move else "hook",0))
     if p["look"]=="tick":wait=max(wait,round(rewind_wait(p,now),2))
     if now<p["shadow"]:wait=0
-    return dict(harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
+    return dict(skillsPaused=not rank(p,"q"),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
@@ -258,7 +261,7 @@ class Arena:
 
     def cast(self,p,slot,a,d=300,drag=None):
         now=self.now
-        if not isinstance(slot,str):return
+        if not isinstance(slot,str) or not rank(p,slot):return
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]

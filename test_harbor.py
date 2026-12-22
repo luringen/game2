@@ -56,6 +56,7 @@ class PortTest(unittest.TestCase):
         self.assertGreater(v["wind"],self.now)
         return v
 
+    @patch.object(heroes,"ACTIVE_KITS",{"astra"})
     def test_wave_launches_camp_guards(self):
         v=self.sim.units[0]
         self.a.update(look="astra",x=v["x"]-100,y=v["y"])

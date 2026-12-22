@@ -753,7 +753,7 @@ export class Game {
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
       if(mx||my||hook||dash||mouse.hookTap||firing||f.wall||f.grapple||f.dodgeT||
-         pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))f.seat=null;
+         (!f.hero?.skillsPaused&&(pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))))f.seat=null;
       else if(this.input.buffer?.has("KeyF")&&!f.root){
         const index=freeSeat(f,this.fighters);
         f.seat=f.seat!=null||index<0?null:index;
