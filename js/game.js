@@ -1,3 +1,4 @@
+import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
@@ -3510,7 +3511,7 @@ export class Game {
           drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky);
-        }else drawCharacter(ctx,f,this.time,this.sky);
+        }else drawCharacter(ctx,f,this.time,crewLighting(this,f));
         if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }

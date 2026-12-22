@@ -12,6 +12,7 @@ export function shipAxes(c){
 }
 const center=WORLD_W/2;
 const lamps=[];
+export {lamps as railLights};
 const sides=deckOutline.map(([x,y],i)=>{
   const [u,v]=deckOutline[(i+1)%deckOutline.length];
   const length=Math.hypot(u-x,v-y),angle=Math.atan2(v-y,u-x);

@@ -130,7 +130,9 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t){
   if(slot==="slam")line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
   c.restore();
 }
-function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
+// Shared by the projectile renderer and the optional V2 light pass.
+function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
+  let muzzle;
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
   const color=special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
@@ -153,10 +155,29 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
         const u=along/65;
         x+=(1-u)*(m.x+along*Math.cos(a)-x);
         y+=(1-u)*(m.y+along*Math.sin(a)-y);
-        line(c,color+"94",2,m.x,m.y,x,y);
+        muzzle=m;
       }
     }
   }
+  return {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle};
+}
+
+export function visibleShots(g){
+  const lights=[];
+  if(!g.calm&&g.detail>0)for(const data of g.battle?.shots||[]){
+    const s=positionShot(data,g);
+    if(!s||s.slot==="e"&&s.key==="wick")continue;
+    lights.push({x:s.x,y:s.y,vx:Math.cos(s.a),vy:Math.sin(s.a),
+      color:s.color,weapon:s.slot==="r"?"sniper":s.slot});
+  }
+  return lights;
+}
+
+function shot(c,data,g,t){
+  const s=positionShot(data,g);
+  if(!s)return;
+  const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
+  if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
   if(missile(c,slot,color,t,r)){c.restore();return}

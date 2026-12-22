@@ -1,3 +1,4 @@
+import {edgeLight} from "./combat-light.js";
 const shark=new Image();
 shark.src="img/turns/riptide.png";
 import {fleet} from "./fleet.js";
@@ -155,6 +156,7 @@ export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
       const rect=[frame%3*size,Math.floor(frame/3)*size,size,size];
       c.translate((sector-Math.round(sector))*Math.sin(angle)*-2,0);
       c.drawImage(shark,...rect,-20,-40,40,40);
+      edgeLight(c,shark,rect,sky?.edge,pose===3||pose===4);
       if(flash||sky){
         c.globalCompositeOperation="screen";
         c.globalAlpha*=Math.min(.86,flash+(sky?.strength||0)*.42);
@@ -171,6 +173,7 @@ export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
     const frame=baked?[Math.floor(index/steps)*size,(index%steps)*size,size,size]:
       [Math.round(sector)%8*N,look.row*N,N,N];
     c.drawImage(sheet,...frame,-20,-40,40,40);
+    edgeLight(c,sheet,frame,sky?.edge);
     if(sky||flash){
       c.globalCompositeOperation="screen";
       c.globalAlpha*=Math.min(.86,flash+(sky?.strength||0)*.42);

@@ -1,3 +1,5 @@
+import {visibleShots} from "./battle.js";
+import {shotColor} from "./combat-light.js";
 import {Container,Mesh,MeshGeometry,Shader,Texture,WebGLRenderer} from "./vendor/pixi-8.6.6.js";
 import {DM_X,DM_H,DM_W,DM_CENTER,DM_TIMBER,DM_PLATFORMS} from "./map.js";
 import {SPRITES} from "./draw.js";
@@ -76,6 +78,22 @@ uniform vec4 uLight;
 uniform vec4 uMood;
 uniform vec4 uLayout;
 uniform float uPeriod;
+uniform vec4 uRay0,uRay1,uRay2,uRay3;
+uniform vec4 uTint0,uTint1,uTint2,uTint3;
+
+// A finite luminous segment trails each shot. The tip is always at the
+// authoritative projectile location, never out in front of the hitbox.
+vec3 castLight(vec2 p,vec3 n,vec4 ray,vec4 tint){
+  if(tint.a==0.)return vec3(0.);
+  vec2 rel=p-ray.xy;
+  if(max(abs(rel.x),abs(rel.y))>236.)return vec3(0.);
+  float k=clamp(-dot(rel,ray.zw)/max(1.,dot(ray.zw,ray.zw)),0.,1.);
+  vec2 offset=rel+ray.zw*k;
+  float falloff=max(0.,1.-dot(offset,offset)*tint.a);
+  vec3 direction=normalize(vec3(-offset,42.));
+  float glint=pow(max(0.,dot(n,normalize(direction+vec3(0.,.26,1.)))),12.);
+  return tint.rgb*falloff*falloff*(1.-k*.78)*(.12+.26*glint);
+}
 
 vec3 lantern(vec2 delta,vec3 normal,float phase){
   float d2=dot(delta,delta);
@@ -103,9 +121,16 @@ void main(){
   // Suppress board relief on the brass inlay and velvet centre.
   float grain=smoothstep(170.,212.,max(side.x,side.y))*uLight.w;
   vec3 normal=normalize(mix(vec3(0.,0.,1.),n,grain));
-  vec3 rgb=deck.rgb*vec3(.91,.935,.99);
+  vec3 rgb=deck.rgb*vec3(.87,.899,.964);
+  // Distinguish worn gilding from violet cloth and weathered oak.
+  float metal=smoothstep(.075,.225,deck.r-deck.b)*smoothstep(.30,.66,deck.r);
+  float sweep=sin(dot(q,vec2(.007,-.004))+t*.72);
+  float polish=pow(max(0.,sweep),18.);
+  rgb+=metal*vec3(1.,.79,.41)*(.046+.21*polish);
+  float velvet=smoothstep(.03,.12,deck.b-deck.g)*(1.-grain);
+  rgb+=velvet*vec3(.031,.001,.038);
   float lit=dot(normal,normalize(vec3(.33,-.74,.65)));
-  rgb*=1.+.45*(lit-.625);
+  rgb*=1.+.67*(lit-.625);
   float phase=t+sign(q.x)*2.1+sign(q.y)*.7;
   vec3 fire=lantern(lamp*sign(q),normal,phase);
   float ao=exp(-length(max(abs(platform)-vec2(88.,154.),0.))*.033);
@@ -117,7 +142,13 @@ void main(){
   float sheen=pow(max(0.,dot(normal,normalize(vec3(.06,.32,1.)))),19.);
   vec3 sea=mix(vec3(.035,.68,.96),uMood.rgb,uMood.w);
   vec3 bloom=texture(uBloom,st).rgb*(.62+.07*sin(phase*4.))*uLight.w;
-  rgb+=(fire*.74+sea*wet*(.043+.19*sheen)+bloom)*deck.a;
+  // Moving moonlight filtered through the rigging, cut into glints by the grain.
+  float sway=sin(p.y*.012+t*.6)+.55*sin(q.x*.026-t*.34);
+  float shaft=sin(p.x*.011+p.y*.003+sway*.16+t*.16);
+  float silver=smoothstep(.67,1.,shaft)*(.16+.84*sheen)*grain;
+  vec3 shot=castLight(p,normal,uRay0,uTint0)+castLight(p,normal,uRay1,uTint1)
+           +castLight(p,normal,uRay2,uTint2)+castLight(p,normal,uRay3,uTint3);
+  rgb+=(fire*.78+sea*(wet*(.04+.24*sheen)+silver*.098)+bloom+shot)*deck.a;
   outColor=vec4(rgb,deck.a);
 }`;
 
@@ -137,6 +168,12 @@ export async function makeDeck(){
   const layout=new Float32Array([cx,cy,Math.abs(b.y+b.h/2-cx),Math.abs(DM_H-b.x-b.w/2-cy)]);
   light[0]=Math.abs(cx-p.cx);light[1]=Math.abs(cy-p.cy);
   const uniform=value=>({value,type:"vec4<f32>"});
+  const shots=Array.from({length:4},()=>({ray:new Float32Array(4),tint:new Float32Array(4)}));
+  const sources={};
+  shots.forEach(({ray,tint},i)=>{
+    sources["uRay"+i]=uniform(ray);
+    sources["uTint"+i]=uniform(tint);
+  });
   let room,deck,normal,bloom,mesh;
   return (g,x,y,w,h)=>{
     if(gl.isContextLost()||!SPRITES.oak)return false;
@@ -152,7 +189,7 @@ export async function makeDeck(){
       bloom=lampBloom(room);
       const shader=Shader.from({gl:{vertex,fragment},resources:{
         uDeck:deck.source,uNormal:normal.source,uBloom:bloom.source,
-        lights:{uView:uniform(view),uLight:uniform(light),uMood:uniform(mood),
+        lights:{...sources,uView:uniform(view),uLight:uniform(light),uMood:uniform(mood),
           uLayout:uniform(layout),uShip:uniform(new Float32Array([DM_X,0,DM_W,DM_H])),
           uPeriod:{value:SPRITES.oak.width*.49,type:"f32"}}
       }});
@@ -166,6 +203,19 @@ export async function makeDeck(){
     const tint=parseInt(g.sky?.light.slice(1)||"48bdff",16);
     mood[0]=(tint>>16)/255;mood[1]=(tint>>8&255)/255;mood[2]=(tint&255)/255;
     mood[3]=g.sky?.strength||0;
+    g.shotLights=g.battle?.shots?.length?visibleShots(g):g.bullets;
+    let index=0;
+    for(const slot of shots)slot.tint[3]=0;
+    if(!g.calm&&g.detail>0)for(let i=g.shotLights.length-1;i>=0;i--){
+      const b=g.shotLights[i],speed=Math.hypot(b.vx,b.vy);
+      if(!speed||b.x<x-220||b.x>x+w+220||b.y<y-220||b.y>y+h+220)continue;
+      const {ray,tint}=shots[index++],heavy=b.weapon==="sniper";
+      const rgb=parseInt(shotColor(b).slice(1),16),scale=(heavy?110:52)/speed;
+      ray[0]=b.x;ray[1]=b.y;ray[2]=b.vx*scale;ray[3]=b.vy*scale;
+      tint[0]=(rgb>>16)/255;tint[1]=(rgb>>8&255)/255;tint[2]=(rgb&255)/255;
+      tint[3]=1/(heavy?124:81)**2;
+      if(index===(g.detail===1?2:4))break;
+    }
     mesh.shader.resources.lights.update();
     renderer.render(stage);
     if(!mesh.checked){

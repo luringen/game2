@@ -107,7 +107,13 @@ function createSea(){
         float moon=pow(max(0.,.48*a+.32*ripple+.2*cap),6.);
         deep+=vec3(.21,.57,.72)*moon;
         deep+=vec3(.75,.32,.07)*exp(-beam*.028-d*.012)*max(0.,cap+lace*.5);
-        deep*=.78+.22*smoothstep(0.,58.,d);
+        // Long, broken mirror streaks, with a darker trough beneath the foam.
+        float facets=sin(uvSea.x*2.7+uvSea.y*5.2+lace+clock*1.35);
+        float glint=smoothstep(1.46,2.,facets+cap)*smoothstep(-.4,.74,b);
+        float ribbon=sin(uvSea.x*.24+uvSea.y*.17+clock*.18);
+        deep=mix(deep*vec3(.54,.65,.83),deep,smoothstep(-1.,1.,ribbon));
+        deep+=vec3(.38,.88,1.)*glint*(.38+.36*ribbon);
+        deep*=.72+.28*smoothstep(0.,58.,d);
       }
       color=vec4((deep+vec3(.33,.9,.82)*(frost+sparkle))*(1.-night*.46),1.);
       return;
