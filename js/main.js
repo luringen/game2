@@ -34,7 +34,7 @@ const input = {
     this.buffer?.clear();
     this.mouse.down = false;
     this.mouse.right = false;
-    this.mouse.shotTap=this.mouse.hookTap=false;
+    this.mouse.shotTap=false;
   },
 };
 
@@ -94,16 +94,6 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
-// mousedown also fires when the attack button is already held.
-canvas.addEventListener("mousedown", event => {
-  if(event.button !== 2 || !["play","hub"].includes(game.phaseName) || !game.player ||
-     game.menuOpen || game.consoleOpen || game.chatOpen || game.victory || input.touch ||
-     (game.chase && game.player.monster)) return;
-  event.preventDefault();
-  pointerPos(event);
-  input.mouse.targetPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
-  input.mouse.hookTap = true;
-});
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
@@ -139,7 +129,10 @@ window.addEventListener("pointerdown", (event) => {
       return;
     }
   }
-  if (event.button === 0) input.mouse.down = input.mouse.shotTap = true;
+  if(event.button===0 && event.target===canvas && !game.chatOpen){
+    input.mouse.down=input.mouse.shotTap=true;
+    input.mouse.targetPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
+  }
   sfx.unlock();
 });
 window.addEventListener("pointerup", (event) => {
@@ -586,7 +579,7 @@ function frame(now) {
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
-  input.mouse.shotTap=input.mouse.hookTap=false;
+  input.mouse.shotTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
   meter(now);

@@ -60,7 +60,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  if(mouse.hookTap||touch?.taps.has("target")){
+  if(mouse.shotTap||touch?.taps.has("target")){
     const point=touch?{x:f.x+310*Math.cos(f.angle),y:f.y+310*Math.sin(f.angle)}:mouse.targetPoint||cursor;
     g.net.send({t:"cast",slot:"target",x:point.x,y:point.y});
   }
@@ -91,7 +91,9 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   }
   const ready=h.sniper<=Math.max(0,g.time-g.battleAt);
   if(firing&&ready&&!f.cooldown){
-    send("s");f.cooldown=h.sniper ? .018 : .065;
+    const point=mouse.shotTap&&mouse.targetPoint;
+    send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
+    f.cooldown=h.sniper ? .018 : .065;
   }
 }
 

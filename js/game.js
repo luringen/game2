@@ -759,7 +759,7 @@ export class Game {
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
-      if(mx||my||hook||dash||mouse.hookTap||firing||f.wall||f.grapple||f.dodgeT||
+      if(mx||my||hook||dash||firing||f.wall||f.grapple||f.dodgeT||
          (f.hero?.qReady&&pressed("KeyQ"))||
          (!f.hero?.skillsPaused&&(pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))))f.seat=null;
       else if(this.input.buffer?.has("KeyF")&&!f.root){

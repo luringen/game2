@@ -123,8 +123,8 @@ export function abilities(h){
     if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","target",0,1);
-  Object.assign(list.at(-1),{name:"Target",desc:"Focus the enemy nearest your cursor. Fire when in range.",icon:"target"});
+  add("hook","M1","target",state?.sniper,2.8);
+  Object.assign(list.at(-1),{name:"Sniper + Target",desc:"Aim a shot and focus the nearest enemy to your cursor, even on cooldown.",icon:"sniper",max:2.8});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -261,7 +261,7 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  label(c,"Auto Pistol  |  M1 Sniper"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"")+"  |  M2 Target"+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-137,14,gold,455);
+  label(c,"Auto Pistol  |  M1 Sniper + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"")+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-137,14,gold,455);
   c.restore();
 }
 function header(c,h,w){
