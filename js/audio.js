@@ -26,7 +26,7 @@ export class Sfx {
 
   constructor() {
     // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
-    // Gomu, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
+    // unused, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
     // 25 Arc Cannon, 26 Void Sniper.
     this.buffers=[];
@@ -115,9 +115,9 @@ export class Sfx {
     node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .85 : i===25||i===26 ? .58 : .4;
     if(i>=30)node.level.gain.value=i===30?.13:1;
     node.connect(node.level);
-    if(i===2 || i===8 || i===13){
+    if(i===2 || i===13){
       // Limit peaks on boosted announcements and pickups.
-      node.level.gain.value=i===8 ? 1.8 : i===13 ? .95 : 1.6;
+      node.level.gain.value=i===13 ? .95 : 1.6;
       const limiter=c.createDynamicsCompressor();
       limiter.threshold.value=-4;
       limiter.knee.value=0;
@@ -296,7 +296,7 @@ export class Sfx {
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }
       const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
-      for(let i=1;i<=29;i++)if(![3,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      for(let i=1;i<=29;i++)if(![3,8,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

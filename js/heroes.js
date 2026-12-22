@@ -6,7 +6,7 @@ import {sfx} from "./audio.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export function powerSound(level){
-  const cue=[null,14,13,12,9,8,14,13,12,14,16,14,14,13,12][level];
+  const cue=[null,14,13,12,9,null,14,13,12,14,16,14,14,13,12][level];
   if(cue)sfx.cue(cue);
   if(level===10||level===15)sfx.chime([523,659,784,1047,1319]);
 }
