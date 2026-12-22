@@ -60,7 +60,7 @@ export function finalScore(c,g){
   if(!row)return;
   const win=r.winners.includes(row.id),color=r.draw?aqua:win?gold:"#ff6a5a";
   const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
-  const sub=r.mode==="dm"?"DEATHMATCH   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
+  const sub=["dm","dm2"].includes(r.mode)?(r.mode==="dm2"?"DEATHMATCH2":"DEATHMATCH")+"   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
     r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" PTS":
     row.id===r.hunter?"KRAKEN   /   "+row.objective+" LIVES TAKEN":"CREW   /   "+row.damage+" DAMAGE";

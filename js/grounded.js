@@ -31,10 +31,10 @@ function plaque(c,x,y,width,text){
 }
 
 // The fixtures, brass and upholstery are baked once. Only the highlights pulse.
-const treeLights=[[543,131],[437,339],[670,308],[374,412],[544,420],[300,535],
+export const treeBulbs=[[543,131],[437,339],[670,308],[374,412],[544,420],[300,535],
   [701,523],[523,529],[365,689],[800,682],[613,600],[257,826],[693,664],
-  [879,817],[470,917],[264,960],[577,814],[721,875],[642,987],[522,709]]
-  .map(([x,y])=>[2360+x*.238,124+y*.238]);
+  [879,817],[470,917],[264,960],[577,814],[721,875],[642,987],[522,709]];
+const treeLights=treeBulbs.map(([x,y])=>[2360+x*.238,124+y*.238]);
 
 const strings=[];
 for(const [a,b,y,sag] of [[1090,1425,26,38],[1425,1660,26,30],[1660,1980,26,42],
@@ -231,8 +231,8 @@ export function saloonLife(c,scene){
   if(!(scene.left>REFIT_TV.x+REFIT_TV.w || scene.top>REFIT_TV.y+REFIT_TV.h+60))tvLife(c,scene,t);
 }
 
-function cinema(c){
-  const {x,y,w,h}=REFIT_TV;
+export {tree,anchorGate,anchorLight};
+export function cinema(c,{x,y,w,h}=REFIT_TV,full=false){
   c.save();c.translate(x,y);
   function panel(inset,r,fill){
     c.fillStyle=fill;c.beginPath();c.roundRect(inset,inset,w-2*inset,h-2*inset,r);c.fill();
@@ -244,9 +244,10 @@ function cinema(c){
   panel(5,14,wash(c,0,h,"#425060","#080f19","#1a2636"));
   panel(10,9,"#02070f");
   c.save();c.beginPath();c.roundRect(13,13,w-26,h-26,7);c.clip();
-  c.drawImage(broadcastArt,0,0,1672,350,13,13,w-26,153);
+  if(full)c.drawImage(broadcastArt,0,0,1672,350,13,13,w-26,h-26);
+  else c.drawImage(broadcastArt,0,0,1672,350,13,13,w-26,153);
   c.fillStyle=wash(c,104,235,"#06192700","#05192c","#071020");
-  c.fillRect(13,104,w-26,h-104);
+  if(!full)c.fillRect(13,104,w-26,h-104);
   c.fillStyle="#bbfaff0f";
   c.fill(new Path2D("M90 0H204L60 266H-54Z M218 0H242L98 266H74Z"));
   c.restore();

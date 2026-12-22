@@ -221,8 +221,8 @@ export function stairShadow(c,f,t){
   }
 }
 
-export function fireCast(c,f,t,shadow,deck=false){
-  let dx=f.x-1284,dy=f.y-304,level;
+export function fireCast(c,f,t,shadow,deck=false,sourceX=1284,sourceY=304){
+  let dx=f.x-sourceX,dy=f.y-sourceY,level;
   if(deck){
     // Blend all four fire directions. Opposing shadows cancel at the centre.
     const x=f.x-DM_CENTER[0],y=f.y-DM_CENTER[1];

@@ -172,7 +172,9 @@ def wall_boxes(width=WORLD_W):
     )
 
 
-MODES = ("harbor","dm")
+MODES = ("harbor","dm","dm2")
+HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+HALL_W,HALL_H=HALL["width"],HALL["height"]
 WIDE = ("ctf", "hill")
 FORT_WIDTH = 2800
 FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPOTS)
@@ -180,7 +182,7 @@ FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPO
 HILL_PACKS = FORT_PACKS+((1400,982),)
 HILL_NORTH = FORT_PACKS+((1400,362),)
 def pack_spots(room):
-    if room["mode"]=="harbor":return ()
+    if room["mode"] in ("harbor","dm2"):return ()
     if room["mode"]=="hill":return HILL_NORTH if room.get("north_pack") else HILL_PACKS
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
@@ -188,6 +190,7 @@ def arena_x(room):
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
+    if room["mode"]=="dm2":return HALL_W
     if room['mode']=='dm':return DM_W
     return FORT_WIDTH if room["mode"] in WIDE else WORLD_W
 
@@ -299,13 +302,16 @@ DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             *DM_TIMBER,*DM_HOOK_WALLS,*platform_walls())
 
 def arena_height(room):
+    if room["mode"]=="dm2":return HALL_H
     if room["mode"]=="harbor":return harbor.HEIGHT
     return DM_H if room["mode"]=="dm" else WORLD_H
 
 def spawns(room):
+    if room["mode"]=="dm2":return HALL["spawns"]
     return DM_SPAWNS if room["mode"]=="dm" else SPAWNS
 
 def horizontal_limits(mode):
+    if mode=="dm2":return WALL,HALL_W-WALL
     if mode=="harbor":return 0,harbor.SIZE
     if mode=="dm":
         return DM_X+WALL,DM_X+DM_W-WALL
@@ -332,6 +338,9 @@ def circle_hits(x, y, r, box):
 FIELDS = {mode: (*wall_boxes(FORT_WIDTH), *pieces) for mode,pieces in COVER.items()}
 
 FIELDS["dm"]=DM_FIXED+CARGO
+FIELDS["dm2"]=((0,0,HALL_W,WALL),(0,HALL_H-WALL,HALL_W,WALL),
+               (0,0,WALL,HALL_H),(HALL_W-WALL,0,WALL,HALL_H),
+               HALL["kraken"],*HALL["sofas"],*HALL["tables"],*HALL["trees"])
 
 def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
@@ -425,7 +434,7 @@ def set_level(player, level):
 
 
 def in_lagoon(x, y, r=0,mode="monster"):
-    if mode=="dm":return False
+    if mode in ("dm","dm2"):return False
     for lx, ly, rx, ry in LAGOONS:
         dx = (x - lx) / (rx+r*.65)
         dy = (y - ly) / (ry+r*.65)
@@ -725,7 +734,7 @@ def combat_time(room,real=None):
     return real-.75*clamp(real-room["deadline"],0,3)
 
 def storm_tick(room,now):
-    if room["mode"]=="harbor":return
+    if room["mode"] in ("harbor","dm2"):return
     remaining=room["deadline"]-now
     duration=75 if room["mode"]=="dm" else STORM_DURATION
     start=150 if room["mode"]=="dm" else (180 if remaining>duration else duration)
@@ -1323,7 +1332,7 @@ def kill_player(room, victim, attacker):
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
     victim["alive"] = False
-    if victim.get("bot") or room["mode"] in ("hill","dm","harbor"):
+    if victim.get("bot") or room["mode"] in ("hill","dm","dm2","harbor"):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
     victim["hp"] = 0
     victim["deaths"] += 1
@@ -1937,7 +1946,7 @@ BOT_WEAPONS = {
 
 def walkable(x, y, mode="dm"):
     lo,hi=horizontal_limits(mode)
-    if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= (DM_H if mode=="dm" else WORLD_H)-WALL-RADIUS):
+    if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= arena_height({"mode":mode})-WALL-RADIUS):
         return False
     if mode not in WIDE and in_lagoon(x,y,RADIUS,mode):
         return False
@@ -1947,7 +1956,7 @@ def walkable(x, y, mode="dm"):
 
 
 navigation = Navigation(walkable)
-routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in WIDE}
+routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in (*WIDE,"dm2")}
 
 
 def beast_path(x,y,mode="monster"):
@@ -2029,7 +2038,7 @@ def plan_bot(room, bot, now):
         bot["dodge_ready"] = now+heroes.dash_cd(bot["level"])
 
     supplies = []
-    if room["mode"]=="dm":
+    if room["mode"] in ("dm","dm2"):
         for item in room["battle"].coins:
             if now<item["at"] or now>=item.get("expires",now+1):continue
             if item.get("heal"):
@@ -2308,7 +2317,7 @@ def resolve_invite(room,now):
 def begin_match(room, mode, now):
     if mode not in MODES:return
     room.pop("portgame",None)
-    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode=="dm2" else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["north_pack"]=False
@@ -2418,7 +2427,7 @@ def final_score(room):
     winners={standings[0]["id"]} if standings else set()
     detail=""
     draw=False
-    if mode=="dm" and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
+    if mode in ("dm","dm2") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
         title,winners,draw="Draw",set(),True
     if mode=="ctf":
         scores=room["ctf_score"]
@@ -3122,13 +3131,13 @@ async def on_say(room, player, msg):
 
 
 async def on_spawn(room, player, msg):
-    if room["mode"] in ("dm","hill","harbor") and combat_time(room) < player.get("respawn_at", 0):
+    if room["mode"] in ("dm","dm2","hill","harbor") and combat_time(room) < player.get("respawn_at", 0):
         return
     if player["alive"] and player["hp"] > 0:
         return
     x = num(msg.get("x"), player["x"])
     y = num(msg.get("y"), player["y"])
-    if room["mode"] in (*WIDE,"dm","harbor"):
+    if room["mode"] in (*WIDE,"dm","dm2","harbor"):
         spot=respawn_spot(room,player)
     else:
         spot, dist = nearest_spawn(x, y)

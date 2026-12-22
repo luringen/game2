@@ -1,3 +1,4 @@
+import {drawHall} from "./hall-art.js";
 import {portArt} from "./harbor.js";
 import {battleArt} from "./battle.js";
 import {kits} from "./heroes.js";
@@ -283,10 +284,13 @@ function deck(c,w,h,r,dt,age){
   c.scale(z,z);c.translate(-r.x,-r.y);
   const time=g.calm?0:g.time;
   g.sky=voyage(g);
-  drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
-  tideSky(c,g.sky,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  if(!g.port)c.drawImage(g.room,g.mode==="dm"?DM_X:0,0);
+  if(g.mode==="dm2")drawHall(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  else {
+    drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
+    tideSky(c,g.sky,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+    if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+    if(!g.port)c.drawImage(g.room,g.mode==="dm"?DM_X:0,0);
+  }
   if(g.mode==="dm"||g.chase){
     c.save();if(!g.chase){shipRig(c,time,g.sky);shipAxes(c);c.translate(0,DM_PAD)}drawRoomLife(c,time,false,g.chase);c.restore();
     if(g.chase){
@@ -304,12 +308,12 @@ function deck(c,w,h,r,dt,age){
   }
   g.control=g.objective;
   g.flags=g.mode==="ctf"?g.objective||[]:[];
-  if(!g.port)lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  tideWater(c,g);
+  if(!g.port&&g.mode!=="dm2")lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  if(g.mode!=="dm2")tideWater(c,g);
   if(g.port){
     portArt(c,g);
     lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  }else harbour(c,g,time);
+  }else if(g.mode!=="dm2")harbour(c,g,time);
   battleArt(c,g);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);

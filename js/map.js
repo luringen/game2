@@ -1,4 +1,5 @@
 // Four-way beach layout with side terraces reserved for capture the flag.
+import {hall} from "./grand-hall.js";
 export const SIDE = 220;
 export const INNER_W = 2000;
 export const WORLD_W = INNER_W + SIDE * 2;
@@ -214,6 +215,11 @@ export function crateBoxes() {
 }
 
 export function shotBlocks(mode) {
+  if(mode==="dm2"){
+    const {width:w,height:h}=hall;
+    return [[0,0,w,WALL],[0,h-WALL,w,WALL],[0,0,WALL,h],[w-WALL,0,WALL,h],
+      hall.kraken,...hall.sofas,...hall.tables,...hall.trees].map(([x,y,w,h])=>({x,y,w,h}));
+  }
   if(mode==="dm")return [
     {x:0,y:DM_X,w:WORLD_W,h:WALL},{x:0,y:DM_X+DM_W-WALL,w:WORLD_W,h:WALL},
     {x:0,y:DM_X,w:DM_EDGE,h:DM_W},{x:WORLD_W-DM_EDGE,y:DM_X,w:DM_EDGE,h:DM_W},
@@ -274,6 +280,7 @@ export function hubBlocks(){
 
 export function boundsFor(place, mode) {
   if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
+  if(mode==="dm2")return {w:hall.width,h:hall.height,minX:WALL,minY:WALL,maxX:hall.width-WALL,maxY:hall.height-WALL};
   if(mode==="dm")return {w:DM_W,h:DM_H,minX:DM_X+WALL,minY:DM_EDGE,maxX:DM_X+DM_W-WALL,maxY:DM_H-DM_EDGE};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };
   return { w: WORLD_W, h: WORLD_H, minX: INNER_X, minY: WALL, maxX: INNER_R, maxY: WORLD_H - WALL };

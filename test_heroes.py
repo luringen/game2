@@ -125,6 +125,47 @@ class PausedSkills(TestCase):
         self.assertEqual(v["hp"],v["cap"]-19-54)
 
 
+class GrandHall(TestCase):
+    def setUp(self):
+        self.room=server.fresh_room()
+        self.room["bot_limit"]=4
+        server.begin_match(self.room,"dm2",2000)
+        self.battle=self.room["battle"]
+        self.room["phase"]="play"
+
+    def test_floor_and_cover(self):
+        for point in server.spawns(self.room)+server.HALL["heals"]:
+            self.assertTrue(server.walkable(*point,"dm2"))
+        x,y=server.HALL_W/2,server.HALL_H/2
+        self.assertFalse(server.deck_clear(self.room,(x-200,y),(x+200,y),20))
+        self.assertTrue(server.deck_clear(self.room,(x-200,y+160),(x+200,y+160),20))
+        self.assertTrue(server.routes["dm2"].route((x-200,y),(x+200,y)))
+        self.assertFalse(server.walkable(10,y,"dm2"))
+
+    def test_kills_only(self):
+        a,b,v=self.room["players"].values()
+        v.update(hp=1,helpers={b["id"]:2001})
+        heroes.credit(self.room,a,v,10,2001,False)
+        self.assertEqual(a["xp"],0)
+        v.update(hp=0,level=3)
+        heroes.credit(self.room,a,v,1,2002,False)
+        server.kill_player(self.room,v,a)
+        self.assertGreater(a["xp"],0)
+        self.assertEqual(b["xp"],0)
+        self.assertEqual(len(self.battle.coins),4)
+        self.assertTrue(all(c["heal"] for c in self.battle.coins))
+        self.assertFalse(self.room["items"] or self.room["drops"])
+
+    def test_corner_heal(self):
+        player=next(iter(self.room["players"].values()))
+        x,y=server.HALL["heals"][0]
+        player.update(x=x,y=y,hp=30)
+        self.battle.tick(.05,2005)
+        self.assertEqual(player["hp"],75)
+        self.assertEqual(player["xp"],0)
+        self.assertEqual(self.battle.coins[0]["at"],2020)
+
+
 class Deathmatch(TestCase):
     def test_expanded_hull_keeps_central_layout(self):
         self.assertEqual(server.DM_CENTER,(1400,1220))

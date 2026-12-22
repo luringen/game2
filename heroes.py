@@ -173,6 +173,7 @@ def credit(room,p,v,lost,now,bounty):
     if v["hp"]<=0:
         bonus=min(45,max(0,v["level"]-p["level"])*15)+min(4,v["streak"])*6+int(bounty)*12
         award(room,p,35+bonus,0 if p.get("harbor") else 18+bonus)
+        if room["mode"]=="dm2":return
         for pid,t in v.get("helpers",{}).items():
             if pid!=p["id"] and now-t<=5 and pid in room["players"]:
                 award(room,room["players"][pid],22,0 if p.get("harbor") else 9)
@@ -533,7 +534,7 @@ class Arena:
                     return False
                 continue
             if b["slot"]!="r" and self.blocked(x,y,5):
-                if not self.port and not self.practice and not p.get("npc"):
+                if not self.port and not self.practice and self.room["mode"]=="dm" and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
                             self.api.break_cover(self.room,i,30,self.now)
@@ -828,6 +829,8 @@ class Arena:
                            base=KITS[key][0],cap=KITS[key][0],a=pi,brine=0,wall_end=0,alive=True)
                 reset(bot,True)
                 self.units.append(bot)
+        elif self.room["mode"]=="dm2":
+            self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in self.api.HALL["heals"]]
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)

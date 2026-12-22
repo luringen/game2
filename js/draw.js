@@ -168,7 +168,7 @@ export function deckCover(ctx,b,ghost=false){
   glow(ctx,x,y,112,ghost?"#36b59b28":"#ffa23855");
 }
 
-function flagshipFloor(ctx,w,h){
+export function flagshipFloor(ctx,w,h){
     oak(ctx,w,h,true);
     // Stain only the bare boards. Keep the lanterns and embroidered gold bright.
     ctx.save();ctx.globalCompositeOperation="multiply";

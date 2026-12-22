@@ -121,7 +121,7 @@ function mantle(c){
 }
 
 let parts;
-export function sternKraken(c,t){
+export function sternKraken(c,t,breach=false){
   if(!portrait.naturalWidth)return;
   if(!parts)parts={head:layer(480,460,mantle),arms:arms.map(path=>layer(480,1120,ctx=>tentacle(ctx,path)))};
   c.save();c.translate(776,638);
@@ -137,7 +137,9 @@ export function sternKraken(c,t){
     }
   }
   pair(0);pair(1);pair(2);pair(3);
-  c.save();c.translate(0,breath*4);
+  c.save();
+  if(breach){c.rotate(-Math.PI/2);c.scale(1.64,1.64)}
+  c.translate(0,breath*4);
   c.scale(1.07,1.1);c.rotate(.115+breath*.009);
   // A soft recess joins the mantle to the roots of the arms.
   glow(c,0,-42,223,"#060611");

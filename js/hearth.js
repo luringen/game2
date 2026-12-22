@@ -94,7 +94,7 @@ function winterView(c,x,y,w,h){
   c.restore();
 }
 
-function hearth(c){
+export function hearth(c){
   c.save();c.translate(1284,315);
   glow(c,0,0,284,"#ff81276e");
   box(c,-141,-196,282,219,9,"#1b1520","#ad8457");
@@ -160,7 +160,7 @@ function candlelight(c,t){
   }
 }
 
-function relicTable(c,[x,y,w,h]){
+export function relicTable(c,[x,y,w,h]){
   c.save();c.translate(x+w/2,y+h/2);
   c.shadowBlur=22;c.shadowOffsetY=16;c.shadowColor="#05060bec";
   box(c,-w/2,-h/2,w,h,42,"#24121a","#9f6b36");
@@ -188,7 +188,7 @@ function relicTable(c,[x,y,w,h]){
   c.restore();
 }
 
-function relicLight(c,t){
+export function relicLight(c,t){
   const [x,y,w,h]=cabin.tables[0],pulse=.5-.5*Math.cos(t*1.72);
   c.save();c.translate(x+w/2,y+h/2-9);
   c.globalCompositeOperation="screen";
@@ -253,6 +253,10 @@ export function winterLife(c,t,focus,{player,detail,top,bottom}){
   if(focus>2930)return;
   relicLight(c,t);relicStorm(c,t,player);
   candlelight(c,t);
+  firelight(c,t,detail);
+}
+
+export function firelight(c,t,detail){
   c.save();c.translate(1284,315);
   const heat=Math.sin(t*7)+.5*Math.sin(t*17);
   c.globalCompositeOperation="screen";

@@ -13,6 +13,8 @@ import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
+import {hall} from "./grand-hall.js";
+import {buildHall,drawHall,hallFire} from "./hall-art.js";
 import {hullContact,DM_X,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
 import {playOfGame,startReplay,treasureArt} from "./highlights.js";
@@ -386,7 +388,7 @@ export class Game {
   }
 
   get pitchScale(){
-    return !this.input.touch&&(this.place==="hub"||this.mode==="dm"&&!this.chase) ? .91 : 1;
+    return !this.input.touch&&(this.place==="hub"||(this.mode==="dm"||this.mode==="dm2")&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
@@ -1507,6 +1509,7 @@ export class Game {
   }
 
   collectPacks() {
+    if(this.mode==="dm2")return; // Server-owned healing pickups only.
     if (this.online) {
       const f = this.player;
       if (!f || f.respawn > 0 || f.hp >= f.maxHp || !this.net) return;
@@ -1574,7 +1577,7 @@ export class Game {
   }
 
   spawnAwayFromCrowd() {
-    const spots=this.mode==="dm"?DM_SPAWNS:SPAWNS;
+    const spots=this.mode==="dm2"?hall.spawns.map(([x,y])=>({x,y})):this.mode==="dm"?DM_SPAWNS:SPAWNS;
     let best = spots[0];
     let bestScore = -1;
     for (const spot of spots) {
@@ -1600,7 +1603,7 @@ export class Game {
       for (const box of this.blocks) {
         if (circleHitsBox(x, y, 22, box)) blocked = true;
       }
-      if ((this.mode==="dm"?hullContact(x,y,22):!wideDeck(this.mode)&&inLagoon(x,y,22)) || inPalm(x, y, 22)) blocked = true;
+      if ((this.mode==="dm"?hullContact(x,y,22):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(x,y,22)) || inPalm(x, y, 22)) blocked = true;
       if (!blocked) return { x, y };
     }
     return { x: 400, y: 400 };
@@ -1645,7 +1648,7 @@ export class Game {
       }
       if(this.port&&dry(this,ent.x,ent.y))ent.shore=[ent.x,ent.y];
       if (this.place !== "hub") {
-        if(!this.port&&!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
+        if(!this.port&&this.mode!=="dm2"&&!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
           const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
           if (dx * dx + dy * dy < 1) pushOutEllipse(ent, lagoon);
@@ -1697,8 +1700,8 @@ export class Game {
       const key=nextMode+":"+mapId;
       if(this.arenaKey!==key){
         this.arenaArt?.close?.();
-        this.arenaArt=buildRoomCanvas(nextMode,mapId);
-        finishDeck(this.arenaArt,nextMode);
+        this.arenaArt=nextMode==="dm2"?buildHall():buildRoomCanvas(nextMode,mapId);
+        if(nextMode!=="dm2")finishDeck(this.arenaArt,nextMode);
         this.arenaKey=key;
       }
       this.room=this.arenaArt;
@@ -2662,7 +2665,7 @@ export class Game {
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
         if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<this.bounds.minY+8||g.y>this.bounds.maxY-8||
-           (this.place!=="hub"&&(this.mode==="dm"?hullContact(g.x,g.y,8):!wideDeck(this.mode)&&inLagoon(g.x,g.y,8)))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+           (this.place!=="hub"&&(this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8)))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -3253,7 +3256,7 @@ export class Game {
     if (msg.ctf) this.ctf = msg.ctf;
     for (const f of this.fighters) f.bounty = !this.chase && f.id === msg.bounty;
     this.podiumRows = msg.podium || [];
-    if (mode==="dm") this.items.length=0;
+    if (mode==="dm"||mode==="dm2") this.items.length=0;
     else if (msg.items) this.applyServerItems(msg.items);
     if (COINS_ON && msg.coins) this.applyServerCoins(msg.coins);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0 && !this.hasUlt(this.player)) this.giveUlt(this.player);
@@ -3393,7 +3396,8 @@ export class Game {
     ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
-    const inset = this.port?0:dm?WALL:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
+    const indoor=this.place==="arena"&&this.mode==="dm2";
+    const inset = this.port||indoor?0:dm?WALL:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     this.bank=inset;
     this.sky=voyage(this);
     const width = this.room.width - inset*2;
@@ -3402,7 +3406,8 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
-    if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
+    else if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
@@ -3423,10 +3428,10 @@ export class Game {
       }
     }
     this.v2=dm&&!!this.renderDeck?.(left,top,2*halfW,2*halfH);
-    if(!this.port&&!this.v2)ctx.drawImage(this.room,dm?DM_X:0,0);
+    if(!indoor&&!this.port&&!this.v2)ctx.drawImage(this.room,dm?DM_X:0,0);
     if(dm){shipRig(ctx,this.calm?0:this.time,this.sky,{left,top,right:left+2*halfW,bottom:top+2*halfH});ctx.clip(hullPath)}
     if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
-    else if(this.place!=="hub"&&!wideDeck(this.mode)){
+    else if(!indoor&&this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
       drawRoomLife(ctx,dm&&this.calm?0:this.time,false,!dm);
@@ -3434,9 +3439,9 @@ export class Game {
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
     }
 
-    lightDeck(ctx,this,left,top,halfW*2,halfH*2);
+    if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
-    if(!this.port)drawBeachLife(ctx, {
+    if(!indoor&&!this.port)drawBeachLife(ctx, {
       grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,
@@ -3458,12 +3463,12 @@ export class Game {
       touch: !!this.input.touch,
     });
 
-    if(!this.port)tideWater(ctx,this);
-    if(!this.port)harbour(ctx,this,this.calm?0:this.time);
+    if(!indoor&&!this.port)tideWater(ctx,this);
+    if(!indoor&&!this.port)harbour(ctx,this,this.calm?0:this.time);
     if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
     if (!this.online&&this.place !== "hub" && !this.chase && !this.frozen) {
-      if(!this.port)for (const pack of this.packs) drawPack(ctx, pack, this.time);
+      if(!indoor&&!this.port)for (const pack of this.packs) drawPack(ctx, pack, this.time);
     }
     for(const coin of this.doubloons||[])drawDoubloon(ctx,coin,this.calm?0:this.time);
     if(this.treasure)treasureArt(ctx,this.treasure,this.calm?0:this.time);
@@ -3506,7 +3511,8 @@ export class Game {
       ctx.save();
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
-      if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm);
+      if(indoor)hallFire(ctx,f,this,true);
+      else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
@@ -3531,7 +3537,8 @@ export class Game {
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
         }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
-        if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
+        if(indoor)hallFire(ctx,f,this,false);
+        else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();

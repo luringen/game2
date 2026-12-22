@@ -469,7 +469,7 @@ document.querySelector("#play").onclick=async()=>{
 };
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
-const modeNames={harbor:"Dead Man's Harbor",dm:"Deathmatch",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};
+const modeNames={harbor:"Dead Man's Harbor",dm:"Deathmatch",dm2:"Deathmatch2",hill:"King of the Hill",ctf:"Capture the Flag",monster:"Monster Mode"};
 modes.onpointerdown=e=>e.stopPropagation();
 modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
