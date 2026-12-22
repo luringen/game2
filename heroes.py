@@ -91,6 +91,7 @@ def rank(p,slot):
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 AUTO_RANGE = 430
+FOCUS_RANGE = 900
 AUTO_SPEED = 620
 AUTO_LIFETIME = 1.6
 THUNDER_RADIUS = 128
@@ -132,7 +133,7 @@ def public(p,now):
     if now<p["shadow"]:wait=0
     return dict(skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
-                focus=p.get("focus"),flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
+                focus=p.get("focus"),autoRange=AUTO_RANGE,flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -273,9 +274,9 @@ class Arena:
         best=float("inf")
         for v in self.targets(p):
             if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
-            if dist(origin,pos(v))>AUTO_RANGE:continue
+            if dist(origin,pos(v))>FOCUS_RANGE:continue
             score=dist(cursor,pos(v))
-            if score<best and self.api.clear_shot(self.room,origin,pos(v)):
+            if score<best:
                 best=score
                 p.update(manual=True,focus=v["id"])
 
@@ -296,6 +297,11 @@ class Arena:
             if not current and not ready:continue
             if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
             d=dist(origin,pos(v))
+            # Manual focus survives brief cover and movement beyond firing range.
+            if current and p.get("manual") and d<=FOCUS_RANGE:
+                if d>AUTO_RANGE or not self.api.clear_shot(self.room,origin,pos(v)):return
+                target=v
+                break
             if d>AUTO_RANGE:continue
             priority=(not current,v["hp"]+v.get("shield",0)>damage,d)
             if best is not None and priority>=best:continue

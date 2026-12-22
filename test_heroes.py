@@ -751,11 +751,28 @@ class Deathmatch(TestCase):
         sim.now+=1
         sim.shots.clear()
         sim.auto_attack(p)
+        self.assertFalse(sim.shots)
+        self.assertEqual(p["focus"],far["id"])
+        sim.select_target(p,(3240,502))
+        sim.auto_attack(p)
+        self.assertEqual(sim.shots[-1]["target"],near["id"])
+        sim.select_target(p,(3410,502))
+        sim.now+=1
+        sim.auto_attack(p)
+        self.assertEqual(p["focus"],far["id"])
         self.assertEqual(len(sim.shots),1)
+        p.update(x=3100)
+        with patch.object(server,"clear_shot",return_value=False):
+            sim.auto_attack(p)
+            self.assertEqual(p["focus"],far["id"])
+            self.assertEqual(len(sim.shots),1)
+        sim.auto_attack(p)
+        self.assertEqual(sim.shots[-1]["target"],far["id"])
+        far.update(x=4100)
+        sim.now+=1
+        sim.auto_attack(p)
         self.assertEqual(p["focus"],near["id"])
         self.assertFalse(p["manual"])
-        sim.select_target(p,(3410,502))
-        self.assertEqual(p["focus"],near["id"])
 
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)

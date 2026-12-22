@@ -124,7 +124,7 @@ export function abilities(h){
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","target",0,1);
-  Object.assign(list.at(-1),{name:"Target",desc:"Prioritize the enemy nearest your cursor within attack range.",icon:"target"});
+  Object.assign(list.at(-1),{name:"Target",desc:"Focus the enemy nearest your cursor. Fire when in range.",icon:"target"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});

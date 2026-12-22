@@ -364,11 +364,13 @@ export function battleArt(c,g){
     const npc=b.units.find(u=>u[0]===focus&&u[4]>0);
     if(fighter||npc){
       c.save();
-      c.translate(fighter?fighter.x:npc[2],(fighter?fighter.y:npc[3])-7);
+      const x=fighter?fighter.x:npc[2],y=fighter?fighter.y:npc[3];
+      const distant=Math.hypot(x-g.player.x,y-g.player.y)>g.player.hero.autoRange;
+      c.translate(x,y-7);
       const r=50+1.6*Math.sin(t*5);
       for(let i=0;i<4;i++){
         c.rotate(tau/4);
-        for(const [color,width] of [["#301907",5],["#ffdb79",2.5]])
+        for(const [color,width] of [["#301907",5],[distant?"#92caff":"#ffdb79",2.5]])
           line(c,color,width,r+6,-7,r-3,0,r+6,7);
       }
       c.restore();
