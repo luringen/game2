@@ -121,8 +121,8 @@ export function abilities(h){
     if(state?.skillsPaused)Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","sniper",state?.sniper,2.8);
-  Object.assign(list.at(-1),{name:"Sniper",desc:"39 damage. Pierces cover.",icon:"sniper",max:2.8});
+  add("hook","M2","thunder",state?.thunder,5);
+  Object.assign(list.at(-1),{name:"Thunderfall",desc:"44 damage after 1 second.",icon:"arc",max:5});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -213,7 +213,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
+  if(i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
   else icon(c,a.icon||a.id,x,y,44,col);
   c.shadowBlur=0;c.globalAlpha=1;
   if(a.cd>0&&!a.locked){
@@ -259,7 +259,7 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  label(c,"M1   Pistol    ·    M2   Sniper"+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-137,14,gold,455);
+  label(c,"Auto Pistol  |  M1 Sniper"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"")+"  |  M2 Thunderfall"+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-137,14,gold,455);
   c.restore();
 }
 function header(c,h,w){

@@ -89,7 +89,11 @@ ACTIVE_KITS = set()
 def rank(p,slot):
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
+AUTO_RANGE = 430
+THUNDER_RADIUS = 128
+
 def spec(p,slot):
+    if slot=="thunder":return 44,5,670
     skill=arcana.skill(p["look"],slot)
     if skill:return 0,skill[2],700
     if slot=="q":
@@ -97,7 +101,7 @@ def spec(p,slot):
         return skill[2],skill[3],skill[6]
     if slot=="s":return VOID[3],VOID[4],VOID[0]*VOID[1]
     if slot=="e":return 0,KITS[p["look"]][2],650
-    return 32,.5,760
+    return 32,.5,AUTO_RANGE
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
@@ -128,7 +132,7 @@ def public(p,now):
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
-                dash=[left(t) for t in p["dashes"] if t>now],hook=wait,sniper=left(p["cd"].get("s",0)),recast=next((b["button"] for b in p.get("recasts",[]) if b["left"]>0),None))
+                dash=[left(t) for t in p["dashes"] if t>now],hook=wait,thunder=left(p["cd"].get("thunder",0)),sniper=left(p["cd"].get("s",0)),recast=next((b["button"] for b in p.get("recasts",[]) if b["left"]>0),None))
 
 
 def award(room,p,xp,coins=0):
@@ -259,13 +263,30 @@ class Arena:
         self.barrels=[b for b in self.barrels if b["p"] is not p]
         self.zones=[z for z in self.zones if z["p"] is not p]
 
+    def auto_attack(self,p):
+        if (not p["alive"] or p["dodge"] or p.get("hidden",0)>self.now or
+            p["cd"].get("a",0)>self.now or p.get("root",0)>self.now or
+            p.get("stun_end",0)>self.now or p.get("wall_end",0)>self.now):
+            return
+        origin=pos(p)
+        nearest=AUTO_RANGE
+        target=None
+        for v in self.targets(p):
+            if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
+            d=dist(origin,pos(v))
+            if d<=nearest and self.api.clear_shot(self.room,origin,pos(v)):
+                nearest,target=d,v
+        if target:
+            self.cast(p,"a",atan2(target["y"]-p["y"],target["x"]-p["x"]))
+
     def cast(self,p,slot,a,d=300,drag=None):
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
-        if slot not in ("a","s","q","e","r","dash","hook","move"):return
+        if slot=="thunder" and key!="jarl":return
+        if slot not in ("a","s","thunder","q","e","r","dash","hook","move"):return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
         again=arcana.cast_again(p,slot)
@@ -309,6 +330,10 @@ class Arena:
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd
         if slot!="move":p["hidden"]=0
+        if slot=="thunder":
+            x,y=arcana.point(pos(p),a,max(0,min(d,length)))
+            self.zones.append(dict(p=p,slot=slot,x=x,y=y,r=THUNDER_RADIUS,end=now+1,damage=damage))
+            return
         # The existing sniper art and audio use the internal "r" shot tag.
         event_slot={"s":"r","r":"ultimate","move":"mobility"}.get(slot,slot)
         self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
@@ -450,6 +475,14 @@ class Arena:
         return now<z["end"]
 
     def update_zone(self,z,dt):
+        if z["slot"]=="thunder":
+            if self.now<z["end"]:return True
+            owner=z["p"]
+            self.emit("thunder",id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
+            for v in list(self.targets(owner)):
+                if dist(pos(v),pos(z))<=z["r"]:
+                    self.hit(owner,v,z["damage"],"thunder",atan2(v["y"]-z["y"],v["x"]-z["x"]))
+            return False
         if z["slot"]=="sigil":return spells.resolve(self,z,BODY_RADIUS,cap)
         if z["slot"]=="wave":return self.advance_wave(z)
         if self.now>=z["end"]:return False
@@ -564,6 +597,7 @@ class Arena:
         self.barrels=[k for k in self.barrels if k["end"]>now and k["p"]["id"] in self.room["players"]]
         self.magic.tick(dt)
         self.npcs(dt)
+        for p in self.room["players"].values():self.auto_attack(p)
         self.shots=[b for b in self.shots if b["p"].get("npc") or b["p"]["id"] in self.room["players"]]
         # Never sweep a respawn, rewind or teleport across the map.
         motion={}
@@ -736,20 +770,7 @@ class Arena:
                            key=lambda p:dist(pos(p),pos(v)),default=None)
                 if target:
                     v["a"]=atan2(target["y"]-v["y"],target["x"]-v["x"])
-                # Walk back to the patrol after a pull rather than snapping home.
-                x,y=v["home"]
-                i=v["lane"]
-                clock=now-self.room["started"]
-                phase=clock*(.8+i*.2)+i*2
-                dx=x+(184 if i==1 else 340)*cos(phase)-v["x"]
-                dy=y+26*sin(clock*2+i)+15*sin(phase*3.1)-v["y"]
-                # Strafe across the nearest shooter's aim while staying in the lane.
-                if target and dist(pos(target),pos(v))<670:
-                    weave=46*sin(clock*3.2+i)
-                    dx-=sin(v["a"])*weave
-                    dy+=cos(v["a"])*weave
-                step=min(hypot(dx,dy),dt*460*(.63 if v["brine"]>now else 1))
-                self.push(v,atan2(dy,dx),step,patrol=True)
+                v["x"],v["y"]=v["home"]
                 continue
             if self.port:self.island_enemy(v,dt)
 

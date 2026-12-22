@@ -2253,7 +2253,8 @@ def tick_bots(room, dt, now):
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
-            for slot in ("r","q","e","s","a"):
+            for slot in ("r","q","e","thunder","s"):
+                if slot=="thunder" and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
@@ -3337,6 +3338,7 @@ async def handle_message(session, writer, host, raw):
             return
     if room["phase"] in ("play","hub"):
         if kind=="cast":
+            if msg.get("slot")=="a":return  # Basic attacks are server driven.
             battle=room.get("battle")
             if battle and player.get("hero_key")==player["look"] and battle.practice==(room["phase"]=="hub"):
                 battle.now=combat_time(room)

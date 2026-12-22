@@ -188,6 +188,9 @@ class Deathmatch(TestCase):
         self.assertGreater(self.rook["dash_end"],self.now)
 
     def setUp(self):
+        # Isolate manual spell damage in the legacy kit tests.
+        if self._testMethodName!="test_auto_range":
+            self.enterContext(patch.object(heroes.Arena,"auto_attack",lambda sim,p:None))
         # Keep exercising the saved kits while they are disabled in live play.
         self.enterContext(patch.object(heroes,"ACTIVE_KITS",set(heroes.KITS)))
         self.now=2000.
@@ -604,7 +607,7 @@ class Deathmatch(TestCase):
         zone.update(x=bot["x"],slot="ice")
         sim.update_zone(zone,.05)
         sim.npcs(.05)
-        self.assertAlmostEqual(heroes.dist(after,heroes.pos(bot)),23*.63)
+        self.assertEqual(heroes.pos(bot),bot["home"])
 
     def test_jet_volley(self):
         self.wick.update(look="jet")
@@ -614,23 +617,48 @@ class Deathmatch(TestCase):
         self.assertEqual(len(self.sim.shots),7)
         self.assertEqual(len(self.sim.magic.effects),2)
 
-    def test_training_patrol(self):
+    def test_training_stationary(self):
         sim=heroes.Arena(server,self.room,True)
         self.assertEqual(len(sim.units),5)
         for x,y,w,h in server.RANGE_COVER:
             self.assertTrue(sim.blocked(x+w/2,y+h/2,7))
         for dx in (0,-105):
             self.assertFalse(sim.blocked(heroes.TRAP[0]+dx,heroes.TRAP[1],20))
-        paths=[[] for v in sim.units]
         for i in range(220):
             sim.tick(.05,self.now+i*.05)
-            for path,v in zip(paths,sim.units):
-                if path:self.assertLessEqual(heroes.dist(path[-1],heroes.pos(v)),23.01)
-                path.append(heroes.pos(v))
-        for i,path in enumerate(paths):
-            x,y=zip(*path)
-            self.assertGreater(max(x)-min(x),350 if i==1 else 650)
-            self.assertGreater(max(y)-min(y),50)
+            for v in sim.units:self.assertEqual(heroes.pos(v),v["home"])
+
+    def test_auto_range(self):
+        self.room.update(phase="hub",players={"wick":self.wick})
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(x=2979,y=502,look="jarl",dodge=False,root=0)
+        heroes.reset(p,True)
+        sim.now=self.now
+        sim.tick(.05,self.now)
+        self.assertFalse(sim.shots)
+        p.update(x=2980)
+        sim.tick(.05,self.now)
+        sim.tick(.05,self.now)
+        self.assertEqual(len(sim.shots),1)
+        self.assertEqual(sim.shots[0]["a"],0)
+
+    def test_thunder(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(look="jarl",x=3100,y=502)
+        heroes.reset(p,True)
+        sim.now=self.now
+        sim.cast(p,"thunder",0,310)
+        v=sim.units[1]
+        hp=v["hp"]
+        zone=sim.zones[0]
+        sim.now+=.99
+        self.assertTrue(sim.update_zone(zone,.05))
+        self.assertEqual(v["hp"],hp)
+        sim.now=self.now+1
+        self.assertFalse(sim.update_zone(zone,.05))
+        self.assertEqual(v["hp"],hp-44)
 
     def test_shatter(self):
         p=self.wick
@@ -930,7 +958,9 @@ class Deathmatch(TestCase):
         async def play():
             for p in self.room["players"].values():
                 p.update(bot=False,y=200+300*list(heroes.KITS).index(p["look"]))
-                for slot in "aqer":
+                await send(p,"a")
+                self.assertNotIn("a",p["cd"])
+                for slot in ("s","q","e","r"):
                     p.update(level=1)
                     await send(p,slot)
                     self.assertGreater(p["cd"][slot],self.now)
