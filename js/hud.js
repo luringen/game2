@@ -1,11 +1,9 @@
-import {weapon} from "./arsenal.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
-import {cooldown} from "./winter.js";
-import {drawCharacter,compassSight} from "./draw.js";
+import {drawCharacter,compassSight,SPRITES} from "./draw.js";
 import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
@@ -129,17 +127,10 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??2,bars:(h.port?[0]:[0,1]).map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
 }
-// Icon bounds in the selection scenes, in 1672 x 941 artwork coordinates.
-// Keep only the current pirate's illustration in memory.
-const skills={
-  jarl:[1035,303,134],jet:[1039,279,158],astra:[1034,290,147],
-  echo:[1036,283,145],tick:[1040,291,151],wick:[1046,279,152],
-  rook:[1051,288,169],hex:[1065,293,151],riptide:[1039,295,140],
-  pearl:[1043,283,163],brine:[1046,293,151],dredge:[1038,292,161]
-};
+const slotArt=["blade","ward","flintlock","bullet","shield","dash"];
 let scene,sceneKey;
 function crewArt(look){
-  if(!skills[look.key])return;
+  if(!look.name)return;
   if(sceneKey!==look.key){
     sceneKey=look.key;
     scene=new Image();
@@ -156,11 +147,9 @@ function gilt(c,y,h){
   ["#fff2c0","#c68839","#ffdf92","#83552b","#ffdb83"].forEach((v,i)=>g.addColorStop(i/4,v));
   return g;
 }
-function frame(c,x,y,w,h,cut,background,rim){
-  c.beginPath();c.moveTo(x+cut,y);c.lineTo(x+w-cut,y);c.lineTo(x+w,y+cut);
-  c.lineTo(x+w,y+h-cut);c.lineTo(x+w-cut,y+h);c.lineTo(x+cut,y+h);
-  c.lineTo(x,y+h-cut);c.lineTo(x,y+cut);c.closePath();
-  c.fillStyle=background;c.fill();c.strokeStyle=rim;c.lineWidth=1.35;c.stroke();
+function plaque(c,key,x,y,w,h){
+  if(SPRITES[key])c.drawImage(SPRITES[key],x,y,w,h);
+  else panel(c,x,y,w,h,gold);
 }
 function meter(c,x,y,w,h,ratio,danger=false){
   c.beginPath();c.roundRect(x,y,w,h,h/2);
@@ -179,19 +168,19 @@ function vitals(c,h,w,art){
   c.translate(h.touch&&h.lounge?46:0,h.lounge?(narrow?40:0):w<1360?54:0);
   const size=narrow?Math.min(.66,(w-50)/432):Math.max(.66,scale);
   c.scale(size,size);
-  const fade=c.createLinearGradient(0,0,436,0);
-  fade.addColorStop(0,"#040711f0");fade.addColorStop(.9,"#040711b8");fade.addColorStop(1,"#04071100");
-  c.fillStyle=fade;c.fillRect(0,12,436,37);
-  c.strokeStyle=gilt(c,18,28);c.lineWidth=1.4;
-  c.beginPath();c.moveTo(81,43);c.lineTo(156,43);c.quadraticCurveTo(168,43,174,31);c.stroke();
-  meter(c,171,20,252,24,f.hp/s.cap,f.hp/s.cap<.35);
+  if(SPRITES.portrait){
+    // Preserve the round bezel while shortening its nameplate to fit the level.
+    c.drawImage(SPRITES.portrait,0,0,178,156,5,0,134,111);
+    c.drawImage(SPRITES.portrait,280,0,87,156,139,0,55,111);
+  }else panel(c,15,32,175,46,gold);
+  plaque(c,"xp",161,34,270,41);
+  meter(c,181,43,231,23,f.hp/s.cap,f.hp/s.cap<.35);
   c.shadowColor="#020711";c.shadowBlur=4;
-  label(c,"Lv "+(f.level||1),134,31,18,gold);
-  label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,32,17);
-  c.beginPath();c.arc(64,57,43,0,Math.PI*2);c.fillStyle="#071322";c.fill();
-  c.lineWidth=3;c.strokeStyle=gilt(c,14,86);c.stroke();c.clip();c.shadowBlur=0;
-  if(art)c.drawImage(art,749,565,174,174,21,14,86,86);
-  else c.drawImage(portraitArt(f),21,14,86,86);
+  label(c,"Lv "+(f.level||1),143,54,18,gold,48);
+  label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
+  c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
+  if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
+  else c.drawImage(portraitArt(f),32,22,66,66);
   c.restore();
 }
 function lobbyTitle(c,w){
@@ -212,26 +201,30 @@ function lobbyTitle(c,w){
   }
   c.restore();
 }
-const bladeEdge=new Path2D("M-12 9L22 -24Q16 0 -7 14Z");
-const hookSpine=new Path2D("M-10 12L9 -10Q23 -25 24 -9Q25 2 11 4L14 -2");
-function etchedWeapon(c,x,y,hook){
-  c.save();c.translate(x,y);c.lineJoin="round";c.lineCap="round";
-  const metal=gilt(c,-22,46);
-  c.fillStyle=metal;c.strokeStyle=metal;
-  if(hook){
-    c.lineWidth=5;c.stroke(hookSpine);
-    c.strokeStyle="#fff6c2";c.lineWidth=1.3;c.stroke(hookSpine);
-    c.strokeStyle=metal;c.lineWidth=2;
-    for(let i=0;i<4;i++){
-      c.beginPath();c.ellipse(-10-i*4,11+i*4,2,4,.78,0,Math.PI*2);c.stroke();
-    }
-    c.rotate(.74);
-    for(const y of [-12,0,9])c.fillRect(-6,y,12,3);
-  }else{
-    c.fillStyle="#712393";c.fill(bladeEdge);c.strokeStyle="#ffd2ff";c.lineWidth=1.7;c.stroke(bladeEdge);
-    c.strokeStyle="#ffaaff";c.beginPath();c.moveTo(-8,10);c.lineTo(15,-13);c.stroke();
-    c.rotate(.76);c.fillStyle=metal;c.fillRect(-2,14,4,17);
-    c.fillRect(-10,13,20,3);c.fillRect(-4,28,8,3);
+function skillTile(c,a,i,x,y,h,col){
+  const ready=i===2&&!a.locked&&!a.cd&&!a.on;
+  const pulse=h.calm?0:(1+Math.sin(h.time*3))*.5;
+  c.save();
+  if(a.on||a.flash||ready){
+    c.shadowBlur=ready?5+9*pulse:12;
+    c.shadowColor=ready?gold:mint;
+  }
+  if(a.locked)c.globalAlpha=.68;
+  if(SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
+  else icon(c,a.icon||a.id,x,y,44,col);
+  c.shadowBlur=0;c.globalAlpha=1;
+  if(a.cd>0&&!a.locked){
+    c.save();c.beginPath();c.roundRect(x-34,y-31,68,62,10);c.clip();
+    c.beginPath();c.moveTo(x,y);
+    c.arc(x,y,48,-Math.PI/2,Math.PI*(1.5-2*Math.max(0,Math.min(1,a.fill))));
+    c.fillStyle="#02091bb0";c.fill();c.restore();
+  }
+  if(a.on||ready||a.flash){
+    c.globalCompositeOperation="lighter";
+    c.globalAlpha=ready ? .16+.34*pulse:.56;
+    if(SPRITES.border)c.drawImage(SPRITES.border,x-38,y-37,76,74);
+    c.globalCompositeOperation="source-over";c.globalAlpha=1;
+    if(a.on)line(c,x-21,y-27,42,1,mint);
   }
   c.restore();
 }
@@ -243,35 +236,17 @@ function bar(c,h,w,height){
   c.save();c.translate(w/2,height-8);
   const scale=Math.min(1,w/(h.touch?970:670),height/575);c.scale(scale,scale);
   const ratio=level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
-  const dark="#030a12ed",trim="#886330";
-  frame(c,-240,-147,480,26,10,dark,"#745832");
-  frame(c,-240,-117,480,19,8,dark,"#483520");
+  plaque(c,"panel",-245,-154,490,34);
+  plaque(c,"panel",-245,-122,490,26);
   label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+xp[level],-182,-107,13,gold,108);
-  meter(c,-120,-112,357,9,ratio);
+  plaque(c,"xp",-127,-118,363,18);
+  line(c,-101,-111,312,ratio);
+
   const list=abilities(h);
   for(const [i,a] of list.entries()){
     const x=(i-2.5)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
-    const bg=c.createRadialGradient(x,y,1,x,y,43);
-    bg.addColorStop(0,col+"40");bg.addColorStop(1,"#050911");
-    if(a.on||a.flash){c.shadowBlur=13;c.shadowColor=col}
-    frame(c,x-34,y-31,68,62,7,bg,a.on?mint:gilt(c,y-31,62));
-    c.shadowBlur=0;
-    c.save();c.clip();
-    if(i===1&&art&&!k.move&&["wick","dredge"].includes(f.look.key)){
-      const [u,v,n]=skills[f.look.key];
-      c.drawImage(art,u+6,v+6,n-12,n-16,x-33,y-30,66,60);
-    }else{
-      c.shadowBlur=5;c.shadowColor=col;
-      if(i===3){
-        c.save();c.translate(x,y);c.rotate(-.64);
-        weapon(c,"sniper",-30,-1);
-        c.restore();
-      }else if(i===4&&!k.move)etchedWeapon(c,x,y,true);
-      else icon(c,a.icon||a.id,x,y,44,col);
-    }
-    c.restore();
+    skillTile(c,a,i,x,y,h,col);
     if(a.timer){
-      c.beginPath();c.moveTo(x,y);c.arc(x,y,30,-Math.PI/2,Math.PI*(1.5-2*a.fill));c.fillStyle="#02091b99";c.fill();
       c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
       label(c,a.timer,x+16,y+19,15,"#fff9e2",27);
     }
@@ -281,7 +256,7 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  label(c,"M1   Pistol    ·    M2   Sniper"+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-134,14,gold,455);
+  label(c,"M1   Pistol    ·    M2   Sniper"+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-137,14,gold,455);
   c.restore();
 }
 function header(c,h,w){
@@ -294,20 +269,21 @@ function header(c,h,w){
   const seconds=Math.max(0,Math.ceil(h.remaining||0)), urgent=!h.port&&!h.lounge&&seconds<=10;
   const col=urgent||h.chase?hot:mint;
   if(urgent&&!h.calm){ c.shadowColor=hot; c.shadowBlur=13+8*Math.sin(h.time*10); }
-  panel(c,mid-tw/2,5,tw,43,col,urgent?"#481523ee":"#041624f5");c.shadowBlur=0;
+  plaque(c,"clock",mid-tw/2-2,2,tw+4,49);c.shadowBlur=0;
   text(c,h.port?"ISLE":h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
   h.rows.slice(0,4).forEach((r,i)=>{
     const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
     const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
-    panel(c,x,7,width-3,37,r.isPlayer?mint:"#34536a",r.isPlayer?"#063d44ee":"#071625e8");
-    portrait(c,r,x+16,tiny?19:25,tiny?26:36);
+    if(r.isPlayer){c.shadowColor=mint;c.shadowBlur=6}
+    plaque(c,"score",x,4,width-3,44);c.shadowBlur=0;
+    portrait(c,r,x+width*.16,tiny?19:25,Math.min(width*.216,tiny?23:33));
     if(h.mode==="dm"&&h.phase==="play"&&h.player.nemeses?.includes(r.id)){
       panel(c,x+3,39,width-9,15,"#fa5974","#681636");
       text(c,"NEMESIS",x+width/2,47,10,"#fff",width-13);
     }
     const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm");
-    text(c,r.name,tiny?x+width/2:x+width/2+3,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-9:width-66);
-    if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width/2+3,34,10,gold);
+    text(c,r.name,tiny?x+width/2:x+width*.56,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-12:width*.52);
+    if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width*.56,34,10,gold);
     text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     if(r.team && !h.lounge){
       c.fillStyle=r.team==="blue"?"#429aff":hot;

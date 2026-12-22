@@ -48,10 +48,12 @@ export function embroidery(c,x=1820,y=720,deck=false){
     for(const d of [-1,1]){
       c.save();c.scale(d,1);
       stroke(c,flourish,"#080c1dbb",4);stroke(c,flourish,gold,1.5);
+      if(deck){c.restore();continue}
       c.fillStyle=d===1?"#c09b575e":"#67ab9955";
       c.fill(new Path2D("M0 -266 L16 -216 0 -136Z"));
       c.restore();
     }
+    if(deck)continue; // The deck sprite supplies its own points and jewels.
     c.save();c.translate(0,-278);c.scale(1.4,1.4);
     c.fillStyle="#07232d";c.fill(shard);stroke(c,shard,"#d4ad68",1);
     c.fillStyle="#74c1b4";c.fill(star);c.restore();

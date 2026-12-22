@@ -22,7 +22,7 @@ function facet(c, color, points) {
   c.fill();
 }
 
-export function drawCrystal(c,item,t,level) {
+export function drawCrystal(c,item,t,level,gem) {
   const drop = item.kind === "drop";
   const hot = level === 9 || level === 14;
   const rim = drop ? "#ff85dd" : hot ? "#ffce46" : "#62fff2";
@@ -40,18 +40,30 @@ export function drawCrystal(c,item,t,level) {
   c.translate(0,-6+Math.sin(t*3+item.x)*4);
   glow(c,0,0,48,rim+"a0");
   c.save();
-  c.scale(.93+.07*Math.cos(t*4),1);
-  facet(c,ink,[[0,-26],[20,-6],[0,22],[-20,-6]]);
-  facet(c,mid,[[0,-22],[17,-6],[0,18],[-17,-6]]);
-  facet(c,rim,[[0,-22],[17,-6],[-17,-6]]);
-  facet(c,"#ffffffce",[[-17,-6],[0,-22],[-8,-6],[0,18]]);
-  facet(c,"#5b1d975e",[[17,-6],[8,-6],[0,18]]);
-  facet(c,"#fff9cb",[[4,-16],[-6,0],[-1,-1],[-3,9],[7,-6],[2,-5]]);
+  if(gem){
+    const spin=t*2.35+item.x;
+    c.rotate(.11*Math.sin(spin));
+    c.scale(.55+.45*Math.abs(Math.cos(spin)),1);
+    c.drawImage(gem,-21,-27,42,51);
+    c.globalCompositeOperation="lighter";
+    glow(c,9*Math.sin(spin),-6,9,"#aaffff99");
+  }else{
+    c.scale(.93+.07*Math.cos(t*4),1);
+    facet(c,ink,[[0,-26],[20,-6],[0,22],[-20,-6]]);
+    facet(c,mid,[[0,-22],[17,-6],[0,18],[-17,-6]]);
+    facet(c,rim,[[0,-22],[17,-6],[-17,-6]]);
+    facet(c,"#ffffffce",[[-17,-6],[0,-22],[-8,-6],[0,18]]);
+    facet(c,"#5b1d975e",[[17,-6],[8,-6],[0,18]]);
+    facet(c,"#fff9cb",[[4,-16],[-6,0],[-1,-1],[-3,9],[7,-6],[2,-5]]);
+  }
   c.restore();
   for (let i=0;i<3;i++) {
     const a=t*1.9+i*tau/3;
-    c.fillStyle="#fffad1";
-    c.fillRect(Math.cos(a)*25,Math.sin(a)*14,3,3);
+    const x=Math.cos(a)*25,y=Math.sin(a)*14-6;
+    const r=1.6+.85*Math.sin(3*t+i);
+    glow(c,x,y,6,rim+"a0");
+    c.fillStyle="#e0ffff";
+    c.fillRect(x-1,y-r,2,2*r);c.fillRect(x-r,y-1,2*r,2);
   }
   c.font="700 14px Fredoka,sans-serif";
   c.textAlign="center";

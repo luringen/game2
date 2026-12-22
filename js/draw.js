@@ -44,6 +44,11 @@ const SPRITE_SRC = {
   arena: "img/floor-arena.png",
 };
 
+// Spare effects and fittings stay on disk until a mode actually needs them.
+for(const key of ["oak","compass","kraken","lantern","crystal","platform","stairs",
+  "portrait","score","clock","panel","xp","blade","ward","flintlock","bullet","shield","dash","border"]){
+  SPRITE_SRC[key]="img/combat/"+key+".png";
+}
 export function loadSprites(onReady) {
   const keys = Object.keys(SPRITE_SRC);
   let left = keys.length;
@@ -51,7 +56,7 @@ export function loadSprites(onReady) {
     const img = new Image();
     img.onload = img.onerror = () => {
       if (img.naturalWidth) SPRITES[key] = img;
-      if (--left <= 0) onReady?.();
+      if (--left <= 0){deckCache[0].clear();onReady?.()}
     };
     img.src = SPRITE_SRC[key];
   }
@@ -246,30 +251,31 @@ const deckLights=DM_HOOK_WALLS.filter(b=>b.angle===0).map(b=>({
   x:DM_H-b.cy+Math.sign(b.cy-DM_CENTER[1])*44,y:b.cx-DM_PAD
 }));
 
-function torchFire(c,t){
-  const wind=3*Math.sin(t*5)+1.4*Math.sin(t*13);
-  const height=28+3*Math.sin(t*9)+2*Math.sin(t*16);
-  c.save();c.translate(0,-8);
-  c.globalCompositeOperation="lighter";
-  glow(c,0,-10,52+height/2,"#ff671942");
-  function tongue(x,r,h,bend,color){
-    c.fillStyle=color;c.beginPath();c.moveTo(x-r,0);
-    c.bezierCurveTo(x-r*1.3,-h*.4,x+bend-r*.4,-h*.5,x+bend,-h);
-    c.bezierCurveTo(x+bend+r*.25,-h*.55,x+r*1.35,-h*.45,x+r,0);
-    c.quadraticCurveTo(x,r*.8,x-r,0);c.fill();
-  }
-  tongue(0,10,height,wind,"#ff5405e0");
-  tongue(-6,4,15+4*Math.sin(t*12),wind-3,"#ff81079a");
-  tongue(5,4,13+4*Math.cos(t*10),wind+3,"#ff790393");
-  tongue(0,7,height*.71,-wind*.48,"#ffb024ec");
-  tongue(0,4,height*.43,wind*.28,"#fff4c4");
-  for(let i=0;i<2;i++){
-    const u=(t*.86+i*.5)%1;
-    c.globalAlpha=1-u;c.fillStyle="#ffba52";
-    c.fillRect(7*Math.sin(t*4+i*3)+wind*u,-16-u*32,1.6,2.4);
+function battleFloor(c,w,h){
+  const wood=SPRITES.oak;
+  if(!wood)return flagshipFloor(c,w,h);
+  c.save();
+  // Fit the repeating boards to the deck in world units, independent of zoom.
+  const tile=c.createPattern(wood,"repeat");
+  tile.setTransform(new DOMMatrix().rotate(-6.5).scale(.49));
+  c.fillStyle=tile;c.fillRect(0,0,w,h);
+  c.fillStyle="#101c3230";c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="screen";
+  for(const p of DM_PLATFORMS){
+    for(const d of [-1,1]){
+      c.save();c.translate(p.cx-DM_X+d*162,p.cy);c.scale(.34,1);
+      glow(c,0,0,335,"#1389b63b");c.restore();
+    }
   }
   c.restore();
 }
+
+function deckLamp(c,w,h){
+  if(!SPRITES.lantern)return lantern(c,0,0);
+  glow(c,0,8,h*1.35,"#ff882c72");
+  c.drawImage(SPRITES.lantern,-w/2,-h/2,w,h);
+}
+
 export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   const canvas = document.createElement("canvas");
   canvas.width = mode==="dm"?DM_W:wideDeck(mode)?FORT_WIDTH:WORLD_W;
@@ -285,7 +291,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if (dm && club) {
     ctx.save();ctx.resetTransform();
     // Use the cabin's plank direction, oak stain and embroidered furnishings.
-    flagshipFloor(ctx,DM_W,DM_H);
+    battleFloor(ctx,DM_W,DM_H);
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
     // Bake the lounge's contact shadows and brass stitching below the furniture.
@@ -293,9 +299,13 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       ctx.save();ctx.translate(p.cx,p.cy+19);ctx.scale(.72,1.22);
       glow(ctx,0,0,249,"#02051cda");ctx.restore();
     }
-    deckCompass(ctx,cx,cy);
     embroidery(ctx,cx,cy,true);
-    shipRug(ctx,cx,cy,342,342);
+    if(SPRITES.compass){
+      ctx.save();ctx.globalAlpha=.66;
+      ctx.drawImage(SPRITES.compass,cx-512,cy-512,1024,1024);ctx.restore();
+    }else deckCompass(ctx,cx,cy);
+    if(SPRITES.kraken)ctx.drawImage(SPRITES.kraken,cx-176,cy-176,352,352);
+    else shipRug(ctx,cx,cy,342,342);
     for(const {x,y} of DM_PACKS.slice(0,4)){
       ctx.save();ctx.translate(x,y);
       if(x===cx)ctx.rotate(Math.PI/2);
@@ -304,7 +314,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     for(const wall of DM_HOOK_WALLS)hookWall(ctx,wall);
     ctx.restore();
 
-    kraken(ctx,1220,672);
+    if(!SPRITES.kraken)kraken(ctx,1220,672);
   } else if (club) clubFloor(ctx);
   else {
     drawGrass(ctx);
@@ -373,7 +383,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   for(const lamp of dm?deckLights:LAMPS){
     if(!dm){drawLampPost(ctx,lamp);continue}
     ctx.save();ctx.translate(lamp.x,lamp.y);ctx.rotate(Math.PI/2);
-    lantern(ctx,0,0);ctx.restore();
+    deckLamp(ctx,23,48);ctx.restore();
   }
 
   if (club) {
@@ -382,17 +392,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       ctx.translate(0,-DM_PAD);
       for(const b of DM_TIMBER){
         ctx.save();ctx.translate(b.x+b.w/2,b.y+b.h/2);ctx.rotate(Math.PI/2);
-        // The socket stays within the existing timber footprint.
-        const h=b.w,w=b.h;
-        ctx.shadowBlur=12;ctx.shadowOffsetY=6;ctx.shadowColor="#110918bb";
-        drawTimber(ctx,{x:-w/2,y:-h/2,w,h});
-        ctx.shadowColor="transparent";
-        ctx.fillStyle=wash(ctx,-8,24,"#a76d37","#392219","#160f0c");
-        ctx.fillRect(-6,-8,12,32);
-        ctx.fillStyle="#bc8446";ctx.fillRect(-7,13,14,3);
-        ctx.fillStyle=wash(ctx,-10,8,"#ffbd59","#4a2616","#21181a","#bd854b");
-        ctx.fill(new Path2D("M-14 -10H14L8 7H-8Z"));
-        ctx.fillStyle="#ffbc5f";ctx.fillRect(-14,-10,28,3);ctx.restore();
+        deckLamp(ctx,b.h+2,b.w);ctx.restore();
       }
     }
     else {
@@ -1252,10 +1252,6 @@ function drawMetalBlock(ctx, c) {
 const deckCache=[new Map(),new Map()];
 export function drawRoomLife(ctx, time, alarm, escape=false) {
   const deckTiles=deckCache[Number(escape)];
-  if(!escape)DM_TIMBER.forEach((b,i)=>{
-    ctx.save();ctx.translate(b.x+b.w/2,b.y+b.h/2-DM_PAD);ctx.rotate(Math.PI/2);
-    torchFire(ctx,time+i*1.73);ctx.restore();
-  });
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
   ctx.save();
@@ -1289,7 +1285,15 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
       const c=tile.getContext("2d");
       c.translate(padX-p.x,padY-p.y);
       if(escape)drawPlateauArt(c,p,escape);
-      else captainPlatform(c,p);
+      else if(SPRITES.platform&&SPRITES.stairs){
+        // Only use the landing from the composite sprite. Both runs are 76 units.
+        const {x,y,w,h}=p;
+        for(const d of [-1,1]){
+          c.save();c.translate(x+w/2,y+h/2+d*(h/2+37));c.scale(1,d);
+          c.drawImage(SPRITES.stairs,4,4,314,162,-w/2,-39,w,78);c.restore();
+        }
+        c.drawImage(SPRITES.platform,4,4,273,224,x,y,w,h);
+      }else captainPlatform(c,p);
       deckTiles.set(p,tile);
     }
     ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);
@@ -1667,7 +1671,7 @@ export function drawPickup(ctx, item, time, level = 1) {
     ctx.restore();
     return;
   }
-  drawCrystal(ctx,item,time,level);
+  drawCrystal(ctx,item,time,level,SPRITES.crystal);
 }
 
 export function drawBullet(ctx, b) {
@@ -3007,11 +3011,22 @@ export function drawBeachLife(ctx, scene) {
     shipAxes(ctx);
     shipLife(ctx,calm?0:time,scene.sky,scene);
     ctx.save();ctx.globalCompositeOperation="screen";
+    // Grazing light along the grain, below characters and incoming shots.
+    for(const {cx,cy} of DM_PLATFORMS){
+      if(cx<scene.left-430||cx>scene.right+430||cy<scene.top-390||cy>scene.bottom+390)continue;
+      for(const d of [-1,1]){
+        const phase=calm?0:time*.91+cx+d;
+        ctx.save();ctx.translate(DM_H-cy,cx+d*163+10*Math.sin(phase));
+        ctx.scale(1,.32);glow(ctx,0,0,258+36*Math.sin(phase),"#24c8ed26");
+        ctx.restore();
+      }
+    }
     for(const b of DM_TIMBER){
       const x=b.x+b.w/2,y=b.y+b.h/2;
       const flicker=calm?0:Math.sin(time*3+y)*7+Math.sin(time*7+x)*3;
+      glow(ctx,x-8,y,28+flicker*.6,"#ffac3470");
       ctx.save();ctx.translate(x,y);ctx.scale(.56,1);
-      glow(ctx,0,0,134+flicker,"#ffbb582e");ctx.restore();
+      glow(ctx,0,0,134+flicker,"#ffbb5823");ctx.restore();
     }
     ctx.restore();
     ctx.translate(0,DM_PAD);
