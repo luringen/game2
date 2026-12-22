@@ -1,6 +1,7 @@
 import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
+import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
 import {drawCabinEnds} from "./grounded.js";
@@ -1699,11 +1700,11 @@ export class Game {
     if(grounded)Object.assign(this.bounds,{minX:1090,maxX:4248,minY:145,maxY:HUB_H-100});
     this.cargo=null;
     if(nextMode==="harbor"&&place==="arena"){
-      if(this.arenaKey!=="dm:riviera"){
+      if(this.arenaKey!=="harbor:flagship"){
         this.arenaArt?.close?.();
-        this.arenaArt=buildRoomCanvas("dm","riviera");
+        this.arenaArt=buildRoomCanvas("dm","harbor");
         finishDeck(this.arenaArt,"dm");
-        this.arenaKey="dm:riviera";
+        this.arenaKey="harbor:flagship";
       }
       buildPort(this);
       return;
@@ -3462,7 +3463,12 @@ export class Game {
     }
     this.v2=dm&&!!this.renderDeck?.(left,top,2*halfW,2*halfH);
     if(!indoor&&!this.port&&!this.v2)ctx.drawImage(this.room,dm?DM_X:0,0);
-    if(dm){shipRig(ctx,this.calm?0:this.time,this.sky,{left,top,right:left+2*halfW,bottom:top+2*halfH});ctx.clip(hullPath)}
+    if(dm){
+      const world={left,top,right:left+2*halfW,bottom:top+2*halfH},t=this.calm?0:this.time;
+      shipRig(ctx,t,this.sky,world);
+      deckDisplays(ctx,t,world);
+      ctx.clip(hullPath);
+    }
     if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
     else if(!indoor&&this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();

@@ -1,7 +1,7 @@
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {Container,Mesh,MeshGeometry,Shader,Texture,WebGLRenderer} from "./vendor/pixi-8.6.6.js";
-import {DM_X,DM_H,DM_W,DM_CENTER,DM_TIMBER,DM_PLATFORMS} from "./map.js";
+import {DM_X,DM_H,DM_W,DM_CENTER,DM_TIMBER,DM_PLATFORMS,DM_LANDING} from "./map.js";
 import {SPRITES} from "./draw.js";
 
 // Encode a tangent-space normal once per timber tile.
@@ -77,7 +77,9 @@ uniform vec4 uShip;
 uniform vec4 uLight;
 uniform vec4 uMood;
 uniform vec4 uLayout;
+uniform vec4 uLanding;
 uniform float uPeriod;
+uniform float uStairInset;
 uniform vec4 uRay0,uRay1,uRay2,uRay3;
 uniform vec4 uTint0,uTint1,uTint2,uTint3;
 
@@ -125,7 +127,10 @@ void main(){
   vec3 n=normalize(texture(uNormal,wood).rgb*2.-1.);
   n.xy=mat2(.993572,-.113203,.113203,.993572)*n.xy;
   // Suppress board relief on the brass inlay and velvet centre.
-  float grain=smoothstep(170.,212.,max(side.x,side.y))*uLight.w;
+  vec2 footprint=abs(platform)-uLanding.xy;
+  vec2 steps=footprint+vec2(uStairInset,-uLanding.w);
+  float outside=min(max(footprint.x,footprint.y),max(steps.x,steps.y));
+  float grain=smoothstep(170.,212.,max(side.x,side.y))*uLight.w*smoothstep(-2.,8.,outside);
   vec3 normal=normalize(mix(vec3(0.,0.,1.),n,grain));
   vec3 rgb=deck.rgb*vec3(.87,.899,.964);
   // Distinguish worn gilding from violet cloth and weathered oak.
@@ -139,11 +144,13 @@ void main(){
   rgb*=1.+.67*(lit-.625);
   float phase=t+sign(q.x)*2.1+sign(q.y)*.7;
   vec3 fire=lantern(lamp*sign(q),normal,phase);
-  float ao=exp(-length(max(abs(platform)-vec2(88.,154.),0.))*.033);
-  rgb*=1.-.56*ao;
-  vec2 brass=vec2(platform.x,abs(platform.y)-156.);
-  fire+=.56*lantern(brass,normal,phase+3.);
-  vec2 beam=vec2(abs(platform.x)-169.+sin(t*.72+p.y*.016)*12.,platform.y);
+  float ao=smoothstep(0.,6.,outside)*exp(-max(0.,outside)*.043);
+  rgb*=1.-.48*ao;
+  vec2 brass=abs(platform)-(uLanding.xy-uLanding.zz);
+  // Keep detail in the lantern housings instead of blowing out the brass.
+  fire*=.58+.42*smoothstep(8.,45.,length(lamp));
+  fire+=(.32+.31*smoothstep(5.,33.,length(brass)))*lantern(brass*sign(platform)*sign(q),normal,phase+3.);
+  vec2 beam=vec2(abs(platform.x)-uLanding.x-65.+sin(t*.72+p.y*.016)*12.,platform.y);
   float wet=exp(-dot(beam*vec2(.014,.004),beam*vec2(.014,.004)));
   float sheen=pow(max(0.,dot(normal,normalize(vec3(.06,.32,1.)))),19.);
   vec3 sea=mix(vec3(.035,.68,.96),uMood.rgb,uMood.w);
@@ -196,7 +203,9 @@ export async function makeDeck(){
       const shader=Shader.from({gl:{vertex,fragment},resources:{
         uDeck:deck.source,uNormal:normal.source,uBloom:bloom.source,
         lights:{...sources,uView:uniform(view),uLight:uniform(light),uMood:uniform(mood),
+          uLanding:uniform(new Float32Array([DM_LANDING.width*.5,DM_LANDING.height*.5,DM_LANDING.lip*.5,DM_LANDING.stairs])),
           uLayout:uniform(layout),uShip:uniform(new Float32Array([DM_X,0,DM_W,DM_H])),
+          uStairInset:{value:(DM_LANDING.width-DM_LANDING.gap)*.5,type:"f32"},
           uPeriod:{value:SPRITES.oak.width*.49,type:"f32"}}
       }});
       mesh=new Mesh({geometry:geo,shader,texture:deck});stage.addChild(mesh);

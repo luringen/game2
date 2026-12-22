@@ -1,4 +1,4 @@
-import {RANGE_COVER,DM_X,DM_CENTER,DM_PLATFORMS,DM_PACKS,DM_W,DM_H} from "./map.js";
+import {RANGE_COVER,DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
@@ -86,6 +86,7 @@ function grainLight(){
 }
 
 function deckReflections(c,t,detail,visible,sky){
+  const {width,height,lip,stairs,gap}=DM_LANDING;
   const [cx,cy]=DM_CENTER;
   const tide=Math.sin(t*.78),strength=1-(sky?.strength||0);
   c.save();
@@ -95,12 +96,29 @@ function deckReflections(c,t,detail,visible,sky){
     const phase=t*.94+x*.013+y*.021;
     const swell=Math.sin(phase);
     pool(c,x+92*swell,y+46*tide,456,"#384ce2",.15*strength);
+    pool(c,x,y,35+6*swell,y<cy?"#62fff6":"#c379ff",.25);
     for(const d of [-1,1]){
       const fire=.21+.037*Math.sin(t*7+x+d)+.021*Math.sin(t*17+y);
-      pool(c,x,y+d*168,152,"#ff862b",fire);
-      c.save();c.translate(x+d*110,y+d*25);c.scale(.54,1);
+      for(const s of [-1,1]){
+        const u=x+s*(width-lip)/2,v=y+d*(height-lip)/2;
+        pool(c,u,v,113,"#ff862b",fire*.7);
+        pool(c,u,v-5,58+6*Math.sin(u+t*8),"#ff9b33",.20);
+        c.fillStyle="#ffcf70";
+        for(let j=0;j<4;j++){
+          const f=(t*.57+j*.268+u*.013+v*.025)%1;
+          c.globalAlpha=.87*Math.sin(f*Math.PI);
+          c.fillRect(u+6*Math.sin(t*3+j*2),v-13-f*49,1.8,2.8);
+        }
+        c.globalAlpha=1;
+      }
+      c.save();c.translate(x+d*(width/2+57),y+d*25);c.scale(.54,1);
       pool(c,0,0,163,"#18d4cd",(.15+.06*swell)*strength);c.restore();
     }
+  }
+  for(const b of DM_BASTIONS){
+    if(!visible(b.cx,b.cy,140))continue;
+    const pulse=.5+.5*Math.sin(t*1.9+b.cx);
+    pool(c,b.cx,b.cy,22+pulse*22,b.cy<cy?"#51edff":"#ae6efa",.33);
   }
   if(visible(cx,cy,620)){
     pool(c,cx,cy,570,"#522689",.25);
@@ -120,7 +138,11 @@ function deckReflections(c,t,detail,visible,sky){
     const w=x===cx?103:68,h=x===cx?68:103;
     c.rect(x-w,y-h,2*w,2*h);
   }
-  for(const {cx:x,cy:y} of DM_PLATFORMS)c.rect(x-90,y-160,180,320);
+  for(const {cx:x,cy:y} of DM_PLATFORMS){
+    c.rect(x-width/2,y-height/2,width,height);
+    c.rect(x-gap/2,y-height/2-stairs,gap,stairs);
+    c.rect(x-gap/2,y+height/2,gap,stairs);
+  }
   c.clip("evenodd");
   for(let i=0;i<15;i++){
     const phase=i*4.85+t*.43;
@@ -153,10 +175,11 @@ export function lightDeck(c,g,left,top,w,h){
   const phase=g.sky;
   const strength=phase?.strength??0;
   if(!g.port){
+    const deck=!hub&&g.mode==="dm";
     const sky=c.createLinearGradient(0,0,0,g.room.height);
-    sky.addColorStop(0,hub?"#040a2283":night?"#12083073":phase?"#06202e42":"#ffe1a134");
-    sky.addColorStop(.55,night?"#30123833":hub?"#06091e55":"#ffd89108");
-    sky.addColorStop(1,hub?"#050920a3":night?"#050f3066":"#07204a41");
+    sky.addColorStop(0,hub?"#040a2283":deck?"#03071c63":night?"#12083073":phase?"#06202e42":"#ffe1a134");
+    sky.addColorStop(.55,deck?"#0709211f":night?"#30123833":hub?"#06091e55":"#ffd89108");
+    sky.addColorStop(1,hub?"#050920a3":deck?"#09051d62":night?"#050f3066":"#07204a41");
     c.fillStyle=sky;c.fillRect(left,top,w,h);
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);

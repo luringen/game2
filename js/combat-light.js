@@ -1,4 +1,4 @@
-import {DM_CENTER,DM_H,DM_TIMBER,DM_PLATFORMS} from "./map.js";
+import {DM_CENTER,DM_H,DM_TIMBER,DM_PLATFORMS,DM_LANDING} from "./map.js";
 import {railLights} from "./flagship.js";
 
 // Shared world-space sources for the wood shader and the illustrated crew.
@@ -7,7 +7,9 @@ const fixtures=railLights.map(([u,v])=>[v,DM_H-u,270,amber]);
 for(const b of DM_TIMBER)fixtures.push([b.y+b.h/2,DM_H-b.x-b.w/2,290,amber]);
 for(const {cx,cy} of DM_PLATFORMS){
   for(const d of [-1,1]){
-    fixtures.push([cx,cy+d*156,190,amber],[cx+d*168,cy,220,moon]);
+    const {width,height,lip}=DM_LANDING;
+    for(const s of [-1,1])fixtures.push([cx+s*(width-lip)/2,cy+d*(height-lip)/2,158,amber]);
+    fixtures.push([cx+d*(width/2+57),cy,220,moon]);
   }
 }
 export function shotColor(b){

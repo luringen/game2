@@ -87,9 +87,11 @@ export const DM_CENTER=[WORLD_H/2+DM_PAD,DM_H/2];
 export const outerX=x=>Math.round(DM_CENTER[0]+(x-DM_CENTER[0])*1.15);
 export const outerY=y=>Math.round(DM_CENTER[1]+(y-DM_CENTER[1])*1.15);
 const outerPoint=([x,y])=>({x:outerX(x),y:outerY(y)});
+export const DM_SCREEN_X=[730,2070];
+export const DM_LANDING={width:296,height:240,lip:36,gap:208,stairs:102};
 // Equal offsets of 700 and 420 from the central rug.
-export const DM_PLATFORMS=[[700,800,true],[2100,800,true],[700,1640,true],[2100,1640,true]]
-  .map(([cx,cy,vertical])=>({cx,cy,vertical,x:DM_H-cy-90,y:cx-DM_PAD-80,w:180,h:160}));
+export const DM_PLATFORMS=[[700,800],[2100,800],[700,1640],[2100,1640]]
+  .map(([cx,cy])=>({cx,cy}));
 const deckPoint=([x,y])=>({x:y,y:DM_H-x});
 const deckBox=({x,y,w,h,...rest})=>({...rest,x:y,y:DM_H-x-w,w:h,h:w});
 export const DM_SPAWNS=[[780,1900],[2020,540],[2020,1900],[780,540],[940,1220],
@@ -123,24 +125,28 @@ function mirroredDeck(parts){
 }
 export const DM_TIMBER=mirroredDeck([[1030,1234,80,32]]);
 // Use the enclosing rectangle for broad-phase tests only.
-function beam(cx,cy,degrees){
+function beam(cx,cy,degrees,length=192,depth=24){
   const angle=degrees*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
-  const w=Math.abs(cos)*192+Math.abs(sin)*24,h=Math.abs(sin)*192+Math.abs(cos)*24;
+  const w=Math.abs(cos)*length+Math.abs(sin)*depth,h=Math.abs(sin)*length+Math.abs(cos)*depth;
   return {x:cx-w/2,y:cy-h/2,w,h,kind:"timber",cx,cy,angle,cos,sin,
-    local:{x:-96,y:-12,w:192,h:24}};
+    local:{x:-length/2,y:-depth/2,w:length,h:depth}};
 }
 export const DM_HOOK_WALLS=[
   beam(180,1220,90),beam(2706,1220,90),beam(1400,566,0),beam(1400,1874,0),
   beam(280,560,-45),beam(2520,560,45),beam(280,1880,45),beam(2520,1880,-45)
 ];
+// Angled cover off the main axes, leaving the central duelling lanes open.
+export const DM_BASTIONS=[-1,1].flatMap(sx=>[-1,1].flatMap(sy=>[
+  beam(1400+sx*356,1220+sy*414,-sx*sy*49,216,48),
+  beam(1400+sx*1080,1220+sy*320,sx*sy*32,224,48)
+]));
 export const CARGO=[[480,445],[1199,358],[2320,445],[480,1995],[1613,2100],[2320,1995]]
   .map(([x,y],cargo)=>({x:x-30,y:y-30,w:60,h:60,cargo}));
 
 function platformWalls(){
-  const local=plateauBoxes(false,[{x:-90,y:-80,w:180,h:160}]);
-  return DM_PLATFORMS.flatMap(({cx,cy,vertical})=>local.map(({x,y,w,h})=>vertical
-    ? {x:cx+x,y:cy+y,w,h}
-    : {x:cx-y-h,y:cy+x,w:h,h:w}));
+  const {width:w,height:h,gap,lip}=DM_LANDING;
+  const local=plateauBoxes(false,[{x:-w/2,y:-h/2,w,h}],gap,lip);
+  return DM_PLATFORMS.flatMap(({cx,cy})=>local.map(({x,y,w,h})=>({x:cx+x,y:cy+y,w,h})));
 }
 
 export const HUB_W = 4320;
@@ -170,10 +176,7 @@ export function itemPoint(plateau) {
   return { x: plateau.x + plateau.w / 2, y: plateau.y + plateau.h / 2 };
 }
 
-const LIP = 28;
-const GAP = 110;
-
-function plateauBoxes(escape=false,plats=PLATEAUS) {
+function plateauBoxes(escape=false,plats=PLATEAUS,GAP=110,LIP=28) {
   const boxes = [];
   const add = (x, y, w, h) => {
     if (w > 2 && h > 2) boxes.push({ x, y, w, h });
@@ -224,7 +227,7 @@ export function shotBlocks(mode) {
     {x:0,y:DM_X,w:WORLD_W,h:WALL},{x:0,y:DM_X+DM_W-WALL,w:WORLD_W,h:WALL},
     {x:0,y:DM_X,w:DM_EDGE,h:DM_W},{x:WORLD_W-DM_EDGE,y:DM_X,w:DM_EDGE,h:DM_W},
     ...DM_TIMBER
-  ].map(deckBox).concat(DM_HOOK_WALLS,platformWalls(),CARGO);
+  ].map(deckBox).concat(DM_HOOK_WALLS,DM_BASTIONS,platformWalls(),CARGO);
   const boxes = [...outerWalls(wideDeck(mode)?FORT_WIDTH:WORLD_W), ...terrain(mode), ...(wideDeck(mode)?[]:plateauBoxes(mode==="monster").map(b=>({...b,platform:true})))];
   if (!wideDeck(mode)) boxes.push(...sealWalls());
   return boxes;

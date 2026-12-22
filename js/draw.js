@@ -4,12 +4,13 @@ import {drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
+import {nightInlay,paintFittings} from "./night-deck.js";
 import {embroidery} from "./nocturne.js";
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
 import {muzzle,barrelLift,arcCore} from "./shot-art.js";
 import {shuriken} from "./spell-art.js";
 import {signatureGun,signatureEdge} from "./armory.js";
-import {oak,rose,bulwark,lantern,captainPlatform,mast,standard} from "./shipyard.js";
+import {oak,rose,bulwark,lantern,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {paintSaloon,saloonLife} from "./grounded.js";
@@ -62,7 +63,7 @@ export function loadSprites(onReady) {
     const img = new Image();
     img.onload = img.onerror = () => {
       if (img.naturalWidth) SPRITES[key] = img;
-      if (--left <= 0){deckCache[0].clear();onReady?.()}
+      if (--left <= 0)onReady?.();
     };
     img.src = SPRITE_SRC[key];
   }
@@ -236,8 +237,8 @@ function deckCompass(ctx,x,y){
   let seed=97;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   c.rotate(-.114);c.globalCompositeOperation="destination-out";
-  c.fillStyle="#0006";
-  for(let i=0;i<12000;i++)c.fillRect(rand()*1024-512,rand()*1024-512,2+rand()*12,1+rand()*3);
+  c.fillStyle="#0004";
+  for(let i=0;i<7200;i++)c.fillRect(rand()*1024-512,rand()*1024-512,1+rand()*8,.6+rand()*1.5);
   ctx.save();ctx.globalAlpha=.64;ctx.drawImage(stamp,x-512,y-512);ctx.restore();
 }
 
@@ -278,7 +279,7 @@ const deckLights=DM_HOOK_WALLS.filter(b=>b.angle===0).map(b=>({
   x:DM_H-b.cy+Math.sign(b.cy-DM_CENTER[1])*44,y:b.cx-DM_PAD
 }));
 
-function battleFloor(c,w,h){
+function battleFloor(c,w,h,harbor){
   const wood=SPRITES.oak;
   if(!wood)return flagshipFloor(c,w,h);
   c.save();
@@ -286,11 +287,12 @@ function battleFloor(c,w,h){
   const tile=c.createPattern(wood,"repeat");
   tile.setTransform(new DOMMatrix().rotate(-6.5).scale(.49));
   c.fillStyle=tile;c.fillRect(0,0,w,h);
-  c.fillStyle="#101c3230";c.fillRect(0,0,w,h);
+  c.fillStyle=harbor?"#101c3230":wash(c,0,h,"#03081992","#0b102b60","#100b2040","#0b102b60","#03081992");
+  c.fillRect(0,0,w,h);
   c.globalCompositeOperation="screen";
   for(const p of DM_PLATFORMS){
     for(const d of [-1,1]){
-      c.save();c.translate(p.cx-DM_X+d*162,p.cy);c.scale(.34,1);
+      c.save();c.translate(p.cx-DM_X+d*(harbor?162:224),p.cy);c.scale(.34,1);
       glow(c,0,0,335,"#1389b63b");c.restore();
     }
   }
@@ -310,6 +312,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   canvas.height = dm?DM_H:WORLD_H;
   const ctx = canvas.getContext("2d");
 
+  const harbor=dm&&mapId==="harbor";
   const club = dm||mapId === "riviera";
   if(dm){ctx.translate(-DM_X,0);ctx.save();ctx.clip(hullPath);shipAxes(ctx)}
   if(dm)ctx.translate(0,DM_PAD);
@@ -318,14 +321,15 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
   if (dm && club) {
     ctx.save();ctx.resetTransform();
     // Use the cabin's plank direction, oak stain and embroidered furnishings.
-    battleFloor(ctx,DM_W,DM_H);
+    battleFloor(ctx,DM_W,DM_H,harbor);
     ctx.translate(-DM_X,0);
     const [cx,cy]=DM_CENTER;
-    // Bake the lounge's contact shadows and brass stitching below the furniture.
-    for(const p of DM_PLATFORMS){
-      ctx.save();ctx.translate(p.cx,p.cy+19);ctx.scale(.72,1.22);
-      glow(ctx,0,0,249,"#02051cda");ctx.restore();
-    }
+    if(harbor){
+      for(const p of DM_PLATFORMS){
+        ctx.save();ctx.translate(p.cx,p.cy+19);ctx.scale(.72,1.22);
+        glow(ctx,0,0,249,"#02051cda");ctx.restore();
+      }
+    }else nightInlay(ctx);
     embroidery(ctx,cx,cy,true);
     deckCompass(ctx,cx,cy);
     if(SPRITES.kraken)ctx.drawImage(SPRITES.kraken,cx-176,cy-176,352,352);
@@ -335,7 +339,8 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       if(x===cx)ctx.rotate(Math.PI/2);
       shipRug(ctx,0,0,136,206);ctx.restore();
     }
-    for(const wall of DM_HOOK_WALLS)hookWall(ctx,wall);
+    if(harbor){for(const wall of DM_HOOK_WALLS)hookWall(ctx,wall)}
+    else paintFittings(ctx,SPRITES);
     ctx.restore();
 
     if(!SPRITES.kraken)kraken(ctx,1220,672);
@@ -430,7 +435,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
     drawPosters(ctx);
   }
   if(dm)ctx.translate(0,-DM_PAD);
-  if(dm){ctx.restore();ctx.save();shipAxes(ctx);flagship(ctx);ctx.restore();return canvas}
+  if(dm){ctx.restore();ctx.save();shipAxes(ctx);flagship(ctx,!harbor);ctx.restore();return canvas}
   ctx.fillStyle = wash(ctx,0,canvas.height,"#744d9133","#ffd06d12","#3b266a42");
   ctx.fillRect(0,0,WORLD_W,canvas.height);
   return canvas;
@@ -1273,9 +1278,8 @@ function drawMetalBlock(ctx, c) {
   ctx.fillRect(x + 4, y + 4, Math.max(8, w - 8), 4);
 }
 
-const deckCache=[new Map(),new Map()];
+const deckTiles=new Map();
 export function drawRoomLife(ctx, time, alarm, escape=false) {
-  const deckTiles=deckCache[Number(escape)];
   const { x, y, w, h } = ARENA;
   const pulse = 0.5 + 0.5 * Math.sin(time * (alarm ? 5.5 : 1.5));
   ctx.save();
@@ -1301,30 +1305,21 @@ export function drawRoomLife(ctx, time, alarm, escape=false) {
   }
   ctx.restore();
 
-  for (const p of escape?PLATEAUS:DM_PLATFORMS) {
-    const padX=escape?70:100,padY=escape?90:184;
+  if(!escape)return;
+  for(const p of PLATEAUS){
+    const padX=70,padY=90;
     if(!deckTiles.has(p)){
       const tile=document.createElement("canvas");
       tile.width=p.w+2*padX;tile.height=p.h+2*padY;
       const c=tile.getContext("2d");
       c.translate(padX-p.x,padY-p.y);
-      if(escape)drawPlateauArt(c,p,escape);
-      else if(SPRITES.platform&&SPRITES.stairs){
-        // Only use the landing from the composite sprite. Both runs are 76 units.
-        const {x,y,w,h}=p;
-        for(const d of [-1,1]){
-          c.save();c.translate(x+w/2,y+h/2+d*(h/2+37));c.scale(1,d);
-          c.drawImage(SPRITES.stairs,4,4,314,162,-w/2,-39,w,78);c.restore();
-        }
-        c.drawImage(SPRITES.platform,4,4,273,224,x,y,w,h);
-      }else captainPlatform(c,p);
+      drawPlateauArt(c,p,true);
       deckTiles.set(p,tile);
     }
     ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);
     if(p.vertical)ctx.rotate(Math.PI/2);
     ctx.drawImage(deckTiles.get(p),-p.w/2-padX,-p.h/2-padY);
     ctx.restore();
-    if(!escape)continue;
     drawPennant(ctx, p, time, alarm, "top");
     drawPennant(ctx, p, time, alarm, "bottom");
   }
@@ -3119,7 +3114,7 @@ export function drawBeachLife(ctx, scene) {
       if(cx<scene.left-430||cx>scene.right+430||cy<scene.top-390||cy>scene.bottom+390)continue;
       for(const d of [-1,1]){
         const phase=calm?0:time*.91+cx+d;
-        ctx.save();ctx.translate(DM_H-cy,cx+d*163+10*Math.sin(phase));
+        ctx.save();ctx.translate(DM_H-cy,cx+d*216+10*Math.sin(phase));
         ctx.scale(1,.32);glow(ctx,0,0,258+36*Math.sin(phase),"#24c8ed26");
         ctx.restore();
       }

@@ -325,8 +325,14 @@ class Deathmatch(TestCase):
                     self.assertTrue(server.navigation.clear(prev,goal))
 
     def test_two_open_stairs_and_two_walls_per_platform(self):
+        width,height,_,gap=server.DM_LANDING
         for x,y,vertical in server.DM_PLATS:
-            for dx,dy in [(145,0),(-145,0),(0,158),(0,-158)]:
+            for side in (-1,1):
+                for offset in (-70,70):
+                    self.assertLess(abs(offset)+server.RADIUS,gap/2)
+                    entry=(x+offset,y+side*(height/2+108))
+                    self.assertTrue(server.deck_clear(self.room,entry,(x+offset,y),server.RADIUS))
+            for dx,dy in [(width/2+45,0),(-width/2-45,0),(0,height/2+108),(0,-height/2-108)]:
                 with self.subTest(center=(x,y),direction=(dx,dy)):
                     entry=(x+dx,y+dy)
                     self.assertTrue(vertical)
@@ -334,6 +340,23 @@ class Deathmatch(TestCase):
                     self.assertEqual(server.deck_clear(self.room,entry,(x,y),server.RADIUS),open_side)
                     self.assertEqual(server.navigation.clear(entry,(x,y)),open_side)
                     self.assertEqual(server.clear_shot(self.room,entry,(x,y)),open_side)
+
+    def test_bastions_block_fire_and_allow_flanking(self):
+        for x,y,w,h,c,s in server.DM_BASTIONS:
+            with self.subTest(wall=(x,y)):
+                a,b=(x+s*90,y-c*90),(x-s*90,y+c*90)
+                self.assertFalse(server.deck_clear(self.room,a,b,server.RADIUS))
+                self.assertFalse(server.clear_shot(self.room,a,b))
+                self.assertFalse(server.navigation.clear(a,b))
+                for u in (-w/2-42,w/2+42):
+                    start=(x+c*u+s*52,y+s*u-c*52)
+                    end=(x+c*u-s*52,y+s*u+c*52)
+                    self.assertTrue(server.deck_clear(self.room,start,end,server.RADIUS))
+                    self.assertTrue(server.clear_shot(self.room,start,end))
+                self.wick.update(x=a[0],y=a[1],hook_until=0)
+                self.wick["cd"]["hook"]=0
+                self.sim.cast(self.wick,"hook",math.atan2(c,-s))
+                self.assertGreater(self.wick["hook_until"],self.now)
 
     def test_cover_clearance(self):
         for x,y,w,h,c,s in server.DM_HOOK_WALLS:

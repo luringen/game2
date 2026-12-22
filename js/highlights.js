@@ -19,6 +19,7 @@ import {drawCharacter,LOOKS,drawRoomLife} from "./draw.js";
 import {glow,wash} from "./scenery.js";
 import {drawCargo,skull} from "./pirate.js";
 import {lightDeck,animateCrew} from "./lighting.js";
+import {deckDisplays} from "./night-deck.js";
 import {shipAxes,shipRig} from "./flagship.js";
 import {CARGO,DM_PAD,DM_X,WALL,INNER_X} from "./map.js";
 
@@ -291,7 +292,14 @@ function deck(c,w,h,r,dt,age){
     if(!g.port)c.drawImage(g.room,g.mode==="dm"?DM_X:0,0);
   }
   if(g.mode==="dm"||g.chase){
-    c.save();if(!g.chase){shipRig(c,time,g.sky);shipAxes(c);c.translate(0,DM_PAD)}drawRoomLife(c,time,false,g.chase);c.restore();
+    c.save();
+    if(!g.chase){
+      shipRig(c,time,g.sky);
+      deckDisplays(c,time,{left:r.x-w/(2*z),top:r.y-h/(2*z),right:r.x+w/(2*z),bottom:r.y+h/(2*z)});
+      shipAxes(c);c.translate(0,DM_PAD);
+    }
+    drawRoomLife(c,time,false,g.chase);
+    c.restore();
     if(g.chase){
       c.fillStyle="#130c3866";c.fillRect(0,0,2440,1344);huntWorld(c,g);
     }else for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo]);

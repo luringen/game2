@@ -1,4 +1,4 @@
-import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX} from "./map.js";
+import {deckOutline,WORLD_W,DM_EDGE,DM_W,DM_X,outerX,DM_SCREEN_X} from "./map.js";
 import {gun,metal,stud,railSection,rope,lantern,mast} from "./shipyard.js";
 import {wash,glow} from "./scenery.js";
 
@@ -171,7 +171,7 @@ export function hookWall(c,{cx,cy,angle,local}){
   c.fillStyle=metal(c,w/2-6,12,true);c.fillRect(w/2-6,0,12,h);stud(c,w/2,h/2);
   c.restore();
 }
-export function flagship(c){
+export function flagship(c,displays=false){
   c.save();c.lineJoin="round";
 
 
@@ -188,6 +188,24 @@ export function flagship(c){
     c.save();c.translate(x,y);c.rotate(angle);c.translate(-3,-40);
     railSection(c,length+6);c.restore();
   }
+  if(displays){
+    // Blue steel and rubbed brass replace the flat ochre outer strake.
+    c.save();c.clip(outside,"evenodd");
+    for(const [w,color] of [[81,"#b28148"],[77,"#151425"],[70,"#37414a"],[64,"#0f1b29"],
+      [54,"#172337"],[29,"#72503d"],[22,"#d1a569"],[19,"#141420"]])stroke(c,localHull,w,color);
+    for(const {x,y,angle,length} of sides){
+      c.save();c.translate(x,y);c.rotate(angle);
+      const n=Math.ceil(length/92);
+      for(let j=0;j<n;j++){
+        const a=(j+.5)*length/n;
+        c.fillStyle=metal(c,a-9,18);c.fillRect(a-9,10,18,31);
+        c.fillStyle="#101023";c.fillRect(a-6,13,12,24);
+        stud(c,a,25);
+      }
+      c.restore();
+    }
+    c.restore();
+  }
   for(const [x,y] of lamps){
     c.save();c.clip(localHull);c.translate(x,y);
     for(let i=-6;i<=6;i++){
@@ -198,8 +216,9 @@ export function flagship(c){
   }
   for(const d of [-1,1]){
     const x=center+d*(center-DM_EDGE+14);
-    for(const y of [610,945,1200,1640,1900,2180]){
-      c.save();c.translate(x,outerX(y));c.scale(1.16,1.16);gun(c,0,0,d);
+    // Keep the entire barrel and both wheels clear of the display frames.
+    for(const y of displays?[436,1080,1240,1560,1720,2408]:[610,945,1200,1640,1900,2180].map(outerX)){
+      c.save();c.translate(x,y);c.scale(1.16,1.16);gun(c,0,0,d);
       for(const z of [-17,17]){disk(c,0,z,9,metal(c,-9,18));stud(c,0,z)}
       c.restore();
     }
@@ -211,8 +230,8 @@ export function flagship(c){
     rope(c,0,0,d*276,-29);rope(c,0,0,d*276,-13);c.restore();
   }
   // Paired pennants are wrapped around the rail, outside the traversable deck.
-  for(const d of [-1,1])for(const y of [730,1960]){
-    c.save();c.translate(center+d*(center-DM_EDGE+14),outerX(y));c.rotate(Math.PI/2);
+  for(const d of [-1,1])for(const y of displays?DM_SCREEN_X:[730,1960].map(outerX)){
+    c.save();c.translate(center+d*(center-DM_EDGE+14),y);c.rotate(Math.PI/2);
     const cloth=new Path2D("M-62 -103 Q0 -88 62 -103 L51 -71 V71 L62 103 Q0 88 -62 103 L-51 71 V-71Z");
     c.fillStyle=wash(c,-103,103,"#794996","#39114d","#190e27","#43185a","#784895");
     c.fill(cloth);stroke(c,cloth,3,gold);

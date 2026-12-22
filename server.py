@@ -141,9 +141,8 @@ LAGOONS = (
 )
 PALMS = ()  # Pool flags are decorative.
 
-def plateau_boxes(plats=PLATS,escape=False):
+def plateau_boxes(plats=PLATS,escape=False,*,lip=28,gap=110):
     boxes = []
-    lip, gap = 28, 110
     for _iid, _kind, x, y, w, h, ramp in plats:
         gx = x + (w - gap) / 2
 
@@ -285,13 +284,20 @@ DM_HOOK_WALLS=tuple((x,y,192,24,math.cos(math.radians(a)),math.sin(math.radians(
 CARGO=tuple((x-30,y-30,60,60) for x,y in (
     (480,445),(1199,358),(2320,445),(480,1995),(1613,2100),(2320,1995)))
 CARGO_HP = 90
-# Blueprint centres in world coordinates, followed by the vertical ramp axis.
+# Mirrored pairs leave the centre open and a route around either end.
+DM_BASTIONS=tuple((x,y,w,48,math.cos(math.radians(a)),math.sin(math.radians(a)))
+                  for sx in (-1,1) for sy in (-1,1) for x,y,w,a in (
+                      (1400+sx*356,1220+sy*414,216,-sx*sy*49),
+                      (1400+sx*1080,1220+sy*320,224,sx*sy*32)))
+DM_LANDING=(296,240,36,208)  # width, height, rail, stair opening in js/map.js
 DM_PLATS=((700,800,True),(2100,800,True),(700,1640,True),(2100,1640,True))
 DM_CENTERS=[(x,y) for x,y,_ in DM_PLATS]
 
 def platform_walls():
+    width,height,lip,gap=DM_LANDING
+    local=plateau_boxes((("","deck",-width//2,-height//2,width,height,"both"),),lip=lip,gap=gap)
     for cx,cy,vertical in DM_PLATS:
-        for x,y,w,h in plateau_boxes((("","deck",-90,-80,180,160,"both"),)):
+        for x,y,w,h in local:
             if vertical:
                 yield cx+x,cy+y,w,h
             else:
@@ -299,7 +305,7 @@ def platform_walls():
 
 DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             (DM_X,0,WALL,DM_H),(DM_X+DM_W-WALL,0,WALL,DM_H),
-            *DM_TIMBER,*DM_HOOK_WALLS,*platform_walls())
+            *DM_TIMBER,*DM_HOOK_WALLS,*DM_BASTIONS,*platform_walls())
 
 def arena_height(room):
     if room["mode"]=="dm2":return HALL_H
