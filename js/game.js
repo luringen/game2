@@ -19,7 +19,7 @@ import {drawEnergy,drawJumps} from "./energy.js";
 import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
-import { rewards, unlocks, drawOrbits, KNIFE_CD, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
+import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
@@ -51,7 +51,7 @@ const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
 const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
-const dashSpeed = f => f.level >= (f.hero?9:5) ? 815 : 740;
+const dashSpeed = f => !f.hero && f.level>=5 ? 815 : 740;
 const DODGE_TIME = 0.17;
 function dashDistance(f,dt){
   // Integrate a front-loaded speed curve. Its area is exactly the original dash.
@@ -59,7 +59,6 @@ function dashDistance(f,dt){
   return dashSpeed(f)*span*(1+.18*((2*remaining-span)/DODGE_TIME-1));
 }
 const DODGE_CD = 2;
-const KNIFE_REACH = 88;
 const THROW_SPEED=710, BOMB_FUSE=1.5;
 const GRAPPLE_CD = 7.5;
 const GRAPPLE_RANGE = 780;
@@ -83,7 +82,7 @@ const BEACH = {
   bubble: {name:"Bubbles", color:"#6ce7ff", speed:480, life:1.05, r:17, damage:28, rate:.39},
 };
 const GUNS = new Set(["sniper", "grenade", "fire", "board", "laser", "ak", ...Object.keys(BEACH)]);
-const weaponRanks = Object.entries(unlocks).reverse();
+
 const SLOT_CODES = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0","KeyZ","KeyX","KeyC"];
 
 
@@ -478,9 +477,7 @@ export class Game {
       dodgeVx: 1,
       dodgeVy: 0,
       spaceLock: false,
-      knifeCd: 0,
       knifeT: 0,
-      knifeLock: false,
       grappleCd: 0,
       grapple: null,
       hookLock: false,
@@ -654,7 +651,6 @@ export class Game {
       f.dodgeCd = 0;
     }
     if (!f.isPlayer) f.dodgeT = Math.max(0, f.dodgeT - dt);
-    f.knifeCd = Math.max(0, f.knifeCd - dt);
     f.grappleCd = Math.max(0, (f.grappleCd || 0) - dt);
     if (f.fireReload && f.fireReload <= this.matchTime && (f.fireMag || 0) <= 0) {
       f.fireMag = FIRE_MAG;
@@ -678,7 +674,6 @@ export class Game {
     if (f.respawn > 0) {
       if (f.isPlayer) {
         f.spaceLock = this.input.keys.has("Space");
-        f.knifeLock = this.input.keys.has("KeyQ");
       }
       f.respawn -= dt;
       f.moving = false;
@@ -717,7 +712,7 @@ export class Game {
       // The shield overlays the held weapon. Never replace the inventory slot.
       f.wall=WALL_TIME;
       f.grapple=null;
-      f.dodgeT=f.knifeT=f.dashIntent=f.hookIntent=f.stabIntent=0;
+      f.dodgeT=f.knifeT=f.dashIntent=f.hookIntent=0;
       sfx.pulse(810,.25,.13);
     }else{
       if(!f.wall)return;
@@ -735,7 +730,6 @@ export class Game {
     const dashStep = dashDistance(f,dt);
     if (this.chatOpen || this.consoleOpen || this.menuOpen) {
       f.spaceLock = true;
-      f.knifeLock = true;
       f.hookLock = true;
       if (f.grapple) this.pullGrapple(f, dt);
       else if (f.dodgeT > 0) this.moveEntity(f, f.dodgeVx * dashStep, f.dodgeVy * dashStep);
@@ -794,7 +788,6 @@ export class Game {
     }
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
     if(pressed("Space")&&!f.spaceLock)f.dashIntent=this.time+.11;
-    if(!this.online&&pressed("KeyQ")&&!f.knifeLock&&!this.chase)f.stabIntent=this.time+.11;
     if(hook&&!f.hookLock)f.hookIntent=this.time+.11;
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
@@ -802,11 +795,6 @@ export class Game {
       this.stateAcc=.05;
     }
     f.spaceLock = keys.has("Space");
-    if(!this.chase&&!f.knifeCd&&f.stabIntent>this.time){
-      f.stabIntent=0;
-      this.knife(f);
-    }
-    f.knifeLock = keys.has("KeyQ");
     if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"){
       f.hookIntent=0;
       this.fireGrapple(f);
@@ -929,34 +917,6 @@ export class Game {
       this.bullets.push({weapon:"blade",owner:id,x,y,vx:620*Math.cos(angle),vy:620*Math.sin(angle),
         r:26,life:.48,damage:36,cosmetic:this.place!=="hub"||id!==this.netId,hits:new Set()});
     }
-  }
-
-  knife(f) {
-    // Send the closing step before the server checks melee reach.
-    if(this.online){this.stateAcc=.05;this.sendState(0)}
-    const phantom=f.level>=10,reach=KNIFE_REACH+(phantom?24:0);
-    f.knifeCd = KNIFE_CD;
-    f.knifeT = 0.34;
-    if(phantom){
-      this.blade({id:f.id,x:f.x,y:f.y,a:f.angle});
-      this.net?.send({t:this.place==="hub"?"practice_fx":"blade",key:"blade",a:f.angle});
-    }else sfx.cue(4);
-    if(this.place==="hub"){practiceHit(this,f.x,f.y,reach,500);return}
-    let target = null;
-    let best = reach;
-    for (const other of this.fighters) {
-      if ((f.team && other.team===f.team) || other === f || other.respawn > 0 || other.invuln > 0 || other.dodgeT > 0) continue;
-      const dist = Math.hypot(other.x - f.x, other.y - f.y);
-      if (dist < best && this.hasLos(f.x, f.y, other.x, other.y)) {
-        best = dist;
-        target = other;
-      }
-    }
-    if (target && this.online) {
-      if (target.isRemote && this.net) this.net.send({ t: "hit", target: target.id, knife: true, w: "knife" });
-      return;
-    }
-    if (target) this.damage(target, target.hp, f, { knife: true });
   }
 
   updateBot(bot, dt) {
@@ -2190,7 +2150,6 @@ export class Game {
     if (msg.packs) this.applyPacks(msg.packs);
     if (this.place !== prevPlace && this.player) {
       this.heroFX=[];
-      this.player.cooldown=this.player.knifeCd=0;
       this.range=null;this.effects=[];
       this.bullets = [];
       this.grenades = [];
@@ -2455,7 +2414,7 @@ export class Game {
     victim.down = true;
     victim.hp = 0;
     if(first){
-      victim.dashIntent=victim.stabIntent=victim.hookIntent=victim.dodgeT=0;
+      victim.dashIntent=victim.hookIntent=victim.dodgeT=0;
       victim.grapple=null;
       this.fallFX(victim);
       this.clearKit(victim);
@@ -2530,7 +2489,7 @@ export class Game {
   }
 
   equipBest(f){
-    const kind=kits[f.look.key]?.gun??weaponRanks.find(([level])=>f.level>=level)?.[1]??"pistol";
+    const kind=f.hero?.weapon===2?"shell":"pistol";
     if(f.slots.length!==1 || f.slots[0].kind!==kind)f.slots=[{kind,ammo:null}];
     f.slot=0;
   }
@@ -3138,7 +3097,7 @@ export class Game {
     this.matchTime = this.matchSync;
     const changed=this.phaseName!==msg.phase;
     if(changed&&this.player){
-      this.player.hookIntent=this.player.stabIntent=this.player.dashIntent=0;
+      this.player.hookIntent=this.player.dashIntent=0;
       this.warning=null;
     }
     this.phaseName = msg.phase || "play";
@@ -3229,7 +3188,6 @@ export class Game {
         this.input.clear();
         this.effects=[];this.jumps=[];this.echoes=[];this.floaters=[];this.particles=[];
         this.bullets=[];this.grenades=[];this.hooks=[];this.blasts=[];this.feed=[];
-        for(const f of this.fighters)Object.assign(f,{cooldown:0,knifeCd:0,biteCd:0,grapple:null,dodgeT:0,dodgeCd:0,grappleCd:0,dodgeCharges:2,knifeT:0,wall:0});
       }
     }
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");

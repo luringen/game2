@@ -1,12 +1,9 @@
-import {jetSound} from "./jet.js";
+import {spells} from "./spells.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
-const upgrades=["","Pistol","Rapid Pistol","Machine Gun","Speed +8%","Speed +13%",
-  "Rapid Machine Gun","Speed +16%","Shotgun","Faster Dash","Rapid Shotgun",
-  "Laser Sword (Q)","Arc Cannon","Speed +20%","+8 armor per kill","Hook speed +25%"];
 export function powerSound(level){
   const cue=[null,14,13,12,9,8,14,13,12,14,16,14,14,13,12][level];
   if(cue)sfx.cue(cue);
@@ -15,31 +12,34 @@ export function powerSound(level){
 export const kits={};
 for(const [key,color,gun,basic,e,desc,delay,art] of [
   ["wick","#41ff96","laser","Verdant Beam","Soul Hook","Catch, pull halfway, then reel in and stun for 1s.",8,"hook"],
-  ["rook","#ff596a","shell","Black Powder","Blood Pact","Fire faster and steal life for five seconds.",13,"wall"],
+  ["rook","#ff596a","shell","Black Powder","Blood Pact","Steal life for five seconds.",13,"wall"],
   ["riptide","#41ecff","pistol","Reefbreaker","Tidal Wall","Send a wall of water forward. Enemies caught are lifted for 0.75s.",10,"wave"],
   ["hex","#cf89ff","arc","Void Staff","Vortex","Pull enemies into a vortex for two seconds.",10,"vortex"],
   ["pearl","#b5caff","blade","Moonstaff","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
   ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
   ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
-])kits[key]={color,gun,basic,passive:"1–3",trait:"Gun • Shotgun • Arc Cannon",skills:[
-  ["Knife","Lethal slash. At level 11, follow with three light blades.",100,0,1,"blade"],
+])kits[key]={color,gun,basic,passive:"1–2",trait:"Pistol • Shotgun",skills:[
+  null,
   [e,desc,0,0,delay,art],
-  ["Void Sniper","Fire a piercing round through walls.",150,0,1.55,"sniper"]]};
+  ["Void Sniper","Fire a piercing round through walls.",39,0,2.8,"sniper"]]};
 
 const stormSkills={
   rewind:["rewind","Retrace your last 3 seconds in four blinks. Restore your position and HP from that moment."],
   titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
   rocket:["jet","Blaze across the deck at 235% speed for 1s."],
   flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],
-  claws:["blade","Claws only for 10s. Immune to knives and laser swords."]
+  claws:["blade","Fight with claws for 10s."]
 };
 fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
   const [icon,text]=stormSkills[form];
   kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+((50+i)*137)%647,
-    skills:[kits.wick.skills[0],[spell,text,form==="claws"?20:0,0,cd,icon],kits.wick.skills[2]]};
+    skills:[kits.wick.skills[0],[spell,text,form==="claws"?32:0,0,cd,icon],kits.wick.skills[2]]};
 });
+for(const [key,[name,desc,damage,cd,icon]] of Object.entries(spells)){
+  kits[key].skills[0]=[name,desc,damage,0,cd,icon];
+}
 export const gates=[[1],[1],[1]],portGates=gates;
-export function upgrade(look,l){return upgrades[l]}
+
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
@@ -78,7 +78,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     }
     g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
   };
-  for(const slot of ["1","2","3","q","e","r"]){
+  for(const slot of ["1","2","q","e","r"]){
     const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
@@ -117,8 +117,8 @@ export function heroEvent(g,m){
       if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<680)sfx.brush(.16,1450,270,f.isPlayer?.2:.07);
       return;
     }
-    if(m.slot!=="a"||!((f.saber&&g.time-f.swingAt<.56)||(f.spell==="r"&&g.time-f.swingAt<.28))){
-      f.castAge=0;f.swingAt=g.time;f.spell=m.slot;f.saber=m.saber;
+    if(m.slot!=="a"||f.spell!=="r"||g.time-f.swingAt>=.28){
+      f.castAge=0;f.swingAt=g.time;f.spell=m.slot;
     }
     if(m.slot==="a"||m.slot==="r"){
       f.previousShot=f.muzzle;
@@ -136,18 +136,15 @@ export function heroEvent(g,m){
     if(m.look==="tick"&&m.slot==="e")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
-    if(m.look==="jet"&&m.slot==="a"&&m.n===3){
-      if(audible)jetSound(m,f);
-      return;
-    }
     if(audible){
       if(m.look==="wick"&&m.slot==="e")sfx.hook(.58,f.isPlayer?1:.4);
-      else if(m.slot==="a"&&m.n===3){
-        if(k?.hz)sfx.pulse(hz*1.32,.14,f.isPlayer?.08:.03);
-        if(f.isPlayer)sfx.cue(25);
-      }else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
-      else if(m.saber)sfx.playClip(sfx.voices.saber,0,f.isPlayer?.65:.25);
+      else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
+    }
+  }else if(m.kind==="sigil"){
+    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<750){
+      sfx.brush(.14,780,180,.052);
+      sfx.pulse(k?.hz||213,.18,.045);
     }
   }else if(m.kind==="catch"||m.kind==="reel"){
     g.spark(m.x,m.y,"#58ff92",m.kind==="catch"?10:21);

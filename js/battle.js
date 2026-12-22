@@ -1,3 +1,4 @@
+import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
 import {sfx} from "./audio.js";
@@ -7,7 +8,7 @@ import {drawCharacter,drawBullet} from "./draw.js";
 import {POWER_WAIT,drawCrystal} from "./power.js";
 
 import {crew,pirateBody} from "./crew.js";
-import {kits,upgrade} from "./heroes.js";
+import {kits} from "./heroes.js";
 import {glow,wash} from "./scenery.js";
 import {skull} from "./pirate.js";
 const tau=Math.PI*2;
@@ -350,7 +351,12 @@ export function battleArt(c,g){
     c.strokeStyle="#b9cbff";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
-  for(const z of b.zones)zone(c,z,g.netId,t);
+  for(const z of b.zones){
+    if(z[1]!=="sigil"){zone(c,z,g.netId,t);continue}
+    const [id,,x,y,,left,key,a,delay]=z;
+    const age=Math.max(0,g.time-(g.battleAt??g.time));
+    sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
+  }
   for(const u of b.units)unit(c,u,t,g);
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
@@ -380,10 +386,6 @@ export function battleArt(c,g){
         c.fillStyle=col;c.strokeStyle="#091828";c.lineWidth=4;
         c.strokeText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
         c.fillText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
-        if(f.isPlayer){
-          const label=upgrade(f.look,f.level,g.port);
-          c.strokeText(label,0,-87);c.fillText(label,0,-87);
-        }
       }
       c.restore();
     }
@@ -392,7 +394,8 @@ export function battleArt(c,g){
     const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="rewind"){
+    if(m.kind==="sigil"){sigil(c,m.look,0,0,m.a,m.color,u,true)}
+    else if(m.kind==="rewind"){
       const age=g.time-m.start,fade=Math.max(0,1-age/.26);
       const dx=m.tx-m.x,dy=m.ty-m.y;
       const travel=Math.atan2(dy,dx);
@@ -447,16 +450,7 @@ export function battleArt(c,g){
     else if(m.kind==="impact"){
       c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){
-      if(m.slot==="q"&&!m.saber){
-        c.save();c.rotate(m.a);
-        const dir=["pearl","rook","brine"].includes(m.look)?-1:1;
-        c.scale(1,dir);
-        const r=96;
-        c.strokeStyle=m.color;c.lineWidth=7*(1-u)+1;
-        c.beginPath();c.arc(0,0,r*(.68+.32*u),-1.25,Math.min(1.25,-1.2+u*5));c.stroke();
-        c.restore();
-      }
-      if(m.slot!=="a")glow(c,0,0,84,m.saber?"#a74affa0":m.color+"a0");
+      if(m.slot!=="a")glow(c,0,0,84,m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"&&m.look!=="riptide"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);

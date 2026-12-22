@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 25
+HERO_PROTOCOL = 28
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1334,8 +1334,6 @@ def kill_player(room, victim, attacker):
     drop_coins(room, victim)
     release_items(room, victim["id"])
     if attacker is not None and attacker is not victim:
-        if attacker["level"] >= 14 and attacker["alive"]:
-            attacker["shield"] = min(SHIELD_HP, attacker["shield"] + 8)
         killer=attacker.get("session",{}).get("user")
         killed=victim.get("session",{}).get("user")
         if killer and killed:
@@ -1479,7 +1477,6 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if not victim["alive"]:return
     if heroes.active(victim,"astra",combat_time(room)):return
     if knife and heroes.active(victim,"echo",combat_time(room)):return
-    if attacker and source==attacker["look"]+"q":amount=heroes.cap(victim)+victim["shield"]
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]
     soaked = absorb(victim, amount)
@@ -2096,7 +2093,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = (815 if bot["level"] >= 9 else 740) if bot["dodge"] else 265*heroes.movement(bot,now)
+    speed = 740 if bot["dodge"] else 265*heroes.movement(bot,now)
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
@@ -2253,9 +2250,9 @@ def tick_bots(room, dt, now):
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             for slot in ("r","q","e","a"):
-                if slot=="q" and d>99:continue
+                if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if slot=="a":bot["weapon"]=min(2,heroes.best(bot)) if d<320 else heroes.best(bot)
+                if slot=="a":bot["weapon"]=2 if d<275 else 1
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17

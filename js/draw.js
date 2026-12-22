@@ -2148,10 +2148,9 @@ function recordMuzzle(c,f){
 
 function equipped(c,f,look,t,col,weight,grip){
   const sniper=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt);
-  const kind=sniper?"sniper":f.hero.weapon===3?"arc":f.hero.weapon===2?"shell":f.level>=3?"ak":"pistol";
+  const kind=sniper?"sniper":f.hero.weapon===2?"shell":"pistol";
   const elapsed=Math.max(0,t-(f.firedAt??-10));
-  const duration=sniper?1.55:kind==="arc"?.59:kind==="shell"?(f.level>=10?.49:.7):
-    f.level>=3?(f.level>=6?.09:.11):f.level===2?.23:.34;
+  const duration=sniper?1.55:kind==="shell"?.95:.5;
   const phase=Math.min(1,Math.max(0,elapsed/duration));
   const cycle=Math.sin(phase*Math.PI);
   const kick=weight*({sniper:7,shell:6,ak:2.6,arc:4,pistol:3.5}[kind])*
@@ -2265,28 +2264,15 @@ function heroGrip(c,f,look,t,grip){
   const shotDelta=(f.fireAngle??aim)-aim;
   const release=Math.max(0,1-(t-(f.firedAt??-1))/.052);
   c.save();c.rotate(aim+Math.atan2(Math.sin(shotDelta),Math.cos(shotDelta))*release**2);
-  if(f.saber&&t-f.swingAt<.56&&!(f.firedAt>f.swingAt)){
-    // Original Phantom Blade sweep, with a brief hold at the end of the cut.
-    const elapsed=t-f.swingAt;
-    c.translate(-Math.min(3,(f.recoil||0)*.45),(f.strafe||0)*1.2);
-    c.scale(.82,.82);
-    c.globalAlpha*=Math.min(1,(.56-elapsed)/.09);
-    const swing=Math.min(1,elapsed/.34);
-    if(!grip)limb(c,0,5,14,12,look.cloth,5);
-    bladeSwing(c,swing,true);
-    if(grip)grip(c,14,12);else glove(c,14,12,look);
-    if(look.fleet!=null)signatureEdge(c,look,swing,true);
-    c.restore();return;
-  }
   c.translate(8,0);
-  if(f.spell==="q"&&!f.saber&&u<1&&!(f.firedAt>f.swingAt)){
-    c.scale(1,dir);c.rotate((u-.5)*weight);
-    glow(c,43,4,36,col+"88");
-    if(!grip)limb(c,-5,4,14,12,look.cloth,5);
-    cutlass(c,u,false);
-    if(grip)grip(c,14,12);else glove(c,14,12,look);
-    if(look.fleet!=null)signatureEdge(c,look,u,false);
-    c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,59,-1.2,-1.2+u*2.7);c.stroke();
+  if(f.spell==="q"&&u<1&&!(f.firedAt>f.swingAt)){
+    const cast=Math.sin(u*Math.PI),x=21+cast*12;
+    if(!grip)limb(c,-5,4,x,7,look.cloth,5);
+    if(grip)grip(c,x,7);else glove(c,x,7,look);
+    glow(c,x+10,4,36,col+"99");
+    c.translate(x+13,4);c.rotate(u*2*dir);
+    c.strokeStyle=col;c.lineWidth=2;c.strokeRect(-8,-8,16,16);
+    c.fillStyle="#efffff";c.fillRect(-3,-3,6,6);
   }else{
     if(look.key==="tick"||look.key==="astra")c.scale(.87,.87);
     if(look.key==="wick"){c.translate(-1,-2);c.scale(.88,.88)}

@@ -221,7 +221,7 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
-  if(["KeyF","KeyQ","KeyE","KeyR","Digit1","Digit2","Digit3","Space"].includes(event.code)&&!event.repeat){
+  if(["KeyF","KeyQ","KeyE","KeyR","Digit1","Digit2","Space"].includes(event.code)&&!event.repeat){
     input.buffer??=new Set();input.buffer.add(event.code);
   }
   if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
@@ -371,7 +371,7 @@ function selectLook(look) {
   title.textContent="E   "+name+"  \u00b7  "+cooldown+"s";
   body.textContent=detail;
   ability.setAttribute("aria-label",look.name+" - "+title.textContent+" - "+detail);
-  const correction={jet:"Sprint at high speed for 1 second.",tick:"Rewind yourself 3 seconds in time."}[look.key];
+  const correction={rook:"Steal life for 5 seconds.",echo:"Fight with claws for 10s.",jet:"Sprint at high speed for 1 second.",tick:"Rewind yourself 3 seconds in time."}[look.key];
   ability.replaceChildren();
   if(correction){
     const text=document.createElement("span");
@@ -385,7 +385,11 @@ function selectLook(look) {
   pen.lineWidth=2;
   pen.stroke(new Path2D(icons[icon]));
   row.append(glyph,title,body);
-  summary.replaceChildren(row);
+  const [qName,qDesc,,,qDelay]=kit.skills[0];
+  const signature=document.createElement("div"),qTitle=document.createElement("strong"),qText=document.createElement("span");
+  qTitle.textContent="Q   "+qName+"  ·  "+qDelay+"s";
+  qText.textContent=qDesc;signature.append(qTitle,qText);
+  summary.replaceChildren(signature,row);
 }
 
 selectLook(selected);

@@ -1,5 +1,6 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
+import spells
 from collections import deque
 from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist
@@ -27,18 +28,14 @@ TRAINING_ORBS=[(3466+98*i,202) for i in range(7)]
 REFIT_ORBS=[(2976+98*i,202) for i in range(7)]
 REFIT_TRAP=(4030,202)
 # Original projectile speed, lifetime, radius, damage and reload.
-VOID=(1500,.85,3,150,1.55)
+VOID=(1500,.85,3,39,2.8)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
-def speed_bonus(level):
-    return .20 if level>=13 else .16 if level>=7 else .13 if level>=5 else .08 if level>=4 else 0
-
-def dash_cd(level):
-    return 1.25 if level>=9 else 2
+def dash_cd(level):return 2
 
 HOOK_RANGE=780
 
 def hook_speed(level):
-    return 1400 if level>=15 else 1120
+    return 1120
 
 def hook_cd(p):
     return 7 if p.get("harbor") else 7.5
@@ -49,7 +46,7 @@ SHELL_SPEED=850
 SHELL_LIFE=1.0
 
 def best(p):
-    return 3 if p["level"]>=12 else 2 if p["level"]>=8 else 1
+    return 2 if p.get("weapon")==2 else 1
 
 # Combat disc covers the torso. Deck collision and navigation keep radius 20.
 BODY_RADIUS = 24
@@ -79,7 +76,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,rapid=0,caught=None,
+    p.update(rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -90,21 +87,17 @@ def cap(p):
     return KITS[p["look"]][0]
 
 
-def has_saber(p):
-    # Practice level controls can deliberately take the player back to knife.
-    return max(p["level"],p.get("peak",1))>=11
-
 def rank(p,slot):
     return 1
 
 def spec(p,slot):
-    if slot=="q":return 0,1.5 if has_saber(p) else 1,104
+    if slot=="q":
+        skill=spells.SPELLS[p["look"]]
+        return skill[2],skill[3],skill[6]
     if slot=="r":return VOID[3],VOID[4],VOID[0]*VOID[1]
     if slot=="e":return 0,KITS[p["look"]][2],650
-    l=p["level"]
-    if p["weapon"]==3:return ARC[3],ARC[4],ARC[0]*ARC[1]
-    if p["weapon"]==2:return 16,.49 if l>=10 else .7,SHELL_SPEED*SHELL_LIFE
-    return (15,.09 if l>=6 else .11,810) if l>=3 else (20,.23 if l==2 else .34,760)
+    if p["weapon"]==2:return 18,.95,SHELL_SPEED*SHELL_LIFE
+    return 32,.5,760
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
@@ -118,7 +111,7 @@ def active(p,look,now):
 
 def movement(p,now):
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
-    return (1+speed_bonus(p["level"]))*boost
+    return boost
 
 def public(p,now):
     if p.get("hero_key")!=p["look"]:return {}
@@ -132,7 +125,7 @@ def public(p,now):
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=hook_cd(p),
                 dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p[k]) for k in ("barrage","air","shadow","dance")],
-                stacks=0,saber=has_saber(p),weapon=p["weapon"],hidden=left(p["hidden"]),rapid=left(p["rapid"]),
+                stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
                 dash=[left(t) for t in p["dashes"] if t>now],hook=left(p["cd"].get("hook",0)))
 
@@ -145,12 +138,11 @@ def award(room,p,xp,coins=0):
     while p["level"]<len(XP) and p["xp"]>=XP[p["level"]]:
         p["level"]+=1
         p["peak"]=max(p["peak"],p["level"])
-        if p["level"] in (8,12):p["weapon"]=best(p)
 
 def lose(p):
     p["xp"]=max(XP[max(0,p["peak"]-2)],p["xp"]-35)
     p["level"]=sum(p["xp"]>=n for n in XP)
-    p.update(weapon=best(p),hidden=0,rapid=0,caught=None)
+    p.update(weapon=best(p),hidden=0,caught=None)
 
 def credit(room,p,v,lost,now,bounty):
     if v["hp"]<=0:
@@ -167,7 +159,6 @@ class Arena:
         self.port=room.get("portgame")
         self.shots=[]
         self.previous_targets={}
-        self.blades=[]
         self.barrels=[]
         self.zones=[]
         self.units=[]
@@ -219,9 +210,8 @@ class Arena:
     def hit(self,p,v,damage,slot,a):
         now=self.now
         if v["hp"]<=0:return False
-        if slot in ("q","blade") and active(v,"echo",now):return False
+        if self.api.allies(p,v):return False
         if slot=="shell":slot="a"
-        if slot=="q":damage=v["cap"] if v.get("npc") else cap(v)
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         hero=p.get("look")
         if v.get("npc"):
@@ -241,8 +231,6 @@ class Arena:
                     p["hp"]=min(cap(p),p["hp"]+min(damage,v["hp"])//4)
                 v["hp"]=max(0,v["hp"]-damage)
             if not v["hp"]:
-                if self.practice and p.get("level",1)>=14:
-                    p["shield"]=min(self.api.SHIELD_HP,p.get("shield",0)+8)
                 v["return_at"]=now+(3 if self.practice else 35 if v["npc"]=="captain" else 23)
                 elite=v["npc"]=="captain"
                 award(self.room,p,30 if elite else 11,17 if elite else 6)
@@ -259,7 +247,6 @@ class Arena:
 
     def clear_attacks(self,p):
         self.shots=[b for b in self.shots if b["p"] is not p]
-        self.blades=[b for b in self.blades if b[1] is not p]
         self.barrels=[b for b in self.barrels if b["p"] is not p]
         self.zones=[z for z in self.zones if z["p"] is not p]
 
@@ -271,7 +258,7 @@ class Arena:
         claws=active(p,"echo",now)
         if claws and slot not in ("a","dash","hook"):return
         if slot in ("1","2","3"):
-            if int(slot)<=best(p):p["weapon"]=int(slot)
+            if slot!="3":p["weapon"]=int(slot)
             return
         if slot not in ("a","q","e","r","dash","hook"):return
         if slot=="dash":
@@ -309,13 +296,14 @@ class Arena:
             return
         if not rank(p,slot):return
         if key=="tick" and slot=="e" and rewind_wait(p,now)>1e-6:return
-        # Claws use the standard pistol cadence/damage and the knife reach.
-        damage,cd,length=(20,.34,104) if claws else spec(p,slot)
-        p["cd"][slot]=now+cd*(.55 if slot=="a" and p["rapid"]>now else 1)
+        damage,cd,length=(32,.5,104) if claws else spec(p,slot)
+        p["cd"][slot]=now+cd
         if slot!="e":p["hidden"]=0
-        saber=slot=="q" and has_saber(p)
         self.emit("cast",claws=claws,firstShot=self.seq+1,pellets=len(SHELL_SPREAD) if slot=="a" and p["weapon"]==2 else 1,
-                  saber=saber,id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
+                  id=p["id"],look=key,slot=slot,x=p["x"],y=p["y"],a=a,n=p["weapon"])
+        if slot=="q":
+            spells.cast(self,p,a,d)
+            return
         if slot=="e":
             d=max(0,min(650,d))
             x,y=p["x"]+cos(a)*d,p["y"]+sin(a)*d
@@ -333,7 +321,7 @@ class Arena:
                 self.zones.append(dict(p=p,x=p["x"],y=p["y"],slot="wave",a=a,r=WAVE_WIDTH/2,
                                        end=now+WAVE_RANGE/WAVE_SPEED,at=now,hits=set(),lanes=(1<<WAVE_LANES)-1))
             elif key=="wick":self.projectile(p,a,"e",8,745,1070,11)
-            elif key=="rook":p.update(drain_end=max(p.get("drain_end",0),now+5),rapid=now+5,drain_credit=0)
+            elif key=="rook":p.update(drain_end=max(p.get("drain_end",0),now+5),drain_credit=0)
             elif key=="pearl":p.update(origin=pos(p),shadow=now+5,hidden=now+3)
             elif key=="dredge":
                 bomb=dict(x=x,y=y,p=p,start=pos(p),land=now,end=now+3)
@@ -346,9 +334,7 @@ class Arena:
         origins=[pos(p)]
         if p["shadow"]>now and slot in ("a","r"):origins.append(p["origin"])
         for origin in origins:
-            if slot=="q" or claws:
-                if saber:
-                    self.blades.append((now+.18,p,origin,a))
+            if claws:
                 for v in list(self.targets(p)):
                     dx,dy=v["x"]-origin[0],v["y"]-origin[1]
                     if hypot(dx,dy)<=length and dx*cos(a)+dy*sin(a)>=hypot(dx,dy)*.26 and self.api.clear_shot(self.room,origin,pos(v)):
@@ -364,11 +350,9 @@ class Arena:
                                 and self.api.clear_shot(self.room,origin,(tx,ty),ignore=box)):
                             self.api.break_cover(self.room,i,damage if claws else self.room["cargo"][i],now)
                 continue
-            if slot=="r" or p["weapon"]==3:
-                sniper=slot=="r"
-                speed,_,radius,_,_=VOID if sniper else ARC
-                self.projectile(p,a,"r" if sniper else "arc",damage,length,speed,radius)
-                self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50 if sniper else 26)
+            if slot=="r":
+                self.projectile(p,a,"r",damage,length,VOID[0],VOID[2])
+                self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
             elif p["weapon"]==2:
                 # The original volley shared one muzzle, then spread over a one-second flight.
                 for offset in SHELL_SPREAD:
@@ -490,6 +474,7 @@ class Arena:
         return now<z["end"]
 
     def update_zone(self,z,dt):
+        if z["slot"]=="sigil":return spells.resolve(self,z,BODY_RADIUS,cap)
         if z["slot"]=="wave":return self.advance_wave(z)
         if self.now>=z["end"]:return False
         pulse=self.now>=z["next"]
@@ -613,12 +598,6 @@ class Arena:
                 motion[key]=(v["x"]-prior[0],v["y"]-prior[1])
         self.previous_targets=current
         self.shots=[b for b in self.shots if self.advance(b,dt,motion)]
-        while self.blades and self.blades[0][0]<=now:
-            _,p,origin,a=self.blades.pop(0)
-            if p["id"] not in self.room["players"] or not p["alive"]:continue
-            for spread in (-.24,0,.24):
-                self.projectile(p,a+spread,"blade",12,300,920,6)
-                self.shots[-1].update(x=origin[0],y=origin[1])
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt)]
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
@@ -671,7 +650,7 @@ class Arena:
             else:
                 x-=105
             p.update(training_streak=0,training_until=0,x=x,y=y,root=self.now+.22,hp=cap(p),shield=0,rope=None,
-                     rewind=None,dash_end=0,hook_until=0,hidden=0,shadow=0,rapid=0,drain_end=0,wall_end=0)
+                     rewind=None,dash_end=0,hook_until=0,hidden=0,shadow=0,drain_end=0,wall_end=0)
             self.emit("trap",id=p["id"],x=self.trap[0],y=self.trap[1],step=self.trap_step)
         else:
             if p["level"]>=len(XP):return
@@ -782,5 +761,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else []) for z in self.zones],
+                           +([z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

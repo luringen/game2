@@ -24,7 +24,7 @@ function combatLight(c,g,t,q,visible){
     if(f.wall||f.dodgeT||f.active||f.grapple)pool(c,x,y,104,f.gold?fire:ice,.28);
     if(f.hitFlash)pool(c,x,y,95,blood,.35);
     if(f.recoil>0){
-      const a=f.angle,kind=f.spell==="r"?"sniper":f.hero?.weapon===3?"arc":f.slots?.[f.slot]?.kind;
+      const a=f.angle,kind=f.spell==="r"?"sniper":f.slots?.[f.slot]?.kind;
       const muzzle=f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
       const light=f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
@@ -279,7 +279,7 @@ export function animateCrew(f,dt){
   if(f.airborne&&!air)f.land=1;
   f.airborne=air;
   f.land=(f.land||0)*Math.exp(-dt*12);
-  f.brace=approach(f.brace,f.wall?1:f.dodgeT>0?.8:f.hero?.cds?.[3]>1.35?.44:0);
+  f.brace=approach(f.brace,f.wall?1:f.dodgeT>0?.8:f.hero?.cds?.[3]>2.6?.44:0);
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(speed-155)/165)));

@@ -1,12 +1,12 @@
-import {weapon,cutlass} from "./arsenal.js";
+import {weapon} from "./arsenal.js";
 import {portHud} from "./harbor.js";
-import {kits,xp,gates as baseGates,portGates,upgrade} from "./heroes.js";
+import {kits,xp,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
 import {cooldown} from "./winter.js";
 import {drawCharacter,compassSight} from "./draw.js";
-import {rewards,KNIFE_CD,CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
+import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
@@ -113,10 +113,9 @@ export function abilities(h){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
     const cd=state?.cds[i+1]||0, key="QER"[i];
-    const max=i===0&&state?.saber?1.5:delay-Math.max(0,rank-1)*(i===2?3:.6);
+    const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
-    if(i===0&&state?.saber)Object.assign(list.at(-1),{name:"Laser Sword",desc:"Lethal slash, then three blades for 12 damage each."});
     const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
     if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
     if(f.look.key==="echo"&&state?.storm>0){
@@ -253,7 +252,7 @@ function bar(c,h,w,height){
   meter(c,-120,-112,357,9,ratio);
   const list=abilities(h);
   for(const [i,a] of list.entries()){
-    const x=(i-2.5)*82,y=-58,col=a.locked?dim:i===1?k.color:i===0?"#db83ff":i===2||i===3?gold:mint;
+    const x=(i-2.5)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
     const bg=c.createRadialGradient(x,y,1,x,y,43);
     bg.addColorStop(0,col+"40");bg.addColorStop(1,"#050911");
     if(a.on||a.flash){c.shadowBlur=13;c.shadowColor=col}
@@ -265,12 +264,11 @@ function bar(c,h,w,height){
       c.drawImage(art,u+6,v+6,n-12,n-16,x-33,y-30,66,60);
     }else{
       c.shadowBlur=5;c.shadowColor=col;
-      if(i===2||i===0&&s.saber){
+      if(i===2){
         c.save();c.translate(x,y);c.rotate(-.64);
-        if(i===0){c.scale(.54,.54);c.translate(-59,-12);cutlass(c,.5,true)}
-        else weapon(c,"sniper",-30,-1);
+        weapon(c,"sniper",-30,-1);
         c.restore();
-      }else if(i===0||i===3)etchedWeapon(c,x,y,i===3);
+      }else if(i===3)etchedWeapon(c,x,y,true);
       else icon(c,a.icon||a.id,x,y,44,col);
     }
     c.restore();
@@ -285,20 +283,16 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  if(Math.abs(h.crosshair?.x-w/2)<240*scale&&Math.abs(h.crosshair.y-height+8+107*scale)<10*scale&&level<15){
-    panel(c,-130,-188,260,32,gold);label(c,"Next  "+upgrade(f.look,level+1),0,-172,15,gold,250);
-  }
   if(f.look.key==="echo"&&s.storm>0){
     label(c,"CLAW POWER   "+s.storm.toFixed(1)+"s    /    MELEE ONLY",0,-134,15,"#f6baff");
   }else{
-    const first=f.look.key==="jet"?(level>=3?"Rapid Stars":"Shuriken"):(level>=3?"Machine Gun":"Pistol");
-    [first,"Shotgun","Arc Cannon"].forEach((name,i)=>{
-      const gate=[1,8,12][i],active=s.weapon===i+1,x=(i-1)*148-4;
+    ["Pistol","Shotgun"].forEach((name,i)=>{
+      const active=s.weapon===i+1,x=(i-.5)*156;
       c.beginPath();c.arc(x-52,-134,10,0,Math.PI*2);
       c.fillStyle=active?"#0c4447":"#030811";c.fill();c.strokeStyle=active?gold:trim;c.stroke();
       label(c,i+1,x-52,-133,16,gold);
       c.save();c.textAlign="left";
-      label(c,name+(level<gate?" · L"+gate:""),x-36,-134,14,active?gold:level<gate?dim:"white",112);
+      label(c,name,x-36,-134,14,active?gold:"white",112);
       c.restore();
     });
   }
