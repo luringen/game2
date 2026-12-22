@@ -169,6 +169,11 @@ export function heroEvent(g,m){
     }
     return;
   }
+  if(m.kind==="gather"&&f){
+    f.fallAt=g.time;
+    if(f.isPlayer)sfx.playEffect("gather");
+    return;
+  }
   if(m.kind==="breath"){
     if(f){
       f.breath={...m,start:g.time};

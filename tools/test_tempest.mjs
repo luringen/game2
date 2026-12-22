@@ -30,6 +30,11 @@ syncHero(g,remote,{id:2,look:"jarl",hero:{cap:116,thunder:5,wrath:2.8}},"play");
 assert.deepEqual(heard,[]);
 assert.equal(remote.recoil,6); // Remote motion and FX still run.
 assert.equal(remote.fallAt,.98);
+// A practice cast has no rising cooldown to trigger Thunderfall's wind-up.
+for(const id of [remote.id,player.id,player.id])heroEvent(g,{kind:"gather",look:"jarl",id});
+assert.equal(remote.fallAt,g.time);
+assert.deepEqual(heard,[["playEffect","gather"],["playEffect","gather"]]);
+heard.length=0;
 for(const [i,slot] of ["a","a","r","a"].entries()){
   heroEvent(g,{id:1,kind:"cast",slot,look:"jarl",x:0,y:0,a:0,firstShot:i+1});
   assert.equal(player.castHand,i%2);

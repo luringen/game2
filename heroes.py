@@ -314,6 +314,11 @@ class Arena:
         self.barrels=[b for b in self.barrels if b["p"] is not p]
         self.zones=[z for z in self.zones if z["p"] is not p]
 
+    def start_cooldown(self,p,slot,delay):
+        # The lounge and practice range share one arena. Only matches spend
+        # cooldowns. Active casts, movement and crowd control keep their timers.
+        if not self.practice:p["cd"][slot]=self.now+delay
+
     def cast(self,p,slot,a,d=300,drag=None):
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
@@ -338,7 +343,7 @@ class Arena:
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if p["dashes"] or now<p["dash_end"]:return
-            p["dashes"].append(now+dash_cd(p["level"]))
+            if not self.practice:p["dashes"].append(now+dash_cd(p["level"]))
             p.update(dash_end=now+.17,dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
@@ -366,11 +371,11 @@ class Arena:
                 if in_vortex(p,now):p["root"]=0
                 if p.get("stun_end")==p["vortex_end"]:p["stun_end"]=0
                 p["vortex_end"]=0
-            p["cd"]["hook"]=now+hook_cd(p)
+            self.start_cooldown(p,"hook",hook_cd(p))
             return
         if key=="tick" and slot=="move" and rewind_wait(p,now)>1e-6:return
         damage,cd,length=spec(p,slot)
-        p["cd"][slot]=now+cd
+        self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
         if key=="ember" and slot=="e":
             self.dragon_breath(p,a,damage,length)
@@ -380,13 +385,13 @@ class Arena:
             return
         if key=="corsair" and slot=="r":
             p.update(scope_end=now+SCOPE_WINDOW,rounds=3,rope=None)
-            p["cd"]["round"]=now+.35
+            self.start_cooldown(p,"round",.35)
             p.pop("seat",None)
             self.emit("scope",id=p["id"],look=key,x=p["x"],y=p["y"])
             return
         if slot=="round":
             p["rounds"]-=1
-            p["cd"]["a"]=now+.7
+            self.start_cooldown(p,"a",.7)
             self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
                       slot="r",scoped=True,x=p["x"],y=p["y"],a=a,n=1)
             self.projectile(p,a,"round",0,length,1680,12)
@@ -407,6 +412,8 @@ class Arena:
         if slot=="thunder":
             x,y=arcana.point(pos(p),a,max(0,min(d,length)))
             self.zones.append(dict(p=p,slot=slot,x=x,y=y,r=THUNDER_RADIUS,end=now+1,damage=damage))
+            # In matches the cooldown snapshot cues the charge. Practice has no such edge.
+            if self.practice:self.emit("gather",id=p["id"],look=key)
             return
         # The existing sniper art and audio use the internal "r" shot tag.
         event_slot={"s":"r","r":"ultimate","move":"mobility"}.get(slot,slot)

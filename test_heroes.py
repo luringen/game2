@@ -102,6 +102,69 @@ class PausedSkills(TestCase):
                     self.assertTrue(heroes.rank(p,slot))
 
 
+    def test_lobby_and_range_recasts_stop_at_match_start(self):
+        room=server.fresh_room()
+        room.update(phase="hub",place="hub")
+        p=server.new_player(room,"one","one",(1820,462),look="wick")
+        room["players"][p["id"]]=p
+        sim=heroes.Arena(server,room,True)
+        sim.now=100
+        for x in (1820,3100):
+            p["x"]=x
+            shots,zones=len(sim.shots),len(sim.zones)
+            for _ in range(2):
+                for slot in ("a","s","q","e","r"):sim.cast(p,slot,0)
+                sim.now+=.1
+            self.assertEqual(len(sim.shots)-shots,20)  # 2 × (M1 + M2 + seven pellets + hook)
+            self.assertEqual(len(sim.zones)-zones,2)
+            with patch.object(sim,"blocked",return_value=True):
+                sim.cast(p,"hook",0)
+                sim.now+=.25
+                sim.cast(p,"hook",0)
+                self.assertGreater(p["hook_until"],sim.now)
+            sim.now+=.25
+            sim.cast(p,"dash",0)
+            end=p["dash_end"]
+            sim.now+=.05
+            sim.cast(p,"dash",0)
+            self.assertEqual(p["dash_end"],end)  # Active movement cannot stack.
+            sim.now=end+.01
+            sim.cast(p,"dash",0)
+            self.assertGreater(p["dash_end"],sim.now)
+            sim.now+=.2
+            sim.tick(.2,sim.now)
+            state=heroes.public(p,sim.now)
+            self.assertEqual((state["cds"],state["sniper"],state["dash"],state["hook"]),([0]*4,0,[],0))
+        server.begin_match(room,"dm",sim.now)
+        match=room["battle"]
+        match.now=room["started"]
+        match.cast(p,"q",0)
+        match.cast(p,"q",0)
+        self.assertEqual(len(match.shots),7)
+        self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
+
+    def test_practice_movement_and_scoped_rounds(self):
+        room=server.fresh_room()
+        p=server.new_player(room,"one","one",(3100,502),look="ember")
+        room["players"][p["id"]]=p
+        sim=heroes.Arena(server,room,True)
+        sim.now=100
+        for _ in range(2):
+            sim.cast(p,"move",0)
+            self.assertEqual(p["storm_end"],sim.now+2)
+            sim.now+=.25
+        self.assertEqual(heroes.public(p,sim.now)["hook"],0)
+        p.update(look="corsair")
+        heroes.reset(p,True)
+        for _ in range(2):
+            sim.cast(p,"r",0)
+            for i in range(3):
+                self.assertEqual(heroes.public(p,sim.now)["roundCd"],0)
+                sim.cast(p,"round",0)
+            self.assertFalse(heroes.scoped(p,sim.now))
+        self.assertEqual(len(sim.shots),6)
+        self.assertFalse(p["cd"])
+
     def test_storm_spiral_combo(self):
         room=server.fresh_room()
         room["phase"]="hub"
@@ -114,8 +177,8 @@ class PausedSkills(TestCase):
         sim.cast(p,"thunder",0,310)
         sim.cast(p,"q",0)
         sim.cast(p,"q",0)
-        self.assertEqual(len(sim.shots),1)
-        self.assertEqual(p["cd"]["q"],107)
+        self.assertEqual(len(sim.shots),2)
+        self.assertFalse(p["cd"])
         sim.now+=.45
         sim.advance(sim.shots[0],.45)
         for bot in (v,other):

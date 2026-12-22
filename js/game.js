@@ -910,7 +910,7 @@ export class Game {
     }
     f.dodgeT = DODGE_TIME;
     if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",a:f.angle});
-    if (f.hero || this.place !== "hub") {
+    if (this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
         f.dodgeCdMax = this.chase ? .78 : (f.hero?.dashMax??DODGE_CD);
@@ -2972,7 +2972,7 @@ export class Game {
       this.net.send({t:"cast",slot:"hook",a:f.angle});
       this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
     }
-    f.grappleCd = this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
+    f.grappleCd = this.place==="hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
     this.net?.send({t:"cast",slot:"hook",a:f.angle});
     f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
