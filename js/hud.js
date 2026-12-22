@@ -1,3 +1,4 @@
+import {riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
@@ -52,6 +53,7 @@ function icon(c,key,x,y,size,color){
 }
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 function portraitArt(r){
+  if(r.look.key==="rift"&&riftPortrait.naturalWidth)return riftPortrait;
   // Refresh the cached preview when the asynchronous 3D model is ready.
   const key=r.look.key==="jarl"&&stormRenderer ? stormRenderer : r.look;
   if(!portraits.has(key)){
@@ -138,6 +140,7 @@ export function abilities(h){
 const slotArt=["blade","ward","flintlock","bullet","shield","dash"];
 let scene,sceneKey;
 function crewArt(look){
+  if(look.key==="rift")return;
   if(!look.name)return;
   if(sceneKey!==look.key){
     sceneKey=look.key;
@@ -187,7 +190,8 @@ function vitals(c,h,w,art){
   label(c,"Lv "+(f.level||1),143,54,18,gold,48);
   label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
   c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
-  if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
+  if(f.look.key==="rift"&&riftPortrait.naturalWidth)c.drawImage(riftPortrait,385,103,288,288,32,22,66,66);
+  else if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
   else c.drawImage(portraitArt(f),32,22,66,66);
   c.restore();
 }
@@ -218,7 +222,11 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(h.player.look.key!=="jarl"||!stormIcon(c,stormSlots[i],x,y,74)){
+  if(h.player.look.key==="rift"&&i<5){
+    panel(c,x-36,y-33,72,66,gold,"#160d29f5");
+    icon(c,a.icon,x,y,44,col);
+  }
+  else if(h.player.look.key!=="jarl"||!stormIcon(c,stormSlots[i],x,y,74)){
     if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
     else icon(c,a.icon||a.id,x,y,44,col);
   }
@@ -273,6 +281,8 @@ function bar(c,h,w,height){
     label(c,"Auto Pistol",-142,-137,14,gold,96);
     stormIcon(c,s.wrath?"r":"m1",-63,-137,24);
     label(c,primary,87,-137,14,s.wrath?mint:gold,263);
+  }else if(f.look.key==="rift"){
+    label(c,"Heavy Swing   |   M1 Shockwave"+(s.sniper?"   "+s.sniper.toFixed(1)+"s":""),0,-137,14,gold,455);
   }else label(c,s.wrath?primary:"Auto Pistol  |  "+primary,0,-137,14,gold,455);
   c.restore();
 }

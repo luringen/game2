@@ -24,6 +24,8 @@ for(const [key,color] of [
   if(key==="jarl")skills[1]=["Thunderfall","After 1s, deal 44 damage and stun for 0.8s.",44,0,5,"arc"];
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
+kits.rift={color:"#be8cff",gun:"axe",basic:"Heavy Swing",hz:122,
+  skills:arsenal.rift.map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
 
@@ -121,6 +123,23 @@ export function heroEvent(g,m){
   if(m.kind==="land"&&f){
     f.x=f.tx=m.x;f.y=f.ty=m.y;f.grapple=null;f.dodgeT=0;
     g.spark(m.x,m.y,"#59f7eb",9);return;
+  }
+  if(m.kind==="riftCast"||m.kind==="riftHit"){
+    const local=f?.isPlayer;
+    const gain=local?1:Math.max(0,1-Math.hypot(m.x-g.player.x,m.y-g.player.y)/820)*.48;
+    if(m.kind==="riftCast"){
+      if(f)f.riftCast={slot:m.slot,a:m.a,time:g.time};
+      if(gain)sfx.brush(m.slot==="r"?.58:.19,230,1100,.065*gain);
+    }else{
+      const big=m.slot==="r";
+      if(gain)sfx.pulse(big?59:86,big?.42:.18,.14*gain);
+      if(local&&!g.calm&&m.slot!=="a")g.shake=big?5:2;
+      if(f&&m.slot==="e"){f.x=f.tx=m.x;f.y=f.ty=m.y}
+      const list=g.heroFX??=[];
+      if(list.length>=48)list.shift();
+      list.push({...m,start:g.time});
+    }
+    return;
   }
   if(m.kind==="cast"&&f){
     if(m.look==="jarl"&&m.slot==="q")f.galeAt=g.time;

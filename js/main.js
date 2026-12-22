@@ -291,14 +291,30 @@ async function enterDeck(){
 const picker = document.getElementById("picker");
 const backName = document.getElementById("back-name");
 const guide = document.querySelector("#guide");
-const selected=LOOKS.jarl;
+let selected=LOOKS.jarl;
+const choices=picker.querySelectorAll("[data-pirate]");
+for(const button of choices)button.onclick=()=>{
+  if(!connecting)selectLook(LOOKS[button.dataset.pirate]);
+};
 const ability=document.querySelector("#details");
 function selectLook(look) {
+  selected=look;
+  for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
+  const portrait=picker.querySelector("#storm-portrait");
+  portrait.src=look.key==="rift"?"img/rift-portrait.png":"img/storm-front.png";
+  portrait.alt=look.name;
+  picker.querySelector("h1").textContent=look.name;
+  picker.querySelector("#play").textContent="Play as "+look.name;
   guide.style.setProperty("--shot",look.body);
   guide.querySelector("h2").textContent=look.name;
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   const card=document.createElement("span");
   summary.replaceChildren();
+  if(look.key==="rift"){
+    const stats=document.createElement("p");
+    stats.textContent="148 HP · Heavy Swing 15 every 0.85s · M1 Shockwave 24 · Range 750 · 3.8s";
+    summary.append(stats);
+  }
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
   for(const [i,[name,desc,cd,icon]] of moves.entries()){

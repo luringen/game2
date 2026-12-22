@@ -19,6 +19,11 @@ _catalog=Path(__file__).with_name("js").joinpath("fleet.js").read_text(encoding=
 STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,profile in
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
+KITS["rift"] = (148,"axe",8)
+# Damage, cooldown, reach. The landing radius is independent of leap distance.
+RIFT = {"a":(15,.85,120), "s":(24,3.8,750), "q":(19,7.5,160),
+        "e":(28,8,450), "r":(52,50,280)}
+RIFT_DELAY = {"a":.25,"q":.35,"e":.5,"r":.65}
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -72,7 +77,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(wrath_end=0,bolts=0,wrath_hits={},manual=False,focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(rift_slow=0,rift_busy=0,wrath_end=0,bolts=0,wrath_hits={},manual=False,focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -84,7 +89,7 @@ def cap(p):
 
 
 # Add pirate keys here as their Q/E/R kits are approved again.
-ACTIVE_KITS = set()
+ACTIVE_KITS = {"rift"}
 
 def rank(p,slot):
     if slot in ("q","r") and p["look"]=="jarl":return 1
@@ -97,6 +102,7 @@ AUTO_LIFETIME = 1.6
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
+    if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
     if slot=="r" and p["look"]=="jarl":return 0,50,850
     if slot=="bolt":return 25,.38,850
     if slot=="thunder":return 44,5,670
@@ -120,9 +126,10 @@ def active(p,look,now):
     return p.get("look")==look and p.get("storm_end",0)>now
 
 def movement(p,now):
-    if p.get("flight_end",0)>now:return 1.8
+    slow=.65 if p.get("rift_slow",0)>now else 1
+    if p.get("flight_end",0)>now:return 1.8*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
-    return boost
+    return boost*slow
 
 def public(p,now):
     if p.get("hero_key")!=p["look"]:return {}
@@ -138,7 +145,7 @@ def public(p,now):
                 grapple=left(p["cd"].get("hook",0)),grappleMax=hook_cd(p),
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
-                focus=p.get("focus"),autoRange=AUTO_RANGE,flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
+                focus=p.get("focus"),autoRange=spec(p,"a")[2],flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -295,7 +302,7 @@ class Arena:
         locked=p.get("focus")
         if not ready and locked is None:return
         origin=pos(p)
-        damage=spec(p,"a")[0]
+        damage,_,reach=spec(p,"a")
         best=target=None
         for v in self.targets(p,locked):
             current=v["id"]==locked
@@ -304,10 +311,10 @@ class Arena:
             d=dist(origin,pos(v))
             # Manual focus survives brief cover and movement beyond firing range.
             if current and p.get("manual") and d<=FOCUS_RANGE:
-                if d>AUTO_RANGE or not self.api.clear_shot(self.room,origin,pos(v)):return
+                if d>reach or not self.api.clear_shot(self.room,origin,pos(v)):return
                 target=v
                 break
-            if d>AUTO_RANGE:continue
+            if d>reach:continue
             priority=(not current,v["hp"]+v.get("shield",0)>damage,d)
             if best is not None and priority>=best:continue
             if not self.api.clear_shot(self.room,origin,pos(v)):continue
@@ -324,6 +331,7 @@ class Arena:
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
+        if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
         if slot in ("thunder","bolt") and key!="jarl":return
         if slot=="bolt" and (now>=p["wrath_end"] or not p["bolts"]):return
         if slot=="s" and now<p["wrath_end"]:return
@@ -371,6 +379,9 @@ class Arena:
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd
         if slot!="move":p["hidden"]=0
+        if key=="rift" and slot in RIFT:
+            self.rift_cast(p,slot,a,d)
+            return
         if slot=="r" and key=="jarl":
             p.update(wrath_end=now+5,bolts=3,wrath_hits={})
             self.emit("wrath",id=p["id"],look=key,x=p["x"],y=p["y"])
@@ -413,6 +424,54 @@ class Arena:
                     if p.get("focus") is not None:
                         # Keep the original target even if the player changes focus.
                         self.shots[-1].update(target=p["focus"],left=AUTO_SPEED*AUTO_LIFETIME)
+
+    def rift_cast(self,p,slot,a,d):
+        damage,_,reach=RIFT[slot]
+        x,y=pos(p)
+        if slot=="s":
+            self.projectile(p,a,"shockwave",damage,reach,990,19)
+        else:
+            delay=RIFT_DELAY[slot]
+            if slot=="e":
+                distance=min(reach,max(0,d))
+                steps=max(1,ceil(distance/5))
+                for i in range(1,steps+1):
+                    tx,ty=arcana.point(pos(p),a,distance*i/steps)
+                    if self.practice and not (56<=tx<=self.api.HUB_W-56 and 56<=ty<=self.api.HUB_H-56):break
+                    if self.blocked(tx,ty,20) or (not self.practice and self.water(tx,ty,20)):break
+                    x,y=tx,ty
+            if slot in ("e","r"):
+                p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
+            self.zones.append(dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
+                                   end=self.now+delay,a=a,origin=pos(p),damage=damage))
+        p["rift_busy"]=self.now+RIFT_DELAY.get(slot,.25)+.12
+        self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"])
+
+    def rift_zone(self,z):
+        p=z["p"]
+        slot=z["slot"][-1]
+        if not p["alive"] or p["look"]!="rift" or p.get("stun_end",0)>self.now:return False
+        if slot=="e":
+            u=max(0,min(1,1-(z["end"]-self.now)/RIFT_DELAY[slot]))
+            p["x"],p["y"]=[a+(b-a)*u for a,b in zip(z["origin"],pos(z))]
+        else:
+            z["x"],z["y"]=pos(p)
+        if self.now+1e-8<z["end"]:return True
+        x,y=pos(z)
+        self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
+        for v in list(self.targets(p)):
+            distance=dist((x,y),pos(v))
+            if distance>z["r"] or not self.api.clear_shot(self.room,(x,y),pos(v)):continue
+            angle=atan2(v["y"]-y,v["x"]-x)
+            if slot=="a" and cos(angle-z["a"])<cos(pi*.38):continue
+            damage=42 if slot=="r" and distance>140 else z["damage"]
+            if not self.hit(p,v,damage,"rift_"+slot,angle) or not v["hp"]:continue
+            if slot=="q":
+                arcana.stop(v,self.now+.95)
+                v.update(air=self.now+.65,air_duration=.65)
+            elif slot=="e":arcana.stop(v,self.now+.75)
+            elif slot=="r":v["rift_slow"]=self.now+1.5
+        return False
 
     def explode(self,b):
         if not b["end"]:return
@@ -539,6 +598,7 @@ class Arena:
         return now<z["end"]
 
     def update_zone(self,z,dt):
+        if z["slot"].startswith("rift_"):return self.rift_zone(z)
         if z["slot"] in ("thunder","bolt"):
             if self.now<z["end"]:return True
             owner=z["p"]
@@ -816,7 +876,7 @@ class Arena:
                 v.update(wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
             return
         speed=186 if role=="crab" else 124
-        step=min(d,dt*speed*(.55 if v["brine"]>now else 1))
+        step=min(d,dt*speed*(.65 if v.get("rift_slow",0)>now else 1)*(.55 if v["brine"]>now else 1))
         for offset in (0,.8,-.8,1.5,-1.5):
             a=v["a"]+offset
             u,w=v["x"]+step*cos(a),v["y"]+step*sin(a)
@@ -863,5 +923,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones],
+                           +([z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

@@ -1,3 +1,4 @@
+import {riftZone,fissure} from "./rift.js";
 import {gale,chargeGround,thunderHit,shotWake} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -210,6 +211,7 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
+  if(key==="rift"&&slot==="shockwave")return fissure(c,x,y,0,a,"s",0);
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
@@ -403,6 +405,10 @@ export function battleArt(c,g){
     }
   }
   for(const z of b.zones){
+    if(z[1].startsWith("rift_")){
+      riftZone(c,z,z[0]===g.netId,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))));
+      continue;
+    }
     if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);continue}
     const [id,,x,y,,left,key,a,delay]=z;
     const age=Math.max(0,g.time-(g.battleAt??g.time));
@@ -449,6 +455,10 @@ export function battleArt(c,g){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
+    if(m.kind==="riftHit"){
+      if(age<.41)fissure(c,m.x,m.y,m.r,m.a,m.slot,age);
+      continue;
+    }
     if(m.kind==="thunder"||m.kind==="bolt"){
       const bolt=m.kind==="bolt";
       if(!g.calm)thunderHit(c,m,age);

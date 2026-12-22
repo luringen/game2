@@ -24,11 +24,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 29
+HERO_PROTOCOL = 30
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl",)
+LOOKS = ("jarl","rift")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -2255,6 +2255,7 @@ def tick_bots(room, dt, now):
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             charged=bot.get("wrath_end",0)>now
             for slot in (("bolt","q","thunder") if charged else ("r","q","e","thunder","s")):
+                if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","bolt") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue

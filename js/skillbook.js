@@ -4,6 +4,10 @@ export const arsenal = {
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
+  "rift":[
+    ["Upheaval","Launch enemies within 160 for 0.65s, then stun for 0.3s.",7.5,"vortex"],
+    ["Groundbreaker","Leap up to 450. Stun within 130 for 0.75s.",8,"anchor"],
+    ["Shipbreaker","Charge 0.65s. Slam within 280 and slow by 35% for 1.5s.",50,"hull"]],
   "jarl":[
     ["Storm Spiral","Piercing whirlwind. 19 damage, 0.95s airborne. Thunderfall deals +10 in the air.",7,"vortex"],
     ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],

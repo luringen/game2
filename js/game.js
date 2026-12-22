@@ -748,7 +748,7 @@ export class Game {
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
     const hook = pressed("ShiftLeft")||pressed("ShiftRight");
     const dash = pressed("Space");
-    const grappleTap=f.look.key==="jarl"&&(mouse.hookTap||touch?.taps.has("grapple"));
+    const grappleTap=(f.look.key==="jarl"||f.look.key==="rift")&&(mouse.hookTap||touch?.taps.has("grapple"));
     const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
     let my = touch?.y || 0;

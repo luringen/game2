@@ -1,3 +1,4 @@
+import {drawRift} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -2606,7 +2607,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   const modelScale=zoom<1 ? 1.15 : 1;
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  const tip=look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(f.shotView&&f.muzzle?.at!==f.firedAt){
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();

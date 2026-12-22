@@ -88,10 +88,10 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],key!="jarl")
+                self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],key not in ("jarl","rift"))
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
-                    for slot in ("e" if key=="jarl" else "qer"):
+                    for slot in ("" if key=="rift" else "e" if key=="jarl" else "qer"):
                         self.assertFalse(heroes.rank(p,slot))
                         sim.cast(p,slot,0)
                     emit.assert_not_called()
@@ -213,7 +213,7 @@ class Deathmatch(TestCase):
 
     def setUp(self):
         # Isolate manual spell damage in the legacy kit tests.
-        if self._testMethodName not in ("test_auto_range","test_manual_target"):
+        if self._testMethodName not in ("test_auto_range","test_manual_target","test_rift_swing"):
             self.enterContext(patch.object(heroes.Arena,"auto_attack",lambda sim,p:None))
         # Keep exercising the saved kits while they are disabled in live play.
         self.enterContext(patch.object(heroes,"ACTIVE_KITS",set(heroes.KITS)))
@@ -240,6 +240,62 @@ class Deathmatch(TestCase):
         for _ in range(n):
             self.now+=.05
             self.sim.tick(.05,self.now)
+
+    def spawn_rift(self):
+        p=self.wick
+        p.update(look="rift")
+        heroes.reset(p)
+        self.assertEqual(p["hp"],148)
+        return p
+
+    def test_rift_swing(self):
+        p=self.spawn_rift()
+        self.hex.update(x=1000)
+        front,back=self.rook["hp"],self.hex["hp"]
+        self.sim.auto_attack(p)
+        self.assertAlmostEqual(p["cd"]["a"]-self.now,.85)
+        with patch.object(self.sim,"auto_attack",return_value=None):
+            self.advance(5)
+        self.assertEqual(self.rook["hp"],front-15)
+        self.assertEqual(self.hex["hp"],back)
+
+    def test_rift_shipbreaker(self):
+        p=self.spawn_rift()
+        self.pearl.update(x=1381)
+        targets=[self.rook,self.hex,self.pearl]
+        hp=[v["hp"] for v in targets]
+        self.sim.cast(p,"r",0)
+        self.advance(12)
+        self.assertEqual(hp,[v["hp"] for v in targets])
+        self.advance()
+        self.assertEqual([h-v["hp"] for h,v in zip(hp,targets)],[52,42,0])
+        self.assertEqual(heroes.movement(self.rook,self.now),.65)
+        self.assertLessEqual(self.rook.get("stun_end",0),self.now)
+        self.assertAlmostEqual(p["cd"]["r"]-self.now,49.35)
+
+    def test_rift_engage(self):
+        p=self.spawn_rift()
+        v=self.rook
+        hp=v["hp"]
+        self.sim.cast(p,"e",0,100)
+        self.advance(10)
+        self.assertAlmostEqual(p["x"],1200)
+        self.assertEqual(v["hp"],hp-28)
+        self.assertAlmostEqual(v["stun_end"]-self.now,.75)
+        self.advance(2)
+        self.sim.cast(p,"q",0)
+        self.advance(7)
+        self.assertEqual(v["hp"],hp-47)
+        self.assertAlmostEqual(v["air"]-self.now,.65)
+        self.assertAlmostEqual(v["stun_end"]-self.now,.95)
+
+    def test_rift_shockwave(self):
+        p=self.spawn_rift()
+        hp=self.rook["hp"]
+        self.sim.cast(p,"s",0)
+        self.advance(3)
+        self.assertEqual(self.rook["hp"],hp-24)
+        self.assertAlmostEqual(p["cd"]["s"]-self.now,3.65)
 
     def test_storm_crew(self):
         p=self.wick
@@ -308,7 +364,8 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl",))
+        self.assertEqual(server.LOOKS, ("jarl","rift"))
+        expected.add("rift")
         self.assertEqual(set(heroes.KITS),expected)
 
     def record_tick(self):
