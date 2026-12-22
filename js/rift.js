@@ -82,27 +82,29 @@ function locomotion(bones){
     const free=1-blend,run=f.runWeight||0;
     const x=f.walkX||0,y=f.walkY||0,len=Math.max(.65,Math.hypot(x,y));
     const forward=(x*Math.cos(a)+y*Math.sin(a))/len;
-    const side=(y*Math.cos(a)-x*Math.sin(a))/len;
+    // Match the camera's local right vector so the leading boot steps into travel.
+    const side=(x*Math.sin(a)-y*Math.cos(a))/len;
     const swing=Math.sin(phase)*gait,pass=Math.cos(phase)*gait;
-    // Narrow the wide combat stance along the travel axis, leaving room to strafe.
-    const straight=forward*forward;
-    const inset=.088*straight*gait*free;
+    const straight=forward*forward,lateral=side*side;
+    const inset=(.088*straight+.072*lateral)*gait*free;
     const reach=.22+.083*run;
     for(const sign of [-1,1]){
       const lift=Math.max(0,sign*pass);
       const step=sign*swing*reach;
-      // Shorten the inward step so the boots don't cross during strafes.
-      adjust(pose,sign>0?left:right,-.42,-side*gait*.15,
-        -.28*forward*step-.18*lift,-.21*side*step,
-        side*step*.44-sign*inset,-forward*step,lift*(.105+.052*run)*(1-.18*straight));
+      // Short, low side steps with a small toe turn on the leading foot.
+      const lead=Math.max(0,side*sign);
+      adjust(pose,sign>0?left:right,-.42,side*gait*(.045+.08*lead),
+        -.28*forward*step-.18*lift,-.1*side*step,
+        side*step*.16-sign*inset,-forward*step-.035*lateral*lift,
+        lift*(.105+.052*run)*(1-.18*straight-.35*lateral));
     }
     // Transfer weight toward the planted boot while the other passes it.
-    const shift=(.049-.073*straight)*pass-.04*turn*free;
+    const shift=-.024*pass-.04*turn*free;
     const dip=-.044*gait-.026*Math.cos(phase*2)*gait-.09*(f.land||0);
-    const twist=.17*swing*forward-.105*turn*free;
+    const twist=.17*swing*forward+.065*lateral*swing-.105*turn*free;
     const lean=(.145*forward*gait+.24*rush)*free;
-    const bank=.09*side*gait+(.07-.052*straight)*pass-.09*turn*free;
-    adjust(pose,hips,-.24,-twist*(.7-.28*straight),0,-.045*pass,shift,0,dip);
+    const bank=.055*side*gait+.018*pass-.09*turn*free;
+    adjust(pose,hips,-.24,-twist*.42,0,-.045*pass,shift,0,dip);
     adjust(pose,torso,-.2,twist,lean,bank,shift,0,dip);
     adjust(pose,head,.43,twist*.28,lean*.35,bank*.4,
       shift+.59*bank,-.59*lean,dip*.7);
