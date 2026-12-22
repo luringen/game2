@@ -47,7 +47,7 @@ class BelowDeck(TestCase):
         async def run():
             async def join(i):
                 session=dict(id=None,account=f"guest{i}")
-                await server.on_hello(session,None,dict(look="hex",special="hand",
+                await server.on_hello(session,None,dict(look="jarl",special="hand",
                     heroProtocol=server.HERO_PROTOCOL),"localhost")
                 self.assertEqual(session["room"],server.HUB_CODE)
                 return session["id"]
@@ -281,7 +281,7 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(set(server.LOOKS),expected)
+        self.assertEqual(server.LOOKS, ("jarl",))
         self.assertEqual(set(heroes.KITS),expected)
 
     def record_tick(self):
@@ -874,7 +874,7 @@ class Deathmatch(TestCase):
         self.assertTrue(all(server.walkable(*spot) for spot in server.DM_SPAWNS))
         self.assertTrue(all(server.walkable(*spot) for spot in server.DM_CENTERS))
         self.assertEqual(len(server.CARGO),6)
-        self.assertEqual(tuple(heroes.KITS),server.LOOKS)
+        self.assertTrue(set(server.LOOKS) <= heroes.KITS.keys())
 
     def test_higher_level_bonus(self):
         self.rook.update(level=4)

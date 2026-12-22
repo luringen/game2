@@ -253,7 +253,6 @@ function setStatus(text, ok) {
 
 function setBusy(busy) {
   connecting = busy;
-  roster.inert = busy;
   backName.disabled = busy;
   document.querySelector("#details").disabled=busy;
   const play = document.getElementById("play");
@@ -289,72 +288,13 @@ async function enterDeck(){
 }
 
 const picker = document.getElementById("picker");
-const roster = document.getElementById("roster");
 const backName = document.getElementById("back-name");
 const guide = document.querySelector("#guide");
-// Each illustration includes the selected hero and its four neighbours.
-const pirates=["jarl","jet","astra","echo","tick","wick",
-               "rook","hex","riptide","pearl","brine","dredge"];
-const art=document.querySelector("#crew-art");
+const selected=LOOKS.jarl;
 const ability=document.querySelector("#details");
-const wrap=i=>pirates[(i+pirates.length)%pirates.length];
-const asset=key=>"img/crew/"+LOOKS[key].name.toLowerCase()+".webp";
-let selected=LOOKS.jarl;
-let requested=selected.key;
-const cards=[15.2,29.6,43.45,57.4,71.75].map((left,i)=>{
-  const tile=document.createElement("button");
-  tile.style.setProperty("--card-x",left+"cqw");
-  tile.setAttribute("aria-pressed",i===2);
-  tile.onclick=()=>browse(tile.dataset.look);
-  roster.insertBefore(tile,document.querySelector("#next-pirate"));
-  return tile;
-});
-
-// Commit the artwork, click targets and playable character together.
-let pendingArt;
-function browse(key){
-  pendingArt=loadPirate(key);
-}
-async function loadPirate(key){
-  requested=key;
-  if(key===selected.key)return;
-  const next=new Image();
-  next.src=asset(key);
-  try{await next.decode()}
-  catch{
-    if(requested===key){
-      requested=selected.key;
-      setStatus("Could not load pirate. Please try again.");
-    }
-    return;
-  }
-  if(key!==requested||picker.inert||roster.inert||picker.hidden)return;
-  setStatus("");
-  selectLook(LOOKS[key]);
-}
-function step(delta){
-  browse(wrap(pirates.indexOf(requested)+delta));
-}
-
 function selectLook(look) {
-  selected = look;
   guide.style.setProperty("--shot",look.body);
   guide.querySelector("h2").textContent=look.name;
-  requested=look.key;
-  const index=pirates.indexOf(look.key);
-  art.src=asset(look.key);
-  lobby.style.setProperty("--crew",'url("'+art.src+'")');
-  picker.dataset.hero=look.key;
-  cards.forEach((card,i)=>{
-    const key=wrap(index+i-2);
-    card.dataset.look=key;
-    card.setAttribute("aria-label",LOOKS[key].name);
-  });
-  for(const delta of [-1,1]){
-    const neighbour=new Image();
-    neighbour.fetchPriority="low";
-    neighbour.src=asset(wrap(index+delta));
-  }
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   const card=document.createElement("span");
   summary.replaceChildren();
@@ -381,32 +321,8 @@ function selectLook(look) {
 }
 
 selectLook(selected);
-document.querySelector("#prev-pirate").onclick=()=>step(-1);
-document.querySelector("#next-pirate").onclick=()=>step(1);
 picker.onkeydown=event=>{
-  if(roster.inert)return;
-  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[event.key];
-  if(delta){
-    event.preventDefault();
-    cards[2].focus({preventScroll:true});
-    step(delta);
-  }else if(event.key==="Escape")backName.click();
-};
-let swipe;
-roster.onpointerdown=e=>{
-  if(e.pointerType==="touch")swipe=e.clientX;
-};
-roster.onpointercancel=()=>{swipe=null};
-roster.onpointerup=e=>{
-  if(swipe==null)return;
-  const dx=e.clientX-swipe;
-  swipe=null;
-  if(Math.abs(dx)<32)return;
-  roster.addEventListener("click",cancel,true);
-  function cancel(event){event.stopPropagation();clear()}
-  function clear(){roster.removeEventListener("click",cancel,true)}
-  setTimeout(clear,350);
-  step(dx>0?-1:1);
+  if(event.key==="Escape")backName.click();
 };
 
 const registration=document.querySelector("#registration");
@@ -490,7 +406,7 @@ async function signIn(event){
     lobby.classList.add("choosing");
   },()=>sfx.openSeal());
   picker.inert=false;
-  roster.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  document.querySelector("#play").focus({preventScroll:true});
 }
 registration.oncancel=e=>{if(signup.inert)e.preventDefault()};
 form.addEventListener("submit",signIn);
@@ -502,19 +418,18 @@ outfit.onpointerdown=e=>e.stopPropagation();
 outfit.onclick=()=>{
   changing=true;game.menuOpen=true;
   input.clear();setBusy(false);
-  selectLook(game.player.look);
+  selectLook(selected);
   sfx.menuSound(true);
   backName.setAttribute("aria-label","Back");
   setStatus("");
   lobby.classList.remove("hidden");
-  cards[2].focus({preventScroll:true});
+  document.querySelector("#play").focus({preventScroll:true});
 };
 function finishChange(){
   changing=false;game.menuOpen=false;
   skills.close();input.clear();enterMatch();
 }
 backName.addEventListener("click",()=>{
-  requested=selected.key;
   if(changing){finishChange();return}
   logout();
   restoreName();
@@ -527,11 +442,6 @@ backName.addEventListener("click",()=>{
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
 document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
-  if(requested!==selected.key){
-    const target=requested;
-    await pendingArt;
-    if(target!==selected.key||picker.inert||picker.hidden||lobby.classList.contains("hidden"))return;
-  }
   picker.inert=true;
   try{
     if(changing)await enterDeck();

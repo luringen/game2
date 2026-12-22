@@ -649,8 +649,8 @@ class Arena:
             return
         if self.practice:
             for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684),(3410,870),(3410,1060)]):
-                key=list(KITS)[i]
-                bot=self.api.new_player(self.room,f"npc{i}",key.title(),(x,y),look=key)
+                key=self.api.LOOKS[0]
+                bot=self.api.new_player(self.room,f"npc{i}",f"Storm {i+1}",(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,
                            base=KITS[key][0],cap=KITS[key][0],a=pi,brine=0,wall_end=0,alive=True)
                 reset(bot,True)
@@ -723,8 +723,7 @@ class Arena:
             if not v["hp"]:
                 if now<v["return_at"]:continue
                 if self.practice:
-                    v["npc"]=list(KITS)[(list(KITS).index(v["npc"])+3)%len(KITS)]
-                    v.update(base=KITS[v["npc"]][0],look=v["npc"],name=v["npc"].title(),alive=True,shield=0,root=0,
+                    v.update(base=KITS[v["npc"]][0],look=v["npc"],alive=True,shield=0,root=0,
                              stun_end=0,brine=0,x=v["home"][0],y=v["home"][1])
                     reset(v,True)
                 if self.port:

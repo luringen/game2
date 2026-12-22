@@ -3,7 +3,7 @@ body #lobby:not(.choosing), body #lobby.choosing {
   --art: url("../img/dreadwake-night.png");
   padding:0; place-items:center; overflow:hidden; background:#020b14;
 }
-body #lobby.choosing { --art:var(--crew); }
+body #lobby.choosing { --art:radial-gradient(ellipse at 33% 48%,#173b61,#081422 55%,#030811); }
 #lobby::before {
   content:""; position:absolute; inset:-5%; background:var(--art) center/cover;
   filter:blur(24px) brightness(.42);
@@ -15,7 +15,7 @@ body #lobby #join, body #lobby #picker {
   background:var(--art) center/100% 100% no-repeat;
   color:#ffe6aa; font-family:Georgia,serif;
 }
-#lobby #join > *, #lobby #picker > *, #lobby #picker #roster button[aria-pressed],
+#lobby #join > *, #lobby #picker > *,
 #lobby #join #guest, #lobby #join :is(#pass,#name) {
   all:unset; box-sizing:border-box; position:absolute;
 }
@@ -121,45 +121,19 @@ body #lobby #join, body #lobby #picker {
   color:#ffdf9a;border-radius:1em;pointer-events:none;
 }
 #lobby #picker #status:not(:empty) {top:50%}
-#lobby #picker #crew-art {inset:0;width:100%;height:100%;pointer-events:none}
-#lobby #picker #roster {inset:57.6% 0 15%;touch-action:pan-y}
-#lobby #picker #roster button[aria-pressed] {
-  --card-y:.4cqw;
-  left:var(--card-x);top:var(--card-y);bottom:.52cqw;width:13.35cqw;
-  border-radius:1.55cqw;cursor:pointer;
+#lobby #picker #storm-portrait {
+  left:10%;top:10%;width:44%;aspect-ratio:1;object-fit:cover;border-radius:50%;
+  border:.22cqw solid #dcb875;box-shadow:0 0 4cqw #3982d055,0 1cqw 2cqw #0009;
 }
-#lobby #picker #roster button[aria-pressed=true] {--card-y:-.3cqw;bottom:0}
-/* Lift only the artwork so the pointer stays on a fixed target while browsing. */
-#lobby #picker #roster button[data-look]::before {
-  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  background:var(--crew) no-repeat;
-  background-size:100cqw calc(100cqw * 941 / 1672);
-  background-position:calc(0cqw - var(--card-x)) calc(-57.6cqw * 941 / 1672 - var(--card-y));
-  opacity:0;
-  transition:transform .18s cubic-bezier(.2,.8,.25,1),filter .16s,opacity .12s,box-shadow .16s;
+#lobby #picker h1 {top:13%;left:55%;width:36%;text-align:center;font:bold 5cqw Georgia;color:#ffdd91}
+#lobby #picker #details {left:55%;top:27%;width:36%;height:35%}
+#lobby #picker :is(#play,#back-name) {
+  text-align:center;border:.14cqw solid #dcb875;border-radius:3cqw;
+  background:linear-gradient(#164958,#041721);font:bold 1.8cqw Georgia;color:#ffe5a8;
 }
-#lobby #picker #roster button[data-look]:enabled:is(:hover,:focus-visible)::before {
-  opacity:1;z-index:1;filter:brightness(1.19) saturate(1.08);
-  box-shadow:0 0 .26cqw #fff1a7,0 0 1.15cqw #21eaddaa,0 .65cqw 1cqw #020916c9;
-}
-@media (prefers-reduced-motion:no-preference) {
-  #lobby #picker #roster button[data-look]:enabled:is(:hover,:focus-visible)::before {
-    transform:translateY(-.58cqw) scale(1.085);
-  }
-}
-#lobby #picker #roster button[aria-pressed=true]::after {content:none}
-#lobby #picker #roster button[id] {
-  all:unset;position:absolute;top:24%;height:52%;width:6%;cursor:pointer;
-  border-radius:50%;
-}
-#lobby #picker #roster #prev-pirate {left:8.6%}
-#lobby #picker #roster #next-pirate {right:8.6%}
-#lobby #picker #roster button[id]:hover {backdrop-filter:brightness(1.45)}
-#lobby #picker #roster button[id]:focus-visible {outline:2px solid gold}
-#lobby #picker #back-name {left:1%;top:90%;width:12%;height:6.5%}
-#lobby #picker #play {left:33.8%;top:87.2%;width:32.4%;height:10%;border-radius:4cqw}
-#lobby #picker #details {left:59.4%;top:14%;width:32.4%;height:35%;border-radius:3cqw}
-#lobby #picker #details:hover {backdrop-filter:brightness(1.09)}
+#lobby #picker #play {left:58%;top:67%;width:30%;height:10%}
+#lobby #picker #back-name {left:67%;top:81%;width:12%;height:7%;font-size:1.3cqw}
+#lobby #picker button:is(:hover,:focus-visible) {filter:brightness(1.25);cursor:pointer}
 /* Cover the previous ability printed on each pirate illustration. */
 #lobby #picker #details span {
   position:absolute;inset:5%;display:grid;grid-template-columns:21% 15% 1fr;align-items:center;
