@@ -437,7 +437,7 @@ async function signIn(event){
     backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
     picker.inert=true;
     lobby.classList.add("choosing");
-  },()=>sfx.openSeal());
+  });
   picker.inert=false;
   document.querySelector("#play").focus({preventScroll:true});
 }
@@ -478,7 +478,7 @@ document.querySelector("#play").onclick=async()=>{
   picker.inert=true;
   try{
     if(changing)await enterDeck();
-    else await shutters(document.body,enterDeck,()=>sfx.openSeal());
+    else await shutters(document.body,enterDeck);
   }finally{
     picker.inert=false;
   }

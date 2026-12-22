@@ -74,7 +74,7 @@ export function animateTitle(form,calm){
 }
 
 // The two halves meet on the same frame. Swap the menu while the latch is shut.
-export async function shutters(host,swap,onReveal){
+export async function shutters(host,swap){
   if(still.matches)return swap?.();
   host.querySelector(":scope > .hatch")?.remove();
   const gate=document.createElement("div");
@@ -87,6 +87,13 @@ export async function shutters(host,swap,onReveal){
     return door;
   });
   gate.classList.add("arrival");
+  function play(phase,animations){
+    const lead=animations[0];
+    lead.ready.then(()=>sfx.sealMotion(phase,lead)).catch(err=>{
+      if(err.name!=="AbortError")console.warn("Shutter sound unavailable",err);
+    });
+    return Promise.all(animations.map(a=>a.finished));
+  }
   const closing=sides.map((door,i)=>{
     const panel=document.createElement("span");
     panel.append(document.createElement("i"));
@@ -94,16 +101,14 @@ export async function shutters(host,swap,onReveal){
     return door.animate([
       {transform:"translateX("+(i?101:-101)+"%)"},
       {transform:"translateX(0)"}
-    ],{duration:1200,easing:"cubic-bezier(.45,0,.4,1)"}).finished;
+    ],{duration:1200,easing:"cubic-bezier(.45,0,.4,1)"});
   });
   try{
-    await Promise.all(closing);
+    await play("close",closing);
     gate.classList.add("sealed");
-    sfx.latchSeal();
-    await Promise.all([swap(),gate.animate([],1400).finished]);
-    onReveal();
-    await Promise.all(sides.map((door,i)=>door.animate([
+    await Promise.all([play("sealed",[gate.animate([],1400)]),swap()]);
+    await play("open",sides.map((door,i)=>door.animate([
       {transform:"translateX(0)"},{transform:"translateX("+(i?101:-101)+"%)"}
-    ],{duration:1400,fill:"forwards",easing:"cubic-bezier(.55,0,.23,1)"}).finished));
+    ],{duration:1400,fill:"forwards",easing:"cubic-bezier(.55,0,.23,1)"})));
   }finally{gate.remove()}
 }

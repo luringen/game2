@@ -54,8 +54,6 @@ export class Sfx {
     this.music.loop=true;
     this.music.volume=this.musicVolume;
     this.choose=this.makeClip("sfx/update/choose.mp3");
-    this.seal=this.makeClip("sfx/update/SkullLatch.wav");
-    this.seal.volume=.50;
     this.tap=this.makeClip("sfx/update/HelmClick.wav");
     this.tap.volume=.43;
   }
@@ -219,36 +217,60 @@ export class Sfx {
     else this.startMusic();
   }
 
-  // Filtered friction and short damped impacts, without pitched menu notes.
-  menuTexture(from,to,peak,attack,duration,delay=0){
+  // Use only the original latch recording. Follow each animation's clock
+  // separately so a slow server handshake can't trigger an early opening.
+  async sealMotion(phase,animation){
     const c=this.ctx;
-    if(!c||!this.noise)return;
-    const t=c.currentTime+delay,src=c.createBufferSource(),filter=c.createBiquadFilter(),amp=c.createGain();
-    src.buffer=this.noise;
-    src.loop=true;
-    filter.type="bandpass";
-    filter.Q.value=.85;
-    filter.frequency.setValueAtTime(from,t);
-    filter.frequency.exponentialRampToValueAtTime(to,t+duration);
-    amp.gain.setValueAtTime(0,t);
-    amp.gain.linearRampToValueAtTime(peak,t+attack);
-    amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    src.connect(filter).connect(amp).connect(this.master);
-    src.start(t,Math.random()*this.noise.duration);
-    src.stop(t+duration);
+    if(!this.sealReady)return;
+    const buffer=await this.sealReady;
+    if(!buffer)return;
+    if(c.state==="suspended")await c.resume().catch(()=>{});
+    if(c.state!=="running"||animation.playState!=="running")return;
+    const elapsed=animation.currentTime/1000,now=c.currentTime;
+    // Seek into both the recording and its envelope if decoding took a frame.
+    function glide(offset,rate,attack,length,volume,hz,pan,endPan){
+      if(elapsed+.005>=length)return;
+      const src=c.createBufferSource(),tone=c.createBiquadFilter(),level=c.createGain(),side=c.createStereoPanner();
+      const end=now+length-elapsed;
+      src.buffer=buffer;
+      src.playbackRate.value=rate;
+      tone.frequency.value=hz;
+      side.pan.setValueAtTime(pan+(endPan-pan)*elapsed/length,now);
+      side.pan.linearRampToValueAtTime(endPan,end);
+      const at=elapsed+.005;
+      level.gain.setValueAtTime(0,now);
+      level.gain.linearRampToValueAtTime(volume*Math.min(at/attack,(length-at)/(length-attack)),now+.005);
+      if(at<attack)level.gain.linearRampToValueAtTime(volume,now+attack-elapsed);
+      level.gain.linearRampToValueAtTime(0,end);
+      src.connect(tone).connect(side).connect(level).connect(c.destination);
+      src.start(now,offset+elapsed*rate);
+      src.stop(end);
+    }
+    if(phase==="close"){
+      glide(.09,.55,.72,1.26,.26,2300,-.8,0);
+      glide(.13,.43,.84,1.38,.29,1700,.8,0);
+    }else if(phase==="sealed"){
+      // Dry, unchanged contact sound over a quieter swell as the eyes light up.
+      if(elapsed<buffer.duration){
+        const latch=c.createBufferSource(),level=c.createGain();
+        latch.buffer=buffer;
+        // Animation.ready often arrives one frame in. Keep the attack intact.
+        const offset=elapsed<.065?0:elapsed;
+        level.gain.setValueAtTime(offset?0:.5,now);
+        level.gain.linearRampToValueAtTime(.5,now+.005);
+        latch.connect(level).connect(c.destination);
+        latch.start(now,offset);
+      }
+      glide(.16,.29,1.05,1.8,.24,1600,0,0);
+    }else if(phase==="open"){
+      glide(.05,.71,.49,1.4,.24,3500,0,-.84);
+      glide(.12,.45,.58,1.4,.25,2200,0,.84);
+    }
   }
 
   playMenuClip(clip){
     clip.currentTime=0;
     clip.play().catch(()=>{});
-  }
-
-  latchSeal(){
-    this.playMenuClip(this.seal);
-  }
-
-  openSeal(){
-    this.menuTexture(160,580,.25,.49,1.38);
   }
 
   menuSound(voice=false){
@@ -299,6 +321,9 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
+      this.sealReady=fetch("sfx/update/SkullLatch.wav")
+        .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
+        .catch(()=>console.warn("Missing skull latch"));
       for(const [i,path] of [
         [30,"update/challenger.mp3"],[32,"update/play.mp3"],[33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
