@@ -2567,21 +2567,28 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
   ctx.scale(1.22,1.22);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
-  if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);
-  else if(armed){
-    if(f.hero?.buff[0]){
-      ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
-      drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
-      ctx.restore();
+  const tip=look.key==="jarl"&&sky?.stormRenderer?.(ctx,f,time,sky,flash);
+  if(tip){
+    if(f.shotView&&f.muzzle?.at!==f.firedAt){
+      ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }
-    drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
+  }else{
+    if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
+    if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);
+    else if(armed){
+      if(f.hero?.buff[0]){
+        ctx.save();ctx.translate(-Math.sin(f.angle)*15,Math.cos(f.angle)*15);
+        drawGrip(ctx,f,look,time,flash,-1,pitch,side,behind,1);
+        ctx.restore();
+      }
+      drawGrip(ctx,f,look,time,flash,1,pitch,side,behind,1);
+    }
+    if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   }
-  if(behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - lift - (f.isPlayer?68:64) - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const plateY = f.y - lift - (tip?14:0) - (f.isPlayer?68:64) - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();

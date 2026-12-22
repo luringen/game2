@@ -1,0 +1,184 @@
+import {Container,Mesh,MeshGeometry,Shader,Texture,WebGLRenderer} from "./vendor/pixi-8.6.6.js";
+
+// Rigid skinning for the Blender parts, with continuous bending on cloth and mist.
+// World units are converted to the same local space used by drawCharacter.
+const vertex=`#version 300 es
+precision highp float;
+in vec2 aPosition, aUV;
+in vec3 aNormal;
+in vec4 aTint;
+uniform vec4 uPose, uAction, uMove;
+out vec3 normal;
+out vec3 detail;
+out vec4 pigment;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+vec3 camera(vec3 p){
+  vec2 q=vec2(dot(p.xy,vec2(uPose.y,-uPose.x)),-dot(p.xy,uPose.xy));
+  return vec3(q.x,.9*p.z-.435*q.y,.9*q.y+.435*p.z);
+}
+void main(){
+  vec3 p=vec3(aPosition,aUV.x),n=aNormal;
+  int bone=int(aUV.y);
+  float t=uPose.z, kick=uAction.x, rush=uAction.z;
+  if(bone==6){
+    p.xy=rot(.2*sin(t*2.+p.z*2.))*p.xy;
+    p.z+=.075*sin(p.x*3.+t*4.)-.07*rush;
+    p.y+=rush*.38;
+  }else if(bone==1||bone==2){
+    if(bone==2)p.z+=.11*sin(t*3.+p.x*2.)*abs(p.x);
+    mat2 nod=rot(.038*sin(t*2.2)+kick*.09);
+    p.yz=nod*(p.yz-vec2(0.,.81))+vec2(0.,.81);
+    n.yz=nod*n.yz;
+  }else if(bone==7){
+    p.y+=(.09*sin(t*4.+p.x*3.)+.32*rush)*max(0.,.55-p.z);
+  }else if(bone==3){
+    mat2 swing=rot(.14*sin(t*2.5)+rush*.39);
+    p.yz=swing*(p.yz-vec2(0.,.62))+vec2(0.,.62);
+    n.yz=swing*n.yz;
+  }else if(bone==4||bone==5||bone==8){
+    if(uMove.w>0. && (bone==8||(bone==5&&p.z>.51)))p.z=30.;
+    if(bone==8)p.y+=min(p.y+1.24,0.)*uAction.y;
+    float w=bone==4?smoothstep(0.,.92,-p.y):1.;
+    p.y+=kick*.32*w;
+    p.z+=kick*.19*w;
+  }
+  vec3 v=camera(p);
+  v.xy+=uMove.xy*p.z;
+  v.y+=uPose.w;
+  gl_Position=vec4(v.xy/3.,-v.z*.19,1.);
+  // Soft occlusion under the brim, cyan spill around eyes, and the belt jewel.
+  vec3 local=vec3(abs(aPosition.x),aPosition.y,aUV.x);
+  float eye=length(local-vec3(.2,-.62,1.28));
+  float shade=bone==1?smoothstep(1.2,1.6,local.z)*(1.-smoothstep(1.6,1.71,local.z)):0.;
+  detail=vec3(shade,exp(-eye*7.),exp(-length(local-vec3(0.,-.56,.1))*5.));
+  normal=camera(n);
+  pigment=aTint;
+}`;
+const fragment=`#version 300 es
+precision highp float;
+in vec3 normal;
+in vec3 detail;
+in vec4 pigment;
+uniform vec4 uAction,uLight,uHue;
+out vec4 result;
+void main(){
+  vec3 n=normalize(normal);
+  vec3 key=normalize(vec3(-.54,.8,.54));
+  float d=dot(n,key),rim=pow(1.-abs(n.z),2.);
+  vec3 base=pigment.rgb;
+  vec3 col=base*(vec3(.39,.42,.6)+smoothstep(-.4,.86,d)*vec3(.85,.76,.58));
+  float h=max(0.,dot(n,normalize(key+vec3(0.,0.,1.))));
+  if(pigment.a==1.)col+=vec3(1.,.86,.58)*(.68*pow(h,24.)+.23*pow(h,5.));
+  if(pigment.a==3.)col+=vec3(.08,.2,.39)*(.5+.5*n.x);
+  col+=rim*(vec3(.26,.57,.99)*max(0.,n.x)+uHue.rgb*uLight.z*max(0.,dot(n.xy,uLight.xy)));
+  col*=smoothstep(0.,.25,abs(n.z))*.36+.64;
+  col*=1.-.44*detail.x;
+  col+=vec3(.07,.67,1.)*(detail.y+.24*detail.z);
+  if(pigment.a==2.)col=base*1.35+vec3(.12,.2,.26);
+  result=vec4(mix(col,vec3(1.,.91,.73),uAction.w),1.);
+}`;
+
+// Segmented plasma around the cloud and a short discharge at the muzzle.
+const quad=`#version 300 es
+in vec2 aPosition,aUV;
+out vec2 uv;
+void main(){uv=(aUV*2.-1.)*3.;gl_Position=vec4(aPosition,0.,1.);}`;
+const charge=`#version 300 es
+precision highp float;
+in vec2 uv;
+uniform vec4 uPose,uAction,uTip;
+out vec4 result;
+float noise(float k){return fract(sin(k*15.37+floor(uPose.z*13.))*1847.73);}
+void main(){
+  vec2 p=uv-vec2(0.,uPose.w-.49);
+  float x=p.x, k=x*9., w=smoothstep(.35,1.12,abs(x));
+  float y=mix(noise(floor(k)),noise(floor(k)+1.),fract(k))-.5;
+  float d=abs(p.y-.34*x*x+.23*y+.11*sin(5.*x+uPose.z*5.));
+  float arc=(.15/(1.+18.*d)+.95*exp(-85.*d))*(1.-smoothstep(1.05,1.39,abs(x)));
+  arc*=.25+w*(.5+.45*sin(uPose.z*8.+x))+uAction.z;
+  vec2 q=uv-uTip.xy;
+  float burst=uTip.z*(exp(-length(q)*5.)+exp(-abs(q.x*q.y)*130.-length(q)*3.));
+  float a=clamp(arc+burst,0.,1.);
+  result=vec4(mix(vec3(.09,.69,1.),vec3(.95,1.,1.),a)*a,a);
+}`;
+
+function geometry(data){
+  const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer;
+  const src=new DataView(decode(data.vertices)),count=src.byteLength/12;
+  const positions=new Float32Array(count*2),uvs=new Float32Array(count*2);
+  const normals=new Float32Array(count*3),colors=new Float32Array(count*4);
+  const palette=data.materials.map(([,hex,finish])=>{
+    const v=parseInt(hex,16);
+    return [(v>>16)/255,(v>>8&255)/255,(v&255)/255,finish];
+  });
+  for(let i=0;i<count;i++){
+    const j=i*12;
+    positions[i*2]=src.getInt16(j,true)/8192;
+    positions[i*2+1]=src.getInt16(j+2,true)/8192;
+    uvs[i*2]=src.getInt16(j+4,true)/8192;
+    uvs[i*2+1]=src.getUint8(j+9);
+    for(let k=0;k<3;k++)normals[i*3+k]=src.getInt8(j+6+k)/127;
+    colors.set(palette[src.getUint8(j+10)],i*4);
+  }
+  const geo=new MeshGeometry({positions,uvs,indices:new Uint16Array(decode(data.indices))});
+  geo.addAttribute("aNormal",{buffer:normals,format:"float32x3",stride:12,offset:0});
+  geo.addAttribute("aTint",{buffer:colors,format:"float32x4",stride:16,offset:0});
+  return geo;
+}
+
+export async function makeStorm(){
+  const response=await fetch("img/storm-v3.json");
+  if(!response.ok)throw Error("Storm mesh unavailable");
+  const geo=geometry(await response.json());
+  const canvas=document.createElement("canvas");
+  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,depth:true});
+  if(!gl)throw Error("Storm needs WebGL2");
+  const renderer=new WebGLRenderer();
+  await renderer.init({canvas,context:gl,width:240,height:240,backgroundAlpha:0,antialias:true});
+  const stage=new Container();
+  const vector=()=>({value:new Float32Array(4),type:"vec4<f32>"});
+  const pose=vector(),action=vector(),move=vector(),tip=vector(),light=vector(),hue=vector();
+  function layer(geometry,vertex,fragment,values){
+    const shader=Shader.from({gl:{vertex,fragment},resources:{motion:values}});
+    const mesh=new Mesh({geometry,shader,texture:Texture.WHITE});
+    stage.addChild(mesh);
+    return mesh;
+  }
+  const body=layer(geo,vertex,fragment,{uPose:pose,uAction:action,uMove:move,uLight:light,uHue:hue});
+  body.state.depthTest=true;
+  body.state.depthMask=true;
+  const fx=layer(new MeshGeometry({positions:new Float32Array([-1,-1,1,-1,1,1,-1,1]),
+    uvs:new Float32Array([0,0,1,0,1,1,0,1]),indices:new Uint16Array([0,1,2,0,2,3])}),quad,charge,{uPose:pose,uAction:action,uTip:tip});
+  let checked=false;
+  return (ctx,f,t,sky,flash)=>{
+    if(gl.isContextLost())return null;
+    const a=f.visualAim??f.angle,yaw=Math.atan2(Math.sin(a)/.435,Math.cos(a));
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const age=Math.max(0,t-(f.firedAt??-10)),kick=Math.max(0,1-age/.22)**2;
+    const rifle=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt)?1:0;
+    const rush=Math.min(1,Math.abs(f.lunge||0));
+    const time=sky.calm?0:t,hover=.085*Math.sin(time*3)-.12*rush-.13;
+    const leanX=.12*(f.walkX||0)+.16*c*rush,leanY=-.1*(f.walkY||0)-.12*s*rush;
+    pose.value.set([c,s,time,hover]);
+    action.value.set([kick,rifle,rush,flash*.65]);
+    move.value.set([leanX,leanY,0,+!!f.unarmed]);
+    const edge=sky.edge,lit=parseInt(edge?.color?.slice(1)||"75dcff",16);
+    light.value.set([edge?.x||0,-(edge?.y||0),edge?.power||.28,0]);
+    hue.value.set([(lit>>16)/255,(lit>>8&255)/255,(lit&255)/255,0]);
+    const y=-1.984-.744*rifle+.32*kick,z=.572+.19*kick;
+    const tx=.64*s-y*c+leanX*z,ty=.9*z+.435*(.64*c+y*s)+hover+leanY*z;
+    tip.value.set([tx,ty,Math.max(0,1-age/.106)*2,0]);
+    body.shader.resources.motion.update();
+    fx.shader.resources.motion.update();
+    fx.visible=!sky.calm;
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    renderer.render(stage);
+    if(!checked){
+      if(gl.getError()!==gl.NO_ERROR)throw Error("Storm shader failed");
+      checked=true;
+    }
+    ctx.drawImage(canvas,-60,-60,120,120);
+    return {x:tx*20,y:-ty*20};
+  };
+}

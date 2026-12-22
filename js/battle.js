@@ -180,6 +180,14 @@ function shot(c,data,g,t){
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
+  if(g.sky?.stormRenderer&&key==="jarl"&&!g.calm&&(slot==="a"||slot==="r")){
+    const length=slot==="r"?66:36;
+    for(const sign of [-1,1]){
+      const wave=sign*(3+Math.sin(38*t+id));
+      line(c,"#46c7ff75",3,-length,0,-length*.6,wave,-length*.46,0,-length*.29,wave,0,0);
+      line(c,"#cbffff",1,-length*.6,wave,-length*.46,0,-length*.29,wave,0,0);
+    }
+  }
   if(missile(c,slot,color,t,r)){c.restore();return}
   if(special){
     roundArt(c,key,slot==="arc",t,id);
