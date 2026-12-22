@@ -51,7 +51,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 
 export const profiles={
   ghoststep:{locomotion:"ground",grip:-.44,tip:-.58},
-  tempest:{locomotion:"hover",grip:.17,tip:.53}
+  tempest:{locomotion:"vortex",grip:.18,tip:.646}
 };
 
 function action(cast,t){
@@ -71,7 +71,61 @@ function action(cast,t){
   };
 }
 
+// The captain and cloud form one sculpt. Motion is evaluated in bind space,
+// then the same hand matrix drives both the rigid scepter and its spell socket.
+function vortexRig(anchors,profile){
+  const names=Object.keys(anchors),weapon=names.length*16;
+  const pose=new Float32Array(weapon+16);
+  const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
+  const all=ids(...names),torso=ids(...names.filter(n=>n!=="Vortex"));
+  const head=ids("Head","Hair"),hair=ids("Hair");
+  const staffArm=ids("RightArm","RightHand"),hand=ids("RightHand"),free=ids("LeftArm","LeftHand");
+  const palm=ids("LeftHand"),root=[0,0,0],pole=[weapon];
+  function turn(group,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
+    for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
+    adjust(pose,group,z,yaw,pitch,roll,x+dx,y+dy,dz);
+  }
+  return (f,t,a)=>{
+    pose.fill(0);
+    for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
+    const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
+    const forward=x*c+y*s,side=x*s-y*c,bank=f.turnLean||0,rush=f.lunge||0;
+    const kick=pulse(t-(f.firedAt??-10),0,.06,.36);
+    const charge=Math.max(pulse(t-(f.galeAt??-10),0,.2,.6),pulse(t-(f.fallAt??-10),0,.23,.69),
+      Math.min(1,(f.hero?.wrath||0)*2));
+    // Offset the idle clock per actor without delaying casts or recoil.
+    const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
+    const wave=Math.sin(clock*2.7),flow=Math.sin(clock*2.7-.64),drift=Math.sin(clock*1.72);
+    const lean=.15*forward+.21*rush-.09*kick;
+    const tilt=.16*side+.12*bank;
+    turn(hand,anchors.RightHand,.06*drift,.32*kick-.13*charge,-.06*wave);
+    turn(staffArm,anchors.RightArm,.20+.12*flow+.21*kick,-.095*wave-.22*charge,.11*charge+.05*flow,-.055,-.042);
+    turn(palm,anchors.LeftHand,.11*flow,-.15*drift,-.22*charge);
+    turn(free,anchors.LeftArm,.12*drift+.09*bank,-.38*charge-.1*wave,-.33*charge+.11*flow);
+    turn(hair,anchors.Hair,.12*bank+.05*flow,.12*forward+.08*flow,.05*drift);
+    turn(head,anchors.Head,-.80+.08*bank-.04*drift,-.12-.5*lean+.035*wave,-.55*tilt);
+    turn(torso,anchors.Spine,.37+.06*drift+.12*bank,lean,tilt,0,0,.024*flow);
+    const hover=.065*wave+.045*charge-.065*rush;
+    turn(all,root,0,0,0,.02*drift,0,hover);
+    pose.copyWithin(weapon,hand[0],hand[0]+16);
+    const grip=anchors.RightHand;
+    for(let j=0;j<3;j++){
+      const i=weapon+j;
+      pose[i+12]+=pose[i]*grip[0]+pose[i+4]*grip[1]+pose[i+8]*grip[2];
+    }
+    // Rotate the shaft around the grip, never around its bounding-box centre.
+    const [gx,gy,gz]=pose.subarray(weapon+12,weapon+15);
+    turn(pole,[gx,gy,gz],0,-.19,-.06);
+    for(let j=0;j<3;j++)pose[weapon+12+j]+=pose[weapon+8+j]*profile.grip;
+    const socket=[0,1,2].map(j=>pose[weapon+12+j]+pose[weapon+8+j]*profile.tip);
+    const [tx,ty,tz]=socket;
+    return {pose,leap:0,power:Math.max(kick,charge),hover,socket,
+      tip:{x:(s*tx-c*ty)*37.44,y:(.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
+  };
+}
+
 export function rigFor(anchors,profile){
+  if(profile.locomotion==="vortex")return vortexRig(anchors,profile);
   const walking=profile.locomotion==="ground";
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const pose=new Float32Array(weapon+16);

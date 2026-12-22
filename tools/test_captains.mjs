@@ -21,12 +21,20 @@ for(const [hero,profile] of Object.entries(profiles)){
       f.angle=t<1?Math.PI-.015:-Math.PI+.015;
       animateCrew(f,1/fps,t);
       assert.ok(Math.abs(f.hipTrail)<.04);
-      const {pose,tip}=move(f,t,f.visualAim);
+      const {pose,tip,socket}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       const hand=anchors.RightHand;
-      const palm=point(pose,index("RightHand"),[hand[0]-.044,hand[1],hand[2]-.05]);
+      const palm=point(pose,index("RightHand"),walking?[hand[0]-.044,hand[1],hand[2]-.05]:hand);
       assert.ok(dist(palm,point(pose,pose.length-16,[0,0,-grip]))<1e-5);
-      if(!walking)continue;
+      if(!walking){
+        assert.ok(dist(socket,point(pose,pose.length-16,[0,0,profile.tip]))<1e-5);
+        const original=pose.slice();
+        assert.deepEqual(move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose,original);
+        const [x,y,z]=socket,c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
+        assert.ok(Math.abs(tip.x-37.44*(s*x-c*y))<1e-5);
+        assert.ok(Math.abs(tip.y-37.44*(.484*(c*x+s*y)-.875*z)+9.6)<1e-5);
+        continue;
+      }
       const feet=[];
       for(const side of ["Right","Left"]){
         const thigh=index(side+"UpLeg"),shin=index(side+"Leg"),foot=index(side+"Foot");
@@ -40,6 +48,7 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(feet[0][0]<feet[1][0]);
       assert.ok(Math.min(...feet.map(v=>v[2]-anchors.RightFoot[2]))<.03);
     }
+    if(!walking)continue;
     const previousStrike={slot:"a",time:0};
     const before=move({riftCast:previousStrike},.37,0).pose.slice();
     const after=move({previousStrike,riftCast:{slot:"r",time:.37}},.37,0).pose;
