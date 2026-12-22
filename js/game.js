@@ -642,11 +642,12 @@ export class Game {
     }
     f.cooldown = Math.max(0, f.cooldown - dt);
     if(!f.cooldown)f.sniperTime=0;
-    if (!this.port && (f.dodgeCharges ?? 2) < 2) {
+    const maxCharges=f.hero?1:2;
+    if (!this.port && (f.dodgeCharges ?? maxCharges) < maxCharges) {
       f.dodgeCd = Math.max(0, (f.dodgeCd || 0) - dt);
       if (f.dodgeCd <= 0) {
-        f.dodgeCharges = Math.min(2, (f.dodgeCharges ?? 0) + 1);
-        f.dodgeCd = f.dodgeCharges < 2 ? (f.dodgeCdMax || DODGE_CD) : 0;
+        f.dodgeCharges = Math.min(maxCharges, (f.dodgeCharges ?? 0) + 1);
+        f.dodgeCd = f.dodgeCharges < maxCharges ? (f.dodgeCdMax || DODGE_CD) : 0;
       }
     } else if(!this.port) {
       f.dodgeCd = 0;
@@ -884,7 +885,7 @@ export class Game {
     }
     f.dodgeT = DODGE_TIME;
     if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",a:f.angle});
-    if (this.place !== "hub") {
+    if (f.hero || this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
         f.dodgeCdMax = this.chase ? .78 : (f.hero?.dashMax??DODGE_CD);

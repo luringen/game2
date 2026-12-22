@@ -33,7 +33,7 @@ export function syncHero(g,f,p,phase){
   f.hero=p.hero;f.maxHp=p.hero.cap;
   if(f.isPlayer){
     f.dodgeCdMax=p.hero.dashMax;
-    f.dodgeCharges=(p.hero.harbor?1:2)-p.hero.dash.length;
+    f.dodgeCharges=1-p.hero.dash.length;
     f.dodgeCd=p.hero.dash[0]||0;
     f.grappleCd=p.hero.hook;
   }

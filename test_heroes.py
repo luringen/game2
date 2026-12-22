@@ -642,6 +642,34 @@ class Deathmatch(TestCase):
         sim.tick(.05,self.now)
         self.assertEqual(len(sim.shots),1)
         self.assertEqual(sim.shots[0]["a"],0)
+        first,second=sim.units[1:3]
+        p.update(x=3200,y=684)
+        sim.tick(.05,self.now+.6)
+        self.assertEqual(p["focus"],first["id"])
+        sim.cast(p,"s",0)
+        sim.tick(.1,self.now+.7)
+        self.assertEqual(p["focus"],second["id"])
+        second.update(hp=0,return_at=self.now+10)
+        sim.units[3]["hp"]=15
+        first.update(x=3300,y=684,home=(3300,684))
+        sim.tick(.05,self.now+1.2)
+        self.assertEqual(p["focus"],sim.units[3]["id"])
+
+    def test_storm_flight_and_single_dash(self):
+        p=self.wick
+        p.update(look="jarl")
+        heroes.reset(p)
+        now=self.sim.now
+        self.sim.cast(p,"move",0)
+        self.assertEqual(heroes.movement(p,now+1.99),1.8)
+        self.assertEqual(heroes.movement(p,now+2),1)
+        self.sim.cast(p,"dash",0)
+        self.sim.now+=9.9
+        self.sim.cast(p,"dash",0)
+        self.assertEqual(p["dashes"],[now+10])
+        self.sim.now=now+10
+        self.sim.cast(p,"dash",0)
+        self.assertEqual(p["dashes"],[now+20])
 
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)
@@ -780,7 +808,7 @@ class Deathmatch(TestCase):
             self.assertEqual(p["level"],level)
             self.assertEqual(p["weapon"],1)
             h=heroes.public(p,self.now)
-            self.assertEqual((h["move"],h["hookMax"],h["hookRange"],h["hookSpeed"],h["dashMax"]),(1,7.5,780,1120,2))
+            self.assertEqual((h["move"],h["hookMax"],h["hookRange"],h["hookSpeed"],h["dashMax"]),(1,7.5,780,1120,10))
             self.assertEqual(heroes.spec(p,"s"),(39,2.8,1275))
             self.assertEqual(heroes.spec(p,"q")[1],7)
             self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(32,.5))

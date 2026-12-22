@@ -2518,7 +2518,20 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
-  const bob=(1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95);
+  const flight=f.hero?.flight||0;
+  const liftOff=Math.min(1,flight*6,Math.max(0,2-flight)*6);
+  if(liftOff){
+    ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff;
+    glow(ctx,0,0,44,"#53bcff77");
+    ctx.scale(1,.42);
+    for(let i=0;i<3;i++){
+      const a=time*7+i*2.094;
+      ctx.beginPath();ctx.arc(0,0,30+3*Math.sin(a),a,a+1.5);
+      ctx.strokeStyle=i?"#7edaff":"#fff2b7";ctx.lineWidth=3;ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const bob=-liftOff*(14+2*Math.sin(time*8))+(1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95);
   const step=Math.sin(phase)*gait;
 
 

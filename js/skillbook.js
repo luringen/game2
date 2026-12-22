@@ -8,7 +8,7 @@ export const arsenal = {
     ["Gale Blade","Launch enemies into the air with a piercing tornado.",7,"wave"],
     ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],
     ["Hurricane Cross","Strike an X. Slam airborne enemies for double damage and a 1s stun.",23,"barrage"],
-    ["Cloudstep","Surge forward in the direction you aim.",8,"jet"]],
+    ["Stormflight","Fly 80% faster for 2 seconds.",8,"jet"]],
   "rook":[
     ["Blood Harpoon","Chain the first victim to a nearby enemy for 4s.",8,"hook"],
     ["Ruby Ricochet","Bounce up to three times for extra speed and damage. Hits echo across chains.",5,"bomb"],

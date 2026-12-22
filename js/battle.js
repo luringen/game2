@@ -358,6 +358,22 @@ export function battleArt(c,g){
     c.strokeStyle="#b9cbff";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
+  const focus=g.player?.hero?.focus;
+  if(focus!=null){
+    const fighter=g.fighters.find(f=>f.id===focus&&!f.respawn);
+    const npc=b.units.find(u=>u[0]===focus&&u[4]>0);
+    if(fighter||npc){
+      c.save();
+      c.translate(fighter?fighter.x:npc[2],(fighter?fighter.y:npc[3])-7);
+      const r=44+1.6*Math.sin(t*5);
+      for(let i=0;i<4;i++){
+        c.rotate(tau/4);
+        for(const [color,width] of [["#301907",5],["#ffdb79",2.5]])
+          line(c,color,width,r+6,-7,r,0,r+6,7);
+      }
+      c.restore();
+    }
+  }
   for(const z of b.zones){
     if(z[1]!=="sigil"){zone(c,z,g.netId,t);continue}
     const [id,,x,y,,left,key,a,delay]=z;

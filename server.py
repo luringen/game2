@@ -2026,7 +2026,7 @@ def plan_bot(room, bot, now):
     bot["armed"] = heroes.KITS[bot["look"]][1]
     if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
         bot["dodge_until"] = now+.17
-        bot["dodge_ready"] = now+random.uniform(2.2,3.8)*(heroes.dash_cd(bot["level"])/2)
+        bot["dodge_ready"] = now+heroes.dash_cd(bot["level"])
 
     supplies = []
     if room["mode"]=="dm":

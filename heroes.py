@@ -30,7 +30,7 @@ REFIT_TRAP=(4030,202)
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,39,2.8)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
-def dash_cd(level):return 2
+def dash_cd(level):return 10
 
 HOOK_RANGE=780
 
@@ -72,7 +72,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -114,6 +114,7 @@ def active(p,look,now):
     return p.get("look")==look and p.get("storm_end",0)>now
 
 def movement(p,now):
+    if p.get("flight_end",0)>now:return 1.8
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost
 
@@ -128,7 +129,7 @@ def public(p,now):
     if now<p["shadow"]:wait=0
     return dict(skillsPaused=not rank(p,"q"),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
-                dashMax=5 if p.get("harbor") else dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
+                focus=p.get("focus"),flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -183,10 +184,10 @@ class Arena:
     def emit(self,kind,**data):
         self.api.broadcast(self.room,dict(t="hero",kind=kind,**data))
 
-    def targets(self,p):
+    def targets(self,p,keep_dodging=None):
         if not self.practice:
             for v in self.room["players"].values():
-                if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and not v["dodge"]:
+                if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and (not v["dodge"] or v["id"]==keep_dodging):
                     yield v
         if not p.get("npc"):
             for v in self.units:
@@ -264,19 +265,30 @@ class Arena:
         self.zones=[z for z in self.zones if z["p"] is not p]
 
     def auto_attack(self,p):
-        if (not p["alive"] or p["dodge"] or p.get("hidden",0)>self.now or
-            p["cd"].get("a",0)>self.now or p.get("root",0)>self.now or
-            p.get("stun_end",0)>self.now or p.get("wall_end",0)>self.now):
+        if not p["alive"]:
+            p["focus"]=None
             return
+        ready=(not p["dodge"] and all(end<=self.now for end in (
+            p.get("hidden",0),p["cd"].get("a",0),p.get("root",0),
+            p.get("stun_end",0),p.get("wall_end",0))))
+        locked=p.get("focus")
+        if not ready and locked is None:return
         origin=pos(p)
-        nearest=AUTO_RANGE
-        target=None
-        for v in self.targets(p):
+        damage=spec(p,"a")[0]
+        best=target=None
+        for v in self.targets(p,locked):
+            current=v["id"]==locked
+            if not current and not ready:continue
             if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
             d=dist(origin,pos(v))
-            if d<=nearest and self.api.clear_shot(self.room,origin,pos(v)):
-                nearest,target=d,v
-        if target:
+            if d>AUTO_RANGE:continue
+            priority=(not current,v["hp"]+v.get("shield",0)>damage,d)
+            if best is not None and priority>=best:continue
+            if not self.api.clear_shot(self.room,origin,pos(v)):continue
+            best,target=priority,v
+            if current:break
+        p["focus"]=target["id"] if target else None
+        if ready and target and not target.get("dodge"):
             self.cast(p,"a",atan2(target["y"]-p["y"],target["x"]-p["x"]))
 
     def cast(self,p,slot,a,d=300,drag=None):
@@ -295,8 +307,8 @@ class Arena:
             return
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
-            if len(p["dashes"])>=(1 if self.port else 2) or now<p["dash_end"]:return
-            p["dashes"].append(max([now]+p["dashes"])+(5 if self.port else dash_cd(p["level"])))
+            if p["dashes"] or now<p["dash_end"]:return
+            p["dashes"].append(now+dash_cd(p["level"]))
             p.update(dash_end=now+.17,dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
@@ -437,6 +449,8 @@ class Arena:
                 if landed and b["slot"]=="arc":
                     self.api.arc_jump(self.room,p,v,self.now,self)
                 if landed and b["slot"]=="r":
+                    if v["hp"]>0 and dist(pos(p),pos(v))<=AUTO_RANGE:
+                        p["focus"]=v["id"]
                     self.emit("void",id=p["id"],x=x,y=y)
                 if landed and b["slot"]=="e" and v["hp"]:
                     v.update(caught=(p,self.now,0),rope=None,hook_until=0,dash_end=0)
