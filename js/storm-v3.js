@@ -1,3 +1,4 @@
+import {drawModel} from "./model-art.js";
 import {Container,Mesh,MeshGeometry,Shader,Texture,WebGLRenderer} from "./vendor/pixi-8.6.6.js";
 
 // Meshy captain in Blender coordinates. The two arm chains share weights
@@ -92,7 +93,7 @@ void main(){
   float h=max(0.,dot(n,normalize(key+vec3(0.,0.,1.))));
   col+=gold*vec3(1.,.83,.56)*(.61*pow(h,32.)+.11*pow(h,5.));
   col+=rim*(vec3(.17,.36,.78)*max(0.,n.x)+uHue.rgb*uLight.z*max(0.,dot(n.xy,uLight.xy)));
-  col*=smoothstep(0.,.21,abs(n.z))*.28+.72;
+  col*=mix(.82,1.,smoothstep(-.65,.3,d))*mix(.56,1.,smoothstep(.0,.32,abs(n.z)));
   if(surface.z>1.&&gear.a==2.)col=base*1.22;
   result=vec4(mix(col,vec3(1.,.91,.73),uAction.w),1.);
 }`;
@@ -267,7 +268,7 @@ export async function makeStorm(game){
         ctx.restore();
       }
     }
-    ctx.drawImage(canvas,-60,-60,120,120);
+    drawModel(ctx,canvas,-60,-60,120);
     return {x:tx*60/3.25,y:-ty*60/3.25};
   };
 }

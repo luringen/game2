@@ -1,3 +1,4 @@
+import {contact,drawModel} from "./model-art.js";
 // Rift-Power, packed by tools/pack_rift.py. One shared depth buffer for all actors.
 const names={a:"Heavy Swing",s:"Shockwave",q:"Upheaval",e:"Groundbreaker",r:"Shipbreaker"};
 const vertex=`#version 300 es
@@ -36,8 +37,9 @@ void main(){
   vec3 base=mix(texture(skinMap,tex).rgb,dye.rgb,dye.a);
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
   float rim=pow(1.-abs(N.z),2.);
-  vec3 lit=base*(.72+.52*smoothstep(-.6,.85,key));
-  lit+=rim*vec3(.21,.26,.56)*(.55+.45*N.y);
+  vec3 lit=base*(.55+.72*smoothstep(-.6,.85,key));
+  lit+=rim*vec3(.18,.22,.46)*(.55+.45*N.y);
+  lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   lit+=vec3(.53,.19,1.)*light.y*max(0.,base.b-base.r)*1.6;
   result=vec4(mix(lit,vec3(1.,.86,.8),light.x*.7),1.);
 }`;
@@ -87,20 +89,27 @@ function locomotion(bones){
     const swing=Math.sin(phase)*gait,pass=Math.cos(phase)*gait;
     const straight=forward*forward,lateral=side*side;
     const inset=(.088*straight+.072*lateral)*gait*free;
-    const reach=.22+.083*run;
+    // The support foot sweeps back faster under the body. Roll the toe
+    // only on the free leg so the other sole stays flat against the deck.
+    const reach=.28+.105*run;
+    // A profile view projects a full stride, while a head-on stride is
+    // foreshortened by the camera. Match support speed in both views.
+    const viewDepth=Math.hypot(Math.cos(a),.484*Math.sin(a));
+    const travel=Math.tanh(1.65*Math.sin(phase))*gait*reach;
+    const depth=1+straight*(.484/viewDepth-1);
     for(const sign of [-1,1]){
       const lift=Math.max(0,sign*pass);
-      const step=sign*swing*reach;
+      const step=sign*travel;
       // Short, low side steps with a small toe turn on the leading foot.
       const lead=Math.max(0,side*sign);
       adjust(pose,sign>0?left:right,-.42,side*gait*(.045+.08*lead),
-        -.28*forward*step-.18*lift,-.1*side*step,
-        side*step*.16-sign*inset,-forward*step-.035*lateral*lift,
-        lift*(.105+.052*run)*(1-.18*straight-.35*lateral));
+        lift*(.32*forward*step-.12),-.09*side*step*lift,
+        side*step*.18-sign*inset,-forward*step*depth-.035*lateral*lift,
+        lift*(.13+.056*run)*(1-.1*straight-.35*lateral));
     }
     // Transfer weight toward the planted boot while the other passes it.
     const shift=-.024*pass-.04*turn*free;
-    const dip=-.044*gait-.026*Math.cos(phase*2)*gait-.09*(f.land||0);
+    const dip=-.045*gait+.036*Math.cos(phase*2)*gait-.09*(f.land||0);
     const twist=.17*swing*forward+.065*lateral*swing-.105*turn*free;
     const lean=(.145*forward*gait+.24*rush)*free;
     const bank=.055*side*gait+.018*pass-.09*turn*free;
@@ -112,6 +121,17 @@ function locomotion(bones){
       .26*gait+.095*Math.sin(phase*2-.8)*gait+.28*rush+.04*Math.sin(t*3)*free,
       bank*.45,shift+.36*bank,-.32*lean,dip);
   };
+}
+// Project each boot's sole with the same basis as the vertex shader, but
+// keep the shadow on the ground during the swing and Groundbreaker.
+function sole(c,pose,i,x,a){
+  const y=-.2,z=-.95;
+  const px=pose[i]*x+pose[i+4]*y+pose[i+8]*z+pose[i+12];
+  const py=pose[i+1]*x+pose[i+5]*y+pose[i+9]*z+pose[i+13];
+  const height=Math.max(0,pose[i+2]*x+pose[i+6]*y+pose[i+10]*z+pose[i+14]-z);
+  const s=Math.sin(a),d=Math.cos(a);
+  const u=(s*px-d*py)*31.2,v=(.484*(d*px+s*py)-.875*z)*31.2-8;
+  contact(c,u,v,10+3*Math.abs(d),5.5,.94*Math.exp(-10*height));
 }
 async function load(){
   const data=await (await fetch("img/rift.json")).json();
@@ -150,6 +170,7 @@ async function load(){
   for(const [name,value] of Object.entries(data.clips))clips[name]=new Float32Array(bytes(value).buffer);
   const size=data.joints*16,pose=new Float32Array(size);
   const move=locomotion(data.bones);
+  const bootL=data.bones.indexOf("Boot.L")*16,bootR=data.bones.indexOf("Boot.R")*16;
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();render=null});
   canvas.addEventListener("webglcontextrestored",()=>load().catch(console.warn));
@@ -178,7 +199,11 @@ async function load(){
     c.save();
     c.imageSmoothingEnabled=true;
     c.imageSmoothingQuality="high";
-    c.drawImage(canvas,-78,-86,156,156);
+    if(!f.airborne&&f.seat==null){
+      sole(c,pose,bootL,.30,a);
+      sole(c,pose,bootR,-.28,a);
+    }
+    drawModel(c,canvas,-78,-86,156);
     c.restore();
   };
 }

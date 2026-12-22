@@ -1,3 +1,4 @@
+import {contact} from "./model-art.js";
 import {drawRift} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
@@ -2485,16 +2486,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   zoom??=1;
   if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
   ctx.save();
-  ctx.save();
-  ctx.translate(f.x+7,f.y+19);ctx.scale(1,.5);
-  glow(ctx,0,0,39,"#050919da");
-  ctx.rotate(-.43);
-  ctx.fillStyle="#070b1780";
-  ctx.beginPath();ctx.roundRect(-8,0,22,44,10);ctx.fill();
-  ctx.beginPath();ctx.ellipse(1,37,17,13,0,0,Math.PI*2);ctx.fill();
-  ctx.restore();
-  ctx.fillStyle="#140e2852";
-  ctx.beginPath();ctx.ellipse(f.x+7,f.y+14,25,14,.21,0,Math.PI*2);ctx.fill();
+  const grounded=f.look.key==="rift";
+  const groundY=f.y+(grounded?25:31)*worldScale;
+  contact(ctx,f.x+6,groundY,42*worldScale,17*worldScale,grounded?.58:.48);
+  contact(ctx,f.x,groundY,28*worldScale,10*worldScale,grounded?.4:.25);
   const dashAngle=Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x));
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
     ctx.translate(f.x,f.y);
@@ -2558,8 +2553,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
     }
     ctx.restore();
   }
-  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"?0:
-    (1-gait)*breath*.95+gait*Math.cos(phase*2)*(look.key==="rift"?.48:.8+(f.runWeight??1)*.95));
+  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"||grounded?0:
+    (1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95));
   const step=Math.sin(phase)*gait;
 
 
@@ -2568,14 +2563,15 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
 
   ctx.fillStyle = "rgba(50,35,20,0.2)";
   ctx.beginPath();
-  ctx.ellipse(f.x, f.y + 16, 18, 8, 0, 0, Math.PI * 2);
+  const ringY=grounded?groundY:f.y+16;
+  ctx.ellipse(f.x, ringY, 18, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = f.isPlayer ? "#fffaf0" : look.body;
   ctx.globalAlpha *= f.isPlayer ? 0.95 : 0.4;
   ctx.lineWidth = f.isPlayer ? 3 : 2;
   ctx.beginPath();
-  ctx.ellipse(f.x, f.y + 16, 22, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x, ringY, 22, 9, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
