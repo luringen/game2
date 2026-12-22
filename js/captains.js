@@ -1,4 +1,4 @@
-import {astral} from "./astral.js";
+import {astral,soulFire} from "./astral.js";
 import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
@@ -262,11 +262,13 @@ export async function makeCaptain(hero,game){
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
     }
     c.translate(0,-29*leap);
+    if(lantern)soulFire(c,motion,f,false,game.calm);
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
     const armed=ghost&&!profile.casting&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     c.drawImage(canvas,-78,-86,156,156);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
+    if(lantern)soulFire(c,motion,f,true,game.calm);
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
     tip.y-=29*1.2*leap;

@@ -130,7 +130,7 @@ export function abilities(h){
   add("primary","M1","Mouse1",cd,max,wrath);
   Object.assign(list.at(-1),{
     name:wrath?"Lightning":k.basic,
-    desc:wrath?state.bolts+" strikes remaining":(rift?"Sweep in front · 15 damage":"Straight shot · 10 damage")+" · "+max+"s",
+    desc:wrath?state.bolts+" strikes remaining":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:f.look.key==="ember"?"flame":wrath?"arc":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):wrath?String(state.bolts):""
   });
@@ -150,7 +150,7 @@ export function abilities(h){
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
   Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+" · 2.8s",icon:f.look.key==="ember"?"lance":rift?"wave":"pierce"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
-  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
+  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||f.leap?.cast.slot==="move"||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});

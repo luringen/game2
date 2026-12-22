@@ -1,4 +1,4 @@
-import {riftZone,fissure} from "./rift.js";
+import {riftZone,fissure,shockBlade} from "./rift.js";
 import {gale,chargeGround,thunderHit,shotWake} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -221,7 +221,7 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
-  if(key==="rift"&&slot==="shockwave")return fissure(c,x,y,0,a,"s",0);
+  if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
   if(key==="ember"){
     c.save();c.translate(x,y);c.rotate(a);
     const heavy=slot==="r";
@@ -402,12 +402,12 @@ export function battleArt(c,g,view){
   if(b.orbs)practiceDeck(c,b,t);
   magicArt(c,g,t);
   for(const f of g.fighters){
-    const blaze=f.look.key==="ember";
-    if(!blaze&&f.look.key!=="jet"&&!f.embers?.length)continue;
+    const blaze=f.look.key==="ember"||f.look.key==="rift";
+    if(f.look.key!=="ember"&&f.look.key!=="jet"&&!f.embers?.length)continue;
     const trail=f.embers??=[];
     while(trail.length&&g.time-trail[0].born>.67)trail.shift();
     const last=trail.at(-1);
-    if((blaze||f.look.key==="jet")&&!f.respawn&&f.hero?.storm>0&&(!last||g.time-last.born>.025))
+    if((f.look.key==="ember"||f.look.key==="jet")&&!f.respawn&&f.hero?.storm>0&&(!last||g.time-last.born>.025))
       trail.push({x:f.x,y:f.y+(blaze?30:18),born:g.time});
     c.save();
     let previous;
@@ -543,7 +543,7 @@ export function battleArt(c,g,view){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
     if(m.kind==="riftHit"){
-      if(age<.41)fissure(c,m.x,m.y,m.r,m.a,m.slot,age);
+      if(age<.41)fissure(c,m.x,m.y,m.r,m.a,age);
       continue;
     }
     if(m.kind==="thunder"||m.kind==="bolt"){

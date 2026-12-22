@@ -143,6 +143,10 @@ window.addEventListener("pointerdown", (event) => {
   }
   sfx.unlock();
 });
+// Mouseup fires for individual buttons even during a two-button chord.
+window.addEventListener("mouseup",event=>{
+  if(event.button===0)input.mouse.down=false;
+});
 window.addEventListener("pointerup", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   musicDrag = false;

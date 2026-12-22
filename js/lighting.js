@@ -267,7 +267,7 @@ export function animateCrew(f,dt,time){
   // Track the swing through impact, then smoothly release back to the cursor.
   // Never mix two wrapped angles in the model renderer.
   const cast=f.look?.key==="rift"&&f.riftCast;
-  const hold=cast&&time-cast.time<(impactHold[cast.slot]||0);
+  const hold=cast&&time-cast.time<(cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const aim=hold?cast.a:volley&&time<volley.until?volley.a:
@@ -308,6 +308,7 @@ export function animateCrew(f,dt,time){
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const pace=air?0:Math.max(0,target*dt-delta/20);
   f.stride=((f.stride||0)+pace*(.076-.021*f.runWeight))%(2*Math.PI);
+  if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
   const direction=-Math.expm1(-dt*14);
   f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
   f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;

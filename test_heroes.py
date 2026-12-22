@@ -332,6 +332,52 @@ class Deathmatch(TestCase):
         self.assertEqual(self.rook["hp"],front-15)
         self.assertEqual(self.hex["hp"],back)
 
+    def test_rift_charge_crosses_enemies_once_without_damage(self):
+        p=self.spawn_rift()
+        v=self.rook
+        v.update(x=1170,y=1220)
+        self.hex.update(x=1280,y=1220)
+        self.pearl.update(x=1250,y=1060)
+        hp=v["hp"]
+        self.sim.cast(p,"move",0,10)
+        self.assertEqual(self.sim.snapshot()["zones"],[])
+        self.assertEqual(heroes.public(p,self.now)["hook"],8)
+        self.advance(2)
+        until=v["air"]
+        self.assertGreater(until,self.now)
+        self.assertAlmostEqual(v["air_duration"],.6)
+        self.assertEqual(v["stun_end"],until)
+        self.advance(5)
+        self.assertAlmostEqual(p["x"],1310)
+        self.assertEqual((v["air"],v["hp"]),(until,hp))
+        self.assertGreater(self.hex["air"],self.now)
+        self.assertEqual(self.pearl["air"],0)
+        self.assertFalse(p["dodge"])
+        self.assertFalse(self.sim.zones)
+
+    def test_charge_stops_at_cover_and_respects_dodge(self):
+        p=self.spawn_rift()
+        self.rook.update(dodge=True,x=1130)
+        self.hex.update(x=1200)
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:x>=1180), \
+             patch.object(server,"clear_shot",side_effect=lambda room,a,b:b[0]<1180):
+            self.sim.cast(p,"move",0)
+            self.advance(6)
+        self.assertEqual(p["x"],1175)
+        self.assertFalse(self.rook["air"] or self.hex["air"])
+
+    def test_rift_swing_reaches_body_but_shows_no_zone(self):
+        p=self.spawn_rift()
+        self.rook.update(x=1239)
+        self.hex.update(x=1250,y=1240,look="wick",a=0)
+        heroes.reset(self.hex)
+        hp=self.hex["hp"]
+        self.sim.cast(p,"a",0)
+        self.assertFalse(self.sim.snapshot()["zones"])
+        self.advance(5)
+        self.assertEqual(self.rook["hp"],121)
+        self.assertEqual(self.hex["hp"],hp-15)
+
     def test_rift_shipbreaker(self):
         p=self.spawn_rift()
         self.pearl.update(x=1381)
@@ -721,6 +767,35 @@ class Deathmatch(TestCase):
         self.sim.projectile(p,0,"a",10,500,960,8)
         self.advance()
         self.assertEqual(v["hp"],before-10)
+
+    def test_long_range_aimed_at_training_head(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        bot=sim.units[0]
+        sim.units=[bot]
+        self.assertTrue(bot["training_bot"])
+        for key in ("wick","jarl","ember"):
+            with self.subTest(key=key):
+                p.update(look=key,x=2750,y=420)
+                heroes.reset(p,True)
+                bot.update(x=3550,y=490)
+                before=bot["hp"]
+                sim.cast(p,"a",0)
+                self.assertEqual(sim.shots[0]["left"],850)
+                with patch.object(sim,"blocked",return_value=False),patch.object(server,"clear_shot",return_value=True):
+                    self.assertFalse(sim.advance(sim.shots.pop(),1))
+                self.assertEqual(bot["hp"],before-10)
+
+    def test_projected_head_hits_and_empty_space_misses(self):
+        import hitboxes
+        for key in server.LOOKS:
+            for i in range(16):
+                shape=hitboxes.frame({"look":key,"a":i*heroes.pi/8},0)
+                with self.subTest(hero=key,facing=i):
+                    self.assertIsNotNone(hitboxes.sweep(shape,-160,-60,320,0,8))
+                    self.assertIsNotNone(hitboxes.sweep(shape,-160,0,320,0,8))
+                    self.assertIsNone(hitboxes.sweep(shape,-160,-138,320,0,8))
+                    self.assertIsNone(hitboxes.sweep(shape,120,-100,0,210,8))
 
     def test_grazing_shot_and_clear_miss(self):
         p,v=self.wick,self.rook

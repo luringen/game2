@@ -10,6 +10,19 @@ export function updateLeap(f,time,now){
     return;
   }
   const u=Math.min(1,elapsed/leap.duration);
+  if(leap.cast.slot==="move"){
+    leap.stride??=f.stride||0;
+    const dx=leap.tx-leap.fromX,dy=leap.ty-leap.fromY,distance=Math.hypot(dx,dy);
+    leap.travel=u*distance;
+    // Fill the entire swept segment even if landing and cast arrive together.
+    leap.nextFlame??=0;
+    while(!f.respawn&&distance>0&&leap.nextFlame<=leap.travel){
+      const frac=leap.nextFlame/distance;
+      (f.embers??=[]).push({x:leap.fromX+dx*frac,y:leap.fromY+dy*frac+28,
+        born:time-(u-frac)*leap.duration});
+      leap.nextFlame+=12;
+    }
+  }
   leap.x=leap.fromX+(leap.tx-leap.fromX)*u;
   leap.y=leap.fromY+(leap.ty-leap.fromY)*u;
   // Keep the pose and travel in sync even when a long frame caps game dt.

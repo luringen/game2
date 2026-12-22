@@ -65,6 +65,11 @@ export const profiles={
 function action(cast,t){
   const slot=cast?.slot,age=t-(cast?.time??-10);
   const wind=cast?.duration||impact[slot]||.25;
+  if(slot==="move"){
+    const surge=ease(age/.055)*(1-ease((age-wind+.045)/.17));
+    return {draw:0,strike:surge,twist:-.34*surge,sweep:.48*surge,pitch:-.22*surge,
+      raise:0,height:.08*surge,tuck:.42*surge,leap:0,land:0,cut:0};
+  }
   const overhead=slot==="r"||slot==="e",rise=slot==="q";
   const prep=wind-Math.min(.17,wind*.49);
   const release=ease((age-prep)/(wind-prep+(overhead?.02:.06)));
@@ -124,19 +129,25 @@ function lanternRig(anchors){
     const kick=Math.max(pulse(age,.065,.132,heavy?.43:.29)*(heavy?1:.54),pulse(spread,.075,.16,.43));
     const power=Math.max(thrust,.75*reel);
     const twist=.074*float-.14*turn+.31*thrust-.19*kick-.48*reel;
-    const lean=.17*forward+.25*rush+.036*float+.11*thrust-.16*kick-.19*reel+.11*(f.drive||0);
-    const tilt=.17*side+.105*turn+.032*drift+.09*(f.bank||0);
+    const glide=clamp(Math.hypot(x,y));
+    const lean=.09*glide+.33*forward+.29*rush+.036*float+.11*thrust-.16*kick-.19*reel+.14*(f.drive||0);
+    const tilt=.30*side+.105*turn+.032*drift+.09*(f.bank||0);
     // Enlarge the lantern around its collar. Keep the grille facing up
     // towards the camera a little more when travelling across the screen.
     enlarge(pose,head,anchors.Head,1.29,1.16);
-    pivot(head,anchors.Head,-.74*twist-.38*c+.08*turn,-.35-.74*lean+.035*wave,-.68*tilt);
+    pivot(head,anchors.Head,-.74*twist-.38*c+.08*turn,-.35-.34*lean+.035*wave,-.68*tilt);
     pivot(cuff,anchors.RightForeArm,0,-.8-.22*thrust-.67*kick-.52*reel+.105*wave,0);
     pivot(right,anchors.RightArm,.34*thrust-.14*reel,-.11-.31*thrust+.14*kick+.065*drift,.06+.08*side);
     pivot(offhand,anchors.LeftForeArm,.23*reel,-.35-.31*reel+.18*float,0);
     pivot(left,anchors.LeftArm,.31*thrust,-.14+.24*thrust-.84*reel-.43*kick-.14*forward+.12*wave,.18+.14*thrust);
     pivot(torso,anchors.Spine,twist,lean,tilt);
-    pivot(tail,anchors.Tail,-.65*(f.hipTrail||0)+.22*drift,-.38*forward-.24*rush,.38*side+.16*float);
+    pivot(tail,anchors.Tail,-.65*(f.hipTrail||0)+.22*drift,.54*forward+.35*rush,.48*side+.16*float);
     adjust(pose,all,0,0,0,0,.033*drift+.045*side,.09*kick-.058*thrust,.046+.082*wave-.075*rush+.04*reel);
+    const project=(bone,anchor)=>{
+      const [u,v,w]=point(bone,anchor);
+      return [31.2*(s*u-c*v),-31.2*(.484*(c*u+s*v)+.875*w)-8];
+    };
+    const aura=[project(head[0],anchors.Head),project(tail[0],[0,0,-.8])];
 
     // Twist the wrist before extending, then pull the shaft back with the elbow.
     const raised=.29+.085*float-.12*forward;
@@ -145,7 +156,7 @@ function lanternRig(anchors){
     adjust(pose,blade,0,.14*twist,pitch,-.37+.54*thrust-.32*reel+.075*drift,...point(hand,anchors.RightHand));
     for(let j=0;j<3;j++)pose[weapon+12+j]+=.34*pose[weapon+8+j];
     const socket=point(weapon,[0,0,.585]),[u,v,w]=socket;
-    return {pose,power,leap:0,socket,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
+    return {pose,power,leap:0,socket,aura,clock,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
   };
 }
 
@@ -265,12 +276,13 @@ export function rigFor(anchors,profile){
     }
     const {draw,strike,leap,cut}=motion;
     const land=Math.max(f.land||0,motion.land);
+    const charging=f.riftCast?.slot==="move"?strike:0;
     const phase=f.stride||0,rush=f.lunge||0,turn=f.turnLean||0;
     const grounded=(1-.92*rush)*(1-leap)*(1-.9*land)*(f.airborne?0:1);
-    const g=(f.gait||0)*grounded,run=f.runWeight||0;
+    const g=Math.max(f.gait||0,charging)*grounded,run=Math.max(f.runWeight||0,charging);
     const step=Math.sin(phase)*g,pass=Math.cos(phase)*g;
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
-    const forward=(x*c+y*s)*grounded,side=(x*s-y*c)*grounded;
+    const forward=((x*c+y*s)*(1-charging)+charging)*grounded,side=(x*s-y*c)*grounded*(1-charging);
     // Keep an arm beat while strafing, even on diagonals where the two
     // components used to cancel. Shoulders follow the leading knee.
     const ember=profile.casting;

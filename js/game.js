@@ -810,7 +810,7 @@ export class Game {
       this.stateAcc=.05;
     }
     f.spaceLock = dash;
-    if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"){
+    if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"&&!(f.look.key==="rift"&&f.dodgeT>0)){
       f.hookIntent=0;
       this.fireGrapple(f);
     }

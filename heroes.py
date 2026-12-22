@@ -1,6 +1,6 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
-import spells, arcana
+import spells, arcana, hitboxes
 from collections import deque
 from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist
@@ -24,9 +24,10 @@ KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 M2_COOLDOWN = 2.8
 BOLT_COOLDOWN = .38
-RIFT = {"a":(15,.85,120), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
-        "e":(28,8,450), "r":(52,20,280)}
-RIFT_DELAY = {"a":.25,"q":.35,"e":.5,"r":.65}
+RIFT = {"a":(15,.85,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
+        "e":(28,8,450), "r":(52,20,280),
+        "move":(0,arcana.skill("rift","move")[2],210)}
+RIFT_DELAY = {"move":.27,"a":.25,"q":.35,"e":.5,"r":.65}
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -52,19 +53,8 @@ TRAP=(4125,1110)
 def best(p):
     return 1
 
-# Combat disc covers the torso. Deck collision and navigation keep radius 20.
-BODY_RADIUS = 24
-
-def contact_time(dx,dy,vx,vy,r):
-    """First contact on one relative-motion segment, in [0,1]."""
-    gap=dx*dx+dy*dy-r*r
-    if gap<=0:return 0
-    approach=-(dx*vx+dy*vy)
-    if approach<=0:return None
-    square=approach*approach-(vx*vx+vy*vy)*gap
-    if square<0:return None
-    t=gap/(approach+square**.5)
-    return t if t<=1 else None
+# Ground areas keep their original radius. Directed attacks use the visible body.
+BODY_RADIUS = hitboxes.NPC_RADIUS
 
 def pos(p):
     return p["x"],p["y"]
@@ -80,7 +70,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(rift_slow=0,rift_busy=0,wrath_end=0,bolts=0,wrath_hits={},flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(stance=0,jump_until=0,rift_slow=0,rift_busy=0,wrath_end=0,bolts=0,wrath_hits={},flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -119,7 +109,7 @@ def spec(p,slot):
         return skill[2],skill[3],skill[6]
     if slot=="s":return VOID[3],VOID[4],VOID[0]*VOID[1]
     if slot=="e":return 0,KITS[p["look"]][2],650
-    return 10,.7,620
+    return 10,.7,850
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
@@ -300,6 +290,7 @@ class Arena:
         if slot not in ("a","s","thunder","bolt","q","e","r","dash","hook","move"):return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
+        if key=="rift" and slot=="move" and p["dash_end"]>now:return
         again=arcana.cast_again(p,slot)
         if again:
             self.magic.detonate(again)
@@ -394,43 +385,82 @@ class Arena:
         damage,_,reach=RIFT[slot]
         x,y=pos(p)
         if slot=="s":
-            self.projectile(p,a,"shockwave",damage,reach,990,19)
+            self.projectile(p,a,"shockwave",damage,reach,990,28)
         else:
             delay=RIFT_DELAY[slot]
-            if slot=="e":
-                distance=min(reach,max(0,d))
+            travel=slot in ("e","move")
+            if travel:
+                distance=reach if slot=="move" else min(reach,max(0,d))
                 steps=max(1,ceil(distance/5))
                 for i in range(1,steps+1):
                     tx,ty=arcana.point(pos(p),a,distance*i/steps)
-                    if self.practice and not (56<=tx<=self.api.HUB_W-56 and 56<=ty<=self.api.HUB_H-56):break
+                    if self.practice:
+                        if not (56<=tx<=self.api.HUB_W-56 and 56<=ty<=self.api.HUB_H-56):break
+                    elif self.port:
+                        if not self.api.harbor.nav.clear((x,y),(tx,ty)):break
+                    else:
+                        lo,hi=self.api.horizontal_limits(self.room["mode"])
+                        if not (lo+20<=tx<=hi-20 and self.api.WALL+20<=ty<=self.api.arena_height(self.room)-self.api.WALL-20):break
                     if self.blocked(tx,ty,20) or (not self.practice and self.water(tx,ty,20)):break
                     x,y=tx,ty
-            if slot in ("e","r"):
+                if slot=="move":
+                    distance=dist(pos(p),(x,y))
+                    if not distance:
+                        p["cd"].pop("move",None)
+                        return
+                    delay=max(.05,delay*distance/reach)
+                    # A dash cancels an unfinished swing rather than carrying it through the charge.
+                    self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
+                else:p["jump_until"]=self.now+delay
+            if travel or slot=="r":
                 p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
-            self.zones.append(dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
-                                   end=self.now+delay,a=a,origin=pos(p),damage=damage))
-        p["rift_busy"]=self.now+RIFT_DELAY.get(slot,.25)+.12
-        # Send the collision-checked endpoint before the first movement snapshot.
-        flight=dict(tx=x,ty=y,duration=delay) if slot=="e" else {}
+            zone=dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
+                      end=self.now+delay,a=a,origin=pos(p),damage=damage,duration=delay)
+            if slot=="move":zone["hits"]=set()
+            self.zones.append(zone)
+        p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
+        flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
         self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 
-    def rift_zone(self,z):
+    def charge_contacts(self,z,start,motion):
         p=z["p"]
-        slot=z["slot"][-1]
-        if not p["alive"] or p["look"]!="rift" or p.get("stun_end",0)>self.now:return False
-        if slot=="e":
-            u=max(0,min(1,1-(z["end"]-self.now)/RIFT_DELAY[slot]))
+        for v in self.targets(p):
+            if v["id"] in z["hits"] or self.api.allies(p,v):continue
+            mx,my=motion.get(v["id"],(0,0))
+            hit=hitboxes.sweep(hitboxes.frame(v,self.now),
+                start[0]-v["x"]+mx,start[1]-v["y"]+my,
+                p["x"]-start[0]-mx,p["y"]-start[1]-my,20)
+            if hit is None:continue
+            spot=tuple(u+(w-u)*hit for u,w in zip(start,pos(p)))
+            if not self.api.clear_shot(self.room,spot,pos(v)):continue
+            z["hits"].add(v["id"])
+            arcana.stop(v,self.now+.6,.6)
+            self.emit("launch",id=p["id"],look="rift",x=v["x"],y=v["y"])
+
+    def rift_zone(self,z,motion=None):
+        p=z["p"]
+        slot=z["slot"][5:]
+        if not p["alive"] or p["look"]!="rift" or p.get("stun_end",0)>self.now:
+            p["jump_until"]=0
+            return False
+        if slot in ("e","move"):
+            u=max(0,min(1,1-(z["end"]-self.now)/z["duration"]))
+            start=pos(p)
             p["x"],p["y"]=[a+(b-a)*u for a,b in zip(z["origin"],pos(z))]
+            if slot=="move":self.charge_contacts(z,start,motion or {})
         else:
             z["x"],z["y"]=pos(p)
         if self.now+1e-8<z["end"]:return True
         x,y=pos(z)
         self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
+        if slot=="move":return False
         for v in list(self.targets(p)):
             distance=dist((x,y),pos(v))
-            if distance>z["r"] or not self.api.clear_shot(self.room,(x,y),pos(v)):continue
+            if slot=="a":
+                if distance>z["r"]+210 or not hitboxes.in_swing(v,self.now,(x,y),z["a"],z["r"]):continue
+            elif distance>z["r"]:continue
+            if not self.api.clear_shot(self.room,(x,y),pos(v)):continue
             angle=atan2(v["y"]-y,v["x"]-x)
-            if slot=="a" and cos(angle-z["a"])<cos(pi*.38):continue
             damage=42 if slot=="r" and distance>140 else z["damage"]
             if not self.hit(p,v,damage,"rift_"+slot,angle) or not v["hp"]:continue
             if slot=="q":
@@ -472,7 +502,10 @@ class Arena:
         travel=min(b["left"],b["speed"]*dt)
         count=max(1,ceil(travel/8))
         sx,sy=cos(a)*travel/count,sin(a)*travel/count
-        targets=[(v,motion.get(v["id"],(0,0)) if motion else (0,0)) for v in candidates]
+        # Keep Harbor NPC salvos balanced against the original ground disc.
+        targets=[(v,(motion or {}).get(v["id"],(0,0)),
+                  hitboxes.frame(v,self.now,ground=b["slot"]=="npc"))
+                 for v in candidates if not self.api.allies(p,v)]
         u=0
         for index in range(count):
             start_x,start_y=pos(b)
@@ -483,7 +516,7 @@ class Arena:
             if self.magic.walls and self.magic.wall((x,y),4,True):self.magic.mirror(b)
             if b["slot"]=="sonic":
                 if (b["left"]<=.01 or self.blocked(x,y,14) or
-                        any(dist((x,y),pos(v))<=BODY_RADIUS+14 for v,_ in targets)):
+                        any(dist((x,y),pos(v))<=BODY_RADIUS+14 for v,_,_ in targets)):
                     self.sonic_burst(b)
                     return False
                 continue
@@ -505,14 +538,15 @@ class Arena:
             # tests the matching fraction of the target's movement.
             end=max(0,((index+1)*travel/count-extra)/duration) if duration else 0
             first,victim=2,None
-            for v,(mx,my) in targets:
-                reach=BODY_RADIUS+b["r"]
+            for v,(mx,my),shape in targets:
                 dx=start_x-v["x"]+mx*(1-u)
                 dy=start_y-v["y"]+my*(1-u)
                 vx,vy=sx-mx*(end-u),sy-my*(end-u)
-                if abs(dx)>reach+abs(vx) or abs(dy)>reach+abs(vy):continue
-                contact=contact_time(dx,dy,vx,vy,reach)
-                if contact is not None and contact<first:first,victim=contact,v
+                contact=hitboxes.sweep(shape,dx,dy,vx,vy,b["r"])
+                if contact is None or contact>=first:continue
+                point=(start_x+sx*contact,start_y+sy*contact)
+                if b["slot"]!="r" and not self.api.clear_shot(self.room,point,pos(v)):continue
+                first,victim=contact,v
             u=end
             if victim is not None:
                 v=victim
@@ -558,8 +592,8 @@ class Arena:
                          rope=None,hook_until=0,dash_end=0,vortex_end=0)
         return now<z["end"]
 
-    def update_zone(self,z,dt):
-        if z["slot"].startswith("rift_"):return self.rift_zone(z)
+    def update_zone(self,z,dt,motion=None):
+        if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
         if z["slot"] in ("thunder","bolt"):
             if self.now<z["end"]:return True
             owner=z["p"]
@@ -703,9 +737,10 @@ class Arena:
             prior=self.previous_targets.get(key)
             if prior and dist(prior,pos(v))<=dt*1200:
                 motion[key]=(v["x"]-prior[0],v["y"]-prior[1])
+            v["stance"]=hitboxes.stance(v,*motion.get(key,(0,0)))
         self.previous_targets=current
         self.shots=[b for b in self.shots if self.advance(b,dt,motion)]
-        self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt)]
+        self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
             if "collector" in coin:
@@ -885,5 +920,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones],
+                           +([z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move")],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

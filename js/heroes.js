@@ -32,7 +32,7 @@ kits.wick.skills[2]=["Locked","Unavailable",0,0,1,"curse"];
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:Array.from({length:3},()=>["Locked","Unavailable",0,0,1,"curse"])};
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
-  skills:arsenal.rift.map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
+  move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
 
@@ -74,15 +74,17 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  // One strike per press. Preserve the cursor position at button-down
-  // even when a short click ends between simulation ticks.
-  const primary=mouse.shotTap||(touch?.firing&&!f.wasFiring);
-  f.wasFiring=firing;
-  if(primary){
-    const point=touch?null:mouse.targetPoint;
+  // Tap at the original aim point. Held swings use live aim and the
+  // authoritative cooldown, with a retry interval for rejected inputs.
+  const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
+  f.wasFiring=!!firing;
+  const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
+  if(tap||(firing&&!h.wrath&&ready&&g.time>=(f.primaryRetry??0))){
+    const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
     send(h.wrath?"bolt":"a",angle,range);
+    f.primaryRetry=g.time+.11;
   }
   if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
     const point=touch?null:mouse.secondaryPoint;
@@ -128,6 +130,11 @@ export function heroEvent(g,m){
     }
     return;
   }
+  if(m.kind==="launch"&&m.look==="rift"){
+    g.spark(m.x,m.y,"#ff8b38",12);
+    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<680)sfx.brush(.17,240,1530,.06);
+    return;
+  }
   if(m.kind==="land"&&f){
     f.x=f.tx=m.x;f.y=f.ty=m.y;f.grapple=null;f.dodgeT=0;
     g.spark(m.x,m.y,"#59f7eb",9);return;
@@ -140,7 +147,7 @@ export function heroEvent(g,m){
         // Preserve only the previous strike for its short follow-through.
         f.previousStrike=f.riftCast;
         f.riftCast={slot:m.slot,a:m.a,time:g.time,duration:m.duration};
-        if(m.slot==="e"&&m.duration>0){
+        if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};
         }
@@ -150,13 +157,14 @@ export function heroEvent(g,m){
       const big=m.slot==="r";
       if(gain)sfx.pulse(big?59:86,big?.42:.18,.14*gain);
       if(local&&!g.calm&&m.slot!=="a")g.shake=big?5:2;
-      if(f&&m.slot==="e"){
+      if(f&&(m.slot==="e"||m.slot==="move")){
         f.x=f.tx=m.x;f.y=f.ty=m.y;
         f.segment=null;
         if(f.leap){
           f.leap.tx=m.x;f.leap.ty=m.y;f.leap.landed=true;
         }
       }
+      if(m.slot==="a"||m.slot==="move")return;
       const list=g.heroFX??=[];
       if(list.length>=48)list.shift();
       list.push({...m,start:g.time});

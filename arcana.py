@@ -1,5 +1,6 @@
 """Shared arena skill simulation. All coordinates and damage are server-owned."""
 import json
+import hitboxes
 from math import atan2, cos, sin, dist, pi, ceil
 from pathlib import Path
 
@@ -280,7 +281,8 @@ class Magic:
                 if v["hp"]<=0 or v["id"] in b["hits"]:continue
                 if k in ("tide","pulse"):
                     if abs(along(t,a,xy(v)))>34 or abs(along(t,a+pi/2,xy(v)))>b["r"]+18:continue
-                elif dist(t,xy(v))>b["r"]+24:continue
+                elif hitboxes.sweep(hitboxes.frame(v,self.now),o[0]-v["x"],o[1]-v["y"],
+                                    t[0]-o[0],t[1]-o[1],b["r"]) is None:continue
                 b["hits"].add(v["id"])
                 if not self.strike(p,v,b["damage"],a):continue
                 if k=="gale":stop(v,self.now+.95,.95)
