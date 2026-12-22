@@ -669,6 +669,7 @@ class Deathmatch(TestCase):
         first,second=sim.units[1:3]
         p.update(x=3200,y=684)
         sim.tick(.05,self.now+.6)
+        self.assertEqual(len(sim.shots),1)
         self.assertEqual(p["focus"],first["id"])
         sim.cast(p,"s",0)
         sim.tick(.1,self.now+.7)
@@ -676,7 +677,7 @@ class Deathmatch(TestCase):
         second.update(hp=0,return_at=self.now+10)
         sim.units[3]["hp"]=7
         first.update(x=3300,y=684,home=(3300,684))
-        sim.tick(.05,self.now+1.2)
+        sim.tick(.05,self.now+1.45)
         self.assertEqual(p["focus"],sim.units[3]["id"])
 
     def test_storm_flight_and_single_dash(self):
@@ -711,7 +712,7 @@ class Deathmatch(TestCase):
             sim.advance(shot,.4)
         self.assertEqual(p["focus"],far["id"])
         self.assertEqual(near["hp"],near["cap"]-39)
-        self.assertEqual(far["hp"],far["cap"]-7)
+        self.assertEqual(far["hp"],far["cap"]-10)
         p.update(x=2900)
         sim.now+=1
         sim.shots.clear()
@@ -787,7 +788,7 @@ class Deathmatch(TestCase):
         with patch.object(server.random,"random",return_value=.5):
             for hp in (60,30,0):
                 self.sim.cast(self.wick,"a",3.14159)
-                self.advance(11)
+                self.advance(15)
                 self.assertEqual(self.room["cargo"][0],hp)
         self.assertEqual(self.wick["xp"],0)
         self.assertEqual(len(self.sim.coins),1)
@@ -851,7 +852,7 @@ class Deathmatch(TestCase):
         self.rook.update(hp=60)
         self.rook.update(drain_end=self.now+5)
         self.sim.cast(self.rook,"a",0)
-        self.assertEqual(self.rook["cd"]["a"]-self.now,.5)
+        self.assertAlmostEqual(self.rook["cd"]["a"]-self.now,.7)
         self.advance(3)
         self.assertGreater(self.rook["hp"],60)
 
@@ -865,8 +866,8 @@ class Deathmatch(TestCase):
             self.assertEqual((h["move"],h["hookMax"],h["hookRange"],h["hookSpeed"],h["dashMax"]),(1,7.5,780,1120,10))
             self.assertEqual(heroes.spec(p,"s"),(39,2.8,1275))
             self.assertEqual(heroes.spec(p,"q")[1],7)
-            self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(7,.5))
-            self.assertEqual(heroes.spec(dict(p,weapon=2),"a")[:2],(7,.5))
+            self.assertEqual(heroes.spec(dict(p,weapon=1),"a")[:2],(10,.7))
+            self.assertEqual(heroes.spec(dict(p,weapon=2),"a")[:2],(10,.7))
 
     def test_weapon_switch_cannot_skip_reload(self):
         for slot in ("a","2","a","s","s"):self.sim.cast(self.wick,slot,0)

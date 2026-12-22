@@ -102,7 +102,7 @@ def spec(p,slot):
         return skill[2],skill[3],skill[6]
     if slot=="s":return VOID[3],VOID[4],VOID[0]*VOID[1]
     if slot=="e":return 0,KITS[p["look"]][2],650
-    return 7,.5,AUTO_RANGE
+    return 10,.7,AUTO_RANGE
 
 def in_vortex(p,now):
     return p.get("root",0)>now and p["root"]==p.get("vortex_end") and not p.get("caught")
