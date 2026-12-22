@@ -350,6 +350,10 @@ export class Game {
     this.canvas.height = Math.floor(this.cssH * this.dpr);
   }
 
+  get combatZoom(){
+    return this.phase==="play"&&!(this.port&&this.phaseName==="ready") ? .8 : 1;
+  }
+
   view() {
     // Keep landscape framing. Reserve enough lateral visibility in portrait.
     const spanW = this.port?this.bounds.w:this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
@@ -365,8 +369,9 @@ export class Game {
       return {scale:Math.min(this.cssW/w,this.cssH/h),camX:w/2,camY:h/2};
     }
     const heightScale=this.cssH/CAMERA_HEIGHT;
-    const scale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
+    const baseScale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
+    const scale=baseScale*this.combatZoom;
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
       (this.chase&&this.watching)||this.player;
     const cam=this.camera;
@@ -3512,8 +3517,8 @@ export class Game {
           ctx.translate(f.x,f.y);ctx.scale(1,.87);ctx.translate(-f.x,-f.y);
           drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
-            moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky);
-        }else drawCharacter(ctx,f,this.time,crewLighting(this,f));
+            moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
+        }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
         if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }

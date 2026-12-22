@@ -68,7 +68,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     f.brine=slow;f.stun=stun;f.air=air;
     if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
     f.name=look.name;f.maxHp=max;
-    drawCharacter(c,f,g.time,g.sky);
+    drawCharacter(c,f,g.time,g.sky,g.combatZoom);
     return;
   }
 }
@@ -365,7 +365,7 @@ export function battleArt(c,g){
     if(fighter||npc){
       c.save();
       c.translate(fighter?fighter.x:npc[2],(fighter?fighter.y:npc[3])-7);
-      const r=44+1.6*Math.sin(t*5);
+      const r=50+1.6*Math.sin(t*5);
       for(let i=0;i<4;i++){
         c.rotate(tau/4);
         for(const [color,width] of [["#301907",5],["#ffdb79",2.5]])

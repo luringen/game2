@@ -2475,7 +2475,7 @@ function moonStaff(c,kind,cycle,t){
   return size;
 }
 
-export function drawCharacter(ctx, f, time, sky=null) {
+export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   if (f.respawn > 0) return;
   if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
   ctx.save();
@@ -2579,7 +2579,9 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(angle),side=Math.cos(angle);
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
-  ctx.scale(1.22,1.22);
+  // Only live world actors get the size boost. Portraits use the native scale.
+  const modelScale=zoom<1 ? 1.15 : 1;
+  ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   const tip=look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
@@ -2602,7 +2604,13 @@ export function drawCharacter(ctx, f, time, sky=null) {
   ctx.restore();
 
   if (!f.name) return;
-  const plateY = f.y - lift - (tip?14:0) - (f.isPlayer?68:64) - (f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const headroom=(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const plateY=f.y-lift-14*liftOff-headroom*modelScale;
+  // Preserve label, health and shield sizes around the projected head anchor.
+  ctx.save();
+  ctx.translate(f.x,plateY);
+  ctx.scale(1/zoom,1/zoom);
+  ctx.translate(-f.x,-plateY);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
@@ -2684,6 +2692,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
     ctx.fillText(label, f.x, ly + 8);
   }
   drawSay(ctx,f,plateY-((f.bounty||f.stun||f.brine)?47:20));
+  ctx.restore();
 }
 
 function wrapLines(ctx, text, maxW) {
