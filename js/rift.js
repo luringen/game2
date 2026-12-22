@@ -80,7 +80,7 @@ function locomotion(bones){
     const stride=(f.airborne?0:f.gait||0)*(1-.8*rush);
     const gait=stride*(1-blend*(slot==="e"||slot==="r"?1:.48));
     const free=1-blend,run=f.runWeight||0;
-    const x=f.walkX||0,y=f.walkY||0,len=Math.max(.15,Math.hypot(x,y));
+    const x=f.walkX||0,y=f.walkY||0,len=Math.max(.65,Math.hypot(x,y));
     const forward=(x*Math.cos(a)+y*Math.sin(a))/len;
     const side=(y*Math.cos(a)-x*Math.sin(a))/len;
     const swing=Math.sin(phase)*gait,pass=Math.cos(phase)*gait;
@@ -158,8 +158,7 @@ async function load(){
       const neutral=idle[base+i]*(1-rest%1)+idle[base+size+i]*(rest%1);
       pose[i]=acting?neutral*(1-blend)+(clip[first+i]*(1-frac)+clip[first+size+i]*frac)*blend:neutral;
     }
-    const aim=f.visualAim??f.angle;
-    const a=blend?aim+blend*Math.atan2(Math.sin(cast.a-aim),Math.cos(cast.a-aim)):aim;
+    const a=f.visualAim??f.angle;
     move(pose,f,t,a,blend,cast?.slot);
     gl.uniformMatrix4fv(joints,false,pose);
     gl.uniform2f(view,Math.cos(a),Math.sin(a));

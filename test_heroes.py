@@ -289,13 +289,24 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(v["air"]-self.now,.65)
         self.assertAlmostEqual(v["stun_end"]-self.now,.95)
 
+    def test_shared_primary_cooldown(self):
+        for key in server.LOOKS:
+            p=self.wick
+            p.update(look=key)
+            heroes.reset(p)
+            self.sim.cast(p,"s",0)
+            hud=heroes.public(p,self.now)
+            self.assertEqual(hud["sniper"],2.8)
+            self.assertEqual(hud["m1Max"],hud["sniper"])
+            self.assertEqual(heroes.public(p,self.now+2.8)["sniper"],0)
+
     def test_rift_shockwave(self):
         p=self.spawn_rift()
         hp=self.rook["hp"]
         self.sim.cast(p,"s",0)
         self.advance(3)
         self.assertEqual(self.rook["hp"],hp-24)
-        self.assertAlmostEqual(p["cd"]["s"]-self.now,3.65)
+        self.assertAlmostEqual(p["cd"]["s"]-self.now,2.65)
 
     def test_storm_crew(self):
         p=self.wick

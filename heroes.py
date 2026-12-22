@@ -21,7 +21,9 @@ STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,pro
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
-RIFT = {"a":(15,.85,120), "s":(24,3.8,750), "q":(19,7.5,160),
+M1_COOLDOWN = 2.8
+BOLT_COOLDOWN = .38
+RIFT = {"a":(15,.85,120), "s":(24,M1_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280)}
 RIFT_DELAY = {"a":.25,"q":.35,"e":.5,"r":.65}
 KITS["riptide"] = (110,"pistol",10)
@@ -33,7 +35,7 @@ TRAINING_ORBS=[(3466+98*i,202) for i in range(7)]
 REFIT_ORBS=[(2976+98*i,202) for i in range(7)]
 REFIT_TRAP=(4030,202)
 # Original projectile speed, lifetime, radius, damage and reload.
-VOID=(1500,.85,3,39,2.8)
+VOID=(1500,.85,3,39,M1_COOLDOWN)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
 def dash_cd(level):return 10
 
@@ -104,7 +106,7 @@ THUNDER_RADIUS = 128
 def spec(p,slot):
     if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
     if slot=="r" and p["look"]=="jarl":return 0,50,850
-    if slot=="bolt":return 25,.38,850
+    if slot=="bolt":return 25,BOLT_COOLDOWN,850
     if slot=="thunder":return 44,5,670
     skill=arcana.skill(p["look"],slot)
     if skill:return 0,skill[2],700
@@ -141,7 +143,8 @@ def public(p,now):
     if p["look"]=="tick":wait=max(wait,round(rewind_wait(p,now),2))
     if now<p["shadow"]:wait=0
     wrath=left(p.get("wrath_end",0))
-    return dict(wrath=wrath,bolts=p.get("bolts",0) if wrath else 0,
+    return dict(m1Max=M1_COOLDOWN,boltMax=BOLT_COOLDOWN,boltCd=left(p["cd"].get("bolt",0)),
+                wrath=wrath,bolts=p.get("bolts",0) if wrath else 0,
                 grapple=left(p["cd"].get("hook",0)),grappleMax=hook_cd(p),
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),

@@ -27,29 +27,44 @@ export function run(g,f,x,y,speed,dt){
   g.moveEntity(f,(x*dt+(a-x)*k/rate)*speed,(y*dt+(b-y)*k/rate)*speed);
 }
 
+const TICK=.05;
 export function sampleRemote(f,p,now,reset){
   const gap=now-(f.lastPacket??now);
   const dist=Math.hypot(p.x-f.x,p.y-f.y);
   f.lastPacket=now;
   f.tx=p.x;f.ty=p.y;f.ta=p.a||0;
-  if(reset||dist>310||f.tow||f.respawn>0||f.root){
+  if(reset||dist>310||f.tow||f.respawn>0||f.root||gap>.16){
     f.segment=null;return;
   }
-  if(gap<.012){f.segment=null;return}
-  const duration=Math.max(.026,Math.min(.075,gap));
-  const ratio=Math.min(1,dist/((Math.hypot(f.netVX||0,f.netVY||0)*duration)||1));
-  const forward=(f.netVX||0)*(p.x-f.x)+(f.netVY||0)*(p.y-f.y)>0;
-  f.segment={x:f.x,y:f.y,dx:forward?f.netVX*ratio*duration:0,dy:forward?f.netVY*ratio*duration:0,duration,age:0};
-  f.netVX=(p.x-f.x)/duration;f.netVY=(p.y-f.y)/duration;
+  // Server ticks at 20 Hz. Carry fractional frame time across snapshots instead
+  // of restarting the movement clock whenever a packet arrives early.
+  const s=f.segment??={x:f.x,y:f.y,age:-.016,queue:[]};
+  const q=s.queue;
+  if(q.length>=3){
+    s.x=f.x;s.y=f.y;s.age=0;q.length=0;
+  }
+  q.push({x:p.x,y:p.y});
+  // Correct clock drift gradually, without predicting through walls.
+  const backlog=(q.length-1)*TICK-s.age;
+  s.rate=1+Math.max(-.1,Math.min(.25,(backlog-.016)*3));
 }
 export function interpolate(f,dt){
   const s=f.segment;
   if(!s)return false;
-  const u=Math.min(1,(s.age+=dt)/s.duration);
-  const v=u*(1-u)*(1-u);
-  f.x=s.x+(f.tx-s.x)*(u-v)+s.dx*v;
-  f.y=s.y+(f.ty-s.y)*(u-v)+s.dy*v;
-  if(u===1)f.segment=null;
+  const q=s.queue;
+  s.age+=dt*s.rate;
+  while(q.length&&s.age>=TICK){
+    const end=q.shift();
+    s.x=end.x;s.y=end.y;s.age-=TICK;
+  }
+  if(!q.length){
+    f.x=s.x;f.y=s.y;
+    if(s.age>TICK)f.segment=null;
+  }else{
+    const u=Math.max(0,s.age/TICK);
+    f.x=s.x+(q[0].x-s.x)*u;
+    f.y=s.y+(q[0].y-s.y)*u;
+  }
   return true;
 }
 

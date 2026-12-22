@@ -50,7 +50,7 @@ void main(){
         p.yz=elbow*(p.yz-vec2(.02,.10))+vec2(.02,.10);
         n.yz=elbow*n.yz;
       }
-      float raise=armed?-.67:-.34+.1*sin(t*2.5)+rush*.32-uCast.x;
+      float raise=armed?-.67:uCast.y;
       vec3 pivot=vec3(sign(p.x)*.36,.02,.317);
       mat2 lift=rot(raise*aSkin.z);
       mat2 turn=rot((armed?-.39:sign(p.x)*-.18)*aSkin.z);
@@ -217,13 +217,17 @@ export async function makeStorm(game){
     hand.value.set([wristTurn,gripX,gripY,gripZ]);
     const rifle=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt)?1:0;
     const rush=Math.min(1,Math.abs(f.lunge||0));
-    const time=game.calm?0:t,hover=.085*Math.sin(time*3)-.12*rush-.25;
+    const time=game.calm?0:t,glide=game.calm?0:f.gait||0;
+    const hover=.085*Math.sin(time*3)+glide*(.08+.032*Math.sin(time*4.2))-.12*rush-.25;
     const leanX=.12*(f.walkX||0)+.16*c*rush,leanY=-.1*(f.walkY||0)-.12*s*rush;
     const q=Math.min(1,Math.max(0,(t-(f.galeAt??-1))/.46));
     const wrath=f.hero?.wrath||0;
     const raise=game.calm||f.unarmed?0:Math.max(.94*Math.sin(Math.PI*Math.sqrt(q))**2,
       .76*Math.max(0,Math.min(1,wrath*4,(5-wrath)*5)));
-    cast.value[0]=raise;
+    // Let the free arm trail on acceleration and bank into a turn.
+    const swing=-.34+.1*Math.sin(time*2.5)+rush*.32-raise+
+      glide*(.17+.085*Math.sin(time*4.2-.8))+.12*(f.turnLean||0);
+    cast.value.set([raise,swing,0,0]);
     pose.value.set([c,s,time,hover]);
     action.value.set([kick,rifle,rush,flash*.65]);
     move.value.set([leanX,leanY,f.turnLean||0,+!!f.unarmed]);
@@ -235,7 +239,6 @@ export async function makeStorm(game){
     const ty=.9*z+.435*(gripX*c+gripY*s-barrel*Math.sin(aim))+hover+leanY*z;
     tip.value.set([tx,ty,f.unarmed?0:Math.max(0,1-age/.106)*2,0]);
     // Project the free hand using the same shoulder pivot as the vertex pass.
-    const swing=-.34+.1*Math.sin(time*2.5)+rush*.32-raise;
     const dy=-.08*Math.cos(swing)+.527*Math.sin(swing);
     const fxHand=2.12*(-.36-.36*Math.cos(.18)-dy*Math.sin(.18));
     const fy=2.12*(.02-.36*Math.sin(.18)+dy*Math.cos(.18));

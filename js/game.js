@@ -579,7 +579,6 @@ export class Game {
     for (const f of this.fighters) {
       f.frameX=f.x;f.frameY=f.y;
       this.updateFighter(f, dt);
-      animateCrew(f,dt);
     }
 
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
@@ -598,6 +597,8 @@ export class Game {
       for (const f of living) this.solve(f);
     }
 
+    // Use solved positions so pushing into a wall cannot drive a running cycle.
+    for(const f of this.fighters)animateCrew(f,dt,this.time);
     this.updateBullets(dt);
     this.updateGrenades(dt);
     this.updateFx(dt);

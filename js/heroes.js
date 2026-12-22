@@ -33,7 +33,7 @@ export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
   if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
-  f.hero=p.hero;f.maxHp=p.hero.cap;
+  f.hero=p.hero;f.maxHp=p.hero.cap;f.heroAt=g.time;
   if(f.isPlayer){
     f.dodgeCdMax=p.hero.dashMax;
     f.dodgeCharges=1-p.hero.dash.length;

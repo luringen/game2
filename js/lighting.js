@@ -238,12 +238,13 @@ export function lightDeck(c,g,left,top,w,h){
 // Integrating both parts analytically keeps even a 180 degree turn independent of FPS.
 export function followAim(current,target,dt){
   const gap=Math.atan2(Math.sin(target-current),Math.cos(target-current));
-  const rate=85,limit=67,tail=limit/rate;
+  const rate=39,limit=26,tail=limit/rate;
   const linear=Math.min(dt,Math.max(0,(Math.abs(gap)-tail)/limit));
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
 }
-export function animateCrew(f,dt){
+const impactHold={a:.36,s:.2,q:.43,e:.55,r:.7};
+export function animateCrew(f,dt,time){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   if(!Number.isFinite(d)||d>160||f.respawn>0){
     f.visualAim=a;
@@ -258,7 +259,11 @@ export function animateCrew(f,dt){
   const blend=-Math.expm1(-dt*22);
   const approach=(value,target)=>(value||0)+(target-(value||0))*blend;
   const previous=f.visualAim??a;
-  f.visualAim=followAim(previous,a,dt);
+  // Track the swing through impact, then smoothly release back to the cursor.
+  // Never mix two wrapped angles in the model renderer.
+  const cast=f.look?.key==="rift"&&f.riftCast;
+  const hold=cast&&time-cast.time<(impactHold[cast.slot]||0);
+  f.visualAim=followAim(previous,hold?cast.a:a,dt);
   const turn=f.visualAim-previous;
   // A small dead band stops the stock flipping on vertical aim jitter.
   const horizontal=Math.cos(f.visualAim);
@@ -273,7 +278,11 @@ export function animateCrew(f,dt){
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
-  const speed=Math.min(790,d/dt), gait=Math.min(1,speed/150);
+  const speed=Math.min(790,d/dt);
+  const target=Math.min(speed,400);
+  const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*20));
+  f.stepSpeed=(f.stepSpeed??0)+delta;
+  const gait=Math.min(1,f.stepSpeed/150);
   const flying=f.look?.key==="astra"&&f.hero?.storm>0;
   const air=flying||f.hero?.buff?.[1]>0;
   if(f.airborne&&!air)f.land=1;
@@ -282,16 +291,12 @@ export function animateCrew(f,dt){
   f.brace=approach(f.brace,f.wall?1:f.dodgeT>0?.8:f.hero?.cds?.[3]>2.6?.44:0);
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
-  f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(speed-155)/165)));
-  // Filter position corrections before they can skip half a footfall.
-  // Integrate the speed over dt so cadence is independent of render rate.
-  const target=air?0:Math.min(speed,520);
-  const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*32));
-  f.stepSpeed=air?0:(f.stepSpeed??0)+delta;
-  const pace=air?0:Math.max(0,target*dt-delta/32);
-  f.stride=((f.stride||0)+pace*(.085-.018*f.runWeight))%(2*Math.PI);
-  f.walkX=approach(f.walkX,x*gait);
-  f.walkY=approach(f.walkY,y*gait);
+  f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
+  const pace=air?0:Math.max(0,target*dt-delta/20);
+  f.stride=((f.stride||0)+pace*(.076-.021*f.runWeight))%(2*Math.PI);
+  const direction=-Math.expm1(-dt*14);
+  f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
+  f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
   f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);

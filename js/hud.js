@@ -6,7 +6,7 @@ import {kits,xp,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
-import {drawCharacter,compassSight,SPRITES} from "./draw.js";
+import {drawCharacter,compassSight,SPRITES,musicPanelY} from "./draw.js";
 import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
@@ -115,6 +115,17 @@ export function abilities(h){
   const k=kits[f.look.key];
   if(!k)return [];
   const state=f.hero;
+  const wrath=!!state?.wrath,rift=f.look.key==="rift";
+  const remaining=wrath?state.boltCd:state?.sniper;
+  const max=wrath?state.boltMax:state?.m1Max;
+  const cd=Math.max(0,(remaining||0)-Math.max(0,h.time-(f.heroAt??h.time)));
+  add("primary","M1","Mouse1",cd,max,wrath);
+  Object.assign(list.at(-1),{
+    name:wrath?"Lightning":rift?"Shockwave":"Thunderpiercer",
+    desc:wrath?state.bolts+" strikes remaining":(rift?"Pressure wave · 750 range":"Piercing shot + target")+" · "+max+"s",
+    icon:wrath?"arc":rift?"wave":"pierce",max,
+    timer:cd?(Math.ceil(cd*10)/10).toFixed(1):wrath?String(state.bolts):""
+  });
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
@@ -226,7 +237,7 @@ function skillTile(c,a,i,x,y,h,col){
     panel(c,x-36,y-33,72,66,gold,"#160d29f5");
     icon(c,a.icon,x,y,44,col);
   }
-  else if(h.player.look.key!=="jarl"||!stormIcon(c,stormSlots[i],x,y,74)){
+  else if(h.player.look.key!=="jarl"||!stormIcon(c,i===-1?(a.on?"r":"m1"):stormSlots[i],x,y,74)){
     if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
     else icon(c,a.icon||a.id,x,y,44,col);
   }
@@ -252,7 +263,7 @@ function bar(c,h,w,height){
   const art=crewArt(f.look);
   vitals(c,h,w,art);
   c.save();c.translate(w/2,height-8);
-  const scale=Math.min(1,w/(h.touch?970:670),height/575);c.scale(scale,scale);
+  const scale=Math.min(1,w/(h.touch?1060:670),height/575);c.scale(scale,scale);
   const ratio=level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
   plaque(c,"panel",-245,-154,490,34);
   plaque(c,"panel",-245,-122,490,26);
@@ -261,8 +272,9 @@ function bar(c,h,w,height){
   line(c,-101,-111,312,ratio);
 
   const list=abilities(h);
-  for(const [i,a] of list.entries()){
-    const x=(i-2.5)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
+  for(const [index,a] of list.entries()){
+    const i=index-1; // Q/E/R keep their original art indices.
+    const x=(index-3)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
     skillTile(c,a,i,x,y,h,col);
     if(a.timer){
       c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
@@ -275,14 +287,14 @@ function bar(c,h,w,height){
     }
   }
   const primary=s.wrath?"M1  Lightning   |   "+s.bolts+" strikes   |   "+s.wrath.toFixed(1)+"s":
-    "M1 Thunderpiercer + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"");
+    "M1 Thunderpiercer + Target";
   if(f.look.key==="jarl"){
     stormIcon(c,"auto",-205,-137,24);
     label(c,"Auto Pistol",-142,-137,14,gold,96);
     stormIcon(c,s.wrath?"r":"m1",-63,-137,24);
     label(c,primary,87,-137,14,s.wrath?mint:gold,263);
   }else if(f.look.key==="rift"){
-    label(c,"Heavy Swing   |   M1 Shockwave"+(s.sniper?"   "+s.sniper.toFixed(1)+"s":""),0,-137,14,gold,455);
+    label(c,"Heavy Swing   |   M1 Shockwave",0,-137,14,gold,455);
   }else label(c,s.wrath?primary:"Auto Pistol  |  "+primary,0,-137,14,gold,455);
   c.restore();
 }
@@ -447,7 +459,7 @@ export function arenaHud(c,h,w,height){
   if(!h.frozen){
     if(!h.chase)bar(c,h,w,height);
     if(!h.touch){
-      const y=height-(w<700?140:43);
+      const y=musicPanelY(w,height);
       const over=h.crosshair.x>=12 && h.crosshair.x<=134 && h.crosshair.y>=y && h.crosshair.y<=y+32;
       c.shadowColor=mint; c.shadowBlur=over?7:0;
       panel(c,12,y,122,32);

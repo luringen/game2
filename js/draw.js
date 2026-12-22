@@ -2555,7 +2555,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
     }
     ctx.restore();
   }
-  const bob=-liftOff*(14+2*Math.sin(time*8))+(1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95);
+  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"?0:
+    (1-gait)*breath*.95+gait*Math.cos(phase*2)*(look.key==="rift"?.48:.8+(f.runWeight??1)*.95));
   const step=Math.sin(phase)*gait;
 
 
@@ -2805,8 +2806,9 @@ function roundBox(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
-export function musicButtonRect(h) { return {x:12,y:h-(window.innerWidth<700?140:43),w:34,h:32}; }
-export function musicVolumeRect(h) { return {x:51,y:h-(window.innerWidth<700?140:43),w:83,h:32}; }
+export function musicPanelY(w,h){return h-(w<860?Math.min(180,h*.35):43)}
+export function musicButtonRect(h) { return {x:12,y:musicPanelY(window.innerWidth,h),w:34,h:32}; }
+export function musicVolumeRect(h) { return {x:51,y:musicPanelY(window.innerWidth,h),w:83,h:32}; }
 
 function drawChatLog(ctx, hud, cssW, cssH) {
   const lines = hud.chat || [];

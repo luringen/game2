@@ -312,7 +312,7 @@ function selectLook(look) {
   summary.replaceChildren();
   if(look.key==="rift"){
     const stats=document.createElement("p");
-    stats.textContent="148 HP · Heavy Swing 15 every 0.85s · M1 Shockwave 24 · Range 750 · 3.8s";
+    stats.textContent="148 HP · Heavy Swing 15 every 0.85s · M1 Shockwave 24 · Range 750 · 2.8s";
     summary.append(stats);
   }
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
