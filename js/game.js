@@ -3321,7 +3321,7 @@ export class Game {
       maxHp: 100,
       respawn: 0,
       moving: false,
-    }, this.time);
+    }, this.time,null,this.combatZoom);
     ctx.restore();
     const ring = (1 - fade) * 46 + 12;
     ctx.save();

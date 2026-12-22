@@ -2478,8 +2478,11 @@ function moonStaff(c,kind,cycle,t){
   return size;
 }
 
-export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
+export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   if (f.respawn > 0) return;
+  // World passes supply camera zoom. Keep portraits and menu previews at native size.
+  const worldScale=zoom==null?1:1.2;
+  zoom??=1;
   if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
   ctx.save();
   ctx.save();
@@ -2604,8 +2607,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(angle),side=Math.cos(angle);
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
-  // Only live world actors get the size boost. Portraits use the native scale.
-  const modelScale=zoom<1 ? 1.15 : 1;
+  // Grow around the feet so the models stay planted over their shadows.
+  const modelScale=(zoom<1 ? 1.15 : 1)*worldScale;
+  const footOffset=32*(worldScale-1);
+  ctx.translate(0,-footOffset);
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   const tip=look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
@@ -2634,7 +2639,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   if(f.stormImpactAt!=null)stormFrame(ctx,"impact",time-f.stormImpactAt,f.x,f.y,.55);
   if (!f.name) return;
   const headroom=(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
-  const plateY=f.y-lift-14*liftOff-headroom*modelScale;
+  const plateY=f.y-lift-14*liftOff-headroom*modelScale-footOffset;
   // Preserve label, health and shield sizes around the projected head anchor.
   ctx.save();
   ctx.translate(f.x,plateY);

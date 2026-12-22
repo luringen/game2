@@ -221,7 +221,7 @@ export function effects(g,c){
      glow(c,x,211,45,"#32ffdeb3");c.save();c.translate(x,211+Math.sin(g.time*3+i)*4);c.rotate(.785);
      box(c,-13,-13,26,26,"#38ffdf");box(c,-9,-9,18,18,"#08799d");box(c,-9,-9,8,8,"white");c.restore();
    });
-   for(const b of g.range)if(b.hp)drawCharacter(c,b,g.time);
+   for(const b of g.range)if(b.hp)drawCharacter(c,b,g.time,null,1);
  }
  for(const f of g.fighters){
    if(f.gold&&f.isPlayer){
