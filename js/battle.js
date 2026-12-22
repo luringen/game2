@@ -1,8 +1,7 @@
 import {breathDuration,dragonBreath} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftZone,fissure,shockBlade,ghostWake,hellfire} from "./rift.js";
-import {gale,chargeGround,thunderHit,shotWake,stormBeam} from "./storm-weather.js";
-import {stormFrame} from "./storm-assets.js";
+import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
@@ -133,17 +132,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
     const charge=Math.max(0,Math.min(1,1-left+elapsed));
     const color=owner===me?"#61ecff":"#ff795e";
     c.save();c.translate(x,y);
-    c.beginPath();c.arc(0,0,r,0,tau);
-    c.fillStyle=color+"25";c.fill();
-    c.save();
-    if(owner!==me)c.globalAlpha*=.46;
-    stormFrame(c,"e",Math.min(charge,.99),0,0,r/100);
-    c.restore();
-    // Always keep the authoritative rim and countdown above the animated art.
-    c.strokeStyle=color;c.lineWidth=2;c.stroke();
-    c.beginPath();c.arc(0,0,r-5,-tau/4,tau*(charge-.25));
-    c.lineWidth=5;c.stroke();
-    if(!calm)chargeGround(c,r,charge,color,t);
+    chargeGround(c,r,charge,color,t,calm);
     c.restore();return;
   }
   if(slot==="wave")return tidalWall(c,x,y,r,a,mask,count,t,left,owner===me);
@@ -222,8 +211,7 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(key==="jarl"&&slot==="gale"){
-    if(!g.calm)gale(c,x,y,r,t+id,a);
-    if(stormFrame(c,"q",t+id/24,x,y,1.08))return;
+    return gale(c,x,y,r,t+id,a,g.calm);
   }
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
   if(key==="corsair"){
@@ -273,6 +261,10 @@ function shot(c,data,g,t){
     source.chainSeen=g.time;
     return soulChain(c,source.glaive?.at===g.time?source.glaive:source,x,y,t);
   }
+  if(key==="jarl"&&(slot==="a"||slot==="r")){
+    const distance=source?Math.hypot(x-source.x,y-source.y):235;
+    return shotWake(c,x,y,a,t+id,slot==="r",distance,g.calm);
+  }
   c.save();c.translate(x,y);c.rotate(a);
   if(key==="wick"){
     const heavy=slot==="r",size=heavy?1.32:.89;
@@ -285,15 +277,6 @@ function shot(c,data,g,t){
     c.fillStyle="#efffff";c.fill();
     c.strokeStyle="#4cf2ff";c.lineWidth=1.6;c.stroke();
     c.restore();return;
-  }
-  if(key==="jarl"&&(slot==="a"||slot==="r")){
-    const heavy=slot==="r";
-    const distance=source?Math.hypot(x-source.x,y-source.y):100;
-    if(!g.calm)shotWake(c,t+id,heavy,Math.min(distance,heavy?126:74));
-    c.save();c.scale(1,heavy?1.26:1.15);
-    const painted=stormFrame(c,heavy?"m1":"auto",t+id/24,0,0,heavy?.62:.66);
-    c.restore();
-    if(painted){c.restore();return}
   }
   if(missile(c,slot,color,t,r)){c.restore();return}
   if(special){
@@ -370,6 +353,7 @@ export function weaponArt(c,g){
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
     if(f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
+    if(f.stormImpactAt!=null)stormImpact(c,f.x,f.y,g.time-f.stormImpactAt,g.calm);
     if(f.hero?.wrath){
       const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
       stormBeam(c,f,g.time,beamLive-left,g.calm,true);
@@ -411,6 +395,10 @@ export function weaponArt(c,g){
     soulChain(c,f.glaive?.at===g.time?f.glaive:f,x,y,t,true);
   }
   for(const s of g.battle?.shots||[])if(s[2]==="wick")shot(c,s,g,t);
+}
+
+function onDeck(view,x,y,pad){
+  return !view||Math.abs(x-view.camX)<=view.halfW+pad&&Math.abs(y-view.camY)<=view.halfH+pad;
 }
 
 export function battleArt(c,g,view){
@@ -532,6 +520,7 @@ export function battleArt(c,g,view){
     c.restore();
   }
   for(const z of b.zones){
+    if(z[1]==="thunder"&&!onDeck(view,z[2],z[3],z[4]+50))continue;
     if(z[1]==="prison"){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
@@ -552,7 +541,8 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="riftHit")fissure(c,m,age,g.calm);
+    if(m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
+    else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
     else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
   }
   // Run the long discharge under bodies and nameplates. Only the two
@@ -565,9 +555,13 @@ export function battleArt(c,g,view){
         dragonBreath(c,f.breath,age,g.calm);
       }
     }
-    if(!f.hero?.wrath||f.respawn)continue;
+    if(!f.hero?.wrath||f.respawn||!onDeck(view,f.x,f.y,f.hero.beamLength+90))continue;
     const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
     stormBeam(c,f,g.time,beamLive-left,g.calm,false);
+  }
+  // Keep the tall funnel behind training actors and nameplates, just as in PvP.
+  for(const s of b.shots){
+    if(s[2]==="jarl"&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
   }
   for(const u of b.units){
     if(u.length>12){
@@ -578,7 +572,7 @@ export function battleArt(c,g,view){
       unit(c,u,t,g);
     }
   }
-  for(const s of b.shots)if(s[2]!=="wick")shot(c,s,g,t);
+  for(const s of b.shots)if(s[2]!=="wick"&&s[2]!=="jarl")shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
     if(f.hero?.caught)g.wickLinks.push([f.hero.caught,f.x,f.y]);
@@ -610,28 +604,12 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="chainBreak"||m.kind==="riftHit")continue;
-    if(m.kind==="thunder"){
-      if(!g.calm)thunderHit(c,m,age);
-      c.save();c.globalAlpha*=g.calm?1:.56;
-      const painted=stormFrame(c,"e",age+1,m.x,m.y,m.r/100);
-      c.restore();
-      if(painted)continue;
-    }
+    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
-    if(m.kind==="impact"&&f?.look.key==="jarl")stormFrame(c,"impact",age,m.x,m.y,.55);
+    if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="thunder"){
-      glow(c,0,0,m.r,"#6eeaff99");
-      c.strokeStyle="#c2fbff";c.lineWidth=4*(1-u);
-      c.beginPath();c.arc(0,0,m.r*Math.sqrt(u),0,tau);c.stroke();
-      if(u<.55){
-        const j=10*Math.sin(52*u);
-        for(const [color,width] of [["#298cff99",12],["#ecffff",3]])
-          line(c,color,width,24,-238,j,-160,25+j,-164,-13,-76,9,-82,0,0);
-      }
-    }else if(m.kind==="sigil"){sigil(c,m.look,0,0,m.a,m.color,u,true)}
+    if(m.kind==="sigil"){sigil(c,m.look,0,0,m.a,m.color,u,true)}
     else if(m.kind==="rewind"){
       const age=g.time-m.start,fade=Math.max(0,1-age/.26);
       const dx=m.tx-m.x,dy=m.ty-m.y;

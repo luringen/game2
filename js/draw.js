@@ -2530,8 +2530,6 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
     Math.min(1,wrath*5,Math.max(0,beamDuration-wrath)*6));
   if(wrath){
     if(time)tempest(ctx,f,time,liftOff);
-    stormFrame(ctx,"r_aura",time,f.x,f.y-14*liftOff,.79);
-    glow(ctx,f.x,f.y-14*liftOff,78,"#3186ff88");
   }
   if(time&&flight&&Math.hypot(f.walkX||0,f.walkY||0)>.12)
     windTrail(ctx,f,time,Math.atan2(f.walkY,f.walkX));
@@ -2643,10 +2641,6 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   }
   ctx.restore();
 
-  if(look.key==="jarl")for(const cast of f.launches||[]){
-    if(cast.origin)stormFrame(ctx,"muzzle",time-cast.at,cast.origin.x,cast.origin.y,cast.slot==="r"?.83:.62,cast.a);
-  }
-  if(f.stormImpactAt!=null)stormFrame(ctx,"impact",time-f.stormImpactAt,f.x,f.y,.55);
   if (!f.name) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   const plateY=f.y-lift-14*liftOff-headroom*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);

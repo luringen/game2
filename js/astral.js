@@ -134,7 +134,7 @@ export function astral(c,motion,front,calm){
         c.rotate(Math.PI*.4);
         const r=6+energy*6;
         c.beginPath();c.arc(0,0,r,.12,1.05);
-        c.strokeStyle=motion.brace?"#ffcd74":"#6fdcff";c.lineWidth=.59;c.stroke();
+        c.strokeStyle=motion.brace||motion.gather?"#bf91ff":"#6fdcff";c.lineWidth=.59;c.stroke();
         c.beginPath();c.moveTo(r-1,0);c.lineTo(r+2,-1);c.lineTo(r+1,1);
         c.fillStyle="#beefff";c.fill();
       }
@@ -150,7 +150,14 @@ export function astral(c,motion,front,calm){
       bolt(c,x+Math.cos(a)*r,y+.88*Math.sin(a)*r,x,y,a*4,1.04+energy);
     }
     if(!calm&&energy>.45&&front){
-      c.globalAlpha=alpha*energy;
+      c.globalAlpha=alpha*energy*(motion.brace?.46:.8);
+      if(motion.gather||motion.sweep||motion.brace||i===active){
+        nimbus(c,x,y,18,"#5824ff78");
+        for(let j=0;j<2;j++){
+          const a=t*7.4+j*Math.PI;
+          bolt(c,x,y,x+14*Math.cos(a),y+11*Math.sin(a),t*13+j,2.4);
+        }
+      }
       bolt(c,x,y,x*.53,y+7+4*Math.sin(t*5),t*21+i,2.1);
     }
   }

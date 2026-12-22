@@ -14,6 +14,8 @@ for(const key of [...stormSlots,"auto","m1"])icons.set(key,image("icons/"+key+".
 export const stormReady=fetch(new URL("atlas.json",base))
   .then(response=>response.json())
   .then(atlas=>Promise.all(Object.entries(atlas).map(async ([key,spec])=>{
+    // Tempest's attacks now render at combat resolution in storm-weather.js.
+    if(!["m2","space","shift"].includes(key))return;
     const img=image("vfx/"+key+".png");
     await img.decode();
     sheets.set(key,{...spec,img});
