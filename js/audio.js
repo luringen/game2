@@ -217,12 +217,11 @@ export class Sfx {
     else this.startMusic();
   }
 
-  // Use only the original latch recording. Follow each animation's clock
+  // Follow each animation clock
   // separately so a slow server handshake can't trigger an early opening.
   async sealMotion(phase,animation){
     const c=this.ctx;
-    if(!this.sealReady)return;
-    const buffer=await this.sealReady;
+    const buffer=await (phase==="sealed"?this.glowReady:this.sealReady);
     if(!buffer)return;
     if(c.state==="suspended")await c.resume().catch(()=>{});
     if(c.state!=="running"||animation.playState!=="running")return;
@@ -250,18 +249,14 @@ export class Sfx {
       glide(.09,.55,.72,1.26,.26,2300,-.8,0);
       glide(.13,.43,.84,1.38,.29,1700,.8,0);
     }else if(phase==="sealed"){
-      // Dry, unchanged contact sound over a quieter swell as the eyes light up.
-      if(elapsed<buffer.duration){
-        const latch=c.createBufferSource(),level=c.createGain();
-        latch.buffer=buffer;
-        // Animation.ready often arrives one frame in. Keep the attack intact.
-        const offset=elapsed<.065?0:elapsed;
-        level.gain.setValueAtTime(offset?0:.5,now);
-        level.gain.linearRampToValueAtTime(.5,now+.005);
-        latch.connect(level).connect(c.destination);
-        latch.start(now,offset);
-      }
-      glide(.16,.29,1.05,1.8,.24,1600,0,0);
+      // The muted impact and the eyes share one swell, timed to the CSS glow.
+      if(elapsed>=buffer.duration)return;
+      const glow=c.createBufferSource(),level=c.createGain();
+      glow.buffer=buffer;
+      level.gain.setValueAtTime(0,now);
+      level.gain.linearRampToValueAtTime(.48,now+.005);
+      glow.connect(level).connect(c.destination);
+      glow.start(now,elapsed<.05?0:elapsed);
     }else if(phase==="open"){
       glide(.05,.71,.49,1.4,.24,3500,0,-.84);
       glide(.12,.45,.58,1.4,.25,2200,0,.84);
@@ -321,9 +316,11 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      this.sealReady=fetch("sfx/update/SkullLatch.wav")
+      const loadMenu=name=>fetch("sfx/update/"+name+".wav")
         .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
-        .catch(()=>console.warn("Missing skull latch"));
+        .catch(()=>console.warn("Missing menu sound",name));
+      this.sealReady=loadMenu("SkullLatch");
+      this.glowReady=loadMenu("SkullGlow");
       for(const [i,path] of [
         [30,"update/challenger.mp3"],[32,"update/play.mp3"],[33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
