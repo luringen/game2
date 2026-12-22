@@ -277,7 +277,10 @@ class Deathmatch(TestCase):
         p=self.spawn_rift()
         v=self.rook
         hp=v["hp"]
-        self.sim.cast(p,"e",0,100)
+        with patch.object(self.sim,"emit") as emit:
+            self.sim.cast(p,"e",0,100)
+        event=emit.call_args.kwargs
+        self.assertEqual((event["tx"],event["ty"],event["duration"]),(1200,1220,.5))
         self.advance(10)
         self.assertAlmostEqual(p["x"],1200)
         self.assertEqual(v["hp"],hp-28)

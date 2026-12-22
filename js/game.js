@@ -10,7 +10,7 @@ import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
 import {battleArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
-import {follow,run,sampleRemote,interpolate} from "./helm.js";
+import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {hullContact,DM_X,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
@@ -520,6 +520,7 @@ export class Game {
     this.remaining=Math.max(0,((this.phaseEnd||0)-performance.now())/1000);
 
     if(this.chase)huntUpdate(this);
+    for(const f of this.fighters)if(f.leap)updateLeap(f,this.time,performance.now());
     follow(this,dt);
     if(this.phaseName==="play" && this.place==="arena"){
       sfx.finalSeconds(this.remaining);
@@ -2031,6 +2032,9 @@ export class Game {
       else if(p.hp>0)f.finalPose=null;
       if(next!=="hub"||transition)f.seat=null;
       else if(!f.isPlayer)f.seat=p.seat;
+      if(f.leap&&(transition||!p.hp||p.stun||p.look!=="rift"||!msg.battle?.zones?.some(z=>z[0]===f.id&&z[1]==="rift_e"))){
+        f.leap=null;f.riftCast=null;
+      }
       syncHero(this,f,p,next);
       if(f.hero)this.equipBest(f);
       if (typeof p.frags === "number") f.frags = p.frags;
@@ -3500,6 +3504,7 @@ export class Game {
     for (const f of actors) {
       if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       ctx.save();
+      if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm);
       lift(ctx,f);

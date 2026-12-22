@@ -1,4 +1,21 @@
 // Time-based filters. Aim uses exactly the transform used to render the world.
+// Render the validated flight continuously. Network and collision positions
+// remain authoritative, including when a stun interrupts the leap.
+export function updateLeap(f,time,now){
+  const leap=f.leap;
+  const elapsed=Math.max(0,(now-leap.start)/1000);
+  if(f.riftCast!==leap.cast||f.down||f.stun||f.tow||elapsed>leap.duration+.2){
+    if(f.riftCast===leap.cast)f.riftCast=null;
+    f.leap=null;
+    return;
+  }
+  const u=Math.min(1,elapsed/leap.duration);
+  leap.x=leap.fromX+(leap.tx-leap.fromX)*u;
+  leap.y=leap.fromY+(leap.ty-leap.fromY)*u;
+  // Keep the pose and travel in sync even when a long frame caps game dt.
+  leap.cast.time=time-elapsed;
+}
+
 export function follow(g,dt){
   const f=g.phaseName==="triumph"?g.fighters.find(p=>p.monster):(g.chase&&g.watching)||g.player;
   if(!f)return;
@@ -9,9 +26,10 @@ export function follow(g,dt){
   const k=1-Math.exp(-dt*9);
   cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
   const rate=1-Math.exp(-dt*(f.respawn?9:f.grapple||f.dodgeT?34:25));
-  const dist=Math.hypot(f.x-cam.x,f.y-cam.y);
+  const focus=f.leap||f;
+  const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);
   const a=dist>300||g.calm?1:Math.max(rate,1-42/(dist||1));
-  cam.x+=(f.x-cam.x)*a;cam.y+=(f.y-cam.y)*a;
+  cam.x+=(focus.x-cam.x)*a;cam.y+=(focus.y-cam.y)*a;
 }
 
 // Integrate acceleration analytically so direction changes feel the same at

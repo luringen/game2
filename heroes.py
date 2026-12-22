@@ -448,7 +448,9 @@ class Arena:
             self.zones.append(dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
                                    end=self.now+delay,a=a,origin=pos(p),damage=damage))
         p["rift_busy"]=self.now+RIFT_DELAY.get(slot,.25)+.12
-        self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"])
+        # Send the collision-checked endpoint before the first movement snapshot.
+        flight=dict(tx=x,ty=y,duration=delay) if slot=="e" else {}
+        self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 
     def rift_zone(self,z):
         p=z["p"]

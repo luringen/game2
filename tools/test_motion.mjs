@@ -1,10 +1,30 @@
 // node tools/test_motion.mjs
 import assert from "node:assert/strict";
-import {sampleRemote,interpolate,run} from "../js/helm.js";
+import {sampleRemote,interpolate,run,updateLeap,follow} from "../js/helm.js";
 import {animateCrew} from "../js/lighting.js";
 
 for(const fps of [60,90,144,240]){
   const dt=1/fps;
+  // Groundbreaker must cover the approved segment without moving the hitbox.
+  const cast={slot:"e",time:0};
+  const leap={fromX:450,fromY:90,x:450,y:90,tx:0,ty:90,start:0,duration:.5,cast};
+  const player={x:450,y:90,riftCast:cast,leap};
+  const game={player,calm:true,input:{mouse:{}}};
+  for(let frame=0;frame<=fps/2;frame++){
+    const t=frame/fps;
+    const snap=450-45*Math.floor(t*20);
+    player.x=snap;
+    updateLeap(player,t,1000*t);
+    follow(game,dt);
+    assert.ok(Math.abs(game.camera.x-(450-900*t))<1e-6);
+    assert.equal(player.x,snap);
+  }
+  assert.equal(player.leap.x,0);
+  player.stun=.3;
+  updateLeap(player,.5,500);
+  assert.equal(player.leap,null);
+  assert.equal(player.riftCast,null);
+
   const remote={x:0,y:0};
   let packet=0;
   for(let frame=0;frame<6*fps;frame++){
