@@ -9,7 +9,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion,grip}=profile;
   const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.casting?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     assert.equal(vertices.length%24,0);
@@ -28,6 +28,16 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  if(profile.casting){
+    for(let i=0;i<180;i++){
+      const t=i/60;
+      const {pose,socket,tip}=move({firedAt:Math.floor(t),walkX:1,gait:1,stride:t*12},t,t*3);
+      assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
+      assert.ok(dist(socket,point(pose,index("RightHand"),anchors.RightFingers))<1e-5);
+    }
+    console.log(hero,"OK");
+    continue;
+  }
   if(locomotion==="lantern"){
     for(let i=0;i<120;i++){
       const {pose,tip,socket}=move({hookAt:0,scatterAt:1,firedAt:.7,walkX:1},i/60,i*.05);

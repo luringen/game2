@@ -55,6 +55,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 
 export const profiles={
   ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
+  ember:{locomotion:"ground",casting:true},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"vortex"}
 };
@@ -254,6 +255,9 @@ export function rigFor(anchors,profile){
     pose.fill(0);
     for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
     const motion=action(f.riftCast,t);
+    const age=t-(f.firedAt??-1);
+    const cast=profile.casting?pulse(age,0,.082,f.gunSlot==="r"?.48:.35):0;
+    motion.twist-=.42*cast;
     if(f.previousStrike&&f.riftCast&&t-f.riftCast.time<.12){
       const previous=action(f.previousStrike,t);
       const release=1-ease((t-f.riftCast.time)/.12);
@@ -276,7 +280,7 @@ export function rigFor(anchors,profile){
     const shift=.035*pass+.02*side+.01*sway-.04*draw+.045*strike;
     const sink=.035+.04*g+.032*step*step+.086*land+.085*rush+.083*motion.tuck;
     const advance=-.08*strike+.038*draw;
-    enlarge(pose,head,anchors.Head,1.2,1.16);
+    enlarge(pose,head,anchors.Head,profile.casting?1.06:1.2,profile.casting?1.06:1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
     rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
     rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.032*breath,-.62*bank);
@@ -298,6 +302,23 @@ export function rigFor(anchors,profile){
       plant(pose,limb,hip,target,yaw*.72-sign*.045,-.22*lift+.25*leap);
     }
 
+    if(profile.casting){
+      let socket;
+      for(const limb of limbs){
+        const {sign,arm,glove,lowerArm}=limb;
+        const shoulder=point(chest[0],arm);
+        const fire=sign<0?cast:0;
+        const swing=.32*sign*counter;
+        const palm=[shift+sign*(.53-.24*fire),-.21+swing*(1-fire)-.43*fire,
+          -.106-sink+.035*breath+.11*Math.abs(swing)+.47*fire];
+        reach(pose,limb,shoulder,palm,twist);
+        for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
+        if(sign<0)socket=point(glove[0],anchors.RightFingers);
+      }
+      const [u,v,w]=socket;
+      return {pose,power:cast,cut:0,leap:0,raise:0,socket,
+        tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
+    }
     const az=.095+.11*counter+.075*sway-.13*turn+motion.sweep;
     const tilt=.32+.043*breath+.075*pass+motion.pitch;
     const u=Math.cos(az),v=Math.sin(az),h=Math.cos(tilt),k=Math.sin(tilt);

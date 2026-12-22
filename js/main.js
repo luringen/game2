@@ -306,7 +306,7 @@ function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
   const portrait=picker.querySelector("#storm-portrait");
-  portrait.src=look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
+  portrait.src=look.key==="ember"?"img/ember-face.png":look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
   portrait.alt=look.name;
   picker.querySelector("h1").textContent=look.name;
   picker.querySelector("#play").textContent="Play as "+look.name;
@@ -320,9 +320,13 @@ function selectLook(look) {
   summary.append(stats);
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
+  if(look.key==="ember"){
+    moves.push([kit.basic,"Throw a fireball for 10 damage.",.7,"flame"],
+               [kit.secondary,"Hurl a fast lance of fire for 39 damage.",2.8,"lance"]);
+  }
   for(const [i,[name,desc,cd,icon]] of moves.entries()){
-    if(look.key==="wick"&&i===2)continue;
-    const key=["Q","E","R","Shift"][i];
+    if(name==="Locked")continue;
+    const key=["Q","E","R","Shift","M1","M2"][i];
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     title.textContent=key+"   "+name+"  ·  "+cd+"s";
     body.textContent=desc;

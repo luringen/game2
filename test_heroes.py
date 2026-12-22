@@ -297,7 +297,7 @@ class Deathmatch(TestCase):
         self.addCleanup(clock.stop)
         self.room=server.fresh_room()
         self.room["bot_limit"]=4
-        for i,key in enumerate(list(heroes.KITS)[:4]):
+        for i,key in enumerate(("wick","rook","hex","pearl")):
             p=server.new_player(self.room,key,key,(0,0))
             p.update(look=key,bot=True)
             self.room["players"][key]=p
@@ -449,10 +449,22 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"e",0)
         self.assertEqual(len(set(b["id"] for b in self.sim.shots)),7)
 
+    def test_emberclaw_run(self):
+        p=self.wick
+        p.update(look="ember")
+        heroes.reset(p)
+        for slot in ("q","e","r","hook"):
+            self.sim.cast(p,slot,0,200)
+            self.assertNotIn(slot,p["cd"])
+        self.sim.cast(p,"move",0,200)
+        self.assertEqual(p["cd"]["move"],self.now+8)
+        self.assertEqual(heroes.movement(p,self.now+1.99),1.8)
+        self.assertEqual(heroes.movement(p,self.now+2),1)
+
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick"))
-        expected.add("rift")
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember"))
+        expected.update(("rift","ember"))
         self.assertEqual(set(heroes.KITS),expected)
 
     def record_tick(self):
@@ -568,7 +580,7 @@ class Deathmatch(TestCase):
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
                     self.sim.cast(self.wick,slot,0,100)
-                    if key=="wick" and slot=="r":continue
+                    if key=="ember" and slot in "qer" or key=="wick" and slot=="r":continue
                     self.assertGreater(self.wick["cd"][slot],self.now)
                     self.advance(18)
                     json.dumps(self.sim.snapshot())

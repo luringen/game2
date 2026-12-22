@@ -160,6 +160,7 @@ class Magic:
         if slot=="move":
             if key=="jarl":p["flight_end"]=self.now+2
             elif key=="astra":p.update(storm_end=self.now+2,flight_origin=o)
+            elif key=="ember":p["storm_end"]=self.now+2
             elif key=="jet":p["storm_end"]=self.now+1
             elif key=="tick":
                 p.update(rewind=(a,self.now,0,tuple(p["timeline"])),root=self.now+.42,rope=None,hook_until=0,dash_end=0,dodge=False)

@@ -110,6 +110,10 @@ void main(){
     float face=1.-smoothstep(.032,.065,abs(rest.y+.14));
     lit*=1.-face*.60*(1.-smoothstep(1.,1.95,d));
     lit+=face*(1.-smoothstep(.4,1.08,d))*vec3(.69,1.,1.);
+  }else if(storm.y==4.){
+    float lava=smoothstep(.22,.62,base.r-base.b)*smoothstep(.15,.55,base.r);
+    lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
+    lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y>=2.){
     // The skull and glass share a very bright baked cyan albedo. Preserve
     // the dark eye sockets instead of driving the entire pane to white.
@@ -202,7 +206,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,ghost?(p.weapon?-1:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.casting?4:ghost?(p.weapon?-1:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -251,13 +255,23 @@ export async function makeCaptain(hero,game){
     }
     c.translate(0,-29*leap);
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
-    const armed=ghost&&!f.unarmed;
+    const armed=ghost&&!profile.casting&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     c.drawImage(canvas,-78,-86,156,156);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
     tip.y-=29*1.2*leap;
+    if(profile.casting&&!f.unarmed){
+      c.save();c.translate(tip.x,tip.y);
+      const r=6+power*6+Math.sin(t*7);
+      c.globalAlpha=.72+.25*Math.sin(a);
+      const flare=c.createRadialGradient(0,0,0,0,0,r);
+      flare.addColorStop(0,"#fff495");flare.addColorStop(.24,"#ff901a");
+      flare.addColorStop(1,"#ff300000");
+      c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
+      c.restore();
+    }
     // Keep the health bar clear of the head and the raised blade.
     if(ghost)tip.headroom=42.46*leap+36*motion.raise;
     return tip;

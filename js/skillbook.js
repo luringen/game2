@@ -1,5 +1,6 @@
 // Q, E, R and optional movement. Each entry is [name, description, cooldown, icon].
 export const arsenal = {
+  "ember":[null,null,null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],

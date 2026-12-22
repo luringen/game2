@@ -1,6 +1,15 @@
 import {makeCaptain} from "./captains.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
+export const emberPortrait=new Image();
+emberPortrait.src="img/ember-face.png";
+let ember;
+makeCaptain("ember",{}).then(fn=>{ember=fn}).catch(console.warn);
+export function drawEmber(c,f,t,flash){
+  if(ember)return ember(c,f,t,null,flash);
+  if(emberPortrait.naturalWidth)c.drawImage(emberPortrait,-36,-48,72,72);
+  return {x:0,y:0};
+}
 export const wickPortrait=new Image();
 wickPortrait.src="img/wick-face.png";
 let wick;

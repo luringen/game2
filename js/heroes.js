@@ -29,6 +29,8 @@ Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 kits.wick.skills[2]=["Locked","Unavailable",0,0,1,"curse"];
+kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
+  move:arsenal.ember[3],skills:Array.from({length:3},()=>["Locked","Unavailable",0,0,1,"curse"])};
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
   skills:arsenal.rift.map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;

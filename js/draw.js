@@ -1,5 +1,5 @@
 import {contact} from "./model-art.js";
-import {drawRift,drawWick} from "./rift.js";
+import {drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -2487,7 +2487,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const socketView=f.look.key==="wick"&&!f.unarmed?ctx.getTransform().inverse():null;
   if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
   ctx.save();
-  const grounded=f.look.key==="rift";
+  const grounded=f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
   contact(ctx,f.x+6,groundY,42*worldScale,17*worldScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*worldScale,10*worldScale,grounded?.4:.25);
@@ -2581,7 +2581,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*6:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
   if(impact)ctx.rotate(Math.sin(f.hitDirection-f.angle)*impact*.017);
-  if(f.hero?.storm>0)stormArt(ctx,f,time,f.hero.storm);
+  if(look.key!=="ember"&&f.hero?.storm>0)stormArt(ctx,f,time,f.hero.storm);
   if(look.key==="tick"&&time-f.rewindAt<.07)ctx.globalAlpha*=.18+.82*Math.min(1,Math.max(0,time-f.rewindAt)/.07);
   if(f.hero?.hidden)ctx.globalAlpha*=.38;
   if(f.hero?.drain){
@@ -2610,7 +2610,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.translate(0,-footOffset);
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  const tip=look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(socketView&&tip.crescent){
       const matrix=socketView.multiply(ctx.getTransform());

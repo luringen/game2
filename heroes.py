@@ -7,6 +7,7 @@ from math import pi, sin, cos, atan2, hypot, ceil, dist
 
 # Base HP, weapon sprite, class ability cooldown.
 KITS = {
+    "ember": (116,"pistol",8),
     "wick": (112,"pistol",8),
     "rook": (136,"shell",13),
     "hex": (110,"arc",10),
@@ -94,6 +95,7 @@ def cap(p):
 ACTIVE_KITS = {"rift"}
 
 def rank(p,slot):
+    if p["look"]=="ember" and slot in ("q","e","r"):return 0
     if p["look"]=="wick" and slot in ("q","e","r"):return int(slot!="r")
     if slot in ("q","r") and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
@@ -102,6 +104,7 @@ BASIC_SPEED = 820
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
+    if p["look"]=="ember" and slot in ("q","e","r"):return 0,0,0
     if p["look"]=="wick":
         if slot=="q":return 7,7,350
         if slot=="e":return 8,8,745
@@ -130,7 +133,7 @@ def active(p,look,now):
 
 def movement(p,now):
     slow=.65 if p.get("rift_slow",0)>now else 1
-    if p.get("flight_end",0)>now:return 1.8*slow
+    if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost*slow
 

@@ -222,6 +222,24 @@ function shot(c,data,g,t){
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
   if(key==="rift"&&slot==="shockwave")return fissure(c,x,y,0,a,"s",0);
+  if(key==="ember"){
+    c.save();c.translate(x,y);c.rotate(a);
+    const heavy=slot==="r";
+    c.scale(heavy?1.6:1,heavy?1.18:1);
+    glow(c,0,0,30,"#ff4500cc");
+    for(let i=0;i<3;i++){
+      const radius=10-i*3,tail=37-i*10+4*Math.sin(32*t+id+i);
+      c.fillStyle=["#e83108","#ff920e","#fffab3"][i];
+      c.beginPath();c.arc(0,0,radius,-Math.PI/2,Math.PI/2);
+      c.quadraticCurveTo(-14,radius,-tail,Math.sin(t*25+i)*4);
+      c.quadraticCurveTo(-12,-radius,0,-radius);c.fill();
+    }
+    for(const dir of [-1,1]){
+      const u=(t*4+.17*id+dir*.21+1)%1;
+      c.fillStyle="#ffbf48";c.fillRect(-u*41,dir*(7+u*5),4-3*u,2);
+    }
+    c.restore();return;
+  }
   if(slot==="buck"){
     line(c,"#25f6bb88",6,x-19*Math.cos(a),y-19*Math.sin(a),x,y);
     line(c,"#d7ffef",3,x-8*Math.cos(a),y-8*Math.sin(a),x,y);
@@ -384,17 +402,32 @@ export function battleArt(c,g,view){
   if(b.orbs)practiceDeck(c,b,t);
   magicArt(c,g,t);
   for(const f of g.fighters){
-    if(f.look.key!=="jet"&&!f.embers?.length)continue;
+    const blaze=f.look.key==="ember";
+    if(!blaze&&f.look.key!=="jet"&&!f.embers?.length)continue;
     const trail=f.embers??=[];
     while(trail.length&&g.time-trail[0].born>.67)trail.shift();
     const last=trail.at(-1);
-    if(f.look.key==="jet"&&f.hero?.storm>0&&(!last||g.time-last.born>.025))
-      trail.push({x:f.x,y:f.y+18,born:g.time});
+    if((blaze||f.look.key==="jet")&&!f.respawn&&f.hero?.storm>0&&(!last||g.time-last.born>.025))
+      trail.push({x:f.x,y:f.y+(blaze?30:18),born:g.time});
     c.save();
     let previous;
     for(const {x,y,born} of trail){
       const size=Math.max(0,1-(g.time-born)/.67);
       c.globalAlpha=size*.8;
+      if(blaze){
+        glow(c,x,y,27*size,"#ff4800af");
+        const sway=Math.sin(t*16+born*30)*6;
+        for(let i=0;i<3;i++){
+          const w=(13-i*4)*size,h=(30-7*i+sway)*size;
+          c.fillStyle=["#ef3209","#ff9205","#fff48a"][i];
+          c.beginPath();c.moveTo(x-w,y);
+          c.quadraticCurveTo(x-w*.7,y-h*.52,x+sway,y-h);
+          c.bezierCurveTo(x+w*.4,y-h*.35,x+w*2,y+5,x,y+3);
+          c.fill();
+        }
+        c.fillStyle="#ffd859";c.fillRect(x+12*Math.sin(born*80),y-44*(1-size),2,3);
+        continue;
+      }
       if(previous&&Math.hypot(previous.x-x,previous.y-y)<50){
         for(const d of [-1,1]){
           line(c,"#32ff7477",8*size,previous.x+d*6,previous.y,x+d*6,y);
