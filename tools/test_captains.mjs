@@ -28,6 +28,16 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  if(locomotion==="lantern"){
+    for(let i=0;i<120;i++){
+      const {pose,tip}=move({hookAt:0,scatterAt:1,walkX:1},i/60,i*.05);
+      assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
+      const palm=point(pose,index("RightHand"),anchors.RightHand);
+      assert.ok(dist(palm,point(pose,joints*16,[0,0,-.34]))<.00001);
+    }
+    console.log(hero,"OK");
+    continue;
+  }
   const walking=locomotion==="ground";
   for(const fps of [30,60,90,144,240]){
     const f={angle:Math.PI-.015,x:0,y:0,look:{key:walking?"rift":"jarl"}};

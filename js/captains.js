@@ -104,6 +104,9 @@ void main(){
               *(1.-smoothstep(.66,.72,rest.z))*(1.-smoothstep(-.035,.04,rest.y));
     lit+=mask*base*vec3(.42,.88,.6);
     lit+=(1.-plate)*rim*vec3(.08,.14,.29);
+  }else if(storm.y==2.){
+    float soul=smoothstep(.08,.38,max(base.g,base.b)-base.r);
+    lit+=soul*base*(.4+.12*sin(4.*storm.x+rest.z*6.)+.65*light.y)+rim*vec3(.02,.13,.14);
   }else{
     float ember=smoothstep(.22,.57,base.r-max(base.g,base.b))*smoothstep(.42,.85,base.r);
     float pulse=.55+.3*sin(6.*storm.x-11.*rest.z)+.68*light.y;
@@ -125,7 +128,7 @@ function sole(c,pose,i,x,a){
   contact(c,u,v,10+3*Math.abs(d),5.5,.94*Math.exp(-10*height));
 }
 export async function makeCaptain(hero,game){
-  const profile=profiles[hero],ghost=profile.locomotion==="ground";
+  const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
   const data=await (await fetch("img/"+hero+".json")).json();
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=384;
@@ -184,7 +187,7 @@ export async function makeCaptain(hero,game){
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const p of parts){
       if(f.unarmed&&p.weapon)continue;
-      gl.uniform2f(storm,game.calm?0:t,ghost?(p.weapon?-1:0):1);
+      gl.uniform2f(storm,game.calm?0:t,ghost?(p.weapon?-1:0):lantern?2:1);
       gl.uniform1i(materials,p.textures.length===3);
       gl.bindVertexArray(p.vao);
       for(let i=0;i<3;i++){
@@ -203,12 +206,12 @@ export async function makeCaptain(hero,game){
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
     }
     c.translate(0,-29*leap);
-    if(!ghost)astral(c,motion,false,game.calm);
+    if(!ghost&&!lantern)astral(c,motion,false,game.calm);
     const armed=ghost&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     drawModel(c,canvas,-78,-86,156);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
-    if(!ghost)astral(c,motion,true,game.calm);
+    if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
     tip.y-=29*1.2*leap;
     // Keep the health bar clear of the head and the raised blade.

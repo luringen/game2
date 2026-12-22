@@ -28,7 +28,7 @@ HERO_PROTOCOL = 30
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift")
+LOOKS = ("jarl","rift","wick")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -2286,12 +2286,18 @@ def tick_bots(room, dt, now):
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             charged=bot.get("wrath_end",0)>now
-            for slot in (("bolt","q","thunder") if charged else ("r","q","e","thunder","s")):
+            priority=("bolt","q","thunder") if charged else ("r","q","e","thunder","s")
+            if bot["look"]=="wick":
+                priority=("e","q","s")
+            for slot in priority:
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","bolt") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
-                if slot=="e" and bot["look"]=="wick" and d<165:continue
+                if bot["look"]=="wick":
+                    if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
+                    hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])
+                    if slot=="q" and d>125 and (target.get("caught") or hook_age<1.25):continue
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+(.75 if slot=="bolt" else .17)

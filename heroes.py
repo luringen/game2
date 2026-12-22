@@ -94,6 +94,7 @@ def cap(p):
 ACTIVE_KITS = {"rift"}
 
 def rank(p,slot):
+    if p["look"]=="wick" and slot in ("q","e","r"):return int(slot!="r")
     if slot in ("q","r") and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
@@ -104,6 +105,9 @@ AUTO_LIFETIME = 1.6
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
+    if p["look"]=="wick":
+        if slot=="q":return 7,7,350
+        if slot=="e":return 8,8,745
     if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
     if slot=="r" and p["look"]=="jarl":return 0,50,850
     if slot=="bolt":return 25,BOLT_COOLDOWN,850
@@ -146,7 +150,7 @@ def public(p,now):
     return dict(m1Max=M1_COOLDOWN,boltMax=BOLT_COOLDOWN,boltCd=left(p["cd"].get("bolt",0)),
                 wrath=wrath,bolts=p.get("bolts",0) if wrath else 0,
                 grapple=left(p["cd"].get("hook",0)),grappleMax=hook_cd(p),
-                skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
+                skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 focus=p.get("focus"),autoRange=spec(p,"a")[2],flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
@@ -402,14 +406,20 @@ class Arena:
             return
         # The existing sniper art and audio use the internal "r" shot tag.
         event_slot={"s":"r","r":"ultimate","move":"mobility"}.get(slot,slot)
-        self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
+        scatter=key=="wick" and slot=="q"
+        self.emit("cast",firstShot=self.seq+1,pellets=7 if scatter else 1,id=p["id"],look=key,
                   slot=event_slot,x=p["x"],y=p["y"],a=a,n=1)
-        if arcana.skill(key,slot):
+        if scatter:
+            cargo_hits=set()
+            for i in range(-3,4):
+                self.projectile(p,a+i*.102,"buck",damage,length,1050,5)
+                self.shots[-1]["cargo_hits"]=cargo_hits
+        elif arcana.skill(key,slot):
             self.magic.cast(p,slot,a,arcana.clamp(d,11000),a if drag is None else drag)
         elif slot=="q":
             spells.cast(self,p,a,d)
         elif slot=="e":
-            if key=="wick":self.projectile(p,a,"e",8,745,1070,11)
+            if key=="wick":self.projectile(p,a,"e",damage,length,1070,11)
             elif key=="dredge":
                 x,y=arcana.point(pos(p),a,arcana.clamp(d,650))
                 bomb=dict(x=x,y=y,p=p,start=pos(p),land=now,end=now+3)
@@ -537,6 +547,9 @@ class Arena:
                 if not self.port and not self.practice and self.room["mode"]=="dm" and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
+                            if b["slot"]=="buck":
+                                if i in b["cargo_hits"]:break
+                                b["cargo_hits"].add(i)
                             self.api.break_cover(self.room,i,30,self.now)
                             break
                 return False

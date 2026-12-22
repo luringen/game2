@@ -1,6 +1,15 @@
 import {makeCaptain} from "./captains.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
+export const wickPortrait=new Image();
+wickPortrait.src="img/wick-face.png";
+let wick;
+makeCaptain("wick",{}).then(fn=>{wick=fn}).catch(console.warn);
+export function drawWick(c,f,t,flash){
+  if(wick)return wick(c,f,t,null,flash);
+  if(wickPortrait.naturalWidth)c.drawImage(wickPortrait,-36,-48,72,72);
+  return {x:0,y:0};
+}
 let render;
 export function drawRift(c,f,t,flash){
   if(render)return render(c,f,t,null,flash);

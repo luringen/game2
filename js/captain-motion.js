@@ -55,6 +55,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 
 export const profiles={
   ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
+  wick:{locomotion:"lantern"},
   tempest:{locomotion:"vortex"}
 };
 
@@ -85,6 +86,35 @@ function action(cast,t){
 
 // The Warden has two independent casting hands. The actual palm transforms
 // supply both the lightning effects and the game's projectile launch point.
+function lanternRig(anchors){
+  const names=Object.keys(anchors),weapon=names.length*16,pose=new Float32Array(weapon+16);
+  const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
+  const all=ids(...names),hand=ids("RightHand")[0];
+  const point=(i,v)=>v.map((_,j)=>pose[i+12+j]+pose[i+j]*v[0]+pose[i+4+j]*v[1]+pose[i+8+j]*v[2]);
+  function pivot(group,[x,y,z],yaw,pitch,roll){
+    for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
+    adjust(pose,group,z,yaw,pitch,roll,x,y,0);
+  }
+  return (f,t,a)=>{
+    pose.fill(0);
+    for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
+    const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
+    const wave=Math.sin(t*2.9),side=x*s-y*c,forward=x*c+y*s;
+    const hook=pulse(t-(f.hookAt??-10),0,.14,.68);
+    const shot=Math.max(pulse(t-(f.scatterAt??-10),0,.08,.42),.55*pulse(t-(f.firedAt??-10),0,.09,.38));
+    const power=Math.max(hook,shot);
+    pivot(ids("Tail"),anchors.Tail,0,-.28*forward,.3*side+.09*Math.sin(t*2));
+    pivot(ids("Head"),anchors.Head,.08*wave,-.15+.09*shot,-.08*side);
+    pivot(ids("RightForeArm","RightHand"),anchors.RightForeArm,0,-.74-.65*hook-.36*shot+.08*wave,0);
+    pivot(ids("LeftArm","LeftForeArm","LeftHand"),anchors.LeftArm,0,-.12-.76*power+.1*wave,.06);
+    adjust(pose,all,0,.06*wave+.2*hook,-.14*forward+.09*shot,.13*side,0,0,.058*wave);
+    adjust(pose,[weapon],0,0,.3+1.12*hook+.4*shot,-.35+.22*hook,...point(hand,anchors.RightHand));
+    for(let j=0;j<3;j++)pose[weapon+12+j]+=.34*pose[weapon+8+j];
+    const [u,v,w]=point(weapon,[0,0,.48]);
+    return {pose,power,leap:0,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
+  };
+}
+
 function vortexRig(anchors){
   const names=Object.keys(anchors),pose=new Float32Array(names.length*16);
   const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
@@ -162,6 +192,7 @@ function reach(pose,limb,shoulder,palm,yaw){
 }
 
 export function rigFor(anchors,profile){
+  if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="vortex")return vortexRig(anchors);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const pose=new Float32Array(weapon+16);

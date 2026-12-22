@@ -25,6 +25,8 @@ for(const [key,color] of [
   if(key==="jarl")skills[1]=["Thunderfall","After 1s, deal 44 damage and stun for 0.8s.",44,0,5,"arc"];
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
+kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
+kits.wick.skills[2]=["Locked","Unavailable",0,0,1,"curse"];
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",hz:122,
   skills:arsenal.rift.map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
@@ -100,7 +102,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
-    if(h.skillsPaused&&!(slot==="q"&&h.qReady))continue;
+    if(h.skillsPaused&&!(slot==="q"&&h.qReady)&&!(slot==="e"&&h.eReady))continue;
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};
     }else send(slot);
@@ -162,6 +164,8 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="cast"&&f){
+    if(m.look==="wick"&&m.slot==="q")f.scatterAt=g.time;
+    if(m.look==="wick"&&m.slot==="e")f.hookAt=g.time;
     if(m.look==="jarl"&&m.slot==="q")f.galeAt=g.time;
     if(m.look==="jarl"&&m.slot==="e")f.fallAt=g.time;
     if(m.claws){
@@ -192,7 +196,11 @@ export function heroEvent(g,m){
       if(m.look==="jarl"&&m.slot==="q"){
         sfx.brush(.32,320,1900,f.isPlayer?.12:.045);
         sfx.pulse(185,.18,f.isPlayer?.08:.03);
-      }else if(m.look==="wick"&&m.slot==="e")sfx.hook(.58,f.isPlayer?1:.4);
+      }else if(m.look==="wick"&&m.slot==="e"){
+        sfx.hook(.58,f.isPlayer?1:.4);
+      }else if(m.look==="wick"&&m.slot==="q"){
+        sfx.shotgun(f.isPlayer?1:.32);
+      }
       else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
       else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65,ultimate:.55,mobility:1.15}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }

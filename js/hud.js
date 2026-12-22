@@ -1,4 +1,4 @@
-import {riftPortrait} from "./rift.js";
+import {wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
@@ -56,6 +56,7 @@ const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
   if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
+  if(r.look.key==="wick"&&wickPortrait.naturalWidth)return wickPortrait;
   if(r.look.key==="rift"&&riftPortrait.naturalWidth)return riftPortrait;
   // Refresh the cached preview when the asynchronous 3D model is ready.
   const key=r.look.key==="jarl"&&stormRenderer ? stormRenderer : r.look;
@@ -139,7 +140,7 @@ export function abilities(h){
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     if(i===2&&state?.wrath)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.bolts),fill:state.wrath/5});
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
-    if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
+    if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","grapple",state?.grapple,state?.grappleMax,!!f.grapple);
@@ -154,7 +155,7 @@ export function abilities(h){
 const slotArt=["blade","ward","flintlock","bullet","shield","dash"];
 let scene,sceneKey;
 function crewArt(look){
-  if(look.key==="rift"||look.key==="jarl")return;
+  if(look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
   if(!look.name)return;
   if(sceneKey!==look.key){
     sceneKey=look.key;
@@ -204,7 +205,7 @@ function vitals(c,h,w,art){
   label(c,"Lv "+(f.level||1),143,54,18,gold,48);
   label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
   c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
-  if(f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
+  if(f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
   else if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
   else c.drawImage(portraitArt(f),32,22,66,66);
   c.restore();
@@ -236,7 +237,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(h.player.look.key==="rift"&&i<5){
+  if(["wick","rift"].includes(h.player.look.key)&&i<5){
     panel(c,x-36,y-33,72,66,gold,"#160d29f5");
     icon(c,a.icon,x,y,44,col);
   }

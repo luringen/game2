@@ -212,6 +212,11 @@ function shot(c,data,g,t){
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
   if(key==="rift"&&slot==="shockwave")return fissure(c,x,y,0,a,"s",0);
+  if(slot==="buck"){
+    line(c,"#25f6bb88",6,x-19*Math.cos(a),y-19*Math.sin(a),x,y);
+    line(c,"#d7ffef",3,x-8*Math.cos(a),y-8*Math.sin(a),x,y);
+    return;
+  }
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
