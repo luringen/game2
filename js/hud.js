@@ -32,6 +32,7 @@ export const icons={
   blast:"M10 7l4-6 1 7 7-3-4 8 5 5-8-1-4 6-2-7-8 2 5-7-4-7Z",
   rewind:"M4 10a9 9 0 1 1 1 7M4 4v6h6M12 6v6l-4 3",
   dash:"M2 12h10M7 5l7 7-7 7M14 5l7 7-7 7",
+  bolt:"M2 14L17 2 12 10H22L7 22 12 14Z",
   blade:"M3 21l6-6m-4-3 7 7M8 13L20 2q2 8-9 14",
   hook:"M13 7a2.6 2.6 0 1 1 .1 0M13 7v9a5 5 0 1 1-10 0v-5l4 4M13 15l7-7v5",
   bomb:"M9 8l1-4 6 2-1 4M13 5l2-3h4M7 8l9 3 2 6-4 5-9-3-2-6zM7 14l7 2",
@@ -120,14 +121,14 @@ export function abilities(h){
   if(!k)return [];
   const state=f.hero;
   const wrath=!!state?.wrath,rift=f.look.key==="rift";
-  const remaining=wrath?state.boltCd:state?.sniper;
-  const max=wrath?state.boltMax:state?.m1Max;
-  const cd=Math.max(0,(remaining||0)-Math.max(0,h.time-(f.heroAt??h.time)));
+  const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
+  const max=wrath?state.boltMax:state?.m1Max??(rift?.85:.7);
+  const cd=Math.max(0,((wrath?state.boltCd:state?.cds[0])||0)-elapsed);
   add("primary","M1","Mouse1",cd,max,wrath);
   Object.assign(list.at(-1),{
-    name:wrath?"Lightning":rift?"Shockwave":"Thunderpiercer",
-    desc:wrath?state.bolts+" strikes remaining":(rift?"Pressure wave · 750 range":"Piercing shot + target")+" · "+max+"s",
-    icon:wrath?"arc":rift?"wave":"pierce",max,
+    name:wrath?"Lightning":k.basic,
+    desc:wrath?state.bolts+" strikes remaining":(rift?"Sweep in front · 15 damage":"Straight shot · 10 damage")+" · "+max+"s",
+    icon:wrath?"arc":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):wrath?String(state.bolts):""
   });
   for(let i=0;i<3;i++){
@@ -143,8 +144,8 @@ export function abilities(h){
     if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","grapple",state?.grapple,state?.grappleMax,!!f.grapple);
-  Object.assign(list.at(-1),{name:"Grappling Hook",desc:"Pull yourself to solid cover.",icon:"hook",max:state?.grappleMax});
+  add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
+  Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+" · 2.8s",icon:rift?"wave":"pierce"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -241,7 +242,7 @@ function skillTile(c,a,i,x,y,h,col){
     panel(c,x-36,y-33,72,66,gold,"#160d29f5");
     icon(c,a.icon,x,y,44,col);
   }
-  else if(h.player.look.key!=="jarl"||!stormIcon(c,i===-1?(a.on?"r":"m1"):stormSlots[i],x,y,74)){
+  else if(h.player.look.key!=="jarl"||!stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74)){
     if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
     else icon(c,a.icon||a.id,x,y,44,col);
   }
@@ -290,16 +291,8 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  const primary=s.wrath?"M1  Lightning   |   "+s.bolts+" strikes   |   "+s.wrath.toFixed(1)+"s":
-    "M1 Thunderpiercer + Target";
-  if(f.look.key==="jarl"){
-    icon(c,"arc",-205,-137,24,"#80eaff");
-    label(c,"Auto Bolt",-142,-137,14,gold,96);
-    stormIcon(c,s.wrath?"r":"m1",-63,-137,24);
-    label(c,primary,87,-137,14,s.wrath?mint:gold,263);
-  }else if(f.look.key==="rift"){
-    label(c,"Heavy Swing   |   M1 Shockwave",0,-137,14,gold,455);
-  }else label(c,s.wrath?primary:"Auto Pistol  |  "+primary,0,-137,14,gold,455);
+  const primary=s.wrath?"Lightning · "+s.bolts+" left":k.basic;
+  label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,s.wrath?mint:gold,455);
   c.restore();
 }
 function header(c,h,w){

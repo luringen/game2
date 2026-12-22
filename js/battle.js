@@ -69,7 +69,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     animateCrew(f,dt);
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;f.air=air;
-    if(caught)soulChain(c,g.fighters.find(q=>q.id===caught),f.x,f.y,t,true);
+    if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
     drawCharacter(c,f,g.time,g.sky,g.combatZoom);
     return;
@@ -173,7 +173,17 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   // Only bridge the first snapshot. Never change server hit detection or
   // drag an older round along with a moving shooter.
   const source=g.fighters.find(f=>f.id===owner);
-  if(source&&g.time-source.firedAt<.16){
+  if(source&&key==="wick"){
+    const launch=source.launches?.find(m=>id>=m.id&&id<m.id+m.count);
+    const age=g.time-launch?.at;
+    if(age<.045)return;
+    if(age<.195&&launch.origin){
+      const u=(age-.045)/.15;
+      const blend=(1-u)**2;
+      x+=(launch.origin.x-x)*blend;
+      y+=(launch.origin.y-y)*blend;
+    }
+  }else if(source&&g.time-source.firedAt<.16){
     // Older rooms don't announce projectile IDs. Restrict their visual
     // correction to the launch corridor during the first snapshot.
     const legacy=source.shotId==null&&g.time-source.firedAt<.075&&
@@ -218,8 +228,23 @@ function shot(c,data,g,t){
     return;
   }
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
-  if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
+  if(key==="wick"&&slot==="e"&&source){
+    source.chainSeen=g.time;
+    return soulChain(c,source.glaive?.at===g.time?source.glaive:source,x,y,t);
+  }
   c.save();c.translate(x,y);c.rotate(a);
+  if(key==="wick"){
+    const heavy=slot==="r",size=heavy?1.32:.89;
+    c.scale(size,size);
+    glow(c,0,0,24,"#16eaffaa");
+    line(c,"#1bcadc84",8,-31,0,2,0);
+    line(c,"#94ffff",2,-26,0,8,0);
+    c.beginPath();c.moveTo(-15,-9);c.quadraticCurveTo(6,-7,11,0);
+    c.quadraticCurveTo(6,7,-15,9);c.quadraticCurveTo(4,0,-15,-9);
+    c.fillStyle="#efffff";c.fill();
+    c.strokeStyle="#4cf2ff";c.lineWidth=1.6;c.stroke();
+    c.restore();return;
+  }
   if(key==="jarl"){
     const sprite=slot==="a"?"auto":slot==="r"?"m1":slot==="gale"?"q":null;
     if(!g.calm&&(sprite==="auto"||sprite==="m1")){
@@ -276,9 +301,6 @@ function shot(c,data,g,t){
     drawBullet(c,{x:0,y:0,vx:speed,vy:0,weapon:"sniper",color:crew[key]?.body||color,life:t,r});
   }else if(slot==="arc"){
     drawEnergy(c,{x:0,y:0,vx:speed,vy:0,weapon:"arc",life:t});
-  }else if(key==="wick"){
-    const len=62;
-    line(c,color+"66",12,-len,0,8,0);line(c,color,6,-len*.7,0,9,0);line(c,"white",2,-len*.45,0,11,0);
   }else if(key==="brine"){
     c.rotate(t*6);for(let i=0;i<6;i++){c.rotate(tau/6);line(c,color,3,0,0,13,0,9,4)}
   }else if(key==="dredge"){
@@ -311,7 +333,52 @@ function practiceDeck(c,b,t){
   c.strokeText(label,x,y+61);c.fillText(label,x,y+61);
   c.restore();
 }
+// Wick's missiles and tethers are composed after the actors so the chain
+// always attaches to this frame's projected blade, including during recoil.
+export function wickArt(c,g){
+  const t=g.calm?0:g.time;
+  for(const f of g.fighters){
+    if(f.look.key!=="wick"||f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
+    const tip=f.glaive?.at===g.time?f.glaive:null;
+    if(f.grapple)soulChain(c,tip||f,f.grapple.x,f.grapple.y,t);
+    if(!tip)continue;
+    for(const launch of f.launches||[]){
+      const age=g.time-launch.at;
+      if(age<0||age>.245)continue;
+      const q=launch.slot==="q",heavy=launch.slot==="r";
+      const u=Math.max(0,(age-.045)/.2);
+      const flash=Math.min(1,age/.045)*(1-u)**2;
+      const size=heavy?1.32:q?1.14:.84;
+      c.save();c.translate(tip.x,tip.y);c.rotate(launch.a);c.scale(size,size);
+      c.globalCompositeOperation="lighter";
+      c.globalAlpha*=flash*(g.calm?.35:.85);
+      glow(c,0,0,47,"#00cceece");
+      c.fillStyle="#d8ffff";c.beginPath();
+      c.moveTo(-10,0);c.lineTo(-2,-4);c.lineTo(1,-13);c.lineTo(4,-3);
+      c.lineTo(24,0);c.lineTo(4,3);c.lineTo(1,13);c.lineTo(-2,4);c.fill();
+      if(!g.calm){
+        const radius=7+u*34;
+        c.strokeStyle="#72fcff";c.lineWidth=2;
+        c.beginPath();c.ellipse(6,0,radius*.35,radius,0,0,tau);c.stroke();
+        for(let i=0;i<7;i++){
+          const a=(i-3)*(q?.19:.115),d=(16+u*52)*(i%2?.59:1);
+          line(c,"#a4ffff",1.7,d*Math.cos(a),d*Math.sin(a),(d+8)*Math.cos(a),(d+8)*Math.sin(a));
+        }
+      }
+      c.restore();
+    }
+  }
+  for(const [caster,x,y] of g.wickLinks||[]){
+    const f=g.fighters.find(q=>q.id===caster);
+    if(!f)continue;
+    f.chainSeen=g.time;
+    soulChain(c,f.glaive?.at===g.time?f.glaive:f,x,y,t,true);
+  }
+  for(const s of g.battle?.shots||[])if(s[2]==="wick")shot(c,s,g,t);
+}
+
 export function battleArt(c,g,view){
+  (g.wickLinks??=[]).length=0;
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   if(b.orbs)practiceDeck(c,b,t);
@@ -391,24 +458,6 @@ export function battleArt(c,g,view){
     c.strokeStyle="#b9cbff";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
   }
-  const focus=g.player?.hero?.focus;
-  if(focus!=null){
-    const fighter=g.fighters.find(f=>f.id===focus&&!f.respawn);
-    const npc=b.units.find(u=>u[0]===focus&&u[4]>0);
-    if(fighter||npc){
-      c.save();
-      const x=fighter?fighter.x:npc[2],y=fighter?fighter.y:npc[3];
-      const distant=Math.hypot(x-g.player.x,y-g.player.y)>g.player.hero.autoRange;
-      c.translate(x,y-7);
-      const r=50+1.6*Math.sin(t*5);
-      for(let i=0;i<4;i++){
-        c.rotate(tau/4);
-        for(const [color,width] of [["#301907",5],[distant?"#92caff":"#ffdb79",2.5]])
-          line(c,color,width,r+6,-7,r-3,0,r+6,7);
-      }
-      c.restore();
-    }
-  }
   for(const z of b.zones){
     if(z[1].startsWith("rift_")){
       riftZone(c,z,z[0]===g.netId,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))));
@@ -421,20 +470,17 @@ export function battleArt(c,g,view){
   }
   for(const u of b.units){
     if(u.length>12){
-      if(u[8])soulChain(c,g.fighters.find(q=>q.id===u[8]),u[2],u[3],t,true);
+      if(u[8])g.wickLinks.push([u[8],u[2],u[3]]);
       inhabitant(c,u,t,g);
     }else if(!view||u[8]||(Math.abs(u[2]-view.camX)<view.halfW+180&&Math.abs(u[3]-view.camY)<view.halfH+180)){
       // Preserve chains that cross the camera. Skip offscreen practice rigs.
       unit(c,u,t,g);
     }
   }
-  for(const s of b.shots)shot(c,s,g,t);
+  for(const s of b.shots)if(s[2]!=="wick")shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
-    if(f.hero?.caught){
-      const caster=g.fighters.find(q=>q.id===f.hero.caught);
-      soulChain(c,caster,f.x,f.y,t,true);
-    }
+    if(f.hero?.caught)g.wickLinks.push([f.hero.caught,f.x,f.y]);
     const age=g.time-Math.max(f.ascend??-2,f.spawnAt??-2);
     if(age>=0&&age<1.6){
       const max=f.level===15;

@@ -84,12 +84,23 @@ function action(cast,t){
   };
 }
 
-// The Warden has two independent casting hands. The actual palm transforms
-// supply both the lightning effects and the game's projectile launch point.
+// Scale from the neck, leaving the collar and shoulder sockets in place.
+function enlarge(pose,ids,[x,y,z],width,height){
+  for(const i of ids){
+    pose[i]=pose[i+5]=width;pose[i+10]=height;
+    pose[i+12]=x*(1-width);pose[i+13]=y*(1-width);pose[i+14]=z*(1-height);
+  }
+}
+
+// Wick fires from the crescent. Author poses around the actual grip and
+// project the blade's outer ridge with the same basis as the vertex shader.
 function lanternRig(anchors){
   const names=Object.keys(anchors),weapon=names.length*16,pose=new Float32Array(weapon+16);
   const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
-  const all=ids(...names),hand=ids("RightHand")[0];
+  const all=ids(...names),hand=ids("RightHand")[0],blade=[weapon];
+  const head=ids("Head"),tail=ids("Tail"),torso=all.filter(i=>i!==tail[0]);
+  const right=ids("RightArm","RightForeArm","RightHand"),left=ids("LeftArm","LeftForeArm","LeftHand");
+  const cuff=right.slice(1),offhand=left.slice(1);
   const point=(i,v)=>v.map((_,j)=>pose[i+12+j]+pose[i+j]*v[0]+pose[i+4+j]*v[1]+pose[i+8+j]*v[2]);
   function pivot(group,[x,y,z],yaw,pitch,roll){
     for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
@@ -99,22 +110,46 @@ function lanternRig(anchors){
     pose.fill(0);
     for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
-    const wave=Math.sin(t*2.9),side=x*s-y*c,forward=x*c+y*s;
-    const hook=pulse(t-(f.hookAt??-10),0,.14,.68);
-    const shot=Math.max(pulse(t-(f.scatterAt??-10),0,.08,.42),.55*pulse(t-(f.firedAt??-10),0,.09,.38));
-    const power=Math.max(hook,shot);
-    pivot(ids("Tail"),anchors.Tail,0,-.28*forward,.3*side+.09*Math.sin(t*2));
-    pivot(ids("Head"),anchors.Head,.08*wave,-.15+.09*shot,-.08*side);
-    pivot(ids("RightForeArm","RightHand"),anchors.RightForeArm,0,-.74-.65*hook-.36*shot+.08*wave,0);
-    pivot(ids("LeftArm","LeftForeArm","LeftHand"),anchors.LeftArm,0,-.12-.76*power+.1*wave,.06);
-    adjust(pose,all,0,.06*wave+.2*hook,-.14*forward+.09*shot,.13*side,0,0,.058*wave);
-    adjust(pose,[weapon],0,0,.3+1.12*hook+.4*shot,-.35+.22*hook,...point(hand,anchors.RightHand));
+    const side=x*s-y*c,forward=x*c+y*s,turn=f.turnLean||0,rush=f.lunge||0;
+    const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
+    const wave=Math.sin(clock*2.85),float=Math.sin(clock*2.85-.92),drift=Math.sin(clock*1.94);
+    const hookAge=t-(f.hookAt??-10),catchAge=t-(f.caughtAt??-10);
+    const reel=pulse(catchAge,.08,.42,.78);
+    const tension=ease(hookAge/.095)*(1-ease((t-(f.chainSeen??-10)-.09)/.24));
+    const hook=Math.max(pulse(hookAge,0,.082,.39),.78*tension,f.grapple?rush:0);
+    const age=t-(f.firedAt??-10),heavy=f.gunSlot==="r";
+    const spread=t-(f.scatterAt??-10);
+    const thrust=Math.max(hook,pulse(age,0,.068,heavy?.45:.31),pulse(spread,0,.075,.41));
+    const kick=Math.max(pulse(age,.065,.132,heavy?.43:.29)*(heavy?1:.54),pulse(spread,.075,.16,.43));
+    const power=Math.max(thrust,.75*reel);
+    const twist=.074*float-.14*turn+.31*thrust-.19*kick-.48*reel;
+    const lean=.17*forward+.25*rush+.036*float+.11*thrust-.16*kick-.19*reel+.11*(f.drive||0);
+    const tilt=.17*side+.105*turn+.032*drift+.09*(f.bank||0);
+    // Enlarge the lantern around its collar. Keep the grille facing up
+    // towards the camera a little more when travelling across the screen.
+    enlarge(pose,head,anchors.Head,1.29,1.16);
+    pivot(head,anchors.Head,-.74*twist-.38*c+.08*turn,-.35-.74*lean+.035*wave,-.68*tilt);
+    pivot(cuff,anchors.RightForeArm,0,-.8-.22*thrust-.67*kick-.52*reel+.105*wave,0);
+    pivot(right,anchors.RightArm,.34*thrust-.14*reel,-.11-.31*thrust+.14*kick+.065*drift,.06+.08*side);
+    pivot(offhand,anchors.LeftForeArm,.23*reel,-.35-.31*reel+.18*float,0);
+    pivot(left,anchors.LeftArm,.31*thrust,-.14+.24*thrust-.84*reel-.43*kick-.14*forward+.12*wave,.18+.14*thrust);
+    pivot(torso,anchors.Spine,twist,lean,tilt);
+    pivot(tail,anchors.Tail,-.65*(f.hipTrail||0)+.22*drift,-.38*forward-.24*rush,.38*side+.16*float);
+    adjust(pose,all,0,0,0,0,.033*drift+.045*side,.09*kick-.058*thrust,.046+.082*wave-.075*rush+.04*reel);
+
+    // Twist the wrist before extending, then pull the shaft back with the elbow.
+    const raised=.29+.085*float-.12*forward;
+    const pitch=raised+(1.76+.32*s-raised)*thrust-.35*kick-.45*reel;
+    adjust(pose,blade,0,-.84*c*thrust,0,0,0,0,0);
+    adjust(pose,blade,0,.14*twist,pitch,-.37+.54*thrust-.32*reel+.075*drift,...point(hand,anchors.RightHand));
     for(let j=0;j<3;j++)pose[weapon+12+j]+=.34*pose[weapon+8+j];
-    const [u,v,w]=point(weapon,[0,0,.48]);
-    return {pose,power,leap:0,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
+    const socket=point(weapon,[0,0,.585]),[u,v,w]=socket;
+    return {pose,power,leap:0,socket,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
   };
 }
 
+// The Warden has two independent casting hands. The actual palm transforms
+// supply both the lightning effects and the game's projectile launch point.
 function vortexRig(anchors){
   const names=Object.keys(anchors),pose=new Float32Array(names.length*16);
   const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
@@ -143,8 +178,8 @@ function vortexRig(anchors){
     const power=Math.max(shot,gust,fall,bolt,wrath*.72);
     const active=f.gunSlot==="r"?1:0;
     const twist=(active?1:-1)*(.35*shot-.16*recoil)+.073*flow-.13*bank;
-    const lean=.19*forward+.25*rush+.035*flow+.13*gust-.16*fall+.1*shot;
-    const tilt=.17*side+.13*bank+.035*drift;
+    const lean=.19*forward+.13*(f.drive||0)+.25*rush+.035*flow+.13*gust-.16*fall+.1*shot;
+    const tilt=.17*side+.11*(f.bank||0)+.13*bank+.035*drift;
     const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.115*fall+.07*wrath-.09*rush;
     for(const [i,arm] of arms.entries()){
       const {sign}=arm;
@@ -157,9 +192,10 @@ function vortexRig(anchors){
         -.18-.73*push-.7*lift-.14*forward+.06*wave,
         -sign*(.055+.065*drift+.22*lift-.14*push)+.09*bank);
     }
-    turn(head,anchors.Head,-.68*twist+.07*bank,-.32-.55*lean+.035*wave,-.57*tilt);
+    enlarge(pose,head,anchors.Head,1.19,1.13);
+    turn(head,anchors.Head,-.68*twist+.07*bank-.13*c,-.39-.55*lean+.035*wave,-.57*tilt);
     turn(torso,anchors.Spine,twist,lean,tilt,0,0,.026*flow);
-    turn(funnel,anchors.Vortex,0,-.17*forward,.21*side,.043*flow,.03*drift,-.06*wave);
+    turn(funnel,anchors.Vortex,-.62*(f.hipTrail||0),-.24*forward-.18*rush,.26*side,.043*flow,.03*drift,-.06*wave);
     turn(all,[0,0,0],0,0,0,.04*drift+.035*side,.024*flow,hover);
     const hands=arms.map(({palm,sign,hand})=>{
       const i=palm[0];
@@ -235,16 +271,17 @@ export function rigFor(anchors,profile){
     const breath=Math.sin(t*2.85),sway=Math.sin(t*2.1+.73);
     const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
     const twist=.17*counter-.14*side-.16*turn+.042*sway+motion.twist;
-    const lean=.16*forward+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
-    const bank=.13*side+.09*turn+.045*pass-.065*draw+.084*strike;
+    const lean=.16*forward+.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
+    const bank=.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
     const shift=.035*pass+.02*side+.01*sway-.04*draw+.045*strike;
     const sink=.035+.04*g+.032*step*step+.086*land+.085*rush+.083*motion.tuck;
     const advance=-.08*strike+.038*draw;
+    enlarge(pose,head,anchors.Head,1.2,1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
-    rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward,.12*sway+.22*strike);
-    rotate(head,anchors.Head,-.68*twist+.12*turn,-.29-.61*lean+.032*breath,-.62*bank);
+    rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
+    rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.032*breath,-.62*bank);
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,.019*breath-sink);
-    rotate(tails,anchors.Coat,-.25*turn+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
+    rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
     rotate(hips,anchors.Hips,yaw,0,.042*pass,shift,advance,-sink);
 
     // In a strafe the pelvis opens toward the travel direction. Keep the

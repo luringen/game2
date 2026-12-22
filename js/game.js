@@ -7,7 +7,7 @@ import {drawCabinEnds} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
-import {battleArt} from "./battle.js";
+import {battleArt,wickArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
@@ -341,7 +341,11 @@ export class Game {
 
   resize() {
     this.detail??=2;
-    this.dpr = Math.min(window.devicePixelRatio || 1, [1,1.3,1.65,2][this.detail]);
+    // Give desktop actors and the HUD subpixel coverage even at native
+    // 1x. Bound the extra samples on large displays and leave touch alone.
+    const native=Math.min(window.devicePixelRatio||1,[1,1.3,1.65,2][this.detail]);
+    const budget=Math.sqrt(4608000/(window.innerWidth*window.innerHeight));
+    this.dpr=this.input.touch?native:Math.max(native,Math.min(budget,[1,1,1.35,1.65][this.detail]));
     this.cssW = window.innerWidth;
     this.cssH = window.innerHeight;
     this.canvas.width = Math.floor(this.cssW * this.dpr);
@@ -747,7 +751,7 @@ export class Game {
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
     const hook = pressed("ShiftLeft")||pressed("ShiftRight");
     const dash = pressed("Space");
-    const grappleTap=(f.look.key==="jarl"||f.look.key==="rift"||f.look.key==="wick")&&(mouse.hookTap||touch?.taps.has("grapple"));
+    const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
     const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
     let my = touch?.y || 0;
@@ -760,7 +764,7 @@ export class Game {
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
-      if(mx||my||hook||grappleTap||dash||firing||f.wall||f.grapple||f.dodgeT||
+      if(mx||my||hook||secondaryTap||dash||firing||f.wall||f.grapple||f.dodgeT||
          (f.hero?.qReady&&pressed("KeyQ"))||(f.hero?.eReady&&pressed("KeyE"))||
          (!f.hero?.skillsPaused&&(pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))))f.seat=null;
       else if(this.input.buffer?.has("KeyF")&&!f.root){
@@ -773,8 +777,6 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
-    if(grappleTap&&f.hero&&!f.hero.grapple&&!f.grapple&&!f.dodgeT&&
-       (!f.root||f.hero.vortex)&&this.phaseName!=="podium")this.fireGrapple(f,true);
     if(f.root>0){
       if(f.hero?.vortex){
         if(hook&&!f.hookLock&&!f.grappleCd&&!f.grapple)this.fireGrapple(f);
@@ -2931,8 +2933,8 @@ export class Game {
     if (this.online && this.net) this.net.send({ t: "shield" });
   }
 
-  fireGrapple(f,secondary=false) {
-    if(!secondary&&kits[f.look.key]?.move){
+  fireGrapple(f) {
+    if(kits[f.look.key]?.move){
       this.net?.send({t:"cast",slot:"move",a:f.angle});
       return;
     }
@@ -2940,7 +2942,7 @@ export class Game {
     const hit = this.rayBlock(f.x, f.y, f.angle, range);
     sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
     if (!hit) {
-      if(!secondary)f.grappleCd = 0;
+      f.grappleCd = 0;
       this.hooks.push({
         x: f.x,
         y: f.y,
@@ -2954,9 +2956,9 @@ export class Game {
       this.net.send({t:"cast",slot:"hook",a:f.angle});
       this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
     }
-    if(!secondary)f.grappleCd = this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
+    f.grappleCd = this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
     this.net?.send({t:"cast",slot:"hook",a:f.angle});
-    f.grappleMax=secondary?f.hero.grappleMax:f.grappleCd;
+    f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
     this.stateAcc=.05;
   }
@@ -3015,7 +3017,7 @@ export class Game {
     ctx.strokeStyle = "#2a241c";
     ctx.lineWidth = 3;
     for (const f of this.fighters) {
-      if (!f.grapple || f.respawn > 0) continue;
+      if (!f.grapple || f.respawn > 0 || f.look.key==="wick") continue;
       rigging(ctx,f,this.calm?0:this.time);
     }
     for (const hook of this.hooks) {
@@ -3552,6 +3554,7 @@ export class Game {
     }
 
 
+    wickArt(ctx,this);
     if(this.phaseName==="hub"&&me){
       const spot=deckSeats[me.seat??freeSeat(me,this.fighters)];
       if(spot){

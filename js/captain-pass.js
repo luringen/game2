@@ -1,0 +1,92 @@
+// The depth buffer lives only for the current actor. Resolve at 2x in
+// each dimension so thin trim, blades and interior edges don't flicker.
+const screenVertex=`#version 300 es
+out vec2 uv;
+void main(){
+  uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+  gl_Position=vec4(uv*2.-1.,0.,1.);
+}`;
+const screenFragment=`#version 300 es
+precision highp float;
+uniform highp sampler2D depths;
+uniform sampler2D albedo;
+in vec2 uv;
+out vec4 result;
+void main(){
+  vec4 pixel=texture(albedo,uv);
+  const vec2 stepXY=vec2(.004,.006);
+  const vec2 dirs[8]=vec2[](vec2(1,0),vec2(.707,.707),vec2(0,1),vec2(-.707,.707),
+    vec2(-1,0),vec2(-.707,-.707),vec2(0,-1),vec2(.707,-.707));
+  if(pixel.a<.999){
+    float edge=0.;
+    for(int i=0;i<8;i+=2)
+      edge=max(edge,texture(albedo,uv+dirs[i]*stepXY).a);
+    result=pixel+vec4(.019,.016,.045,.85)*(1.-pixel.a)*edge;
+    return;
+  }
+  float z=texture(depths,uv).r;
+  float occlusion=0.,rim=0.;
+  for(int i=0;i<8;i++){
+    vec2 dir=dirs[i];
+    float d=z-texture(depths,uv+.011*dir).r;
+    float nearD=z-texture(depths,uv+.0045*dir).r;
+    // A projecting shoulder casts a short shadow on the coat. Depth
+    // discontinuities on the exposed upper side pick up a fine edge light.
+    occlusion+=smoothstep(.004,.019,d)*(1.-smoothstep(.086,.18,d))*(1.+.45*dir.y);
+    occlusion+=.68*smoothstep(.003,.012,nearD);
+    rim+=smoothstep(.006,.026,-nearD)*max(0.,dir.y-.44*dir.x);
+  }
+  vec3 color=pixel.rgb*(1.-min(.46,occlusion*.044));
+  color+=vec3(.066,.082,.108)*rim;
+  result=vec4(color,1.);
+}`;
+
+export function link(gl,vs,fs){
+  const program=gl.createProgram();
+  for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    const sh=gl.createShader(kind);gl.shaderSource(sh,src);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(program,sh);gl.deleteShader(sh);
+  }
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  return program;
+}
+
+export function portraitPass(gl,size,program){
+  const resolve=link(gl,screenVertex,screenFragment);
+  gl.useProgram(resolve);
+  gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
+  const buffer=gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+  const side=size<=512?size*2:size;
+  function attachment(format,point,filter){
+    const tex=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texStorage2D(gl.TEXTURE_2D,1,format,side,side);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,point,gl.TEXTURE_2D,tex,0);
+    return tex;
+  }
+  const color=attachment(gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
+  const depth=attachment(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT,gl.NEAREST);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Captain framebuffer");
+  gl.useProgram(program);
+  return {
+    begin(){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+      gl.viewport(0,0,side,side);gl.enable(gl.DEPTH_TEST);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    },
+    finish(){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,size,size);gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(resolve);gl.bindVertexArray(null);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.useProgram(program);
+    }
+  };
+}

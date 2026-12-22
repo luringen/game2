@@ -27,25 +27,27 @@ export function soulChain(c,source,x,y,t,caught=false){
   const dx=x-source.x,dy=y-source.y,len=Math.hypot(dx,dy);
   c.save();c.translate(source.x,source.y);c.rotate(Math.atan2(dy,dx));
   const beam=new Path2D();beam.moveTo(0,0);beam.lineTo(len,0);
-  stroke(c,beam,"#19ff7944",13);stroke(c,beam,"#062519",6);
+  stroke(c,beam,"#19deff42",12);stroke(c,beam,"#061323",6);
   const links=new Path2D();
-  for(let j=12;j<len-12;j+=11){
+  for(let j=7;j<len-8;j+=11){
     links.moveTo(j+7,0);links.ellipse(j,0,7,j%2?3.5:1.6,0,0,tau);
   }
-  stroke(c,links,"#27ff77",2.5);
-  stroke(c,links,"#dcffbf",.9);
-  c.setLineDash([5,44]);c.lineDashOffset=(caught?1:-1)*t*150;
-  stroke(c,beam,"#f2ffdc",2);c.setLineDash([]);
-  c.translate(len,0);glow(c,0,0,53,"#0cff6bbb");
-  if(caught)c.translate(-32,0);
-  for(const d of [1,-1]){
-    c.save();c.scale(1,d);c.fillStyle="#00ae5c";c.fill(hook);
-    stroke(c,hook,"#0cff69",4);stroke(c,hook,"#edffca",1.4);c.restore();
+  stroke(c,links,"#2786ad",3.3);
+  stroke(c,links,"#bffaff",1.35);
+  c.setLineDash([6,36]);c.lineDashOffset=(caught?1:-1)*t*174;
+  stroke(c,beam,"#efffff",2);c.setLineDash([]);
+  c.translate(len,0);glow(c,0,0,37,"#14dfffb0");
+  if(source.crescent){
+    c.rotate(Math.PI*.5+(caught?.45:0));
+    c.drawImage(source.crescent,-20,-20,40,40);
+  }else{
+    c.fillStyle="#00aecc";c.fill(hook);
+    stroke(c,hook,"#d4ffff",2);
   }
   c.restore();
   if(caught){
     c.save();c.translate(x,y);c.rotate(t*5);
-    for(let i=0;i<3;i++){c.rotate(tau/3);ring(c,36,"#4aff82",3,0,1.58)}
+    for(let i=0;i<3;i++){c.rotate(tau/3);ring(c,36,"#4afaff",3,0,1.58)}
     c.restore();
   }
 }

@@ -2482,8 +2482,9 @@ function moonStaff(c,kind,cycle,t){
 export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   if (f.respawn > 0) return;
   // World passes supply camera zoom. Keep portraits and menu previews at native size.
-  const worldScale=zoom==null?1:1.2;
+  const worldScale=zoom==null?1:1.32;
   zoom??=1;
+  const socketView=f.look.key==="wick"&&!f.unarmed?ctx.getTransform().inverse():null;
   if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=ctx.getTransform().inverse();
   ctx.save();
   const grounded=f.look.key==="rift";
@@ -2553,7 +2554,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
     }
     ctx.restore();
   }
-  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"||grounded?0:
+  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"||look.key==="wick"||grounded?0:
     (1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95));
   const step=Math.sin(phase)*gait;
 
@@ -2611,6 +2612,16 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const armed=!f.unarmed || (f.gold&&!f.wall);
   const tip=look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
+    if(socketView&&tip.crescent){
+      const matrix=socketView.multiply(ctx.getTransform());
+      const x=matrix.a*tip.x+matrix.c*tip.y+matrix.e;
+      const y=matrix.b*tip.x+matrix.d*tip.y+matrix.f;
+      f.glaive={x,y,at:time,crescent:tip.crescent};
+      for(const launch of f.launches||[]){
+        const age=time-launch.at;
+        if(!launch.origin&&age>=.045&&age<.16)launch.origin={x,y};
+      }
+    }
     if(f.shotView&&f.muzzle?.at!==f.firedAt){
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }

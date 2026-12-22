@@ -51,7 +51,7 @@ for(const fps of [60,90,144,240]){
   assert.equal(remote.x,remote.tx);
   assert.equal(remote.segment,null);
 
-  for(const key of ["rift","jarl"]){
+  for(const key of ["rift","jarl","wick"]){
     const f={look:{key},x:0,y:0,angle:0};
     const game={moveEntity(p,x,y){p.x+=x;p.y+=y}};
     for(let i=0;i<fps*2;i++){

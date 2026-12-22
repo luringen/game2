@@ -65,7 +65,6 @@ class PortTest(unittest.TestCase):
         self.sim.tick(.15,self.now+.15)
         self.assertGreater(v["air"],self.now+.15)
 
-    @patch.object(heroes.Arena,"auto_attack",lambda sim,p:None)  # Observe NPC behavior without player fire.
     def test_melee_tell(self):
         v=self.encounter("crab")
         hp=self.a["hp"]
@@ -76,7 +75,6 @@ class PortTest(unittest.TestCase):
         self.sim.tick(.05,self.now+1.85)
         self.assertEqual(self.a["hp"],hp-9)
 
-    @patch.object(heroes.Arena,"auto_attack",lambda sim,p:None)  # Observe NPC behavior without player fire.
     def test_boss_salvo(self):
         self.encounter("warden")
         self.a["x"]+=220
@@ -86,7 +84,6 @@ class PortTest(unittest.TestCase):
         for n in range(17):self.sim.tick(.05,self.now+.85+n*.05)
         self.assertEqual(self.a["hp"],hp-16)
 
-    @patch.object(heroes.Arena,"auto_attack",lambda sim,p:None)  # Observe NPC behavior without player fire.
     def test_camp_reward_and_respawn(self):
         v=self.encounter("gunner")
         wallet=self.a["wallet"]

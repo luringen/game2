@@ -26,7 +26,7 @@ function combatLight(c,g,t,q,visible){
     if(f.recoil>0){
       const a=f.angle,kind=f.spell==="r"?"sniper":f.slots?.[f.slot]?.kind;
       const muzzle=f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
-      const light=f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
+      const light=f.look?.key==="wick"?ice:f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
   }
@@ -250,7 +250,12 @@ export function animateCrew(f,dt,time){
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
+    if(f.look?.key==="wick"){
+      f.wickAim=f.glaive=null;
+      f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=undefined;
+    }
     f.stepSpeed=0;f.hipTrail=0;
+    f.drive=f.bank=f.trailX=f.trailY=0;
     f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
     f.castAge=null;
     return;
@@ -263,7 +268,11 @@ export function animateCrew(f,dt,time){
   // Never mix two wrapped angles in the model renderer.
   const cast=f.look?.key==="rift"&&f.riftCast;
   const hold=cast&&time-cast.time<(impactHold[cast.slot]||0);
-  f.visualAim=followAim(previous,hold?cast.a:a,dt);
+  const volley=f.look?.key==="wick"&&f.wickAim;
+  const tether=f.look?.key==="wick"&&f.grapple;
+  const aim=hold?cast.a:volley&&time<volley.until?volley.a:
+    tether?Math.atan2(tether.y-f.y,tether.x-f.x):a;
+  f.visualAim=followAim(previous,aim,dt);
   const turn=f.visualAim-previous;
   // A small dead band stops the stock flipping on vertical aim jitter.
   const horizontal=Math.cos(f.visualAim);
@@ -302,6 +311,14 @@ export function animateCrew(f,dt,time){
   const direction=-Math.expm1(-dt*14);
   f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
   f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
+  // A second velocity filter leaves a short, signed lean on acceleration,
+  // braking and reversals. Keep this entirely out of the movement solver.
+  const trailBlend=-Math.expm1(-dt*6.8);
+  f.trailX=(f.trailX||0)+(f.walkX-(f.trailX||0))*trailBlend;
+  f.trailY=(f.trailY||0)+(f.walkY-(f.trailY||0))*trailBlend;
+  const tx=f.walkX-f.trailX,ty=f.walkY-f.trailY;
+  const c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
+  f.drive=tx*c+ty*s;f.bank=tx*s-ty*c;
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
   f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
@@ -315,7 +332,7 @@ export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];
   for(const f of g.fighters){
-    if(f.respawn||f.monster||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
+    if(f.respawn||f.monster||f.look?.key==="wick"||f.look?.key==="jarl"||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
     f.printAt=t+.15;
     marks.push({x:f.x,y:f.y+12,at:t,type:"print",angle:f.angle+Math.atan2(f.strafe,f.forward)});
   }

@@ -206,7 +206,7 @@ dialog.sea-menu {
 
 /* Match the canvas vitals in the top left. */
 body #stats,body #outfit {
-  top:clamp(35.64px,5vw,54px);left:clamp(79.2px,11.111vw,120px);
+  top:clamp(50px,7vw,76px);left:clamp(79.2px,11.111vw,120px);
   width:clamp(93px,13.05vw,141px);height:clamp(24px,3.15vw,34px);
   padding:0;margin:0;color:#fffbef;background:linear-gradient(#121a22ee,#030813eb);
   border:1px solid #bb9457;border-radius:8px;

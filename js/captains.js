@@ -1,6 +1,7 @@
 import {astral} from "./astral.js";
 import {reaver} from "./reaver.js";
-import {contact,drawModel} from "./model-art.js";
+import {link,portraitPass} from "./captain-pass.js";
+import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
 const vertex=`#version 300 es
 layout(location=0) in vec3 position;
@@ -104,15 +105,46 @@ void main(){
               *(1.-smoothstep(.66,.72,rest.z))*(1.-smoothstep(-.035,.04,rest.y));
     lit+=mask*base*vec3(.42,.88,.6);
     lit+=(1.-plate)*rim*vec3(.08,.14,.29);
-  }else if(storm.y==2.){
+    vec2 eye=vec2(abs(rest.x)-.066,rest.z-.665);
+    float d=length(vec2(eye.x*21.,(eye.y-.38*eye.x)*49.));
+    float face=1.-smoothstep(.032,.065,abs(rest.y+.14));
+    lit*=1.-face*.60*(1.-smoothstep(1.,1.95,d));
+    lit+=face*(1.-smoothstep(.4,1.08,d))*vec3(.69,1.,1.);
+  }else if(storm.y>=2.){
+    // The skull and glass share a very bright baked cyan albedo. Preserve
+    // the dark eye sockets instead of driving the entire pane to white.
     float soul=smoothstep(.08,.38,max(base.g,base.b)-base.r);
-    lit+=soul*base*(.4+.12*sin(4.*storm.x+rest.z*6.)+.65*light.y)+rim*vec3(.02,.13,.14);
+    float shimmer=.08*sin(storm.x*4.+rest.z*6.)+.36*light.y;
+    lit+=soul*base*(.13+shimmer)+rim*vec3(.02,.11,.14);
+    if(storm.y==2. && rest.z>.32 && rest.z<.59){
+      float pane=(1.-smoothstep(.107,.141,abs(rest.x)))*(1.-smoothstep(-.18,-.135,rest.y));
+      float relief=smoothstep(.58,1.,base.g)*(.66+.34*base.g);
+      vec3 bone=mix(vec3(.002,.036,.068),vec3(.23,.89,.91),relief);
+      vec2 eye=vec2(abs(rest.x)-.055,rest.z-.49);
+      eye.y-=eye.x*.41;
+      float d=length(eye*vec2(21.,35.));
+      bone*=.28+.72*smoothstep(.9,1.35,d);
+      bone+=vec3(.79,1.,.96)*(1.-smoothstep(.44,.9,d))*(1.+shimmer);
+      lit=mix(lit,mix(base*.52,bone,pane),soul);
+    }
   }else{
+    float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
+    float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
+    lit+=metal*vec3(.36,.25,.12)*polish;
     float ember=smoothstep(.22,.57,base.r-max(base.g,base.b))*smoothstep(.42,.85,base.r);
     float pulse=.55+.3*sin(6.*storm.x-11.*rest.z)+.68*light.y;
     float runes=storm.y<0.?1.:smoothstep(.46,.59,rest.z);
     lit+=ember*runes*pulse*vec3(.76,.12,.06);
+    if(storm.y==0.){
+      float cheek=(1.-smoothstep(.105,.18,abs(rest.x)))*(1.-smoothstep(-.125,-.09,rest.y));
+      float eye=cheek*smoothstep(.525,.552,rest.z)*(1.-smoothstep(.62,.67,rest.z));
+      lit+=eye*ember*vec3(.85,.21,.03);
+    }
   }
+  // Cool skylight separates the shaded silhouette from the dark decks.
+  float sky=max(0.,dot(N,normalize(vec3(.75,.49,-.38))));
+  lit+=sky*sky*vec3(.09,.145,.225)*(.5+.5*rim);
+  lit=lit*1.08-vec3(.022,.019,.012);
   result=vec4(mix(lit,vec3(1.,.86,.8),light.x*.7),1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
@@ -131,18 +163,12 @@ export async function makeCaptain(hero,game){
   const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
   const data=await (await fetch("img/"+hero+".json")).json();
   const canvas=document.createElement("canvas");
-  canvas.width=canvas.height=384;
-  const gl=canvas.getContext("webgl2",{antialias:true,alpha:true});
+  canvas.width=canvas.height=512;
+  const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
-  const program=gl.createProgram();
-  for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
-    const sh=gl.createShader(kind);gl.shaderSource(sh,src);gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
-    gl.attachShader(program,sh);
-  }
-  gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+  const program=link(gl,vertex,fragment);
+  const pass=portraitPass(gl,canvas.width,program);
+  const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
@@ -151,6 +177,8 @@ export async function makeCaptain(hero,game){
       const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
       gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,4);
       return texture;
     }));
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
@@ -173,6 +201,30 @@ export async function makeCaptain(hero,game){
   const materials=gl.getUniformLocation(program,"materials");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
+  function paint(p,t){
+    gl.uniform2f(storm,game.calm?0:t,ghost?(p.weapon?-1:0):lantern?(p.weapon?3:2):1);
+    gl.uniform1i(materials,p.textures.length===3);
+    gl.bindVertexArray(p.vao);
+    for(let i=0;i<3;i++){
+      gl.activeTexture(gl.TEXTURE0+i);
+      gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
+    }
+    gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
+  }
+  // Render the actual crescent once, face-on, to launch its spectral
+  // counterpart on the chain without loading a second weapon asset.
+  let crescent;
+  if(lantern){
+    const bind=new Float32Array((keys.length+1)*16);
+    bind.set([1,0,0,0,0,.875,-.484,0,0,.484,.875,0,0,0,0,1],keys.length*16);
+    gl.uniformMatrix4fv(joints,false,bind);
+    gl.uniform2f(view,0,1);gl.uniform2f(light,0,.55);
+    pass.begin();paint(parts.find(p=>p.weapon),0);pass.finish();
+    crescent=document.createElement("canvas");
+    crescent.width=crescent.height=96;
+    const px=canvas.width/5;
+    crescent.getContext("2d").drawImage(canvas,2.1*px,1.84*px,.8*px,.8*px,0,0,96,96);
+  }
   let replacement;
   canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
@@ -184,18 +236,10 @@ export async function makeCaptain(hero,game){
     gl.uniformMatrix4fv(joints,false,pose);
     gl.uniform2f(view,Math.cos(a),Math.sin(a));
     gl.uniform2f(light,flash||0,power);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    for(const p of parts){
-      if(f.unarmed&&p.weapon)continue;
-      gl.uniform2f(storm,game.calm?0:t,ghost?(p.weapon?-1:0):lantern?2:1);
-      gl.uniform1i(materials,p.textures.length===3);
-      gl.bindVertexArray(p.vao);
-      for(let i=0;i<3;i++){
-        gl.activeTexture(gl.TEXTURE0+i);
-        gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
-      }
-      gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
-    }
+    pass.begin();
+    for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
+    pass.finish();
+    if(lantern&&!f.unarmed)tip.crescent=crescent;
     c.save();
     c.imageSmoothingEnabled=true;
     c.imageSmoothingQuality="high";
@@ -209,7 +253,7 @@ export async function makeCaptain(hero,game){
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
     const armed=ghost&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
-    drawModel(c,canvas,-78,-86,156);
+    c.drawImage(canvas,-78,-86,156,156);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();

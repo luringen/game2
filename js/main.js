@@ -34,7 +34,7 @@ const input = {
     this.buffer?.clear();
     this.mouse.down = false;
     this.mouse.right = false;
-    this.mouse.shotTap=this.mouse.hookTap=false;
+    this.mouse.shotTap=this.mouse.secondaryTap=false;
   },
 };
 
@@ -99,7 +99,8 @@ canvas.addEventListener("mousedown",event=>{
   if(event.button!==2||input.touch||game.menuOpen||game.chatOpen||game.consoleOpen||
      game.victory||game.player?.monster||!["hub","play"].includes(game.phaseName))return;
   pointerPos(event);
-  input.mouse.hookTap=true;
+  input.mouse.secondaryTap=true;
+  input.mouse.secondaryPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
 });
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
@@ -314,11 +315,9 @@ function selectLook(look) {
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   const card=document.createElement("span");
   summary.replaceChildren();
-  if(look.key==="rift"){
-    const stats=document.createElement("p");
-    stats.textContent="148 HP · Heavy Swing 15 every 0.85s · M1 Shockwave 24 · Range 750 · 2.8s";
-    summary.append(stats);
-  }
+  const stats=document.createElement("p");
+  stats.textContent="M1  "+kit.basic+"   ·   M2  "+kit.secondary;
+  summary.append(stats);
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
   for(const [i,[name,desc,cd,icon]] of moves.entries()){
@@ -607,7 +606,7 @@ function frame(now) {
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
-  input.mouse.shotTap=input.mouse.hookTap=false;
+  input.mouse.shotTap=input.mouse.secondaryTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
   meter(now);

@@ -30,10 +30,11 @@ for(const [hero,profile] of Object.entries(profiles)){
   const index=name=>Object.keys(anchors).indexOf(name)*16;
   if(locomotion==="lantern"){
     for(let i=0;i<120;i++){
-      const {pose,tip}=move({hookAt:0,scatterAt:1,walkX:1},i/60,i*.05);
+      const {pose,tip,socket}=move({hookAt:0,scatterAt:1,firedAt:.7,walkX:1},i/60,i*.05);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       const palm=point(pose,index("RightHand"),anchors.RightHand);
       assert.ok(dist(palm,point(pose,joints*16,[0,0,-.34]))<.00001);
+      assert.ok(dist(socket,point(pose,joints*16,[0,0,.585]))<1e-5);
     }
     console.log(hero,"OK");
     continue;

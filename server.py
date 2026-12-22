@@ -2286,13 +2286,14 @@ def tick_bots(room, dt, now):
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
             charged=bot.get("wrath_end",0)>now
-            priority=("bolt","q","thunder") if charged else ("r","q","e","thunder","s")
+            priority=("bolt","q","thunder") if charged else ("r","q","e","thunder","s","a")
             if bot["look"]=="wick":
-                priority=("e","q","s")
+                priority=("e","q","s","a")
             for slot in priority:
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","bolt") and d>heroes.spec(bot,slot)[2]:continue
-                if slot=="thunder" and d>heroes.spec(bot,slot)[2]:continue
+                if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
+                if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
@@ -3382,14 +3383,9 @@ async def handle_message(session, writer, host, raw):
             hall_portal(room,player,combat_time(room))
             return
         if kind=="cast":
-            if msg.get("slot")=="a":return  # Basic attacks are server driven.
             battle=room.get("battle")
             if battle and player.get("hero_key")==player["look"] and battle.practice==(room["phase"]=="hub"):
                 battle.now=combat_time(room)
-                if msg.get("slot")=="target":
-                    if "x" in msg and "y" in msg:
-                        battle.select_target(player,(num(msg["x"]),num(msg["y"])))
-                    return
                 battle.cast(player,msg.get("slot"),num(msg.get("a")),num(msg.get("d"),300),num(msg.get("drag"),num(msg.get("a"))))
             return
         if kind not in ("state","spawn","mode","say"):return

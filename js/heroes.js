@@ -13,7 +13,7 @@ export function powerSound(level){
 }
 export const kits={};
 for(const [key,color] of [
-  ["wick","#41ff96"],["rook","#ff596a"],["riptide","#41ecff"],
+  ["wick","#50ecff"],["rook","#ff596a"],["riptide","#41ecff"],
   ["hex","#cf89ff"],["pearl","#b5caff"],["brine","#83eeff"],["dredge","#ff6935"],
   ...fleet.map(([name,,,hex])=>[name.toLowerCase(),"#"+hex])
 ]){
@@ -25,9 +25,11 @@ for(const [key,color] of [
   if(key==="jarl")skills[1]=["Thunderfall","After 1s, deal 44 damage and stun for 0.8s.",44,0,5,"arc"];
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
+Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
+Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 kits.wick.skills[2]=["Locked","Unavailable",0,0,1,"curse"];
-kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",hz:122,
+kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
   skills:arsenal.rift.map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
@@ -70,17 +72,19 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  const boltTap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
+  // One strike per press. Preserve the cursor position at button-down
+  // even when a short click ends between simulation ticks.
+  const primary=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=firing;
-  if(!firing)f.releaseAfterWrath=false;
-  if(h.wrath&&firing)f.releaseAfterWrath=true;
-  if(h.wrath&&boltTap){
-    const point=mouse.targetPoint||cursor;
-    const dx=point.x-f.x,dy=point.y-f.y;
-    send("bolt",touch?f.angle:Math.atan2(dy,dx),touch?310:Math.hypot(dx,dy));
-  }else if(!h.wrath&&mouse.shotTap){
-    const point=mouse.targetPoint||cursor;
-    g.net.send({t:"cast",slot:"target",x:point.x,y:point.y});
+  if(primary){
+    const point=touch?null:mouse.targetPoint;
+    const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
+    const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
+    send(h.wrath?"bolt":"a",angle,range);
+  }
+  if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
+    const point=touch?null:mouse.secondaryPoint;
+    send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
   }
   if(f.vector&&(h.skillsPaused||f.vector.key!==key))f.vector=null;
   if(f.vector){
@@ -106,12 +110,6 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};
     }else send(slot);
-  }
-  const ready=h.sniper<=Math.max(0,g.time-g.battleAt);
-  if(!h.wrath&&!f.releaseAfterWrath&&firing&&ready&&!f.cooldown){
-    const point=mouse.shotTap&&mouse.targetPoint;
-    send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
-    f.cooldown=h.sniper ? .018 : .065;
   }
 }
 
@@ -164,8 +162,17 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="cast"&&f){
-    if(m.look==="wick"&&m.slot==="q")f.scatterAt=g.time;
-    if(m.look==="wick"&&m.slot==="e")f.hookAt=g.time;
+    if(m.look==="wick"){
+      const at=g.time;
+      f.wickAim={a:m.a,until:at+(m.slot==="e"?.41:.23)};
+      if(m.slot==="q")f.scatterAt=at;
+      if(m.slot==="e")f.hookAt=f.chainSeen=at;
+      // Concurrent casts must keep their own origin even if Q and M1
+      // arrive on the same simulation tick.
+      const launches=f.launches??=[];
+      if(launches.length>=5)launches.shift();
+      launches.push({id:m.firstShot,count:m.pellets,a:m.a,slot:m.slot,at});
+    }
     if(m.look==="jarl"&&m.slot==="q")f.galeAt=g.time;
     if(m.look==="jarl"&&m.slot==="e")f.fallAt=g.time;
     if(m.claws){
@@ -210,7 +217,8 @@ export function heroEvent(g,m){
       sfx.pulse(k?.hz||213,.18,.045);
     }
   }else if(m.kind==="catch"||m.kind==="reel"){
-    g.spark(m.x,m.y,"#58ff92",m.kind==="catch"?10:21);
+    if(f&&m.kind==="catch")f.caughtAt=g.time;
+    g.spark(m.x,m.y,"#64eaff",m.kind==="catch"?10:21);
     if(f?.isPlayer)sfx.impact(m.kind==="catch"?1.3:.85);
   }else if(m.kind==="hallGate"&&f&&g.mode==="dm2"){
     f.x=f.tx=f.frameX=m.tx;f.y=f.ty=f.frameY=m.ty;

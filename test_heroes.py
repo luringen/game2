@@ -289,9 +289,6 @@ class Deathmatch(TestCase):
         self.assertGreater(self.rook["dash_end"],self.now)
 
     def setUp(self):
-        # Isolate manual spell damage in the legacy kit tests.
-        if self._testMethodName not in ("test_auto_range","test_manual_target","test_rift_swing"):
-            self.enterContext(patch.object(heroes.Arena,"auto_attack",lambda sim,p:None))
         # Keep exercising the saved kits while they are disabled in live play.
         self.enterContext(patch.object(heroes,"ACTIVE_KITS",set(heroes.KITS)))
         self.now=2000.
@@ -329,10 +326,9 @@ class Deathmatch(TestCase):
         p=self.spawn_rift()
         self.hex.update(x=1000)
         front,back=self.rook["hp"],self.hex["hp"]
-        self.sim.auto_attack(p)
+        self.sim.cast(p,"a",0)
         self.assertAlmostEqual(p["cd"]["a"]-self.now,.85)
-        with patch.object(self.sim,"auto_attack",return_value=None):
-            self.advance(5)
+        self.advance(5)
         self.assertEqual(self.rook["hp"],front-15)
         self.assertEqual(self.hex["hp"],back)
 
@@ -369,7 +365,7 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(v["air"]-self.now,.65)
         self.assertAlmostEqual(v["stun_end"]-self.now,.95)
 
-    def test_shared_primary_cooldown(self):
+    def test_shared_secondary_cooldown(self):
         for key in server.LOOKS:
             p=self.wick
             p.update(look=key)
@@ -377,7 +373,7 @@ class Deathmatch(TestCase):
             self.sim.cast(p,"s",0)
             hud=heroes.public(p,self.now)
             self.assertEqual(hud["sniper"],2.8)
-            self.assertEqual(hud["m1Max"],hud["sniper"])
+            self.assertEqual(hud["m2Max"],hud["sniper"])
             self.assertEqual(heroes.public(p,self.now+2.8)["sniper"],0)
 
     def test_rift_shockwave(self):
@@ -810,33 +806,21 @@ class Deathmatch(TestCase):
             sim.tick(.05,self.now+i*.05)
             for v in sim.units:self.assertEqual(heroes.pos(v),v["home"])
 
-    def test_auto_range(self):
-        self.room.update(phase="hub",players={"wick":self.wick})
-        sim=heroes.Arena(server,self.room,True)
-        p=self.wick
-        p.update(x=2979,y=502,look="jarl",dodge=False,root=0)
-        heroes.reset(p,True)
-        sim.now=self.now
-        sim.tick(.05,self.now)
-        self.assertFalse(sim.shots)
-        p.update(x=2980)
-        sim.tick(.05,self.now)
-        sim.tick(.05,self.now)
-        self.assertEqual(len(sim.shots),1)
-        self.assertEqual(sim.shots[0]["a"],0)
-        first,second=sim.units[1:3]
-        p.update(x=3200,y=684)
-        sim.tick(.05,self.now+.6)
-        self.assertEqual(len(sim.shots),1)
-        self.assertEqual(p["focus"],first["id"])
-        sim.cast(p,"s",0)
-        sim.tick(.1,self.now+.7)
-        self.assertEqual(p["focus"],second["id"])
-        second.update(hp=0,return_at=self.now+10)
-        sim.units[3]["hp"]=7
-        first.update(x=3300,y=684,home=(3300,684))
-        sim.tick(.05,self.now+1.45)
-        self.assertEqual(p["focus"],sim.units[3]["id"])
+    def test_manual_basic_only(self):
+        for key in server.LOOKS:
+            p=self.wick
+            p.update(look=key,dodge=False)
+            heroes.reset(p)
+            self.advance(25)
+            self.assertNotIn("a",p["cd"])
+            self.sim.cast(p,"a",0)
+            self.sim.cast(p,"a",0)
+            self.assertEqual(len(self.sim.shots)+len(self.sim.zones),1)
+            hud=heroes.public(p,self.now)
+            self.assertEqual(hud["cds"][0],hud["m1Max"])
+            self.assertEqual(hud["sniper"],0)
+            self.advance(30)
+            self.assertLess(p["cd"]["a"],self.now)
 
     def test_wrath_and_hook(self):
         sim=heroes.Arena(server,self.room,True)
@@ -846,10 +830,10 @@ class Deathmatch(TestCase):
         sim.now=100
         sim.cast(p,"move",0)
         sim.cast(p,"hook",heroes.pi)
-        self.assertEqual(heroes.public(p,100)["grapple"],7.5)
+        self.assertNotIn("hook",p["cd"])
         self.assertEqual(heroes.public(p,100)["hook"],8)
         sim.cast(p,"r",0)
-        sim.cast(p,"s",0)
+        sim.cast(p,"a",0)
         self.assertFalse(sim.shots)
         self.assertEqual(p["cd"]["r"],150)
         v=sim.units[1]
@@ -891,83 +875,30 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"dash",0)
         self.assertEqual(p["dashes"],[now+20])
 
-    def test_seeking_shot_counterplay(self):
+    def test_basic_is_a_straight_skillshot(self):
         p,v=self.wick,self.rook
-        p["focus"]=v["id"]
+        v.update(x=p["x"]+220)
+        self.hex.update(y=p["y"]+120)
+        self.pearl.update(y=p["y"]+180)
         self.sim.cast(p,"a",0)
-        v["dodge"]=True
-        self.assertFalse(self.sim.advance(self.sim.shots[-1],.05))
-        v["dodge"]=False
-        self.sim.now+=1
-        self.sim.cast(p,"a",0)
-        with patch.object(self.sim,"blocked",return_value=True):
-            self.assertFalse(self.sim.advance(self.sim.shots[-1],.2))
+        shot=self.sim.shots[0]
+        self.assertTrue(self.sim.advance(shot,.08))
+        v["y"]+=100
+        self.assertTrue(self.sim.advance(shot,.25))
+        self.assertEqual(shot["a"],0)
         self.assertEqual(v["hp"],heroes.cap(v))
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.assertFalse(self.sim.advance(shot,.2))
 
-    def test_seeking_auto_shot(self):
-        sim=heroes.Arena(server,self.room,True)
-        p=self.wick
-        p.update(x=3100,y=502,look="jarl")
-        heroes.reset(p,True)
-        target=sim.units[1]
-        p["focus"]=target["id"]
-        sim.cast(p,"a",0)
-        shot=sim.shots[0]
-        self.assertTrue(sim.advance(shot,.35))
-        self.assertAlmostEqual(shot["x"],3100+620*.35)
-        p["focus"]=sim.units[2]["id"]
-        target["y"]+=100
-        self.assertFalse(sim.advance(shot,.3))
-        self.assertGreater(shot["a"],0)
-        self.assertEqual(target["hp"],target["cap"]-10)
-        sim.now+=1
-        sim.cast(p,"a",0)
-        sim.units[2]["hp"]=0
-        self.assertFalse(sim.advance(sim.shots[-1],.05))
-
-    def test_manual_target(self):
-        p=self.wick
-        self.room.update(phase="hub",players={p["id"]:p})
-        sim=heroes.Arena(server,self.room,True)
-        sim.now=self.now
-        p.update(look="jarl",x=3100,y=502,dodge=False,root=0)
-        heroes.reset(p,True)
-        near,far=sim.units[:2]
-        near.update(x=3240,y=502,home=(3240,502))
-        sim.select_target(p,(3510,470))
-        sim.auto_attack(p)
-        sim.cast(p,"s",0)
-        for shot in sim.shots:
-            sim.advance(shot,.5)
-        self.assertEqual(p["focus"],far["id"])
-        self.assertEqual(near["hp"],near["cap"]-39)
-        self.assertEqual(far["hp"],far["cap"]-10)
-        p.update(x=2900)
-        sim.now+=1
-        sim.shots.clear()
-        sim.auto_attack(p)
-        self.assertFalse(sim.shots)
-        self.assertEqual(p["focus"],far["id"])
-        sim.select_target(p,(3240,502))
-        sim.auto_attack(p)
-        self.assertEqual(sim.shots[-1]["target"],near["id"])
-        sim.select_target(p,(3410,502))
-        sim.now+=1
-        sim.auto_attack(p)
-        self.assertEqual(p["focus"],far["id"])
-        self.assertEqual(len(sim.shots),1)
-        p.update(x=3100)
-        with patch.object(server,"clear_shot",return_value=False):
-            sim.auto_attack(p)
-            self.assertEqual(p["focus"],far["id"])
-            self.assertEqual(len(sim.shots),1)
-        sim.auto_attack(p)
-        self.assertEqual(sim.shots[-1]["target"],far["id"])
-        far.update(x=4100)
-        sim.now+=1
-        sim.auto_attack(p)
-        self.assertEqual(p["focus"],near["id"])
-        self.assertFalse(p["manual"])
+    def test_secondary_faster_and_stronger(self):
+        for key in server.LOOKS:
+            p=self.wick
+            p.update(look=key)
+            heroes.reset(p)
+            self.sim.cast(p,"s",0)
+            shot=self.sim.shots[-1]
+            self.assertGreater(shot["speed"],heroes.BASIC_SPEED)
+            self.assertGreater(shot["damage"],heroes.spec(p,"a")[0])
 
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)
@@ -1225,7 +1156,7 @@ class Deathmatch(TestCase):
         self.sim.cast(self.pearl,"a",0)
         self.advance(3)
         self.assertEqual(len(self.sim.shots),3)
-        self.assertTrue(all(b["speed"]>heroes.AUTO_SPEED for b in self.sim.shots))
+        self.assertTrue(all(b["speed"]>heroes.BASIC_SPEED for b in self.sim.shots))
 
     def test_placements(self):
         self.assertTrue(all(server.walkable(*spot) for spot in server.DM_SPAWNS))
@@ -1245,7 +1176,7 @@ class Deathmatch(TestCase):
                 p.update(look=key)
                 heroes.reset(p)
                 self.sim.cast(p,"hook",0)
-                self.assertEqual(bool(p["hook_until"]),key=="jarl" or not heroes.arcana.skill(key,"move"))
+                self.assertEqual(bool(p["hook_until"]),not heroes.arcana.skill(key,"move"))
 
     def test_hero_health_snapshot(self):
         for p in self.room["players"].values():
@@ -1288,7 +1219,7 @@ class Deathmatch(TestCase):
             for p in self.room["players"].values():
                 p.update(bot=False,y=200+300*list(heroes.KITS).index(p["look"]))
                 await send(p,"a")
-                self.assertNotIn("a",p["cd"])
+                self.assertGreater(p["cd"]["a"],self.now)
                 for slot in ("s","q","e","r"):
                     p.update(level=1)
                     await send(p,slot)
