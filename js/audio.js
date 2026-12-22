@@ -291,7 +291,10 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(const [i,name] of [[30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"],[35,"Star-Tide.wav"]]){
+      for(const [i,name] of [
+        [30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"],[35,"Star-Tide.wav"],
+        [36,"floraphonic-fireball-whoosh-1-179125.mp3"],[37,"floraphonic-fireball-whoosh-2-179126.mp3"]
+      ]){
         fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
       }
@@ -385,12 +388,22 @@ export class Sfx {
     this.playEffect(35);
   }
 
-  playEffect(index) {
+  fireball(alternate,volume) {
+    const index=alternate?37:36;
+    this.playEffect(this.buffers[index]?index:alternate?36:37,volume*.7);
+  }
+
+  playEffect(index,volume=1) {
     const buffer=this.buffers[index];
     if(!buffer)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
-    source.connect(this.master);
+    if(volume===1)source.connect(this.master);
+    else{
+      const gain=this.ctx.createGain();
+      gain.gain.value=volume;
+      source.connect(gain);gain.connect(this.master);
+    }
     source.start();
   }
 

@@ -238,7 +238,10 @@ export function heroEvent(g,m){
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(audible){
-      if(m.look==="jarl"&&m.slot==="q"){
+      if(m.look==="ember"&&m.slot==="a"){
+        sfx.fireball(f.fireballAlt,f.isPlayer?1:.32);
+        f.fireballAlt=!f.fireballAlt;
+      }else if(m.look==="jarl"&&m.slot==="q"){
         sfx.brush(.32,320,1900,f.isPlayer?.12:.045);
         sfx.pulse(185,.18,f.isPlayer?.08:.03);
       }else if(m.look==="wick"&&m.slot==="e"){
