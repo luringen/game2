@@ -25,11 +25,10 @@ void main(){
   rest=position/16384.;
   vec3 local=rest;
   if(storm.y==-2.){
-    // Sway only the sculpted wisps above and outside the right palm.
-    float w=smoothstep(.35,.47,-rest.x)*(1.-smoothstep(-.059,.059,rest.y))*
-      max(smoothstep(.036,.31,rest.z),smoothstep(.66,.79,-rest.x));
+    // Animate the outer tendrils, keeping the fist and shoulder socket stable.
+    float w=smoothstep(.525,.69,-rest.x)*smoothstep(-.16,.035,rest.z);
     float phase=storm.x*4.2-rest.z*13.+rest.x*9.;
-    local+=w*vec3(.039*sin(phase)+.013*sin(phase*1.7),.028*cos(phase),.023*sin(phase*.8));
+    local+=w*vec3(.026*sin(phase),.021*cos(phase),.018*sin(phase*.8));
   }
   vec3 p=(skin*vec4(local,1.)).xyz;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
@@ -163,12 +162,11 @@ void main(){
   lit+=sky*sky*vec3(.09,.145,.225)*(.5+.5*rim);
   lit=lit*1.08-vec3(.022,.019,.012);
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
-  // Retain the painted facets and let a cool glint travel up the smoke.
-  if(storm.y==-2. && rest.x<-.32 && rest.z>-.27 && rest.y<.059){
-    float smoke=smoothstep(.32,.44,-rest.x)*(1.-smoothstep(-.067,.059,rest.y));
-    float wave=.5+.5*sin(5.*storm.x-22.*rest.z+9.*rest.x);
-    vec3 graphite=lit*vec3(.58,.65,.69)+vec3(.074,.10,.145)*rim*wave*wave;
-    lit=mix(lit,graphite,smoke);
+  if(storm.y==-2.){
+    float tide=smoothstep(.35,.47,-rest.x)*smoothstep(-.24,-.05,rest.z);
+    float crest=smoothstep(.10,.43,base.g-base.r);
+    float wave=.5+.5*sin(4.*storm.x-16.*rest.z+7.*rest.x);
+    lit+=tide*(.15+.35*wave)*vec3(.04,.77,.78)*(crest+.24*rim);
   }
   if(shadowform)lit=vec3(.004,.006,.012)+vec3(.039,.052,.072)*rim*rim;
   result=vec4(lit,1.);

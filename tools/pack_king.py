@@ -1,4 +1,4 @@
-"""Blender -b -P tools/pack_king.py -- Crimson_Corsair_King_texture2.glb Ruby_Sovereign_Pistol.glb"""
+"""Blender -b -P tools/pack_king.py -- Coralbeard_the_Tide_King_texture.glb Ruby_Sovereign_Pistol.glb"""
 import base64
 import json
 import math
@@ -12,7 +12,8 @@ from captain_skin import bind, encoder, ramp
 target = Path(__file__).resolve().parents[1] / "img" / "king.json"
 # Reflect the body independently from its pistol and deepen the silhouette.
 # The sculpt's authoring coordinates still drive the cuff and sleeve masks.
-DEPTH = 1.48
+DEPTH = 1.26
+LINING_ROWS, LINING_COLS = 10, 11
 
 
 def shape_body(body):
@@ -28,109 +29,135 @@ def shape_body(body):
     body["indices"]=base64.b64encode(indices).decode()
 
 
-anchors = dict(Spine=[0,0,-.045], Hips=[0,.07,-.245], Head=[0,.06,.33],
-               Coat=[0,.21,-.16], Scarf=[.23,.16,.68], Hair=[0,.20,.44])
+anchors = dict(Spine=[0,0,.03], Hips=[0,0,-.235], Head=[0,-.012,.476],
+               Coat=[0,.18,-.2], Scarf=[.48,.13,.51], Hair=[0,.154,.62])
 for side,s in [('Right',-1),('Left',1)]:
-    for key,p in dict(Arm=[s*.333,.125,.16],
-                      ForeArm=[-.428,.03,-.076] if s<0 else [.41,.11,-.085],
-                      Hand=[-.534,-.275,-.089] if s<0 else [.452,-.003,-.337],
-                      Fingers=[-.551,-.363,.101] if s<0 else [.46,-.02,-.407],
-                      UpLeg=[s*.153,.07,-.30],Leg=[s*.21,.025,-.55],
-                      Foot=[s*.24,.016,-.81]).items():
+    for key,p in dict(Arm=[s*.346,.003,.34],
+                      ForeArm=[-.508,.015,.083] if s<0 else [.466,.024,.104],
+                      Hand=[-.52,-.122,-.192] if s<0 else [.465,-.145,-.212],
+                      Fingers=[-.512,-.266,-.064] if s<0 else [.442,-.164,-.275],
+                      UpLeg=[s*.186,0,-.25],Leg=[s*.257,-.065,-.57],
+                      Foot=[s*.288,-.035,-.813]).items():
         anchors[side+key]=p
 for p in anchors.values():
     p[1]*=DEPTH
 
 
-def free_cuff(body):
-    # The sculpt fuses the back of the cuff to the cape. Follow the surface
-    # from the rings up to the elbow, welding UV seams for traversal only.
+def split_sleeves(body):
+    # The sculpt is fused at the belt and wrists. Follow the hidden seam
+    # behind each cuff so the coat stays down when the arms come forward.
     xyz = [(x/16384,y/16384/DEPTH,z/16384) for x,y,z in
            struct.iter_unpack("<3h18x",base64.b64decode(body["vertices"]))]
-    triangles = list(struct.iter_unpack("<3H",base64.b64decode(body["indices"])))
-    links = {}
+    def sleeve(x,y,z):
+        if not -.313<z<.235:
+            return False
+        if x>0:
+            return x>.325+.084*ramp(.002,.09,y) and y<.147+.18*z
+        return -x>.36+.061*ramp(.04,-.18,z)+.041*ramp(-.17,-.014,y) and y<-.028+.198*ramp(-.102,.074,z)
+    triangles=list(struct.iter_unpack("<3H",base64.b64decode(body["indices"])))
+    # Below the bracelets, the fingers and the long coat overlap in projection
+    # but belong to different connected surfaces. Weld UV splits for this walk.
+    links={}
     for tri in triangles:
         for i in tri:
-            x,y,z = xyz[i]
-            if .312<x<.58 and z<-.062 and y<.11+.10*(z+.23):
+            x,y,z=xyz[i]
+            if x>.32 and z<-.094:
                 links.setdefault(xyz[i],set()).update(xyz[j] for j in tri)
-    queue = [min(links,key=lambda p:(p[0]-.46)**2+p[1]**2+(p[2]+.477)**2)]
-    sleeve = set(queue)
+    queue=[min(links,key=lambda v:math.dist(v,(.47,-.15,-.27)))]
+    fingers=set(queue)
     for p in queue:
-        for q in links[p]:
-            if q in links and q not in sleeve:
-                sleeve.add(q)
-                queue.append(q)
-    if not 480<len(sleeve)<860 or min(v[2] for v in sleeve)<-.49:
-        raise ValueError("Check Crimson King's glove seam")
-    # Open only the hidden crease, keeping the visible sleeve and trim whole.
-    stream = bytearray()
+        for v in links[p]:
+            if v in links and v not in fingers:
+                fingers.add(v)
+                queue.append(v)
+    if not 800<len(fingers)<1500:
+        raise ValueError("Check Tide King's glove seam")
+    cuff=fingers | {v for v in xyz if (v[0]<0 or v[2]>=-.094) and sleeve(*v)}
+    stream=bytearray()
     for tri in triangles:
-        face = [xyz[i] for i in tri]
-        if max(v[2] for v in face)<-.071 and len({v in sleeve for v in face})>1:
+        face=[xyz[i] for i in tri]
+        if max(v[2] for v in face)<.098 and len({v in cuff for v in face})>1:
             continue
         stream.extend(struct.pack("<3H",*tri))
-    body["indices"] = base64.b64encode(stream).decode()
-    return sleeve
+    body["indices"]=base64.b64encode(stream).decode()
+    return cuff
 
 
 def skin(x,y,z,_):
     side = "Right" if x < 0 else "Left"
-    y /= DEPTH
     r = abs(x)
-    # Wisps curl up past the brim. Bind these with the open palm instead
-    # of the head, keeping the strands that trail into the lapel anchored.
-    if x<-.30 and y<.05 and z>-.27:
-        smoke = ramp(.32,.465,r)*ramp(.038,-.135,y)
-        palm = max(ramp(-.098,-.24,y),ramp(.01,.17,z),ramp(.54,.656,r))
-        if z>.27:
-            head=ramp(.31,.44,z)*ramp(.49,.39,r)
-            return {"RightHand":smoke,"Head":head*(1-smoke)}
-        if smoke:
-            arm=ramp(.27,.44,r)*ramp(.24,.045,z)*(1-smoke)
-            elbow=ramp(.061,-.12,z)
-            return {"RightArm":arm*(1-elbow),"RightHand":smoke*palm,
-                    "RightForeArm":arm*elbow+smoke*(1-palm)}
-    if z>.27:
-        feather=ramp(.26,.46,x)*ramp(.37,.54,z)
-        head=ramp(.276,.406,z)
-        hair=ramp(.185,.24,y)*ramp(.52,.38,z)
-        return {"Hair":hair*head,"Scarf":feather*head*(1-hair),"Head":head*(1-hair)*(1-feather)}
-    if -.51<z<.255:
-        if x>0:
-            # Separate the ringed hand from the gold piping just behind it.
-            sleeve=ramp(.302,.373,r)*ramp(.591,.518,r)*ramp(.181,.09,y)
-            arm=float((x,y,z) in cuff) if z<-.062 else sleeve*ramp(.243,.018,z)
-            elbow=ramp(.04,-.126,z)
-            hand=ramp(-.177,-.275,z)
-            if arm:
-                return {"LeftArm":arm*(1-elbow),"LeftForeArm":arm*(elbow-hand),"LeftHand":arm*hand}
-        else:
-            arm=ramp(.277,.418,r)*ramp(.155,.016,y)*ramp(.24,.045,z)*ramp(-.243,-.137,z)*ramp(.595,.496,r)
-            if arm:
-                elbow=ramp(.06,-.107,z)
-                return {"RightArm":arm*(1-elbow),"RightForeArm":arm*elbow}
-    if z<-.05:
-        hips=ramp(-.05,-.221,z)
-        cape=max(ramp(.121,.208,y),ramp(.342,.463,r))
-        leg=(1-cape)*ramp(-.424,-.703,z)*ramp(.06,.172,r)
-        knee=ramp(-.476,-.667,z)
-        foot=ramp(-.724,-.825,z)
+    palm = (x,y/DEPTH,z) in cuff
+    y /= DEPTH
+
+    # Only the trailing locks follow the shoulder. Keep the high collar,
+    # beard and the coral epaulettes independent from one another.
+    if z>.42:
+        head=ramp(.43,.57,z)*ramp(.38,.177,r)
+        hair=ramp(.40,.64,z)*max(ramp(.048,.15,y),ramp(.16,.33,r))
+        lock=ramp(.37,.52,r)*ramp(.11,.18,y)
+        return {"Head":head*(1-hair),"Hair":hair*(1-lock),"Scarf":hair*lock}
+    if z>-.335:
+        upper=ramp(.256,.4,r)*ramp(.435,.253,z)*ramp(.221,.134,y)
+        arm=float(palm) if z<.098 else upper
+        if arm:
+            elbow=ramp(.21,-.013,z-.39*y)
+            hand=ramp(-.067,-.158,z)
+            return {side+"Arm":arm*(1-elbow),side+"ForeArm":arm*(elbow-hand),
+                    side+"Hand":arm*hand}
+    if z<.04:
+        hips=ramp(.04,-.201,z)
+        cape=max(ramp(.113,.237,y),ramp(.356,.475,r))*ramp(-.72,-.561,z)
+        leg=(1-cape)*ramp(-.324,-.581,z)*ramp(.035,.156,r)
+        knee=ramp(-.487,-.677,z)
+        foot=ramp(-.712,-.824,z)
         return {"Hips":hips*(1-leg-cape),"Coat":hips*cape,side+"UpLeg":leg*(1-knee),
                 side+"Leg":leg*(knee-foot),side+"Foot":leg*foot}
     return {}
 
 
+def line_coat(body):
+    # The original mesh has no cloth behind the fused hands. Extend a
+    # curved lining under both seams using the cloth from the back panel.
+    verts=bytearray(base64.b64decode(body["vertices"]))
+    tris=bytearray(base64.b64decode(body["indices"]))
+    back=max((v for v in struct.iter_unpack("<3h4x2H10x",verts)
+              if abs(v[0])<1700 and -4000<v[2]<0),key=lambda v:v[1])
+    u,v=back[-2:]
+    hips=list(anchors).index("Hips")
+    for side in (-1,1):
+        for row in range(LINING_ROWS):
+            z=.10-.055*row
+            hip=round(255*ramp(.04,-.21,z))
+            for col in range(LINING_COLS):
+                a=(col-5)*.24
+                x=side*(.327-.32*z-.155*(1-math.cos(a))+.008*math.cos(10*a))
+                y=.192*math.sin(a)+.012
+                i=len(verts)//24
+                verts.extend(struct.pack("<3h3bx2H4B4Bxx",round(x*16384),round(y*DEPTH*16384),round(z*16384),
+                    round(117*side*math.cos(a)),round(117*math.sin(a)),-42,u,v,0,hips,0,0,255-hip,hip,0,0))
+                if row and col:
+                    above=i-LINING_COLS
+                    b,c=(above,i-1) if side>0 else (i-1,above)
+                    tris.extend(struct.pack("<6H",above-1,c,i,above-1,i,b))
+    body["vertices"]=base64.b64encode(verts).decode()
+    body["indices"]=base64.b64encode(tris).decode()
+
+
 if "--reskin" in sys.argv:
     parts = json.loads(target.read_text())["parts"]
+    # Rebuild the generated lining after binding the source vertices.
+    rows,cols=LINING_ROWS,LINING_COLS
+    for key,n in (("vertices",2*rows*cols*24),("indices",2*(rows-1)*(cols-1)*12)):
+        parts[0][key]=base64.b64encode(base64.b64decode(parts[0][key])[:-n]).decode()
 else:
     from pack_violet import pack
     body, pistol = sys.argv[sys.argv.index("--")+1:]
     encode = encoder(anchors)
-    parts = [pack(body,"king-body",60000,2048,encode),
+    parts = [pack(body,"king-body",66000,2048,encode),
              pack(pistol,"king-weapon",18000,1024,encode)]
     shape_body(parts[0])
 
-cuff = free_cuff(parts[0])
+cuff = split_sleeves(parts[0])
 bind(parts[0],anchors,skin,separate_cuffs=False)
+line_coat(parts[0])
 target.write_text(json.dumps(dict(parts=parts,anchors=anchors),separators=(",",":")))

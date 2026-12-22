@@ -374,17 +374,17 @@ export function rigFor(anchors,profile){
     }
 
     if(profile.pistol){
-      // Cradle the sculpted smoke just outside the chest and roll the wrist
+      // Cradle the orb just outside the chest and roll the coral wrist
       // inward on the inhale. Only the casting gesture extends the arm.
       const [orb,gun]=limbs;
       const cast=pulse(t-(f.matterAt??-1),0,.085,.43);
       const tuck=(.5+.5*Math.sin(1.59*t+.42))**3;
-      const cradle=[shift-.512+.062*tuck+.04*cast,advance-.409+.054*tuck-.035*drive-.204*cast+.04*aim,
-        -.083-sink+.026*breath+.016*pass+.054*tuck+.052*cast];
+      const cradle=[shift-.545+.04*tuck+.04*cast,advance-.458+.054*tuck-.035*drive-.208*cast+.04*aim,
+        -.025-sink+.026*breath+.016*pass+.054*tuck+.052*cast];
       reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
-      rotate(orb.glove,orb.hand,.08*sway,.085*breath+.28*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
+      rotate(orb.glove,orb.hand,.08*sway,-.93+.085*breath+.44*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
       const ready=1-aim;
-      const palm=[shift+.51-.17*aim,advance-.216-.33*aim+.061*recoil+.095*counter*ready,
+      const palm=[shift+.528-.16*aim,advance-.286-.383*aim+.061*recoil+.095*counter*ready,
         -.182-sink-.065*ready*Math.max(0,c)+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
       reach(pose,gun,point(chest[0],gun.arm),palm,twist);
       for(const i of gun.glove)pose.copyWithin(i,gun.lowerArm[0],gun.lowerArm[0]+16);
