@@ -147,7 +147,6 @@ export function heroEvent(g,m){
   }
   if(m.kind==="launch"&&m.look==="rift"){
     g.spark(m.x,m.y,"#ff8b38",12);
-    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<680)sfx.brush(.17,240,1530,.06);
     return;
   }
   if(m.kind==="land"&&f){
@@ -170,7 +169,6 @@ export function heroEvent(g,m){
       if(gain)sfx.brush(m.slot==="r"?.58:.19,230,1100,.065*gain);
     }else{
       const big=m.slot==="r";
-      if(gain)sfx.pulse(big?59:86,big?.42:.18,.14*gain);
       if(local&&!g.calm&&m.slot!=="a")g.shake=big?5:2;
       if(f&&(m.slot==="e"||m.slot==="move")){
         f.x=f.tx=m.x;f.y=f.ty=m.y;
@@ -232,7 +230,10 @@ export function heroEvent(g,m){
     f.recoil=m.slot==="a"&&m.n!==2?4:6;
     if(m.slot==="r"){
       f.recoil=8;f.voidAt=g.time;
-      if(f.isPlayer){g.shake=4;sfx.cue(26)}
+      if(f.isPlayer){
+        g.shake=4;
+        if(m.look!=="ember")sfx.cue(26);
+      }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
@@ -241,6 +242,8 @@ export function heroEvent(g,m){
       if(m.look==="ember"&&m.slot==="a"){
         sfx.fireball(f.fireballAlt,f.isPlayer?1:.32);
         f.fireballAlt=!f.fireballAlt;
+      }else if(m.look==="ember"&&m.slot==="r"){
+        sfx.infernoLance(f.isPlayer?1:.32);
       }else if(m.look==="jarl"&&m.slot==="q"){
         sfx.brush(.32,320,1900,f.isPlayer?.12:.045);
         sfx.pulse(185,.18,f.isPlayer?.08:.03);
@@ -260,7 +263,6 @@ export function heroEvent(g,m){
   }else if(m.kind==="catch"||m.kind==="reel"){
     if(f&&m.kind==="catch")f.caughtAt=g.time;
     g.spark(m.x,m.y,"#64eaff",m.kind==="catch"?10:21);
-    if(f?.isPlayer)sfx.impact(m.kind==="catch"?1.3:.85);
   }else if(m.kind==="hallGate"&&f&&g.mode==="dm2"){
     f.x=f.tx=f.frameX=m.tx;f.y=f.ty=f.frameY=m.ty;
     f.segment=f.grapple=null;f.dodgeT=0;
@@ -316,10 +318,6 @@ export function heroEvent(g,m){
     g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
-      if(!m.lethal&&g.time>=(g.confirmAt||0)){
-        sfx.impact();
-        g.confirmAt=g.time+.09;
-      }
     }
   }else g.spark(m.x,m.y,color,13);
   const list=g.heroFX??=[];

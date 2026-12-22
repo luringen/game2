@@ -28,6 +28,45 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  for(const fps of [30,60,144]){
+    const key=({tempest:"jarl",ghoststep:"rift"})[hero]||hero;
+    const f={angle:1.1,x:0,y:0,look:{key},hero:{storm:0}};
+    let time=0;
+    function travel(seconds,speed,direction=0){
+      for(let n=0;n<Math.round(fps*seconds);n++){
+        f.frameX=f.x;f.frameY=f.y;
+        f.x+=speed*Math.cos(f.angle+direction)/fps;
+        f.y+=speed*Math.sin(f.angle+direction)/fps;
+        time+=1/fps;
+        animateCrew(f,1/fps,time);
+      }
+      const {pose}=move(f,time,f.visualAim);
+      assert.ok(pose.every(Number.isFinite));
+      return -pose[index("Spine")+9];
+    }
+    const running=travel(.5,300);
+    f.dodgeT=.17;
+    assert.ok(travel(.14,740)>running+.2,hero+" forward dash");
+    f.dodgeT=0;
+    travel(.4,0);
+    assert.ok(f.dashLean<.001);
+    for(const angle of [Math.PI/2,Math.PI,-Math.PI/2]){
+      f.dodgeT=.17;
+      travel(.14,740,angle);
+      assert.ok(f.dashLean<.001);
+    }
+    f.dodgeT=0;
+    f.grapple={x:f.x+450*Math.cos(f.angle),y:f.y+450*Math.sin(f.angle)};
+    travel(.4,420);
+    assert.ok(f.dashLean<.001);
+    f.grapple=null;
+    if(hero==="ember"){
+      f.hero.storm=2;
+      assert.ok(travel(.5,490)>running+.2);
+      travel(.4,0);
+      assert.ok(f.blazeLean<.001);
+    }
+  }
   // Compare the same stride in local space, independent of world heading.
   for(const a of [0,1.3,Math.PI,-1.7]){
     const lean=(dx,dy)=>{

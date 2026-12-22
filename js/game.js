@@ -1293,7 +1293,6 @@ export class Game {
         if (!(this.online && f.isRemote)) this.damage(f, b.damage, attacker);
         else this.net?.send({ t: "hit", target: f.id, knife: false, w: "board", bid: b.bid || 0, leg });
         this.spark(b.x, b.y, "#f4d27a", 6);
-        if(b.owner===this.player?.id)sfx.shoot(0.35);
         return false;
       }
       if (b.cosmetic) return true;
@@ -1968,14 +1967,12 @@ export class Game {
       if(!f)return;
       if(msg.t==="bite"){
         f.bite=.36;
-        if(msg.victim){f.root=2;sfx.cue(23)}
+        if(msg.victim)f.root=2;
         f.devouring=!!msg.victim;
-        sfx.pulse(msg.victim?100:180,.32,.21);
         const victim=this.fighters.find(p=>p.id===msg.victim);
         if(victim){this.spark(victim.x,victim.y,"#ff6742",26);this.shake=4;}
       } else {
         f.impact=.3;f.impactY=msg.offset;f.heavy=msg.heavy;
-        sfx.pulse(630,.1,.07);
       }
     }
     else if (msg.t === "notice") {
@@ -2387,10 +2384,6 @@ export class Game {
         this.warning={angle:Math.atan2(killer.y-victim.y,killer.x-victim.x),end:this.time+.7};
       }
       if(killer?.isPlayer){
-        if(msg.hp>0&&this.time>=(this.confirmAt||0)){
-          sfx.impact(msg.soaked?.68:1);
-          this.confirmAt=this.time+.09;
-        }
         this.hitUntil=this.time+.16;
         this.finisher=msg.hp<=0;
       }

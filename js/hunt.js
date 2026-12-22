@@ -23,7 +23,7 @@ export function huntEvent(g,m){
     sfx.pulse(112,.55,.42);sfx.pulse(52,.75,.32);
   }else if(m.t==="pulse_hit"){
     g.spark(m.x,m.y,ice,5);
-    if(m.id===g.player.id){g.hitUntil=g.time+.13;sfx.impact()}
+    if(m.id===g.player.id)g.hitUntil=g.time+.13;
     fx.hit=g.time;
   }else{
     g.spark(m.x,m.y,drops[m.name][1],17);

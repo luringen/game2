@@ -138,7 +138,7 @@ function act(r,m){
   const {sim:g,cast,reel}=r, f=cast.get(m.id), own=m.id===reel.hero;
   switch(m.t){
     case "pulse_hit":case "supply":case "wave":huntEvent(g,m);break;
-    case "bite":if(f){f.bite=.36;f.devouring=true}sfx.cue(23);break;
+    case "bite":if(f){f.bite=.36;f.devouring=true}break;
     case "shot":
       g.onShot(m);
       g.spark(m.x,m.y,m.w==="sniper"?"#da9cff":"#fff4c2",4);
@@ -157,7 +157,7 @@ function act(r,m){
     case "arc":g.jumps.push({...m,start:g.time});g.spark(m.tx,m.ty,"#74faff",14);break;
     case "deflect":
       if(f)Object.assign(f,{impact:.3,impactY:m.offset,heavy:m.heavy});
-      sfx.pulse(630,.1,.07);break;
+      break;
     case "blast":g.explode({...m,cosmetic:true});break;
     case "loot":g.spark(m.x,m.y,gold,24);if(own)sfx.chime([523,659,784,1047]);break;
     case "hurt":
@@ -172,8 +172,6 @@ function act(r,m){
           r.shown++;
           r.notice={at:g.time,text:weaponName(m.source)+"   /   "+f.name};
         }
-      }else if(m.attacker===reel.hero&&g.time>=(r.confirmAt||0)){
-        sfx.pulse(m.soaked?620:1280,.085,.065);r.confirmAt=g.time+.09;
       }
   }
 }

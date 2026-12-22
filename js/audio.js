@@ -293,7 +293,8 @@ export class Sfx {
       this.ctx = ctx;
       for(const [i,name] of [
         [30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"],[35,"Star-Tide.wav"],
-        [36,"floraphonic-fireball-whoosh-1-179125.mp3"],[37,"floraphonic-fireball-whoosh-2-179126.mp3"]
+        [36,"floraphonic-fireball-whoosh-1-179125.mp3"],[37,"floraphonic-fireball-whoosh-2-179126.mp3"],
+        [38,"yodguard-fire-magic-6-378641.mp3"]
       ]){
         fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
@@ -393,18 +394,29 @@ export class Sfx {
     this.playEffect(this.buffers[index]?index:alternate?36:37,volume*.7);
   }
 
-  playEffect(index,volume=1) {
+  infernoLance(volume=1) {
+    // The effect decays in one second. Fade out the long noise floor.
+    this.playEffect(38,volume*.76,1);
+  }
+
+  playEffect(index,volume=1,fadeAt=null) {
     const buffer=this.buffers[index];
     if(!buffer)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
-    if(volume===1)source.connect(this.master);
+    if(volume===1&&fadeAt==null)source.connect(this.master);
     else{
       const gain=this.ctx.createGain();
       gain.gain.value=volume;
+      if(fadeAt!=null){
+        const fade=this.ctx.currentTime+fadeAt;
+        gain.gain.setValueAtTime(volume,fade);
+        gain.gain.linearRampToValueAtTime(0,fade+.25);
+      }
       source.connect(gain);gain.connect(this.master);
     }
     source.start();
+    if(fadeAt!=null)source.stop(this.ctx.currentTime+fadeAt+.25);
   }
 
   shotgun(volume=1) {

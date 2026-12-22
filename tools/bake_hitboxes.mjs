@@ -76,17 +76,19 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
       if([0,2,4].every(n=>vertices[tri.readUInt16LE(n)*24+14]!==weapon))tris.push(tri);
     }
     mesh.indices=Buffer.concat(tris);
-    poses.push([0,0,true]);
+    poses.push([0,0,"scope"]);
   }
+  if(key==="ember")poses.push([1,0,"blaze"]);
   const frames=result.bodies[key]=[];
   for(let i=0;i<headings;i++){
     const a=2*Math.PI*i/headings;
-    for(const [x,y,scoped] of poses){
+    for(const [x,y,special] of poses){
       const gait=Math.hypot(x,y);
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
-        if(scoped)f.hero={scope:5};
+        if(special==="scope")f.hero={scope:5};
+        if(special==="blaze")f.blazeLean=f.runWeight=1;
         const {pose}=move(f,stride/2.7,a);
         project(mesh,pose,a,profile.casting?profile.scale:1);
       }

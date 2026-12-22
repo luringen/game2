@@ -256,6 +256,7 @@ export function animateCrew(f,dt,time){
     }
     f.stepSpeed=0;f.hipTrail=0;
     f.drive=f.bank=f.trailX=f.trailY=0;
+    f.dashLean=f.blazeLean=0;
     f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
     f.castAge=null;
     return;
@@ -324,6 +325,11 @@ export function animateCrew(f,dt,time){
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
   f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
+  // Use actual travel relative to the rendered facing, including remote players.
+  // A grapple shares the lunge animation but does not trigger a dash pose.
+  const ahead=Math.max(0,x*c+y*s)*Math.min(1,speed/150);
+  f.dashLean=approach(f.dashLean,f.dodgeT>0?ahead:0);
+  if(f.look?.key==="ember")f.blazeLean=approach(f.blazeLean,f.hero?.storm>0?ahead:0);
   f.kick=approach(f.kick,Math.min(1,(f.recoil||0)/6));
   if(f.castAge!=null){
     f.castAge+=dt;

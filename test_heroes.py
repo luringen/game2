@@ -842,6 +842,14 @@ class Deathmatch(TestCase):
                     self.assertFalse(sim.advance(sim.shots.pop(),1))
                 self.assertEqual(bot["hp"],before-10)
 
+    def test_ember_blaze_run_silhouette(self):
+        import hitboxes
+        for stance in range(5):
+            v=dict(look="ember",stance=stance,storm_end=2)
+            sprint=hitboxes.frame(v,1)
+            ordinary=hitboxes.frame(v,2)
+            self.assertEqual(sprint!=ordinary,stance==1)
+
     def test_projected_head_hits_and_empty_space_misses(self):
         import hitboxes
         for key in server.LOOKS:

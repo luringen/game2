@@ -134,7 +134,8 @@ function lanternRig(anchors){
     const power=Math.max(thrust,.75*reel);
     const twist=.074*float-.14*turn+.31*thrust-.19*kick-.48*reel;
     const glide=clamp(Math.hypot(x,y));
-    const lean=.09*glide+.33*forward+.29*rush+.036*float+.11*thrust-.16*kick-.19*reel+.14*(f.drive||0);
+    const dash=f.dashLean||0;
+    const lean=.09*glide+.33*forward+.29*rush+.26*dash+.036*float+.11*thrust-.16*kick-.19*reel+.14*(f.drive||0);
     const tilt=.30*side+.105*turn+.032*drift+.09*(f.bank||0);
     // Enlarge the lantern around its collar. Keep the grille facing up
     // towards the camera a little more when travelling across the screen.
@@ -145,7 +146,7 @@ function lanternRig(anchors){
     pivot(offhand,anchors.LeftForeArm,.23*reel,-.35-.31*reel+.18*float,0);
     pivot(left,anchors.LeftArm,.31*thrust,-.14+.24*thrust-.84*reel-.43*kick-.14*forward+.12*wave,.18+.14*thrust);
     pivot(torso,anchors.Spine,twist,lean,tilt);
-    pivot(tail,anchors.Tail,-.65*(f.hipTrail||0)+.22*drift,.54*forward+.35*rush,.48*side+.16*float);
+    pivot(tail,anchors.Tail,-.65*(f.hipTrail||0)+.22*drift,.54*forward+.35*rush+.15*dash,.48*side+.16*float);
     adjust(pose,all,0,0,0,0,.033*drift+.045*side,.09*kick-.058*thrust,.046+.082*wave-.075*rush+.04*reel);
     const project=(bone,anchor)=>{
       const [u,v,w]=point(bone,anchor);
@@ -195,7 +196,8 @@ function vortexRig(anchors){
     const active=f.gunSlot==="r"?1:0;
     const twist=(active?1:-1)*(.35*shot-.16*recoil)+.073*flow-.13*bank;
     const lead=runLean(forward,f.runWeight||0,rush)*(1-.55*fall);
-    const lean=.19*forward+.22*lead+.13*(f.drive||0)+.25*rush+.035*flow+.13*gust-.16*fall+.1*shot;
+    const dash=f.dashLean||0;
+    const lean=.19*forward+.22*lead+.13*(f.drive||0)+.25*rush+.51*dash+.035*flow+.13*gust-.16*fall+.1*shot;
     const tilt=.17*side+.11*(f.bank||0)+.13*bank+.035*drift;
     const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.115*fall+.07*wrath-.09*rush;
     for(const [i,arm] of arms.entries()){
@@ -212,7 +214,7 @@ function vortexRig(anchors){
     enlarge(pose,head,anchors.Head,1.19,1.13);
     turn(head,anchors.Head,-.68*twist+.07*bank-.13*c,-.39-.55*lean+.035*wave,-.57*tilt);
     turn(torso,anchors.Spine,twist,lean,tilt,0,0,.026*flow);
-    turn(funnel,anchors.Vortex,-.62*(f.hipTrail||0),-.24*forward+.46*lead-.18*rush,.26*side,.043*flow,.03*drift,-.06*wave);
+    turn(funnel,anchors.Vortex,-.62*(f.hipTrail||0),-.24*forward+.46*lead-.18*rush+.68*dash,.26*side,.043*flow,.03*drift,-.06*wave);
     turn(all,[0,0,0],0,0,0,.04*drift+.035*side,.024*flow,hover);
     const hands=arms.map(({palm,sign,hand})=>{
       const i=palm[0];
@@ -304,20 +306,23 @@ export function rigFor(anchors,profile){
     const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist-.53*aim;
     // Let the swing or charge supply its own weight at impact.
     const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
+    const dash=(f.dashLean||0)*(1-leap)*(1-.6*strike);
+    const blaze=ember?(f.blazeLean||0)*grounded:0;
     const lean=(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
+      +(ember?.52:.64)*dash+.43*blaze
       +.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath+.105*aim-.088*recoil;
     const bank=.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
     const shift=(ember?-.057:.035)*pass+.02*side+.01*sway-.04*draw+.045*strike;
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
     const sink=stance+.086*land+.085*rush+.083*motion.tuck;
-    const advance=-.08*strike+.038*draw-.035*lead;
+    const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze;
     enlarge(pose,head,anchors.Head,profile.casting?1.06:1.2,profile.casting?1.06:1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
     if(ember){
       // Scarf weights on this sculpt belong to the tail behind the hips.
       rotate(scarf,anchors.Scarf,yaw*.5+.22*turn+.18*step-.13*pass+.08*sway,
-        -.06*run-.08*(f.drive||0),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
+        -.06*run-.08*(f.drive||0)-.16*(blaze+dash),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
     }else rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
     rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.24*aim+.032*breath,-.62*bank);
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,.019*breath-sink);
@@ -336,8 +341,8 @@ export function rigFor(anchors,profile){
       const lateral=side*stride;
       const spread=profile.rifle?.167+.04*aim:ember?.255-.042*g:.247;
       const target=[spread*sign*Math.cos(yaw)+lateral*(ember?.435:sign*lateral<0?.31:.435),
-        b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+.18*sign*leap-.085*sign*strike,
-        b[2]+lift*lift*(.126+.068*run)+(.20+.09*sign)*leap+.095*rush];
+        b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+(.06+.16*sign)*dash+.18*sign*leap-.085*sign*strike,
+        b[2]+lift*lift*(.126+.068*run)+(.20+.09*sign)*leap+.095*rush+.065*sign*dash];
       const roll=ember?lift*(-.24+.32*forward*step*sign):-.22*lift;
       plant(pose,limb,hip,target,yaw*.72-sign*.045,roll+.25*leap);
     }
@@ -346,10 +351,10 @@ export function rigFor(anchors,profile){
       // The sculpt already grips the stock. Turn it as a rigid unit, then
       // solve both elbows from the new wrist positions, including recoil.
       const grip=anchors.Rifle;
-      const rest=.105*counter+.05*sway-.1*turn;
+      const rest=.105*counter+.05*sway-.1*turn-.3*dash;
       rotate(rifle,grip,rest*(1-aim)-1.316*aim,0,0);
       rotate(rifle,grip,0,.157*aim-.105*recoil,-.045*pass*(1-aim),
-        shift+.058*aim,advance+.056*recoil-.035*forward-.111*aim,
+        shift+.058*aim,advance+.056*recoil-.035*forward-.111*aim-.24*dash,
         .344*aim+.018*breath+.025*pass-sink);
       for(const limb of limbs){
         const palm=point(rifle[0],limb.hand);
@@ -366,10 +371,10 @@ export function rigFor(anchors,profile){
         const {sign,arm,glove,lowerArm}=limb;
         const shoulder=point(chest[0],arm);
         const fire=sign<0?cast:0;
-        const swing=sign*(.36*drive-.09*pass*forward+.21*follow);
+        const swing=sign*(.36*drive-.09*pass*forward+.21*follow+.15*dash);
         const guard=.095*run+.10*rush+.036*breath;
         const palm=[shift+sign*(.50-.045*run-.21*fire)+.12*side*step*(1-fire),
-          -.24+(swing-.065*run)*(1-fire)-.40*fire+advance,
+          -.24+(swing-.065*run+.11*blaze)*(1-fire)-.40*fire+advance,
           -.105-sink+(guard-.36*swing)*(1-fire)+.46*fire];
         reach(pose,limb,shoulder,palm,twist);
         for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
@@ -386,6 +391,9 @@ export function rigFor(anchors,profile){
     const roll=.26+.085*step-.87*cut,cr=Math.cos(roll),sr=Math.sin(roll);
     const ax=[k*u,k*v,h],ay=[-v,u,0],azimuth=[-u*h,-v*h,k];
     const center=point(chest[0],[.01-.18*motion.raise,-.482-.038*cut,-.049+.032*pass+motion.height]);
+    // Carry the axe clear of the lead knee as the shoulders pitch down.
+    center[1]-=.17*dash;
+    center[2]+=.28*dash;
     // Pull the grip back within reach of both shoulders without changing
     // the blade angle, hand spacing, or the scale of the weapon.
     for(const limb of limbs)limb.shoulder=point(chest[0],limb.arm);

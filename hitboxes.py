@@ -29,8 +29,13 @@ def frame(v, now, *, ground=False):
         return _DEFAULT, 0
     heading = round(v.get("a",0)*(_HEADINGS/(2*pi))) % _HEADINGS
     count = len(frames)//_HEADINGS
-    aiming = count>5 and v.get("scope_end",0)>now and v.get("rounds",0)>0
-    body = frames[heading*count+(5 if aiming else v.get("stance",0))]
+    stance_id = v.get("stance",0)
+    if count>5:
+        if v["look"]=="corsair" and v.get("scope_end",0)>now and v.get("rounds",0)>0:
+            stance_id = 5
+        elif v["look"]=="ember" and stance_id==1 and v.get("storm_end",0)>now:
+            stance_id = 5
+    body = frames[heading*count+stance_id]
     lift = 0
     if v.get("air",0)>now:
         lift = 62*sin(pi*min(1,(v["air"]-now)/v["air_duration"]))
