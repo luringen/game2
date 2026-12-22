@@ -129,9 +129,10 @@ function lanternRig(anchors){
     const hook=Math.max(pulse(hookAge,0,.082,.39),.78*tension,f.grapple?rush:0);
     const age=t-(f.firedAt??-10),heavy=f.gunSlot==="r";
     const spread=t-(f.scatterAt??-10);
-    const thrust=Math.max(hook,pulse(age,0,.068,heavy?.45:.31),pulse(spread,0,.075,.41));
+    const summon=pulse(t-(f.prisonAt??-10),0,.19,.56);
+    const thrust=Math.max(hook,pulse(age,0,.057,heavy?.45:.31),pulse(spread,0,.06,.41));
     const kick=Math.max(pulse(age,.065,.132,heavy?.43:.29)*(heavy?1:.54),pulse(spread,.075,.16,.43));
-    const power=Math.max(thrust,.75*reel);
+    const power=Math.max(thrust,.75*reel,summon);
     const twist=.074*float-.14*turn+.31*thrust-.19*kick-.48*reel;
     const glide=clamp(Math.hypot(x,y));
     const dash=f.dashLean||0;
@@ -141,10 +142,12 @@ function lanternRig(anchors){
     // towards the camera a little more when travelling across the screen.
     enlarge(pose,head,anchors.Head,1.29,1.16);
     pivot(head,anchors.Head,-.74*twist-.38*c+.08*turn,-.35-.34*lean+.035*wave,-.68*tilt);
-    pivot(cuff,anchors.RightForeArm,0,-.8-.22*thrust-.67*kick-.52*reel+.105*wave,0);
+    // Let the elbow drop and the blade hang outside the coat between shots.
+    const lift=Math.max(thrust,kick,reel,summon);
+    pivot(cuff,anchors.RightForeArm,0,-.30-.50*lift-.22*thrust-.67*kick-.52*reel+.085*wave,0);
     pivot(right,anchors.RightArm,.34*thrust-.14*reel,-.11-.31*thrust+.14*kick+.065*drift,.06+.08*side);
     pivot(offhand,anchors.LeftForeArm,.23*reel,-.35-.31*reel+.18*float,0);
-    pivot(left,anchors.LeftArm,.31*thrust,-.14+.24*thrust-.84*reel-.43*kick-.14*forward+.12*wave,.18+.14*thrust);
+    pivot(left,anchors.LeftArm,.31*thrust,-.14+.24*thrust-.84*reel-.43*kick-1.42*summon-.14*forward+.12*wave,.18+.14*thrust);
     pivot(torso,anchors.Spine,twist,lean,tilt);
     pivot(tail,anchors.Tail,-.65*(f.hipTrail||0)+.22*drift,.54*forward+.35*rush+.15*dash,.48*side+.16*float);
     adjust(pose,all,0,0,0,0,.033*drift+.045*side,.09*kick-.058*thrust,.046+.082*wave-.075*rush+.04*reel);
@@ -155,10 +158,10 @@ function lanternRig(anchors){
     const aura=[project(head[0],anchors.Head),project(tail[0],[0,0,-.8])];
 
     // Twist the wrist before extending, then pull the shaft back with the elbow.
-    const raised=.29+.085*float-.12*forward;
-    const pitch=raised+(1.76+.32*s-raised)*thrust-.35*kick-.45*reel;
+    const rest=2.38+.065*float+.19*forward;
+    const pitch=rest+(1.58+.22*s-rest)*thrust-.72*kick-.65*reel-1.83*summon*(1-thrust);
     adjust(pose,blade,0,-.84*c*thrust,0,0,0,0,0);
-    adjust(pose,blade,0,.14*twist,pitch,-.37+.54*thrust-.32*reel+.075*drift,...point(hand,anchors.RightHand));
+    adjust(pose,blade,0,.14*twist,pitch,-.78+.41*lift+.54*thrust-.32*reel+.075*drift,...point(hand,anchors.RightHand));
     for(let j=0;j<3;j++)pose[weapon+12+j]+=.34*pose[weapon+8+j];
     const socket=point(weapon,[0,0,.585]),[u,v,w]=socket;
     return {pose,power,leap:0,socket,aura,clock,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};

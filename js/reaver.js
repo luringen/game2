@@ -22,7 +22,14 @@ function aftercut(c,f,t,hilt,edge,cut){
     c.beginPath();c.moveTo(...a.hilt);c.lineTo(...a.edge);c.lineTo(...b.edge);c.lineTo(...b.hilt);
     c.fillStyle="#ff152553";c.fill();
     c.beginPath();c.moveTo(...a.edge);c.lineTo(...b.edge);
-    c.strokeStyle="#ff264b98";c.lineWidth=2.6;c.stroke();
+    c.strokeStyle="#ff264b98";c.lineWidth=4;c.stroke();
+    c.strokeStyle="#ffcc95";c.lineWidth=1.3;c.stroke();
+    // Filaments trace the bevel itself, never a full hit-range overlay.
+    for(const k of [.48,.79]){
+      c.beginPath();
+      for(const row of [a,b])c.lineTo(row.hilt[0]*(1-k)+row.edge[0]*k,row.hilt[1]*(1-k)+row.edge[1]*k);
+      c.strokeStyle=k>.6?"#ff633a":"#ff1737";c.stroke();
+    }
     c.strokeStyle="#ffddd0";c.lineWidth=.68;c.stroke();
   }
   c.restore();

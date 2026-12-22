@@ -24,6 +24,8 @@ KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 M2_COOLDOWN = 2.8
+CAGE_RADIUS, CAGE_HEIGHT = 360, 232  # Horizontal radius and vertical half-span on the floor
+CAGE_DURATION, CAGE_INTERVAL, CAGE_EXIT = 5, .5, 22
 BEAM_CHARGE, BEAM_DURATION = .4, 2.4
 BEAM_RANGE, BEAM_RADIUS = 960, 19
 BEAM_DAMAGE, BEAM_INTERVAL = 15, .2
@@ -76,7 +78,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(stance=0,jump_until=0,rift_slow=0,rift_busy=0,wrath_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(stance=0,jump_until=0,caged=False,rift_slow=0,rift_busy=0,wrath_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -88,12 +90,11 @@ def cap(p):
 
 
 # Add pirate keys here as their Q/E/R kits are approved again.
-ACTIVE_KITS = {"rift"}
+ACTIVE_KITS = {"rift","wick"}
 
 def rank(p,slot):
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
     if p["look"]=="ember" and slot in ("q","e","r"):return 0
-    if p["look"]=="wick" and slot in ("q","e","r"):return int(slot!="r")
     if slot in ("q","r") and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
@@ -109,6 +110,7 @@ def spec(p,slot):
     if p["look"]=="wick":
         if slot=="q":return 7,7,350
         if slot=="e":return 8,8,745
+        if slot=="r":return 4,arcana.skill("wick","r")[2],800
     if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
     if slot=="r" and p["look"]=="jarl":return BEAM_DAMAGE,50,BEAM_RANGE
     if slot=="thunder":return 44,5,670
@@ -140,8 +142,12 @@ def channeling(p,now):
 def stationary(p,now):
     return scoped(p,now) or channeling(p,now)
 
+def slow_factor(p,now):
+    if p.get("caged"):return .60
+    return .65 if p.get("rift_slow",0)>now else 1
+
 def movement(p,now):
-    slow=.65 if p.get("rift_slow",0)>now else 1
+    slow=slow_factor(p,now)
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost*slow
@@ -218,10 +224,10 @@ class Arena:
     def emit(self,kind,**data):
         self.api.broadcast(self.room,dict(t="hero",kind=kind,**data))
 
-    def targets(self,p):
+    def targets(self,p,include_dodge=False):
         if not self.practice:
             for v in self.room["players"].values():
-                if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and not v["dodge"]:
+                if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and (include_dodge or not v["dodge"]):
                     yield v
         if not p.get("npc"):
             for v in self.units:
@@ -372,6 +378,14 @@ class Arena:
             self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
                       slot="r",scoped=True,x=p["x"],y=p["y"],a=a,n=1)
             self.projectile(p,a,"round",0,length,1680,12)
+            return
+        if slot=="r" and key=="wick":
+            x,y=arcana.point(pos(p),a,arcana.clamp(d,length))
+            cage=dict(p=p,slot="prison",x=x,y=y,r=CAGE_RADIUS,end=now+CAGE_DURATION,
+                      damage=damage,inside={},escaped={})
+            self.zones.append(cage)
+            self.prison(cage)
+            self.emit("prison",id=p["id"],look=key,x=x,y=y,a=a)
             return
         if slot=="r" and key=="jarl":
             p.update(wrath_end=now+BEAM_CHARGE+BEAM_DURATION,beam_goal=a,a=a,
@@ -671,7 +685,37 @@ class Arena:
                          rope=None,hook_until=0,dash_end=0,vortex_end=0)
         return now<z["end"]
 
+    def prison(self,z):
+        now,p=self.now,z["p"]
+        if not p["alive"] or p["look"]!="wick":return False
+        # The six wall bases use the same hexagon as the renderer. Test the
+        # actor's ground point, independent of the animated weapon and cape.
+        inside={}
+        for v in self.targets(p,include_dodge=True):
+            if self.api.allies(p,v):continue
+            key=v["id"]
+            dx,dy=v["x"]-z["x"],v["y"]-z["y"]
+            edge=max(abs(dy)/CAGE_HEIGHT,abs(dx)/z["r"]+.5*abs(dy)/CAGE_HEIGHT)
+            due=z["inside"].get(key)
+            if edge<=1:
+                if due is None:due=now+CAGE_INTERVAL
+                if due<=min(now,z["end"])+1e-7:
+                    if not v.get("dodge"):
+                        self.hit(p,v,z["damage"],"prison",atan2(dy,dx))
+                    due+=CAGE_INTERVAL
+                if v["hp"] and now+1e-7<z["end"]:
+                    inside[key]=due
+                    v["caged"]=True
+            elif due is not None and now<z["end"] and now>=z["escaped"].get(key,0):
+                # Count a crossing even during a dash. Suppress boundary jitter.
+                z["escaped"][key]=now+1
+                if self.hit(p,v,CAGE_EXIT,"escape",atan2(dy,dx)):
+                    self.emit("chainBreak",id=p["id"],look="wick",x=z["x"]+dx/edge,y=z["y"]+dy/edge)
+        z["inside"]=inside
+        return now+1e-7<z["end"]
+
     def update_zone(self,z,dt,motion=None):
+        if z["slot"]=="prison":return self.prison(z)
         if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
         if z["slot"]=="thunder":
             if self.now<z["end"]:return True
@@ -816,6 +860,8 @@ class Arena:
         for p in self.room["players"].values():
             if channeling(p,now):self.channel_beam(p,dt)
         self.shots=[b for b in self.shots if self.advance(b,dt,motion)]
+        # Rebuild the union so overlapping prisons never multiply the slow.
+        for v in [*self.room["players"].values(),*self.units]:v["caged"]=False
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
@@ -949,7 +995,7 @@ class Arena:
                 v.update(wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
             return
         speed=186 if role=="crab" else 124
-        step=min(d,dt*speed*(.65 if v.get("rift_slow",0)>now else 1)*(.55 if v["brine"]>now else 1))
+        step=min(d,dt*speed*slow_factor(v,now)*(.55 if v["brine"]>now else 1))
         for offset in (0,.8,-.8,1.5,-1.5):
             a=v["a"]+offset
             u,w=v["x"]+step*cos(a),v["y"]+step*sin(a)
@@ -996,5 +1042,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move")],
+                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move")],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

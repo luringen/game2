@@ -46,3 +46,29 @@ controls(g,player,()=>true,true,null,{shotTap:true},false);
 update(0);
 assert.deepEqual(heard,[["playEffect","storm-beam"],["stop","storm-beam"]]);
 console.log("Tempest hands, local-only sounds, steering lock and interruption OK");
+
+// Only accepted local casts make sound. Neither a damage tick nor an
+// additional player crossing the perimeter should replay the cast.
+heard.length=0;
+for(const f of [remote,player]){
+  f.look={key:"rift"};
+  for(const slot of ["a","a","a","s","q","e","r","move"]){
+    for(const kind of ["riftCast","riftHit"])heroEvent(g,{kind,slot,id:f.id,look:"rift",x:0,y:0,a:0});
+  }
+  f.look={key:"wick"};
+  for(const kind of ["prison","chainBreak","impact"])heroEvent(g,{kind,id:f.id,look:"wick",x:1,y:2,a:0});
+  if(!f.isPlayer)assert.deepEqual(heard,[]);
+}
+sfx.dodge("rift");
+assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","swing-2","swing-3","shockwave",
+  "upheaval","groundbreaker","shipbreaker","hellrush","soul-prison","veil-step"]);
+const sent=[];
+g.net={send:msg=>sent.push(msg)};
+g.screenToWorld=()=>({x:player.x-300,y:player.y+400});
+player.hero={cds:[0,0,0,0]};
+for(let i=0;i<2;i++)controls(g,player,key=>key==="KeyR",false,null,{},false);
+assert.equal(sent.length,1);
+assert.equal(sent[0].slot,"r");
+assert.equal(sent[0].d,500);
+assert.equal(sent[0].a,Math.atan2(400,-300));
+console.log("Wick aim and Ghoststep cast audio OK");

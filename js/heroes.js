@@ -28,7 +28,6 @@ for(const [key,color] of [
 Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
-kits.wick.skills[2]=["Locked","Unavailable",0,0,1,"curse"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
@@ -40,6 +39,7 @@ kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",h
 export const gates=[[1],[1],[1]],portGates=gates;
 
 // Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
+const ghostCasts={s:"shockwave",q:"upheaval",e:"groundbreaker",r:"shipbreaker",move:"hellrush"};
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral",mobility:"stormflight"};
 export const beamDuration=2.8,beamLive=2.4;
 
@@ -135,6 +135,10 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f["held"+slot]=down;
     if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
+    if(slot==="r"&&key==="wick"&&!h.skillsPaused){
+      send("r",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
+      continue;
+    }
     if(slot==="e"&&key==="jarl"){
       send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
@@ -160,6 +164,14 @@ export function heroEvent(g,m){
     }
     return;
   }
+  if(m.kind==="prison"){
+    if(f){
+      f.prisonAt=g.time;
+      f.wickAim={a:m.a,until:g.time+.38};
+      if(f.isPlayer)sfx.playEffect("soul-prison");
+    }
+    return;
+  }
   if(m.kind==="launch"&&m.look==="rift"){
     g.spark(m.x,m.y,"#ff8b38",12);
     return;
@@ -180,7 +192,12 @@ export function heroEvent(g,m){
             duration:m.duration,start:performance.now(),cast:f.riftCast};
         }
       }
-      if(local)sfx.brush(m.slot==="r"?.58:.19,230,1100,.065);
+      if(local){
+        if(m.slot==="a"){
+          f.swingVoice=(f.swingVoice||0)%3+1;
+          sfx.playEffect("swing-"+f.swingVoice);
+        }else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
+      }
     }else{
       const big=m.slot==="r";
       if(local&&!g.calm&&m.slot!=="a")g.shake=big?5:2;
@@ -191,7 +208,7 @@ export function heroEvent(g,m){
           f.leap.tx=m.x;f.leap.ty=m.y;f.leap.landed=true;
         }
       }
-      if(m.slot==="a"||m.slot==="move")return;
+      if(m.slot==="a")return;
       const list=g.heroFX??=[];
       if(list.length>=48)list.shift();
       list.push({...m,start:g.time});

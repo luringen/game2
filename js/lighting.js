@@ -255,7 +255,7 @@ export function animateCrew(f,dt,time){
     }
     if(f.look?.key==="wick"){
       f.wickAim=f.glaive=null;
-      f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=undefined;
+      f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
     f.stepSpeed=0;f.hipTrail=0;
     f.drive=f.bank=f.trailX=f.trailY=0;

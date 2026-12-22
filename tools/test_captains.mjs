@@ -120,6 +120,14 @@ for(const [hero,profile] of Object.entries(profiles)){
     continue;
   }
   if(locomotion==="lantern"){
+    for(const a of [0,1.57,3.14,-1.57]){
+      const height=(t)=>{
+        const {socket,pose}=move({firedAt:1},t,a);
+        return socket[2]-point(pose,index("RightHand"),anchors.RightHand)[2];
+      };
+      assert.ok(height(0)<-.35&&height(1.7)<-.35);
+      assert.ok(height(1.12)>height(0)+.33);
+    }
     for(let i=0;i<120;i++){
       const {pose,tip,socket}=move({hookAt:0,scatterAt:1,firedAt:.7,walkX:1},i/60,i*.05);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));

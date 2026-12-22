@@ -88,7 +88,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"rift":"","wick":"r","jarl":"e","corsair":"qe"}.get(key,"qer")
+                locked={"rift":"","wick":"","jarl":"e","corsair":"qe"}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -671,7 +671,69 @@ class Deathmatch(TestCase):
         self.assertEqual(p["cd"]["q"],self.now+7)
         self.advance(5)
         self.assertEqual(v["hp"],136-49)
-        self.assertFalse(heroes.rank(p,"r"))
+
+    def test_prison_hex_and_exit(self):
+        p,v=self.wick,self.rook
+        self.sim.cast(p,"r",0,200)
+        self.sim.cast(p,"r",1,500)
+        self.assertEqual(self.sim.snapshot()["zones"],[[p["id"],"prison",1300,1220,360,5,232,5]])
+        self.assertEqual(p["cd"]["r"],self.now+30)
+        self.assertEqual(heroes.movement(p,self.now),1)
+        self.assertEqual(heroes.public(v,self.now)["move"],.6)
+        hp=v["hp"]
+        self.advance(10)
+        self.assertEqual(v["hp"],hp-4)
+        # Test the diagonal chain halfway between the right and top vertices.
+        v.update(x=1570,y=1104)
+        self.advance()
+        self.assertTrue(v["caged"])
+        v.update(x=1571,dodge=True,dash_end=self.now+.14)
+        self.advance(2)
+        self.assertEqual(v["hp"],hp-4-22)
+        self.assertEqual(heroes.movement(v,self.now),1)
+        v["x"]=1569
+        self.advance()
+        v["x"]=1572
+        self.advance(4)
+        self.assertEqual(v["hp"],hp-4-22)
+        v.update(x=1300,dodge=False)
+        self.advance(25)
+        v["y"]=1453
+        self.advance()
+        self.assertEqual(v["hp"],hp-12-44)
+
+    def test_prison_duration_allies_and_range(self):
+        p,v,ally,other=self.wick,self.rook,self.hex,self.pearl
+        p.update(team="A")
+        ally.update(team="A",x=1850)
+        v.update(x=1900)
+        other.update(x=1539)
+        hp=v["hp"]
+        self.sim.cast(p,"r",0,3000)
+        self.assertEqual(self.sim.zones[0]["x"],1900)
+        self.assertFalse(ally["caged"] or other["caged"])
+        self.advance(100)
+        self.assertFalse(self.sim.zones)
+        self.assertEqual(v["hp"],hp-40)
+        self.assertEqual(heroes.movement(v,self.now),1)
+        self.assertEqual(ally["hp"],heroes.cap(ally))
+        self.assertEqual(other["hp"],heroes.cap(other))
+
+    def test_prison_practice_and_cleanup(self):
+        p=self.wick
+        p.update(x=3000,y=502)
+        sim=self.sim=heroes.Arena(server,self.room,True)
+        heroes.reset(p,True)
+        sim.now=self.now
+        sim.cast(p,"r",0,410)
+        v=sim.units[1]
+        hp=v["hp"]
+        self.advance(11)
+        self.assertEqual(v["hp"],hp-4)
+        self.assertEqual(self.rook["hp"],heroes.cap(self.rook))
+        p["alive"]=False
+        self.advance()
+        self.assertFalse(sim.zones or v["caged"])
 
     def test_every_kit(self):
         for key in heroes.KITS:
@@ -682,7 +744,7 @@ class Deathmatch(TestCase):
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
                     self.sim.cast(self.wick,slot,0,100)
-                    if key=="corsair" and slot in "qe" or key=="ember" and slot in "qer" or key=="wick" and slot=="r":continue
+                    if key=="corsair" and slot in "qe" or key=="ember" and slot in "qer":continue
                     self.assertGreater(self.wick["cd"][slot],self.now)
                     self.advance(18)
                     json.dumps(self.sim.snapshot())
@@ -1415,9 +1477,6 @@ class Deathmatch(TestCase):
                 for slot in ("s","q","e","r"):
                     p.update(level=1)
                     await send(p,slot)
-                    if slot=="r" and p["look"]=="wick":
-                        self.assertNotIn(slot,p["cd"])
-                        continue
                     self.assertGreater(p["cd"][slot],self.now)
                     self.now+=.5
         with patch.dict(server.rooms,{"test":self.room}):

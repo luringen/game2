@@ -44,7 +44,7 @@ export const arsenal = {
     ["Void Volley","Seven orbs. Pin first or close the distance for maximum damage.",5,"barrage"],
     ["Omega Beam","Pierce the whole map after 0.7s. Execute pinned or stunned targets.",27,"sniper"],
     ["Night Pounce","Leap forward toward your aim.",7,"jet"]],
-  "wick":[null,null,["Lantern Wake","Detonate three ghost flames in sequence. Each steals health.",23,"curse"]],
+  "wick":[null,null,["Soul Prison","Trap an area for 5s. Enemies move 40% slower and take 4 damage every 0.5s, plus 22 on exit.",30,"prison"]],
   "dredge":[null,null,["Abyssal Barrage","Three overlapping depth blasts across your aim line.",25,"bomb"]],
   "jet":[null,["Venom Star","Throw a piercing star that slows targets for 2s.",6,"pierce"],["Jade Tempest","Three staggered fans of throwing stars.",22,"barrage"],["Rocket Boots","Sprint for 1s at 235% speed.",8,"jet"]],
   "astra":[null,["Tidal Wall","A wave launches enemies for 0.75s.",10,"wave"],["Shellquake","Pull enemies in, then stun them with a second shockwave.",25,"slam"],["Sky Ascension","Fly for 2s with invulnerability and 55% extra speed.",16,"wave"]]

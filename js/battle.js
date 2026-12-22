@@ -1,4 +1,5 @@
-import {riftZone,fissure,shockBlade} from "./rift.js";
+import {soulPrison,brokenChain} from "./soul-prison.js";
+import {riftZone,fissure,shockBlade,ghostWake,hellfire} from "./rift.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {magicArt,missile} from "./arcana.js";
@@ -417,7 +418,8 @@ export function battleArt(c,g,view){
   if(b.orbs)practiceDeck(c,b,t);
   magicArt(c,g,t);
   for(const f of g.fighters){
-    const blaze=f.look.key==="ember"||f.look.key==="rift";
+    if(f.look.key==="rift"&&!g.calm&&!f.respawn)ghostWake(c,f,g.time);
+    const blaze=f.look.key==="ember";
     if(f.look.key!=="ember"&&f.look.key!=="jet"&&!f.embers?.length)continue;
     const trail=f.embers??=[];
     while(trail.length&&g.time-trail[0].born>.67)trail.shift();
@@ -429,6 +431,10 @@ export function battleArt(c,g,view){
     for(const {x,y,born} of trail){
       const size=Math.max(0,1-(g.time-born)/.67);
       c.globalAlpha=size*.8;
+      if(f.look.key==="rift"){
+        if(!g.calm&&size>0)hellfire(c,x,y,size,t,born);
+        continue;
+      }
       if(blaze){
         glow(c,x,y,27*size,"#ff4800af");
         const sway=Math.sin(t*16+born*30)*6;
@@ -524,14 +530,28 @@ export function battleArt(c,g,view){
     c.restore();
   }
   for(const z of b.zones){
+    if(z[1]==="prison"){
+      if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
+      const owner=g.fighters.find(f=>f.id===z[0]);
+      const enemy=g.place!=="hub"&&z[0]!==g.netId&&!(owner?.team&&owner.team===g.player?.team);
+      soulPrison(c,z,enemy,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),t,g.calm);
+      continue;
+    }
     if(z[1].startsWith("rift_")){
-      riftZone(c,z,z[0]===g.netId,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))));
+      riftZone(c,z,z[0]===g.netId,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);
       continue;
     }
     if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);continue}
     const [id,,x,y,,left,key,a,delay]=z;
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
+  }
+  // Ground fractures and loose chain links go beneath practice actors too.
+  for(const m of g.heroFX||[]){
+    const age=g.time-m.start;
+    if(age<0||age>=.59)continue;
+    if(m.kind==="riftHit")fissure(c,m,age,g.calm);
+    else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
   }
   // Run the long discharge under bodies and nameplates. Only the two
   // short hand-to-focus connections need the post-character pass.
@@ -581,10 +601,7 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="riftHit"){
-      if(age<.41)fissure(c,m.x,m.y,m.r,m.a,age);
-      continue;
-    }
+    if(m.kind==="chainBreak"||m.kind==="riftHit")continue;
     if(m.kind==="thunder"){
       if(!g.calm)thunderHit(c,m,age);
       c.save();c.globalAlpha*=g.calm?1:.56;

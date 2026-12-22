@@ -5,6 +5,10 @@ const tempestClips=[
   "gather","thunderfall","storm-beam","stormflight","slipstream"
 ];
 
+const ghostClips=[
+  "swing-1","swing-2","swing-3","shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
+];
+
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, time);
@@ -50,9 +54,9 @@ export class Sfx {
     this.music.loop=true;
     this.music.volume=this.musicVolume;
     this.choose=this.makeClip("sfx/update/choose.mp3");
-    this.seal=this.makeClip("sfx/update/Seal.wav");
-    this.seal.volume=.48;
-    this.tap=this.makeClip("sfx/update/MenuTap.wav");
+    this.seal=this.makeClip("sfx/update/OakSeal.wav");
+    this.seal.volume=.44;
+    this.tap=this.makeClip("sfx/update/OakTap.wav");
     this.tap.volume=.43;
   }
 
@@ -240,7 +244,7 @@ export class Sfx {
   }
 
   gateSlide(){
-    // Seal.wav contains the latch at the end of the 1200 ms closing motion.
+    // OakSeal.wav contains the latch at the end of the 1200 ms closing motion.
     this.playMenuClip(this.seal);
   }
 
@@ -301,6 +305,8 @@ export class Sfx {
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
+        ["soul-prison","wick/soul-prison.wav"],
+        ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
         fetch("sfx/"+path).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
@@ -388,7 +394,7 @@ export class Sfx {
   }
 
   dodge(look) {
-    this.playEffect(look==="jarl"?"slipstream":34);
+    this.playEffect(look==="jarl"?"slipstream":look==="rift"?"veil-step":34);
   }
 
   powerup() {

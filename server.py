@@ -2299,7 +2299,7 @@ def tick_bots(room, dt, now):
             bot["a"]=aim
             priority=("r","q","e","thunder","s","a")
             if bot["look"]=="wick":
-                priority=("e","q","s","a")
+                priority=("r","e","q","s","a")
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             for slot in priority:
