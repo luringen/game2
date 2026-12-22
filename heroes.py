@@ -315,8 +315,7 @@ class Arena:
         self.zones=[z for z in self.zones if z["p"] is not p]
 
     def start_cooldown(self,p,slot,delay):
-        # The lounge and practice range share one arena. Only matches spend
-        # cooldowns. Active casts, movement and crowd control keep their timers.
+        # The lounge and range waive ability cooldowns, including scoped rounds.
         if not self.practice:p["cd"][slot]=self.now+delay
 
     def cast(self,p,slot,a,d=300,drag=None):
@@ -375,7 +374,9 @@ class Arena:
             return
         if key=="tick" and slot=="move" and rewind_wait(p,now)>1e-6:return
         damage,cd,length=spec(p,slot)
-        self.start_cooldown(p,slot,cd)
+        # Ordinary attacks keep their normal cadence in every mode.
+        if slot=="a":p["cd"][slot]=now+cd
+        else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
         if key=="ember" and slot=="e":
             self.dragon_breath(p,a,damage,length)

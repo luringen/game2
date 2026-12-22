@@ -134,7 +134,7 @@ export function abilities(h){
   add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+(h.lounge?"":" · "+max+"s"),
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:scope?"scope":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });

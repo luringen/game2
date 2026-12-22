@@ -3,6 +3,7 @@
 const sheet=new Image();
 sheet.decoding="async";
 sheet.src=new URL("../img/dragon-breath.png",import.meta.url).href;
+export const breathDuration=1.3;
 const tau=Math.PI*2;
 function halo(c,x,y,r,tint){
   const light=c.createRadialGradient(x,y,0,x,y,r);
@@ -56,8 +57,27 @@ function shimmer(c,x,y,age){
   c.restore();
 }
 
+// Blend adjacent atlas frames on a reusable surface so a longer burn stays smooth.
+let flame;
+function flameFrame(u){
+  if(!flame){
+    const patch=document.createElement("canvas");
+    patch.width=352;patch.height=576;
+    flame=patch.getContext("2d");
+  }
+  // Bring the cone out quickly, then linger on the full flames.
+  const frame=19*(u+.075*Math.sin(tau*u)),index=Math.floor(frame),mix=frame-index;
+  for(let i=0;i<2;i++){
+    const n=Math.min(19,index+i);
+    flame.globalCompositeOperation=i?"lighter":"copy";
+    flame.globalAlpha=i?mix:1-mix;
+    flame.drawImage(sheet,352*(n%4),576*Math.floor(n/4),352,576,0,0,352,576);
+  }
+  return flame.canvas;
+}
+
 export function dragonBreath(c,m,age,calm){
-  const u=age/.45;
+  const u=age/breathDuration;
   if(u<0||u>=1)return;
   const cos=Math.cos(m.a),sin=Math.sin(m.a);
   c.save();
@@ -70,16 +90,13 @@ export function dragonBreath(c,m,age,calm){
   c.closePath();c.clip();
   if(!calm&&age>0&&age<.31)shimmer(c,cos*179,sin*179,age);
   c.rotate(m.a);
-  const energy=Math.min(1,u*12,(1-u)*3);
+  const energy=Math.min(1,age*26,(1-u)*3);
   c.globalAlpha*=calm?.7:1;
   c.save();c.globalAlpha*=energy;
   c.globalCompositeOperation="lighter";
   halo(c,164,0,123,"#ff520064");halo(c,81,0,60,"#ffad0c87");
   c.restore();
-  if(sheet.naturalWidth){
-    const frame=Math.floor(20*u);
-    c.drawImage(sheet,352*(frame%4),576*Math.floor(frame/4),352,576,18,-297,m.r-16,594);
-  }
+  if(sheet.naturalWidth)c.drawImage(flameFrame(u),18,-297,m.r-16,594);
   c.globalCompositeOperation="lighter";
   c.globalAlpha*=energy;
   // White-hot throat feeding the wider curls, followed by tapering sparks.
@@ -87,7 +104,7 @@ export function dragonBreath(c,m,age,calm){
   hot.addColorStop(0,"#ffffab");hot.addColorStop(.51,"#ffb00b90");hot.addColorStop(1,"#ff540000");
   c.fillStyle=hot;
   for(let i=-1;i<=1;i++){
-    const w=i*37+9*Math.sin(27*u+5*i);
+    const w=i*37+9*Math.sin(54*age+5*i);
     c.beginPath();c.moveTo(24,0);
     c.bezierCurveTo(95,4,125,w-21,231,w);
     c.bezierCurveTo(126,w+16,72,3,24,0);c.fill();
@@ -95,9 +112,9 @@ export function dragonBreath(c,m,age,calm){
   halo(c,41,0,30,"#ffbe29");
   if(!calm){
     for(let i=0;i<76;i++){
-      const k=(i*.618034+u*1.14)%1,a=Math.sin(i*17.64)*m.half;
-      const r=31+k*318,x=r*Math.cos(a),y=r*Math.sin(a)+8*Math.sin(i+u*16);
-      if(k>u*5)continue;
+      const k=(i*.618034+age*2.15)%1,a=Math.sin(i*17.64)*m.half;
+      const r=31+k*318,x=r*Math.cos(a),y=r*Math.sin(a)+8*Math.sin(i+age*32);
+      if(k>age*8)continue;
       c.strokeStyle=i%3?"#ff8634":"#fff6ad";c.lineWidth=.84+i%4*.49;
       c.beginPath();c.moveTo(x,y);c.lineTo(x+2+i%6,y+3*a);c.stroke();
     }

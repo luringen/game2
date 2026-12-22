@@ -115,7 +115,8 @@ class PausedSkills(TestCase):
             for _ in range(2):
                 for slot in ("a","s","q","e","r"):sim.cast(p,slot,0)
                 sim.now+=.1
-            self.assertEqual(len(sim.shots)-shots,20)  # 2 × (M1 + M2 + seven pellets + hook)
+            self.assertEqual(len(sim.shots)-shots,19)  # One M1 + 2 × (M2 + seven pellets + hook)
+            self.assertEqual(heroes.public(p,sim.now)["cds"],[.5,0,0,0])
             self.assertEqual(len(sim.zones)-zones,2)
             with patch.object(sim,"blocked",return_value=True):
                 sim.cast(p,"hook",0)
@@ -142,6 +143,25 @@ class PausedSkills(TestCase):
         match.cast(p,"q",0)
         self.assertEqual(len(match.shots),7)
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
+
+    def test_practice_primary_recovers_at_match_cadence(self):
+        for look,delay in (("ember",.7),("rift",.85)):
+            with self.subTest(look=look):
+                room=server.fresh_room()
+                room.update(phase="hub",place="hub")
+                p=server.new_player(room,"one","one",(3100,502),look=look)
+                room["players"][p["id"]]=p
+                sim=heroes.Arena(server,room,True)
+                sim.now=100
+                sim.cast(p,"a",0)
+                ready=100+delay
+                self.assertEqual(p["cd"]["a"],ready)
+                sim.now=ready-.01
+                sim.cast(p,"a",0)
+                self.assertEqual(p["cd"]["a"],ready)
+                sim.now=ready
+                sim.cast(p,"a",0)
+                self.assertEqual(p["cd"]["a"],ready+delay)
 
     def test_practice_movement_and_scoped_rounds(self):
         room=server.fresh_room()

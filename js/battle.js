@@ -1,4 +1,4 @@
-import {dragonBreath} from "./dragon-breath.js";
+import {breathDuration,dragonBreath} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftZone,fissure,shockBlade,ghostWake,hellfire} from "./rift.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam} from "./storm-weather.js";
@@ -560,7 +560,7 @@ export function battleArt(c,g,view){
   for(const f of g.fighters){
     if(f.breath&&f.look.key==="ember"){
       const age=g.time-f.breath.start;
-      if(age>=.45)f.breath=null;
+      if(age>=breathDuration)f.breath=null;
       else if(!view||(Math.abs(f.breath.x-view.camX)<view.halfW+360&&Math.abs(f.breath.y-view.camY)<view.halfH+360)){
         dragonBreath(c,f.breath,age,g.calm);
       }
