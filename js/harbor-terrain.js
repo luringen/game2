@@ -1,3 +1,4 @@
+import {paint,packed,scatter,sandTile,environment,shoreArt,floorArt,objectArt} from "./harbor-sprites.js";
 import {oak,rose,gun,lantern,rope,mast,barrel} from "./shipyard.js";
 import {skull} from "./pirate.js";
 import {glow,wash} from "./scenery.js";
@@ -7,7 +8,7 @@ import {shipRig} from "./flagship.js";
 const tau=Math.PI*2;
 const chest=new Image();
 chest.src="img/harbor-treasure.png";
-const land=["#603e76","#298059","#a03924","#83b6cd"];
+const land=["#472958","#225643","#6f2931","#6a97b6"];
 const sand=["#d69d85","#e5b866","#e99752","#cee5ea"];
 const leaf=["#9c4ac9","#65c84a","#f14b33","#367893"];
 const cache=new WeakMap();
@@ -51,59 +52,6 @@ function frond(c,x,y,i,s){
   for(const d of [-1,0,1])disc(c,6*d,3*d*d,4,i===1?"#ff82cc":"#ffcd75");
   c.restore();
 }
-function spire(c,x,y,size,color){
-  c.save();c.translate(x,y);c.scale(size,size);
-  glow(c,0,-38,76,color+"82");
-  c.fillStyle=color;c.fill(new Path2D("M-21 -55L0 -93L21 -51L9 0H-10Z"));
-  c.fillStyle="#fbffffc9";c.fill(new Path2D("M-21 -55L0 -93L-4 -46Z"));
-  c.fillStyle="#42166783";c.fill(new Path2D("M-4 -46L21 -51L9 0H-10Z"));
-  c.fillStyle="#f2ffff9e";c.fill(new Path2D("M-5 -46L0 -93L1 -48L-8 -3Z"));c.restore();
-}
-// Ruined shrines sit on solid terrain, never in the clearings themselves.
-function shrine(c,i){
-  c.fillStyle="#151223";c.beginPath();c.arc(0,-29,42,Math.PI,0);c.fillRect(-42,-29,84,38);c.fill();
-  const color=["#c069ff","#28ffd5","#ff6f1a","#97eeff"][i];
-  glow(c,0,-12,56,color+"ab");
-  for(let j=0;j<9;j++){
-    c.save();c.translate(0,-29);c.rotate((j-4)*Math.PI/9);
-    c.fillStyle=wash(c,-65,-41,"#f2cd88","#776155","#493c49");
-    c.fillRect(-9,-65,18,24);c.restore();
-  }
-  for(const d of [-1,1]){
-    for(let j=0;j<3;j++){
-      c.fillStyle=wash(c,j*15-36,j*15-20,"#c39d78","#504350");
-      c.fillRect(54*d-13,j*15-36,26,14);
-    }
-    disc(c,d*54,-25,4,color);
-  }
-  disc(c,0,-82,8,color);glow(c,0,-82,20,color+"99");
-}
-function landmark(c,x,y,i,kind){
-  c.save();c.translate(x,y);
-  if(kind%4===1)shrine(c,i);
-  else if(i===0){
-    const tree=new Path2D("M0 10Q-15 -57 0 -105M-4 -41L-47 -72L-59 -106M-46 -72L-76 -78M-3 -58L32 -67L57 -110M27 -66L74 -58M-1 -85L-18 -118");
-    c.lineCap="round";stroke(c,tree,17,"#21152f");stroke(c,tree,8,"#613856");
-    for(const [u,v] of [[-60,-106],[0,-105],[57,-110],[-75,-78],[73,-57]]){
-      disc(c,u,v,26,"#4f2275",17);disc(c,u-3,v-6,21,"#a84abe",12);glow(c,u,v,39,"#cc5fff52");
-    }
-    lantern(c,32,-35,true);
-  }else if(i===1){
-    for(let k=-1;k<=1;k++){c.save();c.rotate(k*.47);spire(c,0,0,k?.8:1.26,k?"#42fff1":"#d660ff");c.restore()}
-  }else if(i===2){
-    stone(c,0,-35,71,2);
-    const crack=new Path2D("M-18 -61L-4 -43L-19 -19L15 -12L3 10");
-    stroke(c,crack,12,"#f52b0b");stroke(c,crack,5,"#ffd345");glow(c,0,-34,96,"#ff581aa2");
-  }else{
-    for(let j=0;j<4;j++){
-      c.save();c.translate(0,-26*j);c.scale(1-j*.16,1);
-      c.fillStyle="#154355";c.fill(new Path2D("M-59 8L0 -64L59 8L0 1Z"));
-      c.fillStyle="#dcfdff";c.fill(new Path2D("M-51 -2L0 -65L51 -2L26 -12L12 -7L0 -19L-24 -6Z"));c.restore();
-    }
-  }
-  if(kind%3===0)frond(c,-35,13,i,.87);
-  c.restore();
-}
 function base(c,layout,i){
   const [floor,,,ports,,,,world]=layout;
   const {color}=world.bases[i],hull=polygon(floor[1+i*2]),bridge=polygon(floor[2+i*2]);
@@ -113,7 +61,15 @@ function base(c,layout,i){
   stroke(c,hull,28,"#d49847");stroke(c,hull,21,color);
   c.save();c.clip(hull);c.translate(x-550,y-320);oak(c,1100,640,true);c.restore();
   stroke(c,hull,10,"#462b25");
-  rose(c,x,y,122);
+  stroke(c,hull,5,"#fbd686");
+  stroke(c,hull,2,"#694525");
+  if(!paint(c,"compass",x,y,248))rose(c,x,y,122);
+  for(const sign of [-1,1]){
+    for(let n=0;n<6;n++){
+      const u=x+d*(n*104-345),v=y+sign*247;
+      disc(c,u,v,8,"#40231a");disc(c,u,v-2,6,"#cb8543");disc(c,u-1,v-4,3,"#ffe5a0");
+    }
+  }
   for(const sign of [-1,1]){
     c.save();c.translate(x-150*d,y+sign*276);
     c.rotate(sign*Math.PI/2);gun(c,0,0,1);c.restore();
@@ -122,11 +78,18 @@ function base(c,layout,i){
     rope(c,x-369*d,y+sign*275,190*d,16);
   }
   c.save();c.clip(bridge);
+  c.fillStyle="#211728";c.fillRect(x-1000,y-110,2000,220);
   for(let j=0;j<19;j++){
     const u=x+d*(324+36*j);
     c.fillStyle=wash(c,y-112,y+112,"#4e3025",j%2?"#a26a43":"#b27b45","#553529");
     c.fillRect(u,y-112,d*34,224);
     c.fillStyle="#ffdda84a";c.fillRect(u,y-112,d*3,224);
+    for(let n=0;n<7;n++){
+      const start=u+d*(3+4*n);
+      c.strokeStyle=n%2?"#ffe09c35":"#471a1b50";c.lineWidth=1.5;
+      c.beginPath();c.moveTo(start,y-103);
+      c.bezierCurveTo(start+6,y-49,start-7,y+Math.sin(j)*44,start+2,y+105);c.stroke();
+    }
     for(const s of [-1,1]){
       disc(c,u+d*16,y+90*s,4,"#271b23");
       disc(c,u+d*15,y+89*s,2,"#f0d496");
@@ -135,10 +98,13 @@ function base(c,layout,i){
   c.restore();
   for(const s of [-1,1]){
     const v=y+106*s;
+    c.fillStyle=wash(c,v-9,v+9,"#351e17","#da9951","#67371f","#f1bd74","#301f22");
+    c.fillRect(x+324*d,v-9,d*655,18);
     for(let j=0;j<=5;j++){
       const u=x+d*(326+j*130);
       if(j<5)rope(c,u,v,130*d,10*s);
-      disc(c,u,v,16,"#472817");disc(c,u,v-4,12,"#ba8b52");
+      disc(c,u,v,18,"#221524");disc(c,u,v-4,16,"#c78c42");disc(c,u,v-4,12,"#653822");
+      disc(c,u,v-5,8,"#ffdb85");disc(c,u,v-7,5,"#a6612e");
     }
     lantern(c,x+340*d,v);
   }
@@ -162,19 +128,10 @@ function clearing(c,camp,rand){
     stroke(c,slab,2,rock+"3d");
     stroke(c,new Path2D("M"+(u-16)+" "+(v-13)+"h"+(35-d)),2,"#fff4cf52");
   }
-  const r=camp.kind==="boss"?216:126;
-  for(let n=0;n<32;n++){
-    c.rotate(tau/32);
-    if(rand()<.16)continue;
-    const p=new Path2D();p.arc(0,0,r,.01,.18);
-    stroke(c,p,16,rock+"b3");stroke(c,p,11,"#efcc8d80");
-    disc(c,r-14,12,n%4?2:4,"#ffe7a9");
-    if(n%4===0){
-      const gem=polygon([[r-8,0],[r+6,-10],[r+26,0],[r+6,10]]);
-      c.fillStyle=rock;c.fill(gem);stroke(c,gem,3,"#f9ca80");
-      disc(c,r+6,0,4,leaf[i]);
-    }
-  }
+  const radius=Math.min(w,h)*(camp.kind==="boss" ? .38 : .34);
+  const contact=c.createRadialGradient(0,6,radius*.85,0,6,radius*1.08);
+  contact.addColorStop(0,"#160d28bb");contact.addColorStop(1,"#160d2800");
+  disc(c,0,6,radius*1.08,contact);
   for(let n=0;n<102;n++){
     const a=rand()*tau,d=.2+rand()*.28;
     c.save();c.translate(Math.cos(a)*w*d,Math.sin(a)*h*d);c.rotate(a*5);
@@ -216,107 +173,78 @@ function bake(layout){
   c.fillStyle=across(3,2);
   for(let y=3030;y<3600;y+=6){c.globalAlpha=(y-3030)/570;c.fillRect(0,y,w,6)}
   c.globalAlpha=1;c.fillRect(0,3600,w,h-3600);
-  stroke(c,island,195,"#f8cb8056");stroke(c,island,81,"#eccc87");
-  for(let j=0;j<3500;j++){
-    const x=rand()*w,y=rand()*h;
-    disc(c,x,y,rand()*112,j%2?"#fff1c011":"#06163012",rand()*71);
+  for(const [width,tone] of [[212,"#f8cb801a"],[172,"#ffdc8722"],[132,"#eaca8735"],[96,"#eccc87aa"]])stroke(c,island,width,tone);
+  const grains=sandTile(c);
+  c.save();c.globalCompositeOperation="soft-light";c.globalAlpha=.55;
+  c.fillStyle=grains;c.fillRect(0,0,w,h);c.restore();
+  // Keep the entire footprint of each cluster away from walking lanes.
+  const routes=new Path2D();
+  for(const path of world.routes){
+    routes.moveTo(...path[0]);
+    for(let k=1;k<path.length;k++)routes.lineTo(...path[k]);
   }
-  // Low ground cover is painted before paths so all exits stay readable.
-  for(let j=0;j<740;j++){
+  c.lineWidth=480;
+  for(let j=0;j<930;j++){
     const x=rand()*w,y=rand()*h,i=region(x,y);
-    if(world.camps.some(({center:[u,v],size:[a,b]})=>Math.hypot((u-x)/a,(v-y)/b)<.56))continue;
-    disc(c,x,y,97,"#081e2c29",70);
-    for(let n=0;n<6;n++){
-      const u=x+rand()*170-85,v=y+rand()*115-58;
-      if(n===0)stone(c,u,v,24,i);
-      else frond(c,u,v,i,.42+rand()*.83);
+    if(c.isPointInStroke(routes,x/2,y/2)||world.camps.some(({center:[u,v],size:[a,b]})=>Math.hypot((u-x)/a,(v-y)/b)<.56))continue;
+    glow(c,x,y,145,"#10082299");
+    for(let n=0;n<4;n++){
+      const u=x+rand()*138-69,v=y+n*22-33;
+      if(n===3)frond(c,u,v,i,.32+rand()*.32);
+      else scatter(c,i,u,v,58+rand()*68,[0,1,3][Math.floor(rand()*3)]);
     }
   }
-  const track=new Path2D();
+  const track=new Path2D(),gravel=[];
   for(const route of world.routes){
     track.moveTo(...route[0]);
     for(let i=1;i<route.length;i++){
       const [x,y]=route[i],[a,b]=route[i-1];
-      track.quadraticCurveTo((a+x)/2+rand()*74-37,(b+y)/2+rand()*74-37,x,y);
+      const u=(a+x)/2+rand()*74-37,v=(b+y)/2+rand()*74-37;
+      track.quadraticCurveTo(u,v,x,y);
+      const length=Math.hypot(x-a,y-b);
+      for(let j=0;j<length/19;j++){
+        const f=rand(),k=1-f,d=(j%2?1:-1)*(98+rand()*38)/length;
+        gravel.push([k*k*a+2*f*k*u+f*f*x-d*(y-b),k*k*b+2*f*k*v+f*f*y+d*(x-a)]);
+      }
     }
   }
-  for(const [width,tone] of [[273,"#2010223b"],[237,"#ffeab343"],[206,"#dcb37c"],[180,"#ffe0a15e"]])stroke(c,track,width,tone);
+  for(const [width,tone] of [[308,"#2610281d"],[270,"#28152a36"],[248,"#d3925052"],[230,"#ffc78670"],[217,"#fdd796ba"],[208,grains]])stroke(c,track,width,tone);
+  c.save();c.globalAlpha=.48;stroke(c,track,208,sandTile(c,true));c.restore();
+  // Break up the sand lip with gravel, including around curved junctions.
+  for(const [x,y] of gravel){
+    const r=rand()*6+2;
+    disc(c,x,y,r,"#29182755",r*.7);
+    disc(c,x,y-2,r*.89,"#f0ca8e99",r*.52);
+  }
   for(const camp of world.camps){
-    const [x,y]=camp.center,i=camp.biome,p=polygon(camp.boundary);
-    const g=c.createRadialGradient(x,y,45,x,y,camp.size[0]*.63);
-    g.addColorStop(0,sand[i]);g.addColorStop(.68,sand[i]+"ec");g.addColorStop(1,sand[i]+"36");
-    stroke(c,p,116,sand[i]+"57");c.fillStyle=g;c.fill(p);
-    c.save();c.clip(p);
+    const [x,y]=camp.center,i=camp.biome;
+    c.save();c.translate(x,y);c.scale(...camp.size);
+    const g=c.createRadialGradient(0,0,0,0,0,.68);
+    g.addColorStop(0,sand[i]);g.addColorStop(.52,sand[i]+"f0");
+    g.addColorStop(.78,sand[i]+"88");g.addColorStop(1,sand[i]+"00");
+    disc(c,0,0,.68,g);c.restore();
     clearing(c,camp,rand);
-    for(let j=0;j<90;j++){
-      const u=x+(rand()-.5)*camp.size[0],v=y+(rand()-.5)*camp.size[1];
-      disc(c,u,v,16+rand()*32,j%2?"#fff1c414":"#3325480a",13+rand()*15);
-    }
-    c.restore();
-    c.save();c.translate(x,y);c.globalAlpha=.35;
-    if(camp.kind==="small"||camp.kind==="medium"){
-      c.strokeStyle="#45293988";c.lineWidth=7;
-      c.beginPath();c.arc(0,0,85,0,tau);c.stroke();
-      c.strokeStyle="#fff6c6";c.lineWidth=3;c.stroke();
-      c.rotate(i*Math.PI/4);
-      for(let j=0;j<4;j++){
-        c.rotate(Math.PI/2);
-        c.fillStyle="#593752";c.fill(polygon([[0,-108],[14,-41],[0,-21],[-14,-41]]));
-      }
-      skull(c,0,0,1.5);
-    }
-    if(camp.kind==="boss"){
-      for(let j=0;j<15;j++){
-        c.rotate(tau/15);c.fillStyle="#2e1729";c.fillRect(-53,-330,105,43);
-        c.fillStyle="#ffe398";c.fillRect(-49,-326,98,6);
-      }
-    }
-    if(camp.kind==="contested")rose(c,0,0,209);
-    else if(camp.kind==="elite"){
-      for(let j=-4;j<=4;j++)for(let k=-3;k<=3;k++){
-        if(rand()<.38)continue;
-        c.fillStyle="#43394755";c.fillRect(j*76-36,k*72-35,70,66);
-      }
-    }
-    c.restore();
-    for(let j=0;j<8;j++){
-      const [a,b]=camp.boundary[j];
-      if(j%2===0)frond(c,a,b,i,.84);
-      else for(let n=0;n<3;n++)stone(c,a+rand()*46,b+rand()*38,12+rand()*15,i);
+    for(const [a,b] of camp.boundary){
+      for(let n=0;n<3;n++)stone(c,a+rand()*40,b+rand()*30,6+rand()*9,i);
     }
   }
-  for(let j=0;j<42000;j++){
+  for(let j=0;j<26000;j++){
     const x=rand()*w,y=rand()*h;
-    disc(c,x,y,2+rand()*11,j%2?"#fff0c541":"#261b422c",2+rand()*4);
-  }
-  for(const ring of [floor[0],world.basin]){
-    for(let j=0;j<ring.length;j++){
-      const [x,y]=ring[j],[a,b]=ring[(j+1)%ring.length],n=Math.ceil(Math.hypot(x-a,y-b)/44);
-      for(let k=0;k<n;k++){
-        const u=x+(a-x)*k/n,v=y+(b-y)*k/n,i=region(u,v);
-        stone(c,u,v,24+rand()*34,i);
-        if(k%3===0)frond(c,u+24,v+16,i,1.3);
-      }
-    }
+    disc(c,x,y,1+rand()*6,j%2?"#fff0c536":"#261b422c",1+rand()*3);
   }
   c.restore();
-
-  for(const [j,[x,y,b,d]] of walls.entries()){
-    if(world.bases.some(q=>q.chest[0]===x+b/2&&q.chest[1]===y+d/2))continue;
-    const i=region(x,y);
-    c.fillStyle="#11142482";c.beginPath();c.roundRect(x-4,y,b+9,d+13,22);c.fill();
-    c.fillStyle="#392e3c";c.fillRect(x,y,b,d);
-    for(let m=0;m<3;m++)for(let n=0;n<3;n++)stone(c,x+b*(m+.5)/3,y+d*(n+.5)/3,Math.max(b,d)*.22,i);
-    landmark(c,x+b/2,y+d*.64,i,j);
-    frond(c,x+b*.8,y+d*.85,i,1);
+  // Ground-contact shadows stay fixed to the server's cover footprints.
+  for(const [x,y,b,d] of walls){
+    c.save();c.translate(x+b/2,y+d*.77);c.scale(b,d*.59);
+    glow(c,0,0,.82,"#10081ac9");c.restore();
   }
   return image;
 }
 
-export function harborTerrain(c,g){
+export function harborTerrain(c,g,visible){
   const {layout}=g,t=g.calm?0:g.time;
   let terrain=cache.get(layout);
-  if(!terrain){
+  if(!terrain||terrain.packed!==packed()){
     // Full-resolution timber and rigging near spawn, lower resolution inland.
     const docks=layout[3].map(([x,y],i)=>{
       const image=canvas(1600,920),ctx=image.getContext("2d");
@@ -324,16 +252,23 @@ export function harborTerrain(c,g){
       ctx.translate(-left,-top);base(ctx,layout,i);
       return {image,left,top};
     });
-    terrain={island:bake(layout),docks};cache.set(layout,terrain);
+    terrain={island:bake(layout),docks,packed:packed(),...environment(layout)};cache.set(layout,terrain);
   }
   const [,,w,ports,[cx,cy],h,,world]=layout;
   c.drawImage(terrain.island,0,0,w,h);
-  for(const {image,left,top} of terrain.docks)c.drawImage(image,left,top);
-  if(g.arenaArt){
+  floorArt(c,world.camps,visible,t);
+  shoreArt(c,terrain.coast,visible,t);
+  for(const {image,left,top} of terrain.docks){
+    if(visible(left+800,top+460,840))c.drawImage(image,left,top);
+  }
+  if(g.arenaArt&&visible(cx,cy,1270)){
     c.save();c.translate(cx,cy);c.scale(.72,.72);c.translate(-DM_CENTER[0],-DM_CENTER[1]);
-    c.drawImage(g.arenaArt,DM_X,0);shipRig(c,t,g.sky);c.restore();
+    c.drawImage(g.arenaArt,DM_X,0);
+    paint(c,"captain-deck",...DM_CENTER,414);
+    shipRig(c,t,g.sky);c.restore();
   }
   ports.forEach(([x,y],i)=>{
+    if(!visible(x,y,660))return;
     const {color,chest:[a,b]}=world.bases[i];
     if(chest.naturalWidth)c.drawImage(chest,a-54,b-38,108,76);
     else{c.fillStyle="#e1ae51";c.fillRect(a-48,b-34,96,68)}
@@ -346,9 +281,10 @@ export function harborTerrain(c,g){
     if(d<0)c.scale(-1,1);
     skull(c,d*69,-18,1.7);c.restore();
   });
+  objectArt(c,terrain.objects,visible,t,g);
   for(const camp of world.camps){
     const [x,y]=camp.center;
-    if(g.player&&g.phaseName!=="ready"&&Math.hypot(x-g.player.x,y-g.player.y)>1600)continue;
+    if(!visible(x,y,620))continue;
     const i=camp.biome;
     campStandard(c,...camp.boundary[1],i,t);
     if(camp.kind==="boss")campStandard(c,...camp.boundary[2],i,t);

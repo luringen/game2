@@ -1,6 +1,8 @@
+import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
+  loadScenery();
   const [floor,walls,size,,,height]=g.layout;
   g.blocks=g.baseBlocks=walls.map(([x,y,w,h])=>({x,y,w,h}));
   g.bounds={w:size,h:height,minX:0,minY:0,maxX:size,maxY:height};
@@ -24,9 +26,9 @@ export function dry(g,x,y){
 }
 
 const showCamps=new URLSearchParams(location.search).has("camps");
-export function portArt(c,g){
+export function portArt(c,g,left,top,right,bottom){
   c.save();
-  harborTerrain(c,g);
+  harborTerrain(c,g,(x,y,r)=>x+r>=left&&x-r<=right&&y+r>=top&&y-r<=bottom);
   if(showCamps){
     c.lineWidth=4;
     for(const camp of g.layout[7].camps){

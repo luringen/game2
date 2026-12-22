@@ -3405,7 +3405,7 @@ export class Game {
     }
     if(!this.port)ctx.drawImage(this.room,dm?DM_X:0,0);
     if(dm){shipRig(ctx,this.calm?0:this.time,this.sky,{left,top,right:left+2*halfW,bottom:top+2*halfH});ctx.clip(hullPath)}
-    if(this.port)portArt(ctx,this);
+    if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
     else if(this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
