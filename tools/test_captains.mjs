@@ -29,6 +29,16 @@ for(const [hero,profile] of Object.entries(profiles)){
   const move=rigFor(anchors,profile);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
   if(profile.casting){
+    // Include the diagonal where the former linear blend cancelled the arm swing.
+    for(const angle of [0,Math.PI/2,Math.PI,Math.atan2(1,-.54)]){
+      const samples=[];
+      for(let i=0;i<32;i++){
+        const f={gait:1,runWeight:1,stride:i*Math.PI/16,walkX:Math.cos(angle),walkY:Math.sin(angle)};
+        const {pose}=move(f,1,0);
+        samples.push(point(pose,index("RightHand"),anchors.RightHand)[1]);
+      }
+      assert.ok(Math.max(...samples)-Math.min(...samples)>.32);
+    }
     for(let i=0;i<180;i++){
       const t=i/60;
       const {pose,socket,tip}=move({firedAt:Math.floor(t),walkX:1,gait:1,stride:t*12},t,t*3);

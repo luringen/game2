@@ -55,7 +55,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 
 export const profiles={
   ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
-  ember:{locomotion:"ground",casting:true},
+  ember:{locomotion:"ground",casting:true,scale:.94},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"vortex"}
 };
@@ -271,21 +271,33 @@ export function rigFor(anchors,profile){
     const step=Math.sin(phase)*g,pass=Math.cos(phase)*g;
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
     const forward=(x*c+y*s)*grounded,side=(x*s-y*c)*grounded;
-    const counter=step*(forward+.54*side);
+    // Keep an arm beat while strafing, even on diagonals where the two
+    // components used to cancel. Shoulders follow the leading knee.
+    const ember=profile.casting;
+    const drive=forward*step;
+    const follow=side*pass;
+    const counter=ember?drive+.64*follow:step*(forward+.54*side);
     const breath=Math.sin(t*2.85),sway=Math.sin(t*2.1+.73);
     const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
-    const twist=.17*counter-.14*side-.16*turn+.042*sway+motion.twist;
-    const lean=.16*forward+.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
+    const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist;
+    const lean=(ember?.06+.075*run+.115*forward:.16*forward)+.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
     const bank=.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
-    const shift=.035*pass+.02*side+.01*sway-.04*draw+.045*strike;
-    const sink=.035+.04*g+.032*step*step+.086*land+.085*rush+.083*motion.tuck;
+    const shift=(ember?-.057:.035)*pass+.02*side+.01*sway-.04*draw+.045*strike;
+    // Compress into foot contact and let the shoulders rise at mid-step.
+    const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
+    const sink=stance+.086*land+.085*rush+.083*motion.tuck;
     const advance=-.08*strike+.038*draw;
     enlarge(pose,head,anchors.Head,profile.casting?1.06:1.2,profile.casting?1.06:1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
-    rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
+    if(ember){
+      // Scarf weights on this sculpt belong to the tail behind the hips.
+      rotate(scarf,anchors.Scarf,yaw*.5+.22*turn+.18*step-.13*pass+.08*sway,
+        -.06*run-.08*(f.drive||0),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
+    }else rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
     rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.032*breath,-.62*bank);
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,.019*breath-sink);
-    rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
+    if(ember)rotate(tails,anchors.Coat,yaw*.65,.1*forward+.06*pass,-.08*side,shift,advance,-sink);
+    else rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
     rotate(hips,anchors.Hips,yaw,0,.042*pass,shift,advance,-sink);
 
     // In a strafe the pelvis opens toward the travel direction. Keep the
@@ -294,12 +306,15 @@ export function rigFor(anchors,profile){
       const {sign,h,b}=limb;
       const hip=point(hips[0],h);
       const lift=Math.max(0,sign*pass);
-      const stride=sign*Math.tanh(1.18*Math.sin(phase))*(.239+.06*run);
+      const stride=ember?sign*Math.sin(phase)*(.245+.08*run):
+        sign*Math.tanh(1.18*Math.sin(phase))*(.239+.06*run);
       const lateral=side*stride;
-      const target=[.247*sign*Math.cos(yaw)+lateral*(sign*lateral<0?.31:.435),
+      const spread=ember?.255-.042*g:.247;
+      const target=[spread*sign*Math.cos(yaw)+lateral*(ember?.435:sign*lateral<0?.31:.435),
         b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+.18*sign*leap-.085*sign*strike,
         b[2]+lift*lift*(.126+.068*run)+(.20+.09*sign)*leap+.095*rush];
-      plant(pose,limb,hip,target,yaw*.72-sign*.045,-.22*lift+.25*leap);
+      const roll=ember?lift*(-.24+.32*forward*step*sign):-.22*lift;
+      plant(pose,limb,hip,target,yaw*.72-sign*.045,roll+.25*leap);
     }
 
     if(profile.casting){
@@ -308,11 +323,14 @@ export function rigFor(anchors,profile){
         const {sign,arm,glove,lowerArm}=limb;
         const shoulder=point(chest[0],arm);
         const fire=sign<0?cast:0;
-        const swing=.32*sign*counter;
-        const palm=[shift+sign*(.53-.24*fire),-.21+swing*(1-fire)-.43*fire,
-          -.106-sink+.035*breath+.11*Math.abs(swing)+.47*fire];
+        const swing=sign*(.36*drive-.09*pass*forward+.21*follow);
+        const guard=.095*run+.10*rush+.036*breath;
+        const palm=[shift+sign*(.50-.045*run-.21*fire)+.12*side*step*(1-fire),
+          -.24+(swing-.065*run)*(1-fire)-.40*fire,
+          -.105-sink+(guard-.36*swing)*(1-fire)+.46*fire];
         reach(pose,limb,shoulder,palm,twist);
         for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
+        rotate(glove,palm,.09*sign*pass,.18*swing-.1*fire,.08*turn);
         if(sign<0)socket=point(glove[0],anchors.RightFingers);
       }
       const [u,v,w]=socket;

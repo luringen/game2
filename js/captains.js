@@ -248,6 +248,14 @@ export async function makeCaptain(hero,game){
     c.imageSmoothingEnabled=true;
     c.imageSmoothingQuality="high";
 
+    // Keep the foot plane and the launch socket aligned at the smaller scale.
+    if(profile.casting){
+      const offset=22*(1-profile.scale);
+      c.translate(0,offset);
+      c.scale(profile.scale,profile.scale);
+      tip.x*=profile.scale;
+      tip.y=tip.y*profile.scale+offset;
+    }
     c.scale(1.2,1.2);
     if(ghost&&!leap&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
