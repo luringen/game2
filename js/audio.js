@@ -217,24 +217,23 @@ export class Sfx {
     else this.startMusic();
   }
 
-  // Follow each animation clock
-  // separately so a slow server handshake can't trigger an early opening.
+  // Each phase follows its animation clock, including after a slow login.
   async sealMotion(phase,animation){
     const c=this.ctx;
-    const buffer=await (phase==="sealed"?this.glowReady:this.sealReady);
+    const buffer=await this.shutterClips?.[phase];
     if(!buffer)return;
     if(c.state==="suspended")await c.resume().catch(()=>{});
     if(c.state!=="running"||animation.playState!=="running")return;
     const elapsed=animation.currentTime/1000,now=c.currentTime;
     // Seek into both the recording and its envelope if decoding took a frame.
-    function glide(offset,rate,attack,length,volume,hz,pan,endPan){
+    function glide(offset,rate,attack,length,volume,hz,endPan){
       if(elapsed+.005>=length)return;
       const src=c.createBufferSource(),tone=c.createBiquadFilter(),level=c.createGain(),side=c.createStereoPanner();
       const end=now+length-elapsed;
       src.buffer=buffer;
       src.playbackRate.value=rate;
       tone.frequency.value=hz;
-      side.pan.setValueAtTime(pan+(endPan-pan)*elapsed/length,now);
+      side.pan.setValueAtTime(endPan*elapsed/length,now);
       side.pan.linearRampToValueAtTime(endPan,end);
       const at=elapsed+.005;
       level.gain.setValueAtTime(0,now);
@@ -245,22 +244,22 @@ export class Sfx {
       src.start(now,offset+elapsed*rate);
       src.stop(end);
     }
-    if(phase==="close"){
-      glide(.09,.55,.72,1.26,.26,2300,-.8,0);
-      glide(.13,.43,.84,1.38,.29,1700,.8,0);
-    }else if(phase==="sealed"){
-      // The muted impact and the eyes share one swell, timed to the CSS glow.
-      if(elapsed>=buffer.duration)return;
-      const glow=c.createBufferSource(),level=c.createGain();
-      glow.buffer=buffer;
-      level.gain.setValueAtTime(0,now);
-      level.gain.linearRampToValueAtTime(.48,now+.005);
-      glow.connect(level).connect(c.destination);
-      glow.start(now,elapsed<.05?0:elapsed);
-    }else if(phase==="open"){
-      glide(.05,.71,.49,1.4,.24,3500,0,-.84);
-      glide(.12,.45,.58,1.4,.25,2200,0,.84);
+    if(phase==="open"){
+      glide(.05,.71,.49,1.4,.24,3500,-.84);
+      glide(.12,.45,.58,1.4,.25,2200,.84);
+      return;
     }
+    if(elapsed>=buffer.duration)return;
+    const src=c.createBufferSource(),level=c.createGain();
+    src.buffer=buffer;
+    // Soften the initial thump without turning down the eyes' later swell.
+    const offset=elapsed<.05?0:elapsed;
+    const fade=phase==="sealed" ? Math.max(0,.3-offset) : 0;
+    level.gain.setValueAtTime(0,now);
+    level.gain.linearRampToValueAtTime(.48-.34*fade/.3,now+.005);
+    if(fade>.005)level.gain.linearRampToValueAtTime(.48,now+fade);
+    src.connect(level).connect(c.destination);
+    src.start(now,offset);
   }
 
   playMenuClip(clip){
@@ -319,8 +318,11 @@ export class Sfx {
       const loadMenu=name=>fetch("sfx/update/"+name+".wav")
         .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
         .catch(()=>console.warn("Missing menu sound",name));
-      this.sealReady=loadMenu("SkullLatch");
-      this.glowReady=loadMenu("SkullGlow");
+      this.shutterClips={
+        close:loadMenu("SkullClose"),
+        sealed:loadMenu("SkullGlow"),
+        open:loadMenu("SkullLatch")
+      };
       for(const [i,path] of [
         [30,"update/challenger.mp3"],[32,"update/play.mp3"],[33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
