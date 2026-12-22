@@ -54,9 +54,9 @@ export class Sfx {
     this.music.loop=true;
     this.music.volume=this.musicVolume;
     this.choose=this.makeClip("sfx/update/choose.mp3");
-    this.seal=this.makeClip("sfx/update/OakSeal.wav");
-    this.seal.volume=.44;
-    this.tap=this.makeClip("sfx/update/OakTap.wav");
+    this.seal=this.makeClip("sfx/update/SkullLatch.wav");
+    this.seal.volume=.50;
+    this.tap=this.makeClip("sfx/update/HelmClick.wav");
     this.tap.volume=.43;
   }
 
@@ -243,8 +243,7 @@ export class Sfx {
     clip.play().catch(()=>{});
   }
 
-  gateSlide(){
-    // OakSeal.wav contains the latch at the end of the 1200 ms closing motion.
+  latchSeal(){
     this.playMenuClip(this.seal);
   }
 

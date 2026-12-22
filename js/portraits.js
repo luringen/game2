@@ -87,7 +87,6 @@ export async function shutters(host,swap,onReveal){
     return door;
   });
   gate.classList.add("arrival");
-  sfx.gateSlide();
   const closing=sides.map((door,i)=>{
     const panel=document.createElement("span");
     panel.append(document.createElement("i"));
@@ -100,6 +99,7 @@ export async function shutters(host,swap,onReveal){
   try{
     await Promise.all(closing);
     gate.classList.add("sealed");
+    sfx.latchSeal();
     await Promise.all([swap(),gate.animate([],1400).finished]);
     onReveal();
     await Promise.all(sides.map((door,i)=>door.animate([
