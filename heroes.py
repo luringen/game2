@@ -7,6 +7,7 @@ from math import pi, sin, cos, atan2, hypot, ceil, dist
 
 # Base HP, weapon sprite, class ability cooldown.
 KITS = {
+    "corsair": (116,"pistol",8),
     "ember": (116,"pistol",8),
     "wick": (112,"pistol",8),
     "rook": (136,"shell",13),
@@ -24,6 +25,7 @@ KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 M2_COOLDOWN = 2.8
 BOLT_COOLDOWN = .38
+SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
 RIFT = {"a":(15,.85,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
         "move":(0,arcana.skill("rift","move")[2],210)}
@@ -67,6 +69,7 @@ def rewind_wait(p,now):
     return max(0,history[0][0]+REWIND_SECONDS-now) if history else REWIND_SECONDS
 
 def reset(p, practice=False):
+    p.update(scope_end=0,rounds=0)
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
@@ -85,6 +88,7 @@ def cap(p):
 ACTIVE_KITS = {"rift"}
 
 def rank(p,slot):
+    if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
     if p["look"]=="ember" and slot in ("q","e","r"):return 0
     if p["look"]=="wick" and slot in ("q","e","r"):return int(slot!="r")
     if slot in ("q","r") and p["look"]=="jarl":return 1
@@ -94,6 +98,10 @@ BASIC_SPEED = 820
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
+    if p["look"]=="corsair":
+        if slot in ("q","e"):return 0,0,0
+        if slot=="r":return 0,arcana.skill("corsair","r")[2],SCOPE_RANGE
+        if slot=="round":return 0,SCOPE_DELAY,SCOPE_RANGE
     if p["look"]=="ember" and slot in ("q","e","r"):return 0,0,0
     if p["look"]=="wick":
         if slot=="q":return 7,7,350
@@ -121,6 +129,9 @@ def flying(p,now):
 def active(p,look,now):
     return p.get("look")==look and p.get("storm_end",0)>now
 
+def scoped(p,now):
+    return p.get("look")=="corsair" and p.get("scope_end",0)>now and p.get("rounds",0)>0
+
 def movement(p,now):
     slow=.65 if p.get("rift_slow",0)>now else 1
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
@@ -137,7 +148,10 @@ def public(p,now):
     if p["look"]=="tick":wait=max(wait,round(rewind_wait(p,now),2))
     if now<p["shadow"]:wait=0
     wrath=left(p.get("wrath_end",0))
+    scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
+               roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     return dict(m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN,boltMax=BOLT_COOLDOWN,boltCd=left(p["cd"].get("bolt",0)),
+                **scope,
                 wrath=wrath,bolts=p.get("bolts",0) if wrath else 0,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
@@ -270,6 +284,7 @@ class Arena:
                                left=length,speed=speed,r=radius,hits=set(),back=False))
 
     def clear_attacks(self,p):
+        p.update(scope_end=0,rounds=0)
         p["recasts"]=[]
         for group in (self.magic.effects,self.magic.links,self.magic.walls):
             group[:]=[z for z in group if z["p"] is not p]
@@ -287,7 +302,10 @@ class Arena:
         if slot in ("thunder","bolt") and key!="jarl":return
         if slot=="bolt" and (now>=p["wrath_end"] or not p["bolts"]):return
         if slot=="a" and (now<p["wrath_end"] or p["dodge"] or p.get("stun_end",0)>now):return
-        if slot not in ("a","s","thunder","bolt","q","e","r","dash","hook","move"):return
+        if slot not in ("a","s","thunder","bolt","round","q","e","r","dash","hook","move"):return
+        if scoped(p,now)!=(slot=="round"):return
+        if key=="corsair" and slot in ("r","round"):
+            if p.get("stun_end",0)>now or p["dash_end"]>now or p["hook_until"]>now:return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
         if key=="rift" and slot=="move" and p["dash_end"]>now:return
@@ -334,6 +352,19 @@ class Arena:
         if slot!="move":p["hidden"]=0
         if key=="rift" and slot in RIFT:
             self.rift_cast(p,slot,a,d)
+            return
+        if key=="corsair" and slot=="r":
+            p.update(scope_end=now+SCOPE_WINDOW,rounds=3,rope=None)
+            p["cd"]["round"]=now+.35
+            p.pop("seat",None)
+            self.emit("scope",id=p["id"],look=key,x=p["x"],y=p["y"])
+            return
+        if slot=="round":
+            p["rounds"]-=1
+            p["cd"]["a"]=now+.7
+            self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
+                      slot="r",scoped=True,x=p["x"],y=p["y"],a=a,n=1)
+            self.projectile(p,a,"round",0,length,1680,12)
             return
         if slot=="r" and key=="jarl":
             p.update(wrath_end=now+5,bolts=3,wrath_hits={})
@@ -551,7 +582,11 @@ class Arena:
             if victim is not None:
                 v=victim
                 x,y=start_x+sx*first,start_y+sy*first
-                landed=self.hit(p,v,b["damage"],b["slot"],a)
+                damage=b["damage"]
+                if b["slot"]=="round":
+                    health=v["cap"] if v.get("npc") else cap(v)
+                    damage=(health*7+5)//10
+                landed=self.hit(p,v,damage,b["slot"],a)
                 if landed and b["slot"]=="arc":
                     self.api.arc_jump(self.room,p,v,self.now,self)
                 if landed and b["slot"]=="r":

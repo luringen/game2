@@ -223,12 +223,13 @@ body.touch-mode :is(#stats,#outfit) {translate:46px 0}
 @media(max-width:649px) {
   body #stats,body #outfit {top:78px}
 }
+#lobby #picker:has([data-pirate="corsair"][aria-pressed=true]) h1 {font-size:3.85cqw}
 #lobby #picker #pirate-choice {
-  position:absolute;left:13%;width:38%;top:87%;height:8%;display:flex;gap:1cqw;
+  position:absolute;left:7%;width:50%;top:87%;height:8%;display:flex;gap:.64cqw;
 }
 #lobby #picker #pirate-choice button {
   flex:1;position:static;border:1px solid #977039;border-radius:1cqw;
-  background:linear-gradient(#142338,#090c1d);color:#e5ca99;font:bold 1.65cqw Georgia;
+  background:linear-gradient(#142338,#090c1d);color:#e5ca99;font:bold 1.55cqw Georgia;
   padding:0;pointer-events:auto;
 }
 #lobby #picker #pirate-choice button[aria-pressed=true] {

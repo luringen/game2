@@ -88,10 +88,11 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],key not in ("jarl","rift"))
+                locked={"rift":"","wick":"r","jarl":"e","corsair":"qe"}.get(key,"qer")
+                self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
-                    for slot in ("" if key=="rift" else "r" if key=="wick" else "e" if key=="jarl" else "qer"):
+                    for slot in locked:
                         self.assertFalse(heroes.rank(p,slot))
                         sim.cast(p,slot,0)
                     emit.assert_not_called()
@@ -495,6 +496,61 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"e",0)
         self.assertEqual(len(set(b["id"] for b in self.sim.shots)),7)
 
+    def test_corsair_three_manual_rounds_and_movement_lock(self):
+        p,v=self.wick,self.rook
+        p.update(look="corsair",last_state=0)
+        heroes.reset(p)
+        with patch.object(heroes,"ACTIVE_KITS",{"rift"}):
+            state=heroes.public(p,self.now)
+            self.assertFalse(state["qReady"] or state["eReady"] or state["skillsPaused"])
+        start=heroes.pos(p)
+        self.sim.cast(p,"round",0)
+        self.assertFalse(self.sim.shots)
+        self.sim.cast(p,"r",0)
+        self.assertEqual(heroes.public(p,self.now)["rounds"],3)
+        self.assertEqual(p["cd"]["r"],self.now+50)
+        asyncio.run(server.on_state(self.room,p,dict(x=1500,y=1200,a=1)))
+        self.assertEqual(heroes.pos(p),start)
+        self.assertEqual(p["a"],1)
+        for slot in ("round","dash","hook","a","s","r"):self.sim.cast(p,slot,0)
+        self.assertFalse(self.sim.shots or p["dodge"] or p["hook_until"])
+        self.advance(8)
+        v["hp"]=120
+        self.sim.cast(p,"round",0)
+        self.sim.cast(p,"round",0)
+        self.assertEqual(p["rounds"],2)
+        self.advance(21)
+        self.assertEqual(v["hp"],120-95)  # 70% of Rook's max 136, even if injured
+        self.assertEqual(self.hex["hp"],heroes.cap(self.hex))
+        self.sim.cast(p,"round",math.pi)
+        self.assertEqual(p["rounds"],1)
+        self.advance(21)
+        self.sim.cast(p,"round",math.pi/2)
+        self.assertFalse(heroes.scoped(p,self.now))
+        self.assertNotIn("scope",heroes.public(p,self.now))
+        count=len(self.sim.shots)
+        self.sim.cast(p,"round",0)
+        self.assertEqual(len(self.sim.shots),count)
+        self.sim.cast(p,"dash",0)
+        self.assertTrue(p["dodge"])
+
+    def test_corsair_cover_and_expiry(self):
+        p=self.wick
+        p.update(look="corsair")
+        heroes.reset(p)
+        self.sim.cast(p,"r",0)
+        self.advance(9)
+        self.sim.cast(p,"round",0)
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.advance()
+        self.assertFalse(self.sim.shots)
+        self.assertEqual(self.rook["hp"],heroes.cap(self.rook))
+        self.advance(112)
+        self.sim.cast(p,"round",0)
+        self.assertFalse(heroes.scoped(p,self.now) or self.sim.shots)
+        self.sim.cast(p,"a",0)
+        self.assertEqual(len(self.sim.shots),1)
+
     def test_emberclaw_run(self):
         p=self.wick
         p.update(look="ember")
@@ -509,8 +565,8 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember"))
-        expected.update(("rift","ember"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","corsair"))
+        expected.update(("rift","ember","corsair"))
         self.assertEqual(set(heroes.KITS),expected)
 
     def record_tick(self):
@@ -626,7 +682,7 @@ class Deathmatch(TestCase):
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
                     self.sim.cast(self.wick,slot,0,100)
-                    if key=="ember" and slot in "qer" or key=="wick" and slot=="r":continue
+                    if key=="corsair" and slot in "qe" or key=="ember" and slot in "qer" or key=="wick" and slot=="r":continue
                     self.assertGreater(self.wick["cd"][slot],self.now)
                     self.advance(18)
                     json.dumps(self.sim.snapshot())
@@ -774,7 +830,7 @@ class Deathmatch(TestCase):
         bot=sim.units[0]
         sim.units=[bot]
         self.assertTrue(bot["training_bot"])
-        for key in ("wick","jarl","ember"):
+        for key in ("wick","jarl","ember","corsair"):
             with self.subTest(key=key):
                 p.update(look=key,x=2750,y=420)
                 heroes.reset(p,True)

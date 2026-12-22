@@ -222,6 +222,25 @@ function shot(c,data,g,t){
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
+  if(key==="corsair"){
+    const salvo=slot==="round",heavy=salvo||slot==="r";
+    c.save();c.translate(x,y);c.rotate(a);
+    const tail=salvo?145:heavy?88:47,wing=salvo?12:heavy?9:6;
+    const wake=c.createLinearGradient(-tail,0,9,0);
+    wake.addColorStop(0,"#30127800");wake.addColorStop(.58,"#4055f984");
+    wake.addColorStop(.92,"#4feaff");wake.addColorStop(1,"white");
+    c.fillStyle=wake;
+    for(const sign of [-1,1]){
+      c.beginPath();c.moveTo(10,0);c.lineTo(-14,sign*wing);
+      c.quadraticCurveTo(-tail*.55,sign*wing*.4,-tail,sign*wing*.85);
+      c.lineTo(-tail*.62,0);c.fill();
+      if(salvo)line(c,"#ffcf83cf",1.6,-85,sign*10,-43,sign*12,-20,sign*7);
+    }
+    glow(c,0,0,wing*3,"#38dfffac");
+    line(c,"#edffff",heavy?4:2,-tail*.58,0,7,0);
+    if(heavy)line(c,"#ffe5ab",2,-8,-wing,8,0,-8,wing,-19,0,-8,-wing);
+    c.restore();return;
+  }
   if(key==="ember"){
     c.save();c.translate(x,y);c.rotate(a);
     const heavy=slot==="r";
@@ -490,6 +509,23 @@ export function battleArt(c,g,view){
     c.save();c.translate(x,y);c.globalAlpha=.55;
     c.strokeStyle="#b9cbff";c.lineWidth=4;c.beginPath();c.arc(0,0,29,-Math.PI/2,Math.PI*left-Math.PI/2);c.stroke();
     c.scale(1.45,1.45);pirateBody(c,crew.pearl,0,0,0,0,null,t*.5);c.restore();
+  }
+  for(const f of g.fighters){
+    if(!f.hero?.scope||f.respawn)continue;
+    const mine=f.isPlayer,ready=f.hero.roundCd<=0;
+    c.save();c.translate(f.x,f.y);c.rotate(f.angle);
+    const tone=mine?"#61f7ff":"#ff8b67";
+    const beam=c.createLinearGradient(64,0,1800,0);
+    beam.addColorStop(0,tone+"24");beam.addColorStop(.15,tone+"96");beam.addColorStop(1,tone+"28");
+    c.globalAlpha=ready?.9:.46;
+    c.setLineDash([17,7,3,7]);c.lineDashOffset=-t*38;
+    line(c,beam,1.8,66,0,1800,0);
+    c.setLineDash([]);
+    for(let i=0;i<f.hero.rounds;i++){
+      const d=76+15*i;
+      line(c,tone,2.4,d,-6,d+6,0,d,6);
+    }
+    c.restore();
   }
   for(const z of b.zones){
     if(z[1].startsWith("rift_")){

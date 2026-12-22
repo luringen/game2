@@ -586,7 +586,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0) {
+      if (me && me.respawn <= 0 && !me.hero?.scope) {
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
@@ -783,6 +783,11 @@ export class Game {
         f.hookLock=!!hook;
         if(f.grapple)this.pullGrapple(f,dt);
       }
+      return;
+    }
+    if(f.hero?.scope){
+      f.spaceLock=!!dash;f.hookLock=!!hook;
+      controls(this,f,pressed,firing,touch,mouse,false);
       return;
     }
     const speed = f.hero?PLAYER_SPEED*(f.hero.move??1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);

@@ -60,19 +60,33 @@ function fit(){
   return discs;
 }
 
-for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember"})){
+for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair"})){
   const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
   const body=parts[0],profile=profiles[model],move=rigFor(anchors,profile);
   const vertices=Buffer.from(body.vertices,"base64"),indices=Buffer.from(body.indices,"base64");
   const mesh={vertices,indices,xy:new Float32Array(vertices.length/12)};
+  const poses=[[0,0],[1,0],[0,1],[-1,0],[0,-1]];
+  if(profile.rifle){
+    // The rifle shares the body mesh. Ignore its silhouette, just as we do
+    // the separate axe and glaive. Include a stationary aiming stance.
+    const weapon=Object.keys(anchors).indexOf("Rifle");
+    const tris=[];
+    for(let i=0;i<indices.length;i+=6){
+      const tri=indices.subarray(i,i+6);
+      if([0,2,4].every(n=>vertices[tri.readUInt16LE(n)*24+14]!==weapon))tris.push(tri);
+    }
+    mesh.indices=Buffer.concat(tris);
+    poses.push([0,0,true]);
+  }
   const frames=result.bodies[key]=[];
   for(let i=0;i<headings;i++){
     const a=2*Math.PI*i/headings;
-    for(const [x,y] of [[0,0],[1,0],[0,1],[-1,0],[0,-1]]){
+    for(const [x,y,scoped] of poses){
       const gait=Math.hypot(x,y);
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
+        if(scoped)f.hero={scope:5};
         const {pose}=move(f,stride/2.7,a);
         project(mesh,pose,a,profile.casting?profile.scale:1);
       }

@@ -270,7 +270,8 @@ export function animateCrew(f,dt,time){
   const hold=cast&&time-cast.time<(cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
-  const aim=hold?cast.a:volley&&time<volley.until?volley.a:
+  const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
+  const aim=rifle?f.volleyAim:hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):a;
   f.visualAim=followAim(previous,aim,dt);
   const turn=f.visualAim-previous;

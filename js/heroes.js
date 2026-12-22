@@ -29,6 +29,10 @@ Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 kits.wick.skills[2]=["Locked","Unavailable",0,0,1,"curse"];
+const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
+kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
+  skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
+    [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:Array.from({length:3},()=>["Locked","Unavailable",0,0,1,"curse"])};
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
@@ -45,6 +49,15 @@ export function syncHero(g,f,p,phase){
     if(prev.bolts>p.hero.bolts&&prev.wrath>.1)f.boltAt=g.time;
   }
   if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
+  if(p.hero.scope){
+    if(!prev?.scope)f.scopeAt=g.time;
+    if(f.isPlayer){
+      f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=0;
+      f.grapple=null;f.dodgeT=0;f.seat=null;
+    }
+  }else if(prev?.scope){
+    f.loweredAt=g.time;
+  }
   f.hero=p.hero;f.maxHp=p.hero.cap;f.heroAt=g.time;
   if(f.isPlayer){
     f.dodgeCdMax=p.hero.dashMax;
@@ -79,13 +92,14 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  if(tap||(firing&&!h.wrath&&ready&&g.time>=(f.primaryRetry??0))){
+  if(tap||(firing&&!h.wrath&&!h.scope&&ready&&g.time>=(f.primaryRetry??0))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
-    send(h.wrath?"bolt":"a",angle,range);
+    send(h.scope?"round":h.wrath?"bolt":"a",angle,range);
     f.primaryRetry=g.time+.11;
   }
+  if(h.scope)return;
   if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
@@ -110,6 +124,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
+    if(k.skills["qer".indexOf(slot)][0]==="Locked")continue;
     if(h.skillsPaused&&!(slot==="q"&&h.qReady)&&!(slot==="e"&&h.eReady))continue;
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};
@@ -171,7 +186,20 @@ export function heroEvent(g,m){
     }
     return;
   }
+  if(m.kind==="scope"&&f){
+    f.scopeAt=g.time;
+    if(f.isPlayer)sfx.brush(.3,340,1430,.09);
+    return;
+  }
   if(m.kind==="cast"&&f){
+    if(m.look==="corsair"){
+      f.volleyAim=m.a;
+      f.scopedShot=!!m.scoped;
+      if(m.scoped&&Math.hypot(f.x-g.player.x,f.y-g.player.y)<1200){
+        sfx.brush(.22,1900,90,f.isPlayer?.15:.07);
+        sfx.pulse(74,.28,f.isPlayer?.19:.09);
+      }
+    }
     if(m.look==="wick"){
       const at=g.time;
       f.wickAim={a:m.a,until:at+(m.slot==="e"?.41:.23)};

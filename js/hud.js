@@ -1,4 +1,4 @@
-import {emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
@@ -11,6 +11,7 @@ import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  scope:"M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3M12 0V7M12 17V24M0 12H7M17 12H24M10 12L12 10L14 12L12 14Z",
   flame:"M12 22C3 22 2 13 7 8Q7 12 10 12Q8 6 14 2Q13 7 17 10L18 7C23 15 19 22 12 22ZM11 21Q8 19 13 14Q17 19 13 21",
   lance:"M2 14L10 9 6 7Q18 6 22 12Q16 18 5 18L11 14ZM12 12H18",
   bounce:"M2 3V21M22 3V21M6 20L17 12 6 4M6 10V4H12",
@@ -58,6 +59,7 @@ for(const image of portraitSources)image.addEventListener("load",()=>portraits.c
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
+  if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
   if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
   if(r.look.key==="ember"&&emberPortrait.naturalWidth)return emberPortrait;
   if(r.look.key==="wick"&&wickPortrait.naturalWidth)return wickPortrait;
@@ -123,15 +125,15 @@ export function abilities(h){
   const k=kits[f.look.key];
   if(!k)return [];
   const state=f.hero;
-  const wrath=!!state?.wrath,rift=f.look.key==="rift";
+  const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=wrath?state.boltMax:state?.m1Max??(rift?.85:.7);
-  const cd=Math.max(0,((wrath?state.boltCd:state?.cds[0])||0)-elapsed);
-  add("primary","M1","Mouse1",cd,max,wrath);
+  const max=scope?state.roundMax:wrath?state.boltMax:state?.m1Max??(rift?.85:.7);
+  const cd=Math.max(0,((scope?state.roundCd:wrath?state.boltCd:state?.cds[0])||0)-elapsed);
+  add("primary","M1","Mouse1",cd,max,wrath||scope);
   Object.assign(list.at(-1),{
-    name:wrath?"Lightning":k.basic,
-    desc:wrath?state.bolts+" strikes remaining":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
-    icon:f.look.key==="ember"?"flame":wrath?"arc":rift?"blade":"bolt",max,
+    name:scope?k.skills[2][0]:wrath?"Lightning":k.basic,
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":wrath?state.bolts+" strikes remaining":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    icon:scope?"scope":f.look.key==="ember"?"flame":wrath?"arc":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):wrath?String(state.bolts):""
   });
   for(let i=0;i<3;i++){
@@ -142,9 +144,10 @@ export function abilities(h){
     const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    if(i===2&&scope)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.rounds),fill:state.scope/6});
     if(i===2&&state?.wrath)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.bolts),fill:state.wrath/5});
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
-    if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
+    if(name==="Locked"||state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
@@ -154,12 +157,15 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
+  if(scope)for(const item of list)if(["M2","SHIFT","SPACE"].includes(item.key)){
+    Object.assign(item,{locked:true,desc:"Unavailable while scoped",timer:"—",fill:0});
+  }
   return list;
 }
 const slotArt=["blade","ward","flintlock","bullet","shield","dash"];
 let scene,sceneKey;
 function crewArt(look){
-  if(look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
+  if(look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
   if(!look.name)return;
   if(sceneKey!==look.key){
     sceneKey=look.key;
@@ -209,7 +215,7 @@ function vitals(c,h,w,art){
   label(c,"Lv "+(f.level||1),143,54,18,gold,48);
   label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
   c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
-  if(f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
+  if(f.look.key==="corsair"||f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
   else if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
   else c.drawImage(portraitArt(f),32,22,66,66);
   c.restore();
@@ -241,7 +247,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(["wick","rift","ember"].includes(h.player.look.key)&&i<5){
+  if(["wick","rift","ember","corsair"].includes(h.player.look.key)&&i<5){
     panel(c,x-36,y-33,72,66,gold,"#160d29f5");
     icon(c,a.icon,x,y,44,col);
   }
@@ -295,7 +301,8 @@ function bar(c,h,w,height){
     }
   }
   const primary=s.wrath?"Lightning · "+s.bolts+" left":k.basic;
-  label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,s.wrath?mint:gold,455);
+  if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
+  else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,s.wrath?mint:gold,455);
   c.restore();
 }
 function header(c,h,w){

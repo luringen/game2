@@ -9,7 +9,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion,grip}=profile;
   const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.casting?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.casting||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     assert.equal(vertices.length%24,0);
@@ -38,6 +38,27 @@ for(const [hero,profile] of Object.entries(profiles)){
     const sprint=lean(1,0);
     assert.ok(sprint>.29&&sprint<.53,hero+" running lean");
     assert.ok(sprint>lean(0,1)+.09&&sprint>lean(0,-1)+.09&&sprint>lean(-1,0));
+  }
+  if(profile.rifle){
+    for(let i=0;i<180;i++){
+      const t=i/60;
+      const {pose,socket}=move({scopeAt:0,hero:{scope:6-t},firedAt:.4,scopedShot:t>=.4,stride:0},t,t);
+      assert.ok(pose.every(Number.isFinite));
+      const grip=point(pose,index("Rifle"),anchors.Rifle);
+      assert.ok(Math.abs(dist(grip,socket)-dist(anchors.Rifle,[.85,-.455,.2]))<1e-5);
+      if(t>.3)assert.ok(socket[1]<-1.10);
+      for(const side of ["Right","Left"]){
+        const wrist=anchors[side+"Hand"];
+        assert.ok(dist(point(pose,index(side+"ForeArm"),wrist),point(pose,index("Rifle"),wrist))<1e-5);
+      }
+    }
+    // Let an unfired salvo expire. Lower the muzzle without snapping to idle.
+    const held=move({scopeAt:0,hero:{scope:.01}},6,0).socket;
+    const released={loweredAt:6};
+    assert.ok(dist(held,move(released,6,0).socket)<1e-5);
+    assert.ok(dist(move(released,6.3,0).socket,move({},6.3,0).socket)<1e-5);
+    console.log(hero,"OK");
+    continue;
   }
   if(profile.casting){
     // Include the diagonal where the former linear blend cancelled the arm swing.

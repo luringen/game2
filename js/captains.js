@@ -110,6 +110,10 @@ void main(){
     float face=1.-smoothstep(.032,.065,abs(rest.y+.14));
     lit*=1.-face*.60*(1.-smoothstep(1.,1.95,d));
     lit+=face*(1.-smoothstep(.4,1.08,d))*vec3(.69,1.,1.);
+  }else if(storm.y==5.){
+    float azure=smoothstep(.12,.45,base.b-base.r);
+    lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
+    lit+=vec3(.32,.23,.09)*glint*smoothstep(.16,.43,base.r-base.b);
   }else if(storm.y==4.){
     float lava=smoothstep(.22,.62,base.r-base.b)*smoothstep(.15,.55,base.r);
     lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
@@ -206,7 +210,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.casting?4:ghost?(p.weapon?-1:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.rifle?5:profile.casting?4:ghost?(p.weapon?-1:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -264,7 +268,7 @@ export async function makeCaptain(hero,game){
     c.translate(0,-29*leap);
     if(lantern)soulFire(c,motion,f,false,game.calm);
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
-    const armed=ghost&&!profile.casting&&!f.unarmed;
+    const armed=ghost&&!profile.casting&&!profile.rifle&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     c.drawImage(canvas,-78,-86,156,156);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
@@ -272,6 +276,16 @@ export async function makeCaptain(hero,game){
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
     tip.y-=29*1.2*leap;
+    if(profile.rifle&&!f.unarmed&&(f.hero?.scope||power>.01)){
+      c.save();c.translate(tip.x,tip.y);
+      c.globalCompositeOperation="lighter";
+      const r=4+power*13;
+      const flare=c.createRadialGradient(0,0,0,0,0,r);
+      flare.addColorStop(0,"#fff4bb");flare.addColorStop(.26,"#62eaffb0");
+      flare.addColorStop(1,"#1997ff00");
+      c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
+      c.restore();
+    }
     if(profile.casting&&!f.unarmed){
       c.save();c.translate(tip.x,tip.y);
       const r=6+power*6+Math.sin(t*7);
