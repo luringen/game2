@@ -88,7 +88,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"rift":"","wick":"","jarl":"e","corsair":"qe"}.get(key,"qer")
+                locked={"rift":"","wick":"","jarl":"e","corsair":"qe","ember":"qr"}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -551,11 +551,107 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"a",0)
         self.assertEqual(len(self.sim.shots),1)
 
+    def test_dragon_breath_single_hit_cone_and_cover(self):
+        p,v,w,out=self.wick,self.rook,self.hex,self.pearl
+        p.update(look="ember")
+        heroes.reset(p)
+        # Clear ground. One target on the 50 degree edge, one behind the caster.
+        self.room["deck"]=((60,60,8,8),)
+        w.update(x=p["x"]+200*math.cos(math.radians(50)),y=p["y"]-200*math.sin(math.radians(50)))
+        out.update(x=p["x"]-90)
+        before=[u["hp"] for u in (v,w,out)]
+        self.assertTrue(heroes.public(p,self.now)["eReady"])
+        with patch.object(self.sim,"emit") as emit:
+            self.sim.cast(p,"e",0,10)
+            self.sim.cast(p,"e",0)
+            self.assertEqual(emit.call_count,1)
+            self.assertAlmostEqual(emit.call_args.kwargs["half"],math.radians(50))
+            self.assertEqual(emit.call_args.kwargs["r"],350)
+        self.assertEqual(p["cd"]["e"],self.now+9)
+        self.assertEqual([u["hp"] for u in (v,w,out)],[before[0]-15,before[1]-15,before[2]])
+        self.assertTrue(all(heroes.disoriented(u,self.now) for u in (v,w)))
+        self.assertFalse(heroes.disoriented(out,self.now))
+        self.now+=9
+        self.sim.now=self.now
+        self.room["deck"]=((1140,1195,14,50),)
+        w.update(x=1500,y=1220)
+        out.update(x=1100,y=1010)
+        hp=[u["hp"] for u in (v,w,out)]
+        with patch.object(self.sim,"emit") as emit:
+            self.sim.cast(p,"e",0)
+            self.assertLessEqual(emit.call_args.kwargs["rays"][12],40)
+        self.assertEqual([u["hp"] for u in (v,w,out)],hp)
+
+    def test_disorient_moves_without_inputs_and_expires(self):
+        p,v=self.wick,self.rook
+        p.update(look="ember")
+        v.update(look="wick",bot=False,a=0)
+        heroes.reset(p)
+        heroes.reset(v)
+        self.sim.cast(p,"e",0)
+        for slot in ("a","s","q","e","r","dash","hook"):
+            self.sim.cast(v,slot,math.pi)
+        self.assertFalse(v["cd"] or v["dashes"] or self.sim.shots or self.sim.zones)
+        origin=heroes.pos(v)
+        asyncio.run(server.on_state(self.room,v,dict(x=1000,y=700,a=2)))
+        self.assertEqual((heroes.pos(v),v["a"]),(origin,0))
+        for i in range(5):
+            self.assertTrue(heroes.public(v,self.now)["disoriented"])
+            self.advance(8)
+            self.assertAlmostEqual(math.dist(origin,heroes.pos(v)),340*.4*.4)
+            self.assertGreater((v["y"]-origin[1])*(-1)**i,0)
+            origin=heroes.pos(v)
+        self.assertFalse(heroes.public(v,self.now)["disoriented"])
+        self.sim.cast(v,"dash",0)
+        self.assertTrue(v["dashes"])
+
+    def test_disorient_interrupts_cast_and_breaks_on_next_damage(self):
+        p,v,w,dead=self.wick,self.rook,self.hex,self.pearl
+        p.update(look="ember")
+        v.update(look="jarl")
+        w.update(look="rift")
+        for u in (p,v,w):heroes.reset(u)
+        dead["hp"]=12
+        self.sim.cast(v,"r",0)
+        self.sim.cast(w,"e",0,220)
+        self.sim.cast(p,"e",0)
+        self.assertFalse(heroes.channeling(v,self.now) or self.sim.zones or w["jump_until"])
+        self.assertFalse(heroes.disoriented(dead,self.now))
+        self.advance(3)
+        self.assertEqual(v["hp"],heroes.cap(v)-15)
+        self.assertTrue(heroes.disoriented(v,self.now))
+        server.hurt_player(self.room,v,None,1,source="kraken")
+        self.assertFalse(heroes.disoriented(v,self.now))
+        self.assertTrue(heroes.disoriented(w,self.now))
+        self.sim.cast(v,"a",0)
+        self.assertEqual(len(self.sim.shots),1)
+        self.sim.hit(p,w,1,"a",0)
+        self.sim.cast(w,"dash",math.pi)
+        self.assertTrue(w["dashes"])
+
+    def test_disorient_practice_movement_and_recovery(self):
+        p=self.wick
+        p.update(look="ember",x=3210,y=600)
+        heroes.reset(p,True)
+        self.room.update(phase="hub",place="hub")
+        self.sim=heroes.Arena(server,self.room,True)
+        v=self.sim.units[2]
+        self.sim.cast(p,"e",0)
+        self.advance(4)
+        self.assertIn(v["id"],self.sim.snapshot()["disoriented"])
+        self.assertAlmostEqual(math.dist(heroes.pos(v),v["home"]),27.2)
+        self.sim.hit(p,v,10,"a",0)
+        self.assertNotIn(v["id"],self.sim.snapshot()["disoriented"])
+        self.advance()
+        self.assertNotEqual(heroes.pos(v),v["home"])
+        self.advance(5)
+        self.assertEqual(heroes.pos(v),v["home"])
+
     def test_emberclaw_run(self):
         p=self.wick
         p.update(look="ember")
         heroes.reset(p)
-        for slot in ("q","e","r","hook"):
+        for slot in ("q","r","hook"):
             self.sim.cast(p,slot,0,200)
             self.assertNotIn(slot,p["cd"])
         self.sim.cast(p,"move",0,200)
@@ -744,7 +840,7 @@ class Deathmatch(TestCase):
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
                     self.sim.cast(self.wick,slot,0,100)
-                    if key=="corsair" and slot in "qe" or key=="ember" and slot in "qer":continue
+                    if key=="corsair" and slot in "qe" or key=="ember" and slot in "qr":continue
                     self.assertGreater(self.wick["cd"][slot],self.now)
                     self.advance(18)
                     json.dumps(self.sim.snapshot())

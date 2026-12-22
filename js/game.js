@@ -586,7 +586,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath) {
+      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.disoriented) {
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
@@ -737,6 +737,15 @@ export class Game {
   }
 
   updatePlayer(f, dt) {
+    if(f.hero?.disoriented){
+      // Follow server-authored footwork with the same interpolation as remote actors.
+      const keys=this.input.keys;
+      f.spaceLock=keys.has("Space");
+      f.hookLock=keys.has("ShiftLeft")||keys.has("ShiftRight");
+      for(const slot of "qer")f["held"+slot]=keys.has("Key"+slot.toUpperCase());
+      this.updateRemote(f,dt);
+      return;
+    }
     // Clamp the final step to the fraction of dash time still available.
     const dashStep = dashDistance(f,dt);
     if (this.chatOpen || this.consoleOpen || this.menuOpen) {
@@ -1834,7 +1843,7 @@ export class Game {
   sendState(dt) {
     if (!this.online || !this.net || !this.player || this.linkLost) return;
     if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
-    if(this.player.respawn>0)return;
+    if(this.player.respawn>0||this.player.hero?.disoriented)return;
     this.stateAcc += dt;
     if (this.stateAcc < 0.05) return;
     this.stateAcc %= .05;
@@ -2023,7 +2032,14 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
-      if(f.isPlayer&&p.ack&&p.ack!==this.lastAck){
+      if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){
+        if(p.hero?.disoriented)sampleRemote(f,p,this.time,!f.hero?.disoriented);
+        else{
+          f.segment=null;
+          f.x=f.tx=p.x;f.y=f.ty=p.y;
+        }
+        this.sentStates.length=0;
+      }else if(f.isPlayer&&p.ack&&p.ack!==this.lastAck){
         const sent=this.sentStates[p.ack%32];
         this.lastAck=p.ack;
         if(sent?.seq===p.ack&&sent.scene===this.room&&!transition){

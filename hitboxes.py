@@ -73,11 +73,11 @@ def sweep(shape,dx,dy,vx,vy,r):
     return first
 
 
-def in_swing(v,now,origin,angle,reach):
+def in_swing(v,now,origin,angle,reach,half_angle=pi*.38):
     """Intersect the discs with the front sector, including both radial edges."""
     body,lift=frame(v,now)
     c,s=cos(angle),sin(angle)
-    edge_x,edge_y=cos(pi*.38),sin(pi*.38)
+    edge_x,edge_y=cos(half_angle),sin(half_angle)
     for x,y,r in body[-1]:
         dx=v["x"]+x-origin[0]
         dy=v["y"]+y-origin[1]-lift

@@ -1,3 +1,4 @@
+import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
 import {drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
@@ -2648,12 +2649,13 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   if(f.stormImpactAt!=null)stormFrame(ctx,"impact",time-f.stormImpactAt,f.x,f.y,.55);
   if (!f.name) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
-  const plateY=f.y-lift-14*liftOff-headroom*modelScale-footOffset;
+  const plateY=f.y-lift-14*liftOff-headroom*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);
   // Preserve label, health and shield sizes around the projected head anchor.
   ctx.save();
   ctx.translate(f.x,plateY);
   ctx.scale(1/zoom,1/zoom);
   ctx.translate(-f.x,-plateY);
+  if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();

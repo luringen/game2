@@ -13,6 +13,7 @@ const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
   prison:"M2 7L7 3H17L22 7V17L17 21H7L2 17ZM2 7L7 11H17L22 7M7 11V21M17 11V21M12 14V18M12 3V7",
   scope:"M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3M12 0V7M12 17V24M0 12H7M17 12H24M10 12L12 10L14 12L12 14Z",
+  breath:"M2 12Q6 10 8 6Q10 3 19 2L15 6Q19 5 22 8L17 11Q21 12 22 17L16 16L19 22Q12 21 9 18Q6 14 2 12ZM6 12Q10 9 15 9L12 12L15 15Q10 15 6 12Z",
   flame:"M12 22C3 22 2 13 7 8Q7 12 10 12Q8 6 14 2Q13 7 17 10L18 7C23 15 19 22 12 22ZM11 21Q8 19 13 14Q17 19 13 21",
   lance:"M2 14L10 9 6 7Q18 6 22 12Q16 18 5 18L11 14ZM12 12H18",
   bounce:"M2 3V21M22 3V21M6 20L17 12 6 4M6 10V4H12",
@@ -161,6 +162,9 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
+  if(state?.disoriented)for(const item of list){
+    item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
+  }
   if(wrath)for(const item of list)if(item.key!=="R"){
     Object.assign(item,{on:false,locked:true,desc:"Unavailable while channeling",timer:"—",fill:0});
   }

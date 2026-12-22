@@ -1,3 +1,4 @@
+import {dragonBreath} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftZone,fissure,shockBlade,ghostWake,hellfire} from "./rift.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam} from "./storm-weather.js";
@@ -69,6 +70,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     animateCrew(f,dt);
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;f.air=air;
+    f.hero.disoriented=g.battle.disoriented?.includes(id);
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
     drawCharacter(c,f,g.time,g.sky,g.combatZoom);
@@ -556,6 +558,13 @@ export function battleArt(c,g,view){
   // Run the long discharge under bodies and nameplates. Only the two
   // short hand-to-focus connections need the post-character pass.
   for(const f of g.fighters){
+    if(f.breath&&f.look.key==="ember"){
+      const age=g.time-f.breath.start;
+      if(age>=.45)f.breath=null;
+      else if(!view||(Math.abs(f.breath.x-view.camX)<view.halfW+360&&Math.abs(f.breath.y-view.camY)<view.halfH+360)){
+        dragonBreath(c,f.breath,age,g.calm);
+      }
+    }
     if(!f.hero?.wrath||f.respawn)continue;
     const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
     stormBeam(c,f,g.time,beamLive-left,g.calm,false);

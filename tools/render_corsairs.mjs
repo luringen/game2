@@ -174,6 +174,19 @@ render("wick/soul-prison",1.73,.125,.51,()=>{
   for(const dir of [-1,1])gust(.217,1.43,.16,.29,804,209,3.5,dir*.52);
 });
 
+// Short flaring exhalation. A turbulent low growl opens into two sprays of embers.
+render("ember/dragon-breath",.93,.134,.22,()=>{
+  gust(0,.27,.043,.91,255,1090,.91);
+  gust(.035,.49,.063,1.3,823,134,.8);
+  arc(.043,.46,.033,.82,168,61);
+  for(const dir of [-1,1]){
+    gust(.064,.63,.084,.89,423,110,.78,dir*.44);
+    gust(.07,.53,.077,.32,1880,473,1.14,dir*.55);
+  }
+  flecks(.09,.55,30,.56,410);
+  gust(.26,.65,.08,.54,390,78,.92);
+});
+
 if(process.argv[2]){
   const effects=[...clips].filter(([key])=>key.startsWith("ghoststep/"));
   const mix=stereo(11.25);

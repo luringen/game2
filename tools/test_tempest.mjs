@@ -72,3 +72,27 @@ assert.equal(sent[0].slot,"r");
 assert.equal(sent[0].d,500);
 assert.equal(sent[0].a,Math.atan2(400,-300));
 console.log("Wick aim and Ghoststep cast audio OK");
+
+heard.length=sent.length=0;
+player.look={key:"ember"};
+player.hero={cds:[0,0,0,0],skillsPaused:true,eReady:true};
+g.input={keys:new Set(["KeyE"])};
+player.angle=Math.PI;
+for(let i=0;i<2;i++)controls(g,player,key=>key==="KeyE",false,null,{},false);
+assert.deepEqual(sent.map(m=>[m.slot,m.a]),[["e",Math.PI]]);
+for(const id of [remote.id,player.id]){
+  heroEvent(g,{kind:"breath",id,look:"ember",x:100,y:100,a:Math.PI,r:350});
+}
+assert.equal(remote.breath.start,g.time);
+assert.deepEqual(heard,[["playEffect","dragon-breath"]]);
+player.grapple={x:320,y:100};
+syncHero(g,player,{id:player.id,look:"ember",hp:101,hero:{
+  ...player.hero,cap:116,dash:[],disoriented:true
+}},"play");
+assert.equal(player.grapple,null);
+controls(g,player,()=>true,true,null,{shotTap:true,secondaryTap:true},false);
+assert.equal(sent.length,1);
+player.hero.disoriented=false;
+controls(g,player,()=>false,true,null,{shotTap:true},false);
+assert.equal(sent.at(-1).slot,"a");
+console.log("Dragon's Breath cast, local sound and Disorient input lock OK");

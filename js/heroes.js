@@ -33,7 +33,8 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
-  move:arsenal.ember[3],skills:Array.from({length:3},()=>["Locked","Unavailable",0,0,1,"curse"])};
+  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(s=>s?
+    [s[0],s[1],15,0,s[2],s[3]]:["Locked","Unavailable",0,0,1,"curse"])};
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
@@ -52,6 +53,10 @@ export function syncHero(g,f,p,phase){
     const offset=zone?Math.max(0,1-zone[5]):0;
     f.fallAt=g.time-offset;
     if(zone&&f.isPlayer)sfx.playEffect("gather",1,{offset});
+  }
+  if(p.hero.disoriented){
+    f.leap=f.riftCast=f.grapple=f.vector=null;
+    f.dashIntent=f.hookIntent=f.dodgeT=0;
   }
   if(p.hero.wrath)f.beamAt=g.time-(beamDuration-p.hero.wrath);
   if(p.hero.wrath&&!prev?.wrath){
@@ -95,7 +100,7 @@ export function syncHero(g,f,p,phase){
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
   const key=f.look.key,k=kits[key],h=f.hero;
-  if(!h||!k||h.wrath)return;
+  if(!h||!k||h.wrath||h.disoriented)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=(slot,a=f.angle,range=d,drag=a)=>{
@@ -161,6 +166,13 @@ export function heroEvent(g,m){
     g.trainingActors?.delete(m.target);
     if(f?.isPlayer){
       sfx.frag(m.streak,m.combo);
+    }
+    return;
+  }
+  if(m.kind==="breath"){
+    if(f){
+      f.breath={...m,start:g.time};
+      if(f.isPlayer)sfx.playEffect("dragon-breath");
     }
     return;
   }

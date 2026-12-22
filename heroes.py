@@ -74,6 +74,7 @@ def rewind_wait(p,now):
     return max(0,history[0][0]+REWIND_SECONDS-now) if history else REWIND_SECONDS
 
 def reset(p, practice=False):
+    p.pop("disorient",None)
     p.update(scope_end=0,rounds=0)
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
@@ -94,10 +95,12 @@ ACTIVE_KITS = {"rift","wick"}
 
 def rank(p,slot):
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
-    if p["look"]=="ember" and slot in ("q","e","r"):return 0
+    if p["look"]=="ember" and slot in ("q","e","r"):return int(slot=="e")
     if slot in ("q","r") and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
+BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
+DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
 THUNDER_RADIUS = 128
 
@@ -106,7 +109,9 @@ def spec(p,slot):
         if slot in ("q","e"):return 0,0,0
         if slot=="r":return 0,arcana.skill("corsair","r")[2],SCOPE_RANGE
         if slot=="round":return 0,SCOPE_DELAY,SCOPE_RANGE
-    if p["look"]=="ember" and slot in ("q","e","r"):return 0,0,0
+    if p["look"]=="ember":
+        if slot=="e":return 15,arcana.skill("ember","e")[2],350
+        if slot in ("q","r"):return 0,0,0
     if p["look"]=="wick":
         if slot=="q":return 7,7,350
         if slot=="e":return 8,8,745
@@ -139,6 +144,9 @@ def scoped(p,now):
 def channeling(p,now):
     return p.get("look")=="jarl" and p.get("wrath_end",0)>now+1e-6
 
+def disoriented(p,now):
+    return "disorient" in p and now+1e-8<p["disorient"]["start"]+DISORIENT_DURATION
+
 def stationary(p,now):
     return scoped(p,now) or channeling(p,now)
 
@@ -165,7 +173,7 @@ def public(p,now):
               beamLength=round(p["beam_length"])) if channeling(p,now) else {}
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
-    return dict(m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN,**scope,**beam,
+    return dict(disoriented=disoriented(p,now),m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN,**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
@@ -278,6 +286,7 @@ class Arena:
                 if p.get("drain_end",0)>now:
                     p["hp"]=min(cap(p),p["hp"]+min(damage,v["hp"])//4)
                 v["hp"]=max(0,v["hp"]-damage)
+                if damage>0:v.pop("disorient",None)
                 if self.port:
                     v["alert"]=now+4
             if not v["hp"]:
@@ -308,7 +317,7 @@ class Arena:
     def cast(self,p,slot,a,d=300,drag=None):
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
-        if not p["alive"] or p["wall_end"]>now:return
+        if not p["alive"] or p["wall_end"]>now or disoriented(p,now):return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
         if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
@@ -363,6 +372,9 @@ class Arena:
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd
         if slot!="move":p["hidden"]=0
+        if key=="ember" and slot=="e":
+            self.dragon_breath(p,a,damage,length)
+            return
         if key=="rift" and slot in RIFT:
             self.rift_cast(p,slot,a,d)
             return
@@ -427,6 +439,63 @@ class Arena:
                 else:
                     self.projectile(p,a,"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
+
+    def dragon_breath(self,p,a,damage,reach):
+        origin=pos(p)
+        # Player silhouettes live in projected space. Check cover on the floor,
+        # but intersect their bodies at the height of Emberclaw's mouth.
+        mouth=(p["x"],p["y"]-BREATH_HEIGHT)
+        def clear(end):
+            return self.api.clear_shot(self.room,origin,end) and not self.magic.crossed(origin,end,0)
+
+        # Send a clipped fan once. Resolve hits independently at full precision.
+        rays=[]
+        for i in range(-12,13):
+            angle=a+BREATH_HALF_ANGLE*i/12
+            lo,hi=0,reach
+            if clear(arcana.point(origin,angle,reach)):
+                rays.append(reach)
+                continue
+            while hi-lo>2:
+                mid=(lo+hi)/2
+                if clear(arcana.point(origin,angle,mid)):lo=mid
+                else:hi=mid
+            rays.append(round(lo))
+        self.emit("breath",id=p["id"],look=p["look"],x=mouth[0],y=mouth[1],
+                  a=a,r=reach,half=BREATH_HALF_ANGLE,rays=rays)
+        for v in list(self.targets(p)):
+            if dist(origin,pos(v))>reach+210:continue
+            anchor=mouth if v.get("look") in self.api.LOOKS else origin
+            if not hitboxes.in_swing(v,self.now,anchor,a,reach,BREATH_HALF_ANGLE) or not clear(pos(v)):continue
+            # Damage breaks any previous disorient. Only surviving hits start a new one.
+            if not self.hit(p,v,damage,"e",arcana.angle(origin,pos(v))) or not v["hp"]:continue
+            # Cancel committed movement and wind-ups, not projectiles already in flight.
+            if v.get("look")=="rift":
+                for z in self.zones:
+                    if z["p"] is v and z["slot"] in ("rift_move","rift_e","rift_r") and v.get("root")==z["end"]+.09:
+                        v["root"]=v.get("stun_end",0)
+                self.zones[:]=[z for z in self.zones if z["p"] is not v or not z["slot"].startswith("rift_")]
+            v.update(wrath_end=0,scope_end=0,rounds=0,rift_busy=0,jump_until=0,rope=None,
+                     hook_until=0,dash_end=0,flight_end=0,storm_end=0,wind=0,rewind=None)
+            v["disorient"]=dict(start=self.now,elapsed=0,facing=v["a"])
+            if v.get("training_bot"):v["returning"]=True
+
+    def stagger(self,v):
+        # Integrate each slice even when a server frame straddles a turn.
+        state=v["disorient"]
+        end=min(DISORIENT_DURATION,self.now-state["start"])
+        speed=265 if v.get("bot") and not self.practice else 340
+        if self.port and v.get("npc"):speed=186 if v["npc"]=="crab" else 124
+        while state["elapsed"]+1e-8<end:
+            step=int((state["elapsed"]+1e-8)/STAGGER_STEP)
+            until=min(end,(step+1)*STAGGER_STEP)
+            side=1 if step%2==0 else -1
+            v["a"]=state["facing"]+side*.24
+            heading=state["facing"]+side*(pi/2+.34*sin(2.4*step+.8))
+            if not v.get("caught") and max(v.get("root",0),v.get("stun_end",0))<=self.now:
+                self.push(v,heading,speed*.4*(until-state["elapsed"]),patrol=True)
+            state["elapsed"]=until
+        if not disoriented(v,self.now):v.pop("disorient",None)
 
     def beam_length(self,p,a):
         # The outer glow can brush cover. Clip the conductive core to the
@@ -816,6 +885,7 @@ class Arena:
             if self.practice:self.train(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
         for v in [*self.room["players"].values(),*self.units]:
+            if "disorient" in v:self.stagger(v)
             if not v.get("caught"):continue
             owner,start,previous=v["caught"]
             if not v["hp"] or not owner["alive"] or owner["id"] not in self.room["players"]:
@@ -1017,18 +1087,24 @@ class Arena:
                     v.update(leash=False,alert=0,brine=0,root=0,stun_end=0,caught=None,next=now+.8)
                 hp=v["base"]+stage*5
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
+            if disoriented(v,now):continue
             if self.practice:
                 if max(v.get("root",0),v.get("stun_end",0))>now or v.get("caught"):continue
                 target=min((p for p in self.room["players"].values() if p["alive"] and p.get("hidden",0)<=now),
                            key=lambda p:dist(pos(p),pos(v)),default=None)
                 if target:
                     v["a"]=atan2(target["y"]-v["y"],target["x"]-v["x"])
+                if v.get("returning") and dist(pos(v),v["home"])>dt*185:
+                    self.push(v,arcana.angle(pos(v),v["home"]),dt*185,patrol=True)
+                    continue
+                v.pop("returning",None)
                 v["x"],v["y"]=v["home"]
                 continue
             if self.port:self.island_enemy(v,dt)
 
     def snapshot(self):
-        return dict(magic=self.magic.snapshot(),**(dict(step=self.level_step,trapStep=self.trap_step,
+        return dict(magic=self.magic.snapshot(),disoriented=[v["id"] for v in self.units if disoriented(v,self.now)],
+                    **(dict(step=self.level_step,trapStep=self.trap_step,
                             orbs=[pt for pt,end in zip(self.orb_points,self.orbs) if end<=self.now],trap=self.trap) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     xpWait=[[c["x"],c["y"],round(c["at"]-self.now,2)] for c in self.coins
                             if c["at"]>self.now and not c.get("heal") and "expires" not in c],

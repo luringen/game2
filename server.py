@@ -1222,7 +1222,7 @@ async def on_hello(session, writer, msg, host):
 
 
 def hall_portal(room,p,now):
-    if heroes.stationary(p,now):return
+    if heroes.stationary(p,now) or heroes.disoriented(p,now):return
     if room["mode"]!="dm2" or room["phase"]!="play" or room["place"]!="arena":return
     if not p["alive"] or p.get("caught") or p.get("pull"):return
     if any(p.get(key,0)>now for key in ("gate_at","root","stun_end","dash_end","hook_until","rift_busy")):return
@@ -1251,7 +1251,7 @@ async def on_state(room, player, msg):
     if not player["alive"]:
         return
     now=combat_time(room,now)
-    if player.get("root",0)>now:return
+    if player.get("root",0)>now or heroes.disoriented(player,now):return
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
@@ -1523,6 +1523,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]
     soaked = absorb(victim, amount)
+    if soaked or victim["hp"]<before:victim.pop("disorient",None)
     if victim.get("training_bot"):
         apply_lifesteal(room,attacker,before-victim["hp"],combat_time(room))
         return  # Arena handles practice respawns without match stats or rewards.
@@ -2277,7 +2278,7 @@ def tick_bots(room, dt, now):
             set_level(bot,bot["level"])
             bot.update(weapon=heroes.best(bot),x=x,y=y,hp=heroes.cap(bot),xp_budget=heroes.cap(bot),alive=True,tide_until=0,safe=now+SAFE_TIME,path=[],think=0,
                        target=None,fire_at=now+.45,dodge_until=0)
-        if now<bot.get("root",0):continue
+        if now<bot.get("root",0) or heroes.disoriented(bot,now):continue
         if now >= bot["think"]:plan_bot(room,bot,now)
         if not heroes.stationary(bot,now):move_bot(room,bot,dt,now)
         for i, spot in enumerate(() if room["mode"] in MODES else pack_spots(room)):
@@ -2308,6 +2309,7 @@ def tick_bots(room, dt, now):
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
+                if slot=="e" and bot["look"]=="ember" and d>heroes.spec(bot,"e")[2]:continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
                     hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])

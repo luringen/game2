@@ -305,6 +305,7 @@ export class Sfx {
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
+        ["dragon-breath","ember/dragon-breath.wav"],
         ["soul-prison","wick/soul-prison.wav"],
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
@@ -402,7 +403,7 @@ export class Sfx {
     this.playEffect(35);
   }
 
-  fireball(alternate,volume) {
+  fireball(alternate,volume=1) {
     const index=alternate?37:36;
     this.playEffect(this.buffers[index]?index:alternate?36:37,volume*.7);
   }

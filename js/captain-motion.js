@@ -313,6 +313,7 @@ export function rigFor(anchors,profile){
     // Keep an arm beat while strafing, even on diagonals where the two
     // components used to cancel. Shoulders follow the leading knee.
     const ember=profile.casting;
+    const exhale=ember&&f.breath?pulse(t-f.breath.start,0,.082,.48):0;
     const scoped=profile.rifle&&f.hero?.scope>0;
     const aim=profile.rifle?Math.max(scoped?ease(Math.max(6-f.hero.scope,t-(f.scopeAt??t))/.3):1-ease((t-(f.loweredAt??-1))/.27),
       (f.scopedShot?1:pulse(age,0,.085,.38))*(1-ease((age-.12)/.37))):0;
@@ -328,13 +329,13 @@ export function rigFor(anchors,profile){
     const dash=(f.dashLean||0)*(1-leap)*(1-.6*strike);
     const blaze=ember?(f.blazeLean||0)*grounded:0;
     const lean=(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
-      +(ember?.52:.64)*dash+.43*blaze
+      +(ember?.52:.64)*dash+.43*blaze+.27*exhale
       +.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath+.105*aim-.088*recoil;
     const bank=.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
     const shift=(ember?-.057:.035)*pass+.02*side+.01*sway-.04*draw+.045*strike;
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
-    const sink=stance+.086*land+.085*rush+.083*motion.tuck;
+    const sink=stance+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
     const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze;
     enlarge(pose,head,anchors.Head,profile.casting?1.06:1.2,profile.casting?1.06:1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
@@ -343,7 +344,7 @@ export function rigFor(anchors,profile){
       rotate(scarf,anchors.Scarf,yaw*.5+.22*turn+.18*step-.13*pass+.08*sway,
         -.06*run-.08*(f.drive||0)-.16*(blaze+dash),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
     }else rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
-    rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.24*aim+.032*breath,-.62*bank);
+    rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.24*aim-.16*exhale+.032*breath,-.62*bank);
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,.019*breath-sink);
     if(ember)rotate(tails,anchors.Coat,yaw*.65,.1*forward+.06*pass,-.08*side,shift,advance,-sink);
     else rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
@@ -392,8 +393,8 @@ export function rigFor(anchors,profile){
         const fire=sign<0?cast:0;
         const swing=sign*(.36*drive-.09*pass*forward+.21*follow+.15*dash);
         const guard=.095*run+.10*rush+.036*breath;
-        const palm=[shift+sign*(.50-.045*run-.21*fire)+.12*side*step*(1-fire),
-          -.24+(swing-.065*run+.11*blaze)*(1-fire)-.40*fire+advance,
+        const palm=[shift+sign*(.50-.045*run-.21*fire+.13*exhale)+.12*side*step*(1-fire),
+          -.24+(swing-.065*run+.11*blaze)*(1-fire)-.40*fire+advance+.28*exhale,
           -.105-sink+(guard-.36*swing)*(1-fire)+.46*fire];
         reach(pose,limb,shoulder,palm,twist);
         for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
