@@ -91,6 +91,8 @@ def rank(p,slot):
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 AUTO_RANGE = 430
+AUTO_SPEED = 620
+AUTO_LIFETIME = 1.6
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
@@ -383,9 +385,11 @@ class Arena:
                     self.projectile(p,a,"r",damage,length,VOID[0],VOID[2])
                     self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
                 else:
-                    self.projectile(p,a,"a",damage,length,960,8)
+                    self.projectile(p,a,"a",damage,length,AUTO_SPEED,8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
-                    if p.get("manual"):self.shots[-1]["target"]=p["focus"]
+                    if p.get("focus") is not None:
+                        # Keep the original target even if the player changes focus.
+                        self.shots[-1].update(target=p["focus"],left=AUTO_SPEED*AUTO_LIFETIME)
 
     def explode(self,b):
         if not b["end"]:return
@@ -409,6 +413,14 @@ class Arena:
         if b["slot"] in ("orb","gale","harpoon","pulse","spear","ruby","knife","shard","hail","voidball","venom","tide"):
             return self.magic.advance(b,dt)
         p,a=b["p"],b["a"]
+        if "target" in b:
+            victim=next((v for v in self.targets(p) if v["id"]==b["target"]),None)
+            if victim is None or victim.get("hidden",0)>self.now or self.api.allies(p,victim):
+                return False
+            a=b["a"]=atan2(victim["y"]-b["y"],victim["x"]-b["x"])
+            candidates=(victim,)
+        else:
+            candidates=self.targets(p)
         duration=b["speed"]*dt
         extra=0
         if "muzzle" in b:
@@ -418,7 +430,7 @@ class Arena:
         travel=min(b["left"],b["speed"]*dt)
         count=max(1,ceil(travel/8))
         sx,sy=cos(a)*travel/count,sin(a)*travel/count
-        targets=[(v,motion.get(v["id"],(0,0)) if motion else (0,0)) for v in self.targets(p)]
+        targets=[(v,motion.get(v["id"],(0,0)) if motion else (0,0)) for v in candidates]
         u=0
         for index in range(count):
             start_x,start_y=pos(b)
@@ -449,7 +461,6 @@ class Arena:
             end=max(0,((index+1)*travel/count-extra)/duration) if duration else 0
             first,victim=2,None
             for v,(mx,my) in targets:
-                if "target" in b and v["id"]!=b["target"]:continue
                 reach=BODY_RADIUS+b["r"]
                 dx=start_x-v["x"]+mx*(1-u)
                 dy=start_y-v["y"]+my*(1-u)

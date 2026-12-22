@@ -696,6 +696,40 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"dash",0)
         self.assertEqual(p["dashes"],[now+20])
 
+    def test_seeking_shot_counterplay(self):
+        p,v=self.wick,self.rook
+        p["focus"]=v["id"]
+        self.sim.cast(p,"a",0)
+        v["dodge"]=True
+        self.assertFalse(self.sim.advance(self.sim.shots[-1],.05))
+        v["dodge"]=False
+        self.sim.now+=1
+        self.sim.cast(p,"a",0)
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.assertFalse(self.sim.advance(self.sim.shots[-1],.2))
+        self.assertEqual(v["hp"],heroes.cap(v))
+
+    def test_seeking_auto_shot(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(x=3100,y=502,look="jarl")
+        heroes.reset(p,True)
+        target=sim.units[1]
+        p["focus"]=target["id"]
+        sim.cast(p,"a",0)
+        shot=sim.shots[0]
+        self.assertTrue(sim.advance(shot,.35))
+        self.assertAlmostEqual(shot["x"],3100+620*.35)
+        p["focus"]=sim.units[2]["id"]
+        target["y"]+=100
+        self.assertFalse(sim.advance(shot,.3))
+        self.assertGreater(shot["a"],0)
+        self.assertEqual(target["hp"],target["cap"]-10)
+        sim.now+=1
+        sim.cast(p,"a",0)
+        sim.units[2]["hp"]=0
+        self.assertFalse(sim.advance(sim.shots[-1],.05))
+
     def test_manual_target(self):
         p=self.wick
         self.room.update(phase="hub",players={p["id"]:p})
@@ -709,7 +743,7 @@ class Deathmatch(TestCase):
         sim.auto_attack(p)
         sim.cast(p,"s",0)
         for shot in sim.shots:
-            sim.advance(shot,.4)
+            sim.advance(shot,.5)
         self.assertEqual(p["focus"],far["id"])
         self.assertEqual(near["hp"],near["cap"]-39)
         self.assertEqual(far["hp"],far["cap"]-10)
@@ -979,7 +1013,7 @@ class Deathmatch(TestCase):
         self.sim.cast(self.pearl,"a",0)
         self.advance(3)
         self.assertEqual(len(self.sim.shots),3)
-        self.assertTrue(all(b["speed"]>960 for b in self.sim.shots))
+        self.assertTrue(all(b["speed"]>heroes.AUTO_SPEED for b in self.sim.shots))
 
     def test_placements(self):
         self.assertTrue(all(server.walkable(*spot) for spot in server.DM_SPAWNS))
