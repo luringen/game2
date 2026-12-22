@@ -172,46 +172,67 @@ function flagshipFloor(ctx,w,h){
 }
 
 // Worn pigment baked into the boards, beneath the rug.
+// Bake the engraving once at deck resolution. Use the small painted source
+// for patina inside the metal, never as the enlarged silhouette.
 function deckCompass(ctx,x,y){
   const stamp=document.createElement("canvas");
   stamp.width=stamp.height=1024;
   const c=stamp.getContext("2d"),tau=Math.PI*2;
-  c.translate(512,512);
-  c.strokeStyle="#c28a43";
-  for(const r of [356,430,440]){
-    c.lineWidth=r===430?3:1.6;
-    c.beginPath();c.arc(0,0,r,0,tau);c.stroke();
+  c.translate(512,512);c.lineJoin="round";
+  function trace(path,ink,width){
+    c.strokeStyle=ink;c.lineWidth=width;c.stroke(path);
   }
-  c.fillStyle="#bc853d";
-  for(let i=0;i<256;i++){
-    c.rotate(tau/256);
-    c.fillRect(-1,432,2,i%8?6:14);
+  function inlay(path,fill){
+    trace(path,"#100e16",6);
+    c.fillStyle=fill;c.fill(path);
+    trace(path,"#f0c77e",1.7);
   }
-  for(let i=0;i<16;i++){
-    const major=i%2===0,tip=major?(i%4?478:506):338;
-    const half=major?36:24;
-    c.save();c.rotate(i*tau/16);
-    for(const sign of [-1,1]){
-      c.beginPath();c.moveTo(0,-tip);c.lineTo(sign*half,-tip*.79);
-      c.lineTo(sign*half*.75,-90);c.lineTo(0,-90);c.closePath();
-      c.fillStyle=major?(sign>0?"#86501e":"#d89b48"):(sign>0?"#52321c":"#91602d");
-      c.fill();c.strokeStyle=major?"#d09747":"#ab7535";c.lineWidth=1.6;c.stroke();
-    }
-    if(!major){
-      c.translate(0,-393);
-      for(let j=0;j<4;j++){
-        c.rotate(tau/4);c.beginPath();c.moveTo(-4,0);c.lineTo(0,-21);c.lineTo(4,0);c.fill();
-      }
-    }
+  function band(radius,width,color){
+    const ring=new Path2D();ring.arc(0,0,radius,0,tau);
+    trace(ring,color,width);
+  }
+  band(342,19,"#15121b");band(342,14,"#7f5329");
+  for(const r of [335,349,423])band(r,1.8,"#edc27a");
+  for(let i=0;i<192;i++){
+    c.rotate(tau/192);
+    c.fillStyle=i%4?"#fbe4a0":"#fff2bf";
+    c.fillRect(-1,339,2,i%4?5:9);
+  }
+  const short=new Path2D("M-34 -103 L0 -296 L34 -103Z");
+  const point=new Path2D("M-61 -90 L0 -452 L61 -90Z");
+  const jewel=new Path2D("M0 -501 L28 -449 L0 -411 L-28 -449Z");
+  for(let i=0;i<8;i++){
+    c.rotate(tau/8);
+    c.save();c.rotate(tau/16);
+    inlay(short,"#61381f");
+    c.fillStyle="#a96c31";c.fill(new Path2D("M-32 -103L0 -288V-103Z"));c.restore();
+  }
+  for(let i=0;i<8;i++){
+    c.save();c.rotate(i*tau/8);
+    if(i%2)c.scale(.86,.87);
+    const gold=c.createLinearGradient(-55,0,9,0);
+    ["#603414","#af7636","#eac277","#805023"].forEach((v,j)=>gold.addColorStop(j/3,v));
+    inlay(point,gold);
+    const teal=c.createLinearGradient(0,0,46,0);
+    teal.addColorStop(0,"#0a3436");teal.addColorStop(.68,"#247375");teal.addColorStop(1,"#112c33");
+    c.fillStyle=teal;c.fill(new Path2D("M0 -90V-442L59 -90Z"));
+    trace(new Path2D("M0 -91V-440"),"#ffdf94",2);
+    inlay(jewel,"#10272e");
+    c.fillStyle="#389d99";c.fill(new Path2D("M0 -490L20 -449L0 -422L-20 -449Z"));
+    c.fillStyle="#9ae6d8";c.fill(new Path2D("M0 -490V-449H-20Z"));
+    c.fillStyle="#155259";c.fill(new Path2D("M0 -422V-449H20Z"));
     c.restore();
   }
-  // Deterministic flecks keep the same wear on every client.
+  if(SPRITES.compass){
+    c.globalCompositeOperation="source-atop";c.globalAlpha=.27;
+    c.drawImage(SPRITES.compass,-512,-512,1024,1024);c.globalAlpha=1;
+  }
   let seed=97;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   c.rotate(-.114);c.globalCompositeOperation="destination-out";
-  c.fillStyle="#0008";
+  c.fillStyle="#0006";
   for(let i=0;i<12000;i++)c.fillRect(rand()*1024-512,rand()*1024-512,2+rand()*12,1+rand()*3);
-  ctx.save();ctx.globalAlpha=.35;ctx.drawImage(stamp,x-512,y-512);ctx.restore();
+  ctx.save();ctx.globalAlpha=.64;ctx.drawImage(stamp,x-512,y-512);ctx.restore();
 }
 
 function shipRug(c,x,y,w,h){
@@ -300,10 +321,7 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
       glow(ctx,0,0,249,"#02051cda");ctx.restore();
     }
     embroidery(ctx,cx,cy,true);
-    if(SPRITES.compass){
-      ctx.save();ctx.globalAlpha=.66;
-      ctx.drawImage(SPRITES.compass,cx-512,cy-512,1024,1024);ctx.restore();
-    }else deckCompass(ctx,cx,cy);
+    deckCompass(ctx,cx,cy);
     if(SPRITES.kraken)ctx.drawImage(SPRITES.kraken,cx-176,cy-176,352,352);
     else shipRug(ctx,cx,cy,342,342);
     for(const {x,y} of DM_PACKS.slice(0,4)){
