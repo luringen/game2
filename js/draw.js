@@ -1,3 +1,4 @@
+import {stormRenderer} from "./graphics.js";
 import {embroidery} from "./nocturne.js";
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
 import {muzzle,barrelLift,arcCore} from "./shot-art.js";
@@ -2567,7 +2568,7 @@ export function drawCharacter(ctx, f, time, sky=null) {
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
   ctx.scale(1.22,1.22);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  const tip=look.key==="jarl"&&sky?.stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(f.shotView&&f.muzzle?.at!==f.firedAt){
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();

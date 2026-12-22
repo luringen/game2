@@ -1,3 +1,4 @@
+import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
@@ -48,13 +49,15 @@ function icon(c,key,x,y,size,color){
 }
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 function portraitArt(r){
-  if(!portraits.has(r.look)){
+  // Refresh the cached preview when the asynchronous 3D model is ready.
+  const key=r.look.key==="jarl"&&stormRenderer ? stormRenderer : r.look;
+  if(!portraits.has(key)){
     const a=document.createElement("canvas"); a.width=a.height=192;
     const g=a.getContext("2d"); g.translate(96,145); g.scale(3.05,3.05);
     drawCharacter(g,{x:0,y:0,angle:Math.PI/2,look:r.look,unarmed:true},0);
-    portraits.set(r.look,a);
+    portraits.set(key,a);
   }
-  return portraits.get(r.look);
+  return portraits.get(key);
 }
 function portrait(c,r,x,y,size){
   if(!r)return;

@@ -1,24 +1,28 @@
-// Deathmatch render passes share the simulation clock. V3 extends the V2 deck.
+// A single character pass is shared by all rooms, replays and portraits.
+// It remains available even when the Deathmatch deck pass is inactive.
+export let stormRenderer=null;
+
 export function graphics(game){
   const stats=document.querySelector("#frame-meter");
   const checkbox=document.querySelector("#show-fps");
-  let draw,storm;
+  let draw;
   const query=new URLSearchParams(location.search);
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
   function modelFallback(error){
-    storm=null;
+    stormRenderer=null;
     console.warn("Storm 3D unavailable, using illustrated crew",error);
-  }
-  function drawStorm(...args){
-    try{return storm?.(...args)}catch(error){modelFallback(error)}
   }
   checkbox.checked=query.has("fps")||read("deck-meter")!=="off";
   function fallback(error){
     draw=null;
     console.warn("WebGL deck unavailable, using static deck",error);
   }
-  import("./storm-v3.js").then(m=>m.makeStorm()).then(fn=>{storm=fn}).catch(modelFallback);
+  import("./storm-v3.js").then(m=>m.makeStorm(game)).then(render=>{
+    stormRenderer=(ctx,f,t,sky,flash)=>{
+      try{return render(ctx,f,t,sky,flash)}catch(error){modelFallback(error)}
+    };
+  }).catch(modelFallback);
   import("./deck-v2.js").then(m=>m.makeDeck()).then(fn=>{draw=fn}).catch(fallback);
   checkbox.onchange=()=>save("deck-meter",checkbox.checked?"on":"off");
   window.addEventListener("keydown",event=>{
@@ -30,13 +34,7 @@ export function graphics(game){
   game.renderDeck=(x,y,w,h)=>{
     if(!draw)return false;
     try{
-      const ready=draw(game,x,y,w,h);
-      if(ready&&storm&&game.sky){
-        game.sky.stormRenderer=drawStorm;
-        game.sky.calm=game.calm;
-        game.sky.stormDetail=game.detail;
-      }
-      return ready;
+      return draw(game,x,y,w,h);
     }catch(error){fallback(error);return false}
   };
   let start=null,frames=0;

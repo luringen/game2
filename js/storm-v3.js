@@ -19,6 +19,11 @@ vec3 camera(vec3 p){
 void main(){
   vec3 p=vec3(aPosition,aUV.x),n=aNormal;
   int bone=int(aUV.y);
+  if(uMove.w>0. && (bone==8||bone==9)){
+    gl_Position=vec4(2.,2.,2.,1.);
+    return;
+  }
+  if(bone==9)bone=5;
   float t=uPose.z, kick=uAction.x, rush=uAction.z;
   if(bone==6){
     p.xy=rot(.2*sin(t*2.+p.z*2.))*p.xy;
@@ -41,7 +46,6 @@ void main(){
     p.yz=swing*(p.yz-vec2(0.,.62))+vec2(0.,.62);
     n.yz=swing*n.yz;
   }else if(bone==4||bone==5||bone==8){
-    if(uMove.w>0. && (bone==8||(bone==5&&p.z>.51)))p.z=30.;
     if(bone==8)p.y+=min(p.y+1.24,0.)*uAction.y;
     if(bone==8||bone==5){
       mat2 aim=rot(uHand.x);
@@ -137,14 +141,18 @@ function geometry(data){
     const v=parseInt(hex,16);
     return [(v>>16)/255,(v>>8&255)/255,(v&255)/255,finish];
   });
+  const gunMaterials=new Set(["Leather","Blued steel","Gilded brass","Sapphire"]);
   for(let i=0;i<count;i++){
     const j=i*12;
     positions[i*2]=src.getInt16(j,true)/8192;
     positions[i*2+1]=src.getInt16(j+2,true)/8192;
     uvs[i*2]=src.getInt16(j+4,true)/8192;
-    uvs[i*2+1]=src.getUint8(j+9);
+    const joint=src.getUint8(j+9),material=src.getUint8(j+10);
+    // Keep the entire glove when holstering. The grip and fingers share
+    // a Blender joint, so flag complete gun surfaces instead of clipping by Z.
+    uvs[i*2+1]=joint===5&&gunMaterials.has(data.materials[material][0])?9:joint;
     for(let k=0;k<3;k++)normals[i*3+k]=src.getInt8(j+6+k)/127;
-    colors.set(palette[src.getUint8(j+10)],i*4);
+    colors.set(palette[material],i*4);
   }
   const geo=new MeshGeometry({positions,uvs,indices:new Uint16Array(decode(data.indices))});
   geo.addAttribute("aNormal",{buffer:normals,format:"float32x3",stride:12,offset:0});
@@ -152,7 +160,7 @@ function geometry(data){
   return geo;
 }
 
-export async function makeStorm(){
+export async function makeStorm(game){
   const response=await fetch("img/storm-v3.json");
   if(!response.ok)throw Error("Storm mesh unavailable");
   const geo=geometry(await response.json());
@@ -179,7 +187,7 @@ export async function makeStorm(){
   let checked=false;
   return (ctx,f,t,sky,flash)=>{
     if(gl.isContextLost())return null;
-    const size=[144,192,240,288][sky.stormDetail]??240;
+    const size=[144,192,240,288][game.detail]??240;
     if(canvas.width!==size)renderer.resize(size,size);
     // Keep the torso turn uniform around the full circle. Only the wrist
     // compensates for the foreshortening of a barrel pointed up/down.
@@ -191,18 +199,18 @@ export async function makeStorm(){
     const age=Math.max(0,t-(f.firedAt??-10)),kick=Math.max(0,1-age/.22)**2;
     const rifle=f.gunSlot==="r"&&t-f.voidAt<1.55&&!(f.swapAt>f.voidAt)?1:0;
     const rush=Math.min(1,Math.abs(f.lunge||0));
-    const time=sky.calm?0:t,hover=.085*Math.sin(time*3)-.12*rush-.25;
+    const time=game.calm?0:t,hover=.085*Math.sin(time*3)-.12*rush-.25;
     const leanX=.12*(f.walkX||0)+.16*c*rush,leanY=-.1*(f.walkY||0)-.12*s*rush;
     pose.value.set([c,s,time,hover]);
     action.value.set([kick,rifle,rush,flash*.65]);
     move.value.set([leanX,leanY,f.turnLean||0,+!!f.unarmed]);
-    const edge=sky.edge,lit=parseInt(edge?.color?.slice(1)||"75dcff",16);
+    const edge=sky?.edge,lit=parseInt(edge?.color?.slice(1)||"75dcff",16);
     light.value.set([edge?.x||0,-(edge?.y||0),edge?.power||.28,0]);
     hue.value.set([(lit>>16)/255,(lit>>8&255)/255,(lit&255)/255,0]);
     const y=-1.984-.744*rifle+.32*kick,z=.572+.19*kick;
     const tx=.64*s+1.02*c-(y+1.02)*Math.cos(aim)+leanX*z;
     const ty=.9*z+.435*(.64*c-1.02*s+(y+1.02)*Math.sin(aim))+hover+leanY*z;
-    tip.value.set([tx,ty,Math.max(0,1-age/.106)*2,0]);
+    tip.value.set([tx,ty,f.unarmed?0:Math.max(0,1-age/.106)*2,0]);
     // Project the centre of the swinging left hand with the same pivot as
     // bone 3. Fade the arc out when the hand passes behind the torso.
     const swing=.14*Math.sin(time*2.5)+rush*.39;
@@ -213,7 +221,7 @@ export async function makeStorm(){
       Math.min(1,Math.max(0,1.1+depth*1.6)),0]);
     body.shader.resources.motion.update();
     fx.shader.resources.motion.update();
-    fx.visible=!sky.calm;
+    fx.visible=!game.calm;
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     renderer.render(stage);

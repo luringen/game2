@@ -1,3 +1,4 @@
+import {stormRenderer} from "./graphics.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
@@ -180,7 +181,7 @@ function shot(c,data,g,t){
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
-  if(g.sky?.stormRenderer&&key==="jarl"&&!g.calm&&(slot==="a"||slot==="r")){
+  if(stormRenderer&&key==="jarl"&&!g.calm&&(slot==="a"||slot==="r")){
     const length=slot==="r"?66:36;
     for(const sign of [-1,1]){
       const wave=sign*(3+Math.sin(38*t+id));
