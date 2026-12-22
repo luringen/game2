@@ -57,6 +57,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
+  king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
   ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
   ember:{locomotion:"ground",casting:true,scale:.94},
@@ -315,9 +316,11 @@ export function rigFor(anchors,profile){
     const ember=profile.casting;
     const exhale=ember&&f.breath?pulse(t-f.breath.start,0,.082,.48):0;
     const scoped=profile.rifle&&f.hero?.scope>0;
-    const aim=profile.rifle?Math.max(scoped?ease(Math.max(6-f.hero.scope,t-(f.scopeAt??t))/.3):1-ease((t-(f.loweredAt??-1))/.27),
+    const aim=profile.pistol?ease((t-(f.drawAt??t))/.058)*(1-ease((age-.19)/.28)):
+      profile.rifle?Math.max(scoped?ease(Math.max(6-f.hero.scope,t-(f.scopeAt??t))/.3):1-ease((t-(f.loweredAt??-1))/.27),
       (f.scopedShot?1:pulse(age,0,.085,.38))*(1-ease((age-.12)/.37))):0;
-    const recoil=profile.rifle?pulse(age,.073,.13,.36)*(f.gunSlot==="a"?.43:1):0;
+    const recoil=profile.pistol?pulse(age,0,.041,f.gunSlot==="r"?.235:.109)*(f.gunSlot==="r"?1:.51):
+      profile.rifle?pulse(age,.073,.13,.36)*(f.gunSlot==="a"?.43:1):0;
     const drive=forward*step;
     const follow=side*pass;
     const counter=ember?drive+.64*follow:step*(forward+.54*side);
@@ -367,6 +370,30 @@ export function rigFor(anchors,profile){
       plant(pose,limb,hip,target,yaw*.72-sign*.045,roll+.25*leap);
     }
 
+    if(profile.pistol){
+      // The orb is sculpted into the right palm. Keep its silhouette clear
+      // of the coat while the left hand lifts the separate flintlock.
+      const [orb,gun]=limbs;
+      const cradle=[shift-.548-.036*sway,advance-.24-.069*drive-.042*aim,
+        -.096-sink+.036*breath+.053*pass+.08*aim];
+      reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
+      rotate(orb.glove,orb.hand,.08*sway,.083*breath,-.09*turn,...sub(cradle,orb.hand));
+      const ready=1-aim;
+      const palm=[shift+.505-.18*aim,advance-.20-.32*aim+.061*recoil+.095*counter*ready,
+        -.182-sink+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
+      reach(pose,gun,point(chest[0],gun.arm),palm,twist);
+      for(const i of gun.glove)pose.copyWithin(i,gun.lowerArm[0],gun.lowerArm[0]+16);
+      // Model +X points back along the barrel. Pivot around the handle,
+      // then project the actual ruby muzzle through the gameplay camera.
+      const scale=.57,grip=[.69*scale,0,-.165*scale];
+      for(const j of [0,5,10])pose[weapon+j]=scale;
+      rotate([weapon],grip,Math.PI/2,0,0,...sub(palm,grip));
+      rotate([weapon],palm,.27*ready-.105*aim,
+        .57*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
+      const socket=point(weapon,[-.95,0,.20]),[u,v,w]=socket;
+      return {pose,power:recoil,leap:0,raise:0,socket,
+        tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
+    }
     if(profile.rifle){
       // The sculpt already grips the stock. Turn it as a rigid unit, then
       // solve both elbows from the new wrist positions, including recoil.

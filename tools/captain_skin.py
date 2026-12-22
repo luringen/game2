@@ -8,7 +8,7 @@ def ramp(a,b,x):
     return u*u*(3-2*u)
 
 
-def bind(body, anchors, skin):
+def bind(body, anchors, skin, *, separate_cuffs=True):
     ids = {label:i for i,label in enumerate(anchors)}
     data = bytearray(base64.b64decode(body["vertices"]))
     neighbors = [set() for _ in range(len(data)//24)]
@@ -31,14 +31,15 @@ def bind(body, anchors, skin):
             for i in seam:
                 neighbors[i] = around
     xyz = [tuple(a/16384 for a in v) for v in struct.iter_unpack("<3h18x",data)]
-    cuffs = [i for i,(x,y,z) in enumerate(xyz) if abs(x)>.68 and -.3<z<-.1]
+    cuffs = [i for i,(x,y,z) in enumerate(xyz) if abs(x)>.68 and -.3<z<-.1] if separate_cuffs else []
     sleeve = set(cuffs)
     for i in cuffs:
         for j in neighbors[i]:
             if j not in sleeve and xyz[j][2]<-.02:
                 sleeve.add(j)
                 cuffs.append(j)
-    assert 3000 < len(sleeve) < 17000
+    if separate_cuffs:
+        assert 3000 < len(sleeve) < 17000
     for i,position in enumerate(xyz):
         w = {ids[k]:v for k,v in skin(*position,i in sleeve).items() if v>0}
         w[0] = max(0,1-sum(w.values()))

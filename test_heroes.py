@@ -744,9 +744,49 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","corsair"))
-        expected.update(("rift","ember","corsair"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","corsair","king"))
+        expected.update(("rift","ember","corsair","king"))
         self.assertEqual(set(heroes.KITS),expected)
+
+    def test_king_burst(self):
+        p=self.wick
+        p.update(look="king",dodge=False)
+        heroes.reset(p)
+        with patch.object(self.sim,"emit") as emit:
+            self.sim.cast(p,"a",.3)
+            self.sim.cast(p,"a",-.1)
+            self.assertEqual(len(self.sim.shots),1)
+            p.update(a=-1,x=p["x"]+9)
+            for delay,count in ((.1,1),(.11,2),(.22,3),(.55,3)):
+                self.sim.now=self.now+delay
+                if "ruby_burst" in p:self.sim.fire_burst(p)
+                self.assertEqual(len(self.sim.shots),count)
+            self.assertEqual([b["id"] for b in self.sim.shots],
+                             [m.kwargs["firstShot"] for m in emit.call_args_list])
+        self.assertEqual([b["x"] for b in self.sim.shots],[p["x"]-9,p["x"],p["x"]])
+        self.assertEqual([(b["damage"],b["a"]) for b in self.sim.shots],[(4,.3)]*3)
+        self.assertAlmostEqual(p["cd"]["a"],self.now+.7)
+        self.sim.cast(p,"s",.1)
+        self.assertEqual([s["slot"] for s in self.sim.shots],["a","a","a","r"])
+        self.assertEqual(self.sim.shots[-1]["damage"],39)
+
+    def test_king_training_and_interruption(self):
+        p=self.wick
+        p.update(look="king",dodge=False,x=3100,y=502)
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        bot=sim.units[1]
+        before=bot["hp"]
+        sim.cast(p,"a",0)
+        sim.cast(p,"a",0)
+        for i in range(1,15):sim.tick(.05,self.now+.05*i)
+        self.assertEqual(bot["hp"],before-12)
+        self.assertNotIn("ruby_burst",p)
+        sim.cast(p,"a",0)
+        p["stun_end"]=self.now+1
+        sim.tick(.05,self.now+.75)
+        self.assertNotIn("ruby_burst",p)
+        self.assertEqual(len(sim.shots),1)
 
     def record_tick(self):
         p=self.wick
@@ -923,7 +963,7 @@ class Deathmatch(TestCase):
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
                     self.sim.cast(self.wick,slot,0,100)
-                    if key=="corsair" and slot in "qe" or key=="ember" and slot in "qr":continue
+                    if not heroes.rank(self.wick,slot):continue
                     self.assertGreater(self.wick["cd"][slot],self.now)
                     self.advance(18)
                     json.dumps(self.sim.snapshot())

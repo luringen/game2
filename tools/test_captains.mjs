@@ -78,6 +78,19 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.ok(sprint>.29&&sprint<.53,hero+" running lean");
     assert.ok(sprint>lean(0,1)+.09&&sprint>lean(0,-1)+.09&&sprint>lean(-1,0));
   }
+  if(profile.pistol){
+    for(const gunSlot of ["a","r"])for(let i=0;i<100;i++){
+      const t=i/100, firedAt=gunSlot==="r"?0:Math.min(2,Math.floor(t/.11))*.11;
+      const {pose,socket}=move({drawAt:0,firedAt,gunSlot,gait:1,walkX:1,stride:t*17},t,t*6);
+      assert.ok(pose.every(Number.isFinite));
+      const palm=point(pose,index("LeftHand"),anchors.LeftHand);
+      const weapon=pose.length-16;
+      assert.ok(dist(palm,point(pose,weapon,[.69,0,-.165]))<1e-5);
+      assert.ok(dist(socket,point(pose,weapon,[-.95,0,.2]))<1e-5);
+    }
+    console.log(hero,"OK");
+    continue;
+  }
   if(profile.rifle){
     for(let i=0;i<180;i++){
       const t=i/60;

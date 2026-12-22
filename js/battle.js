@@ -1,6 +1,6 @@
 import {breathDuration,dragonBreath} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
-import {riftZone,fissure,shockBlade,ghostWake,hellfire} from "./rift.js";
+import {riftZone,fissure,shockBlade,ghostWake,hellfire,rubyRound} from "./rift.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
@@ -173,6 +173,18 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       x+=(launch.origin.x-x)*blend;
       y+=(launch.origin.y-y)*blend;
     }
+  }else if(source&&key==="king"){
+    // At burst speed the next recoil starts before the previous round
+    // has cleared the barrel. Keep a distinct muzzle for each shot.
+    const origin=source.rubyMuzzles?.find(m=>m.id===id);
+    if(!origin&&source.shotId===id&&g.time-source.firedAt<.045)return;
+    if(origin&&g.time-origin.at<.31){
+      const along=(x-origin.x)*Math.cos(a)+(y-origin.y)*Math.sin(a);
+      if(along<0)return;
+      const blend=Math.max(0,1-along/112)**2;
+      x+=blend*(origin.x+along*Math.cos(a)-x);
+      y+=blend*(origin.y+along*Math.sin(a)-y);
+    }
   }else if(source&&g.time-source.firedAt<.16){
     // Older rooms don't announce projectile IDs. Restrict their visual
     // correction to the launch corridor during the first snapshot.
@@ -214,6 +226,7 @@ function shot(c,data,g,t){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
+  if(key==="king")return rubyRound(c,x,y,a,slot==="r",g.calm?0:t,id);
   if(key==="corsair"){
     const salvo=slot==="round",heavy=salvo||slot==="r";
     c.save();c.translate(x,y);c.rotate(a);

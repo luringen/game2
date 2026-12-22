@@ -310,7 +310,7 @@ function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
   const portrait=picker.querySelector("#storm-portrait");
-  portrait.src=look.key==="corsair"?"img/corsair-face.png":look.key==="ember"?"img/ember-face.png":look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
+  portrait.src=look.key==="king"?"img/king-face.png":look.key==="corsair"?"img/corsair-face.png":look.key==="ember"?"img/ember-face.png":look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
   portrait.alt=look.name;
   picker.querySelector("h1").textContent=look.name;
   picker.querySelector("#play").textContent="Play as "+look.name;
@@ -324,6 +324,10 @@ function selectLook(look) {
   summary.append(stats);
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
+  if(look.key==="king"){
+    moves.push([kit.basic,"Fire three shots in the aimed direction for 4 damage each.",.7,"burst"],
+               [kit.secondary,"Fire a high-speed ruby round for 39 damage.",2.8,"pierce"]);
+  }
   if(look.key==="ember"){
     moves.push([kit.basic,"Throw a fireball for 10 damage.",.7,"flame"],
                [kit.secondary,"Hurl a fast lance of fire for 39 damage.",2.8,"lance"]);

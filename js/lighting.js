@@ -275,7 +275,7 @@ export function animateCrew(f,dt,time){
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const palm=f.look?.key==="jarl"&&time-f.firedAt<.115&&f.fireAngle!=null;
+  const palm=(f.look?.key==="jarl"||f.look?.key==="king")&&time-f.firedAt<.115&&f.fireAngle!=null;
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   const aim=exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
     hold?cast.a:volley&&time<volley.until?volley.a:

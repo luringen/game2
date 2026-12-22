@@ -7,6 +7,7 @@ from math import pi, sin, cos, atan2, hypot, ceil, dist, exp
 
 # Base HP, weapon sprite, class ability cooldown.
 KITS = {
+    "king": (116,"pistol",8),
     "corsair": (116,"pistol",8),
     "ember": (116,"pistol",8),
     "wick": (112,"pistol",8),
@@ -75,6 +76,7 @@ def rewind_wait(p,now):
 
 def reset(p, practice=False):
     p.pop("disorient",None)
+    p.pop("ruby_burst",None)
     p.update(scope_end=0,rounds=0)
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
@@ -94,6 +96,7 @@ def cap(p):
 ACTIVE_KITS = {"rift","wick"}
 
 def rank(p,slot):
+    if p["look"]=="king" and slot in ("q","e","r"):return 0
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
     if p["look"]=="ember" and slot in ("q","e","r"):return int(slot=="e")
     if slot in ("q","r") and p["look"]=="jarl":return 1
@@ -102,9 +105,13 @@ def rank(p,slot):
 BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
 DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
+BURST_INTERVAL = .11
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
+    if p["look"]=="king":
+        if slot=="a":return 4,.7,850
+        if slot in ("q","e","r"):return 0,0,0
     if p["look"]=="corsair":
         if slot in ("q","e"):return 0,0,0
         if slot=="r":return 0,arcana.skill("corsair","r")[2],SCOPE_RANGE
@@ -306,6 +313,7 @@ class Arena:
                                left=length,speed=speed,r=radius,hits=set(),back=False))
 
     def clear_attacks(self,p):
+        p.pop("ruby_burst",None)
         p.update(scope_end=0,rounds=0,wrath_end=0)
         p["recasts"]=[]
         for group in (self.magic.effects,self.magic.links,self.magic.walls):
@@ -378,6 +386,12 @@ class Arena:
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
+        if key=="king" and slot=="a":
+            # Lock the clicked direction, never a target. Each round leaves
+            # the shooter's current position and resolves independently.
+            p["ruby_burst"]=(now,a,0)
+            self.fire_burst(p)
+            return
         if key=="ember" and slot=="e":
             self.dragon_breath(p,a,damage,length)
             return
@@ -447,6 +461,22 @@ class Arena:
                 else:
                     self.projectile(p,a,"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
+
+    def fire_burst(self,p):
+        start,a,index=p["ruby_burst"]
+        now=self.now
+        if (not p["alive"] or not p["hp"] or p["look"]!="king" or p["dodge"] or
+                p["wall_end"]>now or p.get("root",0)>now or p.get("stun_end",0)>now or disoriented(p,now)):
+            del p["ruby_burst"]
+            return
+        damage,_,length=spec(p,"a")
+        while index<3 and now+1e-8>=start+index*BURST_INTERVAL:
+            self.projectile(p,a,"a",damage,length,BASIC_SPEED,8)
+            self.emit("cast",firstShot=self.seq,pellets=1,id=p["id"],look="king",
+                      slot="a",x=p["x"],y=p["y"],a=a,n=1,burst=index)
+            index+=1
+        if index==3:del p["ruby_burst"]
+        else:p["ruby_burst"]=(start,a,index)
 
     def dragon_breath(self,p,a,damage,reach):
         origin=pos(p)
@@ -892,6 +922,7 @@ class Arena:
             if p.get("rewind"):self.rewind(p)
             if self.practice:self.train(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
+            if "ruby_burst" in p:self.fire_burst(p)
         for v in [*self.room["players"].values(),*self.units]:
             if "disorient" in v:self.stagger(v)
             if not v.get("caught"):continue

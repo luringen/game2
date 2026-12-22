@@ -1,4 +1,4 @@
-import {corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {kingPortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
@@ -11,6 +11,7 @@ import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  burst:"M2 5H12L15 7L12 9H2ZM7 12H18L22 14L18 16H7ZM2 19H11L14 21L11 23H2Z",
   prison:"M2 7L7 3H17L22 7V17L17 21H7L2 17ZM2 7L7 11H17L22 7M7 11V21M17 11V21M12 14V18M12 3V7",
   scope:"M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3M12 0V7M12 17V24M0 12H7M17 12H24M10 12L12 10L14 12L12 14Z",
   breath:"M2 12Q6 10 8 6Q10 3 19 2L15 6Q19 5 22 8L17 11Q21 12 22 17L16 16L19 22Q12 21 9 18Q6 14 2 12ZM6 12Q10 9 15 9L12 12L15 15Q10 15 6 12Z",
@@ -61,6 +62,7 @@ for(const image of portraitSources)image.addEventListener("load",()=>portraits.c
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
+  if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
   if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
   if(r.look.key==="ember"&&emberPortrait.naturalWidth)return emberPortrait;
@@ -134,8 +136,8 @@ export function abilities(h){
   add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":(rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
-    icon:scope?"scope":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":(f.look.key==="king"?"3 × 4 damage · 850 range":rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    icon:scope?"scope":f.look.key==="king"?"burst":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   for(let i=0;i<3;i++){
@@ -176,7 +178,7 @@ export function abilities(h){
 const slotArt=["blade","ward","flintlock","bullet","shield","dash"];
 let scene,sceneKey;
 function crewArt(look){
-  if(look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
+  if(look.key==="king"||look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
   if(!look.name)return;
   if(sceneKey!==look.key){
     sceneKey=look.key;
@@ -226,7 +228,7 @@ function vitals(c,h,w,art){
   label(c,"Lv "+(f.level||1),143,54,18,gold,48);
   label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
   c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
-  if(f.look.key==="corsair"||f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
+  if(f.look.key==="king"||f.look.key==="corsair"||f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
   else if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
   else c.drawImage(portraitArt(f),32,22,66,66);
   c.restore();
@@ -258,7 +260,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(["wick","rift","ember","corsair"].includes(h.player.look.key)&&i<5){
+  if(["wick","rift","ember","corsair","king"].includes(h.player.look.key)&&i<5){
     panel(c,x-36,y-33,72,66,gold,"#160d29f5");
     icon(c,a.icon,x,y,44,col);
   }

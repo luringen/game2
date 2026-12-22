@@ -1,5 +1,6 @@
 // Q, E, R and optional movement. Each entry is [name, description, cooldown, icon].
 export const arsenal = {
+  "king":[null,null,null],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
   "ember":[null,["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[

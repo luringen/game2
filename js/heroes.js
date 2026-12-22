@@ -29,6 +29,8 @@ Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
+kits.king={color:"#ff203d",gun:"pistol",basic:"Ruby Burst",secondary:"Crown Lance",hz:165,
+  skills:arsenal.king.map(()=>["Locked","Unavailable",0,0,1,"curse"])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
@@ -238,6 +240,7 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="cast"&&f){
+    if(m.look==="king"&&(f.drawAt==null||g.time-f.firedAt>.42))f.drawAt=g.time;
     if(m.look==="corsair"){
       f.volleyAim=m.a;
       f.scopedShot=!!m.scoped;
@@ -287,13 +290,18 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){
         g.shake=4;
-        if(m.look!=="ember"&&m.look!=="jarl")sfx.cue(26);
+        if(m.look!=="ember"&&m.look!=="jarl"&&m.look!=="king")sfx.cue(26);
       }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
-      if(m.look==="jarl"&&m.slot==="a"){
+      if(m.look==="king"){
+        const heavy=m.slot==="r";
+        sfx.thump(heavy?181:251-(m.burst||0)*13,heavy?48:78,heavy?.235:.105,heavy?.19:.115);
+        sfx.brush(heavy?.24:.098,heavy?2940:2210,210,heavy?.32:.21);
+        if(heavy)sfx.brush(.29,680,134,.19,.04);
+      }else if(m.look==="jarl"&&m.slot==="a"){
         f.boltVoice=(f.boltVoice||0)%3+1;
         sfx.playEffect("storm-bolt-"+f.boltVoice);
       }else if(m.look==="jarl"&&tempestCasts[m.slot]){

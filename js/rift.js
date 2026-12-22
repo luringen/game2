@@ -1,6 +1,15 @@
 import {makeCaptain} from "./captains.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
+export const kingPortrait=new Image();
+kingPortrait.src="img/king-face.png";
+let king;
+export function drawKing(c,f,t,flash){
+  if(!king)king=makeCaptain("king",{}).then(fn=>{king=fn}).catch(console.warn);
+  if(typeof king==="function")return king(c,f,t,null,flash);
+  if(kingPortrait.naturalWidth)c.drawImage(kingPortrait,-36,-48,72,72);
+  return {x:0,y:0};
+}
 export const corsairPortrait=new Image();
 corsairPortrait.src="img/corsair-face.png";
 let corsair;
@@ -129,6 +138,40 @@ export function ghostWake(c,f,t){
       stroke(c,b.rush?"#ffdc92":"#ff746f",2*opacity);
     }
     if(i%3===0)shard(c,b.x,b.y-b.lift+10-55*(1-opacity),2,6,angle+.5);
+  }
+  c.restore();
+}
+
+// Each ruby trails its own split wake. Keep the primary tails shorter
+// than the gap between rounds, even while the facets roll in flight.
+export function rubyRound(c,x,y,angle,heavy,t,id){
+  c.save();
+  c.translate(x,y);c.rotate(angle);
+  const len=heavy?116:54, width=heavy?9:6, phase=t*19+id*2;
+  const wake=c.createLinearGradient(-len,0,6,0);
+  wake.addColorStop(0,"#82002600");wake.addColorStop(.5,"#db062a85");
+  wake.addColorStop(.9,"#ff4c34");wake.addColorStop(1,"#fff8bc");
+  c.globalCompositeOperation="lighter";
+  halo(c,-4,0,heavy?38:23,"#ff052c93");
+  for(const sign of [-1,1]){
+    const wing=sign*width*(1.15+.3*Math.sin(phase));
+    c.beginPath();c.moveTo(6,0);
+    c.quadraticCurveTo(-len*.34,wing*1.7,-len,-wing*.42);
+    c.lineTo(-len*.23,0);c.fillStyle=wake;c.fill();
+    c.beginPath();c.moveTo(-2,sign*width);
+    c.bezierCurveTo(-len*.38,-wing,-len*.63,wing*1.24,-len,wing*.42);
+    stroke(c,wake,heavy?2.3:1.3);
+    if(heavy){
+      c.beginPath();c.moveTo(2,0);c.lineTo(-16,sign*12);c.lineTo(-9,sign*4);
+      stroke(c,"#ffd087",1.4);
+    }
+  }
+  c.globalCompositeOperation="source-over";
+  shard(c,0,0,width*(.93+.09*Math.sin(phase)),heavy?19:11,Math.PI/2);
+  for(let i=0;i<(heavy?5:3);i++){
+    const u=(i*.39+t*3.1+id*.53)%1;
+    c.globalAlpha=1-u;
+    shard(c,-len*(.2+.77*u),width*(i%2?1:-1)*(.65+.9*u),1,2.7,1.3+.6*u);
   }
   c.restore();
 }

@@ -136,6 +136,13 @@ void main(){
       lit=mix(lit,mix(base*.52,bone,pane),soul);
     }
   }else{
+    if(storm.y==-2.){
+      // Turn the violet smoke over the king's palm into a ruby vortex.
+      float mist=smoothstep(.04,.18,base.b-base.g)*smoothstep(.38,.49,-rest.x);
+      float swirl=.54+.33*sin(8.*storm.x+28.*rest.z+4.*atan(rest.y+.24,rest.x+.56));
+      float heat=max(base.b,base.r)+swirl*.28+.15*light.y;
+      lit=mix(lit,vec3(heat*1.52,heat*heat*.30,heat*.21),mist);
+    }
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
     lit+=metal*vec3(.36,.25,.12)*polish;
@@ -210,7 +217,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.rifle?5:profile.casting?4:ghost?(p.weapon?-1:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.rifle?5:profile.casting?4:ghost?(p.weapon?-1:profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -269,7 +276,7 @@ export async function makeCaptain(hero,game){
     c.translate(0,-29*leap);
     if(lantern)soulFire(c,motion,f,false,game.calm);
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
-    const armed=ghost&&!profile.casting&&!profile.rifle&&!f.unarmed;
+    const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     c.drawImage(canvas,-78,-86,156,156);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
@@ -277,13 +284,13 @@ export async function makeCaptain(hero,game){
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
     tip.y-=29*1.2*leap;
-    if(profile.rifle&&!f.unarmed&&(f.hero?.scope||power>.01)){
+    if((profile.rifle||profile.pistol)&&!f.unarmed&&(f.hero?.scope||power>.01)){
       c.save();c.translate(tip.x,tip.y);
       c.globalCompositeOperation="lighter";
       const r=4+power*13;
       const flare=c.createRadialGradient(0,0,0,0,0,r);
-      flare.addColorStop(0,"#fff4bb");flare.addColorStop(.26,"#62eaffb0");
-      flare.addColorStop(1,"#1997ff00");
+      flare.addColorStop(0,"#fff4bb");flare.addColorStop(.26,profile.pistol?"#ff4829cf":"#62eaffb0");
+      flare.addColorStop(1,profile.pistol?"#f0052300":"#1997ff00");
       c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
       c.restore();
     }

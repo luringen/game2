@@ -223,16 +223,24 @@ body.touch-mode :is(#stats,#outfit) {translate:46px 0}
 @media(max-width:649px) {
   body #stats,body #outfit {top:78px}
 }
-#lobby #picker:has([data-pirate="corsair"][aria-pressed=true]) h1 {font-size:3.85cqw}
+#lobby #picker:has(:is([data-pirate="corsair"],[data-pirate="king"])[aria-pressed=true]) h1 {font-size:3.85cqw}
 #lobby #picker #pirate-choice {
-  position:absolute;left:7%;width:50%;top:87%;height:8%;display:flex;gap:.64cqw;
+  position:absolute;left:4%;width:56%;top:87%;height:8%;display:flex;gap:.64cqw;
 }
 #lobby #picker #pirate-choice button {
   flex:1;position:static;border:1px solid #977039;border-radius:1cqw;
-  background:linear-gradient(#142338,#090c1d);color:#e5ca99;font:bold 1.55cqw Georgia;
+  background:linear-gradient(#142338,#090c1d);color:#e5ca99;font:bold 1.27cqw Georgia;
   padding:0;pointer-events:auto;
 }
 #lobby #picker #pirate-choice button[aria-pressed=true] {
   border-color:#ffe097;box-shadow:0 0 1.2cqw #b076ff88,inset 0 0 1cqw #aa8aff55;color:#fff4cd;
+}
+#lobby #picker #pirate-choice [data-pirate="king"] {flex:1.28}
+#lobby #picker #pirate-choice [data-pirate="king"][aria-pressed=true] {
+  background:linear-gradient(#8b2230,#310e1b);box-shadow:0 0 1.25cqw #f1344777,inset 0 0 .75cqw #e7965d55;
+}
+#lobby #picker:has([data-pirate="king"][aria-pressed=true]) #storm-portrait {
+  background:radial-gradient(#9b293a,#390e24 58%,#120c1c);clip-path:circle(50%);
+  box-shadow:inset 0 0 3cqw #a51d3477;
 }
 #lobby #picker #storm-portrait {top:5%;background:radial-gradient(#493663,#101227 72%)}
