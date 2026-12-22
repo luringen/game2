@@ -67,7 +67,7 @@ function plasma(c,color,width,hot=ice){
 
 // Displace the interior of a bolt, locking its two ends to the same sockets.
 // Low-frequency bends carry the smaller jagged forks continuously between frames.
-function bolt(c,x,y,X,Y,phase,spread,color,w){
+export function bolt(c,x,y,X,Y,phase,spread,color,w,core){
   const dx=X-x,dy=Y-y,d=Math.hypot(dx,dy)||1;
   const n=Math.max(9,Math.ceil(d/5));
   c.beginPath();c.moveTo(x,y);
@@ -86,7 +86,7 @@ function bolt(c,x,y,X,Y,phase,spread,color,w){
       c.moveTo(a,b);
     }
   }
-  plasma(c,color,w,color===violet?"#e2beff":ice);
+  plasma(c,color,w,core??(color===violet?"#e2beff":ice));
 }
 function flare(c,x,y,r){
   spill(c,x,y,r*1.6,cyan,.72,1);
@@ -337,7 +337,7 @@ export function chargeGround(c,r,k,color,t,calm){
 
 // The cloud-to-ground channel holds its main bends through the flash.
 // Shorter forks writhe around it and fade before the shock front dissipates.
-function skyStrike(c,phase,age){
+export function skyStrike(c,phase,age,dark=false){
   const u=age/.345;
   if(u>=1)return;
   const power=(1-u*u)*(.68+.32*Math.cos(age*46)**2);
@@ -354,17 +354,22 @@ function skyStrike(c,phase,age){
       const k=j/6;
       c.lineTo(prevX+(end-prevX)*k+1.9*Math.sin(11*j+seed)*Math.sin(Math.PI*k),-prevH+(prevH-h)*k);
     }
-    spill(c,end,-h,69,i%3?cyan:violet,.28*power,1.52);
+    spill(c,end,-h,69,dark?"#656899":i%3?cyan:violet,.28*power,1.52);
   }
   for(const [w,a] of [[48,.033],[33,.061],[23,.11],[16,.22],[11,.34],[7.7,.85]]){
-    c.globalAlpha=a*power;stroke(c,w>24?"#6756ff":"#56baff",w*(1-u*.48));
+    c.globalAlpha=a*power;stroke(c,dark?"#c2d0fc":w>24?"#6756ff":"#56baff",w*(1-u*.48));
   }
-  c.globalAlpha=power;stroke(c,"#ffffff",5.2-3*u);
+  if(dark){
+    c.globalAlpha=power;stroke(c,"#d1d9ff",15-8*u);
+    c.globalAlpha=1-u**4;stroke(c,"#03040b",12-8*u);
+  }else{
+    c.globalAlpha=power;stroke(c,"#ffffff",5.2-3*u);
+  }
   for(let i=1;i<path.length-2;i++){
     const [h,x]=path[i],[H,X]=path[i+2];
     const side=i%2?-1:1,dx=side*(21+36*Math.sin(phase+i*21)**2);
     const d=x+dx,y=-h-(H-h)*(.31+.19*Math.cos(i*13.8+seed));
-    const col=i%3?cyan:violet;
+    const col=dark?"#a8b7e7":i%3?cyan:violet;
     c.globalAlpha=power*(.66+.32*Math.cos(phase+i));
     bolt(c,x,-h,d,y,i+seed*3,11,col,1.24);
     if(i%3!==1)bolt(c,d,y,X,-H,seed*2-i,15,col,1.08);

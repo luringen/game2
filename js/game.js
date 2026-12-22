@@ -586,7 +586,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.disoriented) {
+      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.shade && !me.hero?.disoriented) {
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
@@ -737,6 +737,12 @@ export class Game {
   }
 
   updatePlayer(f, dt) {
+    if(f.hero?.shade){
+      f.vx=f.vy=0;f.moving=false;
+      f.spaceLock=this.input.keys.has("Space");
+      f.hookLock=this.input.keys.has("ShiftLeft")||this.input.keys.has("ShiftRight");
+      return;
+    }
     if(f.hero?.disoriented){
       // Follow server-authored footwork with the same interpolation as remote actors.
       const keys=this.input.keys;
@@ -818,6 +824,7 @@ export class Game {
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
     if(dash&&!f.spaceLock)f.dashIntent=this.time+.11;
     if(hook&&!f.hookLock)f.hookIntent=this.time+.11;
+    if(f.hero?.silenced)f.dashIntent=f.hookIntent=0;
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
       this.startDodge(f,mx,my);
@@ -2950,6 +2957,7 @@ export class Game {
   }
 
   fireGrapple(f) {
+    if(f.hero?.silenced||f.hero?.shade)return;
     if(kits[f.look.key]?.move){
       this.net?.send({t:"cast",slot:"move",a:f.angle});
       return;

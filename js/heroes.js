@@ -29,8 +29,8 @@ Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
-kits.king={color:"#ff203d",gun:"pistol",basic:"Ruby Burst",secondary:"Crown Lance",hz:165,
-  skills:arsenal.king.map(()=>["Locked","Unavailable",0,0,1,"curse"])};
+kits.king={color:"#ff203d",gun:"pistol",basic:"Ruby Burst",secondary:"Dark Matter",hz:165,
+  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===1?44:0,0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
@@ -71,7 +71,21 @@ export function syncHero(g,f,p,phase){
     f.beamRelease=g.time;
   }
   if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
-  if(p.hero.scope||p.hero.wrath){
+  if(p.look==="king"){
+    // Keep the 3s hold in server time even after a slow frame or late join.
+    if(p.hero.pistolAge!=null){
+      f.lastPistol=g.time-p.hero.pistolAge;
+      f.drawAt??=f.lastPistol;
+    }else if(prev?.pistolAge!=null){
+      f.lastPistol=f.drawAt=undefined;
+    }
+    if(p.hero.blackHole>(prev?.blackHole||0)){
+      f.matterAt=g.time;
+      if(f.isPlayer){sfx.brush(.87,920,58,.28);sfx.thump(109,34,.68,.26)}
+    }
+    if(p.hero.shade&&!prev?.shade&&f.isPlayer)sfx.brush(.43,1600,73,.21);
+  }
+  if(p.hero.scope||p.hero.wrath||p.hero.shade){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){
       f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=0;
@@ -102,7 +116,7 @@ export function syncHero(g,f,p,phase){
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
   const key=f.look.key,k=kits[key],h=f.hero;
-  if(!h||!k||h.wrath||h.disoriented)return;
+  if(!h||!k||h.wrath||h.disoriented||h.shade)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=(slot,a=f.angle,range=d,drag=a)=>{
@@ -121,7 +135,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     send(h.scope?"round":"a",angle,range);
     f.primaryRetry=g.time+.11;
   }
-  if(h.scope)return;
+  if(h.scope||h.silenced){f.vector=null;return}
   if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
@@ -140,7 +154,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const code="Key"+slot.toUpperCase(),down=pressed(code);
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
-    if(!edge)continue;
+    if(!edge||(key==="king"&&slot==="q"))continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
     if(slot==="r"&&key==="wick"&&!h.skillsPaused){
       send("r",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
@@ -160,7 +174,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
-  const color=k?.color||"#ffb274";
+  const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
+  const color=dark?"#7c829e":k?.color||"#ffb274";
   if(m.kind==="trainingKill"){
     const look=crew[m.look];
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
@@ -172,6 +187,11 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="gather"&&f){
+    if(m.look==="king"){
+      f.matterAt=g.time;
+      if(f.isPlayer)sfx.brush(.82,148,1060,.16);
+      return;
+    }
     f.fallAt=g.time;
     if(f.isPlayer)sfx.playEffect("gather");
     return;
@@ -240,7 +260,15 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="cast"&&f){
-    if(m.look==="king"&&(f.drawAt==null||g.time-f.firedAt>.42))f.drawAt=g.time;
+    if(m.look==="king"){
+      if(m.slot==="a"){
+        if(f.lastPistol==null||g.time-f.lastPistol>3)f.drawAt=g.time;
+        f.lastPistol=g.time;
+      }else f.matterAt=g.time;
+      const launches=f.launches??=[];
+      if(launches.length>=6)launches.shift();
+      launches.push({id:m.firstShot,slot:m.slot,at:g.time});
+    }
     if(m.look==="corsair"){
       f.volleyAim=m.a;
       f.scopedShot=!!m.scoped;
@@ -344,6 +372,8 @@ export function heroEvent(g,m){
     }
     const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
+  }else if(m.kind==="darkfall"){
+    if(f?.isPlayer){sfx.thump(136,39,.32,.25);sfx.brush(.38,1900,85,.22)}
   }else if(m.kind==="thunder"){
     if(f?.isPlayer)sfx.playEffect("thunderfall");
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){
@@ -352,7 +382,7 @@ export function heroEvent(g,m){
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);
     if(f?.isPlayer){sfx.pulse(78,.36,.19);g.shake=3}
-  }else if(m.kind==="void")g.spark(m.x,m.y,f?.look.key==="jet"?"#caff75":"#da9cff",16);
+  }else if(m.kind==="void")g.spark(m.x,m.y,f?.look.key==="king"?"#8792b7":f?.look.key==="jet"?"#caff75":"#da9cff",16);
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);
     if(f?.isPlayer){

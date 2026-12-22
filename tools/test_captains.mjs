@@ -81,13 +81,23 @@ for(const [hero,profile] of Object.entries(profiles)){
   if(profile.pistol){
     for(const gunSlot of ["a","r"])for(let i=0;i<100;i++){
       const t=i/100, firedAt=gunSlot==="r"?0:Math.min(2,Math.floor(t/.11))*.11;
-      const {pose,socket}=move({drawAt:0,firedAt,gunSlot,gait:1,walkX:1,stride:t*17},t,t*6);
+      const {pose,socket,tip}=move({drawAt:0,firedAt,gunSlot,lastPistol:gunSlot==="a"?firedAt:-5,
+        matterAt:gunSlot==="r"?firedAt:-5,gait:1,walkX:1,stride:t*17},t,t*6);
+      const hand=point(pose,index("RightHand"),anchors.RightFingers);
+      assert.ok(Math.abs(tip.hand.x-37.44*(Math.sin(t*6)*hand[0]-Math.cos(t*6)*hand[1]))<1e-4);
+      assert.ok(Number.isFinite(tip.hand.y));
       assert.ok(pose.every(Number.isFinite));
       const palm=point(pose,index("LeftHand"),anchors.LeftHand);
       const weapon=pose.length-16;
       assert.ok(dist(palm,point(pose,weapon,[.69,0,-.165]))<1e-5);
       assert.ok(dist(socket,point(pose,weapon,[-.95,0,.2]))<1e-5);
     }
+    const raised={lastPistol:0,drawAt:0};
+    const up=move(raised,2.99,0).socket;
+    assert.ok(up[1]<-1.1);
+    const down=move(raised,3.4,0).socket;
+    assert.ok(down[2]<up[2]-.5&&down[1]>up[1]+.35);
+    assert.ok(dist(down,move({...raised,matterAt:3.32,gunSlot:"r",firedAt:3.32},3.4,0).socket)<1e-5);
     console.log(hero,"OK");
     continue;
   }

@@ -25,7 +25,13 @@ function combatLight(c,g,t,q,visible){
     if(f.hitFlash)pool(c,x,y,95,blood,.35);
     if(f.recoil>0){
       const a=f.angle,kind=f.spell==="r"?"sniper":f.slots?.[f.slot]?.kind;
-      const muzzle=f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
+      const king=f.look?.key==="king";
+      const muzzle=king?f.launches?.find(m=>m.id===f.shotId)?.origin:
+        f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
+      if(king&&f.gunSlot==="r"){
+        if(muzzle&&!f.hero?.shade)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
+        continue;
+      }
       const light=f.look?.key==="wick"?ice:f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
@@ -250,6 +256,9 @@ export function animateCrew(f,dt,time){
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
+    if(f.look?.key==="king"&&f.respawn>0){
+      f.launches=f.drawAt=f.lastPistol=f.matterAt=undefined;
+    }
     if(f.look?.key==="jarl"){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
     }

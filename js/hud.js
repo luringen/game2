@@ -13,6 +13,11 @@ const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
   burst:"M2 5H12L15 7L12 9H2ZM7 12H18L22 14L18 16H7ZM2 19H11L14 21L11 23H2Z",
   prison:"M2 7L7 3H17L22 7V17L17 21H7L2 17ZM2 7L7 11H17L22 7M7 11V21M17 11V21M12 14V18M12 3V7",
+  feast:"M12 2C10 6 4 11 4 15a8 8 0 1 0 16 0C20 11 14 6 12 2ZM8 15h8M12 11v8",
+  darkfall:"M9 2l-4 9h6l-1 6 9-11h-6l2-4ZM6 15Q-5 20 12 22Q29 20 17 15",
+  singularity:"M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M2 14Q1 3 14 2Q9 3 7 9M22 10Q23 21 10 22Q15 21 17 15",
+  shade:"M2 19Q3 5 12 2Q21 5 22 19L16 16L12 22L8 16ZM8 11l2 1m6-1-2 1",
+  matter:"M2 16L15 3L22 2L21 9L8 22M4 20L14 10M13 6L18 6L18 11",
   scope:"M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3M12 0V7M12 17V24M0 12H7M17 12H24M10 12L12 10L14 12L12 14Z",
   breath:"M2 12Q6 10 8 6Q10 3 19 2L15 6Q19 5 22 8L17 11Q21 12 22 17L16 16L19 22Q12 21 9 18Q6 14 2 12ZM6 12Q10 9 15 9L12 12L15 15Q10 15 6 12Z",
   flame:"M12 22C3 22 2 13 7 8Q7 12 10 12Q8 6 14 2Q13 7 17 10L18 7C23 15 19 22 12 22ZM11 21Q8 19 13 14Q17 19 13 21",
@@ -145,9 +150,18 @@ export function abilities(h){
     const rank=gates[i].filter(v=>v<=f.level).length;
     const thunder=i===1&&f.look.key==="jarl";
     const cd=(thunder?state?.thunder:state?.cds[i+1])||0, key="QER"[i];
-    const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
+    const max=delay?delay-Math.max(0,rank-1)*(i===2?3:.6):1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    if(f.look.key==="king"&&i===0){
+      const left=Math.max(0,(state?.siphon||0)-elapsed);
+      Object.assign(list.at(-1),{passive:true,on:left>0,timer:left?left.toFixed(1):(state?.chain||0)+"/3",
+        fill:left?left/2:1,desc:"Passive · "+desc});
+    }
+    if(i===2&&state?.blackHole){
+      const left=Math.max(0,state.blackHole-elapsed);
+      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/6});
+    }
     if(i===2&&scope)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.rounds),fill:state.scope/6});
     if(i===2&&wrath){
       const left=Math.max(0,state.wrath-elapsed);
@@ -158,12 +172,19 @@ export function abilities(h){
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
-  Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · 2.8s"),icon:f.look.key==="ember"?"lance":rift?"wave":"pierce"});
+  Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · 2.8s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||f.leap?.cast.slot==="move"||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
+  if(state?.shade||state?.silenced)for(const item of list){
+    if(item.passive||(!state.shade&&item.key==="M1"))continue;
+    if(state.shade&&item.key==="SHIFT"){
+      const left=Math.max(0,state.shade-elapsed);
+      Object.assign(item,{on:true,cd:0,timer:left.toFixed(1),fill:left/2.5});
+    }else Object.assign(item,{locked:true,on:false,timer:"—",desc:state.shade?"Shadowform":"Black Hole · M1 only"});
+  }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
   }
@@ -302,7 +323,8 @@ function bar(c,h,w,height){
   for(const [index,a] of list.entries()){
     const i=index-1; // Q/E/R keep their original art indices.
     const x=(index-3)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
-    skillTile(c,a,i,x,y,h,col);
+    const dark=f.look.key==="king"&&!a.locked&&i>=0&&i<=4;
+    skillTile(c,a,i,x,y,h,dark?"#ccd0f6":col);
     if(a.timer){
       c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
       label(c,a.timer,x+16,y+19,15,"#fff9e2",27);
@@ -314,7 +336,10 @@ function bar(c,h,w,height){
     }
   }
   const primary=k.basic;
-  if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
+  if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
+  else if(s.silenced)label(c,"BLACK HOLE   ·   M1 ONLY",0,-137,14,"#d1daff",455);
+  else if(s.siphon)label(c,"SOUL FEAST   ·   25% LIFESTEAL",0,-137,14,mint,455);
+  else if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
   else if(s.wrath)label(c,(s.wrath>beamLive?"CHARGING":"THUNDER GOD’S WRATH")+"   ·   STEER WITH AIM",0,-137,14,mint,455);
   else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,gold,455);
   c.restore();

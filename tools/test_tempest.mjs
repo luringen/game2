@@ -6,7 +6,7 @@ const {heroEvent,syncHero,controls,powerSound}=await import("../js/heroes.js");
 const {sfx}=await import("../js/audio.js");
 
 const heard=[];
-for(const effect of ["cue","pulse","brush","hook","shotgun","fireball","infernoLance","playEffect"]){
+for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect"]){
   sfx[effect]=clip=>{
     heard.push([effect,clip]);
     return ()=>heard.push(["stop",clip]);
@@ -101,3 +101,31 @@ player.hero.disoriented=false;
 controls(g,player,()=>false,true,null,{shotTap:true},false);
 assert.equal(sent.at(-1).slot,"a");
 console.log("Dragon's Breath cast, local sound and Disorient input lock OK");
+
+heard.length=sent.length=0;
+player.look={key:"king"};
+player.hero={cds:[0,0,0,0],cap:116,dash:[]};
+controls(g,player,key=>key==="KeyQ",false,null,{},false);
+assert.equal(sent.length,0);
+player.hero.silenced=true;
+controls(g,player,()=>true,true,null,{shotTap:true,secondaryTap:true},false);
+assert.deepEqual(sent.map(m=>m.slot),["a"]);
+player.hero.shade=2.5;
+controls(g,player,()=>true,true,null,{shotTap:true,secondaryTap:true},false);
+assert.equal(sent.length,1);
+player.hero.shade=0;
+player.launches=[];
+for(const [id,slot] of [[85,"a"],[86,"r"]]){
+  g.time+=.05;
+  heroEvent(g,{id:player.id,kind:"cast",look:"king",slot,a:0,firstShot:id});
+}
+assert.equal(player.lastPistol,g.time-.05);
+assert.equal(player.matterAt,g.time);
+assert.deepEqual(player.launches.map(m=>m.id),[85,86]);
+heard.length=0;
+remote.look={key:"king"};
+for(const kind of ["cast","gather","darkfall"]){
+  heroEvent(g,{id:remote.id,kind,look:"king",slot:"r",x:20,y:10,a:0});
+}
+assert.deepEqual(heard,[]);
+console.log("Crimson King passive, silence, Shadowform and separate cast hands OK");

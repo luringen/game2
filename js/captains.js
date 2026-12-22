@@ -1,3 +1,4 @@
+import {kingMist} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
 import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
@@ -45,7 +46,7 @@ in vec2 tex;
 in vec3 world;
 in vec3 rest;
 uniform vec2 storm;
-uniform bool materials;
+uniform bool materials,shadowform;
 uniform sampler2D normalMap,metalMap;
 
 uniform sampler2D skinMap;
@@ -136,13 +137,6 @@ void main(){
       lit=mix(lit,mix(base*.52,bone,pane),soul);
     }
   }else{
-    if(storm.y==-2.){
-      // Turn the violet smoke over the king's palm into a ruby vortex.
-      float mist=smoothstep(.04,.18,base.b-base.g)*smoothstep(.38,.49,-rest.x);
-      float swirl=.54+.33*sin(8.*storm.x+28.*rest.z+4.*atan(rest.y+.24,rest.x+.56));
-      float heat=max(base.b,base.r)+swirl*.28+.15*light.y;
-      lit=mix(lit,vec3(heat*1.52,heat*heat*.30,heat*.21),mist);
-    }
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
     lit+=metal*vec3(.36,.25,.12)*polish;
@@ -160,7 +154,17 @@ void main(){
   float sky=max(0.,dot(N,normalize(vec3(.75,.49,-.38))));
   lit+=sky*sky*vec3(.09,.145,.225)*(.5+.5*rim);
   lit=lit*1.08-vec3(.022,.019,.012);
-  result=vec4(mix(lit,vec3(1.,.86,.8),light.x*.7),1.);
+  lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
+  // Match the right glove's bind-space skinning mask, including the cloud
+  // sculpt. Shade after the ruby and flash passes so no red bleeds through.
+  if(storm.y==-2. && rest.x<-.30 && rest.z>-.27 && rest.z<.31){
+    float glove=smoothstep(.095,.165,-rest.y)*smoothstep(.31,.43,-rest.x);
+    float bands=.5+.5*sin(5.*storm.x-32.*rest.z+3.*atan(rest.y+.24,rest.x+.56));
+    vec3 graphite=vec3(.159,.18,.216)*(.12+.82*rim+.52*bands*base.b);
+    lit=mix(lit,graphite,glove);
+  }
+  if(shadowform)lit=vec3(.004,.006,.012)+vec3(.039,.052,.072)*rim*rim;
+  result=vec4(lit,1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 // Project each boot's sole with the same basis as the vertex shader, but
@@ -212,6 +216,7 @@ export async function makeCaptain(hero,game){
   const move=rigFor(data.anchors,profile);
   const keys=Object.keys(data.anchors);
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
+  const shadowform=gl.getUniformLocation(program,"shadowform");
   const storm=gl.getUniformLocation(program,"storm");
   const materials=gl.getUniformLocation(program,"materials");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
@@ -251,6 +256,7 @@ export async function makeCaptain(hero,game){
     gl.uniformMatrix4fv(joints,false,pose);
     gl.uniform2f(view,Math.cos(a),Math.sin(a));
     gl.uniform2f(light,flash||0,power);
+    if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
     pass.begin();
     for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
     pass.finish();
@@ -278,13 +284,15 @@ export async function makeCaptain(hero,game){
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
+    if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,false);
     c.drawImage(canvas,-78,-86,156,156);
+    if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,true);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
     tip.y-=29*1.2*leap;
-    if((profile.rifle||profile.pistol)&&!f.unarmed&&(f.hero?.scope||power>.01)){
+    if((profile.rifle||profile.pistol)&&!f.unarmed&&!f.hero?.shade&&(f.hero?.scope||power>.01)){
       c.save();c.translate(tip.x,tip.y);
       c.globalCompositeOperation="lighter";
       const r=4+power*13;

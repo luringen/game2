@@ -1,6 +1,7 @@
 import {breathDuration,dragonBreath} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftZone,fissure,shockBlade,ghostWake,hellfire,rubyRound} from "./rift.js";
+import {blackHole,darkSeal,darkfall,darkLance} from "./dark-matter.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
@@ -70,6 +71,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;f.air=air;
     f.hero.disoriented=g.battle.disoriented?.includes(id);
+    f.hero.silenced=g.battle.silenced?.includes(id);
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
     drawCharacter(c,f,g.time,g.sky,g.combatZoom);
@@ -128,6 +130,7 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   c.restore();
 }
 function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
+  if(slot==="darkfall")return darkSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
   if(slot==="thunder"){
     const charge=Math.max(0,Math.min(1,1-left+elapsed));
     const color=owner===me?"#61ecff":"#ff795e";
@@ -146,7 +149,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
 function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   let muzzle;
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
-  const color=special||kits[key]?.color||"#ff6748";
+  const color=key==="king"&&slot==="r"?"#848db2":special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
   // Only bridge the first snapshot. Never change server hit detection or
@@ -174,11 +177,13 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       y+=(launch.origin.y-y)*blend;
     }
   }else if(source&&key==="king"){
-    // At burst speed the next recoil starts before the previous round
-    // has cleared the barrel. Keep a distinct muzzle for each shot.
-    const origin=source.rubyMuzzles?.find(m=>m.id===id);
-    if(!origin&&source.shotId===id&&g.time-source.firedAt<.045)return;
-    if(origin&&g.time-origin.at<.31){
+    const launch=source.launches?.find(m=>m.id===id);
+    const origin=launch?.origin,age=g.time-launch?.at;
+    if(!origin&&age<.045)return;
+    if(slot==="r"&&origin&&age<.16){
+      const blend=Math.max(0,1-(age-.033)/.127)**2;
+      x+=(origin.x-x)*blend;y+=(origin.y-y)*blend;
+    }else if(origin&&age<.31){
       const along=(x-origin.x)*Math.cos(a)+(y-origin.y)*Math.sin(a);
       if(along<0)return;
       const blend=Math.max(0,1-along/112)**2;
@@ -226,7 +231,7 @@ function shot(c,data,g,t){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
-  if(key==="king")return rubyRound(c,x,y,a,slot==="r",g.calm?0:t,id);
+  if(key==="king")return slot==="r"?darkLance(c,x,y,a,t,id):rubyRound(c,x,y,a,t,id);
   if(key==="corsair"){
     const salvo=slot==="round",heavy=salvo||slot==="r";
     c.save();c.translate(x,y);c.rotate(a);
@@ -418,6 +423,9 @@ export function battleArt(c,g,view){
   (g.wickLinks??=[]).length=0;
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
+  for(const f of g.fighters){
+    if(f.hero?.blackHole&&!f.respawn&&onDeck(view,f.x,f.y,f.hero.holeRadius+30))blackHole(c,f,t);
+  }
   if(b.orbs)practiceDeck(c,b,t);
   magicArt(c,g,t);
   for(const f of g.fighters){
@@ -533,7 +541,7 @@ export function battleArt(c,g,view){
     c.restore();
   }
   for(const z of b.zones){
-    if(z[1]==="thunder"&&!onDeck(view,z[2],z[3],z[4]+50))continue;
+    if((z[1]==="thunder"||z[1]==="darkfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
     if(z[1]==="prison"){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
@@ -555,6 +563,7 @@ export function battleArt(c,g,view){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
     if(m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
+    else if(m.kind==="darkfall"&&onDeck(view,m.x,m.y,560))darkfall(c,m,age,g.calm);
     else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
     else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
   }
@@ -617,7 +626,7 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder")continue;
+    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);

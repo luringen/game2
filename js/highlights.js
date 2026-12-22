@@ -28,6 +28,7 @@ const weapons={pistol:"Pistol",shell:"Shotgun",ak:"Pulse Laser",arc:"Arc Cannon"
   grenade:"Grenade",orbit:"Crown fire",bubble:"Bubble",coconut:"Coconut",starfish:"Starfish"};
 export function weaponName(id){
   const k=kits[id?.slice(0,-1)],slot=id?.slice(-1);
+  if(k&&slot==="s"&&k.secondary)return k.secondary;
   if(k)return slot==="a"?k.basic:k.skills["qer".indexOf(slot)]?.[0]||"Direct hit";
   return id==="creep"?"Deck patrol":weapons[id]||"Direct hit";
 }

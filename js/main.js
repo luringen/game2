@@ -326,7 +326,7 @@ function selectLook(look) {
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
   if(look.key==="king"){
     moves.push([kit.basic,"Fire three shots in the aimed direction for 4 damage each.",.7,"burst"],
-               [kit.secondary,"Fire a high-speed ruby round for 39 damage.",2.8,"pierce"]);
+               [kit.secondary,"Launch black matter from your palm for 39 damage.",2.8,"matter"]);
   }
   if(look.key==="ember"){
     moves.push([kit.basic,"Throw a fireball for 10 damage.",.7,"flame"],
@@ -336,12 +336,12 @@ function selectLook(look) {
     if(name==="Locked")continue;
     const key=["Q","E","R","Shift","M1","M2"][i];
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
-    title.textContent=key+"   "+name+"  ·  "+cd+"s";
+    title.textContent=key+"   "+name+"  ·  "+(cd?cd+"s":"Passive");
     body.textContent=desc;
     const glyph=document.createElement("canvas");
     glyph.width=glyph.height=26;
     const pen=glyph.getContext("2d");
-    pen.strokeStyle=kit.color;
+    pen.strokeStyle=look.key==="king"&&key!=="M1"?"#c5cfee":kit.color;
     pen.lineWidth=2;
     pen.stroke(new Path2D(icons[icon]));
     row.append(glyph,title,body);summary.append(row);

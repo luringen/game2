@@ -88,7 +88,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"rift":"","wick":"","jarl":"e","corsair":"qe","ember":"qr"}.get(key,"qer")
+                locked={"king":"q","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"qr"}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -769,6 +769,116 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"s",.1)
         self.assertEqual([s["slot"] for s in self.sim.shots],["a","a","a","r"])
         self.assertEqual(self.sim.shots[-1]["damage"],39)
+        self.assertAlmostEqual(heroes.public(p,self.sim.now)["pistolAge"],.33)
+        self.assertNotIn("pistolAge",heroes.public(p,self.now+4))
+
+    def spawn_king(self):
+        p=self.wick
+        p.update(look="king",dodge=False)
+        heroes.reset(p)
+        return p
+
+    def test_black_hole_follows_owner_and_locks_everything_but_m1(self):
+        p=self.spawn_king()
+        enemy,ally=self.rook,self.hex
+        p["team"]=ally["team"]="gold"
+        enemy.update(look="corsair",dodge=False)
+        heroes.reset(enemy)
+        enemy.update(scope_end=self.now+5,rounds=3)
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.sim.cast(p,"r",0)
+            self.advance()
+        self.assertEqual(p["cd"]["r"],self.now-.05+40)
+        self.assertFalse(ally["silenced"] or p["silenced"])
+        self.assertTrue(enemy["silenced"])
+        self.assertFalse(heroes.scoped(enemy,self.now))
+        for slot in ("s","q","e","r","round","move","hook","dash"):
+            self.sim.cast(enemy,slot,0)
+        self.assertFalse(enemy["cd"] or enemy["dashes"] or self.sim.shots)
+        self.sim.cast(enemy,"a",0)
+        self.assertEqual(len(self.sim.shots),1)
+        p["x"]=enemy["x"]+heroes.HOLE_RADIUS+1
+        self.sim.cast(enemy,"s",0)
+        self.assertIn("s",enemy["cd"])
+        p["x"]-=1
+        self.advance()
+        self.assertTrue(enemy["silenced"])
+        self.sim.tick(.05,p["hole_end"])
+        self.assertFalse(enemy["silenced"])
+
+    def test_shadowform_blocks_damage_movement_and_casts(self):
+        p=self.spawn_king()
+        before=heroes.pos(p),p["hp"]
+        self.sim.cast(p,"a",0)
+        self.sim.cast(p,"move",0)
+        self.assertNotIn("ruby_burst",p)
+        self.assertEqual(heroes.public(p,self.now)["shade"],2.5)
+        self.assertEqual(p["cd"]["move"],self.now+14)
+        self.assertNotIn(p,self.sim.targets(self.rook,True))
+        self.sim.push(p,1,80)
+        asyncio.run(server.on_state(self.room,p,{"x":900,"y":1080}))
+        self.assertFalse(self.sim.hit(self.rook,p,35,"a",0))
+        server.hurt_player(self.room,p,None,999)
+        self.assertEqual((heroes.pos(p),p["hp"]),before)
+        self.advance(18)
+        for slot in ("a","s","e","r","dash","hook"):self.sim.cast(p,slot,0)
+        self.assertEqual(set(p["cd"]),{"a","move"})
+        self.assertFalse(p["dodge"])
+        self.now=self.sim.now=p["shade_end"]
+        server.hurt_player(self.room,p,None,8)
+        self.assertEqual(p["hp"],before[1]-8)
+        self.sim.cast(p,"a",0)
+        self.assertIn("ruby_burst",p)
+
+    def test_darkfall_timing_range_and_damage(self):
+        p=self.spawn_king()
+        v=self.rook
+        v.update(x=p["x"]+670,y=p["y"],dodge=False)
+        hp=v["hp"]
+        self.sim.cast(p,"e",0,900)
+        self.assertEqual(p["cd"]["e"],self.now+5)
+        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["darkfall",v["x"],v["y"],128,1])
+        self.advance(19)
+        self.assertEqual(v["hp"],hp)
+        self.sim.tick(.05,self.now+.051)
+        self.assertEqual(v["hp"],hp-44)
+        self.assertAlmostEqual(v["root"],self.sim.now+.8)
+
+    def test_soul_feast_streak_misses_and_expiry(self):
+        p=self.spawn_king()
+        p.update(x=3100,y=502)
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        p["hp"]=70
+        def round_at(angle=0,delay=.16):
+            self.now+=delay
+            sim.now=self.now
+            sim.projectile(p,angle,"a",4,850,820,8)
+            self.assertFalse(sim.advance(sim.shots.pop(),1.1))
+        round_at()
+        round_at()
+        self.assertEqual(heroes.public(p,sim.now)["chain"],2)
+        round_at(-math.pi/2)
+        self.assertEqual(heroes.public(p,sim.now)["chain"],0)
+        round_at()
+        round_at(delay=1.6)
+        round_at()
+        self.assertEqual(heroes.public(p,sim.now)["chain"],2)
+        round_at()
+        self.assertEqual(heroes.public(p,sim.now)["siphon"],2)
+        self.assertEqual(p["hp"],70)
+        round_at()
+        self.assertEqual(p["hp"],71)
+        round_at(delay=2.1)
+        self.assertEqual(p["hp"],71)
+        sim.cast(p,"e",0)
+        sim.cast(p,"r",0)
+        sim.cast(p,"move",0)
+        self.assertFalse(p["cd"])
+        sim.tick(.05,sim.now+.05)
+        self.assertIn(sim.units[1]["id"],sim.snapshot()["silenced"])
+        heroes.reset(p,True)
+        self.assertFalse(p["hole_end"] or p["shade_end"] or p["siphon_end"] or p.get("soul_hits"))
 
     def test_king_training_and_interruption(self):
         p=self.wick

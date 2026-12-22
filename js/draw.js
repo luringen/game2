@@ -2171,11 +2171,6 @@ function glove(c,x,y,look){
 function recordMuzzle(c,f){
   const matrix=f.shotView.multiply(c.getTransform());
   f.muzzle={at:f.firedAt,x:matrix.e,y:matrix.f,id:f.shotId,count:f.pellets};
-  if(f.look.key==="king"){
-    const muzzles=f.rubyMuzzles??=[];
-    muzzles.push(f.muzzle);
-    if(muzzles.length>4)muzzles.shift();
-  }
   f.shotView=null;
 }
 
@@ -2491,8 +2486,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const worldScale=zoom==null?1:1.32;
   zoom??=1;
   const casting=f.look.key==="jarl"&&(f.hero?.wrath||time-f.firedAt<.2);
-  const socketView=(f.look.key==="wick"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
-  if(time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
+  const socketView=(f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
+  if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
   const grounded=f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
@@ -2628,7 +2623,16 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
         if(!launch.origin&&age>=.045&&age<.16)launch.origin={x,y};
       }
     }
-    if(f.shotView&&f.muzzle?.at!==f.firedAt&&(look.key!=="king"||time-f.firedAt>=.033)){
+    if(socketView&&tip.hand&&f.launches){
+      // A hand cast and a burst round can share a frame. Cache each origin
+      // independently, using the posed skeleton and actual camera scale.
+      for(const cast of f.launches){
+        if(cast.origin||time-cast.at<.033||time-cast.at>.2)continue;
+        const m=socketView.multiply(ctx.getTransform()),p=cast.slot==="r"?tip.hand:tip;
+        cast.origin={x:m.e+m.a*p.x+m.c*p.y,y:m.f+m.b*p.x+m.d*p.y};
+      }
+    }
+    if(f.shotView&&f.muzzle?.at!==f.firedAt){
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }
   }else{
@@ -2655,6 +2659,12 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.scale(1/zoom,1/zoom);
   ctx.translate(-f.x,-plateY);
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
+  if(f.hero?.silenced||f.hero?.shade){
+    ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
+    ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
+    const text=f.hero.shade?"SHADOWFORM":"M1 ONLY",y=plateY-(f.stun||f.brine?35:17);
+    ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
+  }
   if(f.stun>0||f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
     ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();

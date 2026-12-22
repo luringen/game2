@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 31
+HERO_PROTOCOL = 32
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -768,7 +768,7 @@ def storm_tick(room,now):
             vortices.append([x,y])
     room["weather"]=[round(age,3),[[x,y,round(at,3)] for x,y,at,_ in slams],vortices,duration]
     def vulnerable(p):
-        return p["alive"] and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
+        return p["alive"] and not heroes.in_shadowform(p,now) and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
     for slam in slams:
         x,y,at,done=slam
         if done or age<at:continue
@@ -1251,7 +1251,7 @@ async def on_state(room, player, msg):
     if not player["alive"]:
         return
     now=combat_time(room,now)
-    if player.get("root",0)>now or heroes.disoriented(player,now):return
+    if player.get("root",0)>now or heroes.disoriented(player,now) or heroes.in_shadowform(player,now):return
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
@@ -1362,6 +1362,7 @@ def kill_player(room, victim, attacker):
     victim.update(rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
+    heroes.clear_darkness(victim)
     victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
     if victim.get("bot") or room["mode"] in ("hill","dm","dm2","harbor"):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
@@ -1505,7 +1506,7 @@ def finish_reel(room,now):
 
 
 def apply_lifesteal(room,attacker,lost,now):
-    if attacker["alive"] and now<attacker.get("drain_end",0):
+    if attacker["alive"] and heroes.draining(attacker,now):
         # Carry fractions across pellets.
         heal,attacker["drain_credit"]=divmod(attacker.get("drain_credit",0)+lost,4)
         limit=heroes.cap(attacker) if attacker.get("practice") else max_hp(room,attacker)
@@ -1518,7 +1519,7 @@ def apply_lifesteal(room,attacker,lost,now):
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"]:return
-    if heroes.active(victim,"astra",combat_time(room)):return
+    if heroes.in_shadowform(victim,combat_time(room)) or heroes.active(victim,"astra",combat_time(room)):return
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     before=victim["hp"]
@@ -2065,7 +2066,7 @@ def plan_bot(room, bot, now):
         bot["strafe"] *= -1
     bot["aim_error"] = random.gauss(0,.165)
     bot["armed"] = heroes.KITS[bot["look"]][1]
-    if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
+    if target and not bot.get("silenced") and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
         bot["dodge_until"] = now+.17
         bot["dodge_ready"] = now+heroes.dash_cd(bot["level"])
 
@@ -2303,13 +2304,14 @@ def tick_bots(room, dt, now):
                 priority=("r","e","q","s","a")
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
+            if bot.get("silenced"):priority=("a",)
             for slot in priority:
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
-                if slot=="e" and bot["look"]=="ember" and d>heroes.spec(bot,"e")[2]:continue
+                if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
                     hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])

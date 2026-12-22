@@ -316,10 +316,12 @@ export function rigFor(anchors,profile){
     const ember=profile.casting;
     const exhale=ember&&f.breath?pulse(t-f.breath.start,0,.082,.48):0;
     const scoped=profile.rifle&&f.hero?.scope>0;
-    const aim=profile.pistol?ease((t-(f.drawAt??t))/.058)*(1-ease((age-.19)/.28)):
+    // A spell from the off hand must never raise or recoil the flintlock.
+    const pistolAge=t-(f.lastPistol??-10);
+    const aim=profile.pistol?ease((t-(f.drawAt??t))/.06)*(1-ease((pistolAge-3)/.32)):
       profile.rifle?Math.max(scoped?ease(Math.max(6-f.hero.scope,t-(f.scopeAt??t))/.3):1-ease((t-(f.loweredAt??-1))/.27),
       (f.scopedShot?1:pulse(age,0,.085,.38))*(1-ease((age-.12)/.37))):0;
-    const recoil=profile.pistol?pulse(age,0,.041,f.gunSlot==="r"?.235:.109)*(f.gunSlot==="r"?1:.51):
+    const recoil=profile.pistol?pulse(pistolAge,0,.041,.109)*.51:
       profile.rifle?pulse(age,.073,.13,.36)*(f.gunSlot==="a"?.43:1):0;
     const drive=forward*step;
     const follow=side*pass;
@@ -371,13 +373,15 @@ export function rigFor(anchors,profile){
     }
 
     if(profile.pistol){
-      // The orb is sculpted into the right palm. Keep its silhouette clear
-      // of the coat while the left hand lifts the separate flintlock.
+      // Cradle the sculpted smoke just outside the chest and roll the wrist
+      // inward on the inhale. Only the casting gesture extends the arm.
       const [orb,gun]=limbs;
-      const cradle=[shift-.548-.036*sway,advance-.24-.069*drive-.042*aim,
-        -.096-sink+.036*breath+.053*pass+.08*aim];
+      const cast=pulse(t-(f.matterAt??-1),0,.085,.43);
+      const tuck=(.5+.5*Math.sin(1.59*t+.42))**3;
+      const cradle=[shift-.469+.069*tuck+.038*cast,advance-.326-.035*drive-.23*cast-.032*aim,
+        -.008-sink+.025*breath+.016*pass+.037*tuck+.043*cast];
       reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
-      rotate(orb.glove,orb.hand,.08*sway,.083*breath,-.09*turn,...sub(cradle,orb.hand));
+      rotate(orb.glove,orb.hand,.08*sway,.093*breath+.45*cast,.14*tuck-.09*turn,...sub(cradle,orb.hand));
       const ready=1-aim;
       const palm=[shift+.505-.18*aim,advance-.20-.32*aim+.061*recoil+.095*counter*ready,
         -.182-sink+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
@@ -389,10 +393,12 @@ export function rigFor(anchors,profile){
       for(const j of [0,5,10])pose[weapon+j]=scale;
       rotate([weapon],grip,Math.PI/2,0,0,...sub(palm,grip));
       rotate([weapon],palm,.27*ready-.105*aim,
-        .57*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
-      const socket=point(weapon,[-.95,0,.20]),[u,v,w]=socket;
-      return {pose,power:recoil,leap:0,raise:0,socket,
-        tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
+        .78*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
+      const socket=point(weapon,[-.95,0,.20]);
+      const project=([u,v,w])=>({x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6,
+        depth:.484*w-.875*(c*u+s*v)});
+      const hand=project(point(orb.glove[0],anchors.RightFingers));
+      return {pose,power:recoil,leap:0,raise:0,socket,tip:{...project(socket),hand,cast}};
     }
     if(profile.rifle){
       // The sculpt already grips the stock. Turn it as a rigid unit, then
