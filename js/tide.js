@@ -1,3 +1,4 @@
+import {stormFrame} from "./storm-assets.js";
 import {DM_W,DM_X} from "./map.js";
 import {hullPath} from "./flagship.js";
 import {glow} from "./scenery.js";
@@ -92,6 +93,7 @@ export function rigging(c,f,t){
     c.strokeStyle=i%2?"#fff0c8":"#8caac8";c.lineWidth=1.4;c.stroke();
   }
   glow(c,0,0,30,"#51ffdf88");
+  if(f.look.key==="jarl"&&stormFrame(c,"m2",t,0,0,.53,Math.PI)){c.restore();return}
   ring(c,0,0,9,"#102133",6,-.7,4.9);
   ring(c,0,0,9,"#eaffff",3,-.7,4.9);
   c.fillStyle=brass;c.fillRect(6,-3,10,6);

@@ -1,0 +1,123 @@
+{
+  "auto": {
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": true,
+    "anchorX": 0.5,
+    "anchorY": 0.5
+  },
+  "m1": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": true,
+    "anchorX": 0.62109375,
+    "anchorY": 0.5
+  },
+  "m2": {
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": true,
+    "anchorX": 0.5,
+    "anchorY": 0.5
+  },
+  "q": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": true,
+    "anchorX": 0.5,
+    "anchorY": 0.62890625
+  },
+  "e": {
+    "frameWidth": 384,
+    "frameHeight": 384,
+    "columns": 6,
+    "rows": 6,
+    "frames": 36,
+    "fps": 24,
+    "loop": false,
+    "anchorX": 0.5,
+    "anchorY": 0.6145833333333334
+  },
+  "r_strike": {
+    "frameWidth": 320,
+    "frameHeight": 320,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": false,
+    "anchorX": 0.5,
+    "anchorY": 0.625
+  },
+  "r_aura": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": true,
+    "anchorX": 0.5,
+    "anchorY": 0.5
+  },
+  "shift": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "fps": 24,
+    "loop": true,
+    "anchorX": 0.5,
+    "anchorY": 0.5
+  },
+  "space": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "columns": 6,
+    "rows": 2,
+    "frames": 12,
+    "fps": 60,
+    "loop": false,
+    "anchorX": 0.62890625,
+    "anchorY": 0.5
+  },
+  "muzzle": {
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "columns": 6,
+    "rows": 2,
+    "frames": 12,
+    "fps": 48,
+    "loop": false,
+    "anchorX": 0.5,
+    "anchorY": 0.5
+  },
+  "impact": {
+    "frameWidth": 192,
+    "frameHeight": 192,
+    "columns": 6,
+    "rows": 2,
+    "frames": 12,
+    "fps": 32,
+    "loop": false,
+    "anchorX": 0.5,
+    "anchorY": 0.578125
+  }
+}

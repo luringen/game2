@@ -1,3 +1,4 @@
+import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
@@ -2358,6 +2359,7 @@ export class Game {
     if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
     if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
       const killer=this.fighters.find(f=>f.id===msg.attacker);
+      if(killer?.look.key==="jarl"&&!msg.soaked)victim.stormImpactAt=this.time;
       if(killer?.look.key==="jet"&&!msg.soaked)this.spark(victim.x,victim.y,"#bbff58",6);
       if(victim.isPlayer&&killer&&msg.hp>0){
         this.warning={angle:Math.atan2(killer.y-victim.y,killer.x-victim.x),end:this.time+.7};
@@ -3007,6 +3009,7 @@ export class Game {
       ctx.moveTo(hook.x, hook.y);
       ctx.lineTo(hook.tx, hook.ty);
       ctx.stroke();
+      if(this.player?.look.key==="jarl")stormFrame(ctx,"m2",this.time,hook.tx,hook.ty,.53,Math.atan2(hook.ty-hook.y,hook.tx-hook.x));
     }
     ctx.restore();
 

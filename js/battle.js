@@ -1,3 +1,4 @@
+import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
@@ -133,6 +134,10 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t){
     c.strokeStyle=color;c.lineWidth=2;c.stroke();
     c.beginPath();c.arc(0,0,r-5,-tau/4,tau*(charge-.25));
     c.lineWidth=5;c.stroke();
+    const age=charge*(bolt ? .42 : 1);
+    if(stormFrame(c,bolt?"r_strike":"e",Math.min(age,bolt ? .416 : .99),0,0,r/(bolt?74:100))){
+      c.restore();return;
+    }
     if(bolt){
       line(c,"#fff4bf",4,6,-23,-10,2,3,0,-6,23,11,-4,0,-2,6,-23);
       c.rotate(-t*3);
@@ -202,6 +207,12 @@ function shot(c,data,g,t){
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
+  if(key==="jarl"){
+    const sprite=slot==="a"?"auto":slot==="r"?"m1":slot==="gale"?"q":null;
+    if(sprite&&stormFrame(c,sprite,t+id/24,0,0,sprite==="q" ? .62 : .54,sprite==="q"?-a:0)){
+      c.restore();return;
+    }
+  }
   if(stormRenderer&&key==="jarl"&&!g.calm&&(slot==="a"||slot==="r")){
     const length=slot==="r"?66:36;
     for(const sign of [-1,1]){
@@ -426,8 +437,15 @@ export function battleArt(c,g){
     }
   }
   for(const m of g.heroFX||[]){
-    const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
+    const age=g.time-m.start;
+    if(age<0||age>=.59)continue;
+    if(m.kind==="thunder"||m.kind==="bolt"){
+      const bolt=m.kind==="bolt";
+      if(stormFrame(c,bolt?"r_strike":"e",age+(bolt ? .46 : 1),m.x,m.y,m.r/(bolt?74:100)))continue;
+    }
+    const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
+    if(m.kind==="impact"&&f?.look.key==="jarl")stormFrame(c,"impact",age,m.x,m.y,.55);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
     if(m.kind==="thunder"||m.kind==="bolt"){
       if(m.kind==="bolt"){

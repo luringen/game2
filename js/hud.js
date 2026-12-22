@@ -1,3 +1,4 @@
+import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,gates as baseGates,portGates} from "./heroes.js";
@@ -217,8 +218,10 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
-  else icon(c,a.icon||a.id,x,y,44,col);
+  if(h.player.look.key!=="jarl"||!stormIcon(c,stormSlots[i],x,y,74)){
+    if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
+    else icon(c,a.icon||a.id,x,y,44,col);
+  }
   c.shadowBlur=0;c.globalAlpha=1;
   if(a.cd>0&&!a.locked){
     c.save();c.beginPath();c.roundRect(x-34,y-31,68,62,10);c.clip();
@@ -264,8 +267,13 @@ function bar(c,h,w,height){
     }
   }
   const primary=s.wrath?"M1  Lightning   |   "+s.bolts+" strikes   |   "+s.wrath.toFixed(1)+"s":
-    "Auto Pistol  |  M1 Thunderpiercer + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"");
-  label(c,primary,0,-137,14,s.wrath?mint:gold,455);
+    "M1 Thunderpiercer + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"");
+  if(f.look.key==="jarl"){
+    stormIcon(c,"auto",-205,-137,24);
+    label(c,"Auto Pistol",-142,-137,14,gold,96);
+    stormIcon(c,s.wrath?"r":"m1",-63,-137,24);
+    label(c,primary,87,-137,14,s.wrath?mint:gold,263);
+  }else label(c,s.wrath?primary:"Auto Pistol  |  "+primary,0,-137,14,gold,455);
   c.restore();
 }
 function header(c,h,w){

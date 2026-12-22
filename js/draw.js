@@ -1,3 +1,4 @@
+import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {embroidery} from "./nocturne.js";
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
@@ -2489,9 +2490,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   ctx.restore();
   ctx.fillStyle="#140e2852";
   ctx.beginPath();ctx.ellipse(f.x+7,f.y+14,25,14,.21,0,Math.PI*2);ctx.fill();
-  if(f.dodgeT>0){
+  const dashAngle=Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x));
+  if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
     ctx.translate(f.x,f.y);
-    ctx.rotate(Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x)));
+    ctx.rotate(dashAngle);
     const trail=ctx.createLinearGradient(-68,0,0,0);
     trail.addColorStop(0,"#62eaff00");trail.addColorStop(1,"#a4fff9ce");
     ctx.fillStyle=trail;
@@ -2523,6 +2525,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   const liftOff=Math.max(Math.min(1,flight*6,Math.max(0,2-flight)*6),
     Math.min(1,wrath*5,Math.max(0,5-wrath)*6));
   if(wrath){
+    stormFrame(ctx,"r_aura",time,f.x,f.y-14*liftOff,.79);
     ctx.save();ctx.translate(f.x,f.y-14*liftOff);
     glow(ctx,0,0,78,"#3186ff88");
     for(let i=0;i<f.hero.bolts;i++){
@@ -2536,7 +2539,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
     }
     ctx.restore();
   }
-  if(liftOff){
+  if(liftOff&&!(flight&&stormFrame(ctx,"shift",time,f.x,f.y,.75))){
     ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff;
     glow(ctx,0,0,44,"#53bcff77");
     ctx.scale(1,.42);
@@ -2619,6 +2622,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   }
   ctx.restore();
 
+  if(look.key==="jarl"&&f.muzzle&&f.muzzle.at===f.firedAt){
+    stormFrame(ctx,"muzzle",time-f.firedAt,f.muzzle.x,f.muzzle.y,.52,f.fireAngle);
+  }
+  if(f.stormImpactAt!=null)stormFrame(ctx,"impact",time-f.stormImpactAt,f.x,f.y,.55);
   if (!f.name) return;
   const headroom=(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   const plateY=f.y-lift-14*liftOff-headroom*modelScale;
