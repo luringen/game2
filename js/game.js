@@ -97,7 +97,7 @@ const GRENADE_RADIUS = 160;
 const KIND = {
   ...BEACH,
   pistol: { name: "Pistol", detail: "" },
-  sniper: { name: "Void Sniper", detail: "∞", color: "#d7ecff" },
+  sniper: { name: "Thunderpiercer", detail: "∞", color: "#d7ecff" },
   grenade: { name: "Grenade", detail: "∞", color: "#d6ff7a" },
   fire: { name: "Fire", detail: "6", color: "#ffb03a" },
   shield: { name: "Shield", detail: "1 use", ammo: 1, color: "#f4d56a" },

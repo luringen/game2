@@ -264,7 +264,7 @@ function bar(c,h,w,height){
     }
   }
   const primary=s.wrath?"M1  Lightning   |   "+s.bolts+" strikes   |   "+s.wrath.toFixed(1)+"s":
-    "Auto Pistol  |  M1 Sniper + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"");
+    "Auto Pistol  |  M1 Thunderpiercer + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"");
   label(c,primary,0,-137,14,s.wrath?mint:gold,455);
   c.restore();
 }

@@ -9,7 +9,7 @@ export const rewards = [
   "", "Pistol", "Faster pistol", "Shotgun", "+15 armor",
   "Faster dash", "Faster reload", "+8 HP per crystal", "Pulse Laser",
   "+8 armor per frag", "Phantom Blade", "+20 % speed", "Arc Cannon",
-  "Hook every 5 seconds", "Faster Pulse", "Void Sniper",
+  "Hook every 5 seconds", "Faster Pulse", "Thunderpiercer",
 ];
 
 const ink = "#211c3e";
