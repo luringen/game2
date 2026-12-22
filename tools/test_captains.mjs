@@ -28,6 +28,17 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  // Compare the same stride in local space, independent of world heading.
+  for(const a of [0,1.3,Math.PI,-1.7]){
+    const lean=(dx,dy)=>{
+      const {pose}=move({gait:1,runWeight:1,stride:1.75,
+        walkX:dx*Math.cos(a)-dy*Math.sin(a),walkY:dx*Math.sin(a)+dy*Math.cos(a)},1,a);
+      return -pose[index("Spine")+9];
+    };
+    const sprint=lean(1,0);
+    assert.ok(sprint>.29&&sprint<.53,hero+" running lean");
+    assert.ok(sprint>lean(0,1)+.09&&sprint>lean(0,-1)+.09&&sprint>lean(-1,0));
+  }
   if(profile.casting){
     // Include the diagonal where the former linear blend cancelled the arm swing.
     for(const angle of [0,Math.PI/2,Math.PI,Math.atan2(1,-.54)]){

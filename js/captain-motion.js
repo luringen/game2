@@ -32,6 +32,9 @@ const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
 const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
+// Use the filtered velocity along the aim, so a strafe or backpedal never
+// adds the forward running pose. Fade it out when a dash takes over.
+const runLean=(forward,run,rush)=>ease(forward)*(.45+.55*run)*(1-rush);
 const pulse=(t,start,peak,end)=>ease((t-start)/(peak-start))*(1-ease((t-peak)/(end-peak)));
 const impact={a:.25,s:.13,q:.35,e:.5,r:.65};
 
@@ -190,7 +193,8 @@ function vortexRig(anchors){
     const power=Math.max(shot,gust,fall,bolt,wrath*.72);
     const active=f.gunSlot==="r"?1:0;
     const twist=(active?1:-1)*(.35*shot-.16*recoil)+.073*flow-.13*bank;
-    const lean=.19*forward+.13*(f.drive||0)+.25*rush+.035*flow+.13*gust-.16*fall+.1*shot;
+    const lead=runLean(forward,f.runWeight||0,rush)*(1-.55*fall);
+    const lean=.19*forward+.22*lead+.13*(f.drive||0)+.25*rush+.035*flow+.13*gust-.16*fall+.1*shot;
     const tilt=.17*side+.11*(f.bank||0)+.13*bank+.035*drift;
     const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.115*fall+.07*wrath-.09*rush;
     for(const [i,arm] of arms.entries()){
@@ -207,7 +211,7 @@ function vortexRig(anchors){
     enlarge(pose,head,anchors.Head,1.19,1.13);
     turn(head,anchors.Head,-.68*twist+.07*bank-.13*c,-.39-.55*lean+.035*wave,-.57*tilt);
     turn(torso,anchors.Spine,twist,lean,tilt,0,0,.026*flow);
-    turn(funnel,anchors.Vortex,-.62*(f.hipTrail||0),-.24*forward-.18*rush,.26*side,.043*flow,.03*drift,-.06*wave);
+    turn(funnel,anchors.Vortex,-.62*(f.hipTrail||0),-.24*forward+.46*lead-.18*rush,.26*side,.043*flow,.03*drift,-.06*wave);
     turn(all,[0,0,0],0,0,0,.04*drift+.035*side,.024*flow,hover);
     const hands=arms.map(({palm,sign,hand})=>{
       const i=palm[0];
@@ -292,13 +296,16 @@ export function rigFor(anchors,profile){
     const breath=Math.sin(t*2.85),sway=Math.sin(t*2.1+.73);
     const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
     const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist;
-    const lean=(ember?.06+.075*run+.115*forward:.16*forward)+.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
+    // Let the swing or charge supply its own weight at impact.
+    const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
+    const lean=(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
+      +.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
     const bank=.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
     const shift=(ember?-.057:.035)*pass+.02*side+.01*sway-.04*draw+.045*strike;
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
     const sink=stance+.086*land+.085*rush+.083*motion.tuck;
-    const advance=-.08*strike+.038*draw;
+    const advance=-.08*strike+.038*draw-.035*lead;
     enlarge(pose,head,anchors.Head,profile.casting?1.06:1.2,profile.casting?1.06:1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
     if(ember){
@@ -338,7 +345,7 @@ export function rigFor(anchors,profile){
         const swing=sign*(.36*drive-.09*pass*forward+.21*follow);
         const guard=.095*run+.10*rush+.036*breath;
         const palm=[shift+sign*(.50-.045*run-.21*fire)+.12*side*step*(1-fire),
-          -.24+(swing-.065*run)*(1-fire)-.40*fire,
+          -.24+(swing-.065*run)*(1-fire)-.40*fire+advance,
           -.105-sink+(guard-.36*swing)*(1-fire)+.46*fire];
         reach(pose,limb,shoulder,palm,twist);
         for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
