@@ -291,12 +291,7 @@ export class Game {
         const deck=buildRoomCanvas("dm","riviera");
         finishDeck(deck,"dm");
         this.arenaKey="dm:riviera";
-        this.arenaArt=deck;
-        if(window.createImageBitmap)createImageBitmap(deck).then(bitmap=>{
-          if(this.arenaArt!==deck){bitmap.close();return}
-          if(this.room===deck)this.room=bitmap;
-          this.arenaArt=bitmap;
-        }).catch(()=>{ /* The canvas is already usable. */ });
+        this.cacheArena(deck);
       };
       if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});
       else setTimeout(warm,100);
@@ -1660,6 +1655,15 @@ export class Game {
     }
   }
 
+  cacheArena(deck) {
+    this.arenaArt=deck;
+    if(window.createImageBitmap)createImageBitmap(deck).then(bitmap=>{
+      if(this.arenaArt!==deck){bitmap.close();return}
+      if(this.room===deck)this.room=bitmap;
+      this.arenaArt=bitmap;
+    }).catch(()=>{ /* The canvas is already usable. */ });
+  }
+
   setScene(place, mode, mapId = "riviera") {
     const nextMode = mode || this.mode || "dm";
     const grounded=place==="hub";
@@ -1700,8 +1704,11 @@ export class Game {
       const key=nextMode+":"+mapId;
       if(this.arenaKey!==key){
         this.arenaArt?.close?.();
-        this.arenaArt=nextMode==="dm2"?buildHall():buildRoomCanvas(nextMode,mapId);
-        if(nextMode!=="dm2")finishDeck(this.arenaArt,nextMode);
+        if(nextMode==="dm2")this.cacheArena(buildHall());
+        else{
+          this.arenaArt=buildRoomCanvas(nextMode,mapId);
+          finishDeck(this.arenaArt,nextMode);
+        }
         this.arenaKey=key;
       }
       this.room=this.arenaArt;

@@ -37,7 +37,7 @@ function swag(c,x,y,width,sag){
 }
 
 const bays=[[2433,72,114,145]];
-function winterView(c,x,y,w,h){
+export function winterView(c,x,y,w,h){
   c.save();c.translate(x,y);
   c.shadowColor="#040b14";c.shadowBlur=15;
   box(c,-5,-5,w+10,h+10,18,"#231727","#b48649");
@@ -126,11 +126,11 @@ export function hearth(c){
 }
 
 // Bake the window projections before the furniture casts its shadows.
-function moonlight(c){
+export function moonlight(c,beams=[[1092,385,-.58,630],[1990,301,-.58,563],[2870,145,-.6,520],[3670,145,-.6,500]]){
   c.save();
   c.globalCompositeOperation="screen";
   c.filter="blur(4px)";
-  for(const [x,y,angle,length] of [[1092,385,-.58,630],[1990,301,-.58,563],[2870,145,-.6,520],[3670,145,-.6,500]]){
+  for(const [x,y,angle,length] of beams){
     c.save();c.translate(x,y);c.rotate(angle);
     const light=wash(c,0,length,"#819dff00","#8cbfff4d","#80acff1c","#87aeff00");
     for(let i=0;i<5;i++){

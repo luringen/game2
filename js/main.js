@@ -193,6 +193,10 @@ window.addEventListener("keydown", (event) => {
   if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
+  if(event.code==="KeyG"&&game.mode==="dm2"&&game.phaseName==="play"&&
+     !game.menuOpen&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
+    game.net?.send({t:"hallGate"});return;
+  }
   if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
     game.net.send({t:"leave_harbor"});return;
   }

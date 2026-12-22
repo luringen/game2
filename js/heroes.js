@@ -1,3 +1,4 @@
+import {hall} from "./grand-hall.js";
 import {arsenal} from "./skillbook.js";
 import {spells} from "./spells.js";
 import {crew} from "./crew.js";
@@ -200,6 +201,16 @@ export function heroEvent(g,m){
   }else if(m.kind==="catch"||m.kind==="reel"){
     g.spark(m.x,m.y,"#58ff92",m.kind==="catch"?10:21);
     if(f?.isPlayer)sfx.impact(m.kind==="catch"?1.3:.85);
+  }else if(m.kind==="hallGate"&&f&&g.mode==="dm2"){
+    f.x=f.tx=f.frameX=m.tx;f.y=f.ty=f.frameY=m.ty;
+    f.segment=f.grapple=null;f.dodgeT=0;
+    f.gateReady=g.time+hall.gateCooldown;
+    if(f.isPlayer){g.camera=null;g.sentStates.length=0}
+    for(const [x,y] of [[m.x,m.y],[m.tx,m.ty]]){
+      if(Math.hypot(x-g.player.x,y-g.player.y)>850)continue;
+      g.spark(x,y,"#6ffff1",18);
+      sfx.brush(.28,380,1450,.075);sfx.pulse(240,.28,.09);
+    }
   }else if(m.kind==="rewind"){
     if(f){
       f.x=f.tx=m.tx;f.y=f.ty=m.ty;f.grapple=null;f.dodgeT=0;

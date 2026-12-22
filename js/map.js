@@ -218,7 +218,7 @@ export function shotBlocks(mode) {
   if(mode==="dm2"){
     const {width:w,height:h}=hall;
     return [[0,0,w,WALL],[0,h-WALL,w,WALL],[0,0,WALL,h],[w-WALL,0,WALL,h],
-      hall.kraken,...hall.sofas,...hall.tables,...hall.trees].map(([x,y,w,h])=>({x,y,w,h}));
+      hall.kraken,...hall.walls,...hall.sofas,...hall.tables,...hall.trees].map(([x,y,w,h])=>({x,y,w,h}));
   }
   if(mode==="dm")return [
     {x:0,y:DM_X,w:WORLD_W,h:WALL},{x:0,y:DM_X+DM_W-WALL,w:WORLD_W,h:WALL},

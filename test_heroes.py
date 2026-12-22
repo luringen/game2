@@ -156,6 +156,42 @@ class GrandHall(TestCase):
         self.assertTrue(all(c["heal"] for c in self.battle.coins))
         self.assertFalse(self.room["items"] or self.room["drops"])
 
+    def test_gate_pairs_and_cooldown(self):
+        p=next(iter(self.room["players"].values()))
+        gates=server.HALL["gates"]
+        for i,(x,y,_) in enumerate(gates):
+            p.update(x=x,y=y,gate_at=0)
+            server.hall_portal(self.room,p,2008)
+            dest=tuple(gates[i^1][:2])
+            self.assertEqual(server.position(p),dest)
+            self.assertTrue(server.walkable(*dest,"dm2"))
+            server.hall_portal(self.room,p,2009)
+            self.assertEqual(server.position(p),dest)
+            server.hall_portal(self.room,p,2011)
+            self.assertEqual(server.position(p),(x,y))
+
+    def test_gate_validation_and_exit(self):
+        p,q,_=self.room["players"].values()
+        start=server.position(p)
+        server.hall_portal(self.room,p,2004)
+        self.assertEqual(server.position(p),start)
+        a,b=server.HALL["gates"][:2]
+        p.update(x=a[0],y=a[1],root=2006)
+        q.update(x=b[0],y=b[1])
+        server.hall_portal(self.room,p,2005)
+        self.assertEqual(server.position(p),tuple(a[:2]))
+        server.hall_portal(self.room,p,2007)
+        self.assertGreater(math.dist(server.position(p),server.position(q)),40)
+        self.assertLess(math.dist(server.position(p),server.position(q)),128)
+        self.assertTrue(server.walkable(*server.position(p),"dm2"))
+
+    def test_cover_blocks_fire_and_leaves_routes(self):
+        for x,y,w,h in server.HALL["walls"]:
+            self.assertFalse(server.walkable(x+w/2,y+h/2,"dm2"))
+            self.assertFalse(server.clear_shot(self.room,(x-10,y+h/2),(x+w+10,y+h/2)))
+        for x,y,_ in server.HALL["gates"]:
+            self.assertTrue(server.routes["dm2"].route((x,y),(990,715)))
+
     def test_corner_heal(self):
         player=next(iter(self.room["players"].values()))
         x,y=server.HALL["heals"][0]

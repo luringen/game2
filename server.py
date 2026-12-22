@@ -340,7 +340,7 @@ FIELDS = {mode: (*wall_boxes(FORT_WIDTH), *pieces) for mode,pieces in COVER.item
 FIELDS["dm"]=DM_FIXED+CARGO
 FIELDS["dm2"]=((0,0,HALL_W,WALL),(0,HALL_H-WALL,HALL_W,WALL),
                (0,0,WALL,HALL_H),(HALL_W-WALL,0,WALL,HALL_H),
-               HALL["kraken"],*HALL["sofas"],*HALL["tables"],*HALL["trees"])
+               HALL["kraken"],*HALL["walls"],*HALL["sofas"],*HALL["tables"],*HALL["trees"])
 
 def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
@@ -1221,6 +1221,26 @@ async def on_hello(session, writer, msg, host):
     print(f"{player['name']} joined Rogue Seas ({len(room['players'])} players)", flush=True)
 
 
+def hall_portal(room,p,now):
+    if room["mode"]!="dm2" or room["phase"]!="play" or room["place"]!="arena":return
+    if not p["alive"] or p.get("caught") or p.get("pull"):return
+    if any(p.get(key,0)>now for key in ("gate_at","root","stun_end","dash_end","hook_until","rift_busy")):return
+    origin=position(p)
+    for i,(gx,gy,_) in enumerate(HALL["gates"]):
+        if math.hypot(gx-origin[0],gy-origin[1])>HALL["gateRadius"]:continue
+        # The paired exit is always on the opposite wall. Leave space for a pursuit.
+        x,y,_=HALL["gates"][i^1]
+        for offset in (0,58,-58,110,-110):
+            tx,ty=(x+offset,y) if i<2 else (x,y+offset)
+            if room_blocked(room,tx,ty,RADIUS):continue
+            if any(q is not p and q["alive"] and math.dist(position(q),(tx,ty))<2*RADIUS
+                   for q in room["players"].values()):continue
+            p.update(x=tx,y=ty,last_pos=(tx,ty),rope=None,travel=0,gate_at=now+HALL["gateCooldown"])
+            room["battle"].emit("hallGate",id=p["id"],x=origin[0],y=origin[1],tx=tx,ty=ty)
+            return
+        return
+
+
 async def on_state(room, player, msg):
     now = time.monotonic()
     if now - player["last_state"] < 0.03:
@@ -1232,6 +1252,9 @@ async def on_state(room, player, msg):
     now=combat_time(room,now)
     if player.get("root",0)>now:return
     old=position(player)
+    # Discard in-flight movement packets reporting the old side of the hall.
+    if (room["mode"]=="dm2" and player.get("gate_at",0)>now and
+        math.dist(old,(num(msg.get("x"),old[0]),num(msg.get("y"),old[1])))>900):return
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
     if room.get("place") == "hub":
@@ -2339,7 +2362,7 @@ def begin_match(room, mode, now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
-        p.update(brine=0,stun_end=0,vortex_safe=0)
+        p.update(brine=0,stun_end=0,vortex_safe=0,gate_at=0)
         p.update(drain_end=0,tide_until=0,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
         if p.get("bot"):
@@ -3349,6 +3372,9 @@ async def handle_message(session, writer, host, raw):
         if kind not in ("state","say"):
             return
     if room["phase"] in ("play","hub"):
+        if kind=="hallGate":
+            hall_portal(room,player,combat_time(room))
+            return
         if kind=="cast":
             if msg.get("slot")=="a":return  # Basic attacks are server driven.
             battle=room.get("battle")
