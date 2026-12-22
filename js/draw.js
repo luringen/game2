@@ -2634,7 +2634,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   }
   if(f.stormImpactAt!=null)stormFrame(ctx,"impact",time-f.stormImpactAt,f.x,f.y,.55);
   if (!f.name) return;
-  const headroom=(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
+  const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   const plateY=f.y-lift-14*liftOff-headroom*modelScale-footOffset;
   // Preserve label, health and shield sizes around the projected head anchor.
   ctx.save();

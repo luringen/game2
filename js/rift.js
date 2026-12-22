@@ -16,8 +16,8 @@ export function riftZone(c,z,mine,elapsed){
   const arc=key==="a"?Math.PI*.38:Math.PI;
   c.save();c.translate(x,y);c.rotate(a);
   c.beginPath();c.arc(0,0,r,-arc,arc);if(key==="a")c.lineTo(0,0);c.closePath();
-  c.fillStyle=mine?"#9940ff29":"#ff513126";c.fill();
-  c.strokeStyle=mine?"#d195ff":"#ff7452";c.lineWidth=2;c.stroke();
+  c.fillStyle=mine?"#e0345329":"#ff513126";c.fill();
+  c.strokeStyle=mine?"#ffd393":"#ff7452";c.lineWidth=2;c.stroke();
   if(key==="r"){
     c.beginPath();c.arc(0,0,140,0,Math.PI*2);c.setLineDash([12,8]);c.stroke();c.setLineDash([]);
   }
@@ -36,7 +36,7 @@ export function fissure(c,x,y,r,angle,key,age){
   if(front)c.translate(-size,0);
   c.globalAlpha*=1-u*u;
   c.globalCompositeOperation="lighter";
-  for(const [color,width] of [["#6e21f457",14],["#bf60f7aa",6],["#ffe9fa",1.7]]){
+  for(const [color,width] of [["#ee093857",14],["#ff3837aa",6],["#ffddaa",1.7]]){
     const sweep=front?.7:arc;
     c.strokeStyle=color;c.lineWidth=width;c.beginPath();
     c.arc(0,0,size,-sweep,sweep);c.stroke();
@@ -46,7 +46,7 @@ export function fissure(c,x,y,r,angle,key,age){
       const p=arc*(2*i/13-1);
       c.save();c.rotate(p);c.beginPath();c.moveTo(size*.27,0);
       for(let j=2;j<=6;j++)c.lineTo(size*j/6,Math.sin(j*17+i)*size*.052);
-      c.strokeStyle="#b469ffb5";c.lineWidth=2;c.stroke();
+      c.strokeStyle="#ff6342b5";c.lineWidth=2;c.stroke();
       c.fillStyle="#ffcc84";c.fillRect(size,-2,3,4);c.restore();
     }
   }

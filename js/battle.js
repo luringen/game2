@@ -306,7 +306,7 @@ function practiceDeck(c,b,t){
   c.strokeText(label,x,y+61);c.fillText(label,x,y+61);
   c.restore();
 }
-export function battleArt(c,g){
+export function battleArt(c,g,view){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   if(b.orbs)practiceDeck(c,b,t);
@@ -418,7 +418,10 @@ export function battleArt(c,g){
     if(u.length>12){
       if(u[8])soulChain(c,g.fighters.find(q=>q.id===u[8]),u[2],u[3],t,true);
       inhabitant(c,u,t,g);
-    }else unit(c,u,t,g);
+    }else if(!view||u[8]||(Math.abs(u[2]-view.camX)<view.halfW+180&&Math.abs(u[3]-view.camY)<view.halfH+180)){
+      // Preserve chains that cross the camera. Skip offscreen practice rigs.
+      unit(c,u,t,g);
+    }
   }
   for(const s of b.shots)shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";

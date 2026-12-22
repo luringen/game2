@@ -292,8 +292,8 @@ function bar(c,h,w,height){
   const primary=s.wrath?"M1  Lightning   |   "+s.bolts+" strikes   |   "+s.wrath.toFixed(1)+"s":
     "M1 Thunderpiercer + Target";
   if(f.look.key==="jarl"){
-    stormIcon(c,"auto",-205,-137,24);
-    label(c,"Auto Pistol",-142,-137,14,gold,96);
+    icon(c,"arc",-205,-137,24,"#80eaff");
+    label(c,"Auto Bolt",-142,-137,14,gold,96);
     stormIcon(c,s.wrath?"r":"m1",-63,-137,24);
     label(c,primary,87,-137,14,s.wrath?mint:gold,263);
   }else if(f.look.key==="rift"){

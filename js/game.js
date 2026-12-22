@@ -2042,7 +2042,7 @@ export class Game {
       else if(p.hp>0)f.finalPose=null;
       if(next!=="hub"||transition)f.seat=null;
       else if(!f.isPlayer)f.seat=p.seat;
-      if(f.leap&&(transition||!p.hp||p.stun||p.look!=="rift"||!msg.battle?.zones?.some(z=>z[0]===f.id&&z[1]==="rift_e"))){
+      if(f.leap&&(transition||!p.hp||p.stun||p.look!=="rift")){
         f.leap=null;f.riftCast=null;
       }
       syncHero(this,f,p,next);
@@ -3496,7 +3496,7 @@ export class Game {
     }
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
-    battleArt(ctx,this);
+    battleArt(ctx,this,{...view,halfW,halfH});
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
       this.ripples=this.ripples.filter(r=>r.end>this.time);

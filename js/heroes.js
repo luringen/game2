@@ -25,7 +25,7 @@ for(const [key,color] of [
   if(key==="jarl")skills[1]=["Thunderfall","After 1s, deal 44 damage and stun for 0.8s.",44,0,5,"arc"];
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
-kits.rift={color:"#be8cff",gun:"axe",basic:"Heavy Swing",hz:122,
+kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",hz:122,
   skills:arsenal.rift.map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
@@ -33,6 +33,11 @@ export const gates=[[1],[1],[1]],portGates=gates;
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  // Targeted lightning uses zone snapshots instead of projectile cast events.
+  if(prev&&p.look==="jarl"){
+    if(p.hero.thunder>prev.thunder)f.fallAt=g.time;
+    if(prev.bolts>p.hero.bolts&&prev.wrath>.1)f.boltAt=g.time;
+  }
   if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
   f.hero=p.hero;f.maxHp=p.hero.cap;f.heroAt=g.time;
   if(f.isPlayer){
@@ -147,9 +152,7 @@ export function heroEvent(g,m){
         f.x=f.tx=m.x;f.y=f.ty=m.y;
         f.segment=null;
         if(f.leap){
-          // Synchronize the recovery pose to the confirmed ground strike.
-          f.leap.cast.time=Math.min(f.leap.cast.time,g.time-f.leap.duration);
-          f.leap=null;
+          f.leap.tx=m.x;f.leap.ty=m.y;f.leap.landed=true;
         }
       }
       const list=g.heroFX??=[];

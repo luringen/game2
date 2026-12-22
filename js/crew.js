@@ -20,8 +20,8 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
   [key,{key,name:({brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
-crew.rift={key:"rift",name:"Ghoststep",body:"#b783ff",cloth:"#342158",skin:"#5587ab",
-  accent:"#eeb962",boot:"#302636",gun:"#472672",gunTrim:"#ecc880"};
+crew.rift={key:"rift",name:"Ghoststep",body:"#ff5861",cloth:"#60152a",skin:"#b1cfcd",
+  accent:"#eeb962",boot:"#302636",gun:"#6c1a28",gunTrim:"#ecc880"};
 crew.riptide={key:"riptide",name:"Riptide",body:"#4edefb",cloth:"#223456",skin:"#7288c8",
   accent:"#e9ba62",boot:"#452c36",gun:"#244563",gunTrim:"#69ffff"};
 

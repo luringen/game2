@@ -53,7 +53,7 @@ def vertex(position, normal, uv, weapon):
                        *ids, *([0]*(4-len(ids))), *weights, *([0]*(4-len(weights))))
 
 
-def pack(path, name, budget, resolution):
+def pack(path, name, budget, resolution, encode=vertex):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=path, import_pack_images=True, merge_vertices=True)
     obj, = [o for o in bpy.context.scene.objects if o.type == 'MESH']
@@ -72,7 +72,7 @@ def pack(path, name, budget, resolution):
     for tri in mesh.loop_triangles:
         for i in tri.loops:
             v = mesh.vertices[mesh.loops[i].vertex_index]
-            data = vertex(v.co, v.normal, uv[i].uv, name.endswith("weapon"))
+            data = encode(v.co, v.normal, uv[i].uv, name.endswith("weapon"))
             indices.append(vertices.setdefault(data,len(vertices)))
     print(name,len(vertices),len(indices)//3,flush=True)
     assert len(vertices)<65536
@@ -100,6 +100,7 @@ def pack(path, name, budget, resolution):
                 indices=base64.b64encode(struct.pack("<%dH"%len(indices), *indices)).decode())
 
 
-captain, staff = sys.argv[sys.argv.index("--")+1:]
-parts = [pack(captain, "tempest-body", 52000, 2048), pack(staff, "tempest-weapon", 9500, 1024)]
-(out/"tempest.json").write_text(json.dumps(dict(parts=parts,anchors=anchors),separators=(",",":")))
+if __name__ == "__main__":
+    captain, staff = sys.argv[sys.argv.index("--")+1:]
+    parts = [pack(captain, "tempest-body", 52000, 2048), pack(staff, "tempest-weapon", 9500, 1024)]
+    (out/"tempest.json").write_text(json.dumps(dict(parts=parts,anchors=anchors),separators=(",",":")))

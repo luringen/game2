@@ -25,6 +25,14 @@ for(const fps of [60,90,144,240]){
   assert.equal(player.leap,null);
   assert.equal(player.riftCast,null);
 
+  const arrival={...player,stun:0,leap:{...leap,landed:true},riftCast:cast};
+  updateLeap(arrival,.46,460);
+  assert.ok(Math.abs(arrival.leap.x-36)<1e-5);
+  updateLeap(arrival,.51,510);
+  assert.equal(arrival.leap,null);
+  assert.equal(arrival.riftCast,cast);
+  assert.equal(arrival.riftCast.time,0);
+
   const remote={x:0,y:0};
   let packet=0;
   for(let frame=0;frame<6*fps;frame++){

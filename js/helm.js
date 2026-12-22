@@ -4,7 +4,7 @@
 export function updateLeap(f,time,now){
   const leap=f.leap;
   const elapsed=Math.max(0,(now-leap.start)/1000);
-  if(f.riftCast!==leap.cast||f.down||f.stun||f.tow||elapsed>leap.duration+.2){
+  if(f.riftCast!==leap.cast||f.down||f.stun||f.tow){
     if(f.riftCast===leap.cast)f.riftCast=null;
     f.leap=null;
     return;
@@ -14,6 +14,9 @@ export function updateLeap(f,time,now){
   leap.y=leap.fromY+(leap.ty-leap.fromY)*u;
   // Keep the pose and travel in sync even when a long frame caps game dt.
   leap.cast.time=time-elapsed;
+  // A landing packet can arrive a tick early. Keep drawing the last part
+  // of the jump and let the pose recover after the travel has finished.
+  if(u===1&&(leap.landed||elapsed>leap.duration+.2))f.leap=null;
 }
 
 export function follow(g,dt){

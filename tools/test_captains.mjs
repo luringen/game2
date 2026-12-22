@@ -7,7 +7,25 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const point=(p,i,v)=>v.map((_,j)=>p[i+j]*v[0]+p[i+j+4]*v[1]+p[i+j+8]*v[2]+p[i+j+12]);
 for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion,grip}=profile;
-  const {anchors}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
+  const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
+  const joints=Object.keys(anchors).length;
+  assert.equal(parts.length,hero==="tempest"?1:2);
+  for(const part of parts){
+    const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
+    assert.equal(vertices.length%24,0);
+    for(let i=0;i<vertices.length;i+=24){
+      assert.equal(vertices[i+18]+vertices[i+19]+vertices[i+20]+vertices[i+21],255);
+      for(let j=0;j<4;j++)assert.ok(vertices[i+14+j]<joints+parts.length-1);
+      if(part.name.endsWith("-weapon")){
+        assert.equal(vertices[i+14],joints);
+        assert.equal(vertices[i+18],255);
+      }
+    }
+    for(let i=0;i<indices.length;i+=2)assert.ok(indices.readUInt16LE(i)<vertices.length/24);
+    for(const map of Object.values(part.maps)){
+      assert.equal(readFileSync(new URL("../img/"+map,import.meta.url)).toString("ascii",8,12),"WEBP");
+    }
+  }
   const move=rigFor(anchors,profile);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
   const walking=locomotion==="ground";
@@ -23,11 +41,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(Math.abs(f.hipTrail)<.04);
       const {pose,tip,socket}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
-      const hand=anchors.RightHand;
-      const palm=point(pose,index("RightHand"),walking?[hand[0]-.044,hand[1],hand[2]-.05]:hand);
-      assert.ok(dist(palm,point(pose,pose.length-16,[0,0,-grip]))<1e-5);
       if(!walking){
-        assert.ok(dist(socket,point(pose,pose.length-16,[0,0,profile.tip]))<1e-5);
+        assert.ok(dist(socket,point(pose,index("RightHand"),[-.64,-.373,-.61]))<1e-5);
         const original=pose.slice();
         assert.deepEqual(move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose,original);
         const [x,y,z]=socket,c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
@@ -48,7 +63,34 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(feet[0][0]<feet[1][0]);
       assert.ok(Math.min(...feet.map(v=>v[2]-anchors.RightFoot[2]))<.03);
     }
-    if(!walking)continue;
+    if(!walking){
+      for(const [gunSlot,active] of [["a",0],["r",1]]){
+        const {pose,hands,socket}=move({firedAt:0,gunSlot},.09,1);
+        assert.equal(hands[active].p,socket);
+        assert.ok(dist(socket,point(pose,index(active?"LeftHand":"RightHand"),
+          [active?.64:-.64,-.373,-.61]))<1e-5);
+      }
+      continue;
+    }
+    for(const slot of ["a","s","e","q","r"]){
+      let last;
+      for(let frame=0;frame<fps*1.15;frame++){
+        const t=frame/fps;
+        const {pose}=move({riftCast:{slot,time:0},walkX:1,gait:1,runWeight:1,stride:t*17},t,Math.PI/2);
+        assert.ok(pose.every(Number.isFinite));
+        const weapon=pose.length-16;
+        for(const side of ["Right","Left"]){
+          const palm=point(pose,index(side+"Hand"),anchors[side+"Hand"]);
+          const offset=side==="Right"?profile.span:-profile.span;
+          assert.ok(dist(palm,point(pose,weapon,[0,0,-grip+offset]))<1e-5);
+          assert.ok(dist(palm,point(pose,index(side+"ForeArm"),anchors[side+"Hand"]))<1e-5);
+        }
+        const blade=point(pose,weapon,[0,0,.94]),end=point(pose,weapon,[0,0,-.94]);
+        assert.ok(Math.abs(dist(blade,end)-1.88*profile.scale)<1e-5);
+        if(last)assert.ok(dist(blade,last)*fps<65);
+        last=blade;
+      }
+    }
     const previousStrike={slot:"a",time:0};
     const before=move({riftCast:previousStrike},.37,0).pose.slice();
     const after=move({previousStrike,riftCast:{slot:"r",time:.37}},.37,0).pose;

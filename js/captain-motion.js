@@ -12,7 +12,8 @@ function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
   }
 }
 
-// A rigid transform mapping a bind-space segment onto a posed segment.
+// Map a bind-space segment onto a posed segment. Ease into extension by
+// allowing a little length adjustment along the bone, never across it.
 // Rodrigues' shortest arc leaves the original twist intact.
 function segment(pose,ids,from,to,start,end){
   const u=unit(sub(to,from)),v=unit(sub(end,start));
@@ -20,6 +21,8 @@ function segment(pose,ids,from,to,start,end){
   const m=[1-k*(y*y+z*z),z+k*x*y,-y+k*x*z,0,
     -z+k*x*y,1-k*(x*x+z*z),x+k*y*z,0,
     y+k*x*z,-x+k*y*z,1-k*(x*x+y*y),0,0,0,0,1];
+  const stretch=Math.hypot(...sub(end,start))/Math.hypot(...sub(to,from))-1;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)m[i*4+j]+=stretch*u[i]*v[j];
   for(let i=0;i<3;i++)m[12+i]=start[i]-m[i]*from[0]-m[i+4]*from[1]-m[i+8]*from[2];
   for(const id of ids)pose.set(m,id);
 }
@@ -37,9 +40,10 @@ const impact={a:.25,s:.13,q:.35,e:.5,r:.65};
 function plant(pose,limb,hip,target,yaw,roll){
   const {h,k,b,thigh,shin,foot,upper,lower}=limb;
   const delta=sub(target,hip),axis=unit(delta);
-  const d=Math.min(upper+lower-.0001,Math.max(.05,Math.hypot(...delta)));
+  const d=Math.max(.05,Math.hypot(...delta));
   const along=(upper*upper-lower*lower+d*d)/(2*d);
-  const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
+  const bend2=upper*upper-along*along;
+  const bend=Math.sqrt(.5*(bend2+Math.hypot(bend2,.006)));
   const pole=unit(cross(axis,[Math.cos(yaw),Math.sin(yaw),0]));
   const knee=hip.map((x,i)=>x+along*axis[i]+bend*pole[i]);
   const ankle=hip.map((x,i)=>x+d*axis[i]);
@@ -50,37 +54,46 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
-  ghoststep:{locomotion:"ground",grip:-.44,tip:-.58},
-  tempest:{locomotion:"vortex",grip:.18,tip:.646}
+  ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
+  tempest:{locomotion:"vortex"}
 };
 
+// Contact time comes from the same wind-up as the server. Separate the
+// horizontal cut, rising uppercut and two overhead impacts into distinct arcs.
 function action(cast,t){
   const slot=cast?.slot,age=t-(cast?.time??-10);
   const wind=cast?.duration||impact[slot]||.25;
-  const overhead=slot==="r"||slot==="e",slam=slot==="q";
-  const draw=pulse(age,0,wind*.65,wind+.04);
-  const strike=pulse(age,wind*.63,wind+.035,wind+.34);
+  const overhead=slot==="r"||slot==="e",rise=slot==="q";
+  const prep=wind-Math.min(.17,wind*.49);
+  const release=ease((age-prep)/(wind-prep+(overhead?.02:.06)));
+  const draw=ease(age/prep)*(1-release);
+  const strike=release*(1-ease((age-wind-.065)/.36));
+  const strength=slot==="s"?.78:1;
   return {
     draw,strike,
-    slash:(overhead?.42:slam?-.78:1)*(strike-.67*draw),
-    lift:overhead?.94*draw-.26*strike:slam?strike-.24*draw:.55*draw+.19*strike,
-    blade:(overhead?1.53:.74)*draw,
-    crouch:slam?draw:strike,
+    twist:(overhead?-.42:rise?-.55:-.62)*draw+(overhead?.4:rise?.69:1.04)*strike,
+    sweep:overhead?.28*draw+1.39*strike:rise?.24*draw+1.22*strike:strength*(-.52*draw+2.06*strike),
+    pitch:overhead?1.13*draw-.51*strike:rise?-.57*draw+.84*strike:.27*draw-.25*strike,
+    raise:overhead?draw:0,
+    height:overhead?.43*draw-.18*strike:rise?-.21*draw+.29*strike:.11*draw+.02*strike,
+    tuck:rise?draw:overhead?strike:.5*strike,
     leap:slot==="e"?pulse(age,0,wind*.48,wind):0,
-    land:slot==="e"?pulse(age,wind-.055,wind+.055,wind+.29):0
+    land:slot==="e"?pulse(age,wind-.055,wind+.055,wind+.29):0,
+    cut:pulse(age,prep,wind,wind+.15)
   };
 }
 
-// The captain and cloud form one sculpt. Motion is evaluated in bind space,
-// then the same hand matrix drives both the rigid scepter and its spell socket.
-function vortexRig(anchors,profile){
-  const names=Object.keys(anchors),weapon=names.length*16;
-  const pose=new Float32Array(weapon+16);
+// The Warden has two independent casting hands. The actual palm transforms
+// supply both the lightning effects and the game's projectile launch point.
+function vortexRig(anchors){
+  const names=Object.keys(anchors),pose=new Float32Array(names.length*16);
   const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
   const all=ids(...names),torso=ids(...names.filter(n=>n!=="Vortex"));
-  const head=ids("Head","Hair"),hair=ids("Hair");
-  const staffArm=ids("RightArm","RightHand"),hand=ids("RightHand"),free=ids("LeftArm","LeftHand");
-  const palm=ids("LeftHand"),root=[0,0,0],pole=[weapon];
+  const head=ids("Head"),funnel=ids("Vortex");
+  const arms=["Right","Left"].map((name,i)=>({
+    sign:i?1:-1,arm:anchors[name+"Arm"],elbow:anchors[name+"ForeArm"],hand:anchors[name+"Hand"],
+    sleeve:ids(name+"Arm",name+"ForeArm",name+"Hand"),cuff:ids(name+"ForeArm",name+"Hand"),palm:ids(name+"Hand")
+  }));
   function turn(group,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
     for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
     adjust(pose,group,z,yaw,pitch,roll,x+dx,y+dy,dz);
@@ -90,74 +103,84 @@ function vortexRig(anchors,profile){
     for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
     const forward=x*c+y*s,side=x*s-y*c,bank=f.turnLean||0,rush=f.lunge||0;
-    const kick=pulse(t-(f.firedAt??-10),0,.06,.36);
-    const charge=Math.max(pulse(t-(f.galeAt??-10),0,.2,.6),pulse(t-(f.fallAt??-10),0,.23,.69),
-      Math.min(1,(f.hero?.wrath||0)*2));
-    // Offset the idle clock per actor without delaying casts or recoil.
     const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
     const wave=Math.sin(clock*2.7),flow=Math.sin(clock*2.7-.85),drift=Math.sin(clock*1.72);
-    const speed=Math.min(1,Math.hypot(x,y));
-    // The wind-up leads the release. Hair and staff settle after the torso.
-    const recoil=pulse(t-(f.firedAt??-10),.07,.15,.44);
-    const gust=Math.sin(clock*4.15+.6)*(.32+.68*speed);
-    const sweep=pulse(clock%5.8,1.1,2.4,3.8)*(1-speed)*(1-charge);
-    const lean=.17*forward+.20*rush-.13*kick+.065*recoil+.048*flow;
-    const tilt=.135*side+.09*bank+.03*drift;
-    turn(hand,anchors.RightHand,.12*drift,.5*kick-.14*recoil-.18*charge,-.11*wave-.09*bank);
-    turn(staffArm,anchors.RightArm,.22+.18*flow+.33*kick+.12*forward,
-      -.13*wave-.34*charge+.09*gust,.22*charge+.11*flow-.10*rush,-.065,-.055,-.045);
-    turn(palm,anchors.LeftHand,.22*flow,-.24*drift-.25*sweep,-.36*charge-.12*gust);
-    turn(free,anchors.LeftArm,.21*drift+.16*bank-.26*sweep,-.49*charge-.19*wave-.4*sweep+.28*forward,
-      -.39*charge+.18*flow-.24*sweep+.12*gust);
-    turn(hair,anchors.Hair,.18*bank+.10*flow,.22*forward+.13*gust,.09*drift);
-    turn(head,anchors.Head,-.80+.13*bank-.085*drift+.19*sweep,-.12-.56*lean+.064*wave,-.085-.58*tilt);
-    turn(torso,anchors.Spine,.34+.085*drift+.12*bank-.15*kick+.11*sweep,lean,tilt,0,0,.036*flow);
-    // Balance the asymmetric sculpt over the funnel in character space.
-    turn(torso,anchors.Spine,0,0,-.195,-.037);
-    const hover=.105*wave+.024*gust+.072*charge-.1*rush;
-    turn(all,root,0,0,0,.043*drift+.032*side,.028*flow,hover);
-    pose.copyWithin(weapon,hand[0],hand[0]+16);
-    const grip=anchors.RightHand;
-    for(let j=0;j<3;j++){
-      const i=weapon+j;
-      pose[i+12]+=pose[i]*grip[0]+pose[i+4]*grip[1]+pose[i+8]*grip[2];
+    const age=t-(f.firedAt??-10),shot=pulse(age,0,.088,.39),recoil=pulse(age,.085,.19,.41);
+    const gust=pulse(t-(f.galeAt??-10),0,.15,.61);
+    const fall=pulse(t-(f.fallAt??-10),0,.29,.86);
+    const wrath=clamp((f.hero?.wrath||0)*2);
+    const bolt=pulse(t-(f.boltAt??-10),0,.09,.39);
+    const power=Math.max(shot,gust,fall,bolt,wrath*.72);
+    const active=f.gunSlot==="r"?1:0;
+    const twist=(active?1:-1)*(.35*shot-.16*recoil)+.073*flow-.13*bank;
+    const lean=.19*forward+.25*rush+.035*flow+.13*gust-.16*fall+.1*shot;
+    const tilt=.17*side+.13*bank+.035*drift;
+    const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.115*fall+.07*wrath-.09*rush;
+    for(const [i,arm] of arms.entries()){
+      const {sign}=arm;
+      const push=(i===active?shot:-.24*shot)+bolt*(i?.46:.78);
+      const lift=.12*Math.sin(clock*3.1+sign)+Math.max(.82*fall,.57*wrath,.55*gust);
+      turn(arm.palm,arm.hand,.21*sign*wave,-.13-.27*push-.2*gust,sign*(.19*flow-.23*fall));
+      turn(arm.cuff,arm.elbow,-sign*(.08+.36*push+.11*drift+.16*gust),
+        -.52-.52*lift-.15*push+.24*recoil,sign*(.08*wave-.12*lift));
+      turn(arm.sleeve,arm.arm,-sign*(.13+.48*push+.19*gust),
+        -.18-.73*push-.7*lift-.14*forward+.06*wave,
+        -sign*(.055+.065*drift+.22*lift-.14*push)+.09*bank);
     }
-    // Rotate the shaft around the grip, never around its bounding-box centre.
-    const [gx,gy,gz]=pose.subarray(weapon+12,weapon+15);
-    turn(pole,[gx,gy,gz],0,-.19,.06);
-    for(let j=0;j<3;j++)pose[weapon+12+j]+=pose[weapon+8+j]*profile.grip;
-    const socket=[0,1,2].map(j=>pose[weapon+12+j]+pose[weapon+8+j]*profile.tip);
-    const [tx,ty,tz]=socket;
-    return {pose,leap:0,power:Math.max(kick,charge),hover,socket,
-      tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
+    turn(head,anchors.Head,-.68*twist+.07*bank,-.32-.55*lean+.035*wave,-.57*tilt);
+    turn(torso,anchors.Spine,twist,lean,tilt,0,0,.026*flow);
+    turn(funnel,anchors.Vortex,0,-.17*forward,.21*side,.043*flow,.03*drift,-.06*wave);
+    turn(all,[0,0,0],0,0,0,.04*drift+.035*side,.024*flow,hover);
+    const hands=arms.map(({palm,sign,hand})=>{
+      const i=palm[0];
+      const p=hand.map((_,j)=>pose[i+12+j]+pose[i+j]*sign*.64-pose[i+4+j]*.373-pose[i+8+j]*.61);
+      const [x,y,z]=p;
+      return {p,x:31.2*(s*x-c*y),y:-31.2*(.484*(c*x+s*y)+.875*z)-8,
+        depth:.484*z-.875*(x*c+y*s)};
+    });
+    const palm=hands[active];
+    return {pose,leap:0,power,hover,hands,clock,active,socket:palm.p,
+      tip:{x:palm.x*1.2,y:palm.y*1.2}};
   };
 }
 
+// Solve elbows outward from the chest. The shaft drives both palms, so even
+// the pommel moves through the entire arc without separating from the glove.
+function reach(pose,limb,shoulder,palm,yaw){
+  const {sign,arm,fore,hand,upperArm,lowerArm}=limb;
+  const delta=sub(palm,shoulder),axis=unit(delta);
+  const d=Math.hypot(...delta),u=Math.hypot(...sub(fore,arm)),v=Math.hypot(...sub(hand,fore));
+  const along=(u*u-v*v+d*d)/(2*Math.max(.01,d));
+  const pole=[sign*Math.cos(yaw),sign*Math.sin(yaw)+.45,-1.1];
+  const normal=unit(cross(cross(axis,pole),axis));
+  // Ease the last few degrees of straightening to avoid an elbow pop.
+  const bend2=u*u-along*along;
+  const bend=Math.sqrt(.5*(bend2+Math.hypot(bend2,.006)));
+  const elbow=shoulder.map((x,j)=>x+axis[j]*along+normal[j]*bend);
+  segment(pose,upperArm,arm,fore,shoulder,elbow);
+  segment(pose,lowerArm,fore,hand,elbow,palm);
+}
+
 export function rigFor(anchors,profile){
-  if(profile.locomotion==="vortex")return vortexRig(anchors,profile);
-  const walking=profile.locomotion==="ground";
+  if(profile.locomotion==="vortex")return vortexRig(anchors);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const pose=new Float32Array(weapon+16);
-  const group=test=>bones.flatMap((n,i)=>test(n)?[i*16]:[]);
-  const body=group(()=>true),chest=group(n=>!/Leg|Foot|Toe|Hips/.test(n));
+  const ids=(...names)=>names.map(n=>bones.indexOf(n)*16);
+  const chest=ids("Spine","Head","Hair","Scarf"),hips=ids("Hips","Coat");
+  const head=ids("Head","Hair"),hair=ids("Hair"),tails=ids("Coat"),scarf=ids("Scarf");
   const limbs=["Right","Left"].map((name,i)=>{
     const sign=i?1:-1,h=anchors[name+"UpLeg"],k=anchors[name+"Leg"],b=anchors[name+"Foot"];
-    const part=s=>group(n=>n.startsWith(name)&&s.test(n));
-    // Unnamed accessory joints may be sleeves, not hair. Classify by bind position.
-    const accessory=n=>n.startsWith("Bone_")&&sign*anchors[n][0]>.16;
-    return {sign,name,h,k,b,upper:Math.hypot(...sub(h,k)),lower:Math.hypot(...sub(k,b)),
-      arm:[...part(/Arm|Hand/),...group(accessory)],
-      lowerArm:[...part(/ForeArm|Hand/),...group(n=>accessory(n)&&sign*(anchors[n][0]-anchors[name+"ForeArm"][0])>0)],
-      thigh:part(/UpLeg/),shin:group(n=>n===name+"Leg"),foot:part(/Foot|Toe/),
-      fingers:part(/Hand(Index|Middle|Ring|Pinky)/),palm:bones.indexOf(name+"Hand")*16};
+    return {sign,h,k,b,upper:Math.hypot(...sub(h,k)),lower:Math.hypot(...sub(k,b)),
+      arm:anchors[name+"Arm"],fore:anchors[name+"ForeArm"],hand:anchors[name+"Hand"],
+      upperArm:ids(name+"Arm"),lowerArm:ids(name+"ForeArm"),
+      glove:ids(name+"Hand",name+"Fingers"),fingers:ids(name+"Fingers"),
+      thigh:ids(name+"UpLeg"),shin:ids(name+"Leg"),foot:ids(name+"Foot")};
   });
-  const sword=[weapon],head=group(n=>n==="Head"||n.startsWith("Bone_")&&Math.abs(anchors[n][0])<=.16);
-  const hips=group(n=>n==="Hips"),origin=[0,0,0];
-  function rotate(ids,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
-    for(const i of ids){pose[i+12]-=x;pose[i+13]-=y}
-    adjust(pose,ids,z,yaw,pitch,roll,x+dx,y+dy,dz);
+  function rotate(group,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
+    for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
+    adjust(pose,group,z,yaw,pitch,roll,x+dx,y+dy,dz);
   }
-  function point(i,x,y,z){
+  function point(i,[x,y,z]){
     return [0,1,2].map(j=>pose[i+j]*x+pose[i+4+j]*y+pose[i+8+j]*z+pose[i+12+j]);
   }
   return (f,t,a)=>{
@@ -169,65 +192,86 @@ export function rigFor(anchors,profile){
       const release=1-ease((t-f.riftCast.time)/.12);
       for(const key of Object.keys(motion))motion[key]+=previous[key]*release;
     }
-    const {draw,strike,slash,leap}=motion;
+    const {draw,strike,leap,cut}=motion;
     const land=Math.max(f.land||0,motion.land);
-    const kick=pulse(t-(f.firedAt??-10),0,.055,.34);
-    const charge=Math.max(pulse(t-(f.galeAt??-10),0,.2,.6),pulse(t-(f.fallAt??-10),0,.23,.69),
-      Math.min(1,(f.hero?.wrath||0)*2));
     const phase=f.stride||0,rush=f.lunge||0,turn=f.turnLean||0;
-    const g=(f.gait||0)*(1-.9*rush)*(1-leap)*(f.airborne?0:1);
-    const step=Math.sin(phase)*g,pass=Math.cos(phase)*g,run=f.runWeight||0;
-    const x=f.walkX||0,y=f.walkY||0,c=Math.cos(a),s=Math.sin(a);
-    const forward=x*c+y*s,side=x*s-y*c;
-    // Keep arm swing opposite the leading foot even when backing away.
-    const counter=step*(forward+.42*side);
-    const armBeat=walking?counter:.22*Math.sin(t*3.1)*g;
+    const grounded=(1-.92*rush)*(1-leap)*(1-.9*land)*(f.airborne?0:1);
+    const g=(f.gait||0)*grounded,run=f.runWeight||0;
+    const step=Math.sin(phase)*g,pass=Math.cos(phase)*g;
+    const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
+    const forward=(x*c+y*s)*grounded,side=(x*s-y*c)*grounded;
+    const counter=step*(forward+.54*side);
     const breath=Math.sin(t*2.85),sway=Math.sin(t*2.1+.73);
-    const yaw=f.hipTrail||0,twist=.19*armBeat-.14*side+.26*turn;
-    const lean=.18*forward+.25*rush+.24*strike-.12*draw+.15*land;
-    const bank=.18*side+.11*turn+.05*pass;
-    const shift=.048*pass+.03*side+.012*sway;
-    const sink=walking?.036+.045*g+.042*step*step+.13*land+.09*rush+.075*motion.crouch:0;
-    const hover=walking?0:.095+.064*breath+.03*g-.09*rush;
+    const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
+    const twist=.17*counter-.14*side-.16*turn+.042*sway+motion.twist;
+    const lean=.16*forward+.25*rush+.28*strike-.15*draw+.19*land+.032*breath;
+    const bank=.13*side+.09*turn+.045*pass-.065*draw+.084*strike;
+    const shift=.035*pass+.02*side+.01*sway-.04*draw+.045*strike;
+    const sink=.035+.04*g+.032*step*step+.086*land+.085*rush+.083*motion.tuck;
+    const advance=-.08*strike+.038*draw;
+    rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
+    rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward,.12*sway+.22*strike);
+    rotate(head,anchors.Head,-.68*twist+.12*turn,-.29-.61*lean+.032*breath,-.62*bank);
+    rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,.019*breath-sink);
+    rotate(tails,anchors.Coat,-.25*turn+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
+    rotate(hips,anchors.Hips,yaw,0,.042*pass,shift,advance,-sink);
+
+    // In a strafe the pelvis opens toward the travel direction. Keep the
+    // inside foot on its own side, and roll the toes only during swing.
     for(const limb of limbs){
-      const {sign,name,arm,lowerArm,fingers}=limb;
-      const right=sign<0,swing=sign*armBeat;
-      const lift=right?(walking?motion.lift:
-        .46*kick+.64*charge):(walking?.25*draw-.26*strike:1.04*charge+.18*kick);
-      const relaxed=.09*Math.sin(t*2.85-sign*.6);
-      if(right)rotate(fingers,anchors.RightHand,0,0,-1.42,0,0,-.012);
-      rotate(lowerArm,anchors[name+"ForeArm"],-sign*((right?.94:.54)+.22*run+.18*draw-.24*strike+relaxed),0,0);
-      rotate(arm,anchors[name+"Arm"],right&&walking?1.03*slash:0,
-        -.24-lift+(right?(walking?.36:.18):.52)*swing+.09*sign*pass+relaxed+.2*rush,
-        sign*((right?(walking?.96:.77):1.12)-.17*draw-.08*pass-.14*Math.abs(turn)-.19*charge));
-    }
-    rotate(head,anchors.Head,-.68*twist-.42*slash,-.23-.67*lean+.038*breath,-.6*bank);
-    rotate(chest,anchors.Spine,twist+.63*slash,lean,bank,0,0,.026*breath);
-    rotate(hips,anchors.Hips,yaw-.15*counter,0,.068*pass);
-    rotate(body,origin,0,0,0,shift,0,hover-sink);
-    if(walking)for(const limb of limbs){
       const {sign,h,b}=limb;
-      const hip=point(hips[0],...h);
-      const lift=Math.max(0,sign*Math.cos(phase))*g;
-      const travel=sign*Math.tanh(1.35*Math.sin(phase))*(.32+.115*run);
-      const stride=travel*(1-.85*rush)*(1-leap)*(f.airborne?0:1);
-      const angle=yaw-.13*counter;
-      // Shorten the crossing step so the boots cannot pass through each other.
+      const hip=point(hips[0],h);
+      const lift=Math.max(0,sign*pass);
+      const stride=sign*Math.tanh(1.18*Math.sin(phase))*(.239+.06*run);
       const lateral=side*stride;
-      const target=[b[0]*Math.cos(yaw)+.025*sign+lateral*(sign*lateral<0?.21:.44)+.025*sign*lift,
-        b[1]+b[0]*Math.sin(yaw)-forward*stride+.12*rush+.18*sign*leap,
-        b[2]+lift*lift*(.126+.09*run)+(.21+.08*sign)*leap+.11*rush];
-      plant(pose,limb,hip,target,angle+sign*.09,-.24*lift+.23*leap);
+      const target=[.247*sign*Math.cos(yaw)+lateral*(sign*lateral<0?.31:.435),
+        b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+.18*sign*leap-.085*sign*strike,
+        b[2]+lift*lift*(.126+.068*run)+(.20+.09*sign)*leap+.095*rush];
+      plant(pose,limb,hip,target,yaw*.72-sign*.045,-.22*lift+.25*leap);
     }
-    const [hx,hy,hz]=anchors.RightHand;
-    const [px,py,pz]=point(limbs[0].palm,hx-.044,hy,hz-.05);
-    const follow=.13*pass+.075*sway-.17*turn;
-    rotate(sword,origin,walking?-.37+1.16*slash+follow:follow,
-      walking?-1.28-motion.blade+.47*strike+.22*step:.29+.68*kick-.4*charge+.11*breath+.27*forward,
-      walking?.33+.37*draw:-.46+.06*side-.14*charge,px,py,pz);
-    for(let j=0;j<3;j++)pose[weapon+12+j]+=pose[weapon+8+j]*profile.grip;
-    const [tx,ty,tz]=point(weapon,0,0,profile.tip);
-    return {pose,power:walking?Math.max(draw,strike):Math.max(kick,charge),leap,
-      tip:{x:(s*tx-c*ty)*37.44,y:(.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
+
+    const az=.095+.11*counter+.075*sway-.13*turn+motion.sweep;
+    const tilt=.32+.043*breath+.075*pass+motion.pitch;
+    const u=Math.cos(az),v=Math.sin(az),h=Math.cos(tilt),k=Math.sin(tilt);
+    const roll=.26+.085*step-.87*cut,cr=Math.cos(roll),sr=Math.sin(roll);
+    const ax=[k*u,k*v,h],ay=[-v,u,0],azimuth=[-u*h,-v*h,k];
+    const center=point(chest[0],[.01-.18*motion.raise,-.482-.038*cut,-.049+.032*pass+motion.height]);
+    // Pull the grip back within reach of both shoulders without changing
+    // the blade angle, hand spacing, or the scale of the weapon.
+    for(const limb of limbs)limb.shoulder=point(chest[0],limb.arm);
+    for(let i=0;i<3;i++)for(const {shoulder,sign} of limbs){
+      const offset=profile.span*profile.scale*sign;
+      const delta=center.map((x,j)=>x-shoulder[j]-offset*azimuth[j]);
+      const d=Math.hypot(...delta);
+      if(d>.698)for(let j=0;j<3;j++)center[j]-=delta[j]*(1-.698/d);
+    }
+    for(let j=0;j<3;j++){
+      pose[weapon+j]=profile.scale*(cr*ax[j]+sr*ay[j]);
+      pose[weapon+j+4]=profile.scale*(cr*ay[j]-sr*ax[j]);
+      pose[weapon+j+8]=profile.scale*azimuth[j];
+      pose[weapon+j+12]=center[j]+pose[weapon+j+8]*profile.grip;
+    }
+    for(const limb of limbs){
+      const {sign,shoulder}=limb;
+      const palm=point(weapon,[0,0,-profile.grip-sign*profile.span]);
+      if(f.unarmed){
+        palm.splice(0,3,shift+sign*.52,-.23+.24*sign*counter,-.24-sink+.075*breath);
+      }
+      reach(pose,limb,shoulder,palm,twist);
+      if(f.unarmed){
+        for(const i of limb.glove)pose.copyWithin(i,limb.lowerArm[0],limb.lowerArm[0]+16);
+        rotate(limb.fingers,palm,0,0,sign*.31);
+      }else{
+        // Wrap the fingers before turning each glove onto the handle.
+        const {hand,glove}=limb;
+        rotate(limb.fingers,hand,0,0,sign*1.52);
+        rotate(glove,hand,-sign*1.45,0,sign*.18);
+        rotate(glove,hand,az,-.84,tilt,...sub(palm,hand));
+      }
+    }
+    const socket=point(weapon,[0,0,profile.tip]);
+    const [tx,ty,tz]=socket;
+    return {pose,power:Math.max(draw,strike),cut,leap,raise:motion.raise,socket,
+      tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
   };
 }
