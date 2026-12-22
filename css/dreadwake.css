@@ -206,7 +206,7 @@ dialog.sea-menu {
 
 /* Match the canvas vitals in the top left. */
 body #stats,body #outfit {
-  top:clamp(35.64px,5vw,54px);left:clamp(79.2px,11.111vw,120px);
+  top:clamp(49px,6.85vw,74px);left:clamp(79.2px,11.111vw,120px);
   width:clamp(93px,13.05vw,141px);height:clamp(24px,3.15vw,34px);
   padding:0;margin:0;color:#fffbef;background:linear-gradient(#121a22ee,#030813eb);
   border:1px solid #bb9457;border-radius:8px;
@@ -221,7 +221,7 @@ body.touch-mode :is(#stats,#outfit) {translate:46px 0}
   body.touch-mode :is(#stats,#outfit) {translate:22px 0}
 }
 @media(max-width:649px) {
-  body #stats,body #outfit {top:78px}
+  body #stats,body #outfit {top:89px}
 }
 #lobby #picker #pirate-choice {
   position:absolute;left:13%;width:38%;top:87%;height:8%;display:flex;gap:1cqw;

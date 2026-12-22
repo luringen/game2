@@ -32,7 +32,7 @@ export function embroidery(c,x=1820,y=720,deck=false){
   c.save();c.translate(x,y);
   if(deck){c.scale(430/252,430/252);c.globalAlpha=.64}
   const gold="#e9b67576";
-  glow(c,0,0,371,"#06152fb3");
+  glow(c,0,0,371,deck?"#06152fb3":"#06152f42");
   for(const r of deck?[202,215]:[197,202,215,252,257,280]){
     arc(c,0,0,r,0,tau,gold,r===252?2:1);
   }
@@ -48,9 +48,6 @@ export function embroidery(c,x=1820,y=720,deck=false){
     for(const d of [-1,1]){
       c.save();c.scale(d,1);
       stroke(c,flourish,"#080c1dbb",4);stroke(c,flourish,gold,1.5);
-      if(deck){c.restore();continue}
-      c.fillStyle=d===1?"#c09b575e":"#67ab9955";
-      c.fill(new Path2D("M0 -266 L16 -216 0 -136Z"));
       c.restore();
     }
     if(deck)continue; // The deck sprite supplies its own points and jewels.
@@ -83,10 +80,10 @@ export function cabinFinish(c){
   c.save();
   // Occlusion is cached with the furniture, with a gentle fade towards the range.
   const shade=c.createRadialGradient(1820,670,165,1820,670,990);
-  shade.addColorStop(0,"#08051b0d");shade.addColorStop(.8,"#02051c78");shade.addColorStop(1,"#01031799");
+  shade.addColorStop(0,"#08051b0d");shade.addColorStop(.8,"#02051c3a");shade.addColorStop(1,"#01031761");
   c.fillStyle=shade;c.fillRect(1030,0,1570,1340);
   const fade=c.createLinearGradient(2600,0,2800,0);
-  fade.addColorStop(0,"#02051c78");fade.addColorStop(1,"#02051c00");
+  fade.addColorStop(0,"#02051c3a");fade.addColorStop(1,"#02051c00");
   c.fillStyle=fade;c.fillRect(2600,0,200,1340);
   for(const y of [420,720,1020])lantern(c,1063,y,true);
   for(const x of [1120,1460,2170,2570])lantern(c,x,151,x===2170||x===2570);

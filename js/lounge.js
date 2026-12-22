@@ -42,7 +42,10 @@ export function seat(c,{x,y,w,h,turn,places}) {
   if(turn)c.rotate(turn*Math.PI/2);
   const a=w/2,count=places??(turn?1:3);
   const wood=wash(c,-53,54,"#df9959","#63311f","#241012","#a55630","#421d14","#140c11");
-  const velvet=(top,bottom)=>count===1
+  const velvet=(top,bottom)=>places
+    ?(count===1?wash(c,top,bottom,"#e1a0bd","#954775","#672556","#321634","#160d24")
+      :wash(c,top,bottom,"#a4e1bf","#32897a","#155762","#10364d","#07162d"))
+    :count===1
     ?wash(c,top,bottom,"#996eb4","#5c3277","#372357","#1a1539","#0b0c1e")
     :wash(c,top,bottom,"#7dbfb1","#145853","#073439","#102441","#050e22");
   c.shadowBlur=22;c.shadowOffsetY=13;c.shadowColor="#04050cee";
