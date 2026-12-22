@@ -123,6 +123,7 @@ export function heroEvent(g,m){
     g.spark(m.x,m.y,"#59f7eb",9);return;
   }
   if(m.kind==="cast"&&f){
+    if(m.look==="jarl"&&m.slot==="q")f.galeAt=g.time;
     if(m.claws){
       f.clawAt=g.time;f.clawSide=-(f.clawSide||1);f.clawAim=m.a;f.castAge=0;f.spell="claw";
       if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<680)sfx.brush(.16,1450,270,f.isPlayer?.2:.07);

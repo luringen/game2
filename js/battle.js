@@ -1,3 +1,4 @@
+import {gale,chargeGround,thunderHit,shotWake} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {magicArt,missile} from "./arcana.js";
@@ -124,20 +125,24 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   }
   c.restore();
 }
-function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t){
+function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
   if(slot==="thunder"||slot==="bolt"){
-    const bolt=slot==="bolt",charge=Math.max(0,Math.min(1,1-left/(bolt ? .42 : 1)));
+    const bolt=slot==="bolt",charge=Math.max(0,Math.min(1,1-Math.max(0,left-elapsed)/(bolt ? .42 : 1)));
     const color=owner===me?(bolt?"#ffe09a":"#61ecff"):"#ff795e";
     c.save();c.translate(x,y);
     c.beginPath();c.arc(0,0,r,0,tau);
     c.fillStyle=color+"25";c.fill();
+    const age=charge*(bolt ? .42 : 1);
+    c.save();
+    if(owner!==me)c.globalAlpha*=.46;
+    const painted=stormFrame(c,bolt?"r_strike":"e",Math.min(age,bolt ? .416 : .99),0,0,r/(bolt?74:100));
+    c.restore();
+    // Always keep the authoritative rim and countdown above the animated art.
     c.strokeStyle=color;c.lineWidth=2;c.stroke();
     c.beginPath();c.arc(0,0,r-5,-tau/4,tau*(charge-.25));
     c.lineWidth=5;c.stroke();
-    const age=charge*(bolt ? .42 : 1);
-    if(stormFrame(c,bolt?"r_strike":"e",Math.min(age,bolt ? .416 : .99),0,0,r/(bolt?74:100))){
-      c.restore();return;
-    }
+    if(!calm)chargeGround(c,r,charge,color,bolt,t);
+    if(painted){c.restore();return}
     if(bolt){
       line(c,"#fff4bf",4,6,-23,-10,2,3,0,-6,23,11,-4,0,-2,6,-23);
       c.rotate(-t*3);
@@ -204,11 +209,16 @@ function shot(c,data,g,t){
   const s=positionShot(data,g);
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
+  if(key==="jarl"&&slot==="gale"&&!g.calm)gale(c,x,y,r,t+id,a);
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
   if(key==="jarl"){
     const sprite=slot==="a"?"auto":slot==="r"?"m1":slot==="gale"?"q":null;
+    if(!g.calm&&(sprite==="auto"||sprite==="m1")){
+      const distance=source?Math.hypot(x-source.x,y-source.y):100;
+      shotWake(c,t+id,sprite==="m1",Math.min(distance,sprite==="m1"?96:43));
+    }
     if(sprite&&stormFrame(c,sprite,t+id/24,0,0,sprite==="q" ? .62 : .54,sprite==="q"?-a:0)){
       c.restore();return;
     }
@@ -393,7 +403,7 @@ export function battleArt(c,g){
     }
   }
   for(const z of b.zones){
-    if(z[1]!=="sigil"){zone(c,z,g.netId,t);continue}
+    if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);continue}
     const [id,,x,y,,left,key,a,delay]=z;
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
@@ -441,6 +451,7 @@ export function battleArt(c,g){
     if(age<0||age>=.59)continue;
     if(m.kind==="thunder"||m.kind==="bolt"){
       const bolt=m.kind==="bolt";
+      if(!g.calm)thunderHit(c,m,age);
       if(stormFrame(c,bolt?"r_strike":"e",age+(bolt ? .46 : 1),m.x,m.y,m.r/(bolt?74:100)))continue;
     }
     const u=age/.42;if(u>=1)continue;

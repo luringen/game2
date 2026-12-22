@@ -28,6 +28,11 @@ export function crewLighting(g,f){
   }
   for(const [x,y,r,tint] of fixtures)consider(x,y,r,tint,.83);
   if(!g.calm){
+    for(const m of g.heroFX||[]){
+      const age=g.time-m.start;
+      if(age>=0&&age<.32&&(m.kind==="thunder"||m.kind==="bolt"))
+        consider(m.x,m.y,m.r*2,m.kind==="bolt"?"#ffd38d":"#76eaff",1.65*(1-age/.32)**2);
+    }
     for(const b of g.shotLights)consider(b.x,b.y,b.weapon==="sniper"?195:132,shotColor(b),.97);
   }
   const length=Math.hypot(dx,dy)||1;

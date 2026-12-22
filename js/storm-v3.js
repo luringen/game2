@@ -7,7 +7,7 @@ precision highp float;
 in vec2 aPosition, aUV, aMap;
 in vec3 aNormal;
 in vec4 aSkin;
-uniform vec4 uPose, uAction, uMove, uHand;
+uniform vec4 uPose, uAction, uMove, uHand, uCast;
 out vec3 normal;
 out vec3 surface;
 out vec4 gear;
@@ -50,7 +50,7 @@ void main(){
         p.yz=elbow*(p.yz-vec2(.02,.10))+vec2(.02,.10);
         n.yz=elbow*n.yz;
       }
-      float raise=armed?-.67:-.34+.1*sin(t*2.5)+rush*.32;
+      float raise=armed?-.67:-.34+.1*sin(t*2.5)+rush*.32-uCast.x;
       vec3 pivot=vec3(sign(p.x)*.36,.02,.317);
       mat2 lift=rot(raise*aSkin.z);
       mat2 turn=rot((armed?-.39:sign(p.x)*-.18)*aSkin.z);
@@ -125,6 +125,12 @@ void main(){
     float jitter=mix(noise(mod(floor(path),16.)),noise(mod(floor(path)+1.,16.)),fract(path));
     float edge=abs(r-.28-.14*jitter);
     float pulse=.68+.25*sin(uPose.z*5.+path);
+    if(uFist.w>0.){
+      // GPU sparks spiral out from the animated palm.
+      float angle=atan(hand.y,hand.x);
+      float sparks=pow(max(0.,cos(angle*7.-uPose.z*13.+r*5.)),18.);
+      arc+=uFist.w*(.44*exp(-r*r*6.)+sparks*exp(-26.*abs(r-.55-.07*sin(3.*angle+uPose.z*8.))));
+    }
     arc+=uFist.z*(.5*exp(-r*r*5.)+pulse*(.22*exp(-12.*edge)+exp(-68.*edge)));
   }
   vec2 q=uv-uTip.xy;
@@ -179,14 +185,14 @@ export async function makeStorm(game){
   await renderer.init({canvas,context:gl,width:240,height:240,backgroundAlpha:0,antialias:true});
   const stage=new Container();
   const vector=()=>({value:new Float32Array(4),type:"vec4<f32>"});
-  const pose=vector(),action=vector(),move=vector(),hand=vector(),fist=vector(),tip=vector(),light=vector(),hue=vector();
+  const cast=vector(),pose=vector(),action=vector(),move=vector(),hand=vector(),fist=vector(),tip=vector(),light=vector(),hue=vector();
   function layer(geometry,vertex,fragment,values,textures={}){
     const shader=Shader.from({gl:{vertex,fragment},resources:{motion:values,...textures}});
     const mesh=new Mesh({geometry,shader,texture:Texture.WHITE});
     stage.addChild(mesh);
     return mesh;
   }
-  const body=layer(geo,vertex,fragment,{uPose:pose,uAction:action,uMove:move,uHand:hand,uLight:light,uHue:hue},{uFront:front.source,uRear:rear.source});
+  const body=layer(geo,vertex,fragment,{uPose:pose,uAction:action,uMove:move,uHand:hand,uCast:cast,uLight:light,uHue:hue},{uFront:front.source,uRear:rear.source});
   body.state.depthTest=true;
   body.state.depthMask=true;
   const fx=layer(new MeshGeometry({positions:new Float32Array([-1,-1,1,-1,1,1,-1,1]),
@@ -213,6 +219,11 @@ export async function makeStorm(game){
     const rush=Math.min(1,Math.abs(f.lunge||0));
     const time=game.calm?0:t,hover=.085*Math.sin(time*3)-.12*rush-.25;
     const leanX=.12*(f.walkX||0)+.16*c*rush,leanY=-.1*(f.walkY||0)-.12*s*rush;
+    const q=Math.min(1,Math.max(0,(t-(f.galeAt??-1))/.46));
+    const wrath=f.hero?.wrath||0;
+    const raise=game.calm||f.unarmed?0:Math.max(.94*Math.sin(Math.PI*Math.sqrt(q))**2,
+      .76*Math.max(0,Math.min(1,wrath*4,(5-wrath)*5)));
+    cast.value[0]=raise;
     pose.value.set([c,s,time,hover]);
     action.value.set([kick,rifle,rush,flash*.65]);
     move.value.set([leanX,leanY,f.turnLean||0,+!!f.unarmed]);
@@ -224,14 +235,14 @@ export async function makeStorm(game){
     const ty=.9*z+.435*(gripX*c+gripY*s-barrel*Math.sin(aim))+hover+leanY*z;
     tip.value.set([tx,ty,f.unarmed?0:Math.max(0,1-age/.106)*2,0]);
     // Project the free hand using the same shoulder pivot as the vertex pass.
-    const swing=-.34+.1*Math.sin(time*2.5)+rush*.32;
+    const swing=-.34+.1*Math.sin(time*2.5)+rush*.32-raise;
     const dy=-.08*Math.cos(swing)+.527*Math.sin(swing);
     const fxHand=2.12*(-.36-.36*Math.cos(.18)-dy*Math.sin(.18));
     const fy=2.12*(.02-.36*Math.sin(.18)+dy*Math.cos(.18));
     const fz=.58+2.12*(.317-.08*Math.sin(swing)-.527*Math.cos(swing));
     const depth=-fxHand*c-fy*s;
     fist.value.set([fxHand*s-fy*c+leanX*fz,.9*fz-.435*depth+hover+leanY*fz,
-      Math.min(1,Math.max(0,1.1+depth*1.6)),0]);
+      Math.min(1,Math.max(0,1.1+depth*1.6)),raise]);
     body.shader.resources.motion.update();
     fx.shader.resources.motion.update();
     fx.visible=!game.calm;
@@ -241,6 +252,17 @@ export async function makeStorm(game){
     if(!checked){
       if(gl.getError()!==gl.NO_ERROR)throw Error("Storm shader failed");
       checked=true;
+    }
+    if(f.dodgeT>0&&!game.calm){
+      const dx=f.x-(f.frameX??f.x),dy=f.y-(f.frameY??f.y),len=Math.hypot(dx,dy);
+      if(len>.01){
+        ctx.save();
+        for(const offset of [48,24]){
+          ctx.globalAlpha=(offset===48 ? .09 : .21)*Math.min(1,f.dodgeT*35);
+          ctx.drawImage(canvas,-60-offset*dx/len,-60-offset*dy/len,120,120);
+        }
+        ctx.restore();
+      }
     }
     ctx.drawImage(canvas,-60,-60,120,120);
     return {x:tx*60/3.25,y:-ty*60/3.25};

@@ -1,3 +1,4 @@
+import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {embroidery} from "./nocturne.js";
@@ -2525,6 +2526,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   const liftOff=Math.max(Math.min(1,flight*6,Math.max(0,2-flight)*6),
     Math.min(1,wrath*5,Math.max(0,5-wrath)*6));
   if(wrath){
+    if(time)tempest(ctx,f,time,liftOff);
     stormFrame(ctx,"r_aura",time,f.x,f.y-14*liftOff,.79);
     ctx.save();ctx.translate(f.x,f.y-14*liftOff);
     glow(ctx,0,0,78,"#3186ff88");
@@ -2539,6 +2541,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
     }
     ctx.restore();
   }
+  if(time&&flight&&Math.hypot(f.walkX||0,f.walkY||0)>.12)
+    windTrail(ctx,f,time,Math.atan2(f.walkY,f.walkX));
   if(liftOff&&!(flight&&stormFrame(ctx,"shift",time,f.x,f.y,.75))){
     ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff;
     glow(ctx,0,0,44,"#53bcff77");

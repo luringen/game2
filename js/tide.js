@@ -92,6 +92,13 @@ export function rigging(c,f,t){
     c.strokeStyle="#172136";c.lineWidth=3;c.stroke();
     c.strokeStyle=i%2?"#fff0c8":"#8caac8";c.lineWidth=1.4;c.stroke();
   }
+  if(f.look.key==="jarl"&&t&&len>24){
+    const p=(t*1.7)%1;
+    c.beginPath();c.moveTo(0,0);
+    for(let i=1;i<17;i++)c.lineTo(i*len/16,Math.sin(i*9+t*32)*4*Math.sin(i*Math.PI/16));
+    c.lineWidth=1.5;c.strokeStyle="#8ffaffaa";c.stroke();
+    glow(c,len*(1-p),0,16,"#65eaffcc");
+  }
   glow(c,0,0,30,"#51ffdf88");
   if(f.look.key==="jarl"&&stormFrame(c,"m2",t,0,0,.53,Math.PI)){c.restore();return}
   ring(c,0,0,9,"#102133",6,-.7,4.9);

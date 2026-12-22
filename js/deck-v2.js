@@ -212,6 +212,16 @@ export async function makeDeck(){
     g.shotLights=g.battle?.shots?.length?visibleShots(g):g.bullets;
     let index=0;
     for(const slot of shots)slot.tint[3]=0;
+    // Reserve at most two of the existing four light slots for recent strikes.
+    if(!g.calm&&g.detail>1)for(let i=(g.heroFX?.length||0)-1;i>=0&&index<2;i--){
+      const m=g.heroFX[i],age=g.time-m.start;
+      if(age<0||age>=.32||(m.kind!=="thunder"&&m.kind!=="bolt"))continue;
+      if(m.x<x-220||m.x>x+w+220||m.y<y-220||m.y>y+h+220)continue;
+      const {ray,tint}=shots[index++],gold=m.kind==="bolt",k=(1-age/.32)**2;
+      ray[0]=m.x;ray[1]=m.y;ray[2]=ray[3]=0;
+      tint[0]=k*(gold?1:.27);tint[1]=k*(gold ? .72 : .85);tint[2]=k*(gold ? .34 : 1);
+      tint[3]=1/(m.r*1.65)**2;
+    }
     if(!g.calm&&g.detail>0)for(let i=g.shotLights.length-1;i>=0;i--){
       const b=g.shotLights[i],speed=Math.hypot(b.vx,b.vy);
       if(!speed||b.x<x-220||b.x>x+w+220||b.y<y-220||b.y>y+h+220)continue;
