@@ -97,19 +97,25 @@ vec3 castLight(vec2 p,vec3 n,vec4 ray,vec4 tint){
 
 vec3 lantern(vec2 delta,vec3 normal,float phase){
   float d2=dot(delta,delta);
+  // Beyond the lantern pool only the diffuse tail is visible. Skip
+  // per-pixel half-vector, gloss and flicker in the broad unlit areas.
   float hot=1./(1.+d2*.00043);
+  vec3 tail=vec3(1.,.49,.14)*hot*.21;
+  if(d2>=115600.)return tail;
   vec3 ray=normalize(vec3(-delta,78.));
   float diffuse=max(0.,dot(normal,ray));
   float gloss=pow(max(0.,dot(normal,normalize(ray+vec3(0.,.35,1.)))),15.);
   float flicker=.95+.05*sin(phase*5.)+.035*sin(phase*11.3);
   float sheen=exp(-abs(delta.x+delta.y*.12)*.034-abs(delta.y)*.009);
-  return vec3(1.,.49,.14)*flicker*(hot*(.12+diffuse*.33+gloss*.43)+sheen*.145);
+  vec3 pool=vec3(1.,.49,.14)*flicker*(hot*(.12+diffuse*.33+gloss*.43)+sheen*.145);
+  return mix(pool,tail,smoothstep(78400.,115600.,d2));
 }
 void main(){
   vec2 p=uView.xy+uv*uView.zw;
   vec2 st=(p-uShip.xy)/uShip.zw;
   if(any(lessThan(st,vec2(0.)))||any(greaterThan(st,vec2(1.)))){outColor=vec4(0.);return;}
   vec4 deck=texture(uDeck,st);
+  if(deck.a==0.){outColor=vec4(0.);return;}
   vec2 q=p-uLayout.xy;
   vec2 side=abs(q);
   vec2 lamp=side-uLayout.zw;

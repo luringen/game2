@@ -49,6 +49,7 @@ export function graphics(game){
       if(ready&&storm&&select.value==="v3"&&game.sky){
         game.sky.stormRenderer=drawStorm;
         game.sky.calm=game.calm;
+        game.sky.stormDetail=game.detail;
       }
       return ready;
     }catch(error){fallback(error);return false}
