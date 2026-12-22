@@ -1,7 +1,6 @@
 import {wash,glow} from "./scenery.js";
 import {stud,metal} from "./shipyard.js";
 import {kraken} from "./flagship.js";
-import {paintedBoards,velvet} from "./saloon-art.js";
 import {rug} from "./lounge.js";
 import {embroidery,tableProps,relicStorm,seaLife,nightLight} from "./nocturne.js";
 import {cabin} from "./cabin.js";
@@ -214,11 +213,9 @@ export function winterCabin(c){
     c.fillStyle="#0a4146c9";c.fillRect(x,y,w,h);
   }
   const stain=c.createLinearGradient(1030,0,2760,0);
-  stain.addColorStop(0,"#04172b63");stain.addColorStop(.85,"#06193755");stain.addColorStop(1,"#06193700");
+  stain.addColorStop(0,"#040e2ba8");stain.addColorStop(.85,"#06193795");stain.addColorStop(1,"#06193700");
   c.fillStyle=stain;c.fillRect(1030,0,1730,1340);
-  paintedBoards(c);
   rug(c,1820,720,930,734);
-  velvet(c);
   embroidery(c);
   rug(c,2630,630,604,154);
   moonlight(c);

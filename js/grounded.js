@@ -5,7 +5,6 @@ import {metal,stud,barrel,mast,rope,oak,lantern} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
 import {HUB_MAPS,REFIT_TV,deckSofas} from "./map.js";
-import {saloonGardens,glassLight} from "./saloon-art.js";
 import {seat} from "./lounge.js";
 
 const lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
@@ -89,22 +88,9 @@ function cushions(c){
 
   for(const sofa of deckSofas){
     const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
-    // The recessed base and the top bevel share a consistent light direction.
-    c.save();c.translate(cx,cy);
-    const base=new Path2D();
-    base.roundRect(-sofa.w/2,-sofa.h/2,sofa.w,sofa.h,17);
-    c.shadowColor="#04071bd6";c.shadowBlur=23;c.shadowOffsetX=10;c.shadowOffsetY=19;
-    c.fillStyle="#120e1b";c.fill(base);c.restore();
-    glow(c,cx,cy,166,"#a383ea1d");
+    glow(c,cx,cy,201,"#a383ea28");
     c.save();c.translate(cx,cy);c.rotate(sofa.turn===0?Math.PI:-sofa.turn*Math.PI/2);
     seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
-    c.restore();
-    c.save();c.translate(cx,cy);c.clip(base);
-    const sheen=c.createLinearGradient(-sofa.w/2,0,sofa.w/2,0);
-    sheen.addColorStop(0,"#ffc06c5a");sheen.addColorStop(.21,"#ffcf870b");
-    sheen.addColorStop(.86,"#14102f12");sheen.addColorStop(1,"#04062288");
-    c.fillStyle=sheen;c.fill(base);
-    glow(c,-sofa.w*.26,-sofa.h*.42,72,"#fbd69942");
     c.restore();
   }
 }
@@ -220,7 +206,6 @@ export function paintSaloon(c){
   garlands(c);
   cinema(c);
   c.save();c.translate(480,0);anchorGate(c);c.restore();
-  saloonGardens(c);
   plaque(c,2755,527,152,"\u2190  LOUNGE");
   plaque(c,2470,527,202,"PRACTICE RANGE  \u2192");
   plaque(c,2300,330,178,HUB_MAPS[0].label);
@@ -231,7 +216,6 @@ export function saloonLife(c,scene){
   const t=scene.calm?0:scene.time,focus=scene.player?.x??1820;
   c.save();
   winterLife(c,t,focus,scene);
-  glassLight(c,t,scene);
   c.globalCompositeOperation="screen";
   for(const list of [strings,treeLights])for(const [x,y] of list){
     if(Math.abs(x-focus)>1300)continue;
