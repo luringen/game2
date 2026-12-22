@@ -18,7 +18,7 @@ export function graphics(game){
     draw=null;
     console.warn("WebGL deck unavailable, using static deck",error);
   }
-  import("./storm-v3.js").then(m=>m.makeStorm(game)).then(render=>{
+  import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
     stormRenderer=(ctx,f,t,sky,flash)=>{
       try{return render(ctx,f,t,sky,flash)}catch(error){modelFallback(error)}
     };

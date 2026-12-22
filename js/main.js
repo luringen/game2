@@ -301,7 +301,7 @@ function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
   const portrait=picker.querySelector("#storm-portrait");
-  portrait.src=look.key==="rift"?"img/rift-portrait.png":"img/storm-front.png";
+  portrait.src=look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
   portrait.alt=look.name;
   picker.querySelector("h1").textContent=look.name;
   picker.querySelector("#play").textContent="Play as "+look.name;
