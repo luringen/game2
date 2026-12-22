@@ -138,7 +138,7 @@ export function installTouch(input, game, openChat) {
         pad.angle ??= game.player?.angle ?? 0;
         pad.firing=true;
         if(e.timeStamp-lastAim<290){
-          taps.add("ShiftLeft");lastAim=-Infinity;
+          taps.add("Space");lastAim=-Infinity;
         }else lastAim=e.timeStamp;
       }
     }

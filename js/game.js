@@ -738,8 +738,8 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
-    const hook = pressed("Space");
-    const dash = pressed("ShiftLeft")||pressed("ShiftRight");
+    const hook = pressed("ShiftLeft")||pressed("ShiftRight");
+    const dash = pressed("Space");
     const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
     let my = touch?.y || 0;
@@ -752,7 +752,7 @@ export class Game {
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
-      if(mx||my||hook||dash||mouse.hookTap||firing||f.wall||f.grapple||f.dodgeT||pressed("Space")||
+      if(mx||my||hook||dash||mouse.hookTap||firing||f.wall||f.grapple||f.dodgeT||
          pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))f.seat=null;
       else if(this.input.buffer?.has("KeyF")&&!f.root){
         const index=freeSeat(f,this.fighters);

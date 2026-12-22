@@ -359,7 +359,7 @@ function selectLook(look) {
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
   for(const [i,[name,desc,cd,icon]] of moves.entries()){
-    const key=["Q","E","R","Space"][i];
+    const key=["Q","E","R","Shift"][i];
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     title.textContent=key+"   "+name+"  ·  "+cd+"s";
     body.textContent=desc;

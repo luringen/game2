@@ -122,9 +122,9 @@ export function abilities(h){
   add("hook","M2","sniper",state?.sniper,2.8);
   Object.assign(list.at(-1),{name:"Sniper",desc:"39 damage. Pierces cover.",icon:"sniper",max:2.8});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
-  add("wall","SPACE","Space",f.grappleCd,state?.hookMax??move[2],!!f.grapple||!!state?.buff[2]);
+  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
-  add("dash","SHIFT","ShiftLeft",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
+  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??2,bars:(h.port?[0]:[0,1]).map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
 }

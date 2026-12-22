@@ -27,7 +27,7 @@ export const arsenal = {
     ["Lunar Pulse","Hold Q and drag to choose the push direction of your wave.",7,"wave"],
     ["Prism Laser","Split a laser into three rays at a wall or mirror.",5,"pierce"],
     ["Mirror Gate","For 4s, shots crossing this mirror fan into three faster projectiles.",23,"twin"],
-    ["Mirror Veil","Hide for 3s. Your double fires with you. Recast Space to return.",11,"twin"]],
+    ["Mirror Veil","Hide for 3s. Your double fires with you. Recast Shift to return.",11,"twin"]],
   "brine":[
     ["Crystal Rampart","Raise a curved wall for 4s and displace enemies.",9,"hull"],
     ["Ice Volley","Five shards. Break your wall to send a hailstorm through it.",5,"mist"],
