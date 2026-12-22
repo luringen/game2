@@ -72,7 +72,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(manual=False,focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -90,6 +90,7 @@ def rank(p,slot):
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 AUTO_RANGE = 430
+LOCK_RANGE = 900
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
@@ -129,7 +130,7 @@ def public(p,now):
     if now<p["shadow"]:wait=0
     return dict(skillsPaused=not rank(p,"q"),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
-                focus=p.get("focus"),flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
+                focus=p.get("focus"),manual=p.get("manual",False),flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -264,9 +265,21 @@ class Arena:
         self.barrels=[b for b in self.barrels if b["p"] is not p]
         self.zones=[z for z in self.zones if z["p"] is not p]
 
+    def select_target(self,p,target_id):
+        if not p["alive"]:return
+        if target_id is None:
+            p.update(manual=False,focus=None)
+            return
+        for v in self.targets(p):
+            if v["id"]!=target_id:continue
+            if self.api.allies(p,v) or v.get("hidden",0)>self.now:return
+            if dist(pos(p),pos(v))<=LOCK_RANGE:
+                p.update(manual=True,focus=target_id)
+            return
+
     def auto_attack(self,p):
         if not p["alive"]:
-            p["focus"]=None
+            p.update(focus=None,manual=False)
             return
         ready=(not p["dodge"] and all(end<=self.now for end in (
             p.get("hidden",0),p["cd"].get("a",0),p.get("root",0),
@@ -281,12 +294,17 @@ class Arena:
             if not current and not ready:continue
             if self.api.allies(p,v) or v.get("hidden",0)>self.now:continue
             d=dist(origin,pos(v))
+            if current and p.get("manual") and d<=LOCK_RANGE:
+                if d>AUTO_RANGE or not self.api.clear_shot(self.room,origin,pos(v)):return
+                target=v
+                break
             if d>AUTO_RANGE:continue
             priority=(not current,v["hp"]+v.get("shield",0)>damage,d)
             if best is not None and priority>=best:continue
             if not self.api.clear_shot(self.room,origin,pos(v)):continue
             best,target=priority,v
             if current:break
+        if not target or target["id"]!=locked:p["manual"]=False
         p["focus"]=target["id"] if target else None
         if ready and target and not target.get("dodge"):
             self.cast(p,"a",atan2(target["y"]-p["y"],target["x"]-p["x"]))
@@ -371,6 +389,7 @@ class Arena:
                 else:
                     self.projectile(p,a,"a",damage,length,960,8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
+                    if p.get("manual"):self.shots[-1]["target"]=p["focus"]
 
     def explode(self,b):
         if not b["end"]:return
@@ -434,6 +453,7 @@ class Arena:
             end=max(0,((index+1)*travel/count-extra)/duration) if duration else 0
             first,victim=2,None
             for v,(mx,my) in targets:
+                if "target" in b and v["id"]!=b["target"]:continue
                 reach=BODY_RADIUS+b["r"]
                 dx=start_x-v["x"]+mx*(1-u)
                 dy=start_y-v["y"]+my*(1-u)
@@ -449,7 +469,7 @@ class Arena:
                 if landed and b["slot"]=="arc":
                     self.api.arc_jump(self.room,p,v,self.now,self)
                 if landed and b["slot"]=="r":
-                    if v["hp"]>0 and dist(pos(p),pos(v))<=AUTO_RANGE:
+                    if not p.get("manual") and v["hp"]>0 and dist(pos(p),pos(v))<=AUTO_RANGE:
                         p["focus"]=v["id"]
                     self.emit("void",id=p["id"],x=x,y=y)
                 if landed and b["slot"]=="e" and v["hp"]:
@@ -495,7 +515,11 @@ class Arena:
             self.emit("thunder",id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
             for v in list(self.targets(owner)):
                 if dist(pos(v),pos(z))<=z["r"]:
-                    self.hit(owner,v,z["damage"],"thunder",atan2(v["y"]-z["y"],v["x"]-z["x"]))
+                    angle=atan2(v["y"]-z["y"],v["x"]-z["x"])
+                    if self.hit(owner,v,z["damage"],"thunder",angle) and v["hp"]>0:
+                        until=self.now+.8
+                        v.update(stun_end=max(until,v.get("stun_end",0)),root=max(until,v.get("root",0)),
+                                 rope=None,hook_until=0,flight_end=0)
             return False
         if z["slot"]=="sigil":return spells.resolve(self,z,BODY_RADIUS,cap)
         if z["slot"]=="wave":return self.advance_wave(z)

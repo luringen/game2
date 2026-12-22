@@ -21,6 +21,7 @@ for(const [key,color] of [
     ?["Soul Hook","Catch and reel in a target, then stun for 1s.",8,0,8,"hook"]
     :["Short Fuse","Place a barrel. Shoot it or wait for the explosion.",54,0,8,"bomb"]];
   const skills=arsenal[key].slice(0,3).map((s,i)=>s?[s[0],s[1],0,0,s[2],s[3]]:base[i]);
+  if(key==="jarl")skills[1]=["Thunderfall","After 1s, deal 44 damage and stun for 0.8s.",44,0,5,"arc"];
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
 export const gates=[[1],[1],[1]],portGates=gates;
@@ -59,7 +60,20 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  if(mouse.hookTap||touch?.taps.has("thunder"))send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
+  if(mouse.hookTap||touch?.taps.has("target")){
+    const point=touch?{x:f.x+310*Math.cos(f.angle),y:f.y+310*Math.sin(f.angle)}:cursor;
+    let target=null,best=1;
+    const consider=(id,x,y)=>{
+      const score=((point.x-x)/36)**2+((point.y-y+12)/46)**2;
+      if(score<=best){best=score;target=id}
+    };
+    if(g.phaseName!=="hub")for(const v of g.fighters){
+      if(v===f||v.id===g.netId||v.respawn||v.hp<=0||v.hero?.hidden||(f.team&&v.team===f.team))continue;
+      consider(v.id,v.x,v.y);
+    }
+    for(const [id,,x,y,hp] of g.battle?.units||[])if(hp>0)consider(id,x,y);
+    if(target!=null||h.manual)g.net.send({t:"cast",slot:"target",target});
+  }
   if(f.vector&&(h.skillsPaused||f.vector.key!==key))f.vector=null;
   if(f.vector){
     const v=f.vector;
@@ -76,6 +90,10 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f["held"+slot]=down;
     if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
+    if(slot==="e"&&key==="jarl"){
+      send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
+      continue;
+    }
     if(h.skillsPaused)continue;
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};

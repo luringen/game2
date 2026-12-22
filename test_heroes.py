@@ -189,7 +189,7 @@ class Deathmatch(TestCase):
 
     def setUp(self):
         # Isolate manual spell damage in the legacy kit tests.
-        if self._testMethodName!="test_auto_range":
+        if self._testMethodName not in ("test_auto_range","test_manual_target"):
             self.enterContext(patch.object(heroes.Arena,"auto_attack",lambda sim,p:None))
         # Keep exercising the saved kits while they are disabled in live play.
         self.enterContext(patch.object(heroes,"ACTIVE_KITS",set(heroes.KITS)))
@@ -671,6 +671,33 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"dash",0)
         self.assertEqual(p["dashes"],[now+20])
 
+    def test_manual_target(self):
+        p=self.wick
+        self.room.update(phase="hub",players={p["id"]:p})
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        p.update(look="jarl",x=3100,y=502,dodge=False,root=0)
+        heroes.reset(p,True)
+        near,far=sim.units[:2]
+        near.update(x=3240,y=502,home=(3240,502))
+        sim.select_target(p,far["id"])
+        sim.auto_attack(p)
+        sim.cast(p,"s",0)
+        for shot in sim.shots:
+            sim.advance(shot,.4)
+        self.assertEqual(p["focus"],far["id"])
+        self.assertEqual(near["hp"],near["cap"]-39)
+        self.assertEqual(far["hp"],far["cap"]-32)
+        p.update(x=2900)
+        sim.now+=1
+        sim.shots.clear()
+        sim.auto_attack(p)
+        self.assertFalse(sim.shots)
+        sim.select_target(p,None)
+        sim.auto_attack(p)
+        self.assertEqual(p["focus"],near["id"])
+        self.assertFalse(p["manual"])
+
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
@@ -687,6 +714,9 @@ class Deathmatch(TestCase):
         sim.now=self.now+1
         self.assertFalse(sim.update_zone(zone,.05))
         self.assertEqual(v["hp"],hp-44)
+        self.assertAlmostEqual(v["stun_end"]-sim.now,.8)
+        self.assertEqual(v["root"],v["stun_end"])
+        self.assertLessEqual(sim.units[0].get("stun_end",0),sim.now)
 
     def test_shatter(self):
         p=self.wick

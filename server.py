@@ -3342,6 +3342,9 @@ async def handle_message(session, writer, host, raw):
             battle=room.get("battle")
             if battle and player.get("hero_key")==player["look"] and battle.practice==(room["phase"]=="hub"):
                 battle.now=combat_time(room)
+                if msg.get("slot")=="target":
+                    battle.select_target(player,msg.get("target"))
+                    return
                 battle.cast(player,msg.get("slot"),num(msg.get("a")),num(msg.get("d"),300),num(msg.get("drag"),num(msg.get("a"))))
             return
         if kind not in ("state","spawn","mode","say"):return
