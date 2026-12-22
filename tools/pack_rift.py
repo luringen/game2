@@ -65,7 +65,7 @@ for ob in scene.objects:
                     *(ids+[0]*(4-len(ids))), *(weights+[0]*(4-len(weights)))))
             indices.extend(struct.pack("<H", seen[key]))
     parts.append(dict(name=ob.name.lower(), vertices=encode(vertices), indices=encode(indices)))
-(out/"rift.json").write_text(json.dumps(dict(parts=parts, joints=len(bones), clips=clips),separators=(",",":")))
+(out/"rift.json").write_text(json.dumps(dict(parts=parts, joints=len(bones), bones=[b.name for b in bones], clips=clips),separators=(",",":")))
 rig.animation_data.action = bpy.data.actions["Idle"]
 scene.frame_set(0)
 scene.render.engine = "CYCLES"

@@ -8,7 +8,7 @@ layout(location=3) in vec4 paint;
 layout(location=4) in vec4 bone;
 layout(location=5) in vec4 weight;
 uniform mat4 joints[16];
-uniform vec4 view;
+uniform vec2 view;
 out vec3 n;
 out vec2 tex;
 out vec4 dye;
@@ -16,11 +16,6 @@ void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
   vec3 p=(skin*vec4(position/16384.,1.)).xyz;
-  // Rock the boots in opposite phases while moving.
-  float leg=1.-smoothstep(-.77,-.32,p.z);
-  float stepY=view.z*sign(p.x)*leg;
-  p.y+=stepY*.19;
-  p.z+=max(0.,view.w*sign(p.x))*.105*leg;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
   mat3 cam=transpose(mat3(side,.875*up-.484*forward,.484*up+.875*forward));
@@ -59,6 +54,59 @@ export function drawRift(c,f,t,flash){
   c.restore();
   return {x:0,y:0};
 }
+// Apply a rigid adjustment around a body-space pivot to the sampled skin matrices.
+// The weapon and both grips always share the same shoulder transform.
+function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
+  const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
+  const h=Math.cos(roll),k=Math.sin(roll);
+  for(const start of group){
+    for(let i=start;i<start+16;i+=4){
+      const w=pose[i+3],x=pose[i],y=pose[i+1],z=pose[i+2]-pivot*w;
+      const side=h*x+k*z,up=h*z-k*x,front=u*y-v*up;
+      pose[i]=c*side-s*front+dx*w;
+      pose[i+1]=s*side+c*front+dy*w;
+      pose[i+2]=v*y+u*up+(pivot+dz)*w;
+    }
+  }
+}
+
+function locomotion(bones){
+  const group=(...names)=>names.map(name=>bones.indexOf(name)*16);
+  const left=group("Boot.L"),right=group("Boot.R"),hips=group("Hips");
+  const head=group("Head"),cape=group("Mantle");
+  const torso=group("Spine","Upper.L","Grip.L","Hand.L","Upper.R","Grip.R","Hand.R","Weapon");
+  return (pose,f,t,a,blend,slot)=>{
+    const phase=f.stride||0,rush=f.lunge||0,turn=f.turnLean||0;
+    const stride=(f.airborne?0:f.gait||0)*(1-.8*rush);
+    const gait=stride*(1-blend*(slot==="e"||slot==="r"?1:.48));
+    const free=1-blend,run=f.runWeight||0;
+    const x=f.walkX||0,y=f.walkY||0,len=Math.max(.15,Math.hypot(x,y));
+    const forward=(x*Math.cos(a)+y*Math.sin(a))/len;
+    const side=(y*Math.cos(a)-x*Math.sin(a))/len;
+    const swing=Math.sin(phase)*gait,pass=Math.cos(phase)*gait;
+    const reach=.22+.083*run;
+    for(const sign of [-1,1]){
+      const lift=Math.max(0,sign*pass);
+      const step=sign*swing*reach;
+      // Shorten the inward step so the boots don't cross during strafes.
+      adjust(pose,sign>0?left:right,-.42,-side*gait*.15,
+        -.28*forward*step-.18*lift,-.21*side*step,
+        side*step*.44,-forward*step,lift*(.105+.052*run));
+    }
+    const shift=.049*pass-.04*turn*free;
+    const dip=-.044*gait-.026*Math.cos(phase*2)*gait-.09*(f.land||0);
+    const twist=.17*swing*forward-.105*turn*free;
+    const lean=(.145*forward*gait+.24*rush)*free;
+    const bank=.09*side*gait+.07*pass-.09*turn*free;
+    adjust(pose,hips,-.24,-twist*.7,0,-.045*pass,shift,0,dip);
+    adjust(pose,torso,-.2,twist,lean,bank,shift,0,dip);
+    adjust(pose,head,.43,twist*.28,lean*.35,bank*.4,
+      shift+.59*bank,-.59*lean,dip*.7);
+    adjust(pose,cape,.24,-.2*pass+.24*turn*free,
+      .26*gait+.095*Math.sin(phase*2-.8)*gait+.28*rush+.04*Math.sin(t*3)*free,
+      bank*.45,shift+.36*bank,-.32*lean,dip);
+  };
+}
 async function load(){
   const data=await (await fetch("img/rift.json")).json();
   const canvas=document.createElement("canvas");
@@ -95,20 +143,26 @@ async function load(){
   const clips={};
   for(const [name,value] of Object.entries(data.clips))clips[name]=new Float32Array(bytes(value).buffer);
   const size=data.joints*16,pose=new Float32Array(size);
+  const move=locomotion(data.bones);
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();render=null});
   canvas.addEventListener("webglcontextrestored",()=>load().catch(console.warn));
   render=(c,f,t,flash)=>{
     const cast=f.riftCast,age=t-(cast?.time??-10),clip=clips[names[cast?.slot]];
     const acting=clip&&age>=0&&age*60<clip.length/size-1;
-    const seq=acting?clip:clips.Idle,frame=acting?age*60:(t*60)%(seq.length/size-1);
-    const first=Math.floor(frame)*size,frac=frame%1;
-    for(let i=0;i<size;i++)pose[i]=seq[first+i]*(1-frac)+seq[first+size+i]*frac;
-    const aim=f.visualAim??f.angle,phase=f.stride||0,gait=acting?0:f.gait||0;
-    const blend=acting?Math.min(1,age*18,(seq.length/size-1-frame)/7):0;
+    const idle=clips.Idle,rest=(t*60)%(idle.length/size-1),base=Math.floor(rest)*size;
+    const frame=acting?age*60:0,first=Math.floor(frame)*size,frac=frame%1;
+    const fade=acting?Math.min(1,frame/6,(clip.length/size-1-frame)/9):0;
+    const blend=fade*fade*(3-2*fade);
+    for(let i=0;i<size;i++){
+      const neutral=idle[base+i]*(1-rest%1)+idle[base+size+i]*(rest%1);
+      pose[i]=acting?neutral*(1-blend)+(clip[first+i]*(1-frac)+clip[first+size+i]*frac)*blend:neutral;
+    }
+    const aim=f.visualAim??f.angle;
     const a=blend?aim+blend*Math.atan2(Math.sin(cast.a-aim),Math.cos(cast.a-aim)):aim;
+    move(pose,f,t,a,blend,cast?.slot);
     gl.uniformMatrix4fv(joints,false,pose);
-    gl.uniform4f(view,Math.cos(a),Math.sin(a),Math.sin(phase)*gait,Math.cos(phase)*gait);
+    gl.uniform2f(view,Math.cos(a),Math.sin(a));
     gl.uniform2f(light,flash||0,acting?blend:.08);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const p of parts){

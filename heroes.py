@@ -22,7 +22,7 @@ KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 RIFT = {"a":(15,.85,120), "s":(24,3.8,750), "q":(19,7.5,160),
-        "e":(28,8,450), "r":(52,50,280)}
+        "e":(28,8,450), "r":(52,20,280)}
 RIFT_DELAY = {"a":.25,"q":.35,"e":.5,"r":.65}
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240

@@ -271,7 +271,7 @@ class Deathmatch(TestCase):
         self.assertEqual([h-v["hp"] for h,v in zip(hp,targets)],[52,42,0])
         self.assertEqual(heroes.movement(self.rook,self.now),.65)
         self.assertLessEqual(self.rook.get("stun_end",0),self.now)
-        self.assertAlmostEqual(p["cd"]["r"]-self.now,49.35)
+        self.assertAlmostEqual(p["cd"]["r"]-self.now,19.35)
 
     def test_rift_engage(self):
         p=self.spawn_rift()
