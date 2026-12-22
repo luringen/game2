@@ -914,7 +914,7 @@ export class Game {
         life: 0.35, max: 0.35, s: 10, color: "#ef6b4a", kind: "spark", rot: 0,
       });
     }
-    sfx.dodge();
+    sfx.dodge(f.look.key);
     for (let i = 0; i < 7; i++) {
       this.particles.push({
         x: f.x,

@@ -39,13 +39,27 @@ kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",h
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
+// Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
+const tempestCasts={r:"thunderpiercer",q:"storm-spiral",mobility:"stormflight"};
+function tempestSound(g,f,clip,x,y,offset=0){
+  if(!g.player)return;
+  const distance=Math.hypot(x-g.player.x,y-g.player.y);
+  const volume=f?.isPlayer?1:.42*Math.max(0,1-(distance/900)**2);
+  if(volume>0)sfx.playEffect(clip,volume,{offset});
+}
+
 
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
   // Targeted lightning uses zone snapshots instead of projectile cast events.
   if(prev&&p.look==="jarl"){
-    if(p.hero.thunder>prev.thunder)f.fallAt=g.time;
+    if(p.hero.thunder>prev.thunder){
+      f.fallAt=g.time;
+      // Join the wind-up at the same point as the ground indicator, even on a late snapshot.
+      const zone=g.battle?.zones?.find(z=>z[0]===p.id&&z[1]==="thunder");
+      if(zone)tempestSound(g,f,"gather",zone[2],zone[3],Math.max(0,1-zone[5]));
+    }
     if(prev.bolts>p.hero.bolts&&prev.wrath>.1)f.boltAt=g.time;
   }
   if(prev&&prev.weapon!==p.hero.weapon)f.swapAt=g.time;
@@ -232,21 +246,23 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){
         g.shake=4;
-        if(m.look!=="ember")sfx.cue(26);
+        if(m.look!=="ember"&&m.look!=="jarl")sfx.cue(26);
       }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(audible){
-      if(m.look==="ember"&&m.slot==="a"){
+      if(m.look==="jarl"&&m.slot==="a"){
+        f.boltVoice=(f.boltVoice||0)%3+1;
+        tempestSound(g,f,"storm-bolt-"+f.boltVoice,f.x,f.y);
+      }else if(m.look==="jarl"&&tempestCasts[m.slot]){
+        tempestSound(g,f,tempestCasts[m.slot],f.x,f.y);
+      }else if(m.look==="ember"&&m.slot==="a"){
         sfx.fireball(f.fireballAlt,f.isPlayer?1:.32);
         f.fireballAlt=!f.fireballAlt;
       }else if(m.look==="ember"&&m.slot==="r"){
         sfx.infernoLance(f.isPlayer?1:.32);
-      }else if(m.look==="jarl"&&m.slot==="q"){
-        sfx.brush(.32,320,1900,f.isPlayer?.12:.045);
-        sfx.pulse(185,.18,f.isPlayer?.08:.03);
       }else if(m.look==="wick"&&m.slot==="e"){
         sfx.hook(.58,f.isPlayer?1:.4);
       }else if(m.look==="wick"&&m.slot==="q"){
@@ -281,15 +297,22 @@ export function heroEvent(g,m){
     const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
   }else if(m.kind==="wrath"){
+    if(f)f.wrathStrike=0;
+    tempestSound(g,f,"wrath",m.x,m.y);
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<900){
-      sfx.brush(.6,160,1650,.10);sfx.pulse(116,.45,.11);
       g.spark(m.x,m.y,"#ffdf86",22);
     }
   }else if(m.kind==="thunder"||m.kind==="bolt"){
+    // These are zone releases, independent of how many targets were hit.
+    let clip="thunderfall";
+    if(m.kind==="bolt"){
+      const strike=(f?.wrathStrike||0)%3+1;
+      if(f)f.wrathStrike=strike;
+      clip="strike-"+strike;
+    }
+    tempestSound(g,f,clip,m.x,m.y);
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){
       g.spark(m.x,m.y,"#8afaff",14);
-      sfx.brush(.22,2100,140,.08);
-      sfx.pulse(94,.26,.12);
     }
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);

@@ -1,5 +1,10 @@
 export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
+const tempestClips=[
+  "storm-bolt-1","storm-bolt-2","storm-bolt-3","thunderpiercer","storm-spiral",
+  "gather","thunderfall","wrath","strike-1","strike-2","strike-3","stormflight","slipstream"
+];
+
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, time);
@@ -29,7 +34,7 @@ export class Sfx {
     // unused, Gear, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
     // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
     // 25 Arc Cannon, 26 Void Sniper.
-    this.buffers=[];
+    this.buffers=Object.create(null);
     this.ctx = null;
     this.master = null;
     this.noise = null;
@@ -291,13 +296,15 @@ export class Sfx {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
-      for(const [i,name] of [
-        [30,"challenger.mp3"],[32,"play.mp3"],[33,"Wick-Triple.wav"],[34,"Dash1-solo.wav"],[35,"Star-Tide.wav"],
-        [36,"floraphonic-fireball-whoosh-1-179125.mp3"],[37,"floraphonic-fireball-whoosh-2-179126.mp3"],
-        [38,"yodguard-fire-magic-6-378641.mp3"]
+      for(const [i,path] of [
+        [30,"update/challenger.mp3"],[32,"update/play.mp3"],[33,"update/Wick-Triple.wav"],
+        [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
+        [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
+        [38,"update/yodguard-fire-magic-6-378641.mp3"],
+        ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
-        fetch("sfx/update/"+name).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
-          .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",name));
+        fetch("sfx/"+path).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+          .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
       }
       const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
       for(let i=1;i<=29;i++)if(![3,8,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
@@ -380,8 +387,8 @@ export class Sfx {
     src.stop(t + 0.22);
   }
 
-  dodge() {
-    this.playEffect(34);
+  dodge(look) {
+    this.playEffect(look==="jarl"?"slipstream":34);
   }
 
   powerup() {
@@ -396,18 +403,22 @@ export class Sfx {
 
   infernoLance(volume=1) {
     // The effect decays in one second. Fade out the long noise floor.
-    this.playEffect(38,volume*.76,1);
+    this.playEffect(38,volume*.76,{fadeAt:1});
   }
 
-  playEffect(index,volume=1,fadeAt=null) {
+  playEffect(index,volume=1,{fadeAt,offset=0}={}) {
     const buffer=this.buffers[index];
-    if(!buffer)return;
+    if(!buffer||offset>=buffer.duration||volume<=0)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
-    if(volume===1&&fadeAt==null)source.connect(this.master);
+    if(volume===1&&fadeAt==null&&!offset)source.connect(this.master);
     else{
       const gain=this.ctx.createGain();
       gain.gain.value=volume;
+      if(offset){
+        gain.gain.setValueAtTime(0,this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(volume,this.ctx.currentTime+.012);
+      }
       if(fadeAt!=null){
         const fade=this.ctx.currentTime+fadeAt;
         gain.gain.setValueAtTime(volume,fade);
@@ -415,7 +426,7 @@ export class Sfx {
       }
       source.connect(gain);gain.connect(this.master);
     }
-    source.start();
+    source.start(0,offset);
     if(fadeAt!=null)source.stop(this.ctx.currentTime+fadeAt+.25);
   }
 
