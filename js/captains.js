@@ -66,9 +66,11 @@ void main(){
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
   float rim=pow(1.-abs(N.z),2.);
   vec3 lit=base*(.55+.72*smoothstep(-.6,.85,key));
+  vec2 rm=vec2(0.);
+  float glint=0.;
   if(materials){
-    vec2 rm=texture(metalMap,tex).gb;
-    float glint=pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(50.,7.,rm.x));
+    rm=texture(metalMap,tex).gb;
+    glint=pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(50.,7.,rm.x));
     lit+=base*.08+mix(vec3(.045),base*.43,rm.y)*glint;
   }
   lit+=rim*(materials?vec3(.27,.14,.15):vec3(.18,.22,.46))*(.55+.45*N.y);
@@ -76,15 +78,32 @@ void main(){
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
   if(storm.y==1.){
+    // Astral Warden: blue-black tempered steel. Separate the neutral
+    // alloy from the saturated crystal inlays and the living storm.
+    float value=dot(base,vec3(.25,.62,.13));
+    float alloy=1.-smoothstep(.085,.245,base.b-min(base.r,base.g));
+    float plate=max(alloy,smoothstep(.35,.8,rm.y))*(1.-smoothstep(.19,.36,base.b-base.g));
+    float trim=smoothstep(.49,.86,value);
+    // Keep the chain, anchor and buckle readable at combat zoom.
+    float clasp=1.-smoothstep(.10,.18,abs(rest.x));
+    float highPoint=clasp*(1.-smoothstep(-.31,-.18,rest.y));
+    trim=max(trim,highPoint*smoothstep(.24,.76,value)*.85);
+    vec3 steel=vec3(.018,.023,.041)+vec3(.29,.36,.48)*value*value;
+    steel=mix(steel,vec3(.75,.83,.97)*value,trim*.8);
+    vec3 finish=steel*(.57+.73*smoothstep(-.5,.84,key));
+    finish+=vec3(.44,.55,.72)*glint*(.32+.68*rm.y);
+    finish+=vec3(.22,.31,.52)*rim*(.64+.3*N.y);
+    finish+=vec3(.095,.039,.18)*light.y*max(0.,-N.y);
+    lit=mix(lit,finish,plate);
     float arc=sin(storm.x*5.-rest.z*17.+rest.x*6.);
     float rune=smoothstep(.15,.55,base.b-max(base.r,base.g)*.62);
     float flux=1.-smoothstep(-.89,-.35,rest.z);
-    lit+=rune*(.2+.22*light.y+.14*arc+flux*.26)*vec3(.34,.45,1.);
+    lit+=(1.-plate)*rune*(.2+.22*light.y+.14*arc+flux*.26)*vec3(.34,.45,1.);
     // Catch cold light under the hood without recolouring the silver trim.
     float mask=(1.-smoothstep(.14,.205,abs(rest.x)))*smoothstep(.39,.55,rest.z)
               *(1.-smoothstep(.66,.72,rest.z))*(1.-smoothstep(-.035,.04,rest.y));
     lit+=mask*base*vec3(.42,.88,.6);
-    lit+=rim*vec3(.08,.14,.29);
+    lit+=(1.-plate)*rim*vec3(.08,.14,.29);
   }else{
     float ember=smoothstep(.22,.57,base.r-max(base.g,base.b))*smoothstep(.42,.85,base.r);
     float pulse=.55+.3*sin(6.*storm.x-11.*rest.z)+.68*light.y;
