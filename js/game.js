@@ -729,6 +729,7 @@ export class Game {
     // Clamp the final step to the fraction of dash time still available.
     const dashStep = dashDistance(f,dt);
     if (this.chatOpen || this.consoleOpen || this.menuOpen) {
+      f.vector=null;
       f.spaceLock = true;
       f.hookLock = true;
       if (f.grapple) this.pullGrapple(f, dt);
@@ -737,7 +738,8 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
-    const hook = mouse.right || mouse.hookTap || touch?.taps.has("hook");
+    const hook = pressed("Space");
+    const dash = pressed("ShiftLeft")||pressed("ShiftRight");
     const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
     let my = touch?.y || 0;
@@ -750,7 +752,7 @@ export class Game {
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
-      if(mx||my||hook||firing||f.wall||f.grapple||f.dodgeT||pressed("Space")||
+      if(mx||my||hook||dash||mouse.hookTap||firing||f.wall||f.grapple||f.dodgeT||pressed("Space")||
          pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))f.seat=null;
       else if(this.input.buffer?.has("KeyF")&&!f.root){
         const index=freeSeat(f,this.fighters);
@@ -787,14 +789,14 @@ export class Game {
       return;
     }
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
-    if(pressed("Space")&&!f.spaceLock)f.dashIntent=this.time+.11;
+    if(dash&&!f.spaceLock)f.dashIntent=this.time+.11;
     if(hook&&!f.hookLock)f.hookIntent=this.time+.11;
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
       this.startDodge(f,mx,my);
       this.stateAcc=.05;
     }
-    f.spaceLock = keys.has("Space");
+    f.spaceLock = dash;
     if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"){
       f.hookIntent=0;
       this.fireGrapple(f);
@@ -1615,6 +1617,13 @@ export class Game {
       if(!flying)for (const box of this.blocks) {
         if(ent.x+ent.r<=box.x||ent.x-ent.r>=box.x+box.w||ent.y+ent.r<=box.y||ent.y-ent.r>=box.y+box.h)continue;
         pushOut(ent,box);
+      }
+      for(const z of this.battle?.magic||[]){
+        if(!z[9])continue;
+        for(const [x,y] of z[9]){
+          const d=Math.hypot(ent.x-x,ent.y-y);
+          if(d>0&&d<41){ent.x=x+41*(ent.x-x)/d;ent.y=y+41*(ent.y-y)/d}
+        }
       }
       if(this.place==="arena"&&this.mode==="dm")hullContact(ent.x,ent.y,ent.r,ent);
       if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
@@ -2895,6 +2904,10 @@ export class Game {
   }
 
   fireGrapple(f) {
+    if(kits[f.look.key]?.move){
+      this.net?.send({t:"cast",slot:"move",a:f.angle});
+      return;
+    }
     const range=f.hero?.hookRange??GRAPPLE_RANGE;
     const hit = this.rayBlock(f.x, f.y, f.angle, range);
     sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);

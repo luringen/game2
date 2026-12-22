@@ -160,16 +160,17 @@ body #lobby #join, body #lobby #picker {
 #lobby #picker #play {left:33.8%;top:87.2%;width:32.4%;height:10%;border-radius:4cqw}
 #lobby #picker #details {left:59.4%;top:14%;width:32.4%;height:35%;border-radius:3cqw}
 #lobby #picker #details:hover {backdrop-filter:brightness(1.09)}
-/* Two illustrations have outdated timings. Keep the original icon and title. */
+/* Cover the previous ability printed on each pirate illustration. */
 #lobby #picker #details span {
-  position:absolute;display:flex;align-items:center;text-align:left;
-  color:#fff1cf;font:normal 1.84cqw/1.1 Georgia,serif;text-shadow:0 2px 3px black;
-  inset:59% 3% 14% 40%;padding-left:.5cqw;background:linear-gradient(110deg,#030608,#020b0b);
-}
-#lobby #picker[data-hero=tick] #details span {
-  inset:62% 4% 8% 41%;padding-left:.44cqw;font-size:1.75cqw;background:linear-gradient(110deg,#050808,#020d11);
+  position:absolute;inset:5%;display:grid;grid-template-columns:21% 15% 1fr;align-items:center;
+  text-align:center;padding:1cqw;border:1px solid #bf9859;border-radius:1.9cqw;
+  color:#fff1cf;font:normal 1.65cqw/1.2 Georgia,serif;text-shadow:0 2px 3px black;
+  background:radial-gradient(ellipse at top,#163746,#03080e 82%);
 }
 
+#lobby #picker #details b {font-size:1.24cqw;color:#ffda8b}
+#lobby #picker #details i {font:normal 1.4cqw Georgia,serif;text-align:left}
+#lobby #picker #details canvas {width:1.85cqw;height:1.85cqw;justify-self:center}
 .hatch {
   position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;
   display:flex;z-index:5;container-type:inline-size;

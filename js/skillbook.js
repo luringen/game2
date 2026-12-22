@@ -1,0 +1,44 @@
+// Q, E, R and optional movement. Each entry is [name, description, cooldown, icon].
+export const arsenal = {
+  "hex":[
+    ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
+    ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
+    ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
+  "jarl":[
+    ["Gale Blade","Launch enemies into the air with a piercing tornado.",7,"wave"],
+    ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],
+    ["Hurricane Cross","Strike an X. Slam airborne enemies for double damage and a 1s stun.",23,"barrage"],
+    ["Cloudstep","Surge forward in the direction you aim.",8,"jet"]],
+  "rook":[
+    ["Blood Harpoon","Chain the first victim to a nearby enemy for 4s.",8,"hook"],
+    ["Ruby Ricochet","Bounce up to three times for extra speed and damage. Hits echo across chains.",5,"bomb"],
+    ["Crimson Tide","Sweep a crescent forward. All victims share incoming damage for 4s.",26,"wave"]],
+  "riptide":[
+    ["Breaker Kick","Launch enemies backward. Collisions knock other enemies airborne.",7,"slam"],
+    ["Meteor Dive","Land after 0.4s. The center crits and stuns.",8,"bomb"],
+    ["Kinetic Comet","Charge for 0.4s, drag enemies across the deck and detonate at the end.",27,"jet"],
+    ["Reef Rush","Lunge in your aim direction.",8,"wave"]],
+  "tick":[
+    ["Stasis Grenade","Freeze the dome after 0.8s. Stops enemies for 1.2s.",9,"rewind"],
+    ["Clock Knife","Recast to blink and spin. Double spin damage against frozen targets.",6,"blade"],
+    ["Chrono Beam","Freeze for 2s. A second beam releases stored damage at the same spot.",28,"rewind"],
+    ["Rewind","Return to your position and health 3 seconds ago.",10,"rewind"]],
+  "pearl":[
+    ["Lunar Pulse","Hold Q and drag to choose the push direction of your wave.",7,"wave"],
+    ["Prism Laser","Split a laser into three rays at a wall or mirror.",5,"pierce"],
+    ["Mirror Gate","For 4s, shots crossing this mirror fan into three faster projectiles.",23,"twin"],
+    ["Mirror Veil","Hide for 3s. Your double fires with you. Recast Space to return.",11,"twin"]],
+  "brine":[
+    ["Crystal Rampart","Raise a curved wall for 4s and displace enemies.",9,"hull"],
+    ["Ice Volley","Five shards. Break your wall to send a hailstorm through it.",5,"mist"],
+    ["Cataclysm","Throw a hammer. A crystal prison closes and bursts inward after 1.2s.",26,"slam"]],
+  "echo":[
+    ["Gravity Spear","Carry a victim backward. Pin against terrain for 1.5s.",7,"pierce"],
+    ["Void Volley","Seven orbs. Pin first or close the distance for maximum damage.",5,"barrage"],
+    ["Omega Beam","Pierce the whole map after 0.7s. Execute pinned or stunned targets.",27,"sniper"],
+    ["Night Pounce","Leap forward toward your aim.",7,"jet"]],
+  "wick":[null,null,["Lantern Wake","Detonate three ghost flames in sequence. Each steals health.",23,"curse"]],
+  "dredge":[null,null,["Abyssal Barrage","Three overlapping depth blasts across your aim line.",25,"bomb"]],
+  "jet":[null,["Venom Star","Throw a piercing star that slows targets for 2s.",6,"pierce"],["Jade Tempest","Three staggered fans of throwing stars.",22,"barrage"],["Rocket Boots","Sprint for 1s at 235% speed.",8,"jet"]],
+  "astra":[null,["Tidal Wall","A wave launches enemies for 0.75s.",10,"wave"],["Shellquake","Pull enemies in, then stun them with a second shockwave.",25,"slam"],["Sky Ascension","Fly for 2s with invulnerability and 55% extra speed.",16,"wave"]]
+};

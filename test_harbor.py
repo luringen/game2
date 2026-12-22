@@ -56,6 +56,14 @@ class PortTest(unittest.TestCase):
         self.assertGreater(v["wind"],self.now)
         return v
 
+    def test_wave_launches_camp_guards(self):
+        v=self.sim.units[0]
+        self.a.update(look="astra",x=v["x"]-100,y=v["y"])
+        heroes.reset(self.a)
+        self.sim.cast(self.a,"e",0)
+        self.sim.tick(.15,self.now+.15)
+        self.assertGreater(v["air"],self.now+.15)
+
     def test_melee_tell(self):
         v=self.encounter("crab")
         hp=self.a["hp"]
@@ -112,8 +120,9 @@ class PortTest(unittest.TestCase):
         import math
         for p in self.room["players"].values():
             i=p["port"]
-            self.sim.cast(p,"hook",math.pi if i in (0,3) else 0)
-            self.assertGreater(p["hook_until"],self.sim.now)
+            if not heroes.arcana.skill(p["look"],"move"):
+                self.sim.cast(p,"hook",math.pi if i in (0,3) else 0)
+                self.assertGreater(p["hook_until"],self.sim.now)
             self.sim.cast(p,"dash",0)
             self.assertGreater(p["dash_end"],self.sim.now)
             self.sim.push(p,math.pi/2,1200)

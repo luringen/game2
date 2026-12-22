@@ -1,3 +1,4 @@
+import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
@@ -158,6 +159,7 @@ function shot(c,[id,owner,key,slot,x,y,a,r,speed],g,t){
   }
   if(key==="wick"&&slot==="e")return soulChain(c,source,x,y,t);
   c.save();c.translate(x,y);c.rotate(a);
+  if(missile(c,slot,color,t,r)){c.restore();return}
   if(special){
     roundArt(c,key,slot==="arc",t,id);
     c.restore();return;
@@ -234,6 +236,7 @@ export function battleArt(c,g){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   if(b.orbs)practiceDeck(c,b,t);
+  magicArt(c,g,t);
   for(const f of g.fighters){
     if(f.look.key!=="jet"&&!f.embers?.length)continue;
     const trail=f.embers??=[];

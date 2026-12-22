@@ -101,14 +101,6 @@ canvas.addEventListener("mousedown", event => {
   pointerPos(event);
   input.mouse.hookTap = true;
 });
-// Mouse 5 remains an alternate hook binding.
-for(const type of ["mousedown","mouseup","auxclick"]){
-  window.addEventListener(type,event=>{
-    if(event.button!==4 || !["play","hub"].includes(game.phaseName))return;
-    event.preventDefault();
-    if(type==="mousedown")input.mouse.hookTap=true;
-  },true);
-}
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
@@ -212,16 +204,12 @@ window.addEventListener("keydown", (event) => {
     game.tryUse(game.player);
     return;
   }
-  if(event.code==="ShiftLeft"||event.code==="ShiftRight"){
-    if(!event.repeat)game.setWall(true);
-    return;
-  }
   if (event.code === "Enter" && game.phase === "play") {
     event.preventDefault();
     openChat();
     return;
   }
-  if(["KeyF","KeyQ","KeyE","KeyR","Digit1","Digit2","Space"].includes(event.code)&&!event.repeat){
+  if(["KeyF","KeyQ","KeyE","KeyR","ShiftLeft","ShiftRight","Space"].includes(event.code)&&!event.repeat){
     input.buffer??=new Set();input.buffer.add(event.code);
   }
   if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
@@ -366,30 +354,28 @@ function selectLook(look) {
     neighbour.src=asset(wrap(index+delta));
   }
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
-  const [name,detail,,,cooldown,icon]=kit.skills[1];
-  const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
-  title.textContent="E   "+name+"  \u00b7  "+cooldown+"s";
-  body.textContent=detail;
-  ability.setAttribute("aria-label",look.name+" - "+title.textContent+" - "+detail);
-  const correction={rook:"Steal life for 5 seconds.",echo:"Fight with claws for 10s.",jet:"Sprint at high speed for 1 second.",tick:"Rewind yourself 3 seconds in time."}[look.key];
-  ability.replaceChildren();
-  if(correction){
-    const text=document.createElement("span");
-    text.textContent=correction;
-    ability.append(text);
+  const card=document.createElement("span");
+  summary.replaceChildren();
+  const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
+  moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
+  for(const [i,[name,desc,cd,icon]] of moves.entries()){
+    const key=["Q","E","R","Space"][i];
+    const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
+    title.textContent=key+"   "+name+"  ·  "+cd+"s";
+    body.textContent=desc;
+    const glyph=document.createElement("canvas");
+    glyph.width=glyph.height=26;
+    const pen=glyph.getContext("2d");
+    pen.strokeStyle=kit.color;
+    pen.lineWidth=2;
+    pen.stroke(new Path2D(icons[icon]));
+    row.append(glyph,title,body);summary.append(row);
+    const hotkey=document.createElement("b"),label=document.createElement("i");
+    hotkey.textContent=key;label.textContent=name;
+    card.append(hotkey,glyph,label);
   }
-  const glyph=document.createElement("canvas");
-  glyph.width=glyph.height=26;
-  const pen=glyph.getContext("2d");
-  pen.strokeStyle=kit.color;
-  pen.lineWidth=2;
-  pen.stroke(new Path2D(icons[icon]));
-  row.append(glyph,title,body);
-  const [qName,qDesc,,,qDelay]=kit.skills[0];
-  const signature=document.createElement("div"),qTitle=document.createElement("strong"),qText=document.createElement("span");
-  qTitle.textContent="Q   "+qName+"  ·  "+qDelay+"s";
-  qText.textContent=qDesc;signature.append(qTitle,qText);
-  summary.replaceChildren(signature,row);
+  ability.setAttribute("aria-label",look.name+" · Show ability details");
+  ability.replaceChildren(card);
 }
 
 selectLook(selected);

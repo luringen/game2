@@ -116,18 +116,15 @@ export function abilities(h){
     const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
-    const windowLeft=i===1?state?.buff[2]:i===2&&state?.steps?state.window:0;
-    if(windowLeft)Object.assign(list.at(-1),{on:true,recast:i===1?"RETURN":state.steps+" LEFT",fill:windowLeft/(5)});
-    if(f.look.key==="echo"&&state?.storm>0){
-      Object.assign(list.at(-1),i===1?{on:true,timer:state.storm.toFixed(1),fill:state.storm/10,recast:"CLAWS"}:{locked:true,timer:"-",fill:0});
-    }
+    if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
     if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","hook",f.grappleCd,state?.hookMax??7.5,!!f.grapple);
-  Object.assign(list.at(-1),{name:"Grappling Hook",desc:h.port?"Cross water to the opposite pier.":"Pull yourself to solid cover.",rank:1,max:state?.hookMax??7.5});
-  add("wall","SHIFT","shield",f.wallCd,WALL_CD,f.wall>0);
-  Object.assign(list.at(-1),{name:"Shield",desc:h.port?"Block frontal shots.":"Block frontal shots. Mouse 1 lowers the shield.",rank:1,max:WALL_CD});
-  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
+  add("hook","M2","sniper",state?.sniper,2.8);
+  Object.assign(list.at(-1),{name:"Sniper",desc:"39 damage. Pierces cover.",icon:"sniper",max:2.8});
+  const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
+  add("wall","SPACE","Space",f.grappleCd,state?.hookMax??move[2],!!f.grapple||!!state?.buff[2]);
+  Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
+  add("dash","SHIFT","ShiftLeft",n?0:d,f.dodgeCdMax||2,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??2,bars:(h.port?[0]:[0,1]).map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||2):0)});
   return list;
 }
@@ -259,16 +256,16 @@ function bar(c,h,w,height){
     frame(c,x-34,y-31,68,62,7,bg,a.on?mint:gilt(c,y-31,62));
     c.shadowBlur=0;
     c.save();c.clip();
-    if(i===1&&art){
+    if(i===1&&art&&!k.move&&["wick","dredge"].includes(f.look.key)){
       const [u,v,n]=skills[f.look.key];
       c.drawImage(art,u+6,v+6,n-12,n-16,x-33,y-30,66,60);
     }else{
       c.shadowBlur=5;c.shadowColor=col;
-      if(i===2){
+      if(i===3){
         c.save();c.translate(x,y);c.rotate(-.64);
         weapon(c,"sniper",-30,-1);
         c.restore();
-      }else if(i===3)etchedWeapon(c,x,y,true);
+      }else if(i===4&&!k.move)etchedWeapon(c,x,y,true);
       else icon(c,a.icon||a.id,x,y,44,col);
     }
     c.restore();
@@ -283,19 +280,7 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  if(f.look.key==="echo"&&s.storm>0){
-    label(c,"CLAW POWER   "+s.storm.toFixed(1)+"s    /    MELEE ONLY",0,-134,15,"#f6baff");
-  }else{
-    ["Pistol","Shotgun"].forEach((name,i)=>{
-      const active=s.weapon===i+1,x=(i-.5)*156;
-      c.beginPath();c.arc(x-52,-134,10,0,Math.PI*2);
-      c.fillStyle=active?"#0c4447":"#030811";c.fill();c.strokeStyle=active?gold:trim;c.stroke();
-      label(c,i+1,x-52,-133,16,gold);
-      c.save();c.textAlign="left";
-      label(c,name,x-36,-134,14,active?gold:"white",112);
-      c.restore();
-    });
-  }
+  label(c,"M1   Pistol    ·    M2   Sniper    ·    R   "+k.skills[2][0],0,-134,14,gold,455);
   c.restore();
 }
 function header(c,h,w){

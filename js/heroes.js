@@ -1,3 +1,4 @@
+import {arsenal} from "./skillbook.js";
 import {spells} from "./spells.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
@@ -10,33 +11,17 @@ export function powerSound(level){
   if(level===10||level===15)sfx.chime([523,659,784,1047,1319]);
 }
 export const kits={};
-for(const [key,color,gun,basic,e,desc,delay,art] of [
-  ["wick","#41ff96","laser","Verdant Beam","Soul Hook","Catch, pull halfway, then reel in and stun for 1s.",8,"hook"],
-  ["rook","#ff596a","shell","Black Powder","Blood Pact","Steal life for five seconds.",13,"wall"],
-  ["riptide","#41ecff","pistol","Reefbreaker","Tidal Wall","Send a wall of water forward. Enemies caught are lifted for 0.75s.",10,"wave"],
-  ["hex","#cf89ff","arc","Void Staff","Vortex","Pull enemies into a vortex for two seconds.",10,"vortex"],
-  ["pearl","#b5caff","blade","Moonstaff","Mirror Veil","Hide for 3s. Your double fires with you. Recast to return.",11,"twin"],
-  ["brine","#83eeff","arc","Glacier Staff","Blizzard","Slow and damage enemies for four seconds.",9,"mist"],
-  ["dredge","#ff6935","pistol","Blasting Cannon","Short Fuse","Direct hits explode. Shoot the bomb or wait three seconds.",8,"bomb"]
-])kits[key]={color,gun,basic,passive:"1–2",trait:"Pistol • Shotgun",skills:[
-  null,
-  [e,desc,0,0,delay,art],
-  ["Void Sniper","Fire a piercing round through walls.",39,0,2.8,"sniper"]]};
-
-const stormSkills={
-  rewind:["rewind","Retrace your last 3 seconds in four blinks. Restore your position and HP from that moment."],
-  titan:["hull","Grow 20% and reduce incoming damage by 35% for 6s."],
-  rocket:["jet","Blaze across the deck at 235% speed for 1s."],
-  flight:["wave","Unfold your wings. Invulnerable and 55% faster for 2s."],
-  claws:["blade","Fight with claws for 10s."]
-};
-fleet.forEach(([name,gun,spell,hex,form,effect,cd],i)=>{
-  const [icon,text]=stormSkills[form];
-  kits[name.toLowerCase()]={...kits.wick,color:"#"+hex,basic:gun,hz:154+((50+i)*137)%647,
-    skills:[kits.wick.skills[0],[spell,text,form==="claws"?32:0,0,cd,icon],kits.wick.skills[2]]};
-});
-for(const [key,[name,desc,damage,cd,icon]] of Object.entries(spells)){
-  kits[key].skills[0]=[name,desc,damage,0,cd,icon];
+for(const [key,color] of [
+  ["wick","#41ff96"],["rook","#ff596a"],["riptide","#41ecff"],
+  ["hex","#cf89ff"],["pearl","#b5caff"],["brine","#83eeff"],["dredge","#ff6935"],
+  ...fleet.map(([name,,,hex])=>[name.toLowerCase(),"#"+hex])
+]){
+  const [name,desc,n,delay,art]=spells[key];
+  const base=[[name,desc,n,0,delay,art],key==="wick"
+    ?["Soul Hook","Catch and reel in a target, then stun for 1s.",8,0,8,"hook"]
+    :["Short Fuse","Place a barrel. Shoot it or wait for the explosion.",54,0,8,"bomb"]];
+  const skills=arsenal[key].slice(0,3).map((s,i)=>s?[s[0],s[1],0,0,s[2],s[3]]:base[i]);
+  kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
 export const gates=[[1],[1],[1]],portGates=gates;
 
@@ -70,24 +55,31 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   if(!h||!k)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
-  const send=slot=>{
-    // Send a due position before firing so strafing doesn't offset the muzzle.
-    if(g.stateAcc>=.033 && (slot==="a"||slot==="r"||slot==="e")){
-      g.stateAcc=.05;
-      g.sendState(0);
-    }
-    g.net.send({t:"cast",slot,a:f.angle,d:Math.round(d)});
+  const send=(slot,a=f.angle,range=d,drag=a)=>{
+    if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
+    g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  for(const slot of ["1","2","q","e","r"]){
-    const down=pressed(slot<="3"?"Digit"+slot:"Key"+slot.toUpperCase());
+  if(mouse.hookTap||touch?.taps.has("sniper"))send("s");
+  if(f.vector&&f.vector.key!==key)f.vector=null;
+  if(f.vector){
+    const v=f.vector;
+    if(!g.input.keys.has("Key"+v.slot.toUpperCase())){
+      const dx=cursor.x-v.x,dy=cursor.y-v.y;
+      const a=Math.atan2(v.y-f.y,v.x-f.x);
+      send(v.slot,a,Math.hypot(v.x-f.x,v.y-f.y),Math.hypot(dx,dy)>9?Math.atan2(dy,dx):a);
+      f.vector=null;
+    }
+  }
+  for(const slot of ["q","e","r"]){
+    const code="Key"+slot.toUpperCase(),down=pressed(code);
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
-    if(!edge||key==="echo"&&h.storm>0)continue;
+    if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
-    if(slot!=="r"||!h.cds[3])send(slot);
+    if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
+      f.vector={slot,key,x:cursor.x,y:cursor.y};
+    }else send(slot);
   }
-  // Don't wait an extra snapshot for the last fraction of a reload.
-  // The server still enforces the full interval, including rapid-fire buffs.
   const ready=h.cds[0]<=Math.max(0,g.time-g.battleAt);
   if(firing&&ready&&!f.cooldown){
     send("a");f.cooldown=h.cds[0] ? .018 : .065;
@@ -133,13 +125,13 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){g.shake=4;sfx.cue(26)}
     }
-    if(m.look==="tick"&&m.slot==="e")return;
+    if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     const audible=Math.hypot(f.x-g.player.x,f.y-g.player.y)<900;
     if(audible){
       if(m.look==="wick"&&m.slot==="e")sfx.hook(.58,f.isPlayer?1:.4);
       else if(m.slot==="a"&&m.n===2)sfx.shotgun(f.isPlayer?1:.32);
-      else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
+      else if(m.slot!=="r"||!f.isPlayer)sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65,ultimate:.55,mobility:1.15}[m.slot]),m.slot==="a"?.09:.29,f.isPlayer?.11:.045);
     }
   }else if(m.kind==="sigil"){
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<750){

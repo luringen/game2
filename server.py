@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 28
+HERO_PROTOCOL = 29
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1263,6 +1263,9 @@ async def on_state(room, player, msg):
             if d and not harbor.nav.clear(old,position(player)):player["x"],player["y"]=old
         elif d>0 and not deck_clear(room,old,position(player),RADIUS-3):
             player["x"],player["y"]=old
+    if room.get("battle") and room["battle"].magic.crossed(old,position(player),19):
+        player["x"],player["y"]=old
+        player["root"]=now+.09
     seq=msg.get("seq")
     if type(seq) is int and 0<seq<2**31:
         player["state_ack"]=seq
@@ -2101,6 +2104,7 @@ def move_bot(room, bot, dt, now):
     for offset in (0,.62,-.62,1.35,-1.35):
         nx = x + math.cos(angle+offset)*speed*dt
         ny = y + math.sin(angle+offset)*speed*dt
+        if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         if room.get("repairs"):
             if not deck_clear(room,pos,(nx,ny),RADIUS):continue
         elif not routes.get(room["mode"],navigation).clear(pos,(nx,ny)):
@@ -2249,10 +2253,9 @@ def tick_bots(room, dt, now):
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
-            for slot in ("r","q","e","a"):
+            for slot in ("r","q","e","s","a"):
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
-                if slot=="a":bot["weapon"]=2 if d<275 else 1
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
                     bot["fire_at"]=now+.17
@@ -2693,7 +2696,7 @@ def lower_wall(p,now):
 
 
 def blocks_shot(room,p,angle,amt,x=None,y=None):
-    if p["wall_end"] <= combat_time(room):
+    if p.get("wall_end",0) <= combat_time(room):
         return False
     # Trace the actual projectile line back to the finite shield plane.
     delta = angle + math.pi - p["a"]
@@ -3337,9 +3340,9 @@ async def handle_message(session, writer, host, raw):
             battle=room.get("battle")
             if battle and player.get("hero_key")==player["look"] and battle.practice==(room["phase"]=="hub"):
                 battle.now=combat_time(room)
-                battle.cast(player,msg.get("slot"),num(msg.get("a")),num(msg.get("d"),300))
+                battle.cast(player,msg.get("slot"),num(msg.get("a")),num(msg.get("d"),300),num(msg.get("drag"),num(msg.get("a"))))
             return
-        if kind not in ("wall","state","spawn","mode","say"):return
+        if kind not in ("state","spawn","mode","say"):return
         if kind=="spawn" and room["phase"]!="play":return
     if kind=="wall":
         clock=combat_time(room)
