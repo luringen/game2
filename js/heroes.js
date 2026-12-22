@@ -129,7 +129,9 @@ export function heroEvent(g,m){
     const gain=local?1:Math.max(0,1-Math.hypot(m.x-g.player.x,m.y-g.player.y)/820)*.48;
     if(m.kind==="riftCast"){
       if(f){
-        f.riftCast={slot:m.slot,a:m.a,time:g.time};
+        // Preserve only the previous strike for its short follow-through.
+        f.previousStrike=f.riftCast;
+        f.riftCast={slot:m.slot,a:m.a,time:g.time,duration:m.duration};
         if(m.slot==="e"&&m.duration>0){
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};
@@ -144,7 +146,7 @@ export function heroEvent(g,m){
         f.x=f.tx=m.x;f.y=f.ty=m.y;
         f.segment=null;
         if(f.leap){
-          // Frame 30 of the 60 Hz clip is the ground strike.
+          // Synchronize the recovery pose to the confirmed ground strike.
           f.leap.cast.time=Math.min(f.leap.cast.time,g.time-f.leap.duration);
           f.leap=null;
         }
@@ -157,6 +159,7 @@ export function heroEvent(g,m){
   }
   if(m.kind==="cast"&&f){
     if(m.look==="jarl"&&m.slot==="q")f.galeAt=g.time;
+    if(m.look==="jarl"&&m.slot==="e")f.fallAt=g.time;
     if(m.claws){
       f.clawAt=g.time;f.clawSide=-(f.clawSide||1);f.clawAim=m.a;f.castAge=0;f.spell="claw";
       if(Math.hypot(f.x-g.player.x,f.y-g.player.y)<680)sfx.brush(.16,1450,270,f.isPlayer?.2:.07);

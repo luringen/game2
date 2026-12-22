@@ -1,4 +1,5 @@
 import {contact,drawModel} from "./model-art.js";
+import {rigFor,profiles} from "./captain-motion.js";
 const vertex=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -43,89 +44,10 @@ void main(){
   vec3 lit=base*(.55+.72*smoothstep(-.6,.85,key));
   lit+=rim*vec3(.18,.22,.46)*(.55+.45*N.y);
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
-  lit+=mix(vec3(.53,.19,1.),vec3(.06,.68,.67),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
+  lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
   result=vec4(mix(lit,vec3(1.,.86,.8),light.x*.7),1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
-function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
-  const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
-  const h=Math.cos(roll),k=Math.sin(roll);
-  for(const start of group){
-    for(let i=start;i<start+16;i+=4){
-      const w=pose[i+3],x=pose[i],y=pose[i+1],z=pose[i+2]-pivot*w;
-      const side=h*x+k*z,up=h*z-k*x,front=u*y-v*up;
-      pose[i]=c*side-s*front+dx*w;
-      pose[i+1]=s*side+c*front+dy*w;
-      pose[i+2]=v*y+u*up+(pivot+dz)*w;
-    }
-  }
-}
-
-// Bind-space rotations in Z-up deck coordinates. Apply child rotations first.
-function rigFor(anchors,ghost){
-  const bones=Object.keys(anchors),weapon=bones.length*16;
-  const pose=new Float32Array(weapon+16);
-  const group=test=>bones.flatMap((n,i)=>test(n)?[i*16]:[]);
-  const body=group(()=>true),chest=group(n=>!/Leg|Foot|Toe|Hips/.test(n));
-  const limbs=["Right","Left"].map((name,i)=>{
-    const part=s=>group(n=>n.startsWith(name)&&s.test(n));
-    return {sign:i?1:-1,name,arm:part(/Arm|Hand/),lower:part(/ForeArm|Hand/),
-      leg:part(/Leg|Foot|Toe/),shin:part(/Foot|Toe|^(Left|Right)Leg/),
-      fingers:part(/Hand(Index|Middle|Ring|Pinky)/),palm:bones.indexOf(name+"Hand")*16};
-  });
-  const sword=[weapon],head=group(n=>/Head|Bone_/.test(n));
-  function rotate(ids,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
-    for(const i of ids){pose[i+12]-=x;pose[i+13]-=y}
-    adjust(pose,ids,z,yaw,pitch,roll,x+dx,y+dy,dz);
-  }
-  function point(i,x,y,z){
-    return [0,1,2].map(j=>pose[i+j]*x+pose[i+4+j]*y+pose[i+8+j]*z+pose[i+12+j]);
-  }
-  const origin=[0,0,0];
-  return (f,t,a)=>{
-    pose.fill(0);
-    for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
-    const cast=f.riftCast,slot=cast?.slot,age=t-(cast?.time??-10);
-    const wind={a:.25,s:.19,q:.35,e:.5,r:.65}[slot]||.25;
-    const hit=age<0?0:Math.sin(Math.PI*Math.min(1,age/(wind+.29)))**2;
-    const strike=age<0?0:Math.sin(Math.PI*Math.max(0,Math.min(1,(age-wind+.13)/.37)));
-    const kick=Math.max(0,1-Math.abs(t-(f.firedAt??-10))/.25)**2;
-    const charge=Math.max(Math.sin(Math.PI*Math.min(1,Math.max(0,(t-(f.galeAt??-10))/.55))),
-      Math.min(1,(f.hero?.wrath||0)*2));
-    const phase=f.stride||0,g=f.airborne?0:f.gait||0,step=Math.sin(phase)*g;
-    const x=f.walkX||0,y=f.walkY||0,c=Math.cos(a),s=Math.sin(a);
-    const forward=x*c+y*s,side=x*s-y*c;
-    const breath=Math.sin(t*3),roll=(f.turnLean||0)*.11;
-    const hover=ghost?0:.075+.039*breath;
-    for(const {sign,name,arm,lower,leg,shin,fingers} of limbs){
-      const right=sign<0,pass=sign*step,up=Math.max(0,sign*Math.cos(phase))*g;
-      if(ghost){
-        rotate(shin,anchors[name+"Leg"],0,.46*up,0);
-        rotate(leg,anchors[name+"UpLeg"],0,-.36*pass*forward-.24*up,-.19*side*pass,
-          .065*side*pass,0,.07*up);
-      }else rotate(leg,anchors[name+"UpLeg"],0,.24+.12*g+.05*sign*breath,0);
-      const lift=right?(ghost?1.12*hit-.56*strike:.28*kick+.37*charge):
-        (ghost?-.22*hit:.7*charge);
-      if(right)rotate(fingers,anchors.RightHand,0,0,-1.42,0,0,-.012);
-      rotate(lower,anchors[name+"ForeArm"],-sign*(right?.96:.44),0,0);
-      rotate(arm,anchors[name+"Arm"],right&&ghost?1.28*strike-.47*hit:0,
-        -.19-lift+.19*pass+.04*breath,sign*(right?.99:1.13));
-    }
-    rotate(head,anchors.Head,0,-.24,0);
-    rotate(chest,anchors.Spine,.11*step+(ghost?.56*strike-.31*hit:0),
-      .115*g+.18*(f.lunge||0)+.16*strike,roll,0,0,.016*breath);
-    rotate(body,origin,0,0,0,.026*step,0,hover-.035*g*Math.abs(Math.cos(phase)));
-    const [hx,hy,hz]=anchors.RightHand;
-    const [px,py,pz]=point(limbs[0].palm,hx-.044,hy,hz-.05);
-    // Shaft origin at the palm. The blade points down in the source GLB.
-    rotate(sword,origin,ghost?-.37+1.05*strike:0,ghost?-1.23-hit+1.24*strike:.24+.58*kick,
-      ghost?.29:-.21,px,py,pz);
-    rotate(sword,origin,0,0,0,...[0,1,2].map(j=>pose[weapon+8+j]*(ghost?-.44:.17)));
-    const [tx,ty,tz]=point(weapon,0,0,ghost?-.58:.53);
-    return {pose,power:ghost?hit:Math.max(kick,charge),
-      tip:{x:(s*tx-c*ty)*37.44,y:(.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
-  };
-}
 // Cache a lit volume once, then orbit its lobes in depth order.
 let mist;
 function stormCloud(c,t,power){
@@ -168,7 +90,7 @@ function sole(c,pose,i,x,a){
   contact(c,u,v,10+3*Math.abs(d),5.5,.94*Math.exp(-10*height));
 }
 export async function makeCaptain(hero,game){
-  const ghost=hero==="ghoststep";
+  const profile=profiles[hero],ghost=profile.locomotion==="ground";
   const data=await (await fetch("img/"+hero+".json")).json();
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=384;
@@ -202,7 +124,7 @@ export async function makeCaptain(hero,game){
     return {vao,texture,count:index.length/2,weapon:part.name.endsWith("-weapon")};
   }));
 
-  const move=rigFor(data.anchors,ghost);
+  const move=rigFor(data.anchors,profile);
   const keys=Object.keys(data.anchors);
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const veil=gl.getUniformLocation(program,"veil");
@@ -212,7 +134,7 @@ export async function makeCaptain(hero,game){
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
     const a=f.visualAim??f.angle;
-    const {pose,power,tip}=move(f,t,a);
+    const {pose,power,tip,leap}=move(f,t,a);
     gl.uniformMatrix4fv(joints,false,pose);
     gl.uniform2f(view,Math.cos(a),Math.sin(a));
     gl.uniform2f(light,flash||0,power);
@@ -228,13 +150,18 @@ export async function makeCaptain(hero,game){
     c.imageSmoothingQuality="high";
 
     c.scale(1.2,1.2);
-    if(ghost&&!f.airborne&&f.seat==null){
+    if(ghost&&!leap&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
     }
+    c.translate(0,-29*leap);
     drawModel(c,canvas,-78,-86,156);
-    if(!ghost)stormCloud(c,game.calm?0:t,power);
+    if(!ghost){
+      c.translate(-3*(f.turnLean||0),-2*Math.sin(t*2.85-.52)+2*(f.lunge||0));
+      stormCloud(c,game.calm?0:t,power);
+    }
     c.restore();
+    tip.y-=29*1.2*leap;
     return tip;
   };
 }

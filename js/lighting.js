@@ -250,7 +250,7 @@ export function animateCrew(f,dt,time){
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
-    f.stepSpeed=0;
+    f.stepSpeed=0;f.hipTrail=0;
     f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
     f.castAge=null;
     return;
@@ -274,7 +274,12 @@ export function animateCrew(f,dt,time){
   const gap=view-(f.viewIndex??view);
   const wrapped=gap-8*Math.round(gap/8);
   f.viewIndex=view-Math.max(-.012,Math.min(.012,wrapped));
-  const omega=Math.atan2(Math.sin(turn),Math.cos(turn))/dt;
+  const deltaAngle=Math.atan2(Math.sin(turn),Math.cos(turn));
+  // The head leads the turn. Let the hips follow on a slower, bounded time constant.
+  const drag=-Math.expm1(-dt*11);
+  const trail=(f.hipTrail||0)*(1-drag)+deltaAngle*drag/(11*dt);
+  f.hipTrail=Math.max(-.56,Math.min(.56,trail));
+  const omega=deltaAngle/dt;
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
