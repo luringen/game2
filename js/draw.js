@@ -2519,7 +2519,23 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=1) {
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
   const flight=f.hero?.flight||0;
-  const liftOff=Math.min(1,flight*6,Math.max(0,2-flight)*6);
+  const wrath=f.hero?.wrath||0;
+  const liftOff=Math.max(Math.min(1,flight*6,Math.max(0,2-flight)*6),
+    Math.min(1,wrath*5,Math.max(0,5-wrath)*6));
+  if(wrath){
+    ctx.save();ctx.translate(f.x,f.y-14*liftOff);
+    glow(ctx,0,0,78,"#3186ff88");
+    for(let i=0;i<f.hero.bolts;i++){
+      const a=time*2.7+i*Math.PI*2/3;
+      ctx.save();ctx.translate(46*Math.cos(a),30*Math.sin(a)-12);
+      glow(ctx,0,0,18,"#ffcf66bf");
+      ctx.fillStyle="#fff6b8";ctx.beginPath();
+      ctx.moveTo(5,-12);ctx.lineTo(-7,1);ctx.lineTo(0,1);
+      ctx.lineTo(-4,12);ctx.lineTo(7,-2);ctx.lineTo(0,-2);ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   if(liftOff){
     ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff;
     glow(ctx,0,0,44,"#53bcff77");

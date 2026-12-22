@@ -88,10 +88,10 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                self.assertTrue(heroes.public(p,sim.now)["skillsPaused"])
+                self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],key!="jarl")
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
-                    for slot in ("er" if key=="jarl" else "qer"):
+                    for slot in ("e" if key=="jarl" else "qer"):
                         self.assertFalse(heroes.rank(p,slot))
                         sim.cast(p,slot,0)
                     emit.assert_not_called()
@@ -680,6 +680,43 @@ class Deathmatch(TestCase):
         sim.tick(.05,self.now+1.45)
         self.assertEqual(p["focus"],sim.units[3]["id"])
 
+    def test_wrath_and_hook(self):
+        sim=heroes.Arena(server,self.room,True)
+        p=self.wick
+        p.update(look="jarl",x=3100,y=502)
+        heroes.reset(p,True)
+        sim.now=100
+        sim.cast(p,"move",0)
+        sim.cast(p,"hook",heroes.pi)
+        self.assertEqual(heroes.public(p,100)["grapple"],7.5)
+        self.assertEqual(heroes.public(p,100)["hook"],8)
+        sim.cast(p,"r",0)
+        sim.cast(p,"s",0)
+        self.assertFalse(sim.shots)
+        self.assertEqual(p["cd"]["r"],150)
+        v=sim.units[1]
+        for i in range(3):
+            sim.now=100+i
+            sim.cast(p,"bolt",0,310)
+            sim.cast(p,"bolt",0,310)
+            self.assertEqual(len(sim.zones),i+1)
+            z=sim.zones[-1]
+            self.assertTrue(sim.update_zone(z,.05))
+            sim.now=z["end"]
+            self.assertFalse(sim.update_zone(z,.05))
+            self.assertEqual(v["hp"],v["cap"]-25*(i+1))
+            if i<2:self.assertLessEqual(v.get("stun_end",0),sim.now)
+        self.assertEqual(v["stun_end"],sim.now+1)
+        sim.cast(p,"bolt",0,310)
+        self.assertEqual(len(sim.zones),3)
+        sim.cast(p,"s",0)
+        self.assertEqual(len(sim.shots),1)
+        sim.now=151
+        sim.cast(p,"r",0)
+        sim.now=156
+        sim.cast(p,"bolt",0,310)
+        self.assertEqual(len(sim.zones),3)
+
     def test_storm_flight_and_single_dash(self):
         p=self.wick
         p.update(look="jarl")
@@ -1050,7 +1087,7 @@ class Deathmatch(TestCase):
                 p.update(look=key)
                 heroes.reset(p)
                 self.sim.cast(p,"hook",0)
-                self.assertEqual(bool(p["hook_until"]),not heroes.arcana.skill(key,"move"))
+                self.assertEqual(bool(p["hook_until"]),key=="jarl" or not heroes.arcana.skill(key,"move"))
 
     def test_hero_health_snapshot(self):
         for p in self.room["players"].values():

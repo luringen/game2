@@ -34,7 +34,7 @@ const input = {
     this.buffer?.clear();
     this.mouse.down = false;
     this.mouse.right = false;
-    this.mouse.shotTap=false;
+    this.mouse.shotTap=this.mouse.hookTap=false;
   },
 };
 
@@ -94,6 +94,13 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
+// A secondary click must also work while the primary button is held.
+canvas.addEventListener("mousedown",event=>{
+  if(event.button!==2||input.touch||game.menuOpen||game.chatOpen||game.consoleOpen||
+     game.victory||game.player?.monster||!["hub","play"].includes(game.phaseName))return;
+  pointerPos(event);
+  input.mouse.hookTap=true;
+});
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
@@ -579,7 +586,7 @@ function frame(now) {
   if(!hub&&records.open)records.close();
   if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
-  input.mouse.shotTap=false;
+  input.mouse.shotTap=input.mouse.hookTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   game.draw();
   meter(now);

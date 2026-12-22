@@ -747,6 +747,7 @@ export class Game {
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
     const hook = pressed("ShiftLeft")||pressed("ShiftRight");
     const dash = pressed("Space");
+    const grappleTap=f.look.key==="jarl"&&(mouse.hookTap||touch?.taps.has("grapple"));
     const firing = mouse.down || mouse.shotTap || touch?.firing;
     let mx = touch?.x || 0;
     let my = touch?.y || 0;
@@ -759,7 +760,7 @@ export class Game {
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
-      if(mx||my||hook||dash||firing||f.wall||f.grapple||f.dodgeT||
+      if(mx||my||hook||grappleTap||dash||firing||f.wall||f.grapple||f.dodgeT||
          (f.hero?.qReady&&pressed("KeyQ"))||
          (!f.hero?.skillsPaused&&(pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))))f.seat=null;
       else if(this.input.buffer?.has("KeyF")&&!f.root){
@@ -772,6 +773,8 @@ export class Game {
       const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
       f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
     }
+    if(grappleTap&&f.hero&&!f.hero.grapple&&!f.grapple&&!f.dodgeT&&
+       (!f.root||f.hero.vortex)&&this.phaseName!=="podium")this.fireGrapple(f,true);
     if(f.root>0){
       if(f.hero?.vortex){
         if(hook&&!f.hookLock&&!f.grappleCd&&!f.grapple)this.fireGrapple(f);
@@ -2911,8 +2914,8 @@ export class Game {
     if (this.online && this.net) this.net.send({ t: "shield" });
   }
 
-  fireGrapple(f) {
-    if(kits[f.look.key]?.move){
+  fireGrapple(f,secondary=false) {
+    if(!secondary&&kits[f.look.key]?.move){
       this.net?.send({t:"cast",slot:"move",a:f.angle});
       return;
     }
@@ -2920,7 +2923,7 @@ export class Game {
     const hit = this.rayBlock(f.x, f.y, f.angle, range);
     sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
     if (!hit) {
-      f.grappleCd = 0;
+      if(!secondary)f.grappleCd = 0;
       this.hooks.push({
         x: f.x,
         y: f.y,
@@ -2934,9 +2937,9 @@ export class Game {
       this.net.send({t:"cast",slot:"hook",a:f.angle});
       this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
     }
-    f.grappleCd = this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
+    if(!secondary)f.grappleCd = this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
     this.net?.send({t:"cast",slot:"hook",a:f.angle});
-    f.grappleMax=f.grappleCd;
+    f.grappleMax=secondary?f.hero.grappleMax:f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };
     this.stateAcc=.05;
   }

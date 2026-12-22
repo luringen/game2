@@ -124,14 +124,19 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   c.restore();
 }
 function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t){
-  if(slot==="thunder"){
-    const charge=Math.max(0,Math.min(1,1-left)),color=owner===me?"#61ecff":"#ff795e";
+  if(slot==="thunder"||slot==="bolt"){
+    const bolt=slot==="bolt",charge=Math.max(0,Math.min(1,1-left/(bolt ? .42 : 1)));
+    const color=owner===me?(bolt?"#ffe09a":"#61ecff"):"#ff795e";
     c.save();c.translate(x,y);
     c.beginPath();c.arc(0,0,r,0,tau);
     c.fillStyle=color+"25";c.fill();
     c.strokeStyle=color;c.lineWidth=2;c.stroke();
     c.beginPath();c.arc(0,0,r-5,-tau/4,tau*(charge-.25));
     c.lineWidth=5;c.stroke();
+    if(bolt){
+      line(c,"#fff4bf",4,6,-23,-10,2,3,0,-6,23,11,-4,0,-2,6,-23);
+      c.rotate(-t*3);
+    }
     c.rotate(t*.7);
     for(let i=0;i<8;i++){
       c.rotate(tau/8);
@@ -424,7 +429,14 @@ export function battleArt(c,g){
     const u=(g.time-m.start)/.42;if(u<0||u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
-    if(m.kind==="thunder"){
+    if(m.kind==="thunder"||m.kind==="bolt"){
+      if(m.kind==="bolt"){
+        glow(c,0,0,110,"#ffe091bb");
+        for(const side of [-1,1]){
+          line(c,"#ffdf87",3,0,-112,side*46,-85,side*33,-70,side*62,-33);
+          line(c,"#8effff",2,0,0,side*22,10,side*33,-3,side*82,16);
+        }
+      }
       glow(c,0,0,m.r,"#6eeaff99");
       c.strokeStyle="#c2fbff";c.lineWidth=4*(1-u);
       c.beginPath();c.arc(0,0,m.r*Math.sqrt(u),0,tau);c.stroke();

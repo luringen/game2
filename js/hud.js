@@ -38,6 +38,7 @@ export const icons={
   shell:"M2 12l5-3h15v3H10l-6 5H2ZM12 14h7",
   ak:"M2 8h14l2 2h4v3h-6l-2 5h-3l1-5H8l-3 4H3l2-5H2ZM9 6h5",
   arc:"M14 2 4 14h7l-1 8 10-13h-7Z",
+  wrath:"M14 1L4 14H11L9 23L21 9H14ZM2 9L5 5M19 19L22 15",
   target:"M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16M12 0v7m0 10v7M0 12h7m10 0h7M10 12h4",
   sniper:"M1 9h12v3H7l-2 4H2ZM13 10h10m-3-2v4M7 6h6m-3 0v3",
   music:"M4 10h4l5-5v14l-5-5H4ZM16 9q3 3 0 6M19 6q6 6 0 12",
@@ -119,12 +120,13 @@ export function abilities(h){
     const max=delay-Math.max(0,rank-1)*(i===2?3:.6);
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    if(i===2&&state?.wrath)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.bolts),fill:state.wrath/5});
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
     if(state?.skillsPaused&&!thunder&&!(i===0&&state.qReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M1","target",state?.sniper,2.8);
-  Object.assign(list.at(-1),{name:"Sniper + Target",desc:"Aim a shot and focus the nearest enemy to your cursor, even on cooldown.",icon:"sniper",max:2.8});
+  add("hook","M2","grapple",state?.grapple,state?.grappleMax,!!f.grapple);
+  Object.assign(list.at(-1),{name:"Grappling Hook",desc:"Pull yourself to solid cover.",icon:"hook",max:state?.grappleMax});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -215,7 +217,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
+  if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
   else icon(c,a.icon||a.id,x,y,44,col);
   c.shadowBlur=0;c.globalAlpha=1;
   if(a.cd>0&&!a.locked){
@@ -261,7 +263,9 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
-  label(c,"Auto Pistol  |  M1 Sniper + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"")+(s.skillsPaused?"":"    ·    R   "+k.skills[2][0]),0,-137,14,gold,455);
+  const primary=s.wrath?"M1  Lightning   |   "+s.bolts+" strikes   |   "+s.wrath.toFixed(1)+"s":
+    "Auto Pistol  |  M1 Sniper + Target"+(s.sniper?" "+s.sniper.toFixed(1)+"s":"");
+  label(c,primary,0,-137,14,s.wrath?mint:gold,455);
   c.restore();
 }
 function header(c,h,w){

@@ -60,8 +60,16 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  if(mouse.shotTap||touch?.taps.has("target")){
-    const point=touch?{x:f.x+310*Math.cos(f.angle),y:f.y+310*Math.sin(f.angle)}:mouse.targetPoint||cursor;
+  const boltTap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
+  f.wasFiring=firing;
+  if(!firing)f.releaseAfterWrath=false;
+  if(h.wrath&&firing)f.releaseAfterWrath=true;
+  if(h.wrath&&boltTap){
+    const point=mouse.targetPoint||cursor;
+    const dx=point.x-f.x,dy=point.y-f.y;
+    send("bolt",touch?f.angle:Math.atan2(dy,dx),touch?310:Math.hypot(dx,dy));
+  }else if(!h.wrath&&mouse.shotTap){
+    const point=mouse.targetPoint||cursor;
     g.net.send({t:"cast",slot:"target",x:point.x,y:point.y});
   }
   if(f.vector&&(h.skillsPaused||f.vector.key!==key))f.vector=null;
@@ -90,7 +98,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     }else send(slot);
   }
   const ready=h.sniper<=Math.max(0,g.time-g.battleAt);
-  if(firing&&ready&&!f.cooldown){
+  if(!h.wrath&&!f.releaseAfterWrath&&firing&&ready&&!f.cooldown){
     const point=mouse.shotTap&&mouse.targetPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
     f.cooldown=h.sniper ? .018 : .065;
@@ -162,7 +170,12 @@ export function heroEvent(g,m){
     }
     const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
-  }else if(m.kind==="thunder"){
+  }else if(m.kind==="wrath"){
+    if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<900){
+      sfx.brush(.6,160,1650,.10);sfx.pulse(116,.45,.11);
+      g.spark(m.x,m.y,"#ffdf86",22);
+    }
+  }else if(m.kind==="thunder"||m.kind==="bolt"){
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){
       g.spark(m.x,m.y,"#8afaff",14);
       sfx.brush(.22,2100,140,.08);

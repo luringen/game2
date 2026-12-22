@@ -72,7 +72,7 @@ def reset(p, practice=False):
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(manual=False,focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(wrath_end=0,bolts=0,wrath_hits={},manual=False,focus=None,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -87,7 +87,7 @@ def cap(p):
 ACTIVE_KITS = set()
 
 def rank(p,slot):
-    if slot=="q" and p["look"]=="jarl":return 1
+    if slot in ("q","r") and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 AUTO_RANGE = 430
@@ -97,6 +97,8 @@ AUTO_LIFETIME = 1.6
 THUNDER_RADIUS = 128
 
 def spec(p,slot):
+    if slot=="r" and p["look"]=="jarl":return 0,50,850
+    if slot=="bolt":return 25,.38,850
     if slot=="thunder":return 44,5,670
     skill=arcana.skill(p["look"],slot)
     if skill:return 0,skill[2],700
@@ -131,7 +133,10 @@ def public(p,now):
     wait=left(p["cd"].get("move" if move else "hook",0))
     if p["look"]=="tick":wait=max(wait,round(rewind_wait(p,now),2))
     if now<p["shadow"]:wait=0
-    return dict(skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
+    wrath=left(p.get("wrath_end",0))
+    return dict(wrath=wrath,bolts=p.get("bolts",0) if wrath else 0,
+                grapple=left(p["cd"].get("hook",0)),grappleMax=hook_cd(p),
+                skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 focus=p.get("focus"),autoRange=AUTO_RANGE,flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
@@ -319,9 +324,11 @@ class Arena:
         if not p["alive"] or p["wall_end"]>now:return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
-        if slot=="thunder" and key!="jarl":return
-        if slot not in ("a","s","thunder","q","e","r","dash","hook","move"):return
-        if slot=="hook" and arcana.skill(key,"move"):return
+        if slot in ("thunder","bolt") and key!="jarl":return
+        if slot=="bolt" and (now>=p["wrath_end"] or not p["bolts"]):return
+        if slot=="s" and now<p["wrath_end"]:return
+        if slot not in ("a","s","thunder","bolt","q","e","r","dash","hook","move"):return
+        if slot=="hook" and key!="jarl" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
         again=arcana.cast_again(p,slot)
         if again:
@@ -364,6 +371,16 @@ class Arena:
         damage,cd,length=spec(p,slot)
         p["cd"][slot]=now+cd
         if slot!="move":p["hidden"]=0
+        if slot=="r" and key=="jarl":
+            p.update(wrath_end=now+5,bolts=3,wrath_hits={})
+            self.emit("wrath",id=p["id"],look=key,x=p["x"],y=p["y"])
+            return
+        if slot=="bolt":
+            x,y=arcana.point(pos(p),a,max(0,min(d,length)))
+            p["bolts"]-=1
+            if not p["bolts"]:p["wrath_end"]=now
+            self.zones.append(dict(p=p,slot=slot,x=x,y=y,r=94,end=now+.42,damage=damage,hits=p["wrath_hits"]))
+            return
         if slot=="thunder":
             x,y=arcana.point(pos(p),a,max(0,min(d,length)))
             self.zones.append(dict(p=p,slot=slot,x=x,y=y,r=THUNDER_RADIUS,end=now+1,damage=damage))
@@ -522,16 +539,21 @@ class Arena:
         return now<z["end"]
 
     def update_zone(self,z,dt):
-        if z["slot"]=="thunder":
+        if z["slot"] in ("thunder","bolt"):
             if self.now<z["end"]:return True
             owner=z["p"]
-            self.emit("thunder",id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
+            ultimate=z["slot"]=="bolt"
+            self.emit(z["slot"],id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
             for v in list(self.targets(owner)):
                 if dist(pos(v),pos(z))<=z["r"]:
                     angle=atan2(v["y"]-z["y"],v["x"]-z["x"])
-                    damage=z["damage"]+(10 if v.get("air",0)>self.now else 0)
-                    if self.hit(owner,v,damage,"thunder",angle) and v["hp"]>0:
-                        until=self.now+.8
+                    damage=z["damage"]+(10 if not ultimate and v.get("air",0)>self.now else 0)
+                    if self.hit(owner,v,damage,z["slot"],angle) and v["hp"]>0:
+                        if ultimate:
+                            hits=z["hits"]
+                            hits[v["id"]]=hits.get(v["id"],0)+1
+                            if hits[v["id"]]<3:continue
+                        until=self.now+(1 if ultimate else .8)
                         v.update(stun_end=max(until,v.get("stun_end",0)),root=max(until,v.get("root",0)),
                                  rope=None,hook_until=0,flight_end=0)
             return False

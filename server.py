@@ -2253,13 +2253,15 @@ def tick_bots(room, dt, now):
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
             bot["a"]=math.atan2(dy,dx)+bot["aim_error"]*.46
-            for slot in ("r","q","e","thunder","s"):
+            charged=bot.get("wrath_end",0)>now
+            for slot in (("bolt","q","thunder") if charged else ("r","q","e","thunder","s")):
+                if slot in ("r","bolt") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="wick" and d<165:continue
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
                     room["battle"].cast(bot,slot,bot["a"],d)
-                    bot["fire_at"]=now+.17
+                    bot["fire_at"]=now+(.75 if slot=="bolt" else .17)
                     break
     room["bot_shots"] = [s for s in room["bot_shots"] if advance_bot_shot(room,s,dt,now)]
 
