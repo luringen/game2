@@ -40,25 +40,23 @@ function random(seed){
   return ()=> (seed=seed*16807%2147483647)/2147483647;
 }
 
-// All art is registered to the server's scaled chart, including the bridge
-// axes and the roots of cover. Scatter is fixed across tiles and cameras.
+// The atlas, paths, hitboxes and minimap use the same chart coordinates.
+// Only the unplayable forest fringe is filled densely. Keep combat lanes clear.
 function plan(c,layout){
-  const [floor,,,,,,,world]=layout,S=world.scale;
-  const rand=random(1343);
-  const chart=p=>p.map(x=>x/S);
-  const islands=floor.slice(0,4).map(p=>p.map(chart));
-  const ports=layout[3].map(chart);
-  const camps=world.camps.map(({center,size,biome,kind})=>[...chart(center),...chart(size),biome,kind]);
-  const landmarks=world.landmarks.map(chart);
-  const bridges=world.bridges.map(([a,b,w])=>[chart(a),chart(b),w/S]);
+  const [floor,,width,,,height,,world]=layout,S=world.scale;
+  const rand=random(1343),chart=p=>p.map(x=>x/S);
+  const [outer,lake]=floor.map(p=>p.map(chart));
+  const banks=polygon(lake),woods=polygon(outer);
+  const bases=world.bases.map(b=>({...b,chest:chart(b.chest),walls:b.walls.map(chart)}));
+  const camps=world.camps.map(({center,size})=>[...chart(center),...chart(size)]);
+  const runes=world.runes.map(chart);
   const roads=world.routes.map(path=>path.map(chart));
-  const shoreline=islands.map(p=>polygon(p));
-  const crossings=bridges.map(([a,b])=>segment(a,b));
-  const lanes=roads.flatMap(pathEdges).concat(crossings);
-  const edges=islands.flatMap(p=>pathEdges([...p,p[0]]));
-  const track=new Path2D(),debris=[],fringe=new Path2D();
-  const clearing=(x,y)=>camps.some(([a,b,w,h])=>hypot((a-x)/w,(b-y)/h)<.48)
-    ||ports.some(([a,b])=>hypot((a-x)/70,(b-10-y)/41)<1);
+  const lanes=roads.flatMap(pathEdges);
+  const track=new Path2D(),debris=[],fringe=new Path2D(),lights=[],objects=[],foam=[];
+  const place=(id,x,y,w,h,atlas="grove")=>objects.push([x,y,w,h,id,rand()>.5,atlas]);
+  const clear=(x,y,r)=>camps.some(([a,b,w,h])=>hypot((x-a)/(w*.5+r),(y-b)/(h*.5+r))<1)
+    ||bases.some(({chest:[a,b]})=>hypot((a-x)/(106+r),(b-y)/(68+r))<1)
+    ||runes.some(([a,b])=>hypot((x-a)/(48+r),(y-b)/(36+r))<1);
   for(const route of roads){
     track.moveTo(...route[0]);
     const path=pathEdges(route);
@@ -69,167 +67,165 @@ function plan(c,layout){
       if(start)track.quadraticCurveTo(x,y,x+dx*start,y+dy*start);
       const mid=(start+end)/2;
       track.quadraticCurveTo(x+dx*mid-dy*bend,y+dy*mid+dx*bend,x+end*dx,y+end*dy);
-      for(let j=0;j<d;j+=2){
-        const f=rand(),side=(j%4?1:-1)*(6+rand()*3)+2*bend*f*(1-f);
+      for(let j=0;j<d;j+=3){
+        const f=rand(),side=(j%2?1:-1)*(8+rand()*7)+2*bend*f*(1-f);
         const u=x+dx*d*f-dy*side,v=y+dy*d*f+dx*side;
-        if(clearing(u,v))continue;
-        const r=.8+rand()*2.2;
+        if(clear(u,v,-4))continue;
+        const r=.8+rand()*3.4;
         fringe.moveTo(u+r,v);fringe.ellipse(u,v,r,r*.75,0,0,tau);
-        debris.push([u,v,rand()*.65+.12,rand()]);
+        debris.push([u,v,rand()*.78+.32,rand()]);
       }
     }
   }
-  const inLane=(x,y,r)=>lanes.some(line=>distance(x,y,line)<r+10)
-    ||camps.some(([a,b,w,h])=>hypot((x-a)/(w*.5+r),(y-b)/(h*.5+r))<1)
-    ||ports.some(([a,b])=>hypot(x-a,y-b)<r+53);
-  const objects=[],foam=[];
-  const junctions=new Map();
-  for(const [a,b] of bridges)for(const p of [a,b]){
-    const key=p.join(",");
-    const joint=junctions.get(key)??{point:p,n:0};
-    joint.n++;junctions.set(key,joint);
-  }
-  const place=(id,x,y,w,h,layer=0)=>objects.push([x,y,w,h,id,rand()>.5,layer]);
-  for(const [x,y,dx,dy,d] of edges){
-    const steps=Math.ceil(d/12);
-    for(let j=0;j<steps;j++){
-      const n=(j+.5)*d/steps,u=x+dx*n,v=y+dy*n;
-      if(crossings.some(line=>distance(u,v,line)<12))continue;
-      foam.push([u,v,Math.atan2(dy,dx)]);
-      if(inLane(u,v,1))continue;
-      const r=27+rand()*26;
-      if(rand()<.64)objects.push([u,v+12+rand()*8,r,r*(.51+.35*rand()),0,rand()>.5,2]);
-      else place(rand()<.26?4:5,u+rand()*8-4,v+7+rand()*8,r,r*(.48+.38*rand()),-1);
-      if(rand()<.39)objects.push([u+rand()*25-12,v+15+rand()*9,r*.43,r*.36,1,rand()>.5,2]);
-    }
-  }
-  // Interior ledges and tree lines follow the bays and open up at intersections.
   const pen=canvas(1,1).getContext("2d");
-  for(let n=0;n<9300;n++){
-    const x=rand()*1672,y=rand()*941;
-    const i=shoreline.findIndex(shape=>pen.isPointInPath(shape,x,y));
-    if(i<0||inLane(x,y,2)||landmarks.some(([a,b,w,h])=>hypot((a-x)/w,(b-h*.4-y)/h)<.43))continue;
-    const r=11+rand()*17;
-    const tree=[0,1,3,2][i],kind=rand();
-    const tight=inLane(x,y,10);
-    if(kind<.29||tight&&kind<.68)place(12+tree,x,y,r*.79,r*.55);
-    else if(kind<.55){
-      place(i===2&&rand()<.22?7:rand()<.57?5:4,x,y,r*1.35,r*.95);
-    }else{
-      const k=tight ? .78:1.17;
-      place(tree,x,y,r*k*1.32,r*k*1.4);
-      if(!tight)place(rand()>.58?12+tree:tree,x+7,y+6,r*.92,r*.92);
+  const inLane=(x,y,r)=>clear(x,y,r)||lanes.some(line=>distance(x,y,line)<r+15);
+  for(const [x,y,dx,dy,d] of pathEdges([...lake,lake[0]])){
+    for(let i=0;i<d;i+=11)foam.push([x+dx*i,y+dy*i,Math.atan2(dy,dx)]);
+    for(let i=0;i<d;i+=24){
+      const a=x+dx*i+dy*9,b=y+dy*i-dx*9,r=34+rand()*24;
+      if(inLane(a,b,1))continue;
+      place(rand()<.4?5:2,a,b+12,r,r*.77);
+      if(rand()<.4)place(4,a+9,b+10,11,9);
     }
   }
-  for(const [x,y,w,i] of world.cover){
+  // Draw foliage in the depths behind the walkable perimeter.
+  for(let y=-30;y<height/S+110;y+=32)for(let x=-15;x<width/S+40;x+=34){
+    const u=x+rand()*29,v=y+rand()*29;
+    if(pen.isPointInPath(woods,u,v)||inLane(u,v,8))continue;
+    const r=62+rand()*54;
+    // Let the canopy fade back behind the southern patrols and low trail.
+    const edge=v>900&&u>289&&u<1150;
+    place(rand()<.19?1:0,u,v+(edge?41:9),r,r*(edge?.69:.91));
+  }
+  for(const [x,y,w] of world.cover){
     const u=x/S,v=y/S,r=w/S;
-    const tree=[0,1,3,2][i];
     for(const side of [-1,1]){
-      const a=u+side*r*.68,b=v+r*.1;
-      place([5,4,7,6][i],a,b,r*1.52,r*1.22);
-      place(tree,a,b-r*.37,r*1.47,r*1.48);
+      const a=u+side*r*.54;
+      place(rand()<.35?5:2,a,v+r*.35,r*1.72,r*1.04);
+      place(0,a,v-r*.16,r*1.59,r*1.78);
     }
-    place(rand()<.26?[8,9,11,10][i]:tree,u,v+r*.42,r*2.15,r*2.08);
-    place(12+tree,u+r*.6,v+r*.52,r,r*.6);
-  }
-  for(let i=0;i<4;i++){
-    const [x,y,w,h]=landmarks[i];
-    objects.push([x,y,w,h,[0,1,3,2][i],false,1]);
-  }
-  for(const [x,y,w,h,i,kind] of camps){
-    for(let j=0;j<30;j++){
-      const angle=rand()*tau,u=x+.56*w*cos(angle),v=y+.56*h*sin(angle);
-      if(lanes.some(l=>distance(u,v,l)<12)||ports.some(([a,b])=>hypot(u-a,v-b)<52))continue;
-      const r=9+rand()*14;
-      place(rand()<.52?5:[12,13,15,14][i],u,v,r,r*.81);
-      if(rand()<.25)place([0,1,3,2][i],u,v-1,r*1.13,r*1.3);
-    }
-    if(kind==="boss"){
-      for(const sign of [-1,1])place([8,9,11,10][i],x+w*.48*sign,y-h*.09,29,30);
+    const kind=rand();
+    place(kind<.32?1:kind<.46?3:kind<.65?2:0,u,v+r*.52,r*2.35,r*2.21);
+    if(rand()<.43){
+      place(4,u+r*.64,v+r*.52,r*.75,r*.63);
+      lights.push([u+r*.64,v+r*.24,11,"#09dfff65"]);
     }
   }
-  objects.push([590,225,84,48,4,false,2]);
-  for(const [x,y,w] of [[499,213,32],[888,110,24],[1125,177,28],[435,497,27],[295,805,23],[987,727,22]]){
-    objects.push([x,y,w,w*1.04,6,false,2]);
+  for(let n=0;n<5800;n++){
+    const x=rand()*width/S,y=rand()*height/S;
+    if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||inLane(x,y,1))continue;
+    const r=rand()*22+13;
+    if(!inLane(x,y,11)&&rand()<.61)place(rand()<.68?0:1,x,y+9,r*1.79,r*1.68);
+    else if(rand()<.14)place(4,x,y,11,9);
+    else place(rand()<.76?2:5,x,y,r*.68,r*.34);
+  }
+  for(const [x,y] of [[169,434],[445,620],[600,194],[789,710],[810,319],[1281,225],[1341,472],[652,93]]){
+    place(3,x-19,y+3,56,47);
+    place(8,x,y,13,22,"corsairs");lights.push([x,y-14,16,"#ffaf3d9d"]);
   }
   objects.sort((a,b)=>a[1]-b[1]);
-  const textures=[37,53,66,117].map((span,i)=>surface(c,i,span));
-  return {islands,ports,camps,landmarks,bridges,shoreline,track,objects,foam,debris,textures,fringe,junctions,
-    tiles:new Map(),ready:packed(),S};
+  const textures=[63,89,87,152].map((span,i)=>surface(c,i,span));
+  return {woods,banks,bases,camps,runes,track,objects,foam,debris,textures,fringe,lights,
+    tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
 }
 
-function paving(c,x,y,w,h,texture){
-  c.save();
-  // Feather the sand into the undergrowth with the same world-space grain.
-  pool(c,x,y,w*.69,h*.69,"#e2af77d5");
-  for(const [r,a] of [[.58,.2],[.54,.32],[.509,.55],[.48,.67],[.454,.93]]){
-    c.globalAlpha=a;disc(c,x,y,w*r,texture,h*r);
+function campArt(c,base){
+  const {chest:[x,y],walls,side}=base;
+  pool(c,x,y+4,131,84,"#040e17fd");
+  paint(c,"courtyard",0,x,y+80,243,156);
+  const front=dy=>dy>y+18;
+  for(const layer of [false,true]){
+    for(const [u,v,w] of walls){
+      if(front(v)!==layer)continue;
+      const pillar=w<32;
+      pool(c,u+3,v+1,w*.86,12,"#120e18d6");
+      paint(c,pillar?"grove":"forest",pillar?6:8,u,v+7,pillar?32:w+14,pillar?47:35,side<0);
+    }
+    if(!layer){
+      const flag=x-side*54;
+      c.save();
+      c.translate(flag,y-26);c.transform(side,-.32,0,1,0,0);
+      paint(c,"forest",6,0,0,61,72);
+      c.beginPath();c.rect(-18,-56,36,47);c.clip();
+      c.filter="hue-rotate("+[0,-148,65,-68][base.index]+"deg) saturate(1.35)";
+      paint(c,"forest",6,0,0,61,72);
+      c.restore();
+      pool(c,x+1,y+6,37,18,"#100a19f8");
+      c.save();c.filter="saturate(1.43) brightness(1.15)";
+      paint(c,"grove",7,x,y+14,53,44,side<0);c.restore();
+    }
   }
-  c.restore();
 }
 
-function mooring(c){
-  pool(c,-5,9,83,25,"#16091dbc");
-  paint(c,"stonework",1,-6,25,135,62);
-  disc(c,0,0,13.8,"#3e2f26a6",9.2);
-  disc(c,0,0,13.4,"#837058",8.8);
-  disc(c,0,0,12.4,"#352c2a",8);
-  paint(c,"compass",0,0,9.3,29,18.6);
-}
-
-function terrain(c,scene,visible){
-  const {shoreline,track,fringe,objects,ports,camps,debris,textures:[sand,grass,rock]}=scene;
+function terrain(c,s,visible){
+  const {banks,woods,track,fringe,objects,bases,camps,debris,textures:[sand,grass,rock]}=s;
   c.lineCap=c.lineJoin="round";
-  for(const [i,p] of shoreline.entries()){
-    stroke(c,p,25,"#54e6cf38");stroke(c,p,13,"#95f8dc6b");
-    stroke(c,p,7,"#defef6bc");stroke(c,p,4,"#123847");
-    c.save();c.translate(0,7);c.fillStyle="#132739";c.fill(p);c.restore();
-    c.save();c.clip(p);
-    c.fillStyle=i===2?rock:grass;
-    c.fill(p);
-    c.fillStyle=["#0a1a2c6e","#26193861","#42213351","#18362636"][i];c.fill(p);
-    stroke(c,p,31,"#171c2f59");stroke(c,p,15,rock);
-    for(const [w,color,alpha] of [[23,"#341c25",.22],[20,sand,.21],[17,sand,.42],[14.5,sand,.58],[12.5,sand,1]]){
-      c.globalAlpha=alpha;stroke(c,track,w,color);
-    }
-    c.globalAlpha=.52;c.fillStyle=sand;c.fill(fringe);c.globalAlpha=1;
-    for(const [x,y,w,h] of camps)if(visible(x,y,w))paving(c,x,y,w,h,sand);
-    for(const [x,y] of ports)if(visible(x,y,95))paving(c,x,y-9,154,87,sand);
-    for(const [x,y,r,pale] of debris){
-      if(!visible(x,y,2))continue;
-      disc(c,x,y+.23,r,"#291b2066",r*.69);
-      disc(c,x,y,r,pale<.45?"#a8825c":"#e6bb85",r*.65);
-      disc(c,x-r*.21,y-r*.28,r*.55,"#ffe7b78a",r*.22);
-    }
-    c.restore();
+  c.save();
+  const land=new Path2D();
+  land.rect(-160,-160,s.width+320,s.height+320);land.addPath(banks);
+  c.clip(land,"evenodd");
+  c.fillStyle=grass;c.fill(land,"evenodd");
+  c.fillStyle="#14372365";c.fill(land,"evenodd");
+  c.fillStyle="#81942542";c.fill(woods);
+  stroke(c,banks,29,rock);stroke(c,banks,44,"#041e27ab");
+  c.save();
+  for(const [w,color,alpha] of [[52,"#526207",.16],[41,"#a3a132",.23],[33,sand,.13],[26,sand,.18],[20,sand,.3],[15,"#be9254",.15]]){
+    c.globalAlpha=alpha;stroke(c,track,w,color);
   }
-  for(const [x,y,w,h,id,flip,layer] of objects){
+  c.globalAlpha=.23;c.fillStyle=sand;c.fill(fringe);c.restore();
+  for(const [x,y,w,h] of camps)if(visible(x,y,w)){
+    pool(c,x,y,w*.8,h*.82,"#c1ae4eaf");
+    for(const [r,a] of [[.62,.08],[.57,.14],[.5,.19],[.44,.2]]){
+      c.globalAlpha=a;disc(c,x,y,w*r,sand,h*r);
+    }
+    c.globalAlpha=1;
+  }
+  for(const [x,y,r,pale] of debris){
+    if(!visible(x,y,2))continue;
+    disc(c,x,y+.23,r,"#291b2066",r*.69);
+    disc(c,x,y,r,pale<.45?"#736c3a":"#baaa62",r*.65);
+  }
+  c.fillStyle="#16251f53";c.fill(land,"evenodd");
+  for(const [x,y,w,h] of camps)if(visible(x,y,w))pool(c,x,y,w*.55,h*.61,"#d4b64347");
+  c.restore();
+  for(const [x,y,w,h,id,flip,atlas] of objects){
     if(!visible(x,y-h*.5,Math.max(w,h)*.6))continue;
-    if(layer===0||layer===1)pool(c,x+1,y-h*.08,w*.66,h*.29,"#0d0e1bc9");
-    paint(c,layer===1?"landmarks":layer===2?"reef":"wilds",id,x,y,w,h,flip);
+    pool(c,x+1,y-h*.08,w*.65,h*.31,"#060f17cf");
+    paint(c,atlas,id,x,y,w,h,flip);
   }
-  for(const [x,y] of ports)if(visible(x,y,80)){
-    c.save();c.translate(x,y);if(x>836)c.scale(-1,1);
-    mooring(c);c.restore();
+  // Fall into blue-black at the treeline, leave the trails softly lit.
+  c.save();
+  c.clip(land,"evenodd");c.fillStyle="#0014282f";c.fill(land,"evenodd");
+  for(const [w,col] of [[120,"#02101d26"],[68,"#02162742"],[24,"#02142756"]])stroke(c,woods,w,col);
+  const outer=new Path2D(woods);outer.rect(-160,-160,s.width+320,s.height+320);
+  c.fillStyle="#00142280";c.fill(outer,"evenodd");c.restore();
+  for(const [i,base] of bases.entries())if(visible(...base.chest,148))campArt(c,{...base,index:i});
+  for(const [i,[x,y]] of s.runes.entries()){
+    if(!visible(x,y,76))continue;
+    pool(c,x,y+3,63,38,"#09181deb");
+    c.save();if(i%2)c.filter="hue-rotate(-145deg) saturate(.62)";
+    paint(c,"grove",8,x,y+28,95,62);
+    c.restore();
+    if(i%2===0)for(const d of [-1,1])paint(c,"grove",6,x+d*45,y-12,31,44,d>0);
   }
 }
 
 function staticLand(c,s,l,t,r,b,wide){
   if(wide){
     if(!s.overview){
-      s.overview=canvas(3344,1882);
+      s.overview=canvas(2*s.width,2*s.height);
       const ink=s.overview.getContext("2d");ink.scale(2,2);
       terrain(ink,s,()=>true);
     }
-    c.drawImage(s.overview,0,0,1672,941);
+    c.drawImage(s.overview,0,0,s.width,s.height);
     return;
   }
   // Cache only nearby high-density tiles. A two-pixel gutter on each
   // side prevents texture bleed under subpixel camera motion.
-  const span=80,pixels=960,density=pixels/span,margin=2/density;
+  const span=108,pixels=1080,density=pixels/span,margin=2/density;
   for(let j=Math.floor(t/span);j*span<b;j++)for(let i=Math.floor(l/span);i*span<r;i++){
-    if(i<0||j<0||i>20||j>11)continue;
-    const key=j*21+i,x=i*span,y=j*span;
+    if(i<0||j<0||i*span>s.width||j*span>s.height)continue;
+    const key=j*Math.ceil(s.width/span)+i,x=i*span,y=j*span;
     let tile=s.tiles.get(key);
     if(!tile){
       tile=canvas(pixels+4,pixels+4);
@@ -244,114 +240,50 @@ function staticLand(c,s,l,t,r,b,wide){
 }
 
 
-// Carved arches below the walk plane. The abutments and the deck share the
-// server segment endpoints, including the junctions over deep water.
-function bridge(c,scene,a,b,w){
-  const [x,y,dx,dy,d]=segment(a,b),r=w/2;
+const falls=[[464,469,49],[657,361,57],[864,381,47],[964,444,47],[574,673,47]];
+function lake(c,s,t,l,u,w,h,visible){
+  const azure=c.createRadialGradient(724,516,34,724,516,315);
+  azure.addColorStop(0,"#012a36");azure.addColorStop(.59,"#004d51");azure.addColorStop(1,"#07635d");
+  c.fillStyle="#071b26";c.fillRect(l,u,w,h);
+  if(!visible(724,516,352))return;
   c.save();
-  c.translate(x,y);
-  c.transform(dx,dy,-dy,dx,0,0);
-  c.lineJoin="round";
-  const length=Math.ceil(d/4),scale=d/length;
-  const rand=random(1+Math.round(x+y));
-
-  const shade=c.createLinearGradient(0,-r,0,r);
-  shade.addColorStop(0,"#26162b95");shade.addColorStop(.24,"#46252011");
-  shade.addColorStop(.65,"#fff2c213");shade.addColorStop(1,"#402030ae");
-  if(Math.abs(dx)>.7&&packed()){
-    // The span is sheared along its axis, but the columns stay upright.
-    // Pavers are centred at 34% of the image height. Keep them on the
-    // actual walking line, including on the steeper diagonal spans.
-    c.restore();c.save();
-    const [u,v]=dx>0?a:b;
-    c.translate(u,v);c.transform(Math.abs(dx),dx>0?dy:-dy,0,1,0,0);
-    const count=Math.max(1,Math.round(d/118)),span=d/count;
-    const height=2.33*w/Math.abs(dx);
-    pool(c,d/2,height*.43,d*.74,height*.34,"#002032b8");
-    for(let i=0;i<count;i++){
-      paint(c,"stonework",0,(i+.5)*span,height*.66,span+4,height);
-    }
-    c.restore();return;
-  }
-  c.fillStyle="#3a2a27";c.fillRect(-2,-r,d+4,w);
-  c.fillStyle=scene.textures[0];c.fillRect(-1,-r,d+2,w);
-  for(let i=0;i<length;i++){
-    const u=i*scale;
-    c.fillStyle=rand()<.4?"#72636b4d":"#a8b8ce55";
-    c.fillRect(u,-r,scale,w);
-    c.fillStyle="#523d32";c.fillRect(u,-r,.28,w);
-    c.fillStyle="#fff7d4";c.fillRect(u+.3,-r,.18,w);
-    c.fillStyle="#37232265";c.fillRect(u+1,rand()*8-4,scale-1,.16);
-  }
-  c.fillStyle=shade;c.fillRect(0,-r,d,w);
-  for(const sign of [-1,1]){
-    const v=(r-.6)*sign;
-    for(const [offset,width,col] of [[.5,2.4,"#332335"],[0,1.8,"#9f693f"],[-.6,.6,"#ffe4a3"]]){
-      c.fillStyle=col;c.fillRect(0,v+offset-width/2,d,width);
-    }
-    const n=Math.ceil(d/15);
-    for(let j=0;j<=n;j++){
-      const u=j*d/n;
-      c.fillStyle="#382535";c.fillRect(u-1.42,v-1.25,2.84,2.65);
-      c.fillStyle="#c3834d";c.fillRect(u-1.1,v-1.44,2.2,2);
-      c.fillStyle="#ffdda5";c.fillRect(u-1.13,v-1.44,2.26,.5);
-    }
-  }
-  c.restore();
-}
-
-const falls=[[696,66,54],[772,173,56],[757,271,49],[667,315,38],[899,315,33],
-  [480,436,35],[356,447,52],[53,376,45],[1247,438,53],[1449,394,35],[1574,387,48],
-  [374,589,48],[418,622,42],[667,632,39],[781,665,49],[891,772,42],[772,814,44],
-  [488,903,58],[1270,889,44],[1054,526,51],[985,574,32],[689,884,38]];
-const cataracts=[[811,70,83],[862,184,81],[807,231,51],[805,660,66],[867,803,73],
-  [491,903,72],[1204,424,54],[352,469,57],[931,128,45]];
-const skerries=[[34,177,49],[195,47,52],[527,36,37],[851,66,61],[1110,39,42],
-  [1450,52,48],[1622,186,34],[78,431,72],[1623,463,69],[1578,470,37],
-  [689,523,41],[636,408,21],[913,337,32],[1100,389,29],[824,774,65],[815,908,57],
-  [700,916,46],[962,913,41],[1155,905,31],[535,915,33],[67,906,42],[432,908,31]];
-const tentacles=[[659,364,71],[567,424,59],[645,527,57],[997,534,51]];
-
-function ocean(c,s,t,l,u,w,h,visible){
-  const azure=c.createRadialGradient(832,430,10,832,430,800);
-  azure.addColorStop(0,"#00485b");azure.addColorStop(.28,"#035369");azure.addColorStop(.68,"#054367");
-  azure.addColorStop(1,"#06304d");
-  c.fillStyle=azure;c.fillRect(l,u,w,h);
-  c.save();
+  c.clip(s.banks);c.fillStyle=azure;c.fill(s.banks);
   c.fillStyle=s.textures[3];
   for(let i=0;i<2;i++){
-    c.save();c.globalAlpha=i ? .18 :.81;
+    c.save();c.globalAlpha=i ? .14 :.71;
     c.globalCompositeOperation=i?"screen":"overlay";
     c.translate(i?4*cos(t*.27):sin(t*.42)*3,i?t*1.6:-t*1.2);
     c.scale(i?-1.35:1,.6);
     c.fillRect(-4000,-4000-t*3,8000,8000+t*6);
     c.restore();
   }
-  c.restore();
-  for(const [x,y,d] of skerries){
-    if(!visible(x,y,d))continue;
+  stroke(c,s.banks,49,"#0fe2cc26");stroke(c,s.banks,14,"#7effe82d");
+  for(const [x,y,d] of [[523,563,32],[644,651,28],[902,604,27],[944,511,14],[758,353,17]]){
     pool(c,x,y,d,d*.49,"#0edecabb");
-    if(x%3===0)paint(c,"corsairs",7,x,y,d,d*.81,x%2===1);
-    else paint(c,"reef",1,x,y,d*.77,d*.69,x%2===1);
+    paint(c,"reef",1,x,y,d,d*.68,x>724);
   }
-  for(const [x,y,d] of tentacles){
-    if(!visible(x,y,d))continue;
-    const wave=sin(t*1.3+x);
-    pool(c,x,y,d*.8,d*.21,"#26f2ecbe");
-    paint(c,"corsairs",5,x,y+1.6*wave,d,d*.82,x>800);
+  c.restore();
+}
+
+function effects(c,s,t,visible){
+  for(const [x,y,r,col] of s.lights){
+    if(visible(x,y,r))pool(c,x,y,r+sin(t*3+x),r,col);
   }
-  for(const [x,y,d] of cataracts){
-    if(!visible(x,y,d))continue;
-    pool(c,x,y,d*1.17,d*.49,"#5bfdfb91");
-    const sign=x>836?-1:1;
-    paint(c,"reef",0,x-sign*d*.48,y-3,d*.93,d*.61,sign>0);
-    paint(c,"reef",1,x+sign*d*.39,y-4,d*.49,d*.63,sign<0);
-    paint(c,"reef",2,x,y,d,d*.77,x%2===1);
-    for(let i=0;i<32;i++){
-      const p=(t*1.4+i*.739)%1;
-      const u=x+d*((x%2===1 ? .036:-.036)+.131*sin(i*7)+sin(i*13+t*3)*.016);
-      disc(c,u,y-d*(.5-p*.29),.53,"#a4faff74",.26+sin(p*Math.PI)*2);
+  for(const [i,[x,y]] of s.runes.entries()){
+    if(!visible(x,y,65))continue;
+    const r=42+sin(t*2+i)*6;
+    pool(c,x,y-6,r,r*.79,i%2?"#ff8b0fb7":"#08ffefa6");
+    for(let n=0;n<11;n++){
+      const progress=(t*.33+n*.368)%1;
+      disc(c,x+26*sin(n*3.35+t*.22),y-6-progress*36,.89*sin(progress*Math.PI),i%2?"#ffda78":"#72fdf8");
     }
+  }
+  for(const {chest:[x,y],side} of s.bases){
+    if(!visible(x,y,150))continue;
+    pool(c,x,y-6,43,33,"#ffbc4329");
+    const u=x+side*44,v=y-40;
+    paint(c,"corsairs",8,u,v,14,24);
+    pool(c,u,v-14,24+sin(t*3+y),21,"#ffb54abf");
   }
 }
 
@@ -363,7 +295,7 @@ function surf(c,s,t,visible){
     const ux=cos(a),uy=sin(a);
     for(let i=0;i<4;i++){
       const f=sin(x*3+y*2+i*4.3+t*1.8),r=12+i*2.48+f;
-      const n=-5+i*3+f,side=x>836?1:-1;
+      const n=-5+i*3+f,side=1;
       const u=x+ux*n-uy*r*side,v=y+uy*n+ux*r*side+5;
       const p=i<2?near:far;
       p.moveTo(u-1.6*ux,v-1.6*uy);
@@ -377,8 +309,8 @@ function waterfalls(c,t,visible){
   c.save();
   for(const [x,y,r] of falls){
     if(!visible(x,y,r))continue;
-    paint(c,"corsairs",6,x,y,r,r*.79,x>836);
-    const dir=x>836?-1:1;
+    paint(c,"corsairs",6,x,y,r,r*.79,x>724);
+    const dir=x>724?-1:1;
     const streaks=new Path2D();
     for(let i=0;i<24;i++){
       const f=(t*1.18+i*.423+x)%1;
@@ -392,68 +324,21 @@ function waterfalls(c,t,visible){
   c.restore();
 }
 
-function effects(c,s,world,t,visible){
-  for(const [i,base] of world.bases.entries()){
-    const [x,y]=base.boat.map(n=>n/s.S),[a,b]=base.chest.map(n=>n/s.S);
-    if(!visible(x,y,125))continue;
-    pool(c,x+2,y,38,12,"#100e1eff");
-    paint(c,"corsairs",i,x,y+9+sin(t+i)*.3,75,72,x>836);
-    pool(c,a+1,b+3,19,9,"#1b1020e8");
-    paint(c,"corsairs",4,a,b+7,31,26,x>836);
-    pool(c,a,b-5,14+2*sin(t*3),9,"#ffcf4248");
-    for(const sign of [-1,1]){
-      const u=x+(x>836?1:-1)*20,v=y-10+sign*16;
-      paint(c,"reef",7,u,v,13,22,x<836);
-      pool(c,u,v-18,9+sin(t*5+x),10,"#ffc02e87");
-    }
-  }
-  for(const [i,[x,y,w,h]] of s.landmarks.entries()){
-    if(!visible(x,y,w))continue;
-    const pulse=.5+.5*sin(t*2+i);
-    pool(c,x,y-h*(i===2 ? .76 :.25),w*.2,h*.2,["#1be6ff64","#ad67ff64","#ff4a007a","#ffd41755"][i]);
-    if(i===2)for(let j=0;j<20;j++){
-      const p=(j*.618+t*.12)%1;
-      pool(c,x+sin(j*3)*16+p*26,y-h*.78-89*p,(10+24*p),(11+17*p),"#3e2e3b46");
-    }
-    for(let n=0;n<22;n++){
-      const p=(n*.729+t*.23)%1;
-      const u=x+w*.138*sin(n*6.7+p),v=y-h*((i===2 ? .73 :.12)+p*.34);
-      disc(c,u,v,(pulse+.7)*.56*sin(p*Math.PI),["#74fafa","#f6d5ff","#ffca27","#fff78c"][i]);
-    }
-  }
-}
-function spans(c,s,t,visible){
-  const sections=s.bridges;
-  for(const [a,b,w] of sections){
-    const [x,y,dx,dy,d]=segment(a,b);
-    if(visible(x+dx*d/2,y+dy*d/2,d*.6+20))bridge(c,s,a,b,w);
-  }
-  for(const {point:[x,y],n} of s.junctions.values()){
-    if(n===1||!visible(x,y,25))continue;
-    const w=n>2?15:11;
-    c.save();c.translate(x,y);
-    pool(c,0,7,w*1.68,16,"#132133ba");
-    paint(c,"stonework",1,0,20,w*2.38,32);
-    paint(c,"compass",0,0,6,16,12);c.restore();
-  }
-  for(const [a,b,w] of sections){
-    const [x,y,dx,dy,d]=segment(a,b);
-    if(!visible(x+dx*d/2,y+dy*d/2,d*.6+25))continue;
-    for(const sign of [-1,1])for(const offset of [d*.18,d*.82]){
-      const slope=Math.abs(dx)>.7;
-      const u=x+dx*offset-(slope?0:dy*sign*w*.5),v=y+dy*offset+(slope?sign*w*.48/Math.abs(dx):dx*sign*w*.5);
-      paint(c,"corsairs",8,u,v+2,7.8,13);
-      pool(c,u,v-8,6+sin(u+t*4),7,"#ffbc3499");
-    }
-  }
-}
-
 function flagship(c,g,s,l,t,w,h){
   const [ox,oy]=g.layout[7].ship;
-  const x=l-ox,y=t-oy;
+  // At a distance the flagship fits the chart. Zoom into the original deck
+  // during the summons, before gameplay resumes at the standard world scale.
+  const [cx,cy]=g.layout[4],p=g.port;
+  const k=p.duration?Math.min(1,1-(p.left-(performance.now()-p.received)/1000)/p.duration):0;
+  let focus=p.stage?1:0;
+  if(p.phase==="lift")focus=k;
+  if(p.phase==="return")focus=1-k;
+  const scale=s.S/16+(1-s.S/16)*focus*focus*(3-2*focus);
+  const x=(l-cx)/scale+cx-ox,y=(t-cy)/scale+cy-oy;
+  w/=scale;h/=scale;
   if(x>6530||x+w< -240||y>2410||y+h< -1630)return;
   c.save();
-  c.translate(ox,oy);
+  c.translate(cx,cy);c.scale(scale,scale);c.translate(ox-cx,oy-cy);
   const hull=polygon(g.layout[7].deck.map(([u,v])=>[u-ox,v-oy]));
   c.save();c.translate(0,200);
   stroke(c,hull,150,"#47fff433");stroke(c,hull,62,"#a9fff35a");
@@ -473,18 +358,17 @@ export function harborTerrain(c,g,left,top,w,h){
     s=plan(c,g.layout);
     scenes.set(g.layout,s);
   }
-  const {S}=s,world=g.layout[7],time=g.calm?0:g.time;
+  const {S}=s,time=g.calm?0:g.time;
   const l=left/S,t=top/S,r=l+w/S,b=t+h/S;
   const visible=(x,y,d)=>x+d>l&&x-d<r&&y+d>t&&y-d<b;
   const wide=w/S>290||h/S>200;
   c.save();
   c.scale(S,S);
-  ocean(c,s,time,l,t,r-l,b-t,visible);
+  lake(c,s,time,l,t,r-l,b-t,visible);
   surf(c,s,time,visible);
   staticLand(c,s,l,t,r,b,wide);
   waterfalls(c,time,visible);
-  effects(c,s,world,time,visible);
-  spans(c,s,time,visible);
+  effects(c,s,time,visible);
   c.restore();
   flagship(c,g,s,left,top,w,h);
 

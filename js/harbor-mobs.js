@@ -3,18 +3,18 @@ import {dizzyStars} from "./dragon-breath.js";
 import {paint,packed} from "./harbor-sprites.js";
 
 const palettes=[
-  ["#58d4c7","#a6ffff","Grave Admiral"],
-  ["#a678ff","#ffdfff","Amethyst Sentinel"],
-  ["#e8522d","#ffdf52","Cinder Lord"],
-  ["#e3a334","#fff98c","Solar Guardian"]
+  ["#58d4c7","#a6ffff","Moss Giant"],
+  ["#a678ff","#ffdfff","Crystalback"],
+  ["#e8522d","#ffdf52","Stoneheart"],
+  ["#e3a334","#fff98c","Root Giant"]
 ];
 
 export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
   const [mid,eye,name]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
   const species=g.layout[7].camps[Number(id.slice(4,-2))].species;
-  if(g.phaseName==="ready"){
-    const width=boss?1010:role==="crab"?323:418;
-    paint(c,"guardians",species,x,y+width*.28,width,width*.92);
+  if(g.phaseName==="ready"&&g.port?.phase!=="gate"){
+    const width=boss?738:role==="crab"?304:282;
+    paint(c,"forest",species,x,y+width*.28,width,width*.81);
     return;
   }
   const size=boss?2.12:role==="captain"?1.24:role==="crab" ? .81 : 1;
@@ -36,12 +36,12 @@ export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
     }else{c.beginPath();c.moveTo(0,0);c.arc(0,0,78,-1,1);c.closePath();c.fill();c.stroke()}
     c.restore();
   }
-  const sway=Math.sin(t*3+x*.007),rise=species>=8&&species<=11?7+4*sway:1.6*sway;
+  const rise=1.6*Math.sin(t*3+x*.007);
   c.translate(0,-62*Math.sin(Math.PI*air/.75)-rise);
   c.save();
   c.scale(size,size);
   if(f.flash)c.filter="brightness(1.7)";
-  if(packed())paint(c,"guardians",species,0,20,105,98,Math.cos(a)<0);
+  if(packed())paint(c,"forest",species,0,20,112,96,Math.cos(a)<0);
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
   c.restore();
   const dizzy=g.battle.disoriented?.includes(id);

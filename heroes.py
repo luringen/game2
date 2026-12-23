@@ -195,6 +195,7 @@ def slow_factor(p,now):
 
 def movement(p,now):
     slow=slow_factor(p,now)
+    if p.get("harbor") and now<p.get("quick_until",0):slow*=p["quick_speed"]
     if in_shadowform(p,now):return 1.15*slow
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
     if p.get("tempest_form")==TEMPEST_GOLD:return 1.10*slow
@@ -309,8 +310,8 @@ class Arena:
         self.api.broadcast(self.room,dict(t="hero",kind=kind,**data))
 
     def targets(self,p,include_dodge=False):
-        if self.port and self.port.boarded and p.get("npc"):return
-        if not self.practice and (not self.port or self.port.boarded or p.get("npc")):
+        if self.port and (self.port.locked or (self.port.boarded and p.get("npc"))):return
+        if not self.practice:
             for v in self.room["players"].values():
                 if v is p or not v["alive"] or v["safe"]>self.now:continue
                 if shadowstep(v,self.now) or active(v,"astra",self.now):continue
@@ -341,16 +342,24 @@ class Arena:
         if not patrol and (not v.get("npc") or self.practice):
             v["root"]=max(v.get("root",0),v.get("stun_end",0),self.now+.12)
 
+    def refund_hook(self,v,now):
+        catch=v.pop("wick_hook",None)
+        if not catch:return
+        owner=self.room["players"].get(catch[0])
+        if owner and owner["look"]=="wick" and now<=catch[1]:
+            owner["cd"].pop("e",None)
+            self.emit("hookRefund",id=owner["id"],look="wick",x=owner["x"],y=owner["y"])
+
     def hit(self,p,v,damage,slot,a):
         now=self.now
         if self.port:
-            pvp=not p.get("npc") and not v.get("npc")
-            if pvp!=self.port.boarded:return False
+            if self.port.locked or (self.port.boarded and (p.get("npc") or v.get("npc"))):return False
         if v["hp"]<=0 or shadowstep(v,now):return False
         if self.api.allies(p,v):return False
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         hp_before=v["hp"]
         hero=p.get("look")
+        if self.port and hero=="wick" and slot=="e":v["wick_hook"]=(p["id"],now+2)
         if v.get("npc"):
             if v.get("training_bot"):
                 before=v["hp"]
@@ -374,7 +383,10 @@ class Arena:
                 v["return_at"]=now+(v["camp"]["respawn"] if self.port else 3)
                 if not self.practice:
                     xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
-                    award(self.room,p,xp,gold)
+                    if self.port:
+                        self.refund_hook(v,now)
+                        self.port.reward(p,v,now)
+                    award(self.room,p,xp,0 if self.port else gold)
         else:
             source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep"
             if hero=="king" and slot in ("r","darkfall"):
@@ -408,14 +420,16 @@ class Arena:
             group.clear()
         for v in self.units:
             v.update(caught=None,wind=0)
+            v.pop("wick_hook",None)
         for p in self.room["players"].values():
-            for name in ("dive","darkfall","disorient","pull","step_end"):
+            for name in ("dive","darkfall","disorient","pull","step_end","wick_hook"):
                 p.pop(name,None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
                      hook_until=0,dash_end=0,dodge=False,jump_until=0,rift_busy=0,root=0,
                      stun_end=0,vortex_end=0,wrath_end=0,blade=None,blade_busy=0,air=0,
-                     flight_end=0,storm_end=0,scope_end=0,rounds=0,recasts=[])
+                     flight_end=0,storm_end=0,scope_end=0,rounds=0,recasts=[],
+                     curse_at=0,feast_at=0,deathless_end=0,quick_until=0)
 
     def start_cooldown(self,p,slot,delay):
         # The lounge and range waive ability cooldowns, including scoped rounds.
@@ -544,6 +558,7 @@ class Arena:
             if self.now+1e-8>=storm["start"]+len(DARKFALL_WAVES):del p["darkfall"]
 
     def cast(self,p,slot,a,d=300,drag=None):
+        if self.port and self.port.locked:return
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
         if not p["alive"] or p["wall_end"]>now or disoriented(p,now):return

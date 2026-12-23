@@ -1,5 +1,6 @@
 import {graphics} from "./graphics.js";
 import {loadScenery} from "./harbor-sprites.js";
+import {harborClick,harborKey,releaseAim} from "./harbor-match.js";
 import {animateTitle,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
@@ -31,6 +32,7 @@ const input = {
   keys: new Set(),
   mouse: { cssX: window.innerWidth / 2, cssY: window.innerHeight / 2, down: false, right: false },
   clear() {
+    this.harborAim=null;
     this.touch?.reset();
     this.keys.clear();
     this.buffer?.clear();
@@ -104,6 +106,13 @@ canvas.addEventListener("mousedown",event=>{
   input.mouse.secondaryTap=true;
   input.mouse.secondaryPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
 });
+window.addEventListener("pointerdown",event=>{
+  if(event.button!==0||event.target!==canvas||!game.port)return;
+  pointerPos(event);
+  if(harborClick(game,input.mouse.cssX,input.mouse.cssY)){
+    event.preventDefault();event.stopImmediatePropagation();
+  }
+},true);
 window.addEventListener("pointerdown", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
@@ -203,6 +212,10 @@ window.addEventListener("keydown", (event) => {
   if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
     game.net.send({t:"leave_harbor"});return;
   }
+  if(game.port&&event.repeat&&["KeyQ","KeyE","KeyR","KeyF"].includes(event.code))return;
+  if(game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat&&harborKey(game,event.code)){
+    event.preventDefault();return;
+  }
   if(event.code==="Tab" && game.phaseName==="hub" && !game.invite && !game.menuOpen && !game.consoleOpen){
     event.preventDefault();
     if(!event.repeat)openRecords(false);
@@ -229,6 +242,7 @@ window.addEventListener("keydown", (event) => {
 });
 window.addEventListener("keyup", (event) => {
   input.keys.delete(event.code);
+  if(input.harborAim?.key===event.code)releaseAim(game);
 });
 chatForm.querySelector("button").addEventListener("pointerdown",e => e.preventDefault());
 chatForm.addEventListener("submit", (event) => {

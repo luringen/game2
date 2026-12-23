@@ -4,6 +4,7 @@ import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
+import {draftHud,phaseHud} from "./harbor-match.js";
 import {kits,xp,beamDuration,beamLive,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
@@ -472,7 +473,7 @@ function header(c,h,w){
   const col=urgent||h.chase?hot:mint;
   if(urgent&&!h.calm){ c.shadowColor=hot; c.shadowBlur=13+8*Math.sin(h.time*10); }
   plaque(c,"clock",mid-tw/2-2,2,tw+4,49);c.shadowBlur=0;
-  text(c,h.port?(h.port.stage?"PvP":"PvE"):h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
+  text(c,h.port?(h.port.stage?"PvP":"RAID"):h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
   h.rows.slice(0,4).forEach((r,i)=>{
     const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
     const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
@@ -486,7 +487,7 @@ function header(c,h,w){
     const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm"||h.mode==="dm2"||h.mode==="deck");
     text(c,r.name,tiny?x+width/2:x+width*.56,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-12:width*.52);
     if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width*.56,34,10,gold);
-    text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
+    text(c,r.monster?"☠":h.mode==="hill"||h.port?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
     if(r.team && !h.lounge){
       c.fillStyle=r.team==="blue"?"#429aff":hot;
       c.fillRect(x+8,43,width-19,3);
@@ -606,6 +607,11 @@ function intro(c,h,w,height){
 // Open compass rose: stationary center, brass bezel and a red north needle.
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
+  if(h.port?.locked){
+    if(h.port.phase==="draft")draftHud(c,h,w,height,portrait);
+    else phaseHud(c,h,w,height);
+    c.restore();return;
+  }
   if(h.port&&h.chart&&!h.frozen&&h.phase!=="ready"){
     c.fillStyle="#030d1bd9";c.fillRect(0,0,w,height);
     portHud(c,h,w,height);
@@ -616,7 +622,7 @@ export function arenaHud(c,h,w,height){
   }
   if(h.phase==="ready")for(const row of h.rows)portraitArt(row);
   if(!h.frozen&&!h.chase)header(c,h,w);
-  if(h.port&&!h.frozen)portHud(c,h,w,height);
+  if(h.port&&!h.frozen){portHud(c,h,w,height);phaseHud(c,h,w,height)}
   if(h.prompt&&!h.touch&&!h.frozen){
     panel(c,w/2-80,55,160,29,mint);
     text(c,h.prompt,w/2,70,15,mint,146);
@@ -643,7 +649,7 @@ export function arenaHud(c,h,w,height){
       c.scale(scale,scale);
       panel(c,-202,-116,404,232,mint);
       text(c,"PLAYER",-90,-93,14,mint);
-      text(c,h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
+      text(c,h.port?"BANK":h.mode==="hill"?"HILL":h.mode==="ctf"?"CAPS":"FRAGS",27,-93,14,gold);
       text(c,"DEATHS",88,-93,14,dim);
       text(c,h.port?"LEVEL":"COINS",156,-93,13,mint);
       h.rows.forEach((r,i)=>{
@@ -651,7 +657,7 @@ export function arenaHud(c,h,w,height){
         portrait(c,r,-174,cy,38);
         text(c,r.name,-80,cy-7,15,r.isPlayer?mint:"white",136);
         text(c,"LV "+r.level+"  •  "+(r.level>=15?"MAX":r.xp+" XP"),-80,cy+10,12,gold,134);
-        text(c,["hill","ctf"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
+        text(c,h.port||["hill","ctf"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
         text(c,r.deaths,88,cy,16);
         text(c,h.port?r.level:r.powerups,156,cy,17,mint);
       });

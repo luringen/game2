@@ -14,6 +14,7 @@ export function buildPort(g){
 }
 export function dry(g,x,y){
   const deck=g.port.stage===1;
+  let land=false;
   for(let n=deck?0:1;n<(deck?1:g.shores.length);n++){
     const [l,r,t,b,poly]=g.shores[n];
     if(x<l||x>r||y<t||y>b)continue;
@@ -22,9 +23,9 @@ export function dry(g,x,y){
       const [u,v]=poly[i],[a,b]=poly[j];
       if((v>y)!==(b>y)&&x<u+(y-v)*(a-u)/(b-v))inside=!inside;
     }
-    if(inside)return true;
+    if(inside)land=!land; // The second land contour cuts out the central lake.
   }
-  return false;
+  return land;
 }
 
 const showCamps=new URLSearchParams(location.search).has("camps");
@@ -33,9 +34,9 @@ export function portArt(c,g,left,top,right,bottom){
   harborTerrain(c,g,left,top,right-left,bottom-top);
   // Capture just the environment, before actors and HUD. The chart never
   // reveals live enemy positions outside the regular gameplay camera.
-  if(packed()&&g.phaseName==="ready"&&!previews.has(g.layout)){
+  if(packed()&&g.port.phase==="draft"&&!previews.has(g.layout)){
     const map=document.createElement("canvas"),m=c.getTransform();
-    map.width=1672;map.height=941;
+    map.width=g.layout[2]/g.layout[7].scale;map.height=g.layout[5]/g.layout[7].scale;
     map.getContext("2d").drawImage(c.canvas,m.e,m.f,m.a*g.layout[2],m.d*g.layout[5],0,0,map.width,map.height);
     previews.set(g.layout,map);
   }
@@ -65,16 +66,16 @@ function chart(layout){
   if(charts.has(layout))return charts.get(layout);
   const [floor,,,,,,,world]=layout,S=world.scale;
   const canvas=document.createElement("canvas");
-  canvas.width=1672;canvas.height=941;
+  canvas.width=layout[2]/S;canvas.height=layout[5]/S;
   const c=canvas.getContext("2d");
   c.scale(1/S,1/S);
   c.fillStyle="#082739";c.fillRect(0,0,layout[2],layout[5]);
   c.lineWidth=7*S;c.lineJoin=c.lineCap="round";
-  for(const [i,p] of floor.entries()){
-    c.fillStyle=i<4?["#47574c","#624a78","#693644","#687043"][i]:"#e6bb80";
-    c.fill(polygon(p));
-  }
-  c.fillStyle="#905133";c.fill(polygon(world.deck));
+  c.fillStyle="#40573d";c.fill(polygon(floor[0]));
+  c.fillStyle="#036369";c.fill(polygon(floor[1]));
+  c.save();
+  c.translate(...layout[4]);c.scale(S/16,S/16);c.translate(-layout[4][0],-layout[4][1]);
+  c.fillStyle="#905133";c.fill(polygon(world.deck));c.restore();
   c.strokeStyle="#ffe2b460";
   for(const path of world.routes){
     c.beginPath();for(const [x,y] of path)c.lineTo(x,y);c.stroke();
@@ -89,10 +90,10 @@ function chart(layout){
 
 export function portHud(c,h,w,height){
   if(h.phase==="ready")return;
-  if(!h.chart&&h.port.left!=null){
+  if(!h.chart&&h.port.phase==="battle"){
     const remaining=Math.ceil(h.port.left);
     const time=Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0");
-    caption(c,(h.port.stage?"Return to shore":"Ship PvP")+"  ·  "+time,w/2,61,15,remaining<=10?"#7ffff6":"#ffe1a3");
+    caption(c,"Respawns end in  "+time,w/2,65,15,remaining<=10?"#7ffff6":"#ffe1a3");
   }
   const [,,width,ports,,depth,,world]=h.layout;
   const big=h.chart,span=big?Math.min(w*.94,(height-118)*width/depth):Math.min(218,w*.3);
@@ -111,7 +112,12 @@ export function portHud(c,h,w,height){
     const [a,b]=camp.center;
     caption(c,camp.difficulty+" · "+camp.name,a*k,b*k+11,Math.min(14,span/96),"#fff4d8");
   }
-  c.beginPath();c.arc(player.x*k,player.y*k,big?7:4,0,Math.PI*2);
+  for(const {chest:[u,v],color} of world.bases){
+    const s=big?10:5;
+    c.fillStyle=color;c.fillRect(u*k-s/2,v*k-s/2,s,s);
+  }
+  const [cx,cy]=h.layout[4],factor=h.port.stage?world.scale/16:1;
+  c.beginPath();c.arc((cx+(player.x-cx)*factor)*k,(cy+(player.y-cy)*factor)*k,big?7:4,0,Math.PI*2);
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
   caption(c,big?"1 Small    2 Medium    3 Elite    4 Contested    5 Boss":"M  Chart     /     L  Lobby",span/2,high+20,big?15:13);
   if(!big){

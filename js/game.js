@@ -10,6 +10,7 @@ import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
+import {portSync,harborView,portObjects,liftPirate,backpack} from "./harbor-match.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleArt,weaponArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
@@ -376,14 +377,14 @@ export class Game {
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
     }
     // Aim and rendering share the same centre, even during a dash or respawn.
-    if(this.port&&this.phaseName==="ready"){
-      const {w,h}=this.bounds;
-      return {scale:Math.min(this.cssW/w,this.cssH/h),camX:w/2,camY:h/2};
-    }
     const heightScale=this.cssH/CAMERA_HEIGHT;
     const baseScale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
     const scale=baseScale*this.combatZoom;
+    if(this.port&&this.player){
+      const special=harborView(this,scale);
+      if(special)return special;
+    }
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
       (this.chase&&this.watching)||this.player;
     const cam=this.camera;
@@ -555,7 +556,7 @@ export class Game {
       this.bombs=this.bombs.filter(g=>g.life>0);
     }
 
-    if(this.frozen){
+    if(this.frozen||this.port?.locked){
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
           p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -688,6 +689,11 @@ export class Game {
       return;
     }
     if (f.respawn > 0) {
+      if(this.port){
+        f.moving=false;
+        f.respawn=Math.max(.01,f.respawn-dt);
+        return;
+      }
       if (f.isPlayer) {
         f.spaceLock = this.input.keys.has("Space");
       }
@@ -1804,7 +1810,7 @@ export class Game {
     this.mode = mode;
     // Ready snapshots repeat the same immutable map. Keep its scenery cache.
     if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
-    this.port=msg.port;
+    portSync(this,msg.port);
     this.setScene(place, mode, msg.map);
     this.applyPacks(msg.packs);
     if (place === "hub") {
@@ -2065,7 +2071,10 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
-      if(crossing){
+      if(crossing||(msg.match?.port&&f.life!==p.life)){
+        f.life=p.life;
+        if(p.hp>0){f.respawn=0;f.down=false;f.hp=p.hp;f.moving=false}
+        if(f.isPlayer){this.spawnWait=0;this.camera=null}
         f.x=f.tx=p.x;f.y=f.ty=p.y;f.shore=[p.x,p.y];
         f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=null;
         f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
@@ -3288,10 +3297,10 @@ export class Game {
     const mode = msg.mode || "dm";
     // Ready snapshots repeat the same immutable map. Keep its scenery cache.
     if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
-    this.port=msg.port;
+    portSync(this,msg.port);
     this.setScene(place, mode, msg.map);
     this.mode = mode;
-    this.vaultOpen=msg.phase==="hub"&&!!msg.vaultOpen;
+    this.vaultOpen=msg.phase==="hub"&&!!msg.vaultOpen||msg.port?.phase==="prize";
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
       if(!this.cargo || msg.cargo.some((hp,i)=>hp!==this.cargo[i])){
         if(this.cargo)msg.cargo.forEach((hp,i)=>{
@@ -3552,6 +3561,7 @@ export class Game {
     ctx.save();ctx.translate(view.camX-halfW,view.camY-halfH);ctx.scale(1/view.scale,1/(view.scale*this.pitchScale));
     atmosphere(ctx,this);ctx.restore();
     stormDeck(ctx,this.weather);
+    if(this.port)portObjects(ctx,this,view,halfW,halfH);
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     const me=this.player;
@@ -3579,9 +3589,10 @@ export class Game {
       ctx.restore();
     }
     for (const f of actors) {
-      if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
+      if(!this.port?.locked&&!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       const cover=this.grounded&&this.maskKraken?.(ctx,f);
       ctx.save();
+      if(this.port?.locked)liftPirate(ctx,this,f);
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(indoor)hallFire(ctx,f,this,true);
@@ -3611,6 +3622,7 @@ export class Game {
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
         }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
+        if(this.port&&!f.hero?.hidden)backpack(ctx,this,f);
         if(indoor)hallFire(ctx,f,this,false);
         else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm,1284,304+rearShift);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
@@ -3709,9 +3721,10 @@ export class Game {
       }));
 
     const {mouse,touch} = this.input;
-    const hud = {chart:this.input.keys.has("KeyM")&&!this.chatOpen,port:this.port,layout:this.layout,
+    const hud = {chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked,port:this.port,layout:this.layout,
+      harborHint:this.harborHint,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
-      fight:(this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
+      fight:(!this.port&&this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),
       rush:this.rush,point:this.time-this.pointAt<.42,
       lounge: this.place === "hub",
       interacting:this.place==="hub"&&!!(atArcade(this.player,this.grounded)||nearbyMap(this.player)),
@@ -3757,6 +3770,11 @@ export class Game {
       slot: this.player.slot || 0,
       podium: this.podiumRows,
     };
+    if(this.port?.locked){
+      arenaHud(ctx,hud,this.cssW,this.cssH);
+      return;
+    }
+    if(this.port?.phase==="last"&&this.player.down)hud.banner=hud.bannerSub="";
     if(this.chase)huntHud(ctx,this);
     if (!touch) {
       drawHud(ctx,hud,this.cssW,this.cssH);

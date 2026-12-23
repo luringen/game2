@@ -26,7 +26,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 36
+HERO_PROTOCOL = 37
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1007,7 +1007,7 @@ def enqueue(player, obj):
 
 
 def broadcast(room, obj, skip=None):
-    if room.get("phase") in ("play","chase") and obj.get("t") in PLAY_EVENTS:
+    if not room.get("portgame") and room.get("phase") in ("play","chase") and obj.get("t") in PLAY_EVENTS:
         save_moment(room,combat_time(room),obj)
     raw = encode_frame(json.dumps(obj, separators=(",", ":")))
     for pid, player in list(room["players"].items()):
@@ -1286,6 +1286,7 @@ def hall_portal(room,p,now):
 
 
 async def on_state(room, player, msg):
+    if room.get("portgame") and room["portgame"].locked:return
     now = time.monotonic()
     if now - player["last_state"] < 0.03:
         return
@@ -1303,7 +1304,8 @@ async def on_state(room, player, msg):
         player["a"]=num(msg.get("a"),player["a"])
         return
     old=position(player)
-    if room.get("portgame") and msg.get("voyage",0)!=room["portgame"].revision:
+    if room.get("portgame") and (msg.get("voyage")!=room["portgame"].revision
+                                 or msg.get("life",0)!=player.get("life",0)):
         return  # Movement sent before boarding or returning to shore.
     # Discard in-flight movement packets reporting the old side of the hall.
     if (room["mode"]=="dm2" and player.get("gate_at",0)>now and
@@ -1413,6 +1415,9 @@ def rivalry(room,victim,attacker):
 
 
 def kill_player(room, victim, attacker):
+    if room.get("portgame"):
+        room["portgame"].fallen(victim,combat_time(room))
+        room["battle"].refund_hook(victim,combat_time(room))
     # Check the lead before applying the frag, including a kill that ties the score.
     if attacker and attacker is not victim and attacker["alive"] and bounty_target(room) == victim["id"]:
         attacker["bounties"] += 1
@@ -1431,7 +1436,7 @@ def kill_player(room, victim, attacker):
     heroes.clear_darkness(victim)
     victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
     if victim.get("bot") or room["mode"] in ("hill",*HERO_MODES):
-        victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
+        victim["respawn_at"] = combat_time(room) + (harbor.RESPAWN if room.get("portgame") else 5.0 if room["mode"]=="hill" else RESPAWN_DELAY)
     if victim["look"]=="wraith" and room["mode"] in HERO_MODES:
         victim.update(dodge=False,dash_end=0,dodge_until=0,rope=None,hook_until=0,caught=None)
     victim["hp"] = 0
@@ -1587,7 +1592,7 @@ def apply_lifesteal(room,attacker,lost,now):
 
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
-    if attacker and room.get("portgame") and not room["portgame"].boarded:return
+    if room.get("portgame") and room["portgame"].locked:return
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"] or heroes.shadowstep(victim,combat_time(room)):return
     if heroes.active(victim,"astra",combat_time(room)):return
@@ -1625,7 +1630,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
                 helper=room["players"].get(pid)
                 if helper and helper is not attacker and now-at<=5:
                     helper["assists"]=helper.get("assists",0)+1
-            record_highlight(room,attacker,victim,source)
+            if not room.get("portgame"):record_highlight(room,attacker,victim,source)
             if room["mode"]=="ctf" and any(f.get("carrier")==victim["id"] for f in room["flags"].values()):
                 moment(room,attacker,49,"LAST LINE OF DEFENCE")
             if room["mode"]=="hill" and min(math.dist(position(q),(1400,672)) for q in (attacker,victim))<=HILL_RADIUS:
@@ -2512,7 +2517,8 @@ def _setup_match(room,mode,now):
         p["surf_used"] = False
     if mode=="harbor":
         room["deck"]=harbor.WALLS
-        room["portgame"]=harbor.Harbor(room)
+        room["portgame"]=harbor.Harbor(room,LOOKS,now)
+        room["deadline"]=room["portgame"].until
     else:
         for p in players:p["harbor"]=False
     room["battle"]=heroes.Arena(sys.modules[__name__],room)
@@ -2544,9 +2550,9 @@ def end_match(room,now):
     phase=room["phase"]
     if phase=="result":return
     if phase not in ("score","highlight","outro"):
-        if not room["clip"] and room["history"] and room["players"]:
+        if not room.get("portgame") and not room["clip"] and room["history"] and room["players"]:
             moment(room,max(room["players"].values(),key=lambda p:p["damage"]),1,"ON THE HIGH SEAS")
-        room["reel"]=finish_reel(room,now)
+        room["reel"]=None if room.get("portgame") else finish_reel(room,now)
         room.update(runs={},history=[],events=[],cast={},clip=None,standings=ranking(room),bot_shots=[],ult="",ult_until=0)
         room["locked"]=final_score(room)
         room.update(phase="score",deadline=time.monotonic()+4,result=None,weather=None)
@@ -2584,6 +2590,8 @@ def final_score(room):
         title="Draw" if draw else team.title()+" Crew"
         winners={p["id"] for p in standings if p["team"]==team and not draw}
         detail=f'Blue {scores["blue"]}  Â·  {scores["red"]} Red'
+    elif mode=="harbor" and standings:
+        detail=f'{standings[0]["objective"]} gold secured'
     elif mode=="hill" and standings:
         detail=f'{standings[0]["objective"]:.2f} control points'
         draw=len(standings)>1 and standings[0]["objective"]==standings[1]["objective"]
@@ -2613,7 +2621,7 @@ def publish_result(room):
     mode,standings,winners,draw=(result[k] for k in ("mode","rows","winners","draw"))
     room.update(bombs=[],deadline=0,monster="")
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
-    ranked=len(finishers)>=2 and bool(standings) and not draw
+    ranked=mode!="harbor" and len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
     if ranked:
         entries=[(p["session"],p,30 if p["id"] in winners else 10)
@@ -2644,6 +2652,7 @@ def publish_result(room):
         p["alive"] = True
         p["shield"] = 0
         p["harbor"]=False
+        if "lobby_look" in p:p["look"]=p.pop("lobby_look")
         heroes.reset(p)
         p["team"] = ""
         p["surf_until"] = 0.0
@@ -2678,7 +2687,17 @@ def update_match(room, dt, now):
     if room["phase"]=="play":
         now=combat_time(room,real)
         dt=max(0,now-combat_time(room,real-dt))
-        if room.get("portgame"):room["portgame"].tick(now)
+        if room.get("portgame"):
+            port=room["portgame"]
+            port.tick(now)
+            if port.finished:
+                end_match(room,now)
+                return
+            if port.locked:
+                if now>=room.get("next_snap",0):
+                    room["next_snap"]=now+.05
+                    broadcast(room,snap_of(room))
+                return
         if not room.get("portgame") and not room["overtime"] and real>=room["deadline"]+3:
             rows=ranking(room)
             if room["mode"]=="hill" and len(rows)>1 and round(rows[0]["objective"],2)==round(rows[1]["objective"],2):
@@ -2697,14 +2716,23 @@ def update_match(room, dt, now):
             end_match(room, now)
             return
     if room["phase"] == "ready":
+        if room.get("portgame") and not room["portgame"].prepare(now):
+            if now>=room.get("next_snap",0):
+                room["next_snap"]=now+.12
+                # The initial ready snapshot already sent the immutable geometry.
+                snap=snap_of(room)
+                snap["match"]["layout"]=None
+                broadcast(room,snap)
+            return
         if now >= room["deadline"]:
             room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150,"harbor":600}.get(room["mode"],MATCH_LEN))
             storm_tick(room,now)
-            save_moment(room,now)
+            if room.get("portgame"):room["battle"].now=now
+            else:save_moment(room,now)
             broadcast(room,snap_of(room))
         return
     history=room["history"]
-    if not history or now-history[-1][0]>=.045:
+    if not room.get("portgame") and (not history or now-history[-1][0]>=.045):
         save_moment(room,now)
     if room["mode"] in HERO_MODES:room["battle"].tick(dt,now)
     tick_combat(room,dt,now)
@@ -3281,6 +3309,7 @@ async def on_say(room, player, msg):
 
 
 async def on_spawn(room, player, msg):
+    if room.get("portgame"):return  # Harbor owns its respawn clock, including sudden death.
     if room["mode"] in ("hill",*HERO_MODES) and combat_time(room) < player.get("respawn_at", 0):
         return
     if player["alive"] and player["hp"] > 0:
@@ -3431,7 +3460,7 @@ async def handle_message(session, writer, host, raw):
         if kind == "lobby_ready":
             player["resetting"] = False
         return
-    if kind=="leave_harbor" and room.get("portgame"):
+    if kind=="leave_harbor" and room.get("portgame") and room["phase"] in ("ready","play"):
         # Detach just this explorer without ending the session for friends.
         code=player["session"]["room"]
         room["players"].pop(player["id"])
@@ -3441,7 +3470,7 @@ async def handle_message(session, writer, host, raw):
         else:rooms.pop(code,None)
         home=below_deck()
         pid=player["id"]
-        fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player["look"])
+        fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player.get("lobby_look",player["look"]))
         fresh.update({key:player[key] for key in ("session","special","writer","queue","pump")})
         player.clear()
         player.update(fresh,resetting=True)
@@ -3460,6 +3489,15 @@ async def handle_message(session, writer, host, raw):
     if player["id"] in room["pending"]:
         return
     now=time.monotonic()
+    if room.get("portgame"):
+        port=room["portgame"]
+        if kind=="harbor":
+            if msg.get("action")=="pick" and isinstance(msg.get("look"),str):
+                port.choose(player,msg["look"],msg.get("lock") is True,now)
+            elif room["phase"]=="play":
+                port.interact(player,msg,now)
+            return
+        if port.locked and kind!="say":return
     if room["phase"] in ("ready","score","highlight","freeze","reveal","versus","triumph","outro") and kind!="say":
         return
     if room["phase"]=="chase":
