@@ -192,7 +192,12 @@ function cover(c,b,art){
 }
 
 export function paintTemple(c,art,hullPath){
-  c.canvas.temple={guard:art.guard,gallery:gallery(art),cargo:art.platform};
+  const seal=document.createElement("canvas");
+  seal.width=seal.height=1440;
+  const stamp=seal.getContext("2d");
+  stamp.scale(4/3,4/3);stamp.translate(540-cx,540-cy);
+  inlay(stamp,art);
+  c.canvas.temple={guard:art.guard,gallery:gallery(art),cargo:art.platform,inlay:seal};
   c.imageSmoothingQuality="high";
   sanctuary(c,art,hullPath);
   c.save();c.translate(-DM_X,0);c.clip(hullPath);
@@ -219,6 +224,7 @@ function reveal(g,x,y,w,h){
   return alpha;
 }
 export function templeLight(c,g,left,top,w,h){
+  if(g.v2)return;
   const {guard}=g.room.temple;
   const t=g.calm?0:g.time;
   c.save();

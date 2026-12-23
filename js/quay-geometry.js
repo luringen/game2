@@ -1,0 +1,645 @@
+import {DM_LANDING,DM_PLATFORMS,DM_BASTIONS,DM_HOOK_WALLS,hullPlanes,CARGO,DM_CENTER,DM_TIMBER,DM_H,terrain,wideDeck,PLATEAUS} from "./map.js";
+import {hall} from "./grand-hall.js";
+import {cabin} from "./cabin.js";
+import {profiles,rigFor} from "./captain-motion.js";
+
+// Only rendering uses the third axis. Positive Z is height. A surface
+// raised by z is registered at y+RISE*z so its top lines up with its 2D footprint.
+export const RISE=.86;
+const {sin,cos,hypot,PI}=Math, tau=2*PI;
+const add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]);
+const sub=(a,b)=>add(a,b,-1);
+const norm=a=>a.map(v=>v/(hypot(...a)||1));
+const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
+const UP=[0,0,1];
+const sides=[-1,1];
+const stone=0x5a5860, dark=0x292738, gold=0xc18a4a, brass=0x83512c, iron=0x292635;
+const granite=0,metal=1,timber=2,glass=3,carpet=4,tiles=5,sea=6,bronze=7,blade=8,cloth=9,basalt=11,cascade=12;
+const sq=(x,y)=>[cos(x)*y,sin(x)*y,0];
+const tint=c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255];
+
+// One indexed batch for opaque geometry. No scene-graph traversal per frame.
+export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
+  const vertices=[],indices=[],lights=[];
+  let motion=0;
+  function vertex(p,n,uv,rgb,m){
+    const i=vertices.length/13;
+    vertices.push(...p,...n,...uv,...rgb,m,motion);
+    return i;
+  }
+  function quad(a,b,c,d,color,m=0,uv=null){
+    const u=sub(b,a),v=sub(d,a),n=norm(cross(u,v)),rgb=tint(color);
+    const w=hypot(...u)/224,h=hypot(...v)/224;
+    const i=vertex(a,n,uv?.[0]??[0,0],rgb,m);
+    vertex(b,n,uv?.[1]??[w,0],rgb,m);
+    vertex(c,n,uv?.[2]??[w,h],rgb,m);
+    vertex(d,n,uv?.[3]??[0,h],rgb,m);
+    indices.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  function block(x,y,z,w,d,h,col,m=0,angle=0,bevel=0){
+    const u=sq(angle,1),v=sq(angle+PI/2,1);
+    function ring(height,inset){
+      return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>
+        add(add([x,y,height],u,(w/2-inset)*i),v,(d/2-inset)*j));
+    }
+    const base=ring(z,0),cap=ring(z+h,bevel);
+    const shoulder=bevel?ring(z+h-bevel,0):cap;
+    quad(...cap,col,m);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      quad(base[i],base[j],shoulder[j],shoulder[i],col,m);
+      if(bevel)quad(shoulder[i],shoulder[j],cap[j],cap[i],col,m);
+    }
+  }
+  function tube(a,b,r,s,col,m=metal,count=8,cap=true){
+    const dir=norm(sub(b,a));
+    const u=norm(cross(Math.abs(dir[2])>.95?[0,1,0]:UP,dir)),v=cross(dir,u);
+    const point=i=>add(u.map(t=>t*cos(tau*(i+.5)/count)),v,sin(tau*(i+.5)/count));
+    let p=point(-1);
+    for(let i=0;i<count;i++){
+      const q=point(i),b0=add(b,p,s),b1=add(b,q,s);
+      quad(add(a,p,r),add(a,q,r),b1,b0,col,m);
+      if(cap&&s)quad(b,b0,b1,b1,col,m);
+      p=q;
+    }
+  }
+  function column(x,y,z,r,s,h,c,m=metal,n=8){
+    tube([x,y,z],[x,y,z+h],r,s,c,m,n);
+  }
+  function line(a,b,r,col=brass,m=metal){tube(a,b,r,r,col,m,5,false)}
+  function rope(a,b,sag,r,col=0xbb8954){
+    let last=a;
+    for(let i=1;i<=12;i++){
+      const t=i/12,p=add(a,sub(b,a),t);
+      p[2]-=4*t*(1-t)*sag;
+      line(last,p,r,col,timber);last=p;
+    }
+  }
+  function lamp(x,y,z,k=1){
+    const part=(h,r,s,d,c,m)=>column(x,y,z+h*k,r*k,s*k,d*k,c,m,6);
+    part(0,15,12,4,iron);part(4,12,10,2,gold);
+    part(6,9,10,22,0xffd06a,glass);
+    for(let i=0;i<6;i++){
+      const p=add([x,y,z+6*k],sq((i+.5)*tau/6,10*k));
+      line(p,add(p,UP,22*k),1.25*k,brass);
+    }
+    part(28,14,14,2,gold);part(30,14,3,10,0x77431b);part(40,3,1,4,gold);
+    part(32,13,13,1.3,iron);part(36,8,7,1,gold);
+    for(const s of sides)line([x-6*k,y+9*k,z+(16-s*10)*k],[x+6*k,y+9*k,z+(16+s*10)*k],.8*k,brass);
+    lights.push([x,y,z+15*k,k]);
+  }
+  function pier(a,b,width,n,z){
+    const diff=sub(b,a),span=hypot(...diff),ang=Math.atan2(diff[1],diff[0]);
+    const at=(t,s)=>add(add(a,diff,t),sq(ang+PI/2,s));
+    for(let j=0;j<n;j++){
+      const [x,y]=at((j+.5)/n,0);
+      if(j%2===0)for(const s of sides){
+        const [px,py]=at((j+.5)/n,s*(width*.41));
+        column(px,py,z,1.8,1.5,1.2,iron,metal,5);
+      }
+      block(x,y,z-8,width,span/n-.8,8,j%3===0?0x745341:0x634537,timber,ang+PI/2,.65);
+    }
+    for(const s of sides){
+      const [x,y]=at(.5,s*width*.43);
+      block(x,y,z-21,span+8,11,14,0x3e302a,timber,ang,1);
+      const posts=Math.ceil(span/104);
+      let prev;
+      for(let j=0;j<=posts;j++){
+        const [u,v]=at(j/posts,s*width*.45);
+        column(u,v,-124,7,7,146+z,0x4c352a,timber);
+        column(u,v,z+16,8,8,4,brass);
+        const here=[u,v,z+15];
+        if(prev)rope(prev,here,9,1.4);
+        prev=here;
+      }
+    }
+  }
+
+  function ocean(w,h){
+    const dx=Math.ceil(w/48)+40,dy=Math.ceil(h/48)+24;
+    for(let i=-44;i<dx;i++)for(let j=-24;j<dy;j++){
+      const p=(u,v)=>[u*48,v*48,-104];
+      quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),0xffffff,sea);
+    }
+  }
+  function finish(statueStart,statueEnd,oceanStart){
+    return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices),lights,
+      statueStart,statueEnd,oceanStart};
+  }
+  if(room.kind!=="dm"){
+    buildInterior(room,{quad,block,lamp,column,line});
+    const end=indices.length;
+    if(room.kind!=="dm2")ocean(room.width,room.height);
+    return finish(end,end,end);
+  }
+  // Triangulate the convex server hull. Keep the near parapet outside the
+  // combat area even where the camera projects the top towards the player.
+  const edge=hullPlanes.map(p=>[p.x,p.y,0]).reverse();
+  edge.push(edge[0]);
+  for(let i=1;i<edge.length;i++){
+    const a=edge[i-1],b=edge[i],delta=sub(b,a);
+    quad(a,b,[...DM_CENTER,0],[...DM_CENTER,0],0xffffff,tiles);
+    const len=hypot(...delta),angle=Math.atan2(delta[1],delta[0]);
+    const near=Math.max(0,-delta[0]/len);
+    const loc=(t,r)=>add(add(add(a,delta,t),sq(angle-PI/2,r)),[0,1,0],near*42);
+    if(near>0)quad(a,b,loc(1,2),loc(0,2),dark,granite);
+    const wall=(t,r,z,w,d,h,c,m=granite,k=0)=>{
+      const [x,y]=loc(t,r);block(x,y,z,w,d,h,c,m,angle,k);
+    };
+    wall(.5,21,-140,len+12,42,158,dark);
+    wall(.5,22,16,len+8,44,4,brass,metal,1);
+    const bays=Math.max(1,Math.round(len/153));
+    for(let j=0;j<bays*3;j++){
+      const t=(j+.5)/(3*bays);
+      wall(t,20,-25,len/(3*bays)-.8,43,38,0x46454e,granite,1.6);
+      wall(t,21,18,len/(3*bays)-.8,46,9,stone,granite,1.6);
+    }
+    for(let j=0;j<bays;j++){
+      const [x,y]=loc(j/bays,21),lit=j%2===0;
+      wall(j/bays,21,-110,43,46,154,0x383641,granite,2);
+      wall(j/bays,21,0,48,50,12,stone,granite,1.5);
+      wall(j/bays,21,39,45,47,5,brass,metal,1);
+      wall(j/bays,21,44,48,50,7,stone,granite,1);
+      wall(j/bays,21,51,39,41,2,brass,metal);
+      wall(j/bays,21,53,35,37,2,iron,metal);
+      wall(j/bays,-2,14,18,3,23,iron,metal,1);
+      wall(j/bays,-2,37,42,3,2,gold,metal);
+      wall(j/bays,21,5,50,53,2,brass,metal);
+      column(...loc(j/bays,-4).slice(0,2),20,3,3,12,gold);
+      if(lit)lamp(x,y,55,.94);
+      else block(x,y,55,26,28,4,0x53515a,granite,angle,1);
+      const start=loc(j/bays,21),end=loc((j+1)/bays,21);
+      start[2]=end[2]=56;
+      rope(start,end,17,3.6);
+      rope(add(start,UP,1.6),add(end,UP,1.6),17,1.2,0xe6b46e);
+      for(let f=4;f<=24;f++){
+        const knot=t=>{
+          const p=add(start,sub(end,start),t);
+          p[2]+=4-68*t*(1-t);
+          return p;
+        };
+        line(knot(f/28),add(knot((f+1)/28),UP,-7),1.15,0x6a4626);
+      }
+    }
+  }
+
+  // Below the parapet a landing drops by another five feet to the sea.
+  pier([-227,538,0],[197,171,0],93,29,-48);
+  pier([-590,746,0],[-228,746,0],101,23,-57);
+  pier([336,28,0],[686,28,0],71,25,-67);
+  pier([336,28,0],[336,-105,0],64,9,-67);
+  pier([602,-19,0],[702,-51,0],55,8,-67);
+  // A non-playable stair down the outer face, clear of the navigable hull.
+  for(let i=0;i<13;i++){
+    const x=-130+i*9,y=444-i*7.8,z=-46+i*5.7;
+    block(x,y,z-15,68,12,15,0x575258,granite,.856,1);
+    block(x,y,z,62,1.4,.75,0x907756,metal,.856);
+    for(const s of sides)block(x+s*25,y+s*28,z-16,9,13,26,stone,granite,.856,1);
+  }
+  block(3,321,-56,70,72,80,0x39343a,granite,.856,2);
+  block(3,321,24,76,76,5,stone,granite,.856,2);
+  for(const s of sides){
+    line([-130+s*25,444+s*28,-31],[-21+s*25,350+s*28,38],2.2,gold);
+  }
+  lamp(-16,292,29,.83);
+  for(const [x,y,z] of [[151,178,-48],[133,200,-48],[623,44,-67],[-315,727,-57],[-342,728,-57]]){
+    column(x,y,z,10,12,14,0x6c4230,timber,10);
+    column(x,y,z+14,12,10,14,0x734931,timber,10);
+    for(const h of [2,14,25])column(x,y,z+h,12,12,2,iron,metal,10);
+    column(x,y,z+28,9,9,1,0x533627,timber,10);
+  }
+  pier([702,75,0],[702,-51,0],62,10,-67);
+  for(const [x,y,z] of [[-185,455,-48],[63,235,-48],[-283,710,-57],[394,0,-67],[602,0,-67],[702,62,-67]]){
+    column(x,y,z,5,4,84,0x593e32,timber);
+    line([x-9,y,z+75],[x+38,y,z+75],3,gold);
+    line([x+27,y,z+75],[x+27,y,z+62],1,brass);
+    lamp(x+27,y,z+32,.67);
+  }
+  // Columnar basalt, interlocking inclined facets and weathered pennants
+  // form the outer harbour. None of these vertices define gameplay walls.
+  function reef(x,y,r,h,seed){
+    const sample=(i,j)=>{
+      const a=i*tau/9+seed;
+      const scale=r*(1+.14*sin(i*7+seed)+.12*sin(i*19-j))*(1-.18*j);
+      return [x+cos(a)*scale+h*j*.064,y+sin(a)*scale,
+        -126+h*[0,.4,.88,1][j]+sin(i*17+seed)*r*.18];
+    };
+    for(let i=0;i<9;i++){
+      const n=(i+1)%9;
+      for(let j=0;j<3;j++){
+        const a=sample(i,j),b=sample(n,j),c=sample(n,j+1),d=sample(i,j+1);
+        quad(a,b,c,c,0x354153,basalt);quad(a,c,d,d,0x3c4656,basalt);
+      }
+      const top=[x+h*.24,y,h-124];
+      quad(sample(i,3),sample(n,3),top,top,0x546577,basalt);
+    }
+  }
+  for(const [x,y,size] of [[985,28,1],[1650,-23,1.3],[2650,21,1.55],
+    [3040,158,1],[3450,1120,1.5],[3280,1980,1.12],[1330,2570,.74],
+    [80,2570,.8],[-502,1070,1.1],[-400,1850,.94]]){
+    for(let j=0;j<17;j++){
+      const a=j*2.39,b=Math.sqrt(j);
+      reef(x+cos(a)*b*37*size,y+sin(a)*b*20,13+61*size/(1+b*.63),
+        73+size*(196-39*b+42*sin(112*j+x)),x+j);
+    }
+    const u=x-36,v=y+93*size;
+    for(const d of sides)line([u+21*d,v,98],[u+18*d,v-35,123],1.3,brass);
+    line([u-29,v,98],[u+29,v,98],2.7,gold);
+    for(let i=0;i<8;i++){
+      const a=u-22+i*5.5,b=a+5.5,tip=q=>[q,v+13,-1+Math.abs(q-u)*.74];
+      quad([a,v,97],[b,v,97],tip(b),tip(a),i===0||i===7?brass:0x601c32,carpet);
+    }
+    line([u,v+8,28],[u,v+5,73],1.85,gold);
+    line([u-9,v+6,64],[u+9,v+6,64],1.6,gold);
+    for(const s of sides)line([u,v+8,28],[u+s*13,v+8,43],2,gold);
+  }
+  // A cut in the basalt shelves carries a stream from the vault roof.
+  // Curve the lip out over the shelf and flare the water at the landing.
+  for(const [x,y] of [[803,1],[1474,-53],[2432,-30],[3210,285]]){
+    reef(x-49,y-29,52,256,x);
+    reef(x+36,y-58,48,198,y);
+    reef(x+20,y-25,30,133,y+17);
+    for(let i=0;i<16;i++){
+      const v=i/16,w=(i+1)/16;
+      const at=(s,t)=>[x+s*(22+15*(1-t)**8+2*sin(12*t))+.8*sin(33*t+s),
+        y+39*(1-t**6)+7*(1-t)+s*6,174*t-107];
+      quad(at(-1,v),at(1,v),at(1,w),at(-1,w),0xffffff,cascade,[[0,v],[1,v],[1,w],[0,w]]);
+    }
+  }
+  // Moorings and a broken sea wall on the other three shores.
+  for(const [x,y,angle,n] of [[-255,1280,1.57,22],[74,2177,.6,19],[807,2310,.04,28],
+    [1671,2390,-.08,33],[2660,2370,-.62,24],[3255,1416,1.75,31],
+    [3128,642,-1.92,23],[2000,53,.13,26],[1350,-28,.17,18]]){
+    const a=[x,y,0],b=add(a,sq(angle,n*17));
+    pier(a,b,87,n,-51);
+    for(const f of [.12,.76]){
+      const [u,v]=add(add(a,sub(b,a),f),sq(angle+PI/2,36));
+      column(u,v,-124,8,6,118,0x684337,timber);
+      lamp(u,v,-6,.76);
+    }
+  }
+  for(const b of DM_TIMBER){
+    const x=b.y+b.h/2,y=DM_H-b.x-b.w/2;
+    block(x,y,0,b.h,b.w,8,brass,metal,0,1.6);
+    lamp(x,y+21,8,1.12);
+  }
+  for(const b of [...DM_BASTIONS,...DM_HOOK_WALLS]){
+    const {w,h}=b.local;
+    function slab(offset,z,s,d,f,c,m=metal,bevel=1){
+      block(b.cx+offset*b.cos,b.cy+offset*b.sin,z,s,d,f,c,m,b.angle,bevel);
+    }
+    slab(0,0,w,h,4,brass);
+    slab(0,4,w-2,h-2,19,dark,granite,2);
+    slab(0,23,w,h,3,gold);
+    slab(0,26,w-6,h-6,2,iron);
+    for(const s of sides){
+      slab(s*(w/2-9),2,17,h+3,28,brass,metal,2);
+      slab(s*(w/2-9),30,11,h-2,3,stone);
+    }
+    for(const side of sides){
+      const offset=side*(w/2-9);
+      column(b.cx+offset*b.cos,b.cy+offset*b.sin,33,4,3,3,gold);
+      const mid=[b.cx,b.cy,28];
+      for(const sign of sides){
+        line(add(mid,sq(b.angle,side*15)),add(mid,sq(b.angle+PI/2,sign*8)),1.3,gold);
+      }
+    }
+    block(b.cx,b.cy,28,9,9,3,0x418191,metal,b.angle+PI/4,1);
+    for(let i=-2;i<=2;i++)if(i)column(b.cx+i*25*b.cos,b.cy+i*25*b.sin,28,3,2,2,gold);
+  }
+
+  const {width,height,gap,stairs}=DM_LANDING;
+  for(const {cx,cy} of DM_PLATFORMS){
+    const rise=40,flat=cy+rise*RISE;
+    block(cx,flat,0,width,height,rise-4,dark,granite,0,3);
+    block(cx,flat,rise-5,width+2,height+2,5,brass,metal,0,1);
+    block(cx,flat,rise,width,height,3,stone,granite,0,1);
+    for(const [z,r,c,m] of [[43,108,brass,metal],[44,103,iron,metal],[45,86,gold,metal],[46,83,dark,granite]]){
+      column(cx,flat,z,r,r,1.1,c,m,64);
+    }
+    for(const r of [62,80,97]){
+      const origin=[cx,flat,r===62?47.4:46.5];
+      for(let i=0;i<60;i++)line(add(origin,sq(tau*i/60,r)),add(origin,sq(tau*(i+1)/60,r)),.8,brass);
+    }
+    for(let i=0;i<48;i++){
+      const a=i*tau/48,p=add([cx,flat,0],sq(a,94));
+      block(p[0],p[1],45,i%6?6:14,i%6?2:4,1,gold,metal,a);
+      if(i%6===0){
+        const o=[cx,flat,48],b=add(o,sq(a,i%12?52:79));
+        quad(o,add(o,sq(a-.57,25)),b,b,gold,metal);
+        quad(o,b,add(o,sq(a+.57,25)),o,brass,metal);
+      }
+    }
+    for(const s of sides){
+      const u=cx+s*(width/2-18);
+      block(u,flat,43,35,height,13,iron,granite,0,2);
+      block(u,flat,56,31,height,3,brass,metal,0,1);
+      block(u,flat,59,25,height,2,dark,granite);
+      for(const t of sides){
+        block(u+t*9,flat,61,1,height,1,gold,metal);
+        for(const side of sides){
+          line([u+t*10,flat,62],[u,flat+side*13,62],1.5,gold);
+          line([u+t*10,flat+side*60,62],[u,flat+side*20,62],1,brass);
+        }
+      }
+      block(u,flat,61,10,10,3,0x327489,metal,PI/4,1);
+      for(const t of sides){
+        const y=flat+t*(height/2-21);
+        block(u,y,53,39,39,12,brass,metal,0,2);
+        lamp(u,y,65,.82);
+      }
+      const n=10,run=(stairs-s*rise*RISE)/n;
+      for(let i=0;i<n;i++){
+        const y=cy+s*(height/2+stairs-(i+.5)*run),z=(i+1)*43/n;
+        block(cx,y,0,gap,run+.15,z,stone,granite,0,1);
+        block(cx,y,z,89,run,.55,0x57142a,carpet);
+        block(cx,y,z+.55,4,4,.65,brass,metal,PI/4);
+        for(const t of sides){
+          block(cx+t*41,y,z+.55,1.8,run,.65,gold,metal);
+          block(cx+t*(gap/2-6),y,z,12,run,8,brass,metal,0,.8);
+        }
+      }
+      for(const t of sides){
+        const x=cx+t*(gap/2-6),y=cy+s*(height/2+stairs-5);
+        block(x,y,0,20,20,17,stone,granite,0,1.5);
+        lamp(x,y,17,.47);
+      }
+    }
+  }
+  // Wick stands in the former gallery guard's footprint. The statue is a
+  // separate depth-tested batch so it can fade away near fighters.
+  const statueStart=indices.length;
+  const sx=953,sy=728;
+  for(const [z,r,s,h,c,m] of [
+    [0,98,94,12,dark,granite],[12,92,88,10,stone,granite],
+    [22,85,85,5,brass,metal],[27,81,75,7,stone,granite],
+    [34,73,71,44,iron,granite],[78,75,80,7,brass,metal],
+    [85,81,79,6,stone,granite],[91,74,73,3,brass,metal],[94,69,67,2,dark,granite]
+  ])column(sx,sy,z,r,s,h,c,m);
+  for(const side of sides){
+    const x=sx+side*72;
+    block(x,sy+48,13,24,24,66,dark,granite,0,2);
+    block(x,sy+48,76,28,28,5,gold,metal,0,1);
+    lamp(x,sy+48,81,.77);
+    rope([x,sy+60,66],[sx,sy+72,62],17,1.8,gold);
+  }
+  line([sx,sy+71,40],[sx,sy+71,72],2.7,gold);
+  line([sx-11,sy+71,64],[sx+11,sy+71,64],2.4,gold);
+  for(const s of sides)line([sx,sy+71,40],[sx+s*16,sy+71,49],2.4,gold);
+  const pose=rigFor(wick.anchors,profiles.wick)({stride:0,gait:0,runWeight:0,walkX:0,walkY:0},1.54,1.83).pose;
+  const first=vertices.length;
+  let low=Infinity,high=-Infinity;
+  for(const [id,part] of wick.parts.entries()){
+    const data=new DataView(bytes(part.vertices).buffer),start=vertices.length/13;
+    for(let i=0;i<data.byteLength;i+=24){
+      const skin=(x,y,z,point)=>{
+        const out=[0,0,0];
+        for(let j=0;j<4;j++){
+          const m=16*data.getUint8(i+14+j),w=data.getUint8(i+18+j)/255;
+          if(!w)continue;
+          for(let k=0;k<3;k++)out[k]+=w*(pose[m+k]*x+pose[m+4+k]*y+pose[m+8+k]*z+pose[m+12+k]*point);
+        }
+        const [u,v,h]=out,a=1.83;
+        return [sin(a)*u-cos(a)*v,-cos(a)*u-sin(a)*v,h];
+      };
+      const p=skin(...[0,2,4].map(o=>data.getInt16(i+o,true)/16384),1);
+      const n=norm(skin(...[6,7,8].map(o=>data.getInt8(i+o)/127),0));
+      low=Math.min(low,p[2]);high=Math.max(high,p[2]);
+      vertex(p,n,[10,12].map(o=>data.getUint16(i+o,true)/65535),[1,1,1],id?blade:bronze);
+    }
+    for(const j of new Uint16Array(bytes(part.indices).buffer))indices.push(start+j);
+  }
+  const scale=202/(high-low);
+  for(let i=first;i<vertices.length;i+=13){
+    vertices[i]=sx+vertices[i]*scale;
+    vertices[i+1]=sy+vertices[i+1]*scale;
+    vertices[i+2]=96+(vertices[i+2]-low)*scale;
+  }
+  const statueEnd=indices.length;
+
+  // Cross sections of a carvel-built hull, tapering into the prow.
+  motion=1;
+  const ship=(x,y,z)=>[-213+.855*x+.519*y,171-.519*x+.855*y,z];
+  const stations=[[-390,62,69],[-324,89,63],[-222,107,36],[-90,118,22],[26,112,20],
+    [120,100,24],[210,79,34],[268,51,50],[324,8,83]];
+  const plank=([x,y,z],s,v)=>ship(x*(.87+.13*v),s*y*(.53+.47*Math.sin(v*1.72)),-124+(124+z)*v);
+  // The transom and the narrow stem close the hull at water level.
+  for(const a of [stations[0],stations[stations.length-1]]){
+    for(let i=0;i<13;i++){
+      const c=plank(a,1,i/13),d=plank(a,-1,i/13);
+      quad(c,d,plank(a,-1,(i+1)/13),plank(a,1,(i+1)/13),0x382925,timber);
+      if(i%3===0)line(c,d,2,brass);
+    }
+    line(plank(a,-1,1),plank(a,1,1),4,gold);
+  }
+  for(let i=1;i<stations.length;i++){
+    const a=stations[i-1],b=stations[i];
+    quad(plank(a,-1,1),plank(b,-1,1),plank(b,1,1),plank(a,1,1),0x6a4836,timber);
+    for(const s of sides){
+      for(let j=0;j<13;j++){
+        const f=j/13,k=(j+1)/13;
+        const u=plank(a,s,k),v=plank(b,s,k);
+        quad(plank(a,s,f),plank(b,s,f),v,u,j%3?0x3c2a26:0x49332b,timber);
+        line(u,v,j===12?4:j===10||j===6?2:.8,j===12||j===10||j===6?brass:0x191824);
+        if(j>4)line(plank(a,s,f),u,3,iron);
+      }
+      const u=plank(a,s,1),v=plank(b,s,1);
+      line(add(u,UP,6),add(v,UP,6),2,brass);
+      line(add(u,UP,-8),add(v,UP,-8),2.6,iron);
+      line(add(u,UP,20),add(v,UP,20),2,gold);
+      for(let j=0;j<4;j++){
+        const p=add(u,sub(v,u),j/4);
+        line(p,add(p,UP,20),j===0?4:2,brass);
+        if(j===0&&i%3===1)lamp(...add(p,UP,19),.67);
+        if(j===0){
+          line(add(p,UP,15),add(p,UP,22),5,brass);
+          const f=plank(a,s,.54);
+          line(f,p,2.4,brass);
+        }
+        if(i<=4||j%2){
+          const c=add(plank(a,s,.77),sub(plank(b,s,.77),plank(a,s,.77)),(j+.5)/4);
+          const f=norm(sub(v,u)),o=add(c,[.519,.855,0],4*s);
+          const corner=(x,h)=>add(add(o,f,x),UP,h);
+          quad(corner(-8,-10),corner(8,-10),corner(8,7),corner(-8,7),i<=4?0xffab45:0x15151c,i<=4?glass:metal);
+          if(i<=4){
+            for(const sign of sides)line(corner(8*sign,-9),corner(8*sign,7),1.45,brass);
+            line(corner(-9,-10),corner(9,-10),1.65,gold);
+            for(const sign of sides)line(corner(9*sign,7),corner(0,11),1.75,brass);
+          }
+          for(const j of [-7,0,7])line(corner(j,-8),corner(j,7),1.2,iron);
+          for(const j of [-8,0,7])line(corner(-7,j),corner(7,j),1.1,iron);
+        }
+      }
+    }
+  }
+  for(const y of [-65,65]){
+    for(const x of [-258,-73,-36,23,56]){
+      const [u,v,z]=ship(x,y,x<-250?47:23);
+      block(u,v,z,22,18,17,0x563526,timber,-.546,1.5);
+      line(ship(x,y,z+15),ship(x,y*1.52,z+18),5,iron);
+      line(ship(x,y*1.5,z+18),ship(x,y*1.57,z+18),5.5,brass);
+    }
+  }
+  // Raised brass scrollwork at the bow, and lashing points down the gunwales.
+  for(const s of sides){
+    const prow=(x,z)=>ship(x,s*(10+.78*(324-x)),z);
+    for(let i=0;i<32;i++){
+      const curl=t=>prow(302+(29-20*t)*cos(8*t),46+(33-23*t)*sin(8*t));
+      line(curl(i/32),curl((i+1)/32),3.1-i*.044,gold);
+    }
+    for(const i of [1,2,3,4,5,6]){
+      const a=plank(stations[i],s,.95);
+      line(add(a,UP,2),add(a,UP,-40),3,brass);
+      for(const d of [0,20,40]){
+        const v=add(a,UP,-d);
+        line(v,add(v,[.519,.855,0],5*s),2.65,gold);
+      }
+    }
+  }
+  line(ship(245,0,24),ship(435,0,152),6,brass);
+  rope(ship(324,0,38),ship(422,0,144),13,2);
+  rope(ship(395,0,130),ship(141,0,397),22,1.9);
+  for(const x of [-172,98]){
+    const anchor=(d,y,h)=>ship(x+d,y,h);
+    tube(anchor(0,0,12),anchor(0,0,435),13,7,0x56362a,timber,10);
+    for(const h of [44,63,106,210,310])tube(anchor(0,0,h),anchor(0,0,h+6),14,14,brass);
+    for(const s of sides){
+      for(let j=-2;j<=2;j++)line(anchor(0,0,320),anchor(26*j,97*s,32),1.45,0x594432);
+      line(anchor(0,0,417),anchor(s*153,0,42),1.8,brass);
+    }
+    for(const side of sides){
+      const top=anchor(0,0,275),foot=anchor(0,94*side,26);
+      for(let i=1;i<17;i++){
+        const p=add(foot,sub(top,foot),i/17);
+        line(add(p,[.855,-.519,0],-51*(1-i/18)),add(p,[.855,-.519,0],51*(1-i/18)),.95,0x443329);
+      }
+    }
+    const sail=(u,v)=>anchor((u-.5)*208+30*sin(PI*v),15+42*sin(PI*v)*sin(.28+2.6*u),
+      76+v*263+22*(1-v)*sin(PI*u)+(1-v)**6*5*sin(68*u));
+    line(sail(-.06,1),sail(1.06,1),5,brass);
+    for(const s of sides){
+      const yard=sail(.5+s*.56,1);
+      line(yard,anchor(0,0,427),1.45,0x714833);
+      line(yard,anchor(s*58,-89,28),1.2,0x644128);
+      line(sail(.5+s*.5,0),anchor(s*49,92,32),1.4,0x624333);
+    }
+    motion=2;
+    for(let i=0;i<32;i++)for(let j=0;j<18;j++){
+      if(j===0&&(i===6||i===23))continue;
+      const u=i/32,v=j/18,p=(i+1)/32,q=(j+1)/18;
+      quad(sail(u,v),sail(p,v),sail(p,q),sail(u,q),0x842034,cloth,[[u,v],[p,v],[p,q],[u,q]]);
+    }
+    motion=1;
+  }
+  rope(ship(214,70,25),[65,235,-14],53,2.1);
+  rope(ship(-126,104,28),[-228,701,-37],79,1.7);
+  rope(ship(-294,95,58),[-214,539,-23],57,2.2);
+  motion=0;
+  // Partly submerged rocks along the outside edge of the pier.
+  for(let j=0;j<3;j++){
+    const x=-234+23*j,y=566-124*j;
+    for(let i=0;i<5;i++){
+      const a=i*2.83,r=i===0?32:11+4*(i%3);
+      const foot=[x+sin(a)*i*9,y+cos(a)*i*7,-116];
+      const peak=add(foot,[sin(a)*8,cos(a)*6,r*1.31]);
+      tube(foot,peak,r,r*.49,0x364554,granite,7);
+      tube(peak,add(peak,[-6,0,r*.31]),r*.49,0,0x4d5760,granite,7);
+    }
+  }
+  // Cargo can break. Keep it out of the baked shadow atlas and use the
+  // server's cargo index for the instance visibility mask in the vertex pass.
+  const oceanStart=indices.length;
+  for(const {x,y,w,h,cargo} of CARGO){
+    const u=x+w/2,v=y+h/2;
+    motion=3+cargo;
+    block(u+4,v+5,.1,w-4,h-6,.5,0x15141d,granite);
+    block(u,v+8,0,w-6,h-14,19,0x62412d,timber,0,2);
+    block(u,v+8,19,w-4,h-12,3,brass,metal,0,1.2);
+    block(u,v+8,22,w-10,h-18,2,0x805a36,timber);
+    for(const s of sides){
+      block(u+s*19,v+8,0,5,h-10,25,iron,metal,0,1);
+      for(const d of sides)column(u+s*19,v+8+d*16,25,2.7,2,1.2,gold);
+    }
+  }
+  motion=0;
+  ocean(room.width,room.height);
+  return finish(statueStart,statueEnd,oceanStart);
+}
+
+function bytes(source){
+  const s=atob(source),a=new Uint8Array(s.length);
+  for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i);
+  return a;
+}
+
+// The art on each relief is sampled from the same world coordinates as
+// the floor. Keep the top registered over the collider while adding thickness.
+function buildInterior(room,mesh){
+  const {quad,block,lamp,column,line}=mesh;
+  const {kind,width,height,layout}=room;
+  const rect=(x,y,w,h,z)=>{
+    const at=(u,v)=>[u,v+z*RISE,z];
+    const points=[at(x,y),at(x+w,y),at(x+w,y+h),at(x,y+h)];
+    const uv=points.map(([u,v])=>[(u-room.x)/width,(v-z*RISE-room.y)/height]);
+    quad(...points,0xffffff,10,uv);
+  };
+  function relief(x,y,w,h,z){
+    block(x+w/2,y+h/2+z*RISE,0,w,h,z-1,0x382730,timber,0,1.3);
+    block(x+w/2,y+h/2+z*RISE,z-2,w+1,h+1,1.9,brass,metal,0,.7);
+    rect(x,y,w,h,z);
+  }
+  rect(room.x,room.y,width,height,0);
+  if(kind==="harbor"){
+    // The island map has transparent water. Give the irregular shoreline,
+    // the basin, the piers and the four moorings their actual vertical faces.
+    for(const ring of [layout[7].basin,...layout[0]]){
+      for(let i=0;i<ring.length;i++){
+        const [x,y]=ring[i],[u,v]=ring[(i+1)%ring.length];
+        quad([x,y,-106],[u,v,-106],[u,v,0],[x,y,0],stone,granite);
+      }
+    }
+    for(const [x,y] of layout[3]){
+      for(const s of sides)for(const d of sides){
+        const u=x+s*304,v=y+d*198;
+        column(u,v,-115,14,12,149,0x54382a,timber);
+        lamp(u,v,34,.86);
+      }
+    }
+    return;
+  }
+  if(kind==="hub"){
+    for(const b of cabin.sofas)relief(b.x,b.y,b.w,b.h,27);
+    for(const a of cabin.tables)relief(...a,32);
+    for(const a of cabin.range)relief(...a,20);
+    for(const x of [1098,2597,4254]){
+      for(const y of [195,1015])relief(x,y,21,202,36);
+    }
+    for(const [x,y] of [[1124,1162],[2536,1172],[2647,168],[4209,1200]]){
+      column(x,y,0,18,14,38,iron);
+      lamp(x,y,38,.85);
+    }
+    // Raised hearth, dado and screen surround along the rear wall.
+    relief(1112,268,331,65,21);
+    for(const x of [1475,2154,2613,4248])relief(x,52,29,201,23);
+    return;
+  }
+  if(kind==="dm2"){
+    for(const a of hall.walls)relief(...a,35);
+    for(const a of hall.sofas)relief(...a,27);
+    for(const a of hall.tables)relief(...a,32);
+    for(const x of [15,hall.width-15]){
+      for(let y=120;y<hall.height-100;y+=297){
+        block(x,y,0,38,38,38,iron,metal,0,2);
+        lamp(x,y,38,.85);
+      }
+    }
+    for(const [x,y,w,h] of hall.walls){
+      line([x+5,y+h+23,4],[x+w-5,y+h+23,4],1.5,brass);
+    }
+    return;
+  }
+  for(const b of terrain(kind)){
+    if(b.kind!=="channel")relief(b.x,b.y,b.w,b.h,25);
+  }
+  if(!wideDeck(kind))for(const b of PLATEAUS)relief(b.x,b.y,b.w,b.h,22);
+}

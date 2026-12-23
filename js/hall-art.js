@@ -311,7 +311,7 @@ export function drawHall(c,g,left,top,w,h){
   const t=g.calm?0:g.time;
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();c.fillStyle=night;c.fillRect(left-3,top-3,w+6,h+6);
-  c.drawImage(g.room,-margin,-loft);
+  if(!g.renderWorld?.(c,left,top,w,h,g.room,-margin,-loft))c.drawImage(g.room,-margin,-loft);
   if(visible(X,Y,200))breach(c,t);
   for(const x of fires)if(visible(x,0,300)){
     c.save();c.translate(x-1284,-314);firelight(c,t,g.detail);c.restore();

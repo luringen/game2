@@ -262,7 +262,7 @@ export function deckProps(c,pad=0){
  c.restore();
 }
 // Gold cross-bracing and a skull mark distinguish breakable cargo from hook rails.
-export function drawCargo(c,b,hp,caseArt){
+export function drawCargo(c,b,hp,caseArt,solid=false){
  c.save();
  c.translate(b.x+b.w/2,b.y+b.h/2);
  c.lineJoin="round";
@@ -275,18 +275,20 @@ export function drawCargo(c,b,hp,caseArt){
    }
    c.restore();return;
  }
- c.fillStyle="#110e2277";c.fillRect(4-r,7-r,b.w,b.h);
- if(caseArt){
-   c.drawImage(caseArt,0,0,275,232,-r,-r,b.w,b.h);
- }else{
-   c.fillStyle=wash(c,-r,r,"#ffcf74","#bf672e","#632a27");c.fillRect(-r,-r,b.w,b.h);
-   c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(-r,-r,b.w,b.h);
-   for(let i=-1;i<=1;i++)line(c,i*13,-r,i*13,r,"#692c25",2);
-   for(const d of [-1,1]){
-     for(const [w,col] of [[11,"#602a29"],[7,"#ffbb58"]])line(c,3-r,d*(3-r),r-3,d*(r-3),col,w);
-     for(const e of [-1,1])dot(c,d*(r-5),e*(r-5),3,ink);
+ if(!solid){
+   c.fillStyle="#110e2277";c.fillRect(4-r,7-r,b.w,b.h);
+   if(caseArt){
+     c.drawImage(caseArt,0,0,275,232,-r,-r,b.w,b.h);
+   }else{
+     c.fillStyle=wash(c,-r,r,"#ffcf74","#bf672e","#632a27");c.fillRect(-r,-r,b.w,b.h);
+     c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(-r,-r,b.w,b.h);
+     for(let i=-1;i<=1;i++)line(c,i*13,-r,i*13,r,"#692c25",2);
+     for(const d of [-1,1]){
+       for(const [w,col] of [[11,"#602a29"],[7,"#ffbb58"]])line(c,3-r,d*(3-r),r-3,d*(r-3),col,w);
+       for(const e of [-1,1])dot(c,d*(r-5),e*(r-5),3,ink);
+     }
    }
- }
+ }else c.translate(0,-9);
  dot(c,0,0,r*.39,ink);skull(c,0,0,r*.023);
  if(hp<90){
    for(const d of hp<45?[-1,1]:[1]) {

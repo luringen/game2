@@ -3444,9 +3444,11 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
+    // The projected world, HUD and all input use this single view rectangle.
+    this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
     else if(this.room.temple){
-      outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
+      if(!this.v2)outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
     }
     else if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
@@ -3468,8 +3470,11 @@ export class Game {
         ctx.clip();
       }
     }
-    this.v2=dm&&!!this.renderDeck?.(left,top,2*halfW,2*halfH);
-    if(!indoor&&!this.port&&!this.v2)ctx.drawImage(this.room,dm?DM_X:0,0);
+    if(!indoor&&!this.port&&!this.v2){
+      const world=!dm&&this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
+      if(!world)ctx.drawImage(this.room,dm?DM_X:0,0);
+      else if(this.grounded)drawCabinEnds(ctx,left,left+2*halfW,this.calm?0:this.time);
+    }
     if(dm){
       const world={left,top,right:left+2*halfW,bottom:top+2*halfH},t=this.calm?0:this.time;
       if(!this.room.temple){
@@ -3484,7 +3489,7 @@ export class Game {
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
       if(!this.room.temple)drawRoomLife(ctx,dm&&this.calm?0:this.time,false,!dm);
       ctx.restore();
-      if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90,this.room.temple?.cargo);
+      if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90,this.room.temple?.cargo,this.v2);
     }
 
     if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);

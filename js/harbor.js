@@ -28,7 +28,7 @@ export function dry(g,x,y){
 const showCamps=new URLSearchParams(location.search).has("camps");
 export function portArt(c,g,left,top,right,bottom){
   c.save();
-  harborTerrain(c,g,(x,y,r)=>x+r>=left&&x-r<=right&&y+r>=top&&y-r<=bottom);
+  harborTerrain(c,g,(x,y,r)=>x+r>=left&&x-r<=right&&y+r>=top&&y-r<=bottom,left,top,right-left,bottom-top);
   if(showCamps){
     c.lineWidth=4;
     for(const camp of g.layout[7].camps){

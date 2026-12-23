@@ -223,6 +223,28 @@ function sole(c,pose,i,x,a){
   const u=(s*px-d*py)*31.2,v=(-.484*(d*px+s*py)-.875*z)*31.2-8;
   contact(c,u,v,10+3*Math.abs(d),5.5,.94*Math.exp(-10*height));
 }
+// Project the current skinned silhouette onto the receiver. This inexpensive
+// contact pass follows changes of stance, weapons and facing at full frame rate.
+let shadeMask;
+function castShadow(c,canvas,wraith){
+  if(!shadeMask){
+    const mask=document.createElement("canvas");
+    mask.width=mask.height=160;
+    shadeMask=mask.getContext("2d");
+  }
+  shadeMask.globalCompositeOperation="copy";
+  shadeMask.drawImage(canvas,0,0,160,160);
+  shadeMask.globalCompositeOperation="source-in";
+  shadeMask.fillStyle="#020410";
+  shadeMask.fillRect(0,0,160,160);
+  const size=wraith?195:156;
+  c.save();
+  c.translate(2,20);
+  c.transform(.79,.055,-.89,-.42,0,0);
+  c.globalAlpha*=.5;
+  c.drawImage(shadeMask.canvas,-size/2,-size/2-28,size,size);
+  c.restore();
+}
 export async function makeCaptain(hero,game){
   const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
   const data=await (await fetch("img/"+hero+".json")).json();
@@ -323,6 +345,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
+    if(c.canvas.id==="game"&&!leap&&!f.airborne&&f.seat==null)castShadow(c,canvas,profile.wraith);
     if(ghost&&!leap&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);

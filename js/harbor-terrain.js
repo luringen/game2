@@ -241,7 +241,7 @@ function bake(layout){
   return image;
 }
 
-export function harborTerrain(c,g,visible){
+export function harborTerrain(c,g,visible,left,top,viewW,viewH){
   const {layout}=g,t=g.calm?0:g.time;
   let terrain=cache.get(layout);
   if(!terrain||terrain.packed!==packed()){
@@ -255,7 +255,7 @@ export function harborTerrain(c,g,visible){
     terrain={island:bake(layout),docks,packed:packed(),...environment(layout)};cache.set(layout,terrain);
   }
   const [,,w,ports,[cx,cy],h,,world]=layout;
-  c.drawImage(terrain.island,0,0,w,h);
+  if(!g.renderWorld?.(c,left,top,viewW,viewH,terrain.island))c.drawImage(terrain.island,0,0,w,h);
   floorArt(c,world.camps,visible,t);
   shoreArt(c,terrain.coast,visible,t);
   for(const {image,left,top} of terrain.docks){

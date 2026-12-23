@@ -5,25 +5,35 @@ export let stormRenderer=null;
 export function graphics(game){
   const stats=document.querySelector("#frame-meter");
   const checkbox=document.querySelector("#show-fps");
-  let draw;
   const query=new URLSearchParams(location.search);
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+  let world;
+  function failed(error){
+    console.warn("WebGL world unavailable",error);
+    world?.dispose();
+    world=null;
+  }
+  import("./quay-3d.js").then(m=>m.makeQuay()).then(renderer=>{world=renderer}).catch(failed);
+  game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
+    if(!world||!art||!Number.isFinite(w+h))return false;
+    const kind=this.place==="hub"?"hub":this.mode;
+    if(kind==="dm"&&!this.room.temple?.inlay)return false;
+    const room={kind,x:originX,y:originY,art:kind==="dm"?this.room.temple.inlay:art,
+      width:this.port?this.bounds.w:art.width,height:this.port?this.bounds.h:art.height,layout:this.layout};
+    try{return world.render(this,c,x,y,w,h,room)}
+    catch(error){failed(error);return false}
+  };
   function modelFallback(error){
     stormRenderer=null;
     console.warn("Storm 3D unavailable, using illustrated crew",error);
   }
   checkbox.checked=query.has("fps")||read("deck-meter")!=="off";
-  function fallback(error){
-    draw=null;
-    console.warn("WebGL deck unavailable, using static deck",error);
-  }
   import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
     stormRenderer=(ctx,f,t,sky,flash)=>{
       try{return render(ctx,f,t,sky,flash)}catch(error){modelFallback(error)}
     };
   }).catch(modelFallback);
-  import("./deck-v2.js").then(m=>m.makeDeck()).then(fn=>{draw=fn}).catch(fallback);
   checkbox.onchange=()=>save("deck-meter",checkbox.checked?"on":"off");
   window.addEventListener("keydown",event=>{
     if(event.repeat||game.chatOpen||event.ctrlKey||event.metaKey||event.altKey)return;
@@ -31,12 +41,6 @@ export function graphics(game){
       event.preventDefault();checkbox.checked=!checkbox.checked;checkbox.onchange();
     }
   });
-  game.renderDeck=(x,y,w,h)=>{
-    if(!draw)return false;
-    try{
-      return draw(game,x,y,w,h);
-    }catch(error){fallback(error);return false}
-  };
   let start=null,frames=0;
   return now=>{
     const show=checkbox.checked&&game.place==="arena"&&game.mode==="dm"&&!game.victory;

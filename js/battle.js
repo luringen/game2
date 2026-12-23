@@ -507,6 +507,14 @@ export function battleArt(c,g,view){
       continue;
     }
     if(!type){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
+    if(g.v2){
+      c.save();c.translate(x,y);glow(c,0,0,40,"#3dff9659");
+      c.fillStyle="#0d4436d9";c.strokeStyle="#88fbbb";c.lineWidth=1.6;
+      c.beginPath();c.ellipse(0,3,20,14,0,0,2*Math.PI);c.fill();c.stroke();
+      c.translate(0,-2+1.6*Math.sin(t*3+x));glow(c,0,0,19,"#38ff94ad");
+      line(c,"#a3ffbb",5,-9,0,9,0);line(c,"#a3ffbb",5,0,-8,0,8);
+      c.restore();continue;
+    }
     glow(c,x,y,50,"#4affa566");c.save();c.translate(x,y+3*Math.sin(t*3));
     c.fillStyle="#125f4d";c.strokeStyle="#ffe5ae";c.lineWidth=2;
     c.beginPath();c.roundRect(-18,-14,36,28,6);c.fill();c.stroke();
