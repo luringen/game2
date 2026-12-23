@@ -15,20 +15,88 @@ const stations=shipRail.map(({x,y,nx,ny,length},i)=>{
   return {length,point:(out,z)=>[x-u*out,y-v*out,z]};
 });
 
+const waterZ=-250,waterOut=21;
+const length=stations.reduce((sum,p)=>sum+p.length,0);
+const pitch=length/Math.round(length/194);
+
 function alongRail(fn){
-  stations.forEach((s,i)=>fn(s.point,stations[(i+1)%stations.length].point,s.length));
+  let arc=0;
+  stations.forEach((s,i)=>{
+    fn(s.point,stations[(i+1)%stations.length].point,s.length,arc);
+    arc+=s.length;
+  });
 }
 
-// A single uninterrupted water surface. The interpolated distance is only
-// used for foam and contact. All waves and speculars sample world space.
+// U counts window bays continuously around the hull. V measures distance
+// from the wet edge. Waves themselves are sampled in world space.
 export function shipSea({quad}){
-  alongRail((a,b)=>{
-    const z=-83;
-    // The far gunwale hides the waterline in the oblique projection.
-    // Carry its fringe just beyond the visible lip with a continuous offset.
-    const inset=f=>Math.max(0,(f(0,0)[1]-f(1,0)[1])*95);
-    const u=inset(a),v=inset(b);
-    quad(a(40,z),b(40,z),b(8240,z),a(8240,z),0xffffff,22,[[0,-u],[0,-v],[0,8200-v],[0,8200-u]]);
+  alongRail((a,b,len,arc)=>{
+    const inset=f=>Math.max(0,(f(0,0)[1]-f(1,0)[1])*((28-waterZ)*.86+39-waterOut));
+    const u=inset(a),v=inset(b),far=8240-waterOut;
+    const i=arc/pitch,j=(arc+len)/pitch;
+    quad(a(waterOut,waterZ),b(waterOut,waterZ),b(8240,waterZ),a(8240,waterZ),
+      0xffffff,22,[[i,-u],[j,-v],[j,far-v],[i,far-u]]);
+  });
+}
+
+function broadside({quad,tube,line,block}){
+  // The upper wale ends at (40,-83). Recess the seams between oak strakes
+  // and turn the lower courses inward towards the copper sheathing.
+  const courses=[
+    [40,-83,brass],[47,-83,gold],[47,-88,iron],[40,-90,oak],
+    [40,-112,ebony],[38,-114,0x71412a],[40,-116,0x71412a],
+    [40,-138,ebony],[38,-140,oak],[40,-142,oak],
+    [40,-164,ebony],[38,-166,0x673b25],[40,-168,0x673b25],
+    [40,-189,iron],[48,-189,brass],[48,-194,gold],[46,-196,ebony],
+    [46,-204,brass],[37,-206,oak],[33,-222,ebony],[32,-225,0x432922],
+    [28,-236,brass],[27,-240,iron],[waterOut,waterZ]
+  ];
+  alongRail((a,b,len,arc)=>{
+    const i=arc/pitch,j=(arc+len)/pitch;
+    for(let k=1;k<courses.length;k++){
+      const [d,z,c]=courses[k-1],[e,h]=courses[k];
+      const m=c===gold||c===brass||c===iron?metal:wood;
+      quad(a(d,z),b(d,z),b(e,h),a(e,h),c,m,[[i,0],[j,0],[j,1],[i,1]]);
+    }
+    const [x,y]=a(0,0),[endX,endY]=b(0,0);
+    const ux=(endX-x)/len,uy=(endY-y)/len;
+    // The fixed camera cannot see through the far side of the deck.
+    if(ux>.21)return;
+    for(let slot=Math.ceil(i*2);slot<j*2;slot++){
+      const t=(slot*.5-i)/(j-i);
+      const at=(l,d,z)=>{
+        const [px,py]=a(d,z),[qx,qy]=b(d,z);
+        return [px+(qx-px)*t+ux*l,py+(qy-py)*t+uy*l,z];
+      };
+      if(slot%2===0){
+        const angle=Math.atan2(uy,ux);
+        block(...at(0,43,-211),21,17,133,ebony,wood,angle,2);
+        for(const z of [-194,-144,-99]){
+          block(...at(0,45,z-6),26,20,12,brass,metal,angle,2);
+          tube(at(0,54,z),at(0,58,z),4,2,gold,metal,6);
+        }
+        continue;
+      }
+      // Bronze scuttle, inset amber glazing and a cruciform grille.
+      const port=(l,d,h)=>at(l,d,h-140);
+      for(const [d,e,r,s,c,m] of [[30,45,48,46,iron,metal],[45,50,45,42,brass,metal],
+        [50,53,36,34,gold,metal],[53,54,32,31,iron,metal],[54,55,28,28,0xffac42,3]]){
+        tube(port(0,d,0),port(0,e,0),r,s,c,m,24);
+      }
+      for(let k=0;k<8;k++){
+        const l=39*cos(k*tau/8),h=39*sin(k*tau/8);
+        tube(port(l,50,h),port(l,53,h),2.6,1.7,gold,metal,6);
+      }
+      line(port(-30,56,0),port(30,56,0),2.6,iron);
+      line(port(0,56,-30),port(0,56,30),2.6,iron);
+      for(const side of sides){
+        // Swept brass fins with an inset diamond at each end.
+        const fin=(l,h)=>port(l*side,45,h);
+        quad(fin(41,13),fin(79,20),fin(59,7),fin(42,4),brass,metal);
+        quad(fin(42,-4),fin(59,-7),fin(79,-20),fin(41,-13),brass,metal);
+        quad(fin(53,0),fin(66,6),fin(78,0),fin(66,-6),gold,metal);
+      }
+    }
   });
 }
 
@@ -63,9 +131,9 @@ export function shipHull(mesh){
     }
     step-=len;
   });
+  broadside(mesh);
   // Space posts by arc length. Nested ropes close the last span at the stern.
   mesh.section("gunwale");
-  const length=stations.reduce((sum,p)=>sum+p.length,0);
   const spacing=length/(Math.round(length/338)*2);
   let u=0;
   const posts=[];

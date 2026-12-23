@@ -169,6 +169,12 @@ Surface surface(vec3 n){
 vec3 emission(Surface m,vec3 eye){
   float pulse=.95+.05*sin(time*5.2+pos.x*.035);
   if(style==7){
+    if(pos.z<-83.){
+      // Warm cabin light behind the grille, darker under the upper lip.
+      float pane=1.-smoothstep(4.,30.,abs(pos.z+144.));
+      float cabin=.81+.19*sin(pos.x*.008+pos.y*.014);
+      return factors.w*vec3(1.,.32,.042)*(.34+1.7*pane)*cabin*pulse;
+    }
     float face=abs(dot(m.n,eye));
     return factors.w*vec3(1.,.40,.061)*pulse*(.58+1.3*face*face);
   }
@@ -205,6 +211,13 @@ void main(){
   light+=nearby(m,eye,ao,.58)+accents(m,eye)+shotLight(m,eye,p);
   // Soft reflection from the overhead opening on bevelled metal edges.
   if(m.metal>.3)light+=direct(m,eye,normalize(vec3(.26,-.77,1.)),vec3(.49,.39,.24))*m.metal*contact;
+  if(pos.z<-83.){
+    light*=mix(vec3(.23,.39,.45),vec3(1.),smoothstep(-250.,-185.,pos.z));
+    if(kind==2&&abs(N.z)<.2){
+      vec2 offset=vec2((fract(uv.x)-.5)*194.,pos.z+140.);
+      light+=m.color*vec3(1.7,.76,.19)*exp(-dot(offset,offset)/3100.);
+    }
+  }
   if(style==5)light*=mix(vec3(.53,.71,.87),vec3(1.),smoothstep(.007,.065,m.color.g));
   outColor=finishPBR(light+emission(m,eye));
 }`;
@@ -252,6 +265,11 @@ void main(){
   sea+=vec3(.005,.066,.059)*exp(-d*.011)*(.4+veil);
   sea=mix(sea,vec3(.47,.86,.92),foam);
   if(d<330.){
+    // The portholes share their arc-length phase with the water mesh.
+    float bay=uv.x+.14*b.x+.045*ripples+.028*swell;
+    float glint=exp(-abs(fract(bay)-.5)*13.-d*.014);
+    sea*=.65+.35*smoothstep(0.,92.,d);
+    sea+=vec3(1.,.43,.094)*glint*(.16+1.12*light+.35*bubbles)*smoothstep(600.,1150.,pos.y);
     uvec4 nearLights=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
     for(int j=0;j<4;j++){
       int i=int(nearLights[j])-1;if(i<0)break;

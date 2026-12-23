@@ -112,6 +112,16 @@ for(const [kind,x,y,width,height] of [
     assert.equal(deck.length,4*shipRail.length);
     assert.equal(mesh.indices.length-mesh.oceanStart,6*shipRail.length);
     assert(mesh.sternEnd<mesh.bowEnd&&mesh.bowEnd<mesh.cabinEnd);
+    // The sea must touch the same lower edge at every hull station.
+    const wetEdge=new Set();
+    let glazing=0;
+    for(let i=0;i<mesh.vertices.length;i+=stride){
+      const z=mesh.vertices[i+2],kind=mesh.vertices[i+11];
+      if(kind===3&&z<-83)glazing++;
+      if(kind===22)assert.equal(z,-250);
+      else if(z===-250)wetEdge.add(mesh.vertices[i]+","+mesh.vertices[i+1]);
+    }
+    assert(glazing>0&&wetEdge.size===shipRail.length);
     for(const [i,p] of shipRail.entries()){
       const q=shipRail[(i+1)%shipRail.length],x=(p.x+q.x)/2,y=(p.y+q.y)/2;
       assert.deepEqual(deck[i*4],[p.x,p.y,0]);
@@ -121,6 +131,10 @@ for(const [kind,x,y,width,height] of [
       shipContact(x,y,20,body);
       assert(!shipContact(body.x,body.y,20),"wall slide resolves inside hull");
       const k=mesh.oceanStart+i*6;
+      const edge=mesh.indices[k]*stride;
+      assert(wetEdge.has(mesh.vertices[edge]+","+mesh.vertices[edge+1]));
+      const next=mesh.indices[k+1]*stride;
+      assert(mesh.vertices[next+6]>mesh.vertices[edge+6],"continuous window phase");
       for(const j of [0,2]){
         const a=mesh.indices[k+1+j/2],b=mesh.indices[mesh.oceanStart+((i+1)%shipRail.length)*6+(j?5:0)];
         for(const offset of [0,1,2,7])assert.equal(mesh.vertices[a*stride+offset],mesh.vertices[b*stride+offset]);
