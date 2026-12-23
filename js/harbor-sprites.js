@@ -3,6 +3,7 @@ const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 const sheets={
   grove:null,
+  moongrove:null,moonstone:null,"veilwood-geode":null,"veilwood-tree":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
   "watch-north":null,"watch-south":null,
@@ -14,6 +15,14 @@ const sheets={
   salvage:null,
 };
 const pieces={
+  moongrove:[
+    [0,0,417,382],[419,0,417,382],[837,0,417,390],
+    [6,400,410,424],[419,384,403,455],[830,426,416,384],
+    [0,842,408,406],[416,875,418,342],[881,814,322,435]
+  ],
+  moonstone:[[0,0,1536,1536]],
+  "veilwood-geode":[[0,0,266,221]],
+  "veilwood-tree":[[0,0,258,264]],
   "watch-north":[[0,0,1440,1080]],
   "watch-south":[[0,0,1440,1080]],
   kraken:[[0,0,1536,1024]],
@@ -54,13 +63,43 @@ function watchFlag([red,green,blue]){
     data[i+2]+=(blue-1)*pigment*mix;
   }
   c.putImageData(pixels,0,0);
+  // Twin gilt threads sewn into the upper hem, between the lashings.
+  c.globalCompositeOperation="source-atop";
+  c.strokeStyle="#f6bd6ba6";c.lineWidth=1.6;
+  for(const y of [86,91]){
+    c.beginPath();c.moveTo(81,y);c.quadraticCurveTo(194,y+40,310,y);c.stroke();
+  }
   return [flag,0,0,flag.width,flag.height];
+}
+
+// Keep both posts and the crossbar fixed. Stitch the moving fabric at
+// integer atlas coordinates to avoid slivers on a subpixel camera pan.
+let cloth;
+export function watchBanner(c,{chest:[x,y],side,index},t){
+  if(!ready)return;
+  const [flag,,,w,h]=atlas.flags[index];
+  if(!cloth){
+    const sheet=document.createElement("canvas");
+    sheet.width=w;sheet.height=h;
+    cloth=sheet.getContext("2d");
+  }
+  cloth.clearRect(0,0,w,h);
+  cloth.drawImage(flag,0,0,w,98,0,0,w,98);
+  for(let i=0;i<w;i+=6){
+    const u=Math.min(1,Math.max(0,(i-83)/224));
+    const wave=8*Math.sin(t*2.35+9*u+index)+3*Math.sin(t*3.1+14*u);
+    cloth.drawImage(flag,i,98,6,h-98,i,98,6,h-98+wave*Math.sin(Math.PI*u));
+  }
+  c.save();
+  c.translate(x-side*58,y-42);c.transform(side,-.45,0,1,0,0);
+  c.drawImage(cloth.canvas,-33,-54,66,54);c.restore();
 }
 
 export function loadScenery(){
   return pending??=Promise.all(Object.entries(sheets).map(async([name,grid])=>{
     const image=new Image();
-    image.src="img/harbor/"+name+(grid===crewGrid||name.startsWith("watch-")?".webp":".png");
+    const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone";
+    image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
     if(!grid){
@@ -99,7 +138,7 @@ export function paint(c,name,n,x,y,w,h,flip=false){
 
 // Low resolution silhouettes are enough for the soft part of a cast shadow.
 // Cache by source sprite, including for the animated pirate crews.
-export function castShadow(c,name,n,x,y,w,h,flip=false){
+export function castShadow(c,name,n,x,y,w,h,flip=false,light){
   if(!ready)return;
   const key=name+n;
   let shadow=shadows.get(key);
@@ -116,12 +155,20 @@ export function castShadow(c,name,n,x,y,w,h,flip=false){
     shadows.set(key,shadow);
   }
   c.save();
-  c.transform(flip?-1:1,0,-.32,-.24,x,y-h*.09);
+  if(light){
+    c.transform(flip?-1:1,0,.62*light.x,.38*light.y,x,y);
+    c.translate(0,h*48/190);
+  }else c.transform(flip?-1:1,0,-.32,-.24,x,y-h*.09);
   c.drawImage(shadow,-w*7/12,-h*13/12,w*7/6,h*7/6);c.restore();
 }
 
 export function surface(c,id,span){
-  if(!ready)return ["#cb9e6d","#586031","#38353e","#085466"][id];
+  if(!ready)return ["#cb9e6d","#586031","#38353e","#085466","#655f65"][id];
+  if(id===4){
+    const p=c.createPattern(atlas.moonstone[0][0],"repeat");
+    p.setTransform(new DOMMatrix().scaleSelf(span/1536,.68*span/1536).rotateSelf(14));
+    return p;
+  }
   const tile=document.createElement("canvas");
   const size=id===0?768:512;
   tile.width=tile.height=size*2;

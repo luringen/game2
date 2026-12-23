@@ -4,7 +4,7 @@ import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from
 import {blackVortex,collapse,darkSeal,darkfall,darkLance} from "./dark-matter.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
-import {inhabitant,fallenCrew} from "./harbor-mobs.js";
+import {inhabitant,fallenCrew,shotGlow} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
@@ -239,6 +239,7 @@ function shot(c,data,g,t){
   const s=positionShot(data,g);
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
+  if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
   // Secondary filaments follow the real shot, clipped by travel from
   // the muzzle. Keep the leading edge and the impact radius unchanged.
   if(!g.calm&&source&&(slot==="a"||slot==="r"||slot==="round")&&

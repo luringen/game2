@@ -98,6 +98,10 @@ def vault_material(info):
                  info["roughnessFactor"], info.get("emissive"))
     nodes, link = m.node_tree.nodes, m.node_tree.links.new
     shader = nodes.get("Principled BSDF")
+    gilded = info["name"] == "PBR_Antique_Brass"
+    if gilded:
+        shader.inputs["Coat Weight"].default_value = .18
+        shader.inputs["Coat Roughness"].default_value = .19
     for channel in ("baseColor", "normal", "metallicRoughness"):
         if channel not in info:
             continue
@@ -108,7 +112,15 @@ def vault_material(info):
             tex.image = bpy.data.images.load(str(f))
             tex.image.pack()
         if channel == "baseColor":
-            link(tex.outputs[0], shader.inputs["Base Color"])
+            albedo = tex.outputs[0]
+            if gilded:
+                # Preserve the patina in the model's color and normal maps.
+                glaze = nodes.new("ShaderNodeVectorMath")
+                glaze.operation = "MULTIPLY"
+                glaze.inputs[1].default_value = (1.42, 1.52, 1.18)
+                link(albedo, glaze.inputs[0])
+                albedo = glaze.outputs[0]
+            link(albedo, shader.inputs["Base Color"])
         else:
             tex.image.colorspace_settings.name = "Non-Color"
             if channel == "normal":
@@ -130,6 +142,8 @@ def vault_material(info):
 
 def vault():
     s = setup(384, 256, 6)
+    s.world.color = (.39,.41,.58)
+    s.view_settings.exposure = .35
     ship = json.loads((IMAGES / "ship-materials.json").read_text())
     path = next(p["file"] for p in ship["props"] if p["mount"] == "vault")
     model = json.loads((IMAGES / path).read_text())
@@ -161,7 +175,8 @@ def vault():
         for mesh, hinged in parts:
             obj(mesh.name, mesh).matrix_world = transform @ lid if hinged else transform
         light("POINT", pos+Vector((2,-5,17)), (.03,.91,1), 360, 3)
-        light("POINT", pos+Vector((7,-21,23)), (1,.59,.22), 1850, 7)
+        light("POINT", pos+Vector((7,-21,23)), (1,.59,.22), 3680, 7)
+        light("POINT", pos+Vector((-22,7,21)), (1,.62,.25), 4400, 6)
     render(s, "watch-vault")
 
 
@@ -181,7 +196,24 @@ def stone(name, value, hue=(.81,.94,1.08)):
         e.position = p
         e.color = (*(value*c*v for c in hue),1)
     link(noise.outputs[0], ramp.inputs[0])
-    link(ramp.outputs[0], shader.inputs["Base Color"])
+    albedo = ramp.outputs[0]
+    if name in ("Kerb", "Basalt"):
+        lichen = nodes.new("ShaderNodeTexNoise")
+        lichen.inputs["Scale"].default_value = .072
+        lichen.inputs["Detail"].default_value = 5
+        link(coord.outputs["Position"], lichen.inputs[0])
+        patches = nodes.new("ShaderNodeValToRGB")
+        start = .55 if name == "Kerb" else .62
+        for e, p in zip(patches.color_ramp.elements, (start, start+.085)):
+            e.position = p
+        link(lichen.outputs[0], patches.inputs[0])
+        moss = nodes.new("ShaderNodeMixRGB")
+        moss.blend_type = "MULTIPLY"
+        link(patches.outputs[0], moss.inputs[0])
+        link(albedo, moss.inputs[1])
+        moss.inputs[2].default_value = (.58, .92, .23, 1)
+        albedo = moss.outputs[0]
+    link(albedo, shader.inputs["Base Color"])
     bump = nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = .52
     bump.inputs["Distance"].default_value = .44
@@ -284,6 +316,8 @@ def cobbles(approach,slate,rand):
 
 def court(approach):
     s = setup(288,216,5)
+    light("POINT",(-18,-29,54),(1,.57,.29),27700,19)
+    light("POINT",(53,50,59),(.38,.57,1),16900,23)
     rand = random.Random(343+approach)
     jitter = rand.uniform
     pick = rand.choice
@@ -363,9 +397,10 @@ def court(approach):
     render(s,"watch-north" if approach==1 else "watch-south")
 
 
-targets = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
-if not targets or "vault" in targets:
-    vault()
-if not targets or "court" in targets:
-    for side in (-1, 1):
-        court(side)
+if __name__ == "__main__":
+    targets = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    if not targets or "vault" in targets:
+        vault()
+    if not targets or "court" in targets:
+        for side in (-1, 1):
+            court(side)

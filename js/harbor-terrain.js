@@ -1,8 +1,16 @@
-import {paint,packed,surface,castShadow} from "./harbor-sprites.js";
+import {paint,packed,surface,castShadow,watchBanner} from "./harbor-sprites.js";
+import {altar,current} from "./harbor-shrines.js";
+import {nightAir,keyLight} from "./harbor-light.js";
 import {lagoonKraken} from "./harbor-kraken.js";
+import {falls,lagoonLight,spillways} from "./harbor-water.js";
 
 const tau=Math.PI*2;
 const scenes=new WeakMap();
+export function actorLight(g,f){
+  const s=scenes.get(g.layout);
+  if(!s||g.port?.phase!=="islands"||!g.detail)return;
+  return keyLight(s,f.x/s.S,f.y/s.S,g.calm?0:g.time);
+}
 const {sin,cos,hypot}=Math;
 export function polygon(points){
   const p=new Path2D();
@@ -48,6 +56,8 @@ function plan(c,layout){
   const rand=random(1343),chart=p=>p.map(x=>x/S);
   const [outer,lake]=floor.map(p=>p.map(chart));
   const banks=polygon(lake),woods=polygon(outer);
+  const land=new Path2D();
+  land.rect(-160,-160,width/S+320,height/S+320);land.addPath(banks);
   const bases=world.bases.map(({chest,side,approach},index)=>({chest:chart(chest),side,approach,index}));
   const camps=world.camps.map(({center,size})=>[...chart(center),...chart(size)]);
   const runes=world.runes.map(chart);
@@ -56,6 +66,7 @@ function plan(c,layout){
   const track=new Path2D(),debris=[],fringe=new Path2D(),lights=[],objects=[],foam=[];
   const place=(id,x,y,w,h,atlas="grove",flip=rand()>.5)=>objects.push([x,y,w,h,id,flip,atlas]);
   const salvage=(id,x,y,w,h,flip)=>place(id,x,y,w,h,"salvage",flip);
+  const moon=(id,x,y,w,h,flip)=>place(id,x,y,w,h,"moongrove",flip);
   const clear=(x,y,r)=>camps.some(([a,b,w,h])=>hypot((x-a)/(w*.5+r),(y-b)/(h*.5+r))<1)
     ||bases.some(({chest:[a,b]})=>hypot((a-x)/(106+r),(b-y)/(68+r))<1)
     ||runes.some(([a,b])=>hypot((x-a)/(48+r),(y-b)/(36+r))<1);
@@ -81,45 +92,87 @@ function plan(c,layout){
   }
   const pen=canvas(1,1).getContext("2d");
   const inLane=(x,y,r)=>clear(x,y,r)||lanes.some(line=>distance(x,y,line)<r+15);
+  const shore=random(944);
   for(const [x,y,dx,dy,d] of pathEdges([...lake,lake[0]])){
     for(let i=0;i<d;i+=4+rand()*6)foam.push([x+dx*i,y+dy*i,Math.atan2(dy,dx),rand()*6]);
     for(let i=0;i<d;i+=11+rand()*6){
       const offset=rand()*7-3,a=x+dx*i+dy*offset,b=y+dy*i-dx*offset,r=19+rand()*17;
-      salvage(3,a,b+8,r,r*(.39+rand()*.45));
-      if(rand()<.62)salvage(4,a-6,b+7,r*.56,r*.4);
-      if(rand()<.23)place(4,a+9,b+10,11,9);
+      const style=shore(),span=r*(.6+rand()*.34);
+      if(style<.28)place(2,a,b+6,r*1.3,span*1.49);
+      else if(style<.58)salvage(3,a,b+5,r*1.31,span);
+      else moon(7,a,b+7,r*1.24,span);
+      if(rand()<.62)salvage(4,a-6,b+7,r*.76,r*.48);
+      if(rand()<.23)moon(6,a+9,b+10,14,12);
     }
+  }
+  // Leave the lip of the cascades visible. These objects are the shoreline
+  // dressing only, never the colliders or the foreground creature.
+  for(let i=objects.length-1;i>=0;i--){
+    const [x,y]=objects[i];
+    if(falls.some(([u,v,w])=>Math.abs(x-u)<w*.36&&Math.abs(y-v)<w*.58))objects.splice(i,1);
   }
   // Low stone clusters and moonlit canopies carry the boundary. Stay out
   // of the fighting circles and keep the ground on a single level.
   function tree(x,y,w){
-    const tint=rand(),pine=rand()<.22;
-    place((pine?3:0)+(tint<.25?2:tint<.65?0:1),x,y,pine?w*.75:w,w*(.78+rand()*.16),"canopy");
+    const tint=rand();
+    if(rand()<.24)place(tint<.4?0:2,x,y,w,w*.81,"canopy");
+    else moon(tint<.23?1:tint<.65?0:2,x,y,w,w*(.78+rand()*.16));
   }
   for(let y=-115;y<height/S+150;y+=37)for(let x=-145;x<width/S+150;x+=39){
     const u=x+rand()*29,v=y+rand()*29;
     if(pen.isPointInPath(woods,u,v)||inLane(u,v,8))continue;
-    tree(u,v+(v>1080?48:18),70+rand()*59);
+    tree(u,v+(v>1080?48:18),87+rand()*62);
   }
+  // The footprint of each large ruin is an existing piece of solid cover.
+  const monuments=[
+    [539,483,3,68],[800,515,3,56],[446,708,3,72],[732,739,3,57],
+    [658,112,3,57],[477,532,4,50],[308,1133,4,57],[937,1141,4,57],
+    [601,458,6,36],[415,565,8,27],[822,646,8,28],[656,785,8,33],
+    [532,737,6,38],[756,467,6,55]
+  ];
   for(const [x,y,w] of world.cover){
     const u=x/S,v=y/S,r=w/S;
-    salvage(3,u,v+r*.54,r*2.45,r*1.43);
-    if(rand()<.82){
+    const feature=monuments.find(([a,b])=>hypot(a-u,b-v)<4);
+    moon(7,u,v+r*.59,r*2.65,r*1.6);
+    if(feature){
+      const [,,id,d]=feature;
+      if(id===6)place(6,u,v+r*.29,d,d*1.34);
+      else moon(id,u,v+r*.35,d,d*(id===8?1.32:1.04),u>627);
+      if(id===8)lights.push([u,v+r*.35-d*.76,26,"#ffab469c"]);
+    }else if(rand()<.76){
       // Keep the crown out of the trail immediately north of the trunk.
-      const crown=inLane(u,v-r*2.7,3)?3.22:4.05;
+      const crown=inLane(u,v-r*2.7,3)?3.22:4.4;
       tree(u,v+r*.68,r*crown);
-      salvage(4,u-r*.63,v+r*.68,r*1.64,r*1.1);
+      salvage(4,u-r*.63,v+r*.68,r*1.78,r*1.12);
+    }else if(rand()<.52){
+      moon(8,u,v+r*.42,r*1.58,r*2.08);
+      lights.push([u,v-r*.83,24,"#ffad4893"]);
     }else{
       const flip=rand()<.5;
       salvage(6,u,v+r*.55,r*2.1,r*2.57,flip);
       lights.push([u+(flip?-.71:.71)*r,v-r*1.02,19,"#ffab3f65"]);
     }
-    if(rand()<.51){
-      place(4,u+r*.64,v+r*.75,r*1.27,r*1.08);
-      lights.push([u+r*.64,v+r*.12,14,"#09dfff62"]);
-    }else if(rand()<.5){
+    if(rand()<.35){
+      moon(6,u+r*.7,v+r*.75,r*1.5,r*1.29);
+      lights.push([u+r*.7,v-r*.05,15,"#09dfff50"]);
+    }else if(rand()<.26){
+      place(0,u+r*.63,v+r*.83,r*1.22,r*.97,"veilwood-geode");
+      lights.push([u+r*.63,v+r*.48,14,"#b659f950"]);
+    }else if(!feature&&rand()<.31){
       place(8,u-r*.64,v+r*.79,18,30,"corsairs");
       lights.push([u-r*.64,v+r*.79-24,15,"#ff982d62"]);
+    }
+  }
+  // A second fringe just beyond the playable contour breaks up the
+  // repetitive crowns and frames the clearings with exposed roots.
+  for(const [x,y,dx,dy,d] of pathEdges([...outer,outer[0]])){
+    for(let i=8;i<d;i+=52+rand()*55){
+      const u=x+dx*i+dy*9,v=y+dy*i-dx*9;
+      if(inLane(u,v,17))continue;
+      const span=90+rand()*55;
+      if(rand()<.16)place(0,u,v+16,span*.7,span*.78,"veilwood-tree");
+      else moon(rand()<.36?1:0,u,v+(v>1080?58:14),span,span*.92);
+      if(v<180||u<110||u>1140)moon(6,u+8,v+25,34,29);
     }
   }
   // Place the crew's gear along the rim, away from trail entrances and spawns.
@@ -145,12 +198,13 @@ function plan(c,layout){
     }
   }
   // Low rosettes at the edge of clearings leave the centre clear for combat.
-  for(let n=0;n<2300;n++){
+  for(let n=0;n<3400;n++){
     const x=rand()*width/S,y=rand()*height/S;
     if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||inLane(x,y,5))continue;
-    const r=rand()*15+7;
-    if(rand()<.13)place(4,x,y,r*.75,r*.58);
-    else salvage(rand()<.71?4:rand()<.72?3:5,x,y,r,r*(.46+rand()*.25));
+    const r=rand()*19+9;
+    if(rand()<.11)place(4,x,y,r*.73,r*.62);
+    else if(rand()<.21)moon(7,x,y,r,r*.65);
+    else salvage(rand()<.73?4:rand()<.72?3:5,x,y,r,r*(.46+rand()*.25));
   }
   for(const [x,y] of runes)for(const d of [-1,1]){
     place(8,x+d*65,y+7,17,30,"corsairs");
@@ -162,42 +216,68 @@ function plan(c,layout){
       lights.push([x+u*side,y+v*.63-16.5,20,"#ffab3d80"]);
     }
   }
-  objects.sort((a,b)=>a[1]-b[1]);
-  const textures=[111,68,87,152].map((span,i)=>surface(c,i,span));
-  const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0]);
-  return {woods,banks,bases,camps,runes,paths,objects,foam,debris,textures,lights,
+  // Large background trees sit behind the smaller details at the forest edge.
+  const layer=([,,w,,id,,atlas])=>w>85&&(atlas==="canopy"||atlas==="moongrove"&&id<=2)?1:0;
+  objects.sort((a,b)=>layer(b)-layer(a)||a[1]-b[1]);
+  const textures=[111,68,87,152,174].map((span,i)=>surface(c,i,span));
+  const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0],textures[4]);
+  const ferns=objects.filter(([x,y,w,,id,,atlas])=>atlas==="salvage"&&id===4&&w<39&&
+    pen.isPointInPath(woods,x,y)&&!pen.isPointInPath(banks,x,y)&&!clear(x,y,0));
+  return {woods,banks,land,bases,camps,runes,paths,objects,ferns:new Set(ferns),foam,debris,textures,lights,
     center:chart(layout[4]),tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
 }
 
 // Feather the footprint, not the artwork. One continuous mask keeps
 // the grain sharp at path crossings and across the cached tile edges.
-function trailSurface(w,h,track,fringe,camps,sand){
+function trailSurface(w,h,track,fringe,camps,sand,pavers){
   const mask=canvas(w,h),pen=mask.getContext("2d");
   pen.lineCap=pen.lineJoin="round";
-  stroke(pen,track,30,"#fff");
+  stroke(pen,track,40,"#fff");
   pen.fillStyle="#fff";pen.fill(fringe);
-  for(const [x,y,a,b] of camps)disc(pen,x,y,a*.47,"#fff",b*.45);
+  for(const [x,y,a,b] of camps)disc(pen,x,y,a*.51,"#fff",b*.52);
   const surface=canvas(2*w,2*h),ink=surface.getContext("2d");
-  ink.filter="blur(10px)";
+  ink.filter="blur(13px)";
   ink.drawImage(mask,0,0,2*w,2*h);
   ink.filter="none";ink.scale(2,2);
   ink.globalAlpha=.32;ink.fill(fringe);ink.globalAlpha=1;
   ink.globalCompositeOperation="source-in";
   ink.fillStyle=sand;ink.fillRect(0,0,w,h);
+  // The stones share a world-space pattern. Erode the shoulders into soil
+  // and break up the paving inside each fighting circle.
+  pen.clearRect(0,0,w,h);
+  stroke(pen,track,26,"#fff");pen.fill(fringe);
+  for(const [x,y,a,b] of camps)disc(pen,x,y,a*.43,"#ffffff94",b*.4);
+  const rng=random(803);
+  pen.globalCompositeOperation="destination-out";
+  for(let n=0;n<4900;n++){
+    const r=1+rng()*12;
+    disc(pen,rng()*w,rng()*h,r,"#0000006b",r*.68);
+  }
+  const road=canvas(w*2,h*2),top=road.getContext("2d");
+  top.filter="blur(4px)";top.drawImage(mask,0,0,2*w,2*h);
+  top.filter="none";top.scale(2,2);
+  top.globalCompositeOperation="source-in";
+  top.fillStyle=pavers;top.fillRect(0,0,w,h);
+  ink.globalCompositeOperation="source-over";ink.globalAlpha=.92;
+  ink.drawImage(road,0,0,w,h);
   return surface;
 }
 
-function campArt(c,{chest:[x,y],side,approach,index}){
+function campArt(c,{chest:[x,y],side,approach}){
   pool(c,x,y+5,128,84,"#040e17fd");
   paint(c,approach===1?"watch-north":"watch-south",0,x,y+108,288,216,side<0);
 
   // The flag follows the outside arc.
   pool(c,x-side*79,y-34,12,6,"#080916cb");
   pool(c,x-side*36,y-52,14,7,"#080916cf");
-  c.save();
-  c.translate(x-side*58,y-42);c.transform(side,-.45,0,1,0,0);
-  paint(c,"flags",index,0,0,66,54);
-  c.restore();
+  for(const [dx,dy,w] of [[-98,-11,28],[-70,44,22],[-86,34,25],[-25,-63,19]]){
+    paint(c,"salvage",4,x+dx*side,y+dy,w,w*.64,side<0);
+  }
+  if(approach<0){
+    const foot=x+side*2;
+    pool(c,foot,y-55,23,9,"#101021f2");
+    paint(c,"moongrove",4,foot,y-52,39,47,side<0);
+  }
 
   pool(c,x,y,55,36,"#f7a94c42");
   castShadow(c,"watch-vault",0,x,y+6,64,64,side<0);
@@ -221,20 +301,18 @@ function vaultFrame(g,base){
 }
 
 function terrain(c,s,visible){
-  const {banks,woods,paths,objects,bases,camps,debris,textures:[,grass,rock]}=s;
+  const {banks,woods,land,paths,objects,bases,camps,debris,textures:[,grass,rock]}=s;
   c.lineCap=c.lineJoin="round";
   c.save();
-  const land=new Path2D();
-  land.rect(-160,-160,s.width+320,s.height+320);land.addPath(banks);
   c.clip(land,"evenodd");
   c.fillStyle=grass;c.fill(land,"evenodd");
-  c.fillStyle="#06314a87";c.fill(land,"evenodd");
-  c.fillStyle="#03212835";c.fill(woods);
+  c.fillStyle="#0a314d6b";c.fill(land,"evenodd");
+  c.fillStyle="#11233036";c.fill(woods);
   stroke(c,banks,11,rock);stroke(c,banks,23,"#041e2790");
-  c.globalAlpha=.73;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
+  c.globalAlpha=.97;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
   // Repeat the fine surface grain at native tile resolution. The low
   // frequency colour of the underlying ground stays visible through it.
-  c.globalAlpha=.57;c.globalCompositeOperation="soft-light";
+  c.globalAlpha=.44;c.globalCompositeOperation="soft-light";
   c.fillStyle=s.textures[0];c.fill(land,"evenodd");
   c.globalAlpha=1;c.globalCompositeOperation="source-over";
   for(const [x,y,r,pale] of debris){
@@ -245,47 +323,37 @@ function terrain(c,s,visible){
     disc(c,-r*.21,-r*.22,r*.5,"#dbbf8266",r*.16);
     c.restore();
   }
-  c.fillStyle="#061d305e";c.fill(land,"evenodd");
+  c.fillStyle="#1113322b";c.fill(land,"evenodd");
   for(const [x,y,w,h] of camps)if(visible(x,y,w)){
-    pool(c,x,y,w*.57,h*.64,"#9fbbdd29");
-    pool(c,x-w*.25,y-h*.33,w*.4,h*.3,"#ffe5ac18");
+    pool(c,x,y,w*.57,h*.64,"#b5cdff2b");
+    pool(c,x-w*.25,y-h*.33,w*.4,h*.3,"#ffdba21a");
   }
   for(const [x,y,w,h,id,flip,atlas] of objects){
-    if(w>23&&visible(x,y,w+h)&&!(atlas==="salvage"&&id===7))castShadow(c,atlas,id,x,y,w,h,flip);
+    if(w>23&&visible(x,y,w+h)&&!(atlas==="salvage"&&id===7)){
+      c.globalAlpha=.64;castShadow(c,atlas,id,x,y,w,h,flip);c.globalAlpha=1;
+    }
   }
   for(const [x,y,r,col,type] of s.lights){
     if(visible(x,y,r*2))pool(c,x,y+10,r*1.6,r*.81,type?"#ff902479":col.slice(0,7)+"47");
   }
+  spillways(c,visible);
   c.restore();
-  for(const [x,y,w,h,id,flip,atlas] of objects){
+  for(const object of objects){
+    const [x,y,w,h,id,flip,atlas]=object;
     if(!visible(x,y-h*.5,Math.max(w,h)*.6))continue;
-    pool(c,x+1,y-h*.08,w*.65,h*.31,"#060f17cf");
-    paint(c,atlas,id,x,y,w,h,flip);
+    pool(c,x+1,y-h*.11,w*.64,h*.28,"#050919bf");
+    if(w>32)pool(c,x,y-h*.09,w*.55,h*.14,"#040615c8");
+    if(!s.ferns.has(object))paint(c,atlas,id,x,y,w,h,flip);
   }
   // Fall into blue-black at the treeline, leave the trails softly lit.
   c.save();
-  c.clip(land,"evenodd");c.fillStyle="#00142820";c.fill(land,"evenodd");
-  for(const [w,col] of [[120,"#02101d26"],[68,"#02162742"],[24,"#02142756"]])stroke(c,woods,w,col);
+  c.clip(land,"evenodd");c.fillStyle="#00142812";c.fill(land,"evenodd");
+  for(const [w,col] of [[120,"#02101d22"],[68,"#0216272d"],[24,"#02142725"]])stroke(c,woods,w,col);
   const outer=new Path2D(woods);outer.rect(-160,-160,s.width+320,s.height+320);
-  c.fillStyle="#00142260";c.fill(outer,"evenodd");c.restore();
+  c.fillStyle="#0013292b";c.fill(outer,"evenodd");c.restore();
   for(const base of bases)if(visible(...base.chest,148))campArt(c,base);
   for(const [i,[x,y]] of s.runes.entries()){
-    if(!visible(x,y,76))continue;
-    pool(c,x,y+3,63,38,"#09181deb");
-    c.save();if(i%2)c.filter="hue-rotate(111deg) saturate(1.3)";
-    paint(c,"grove",8,x,y+40,128,90);
-    c.restore();
-    if(i%2){
-      // The side beacons carry the spiral sigil instead of the north/south triangle.
-      disc(c,x,y-6,32,"#281b3d",19);
-      const spiral=new Path2D();
-      for(const sign of [-1,1])for(let n=0;n<=50;n++){
-        const a=n*.103,r=2+n*.42;
-        const u=x+sign*r*cos(a),v=y-6+sign*r*.69*sin(a);
-        if(n===0)spiral.moveTo(u,v);else spiral.lineTo(u,v);
-      }
-      stroke(c,spiral,8,"#a452fc");stroke(c,spiral,4,"#fff2ff");
-    }
+    if(visible(x,y,83))altar(c,x,y,i%2,pool);
   }
 }
 
@@ -302,6 +370,8 @@ function staticLand(c,s,l,t,r,b,wide){
   // Cache only nearby high-density tiles. A two-pixel gutter on each
   // side prevents texture bleed under subpixel camera motion.
   const span=192,pixels=960,density=pixels/span,margin=2/density;
+  const {a,d,e,f}=c.getTransform();
+  const snapX=x=>(Math.round(x*a+e)-e)/a,snapY=y=>(Math.round(y*d+f)-f)/d;
   for(let j=Math.floor(t/span);j*span<b;j++)for(let i=Math.floor(l/span);i*span<r;i++){
     if(i< -1||j< -1||i*span>s.width+160||j*span>s.height+160)continue;
     const key=i+":"+j,x=i*span,y=j*span;
@@ -314,7 +384,11 @@ function staticLand(c,s,l,t,r,b,wide){
       if(s.tiles.size>=24)s.tiles.delete(s.tiles.keys().next().value);
     }else s.tiles.delete(key);
     s.tiles.set(key,tile);
-    c.drawImage(tile,2,2,pixels,pixels,x,y,span,span);
+    // Clip on whole device pixels so that each pixel is painted exactly once,
+    // even over the transparent shoreline. The texture itself moves continuously.
+    const u=snapX(x),v=snapY(y);
+    c.save();c.beginPath();c.rect(u,v,snapX(x+span)-u,snapY(y+span)-v);c.clip();
+    c.drawImage(tile,x-margin,y-margin,span+2*margin,span+2*margin);c.restore();
   }
 }
 
@@ -322,35 +396,46 @@ function staticLand(c,s,l,t,r,b,wide){
 function lake(c,s,t,l,u,w,h,visible){
   const [cx,cy]=s.center;
   const azure=c.createRadialGradient(cx,cy,34,cx,cy,200);
-  azure.addColorStop(0,"#012a36");azure.addColorStop(.59,"#004d51");azure.addColorStop(1,"#07635d");
+  azure.addColorStop(0,"#032644");azure.addColorStop(.59,"#00697d");azure.addColorStop(.86,"#078b99");azure.addColorStop(1,"#054158");
   c.fillStyle="#071b26";c.fillRect(l,u,w,h);
   if(!visible(cx,cy,226))return;
   c.save();
   c.clip(s.banks);c.fillStyle=azure;c.fill(s.banks);
   c.fillStyle=s.textures[3];
   for(let i=0;i<2;i++){
-    c.save();c.globalAlpha=i ? .14 :.71;
+    c.save();c.globalAlpha=i ? .19 :.84;
     c.globalCompositeOperation=i?"screen":"overlay";
     c.translate(i?4*cos(t*.27):sin(t*.42)*3,i?t*1.6:-t*1.2);
     c.scale(i?-1.35:1,.6);
     c.fillRect(-4000,-4000-t*3,8000,8000+t*6);
     c.restore();
   }
-  for(let i=1;i<=9;i++)stroke(c,s.banks,i*8,"#0fe2cc0c");
-  for(const [x,y,d] of [[475,597,13],[541,710,20],[736,697,17],[786,560,12],[582,496,14]]){
-    pool(c,x,y,d,d*.49,"#0edeca7a");
-    paint(c,"salvage",3,x,y,d,d*.68,x>cx);
-  }
+  lagoonLight(c,s,t,visible,pool);
   c.restore();
 }
 
 function effects(c,s,t,visible,g){
+  const detail=g?.detail??2;
+  c.save();
+  c.clip(s.land,"evenodd");
+  for(const [x,y,w,h,id,flip,atlas] of s.ferns){
+    if(!visible(x,y,w))continue;
+    const breeze=detail?.034*sin(x*.047+t*1.6)+.017*cos(t*2.7+y*.047):0;
+    c.save();c.transform(1,0,breeze,1,x,y);
+    paint(c,atlas,id,0,0,w,h,flip);
+    c.restore();
+  }
+  nightAir(c,t,visible,detail);
+  c.globalCompositeOperation="lighter";
   for(const [x,y,r,col,fire] of s.lights){
-    if(!visible(x,y,r+14))continue;
+    if(!visible(x,y,r*1.95))continue;
     const flicker=sin(t*4.9+x)+.65*cos(t*7.2+y);
+    c.globalAlpha=.54+.04*flicker;
     pool(c,x,y,r+flicker,r,col);
     if(col.startsWith("#ff")){
-      pool(c,x,y,4,6+flicker,"#ffce658a");
+      pool(c,x,y+r*.65,r*1.82,r*.86,"#ff963841");
+      pool(c,x,y,5,7+flicker,"#ffe487d4");
+      c.globalAlpha=.93;
       if(fire){
         pool(c,x,y-2,4.2,6+flicker,"#fff598e6");
         for(let i=0;i<9;i++){
@@ -365,17 +450,13 @@ function effects(c,s,t,visible,g){
       }
     }
   }
+  c.restore();
   for(const [i,[x,y]] of s.runes.entries()){
-    if(!visible(x,y,65))continue;
-    const r=42+sin(t*2+i)*6;
-    pool(c,x,y-6,r,r*.79,i%2?"#c54fffb7":"#08ffefa6");
-    for(let n=0;n<11;n++){
-      const progress=(t*.33+n*.368)%1;
-      disc(c,x+26*sin(n*3.35+t*.22),y-6-progress*36,.89*sin(progress*Math.PI),i%2?"#ebbeff":"#72fdf8");
-    }
+    if(visible(x,y,98))current(c,x,y,i%2,t,pool,detail);
   }
   for(const base of s.bases){
     const {chest:[x,y],side}=base,frame=vaultFrame(g,base);
+    if(visible(x-side*58,y-68,65))watchBanner(c,base,t);
     if(!visible(x,y,48))continue;
     paint(c,"watch-vault",frame,x,y+18,64,64,side<0);
     const glow=Math.min(1,frame/10,(23-frame)/7);

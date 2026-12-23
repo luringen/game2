@@ -2,6 +2,7 @@
 import {crew} from "./crew.js";
 import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
+import {actorLight} from "./harbor-terrain.js";
 
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -285,6 +286,33 @@ function gate(c,g,owner){
   }
 }
 
+function watchMark(c,g,f,color){
+  const light=actorLight(g,f);
+  c.save();
+  c.translate(f.x,f.y+32);
+  if(light){
+    const dx=light.x*38,dy=light.y*31;
+    c.save();c.scale(1,.64);
+    const shade=c.createRadialGradient(-dx,-dy,0,-dx,-dy,61);
+    shade.addColorStop(0,"#00051c99");shade.addColorStop(1,"#01051800");
+    c.fillStyle=shade;c.fillRect(-dx-61,-dy-61,122,122);
+    c.globalCompositeOperation="lighter";
+    const bounce=c.createRadialGradient(dx,dy,0,dx,dy,89);
+    bounce.addColorStop(0,light.power>.1?light.color:"#81baff");
+    bounce.addColorStop(1,"transparent");
+    c.globalAlpha=.16+light.power*.16;
+    c.fillStyle=bounce;c.fillRect(dx-89,dy-89,178,178);
+    c.restore();
+  }
+  // Two short inlaid strokes read as affiliation, not an ability radius.
+  for(const a of [0,Math.PI]){
+    c.beginPath();c.ellipse(0,0,48,18,0,a-.75,a+.75);
+    c.lineWidth=5;c.strokeStyle="#070918ba";c.stroke();
+    c.lineWidth=2.8;c.strokeStyle=color;c.stroke();
+  }
+  c.restore();
+}
+
 export function portObjects(c,g,view,halfW,halfH){
   const p=g.port,f=g.player,world=g.layout[7];
   c.save();
@@ -295,6 +323,12 @@ export function portObjects(c,g,view,halfW,halfH){
   }
   if(p.phase==="gate")for(const owner of p.ships)gate(c,g,owner);
   if(p.phase==="islands"){
+    for(const actor of g.fighters){
+      if(actor.respawn>0||actor.down||actor.hero?.hidden)continue;
+      if(Math.abs(actor.x-view.camX)>halfW+140||Math.abs(actor.y-view.camY)>halfH+140)continue;
+      const owner=mine(p,actor);
+      if(owner)watchMark(c,g,actor,world.bases[owner.port].color);
+    }
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
