@@ -1,3 +1,4 @@
+import {lobby2} from "./lobby-plan.js";
 export const heroProtocol=34;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
@@ -30,12 +31,12 @@ export function connectGame(game,{look,special}){
     socket.onmessage=e=>{
       const msg=JSON.parse(e.data);
       if(msg.t==="welcome"){
-        if(msg.heroProtocol!==heroProtocol){reject(Error(versionError));socket.close();return}
+        if(msg.heroProtocol!==heroProtocol||(msg.lobby===2)!==lobby2){reject(Error(versionError));socket.close();return}
         game.beginOnline(msg,net);resolve(net);
       }
       else if(msg.t==="error")reject(Error(msg.msg));
       else game.onNet(msg);
     };
-    net.send({t:"hello",look,special,heroProtocol});
+    net.send({t:"hello",look,special,heroProtocol,lobby:lobby2?2:1});
   });
 }

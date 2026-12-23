@@ -6,6 +6,7 @@ import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
+import {rearShift} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
@@ -3575,7 +3576,7 @@ export class Game {
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(indoor)hallFire(ctx,f,this,true);
-      else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm);
+      else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm,1284,304+rearShift);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
       if(this.place==="arena"&&this.mode==="ctf"&&f.team){
@@ -3602,7 +3603,7 @@ export class Game {
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
         }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
         if(indoor)hallFire(ctx,f,this,false);
-        else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
+        else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm,1284,304+rearShift);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();

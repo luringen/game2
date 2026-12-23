@@ -244,6 +244,7 @@ def credit(room,p,v,lost,now,bounty):
 class Arena:
     def __init__(self,api,room,practice=False):
         self.api,self.room,self.practice=api,room,practice
+        self.lobby=api.lobby_plan(room) if practice else None
         self.port=room.get("portgame")
         self.magic=arcana.Magic(self)
         self.shots=[]
@@ -275,7 +276,7 @@ class Arena:
     def blocked(self,x,y,r=5):
         if self.magic.wall((x,y),r):return True
         if self.practice:
-            return self.api.ship_contact(x,y,r) or any(self.api.circle_hits(x,y,r,b) for b in self.api.CABIN_COVER)
+            return self.api.ship_contact(x,y,r) or any(self.api.circle_hits(x,y,r,b) for b in self.lobby.cover)
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
@@ -451,7 +452,7 @@ class Arena:
                 if self.blocked(x,y,7):
                     # Practice perimeter stops shots but has no grapple anchors.
                     if water or (self.practice and (self.api.ship_contact(x,y,7) or
-                            any(self.api.circle_hits(x,y,7,b) for b in self.api.RANGE_WALLS+self.api.GUN_BOXES))):return
+                            any(self.api.circle_hits(x,y,7,b) for b in self.lobby.no_hook))):return
                     p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:
@@ -1158,7 +1159,7 @@ class Arena:
             self.units.extend(self.api.harbor.inhabitants())
             return
         if self.practice:
-            for i,(x,y) in enumerate(self.api.CABIN["practiceBots"],start=1):
+            for i,(x,y) in enumerate(self.lobby.bots,start=1):
                 key=self.api.LOOKS[0]
                 bot=self.api.new_player(self.room,f"npc{i}",f"Storm {i+1}",(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,

@@ -4,6 +4,7 @@ import {radianceCodec} from "./pbr-shading.js";
 import {RISE} from "./quay-geometry.js";
 import {vaultX,vaultY} from "./captains-vault.js";
 import {chartAnchors} from "./ship-radiance.js";
+import {rearShift} from "./lobby-plan.js";
 
 // Conductive paths in projected deck units (x, y - rise*z). The middle
 // point controls the bow of the discharge, not a change to the rigging.
@@ -34,8 +35,8 @@ const arcs=[
   [5835,805,5792,943,5674,1035,0,.71],
   [5674,1040,5624,1114,5511,1183,1,.95],
   // Wisps on the portal keystone.
-  [2291,139,2271,80,2310,61,0,.96],
-  [2312,121,2340,69,2293,24,.07,.63],
+  [2291,139+rearShift,2271,80+rearShift,2310,61+rearShift,0,.96],
+  [2312,121+rearShift,2340,69+rearShift,2293,24+rearShift,.07,.63],
   // Sides of the vault mouth, relative to the lock and moving lid.
   [60,-111,76,-126,54,-149,1,.65],
   [60,5,71,-16,54,-34,1,.58]
@@ -117,15 +118,15 @@ void main(){
     float power=1.;
     vec3 hue=hue_teal;
     if(i<45){
-      p=vec2(2300.,210.)+(67.+19.*w)*spin;
+      p=vec2(2300.,210.+rearShift)+(67.+19.*w)*spin;
       p.y-=age*age*(142.+w*89.);
       power*=gain_portal;
     }else if(i<74||i>=238){
       vec3 chart=i<74?loungeChart:rangeChart;
       p=chart.xy+chart.z*((22.+40.*w)*spin*vec2(1.,.86)-vec2(0.,47.+age*64.));
-      power*=gain_table;
+      power*=chart.z>0.?gain_table:0.;
     }else if(i<98){
-      p=vec2(1279.+(w-.5)*140.,289.-age*164.)+spin*9.;
+      p=vec2(1279.+(w-.5)*140.,289.+rearShift-age*164.)+spin*9.;
       hue=vec3(1.,.38,.064);
       power*=gain_hearth;
     }else if(i<147){

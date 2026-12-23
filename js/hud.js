@@ -1,4 +1,5 @@
 import {inPractice} from "./map.js";
+import {lobby2} from "./lobby-plan.js";
 import {wraithPortrait,kingPortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -267,7 +268,7 @@ function lobbyTitle(c,w){
   c.save();c.translate(w/2,22);
   if(w<650)c.scale(.77,.77);
   c.shadowColor="#000";c.shadowBlur=5;
-  label(c,"L  O  B  B  Y",0,0,19);
+  label(c,lobby2?"L O B B Y  2":"L  O  B  B  Y",0,0,19);
   for(const d of [-1,1]){
     c.save();c.scale(d,1);
     for(const [x,y,length] of [[78,0,37],[0,24,112]]){

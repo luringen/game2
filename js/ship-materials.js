@@ -1,5 +1,5 @@
 import {bitmap,readAsset,readLibrary,textureArray,uploadLibrary} from "./pbr-materials.js";
-import {cabin} from "./cabin.js";
+import {cabin} from "./lobby-plan.js";
 import {shipBounds} from "./ship.js";
 import {makeVaultMotion,vaultX,vaultY} from "./captains-vault.js";
 
@@ -34,7 +34,7 @@ export function mountProps(items,models){
   for(const item of items){
     const model=models.get(item.file);
     if(item.mount==="guns"){
-      gun=gunMesh(model,item.scale);
+      gun=gunMesh(model,cabin.gunScale??item.scale,cabin.gunYaw??Math.PI/2);
       continue;
     }
     // Keep only geometry for re-entering the lobby after texture upload.
@@ -107,10 +107,10 @@ export function addProps(mesh,props){
 
 // The muzzle points along local +X. Centre the two axles (-.254, +.192)
 // over the existing footprint and seat the lowest tyre vertices at deck Z.
-function gunMesh(model,scale){
+function gunMesh(model,scale,yaw){
   if(model.materials.length!==1)throw Error("Expected one naval cannon material");
   const mesh=addProps({vertices:[],indices:[]},[{
-    model,scale,yaw:Math.PI/2,at:[0,.031*scale,-model.bounds[0][2]*scale]
+    model,scale,yaw,at:[.031*scale*Math.cos(yaw),.031*scale*Math.sin(yaw),-model.bounds[0][2]*scale]
   }]);
   return {...mesh,name:"glb"+model.offset};
 }

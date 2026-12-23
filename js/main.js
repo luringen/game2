@@ -1,4 +1,5 @@
 import {graphics} from "./graphics.js";
+import {lobby2} from "./lobby-plan.js";
 import {animateTitle,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
@@ -20,6 +21,12 @@ const chatInput = document.getElementById("chat-text");
 const lobby = document.getElementById("lobby");
 const title = document.getElementById("title");
 const form = document.getElementById("join");
+for(const [i,link] of [...form.querySelectorAll("#deck-choice a")].entries()){
+  const url=new URL(location.href);
+  url.searchParams.set("lobby",i+1);
+  link.href=url.href;
+  if(i===Number(lobby2))link.setAttribute("aria-current","page");
+}
 const nameInput = document.getElementById("name");
 const calmInput = document.getElementById("calm");
 animateTitle(form,calmInput);

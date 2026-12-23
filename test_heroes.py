@@ -227,6 +227,61 @@ class BelowDeck(TestCase):
             asyncio.run(run())
 
 
+class SecondLobby(TestCase):
+    def test_open_lanes_and_cover(self):
+        room=dict(server.fresh_room(),hub_code=server.SECOND_HUB_CODE)
+        sim=heroes.Arena(server,room,True)
+        self.assertEqual([bot["home"] for bot in sim.units],
+                         [(x,y) for y in (579,942) for x in (3900,4060,4220)])
+        self.assertEqual(len(sim.lobby.seats),9)
+        for x in (2670,2825,2980):
+            for y in range(-330,1631,10):
+                self.assertFalse(sim.blocked(x,y,20),(x,y))
+        for x in range(1550,3951,10):
+            for y in (-348,-20,1270,1625):
+                self.assertFalse(sim.blocked(x,y,20),(x,y))
+        for x in range(2380,4551,10):
+            self.assertFalse(sim.blocked(x,738,20),x)
+        for x in (1470,2160,3330,3946):
+            for y in range(1000,1301,10):
+                self.assertFalse(sim.blocked(x,y,20),(x,y))
+        self.assertTrue(server.clear_shot(room,(2825,-320),(2825,1630)))
+        for x,y in [(1780,-130),(3730,1530),(3756,-180),(1822,1450),
+                    (1820,750),(1346,760),(2294,760),(3638,1034)]:
+            self.assertTrue(sim.blocked(x,y,20),(x,y))
+            self.assertFalse(server.clear_shot(room,(x-195,y),(x+195,y)),(x,y))
+
+    def test_lobby_selection_and_harbor_return(self):
+        async def run():
+            first,second=[dict(id=None,account=name) for name in ("alice","bob")]
+            for number,session in enumerate((first,second),1):
+                await server.on_hello(session,None,dict(look="jarl",special="hand",
+                    heroProtocol=server.HERO_PROTOCOL,lobby=number),"localhost")
+            self.assertEqual(first["room"],server.HUB_CODE)
+            self.assertEqual(second["room"],server.SECOND_HUB_CODE)
+            home=server.rooms[second["room"]]
+            for leave_early in (True,False):
+                player=home["players"][second["id"]]
+                player.update(x=1430,y=760)
+                await server.on_state(home,player,dict(seat=1))
+                self.assertEqual(player["seat"],1)
+                player.update(x=2300,y=529,seat=None)
+                await server.on_mode(home,player,dict(mode="harbor"))
+                server.resolve_invite(home,server.time.monotonic())
+                arena=server.rooms[second["room"]]
+                self.assertIsNot(arena,home)
+                self.assertEqual(set(server.below_deck()["players"]),{first["id"]})
+                if leave_early:
+                    await server.handle_message(second,None,None,'{"t":"leave_harbor"}')
+                else:
+                    server.restart_lobby(arena)
+                self.assertEqual(second["room"],server.SECOND_HUB_CODE)
+                self.assertEqual(set(home["players"]),{second["id"]})
+
+        with patch.dict(server.rooms,{},clear=True),patch("server.pump"),patch("builtins.print"):
+            asyncio.run(run())
+
+
 class PausedSkills(TestCase):
     def test_inactive_skills_stay_paused(self):
         room=server.fresh_room()

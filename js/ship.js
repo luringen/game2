@@ -1,4 +1,4 @@
-import {cabin} from "./cabin.js";
+import {cabin} from "./lobby-plan.js";
 
 const {axis,rail,kraken,guns}=cabin.ship;
 // Inside lip of the bulwark. Mirror the port stations, then round the closed
@@ -21,7 +21,7 @@ export const shipBounds={
   minX:Math.min(...shipRail.map(p=>p.x)),maxX:Math.max(...shipRail.map(p=>p.x)),
   minY:Math.min(...shipRail.map(p=>p.y)),maxY:Math.max(...shipRail.map(p=>p.y))
 };
-export const deckGuns=guns.flatMap(([x,y])=>[[x,y,-1],[x,2*axis-y,1]]);
+export const deckGuns=cabin.battery??guns.flatMap(([x,y])=>[[x,y,-1],[x,2*axis-y,1]]);
 export const deckBases=[kraken,cabin.ship.krakenBrow].map(([x,y,r])=>({x,y,r}));
 
 export function shipContact(x,y,r,body=null){

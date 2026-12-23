@@ -1,5 +1,6 @@
 // Four-way beach layout with side terraces reserved for capture the flag.
 import {hall} from "./grand-hall.js";
+import {cabin,rearShift,sofaBoxes} from "./lobby-plan.js";
 export const SIDE = 220;
 export const INNER_W = 2000;
 export const WORLD_W = INNER_W + SIDE * 2;
@@ -152,10 +153,10 @@ function platformWalls(){
 export const HUB_W = 4320;
 export const HUB_H = 1340;
 export const HUB_MAPS = [
-  { id:"riviera",label:"START GAME",x:2206,y:292,w:188,h:64,light:"#58ffec",dark:"#006857" }
+  { id:"riviera",label:"START GAME",x:2206,y:292+rearShift,w:188,h:64,light:"#58ffec",dark:"#006857" }
 ];
 export function overGate(point,pad){
-  return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=105 && point.y<=pad.y+pad.h;
+  return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=105+rearShift && point.y<=pad.y+pad.h;
 }
 export function nearbyMap(player) {
   return HUB_MAPS.find(b => Math.hypot(player.x-b.x-b.w/2,player.y-b.y-b.h/2) < 140);
@@ -246,19 +247,18 @@ export function inPalm(x, y, r = 0) {
   return PALMS.some((palm) => Math.hypot(x - palm.x, y - palm.y) < palm.r + r);
 }
 
-import {cabin} from "./cabin.js";
 import {shipBounds,deckGuns,deckBases} from "./ship.js";
 const rect=([x,y,w,h])=>({x,y,w,h});
 export const REFIT_TV=rect(cabin.quarter.display);
 const rangeWalls=Object.values(cabin.range).map(box=>({...rect(box),noGrapple:true}));
 export const inPractice=(x,y)=>x>=cabin.range.north[0]&&x<=cabin.range.east[0]&&
-  y>=cabin.range.north[3]&&y<=cabin.range.south[1];
+  y>=cabin.range.north[1]+cabin.range.north[3]&&y<=cabin.range.south[1];
 export const deckSofas=cabin.sofas;
 const [tableX,tableY,tableW,tableH]=cabin.tables[0];
-export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,faceY,places})=>
+export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,faceY,places,bend=0})=>
   (places===3?[-79,0,79]:[0]).map(offset=>{
     if(faceY)return {x:x+w/2+offset,y:y+h/2+15*faceY,angle:faceY*Math.PI/2};
-    const sx=x+w/2+15*turn,sy=y+h/2+offset;
+    const sx=x+w/2+(15+bend*(offset*2/h)**2)*turn,sy=y+h/2+offset;
     return {x:sx,y:sy,angle:Math.atan2(tableY+tableH/2-sy,tableX+tableW/2-sx)};
   }));
 export function freeSeat(f,players){
@@ -272,14 +272,18 @@ export function freeSeat(f,players){
   return nearest;
 }
 export function hubBlocks(){
+  const guns=cabin.gunCover?
+    deckGuns.flatMap(([x,y])=>cabin.gunCover.map(([u,v,w,h])=>[x+u,y+v,w,h])):
+    deckGuns.map(([x,y])=>[x-36,y-57,72,114]);
+  const rise=cabin.freightRise??0;
   return [
-    ...HUB_MAPS,...deckSofas.map(s=>({...s,noGrapple:!!s.faceY})),
+    ...HUB_MAPS,...deckSofas.flatMap(sofaBoxes).map(s=>({...s,noGrapple:!!s.faceY})),
     ...cabin.tables.map(([x,y,w,h,rise])=>({x,y:y-rise,w,h:h+rise,noGrapple:inPractice(x,y)})),
     ...cabin.walls.map(rect),
     ...Object.values(cabin.quarter).map(rect),...rangeWalls,
-    ...cabin.ship.cargo.map(rect),
+    ...(cabin.freight??cabin.ship.cargo).map(([x,y,w,h])=>({x,y:y-rise,w,h:h+rise})),
     {...rect(cabin.ship.vault),noGrapple:true},
-    ...deckGuns.map(([x,y])=>({x:x-36,y:y-57,w:72,h:114,noGrapple:true})),
+    ...guns.map(b=>({...rect(b),noGrapple:true})),
     ...deckBases.map(base=>({x:base.x-base.r,y:base.y-base.r,w:2*base.r,h:2*base.r,base,noGrapple:true}))
   ];
 }

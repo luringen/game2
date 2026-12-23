@@ -18,6 +18,9 @@
   <div id="title" class="title-screen" aria-hidden="true"></div>
   <div id="lobby">
     <form id="join" aria-label="Dreadwake sign in" inert>
+      <nav id="deck-choice" aria-label="Choose lobby">
+        <a href="?lobby=1">Lobby 1</a><a href="?lobby=2">Lobby 2</a>
+      </nav>
       <label id="user-label" for="name">Username</label>
       <input id="name" name="name" required minlength="2" maxlength="16" placeholder="Enter your username" autocomplete="username" spellcheck="false">
       <label id="pass-label" for="pass">Password</label>

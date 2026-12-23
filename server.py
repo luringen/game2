@@ -32,6 +32,7 @@ LOOKS = ("jarl","rift","wick","ember","corsair","king","wraith")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
+SECOND_HUB_CODE = "03"
 MATCH_SIZE = 4
 BLUE_BERTH = ((615,170),(786,246),(615,246),(786,170))
 TEAM_SPAWNS = {"blue": BLUE_BERTH, "red": tuple((2800-x,1344-y) for x,y in BLUE_BERTH)}
@@ -53,10 +54,11 @@ INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 4320, 1340
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
-CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
-HUB_SEATS=[(s["x"]+s["w"]/2+(15*s["turn"] if s["turn"] else offset),
-            s["y"]+s["h"]/2+(offset if s["turn"] else 15*s["faceY"]))
-           for s in CABIN["sofas"] for offset in ([-79,0,79] if s.get("places")==3 else [0])]
+def cabin_data(filename):
+    source=Path(__file__).with_name("js").joinpath(filename).read_text(encoding="utf8")
+    return json.loads(source.split("=",1)[1].strip().rstrip(";"))
+
+CABIN=cabin_data("cabin.js")
 def ship_planes(ship):
     # Same two rounding passes as js/ship.js. Convex inward planes also
     # cover the previously unused negative Y coordinates behind the cabin.
@@ -78,12 +80,43 @@ CAPTAINS_VAULT=tuple(SHIP["vault"])
 # adjoining stern positions only when someone is already standing there.
 HUB_SPAWNS=tuple((x,SHIP["axis"]+dy) for x in (350,270,190)
                  for dy in (0,-110,110,-220,220,-330,330))
-GUN_BOXES=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
-TABLE_BOXES=tuple((x,y-rise,w,h+rise) for x,y,w,h,rise in CABIN["tables"])
-FURNITURE=TABLE_BOXES+tuple((s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
-RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))+tuple(b for b in FURNITURE if b[0]>=CABIN["range"]["north"][0])
-SHIP_WALLS=RANGE_WALLS+tuple(map(tuple,CABIN["quarter"].values()))+GUN_BOXES+tuple(map(tuple,SHIP["cargo"]))+(CAPTAINS_VAULT,)
-CABIN_COVER=SHIP_WALLS+tuple(map(tuple,CABIN["walls"]))+tuple(b for b in FURNITURE if b not in RANGE_WALLS)
+
+class LobbyPlan:
+    """Precompute the same static footprints as js/lobby-plan.js and js/map.js."""
+    def __init__(self, data):
+        self.bots=data["practiceBots"]
+        self.rear_shift=data.get("rearShift",0)
+        self.seats=[]
+        furniture=[(x,y-rise,w,h+rise) for x,y,w,h,rise in data["tables"]]
+        for s in data["sofas"]:
+            x,y,w,h,turn=(s[k] for k in ("x","y","w","h","turn"))
+            bend=s.get("bend",0)
+            for offset in ([-79,0,79] if s["places"]==3 else [0]):
+                u=turn*(15+bend*(offset*2/h)**2) if turn else offset
+                v=offset if turn else 15*s["faceY"]
+                self.seats.append((x+w/2+u,y+h/2+v))
+            if bend:
+                furniture.extend((x+turn*bend*((i-3.5)/4)**2,y+i*h/8,w,h/8) for i in range(8))
+            else:
+                furniture.append((x,y,w,h))
+        if "gunCover" in data:
+            guns=tuple((x+u,y+v,w,h) for x,y,_ in data["battery"] for u,v,w,h in data["gunCover"])
+        else:
+            guns=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
+        rise=data.get("freightRise",0)
+        cargo=tuple((x,y-rise,w,h+rise) for x,y,w,h in data.get("freight",SHIP["cargo"]))
+        walls=tuple(map(tuple,data["range"].values()))
+        self.no_hook=walls+tuple(b for b in furniture if b[0]>=data["range"]["north"][0])+guns
+        self.cover=(walls+tuple(map(tuple,data["quarter"].values()))+guns+cargo+(CAPTAINS_VAULT,)
+                    +tuple(map(tuple,data["walls"]))+tuple(furniture))
+
+
+LOBBIES={HUB_CODE:LobbyPlan(CABIN),SECOND_HUB_CODE:LobbyPlan(cabin_data("cabin2.js"))}
+HUB_SEATS=LOBBIES[HUB_CODE].seats
+CABIN_COVER=LOBBIES[HUB_CODE].cover
+
+def lobby_plan(room):
+    return LOBBIES[room.get("hub_code",HUB_CODE)]
 
 
 def off_ship(x,y,r):
@@ -1214,10 +1247,10 @@ def fill_bots(room, now):
         heroes.reset(bot)
 
 
-def below_deck():
-    if HUB_CODE not in rooms:
-        rooms[HUB_CODE]=fresh_room()
-    return rooms[HUB_CODE]
+def below_deck(code=HUB_CODE):
+    if code not in rooms:
+        rooms[code]=dict(fresh_room(),hub_code=code)
+    return rooms[code]
 
 
 def hub_spawn(room):
@@ -1243,8 +1276,8 @@ async def on_hello(session, writer, msg, host):
            for r in rooms.values() for q in r["players"].values()):
         await send_json(writer,dict(t="error",msg="Account already playing."))
         return
-    code=HUB_CODE
-    room=below_deck()
+    code=SECOND_HUB_CODE if msg.get("lobby")==2 else HUB_CODE
+    room=below_deck(code)
     spot=hub_spawn(room)
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot,look=msg["look"])
@@ -1260,7 +1293,8 @@ async def on_hello(session, writer, msg, host):
         "heroProtocol": HERO_PROTOCOL,
         "id": pid,
         "room": code,
-        "share": f"{origin}/",
+        "lobby": 2 if code==SECOND_HUB_CODE else 1,
+        "share": f"{origin}/"+("?lobby=2" if code==SECOND_HUB_CODE else ""),
         "players": [public_player(room, p) for p in room["players"].values()],
         "packs": public_packs(room),
         "place": room.get("place") or "hub",
@@ -1318,6 +1352,7 @@ async def on_state(room, player, msg):
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
     if room.get("place") == "hub":
+        plan=lobby_plan(room)
         x,y=num(msg.get("x"),old[0]),num(msg.get("y"),old[1])
         # Sent positions are rounded to the closest unit. Leave that subpixel
         # tolerance for sliding against a curve without losing state updates.
@@ -1325,7 +1360,7 @@ async def on_state(room, player, msg):
         if heroes.flying(player,now):
             blocked=off_ship(x,y,r)
         else:
-            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in CABIN_COVER)
+            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in plan.cover)
         if not blocked:
             player["x"],player["y"]=x,y
         # The vault is scenery. Only the case has a collision footprint.
@@ -1334,7 +1369,7 @@ async def on_state(room, player, msg):
         if type(msg.get("useVault")) is bool and circle_hits(*position(player),95,CAPTAINS_VAULT):
             room["vault_user"]=player["id"] if msg["useVault"] else None
         seat=msg.get("seat")
-        if type(seat) is int and 0<=seat<len(HUB_SEATS) and math.dist(position(player),HUB_SEATS[seat])<110 and not any(
+        if type(seat) is int and 0<=seat<len(plan.seats) and math.dist(position(player),plan.seats[seat])<110 and not any(
                 other is not player and other.get("seat")==seat for other in room["players"].values()):
             player["seat"]=seat
         else:
@@ -2084,7 +2119,7 @@ def clear_shot(room, start, end, ignore=None):
         for u,v,r in SHIP_BASES:
             t=clamp(((u-x)*dx+(v-y)*dy)/(dx*dx+dy*dy or 1),0,1)
             if (x+t*dx-u)**2+(y+t*dy-v)**2<r*r:return False
-    for box in (CABIN_COVER if room.get('phase')=='hub' else blockers(room)):
+    for box in (lobby_plan(room).cover if room.get('phase')=='hub' else blockers(room)):
         if box is ignore:continue
         if len(box)==6:
             cx,cy,w,h,c,s=box
@@ -2424,11 +2459,12 @@ def resolve_invite(room,now):
     if not ready or mode not in MODES:
         broadcast(room,snap_of(room))
         return
-    if room is rooms.get(HUB_CODE) or len(ready)<len(players):
+    if any(room is rooms.get(code) for code in LOBBIES) or len(ready)<len(players):
         code=secrets.token_hex(6)
         arena=rooms[code]=fresh_room()
         arena["bot_limit"]=room["bot_limit"]
         arena["return_to"]=next(iter(players.values()))["session"]["room"]
+        arena["hub_code"]=room.get("hub_code",HUB_CODE)
         for pid in list(players):
             if pid in ready:
                 # Detach training effects before the same player enters combat.
@@ -2729,6 +2765,7 @@ async def on_mode(room, player, msg):
     if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
         return
     x, y = MAP_BUTTONS[map_id]
+    y+=lobby_plan(room).rear_shift
     if math.hypot(player["x"] - x, player["y"] - y) > 160:
         return
     room["map"] = map_id
@@ -3289,10 +3326,11 @@ async def on_spawn(room, player, msg):
 
 
 def return_to_deck(room):
-    lobby=below_deck()
+    code=room.get("hub_code",HUB_CODE)
+    lobby=below_deck(code)
     for p in room["players"].values():
         rooms.pop(p["session"]["room"],None)
-        p["session"]["room"]=HUB_CODE
+        p["session"]["room"]=code
         heroes.reset(p,True)
         lobby["players"][p["id"]]=p
     if room.get("result"):
@@ -3305,8 +3343,9 @@ def restart_lobby(room):
     humans = [p for p in room["players"].values() if not p.get("bot")]
     bot_limit = room["bot_limit"]
     home=room.get("return_to")
+    code=room.get("hub_code",HUB_CODE)
     room.clear()
-    room.update(fresh_room())
+    room.update(fresh_room(),hub_code=code)
     room["bot_limit"] = bot_limit
     for i, old in enumerate(humans):
         pid = old["id"]
@@ -3421,13 +3460,14 @@ async def handle_message(session, writer, host, raw):
         if room["players"]:
             broadcast(room,{"t":"left","id":player["id"]})
         else:rooms.pop(code,None)
-        home=below_deck()
+        home_code=room.get("hub_code",HUB_CODE)
+        home=below_deck(home_code)
         pid=player["id"]
         fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player["look"])
         fresh.update({key:player[key] for key in ("session","special","writer","queue","pump")})
         player.clear()
         player.update(fresh,resetting=True)
-        session["room"]=HUB_CODE
+        session["room"]=home_code
         home["players"][pid]=player
         enqueue(player,{**snap_of(home),"t":"lobby_reset"})
         return

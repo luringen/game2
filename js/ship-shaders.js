@@ -3,6 +3,7 @@ import {shipEffects} from "./lounge-shaders.js";
 import {pbr} from "./pbr-shading.js";
 
 import {nightLights,conductor} from "./ship-radiance.js";
+import {lobby2} from "./lobby-plan.js";
 const shipLight=`
 float roomAO(vec2 p){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
@@ -257,6 +258,13 @@ void main(){
   // A cool edge catches the iron bindings and upper ridges of the spars.
   float edge=smoothstep(.48,.97,1.-dot(m.n,eye));
   light+=gain_moon*vec3(.19,.28,.59)*edge*(.23+.6*m.metal);
+  ${lobby2?`
+  // Soft deck-side fill on the iron, brass, leather and sail embroidery.
+  if(pos.z>3.){
+    light+=direct(m,eye,normalize(vec3(-.25,.48,.84)),vec3(1.34,.83,.4))*contact;
+    light+=m.metal*edge*vec3(.3,.15,.043);
+    if(kind==25)light+=m.color*vec3(.72,.41,.13);
+  }`:""}
   light+=currents(m,eye);
   if(kind>=32&&abs(pos.x-vaultCenter.x)<160.){
     // Occlusion inside the case, moving glints on the coin stacks and

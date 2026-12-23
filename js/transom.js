@@ -1,6 +1,6 @@
 import {rigShip} from "./rigging.js";
 import {shipRail,deckGuns} from "./ship.js";
-import {cabin} from "./cabin.js";
+import {cabin,lobby2} from "./lobby-plan.js";
 
 const {sin,cos,PI}=Math,tau=PI*2;
 const iron=0x292430,ebony=0x281b1e,oak=0x5c3624,brass=0x89552d,gold=0xd59649,teal=0x154141;
@@ -203,7 +203,7 @@ export function shipHull(mesh){
   }
   rigShip(mesh,Math.max(...shipRail.map(p=>p.x)),axis);
   mesh.section("hatch");
-  for(const s of sides){
+  if(!lobby2)for(const s of sides){
     grate(mesh,610,axis+s*496);
     grate(mesh,4630,axis+s*484);
   }

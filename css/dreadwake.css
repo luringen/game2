@@ -20,6 +20,20 @@ body #lobby #join, body #lobby #picker {
   all:unset; box-sizing:border-box; position:absolute;
 }
 #lobby #join .night-sea {inset:0;overflow:hidden;pointer-events:none}
+#lobby #join #deck-choice {
+  display:flex; left:50%; bottom:4.5%; transform:translateX(-50%);
+  background:#050e1cef; border:1px solid #aa8046; border-radius:.55cqw;
+  box-shadow:0 3px 14px #000b; padding:3px; white-space:nowrap;
+}
+#deck-choice a {
+  padding:.52cqw 1.4cqw; text-decoration:none; border-radius:.38cqw;
+  font:bold clamp(11px,1.04cqw,20px) Georgia,serif; color:#e4c088;
+}
+#deck-choice a[aria-current] {
+  background:linear-gradient(#164655,#062433); color:#ffe4a8;
+  box-shadow:inset 0 0 0 1px #ca9d58; pointer-events:none;
+}
+#deck-choice a:hover,#deck-choice a:focus-visible { color:#74fff4; background:#0b2835 }
 .night-sea span {position:absolute}
 .night-sea .drift {
   background:var(--art) no-repeat;

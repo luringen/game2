@@ -1,6 +1,7 @@
 // Lobby-only upper works. The feet sit on the outboard faces of the gunwale.
 // Curved fabric is tessellated once. Only its wind displacement runs each frame.
-import {shipRail,deckGuns} from "./ship.js";
+import {shipRail} from "./ship.js";
+import {cabin} from "./cabin.js";
 
 const {sin,cos,PI}=Math,tau=2*PI;
 const brass=0xd49a4d,iron=0x302a2a,oak=0x563122,hemp=0xb57a42;
@@ -135,8 +136,8 @@ function mast(mesh,x,level,dir){
 
 export function rigShip(mesh,nose,axis){
   const {rope,lamp,line,tube}=mesh;
-  // Match the axes of the two outer deck guns without moving the batteries.
-  const guns=deckGuns.filter(gun=>gun[2]<0);
+  // Both decks share the original mast stations, independent of movable guns.
+  const guns=cabin.ship.guns;
   const [ax,ay,az]=mast(mesh,guns[0][0],659,-1);
   const [fx,fy,fz]=mast(mesh,guns.at(-1)[0],786,1);
   const a=[ax,ay-92,az-53],b=[fx,fy-92,fz+7];
