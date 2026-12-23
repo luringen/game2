@@ -10,7 +10,7 @@ import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
-import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
+import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleArt,weaponArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
@@ -57,6 +57,7 @@ const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
+const isDeathmatch = mode => ["dm","dm2","deck"].includes(mode);
 const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => !f.hero && f.level>=5 ? 815 : 740;
@@ -532,11 +533,6 @@ export class Game {
     if(this.chase)huntUpdate(this);
     for(const f of this.fighters)if(f.leap)updateLeap(f,this.time,performance.now());
     follow(this,dt);
-    if(this.phaseName==="play" && this.place==="arena"){
-      sfx.finalSeconds(this.remaining);
-    }
-    if(this.phaseName==="play"&&this.phaseEnd&&this.place==="arena"&&this.remaining<=60&&!this.minutePlayed){this.minutePlayed=true;sfx.cue(2)}
-
 
     if(this.player?.wall && this.time>(this.nextHum||0)){
       this.nextHum=this.time+.32;
@@ -1981,7 +1977,6 @@ export class Game {
       if (!hunter) return;
       hunter.shield = msg.shield;
       this.spark(hunter.x,hunter.y,"#ffcf47",14);
-      if (hunter.isPlayer) sfx.chime([523,784,1047]);
     }
     else if (msg.t === "shot") {
       const first=this.bullets.length;
@@ -2264,7 +2259,7 @@ export class Game {
         this.victory = {result:this.result, started:this.time};
         this.feed = [];
         this.vignette = 0;
-        sfx.setVictory(true);
+        sfx.setVictory(!isDeathmatch(this.result.mode));
       }
       const me = (msg.players || []).find((p) => p.id === this.netId);
       if (me) {
@@ -2465,13 +2460,9 @@ export class Game {
     }
     if (typeof msg.shield === "number") victim.shield = msg.shield;
     victim.hp = Math.max(0, msg.hp);
-    if(msg.hp<=0&&msg.attacker===this.netId){
-      sfx.frag(msg.streak,msg.combo);
-    }
     if (msg.hp <= 0) {
       if(this.mode==="dm"&&this.phaseName==="play"&&msg.rivalry==="revenge"&&msg.attacker===this.netId){
         this.spark(victim.x,victim.y,"#ffcc61",18);
-        sfx.chime([392,523,784]);
       }
       this.noteDeath(victim, {
         attackerId: msg.attacker,
@@ -3094,7 +3085,6 @@ export class Game {
   levelUp(level) {
     const f = this.player;
     if (!f || level<2 || !rewards[level]) return;
-    powerSound(level);
     this.spark(f.x,f.y,level >= 10 ? "#ff9636" : "#62fff2",18);
   }
 
@@ -3238,17 +3228,15 @@ export class Game {
     this.control=msg.control;
     this.accepted=msg.ready?.includes(this.netId);
     this.readyCount=msg.ready?.length||0;
-    if(msg.timerReset){
-      this.minutePlayed=true;
-      sfx.resetFinalSeconds();
-    }
     forecast(this,msg);
     this.score=msg.score;
     if(this.score)this.shake=0;
     if(changed&&this.score){
       this.input.clear();
-      sfx.pulse(88,.85,.32);
-      sfx.chime(this.score.draw?[392,494,392]:this.score.winners.includes(this.netId)?[392,494,587,784]:[330,247,165]);
+      if(!isDeathmatch(this.score.mode??msg.mode)){
+        sfx.pulse(88,.85,.32);
+        sfx.chime(this.score.draw?[392,494,392]:this.score.winners.includes(this.netId)?[392,494,587,784]:[330,247,165]);
+      }
     }
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
@@ -3269,19 +3257,10 @@ export class Game {
     if(msg.phase!=="hub"||changed)this.syncBombs(msg.bombs||[],changed);
     if(changed){
       sfx.phaseSound(msg.phase,msg.remaining);
-      if(msg.mode==="monster"&&msg.phase==="versus")sfx.countIn(msg.remaining);
       if(msg.mode==="monster"&&msg.phase==="chase")this.huntGo=this.time+.8;
-      this.spoken=0;
-      if(msg.phase==="highlight"){
-        this.input.clear();
-        sfx.cue(30);
-        if(sfx.ctx)sfx.cue(32,0,sfx.ctx.currentTime+.47);
-        sfx.chime([392,494,587,784]);
-        sfx.pulse(185,.48,.21);
-      }
+      if(msg.phase==="highlight")this.input.clear();
       if(msg.phase!=="play"){this.hitUntil=0}
       if(msg.phase==="ready"){
-        this.minutePlayed=false;
         this.victory=null;
         this.spawnWait=0;
         this.input.clear();

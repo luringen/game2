@@ -54,10 +54,6 @@ export class Sfx {
   }
 
   constructor() {
-    // 0–4 unused, launch, minute, laugh, stab. 5–11 boss, doom, comeback,
-    // unused, unused, lottery, five. 12–17 extra life, power, SNES, bell, TIE, defeat.
-    // 18–22 are the five consecutive frag cues. 23 eating, 24 Phantom Blade.
-    // 25 Arc Cannon, 26 Void Sniper.
     this.buffers=Object.create(null);
     this.ctx = null;
     this.master = null;
@@ -89,7 +85,6 @@ export class Sfx {
     if(this.slow!==slow){
       this.slow=slow;
       this.filter.frequency.setTargetAtTime(slow?1050:20000,now,.08);
-      if(slow){this.whoosh();this.pulse(78,2.7,.28)}
     }
     if(t==null||t<4.5){
       if(this.wind){this.wind.stop(release(this.windLevel));this.wind=null}
@@ -136,23 +131,13 @@ export class Sfx {
     if(!this.buffers[i])return;
     const c=this.ctx, node=c.createBufferSource();
     node.buffer=this.buffers[i];
-    node.playbackRate.value=i===32 ? 1 : this.slow ? .68 : 1;
+    node.playbackRate.value=this.slow ? .68 : 1;
     node.loop=i===5;
     node.level=c.createGain();
-    node.level.gain.value=i>=18&&i<=22 ? .76 : i===5 ? .85 : i===25||i===26 ? .58 : .4;
-    if(i>=30)node.level.gain.value=i===30?.13:1;
+    node.level.gain.value=i===5 ? .85 : i===25||i===26 ? .58 : .4;
+    if(i>=30)node.level.gain.value=1;
     node.connect(node.level);
-    if(i===2 || i===13){
-      // Limit peaks on boosted announcements and pickups.
-      node.level.gain.value=i===13 ? .95 : 1.6;
-      const limiter=c.createDynamicsCompressor();
-      limiter.threshold.value=-4;
-      limiter.knee.value=0;
-      limiter.ratio.value=16;
-      limiter.attack.value=.002;
-      node.level.connect(limiter);
-      limiter.connect(c.destination);
-    }else node.level.connect(c.destination);
+    node.level.connect(c.destination);
     const start=Math.max(c.currentTime,when),seek=i===9?.5:offset;
     const duration=Math.min(i===4?.65:Infinity,(node.buffer.duration-seek)/node.playbackRate.value);
     if(duration<=0)return;
@@ -168,35 +153,16 @@ export class Sfx {
     return node;
   }
 
-  frag(streak){
-    this.cue(18+((streak||1)-1)%5);
-  }
-
-  finalSeconds(remaining){
-    if(this.lastFive || !(remaining>0 && remaining<=5.25) || !this.buffers[11])return;
-    // Schedule against the same deadline as the HUD. Skip elapsed audio on a late frame.
-    const delta=remaining-5;
-    this.lastFive=this.cue(11,Math.max(0,-delta),this.ctx.currentTime+Math.max(0,delta));
-  }
-
-  resetFinalSeconds(){
-    stopCue(this.lastFive);
-    this.lastFive=null;
-  }
-
   phaseSound(phase,remaining=5){
-    this.resetFinalSeconds();
     const when=(this.ctx?.currentTime||0)+.015;
     this.inBoss=phase==="chase";
     if(!this.inBoss){
       stopCue(this.boss);
       this.boss=null;
     }else if(!this.boss)this.boss=this.cue(5,0,when);
-    // Let GO ring out across the ready -> play boundary.
-    if(phase!=="play"&&phase!=="chase")stopCue(this.sequence);
+    stopCue(this.sequence);
     this.sequence=null;
     this.pauseBackground(true);
-    this.goAt=null;
     if(phase==="freeze"&&this.ctx){
       // A ratcheting wheel speeds up into a brass chord at the reveal.
       const ctx=this.ctx, bus=ctx.createGain(), end=ctx.currentTime+remaining;
@@ -219,20 +185,8 @@ export class Sfx {
       this.sequence={level:bus};
       return;
     }
-    if(phase==="ready")return this.countIn(remaining);
     const i={chase:6}[phase];
     if(i!=null)this.sequence=this.cue(i,0,when);
-  }
-
-  countIn(remaining){
-    if(!this.ctx)return;
-    this.goAt=this.ctx.currentTime+remaining;
-    this.scheduleGo();
-  }
-
-  scheduleGo(){
-    const start=this.goAt-3.48;
-    this.sequence=this.cue(29,Math.max(0,this.ctx.currentTime-start),Math.max(start,this.ctx.currentTime));
   }
 
   golden(){
@@ -354,7 +308,7 @@ export class Sfx {
         open:loadMenu("SkullLatch")
       };
       for(const [i,path] of [
-        [30,"update/challenger.mp3"],[32,"update/play.mp3"],[33,"update/Wick-Triple.wav"],
+        [33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
@@ -366,12 +320,11 @@ export class Sfx {
         fetch("sfx/"+path).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
       }
-      const clips={25:"arc-pulse",26:"void-strike",28:"results",29:"go"};
-      for(let i=1;i<=29;i++)if(![3,8,9,10,15,17,27].includes(i))fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      const clips={25:"arc-pulse",26:"void-strike",28:"results"};
+      for(const i of [1,4,5,6,7,23,24,25,26,28])fetch("sfx/update/"+(clips[i]??i)+".mp3")
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;
-          if(i===29&&this.goAt>ctx.currentTime)this.scheduleGo();
           if(i===5 && this.inBoss && !this.boss)this.boss=this.cue(5);
         }).catch(()=>console.warn("Missing clip",i));
       this.master = ctx.createGain();
@@ -651,35 +604,6 @@ export class Sfx {
     noiseGain.connect(this.master);
     src.start(t);
     src.stop(t + 0.05);
-  }
-
-  kill() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.value = freq;
-      const start = t + i * 0.065;
-      const gain = envGain(ctx, start, 0.2, 0.2);
-      osc.connect(gain);
-      gain.connect(this.master);
-      osc.start(start);
-      osc.stop(start + 0.21);
-    });
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const noiseGain = envGain(ctx, t, 0.08, 0.18);
-    const band = ctx.createBiquadFilter();
-    band.type = "bandpass";
-    band.frequency.value = 1400;
-    src.connect(band);
-    band.connect(noiseGain);
-    noiseGain.connect(this.master);
-    src.start(t);
-    src.stop(t + 0.08);
   }
 
   heal() {

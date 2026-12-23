@@ -62,7 +62,7 @@ export function practiceHit(g,x,y,r,damage){
    g.burst(b);
    g.practiceCombo=g.time<g.practiceComboUntil?g.practiceCombo+1:1;
    g.practiceComboUntil=g.time+3;
-   sfx.frag(++g.practiceStreak,g.practiceCombo);
+   g.practiceStreak++;
  }
  return true;
 }

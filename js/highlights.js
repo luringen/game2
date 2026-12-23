@@ -89,7 +89,7 @@ export function startReplay(game,reel){
   }
   sim.player=cast.get(reel.hero);
   const kills=!reel.count?[]:reel.events.filter(([at,m])=>at<=reel.finish+.01&&m.t==="hurt"&&m.hp<=0&&m.attacker===reel.hero&&m.id!==reel.hero).slice(-reel.count);
-  return {sim,cast,reel,kills,index:0,cursor:0,shown:0,time:0,age:0,transition:false};
+  return {sim,cast,reel,kills,index:0,cursor:0,shown:0,time:0,age:0};
 }
 
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -172,7 +172,6 @@ function act(r,m){
         f.deadLife=f.life;
         g.burst(f);
         if(m.attacker===reel.hero&&!own&&r.kills.some(([,event])=>event===m)){
-          sfx.frag(m.streak,m.combo);
           r.shown++;
           r.notice={at:g.time,text:weaponName(m.source)+"   /   "+f.name};
         }
@@ -367,11 +366,6 @@ function deck(c,w,h,r,dt,age){
 export function playOfGame(c,w,h,r,remaining,calm){
   const {reel,sim:g}=r,age=Math.max(0,reel.duration-remaining);
   const dt=Math.max(0,age-r.age);r.age=age;
-  if(age>1.12&&!r.salute&&age<2.42){
-    r.salute=true;
-    sfx.pulse(94,.8,.21);sfx.chime([587,784,988,1175]);
-  }
-  if(age>2.42&&!r.transition){r.transition=true;sfx.whoosh()}
   if(age>=2.4){
     advance(r,clock(reel,age-reel.intro,calm));
     deck(c,w,h,r,dt,age);

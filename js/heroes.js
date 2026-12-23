@@ -6,11 +6,6 @@ import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
-export function powerSound(level){
-  const cue=[null,14,13,12,null,null,14,13,12,14,16,14,14,13,12][level];
-  if(cue)sfx.cue(cue);
-  if(level===10||level===15)sfx.chime([523,659,784,1047,1319]);
-}
 export const kits={};
 for(const [key,color] of [
   ["wick","#50ecff"],["rook","#ff596a"],["riptide","#41ecff"],
@@ -144,8 +139,6 @@ export function syncHero(g,f,p,phase){
   if((phase==="play"||phase==="hub"&&prev)&&p.level>f.level){
     f.ascend=g.time;
     g.spark(f.x,f.y,kits[p.look].color,p.level===15?38:18);
-    if(f.isPlayer&&f.pickupLevel!==p.level)powerSound(p.level);
-    f.pickupLevel=null;
   }
   if(phase==="hub"&&f.isPlayer){
     if(p.level<f.level)f.ascend=undefined;
@@ -271,9 +264,6 @@ export function heroEvent(g,m){
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
     g.fallFX(victim);
     g.trainingActors?.delete(m.target);
-    if(f?.isPlayer){
-      sfx.frag(m.streak,m.combo);
-    }
     return;
   }
   if(m.kind==="gather"&&f){
@@ -482,8 +472,7 @@ export function heroEvent(g,m){
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);
     if(f?.isPlayer){
-      sfx.powerup();
-      f.pickupLevel=m.level;
+      if(m.level<=f.level)sfx.powerup();
       g.floaters.push({x:m.x,y:m.y-18,vy:-46,text:"+"+m.xp+" XP",color:"#ffdf88",outline:"#231120",size:20,life:1,max:1});
     }
   }

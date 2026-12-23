@@ -2,20 +2,35 @@
 import assert from "node:assert/strict";
 globalThis.Image=globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
-const {heroEvent,syncHero,controls,powerSound}=await import("../js/heroes.js");
+const {heroEvent,syncHero,controls}=await import("../js/heroes.js");
 const {sfx}=await import("../js/audio.js");
 
 const heard=[];
-for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect","kingCast"]){
+for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect","kingCast","chime","powerup","wraithCast"]){
   sfx[effect]=clip=>{
     heard.push([effect,clip]);
     return ()=>heard.push(["stop",clip]);
   };
 }
-powerSound(4);
 const player={id:1,isPlayer:true,look:{key:"jarl"},x:0,y:0};
 const remote={id:2,x:1,y:0,isPlayer:false};
 const g={player,fighters:[player,remote],time:1,spark(){},battle:{zones:[[2,"thunder",0,0,128,.98]]}};
+// Level gains and kills are visual only. Keep the actual strike audible.
+{
+  const actor={id:3,isPlayer:true,look:{key:"wraith"},x:0,y:0,level:1};
+  const match={...g,player:actor,fighters:[actor],floaters:[],fallFX(){}};
+  for(let level=2;level<=15;level++){
+    heroEvent(match,{id:3,kind:"pickup",x:0,y:0,xp:55,level});
+    syncHero(match,actor,{id:3,look:"wraith",level,hero:{cap:128,dash:[]}},"play");
+    actor.level=level;
+  }
+  assert.equal(actor.ascend,match.time);
+  assert.equal(match.floaters.length,14);
+  heroEvent(match,{id:3,kind:"soulHit",first:true,x:0,y:0});
+  heroEvent(match,{id:3,kind:"trainingKill",target:42,look:"jarl",x:0,y:0});
+  assert.deepEqual(heard,[["wraithCast","hit"]]);
+  heard.length=0;
+}
 for(const look of ["ember","wick","rift","jarl","corsair"]){
   remote.look={key:look};
   for(const slot of ["a","r","q","e","mobility"]){
