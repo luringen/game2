@@ -39,7 +39,7 @@ export const cabin = {
     "eastLower":[4248,944,72,296],
     "south":[2610,1240,865,100],
     "southReturn":[3812,1240,508,100],
-    "upperJamb":[2595,0,30,374],
-    "lowerJamb":[2595,854,30,486]
+    "upperJamb":[2589,0,42,546],
+    "lowerJamb":[2589,766,42,574]
   }
 };

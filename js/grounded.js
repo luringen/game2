@@ -186,7 +186,7 @@ export function paintSaloon(c){
   for(const [x,y,length,angle] of [[1048,25,1550,0],[1048,266,1550,0],
     ...[cabin.quarter.west,cabin.quarter.westLower,east,cabin.range.eastLower].map(([x,y,w,h])=>[x+w/2,y,h,Math.PI/2]),
     ...[cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn].map(([x,y,w])=>[x,y+34,w,0]),
-    [2610,0,360,Math.PI/2],[2610,864,461,Math.PI/2]]){
+    ...[cabin.range.upperJamb,cabin.range.lowerJamb].map(([x,y,w,h])=>[x+w/2,y,h,Math.PI/2])]){
     beam(c,x,y,length,angle);
   }
   winterCabin(c);
@@ -222,8 +222,6 @@ export function paintSaloon(c){
   // The actual WebGL screen is built in lounge-mesh.js.
   backupDisplay(c);
   c.save();c.translate(480,0);anchorGate(c);c.restore();
-  plaque(c,2755,527,152,"\u2190  LOUNGE");
-  plaque(c,2470,527,202,"PRACTICE RANGE  \u2192");
   plaque(c,2300,330,178,HUB_MAPS[0].label);
   c.restore();
 }

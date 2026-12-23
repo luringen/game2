@@ -149,14 +149,6 @@ export function furnishLounge(mesh,rise){
   // The ship's continuous deck runs under the entire interior.
   paint(1355,353,930,734,2,rug,[20,18,1860,1468]);
   paint(2328,553,604,154,2,rug,[16,1518,1208,308]);
-  // A narrow brass sill follows the room seam. No raised tread crosses the lane.
-  for(const x of [2618,2630,2638]){
-    block(x,620,0,3,457,1.1,x===2630?iron:brass,metal);
-  }
-  for(const y of [353,875]){
-    pillar(2611,y,146,32);
-    lamp(2611,y,146,.92);
-  }
   // Both the header and the sill stop at the two jambs of the open bay.
   for(const [a,b] of [[1030,portLeft],[portRight,end]]){
     const rear=(a+b)/2,span=b-a;
@@ -205,23 +197,41 @@ export function furnishLounge(mesh,rise){
     block(x+s*13,243,326,26,88,41,iron,metal,0,2);
     for(const z of [0,38,321,359])block(x+s*13,243,z,26,89,5,brass,metal,0,1);
   }
-  function sideWall(x,a,b,width,returnRail=false){
-    const thin=width===30;
+  // The cutaway bulkhead stops just outside the runner, including the
+  // projected height of the southern cap. Keep the tall lanterns set back.
+  for(const [x,y,w,h] of [upperJamb,lowerJamb]){
+    const cx=x+w/2,top=y===0,a=top?north[3]:y,b=Math.min(y+h,foot);
+    const mid=(a+b)/2,len=b-a;
+    block(cx,mid,0,w,len,49,umber,wood,0,2);
+    block(cx,mid,49,w,len,4,iron,metal,0,1);
+    block(cx,mid,53,w-6,len,4,0x603825,wood,0,1);
+    for(const s of sides){
+      block(cx+s*(w/2-2),mid,52,3,len,5,brass,metal,0,1);
+      block(cx+s*12,mid,57,1.3,len-4,1,gold,metal);
+    }
+    const bays=Math.ceil(len/116);
+    for(let i=0;i<=bays;i++){
+      const v=a+6+(len-12)*i/bays;
+      block(cx,v,0,w+2,12,59,iron,metal,0,1);
+      for(const s of sides){
+        block(cx,v+s*5,0,w+3,2,60,brass,metal);
+        column(cx+s*12,v,59,2.4,1.7,2,gold);
+      }
+    }
+    const post=top?b-32:a+116;
+    pillar(cx,post,96,34);
+    lamp(cx,post,96,.86);
+  }
+  function sideWall(x,a,b,width){
     block(x,(a+b)/2,0,width,b-a,67,0x462920,wood,0,2);
     for(const d of sides)block(x+d*Math.round(width*.47),(a+b)/2,66,3,b-a,4,brass,metal,0,1);
-    block(x,(a+b)/2,66,thin?23:width-13,b-a,6,0x331d17,wood,0,2);
-    if(returnRail)return;
-    for(let j=b-19;j>a;j-=224){
-      pillar(x,j,93,thin?28:41);
-      if(!thin&&j>320)lamp(x+42,j,58,.92);
-    }
+    block(x,(a+b)/2,66,width-13,b-a,6,0x331d17,wood,0,2);
   }
   const {west,westLower}=cabin.quarter;
   const {eastLower}=cabin.range;
-  for(const [x,y,w,h] of [upperJamb,lowerJamb])sideWall(x+w/2,y,Math.min(y+h,foot),w);
   for(const [x,y,w,h] of [west,westLower,east,eastLower]){
     const cx=x+w/2,exit=y===north[3]?y+h:y;
-    sideWall(cx,y,Math.min(y+h,foot),w,true);
+    sideWall(cx,y,Math.min(y+h,foot),w);
     const count=Math.ceil(h/210);
     for(let i=1;i<=count;i++){
       const v=exit+(y===north[3]?-1:1)*(24+(i-1)*h/count);
@@ -339,13 +349,6 @@ export function furnishLounge(mesh,rise){
     for(const z of [base+2,base+height-2])line([x+2,front+1,z],[x+w-2,front+1,z],.95,brass);
     block(X,front+2,base+3,17,1.6,1.8,0x58efe5,gem);
   }
-  // Rear exit and practice corridor have identical boundaries to hubBlocks.
-  for(const y of [537,730]){
-    pillar(2339,y,46,15);pillar(2596,y,46,15);
-  }
-  for(const x of [2372,2557])column(x,538,0,4,3,43,brass);
-  plaque(2465,542,18,207,1);
-  plaque(2756,540,18,142,2);
   const intervals=[];
   for(const [x,y,w] of [cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn]){
     block(x+w/2,y+47,0,w,79,31,0x36211b,wood,0,3);

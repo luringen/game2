@@ -40,12 +40,15 @@ class BelowDeck(TestCase):
             sim=heroes.Arena(server,room,True)
             self.assertFalse(server.public_packs(room))
             self.assertTrue(server.clear_shot(room,(2220,640),(4200,640)))
-            for x,y in [(3120,270),(3700,270),(4270,450),(3410,1260),(2610,330),(2610,900)]:
+            for x,y in [(3120,270),(3700,270),(4270,450),(3410,1260),(2610,330),(2610,514),(2610,790),(2610,900)]:
                 self.assertTrue(sim.blocked(x,y,7))
                 self.assertFalse(server.clear_shot(room,(3410,640),(x,y)))
                 a.update(last_state=0,x=3410,y=640)
                 await server.on_state(room,a,dict(x=x,y=y))
                 self.assertEqual(server.position(a),(3410,640))
+            for y in (575,630,685):
+                self.assertTrue(server.clear_shot(room,(2328,y),(2932,y)))
+                self.assertFalse(sim.blocked(2610,y,20))
             for x in (2640,2610,2580):
                 a.update(last_state=0)
                 await server.on_state(room,a,dict(x=x,y=640))
