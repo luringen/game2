@@ -6,7 +6,7 @@ const tempestClips=[
 ];
 
 const ghostClips=[
-  "shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
+  "swing-1","swing-2","swing-3","shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
 ];
 
 function envGain(ctx, time, duration, peak) {
@@ -305,7 +305,6 @@ export class Sfx {
         ["dragon-breath","ember/dragon-breath.wav"],
         ["soul-prison","wick/soul-prison.wav"],
         ...["ruby","storm-bolt-1","storm-bolt-2","thunderpiercer"].map(name=>[name,"attacks/"+name+".wav"]),
-        ...["swing-1","swing-2","swing-3"].map(name=>[name,"attacks/"+name+".mp3"]),
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
