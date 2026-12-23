@@ -192,20 +192,13 @@ void main(){
     lit=mix(lit,coat*(.52+.64*base.r+.22*light.y)+vec3(.04,.08,.09)*glint,gem);
   }
   if(storm.y==-4.){
-    // Untextured Thunderblade. Bevel light, moving emerald veins and gold guard.
-    float z=rest.z,x=abs(rest.x);
-    float face=abs(N.z);
-    float edge=pow(1.-face,2.)+smoothstep(.064,.112,x)*.53;
-    float wave=.5+.5*cos(z*24.-storm.x*10.);
-    float rune=1.-smoothstep(.008,.019,abs(x-.028*abs(sin(z*18.))));
-    float shine=pow(abs(dot(N,normalize(vec3(.35,.76,.44)))),10.);
-    vec3 steel=vec3(.024,.135,.116)*(.65+key)+vec3(.25,.5,.4)*shine;
-    if(z<-.462&&z>-.84)lit=vec3(.035,.1,.087)+vec3(.27,.2,.08)*smoothstep(.67,.92,cos(z*104.));
-    else if(z<-.32&&x>.045)lit=vec3(.91,.59,.19)*(.56+.48*key+shine);
-    else{
-      float fire=(.23+edge+rune*(.38+.49*wave))*(.85+.52*light.y);
-      lit=steel+vec3(.11,1.,.45)*fire+vec3(.62,1.,.72)*pow(max(0.,fire-.55),2.);
-    }
+    // Animate the inlays in Thunderblade's albedo, leaving the silver filigree
+    // and leather grip lit by the normal and roughness maps.
+    float jade=smoothstep(.095,.37,base.g-base.b)*smoothstep(.20,.52,base.g);
+    float wave=.5+.5*cos(rest.z*13.-storm.x*6.2);
+    float energy=(.24+.25*wave+.34*light.y)*jade;
+    lit+=energy*vec3(.29,1.,.16)+jade*base*.18;
+    lit+=vec3(.12,.21,.23)*glint*(1.-jade)*rm.y;
   }
   if(storm.y==-5.){
     float soul=smoothstep(.15,.55,base.g-base.r);
@@ -239,7 +232,7 @@ export async function makeCaptain(hero,game){
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const parts=await Promise.all(data.parts.map(async part=>{
-    const files=profile.wraith&&part.name.endsWith("-weapon")?[]:part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
+    const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
     const textures=await Promise.all(files.map(async file=>{
       const img=new Image();img.src="img/"+file;await img.decode();
       const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -274,7 +267,7 @@ export async function makeCaptain(hero,game){
     gl.uniform2f(storm,game.calm?0:t,profile.wraith?(p.weapon?-4:-5):profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
-    for(let i=0;p.textures.length&&i<3;i++){
+    for(let i=0;i<3;i++){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
@@ -318,12 +311,10 @@ export async function makeCaptain(hero,game){
     c.imageSmoothingQuality="high";
 
     // Keep the foot plane and the launch socket aligned at the smaller scale.
-    if(profile.casting){
-      const offset=22*(1-profile.scale);
+    const scale=profile.bodyScale??1,offset=22*(1-scale);
+    if(scale!==1){
       c.translate(0,offset);
-      c.scale(profile.scale,profile.scale);
-      tip.x*=profile.scale;
-      tip.y=tip.y*profile.scale+offset;
+      c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
     if(ghost&&!leap&&!f.airborne&&f.seat==null){
@@ -337,9 +328,9 @@ export async function makeCaptain(hero,game){
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,false);
     if(profile.wraith){
-      bladeFX(c,f,motion,t,false,game.calm);
+      bladeFX(c,f,motion,t,false,game.calm,scale);
       c.drawImage(canvas,-97.5,-105.5,195,195);
-      bladeFX(c,f,motion,t,true,game.calm);
+      bladeFX(c,f,motion,t,true,game.calm,scale);
     }
     else c.drawImage(canvas,-78,-86,156,156);
     if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,true);
@@ -347,7 +338,9 @@ export async function makeCaptain(hero,game){
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
     c.restore();
-    tip.y-=29*1.2*leap;
+    // Local blade effects need the unscaled tip until both passes are complete.
+    tip.x*=scale;
+    tip.y=(tip.y-29*1.2*leap)*scale+offset;
     if((profile.rifle||profile.pistol)&&!f.unarmed&&!f.hero?.shade&&(f.hero?.scope||power>.01)){
       c.save();c.translate(tip.x,tip.y);
       c.globalCompositeOperation="lighter";

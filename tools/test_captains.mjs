@@ -219,6 +219,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       continue;
     }
     if(profile.wraith){
+      const blade=parts.find(part=>part.name==="wraith-weapon");
+      assert.deepEqual(Object.keys(blade.maps).sort(),["color","metal","normal"]);
       const f={drawSword:0,swordAt:0,swordSide:1,walkX:1,gait:1,runWeight:1};
       const rest=move({},0,0).socket;
       for(const spin of [false,true]){

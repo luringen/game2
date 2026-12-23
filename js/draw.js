@@ -1,3 +1,4 @@
+import {profiles} from "./captain-motion.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
 import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
@@ -2486,8 +2487,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.save();
   const grounded=f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
-  contact(ctx,f.x+6,groundY,42*worldScale,17*worldScale,grounded?.58:.48);
-  contact(ctx,f.x,groundY,28*worldScale,10*worldScale,grounded?.4:.25);
+  const bodyScale=f.look.key==="wraith"?profiles.wraith.bodyScale:1;
+  const shadowScale=worldScale*bodyScale;
+  contact(ctx,f.x+6*bodyScale,groundY,42*shadowScale,17*shadowScale,grounded?.58:.48);
+  contact(ctx,f.x,groundY,28*shadowScale,10*shadowScale,grounded?.4:.25);
   const dashAngle=Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x));
   if(f.dodgeT>0&&f.look.key==="jarl")windTrail(ctx,f,time,dashAngle,true);
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
@@ -2647,7 +2650,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
 
   if (!f.name) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
-  const plateY=f.y-lift-14*liftOff-headroom*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);
+  const plateY=f.y-lift-14*liftOff-(headroom-85*(1-bodyScale))*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);
   // Preserve label, health and shield sizes around the projected head anchor.
   ctx.save();
   ctx.translate(f.x,plateY);

@@ -1354,7 +1354,11 @@ class Deathmatch(TestCase):
             for i in range(16):
                 shape=hitboxes.frame({"look":key,"a":i*heroes.pi/8},0)
                 with self.subTest(hero=key,facing=i):
-                    self.assertIsNotNone(hitboxes.sweep(shape,-160,-60,320,0,8))
+                    # Wraith scales around his feet. The old head height now clears his hood.
+                    head_y=-33 if key=="wraith" else -60
+                    self.assertIsNotNone(hitboxes.sweep(shape,-160,head_y,320,0,8))
+                    if key=="wraith":
+                        self.assertIsNone(hitboxes.sweep(shape,-160,-70,320,0,8))
                     self.assertIsNotNone(hitboxes.sweep(shape,-160,0,320,0,8))
                     self.assertIsNone(hitboxes.sweep(shape,-160,-138,320,0,8))
                     self.assertIsNone(hitboxes.sweep(shape,120,-100,0,210,8))

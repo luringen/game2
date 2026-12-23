@@ -94,7 +94,7 @@ function wind(c,t,front,rise,alpha){
 }
 function phaseFor(i){return i*2.39996}
 
-export function bladeFX(c,f,motion,t,front,calm){
+export function bladeFX(c,f,motion,t,front,calm,scale){
   if(f.unarmed)return;
   const opacity=c.globalAlpha;
   const age=t-f.spinAt,storm=age>=0&&age<3;
@@ -102,9 +102,13 @@ export function bladeFX(c,f,motion,t,front,calm){
   c.save();
   c.globalCompositeOperation="lighter";
   if(storm){
+    // Bladestorm still deals damage over the original area on the floor.
+    c.save();
+    c.scale(1/scale,1/scale);
     const rise=saturate(age/.13)*saturate((3-age)/.18);
     if(!front)glow(c,0,9,80,opacity*.23*rise);
     wind(c,clock,front,.65+.35*rise,opacity*rise*(calm?.43:1));
+    c.restore();
   }
   if(f.hero?.siphon){
     if(!front)glow(c,0,14,31,opacity*.32);

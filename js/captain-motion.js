@@ -57,11 +57,11 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
-  wraith:{locomotion:"ground",wraith:true},
+  wraith:{locomotion:"ground",wraith:true,bodyScale:.70},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
   ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
-  ember:{locomotion:"ground",casting:true,scale:.94},
+  ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"vortex"}
 };
@@ -404,11 +404,12 @@ export function rigFor(anchors,profile){
       const palm=[.045-.12*u,-.39-.03*v,-.195+.07*cut];
       const center=carry.map((x,j)=>x+(palm[j]-x)*blend);
       center[0]+=.29*Math.sin(blend*Math.PI);
-      const roll=.92*blend+.23*cut;
+      // Present the engraved face of the blade through the strike.
+      const roll=.48*blend+.19*cut;
       for(let j=0;j<3;j++){
-        pose[weapon+j]=1.57*(Math.cos(roll)*edge[j]+Math.sin(roll)*flat[j]);
-        pose[weapon+j+4]=1.57*(Math.cos(roll)*flat[j]-Math.sin(roll)*edge[j]);
-        pose[weapon+j+8]=1.39*axis[j];
+        pose[weapon+j]=1.65*(Math.cos(roll)*edge[j]+Math.sin(roll)*flat[j]);
+        pose[weapon+j+4]=1.65*(Math.cos(roll)*flat[j]-Math.sin(roll)*edge[j]);
+        pose[weapon+j+8]=1.51*axis[j];
         pose[weapon+j+12]=center[j]+pose[weapon+j+8]*.686;
       }
       for(const limb of limbs){

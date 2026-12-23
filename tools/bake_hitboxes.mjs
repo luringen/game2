@@ -90,7 +90,7 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
         if(special==="scope")f.hero={scope:5};
         if(special==="blaze")f.blazeLean=f.runWeight=1;
         const {pose}=move(f,stride/2.7,a);
-        project(mesh,pose,a,profile.casting?profile.scale:1);
+        project(mesh,pose,a,profile.bodyScale??1);
       }
       const discs=fit();
       if(!discs.length||mask.includes(1))throw Error("Incomplete body "+key+" "+i);

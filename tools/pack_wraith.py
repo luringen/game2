@@ -1,31 +1,13 @@
-"""Blender -b -P tools/pack_wraith.py -- Emerald_Bone_Wraith_texture.glb Viridian_Thunderblade_generate.glb"""
-import base64
+"""Blender -b -P tools/pack_wraith.py -- Emerald_Bone_Wraith_texture.glb Viridian_Thunderblade_texture.glb
+Pass --weapon instead of the first GLB to keep the packed body and its weights.
+"""
 import json
-import struct
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from captain_skin import bind, encoder, ramp
 
 target=Path(__file__).resolve().parents[1]/"img"/"wraith.json"
-def sword(path,encode):
-    import bpy
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=path,merge_vertices=True)
-    obj,=[o for o in bpy.context.scene.objects if o.type=="MESH"]
-    bpy.context.view_layer.objects.active=obj
-    obj.select_set(True)
-    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-    dec=obj.modifiers.new("Game resolution","DECIMATE")
-    dec.ratio=19000/len(obj.data.polygons)
-    dec.use_collapse_triangulate=True
-    bpy.ops.object.modifier_apply(modifier=dec.name)
-    mesh=obj.data
-    mesh.calc_loop_triangles()
-    vertices=b"".join(encode(v.co,v.normal,(0,0),True) for v in mesh.vertices)
-    indices=b"".join(struct.pack("<3H",*tri.vertices) for tri in mesh.loop_triangles)
-    return dict(name="wraith-weapon",maps={},vertices=base64.b64encode(vertices).decode(),
-                indices=base64.b64encode(indices).decode())
 
 anchors=dict(Spine=[0,0,-.12],Hips=[0,0,-.425],Head=[0,0,.128],
              Hair=[0,.14,.56],Scarf=[-.32,.12,.43],Coat=[0,.16,-.38])
@@ -68,9 +50,14 @@ else:
     model,blade=sys.argv[sys.argv.index("--")+1:]
     pack_vertex=encoder(anchors)
     def encode(v,n,uv,weapon):
-        if not weapon:v.x-=.14
+        if not weapon:
+            v=v.copy()
+            v.x-=.14
         return pack_vertex(v,n,uv,weapon)
-    parts=[pack(model,"wraith-body",60000,2048,encode),sword(blade,encode)]
+    body=(json.loads(target.read_text())["parts"][0] if model=="--weapon"
+          else pack(model,"wraith-body",60000,2048,encode))
+    parts=[body,pack(blade,"wraith-weapon",19000,1024,encode)]
 
-bind(parts[0],anchors,skin,separate_cuffs=False)
+if "--weapon" not in sys.argv:
+    bind(parts[0],anchors,skin,separate_cuffs=False)
 target.write_text(json.dumps(dict(parts=parts,anchors=anchors),separators=(",",":")))
