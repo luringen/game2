@@ -9,6 +9,17 @@ import server
 
 
 class BelowDeck(TestCase):
+    def test_arrivals_use_free_stern_spots_beside_vault(self):
+        room=server.fresh_room()
+        self.assertEqual(server.hub_spawn(room),(350,670))
+        for i,spot in enumerate(server.HUB_SPAWNS):
+            self.assertEqual(server.hub_spawn(room),spot)
+            self.assertFalse(server.ship_contact(*spot,server.RADIUS))
+            self.assertFalse(server.circle_hits(*spot,95,server.CAPTAINS_VAULT))
+            room["players"][i]=server.new_player(room,str(i),"guest",spot)
+        room["players"][0].update(x=1820,y=462)
+        self.assertEqual(server.hub_spawn(room),(350,670))
+
     def test_vault_interaction_and_clearance(self):
         room=server.fresh_room()
         a,b=[server.new_player(room,key,"guest",(815,670)) for key in ("one","two")]
@@ -316,12 +327,13 @@ class PausedSkills(TestCase):
     def test_storm_spiral_combo(self):
         room=server.fresh_room()
         room["phase"]="hub"
-        p=server.new_player(room,"one","one",(3486,463),look="jarl")
+        x,y=server.CABIN["practiceBots"][0]
+        p=server.new_player(room,"one","one",(x-310,y),look="jarl")
         room["players"]["one"]=p
         sim=heroes.Arena(server,room,True)
         sim.now=100
         v,other=sim.units[:2]
-        other.update(x=3886,y=463)
+        other.update(x=x+90,y=y)
         sim.cast(p,"thunder",0,310)
         sim.cast(p,"q",0)
         sim.cast(p,"q",0)
@@ -980,7 +992,8 @@ class Deathmatch(TestCase):
 
     def test_disorient_practice_movement_and_recovery(self):
         p=self.wick
-        p.update(look="ember",x=3936,y=548)
+        x,y=server.CABIN["practiceBots"][2]
+        p.update(look="ember",x=x-200,y=y+85)
         heroes.reset(p,True)
         self.room.update(phase="hub",place="hub")
         self.sim=heroes.Arena(server,self.room,True)
@@ -1149,7 +1162,8 @@ class Deathmatch(TestCase):
 
     def test_king_training_and_interruption(self):
         p=self.wick
-        p.update(look="king",dodge=False,x=3486,y=463)
+        x,y=server.CABIN["practiceBots"][0]
+        p.update(look="king",dodge=False,x=x-310,y=y)
         sim=heroes.Arena(server,self.room,True)
         sim.now=self.now
         bot=sim.units[0]
@@ -1333,7 +1347,8 @@ class Deathmatch(TestCase):
 
     def test_prison_practice_and_cleanup(self):
         p=self.wick
-        p.update(x=3386,y=463)
+        x,y=server.CABIN["practiceBots"][0]
+        p.update(x=x-410,y=y)
         sim=self.sim=heroes.Arena(server,self.room,True)
         heroes.reset(p,True)
         sim.now=self.now
@@ -1609,7 +1624,12 @@ class Deathmatch(TestCase):
 
     def test_training_stationary(self):
         sim=heroes.Arena(server,self.room,True)
-        homes=[(x,y) for y in (463,1110) for x in (3796,3966,4136)]
+        walls=server.CABIN["range"]
+        # Feet are the anchor. Allow room for the hoods under the screen
+        # and the lanterns projecting above the lower rail.
+        upper=walls["display"][1]+walls["display"][3]+114
+        lower=walls["southReturn"][1]-66
+        homes=[(x,y) for y in (upper,lower) for x in (3796,3966,4136)]
         self.assertEqual([(v["id"],v["home"]) for v in sim.units],
                          [(f"npc{i}",pos) for i,pos in enumerate(homes,1)])
         for v in sim.units:
@@ -1697,7 +1717,7 @@ class Deathmatch(TestCase):
     def test_tempest_practice_beam(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        p.update(look="jarl",x=3486,y=463)
+        p.update(look="jarl",x=sim.units[0]["x"]-310,y=sim.units[0]["y"])
         heroes.reset(p,True)
         sim.now=self.now
         p["dodge"]=True
@@ -1758,7 +1778,7 @@ class Deathmatch(TestCase):
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        p.update(look="jarl",x=3486,y=463)
+        p.update(look="jarl",x=sim.units[0]["x"]-310,y=sim.units[0]["y"])
         heroes.reset(p,True)
         sim.now=self.now
         sim.cast(p,"thunder",0,310)

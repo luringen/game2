@@ -51,7 +51,6 @@ FLAG_HOME = {"blue": (224, 672), "red": (2576, 672)}
 WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 4320, 1340
-HUB_SPAWNS=tuple((1820+dx,y) for y in (462,386,609) for dx in (0,-80,80,-160,160,-240,240))
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
 CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
@@ -75,6 +74,10 @@ SHIP=CABIN["ship"]
 SHIP_PLANES=tuple(ship_planes(SHIP))
 SHIP_BASES=(SHIP["kraken"],SHIP["krakenBrow"])
 CAPTAINS_VAULT=tuple(SHIP["vault"])
+# Start abreast of the vault, clear of its interaction prompt. Fill the
+# adjoining stern positions only when someone is already standing there.
+HUB_SPAWNS=tuple((x,SHIP["axis"]+dy) for x in (350,270,190)
+                 for dy in (0,-110,110,-220,220,-330,330))
 GUN_BOXES=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
 FURNITURE=tuple(map(tuple,CABIN["tables"]))+tuple((s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
 RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))+tuple(b for b in FURNITURE if b[0]>=CABIN["range"]["north"][0])
@@ -1216,6 +1219,14 @@ def below_deck():
     return rooms[HUB_CODE]
 
 
+def hub_spawn(room):
+    players=room["players"]
+    for spot in HUB_SPAWNS:
+        if all(math.dist(position(p),spot)>=80 for p in players.values()):
+            return spot
+    return HUB_SPAWNS[len(players)%len(HUB_SPAWNS)]
+
+
 async def on_hello(session, writer, msg, host):
     if session["id"]:
         return
@@ -1233,7 +1244,7 @@ async def on_hello(session, writer, msg, host):
         return
     code=HUB_CODE
     room=below_deck()
-    spot=HUB_SPAWNS[len(room["players"])%len(HUB_SPAWNS)]
+    spot=hub_spawn(room)
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot,look=msg["look"])
     player.update(session=session,special=special)
@@ -2608,7 +2619,6 @@ def publish_result(room):
     room["ult_until"] = 0
     room["items"] = []
     for i, p in enumerate(room["players"].values()):
-        # Clear both the map buttons and the front edge of the sofas.
         spot = HUB_SPAWNS[i]
         p.update(stun_end=0,vortex_safe=0,brine=0,skill_at=0,active=0,gold=False,pull=None,root=0,dodge=False, knife=False, laser=False, streak=0, safe=0,wall_end=0,wall_ready=0,bomb_ready=0)
         p["x"], p["y"] = spot
@@ -3412,7 +3422,7 @@ async def handle_message(session, writer, host, raw):
         else:rooms.pop(code,None)
         home=below_deck()
         pid=player["id"]
-        fresh=new_player(home,pid,player["name"],HUB_SPAWNS[len(home["players"])%len(HUB_SPAWNS)],look=player["look"])
+        fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player["look"])
         fresh.update({key:player[key] for key in ("session","special","writer","queue","pump")})
         player.clear()
         player.update(fresh,resetting=True)
