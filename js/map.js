@@ -249,9 +249,11 @@ export function inPalm(x, y, r = 0) {
 }
 
 import {cabin} from "./cabin.js";
+import {shipBounds,deckGuns,deckBases} from "./ship.js";
 const rect=([x,y,w,h])=>({x,y,w,h});
 const rangeWalls=Object.values(cabin.range).map(box=>({...rect(box),noGrapple:true}));
-export const inPractice=x=>x>=cabin.range.north[0];
+export const inPractice=(x,y)=>x>=cabin.range.north[0]&&x<=cabin.range.east[0]&&
+  y>=cabin.range.north[3]&&y<=cabin.range.south[1];
 export const deckSofas=cabin.sofas;
 const [tableX,tableY,tableW,tableH]=cabin.tables[0];
 export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,places})=>
@@ -271,17 +273,17 @@ export function freeSeat(f,players){
 }
 export function hubBlocks(){
   return [
-    {x:1030,y:0,w:60,h:HUB_H}, {x:1090,y:0,w:1520,h:281},
     REFIT_TV,...HUB_MAPS,...deckSofas,
-    {x:1090,y:1155,w:120,h:85},{x:2440,y:1155,w:155,h:85},
     ...cabin.tables.map(rect),...cabin.walls.map(rect),
-    {x:1030,y:1240,w:1580,h:100},...rangeWalls
+    ...Object.values(cabin.quarter).map(rect),...rangeWalls,
+    ...cabin.ship.cargo.map(rect),
+    ...deckGuns.map(([x,y])=>({x:x-36,y:y-57,w:72,h:114,noGrapple:true})),
+    ...deckBases.map(base=>({x:base.x-base.r,y:base.y-base.r,w:2*base.r,h:2*base.r,base,noGrapple:true}))
   ];
 }
 
 export function boundsFor(place, mode) {
-  if (place === "hub") return { w: HUB_W, h: HUB_H, minX:1090, maxX:cabin.range.east[0],
-    minY:cabin.range.north[3], maxY:cabin.range.south[1] };
+  if (place === "hub") return {w:HUB_W,h:HUB_H,...shipBounds};
   if(mode==="dm2")return {w:hall.width,h:hall.height,minX:WALL,minY:WALL,maxX:hall.width-WALL,maxY:hall.height-WALL};
   if(mode==="dm")return {w:DM_W,h:DM_H,minX:DM_X+WALL,minY:DM_EDGE,maxX:DM_X+DM_W-WALL,maxY:DM_H-DM_EDGE};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };

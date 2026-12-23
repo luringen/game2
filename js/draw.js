@@ -3100,11 +3100,8 @@ export function buildHubCanvas() {
   const canvas=document.createElement("canvas");
   canvas.width=HUB_W;
   canvas.height=HUB_H;
-  const ctx=canvas.getContext("2d");
-  ctx.save();ctx.translate(1030,0);
-  flagshipFloor(ctx,HUB_W-1030,HUB_H);
-  ctx.restore();
-  paintSaloon(ctx);
+  // The fallback deck is a single repeating material below these fixtures.
+  paintSaloon(canvas.getContext("2d"));
   return canvas;
 }
 

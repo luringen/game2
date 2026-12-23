@@ -227,18 +227,12 @@ ${loungeSurface}
 void main(){
   vec2 p=pos.xy-vec2(0.,rise*pos.z);
 
-  float sun=shade(pos);
-  vec3 rgb;
   if(lounge&&kind==22){
-    float crest=texture(slate,p*.004+vec2(time*.013,-time*.028)).r;
-    float surge=uv.y*463.+9.*sin(dot(p,vec2(.06,.018))+time*1.54)+21.*(crest-.5);
-    float foam=exp(-abs(surge-19.)*.083)*smoothstep(.22,.78,crest);
-    vec3 tide=bay(p,sun)*vec3(.41,.44,.54)+vec3(.09,.44,.46)*foam;
-    float a=1.-smoothstep(.1,.98,uv.y);
-    if(p.x>2550.)a*=smoothstep(2610.,2920.,p.x)*smoothstep(-156.,-30.,p.y);
-    outColor=vec4(tide*a,a);
+    outColor=vec4(openSea(pos.xy,uv.y),1.);
     return;
   }
+  float sun=shade(pos);
+  vec3 rgb;
   if(kind==20){
     vec2 gap=min(uv,1.-uv);
     float edge=min(gap.x,gap.y);

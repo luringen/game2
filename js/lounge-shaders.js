@@ -103,23 +103,50 @@ float nearBox(vec2 p,vec2 halfSize,float radius){
   vec2 v=abs(p)-halfSize+radius;
   return length(max(v,0.))+min(max(v.x,v.y),0.)-radius;
 }
+// The shore-distance varying is shared at the joins around the vessel.
+// Everything else, including reflected lamplight, lives in world coordinates.
+vec3 openSea(vec2 p,float distanceToHull){
+  float t=time;
+  vec2 q=p*vec2(.005,.010);
+  vec2 a=textureLod(slate,q*.42+vec2(.017,-.027)*t,.65).rg-.5;
+  float swell=sin(q.x*4.+q.y*.94+t*1.26)+.57*sin(6.*q.y-q.x*2.7-t*1.34);
+  vec2 v=q+vec2(.12*swell,.49*a.x+.054*swell);
+  vec2 b=textureLod(slate,v*vec2(.69,1.22)-vec2(.031,.084)*t,.6).gb-.5;
+  float ripples=sin(v.y*19.+v.x*4.2+t*2.6+7.*b.x+2.*a.y);
+  float veil=lace(.74*v-vec2(.044*t,0.));
+  float chop=lace(v*vec2(4.,8.)+vec2(.11,-.37)*t);
+  float facet=.38*a.y+.62*b.x+.34*b.y+.17*chop+.06*ripples;
+  float light=smoothstep(.22,.62,facet+.049*swell);
+  float d=max(0.,distanceToHull);
+  vec3 water=mix(vec3(.014,.072,.118),vec3(.014,.292,.332),
+    clamp(.14+.46*veil+.1*swell+.32*a.x+.56*facet,0.,1.));
+  water+=vec3(.21,.52,.62)*light*(.38+.34*veil)+vec3(.55,.72,.83)*pow(light,5.);
+  float curl=lace(v*vec2(2.4,5.6)+b*.41-vec2(.09,.34)*t);
+  float caustic=pow(max(0.,1.-abs(curl+.07*ripples-.64)*4.7),5.);
+  water+=vec3(.05,.16,.17)*caustic*smoothstep(.35,.8,veil)*(.24+.78*chop);
+  water*=.46+.54*smoothstep(-5.,90.,d);
+  float wash=d+7.*swell+32.*b.y+18.*a.x+7.*ripples;
+  float surge=.48+.42*sin(.022*p.x-.017*p.y+t*1.6)+.28*chop;
+  float roll=exp(-abs(wash-19.-16.*surge)*.067);
+  float bubbles=smoothstep(.41,.82,chop+.57*b.y+.13*ripples);
+  water+=vec3(.023,.22,.21)*exp(-d*.011)*(.4+veil);
+  water+=vec3(.53,.85,.82)*(roll*(.15+.93*bubbles)*(.41+.73*surge)
+    +smoothstep(.76,.98,chop)*exp(-d*.014)+.65*exp(-abs(wash-5.)*.17));
+  if(d<330.){
+    uvec4 nearLights=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
+    for(int j=0;j<4;j++){
+      int i=int(nearLights[j])-1;if(i<0)break;
+      vec2 delta=p-lights[i].xy;
+      float w=exp(-abs(delta.x+24.*b.x+7.*ripples)*.035-abs(delta.y)*.008);
+      water+=vec3(1.,.51,.15)*lights[i].w*w*(.16+1.6*light+.67*bubbles);
+    }
+  }
+  return water;
+}
 vec3 saloon(vec2 p,float sun){
-  if(kind==21){
-    vec4 carving=texture(artwork,uv);
-    if(carving.a<.8)discard;
-    vec3 n=normalize(N);
-    float edge=max(0.,dot(n,normalize(vec3(-.72,.24,1.))));
-    float varnish=.54+.21*sun+.17*edge;
-    vec2 dist=abs(p-vec2(741.,670.));
-    float warm=exp(-length((dist-vec2(196.,225.))*.009));
-    vec3 bronze=carving.rgb*vec3(.91,.88,.92)*varnish;
-    bronze+=carving.rgb*vec3(.39,.21,.076)*warm;
-    float glint=pow(max(0.,dot(n,normalize(vec3(-.23,.1,.97)))),17.);
-    bronze+=vec3(.12,.077,.034)*glint*carving.r;
-    bronze*=smoothstep(.72,.97,carving.a);
-    float eyes=length((abs(uv-vec2(.5,.477))-vec2(.045,0.))*vec2(2.,1.));
-    float glow=exp(-eyes*29.)*(.92+.08*sin(time*1.72));
-    return bronze+vec3(.01,.95,.81)*glow*(.35+smoothstep(.0,.13,carving.g-carving.r));
+  if(kind==23){
+    float facing=abs(dot(N,normalize(vec3(0.,rise,1.))));
+    return base*(.6+.47*facing+.07*sin(time*1.7))+vec3(.58,.42,.13)*pow(facing,9.);
   }
   if(kind==11)return panes();
   if(kind==14)return whirl();
@@ -153,13 +180,6 @@ vec3 saloon(vec2 p,float sun){
     rough=clamp(.16+rough*.52+.06*noise(vec2(plankId,2.)),.24,.63);
   }
   if(kind==2)c*=.26+texture(wood,coord).rgb*3.46;
-  if(kind==2&&pos.x<1028.&&pos.z<2.){
-    vec2 local=p-vec2(778.,670.);
-    float u=local.y/882.;
-    float v=(85.*pow(abs(2.*u),2.6)-local.x)/400.;
-    float contact=textureLod(artwork,vec2(.5+u,.5+v),4.).a;
-    c*=1.-.77*contact;
-  }
   if(kind==2&&pos.y<400.)c*=vec3(.73,.79,.9);
   if(kind==0||kind==1)c*=.43+texture(stone,coord).g*4.4;
   if(kind==1){
@@ -177,6 +197,13 @@ vec3 saloon(vec2 p,float sun){
       c+=vec3(.013,.029,.026)*pow(1.-abs(dot(n,eye)),2.);
       detail.rg+=(patina.rg-.5)*.24;
     }
+  }
+  if(kind==21){
+    vec3 patina=texture(slate,coord*1.7).rgb;
+    float age=smoothstep(.45,.75,patina.r+.13*patina.b-.11*n.z);
+    c=mix(c*(.46+.70*patina.g),vec3(.04,.26,.23),age*.84);
+    rough=.23+.37*age;
+    detail.rg=(patina.rg-.5)*.50+.5;
   }
   if(kind==18){c*=.36+.77*detail.g;rough=.89;}
   if(kind==4)rough=.74;
@@ -205,7 +232,7 @@ vec3 saloon(vec2 p,float sun){
   float rim=1.-clamp(dot(n,eye),0.,1.);
   vec3 moon=normalize(vec3(-.73,-.48,1.));
   float spec=pow(max(.0,dot(n,normalize(moon+eye))),mix(43.,11.,rough));
-  float metalness=kind==1?1.:0.;
+  float metalness=kind==1||kind==21?1.:0.;
   // Ambient bounce in the doorway softens the transition from the
   // window header's shadow to the centre of the carpet.
   float skylight=1.-smoothstep(480.,590.,pos.y);
@@ -214,6 +241,18 @@ vec3 saloon(vec2 p,float sun){
   vec3 rgb=c*(vec3(.36,.37,.48)+alight*vec3(.67,.62,.64));
   rgb+=(1.-rough)*(spec*(.09+.35*metalness)*(.3+.7*sun)+
         pow(rim,2.2)*(.21+.21*metalness))*mix(vec3(.66,.85,1.),c,metalness);
+  if(kind==21){
+    vec3 refl=reflect(-eye,n);
+    float edge=pow(rim,2.);
+    rgb*=.7+.28*sun;
+    rgb+=vec3(.14,.28,.32)*edge+vec3(.76,.44,.17)*pow(max(0.,refl.x*.52+refl.z*.85),25.);
+    rgb+=vec3(.33,.21,.08)*pow(max(0.,1.-abs(refl.y-.33)),12.);
+    rgb+=vec3(.05,.18,.17)*pow(max(.0,-refl.x),7.);
+    rgb+=vec3(.24,.17,.10)*pow(1.-abs(refl.z-.17)*.72,12.);
+    vec3 lens=pos-vec3(4850.,733.,205.);
+    float eyeLight=min(length(lens-vec3(31.,-13.,0.)),length(lens+vec3(31.,-13.,0.)));
+    rgb+=vec3(.01,.72,.56)*exp(-.063*eyeLight);
+  }
   if(kind==13){
     // Down-filled rolls with transverse seams on the backs of both settees.
     if(abs(seat.x-47.)<17.5&&abs(seat.y)<134.&&pos.z>53.){
@@ -277,12 +316,9 @@ vec3 saloon(vec2 p,float sun){
     gap=min(gap,nearBox(side-vec2(98.,930.),vec2(52.),10.));
     gap=min(gap,nearBox(side-vec2(0.,720.),vec2(134.,81.),17.));
     gap=min(gap,nearBox(pos.xy-vec2(2493.,358.),vec2(99.,78.),28.));
-    gap=min(gap,min(pos.x-1086.,pos.y-298.));
-    if(pos.x>${cabin.range.north[0]}.){
-      gap=min(gap,min(${cabin.range.east[0]}.-pos.x,${cabin.range.south[1]}.-pos.y));
-      gap=min(gap,${contactBox(cabin.range.upperJamb)});
-      gap=min(gap,${contactBox(cabin.range.lowerJamb)});
-    }
+    gap=min(gap,nearBox(pos.xy-vec2(2675.,143.),vec2(1645.,147.),4.));
+    ${[...Object.values(cabin.range).slice(1),...Object.values(cabin.quarter).slice(1),...cabin.ship.cargo].map(box=>"gap=min(gap,"+contactBox(box)+");").join("\n    ")}
+    ${[cabin.ship.helm,cabin.ship.kraken].map(([x,y,r])=>"gap=min(gap,length(pos.xy-vec2("+x+".,"+y+".))-"+r+".);").join("\n    ")}
     occlusion*=.4+.6*smoothstep(-3.,29.,gap);
     if(floorboard){
       float carpet=nearBox(pos.xy-vec2(1820.,720.),vec2(465.,367.),2.);

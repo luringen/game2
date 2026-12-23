@@ -1,6 +1,6 @@
 import {DM_LANDING,DM_PLATFORMS,DM_BASTIONS,DM_HOOK_WALLS,hullPlanes,CARGO,DM_CENTER,DM_TIMBER,DM_H,terrain,wideDeck,PLATEAUS} from "./map.js";
 import {hall} from "./grand-hall.js";
-import {transom} from "./transom.js";
+import {shipHull,quarterdeck,figurehead,shipSea} from "./transom.js";
 import {furnishLounge} from "./lounge-mesh.js";
 import {profiles,rigFor} from "./captain-motion.js";
 
@@ -28,13 +28,13 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
     vertices.push(...p,...n,...uv,...rgb,m,motion);
     return i;
   }
-  function quad(a,b,c,d,color,m=0,uv=null){
+  function quad(a,b,c,d,color,m=0,uv=null,normals=null){
     const u=sub(b,a),v=sub(d===a?c:d,a),n=norm(cross(u,v)),rgb=tint(color);
     const w=hypot(...u)/224,h=hypot(...v)/224;
-    const i=vertex(a,n,uv?.[0]??[0,0],rgb,m);
-    vertex(b,n,uv?.[1]??[w,0],rgb,m);
-    vertex(c,n,uv?.[2]??[w,h],rgb,m);
-    vertex(d,n,uv?.[3]??[0,h],rgb,m);
+    const i=vertex(a,normals?.[0]??n,uv?.[0]??[0,0],rgb,m);
+    vertex(b,normals?.[1]??n,uv?.[1]??[w,0],rgb,m);
+    vertex(c,normals?.[2]??n,uv?.[2]??[w,h],rgb,m);
+    vertex(d,normals?.[3]??n,uv?.[3]??[0,h],rgb,m);
     indices.push(i,i+1,i+2,i,i+2,i+3);
   }
   function block(x,y,z,w,d,h,col,m=0,angle=0,bevel=0){
@@ -137,12 +137,22 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   }
   if(room.kind!=="dm"){
     const mesh={quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}};
-    if(room.kind==="hub")transom(mesh,RISE,room.carving);
-    const sternEnd=indices.length;
+    if(room.kind==="hub"){
+      quarterdeck(mesh);
+      const sternEnd=indices.length;
+      figurehead(mesh);
+      const bowEnd=indices.length;
+      furnishLounge(mesh);
+      const cabinEnd=indices.length;
+      shipHull(mesh);
+      const end=indices.length;
+      shipSea(mesh);
+      return {...finish(end,end,end),sternEnd,bowEnd,cabinEnd};
+    }
     buildInterior(room,mesh);
     const end=indices.length;
-    if(room.kind!=="dm2"&&room.kind!=="hub")ocean(room.width,room.height);
-    return {...finish(end,end,end),sternEnd};
+    if(room.kind!=="dm2")ocean(room.width,room.height);
+    return finish(end,end,end);
   }
   // Triangulate the convex server hull. Keep the near parapet outside the
   // combat area even where the camera projects the top towards the player.
@@ -706,20 +716,6 @@ function buildInterior(room,mesh){
       const at=s=>[cx+(across?s:d),cy+(across?d:s),z+.7];
       line(at(16-half),at(half-16),1,brass);
     }
-  }
-  if(kind==="hub"){
-    furnishLounge(mesh);
-    // Continue the stern wash round the square return. The UV across the
-    // two bevelled strips measures distance from the edge of the hull.
-    const bottom=height-16*RISE,top=-156-16*RISE;
-    const lip=width+5,span=463;
-    const at=(x,y)=>[x,y,-16];
-    const waterUV=[[0,0],[1,0],[1,1],[0,1]];
-    quad(at(lip,top),at(lip,bottom),at(lip+span,bottom+span),at(lip+span,top),
-      0xffffff,22,waterUV);
-    quad(at(lip,bottom),at(2610,bottom),at(2610,bottom+span),at(lip+span,bottom+span),
-      0xffffff,22,waterUV);
-    return;
   }
   rect(room.x,room.y,width,height,0);
   if(kind==="harbor"){

@@ -275,14 +275,13 @@ class Arena:
     def blocked(self,x,y,r=5):
         if self.magic.wall((x,y),r):return True
         if self.practice:
-            return any(self.api.circle_hits(x,y,r,b) for b in self.api.CABIN_COVER)
+            return self.api.ship_contact(x,y,r) or any(self.api.circle_hits(x,y,r,b) for b in self.api.CABIN_COVER)
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
         for _ in range(ceil(length/7)):
             step=min(7,length)
             x,y=v["x"]+step*cos(a),v["y"]+step*sin(a)
-            if self.practice and not (56<x<self.api.HUB_W-56 and 56<y<self.api.HUB_H-56):break
             if self.blocked(x,y,20) or (not self.practice and self.water(x,y,20)):
                 if stun:v["stun_end"]=self.now+.57
                 break
@@ -366,7 +365,7 @@ class Arena:
 
     def valid_gate(self,x,y):
         if self.blocked(x,y,20):return False
-        if self.practice:return 56<=x<=self.api.HUB_W-56 and 56<=y<=self.api.HUB_H-56
+        if self.practice:return True
         if self.port:return self.api.harbor.walk(x,y)
         lo,hi=self.api.horizontal_limits(self.room["mode"])
         margin=self.api.WALL+20
@@ -449,9 +448,10 @@ class Arena:
             water=False
             for length in range(8,HOOK_RANGE+8,8):
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
-                if self.blocked(x,y,7) or (self.practice and (x<40 or x>self.api.HUB_W-40 or y<40 or y>self.api.HUB_H-40)):
+                if self.blocked(x,y,7):
                     # Practice perimeter stops shots but has no grapple anchors.
-                    if water or (self.practice and any(self.api.circle_hits(x,y,7,b) for b in self.api.RANGE_WALLS)):return
+                    if water or (self.practice and (self.api.ship_contact(x,y,7) or
+                            any(self.api.circle_hits(x,y,7,b) for b in self.api.RANGE_WALLS+self.api.GUN_BOXES))):return
                     p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:
@@ -639,7 +639,6 @@ class Arena:
         dx,dy=cos(a),sin(a)
         def blocked(d):
             bx,by=x+d*dx,y+d*dy
-            if self.practice and not (40<bx<self.api.HUB_W-40 and 40<by<self.api.HUB_H-40):return True
             return self.blocked(bx,by,10)
         for end in range(16,BEAM_RANGE+1,16):
             if not blocked(end):continue
@@ -731,11 +730,9 @@ class Arena:
                 steps=max(1,ceil(distance/5))
                 for i in range(1,steps+1):
                     tx,ty=arcana.point(pos(p),a,distance*i/steps)
-                    if self.practice:
-                        if not (56<=tx<=self.api.HUB_W-56 and 56<=ty<=self.api.HUB_H-56):break
-                    elif self.port:
+                    if self.port:
                         if not self.api.harbor.nav.clear((x,y),(tx,ty)):break
-                    else:
+                    elif not self.practice:
                         lo,hi=self.api.horizontal_limits(self.room["mode"])
                         if not (lo+20<=tx<=hi-20 and self.api.WALL+20<=ty<=self.api.arena_height(self.room)-self.api.WALL-20):break
                     if self.blocked(tx,ty,20) or (not self.practice and self.water(tx,ty,20)):break
@@ -1003,8 +1000,7 @@ class Arena:
     def rewind_clear(self,x,y):
         if self.port:return self.api.harbor.walk(x,y)
         if self.practice:
-            return (56<=x<=self.api.HUB_W-56 and 56<=y<=self.api.HUB_H-56
-                    and not self.blocked(x,y,20))
+            return not self.blocked(x,y,20)
         if self.room["mode"]!="dm":
             lo,hi=self.api.horizontal_limits(self.room["mode"])
             if not (lo+20<=x<=hi-20 and self.api.WALL+20<=y<=self.api.arena_height(self.room)-self.api.WALL-20):
@@ -1039,8 +1035,7 @@ class Arena:
         if not p["alive"]:return
         def valid(x,y):
             if self.practice:
-                return (56<=x<=self.api.HUB_W-56 and 56<=y<=self.api.HUB_H-56
-                        and not self.blocked(x,y,21))
+                return not self.blocked(x,y,21)
             if self.port:return self.api.harbor.walk(x,y)
             return not self.blocked(x,y,21) and not self.water(x,y,21)
         x,y=pos(p)

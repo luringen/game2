@@ -88,8 +88,6 @@ class Magic:
         return any(self.wall(point(o,a,d),r) for d in range(0,ceil(dist(o,t))+1,6)) or bool(self.wall(t,r))
 
     def solid(self,o,r=4):
-        api=self.sim.api
-        if self.sim.practice and not (56<=o[0]<=api.HUB_W-56 and 56<=o[1]<=api.HUB_H-56):return True
         return self.sim.blocked(*o,r) or (not self.sim.practice and self.sim.water(*o,r))
 
     def displace(self,v,a,d):

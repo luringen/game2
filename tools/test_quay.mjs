@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {buildQuay,RISE} from "../js/quay-geometry.js";
 import {cabin} from "../js/cabin.js";
+import {shipRail,shipContact,shipBounds} from "../js/ship.js";
 import {DM_PLATFORMS,DM_LANDING,hullContact,deckSeats,HUB_MAPS,freeSeat,nearbyMap,overGate,hubBlocks,terrain} from "../js/map.js";
 
 const wick=JSON.parse(readFileSync("img/wick.json","utf8"));
@@ -76,16 +77,15 @@ for(const [kind,x,y,width,height] of [
     assert(mesh.lights.some(([x,y])=>x<1030&&y>300&&y<1100));
     assert(mesh.lights.some(([x,y])=>x>=cabin.range.east[0]&&y>400&&y<1100));
     const chairs=new Set(),rangeMaterials=new Set(),deck=[];
-    let aft=Infinity,fore=-Infinity,height=0;
+    let low=Infinity,high=-Infinity,arms=0;
     for(let i=0;i<mesh.vertices.length;i+=stride){
       const vx=mesh.vertices[i],vy=mesh.vertices[i+1],vz=mesh.vertices[i+2];
       const surface=mesh.vertices[i+11];
       if(surface===21){
-        const v=mesh.vertices[i+7];
-        assert(vx<1030,"Kraken remains outside the walkable cabin");
-        if(v>.92)aft=Math.min(aft,vx);
-        if(v<.08)fore=Math.max(fore,vx);
-        height=Math.max(height,vz);
+        const [cx,cy]=cabin.ship.kraken;
+        assert(Math.hypot(vx-cx,vy-cy)<213,"compact figurehead");
+        low=Math.min(low,vz);high=Math.max(high,vz);
+        if(Math.abs(vx-cx)>110)arms++;
       }
       materials.add(surface);
       if(vx>cabin.range.upperJamb[0]+cabin.range.upperJamb[2])rangeMaterials.add(surface);
@@ -98,15 +98,30 @@ for(const [kind,x,y,width,height] of [
       }
     }
     for(const material of [5,7,8,9,11,12,13,14,15,16,17,18,19])assert(materials.has(material));
-    assert(fore-aft>300&&height>50,"raised transom faces aft");
+    assert(high-low>200&&arms>100&&materials.has(23),"sculpted Kraken with curled arms and gemstones");
     assert(!materials.has(10),"no painted range overlay");
     for(const material of [1,2,5,9,11,19])assert(rangeMaterials.has(material));
-    assert.deepEqual(deck,[[1030,0,0],[4320,0,0],[4320,1340,0],[1030,1340,0]]);
-    const {north,east,south}=cabin.range;
-    assert.equal(north[1]+north[3],east[1]);
-    assert.equal(east[1]+east[3],south[1]);
-    assert.equal(north[0]+north[2],east[0]+east[2]);
-    assert.equal(south[0]+south[2],east[0]+east[2]);
+    assert.equal(deck.length,4*shipRail.length);
+    assert.equal(mesh.indices.length-mesh.oceanStart,6*shipRail.length);
+    assert(mesh.sternEnd<mesh.bowEnd&&mesh.bowEnd<mesh.cabinEnd);
+    for(const [i,p] of shipRail.entries()){
+      const q=shipRail[(i+1)%shipRail.length],x=(p.x+q.x)/2,y=(p.y+q.y)/2;
+      assert.deepEqual(deck[i*4],[p.x,p.y,0]);
+      assert.deepEqual(deck[i*4+1],[q.x,q.y,0]);
+      assert(!shipContact(x,y,0)&&shipContact(x,y,20));
+      const body={};
+      shipContact(x,y,20,body);
+      assert(!shipContact(body.x,body.y,20),"wall slide resolves inside hull");
+      const k=mesh.oceanStart+i*6;
+      for(const j of [0,2]){
+        const a=mesh.indices[k+1+j/2],b=mesh.indices[mesh.oceanStart+((i+1)%shipRail.length)*6+(j?5:0)];
+        for(const offset of [0,1,2,7])assert.equal(mesh.vertices[a*stride+offset],mesh.vertices[b*stride+offset]);
+      }
+    }
+    assert(shipBounds.minY<0&&shipBounds.maxY>1340&&shipBounds.maxX>5300);
+    for(const [x,y] of [[1060,640],[4284,640],[1960,1280],[3700,1280]]){
+      assert(!blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"open weather deck gate");
+    }
     for(const [x,y,w,h] of Object.values(cabin.range)){
       assert(blocks.some(b=>b.x===x&&b.y===y&&b.w===w&&b.h===h&&b.noGrapple));
     }
@@ -138,7 +153,7 @@ for(const [kind,x,y,width,height] of [
   assert(mesh.indices.every(i=>i<mesh.vertices.length/stride),kind);
   assert(mesh.lights.length<=128);
   assert.equal(mesh.statueStart,mesh.statueEnd);
-  assert.equal(mesh.oceanStart===mesh.indices.length,kind==="dm2"||kind==="hub");
+  assert.equal(mesh.oceanStart===mesh.indices.length,kind==="dm2");
   for(let i=0;i<mesh.vertices.length;i+=stride){
     if(mesh.vertices[i+11]!==10)continue;
     const px=mesh.vertices[i],py=mesh.vertices[i+1]-RISE*mesh.vertices[i+2];
@@ -146,4 +161,4 @@ for(const [kind,x,y,width,height] of [
     assert(Math.abs(py-y-mesh.vertices[i+7]*height)<.001,kind);
   }
 }
-console.log("Quay mesh, lights, arena hull, Wick, sea depth, XP, Kraken relief, lounge fixtures, seat reservations, gate and practice lane OK");
+console.log("Quay mesh, lights, arena hull, Wick, sea depth, XP, continuous ship, foam joins, Kraken figurehead, lounge fixtures, seat reservations, gate and practice lane OK");

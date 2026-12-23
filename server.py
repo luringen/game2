@@ -57,9 +57,37 @@ COINS_ON = False
 CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
 HUB_SEATS=[(s["x"]+s["w"]/2+15*s["turn"],s["y"]+s["h"]/2+dy-(0 if s["turn"] else 15))
            for s in CABIN["sofas"] for dy in ([-79,0,79] if s.get("places")==3 else [0])]
+def ship_planes(ship):
+    # Same two rounding passes as js/ship.js. Convex inward planes also
+    # cover the previously unused negative Y coordinates behind the cabin.
+    points=ship["rail"]
+    ring=points+[[x,2*ship["axis"]-y] for x,y in points[-2:0:-1]]
+    for _ in range(2):
+        ring=[((k*x+(4-k)*u)/4,(k*y+(4-k)*v)/4)
+              for (x,y),(u,v) in zip(ring,ring[1:]+ring[:1]) for k in (3,1)]
+    for (x,y),(u,v) in zip(ring,ring[1:]+ring[:1]):
+        length=math.hypot(u-x,v-y)
+        yield x,y,(y-v)/length,(u-x)/length
+
+
+SHIP=CABIN["ship"]
+SHIP_PLANES=tuple(ship_planes(SHIP))
+SHIP_BASES=(SHIP["helm"],SHIP["kraken"])
+GUN_BOXES=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
 RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))
-CABIN_COVER=RANGE_WALLS+tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
+SHIP_WALLS=RANGE_WALLS+tuple(map(tuple,CABIN["quarter"].values()))+GUN_BOXES+tuple(map(tuple,SHIP["cargo"]))
+CABIN_COVER=SHIP_WALLS+tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
     (s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
+
+
+def off_ship(x,y,r):
+    if 1030+r<=x<=4320-r and r<=y<=1340-r:return False
+    return any((x-u)*nx+(y-v)*ny<r-1e-6 for u,v,nx,ny in SHIP_PLANES)
+
+
+def ship_contact(x,y,r):
+    return off_ship(x,y,r) or any((x-u)**2+(y-v)**2<(s+r)**2 for u,v,s in SHIP_BASES)
+
 
 GUN_DAMAGE = 34
 COMBO_TIME = 3
@@ -1268,10 +1296,16 @@ async def on_state(room, player, msg):
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
     if room.get("place") == "hub":
-        player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
-        player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
-        if any(circle_hits(player["x"],player["y"],RADIUS,wall) for wall in RANGE_WALLS):
-            player["x"],player["y"]=old
+        x,y=num(msg.get("x"),old[0]),num(msg.get("y"),old[1])
+        # Sent positions are rounded to the closest unit. Leave that subpixel
+        # tolerance for sliding against a curve without losing state updates.
+        r=RADIUS-1
+        if heroes.flying(player,now):
+            blocked=off_ship(x,y,r)
+        else:
+            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in SHIP_WALLS)
+        if not blocked:
+            player["x"],player["y"]=x,y
         seat=msg.get("seat")
         if type(seat) is int and 0<=seat<len(HUB_SEATS) and math.dist(position(player),HUB_SEATS[seat])<110 and not any(
                 other is not player and other.get("seat")==seat for other in room["players"].values()):
@@ -1316,7 +1350,11 @@ async def on_state(room, player, msg):
     if room["mode"]=="ctf" and room["phase"]=="play":vault_crossing(player,old,now)
     player["a"] = num(msg.get("a"), player["a"])
     rope=msg.get("rope")
-    player["rope"]=[clamp(num(v,0),0,HUB_W) for v in rope] if isinstance(rope,list) and len(rope)==2 else None
+    if room.get("place")=="hub" and isinstance(rope,list) and len(rope)==2:
+        tip=[num(v) for v in rope]
+        player["rope"]=None if off_ship(*tip,0) else tip
+    else:
+        player["rope"]=[clamp(num(v,0),0,HUB_W) for v in rope] if isinstance(rope,list) and len(rope)==2 else None
     if room["phase"]=="chase":
         player["dodge"] = player["id"]!=room["monster"] and bool(msg.get("dodge"))
         player["knife"]=player["laser"]=False
@@ -2014,6 +2052,11 @@ def clear_shot(room, start, end, ignore=None):
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
+    if room.get("phase")=="hub":
+        if off_ship(*start,0) or off_ship(*end,0):return False
+        for u,v,r in SHIP_BASES:
+            t=clamp(((u-x)*dx+(v-y)*dy)/(dx*dx+dy*dy or 1),0,1)
+            if (x+t*dx-u)**2+(y+t*dy-v)**2<r*r:return False
     for box in (CABIN_COVER if room.get('phase')=='hub' else blockers(room)):
         if box is ignore:continue
         if len(box)==6:

@@ -4,7 +4,7 @@ import {HUB_MAPS,REFIT_TV} from "./map.js";
 // The coordinates at the foot of each fixture come from the collision map.
 // Positive Z is up. Nothing in this mesh adds a movement obstacle.
 const {sin,cos,PI}=Math,tau=2*PI,sides=[-1,1];
-const stone=0,metal=1,wood=2,lumen=3,velvet=4,oak=5,rug=7,enamel=8,flag=9,
+const stone=0,metal=1,wood=2,lumen=3,velvet=4,rug=7,enamel=8,flag=9,
   bay=11,sign=12,hide=13,gate=14,fire=15,bulb=16,gem=17,pine=18,wick=19;
 const umber=0x613720,ebony=0x281821,iron=0x28232b,brass=0x956139,gold=0xe6a24d,
   slate=0x58505a,teal=0x134448,wine=0x521c39;
@@ -145,8 +145,7 @@ export function furnishLounge(mesh){
   }
   const {north,east,south,upperJamb,lowerJamb}=cabin.range;
   const end=north[0]+north[2],edge=east[0],foot=south[1];
-  // World-space grain and one continuous surface beneath both rooms.
-  paint(1030,0,end-1030,foot+south[3],0,oak);
+  // The ship's continuous deck runs under the entire interior.
   paint(1355,353,930,734,2,rug,[20,18,1860,1468]);
   paint(2328,553,604,154,2,rug,[16,1518,1208,308]);
   // A narrow brass sill follows the room seam. No raised tread crosses the lane.
@@ -159,7 +158,10 @@ export function furnishLounge(mesh){
   }
   // Continue the same planking, mouldings and clamped header past the doorway.
   const rear=(1030+end)/2;
-  block(rear,198,-10,end-1030,48,540,0x241815,wood);
+  block(rear,211,-10,end-1030,24,342,0x241815,wood);
+  // Cap the cutaway at the same projected edge as the port walkway.
+  block(rear,230,341,end-1030,22,10,0x412519,wood,0,2);
+  block(rear,218,347,end-1030,4,4,brass,metal);
   for(let i=0;1050+i*39.4<end;i++){
     block(1050+i*39.4,225,0,38.5,19,355,i%3?0x442721:0x372323,wood,0,1);
   }
@@ -176,7 +178,7 @@ export function furnishLounge(mesh){
   const returnX=edge+east[2]/2;
   for(const x of [1059,1472,2164,2591,3120,3700,returnX]){
     pillar(x,269,320,46);
-    for(const s of sides)if(x+s*112<end)scroll(t=>[x+s*(22+90*t*t),280,218+86*(2*t-t*t)],13,10,0x542f20,wood);
+    for(const s of sides)if(x+s*112<end&&x+s*112>1030)scroll(t=>[x+s*(22+90*t*t),280,218+86*(2*t-t*t)],13,10,0x542f20,wood);
     sconce(x,294,171,1.25);
   }
   const middle=(1028+end)/2;
@@ -204,37 +206,49 @@ export function furnishLounge(mesh){
       if(!thin&&j>320)lamp(x+42,j,58,.92);
     }
   }
-  sideWall(1060,0,foot,60);
+  const {west,westLower}=cabin.quarter;
+  const {eastLower}=cabin.range;
   for(const [x,y,w,h] of [upperJamb,lowerJamb])sideWall(x+w/2,y,Math.min(y+h,foot),w);
-  // Match the straight return to the near rail, sharing its corner post.
-  sideWall(returnX,260,foot,east[2],true);
-  for(let y=454;y<foot;y+=204){
-    pillar(returnX,y,127,49);
-    lamp(returnX,y,127,1);
-    for(const d of sides){
-      const v=y+d*57;
-      block(returnX,v,71,70,19,7,iron,metal,0,1.5);
-      block(returnX,v,78,66,11,2,brass,metal);
-      for(const s of sides)column(returnX+s*24,v,80,3,2,2,gold);
+  for(const [x,y,w,h] of [west,westLower,east,eastLower]){
+    const cx=x+w/2,exit=y===north[3]?y+h:y;
+    sideWall(cx,y,Math.min(y+h,foot),w,true);
+    const count=Math.ceil(h/210);
+    for(let i=1;i<=count;i++){
+      const v=exit+(y===north[3]?-1:1)*(24+(i-1)*h/count);
+      pillar(cx,v,105,44);lamp(cx,v,105,.93);
     }
+    block(cx,exit,0,w,10,70,brass,metal,0,2);
+  }
+  // Flush brass grates at the four outside doors leave the deck clear.
+  for(const x of [1060,returnX])for(const s of sides){
+    block(x+31*s,653,.2,3,284,1,brass,metal);
+    for(let j=-4;j<=4;j++)column(x+31*s,653+j*29,1,2.1,1.7,1,gold);
   }
   // Wrap the upper beam in a capped post so it ends flush with the rail.
-  block(returnX,228,284,72,61,142,0x42241b,wood,0,2);
-  for(const x of [edge+4,end-5])block(x,259,283,4,5,143,brass,metal,0,1);
-  for(const h of [299,357,413]){
+  block(returnX,246,284,72,36,75,0x42241b,wood,0,2);
+  for(const x of [edge+4,end-5])block(x,259,283,4,5,76,brass,metal,0,1);
+  for(const h of [299,344]){
     block(returnX,254,h,72,22,18,iron,metal,0,2);
     for(const s of sides)ball(returnX+s*23,267,h+9,3,3,3,gold);
   }
-  // Carved return along the port side, bridging the keel to the stern.
-  for(const y of [216,484,708,932,1156]){
-    for(const side of sides){
-      const curve=t=>[1056-39*sin(t*PI),y+side*(4+104*t),86-20*t];
-      scroll(curve,19,7,0x563623,wood);
-      scroll(t=>along(curve(t),6.4),19,1.1,brass);
-      for(let j=1;j<5;j++)ball(...along(curve(j*.2),7),2.6,2.6,2,gold,metal,6,3);
+  // Lash chests and casks against the end bulkheads, outside the two gates.
+  for(const [left,y,width] of cabin.ship.cargo){
+    const s=left<1030?1:-1,x=left+width/2;
+    const caskY=y+(y<600?55:96),chestY=y+(y<600?124:28);
+    barrel(x+s*14,caskY,0,31);
+    barrel(x-s*27,caskY+33,0,19);
+    barrel(x-s*28,caskY-19,0,18);
+    block(x,chestY,1,80,43,33,0x553623,wood,0,2);
+    tube([x-40,chestY,32],[x+40,chestY,32],22,22,0x533320,wood,14);
+    for(const d of sides){
+      const u=x+d*28;
+      block(u,chestY,0,6,46,33,brass,metal,0,1);
+      tube([u-3,chestY,32],[u+3,chestY,32],23,23,brass,metal,14);
     }
-    block(1058,y,86,59,23,10,iron,metal,0,2);
-    for(const d of sides)column(1058+d*19,y,96,3,2,2,gold,metal,7);
+    block(x,chestY+23,17,14,4,19,gold,metal,0,1.3);
+    const top=caskY+4;
+    lamp(x+s*14,top,74,.86);
+    scroll(t=>[x-s*14+(18+t*9)*cos(t*6*PI),chestY+13*sin(t*6*PI),55-5*t],68,2.4,0xb18352,wood);
   }
   for(const [a,b] of [[1075,1450],[2190,2560],[2620,3096],[3724,returnX-24]]){
     rope([a,290,285],[b,290,285],65,3.1);
@@ -312,14 +326,16 @@ export function furnishLounge(mesh){
   for(const x of [2372,2557])column(x,538,0,4,3,43,brass);
   plaque(2465,542,18,207,1);
   plaque(2756,540,18,142,2);
-  for(const x of [1106,1348,1572,1850,2100,2360,2561]){
-    pillar(x,1280,56,39);lamp(x,1280,56,.85);
-  }
-  const railStart=1050;
-  block((railStart+end)/2,foot+47,0,end-railStart,79,31,0x36211b,wood,0,3);
-  const posts=Array.from({length:7},(_,i)=>2660+i*232);
-  for(const x of posts){
-    pillar(x,foot+40,56,39);lamp(x,foot+40,56,.85);
+  const intervals=[];
+  for(const [x,y,w] of [cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn]){
+    block(x+w/2,y+47,0,w,79,31,0x36211b,wood,0,3);
+    block(x+w/2,y+80,31,w,4,3,brass,metal);
+    const n=Math.ceil((w-52)/251),step=(w-52)/n;
+    for(let i=0;i<=n;i++){
+      const u=x+26+step*i;
+      if(u<end-55){pillar(u,1280,56,39);lamp(u,1280,56,.85)}
+      if(i)intervals.push([u-step,step]);
+    }
   }
   // Square end cap joins both rails, including the projected height of the east wall.
   block(returnX,foot+35,0,east[2],70,67,0x462920,wood,0,2);
@@ -750,9 +766,7 @@ export function furnishLounge(mesh){
       if(j%3===0)ball(...along(p,7),2.6,2.6,2.6,j%6?0xffbe52:0xb71e2a,j%6?bulb:metal,6,4);
     }
   }
-  for(let i=0;i<6;i++)garland(1106+240*i,240);
-  posts.push(returnX);
-  for(let i=1;i<posts.length;i++)garland(posts[i-1],posts[i]-posts[i-1]);
+  for(const [start,span] of intervals)garland(start,span);
   // A brass armillary and coiled rope by the port bulkhead.
   column(1158,858,0,32,28,12,umber,wood,12);
   column(1158,858,12,14,9,47,brass);

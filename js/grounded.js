@@ -1,18 +1,19 @@
 import {loadKraken} from './stern.js';
 import {cabinFinish,krakenScreen} from "./nocturne.js";
 import {winterCabin,winterLife} from "./hearth.js";
-import {metal,stud,barrel,mast,rope,oak,lantern} from "./shipyard.js";
+import {metal,stud,barrel,mast,rope} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
 import {HUB_MAPS,REFIT_TV,deckSofas} from "./map.js";
 import {seat} from "./lounge.js";
 import {cabin} from "./cabin.js";
+import {shipRail,deckBases,deckGuns} from "./ship.js";
 
 const {north,east,south}=cabin.range;
 
-const carving=new Image(), lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
+const lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
 export async function loadSaloon(){
-  const art=[[carving,"transom"],[lounge,"grounded"],[gallery,"gallery"],[tree,"festive-tree"],[broadcastArt,"dreadwake"]];
+  const art=[[lounge,"grounded"],[gallery,"gallery"],[tree,"festive-tree"],[broadcastArt,"dreadwake"]];
   await Promise.all([loadKraken(),...art.map(([image,file])=>{
     if(!image.src)image.src="img/"+file+".webp";
     return image.decode();
@@ -42,7 +43,7 @@ const treeLights=treeBulbs.map(([x,y])=>[2360+x*.238,124+y*.238]);
 const strings=[];
 for(const [a,b,y,sag] of [[1090,1425,26,38],[1425,1660,26,30],[1660,1980,26,42],
   [1980,2215,26,30],[2215,2560,26,38],[1090,1600,1238,16],
-  [1600,2040,1238,16],[2040,2580,1238,16]]){
+  [1600,1876,1238,16],[2074,2580,1238,16]]){
   const n=Math.round((b-a)/22);
   for(let i=1;i<n;i++){
     const u=i/n;
@@ -145,8 +146,20 @@ function anchorLight(c,t){
 
 export function paintSaloon(c){
   c.save();
+  // Older seasonal overlays span the bulkheads. Leave both pairs of
+  // exterior doors clear while the WebGL scene is still loading.
+  c.beginPath();c.rect(1030,0,3290,1340);
+  for(const [a,b] of [[cabin.quarter.south,cabin.quarter.southReturn],[south,cabin.range.southReturn]]){
+    const edge=a[0]+a[2];
+    c.rect(edge,a[1],b[0]-edge,a[3]);
+  }
+  for(const [a,b] of [[cabin.quarter.west,cabin.quarter.westLower],[east,cabin.range.eastLower]]){
+    const edge=a[1]+a[3];
+    c.rect(a[0],edge,a[2],b[1]-edge);
+  }
+  c.clip("evenodd");
   // Recessed planking and heavy internal ribs, with the original gun rack above the range.
-  for(const [x,y,w,h] of [[1030,0,1580,281],[1030,1240,3290,100],[1030,0,60,1340],[4248,0,72,1340]]){
+  for(const [x,y,w,h] of [...Object.values(cabin.quarter),...Object.values(cabin.range)]){
     c.fillStyle="#130f1799";c.fillRect(x,y,w,h);
     for(let i=0;i<w;i+=46){
       c.fillStyle=metal(c,x+i,46,true);c.globalAlpha=.13;
@@ -171,8 +184,9 @@ export function paintSaloon(c){
   c.fillStyle=wash(c,281,383,"#05050bc4","#03080a00");c.fillRect(1030,281,3290,102);
   c.fillStyle=wash(c,1140,1240,"#070b1200","#0a0613c4");c.fillRect(1030,1140,3290,100);
   for(const [x,y,length,angle] of [[1048,25,1550,0],[1048,266,1550,0],
-    [1048,1252,3250,0],[1048,1325,3250,0],[1060,25,1300,Math.PI/2],
-    [east[0]+east[2]/2,north[3],south[1]+85-north[3],Math.PI/2],[2610,0,360,Math.PI/2],[2610,864,461,Math.PI/2]]){
+    ...[cabin.quarter.west,cabin.quarter.westLower,east,cabin.range.eastLower].map(([x,y,w,h])=>[x+w/2,y,h,Math.PI/2]),
+    ...[cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn].map(([x,y,w])=>[x,y+34,w,0]),
+    [2610,0,360,Math.PI/2],[2610,864,461,Math.PI/2]]){
     beam(c,x,y,length,angle);
   }
   winterCabin(c);
@@ -294,10 +308,6 @@ function loungeLife(c,scene){
       glow(c,2493+Math.cos(a)*r,335+Math.sin(a)*r-.86*z,11,"#ff991f94");
     }
   }
-  c.globalAlpha=.84;
-  for(const y of [484,708,932,1156]){
-    glow(c,1102,y,30,"#06c7cb64");
-  }
   c.globalAlpha=.81;
   for(const [x,y] of [[1154,297],[1398,297],[1204,108],[1733,686],[1907,598]]){
     glow(c,x,y,36+3*Math.cos(7*t+x),"#ffad373d");
@@ -374,113 +384,36 @@ function tvLife(c,scene,t){
   c.restore();
 }
 
-// Only the stern remains curved. The practice room ends at the square east rail.
-let stern;
-function sternCompartment(){
-  const image=document.createElement("canvas");
-  image.width=568;image.height=1340;
-  const c=image.getContext("2d");
-  c.translate(image.width,0);c.scale(-1,1);
-  const hull=new Path2D("M-8 21 Q400 54 476 320 Q568 670 476 1020 Q400 1286 -8 1319");
-  c.lineCap="round";
-  function trace(path,colors){
-    for(const [w,color] of colors){
-      c.strokeStyle=color;c.lineWidth=w;c.stroke(path);
-    }
+// Keep the full walkable silhouette during WebGL startup or context loss.
+let outline;
+export function drawShipFallback(c,room,wood,x,y,w,h,t){
+  if(!outline){
+    outline=new Path2D();
+    for(const p of shipRail)outline.lineTo(p.x,p.y);
+    outline.closePath();
   }
-  trace(hull,[[42,"#09131a"],[34,"#c18a48"],[30,"#3e201b"]]);
-  c.save();c.clip(hull);
-  oak(c,image.width,1340);
-  c.fillStyle="#130c1a8c";c.fillRect(0,0,image.width,1340);
-  for(const [x,length] of [[81,1340],[237,1340],[400,1340],[555,1340],[694,1340]]){
-    beam(c,x,0,length,Math.PI/2);
-    for(const d of [-1,1])beam(c,x,670,250,d*.8);
-  }
-  const shade=c.createLinearGradient(0,0,0,1340);
-  shade.addColorStop(0,"#040612d9");shade.addColorStop(.5,"#0f102029");shade.addColorStop(1,"#050312cd");
-  c.fillStyle=shade;c.fillRect(0,0,image.width,1340);
-  trace(hull,[[170,"#08061277"],[132,"#39211b"],[123,"#b17b42"],[118,"#2b1b19"],
-    [90,"#825136"],[80,"#492a22"],[57,"#120e16"],[42,"#bd8749"],[36,"#663523"],[12,"#39201b"]]);
-  for(const d of [-1,1]){
-    c.save();c.translate(0,670);c.scale(1,d);
-    for(let i=0;i<3;i++){
-      const path=new Path2D("M0 580 Q400 533 435 35");
-      c.translate(-11,0);trace(path,[[6,"#291517"],[3,"#d4a967"]]);
-    }
-    for(let j=0;j<3;j++){
-      c.save();c.translate(55+j*57,410-(j%2)*44);c.scale(1,d);barrel(c,0,0);c.restore();
-    }
-    c.restore();
-  }
-  const deep=c.createRadialGradient(221,670,90,221,670,610);
-  deep.addColorStop(0,"#020913");deep.addColorStop(.59,"#0e1020ed");deep.addColorStop(1,"#0108177a");
-  c.fillStyle=deep;c.fillRect(0,0,544,1340);
-  glow(c,254,585,358,"#5d74c046");
-  for(const y of [195,490,850,1145]){
-    lantern(c,59,y);glow(c,59,y,120,"#ff9b354c");
-  }
-  c.restore();
-  return image;
-}
-
-// Leave the cutaway square at the two practice corners.
-const waterline=new Path2D(
-  "M1030 1 H4320 V1339 H1030 Q614 1306 534 1025 "+
-  "Q440 670 534 315 Q614 34 1030 1Z"
-);
-export function drawCabinEnds(c,left,right,t){
   c.save();
-  c.lineJoin="miter";
-  function rim(width,color){
-    c.strokeStyle=color;c.lineWidth=width;c.stroke(waterline);
+  c.fillStyle="#082838";c.fillRect(x,y,w,h);
+  c.lineJoin="round";
+  for(const [width,col] of [[95,"#15101b"],[83,"#97633a"],[77,"#41251c"],[10,"#98643d"]]){
+    c.strokeStyle=col;c.lineWidth=width;c.stroke(outline);
   }
-  // Submerged keel, shifting teal fringe and broken foam along the planks.
-  for(const [width,col] of [[214,"#01071b18"],[166,"#000c1c32"],[128,"#020d1e65"],[98,"#01647667"],[80,"#1ac7c673"]])rim(width,col);
-  for(const [width,col] of [[67,"#06121c"],[60,"#28363a"],[53,"#100e17"],[47,"#45262a"],[40,"#94613a"],[36,"#24191c"],[24,"#684127"],[20,"#211722"],[12,"#bc8853"]])rim(width,col);
-  for(const d of [-1,1]){
-    c.save();c.translate(0,d===1?1340:0);c.scale(1,d);
-    for(let x=1048;x<4310;x+=132){
-      if(x<left-100||x>right+100)continue;
-      c.fillStyle="#10151c";c.fillRect(x-9,0,18,30);
-      c.fillStyle=metal(c,x-7,14);c.fillRect(x-7,0,14,27);
-      stud(c,x,16);
-      if((x-1048)%396===0){
-        c.save();c.translate(x,39);c.scale(1,1.35);
-        glow(c,0,0,66,"#ffaf5538");c.restore();
-      }
-    }
-    const start=Math.max(1030,Math.floor(left/8)*8-24),end=Math.min(4320,right+24);
-    for(let layer=0;layer<3;layer++){
-      const swell=x=>Math.sin(x*.027+t*1.52+d)+.52*Math.cos(x*.054-t*2+layer)+.3*Math.sin(x*.13+t);
-      c.beginPath();
-      for(let x=start;x<end;x+=4){
-        const y=40+layer*11+(4+3*layer)*swell(x)+1.15*Math.sin(x*.27+t+layer);
-        if(Math.sin(x*.019-t+layer*7)+.4*Math.cos(x*.123+t)<layer*.38-.8)c.moveTo(x,y);
-        else c.lineTo(x,y);
-      }
-      c.lineWidth=7-layer*2;c.strokeStyle=["#3fffea42","#31cdd536","#56dce22d"][layer];c.stroke();
-      c.lineWidth=1.6;c.strokeStyle=["#baffea91","#88edf657","#83fff838"][layer];c.stroke();
-    }
-    for(let i=0;i<273;i++){
-      const x=1030+i*12+6*Math.sin(i+t);
-      if(x<left-40||x>right+40)continue;
-      const a=i*5.7+t*1.65;
-      const y=46+6*Math.sin(a)+6*Math.cos(.29*i+t)+i%7*3;
-      c.fillStyle=i%3?"#8afff6":"#edffff";
-      c.globalAlpha=.31+.28*Math.cos(a);
-      c.beginPath();c.ellipse(x,y,1+i%6,.7+i%3*.43,.17*Math.cos(a),0,Math.PI*2);c.fill();
-    }
-    c.restore();
+  c.clip(outline);
+  if(wood){
+    const tile=c.createPattern(wood,"repeat");
+    tile.setTransform(new DOMMatrix().scale(844/wood.naturalWidth,737/wood.naturalHeight));
+    c.fillStyle=tile;
+  }else c.fillStyle="#37212a";
+  c.fillRect(x,y,w,h);
+  c.drawImage(room,0,0);
+  for(const [u,v] of cabin.ship.cargo){
+    barrel(c,u+33,v+54);barrel(c,u+62,v+119);
   }
-  c.restore();
-}
-
-export function drawSternFallback(c){
-  stern??=sternCompartment();
-  c.drawImage(stern,1030-stern.width,0);
-  c.save();
-  c.translate(786,670);
-  c.rotate(Math.PI/2);
-  c.drawImage(carving,-420,-194,840,388);
+  for(const b of deckBases){
+    c.fillStyle="#221d22";c.strokeStyle="#b88049";c.lineWidth=6;
+    c.beginPath();c.arc(b.x,b.y,b.r,0,2*Math.PI);c.fill();c.stroke();
+    glow(c,b.x,b.y,70+5*Math.sin(t),"#43e6d994");
+  }
+  for(const [u,v] of deckGuns){c.fillStyle="#251a20";c.fillRect(u-36,v-57,72,114)}
   c.restore();
 }

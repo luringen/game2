@@ -363,7 +363,7 @@ function bar(c,h,w,height){
   vitals(c,h,w,art);
   c.save();c.translate(w/2,height-8);
   const scale=Math.min(1,w/(h.touch?1060:670),height/575);c.scale(scale,scale);
-  const practice=h.lounge&&inPractice(f.x);
+  const practice=h.lounge&&inPractice(f.x,f.y);
   plaque(c,"panel",-245,practice?-128:-154,490,34);
   if(!practice){
     const ratio=level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
@@ -402,7 +402,7 @@ function bar(c,h,w,height){
 }
 function header(c,h,w){
   if(h.lounge){
-    if(!inPractice(h.player.x))lobbyTitle(c,w);
+    if(!inPractice(h.player.x,h.player.y))lobbyTitle(c,w);
     if(h.player.drain>0)label(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",w/2,65,14,mint);
     return;
   }

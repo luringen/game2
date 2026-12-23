@@ -40,7 +40,7 @@ class BelowDeck(TestCase):
             sim=heroes.Arena(server,room,True)
             self.assertFalse(server.public_packs(room))
             self.assertTrue(server.clear_shot(room,(2220,640),(4200,640)))
-            for x,y in [(3410,270),(4270,640),(3410,1260),(2610,330),(2610,900)]:
+            for x,y in [(3410,270),(4270,450),(3410,1260),(2610,330),(2610,900)]:
                 self.assertTrue(sim.blocked(x,y,7))
                 self.assertFalse(server.clear_shot(room,(3410,640),(x,y)))
                 a.update(last_state=0,x=3410,y=640)
@@ -51,6 +51,41 @@ class BelowDeck(TestCase):
                 await server.on_state(room,a,dict(x=x,y=640))
                 self.assertEqual(server.position(a),(x,640))
         asyncio.run(run())
+
+    def test_lobby_ship_walkways_and_rail(self):
+        room=server.fresh_room()
+        p=server.new_player(room,"one","one",(1820,462),look="jarl")
+        room["players"]["one"]=p
+        sim=heroes.Arena(server,room,True)
+        # Exercise movement packets on both walks, across both ends, and
+        # through all four door openings. Keep the centre of each base solid.
+        async def run():
+            for x,y in [(1060,640),(1975,1280),(3712,1280),(4284,640),(500,-81),
+                        (1610,-178),(2890,-180),(4350,-120),(5010,656),
+                        (4530,1500),(3400,1470),(1140,1460),(345,670)]:
+                self.assertFalse(sim.blocked(x,y,20),(x,y))
+                self.assertTrue(sim.rewind_clear(x,y))
+                self.assertTrue(sim.valid_gate(x,y))
+                p["last_state"]=0
+                await server.on_state(room,p,dict(x=x,y=y))
+                self.assertEqual(server.position(p),(x,y))
+            for x,y in [(20,650),(5610,670),(2200,-470),(3200,1820),
+                        (1039,850),(2550,-40),(2180,-332),(4820,670),(559,670)]:
+                self.assertTrue(sim.blocked(x,y,20),(x,y))
+                self.assertFalse(sim.valid_gate(x,y))
+                p["last_state"]=0
+                await server.on_state(room,p,dict(x=x,y=y))
+                self.assertEqual(server.position(p),(345,670))
+        asyncio.run(run())
+        for x,y,nx,ny in server.SHIP_PLANES:
+            self.assertFalse(server.off_ship(x,y,0))
+            self.assertTrue(server.off_ship(x+nx*19,y+ny*19,20))
+        self.assertFalse(server.clear_shot(room,(4560,670),(5150,670)))
+        self.assertTrue(server.clear_shot(room,(4560,430),(5150,430)))
+        p.update(x=2700,y=-180)
+        sim.push(p,-math.pi/2,1200)
+        self.assertFalse(server.off_ship(*server.position(p),20))
+        self.assertLess(p["y"],-375)
 
     def test_shared_lobby_and_private_matches(self):
         async def run():

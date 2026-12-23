@@ -2,6 +2,7 @@ import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} f
 import {lantern} from "./shipyard.js";
 import {templeLight} from "./temple.js";
 import {deckSky} from "./voyage.js";
+import {clipShip} from "./ship.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
 const blooms=new Map();
 function pool(c,x,y,r,color,alpha){
@@ -173,7 +174,8 @@ export function lightDeck(c,g,left,top,w,h,lounge3D=false){
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
-  if(!g.port){c.beginPath();const start=g.grounded?1030:origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
+  if(g.grounded)clipShip(c);
+  else if(!g.port){c.beginPath();const start=origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
   if(!g.port&&!lounge3D){

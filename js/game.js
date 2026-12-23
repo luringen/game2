@@ -6,8 +6,8 @@ import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
-import {drawCabinEnds,drawSternFallback} from "./grounded.js";
-import {cabinOutline} from "./quarters.js";
+import {drawShipFallback} from "./grounded.js";
+import {shipContact} from "./ship.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
 import {battleArt,weaponArt} from "./battle.js";
@@ -46,6 +46,7 @@ import {
   drawHud,
   drawRoomLife,
   buildHubCanvas,
+  SPRITES,
   drawBeachLife,
 } from "./draw.js";
 
@@ -140,6 +141,7 @@ function beamPoint(b,x,y){
   return {x:u*b.cos+v*b.sin,y:v*b.cos-u*b.sin};
 }
 function circleHitsBox(x, y, r, box) {
+  if(box.base)return Math.hypot(x-box.base.x,y-box.base.y)<r+box.base.r;
   if(box.local){
     if(x+r<=box.x||x-r>=box.x+box.w||y+r<=box.y||y-r>=box.y+box.h)return false;
     const p=beamPoint(box,x,y);
@@ -176,6 +178,7 @@ function pushOutCircle(ent, spot) {
 }
 
 function pushOut(ent, box) {
+  if(box.base)return pushOutCircle(ent,box.base);
   if(box.local){
     const p=beamPoint(box,ent.x,ent.y);
     p.r=ent.r;
@@ -1220,6 +1223,7 @@ export class Game {
       return false;
     }
     if (this.place === "hub") {
+      if(shipContact(b.x,b.y,b.r))return true;
       if(!b.cosmetic && practiceHit(this,b.x,b.y,20+b.r,b.damage)){
         if(b.weapon==="arc"){
           const q=this.range.find(q=>q.hp&&Math.hypot(q.x-b.x,q.y-b.y)>28&&Math.hypot(q.x-b.x,q.y-b.y)<=205);
@@ -1661,6 +1665,7 @@ export class Game {
         }
       }
       if(this.place==="arena"&&this.mode==="dm")hullContact(ent.x,ent.y,ent.r,ent);
+      if(this.place==="hub")shipContact(ent.x,ent.y,ent.r,ent);
       if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
         [ent.x,ent.y]=ent.shore;
       }
@@ -2698,7 +2703,7 @@ export class Game {
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
         if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<this.bounds.minY+8||g.y>this.bounds.maxY-8||
-           (this.place!=="hub"&&(this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8)))||inPalm(g.x,g.y,8)||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+           (this.place==="hub"?shipContact(g.x,g.y,8):((this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)))||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -3019,6 +3024,7 @@ export class Game {
         if(circleHitsBox(x+dx*i,y+dy*i,r,box)){nearest=i;anchor=!box.noGrapple;break}
       }
     }
+    if(this.place==="hub"&&shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7))return null;
     if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
@@ -3445,13 +3451,15 @@ export class Game {
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
-    let lounge3D=false;
+    const lounge3D=this.grounded&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
-    if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
+    if(this.grounded){
+      if(!lounge3D)drawShipFallback(ctx,this.room,SPRITES.oak,left,top,2*halfW,2*halfH,this.calm?0:this.time);
+    }else if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
     else if(this.room.temple){
       if(!this.v2)outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
     }
-    else if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    else if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);
@@ -3462,29 +3470,13 @@ export class Game {
       }
       else{
         if(inset)hull(ctx,this.calm?0:this.time);
-        if(this.grounded){
-          drawCabinEnds(ctx,left,left+2*halfW,this.calm?0:this.time);
-          // The header beam rises above the walkable deck. Clip actors to
-          // the hull only after projecting the roof and the rear windows.
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0,top,1030,2*halfH);
-          ctx.rect(1030,-156,width-1030+480,height+156+480);
-          ctx.clip();
-          lounge3D=!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
-          ctx.restore();
-          if(!lounge3D&&left<1030)drawSternFallback(ctx);
-          ctx.beginPath();ctx.rect(1030,0,width-1030,height);
-        }
-        else if(this.place==="hub")cabinOutline(ctx,width);
-        else{ctx.beginPath();ctx.rect(inset,0,width,height)}
+        ctx.beginPath();ctx.rect(inset,0,width,height);
         ctx.clip();
       }
     }
-    if(!indoor&&!this.port&&!this.v2&&!lounge3D){
+    if(!indoor&&!this.port&&!this.v2&&!this.grounded){
       const world=!dm&&this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
       if(!world)ctx.drawImage(this.room,dm?DM_X:0,0);
-      else if(this.grounded)lounge3D=true;
     }
     if(dm){
       const world={left,top,right:left+2*halfW,bottom:top+2*halfH},t=this.calm?0:this.time;
