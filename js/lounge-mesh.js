@@ -871,12 +871,6 @@ export function furnishLounge(mesh,rise){
     garland(start,span);
   }
   section(null);
-  // A brass armillary and coiled rope by the port bulkhead.
-  column(1158,858,0,32,28,12,umber,wood,12);
-  column(1158,858,12,14,9,47,brass);
-  ball(1158,858,73,28,28,28,teal,metal,14,9);
-  for(const a of [-.6,.65,1.57]){
-    scroll(t=>[1158+cos(t*tau)*39,858+sin(t*tau)*39*cos(a),73+sin(t*tau)*39*sin(a)],32,1.6,gold);
-  }
+  // Coiled rope by the port bulkhead.
   scroll(t=>[1134+(14+t*17)*cos(34*t),383+(14+t*17)*sin(34*t),10-t*4],134,3.8,0x936b49,wood);
 }

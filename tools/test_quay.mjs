@@ -71,6 +71,12 @@ for(const [kind,x,y,width,height] of [
   if(kind==="hub"){
     const materials=new Set(),motion=new Set(),portal=HUB_MAPS[0];
     const [x0,,span]=cabin.walls[0],blocks=hubBlocks();
+    {
+      const [x,y,w,h]=cabin.tables[0];
+      const top=y-Math.round(51*RISE*w/272);
+      assert(blocks.some(b=>b.x===x&&b.y===top&&b.w===w&&b.y+b.h===y+h));
+    }
+    assert(!blocks.some(b=>1158>=b.x&&1158<=b.x+b.w&&858>=b.y&&858<=b.y+b.h));
     const bases=blocks.filter(b=>b.base).map(b=>b.base);
     const blocked=(x,y)=>bases.some(b=>Math.hypot(x-b.x,y-b.y)<b.r+20);
     assert(blocked(4820,505)&&blocked(4910,502));

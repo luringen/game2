@@ -44,6 +44,16 @@ class BelowDeck(TestCase):
         for x,y in [(640,610),(640,670),(640,740),(478,670),(559,540),(559,800)]:
             self.assertFalse(sim.blocked(x,y,20),(x,y))
 
+    def test_lounge_globe_clearance_and_table_edges(self):
+        sim=heroes.Arena(server,server.fresh_room(),True)
+        for y in range(780,931,5):
+            self.assertFalse(sim.blocked(1158,y,20))
+        for x,y,w,h,rise in server.CABIN["tables"]:
+            for u in (x+24,x+w/2,x+w-24):
+                self.assertFalse(sim.blocked(u,y-rise-21,20))
+                self.assertTrue(sim.blocked(u,y-rise,20))
+                self.assertFalse(sim.blocked(u,y+h+21,20))
+
     def test_cabin_seats_and_range_walls(self):
         async def run():
             room=server.fresh_room()
@@ -151,13 +161,13 @@ class BelowDeck(TestCase):
         room["players"]["one"]=p
         async def run():
             # The old doors and furniture positions must not leave ghost walls.
-            for x,y in [(1490,600),(2150,600),(1820,648),(2610,790),(1665,1280),
+            for x,y in [(1490,600),(2150,600),(1820,639),(1158,858),(2610,790),(1665,1280),
                         (3260,1280),(3260,735),(3560,735),(3550,1280),(3410,965)]:
                 self.assertFalse(sim.blocked(x,y,20),(x,y))
                 p["last_state"]=0
                 await server.on_state(room,p,dict(x=x,y=y))
                 self.assertEqual(server.position(p),(x,y))
-            for x,y in [(1490,893),(2150,893),(1820,848),(2852,395),(2852,1163),
+            for x,y in [(1490,893),(2150,893),(1820,648),(1820,848),(2852,395),(2852,1163),
                         (3410,735),(3930,302),(2610,612),(3740,1280),(2050,1280)]:
                 self.assertTrue(sim.blocked(x,y,20),(x,y))
                 self.assertFalse(sim.valid_gate(x,y))

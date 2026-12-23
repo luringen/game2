@@ -1,5 +1,7 @@
 // Shared by the renderer, practice simulation and seat reservation checks.
 // The three lower caps cover the projected wall tops, up to their foundations.
+// Fifth table value extends collision to the projected back edge in the lounge.
+// Keep the practice table's existing sightline clear.
 export const cabin = {
   "ship":{
     "axis":670,
@@ -18,7 +20,7 @@ export const cabin = {
     {"x":2700,"y":344,"w":304,"h":102,"turn":0,"faceY":1,"places":3},
     {"x":2700,"y":1112,"w":304,"h":102,"turn":0,"faceY":-1,"places":3}
   ],
-  "tables":[[1684,704,272,164],[3308,673,204,123]],
+  "tables":[[1684,704,272,164,44],[3308,673,204,123,0]],
   "rugs":[[1355,368,930,818],[3190,347,440,786]],
   "runner":[2332,678,604,154],
   "practiceBots":[[3796,428],[3966,428],[4136,428],[3796,1174],[3966,1174],[4136,1174]],
@@ -34,8 +36,7 @@ export const cabin = {
     "south":[1030,1240,610,100],
     "southReturn":[2000,1240,610,100],
     "trees":[1090,1155,120,85],
-    "parcels":[2440,1155,155,85],
-    "globe":[1129,834,58,53]
+    "parcels":[2440,1155,155,85]
   },
   "range":{
     "north":[2610,0,544,281],

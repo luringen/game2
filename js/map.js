@@ -274,7 +274,8 @@ export function freeSeat(f,players){
 export function hubBlocks(){
   return [
     ...HUB_MAPS,...deckSofas.map(s=>({...s,noGrapple:!!s.faceY})),
-    ...cabin.tables.map(b=>({...rect(b),noGrapple:inPractice(b[0],b[1])})),...cabin.walls.map(rect),
+    ...cabin.tables.map(([x,y,w,h,rise])=>({x,y:y-rise,w,h:h+rise,noGrapple:inPractice(x,y)})),
+    ...cabin.walls.map(rect),
     ...Object.values(cabin.quarter).map(rect),...rangeWalls,
     ...cabin.ship.cargo.map(rect),
     {...rect(cabin.ship.vault),noGrapple:true},
