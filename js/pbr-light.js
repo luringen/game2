@@ -1,5 +1,5 @@
 import {link} from "./captain-pass.js";
-import {shadowFragment} from "./quay-shaders.js";
+import {shadowFragment,mountVertex} from "./quay-shaders.js";
 
 // A finite local probe for an open ship at sunset. Convolve the existing
 // harbour image, wood and bright window apertures once, never per game frame.
@@ -112,10 +112,11 @@ export function bakeProbe(gl){
 
 const shadowVS=`#version 300 es
 layout(location=0) in vec3 position;
+${mountVertex}
 uniform vec4 lamp;
 uniform int face;
 void main(){
-  vec3 v=position-lamp.xyz;
+  vec3 v=mounted(position)-lamp.xyz;
   vec3 q=face<2?v.yzx:face<4?v.zxy:v;
   float w=(face%2==0?1.:-1.)*q.z;
   gl_Position=vec4(q.xy,w-2.*lamp.w,w);
@@ -151,7 +152,7 @@ function casterCells(mesh){
   return {indices:collected.subarray(0,start),cells:[...groups.values()]};
 }
 
-export function bakeLocal(gl,mesh){
+export function bakeLocal(gl,mesh,battery){
   const program=link(gl,shadowVS,shadowFragment),depth=gl.createTexture();
   const target=gl.createFramebuffer(),size=128;
   gl.bindFramebuffer(gl.FRAMEBUFFER,target);
@@ -173,6 +174,7 @@ export function bakeLocal(gl,mesh){
   for(const [index,[x,y,z,k]] of mesh.lights.entries()){
     const r=265*k;
     const visible=cells.filter(c=>c.x1>=x-r&&c.x0<=x+r&&c.y1>=y-r&&c.y0<=y+r);
+    const guns=battery?.select(x-r,y-r,x+r,y+r);
     gl.uniform4f(lamp,x,y,z,24*k);
     gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,depth,0,index);
     check(gl);gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -180,6 +182,7 @@ export function bakeLocal(gl,mesh){
       gl.viewport((i>>1)*size,(i&1)*size,size,size);
       gl.uniform1i(face,i);
       for(const cell of visible)gl.drawElements(gl.TRIANGLES,cell.count,gl.UNSIGNED_INT,4*cell.start);
+      if(guns)battery.draw();
     }
   }
   gl.disable(gl.POLYGON_OFFSET_FILL);

@@ -190,6 +190,11 @@ Surface surface(vec3 n){
   return m;
 }
 vec3 emission(Surface m,vec3 eye){
+  if(kind>=32&&factors.w>0.){
+    // Only the two eye inlays in the figurehead's albedo are cyan.
+    float eyes=smoothstep(.018,.28,min(m.color.g,m.color.b)-m.color.r);
+    return factors.w*eyes*vec3(.008,1.,.86);
+  }
   float pulse=.95+.05*sin(time*5.2+pos.x*.035);
   if(style==7){
     if(pos.z<-83.){
@@ -238,12 +243,7 @@ void main(){
     // Thin cloth transmits the afternoon light from the back.
     light+=m.color*(.105+.23*max(0.,dot(-n,sunDir())));
   }
-  if(kind==28){
-    // Cool recesses against the glints on the ridges of the bronze carving.
-    light*=vec3(.63,.56,.58)*(.39+.61*ao);
-    light+=direct(m,eye,normalize(vec3(.64,.69,.38)),vec3(1.02,.64,.31))*ao;
-  }
-  if(pos.z<-83.&&kind!=28){
+  if(pos.z<-83.&&kind<32){
     light*=mix(vec3(.23,.39,.45),vec3(1.),smoothstep(-620.,-304.,pos.z));
     light*=.35+.65*smoothstep(83.,183.,-pos.z);
     if(kind==4)light=light*1.35+m.color*.63;

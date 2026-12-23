@@ -1,29 +1,51 @@
 import {bitmap,readAsset,readLibrary,textureArray,uploadLibrary} from "./pbr-materials.js";
 import {cabin} from "./cabin.js";
+import {shipBounds} from "./ship.js";
 
-const decode=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0)).buffer;
+const decode=str=>(Uint8Array.fromBase64?Uint8Array.fromBase64(str):Uint8Array.from(atob(str),ch=>ch.charCodeAt(0))).buffer;
 const manifest=new URL("../img/ship-materials.json",import.meta.url);
 
 export async function readKit(url=manifest){
   const config=await (await readAsset(url,"")).json();
-  const tiles=await Promise.all(["baseColor","normal","orm"].map(async k=>{
+  const deck=Promise.all(["baseColor","normal","orm"].map(async k=>{
     const tile=await bitmap(url,config.deck[k]);
     if(tile.width!==2048||tile.height!==2048)throw Error("Expected 2K teak "+k);
     return tile;
   }));
-  const models=new Map(),props=[];
-  let offset=0;
-  for(const instance of config.props){
-    if(!models.has(instance.file)){
-      const model=await (await readAsset(url,instance.file)).json();
-      if(model.format!=="dreadwake-static-1")throw Error("Use tools/pack-static.mjs");
-      model.offset=offset;offset+=model.materials.length;
-      models.set(instance.file,model);
-    }
-    props.push({...instance,model:models.get(instance.file)});
-  }
+  const files=[...new Set(config.props.map(p=>p.file))];
+  const [tiles,entries]=await Promise.all([deck,Promise.all(files.map(async file=>
+    [file,await (await readAsset(url,file)).json()]
+  ))]);
+  const models=new Map(entries);
+  const {gun,props}=mountProps(config.props,models);
   const library=await readLibrary(url,config.materials,models.values(),config.maxTextureSize);
-  return {tiles,library,props,exposure:config.exposure};
+  return {tiles,library,props,gun,exposure:config.exposure};
+}
+
+export function mountProps(items,models){
+  let offset=0;
+  for(const model of models.values()){
+    if(model.format!=="dreadwake-static-1")throw Error("Use tools/pack-static.mjs");
+    model.offset=offset;offset+=model.materials.length;
+  }
+  const props=[];
+  let gun;
+  for(const item of items){
+    const model=models.get(item.file);
+    if(item.mount==="guns"){
+      gun=gunMesh(model,item.scale);
+      continue;
+    }
+    // Keep only geometry for re-entering the lobby after texture upload.
+    const prop={...item,model:{parts:model.parts,offset:model.offset}};
+    if(item.mount==="stem"){
+      const [x,y,z]=item.at;
+      prop.at=[shipBounds.maxX+x,cabin.ship.axis+y,z];
+      model.materials[0].emission=item.eyeGlow;
+    }
+    props.push(prop);
+  }
+  return {props,gun};
 }
 
 export function bindDeck(gl,tiles){
@@ -45,16 +67,24 @@ export function bindKit(gl,kit){
 export function addProps(mesh,props){
   if(!props.length)return mesh;
   const vertices=[],indices=[];
-  for(const {model,at,scale=1,yaw=0} of props){
-    if(!(scale>0&&Number.isFinite(yaw)&&at?.length===3))throw Error("Invalid prop transform");
-    const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(const {model,at,scale=1,yaw=0,pitch=0,roll=0} of props){
+    if(!(scale>0&&Number.isFinite(yaw+pitch+roll)&&at?.length===3))throw Error("Invalid prop transform");
+    const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const cr=Math.cos(roll),sr=Math.sin(roll);
+    // Roll around the asset's longitudinal axis, then incline and face it.
+    const rotate=(x,y,z)=>{
+      const u=cr*x+sr*z,w=cr*z-sr*x,v=cp*y-sp*w;
+      return [c*u-s*v,s*u+c*v,sp*y+cp*w];
+    };
     for(const p of model.parts){
       const offset=vertices.length/13+mesh.vertices.length/13;
       const v=new Float32Array(decode(p.vertices));
       for(let j=0;j<v.length;j+=8){
-        const x=at[0]+scale*(v[j]*c-v[j+1]*s),y=at[1]+scale*(v[j]*s+v[j+1]*c),z=at[2]+scale*v[j+2];
+        const [u,w,h]=rotate(v[j],v[j+1],v[j+2]);
+        const x=at[0]+scale*u,y=at[1]+scale*w,z=at[2]+scale*h;
         if(!Number.isFinite(x+y+z))throw Error("Invalid static prop vertex");
-        vertices.push(x,y,z,c*v[j+3]-s*v[j+4],s*v[j+3]+c*v[j+4],v[j+5],v[j+6],v[j+7],1,1,1,32+model.offset+p.material,0);
+        vertices.push(x,y,z,...rotate(v[j+3],v[j+4],v[j+5]),
+          v[j+6],v[j+7],1,1,1,32+model.offset+p.material,0);
       }
       for(const i of new Uint32Array(decode(p.indices)))indices.push(offset+i);
     }
@@ -65,13 +95,23 @@ export function addProps(mesh,props){
   return {...mesh,vertices:v,indices:i};
 }
 
+// The muzzle points along local +X. Centre the two axles (-.254, +.192)
+// over the existing footprint and seat the lowest tyre vertices at deck Z.
+function gunMesh(model,scale){
+  if(model.materials.length!==1)throw Error("Expected one naval cannon material");
+  const mesh=addProps({vertices:[],indices:[]},[{
+    model,scale,yaw:Math.PI/2,at:[0,.031*scale,-model.bounds[0][2]*scale]
+  }]);
+  return {...mesh,name:"glb"+model.offset};
+}
+
 // Geometry roles are assigned while building the ship. The original kinds
 // remain available to the vertex shader for cloth and flame motion.
 const names={0:"stone",3:"glass",5:"deck",8:"chart",9:"banner",11:"window",13:"leather",
   14:"vortex",15:"fire",16:"bulb",17:"crystal",18:"garland",19:"flame",21:"bronze",
-  22:"sea",23:"crystal",24:"screen",25:"banner",26:"banner",27:"banner",28:"bronze"};
+  22:"sea",23:"crystal",24:"screen",25:"banner",26:"banner",27:"banner"};
 const wood={beam:"beam",wall:"wall",rail:"rail",handrail:"handrail",pillar:"pillar",
-  hull:"hull",helm:"helm",cannon:"carriage",gunwale:"pillar",rope:"rope"};
+  hull:"hull",helm:"helm",gunwale:"pillar",rope:"rope"};
 function material(part,kind,r,g){
   if(kind>=32)return "glb"+(kind-32);
   if(kind===7)return part==="runner"?"runner":"rug";
@@ -82,7 +122,7 @@ function material(part,kind,r,g){
     if(part==="inlay")return "inlay";
     if(g>r*1.1)return "patina";
     if(part==="target"&&r>.35&&r<1.2*g)return "steel";
-    if(r<=g*1.25||r<.28)return part==="cannon"?"cannon":"iron";
+    if(r<=g*1.25||r<.28)return "iron";
     if(part==="lantern"||part==="portal")return part;
     return "brass";
   }

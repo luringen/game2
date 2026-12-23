@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {packStatic} from "./pack-static.mjs";
 import {packLayer,readLibrary,describe} from "../js/pbr-materials.js";
-import {addProps,bindDeck,shipBatches} from "../js/ship-materials.js";
+import {addProps,bindDeck,mountProps,shipBatches} from "../js/ship-materials.js";
+import {makeBattery} from "../js/ship-battery.js";
+import {deckGuns,shipBounds,shipContact} from "../js/ship.js";
 import {teakFragment,shipFragment,seaFragment} from "../js/ship-shaders.js";
 import {buildQuay,RISE,shipRaster} from "../js/quay-geometry.js";
 
@@ -47,6 +49,10 @@ const {data,color}=packLayer({colorFactor:[1,.5,1]},{
 assert.deepEqual([...color],[243,188,90,166]);
 assert.deepEqual([...data],[128,128,72,198]);
 assert.deepEqual([...packLayer({}, {metallicRoughness:[6,75,137]},1).data],[128,128,75,137]);
+const native=packLayer({colorFactor:[1,1,1],normalScale:1,roughnessFactor:1,metallicFactor:1},
+  {baseColor:[82,45,91,255],normal:[146,97,250,255],metallicRoughness:[255,70,181,255]},1);
+assert.deepEqual([...native.color],[82,45,91,255]);
+assert.deepEqual([...native.data],[146,97,70,181]);
 
 const bin=Buffer.alloc(100);
 [[0,0,0],[1,0,0],[0,1,0]].forEach((p,i)=>{
@@ -110,7 +116,7 @@ assert.equal(end,indices.length);
 assert.equal(batches.at(-1).name,"sea");
 assert.equal(oceanStart,batches.at(-1).start);
 assert.equal(batches.filter(b=>b.name==="deck").length,1);
-for(const role of ["rug","runner","bronze","lantern","beam","wall","rail","hull","cannon","screen","pillar","leather","glb2"]){
+for(const role of ["rug","runner","bronze","lantern","beam","wall","rail","hull","screen","pillar","leather","glb2"]){
   assert.ok(batches.some(b=>b.name===role),role);
 }
 for(const shader of [teakFragment,shipFragment,seaFragment]){
@@ -122,3 +128,56 @@ assert.equal(input.vertices.length,13);
 doc.nodes[0].children.push(0);
 assert.throws(()=>packStatic(glb()),/cycle/);
 console.log("Ship PBR channels, sRGB, GLB hierarchy, mirrored winding, UVs and bounds OK");
+
+// Use the shipped geometry. The deck statue must not be replaced or included
+// in the figurehead's material, and the guns must not enter the static batch.
+const files=new Map(config.props.map(({file})=>[file,JSON.parse(readFileSync("img/"+file,"utf8"))]));
+const {gun,props}=mountProps(config.props,files);
+const stem=props.find(p=>p.mount==="stem");
+assert(!props.some(p=>p.mount==="guns"));
+for(const {materials:[m]} of files.values()){
+  assert.match(m.baseColor,/^data:image\/jpeg;base64,/);
+  for(const image of [m.normal,m.metallicRoughness]){
+    const header=Buffer.from(image.slice(22,62),"base64");
+    assert.deepEqual([header.readUInt32BE(16),header.readUInt32BE(20)],[2048,2048]);
+  }
+}
+assert(files.get(stem.file).materials[0].emission>0);
+const bow=addProps({vertices:[],indices:[]},[stem]);
+assert.equal(bow.indices.length,26634);
+let reach=0,under=false;
+for(let i=0;i<bow.vertices.length;i+=13){
+  const [x,y,z,nx,ny,nz,u,v]=bow.vertices.subarray(i,i+8);
+  assert(Math.abs(Math.hypot(nx,ny,nz)-1)<1e-5&&u>=0&&u<=1&&v>=0&&v<=1);
+  assert(z<0||shipContact(x,y,0),"above-deck carving stays outside the rail");
+  if(z<-200)under=true;
+  reach=Math.max(reach,x-shipBounds.maxX);
+}
+assert(under&&reach>300);
+let uploadsOfMounts=0,placements;
+const battery=makeBattery({
+  getParameter(){},createVertexArray(){},createBuffer(){},bindVertexArray(){},bindBuffer(){},bufferData(){},
+  enableVertexAttribArray(){},vertexAttribPointer(){},vertexAttribDivisor(i,d){assert.deepEqual([i,d],[5,1])},
+  bufferSubData(target,offset,values,start,n){uploadsOfMounts++;placements=values.slice(start,n)},
+  drawElementsInstanced(mode,n,type,start,count){assert.equal(n,12714);assert.equal(count,8)}
+},gun,RISE);
+assert.equal(battery.select(),8);
+battery.draw();
+assert.equal(battery.select(),8);
+assert.equal(uploadsOfMounts,1);
+assert.equal(battery.select(1500,0,3200,1300,true),0);
+const wheels=new Set();
+for(let i=0;i<gun.vertices.length;i+=13){
+  const [x,y,z]=gun.vertices.subarray(i,i+3);
+  assert(z>=0,"no wheel below the deck");
+  if(z>.01)continue;
+  wheels.add([Math.sign(x),Math.sign(y)].join());
+  for(const [k,[cx,cy,sign]] of deckGuns.entries()){
+    const [px,py,h,s]=placements.subarray(k*4,k*4+4);
+    assert(s===sign&&h===0);
+    assert(Math.abs(px+s*x-cx)<=36&&Math.abs(py+s*y-cy)<=57,"tyre within original collision box");
+    assert(!shipContact(px+s*x,py+s*y,0));
+  }
+}
+assert.equal(wheels.size,4);
+console.log("Production ship mounts, 8 instanced guns, 32 wheel contacts and outboard figurehead OK");

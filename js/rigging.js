@@ -1,7 +1,6 @@
 // Lobby-only upper works. The feet sit on the outboard faces of the gunwale.
 // Curved fabric is tessellated once. Only its wind displacement runs each frame.
 import {shipRail,deckGuns} from "./ship.js";
-import {beakhead} from "./beakhead.js";
 
 const {sin,cos,PI}=Math,tau=2*PI;
 const brass=0xd49a4d,iron=0x302a2a,oak=0x563122,hemp=0xb57a42;
@@ -188,7 +187,16 @@ export function rigShip(mesh,nose,axis){
   }
   line(drop,[drop[0],drop[1],drop[2]-210],5,iron);
   lamp(drop[0],drop[1],drop[2]-352,2.86);
-  rope([nose+245,axis,-28],tip,98,5);
-  rope([nose+284,axis,-62],drop,87,3.2);
-  beakhead(mesh,nose,axis);
+  // Braced stem fitting behind the carving, with both bobstays secured
+  // to the far side so they clear the sculpted brow.
+  const stem=[nose+8,axis-21,-161],seat=[nose+174,axis-81,146];
+  mesh.section("beam");
+  tube(stem,seat,72,52,oak,wood,12);
+  for(const t of [.29,.64,.78]){
+    const r=77-20*t;
+    tube(mix(stem,seat,t-.025),mix(stem,seat,t+.025),r,r,iron,metal,12);
+    tube(mix(stem,seat,t-.01),mix(stem,seat,t+.01),r+1,r+1,brass,metal,12);
+  }
+  rope([nose+33,axis-70,-125],tip,98,5);
+  rope([nose+13,axis-60,-164],drop,87,3.2);
 }

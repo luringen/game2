@@ -82,7 +82,6 @@ for(const [kind,x,y,width,height] of [
     assert(mesh.lights.some(([x,y])=>x>=cabin.range.east[0]&&y>400&&y<1100));
     const chairs=new Set(),rangeMaterials=new Set(),deck=[],screen=[];
     const spars=new Set();
-    let beakReach=0;
     let low=Infinity,high=-Infinity,arms=0;
     for(let i=0;i<mesh.vertices.length;i+=stride){
       const vx=mesh.vertices[i],vy=mesh.vertices[i+1],vz=mesh.vertices[i+2];
@@ -94,7 +93,6 @@ for(const [kind,x,y,width,height] of [
         assert(u>=0&&u<=1&&v>=0&&v<=1,"sail UV within embroidery");
       }
       if(vz>1000&&vy<0)spars.add(vx<2600?"aft":"fore");
-      if(surface===28)beakReach=Math.max(beakReach,vx-shipBounds.maxX);
       if(surface===21){
         const [cx,cy]=cabin.ship.kraken;
         assert(Math.hypot(vx-cx,vy-cy)<213,"compact figurehead");
@@ -117,7 +115,8 @@ for(const [kind,x,y,width,height] of [
     assert(!materials.has(12),"no sign over the portal steps");
     assert.equal(spars.size,2,"both masts");
     assert([25,26,27].every(k=>materials.has(k)),"mainsail, outer sails and jib");
-    assert(beakReach>300&&mesh.lights.some(([x])=>x>shipBounds.maxX+650),"outboard carving and bowsprit lantern");
+    assert(!materials.has(28),"the old bow carving must not be drawn beneath the imported model");
+    assert(mesh.lights.some(([x])=>x>shipBounds.maxX+650),"bowsprit lantern");
     for(const material of [5,7,8,9,11,13,14,15,16,17,18,19])assert(materials.has(material));
     assert(high-low>200&&arms>100&&materials.has(23),"sculpted Kraken with curled arms and gemstones");
     assert(!materials.has(10),"no painted range overlay");

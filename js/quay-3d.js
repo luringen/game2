@@ -6,6 +6,7 @@ import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {link} from "./captain-pass.js";
 import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
+import {bindMesh} from "./ship-battery.js";
 import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
 
 // Project the actual sculpture once, before batching reorders the triangles.
@@ -159,12 +160,7 @@ function initialize(canvas,gl,images,wick,dispose){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   };
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-  for(const [i,n,offset] of [[0,3,0],[1,3,3],[2,2,6],[3,3,8],[4,2,11]]){
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i,n,gl.FLOAT,false,52,offset*4);
-  }
+  bindMesh(gl);
   const draw=(a,b)=>{if(b>a)gl.drawElements(gl.TRIANGLES,b-a,gl.UNSIGNED_INT,a*4)};
   gl.enable(gl.DEPTH_TEST);
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -193,7 +189,10 @@ function initialize(canvas,gl,images,wick,dispose){
     const extent=hub?[(bounds.minX+w)/2,(bounds.minY+h)/2,(w-bounds.minX)/2+380,(h-bounds.minY)/2+310]:isDM?[1340,1220,2360,1770]:[w/2,h/2,w/2+310,h/2+270];
     if(atlas)gl.deleteTexture(atlas);
     if(shipLight)gl.deleteTexture(shipLight);
-    const casters=()=>draw(0,geometry.oceanStart);
+    const casters=()=>{
+      draw(0,geometry.oceanStart);
+      if(hub)world.ship.castShadows();
+    };
     atlas=bakeSun(gl,casters,extent);
     shipLight=hub?bakeShipLight(gl,casters,extent,shadowFragment):null;
     if(hub)world.ship.bake(geometry,extent);

@@ -1,14 +1,17 @@
 import {link} from "./captain-pass.js";
 import {RISE} from "./quay-geometry.js";
+import {mountVertex} from "./quay-shaders.js";
 
 // The ship and the orthographic pitch are fixed. Bake contact shadows in
 // projected world space once so they stay anchored as the camera travels.
 const heightVertex=`#version 300 es
 layout(location=0) in vec3 position;
+${mountVertex}
 uniform vec4 extent;
 void main(){
-  vec2 p=position.xy-vec2(0.,${RISE}*position.z);
-  gl_Position=vec4((p-extent.xy)/extent.zw,-position.z/850.,1.);
+  vec3 v=mounted(position);
+  vec2 p=v.xy-vec2(0.,${RISE}*v.z);
+  gl_Position=vec4((p-extent.xy)/extent.zw,-v.z/850.,1.);
 }`;
 const resolveVertex=`#version 300 es
 out vec2 uv;

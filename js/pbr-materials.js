@@ -14,8 +14,12 @@ export async function readAsset(root,path){
   return res;
 }
 export async function bitmap(root,path){
-  const file=await readAsset(root,path);
-  return createImageBitmap(await file.blob(),{colorSpaceConversion:"none",premultiplyAlpha:"none"});
+  const opts={colorSpaceConversion:"none",premultiplyAlpha:"none"};
+  if(path.startsWith("data:image/")&&Uint8Array.fromBase64){
+    const data=Uint8Array.fromBase64(path.slice(path.indexOf(",")+1));
+    return createImageBitmap(new Blob([data],{type:path.slice(5,path.indexOf(";"))}),opts);
+  }
+  return createImageBitmap(await (await readAsset(root,path)).blob(),opts);
 }
 
 export function describe(material){
@@ -55,7 +59,7 @@ export async function readLibrary(root,definitions,models,limit){
   for(const model of models){
     model.materials.forEach((m,index)=>{
       const name="glb"+(model.offset+index);
-      const ref={projection:"uv",roughness:m.roughnessFactor,metallic:m.metallicFactor};
+      const ref={projection:"uv",roughness:m.roughnessFactor,metallic:m.metallicFactor,emission:m.emission};
       if(maps.some(key=>m[key])){
         add(name,ref,m);
         materials.get(name).channels.fill(true);
@@ -83,6 +87,19 @@ export async function readLibrary(root,definitions,models,limit){
 export function packLayer(m,pixels,count){
   const color=new Uint8Array(count*4),data=new Uint8Array(count*4);
   const {baseColor,normal,roughness,metallic,ao,metallicRoughness:mr}=pixels;
+  // Unit-factor opaque GLBs already contain correctly encoded channels.
+  // Preserve the original sRGB bytes and unpack linear G/B without a
+  // per-texel transfer-function round trip on the loading thread.
+  if(baseColor&&normal&&mr&&!ao&&!roughness&&!metallic&&m.normalScale===1&&
+      m.roughnessFactor===1&&m.metallicFactor===1&&m.colorFactor?.every(x=>x===1)){
+    color.set(baseColor);
+    for(let i=0;i<color.length;i+=4){
+      color[i+3]=255;
+      data[i]=normal[i];data[i+1]=normal[i+1];
+      data[i+2]=mr[i+1];data[i+3]=mr[i+2];
+    }
+    return {color,data};
+  }
   for(let i=0;i<color.length;i+=4){
     for(let k=0;k<3;k++){
       const c=(baseColor?.[i+k]??255)/255;
@@ -143,6 +160,7 @@ export function uploadLibrary(gl,{images,layers}){
   });
   for(const img of images.values())img.close();
   images.clear();
+  layers.length=0;
   let active;
   return layer=>{
     const pair=sets[layer]??neutral;

@@ -11,10 +11,17 @@ vec3 toSun(vec3 p){
   return vec3((p.xy+vec2(.73,.48)*p.z-extent.xy)/extent.zw,-p.z/850.);
 }
 `;
+// The default disabled attribute (0,0,0,1) leaves ordinary meshes alone.
+// Opposite batteries differ by a half turn, including in all shadow maps.
+export const mountVertex=`
+layout(location=5) in vec4 mount;
+vec3 mounted(vec3 p){return vec3(p.xy*mount.w,p.z)+mount.xyz;}
+`;
 export const shadowVertex=`#version 300 es
 layout(location=0) in vec3 position;
+${mountVertex}
 ${transform}
-void main(){gl_Position=vec4(toSun(position),1.);}
+void main(){gl_Position=vec4(toSun(mounted(position)),1.);}
 `;
 export const shadowFragment=`#version 300 es
 precision highp float;
@@ -34,9 +41,10 @@ uniform float time;
 out vec3 pos,N,base;
 out vec2 uv;
 flat out int kind;
+${mountVertex}
 ${transform}
 void main(){
-  vec3 p=position;
+  vec3 p=mounted(position);
   kind=int(surface.x);
   float t=time;
   if(surface.y>=3.){
@@ -55,7 +63,7 @@ void main(){
     p.x+=sin(time*1.86+position.z*.064+position.x*.015)*4.*(1.-position.z/99.);
   }
   if(kind==6)p.z+=1.9*sin(dot(p.xy,vec2(.018,.031))+t*1.6)+1.2*sin(p.x*.06-t);
-  pos=p;N=normal;base=color;uv=st;
+  pos=p;N=vec3(normal.xy*mount.w,normal.z);base=color;uv=st;
   vec2 ground=p.xy-vec2(0.,p.z*rise);
   gl_Position=vec4((ground-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
                   -((p.y-view.y)*rise+p.z)/max(5000.,view.w+1500.),1.);

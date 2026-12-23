@@ -4,6 +4,7 @@ import {RISE} from "./quay-geometry.js";
 import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
 import {readKit,bindKit,addProps,shipBatches} from "./ship-materials.js";
+import {makeBattery} from "./ship-battery.js";
 
 function pipeline(gl,fragment,exposure){
   const program=link(gl,vertex,fragment),loc=k=>gl.getUniformLocation(program,k);
@@ -48,6 +49,8 @@ export async function makeShipPass(gl){
   const deck=pipeline(gl,teakFragment,kit.exposure);
   const sea=pipeline(gl,seaFragment,kit.exposure);
   const setMaps=bindKit(gl,kit);
+  const battery=kit.gun&&makeBattery(gl,kit.gun,RISE);
+  const gunMaterial=battery&&kit.library.materials.get(kit.gun.name);
   gl.activeTexture(gl.TEXTURE2);
   const harbor=gl.getParameter(gl.TEXTURE_BINDING_2D);
   gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,harbor);
@@ -56,9 +59,12 @@ export async function makeShipPass(gl){
   let shadows,batches;
   return {
     attach(mesh){return shipBatches(addProps(mesh,kit.props),RISE)},
+    castShadows(){
+      if(battery?.select())battery.draw();
+    },
     bake(mesh,extent){
       if(shadows)gl.deleteTexture(shadows);
-      shadows=bakeLocal(gl,mesh);
+      shadows=bakeLocal(gl,mesh,battery);
       const lights=new Float32Array(mesh.lights.flat());
       for(const p of [solid,deck,sea])p.setup(extent,lights);
       batches=mesh.batches.map(group=>{
@@ -71,6 +77,12 @@ export async function makeShipPass(gl){
     draw(x,y,w,h,t,positions,colors){
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,lut);
       let current,previous;
+      if(battery?.select(x-12,y-12,x+w+12,y+h+12,true)){
+        current=solid;
+        solid.begin(x,y,w,h,t,positions,colors);
+        solid.set(gunMaterial);setMaps(gunMaterial.layer);
+        battery.draw();
+      }
       for(const batch of batches){
         if(batch.left>x+w+12||batch.right<x-12||batch.top>y+h+12||batch.bottom<y-12)continue;
         if(batch.shader!==current){

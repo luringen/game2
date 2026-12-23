@@ -202,8 +202,6 @@ export function shipHull(mesh){
     rope([a[0],a[1],a[2]-16],[b[0],b[1],b[2]-16],9,2,0x644226);
   }
   rigShip(mesh,Math.max(...shipRail.map(p=>p.x)),axis);
-  mesh.section("cannon");
-  for(const gun of deckGuns)cannon(mesh,...gun);
   mesh.section("hatch");
   for(const s of sides){
     grate(mesh,610,axis+s*496);
@@ -247,25 +245,6 @@ function ensign({column,moving,quad,line,rope},x,y,s){
     quad(at(u,0),at(v,0),at(v,1),at(u,1),0xffffff,9,[[u,0],[v,0],[v,1],[u,1]]);
   }
   moving(0);
-}
-
-function cannon({block,tube,rope},x,y,s){
-  const barrel=d=>[x,y+s*d,47+d*.115];
-  block(x,y,5,57,99,12,ebony,wood,0,2);
-  for(const side of sides){
-    block(x+side*23,y,13,11,91,29,oak,wood,0,2);
-    for(const d of [-32,32]){
-      const axle=[x+side*31,y+d,14];
-      tube([x+side*23,y+d,14],axle,14,14,iron,metal,10);
-      tube(axle,[x+side*35,y+d,14],6,5,brass);
-    }
-    rope([x+side*30,y+39*s,27],[x+side*39,y-64*s,11],11,3);
-  }
-  tube(barrel(-50),barrel(119),21,13,0x393844,metal,14);
-  for(const [a,r] of [[-60,8],[-48,22],[-37,22],[-5,20],[62,17],[112,18]]){
-    tube(barrel(a),barrel(a+6),r,r,brass,metal,14);
-  }
-  tube(barrel(119),barrel(120),10,10,0x090810,metal,14);
 }
 
 export function quarterdeck(mesh){

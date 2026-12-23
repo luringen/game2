@@ -36,8 +36,6 @@
     "helm":     {"style":"wood", "projection":"alongY", "color":"#844320", "roughness":0.39},
     "bronze":   {"style":"bronze", "metallic":0.81, "roughness":0.36},
     "patina":   {"style":"metal", "metallic":0.64, "roughness":0.44},
-    "cannon":   {"style":"metal", "color":"#595362", "metallic":0.89, "roughness":0.35},
-    "carriage": {"style":"wood", "projection":"alongY", "color":"#6c361c", "roughness":0.63},
     "crystal":  {"style":"crystal", "roughness":0.2, "emission":1.1},
     "portal":   {"style":"metal", "color":"#dc9546", "metallic":0.89, "roughness":0.37},
     "sea":      {"style":"water", "color":"#0b5864", "roughness":0.24},
@@ -47,5 +45,9 @@
     "screen":   {"style":"display", "projection":"uv", "emission":1.0},
     "bulb":     {"style":"flame", "color":"#ffad38", "roughness":0.24, "emission":1.8}
   },
-  "props": []
+  "props": [
+    {"file":"ship/naval-cannon-01.json","mount":"guns","scale":122},
+    {"file":"ship/kraken-figurehead-01.json","mount":"stem","scale":663,
+     "at":[72,26,-170],"yaw":2.65,"pitch":-0.79,"roll":-1.10,"eyeGlow":1.55}
+  ]
 }
