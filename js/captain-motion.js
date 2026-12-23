@@ -200,7 +200,8 @@ function vortexRig(anchors){
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
     const forward=x*c+y*s,side=x*s-y*c,bank=f.turnLean||0,rush=f.lunge||0;
     const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
-    const wave=Math.sin(clock*2.7),flow=Math.sin(clock*2.7-.85),drift=Math.sin(clock*1.72);
+    const tide=clock*2.54+.14*Math.sin(clock*1.31);
+    const wave=Math.sin(tide),flow=Math.sin(tide-.85),drift=Math.sin(clock*1.72);
     // Each hand finishes its own stroke even when primary and secondary
     // are pressed together. The shoulders counter-rotate under the throw.
     const active=f.castHand??0;
@@ -345,7 +346,11 @@ export function rigFor(anchors,profile){
     const drive=forward*step;
     const follow=side*pass;
     const counter=ember||profile.wraith?drive+.64*follow:step*(forward+.54*side);
-    const breath=Math.sin(t*2.85),sway=Math.sin(t*2.1+.73);
+    // Offset each pirate's resting pose without touching the strike clock.
+    const idle=t+(String(f.id??"").charCodeAt(0)%11||0)*.47;
+    const breath=Math.sin(idle*2.64+.15*Math.sin(idle*1.2));
+    const sway=.8*Math.sin(idle*1.92+.73)+.35*Math.sin(idle*.82);
+    const settle=g*Math.sin(phase*2-.55)*(1-clamp(strike+draw));
     const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
     const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
     // Let the swing or charge supply its own weight at impact.
@@ -363,7 +368,7 @@ export function rigFor(anchors,profile){
     const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze;
     const crown=profile.wraith?.95:profile.pistol?1.09:ember?1.06:null;
     enlarge(pose,head,anchors.Head,crown??1.2,crown??1.16);
-    rotate(hair,anchors.Hair,.12*turn+.056*sway,.083*Math.sin(t*4.5)+.19*forward,0);
+    rotate(hair,anchors.Hair,.12*turn+.056*sway,.066*Math.sin(idle*4.5)+.19*forward+.038*settle,0);
     if(profile.wraith){
       // Catch the loose end of the bandana in the slipstream.
       rotate(scarf,anchors.Scarf,.17*turn-.53*lead-.27*dash+.12*Math.sin(5*t+phase*.3),
@@ -372,11 +377,11 @@ export function rigFor(anchors,profile){
       // Scarf weights on this sculpt belong to the tail behind the hips.
       rotate(scarf,anchors.Scarf,yaw*.5+.22*turn+.18*step-.13*pass+.08*sway,
         -.06*run-.08*(f.drive||0)-.16*(blaze+dash),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
-    }else rotate(scarf,anchors.Scarf,.17*turn+.15*Math.sin(t*4.1),-.12*forward-.19*(f.drive||0),.12*sway+.22*strike);
+    }else rotate(scarf,anchors.Scarf,.17*turn+.13*Math.sin(idle*3.8)+.072*pass,-.12*forward-.19*(f.drive||0)+.064*settle,.12*sway+.22*strike-.084*side);
     rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.24*aim-.16*exhale+.032*breath,-.62*bank);
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,.019*breath-sink);
     if(ember)rotate(tails,anchors.Coat,yaw*.65,.1*forward+.06*pass,-.08*side,shift,advance,-sink);
-    else rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.06*breath+.34*forward+.31*leap,-.17*side);
+    else rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.054*breath+.34*forward+.31*leap+.065*settle,-.17*side+.042*pass);
     rotate(hips,anchors.Hips,yaw,0,.042*pass,shift,advance,-sink);
 
     // In a strafe the pelvis opens toward the travel direction. Keep the

@@ -2503,12 +2503,18 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
     ctx.translate(f.x,f.y);
     ctx.rotate(dashAngle);
-    const trail=ctx.createLinearGradient(-68,0,0,0);
-    trail.addColorStop(0,"#62eaff00");trail.addColorStop(1,"#a4fff9ce");
-    ctx.fillStyle=trail;
+    const tint=kits[f.look.key]?.color||"#62eaff";
+    const trail=ctx.createLinearGradient(-94,0,-8,0);
+    trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,"#e3fffd");
+    ctx.globalCompositeOperation="lighter";
     for(const d of [-1,1]){
-      ctx.beginPath();ctx.moveTo(-68,12*d);ctx.lineTo(0,21*d);
-      ctx.lineTo(-8,11*d);ctx.fill();
+      const curl=3*Math.sin(time*29+d);
+      ctx.fillStyle=trail;ctx.globalAlpha*=.55;
+      ctx.beginPath();ctx.moveTo(-92,8*d);
+      ctx.bezierCurveTo(-54,(9+curl)*d,-46,26*d,0,20*d);
+      ctx.quadraticCurveTo(-33,13*d,-92,8*d);ctx.fill();
+      ctx.globalAlpha/=.55;ctx.strokeStyle=trail;ctx.lineWidth=1.35;
+      ctx.beginPath();ctx.moveTo(-80,18*d);ctx.quadraticCurveTo(-30,(33+curl)*d,0,20*d);ctx.stroke();
     }
   }
   ctx.restore();
@@ -2655,6 +2661,24 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   }
   ctx.restore();
 
+  // A short spray on the incoming side, using the existing hit flash.
+  // Never emit another event or retain particles with the fighter.
+  if(time&&impact>0&&f.name){
+    const u=1-flash;
+    ctx.save();ctx.translate(f.x,f.y+bob-4);
+    ctx.rotate(f.hitDirection+Math.PI);
+    ctx.translate(23*shadowScale,0);
+    ctx.globalAlpha*=flash;
+    ctx.globalCompositeOperation="lighter";
+    glow(ctx,0,0,18*flash,"#ffab5788");
+    for(let i=0;i<7;i++){
+      ctx.rotate(i===0?-1.27:.42);
+      const x=u*(i%2?34:20)+3;
+      ctx.fillStyle=i%2?"#ffbd69":"#ffedc1";
+      ctx.fillRect(x,-.75,(4+i%3*3)*flash,1.5);
+    }
+    ctx.restore();
+  }
   if (!f.name) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   const plateY=f.y-lift-14*liftOff-(headroom-85*(1-bodyScale))*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);

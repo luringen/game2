@@ -63,7 +63,9 @@ uniform vec2 light;
 out vec4 result;
 void main(){
   vec3 N=normalize(n);
-  vec3 base=texture(skinMap,tex).rgb;
+  // Preserve filigree through the 2x character resolve. Keep normals
+  // a little softer than the albedo to avoid sparkling on a moving blade.
+  vec3 base=texture(skinMap,tex,-.38).rgb;
   if(materials){
     // Reconstruct tangent space from UV derivatives, including mirrored islands.
     vec3 dp=dFdx(world),dq=dFdy(world);
@@ -72,7 +74,7 @@ void main(){
     vec3 T=a*du.x+b*dv.x,B=a*du.y+b*dv.y;
     float scale=inversesqrt(max(1.e-12,max(dot(T,T),dot(B,B))));
     vec3 detail=texture(normalMap,tex).xyz*2.-1.;
-    N=normalize(N+.47*scale*(T*detail.x-B*detail.y));
+    N=normalize(N+.55*scale*(T*detail.x-B*detail.y));
   }
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
   float rim=pow(1.-abs(N.z),2.);
@@ -162,6 +164,16 @@ void main(){
   // Cool skylight separates the shaded silhouette from the dark decks.
   float sky=max(0.,dot(N,normalize(vec3(.75,.49,-.38))));
   lit+=sky*sky*vec3(.09,.145,.225)*(.5+.5*rim);
+  if(materials){
+    // Cool open sky above the shoulders and a warmer bounce from the deck.
+    // Narrow, directional highlights are reserved for polished fittings.
+    float coat=(1.-rm.x)*(.18+.82*rm.y);
+    float band=max(0.,dot(N,normalize(vec3(.64,.66,.54))));
+    float shine=pow(band,mix(18.,68.,coat));
+    lit+=mix(vec3(.58,.68,.86),base,rm.y)*shine*coat*.46;
+    lit+=base*max(0.,-N.y)*vec3(.062,.035,.019);
+    lit*=1.-.065*smoothstep(.03,.78,-rest.z)*(1.-rim);
+  }
   lit=lit*1.08-vec3(.022,.019,.012);
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
@@ -240,8 +252,14 @@ function castShadow(c,canvas,wraith){
   const size=wraith?195:156;
   c.save();
   c.translate(2,20);
-  c.transform(.79,.055,-.89,-.42,0,0);
-  c.globalAlpha*=.5;
+  // A second, slightly sheared silhouette softens the penumbra away
+  // from the boots without a full-frame blur or a second model pass.
+  const alpha=c.globalAlpha;
+  c.transform(.79,.055,-.83,-.4,0,0);
+  c.globalAlpha=alpha*.3;
+  c.drawImage(shadeMask.canvas,-size/2,-size/2-28,size,size);
+  c.transform(1,0,-.055,1.08,0,0);
+  c.globalAlpha=alpha*.19;
   c.drawImage(shadeMask.canvas,-size/2,-size/2-28,size,size);
   c.restore();
 }

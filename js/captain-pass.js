@@ -36,7 +36,15 @@ void main(){
     occlusion+=.68*smoothstep(.003,.012,nearD);
     rim+=smoothstep(.006,.026,-nearD)*max(0.,dir.y-.44*dir.x);
   }
-  vec3 color=pixel.rgb*(1.-min(.46,occlusion*.044));
+  // A bounded detail pass inside the silhouette. No color bleed from
+  // the transparent border into dark hair, hats or weapon tips.
+  vec3 details=vec3(0.);
+  for(int i=0;i<8;i+=2){
+    vec4 sampleColor=texture(albedo,uv+.0036*dirs[i]);
+    details+=(pixel.rgb*sampleColor.a-sampleColor.rgb);
+  }
+  vec3 color=pixel.rgb+clamp(.065*details,vec3(-.045),vec3(.055));
+  color*=1.-min(.48,occlusion*.046);
   color+=vec3(.066,.082,.108)*rim;
   result=vec4(color,1.);
 }`;

@@ -142,6 +142,14 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
   if(slot==="ice"||slot==="r")return field(c,x,y,r,left,slot==="ice",owner===me,t);
   c.save();c.translate(x,y);
   oval(c,0,0,r,r,"#ffa45221",owner===me?"#80ffdf":"#ff8b67");
+  const hue=owner===me?"#80ffdf":"#ff8b67";
+  c.strokeStyle=hue;c.lineWidth=1.25;c.globalAlpha*=.72;
+  for(let i=0;i<8;i++){
+    c.rotate(Math.PI/4);c.beginPath();
+    c.moveTo(r-8,-4);c.lineTo(r-2,0);c.lineTo(r-8,4);c.stroke();
+    c.beginPath();c.arc(0,0,r-6,.1,.68);c.stroke();
+  }
+  c.restore();c.save();c.translate(x,y);
   if(slot==="slam")line(c,"#ffe2ac",7,0,-43,0,32,-27,8,0,32,27,8);
   c.restore();
 }
@@ -227,6 +235,27 @@ function shot(c,data,g,t){
   const s=positionShot(data,g);
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
+  // Secondary filaments follow the real shot, clipped by travel from
+  // the muzzle. Keep the leading edge and the impact radius unchanged.
+  if(!g.calm&&source&&(slot==="a"||slot==="r"||slot==="round")&&
+      (key==="wick"||key==="ember"||key==="corsair"||key==="king")){
+    const tail=Math.min(slot==="a"?48:74,Math.hypot(x-source.x,y-source.y)*.72);
+    c.save();c.translate(x,y);c.rotate(a);
+    c.globalCompositeOperation="lighter";c.lineWidth=1.25;
+    c.strokeStyle=key==="ember"?"#ff912a":key==="wick"?"#28dff8":color;
+    for(const d of [-1,1]){
+      const wave=Math.sin(t*21+id+d*.86);
+      c.globalAlpha=.48;
+      c.beginPath();c.moveTo(-2,d*3);
+      c.bezierCurveTo(-tail*.35,(12+wave*4)*d,-tail*.52,0,-tail*.86,d*(6+wave*5));c.stroke();
+      for(let j=0;j<3;j++){
+        const u=(t*4+.34*j+.12*id+.07*d)%1;
+        c.globalAlpha=.68*(1-u);c.fillStyle=c.strokeStyle;
+        c.fillRect(-u*tail,d*(6+u*5+wave*2),3.7*(1-u),1.6);
+      }
+    }
+    c.restore();
+  }
   if(key==="jarl"&&slot==="gale"){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
