@@ -7,8 +7,8 @@ import heroes
 from navigation import Navigation
 from ship_layout import SHIP_PLANES, SHIP_BASES, CABIN_COVER
 
-# The deck is a separate play space during summons. Only its scaled
-# silhouette occupies the lagoon on the forest chart.
+# The deck occupies its own play space during summons. The forest lagoon
+# stays impassable even while the camera transitions to the PvP encounter.
 SCALE=5
 DECK_SCALE=SCALE/20
 def point(x,y):
@@ -332,11 +332,11 @@ class Harbor:
         self.revision+=1
         for p in self.players.values():self.move(p,PORTS[p["port"]])
 
-    def drop(self,x,y,now,gold=0,gems=0,boost=""):
-        if not (gold or gems or boost):return
+    def drop(self,x,y,now,gold=0,gems=0):
+        if not (gold or gems):return
         self.serial+=1
         self.loot[self.serial]=(self.boarded,now+LOOT_LIFETIME,
-                                [self.serial,round(x),round(y),gold,gems,boost])
+                                [self.serial,round(x),round(y),gold,gems])
 
     def reward(self,p,v,now):
         # One home bounty per guardian. Visitors can always raid the next spawn.
@@ -349,12 +349,19 @@ class Harbor:
             gold=round(gold*1.5)
         x,y=v["x"],v["y"]
         if not home and not gems and gold and random()<.08:gems=1
-        if gold or gems:
-            p["wallet"]+=gold
-            p["gems"]+=gems
-            self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems)
-        if random()<.35 or not gold:
-            self.drop(x-51,y,now,boost=choice(("heal","speed")))
+        p["wallet"]+=gold
+        p["gems"]+=gems
+        # Resolve the original bonus roll on the killing hit, even on repeat
+        # home kills. Delayed damage must never revive a dead attacker.
+        bonus=""
+        if p["alive"] and p["hp"]>0 and (random()<.35 or not gold):
+            bonus=choice(("heal","speed"))
+            if bonus=="heal":
+                heroes.soul_heal(self.room["battle"].api.broadcast,self.room,p,HEAL,"harbor")
+            else:
+                p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
+        if gold or gems or bonus:
+            self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,bonus=bonus)
 
     def fallen(self,p,now):
         gold,gems=p["wallet"],p["gems"]
@@ -383,12 +390,8 @@ class Harbor:
         elif action=="pickup":
             n=msg.get("item")
             if type(n)!=int or n not in self.loot:return
-            deck,end,(_,x,y,gold,gems,bonus)=self.loot[n]
+            deck,end,(_,x,y,gold,gems)=self.loot[n]
             if deck!=self.boarded or now>=end or dist(pos,(x,y))>REACH:return
-            if bonus=="heal":
-                if p["hp"]>=heroes.cap(p):return
-                heroes.soul_heal(self.room["battle"].api.broadcast,self.room,p,HEAL,"harbor")
-            if bonus=="speed":p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
             p["wallet"]+=gold
             p["gems"]+=gems
             del self.loot[n]

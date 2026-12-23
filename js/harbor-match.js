@@ -108,9 +108,8 @@ export function harborClick(g,x,y){
     if(d<best){best=d;selected=item}
   }
   if(!selected)return false;
-  const [id,u,v,,,buff]=selected;
+  const [id,u,v]=selected;
   if(distance(f,u,v)>rules.reach)g.harborHint={text:"Move closer to collect",end:g.time+1.3};
-  else if(buff==="heal"&&f.hp>=f.hero.cap)g.harborHint={text:"Already at full health",end:g.time+1};
   else {send("pickup",id);sfx.pulse(814,.12,.06)}
   return true;
 }
@@ -218,13 +217,19 @@ export function backpack(c,g,f){
     f.lootFlights=f.lootFlights.filter(b=>{
       const age=g.time-b.at;
       if(age<0||age>.72||b.revision!==g.port.revision)return false;
-      const count=(b.gold?3:0)+(b.gems?1:0);
+      const treasure=(b.gold?3:0)+(b.gems?1:0),count=treasure+(b.bonus?1:0);
       for(let i=0;i<count;i++){
         const t=(age-i*.045)/.52;
         if(t<0||t>=1)continue;
-        const gem=b.gems&&i===count-1,arc=Math.sin(Math.PI*t),u=ease(t);
+        const gem=b.gems&&i===treasure-1,arc=Math.sin(Math.PI*t),u=ease(t);
         const x=mix(b.x,f.x+side*32,u)+(i-1)*18*arc;
         const y=mix(b.y-10,f.y-57,u)-(62+i*9)*arc;
+        if(i===treasure){
+          const heal=b.bonus==="heal",col=heal?"#67ffa9":"#c19aff";
+          flare(c,x,y,24,col);
+          label(c,heal?"+":"»",x,y,25,col);
+          continue;
+        }
         flare(c,x,y,15,gem?ice:gold);
         if(gem)label(c,"♦",x,y,19,ice);
         else{
@@ -299,10 +304,10 @@ export function portObjects(c,g,view,halfW,halfH){
     }
   }
   if(p.phase==="lift"||p.phase==="return"){c.restore();return}
-  for(const [id,x,y,coins,gems,buff] of p.drops){
+  for(const [id,x,y,coins,gems] of p.drops){
     if(Math.abs(x-view.camX)>halfW+60||Math.abs(y-view.camY)>halfH+60)continue;
     const near=distance(f,x,y)<=world.rules.reach,phase=g.calm?0:g.time*3+id;
-    const col=buff==="heal"?"#66ff94":buff?"#ad9aff":gems?ice:gold;
+    const col=gems?ice:gold;
     oval(c,x,y,20,7,"#100e17ab");
     if(near){
       c.strokeStyle=col;c.lineWidth=1.6;c.beginPath();c.ellipse(x,y,23,10,0,0,tau);c.stroke();
@@ -315,8 +320,8 @@ export function portObjects(c,g,view,halfW,halfH){
         oval(c,x+off,v+h-3,6,3,"#dc8622");oval(c,x+off-1,v+h-4,4,2,"#ffe384");
       }
     }
-    if(gems||buff)label(c,gems?"♦":buff==="heal"?"+":"»",x,v-(coins?12:2),34,col);
-    if(near)label(c,buff?buff.toUpperCase():[coins?coins+"g":"",gems?gems+"♦":""].filter(Boolean).join(" "),x,y-46,14,col);
+    if(gems)label(c,"♦",x,v-(coins?12:2),34,col);
+    if(near)label(c,[coins?coins+"g":"",gems?gems+"♦":""].filter(Boolean).join(" "),x,y-46,14,col);
   }
   c.restore();
 }

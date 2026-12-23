@@ -1,4 +1,5 @@
-import {paint,packed,surface} from "./harbor-sprites.js";
+import {paint,packed,surface,castShadow} from "./harbor-sprites.js";
+import {lagoonKraken} from "./harbor-kraken.js";
 
 const tau=Math.PI*2;
 const scenes=new WeakMap();
@@ -53,7 +54,8 @@ function plan(c,layout){
   const roads=world.routes.map(path=>path.map(chart));
   const lanes=roads.flatMap(pathEdges);
   const track=new Path2D(),debris=[],fringe=new Path2D(),lights=[],objects=[],foam=[];
-  const place=(id,x,y,w,h,atlas="grove")=>objects.push([x,y,w,h,id,rand()>.5,atlas]);
+  const place=(id,x,y,w,h,atlas="grove",flip=rand()>.5)=>objects.push([x,y,w,h,id,flip,atlas]);
+  const salvage=(id,x,y,w,h,flip)=>place(id,x,y,w,h,"salvage",flip);
   const clear=(x,y,r)=>camps.some(([a,b,w,h])=>hypot((x-a)/(w*.5+r),(y-b)/(h*.5+r))<1)
     ||bases.some(({chest:[a,b]})=>hypot((a-x)/(106+r),(b-y)/(68+r))<1)
     ||runes.some(([a,b])=>hypot((x-a)/(48+r),(y-b)/(36+r))<1);
@@ -80,19 +82,19 @@ function plan(c,layout){
   const pen=canvas(1,1).getContext("2d");
   const inLane=(x,y,r)=>clear(x,y,r)||lanes.some(line=>distance(x,y,line)<r+15);
   for(const [x,y,dx,dy,d] of pathEdges([...lake,lake[0]])){
-    for(let i=0;i<d;i+=11)foam.push([x+dx*i,y+dy*i,Math.atan2(dy,dx)]);
-    for(let i=0;i<d;i+=24){
-      const a=x+dx*i+dy*2,b=y+dy*i-dx*2,r=23+rand()*16;
-      if(inLane(a,b,1))continue;
-      place(2,a,b+9,r,r*.54);
-      if(rand()<.4)place(4,a+9,b+10,11,9);
+    for(let i=0;i<d;i+=4+rand()*6)foam.push([x+dx*i,y+dy*i,Math.atan2(dy,dx),rand()*6]);
+    for(let i=0;i<d;i+=11+rand()*6){
+      const offset=rand()*7-3,a=x+dx*i+dy*offset,b=y+dy*i-dx*offset,r=19+rand()*17;
+      salvage(3,a,b+8,r,r*(.39+rand()*.45));
+      if(rand()<.62)salvage(4,a-6,b+7,r*.56,r*.4);
+      if(rand()<.23)place(4,a+9,b+10,11,9);
     }
   }
   // Low stone clusters and moonlit canopies carry the boundary. Stay out
   // of the fighting circles and keep the ground on a single level.
   function tree(x,y,w){
-    const tint=rand();
-    place(tint<.25?2:tint<.65?0:1,x,y,w,w*(.78+rand()*.16),"canopy");
+    const tint=rand(),pine=rand()<.22;
+    place((pine?3:0)+(tint<.25?2:tint<.65?0:1),x,y,pine?w*.75:w,w*(.78+rand()*.16),"canopy");
   }
   for(let y=-115;y<height/S+150;y+=37)for(let x=-145;x<width/S+150;x+=39){
     const u=x+rand()*29,v=y+rand()*29;
@@ -101,35 +103,61 @@ function plan(c,layout){
   }
   for(const [x,y,w] of world.cover){
     const u=x/S,v=y/S,r=w/S;
-    place(2,u,v+r*.54,r*2.35,r*1.14);
-    if(rand()<.9){
+    salvage(3,u,v+r*.54,r*2.45,r*1.43);
+    if(rand()<.82){
       // Keep the crown out of the trail immediately north of the trunk.
       const crown=inLane(u,v-r*2.7,3)?3.22:4.05;
       tree(u,v+r*.68,r*crown);
-      place(2,u-r*.5,v+r*.62,r*1.35,r*.78);
+      salvage(4,u-r*.63,v+r*.68,r*1.64,r*1.1);
+    }else{
+      const flip=rand()<.5;
+      salvage(6,u,v+r*.55,r*2.1,r*2.57,flip);
+      lights.push([u+(flip?-.71:.71)*r,v-r*1.02,19,"#ffab3f65"]);
     }
     if(rand()<.51){
-      place(4,u+r*.64,v+r*.58,r*1.42,r*1.21);
-      lights.push([u+r*.64,v+r*.12,12,"#09dfff4e"]);
+      place(4,u+r*.64,v+r*.75,r*1.27,r*1.08);
+      lights.push([u+r*.64,v+r*.12,14,"#09dfff62"]);
     }else if(rand()<.5){
-      place(8,u-r*.64,v+r*.38,18,30,"corsairs");
-      lights.push([u-r*.64,v+r*.38-18,15,"#ff982d84"]);
+      place(8,u-r*.64,v+r*.79,18,30,"corsairs");
+      lights.push([u-r*.64,v+r*.79-24,15,"#ff982d62"]);
     }
   }
-  // Small ground cover only in the gaps. All large obstacles come from
-  // the server's footprints, never from randomly scattered cliff sprites.
-  for(let n=0;n<1250;n++){
+  // Place the crew's gear along the rim, away from trail entrances and spawns.
+  const hearths=[];
+  for(const [index,[cx,cy,w,h]] of camps.entries()){
+    const props=[[2,0,7,8],[1,2,7,0,8],[2,1,7,0,5,8]][index%3];
+    const sites=[];
+    for(let n=0;n<90&&sites.length<props.length;n++){
+      const a=(cy<610?-1:1)*Math.PI*.5+n*2.4+index*.8;
+      const x=cx+w*.52*cos(a),y=cy+h*.51*sin(a);
+      if(lanes.some(seg=>distance(x,y,seg)<19)||sites.some(([u,v])=>hypot(x-u,y-v)<31)
+        ||!pen.isPointInPath(woods,x,y)||clear(x,y,-4))continue;
+      const id=props[sites.length],flip=x>cx;
+      if(id===7&&hearths.some(([u,v])=>hypot(x-u,y-v)<110))continue;
+      const [width,height]=({0:[25,25],1:[31,25],2:[37,46],5:[34,23],7:[27,26],8:[20,15]})[id];
+      salvage(id,x,y,width,height,flip);sites.push([x,y]);
+      if(id===2)lights.push([x+(flip?6:-6),y-21,19,"#ffb14861"]);
+      if(id===0)lights.push([x+(flip?-4:4),y-18,16,"#ffb1486a"]);
+      if(id===7){
+        hearths.push([x,y]);
+        lights.push([x,y-11,27,"#ff862458","fire"]);
+      }
+    }
+  }
+  // Low rosettes at the edge of clearings leave the centre clear for combat.
+  for(let n=0;n<2300;n++){
     const x=rand()*width/S,y=rand()*height/S;
     if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||inLane(x,y,5))continue;
-    const r=rand()*12+7;
-    place(rand()<.18?4:2,x,y,r,r*.47);
+    const r=rand()*15+7;
+    if(rand()<.13)place(4,x,y,r*.75,r*.58);
+    else salvage(rand()<.71?4:rand()<.72?3:5,x,y,r,r*(.46+rand()*.25));
   }
   for(const [x,y] of runes)for(const d of [-1,1]){
     place(8,x+d*65,y+7,17,30,"corsairs");
     lights.push([x+d*65,y-10,17,"#ffad4890"]);
   }
   objects.sort((a,b)=>a[1]-b[1]);
-  const textures=[51,63,87,152].map((span,i)=>surface(c,i,span));
+  const textures=[111,68,87,152].map((span,i)=>surface(c,i,span));
   const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0]);
   return {woods,banks,bases,camps,runes,paths,objects,foam,debris,textures,lights,
     center:chart(layout[4]),tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
@@ -140,13 +168,14 @@ function plan(c,layout){
 function trailSurface(w,h,track,fringe,camps,sand){
   const mask=canvas(w,h),pen=mask.getContext("2d");
   pen.lineCap=pen.lineJoin="round";
-  stroke(pen,track,26,"#fff");
+  stroke(pen,track,30,"#fff");
   pen.fillStyle="#fff";pen.fill(fringe);
   for(const [x,y,a,b] of camps)disc(pen,x,y,a*.47,"#fff",b*.45);
   const surface=canvas(2*w,2*h),ink=surface.getContext("2d");
-  ink.filter="blur(15px)";
+  ink.filter="blur(10px)";
   ink.drawImage(mask,0,0,2*w,2*h);
   ink.filter="none";ink.scale(2,2);
+  ink.globalAlpha=.32;ink.fill(fringe);ink.globalAlpha=1;
   ink.globalCompositeOperation="source-in";
   ink.fillStyle=sand;ink.fillRect(0,0,w,h);
   return surface;
@@ -162,6 +191,7 @@ function campArt(c,base){
       if(front(v)!==layer)continue;
       const pillar=w<32;
       pool(c,u+3,v+1,w*.86,12,"#120e18d6");
+      castShadow(c,pillar?"grove":"forest",pillar?6:8,u,v+7,pillar?32:w+14,pillar?47:35,side<0);
       paint(c,pillar?"grove":"forest",pillar?6:8,u,v+7,pillar?32:w+14,pillar?47:35,side<0);
     }
     if(!layer){
@@ -173,6 +203,8 @@ function campArt(c,base){
       c.filter="hue-rotate("+[0,-148,65,-68][base.index]+"deg) saturate(1.35)";
       paint(c,"forest",6,0,0,61,72);
       c.restore();
+      pool(c,x,y,55,36,"#f7a94c56");
+      castShadow(c,"grove",7,x,y+14,53,44,side<0);
       pool(c,x+1,y+6,37,18,"#100a19f8");
       c.save();c.filter="saturate(1.43) brightness(1.15)";
       paint(c,"grove",7,x,y+14,53,44,side<0);c.restore();
@@ -191,14 +223,31 @@ function terrain(c,s,visible){
   c.fillStyle="#06314a87";c.fill(land,"evenodd");
   c.fillStyle="#03212835";c.fill(woods);
   stroke(c,banks,11,rock);stroke(c,banks,23,"#041e2790");
-  c.globalAlpha=.52;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
+  c.globalAlpha=.73;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
+  // Repeat the fine surface grain at native tile resolution. The low
+  // frequency colour of the underlying ground stays visible through it.
+  c.globalAlpha=.57;c.globalCompositeOperation="soft-light";
+  c.fillStyle=s.textures[0];c.fill(land,"evenodd");
+  c.globalAlpha=1;c.globalCompositeOperation="source-over";
   for(const [x,y,r,pale] of debris){
     if(!visible(x,y,2))continue;
-    disc(c,x,y+.23,r,"#291b2066",r*.69);
-    disc(c,x,y,r,pale<.45?"#716f57":"#a69877",r*.65);
+    c.save();c.translate(x,y);c.rotate(pale*5);
+    disc(c,0,.24,r,"#160d2077",r*.56);
+    disc(c,0,0,r,pale<.45?"#72634c":"#a69877",r*.5);
+    disc(c,-r*.21,-r*.22,r*.5,"#dbbf8266",r*.16);
+    c.restore();
   }
-  c.fillStyle="#05162a72";c.fill(land,"evenodd");
-  for(const [x,y,w,h] of camps)if(visible(x,y,w))pool(c,x,y,w*.55,h*.61,"#c3f59f38");
+  c.fillStyle="#061d305e";c.fill(land,"evenodd");
+  for(const [x,y,w,h] of camps)if(visible(x,y,w)){
+    pool(c,x,y,w*.57,h*.64,"#9fbbdd29");
+    pool(c,x-w*.25,y-h*.33,w*.4,h*.3,"#ffe5ac18");
+  }
+  for(const [x,y,w,h,id,flip,atlas] of objects){
+    if(w>23&&visible(x,y,w+h)&&!(atlas==="salvage"&&id===7))castShadow(c,atlas,id,x,y,w,h,flip);
+  }
+  for(const [x,y,r,col,type] of s.lights){
+    if(visible(x,y,r*2))pool(c,x,y+10,r*1.6,r*.81,type?"#ff902479":col.slice(0,7)+"47");
+  }
   c.restore();
   for(const [x,y,w,h,id,flip,atlas] of objects){
     if(!visible(x,y-h*.5,Math.max(w,h)*.6))continue;
@@ -207,7 +256,7 @@ function terrain(c,s,visible){
   }
   // Fall into blue-black at the treeline, leave the trails softly lit.
   c.save();
-  c.clip(land,"evenodd");c.fillStyle="#0014282f";c.fill(land,"evenodd");
+  c.clip(land,"evenodd");c.fillStyle="#00142820";c.fill(land,"evenodd");
   for(const [w,col] of [[120,"#02101d26"],[68,"#02162742"],[24,"#02142756"]])stroke(c,woods,w,col);
   const outer=new Path2D(woods);outer.rect(-160,-160,s.width+320,s.height+320);
   c.fillStyle="#00142260";c.fill(outer,"evenodd");c.restore();
@@ -279,21 +328,33 @@ function lake(c,s,t,l,u,w,h,visible){
     c.fillRect(-4000,-4000-t*3,8000,8000+t*6);
     c.restore();
   }
-  stroke(c,s.banks,49,"#0fe2cc26");stroke(c,s.banks,14,"#7effe82d");
+  for(let i=1;i<=9;i++)stroke(c,s.banks,i*8,"#0fe2cc0c");
   for(const [x,y,d] of [[475,597,13],[541,710,20],[736,697,17],[786,560,12],[582,496,14]]){
-    pool(c,x,y,d,d*.49,"#0edecabb");
-    paint(c,"reef",1,x,y,d,d*.68,x>cx);
+    pool(c,x,y,d,d*.49,"#0edeca7a");
+    paint(c,"salvage",3,x,y,d,d*.68,x>cx);
   }
   c.restore();
 }
 
 function effects(c,s,t,visible){
-  for(const [x,y,r,col] of s.lights){
-    if(!visible(x,y,r))continue;
-    pool(c,x,y,r+sin(t*3+x),r,col);
+  for(const [x,y,r,col,fire] of s.lights){
+    if(!visible(x,y,r+14))continue;
+    const flicker=sin(t*4.9+x)+.65*cos(t*7.2+y);
+    pool(c,x,y,r+flicker,r,col);
     if(col.startsWith("#ff")){
-      disc(c,x,y,1.3,"#ffeab1",2+.4*sin(t*4+y));
-      pool(c,x,y,7,9,"#ffcc6a98");
+      pool(c,x,y,4,6+flicker,"#ffce658a");
+      if(fire){
+        pool(c,x,y-2,4.2,6+flicker,"#fff598e6");
+        for(let i=0;i<9;i++){
+          const k=(i*.349+t*(.4+i*.04))%1;
+          disc(c,x+3*sin(i+t*2)+k*5,y-k*24,.47*sin(k*Math.PI),"#ffe68f");
+        }
+      }
+    }else{
+      for(let i=0;i<4;i++){
+        const f=(t*.21+x+i*.32)%1;
+        disc(c,x+8*cos(y+i+t*.51),y-f*17,.57*sin(f*Math.PI),"#7dfefaca");
+      }
     }
   }
   for(const [i,[x,y]] of s.runes.entries()){
@@ -308,6 +369,10 @@ function effects(c,s,t,visible){
   for(const {chest:[x,y],side} of s.bases){
     if(!visible(x,y,150))continue;
     pool(c,x,y-6,43,33,"#ffbc4329");
+    for(let i=0;i<7;i++){
+      const f=(i*.31+t*.26)%1;
+      disc(c,x+18*sin(i*1.3+t*.35),y-6-f*31,.6*sin(f*Math.PI),"#ffda82");
+    }
     const u=x+side*44,v=y-40;
     paint(c,"corsairs",8,u,v,14,24);
     pool(c,u,v-14,18+sin(t*3+y),16,"#ffb54a95");
@@ -315,15 +380,15 @@ function effects(c,s,t,visible){
 }
 
 function surf(c,s,t,visible){
-  c.save();c.lineCap="round";
+  c.save();c.clip(s.banks);c.lineCap="round";
   const near=new Path2D(),far=new Path2D();
-  for(const [x,y,a] of s.foam){
+  for(const [x,y,a,phase] of s.foam){
     if(!visible(x,y,25))continue;
     const ux=cos(a),uy=sin(a);
     for(let i=0;i<4;i++){
-      const f=sin(x*3+y*2+i*4.3+t*1.8),r=12+i*2.48+f;
-      const n=-5+i*3+f,side=1;
-      const u=x+ux*n-uy*r*side,v=y+uy*n+ux*r*side+5;
+      const f=sin(x*3+y*2+i*4.3+t*1.8),r=3+phase+i*1.4+f;
+      const n=-5+i*3+f;
+      const u=x+ux*n-uy*r,v=y+uy*n+ux*r;
       const p=i<2?near:far;
       p.moveTo(u-1.6*ux,v-1.6*uy);
       p.quadraticCurveTo(u-f*uy,v+f*ux,u+ux*(1.9+f),v+uy*(1.9+f));
@@ -332,8 +397,7 @@ function surf(c,s,t,visible){
   stroke(c,near,1.35,"#58f1ea4d");stroke(c,near,.29,"#eaffffaf");stroke(c,far,.18,"#b6fffbab");
   c.restore();
 }
-// The shore and ship zoom together. The chart and the PvP deck have
-// independent collision layers even where their numerical coordinates overlap.
+// The deck exists only during the PvP encounter and its teleport transition.
 function deckZoom(g){
   const p=g.port,base=g.layout[7].deckScale;
   if(p.phase!=="lift"&&p.phase!=="return")return p.stage?1:base;
@@ -362,6 +426,24 @@ function flagship(c,g,s,l,t,w,h,scale){
   c.restore();
 }
 
+// Build the large chart on demand even when the match skips the intro.
+// Only terrain goes into the cache, never live players or NPCs.
+export function forestChart(layout){
+  const s=scenes.get(layout);
+  if(!s?.ready)return null;
+  if(!s.chart){
+    s.chart=canvas(s.width,s.height);
+    const c=s.chart.getContext("2d"),all=()=>true;
+    c.imageSmoothingQuality="medium";
+    lake(c,s,0,0,0,s.width,s.height,all);
+    lagoonKraken(c,s,0,pool);
+    surf(c,s,0,all);
+    terrain(c,s,all);
+    effects(c,s,0,all);
+  }
+  return s.chart;
+}
+
 export function harborTerrain(c,g,left,top,w,h){
   let s=scenes.get(g.layout);
   if(!s||s.ready!==packed()){
@@ -370,6 +452,7 @@ export function harborTerrain(c,g,left,top,w,h){
   }
   const {S}=s,time=g.calm?0:g.time;
   const zoom=deckZoom(g),factor=zoom/g.layout[7].deckScale;
+  const reveal=Math.min(1,(factor-1)*3);
   const [cx,cy]=g.layout[4],unit=S*factor;
   const l=(left-cx)/unit+cx/S,t=(top-cy)/unit+cy/S,r=l+w/unit,b=t+h/unit;
   const visible=(x,y,d)=>x+d>l&&x-d<r&&y+d>t&&y-d<b;
@@ -377,10 +460,18 @@ export function harborTerrain(c,g,left,top,w,h){
   c.save();
   c.translate(cx*(1-factor),cy*(1-factor));c.scale(unit,unit);
   lake(c,s,time,l,t,r-l,b-t,visible);
+  if(reveal<1&&visible(...s.center,190)){
+    c.save();c.globalAlpha=1-reveal;
+    lagoonKraken(c,s,time,pool);
+    c.restore();
+  }
   surf(c,s,time,visible);
   staticLand(c,s,l,t,r,b,wide);
   effects(c,s,time,visible);
   c.restore();
-  flagship(c,g,s,left,top,w,h,zoom);
-
+  if(reveal>0){
+    c.save();c.globalAlpha=reveal;
+    flagship(c,g,s,left,top,w,h,zoom);
+    c.restore();
+  }
 }

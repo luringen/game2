@@ -1,6 +1,6 @@
 import {dreadMark} from "./wraith.js";
 import {dizzyStars} from "./dragon-breath.js";
-import {paint,packed} from "./harbor-sprites.js";
+import {paint,packed,castShadow} from "./harbor-sprites.js";
 
 const palettes=[
   ["#ac73ed","#fae1ff"],["#31d49c","#a6ffe4"],
@@ -33,7 +33,11 @@ export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
   f.x+=(x-f.x)*k;f.y+=(y-f.y)*k;f.at=g.time;
   f.flash=hp<f.hp ? .15 : Math.max(0,f.flash-dt);f.hp=hp;
   c.save();c.translate(f.x,f.y);
-  c.fillStyle="#170e2466";c.beginPath();c.ellipse(2,15*size,27*size,10*size,0,0,Math.PI*2);c.fill();
+  castShadow(c,atlas,sprite,0,17*size,height*ratio,height,Math.cos(a)<0);
+  c.save();c.translate(0,15*size);c.scale(32*size,11*size);
+  const contact=c.createRadialGradient(0,0,0,0,0,1);
+  contact.addColorStop(0,"#040619be");contact.addColorStop(1,"#04061900");
+  c.fillStyle=contact;c.fillRect(-1,-1,2,2);c.restore();
   if(wind){
     c.save();c.rotate(a);
     c.strokeStyle="#ffdda5";c.fillStyle="#da202567";c.lineWidth=2;
@@ -48,6 +52,7 @@ export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
   const rise=gun?4*Math.sin(beat):1.6*Math.sin(t*3+x*.007)+stride*3*Math.abs(Math.sin(beat));
   c.translate(0,-62*Math.sin(Math.PI*air/.75)-rise);
   c.save();
+  c.imageSmoothingQuality="medium";
   c.rotate((wind?-.11:stride*.045*Math.sin(beat))*(Math.cos(a)<0?-1:1));
   if(f.flash)c.filter="brightness(1.7)";
   if(packed())paint(c,atlas,sprite,0,20*size,height*ratio,height,Math.cos(a)<0);

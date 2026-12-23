@@ -1,5 +1,5 @@
-import {loadScenery,packed} from "./harbor-sprites.js";
-import {harborTerrain,polygon} from "./harbor-terrain.js";
+import {loadScenery,paint} from "./harbor-sprites.js";
+import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
   loadScenery();
@@ -33,14 +33,6 @@ const showCamps=new URLSearchParams(location.search).has("camps");
 export function portArt(c,g,left,top,right,bottom){
   c.save();
   harborTerrain(c,g,left,top,right-left,bottom-top);
-  // Capture just the environment, before actors and HUD. The chart never
-  // reveals live enemy positions outside the regular gameplay camera.
-  if(packed()&&g.port.phase==="draft"&&!previews.has(g.layout)){
-    const map=document.createElement("canvas"),m=c.getTransform();
-    map.width=g.layout[2]/g.layout[7].scale;map.height=g.layout[5]/g.layout[7].scale;
-    map.getContext("2d").drawImage(c.canvas,m.e,m.f,m.a*g.layout[2],m.d*g.layout[5],0,0,map.width,map.height);
-    previews.set(g.layout,map);
-  }
   if(showCamps&&!g.port.stage){
     c.lineWidth=4;
     for(const camp of g.layout[7].camps){
@@ -62,7 +54,7 @@ function caption(c,text,x,y,size,color="#ffdc96"){
   c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);
 }
 
-const charts=new WeakMap(),previews=new WeakMap();
+const charts=new WeakMap();
 function chart(layout){
   if(charts.has(layout))return charts.get(layout);
   const [floor,,,,,,,world]=layout,S=world.scale;
@@ -74,9 +66,6 @@ function chart(layout){
   c.lineWidth=7*S;c.lineJoin=c.lineCap="round";
   c.fillStyle="#40573d";c.fill(polygon(floor[0]));
   c.fillStyle="#036369";c.fill(polygon(floor[1]));
-  c.save();
-  c.translate(...layout[4]);c.scale(world.deckScale,world.deckScale);c.translate(-layout[4][0],-layout[4][1]);
-  c.fillStyle="#905133";c.fill(polygon(world.deck));c.restore();
   c.strokeStyle="#ffe2b460";
   for(const path of world.routes){
     c.beginPath();for(const [x,y] of path)c.lineTo(x,y);c.stroke();
@@ -102,8 +91,19 @@ export function portHud(c,h,w,height){
   c.save();c.translate(x,y);
   c.fillStyle="#071424ef";c.fillRect(-6,-6,span+12,high+36);
   c.strokeStyle="#cf9957";c.lineWidth=2;c.strokeRect(0,0,span,high);
-  const preview=big&&previews.get(h.layout);
+  const preview=big&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
+  if(!preview){
+    c.save();c.scale(k,k);c.translate(...h.layout[4]);
+    if(h.port.stage){
+      c.scale(world.deckScale,world.deckScale);c.translate(-h.layout[4][0],-h.layout[4][1]);
+      c.fillStyle="#905133";c.fill(polygon(world.deck));
+    }else{
+      c.scale(world.scale,world.scale);
+      paint(c,"kraken",0,0,112,336,224);
+    }
+    c.restore();
+  }
   const player=h.player,home=h.port.ships.find(s=>s.id===player.id);
   if(home&&h.port.stage===0){
     const [a,b]=ports[home.port];

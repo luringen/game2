@@ -374,7 +374,9 @@ class PortTest(unittest.TestCase):
         self.assertFalse(self.game.boarded)
         self.assertIsNone(self.game.snapshot(self.now)["left"])
 
-    def test_hook_refund_and_boost(self):
+    @patch("harbor.choice",return_value="speed")
+    @patch("harbor.random",return_value=0)
+    def test_hook_refund_and_last_hit_speed(self,roll,bonus):
         p=self.a
         p.update(look="wick")
         heroes.reset(p)
@@ -382,14 +384,33 @@ class PortTest(unittest.TestCase):
         p["cd"]["e"]=self.now+10
         self.sim.hit(p,target,1,"e",0)
         self.sim.now+=1.99
-        self.sim.hit(self.b,target,80,"a",0)
+        with patch.object(self.sim,"emit") as events:
+            self.sim.hit(self.b,target,target["hp"],"a",0)
+        self.assertTrue(any(event.args==("bounty",) and event.kwargs["bonus"]=="speed"
+                            and event.kwargs["id"]==self.b["id"] for event in events.call_args_list))
         self.assertEqual(p["wallet"],0)
         self.assertGreater(self.b["wallet"],0)
         self.assertNotIn("e",p["cd"])
-        self.game.drop(*server.position(p),self.now,boost="speed")
-        self.act(p,"pickup",self.game.serial)
-        self.assertEqual(heroes.movement(p,self.now),harbor.BOOST_SPEED)
-        self.assertEqual(heroes.movement(p,self.now+7),1)
+        self.assertFalse(self.game.loot)
+        self.assertEqual(heroes.movement(p,self.sim.now),1)
+        self.assertEqual(heroes.movement(self.b,self.sim.now),harbor.BOOST_SPEED)
+        self.assertEqual(heroes.movement(self.b,self.sim.now+harbor.BOOST_DURATION),1)
+
+    def test_heal_goes_to_killer_once_and_caps_at_max(self):
+        for p in (self.a,self.b):p["hp"]=40
+        with patch("harbor.random",return_value=0),patch("harbor.choice",return_value="heal"):
+            target=self.sim.units[0]
+            self.sim.hit(self.b,target,10,"a",0)
+            self.sim.hit(self.a,target,target["hp"],"a",0)
+            self.sim.hit(self.b,target,10,"a",0)
+            self.assertEqual((self.a["hp"],self.b["hp"]),(40+harbor.HEAL,40))
+            self.a["hp"]=heroes.cap(self.a)-1
+            self.sim.hit(self.a,self.sim.units[1],500,"a",0)
+            self.assertEqual(self.a["hp"],heroes.cap(self.a))
+            self.a.update(alive=False,hp=0)
+            self.sim.hit(self.a,self.sim.units[2],500,"a",0)
+            self.assertEqual(self.a["hp"],0)
+            self.assertFalse(self.game.loot)
 
     def test_flagship_uses_lounge_cover(self):
         x,y=harbor.layout()[7]["ship"]

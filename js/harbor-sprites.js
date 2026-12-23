@@ -7,9 +7,19 @@ const sheets={
   courtyard:[[0,1536],[0,1024]],
   corsairs:[[0,418,836,1254],[0,363,744,1254]],
   ground:[[0,627,1254],[0,627,1254]],
-  reef:null,
+  kraken:null,
+  earth:null,
+  salvage:null,
 };
-const pieces={grove:[
+const pieces={
+  kraken:[[0,0,1536,1024]],
+  earth:[[0,0,1254,1254]],
+  salvage:[
+    [20,1,374,408],[422,15,409,392],[876,0,369,412],
+    [1,423,405,365],[415,417,414,376],[845,420,409,367],
+    [10,792,400,456],[420,806,391,414],[828,811,426,416]
+  ],
+  grove:[
   [8,0,391,409],[411,0,434,417],[853,0,401,410],
   [0,422,411,392],[435,443,377,345],[847,418,407,400],
   [15,817,376,433],[404,826,426,407],[842,845,412,385]
@@ -21,12 +31,9 @@ const pieces={grove:[
   [5,3,402,387],[418,25,412,355],[845,33,409,343],
   [0,413,411,359],[417,397,407,393],[878,384,359,410],
   [15,788,390,458],[408,875,419,286],[831,848,423,316]
-],reef:[
-  [0,0,456,390],[466,0,332,390],[803,0,451,406],
-  [0,420,477,314],[489,408,405,325],[901,429,353,285],
-  [0,746,460,508],[485,742,288,512],[780,739,474,515]
 ]};
 const atlas={};
+const shadows=new Map();
 let pending,ready=false;
 
 export function loadScenery(){
@@ -44,13 +51,13 @@ export function loadScenery(){
       sprites.push([image,cols[i-1]+1,rows[j-1]+1,cols[i]-cols[i-1]-2,rows[j]-rows[j-1]-2]);
     }
   })).then(()=>{
-    // Bake the moonlit canopies once, never filter individual trees per tile.
-    atlas.canopy=[104,128,214].map(angle=>{
+    // Bake variations once instead of filtering every tree in each tile.
+    atlas.canopy=[103,126,214,99,141,200].map((angle,i)=>{
       const tile=document.createElement("canvas");
       tile.width=434;tile.height=417;
       const ink=tile.getContext("2d");
-      ink.filter="hue-rotate("+angle+"deg) saturate(.88) brightness(.71)";
-      ink.drawImage(...atlas.grove[1],0,0,tile.width,tile.height);
+      ink.filter="hue-rotate("+angle+"deg) saturate(.99) brightness(.81)";
+      ink.drawImage(...atlas.grove[i<3?1:0],0,0,tile.width,tile.height);
       return [tile,0,0,tile.width,tile.height];
     });
     ready=true;
@@ -68,15 +75,37 @@ export function paint(c,name,n,x,y,w,h,flip=false){
   if(flip)c.restore();
 }
 
+// Low resolution silhouettes are enough for the soft part of a cast shadow.
+// Cache by source sprite, including for the animated pirate crews.
+export function castShadow(c,name,n,x,y,w,h,flip=false){
+  if(!ready)return;
+  const key=name+n;
+  let shadow=shadows.get(key);
+  if(!shadow){
+    shadow=document.createElement("canvas");
+    shadow.width=shadow.height=112;
+    const ctx=shadow.getContext("2d");
+    ctx.filter="blur(2px)";
+    ctx.drawImage(...atlas[name][n],8,8,96,96);
+    ctx.filter="none";ctx.globalCompositeOperation="source-in";
+    ctx.fillStyle="#03081999";ctx.fillRect(0,0,112,112);
+    shadows.set(key,shadow);
+  }
+  c.save();
+  c.transform(flip?-1:1,0,-.32,-.24,x,y-h*.09);
+  c.drawImage(shadow,-w*7/12,-h*13/12,w*7/6,h*7/6);c.restore();
+}
+
 export function surface(c,id,span){
   if(!ready)return ["#cb9e6d","#586031","#38353e","#085466"][id];
   const tile=document.createElement("canvas");
-  const size=512;
+  const size=id===0?768:512;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
+  if(id===0)ink.filter="contrast(1.03) brightness(1.58) saturate(.43)";
   for(const a of [-1,1])for(const b of [-1,1]){
     ink.setTransform(a,0,0,b,size,size);
-    ink.drawImage(...atlas.ground[id],0,0,size,size);
+    ink.drawImage(...(id===0?atlas.earth[0]:atlas.ground[id]),0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
   p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,-14,0][id]).scaleSelf(span/size));

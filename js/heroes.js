@@ -225,7 +225,7 @@ export function heroEvent(g,m){
   if(m.kind==="bounty"){
     if(f&&g.port){
       const flights=f.lootFlights??=[];
-      flights.push({x:m.x,y:m.y,at:g.time,gold:m.gold,gems:m.gems,revision:g.port.revision});
+      flights.push({x:m.x,y:m.y,at:g.time,gold:m.gold,gems:m.gems,bonus:m.bonus,revision:g.port.revision});
       if(flights.length>24)flights.shift();
     }
     return;
