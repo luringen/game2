@@ -2547,7 +2547,7 @@ export class Game {
         color: "#2f8f3a",
         size: 18,
       });
-      if (f.isPlayer) {
+      if (f.isPlayer && !msg.regen) {
         this.healFlash = 0.35;
         if(!msg.drain&&!msg.spectral)sfx.heal();
       }
@@ -3688,7 +3688,7 @@ export class Game {
       .sort((a,b)=>(this.port||this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
         id:f.id, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
-        name: f.name, team:f.team, objective:f.objective||0,
+        name: f.name, team:f.team, objective:f.objective||0,hero:f.hero,
         frags: f.frags,
         deaths: f.deaths,
         bounties: f.bounties,

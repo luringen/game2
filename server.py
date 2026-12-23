@@ -1528,6 +1528,8 @@ def save_moment(room,now,event=None):
             if not p["alive"]:continue
             bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],False,  # Reserved replay bit.
                 p.get("gold"),p["safe"]>now,p.get("active",0)>now,p.get("drain_end",0)>now)) if v)
+            # Bits 7–8 store Tempest's form. Older recordings decode as white.
+            if p["look"]=="jarl":bits|=(p.get("tempest_form",1)-1)<<7
             actors[pid]=[round(p["x"]),round(p["y"]),round(p["a"],3),p["hp"],p["level"],
                          p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
             if room["phase"]=="chase":

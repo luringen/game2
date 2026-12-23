@@ -1,5 +1,6 @@
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
+import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
@@ -62,6 +63,7 @@ in vec3 rest;
 in float handWeight;
 uniform vec2 storm;
 uniform bool materials,blood,phased;
+uniform int tempestForm;
 uniform float shadowform;
 uniform vec2 spectral;
 uniform float submerge;
@@ -185,6 +187,27 @@ void main(){
     lit*=1.-.065*smoothstep(.03,.78,-rest.z)*(1.-rim);
   }
   lit=lit*1.08-vec3(.022,.019,.012);
+  if(storm.y==1.){
+    // Retain the sculpted shadows and polished edges. Blue and violet texels
+    // in the original skin mark the cloth, charged skin and crystal seams.
+    bool gold=tempestForm==3, frost=tempestForm==1;
+    float v=max(0.,dot(lit,vec3(.24,.43,.33)));
+    float charged=smoothstep(.105,.4,base.b-min(base.r,base.g));
+    float face=(1.-smoothstep(.115,.155,abs(rest.x)))*smoothstep(.40,.54,rest.z)
+              *(1.-smoothstep(.66,.72,rest.z))*(1.-smoothstep(-.075,.0,rest.y));
+    v*=1.-.25*face;
+    float spark=smoothstep(.55,1.12,v);
+    vec3 silver=vec3(.78,.87,1.08)*v;
+    vec3 trim=gold?mix(vec3(.86,.87,1.01),vec3(1.46,1.06,.59),smoothstep(.16,.54,v))*v:silver;
+    vec3 cloth=gold?vec3(.71,.71,.83):frost?vec3(1.15,1.30,1.60):vec3(.21,.56,1.42);
+    vec3 magic=gold?vec3(1.48,.96,.29):frost?vec3(.87,1.16,1.56):vec3(.025,.86,1.87);
+    vec3 core=gold?vec3(1.,.92,.55):frost?vec3(1.):vec3(.51,1.,1.);
+    float energy=max(face,smoothstep(.29,.62,v));
+    vec3 dye=mix(cloth,magic,energy)*v;
+    dye+=core*spark*spark*.44;
+    lit=mix(trim,dye,charged);
+    lit+=core*smoothstep(.84,1.35,v)*.36;
+  }
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
     // Dye the sculpt in rest space so its borders follow the moving coat.
@@ -350,6 +373,7 @@ export async function makeCaptain(hero,game){
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
   const storm=gl.getUniformLocation(program,"storm");
+  const formLocation=gl.getUniformLocation(program,"tempestForm");
   const materials=gl.getUniformLocation(program,"materials");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
@@ -397,13 +421,15 @@ export async function makeCaptain(hero,game){
     // independent. Stagger updates across dummies to avoid sync spikes.
     let model=canvas;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
+    const form=hero==="tempest"?tempestForm(f):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
     const tick=Math.floor(t*120+phase);
     let cached=trainingFrames.get(f);
-    if(!idle||!cached||cached.tick!==tick||Math.abs(cached.angle-a)>.001){
+    if(!idle||!cached||cached.tick!==tick||cached.form!==form||Math.abs(cached.angle-a)>.001){
       gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
+      if(form)gl.uniform1i(formLocation,form.id);
       if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
       if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
       if(profile.pistol)gl.uniform1f(shadowform,glide);
@@ -427,7 +453,7 @@ export async function makeCaptain(hero,game){
         }
         cached.pen.globalCompositeOperation="copy";
         cached.pen.drawImage(canvas,0,0);
-        cached.tick=tick;cached.angle=a;
+        cached.tick=tick;cached.angle=a;cached.form=form;
       }else if(cached)cached.tick=-Infinity;
     }else model=cached.image;
     if(motion.hands)tip.hands=motion.hands;
@@ -450,7 +476,7 @@ export async function makeCaptain(hero,game){
     }
     c.translate(0,-29*leap);
     if(lantern)soulFire(c,motion,f,false,game.calm);
-    if(!ghost&&!lantern)astral(c,motion,false,game.calm);
+    if(form)astral(c,motion,false,game.calm,form);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     if(profile.pistol){
@@ -470,7 +496,7 @@ export async function makeCaptain(hero,game){
     }
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
-    if(!ghost&&!lantern)astral(c,motion,true,game.calm);
+    if(form)astral(c,motion,true,game.calm,form);
     c.restore();
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;

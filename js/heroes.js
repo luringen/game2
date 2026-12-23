@@ -150,6 +150,13 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
   if(h.diveLeft)return;
+  if(key==="jarl"){
+    for(let i=1;i<=3;i++){
+      const down=!!(pressed("Digit"+i)||pressed("Numpad"+i));
+      if(down&&!f["heldForm"+i]&&i!==h.tempestForm)send("form"+i);
+      f["heldForm"+i]=down;
+    }
+  }
   // Tap at the original aim point. Held swings use live aim and the
   // authoritative cooldown, with a retry interval for rejected inputs.
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);

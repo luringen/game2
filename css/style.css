@@ -291,6 +291,9 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
 #touch .use {position:absolute;right:var(--edge);bottom:calc(var(--base) + var(--gap)*3);color:#ffdc81;}
 #touch .loadout {top:auto;bottom:var(--base);right:calc(var(--edge) + var(--gap)*3 + 6px);}
 #touch .loadout button {min-width:36px;border-radius:9px;padding:4px;}
+#touch .loadout.forms {left:max(12px,env(safe-area-inset-left));right:auto;bottom:calc(var(--base) + var(--stick) + 10px);}
+#touch .forms button {width:40px;height:38px;font-size:16px;border-color:currentColor;}
+#touch .forms button:not(.selected) {opacity:.72;}
 #touch .selected {color:#ffdb73;border-color:currentColor;background:linear-gradient(currentColor,currentColor) bottom left/var(--load) 3px no-repeat,#101d2eee;}
 @media(orientation:portrait),(max-width:590px){
   #touch .loadout {right:var(--edge);bottom:calc(var(--base) + var(--gap)*3 + 4px);}

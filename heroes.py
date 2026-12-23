@@ -35,6 +35,9 @@ BEAM_CHARGE, BEAM_DURATION = .4, 2.4
 BEAM_RANGE, BEAM_RADIUS = 960, 19
 BEAM_DAMAGE, BEAM_INTERVAL = 15, .2
 BEAM_TURN = 4.6  # radians/s before easing into the last few degrees
+TEMPEST_WHITE, TEMPEST_BLUE, TEMPEST_GOLD = 1, 2, 3
+TEMPEST_FORMS = {"form1":TEMPEST_WHITE, "form2":TEMPEST_BLUE, "form3":TEMPEST_GOLD}
+FORM_COOLDOWN, BLUE_INTERVAL, BLUE_HEAL = 2, 5, 5
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
 RIFT = {"a":(15,.425,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
@@ -87,6 +90,9 @@ def reset(p, practice=False):
     clear_darkness(p)
     p.update(scope_end=0,rounds=0)
     key=p["look"]
+    p.pop("blue_heal_at",None)
+    if key=="jarl":p["tempest_form"]=TEMPEST_WHITE
+    else:p.pop("tempest_form",None)
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
     p.update(stance=0,jump_until=0,caged=False,rift_slow=0,rift_busy=0,wrath_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
@@ -138,7 +144,9 @@ def spec(p,slot):
         if slot=="e":return 8,8,745
         if slot=="r":return 8,arcana.skill("wick","r")[2],800
     if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
-    if slot=="r" and p["look"]=="jarl":return BEAM_DAMAGE,50,BEAM_RANGE
+    if p["look"]=="jarl":
+        if slot=="r":return BEAM_DAMAGE,50,BEAM_RANGE
+        if slot=="a" and p.get("tempest_form",TEMPEST_WHITE)==TEMPEST_WHITE:return 10,.6,850
     if slot=="thunder":return 44,5,670
     skill=arcana.skill(p["look"],slot)
     if skill:return 0,skill[2],700
@@ -185,6 +193,7 @@ def movement(p,now):
     slow=slow_factor(p,now)
     if in_shadowform(p,now):return 1.15*slow
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
+    if p.get("tempest_form")==TEMPEST_GOLD:return 1.10*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost*slow
 
@@ -220,6 +229,8 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness={}
+    if p["look"]=="jarl":
+        darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
     if p["look"]=="wraith":
         darkness=dict(fury=round(p["fury"],1),slashes=p["slashes"],souls=p["souls"],
                       deathless=left(p["deathless_end"]),spin=left(p["blade_busy"]) if (p["blade"] or {}).get("slot")=="e" else 0)
@@ -380,6 +391,27 @@ class Arena:
         # The lounge and range waive ability cooldowns, including scoped rounds.
         if not self.practice:p["cd"][slot]=self.now+delay
 
+    def switch_form(self,p,form):
+        # Forms share one timer even on the practice deck. A switch never
+        # restarts a shot or grants credit for time outside the blue form.
+        if form==p["tempest_form"] or self.now<p["cd"].get("form",0):return
+        p["tempest_form"]=form
+        p["cd"]["form"]=self.now+FORM_COOLDOWN
+        if form==TEMPEST_BLUE:p["blue_heal_at"]=self.now+BLUE_INTERVAL
+        else:p.pop("blue_heal_at",None)
+
+    def blue_regen(self,p):
+        if not p["alive"] or p["hp"]<=0:
+            p.pop("blue_heal_at",None)
+            return
+        due=p.setdefault("blue_heal_at",self.now+BLUE_INTERVAL)
+        if self.now+1e-8<due:return
+        p["blue_heal_at"]=due+BLUE_INTERVAL
+        gain=min(BLUE_HEAL,cap(p)-p["hp"])
+        if gain>0:
+            p["hp"]+=gain
+            self.api.broadcast(self.room,dict(t="healed",id=p["id"],hp=p["hp"],gain=gain,regen=True))
+
     def valid_gate(self,x,y):
         if self.blocked(x,y,20):return False
         if self.ship:return True
@@ -477,6 +509,9 @@ class Arena:
         if key=="king" and slot=="move" and (p["dodge"] or p.get("caught") or p.get("stun_end",0)>now):return
         if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
         if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
+        if key=="jarl" and slot in TEMPEST_FORMS:
+            if p.get("stun_end",0)>now:return
+            return self.switch_form(p,TEMPEST_FORMS[slot])
         if slot=="a" and (p["dodge"] or p.get("stun_end",0)>now):return
         if slot not in ("a","s","thunder","round","q","e","r","dash","hook","move"):return
         if scoped(p,now)!=(slot=="round"):return
@@ -1159,6 +1194,7 @@ class Arena:
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
             if p["look"]=="king":self.king_tick(p)
+            if p.get("tempest_form")==TEMPEST_BLUE:self.blue_regen(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
             if p["look"]=="wraith":self.wraith_tick(p,dt)
         for v in [*self.room["players"].values(),*self.units]:

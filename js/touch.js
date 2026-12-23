@@ -1,4 +1,5 @@
 import {abilities,icons} from "./hud.js";
+import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 const svg=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`;
 import { sfx } from "./audio.js";
 
@@ -55,13 +56,18 @@ export function installTouch(input, game, openChat) {
     ${["dash","blade","hook","wall","bomb","hand","boots","heal","golden","blast","pierce"].map(id=>
       `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<b></b><small></small>${id==="dash"?"<i></i><i></i>":""}</button>`).join("")}
     <button class="use" data-action="KeyE" hidden></button>
+    <div class="loadout forms" hidden>
+      ${tempestForms.map(form=>`<button data-action="Digit${form.id}" style="color:${form.arc}"
+        aria-label="${form.name} · ${form.bonus}">${form.id}</button>`).join("")}
+    </div>
     <div class="loadout"></div>`;
   document.body.append(panel);
   guardGameGestures(input);
   const find = selector => panel.querySelector(selector);
   const sound = find(".sound");
   const slider = find("input");
-  const slots = find(".loadout");
+  const slots = find(".loadout:not(.forms)");
+  const forms = find(".forms");
   const use = find(".use");
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
@@ -225,6 +231,16 @@ export function installTouch(input, game, openChat) {
       label(b.querySelector("small"),a.recast||("QER".includes(a.key)?a.key:a.name));
 
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
+    }
+    forms.hidden=hud.chase||f.look.key!=="jarl"||!f.hero;
+    if(!forms.hidden){
+      const active=tempestForm(f),left=formCooldown(f,hud.time);
+      for(const form of tempestForms){
+        const button=forms.children[form.id-1];
+        button.classList.toggle("selected",form===active);
+        button.setAttribute("aria-pressed",String(form===active));
+        if(form===active)button.style.setProperty("--load",100*(1-left/2)+"%");
+      }
     }
     slots.hidden=hud.chase||!hud.slots.length;
     if(slots.hidden)return;

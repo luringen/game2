@@ -1864,6 +1864,68 @@ class Deathmatch(TestCase):
             self.advance(30)
             self.assertLess(p["cd"]["a"],self.now)
 
+    def test_tempest_forms_and_shared_lockout(self):
+        for practice in (False,True):
+            with self.subTest(practice=practice):
+                sim=heroes.Arena(server,self.room,practice)
+                p=self.wick
+                p.update(look="jarl",dodge=False)
+                heroes.reset(p,practice)
+                start=sim.now=self.now
+                self.assertEqual(heroes.public(p,start)["tempestForm"],1)
+                self.assertEqual(heroes.spec(p,"a"),(10,.6,850))
+                sim.cast(p,"form1",0)
+                sim.cast(p,"form4",0)
+                sim.cast(self.rook,"form3",0)
+                self.assertNotIn("tempestForm",heroes.public(self.rook,start))
+                self.assertEqual(p["cd"],{})
+                sim.cast(p,"a",0)
+                sim.cast(p,"form2",0)
+                sim.cast(p,"a",0)
+                self.assertEqual(len(sim.shots),1)
+                self.assertEqual(p["cd"]["a"],start+.6)
+                self.assertEqual(heroes.public(p,start)["formCd"],2)
+                self.assertEqual(heroes.public(p,start)["m1Max"],.7)
+                sim.now=start+1.999
+                for slot in ("form3","form1","form2"):sim.cast(p,slot,0)
+                self.assertEqual(p["tempest_form"],2)
+                sim.now=start+2
+                sim.cast(p,"form3",0)
+                self.assertEqual(heroes.public(p,sim.now)["move"],1.1)
+                self.assertEqual(heroes.spec(p,"s"),(39,2.8,1275))
+                sim.now+=2
+                sim.cast(p,"form1",0)
+                self.assertEqual(heroes.movement(p,sim.now),1)
+                self.assertEqual(heroes.public(p,sim.now)["m1Max"],.6)
+
+    def test_tempest_regen_only_after_five_continuous_blue_seconds(self):
+        p=self.wick
+        p.update(look="jarl",dodge=False)
+        heroes.reset(p)
+        p["hp"]=106
+        self.sim.cast(p,"form2",0)
+        self.advance(99)
+        self.assertEqual(p["hp"],106)
+        self.sim.cast(p,"form3",0)
+        self.advance(41)
+        self.sim.cast(p,"form2",0)
+        self.advance(99)
+        self.assertEqual(p["hp"],106)
+        self.advance()
+        self.assertEqual(p["hp"],111)
+        p["hp"]=114
+        self.advance(100)
+        self.assertEqual(p["hp"],heroes.cap(p))
+        p.update(alive=False,hp=0)
+        self.advance(100)
+        self.assertEqual(p["hp"],0)
+        p.update(alive=True,hp=70)
+        self.advance()
+        self.assertEqual(p["hp"],70)
+        heroes.reset(p)
+        self.assertEqual(heroes.public(p,self.now)["tempestForm"],1)
+        self.assertNotIn("blue_heal_at",p)
+
     def test_tempest_channel_and_steering(self):
         p=self.wick
         p.update(look="jarl",last_state=0)
@@ -1876,8 +1938,9 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"r",math.pi-.04)
         self.assertEqual(p["cd"]["r"],self.now+50)
         self.assertFalse(p["flight_end"])
-        for slot in ("a","s","thunder","q","dash","move","bolt","hook"):
+        for slot in ("a","s","thunder","q","dash","move","bolt","hook","form2"):
             self.sim.cast(p,slot,0)
+        self.assertEqual(p["tempest_form"],1)
         self.assertFalse(self.sim.shots or self.sim.zones or p["dodge"])
         asyncio.run(server.on_state(self.room,p,dict(x=1500,y=1200,a=-math.pi+.12)))
         self.advance()

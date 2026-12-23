@@ -7,6 +7,7 @@ import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rif
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
+import {tempestForm} from "./tempest-forms.js";
 import {paintTemple} from "./temple.js";
 import {nightInlay,paintFittings} from "./night-deck.js";
 import {embroidery} from "./nocturne.js";
@@ -2650,6 +2651,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }
   }else{
+    // Keep the illustrated fallback recognisable while WebGL loads.
+    if(look.key==="jarl")ctx.filter=tempestForm(f).portrait;
     if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
     if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);
     else if(armed){

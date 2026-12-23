@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 globalThis.Image=globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
 const {heroEvent,syncHero,controls}=await import("../js/heroes.js");
+const {tempestForm,formCooldown}=await import("../js/tempest-forms.js");
 const {sfx}=await import("../js/audio.js");
 
 const heard=[];
@@ -85,6 +86,23 @@ assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","swing-2","swing-3","shoc
 const sent=[];
 g.net={send:msg=>sent.push(msg)};
 g.screenToWorld=()=>({x:player.x-300,y:player.y+400});
+{
+  const f={look:{key:"jarl"},hero:{cds:[0],tempestForm:1},x:0,y:0};
+  const press=key=>controls(g,f,code=>key===code,false,null,{},false);
+  assert.equal(tempestForm(f).name,"White");
+  press("Digit1");press("Digit2");press("Digit2");press(null);
+  assert.equal(tempestForm(f).id,1); // No local buff before the server agrees.
+  syncHero(g,f,{look:"jarl",hero:{cap:116,cds:[0],tempestForm:2,formCd:2}},"play");
+  assert.equal(tempestForm(f).name,"Blue");
+  assert.equal(formCooldown(f,g.time+.5),1.5);
+  assert.equal(formCooldown(f,g.time+2.1),0);
+  press("Numpad3");press(null);press("Digit1");
+  f.look={key:"wick"};
+  press("Digit3");
+  assert.deepEqual(sent.map(m=>m.slot),["form2","form3","form1"]);
+  assert.equal(tempestForm({replayForm:3}).name,"Gold");
+  sent.length=0;
+}
 player.hero={cds:[0,0,0,0]};
 for(let i=0;i<2;i++)controls(g,player,key=>key==="KeyR",false,null,{},false);
 assert.equal(sent.length,1);

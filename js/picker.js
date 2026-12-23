@@ -1,6 +1,7 @@
 import {abilities,skillArt} from "./hud.js";
 import {kits} from "./heroes.js";
 import {stormRenderer} from "./graphics.js";
+import {tempestForms} from "./tempest-forms.js";
 import {drawWraith,drawKing,drawEmber,drawWick,drawRift} from "./rift.js";
 
 const renderers={rift:drawRift,wick:drawWick,ember:drawEmber,king:drawKing,wraith:drawWraith};
@@ -15,6 +16,7 @@ export function createShowcase(picker,lobby,calm){
     const key=button.dataset.pirate;
     const portrait=portraits[key]=new Image();
     portrait.src="img/"+(faces[key]||key)+"-face.png";
+    if(key==="jarl")portrait.style.filter=tempestForms[0].portrait;
     portrait.alt="";portrait.draggable=false;
     const label=document.createElement("span");
     label.textContent=button.textContent;

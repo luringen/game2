@@ -1,6 +1,7 @@
 import {inPractice} from "./map.js";
 import {wraithPortrait,kingPortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
+import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {kits,xp,beamDuration,beamLive,gates as baseGates,portGates} from "./heroes.js";
@@ -74,7 +75,16 @@ function portraitArt(r){
   if(r.look.key==="wraith"&&wraithPortrait.naturalWidth)return wraithPortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
-  if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
+  if(r.look.key==="jarl"&&tempestPortrait.naturalWidth){
+    const form=tempestForm(r);
+    if(!portraits.has(form)){
+      const art=document.createElement("canvas");art.width=art.height=192;
+      const pen=art.getContext("2d");pen.filter=form.portrait;
+      pen.drawImage(tempestPortrait,0,0,192,192);
+      portraits.set(form,art);
+    }
+    return portraits.get(form);
+  }
   if(r.look.key==="ember"&&emberPortrait.naturalWidth)return emberPortrait;
   if(r.look.key==="wick"&&wickPortrait.naturalWidth)return wickPortrait;
   if(r.look.key==="rift"&&riftPortrait.naturalWidth)return riftPortrait;
@@ -141,7 +151,7 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift",wraith=f.look.key==="wraith";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(wraith?.6:rift?.425:.7);
+  const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?.425:.7);
   const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
   add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
@@ -364,6 +374,24 @@ function skillTile(c,a,i,x,y,h,col){
   }
   c.restore();
 }
+function formBar(c,f,time){
+  const selected=tempestForm(f),left=formCooldown(f,time);
+  for(const form of tempestForms){
+    const x=(form.id-2)*146,on=form===selected;
+    const tint=form.id===1?form.core:form.arc;
+    c.save();c.translate(x,-137);
+    if(on){
+      c.fillStyle=form.halo+"46";c.fillRect(-68,-11,136,22);
+      line(c,-68,9,136,1-left/2,tint);
+    }
+    c.fillStyle=on?tint:"#0c1527";c.strokeStyle=tint;c.lineWidth=1;
+    c.beginPath();c.roundRect(-62,-9,20,18,4);c.fill();c.stroke();
+    text(c,String(form.id),-52,0,14,on?"#081423":tint);
+    const title=on&&left?form.name+" · "+left.toFixed(1)+"s":form.bonus;
+    label(c,title,11,0,14,on?form.core:"#c1cce0",102);
+    c.restore();
+  }
+}
 function bar(c,h,w,height){
   const f=h.player,k=kits[f.look.key],level=f.level||1,s=f.hero;
   if(!k||!s)return;
@@ -418,6 +446,7 @@ function bar(c,h,w,height){
   }
   else if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
   else if(s.wrath)label(c,(s.wrath>beamLive?"CHARGING":"THUNDER GOD’S WRATH")+"   ·   STEER WITH AIM",0,-137,14,mint,455);
+  else if(f.look.key==="jarl")formBar(c,f,h.time);
   else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,gold,455);
   c.restore();
 }
