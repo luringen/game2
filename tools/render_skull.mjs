@@ -3,18 +3,6 @@ import {studio} from "./sfx-studio.mjs";
 
 const {render,layer,arc,gust,rate,tau}=studio(new URL("../sfx/",import.meta.url));
 
-// Match the shutters' 1.2 s travel. Broad, unpitched air folds into the
-// centre, leaving the moment of contact to the following cue.
-render("update/SkullClose",1.2,.063,.12,()=>{
-  for(const side of [-1,1]){
-    const pan=(t,u)=>side*.72*(1-u);
-    gust(0,1.2,.58,.34,138,260,.75,pan);
-    gust(.07,1.12,.52,.19,620,195,.84,pan);
-    gust(.13,.93,.43,.048,1450,560,.75,pan);
-  }
-  gust(.64,.56,.34,.16,280,112,.88);
-});
-
 render("update/SkullGlow",2.08,.102,.41,()=>{
   // The halves meet. A muffled hull resonance under the sea air.
   arc(0,.66,.022,.82,128,54);

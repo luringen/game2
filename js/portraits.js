@@ -101,10 +101,10 @@ export async function shutters(host,swap){
     return door.animate([
       {transform:"translateX("+(i?101:-101)+"%)"},
       {transform:"translateX(0)"}
-    ],{duration:1200,easing:"cubic-bezier(.45,0,.4,1)"});
+    ],{duration:1200,easing:"cubic-bezier(.45,0,.4,1)"}).finished;
   });
   try{
-    await play("close",closing);
+    await Promise.all(closing);
     gate.classList.add("sealed");
     await Promise.all([play("sealed",[gate.animate([],1400)]),swap()]);
     await play("open",sides.map((door,i)=>door.animate([

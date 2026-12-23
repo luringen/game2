@@ -254,7 +254,7 @@ export class Sfx {
     src.buffer=buffer;
     // Soften the initial thump without turning down the eyes' later swell.
     const offset=elapsed<.05?0:elapsed;
-    const fade=phase==="sealed" ? Math.max(0,.3-offset) : 0;
+    const fade=Math.max(0,.3-offset);
     level.gain.setValueAtTime(0,now);
     level.gain.linearRampToValueAtTime(.48-.34*fade/.3,now+.005);
     if(fade>.005)level.gain.linearRampToValueAtTime(.48,now+fade);
@@ -319,7 +319,6 @@ export class Sfx {
         .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
         .catch(()=>console.warn("Missing menu sound",name));
       this.shutterClips={
-        close:loadMenu("SkullClose"),
         sealed:loadMenu("SkullGlow"),
         open:loadMenu("SkullLatch")
       };
