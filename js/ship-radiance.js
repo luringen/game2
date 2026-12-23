@@ -1,8 +1,18 @@
 import {vaultX,vaultY} from "./captains-vault.js";
+import {cabin} from "./cabin.js";
+
+// Keep light, surface animation and dust on the same transform as the
+// two chart tables. Z stores the uniform scale of the 272-unit model.
+const tableData=cabin.tables.map(([x,y,w,h])=>
+  "vec3("+[x+w/2,y+h/2,w/272].map(v=>v.toFixed(3)).join(",")+")");
+export const chartAnchors=`
+const vec3 loungeChart=${tableData[0]},rangeChart=${tableData[1]};
+`;
+const [rugX,rugY,rugW,rugH]=cabin.rugs[0];
 
 // Lights in deck coordinates. Local reflections use the same normals,
 // roughness and metalness as the key light and the environment probe.
-export const nightLights=`
+export const nightLights=chartAnchors+`
 uniform float vaultOpening;
 const vec2 vaultCenter=vec2(${vaultX}.,${vaultY}.);
 float tidePulse(float seed){
@@ -34,9 +44,11 @@ vec3 accents(Surface m,vec3 eye){
     vec3 hearth=vec3(1.,.345,.075)*gain_hearth*(1.+.037*sin(time*6.)+.04*sin(time*9.3));
     light+=pool(m,eye,vec3(1278.,359.,79.),369.,hearth*6.);
     light+=pool(m,eye,vec3(2300.,390.,111.),335.,hue_teal*(gain_portal*14.*tidePulse(1.)));
-    light+=pool(m,eye,vec3(1820.,724.,103.),245.,hue_teal*(gain_table*4.6*tidePulse(5.)));
     light+=pool(m,eye,vec3(1510.,599.,183.),383.,hue_violet*1.12);
   }
+  vec3 chart=pos.x<2600.?loungeChart:rangeChart;
+  light+=pool(m,eye,vec3(chart.xy,0.)+vec3(0.,4.,103.)*chart.z,245.*chart.z,
+              hue_teal*(gain_table*4.6*tidePulse(5.)));
   if(pos.x>4410.){
     light+=pool(m,eye,vec3(4820.,765.,121.),399.,hue_teal*gain_kraken*(pos.z<15.?22.:4.)*tidePulse(3.));
     light+=pool(m,eye,vec3(4900.,540.,246.),347.,hue_violet*gain_kraken*4.4*tidePulse(6.));
@@ -114,7 +126,7 @@ vec3 currents(Surface m,vec3 eye){
     energy+=hue*(line+.47*rim)*(.26+.74*wave)*smoothstep(69.,366.,pos.z);
   }
   if(kind==7&&pos.x<2300.){
-    vec2 border=abs(pos.xy-vec2(1820.,720.))/vec2(465.,367.);
+    vec2 border=abs(pos.xy-vec2(${rugX+rugW/2}.,${rugY+rugH/2}.))/vec2(${rugW/2}.,${rugH/2}.);
     float corners=smoothstep(.62,.95,min(border.x,border.y));
     energy+=hue_violet*corners*m.color.r*(.41+.41*chargeBand(pos.x+pos.y,1.));
   }

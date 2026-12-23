@@ -45,7 +45,7 @@ class BelowDeck(TestCase):
                 for p in (a,b):
                     # Approach each cushion from the open side facing the table.
                     if i<6:p.update(x=x+(88 if x<1820 else -88),y=y)
-                    else:p.update(x=x,y=y-80)
+                    else:p.update(x=x,y=y+(80 if i<9 else -80))
                     self.assertFalse(any(server.circle_hits(p["x"],p["y"],20,box)
                                          for box in server.CABIN_COVER))
                 await sit(a,i)
@@ -58,7 +58,7 @@ class BelowDeck(TestCase):
                 await sit(b,None)
             await sit(b,0)
             self.assertIsNone(b.get("seat"))
-            self.assertEqual(len(server.HUB_SEATS),6)
+            self.assertEqual(len(server.HUB_SEATS),12)
             for x in (1722,1918):
                 self.assertFalse(any(server.circle_hits(x,930,20,box) for box in server.CABIN_COVER))
             for x,y in server.HUB_SPAWNS:
@@ -66,19 +66,19 @@ class BelowDeck(TestCase):
             sim=heroes.Arena(server,room,True)
             self.assertFalse(server.public_packs(room))
             self.assertTrue(server.clear_shot(room,(2220,640),(4200,640)))
-            for x,y in [(3120,270),(3700,270),(4270,450),(3410,1260),(2610,330),(2610,514),(2610,790),(2610,900)]:
+            for x,y in [(3120,270),(3700,270),(4270,450),(3080,1260),(2610,330),(2610,514),(2610,598),(2610,900)]:
                 self.assertTrue(sim.blocked(x,y,7))
                 self.assertFalse(server.clear_shot(room,(3410,640),(x,y)))
                 a.update(last_state=0,x=3410,y=640)
                 await server.on_state(room,a,dict(x=x,y=y))
                 self.assertEqual(server.position(a),(3410,640))
-            for y in (575,630,685):
+            for y in (681,755,829):
                 self.assertTrue(server.clear_shot(room,(2328,y),(2932,y)))
                 self.assertFalse(sim.blocked(2610,y,20))
             for x in (2640,2610,2580):
                 a.update(last_state=0)
-                await server.on_state(room,a,dict(x=x,y=640))
-                self.assertEqual(server.position(a),(x,640))
+                await server.on_state(room,a,dict(x=x,y=755))
+                self.assertEqual(server.position(a),(x,755))
         asyncio.run(run())
 
     def test_lobby_ship_walkways_and_rail(self):
@@ -90,7 +90,7 @@ class BelowDeck(TestCase):
         # through all five door openings. Keep the centre of each base solid.
         async def run():
             for x,y in [(1060,640),(1039,850),(1810,1280),(1975,1280),(3530,1280),
-                        (3712,1280),(4284,640),(4284,830),(3410,270),(3410,-45),(500,-81),
+                        (3612,1280),(4284,640),(4284,830),(3410,270),(3410,-45),(500,-81),
                         (1610,-178),(2890,-180),(4350,-120),(5010,656),(4820,440),(4960,520),
                         (4530,1500),(3400,1470),(1140,1460),(345,670)]:
                 self.assertFalse(sim.blocked(x,y,20),(x,y))
@@ -100,7 +100,7 @@ class BelowDeck(TestCase):
                 await server.on_state(room,p,dict(x=x,y=y))
                 self.assertEqual(server.position(p),(x,y))
             for x,y in [(20,650),(5610,670),(2200,-470),(3200,1820),
-                        (1060,880),(2610,720),(2610,755),(4284,880),
+                        (1060,880),(2610,590),(2610,895),(4284,880),
                         (1039,985),(1820,300),(1820,150),(1820,-40),(2550,-40),(2180,-332),(4820,670),(4820,505),(4910,502),(559,670)]:
                 self.assertTrue(sim.blocked(x,y,20),(x,y))
                 self.assertFalse(sim.valid_gate(x,y))
@@ -122,7 +122,7 @@ class BelowDeck(TestCase):
         room=server.fresh_room()
         sim=heroes.Arena(server,room,True)
         # Sweep full-width players through the newly opened parts of each wall.
-        for x,y,dx,dy in [(940,745,300,0),(4160,780,300,0),(2328,630,604,0),(1850,1100,0,350),
+        for x,y,dx,dy in [(940,745,300,0),(4160,780,300,0),(2328,755,604,0),(1850,1100,0,350),
                           (3570,1100,0,350),(3410,-185,0,570)]:
             for offset in (-60,0,60):
                 a=x+(offset if dy else 0)
@@ -132,6 +132,28 @@ class BelowDeck(TestCase):
                     u,v=a+dx*t/100,b+dy*t/100
                     self.assertFalse(sim.blocked(u,v,20),(u,v))
                     self.assertTrue(sim.valid_gate(u,v),(u,v))
+
+    def test_range_furniture_and_bypasses(self):
+        room=server.fresh_room()
+        sim=heroes.Arena(server,room,True)
+        p=server.new_player(room,"one","guest",(3170,760))
+        room["players"]["one"]=p
+        async def run():
+            # The old doors and furniture positions must not leave ghost walls.
+            for x,y in [(1490,600),(2150,600),(1820,648),(2610,790),(1665,1280),
+                        (3260,1280),(3260,735),(3560,735),(3550,1280),(3410,965)]:
+                self.assertFalse(sim.blocked(x,y,20),(x,y))
+                p["last_state"]=0
+                await server.on_state(room,p,dict(x=x,y=y))
+                self.assertEqual(server.position(p),(x,y))
+            for x,y in [(1490,893),(2150,893),(1820,848),(2852,395),(2852,1163),
+                        (3410,735),(3930,302),(2610,612),(3740,1280),(2050,1280)]:
+                self.assertTrue(sim.blocked(x,y,20),(x,y))
+                self.assertFalse(sim.valid_gate(x,y))
+                p["last_state"]=0
+                await server.on_state(room,p,dict(x=x,y=y))
+                self.assertEqual(server.position(p),(3410,965))
+        asyncio.run(run())
 
     def test_only_harbor_can_leave_the_lobby(self):
         room=server.fresh_room()
@@ -294,12 +316,12 @@ class PausedSkills(TestCase):
     def test_storm_spiral_combo(self):
         room=server.fresh_room()
         room["phase"]="hub"
-        p=server.new_player(room,"one","one",(3100,502),look="jarl")
+        p=server.new_player(room,"one","one",(3486,463),look="jarl")
         room["players"]["one"]=p
         sim=heroes.Arena(server,room,True)
         sim.now=100
         v,other=sim.units[:2]
-        other.update(x=3500,y=502)
+        other.update(x=3886,y=463)
         sim.cast(p,"thunder",0,310)
         sim.cast(p,"q",0)
         sim.cast(p,"q",0)
@@ -958,7 +980,7 @@ class Deathmatch(TestCase):
 
     def test_disorient_practice_movement_and_recovery(self):
         p=self.wick
-        p.update(look="ember",x=3210,y=600)
+        p.update(look="ember",x=3936,y=548)
         heroes.reset(p,True)
         self.room.update(phase="hub",place="hub")
         self.sim=heroes.Arena(server,self.room,True)
@@ -1127,7 +1149,7 @@ class Deathmatch(TestCase):
 
     def test_king_training_and_interruption(self):
         p=self.wick
-        p.update(look="king",dodge=False,x=3100,y=502)
+        p.update(look="king",dodge=False,x=3486,y=463)
         sim=heroes.Arena(server,self.room,True)
         sim.now=self.now
         bot=sim.units[0]
@@ -1311,7 +1333,7 @@ class Deathmatch(TestCase):
 
     def test_prison_practice_and_cleanup(self):
         p=self.wick
-        p.update(x=3000,y=502)
+        p.update(x=3386,y=463)
         sim=self.sim=heroes.Arena(server,self.room,True)
         heroes.reset(p,True)
         sim.now=self.now
@@ -1356,7 +1378,7 @@ class Deathmatch(TestCase):
     def test_range_walls_are_not_grapple_points(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        for x,y,a in [(4150,450,0),(3100,350,-math.pi/2),(3410,1100,math.pi/2),(2770,980,math.pi)]:
+        for x,y,a in [(4150,450,0),(3100,350,-math.pi/2),(3080,1100,math.pi/2),(2770,980,math.pi)]:
             p.update(x=x,y=y,hook_until=0)
             sim.cast(p,"hook",a)
             self.assertEqual(p["hook_until"],0)
@@ -1587,8 +1609,9 @@ class Deathmatch(TestCase):
 
     def test_training_stationary(self):
         sim=heroes.Arena(server,self.room,True)
+        homes=[(x,y) for y in (463,1110) for x in (3796,3966,4136)]
         self.assertEqual([(v["id"],v["home"]) for v in sim.units],
-                         [(f"npc{i}",(3410,y)) for i,y in enumerate((502,684,870,1060),1)])
+                         [(f"npc{i}",pos) for i,pos in enumerate(homes,1)])
         for v in sim.units:
             self.assertIn(v["npc"],heroes.KITS)
             self.assertFalse(sim.blocked(*v["home"],server.RADIUS))
@@ -1674,7 +1697,7 @@ class Deathmatch(TestCase):
     def test_tempest_practice_beam(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        p.update(look="jarl",x=3100,y=502)
+        p.update(look="jarl",x=3486,y=463)
         heroes.reset(p,True)
         sim.now=self.now
         p["dodge"]=True
@@ -1735,7 +1758,7 @@ class Deathmatch(TestCase):
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        p.update(look="jarl",x=3100,y=502)
+        p.update(look="jarl",x=3486,y=463)
         heroes.reset(p,True)
         sim.now=self.now
         sim.cast(p,"thunder",0,310)

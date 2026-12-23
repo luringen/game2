@@ -55,8 +55,9 @@ HUB_SPAWNS=tuple((1820+dx,y) for y in (462,386,609) for dx in (0,-80,80,-160,160
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
 CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
-HUB_SEATS=[(s["x"]+s["w"]/2+15*s["turn"],s["y"]+s["h"]/2+dy-(0 if s["turn"] else 15))
-           for s in CABIN["sofas"] for dy in ([-79,0,79] if s.get("places")==3 else [0])]
+HUB_SEATS=[(s["x"]+s["w"]/2+(15*s["turn"] if s["turn"] else offset),
+            s["y"]+s["h"]/2+(offset if s["turn"] else 15*s["faceY"]))
+           for s in CABIN["sofas"] for offset in ([-79,0,79] if s.get("places")==3 else [0])]
 def ship_planes(ship):
     # Same two rounding passes as js/ship.js. Convex inward planes also
     # cover the previously unused negative Y coordinates behind the cabin.
@@ -75,10 +76,10 @@ SHIP_PLANES=tuple(ship_planes(SHIP))
 SHIP_BASES=(SHIP["kraken"],SHIP["krakenBrow"])
 CAPTAINS_VAULT=tuple(SHIP["vault"])
 GUN_BOXES=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
-RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))
+FURNITURE=tuple(map(tuple,CABIN["tables"]))+tuple((s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
+RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))+tuple(b for b in FURNITURE if b[0]>=CABIN["range"]["north"][0])
 SHIP_WALLS=RANGE_WALLS+tuple(map(tuple,CABIN["quarter"].values()))+GUN_BOXES+tuple(map(tuple,SHIP["cargo"]))+(CAPTAINS_VAULT,)
-CABIN_COVER=SHIP_WALLS+tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
-    (s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
+CABIN_COVER=SHIP_WALLS+tuple(map(tuple,CABIN["walls"]))+tuple(b for b in FURNITURE if b not in RANGE_WALLS)
 
 
 def off_ship(x,y,r):
@@ -1312,7 +1313,7 @@ async def on_state(room, player, msg):
         if heroes.flying(player,now):
             blocked=off_ship(x,y,r)
         else:
-            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in SHIP_WALLS)
+            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in CABIN_COVER)
         if not blocked:
             player["x"],player["y"]=x,y
         # The vault is scenery. Only the case has a collision footprint.

@@ -213,8 +213,9 @@ vec3 emission(Surface m,vec3 eye){
     float rim=pow(max(0.,1.-abs(dot(m.n,eye))),2.);
     return factors.w*(m.color*(.58+.81*rim)+.24*abs(m.n.z))*(.84+.16*sin(2.4*time));
   }
-  if(style==11&&distance(pos.xy,vec2(1820.,720.))<68.){
-    vec2 d=(pos.xy-vec2(1820.,720.))/65.;
+  vec3 chart=pos.x<2600.?loungeChart:rangeChart;
+  if(style==11&&distance(pos.xy,chart.xy)<68.*chart.z){
+    vec2 d=(pos.xy-chart.xy)/(65.*chart.z);
     float t=time*gain_drift,r=length(d),a=atan(d.y,d.x);
     float eddy=sin(3.*a+12.*r-t*2.+.55*sin(6.*a+t));
     float glow=pow(max(0.,eddy),6.)+1.6*exp(-abs(r-.78)*56.);

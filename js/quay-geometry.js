@@ -165,6 +165,28 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       };
       mesh.lamp=scoped("lantern",lamp);
       mesh.rope=scoped("rope",rope);
+      // Bake a fixture and its lamp anchors together once. Leave atlas UVs
+      // and material sections intact, rotating normals without translation.
+      mesh.place=({x,y,z=0,yaw=0,tilt=0,scale=1},build)=>{
+        const start=vertices.length,firstLight=lights.length;
+        build();
+        const c=cos(yaw),s=sin(yaw),a=cos(tilt),b=sin(tilt);
+        function transform(v,i,normal=false){
+          const u=v[i],d=a*v[i+1]-b*v[i+2],h=b*v[i+1]+a*v[i+2];
+          const k=normal?1:scale;
+          v[i]=(normal?0:x)+k*(c*u-s*d);
+          v[i+1]=(normal?0:y)+k*(s*u+c*d);
+          v[i+2]=(normal?0:z)+k*h;
+        }
+        for(let i=start;i<vertices.length;i+=13){
+          transform(vertices,i);
+          transform(vertices,i+3,true);
+        }
+        for(let i=firstLight;i<lights.length;i++){
+          transform(lights[i],0);
+          lights[i][3]*=scale;
+        }
+      };
       mesh.section("statue");
       figurehead(mesh);
       const bowEnd=indices.length;

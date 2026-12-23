@@ -142,9 +142,12 @@ export function furnishLounge(mesh,rise){
   const portLeft=north[0]+north[2],portRight=northReturn[0];
   // The ship's continuous deck runs under the entire interior.
   section("rug");
-  paint(1355,353,930,734,2,rug,[20,18,1860,1468]);
+  const [mainRug,practiceRug]=cabin.rugs;
+  paint(...mainRug,2,rug,[20,18,1860,1468]);
+  const [rx,ry,rw,rh]=practiceRug;
+  mesh.place({x:rx+rw,y:ry,yaw:PI/2},()=>paint(0,0,rh,rw,2,rug,[20,18,1860,1468]));
   section("runner");
-  paint(2328,553,604,154,2,rug,[16,1518,1208,308]);
+  paint(...cabin.runner,2,rug,[16,1518,1208,308]);
   // Both the header and the sill stop at the two jambs of the open bay.
   const back=[[1030,portLeft],[portRight,end]];
   for(const [a,b] of back){
@@ -196,7 +199,8 @@ export function furnishLounge(mesh,rise){
     for(const z of [7,44,260,306])block(x,269,z,64,61,4,gold,metal,0,1.3);
     for(const s of sides){
       const tip=x+s*112;
-      if(tip<=1030||tip>=end||(tip>portLeft&&tip<portRight)||(tip>REFIT_TV.x&&tip<REFIT_TV.x+REFIT_TV.w))continue;
+      if(tip<=1030||tip>=end||(tip>portLeft&&tip<portRight)||(tip>REFIT_TV.x&&tip<REFIT_TV.x+REFIT_TV.w)||
+         (tip>cabin.range.display[0]&&tip<edge))continue;
       scroll(t=>[x+s*(22+90*t*t),280,218+86*(2*t-t*t)],13,10,0x542f20,wood);
     }
     section("lantern");
@@ -317,12 +321,12 @@ export function furnishLounge(mesh,rise){
     lamp(x+s*14,top,74,.86);
     scroll(t=>[x-s*14+(18+t*9)*cos(t*6*PI),chestY+13*sin(t*6*PI),55-5*t],68,2.4,0xb18352,wood);
   }
-  for(const [a,b] of [[1075,1450],[2190,2560],[2620,3096],[3724,returnX-24]]){
+  for(const [a,b] of [[1075,1450],[2190,2560],[2620,3096]]){
     section("rope");
     rope([a,290,285],[b,290,285],65,3.1);
     rope([a,291,286],[b,291,286],54,1.3);
   }
-  for(const x of [1117,2488,2700,3010,3835,4145]){
+  for(const x of [1117,2488,2700,3010]){
     section("banner");
     line([x-51,262,243],[x+51,262,243],3,brass);
     moving(-1);
@@ -368,37 +372,38 @@ export function furnishLounge(mesh,rise){
       lights.push([x+s*92,269,87,.66]);
     }
   }
-  trophy(2855);trophy(3990);
-  // Thin corner inlays leave an uninterrupted, low-contrast practice lane.
-  section("inlay");
-  for(const s of sides)for(const d of sides){
-    const x=3410+s*454,y=d<0?north[3]+78:foot-72;
-    for(const k of [0,7]){
-      const p=[x-s*k,y-d*k,.6];
-      line(p,[x-s*167,p[1],.6],.82,gold);
-      line(p,[p[0],y-d*115,.6],.82,gold);
-    }
-    block(x-s*21,y-d*21,.1,10,10,1,gold,metal,PI/4,.5);
-  }
-  // Wall mounts, stepped gunmetal housing and an emissive glass face.
+  trophy(2855);
+  // All four screens share the same stepped housing and animated artwork.
   section(null);
-  // The screen follows the same projection as the wall and its solid foot.
-  {
-    const {x,y,w,h}=REFIT_TV,X=x+w/2,front=y+h;
-    const rim=9,depth=16,base=10,height=h/rise-base;
-    for(const d of sides){
-      block(X+d*203,266,48,32,70,226,iron,metal,0,3);
-    }
-    block(X,front-depth/2,base,w,depth,height,0x11151e,metal,0,3);
-    block(X,front-2,base+2,w-4,5,height-4,0x263346,metal,0,1.5);
-    block(X,front,base+4,w-8,3,height-8,0x050811,metal,0,1);
-    face(X,front+2,base+rim,w-rim*2,height-rim*2,plasma);
-    for(const s of sides){
-      const u=X+s*(w/2-2);
-      line([u,front+1,base+3],[u,front+1,base+height-3],.95,brass);
-    }
-    for(const z of [base+2,base+height-2])line([x+2,front+1,z],[x+w-2,front+1,z],.95,brass);
-    block(X,front+2,base+3,17,1.6,1.8,0x58efe5,gem);
+  function display(w,height){
+    const rim=9,edge=w/2-2;
+    block(0,-8,0,w,16,height,0x11151e,metal,0,3);
+    block(0,-2,2,w-4,5,height-4,0x263346,metal,0,1.5);
+    block(0,0,4,w-8,3,height-8,0x050811,metal,0,1);
+    face(0,2,rim,w-rim*2,height-rim*2,plasma);
+    for(const u of [-edge,edge])line([u,1,3],[u,1,height-3],.95,brass);
+    for(const z of [2,height-2])line([-edge,1,z],[edge,1,z],.95,brass);
+    block(0,2,3,17,1.6,1.8,0x58efe5,gem);
+  }
+  for(const [x,y,w,h] of [cabin.quarter.display,cabin.range.display]){
+    const center=x+w/2;
+    for(const d of sides)block(center+d*w*.327,265,48,32,64,226,iron,metal,0,3);
+    mesh.place({x:center,y:y+h,z:10},()=>display(w,h/rise-10));
+  }
+  // The feet clamp onto the outer rail. Cant the glass out over the water
+  // so neither the panel nor its supports consume any walkable deck.
+  for(const [x,y,w,yaw] of cabin.railDisplays){
+    mesh.place({x,y,yaw},()=>{
+      for(const s of sides){
+        const u=s*w*.29;
+        block(u,-4,25,24,26,106,ebony,wood,0,2);
+        for(const z of [35,92,118])block(u,-4,z,29,30,7,brass,metal,0,1.5);
+        line([u,-12,71],[u,-71,149],7,iron);
+      }
+      block(0,-6,121,w-16,22,10,umber,wood,0,2);
+      block(0,4,126,w-16,5,4,brass,metal,0,1);
+      mesh.place({x:0,y:0,z:131,tilt:1.12},()=>display(w,w*.37));
+    });
   }
   const intervals=[];
   for(const [x,y,w] of [cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn]){
@@ -629,7 +634,7 @@ export function furnishLounge(mesh,rise){
       if(j===rows/2+1)line(pt(i,j),pt(i+1,j),.88,m===hide?0x6a6860:gold);
     }
   }
-  for(const {x,y,w,h,turn} of cabin.sofas){
+  for(const {x,y,w,h,turn,faceY} of cabin.sofas){
     const X=x+w/2,Y=y+h/2;
     for(const s of sides)for(const d of sides){
       const u=X+s*(w/2-10),v=Y+d*(h/2-10);
@@ -638,7 +643,7 @@ export function furnishLounge(mesh,rise){
     bevel(X,Y,14,w,h,13,11,0x482519,wood);
     bevel(X,Y,25,w,h,5,12,brass,metal);
     const a=turn?0:PI/2;
-    const at=(u,v)=>[X+(turn?-turn*u:v),Y+(turn?v:u)];
+    const at=(u,v)=>[X+(turn?-turn*u:v),Y+(turn?v:-faceY*u)];
     const L=turn?h:w;
     // Hand-tacked front seam and narrow gilded rail on the seat apron.
     const run=L*.5-16;
@@ -688,61 +693,66 @@ export function furnishLounge(mesh,rise){
       column(u,b,76,2,2,1,gold);
     }
   }
-  const [tx,ty,tw,th]=cabin.tables[0],cx=tx+tw/2,cy=ty+th/2;
-  for(const s of sides)for(const d of sides){
-    const x=cx+s*109,y=cy+d*64;
-    column(x,y,2,12,9,23,brass);column(x,y,18,11,15,20,umber,wood);
+  for(const [x,y,w,h] of cabin.tables){
+    mesh.place({x:x+w/2,y:y+h/2,scale:w/272},chartTable);
   }
-  for(const [z,r,h,c,m] of [[16,-5,9,ebony,wood],[25,0,4,brass,metal],[29,0,12,umber,wood],[41,2,4,brass,metal],[45,-3,6,0x633f32,wood]]){
-    bevel(cx,cy,z,tw+r,th+r,h,24,c,m);
-  }
-  for(const s of sides){
-    for(const d of sides){
-      column(cx+s*120,cy+d*64,51,5,4,3,gold);
-      block(cx+s*119,cy+d*65,51,35,12,3,brass,metal,-s*d*.78,1);
-      column(cx+s*119,cy+d*65,54,3,3,2,gold);
+  function chartTable(){
+    const tw=272,th=164;
+    for(const s of sides)for(const d of sides){
+      const x=s*109,y=d*64;
+      column(x,y,2,12,9,23,brass);column(x,y,18,11,15,20,umber,wood);
     }
-    for(let i=-7;i<=7;i++)column(cx+15*i,cy+s*77,50,1.6,1.7,2,gold,metal,6);
-  }
-  for(const s of sides){
-    line([cx+s*105,cy+th/2+1,19],[cx+s*10,cy+th/2+1,19],1.3,gold);
-    line([cx+s*101,cy+83,32],[cx+s*26,cy+83,32],1.6,0x43f5ed,gem);
-    block(cx+s*13,cy+82,21,14,4,19,brass,metal,0,1.6);
-  }
-  for(const s of sides){
-    line([cx+s*129,cy-53,51],[cx+s*129,cy+53,51],1,gold);
-    for(const d of sides){
-      line([cx+s*15,cy+d*75,51],[cx+s*109,cy+d*75,51],1,brass);
-      column(cx+94*s,cy+75*d,51,2,1.6,1.5,gold);
+    for(const [z,r,h,c,m] of [[16,-5,9,ebony,wood],[25,0,4,brass,metal],[29,0,12,umber,wood],[41,2,4,brass,metal],[45,-3,6,0x633f32,wood]]){
+      bevel(0,0,z,tw+r,th+r,h,24,c,m);
     }
-  }
-  ball(cx,cy+84,31,9,4,10,gold);ball(cx,cy+88,32,4,3,4,iron);
-  column(cx,cy,51,68,68,3,gold,metal,60);
-  for(let i=0;i<64;i++){
-    const p=j=>[cx+65*cos(tau*j/64),cy+65*sin(tau*j/64),54.5];
-    const u=j=>[.5+.5*cos(tau*j/64),.5+.5*sin(tau*j/64)];
-    quad([cx,cy,54.5],p(i),p(i+1),[cx,cy,54.5],0xffffff,enamel,
-      [[.5,.5],u(i),u(i+1),[.5,.5]].map(([x,y])=>[(1240+512*x)/2048,(1512+512*y)/2048]));
-  }
-  for(let j=0;j<24;j++){
-    const a=j*PI/12;
-    line([cx+59*cos(a),cy+59*sin(a),55],[cx+64*cos(a),cy+64*sin(a),55],j%3?.64:1.28,gold);
-  }
-  // Brass dividers and a little scatter of doubloons beside the rolled chart.
-  for(const s of sides)line([cx+83,cy-3,53],[cx+108,cy-8+8*s,53],1.2,gold);
-  column(cx+83,cy-3,53,2.4,2.4,2,brass);
-  for(const [x,y,z] of [[-94,6,51],[-87,1,51],[-105,3,51],[-94,7,53],[-96,7,55]])
-    column(cx+x,cy+y,z,4.6,4.4,2,gold,metal,10);
-  tome(1733,674,51,44,39,-.17,0x1c3443);
-  tome(1734,674,63,45,39,-.3,0x1c3443);
-  block(1908,760,51,45,49,2,0xecc78d,velvet,.17);
-  quad([1890,732,53.4],[1934,740,53.4],[1926,788,53.4],[1882,780,53.4],
-    0xffffff,enamel,uv.map(([u,v])=>[(1770+256*u)/2048,(1770+256*v)/2048]));
-  for(const x of [1886,1930])line([x+4,732+(x-1886)*.18,56],[x-4,781+(x-1886)*.18,56],4,0xecbe86,velvet);
-  for(const s of sides){
-    const x=cx+s*87,y=cy-s*44;
-    for(const [dx,dy,h] of [[0,-7,26],[12,7,15],[-11,8,9]])candle(x+dx,y+dy,51,h);
-    lights.push([x,y,93,.83]);
+    for(const s of sides){
+      for(const d of sides){
+        column(s*120,d*64,51,5,4,3,gold);
+        block(s*119,d*65,51,35,12,3,brass,metal,-s*d*.78,1);
+        column(s*119,d*65,54,3,3,2,gold);
+      }
+      for(let i=-7;i<=7;i++)column(15*i,s*77,50,1.6,1.7,2,gold,metal,6);
+    }
+    for(const s of sides){
+      line([s*105,th/2+1,19],[s*10,th/2+1,19],1.3,gold);
+      line([s*101,83,32],[s*26,83,32],1.6,0x43f5ed,gem);
+      block(s*13,82,21,14,4,19,brass,metal,0,1.6);
+    }
+    for(const s of sides){
+      line([s*129,-53,51],[s*129,53,51],1,gold);
+      for(const d of sides){
+        line([s*15,d*75,51],[s*109,d*75,51],1,brass);
+        column(94*s,75*d,51,2,1.6,1.5,gold);
+      }
+    }
+    ball(0,84,31,9,4,10,gold);ball(0,88,32,4,3,4,iron);
+    column(0,0,51,68,68,3,gold,metal,60);
+    for(let i=0;i<64;i++){
+      const p=j=>[65*cos(tau*j/64),65*sin(tau*j/64),54.5];
+      const u=j=>[.5+.5*cos(tau*j/64),.5+.5*sin(tau*j/64)];
+      quad([0,0,54.5],p(i),p(i+1),[0,0,54.5],0xffffff,enamel,
+        [[.5,.5],u(i),u(i+1),[.5,.5]].map(([x,y])=>[(1240+512*x)/2048,(1512+512*y)/2048]));
+    }
+    for(let j=0;j<24;j++){
+      const a=j*PI/12;
+      line([59*cos(a),59*sin(a),55],[64*cos(a),64*sin(a),55],j%3?.64:1.28,gold);
+    }
+    // Brass dividers and a little scatter of doubloons beside the rolled chart.
+    for(const s of sides)line([83,-3,53],[108,-8+8*s,53],1.2,gold);
+    column(83,-3,53,2.4,2.4,2,brass);
+    for(const [x,y,z] of [[-94,6,51],[-87,1,51],[-105,3,51],[-94,7,53],[-96,7,55]])
+      column(x,y,z,4.6,4.4,2,gold,metal,10);
+    tome(-87,-46,51,44,39,-.17,0x1c3443);
+    tome(-86,-46,63,45,39,-.3,0x1c3443);
+    block(88,40,51,45,49,2,0xecc78d,velvet,.17);
+    quad([70,12,53.4],[114,20,53.4],[106,68,53.4],[62,60,53.4],
+      0xffffff,enamel,uv.map(([u,v])=>[(1770+256*u)/2048,(1770+256*v)/2048]));
+    for(const x of [66,110])line([x+4,12+(x-66)*.18,56],[x-4,61+(x-66)*.18,56],4,0xecbe86,velvet);
+    for(const s of sides){
+      const x=s*87,y=-s*44;
+      for(const [dx,dy,h] of [[0,-7,26],[12,7,15],[-11,8,9]])candle(x+dx,y+dy,51,h);
+      lights.push([x,y,93,.83]);
+    }
   }
   section("holiday");
   // A tiered fir, individually drooping boughs, baubles and wrapped parcels.

@@ -1158,9 +1158,7 @@ class Arena:
             self.units.extend(self.api.harbor.inhabitants())
             return
         if self.practice:
-            # Keep the original four southern targets, including their network IDs.
-            for i,y in enumerate((502,684,870,1060),start=1):
-                x=3410
+            for i,(x,y) in enumerate(self.api.CABIN["practiceBots"],start=1):
                 key=self.api.LOOKS[0]
                 bot=self.api.new_player(self.room,f"npc{i}",f"Storm {i+1}",(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,

@@ -123,7 +123,13 @@ for(const [kind,x,y,width,height] of [
     assert(!materials.has(10),"no painted range overlay");
     for(const material of [1,2,5,9,19])assert(rangeMaterials.has(material));
     assert(!rangeMaterials.has(11));
-    assert.deepEqual(screen.map(v=>v.slice(2)),[[0,0],[1,0],[1,1],[0,1]]);
+    assert.equal(screen.length,16);
+    for(let i=0;i<16;i+=4){
+      assert.deepEqual(screen.slice(i,i+4).map(v=>v.slice(2)),[[0,0],[1,0],[1,1],[0,1]]);
+      if(i>=8)for(const [x,y] of screen.slice(i,i+4))assert(shipContact(x,y,0),"rail screen beyond deck");
+    }
+    assert(screen[4][0]>3700&&screen[5][0]<4250,"range display over bots");
+    assert(screen[8][1]>screen[9][1]&&screen[12][1]<screen[13][1],"displays follow the sheer");
     assert(screen[1][0]-screen[0][0]>=600&&screen[2][1]-screen[0][1]>270,"full-height display");
     assert(blocks.some(b=>b.x===1510&&b.y+b.h===316&&b.w===620),"solid display");
     assert.equal(deck.length,4*shipRail.length);
@@ -159,10 +165,10 @@ for(const [kind,x,y,width,height] of [
     }
     assert(shipBounds.minY<0&&shipBounds.maxY>1340&&shipBounds.maxX>5300);
     for(const [x,y] of [[1060,640],[1060,840],[4284,640],[4284,840],[1960,1280],[1810,1280],
-                        [3700,1280],[3520,1280],[3410,149],[3410,-50]]){
+                        [3250,1280],[3520,1280],[3410,149],[3410,-50],[2610,755]]){
       assert(!blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"open weather deck gate");
     }
-    for(const [x,y] of [[1060,880],[2610,720],[2610,755],[4284,880]]){
+    for(const [x,y] of [[1060,880],[2610,609],[2610,895],[4284,880]]){
       assert(blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"solid projected door end");
     }
     for(const [x,y,w,h] of Object.values(cabin.range)){
@@ -170,15 +176,17 @@ for(const [kind,x,y,width,height] of [
     }
     for(const effect of [-1,-3])assert(motion.has(effect));
     assert.equal(chairs.size,cabin.sofas.length);
-    assert.equal(deckSeats.length,6);
-    for(const x of [1722,1918])assert(!blocks.some(b=>x>=b.x&&x<=b.x+b.w&&930>=b.y&&930<=b.y+b.h));
+    assert.equal(deckSeats.length,12);
+    for(const [x,y] of cabin.practiceBots){
+      assert(!blocks.some(b=>x>=b.x-20&&x<=b.x+b.w+20&&y>=b.y-20&&y<=b.y+b.h+20));
+    }
     for(const [index,seat] of deckSeats.entries()){
       assert.equal(freeSeat(seat,[]),index);
       assert.notEqual(freeSeat(seat,[{seat:index}]),index);
     }
     assert.equal(nearbyMap({x:portal.x+portal.w/2,y:portal.y+portal.h+20}),portal);
     for(let u=2250;u<=3280;u+=10){
-      assert(!blocks.some(b=>u>=b.x&&u<=b.x+b.w&&640>=b.y&&640<=b.y+b.h),"practice corridor");
+      assert(!blocks.some(b=>u>=b.x&&u<=b.x+b.w&&755>=b.y&&755<=b.y+b.h),"practice corridor");
     }
   }
   if(kind==="ctf"||kind==="hill"){

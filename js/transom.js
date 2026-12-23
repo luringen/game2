@@ -209,13 +209,14 @@ export function shipHull(mesh){
   }
   // Standing rigging and the four pennants are mounted on the sheer,
   // clear of both exterior walks and the sights through the doors.
-  for(const [x,dir] of [[455,-1],[4680,1]]){
+  // Leave the two outboard displays clear, including the flying hems.
+  for(const [x,dir,s] of [[455,-1,1],[4680,1,1],[788,-1,-1],[4470,1,-1]]){
     const p=shipRail.find((p,i)=>{
       const next=shipRail[(i+1)%shipRail.length];
       return p.x<=x&&next.x>x;
     });
     const v=p.y+(x-p.x)*(-p.nx/p.ny);
-    for(const s of sides)ensign(mesh,x,axis+s*(axis-v+18),dir);
+    ensign(mesh,x,axis+s*(axis-v+18),dir);
   }
 }
 

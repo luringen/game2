@@ -255,9 +255,10 @@ export const inPractice=(x,y)=>x>=cabin.range.north[0]&&x<=cabin.range.east[0]&&
   y>=cabin.range.north[3]&&y<=cabin.range.south[1];
 export const deckSofas=cabin.sofas;
 const [tableX,tableY,tableW,tableH]=cabin.tables[0];
-export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,places})=>
+export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,faceY,places})=>
   (places===3?[-79,0,79]:[0]).map(offset=>{
-    const sx=x+w/2+15*turn,sy=y+h/2+offset-(turn===0?15:0);
+    if(faceY)return {x:x+w/2+offset,y:y+h/2+15*faceY,angle:faceY*Math.PI/2};
+    const sx=x+w/2+15*turn,sy=y+h/2+offset;
     return {x:sx,y:sy,angle:Math.atan2(tableY+tableH/2-sy,tableX+tableW/2-sx)};
   }));
 export function freeSeat(f,players){
@@ -272,8 +273,8 @@ export function freeSeat(f,players){
 }
 export function hubBlocks(){
   return [
-    ...HUB_MAPS,...deckSofas,
-    ...cabin.tables.map(rect),...cabin.walls.map(rect),
+    ...HUB_MAPS,...deckSofas.map(s=>({...s,noGrapple:!!s.faceY})),
+    ...cabin.tables.map(b=>({...rect(b),noGrapple:inPractice(b[0],b[1])})),...cabin.walls.map(rect),
     ...Object.values(cabin.quarter).map(rect),...rangeWalls,
     ...cabin.ship.cargo.map(rect),
     {...rect(cabin.ship.vault),noGrapple:true},

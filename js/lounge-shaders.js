@@ -86,9 +86,11 @@ vec3 panes(){
 // reflection, keeping the complete logo and using square source pixels.
 vec3 broadcast(){
   vec2 texels=vec2(textureSize(artwork,0));
-  float heightRatio=abs(dFdx(uv.x)/dFdy(uv.y));
+  vec2 du=vec2(dFdx(uv.x),dFdy(uv.x));
+  vec2 dv=vec2(dFdx(uv.y),dFdy(uv.y));
+  float heightRatio=length(du)/length(dv);
   vec2 p=uv*vec2(1.,heightRatio)*1380.;
-  float lod=max(0.,log2(abs(dFdx(uv.x))*1380.)-.28);
+  float lod=max(0.,log2(length(du)*1380.)-.28);
   float t=time,pulse=.5+.5*sin(t*1.35);
   float beat=mod(t+6.,21.4);
   float flash=max(0.,max(1.-abs(beat-1.)*11.,.72-abs(beat-1.28)*5.));
