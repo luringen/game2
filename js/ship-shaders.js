@@ -10,7 +10,11 @@ float coastal(vec2 p){
 }
 float roomAO(vec2 p){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
-  return min(textureLod(shipLight,st,.16).r,textureLod(shipLight,st,1.3).r);
+  // High rigging and the tip of the bowsprit project beyond the baked
+  // deck map. Fade contact off before UV wrap repeats the opposite rail.
+  float edge=max(abs(st.x-.5),abs(st.y-.5));
+  float contact=min(textureLod(shipLight,st,.16).r,textureLod(shipLight,st,1.3).r);
+  return mix(contact,1.,smoothstep(.489,.499,edge));
 }
 vec3 accents(Surface m,vec3 eye){
   vec3 heat=vec3(1278.,359.,79.)-pos,gate=vec3(2301.,345.,106.)-pos;
@@ -127,6 +131,25 @@ Surface surface(vec3 n){
     float strand=sin(pos.x*1.38+pos.y*.95+pos.z*.76);
     m.color*=.89+.31*strand+.19*grain;
     slope=vec2(.13*strand,.25*grain);
+  }else if(kind>=25&&kind<=27){
+    // The last strip of the lounge atlas stores sail embroidery. Read the
+    // green channel as a yarn mask, independent of the colour of the cloth.
+    vec2 art=kind==25?vec2(12.,1840.)+uv*vec2(1188.,192.):
+      vec2(12.,1840.)+vec2(min(310.,uv.x*420.),uv.y*192.);
+    float gold=texture(inlayAtlas,art/2048.).g;
+    if(kind==26)gold=.27*smoothstep(.964,.986,uv.y);
+    if(kind==27)gold*=1.-smoothstep(.48,.71,uv.x);
+    vec2 stitch=vec2(uv.x*(kind==25?14.:5.),uv.y);
+    float seam=1.-smoothstep(.0,.024+fwidth(stitch.x),abs(fract(stitch.x+.5)-.5));
+    float fold=sin(uv.x*38.+4.*uv.y+1.6*grain)*.035+grain*.19;
+    float dye=lace(stitch*vec2(2.,7.))*.19+lace(stitch*vec2(16.,62.))*.14;
+    m.color=mix(vec3(.152,.014,.021)*(.84+dye+fold),vec3(.77,.347,.081),gold);
+    float lap=uv.x*52.+sin(uv.y*4.+2.*uv.x)*2.1;
+    float crease=sin(lap+sin(uv.x*15.+uv.y*3.))*.075+.043*cos(lap*2.7);
+    m.color*=(.96-.19*seam+crease+.085*grain)*(.69+.31*smoothstep(0.,.26,uv.y));
+    m.rough=.87-.36*gold;
+    m.metal=.24*gold;
+    slope=vec2(grain*.085+.05*seam,fold*.5);
   }else if(style==4){
     vec2 atlas=(vec2(1901.,1.)+uv*vec2(146.,346.))/2048.;
     vec3 dye=decodeSRGB(texture(inlayAtlas,atlas).rgb);
@@ -211,7 +234,16 @@ void main(){
   light+=nearby(m,eye,ao,.58)+accents(m,eye)+shotLight(m,eye,p);
   // Soft reflection from the overhead opening on bevelled metal edges.
   if(m.metal>.3)light+=direct(m,eye,normalize(vec3(.26,-.77,1.)),vec3(.49,.39,.24))*m.metal*contact;
-  if(pos.z<-83.){
+  if(kind>=25&&kind<=27){
+    // Thin cloth transmits the afternoon light from the back.
+    light+=m.color*(.105+.23*max(0.,dot(-n,sunDir())));
+  }
+  if(kind==28){
+    // Cool recesses against the glints on the ridges of the bronze carving.
+    light*=vec3(.63,.56,.58)*(.39+.61*ao);
+    light+=direct(m,eye,normalize(vec3(.64,.69,.38)),vec3(1.02,.64,.31))*ao;
+  }
+  if(pos.z<-83.&&kind!=28){
     light*=mix(vec3(.23,.39,.45),vec3(1.),smoothstep(-620.,-304.,pos.z));
     light*=.35+.65*smoothstep(83.,183.,-pos.z);
     if(kind==4)light=light*1.35+m.color*.63;

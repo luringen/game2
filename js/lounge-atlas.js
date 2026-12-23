@@ -86,6 +86,47 @@ export function seaChart(g,x,y,r){
   g.restore();
 }
 
+// Stitched gold thread mask. Each side of the crest has four distinct
+// tentacles. Leave a gutter for filtered mip levels beside the runner.
+function sailEmbroidery(g){
+  g.save();
+  g.translate(606,1936);
+  g.fillStyle="#000";g.fillRect(-604,-103,1208,206);
+  g.lineJoin=g.lineCap="round";
+  function draw(path,width=0,c="#fff"){
+    const shape=new Path2D(path);
+    if(width){g.strokeStyle=c;g.lineWidth=width;g.stroke(shape)}
+    else {g.fillStyle=c;g.fill(shape)}
+  }
+  for(const s of [-1,1]){
+    g.save();g.scale(s,1);
+    // Double bolt rope and the acanthus embroidery in the lower corners.
+    draw("M-1 94 H591 V-95 M-1 88 H578 V-95",2,"#ccc");
+    draw("M578 18 Q561 80 394 88 M521 88 Q581 78 591 28",2);
+    draw("M574 82 Q565 51 501 68 Q553 68 574 82 M570 55 Q587 16 548 8 Q570 19 570 55 M472 84 Q416 61 393 81 Q440 71 472 84");
+    draw("M544 74 C503 41 558 33 549 56 C545 65 529 57 539 51 M569 76 Q562 62 566 41 M512 82 Q471 80 455 64 Q439 50 421 62",3);
+    draw("M517 70 Q482 66 499 49 Q501 62 517 70 M496 76 Q473 54 462 63 Q475 71 496 76 M576 -44 Q545 -17 578 14 Q560 -24 576 -44");
+    for(let i=0;i<8;i++){
+      g.beginPath();g.arc(386-i*10,86-i*.6,2.4-i*.19,0,Math.PI*2);g.fill();
+    }
+    // Slightly counter-warp the mantle against the foot of the sail.
+    g.scale(1.27,.85);g.translate(0,-12);
+    draw("M-1 -77 C42 -77 71 -55 46 -21 Q35 -7 33 8 L0 21Z");
+    draw("M26 -7 C98 22 75 -67 136 -56 C156 -52 155 -30 138 -36 C130 -39 141 -46 144 -40 C145 -59 106 -54 101 -26 Q93 15 38 18Z");
+    draw("M14 13 C62 -5 72 16 121 4 C195 -15 201 46 171 51 Q149 53 153 38 C156 31 171 33 165 41 Q159 38 160 45 C183 53 190 6 132 22 C77 37 53 6 33 27Z");
+    draw("M11 17 C84 -1 61 79 112 66 C139 59 114 38 104 48 Q97 54 108 57 C91 65 87 36 113 37 C148 39 137 79 104 80 C45 82 62 35 15 34Z");
+    draw("M-1 16 C32 12 51 44 31 72 Q19 90 43 90 C65 87 49 69 44 81 C37 68 71 68 58 89 Q43 104 19 94 C-6 82 33 59 7 42 L-1 40Z");
+    draw("M7 0 Q14 -10 46 -16 Q30 -10 25 3 Q18 8 7 0 M3 -68 Q28 -52 10 -13 Q21 -53 3 -68 M29 -9 Q64 -47 31 -65 Q54 -48 29 -9",0,"#301c14");
+    draw("M18 10 Q51 10 69 42 M48 6 Q89 0 94 -25 M77 17 Q116 21 135 14 M12 24 Q36 37 25 61",1.6,"#82492a");
+    for(let i=0;i<10;i++){
+      g.beginPath();g.arc(88+i*8,25-11*Math.sin(i*.22),2-i*.07,0,Math.PI*2);
+      g.fillStyle="#522411";g.fill();
+    }
+    g.restore();
+  }
+  g.restore();
+}
+
 function atlas(){
   const c=document.createElement("canvas");
   c.width=c.height=2048;
@@ -132,6 +173,8 @@ function atlas(){
     g.closePath();g.stroke();
   }
   g.setLineDash([6,7]);g.stroke(new Path2D("M1800 1938Q1870 1970 1888 1850 T1990 1923"));
+  g.setLineDash([]);
+  sailEmbroidery(g);
   return c;
 }
 

@@ -1,6 +1,15 @@
 // Animated geometry and emissive artwork. Surface lighting lives in the PBR pass.
 export const loungeMotion=`
   if(surface.y==-1.)p.y+=sin(time*1.52+st.x*6.4+st.y*3.)*4.*st.y;
+  if(surface.y==-2.){
+    // Load on the yard is fixed. Let the foot breathe between the clews.
+    float freeEdge=sin(3.14159265*st.x)*st.y;
+    float wind=time*1.54+position.x*.008;
+    float bow=sin(3.14159265*st.y);
+    float displacement=sin(wind+st.y*2.7)+.33*sin(wind*2.3-5.*st.y);
+    p.y+=displacement*(6.*freeEdge+4.*bow);
+    p.z+=freeEdge*4.6*sin(wind*.71+st.y);
+  }
   if(surface.y==-3.)p.z+=3.8*sin(time*2.35+p.x);
   if(lounge&&kind==19)p.x+=1.2*sin(9.*time+p.y+.07*p.z);
 `;

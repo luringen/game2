@@ -1,3 +1,4 @@
+import {rigShip} from "./rigging.js";
 import {shipRail,deckGuns} from "./ship.js";
 import {cabin} from "./cabin.js";
 
@@ -141,7 +142,7 @@ function broadside({quad,tube,line}){
   }
 }
 export function shipHull(mesh){
-  const {quad,block,tube,line,column,rope,lamp}=mesh;
+  const {quad,block,column,rope,lamp}=mesh;
   const centre=[2600,axis,0];
   const profile=[
     [0,0,ebony],[0,11,brass],[3,14,oak],[5,26,gold],[7,28,oak],
@@ -200,17 +201,7 @@ export function shipHull(mesh){
     rope(a,b,13,3.8,0x966331);
     rope([a[0],a[1],a[2]-16],[b[0],b[1],b[2]-16],9,2,0x644226);
   }
-  // Brass strapped bowsprit with a dolphin striker and paired bobstays.
-  const nose=Math.max(...shipRail.map(p=>p.x)),tip=[nose+225,axis,79];
-  tube([nose-3,axis,36],tip,17,7,oak,wood,12);
-  for(let i=0;i<6;i++){
-    const x=nose+38*i,z=36+i*7.2;
-    tube([x,axis,z],[x+10,axis,z+2],18-i*1.6,18-i*1.6,i%2?brass:iron,metal,12);
-  }
-  for(const s of sides){
-    rope([nose-89,axis+s*210,36],tip,26,2.7);
-  }
-  line([nose+26,axis,-62],tip,3,brass);
+  rigShip(mesh,Math.max(...shipRail.map(p=>p.x)),axis);
   mesh.section("cannon");
   for(const gun of deckGuns)cannon(mesh,...gun);
   mesh.section("hatch");

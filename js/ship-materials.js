@@ -69,7 +69,7 @@ export function addProps(mesh,props){
 // remain available to the vertex shader for cloth and flame motion.
 const names={0:"stone",3:"glass",5:"deck",8:"chart",9:"banner",11:"window",13:"leather",
   14:"vortex",15:"fire",16:"bulb",17:"crystal",18:"garland",19:"flame",21:"bronze",
-  22:"sea",23:"crystal",24:"screen"};
+  22:"sea",23:"crystal",24:"screen",25:"banner",26:"banner",27:"banner",28:"bronze"};
 const wood={beam:"beam",wall:"wall",rail:"rail",handrail:"handrail",pillar:"pillar",
   hull:"hull",helm:"helm",cannon:"carriage",gunwale:"pillar",rope:"rope"};
 function material(part,kind,r,g){
