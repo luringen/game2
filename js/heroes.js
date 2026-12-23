@@ -406,7 +406,7 @@ export function heroEvent(g,m){
       if(m.look==="king"){
         sfx.kingCast(m.slot==="r"?"matter":"ruby");
       }else if(m.look==="jarl"&&m.slot==="a"){
-        f.boltVoice=(f.boltVoice||0)%3+1;
+        f.boltVoice=(f.boltVoice||0)%2+1;
         sfx.playEffect("storm-bolt-"+f.boltVoice);
       }else if(m.look==="jarl"&&tempestCasts[m.slot]){
         sfx.playEffect(tempestCasts[m.slot]);

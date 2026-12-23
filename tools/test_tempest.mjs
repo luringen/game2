@@ -56,7 +56,7 @@ for(const [i,slot] of ["a","a","r","a"].entries()){
   assert.equal(player.castHand,i%2);
   assert.equal(player.launches.at(-1).id,i+1);
 }
-assert.deepEqual(heard.map(([,clip])=>clip),["storm-bolt-1","storm-bolt-2","thunderpiercer","storm-bolt-3"]);
+assert.deepEqual(heard.map(([,clip])=>clip),["storm-bolt-1","storm-bolt-2","thunderpiercer","storm-bolt-1"]);
 heard.length=0;
 const update=wrath=>syncHero(g,player,{id:1,look:"jarl",x:10,y:12,hp:116,
   hero:{cap:116,wrath,dash:[],thunder:0}},"play");
@@ -73,7 +73,7 @@ console.log("Tempest hands, local-only sounds, steering lock and interruption OK
 heard.length=0;
 for(const f of [remote,player]){
   f.look={key:"rift"};
-  for(const slot of ["a","a","a","s","q","e","r","move"]){
+  for(const slot of ["a","a","a","a","s","q","e","r","move"]){
     for(const kind of ["riftCast","riftHit"])heroEvent(g,{kind,slot,id:f.id,look:"rift",x:0,y:0,a:0});
   }
   f.look={key:"wick"};
@@ -81,7 +81,7 @@ for(const f of [remote,player]){
   if(!f.isPlayer)assert.deepEqual(heard,[]);
 }
 sfx.dodge("rift");
-assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","swing-2","swing-3","shockwave",
+assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","swing-2","swing-3","swing-1","shockwave",
   "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison","veil-step"]);
 const sent=[];
 g.net={send:msg=>sent.push(msg)};

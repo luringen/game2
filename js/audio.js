@@ -1,12 +1,12 @@
 export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
 const tempestClips=[
-  "storm-bolt-1","storm-bolt-2","storm-bolt-3","thunderpiercer","storm-spiral",
+  "storm-spiral",
   "gather","thunderfall","storm-beam","stormflight","slipstream"
 ];
 
 const ghostClips=[
-  "swing-1","swing-2","swing-3","shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
+  "shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
 ];
 
 function envGain(ctx, time, duration, peak) {
@@ -304,6 +304,8 @@ export class Sfx {
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
         ["dragon-breath","ember/dragon-breath.wav"],
         ["soul-prison","wick/soul-prison.wav"],
+        ...["ruby","storm-bolt-1","storm-bolt-2","thunderpiercer"].map(name=>[name,"attacks/"+name+".wav"]),
+        ...["swing-1","swing-2","swing-3"].map(name=>[name,"attacks/"+name+".mp3"]),
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
@@ -467,17 +469,7 @@ export class Sfx {
       src.start(t,Math.random()*.2);src.stop(t+length);
     };
     switch(action){
-      case "ruby":{
-        // Flintlock crack, low muzzle report and a short deck reflection.
-        const k=.96+Math.random()*.08;
-        air(6700*k,2600,.046,.5,.0009);
-        air(2100*k,295,.195,.64,.0015,.001,.38);
-        air(475*k,130,.32,.72,.003,.003,.78);
-        note(159*k,52,.175,.28,.001,.002);
-        air(1420,190,.34,.15,.007,.052);
-        air(3510,1120,.054,.11,.001,.098,2.1);
-        break;
-      }
+      case "ruby":return this.playEffect("ruby");
       case "matter":
         this.brush(.43,1870,90,.32);
         this.thump(153,39,.51,.23);
