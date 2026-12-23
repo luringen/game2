@@ -89,16 +89,20 @@ export function nightAir(c,t,visible,detail){
   c.restore();
 }
 
-// Blend the dominant local light into the moon direction. A light directly
-// overhead shortens the shadow rather than snapping it to the other side.
+// Weight nearby lights continuously. Crossing the midpoint between two
+// torches shortens the shadow instead of snapping it to the opposite side.
 export function keyLight(s,x,y,t){
-  let dx=0,dy=0,power=0,color="#a4ceff";
+  let dx=0,dy=0,power=0,sum=0,red=0,green=0,blue=0;
   function consider(u,v,r,col,level){
     if(Math.abs(x-u)>r||Math.abs(y-v)>r)return;
     const d=Math.hypot(u-x,v-y);
     const strength=level*Math.max(0,1-d/r)**2;
-    if(strength<=power)return;
-    power=strength;color=col.slice(0,7);dx=(u-x)/(d+4);dy=(v-y)/(d+4);
+    if(!strength)return;
+    power=Math.max(power,strength);
+    const weight=strength*strength,rgb=parseInt(col.slice(1,7),16);
+    sum+=weight;
+    dx+=weight*(u-x)/(d+4);dy+=weight*(v-y)/(d+4);
+    red+=weight*(rgb>>16);green+=weight*(rgb>>8&255);blue+=weight*(rgb&255);
   }
   for(const [u,v,r,col] of s.lights){
     if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u));
@@ -106,6 +110,7 @@ export function keyLight(s,x,y,t){
   for(const [i,[u,v]] of s.runes.entries()){
     consider(u,v,86,i%2?"#cd80ff":"#35ffec",1.24);
   }
-  const k=Math.min(.93,power*1.6);
-  return {x:.52*(1-k)+dx*k,y:-.86*(1-k)+dy*k,power:k,color};
+  const k=Math.min(.93,power*1.6),mix=k/(sum||1),moon=1-k;
+  return {x:.52*moon+dx*mix,y:-.86*moon+dy*mix,power:k,
+    red:123*moon+red*mix,green:183*moon+green*mix,blue:255*moon+blue*mix};
 }

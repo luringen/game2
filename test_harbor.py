@@ -1,6 +1,7 @@
 import asyncio
 import unittest
-from math import dist
+from math import dist, sin, cos
+from locomotion import CREW, Neighbours, advance as advance_crew
 from unittest.mock import patch
 import server
 import harbor
@@ -191,6 +192,46 @@ class PortTest(unittest.TestCase):
         for a in crew:
             for b in crew:
                 if a is not b:self.assertGreaterEqual(dist(server.position(a),server.position(b)),52)
+
+    def test_pursuit_crowd_settles_and_returns(self):
+        camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
+        x,y=camp["center"]
+        crew=[v for v in self.sim.units if v["camp"] is camp]
+        self.a.update(x=x,y=y,safe=0,hp=10000)
+        for i in range(260):
+            if i<100:
+                self.a.update(x=x+155*cos(i*.065),y=y+145*sin(i*.065))
+            old=[heroes.pos(v) for v in crew]
+            self.now+=.05
+            self.sim.tick(.05,self.now)
+            for n,v in enumerate(crew):
+                here=heroes.pos(v)
+                self.assertTrue(harbor.nav.clear(old[n],here))
+                self.assertLessEqual(dist(old[n],here),.05*CREW["speed"][v["npc"]]+1e-6)
+                for other in crew[:n]:
+                    self.assertGreaterEqual(dist(here,heroes.pos(other)),52)
+            if i==230:rest=[heroes.pos(v) for v in crew]
+            if i>230:self.assertEqual(rest,[heroes.pos(v) for v in crew])
+        self.a.update(x=1370,y=1045)
+        for _ in range(100):
+            self.now+=.05
+            self.sim.tick(.05,self.now)
+        for v in crew:
+            self.assertLess(dist(heroes.pos(v),v["home"]),36)
+
+    def test_crew_routes_cover_both_ways(self):
+        # A narrow strip of land near the outer edge and a lakeside tree.
+        for a,b in [((4528,5705),(4842,5705)),((4107,3515),(3813,3515))]:
+            self.assertFalse(harbor.nav.clear(a,b))
+            for start,end in [(a,b),(b,a)]:
+                v=dict(x=start[0],y=start[1],phase=1,hp=1)
+                for i in range(120):
+                    prev=heroes.pos(v)
+                    advance_crew(harbor.nav,self.sim.magic,v,end,Neighbours([v]),
+                                 CREW["speed"]["raider"],.05,i*.05,lambda a,b:1)
+                    self.assertTrue(harbor.nav.clear(prev,heroes.pos(v)))
+                    if dist(heroes.pos(v),end)<7:break
+                self.assertLess(dist(heroes.pos(v),end),7)
 
     def chart_position(self,x,y):
         cx,cy=harbor.CENTER

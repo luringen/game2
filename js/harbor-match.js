@@ -286,7 +286,11 @@ function gate(c,g,owner){
   }
 }
 
-function watchMark(c,g,f,color){
+export function watchMark(c,g,f){
+  if(f.respawn>0||f.down||f.hero?.hidden)return;
+  const owner=mine(g.port,f);
+  if(!owner)return;
+  const color=g.layout[7].bases[owner.port].color;
   const light=actorLight(g,f);
   c.save();
   c.translate(f.x,f.y+32);
@@ -298,7 +302,7 @@ function watchMark(c,g,f,color){
     c.fillStyle=shade;c.fillRect(-dx-61,-dy-61,122,122);
     c.globalCompositeOperation="lighter";
     const bounce=c.createRadialGradient(dx,dy,0,dx,dy,89);
-    bounce.addColorStop(0,light.power>.1?light.color:"#81baff");
+    bounce.addColorStop(0,`rgb(${light.red},${light.green},${light.blue})`);
     bounce.addColorStop(1,"transparent");
     c.globalAlpha=.16+light.power*.16;
     c.fillStyle=bounce;c.fillRect(dx-89,dy-89,178,178);
@@ -311,6 +315,7 @@ function watchMark(c,g,f,color){
     c.lineWidth=2.8;c.strokeStyle=color;c.stroke();
   }
   c.restore();
+  return light;
 }
 
 export function portObjects(c,g,view,halfW,halfH){
@@ -323,12 +328,6 @@ export function portObjects(c,g,view,halfW,halfH){
   }
   if(p.phase==="gate")for(const owner of p.ships)gate(c,g,owner);
   if(p.phase==="islands"){
-    for(const actor of g.fighters){
-      if(actor.respawn>0||actor.down||actor.hero?.hidden)continue;
-      if(Math.abs(actor.x-view.camX)>halfW+140||Math.abs(actor.y-view.camY)>halfH+140)continue;
-      const owner=mine(p,actor);
-      if(owner)watchMark(c,g,actor,world.bases[owner.port].color);
-    }
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;

@@ -1,3 +1,5 @@
+import {movement} from "./movement.js";
+const {player,camera}=movement;
 // Time-based filters. Aim uses exactly the transform used to render the world.
 // Render the validated flight continuously. Network and collision positions
 // remain authoritative, including when a stun interrupts the leap.
@@ -38,9 +40,12 @@ export function follow(g,dt){
   const cam=g.camera??={x:f.x,y:f.y,leadX:0,leadY:0};
   const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
   const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
-  const gain=Math.min(1,Math.hypot(x,y)/140)*.08;
-  const k=1-Math.exp(-dt*9);
-  cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
+  const gain=Math.min(1,Math.hypot(x,y)/140)*camera.lookAhead;
+  const k=1-Math.exp(-dt*camera.lead);
+  // Show more of the far bank above the player. Keep the chart projection,
+  // sprite proportions and cursor transform identical to the actual map.
+  const elevation=g.port?.phase==="islands"&&!disabled?g.cssH*camera.elevation:0;
+  cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-elevation-cam.leadY)*k;
   if(f.riseView&&!g.calm){
     // Ease the camera across the gap while the body is still below deck.
     const u=Math.min(1,(g.time-f.riseView.start)/.12),s=u*u*(3-2*u);
@@ -49,27 +54,45 @@ export function follow(g,dt){
     if(u===1)f.riseView=null;
     return;
   }
-  const rate=1-Math.exp(-dt*(f.respawn?9:f.grapple||f.dodgeT?34:25));
+  const rate=1-Math.exp(-dt*(f.respawn?camera.revive:f.grapple||f.dodgeT?camera.dash:camera.follow));
   const focus=f.leap||f;
   const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);
-  const a=dist>300||g.calm?1:Math.max(rate,1-42/(dist||1));
+  const a=dist>300||g.calm?1:Math.max(rate,1-camera.maxLag/(dist||1));
   cam.x+=(focus.x-cam.x)*a;cam.y+=(focus.y-cam.y)*a;
 }
 
 // Integrate acceleration analytically so direction changes feel the same at
-// 60 and 144 Hz. Brake immediately on release and never drift through cover.
+// 60 and 144 Hz. Brake in a few world units, always via the swept solver.
 export function run(g,f,x,y,speed,dt){
+  if(!(dt>0))return;
   const d=Math.hypot(x,y);
-  if(!d||!dt){f.paceX=f.paceY=0;return}
-  x/=d;y/=d;
+  if(d){x/=d;y/=d}
   let a=f.paceX||0,b=f.paceY||0;
-  if(a*x+b*y<=0||g.time-(f.lastRun??0)>.06){a=x*.72;b=y*.72}
-  const rate=65,k=1-Math.exp(-rate*dt);
+  if(g.time-(f.lastRun??-1)>dt+.001)a=b=0;
+  if(!a&&!b){
+    if(!d)return;
+    a=x*player.initialDrive;b=y*player.initialDrive;
+  }
+  const forward=a*x+b*y;
+  let dx=0,dy=0;
+  if(forward<0){
+    // Split at zero forward velocity, even if a reversal occurs halfway
+    // through a frame. The acceleration phase then has the same duration
+    // on every display.
+    const reverse=Math.min(dt,Math.log1p(-forward)/player.reversal);
+    const k=-Math.expm1(-player.reversal*reverse);
+    dx=x*reverse+(a-x)*k/player.reversal;
+    dy=y*reverse+(b-y)*k/player.reversal;
+    a+=(x-a)*k;b+=(y-b)*k;dt-=reverse;
+  }
+  const rate=!d?player.braking:player.acceleration;
+  const k=-Math.expm1(-rate*dt);
   f.paceX=a+(x-a)*k;f.paceY=b+(y-b)*k;f.lastRun=g.time;
-  g.moveEntity(f,(x*dt+(a-x)*k/rate)*speed,(y*dt+(b-y)*k/rate)*speed);
+  if(!d&&Math.hypot(f.paceX,f.paceY)<.002)f.paceX=f.paceY=0;
+  g.moveEntity(f,(dx+x*dt+(a-x)*k/rate)*speed,(dy+y*dt+(b-y)*k/rate)*speed);
 }
 
-const TICK=.05;
+const TICK=movement.tick;
 export function sampleRemote(f,p,now,reset){
   const gap=now-(f.lastPacket??now);
   const dist=Math.hypot(p.x-f.x,p.y-f.y);

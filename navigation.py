@@ -14,19 +14,33 @@ class Navigation:
     def valid(self, cell):
         return self.walkable(*cell)
 
-    def closest(self, pos):
+    def closest(self, pos, connected=False):
         x, y = (round(v / self.step) * self.step for v in pos)
-        if self.valid((x, y)):
+        if self.valid((x, y)) and (not connected or self.clear(pos, (x, y))):
             return x, y
         near = [(x + a*self.step, y + b*self.step)
                 for a in range(-2, 3) for b in range(-2, 3)]
-        return min(filter(self.valid, near), key=lambda p: math.dist(p, pos), default=None)
+        return next((p for p in sorted(near, key=lambda p: math.dist(p, pos))
+                     if self.valid(p) and (not connected or self.clear(pos, p))), None)
 
     def clear(self, start, end):
         count = max(1, math.ceil(math.dist(start, end) / 10))
         x, y = start
         return all(self.walkable(x + (end[0]-x)*i/count, y + (end[1]-y)*i/count)
                    for i in range(1, count+1))
+
+    def slide(self, start, end):
+        """Retain the valid component of a short blocked player step."""
+        if self.clear(start, end):
+            return end
+        if math.dist(start,end) > 40:
+            return start
+        x,y = start
+        u,v = end
+        options = [(u,y), (x,v)]
+        if abs(v-y)>abs(u-x):
+            options.reverse()
+        return next((p for p in options if p!=start and self.clear(start,p)),start)
 
     @lru_cache(maxsize=4096)
     def neighbors(self, cell):
@@ -39,11 +53,26 @@ class Navigation:
                     continue
                 if dx and dy and not (self.valid((x+dx, y)) and self.valid((x, y+dy))):
                     continue
+                if self.step > 32 and not self.clear(cell, dest):
+                    continue
                 options.append((dest, math.hypot(dx, dy)))
         return options
 
-    def route(self, pos, goal):
-        start, end = self.closest(pos), self.closest(goal)
+    def smooth(self, pos, path):
+        """Pull visible corners taut without cutting through a wall."""
+        result = []
+        i = 0
+        while i < len(path):
+            last = i
+            while last+1 < len(path) and self.clear(pos, path[last+1]):
+                last += 1
+            pos = path[last]
+            result.append(pos)
+            i = last+1
+        return result
+
+    def route(self, pos, goal, *, connected=False):
+        start, end = self.closest(pos, connected), self.closest(goal, connected)
         if not start or not end:
             return []
         if math.dist(pos, goal) < 280 and self.clear(pos, goal):

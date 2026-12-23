@@ -221,9 +221,28 @@ function plan(c,layout){
   objects.sort((a,b)=>layer(b)-layer(a)||a[1]-b[1]);
   const textures=[111,68,87,152,174].map((span,i)=>surface(c,i,span));
   const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0],textures[4]);
-  const ferns=objects.filter(([x,y,w,,id,,atlas])=>atlas==="salvage"&&id===4&&w<39&&
-    pen.isPointInPath(woods,x,y)&&!pen.isPointInPath(banks,x,y)&&!clear(x,y,0));
-  return {woods,banks,land,bases,camps,runes,paths,objects,ferns:new Set(ferns),foam,debris,textures,lights,
+  // Only free-standing fronds belong in the animated foreground. Bake
+  // partially hidden vegetation at its true depth behind trunks and arches.
+  const ferns=new Set(),foliage=random(208);
+  const tallest=objects.reduce((height,item)=>Math.max(height,item[3]),0);
+  for(const [index,plant] of objects.entries()){
+    const [x,y,w,,id,,atlas]=plant;
+    if(atlas!=="salvage"||id!==4||w>=39)continue;
+    plant[2]*=.64+foliage()*.31;
+    plant[3]*=.58+foliage()*.41;
+    if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||clear(x,y,4))continue;
+    let hidden=false;
+    for(let i=index+1;i<objects.length;i++){
+      const [u,v,width,height]=objects[i];
+      if(v-y>tallest)break;
+      if(v-y<height&&Math.abs(u-x)<(width+plant[2])*.5){
+        hidden=true;
+        break;
+      }
+    }
+    if(!hidden)ferns.add(plant);
+  }
+  return {woods,banks,land,bases,camps,runes,paths,objects,ferns,foam,debris,textures,lights,
     center:chart(layout[4]),tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
 }
 
@@ -418,6 +437,8 @@ function effects(c,s,t,visible,g){
   const detail=g?.detail??2;
   c.save();
   c.clip(s.land,"evenodd");
+  c.save();
+  c.imageSmoothingQuality="medium";
   for(const [x,y,w,h,id,flip,atlas] of s.ferns){
     if(!visible(x,y,w))continue;
     const breeze=detail?.034*sin(x*.047+t*1.6)+.017*cos(t*2.7+y*.047):0;
@@ -425,6 +446,7 @@ function effects(c,s,t,visible,g){
     paint(c,atlas,id,0,0,w,h,flip);
     c.restore();
   }
+  c.restore();
   nightAir(c,t,visible,detail);
   c.globalCompositeOperation="lighter";
   for(const [x,y,r,col,fire] of s.lights){

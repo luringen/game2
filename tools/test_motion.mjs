@@ -2,6 +2,28 @@
 import assert from "node:assert/strict";
 import {sampleRemote,interpolate,run,updateLeap,follow} from "../js/helm.js";
 import {animateCrew} from "../js/lighting.js";
+import {movement} from "../js/movement.js";
+
+// Brake, reverse and turn on exact one-second boundaries. The same
+// inputs must result in the same position, including on slow displays.
+let reference;
+for(const fps of [20,24,30,60,90,120,144,240]){
+  const game={moveEntity(f,x,y){f.x+=x;f.y+=y}};
+  const f={x:0,y:0};
+  const route=[];
+  assert.ok(Math.abs(movement.player.speed-330*1.15)<1e-8);
+  for(const [x,y] of [[1,0],[-1,0],[1,1],[0,0]]){
+    for(let i=0;i<fps;i++){
+      game.time=route.length+i/fps;
+      run(game,f,x,y,movement.player.speed,1/fps);
+    }
+    route.push([f.x,f.y]);
+  }
+  reference??=route;
+  assert.ok(route[0][0]>376 && route[0][0]<380);
+  for(const [i,[x,y]] of route.entries())
+    assert.ok(Math.hypot(x-reference[i][0],y-reference[i][1])<.02);
+}
 
 // Even a full rush between two draws must leave a continuous trail.
 for(const fps of [2,60,144]){
@@ -72,7 +94,11 @@ for(const fps of [60,90,144,240]){
       game.time=i*dt;
       f.frameX=f.x;f.frameY=f.y;
       run(game,f,i<fps?1:0,0,300,dt);
-      if(i>=fps)assert.equal(f.x,f.frameX);
+      if(i===fps)f.released=f.frameX;
+      if(i>=fps){
+        assert.ok(f.x>=f.frameX && f.x-f.released<=300/movement.player.braking+.001);
+        if(i>fps*1.1)assert.equal(f.x,f.frameX);
+      }
       if(i===fps)f.angle=Math.PI;
       const prev=f.visualAim??0;
       animateCrew(f,dt,game.time);

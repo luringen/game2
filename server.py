@@ -22,6 +22,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from navigation import Navigation
+from locomotion import PLAYER, BOT, TUNING, steer
 from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
@@ -117,7 +118,7 @@ READY, FREEZE, INTRO = 3, 5, 4.286
 BITE_RANGE = 86
 RESPAWN_DELAY = 0.5
 CHASE_IMMUNITY = 2
-MONSTER_SPEED, MONSTER_SIZE = 1.12, 1.3
+MONSTER_SPEED, MONSTER_SIZE = BOT["chaseScale"], 1.3
 FUSE, THROW_SPEED, BOMB_CD, BOMB_DAMAGE = 1.5, 710, 10, 100
 WALL_TIME, WALL_CD = 3, 6
 REVEAL, OUTRO = 1.65, 2.25
@@ -1343,7 +1344,7 @@ async def on_state(room, player, msg):
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
-        speed=340*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
+        speed=(PLAYER["speed"]+PLAYER["validationMargin"])*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
         elif player.get("dash_end",0)>now:speed=990
         else:speed*=heroes.dread_factor(room,player,now,player["x"]-old[0],player["y"]-old[1])
@@ -1364,7 +1365,7 @@ async def on_state(room, player, msg):
             elif room["mode"]=="dm" and outside_hull(*position(player),RADIUS):
                 player["x"],player["y"]=old
         elif room.get("portgame"):
-            if d and not room["portgame"].nav.clear(old,position(player)):player["x"],player["y"]=old
+            if d:player["x"],player["y"]=room["portgame"].nav.slide(old,position(player))
         elif d>0 and not deck_clear(room,old,position(player),RADIUS-3):
             player["x"],player["y"]=old
     if room.get("battle") and room["battle"].magic.crossed(old,position(player),19):
@@ -2217,7 +2218,8 @@ def plan_bot(room, bot, now):
     elif room.get("repairs") and math.dist(pos,goal)<350 and deck_clear(room,pos,goal,RADIUS):
         bot["path"]=[goal]
     elif not bot["path"] or math.dist(bot["path"][-1], goal) > 85:
-        bot["path"] = routes.get(room["mode"],navigation).route(pos,goal)
+        nav=routes.get(room["mode"],navigation)
+        bot["path"] = nav.smooth(pos,nav.route(pos,goal))
 
 
 def move_bot(room, bot, dt, now):
@@ -2234,14 +2236,18 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
-    speed = 740 if bot["dodge"] else 265*heroes.movement(bot,now)
+    speed = BOT["dodge"] if bot["dodge"] else BOT["speed"]*heroes.movement(bot,now)
     if room["ult"] == bot["id"] and not bot["dodge"]:
         speed *= 1.45
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
     if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
+    if not bot["dodge"]:
+        angle,travel=steer(bot,angle,speed,dt,now,BOT)
+    else:
+        travel=speed*dt
     for offset in (0,.62,-.62,1.35,-1.35):
         dx,dy=math.cos(angle+offset),math.sin(angle+offset)
-        stride=speed*dt*(1 if bot["dodge"] else heroes.dread_factor(room,bot,now,dx,dy))
+        stride=travel*(1 if bot["dodge"] else heroes.dread_factor(room,bot,now,dx,dy))
         nx,ny=x+dx*stride,y+dy*stride
         if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         if room.get("repairs"):
@@ -2365,7 +2371,7 @@ def tick_bots(room, dt, now):
         x,y = p.get("previous", position(p))
         p["previous"] = position(p)
         for axis, delta in (("vx",p["x"]-x),("vy",p["y"]-y)):
-            p[axis] = .55*p.get(axis,0)+.45*clamp(delta/max(dt,.001),-330,330)
+            p[axis] = .55*p.get(axis,0)+.45*clamp(delta/max(dt,.001),-PLAYER["speed"],PLAYER["speed"])
     for bot in players:
         if not bot.get("bot"):
             continue
@@ -3196,7 +3202,7 @@ def finale(room,dt,now):
                     continue
                 if plan:
                     p.update(route_at=now+.28,quarry=target["id"],
-                             path=[] if direct else beast_nav.route(pos,goal))
+                             path=[] if direct else beast_nav.smooth(pos,beast_nav.route(pos,goal)))
                 path=p["path"]
                 while path and math.dist(pos,path[0])<18:
                     path.pop(0)
@@ -3216,7 +3222,7 @@ def finale(room,dt,now):
                     a=p["evade_angle"]
             r=RADIUS*(MONSTER_SIZE if beast else 1)
             for turn in (0,.8,-.8,1.56,-1.56,math.pi):
-                step=dt*(330*MONSTER_SPEED*(1.22 if p["hunting"] else 1)*(1.65 if now<p["boost_end"] else .48 if now<p["tired"] else 1) if beast else 740 if p['dodge'] else 410 if now<p['haste'] else 330)
+                step=dt*(PLAYER["speed"]*MONSTER_SPEED*(1.22 if p["hunting"] else 1)*(1.65 if now<p["boost_end"] else .48 if now<p["tired"] else 1) if beast else BOT["dodge"] if p['dodge'] else PLAYER["speed"]*(1.24 if now<p['haste'] else 1))
                 x,y=p["x"]+step*math.cos(a+turn),p["y"]+step*math.sin(a+turn)
                 lo,hi=horizontal_limits(room["mode"])
                 if (lo+r<x<hi-r and WALL+r<y<arena_height(room)-WALL-r and not room_blocked(room,x,y,r)
@@ -3244,7 +3250,7 @@ async def world_tick():
     asyncio.create_task(warm_routes())
     # Anchor 20 Hz simulation to monotonic deadlines, not tick processing time.
     # Limit catch-up to two steps after a stall to avoid a snapshot burst.
-    step = .05
+    step = TUNING["tick"]
     due = time.monotonic()+step
     while True:
         await asyncio.sleep(max(0, due-time.monotonic()))

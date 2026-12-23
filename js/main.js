@@ -1,4 +1,5 @@
 import {graphics} from "./graphics.js";
+import {movement} from "./movement.js";
 import {loadScenery} from "./harbor-sprites.js";
 import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
@@ -568,7 +569,7 @@ if (!input.touch) nameInput.focus();
 let last = performance.now();
 function frame(now) {
   adapt((now-last)/1000);
-  const dt = Math.min(0.033, (now - last) / 1000);
+  const dt = Math.max(0,Math.min(movement.frameLimit,(now-last)/1000));
   last = now;
   const reveal=!!game.victory&&game.time-game.victory.started>=1.6;
   if (victoryActions.hidden === reveal) {

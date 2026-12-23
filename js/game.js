@@ -1,4 +1,5 @@
 import {spectralGround} from "./wraith.js";
+import {movement} from "./movement.js";
 import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
@@ -10,7 +11,7 @@ import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
-import {portSync,harborView,portObjects,liftPirate,backpack} from "./harbor-match.js";
+import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleArt,weaponArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
@@ -52,8 +53,8 @@ import {
 } from "./draw.js";
 
 const atArcade=(f,grounded)=>!grounded&&HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
-const PLAYER_SPEED = 330;
-const BOT_SPEED = 175;
+const PLAYER_SPEED = movement.player.speed;
+const BOT_SPEED = movement.bot.offline;
 const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
@@ -533,7 +534,6 @@ export class Game {
 
     if(this.chase)huntUpdate(this);
     for(const f of this.fighters)if(f.leap)updateLeap(f,this.time,performance.now());
-    follow(this,dt);
 
     if(this.player?.wall && this.time>(this.nextHum||0)){
       this.nextHum=this.time+.32;
@@ -606,6 +606,7 @@ export class Game {
     }
 
     // Use solved positions so pushing into a wall cannot drive a running cycle.
+    follow(this,dt);
     for(const f of this.fighters)animateCrew(f,dt,this.time);
     this.updateBullets(dt);
     this.updateGrenades(dt);
@@ -708,7 +709,7 @@ export class Game {
       this.updatePlayer(f, dt);
       f.dodgeT=Math.max(0,f.dodgeT-dt);
     } else this.updateBot(f, dt);
-    f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 0.35;
+    f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 18*dt;
     if (f.moving && Math.random() < dt * 10) {
       this.particles.push({
         x: f.x + (Math.random() - 0.5) * 8,
@@ -1045,7 +1046,7 @@ export class Game {
 
     const len = Math.hypot(dx, dy);
     if (len > 0.001) this.moveEntity(bot, (dx / len) * BOT_SPEED * dt, (dy / len) * BOT_SPEED * dt);
-    bot.angle = lerpAngle(bot.angle, face, 0.28);
+    bot.angle = lerpAngle(bot.angle,face,1-Math.exp(-movement.bot.acceleration*dt));
 
     if (target && best < 360 && this.hasLos(bot.x, bot.y, target.x, target.y)) {
       const aim = Math.atan2(target.y - bot.y, target.x - bot.x);
@@ -1861,17 +1862,17 @@ export class Game {
     const tx = f.tx ?? f.x;
     const ty = f.ty ?? f.y;
     if (interpolate(f,dt)) {
-      f.angle=lerpAngle(f.angle,f.ta??f.angle,1-Math.exp(-34*dt));
+      f.angle=lerpAngle(f.angle,f.ta??f.angle,1-Math.exp(-movement.player.remoteTurn*dt));
     } else if (Math.hypot(tx - f.x, ty - f.y) > 310) {
       f.x = tx;
       f.y = ty;
     } else {
-      const k = 1 - Math.exp(-((f.dodgeT||f.grapple)?32:21)*dt);
+      const k = 1-Math.exp(-(f.dodgeT||f.grapple?movement.player.remoteDash:movement.player.remoteFollow)*dt);
       f.x += (tx - f.x) * k;
       f.y += (ty - f.y) * k;
       f.angle = lerpAngle(f.angle, f.ta ?? f.angle, k);
     }
-    f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 0.35;
+    f.moving = Math.hypot(f.x - prevX, f.y - prevY) > 18*dt;
   }
 
   sendState(dt) {
@@ -1879,15 +1880,17 @@ export class Game {
     if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
     if(this.player.respawn>0||this.player.hero?.disoriented)return;
     this.stateAcc += dt;
-    if (this.stateAcc < 0.05) return;
-    this.stateAcc %= .05;
+    if (this.stateAcc < movement.tick) return;
+    this.stateAcc %= movement.tick;
     const p = this.player;
     const seq=++this.sequence;
-    this.sentStates[seq%32]={seq,at:performance.now(),x:Math.round(p.x),y:Math.round(p.y),seat:p.seat,scene:this.room};
+    // Rounding corner contacts to integers can put a valid swept move
+    // inside the wall, leading to repeated corrections on the next snapshot.
+    const x=this.port?p.x:Math.round(p.x),y=this.port?p.y:Math.round(p.y);
+    this.sentStates[seq%32]={seq,at:performance.now(),x,y,seat:p.seat,scene:this.room};
     this.net.send({
       t: "state",seq, life:p.life,voyage:this.port?.revision,
-      x: Math.round(p.x),
-      y: Math.round(p.y),
+      x,y,
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
       seat:this.phaseName==="hub"?p.seat:undefined,
@@ -3594,6 +3597,7 @@ export class Game {
       ctx.save();
       if(this.port?.locked)liftPirate(ctx,this,f);
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
+      f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(indoor)hallFire(ctx,f,this,true);
       else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm,1284,304+rearShift);

@@ -1,5 +1,33 @@
 import assert from "node:assert/strict";
 import {crewPose,newCrewActor} from "../js/harbor-motion.js";
+import {movement} from "../js/movement.js";
+import {keyLight} from "../js/harbor-light.js";
+
+// Equal-strength light sources used to swap the entire shadow direction
+// at the midpoint. Crossing that boundary should now be continuous.
+{
+  const scene={runes:[],lights:[[-12,0,26,"#ffab469c"],[12,0,26,"#09dfff50"]]};
+  const a=keyLight(scene,-.01,0,0),b=keyLight(scene,.01,0,0);
+  assert.ok(Math.abs(a.x-b.x)<.01&&Math.abs(a.red-b.red)<1);
+  assert.ok(a.power>.75&&a.red>90&&a.blue>90);
+}
+
+// Interpolate the 20 Hz transform once per packet. The animation clock
+// must use the distance actually rendered, with no pause between packets.
+for(const fps of [24,30,60,120,144,240]){
+  const u=["isle2-0","swabbie",0,200,55,55,0,0,null,0,0,0,0];
+  const f=newCrewActor(u,0);
+  for(let i=0;i<fps*3;i++){
+    const now=i/fps,n=Math.floor(now*20);
+    u[2]=n*10;
+    const x=f.x;
+    crewPose(f,u,now,n/20);
+    if(now>1)assert.ok(Math.abs((f.x-x)*fps-200)<25);
+    assert.ok(f.x<=u[2]);
+  }
+  const phase=(f.seed+f.x/movement.crew.stride.swabbie)%1;
+  assert.ok(Math.abs(f.step-phase)<1e-6);
+}
 
 for(const role of ["swabbie","raider","gunner","captain","warden"]){
   const u=["isle3-0",role,100,100,55,55,Math.PI/2,0,null,0,0,0,0];
@@ -10,6 +38,11 @@ for(const role of ["swabbie","raider","gunner","captain","warden"]){
   assert.notEqual(draw(.2),idle);
   u[3]+=12;
   assert.ok(draw(.25)>=10&&draw(.26)<22);
+  const turning=structuredClone(f),side=u.slice();
+  side[6]=0;
+  crewPose(turning,side,.32,.32);
+  assert.ok(turning.blend<1&&turning.view===1);
+  assert.equal(Math.floor(turning.prior/48),turning.view);
   u[7]=1;
   u[13]=role==="warden"?720:400;
   assert.equal(draw(.3),22);

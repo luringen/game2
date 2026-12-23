@@ -1,4 +1,6 @@
 import {shadeLifetime,shadowGlide} from "./captain-motion.js";
+import {movement} from "./movement.js";
+const gaitConfig=movement.player;
 import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {templeLight} from "./temple.js";
@@ -279,7 +281,7 @@ export function lightDeck(c,g,left,top,w,h){
 // Integrating both parts analytically keeps even a 180 degree turn independent of FPS.
 export function followAim(current,target,dt){
   const gap=Math.atan2(Math.sin(target-current),Math.cos(target-current));
-  const rate=39,limit=26,tail=limit/rate;
+  const rate=gaitConfig.aimRate,limit=gaitConfig.turnLimit,tail=limit/rate;
   const linear=Math.min(dt,Math.max(0,(Math.abs(gap)-tail)/limit));
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
@@ -318,7 +320,7 @@ export function animateCrew(f,dt,time){
     return;
   }
   if(!(dt>0))return;
-  const blend=-Math.expm1(-dt*22);
+  const blend=-Math.expm1(-dt*gaitConfig.gaitRate);
   const approach=(value,target)=>(value||0)+(target-(value||0))*blend;
   const previous=f.visualAim??a;
   // Track the swing through impact, then smoothly release back to the cursor.
@@ -347,15 +349,15 @@ export function animateCrew(f,dt,time){
   f.viewIndex=view-Math.max(-.012,Math.min(.012,wrapped));
   const deltaAngle=Math.atan2(Math.sin(turn),Math.cos(turn));
   // The head leads the turn. Let the hips follow on a slower, bounded time constant.
-  const drag=-Math.expm1(-dt*11);
-  const trail=(f.hipTrail||0)*(1-drag)+deltaAngle*drag/(11*dt);
+  const drag=-Math.expm1(-dt*gaitConfig.hipRate);
+  const trail=(f.hipTrail||0)*(1-drag)+deltaAngle*drag/(gaitConfig.hipRate*dt);
   f.hipTrail=Math.max(-.56,Math.min(.56,trail));
   const omega=deltaAngle/dt;
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
-  const speed=Math.min(790,d/dt);
-  const target=Math.min(speed,400);
+  const speed=Math.min(gaitConfig.strideLimit,d/dt);
+  const target=speed;
   const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*20));
   f.stepSpeed=(f.stepSpeed??0)+delta;
   const gait=Math.min(1,f.stepSpeed/150);
@@ -368,8 +370,9 @@ export function animateCrew(f,dt,time){
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
-  const pace=air?0:Math.max(0,target*dt-delta/20);
-  f.stride=((f.stride||0)+pace*(.076-.021*f.runWeight))%(2*Math.PI);
+  const pace=air||f.dodgeT>0||f.grapple?0:target*dt;
+  const length=gaitConfig.walkStride+(gaitConfig.runStride-gaitConfig.walkStride)*f.runWeight;
+  f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
   if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
   const direction=-Math.expm1(-dt*14);
   f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;

@@ -11,10 +11,20 @@ const palettes=[
 // Target body height and rendered height within the padded 190 px cell.
 const pirates={swabbie:[82,97],raider:[95,97],gunner:[94,103],captain:[112,108],warden:[148,114]};
 
-function sprite(c,f,index,height){
+function sprite(c,f,index,height,flip=f.flip){
   const span=height*190/pirates[f.role][1];
   // The foot pivot is 49 px above the bottom of the untrimmed cell.
-  paint(c,f.role,index,0,height*.2+span*48/190,span,span,f.flip);
+  paint(c,f.role,index,0,height*.2+span*48/190,span,span,flip);
+}
+
+function transition(c,f,index,height,old,weight){
+  if(weight>=1||old==null)return sprite(c,f,index,height);
+  const alpha=c.globalAlpha;
+  c.globalAlpha=alpha*(1-weight*weight);
+  sprite(c,f,old,height);
+  c.globalAlpha=alpha*weight*(2-weight);
+  sprite(c,f,index,height);
+  c.globalAlpha=alpha;
 }
 
 // Short directional fragments, driven by confirmed damage and stable actor
@@ -74,7 +84,7 @@ export function fallenCrew(c,g,units){
     if(age>=1||g.calm){actors.delete(id);continue}
     c.save();c.translate(f.x,f.y);
     c.globalAlpha*=Math.min(1,(1-age)*2);
-    sprite(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0]);
+    transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],f.frame,age*8);
     if(g.detail)sparks(c,f,age*1.6,"#ffbe56");
     c.restore();
   }
@@ -172,7 +182,7 @@ export function inhabitant(c,unit,t,g){
   c.save();
   c.imageSmoothingQuality="medium";
   if(g.time-f.hurt<.09)c.filter="brightness(1.55)";
-  if(packed())sprite(c,f,index,height);
+  if(packed())transition(c,f,index,height,f.prior,f.blend);
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
   c.restore();
   if(!g.calm)attackLight(c,f,gun,size);

@@ -72,6 +72,8 @@ uniform sampler2D normalMap,metalMap;
 uniform sampler2D skinMap;
 uniform vec2 light;
 uniform vec3 previewRim;
+uniform vec3 harborTint;
+uniform vec2 harborDir;
 out vec4 result;
 void main(){
   // The cut stones use flat face normals to catch the light as the chest turns.
@@ -270,6 +272,15 @@ void main(){
     vec3 ruby=vec3(.59,.005,.056)*(.47+1.42*cut)+vec3(.19,0.,.03)*max(0.,-N.y);
     lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
   }
+  if(harborTint.b>0.){
+    // Chart Y points down, view-space normals point up. Light the cloth,
+    // polished edges and silhouette before any ability overrides.
+    vec3 L=normalize(vec3(harborDir.x,-harborDir.y,.26));
+    float incidence=max(0.,dot(N,L));
+    float bevel=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),20.);
+    lit+=harborTint*(incidence*(.045+.28*rim+.13*base)+.11*bevel);
+    lit+=vec3(.034,.079,.13)*rim*(.55+.45*N.y);
+  }
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
     vec3 shade=vec3(.013,.009,.023)+gleam*vec3(.38,.31,.52)+vec3(.34,.21,.56)*rim*rim;
@@ -301,7 +312,7 @@ function sole(c,pose,i,x,a){
 // Project the current skinned silhouette onto the receiver. This inexpensive
 // contact pass follows changes of stance, weapons and facing at full frame rate.
 let shadeMask;
-function castShadow(c,canvas,wraith,lounge,lift){
+function castShadow(c,canvas,wraith,lounge,lift,field){
   if(!shadeMask){
     const mask=document.createElement("canvas");
     mask.width=mask.height=160;
@@ -309,8 +320,8 @@ function castShadow(c,canvas,wraith,lounge,lift){
   }
   // The ship receives diffuse skylight. Minify only the shadow matte so
   // its soft edge follows the pose without blurring the actual pirate.
-  const res=lounge?32:160;
-  shadeMask.imageSmoothingQuality=lounge?"high":"low";
+  const res=lounge?32:field?58:160;
+  shadeMask.imageSmoothingQuality=lounge||field?"high":"low";
   shadeMask.globalCompositeOperation="copy";
   shadeMask.drawImage(canvas,0,0,res,res);
   shadeMask.globalCompositeOperation="source-in";
@@ -323,7 +334,8 @@ function castShadow(c,canvas,wraith,lounge,lift){
   // from the boots without a full-frame blur or a second model pass.
   const alpha=c.globalAlpha*(lounge?.76:1);
   // Undo the levitation inside the projection. Its receiver stays on deck.
-  if(lounge)c.transform(.85,.055,-.41,-.24,0,0);
+  if(field)c.transform(.85,.04,.94*field.x,.42*field.y,0,0);
+  else if(lounge)c.transform(.85,.055,-.41,-.24,0,0);
   else c.transform(.79,.055,-.83,-.4,0,0);
   c.globalAlpha=alpha*.3;
   c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28+lift,size,size);
@@ -382,6 +394,8 @@ export async function makeCaptain(hero,game){
   const formLocation=gl.getUniformLocation(program,"tempestForm");
   const materials=gl.getUniformLocation(program,"materials");
   const previewRim=gl.getUniformLocation(program,"previewRim");
+  const harborTint=gl.getUniformLocation(program,"harborTint");
+  const harborDir=gl.getUniformLocation(program,"harborDir");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
@@ -442,6 +456,11 @@ export async function makeCaptain(hero,game){
       if(canvas.width!==size)canvas.width=canvas.height=size;
       if(f.previewRim)gl.uniform3fv(previewRim,f.previewRim);
       else gl.uniform3f(previewRim,0,0,0);
+      const field=f.harborLight;
+      if(field){
+        gl.uniform3f(harborTint,field.red/255,field.green/255,field.blue/255);
+        gl.uniform2f(harborDir,field.x,field.y);
+      }else gl.uniform3f(harborTint,0,0,0);
       gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
@@ -485,7 +504,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow,lift);
+    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow,lift,f.harborLight);
     if(ghost&&glide<1&&!leap&&!depth&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);

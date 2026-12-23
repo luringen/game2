@@ -199,7 +199,7 @@ def on_deck(x,y):
     return inside(x,y,DECK_AREA) and clear(x,y,deck_cells)
 
 nav=Navigation(walk)
-nav.step=96
+nav.step=48  # Resolve both flanks of the smaller groves on the existing floor.
 deck_nav=Navigation(on_deck)
 DECK_SPAWNS=[(OX+x,OY+y) for x,y in [(1550,-181),(3700,-181),(3700,1510),(1550,1510)]]
 # Harbor playtest rules. Durations are in seconds, distances in deck units.

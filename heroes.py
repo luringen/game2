@@ -2,6 +2,7 @@
 import json
 import random
 import spells, arcana, hitboxes
+from locomotion import CREW, Neighbours, advance, turn
 from collections import deque
 from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist, exp
@@ -1432,22 +1433,24 @@ class Arena:
         ranged=role=="gunner" or boss
         if max(v.get("stun_end",0),v.get("root",0))>now or v.get("caught"):
             v["wind"]=0
+            v["planAt"]=0
             return
         if dist(pos(v),center)>camp["leash"]:v["leash"]=True
-        if dist(pos(v),v["home"])<10:v["leash"]=False
+        if dist(pos(v),v["home"])<CREW["returnRadius"]:v["leash"]=False
         reach=camp["reset"] if v.get("alert",0)>now else camp["aggro"]
         target=None
         if not v.get("leash"):
-            target=min((p for p in self.targets(v) if dist(pos(p),center)<reach
-                        and self.api.clear_shot(self.room,pos(v),pos(p))),
-                       key=lambda p:dist(pos(p),pos(v)),default=None)
+            # Keep pursuing around cover. Line of sight still gates attacks.
+            target=min((p for p in self.targets(v) if dist(pos(p),center)<reach),
+                       key=lambda p:dist(pos(p),pos(v))-CREW["targetBias"]*(p["id"]==v.get("quarry")),
+                       default=None)
         if target:
-            v["alert"]=now+2
+            v.update(alert=now+2,quarry=target["id"])
             x,y=pos(target)
         else:
             x,y=v["home"]
-            if not v.get("leash"):
-                phase=(now-self.room["started"])*.65+v["phase"]
+            if not v.get("leash") and dist(pos(v),v["home"])<36:
+                phase=(now-self.room["started"])*CREW["patrolRate"]+v["phase"]
                 x+=cos(phase)*21
                 y+=sin(phase)*15
         d=hypot(x-v["x"],y-v["y"])
@@ -1466,37 +1469,40 @@ class Arena:
                     if distance<=78 and dx*cos(v["a"])+dy*sin(v["a"])>=distance*cos(1) and self.api.clear_shot(self.room,pos(v),pos(p)):
                         self.hit(v,p,17 if role=="captain" else 9,"npc",v["a"])
             return
-        if d<2 and not target:return
-        v["a"]=atan2(y-v["y"],x-v["x"])
-        if target and d<=(340 if ranged else 57):
+        aim=atan2(y-v["y"],x-v["x"])
+        stop=CREW["rangedStop" if ranged else "meleeStop"]
+        if (target and d<=stop and self.api.clear_shot(self.room,pos(v),pos(target))
+                and not self.magic.crossed(pos(v),pos(target),0)):
+            v.update(pace=0,course=[],planAt=0)
             if now>=v["next"]:
-                v.update(wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
+                v.update(a=aim,wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
+            else:
+                v["a"]=turn(v["a"],aim,dt*CREW["turnLimit"])
+                crew.separate(v,self.port.nav,self.magic,dt)
             return
-        # Move around a crewmate instead of piling onto the same attack point.
-        # A pull can already have stacked them, so always allow moving apart.
-        nearby=[]
-        if target:
-            for other in crew:
-                if v is other or not other["hp"]:continue
-                gap=dist(pos(v),pos(other))
-                if gap<90:nearby.append((pos(other),min(gap,52)))
-        speed=186 if role=="swabbie" else 124
-        step=min(d,dt*speed*slow_factor(v,now)*(.55 if v["brine"]>now else 1))
-        for offset in (0,.8,-.8,1.5,-1.5):
-            a=v["a"]+offset
-            stride=step*dread_factor(self.room,v,now,cos(a),sin(a))
-            u,w=v["x"]+stride*cos(a),v["y"]+stride*sin(a)
-            if any(dist((u,w),p)<gap for p,gap in nearby):continue
-            if self.api.harbor.walk(u,w) and not self.magic.wall((u,w),20):
-                v.update(x=u,y=w)
-                break
+        patrol=not target and not v.get("leash") and dist(pos(v),v["home"])<36
+        if not target and d<CREW["arrival"]:
+            v["pace"]=0
+            return
+        speed=CREW["speed"][role]*slow_factor(v,now)*(.55 if v["brine"]>now else 1)
+        if patrol:speed=min(speed,d*3.4)
+        elif not target:speed=min(speed,d*7)
+        elif d>stop:speed=min(speed,45+(d-stop)*9)
+        if target and not ranged and stop<d<stop+CREW["spacing"]*2.15:
+            point=crew.approach(v,(x,y),self.port.nav,now)
+            if point is None:
+                v.update(pace=0,planAt=0)
+                v["a"]=turn(v["a"],aim,dt*CREW["turnLimit"])
+                return
+            x,y=point
+        heading=advance(self.port.nav,self.magic,v,(x,y),crew,speed,dt,now,
+                        lambda dx,dy:dread_factor(self.room,v,now,dx,dy))
+        if heading is not None:
+            v["a"]=turn(v["a"],heading,dt*CREW["turnLimit"])
 
     def npcs(self,dt):
         if self.port and self.port.boarded:return
-        crews={}
-        if self.port:
-            for v in self.units:
-                crews.setdefault(v["camp"]["id"],[]).append(v)
+        crew=Neighbours(self.units) if self.port else None
         now=self.now
         stage=0 if self.practice or self.port else min(4,int((now-self.room["started"])/65))
         for v in self.units:
@@ -1507,7 +1513,8 @@ class Arena:
                              stun_end=0,brine=0,x=v["home"][0],y=v["home"][1])
                     reset(v,True)
                 if self.port:
-                    v.update(leash=False,alert=0,brine=0,root=0,stun_end=0,caught=None,next=now+.8)
+                    v.update(leash=False,alert=0,brine=0,root=0,stun_end=0,caught=None,next=now+.8,
+                             pace=0,course=[],planAt=0,quarry=None)
                 v.pop("dread",None)
                 hp=v["base"]+stage*5
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
@@ -1524,7 +1531,7 @@ class Arena:
                 v.pop("returning",None)
                 v["x"],v["y"]=v["home"]
                 continue
-            if self.port:self.island_enemy(v,dt,crews[v["camp"]["id"]])
+            if self.port:self.island_enemy(v,dt,crew)
 
     def crew_pose(self,v):
         # Optional animation clock in ms. A cancelled wind-up never emits a strike.
