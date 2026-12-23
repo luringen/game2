@@ -4,7 +4,7 @@ import {winterCabin,winterLife} from "./hearth.js";
 import {metal,stud,barrel,mast,rope} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
 import {glow,wash} from "./scenery.js";
-import {HUB_MAPS,REFIT_TV,deckSofas} from "./map.js";
+import {REFIT_TV,deckSofas} from "./map.js";
 import {seat} from "./lounge.js";
 import {cabin} from "./cabin.js";
 import {shipRail,deckBases,deckGuns} from "./ship.js";
@@ -18,20 +18,6 @@ export async function loadSaloon(){
     if(!image.src)image.src="img/"+file+".webp";
     return image.decode();
   })]);
-}
-
-function plaque(c,x,y,width,text){
-  c.save();
-  c.translate(x,y);
-  c.beginPath();c.roundRect(-width/2,-17,width,34,8);
-  c.fillStyle=wash(c,-17,17,"#502b2b","#21131a","#311a19");c.fill();
-  c.lineWidth=2;c.strokeStyle="#bf8945";c.stroke();
-  for(const d of [-1,1]){
-    c.fillStyle="#ebb657";c.beginPath();c.arc(d*(width/2-9),0,2,0,Math.PI*2);c.fill();
-  }
-  c.fillStyle="#ffdf97";c.font="bold 16px Georgia";c.textAlign="center";
-  c.fillText(text,0,6);
-  c.restore();
 }
 
 // The fixtures, brass and upholstery are baked once. Only the highlights pulse.
@@ -222,7 +208,6 @@ export function paintSaloon(c){
   // The actual WebGL screen is built in lounge-mesh.js.
   backupDisplay(c);
   c.save();c.translate(480,0);anchorGate(c);c.restore();
-  plaque(c,2300,330,178,HUB_MAPS[0].label);
   c.restore();
 }
 

@@ -100,7 +100,8 @@ for(const [kind,x,y,width,height] of [
         if(vx>=sofa.x&&vx<=sofa.x+sofa.w&&vy>=sofa.y&&vy<=sofa.y+sofa.h)chairs.add(sofa);
       }
     }
-    for(const material of [5,7,8,9,11,12,13,14,15,16,17,18,19])assert(materials.has(material));
+    assert(!materials.has(12),"no sign over the portal steps");
+    for(const material of [5,7,8,9,11,13,14,15,16,17,18,19])assert(materials.has(material));
     assert(high-low>200&&arms>100&&materials.has(23),"sculpted Kraken with curled arms and gemstones");
     assert(!materials.has(10),"no painted range overlay");
     for(const material of [1,2,5,9,19])assert(rangeMaterials.has(material));

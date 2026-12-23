@@ -196,7 +196,6 @@ vec3 saloon(vec2 p,float sun){
   if(kind==3&&pos.x>1030.&&pos.x<1115.&&pos.y>390.)return vec3(.11,.82,.83);
   if(kind==3)return vec3(1.,.7,.26)+vec3(.18,.22,.28)*abs(N.y)+.07*sin(6.*time+pos.x);
   if(kind==17)return base*(.78+.22*sin(time*2.4)+abs(N.x)*.3)+vec3(.43)*pow(abs(N.z),2.);
-  if(kind==12)return texture(inlayAtlas,uv).rgb*vec3(1.09,1.05,1.);
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 n=dot(N,N)>.01?normalize(N):vec3(0.,0.,1.);
   if(dot(n,eye)<.0)n=-n;

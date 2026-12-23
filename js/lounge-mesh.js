@@ -5,7 +5,7 @@ import {HUB_MAPS,REFIT_TV} from "./map.js";
 // Positive Z is up. Nothing in this mesh adds a movement obstacle.
 const {sin,cos,PI}=Math,tau=2*PI,sides=[-1,1];
 const stone=0,metal=1,wood=2,lumen=3,velvet=4,rug=7,enamel=8,flag=9,
-  bay=11,sign=12,hide=13,gate=14,fire=15,bulb=16,gem=17,pine=18,wick=19,plasma=24;
+  bay=11,hide=13,gate=14,fire=15,bulb=16,gem=17,pine=18,wick=19,plasma=24;
 const umber=0x613720,ebony=0x281821,iron=0x28232b,brass=0x956139,gold=0xe6a24d,
   slate=0x58505a,teal=0x134448,wine=0x521c39;
 const uv=[[0,0],[1,0],[1,1],[0,1]];
@@ -136,12 +136,6 @@ export function furnishLounge(mesh,rise){
     line(b,along(b,-30*k),1.5,gold);
     lamp(b[0],b[1],z,k);
     for(const s of sides)line([x+s*7*k,b[1]+6*k,z+5*k],[x+s*7*k,b[1]+6*k,z+28*k],1.2,iron);
-  }
-  function plaque(x,y,z,w,i){
-    block(x,y,z,w,15,38,brass,metal,0,3);
-    block(x,y+3,z+2,w-4,14,34,iron,metal,0,2);
-    face(x,y+11,z+3,w-7,32,sign,[1756,1530+i*78,286,42]);
-    for(const s of sides)ball(x+s*(w/2-8),y+12,z+19,2.5,2,2.5,gold,metal,6,4);
   }
   const {north,northReturn,east,south,upperJamb,lowerJamb}=cabin.range;
   const end=east[0]+east[2],edge=east[0],foot=south[1];
@@ -514,7 +508,6 @@ export function furnishLounge(mesh,rise){
   for(const s of sides){
     scroll(t=>[px+s*(22+70*t),323,210-72*t*t],15,1.3,brass);
   }
-  plaque(px,361,18,180,0);
   for(const [x,c] of [[1472,0x32e6f4],[2162,0xba61ff]]){
     column(x,336,0,23,19,42,iron);column(x,336,38,21,21,6,brass);
     for(const z of [3,8,34])column(x,336,z,22,22,2,brass);

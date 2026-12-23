@@ -1,6 +1,5 @@
 // Pre-bake embroidered and enamel surfaces once. All dimensions below are
 // texture pixels. The meshes own the actual dimensions and perspective.
-import {HUB_MAPS} from "./map.js";
 
 // Both the loading view and the 3D atlas use the same embroidery in deck units.
 export function abyssalRug(g,x,y,runner=false){
@@ -121,11 +120,6 @@ function atlas(){
   g.fillStyle="#54223b";g.fillRect(1900,0,148,348);
   for(const x of [1906,1912,2032,2039]){g.fillStyle=gold;g.fillRect(x,0,3,348)}
   kraken(1974,195,78);
-  g.fillStyle="#14121a";g.fillRect(1755,1520,288,232);
-  g.font="bold 21px Georgia";g.fillStyle="#ffdf99";g.textBaseline="middle";g.textAlign="center";
-  g.fillText(HUB_MAPS[0].label,1899,1551,253);
-  g.fillText("PRACTICE RANGE  \u2192",1899,1629,260);
-  g.fillText("\u2190  LOUNGE",1899,1707,256);
   // Sepia island chart in an engraved border.
   g.fillStyle="#d6b381";g.fillRect(1770,1770,256,256);
   g.strokeStyle="#80452d";g.lineWidth=4;g.strokeRect(1780,1780,236,237);
