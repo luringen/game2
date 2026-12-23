@@ -33,7 +33,11 @@ Hela lobbyn använder en gemensam WebGL2-renderare. Golv, fasta föremål och ha
 
 ## Ljus och stabilitet
 
-[PBR-beräkningen](js/pbr-shading.js) kombinerar GGX, korrelerad Smith-visibility och Schlick-Fresnel med en förfiltrerad kubkarta och en BRDF-tabell. Miljöljuset baseras på hamnbilden och modellerad himmel. Rörliga karaktärer speglas inte i realtid. Kontaktskuggor, solskuggor och sex skuggvyer per lokal ljuskälla förbereds när skeppet laddas. Varje yta utvärderar upp till fyra av skeppets 86 lokala ljus samt eventuellt projektiljus. Havet har egen våganimation, skum och reflekterat ljus i världsrummet.
+[PBR-beräkningen](js/pbr-shading.js) kombinerar GGX, korrelerad Smith-visibility och Schlick-Fresnel med en förfiltrerad kubkarta och en BRDF-tabell. Miljöljuset baseras på hamnbilden och modellerad himmel. Rörliga karaktärer speglas inte i realtid. Kontaktskuggor, riktade skuggor och sex skuggvyer per lokal ljuskälla förbereds när skeppet laddas. Varje yta utvärderar upp till fyra av skeppets lokala ljus samt eventuellt projektiljus. Havet har egen våganimation, skum och reflekterat ljus i världsrummet.
+
+**[Mystic Electric](js/mystic-electric.js)** styr palett i sRGB, ljusstyrkor, exponering, bloom och effekternas intensitet. Ladda om spelet för att kompilera om shaderprogrammen efter en ändring. Miljön använder en nattlig reflektionskarta, lokala [ljusfält och ljusstråk](js/ship-radiance.js) samt [urladdningar och partiklar](js/ship-sparks.js) i två instansierade ritomgångar. Ljusstråken approximerar volym i den fasta projektionen. Skum, färgade strömmar och reflektioner följer havets befintliga vågor.
+
+[HDR-passet](js/ship-bloom.js) lagrar ljusstyrkor komprimerat i den multisamplade bildens RGB8-kanaler. Det isolerar högdagrar i linjärt ljus vid halv upplösning, samplar flera mipnivåer för ljusspridning och avslutar med tonmappning och sRGB. Karaktärer, attacker och HUD ritas därefter.
 
 Tidigare flyttades WebGL:s samplingspunkter vid varje bråkdel av en kamerapixel. Både små geometridetaljer och hårt skärpt trä ändrade då kontrast från bild till bild. `shipRaster` förankrar nu rastret i världen med två pixlars steg så även GPU:ns 2 × 2-grupper för texturderivator följer samma ytor. Fyra extra pixlar per axel ger marginal för beskärning. Sammansättningen placerar bilden med den exakta fraktionella förskjutningen. Ingen avrundning görs i spelkameran eller i muskoordinaterna.
 

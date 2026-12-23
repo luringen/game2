@@ -275,10 +275,11 @@ function initialize(canvas,gl,images,wick,dispose){
     if(room.kind==="hub")c.imageSmoothingEnabled=true;
     c.drawImage(canvas,x,y,w,h);
     c.globalCompositeOperation="lighter";
-    for(const [u,v,z,k] of lights){
+    // Lobby luminaires already scatter in the HDR resolve.
+    if(room.kind!=="hub")for(const [u,v,z,k] of lights){
       const py=v-z*RISE,r=54*k;
       if((u<0&&z>32&&k<1)||u+r<x||u-r>x+w||py+r<y||py-r>y+h)continue;
-      c.globalAlpha=(room.kind==="hub" ? .79 : 1)*(.81+.08*Math.sin(5.3*t+u))*(z>85&&u>800?fade:1);
+      c.globalAlpha=(.81+.08*Math.sin(5.3*t+u))*(z>85&&u>800?fade:1);
       c.drawImage(halo,u-r,py-r,r*2,r*2);
     }
     if(room.kind==="dm"&&g.detail>0){

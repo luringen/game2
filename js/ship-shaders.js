@@ -2,12 +2,8 @@ import {worldHeader} from "./quay-shaders.js";
 import {shipEffects} from "./lounge-shaders.js";
 import {pbr} from "./pbr-shading.js";
 
-// The warm sky and reflected sea are continuous fields over the whole hull.
+import {nightLights,conductor} from "./ship-radiance.js";
 const shipLight=`
-float coastal(vec2 p){
-  vec2 edge=abs(p-vec2(2800.,670.));
-  return max(smoothstep(740.,1140.,edge.y),.85*smoothstep(2030.,2750.,edge.x));
-}
 float roomAO(vec2 p){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
   // High rigging and the tip of the bowsprit project beyond the baked
@@ -16,16 +12,7 @@ float roomAO(vec2 p){
   float contact=min(textureLod(shipLight,st,.16).r,textureLod(shipLight,st,1.3).r);
   return mix(contact,1.,smoothstep(.489,.499,edge));
 }
-vec3 accents(Surface m,vec3 eye){
-  vec3 heat=vec3(1278.,359.,79.)-pos,gate=vec3(2301.,345.,106.)-pos;
-  float hearth=1.+.037*sin(time*6.)+.04*sin(time*9.3);
-  vec3 warm=vec3(1.,.265,.051)*hearth*pow(max(0.,1.-length(heat)/375.),3.);
-  vec3 cool=vec3(.008,.71,.83)*pow(max(0.,1.-length(gate)/342.),3.);
-  return direct(m,eye,normalize(heat),warm*4.4)+direct(m,eye,normalize(gate),cool*4.6)
-    +m.color*(warm+cool)*.23*(1.-m.metal);
-}
-vec3 sunDir(){return normalize(vec3(-.73,-.48,1.));}
-`;
+`+nightLights;
 
 // One submission for the continuous hull fan. The 2K tile's native scale
 // and derivative footprint are fixed in the world, even across doorways.
@@ -48,23 +35,18 @@ void main(){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
 
   float occlusion=roomAO(p),ao=m.ao*occlusion;
-  float sun=mix(textureLod(shipLight,st,1.4).g,textureLod(shipLight,st,5.).g,.70);
-  float water=max(coastal(p),.82*exp(-pow(abs(p.x-4230.)/503.,2.)));
-  vec2 aperture=(p-vec2(2718.,337.))/vec2(219.,213.);
-  aperture.x-=.50*aperture.y;
-  vec2 window2=(p-vec2(1330.,421.))/vec2(260.,340.);
-  float window=exp(-dot(aperture,aperture))+.51*exp(-dot(window2,window2));
-  vec3 skylight=mix(vec3(.156,.109,.081),vec3(.14,.43,.57),water);
-  vec3 light=indirect(m,eye)*ao*skylight;
-  light+=direct(m,eye,sunDir(),vec3(.26,.19,.15)*(1.-.67*water))*sun;
-  vec3 opening=normalize(vec3(-.14,-1.,.83));
-  vec3 bounce=vec3(.66,.44,.31)*(1.-.70*water)+vec3(.52,.22,.06)*window;
-  light+=direct(m,eye,opening,bounce)*occlusion;
-  vec3 sideLight=normalize(vec3(-.32,-.95,.042+.024*window));
-  vec3 rimLight=mix(vec3(6.6,3.71,2.12),vec3(1.7,1.85,2.32),water);
-  light+=direct(m,eye,sideLight,rimLight+vec3(20.2,9.95,3.8)*window)*occlusion;
-  light+=nearby(m,eye,ao,1.95)+accents(m,eye)+shotLight(m,eye,p);
-  outColor=finishPBR(light);
+  float sun=mix(textureLod(shipLight,st,1.4).g,textureLod(shipLight,st,4.4).g,.64);
+  // Moonlit grain and clearcoat retain the authored microstructure. Use
+  // the full warm albedo under firelight and cooler diffuse at night.
+  m.color=mix(albedo,vec3(dot(albedo,vec3(.31,.53,.16))),.68);
+  vec3 light=indirect(m,eye)*ao*vec3(.29,.375,.595);
+  light+=direct(m,eye,sunDir(),vec3(.218,.18,.39)*gain_moon)*(.39+.61*sun);
+  vec3 grazing=normalize(vec3(-.25,-.94,.085));
+  light+=direct(m,eye,grazing,vec3(.49,.54,.99)*gain_moon)*occlusion;
+  light+=accents(m,eye)*mix(.23,1.,ao);
+  m.color=albedo;
+  light+=nearby(m,eye,ao,2.65)+shotLight(m,eye,p);
+  outColor=finishPBR(light+cabinAir(p));
 }`;
 
 const solids=`
@@ -143,7 +125,7 @@ Surface surface(vec3 n){
     float seam=1.-smoothstep(.0,.024+fwidth(stitch.x),abs(fract(stitch.x+.5)-.5));
     float fold=sin(uv.x*38.+4.*uv.y+1.6*grain)*.035+grain*.19;
     float dye=lace(stitch*vec2(2.,7.))*.19+lace(stitch*vec2(16.,62.))*.14;
-    m.color=mix(vec3(.152,.014,.021)*(.84+dye+fold),vec3(.77,.347,.081),gold);
+    m.color=mix(hue_burgundy*(.72+dye+fold),hue_gold*2.35,gold);
     float lap=uv.x*52.+sin(uv.y*4.+2.*uv.x)*2.1;
     float crease=sin(lap+sin(uv.x*15.+uv.y*3.))*.075+.043*cos(lap*2.7);
     m.color*=(.96-.19*seam+crease+.085*grain)*(.69+.31*smoothstep(0.,.26,uv.y));
@@ -193,7 +175,7 @@ vec3 emission(Surface m,vec3 eye){
   if(kind>=32&&factors.w>0.){
     // Only the two eye inlays in the figurehead's albedo are cyan.
     float eyes=smoothstep(.018,.28,min(m.color.g,m.color.b)-m.color.r);
-    return factors.w*eyes*vec3(.008,1.,.86);
+    return factors.w*eyes*hue_teal*3.7*tidePulse(4.);
   }
   float pulse=.95+.05*sin(time*5.2+pos.x*.035);
   if(style==7){
@@ -201,28 +183,43 @@ vec3 emission(Surface m,vec3 eye){
       // Warm cabin light behind the grille, darker under the upper lip.
       float pane=1.-smoothstep(.05,1.,length(vec2(uv.x/57.,(pos.z+266.)/70.)));
       float cabin=.81+.19*sin(pos.x*.008+pos.y*.014);
-      return factors.w*vec3(1.,.29,.004)*(.47+8.2*pane*pane)*cabin*pulse;
+      return factors.w*vec3(1.,.38,.006)*(.94+9.*pane*pane)*cabin*pulse;
     }
     float face=abs(dot(m.n,eye));
     return factors.w*vec3(1.,.40,.061)*pulse*(.58+1.3*face*face);
   }
   if(style==8)return factors.w*m.color*pulse*(.66+.86*abs(dot(eye,m.n)));
   if(style==9)return factors.w*m.color;
+  if(kind==23)return hue_teal*(.5+4.3*tidePulse(3.))*gain_kraken;
   if(style==14){
     float rim=pow(max(0.,1.-abs(dot(m.n,eye))),2.);
     return factors.w*(m.color*(.58+.81*rim)+.24*abs(m.n.z))*(.84+.16*sin(2.4*time));
   }
-  if(style==11&&distance(pos.xy,vec2(1820.,720.))<68.)
-    return m.color*(.64+.1*sin(time*1.7+pos.x*.06));
+  if(style==11&&distance(pos.xy,vec2(1820.,720.))<68.){
+    vec2 d=(pos.xy-vec2(1820.,720.))/65.;
+    float t=time*gain_drift,r=length(d),a=atan(d.y,d.x);
+    float eddy=sin(3.*a+12.*r-t*2.+.55*sin(6.*a+t));
+    float glow=pow(max(0.,eddy),6.)+1.6*exp(-abs(r-.78)*56.);
+    return m.color*.85+gain_table*hue_teal*(.13+.55*glow)*tidePulse(4.);
+  }
   return vec3(0.);
 }
 `;
-export const shipFragment=worldHeader+pbr+shipLight+shipEffects+solids+`
+export const shipFragment=worldHeader+pbr+shipLight+shipEffects+solids+conductor+`
 void main(){
   // Self-lit displays and volumetric effects supply their own radiance.
   if(style==15){
     vec3 content=kind==24?broadcast():kind==11?panes():kind==14?whirl():embers();
-    outColor=vec4(display(decodeSRGB(max(content,vec3(0.)))*factors.w*exposure),1.);
+    if(kind==14){
+      vec2 q=2.08*(uv-.5);
+      float a=atan(q.y,q.x),t=time*gain_drift;
+      vec2 v=vec2(cos(a-.6*t),sin(a-.6*t));
+      float phase=lace(v*5.+.33*t)+.47*lace(v*16.-.83*t);
+      float line=exp(-abs(length(q)-.877-.1*phase)*101.);
+      float spark=line*smoothstep(.49,.94,phase);
+      content=(content*vec3(.81,1.27,1.36)+spark*vec3(.72,1.55,1.67))*gain_portal*tidePulse(2.);
+    }
+    outColor=finishPBR(decodeSRGB(max(content,vec3(0.)))*factors.w);
     return;
   }
   vec2 p=pos.xy-vec2(0.,rise*pos.z);
@@ -231,17 +228,20 @@ void main(){
   if(dot(n,eye)<0.)n=-n;
   Surface m=surface(n);
   float contact=roomAO(p),ao=m.ao*contact;
-  vec3 light=indirect(m,eye)*ao*mix(vec3(.51,.42,.34),vec3(.33,.51,.63),coastal(p));
-  vec3 key=direct(m,eye,sunDir(),vec3(1.71,1.43,1.14));
+  vec3 light=indirect(m,eye)*ao*vec3(.36,.43,.62);
+  vec3 key=direct(m,eye,sunDir(),vec3(.68,.68,1.34)*gain_moon);
   light+=key*(.26+.74*shade(pos));
-  light+=direct(m,eye,normalize(vec3(-.71,.75,.49)),vec3(1.15,.85,.58))*contact;
-  light+=direct(m,eye,normalize(vec3(.28,.65,-.69)),vec3(.37,.23,.145))*ao;
-  light+=nearby(m,eye,ao,.58)+accents(m,eye)+shotLight(m,eye,p);
-  // Soft reflection from the overhead opening on bevelled metal edges.
-  if(m.metal>.3)light+=direct(m,eye,normalize(vec3(.26,-.77,1.)),vec3(.49,.39,.24))*m.metal*contact;
+  light+=direct(m,eye,normalize(vec3(-.71,.75,.49)),vec3(.37,.33,.68))*contact;
+  light+=direct(m,eye,normalize(vec3(.28,.65,-.69)),vec3(.12,.19,.32))*ao;
+  light+=nearby(m,eye,ao,.93)+accents(m,eye)*mix(.23,1.,ao)+shotLight(m,eye,p);
+  if(m.metal>.3)light+=direct(m,eye,normalize(vec3(.26,-.77,1.)),vec3(.74,.67,.91))*m.metal*contact;
+  // A cool edge catches the iron bindings and upper ridges of the spars.
+  float edge=smoothstep(.48,.97,1.-dot(m.n,eye));
+  light+=gain_moon*vec3(.19,.28,.59)*edge*(.23+.6*m.metal);
+  light+=currents(m,eye);
   if(kind>=25&&kind<=27){
-    // Thin cloth transmits the afternoon light from the back.
-    light+=m.color*(.105+.23*max(0.,dot(-n,sunDir())));
+    // Thin cloth transmits moonlight from the back.
+    light+=m.color*(.072+.17*max(0.,dot(-n,sunDir())));
   }
   if(pos.z<-83.&&kind<32){
     light*=mix(vec3(.23,.39,.45),vec3(1.),smoothstep(-620.,-304.,pos.z));
@@ -256,22 +256,25 @@ void main(){
     }
   }
   if(style==5)light*=mix(vec3(.53,.71,.87),vec3(1.),smoothstep(.007,.065,m.color.g));
-  outColor=finishPBR(light+emission(m,eye));
+  outColor=finishPBR(light+emission(m,eye)+cabinAir(p));
 }`;
 
 // Waves advect in world space. Shore distance affects foam and absorption,
 // while the shared probe and roughness determine the reflected sky.
-export const seaFragment=worldHeader+pbr+shipEffects+`
+export const seaFragment=worldHeader+pbr+shipEffects+nightLights+`
 uniform vec3 tint;
 uniform vec4 factors;
 void main(){
   vec2 p=pos.xy;
   float t=time;
   vec2 q=p*vec2(.005,.010);
-  vec2 a=textureLod(slate,q*.42+vec2(.017,-.027)*t,.65).rg-.5;
+  // Filter subpixel wave detail with a stable world footprint. Keep the
+  // advection and wavelengths independent of camera scale.
+  float footprint=log2(max(.01,fwidth(q.y)*float(textureSize(slate,0).y)));
+  vec2 a=textureLod(slate,q*.42+vec2(.017,-.027)*t,max(.65,footprint-1.6)).rg-.5;
   float swell=sin(q.x*4.+q.y*.94+t*1.26)+.57*sin(6.*q.y-q.x*2.7-t*1.34);
   vec2 v=q+vec2(.12*swell,.49*a.x+.054*swell);
-  vec2 b=textureLod(slate,v*vec2(.69,1.22)-vec2(.031,.084)*t,.6).gb-.5;
+  vec2 b=textureLod(slate,v*vec2(.69,1.22)-vec2(.031,.084)*t,max(.6,footprint-.32)).gb-.5;
   float ripples=sin(v.y*19.+v.x*4.2+t*2.6+7.*b.x+2.*a.y);
   float veil=lace(.74*v-vec2(.044*t,0.));
   float chop=lace(v*vec2(4.,8.)+vec2(.11,-.37)*t);
@@ -282,12 +285,12 @@ void main(){
   vec3 n=normalize(vec3(a.x*.56+b.y*.26,.70*facet+.15*ripples,1.));
   vec3 eye=normalize(vec3(0.,rise,1.));
   float clarity=clamp(.19+.41*veil+.1*swell+.32*a.x+.63*facet,.01,1.);
-  vec3 deep=vec3(.001,.008,.019);
-  vec3 water=mix(deep,tint,clarity*clarity);
+  vec3 deep=hue_midnight*.22;
+  vec3 water=mix(deep,tint*.225,clarity*clarity);
   float curl=lace(v*vec2(2.4,5.6)+b*.41-vec2(.09,.34)*t);
   float caustic=pow(max(0.,1.-abs(curl+.07*ripples-.64)*4.7),5.);
 
-  water+=vec3(.022,.116,.122)*caustic*smoothstep(.35,.8,veil)*(.24+.78*chop);
+  water+=hue_teal*.051*caustic*smoothstep(.35,.8,veil)*(.24+.78*chop);
   water*=.46+.54*smoothstep(-5.,90.,d);
   float wash=d+7.*swell+32.*b.y+18.*a.x+7.*ripples;
   float surge=.48+.42*sin(.022*p.x-.017*p.y+t*1.6)+.28*chop;
@@ -297,11 +300,41 @@ void main(){
   float foam=clamp(roll*(.15+.93*bubbles)*(.41+.73*surge)
     +smoothstep(.76,.98,chop)*exp(-d*.014)+.65*exp(-abs(wash-5.)*.17),0.,1.);
   Surface m=Surface(water,n,clamp(factors.x+.16*facet,.16,.63),0.,1.);
-  vec3 sea=water+indirect(m,eye)*vec3(.073,.29,.41);
-  sea+=direct(m,eye,normalize(vec3(-.14,-1.,.51)),vec3(.38,.76,.9))*(.23+light);
-  sea+=vec3(.005,.066,.059)*exp(-d*.011)*(.4+veil);
-  sea=mix(sea,vec3(.47,.86,.92),foam);
+  vec3 sea=water+indirect(m,eye)*vec3(.046,.124,.166);
+  sea+=direct(m,eye,normalize(vec3(-.14,-1.,.51)),vec3(.18,.43,.68))*(.13+light);
+  float drift=t*gain_drift;
+  vec2 screen=p-vec2(0.,rise*pos.z);
+  // Long current filaments ride the original normals, with advection and
+  // hue varying on independent spatial and temporal scales.
+  vec2 stream=screen*vec2(.0021,.0051)+vec2(.054,-.032)*drift;
+  stream.y+=.31*sin(stream.x*2.7+.23*drift)+.22*sin(4.5*stream.x-.14*drift)+a.x*.18;
+  float field=lace(stream)+.19*lace(stream*3.1)+.075*facet;
+  float ribbon=abs(field-.595+.028*ripples);
+  float pocket=smoothstep(.46,.79,lace(stream*vec2(1.7,.8)+4.));
+  float trail=abs(field-.595+.033*sin(v.x*1.72+v.y*2.4+drift)+.018*ripples+.026*(chop-.5));
+  vec3 tintFlow=mix(hue_teal,hue_violet,smoothstep(.49,.69,lace(.83*stream+9.)));
+  float crest=smoothstep(.14,.57,facet+.08*caustic+.064*swell);
+  sea+=gain_streams*tintFlow*pocket*(.083*exp(-ribbon*16.)+
+    exp(-ribbon*73.)*(.16+1.86*crest)+.36*crest*crest+
+    exp(-trail*144.)*(.12+1.35*chop*chop));
+  sea+=gain_surf*hue_teal*(.11+.18*crest)*exp(-d*.011)*(.4+veil);
+  sea=mix(sea,vec3(.18,.68,.85),foam);
+  sea+=gain_surf*hue_teal*foam*foam*(1.15+.48*surge);
+  // Soft shafts from the opening above the port quarter.
+  vec2 shaftPos=screen-vec2(-290.,-1900.);
+  shaftPos.x-=.76*shaftPos.y;
+  float rays=shaft(shaftPos,320.,.22,1990.)+.31*shaft(shaftPos-vec2(314.,0.),25.,.06,1610.);
+  rays+=.46*shaft(shaftPos-vec2(1200.,23.),282.,.14,1360.);
+  float dust=lace(vec2(shaftPos.x/(130.+.18*abs(shaftPos.y))+.047*drift,.57));
+  sea+=gain_shafts*mix(vec3(.18,.13,.11),vec3(.074,.109,.21),smoothstep(250.,990.,shaftPos.x))*rays*(.19+.71*dust*dust);
   if(d<330.){
+    vec3 distant=sea;
+    float cell=(p.x-328.)/696.;
+    float id=floor(cell)+.5*sign(p.y-670.);
+    vec3 mirrored=mix(shoreHue(id),shoreHue(id+1.),smoothstep(.2,.8,fract(cell)));
+    sea+=mirrored*gain_railPools*exp(-d*.009)*(.02+.46*crest);
+    vec2 bow=(screen-vec2(5610.,1040.))/vec2(304.,384.);
+    sea+=gain_kraken*hue_teal*exp(-dot(bow,bow))*(.108+1.7*crest)*tidePulse(4.);
     // The portholes share their arc-length phase with the water mesh.
     float bay=uv.x+.077*b.x+.031*ripples+.015*swell;
     float glint=exp(-abs(fract(bay)-.5)*16.-d*.008);
@@ -315,7 +348,7 @@ void main(){
       float w=exp(-abs(delta.x+24.*b.x+7.*ripples)*.035-abs(delta.y)*.008);
       sea+=vec3(1.,.51,.15)*lights[i].w*w*(.054+.7*light+.17*bubbles);
     }
+    sea=mix(sea,distant,smoothstep(133.,330.,d));
   }
-
   outColor=finishPBR(sea);
 }`;

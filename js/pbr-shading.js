@@ -1,3 +1,30 @@
+import {atmosphere} from "./mystic-electric.js";
+
+// Keep the existing multisampled canvas. Compand scene radiance into its
+// RGB8 channels for the short interval between lighting and the HDR resolve.
+export const radianceCodec=`
+vec3 encodeLight(vec3 c){
+  c=max(c,vec3(0.));
+  return sqrt(c/(c+.5));
+}
+vec3 decodeLight(vec3 c){
+  return .5*c*c/max(vec3(.006),1.-c*c);
+}
+`;
+export const outputTransform=`
+vec3 display(vec3 c){
+  c=max(c,vec3(0.));
+  return mix(1.055*pow(c,vec3(1./2.4))-.055,12.92*c,lessThanEqual(c,vec3(.0031308)));
+}
+vec3 tone(vec3 light){
+  vec3 c=max(vec3(0.),light*gain_exposure);
+  float peak=max(max(c.r,c.g),c.b);
+  if(peak<=.48)return c;
+  float roll=1.-.52/(1.+(peak-.48)/.52);
+  return mix(c*(roll/peak),vec3(roll),.13*(1.-exp(-.65*(peak-.48))));
+}
+`;
+
 // Linear-light GGX shared by opaque surfaces, wood decking and water.
 const shading=`
 uniform highp samplerCube roomProbe;
@@ -7,17 +34,6 @@ uniform float exposure;
 const float PI=3.14159265;
 vec3 decodeSRGB(vec3 c){
   return mix(pow((max(c,vec3(0.))+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
-}
-vec3 display(vec3 c){
-  c=max(c,vec3(0.));
-  return mix(1.055*pow(c,vec3(1./2.4))-.055,12.92*c,lessThanEqual(c,vec3(.0031308)));
-}
-vec3 tone(vec3 light){
-  vec3 c=max(vec3(0.),light*exposure);
-  float peak=max(max(c.r,c.g),c.b);
-  if(peak<=.48)return c;
-  float roll=1.-.52/(1.+(peak-.48)/.52);
-  return mix(c*(roll/peak),vec3(roll),.24*(1.-exp(-.65*(peak-.48))));
 }
 struct Surface {vec3 color;vec3 n;float rough;float metal;float ao;};
 `;
@@ -62,7 +78,7 @@ float visibility(int id,vec3 delta,float nearZ){
   vec2 st=(tile+clamp(.5+.5*q.xy/z,vec2(.012),vec2(.988)))/vec2(3.,2.);
   float layer=float(id);
   float compare=1.-nearZ/(z-1.05);
-  vec2 r=vec2(.0018,.0006);
+  vec2 r=vec2(.0022,.0009)*mix(1.,2.9,smoothstep(56.,184.,z));
   return .25*(texture(lampDepth,vec4(st+r,layer,compare))+texture(lampDepth,vec4(st-r,layer,compare))
     +texture(lampDepth,vec4(st+vec2(-r.y,r.x),layer,compare))+texture(lampDepth,vec4(st+vec2(r.y,-r.x),layer,compare)));
 }
@@ -80,7 +96,7 @@ vec3 nearby(Surface m,vec3 eye,float ao,float intensity){
     float falloff=fade*fade*k*51000./(r2+1200.);
     float flicker=1.+.037*sin(time*5.+lights[i].x);
     float shadow=visibility(i,delta,24.*k);
-    vec3 flux=vec3(1.,.51,.163)*min(falloff,8.)*flicker*intensity;
+    vec3 flux=vec3(1.,.46,.146)*min(falloff,8.)*flicker*intensity*gain_lantern;
     light+=direct(m,eye,normalize(-delta),flux)*shadow+.021*flux*m.color*ao*(1.-.86*m.metal);
   }
   return light;
@@ -88,7 +104,7 @@ vec3 nearby(Surface m,vec3 eye,float ao,float intensity){
 `;
 
 
-export const pbr=shading+brdf+localLighting+`
+export const pbr=atmosphere+radianceCodec+shading+brdf+localLighting+`
 vec3 shotLight(Surface m,vec3 eye,vec2 p){
   vec3 light=vec3(0.);
   for(int j=0;j<4;j++){
@@ -101,8 +117,6 @@ vec3 shotLight(Surface m,vec3 eye,vec2 p){
   return light;
 }
 vec4 finishPBR(vec3 light){
-  float luminance=dot(light,vec3(.2126,.7152,.0722));
-  light*=1.26*luminance/(luminance+.016);
-  return vec4(display(tone(light)),1.);
+  return vec4(encodeLight(light*exposure),1.);
 }
 `;

@@ -1,0 +1,112 @@
+// Lights in deck coordinates. Local reflections use the same normals,
+// roughness and metalness as the key light and the environment probe.
+export const nightLights=`
+float tidePulse(float seed){
+  float t=time*gain_drift;
+  return .88+.085*sin(t*1.54+seed)+.035*sin(.71*t+2.17*seed);
+}
+vec3 pool(Surface m,vec3 eye,vec3 source,float radius,vec3 power){
+  vec3 d=source-pos;
+  float f=max(0.,1.-dot(d,d)/(radius*radius));
+  if(f<=0.)return vec3(0.);
+  vec3 l=normalize(d);
+  return f*f*f*(direct(m,eye,l,power)+.04*m.color*power);
+}
+vec3 shoreHue(float id){
+  float pick=sin(id*2.7+.6);
+  return mix(hue_teal,hue_violet*1.23,smoothstep(-.55,.55,pick));
+}
+vec3 accents(Surface m,vec3 eye){
+  float t=time*gain_drift;
+  vec3 light=vec3(0.);
+  if(pos.x<2700.&&pos.y<1100.){
+    vec3 hearth=vec3(1.,.345,.075)*gain_hearth*(1.+.037*sin(time*6.)+.04*sin(time*9.3));
+    light+=pool(m,eye,vec3(1278.,359.,79.),369.,hearth*6.);
+    light+=pool(m,eye,vec3(2300.,390.,111.),335.,hue_teal*(gain_portal*14.*tidePulse(1.)));
+    light+=pool(m,eye,vec3(1820.,724.,103.),245.,hue_teal*(gain_table*4.6*tidePulse(5.)));
+    light+=pool(m,eye,vec3(1510.,599.,183.),383.,hue_violet*1.12);
+  }
+  if(pos.x>4410.){
+    light+=pool(m,eye,vec3(4820.,765.,121.),399.,hue_teal*gain_kraken*(pos.z<15.?22.:4.)*tidePulse(3.));
+    light+=pool(m,eye,vec3(4900.,540.,246.),347.,hue_violet*gain_kraken*4.4*tidePulse(6.));
+    light+=pool(m,eye,vec3(5684.,960.,64.),442.,hue_teal*2.7*tidePulse(2.));
+    light+=pool(m,eye,vec3(5890.,596.,113.),406.,hue_violet*3.4*tidePulse(1.));
+  }
+  // Alternate broad pools along the rails. Attenuation reaches zero well
+  // before the cell boundaries, including where the bow turns inward.
+  if(abs(pos.y-670.)>300.&&pos.z<420.){
+    float side=sign(pos.y-670.);
+    float id=floor((pos.x+20.)/696.);
+    float x=id*696.+328.;
+    float bend=max(0.,abs(x-2630.)-1160.);
+    float y=670.+side*(994.-.000136*bend*bend);
+    vec3 hue=shoreHue(id+.5*side);
+    light+=pool(m,eye,vec3(x,y,104.),315.,hue*(gain_railPools*10.4*tidePulse(id)));
+  }
+  if(pos.x>2700.&&pos.x<4400.&&pos.z<240.){
+    light+=pool(m,eye,vec3(3770.,695.,195.),445.,hue_teal*.78);
+    light+=pool(m,eye,vec3(3110.,930.,147.),356.,hue_violet*.63);
+  }
+  return light;
+}
+vec3 sunDir(){return normalize(vec3(-.73,-.48,1.));}
+
+// Project the light volumes into the fixed oblique view. Across a cone the
+// optical path falls off with distance to the axis. Noise moves in world space.
+float shaft(vec2 p,float width,float spread,float reach){
+  float r=max(1.,width+spread*p.y);
+  float q=p.x/r;
+  return max(0.,1.-q*q)*smoothstep(0.,.09,p.y/reach)*(1.-smoothstep(.15,1.,p.y/reach));
+}
+vec3 cabinAir(vec2 p){
+  if(p.x<930.||p.x>2660.||p.y<80.||p.y>1360.)return vec3(0.);
+  vec2 q=(p-vec2(1800.,710.))/vec2(860.,655.);
+  float air=max(0.,1.-dot(q,q));
+  float t=time*gain_drift;
+  vec2 heat=p-vec2(1279.,294.);
+  heat.x+=heat.y*.22;
+  float veil=.5+.3*sin(q.y*8.+sin(5.*q.x-.27*t)+t*.19)+.2*sin(8.*q.x-.32*t+q.y*2.);
+  float fire=shaft(heat,37.,.27,412.)+.44*shaft(heat-vec2(44.,0.),12.,.11,352.);
+  return gain_haze*hue_indigo*(.133*air*air*veil)+
+    vec3(1.,.38,.086)*gain_shafts*gain_hearth*fire*.16*(.75+.25*veil);
+}
+`;
+
+// Conduction along raised metal detail. No screen-space randomness.
+export const conductor=`
+float chargeBand(float y,float seed){
+  float t=time*gain_drift;
+  float beat=.5+.5*sin(t*.91+seed+1.4*sin(.73*t+seed*3.));
+  float signal=sin(y*.037+seed-t*1.79+.41*sin(t*.66+seed));
+  return .08+(.35+.65*beat)*smoothstep(.55,1.,signal);
+}
+vec3 currents(Surface m,vec3 eye){
+  float edge=1.-abs(dot(m.n,eye));
+  float rim=edge*edge;
+  vec3 energy=vec3(0.);
+  if(kind==21||(kind>=32&&factors.w>0.)){
+    bool statue=kind==21;
+    vec3 d=pos-(statue?vec3(4820.,670.,155.):vec3(5613.,696.,-170.));
+    float path=statue?length(d):dot(d,vec3(-.44,.76,-.55));
+    float wave=chargeBand(path,statue?2.2:.69);
+    float filigree=lace(pos.xy*.043+pos.z*.019)-.5;
+    float strand=sin((d.x+d.y)*.065+filigree*2.+4.*m.n.z+path*.031);
+    float line=smoothstep(.86,1.,strand);
+    vec3 hue=mix(hue_teal,hue_violet*1.45,smoothstep(-.4,.51,sin(.014*d.x+.019*d.z+.53*time)));
+    energy=hue*(rim*(.17+.84*wave)+wave*line*.28+.033*wave);
+  }
+  if(pos.y< -282.&&kind!=22&&(kind<25||kind>27)&&pos.z>69.){
+    float phase=pos.x+.54*pos.z;
+    float wave=chargeBand(phase*.37,.85);
+    vec3 hue=mix(hue_teal,hue_violet,.5+.49*sin(phase*.012+time*.53));
+    float line=style==3?.58:.039;
+    energy+=hue*(line+.47*rim)*(.26+.74*wave)*smoothstep(69.,366.,pos.z);
+  }
+  if(kind==7&&pos.x<2300.){
+    vec2 border=abs(pos.xy-vec2(1820.,720.))/vec2(465.,367.);
+    float corners=smoothstep(.62,.95,min(border.x,border.y));
+    energy+=hue_violet*corners*m.color.r*(.41+.41*chargeBand(pos.x+pos.y,1.));
+  }
+  return energy*gain_charge;
+}
+`;

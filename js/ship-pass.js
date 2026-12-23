@@ -5,6 +5,8 @@ import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
 import {readKit,bindKit,addProps,shipBatches} from "./ship-materials.js";
 import {makeBattery} from "./ship-battery.js";
+import {makeBloom} from "./ship-bloom.js";
+import {makeSparks} from "./ship-sparks.js";
 
 function pipeline(gl,fragment,exposure){
   const program=link(gl,vertex,fragment),loc=k=>gl.getUniformLocation(program,k);
@@ -55,6 +57,8 @@ export async function makeShipPass(gl){
   const harbor=gl.getParameter(gl.TEXTURE_BINDING_2D);
   gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,harbor);
   const {lut,saved}=bakeProbe(gl);
+  const bloom=makeBloom(gl);
+  const sparks=makeSparks(gl);
   if(gl.getError()!==gl.NO_ERROR)throw Error("Ship PBR texture or probe upload failed");
   let shadows,batches;
   return {
@@ -66,6 +70,7 @@ export async function makeShipPass(gl){
       if(shadows)gl.deleteTexture(shadows);
       shadows=bakeLocal(gl,mesh,battery);
       const lights=new Float32Array(mesh.lights.flat());
+      sparks.setup(lights);
       for(const p of [solid,deck,sea])p.setup(extent,lights);
       batches=mesh.batches.map(group=>{
         const material=kit.library.materials.get(group.name);
@@ -95,6 +100,8 @@ export async function makeShipPass(gl){
         }
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
       }
+      sparks.draw(x,y,w,h,t);
+      bloom();
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
     }
   };

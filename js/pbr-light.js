@@ -1,8 +1,8 @@
 import {link} from "./captain-pass.js";
 import {shadowFragment,mountVertex} from "./quay-shaders.js";
+import {atmosphere} from "./mystic-electric.js";
 
-// A finite local probe for an open ship at sunset. Convolve the existing
-// harbour image, wood and bright window apertures once, never per game frame.
+// Convolve the night sky, harbour and cabin lights once per context.
 const fullScreen=`#version 300 es
 out vec2 st;
 void main(){
@@ -16,20 +16,22 @@ in vec2 st;
 out vec4 result;
 uniform int face,level;
 uniform sampler2D harbor;
+${atmosphere}
 const float PI=3.14159265;
 vec3 sampleRoom(vec3 d){
   vec2 tex=vec2(atan(d.y,d.x)*.15915494+.5,acos(clamp(d.z,-1.,1.))/PI);
   vec3 c=textureLod(harbor,vec2(tex.x,.12+tex.y*.72),2.6).rgb;
   vec3 sea=mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
-  vec3 low=vec3(.21,.105,.057);
-  vec3 sky=vec3(.36,.43,.58)+.78*sea;
+  vec3 low=hue_indigo*.42+vec3(.025,.013,.012);
+  vec3 sky=(vec3(.081,.111,.26)+1.2*hue_indigo+sea*.43)*gain_moon;
   vec3 env=mix(low,sky,smoothstep(-.4,.58,d.z));
   float arch=smoothstep(.03,.12,d.z)*(1.-smoothstep(.59,.72,d.z));
   float opening=smoothstep(.2,.6,d.y)*arch;
-  env+=opening*(vec3(.18,.32,.43)+sea*2.);
-  float sunset=max(0.,dot(d,normalize(vec3(-.72,.44,.48))));
-  env+=vec3(1.,.61,.26)*(1.12*pow(sunset,6.)+5.*pow(sunset,68.));
-  env+=vec3(1.,.50,.14)*arch*pow(max(0.,cos(tex.x*50.265)),24.)*2.;
+  env+=opening*(hue_teal*.44+sea*1.25);
+  float moon=max(0.,dot(d,normalize(vec3(-.72,-.44,.48))));
+  env+=vec3(.41,.58,1.)*gain_moon*(.87*pow(moon,6.)+4.*pow(moon,68.));
+  env+=hue_violet*arch*pow(max(0.,cos(tex.x*18.85)),8.)*.68;
+  env+=hue_gold*gain_lantern*arch*pow(max(0.,cos(tex.x*50.265)),24.)*3.1;
   return env;
 }
 float radical(int i){
