@@ -231,7 +231,7 @@ void main(){
     outColor=vec4(openSea(pos.xy,uv.y),1.);
     return;
   }
-  float sun=shade(pos);
+  float sun=lounge&&(kind==5||kind==7)?deckSun(pos.xy):shade(pos);
   vec3 rgb;
   if(kind==20){
     vec2 gap=min(uv,1.-uv);

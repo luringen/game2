@@ -3583,6 +3583,7 @@ export class Game {
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster)drawBoss(ctx,this,f);
       else {
+        f.loungeShadow=this.place==="hub";
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         const cushion=this.place==="hub"&&deckSeats[f.seat];
         if(cushion){

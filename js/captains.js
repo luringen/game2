@@ -238,29 +238,34 @@ function sole(c,pose,i,x,a){
 // Project the current skinned silhouette onto the receiver. This inexpensive
 // contact pass follows changes of stance, weapons and facing at full frame rate.
 let shadeMask;
-function castShadow(c,canvas,wraith){
+function castShadow(c,canvas,wraith,lounge){
   if(!shadeMask){
     const mask=document.createElement("canvas");
     mask.width=mask.height=160;
     shadeMask=mask.getContext("2d");
   }
+  // The ship receives diffuse skylight. Minify only the shadow matte so
+  // its soft edge follows the pose without blurring the actual pirate.
+  const res=lounge?32:160;
+  shadeMask.imageSmoothingQuality=lounge?"high":"low";
   shadeMask.globalCompositeOperation="copy";
-  shadeMask.drawImage(canvas,0,0,160,160);
+  shadeMask.drawImage(canvas,0,0,res,res);
   shadeMask.globalCompositeOperation="source-in";
-  shadeMask.fillStyle="#020410";
-  shadeMask.fillRect(0,0,160,160);
+  shadeMask.fillStyle=lounge?"#100a10":"#020410";
+  shadeMask.fillRect(0,0,res,res);
   const size=wraith?195:156;
   c.save();
   c.translate(2,20);
   // A second, slightly sheared silhouette softens the penumbra away
   // from the boots without a full-frame blur or a second model pass.
-  const alpha=c.globalAlpha;
-  c.transform(.79,.055,-.83,-.4,0,0);
+  const alpha=c.globalAlpha*(lounge?.76:1);
+  if(lounge)c.transform(.85,.055,-.41,-.24,0,0);
+  else c.transform(.79,.055,-.83,-.4,0,0);
   c.globalAlpha=alpha*.3;
-  c.drawImage(shadeMask.canvas,-size/2,-size/2-28,size,size);
+  c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28,size,size);
   c.transform(1,0,-.055,1.08,0,0);
   c.globalAlpha=alpha*.19;
-  c.drawImage(shadeMask.canvas,-size/2,-size/2-28,size,size);
+  c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28,size,size);
   c.restore();
 }
 export async function makeCaptain(hero,game){
@@ -385,7 +390,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith);
+    if(c.canvas.id==="game"&&!leap&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow);
     if(ghost&&!leap&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);

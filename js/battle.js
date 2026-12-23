@@ -73,6 +73,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     f.hero.disoriented=g.battle.disoriented?.includes(id);
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
+    f.loungeShadow=g.place==="hub";
     f.restingDummy=g.place==="hub"&&!caught&&!slow&&!stun&&!air&&!f.hero.disoriented&&Math.hypot(dx,dy)<.001;
     drawCharacter(c,f,g.time,g.sky,g.combatZoom);
     return;

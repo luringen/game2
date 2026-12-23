@@ -1,5 +1,6 @@
 import {shipBounds as bounds} from "./ship.js";
 import {bindLounge} from "./lounge-atlas.js";
+import {bakeShipLight} from "./lounge-light.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {link} from "./captain-pass.js";
@@ -130,7 +131,7 @@ function initialize(canvas,gl,images,wick,dispose){
   const broken=loc("broken");
   const flash=loc("flash[0]"),flashColor=loc("flashColor[0]");
   const positions=new Float32Array(16),colors=new Float32Array(12);
-  let active,atlas,ready=false,lights,statueStart,statueEnd,sternEnd,bowEnd,cabinEnd,end;
+  let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,sternEnd,bowEnd,cabinEnd,end;
   function upload(room){
     const isDM=room.kind==="dm";
     const geometry=buildQuay(wick,room);
@@ -143,8 +144,12 @@ function initialize(canvas,gl,images,wick,dispose){
     const w=hub?bounds.maxX:room.width,h=hub?bounds.maxY:room.height;
     const extent=hub?[(bounds.minX+w)/2,(bounds.minY+h)/2,(w-bounds.minX)/2+380,(h-bounds.minY)/2+310]:isDM?[1340,1220,2360,1770]:[w/2,h/2,w/2+310,h/2+270];
     if(atlas)gl.deleteTexture(atlas);
-    atlas=bakeSun(gl,()=>draw(0,geometry.oceanStart),extent);
+    if(shipLight)gl.deleteTexture(shipLight);
+    const casters=()=>draw(0,geometry.oceanStart);
+    atlas=bakeSun(gl,casters,extent);
+    shipLight=hub?bakeShipLight(gl,casters,extent,shadowFragment):null;
     gl.useProgram(main);
+    gl.uniform1i(loc("shipLight"),hub?12:0);
     gl.uniform4fv(loc("extent"),extent);
     gl.uniform1i(loc("arena"),isDM?1:0);
     gl.uniform1i(loc("island"),room.kind==="harbor"?1:0);

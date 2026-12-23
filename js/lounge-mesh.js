@@ -319,10 +319,10 @@ export function furnishLounge(mesh,rise){
     const x=3410+s*454,y=d<0?north[3]+78:foot-72;
     for(const k of [0,7]){
       const p=[x-s*k,y-d*k,.6];
-      line(p,[x-s*167,p[1],.6],.82,brass);
-      line(p,[p[0],y-d*115,.6],.82,brass);
+      line(p,[x-s*167,p[1],.6],.82,gold);
+      line(p,[p[0],y-d*115,.6],.82,gold);
     }
-    block(x-s*21,y-d*21,.1,10,10,1,brass,metal,PI/4,.5);
+    block(x-s*21,y-d*21,.1,10,10,1,gold,metal,PI/4,.5);
   }
   // Wall mounts, stepped gunmetal housing and an emissive glass face.
   // The screen follows the same projection as the wall and its solid foot.

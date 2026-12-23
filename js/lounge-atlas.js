@@ -171,6 +171,55 @@ function surfaces(gl,wood,stone){
   }
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
 }
+// Bake the ship timber once, at the resolution of the original boards. The
+// source has blue and orange highlights painted into the grain. Remove their
+// colour and most of the broad exposure variation before relighting in 3D.
+// RG tangent normal, B roughness, A neutral reflectance (including caulking).
+function shipTimber(gl,wood){
+  const width=wood.naturalWidth,h=wood.naturalHeight;
+  const overlap=48,w=width-overlap;
+  const canvas=document.createElement("canvas");
+  canvas.width=width;canvas.height=h;
+  const c=canvas.getContext("2d",{willReadFrequently:true});
+  c.drawImage(wood,0,0);
+  // Use a low-pass copy only for the local exposure estimate. Preserve
+  // the full-resolution ridges, recessed joints and highlights on the studs.
+  const pixels=c.getImageData(0,0,width,h).data;
+  const tw=Math.ceil(width/32),th=Math.ceil(h/32);
+  c.imageSmoothingQuality="high";
+  c.drawImage(wood,0,0,tw,th);
+  c.drawImage(canvas,0,0,tw,th,0,0,width,h);
+  const low=c.getImageData(0,0,width,h).data;
+  const relief=new Uint8Array(w*h);
+  // Cross-fade the stud-free ends before taking the wrapped derivatives.
+  const luma=k=>(pixels[k]+2*pixels[k+1]+pixels[k+2])*.25;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,k=4*(y*width+x);
+    let v=luma(k),avg=low[k+1];
+    if(x<overlap){
+      const t=1-x/overlap,end=k+4*w;
+      v+=(luma(end)-v)*t;
+      avg+=(low[end+1]-avg)*t;
+    }
+    relief[i]=Math.round(v);
+    low[i]=Math.round(avg);
+  }
+  for(let y=0;y<h;y++){
+    const up=(y+h-1)%h*w,down=(y+1)%h*w;
+    for(let x=0,i=y*w;x<w;x++,i++){
+      const k=4*i,v=relief[i],grain=v-32-(low[i]-31)*.72;
+      const u=relief[x?i-1:i+w-1]-relief[x<w-1?i+1:i-w+1];
+      const t=relief[up+x]-relief[down+x];
+      const scale=127/Math.sqrt(70*70+u*u+t*t);
+      pixels[k]=128+scale*u;
+      pixels[k+1]=128+scale*t;
+      pixels[k+2]=Math.max(87,155-.77*grain+Math.max(0,17-v)*3);
+      pixels[k+3]=Math.max(12,128+grain*1.29-Math.max(0,17-v)*5.2);
+    }
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.buffer,0,w*h*4));
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
 export function bindLounge(gl,main,wood,stone){
   gl.activeTexture(gl.TEXTURE8);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -181,4 +230,8 @@ export function bindLounge(gl,main,wood,stone){
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture());
   surfaces(gl,wood,stone);
   gl.uniform1i(gl.getUniformLocation(main,"grainMaps"),9);
+  gl.activeTexture(gl.TEXTURE11);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  shipTimber(gl,wood);
+  gl.uniform1i(gl.getUniformLocation(main,"timber"),11);
 }
