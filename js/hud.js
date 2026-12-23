@@ -397,7 +397,8 @@ function bar(c,h,w,height){
 }
 function header(c,h,w){
   if(h.lounge){
-    lobbyTitle(c,w);
+    // The title would overlap the XP crystal labels in the practice lane.
+    if(h.player.x<2800)lobbyTitle(c,w);
     if(h.player.drain>0)label(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",w/2,65,14,mint);
     return;
   }

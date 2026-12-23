@@ -118,3 +118,35 @@ body #records tr:nth-child(even) {background:#6489a714}
 body #records tr:hover {background:#20938c26}
 body #records th {color:#ffdc94}
 body #victory-actions #continue-game {padding:10px 24px;font-weight:bold}
+#lobby #picker #play:before {content:"";position:absolute;inset:-29% -23%}
+
+@media (max-aspect-ratio: 1/1) {
+  /* Stack the stage and berths, keeping all seven controls and the
+     confirmation button in reach even with the mobile URL bar open. */
+  body #lobby #picker {
+    width:min(100vw,55dvh);aspect-ratio:55/100;background:#050d1b;
+  }
+  #lobby #picker #showcase {
+    inset:1% 1.5% 10%;grid-template-columns:1fr;grid-template-rows:51% 49%;border-radius:1.9cqw;
+  }
+  #showcase .dais {margin:1cqw 4cqw;border-right:0}
+  #showcase .dais > canvas {top:2%}
+  #showcase .porthole {top:4%;left:20%;width:60%}
+  #showcase .plinth {top:55%}
+  #lobby #picker #showcase h1 {font-size:4.7cqw;top:73.3%}
+  #lobby #picker #details {font-size:2cqw;gap:1cqw}
+  #showcase #details canvas {width:9cqw;height:8.6cqw}
+  #showcase .muster {padding:0 2cqw 2cqw}
+  #showcase .roll-title {font-size:2.6cqw}
+  #showcase #pirate-choice {gap:1cqw}
+  #showcase #pirate-choice span {font-size:1.95cqw}
+  #showcase #pirate-choice [data-pirate="king"] span {font-size:1.74cqw}
+  #showcase #pirate-choice [data-pirate="wraith"] span {font-size:3.4cqw}
+  #lobby #picker :is(#back-name,#play) {
+    top:91.5%;height:7%;width:28%;left:2%;border:1px solid #bc8844;
+    font:bold 4cqw/12.3cqw Georgia;color:#ffe2a6;text-align:center;border-radius:2cqw;
+    background:linear-gradient(#142535,#070b16);
+  }
+  #lobby #picker #play {left:32%;width:66%;background:linear-gradient(#077677,#092030);border-color:#f8cf89}
+  #lobby #picker #play:before {inset:0}
+}

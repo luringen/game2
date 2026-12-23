@@ -73,7 +73,7 @@ uniform sampler2D stone,wood,harbor,body,weapon,artwork,slate;
 uniform highp usampler2D cells;
 uniform sampler2DShadow depths;
 uniform vec4 lights[128];
-uniform bool arena;
+uniform bool arena,island;
 uniform vec4 flash[4];
 uniform vec3 flashColor[4];
 uniform float time,opacity;
@@ -251,8 +251,34 @@ void main(){
       vec4 painted=texture(artwork,uv);
       if(painted.a<.32)discard;
       vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
-      float moon=.82+.17*abs(normal.z)+.09*sin(pos.x*.003+pos.y*.001+time*.25);
-      outColor=vec4(painted.rgb*moon*(.66+.34*sun),1.);
+      // Keep maps, lane marks and crests intact. Recover surface relief
+      // from the shared micro-normal atlas under the painted light.
+      vec2 deckUV=vec2(p.x-.11*p.y,p.y+.11*p.x)/vec2(850.,728.);
+      vec4 grain=texture(grainMaps,vec3(deckUV,0.));
+      vec3 fleck=texture(slate,p*.0047).rgb;
+      vec2 slope=(island?fleck.xy:grain.xy)-.5;
+      float moon=.82+.18*abs(normal.z)+.038*sin(pos.x*.003+pos.y*.001+time*.25);
+      vec3 stain=painted.rgb*moon*(.87+.28*fleck.z+.24*slope.y);
+      if(!island){
+        stain*=.88+.12*grain.a;
+        float split=pow(max(0.,.97-abs(slope.x+.24*slope.y)),5.);
+        stain+=vec3(.014,.019,.032)*split*(1.-grain.b);
+        if(lounge&&pos.z<1.){
+          float fade=smoothstep(2800.,2950.,p.x)*(1.-smoothstep(4080.,4280.,p.x));
+          stain+=fade*(texture(wood,deckUV).rgb*vec3(.27,.25,.23)+vec3(.017,.014,.017));
+        }
+      }
+      uvec4 nearby=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
+      for(int j=0;j<4;j++){
+        int id=int(nearby[j])-1;if(id<0)break;
+        vec3 delta=lights[id].xyz-pos;
+        float rad=lights[id].w*179.;
+        float falloff=1.-smoothstep(.0,1.,dot(delta,delta)/(rad*rad));
+        float sheen=pow(max(0.,1.-abs(delta.x*.021+.58*slope.x)),5.);
+        float pulse=.93+.07*sin(5.*time+lights[id].x);
+        stain+=vec3(.98,.51,.19)*falloff*pulse*(stain*.84+.042+.18*sheen);
+      }
+      outColor=vec4(stain*(.6+.4*sun),1.);
       return;
     }
     if(dot(n,vec3(0.,rise,1.))<0.)n=-n;

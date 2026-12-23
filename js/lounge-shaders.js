@@ -31,7 +31,14 @@ vec3 embers(){
   f+=.08*sin(w.x*5.-3.*time+4.*q.y)+.076*lace(w*vec2(12.,3.));
   f+=.105*(lace(vec2(31.*q.x-1.7*w.y,10.*w.y))-.5);
   f-=.53*smoothstep(.35,.5,abs(q.x-.5))+.18*smoothstep(.74,.97,q.y);
-  if(f<0.)discard;
+  if(f<0.){
+    // Breakaway embers use the same flow as the flame, clipped to the hearth.
+    vec2 spark=vec2(uv.x*14.+.18*sin(time*3.+uv.y*8.),q.y*4.-time*1.83);
+    float ember=(1.-smoothstep(.025,.19,length(fract(spark)-.5)))*
+      step(.78,noise(floor(spark)))*(1.-q.y);
+    if(ember<.062)discard;
+    return vec3(1.,.51,.1)*(.5+2.7*ember);
+  }
   return mix(vec3(.79,.12,.005),vec3(1.,1.,.63),smoothstep(-.10,.64,f)) + vec3(.24,.08,.008)*smoothstep(.02,.24,f);
 }
 vec3 whirl(){
@@ -49,6 +56,10 @@ vec3 whirl(){
   float glow=pow(max(.0,.27+.21*spire+.49*a),3.)*smoothstep(.19,.62,r);
   float rim=exp(-abs(r-.84-.024*spire)*28.);
   glow+=.18*pow(.5+.5*sin(angle*11.+7.*r+a*13.),7.)*r;
+  // Wisps and a thin catchlight rolling through the recessed inner lip.
+  float crest=sin(angle*3.+time*.51+9.*a+r*4.);
+  float halo=exp(-abs(r-.69-.09*crest)*51.);
+  glow+=.26*halo*(.5+.5*crest)+.23*pow(.5+.5*sin(angle*14.+9.*r-4.*a),13.)*rim;
   float surf=exp(-abs(q.y-.68-.02*spire)*13.);
   return vec3(.005,.08,.115)+vec3(.01,.32,.32)*(.35*a+r*r)+vec3(.28,.92,.79)*
     (1.45*glow+.45*rim+surf*.41)+vec3(.51,1.,1.)*pow(glow,3.)*2.;
@@ -62,7 +73,9 @@ vec3 panes(){
   vec3 c=textureLod(harbor,vec2(q.x,.072+q.y*.68),.2).rgb;
   c*=vec3(.63,1.31,1.48);
   c+=vec3(.0,.13,.16)*tide*lace(vec2(q.x*55.,q.y*68.-time));
-  return c*(.84+.16*sin(uv.x*3.14));
+  float bars=.5+.5*cos(q.x*61.+.64*sin(29.*q.y+time));
+  c+=vec3(.17,.18,.1)*tide*pow(bars,8.)*lace(vec2(q.x*37.,q.y*123.-time*.7));
+  return c*(.77+.23*sin(uv.x*3.14))*vec3(.88,.96,1.);
 }
 
 vec3 cabinLight(vec3 n,vec3 albedo,float rough,vec3 v,vec3 hue,float power,bool flatDeck){
@@ -89,7 +102,7 @@ vec3 saloon(vec2 p,float sun){
   if(kind==14)return whirl();
   if(kind==15)return embers();
   if(kind==19)return vec3(1.,.87,.39)+.18*sin(pos.z*.15+time*8.);
-  if(kind==16)return base*(1.16+.2*sin(time*3.7+pos.x+pos.y));
+  if(kind==16)return base*(1.06+.29*pow(.5+.5*sin(time*2.7+pos.x*.14+pos.z*.26),3.));
   if(kind==3&&pos.x<1115.&&pos.y>390.)return vec3(.11,.82,.83);
   if(kind==3)return vec3(1.,.7,.26)+vec3(.18,.22,.28)*abs(N.y)+.07*sin(6.*time+pos.x);
   if(kind==17)return base*(.78+.22*sin(time*2.4)+abs(N.x)*.3)+vec3(.43)*pow(abs(N.z),2.);
@@ -112,7 +125,9 @@ vec3 saloon(vec2 p,float sun){
   vec3 c=base;
   if(floorboard){
     c=vec3(.039,.039,.068)+texture(wood,coord).rgb*vec3(1.06,1.04,1.12);
-    rough=clamp(.19+rough*.51,.24,.63);
+    float plankId=floor(coord.y*16.);
+    c*=.93+.15*noise(vec2(plankId,17.));
+    rough=clamp(.16+rough*.52+.06*noise(vec2(plankId,2.)),.24,.63);
   }
   if(kind==2)c*=.26+texture(wood,coord).rgb*3.46;
   if(kind==2&&pos.y<400.)c*=vec3(.73,.79,.9);
@@ -121,7 +136,18 @@ vec3 saloon(vec2 p,float sun){
     rough*=.54;
     c*=.63+.21*detail.b;
   }
-  if(kind==13){rough*=.41;c*=.48+.38*detail.r;}
+  if(kind==0||kind==1||kind==13){
+    vec3 patina=texture(slate,coord*1.2).rgb;
+    float mineral=patina.b-.5;
+    c*=1.+mineral*(kind==0?.79:.44);
+    rough=clamp(rough+.23*mineral,.16,.94);
+    if(kind==13){
+      rough*=.55;
+      c*=.46+.33*detail.r;
+      c+=vec3(.013,.029,.026)*pow(1.-abs(dot(n,eye)),2.);
+      detail.rg+=(patina.rg-.5)*.24;
+    }
+  }
   if(kind==18){c*=.36+.77*detail.g;rough=.89;}
   if(kind==4)rough=.74;
   if(kind==7||kind==8)c=texture(inlayAtlas,uv).rgb;
@@ -248,13 +274,19 @@ vec3 saloon(vec2 p,float sun){
     rgb+=vec3(.59,.43,.23)*sharp;
   }
   if(kind==7){
+    float felt=texture(slate,pos.xy*.0057).b;
+    rgb*=.86+felt*.31;
     // Weave and scattered thread highlights in the brass-coloured embroidery.
     rgb*=vec3(.85,.96,1.08)*(.81+.36*detail.g);
     rgb+=vec3(.095,.06,.02)*smoothstep(.19,.42,c.r);
   }
   if(kind==8){
     float rad=length(pos.xy-vec2(1820.,720.));
-    if(rad<65.)rgb+=vec3(.01,.12,.1)*exp(-rad*.038)*flow;
+    if(rad<65.){
+      rgb+=vec3(.01,.12,.1)*exp(-rad*.038)*flow;
+      float enamelEdge=texture(inlayAtlas,uv+vec2(.0013,.0013)).r-texture(inlayAtlas,uv-vec2(.0013,.0013)).r;
+      rgb+=vec3(.38,.31,.2)*enamelEdge;
+    }
     rgb*=vec3(.88,.94,1.);
   }
   if((kind==1||kind==0)&&abs(pos.x-2300.)<120.&&p.y<318.){
@@ -287,6 +319,8 @@ vec3 saloon(vec2 p,float sun){
   // Keep the firebox and lit recesses warmer than an open floor.
   if(p.y<350.&&abs(p.x-1278.)<152.&&kind==0){
     float inside=length((p-vec2(1278.,289.))*vec2(.011,.013));
+    float soot=(1.-smoothstep(66.,87.,abs(pos.x-1278.)))*smoothstep(45.,122.,pos.z);
+    rgb*=1.-.56*soot;
     rgb*=.6+.32*exp(-abs(inside-1.08)*8.);
     rgb+=vec3(.35,.14,.014)*flame*exp(-abs(inside-.91)*7.);
   }

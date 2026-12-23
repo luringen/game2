@@ -682,6 +682,28 @@ function buildInterior(room,mesh){
     block(x+w/2,y+h/2+z*RISE,z-2,w+1,h+1,1.9,brass,metal,0,.7);
     rect(x,y,w,h,z);
   }
+  // Bind the illustrated crest to a solid rail with wraparound footings.
+  // Everything stays within the footprint of the existing collision box.
+  function fittings(x,y,w,h,z,lamps=false){
+    const across=w>h;
+    const half=Math.max(w,h)/2,b=Math.min(w,h);
+    const cx=x+w/2,cy=y+h/2+z*RISE;
+    for(const dir of sides){
+      const offset=dir*(half-9);
+      const u=cx+(across?offset:0),v=cy+(across?0:offset);
+      block(u,v,0,across?18:b,across?b:18,z+3,iron,metal,0,2);
+      block(u,v,z+2,across?16:b,across?b:16,3,brass,metal,0,1.3);
+      block(u,v,z+5,across?12:b-4,across?b-4:12,2,iron,metal,0,.8);
+      for(const sign of sides){
+        const d=sign*(b*.5-5);
+        column(u+(across?0:d),v+(across?d:0),z+7,2,1.45,1.3,gold);
+      }
+      if(lamps&&dir<0)lamp(u,v,z+7,.56);
+      const d=dir*(b*.5-2);
+      const at=s=>[cx+(across?s:d),cy+(across?d:s),z+.7];
+      line(at(16-half),at(half-16),1,brass);
+    }
+  }
   if(kind==="hub"){
     furnishLounge(mesh);
     rect(2800,0,width-2800,height,0);
@@ -705,7 +727,25 @@ function buildInterior(room,mesh){
     return;
   }
   if(kind==="hub"){
-    for(const a of cabin.range)relief(...a,20);
+    for(const a of cabin.range){
+      relief(...a,20);
+      fittings(...a,20,true);
+    }
+    // Shallow fretwork at the four corners of the practice deck.
+    for(const sx of sides)for(const sy of sides){
+      const at=(u,v)=>[3410+sx*(435-u),711+sy*(425-v),.86];
+      for(const inset of [0,6]){
+        const bend=u=>at(61+inset-60*cos(u),61+inset-60*sin(u));
+        for(let i=0;i<14;i++)line(bend(i*tau/56),bend((i+1)*tau/56),1,brass);
+        line(bend(0),at(1+inset,173-inset),.9,brass);
+        line(bend(tau/4),at(173-inset,1+inset),.9,brass);
+      }
+      for(const [u,v] of [[6,131],[131,6],[36,36]]){
+        const [x,y]=at(u,v);
+        block(x,y,.4,10,10,1,brass,metal,tau/8,.45);
+        block(x,y,1.4,6,6,.86,0x297979,metal,tau/8,.4);
+      }
+    }
     for(const y of [195,1015])relief(4254,y,21,202,36);
     for(const [x,y] of [[2647,168],[4209,1200]]){
       column(x,y,0,18,14,38,iron);
@@ -714,7 +754,7 @@ function buildInterior(room,mesh){
     return;
   }
   if(kind==="dm2"){
-    for(const a of hall.walls)relief(...a,35);
+    for(const a of hall.walls){relief(...a,35);fittings(...a,35)}
     for(const a of hall.sofas)relief(...a,27);
     for(const a of hall.tables)relief(...a,32);
     for(const x of [15,hall.width-15]){
@@ -729,7 +769,11 @@ function buildInterior(room,mesh){
     return;
   }
   for(const b of terrain(kind)){
-    if(b.kind!=="channel")relief(b.x,b.y,b.w,b.h,25);
+    if(b.kind!=="channel"){
+      relief(b.x,b.y,b.w,b.h,25);
+      if(Math.min(b.w,b.h)>=18&&Math.min(b.w,b.h)<=58&&Math.max(b.w,b.h)>80)
+        fittings(b.x,b.y,b.w,b.h,25);
+    }
   }
   if(!wideDeck(kind))for(const b of PLATEAUS)relief(b.x,b.y,b.w,b.h,22);
 }

@@ -332,6 +332,7 @@ export async function makeCaptain(hero,game){
     const px=canvas.width/5;
     crescent.getContext("2d").drawImage(canvas,2.1*px,1.84*px,.8*px,.8*px,0,0,96,96);
   }
+  const trainingFrames=new WeakMap();
   let replacement;
   canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
@@ -341,15 +342,36 @@ export async function makeCaptain(hero,game){
     const a=(f.visualAim??f.angle)+(profile.wraith&&spinAge>=0&&spinAge<3?spinAge*Math.PI*4:0);
     const motion=move(f,t,a);
     const {pose,power,tip,leap,cut}=motion;
-    gl.uniformMatrix4fv(joints,false,pose);
-    gl.uniform2f(view,Math.cos(a),Math.sin(a));
-    gl.uniform2f(light,flash||0,power);
-    if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
-    if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
-    pass.begin();
-    for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
-    if(orb)orb(tip,game.calm?0:t);
-    pass.finish();
+    // Only the static practice dummies can skip a skinning pass. The
+    // live hand sockets, hit reactions, effects and camera stay frame-rate
+    // independent. Stagger updates across dummies to avoid sync spikes.
+    let model=canvas;
+    const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
+    const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
+    const tick=Math.floor(t*120+phase);
+    let cached=trainingFrames.get(f);
+    if(!idle||!cached||cached.tick!==tick||Math.abs(cached.angle-a)>.001){
+      gl.uniformMatrix4fv(joints,false,pose);
+      gl.uniform2f(view,Math.cos(a),Math.sin(a));
+      gl.uniform2f(light,flash||0,power);
+      if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
+      if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
+      pass.begin();
+      for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
+      if(orb)orb(tip,game.calm?0:t);
+      pass.finish();
+      if(idle){
+        if(!cached){
+          const image=document.createElement("canvas");
+          image.width=canvas.width;image.height=canvas.height;
+          cached={image,pen:image.getContext("2d")};
+          trainingFrames.set(f,cached);
+        }
+        cached.pen.globalCompositeOperation="copy";
+        cached.pen.drawImage(canvas,0,0);
+        cached.tick=tick;cached.angle=a;
+      }else if(cached)cached.tick=-Infinity;
+    }else model=cached.image;
     if(motion.hands)tip.hands=motion.hands;
     if(lantern&&!f.unarmed)tip.crescent=crescent;
     c.save();
@@ -363,7 +385,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!f.airborne&&f.seat==null)castShadow(c,canvas,profile.wraith);
+    if(c.canvas.id==="game"&&!leap&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith);
     if(ghost&&!leap&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
@@ -376,10 +398,10 @@ export async function makeCaptain(hero,game){
     if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,false);
     if(profile.wraith){
       bladeFX(c,f,motion,t,false,game.calm,scale);
-      c.drawImage(canvas,-97.5,-105.5,195,195);
+      c.drawImage(model,-97.5,-105.5,195,195);
       bladeFX(c,f,motion,t,true,game.calm,scale);
     }
-    else c.drawImage(canvas,-78,-86,156,156);
+    else c.drawImage(model,-78,-86,156,156);
     if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,true);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);

@@ -254,6 +254,10 @@ export function furnishLounge(mesh){
     block(fx+(i-3.5)*39,308,0,38.5,91,14,slate,stone,0,1.3);
     block(fx+(i-3.5)*39,338,0,38.5,33,16,0x806253,stone,0,1.4);
   }
+  // Hearth tiles have independent bevels and a darker joint under the lip.
+  for(let i=-5;i<=5;i++){
+    block(fx+27*i,347,15,26.5,26,3,i%2?0x695555:0x725952,stone,0,1.1);
+  }
   block(fx,253,12,284,49,164,0x332333,stone,0,2);
   for(let j=0;j<9;j++)for(let i=0;i<7;i++){
     block(fx+(i-3)*34+(j%2)*16,279,17+15*j,33,8,14,0x593426,stone,0,1.6);
@@ -282,7 +286,18 @@ export function furnishLounge(mesh){
   for(const s of sides)for(let i=0;i<4;i++){
     scroll(t=>[fx+s*(6+i*3+t*(10+i*8)+4*sin(t*7)),335,152-(21-5*i)*t+4*sin(8*t+i)],11,t=>2.4-t*1.6,gold);
   }
-  for(const s of sides)ball(fx+s*5,337,156,2,2,2,iron);
+  for(const s of sides){
+    ball(fx+s*5,338,156,2.4,1.8,2,iron);
+    ball(fx+s*5,340,156,1,1,1,0xf5a238,bulb);
+    // Fluted cheeks and bronze rosettes framing the opening.
+    const u=fx+s*114;
+    for(const k of [-1,0,1])line([u+k*5,326,31],[u+k*5,326,135],1.9,brass);
+    for(const z of [21,128,154]){
+      block(u,327,z,26,10,7,0x855634,metal,0,1.7);
+      ball(u,333,z+4,3.8,2.1,3.8,gold);
+    }
+    scroll(t=>[fx+s*(21+65*t),347,90+52*Math.sqrt(1-t*t)],20,1.4,brass);
+  }
   for(let i=0;i<5;i++){
     const u=fx+(i-2)*28;
     tube([u-15,303,21],[u+18,327,26],9,10,0x502118,wood);
@@ -352,6 +367,13 @@ export function furnishLounge(mesh){
     block(px+s*76,318,27,6,12,93,0x37221c,metal,0,1.4);
     block(px+s*79,320,29,2.4,12,79,gold,metal,0,.7);
     block(px+s*89,315,26,38,33,10,gold,metal,0,1.1);
+  }
+  for(const s of sides){
+    for(let i=0;i<3;i++){
+      const u=px+s*(98-7*i);
+      block(u,352-13*i,i*10+10,9,13,3,brass,metal,0,1.2);
+      column(u,352-13*i,i*10+13,2.5,2,1.6,gold);
+    }
   }
   for(const r of [69,72])arch(px,320,118,r,r+6,1.2,13,iron);
   for(const s of sides){
@@ -438,6 +460,12 @@ export function furnishLounge(mesh){
     const a=turn?0:PI/2;
     const at=(u,v)=>[X+(turn?-turn*u:v),Y+(turn?v:u)];
     const L=turn?h:w;
+    // Hand-tacked front seam and narrow gilded rail on the seat apron.
+    const run=L*.5-16;
+    line([...at(-48,-run),36],[...at(-48,run),36],1.25,0x76462a);
+    for(let j=-Math.floor(run/13);j<=Math.floor(run/13);j++){
+      column(...at(-48,13*j),36,1.4,1.8,2,gold,metal,7);
+    }
     puff(...at(-10,0),37,76,L-27,22,a,teal,hide,true);
     puff(...at(37,0),48,34,L,48,a,0x0b3439);
     puff(...at(37,0),67,33,L+1,22,a,0x13474c);
@@ -496,6 +524,13 @@ export function furnishLounge(mesh){
     line([cx+s*105,cy+th/2+1,19],[cx+s*10,cy+th/2+1,19],1.3,gold);
     block(cx+s*13,cy+82,21,14,4,19,brass,metal,0,1.6);
   }
+  for(const s of sides){
+    line([cx+s*129,cy-53,51],[cx+s*129,cy+53,51],1,gold);
+    for(const d of sides){
+      line([cx+s*15,cy+d*75,51],[cx+s*109,cy+d*75,51],1,brass);
+      column(cx+94*s,cy+75*d,51,2,1.6,1.5,gold);
+    }
+  }
   ball(cx,cy+84,31,9,4,10,gold);ball(cx,cy+88,32,4,3,4,iron);
   column(cx,cy,51,68,68,3,gold,metal,60);
   for(let i=0;i<64;i++){
@@ -504,6 +539,15 @@ export function furnishLounge(mesh){
     quad([cx,cy,54.5],p(i),p(i+1),[cx,cy,54.5],0xffffff,enamel,
       [[.5,.5],u(i),u(i+1),[.5,.5]].map(([x,y])=>[(1240+512*x)/2048,(1512+512*y)/2048]));
   }
+  for(let j=0;j<24;j++){
+    const a=j*PI/12;
+    line([cx+59*cos(a),cy+59*sin(a),55],[cx+64*cos(a),cy+64*sin(a),55],j%3?.64:1.28,gold);
+  }
+  // Brass dividers and a little scatter of doubloons beside the rolled chart.
+  for(const s of sides)line([cx+83,cy-3,53],[cx+108,cy-8+8*s,53],1.2,gold);
+  column(cx+83,cy-3,53,2.4,2.4,2,brass);
+  for(const [x,y,z] of [[-94,6,51],[-87,1,51],[-105,3,51],[-94,7,53],[-96,7,55]])
+    column(cx+x,cy+y,z,4.6,4.4,2,gold,metal,10);
   tome(1733,674,51,44,39,-.17,0x34234a);
   tome(1734,674,63,45,39,-.3,0x302147);
   block(1908,760,51,45,49,2,0xecc78d,velvet,.17);
@@ -544,7 +588,8 @@ export function furnishLounge(mesh){
   scroll(string,199,1.3,brass);
   for(let i=0;i<115;i++){
     const p=string(i/115);
-    ball(...p,2.35,2.35,2.35,0xffdc86,bulb,6,4);
+    ball(...p,2.15,2.15,2.15,i%3?0xffdc86:0xffae51,bulb,6,4);
+    if(!(i%5))ball(...along(p,-6),1.2,1.3,1.7,0xffc156,bulb,6,4);
   }
   for(let j=0;j<4;j++){
     const curl=t=>conifer(t*tau+.36*j,74+j*48+9*cos(t*tau*5),8);
@@ -564,7 +609,7 @@ export function furnishLounge(mesh){
     const x=Xtree+(i>=13?66:92)*cos(t)+rand()*13,y=Ytree+(i>=13?69:90)*sin(t)+rand()*18-8;
     const w=20+rand()*19,h=i>=13?w*(.53+rand()*.63):21+rand()*15;
     block(x,y,z,w,w,h,[wine,0x21524a,0x941b19,0x4c2854,0xab5924][i%5],velvet,t,1.5);
-    block(x,y,z+h,w+2,w+2,5,0x752633,velvet,t,1.3);
+    block(x,y,z+h,w+2,w+2,5,[0x87262e,0x126455,0xb63b1c,0x6a2967,0x984625][i%5],velvet,t,1.3);
     for(const a of [t,t+PI/2])block(x,y,z,w+3,4,h+6,gold,metal,a,1);
     for(const s of sides)scroll(t=>[x+s*(5-5*cos(t*tau)),y+sin(t*tau)*2,z+h+8+sin(t*tau)*3],9,1.3,gold);
   }
