@@ -29,7 +29,7 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
     return i;
   }
   function quad(a,b,c,d,color,m=0,uv=null){
-    const u=sub(b,a),v=sub(d,a),n=norm(cross(u,v)),rgb=tint(color);
+    const u=sub(b,a),v=sub(d===a?c:d,a),n=norm(cross(u,v)),rgb=tint(color);
     const w=hypot(...u)/224,h=hypot(...v)/224;
     const i=vertex(a,n,uv?.[0]??[0,0],rgb,m);
     vertex(b,n,uv?.[1]??[w,0],rgb,m);
@@ -85,6 +85,12 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       line(p,add(p,UP,22*k),1.25*k,brass);
     }
     part(28,14,14,2,gold);part(30,14,3,10,0x77431b);part(40,3,1,4,gold);
+    // Cap ridges and a pivoting brass handle catch the light above the glass.
+    for(const dir of sides){
+      const base=[x+dir*6*k,y,z+39*k];
+      line(base,[x+dir*5*k,y,z+47*k],k,brass);
+      line([x+dir*5*k,y,z+47*k],[x,y,z+50*k],k,gold);
+    }
     part(32,13,13,1.3,iron);part(36,8,7,1,gold);
     for(const s of sides)line([x-6*k,y+9*k,z+(16-s*10)*k],[x+6*k,y+9*k,z+(16+s*10)*k],.8*k,brass);
     lights.push([x,y,z+15*k,k]);
@@ -109,6 +115,8 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
         const [u,v]=at(j/posts,s*width*.45);
         column(u,v,-124,7,7,146+z,0x4c352a,timber);
         column(u,v,z+16,8,8,4,brass);
+        column(u,v,z+20,6.7,6,1.7,iron);
+        for(const h of [-18,-14,8,11])column(u,v,z+h,7.45,7.45,1.8,h>0?brass:iron);
         const here=[u,v,z+15];
         if(prev)rope(prev,here,9,1.4);
         prev=here;
@@ -149,11 +157,15 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
     };
     wall(.5,21,-140,len+12,42,158,dark);
     wall(.5,22,16,len+8,44,4,brass,metal,1);
+    wall(.5,43,-35,len+2,9,7,stone,granite,1.5);
+    wall(.5,45,-39,len+2,7,4,iron,metal,.7);
     const bays=Math.max(1,Math.round(len/153));
     for(let j=0;j<bays*3;j++){
       const t=(j+.5)/(3*bays);
       wall(t,20,-25,len/(3*bays)-.8,43,38,0x46454e,granite,1.6);
       wall(t,21,18,len/(3*bays)-.8,46,9,stone,granite,1.6);
+      wall(t,44,-77,len/(3*bays)-1,7,36,j%3?stone:dark,granite,1.5);
+      wall(t,41,26,len/(3*bays)-1,1.6,1.5,brass,metal,.3);
     }
     for(let j=0;j<bays;j++){
       const [x,y]=loc(j/bays,21),lit=j%2===0;
@@ -167,8 +179,14 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       wall(j/bays,-2,37,42,3,2,gold,metal);
       wall(j/bays,21,5,50,53,2,brass,metal);
       column(...loc(j/bays,-4).slice(0,2),20,3,3,12,gold);
-      if(lit)lamp(x,y,55,.94);
-      else block(x,y,55,26,28,4,0x53515a,granite,angle,1);
+      wall(j/bays,44,-90,51,13,74,dark,granite,2);
+      wall(j/bays,44,-20,53,15,7,brass,metal,1.6);
+      if(lit)lamp(x,y,55,1.11);
+      else{
+        block(x,y,55,26,28,4,0x353544,granite,angle,1);
+        block(x,y,59,12,12,2,brass,metal,angle+PI/4,.8);
+        block(x,y,61,8,8,2,iron,metal,angle+PI/4,.6);
+      }
       const start=loc(j/bays,21),end=loc((j+1)/bays,21);
       start[2]=end[2]=56;
       rope(start,end,17,3.6);
@@ -267,6 +285,23 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       quad(at(-1,v),at(1,v),at(1,w),at(-1,w),0xffffff,cascade,[[0,v],[1,v],[1,w],[0,w]]);
     }
   }
+  // A second shelf behind the falls, with a rock arch and a sheltered reach.
+  for(const off of [0,824,1660]){
+    for(let i=0;i<12;i++){
+      const x=590+off+57*i;
+      reef(x,-190+28*sin(i),45+19*cos(i*2),177+85*sin(i*3.1+.83*x),x);
+    }
+    for(let i=0;i<=14;i++){
+      const a=i/14*PI,x=809+off+139*cos(a);
+      const step=vertices.length;
+      reef(x,-107+12*sin(i),36,124-40*sin(a),x);
+      for(let k=step+2;k<vertices.length;k+=13)vertices[k]+=173*sin(a);
+    }
+    for(let i=0;i<7;i++){
+      const u=591+off+35*i;
+      reef(u,-4+12*cos(i*3),22,30+17*sin(i*2),u);
+    }
+  }
   // Moorings and a broken sea wall on the other three shores.
   for(const [x,y,angle,n] of [[-255,1280,1.57,22],[74,2177,.6,19],[807,2310,.04,28],
     [1671,2390,-.08,33],[2660,2370,-.62,24],[3255,1416,1.75,31],
@@ -289,7 +324,20 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
     function slab(offset,z,s,d,f,c,m=metal,bevel=1){
       block(b.cx+offset*b.cos,b.cy+offset*b.sin,z,s,d,f,c,m,b.angle,bevel);
     }
-    slab(0,0,w,h,4,brass);
+    slab(0,0,w+2,h+2,3,iron);
+    slab(0,3,w,h,2,brass);
+    for(const s of sides){
+      const point=(u,v,z)=>[b.cx+u*b.cos-v*b.sin,b.cy+u*b.sin+v*b.cos,z];
+      for(const z of [8,20])line(point(-w*.45,s*h*.5,z),point(w*.45,s*h*.5,z),1,brass);
+      for(let j=1;j<=6;j++){
+        const u=(j/7-.5)*w;
+        tube(point(u,s*h*.47,14),point(u,s*(h*.5+1),14),2.3,1.6,gold,metal,6);
+      }
+      for(const t of sides){
+        line(point(s*(w/2-18),t*6,28),point(s*23,t*6,28),1,brass);
+        line(point(s*(w/2-20),0,28),point(s*(w/2-28),t*6,28),.93,gold);
+      }
+    }
     slab(0,4,w-2,h-2,19,dark,granite,2);
     slab(0,23,w,h,3,gold);
     slab(0,26,w-6,h-6,2,iron);
@@ -313,13 +361,20 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   for(const {cx,cy} of DM_PLATFORMS){
     const rise=40,flat=cy+rise*RISE;
     block(cx,flat,0,width,height,rise-4,dark,granite,0,3);
+    block(cx,flat,1,width+5,height+4,10,stone,granite,0,2);
+    block(cx,flat,11,width+2,height+2,3,brass,metal,0,.8);
+    for(const s of sides)for(let j=-2;j<=2;j++){
+      block(cx+s*(width*.5),flat+j*height/5,15,7,height/5-1,17,0x393843,granite,0,1.6);
+    }
     block(cx,flat,rise-5,width+2,height+2,5,brass,metal,0,1);
     block(cx,flat,rise,width,height,3,stone,granite,0,1);
     for(const [z,r,c,m] of [[43,108,brass,metal],[44,103,iron,metal],[45,86,gold,metal],[46,83,dark,granite]]){
       column(cx,flat,z,r,r,1.1,c,m,64);
     }
-    for(const r of [62,80,97]){
-      const origin=[cx,flat,r===62?47.4:46.5];
+    column(cx,flat,47.3,21,21,.8,iron,metal,32);
+    column(cx,flat,48.2,15,15,1,brass,metal,24);
+    for(const r of [33,62,80,97]){
+      const origin=[cx,flat,r<=62?47.4:46.5];
       for(let i=0;i<60;i++)line(add(origin,sq(tau*i/60,r)),add(origin,sq(tau*(i+1)/60,r)),.8,brass);
     }
     for(let i=0;i<48;i++){
@@ -353,7 +408,11 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       for(let i=0;i<n;i++){
         const y=cy+s*(height/2+stairs-(i+.5)*run),z=(i+1)*43/n;
         block(cx,y,0,gap,run+.15,z,stone,granite,0,1);
-        block(cx,y,z,89,run,.55,0x57142a,carpet);
+        for(const t of sides){
+          block(cx+t*(gap/2+44)/2,y+s*run*.43,z-.53,gap/2-45,1.6,1.4,brass,metal,0,.32);
+          block(cx+t*36,y,z+.56,1,run,.6,brass,metal);
+        }
+        block(cx,y,z,89,run,.55,0x50192c,carpet);
         block(cx,y,z+.55,4,4,.65,brass,metal,PI/4);
         for(const t of sides){
           block(cx+t*41,y,z+.55,1.8,run,.65,gold,metal);
@@ -382,11 +441,28 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
     block(x,sy+48,13,24,24,66,dark,granite,0,2);
     block(x,sy+48,76,28,28,5,gold,metal,0,1);
     lamp(x,sy+48,81,.77);
-    rope([x,sy+60,66],[sx,sy+72,62],17,1.8,gold);
+    const chain=t=>[x+(sx-x)*t,sy+61+t*12,68-t*6-67*t*(1-t)];
+    for(let i=0;i<11;i++){
+      const p=chain(i/11),b=chain((i+1)/11);
+      const above=[0,i%2?1.8:0,i%2?1:2.55];
+      const mid=add(p,sub(b,p),.5);
+      for(const sign of sides){
+        line(p,add(mid,above,sign),.96,gold);
+        line(add(mid,above,sign),b,.96,brass);
+      }
+    }
   }
   line([sx,sy+71,40],[sx,sy+71,72],2.7,gold);
   line([sx-11,sy+71,64],[sx+11,sy+71,64],2.4,gold);
   for(const s of sides)line([sx,sy+71,40],[sx+s*16,sy+71,49],2.4,gold);
+  // Cast waves connect the spectral robe to the pedestal.
+  for(let i=0;i<5;i++){
+    const curl=t=>[sx+(52-t*32)*cos(t*3+i*1.26),sy+(47-t*30)*sin(t*3+i*1.26),95+26*t];
+    for(let j=0;j<14;j++){
+      tube(curl(j/14),curl((j+1)/14),5-j*.23,5-(j+1)*.23,0x236966,metal,7,false);
+      line(add(curl(j/14),UP,4.7-j*.2),add(curl((j+1)/14),UP,4.5-j*.2),.9,brass);
+    }
+  }
   const pose=rigFor(wick.anchors,profiles.wick)({stride:0,gait:0,runWeight:0,walkX:0,walkY:0},1.54,1.83).pose;
   const first=vertices.length;
   let low=Infinity,high=-Infinity;
@@ -473,6 +549,23 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       }
     }
   }
+  // Raised sterncastle, quarterdeck rail, companion steps and capstan.
+  {
+    const deck=(u,v,h,w,d,k,c,m=timber)=>block(...ship(u,v,h),w,d,k,c,m,-.546,1);
+    for(let j=0;j<12;j++)deck(-352+j*9,0,67,8.5,122,6,0x6a4830);
+    for(let j=0;j<7;j++)deck(-248+8*j,0,33,8,43,35-j*5,0x795138);
+    for(const v of [-59,59]){
+      for(let i=0;i<6;i++)line(ship(-352+i*19,v,64),ship(-352+i*19,v,91),2.4,iron);
+      for(const h of [80,91])line(ship(-352,v,h),ship(-257,v,h),1.6,gold);
+      lamp(...ship(-348,v,91),.78);
+    }
+    for(const x of [25,155]){
+      deck(x,0,32,55,60,8,0x291e1a);
+      for(let i=-3;i<=3;i++)deck(x,i*8,40,52,2,2,0x93633b);
+      for(const v of [-23,-8,8,23])deck(x+v,0,40,2,56,2,0x7d5030);
+    }
+    for(let j=0;j<4;j++)tube(ship(215,0,37+j*7),ship(215,0,44+j*7),j%2?9:17,14,j%2?iron:brass);
+  }
   for(const y of [-65,65]){
     for(const x of [-258,-73,-36,23,56]){
       const [u,v,z]=ship(x,y,x<-250?47:23);
@@ -516,7 +609,7 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       }
     }
     const sail=(u,v)=>anchor((u-.5)*208+30*sin(PI*v),15+42*sin(PI*v)*sin(.28+2.6*u),
-      76+v*263+22*(1-v)*sin(PI*u)+(1-v)**6*5*sin(68*u));
+      76+v*263+22*(1-v)*sin(PI*u)+(1-v)**6*(6*sin(68*u)+8*sin(41*u)));
     line(sail(-.06,1),sail(1.06,1),5,brass);
     for(const s of sides){
       const yard=sail(.5+s*.56,1);

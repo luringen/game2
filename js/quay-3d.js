@@ -56,7 +56,7 @@ function lanternGlow(){
 export async function makeQuay(){
   const wick=await (await fetch("img/wick.json")).json();
   const images=await Promise.all(["temple/paving.webp","combat/oak.png","temple/cavern.webp",
-    ...wick.parts.map(p=>p.maps.color),"dreadwake.webp"].map(load));
+    ...wick.parts.map(p=>p.maps.color),"temple/slate.png","dreadwake.webp"].map(load));
   const canvas=document.createElement("canvas");
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
   if(!gl)throw Error("WebGL2 required for the quay");
@@ -103,6 +103,11 @@ function initialize(canvas,gl,images,wick,dispose){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
   });
+  gl.activeTexture(gl.TEXTURE10);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,images.at(-2));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform1i(loc("slate"),10);
   bindLounge(gl,main,images[1],images[0],images.at(-1));
   const bind=(unit,filter)=>{
     gl.activeTexture(gl.TEXTURE0+unit);
@@ -207,6 +212,20 @@ function initialize(canvas,gl,images,wick,dispose){
       if((u<0&&z>32&&k<1)||u+r<x||u-r>x+w||py+r<y||py-r>y+h)continue;
       c.globalAlpha=(room.kind==="hub" ? .79 : 1)*(.81+.08*Math.sin(5.3*t+u))*(z>85&&u>800?fade:1);
       c.drawImage(halo,u-r,py-r,r*2,r*2);
+    }
+    if(room.kind==="dm"&&g.detail>0){
+      // A few windblown embers, confined to the lanterns and waterfall mist.
+      for(const [u,v,z,k] of lights){
+        const py=v-z*RISE;
+        if(k<.73||u<x-20||u>x+w+20||py<y||py>y+h+64)continue;
+        for(let i=0;i<3;i++){
+          const phase=(t*(.22+.04*i)+i*.35+Math.abs(u)*.031)%1;
+          const dx=Math.sin(phase*6+v+i)*6+phase*6;
+          c.globalAlpha=.7*Math.sin(phase*Math.PI)*fade;
+          c.fillStyle="#ffcc72";
+          c.fillRect(u+dx,py-phase*46,1.25,1.55);
+        }
+      }
     }
     c.restore();
     return true;
