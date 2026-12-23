@@ -72,7 +72,7 @@ def ship_planes(ship):
 
 SHIP=CABIN["ship"]
 SHIP_PLANES=tuple(ship_planes(SHIP))
-SHIP_BASES=(SHIP["helm"],SHIP["kraken"])
+SHIP_BASES=(SHIP["helm"],SHIP["kraken"],SHIP["krakenBrow"])
 GUN_BOXES=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
 RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))
 SHIP_WALLS=RANGE_WALLS+tuple(map(tuple,CABIN["quarter"].values()))+GUN_BOXES+tuple(map(tuple,SHIP["cargo"]))

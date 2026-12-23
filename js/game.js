@@ -3560,6 +3560,7 @@ export class Game {
     }
     for (const f of actors) {
       if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
+      const cover=this.place==="hub"&&this.maskKraken?.(ctx,f);
       ctx.save();
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
@@ -3595,6 +3596,7 @@ export class Game {
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();
+      if(cover)cover();
     }
 
 

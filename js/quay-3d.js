@@ -1,3 +1,4 @@
+import {cabin} from "./cabin.js";
 import {shipBounds as bounds} from "./ship.js";
 import {bindLounge} from "./lounge-atlas.js";
 import {bakeShipLight} from "./lounge-light.js";
@@ -6,6 +7,41 @@ import {shotColor} from "./combat-light.js";
 import {link} from "./captain-pass.js";
 import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
 import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
+
+// Project the actual sculpture once, before batching reorders the triangles.
+// Only restore its silhouette over actors standing behind the pedestal.
+function krakenLayer({vertices,indices,sternEnd,bowEnd}){
+  const [cx,cy]=cabin.ship.kraken;
+  const left=cx-224,top=cy-400,size=448;
+  const mask=document.createElement("canvas"),layer=document.createElement("canvas");
+  mask.width=mask.height=layer.width=layer.height=size*2;
+  const ink=mask.getContext("2d"),paint=layer.getContext("2d");
+  ink.setTransform(2,0,0,2,-2*left,-2*top);
+  ink.lineWidth=.65;
+  // A thin stroke closes subpixel seams between adjoining triangles.
+  for(let i=sternEnd;i<bowEnd;i+=3){
+    ink.beginPath();
+    for(let j=0;j<3;j++){
+      const v=indices[i+j]*13;
+      ink.lineTo(vertices[v],vertices[v+1]-RISE*vertices[v+2]);
+    }
+    ink.closePath();ink.fill();ink.stroke();
+  }
+  return (ctx,f)=>{
+    if(f.y>=cy||f.y<top-100||Math.abs(f.x-cx)>320)return;
+    const m=ctx.getTransform();
+    paint.globalCompositeOperation="copy";
+    paint.drawImage(ctx.canvas,left*m.a+m.e,top*m.d+m.f,size*m.a,size*m.d,0,0,layer.width,layer.height);
+    paint.globalCompositeOperation="destination-in";
+    paint.drawImage(mask,0,0);
+    return ()=>{
+      ctx.save();
+      ctx.globalAlpha=.94;
+      ctx.drawImage(layer,left,top,size,size);
+      ctx.restore();
+    };
+  };
+}
 
 async function load(path){
   const img=new Image();
@@ -147,6 +183,7 @@ function initialize(canvas,gl,images,wick,dispose){
     const isDM=room.kind==="dm";
     const hub=room.kind==="hub";
     let geometry=buildQuay(wick,room);
+    world.kraken=hub?krakenLayer(geometry):null;
     if(hub)geometry=world.ship.attach(geometry);
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;

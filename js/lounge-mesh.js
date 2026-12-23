@@ -236,9 +236,11 @@ export function furnishLounge(mesh,rise){
     const bays=Math.ceil(len/116);
     for(let i=0;i<=bays;i++){
       const v=a+6+(len-12)*i/bays;
-      block(cx,v,0,w+2,12,59,iron,metal,0,1);
+      // The brass cuffs wrap outside both the iron and the end grain.
+      // Shared front planes here cause depth fighting as the camera moves.
+      block(cx,v,0,w+2,10,59,iron,metal,0,1);
       for(const s of sides){
-        block(cx,v+s*5,0,w+3,2,60,brass,metal);
+        block(cx,v+s*5.5,0,w+3,2.5,60,brass,metal);
         column(cx+s*12,v,59,2.4,1.7,2,gold);
       }
     }

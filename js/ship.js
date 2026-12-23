@@ -22,7 +22,7 @@ export const shipBounds={
   minY:Math.min(...shipRail.map(p=>p.y)),maxY:Math.max(...shipRail.map(p=>p.y))
 };
 export const deckGuns=guns.flatMap(([x,y])=>[[x,y,-1],[x,2*axis-y,1]]);
-export const deckBases=[helm,kraken].map(([x,y,r])=>({x,y,r}));
+export const deckBases=[helm,kraken,cabin.ship.krakenBrow].map(([x,y,r])=>({x,y,r}));
 
 export function shipContact(x,y,r,body=null){
   // The cabin and training lane are well inside the convex hull.

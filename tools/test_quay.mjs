@@ -71,6 +71,10 @@ for(const [kind,x,y,width,height] of [
   if(kind==="hub"){
     const materials=new Set(),motion=new Set(),portal=HUB_MAPS[0];
     const [x0,,span]=cabin.walls[0],blocks=hubBlocks();
+    const bases=blocks.filter(b=>b.base).map(b=>b.base);
+    const blocked=(x,y)=>bases.some(b=>Math.hypot(x-b.x,y-b.y)<b.r+20);
+    assert(blocked(4820,505)&&blocked(4910,502));
+    assert(!blocked(4820,440)&&!blocked(4960,520),"rounded Kraken clearance");
     assert(mesh.lights.length<=128);
     assert(mesh.vertices.every(Number.isFinite));
     assert(mesh.sternEnd>0&&mesh.sternEnd<mesh.indices.length);

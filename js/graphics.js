@@ -19,6 +19,7 @@ export function graphics(game){
     renderer.prepareShip();
     return true;
   }).catch(error=>{failed(error);return false});
+  game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
     if(!world||!art||!Number.isFinite(w+h))return false;
     const kind=this.place==="hub"?"hub":this.mode;
