@@ -1,8 +1,9 @@
-// The art sheets all face south. Keep alpha gutters out of neighbour samples.
+// Crew atlases from tools/harbor_crew.py. Each four-row block is one view.
+const edges=Array.from({length:13},(_,i)=>i*192);
+const crewGrid=[edges,edges];
 const sheets={
   grove:null,
-  crews:null,
-  guardians:null,
+  swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
   courtyard:[[0,1536],[0,1024]],
   corsairs:[[0,418,836,1254],[0,363,744,1254]],
@@ -23,10 +24,6 @@ const pieces={
   [8,0,391,409],[411,0,434,417],[853,0,401,410],
   [0,422,411,392],[435,443,377,345],[847,418,407,400],
   [15,817,376,433],[404,826,426,407],[842,845,412,385]
-],crews:[
-  [155,105,399,444],[706,66,464,523],[708,693,490,503]
-],guardians:[
-  [0,942,309,312],[0,623,312,316]
 ],forest:[
   [5,3,402,387],[418,25,412,355],[845,33,409,343],
   [0,413,411,359],[417,397,407,393],[878,384,359,410],
@@ -39,7 +36,7 @@ let pending,ready=false;
 export function loadScenery(){
   return pending??=Promise.all(Object.entries(sheets).map(async([name,grid])=>{
     const image=new Image();
-    image.src=name==="crews"?"img/harbor-crews.png":"img/harbor/"+name+".png";
+    image.src="img/harbor/"+name+(grid===crewGrid?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
     if(!grid){
@@ -83,9 +80,11 @@ export function castShadow(c,name,n,x,y,w,h,flip=false){
   let shadow=shadows.get(key);
   if(!shadow){
     shadow=document.createElement("canvas");
-    shadow.width=shadow.height=112;
+    const crew=sheets[name]===crewGrid;
+    shadow.width=shadow.height=crew?56:112;
     const ctx=shadow.getContext("2d");
-    ctx.filter="blur(2px)";
+    if(crew)ctx.scale(.5,.5);
+    ctx.filter=crew?"blur(1px)":"blur(2px)";
     ctx.drawImage(...atlas[name][n],8,8,96,96);
     ctx.filter="none";ctx.globalCompositeOperation="source-in";
     ctx.fillStyle="#03081999";ctx.fillRect(0,0,112,112);

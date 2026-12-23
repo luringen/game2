@@ -4,7 +4,7 @@ import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from
 import {blackVortex,collapse,darkSeal,darkfall,darkLance} from "./dark-matter.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
-import {inhabitant} from "./harbor-mobs.js";
+import {inhabitant,fallenCrew} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
@@ -617,15 +617,20 @@ export function battleArt(c,g,view){
   for(const s of b.shots){
     if(s[2]==="jarl"&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
   }
+  const visiblePirates=[];
   for(const u of b.units){
     if(u.length>12){
       if(u[8])g.wickLinks.push([u[8],u[2],u[3]]);
-      if(onDeck(view,u[2],u[3],500))inhabitant(c,u,t,g);
+      if(onDeck(view,u[2],u[3],u[7]?500:250))visiblePirates.push(u);
     }else if(!view||u[8]||(Math.abs(u[2]-view.camX)<view.halfW+180&&Math.abs(u[3]-view.camY)<view.halfH+180)){
       // Preserve chains that cross the camera. Skip offscreen practice rigs.
       unit(c,u,t,g);
     }
   }
+  if(g.port)fallenCrew(c,g,b.units);
+  // Sort just the visible pirates by their feet, never the network snapshot.
+  visiblePirates.sort((a,b)=>a[3]-b[3]);
+  for(const u of visiblePirates)inhabitant(c,u,t,g);
   for(const s of b.shots)if(s[2]!=="wick"&&s[2]!=="jarl")shot(c,s,g,t);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){

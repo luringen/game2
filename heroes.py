@@ -1455,6 +1455,7 @@ class Arena:
             # Aim stays locked throughout the tell, including when a player dodges.
             if now<v["wind"]:return
             v["wind"]=0
+            v["strike"]=(now,v["a"])
             if ranged:
                 for offset in ((-.48,-.24,0,.24,.48) if boss else (0,)):
                     self.projectile(v,v["a"]+offset,"npc",16 if boss else 10,490,325,10)
@@ -1525,6 +1526,17 @@ class Arena:
                 continue
             if self.port:self.island_enemy(v,dt,crews[v["camp"]["id"]])
 
+    def crew_pose(self,v):
+        # Optional animation clock in ms. A cancelled wind-up never emits a strike.
+        pose=[v["camp"]["biome"]]
+        if v["wind"]:
+            pose.append(max(1,round((v["wind"]-self.now)*1000)))
+        elif "strike" in v:
+            at,aim=v["strike"]
+            if self.now-at<.36:
+                pose.extend((round((at-self.now)*1000),round(aim,2)))
+        return pose
+
     def snapshot(self):
         units=() if self.port and self.port.boarded else self.units
         return dict(magic=self.magic.snapshot(),
@@ -1537,7 +1549,7 @@ class Arena:
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
                             v["caught"][0]["id"] if v.get("caught") else None,
                             int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now),round(max(0,v.get("air",0)-self.now)*.75/v.get("air_duration",.75),3)]
-                           +([v["camp"]["biome"]] if self.port else [])
+                           +(self.crew_pose(v) if self.port else [])
                            for v in units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]

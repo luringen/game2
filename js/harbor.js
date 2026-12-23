@@ -3,6 +3,7 @@ import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
   loadScenery();
+  g.harborActors=new Map();
   const [floor,walls,size,,,height]=g.layout;
   g.portBlocks=[walls,g.layout[7].deckWalls].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
   g.blocks=g.baseBlocks=g.portBlocks[g.port.stage];

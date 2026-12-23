@@ -92,12 +92,23 @@ class PortTest(unittest.TestCase):
 
     def test_boss_salvo(self):
         self.encounter("warden")
+        self.assertEqual(self.sim.snapshot()["units"][0][13:], [720])
         self.a["x"]+=220
         self.sim.tick(.05,self.now+.8)
         self.assertEqual(len(self.sim.shots),5)
+        self.assertEqual(self.sim.snapshot()["units"][0][13:], [0,0])
         hp=self.a["hp"]
         for n in range(17):self.sim.tick(.05,self.now+.85+n*.05)
         self.assertEqual(self.a["hp"],hp-16)
+        self.assertEqual(len(self.sim.snapshot()["units"][0]),13)
+
+    def test_interrupted_crew_windup_has_no_strike(self):
+        v=self.encounter("raider")
+        self.assertEqual(self.sim.snapshot()["units"][0][13:], [400])
+        v["stun_end"]=self.now+1
+        self.sim.tick(.05,self.now+.45)
+        self.assertFalse(v["wind"])
+        self.assertEqual(len(self.sim.snapshot()["units"][0]),13)
 
     def test_camp_reward_and_respawn(self):
         v=self.encounter("gunner")
