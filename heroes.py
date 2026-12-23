@@ -80,6 +80,7 @@ def rewind_wait(p,now):
 def clear_darkness(p):
     dive=p.pop("dive",None)
     if dive and p.get("root")==dive["end"]:p["root"]=0
+    p.pop("step_end",None)
     p.pop("darkfall",None)
     p.pop("pistol_at",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,dread=None)
@@ -120,10 +121,10 @@ BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
 DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
 THUNDER_RADIUS = 128
-VORTEX_RADIUS, PULL_DURATION = 210, .30
-DARKFALL_WAVES = (1,2,1,2,1)
+VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
+DARKFALL_WAVES = (3,2,3,2,3)
 SHADE_DURATION = 10
-DIVE_LEG = .2
+STEP_WINDOW, STEP_LOCK, DIVE_LEG = 2, .5, .2
 
 def spec(p,slot):
     if p["look"]=="wraith" and slot in WRAITH:return WRAITH[slot]
@@ -178,6 +179,9 @@ def disoriented(p,now):
 
 def in_shadowform(p,now):
     return now<p.get("shade_end",0)
+
+def shadowstep(p,now):
+    return now+1e-8<p.get("step_end",0)
 
 def draining(p,now):
     return now<p.get("drain_end",0)
@@ -237,6 +241,9 @@ def public(p,now):
     if p["look"]=="king":
         darkness=dict(shade=left(p["shade_end"]))
         if storm:=p.get("darkfall"):darkness["darkfall"]=left(storm["start"]+len(DARKFALL_WAVES))
+        if shadowstep(p,now) and not p.get("dive"):
+            darkness["stepLeft"]=left(p["step_end"])
+            wait=left(p["step_end"]-STEP_WINDOW+STEP_LOCK)
         if dive:=p.get("dive"):
             darkness["diveLeft"]=round(max(0,dive["end"]-now),3)
             darkness["surfacing"]=dive["swapped"]
@@ -304,8 +311,10 @@ class Arena:
     def targets(self,p,include_dodge=False):
         if not self.practice:
             for v in self.room["players"].values():
-                if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and (include_dodge or not v["dodge"]):
-                    yield v
+                if v is p or not v["alive"] or v["safe"]>self.now:continue
+                if shadowstep(v,self.now) or active(v,"astra",self.now):continue
+                if p.get("npc") and v.get("hidden",0)>self.now:continue
+                if include_dodge or not v["dodge"]:yield v
         if not p.get("npc"):
             for v in self.units:
                 if v["hp"]>0:yield v
@@ -333,7 +342,7 @@ class Arena:
 
     def hit(self,p,v,damage,slot,a):
         now=self.now
-        if v["hp"]<=0:return False
+        if v["hp"]<=0 or shadowstep(v,now):return False
         if self.api.allies(p,v):return False
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         hp_before=v["hp"]
@@ -428,6 +437,16 @@ class Arena:
             if self.valid_gate(*point):return point
             d-=10
 
+    def recast_step(self,p,a,d):
+        if self.now+1e-8<p["step_end"]-STEP_WINDOW+STEP_LOCK:return
+        # Sample the cursor only on the second press. A blocked landing may
+        # be retried during the window without consuming a second cooldown.
+        point=self.shadow_destination(p,a,arcana.clamp(d,spec(p,"move")[2]))
+        if not point:return
+        end=self.now+2*DIVE_LEG
+        p.pop("seat",None)
+        p.update(root=end,step_end=end,rope=None,hook_until=0,dive=dict(point=point,end=end,swapped=False))
+
     def king_spell(self,p,slot,a,d,cd,length):
         now=self.now
         if slot=="q":
@@ -436,21 +455,17 @@ class Arena:
                 p["cd"]["s"]=now+M2_COOLDOWN/2
         elif slot=="r":
             if p.get("darkfall"):return
-            # Keep at least one wave between direct marks so a stun can't chain them.
-            first,second=sorted(random.sample(range(len(DARKFALL_WAVES)-1),2))
-            p["darkfall"]=dict(start=now,wave=0,aim=a,direct=(first,second+1))
+            p["darkfall"]=dict(start=now,wave=0,aim=a)
             self.darkfall_wave(p,p["darkfall"])
-        else:
-            point=pos(p) if slot=="e" and d<=0 else self.shadow_destination(p,a,arcana.clamp(d,length))
+        elif slot=="e":
+            point=pos(p) if d<=0 else self.shadow_destination(p,a,arcana.clamp(d,length))
             if not point:return
-            if slot=="e":
-                self.zones.append(dict(p=p,slot="blackVortex",x=point[0],y=point[1],
-                                       r=VORTEX_RADIUS,end=now+1))
-                self.emit("gather",id=p["id"],look="king")
-            else:
-                end=now+2*DIVE_LEG
-                p.pop("seat",None)
-                p.update(root=end,rope=None,hook_until=0,dive=dict(point=point,end=end,swapped=False))
+            zone=dict(p=p,slot="blackVortex",x=point[0],y=point[1],r=VORTEX_RADIUS,end=now+1)
+            self.zones.append(zone)
+            self.black_vortex(zone)
+            self.emit("gather",id=p["id"],look="king")
+        else:
+            p["step_end"]=now+STEP_WINDOW
         self.start_cooldown(p,slot,cd)
 
     def darkfall_wave(self,p,storm):
@@ -459,22 +474,34 @@ class Arena:
         nearby=[v for v in self.targets(p) if not self.api.allies(p,v)
                 and dist(pos(p),pos(v))<=reach and v.get("hidden",0)<=self.now]
         targets=[v for v in nearby if not v.get("npc")] or nearby
-        random.shuffle(targets)
+        count=DARKFALL_WAVES[wave]
+        # Pick live targets afresh each wave. Keep the 1s warning fixed in
+        # world space and leave room for at least one flanking seal.
+        center=pos(p)
+        weakest=nearest=center
+        direct=0
+        if targets:
+            nearest=pos(min(targets,key=lambda v:(dist(center,pos(v)),v["hp"])))
+            weakest=pos(min(targets,key=lambda v:(v["hp"],dist(center,pos(v)))))
+            direct=2 if count==3 and dist(weakest,nearest)>2*THUNDER_RADIUS else 1
         marks=[]
-        for i in range(DARKFALL_WAVES[wave]):
-            target=pos(targets[i%len(targets)]) if targets else pos(p)
-            # Sample fresh positions for each wave, then freeze the marks for the whole tell.
-            direct=bool(targets) and i==0 and wave in storm["direct"]
-            angle=storm["aim"]+wave*2.4+i*pi+random.uniform(-1.3,1.3)
-            for attempt in range(16):
-                # Search a wider arc if a wall or the other seal blocks the first choices.
-                radius=random.uniform(135,210) if targets else random.uniform(165,420)
-                if marks and dist(target,marks[0])<THUNDER_RADIUS:radius+=130
-                point=target if direct and not attempt else arcana.point(target,angle+attempt*2.4,radius)
-                if (dist(pos(p),point)<=reach and all(dist(point,m)>2*THUNDER_RADIUS for m in marks)
+        for i in range(count):
+            target=nearest if i==1 else weakest
+            angle=storm["aim"]+wave*2.4+i*2*pi/count+random.uniform(-1,1)
+            for attempt in range(36):
+                if i<direct and not attempt:
+                    point=target
+                else:
+                    # Search wider rings if cover blocks the first arc.
+                    anchor=target if attempt<12 else center
+                    if attempt>=24:radius=random.uniform(420,reach)
+                    elif any(dist(anchor,m)<THUNDER_RADIUS for m in marks):radius=random.uniform(265,340)
+                    else:radius=random.uniform(145,245)
+                    point=arcana.point(anchor,angle+attempt*2.4,radius)
+                if (dist(center,point)<=reach and all(dist(point,m)>2*THUNDER_RADIUS for m in marks)
                         and self.valid_gate(*point)):break
             else:
-                point=target if target not in marks and self.valid_gate(*target) else pos(p)
+                point=center
             marks.append(point)
             self.zones.append(dict(p=p,slot="darkfall",x=point[0],y=point[1],r=THUNDER_RADIUS,
                                    end=storm["start"]+wave+1,damage=damage))
@@ -506,7 +533,9 @@ class Arena:
             if p.get("stun_end",0)>now or (slot=="e" and (p["dodge"] or p.get("caught"))):return
             if slot in ("a","s","e") and p["blade_busy"]>now+1e-8:return
             if slot=="q" and (not p["fury"] or p["feast_at"]):return
-        if key=="king" and slot=="move" and (p["dodge"] or p.get("caught") or p.get("stun_end",0)>now):return
+        if key=="king" and slot=="move":
+            if p["dodge"] or p.get("caught") or p.get("stun_end",0)>now:return
+            if shadowstep(p,now):return self.recast_step(p,a,d)
         if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
         if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
         if key=="jarl" and slot in TEMPEST_FORMS:
@@ -1073,19 +1102,30 @@ class Arena:
         z["inside"]=inside
         return now+1e-7<z["end"]
 
+    def vortex_targets(self,z):
+        for v in self.targets(z["p"]):
+            if self.api.allies(z["p"],v) or dist(pos(v),pos(z))>z["r"]:continue
+            if self.api.clear_shot(self.room,pos(z),pos(v)):yield v
+
     def black_vortex(self,z):
         age=self.now-z["end"]
-        if age < -1e-8:return True
+        if age < -1e-8:
+            # Use the existing slow on contact, including late arrivals.
+            # It wears off at collapse and never shortens a longer debuff.
+            for v in self.vortex_targets(z):
+                v["brine"]=max(v.get("brine",0),z["end"])
+            return True
         if "caught" not in z:
             # Decide membership once, at collapse. Late arrivals walk through.
             owner=z["p"]
-            z["caught"]=[v for v in self.targets(owner) if not self.api.allies(owner,v)
-                         and dist(pos(v),pos(z))<=z["r"] and self.api.clear_shot(self.room,pos(z),pos(v))]
+            z["caught"]=list(self.vortex_targets(z))
             z["progress"]=0
             self.emit("collapse",id=owner["id"],look="king",x=z["x"],y=z["y"],r=z["r"])
+            until=z["end"]+PULL_DURATION+VORTEX_STUN
             for v in z["caught"]:
                 if v.get("training_bot"):v["returning"]=True
-                v.update(rope=None,hook_until=0,root=max(v.get("root",0),z["end"]+PULL_DURATION))
+                v.update(rope=None,hook_until=0,caught=None,flight_end=0,vortex_end=0,
+                         stun_end=max(v.get("stun_end",0),until),root=max(v.get("root",0),until))
         u=arcana.clamp(age/PULL_DURATION,1)
         progress=u*u*(3-2*u)
         for v in z["caught"]:

@@ -413,7 +413,7 @@ export async function makeCaptain(hero,game){
     const motion=move(f,t,a);
     const {pose,power,tip,leap,cut,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
-    const black=profile.pistol&&f.hero?.diveLeft>0;
+    const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
     const depth=profile.pistol?submersion(f,t):0;
     const drop=depth*(2.35+hover);
     // Only the static practice dummies can skip a skinning pass. The

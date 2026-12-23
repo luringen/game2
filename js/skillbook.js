@@ -6,9 +6,9 @@ export const arsenal = {
     ["Deathless","Passive. Survive lethal damage at 1 HP for 3s. Each soul heals 8 HP at the end.",60,"curse"]],
   "king":[
     ["Shadowform","For 10s gain 15% movement speed and halve Dark Matter's cooldown.",20,"shade"],
-    ["Black Vortex","After 1s, pull enemies still within 210 of the center inward. Range 720.",8,"singularity"],
-    ["Darkfall","Seven eruptions in 5s. Each gives 1s warning, deals 44 damage (+10 airborne) and stuns for 0.8s.",40,"darkfall"],
-    ["Shadowstep","Dive to your aim point up to 720 away in 0.4s. You can still take damage.",6,"vortex"]],
+    ["Black Vortex","Slow by 37% for 1s. Pull enemies still inside to the center and stun them there for 1.5s.",8,"singularity"],
+    ["Darkfall","13 eruptions in 5s target low-HP and nearby foes. 44 damage (+10 airborne) and 0.8s stun each.",40,"darkfall"],
+    ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
   "ember":[["Cinderfall","After 1s, erupt in flame for 20 damage and stun enemies for 0.8s.",5,"eruption"],["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[

@@ -198,6 +198,11 @@ export function abilities(h){
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
+  if(state?.stepLeft){
+    const left=Math.max(0,state.stepLeft-elapsed),wait=Math.max(0,state.hook-elapsed);
+    Object.assign(list.at(-1),{on:true,cd:wait,timer:(wait||left).toFixed(1),
+      recast:wait?"SHIFT":"TELEPORT",fill:wait?1-wait/.5:left/1.5});
+  }
   if(state?.diveLeft){
     const left=Math.max(0,state.diveLeft-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
@@ -429,6 +434,12 @@ function bar(c,h,w,height){
   if(practice)c.translate(0,26);
   const primary=k.basic;
   if(s.diveLeft)label(c,"SHADOWSTEP",0,-137,14,"#d1daff",455);
+  else if(s.stepLeft){
+    const elapsed=Math.max(0,h.time-f.heroAt);
+    const wait=Math.max(0,s.hook-elapsed),left=Math.max(0,s.stepLeft-elapsed);
+    const hint=wait?"TELEPORT IN "+wait.toFixed(1)+"s":"SHIFT AGAIN TO TELEPORT  ·  "+left.toFixed(1)+"s";
+    label(c,"IMMUNE  ·  "+hint,0,-137,14,"#d1daff",455);
+  }
   else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
   else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#ff8b89",455);
   else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#ff8b89",455);

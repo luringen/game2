@@ -838,7 +838,7 @@ def storm_tick(room,now):
             vortices.append([x,y])
     room["weather"]=[round(age,3),[[x,y,round(at,3)] for x,y,at,_ in slams],vortices,duration]
     def vulnerable(p):
-        return p["alive"] and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
+        return p["alive"] and not p["dodge"] and not heroes.shadowstep(p,now) and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
     for slam in slams:
         x,y,at,done=slam
         if done or age<at:continue
@@ -1627,7 +1627,7 @@ def apply_lifesteal(room,attacker,lost,now):
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
     if attacker and victim is not attacker and allies(victim,attacker):return
-    if not victim["alive"]:return
+    if not victim["alive"] or heroes.shadowstep(victim,combat_time(room)):return
     if heroes.active(victim,"astra",combat_time(room)):return
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))

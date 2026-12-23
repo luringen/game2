@@ -142,7 +142,7 @@ export function submersion(f,t){
 }
 
 export function shadowPool(c,f,t,depth,front){
-  const fade=Math.min(1,Math.max(0,f.hero.diveLeft-(t-f.heroAt))*14);
+  const fade=Math.min(1,Math.max(0,(f.hero.diveLeft||f.hero.stepLeft)-(t-f.heroAt))*14);
   const radius=23+7*depth+sin(t*5);
   c.save();
   c.translate(0,20);

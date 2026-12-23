@@ -2582,7 +2582,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.restore();
 
   ctx.save();
-  if (f.invuln > 0) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
+  if (f.invuln > 0&&!f.hero?.stepLeft&&!f.hero?.diveLeft) ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 26));
   const impact=f.hitDirection!=null?Math.sin(flash*Math.PI)*6:0;
   ctx.translate(f.x+impact*Math.cos(f.hitDirection||0),f.y+bob+impact*Math.sin(f.hitDirection||0));
   if(impact)ctx.rotate(Math.sin(f.hitDirection-f.angle)*impact*.017);
@@ -2653,6 +2653,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   }else{
     // Keep the illustrated fallback recognisable while WebGL loads.
     if(look.key==="jarl")ctx.filter=tempestForm(f).portrait;
+    if(f.hero?.stepLeft||f.hero?.diveLeft)ctx.filter="brightness(0)";
     if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
     if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);
     else if(armed){
@@ -2695,11 +2696,12 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.translate(-f.x,-plateY);
   if(f.hero?.dread)dreadMark(ctx,f.x,plateY-((f.hero.shade||f.hero.blood||f.hero.deathless)?49:24),time);
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
-  if(f.hero?.deathless||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
+  if(f.hero?.deathless||f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
     ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
     const y=plateY-(f.stun||f.brine?35:17);
-    const text=f.hero.deathless?"DEATHLESS "+Math.max(0,f.hero.deathless-(time-f.heroAt)).toFixed(1)+"s":f.hero.diveLeft?"SHADOWSTEP":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
+    const text=f.hero.deathless?"DEATHLESS "+Math.max(0,f.hero.deathless-(time-f.heroAt)).toFixed(1)+"s":
+      f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
     if(f.hero.blood)ctx.fillStyle="#ff938c";
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }

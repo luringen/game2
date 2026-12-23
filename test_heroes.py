@@ -1221,14 +1221,25 @@ class Deathmatch(TestCase):
         heroes.reset(p)
         return p
 
-    def test_aimed_shadowstep_is_fast_and_vulnerable(self):
+    def test_shadowstep_protection_and_second_aim(self):
         p=self.spawn_king()
         hp=p["hp"]
+        start=self.now
+        self.sim.cast(p,"move",math.pi,500)
+        hud=heroes.public(p,self.now)
+        self.assertEqual((hud["hook"],hud["stepLeft"]),(.5,2))
+        self.assertNotIn(p,list(self.sim.targets(self.rook)))
+        self.assertFalse(self.sim.hit(self.rook,p,10,"a",0))
+        server.hurt_player(self.room,p,self.rook,500)
+        self.assertEqual(p["hp"],hp)
+        self.advance(9)
+        self.sim.cast(p,"move",math.pi,100)
+        self.assertNotIn("dive",p)
+        self.advance()
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
         self.sim.cast(p,"move",0,200)
-        self.assertEqual(heroes.public(p,self.now)["hook"],6)
         self.assertEqual(heroes.public(p,self.now)["diveLeft"],.4)
-        self.assertIn(p,list(self.sim.targets(self.rook)))
-        self.sim.hit(self.rook,p,10,"a",0)
+        self.assertEqual(p["cd"]["move"],start+6)
         self.sim.cast(p,"dash",0)
         self.assertFalse(p["dodge"])
         self.advance(3)
@@ -1237,18 +1248,38 @@ class Deathmatch(TestCase):
         self.assertEqual(heroes.pos(p),(1300,1220))
         self.assertTrue(heroes.public(p,self.now)["surfacing"])
         server.hurt_player(self.room,p,self.rook,5)
-        self.assertEqual(p["hp"],hp-15)
+        self.assertEqual(p["hp"],hp)
         self.advance(4)
         self.assertFalse(heroes.stationary(p,self.now))
+        self.assertIn(p,list(self.sim.targets(self.rook)))
+        server.hurt_player(self.room,p,self.rook,5)
+        self.assertEqual(p["hp"],hp-5)
         self.sim.cast(p,"move",0,100)
         self.assertNotIn("dive",p)
+        self.assertFalse(heroes.shadowstep(p,self.now))
+
+    def test_shadowstep_expires_without_a_second_press(self):
+        p=self.spawn_king()
+        origin=heroes.pos(p)
+        self.sim.cast(p,"move",0,240)
+        self.advance(39)
+        self.assertTrue(heroes.shadowstep(p,self.now))
+        self.advance()
+        self.assertFalse(heroes.shadowstep(p,self.now))
+        self.assertAlmostEqual(heroes.public(p,self.now)["hook"],4)
+        self.sim.cast(p,"move",0,310)
+        self.advance(10)
+        self.assertEqual(heroes.pos(p),origin)
+        self.assertNotIn("stepLeft",heroes.public(p,self.now))
 
     def test_shadowstep_validates_destination_twice(self):
         p=self.spawn_king()
+        self.sim.cast(p,"move",0,100)
+        self.advance(10)
         with patch.object(self.sim,"blocked",return_value=True):
             self.sim.cast(p,"move",0,400)
             self.assertNotIn("dive",p)
-            self.assertNotIn("move",p["cd"])
+            self.assertTrue(heroes.shadowstep(p,self.now))
         with patch.object(self.sim,"valid_gate",side_effect=lambda x,y:x<1800):
             self.sim.cast(p,"move",0,3000)
             self.assertEqual(p["dive"]["point"],(1790,1220))
@@ -1257,6 +1288,7 @@ class Deathmatch(TestCase):
         self.assertEqual(heroes.pos(p),(1100,1220))
         self.sim.clear_attacks(p)
         self.assertNotIn("dive",p)
+        self.assertFalse(heroes.shadowstep(p,self.now))
         self.assertEqual(p["root"],0)
 
     def test_king_vortex_captures_only_enemies_inside_at_one_second(self):
@@ -1267,6 +1299,9 @@ class Deathmatch(TestCase):
         self.hex.update(x=1390,dodge=False)
         self.sim.cast(p,"e",0,240)
         self.assertEqual(p["cd"]["e"],self.now+8)
+        self.assertEqual(self.hex["brine"],self.now+1)
+        self.assertFalse(self.hex.get("stun_end",0)>self.now)
+        for other in (p,self.pearl,v):self.assertLessEqual(other.get("brine",0),self.now)
         self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["blackVortex",1340,1220,210,1])
         self.advance(19)
         self.assertEqual(self.hex["x"],1390)
@@ -1281,14 +1316,25 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(v["x"],1270)
         self.advance(3)
         self.assertAlmostEqual(v["x"],1340)
+        self.assertAlmostEqual(v["stun_end"],self.now+1.5)
+        self.assertEqual(v["stun_end"],v["root"])
+        self.assertFalse(heroes.in_vortex(v,self.now))
+        self.assertLessEqual(self.hex.get("stun_end",0),self.now)
         self.assertEqual((self.pearl["x"],self.hex["x"],p["x"]),(1210,1390,1100))
         self.assertFalse(self.sim.zones)
+        self.advance(29)
+        self.sim.cast(v,"a",0)
+        self.assertFalse(self.sim.shots)
+        self.sim.now=v["stun_end"]
+        self.sim.cast(v,"a",0)
+        self.assertEqual(len(self.sim.shots),1)
 
     def test_vortex_respects_cover_and_dodge(self):
         p=self.spawn_king()
-        self.sim.cast(p,"e",0,220)
         self.hex.update(dodge=True,dash_end=self.now+2)
         with patch.object(server,"clear_shot",side_effect=lambda room,a,b:b[0]!=1180):
+            self.sim.cast(p,"e",0,220)
+            for other in (self.rook,self.hex):self.assertLessEqual(other.get("brine",0),self.now)
             self.advance(27)
         self.assertEqual((self.rook["x"],self.hex["x"]),(1180,1260))
         self.assertAlmostEqual(self.pearl["x"],1320)
@@ -1312,11 +1358,11 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"s",0)
         self.assertEqual(heroes.public(p,self.now)["sniper"],2.8)
 
-    def test_darkfall_five_waves_and_seven_fixed_marks(self):
+    def test_darkfall_five_waves_and_thirteen_fixed_marks(self):
         p=self.spawn_king()
         v=self.rook
         self.hex["team"]=self.pearl["team"]=p["team"]="crew"
-        v.update(x=1400,dodge=False)
+        v.update(x=1400,dodge=False,hp=500)
         start=self.now
         with patch.object(self.sim,"emit") as emit:
             self.sim.cast(p,"r",0)
@@ -1324,7 +1370,7 @@ class Deathmatch(TestCase):
             self.assertEqual(p["cd"]["r"],start+40)
             self.assertEqual(heroes.public(p,start)["darkfall"],5)
             marks=[]
-            for wave,count in enumerate((1,2,1,2,1)):
+            for wave,count in enumerate((3,2,3,2,3)):
                 zones=self.sim.snapshot()["zones"]
                 self.assertEqual(len(zones),count)
                 self.assertTrue(all(z[1]=="darkfall" and z[4:6]==[128,1] for z in zones))
@@ -1334,8 +1380,9 @@ class Deathmatch(TestCase):
                 self.advance(19)
                 self.assertEqual([tuple(z[2:4]) for z in self.sim.snapshot()["zones"]],points)
                 self.advance()
-            self.assertEqual(len([e for e in emit.call_args_list if e.args[0]=="darkfall"]),7)
-        self.assertEqual(marks.count((1400,1220)),2)
+            self.assertEqual(len([e for e in emit.call_args_list if e.args[0]=="darkfall"]),13)
+        self.assertEqual(marks.count((1400,1220)),5)
+        self.assertEqual(v["hp"],500-44*5)
         self.assertFalse(self.sim.zones)
         self.assertNotIn("darkfall",p)
 
@@ -1345,8 +1392,7 @@ class Deathmatch(TestCase):
         self.hex["team"]=self.pearl["team"]=p["team"]="crew"
         v.update(x=1400,dodge=False)
         hp=v["hp"]
-        with patch.object(heroes.random,"sample",return_value=[0,1]):
-            self.sim.cast(p,"r",0)
+        self.sim.cast(p,"r",0)
         self.advance(19)
         self.assertEqual(v["hp"],hp)
         self.advance()
@@ -1357,6 +1403,18 @@ class Deathmatch(TestCase):
         self.advance(20)
         self.assertTrue(all(math.dist(heroes.pos(z),heroes.pos(p))<=850 for z in self.sim.zones))
         self.assertEqual(v["hp"],hp-44)
+
+    def test_darkfall_targets_lowest_health_and_nearest_each_wave(self):
+        p=self.spawn_king()
+        self.rook.update(x=1200,hp=125,dodge=False)
+        self.hex.update(x=1690,hp=70,dodge=False)
+        self.pearl.update(x=1400,hp=110,dodge=False)
+        self.sim.cast(p,"r",0)
+        marks=[heroes.pos(z) for z in self.sim.zones]
+        self.assertEqual(marks[:2],[heroes.pos(self.hex),heroes.pos(self.rook)])
+        self.pearl.update(hp=10)
+        self.advance(20)
+        self.assertEqual(heroes.pos(self.sim.zones[0]),heroes.pos(self.pearl))
 
     def test_darkfall_empty_deck_and_cleanup(self):
         p=self.spawn_king()
