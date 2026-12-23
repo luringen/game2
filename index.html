@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/dreadwake.css" />
+  <link rel="stylesheet" href="css/crew.css" />
 </head>
 <body>
   <output id="frame-meter" hidden aria-live="off"></output>
@@ -30,7 +31,16 @@
       <output id="error" role="status"></output>
     </form>
     <section id="picker" hidden aria-label="Choose your pirate">
-      <img id="storm-portrait" src="img/tempest-face.png" alt="Tempest" draggable="false">
+      <div id="showcase">
+        <div class="dais">
+          <div class="porthole"></div>
+          <div class="plinth"></div>
+          <canvas width="1140" height="760" aria-hidden="true"></canvas>
+          <h1>Tempest</h1>
+          <button id="details" aria-haspopup="dialog"></button>
+        </div>
+        <div class="muster">
+          <div class="roll-title">Pirate roster</div>
       <nav id="pirate-choice" aria-label="Choose pirate">
         <button type="button" data-pirate="jarl" aria-pressed="true">Tempest</button>
         <button type="button" data-pirate="rift" aria-pressed="false">Ghoststep</button>
@@ -40,10 +50,10 @@
         <button type="button" data-pirate="king" aria-pressed="false">Crimson King</button>
         <button type="button" data-pirate="wraith" aria-pressed="false">Wraith</button>
       </nav>
-      <h1>Tempest</h1>
+        </div>
+      </div>
       <button id="back-name">Back</button>
-      <button id="play">Play as Tempest</button>
-      <button id="details" aria-haspopup="dialog"></button>
+      <button id="play">Lock In</button>
       <p id="status" role="status"></p>
     </section>
   </div>

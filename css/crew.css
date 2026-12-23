@@ -1,0 +1,120 @@
+/* The frame and header belong to the original 1672 by 941 title artwork.
+   The ship's interior is opaque even while the models are loading. */
+#lobby #picker #showcase {
+  inset:14.8% 8.6% 15.9%;display:grid;grid-template-columns:52% 48%;
+  background:linear-gradient(100deg,#191526,#060f1b 40%,#04121f 70%,#071828);
+  border:.14cqw solid #a17338;border-radius:1cqw;
+  box-shadow:0 0 0 .25cqw #080b11,0 1cqw 2cqw #000d,inset 0 0 0 .25cqw #131f29,inset 0 0 0 .32cqw #775737;
+}
+#showcase * {box-sizing:border-box}
+#showcase canvas {position:static;display:block;pointer-events:none;background:transparent;box-shadow:none;border:0;border-radius:0}
+#showcase button {all:unset;box-sizing:border-box;cursor:pointer}
+#showcase .dais {
+  position:relative;overflow:hidden;margin:.4cqw;border-right:1px solid #8b6133;
+  background:linear-gradient(0deg,#060d18 9%,#050d18ba 33%,transparent 55%,#01061066),
+    radial-gradient(ellipse at 50% 40%,#0b5669,#020817 75%);
+}
+#showcase .porthole {
+  position:absolute;top:3%;left:18%;width:64%;aspect-ratio:1;border-radius:50%;
+  background:linear-gradient(180deg,#0d274633,#001427a6 80%),url("../img/temple/cavern.webp") center / cover;
+  border:.3cqw solid #b58950;box-shadow:0 0 0 .3cqw #192435,0 0 0 .42cqw #77532a,0 0 0 .8cqw #010a1388,
+    0 0 0 .87cqw #79644b,0 0 4cqw #0d749284,inset 0 0 2cqw .6cqw #020911;
+}
+#showcase .porthole:before {
+  content:"";position:absolute;inset:-1.6cqw;border-radius:50%;
+  background:repeating-conic-gradient(#dbb66a 0deg .45deg,transparent .6deg 6deg);
+  mask:radial-gradient(closest-side,transparent 95%,black 95.1% 98%,transparent 98.1%);
+}
+#showcase .porthole:after {
+  content:"";position:absolute;inset:0;border-radius:50%;opacity:.48;
+  background:radial-gradient(closest-side,var(--aura),transparent);
+}
+#showcase .plinth {
+  position:absolute;top:54%;left:15%;width:70%;height:18%;border-radius:50%;
+  background:radial-gradient(ellipse at center,#010611b0 10%,#142c36ad 47%,#12203055 69%,#040810 70%),url("../img/temple/rose.webp") center/100% 100% #112531;
+  border:.16cqw solid #b48b50;box-shadow:0 .6cqw #0a1121,0 .7cqw #795333,0 1cqw .7cqw #000c;
+}
+#showcase .dais > canvas {position:absolute;width:100%;height:auto;inset:0}
+#lobby #picker #showcase h1 {
+  all:unset;position:absolute;inset:74% 0 auto;text-align:center;
+  font:bold 2.3cqw/1 Georgia;color:#ffdd91;text-shadow:0 .14cqw #5e3414,0 0 .7cqw black;
+}
+#showcase h1:before {display:none}
+#lobby #picker #details {
+  position:absolute;inset:82% 4% 1%;display:flex;align-items:center;justify-content:center;gap:.62cqw;
+  color:#efd399;font:bold .77cqw Georgia;
+}
+#showcase #details canvas {width:4cqw;height:3.8cqw;margin-bottom:.16cqw}
+#showcase #details span {text-align:center;transition:filter .15s,transform .15s}
+#showcase #details span:hover {transform:translateY(-.22cqw);filter:brightness(1.35)}
+#showcase .muster {display:grid;grid-template-rows:10% 1fr;padding:0 1.65cqw 1cqw 1.3cqw;min-height:0}
+#showcase .roll-title {display:flex;align-items:center;gap:1cqw;letter-spacing:.18em;text-transform:uppercase;
+  font:bold 1.15cqw Georgia;color:#fce5b5}
+#showcase .roll-title:before,#showcase .roll-title:after {content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#ba894a)}
+#showcase .roll-title:after {transform:rotate(180deg)}
+#showcase #pirate-choice {display:grid;grid-template:1.26fr repeat(4,1fr) .83fr/repeat(6,1fr);
+  gap:.52cqw;min-height:0}
+#showcase #pirate-choice>* {
+  position:relative;display:grid;place-items:center;min-height:0;min-width:0;overflow:hidden;
+  border:.12cqw solid #a27b46;border-radius:.54cqw;
+  box-shadow:0 .17cqw .22cqw #000b,inset 0 0 .2cqw #ffe19a60;
+  background:radial-gradient(ellipse at bottom,var(--gem),#091328 78%);
+}
+#showcase #pirate-choice img {position:absolute;top:-2%;height:92%;width:100%;object-fit:contain}
+#showcase #pirate-choice span {position:absolute;bottom:0;background:#040d18f2;
+  width:100%;text-align:center;font:bold .76cqw/1.6 Georgia;color:#ffe1ad;border-top:1px solid #937043}
+#showcase #pirate-choice .sealed {
+  background:linear-gradient(135deg,#14212f,#0a121f 60%,#122030);
+  border:1px solid #344051;box-shadow:inset 0 0 .2cqw #0007;
+}
+#showcase .sealed:before {
+  content:"";position:absolute;inset:6%;opacity:.72;
+  background:center/contain no-repeat url("../img/crew-seal.svg");
+}
+#showcase #pirate-choice [data-pirate="wraith"] {
+  grid-column:1/-1;background:linear-gradient(108deg,#02141e,#0f574e,#071c22 60%,#0a403b);
+}
+#showcase #pirate-choice [data-pirate="wraith"] img {left:27%;top:-6%;height:139%;width:auto}
+#showcase #pirate-choice [data-pirate="wraith"] span {
+  position:relative;font-size:1.16cqw;letter-spacing:.08em;background:none;border:0;
+}
+#showcase #pirate-choice [data-pirate="king"] span {font-size:.68cqw;line-height:1.78}
+#showcase #pirate-choice [data-pirate="ember"] img {transform:scale(1.21) translateY(-2%)}
+#showcase #pirate-choice button:enabled:hover {filter:brightness(1.25);transform:translateY(-.1cqw)}
+#showcase #pirate-choice button[aria-pressed=true] {
+  border-color:#fff2a1;box-shadow:0 0 0 .1cqw #3fffea,0 0 1cqw #35f5ff99,inset 0 0 .8cqw #5cffefaa;
+}
+#showcase #pirate-choice button[aria-pressed=true] span {color:#81ffec}
+#showcase #pirate-choice button:focus-visible {outline:.15cqw solid white;outline-offset:.15cqw}
+#lobby #picker #back-name {left:8.2%;top:87.2%;width:8%;height:6.5%;color:transparent;cursor:pointer}
+#lobby #picker #play {left:40.45%;top:87.75%;width:19%;height:5.45%;cursor:pointer;
+  background:linear-gradient(#00141b,#043747 45%,#021c26);text-align:center;
+  font:bold 2cqw/3cqw Georgia;color:#ffe8a6;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 .14cqw #542a11}
+#lobby #picker #play:hover {filter:brightness(1.35)}
+#lobby #picker #status:not(:empty) {z-index:4}
+
+/* The same navy lacquer, brass lips and aqua selection across dialogs. */
+body dialog:is(#modes,#records,.sea-menu) {
+  background:linear-gradient(180deg,#0d2132eb,#040c17fa 65%),url("../img/temple/cavern.webp") center/cover;
+  color:#e4edf1;border:2px solid #c5985e;border-radius:16px;
+  box-shadow:inset 0 0 0 4px #07111c,inset 0 0 0 5px #90633388,0 16px 70px #000b;
+}
+body dialog:is(#modes,#records,.sea-menu) h2 {color:#ffe2a1;font-family:Georgia,serif;text-shadow:0 2px 2px #251208}
+body :is(#records,#modes,.sea-menu,#victory-actions) button,
+body :is(#stats,#outfit) {
+  border-radius:8px;color:#ffecc7;background:linear-gradient(#173346,#07111d 60%);
+  border:1px solid #b78a4c;box-shadow:inset 0 1px #ffefce38,0 3px 6px #0207149e;font-family:Georgia,serif;
+}
+body #modes [data-mode],body #records nav button {
+  background:linear-gradient(130deg,#142c40,#0b1928);
+  color:#ffebb9;border-radius:9px;border-color:#976b3c;font-family:Georgia,serif;
+}
+body #modes [data-mode]:is(:focus,:hover),body #records nav [aria-pressed=true],
+body :is(#records,.sea-menu,#victory-actions) button:hover {
+  background:linear-gradient(#134550,#092532);box-shadow:inset 0 0 18px #29efd419;
+  border-color:#4cd8cd;color:#84fff5;transform:none;
+}
+body #records tr:nth-child(even) {background:#6489a714}
+body #records tr:hover {background:#20938c26}
+body #records th {color:#ffdc94}
+body #victory-actions #continue-game {padding:10px 24px;font-weight:bold}

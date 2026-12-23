@@ -9,6 +9,7 @@ import { installTouch } from "./touch.js";
 import { DM_H, nearbyMap, overGate } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
+import { createShowcase } from "./picker.js";
 import { icons } from "./hud.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
@@ -306,18 +307,14 @@ for(const button of choices)button.onclick=()=>{
   if(!connecting)selectLook(LOOKS[button.dataset.pirate]);
 };
 const ability=document.querySelector("#details");
+const showcase=createShowcase(picker,lobby,calmInput);
 function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
-  const portrait=picker.querySelector("#storm-portrait");
-  portrait.src=look.key==="wraith"?"img/wraith-face.png":look.key==="king"?"img/king-face.png":look.key==="corsair"?"img/corsair-face.png":look.key==="ember"?"img/ember-face.png":look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
-  portrait.alt=look.name;
-  picker.querySelector("h1").textContent=look.name;
-  picker.querySelector("#play").textContent="Play as "+look.name;
+  showcase.select(look);
   guide.style.setProperty("--shot",look.body);
   guide.querySelector("h2").textContent=look.name;
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
-  const card=document.createElement("span");
   summary.replaceChildren();
   const stats=document.createElement("p");
   stats.textContent=look.key==="wraith"?"M1  Spectral Slash   ·   Space  Dash":"M1  "+kit.basic+"   ·   M2  "+kit.secondary;
@@ -353,12 +350,8 @@ function selectLook(look) {
     pen.lineWidth=2;
     pen.stroke(new Path2D(icons[icon]));
     row.append(glyph,title,body);summary.append(row);
-    const hotkey=document.createElement("b"),label=document.createElement("i");
-    hotkey.textContent=key;label.textContent=name;
-    card.append(hotkey,glyph,label);
   }
   ability.setAttribute("aria-label",look.name+" · Show ability details");
-  ability.replaceChildren(card);
 }
 
 selectLook(selected);

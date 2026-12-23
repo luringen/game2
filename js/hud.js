@@ -205,7 +205,6 @@ export function abilities(h){
   }
   return list;
 }
-const slotArt=["blade","ward","flintlock","bullet","shield","dash"];
 let scene,sceneKey;
 function crewArt(look){
   if(look.key==="wraith"||look.key==="king"||look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
@@ -281,6 +280,55 @@ function lobbyTitle(c,w){
   }
   c.restore();
 }
+// The action bar and the roster share the same glyphs. Bake small metal
+// surrounds once instead of building gradients and bloom every frame.
+const medallions=new Map();
+export function skillArt(c,a,i,x,y,hero,col){
+  if(hero==="jarl"&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
+  const key=a.icon||a.id;
+  const stamp=key+col;
+  let art=medallions.get(stamp);
+  if(!art){
+    art=document.createElement("canvas");
+    art.width=152;art.height=144;
+    const p=art.getContext("2d");
+    p.scale(2,2);
+    function bevel(inset,colors){
+      const g=p.createLinearGradient(0,0,21,72);
+      colors.forEach((v,j)=>g.addColorStop(j/(colors.length-1),v));
+      p.fillStyle=g;p.beginPath();
+      for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        const X=38+u*(37-inset),Y=36+v*(35-inset);
+        p.lineTo(X-(u===v?0:u*7),Y-(u===v?v*7:0));
+        p.lineTo(X-(u===v?u*7:0),Y-(u===v?0:v*7));
+      }
+      p.closePath();p.fill();
+    }
+    bevel(0,["#381e13","#ffdb83","#40270e"]);
+    bevel(1,["#fff6b8","#bb7832","#644226","#fed67b","#794013"]);
+    bevel(3,["#090715","#142537","#050716"]);
+    p.save();p.clip();
+    const g=p.createRadialGradient(36,39,2,36,39,38);
+    g.addColorStop(0,col);g.addColorStop(1,"transparent");
+    p.globalAlpha=.44;p.fillStyle=g;p.fillRect(0,0,76,72);
+    p.strokeStyle=col;p.lineWidth=.85;
+    for(let n=0;n<10;n++){
+      p.globalAlpha=.08+n*.022;
+      p.beginPath();p.ellipse(38,36,30+n*1.6,16+n*2,-.68,n*.67,n*.67+1.6);p.stroke();
+    }
+    p.globalAlpha=1;p.shadowColor=col;p.shadowBlur=14;
+    icon(p,key,38,36,45,col);
+    p.shadowBlur=0;
+    p.translate(15.5,13.5);
+    p.scale(45/24,45/24);p.strokeStyle="#fffbe7";p.lineWidth=.52;p.stroke(paths[key]);p.restore();
+    for(const dir of [-1,1]){
+      p.translate(38,36+dir*31);p.rotate(Math.PI/4);p.fillStyle="#fcce72";p.fillRect(-2,-2,4,4);
+      p.rotate(-Math.PI/4);p.translate(-38,-36-dir*31);
+    }
+    medallions.set(stamp,art);
+  }
+  c.drawImage(art,x-38,y-36,76,72);
+}
 function skillTile(c,a,i,x,y,h,col){
   const ready=i===2&&!a.passive&&!a.locked&&!a.cd&&!a.on;
   const pulse=h.calm?0:(1+Math.sin(h.time*3))*.5;
@@ -290,14 +338,7 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
-  if(["wick","rift","ember","corsair","king","wraith"].includes(h.player.look.key)&&(i<5||h.player.look.key==="rift")){
-    panel(c,x-36,y-33,72,66,gold,"#160d29f5");
-    icon(c,a.icon,x,y,44,col);
-  }
-  else if(h.player.look.key!=="jarl"||!stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74)){
-    if(a.icon!=="wrath"&&a.icon!=="vortex"&&a.icon!=="arc"&&i!==3&&SPRITES[slotArt[i]])c.drawImage(SPRITES[slotArt[i]],x-38,y-37,76,74);
-    else icon(c,a.icon||a.id,x,y,44,col);
-  }
+  skillArt(c,a,i,x,y,h.player.look.key,col);
   c.shadowBlur=0;c.globalAlpha=1;
   if(a.cd>0&&!a.locked){
     c.save();c.beginPath();c.roundRect(x-34,y-31,68,62,10);c.clip();

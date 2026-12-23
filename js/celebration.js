@@ -3,6 +3,8 @@ import {crews,banner} from "./forts.js";
 import {seaBeast} from "./pirate.js";
 import { glow, wash } from "./scenery.js";
 
+const haven=new Image();
+haven.src="img/temple/cavern.webp";
 const tau = Math.PI*2;
 const prizes = ["#ffcf49","#b7e5ff","#ff9560"];
 const paper = [...prizes,"#47efcc","#ff618d","#fff7d9"];
@@ -31,7 +33,7 @@ function box(c,x,y,w,h,r,fill) {
 
 function text(c,value,x,y,size,color,max,display=false) {
   c.fillStyle = color;
-  c.font = display ? size+"px 'Lilita One', Fredoka, sans-serif" : "700 "+size+"px Fredoka, sans-serif";
+  c.font = display ? "bold "+size+"px Georgia, serif" : "700 "+size+"px Fredoka, sans-serif";
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillText(value,x,y,max);
@@ -63,12 +65,19 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
   c.save();
   c.fillStyle = result.comeback ? wash(c,0,h,"#1e0921","#7b2131","#221133") : wash(c,0,h,"#071826","#084457","#0d2439");
   c.fillRect(0,0,w,h);
-  glow(c,w/2,h*.45,Math.max(w,h)*.6,"#ff995b83");
+  if(haven.naturalWidth){
+    const ratio=Math.max(w/haven.naturalWidth,h/haven.naturalHeight);
+    const sw=haven.naturalWidth*ratio,sh=haven.naturalHeight*ratio;
+    c.drawImage(haven,(w-sw)/2,(h-sh)/2,sw,sh);
+    c.fillStyle=wash(c,0,h,"#010712a8",result.comeback?"#5c111fb0":"#03142f77","#010918ee");
+    c.fillRect(0,0,w,h);
+  }
+  glow(c,w/2,h*.45,Math.max(w,h)*.48,"#ff995b39");
   c.save();
   c.translate(w/2,h*.52);
-  c.rotate(t*.08);
+  c.rotate(t*.024);
   const reach = Math.hypot(w,h);
-  c.fillStyle = "#ffd68710";
+  c.fillStyle = "#ffd68708";
   for (let i=0;i<18;i++) {
     c.rotate(tau/18);
     c.beginPath();
@@ -78,7 +87,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     c.fill();
   }
   c.restore();
-  if (!calm) confetti(c,w,h,t,Math.min(170,Math.ceil(w/7)));
+  if (!calm) confetti(c,w,h,t,Math.min(75,Math.ceil(w/14)));
   c.translate((w-W*scale)/2,Math.max(0,(h-72-total*scale)/2));
   c.scale(scale,scale);
   if(awards.length){
@@ -140,7 +149,7 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
     row.frags+(row.frags===1?" kill":" kills")+"  ·  "+row.powerups+(row.powerups===1?" coin":" coins");
   text(c,result.detail || (result.comeback?"MONSTER WINS – THE ULTIMATE COMEBACK!":"★   W I N N E R   ★"),mid,titleY-52,portrait?36:30,"#ffde72",W-36,true);
-  text(c,result.title,mid,titleY+5,portrait?68:64,"#9d434a",W-62,true);
+  text(c,result.title,mid,titleY+5,portrait?68:64,"#593315",W-62,true);
   text(c,result.title,mid,titleY,portrait?68:64,"#fff8df",W-62,true);
   for (const rank of [1,2,0]) {
     const row = result.rows[rank];
@@ -151,18 +160,23 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     const color = prizes[rank];
     const me = row.id === id;
     const beat = t*5.7+rank*2;
-    const hop = Math.abs(Math.sin(beat))*(rank===0?16:9);
+    const hop = calm?0:Math.sin(beat*.55)*3;
     glow(c,x,y-50,step*.65,color+"60");
-    box(c,x-wide/2,y+5,wide,height,16,"#170f32");
-    box(c,x-wide/2,y,wide,height,16,wash(c,y,floor,rank===0?"#743856":"#393559","#181831"));
-    box(c,x-wide/2,y,wide,10,5,color);
-    const size = portrait?32:25;
-    text(c,result.draw?"–":String(rank+1),x,y+height*.24,portrait?54:34,color,wide-10,true);
+    box(c,x-wide/2,y+5,wide,height,10,"#02070e");
+    box(c,x-wide/2,y,wide,height,10,wash(c,y,floor,color,"#4f351e","#b17b3d"));
+    box(c,x-wide/2+2,y+3,wide-4,height-5,9,wash(c,y,floor,rank===0?"#164650":"#102c41","#030b17"));
+    box(c,x-wide/2+7,y+6,wide-14,2,1,color);
+    for(const dir of [-1,1]){
+      c.save();c.translate(x+dir*(wide/2-12),y+9);c.rotate(Math.PI/4);
+      box(c,-4,-4,8,8,1,color);c.restore();
+    }
+    const size = portrait?32:23;
+    text(c,result.draw?"–":String(rank+1),x,y+height*.24,portrait?48:27,color,wide-10,true);
     text(c,row.name+(me?" (you)":""),x,y+height*.48,size,"#fff5dc",wide-16);
     text(c,summary(row),x,y+height*.69,portrait?19:20,color,wide-14);
     text(c,(result.mode==="dm"?row.deaths+(row.deaths===1?" death":" deaths")+"  ·  "+row.bounties+" bounty  ·  Best streak "+(row.bestRun||0):result.mode==="monster"?(result.winners.includes(row.id)?"Victory":"Defeat"):row.frags+" kills · "+row.deaths+" deaths"),x,y+height*.88,portrait?18:16,"#e8defc",wide-14);
     c.save();
-    c.translate(x,y-(portrait?78:60)-hop);
+    c.translate(x,y-(portrait?78:52)-hop);
     const zoom = portrait?2.45:1.9;
     c.scale(zoom,zoom);
     if(result.comeback && rank===0 && t<2.2 && !calm)
@@ -170,11 +184,14 @@ export function drawVictory(c,w,h,result,id,elapsed,calm) {
     else drawCharacter(c,{x:0,y:0,angle:Math.PI/2+.24*Math.sin(beat),moving:!calm,
       look:LOOKS[row.look] || LOOKS.rook,unarmed:true,isPlayer:me},t+rank);
     c.restore();
-    if (result.winners?.includes(row.id)) crown(c,x,y-(portrait?156:122)-hop);
+    if (result.winners?.includes(row.id)) {
+      c.save();c.translate(x-wide*.31,y+height*.24);c.scale(.65,.65);
+      crown(c,0,0);c.restore();
+    }
   }
   const last = result.rows[3];
   if (last) {
-    box(c,mid-step*1.5+5,floor+16,step*3-10,46,16,"#1b1638dc");
+    box(c,mid-step*1.5+5,floor+16,step*3-10,46,16,"#041522dc");
     c.save();
     c.translate(mid-step*1.5+38,floor+39);
     c.scale(.66,.66);

@@ -3,7 +3,7 @@ body #lobby:not(.choosing), body #lobby.choosing {
   --art: url("../img/dreadwake-night.png");
   padding:0; place-items:center; overflow:hidden; background:#020b14;
 }
-body #lobby.choosing { --art:radial-gradient(ellipse at 33% 48%,#173b61,#081422 55%,#030811); }
+body #lobby.choosing { --art:url("../img/pirate-select.webp"); }
 #lobby::before {
   content:""; position:absolute; inset:-5%; background:var(--art) center/cover;
   filter:blur(24px) brightness(.42);
@@ -121,30 +121,6 @@ body #lobby #join, body #lobby #picker {
   color:#ffdf9a;border-radius:1em;pointer-events:none;
 }
 #lobby #picker #status:not(:empty) {top:50%}
-#lobby #picker #storm-portrait {
-  left:10%;top:10%;width:44%;aspect-ratio:1;object-fit:cover;border-radius:50%;
-  border:.22cqw solid #dcb875;box-shadow:0 0 4cqw #3982d055,0 1cqw 2cqw #0009;
-}
-#lobby #picker h1 {top:13%;left:55%;width:36%;text-align:center;font:bold 5cqw Georgia;color:#ffdd91}
-#lobby #picker #details {left:55%;top:27%;width:36%;height:35%}
-#lobby #picker :is(#play,#back-name) {
-  text-align:center;border:.14cqw solid #dcb875;border-radius:3cqw;
-  background:linear-gradient(#164958,#041721);font:bold 1.8cqw Georgia;color:#ffe5a8;
-}
-#lobby #picker #play {left:58%;top:67%;width:30%;height:10%}
-#lobby #picker #back-name {left:67%;top:81%;width:12%;height:7%;font-size:1.3cqw}
-#lobby #picker button:is(:hover,:focus-visible) {filter:brightness(1.25);cursor:pointer}
-/* Cover the previous ability printed on each pirate illustration. */
-#lobby #picker #details span {
-  position:absolute;inset:5%;display:grid;grid-template-columns:21% 15% 1fr;align-items:center;
-  text-align:center;padding:1cqw;border:1px solid #bf9859;border-radius:1.9cqw;
-  color:#fff1cf;font:normal 1.65cqw/1.2 Georgia,serif;text-shadow:0 2px 3px black;
-  background:radial-gradient(ellipse at top,#163746,#03080e 82%);
-}
-
-#lobby #picker #details b {font-size:1.24cqw;color:#ffda8b}
-#lobby #picker #details i {font:normal 1.4cqw Georgia,serif;text-align:left}
-#lobby #picker #details canvas {width:1.85cqw;height:1.85cqw;justify-self:center}
 .hatch {
   position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;
   display:flex;z-index:5;container-type:inline-size;
@@ -223,30 +199,3 @@ body.touch-mode :is(#stats,#outfit) {translate:46px 0}
 @media(max-width:649px) {
   body #stats,body #outfit {top:78px}
 }
-#lobby #picker:has(:is([data-pirate="corsair"],[data-pirate="king"])[aria-pressed=true]) h1 {font-size:3.85cqw}
-#lobby #picker #pirate-choice {
-  position:absolute;left:4%;width:62%;top:87%;height:8%;display:flex;gap:.64cqw;
-}
-#lobby #picker #pirate-choice button {
-  flex:1;position:static;border:1px solid #977039;border-radius:1cqw;
-  background:linear-gradient(#142338,#090c1d);color:#e5ca99;font:bold 1.27cqw Georgia;
-  padding:0;pointer-events:auto;
-}
-#lobby #picker #pirate-choice button[aria-pressed=true] {
-  border-color:#ffe097;box-shadow:0 0 1.2cqw #b076ff88,inset 0 0 1cqw #aa8aff55;color:#fff4cd;
-}
-#lobby #picker #pirate-choice [data-pirate="king"] {flex:1.36}
-#lobby #picker #pirate-choice [data-pirate="wraith"][aria-pressed=true] {
-  background:linear-gradient(#08714d,#062619);box-shadow:0 0 1.25cqw #45ff8377,inset 0 0 .75cqw #56ff9c55;
-}
-#lobby #picker:has([data-pirate="wraith"][aria-pressed=true]) #storm-portrait {
-  background:radial-gradient(#198853,#07362a 58%,#070f1c);clip-path:circle(50%);
-}
-#lobby #picker #pirate-choice [data-pirate="king"][aria-pressed=true] {
-  background:linear-gradient(#8b2230,#310e1b);box-shadow:0 0 1.25cqw #f1344777,inset 0 0 .75cqw #e7965d55;
-}
-#lobby #picker:has([data-pirate="king"][aria-pressed=true]) #storm-portrait {
-  background:radial-gradient(#9b293a,#390e24 58%,#120c1c);clip-path:circle(50%);
-  box-shadow:inset 0 0 3cqw #a51d3477;
-}
-#lobby #picker #storm-portrait {top:5%;background:radial-gradient(#493663,#101227 72%)}
