@@ -296,7 +296,8 @@ function loungeLife(c,scene){
   for(const [x,y] of [[1154,297],[1398,297],[1204,108],[1733,686],[1907,598]]){
     glow(c,x,y,36+3*Math.cos(7*t+x),"#ffad373d");
   }
-  for(const s of [-1,1])glow(c,1820+s*8,664,9+2*Math.sin(t*2),"#3cfff399");
+  // Beacon at the destination of the dashed route on the chart.
+  glow(c,1857,660,8+3*Math.sin(t*2),"#8cfff9ce");
   c.restore();
 }
 

@@ -34,7 +34,9 @@ class BelowDeck(TestCase):
                 await sit(b,None)
             await sit(b,0)
             self.assertIsNone(b.get("seat"))
-            self.assertEqual(len(server.HUB_SEATS),8)
+            self.assertEqual(len(server.HUB_SEATS),6)
+            for x in (1722,1918):
+                self.assertFalse(any(server.circle_hits(x,930,20,box) for box in server.CABIN_COVER))
             for x,y in server.HUB_SPAWNS:
                 self.assertFalse(any(server.circle_hits(x,y,21,box) for box in server.CABIN_COVER))
             sim=heroes.Arena(server,room,True)

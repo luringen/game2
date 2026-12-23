@@ -353,7 +353,6 @@ vec3 saloon(vec2 p,float sun){
   if(kind==7||floorboard){
     vec2 side=vec2(abs(pos.x-1820.),pos.y);
     float gap=nearBox(side-vec2(330.,720.),vec2(51.,136.),13.);
-    gap=min(gap,nearBox(side-vec2(98.,930.),vec2(52.),10.));
     gap=min(gap,nearBox(side-vec2(0.,720.),vec2(134.,81.),17.));
     gap=min(gap,nearBox(pos.xy-vec2(2493.,358.),vec2(99.,78.),28.));
     ${[...Object.values(cabin.range),...Object.values(cabin.quarter),...cabin.ship.cargo].map(box=>"gap=min(gap,"+contactBox(box)+");").join("\n    ")}
@@ -382,12 +381,15 @@ vec3 saloon(vec2 p,float sun){
     rgb*=.86+felt*.31;
     // Weave and scattered thread highlights in the brass-coloured embroidery.
     rgb*=vec3(.85,.96,1.08)*(.81+.36*detail.g);
-    rgb+=vec3(.095,.06,.02)*smoothstep(.19,.42,c.r);
+    rgb+=vec3(.12,.078,.032)*smoothstep(.19,.42,c.r);
+    rgb+=vec3(.0,.36,.15)*max(0.,c.g-c.r);
   }
   if(kind==8){
     float rad=length(pos.xy-vec2(1820.,720.));
     if(rad<65.){
-      rgb+=vec3(.01,.12,.1)*exp(-rad*.038)*flow;
+      float tide=.78+.12*sin(time*1.35)+.10*sin(rad*.2-time*1.2);
+      rgb+=c*vec3(.56,.78,.62)*tide+vec3(.0,.32,.32)*exp(-rad*.024);
+      rgb+=vec3(.0,.30,.32)*exp(-length(pos.xy-vec2(1820.,775.))*.10);
       float enamelEdge=texture(inlayAtlas,uv+vec2(.0013,.0013)).r-texture(inlayAtlas,uv-vec2(.0013,.0013)).r;
       rgb+=vec3(.38,.31,.2)*enamelEdge;
     }

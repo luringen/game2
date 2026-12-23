@@ -578,9 +578,9 @@ export function furnishLounge(mesh,rise){
     for(let j=-Math.floor(run/13);j<=Math.floor(run/13);j++){
       column(...at(-48,13*j),36,1.4,1.8,2,gold,metal,7);
     }
-    puff(...at(-10,0),37,76,L-27,22,a,teal,hide,true);
-    puff(...at(37,0),48,34,L,48,a,0x0b3439);
-    puff(...at(37,0),67,33,L+1,22,a,0x13474c);
+    puff(...at(-10,0),37,76,L-27,22,a,0x243b51,hide,true);
+    puff(...at(37,0),48,34,L,48,a,0x101f30);
+    puff(...at(37,0),67,33,L+1,22,a,0x263e51);
     for(let i=-Math.floor((L-28)/39);i<=Math.floor((L-28)/39);i++){
       const p=at(36,i*19.5);
       column(...p,78,1.5,1.2,1.8,gold,metal,6);
@@ -600,20 +600,24 @@ export function furnishLounge(mesh,rise){
         scroll(t=>[...at(37+16*cos(t*PI),v*side),67+10*sin(t*PI)],8,.9,0x0b2326,hide);
       }
       const v=side*(L/2-13);
-      puff(...at(-7,v),49,91,24,36,a,teal);
+      puff(...at(-7,v),49,91,24,36,a,0x21394c);
       for(const k of [-40,24]){
         const [u,b]=at(k,v);
         column(u,b,28,8,7,37,brass);column(u,b,65,8,8,3,gold);
         column(u,b,68,6,5,3,iron);ball(u,b,71,3.8,3.8,3,gold,metal,7,4);
       }
-      if(turn||side>0){
-        const [u,b]=at(6,v-side*(turn?32:22)),r=turn?21:15;
-        puff(u,b,64,r*2,r*2,24,side*.37,wine,velvet);
-        for(const d of sides)for(const s of sides){
-          line([u+d*.46*r,b+d*.17*r,76],[u+s*.17*r,b-s*.46*r,76],1,gold);
-        }
-        column(u,b,75,3,2,3,gold);
+      // Embroidered compass cushions with gilt piping.
+      const [u,b]=at(6,v-side*32),r=22,angle=side*.37;
+      puff(u,b,64,r*2,r*2,24,angle,0x24384a,hide);
+      const stitch=(i,j,z)=>[u+i*cos(angle)-j*sin(angle),b+i*sin(angle)+j*cos(angle),z];
+      for(const d of sides){
+        line(stitch(-17,19*d,72),stitch(17,19*d,72),.87,brass);
+        line(stitch(19*d,-17,72),stitch(19*d,17,72),.87,brass);
+        line(stitch(0,0,76),stitch(0,13*d,76),1,gold);
+        line(stitch(0,0,76),stitch(10*d,0,76),1,gold);
+        for(const s of sides)line(stitch(4*d,0,76),stitch(0,5*s,76),.72,gold);
       }
+      column(u,b,76,2,2,1,gold);
     }
   }
   const [tx,ty,tw,th]=cabin.tables[0],cx=tx+tw/2,cy=ty+th/2;
@@ -634,6 +638,7 @@ export function furnishLounge(mesh,rise){
   }
   for(const s of sides){
     line([cx+s*105,cy+th/2+1,19],[cx+s*10,cy+th/2+1,19],1.3,gold);
+    line([cx+s*101,cy+83,32],[cx+s*26,cy+83,32],1.6,0x43f5ed,gem);
     block(cx+s*13,cy+82,21,14,4,19,brass,metal,0,1.6);
   }
   for(const s of sides){
@@ -660,8 +665,8 @@ export function furnishLounge(mesh,rise){
   column(cx+83,cy-3,53,2.4,2.4,2,brass);
   for(const [x,y,z] of [[-94,6,51],[-87,1,51],[-105,3,51],[-94,7,53],[-96,7,55]])
     column(cx+x,cy+y,z,4.6,4.4,2,gold,metal,10);
-  tome(1733,674,51,44,39,-.17,0x34234a);
-  tome(1734,674,63,45,39,-.3,0x302147);
+  tome(1733,674,51,44,39,-.17,0x1c3443);
+  tome(1734,674,63,45,39,-.3,0x1c3443);
   block(1908,760,51,45,49,2,0xecc78d,velvet,.17);
   quad([1890,732,53.4],[1934,740,53.4],[1926,788,53.4],[1882,780,53.4],
     0xffffff,enamel,uv.map(([u,v])=>[(1770+256*u)/2048,(1770+256*v)/2048]));

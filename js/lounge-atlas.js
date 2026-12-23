@@ -1,8 +1,104 @@
 // Pre-bake embroidered and enamel surfaces once. All dimensions below are
 // texture pixels. The meshes own the actual dimensions and perspective.
-import {rug} from "./lounge.js";
-import {embroidery} from "./nocturne.js";
 import {HUB_MAPS} from "./map.js";
+
+// Both the loading view and the 3D atlas use the same embroidery in deck units.
+export function abyssalRug(g,x,y,runner=false){
+  const a=runner?302:465,b=runner?77:367,pi=Math.PI;
+  g.save();g.translate(x,y);
+  g.fillStyle="#040e1b";g.fillRect(-a,-b,a*2,b*2);
+  function stroke(path,color,width){
+    g.strokeStyle=color;g.lineWidth=width;g.stroke(new Path2D(path));
+  }
+  for(const [d,color,width] of [[2,"#120e12",4],[6,"#d69d5c",2],[10,"#6e452b",1],[21,"#a97640",1],[25,"#ecc079",2]]){
+    g.strokeStyle=color;g.lineWidth=width;g.strokeRect(d-a,d-b,2*(a-d),2*(b-d));
+  }
+  for(let i=0;i<4;i++){
+    const u=i%2?b:a,v=i%2?a:b,n=Math.round((2*u-30)/21);
+    g.strokeStyle="#936137";g.lineWidth=.85;g.beginPath();g.moveTo(15-u,15-v);g.lineTo(u-15,15-v);g.stroke();
+    for(let j=0;j<=n;j++){
+      g.save();g.translate(15-u+j*(2*u-30)/n,15-v);g.rotate(pi/4);
+      const r=j%4?2.45:3.85;
+      g.fillStyle=j%4?"#c38b4e":"#ffe1a0";g.fillRect(-r,-r,r*2,r*2);
+      if(!(j%4)){g.fillStyle="#254452";g.fillRect(-2,-2,4,4)}
+      g.restore();
+    }
+    g.rotate(pi/2);
+  }
+  g.save();g.beginPath();g.roundRect(28-a,28-b,2*a-56,2*b-56,runner?8:86);g.clip();
+  const field=g.createRadialGradient(0,0,8,0,0,a);
+  field.addColorStop(0,"#101a2b");field.addColorStop(.63,"#041421");field.addColorStop(1,"#072131");
+  g.fillStyle=field;g.fillRect(-a,-b,2*a,2*b);
+  // Nested, harmonically distorted soundings. Keep the centre clear for the rose.
+  for(let k=0;k<32;k++){
+    const r=.42+k*.027+.013*Math.sin(k*1.22);
+    g.beginPath();
+    for(let j=0;j<=560;j++){
+      const t=2*pi*j/560;
+      const swell=.092*Math.sin(6*t+1.6*r)+.034*Math.cos(13*t-4*r)+.019*Math.sin(18*t+6*r);
+      const u=Math.cos(t),v=Math.sin(t),s=r+swell;
+      g.lineTo(a*s*u*(1+.31*v*v),b*s*v*(1+.31*u*u));
+    }
+    g.closePath();
+    g.strokeStyle=k%6===0?"#31e9c2":k%3===0?"#23ab92":"#217267";
+    g.globalAlpha=Math.min(.91,.18+k*.048);
+    g.lineWidth=runner?.88:k%6?1.06:2.1;g.stroke();
+  }
+  g.restore();
+  if(runner){
+    for(let i=-2;i<=2;i++){
+      g.save();g.translate(i*78,0);g.fillStyle="#dfae6c";
+      g.fill(new Path2D("M-12 -17L11 0L-12 17L-4 0Z"));g.restore();
+    }
+  }else{
+    for(const s of [-1,1])for(const d of [-1,1]){
+      g.save();g.translate(s*(a-32),d*(b-32));g.scale(-s,-d);
+      stroke("M0 114 Q0 0 114 0 M3 59 L4 4 L59 3 Q19 18 3 59 M4 4 L29 29","#cc934d",2.4);
+      stroke("M8 47 Q12 11 45 9 Q17 19 8 47 M13 13 Q40 8 31 16 Q21 23 13 13","#56a5a9",1.3);
+      g.restore();
+    }
+    for(let i=0;i<8;i++){
+      const length=i%2?191:309;
+      g.save();g.rotate(i*pi/4);
+      g.fillStyle="#194254";g.beginPath();g.moveTo(-21,-47);g.lineTo(0,-length);g.lineTo(21,-47);g.closePath();g.fill();
+      g.strokeStyle="#ddb16a";g.lineWidth=1.35;g.stroke();
+      g.fillStyle="#986938";g.beginPath();g.moveTo(-21,-47);g.lineTo(0,-47);g.lineTo(0,-length);g.fill();
+      if(!(i%2)){
+        g.translate(0,-253);g.fillStyle="#103544";
+        const jewel=new Path2D("M0 -31 L17 0 L0 31 L-17 0Z");g.fill(jewel);g.stroke(jewel);
+        stroke("M0 -26V26 M-29 0H29 M-8 0L0 -11L8 0L0 11Z","#f1bd76",1.7);
+      }
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
+export function seaChart(g,x,y,r){
+  g.save();g.translate(x,y);g.scale(r/256,r/256);
+  g.beginPath();g.arc(0,0,256,0,Math.PI*2);g.clip();
+  const water=g.createLinearGradient(0,-240,0,235);
+  water.addColorStop(0,"#05232c");water.addColorStop(.57,"#08666e");water.addColorStop(1,"#30ece3");
+  g.fillStyle=water;g.fillRect(-256,-256,512,512);
+  for(let i=0;i<16;i++){
+    g.rotate(Math.PI/8);g.strokeStyle="#9bffff49";g.lineWidth=2;
+    g.beginPath();g.moveTo(0,-235);g.lineTo(153,154);g.stroke();
+  }
+  for(const [u,v,size] of [[-110,-78,58],[27,-133,41],[144,-32,45],[-38,49,49],[96,110,37],[-138,108,17],[12,-42,12]]){
+    g.beginPath();
+    for(let i=0;i<80;i++){
+      const t=i*Math.PI/40,k=size*(1+.28*Math.sin(t*3+u)+.18*Math.sin(7*t+v)+.09*Math.cos(19*t+u)+.05*Math.cos(31*t));
+      g.lineTo(u+k*Math.cos(t)+.36*k*Math.sin(t),v+.8*k*Math.sin(t));
+    }
+    g.closePath();g.fillStyle="#40cfcd77";g.fill();g.strokeStyle="#9afff7";g.lineWidth=3;g.stroke();
+  }
+  g.setLineDash([9,7]);g.strokeStyle="#fff1ba";g.lineWidth=4;
+  g.stroke(new Path2D("M-155 108 Q-38 168 48 14 T145 -54"));g.setLineDash([]);
+  for(const radius of [219,240]){
+    g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.strokeStyle="#ffd594";g.stroke();
+  }
+  g.restore();
+}
 
 function atlas(){
   const c=document.createElement("canvas");
@@ -10,19 +106,12 @@ function atlas(){
   const g=c.getContext("2d");
   g.save();
   g.scale(2,2);
-  rug(g,475,376,930,734);
-  embroidery(g,475,376);
-  g.globalCompositeOperation="source-atop";
-  g.fillStyle="#66082047";g.fillRect(0,0,950,752);
+  abyssalRug(g,475,376);
   g.restore();
   g.save();g.translate(0,1508);g.scale(2,2);
-  rug(g,310,82,604,154);
-  for(const x of [154,224,294,364]){
-    g.save();g.translate(x,82);g.fillStyle="#ffd373cf";
-    g.fill(new Path2D("M-12 -17L11 0L-12 17L-4 0Z"));g.restore();
-  }
+  abyssalRug(g,310,82,true);
   g.restore();
-  // Enamel medallion and flag share the same eight-arm device.
+  // Kraken pennants.
   const gold="#ffcf80";
   function kraken(x,y,size){
     g.save();g.translate(x,y);g.scale(size/100,size/100);
@@ -41,15 +130,7 @@ function atlas(){
     }
     g.restore();
   }
-  g.fillStyle="#06353a";g.fillRect(1240,1512,512,512);
-  for(const r of [244,228,198]){
-    g.beginPath();g.arc(1496,1768,r,0,Math.PI*2);g.strokeStyle=gold;g.lineWidth=r===228?8:4;g.stroke();
-  }
-  for(let i=0;i<60;i++){
-    const a=i/30*Math.PI;
-    g.beginPath();g.arc(1496+212*Math.cos(a),1768+212*Math.sin(a),i%5?2.6:5,0,Math.PI*2);g.fillStyle=gold;g.fill();
-  }
-  kraken(1496,1765,250);
+  seaChart(g,1496,1768,256);
   g.fillStyle="#54223b";g.fillRect(1900,0,148,348);
   for(const x of [1906,1912,2032,2039]){g.fillStyle=gold;g.fillRect(x,0,3,348)}
   kraken(1974,195,78);

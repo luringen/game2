@@ -1,8 +1,7 @@
 import {wash,glow} from "./scenery.js";
 import {stud,metal} from "./shipyard.js";
-import {kraken} from "./flagship.js";
-import {rug} from "./lounge.js";
-import {embroidery,tableProps,relicStorm,seaLife,nightLight} from "./nocturne.js";
+import {abyssalRug,seaChart} from "./lounge-atlas.js";
+import {tableProps,relicStorm,seaLife,nightLight} from "./nocturne.js";
 import {cabin} from "./cabin.js";
 
 function box(c,x,y,w,h,r,color,rim){
@@ -184,7 +183,7 @@ export function relicTable(c,[x,y,w,h]){
   for(let i=0;i<48;i++){
     c.rotate(Math.PI/24);box(c,-1,-60,2,i%6?3:8,1,"#e3bd6b");
   }
-  c.rotate(-Math.PI/2);c.scale(.54,.54);kraken(c,0,0);
+  seaChart(c,0,0,55);
   c.restore();
 }
 
@@ -215,13 +214,9 @@ export function winterCabin(c){
   const stain=c.createLinearGradient(1030,0,2760,0);
   stain.addColorStop(0,"#040e2ba8");stain.addColorStop(.85,"#06193795");stain.addColorStop(1,"#06193700");
   c.fillStyle=stain;c.fillRect(1030,0,1730,1340);
-  rug(c,1820,720,930,734);
-  embroidery(c);
-  rug(c,2630,630,604,154);
+  abyssalRug(c,1820,720);
+  abyssalRug(c,2630,630,true);
   moonlight(c);
-  for(const x of [2510,2580,2650]){
-    c.save();c.translate(x,626);c.fillStyle="#ffda92";c.fill(new Path2D("M-12 -17L11 0L-12 17L-4 0Z"));c.restore();
-  }
   for(const b of bays)winterView(c,...b);
   hearth(c);
   for(const table of cabin.tables)relicTable(c,table);

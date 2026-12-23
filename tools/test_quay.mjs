@@ -135,7 +135,8 @@ for(const [kind,x,y,width,height] of [
     }
     for(const effect of [-1,-3])assert(motion.has(effect));
     assert.equal(chairs.size,cabin.sofas.length);
-    assert.equal(deckSeats.length,8);
+    assert.equal(deckSeats.length,6);
+    for(const x of [1722,1918])assert(!blocks.some(b=>x>=b.x&&x<=b.x+b.w&&930>=b.y&&930<=b.y+b.h));
     for(const [index,seat] of deckSeats.entries()){
       assert.equal(freeSeat(seat,[]),index);
       assert.notEqual(freeSeat(seat,[{seat:index}]),index);
