@@ -26,7 +26,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 37
+HERO_PROTOCOL = 38
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -2516,7 +2516,6 @@ def _setup_match(room,mode,now):
         p["surf_until"] = 0.0
         p["surf_used"] = False
     if mode=="harbor":
-        room["deck"]=harbor.WALLS
         room["portgame"]=harbor.Harbor(room,LOOKS,now)
         room["deadline"]=room["portgame"].until
     else:

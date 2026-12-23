@@ -82,51 +82,74 @@ function plan(c,layout){
   for(const [x,y,dx,dy,d] of pathEdges([...lake,lake[0]])){
     for(let i=0;i<d;i+=11)foam.push([x+dx*i,y+dy*i,Math.atan2(dy,dx)]);
     for(let i=0;i<d;i+=24){
-      const a=x+dx*i+dy*9,b=y+dy*i-dx*9,r=34+rand()*24;
+      const a=x+dx*i+dy*2,b=y+dy*i-dx*2,r=23+rand()*16;
       if(inLane(a,b,1))continue;
-      place(rand()<.4?5:2,a,b+12,r,r*.77);
+      place(2,a,b+9,r,r*.54);
       if(rand()<.4)place(4,a+9,b+10,11,9);
     }
   }
-  // Draw foliage in the depths behind the walkable perimeter.
-  for(let y=-30;y<height/S+110;y+=32)for(let x=-15;x<width/S+40;x+=34){
+  // Low stone clusters and moonlit canopies carry the boundary. Stay out
+  // of the fighting circles and keep the ground on a single level.
+  function tree(x,y,w){
+    const tint=rand();
+    place(tint<.25?2:tint<.65?0:1,x,y,w,w*(.78+rand()*.16),"canopy");
+  }
+  for(let y=-115;y<height/S+150;y+=37)for(let x=-145;x<width/S+150;x+=39){
     const u=x+rand()*29,v=y+rand()*29;
     if(pen.isPointInPath(woods,u,v)||inLane(u,v,8))continue;
-    const r=62+rand()*54;
-    // Let the canopy fade back behind the southern patrols and low trail.
-    const edge=v>900&&u>289&&u<1150;
-    place(rand()<.19?1:0,u,v+(edge?41:9),r,r*(edge?.69:.91));
+    tree(u,v+(v>1080?48:18),70+rand()*59);
   }
   for(const [x,y,w] of world.cover){
     const u=x/S,v=y/S,r=w/S;
-    for(const side of [-1,1]){
-      const a=u+side*r*.54;
-      place(rand()<.35?5:2,a,v+r*.35,r*1.72,r*1.04);
-      place(0,a,v-r*.16,r*1.59,r*1.78);
+    place(2,u,v+r*.54,r*2.35,r*1.14);
+    if(rand()<.9){
+      // Keep the crown out of the trail immediately north of the trunk.
+      const crown=inLane(u,v-r*2.7,3)?3.22:4.05;
+      tree(u,v+r*.68,r*crown);
+      place(2,u-r*.5,v+r*.62,r*1.35,r*.78);
     }
-    const kind=rand();
-    place(kind<.32?1:kind<.46?3:kind<.65?2:0,u,v+r*.52,r*2.35,r*2.21);
-    if(rand()<.43){
-      place(4,u+r*.64,v+r*.52,r*.75,r*.63);
-      lights.push([u+r*.64,v+r*.24,11,"#09dfff65"]);
+    if(rand()<.51){
+      place(4,u+r*.64,v+r*.58,r*1.42,r*1.21);
+      lights.push([u+r*.64,v+r*.12,12,"#09dfff4e"]);
+    }else if(rand()<.5){
+      place(8,u-r*.64,v+r*.38,18,30,"corsairs");
+      lights.push([u-r*.64,v+r*.38-18,15,"#ff982d84"]);
     }
   }
-  for(let n=0;n<5800;n++){
+  // Small ground cover only in the gaps. All large obstacles come from
+  // the server's footprints, never from randomly scattered cliff sprites.
+  for(let n=0;n<1250;n++){
     const x=rand()*width/S,y=rand()*height/S;
-    if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||inLane(x,y,1))continue;
-    const r=rand()*22+13;
-    if(!inLane(x,y,11)&&rand()<.61)place(rand()<.68?0:1,x,y+9,r*1.79,r*1.68);
-    else if(rand()<.14)place(4,x,y,11,9);
-    else place(rand()<.76?2:5,x,y,r*.68,r*.34);
+    if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||inLane(x,y,5))continue;
+    const r=rand()*12+7;
+    place(rand()<.18?4:2,x,y,r,r*.47);
   }
-  for(const [x,y] of [[169,434],[445,620],[600,194],[789,710],[810,319],[1281,225],[1341,472],[652,93]]){
-    place(3,x-19,y+3,56,47);
-    place(8,x,y,13,22,"corsairs");lights.push([x,y-14,16,"#ffaf3d9d"]);
+  for(const [x,y] of runes)for(const d of [-1,1]){
+    place(8,x+d*65,y+7,17,30,"corsairs");
+    lights.push([x+d*65,y-10,17,"#ffad4890"]);
   }
   objects.sort((a,b)=>a[1]-b[1]);
-  const textures=[63,89,87,152].map((span,i)=>surface(c,i,span));
-  return {woods,banks,bases,camps,runes,track,objects,foam,debris,textures,fringe,lights,
-    tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
+  const textures=[51,63,87,152].map((span,i)=>surface(c,i,span));
+  const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0]);
+  return {woods,banks,bases,camps,runes,paths,objects,foam,debris,textures,lights,
+    center:chart(layout[4]),tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
+}
+
+// Feather the footprint, not the artwork. One continuous mask keeps
+// the grain sharp at path crossings and across the cached tile edges.
+function trailSurface(w,h,track,fringe,camps,sand){
+  const mask=canvas(w,h),pen=mask.getContext("2d");
+  pen.lineCap=pen.lineJoin="round";
+  stroke(pen,track,26,"#fff");
+  pen.fillStyle="#fff";pen.fill(fringe);
+  for(const [x,y,a,b] of camps)disc(pen,x,y,a*.47,"#fff",b*.45);
+  const surface=canvas(2*w,2*h),ink=surface.getContext("2d");
+  ink.filter="blur(15px)";
+  ink.drawImage(mask,0,0,2*w,2*h);
+  ink.filter="none";ink.scale(2,2);
+  ink.globalCompositeOperation="source-in";
+  ink.fillStyle=sand;ink.fillRect(0,0,w,h);
+  return surface;
 }
 
 function campArt(c,base){
@@ -158,35 +181,24 @@ function campArt(c,base){
 }
 
 function terrain(c,s,visible){
-  const {banks,woods,track,fringe,objects,bases,camps,debris,textures:[sand,grass,rock]}=s;
+  const {banks,woods,paths,objects,bases,camps,debris,textures:[,grass,rock]}=s;
   c.lineCap=c.lineJoin="round";
   c.save();
   const land=new Path2D();
   land.rect(-160,-160,s.width+320,s.height+320);land.addPath(banks);
   c.clip(land,"evenodd");
   c.fillStyle=grass;c.fill(land,"evenodd");
-  c.fillStyle="#14372365";c.fill(land,"evenodd");
-  c.fillStyle="#81942542";c.fill(woods);
-  stroke(c,banks,29,rock);stroke(c,banks,44,"#041e27ab");
-  c.save();
-  for(const [w,color,alpha] of [[52,"#526207",.16],[41,"#a3a132",.23],[33,sand,.13],[26,sand,.18],[20,sand,.3],[15,"#be9254",.15]]){
-    c.globalAlpha=alpha;stroke(c,track,w,color);
-  }
-  c.globalAlpha=.23;c.fillStyle=sand;c.fill(fringe);c.restore();
-  for(const [x,y,w,h] of camps)if(visible(x,y,w)){
-    pool(c,x,y,w*.8,h*.82,"#c1ae4eaf");
-    for(const [r,a] of [[.62,.08],[.57,.14],[.5,.19],[.44,.2]]){
-      c.globalAlpha=a;disc(c,x,y,w*r,sand,h*r);
-    }
-    c.globalAlpha=1;
-  }
+  c.fillStyle="#06314a87";c.fill(land,"evenodd");
+  c.fillStyle="#03212835";c.fill(woods);
+  stroke(c,banks,11,rock);stroke(c,banks,23,"#041e2790");
+  c.globalAlpha=.52;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
   for(const [x,y,r,pale] of debris){
     if(!visible(x,y,2))continue;
     disc(c,x,y+.23,r,"#291b2066",r*.69);
-    disc(c,x,y,r,pale<.45?"#736c3a":"#baaa62",r*.65);
+    disc(c,x,y,r,pale<.45?"#716f57":"#a69877",r*.65);
   }
-  c.fillStyle="#16251f53";c.fill(land,"evenodd");
-  for(const [x,y,w,h] of camps)if(visible(x,y,w))pool(c,x,y,w*.55,h*.61,"#d4b64347");
+  c.fillStyle="#05162a72";c.fill(land,"evenodd");
+  for(const [x,y,w,h] of camps)if(visible(x,y,w))pool(c,x,y,w*.55,h*.61,"#c3f59f38");
   c.restore();
   for(const [x,y,w,h,id,flip,atlas] of objects){
     if(!visible(x,y-h*.5,Math.max(w,h)*.6))continue;
@@ -198,15 +210,25 @@ function terrain(c,s,visible){
   c.clip(land,"evenodd");c.fillStyle="#0014282f";c.fill(land,"evenodd");
   for(const [w,col] of [[120,"#02101d26"],[68,"#02162742"],[24,"#02142756"]])stroke(c,woods,w,col);
   const outer=new Path2D(woods);outer.rect(-160,-160,s.width+320,s.height+320);
-  c.fillStyle="#00142280";c.fill(outer,"evenodd");c.restore();
+  c.fillStyle="#00142260";c.fill(outer,"evenodd");c.restore();
   for(const [i,base] of bases.entries())if(visible(...base.chest,148))campArt(c,{...base,index:i});
   for(const [i,[x,y]] of s.runes.entries()){
     if(!visible(x,y,76))continue;
     pool(c,x,y+3,63,38,"#09181deb");
-    c.save();if(i%2)c.filter="hue-rotate(-145deg) saturate(.62)";
-    paint(c,"grove",8,x,y+28,95,62);
+    c.save();if(i%2)c.filter="hue-rotate(111deg) saturate(1.3)";
+    paint(c,"grove",8,x,y+40,128,90);
     c.restore();
-    if(i%2===0)for(const d of [-1,1])paint(c,"grove",6,x+d*45,y-12,31,44,d>0);
+    if(i%2){
+      // The side beacons carry the spiral sigil instead of the north/south triangle.
+      disc(c,x,y-6,32,"#281b3d",19);
+      const spiral=new Path2D();
+      for(const sign of [-1,1])for(let n=0;n<=50;n++){
+        const a=n*.103,r=2+n*.42;
+        const u=x+sign*r*cos(a),v=y-6+sign*r*.69*sin(a);
+        if(n===0)spiral.moveTo(u,v);else spiral.lineTo(u,v);
+      }
+      stroke(c,spiral,8,"#a452fc");stroke(c,spiral,4,"#fff2ff");
+    }
   }
 }
 
@@ -222,10 +244,10 @@ function staticLand(c,s,l,t,r,b,wide){
   }
   // Cache only nearby high-density tiles. A two-pixel gutter on each
   // side prevents texture bleed under subpixel camera motion.
-  const span=108,pixels=1080,density=pixels/span,margin=2/density;
+  const span=192,pixels=960,density=pixels/span,margin=2/density;
   for(let j=Math.floor(t/span);j*span<b;j++)for(let i=Math.floor(l/span);i*span<r;i++){
-    if(i<0||j<0||i*span>s.width||j*span>s.height)continue;
-    const key=j*Math.ceil(s.width/span)+i,x=i*span,y=j*span;
+    if(i< -1||j< -1||i*span>s.width+160||j*span>s.height+160)continue;
+    const key=i+":"+j,x=i*span,y=j*span;
     let tile=s.tiles.get(key);
     if(!tile){
       tile=canvas(pixels+4,pixels+4);
@@ -240,12 +262,12 @@ function staticLand(c,s,l,t,r,b,wide){
 }
 
 
-const falls=[[464,469,49],[657,361,57],[864,381,47],[964,444,47],[574,673,47]];
 function lake(c,s,t,l,u,w,h,visible){
-  const azure=c.createRadialGradient(724,516,34,724,516,315);
+  const [cx,cy]=s.center;
+  const azure=c.createRadialGradient(cx,cy,34,cx,cy,200);
   azure.addColorStop(0,"#012a36");azure.addColorStop(.59,"#004d51");azure.addColorStop(1,"#07635d");
   c.fillStyle="#071b26";c.fillRect(l,u,w,h);
-  if(!visible(724,516,352))return;
+  if(!visible(cx,cy,226))return;
   c.save();
   c.clip(s.banks);c.fillStyle=azure;c.fill(s.banks);
   c.fillStyle=s.textures[3];
@@ -258,24 +280,29 @@ function lake(c,s,t,l,u,w,h,visible){
     c.restore();
   }
   stroke(c,s.banks,49,"#0fe2cc26");stroke(c,s.banks,14,"#7effe82d");
-  for(const [x,y,d] of [[523,563,32],[644,651,28],[902,604,27],[944,511,14],[758,353,17]]){
+  for(const [x,y,d] of [[475,597,13],[541,710,20],[736,697,17],[786,560,12],[582,496,14]]){
     pool(c,x,y,d,d*.49,"#0edecabb");
-    paint(c,"reef",1,x,y,d,d*.68,x>724);
+    paint(c,"reef",1,x,y,d,d*.68,x>cx);
   }
   c.restore();
 }
 
 function effects(c,s,t,visible){
   for(const [x,y,r,col] of s.lights){
-    if(visible(x,y,r))pool(c,x,y,r+sin(t*3+x),r,col);
+    if(!visible(x,y,r))continue;
+    pool(c,x,y,r+sin(t*3+x),r,col);
+    if(col.startsWith("#ff")){
+      disc(c,x,y,1.3,"#ffeab1",2+.4*sin(t*4+y));
+      pool(c,x,y,7,9,"#ffcc6a98");
+    }
   }
   for(const [i,[x,y]] of s.runes.entries()){
     if(!visible(x,y,65))continue;
     const r=42+sin(t*2+i)*6;
-    pool(c,x,y-6,r,r*.79,i%2?"#ff8b0fb7":"#08ffefa6");
+    pool(c,x,y-6,r,r*.79,i%2?"#c54fffb7":"#08ffefa6");
     for(let n=0;n<11;n++){
       const progress=(t*.33+n*.368)%1;
-      disc(c,x+26*sin(n*3.35+t*.22),y-6-progress*36,.89*sin(progress*Math.PI),i%2?"#ffda78":"#72fdf8");
+      disc(c,x+26*sin(n*3.35+t*.22),y-6-progress*36,.89*sin(progress*Math.PI),i%2?"#ebbeff":"#72fdf8");
     }
   }
   for(const {chest:[x,y],side} of s.bases){
@@ -283,7 +310,7 @@ function effects(c,s,t,visible){
     pool(c,x,y-6,43,33,"#ffbc4329");
     const u=x+side*44,v=y-40;
     paint(c,"corsairs",8,u,v,14,24);
-    pool(c,u,v-14,24+sin(t*3+y),21,"#ffb54abf");
+    pool(c,u,v-14,18+sin(t*3+y),16,"#ffb54a95");
   }
 }
 
@@ -305,35 +332,18 @@ function surf(c,s,t,visible){
   stroke(c,near,1.35,"#58f1ea4d");stroke(c,near,.29,"#eaffffaf");stroke(c,far,.18,"#b6fffbab");
   c.restore();
 }
-function waterfalls(c,t,visible){
-  c.save();
-  for(const [x,y,r] of falls){
-    if(!visible(x,y,r))continue;
-    paint(c,"corsairs",6,x,y,r,r*.79,x>724);
-    const dir=x>724?-1:1;
-    const streaks=new Path2D();
-    for(let i=0;i<24;i++){
-      const f=(t*1.18+i*.423+x)%1;
-      const u=x+dir*r*(.139+sin(i*4)*.104+f*.036);
-      const v=y-r*(.55-.42*f);
-      streaks.moveTo(u,v);streaks.lineTo(u+dir*.53,v+r*.066);
-      disc(c,x+dir*r*(.16+.2*cos(i*7)),y-1-r*.094*sin(f*Math.PI),.3+f*.73,"#e3ffffce");
-    }
-    stroke(c,streaks,.46,"#ecffff99");pool(c,x+dir*r*.15,y-2,r*.46,r*.14,"#d4ffffc7");
-  }
-  c.restore();
+// The shore and ship zoom together. The chart and the PvP deck have
+// independent collision layers even where their numerical coordinates overlap.
+function deckZoom(g){
+  const p=g.port,base=g.layout[7].deckScale;
+  if(p.phase!=="lift"&&p.phase!=="return")return p.stage?1:base;
+  const k=Math.max(0,Math.min(1,1-(p.left-(performance.now()-p.received)/1000)/p.duration));
+  const focus=p.phase==="lift"?Math.max(0,(k-.35)/.65):1-k;
+  return base+(1-base)*focus*focus*(3-2*focus);
 }
 
-function flagship(c,g,s,l,t,w,h){
-  const [ox,oy]=g.layout[7].ship;
-  // At a distance the flagship fits the chart. Zoom into the original deck
-  // during the summons, before gameplay resumes at the standard world scale.
-  const [cx,cy]=g.layout[4],p=g.port;
-  const k=p.duration?Math.min(1,1-(p.left-(performance.now()-p.received)/1000)/p.duration):0;
-  let focus=p.stage?1:0;
-  if(p.phase==="lift")focus=k;
-  if(p.phase==="return")focus=1-k;
-  const scale=s.S/16+(1-s.S/16)*focus*focus*(3-2*focus);
+function flagship(c,g,s,l,t,w,h,scale){
+  const [ox,oy]=g.layout[7].ship,[cx,cy]=g.layout[4];
   const x=(l-cx)/scale+cx-ox,y=(t-cy)/scale+cy-oy;
   w/=scale;h/=scale;
   if(x>6530||x+w< -240||y>2410||y+h< -1630)return;
@@ -345,7 +355,7 @@ function flagship(c,g,s,l,t,w,h){
   stroke(c,hull,28,"#d4ffffc0");c.restore();
   if(!g.renderWorld?.(c,x,y,w,h)){
     c.fillStyle=s.textures[0];c.fill(hull);stroke(c,hull,42,"#5a331d");
-    c.fillStyle="#57352a";for(const [a,b,u,v] of g.layout[1]){
+    c.fillStyle="#57352a";for(const [a,b,u,v] of g.layout[7].deckWalls){
       if(a>=ox&&a<ox+5550&&b>=oy-420&&b<oy+1750)c.fillRect(a-ox,b-oy,u,v);
     }
   }
@@ -359,17 +369,18 @@ export function harborTerrain(c,g,left,top,w,h){
     scenes.set(g.layout,s);
   }
   const {S}=s,time=g.calm?0:g.time;
-  const l=left/S,t=top/S,r=l+w/S,b=t+h/S;
+  const zoom=deckZoom(g),factor=zoom/g.layout[7].deckScale;
+  const [cx,cy]=g.layout[4],unit=S*factor;
+  const l=(left-cx)/unit+cx/S,t=(top-cy)/unit+cy/S,r=l+w/unit,b=t+h/unit;
   const visible=(x,y,d)=>x+d>l&&x-d<r&&y+d>t&&y-d<b;
-  const wide=w/S>290||h/S>200;
+  const wide=r-l>570||b-t>420||g.port.phase==="tour";
   c.save();
-  c.scale(S,S);
+  c.translate(cx*(1-factor),cy*(1-factor));c.scale(unit,unit);
   lake(c,s,time,l,t,r-l,b-t,visible);
   surf(c,s,time,visible);
   staticLand(c,s,l,t,r,b,wide);
-  waterfalls(c,time,visible);
   effects(c,s,time,visible);
   c.restore();
-  flagship(c,g,s,left,top,w,h);
+  flagship(c,g,s,left,top,w,h,zoom);
 
 }

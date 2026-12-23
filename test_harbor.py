@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from math import dist
 from unittest.mock import patch
 import server
 import harbor
@@ -45,11 +46,11 @@ class PortTest(unittest.TestCase):
         server.update_match(self.room,.05,self.now)
         self.assertEqual(self.room["phase"],"play")
         self.assertFalse(self.sim.coins or self.room["items"])
-        self.assertEqual(len(self.sim.units),23)
+        self.assertEqual(len(self.sim.units),104)
         self.assertEqual({v["camp"]["id"] for v in self.sim.units},{c["id"] for c in harbor.CAMPS})
         self.assertTrue(all(harbor.walk(v["x"],v["y"]) for v in self.sim.units))
         self.assertFalse(harbor.dry(*harbor.CENTER))
-        self.assertFalse(harbor.dry(*harbor.point(715,365)))
+        self.assertFalse(harbor.dry(*harbor.point(627,510)))
         self.assertNotIn("transfer",harbor.layout()[7])
 
     def encounter(self,role):
@@ -70,7 +71,7 @@ class PortTest(unittest.TestCase):
         self.assertGreater(v["air"],self.now+.15)
 
     def test_melee_tell(self):
-        v=self.encounter("crab")
+        v=self.encounter("swabbie")
         hp=self.a["hp"]
         self.a["x"]=v["x"]-40
         self.sim.tick(.05,self.now+.45)
@@ -122,6 +123,41 @@ class PortTest(unittest.TestCase):
                 self.assertGreater(value(),total)
                 total=value()
 
+    def test_compact_crews(self):
+        centers=[c["center"] for c in harbor.CAMPS]
+        self.assertLessEqual(max(harbor.SIZE,harbor.HEIGHT),6500)
+        for camp in harbor.CAMPS:
+            pirates=[v for v in self.sim.units if v["camp"] is camp]
+            self.assertIn(len(pirates),range(7,11))
+            self.assertEqual(len({v["home"] for v in pirates}),len(pirates))
+            self.assertEqual([v["npc"] for v in pirates],camp["mechanics"])
+            self.assertTrue(all(v["npc"] in {"swabbie","raider","gunner","captain","warden"} for v in pirates))
+            self.assertEqual(sum(v["npc"]=="warden" for v in pirates),int(camp["kind"]=="boss"))
+            self.assertTrue(all(v["respawn"]==(55 if v["npc"]=="warden" else 23) for v in pirates))
+            center=camp["center"]
+            self.assertLess(min(dist(center,b) for b in centers if b!=center),1200)
+            for start in harbor.PORTS:self.assertGreater(dist(center,start),camp["reset"])
+
+    def test_pirates_surround_target_without_alerting_adjacent_camp(self):
+        camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
+        x,y=camp["center"]
+        self.a.update(x=x,y=y,safe=0,hp=1000)
+        for _ in range(70):
+            self.now+=.05
+            self.sim.tick(.05,self.now)
+        crew=[v for v in self.sim.units if v.get("alert",0)>self.now]
+        self.assertEqual(len(crew),10)
+        self.assertTrue(all(v["camp"] is camp for v in crew))
+        self.assertLess(self.a["hp"],1000)
+        for a in crew:
+            for b in crew:
+                if a is not b:self.assertGreaterEqual(dist(server.position(a),server.position(b)),52)
+
+    def chart_position(self,x,y):
+        cx,cy=harbor.CENTER
+        scale=harbor.layout()[7]["deckScale"]
+        return cx+(x-cx)*scale,cy+(y-cy)*scale
+
     def test_routes(self):
         for path in harbor.ROUTES:
             for a,b in zip(path,path[1:]):
@@ -131,7 +167,7 @@ class PortTest(unittest.TestCase):
         for marker in harbor.RUNES+[camp["center"] for camp in harbor.CAMPS]:
             self.assertTrue(harbor.nav.route(harbor.PORTS[0],marker),marker)
         for corner in harbor.FLAGSHIP:
-            self.assertFalse(harbor.dry(*corner))
+            self.assertFalse(harbor.dry(*self.chart_position(*corner)))
         self.assertEqual(len(harbor.FLOOR),2)  # Outer woodland and lake cutout.
         for base,start in zip(harbor.BASES,harbor.PORTS):
             self.assertNotIn("boat",base)
@@ -190,11 +226,15 @@ class PortTest(unittest.TestCase):
         self.assertTrue(all(harbor.on_deck(*server.position(p)) for p in self.room["players"].values()))
         self.next_phase("scatter")
         self.next_phase("battle")
+        self.assertIs(self.room["deck"],harbor.DECK_WALLS)
+        self.assertFalse(self.sim.snapshot()["units"])
         self.assertIn(self.b,list(self.sim.targets(self.a)))
         self.assertNotIn(self.sim.units[0],list(self.sim.targets(self.a)))
         self.assertTrue(self.sim.hit(self.a,self.b,10,"a",0))
         with patch.object(harbor,"uniform",return_value=143.5) as roll:
             g.land(self.now)
+            self.assertIs(self.room["deck"],harbor.WALLS)
+            self.assertTrue(self.sim.snapshot()["units"])
             self.assertEqual(g.until,self.now+143.5)
             self.advance(143)
             self.assertFalse(g.boarded)
@@ -215,7 +255,7 @@ class PortTest(unittest.TestCase):
         for p in self.room["players"].values():
             self.assertEqual(server.position(p),server.respawn_spot(self.room,p))
             self.assertTrue(harbor.on_deck(*server.position(p)))
-            self.assertFalse(harbor.dry(*server.position(p)))
+            self.assertFalse(harbor.dry(*self.chart_position(*server.position(p))))
         x,y=server.position(self.a)
         for offset in (-1,0):
             self.now+=.2
@@ -229,7 +269,8 @@ class PortTest(unittest.TestCase):
         self.next_phase("islands")
         self.assertEqual(server.position(self.a),loc)
         self.assertEqual((self.a["xp"],self.a["wallet"],self.a["hp"]),(35,12,heroes.cap(self.a)))
-        self.assertFalse(self.sim.valid_gate(x,y))
+        self.assertFalse(self.sim.valid_gate(*self.chart_position(x,y)))
+        self.assertFalse(self.sim.valid_gate(*harbor.CENTER))
 
     def test_bank_loot_and_win(self):
         g=self.game
@@ -328,7 +369,7 @@ class PortTest(unittest.TestCase):
         for a,b,w,h in server.CABIN_COVER:
             self.assertFalse(harbor.on_deck(x+a+w/2,y+b+h/2))
         self.assertTrue(harbor.on_deck(x+350,y+670))
-        self.assertFalse(harbor.dry(x+350,y+670))
+        self.assertFalse(harbor.dry(*self.chart_position(x+350,y+670)))
         for a,b,r in server.SHIP_BASES:
             self.assertFalse(harbor.on_deck(x+a,y+b))
 
@@ -338,6 +379,7 @@ class PortTest(unittest.TestCase):
             area=harbor.prepare(camp["boundary"])
             x,y=camp["center"]
             w,h=camp["size"]
+            for spawn in camp["spawns"]:self.assertTrue(harbor.inside(*spawn,area))
             for point in camp["spawns"]+camp["patrol"]+camp["boundary"]:
                 self.assertTrue(harbor.nav.clear((x,y),point),(camp["name"],point))
             for u in range(x-w//2,x+w//2,20):

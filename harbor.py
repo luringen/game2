@@ -7,43 +7,44 @@ import heroes
 from navigation import Navigation
 from ship_layout import SHIP_PLANES, SHIP_BASES, CABIN_COVER
 
-# Compact chart units match the forest sketch. The lobby deck keeps its real
-# collision scale inside the lake, even when seen from afar on the minimap.
-SCALE=10
+# The deck is a separate play space during summons. Only its scaled
+# silhouette occupies the lagoon on the forest chart.
+SCALE=5
+DECK_SCALE=SCALE/20
 def point(x,y):
     return round(x*SCALE),round(y*SCALE)
 
-SIZE,HEIGHT=point(1448,1086)
-CENTER=point(724,516)
+SIZE,HEIGHT=point(1254,1254)
+CENTER=point(627,610)
 OX,OY=CENTER[0]-2800,CENTER[1]-670
-# A single level forest surrounds an impassable lake. No land route to the deck.
+
 def outline(coords):
     return [point(*p) for p in coords]
 
-FOREST=outline([(103,122),(164,72),(330,87),(400,64),(533,55),(631,74),
-    (742,52),(844,74),(1016,51),(1137,83),(1270,61),(1344,104),(1332,216),
-    (1384,334),(1342,416),(1361,561),(1346,738),(1310,791),(1361,910),
-    (1303,978),(1191,975),(1110,948),(1000,985),(843,966),(737,1002),
-    (605,963),(513,980),(348,951),(175,1007),(93,940),(136,779),(82,673),
-    (125,583),(97,479),(130,357),(94,286),(151,214)])
-LAKE=outline([(417,521),(443,442),(510,396),(557,356),(628,335),(704,327),
-    (756,337),(834,343),(912,383),(988,431),(1022,490),(1031,542),
-    (987,595),(934,626),(890,666),(798,680),(734,707),(637,693),
-    (553,658),(495,627),(449,579)])
+FOREST=outline([(81,149),(152,78),(281,76),(375,96),(467,68),(632,98),
+    (760,69),(892,95),(975,71),(1114,81),(1174,137),(1160,251),(1203,368),
+    (1189,493),(1208,601),(1181,720),(1201,830),(1162,971),(1178,1086),
+    (1110,1140),(948,1150),(834,1126),(689,1154),(546,1130),(425,1154),
+    (290,1137),(155,1154),(75,1084),(90,990),(56,870),(72,744),(46,630),
+    (71,474),(52,355),(94,254)])
+LAKE=outline([(431,604),(457,550),(511,508),(561,476),(626,470),(690,478),
+    (757,509),(803,550),(823,616),(799,661),(746,708),(684,740),
+    (624,751),(561,742),(506,705),(454,661)])
 FLOOR=[FOREST,LAKE]
 FLAGSHIP=[(round(OX+x+20*nx),round(OY+y+20*ny)) for x,y,nx,ny in SHIP_PLANES]
-WALLS=[(OX+x,OY+y,w,h) for x,y,w,h in CABIN_COVER]
+DECK_WALLS=[(OX+x,OY+y,w,h) for x,y,w,h in CABIN_COVER]
 # Approximate the two circular statue footprints with narrow overlapping bands.
 for x,y,r in SHIP_BASES:
     for w,h in ((.93,.4),(.73,.73),(.4,.93)):
         a,b=round(w*r),round(h*r)
-        WALLS.append((OX+x-a,OY+y-b,a*2,b*2))
+        DECK_WALLS.append((OX+x-a,OY+y-b,a*2,b*2))
 
+WALLS=[]
 BASES=[]
 PORTS=[]
 CAMPS=[]
 ROUTES=[]
-RUNES=outline([(724,259),(1066,517),(724,755),(381,517)])
+RUNES=outline([(627,352),(910,610),(627,868),(344,610)])
 
 def barrier(x,y,w,h):
     WALLS.append((*point(x-w/2,y-h/2),*point(w,h)))
@@ -51,11 +52,11 @@ def barrier(x,y,w,h):
 # The back and flanks of each camp have a low stone wall. The two gaps on
 # the inner side admit both the lakeside and outer forest trails.
 for i,(name,color,x,y) in enumerate([
-        ("Violet Watch","#cd8aff",213,145),("Emerald Watch","#4de6a1",1235,145),
-        ("Crimson Watch","#ff6353",1249,914),("Sapphire Watch","#4fbfff",199,914)]):
+        ("Violet Watch","#cd8aff",206,180),("Emerald Watch","#4de6a1",1048,180),
+        ("Crimson Watch","#ff6353",1048,1040),("Sapphire Watch","#4fbfff",206,1040)]):
     dx=1 if i in (0,3) else -1
     dy=1 if i<2 else -1
-    PORTS.append(point(x+dx*41,y+dy*17))
+    PORTS.append(point(x+dx*68,y+dy*29))
     props=[]
     for a,b,w in [(-79,-29,26),(-46,-52,40),(0,-58,46),(47,-51,38),
                   (80,-30,23),(-92,0,22),(-79,31,26),(-45,52,36),(-5,58,32),(91,0,16)]:
@@ -65,79 +66,70 @@ for i,(name,color,x,y) in enumerate([
     BASES.append(dict(name=name,color=color,chest=point(x,y),walls=props,side=dx,approach=dy))
     barrier(x,y,48,30)
 
+# Ranks run from the back to the front of the clearing. Leave open
+# space for dodges between the admiral and the melee screen.
 FORMATIONS={
-    "small":("crab","crab"),
-    "medium":("gunner","raider","crab"),
-    "elite":("captain","raider"),
-    "contested":("gunner","raider","raider"),
-    "boss":("warden",),
+    "small":("swabbie swabbie","raider gunner raider","swabbie swabbie"),
+    "medium":("raider gunner raider","swabbie swabbie","swabbie gunner swabbie"),
+    "elite":("gunner captain gunner","raider swabbie raider","swabbie raider swabbie"),
+    "contested":("raider captain raider","gunner raider gunner","swabbie swabbie swabbie"),
+    "boss":("gunner warden gunner","raider raider raider","swabbie swabbie swabbie swabbie"),
 }
-HEALTH={"crab":55,"raider":80,"gunner":64,"captain":144,"warden":360}
+HEALTH={"swabbie":55,"raider":80,"gunner":64,"captain":144,"warden":360}
 
 def inhabitants():
     for index,c in enumerate(CAMPS):
-        for lane,(role,(x,y)) in enumerate(zip(FORMATIONS[c["kind"]],c["spawns"])):
+        for lane,(role,(x,y)) in enumerate(zip(c["mechanics"],c["spawns"])):
             hp=HEALTH[role]
             yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
+                       respawn=55 if role=="warden" else c["respawn"],
                        base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2)
 
-def camp(i,name,kind,x,y,species):
-    w,h={"small":(109,76),"medium":(121,85),"elite":(122,81),
-         "contested":(126,85),"boss":(145,92)}[kind]
+def camp(i,name,kind,x,y):
+    w,h=(178,134) if kind=="boss" else (160,120)
     center=point(x,y)
     corners=[point(x+u*w,y+v*h) for u,v in
              [(-.48,-.26),(-.28,-.5),(.32,-.47),(.5,-.19),(.46,.29),(.24,.5),(-.35,.46),(-.5,.18)]]
-    offsets={1:[(0,0)],2:[(-16,-5),(16,6)],3:[(-23,6),(0,-12),(22,7)]}
-    CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,species=species,
-        center=center,size=point(w,h),boundary=corners,
-        spawns=[point(x+a,y+b) for a,b in offsets[len(FORMATIONS[kind])]],
+    # Break up the ranks without rolling new spawn points at every respawn.
+    scatter=Random(x*1254+y)
+    spawns=[]
+    roles=[]
+    for row,line in enumerate(FORMATIONS[kind]):
+        rank=line.split()
+        for lane,role in enumerate(rank):
+            dx=(lane-(len(rank)-1)/2)*{2:54,3:46,4:36}[len(rank)]+scatter.randint(-7,7)
+            dy=(row-1)*(39 if kind=="boss" else 34)+scatter.randint(-7,7)
+            spawns.append(point(x+dx,y+dy*(1 if i<2 else -1)))
+            roles.append(role)
+    CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,
+        center=center,size=point(w,h),boundary=corners,spawns=spawns,
         difficulty=list(FORMATIONS).index(kind)+1,
-        aggro=h*SCALE*.55,leash=w*SCALE*.64,reset=w*SCALE*.87,
-        respawn=55 if kind=="boss" else 23,loot=["xp","coins"],mechanics=FORMATIONS[kind],
+        aggro=h*SCALE*.61,leash=w*SCALE*.54,reset=w*SCALE*.64,
+        respawn=23,loot=["xp","coins"],mechanics=roles,
         patrol=[point(x-w/4,y),point(x,y-h/4),point(x+w/4,y),point(x,y+h/4)]))
 
-# Forest atlas order: golem, wolf, spider, boar, crystalback, stag.
-camp(0,"Silver Fangs","small",326,338,1)
-camp(0,"Moss Giant","boss",500,178,0)
-camp(0,"Hollow Web","small",239,484,2)
-camp(1,"Silk Glen","medium",922,174,2)
-camp(1,"Crystalback","boss",1114,330,4)
-camp(1,"Widow Nest","contested",1216,539,2)
-camp(2,"Briar Nest","medium",1171,689,2)
-camp(2,"Moon Pack","small",995,796,1)
-camp(2,"Stoneheart","boss",854,887,0)
-camp(3,"Bramble Tusks","small",497,758,3)
-camp(3,"Root Giant","boss",278,651,0)
-camp(3,"Spirit Stags","elite",530,906,5)
-
-def trail(*coords):
-    ROUTES.append(outline(coords))
-
-# Each fork is shared by the navigation checks and the painted paths.
-for flip in (False,True):
+# Mirrored routes keep all four starting chests equally close to the first
+# two crews. Each quadrant has a third, heavier crew on the outer loop.
+for i,(deckhands,cutthroats,admiral) in enumerate([
+        ("Violet Mutiny","Black Sails","Admiral Vane"),
+        ("Bilge Rats","Green Corsairs","Admiral Keel"),
+        ("Red Knives","Blood Tide","Admiral Ash"),
+        ("Salt Dogs","Blue Marauders","Admiral Storm")]):
+    def mirror(x,y):
+        return (1254-x if i in (1,2) else x,1220-y if i>=2 else y)
     def road(*coords):
-        trail(*[(1448-x if flip else x,y) for x,y in coords])
-    road((254,162),(300,189),(348,242),(413,264),(500,178),(551,126),(624,91),(724,120))
-    road((254,162),(280,202),(236,247),(169,288),(168,361),(239,484),(174,532),(149,600),
-         (175,696),(246,751),(280,800),(240,897))
-    road((413,264),(326,338),(270,391),(239,484),(320,468),(381,517),(335,579),
-         (278,651),(246,751))
-    road((168,361),(242,338),(326,338),(395,392),(381,517),(417,606),(468,681),
-         (497,758),(417,831),(340,857),(240,897))
-    road((413,264),(470,300),(543,266),(622,277),(724,259))
-    road((500,178),(559,211),(622,277))
-    road((624,91),(652,166),(724,201),(724,259))
-    road((278,651),(371,668),(417,606))
-    road((280,800),(357,740),(425,708),(497,758),(562,702),(641,757),(724,755))
-    road((417,831),(447,888),(530,906),(630,948),(724,913))
-    road((497,758),(545,834),(530,906))
-    road((545,834),(641,757),(697,837),(724,913))
-trail((947,178),(922,174))
-trail((1122,338),(1114,330))
-trail((1209,484),(1216,539),(1274,532))
-trail((1170,651),(1171,689),(1202,751))
-trail((951,758),(995,796),(1031,831))
-trail((903,834),(854,887),(818,948))
+        ROUTES.append(outline([mirror(*p) for p in coords]))
+
+    camp(i,deckhands,"small",*mirror(296,373))
+    camp(i,cutthroats,"elite" if i%2 else "contested",*mirror(428,190))
+    camp(i,admiral,"boss",*mirror(170,514))
+    road((274,209),(305,218),(362,191),(428,190),(522,161),(627,175))
+    road((274,209),(272,268),(296,373),(223,421),(170,514),(152,610))
+    road((272,268),(155,319),(119,406),(170,514),(246,585),(344,610))
+    road((428,190),(394,272),(296,373),(374,425),(344,514),(344,610))
+    road((394,272),(484,319),(548,368),(627,352))
+    if i in (0,3):road((627,352),(627,175))
+    road((374,425),(457,422),(548,368))
 
 def prepare(poly):
     xs,ys=zip(*poly)
@@ -167,17 +159,17 @@ def groves():
     rand=Random(87)
     segments=[(a,b) for path in ROUTES for a,b in zip(path,path[1:])]
     for _ in range(4300):
-        x,y=rand.randrange(86,1362),rand.randrange(60,990)
+        x,y=rand.randrange(46,1208),rand.randrange(68,1154)
         pt=point(x,y)
         if not dry(*pt):continue
-        i=int(x>724) if y<516 else 3-int(x>724)
-        r=rand.randrange(15,35)
+        i=int(pt[0]>CENTER[0]) if pt[1]<CENTER[1] else 3-int(pt[0]>CENTER[0])
+        r=rand.randrange(13,28)
         if any(hypot((x-u/SCALE)/(109+r),(y-v/SCALE)/(77+r))<1
                for base in BASES for u,v in [base["chest"]]):continue
         if any(dist(pt,p)<(r+51)*SCALE for p in RUNES):continue
         if any(hypot((pt[0]-u)/(w*.56+r*SCALE),(pt[1]-v)/(h*.56+r*SCALE))<1
                for c in CAMPS for (u,v),(w,h) in [(c["center"],c["size"])]):continue
-        if any(distance(pt,a,b)<(r+22)*SCALE for a,b in segments):continue
+        if any(distance(pt,a,b)<(r+24)*SCALE for a,b in segments):continue
         if any(dist(pt,(u,v))<s+r*SCALE+70 for u,v,s,_ in COVER):continue
         COVER.append((*pt,r*SCALE,i))
         barrier(x,y,r*1.52,r*1.03)
@@ -185,21 +177,26 @@ def groves():
 groves()
 
 # Restrict frequent movement checks to nearby solid footprints.
-cells={}
-for a,b,w,h in WALLS:
-    for x in range((a-20)//512,(a+w+20)//512+1):
-        for y in range((b-20)//512,(b+h+20)//512+1):
-            cells.setdefault((x,y),[]).append((a,b,w,h))
+def blocker_index(walls):
+    cells={}
+    for a,b,w,h in walls:
+        for x in range((a-20)//512,(a+w+20)//512+1):
+            for y in range((b-20)//512,(b+h+20)//512+1):
+                cells.setdefault((x,y),[]).append((a,b,w,h))
+    return cells
 
-def clear(x,y):
+forest_cells=blocker_index(WALLS)
+deck_cells=blocker_index(DECK_WALLS)
+
+def clear(x,y,cells):
     return all((x-max(a,min(x,a+w)))**2+(y-max(b,min(y,b+h)))**2>=20**2
         for a,b,w,h in cells.get((x//512,y//512),()))
 
 def walk(x,y):
-    return dry(x,y) and clear(x,y)
+    return dry(x,y) and clear(x,y,forest_cells)
 
 def on_deck(x,y):
-    return inside(x,y,DECK_AREA) and clear(x,y)
+    return inside(x,y,DECK_AREA) and clear(x,y,deck_cells)
 
 nav=Navigation(walk)
 nav.step=96
@@ -228,6 +225,7 @@ OPEN_PHASES={"islands","battle","last"}
 
 def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
+            deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
                        vault=VAULT,muster=MUSTER,respawn=RESPAWN))]
@@ -274,6 +272,7 @@ class Harbor:
         self.until=now+duration
         self.duration=duration
         self.nav=deck_nav if self.boarded else nav
+        self.room["deck"]=DECK_WALLS if self.boarded else WALLS
 
     def dry(self,x,y):
         return inside(x,y,DECK_AREA) if self.boarded else dry(x,y)

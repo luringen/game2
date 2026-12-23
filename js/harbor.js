@@ -4,7 +4,8 @@ import {harborTerrain,polygon} from "./harbor-terrain.js";
 export function buildPort(g){
   loadScenery();
   const [floor,walls,size,,,height]=g.layout;
-  g.blocks=g.baseBlocks=walls.map(([x,y,w,h])=>({x,y,w,h}));
+  g.portBlocks=[walls,g.layout[7].deckWalls].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
+  g.blocks=g.baseBlocks=g.portBlocks[g.port.stage];
   g.bounds={w:size,h:height,minX:0,minY:0,maxX:size,maxY:height};
   g.room={width:size,height};
   g.shores=[g.layout[7].deck,...floor].map(poly=>{
@@ -40,7 +41,7 @@ export function portArt(c,g,left,top,right,bottom){
     map.getContext("2d").drawImage(c.canvas,m.e,m.f,m.a*g.layout[2],m.d*g.layout[5],0,0,map.width,map.height);
     previews.set(g.layout,map);
   }
-  if(showCamps){
+  if(showCamps&&!g.port.stage){
     c.lineWidth=4;
     for(const camp of g.layout[7].camps){
       const shape=polygon(camp.boundary);
@@ -74,7 +75,7 @@ function chart(layout){
   c.fillStyle="#40573d";c.fill(polygon(floor[0]));
   c.fillStyle="#036369";c.fill(polygon(floor[1]));
   c.save();
-  c.translate(...layout[4]);c.scale(S/16,S/16);c.translate(-layout[4][0],-layout[4][1]);
+  c.translate(...layout[4]);c.scale(world.deckScale,world.deckScale);c.translate(-layout[4][0],-layout[4][1]);
   c.fillStyle="#905133";c.fill(polygon(world.deck));c.restore();
   c.strokeStyle="#ffe2b460";
   for(const path of world.routes){
@@ -116,11 +117,11 @@ export function portHud(c,h,w,height){
     const s=big?10:5;
     c.fillStyle=color;c.fillRect(u*k-s/2,v*k-s/2,s,s);
   }
-  const [cx,cy]=h.layout[4],factor=h.port.stage?world.scale/16:1;
+  const [cx,cy]=h.layout[4],factor=h.port.stage?world.deckScale:1;
   c.beginPath();c.arc((cx+(player.x-cx)*factor)*k,(cy+(player.y-cy)*factor)*k,big?7:4,0,Math.PI*2);
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
   caption(c,big?"1 Small    2 Medium    3 Elite    4 Contested    5 Boss":"M  Chart     /     L  Lobby",span/2,high+20,big?15:13);
-  if(!big){
+  if(!big&&!h.port.stage){
     const camp=world.camps.find(({center:[a,b],size:[u,v]})=>Math.hypot((player.x-a)/u,(player.y-b)/v)<.52);
     if(camp)caption(c,camp.name+"  /  "+camp.kind,span/2,high+54,15);
   }

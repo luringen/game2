@@ -29,7 +29,8 @@ function flare(c,x,y,r,color){
 
 export function portSync(g,p){
   const prev=g.port;
-  if(!p){g.port=null;g.input.harborAim=null;return}
+  if(!p){g.port=null;g.portBlocks=null;g.input.harborAim=null;return}
+  if(g.portBlocks&&prev?.stage!==p.stage)g.blocks=g.baseBlocks=g.portBlocks[p.stage];
   p.received=performance.now();
   if(p.phase!==prev?.phase){
     g.input.clear();
@@ -146,7 +147,8 @@ export function harborClick(g,x,y){
   }
   if(p.locked||f.down)return true;
   const chest=homeChest(g);
-  if(!p.stage&&chest&&Math.abs(pos.x-chest[0])<254&&Math.abs(pos.y-chest[1]+90)<215){
+  const unit=g.layout[7].scale;
+  if(!p.stage&&chest&&Math.abs(pos.x-chest[0])<27*unit&&Math.abs(pos.y-chest[1]+8*unit)<22*unit){
     if(distance(f,...chest)<=rules.bank)send("bank");
     else g.harborHint={text:"Move closer to your chest",end:g.time+1.3};
     return true;
@@ -213,7 +215,7 @@ export function harborView(g,scale){
   const full=Math.min(w/width,h/height),k=progress(p);
   const view=(camX,camY,scale)=>({camX,camY,scale});
   if(p.phase==="draft")return view(width/2,height/2,full);
-  const campScale=Math.min(scale,w/2940,h/2350);
+  const campScale=Math.min(scale,w/(320*world.scale),h/(275*world.scale));
   if(p.phase==="tour"){
     if(g.calm)return view(width/2,height/2,full);
     const route=[[width/2,height/2,1],...world.camps.filter(a=>a.kind==="boss").map(({center:[x,y]})=>[x,y,2.5]),[width/2,height/2,1]];
@@ -279,12 +281,14 @@ export function backpack(c,g,f){
 }
 
 function gate(c,g,owner){
-  const {chest:[x,y],side}=g.layout[7].bases[owner.port];
+  const {chest:[x,y],side,approach}=g.layout[7].bases[owner.port];
+  const unit=g.layout[7].scale;
   const raised=ease((progress(g.port)-.875)*8);
   // Two exits, each between the inner pillar and the low stone parapet.
-  for(const sign of [-1,1]){
-    c.save();c.translate(x+side*648,y+sign*394);
-    c.transform(1.35,-1.03*side*sign,0,1.35,0,0);
+  for(const [a,b,slope] of [[42,66,-.32],[87,43,-1.15]]){
+    c.save();c.translate(x+side*a*unit,y+approach*b*unit);
+    c.scale(unit/10,unit/10);
+    c.transform(1.55,slope*side*approach,0,1.35,0,0);
     oval(c,0,9,147,24,"#0a0a13a2");
     for(const x of [-149,149]){
       plate(c,x-13,-145,26,154,"#93542b","#241814");
@@ -316,11 +320,12 @@ export function portObjects(c,g,view,halfW,halfH){
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
-      if(!can)label(c,"HOME CHEST",x,y-343,23);
+      if(!can)label(c,"HOME CHEST",x,y-35*world.scale,23);
       c.strokeStyle=can?ice:"#ffe8a589";c.lineWidth=3;
-      c.beginPath();c.ellipse(x,y+64,256,99,0,0,tau);c.stroke();
+      c.beginPath();c.ellipse(x,y+6*world.scale,26*world.scale,10*world.scale,0,0,tau);c.stroke();
     }
   }
+  if(p.phase==="lift"||p.phase==="return"){c.restore();return}
   for(const [id,x,y,coins,gems,buff] of p.drops){
     if(Math.abs(x-view.camX)>halfW+60||Math.abs(y-view.camY)>halfH+60)continue;
     const near=distance(f,x,y)<=world.rules.reach,phase=g.calm?0:g.time*3+id;

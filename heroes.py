@@ -380,7 +380,7 @@ class Arena:
                 if self.port:
                     v["alert"]=now+4
             if not v["hp"]:
-                v["return_at"]=now+(v["camp"]["respawn"] if self.port else 3)
+                v["return_at"]=now+(v["respawn"] if self.port else 3)
                 if not self.practice:
                     xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
                     if self.port:
@@ -753,7 +753,7 @@ class Arena:
         state=v["disorient"]
         end=min(DISORIENT_DURATION,self.now-state["start"])
         speed=265 if v.get("bot") and not self.practice else 340
-        if self.port and v.get("npc"):speed=186 if v["npc"]=="crab" else 124
+        if self.port and v.get("npc"):speed=186 if v["npc"]=="swabbie" else 124
         while state["elapsed"]+1e-8<end:
             step=int((state["elapsed"]+1e-8)/STAGGER_STEP)
             until=min(end,(step+1)*STAGGER_STEP)
@@ -1273,7 +1273,8 @@ class Arena:
             if p.get("tempest_form")==TEMPEST_BLUE:self.blue_regen(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
             if p["look"]=="wraith":self.wraith_tick(p,dt)
-        for v in [*self.room["players"].values(),*self.units]:
+        units=() if self.port and self.port.boarded else self.units
+        for v in [*self.room["players"].values(),*units]:
             if "disorient" in v:self.stagger(v)
             if not v.get("caught"):continue
             owner,start,previous=v["caught"]
@@ -1307,7 +1308,7 @@ class Arena:
         # Never sweep a respawn, rewind or teleport across the map.
         motion={}
         current={}
-        for v in [*self.room["players"].values(),*self.units]:
+        for v in [*self.room["players"].values(),*units]:
             if not v["hp"] or v.get("rewind") or v.get("dodge") or active(v,"astra",now):continue
             key=v["id"]
             current[key]=pos(v)
@@ -1320,7 +1321,7 @@ class Arena:
             if channeling(p,now):self.channel_beam(p,dt)
         self.shots=[b for b in self.shots if self.advance(b,dt,motion)]
         # Rebuild the union so overlapping prisons never multiply the slow.
-        for v in [*self.room["players"].values(),*self.units]:v["caged"]=False
+        for v in [*self.room["players"].values(),*units]:v["caged"]=False
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
@@ -1379,7 +1380,7 @@ class Arena:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)
 
-    def island_enemy(self,v,dt):
+    def island_enemy(self,v,dt,crew):
         now=self.now
         camp=v["camp"]
         center=camp["center"]
@@ -1404,8 +1405,8 @@ class Arena:
             x,y=v["home"]
             if not v.get("leash"):
                 phase=(now-self.room["started"])*.65+v["phase"]
-                x+=cos(phase)*46
-                y+=sin(phase)*32
+                x+=cos(phase)*21
+                y+=sin(phase)*15
         d=hypot(x-v["x"],y-v["y"])
         if v["wind"]:
             # Aim stays locked throughout the tell, including when a player dodges.
@@ -1427,17 +1428,31 @@ class Arena:
             if now>=v["next"]:
                 v.update(wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
             return
-        speed=186 if role=="crab" else 124
+        # Move around a crewmate instead of piling onto the same attack point.
+        # A pull can already have stacked them, so always allow moving apart.
+        nearby=[]
+        if target:
+            for other in crew:
+                if v is other or not other["hp"]:continue
+                gap=dist(pos(v),pos(other))
+                if gap<90:nearby.append((pos(other),min(gap,52)))
+        speed=186 if role=="swabbie" else 124
         step=min(d,dt*speed*slow_factor(v,now)*(.55 if v["brine"]>now else 1))
         for offset in (0,.8,-.8,1.5,-1.5):
             a=v["a"]+offset
             stride=step*dread_factor(self.room,v,now,cos(a),sin(a))
             u,w=v["x"]+stride*cos(a),v["y"]+stride*sin(a)
+            if any(dist((u,w),p)<gap for p,gap in nearby):continue
             if self.api.harbor.walk(u,w) and not self.magic.wall((u,w),20):
                 v.update(x=u,y=w)
                 break
 
     def npcs(self,dt):
+        if self.port and self.port.boarded:return
+        crews={}
+        if self.port:
+            for v in self.units:
+                crews.setdefault(v["camp"]["id"],[]).append(v)
         now=self.now
         stage=0 if self.practice or self.port else min(4,int((now-self.room["started"])/65))
         for v in self.units:
@@ -1465,12 +1480,13 @@ class Arena:
                 v.pop("returning",None)
                 v["x"],v["y"]=v["home"]
                 continue
-            if self.port:self.island_enemy(v,dt)
+            if self.port:self.island_enemy(v,dt,crews[v["camp"]["id"]])
 
     def snapshot(self):
+        units=() if self.port and self.port.boarded else self.units
         return dict(magic=self.magic.snapshot(),
-                    cursed=[v["id"] for v in self.units if v.get("dread") and v["dread"][1]>self.now],
-                    disoriented=[v["id"] for v in self.units if disoriented(v,self.now)],
+                    cursed=[v["id"] for v in units if v.get("dread") and v["dread"][1]>self.now],
+                    disoriented=[v["id"] for v in units if disoriented(v,self.now)],
                     barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     xpWait=[[c["x"],c["y"],round(c["at"]-self.now,2)] for c in self.coins
                             if c["at"]>self.now and not c.get("heal") and "expires" not in c],
@@ -1479,7 +1495,7 @@ class Arena:
                             v["caught"][0]["id"] if v.get("caught") else None,
                             int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now),round(max(0,v.get("air",0)-self.now)*.75/v.get("air_duration",.75),3)]
                            +([v["camp"]["biome"]] if self.port else [])
-                           for v in self.units if v["hp"]],
+                           for v in units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],

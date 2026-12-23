@@ -3,25 +3,33 @@ import {dizzyStars} from "./dragon-breath.js";
 import {paint,packed} from "./harbor-sprites.js";
 
 const palettes=[
-  ["#58d4c7","#a6ffff","Moss Giant"],
-  ["#a678ff","#ffdfff","Crystalback"],
-  ["#e8522d","#ffdf52","Stoneheart"],
-  ["#e3a334","#fff98c","Root Giant"]
+  ["#ac73ed","#fae1ff"],["#31d49c","#a6ffe4"],
+  ["#e85242","#ffcd7c"],["#439deb","#ace7ff"]
 ];
+// Height in world units. The same crew appears in the tour and in combat.
+const pirates={
+  swabbie:["crews",0,82,.90],
+  raider:["guardians",0,95,.99],
+  gunner:["guardians",1,94,1],
+  captain:["crews",2,112,.97],
+  warden:["crews",1,148,.89]
+};
 
 export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
-  const [mid,eye,name]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
-  const species=g.layout[7].camps[Number(id.slice(4,-2))].species;
+  if(g.port?.phase==="lift")return;
+  const [mid,eye]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
+  const [atlas,sprite,height,ratio]=pirates[role];
+  const size=height/96;
   if(g.phaseName==="ready"&&g.port?.phase!=="gate"){
-    const width=boss?738:role==="crab"?304:282;
-    paint(c,"forest",species,x,y+width*.28,width,width*.81);
+    const h=height*1.35;
+    paint(c,atlas,sprite,x,y+h*.32,h*ratio,h,x>g.layout[4][0]);
     return;
   }
-  const size=boss?2.12:role==="captain"?1.24:role==="crab" ? .81 : 1;
   const frames=g.harborActors??=new Map();
   let f=frames.get(id);
   if(!f||g.time-f.at>.25)frames.set(id,f={x,y,at:g.time,hp,flash:0});
   const dt=g.time-f.at,k=1-Math.exp(-dt*38);
+  const stride=Math.min(1,Math.hypot(x-f.x,y-f.y)/6);
   f.x+=(x-f.x)*k;f.y+=(y-f.y)*k;f.at=g.time;
   f.flash=hp<f.hp ? .15 : Math.max(0,f.flash-dt);f.hp=hp;
   c.save();c.translate(f.x,f.y);
@@ -36,12 +44,13 @@ export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
     }else{c.beginPath();c.moveTo(0,0);c.arc(0,0,78,-1,1);c.closePath();c.fill();c.stroke()}
     c.restore();
   }
-  const rise=1.6*Math.sin(t*3+x*.007);
+  const beat=t*(gun?3:12)+x*.007;
+  const rise=gun?4*Math.sin(beat):1.6*Math.sin(t*3+x*.007)+stride*3*Math.abs(Math.sin(beat));
   c.translate(0,-62*Math.sin(Math.PI*air/.75)-rise);
   c.save();
-  c.scale(size,size);
+  c.rotate((wind?-.11:stride*.045*Math.sin(beat))*(Math.cos(a)<0?-1:1));
   if(f.flash)c.filter="brightness(1.7)";
-  if(packed())paint(c,"forest",species,0,20,112,96,Math.cos(a)<0);
+  if(packed())paint(c,atlas,sprite,0,20*size,height*ratio,height,Math.cos(a)<0);
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
   c.restore();
   const dizzy=g.battle.disoriented?.includes(id);
@@ -52,8 +61,9 @@ export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
   c.fillStyle=slow?"#92efff":wind?"#ff7848":mid;c.fillRect(-width/2,top,width*hp/max,5);
   c.fillStyle=eye;c.fillRect(-width/2,top,width*hp/max,1);
   if(boss||stun){
+    const name=stun?"✦ ✦ ✦":g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name;
     c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=3;c.strokeStyle="#100920";
-    c.strokeText(stun?"✦ ✦ ✦":name,0,top-7);c.fillStyle="#fff0b8";c.fillText(stun?"✦ ✦ ✦":name,0,top-7);
+    c.strokeText(name,0,top-7);c.fillStyle="#fff0b8";c.fillText(name,0,top-7);
   }
   c.restore();
 }

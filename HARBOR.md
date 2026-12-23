@@ -4,7 +4,9 @@ Första spelbara versionen. Starta från portalen i lobbyn och välj Dead Man’
 
 ## Kartan
 
-Fyra färgkodade läger har varsin kista. Skogen är sammanhängande och ligger på ett plan med tolv monsterläger, varav fyra är bossläger. Runorna vid sjön är riktmärken. Det enda skeppet ligger mitt i sjön och går bara att nå när matchen kallar till strid.
+Fyra färgkodade läger har varsin kista. Kartan är 6 270 × 6 270 spelvärldsenheter. Stigarna genom skogen ligger på ett enda plan och förbinder tolv piratläger. I varje fjärdedel av kartan finns ett läger med sju odöda pirater, ett med nio och ett med en amiral och nio följeslagare. De fyra runorna vid sjön är riktmärken.
+
+Det enda skeppet ligger mitt i sjön och går bara att nå när matchen kallar till strid. Under striden används skeppets egna kollisionsytor i full skala. Skogens hinder och besättningar finns kvar när spelarna återvänder.
 
 Håll **M** för att läsa kartan. Tryck **L** för att lämna matchen och återgå till lobbyn. Håll in en riktad förmåga på **Q**, **E** eller **R** med tangentbord för att se riktning och räckvidd. Släpp för att kasta eller avbryt med **Esc**. Hinder kan stoppa förmågan tidigare. Wick får tillbaka E om det krokade målet dör inom två sekunder.
 
