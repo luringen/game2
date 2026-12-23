@@ -2517,6 +2517,11 @@ def _setup_match(room,mode,now):
         p["surf_used"] = False
     if mode=="harbor":
         room["portgame"]=harbor.Harbor(room,LOOKS,now)
+        if LOCAL_ONLY:
+            # Send the map in the initial ready snapshot, then open the forest
+            # on the very next tick with the pirates selected in the lobby.
+            room["portgame"].set_phase("gate",now,0)
+            room["started"]=now
         room["deadline"]=room["portgame"].until
     else:
         for p in players:p["harbor"]=False

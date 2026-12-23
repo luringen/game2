@@ -27,6 +27,19 @@ class PortTest(unittest.TestCase):
         self.now=room["started"]+.1
         server.update_match(room,.05,self.now)
 
+    @patch.object(server,"LOCAL_ONLY",True)
+    def test_local_quick_start(self):
+        looks=[p["look"] for p in self.room["players"].values()]
+        server.begin_match(self.room,"harbor",self.now)
+        self.assertIsNotNone(server.snap_of(self.room)["match"]["layout"])
+        server.update_match(self.room,.05,self.now+.05)
+        game=self.room["portgame"]
+        self.assertEqual(self.room["phase"],"play")
+        self.assertEqual(game.phase,"islands")
+        self.assertFalse(game.locked)
+        self.assertEqual(looks,[p["look"] for p in game.players.values()])
+        self.assertGreaterEqual(game.until-game.start,60)
+
     def test_shared_combat_tempo(self):
         for p in self.room["players"].values():
             with self.subTest(hero=p["look"]):
