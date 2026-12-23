@@ -1,4 +1,5 @@
 // Shared by the renderer, practice simulation and seat reservation checks.
+// The three lower caps cover the projected wall tops, up to their foundations.
 export const cabin = {
   "ship":{
     "axis":670,
@@ -22,6 +23,7 @@ export const cabin = {
     "cornice":[1030,-82,1580,82],
     "west":[1030,281,60,229],
     "westLower":[1030,944,60,296],
+    "westCap":[1028,875,64,69],
     "south":[1030,1240,720,100],
     "southReturn":[2074,1240,536,100],
     "trees":[1090,1155,120,85],
@@ -35,9 +37,11 @@ export const cabin = {
     "corniceReturn":[3666,-82,654,82],
     "east":[4248,281,72,229],
     "eastLower":[4248,944,72,296],
+    "eastCap":[4248,875,72,69],
     "south":[2610,1240,865,100],
     "southReturn":[3812,1240,508,100],
     "upperJamb":[2589,0,42,546],
-    "lowerJamb":[2589,766,42,574]
+    "lowerJamb":[2589,766,42,574],
+    "lowerCap":[2588,714,44,52]
   }
 };

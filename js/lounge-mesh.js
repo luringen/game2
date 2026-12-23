@@ -256,7 +256,7 @@ export function furnishLounge(mesh,rise){
   const {west,westLower}=cabin.quarter;
   const {eastLower}=cabin.range;
   for(const [x,y,w,h] of [west,westLower,east,eastLower]){
-    const cx=x+w/2,exit=y===north[3]?y+h:y;
+    const upper=y===north[3],cx=x+w/2,exit=upper?y+h:y;
     section("rail");
     sideWall(cx,y,Math.min(y+h,foot),w);
     for(const s of sides){
@@ -265,7 +265,10 @@ export function furnishLounge(mesh,rise){
     }
     const count=Math.ceil(h/210);
     for(let i=1;i<=count;i++){
-      const v=exit+(y===north[3]?-1:1)*(24+(i-1)*h/count);
+      // Set the lower end posts back so the lantern and pillar project
+      // inside the solid wall cap, leaving the full doorway usable.
+      const inset=!upper&&i===1?55:24;
+      const v=exit+(upper?-1:1)*(inset+(i-1)*h/count);
       section("pillar");
       pillar(cx,v,105,44);
       lamp(cx,v,105,.93);

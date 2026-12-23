@@ -76,6 +76,7 @@ class BelowDeck(TestCase):
                 await server.on_state(room,p,dict(x=x,y=y))
                 self.assertEqual(server.position(p),(x,y))
             for x,y in [(20,650),(5610,670),(2200,-470),(3200,1820),
+                        (1060,880),(2610,720),(2610,755),(4284,880),
                         (1039,985),(1820,300),(1820,150),(1820,-40),(2550,-40),(2180,-332),(4820,670),(559,670)]:
                 self.assertTrue(sim.blocked(x,y,20),(x,y))
                 self.assertFalse(sim.valid_gate(x,y))
@@ -97,7 +98,7 @@ class BelowDeck(TestCase):
         room=server.fresh_room()
         sim=heroes.Arena(server,room,True)
         # Sweep full-width players through the newly opened parts of each wall.
-        for x,y,dx,dy in [(940,745,300,0),(4160,780,300,0),(1850,1100,0,350),
+        for x,y,dx,dy in [(940,745,300,0),(4160,780,300,0),(2328,630,604,0),(1850,1100,0,350),
                           (3570,1100,0,350),(3410,-185,0,570)]:
             for offset in (-60,0,60):
                 a=x+(offset if dy else 0)

@@ -131,6 +131,9 @@ for(const [kind,x,y,width,height] of [
                         [3700,1280],[3520,1280],[3410,149],[3410,-50]]){
       assert(!blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"open weather deck gate");
     }
+    for(const [x,y] of [[1060,880],[2610,720],[2610,755],[4284,880]]){
+      assert(blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"solid projected door end");
+    }
     for(const [x,y,w,h] of Object.values(cabin.range)){
       assert(blocks.some(b=>b.x===x&&b.y===y&&b.w===w&&b.h===h&&b.noGrapple));
     }
