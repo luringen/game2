@@ -25,7 +25,7 @@ import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import {kits,beamDuration} from "./heroes.js";
 import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, HUB_TV, REFIT_TV, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY } from "./map.js";
 
 const INK = "#242238";
 
@@ -3252,37 +3252,6 @@ function drawHubLife(ctx, scene) {
     ctx.stroke();
     ctx.restore();
   }
-  if(!scene.result?.rows)return;
-  const tv=HUB_TV;
-  ctx.save();
-  ctx.translate(REFIT_TV.x+12,REFIT_TV.y+14);
-  ctx.scale((REFIT_TV.w-24)/488,(REFIT_TV.h-28)/210);
-  ctx.translate(-tv.x-36,-tv.y);
-  const cx = tv.x+tv.w/2;
-  ctx.fillStyle = wash(ctx,tv.y,tv.y+150,"#182348","#351e4d","#131b39");
-  ctx.fillRect(tv.x+36,tv.y+16,tv.w-72,118);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const result = scene.result;
-  ctx.fillStyle = "#ffdb66";
-  ctx.font = "700 24px Fredoka, sans-serif";
-  ctx.fillText(result.draw?"MATCH DRAWN":"★  WINNER   "+result.title+"  ★",cx,tv.y+36,scene.tvWidth);
-  ctx.font = "600 15px Fredoka, sans-serif";
-  result.rows.forEach((row,i) => {
-    ctx.fillStyle = result.winners?.includes(row.id) ? "#fff2b0" : "#e4faff";
-    const score=result.mode==="hill"?row.objective.toFixed(1)+" s held":
-      result.mode==="ctf"?row.team.toUpperCase()+" · "+row.objective+" caps":
-      result.mode==="monster"?(row.id===result.hunter?row.objective+" lives taken":row.damage+" damage"):
-      row.frags+" kills   ·   "+row.deaths+" deaths";
-    ctx.fillText((i+1)+".  "+row.name+"     "+score+"   ·   "+row.powerups+" coins",
-      cx,tv.y+61+i*19,scene.tvWidth);
-  });
-  ctx.font = "700 16px Fredoka, sans-serif";
-  ctx.fillStyle = "#fff1bd";
-  ctx.fillText(scene.waiting ? "Waiting for "+scene.waiting+" at the podium" :
-    "Dead Man’s Harbor · Bank gold and escape",cx,tv.y+175,scene.tvWidth);
-  ctx.restore();
-
 }
 
 // Place the live arena artwork on a world map, bow east by default.

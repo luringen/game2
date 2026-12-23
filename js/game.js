@@ -3513,9 +3513,7 @@ export class Game {
       rush:this.rush,
       pulse:Math.max(0,((this.hillFlash||0)-this.time)/.75),
       beams: this.laserBeams(),
-      result: this.result,
       waiting: this.waiting,
-      tvWidth: Math.min(460,halfW*1.45),
       touch: !!this.input.touch,
     });
 

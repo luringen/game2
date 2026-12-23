@@ -76,7 +76,7 @@ for(const [kind,x,y,width,height] of [
     assert(mesh.sternEnd>0&&mesh.sternEnd<mesh.indices.length);
     assert(mesh.lights.some(([x,y])=>x<1030&&y>300&&y<1100));
     assert(mesh.lights.some(([x,y])=>x>=cabin.range.east[0]&&y>400&&y<1100));
-    const chairs=new Set(),rangeMaterials=new Set(),deck=[];
+    const chairs=new Set(),rangeMaterials=new Set(),deck=[],screen=[];
     let low=Infinity,high=-Infinity,arms=0;
     for(let i=0;i<mesh.vertices.length;i+=stride){
       const vx=mesh.vertices[i],vy=mesh.vertices[i+1],vz=mesh.vertices[i+2];
@@ -90,6 +90,9 @@ for(const [kind,x,y,width,height] of [
       materials.add(surface);
       if(vx>cabin.range.upperJamb[0]+cabin.range.upperJamb[2])rangeMaterials.add(surface);
       if(surface===5)deck.push([vx,vy,vz]);
+      if(surface===11)assert(vx>2230&&vx<2372,"only the window above the portal");
+      if(surface===24)screen.push([vx,vy-RISE*vz,mesh.vertices[i+6],mesh.vertices[i+7]]);
+      if(vx>3155&&vx<3665&&vy>=-82&&vy<282)assert(vz<=2,"clear the full upper bay");
       motion.add(mesh.vertices[i+12]);
       if(surface===14)assert(overGate({x:vx,y:vy-RISE*vz},portal),"portal click area");
       if(surface===15)assert(vx>=x0&&vx<=x0+span,"flame inside hearth");
@@ -100,7 +103,11 @@ for(const [kind,x,y,width,height] of [
     for(const material of [5,7,8,9,11,12,13,14,15,16,17,18,19])assert(materials.has(material));
     assert(high-low>200&&arms>100&&materials.has(23),"sculpted Kraken with curled arms and gemstones");
     assert(!materials.has(10),"no painted range overlay");
-    for(const material of [1,2,5,9,11,19])assert(rangeMaterials.has(material));
+    for(const material of [1,2,5,9,19])assert(rangeMaterials.has(material));
+    assert(!rangeMaterials.has(11));
+    assert.deepEqual(screen.map(v=>v.slice(2)),[[0,0],[1,0],[1,1],[0,1]]);
+    assert(screen[1][0]-screen[0][0]>=600&&screen[2][1]-screen[0][1]>270,"full-height display");
+    assert(blocks.some(b=>b.x===1510&&b.y+b.h===316&&b.w===620),"solid display");
     assert.equal(deck.length,4*shipRail.length);
     assert.equal(mesh.indices.length-mesh.oceanStart,6*shipRail.length);
     assert(mesh.sternEnd<mesh.bowEnd&&mesh.bowEnd<mesh.cabinEnd);
@@ -119,13 +126,14 @@ for(const [kind,x,y,width,height] of [
       }
     }
     assert(shipBounds.minY<0&&shipBounds.maxY>1340&&shipBounds.maxX>5300);
-    for(const [x,y] of [[1060,640],[4284,640],[1960,1280],[3700,1280]]){
+    for(const [x,y] of [[1060,640],[1060,840],[4284,640],[4284,840],[1960,1280],[1810,1280],
+                        [3700,1280],[3520,1280],[3410,149],[3410,-50]]){
       assert(!blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"open weather deck gate");
     }
     for(const [x,y,w,h] of Object.values(cabin.range)){
       assert(blocks.some(b=>b.x===x&&b.y===y&&b.w===w&&b.h===h&&b.noGrapple));
     }
-    for(const effect of [-1,-2,-3])assert(motion.has(effect));
+    for(const effect of [-1,-3])assert(motion.has(effect));
     assert.equal(chairs.size,cabin.sofas.length);
     assert.equal(deckSeats.length,8);
     for(const [index,seat] of deckSeats.entries()){

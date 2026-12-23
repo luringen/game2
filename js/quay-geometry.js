@@ -142,7 +142,7 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       const sternEnd=indices.length;
       figurehead(mesh);
       const bowEnd=indices.length;
-      furnishLounge(mesh);
+      furnishLounge(mesh,RISE);
       const cabinEnd=indices.length;
       shipHull(mesh);
       const end=indices.length;

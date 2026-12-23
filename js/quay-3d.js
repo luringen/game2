@@ -109,7 +109,7 @@ function initialize(canvas,gl,images,wick,dispose){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,images.at(-2));
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(loc("slate"),10);
-  bindLounge(gl,main,images[1],images[0],images.at(-1));
+  bindLounge(gl,main,images[1],images[0]);
   const bind=(unit,filter)=>{
     gl.activeTexture(gl.TEXTURE0+unit);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
@@ -157,9 +157,8 @@ function initialize(canvas,gl,images,wick,dispose){
     bind(7,gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,grid.w,grid.h,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,grid.cells);
     bind(6,gl.LINEAR_MIPMAP_LINEAR);
-    // Keep unit 6 complete without uploading the old flat cabin artwork.
-    if(hub)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,room.art);
+    // The lounge has a physical screen and uses its original full-res source.
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hub?images.at(-1):room.art);
     gl.generateMipmap(gl.TEXTURE_2D);
     active=room.art;
     ready=false;

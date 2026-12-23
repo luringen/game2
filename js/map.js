@@ -154,7 +154,6 @@ export const HUB_H = 1340;
 export const HUB_MAPS = [
   { id:"riviera",label:"START GAME",x:2206,y:292,w:188,h:64,light:"#58ffec",dark:"#006857" }
 ];
-export const REFIT_TV={x:1510,y:50,w:620,h:266};
 export function overGate(point,pad){
   return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=105 && point.y<=pad.y+pad.h;
 }
@@ -168,7 +167,6 @@ export const HUB_SEATS = [
 export const HUB_ARCADES = ["SURF","ORBIT","RUSH"].map((name,i)=>({
   name, x:2154+i*131, y:117, w:112, h:165, color:["#49ffde","#ff78be","#ffcd55"][i],
 }));
-export const HUB_TV = { x: 1540, y: 48, w: 560, h: 210 };
 export const HUB_DUMMY = { x: 1360, y: 820, r: 26 };
 
 export function itemPoint(plateau) {
@@ -251,6 +249,7 @@ export function inPalm(x, y, r = 0) {
 import {cabin} from "./cabin.js";
 import {shipBounds,deckGuns,deckBases} from "./ship.js";
 const rect=([x,y,w,h])=>({x,y,w,h});
+export const REFIT_TV=rect(cabin.quarter.display);
 const rangeWalls=Object.values(cabin.range).map(box=>({...rect(box),noGrapple:true}));
 export const inPractice=(x,y)=>x>=cabin.range.north[0]&&x<=cabin.range.east[0]&&
   y>=cabin.range.north[3]&&y<=cabin.range.south[1];
@@ -273,7 +272,7 @@ export function freeSeat(f,players){
 }
 export function hubBlocks(){
   return [
-    REFIT_TV,...HUB_MAPS,...deckSofas,
+    ...HUB_MAPS,...deckSofas,
     ...cabin.tables.map(rect),...cabin.walls.map(rect),
     ...Object.values(cabin.quarter).map(rect),...rangeWalls,
     ...cabin.ship.cargo.map(rect),

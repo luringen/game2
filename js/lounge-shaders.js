@@ -8,10 +8,6 @@ function contactBox([x,y,w,h]){
 // BRDF and two local emitters for the hearth and the gate.
 export const loungeMotion=`
   if(surface.y==-1.)p.y+=sin(time*1.52+st.x*6.4+st.y*3.)*4.*st.y;
-  if(surface.y==-2.){
-    p.z+=2.5*sin(time*1.17+p.x*.027);
-    p.x+=1.2*cos(time*.68+p.x*.01);
-  }
   if(surface.y==-3.)p.z+=3.8*sin(time*2.35+p.x);
   if(lounge&&kind==19)p.x+=1.2*sin(9.*time+p.y+.07*p.z);
 `;
@@ -143,7 +139,51 @@ vec3 openSea(vec2 p,float distanceToHull){
   }
   return water;
 }
+// The logo, sky and Kraken occupy the top of dreadwake.webp. Below them
+// the source contains sign-in controls. Extend the surf with a rippling
+// reflection, keeping the complete logo and using square source pixels.
+vec3 broadcast(){
+  vec2 texels=vec2(textureSize(artwork,0));
+  float heightRatio=abs(dFdx(uv.x)/dFdy(uv.y));
+  vec2 p=uv*vec2(1.,heightRatio)*1380.;
+  float lod=max(0.,log2(abs(dFdx(uv.x))*1380.)-.28);
+  float t=time,pulse=.5+.5*sin(t*1.35);
+  float beat=mod(t+6.,21.4);
+  float flash=max(0.,max(1.-abs(beat-1.)*11.,.72-abs(beat-1.28)*5.));
+  vec2 q=p;
+  // Independent motion of the two outer curls and their spray.
+  float armL=1.-smoothstep(.2,1.,length((p-vec2(473.,358.))/vec2(275.,105.)));
+  float armR=1.-smoothstep(.2,1.,length((p-vec2(1210.,123.))/vec2(131.,134.)));
+  q+=vec2(4.*sin(.75*t),6.*cos(.92*t))*armL+vec2(5.*cos(.74*t),7.*sin(.92*t))*armR;
+  // Trace the swell below the two foreground tentacles and above the login crest.
+  float limit=356.+82.*smoothstep(292.,391.,p.x)*(1.-smoothstep(520.,630.,p.x))
+                     -28.*(1.-smoothstep(0.,111.,abs(p.x-848.)))+37.*smoothstep(1050.,1162.,p.x);
+  float surf=limit-7.+9.*sin(.014*p.x+.9*t)+4.*sin(.036*p.x-1.4*t);
+  float d=p.y-surf;
+  vec2 sea=p*vec2(.013,.083);
+  float wave=lace(sea-vec2(.18,.93)*t)+.49*lace(sea*2.7+vec2(.4,-1.23)*t)-.74;
+  float wavelet=sin(.47*p.y+7.*wave+.067*p.x-2.*t);
+  float depth=max(d,0.);
+  float water=smoothstep(-12.,28.,d+wave*14.);
+  q.y+=smoothstep(-52.,0.,d)*(12.*wave+2.*wavelet);
+  q.y=limit-abs(q.y-limit);
+  vec3 art=textureLod(artwork,q/texels,lod).rgb;
+  float eyes=min(length(p-vec2(816.,224.)),length(p-vec2(1042.,174.)));
+  art+=vec3(.04,.65,.58)*exp(-eyes*.025)*(.23+.53*pulse);
+  art+=vec3(.34,.52,.86)*flash*exp(-length((p-vec2(1320.,48.))*.0038));
+  vec2 mirror=vec2(p.x+57.*wave+4.*wavelet,clamp(326.-depth*.91+77.*wave+13.*wavelet,4.,331.));
+  vec3 reflected=textureLod(artwork,mirror/texels,lod+1.).rgb;
+  vec3 pool=mix(vec3(.002,.026,.067),vec3(.013,.27,.39),.52+.62*wave+.09*wavelet);
+  pool+=reflected*vec3(.30,.54,.73)*(.72+.68*wave);
+  float foam=pow(max(0.,wave+.45+.15*wavelet),4.);
+  pool+=vec3(.55,.94,1.)*foam*(.18+.73*exp(-depth*.038));
+  pool*=1.-.56*smoothstep(0.,320.,depth);
+  vec3 screen=mix(art,pool,water);
+  float glass=pow(max(0.,1.-abs(uv.x+.31*uv.y-.36)*4.),3.);
+  return screen*vec3(1.02,1.05,1.08)+vec3(.013,.023,.04)*glass;
+}
 vec3 saloon(vec2 p,float sun){
+  if(kind==24)return broadcast();
   if(kind==23){
     float facing=abs(dot(N,normalize(vec3(0.,rise,1.))));
     return base*(.6+.47*facing+.07*sin(time*1.7))+vec3(.58,.42,.13)*pow(facing,9.);
@@ -316,8 +356,7 @@ vec3 saloon(vec2 p,float sun){
     gap=min(gap,nearBox(side-vec2(98.,930.),vec2(52.),10.));
     gap=min(gap,nearBox(side-vec2(0.,720.),vec2(134.,81.),17.));
     gap=min(gap,nearBox(pos.xy-vec2(2493.,358.),vec2(99.,78.),28.));
-    gap=min(gap,nearBox(pos.xy-vec2(2675.,143.),vec2(1645.,147.),4.));
-    ${[...Object.values(cabin.range).slice(1),...Object.values(cabin.quarter).slice(1),...cabin.ship.cargo].map(box=>"gap=min(gap,"+contactBox(box)+");").join("\n    ")}
+    ${[...Object.values(cabin.range),...Object.values(cabin.quarter),...cabin.ship.cargo].map(box=>"gap=min(gap,"+contactBox(box)+");").join("\n    ")}
     ${[cabin.ship.helm,cabin.ship.kraken].map(([x,y,r])=>"gap=min(gap,length(pos.xy-vec2("+x+".,"+y+".))-"+r+".);").join("\n    ")}
     occlusion*=.4+.6*smoothstep(-3.,29.,gap);
     if(floorboard){
@@ -367,8 +406,9 @@ vec3 saloon(vec2 p,float sun){
   if(kind==1&&pos.z<30.&&abs(pos.x-2300.)<80.){
     rgb+=vec3(.01,.73,.57)*exp(-abs(p.y-289.)*.041)*flow;
   }
-  if(kind==1&&pos.y>305.&&pos.y<311.&&abs(pos.x-1820.)<292.&&pos.z<111.){
-    rgb=mix(vec3(.025,.034,.064),vec3(.045,.072,.097),smoothstep(8.,103.,pos.z));
+  if(floorboard&&abs(pos.x-1820.)<401.&&pos.y>306.){
+    float spill=exp(-abs(pos.y-317.)*.018)*(.7+.08*sin(time*1.35));
+    rgb+=spill*vec3(.016,.14,.21)*(1.-smoothstep(220.,395.,abs(pos.x-1820.)));
   }
   if(kind==2&&abs(pos.x-1820.)<134.&&abs(pos.y-720.)<85.&&pos.z>49.){
     // Occlusion at the foot of the candlesticks and beneath book and chart.

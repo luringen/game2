@@ -1,5 +1,5 @@
 import {loadKraken} from './stern.js';
-import {cabinFinish,krakenScreen} from "./nocturne.js";
+import {cabinFinish} from "./nocturne.js";
 import {winterCabin,winterLife} from "./hearth.js";
 import {metal,stud,barrel,mast,rope} from "./shipyard.js";
 import {canvasFold} from "./flagship.js";
@@ -9,7 +9,7 @@ import {seat} from "./lounge.js";
 import {cabin} from "./cabin.js";
 import {shipRail,deckBases,deckGuns} from "./ship.js";
 
-const {north,east,south}=cabin.range;
+const {north,northReturn,east,south}=cabin.range;
 
 const lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
 export async function loadSaloon(){
@@ -41,9 +41,8 @@ export const treeBulbs=[[543,131],[437,339],[670,308],[374,412],[544,420],[300,5
 const treeLights=treeBulbs.map(([x,y])=>[2360+x*.238,124+y*.238]);
 
 const strings=[];
-for(const [a,b,y,sag] of [[1090,1425,26,38],[1425,1660,26,30],[1660,1980,26,42],
-  [1980,2215,26,30],[2215,2560,26,38],[1090,1600,1238,16],
-  [1600,1876,1238,16],[2074,2580,1238,16]]){
+for(const [a,b,y,sag] of [[1090,1472,26,38],[2215,2560,26,38],[1090,1600,1238,16],
+  [1600,1750,1238,16],[2074,2580,1238,16]]){
   const n=Math.round((b-a)/22);
   for(let i=1;i<n;i++){
     const u=i/n;
@@ -146,8 +145,7 @@ function anchorLight(c,t){
 
 export function paintSaloon(c){
   c.save();
-  // Older seasonal overlays span the bulkheads. Leave both pairs of
-  // exterior doors clear while the WebGL scene is still loading.
+  // Keep the seasonal overlays out of every exterior passage during loading.
   c.beginPath();c.rect(1030,0,3290,1340);
   for(const [a,b] of [[cabin.quarter.south,cabin.quarter.southReturn],[south,cabin.range.southReturn]]){
     const edge=a[0]+a[2];
@@ -157,6 +155,8 @@ export function paintSaloon(c){
     const edge=a[1]+a[3];
     c.rect(a[0],edge,a[2],b[1]-edge);
   }
+  const jamb=north[0]+north[2];
+  c.rect(jamb,0,northReturn[0]-jamb,north[3]);
   c.clip("evenodd");
   // Recessed planking and heavy internal ribs, with the original gun rack above the range.
   for(const [x,y,w,h] of [...Object.values(cabin.quarter),...Object.values(cabin.range)]){
@@ -167,7 +167,7 @@ export function paintSaloon(c){
     }
   }
   ribs(c);
-  c.drawImage(gallery,0,0,1536,205,...north);
+  c.drawImage(gallery,0,0,1536,205,north[0],0,east[0]+east[2]-north[0],north[3]);
   // Reinforced jambs between the firing targets.
   for(const u of [273,475,650,884,1059,1264]){
     const x=2610+u*1710/1536;
@@ -219,7 +219,8 @@ export function paintSaloon(c){
   cabinFinish(c);
   cushions(c);
   garlands(c);
-  cinema(c);
+  // The actual WebGL screen is built in lounge-mesh.js.
+  backupDisplay(c);
   c.save();c.translate(480,0);anchorGate(c);c.restore();
   plaque(c,2755,527,152,"\u2190  LOUNGE");
   plaque(c,2470,527,202,"PRACTICE RANGE  \u2192");
@@ -231,21 +232,6 @@ export function paintSaloon(c){
 // are the projected positions of the lanterns and candle clusters.
 function loungeLife(c,scene){
   const t=scene.calm?0:scene.time;
-  if(scene.left<2200&&scene.top<320){
-    c.save();c.translate(1820,0);
-    if(scene.result?.rows){
-      c.fillStyle="#041424";c.fillRect(-298,62,596,240);
-    }else{
-      c.save();c.translate(0,108);c.scale(.98,.65);
-      krakenScreen(c,592,t);c.restore();
-      c.textAlign="center";c.font="bold 25px Georgia";
-      c.fillStyle="#ffe1a0";c.fillText("CAPTAIN’S LOUNGE",0,239);
-      c.fillStyle="#68cecb";c.fillRect(-236,248,472,1);
-      c.fillStyle="#95fffa";c.font="bold 16px Fredoka,sans-serif";
-      c.fillText(scene.waiting?"Waiting for "+scene.waiting+" at the portal":"Start Game  \u2192       \u2022       Practice Range  \u2192",0,278,530);
-    }
-    c.restore();
-  }
   if(scene.top<300){
     c.save();
     c.globalCompositeOperation="lighter";
@@ -333,7 +319,6 @@ export function saloonLife(c,scene){
   glow(c,2488,408,202+14*Math.sin(t*1.6),"#ffaf342d");
   c.translate(480,0);anchorLight(c,t);
   c.restore();
-  if(!(scene.left>REFIT_TV.x+REFIT_TV.w || scene.top>REFIT_TV.y+REFIT_TV.h+60))tvLife(c,scene,t);
 }
 
 export {tree,anchorGate,anchorLight};
@@ -366,21 +351,23 @@ export function cinema(c,{x,y,w,h}=REFIT_TV,full=false){
   c.restore();
 }
 
-function tvLife(c,scene,t){
+function backupDisplay(c){
   const {x,y,w,h}=REFIT_TV;
-  c.save();c.translate(x+w/2,y);
-  glow(c,0,h,192+Math.sin(t*2)*9,"#45dfff22");
-  if(scene.result?.rows){
-    c.fillStyle="#041424";c.fillRect(12-w/2,13,w-24,h-26);
-  }else{
-    krakenScreen(c,w,t);
-    c.textAlign="center";c.font="bold 25px Georgia";c.fillStyle="#ffde95";
-    c.fillText("CAPTAIN’S LOUNGE",0,185);
-    c.fillStyle="#a5f5ec";c.font="600 17px Fredoka,sans-serif";
-    c.fillText(scene.waiting?"Waiting for "+scene.waiting+" at the portal":"Start Game  \u2192      \u2022      Practice Range  \u2192",0,223,w-65);
-    c.fillStyle="#5cefe5";c.fillRect(-239,200,478,1);
-    glow(c,0,h-8,20,"#43fff466");
+  c.save();
+  c.translate(x,y);
+  c.fillStyle="#101521";c.fillRect(0,0,w,h);
+  c.strokeStyle="#795430";c.lineWidth=2;c.strokeRect(1,1,w-2,h-2);
+  const height=(w-18)*332/1380/.91;
+  c.beginPath();c.rect(9,9,w-18,h-18);c.clip();
+  c.drawImage(broadcastArt,0,0,1380,332,9,9,w-18,height);
+  // Break up the reflection in horizontal ripples in the loading view.
+  for(let row=0;row<h-18-height;row+=2){
+    const shift=15*Math.sin(row*1.04)+8*Math.cos(row*.22);
+    const v=322-1.6*row+8*Math.sin(.63*row);
+    c.drawImage(broadcastArt,24+shift,v,1332,5,9,9+height+row,w-18,2);
   }
+  c.fillStyle=wash(c,9+height,h-9,"#00548577","#022748ef","#021724fe");
+  c.fillRect(9,9+height,w-18,h-18-height);
   c.restore();
 }
 

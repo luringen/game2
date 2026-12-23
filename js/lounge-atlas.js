@@ -4,7 +4,7 @@ import {rug} from "./lounge.js";
 import {embroidery} from "./nocturne.js";
 import {HUB_MAPS} from "./map.js";
 
-function atlas(broadcast){
+function atlas(){
   const c=document.createElement("canvas");
   c.width=c.height=2048;
   const g=c.getContext("2d");
@@ -53,7 +53,6 @@ function atlas(broadcast){
   g.fillStyle="#54223b";g.fillRect(1900,0,148,348);
   for(const x of [1906,1912,2032,2039]){g.fillStyle=gold;g.fillRect(x,0,3,348)}
   kraken(1974,195,78);
-  g.drawImage(broadcast,0,0,1672,350,0,1844,1192,202);
   g.fillStyle="#14121a";g.fillRect(1755,1520,288,232);
   g.font="bold 21px Georgia";g.fillStyle="#ffdf99";g.textBaseline="middle";g.textAlign="center";
   g.fillText(HUB_MAPS[0].label,1899,1551,253);
@@ -110,10 +109,10 @@ function surfaces(gl,wood,stone){
   }
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
 }
-export function bindLounge(gl,main,wood,stone,broadcast){
+export function bindLounge(gl,main,wood,stone){
   gl.activeTexture(gl.TEXTURE8);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas(broadcast));
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas());
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(gl.getUniformLocation(main,"inlayAtlas"),8);
   gl.activeTexture(gl.TEXTURE9);

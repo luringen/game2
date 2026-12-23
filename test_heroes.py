@@ -40,7 +40,7 @@ class BelowDeck(TestCase):
             sim=heroes.Arena(server,room,True)
             self.assertFalse(server.public_packs(room))
             self.assertTrue(server.clear_shot(room,(2220,640),(4200,640)))
-            for x,y in [(3410,270),(4270,450),(3410,1260),(2610,330),(2610,900)]:
+            for x,y in [(3120,270),(3700,270),(4270,450),(3410,1260),(2610,330),(2610,900)]:
                 self.assertTrue(sim.blocked(x,y,7))
                 self.assertFalse(server.clear_shot(room,(3410,640),(x,y)))
                 a.update(last_state=0,x=3410,y=640)
@@ -58,9 +58,10 @@ class BelowDeck(TestCase):
         room["players"]["one"]=p
         sim=heroes.Arena(server,room,True)
         # Exercise movement packets on both walks, across both ends, and
-        # through all four door openings. Keep the centre of each base solid.
+        # through all five door openings. Keep the centre of each base solid.
         async def run():
-            for x,y in [(1060,640),(1975,1280),(3712,1280),(4284,640),(500,-81),
+            for x,y in [(1060,640),(1039,850),(1810,1280),(1975,1280),(3530,1280),
+                        (3712,1280),(4284,640),(4284,830),(3410,270),(3410,-45),(500,-81),
                         (1610,-178),(2890,-180),(4350,-120),(5010,656),
                         (4530,1500),(3400,1470),(1140,1460),(345,670)]:
                 self.assertFalse(sim.blocked(x,y,20),(x,y))
@@ -70,7 +71,7 @@ class BelowDeck(TestCase):
                 await server.on_state(room,p,dict(x=x,y=y))
                 self.assertEqual(server.position(p),(x,y))
             for x,y in [(20,650),(5610,670),(2200,-470),(3200,1820),
-                        (1039,850),(2550,-40),(2180,-332),(4820,670),(559,670)]:
+                        (1039,985),(1820,300),(1820,150),(1820,-40),(2550,-40),(2180,-332),(4820,670),(559,670)]:
                 self.assertTrue(sim.blocked(x,y,20),(x,y))
                 self.assertFalse(sim.valid_gate(x,y))
                 p["last_state"]=0
@@ -86,6 +87,21 @@ class BelowDeck(TestCase):
         sim.push(p,-math.pi/2,1200)
         self.assertFalse(server.off_ship(*server.position(p),20))
         self.assertLess(p["y"],-375)
+
+    def test_deck_passages_allow_three_players_abreast(self):
+        room=server.fresh_room()
+        sim=heroes.Arena(server,room,True)
+        # Sweep full-width players through the newly opened parts of each wall.
+        for x,y,dx,dy in [(940,745,300,0),(4160,780,300,0),(1850,1100,0,350),
+                          (3570,1100,0,350),(3410,-185,0,570)]:
+            for offset in (-60,0,60):
+                a=x+(offset if dy else 0)
+                b=y+(offset if dx else 0)
+                self.assertTrue(server.clear_shot(room,(a,b),(a+dx,b+dy)))
+                for t in range(101):
+                    u,v=a+dx*t/100,b+dy*t/100
+                    self.assertFalse(sim.blocked(u,v,20),(u,v))
+                    self.assertTrue(sim.valid_gate(u,v),(u,v))
 
     def test_shared_lobby_and_private_matches(self):
         async def run():
@@ -1294,7 +1310,7 @@ class Deathmatch(TestCase):
     def test_range_walls_are_not_grapple_points(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        for x,y,a in [(4150,640,0),(3410,350,-math.pi/2),(3410,1100,math.pi/2),(2770,980,math.pi)]:
+        for x,y,a in [(4150,450,0),(3100,350,-math.pi/2),(3410,1100,math.pi/2),(2770,980,math.pi)]:
             p.update(x=x,y=y,hook_until=0)
             sim.cast(p,"hook",a)
             self.assertEqual(p["hook_until"],0)
