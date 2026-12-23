@@ -55,7 +55,7 @@ function lanternGlow(){
   return c;
 }
 
-export async function makeQuay(){
+export async function makeQuay(practice=new URLSearchParams(location.search).get("practice")!=="legacy"){
   const wick=await (await fetch("img/wick.json")).json();
   const images=await Promise.all(["temple/paving.webp","combat/oak.png","temple/cavern.webp",
     ...wick.parts.map(p=>p.maps.color),"temple/slate.png","dreadwake.webp"].map(load));
@@ -64,7 +64,18 @@ export async function makeQuay(){
   if(!gl)throw Error("WebGL2 required for the quay");
   const dispose=()=>gl.getExtension("WEBGL_lose_context")?.loseContext();
   try{
-    return initialize(canvas,gl,images,wick,dispose);
+    const world=initialize(canvas,gl,images,wick,dispose);
+    if(practice){
+      try{
+        const {makePractice}=await import("./practice-pass.js");
+        world.enablePractice(await makePractice(gl));
+      }catch(error){
+        console.warn("Practice PBR unavailable, keeping original ship",error);
+        dispose();
+        return makeQuay(false);
+      }
+    }
+    return world;
   }catch(error){dispose();throw error}
 }
 
@@ -132,15 +143,21 @@ function initialize(canvas,gl,images,wick,dispose){
   const flash=loc("flash[0]"),flashColor=loc("flashColor[0]");
   const positions=new Float32Array(16),colors=new Float32Array(12);
   let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,sternEnd,bowEnd,cabinEnd,end;
+  let pilot,propStart;
   function upload(room){
     const isDM=room.kind==="dm";
-    const geometry=buildQuay(wick,room);
+    const hub=room.kind==="hub";
+    let geometry=buildQuay(wick,room);
+    if(hub&&pilot){
+      try{geometry=pilot.attach(geometry)}
+      catch(error){console.warn("Invalid practice kit",error);pilot=null}
+    }
     ({sternEnd,bowEnd,cabinEnd}=geometry);
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;
     gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,gl.STATIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,geometry.indices,gl.STATIC_DRAW);
-    const hub=room.kind==="hub";
+    propStart=geometry.propStart??end;
     const w=hub?bounds.maxX:room.width,h=hub?bounds.maxY:room.height;
     const extent=hub?[(bounds.minX+w)/2,(bounds.minY+h)/2,(w-bounds.minX)/2+380,(h-bounds.minY)/2+310]:isDM?[1340,1220,2360,1770]:[w/2,h/2,w/2+310,h/2+270];
     if(atlas)gl.deleteTexture(atlas);
@@ -148,6 +165,19 @@ function initialize(canvas,gl,images,wick,dispose){
     const casters=()=>draw(0,geometry.oceanStart);
     atlas=bakeSun(gl,casters,extent);
     shipLight=hub?bakeShipLight(gl,casters,extent,shadowFragment):null;
+    if(hub&&pilot){
+      const elements=gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
+      try{
+        pilot.bake(geometry,extent,casters);
+        if(gl.getError()!==gl.NO_ERROR)throw Error("Practice lighting unavailable");
+      }catch(error){
+        console.warn("Keeping original deck",error);
+        pilot=null;
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+      }
+    }
     gl.useProgram(main);
     gl.uniform1i(loc("shipLight"),hub?12:0);
     gl.uniform4fv(loc("extent"),extent);
@@ -199,13 +229,25 @@ function initialize(canvas,gl,images,wick,dispose){
     gl.uniform4fv(flash,positions);
     gl.uniform3fv(flashColor,colors);
     gl.uniform1f(opacity,1);
+    const trial=room.kind==="hub"&&pilot?.visible(x,y,w,h);
+    if(trial&&!pilot.floorOnly)pilot.begin(x,y,w,h,t,hidden,positions,colors);
     if(room.kind==="hub"){
       if(x<835&&x+w>290&&y<930&&y+h>390)draw(0,sternEnd);
       if(x<5090&&x+w>4550&&y<930&&y+h>260)draw(sternEnd,bowEnd);
       if(x<4450&&x+w>900&&y<1370&&y+h>-130)draw(bowEnd,cabinEnd);
+      if(trial&&pilot.floorOnly){
+        pilot.begin(x,y,w,h,t,hidden,positions,colors);
+        pilot.drawDeck(x,y,w,h,width,height);
+        pilot.end();
+        gl.useProgram(main);
+      }
       draw(cabinEnd,statueStart);
     }else draw(0,statueStart);
-    draw(statueEnd,end);
+    draw(statueEnd,trial?end:propStart);
+    if(trial&&!pilot.floorOnly){
+      pilot.end();
+      gl.useProgram(main);
+    }
     let fade=1;
     if(statueEnd>statueStart&&x<1070&&x+w>780&&y<920&&y+h>420){
       for(const f of g.fighters){
@@ -247,5 +289,5 @@ function initialize(canvas,gl,images,wick,dispose){
     c.restore();
     return true;
   }
-  return {render,dispose};
+  return {render,dispose,enablePractice(pass){pilot=pass}};
 }

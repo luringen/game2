@@ -62,7 +62,7 @@ void main(){
 }
 `;
 
-export const fragment=`#version 300 es
+export const worldHeader=`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 pos,N,base;
@@ -91,6 +91,16 @@ float shade(vec3 p){
   return .25*(texture(depths,q+vec3(d,0.))+texture(depths,q-vec3(d,0.))+
               texture(depths,q+vec3(-d.y,d.x,0.))+texture(depths,q+vec3(d.y,-d.x,0.)));
 }
+`;
+export const shotLighting=`
+  for(int j=0;j<4;j++){
+    if(flash[j].w<.5)break;
+    float power=max(0.,1.-distance(p,flash[j].xy)/flash[j].z);
+    rgb+=flashColor[j]*(power*power*.00145);
+  }
+  outColor=vec4(rgb,1.)*opacity;
+`;
+export const fragment=worldHeader+`
 vec3 bay(vec2 p,float lit){
   float t=time;
   vec2 farPlane=p-.062*(view.xy+.5*view.zw-vec2(410.,375.));
@@ -434,11 +444,6 @@ void main(){
     }
     if(kind==3)rgb=vec3(1.,.54,.12)+vec3(0.,.35,.27)*abs(n.y)+.07*sin(6.*time+pos.x);
   }
-  for(int j=0;j<4;j++){
-    if(flash[j].w<.5)break;
-    float power=max(0.,1.-distance(p,flash[j].xy)/flash[j].z);
-    rgb+=flashColor[j]*(power*power*.00145);
-  }
-  outColor=vec4(rgb,1.)*opacity;
+${shotLighting}
 }
 `;
