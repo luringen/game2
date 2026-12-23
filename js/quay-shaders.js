@@ -73,7 +73,7 @@ uniform sampler2D stone,wood,harbor,body,weapon,artwork,slate;
 uniform highp usampler2D cells;
 uniform sampler2DShadow depths;
 uniform vec4 lights[128];
-uniform bool arena,island;
+uniform bool arena,island,hall,hill;
 uniform vec4 flash[4];
 uniform vec3 flashColor[4];
 uniform float time,opacity;
@@ -229,7 +229,13 @@ void main(){
 
   float sun=shade(pos);
   vec3 rgb;
-  if(kind==6){
+  if(kind==20){
+    vec2 gap=min(uv,1.-uv);
+    float edge=min(gap.x,gap.y);
+    float surge=sin(uv.x*27.+uv.y*54.-time*2.7)*.006;
+    rgb=bay(p,sun)*(.47+.53*smoothstep(.02,.16,edge));
+    rgb+=vec3(.04,.31,.36)*exp(-abs(edge-.06-surge)*63.);
+  }else if(kind==6){
     rgb=bay(p,sun);
   }else if(lounge&&kind!=10&&(pos.x<2800.||kind==7)){
     rgb=saloon(p,sun);
@@ -254,7 +260,18 @@ void main(){
       // Keep maps, lane marks and crests intact. Recover surface relief
       // from the shared micro-normal atlas under the painted light.
       vec2 deckUV=vec2(p.x-.11*p.y,p.y+.11*p.x)/vec2(850.,728.);
-      vec4 grain=texture(grainMaps,vec3(deckUV,0.));
+      // Follow the grain already painted in each room. In the grand
+      // hall the raised velvet carpets completely cover the floorboards.
+      vec2 inset=abs(p-vec2(1854.,1247.));
+      bool velvet=hall&&pos.z<1.&&((inset.x<605.&&inset.y<475.)||
+        (abs(inset.x-1152.)<365.&&inset.y<317.)||
+        (inset.x<98.&&abs(inset.y-841.)<171.));
+      if(!lounge&&!hall){
+        vec2 throne=abs(p-vec2(1400.,672.));
+        bool vertical=hill&&max(throne.x,throne.y)>460.;
+        deckUV=(vertical?p.yx:p)/vec2(768.,512.);
+      }
+      vec4 grain=texture(grainMaps,vec3(velvet?p*.014:deckUV,velvet?2.:0.));
       vec3 fleck=texture(slate,p*.0047).rgb;
       vec2 slope=(island?fleck.xy:grain.xy)-.5;
       float moon=.82+.18*abs(normal.z)+.038*sin(pos.x*.003+pos.y*.001+time*.25);
@@ -263,6 +280,15 @@ void main(){
         stain*=.88+.12*grain.a;
         float split=pow(max(0.,.97-abs(slope.x+.24*slope.y)),5.);
         stain+=vec3(.014,.019,.032)*split*(1.-grain.b);
+        if(velvet){
+          stain*=vec3(1.05,.96,1.04)*(.85+.3*grain.g);
+        }else if(!lounge){
+          // Sample within a single oak board so no false seams cross
+          // an existing bridge, plank joint or painted objective.
+          vec3 planks=texture(wood,vec2(deckUV.x,.013+.031*fract(deckUV.y*2.))).rgb;
+          float woodTone=1.-smoothstep(.085,.29,max(stain.r,max(stain.g,stain.b))-min(stain.r,min(stain.g,stain.b)));
+          stain*=mix(vec3(.91,.94,1.),vec3(.52,.56,.67)+planks*1.78,woodTone);
+        }
         if(lounge&&pos.z<1.){
           float fade=smoothstep(2800.,2950.,p.x)*(1.-smoothstep(4080.,4280.,p.x));
           stain+=fade*(texture(wood,deckUV).rgb*vec3(.27,.25,.23)+vec3(.017,.014,.017));
@@ -291,6 +317,11 @@ void main(){
     if(kind==0||kind==1)pigment*=.46+.47*grain;
     if(kind==2)pigment*=.31+texture(wood,uv).rgb*3.6;
     if(kind==4)pigment*=grain*.68+.2;
+    if(kind==21){
+      vec4 hide=texture(grainMaps,vec3(pos.xy*.014,2.));
+      pigment*=.58+.49*hide.r;
+      pigment+=vec3(.08,.14,.15)*(shine*.83+rim*.28);
+    }
     if(kind==11){
       vec2 uvRock=(pos.xy+pos.z*vec2(.36,-1.))*.005;
       float stoneVein=texture(stone,uvRock).g+texture(stone,uvRock*1.72).b;

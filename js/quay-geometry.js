@@ -755,8 +755,36 @@ function buildInterior(room,mesh){
   }
   if(kind==="dm2"){
     for(const a of hall.walls){relief(...a,35);fittings(...a,35)}
-    for(const a of hall.sofas)relief(...a,27);
-    for(const a of hall.tables)relief(...a,32);
+    // Leather rolls above the tufted seats. The buttons and seams
+    // are laid out in sofa space, including the two facing the Kraken.
+    for(const [x,y,w,h] of hall.sofas){
+      relief(x,y,w,h,27);
+      const cx=x+w/2,cy=y+h/2;
+      const sign=w>h?Math.sign(cy-hall.height/2):Math.sign(cx-hall.width/2);
+      const at=(u,v,z)=>[cx+(w>h?u:v*sign),cy+(w>h?v*sign:u)+z*RISE,z];
+      const half=Math.max(w,h)/2-15;
+      const point=(u,a)=>at(u,36+13*Math.cos(a),30+10*Math.sin(a));
+      for(let j=0;j<7;j++){
+        const a=j*tau/14,b=(j+1)*tau/14;
+        quad(point(-half,a),point(half,a),point(half,b),point(-half,b),0x115158,21);
+      }
+      for(const d of sides){
+        line(point(-half,d>0?.27:2.87),point(half,d>0?.27:2.87),1,brass);
+        const [u,v]=at(d*half,36,32);
+        column(u,v,27,13,12,10,iron);
+        column(u,v,37,12,10,3,gold);
+        column(u,v,40,9,8,2,brass);
+        for(let i=1;i<=5;i++)column(...point(i*23*d,Math.PI/2),1.9,1.3,1,gold);
+      }
+    }
+    for(const [x,y,w,h] of hall.tables){
+      relief(x,y,w,h,32);
+      for(const s of sides)for(const d of sides){
+        const u=x+w/2+s*(w/2-13),v=y+h/2+d*(h/2-13)+32*RISE;
+        block(u,v,32,28,12,4,brass,metal,-s*d*.78,1);
+        column(u,v,36,3.8,3,2,gold);
+      }
+    }
     for(const x of [15,hall.width-15]){
       for(let y=120;y<hall.height-100;y+=297){
         block(x,y,0,38,38,38,iron,metal,0,2);
@@ -769,11 +797,37 @@ function buildInterior(room,mesh){
     return;
   }
   for(const b of terrain(kind)){
-    if(b.kind!=="channel"){
+    if(b.kind==="channel"){
+      const {x,y,w,h}=b;
+      // The water is recessed visually by the raised inner lip. Unlike
+      // the outer ocean, the four corners stay pinned to the channel.
+      const pt=(i,j)=>[x+i*w,y+j*h+RISE,1];
+      quad(pt(0,0),pt(1,0),pt(1,1),pt(0,1),0xffffff,20,[[0,0],[1,0],[1,1],[0,1]]);
+      for(const d of sides){
+        const u=x+w/2+d*(w-6)/2,v=y+h/2+d*(h-6)/2;
+        block(u,y+h/2,1,7,h,7,0x563323,timber,0,1.3);
+        block(x+w/2,v,1,w,7,7,0x563323,timber,0,1.3);
+        line([u,y,8],[u,y+h,8],1.6,gold);
+        line([x,v,8],[x+w,v,8],1.6,gold);
+        for(const sign of sides){
+          const p=x+w/2+sign*(w-9)/2;
+          column(p,v,1,8,8,9,iron);
+          column(p,v,10,8,6,3,gold);
+          if(sign===d)lamp(p,v,13,.44);
+        }
+      }
+    }else{
       relief(b.x,b.y,b.w,b.h,25);
       if(Math.min(b.w,b.h)>=18&&Math.min(b.w,b.h)<=58&&Math.max(b.w,b.h)>80)
-        fittings(b.x,b.y,b.w,b.h,25);
+        fittings(b.x,b.y,b.w,b.h,25,b.w>148);
     }
   }
-  if(!wideDeck(kind))for(const b of PLATEAUS)relief(b.x,b.y,b.w,b.h,22);
+  if(!wideDeck(kind))for(const b of PLATEAUS){
+    relief(b.x,b.y,b.w,b.h,22);
+    for(const s of sides)for(const d of sides){
+      const x=b.x+b.w/2+s*(b.w/2-19),y=b.y+b.h/2+d*65+22*RISE;
+      column(x,y,22,12,10,8,iron);column(x,y,30,11,12,3,brass);
+      if(d===s)lamp(x,y,33,.52);
+    }
+  }
 }

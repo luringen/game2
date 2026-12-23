@@ -145,6 +145,8 @@ function initialize(canvas,gl,images,wick,dispose){
     gl.uniform4fv(loc("extent"),extent);
     gl.uniform1i(loc("arena"),isDM?1:0);
     gl.uniform1i(loc("island"),room.kind==="harbor"?1:0);
+    gl.uniform1i(loc("hall"),room.kind==="dm2"?1:0);
+    gl.uniform1i(loc("hill"),room.kind==="hill"?1:0);
     gl.uniform1i(loc("lounge"),room.kind==="hub"?1:0);
     if(lights.length>128)throw Error("Exceeded harbor light budget");
     if(lights.length)gl.uniform4fv(loc("lights[0]"),new Float32Array(lights.flat()));

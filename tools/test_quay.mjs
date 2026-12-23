@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {buildQuay,RISE} from "../js/quay-geometry.js";
 import {cabin} from "../js/cabin.js";
-import {DM_PLATFORMS,DM_LANDING,hullContact,deckSeats,HUB_MAPS,freeSeat,nearbyMap,overGate,hubBlocks} from "../js/map.js";
+import {DM_PLATFORMS,DM_LANDING,hullContact,deckSeats,HUB_MAPS,freeSeat,nearbyMap,overGate,hubBlocks,terrain} from "../js/map.js";
 
 const wick=JSON.parse(readFileSync("img/wick.json","utf8"));
 const {vertices,indices,lights,statueStart,statueEnd,oceanStart}=buildQuay(wick);
@@ -94,6 +94,18 @@ for(const [kind,x,y,width,height] of [
     for(let u=2250;u<=3280;u+=10){
       assert(!blocks.some(b=>u>=b.x&&u<=b.x+b.w&&640>=b.y&&640<=b.y+b.h),"practice corridor");
     }
+  }
+  if(kind==="ctf"||kind==="hill"){
+    // Inspect every projected water corner, not just the count. The lip
+    // must not suggest that the unchanged server channels extend further.
+    const expected=terrain(kind).filter(b=>b.kind==="channel").flatMap(({x,y,w,h})=>
+      [[x,y],[x+w,y],[x+w,y+h],[x,y+h]]);
+    const actual=[];
+    for(let i=0;i<mesh.vertices.length;i+=stride){
+      if(mesh.vertices[i+11]!==20)continue;
+      actual.push([mesh.vertices[i],Math.round(mesh.vertices[i+1]-RISE*mesh.vertices[i+2])]);
+    }
+    assert.deepEqual(actual,expected,kind+" water registration");
   }
   assert(mesh.vertices.every(Number.isFinite),kind);
   assert(mesh.indices.every(i=>i<mesh.vertices.length/stride),kind);
