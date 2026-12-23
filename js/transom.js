@@ -6,7 +6,7 @@ const {sin,cos,PI}=Math,tau=PI*2;
 const iron=0x292430,ebony=0x281b1e,oak=0x5c3624,brass=0x89552d,gold=0xd59649,teal=0x154141;
 const metal=1,wood=2,board=5;
 const sides=[-1,1];
-const {axis,helm,kraken}=cabin.ship;
+const {axis,kraken}=cabin.ship;
 
 // Mitre adjoining offsets on the bisector. All strakes, deck triangles
 // and the waterline meet at the same vertices, even at the stem.
@@ -245,45 +245,6 @@ function ensign({column,moving,quad,line,rope},x,y,s){
     quad(at(u,0),at(v,0),at(v,1),at(u,1),0xffffff,9,[[u,0],[v,0],[v,1],[u,1]]);
   }
   moving(0);
-}
-
-export function quarterdeck(mesh){
-  const {column,quad,tube,line,lamp}=mesh;
-  const [x,y,r]=helm;
-  const point=(a,d,z)=>[x+cos(a)*d,y+sin(a)*d,z];
-  // Brass compass inlay encircling the steering platform.
-  for(let i=0;i<64;i++){
-    const a=tau*i/64,b=tau*(i+1)/64;
-    for(const d of [139,186,192])quad(point(a,d,1),point(b,d,1),point(b,d+2,1),point(a,d+2,1),brass,metal);
-    line(point(a,184,1),point(a,i%4?177:168,1),1.2,brass);
-    if(!(i%4)){
-      const tip=point(a,i%8?171:217,1.3);
-      for(const s of sides)quad(point(a,99,1.3),point(a+s*.105,123,1.3),tip,tip,s<0?brass:teal,metal);
-    }
-  }
-  for(const [z,d,e,h,c] of [[0,r,r,8,iron],[8,r,r-6,4,brass],[12,92,92,12,oak],[24,93,91,3,gold],[27,89,89,2,ebony]]){
-    column(x,y,z,d,e,h,c,c===oak?wood:metal,24);
-  }
-  for(const s of sides){
-    column(x+s*75,y,29,16,10,35,brass);
-    lamp(x+s*75,y,64,.85);
-  }
-  column(x,y,29,37,18,83,oak,wood,12);
-  for(const h of [32,44,86,103])column(x,y,h,h<50?36:24,h<50?34:23,5,brass,metal,12);
-  // Raked wheel with turned spokes, a double felloe and gilded handles.
-  const at=(a,d,f=0)=>[x+cos(a)*d,y+12+sin(a)*d*.45+f,127-sin(a)*d*.89+f*.45];
-  const hub=(f,r,c)=>tube(at(0,0,f),at(0,0,f+8),r,r*.94,c,metal,16);
-  hub(-5,23,iron);hub(2,20,brass);hub(10,15,teal);hub(18,9,gold);
-  for(let i=0;i<48;i++){
-    const a=i*tau/48,b=(i+1)*tau/48;
-    tube(at(a,66),at(b,66),7,7,oak,wood,8,false);
-    for(const d of [61,71])line(at(a,d,5),at(b,d,5),1.6,gold);
-    if(i%4)continue;
-    for(const [d,e,r,k,c] of [[10,35,5,3,brass],[35,52,4,6,oak],[52,76,6,4,brass],
-      [76,88,4,6,oak],[88,94,6,3,gold]]){
-      tube(at(a,d),at(a,e),r,k,c,c===oak?wood:metal);
-    }
-  }
 }
 
 // World-space, solid cast bronze sculpture. The mantle and eight arms

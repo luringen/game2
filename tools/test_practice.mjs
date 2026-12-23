@@ -132,10 +132,11 @@ console.log("Ship PBR channels, sRGB, GLB hierarchy, mirrored winding, UVs and b
 // Use the shipped geometry. The deck statue must not be replaced or included
 // in the figurehead's material, and the guns must not enter the static batch.
 const files=new Map(config.props.map(({file})=>[file,JSON.parse(readFileSync("img/"+file,"utf8"))]));
-const {gun,props}=mountProps(config.props,files);
+const {gun,props,vault}=mountProps(config.props,files);
 const stem=props.find(p=>p.mount==="stem");
 assert(!props.some(p=>p.mount==="guns"));
-for(const {materials:[m]} of files.values()){
+for(const {file} of config.props.filter(p=>p.mount==="guns"||p.mount==="stem")){
+  const [m]=files.get(file).materials;
   assert.match(m.baseColor,/^data:image\/jpeg;base64,/);
   for(const image of [m.normal,m.metallicRoughness]){
     const header=Buffer.from(image.slice(22,62),"base64");
@@ -181,3 +182,52 @@ for(let i=0;i<gun.vertices.length;i+=13){
 }
 assert.equal(wheels.size,4);
 console.log("Production ship mounts, 8 instanced guns, 32 wheel contacts and outboard figurehead OK");
+
+const chest=props.find(p=>p.mount==="vault"),source=files.get(chest.file);
+for(const [i,m] of source.materials.slice(0,3).entries()){
+  for(const image of [m.baseColor,m.normal,m.metallicRoughness]){
+    const header=Buffer.from(image.slice(22,62),"base64");
+    assert.deepEqual([header.readUInt32BE(16),header.readUInt32BE(20)],[i?1024:2048,1024]);
+  }
+}
+const {Vault_Open,Vault_Close}=source.track.clips;
+assert.equal(Vault_Open.length,40);
+assert.equal(Vault_Close.length,30);
+assert(Math.abs(source.track.rest+19*Math.PI/180)<1e-5);
+assert(Math.abs(Vault_Open.at(-1)[1]+82*Math.PI/180)<1e-5);
+assert(vault(0,false).amount<1e-5);
+vault(1,true);
+const half=vault(1.7,true).amount;
+assert(half>.6&&half<.8);
+assert(Math.abs(vault(1.7,false).amount-half)<1e-5,"smooth reversal");
+assert(vault(2.8,false).amount<1e-5);
+vault(3,true);
+assert(vault(4.4,true).amount>.99999);
+vault(5,false);
+assert(vault(6,false).amount<1e-5);
+const parts=source.parts;
+assert.equal(parts.filter(p=>p.hinged).length,6);
+assert.equal(parts.filter(p=>p.node==="Optional_Loose_Deck_Coins").length,2);
+const caseMesh=addProps({vertices:[],indices:[]},[chest]);
+let vertex=0,feet=Infinity,coins=Infinity,lock=0;
+for(const part of parts){
+  const n=Buffer.from(part.vertices,"base64").length/32;
+  for(let i=0;i<n;i++,vertex+=13){
+    const [x,,z]=caseMesh.vertices.subarray(vertex,vertex+3);
+    assert.equal(caseMesh.vertices[vertex+12]===-4,part.node==="Chest_Lid");
+    if(part.node==="Optional_Loose_Deck_Coins"){
+      assert(x>617);
+      coins=Math.min(coins,z);
+    }else if(part.node==="Chest_Body"){
+      feet=Math.min(feet,z);
+      if(part.material===6){assert(x>630);lock++}
+    }
+  }
+}
+assert(lock>0&&feet>0&&feet<.03&&coins>0&&coins<.03);
+const sorted=shipBatches(addProps(buildQuay(null,{kind:"hub"}),[chest]),RISE);
+assert(sorted.shadowEnd<sorted.oceanStart);
+for(const b of sorted.batches){
+  assert.equal(b.hinged,b.start>=sorted.shadowEnd&&b.start<sorted.oceanStart);
+}
+console.log("Captain’s Vault GLB, hinge clips, shadow split, lock orientation, feet and coins OK");

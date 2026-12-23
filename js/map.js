@@ -276,6 +276,7 @@ export function hubBlocks(){
     ...cabin.tables.map(rect),...cabin.walls.map(rect),
     ...Object.values(cabin.quarter).map(rect),...rangeWalls,
     ...cabin.ship.cargo.map(rect),
+    {...rect(cabin.ship.vault),noGrapple:true},
     ...deckGuns.map(([x,y])=>({x:x-36,y:y-57,w:72,h:114,noGrapple:true})),
     ...deckBases.map(base=>({x:base.x-base.r,y:base.y-base.r,w:2*base.r,h:2*base.r,base,noGrapple:true}))
   ];

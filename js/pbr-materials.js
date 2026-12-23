@@ -67,6 +67,7 @@ export async function readLibrary(root,definitions,models,limit){
         add(name,ref);
         materials.get(name).tint=m.colorFactor;
       }
+      if(m.emissive)materials.get(name).emissive=m.emissive;
     });
   }
   const images=new Map(await Promise.all([...sources].map(async([k,v])=>[k,await v])));

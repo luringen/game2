@@ -8,6 +8,7 @@ import {makeBattery} from "./ship-battery.js";
 import {makeBloom} from "./ship-bloom.js";
 import {makeSparks} from "./ship-sparks.js";
 
+const dark=[0,0,0];
 function pipeline(gl,fragment,exposure){
   const program=link(gl,vertex,fragment),loc=k=>gl.getUniformLocation(program,k);
   gl.useProgram(program);
@@ -22,6 +23,7 @@ function pipeline(gl,fragment,exposure){
   gl.uniform1i(loc("lounge"),1);
   gl.uniform1f(loc("exposure"),exposure);
   const frame=["view","time","flash[0]","flashColor[0]"].map(loc);
+  const lid=loc("lid"),opening=loc("vaultOpening"),emissive=loc("selfLit");
   const slots=["style","axis","tint","tile","factors","mapped","channels"].map(loc);
   return {
     setup(extent,lights){
@@ -29,11 +31,13 @@ function pipeline(gl,fragment,exposure){
       gl.uniform4fv(loc("extent"),extent);
       gl.uniform4fv(loc("lights[0]"),lights);
     },
-    begin(x,y,w,h,t,positions,colors){
+    begin(x,y,w,h,t,positions,colors,pose){
       gl.useProgram(program);
       gl.uniform4f(frame[0],x,y,w,h);
       gl.uniform1f(frame[1],t);
       gl.uniform4fv(frame[2],positions);gl.uniform3fv(frame[3],colors);
+      if(lid)gl.uniform4fv(lid,pose.hinge);
+      if(opening)gl.uniform1f(opening,pose.amount);
     },
     set(m){
       gl.uniform1i(slots[0],m.type);gl.uniform1i(slots[1],m.axis);
@@ -41,6 +45,7 @@ function pipeline(gl,fragment,exposure){
       gl.uniform4fv(slots[4],m.params);
       gl.uniform1i(slots[5],m.layer>=0?1:0);
       if(m.channels)gl.uniform4iv(slots[6],m.channels);
+      if(emissive)gl.uniform3fv(emissive,m.emissive??dark);
     }
   };
 }
@@ -79,12 +84,13 @@ export async function makeShipPass(gl){
         return {...group,material,shader};
       });
     },
-    draw(x,y,w,h,t,positions,colors){
+    draw(x,y,w,h,t,positions,colors,clock,open){
+      const pose=kit.vault(clock,open);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,lut);
       let current,previous;
       if(battery?.select(x-12,y-12,x+w+12,y+h+12,true)){
         current=solid;
-        solid.begin(x,y,w,h,t,positions,colors);
+        solid.begin(x,y,w,h,t,positions,colors,pose);
         solid.set(gunMaterial);setMaps(gunMaterial.layer);
         battery.draw();
       }
@@ -92,7 +98,7 @@ export async function makeShipPass(gl){
         if(batch.left>x+w+12||batch.right<x-12||batch.top>y+h+12||batch.bottom<y-12)continue;
         if(batch.shader!==current){
           current=batch.shader;
-          current.begin(x,y,w,h,t,positions,colors);
+          current.begin(x,y,w,h,t,positions,colors,pose);
         }
         const m=batch.material;
         if(m&&m!==previous){
@@ -100,7 +106,7 @@ export async function makeShipPass(gl){
         }
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
       }
-      sparks.draw(x,y,w,h,t);
+      sparks.draw(x,y,w,h,t,pose);
       bloom();
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
     }

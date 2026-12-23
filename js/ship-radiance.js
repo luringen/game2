@@ -1,6 +1,10 @@
+import {vaultX,vaultY} from "./captains-vault.js";
+
 // Lights in deck coordinates. Local reflections use the same normals,
 // roughness and metalness as the key light and the environment probe.
 export const nightLights=`
+uniform float vaultOpening;
+const vec2 vaultCenter=vec2(${vaultX}.,${vaultY}.);
 float tidePulse(float seed){
   float t=time*gain_drift;
   return .88+.085*sin(t*1.54+seed)+.035*sin(.71*t+2.17*seed);
@@ -19,6 +23,13 @@ vec3 shoreHue(float id){
 vec3 accents(Surface m,vec3 eye){
   float t=time*gain_drift;
   vec3 light=vec3(0.);
+  if(pos.x<850.&&abs(pos.y-vaultCenter.y)<360.){
+    vec3 inside=vec3(vaultCenter,86.);
+    float spill=mix(3.3+3.1*vaultOpening,.16,smoothstep(.22,.7,m.metal));
+    light+=pool(m,eye,inside+vec3(35.,0.,0.),206.,hue_teal*spill*tidePulse(1.7));
+    light+=pool(m,eye,inside+vec3(-97.,66.,88.),285.,hue_gold*5.6);
+    light+=pool(m,eye,inside+vec3(20.,-65.,77.),176.,vec3(2.2,1.14,.33)*vaultOpening);
+  }
   if(pos.x<2700.&&pos.y<1100.){
     vec3 hearth=vec3(1.,.345,.075)*gain_hearth*(1.+.037*sin(time*6.)+.04*sin(time*9.3));
     light+=pool(m,eye,vec3(1278.,359.,79.),369.,hearth*6.);

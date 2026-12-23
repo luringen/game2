@@ -77,7 +77,8 @@ for(const [kind,x,y,width,height] of [
     assert(!blocked(4820,440)&&!blocked(4960,520),"rounded Kraken clearance");
     assert(mesh.lights.length<=128);
     assert(mesh.vertices.every(Number.isFinite));
-    assert(mesh.sternEnd>0&&mesh.sternEnd<mesh.indices.length);
+    assert(!blocked(559,670),"no round helm base");
+    assert(blocks.some(b=>b.x===501&&b.y===566&&b.w===116&&b.h===208&&b.noGrapple));
     assert(mesh.lights.some(([x,y])=>x<1030&&y>300&&y<1100));
     assert(mesh.lights.some(([x,y])=>x>=cabin.range.east[0]&&y>400&&y<1100));
     const chairs=new Set(),rangeMaterials=new Set(),deck=[],screen=[];
@@ -127,7 +128,7 @@ for(const [kind,x,y,width,height] of [
     assert(blocks.some(b=>b.x===1510&&b.y+b.h===316&&b.w===620),"solid display");
     assert.equal(deck.length,4*shipRail.length);
     assert.equal(mesh.indices.length-mesh.oceanStart,6*shipRail.length);
-    assert(mesh.sternEnd<mesh.bowEnd&&mesh.bowEnd<mesh.cabinEnd);
+    assert(0<mesh.bowEnd&&mesh.bowEnd<mesh.cabinEnd);
     // The sea must touch the same lower edge at every hull station.
     const wetEdge=new Set();
     let glazing=0;

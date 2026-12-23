@@ -7,6 +7,7 @@ import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
 import {shipContact} from "./ship.js";
+import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
 import {battleArt,weaponArt} from "./battle.js";
@@ -780,10 +781,14 @@ export class Game {
     if (pressed("KeyA")) mx -= 1;
     if (pressed("KeyD")) mx += 1;
     if(this.phaseName==="hub"){
+      if(this.input.buffer?.has("KeyF")&&!f.root&&byVault(f)){
+        if(this.online)this.vaultRequest=!this.vaultOpen;
+        else this.vaultOpen=!this.vaultOpen;
+      }else if(!this.online&&!byVault(f))this.vaultOpen=false;
       if(mx||my||hook||secondaryTap||dash||firing||f.wall||f.grapple||f.dodgeT||
          (f.hero?.qReady&&pressed("KeyQ"))||(f.hero?.eReady&&pressed("KeyE"))||
          (!f.hero?.skillsPaused&&(pressed("KeyQ")||pressed("KeyE")||pressed("KeyR"))))f.seat=null;
-      else if(this.input.buffer?.has("KeyF")&&!f.root){
+      else if(this.input.buffer?.has("KeyF")&&!f.root&&!byVault(f)){
         const index=freeSeat(f,this.fighters);
         f.seat=f.seat!=null||index<0?null:index;
       }
@@ -1696,6 +1701,8 @@ export class Game {
     const grounded=place==="hub";
     if(this.place===place && this.mode===nextMode && this.mapId===mapId && this.room && this.grounded===grounded)return;
     this.grounded=grounded;
+    this.vaultRequest=undefined;
+    this.vaultOpen=false;
     this.mapId = mapId;
     this.place = place;
     this.sentStates.length=0;this.marks=[];this.camera=null;this.ripples=[];this.warning=null;
@@ -1868,11 +1875,13 @@ export class Game {
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
       seat:this.phaseName==="hub"?p.seat:undefined,
+      useVault:this.phaseName==="hub"?this.vaultRequest:undefined,
       rope:p.grapple?[Math.round(p.grapple.x),Math.round(p.grapple.y)]:null,
       level:p.level,armed:p.slots[p.slot]?.kind,gold:!!p.gold,active:p.active,
       knife: p.knifeT > 0 ? 1 : 0,
       laser: this.place !== "hub" && p.beaming ? 1 : 0,
     });
+    this.vaultRequest=undefined;
   }
 
   applyPacks(list) {
@@ -3274,6 +3283,7 @@ export class Game {
     this.port=msg.port;
     this.setScene(place, mode, msg.map);
     this.mode = mode;
+    this.vaultOpen=msg.phase==="hub"&&!!msg.vaultOpen;
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
       if(!this.cargo || msg.cargo.some((hp,i)=>hp!==this.cargo[i])){
         if(this.cargo)msg.cargo.forEach((hp,i)=>{
@@ -3602,13 +3612,15 @@ export class Game {
 
     weaponArt(ctx,this);
     if(this.phaseName==="hub"&&me){
-      const spot=deckSeats[me.seat??freeSeat(me,this.fighters)];
+      const vault=byVault(me);
+      const spot=vault?{x:vaultX,y:vaultY+105}:deckSeats[me.seat??freeSeat(me,this.fighters)];
       if(spot){
         ctx.save();ctx.translate(spot.x,spot.y+45);
         ctx.fillStyle="#101322ee";ctx.strokeStyle="#dba85a";ctx.lineWidth=1.5;
         ctx.beginPath();ctx.roundRect(-45,-13,90,26,10);ctx.fill();ctx.stroke();
         ctx.textAlign="center";ctx.font="bold 14px Georgia";ctx.fillStyle="#fff0bd";
-        ctx.fillText(me.seat!=null?"F   Stand":"F   Sit",0,5);ctx.restore();
+        const label=vault?(this.vaultOpen?"F   Close":"F   Open"):(me.seat!=null?"F   Stand":"F   Sit");
+        ctx.fillText(label,0,5);ctx.restore();
       }
     }
     effects(this,ctx);

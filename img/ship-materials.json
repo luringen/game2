@@ -33,7 +33,6 @@
     "chart":    {"style":"enamel", "projection":"uv", "roughness":0.34},
     "stone":    {"style":"stone", "roughness":0.76, "repeat":[168,168]},
     "hull":     {"style":"wood", "projection":"alongX", "color":"#603321", "roughness":0.51, "repeat":[410,146]},
-    "helm":     {"style":"wood", "projection":"alongY", "color":"#844320", "roughness":0.39},
     "bronze":   {"style":"bronze", "metallic":0.81, "roughness":0.36},
     "patina":   {"style":"metal", "metallic":0.64, "roughness":0.44},
     "crystal":  {"style":"crystal", "roughness":0.2, "emission":1.1},
@@ -48,6 +47,7 @@
   "props": [
     {"file":"ship/naval-cannon-01.json","mount":"guns","scale":122},
     {"file":"ship/kraken-figurehead-01.json","mount":"stem","scale":663,
-     "at":[72,26,-170],"yaw":2.65,"pitch":-0.79,"roll":-1.10,"eyeGlow":1.55}
+     "at":[72,26,-170],"yaw":2.65,"pitch":-0.79,"roll":-1.10,"eyeGlow":1.55},
+    {"file":"ship/captains-vault-01.json","mount":"vault","scale":94}
   ]
 }

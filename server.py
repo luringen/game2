@@ -72,10 +72,11 @@ def ship_planes(ship):
 
 SHIP=CABIN["ship"]
 SHIP_PLANES=tuple(ship_planes(SHIP))
-SHIP_BASES=(SHIP["helm"],SHIP["kraken"],SHIP["krakenBrow"])
+SHIP_BASES=(SHIP["kraken"],SHIP["krakenBrow"])
+CAPTAINS_VAULT=tuple(SHIP["vault"])
 GUN_BOXES=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
 RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))
-SHIP_WALLS=RANGE_WALLS+tuple(map(tuple,CABIN["quarter"].values()))+GUN_BOXES+tuple(map(tuple,SHIP["cargo"]))
+SHIP_WALLS=RANGE_WALLS+tuple(map(tuple,CABIN["quarter"].values()))+GUN_BOXES+tuple(map(tuple,SHIP["cargo"]))+(CAPTAINS_VAULT,)
 CABIN_COVER=SHIP_WALLS+tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
     (s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
 
@@ -916,6 +917,11 @@ def bounty_target(room):
     return ranked[0]["id"] if ranked[0]["alive"] else ""
 
 
+def vault_open(room):
+    p=room["players"].get(room.get("vault_user"))
+    return bool(p and p["alive"] and circle_hits(*position(p),130,CAPTAINS_VAULT))
+
+
 def match_blob(room):
     real=time.monotonic()
     now=combat_time(room,real)
@@ -933,6 +939,7 @@ def match_blob(room):
         "layout":harbor.layout() if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
+        **({"vaultOpen":True} if phase=="hub" and vault_open(room) else {}),
         "proposal":room.get("proposal",""),"control":room.get("control",""),
         "invite":round(max(0,room.get("invite",0)-real),3),"ready":list(room.get("ready",())),
         "remaining":round(max(0,room.get("deadline",0)-real),3),
@@ -1308,6 +1315,11 @@ async def on_state(room, player, msg):
             blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in SHIP_WALLS)
         if not blocked:
             player["x"],player["y"]=x,y
+        # The vault is scenery. Only the case has a collision footprint.
+        if room.get("vault_user")==player["id"] and not vault_open(room):
+            room.pop("vault_user",None)
+        if type(msg.get("useVault")) is bool and circle_hits(*position(player),95,CAPTAINS_VAULT):
+            room["vault_user"]=player["id"] if msg["useVault"] else None
         seat=msg.get("seat")
         if type(seat) is int and 0<=seat<len(HUB_SEATS) and math.dist(position(player),HUB_SEATS[seat])<110 and not any(
                 other is not player and other.get("seat")==seat for other in room["players"].values()):

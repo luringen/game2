@@ -9,6 +9,30 @@ import server
 
 
 class BelowDeck(TestCase):
+    def test_vault_interaction_and_clearance(self):
+        room=server.fresh_room()
+        a,b=[server.new_player(room,key,"guest",(815,670)) for key in ("one","two")]
+        room["players"]={p["id"]:p for p in (a,b)}
+        sim=heroes.Arena(server,room,True)
+        async def run():
+            async def visit(p,x,**args):
+                p["last_state"]=0
+                await server.on_state(room,p,dict(x=x,y=670,**args))
+                return server.match_blob(room).get("vaultOpen",False)
+            self.assertFalse(await visit(a,815,useVault=True))
+            self.assertTrue(await visit(a,690,useVault=True))
+            self.assertTrue(await visit(b,830,useVault=False))
+            self.assertFalse(await visit(b,450,useVault=False))
+            self.assertTrue(await visit(a,690,useVault=True))
+            self.assertFalse(await visit(a,820))
+            self.assertFalse(await visit(a,690))
+            self.assertFalse(await visit(a,559))
+            self.assertEqual(server.position(a),(690,670))
+        asyncio.run(run())
+        self.assertTrue(sim.blocked(559,670,20))
+        for x,y in [(640,610),(640,670),(640,740),(478,670),(559,540),(559,800)]:
+            self.assertFalse(sim.blocked(x,y,20),(x,y))
+
     def test_cabin_seats_and_range_walls(self):
         async def run():
             room=server.fresh_room()

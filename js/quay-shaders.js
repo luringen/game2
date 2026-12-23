@@ -37,6 +37,7 @@ layout(location=4) in vec2 surface;
 uniform vec4 view;
 uniform int broken;
 uniform bool lounge,arena;
+uniform vec4 lid;
 uniform float time;
 out vec3 pos,N,base;
 out vec2 uv;
@@ -63,7 +64,13 @@ void main(){
     p.x+=sin(time*1.86+position.z*.064+position.x*.015)*4.*(1.-position.z/99.);
   }
   if(kind==6)p.z+=1.9*sin(dot(p.xy,vec2(.018,.031))+t*1.6)+1.2*sin(p.x*.06-t);
-  pos=p;N=vec3(normal.xy*mount.w,normal.z);base=color;uv=st;
+  N=vec3(normal.xy*mount.w,normal.z);
+  if(lounge&&surface.y==-4.){
+    mat2 turn=mat2(lid.z,-lid.w,lid.w,lid.z);
+    p.xz=lid.xy+turn*(p.xz-lid.xy);
+    N.xz=turn*N.xz;
+  }
+  pos=p;base=color;uv=st;
   vec2 ground=p.xy-vec2(0.,p.z*rise);
   gl_Position=vec4((ground-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
                   -((p.y-view.y)*rise+p.z)/max(5000.,view.w+1500.),1.);

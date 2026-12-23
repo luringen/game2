@@ -22,7 +22,7 @@ const vec=(cols,p)=>[0,1,2].map(j=>p.reduce((r,x,i)=>r+x*cols[i][j],0));
 const unit=p=>p.map(x=>x/(Math.hypot(...p)||1));
 const up=([x,y,z])=>[x,-z,y];
 
-export function packStatic(bin){
+export function packStatic(bin,{hinge}={}){
   check(bin.readUInt32LE(0)===0x46546c67&&bin.readUInt32LE(4)===2&&bin.readUInt32LE(8)===bin.length,"expected binary glTF 2.0");
   const chunks=new Map();
   for(let i=12;i<bin.length;){
@@ -39,7 +39,7 @@ export function packStatic(bin){
     return data.subarray(start,start+v.byteLength);
   }
   function attribute(id,type){
-    const a=doc.accessors[id],width={SCALAR:1,VEC2:2,VEC3:3}[type];
+    const a=doc.accessors[id],width={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[type];
     check(a.type===type&&!a.sparse,"invalid attribute or sparse accessor");
     const [size,read,scale]=({
       5120:[1,"readInt8",127],5121:[1,"readUInt8",255],5122:[2,"readInt16LE",32767],
@@ -63,17 +63,48 @@ export function packStatic(bin){
   function slot(id){
     if(seen.has(id))return seen.get(id);
     const m=doc.materials?.[id]??{},p=m.pbrMetallicRoughness??{};
-    check((m.alphaMode??"OPAQUE")==="OPAQUE"&&!m.emissiveTexture&&!m.emissiveFactor?.some(Boolean),"use opaque, non-emissive primitives");
+    check((m.alphaMode??"OPAQUE")==="OPAQUE"&&!m.emissiveTexture,"use opaque primitives without emission textures");
     const record={name:m.name,baseColor:map(p.baseColorTexture),normal:map(m.normalTexture),
       metallicRoughness:map(p.metallicRoughnessTexture),ao:map(m.occlusionTexture),
       colorFactor:(p.baseColorFactor??[1,1,1]).slice(0,3),normalScale:m.normalTexture?.scale??1,
       roughnessFactor:p.roughnessFactor??1,metallicFactor:p.metallicFactor??1,aoStrength:m.occlusionTexture?.strength??1};
+    if(m.emissiveFactor?.some(Boolean)){
+      const strength=m.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1;
+      record.emissive=m.emissiveFactor.map(c=>c*strength);
+    }
     const index=materials.push(record)-1;seen.set(id,index);return index;
+  }
+  // Optional single rigid X hinge in the root frame. For rotations about
+  // this one axis, interpolating unwrapped angles gives glTF LINEAR slerp.
+  const joint=hinge?doc.nodes.findIndex(n=>n.name===hinge):-1;
+  let track;
+  if(hinge){
+    check(joint>=0,"missing hinge "+hinge);
+    const angle=([x,y,z,w])=>{
+      check(Math.abs(y)+Math.abs(z)<1e-6&&Math.abs(Math.hypot(x,w)-1)<1e-5,"expected X rotation");
+      return 2*Math.atan2(x,w);
+    };
+    const node=doc.nodes[joint];
+    const rest=angle(node.rotation);
+    const clips={};
+    for(const clip of doc.animations??[]){
+      const [ch]=clip.channels,s=clip.samplers[ch.sampler];
+      check(clip.channels.length===1&&ch.target.node===joint&&ch.target.path==="rotation"&&
+        (s.interpolation??"LINEAR")==="LINEAR","expected a single hinge rotation");
+      const times=attribute(s.input,"SCALAR").flat(),angles=attribute(s.output,"VEC4").map(angle);
+      check(times.length===angles.length&&times.length>1,"missing hinge samples");
+      clips[clip.name]=times.map((t,i)=>{
+        check(!i||t>times[i-1]&&Math.abs(angles[i]-angles[i-1])<Math.PI,"invalid hinge keys");
+        return [t-times[0],angles[i]];
+      });
+    }
+    track={pivot:up(node.translation),rest,clips};
   }
   function visit(index,parent,stack){
     check(!stack.has(index),"node cycle");
     stack.add(index);
     const n=doc.nodes[index],m=mul(parent,transform(n));
+    if(index===joint)check(parent.every((x,i)=>x===identity[i]),"hinge needs an identity parent");
     check(n.skin==null,"static meshes only");
     const cols=[0,4,8].map(i=>m.slice(i,i+3)),cof=cols.map((_,i)=>cross(cols[(i+1)%3],cols[(i+2)%3]));
     const det=dot(cols[0],cof[0]);
@@ -95,19 +126,24 @@ export function packStatic(bin){
           check(Number.isFinite(v),"invalid vertex");vertices.writeFloatLE(v,32*i+4*j);
         });
       });
-      parts.push({material:slot(p.material),vertices:vertices.toString("base64"),indices:indexData.toString("base64")});
+      const part={material:slot(p.material),vertices:vertices.toString("base64"),indices:indexData.toString("base64")};
+      if(track){
+        part.node=n.name;
+        if(stack.has(joint))part.hinged=true;
+      }
+      parts.push(part);
     }
     for(const child of n.children??[])visit(child,m,stack);
     stack.delete(index);
   }
   for(const root of doc.scenes[doc.scene??0].nodes)visit(root,identity,new Set());
   check(parts.length,"empty scene");
-  return {format:"dreadwake-static-1",bounds:[lo,hi],materials,parts};
+  return {format:"dreadwake-static-1",bounds:[lo,hi],materials,parts,track};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  const [input,output]=process.argv.slice(2);
+  const [input,output,hinge]=process.argv.slice(2);
   check(input?.toLowerCase().endsWith(".glb")&&output?.endsWith(".json"),"expected input.glb output.json");
-  const prop=packStatic(readFileSync(input));
+  const prop=packStatic(readFileSync(input),{hinge});
   writeFileSync(output,JSON.stringify(prop));
   console.log(prop.parts.length,"parts,",prop.materials.length,"materials, Z-up bounds",prop.bounds);
 }

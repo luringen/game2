@@ -1,6 +1,6 @@
 import {DM_LANDING,DM_PLATFORMS,DM_BASTIONS,DM_HOOK_WALLS,hullPlanes,CARGO,DM_CENTER,DM_TIMBER,DM_H,terrain,wideDeck,PLATEAUS} from "./map.js";
 import {hall} from "./grand-hall.js";
-import {shipHull,quarterdeck,figurehead,shipSea} from "./transom.js";
+import {shipHull,figurehead,shipSea} from "./transom.js";
 import {furnishLounge} from "./lounge-mesh.js";
 import {profiles,rigFor} from "./captain-motion.js";
 
@@ -165,9 +165,6 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       };
       mesh.lamp=scoped("lantern",lamp);
       mesh.rope=scoped("rope",rope);
-      mesh.section("helm");
-      quarterdeck(mesh);
-      const sternEnd=indices.length;
       mesh.section("statue");
       figurehead(mesh);
       const bowEnd=indices.length;
@@ -180,7 +177,7 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       mesh.section(null);
       const end=indices.length;
       shipSea(mesh);
-      return {...finish(end,end,end),sternEnd,bowEnd,cabinEnd,sections};
+      return {...finish(end,end,end),bowEnd,cabinEnd,sections};
     }
     buildInterior(room,mesh);
     const end=indices.length;

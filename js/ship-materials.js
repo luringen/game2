@@ -1,6 +1,7 @@
 import {bitmap,readAsset,readLibrary,textureArray,uploadLibrary} from "./pbr-materials.js";
 import {cabin} from "./cabin.js";
 import {shipBounds} from "./ship.js";
+import {makeVaultMotion,vaultX,vaultY} from "./captains-vault.js";
 
 const decode=str=>(Uint8Array.fromBase64?Uint8Array.fromBase64(str):Uint8Array.from(atob(str),ch=>ch.charCodeAt(0))).buffer;
 const manifest=new URL("../img/ship-materials.json",import.meta.url);
@@ -17,9 +18,9 @@ export async function readKit(url=manifest){
     [file,await (await readAsset(url,file)).json()]
   ))]);
   const models=new Map(entries);
-  const {gun,props}=mountProps(config.props,models);
+  const {gun,props,vault}=mountProps(config.props,models);
   const library=await readLibrary(url,config.materials,models.values(),config.maxTextureSize);
-  return {tiles,library,props,gun,exposure:config.exposure};
+  return {tiles,library,props,gun,vault,exposure:config.exposure};
 }
 
 export function mountProps(items,models){
@@ -29,7 +30,7 @@ export function mountProps(items,models){
     model.offset=offset;offset+=model.materials.length;
   }
   const props=[];
-  let gun;
+  let gun,vault;
   for(const item of items){
     const model=models.get(item.file);
     if(item.mount==="guns"){
@@ -37,15 +38,23 @@ export function mountProps(items,models){
       continue;
     }
     // Keep only geometry for re-entering the lobby after texture upload.
-    const prop={...item,model:{parts:model.parts,offset:model.offset}};
+    const prop={...item,model:{parts:model.parts,offset:model.offset,bounds:model.bounds}};
     if(item.mount==="stem"){
       const [x,y,z]=item.at;
       prop.at=[shipBounds.maxX+x,cabin.ship.axis+y,z];
       model.materials[0].emission=item.eyeGlow;
     }
+    if(item.mount==="vault"){
+      // +Z in the source is the crystal face. Turn it towards deck +X.
+      // Leave the loose coins on the planks, independent of the case feet.
+      const z=-.01*item.scale+.025;
+      prop.at=[vaultX,vaultY,z];
+      prop.yaw=Math.PI/2;
+      vault=makeVaultMotion(model.track,item.scale,z);
+    }
     props.push(prop);
   }
-  return {props,gun};
+  return {props,gun,vault};
 }
 
 export function bindDeck(gl,tiles){
@@ -78,13 +87,14 @@ export function addProps(mesh,props){
     };
     for(const p of model.parts){
       const offset=vertices.length/13+mesh.vertices.length/13;
+      const ground=p.node==="Optional_Loose_Deck_Coins" ? .025-scale*model.bounds[0][2] : at[2];
       const v=new Float32Array(decode(p.vertices));
       for(let j=0;j<v.length;j+=8){
         const [u,w,h]=rotate(v[j],v[j+1],v[j+2]);
-        const x=at[0]+scale*u,y=at[1]+scale*w,z=at[2]+scale*h;
+        const x=at[0]+scale*u,y=at[1]+scale*w,z=ground+scale*h;
         if(!Number.isFinite(x+y+z))throw Error("Invalid static prop vertex");
         vertices.push(x,y,z,...rotate(v[j+3],v[j+4],v[j+5]),
-          v[j+6],v[j+7],1,1,1,32+model.offset+p.material,0);
+          v[j+6],v[j+7],1,1,1,32+model.offset+p.material,p.hinged?-4:0);
       }
       for(const i of new Uint32Array(decode(p.indices)))indices.push(offset+i);
     }
@@ -111,7 +121,7 @@ const names={0:"stone",3:"glass",5:"deck",8:"chart",9:"banner",11:"window",13:"l
   14:"vortex",15:"fire",16:"bulb",17:"crystal",18:"garland",19:"flame",21:"bronze",
   22:"sea",23:"crystal",24:"screen",25:"banner",26:"banner",27:"banner"};
 const wood={beam:"beam",wall:"wall",rail:"rail",handrail:"handrail",pillar:"pillar",
-  hull:"hull",helm:"helm",gunwale:"pillar",rope:"rope"};
+  hull:"hull",gunwale:"pillar",rope:"rope"};
 function material(part,kind,r,g){
   if(kind>=32)return "glb"+(kind-32);
   if(kind===7)return part==="runner"?"runner":"rug";
@@ -143,30 +153,39 @@ export function shipBatches(mesh,rise){
     const name=material(part,vertices[k+11],vertices[k+8],vertices[k+9]);
     // Split the long rails into port and starboard sections. Use the
     // complete triangle bounds for culling even where it crosses sections.
-    const zone=name==="deck"||name==="sea"?0:i<mesh.sternEnd?1:i<mesh.bowEnd?2:
+    const hinged=vertices[k+12]===-4;
+    const zone=name==="deck"||name==="sea"?0:hinged?1:i<mesh.bowEnd?2:
       i<mesh.cabinEnd?(vertices[k]<2590?3:4):
       5+2*Math.floor(vertices[k]/1400)+(vertices[k+1]>cabin.ship.axis?1:0);
     const id=name+":"+zone;
     let group=groups.get(id);
     if(!group){
-      group={name,left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity,triangles:[]};
+      group={name,hinged,left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity,triangles:[]};
       groups.set(id,group);
     }
     for(let j=i;j<i+3;j++){
       const index=indices[j],p=index*13,x=vertices[p],y=vertices[p+1]-rise*vertices[p+2];
       group.left=Math.min(group.left,x);group.right=Math.max(group.right,x);
       group.top=Math.min(group.top,y);group.bottom=Math.max(group.bottom,y);
+      if(hinged){
+        // The entire lid arc must enter the frustum before its rest pose.
+        group.left=Math.min(group.left,vaultX-210);
+        group.top=Math.min(group.top,vaultY-310);
+      }
       group.triangles.push(index);
     }
   }
   const sorted=new Uint32Array(indices.length),batches=[];
   let offset=0;
-  const order=g=>g.name==="sea"?2:g.name==="deck"?1:0;
+  // Keep the lid out of static sun, contact and lamp shadows. The deck
+  // shader follows the hinge instead, even when the lid reverses mid-clip.
+  const order=g=>g.name==="sea"?3:g.hinged?2:g.name==="deck"?1:0;
   for(const group of [...groups.values()].sort((a,b)=>order(a)-order(b)||a.name.localeCompare(b.name))){
     const {triangles,...bounds}=group;
     batches.push({...bounds,start:offset,count:triangles.length});
     sorted.set(triangles,offset);
     offset+=triangles.length;
   }
-  return {...mesh,indices:sorted,batches,oceanStart:batches.at(-1).start};
+  const oceanStart=batches.at(-1).start;
+  return {...mesh,indices:sorted,batches,oceanStart,shadowEnd:batches.find(b=>b.hinged)?.start??oceanStart};
 }

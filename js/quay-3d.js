@@ -11,7 +11,7 @@ import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
 
 // Project the actual sculpture once, before batching reorders the triangles.
 // Only restore its silhouette over actors standing behind the pedestal.
-function krakenLayer({vertices,indices,sternEnd,bowEnd}){
+function krakenLayer({vertices,indices,bowEnd}){
   const [cx,cy]=cabin.ship.kraken;
   const left=cx-224,top=cy-400,size=448;
   const mask=document.createElement("canvas"),layer=document.createElement("canvas");
@@ -20,7 +20,7 @@ function krakenLayer({vertices,indices,sternEnd,bowEnd}){
   ink.setTransform(2,0,0,2,-2*left,-2*top);
   ink.lineWidth=.65;
   // A thin stroke closes subpixel seams between adjoining triangles.
-  for(let i=sternEnd;i<bowEnd;i+=3){
+  for(let i=0;i<bowEnd;i+=3){
     ink.beginPath();
     for(let j=0;j<3;j++){
       const v=indices[i+j]*13;
@@ -190,7 +190,7 @@ function initialize(canvas,gl,images,wick,dispose){
     if(atlas)gl.deleteTexture(atlas);
     if(shipLight)gl.deleteTexture(shipLight);
     const casters=()=>{
-      draw(0,geometry.oceanStart);
+      draw(0,geometry.shadowEnd??geometry.oceanStart);
       if(hub)world.ship.castShadows();
     };
     atlas=bakeSun(gl,casters,extent);
@@ -241,7 +241,7 @@ function initialize(canvas,gl,images,wick,dispose){
       }
     }
     if(room.kind==="hub"){
-      world.ship.draw(x,y,w,h,t,positions,colors);
+      world.ship.draw(x,y,w,h,t,positions,colors,g.time,g.vaultOpen);
       gl.useProgram(main);
     }else{
       gl.uniform4f(view,x,y,w,h);

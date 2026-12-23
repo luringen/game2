@@ -1,6 +1,6 @@
 import {cabin} from "./cabin.js";
 
-const {axis,rail,helm,kraken,guns}=cabin.ship;
+const {axis,rail,kraken,guns}=cabin.ship;
 // Inside lip of the bulwark. Mirror the port stations, then round the closed
 // polygon twice. The server follows the identical construction in server.py.
 function hull(){
@@ -22,7 +22,7 @@ export const shipBounds={
   minY:Math.min(...shipRail.map(p=>p.y)),maxY:Math.max(...shipRail.map(p=>p.y))
 };
 export const deckGuns=guns.flatMap(([x,y])=>[[x,y,-1],[x,2*axis-y,1]]);
-export const deckBases=[helm,kraken,cabin.ship.krakenBrow].map(([x,y,r])=>({x,y,r}));
+export const deckBases=[kraken,cabin.ship.krakenBrow].map(([x,y,r])=>({x,y,r}));
 
 export function shipContact(x,y,r,body=null){
   // The cabin and training lane are well inside the convex hull.

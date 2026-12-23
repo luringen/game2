@@ -18,6 +18,7 @@ float roomAO(vec2 p){
 // and derivative footprint are fixed in the world, even across doorways.
 export const teakFragment=worldHeader+pbr+shipLight+`
 uniform highp sampler2DArray colors,properties,orm;
+uniform vec4 lid;
 void main(){
   vec2 p=pos.xy;
   vec3 uvw=vec3(p/vec2(932.,819.),0.);
@@ -36,6 +37,18 @@ void main(){
 
   float occlusion=roomAO(p),ao=m.ao*occlusion;
   float sun=mix(textureLod(shipLight,st,1.4).g,textureLod(shipLight,st,4.4).g,.64);
+  // Soft projection of the moving lid, from its hinge to the front edge.
+  if(p.x<850.&&abs(p.y-vaultCenter.y)<240.){
+    vec2 delta=mat2(lid.z,-lid.w,lid.w,lid.z)*vec2(116.,39.);
+    vec2 start=vec2(lid.x,vaultCenter.y)+lid.y*vec2(.73,.48);
+    vec2 span=vec2(delta.x,0.)+delta.y*vec2(.73,.48);
+    vec2 q=p-start;
+    q.y-=span.y*clamp(q.x/span.x,0.,1.);
+    vec2 d=abs(q-vec2(.5*span.x,0.))-vec2(.5*span.x,91.);
+    float shade=1.-smoothstep(0.,32.,length(max(d,vec2(0.))));
+    ao*=1.-.33*shade;
+    sun*=1.-.87*shade;
+  }
   // Moonlit grain and clearcoat retain the authored microstructure. Use
   // the full warm albedo under firelight and cooler diffuse at night.
   m.color=mix(albedo,vec3(dot(albedo,vec3(.31,.53,.16))),.68);
@@ -53,6 +66,7 @@ const solids=`
 uniform highp sampler2DArray albedoMaps,surfaceMaps;
 uniform int style,axis;
 uniform vec3 tint;
+uniform vec3 selfLit;
 uniform vec2 tile;
 uniform vec4 factors;
 uniform bvec4 channels;
@@ -172,6 +186,10 @@ Surface surface(vec3 n){
   return m;
 }
 vec3 emission(Surface m,vec3 eye){
+  if(kind>=32&&any(greaterThan(selfLit,vec3(0.)))){
+    float crystal=pos.x>vaultCenter.x+60.&&m.color.b>.5?2.8:1.;
+    return selfLit*crystal*(1.15+.52*vaultOpening)*tidePulse(1.7);
+  }
   if(kind>=32&&factors.w>0.){
     // Only the two eye inlays in the figurehead's albedo are cyan.
     float eyes=smoothstep(.018,.28,min(m.color.g,m.color.b)-m.color.r);
@@ -239,6 +257,20 @@ void main(){
   float edge=smoothstep(.48,.97,1.-dot(m.n,eye));
   light+=gain_moon*vec3(.19,.28,.59)*edge*(.23+.6*m.metal);
   light+=currents(m,eye);
+  if(kind>=32&&abs(pos.x-vaultCenter.x)<160.){
+    // Occlusion inside the case, moving glints on the coin stacks and
+    // turquoise scattering in the narrow gap between the rim and the lid.
+    vec2 d=pos.xy-vaultCenter;
+    if(abs(d.x)<45.&&abs(d.y)<95.&&pos.z<64.){
+      float top=smoothstep(22.,46.,pos.z);
+      float glint=sin(.108*d.x+.06*d.y+pos.z*.61+1.9*time);
+      light*=mix(.48,1.,top)*(.67+.33*vaultOpening);
+      light+=vec3(.62,.27,.045)*smoothstep(.85,1.,glint)*top*m.metal;
+      light+=hue_teal*(.13+.14*vaultOpening)*(1.-m.metal)*tidePulse(1.7);
+    }
+    float gap=length(vec2(d.x-54.,pos.z-68.)*vec2(.72,1.));
+    light+=hue_teal*.44*exp(-.0022*gap*gap)*tidePulse(1.7);
+  }
   if(kind>=25&&kind<=27){
     // Thin cloth transmits moonlight from the back.
     light+=m.color*(.072+.17*max(0.,dot(-n,sunDir())));

@@ -2,6 +2,7 @@ import {link} from "./captain-pass.js";
 import {atmosphere} from "./mystic-electric.js";
 import {radianceCodec} from "./pbr-shading.js";
 import {RISE} from "./quay-geometry.js";
+import {vaultX,vaultY} from "./captains-vault.js";
 
 // Conductive paths in projected deck units (x, y - rise*z). The middle
 // point controls the bow of the discharge, not a change to the rigging.
@@ -33,12 +34,18 @@ const arcs=[
   [5674,1040,5624,1114,5511,1183,1,.95],
   // Wisps on the portal keystone.
   [2291,139,2271,80,2310,61,0,.96],
-  [2312,121,2340,69,2293,24,.07,.63]
+  [2312,121,2340,69,2293,24,.07,.63],
+  // Sides of the vault mouth, relative to the lock and moving lid.
+  [60,-111,76,-126,54,-149,1,.65],
+  [60,5,71,-16,54,-34,1,.58]
 ];
 
 const vertex=`#version 300 es
 uniform vec4 view;
 uniform float time,pixel;
+uniform vec4 lid;
+uniform float opening;
+const vec2 vault=vec2(${vaultX}.,${vaultY}.);
 out vec2 st;
 out vec4 flux;
 `+atmosphere+`
@@ -58,6 +65,12 @@ void main(){
   float t=time*gain_drift;
   float u=float(gl_VertexID/2)/32.,side=float(2*(gl_VertexID&1)-1);
   vec2 start=a.xy,curve=a.zw,end=b.xy;
+  if(i>=${arcs.length-2}){
+    vec2 shift=(mat2(lid.z,-lid.w,lid.w,lid.z)*vec2(116.,39.)-vec2(116.,39.))*vec2(1.,-${RISE});
+    start+=vault;
+    curve+=vault+.35*shift;
+    end+=vault+shift;
+  }
   float beat=.5+.5*sin(.97*t+seed+1.68*sin(.71*t+seed*3.));
   float power=.07+.93*smoothstep(.44,.94,beat);
   float taper=sin(3.141593*u);
@@ -76,7 +89,7 @@ void main(){
 
 // A single batch of soft quads. Lantern filaments use the actual mesh
 // lights. Small motes use stable seeds and fade out before recycling.
-const count=208;
+const count=238;
 const particles=vertex+`
 uniform vec4 lights[128];
 flat out int lamp;
@@ -122,11 +135,16 @@ void main(){
       p.y-=age*170.;
       hue=mix(hue_teal,hue_violet,h);
       power=.72;
-    }else{
+    }else if(i<208){
       p=vec2(2780.+3080.*cos(6.283*w),401.+1970.*sin(6.283*w))+spin*64.;
       hue=hue_gold;
+    }else{
+      p=vault+vec2(52.-opening*(12.+39.*h),(w-.5)*143.-48.-age*(75.+51.*h))+spin*15.;
+      hue=vec3(1.,.51,.055);
+      power=.94+.2*opening;
     }
     size=max(2.4*pixel,3.8+3.1*h);
+    if(i>=208)size*=1.24;
     flux=vec4(hue,gain_motes*power*fade*fade);
   }
   project(p+st*size);
@@ -169,7 +187,7 @@ void main(){
 export function makeSparks(gl){
   function batch(vs,fs){
     const p=link(gl,vs,fs);
-    const [view,pixel,time,lights,path]=["view","pixel","time","lights[0]","path[0]"]
+    const [view,pixel,time,lights,path,lid,opening]=["view","pixel","time","lights[0]","path[0]","lid","opening"]
       .map(k=>gl.getUniformLocation(p,k));
     if(path){
       gl.useProgram(p);
@@ -180,11 +198,13 @@ export function makeSparks(gl){
         gl.useProgram(p);
         gl.uniform4fv(lights,values);
       },
-      draw(x,y,w,h,t,n,count){
+      draw(x,y,w,h,t,n,count,pose){
         gl.useProgram(p);
         gl.uniform4f(view,x,y,w,h);
         gl.uniform1f(pixel,w/gl.drawingBufferWidth);
         gl.uniform1f(time,t);
+        if(lid)gl.uniform4fv(lid,pose.hinge);
+        if(opening)gl.uniform1f(opening,pose.amount);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,n,count);
       }
     };
@@ -193,13 +213,13 @@ export function makeSparks(gl){
   let lamps=0;
   return {
     setup(values){lamps=values.length/4;dust.setup(values)},
-    draw(x,y,w,h,t){
+    draw(x,y,w,h,t,pose){
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
-      bolts.draw(x,y,w,h,t,66,arcs.length);
+      bolts.draw(x,y,w,h,t,66,arcs.length,pose);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(false);
-      dust.draw(x,y,w,h,t,4,count+lamps);
+      dust.draw(x,y,w,h,t,4,count+lamps,pose);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }

@@ -129,7 +129,7 @@ void main(){
 // The broad phase bins each caster once, independent of the light count.
 function casterCells(mesh){
   const {indices,vertices}=mesh,groups=new Map();
-  for(let i=0;i<mesh.oceanStart;i+=3){
+  for(let i=0;i<(mesh.shadowEnd??mesh.oceanStart);i+=3){
     const a=indices[i]*13,b=indices[i+1]*13,c=indices[i+2]*13,kind=vertices[a+11];
     if(kind===3||kind===5||kind===14||kind===15||kind===16||kind===19)continue;
     const x=(vertices[a]+vertices[b]+vertices[c])/3,y=(vertices[a+1]+vertices[b+1]+vertices[c+1])/3;

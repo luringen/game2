@@ -41,6 +41,12 @@ Hela lobbyn använder en gemensam WebGL2-renderare. Golv, fasta föremål och ha
 
 Tidigare flyttades WebGL:s samplingspunkter vid varje bråkdel av en kamerapixel. Både små geometridetaljer och hårt skärpt trä ändrade då kontrast från bild till bild. `shipRaster` förankrar nu rastret i världen med två pixlars steg så även GPU:ns 2 × 2-grupper för texturderivator följer samma ytor. Fyra extra pixlar per axel ger marginal för beskärning. Sammansättningen placerar bilden med den exakta fraktionella förskjutningen. Ingen avrundning görs i spelkameran eller i muskoordinaterna.
 
+## Captain’s Vault
+
+Kör `node tools/pack-static.mjs Dreadwake_Captains_Vault_01.glb img/ship/captains-vault-01.json Lid_Hinge` för att återskapa kistan. Importören läser en stel led med rotation runt X och linjär kvaternioninterpolering. Den sparar båda klippens nyckeltider och vinklar relativt klippets starttid.
+
+Tryck F nära kistan för att växla mellan `Vault_Open` och `Vault_Close`. Viloläget är 19° på glänt. Servern delar öppningsläget i lobbyn och kistan återgår till viloläget när den som öppnade den går iväg. Bara kistans stomme har en kollisionsyta i `cabin.ship.vault`. Locket utesluts från de statiska skuggorna och kastar en mjuk, förenklad skugga på däcket utifrån gångjärnets rotation.
+
 ## Mätningar i Chrome
 
 Chrome med ANGLE D3D11 på GeForce RTX 5070 Ti, High, 1557 × 922 CSS-pixlar, 2101 × 1244 i spelcanvas. Referensen är Git-versionen `e54074c`.
