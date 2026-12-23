@@ -1,5 +1,6 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
+import random
 import spells, arcana, hitboxes
 from collections import deque
 from pathlib import Path
@@ -75,10 +76,8 @@ def rewind_wait(p,now):
 
 def clear_darkness(p):
     dive=p.pop("dive",None)
-    lock=dive["end"] if dive else p.get("phase_end",0)
-    if lock and p.get("root")==lock:p["root"]=0
-    p.pop("phase_end",None)
-    p.pop("ruby_burst",None)
+    if dive and p.get("root")==dive["end"]:p["root"]=0
+    p.pop("darkfall",None)
     p.pop("pistol_at",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,dread=None)
     p.update(fury=0,combat_at=0,slashes=0,blade=None,blade_busy=0,feast_at=0,curse_at=0,deathless_end=0,souls=0)
@@ -86,7 +85,7 @@ def clear_darkness(p):
 def reset(p, practice=False):
     p.pop("disorient",None)
     clear_darkness(p)
-    p.update(scope_end=0,rounds=0,vortices=[],heal_at=0)
+    p.update(scope_end=0,rounds=0)
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
@@ -114,20 +113,18 @@ def rank(p,slot):
 BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
 DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
-BURST_INTERVAL = .11
 THUNDER_RADIUS = 128
-VORTEX_HP, VORTEX_LEASH, HEAL_RADIUS = 36, 1650, 118
+VORTEX_RADIUS, PULL_DURATION = 210, .30
+DARKFALL_WAVES = (1,2,1,2,1)
 SHADE_DURATION = 10
-PHASE_DURATION = 2
-DIVE_LEG = 1
+DIVE_LEG = .2
 
 def spec(p,slot):
     if p["look"]=="wraith" and slot in WRAITH:return WRAITH[slot]
     if p["look"]=="king":
-        if slot=="a":return 4,.7,850
-        if slot=="q":return 0,arcana.skill("king","q")[2],720
-        if slot=="e":return spec(p,"thunder")
-        if slot=="r":return 0,arcana.skill("king","r")[2],850
+        if slot in ("q","e","r","move"):
+            reach=850 if slot in ("q","r") else 720
+            return (44 if slot=="r" else 0),arcana.skill("king",slot)[2],reach
     if p["look"]=="corsair":
         if slot in ("q","e"):return 0,0,0
         if slot=="r":return 0,arcana.skill("corsair","r")[2],SCOPE_RANGE
@@ -174,14 +171,11 @@ def disoriented(p,now):
 def in_shadowform(p,now):
     return now<p.get("shade_end",0)
 
-def phased(p,now):
-    return now<p.get("phase_end",0)
-
 def draining(p,now):
     return now<p.get("drain_end",0)
 
 def stationary(p,now):
-    return phased(p,now) or bool(p.get("dive")) or scoped(p,now) or channeling(p,now)
+    return bool(p.get("dive")) or scoped(p,now) or channeling(p,now)
 
 def slow_factor(p,now):
     if p.get("caged"):return .60
@@ -230,9 +224,8 @@ def public(p,now):
         darkness=dict(fury=round(p["fury"],1),slashes=p["slashes"],souls=p["souls"],
                       deathless=left(p["deathless_end"]),spin=left(p["blade_busy"]) if (p["blade"] or {}).get("slot")=="e" else 0)
     if p["look"]=="king":
-        darkness=dict(shade=left(p["shade_end"]),vortices=[
-            [v["number"],round(v["x"]),round(v["y"]),v["hp"]] for v in p["vortices"] if v["hp"]])
-        if phased(p,now):darkness["phaseLeft"]=left(p["phase_end"])
+        darkness=dict(shade=left(p["shade_end"]))
+        if storm:=p.get("darkfall"):darkness["darkfall"]=left(storm["start"]+len(DARKFALL_WAVES))
         if dive:=p.get("dive"):
             darkness["diveLeft"]=round(max(0,dive["end"]-now),3)
             darkness["surfacing"]=dive["swapped"]
@@ -300,7 +293,6 @@ class Arena:
     def targets(self,p,include_dodge=False):
         if not self.practice:
             for v in self.room["players"].values():
-                if phased(v,self.now):continue
                 if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and (include_dodge or not v["dodge"]):
                     yield v
         if not p.get("npc"):
@@ -317,7 +309,6 @@ class Arena:
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
-        if phased(v,self.now):return
         for _ in range(ceil(length/7)):
             step=min(7,length)
             x,y=v["x"]+step*cos(a),v["y"]+step*sin(a)
@@ -331,12 +322,8 @@ class Arena:
 
     def hit(self,p,v,damage,slot,a):
         now=self.now
-        if v["hp"]<=0 or phased(v,now):return False
+        if v["hp"]<=0:return False
         if self.api.allies(p,v):return False
-        if v.get("vortex"):
-            v["hp"]=max(0,v["hp"]-damage)
-            self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=False)
-            return True
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         hp_before=v["hp"]
         hero=p.get("look")
@@ -367,7 +354,7 @@ class Arena:
         else:
             source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep"
             if hero=="king" and slot in ("r","darkfall"):
-                source="kings" if slot=="r" else "kinge"
+                source="kings" if slot=="r" else "kingr"
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source)
         if hp_before>v["hp"]:self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
@@ -381,7 +368,7 @@ class Arena:
 
     def clear_attacks(self,p):
         clear_darkness(p)
-        p.update(scope_end=0,rounds=0,wrath_end=0,vortices=[])
+        p.update(scope_end=0,rounds=0,wrath_end=0)
         p["recasts"]=[]
         for group in (self.magic.effects,self.magic.links,self.magic.walls):
             group[:]=[z for z in group if z["p"] is not p]
@@ -393,15 +380,6 @@ class Arena:
         # The lounge and range waive ability cooldowns, including scoped rounds.
         if not self.practice:p["cd"][slot]=self.now+delay
 
-    def attack_targets(self,p):
-        # Structures absorb damaging attacks but are never hooked, moved, or awarded XP.
-        yield from self.targets(p)
-        if self.practice or p.get("npc"):return
-        for owner in self.room["players"].values():
-            if owner is p or self.api.allies(p,owner):continue
-            for v in owner.get("vortices",()):
-                if v["hp"]>0:yield v
-
     def valid_gate(self,x,y):
         if self.blocked(x,y,20):return False
         if self.ship:return True
@@ -411,59 +389,85 @@ class Arena:
         return (lo+20<=x<=hi-20 and margin<=y<=self.api.arena_height(self.room)-margin
                 and not self.water(x,y,20))
 
-    def update_gates(self,p):
-        gates=p["vortices"]
-        gates[:]=[v for v in gates if v["hp"] and dist(pos(p),pos(v))<=VORTEX_LEASH]
-        if dive:=p.get("dive"):
-            if not dive["swapped"] and self.now>=dive["end"]-DIVE_LEG:
-                # Check the specific well again at the submerged midpoint.
-                # If destroyed or blocked, rise at the departure point.
-                gate=dive["gate"]
-                if gate in gates and self.valid_gate(*pos(gate)):
-                    p.update(x=gate["x"],y=gate["y"],last_pos=pos(gate))
-                dive["swapped"]=True
-            if self.now>=dive["end"]:del p["dive"]
-        if not p["alive"] or not any(dist(pos(p),pos(v))<=HEAL_RADIUS for v in gates):
-            p["heal_at"]=0
-        elif not p["heal_at"]:p["heal_at"]=self.now+.5
-        elif self.now>=p["heal_at"]:
-            p["hp"]=min(cap(p),p["hp"]+2)
-            p["heal_at"]+=.5
+    def shadow_destination(self,p,a,d):
+        # A blink can cross cover, but never end inside it or in the sea.
+        while d>0:
+            point=arcana.point(pos(p),a,d)
+            if self.valid_gate(*point):return point
+            d-=10
 
     def king_spell(self,p,slot,a,d,cd,length):
-        gates=p["vortices"]
+        now=self.now
         if slot=="q":
-            x,y=arcana.point(pos(p),a,arcana.clamp(d,length))
-            if not self.valid_gate(x,y):return
-            gates[:]=[v for v in gates if v["hp"]]
-            if len(gates)==2:gates.pop(0)
-            number=2 if gates and gates[0]["number"]==1 else 1
-            self.seq+=1
-            gates.append(dict(id=f"gate-{self.seq}",number=number,x=x,y=y,hp=VORTEX_HP,
-                              cap=VORTEX_HP,team=p.get("team"),npc="vortex",vortex=True))
-        elif slot=="move":
-            end=self.now+PHASE_DURATION
-            p.pop("seat",None)
-            p.pop("ruby_burst",None)
-            p.update(phase_end=end,root=end,rope=None,hook_until=0)
+            p["shade_end"]=now+SHADE_DURATION
+            if p["cd"].get("s",0)>now+M2_COOLDOWN/2:
+                p["cd"]["s"]=now+M2_COOLDOWN/2
+        elif slot=="r":
+            if p.get("darkfall"):return
+            # Keep at least one wave between direct marks so a stun can't chain them.
+            first,second=sorted(random.sample(range(len(DARKFALL_WAVES)-1),2))
+            p["darkfall"]=dict(start=now,wave=0,aim=a,direct=(first,second+1))
+            self.darkfall_wave(p,p["darkfall"])
         else:
-            p["shade_end"]=self.now+SHADE_DURATION
-            if p["cd"].get("s",0)>self.now+M2_COOLDOWN/2:
-                p["cd"]["s"]=self.now+M2_COOLDOWN/2
+            point=pos(p) if slot=="e" and d<=0 else self.shadow_destination(p,a,arcana.clamp(d,length))
+            if not point:return
+            if slot=="e":
+                self.zones.append(dict(p=p,slot="blackVortex",x=point[0],y=point[1],
+                                       r=VORTEX_RADIUS,end=now+1))
+                self.emit("gather",id=p["id"],look="king")
+            else:
+                end=now+2*DIVE_LEG
+                p.pop("seat",None)
+                p.update(root=end,rope=None,hook_until=0,dive=dict(point=point,end=end,swapped=False))
         self.start_cooldown(p,slot,cd)
+
+    def darkfall_wave(self,p,storm):
+        wave=storm["wave"]
+        damage,_,reach=spec(p,"r")
+        nearby=[v for v in self.targets(p) if not self.api.allies(p,v)
+                and dist(pos(p),pos(v))<=reach and v.get("hidden",0)<=self.now]
+        targets=[v for v in nearby if not v.get("npc")] or nearby
+        random.shuffle(targets)
+        marks=[]
+        for i in range(DARKFALL_WAVES[wave]):
+            target=pos(targets[i%len(targets)]) if targets else pos(p)
+            # Sample fresh positions for each wave, then freeze the marks for the whole tell.
+            direct=bool(targets) and i==0 and wave in storm["direct"]
+            angle=storm["aim"]+wave*2.4+i*pi+random.uniform(-1.3,1.3)
+            for attempt in range(16):
+                # Search a wider arc if a wall or the other seal blocks the first choices.
+                radius=random.uniform(135,210) if targets else random.uniform(165,420)
+                if marks and dist(target,marks[0])<THUNDER_RADIUS:radius+=130
+                point=target if direct and not attempt else arcana.point(target,angle+attempt*2.4,radius)
+                if (dist(pos(p),point)<=reach and all(dist(point,m)>2*THUNDER_RADIUS for m in marks)
+                        and self.valid_gate(*point)):break
+            else:
+                point=target if target not in marks and self.valid_gate(*target) else pos(p)
+            marks.append(point)
+            self.zones.append(dict(p=p,slot="darkfall",x=point[0],y=point[1],r=THUNDER_RADIUS,
+                                   end=storm["start"]+wave+1,damage=damage))
+        storm["wave"]+=1
+        self.emit("darkCharge",id=p["id"],look="king")
+
+    def king_tick(self,p):
+        if dive:=p.get("dive"):
+            if not dive["swapped"] and self.now+1e-8>=dive["end"]-DIVE_LEG:
+                point=dive["point"]
+                if self.valid_gate(*point):
+                    p.update(x=point[0],y=point[1],last_pos=point,travel=0)
+                    self.previous_targets.pop(p["id"],None)
+                dive["swapped"]=True
+            if self.now+1e-8>=dive["end"]:del p["dive"]
+        if storm:=p.get("darkfall"):
+            while storm["wave"]<len(DARKFALL_WAVES) and self.now+1e-8>=storm["start"]+storm["wave"]:
+                self.darkfall_wave(p,storm)
+            if self.now+1e-8>=storm["start"]+len(DARKFALL_WAVES):del p["darkfall"]
 
     def cast(self,p,slot,a,d=300,drag=None):
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
         if not p["alive"] or p["wall_end"]>now or disoriented(p,now):return
-        if p["look"]=="king" and (phased(p,now) or p.get("dive")):
-            # Only a single numbered follow-up may bypass the movement lock.
-            if slot=="gate" and phased(p,now) and not p.get("dive"):
-                gate=next((v for v in p["vortices"] if v["number"]==d and v["hp"]),None)
-                if gate and dist(pos(p),pos(gate))<=VORTEX_LEASH and self.valid_gate(*pos(gate)):
-                    end=now+2*DIVE_LEG
-                    p.update(root=end,dive=dict(gate=gate,end=end,swapped=False))
-            return
+        if p.get("dive"):return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
         if key=="wraith":
@@ -525,19 +529,14 @@ class Arena:
             return
         if key=="tick" and slot=="move" and rewind_wait(p,now)>1e-6:return
         damage,cd,length=spec(p,slot)
-        if key=="king" and slot in ("q","move","r"):return self.king_spell(p,slot,a,d,cd,length)
+        if key=="king" and slot in ("q","e","move","r"):return self.king_spell(p,slot,a,d,cd,length)
         if slot=="s" and in_shadowform(p,now):cd/=2
         # Ordinary attacks keep their normal cadence in every mode.
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
         if key=="wraith":return self.wraith_cast(p,slot,a)
-        if key=="king" and slot=="a":
-            # Lock the clicked direction, never a target. Each round leaves
-            # the shooter's current position and resolves independently.
-            p["ruby_burst"]=(now,a,0)
-            self.fire_burst(p)
-            return
+        if key=="king" and slot=="a":p["pistol_at"]=now
         if key=="ember" and slot=="e":
             self.dragon_breath(p,a,damage,length)
             return
@@ -570,11 +569,8 @@ class Arena:
                      beam_length=self.beam_length(p,a),beam_hits={},flight_end=0,rope=None)
             p.pop("seat",None)
             return
-        if key=="king" and slot=="e":
-            slot="darkfall"
-            self.emit("gather",id=p["id"],look=key)
         if key=="ember" and slot=="q":slot="cinderfall"
-        if slot in ("thunder","darkfall","cinderfall"):
+        if slot in ("thunder","cinderfall"):
             x,y=arcana.point(pos(p),a,max(0,min(d,length)))
             self.zones.append(dict(p=p,slot=slot,x=x,y=y,r=THUNDER_RADIUS,end=now+1,damage=damage))
             # In matches the cooldown snapshot cues the charge. Practice has no such edge.
@@ -612,23 +608,6 @@ class Arena:
                     self.projectile(p,a,"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
 
-    def fire_burst(self,p):
-        start,a,index=p["ruby_burst"]
-        now=self.now
-        if (not p["alive"] or not p["hp"] or p["look"]!="king" or p["dodge"] or
-                p["wall_end"]>now or p.get("root",0)>now or p.get("stun_end",0)>now or disoriented(p,now)):
-            del p["ruby_burst"]
-            return
-        damage,_,length=spec(p,"a")
-        while index<3 and now+1e-8>=start+index*BURST_INTERVAL:
-            self.projectile(p,a,"a",damage,length,BASIC_SPEED,8)
-            p["pistol_at"]=now
-            self.emit("cast",firstShot=self.seq,pellets=1,id=p["id"],look="king",
-                      slot="a",x=p["x"],y=p["y"],a=a,n=1,burst=index)
-            index+=1
-        if index==3:del p["ruby_burst"]
-        else:p["ruby_burst"]=(start,a,index)
-
     def dragon_breath(self,p,a,damage,reach):
         origin=pos(p)
         # Player silhouettes live in projected space. Check cover on the floor,
@@ -652,12 +631,12 @@ class Arena:
             rays.append(round(lo))
         self.emit("breath",id=p["id"],look=p["look"],x=mouth[0],y=mouth[1],
                   a=a,r=reach,half=BREATH_HALF_ANGLE,rays=rays)
-        for v in list(self.attack_targets(p)):
+        for v in list(self.targets(p)):
             if dist(origin,pos(v))>reach+210:continue
             anchor=mouth if v.get("look") in self.api.LOOKS else origin
             if not hitboxes.in_swing(v,self.now,anchor,a,reach,BREATH_HALF_ANGLE) or not clear(pos(v)):continue
             # Damage breaks any previous disorient. Only surviving hits start a new one.
-            if not self.hit(p,v,damage,"e",arcana.angle(origin,pos(v))) or not v["hp"] or v.get("vortex"):continue
+            if not self.hit(p,v,damage,"e",arcana.angle(origin,pos(v))) or not v["hp"]:continue
             # Cancel committed movement and wind-ups, not projectiles already in flight.
             if v.get("look")=="rift":
                 for z in self.zones:
@@ -720,7 +699,7 @@ class Arena:
         length=p["beam_length"]=self.beam_length(p,a)
         if length<=0 or p["wrath_end"]-now>BEAM_DURATION+1e-6:return
         vx,vy=length*cos(a),length*sin(a)
-        for v in list(self.attack_targets(p)):
+        for v in list(self.targets(p)):
             if p["beam_hits"].get(v["id"],0)>now+1e-6:continue
             t=hitboxes.sweep(hitboxes.frame(v,now),p["x"]-v["x"],p["y"]-v["y"],vx,vy,BEAM_RADIUS)
             if t is None or not self.api.clear_shot(self.room,pos(p),pos(v)):continue
@@ -747,14 +726,14 @@ class Arena:
         if "damage" not in blade:
             power=1+.2*p["fury"]/100+.2*(1-p["hp"]/cap(p))
             blade["damage"]=round(damage*power*(1.6 if blade["heavy"] else 1))
-        for v in list(self.attack_targets(p)):
+        for v in list(self.targets(p)):
             if v["id"] in blade["hits"]:continue
             if slot=="a":
                 if not hitboxes.in_swing(v,self.now,pos(p),blade["a"],radius):continue
             elif dist(pos(p),pos(v))>radius:continue
             if not self.api.clear_shot(self.room,pos(p),pos(v)):continue
             blade["hits"].add(v["id"])
-            if not self.hit(p,v,blade["damage"],slot,arcana.angle(pos(p),pos(v))) or v.get("vortex"):continue
+            if not self.hit(p,v,blade["damage"],slot,arcana.angle(pos(p),pos(v))):continue
             first=not blade.get("landed")
             blade["landed"]=True
             p["combat_at"]=self.now
@@ -882,7 +861,7 @@ class Arena:
         self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
         landed=False
-        for v in list(self.attack_targets(p)):
+        for v in list(self.targets(p)):
             distance=dist((x,y),pos(v))
             if slot=="a":
                 if distance>z["r"]+210 or not hitboxes.in_swing(v,self.now,(x,y),z["a"],z["r"]):continue
@@ -891,7 +870,7 @@ class Arena:
             angle=atan2(v["y"]-y,v["x"]-x)
             damage=42 if slot=="r" and distance>140 else z["damage"]
             before=v["hp"]
-            if not self.hit(p,v,damage,"rift_"+slot,angle) or v.get("vortex"):continue
+            if not self.hit(p,v,damage,"rift_"+slot,angle):continue
             if slot=="a" and v["hp"]<before:landed=True
             if not v["hp"]:continue
             if slot=="q":
@@ -926,7 +905,7 @@ class Arena:
         if b["slot"] in ("orb","gale","harpoon","pulse","spear","ruby","knife","shard","hail","voidball","venom","tide"):
             return self.magic.advance(b,dt)
         p,a=b["p"],b["a"]
-        candidates=self.attack_targets(p)
+        candidates=self.targets(p)
         duration=b["speed"]*dt
         extra=0
         if "muzzle" in b:
@@ -994,7 +973,7 @@ class Arena:
                     self.api.arc_jump(self.room,p,v,self.now,self)
                 if landed and b["slot"]=="r":
                     self.emit("void",id=p["id"],x=x,y=y)
-                if landed and b["slot"]=="e" and v["hp"] and not v.get("vortex"):
+                if landed and b["slot"]=="e" and v["hp"]:
                     v.update(caught=(p,self.now,0),rope=None,hook_until=0,dash_end=0)
                     v["root"]=max(v.get("root",0),self.now+.6)
                     self.emit("catch",look="wick",id=p["id"],x=v["x"],y=v["y"],r=54)
@@ -1059,18 +1038,41 @@ class Arena:
         z["inside"]=inside
         return now+1e-7<z["end"]
 
+    def black_vortex(self,z):
+        age=self.now-z["end"]
+        if age < -1e-8:return True
+        if "caught" not in z:
+            # Decide membership once, at collapse. Late arrivals walk through.
+            owner=z["p"]
+            z["caught"]=[v for v in self.targets(owner) if not self.api.allies(owner,v)
+                         and dist(pos(v),pos(z))<=z["r"] and self.api.clear_shot(self.room,pos(z),pos(v))]
+            z["progress"]=0
+            self.emit("collapse",id=owner["id"],look="king",x=z["x"],y=z["y"],r=z["r"])
+            for v in z["caught"]:
+                if v.get("training_bot"):v["returning"]=True
+                v.update(rope=None,hook_until=0,root=max(v.get("root",0),z["end"]+PULL_DURATION))
+        u=arcana.clamp(age/PULL_DURATION,1)
+        progress=u*u*(3-2*u)
+        for v in z["caught"]:
+            if not v["hp"] or dist(pos(v),pos(z))>z["r"]+1:continue
+            travel=dist(pos(v),pos(z))*(progress-z["progress"])/max(1e-8,1-z["progress"])
+            if travel>0:self.push(v,arcana.angle(pos(v),pos(z)),travel,patrol=True)
+        z["progress"]=progress
+        return u<1-1e-8
+
     def update_zone(self,z,dt,motion=None):
+        if z["slot"]=="blackVortex":return self.black_vortex(z)
         if z["slot"]=="prison":return self.prison(z)
         if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
         if z["slot"] in ("thunder","darkfall","cinderfall"):
-            if self.now<z["end"]:return True
+            if self.now+1e-8<z["end"]:return True
             owner=z["p"]
             self.emit(z["slot"],id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
-            for v in list(self.attack_targets(owner)):
+            for v in list(self.targets(owner)):
                 if dist(pos(v),pos(z))<=z["r"]:
                     angle=atan2(v["y"]-z["y"],v["x"]-z["x"])
                     damage=z["damage"]+(10 if z["slot"]!="cinderfall" and v.get("air",0)>self.now else 0)
-                    if self.hit(owner,v,damage,z["slot"],angle) and v["hp"]>0 and not v.get("vortex"):
+                    if self.hit(owner,v,damage,z["slot"],angle) and v["hp"]>0:
                         until=self.now+.8
                         v.update(stun_end=max(until,v.get("stun_end",0)),root=max(until,v.get("root",0)),
                                  rope=None,hook_until=0,flight_end=0)
@@ -1156,10 +1158,9 @@ class Arena:
                 reset(p,self.practice)
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
-            if p["look"]=="king":self.update_gates(p)
+            if p["look"]=="king":self.king_tick(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
             if p["look"]=="wraith":self.wraith_tick(p,dt)
-            if "ruby_burst" in p:self.fire_burst(p)
         for v in [*self.room["players"].values(),*self.units]:
             if "disorient" in v:self.stagger(v)
             if not v.get("caught"):continue
@@ -1371,5 +1372,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move")],
+                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

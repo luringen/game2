@@ -1,7 +1,7 @@
 import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
-import {blackVortex,darkSeal,darkfall,darkLance} from "./dark-matter.js";
+import {blackVortex,collapse,darkSeal,darkfall,darkLance} from "./dark-matter.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
@@ -133,7 +133,8 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
 }
 function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
   if(slot==="cinderfall")return cinderSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
-  if(slot==="darkfall")return darkSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
+  if(slot==="blackVortex")return blackVortex(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t,owner===me,calm);
+  if(slot==="darkfall")return darkSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t,owner===me);
   if(slot==="thunder"){
     const charge=Math.max(0,Math.min(1,1-left+elapsed));
     const color=owner===me?"#61ecff":"#ff795e";
@@ -446,9 +447,6 @@ export function battleArt(c,g,view){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
-    if(f.hero?.vortices)for(const v of f.hero.vortices){
-      if(onDeck(view,v[1],v[2],128))blackVortex(c,f,v,t,f.isPlayer&&f.vortexChoice>g.time);
-    }
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
   }
   magicArt(c,g,t);
@@ -573,7 +571,7 @@ export function battleArt(c,g,view){
     c.restore();
   }
   for(const z of b.zones){
-    if((z[1]==="thunder"||z[1]==="darkfall"||z[1]==="cinderfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
+    if((z[1]==="thunder"||z[1]==="blackVortex"||z[1]==="darkfall"||z[1]==="cinderfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
     if(z[1]==="prison"){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
@@ -596,7 +594,8 @@ export function battleArt(c,g,view){
     if(age<0||age>=.59)continue;
     if(m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
     else if(m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm);
-    else if(m.kind==="darkfall"&&onDeck(view,m.x,m.y,560))darkfall(c,m,age,g.calm);
+    else if(m.kind==="collapse"&&onDeck(view,m.x,m.y,m.r+60))collapse(c,m,age);
+    else if(m.kind==="darkfall"&&onDeck(view,m.x,m.y,240))darkfall(c,m,age,g.calm);
     else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
     else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
   }
@@ -659,7 +658,7 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="cinderfall")continue;
+    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);

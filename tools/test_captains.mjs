@@ -125,11 +125,11 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.ok(stopped.shadeTrail.length);
     animateCrew(stopped,1/60,3.2);
     assert.equal(stopped.shadeTrail.length,0);
-    trail.hero.diveLeft=1.6;
+    trail.hero.diveLeft=.35;
     animateCrew(trail,1/60,1.7);
     assert.equal(trail.shadeTrail,null);
     for(const gunSlot of ["a","r"])for(let i=0;i<100;i++){
-      const t=i/100, firedAt=gunSlot==="r"?0:Math.min(2,Math.floor(t/.11))*.11;
+      const t=i/100, firedAt=gunSlot==="r"?0:Math.floor(t/.7)*.7;
       const {pose,socket,tip}=move({drawAt:0,firedAt,gunSlot,lastPistol:gunSlot==="a"?firedAt:-5,
         matterAt:gunSlot==="r"?firedAt:-5,gait:1,walkX:1,stride:t*17},t,t*6);
       assert.equal(tip.locks.length,3);

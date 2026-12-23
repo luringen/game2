@@ -1624,7 +1624,6 @@ def apply_lifesteal(room,attacker,lost,now):
 
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
-    if heroes.phased(victim,combat_time(room)):return
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"]:return
     if heroes.active(victim,"astra",combat_time(room)):return

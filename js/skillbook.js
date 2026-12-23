@@ -5,10 +5,10 @@ export const arsenal = {
     ["Phantom Cyclone","Spin forward for 0.4s. Hit each enemy once for 24 base damage. M1 hits refund 0.5s.",8,"vortex"],
     ["Deathless","Passive. Survive lethal damage at 1 HP for 3s. Each soul heals 8 HP at the end.",60,"curse"]],
   "king":[
-    ["Black Vortex","Place two wells (36 HP each). Heal 4 HP/s nearby. Beyond 1650 they fade.",3,"singularity"],
-    ["Darkfall","After 1s, deal 44 damage (+10 airborne) and stun for 0.8s.",5,"darkfall"],
-    ["Shadowform","For 10s gain 15% movement speed and halve Dark Matter's cooldown.",40,"shade"],
-    ["Shadowstep","Immobile and immune for 2s. Press 1 or 2 to dive to a vortex.",6,"vortex"]],
+    ["Shadowform","For 10s gain 15% movement speed and halve Dark Matter's cooldown.",20,"shade"],
+    ["Black Vortex","After 1s, pull enemies still within 210 of the center inward. Range 720.",8,"singularity"],
+    ["Darkfall","Seven eruptions in 5s. Each gives 1s warning, deals 44 damage (+10 airborne) and stuns for 0.8s.",40,"darkfall"],
+    ["Shadowstep","Dive to your aim point up to 720 away in 0.4s. You can still take damage.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
   "ember":[["Cinderfall","After 1s, erupt in flame for 20 damage and stun enemies for 0.8s.",5,"eruption"],["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[

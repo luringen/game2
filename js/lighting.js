@@ -289,7 +289,7 @@ export function animateCrew(f,dt,time){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
-  if(f.look?.key==="king"&&!f.hero?.diveLeft&&!f.hero?.phaseLeft&&d<=160&&!f.respawn){
+  if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
     const trail=f.shadeTrail??=[];
     while(trail.length&&time-trail[0].at>=shadeLifetime)trail.shift();
     const last=trail.at(-1),strength=shadowGlide(f,time);

@@ -122,15 +122,17 @@ player.look={key:"king"};
 player.hero={cds:[0,0,0,0],cap:116,dash:[]};
 controls(g,player,key=>key==="KeyQ",false,null,{},false);
 assert.equal(sent.at(-1).slot,"q");
-player.hero.vortices=[[1,120,240,36],[2,50,80,36]];
-player.vortexChoice=g.time+4;
-controls(g,player,key=>key==="Digit2",false,null,{},false);
-assert.equal(sent.at(-1).slot,"gate");
-assert.equal(sent.at(-1).d,2);
-assert.equal(player.vortexChoice,0);
+controls(g,player,key=>key==="KeyE",false,null,{},false);
+assert.equal(sent.at(-1).slot,"e");
+assert.equal(sent.at(-1).a,Math.atan2(400,-300));
+assert.equal(sent.at(-1).d,500);
+controls(g,player,key=>key==="KeyR",false,null,{},false);
+player.hero.diveLeft=.35;
+controls(g,player,()=>true,true,null,{shotTap:true},false);
+player.hero.diveLeft=0;
 player.hero.shade=10;
 controls(g,player,()=>false,true,null,{shotTap:true,secondaryTap:true},false);
-assert.deepEqual(sent.map(m=>m.slot),["q","gate","a","s"]);
+assert.deepEqual(sent.map(m=>m.slot),["q","e","r","a","s"]);
 player.hero.shade=0;
 player.launches=[];
 for(const [id,slot] of [[85,"a"],[86,"r"]]){
@@ -147,4 +149,16 @@ for(const kind of ["cast","gather","darkfall"]){
   heroEvent(g,{id:remote.id,kind,look:"king",slot:"r",x:20,y:10,a:0});
 }
 assert.deepEqual(heard,[]);
-console.log("Crimson King vortex selection, Shadowform and separate cast hands OK");
+for(const kind of ["gather","collapse","darkCharge","darkfall","darkfall"]){
+  heroEvent(g,{id:player.id,kind,look:"king",x:20,y:10});
+}
+assert.deepEqual(heard.map(([,clip])=>clip),["gather","collapse","darkCharge","fall"]);
+const {submersion}=await import("../js/dark-matter.js");
+const dive={heroAt:0,hero:{diveLeft:.4}};
+assert.equal(submersion(dive,0),0);
+assert.ok(Math.abs(submersion(dive,.1)-.5)<.00001);
+assert.equal(submersion(dive,.25),1);
+dive.hero.surfacing=true;
+assert.ok(Math.abs(submersion(dive,.3)-.5)<.00001);
+assert.equal(submersion(dive,.4),0);
+console.log("Crimson King aimed vortex, Darkfall audio, Shadowstep and separate cast hands OK");

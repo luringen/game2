@@ -13,10 +13,10 @@ import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
   unbound:"M5 5L19 19M19 5L5 19",
-  burst:"M2 5H12L15 7L12 9H2ZM7 12H18L22 14L18 16H7ZM2 19H11L14 21L11 23H2Z",
+  ruby:"M3 9H15Q20 9 22 12Q20 15 15 15H3ZM7 9V15M14 9V15M1 6H9M2 18H7",
   prison:"M2 7L7 3H17L22 7V17L17 21H7L2 17ZM2 7L7 11H17L22 7M7 11V21M17 11V21M12 14V18M12 3V7",
   feast:"M12 2C10 6 4 11 4 15a8 8 0 1 0 16 0C20 11 14 6 12 2ZM8 15h8M12 11v8",
-  darkfall:"M9 2l-4 9h6l-1 6 9-11h-6l2-4ZM6 15Q-5 20 12 22Q29 20 17 15",
+  darkfall:"M2 19Q12 23 22 19M5 17L2 8L10 15L12 2L15 15L22 8L19 17Q12 20 5 17Z",
   singularity:"M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M2 14Q1 3 14 2Q9 3 7 9M22 10Q23 21 10 22Q15 21 17 15",
   shade:"M2 19Q3 5 12 2Q21 5 22 19L16 16L12 22L8 16ZM8 11l2 1m6-1-2 1",
   matter:"M2 16L15 3L22 2L21 9L8 22M4 20L14 10M13 6L18 6L18 11",
@@ -146,8 +146,8 @@ export function abilities(h){
   add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":(wraith?k.slashHelp:f.look.key==="king"?"3 × 4 damage · 850 range":rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
-    icon:scope?"scope":wraith?"blade":f.look.key==="king"?"burst":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":(wraith?k.slashHelp:rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    icon:scope?"scope":wraith?"blade":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   for(let i=0;i<3;i++){
@@ -158,8 +158,11 @@ export function abilities(h){
     const max=delay||1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
-    if(f.look.key==="king"&&i===0&&!cd)list.at(-1).timer=(state?.vortices?.length||0)+"/2";
-    if(i===2&&state?.shade){
+    if(i===2&&state?.darkfall){
+      const left=Math.max(0,state.darkfall-elapsed);
+      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
+    }
+    if(i===0&&state?.shade){
       const left=Math.max(0,state.shade-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/10});
     }
@@ -183,11 +186,11 @@ export function abilities(h){
   if(wraith)Object.assign(list.at(-1),{name:k.secondary,desc:k.curseHelp,icon:"dread",max:12});
   else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
-  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||f.vortexChoice>h.time||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
+  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
-  if(state?.phaseLeft){
-    const left=Math.max(0,state.phaseLeft-elapsed);
-    Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/2});
+  if(state?.diveLeft){
+    const left=Math.max(0,state.diveLeft-elapsed);
+    Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0||f.leap?.cast.slot==="move");
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
@@ -397,7 +400,7 @@ function bar(c,h,w,height){
   }
   if(practice)c.translate(0,26);
   const primary=k.basic;
-  if(s.phaseLeft||s.diveLeft)label(c,s.phaseLeft?"IMMUNE   ·   "+s.phaseLeft.toFixed(1)+"s":"SHADOWSTEP",0,-137,14,"#d1daff",455);
+  if(s.diveLeft)label(c,"SHADOWSTEP",0,-137,14,"#d1daff",455);
   else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
   else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#ff8b89",455);
   else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#ff8b89",455);

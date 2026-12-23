@@ -43,7 +43,7 @@ export function follow(g,dt){
   cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
   if(f.riseView&&!g.calm){
     // Ease the camera across the gap while the body is still below deck.
-    const u=Math.min(1,(g.time-f.riseView.start)/.38),s=u*u*(3-2*u);
+    const u=Math.min(1,(g.time-f.riseView.start)/.12),s=u*u*(3-2*u);
     cam.x=f.riseView.x+(f.x-f.riseView.x)*s;
     cam.y=f.riseView.y+(f.y-f.riseView.y)*s;
     if(u===1)f.riseView=null;

@@ -450,7 +450,7 @@ export class Sfx {
 
   // A low D drone, glass partials and filtered noise. Schedule on the audio
   // clock so individual attacks and tails stay smooth at low frame rates.
-  kingCast(action,round=0){
+  kingCast(action){
     const c=this.ctx;
     if(!c)return;
     const note=(start,end,length,volume,delay=0,attack=.012)=>{
@@ -463,13 +463,29 @@ export class Sfx {
       voice.connect(gain).connect(this.master);
       voice.start(t);voice.stop(t+length);
     };
+    // Filtered noise with separate onset and decay for each layer.
+    const air=(from,to,length,peak,attack,delay=0,q=.65)=>{
+      const t=c.currentTime+delay,src=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
+      src.buffer=this.noise;src.loop=true;
+      filter.type="bandpass";filter.Q.value=q;
+      filter.frequency.setValueAtTime(from,t);
+      filter.frequency.exponentialRampToValueAtTime(to,t+length);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(peak,t+attack);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+length);
+      src.connect(filter).connect(gain).connect(this.master);
+      src.start(t,Math.random()*.2);src.stop(t+length);
+    };
     switch(action){
       case "ruby":{
-        const pitch=1+.043*round;
-        this.thump(298*pitch,72,.145,.16);
-        this.brush(.124,3900*pitch,305,.27);
-        note(1470*pitch,1175*pitch,.14,.045,.009);
-        note(2200*pitch,1740*pitch,.115,.021,.013);
+        // Flintlock crack, low muzzle report and a short deck reflection.
+        const k=.96+Math.random()*.08;
+        air(6700*k,2600,.046,.5,.0009);
+        air(2100*k,295,.195,.64,.0015,.001,.38);
+        air(475*k,130,.32,.72,.003,.003,.78);
+        note(159*k,52,.175,.28,.001,.002);
+        air(1420,190,.34,.15,.007,.052);
+        air(3510,1120,.054,.11,.001,.098,2.1);
         break;
       }
       case "matter":
@@ -478,35 +494,37 @@ export class Sfx {
         note(350,55,.52,.11,.025,.048);
         note(512,73,.41,.057,.032,.066);
         break;
-      case "well":
-        this.brush(.52,234,1410,.18);
-        note(330,73,.58,.17);note(586,587,.66,.054,.056);
-        note(882,880,.57,.034,.14);
-        break;
       case "gather":
-        this.brush(.94,130,2860,.22);
-        note(94,294,.97,.094,0,.79);note(118,440,.95,.043,0,.82);
+        air(182,920,1.08,.24,.84,0,1.6);
+        note(110,55,1.14,.11,0,.79);
+        note(146.83,110,1.08,.06,0,.74);
+        break;
+      case "collapse":
+        air(930,75,.48,.28,.04);
+        note(147,42,.49,.22,.006,.037);
+        break;
+      case "darkCharge":
+        air(200,640,1.09,.135,.82,0,1.5);
+        note(73.42,110,1.12,.08,0,.72);
+        note(110,146.83,1.1,.043,.04,.68);
         break;
       case "fall":
-        this.thump(171,38,.51,.28);this.brush(.49,3570,88,.35);
-        this.brush(.36,900,77,.18,.094);note(620,147,.42,.065);
+        air(230,970,.49,.19,.09,0,1.3);
+        air(760,95,.65,.16,.053,.08);
+        note(124,42,.52,.185,0,.024);
+        note(110,220,.61,.056,.022,.13);
         break;
       case "shade":
         this.brush(1.22,1700,74,.24);
         for(const hz of [73.42,110,174.61,220])note(hz*1.35,hz,1.8,.075,0,.19);
         break;
-      case "phase":
-        this.thump(180,51,.36,.19);
-        note(294,147,.95,.066);note(440,220,.94,.045);
-        this.brush(.46,2700,144,.18);
-        break;
       case "sink":
-        note(175,41,1,.14,0,.31);note(350,55,.98,.054,0,.38);
-        this.brush(.95,1150,93,.25);
+        note(175,41,.24,.135,0,.052);note(350,55,.21,.045,0,.035);
+        air(1180,93,.25,.25,.035);
         break;
       case "rise":
-        note(46,147,.99,.14,0,.38);note(110,440,.92,.061,0,.53);
-        note(587,587,.52,.055,.68);this.brush(.71,170,1820,.22,.14);
+        note(46,147,.31,.14,0,.074);note(110,440,.26,.055,0,.093);
+        air(170,1820,.28,.21,.06);
         break;
       case "dash":
         this.brush(.21,1530,180,.22);note(350,110,.25,.115);

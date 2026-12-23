@@ -28,8 +28,8 @@ kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread C
   slashHelp:"15 base damage. Every third hit strikes for 160%. +10 Fury per swing that lands.",
   curseHelp:"Curse nearby enemies for 3s. Retreating slows them by 35%.",
   skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
-kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Burst",secondary:"Dark Matter",hz:165,
-  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===1?44:0,0,cd,art])};
+kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Shot",secondary:"Dark Matter",hz:165,
+  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===2?44:0,0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
@@ -93,32 +93,25 @@ export function syncHero(g,f,p,phase){
       f.lastPistol=f.drawAt=undefined;
     }
     const h=p.hero;
-    if(h.phaseLeft||h.diveLeft){
+    if(h.diveLeft){
       if(f.isPlayer&&h.surfacing&&!prev?.surfacing&&g.camera){
         f.riseView={x:g.camera.x,y:g.camera.y,start:g.time};
+        if(g.sentStates)g.sentStates.length=0;
       }
       f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=f.dodgeT=0;
       f.segment=f.grapple=f.seat=f.vector=null;
       if(f.isPlayer){
-        if(h.phaseLeft&&!prev?.phaseLeft)sfx.kingCast("phase");
         if(h.diveLeft&&!prev?.diveLeft)sfx.kingCast("sink");
         if(h.surfacing&&!prev?.surfacing)sfx.kingCast("rise");
       }
     }else f.riseView=null;
-    if(h.diveLeft||!h.vortices?.length||!p.hp||prev?.phaseLeft&&!h.phaseLeft)f.vortexChoice=0;
-    else if(h.phaseLeft)f.vortexChoice=g.time+h.phaseLeft;
-    if(prev?.vortices&&p.hero.vortices.some(([n,x,y])=>
-      !prev.vortices.some(v=>v[0]===n&&v[1]===x&&v[2]===y))){
-      f.matterAt=g.time;
-      if(f.isPlayer)sfx.kingCast("well");
-    }
     if(h.shade&&!prev?.shade){
       f.shadeAt=g.time-(10-h.shade);
       f.matterAt=g.time;
       if(f.isPlayer)sfx.kingCast("shade");
     }
   }
-  else {f.vortexChoice=0;f.riseView=null}
+  else f.riseView=null;
   if(p.hero.blood>(prev?.blood||0)&&f.isPlayer)sfx.thump(158,47,.48,.21);
   if(p.hero.scope||p.hero.wrath){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
@@ -156,15 +149,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
-  if(key==="king"&&(h.phaseLeft||h.diveLeft||f.vortexChoice>g.time)){
-    if(!h.diveLeft&&f.vortexChoice>g.time)for(const [number] of h.vortices||[]){
-      if(!pressed("Digit"+number)&&!pressed("Numpad"+number))continue;
-      send("gate",f.angle,number);
-      f.vortexChoice=0;
-      break;
-    }
-    return;
-  }
+  if(h.diveLeft)return;
   // Tap at the original aim point. Held swings use live aim and the
   // authoritative cooldown, with a retry interval for rejected inputs.
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
@@ -211,7 +196,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f["held"+slot]=down;
     if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
-    if((slot==="r"&&key==="wick")||(slot==="q"&&(key==="king"||key==="ember"))){
+    if((slot==="r"&&key==="wick")||(slot==="e"&&key==="king")||(slot==="q"&&key==="ember")){
       send(slot,touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
@@ -266,12 +251,12 @@ export function heroEvent(g,m){
     g.trainingActors?.delete(m.target);
     return;
   }
+  if(m.look==="king"&&(m.kind==="darkCharge"||m.kind==="gather")){
+    if(f)f.matterAt=g.time;
+    if(f?.isPlayer)sfx.kingCast(m.kind);
+    return;
+  }
   if(m.kind==="gather"&&f){
-    if(m.look==="king"){
-      f.matterAt=g.time;
-      if(f.isPlayer)sfx.kingCast("gather");
-      return;
-    }
     f.fallAt=g.time;
     if(f.isPlayer)sfx.playEffect("gather");
     return;
@@ -412,7 +397,7 @@ export function heroEvent(g,m){
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
       if(m.look==="king"){
-        sfx.kingCast(m.slot==="r"?"matter":"ruby",m.burst);
+        sfx.kingCast(m.slot==="r"?"matter":"ruby");
       }else if(m.look==="jarl"&&m.slot==="a"){
         f.boltVoice=(f.boltVoice||0)%3+1;
         sfx.playEffect("storm-bolt-"+f.boltVoice);
@@ -458,8 +443,14 @@ export function heroEvent(g,m){
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
   }else if(m.kind==="cinderfall"){
     if(f?.isPlayer){sfx.thump(161,46,.3,.2);sfx.brush(.35,2800,110,.25)}
+  }else if(m.kind==="collapse"){
+    if(f?.isPlayer)sfx.kingCast("collapse");
   }else if(m.kind==="darkfall"){
-    if(f?.isPlayer)sfx.kingCast("fall");
+    // Two simultaneous eruptions share one bass hit.
+    if(f?.isPlayer&&!(g.time-f.lastDarkfall<.12)){
+      f.lastDarkfall=g.time;
+      sfx.kingCast("fall");
+    }
   }else if(m.kind==="thunder"){
     if(f?.isPlayer)sfx.playEffect("thunderfall");
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){

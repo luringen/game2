@@ -327,7 +327,7 @@ function selectLook(look) {
                kit.move);
   }
   if(look.key==="king"){
-    moves.push([kit.basic,"Fire three shots in the aimed direction for 4 damage each.",.7,"burst"],
+    moves.push([kit.basic,"Fire one ruby round for 10 damage.",.7,"ruby"],
                [kit.secondary,"Launch black matter from your palm for 39 damage.",2.8,"matter"]);
   }
   if(look.key==="ember"){

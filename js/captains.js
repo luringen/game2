@@ -389,7 +389,7 @@ export async function makeCaptain(hero,game){
     const motion=move(f,t,a);
     const {pose,power,tip,leap,cut,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
-    const black=profile.pistol&&f.hero?.phaseLeft>0;
+    const black=profile.pistol&&f.hero?.diveLeft>0;
     const depth=profile.pistol?submersion(f,t):0;
     const drop=depth*(2.35+hover);
     // Only the static practice dummies can skip a skinning pass. The
@@ -454,7 +454,7 @@ export async function makeCaptain(hero,game){
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     if(profile.pistol){
-      if(black||f.hero?.diveLeft)shadowPool(c,f,t,depth,false);
+      if(black)shadowPool(c,f,t,depth,false);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
     }
     if(profile.wraith){
@@ -465,7 +465,7 @@ export async function makeCaptain(hero,game){
     }
     else c.drawImage(model,-78,-86,156,156);
     if(profile.pistol){
-      if(black||f.hero?.diveLeft)shadowPool(c,f,t,depth,true);
+      if(black)shadowPool(c,f,t,depth,true);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
