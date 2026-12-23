@@ -1,6 +1,6 @@
 import {graphics} from "./graphics.js";
 import {loadScenery} from "./harbor-sprites.js";
-import {harborClick,harborKey,releaseAim} from "./harbor-match.js";
+import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {quality} from "./helm.js";
@@ -30,7 +30,6 @@ const input = {
   keys: new Set(),
   mouse: { cssX: window.innerWidth / 2, cssY: window.innerHeight / 2, down: false, right: false },
   clear() {
-    this.harborAim=null;
     this.touch?.reset();
     this.keys.clear();
     this.buffer?.clear();
@@ -240,7 +239,6 @@ window.addEventListener("keydown", (event) => {
 });
 window.addEventListener("keyup", (event) => {
   input.keys.delete(event.code);
-  if(input.harborAim?.key===event.code)releaseAim(game);
 });
 chatForm.querySelector("button").addEventListener("pointerdown",e => e.preventDefault());
 chatForm.addEventListener("submit", (event) => {
@@ -462,7 +460,7 @@ document.querySelector("#play").onclick=async()=>{
 };
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
-const modeNames={deck:"Deathmatch",harbor:"Dead Man's Harbor"};
+const modeNames={deck:"Deathmatch",harbor:"Campaign"};
 modes.onpointerdown=e=>e.stopPropagation();
 modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};

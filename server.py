@@ -2517,19 +2517,18 @@ def _setup_match(room,mode,now):
         p["surf_used"] = False
     if mode=="harbor":
         room["portgame"]=harbor.Harbor(room,LOOKS,now)
-        if LOCAL_ONLY:
-            # Send the map in the initial ready snapshot, then open the forest
-            # on the very next tick with the pirates selected in the lobby.
-            room["portgame"].set_phase("gate",now,0)
-            room["started"]=now
-        room["deadline"]=room["portgame"].until
+        room["portgame"].start_forest(now)
+        room.update(phase="play",deadline=now+600)
     else:
         for p in players:p["harbor"]=False
     room["battle"]=heroes.Arena(sys.modules[__name__],room)
     for pack in room["packs"]:pack["ready"]=False
     if mode=="monster":
         room.update(phase="freeze",deadline=now+FREEZE,items=[],standings=ranking(room))
-    broadcast(room, snap_of(room))
+    snap=snap_of(room)
+    if mode=="harbor":
+        snap["match"]["layout"]=harbor.layout()
+    broadcast(room,snap)
 
 
 pending_saves=set()
@@ -3746,7 +3745,7 @@ async def main():
         server = await asyncio.start_server(handle, host, PORT)
     except OSError as error:
         raise SystemExit(f"Cannot listen on {host}:{PORT}. Check for another running server. {error}") from error
-    print(f"Hero Arena v{HERO_PROTOCOL} | Deathmatch & Dead Man's Harbor", flush=True)
+    print(f"Hero Arena v{HERO_PROTOCOL} | Deathmatch & Campaign", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Local game: http://127.0.0.1:{PORT}/", flush=True)
     if not LOCAL_ONLY:

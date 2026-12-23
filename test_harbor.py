@@ -22,17 +22,14 @@ class PortTest(unittest.TestCase):
         self.game=room["portgame"]
         self.sim=room["battle"]
         self.a,self.b,*_=room["players"].values()
-        for key,look in zip(self.game.order[:],("king","ember","jarl","wick")):
-            self.game.choose(room["players"][key],look,True,self.now)
         self.now=room["started"]+.1
         server.update_match(room,.05,self.now)
 
-    @patch.object(server,"LOCAL_ONLY",True)
-    def test_local_quick_start(self):
+    def test_campaign_quick_start(self):
         looks=[p["look"] for p in self.room["players"].values()]
-        server.begin_match(self.room,"harbor",self.now)
-        self.assertIsNotNone(server.snap_of(self.room)["match"]["layout"])
-        server.update_match(self.room,.05,self.now+.05)
+        with patch.object(server,"broadcast") as send:
+            server.begin_match(self.room,"harbor",self.now)
+        self.assertIsNotNone(send.call_args.args[1]["match"]["layout"])
         game=self.room["portgame"]
         self.assertEqual(self.room["phase"],"play")
         self.assertEqual(game.phase,"islands")
@@ -434,8 +431,6 @@ class PortTest(unittest.TestCase):
         server.begin_match(room,"harbor",self.now)
         self.assertEqual(len(room["players"]),1)
         solo=room["portgame"]
-        solo.lock_pick(self.now)
-        solo.prepare(room["started"])
         solo.tick(solo.until+10)
         self.assertFalse(room["portgame"].boarded)
         server._setup_match(room,"dm",self.now)

@@ -29,7 +29,7 @@ function flare(c,x,y,r,color){
 
 export function portSync(g,p){
   const prev=g.port;
-  if(!p){g.port=null;g.portBlocks=null;g.input.harborAim=null;return}
+  if(!p){g.port=null;g.portBlocks=null;return}
   if(g.portBlocks&&prev?.stage!==p.stage)g.blocks=g.baseBlocks=g.portBlocks[p.stage];
   p.received=performance.now();
   if(p.phase!==prev?.phase){
@@ -66,61 +66,10 @@ export function harborKey(g,key){
     else return false;
     return true;
   }
-  if(key==="Escape"&&g.input.harborAim){
-    g.input.harborAim=null;return true;
-  }
-  const shape=paths[g.player?.look.key]?.[key];
-  if(shape&&!g.input.touch){
-    if(canAim(g))g.input.harborAim={key,shape,life:g.player.life};
-    return true;
-  }
   if(key!=="KeyF")return false;
   const action=p.phase==="prize"?"claim":"bank";
   g.net.send({t:"harbor",action,voyage:p.revision});
   return true;
-}
-
-// Ground targeting follows the same ranges as heroes.spec. Self casts, weapons,
-// mobility and touch controls keep their normal timing.
-const paths={
-  wick:{KeyQ:{range:350,fan:.306},KeyE:{range:745,width:11},KeyR:{range:800,radius:360,depth:232}},
-  jarl:{KeyQ:{range:710,width:54},KeyE:{range:670,radius:128},KeyR:{range:960,width:19}},
-  ember:{KeyQ:{range:670,radius:128},KeyE:{range:350,fan:50*Math.PI/180}},
-  king:{KeyE:{range:720,radius:210}},
-  rift:{KeyE:{range:450,radius:130}},
-  wraith:{KeyE:{range:240,radius:168,fixed:true}}
-};
-function canAim(g){
-  const f=g.player;
-  return g.port&&!g.port.locked&&!g.chatOpen&&!g.consoleOpen&&!g.menuOpen&&!g.victory
-    &&f&&!f.down&&!f.stun&&!f.root&&!f.hero?.wrath&&!f.hero?.disoriented;
-}
-export function releaseAim(g){
-  const aim=g.input.harborAim;
-  g.input.harborAim=null;
-  if(!canAim(g)||aim.life!==g.player.life)return;
-  g.input.buffer??=new Set();
-  g.input.buffer.add(aim.key);
-}
-function castPath(c,g){
-  const aim=g.input.harborAim,f=g.player;
-  if(!aim)return;
-  if(!canAim(g)||aim.life!==f.life){g.input.harborAim=null;return}
-  const {range,fan,width,radius,depth,fixed}=aim.shape;
-  const mouse=g.input.mouse,pos=g.screenToWorld(mouse.cssX,mouse.cssY);
-  const angle=Math.atan2(pos.y-f.y,pos.x-f.x);
-  const reach=radius&&!fixed?Math.min(range,distance(pos,f.x,f.y)):range;
-  c.save();c.translate(f.x,f.y);c.rotate(angle);
-  c.fillStyle="#36d6dc2d";c.strokeStyle="#a6fffaec";c.lineWidth=2;
-  c.beginPath();
-  if(fan){
-    c.moveTo(0,0);c.arc(0,0,range,-fan,fan);c.closePath();
-  }else if(radius){
-    c.moveTo(0,0);c.lineTo(reach,0);c.stroke();
-    c.translate(reach,0);c.rotate(-angle);c.beginPath();
-    c.ellipse(0,0,radius,depth??radius,0,0,tau);
-  }else c.rect(0,-width,range,2*width);
-  c.fill();c.stroke();c.restore();
 }
 
 function homeChest(g){
@@ -172,7 +121,7 @@ export function draftHud(c,h,w,height,portrait){
   c.translate(w/2,height/2);const k=draftSize(w,height);c.scale(k,k);
   plate(c,-481,-242,962,484,"#dfa44e","#03101bf7");
   plate(c,-473,-234,946,468,"#553e2d","#081d2a99");
-  label(c,"D E A D   M A N ’ S   H A R B O R",0,-200,20);
+  label(c,"C A M P A I G N",0,-200,20);
   label(c,active?"Choose your pirate":who(turn)+" is choosing",0,-151,32,"#fff4d6",670);
   label(c,Math.ceil(p.left)+" s",395,-151,25,ice);
   for(const [i,key] of p.roster.entries()){
@@ -315,7 +264,6 @@ export function portObjects(c,g,view,halfW,halfH){
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
   if(p.phase==="gate")for(const owner of p.ships)gate(c,g,owner);
-  castPath(c,g);
   if(p.phase==="islands"){
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
@@ -358,7 +306,7 @@ export function phaseHud(c,h,w,height){
     label(c,line,mid,y+1,18,color,span-16);
   };
   if(p.phase==="tour"){
-    hint("DEAD MAN’S HARBOR",gold,50);
+    hint("CAMPAIGN",gold,50);
     hint("First to bank "+rules.goal+" gold wins    ·    1 diamond = "+rules.gem+" gold",ice,height-56);
   }else if(p.phase==="gate"){
     hint(world.bases[home.port].name+"    ·    Gates open in "+seconds,gold,48);

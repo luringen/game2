@@ -628,7 +628,7 @@ export function arenaHud(c,h,w,height){
     text(c,h.prompt,w/2,70,15,mint,146);
   }
   if(h.fight&&h.chase)text(c,"GO!",w/2,height*.32,34,gold);
-  else if(h.port&&h.phase==="ready")text(c,"DEAD MAN’S HARBOR  ·  "+Math.ceil(h.remaining),w/2,26,19,gold);
+  else if(h.port&&h.phase==="ready")text(c,"CAMPAIGN  ·  "+Math.ceil(h.remaining),w/2,26,19,gold);
   else if(h.frozen||h.fight)intro(c,h,w,height);
   if(!h.frozen){
     if(!h.chase)bar(c,h,w,height);

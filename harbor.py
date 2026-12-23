@@ -1,4 +1,4 @@
-"""Dead Man's Harbor. Author the coastline, trails and clearings in chart
+"""Campaign. Author the coastline, trails and clearings in chart
 coordinates. Both the client and the simulation receive the same world units.
 """
 from math import hypot, dist
@@ -321,13 +321,16 @@ class Harbor:
         if self.phase=="tour" and now>=self.until:
             self.set_phase("gate",self.until,GATE_TIME)
         if self.phase=="gate" and now>=self.until:
-            self.start=now
-            self.room["started"]=now
-            self.set_phase("islands",now,uniform(*PVE_WINDOW))
-            self.revision+=1
-            for p in self.players.values():self.move(p,PORTS[p["port"]])
+            self.start_forest(now)
             return True
         return False
+
+    def start_forest(self,now):
+        self.start=now
+        self.room["started"]=now
+        self.set_phase("islands",now,uniform(*PVE_WINDOW))
+        self.revision+=1
+        for p in self.players.values():self.move(p,PORTS[p["port"]])
 
     def drop(self,x,y,now,gold=0,gems=0,boost=""):
         if not (gold or gems or boost):return
