@@ -29,7 +29,7 @@ export function abyssalRug(g,x,y,runner=false){
   const field=g.createRadialGradient(0,0,8,0,0,a);
   field.addColorStop(0,"#101a2b");field.addColorStop(.63,"#041421");field.addColorStop(1,"#072131");
   g.fillStyle=field;g.fillRect(-a,-b,2*a,2*b);
-  // Nested, harmonically distorted soundings. Keep the centre clear for the rose.
+  // Nested, harmonically distorted soundings. Keep the centre clear around the table.
   for(let k=0;k<32;k++){
     const r=.42+k*.027+.013*Math.sin(k*1.22);
     g.beginPath();
@@ -55,19 +55,6 @@ export function abyssalRug(g,x,y,runner=false){
       g.save();g.translate(s*(a-32),d*(b-32));g.scale(-s,-d);
       stroke("M0 114 Q0 0 114 0 M3 59 L4 4 L59 3 Q19 18 3 59 M4 4 L29 29","#cc934d",2.4);
       stroke("M8 47 Q12 11 45 9 Q17 19 8 47 M13 13 Q40 8 31 16 Q21 23 13 13","#56a5a9",1.3);
-      g.restore();
-    }
-    for(let i=0;i<8;i++){
-      const length=i%2?191:309;
-      g.save();g.rotate(i*pi/4);
-      g.fillStyle="#194254";g.beginPath();g.moveTo(-21,-47);g.lineTo(0,-length);g.lineTo(21,-47);g.closePath();g.fill();
-      g.strokeStyle="#ddb16a";g.lineWidth=1.35;g.stroke();
-      g.fillStyle="#986938";g.beginPath();g.moveTo(-21,-47);g.lineTo(0,-47);g.lineTo(0,-length);g.fill();
-      if(!(i%2)){
-        g.translate(0,-253);g.fillStyle="#103544";
-        const jewel=new Path2D("M0 -31 L17 0 L0 31 L-17 0Z");g.fill(jewel);g.stroke(jewel);
-        stroke("M0 -26V26 M-29 0H29 M-8 0L0 -11L8 0L0 11Z","#f1bd76",1.7);
-      }
       g.restore();
     }
   }
