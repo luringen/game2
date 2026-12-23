@@ -13,6 +13,7 @@ import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
+import {battleText,trailDamage} from "./campaign-feedback.js";
 import {battleArt,weaponArt} from "./battle.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
@@ -2062,6 +2063,7 @@ export class Game {
     const crossing=this.port&&msg.match?.port&&msg.match.port.revision!==this.port.revision;
     const transition=next!==this.phaseName||crossing;
     if(crossing){
+      this.campaignText=null;
       this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];
     }
     const seen = new Set();
@@ -2461,6 +2463,10 @@ export class Game {
       if(attacker)victim.hitDirection=Math.atan2(victim.y-attacker.y,victim.x-attacker.x);
     }else victim.hitDirection=null;
     const before = victim.hp;
+    if(this.port&&msg.hp<before){
+      trailDamage(victim,msg.hp,this.time);
+      if(victim.isPlayer&&msg.source==="creep")sfx.feedback("hit",.82);
+    }
     const soaked = msg.soaked || 0;
     const dealt = Math.max(0, Math.round(before - msg.hp));
     if (msg.knife || dealt > 0 || soaked > 0) {
@@ -3692,6 +3698,7 @@ export class Game {
     if(this.jumps?.length)this.jumps=drawJumps(ctx,this.jumps,this.time);
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
+    if(this.port)battleText(ctx,this);
     ctx.restore();
     if(this.score){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});

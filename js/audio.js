@@ -1,7 +1,23 @@
+import {campaign} from "./campaign-rules.js";
+
+// Short cuts of the existing Dreadwake effects. Clip, gain, playback rate,
+// sample duration, minimum retrigger interval and priority.
+const feedbackClips={
+  swing:["swing-2",.19,1.21,.33,.14,0],
+  launch:["strike-1",.18,1.24,.26,.15,0],
+  hit:["oak",.43,1.09,.15,.094,1],
+  spell:["veil-step",.24,1.32,.23,.09,1],
+  heavy:["strike-3",.32,.84,.35,.12,2],
+  critical:["storm-bolt-2",.40,1.22,.32,.13,3],
+  fallen:["latch",.48,1.28,.32,.11,3],
+  gold:["brass",.62,1.22,.18,.095,4],
+  level:[35,.85,1,.62,.45,5]
+};
+
 export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
 const tempestClips=[
-  "storm-spiral",
+  "storm-spiral","strike-1","strike-3","storm-bolt-2",
   "gather","thunderfall","storm-beam","stormflight","slipstream"
 ];
 
@@ -54,6 +70,8 @@ export class Sfx {
   }
 
   constructor() {
+    this.feedbackVoices=new Set();
+    this.feedbackTimes=new Map();
     this.buffers=Object.create(null);
     this.ctx = null;
     this.master = null;
@@ -297,7 +315,9 @@ export class Sfx {
         sealed:loadMenu("SkullGlow"),
         open:loadMenu("SkullLatch")
       };
+      this.shutterClips.open.then(buffer=>this.buffers.latch=buffer);
       for(const [i,path] of [
+        ["oak","update/OakTap.wav"],["brass","update/HelmClick.wav"],
         [33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
@@ -509,6 +529,43 @@ export class Sfx {
   powerup() {
     if(!this.buffers[35])return this.chime([440,659,880]);
     this.playEffect(35);
+  }
+
+  feedback(kind,volume=1){
+    const ctx=this.ctx;
+    if(!ctx||ctx.state!=="running"||volume<=0)return;
+    const [key,gain,rate,length,interval,priority]=feedbackClips[kind];
+    const buffer=this.buffers[key],now=ctx.currentTime;
+    if(!buffer||now<(this.feedbackTimes.get(kind)??0))return;
+    const {effects}=campaign,voices=this.feedbackVoices;
+    // Let a level or bounty cut through a crowd without stacking hits.
+    if(voices.size>=effects.voices){
+      let quiet;
+      for(const voice of voices){
+        if(voice.priority<(quiet?.priority??priority))quiet=voice;
+      }
+      if(!quiet)return;
+      release(quiet.gain);
+      quiet.node.stop(now+.018);
+      voices.delete(quiet);
+    }
+    this.feedbackTimes.set(kind,now+interval);
+    const node=ctx.createBufferSource(),level=ctx.createGain();
+    node.buffer=buffer;
+    const pitch=rate*(1+(Math.random()*2-1)*effects.pitchVariation);
+    node.playbackRate.value=pitch;
+    const end=now+Math.min(length,buffer.duration)/pitch;
+    const peak=volume*gain*effects.volume*(.93+Math.random()*.14);
+    level.gain.setValueAtTime(0,now);
+    level.gain.linearRampToValueAtTime(peak,now+.003);
+    level.gain.setValueAtTime(peak,end-.044);
+    level.gain.linearRampToValueAtTime(0,end);
+    node.connect(level);level.connect(this.master);
+    const voice={node,gain:level,priority};
+    voices.add(voice);
+    node.onended=()=>voices.delete(voice);
+    node.start(now);node.stop(end);
+    return true;
   }
 
   fireball(alternate,volume=1) {

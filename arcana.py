@@ -50,8 +50,8 @@ class Magic:
     def each(self,p):
         return list(self.sim.targets(p))
 
-    def strike(self,p,v,n,a):
-        return self.sim.hit(p,v,int(n),"magic",a)
+    def strike(self,p,v,n,a,*,critical=False):
+        return self.sim.hit(p,v,int(n),"magic",a,critical=critical)
 
     def bind(self,p,targets,group=None):
         if group is None:
@@ -148,7 +148,7 @@ class Magic:
             if d>r+16:continue
             a=angle(o,xy(v))
             crit=d<46 if critical=="center" else critical and v.get(critical,0)>self.now
-            if not self.strike(p,v,n*(2 if crit else 1),a):continue
+            if not self.strike(p,v,n*(2 if crit else 1),a,critical=bool(crit)):continue
             if pull:self.displace(v,a+pi,d*.93)
             if stun or (crit and critical=="center"):stop(v,self.now+(stun or .75))
 

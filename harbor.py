@@ -83,7 +83,8 @@ def inhabitants():
             hp=HEALTH[role]
             yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
                        respawn=55 if role=="warden" else c["respawn"],
-                       base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2)
+                       base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2,
+                       state="idle",spawn=0)
 
 def camp(i,name,kind,x,y):
     w,h=(178,134) if kind=="boss" else (160,120)
@@ -214,7 +215,6 @@ PRIZE=(50,2)
 REACH,BANK_REACH=150,360
 LOOT_LIFETIME=100
 HEAL,BOOST_DURATION,BOOST_SPEED=24,6,1.2
-BOUNTY={"warden":(45,1),"captain":(17,0)}
 VAULT=(OX+559,OY+670)
 WINNER_SPOT=(OX+715,OY+670)
 # Spread out the four arrivals enough to see the other pirates before launch.
@@ -339,9 +339,16 @@ class Harbor:
                                 [self.serial,round(x),round(y),gold,gems])
 
     def reward(self,p,v,now):
+        # A life can be settled only once, including simultaneous AoE hits.
+        if v.get("paid")==v["spawn"]:return
+        v["paid"]=v["spawn"]
+        stats=heroes.CAMPAIGN["roles"][v["npc"]]
+        before=p["xp"]
+        heroes.award(self.room,p,stats["xp"])
+        xp=p["xp"]-before
         # One home bounty per guardian. Visitors can always raid the next spawn.
         home=p["port"]==v["camp"]["biome"]
-        gold,gems=BOUNTY.get(v["npc"],(6,0))
+        gold,gems=stats["gold"],stats["gems"]
         if home and len(self.players)>1:
             if v["id"] in self.collected:gold=gems=0
             self.collected.add(v["id"])
@@ -360,8 +367,8 @@ class Harbor:
                 heroes.soul_heal(self.room["battle"].api.broadcast,self.room,p,HEAL,"harbor")
             else:
                 p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
-        if gold or gems or bonus:
-            self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,bonus=bonus)
+        self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,bonus=bonus,
+                                 xp=xp,target=v["id"],spawn=v["spawn"])
 
     def fallen(self,p,now):
         gold,gems=p["wallet"],p["gems"]

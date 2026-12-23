@@ -5,6 +5,8 @@ import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {draftHud,phaseHud} from "./harbor-match.js";
+import {trailHp,xpFill} from "./campaign-feedback.js";
+import {campaign} from "./campaign-rules.js";
 import {kits,xp,beamDuration,beamLive,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
@@ -255,12 +257,13 @@ function plaque(c,key,x,y,w,h){
   if(SPRITES[key])c.drawImage(SPRITES[key],x,y,w,h);
   else panel(c,x,y,w,h,gold);
 }
-function meter(c,x,y,w,h,ratio,danger=false){
+function meter(c,x,y,w,h,ratio,danger=false,trail=ratio){
   c.beginPath();c.roundRect(x,y,w,h,h/2);
   c.fillStyle="#030912";c.fill();c.strokeStyle=gilt(c,y,h);c.lineWidth=1.25;c.stroke();
   c.save();c.beginPath();c.roundRect(x+2,y+2,w-4,h-4,h/2);c.clip();
   const g=c.createLinearGradient(x,y,x+w,y+h);
   g.addColorStop(0,danger?"#d32e3a":"#00869a");g.addColorStop(1,danger?"#ff7662":"#02d5ae");
+  if(trail>ratio){c.fillStyle="#ffcb92";c.fillRect(x,y,w*Math.min(1,trail),h)}
   c.fillStyle=g;c.fillRect(x,y,w*Math.max(0,Math.min(1,ratio)),h);
   c.fillStyle="#ffffff55";c.fillRect(x+3,y+2,(w-6)*Math.min(1,Math.max(0,ratio)),1.6);c.restore();
 }
@@ -278,7 +281,7 @@ function vitals(c,h,w,art){
     c.drawImage(SPRITES.portrait,280,0,87,156,139,0,55,111);
   }else panel(c,15,32,175,46,gold);
   plaque(c,"xp",161,34,270,41);
-  meter(c,181,43,231,23,f.hp/s.cap,f.hp/s.cap<.35);
+  meter(c,181,43,231,23,f.hp/s.cap,f.hp/s.cap<.35,h.port?trailHp(f,f.hp,h.time)/s.cap:undefined);
   c.shadowColor="#020711";c.shadowBlur=4;
   label(c,"Lv "+(f.level||1),143,54,18,gold,48);
   label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
@@ -409,9 +412,10 @@ function bar(c,h,w,height){
   const practice=h.lounge&&inPractice(f.x,f.y);
   plaque(c,"panel",-245,practice?-128:-154,490,34);
   if(!practice){
-    const ratio=level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
+    const thresholds=h.port?campaign.levels:xp;
+    const ratio=h.port?xpFill(f,h.time):level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
     plaque(c,"panel",-245,-122,490,26);
-    label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+xp[level],-182,-107,13,gold,108);
+    label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+thresholds[level],-182,-107,13,gold,108);
     plaque(c,"xp",-127,-118,363,18);
     line(c,-101,-111,312,ratio);
   }

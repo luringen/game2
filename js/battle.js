@@ -161,7 +161,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
 function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   let muzzle;
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
-  const color=key==="king"?(slot==="r"?"#7063b2":"#ff1242"):special||kits[key]?.color||"#ff6748";
+  const color=slot==="seeker"?"#42ffe3":key==="king"?(slot==="r"?"#7063b2":"#ff1242"):special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
   // Only bridge the first snapshot. Never change server hit detection or
@@ -240,6 +240,18 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
+  if(slot==="seeker"){
+    c.save();c.translate(x,y);c.rotate(a);
+    const bend=g.calm?0:Math.sin(t*18+id)*4;
+    for(const d of [-1,1]){
+      c.strokeStyle=color;c.lineWidth=1.6;
+      c.beginPath();c.moveTo(2,d*r*.68);
+      c.bezierCurveTo(-15,d*13+bend,-19,-d*3,-32,bend);c.stroke();
+    }
+    oval(c,0,0,r,r*.79,"#065173",color);
+    oval(c,0,0,r*.66,r*.44,"#eafffb");
+    c.restore();return;
+  }
   // Secondary filaments follow the real shot, clipped by travel from
   // the muzzle. Keep the leading edge and the impact radius unchanged.
   if(!g.calm&&source&&(slot==="a"||slot==="r"||slot==="round")&&
@@ -655,8 +667,10 @@ export function battleArt(c,g,view){
           line(c,"#ffe4a0",2,x-4,y,x+4,y);line(c,"#fff5cd",2,x,y-6,x,y+6);
         }
         c.fillStyle=col;c.strokeStyle="#091828";c.lineWidth=4;
-        c.strokeText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
-        c.fillText("LEVEL "+f.level+(max?" · MAX":""),0,-107);
+        if(!f.hero?.harbor){
+          const title="LEVEL "+f.level+(max?" · MAX":"");
+          c.strokeText(title,0,-107);c.fillText(title,0,-107);
+        }
       }
       c.restore();
     }
@@ -723,7 +737,7 @@ export function battleArt(c,g,view){
       }
     }
     else if(m.kind==="impact"){
-      c.fillStyle="#fff6ad";if(m.n)c.fillText(m.n,0,-30-u*40);
+      c.fillStyle="#fff6ad";if(m.n&&(!g.port||m.target==null))c.fillText(m.n,0,-30-u*40);
     }else if(m.kind==="cast"){
       if(m.slot!=="a")glow(c,0,0,84,m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"&&m.look!=="riptide"){

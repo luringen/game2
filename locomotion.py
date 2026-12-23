@@ -74,7 +74,10 @@ class Neighbours:
             claimed.append((u,w))
             v.update(approach=theta,flankUntil=now+.25,flankTarget=v["quarry"])
             gap = atan2(sin(theta-bearing), cos(theta-bearing))
-            if abs(gap)>.55:
+            # Hysteresis prevents shuttling between the approach ring and
+            # the attack slot when a neighbour deflects a stride sideways.
+            v["circling"]=abs(gap)>(.32 if v.get("circling") else .82)
+            if v["circling"]:
                 # First skirt the occupied ring, then close in. A direct
                 # chord to the far side would run into the front rank.
                 corner = bearing+max(-.68,min(.68,gap))
@@ -111,8 +114,13 @@ def waypoint(nav, v, goal, now):
     """Hold the selected side of a tree until the next corner is visible."""
     here = v["x"], v["y"]
     path = v.get("course", [])
-    if (now >= v.get("planAt", 0) or dist(goal,v.get("destination", goal)) > 68
-            or v.get("blocked", 0) == 3):
+    # Keep a valid route back to a stationary camp across planning ticks.
+    # A deflection or moving destination must still permit a fresh route.
+    replan=now >= v.get("planAt", 0)
+    if replan and path and goal==v.get("destination") and not v.get("blocked") and nav.clear(here,path[0]):
+        v["planAt"]=now+CREW["replan"]
+        replan=False
+    if replan or dist(goal,v.get("destination", goal)) > 68 or v.get("blocked", 0) == 3:
         path = [] if nav.clear(here, goal) else nav.smooth(
             here, nav.route(here, goal, connected=True))
         v.update(course=path, planAt=now+CREW["replan"], destination=goal)

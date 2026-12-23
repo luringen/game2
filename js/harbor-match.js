@@ -3,6 +3,7 @@ import {crew} from "./crew.js";
 import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
+import {bagDisplay} from "./campaign-feedback.js";
 
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -30,6 +31,14 @@ function flare(c,x,y,r,color){
 
 export function portSync(g,p){
   const prev=g.port;
+  if(!!prev!==!!p){
+    g.campaignText=null;
+    g.harborActors?.clear();
+    for(const f of g.fighters){
+      f.receipts=f.experience=f.bagGain=f.lootFlights=null;
+      f.damageAt=-Infinity;
+    }
+  }
   if(!p){g.port=null;g.portBlocks=null;return}
   if(g.portBlocks&&prev?.stage!==p.stage)g.blocks=g.baseBlocks=g.portBlocks[p.stage];
   p.received=performance.now();
@@ -211,7 +220,9 @@ export function backpack(c,g,f){
   if(!base||g.port.phase==="draft"||g.port.phase==="tour")return;
   const value=f.powerups+base.gems*g.layout[7].rules.gem;
   const size=Math.min(1,value/110);
-  f.packSize=mix(f.packSize??size,size,.12);
+  const dt=Math.max(0,g.time-(f.packAt??g.time));
+  f.packSize=mix(f.packSize??size,size,1-Math.exp(-7.7*dt));
+  f.packAt=g.time;
   const side=Math.cos(f.angle)<0?1:-1;
   if(f.lootFlights?.length){
     c.save();
@@ -390,7 +401,8 @@ export function phaseHud(c,h,w,height){
     const width=compact?174:217;
     plate(c,x,y,width,54);
     label(c,"BANK    "+f.objective+" / "+rules.goal,x+width/2,y+15,15,gold);
-    label(c,"BAG    "+f.powerups+" gold    "+home.gems+" ♦",x+width/2,y+38,15,ice);
+    const bag=bagDisplay(f,h.time);
+    label(c,"BAG    "+bag.value+" gold    "+home.gems+" ♦",x+width/2,y+38,15+bag.pulse*2,bag.pulse>.1?gold:ice,width-6);
     if(home.speed>0)label(c,"Speed  +20%    "+home.speed.toFixed(1),x+width/2,y+71,14,"#d1b3ff");
     if(p.phase==="last"){
       const line=f.down?"Eliminated   ·   Spectating":seconds?"Last pirate standing   ·   Curse in "+seconds:"The curse drains your life";

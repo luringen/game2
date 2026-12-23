@@ -1,4 +1,5 @@
 import {dreadMark} from "./wraith.js";
+import {trailHp} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
@@ -2749,6 +2750,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const bx=f.x-bw/2,by=plateY+9;
   const pct=Math.max(0,Math.min(1,f.hp/f.maxHp));
   ctx.fillStyle="#091720";ctx.fillRect(bx-2,by-2,bw+4,bh+4);
+  if(f.hero?.harbor){
+    const trail=Math.min(1,trailHp(f,f.hp,time)/f.maxHp);
+    if(trail>pct){ctx.fillStyle="#ffcb92";ctx.fillRect(bx,by,bw*trail,bh)}
+  }
   ctx.fillStyle=f.isPlayer?(pct<=.3?"#ff5257":pct<=.55?"#ffc04c":"#40f4ad"):tint;
   if(pct>0)ctx.fillRect(bx,by,Math.max(1,bw*pct),bh);
   if(f.isPlayer){

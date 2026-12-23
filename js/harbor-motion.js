@@ -1,5 +1,6 @@
 import {sampleRemote,interpolate} from "./helm.js";
 import {movement} from "./movement.js";
+import {campaign} from "./campaign-rules.js";
 const tuning=movement.crew;
 // Frames in each view follow CLIPS in tools/harbor_crew.py. Mirroring the
 // three renders gives six directions without storing duplicate textures.
@@ -11,7 +12,7 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   const dt=Math.max(0,now-f.at);
   const blocked=stun||caught||air||dizzy;
   const delay=Math.max(0,Math.min(.1,now-snapshotTime));
-  const boss=role==="warden";
+  const attack=campaign.attacks[campaign.roles[role].attack];
   const strike=clock<=0&&!blocked ? delay-clock/1000 : Infinity;
   const winding=wind&&!blocked;
   // Hold the original firing angle while the simulated unit turns to chase.
@@ -25,7 +26,8 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   if(f.flip==null||Math.abs(lateral)>.16)f.flip=lateral<0;
   if(f.view==null||Math.abs(Math.abs(forward)-.60)>.08)
     f.view=forward>.60?0:forward<-.60?2:1;
-  if(hp<f.hp)f.hurt=now;
+  if(hp<f.hp&&f.confirmedHp==null)f.hurt=now;
+  if(f.confirmedHp!=null&&hp<=f.confirmedHp)f.confirmedHp=null;
   const px=f.x,py=f.y;
   // Use the same short interpolation buffer as remote players. Never ease
   // each frame towards a frozen position between two server updates.
@@ -48,7 +50,7 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   const idle=calm?0:(now*tuning.idle[role]+f.seed)%1;
   let index;
   if(blocked)index=37;
-  else if(winding)index=frame(22,6,1-((clock??1)/1000-delay)/(boss ? .72 : .4));
+  else if(winding)index=frame(22,6,1-((clock??1)/1000-delay)/attack.windup);
   else if(strike<.36)index=frame(28,8,strike/.36);
   else if(now-f.hurt<.18)index=frame(36,4,(now-f.hurt)/.18);
   else if(f.running)index=frame(10,12,f.step);

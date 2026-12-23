@@ -3,7 +3,11 @@ import {dizzyStars} from "./dragon-breath.js";
 import {paint,packed,castShadow} from "./harbor-sprites.js";
 import {crewPose,newCrewActor} from "./harbor-motion.js";
 import {actorLight} from "./harbor-terrain.js";
+import {campaign} from "./campaign-rules.js";
+import {trailHp} from "./campaign-feedback.js";
+import {sfx} from "./audio.js";
 
+const {effects}=campaign;
 const palettes=[
   ["#ac73ed","#fae1ff"],["#31d49c","#a6ffe4"],
   ["#e85242","#ffcd7c"],["#439deb","#ace7ff"]
@@ -35,8 +39,11 @@ function sparks(c,f,u,color){
   c.globalCompositeOperation="lighter";
   c.globalAlpha*=(1-u)**1.4;
   c.translate(0,-26);
-  for(let i=0;i<8;i++){
-    const a=f.seed*8+2.4*i,r=(28+4*i)*(1-(1-u)**2);
+  const count=effects.sparks+(f.heavy?4:0);
+  for(let i=0;i<count;i++){
+    const spread=Math.sin(f.seed*8+2.4*i);
+    const a=(f.hitAngle??0)+spread*1.12+(i%4?0:Math.PI);
+    const r=(28+4*i)*(1-(1-u)**2);
     const dx=Math.cos(a),dy=Math.sin(a);
     const x=dx*r,y=dy*r*.8+27*u*u;
     c.strokeStyle=i%3?color:"#fff6c2";c.lineWidth=(i%2+1)*1.6;
@@ -45,8 +52,7 @@ function sparks(c,f,u,color){
   c.restore();
 }
 
-export function shotGlow(c,{x,y,a,r,color,slot,source,speed}){
-  const tint=slot==="npc"?"#4cffe5":color;
+export function shotGlow(c,{x,y,a,r,color:tint,source,speed}){
   const radius=Math.min(63,31+r);
   c.save();
   c.translate(x,y);c.rotate(a);
@@ -80,12 +86,16 @@ export function fallenCrew(c,g,units){
   }
   for(const [id,f] of actors){
     if(f.fell==null)continue;
-    const age=(g.time-f.fell)/.52;
+    const age=Math.max(0,g.time-Math.max(f.fell,f.holdUntil??0))/effects.death;
     if(age>=1||g.calm){actors.delete(id);continue}
     c.save();c.translate(f.x,f.y);
     c.globalAlpha*=Math.min(1,(1-age)*2);
-    transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],f.frame,age*8);
-    if(g.detail)sparks(c,f,age*1.6,"#ffbe56");
+    const start=f.holdUntil>=f.fell?f.heldFrame:f.frame;
+    c.save();
+    if(g.time-f.hurt<effects.flash)c.filter="brightness(1.85)";
+    transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],start,age*8);
+    c.restore();
+    if(g.detail)sparks(c,f,(g.time-f.hurt)/.32,f.critical?"#ff8b57":"#ffbe56");
     c.restore();
   }
 }
@@ -155,11 +165,19 @@ export function inhabitant(c,unit,t,g){
   let f=frames.get(id);
   if(!f||g.time-f.at>.35||f.role!==role)frames.set(id,f=newCrewActor(unit,g.time));
   const dizzy=g.battle.disoriented?.includes(id);
-  const index=crewPose(f,unit,g.time,g.battleAt??g.time,g.calm,dizzy);
+  const frame=crewPose(f,unit,g.time,g.battleAt??g.time,g.calm,dizzy);
+  const held=f.holdUntil>g.time&&f.heldFrame!=null;
+  const index=held?f.heldFrame:frame;
   const span=height*190/pixels;
   c.save();c.translate(f.x,f.y);
   if(g.phaseName==="ready"&&g.port?.phase!=="gate"){
     sprite(c,f,index,height*1.35);c.restore();return;
+  }
+  if(f.strike>=.36)f.fired=false;
+  if(f.strike<.18&&!f.fired&&g.player){
+    f.fired=true;
+    const distance=Math.hypot(f.x-g.player.x,f.y-g.player.y);
+    if(distance<750)sfx.feedback(gun?"launch":"swing",1-distance/750);
   }
   const light=actorLight(g,f);
   castShadow(c,role,index,0,(light?19:8)*size,span,span,f.flip,light);
@@ -170,29 +188,46 @@ export function inhabitant(c,unit,t,g){
   if(wind&&!dizzy&&!stun&&!caught&&!air){
     c.save();c.rotate(a);
     c.strokeStyle="#ffdda5";c.fillStyle="#da202567";c.lineWidth=2;
-    if(gun){
-      for(const angle of boss?[-.48,-.24,0,.24,.48]:[0]){
+    if(boss){
+      for(const angle of [-.48,-.24,0,.24,.48]){
         c.save();c.rotate(angle);c.fillRect(22,-9,468,18);c.fillRect(22,-3,468,6);c.restore();
       }
-    }else{c.beginPath();c.moveTo(0,0);c.arc(0,0,78,-1,1);c.closePath();c.fill();c.stroke()}
+    }else if(gun){
+      const charge=1-unit[13]/(1000*campaign.attacks.seeker.windup);
+      c.strokeStyle="#59ffe9";c.fillStyle="#086469aa";
+      c.beginPath();c.arc(32,0,6+charge*6,0,Math.PI*2);c.fill();c.stroke();
+      c.beginPath();c.moveTo(48,-6);c.lineTo(59,0);c.lineTo(48,6);c.stroke();
+    }else{
+      const {reach,halfAngle}=campaign.attacks.cutlass;
+      c.beginPath();c.moveTo(0,0);c.arc(0,0,reach,-halfAngle,halfAngle);c.closePath();c.fill();c.stroke();
+    }
     c.restore();
   }
   c.translate(0,-62*Math.sin(Math.PI*air/.75));
   if(gun&&!g.calm)ghostWake(c,f,t,size);
   c.save();
   c.imageSmoothingQuality="medium";
-  if(g.time-f.hurt<.09)c.filter="brightness(1.55)";
-  if(packed())transition(c,f,index,height,f.prior,f.blend);
+  const since=g.time-f.hurt;
+  if(!g.calm&&since<effects.flash)c.filter=f.heavy?"brightness(1.85)":"brightness(1.5)";
+  if(!g.calm&&since<.18&&f.hitAngle!=null){
+    const u=since/.18;
+    const push=effects.recoil*(f.heavy?1.6:1)*Math.sin(Math.PI*u)*(1-u);
+    c.translate(push*Math.cos(f.hitAngle),push*Math.sin(f.hitAngle)*.65);
+  }
+  if(packed())transition(c,f,index,height,f.prior,held?1:f.blend);
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
   c.restore();
   if(!g.calm)attackLight(c,f,gun,size);
-  if(!g.calm&&g.detail)sparks(c,f,(g.time-f.hurt)/.23,gun?"#60ffed":"#ffcf76");
+  if(!g.calm&&g.detail)sparks(c,f,since/.23,f.critical?"#ff8b57":gun?"#60ffed":"#ffcf76");
   const top=-size*90-(dizzy?28:0),width=boss?128:58;
   if(g.battle.cursed?.includes(id))dreadMark(c,0,top-16,t);
   if(dizzy)dizzyStars(c,0,top+20,t);
   c.fillStyle="#100f1c";c.fillRect(-width/2-2,top-2,width+4,9);
-  c.fillStyle=slow?"#92efff":wind?"#ff7848":mid;c.fillRect(-width/2,top,width*hp/max,5);
-  c.fillStyle=eye;c.fillRect(-width/2,top,width*hp/max,1);
+  const current=Math.min(hp,f.confirmedHp??hp);
+  const trail=trailHp(f,current,g.time);
+  if(trail>current){c.fillStyle="#ffcb92";c.fillRect(-width/2,top,width*trail/max,5)}
+  c.fillStyle=slow?"#92efff":wind?"#ff7848":mid;c.fillRect(-width/2,top,width*current/max,5);
+  c.fillStyle=eye;c.fillRect(-width/2,top,width*current/max,1);
   c.save();c.translate(-width/2-3,top+2.5);c.rotate(Math.PI/4);
   c.fillStyle="#090d19";c.fillRect(-4,-4,8,8);
   c.fillStyle=mid;c.fillRect(-2.7,-2.7,5.4,5.4);c.restore();

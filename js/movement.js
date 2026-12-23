@@ -17,7 +17,7 @@ export const movement = {
     "idle": {"swabbie": 0.98, "raider": 0.82, "gunner": 0.7, "captain": 0.76, "warden": 0.57},
     "acceleration": 19, "braking": 27, "turnLimit": 12, "turnRate": 24, "patrolRate": 0.65,
     "spacing": 52, "avoidance": 80, "replan": 0.32, "returnRadius": 9, "arrival": 3,
-    "meleeStop": 57, "rangedStop": 340, "targetBias": 36,
+    "meleeStop": 57, "rangedStop": 340, "targetBias": 36, "pursuitScale": 3,
     "animationBlend": 0.074, "gaitRate": 15, "renderTurn": 19
   }
 };

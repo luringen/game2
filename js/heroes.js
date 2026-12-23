@@ -4,6 +4,7 @@ import {spells} from "./spells.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
+import {bounty,campaignProgress,campaignImpact} from "./campaign-feedback.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export const kits={};
@@ -57,6 +58,7 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  if(f.isPlayer&&phase==="play"&&p.hero.harbor)campaignProgress(g,f,p);
   if(p.look==="wraith"){
     if(p.hero.spin&&!prev?.spin)f.spinAt=g.time-.4+p.hero.spin;
     if(prev?.spin&&!p.hero.spin){
@@ -232,11 +234,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   if(m.kind==="bounty"){
-    if(f&&g.port){
-      const flights=f.lootFlights??=[];
-      flights.push({x:m.x,y:m.y,at:g.time,gold:m.gold,gems:m.gems,bonus:m.bonus,revision:g.port.revision});
-      if(flights.length>24)flights.shift();
-    }
+    if(f&&g.port)bounty(g,f,m);
     return;
   }
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
@@ -493,7 +491,8 @@ export function heroEvent(g,m){
   }
   else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
   else if(m.kind==="impact"){
-    g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
+    if(g.port&&m.target!=null)campaignImpact(g,f,m);
+    else g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
     }

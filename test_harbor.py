@@ -155,10 +155,14 @@ class PortTest(unittest.TestCase):
             total=value()
             self.assertGreater(total,0)
             self.assertLess(total,harbor.GOAL)
-            for v in native:self.game.reward(owner,v,self.now)
+            # A new life grants XP, but another native kill gives no repeat gold.
+            for v in native:
+                v["spawn"]+=1
+                self.game.reward(owner,v,self.now)
             self.assertEqual(value(),total)
             visitor=self.b if owner is self.a else self.a
             for _ in range(2):
+                native[0]["spawn"]+=1
                 self.game.reward(visitor,native[0],self.now)
                 self.assertGreater(value(),total)
                 total=value()
@@ -212,12 +216,111 @@ class PortTest(unittest.TestCase):
                     self.assertGreaterEqual(dist(here,heroes.pos(other)),52)
             if i==230:rest=[heroes.pos(v) for v in crew]
             if i>230:self.assertEqual(rest,[heroes.pos(v) for v in crew])
-        self.a.update(x=1370,y=1045)
+        # The nearest port is now inside the extended pursuit radius.
+        self.a.update(x=4900,y=1045)
         for _ in range(100):
             self.now+=.05
             self.sim.tick(.05,self.now)
         for v in crew:
             self.assertLess(dist(heroes.pos(v),v["home"]),36)
+
+    def test_long_pursuit_keeps_spawn_and_neighbours_quiet(self):
+        camp=harbor.CAMPS[1]
+        x,y=camp["center"]
+        v=next(v for v in self.sim.units if v["camp"] is camp and v["npc"]=="swabbie")
+        self.sim.units=[v]
+        v.update(x=x,y=y)
+        self.a.update(x=x+750,y=y,safe=0)
+        self.sim.tick(.05,self.now)
+        self.assertNotEqual(v["state"],"chase")
+        self.a.update(x=x+250)
+        self.sim.tick(.05,self.now+.05)
+        self.assertEqual(v["state"],"chase")
+        self.a.update(x=x+camp["reset"]*3-1)
+        self.b.update(x=x+690,y=y,safe=0)
+        for i in range(150):
+            radius=dist(heroes.pos(v),camp["center"])
+            self.sim.tick(.05,self.now+.1+.05*i)
+            if v.get("leash"):break
+            self.assertEqual(v["quarry"],self.a["id"])
+        self.assertEqual(v["state"],"return")
+        self.assertGreater(radius,3*camp["leash"])
+        self.assertLessEqual(radius,3*camp["leash"]+.05*CREW["speed"]["swabbie"])
+
+    def launched_shot(self):
+        v=next(v for v in self.sim.units if v["npc"]=="gunner")
+        self.sim.units=[v]
+        x,y=v["camp"]["center"]
+        v.update(x=x,y=y)
+        self.a.update(x=x+260,y=y,safe=0,dodge=False)
+        self.sim.tick(.05,self.now)
+        self.assertEqual(v["state"],"windup")
+        self.sim.tick(.05,self.now+.4)
+        self.assertEqual(v["state"],"attack")
+        self.assertEqual(len(self.sim.shots),1)
+        return v,self.sim.shots[0]
+
+    def test_seeker_chases_only_locked_target_and_resumes(self):
+        v,shot=self.launched_shot()
+        self.assertEqual(self.sim.snapshot()["shots"][0][3],"seeker")
+        self.b.update(x=v["x"]+95,y=v["y"],safe=0)
+        hp,other=self.a["hp"],self.b["hp"]
+        for i in range(21):
+            self.a["y"]+=19
+            self.sim.tick(.05,self.now+.45+i*.05)
+            if i==0:self.assertEqual(v["state"],"recovery")
+        self.assertNotIn(shot,self.sim.shots)
+        self.assertEqual(self.b["hp"],other)
+        self.assertEqual(self.a["hp"],hp-10)
+        self.b["safe"]=self.now+10
+        self.sim.tick(.05,self.now+1.6)
+        self.assertEqual(v["state"],"chase")
+
+    def test_seeker_respects_immunity_shields_and_new_lives(self):
+        v,shot=self.launched_shot()
+        hp=self.a["hp"]
+        for key,value in (("safe",self.now+10),("dodge",True),("hidden",self.now+10),
+                          ("wall_end",self.now+2),("life",self.a.get("life",0)+1)):
+            with self.subTest(key=key),patch.dict(self.a,{key:value,"a":3.14159}):
+                self.assertFalse(self.sim.advance(shot.copy(),1))
+                self.assertEqual(self.a["hp"],hp)
+
+    def test_killing_hit_pays_exact_xp_once_per_life(self):
+        v=next(v for v in self.sim.units if v["npc"]=="swabbie")
+        self.sim.units=[v]
+        self.a.update(port=v["camp"]["biome"],xp=36)
+        v["hp"]=3
+        with patch.object(self.sim,"emit") as events:
+            self.assertTrue(self.sim.hit(self.a,v,35,"e",.6))
+            self.assertFalse(self.sim.hit(self.b,v,9,"a",0))
+            self.game.reward(self.b,v,self.now)
+        earned=[call.kwargs for call in events.call_args_list if call.args==("bounty",)]
+        self.assertEqual([(e["xp"],e["gold"]) for e in earned],[(10,5)])
+        self.assertEqual((self.a["xp"],self.a["level"],self.a["wallet"]),(46,2,5))
+        self.assertEqual((self.b["xp"],self.b["wallet"]),(0,0))
+        self.assertEqual(v["state"],"death")
+        self.assertEqual(events.call_args.kwargs["n"],3)
+        self.sim.tick(.05,self.now+24)
+        self.assertEqual(v["spawn"],1)
+        self.sim.hit(self.a,v,100,"a",0)
+        self.assertEqual((self.a["xp"],self.a["wallet"]),(56,5))
+
+    def test_projectile_sweep_keeps_moving_crew_and_progression(self):
+        v=next(v for v in self.sim.units if v["npc"]=="swabbie")
+        x,y=v["camp"]["center"]
+        self.sim.units=[v]
+        self.a.update(x=x,y=y,safe=0,xp=heroes.CAMPAIGN["levels"][-1]-3,level=14)
+        # Current centre is outside the shot's padded bounds, but the
+        # previous position intersects the path during this step.
+        v.update(x=x+18,y=y+49,hp=60,cap=60)
+        bullet=self.sim.projectile(self.a,0,"a",20,650,925,6)
+        self.assertFalse(self.sim.advance(bullet,.05,{v["id"]:(0,58)}))
+        self.assertEqual(v["hp"],36)
+        with patch.object(self.sim,"emit") as events:
+            self.sim.hit(self.a,v,40,"magic",0,critical=True)
+        self.assertTrue(events.call_args.kwargs["crit"])
+        self.assertEqual(events.call_args_list[0].kwargs["xp"],3)
+        self.assertEqual(self.a["level"],15)
 
     def test_crew_routes_cover_both_ways(self):
         # A narrow strip of land near the outer edge and a lakeside tree.

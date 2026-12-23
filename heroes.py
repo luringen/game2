@@ -49,6 +49,11 @@ WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
 LIFT_TIME = .75
 XP=(0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580)
+CAMPAIGN=json.loads(Path(__file__).with_name("js").joinpath("campaign-rules.js")
+                    .read_text(encoding="utf-8-sig").split("=",1)[1].strip().rstrip(";"))
+
+def thresholds(p):
+    return CAMPAIGN["levels"] if p.get("harbor") else XP
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,39,M2_COOLDOWN)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
@@ -272,16 +277,18 @@ def public(p,now):
 
 def award(room,p,xp,coins=0):
     if p.get("practice"):return
+    levels=thresholds(p)
     gap=max(q["level"] for q in room["players"].values())-p["level"]
-    p["xp"]=min(XP[-1],p["xp"]+round(xp*(1+min(.35,max(0,gap)*.055))))
+    p["xp"]=min(levels[-1],p["xp"]+round(xp*(1+min(.35,max(0,gap)*.055))))
     p["wallet"]+=coins
-    while p["level"]<len(XP) and p["xp"]>=XP[p["level"]]:
+    while p["level"]<len(levels) and p["xp"]>=levels[p["level"]]:
         p["level"]+=1
         p["peak"]=max(p["peak"],p["level"])
 
 def lose(p):
-    p["xp"]=max(XP[max(0,p["peak"]-2)],p["xp"]-35)
-    p["level"]=sum(p["xp"]>=n for n in XP)
+    levels=thresholds(p)
+    p["xp"]=max(levels[max(0,p["peak"]-2)],p["xp"]-35)
+    p["level"]=sum(p["xp"]>=n for n in levels)
     p.update(weapon=best(p),hidden=0,caught=None)
 
 def credit(room,p,v,lost,now,bounty):
@@ -355,7 +362,7 @@ class Arena:
             owner["cd"].pop("e",None)
             self.emit("hookRefund",id=owner["id"],look="wick",x=owner["x"],y=owner["y"])
 
-    def hit(self,p,v,damage,slot,a):
+    def hit(self,p,v,damage,slot,a,*,critical=False):
         now=self.now
         if self.port:
             if self.port.locked or (self.port.boarded and (p.get("npc") or v.get("npc"))):return False
@@ -378,20 +385,27 @@ class Arena:
                     self.emit("trainingKill",id=p["id"],target=v["id"],look=v["look"],x=v["x"],y=v["y"],
                               a=v["a"],streak=p["training_streak"],combo=p["training_combo"])
             else:
+                # Campaign progression only affects damage dealt to crews.
+                if self.port and p.get("harbor"):
+                    damage=round(damage*(1+(p["level"]-1)*CAMPAIGN["damagePerLevel"]))
                 if draining(p,now):
                     self.api.apply_lifesteal(self.room,p,min(damage,v["hp"]),now)
                 v["hp"]=max(0,v["hp"]-damage)
                 if damage>0:v.pop("disorient",None)
                 if self.port:
+                    if v.get("alert",0)<=now:
+                        v["quarry"]=p["id"]
                     v["alert"]=now+4
             if not v["hp"]:
                 v["return_at"]=now+(v["respawn"] if self.port else 3)
                 if not self.practice:
-                    xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
                     if self.port:
+                        v["state"]="death"
                         self.refund_hook(v,now)
                         self.port.reward(p,v,now)
-                    award(self.room,p,xp,0 if self.port else gold)
+                    else:
+                        xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
+                        award(self.room,p,xp,gold)
         else:
             source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep"
             if hero=="king" and slot in ("r","darkfall"):
@@ -399,13 +413,20 @@ class Arena:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source)
         if hp_before>v["hp"]:self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
-            self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=not v["hp"])
+            info={}
+            if self.port:
+                info=dict(target=v["id"],a=round(a,3),crit=bool(critical),
+                          heavy=bool(critical or damage>=CAMPAIGN["effects"]["heavyDamage"]),
+                          hp=v["hp"],cap=v["cap"])
+            self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],
+                      n=hp_before-v["hp"] if self.port else damage,lethal=not v["hp"],**info)
         return True
 
     def projectile(self,p,a,slot,damage,length,speed,radius):
         self.seq+=1
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
                                left=length,speed=speed,r=radius,hits=set(),back=False))
+        return self.shots[-1]
 
     def clear_attacks(self,p):
         clear_darkness(p)
@@ -864,7 +885,7 @@ class Arena:
             elif dist(pos(p),pos(v))>radius:continue
             if not self.api.clear_shot(self.room,pos(p),pos(v)):continue
             blade["hits"].add(v["id"])
-            if not self.hit(p,v,blade["damage"],slot,arcana.angle(pos(p),pos(v))):continue
+            if not self.hit(p,v,blade["damage"],slot,arcana.angle(pos(p),pos(v)),critical=blade["heavy"]):continue
             first=not blade.get("landed")
             blade["landed"]=True
             p["combat_at"]=self.now
@@ -1032,7 +1053,32 @@ class Arena:
                 v.update(rope=None,hook_until=0,stun_end=max(self.now+.65,v.get("stun_end",0)))
                 v["root"]=max(v.get("root",0),v["stun_end"])
 
+    def seek(self,b,dt):
+        # A basic shot commits to a single life at launch. Converge even
+        # against a faster runner, with no collision against bystanders.
+        target=self.room["players"].get(b["lock"])
+        if (not target or not target["alive"] or target.get("life")!=b["life"]
+                or self.port.locked or self.port.boarded):
+            return False
+        dx,dy=target["x"]-b["x"],target["y"]-b["y"]
+        gap=hypot(dx,dy)
+        b["a"]=atan2(dy,dx)
+        left=max(0,gap-BODY_RADIUS-b["r"])
+        b["speed"]=max(b["speed"],left/max(.001,b["flight"]))
+        step=dt*b["speed"]
+        if step>=left or dt>=b["flight"]:
+            # Recheck dodge, invulnerability, stealth and directional shields
+            # at impact. A deflected shot never retargets a different player.
+            if any(p is target for p in self.targets(b["p"])):
+                self.hit(b["p"],target,b["damage"],"npc",b["a"])
+            return False
+        b["x"]+=dx*step/gap
+        b["y"]+=dy*step/gap
+        b["flight"]-=dt
+        return True
+
     def advance(self,b,dt,motion=None):
+        if "lock" in b:return self.seek(b,dt)
         if b["slot"] in ("orb","gale","harpoon","pulse","spear","ruby","knife","shard","hail","voidball","venom","tide"):
             return self.magic.advance(b,dt)
         p,a=b["p"],b["a"]
@@ -1046,11 +1092,22 @@ class Arena:
         travel=min(b["left"],b["speed"]*dt)
         count=max(1,ceil(travel/8))
         sx,sy=cos(a)*travel/count,sin(a)*travel/count
-        # Keep Harbor NPC salvos balanced against the original ground disc.
-        targets=[(v,(motion or {}).get(v["id"],(0,0)),
-                  hitboxes.frame(v,self.now,ground=b["slot"]=="npc"))
-                 for v in candidates if not self.api.allies(p,v)
-                 and ("bounces" not in b or not b["hits"] or (v.get("npc") and v["id"] not in b["hits"]))]
+        # Reject distant island crews once per shot, before all the 8-unit
+        # sweeps. Include both ends of a moving disc. Player silhouettes and
+        # the admiral's ground-disc salvo still use the full test below.
+        motion=motion or {}
+        radius=hitboxes.NPC_RADIUS+max(b["r"],14)
+        reach_x=radius+abs(sx*count)
+        reach_y=radius+abs(sy*count)
+        targets=[]
+        for v in candidates:
+            if self.api.allies(p,v):continue
+            if "bounces" in b and b["hits"] and (not v.get("npc") or v["id"] in b["hits"]):continue
+            delta=motion.get(v["id"],(0,0))
+            if self.port and v.get("npc") and not v.get("look") and (
+                    abs(v["x"]-b["x"])>reach_x+abs(delta[0]) or
+                    abs(v["y"]-b["y"])>reach_y+abs(delta[1])):continue
+            targets.append((v,delta,hitboxes.frame(v,self.now,ground=b["slot"]=="npc")))
         u=0
         for index in range(count):
             start_x,start_y=pos(b)
@@ -1424,25 +1481,70 @@ class Arena:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)
 
+    def release_attack(self,v,stats,attack):
+        now=self.now
+        v.update(wind=0,state="attack",recover=now+attack["recovery"])
+        if stats["attack"]=="seeker":
+            target=self.room["players"].get(v["quarry"])
+            if (not target or not any(p is target for p in self.targets(v))
+                    or dist(pos(target),pos(v))>CREW["rangedStop"]
+                    or not self.api.clear_shot(self.room,pos(v),pos(target))
+                    or self.magic.crossed(pos(v),pos(target),0)):
+                v.update(state="recovery",next=v["recover"])
+                return
+            v["a"]=arcana.angle(pos(v),pos(target))
+            shot=self.projectile(v,v["a"],"npc",stats["damage"],CREW["rangedStop"],
+                                 attack["speed"],attack["radius"])
+            shot.update(lock=target["id"],life=target.get("life"),flight=attack["maxFlight"])
+        elif stats["attack"]=="salvo":
+            # The admiral's telegraphed fan remains a dodgeable special.
+            for offset in (-.48,-.24,0,.24,.48):
+                self.projectile(v,v["a"]+offset,"npc",stats["damage"],attack["range"],
+                                attack["speed"],attack["radius"])
+        else:
+            for p in self.targets(v):
+                dx,dy=p["x"]-v["x"],p["y"]-v["y"]
+                distance=hypot(dx,dy)
+                if (distance<=attack["reach"]
+                        and dx*cos(v["a"])+dy*sin(v["a"])>=distance*cos(attack["halfAngle"])
+                        and self.api.clear_shot(self.room,pos(v),pos(p))):
+                    self.hit(v,p,stats["damage"],"npc",v["a"])
+        v["strike"]=(now,v["a"])
+
     def island_enemy(self,v,dt,crew):
         now=self.now
         camp=v["camp"]
         center=camp["center"]
         role=v["npc"]
-        boss=role=="warden"
-        ranged=role=="gunner" or boss
+        stats=CAMPAIGN["roles"][role]
+        attack=CAMPAIGN["attacks"][stats["attack"]]
+        ranged=stats["attack"]!="cutlass"
         if max(v.get("stun_end",0),v.get("root",0))>now or v.get("caught"):
-            v["wind"]=0
-            v["planAt"]=0
+            v.update(wind=0,planAt=0,state="idle",pace=0)
             return
-        if dist(pos(v),center)>camp["leash"]:v["leash"]=True
+        if v["wind"]:
+            if now>=v["wind"]:
+                self.release_attack(v,stats,attack)
+            elif stats["attack"]=="seeker":
+                target=self.room["players"].get(v["quarry"])
+                if target:v["a"]=turn(v["a"],arcana.angle(pos(v),pos(target)),dt*CREW["turnLimit"])
+            return
+        if now<v.get("recover",0):
+            v["state"]="recovery"
+            return
+        scale=CREW["pursuitScale"]
+        if dist(pos(v),center)>camp["leash"]*scale:v["leash"]=True
         if dist(pos(v),v["home"])<CREW["returnRadius"]:v["leash"]=False
-        reach=camp["reset"] if v.get("alert",0)>now else camp["aggro"]
+        alert=v.get("alert",0)>now
+        reach=camp["reset"] if alert else camp["aggro"]
+        quarry=v.get("quarry") if alert else None
         target=None
         if not v.get("leash"):
-            # Keep pursuing around cover. Line of sight still gates attacks.
-            target=min((p for p in self.targets(v) if dist(pos(p),center)<reach),
-                       key=lambda p:dist(pos(p),pos(v))-CREW["targetBias"]*(p["id"]==v.get("quarry")),
+            # Extend pursuit only for the engaged pirate. A larger detection
+            # circle would pull neighbouring camps and players at spawn.
+            target=min((p for p in self.targets(v)
+                        if dist(pos(p),center)<(reach*scale if p["id"]==quarry else reach)),
+                       key=lambda p:dist(pos(p),pos(v))-CREW["targetBias"]*(p["id"]==quarry),
                        default=None)
         if target:
             v.update(alert=now+2,quarry=target["id"])
@@ -1454,36 +1556,23 @@ class Arena:
                 x+=cos(phase)*21
                 y+=sin(phase)*15
         d=hypot(x-v["x"],y-v["y"])
-        if v["wind"]:
-            # Aim stays locked throughout the tell, including when a player dodges.
-            if now<v["wind"]:return
-            v["wind"]=0
-            v["strike"]=(now,v["a"])
-            if ranged:
-                for offset in ((-.48,-.24,0,.24,.48) if boss else (0,)):
-                    self.projectile(v,v["a"]+offset,"npc",16 if boss else 10,490,325,10)
-            else:
-                for p in self.targets(v):
-                    dx,dy=p["x"]-v["x"],p["y"]-v["y"]
-                    distance=hypot(dx,dy)
-                    if distance<=78 and dx*cos(v["a"])+dy*sin(v["a"])>=distance*cos(1) and self.api.clear_shot(self.room,pos(v),pos(p)):
-                        self.hit(v,p,17 if role=="captain" else 9,"npc",v["a"])
-            return
         aim=atan2(y-v["y"],x-v["x"])
         stop=CREW["rangedStop" if ranged else "meleeStop"]
         if (target and d<=stop and self.api.clear_shot(self.room,pos(v),pos(target))
                 and not self.magic.crossed(pos(v),pos(target),0)):
             v.update(pace=0,course=[],planAt=0)
             if now>=v["next"]:
-                v.update(a=aim,wind=now+(.72 if boss else .4),next=now+(2.6 if boss else 1.9 if ranged else 1.28))
+                v.update(state="windup",a=aim,wind=now+attack["windup"],next=now+attack["period"])
             else:
+                v["state"]="recovery"
                 v["a"]=turn(v["a"],aim,dt*CREW["turnLimit"])
                 crew.separate(v,self.port.nav,self.magic,dt)
             return
         patrol=not target and not v.get("leash") and dist(pos(v),v["home"])<36
         if not target and d<CREW["arrival"]:
-            v["pace"]=0
+            v.update(state="idle",pace=0)
             return
+        v["state"]="chase" if target else "patrol" if patrol else "return"
         speed=CREW["speed"][role]*slow_factor(v,now)*(.55 if v["brine"]>now else 1)
         if patrol:speed=min(speed,d*3.4)
         elif not target:speed=min(speed,d*7)
@@ -1514,7 +1603,8 @@ class Arena:
                     reset(v,True)
                 if self.port:
                     v.update(leash=False,alert=0,brine=0,root=0,stun_end=0,caught=None,next=now+.8,
-                             pace=0,course=[],planAt=0,quarry=None)
+                             pace=0,course=[],planAt=0,quarry=None,state="idle",recover=0,spawn=v["spawn"]+1)
+                    v.pop("strike",None)
                 v.pop("dread",None)
                 hp=v["base"]+stage*5
                 v.update(x=v["home"][0],y=v["home"][1],hp=hp,cap=hp,wind=0)
@@ -1558,7 +1648,7 @@ class Arena:
                             int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now),round(max(0,v.get("air",0)-self.now)*.75/v.get("air_duration",.75),3)]
                            +(self.crew_pose(v) if self.port else [])
                            for v in units if v["hp"]],
-                    shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),b["slot"],
+                    shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),"seeker" if "lock" in b else b["slot"],
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
