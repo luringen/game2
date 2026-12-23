@@ -298,9 +298,10 @@ export function portObjects(c,g,view,halfW,halfH){
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
-      if(!can)label(c,"HOME CHEST",x,y-35*world.scale,23);
+      if(!can)label(c,"HOME CHEST",x,y-46*world.scale,23);
+      // Keep the proximity marker on the paving, clear of the lock and lid.
       c.strokeStyle=can?ice:"#ffe8a589";c.lineWidth=3;
-      c.beginPath();c.ellipse(x,y+6*world.scale,26*world.scale,10*world.scale,0,0,tau);c.stroke();
+      c.beginPath();c.ellipse(x,y+3*world.scale,29*world.scale,14*world.scale,0,-.34,Math.PI+.34);c.stroke();
     }
   }
   if(p.phase==="lift"||p.phase==="return"){c.restore();return}

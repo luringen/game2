@@ -48,7 +48,7 @@ function plan(c,layout){
   const rand=random(1343),chart=p=>p.map(x=>x/S);
   const [outer,lake]=floor.map(p=>p.map(chart));
   const banks=polygon(lake),woods=polygon(outer);
-  const bases=world.bases.map(b=>({...b,chest:chart(b.chest),walls:b.walls.map(chart)}));
+  const bases=world.bases.map(({chest,side,approach},index)=>({chest:chart(chest),side,approach,index}));
   const camps=world.camps.map(({center,size})=>[...chart(center),...chart(size)]);
   const runes=world.runes.map(chart);
   const roads=world.routes.map(path=>path.map(chart));
@@ -156,6 +156,12 @@ function plan(c,layout){
     place(8,x+d*65,y+7,17,30,"corsairs");
     lights.push([x+d*65,y-10,17,"#ffad4890"]);
   }
+  // Lantern anchors on the two mirrored courts in tools/harbor_camps.py.
+  for(const {chest:[x,y],side,approach} of bases){
+    for(const [u,v] of [[-92,0],[-45,82],[80,-approach*47]]){
+      lights.push([x+u*side,y+v*.63-16.5,20,"#ffab3d80"]);
+    }
+  }
   objects.sort((a,b)=>a[1]-b[1]);
   const textures=[111,68,87,152].map((span,i)=>surface(c,i,span));
   const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0]);
@@ -181,35 +187,37 @@ function trailSurface(w,h,track,fringe,camps,sand){
   return surface;
 }
 
-function campArt(c,base){
-  const {chest:[x,y],walls,side}=base;
-  pool(c,x,y+4,131,84,"#040e17fd");
-  paint(c,"courtyard",0,x,y+80,243,156);
-  const front=dy=>dy>y+18;
-  for(const layer of [false,true]){
-    for(const [u,v,w] of walls){
-      if(front(v)!==layer)continue;
-      const pillar=w<32;
-      pool(c,u+3,v+1,w*.86,12,"#120e18d6");
-      castShadow(c,pillar?"grove":"forest",pillar?6:8,u,v+7,pillar?32:w+14,pillar?47:35,side<0);
-      paint(c,pillar?"grove":"forest",pillar?6:8,u,v+7,pillar?32:w+14,pillar?47:35,side<0);
-    }
-    if(!layer){
-      const flag=x-side*54;
-      c.save();
-      c.translate(flag,y-26);c.transform(side,-.32,0,1,0,0);
-      paint(c,"forest",6,0,0,61,72);
-      c.beginPath();c.rect(-18,-56,36,47);c.clip();
-      c.filter="hue-rotate("+[0,-148,65,-68][base.index]+"deg) saturate(1.35)";
-      paint(c,"forest",6,0,0,61,72);
-      c.restore();
-      pool(c,x,y,55,36,"#f7a94c56");
-      castShadow(c,"grove",7,x,y+14,53,44,side<0);
-      pool(c,x+1,y+6,37,18,"#100a19f8");
-      c.save();c.filter="saturate(1.43) brightness(1.15)";
-      paint(c,"grove",7,x,y+14,53,44,side<0);c.restore();
-    }
-  }
+function campArt(c,{chest:[x,y],side,approach,index}){
+  pool(c,x,y+5,128,84,"#040e17fd");
+  paint(c,approach===1?"watch-north":"watch-south",0,x,y+108,288,216,side<0);
+
+  // The flag follows the outside arc.
+  pool(c,x-side*79,y-34,12,6,"#080916cb");
+  pool(c,x-side*36,y-52,14,7,"#080916cf");
+  c.save();
+  c.translate(x-side*58,y-42);c.transform(side,-.45,0,1,0,0);
+  paint(c,"flags",index,0,0,66,54);
+  c.restore();
+
+  pool(c,x,y,55,36,"#f7a94c42");
+  castShadow(c,"watch-vault",0,x,y+6,64,64,side<0);
+  pool(c,x+1,y+6,36,17,"#100a19f8");
+  pool(c,x,y+10,32,8,"#080913ed");
+}
+
+// Follow the confirmed bank total, so failed interactions never open a vault.
+// The ship clips occupy cells 0–13 (1.3 s) and 14–23 (29/30 s) in the atlas.
+function vaultFrame(g,base){
+  if(!g||g.calm)return 0;
+  const owner=g.port.ships.find(a=>a.port===base.index);
+  const total=owner&&g.fighters.find(f=>f.id===owner.id)?.objective;
+  if(total==null)return 0;
+  if(base.owner===owner.id&&total>base.stored)base.deposit=g.time;
+  base.stored=total;base.owner=owner.id;
+  const age=g.time-(base.deposit??-Infinity);
+  if(age<0||age>=1.3+29/30)return 0;
+  if(age<1.3)return Math.round(age*10);
+  return 14+Math.round((age-1.3)*9*30/29);
 }
 
 function terrain(c,s,visible){
@@ -260,7 +268,7 @@ function terrain(c,s,visible){
   for(const [w,col] of [[120,"#02101d26"],[68,"#02162742"],[24,"#02142756"]])stroke(c,woods,w,col);
   const outer=new Path2D(woods);outer.rect(-160,-160,s.width+320,s.height+320);
   c.fillStyle="#00142260";c.fill(outer,"evenodd");c.restore();
-  for(const [i,base] of bases.entries())if(visible(...base.chest,148))campArt(c,{...base,index:i});
+  for(const base of bases)if(visible(...base.chest,148))campArt(c,base);
   for(const [i,[x,y]] of s.runes.entries()){
     if(!visible(x,y,76))continue;
     pool(c,x,y+3,63,38,"#09181deb");
@@ -336,7 +344,7 @@ function lake(c,s,t,l,u,w,h,visible){
   c.restore();
 }
 
-function effects(c,s,t,visible){
+function effects(c,s,t,visible,g){
   for(const [x,y,r,col,fire] of s.lights){
     if(!visible(x,y,r+14))continue;
     const flicker=sin(t*4.9+x)+.65*cos(t*7.2+y);
@@ -366,16 +374,16 @@ function effects(c,s,t,visible){
       disc(c,x+26*sin(n*3.35+t*.22),y-6-progress*36,.89*sin(progress*Math.PI),i%2?"#ebbeff":"#72fdf8");
     }
   }
-  for(const {chest:[x,y],side} of s.bases){
-    if(!visible(x,y,150))continue;
-    pool(c,x,y-6,43,33,"#ffbc4329");
+  for(const base of s.bases){
+    const {chest:[x,y],side}=base,frame=vaultFrame(g,base);
+    if(!visible(x,y,48))continue;
+    paint(c,"watch-vault",frame,x,y+18,64,64,side<0);
+    const glow=Math.min(1,frame/10,(23-frame)/7);
+    pool(c,x+side*3,y-2,10+19*glow,10+8*glow,"#36fff46c");
     for(let i=0;i<7;i++){
       const f=(i*.31+t*.26)%1;
       disc(c,x+18*sin(i*1.3+t*.35),y-6-f*31,.6*sin(f*Math.PI),"#ffda82");
     }
-    const u=x+side*44,v=y-40;
-    paint(c,"corsairs",8,u,v,14,24);
-    pool(c,u,v-14,18+sin(t*3+y),16,"#ffb54a95");
   }
 }
 
@@ -467,7 +475,7 @@ export function harborTerrain(c,g,left,top,w,h){
   }
   surf(c,s,time,visible);
   staticLand(c,s,l,t,r,b,wide);
-  effects(c,s,time,visible);
+  effects(c,s,time,visible,g);
   c.restore();
   if(reveal>0){
     c.save();c.globalAlpha=reveal;

@@ -5,7 +5,8 @@ const sheets={
   grove:null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
-  courtyard:[[0,1536],[0,1024]],
+  "watch-north":null,"watch-south":null,
+  "watch-vault":[Array.from({length:7},(_,i)=>i*384),Array.from({length:5},(_,i)=>i*384)],
   corsairs:[[0,418,836,1254],[0,363,744,1254]],
   ground:[[0,627,1254],[0,627,1254]],
   kraken:null,
@@ -13,6 +14,8 @@ const sheets={
   salvage:null,
 };
 const pieces={
+  "watch-north":[[0,0,1440,1080]],
+  "watch-south":[[0,0,1440,1080]],
   kraken:[[0,0,1536,1024]],
   earth:[[0,0,1254,1254]],
   salvage:[
@@ -33,10 +36,31 @@ const atlas={};
 const shadows=new Map();
 let pending,ready=false;
 
+// Recolor only the violet pigment of the existing flag. The skull, hemp
+// and timber are warmer than the fabric and retain their original shading.
+function watchFlag([red,green,blue]){
+  const flag=document.createElement("canvas");
+  const source=atlas.forest[6];
+  flag.width=source[3];flag.height=source[4];
+  const c=flag.getContext("2d");
+  c.drawImage(...source,0,0,flag.width,flag.height);
+  const pixels=c.getImageData(0,0,flag.width,flag.height),data=pixels.data;
+  for(let i=0;i<data.length;i+=4){
+    const base=data[i+1],pigment=data[i+2]-base;
+    if(pigment<=0)continue;
+    const mix=Math.min(1,pigment/16);
+    data[i]+=(base+red*pigment-data[i])*mix;
+    data[i+1]+=green*pigment*mix;
+    data[i+2]+=(blue-1)*pigment*mix;
+  }
+  c.putImageData(pixels,0,0);
+  return [flag,0,0,flag.width,flag.height];
+}
+
 export function loadScenery(){
   return pending??=Promise.all(Object.entries(sheets).map(async([name,grid])=>{
     const image=new Image();
-    image.src="img/harbor/"+name+(grid===crewGrid?".webp":".png");
+    image.src="img/harbor/"+name+(grid===crewGrid||name.startsWith("watch-")?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
     if(!grid){
@@ -48,6 +72,7 @@ export function loadScenery(){
       sprites.push([image,cols[i-1]+1,rows[j-1]+1,cols[i]-cols[i-1]-2,rows[j]-rows[j-1]-2]);
     }
   })).then(()=>{
+    atlas.flags=[[.73,.02,1.18],[0,.86,.54],[1.26,.08,.04],[.04,.42,1.26]].map(watchFlag);
     // Bake variations once instead of filtering every tree in each tile.
     atlas.canopy=[103,126,214,99,141,200].map((angle,i)=>{
       const tile=document.createElement("canvas");
