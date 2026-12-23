@@ -645,7 +645,7 @@ export function battleArt(c,g,view){
       const travel=Math.atan2(dy,dx);
       if(fade){
         c.globalAlpha=fade*.6;
-        drawCharacter(c,{x:0,y:0,angle:m.a,look:crew.tick,unarmed:true,moving:true,stride:m.n},m.start,null,g.combatZoom,g.room.temple?.heroScale);
+        drawCharacter(c,{x:0,y:0,angle:m.a,look:crew.tick,unarmed:true,moving:true,stride:m.n},m.start,null,g.combatZoom);
         c.globalCompositeOperation="lighter";
         c.globalAlpha=fade*.78;
         for(let i=0;i<18;i++){

@@ -192,7 +192,7 @@ function cover(c,b,art){
 }
 
 export function paintTemple(c,art,hullPath){
-  c.canvas.temple={heroScale:.85,guard:art.guard,gallery:gallery(art),cargo:art.platform};
+  c.canvas.temple={guard:art.guard,gallery:gallery(art),cargo:art.platform};
   c.imageSmoothingQuality="high";
   sanctuary(c,art,hullPath);
   c.save();c.translate(-DM_X,0);c.clip(hullPath);
