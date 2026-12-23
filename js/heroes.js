@@ -404,7 +404,7 @@ export function heroEvent(g,m){
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
       if(m.look==="king"){
-        sfx.kingCast(m.slot==="r"?"matter":"ruby");
+        sfx.kingCast("matter");
       }else if(m.look==="jarl"&&m.slot==="a"){
         f.boltVoice=(f.boltVoice||0)%2+1;
         sfx.playEffect("storm-bolt-"+f.boltVoice);

@@ -160,7 +160,7 @@ for(const [id,slot] of [[85,"a"],[86,"r"]]){
 assert.equal(player.lastPistol,g.time-.05);
 assert.equal(player.matterAt,g.time);
 assert.deepEqual(player.launches.map(m=>m.id),[85,86]);
-assert.deepEqual(heard.filter(([id])=>id==="kingCast").map(v=>v[1]),["ruby","matter"]);
+assert.deepEqual(heard.filter(([id])=>id==="kingCast").map(v=>v[1]),["matter","matter"]);
 heard.length=0;
 remote.look={key:"king"};
 for(const kind of ["cast","gather","darkfall"]){

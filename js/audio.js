@@ -304,7 +304,7 @@ export class Sfx {
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
         ["dragon-breath","ember/dragon-breath.wav"],
         ["soul-prison","wick/soul-prison.wav"],
-        ...["ruby","storm-bolt-1","storm-bolt-2","thunderpiercer"].map(name=>[name,"attacks/"+name+".wav"]),
+        ...["storm-bolt-1","storm-bolt-2","thunderpiercer"].map(name=>[name,"attacks/"+name+".wav"]),
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
@@ -468,7 +468,6 @@ export class Sfx {
       src.start(t,Math.random()*.2);src.stop(t+length);
     };
     switch(action){
-      case "ruby":return this.playEffect("ruby");
       case "matter":
         this.brush(.43,1870,90,.32);
         this.thump(153,39,.51,.23);
