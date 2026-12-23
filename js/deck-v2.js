@@ -2,11 +2,12 @@ import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {Container,Mesh,MeshGeometry,Shader,Texture,WebGLRenderer} from "./vendor/pixi-8.6.6.js";
 import {DM_X,DM_H,DM_W,DM_CENTER,DM_TIMBER,DM_PLATFORMS,DM_LANDING} from "./map.js";
+import {STONE_PERIOD} from "./temple.js";
 import {SPRITES} from "./draw.js";
 
-// Encode a tangent-space normal once per timber tile.
-// Use wrapped neighbours so the lighting also tiles at the edge of a plank.
-function timberNormals(image){
+// Encode a tangent-space normal once per slab tile.
+// Use wrapped neighbours so the lighting also tiles at the edge of the paving.
+function stoneNormals(image){
   const tile=document.createElement("canvas");
   const w=tile.width=image.width,h=tile.height=image.height;
   const c=tile.getContext("2d",{willReadFrequently:true});
@@ -75,7 +76,6 @@ uniform sampler2D uBloom;
 uniform vec4 uView;
 uniform vec4 uShip;
 uniform vec4 uLight;
-uniform vec4 uMood;
 uniform vec4 uLayout;
 uniform vec4 uLanding;
 uniform float uPeriod;
@@ -118,50 +118,37 @@ void main(){
   if(any(lessThan(st,vec2(0.)))||any(greaterThan(st,vec2(1.)))){outColor=vec4(0.);return;}
   vec4 deck=texture(uDeck,st);
   if(deck.a==0.){outColor=vec4(0.);return;}
+  // Recover fine engraving lost to bilinear resampling. Clamp contrast on
+  // silhouette edges so the pass cannot create bright rims around cover.
+  vec3 adjacent=textureOffset(uDeck,st,ivec2(-1,0)).rgb+textureOffset(uDeck,st,ivec2(1,0)).rgb
+               +textureOffset(uDeck,st,ivec2(0,-1)).rgb+textureOffset(uDeck,st,ivec2(0,1)).rgb;
+  vec3 detail=clamp(deck.rgb-.25*adjacent,vec3(-.052),vec3(.07));
+  deck.rgb=clamp(deck.rgb+detail*1.03,vec3(0.),vec3(deck.a));
   vec2 q=p-uLayout.xy;
   vec2 side=abs(q);
   vec2 lamp=side-uLayout.zw;
   vec2 platform=side-uLight.xy;
   float t=uLight.z;
-  vec2 wood=mat2(.993572,.113203,-.113203,.993572)*(p-uShip.xy)/uPeriod;
-  vec3 n=normalize(texture(uNormal,wood).rgb*2.-1.);
-  n.xy=mat2(.993572,-.113203,.113203,.993572)*n.xy;
-  // Suppress board relief on the brass inlay and velvet centre.
+  vec3 n=normalize(texture(uNormal,(p-uShip.xy)/uPeriod).rgb*2.-1.);
+  // Keep the slab relief off the embroidered rug and raised platforms.
   vec2 footprint=abs(platform)-uLanding.xy;
   vec2 steps=footprint+vec2(uStairInset,-uLanding.w);
   float outside=min(max(footprint.x,footprint.y),max(steps.x,steps.y));
   float grain=smoothstep(170.,212.,max(side.x,side.y))*uLight.w*smoothstep(-2.,8.,outside);
   vec3 normal=normalize(mix(vec3(0.,0.,1.),n,grain));
-  vec3 rgb=deck.rgb*vec3(.87,.899,.964);
-  // Distinguish worn gilding from violet cloth and weathered oak.
-  float metal=smoothstep(.075,.225,deck.r-deck.b)*smoothstep(.30,.66,deck.r);
-  float sweep=sin(dot(q,vec2(.007,-.004))+t*.72);
-  float polish=pow(max(0.,sweep),18.);
-  rgb+=metal*vec3(1.,.79,.41)*(.046+.21*polish);
-  float velvet=smoothstep(.03,.12,deck.b-deck.g)*(1.-grain);
-  rgb+=velvet*vec3(.031,.001,.038);
-  float lit=dot(normal,normalize(vec3(.33,-.74,.65)));
-  rgb*=1.+.67*(lit-.625);
+  vec3 rgb=deck.rgb*vec3(1.,.98,.97);
+  float lit=dot(normal,normalize(vec3(.4,-.68,.64)));
+  rgb*=1.+.84*(lit-.64);
   float phase=t+sign(q.x)*2.1+sign(q.y)*.7;
-  vec3 fire=lantern(lamp*sign(q),normal,phase);
+  vec3 fire=lantern(lamp*sign(q),normal,phase)*.29;
   float ao=smoothstep(0.,6.,outside)*exp(-max(0.,outside)*.043);
-  rgb*=1.-.48*ao;
-  vec2 brass=abs(platform)-(uLanding.xy-uLanding.zz);
-  // Keep detail in the lantern housings instead of blowing out the brass.
-  fire*=.58+.42*smoothstep(8.,45.,length(lamp));
-  fire+=(.32+.31*smoothstep(5.,33.,length(brass)))*lantern(brass*sign(platform)*sign(q),normal,phase+3.);
-  vec2 beam=vec2(abs(platform.x)-uLanding.x-65.+sin(t*.72+p.y*.016)*12.,platform.y);
-  float wet=exp(-dot(beam*vec2(.014,.004),beam*vec2(.014,.004)));
-  float sheen=pow(max(0.,dot(normal,normalize(vec3(.06,.32,1.)))),19.);
-  vec3 sea=mix(vec3(.035,.68,.96),uMood.rgb,uMood.w);
-  vec3 bloom=texture(uBloom,st).rgb*(.62+.07*sin(phase*4.))*uLight.w;
-  // Moving moonlight filtered through the rigging, cut into glints by the grain.
-  float sway=sin(p.y*.012+t*.6)+.55*sin(q.x*.026-t*.34);
-  float shaft=sin(p.x*.011+p.y*.003+sway*.16+t*.16);
-  float silver=smoothstep(.67,1.,shaft)*(.16+.84*sheen)*grain;
+  rgb*=1.-.32*ao;
+  vec2 bowl=vec2(abs(platform.x)-119.,platform.y+87.);
+  fire+=.22*lantern(bowl*sign(q),normal,phase+3.);
+  vec3 bloom=texture(uBloom,st).rgb*(.17+.025*sin(phase*4.))*uLight.w;
   vec3 shot=castLight(p,normal,uRay0,uTint0)+castLight(p,normal,uRay1,uTint1)
            +castLight(p,normal,uRay2,uTint2)+castLight(p,normal,uRay3,uTint3);
-  rgb+=(fire*.78+sea*(wet*(.04+.24*sheen)+silver*.098)+bloom+shot)*deck.a;
+  rgb+=(fire+bloom+shot)*deck.a;
   outColor=vec4(rgb,deck.a);
 }`;
 
@@ -176,7 +163,7 @@ export async function makeDeck(){
     positions:new Float32Array([-1,1,1,1,1,-1,-1,-1]),
     uvs:new Float32Array([0,0,1,0,1,1,0,1]),indices:new Uint32Array([0,1,2,0,2,3])
   });
-  const view=new Float32Array(4),light=new Float32Array(4),mood=new Float32Array(4);
+  const view=new Float32Array(4),light=new Float32Array(4);
   const b=DM_TIMBER[0],p=DM_PLATFORMS[0],[cx,cy]=DM_CENTER;
   const layout=new Float32Array([cx,cy,Math.abs(b.y+b.h/2-cx),Math.abs(DM_H-b.x-b.w/2-cy)]);
   light[0]=Math.abs(cx-p.cx);light[1]=Math.abs(cy-p.cy);
@@ -189,7 +176,7 @@ export async function makeDeck(){
   });
   let room,deck,normal,bloom,mesh;
   return (g,x,y,w,h)=>{
-    if(gl.isContextLost()||!SPRITES.oak)return false;
+    if(gl.isContextLost()||!g.room.temple)return false;
     if(room!==g.room){
       if(mesh){
         stage.removeChild(mesh);
@@ -197,16 +184,16 @@ export async function makeDeck(){
         deck.destroy(true);bloom.destroy(true);
       }
       room=g.room;
-      normal??=timberNormals(SPRITES.oak);
+      normal??=stoneNormals(SPRITES.paving);
       deck=Texture.from(room,true);
       bloom=lampBloom(room);
       const shader=Shader.from({gl:{vertex,fragment},resources:{
         uDeck:deck.source,uNormal:normal.source,uBloom:bloom.source,
-        lights:{...sources,uView:uniform(view),uLight:uniform(light),uMood:uniform(mood),
+        lights:{...sources,uView:uniform(view),uLight:uniform(light),
           uLanding:uniform(new Float32Array([DM_LANDING.width*.5,DM_LANDING.height*.5,DM_LANDING.lip*.5,DM_LANDING.stairs])),
           uLayout:uniform(layout),uShip:uniform(new Float32Array([DM_X,0,DM_W,DM_H])),
           uStairInset:{value:(DM_LANDING.width-DM_LANDING.gap)*.5,type:"f32"},
-          uPeriod:{value:SPRITES.oak.width*.49,type:"f32"}}
+          uPeriod:{value:STONE_PERIOD,type:"f32"}}
       }});
       mesh=new Mesh({geometry:geo,shader,texture:deck});stage.addChild(mesh);
     }
@@ -215,9 +202,6 @@ export async function makeDeck(){
     if(canvas.width!==width||canvas.height!==height)renderer.resize(width,height);
     view[0]=x;view[1]=y;view[2]=w;view[3]=h;
     light[2]=g.calm?0:g.time;light[3]=g.detail===0 ? .34 : 1;
-    const tint=parseInt(g.sky?.light.slice(1)||"48bdff",16);
-    mood[0]=(tint>>16)/255;mood[1]=(tint>>8&255)/255;mood[2]=(tint&255)/255;
-    mood[3]=g.sky?.strength||0;
     g.shotLights=g.battle?.shots?.length?visibleShots(g):g.bullets;
     let index=0;
     for(const slot of shots)slot.tint[3]=0;

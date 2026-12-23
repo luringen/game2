@@ -5,6 +5,7 @@ import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rif
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
+import {paintTemple} from "./temple.js";
 import {nightInlay,paintFittings} from "./night-deck.js";
 import {embroidery} from "./nocturne.js";
 import {flagship,shipLife,hullPath,kraken,hookWall,shipRig,shipAxes} from "./flagship.js";
@@ -57,6 +58,8 @@ for(const key of ["oak","compass","kraken","lantern","crystal","platform","stair
   "portrait","score","clock","panel","xp","blade","ward","flintlock","bullet","shield","dash","border"]){
   SPRITE_SRC[key]="img/combat/"+key+".png";
 }
+const templeArt=["guard","rose","dais","paving"];
+for(const key of templeArt)SPRITE_SRC[key]="img/temple/"+key+".webp";
 export function loadSprites(onReady) {
   const keys = Object.keys(SPRITE_SRC);
   let left = keys.length;
@@ -315,6 +318,10 @@ export function buildRoomCanvas(mode = "dm", mapId = "beach") {
 
   const harbor=dm&&mapId==="harbor";
   const club = dm||mapId === "riviera";
+  if(dm&&!harbor&&SPRITES.kraken&&SPRITES.lantern&&templeArt.every(k=>SPRITES[k])){
+    paintTemple(ctx,SPRITES,hullPath);
+    return canvas;
+  }
   if(dm){ctx.translate(-DM_X,0);ctx.save();ctx.clip(hullPath);shipAxes(ctx)}
   if(dm)ctx.translate(0,DM_PAD);
   if(wideDeck(mode)){battlefield(ctx,mode,drawTimber,drawPierRail);return canvas}

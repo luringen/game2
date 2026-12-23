@@ -2,6 +2,7 @@ import {deathless} from "./wraith.js";
 import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
+import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
@@ -289,10 +290,13 @@ export class Game {
     loadSprites(()=>{
       // Rasterize the static deck once, before the match countdown.
       const warm=()=>{
-        if(this.place!=="hub"||this.arenaKey)return;
+        // A fast join can precede the last sprite when the browser cache is cold.
+        const late=this.arenaKey==="dm:riviera"&&!this.arenaArt?.temple;
+        if(!late&&(this.place!=="hub"||this.arenaKey))return;
         const deck=buildRoomCanvas("dm","riviera");
         finishDeck(deck,"dm");
         this.arenaKey="dm:riviera";
+        if(late&&this.room===this.arenaArt)this.room=deck;
         this.cacheArena(deck);
       };
       if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});
@@ -1678,6 +1682,7 @@ export class Game {
     this.arenaArt=deck;
     if(window.createImageBitmap)createImageBitmap(deck).then(bitmap=>{
       if(this.arenaArt!==deck){bitmap.close();return}
+      if(deck.temple)bitmap.temple=deck.temple;
       if(this.room===deck)this.room=bitmap;
       this.arenaArt=bitmap;
     }).catch(()=>{ /* The canvas is already usable. */ });
@@ -3440,6 +3445,9 @@ export class Game {
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
     if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
+    else if(this.room.temple){
+      outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
+    }
     else if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || (this.place==="hub" && left<1040) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
@@ -3464,22 +3472,24 @@ export class Game {
     if(!indoor&&!this.port&&!this.v2)ctx.drawImage(this.room,dm?DM_X:0,0);
     if(dm){
       const world={left,top,right:left+2*halfW,bottom:top+2*halfH},t=this.calm?0:this.time;
-      shipRig(ctx,t,this.sky,world);
-      deckDisplays(ctx,t,world);
+      if(!this.room.temple){
+        shipRig(ctx,t,this.sky,world);
+        deckDisplays(ctx,t,world);
+      }
       ctx.clip(hullPath);
     }
     if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
     else if(!indoor&&this.place!=="hub"&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
-      drawRoomLife(ctx,dm&&this.calm?0:this.time,false,!dm);
+      if(!this.room.temple)drawRoomLife(ctx,dm&&this.calm?0:this.time,false,!dm);
       ctx.restore();
-      if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90);
+      if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90,this.room.temple?.cargo);
     }
 
     if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
-    if(!indoor&&!this.port)drawBeachLife(ctx, {
+    if(!indoor&&!this.port&&!this.room.temple)drawBeachLife(ctx, {
       grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,

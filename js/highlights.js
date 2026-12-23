@@ -19,6 +19,7 @@ import {drawCharacter,LOOKS,drawRoomLife} from "./draw.js";
 import {glow,wash} from "./scenery.js";
 import {drawCargo,skull} from "./pirate.js";
 import {lightDeck,animateCrew} from "./lighting.js";
+import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {shipAxes,shipRig} from "./flagship.js";
 import {CARGO,DM_PAD,DM_X,WALL,INNER_X} from "./map.js";
@@ -285,7 +286,10 @@ function deck(c,w,h,r,dt,age){
   const time=g.calm?0:g.time;
   g.sky=voyage(g);
   if(g.mode==="dm2")drawHall(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  else {
+  else if(g.room.temple){
+    outerHall(c,g.room,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+    c.drawImage(g.room,DM_X,0);
+  }else {
     drawOffshore(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z,time,g);
     tideSky(c,g.sky,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
     if(g.weather)seaSpray(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
@@ -293,16 +297,16 @@ function deck(c,w,h,r,dt,age){
   }
   if(g.mode==="dm"||g.chase){
     c.save();
-    if(!g.chase){
+    if(!g.chase&&!g.room.temple){
       shipRig(c,time,g.sky);
       deckDisplays(c,time,{left:r.x-w/(2*z),top:r.y-h/(2*z),right:r.x+w/(2*z),bottom:r.y+h/(2*z)});
       shipAxes(c);c.translate(0,DM_PAD);
     }
-    drawRoomLife(c,time,false,g.chase);
+    if(!g.room.temple)drawRoomLife(c,time,false,g.chase);
     c.restore();
     if(g.chase){
       c.fillStyle="#130c3866";c.fillRect(0,0,2440,1344);huntWorld(c,g);
-    }else for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo]);
+    }else for(const b of CARGO)drawCargo(c,b,g.cargo[b.cargo],g.room.temple?.cargo);
   }else if(g.mode==="hill"){
     stronghold(c,time,g.objective==="contested"?"#ff633b":r.cast.get(g.objective)?.look.body||gold,0,g.matchTime<150&&g.matchTime%30>=24);
   }else if(g.mode==="ctf"){

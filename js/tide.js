@@ -11,6 +11,7 @@ function ring(c,x,y,r,color,width=2,start=0,end=tau){
 
 // Bake grain, caulking marks and brass route inlays once per deck.
 export function finishDeck(canvas,mode){
+  if(canvas.temple)return;
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   c.save();c.resetTransform();
   if(mode==="dm"&&w===DM_W){c.translate(-DM_X,0);c.clip(hullPath);c.translate(DM_X,0)}

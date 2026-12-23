@@ -1,5 +1,6 @@
 import {RANGE_COVER,DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
+import {templeLight} from "./temple.js";
 import {deckSky} from "./voyage.js";
 // Composited 2.5D lighting. Sprites are cached and shared by every room.
 const blooms=new Map();
@@ -166,6 +167,7 @@ function deckReflections(c,t,detail,visible,sky){
 }
 
 export function lightDeck(c,g,left,top,w,h){
+  if(g.room.temple)return templeLight(c,g,left,top,w,h);
   const origin=g.mode==="dm"&&g.place==="arena"?DM_X:0;
   const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=origin+g.room.width/2;
   const drift=Math.sin(t*.21);
