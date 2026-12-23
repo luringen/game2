@@ -304,7 +304,7 @@ export class Sfx {
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
         ["dragon-breath","ember/dragon-breath.wav"],
         ["soul-prison","wick/soul-prison.wav"],
-        ...["storm-bolt-1","storm-bolt-2","thunderpiercer"].map(name=>[name,"attacks/"+name+".wav"]),
+        ["thunderpiercer","attacks/thunderpiercer.wav"],
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
@@ -397,7 +397,7 @@ export class Sfx {
   }
 
   // Emerald steel: a short blade transient and a quieter E-minor overtone.
-  wraithCast(action,heavy=false,side=1){
+  wraithCast(action,heavy=false){
     const c=this.ctx;
     if(!c)return;
     const ring=(hz,end,duration,volume,delay=0)=>{
@@ -408,11 +408,6 @@ export class Sfx {
       voice.start(t);voice.stop(t+duration);
     };
     switch(action){
-      case "a":
-        this.brush(.18,side>0?2800:2130,heavy?105:340,heavy?.36:.25,.064);
-        ring(heavy?420:655,heavy?68:155,.21,.095,.086);
-        if(heavy)ring(128,49,.29,.16,.098);
-        break;
       case "hit":
         this.thump(heavy?177:225,heavy?38:64,heavy?.29:.16,heavy?.25:.17);
         this.brush(.095,4800,710,.25);

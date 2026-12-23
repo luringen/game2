@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 globalThis.Image=globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
-const {heroEvent,syncHero,controls}=await import("../js/heroes.js");
+const {heroEvent,syncHero,controls,kits}=await import("../js/heroes.js");
 const {tempestForm,formCooldown}=await import("../js/tempest-forms.js");
 const {sfx}=await import("../js/audio.js");
 
@@ -56,8 +56,23 @@ for(const [i,slot] of ["a","a","r","a"].entries()){
   assert.equal(player.castHand,i%2);
   assert.equal(player.launches.at(-1).id,i+1);
 }
-assert.deepEqual(heard.map(([,clip])=>clip),["storm-bolt-1","storm-bolt-2","thunderpiercer","storm-bolt-1"]);
+assert.deepEqual(heard,[["pulse",kits.wick.hz],["pulse",kits.wick.hz],["playEffect","thunderpiercer"],["pulse",kits.wick.hz]]);
 heard.length=0;
+// Exercise all three server event types. Check duration and level as well
+// as pitch, including the first accepted shot of each character.
+{
+  const pulse=sfx.pulse;
+  sfx.pulse=(...args)=>heard.push(["pulse",...args]);
+  for(const look of Object.keys(kits)){
+    const f={id:5,isPlayer:true,look:{key:look}};
+    const kind=look==="wraith"?"wraithCast":look==="rift"?"riftCast":"cast";
+    heroEvent({...g,fighters:[f]},{id:5,kind,look,slot:"a",n:1,a:0});
+    const expected=look==="ember"?["fireball",undefined]:look==="rift"?["playEffect","swing-1"]:["pulse",kits.wick.hz,.09,.11];
+    assert.deepEqual(heard,[expected],look);
+    heard.length=0;
+  }
+  sfx.pulse=pulse;
+}
 const update=wrath=>syncHero(g,player,{id:1,look:"jarl",x:10,y:12,hp:116,
   hero:{cap:116,wrath,dash:[],thunder:0}},"play");
 update(2.78);
@@ -160,7 +175,7 @@ for(const [id,slot] of [[85,"a"],[86,"r"]]){
 assert.equal(player.lastPistol,g.time-.05);
 assert.equal(player.matterAt,g.time);
 assert.deepEqual(player.launches.map(m=>m.id),[85,86]);
-assert.deepEqual(heard.filter(([id])=>id==="kingCast").map(v=>v[1]),["matter","matter"]);
+assert.deepEqual(heard,[["pulse",kits.wick.hz],["kingCast","matter"]]);
 heard.length=0;
 remote.look={key:"king"};
 for(const kind of ["cast","gather","darkfall"]){

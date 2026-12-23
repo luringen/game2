@@ -42,6 +42,15 @@ export const gates=[[1],[1],[1]],portGates=gates;
 
 // Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
 const ghostCasts={s:"shockwave",q:"upheaval",e:"groundbreaker",r:"shipbreaker"};
+function primarySound(f,look){
+  if(look==="ember"){
+    sfx.fireball(f.fireballAlt);
+    f.fireballAlt=!f.fireballAlt;
+  }else if(look==="rift"){
+    f.swingVoice=(f.swingVoice||0)%3+1;
+    sfx.playEffect("swing-"+f.swingVoice);
+  }else sfx.pulse(kits.wick.hz,.09,.11);
+}
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral",mobility:"stormflight"};
 export const beamDuration=2.8,beamLive=2.4;
 
@@ -241,7 +250,10 @@ export function heroEvent(g,m){
     }else if(m.slot==="s"){
       f.curseAt=g.time;f.swordAt=undefined;
     }else if(m.slot==="q")f.feastAt=g.time;
-    if(f.isPlayer)sfx.wraithCast(m.slot,m.heavy,f.swordSide);
+    if(f.isPlayer){
+      if(m.slot==="a")primarySound(f,"wraith");
+      else sfx.wraithCast(m.slot,m.heavy);
+    }
     return;
   }
   if(m.kind==="soulHit"){
@@ -318,10 +330,8 @@ export function heroEvent(g,m){
         }
       }
       if(local){
-        if(m.slot==="a"){
-          f.swingVoice=(f.swingVoice||0)%3+1;
-          sfx.playEffect("swing-"+f.swingVoice);
-        }else if(m.slot==="move")sfx.dodge("rift");
+        if(m.slot==="a")primarySound(f,"rift");
+        else if(m.slot==="move")sfx.dodge("rift");
         else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
       }
     }else{
@@ -411,16 +421,12 @@ export function heroEvent(g,m){
     if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
-      if(m.look==="king"){
+      if(m.slot==="a"){
+        primarySound(f,m.look);
+      }else if(m.look==="king"){
         sfx.kingCast("matter");
-      }else if(m.look==="jarl"&&m.slot==="a"){
-        f.boltVoice=(f.boltVoice||0)%2+1;
-        sfx.playEffect("storm-bolt-"+f.boltVoice);
       }else if(m.look==="jarl"&&tempestCasts[m.slot]){
         sfx.playEffect(tempestCasts[m.slot]);
-      }else if(m.look==="ember"&&m.slot==="a"){
-        sfx.fireball(f.fireballAlt);
-        f.fireballAlt=!f.fireballAlt;
       }else if(m.look==="ember"&&m.slot==="r"){
         sfx.infernoLance();
       }else if(m.look==="wick"&&m.slot==="e"){
@@ -428,8 +434,7 @@ export function heroEvent(g,m){
       }else if(m.look==="wick"&&m.slot==="q"){
         sfx.shotgun();
       }
-      else if(m.slot==="a"&&m.n===2)sfx.shotgun();
-      else if(m.slot!=="r")sfx.pulse(hz*({a:1,q:1.25,e:1.6,r:.65,ultimate:.55,mobility:1.15}[m.slot]),m.slot==="a"?.09:.29,.11);
+      else if(m.slot!=="r")sfx.pulse(hz*({q:1.25,e:1.6,ultimate:.55,mobility:1.15}[m.slot]),.29,.11);
     }
   }else if(m.kind==="sigil"){
     if(f?.isPlayer){
