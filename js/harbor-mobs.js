@@ -1,3 +1,4 @@
+import {dreadMark} from "./wraith.js";
 import {dizzyStars} from "./dragon-breath.js";
 // Painted at double density once per species and coast. Animate in world units.
 const palettes=[
@@ -119,6 +120,7 @@ export function inhabitant(c,[id,role,x,y,hp,max,a,wind,,slow,stun,air,i],t,g){
   c.restore();
   const dizzy=g.battle.disoriented?.includes(id);
   const top=-(boss?88:size*48)-(dizzy?28:0),width=boss?112:52;
+  if(g.battle.cursed?.includes(id))dreadMark(c,0,top-16,t);
   if(dizzy)dizzyStars(c,0,top+20,t);
   c.fillStyle="#100f1c";c.fillRect(-width/2-2,top-2,width+4,9);
   c.fillStyle=slow?"#92efff":wind?"#ff7848":mid;c.fillRect(-width/2,top,width*hp/max,5);

@@ -291,7 +291,7 @@ export function rigFor(anchors,profile){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="vortex")return vortexRig(anchors);
   const bones=Object.keys(anchors),weapon=bones.length*16;
-  const floatingRig=profile.pistol?Array.from({length:bones.length+1},(_,i)=>16*i):null;
+  const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
   const ids=(...names)=>names.map(n=>bones.indexOf(n)*16);
   const chest=ids("Spine","Head","Hair","Scarf"),hips=ids("Hips","Coat");
@@ -325,16 +325,24 @@ export function rigFor(anchors,profile){
       for(const key of Object.keys(motion))motion[key]+=previous[key]*release;
     }
     const swingAge=t-(f.swordAt??-10),stormAge=t-(f.spinAt??-10);
-    const spin=profile.wraith&&stormAge>=0&&stormAge<3;
+    const spin=profile.wraith&&stormAge>=0&&stormAge<.4;
     const direction=f.swordSide||1;
+    const curseAge=t-(f.curseAt??-10),feastAge=t-(f.feastAt??-10);
+    const raise=profile.wraith?pulse(curseAge,0,.18,.3):0;
+    const absorb=profile.wraith?pulse(feastAge,0,.1,.35):0;
+    const heavy=f.empowered?1.27:1;
     if(profile.wraith){
-      motion.cut=spin?1:pulse(swingAge,.045,.15,.29);
-      motion.twist=spin?.33:direction*.57*pulse(swingAge,.08,.2,.325);
-      motion.strike=spin?.16:motion.cut*.46;
-      motion.tuck=spin?.38:motion.cut*.34;
+      const brace=pulse(swingAge,0,.134,.21),follow=pulse(swingAge,.14,.245,.54);
+      motion.cut=spin?pulse(stormAge,0,.11,.4):pulse(swingAge,.115,.196,.32);
+      motion.twist=spin?.42*motion.cut:direction*heavy*(.42*brace-.59*follow);
+      motion.draw=.5*brace+.4*raise+.25*absorb;
+      motion.strike=spin?.17*motion.cut:motion.cut*.48*heavy;
+      motion.tuck=spin?.44*motion.cut:follow*.37*heavy+.28*absorb;
     }
     const {draw,strike,leap,cut}=motion;
-    const glide=profile.pistol?shadowGlide(f,t):0;
+    const spectralAge=t-(f.deathlessAt??-10);
+    const glide=profile.pistol?shadowGlide(f,t):profile.wraith?
+      ease(spectralAge/.15)*(1-ease((spectralAge-3)/.25)):0;
     const planted=1-glide;
     const land=Math.max(f.land||0,motion.land)*planted;
     const charging=f.riftCast?.slot==="move"?strike:0;
@@ -365,19 +373,19 @@ export function rigFor(anchors,profile){
     const sway=.8*Math.sin(idle*1.92+.73)+.35*Math.sin(idle*.82);
     const settle=g*Math.sin(phase*2-.55)*(1-clamp(strike+draw));
     const yaw=-(f.hipTrail||0)+.34*side-.13*counter+.22*motion.twist;
-    const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
+    const twist=(ember?.27:profile.wraith?.34:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
     // Let the swing or charge supply its own weight at impact.
     const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
     const dash=(f.dashLean||0)*planted*(1-leap)*(1-.6*strike);
     const blaze=ember?(f.blazeLean||0)*grounded:0;
-    const lean=(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
+    const lean=(profile.wraith?.085+.105*g+.04*settle:0)+(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
       +(ember?.52:.64)*dash+.43*blaze+.27*exhale
       +.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath+.105*aim-.088*recoil;
-    const bank=.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
-    const shift=(ember?-.057:.035)*pass+.02*side+.01*sway-.04*draw+.045*strike;
+    const bank=(profile.wraith?.09*counter:0)+.13*side+.09*(f.bank||0)+.09*turn+.045*pass-.065*draw+.084*strike;
+    const shift=(ember?-.057:profile.wraith?.064:.035)*pass+.02*side+.01*sway-.04*draw+.045*strike;
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
-    const sink=stance+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
+    const sink=stance+(profile.wraith?.047*g-.035*settle:0)+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
     const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze;
     const crown=profile.wraith?.95:profile.pistol?1.09:ember?1.06:null;
     enlarge(pose,head,anchors.Head,crown??1.2,crown??1.16);
@@ -404,12 +412,12 @@ export function rigFor(anchors,profile){
       const hip=point(hips[0],h);
       const lift=Math.max(0,sign*pass);
       const stride=ember?sign*Math.sin(phase)*(.245+.08*run):
-        sign*Math.tanh(1.18*Math.sin(phase))*(.239+.06*run);
+        sign*Math.tanh(1.18*Math.sin(phase))*(profile.wraith?.29+.095*run:.239+.06*run);
       const lateral=side*stride;
       const spread=profile.rifle?.167+.04*aim:ember?.255-.042*g:profile.wraith?.225-.057*g:.247;
       const target=[spread*sign*Math.cos(yaw)+lateral*(ember?.435:sign*lateral<0?.31:.435),
         b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+(.06+.16*sign)*dash+.18*sign*leap-.085*sign*strike,
-        b[2]+lift*lift*(.126+.068*run)+(.20+.09*sign)*leap+.095*rush+.065*sign*dash];
+        b[2]+lift*lift*(profile.wraith?.17+.1*run:.126+.068*run)+(.20+.09*sign)*leap+.095*rush+.065*sign*dash];
       if(glide){
         // Relax the knees, narrow the stance and let the feet trail the hips.
         target[0]-=glide*.065*sign;
@@ -421,20 +429,19 @@ export function rigFor(anchors,profile){
     }
 
     if(profile.wraith){
-      const recovery=t-(f.spinRelease??-10);
-      const returning=!spin&&recovery>=0&&recovery<.23&&recovery<swingAge;
-      const blend=spin?ease(stormAge/.115):returning?1-ease(recovery/.23):
-        ease((t-(f.drawSword??t))/.098)*(1-ease((swingAge-.51)/.28));
-      const strikeAngle=1.57+direction*(ease((swingAge-.072)/.151)-.5)*2.65;
-      const az=spin||returning?1.54:strikeAngle;
-      const tilt=spin?.07*Math.sin(stormAge*11):returning?0:direction*(.27-.54*ease((swingAge-.08)/.14));
-      // The sword comes off the shoulder, clearing the skull on the outside.
+      // Draw, sweep the forward sector during 150–250 ms, then follow through.
+      const sweep=ease((swingAge-.135)/.13);
+      const swing=ease(swingAge/.125)*(1-ease((swingAge-.35)/.25));
+      const curse=ease(curseAge/.1)*(1-ease((curseAge-.2)/.1));
+      const blend=spin?ease(stormAge/.066)*(1-ease((stormAge-.324)/.076)):Math.max(swing,curse);
+      const az=spin?1.52:curse?1.05:Math.PI/2+direction*(sweep-.5)*2.46;
+      const tilt=spin?.085*Math.sin(stormAge*31):curse?.78*raise:direction*heavy*(.28-.56*sweep);
       const angle=az*blend+(twist*.72-.09-.21*lead)*(1-blend);
-      const pitch=(-.43+.06*pass+.07*lead)*(1-blend)+tilt*blend;
+      const pitch=(-.295+.045*pass+.04*lead)*(1-blend)+tilt*blend;
       const u=Math.cos(angle),v=Math.sin(angle),h=Math.cos(pitch),k=Math.sin(pitch);
       const axis=[-u*h,-v*h,k],edge=[k*u,k*v,h],flat=[-v,u,0];
-      const carry=point(chest[0],[.57,.38,.37]);
-      const palm=[.045-.12*u,-.39-.03*v,-.195+.07*cut];
+      const carry=point(chest[0],[.62,.39,.45]);
+      const palm=[.018-.084*u,-.335-.065*cut,-.155+.065*cut+.18*raise];
       const center=carry.map((x,j)=>x+(palm[j]-x)*blend);
       center[0]+=.29*Math.sin(blend*Math.PI);
       // Present the engraved face of the blade through the strike.
@@ -448,16 +455,32 @@ export function rigFor(anchors,profile){
       for(const limb of limbs){
         const {sign,arm,glove,lowerArm}=limb;
         const grip=point(weapon,[0,0,-.686-sign*.105]);
-        const free=[shift+sign*(.39+.05*g),-.145+sign*.37*counter+.19*lead+.14*dash,
-          -.42-sink+.15*g+.18*lead-.108*sign*counter];
+        // Keep the elbows flexed and counter-swing the arms from the shoulders.
+        const pump=sign*(.34*counter+.074*pass);
+        const free=[shift+sign*(.43+.036*g+.024*breath-.17*absorb),
+          -.225+pump+.08*lead+.14*dash-.085*absorb,
+          -.335-sink+.109*g-.38*pump+.023*sway+.21*absorb+.07*glide];
         const hand=free.map((x,j)=>x+(grip[j]-x)*blend);
         reach(pose,limb,point(chest[0],arm),hand,twist);
-        for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
-        rotate(limb.fingers,hand,0,0,sign*.91*blend);
+        // Keep the gauntlet rigid. Only the forearm can stretch under IK.
+        const m=lowerArm[0];
+        const up=unit([pose[m+8],pose[m+9],pose[m+10]]);
+        const side=unit(cross([pose[m+4],pose[m+5],pose[m+6]],up));
+        const front=cross(up,side);
+        for(const i of glove){
+          for(let j=0;j<3;j++){
+            pose[i+j]=side[j];pose[i+4+j]=front[j];pose[i+8+j]=up[j];
+            pose[i+12+j]=hand[j]-side[j]*limb.hand[0]-front[j]*limb.hand[1]-up[j]*limb.hand[2];
+          }
+        }
+        rotate(glove,hand,sign*(.14+.24*blend),-.12+.22*blend,sign*.15);
+        rotate(limb.fingers,hand,0,0,sign*(.26+.54*blend));
       }
+      const hover=glide*(.37+.027*Math.sin(idle*3.6));
+      if(glide)adjust(pose,floatingRig,0,0,.18*glide*(x*c+y*s),.18*glide*(x*s-y*c),0,0,hover);
       const socket=point(weapon,[0,0,.95]),[tx,ty,tz]=socket;
       const [gx,gy,gz]=point(weapon,[0,0,-.326]);
-      return {pose,power:spin?1:cut,cut,leap:0,raise:0,socket,
+      return {pose,power:cut,cut,leap:0,raise:0,socket,glide,hover,
         guard:{x:(s*gx-c*gy)*31.2,y:(-.484*(c*gx+s*gy)-.875*gz)*31.2-8},
         tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
     }

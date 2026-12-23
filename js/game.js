@@ -1,4 +1,4 @@
-import {deathless} from "./wraith.js";
+import {spectralGround} from "./wraith.js";
 import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
@@ -817,7 +817,11 @@ export class Game {
       controls(this,f,pressed,firing,touch,mouse,false);
       return;
     }
-    const speed = f.hero?PLAYER_SPEED*(f.hero.move??1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    let speed = f.hero?PLAYER_SPEED*(f.hero.move??1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    if(f.hero?.dread){
+      const source=this.fighters.find(v=>v.id===f.hero.dread);
+      if(source&&!source.down&&(f.x-source.x)*mx+(f.y-source.y)*my>0)speed*=.65;
+    }
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -1392,7 +1396,7 @@ export class Game {
     if (victim.hp > 0) return;
     this.clearKit(victim);
     victim.hp = 0;
-    victim.respawn = victim.look.key==="wraith"?2:respawnDelay(this.mode);
+    victim.respawn = respawnDelay(this.mode);
     victim.deaths += 1;
     victim.down = true;
     victim.announced = true;
@@ -1839,7 +1843,7 @@ export class Game {
     f.announced = f.down;
     f.invuln = isPlayer ? 1 : 0;
     if (typeof p.team === "string") f.team = p.team;
-    if (f.down) f.respawn = p.hero?.revive||respawnDelay(this.mode);
+    if (f.down) f.respawn = respawnDelay(this.mode);
     return f;
   }
 
@@ -2505,7 +2509,7 @@ export class Game {
       this.clearKit(victim);
     }
     if (first) {
-      victim.respawn = victim.look.key==="wraith"?2:respawnDelay(this.mode);
+      victim.respawn = respawnDelay(this.mode);
       if (typeof info.deaths === "number") victim.deaths = info.deaths;
       else victim.deaths += 1;
       if (victim.isPlayer) {
@@ -2555,7 +2559,7 @@ export class Game {
       });
       if (f.isPlayer) {
         this.healFlash = 0.35;
-        if(!msg.drain)sfx.heal();
+        if(!msg.drain&&!msg.spectral)sfx.heal();
       }
     }
   }
@@ -3566,7 +3570,7 @@ export class Game {
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     battleArt(ctx,this,{...view,halfW,halfH});
-    for(const f of this.fighters)if(f.look.key==="wraith"&&f.hero?.revive)deathless(ctx,f,this.time);
+    for(const f of this.fighters)if(f.look.key==="wraith"&&!f.respawn&&!f.hero?.hidden)spectralGround(ctx,f,this.time,this.calm);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
       this.ripples=this.ripples.filter(r=>r.end>this.time);

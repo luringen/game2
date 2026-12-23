@@ -344,7 +344,7 @@ class PausedSkills(TestCase):
                 self.assertEqual(sim.snapshot(),before)
                 self.assertFalse(p["cd"])
                 for slot in ("a","s","dash","move","hook"):
-                    self.assertEqual(bool(heroes.rank(p,slot)),key!="wraith" or slot not in ("s","move"))
+                    self.assertEqual(bool(heroes.rank(p,slot)),key!="wraith" or slot!="move")
 
 
     def test_lobby_and_range_recasts_stop_at_match_start(self):
@@ -390,7 +390,7 @@ class PausedSkills(TestCase):
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
 
     def test_practice_primary_recovers_at_match_cadence(self):
-        for look,delay in (("ember",.7),("rift",.425),("wraith",.33)):
+        for look,delay in (("ember",.7),("rift",.425),("wraith",.6)):
             with self.subTest(look=look):
                 room=server.fresh_room()
                 room.update(phase="hub",place="hub")
@@ -674,48 +674,85 @@ class Deathmatch(TestCase):
         heroes.reset(p)
         return p
 
-    def test_wraith_slash_and_siphon(self):
+    def test_wraith_slash_and_feast(self):
         p=self.spawn_wraith()
-        p["hp"]=70
-        self.hex["x"]=1000
-        front,back=self.rook["hp"],self.hex["hp"]
-        for slot in ("s","r"):
-            self.sim.cast(p,slot,0)
-        self.assertFalse(p["cd"] or self.sim.shots or self.sim.zones)
+        self.sim.cast(p,"r",0)
         self.sim.cast(p,"q",0)
+        self.assertFalse(p["cd"])
+        self.hex["x"]=1200
+        front=self.rook["hp"]
+        p["cd"]["e"]=self.now+8
         self.sim.cast(p,"a",0)
-        self.sim.cast(p,"a",0)
-        self.assertAlmostEqual(p["cd"]["a"]-self.now,.33)
-        self.assertAlmostEqual(p["siphon_end"]-self.now,3)
+        self.assertAlmostEqual(p["cd"]["a"]-self.now,.6)
         self.advance(2)
         self.assertEqual(self.rook["hp"],front)
-        self.advance(2)
-        self.assertEqual(self.rook["hp"],front-11)
-        self.assertEqual(self.hex["hp"],back)
-        self.assertEqual(p["hp"],72)
-        self.advance(57)
-        self.assertFalse(heroes.draining(p,self.now))
-        self.sim.cast(p,"a",0)
-        self.advance(4)
-        self.assertEqual(p["hp"],72)
+        self.advance(3)
+        self.assertEqual(self.rook["hp"],front-15)
+        self.assertEqual((p["fury"],p["slashes"]),(10,1))
+        self.assertAlmostEqual(p["cd"]["e"]-self.now,6.75)
+        for angle in (math.pi,0,0):
+            self.advance(8)
+            hp=self.rook["hp"]
+            self.sim.cast(p,"a",angle)
+            self.advance(5)
+        self.assertGreater(hp-self.rook["hp"],22)
+        self.assertEqual((p["fury"],p["slashes"]),(30,0))
+        p["hp"]=70
+        self.sim.cast(p,"q",0)
+        self.assertAlmostEqual(p["cd"]["q"]-self.now,10)
+        self.advance(3)
+        self.assertEqual((p["hp"],p["fury"]),(70,30))
+        self.advance()
+        self.assertEqual((p["hp"],p["fury"]),(84,0))
 
-    def test_wraith_bladestorm_and_dash(self):
+    def test_wraith_fury_cap_decay_and_late_contact(self):
+        p=self.spawn_wraith()
+        self.hex["x"]=1500
+        self.rook["dodge"]=True
+        p.update(fury=95,combat_at=self.now,hp=15)
+        self.sim.cast(p,"a",0)
+        self.advance(3)
+        self.assertEqual(p["fury"],95)
+        self.rook["dodge"]=False
+        hp=self.rook["hp"]
+        self.advance()
+        self.assertEqual(p["fury"],100)
+        self.assertGreater(hp-self.rook["hp"],19)
+        self.advance(157)
+        server.hurt_player(self.room,p,None,1)
+        self.advance(159)
+        self.assertEqual(p["fury"],100)
+        self.advance(21)
+        self.assertAlmostEqual(p["fury"],95)
+
+    def test_dread_curse_only_on_retreat(self):
+        p=self.spawn_wraith()
+        self.sim.cast(p,"s",0)
+        self.assertAlmostEqual(p["cd"]["s"]-self.now,12)
+        self.advance(3)
+        self.assertFalse(self.rook.get("dread"))
+        self.advance(2)
+        for dx,dy,expected in [(1,0,.65),(-1,0,1),(0,1,1)]:
+            self.assertEqual(heroes.dread_factor(self.room,self.rook,self.now,dx,dy),expected)
+        self.assertEqual(heroes.public(self.rook,self.now)["dread"],p["id"])
+        self.advance(60)
+        self.assertEqual(heroes.dread_factor(self.room,self.rook,self.now,1,0),1)
+
+    def test_wraith_cyclone_and_dash(self):
         p=self.spawn_wraith()
         x=p["x"]
         front=self.rook["hp"]
         self.sim.cast(p,"e",0)
-        self.assertAlmostEqual(p["cd"]["e"]-self.now,6)
-        self.advance(6)
-        self.assertAlmostEqual(p["x"],x+128)
+        self.assertAlmostEqual(p["cd"]["e"]-self.now,8)
+        self.advance(4)
+        self.assertGreater(p["x"],x)
+        self.assertLess(p["x"],x+240)
+        self.assertEqual(self.rook["hp"],front-24)
+        self.advance(5)
+        self.assertAlmostEqual(p["x"],x+240)
         self.assertLess(p["root"],self.now)
-        self.assertAlmostEqual(heroes.movement(p,self.now),1.85)
-        self.sim.cast(p,"a",0)
-        self.assertNotIn("a",p["cd"])
-        self.advance(55)
-        self.assertAlmostEqual(p["x"],x+128)
-        self.assertEqual(p["spin_hits"],10)
-        self.assertEqual(self.rook["hp"],front-50)
-        self.assertEqual(heroes.movement(p,self.now),1)
+        self.assertEqual(self.rook["hp"],front-24)
+        self.assertEqual(p["fury"],0)
         self.sim.cast(p,"dash",0)
         self.assertAlmostEqual(p["dashes"][0]-self.now,3)
 
@@ -733,21 +770,23 @@ class Deathmatch(TestCase):
         self.assertLess(p["x"],1180)
         self.assertEqual((self.hex["hp"],self.rook["hp"]),health)
 
-    def test_wraith_rebirth(self):
+    def test_wraith_deathless(self):
         p=self.spawn_wraith()
-        p["bot"]=False
-        location=heroes.pos(p)
-        self.sim.cast(p,"e",0)
-        server.kill_player(self.room,p,self.rook)
-        self.assertEqual(self.rook["frags"],1)
-        self.assertAlmostEqual(heroes.public(p,self.now)["revive"],2)
-        self.advance(39)
-        self.assertFalse(p["alive"])
+        self.hex["x"]=1600
+        server.hurt_player(self.room,p,self.rook,500)
+        self.assertEqual((p["hp"],p["deaths"],self.rook["frags"]),(1,0,0))
+        self.assertEqual(heroes.public(p,self.now)["deathless"],3)
+        self.assertEqual(heroes.public(p,self.now)["cds"][3],60)
+        self.sim.cast(p,"a",0)
+        self.advance(59)
+        server.hurt_player(self.room,p,self.rook,500)
+        self.assertEqual((p["hp"],p["souls"]),(1,1))
         self.advance(2)
-        self.assertTrue(p["alive"])
-        self.assertEqual(heroes.pos(p),location)
-        self.assertEqual(p["hp"],heroes.cap(p))
-        self.assertFalse(p["revive_at"] or p["spin_end"])
+        self.assertEqual((p["hp"],p["souls"]),(9,0))
+        server.hurt_player(self.room,p,self.rook,500)
+        self.assertFalse(p["alive"])
+        self.assertEqual(self.rook["frags"],1)
+        self.assertGreater(p["cd"]["r"],self.now)
 
     def spawn_rift(self):
         p=self.wick
@@ -895,7 +934,7 @@ class Deathmatch(TestCase):
             self.sim.cast(p,"s",0)
             hud=heroes.public(p,self.now)
             if key=="wraith":
-                self.assertEqual(hud["sniper"],0)
+                self.assertEqual((hud["sniper"],hud["m2Max"]),(12,12))
                 continue
             self.assertEqual(hud["sniper"],2.8)
             self.assertEqual(hud["m2Max"],hud["sniper"])
@@ -1534,6 +1573,7 @@ class Deathmatch(TestCase):
                     self.rook.update(alive=True,x=1180,y=1220)
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
+                    if key=="wraith" and slot=="q":self.wick["fury"]=40
                     self.sim.cast(self.wick,slot,0,100)
                     if not heroes.rank(self.wick,slot):continue
                     self.assertGreater(self.wick["cd"][slot],self.now)
@@ -1812,7 +1852,7 @@ class Deathmatch(TestCase):
             self.assertNotIn("a",p["cd"])
             self.sim.cast(p,"a",0)
             self.sim.cast(p,"a",0)
-            self.assertEqual(len(self.sim.shots)+len(self.sim.zones),1)
+            self.assertEqual(len(self.sim.shots)+len(self.sim.zones)+bool(p.get("blade")),1)
             hud=heroes.public(p,self.now)
             self.assertEqual(hud["cds"][0],hud["m1Max"])
             self.assertEqual(hud["sniper"],0)

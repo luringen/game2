@@ -314,12 +314,12 @@ function selectLook(look) {
   const kit=kits[look.key],summary=document.querySelector("#hero-guide");
   summary.replaceChildren();
   const stats=document.createElement("p");
-  stats.textContent=look.key==="wraith"?"M1  Spectral Slash   ·   Space  Dash":"M1  "+kit.basic+"   ·   M2  "+kit.secondary;
+  stats.textContent=look.key==="wraith"?"Soul Fury   ·   Fury and missing HP each grant up to 20% damage. Fury fades after 8s out of combat.":"M1  "+kit.basic+"   ·   M2  "+kit.secondary;
   summary.append(stats);
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
   if(look.key==="wraith"){
-    moves.push([kit.basic,"Hold to slash repeatedly for 11 damage per hit.",.33,"blade"],
+    moves.push([kit.basic,kit.slashHelp,.6,"blade"],[kit.secondary,kit.curseHelp,12,"curse"],
                ["Dash","Evade in your movement direction.",3,"jet"]);
   }
   if(look.key==="rift"){
@@ -336,7 +336,7 @@ function selectLook(look) {
   }
   for(const [i,[name,desc,cd,icon]] of moves.entries()){
     if(name==="Locked")continue;
-    const key=["Q","E","R","Shift","M1",look.key==="wraith"||look.key==="rift"?"Space":"M2"][i];
+    const key=["Q","E","R","Shift","M1",look.key==="rift"?"Space":"M2","Space"][i];
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     title.textContent=key+"   "+name+"  ·  "+(cd?cd+"s":"Passive");
     body.textContent=desc;

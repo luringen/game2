@@ -30,6 +30,7 @@ export const icons={
   barrage:"M2 3L12 13 9 16 6 13 3 16 1 13 5 9 1 5ZM22 3L12 13 15 16 18 13 21 16 23 13 19 9 23 5ZM9 20L12 17 15 20",
   anchor:"M15 5A3 3 0 1 1 9 5A3 3 0 1 1 15 5M12 8V22M6 10H18M2 13Q3 20 12 22Q21 20 22 13M2 13L6 15M22 13L18 15",
   hull:"M4 10V4L8 7 12 2 16 7 20 4V10M2 14L12 10 22 14 18 20 12 23 6 20ZM12 10V22M6 16L8 17M18 16L16 17",
+  dread:"M2 4L9 8L12 4L15 8L22 4L19 14L12 21L5 14ZM7 11L10 13M17 11L14 13",
   curse:"M5 10Q2 2 12 2Q22 2 19 10L16 12V15H8V12ZM9 8L10 9M15 8L14 9M6 16Q-3 19 12 22Q27 19 18 16",
   vortex:"M3 21C24 24 27 3 13 4S1 22 13 18Q21 15 15 10Q10 7 9 13L12 14M2 9Q4 3 10 2",
   jet:"M2 15L22 4 11 19 12 13ZM3 21L8 17M15 21L21 13",
@@ -140,12 +141,12 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift",wraith=f.look.key==="wraith";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(wraith?.33:rift?.425:.7);
+  const max=scope?state.roundMax:state?.m1Max??(wraith?.6:rift?.425:.7);
   const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
   add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":(wraith?"Sweep 152 · 11 damage":f.look.key==="king"?"3 × 4 damage · 850 range":rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":(wraith?k.slashHelp:f.look.key==="king"?"3 × 4 damage · 850 range":rift?"Sweep 140 · 15 damage":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:scope?"scope":wraith?"blade":f.look.key==="king"?"burst":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
@@ -154,7 +155,7 @@ export function abilities(h){
     const rank=gates[i].filter(v=>v<=f.level).length;
     const thunder=i===1&&f.look.key==="jarl";
     const cd=(thunder?state?.thunder:state?.cds[i+1])||0, key="QER"[i];
-    const max=delay||(wraith?2:1);
+    const max=delay||1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
     if(f.look.key==="king"&&i===0&&!cd)list.at(-1).timer=(state?.vortices?.length||0)+"/2";
@@ -169,17 +170,17 @@ export function abilities(h){
     }
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
     if(wraith){
-      const left=Math.max(0,([state?.siphon,state?.spin,state?.revive][i]||0)-elapsed);
+      const left=Math.max(0,([0,state?.spin,state?.deathless][i]||0)-elapsed);
       const item=list.at(-1);
       Object.assign(item,{rank:1,passive:i===2});
-      if(left)Object.assign(item,{on:true,cd:0,timer:left.toFixed(1),fill:left/(i===2?2:3)});
+      if(left)Object.assign(item,{on:true,cd:0,timer:left.toFixed(1),fill:left/(i===2?3:.4)});
       continue;
     }
     if(name==="Locked"||state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
-  if(wraith)Object.assign(list.at(-1),{name:"Unbound",desc:"No secondary attack",locked:true,icon:"unbound",fill:0});
+  if(wraith)Object.assign(list.at(-1),{name:k.secondary,desc:k.curseHelp,icon:"dread",max:12});
   else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||f.vortexChoice>h.time||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
@@ -200,7 +201,7 @@ export function abilities(h){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
   }
   if(state?.spin)for(const item of list)if(item.key==="M1"||item.key==="SHIFT"){
-    Object.assign(item,{locked:true,desc:"Unavailable during Bladestorm"});
+    Object.assign(item,{locked:true,desc:"Unavailable during Phantom Cyclone"});
   }
   if(wrath)for(const item of list)if(item.key!=="R"){
     Object.assign(item,{on:false,locked:true,desc:"Unavailable while channeling",timer:"—",fill:0});
@@ -400,7 +401,18 @@ function bar(c,h,w,height){
   else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
   else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#ff8b89",455);
   else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#ff8b89",455);
-  else if(f.look.key==="wraith")label(c,s.revive?"DEATHLESS   ·   RETURNING":s.spin&&s.siphon?"BLADESTORM   ·   25% LIFESTEAL":s.spin?"BLADESTORM   ·   +85% SPEED":s.siphon?"SOUL SIPHON   ·   25% LIFESTEAL":"M1 Spectral Slash   ·   R Deathless (Passive)",0,-137,14,k.color,455);
+  else if(f.look.key==="wraith"){
+    const left=Math.max(0,s.deathless-(h.time-f.heroAt));
+    const fury=s.fury||0;
+    label(c,"FURY "+Math.floor(fury)+"/100",-182,-137,12,k.color,105);
+    c.fillStyle="#488874";c.fillRect(-130,-143,152,12);
+    c.fillStyle="#071e1c";c.fillRect(-129,-142,150,10);
+    c.fillStyle="#23ea97";c.fillRect(-129,-142,1.5*fury,10);
+    for(let i=1;i<10;i++){c.fillStyle="#00221f99";c.fillRect(-129+i*15,-142,1,10)}
+    const info=left?"DEATHLESS "+left.toFixed(1)+"s · "+s.souls+" SOULS":
+      s.slashes===2?"EMPOWERED SLASH":"SPECTRAL SLASH  "+(s.slashes||0)+"/3";
+    label(c,info,129,-137,13,left||s.slashes===2?k.color:gold,204);
+  }
   else if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
   else if(s.wrath)label(c,(s.wrath>beamLive?"CHARGING":"THUNDER GOD’S WRATH")+"   ·   STEER WITH AIM",0,-137,14,mint,455);
   else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,gold,455);

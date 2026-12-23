@@ -1383,6 +1383,7 @@ async def on_state(room, player, msg):
         speed=340*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
         elif player.get("dash_end",0)>now:speed=990
+        else:speed*=heroes.dread_factor(room,player,now,player["x"]-old[0],player["y"]-old[1])
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
         d=math.dist(old,position(player))
         if d>budget:
@@ -1471,9 +1472,7 @@ def kill_player(room, victim, attacker):
     if victim.get("bot") or room["mode"] in ("hill",*HERO_MODES):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
     if victim["look"]=="wraith" and room["mode"] in HERO_MODES:
-        revive=combat_time(room)+2
-        victim.update(spin_end=0,revive_at=revive,respawn_at=revive,dodge=False,dash_end=0,
-                      dodge_until=0,rope=None,hook_until=0,caught=None)
+        victim.update(dodge=False,dash_end=0,dodge_until=0,rope=None,hook_until=0,caught=None)
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -1632,8 +1631,19 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     if amount>0 and victim.get("blood_end",0)>combat_time(room):amount=max(1,round(amount*.8))
+    now=combat_time(room)
+    wraith=victim.get("hero_key")=="wraith" and room["mode"] in HERO_MODES and not victim.get("npc")
+    if wraith:heroes.settle_souls(broadcast,room,victim,now)
     before=victim["hp"]
     soaked = absorb(victim, amount)
+    if wraith and (soaked or victim["hp"]<before):
+        victim["combat_at"]=now
+        if not victim["hp"]:
+            if now>=victim["cd"].get("r",0):
+                victim.update(deathless_end=now+3,souls=0)
+                victim["cd"]["r"]=now+heroes.WRAITH["r"][1]
+                broadcast(room,dict(t="hero",kind="deathless",id=victim["id"],x=victim["x"],y=victim["y"]))
+            if now<victim["deathless_end"]:victim["hp"]=1
     if soaked or victim["hp"]<before:victim.pop("disorient",None)
     if victim.get("training_bot"):
         apply_lifesteal(room,attacker,before-victim["hp"],combat_time(room))
@@ -2262,8 +2272,9 @@ def move_bot(room, bot, dt, now):
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
     if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
     for offset in (0,.62,-.62,1.35,-1.35):
-        nx = x + math.cos(angle+offset)*speed*dt
-        ny = y + math.sin(angle+offset)*speed*dt
+        dx,dy=math.cos(angle+offset),math.sin(angle+offset)
+        stride=speed*dt*(1 if bot["dodge"] else heroes.dread_factor(room,bot,now,dx,dy))
+        nx,ny=x+dx*stride,y+dy*stride
         if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         if room.get("repairs"):
             if not deck_clear(room,pos,(nx,ny),RADIUS):continue
@@ -2391,7 +2402,7 @@ def tick_bots(room, dt, now):
         if not bot.get("bot"):
             continue
         if not bot["alive"]:
-            if bot.get("revive_at") or now < bot["respawn_at"]:
+            if now < bot["respawn_at"]:
                 continue
             x,y = respawn_spot(room,bot)
             set_level(bot,bot["level"])
@@ -2421,17 +2432,21 @@ def tick_bots(room, dt, now):
             if bot["look"]=="wick":
                 priority=("r","e","q","s","a")
             elif bot["look"]=="wraith":
-                priority=("q","e","a") if d<240 else ()
+                priority=("q","a","s","e") if d<360 else ()
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             elif bot["look"]=="rift":priority=("move","r","q","e","s","a")
             for slot in priority:
+                if bot["look"]=="wraith":
+                    if slot=="q" and (bot["fury"]<20 or bot["hp"]>heroes.cap(bot)-12):continue
+                    if slot=="s" and d>heroes.WRAITH["s"][2]:continue
+                    if slot=="e" and d<130:continue
                 if bot["look"]=="rift" and slot=="move" and (d<=100 or sum(t>now for t in bot["dashes"])>=2):continue
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
-                if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
+                if slot=="q" and bot["look"]!="wraith" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
@@ -3302,7 +3317,6 @@ async def on_say(room, player, msg):
 
 
 async def on_spawn(room, player, msg):
-    if player.get("revive_at"):return
     if room["mode"] in ("hill",*HERO_MODES) and combat_time(room) < player.get("respawn_at", 0):
         return
     if player["alive"] and player["hp"] > 0:

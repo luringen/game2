@@ -29,7 +29,9 @@ Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
-kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Unbound",hz:148,
+kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread Curse",hz:148,
+  slashHelp:"15 base damage. Every third hit strikes for 160%. +10 Fury per swing that lands.",
+  curseHelp:"Curse nearby enemies for 3s. Retreating slows them by 35%.",
   skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Burst",secondary:"Dark Matter",hz:165,
   move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===1?44:0,0,cd,art])};
@@ -52,9 +54,13 @@ export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
   if(p.look==="wraith"){
-    if(p.hero.spin&&!prev?.spin&&!(g.time-f.spinAt<.3))f.spinAt=g.time-3+p.hero.spin;
-    if(!p.hero.spin&&prev?.spin){f.spinRelease=g.time;f.spinAt=undefined}
-    if(p.hero.revive)f.swordAt=f.spinAt=f.spinRelease=undefined;
+    if(p.hero.spin&&!prev?.spin)f.spinAt=g.time-.4+p.hero.spin;
+    if(prev?.spin&&!p.hero.spin){
+      if(f.isPlayer){f.x=f.tx=p.x;f.y=f.ty=p.y}
+      f.spinAt=undefined;
+    }
+    if(p.hero.deathless)f.deathlessAt=g.time-3+p.hero.deathless;
+    if(!p.hp)f.swordAt=f.spinAt=f.feastAt=f.curseAt=f.deathlessAt=undefined;
   }
   if(p.look==="jarl"&&p.hero.thunder>prev?.thunder){
     // Join the wind-up at the same point as the ground indicator, even on a late snapshot.
@@ -171,7 +177,20 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  if(!h.spin&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
+  // Briefly buffer a weapon skill pressed during contact. A held M1 must
+  // never eat a new Cyclone or Curse input on the same frame.
+  if(key==="wraith"){
+    if(mouse.secondaryTap||touch?.taps.has("Mouse2"))f.queuedBlade={slot:"s",until:g.time+.32};
+    if(!interact&&pressed("KeyE")&&!f.helde)f.queuedBlade={slot:"e",until:g.time+.32,a:f.angle};
+    const queued=f.queuedBlade;
+    if(queued&&g.time>queued.until)f.queuedBlade=null;
+    if(f.queuedBlade&&g.time-(f.swordAt??-1)>=.25&&g.time-(f.curseAt??-1)>=.3){
+      send(queued.slot,queued.a??f.angle);
+      f.queuedBlade=null;
+      f.primaryRetry=g.time+.08;
+    }
+  }
+  if(!h.spin&&!f.queuedBlade&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -203,6 +222,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       send(slot,touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
+    if(key==="wraith"&&slot!=="q")continue;
     if(slot==="e"&&key==="jarl"){
       send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
@@ -221,30 +241,29 @@ export function heroEvent(g,m){
   const color=dark?"#6e66ac":(m.look??f?.look.key)==="king"&&m.slot==="a"?"#ff1242":k?.color||"#ffb274";
   if(m.kind==="wraithCast"&&f){
     if(m.slot==="a"){
-      if(g.time-(f.swordAt??-10)>.55){
-        f.drawSword=g.time;
-        f.swordSide=-1;
-      }
       f.swordAt=g.time;f.swordSide=-(f.swordSide||-1);f.swordAim=m.a;
-      if(f.isPlayer){
-        f.swingVoice=(f.swingVoice||0)%3+1;
-        sfx.playEffect("swing-"+f.swingVoice,.65);
-      }
+      f.empowered=!!m.heavy;
     }else if(m.slot==="e"){
-      f.spinAt=g.time;
-      if(f.isPlayer){
-        sfx.brush(.28,2050,180,.21);
-        sfx.brush(2.94,1270,275,.13);
-      }
-    }else if(m.slot==="q"){
-      g.spark(m.x,m.y,color,9);
-      if(f.isPlayer)sfx.brush(.38,190,1440,.14);
-    }
+      f.spinAt=g.time;f.spinAim=m.a;f.swordAt=undefined;
+    }else if(m.slot==="s"){
+      f.curseAt=g.time;f.swordAt=undefined;
+    }else if(m.slot==="q")f.feastAt=g.time;
+    if(f.isPlayer)sfx.wraithCast(m.slot,m.heavy,f.swordSide);
     return;
   }
-  if(m.kind==="reborn"){
-    g.spark(m.x,m.y,color,24);
-    if(f?.isPlayer)sfx.brush(.65,140,1830,.2);
+  if(m.kind==="soulHit"){
+    g.spark(m.x,m.y,m.heavy?"#bdff91":"#45ffac",m.heavy?12:6);
+    if(f?.isPlayer&&m.first)sfx.wraithCast("hit",m.heavy);
+    return;
+  }
+  if(m.kind==="dreadWave"||m.kind==="feast"||m.kind==="deathless"||m.kind==="soulReturn"){
+    if(f){
+      if(m.kind==="dreadWave")f.dreadWave={...m,at:g.time};
+      else if(m.kind==="deathless")f.deathlessAt=g.time;
+      else f.healPulse=g.time;
+      if(f.isPlayer)sfx.wraithCast(m.kind);
+    }
+    g.spark(m.x,m.y,"#68ffbf",m.kind==="deathless"?16:6);
     return;
   }
   if(m.kind==="trainingKill"){

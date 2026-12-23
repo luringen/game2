@@ -1,6 +1,6 @@
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
-import {bladeFX} from "./wraith.js";
+import {bladeFX,cycloneEcho} from "./wraith.js";
 import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
@@ -63,6 +63,7 @@ in float handWeight;
 uniform vec2 storm;
 uniform bool materials,blood,phased;
 uniform float shadowform;
+uniform vec2 spectral;
 uniform float submerge;
 uniform sampler2D normalMap,metalMap;
 
@@ -229,11 +230,14 @@ void main(){
     float jade=smoothstep(.095,.37,base.g-base.b)*smoothstep(.20,.52,base.g);
     float wave=.5+.5*cos(rest.z*13.-storm.x*6.2);
     float energy=(.24+.25*wave+.34*light.y)*jade;
-    lit+=energy*vec3(.29,1.,.16)+jade*base*.18;
+    lit+=energy*vec3(.18,1.,.38)*(1.+spectral.x*.95+spectral.y*1.35)+jade*base*.18;
     lit+=vec3(.12,.21,.23)*glint*(1.-jade)*rm.y;
   }
   if(storm.y==-5.){
     float soul=smoothstep(.15,.55,base.g-base.r);
+    float eyes=smoothstep(.22,.31,rest.z)*(1.-smoothstep(.52,.61,rest.z))*
+      (1.-smoothstep(.16,.27,abs(rest.x)))*smoothstep(.12,.27,-rest.y);
+    lit+=spectral.y*vec3(.07,1.,.48)*(soul*(.39+eyes*1.8)+rim*rim*.53);
     lit+=soul*vec3(.02,.42,.18)*(.69+.26*sin(storm.x*5.+rest.z*4.)+.4*light.y);
   }
   if(storm.y==6.){
@@ -341,6 +345,7 @@ export async function makeCaptain(hero,game){
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
+  const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
@@ -379,7 +384,8 @@ export async function makeCaptain(hero,game){
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
     const spinAge=t-(f.spinAt??-10);
-    const a=(f.visualAim??f.angle)+(profile.wraith&&spinAge>=0&&spinAge<3?spinAge*Math.PI*4:0);
+    const turn=Math.min(1,Math.max(0,spinAge/.4));
+    const a=(f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
     const motion=move(f,t,a);
     const {pose,power,tip,leap,cut,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
@@ -399,6 +405,7 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
       if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
+      if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
       if(profile.pistol)gl.uniform1f(shadowform,glide);
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
       if(profile.pistol)gl.uniform1f(submerge,drop);
@@ -451,6 +458,7 @@ export async function makeCaptain(hero,game){
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
     }
     if(profile.wraith){
+      if(!game.calm)cycloneEcho(c,f,t,model);
       bladeFX(c,f,motion,t,false,game.calm,scale);
       c.drawImage(model,-104,-112,208,208);
       bladeFX(c,f,motion,t,true,game.calm,scale);
