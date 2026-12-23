@@ -122,10 +122,9 @@ def walk(x,y):
 nav=Navigation(walk)
 nav.step=56
 
-def layout(api):
-    transfer=dict(destination="dm",focus=CENTER,landings=api.DM_CENTERS)
+def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(basin=BASIN,camps=CAMPS,
-            bases=BASES,routes=ROUTES,transfer=transfer)]
+            bases=BASES,routes=ROUTES)]
 
 class Harbor:
     def __init__(self,room):

@@ -46,7 +46,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual({v["camp"]["id"] for v in self.sim.units},{c["id"] for c in harbor.CAMPS})
         self.assertTrue(all(harbor.walk(v["x"],v["y"]) for v in self.sim.units))
         self.assertFalse(harbor.dry(*harbor.CENTER))
-        self.assertEqual(harbor.layout(server)[7]["transfer"]["landings"],server.DM_CENTERS)
+        self.assertNotIn("transfer",harbor.layout()[7])
 
     def encounter(self,role):
         v=next(v for v in self.sim.units if v["npc"]==role)
@@ -148,7 +148,7 @@ class PortTest(unittest.TestCase):
         room["players"]["one"]=server.new_player(room,"one","one",(0,0))
         server.begin_match(room,"harbor",self.now)
         self.assertEqual(len(room["players"]),1)
-        server.begin_match(room,"dm",self.now)
+        server._setup_match(room,"dm",self.now)
         self.assertNotIn("portgame",room)
         self.assertNotEqual(room["deck"],harbor.WALLS)
         self.assertEqual(len(room["battle"].coins),1+len(server.DM_CENTERS)+len(server.DM_HEALS))

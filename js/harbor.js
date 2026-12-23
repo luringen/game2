@@ -72,7 +72,6 @@ function chart(layout){
   c.fillStyle="#8c5838";c.strokeStyle="#e9b56c";c.lineWidth=20;
   const deck=polygon([[3100,2750],[4950,2750],[5500,3300],[4950,3850],[3100,3850]]);
   c.fill(deck);c.stroke(deck);
-  caption(c,"Deathmatch",cx,cy+74,205);
   floor.slice(1).forEach((shape,i)=>{
     c.fillStyle=i%2?"#debf84":world.bases[i>>1].color;c.fill(polygon(shape));
   });

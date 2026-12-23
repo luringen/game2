@@ -103,6 +103,22 @@ class BelowDeck(TestCase):
                     self.assertFalse(sim.blocked(u,v,20),(u,v))
                     self.assertTrue(sim.valid_gate(u,v),(u,v))
 
+    def test_only_harbor_can_leave_the_lobby(self):
+        room=server.fresh_room()
+        p=server.new_player(room,"one","one",(2300,420),look="jarl")
+        room["players"]["one"]=p
+        for mode in ("dm","dm2"):
+            asyncio.run(server.on_mode(room,p,dict(mode=mode)))
+            self.assertFalse(room.get("invite"))
+            server.begin_match(room,mode,100)
+            self.assertEqual(room["phase"],"hub")
+            room.update(invite=99,ready={"one"},proposal=mode)
+            server.resolve_invite(room,100)
+            self.assertEqual(room["phase"],"hub")
+        asyncio.run(server.on_mode(room,p,dict(mode="harbor")))
+        self.assertTrue(room["invite"])
+        self.assertEqual(room["proposal"],"harbor")
+
     def test_shared_lobby_and_private_matches(self):
         async def run():
             async def join(i):
@@ -116,7 +132,7 @@ class BelowDeck(TestCase):
             hub=server.below_deck()
             now=server.time.monotonic()
             server.update_match(hub,.05,now)
-            hub.update(invite=now+20,ready=set(ids[:3]),proposal="dm")
+            hub.update(invite=now+20,ready=set(ids[:3]),proposal="harbor")
             await join(14)
             server.resolve_invite(hub,now)
             self.assertEqual(len(hub["players"]),15)
@@ -196,7 +212,7 @@ class PausedSkills(TestCase):
             sim.tick(.2,sim.now)
             state=heroes.public(p,sim.now)
             self.assertEqual((state["cds"],state["sniper"],state["dash"],state["hook"]),([0]*4,0,[],0))
-        server.begin_match(room,"dm",sim.now)
+        server._setup_match(room,"dm",sim.now)
         match=room["battle"]
         match.now=room["started"]
         match.cast(p,"q",0)
@@ -273,7 +289,7 @@ class GrandHall(TestCase):
     def setUp(self):
         self.room=server.fresh_room()
         self.room["bot_limit"]=4
-        server.begin_match(self.room,"dm2",2000)
+        server._setup_match(self.room,"dm2",2000)
         self.battle=self.room["battle"]
         self.room["phase"]="play"
 
@@ -468,7 +484,7 @@ class Deathmatch(TestCase):
             p=server.new_player(self.room,key,key,(0,0))
             p.update(look=key,bot=True)
             self.room["players"][key]=p
-        server.begin_match(self.room,"dm",self.now)
+        server._setup_match(self.room,"dm",self.now)
         self.now+=server.READY+.1
         server.update_match(self.room,.05,self.now)
         self.sim=self.room["battle"]
@@ -1974,7 +1990,7 @@ class Deathmatch(TestCase):
         p=server.new_player(room,"one","One",(0,0))
         p.update(look="hex")
         room["players"]["one"]=p
-        server.begin_match(room,"dm",self.now)
+        server._setup_match(room,"dm",self.now)
         self.now+=server.READY+.1
         server.update_match(room,.05,self.now)
         self.assertEqual(server.snap_of(room)["match"]["items"],[])

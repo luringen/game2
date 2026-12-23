@@ -195,7 +195,9 @@ def wall_boxes(width=WORLD_W):
     )
 
 
-MODES = ("harbor","dm","dm2")
+MODES = ("harbor",)
+# Combat rules are also exercised by the archived arena simulations.
+HERO_MODES = (*MODES,"dm","dm2")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
 HALL_W,HALL_H=HALL["width"],HALL["height"]
 WIDE = ("ctf", "hill")
@@ -928,7 +930,7 @@ def match_blob(room):
     return {
         "e": round(elapsed, 3),
         "port":room["portgame"].snapshot(now) if room.get("portgame") else None,
-        "layout":harbor.layout(sys.modules[__name__]) if room.get("portgame") and phase=="ready" else None,
+        "layout":harbor.layout() if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         "proposal":room.get("proposal",""),"control":room.get("control",""),
@@ -1091,7 +1093,7 @@ async def ensure_packs():
     while True:
         await asyncio.sleep(0.25)
         for room in list(rooms.values()):
-            if room["mode"] in MODES:continue
+            if room["mode"] in HERO_MODES:continue
             changed = False
             for pack in room["packs"]:
                 if pack["ready"]:
@@ -1398,7 +1400,7 @@ def kill_player(room, victim, attacker):
     if room["mode"]=="dm" and room["phase"]=="play" and victim["level"]>=3 and room.get("battle"):
         now=combat_time(room)
         room["battle"].coins.append(dict(x=victim["x"],y=victim["y"],at=now,expires=now+8))
-    if victim.get("hero_key") and room["mode"] in MODES:heroes.lose(victim)
+    if victim.get("hero_key") and room["mode"] in HERO_MODES:heroes.lose(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     if victim.get("timeline"):victim["timeline"].clear()
     victim.update(rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
@@ -1408,7 +1410,7 @@ def kill_player(room, victim, attacker):
     victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
     if victim.get("bot") or room["mode"] in ("hill","dm","dm2","harbor"):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
-    if victim["look"]=="wraith" and room["mode"] in MODES:
+    if victim["look"]=="wraith" and room["mode"] in HERO_MODES:
         revive=combat_time(room)+2
         victim.update(spin_end=0,revive_at=revive,respawn_at=revive,dodge=False,dash_end=0,
                       dodge_until=0,rope=None,hook_until=0,caught=None)
@@ -1578,7 +1580,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     source=source or ("knife" if knife else "pistol")
     if attacker and victim is not attacker and room["phase"]=="play":
         now=combat_time(room)
-        if room["mode"] in MODES:
+        if room["mode"] in HERO_MODES:
             heroes.credit(room,attacker,victim,before-victim["hp"],now,not victim["hp"] and bounty_target(room)==victim["id"])
         attacker["damage"]=attacker.get("damage",0)+before-victim["hp"]+soaked
         apply_lifesteal(room,attacker,before-victim["hp"],now)
@@ -1926,7 +1928,7 @@ def reset_match(room, now):
     room["phase"] = "play"
     room["ult"] = ""
     room["ult_until"] = 0.0
-    room["items"] = [] if room["mode"] in MODES else make_items(room)
+    room["items"] = [] if room["mode"] in HERO_MODES else make_items(room)
     room["coins"] = place_coins()
     for i, player in enumerate(room["players"].values()):
         spot = spawns(room)[i % len(spawns(room))]
@@ -2336,7 +2338,7 @@ def tick_bots(room, dt, now):
         if now<bot.get("root",0) or heroes.disoriented(bot,now):continue
         if now >= bot["think"]:plan_bot(room,bot,now)
         if not heroes.stationary(bot,now):move_bot(room,bot,dt,now)
-        for i, spot in enumerate(() if room["mode"] in MODES else pack_spots(room)):
+        for i, spot in enumerate(() if room["mode"] in HERO_MODES else pack_spots(room)):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
         if bot["level"] < MAX_LEVEL:
@@ -2394,11 +2396,8 @@ def resolve_invite(room,now):
     if now<room["invite"] and len(ready)<min(MATCH_SIZE,len(players)):
         return
     room.update(invite=0,ready=set())
-    if not ready:
+    if not ready or mode not in MODES:
         broadcast(room,snap_of(room))
-        return
-    if mode not in MODES and len(ready)<2 and not room["bot_limit"]:
-        broadcast(room,dict(t="notice",text="Invite another player or enable bots."))
         return
     if room is rooms.get(HUB_CODE) or len(ready)<len(players):
         code=secrets.token_hex(6)
@@ -2419,6 +2418,10 @@ def resolve_invite(room,now):
 
 def begin_match(room, mode, now):
     if mode not in MODES:return
+    _setup_match(room,mode,now)
+
+
+def _setup_match(room,mode,now):
     room.pop("portgame",None)
     room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode=="dm2" else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
@@ -2435,7 +2438,7 @@ def begin_match(room, mode, now):
     room["started"] = now+READY
     room["ult"] = ""
     room["ult_until"] = 0.0
-    room["items"] = [] if room["mode"] in MODES else make_items(room)
+    room["items"] = [] if room["mode"] in HERO_MODES else make_items(room)
     room["ctf_score"] = {"blue": 0, "red": 0}
     room["flags"] = fresh_flags()
     room["result"] = None
@@ -2661,7 +2664,7 @@ def update_match(room, dt, now):
     history=room["history"]
     if not history or now-history[-1][0]>=.045:
         save_moment(room,now)
-    if room["mode"] in MODES:room["battle"].tick(dt,now)
+    if room["mode"] in HERO_MODES:room["battle"].tick(dt,now)
     tick_combat(room,dt,now)
     if room.get("ult") and now > room.get("ult_until", 0):
         room["ult"] = ""
@@ -3298,35 +3301,6 @@ CONSOLE_COMMANDS = {"lobby": restart_lobby}
 
 def console_message(room, player, msg):
     name = msg.get("command")
-    if name=="monster":return
-    if name=="10":
-        now=time.monotonic()
-        if room["place"]!="arena" or room["mode"]!="dm" or room["phase"]!="play" or room["deadline"]<=now:
-            enqueue(player,dict(t="console",text="Requires an active Deathmatch."))
-            return
-        room["participants"]=set()
-        room["deadline"]=now+10
-        snap=snap_of(room)
-        snap["match"]["timerReset"]=True
-        broadcast(room,snap)
-        enqueue(player,dict(t="console",text="10 seconds left in Deathmatch."))
-        return
-    if name in ("restart","monster"):
-        if room["phase"]=="result" or (room["place"]=="arena" and room["mode"]!="dm"):
-            enqueue(player,dict(t="console",text="Select a mode at Start Game."))
-            return
-        now=time.monotonic()
-        if room["phase"]=="hub" and (len(room["players"])>1 or room is rooms.get(HUB_CODE)):
-            if not room.get("invite"):
-                room.update(invite=now+20,proposal="dm" if name=="restart" else "monster",ready={player["id"]})
-                broadcast(room,snap_of(room))
-            return
-        if name=="monster" and len(room["players"])<2 and room["bot_limit"]==0:
-            enqueue(player,dict(t="console",text="Set bot1 or higher to test solo."))
-            return
-        begin_match(room,"monster" if name=="monster" else "dm",now)
-        enqueue(player,dict(t="console",text="Monster phase starting." if name=="monster" else "Restarting Deathmatch."))
-        return
     if room.get("portgame"):return
     if name in ("bot0", "bot1", "bot2", "bot3"):
         limit = room["bot_limit"] = int(name[-1])
@@ -3688,7 +3662,7 @@ async def main():
         server = await asyncio.start_server(handle, host, PORT)
     except OSError as error:
         raise SystemExit(f"Cannot listen on {host}:{PORT}. Check for another running server. {error}") from error
-    print(f"Hero Arena v{HERO_PROTOCOL} | Dead Man's Harbor + Deathmatch {DM_W} x {DM_H}", flush=True)
+    print(f"Hero Arena v{HERO_PROTOCOL} | Dead Man's Harbor", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Local game: http://127.0.0.1:{PORT}/", flush=True)
     if not LOCAL_ONLY:
