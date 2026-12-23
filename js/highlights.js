@@ -344,7 +344,7 @@ function deck(c,w,h,r,dt,age){
     c.save();lift(c,f);motion(c,f,time);
     if(f.bounty)drawOrbits(c,f,g.matchTime,g.calm);
     if(f.monster)drawBoss(c,g,f);
-    else drawCharacter(c,f,g.time,g.sky,1);
+    else drawCharacter(c,f,g.time,g.sky,1,g.room.temple?.heroScale);
     if(f.wall)barrier(c,f,time,g.calm);
     c.restore();
   }

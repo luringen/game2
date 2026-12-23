@@ -2483,7 +2483,7 @@ function moonStaff(c,kind,cycle,t){
   return size;
 }
 
-export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
+export function drawCharacter(ctx, f, time, sky=null, zoom=null, size=1) {
   if (f.respawn > 0) return;
   // World passes supply camera zoom. Keep portraits and menu previews at native size.
   const worldScale=zoom==null?1:1.32;
@@ -2493,10 +2493,12 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
   const grounded=f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
-  const groundY=f.y+(grounded?25:31)*worldScale;
   const bodyScale=f.look.key==="wraith"?profiles.wraith.bodyScale:1;
-  const shadowScale=worldScale*bodyScale;
-  contact(ctx,f.x+6*bodyScale,groundY,42*shadowScale,17*shadowScale,grounded?.58:.48);
+  // Scale around the projected torso so the silhouette stays centred on the hitbox.
+  const shiftY=(size-1)*(grounded?23:40)*bodyScale;
+  const groundY=f.y+shiftY+(grounded?25:31)*worldScale*size;
+  const shadowScale=worldScale*bodyScale*size;
+  contact(ctx,f.x+6*bodyScale*size,groundY,42*shadowScale,17*shadowScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*shadowScale,10*shadowScale,grounded?.4:.25);
   const dashAngle=Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x));
   if(f.dodgeT>0&&f.look.key==="jarl")windTrail(ctx,f,time,dashAngle,true);
@@ -2559,15 +2561,15 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
 
   ctx.fillStyle = "rgba(50,35,20,0.2)";
   ctx.beginPath();
-  const ringY=grounded?groundY:f.y+16;
-  ctx.ellipse(f.x, ringY, 18, 8, 0, 0, Math.PI * 2);
+  const ringY=grounded?groundY:f.y+shiftY+16*size;
+  ctx.ellipse(f.x, ringY, 18*size, 8*size, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = f.isPlayer ? "#fffaf0" : look.body;
   ctx.globalAlpha *= f.isPlayer ? 0.95 : 0.4;
   ctx.lineWidth = f.isPlayer ? 3 : 2;
   ctx.beginPath();
-  ctx.ellipse(f.x, ringY, 22, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x, ringY, 22*size, 9*size, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
@@ -2599,9 +2601,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const angle=f.visualAim??f.angle;
   const pitch=Math.sin(angle),side=Math.cos(angle);
   const behind=pitch<-.44 && !(f.knifeT>0||f.saber&&time-f.swingAt<.56);
-  // Grow around the feet so the models stay planted over their shadows.
-  const modelScale=(zoom<1 ? 1.15 : 1)*worldScale;
-  const footOffset=32*(worldScale-1);
+  const modelScale=(zoom<1 ? 1.15 : 1)*worldScale*size;
+  const footOffset=32*(worldScale-1)*size-shiftY;
   ctx.translate(0,-footOffset);
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
@@ -2657,11 +2658,13 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
 
   if (!f.name) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
-  const plateY=f.y-lift-14*liftOff-(headroom-85*(1-bodyScale))*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);
-  // Preserve label, health and shield sizes around the projected head anchor.
+  const clearance=(1-size)*24+(f.hero?.disoriented?24:0);
+  const plateY=f.y-lift-14*liftOff-(headroom-85*(1-bodyScale))*modelScale-footOffset-clearance/zoom;
+  // Keep the label legible on smaller models, independent of camera zoom.
+  const plateScale=Math.max(.9,size)/zoom;
   ctx.save();
   ctx.translate(f.x,plateY);
-  ctx.scale(1/zoom,1/zoom);
+  ctx.scale(plateScale,plateScale);
   ctx.translate(-f.x,-plateY);
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
   const choosing=f.isPlayer&&f.vortexChoice>time&&f.hero?.vortices?.length;
@@ -2708,16 +2711,17 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.textAlign="center";ctx.textBaseline="middle";
   const tint=kits[look.key]?.color||look.body;
   const tag=f.level>1?"LV "+f.level+"  "+f.name:f.name;
+  const tagWidth=164*size;
   ctx.font="bold 14px Georgia, serif";
   ctx.lineJoin="round";ctx.lineWidth=4;ctx.strokeStyle="#091720";
   if(Number.isFinite(f.rating)){
     const [,color,symbol]=rankOf(f.rating);
-    const x=f.x-Math.min(164,ctx.measureText(tag).width)/2-11;
+    const x=f.x-Math.min(tagWidth,ctx.measureText(tag).width)/2-11;
     ctx.strokeText(symbol,x,plateY);ctx.fillStyle=color;ctx.fillText(symbol,x,plateY);
   }
-  ctx.strokeText(tag,f.x,plateY,164);
+  ctx.strokeText(tag,f.x,plateY,tagWidth);
   ctx.fillStyle=f.isPlayer?"#ffe680":tint;
-  ctx.fillText(tag,f.x,plateY,164);
+  ctx.fillText(tag,f.x,plateY,tagWidth);
 
   const bw=f.isPlayer?82:62,bh=f.isPlayer?7:4;
   const bx=f.x-bw/2,by=plateY+9;

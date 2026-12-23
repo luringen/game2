@@ -3362,7 +3362,7 @@ export class Game {
       maxHp: 100,
       respawn: 0,
       moving: false,
-    }, this.time,null,this.combatZoom);
+    }, this.time,null,this.combatZoom,this.room.temple?.heroScale);
     ctx.restore();
     const ring = (1 - fade) * 46 + 12;
     ctx.save();
@@ -3585,7 +3585,7 @@ export class Game {
           drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
-        }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
+        }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom,this.room.temple?.heroScale);
         if(indoor)hallFire(ctx,f,this,false);
         else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
