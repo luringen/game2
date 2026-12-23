@@ -3,7 +3,6 @@ import {shipEffects} from "./lounge-shaders.js";
 import {pbr} from "./pbr-shading.js";
 
 import {nightLights,conductor} from "./ship-radiance.js";
-import {lobby2} from "./lobby-plan.js";
 const shipLight=`
 float roomAO(vec2 p){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
@@ -258,13 +257,12 @@ void main(){
   // A cool edge catches the iron bindings and upper ridges of the spars.
   float edge=smoothstep(.48,.97,1.-dot(m.n,eye));
   light+=gain_moon*vec3(.19,.28,.59)*edge*(.23+.6*m.metal);
-  ${lobby2?`
   // Soft deck-side fill on the iron, brass, leather and sail embroidery.
-  if(pos.z>3.){
+  if(duelDeck&&pos.z>3.){
     light+=direct(m,eye,normalize(vec3(-.25,.48,.84)),vec3(1.34,.83,.4))*contact;
     light+=m.metal*edge*vec3(.3,.15,.043);
     if(kind==25)light+=m.color*vec3(.72,.41,.13);
-  }`:""}
+  }
   light+=currents(m,eye);
   if(kind>=32&&abs(pos.x-vaultCenter.x)<160.){
     // Occlusion inside the case, moving glints on the coin stacks and
@@ -373,7 +371,7 @@ void main(){
     float cell=(p.x-328.)/696.;
     float id=floor(cell)+.5*sign(p.y-670.);
     vec3 mirrored=mix(shoreHue(id),shoreHue(id+1.),smoothstep(.2,.8,fract(cell)));
-    sea+=mirrored*gain_railPools*exp(-d*.009)*(.02+.46*crest);
+    sea+=mirrored*gain_railPools*(duelDeck?.32:1.)*exp(-d*.009)*(.02+.46*crest);
     vec2 bow=(screen-vec2(5610.,1040.))/vec2(304.,384.);
     sea+=gain_kraken*hue_teal*exp(-dot(bow,bow))*(.108+1.7*crest)*tidePulse(4.);
     // The portholes share their arc-length phase with the water mesh.

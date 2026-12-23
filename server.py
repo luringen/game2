@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 34
+HERO_PROTOCOL = 35
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -32,7 +32,6 @@ LOOKS = ("jarl","rift","wick","ember","corsair","king","wraith")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
-SECOND_HUB_CODE = "03"
 MATCH_SIZE = 4
 BLUE_BERTH = ((615,170),(786,246),(615,246),(786,170))
 TEAM_SPAWNS = {"blue": BLUE_BERTH, "red": tuple((2800-x,1344-y) for x,y in BLUE_BERTH)}
@@ -59,6 +58,10 @@ def cabin_data(filename):
     return json.loads(source.split("=",1)[1].strip().rstrip(";"))
 
 CABIN=cabin_data("cabin.js")
+DECK=cabin_data("cabin2.js")
+HUB_SEATS=[(s["x"]+s["w"]/2+(15*s["turn"] if s["turn"] else offset),
+            s["y"]+s["h"]/2+(offset if s["turn"] else 15*s["faceY"]))
+           for s in CABIN["sofas"] for offset in ([-79,0,79] if s.get("places")==3 else [0])]
 def ship_planes(ship):
     # Same two rounding passes as js/ship.js. Convex inward planes also
     # cover the previously unused negative Y coordinates behind the cabin.
@@ -80,43 +83,31 @@ CAPTAINS_VAULT=tuple(SHIP["vault"])
 # adjoining stern positions only when someone is already standing there.
 HUB_SPAWNS=tuple((x,SHIP["axis"]+dy) for x in (350,270,190)
                  for dy in (0,-110,110,-220,220,-330,330))
-
-class LobbyPlan:
-    """Precompute the same static footprints as js/lobby-plan.js and js/map.js."""
-    def __init__(self, data):
-        self.bots=data["practiceBots"]
-        self.rear_shift=data.get("rearShift",0)
-        self.seats=[]
-        furniture=[(x,y-rise,w,h+rise) for x,y,w,h,rise in data["tables"]]
-        for s in data["sofas"]:
-            x,y,w,h,turn=(s[k] for k in ("x","y","w","h","turn"))
-            bend=s.get("bend",0)
-            for offset in ([-79,0,79] if s["places"]==3 else [0]):
-                u=turn*(15+bend*(offset*2/h)**2) if turn else offset
-                v=offset if turn else 15*s["faceY"]
-                self.seats.append((x+w/2+u,y+h/2+v))
-            if bend:
-                furniture.extend((x+turn*bend*((i-3.5)/4)**2,y+i*h/8,w,h/8) for i in range(8))
-            else:
-                furniture.append((x,y,w,h))
-        if "gunCover" in data:
-            guns=tuple((x+u,y+v,w,h) for x,y,_ in data["battery"] for u,v,w,h in data["gunCover"])
-        else:
-            guns=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
-        rise=data.get("freightRise",0)
-        cargo=tuple((x,y-rise,w,h+rise) for x,y,w,h in data.get("freight",SHIP["cargo"]))
-        walls=tuple(map(tuple,data["range"].values()))
-        self.no_hook=walls+tuple(b for b in furniture if b[0]>=data["range"]["north"][0])+guns
-        self.cover=(walls+tuple(map(tuple,data["quarter"].values()))+guns+cargo+(CAPTAINS_VAULT,)
-                    +tuple(map(tuple,data["walls"]))+tuple(furniture))
+# Both maps use the same hull. Derive cover and hook rules from each
+# layout so the match has no lingering lounge or training collisions.
+def ship_layout(data):
+    furniture=tuple((x,y-rise,w,h+rise) for x,y,w,h,rise in data["tables"])
+    furniture+=tuple((s["x"],s["y"],s["w"],s["h"]) for s in data.get("sofas",()))
+    if "gunCover" in data:
+        guns=tuple((x+u,y+v,w,h) for x,y,_ in data["battery"] for u,v,w,h in data["gunCover"])
+    else:
+        guns=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
+    rise=data.get("freightRise",0)
+    cargo=tuple((x,y-rise,w,h+rise) for x,y,w,h in data.get("freight",SHIP["cargo"]))
+    walls=tuple(map(tuple,data["range"].values()))
+    no_hook=walls+tuple(b for b in furniture if b[0]>=data["range"]["north"][0])+guns+(CAPTAINS_VAULT,)
+    cover=(walls+tuple(map(tuple,data["quarter"].values()))+guns+cargo+(CAPTAINS_VAULT,)
+           +tuple(map(tuple,data["walls"]))+furniture)
+    return cover,no_hook
 
 
-LOBBIES={HUB_CODE:LobbyPlan(CABIN),SECOND_HUB_CODE:LobbyPlan(cabin_data("cabin2.js"))}
-HUB_SEATS=LOBBIES[HUB_CODE].seats
-CABIN_COVER=LOBBIES[HUB_CODE].cover
-
-def lobby_plan(room):
-    return LOBBIES[room.get("hub_code",HUB_CODE)]
+CABIN_COVER,CABIN_NO_HOOK=ship_layout(CABIN)
+DECK_COVER,DECK_NO_HOOK=ship_layout(DECK)
+DECK_SPAWNS=tuple(map(tuple,DECK["spawns"]))
+SHIP_LEFT=min(x for x,y,nx,ny in SHIP_PLANES)
+SHIP_RIGHT=max(x for x,y,nx,ny in SHIP_PLANES)
+SHIP_TOP=min(y for x,y,nx,ny in SHIP_PLANES)
+SHIP_BOTTOM=max(y for x,y,nx,ny in SHIP_PLANES)
 
 
 def off_ship(x,y,r):
@@ -234,7 +225,7 @@ def wall_boxes(width=WORLD_W):
     )
 
 
-MODES = ("harbor",)
+MODES = ("harbor","deck")
 # Combat rules are also exercised by the archived arena simulations.
 HERO_MODES = (*MODES,"dm","dm2")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
@@ -246,14 +237,16 @@ FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPO
 HILL_PACKS = FORT_PACKS+((1400,982),)
 HILL_NORTH = FORT_PACKS+((1400,362),)
 def pack_spots(room):
-    if room["mode"] in ("harbor","dm2"):return ()
+    if room["mode"] in ("harbor","dm2","deck"):return ()
     if room["mode"]=="hill":return HILL_NORTH if room.get("north_pack") else HILL_PACKS
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
 def arena_x(room):
+    if room["mode"]=="deck":return SHIP_LEFT
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
+    if room["mode"]=="deck":return SHIP_RIGHT-SHIP_LEFT
     if room["mode"]=="dm2":return HALL_W
     if room['mode']=='dm':return DM_W
     return FORT_WIDTH if room["mode"] in WIDE else WORLD_W
@@ -373,15 +366,18 @@ DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             *DM_TIMBER,*DM_HOOK_WALLS,*DM_BASTIONS,*platform_walls())
 
 def arena_height(room):
+    if room["mode"]=="deck":return SHIP_BOTTOM-SHIP_TOP
     if room["mode"]=="dm2":return HALL_H
     if room["mode"]=="harbor":return harbor.HEIGHT
     return DM_H if room["mode"]=="dm" else WORLD_H
 
 def spawns(room):
+    if room["mode"]=="deck":return DECK_SPAWNS
     if room["mode"]=="dm2":return HALL["spawns"]
     return DM_SPAWNS if room["mode"]=="dm" else SPAWNS
 
 def horizontal_limits(mode):
+    if mode=="deck":return SHIP_LEFT,SHIP_RIGHT
     if mode=="dm2":return WALL,HALL_W-WALL
     if mode=="harbor":return 0,harbor.SIZE
     if mode=="dm":
@@ -408,6 +404,7 @@ def circle_hits(x, y, r, box):
 
 FIELDS = {mode: (*wall_boxes(FORT_WIDTH), *pieces) for mode,pieces in COVER.items()}
 
+FIELDS["deck"]=DECK_COVER
 FIELDS["dm"]=DM_FIXED+CARGO
 FIELDS["dm2"]=((0,0,HALL_W,WALL),(0,HALL_H-WALL,HALL_W,WALL),
                (0,0,WALL,HALL_H),(HALL_W-WALL,0,WALL,HALL_H),
@@ -417,6 +414,7 @@ def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
 
 def room_blocked(room,x,y,r):
+    if room["mode"]=="deck" and ship_contact(x,y,r):return True
     if room["mode"]=="dm" and outside_hull(x,y,r):return True
     return any(circle_hits(x,y,r,b) for b in blockers(room))
 
@@ -459,6 +457,7 @@ def repair_deck(room,now):
         refresh_deck(room)
 
 def point_blocked(x, y, r=16, mode="monster"):
+    if mode=="deck" and ship_contact(x,y,r):return True
     if mode=="dm" and outside_hull(x,y,r):return True
     return any(circle_hits(x, y, r, box) for box in FIELDS.get(mode,BLOCKERS))
 
@@ -505,7 +504,7 @@ def set_level(player, level):
 
 
 def in_lagoon(x, y, r=0,mode="monster"):
-    if mode in ("dm","dm2"):return False
+    if mode in ("dm","dm2","deck"):return False
     for lx, ly, rx, ry in LAGOONS:
         dx = (x - lx) / (rx+r*.65)
         dy = (y - ly) / (ry+r*.65)
@@ -805,7 +804,7 @@ def combat_time(room,real=None):
     return real-.75*clamp(real-room["deadline"],0,3)
 
 def storm_tick(room,now):
-    if room["mode"] in ("harbor","dm2"):return
+    if room["mode"] in ("harbor","dm2","deck"):return
     remaining=room["deadline"]-now
     duration=75 if room["mode"]=="dm" else STORM_DURATION
     start=150 if room["mode"]=="dm" else (180 if remaining>duration else duration)
@@ -1247,10 +1246,10 @@ def fill_bots(room, now):
         heroes.reset(bot)
 
 
-def below_deck(code=HUB_CODE):
-    if code not in rooms:
-        rooms[code]=dict(fresh_room(),hub_code=code)
-    return rooms[code]
+def below_deck():
+    if HUB_CODE not in rooms:
+        rooms[HUB_CODE]=fresh_room()
+    return rooms[HUB_CODE]
 
 
 def hub_spawn(room):
@@ -1276,8 +1275,8 @@ async def on_hello(session, writer, msg, host):
            for r in rooms.values() for q in r["players"].values()):
         await send_json(writer,dict(t="error",msg="Account already playing."))
         return
-    code=SECOND_HUB_CODE if msg.get("lobby")==2 else HUB_CODE
-    room=below_deck(code)
+    code=HUB_CODE
+    room=below_deck()
     spot=hub_spawn(room)
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot,look=msg["look"])
@@ -1293,8 +1292,7 @@ async def on_hello(session, writer, msg, host):
         "heroProtocol": HERO_PROTOCOL,
         "id": pid,
         "room": code,
-        "lobby": 2 if code==SECOND_HUB_CODE else 1,
-        "share": f"{origin}/"+("?lobby=2" if code==SECOND_HUB_CODE else ""),
+        "share": f"{origin}/",
         "players": [public_player(room, p) for p in room["players"].values()],
         "packs": public_packs(room),
         "place": room.get("place") or "hub",
@@ -1352,7 +1350,6 @@ async def on_state(room, player, msg):
     if room["phase"]=="chase" and msg.get("life")!=player["life"]:
         return  # Ignore stale movement in transit from a previous spawn.
     if room.get("place") == "hub":
-        plan=lobby_plan(room)
         x,y=num(msg.get("x"),old[0]),num(msg.get("y"),old[1])
         # Sent positions are rounded to the closest unit. Leave that subpixel
         # tolerance for sliding against a curve without losing state updates.
@@ -1360,7 +1357,7 @@ async def on_state(room, player, msg):
         if heroes.flying(player,now):
             blocked=off_ship(x,y,r)
         else:
-            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in plan.cover)
+            blocked=ship_contact(x,y,r) or any(circle_hits(x,y,r,b) for b in CABIN_COVER)
         if not blocked:
             player["x"],player["y"]=x,y
         # The vault is scenery. Only the case has a collision footprint.
@@ -1369,7 +1366,7 @@ async def on_state(room, player, msg):
         if type(msg.get("useVault")) is bool and circle_hits(*position(player),95,CAPTAINS_VAULT):
             room["vault_user"]=player["id"] if msg["useVault"] else None
         seat=msg.get("seat")
-        if type(seat) is int and 0<=seat<len(plan.seats) and math.dist(position(player),plan.seats[seat])<110 and not any(
+        if type(seat) is int and 0<=seat<len(HUB_SEATS) and math.dist(position(player),HUB_SEATS[seat])<110 and not any(
                 other is not player and other.get("seat")==seat for other in room["players"].values()):
             player["seat"]=seat
         else:
@@ -1378,7 +1375,8 @@ async def on_state(room, player, msg):
         left, right = horizontal_limits(room["mode"])
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
-        player["y"] = clamp(num(msg.get("y"), player["y"]), WALL + radius, arena_height(room) - WALL - radius)
+        top,bottom=(SHIP_TOP,SHIP_BOTTOM) if room["mode"]=="deck" else (WALL,arena_height(room)-WALL)
+        player["y"] = clamp(num(msg.get("y"), player["y"]), top + radius, bottom - radius)
     if room["phase"]=="play":
         # Token bucket absorbs packet jitter but only server-approved mobility
         # can exceed running speed for sustained movement.
@@ -1397,6 +1395,8 @@ async def on_state(room, player, msg):
                 if any(not harbor.dry(old[0]+(player["x"]-old[0])*i/steps,
                                       old[1]+(player["y"]-old[1])*i/steps) for i in range(1,steps+1)):
                     player["x"],player["y"]=old
+            elif room["mode"]=="deck" and off_ship(*position(player),RADIUS):
+                player["x"],player["y"]=old
             elif room["mode"]=="dm" and outside_hull(*position(player),RADIUS):
                 player["x"],player["y"]=old
         elif room.get("portgame"):
@@ -1412,7 +1412,7 @@ async def on_state(room, player, msg):
     if room["mode"]=="ctf" and room["phase"]=="play":vault_crossing(player,old,now)
     player["a"] = num(msg.get("a"), player["a"])
     rope=msg.get("rope")
-    if room.get("place")=="hub" and isinstance(rope,list) and len(rope)==2:
+    if (room.get("place")=="hub" or room["mode"]=="deck") and isinstance(rope,list) and len(rope)==2:
         tip=[num(v) for v in rope]
         player["rope"]=None if off_ship(*tip,0) else tip
     else:
@@ -1468,7 +1468,7 @@ def kill_player(room, victim, attacker):
     victim.update(active=0,gold=False,pull=None,root=0)
     heroes.clear_darkness(victim)
     victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
-    if victim.get("bot") or room["mode"] in ("hill","dm","dm2","harbor"):
+    if victim.get("bot") or room["mode"] in ("hill",*HERO_MODES):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
     if victim["look"]=="wraith" and room["mode"] in HERO_MODES:
         revive=combat_time(room)+2
@@ -2087,6 +2087,7 @@ BOT_WEAPONS = {
 
 
 def walkable(x, y, mode="dm"):
+    if mode=="deck":return not point_blocked(x,y,RADIUS,mode)
     lo,hi=horizontal_limits(mode)
     if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= arena_height({"mode":mode})-WALL-RADIUS):
         return False
@@ -2098,7 +2099,7 @@ def walkable(x, y, mode="dm"):
 
 
 navigation = Navigation(walkable)
-routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in (*WIDE,"dm2")}
+routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in (*WIDE,"dm2","deck")}
 
 
 def beast_path(x,y,mode="monster"):
@@ -2114,12 +2115,12 @@ def clear_shot(room, start, end, ignore=None):
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
-    if room.get("phase")=="hub":
+    if room.get("phase")=="hub" or room.get("mode")=="deck":
         if off_ship(*start,0) or off_ship(*end,0):return False
         for u,v,r in SHIP_BASES:
             t=clamp(((u-x)*dx+(v-y)*dy)/(dx*dx+dy*dy or 1),0,1)
             if (x+t*dx-u)**2+(y+t*dy-v)**2<r*r:return False
-    for box in (lobby_plan(room).cover if room.get('phase')=='hub' else blockers(room)):
+    for box in (CABIN_COVER if room.get('phase')=='hub' else blockers(room)):
         if box is ignore:continue
         if len(box)==6:
             cx,cy,w,h,c,s=box
@@ -2187,7 +2188,7 @@ def plan_bot(room, bot, now):
         bot["dodge_ready"] = now+heroes.dash_cd(bot["level"],bot["look"])
 
     supplies = []
-    if room["mode"] in ("dm","dm2"):
+    if room["mode"] in ("dm","dm2","deck"):
         for item in room["battle"].coins:
             if now<item["at"] or now>=item.get("expires",now+1):continue
             if item.get("heal"):
@@ -2459,12 +2460,11 @@ def resolve_invite(room,now):
     if not ready or mode not in MODES:
         broadcast(room,snap_of(room))
         return
-    if any(room is rooms.get(code) for code in LOBBIES) or len(ready)<len(players):
+    if room is rooms.get(HUB_CODE) or len(ready)<len(players):
         code=secrets.token_hex(6)
         arena=rooms[code]=fresh_room()
         arena["bot_limit"]=room["bot_limit"]
         arena["return_to"]=next(iter(players.values()))["session"]["room"]
-        arena["hub_code"]=room.get("hub_code",HUB_CODE)
         for pid in list(players):
             if pid in ready:
                 # Detach training effects before the same player enters combat.
@@ -2484,7 +2484,7 @@ def begin_match(room, mode, now):
 
 def _setup_match(room,mode,now):
     room.pop("portgame",None)
-    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode=="dm2" else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["north_pack"]=False
@@ -2506,6 +2506,7 @@ def _setup_match(room,mode,now):
     room["starting"] = False
     players = list(room["players"].values())
     for i, p in enumerate(players):
+        p.pop("seat",None)
         p.update(brine=0,stun_end=0,vortex_safe=0,gate_at=0)
         p.update(drain_end=0,tide_until=0,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
         p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
@@ -2594,7 +2595,7 @@ def final_score(room):
     winners={standings[0]["id"]} if standings else set()
     detail=""
     draw=False
-    if mode in ("dm","dm2") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
+    if mode in ("dm","dm2","deck") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
         title,winners,draw="Draw",set(),True
     if mode=="ctf":
         scores=room["ctf_score"]
@@ -2765,7 +2766,6 @@ async def on_mode(room, player, msg):
     if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
         return
     x, y = MAP_BUTTONS[map_id]
-    y+=lobby_plan(room).rear_shift
     if math.hypot(player["x"] - x, player["y"] - y) > 160:
         return
     room["map"] = map_id
@@ -2900,7 +2900,8 @@ def advance_bomb(room,g,dt):
     # Sweep the barrel as well as the flight so a close wall still deflects it.
     steps=max(1,math.ceil(dt*THROW_SPEED/6))
     for _ in range(steps):
-        for axis,lo,hi in (("x",left,right),("y",WALL,arena_height(room)-WALL)):
+        top,bottom=(SHIP_TOP,SHIP_BOTTOM) if room["mode"]=="deck" else (WALL,arena_height(room)-WALL)
+        for axis,lo,hi in (("x",left,right),("y",top,bottom)):
             v="v"+axis
             old=g[axis]
             g[axis]+=g[v]*dt/steps
@@ -3300,13 +3301,13 @@ async def on_say(room, player, msg):
 
 async def on_spawn(room, player, msg):
     if player.get("revive_at"):return
-    if room["mode"] in ("dm","dm2","hill","harbor") and combat_time(room) < player.get("respawn_at", 0):
+    if room["mode"] in ("hill",*HERO_MODES) and combat_time(room) < player.get("respawn_at", 0):
         return
     if player["alive"] and player["hp"] > 0:
         return
     x = num(msg.get("x"), player["x"])
     y = num(msg.get("y"), player["y"])
-    if room["mode"] in (*WIDE,"dm","dm2","harbor"):
+    if room["mode"] in (*WIDE,*HERO_MODES):
         spot=respawn_spot(room,player)
     else:
         spot, dist = nearest_spawn(x, y)
@@ -3326,11 +3327,10 @@ async def on_spawn(room, player, msg):
 
 
 def return_to_deck(room):
-    code=room.get("hub_code",HUB_CODE)
-    lobby=below_deck(code)
+    lobby=below_deck()
     for p in room["players"].values():
         rooms.pop(p["session"]["room"],None)
-        p["session"]["room"]=code
+        p["session"]["room"]=HUB_CODE
         heroes.reset(p,True)
         lobby["players"][p["id"]]=p
     if room.get("result"):
@@ -3343,9 +3343,8 @@ def restart_lobby(room):
     humans = [p for p in room["players"].values() if not p.get("bot")]
     bot_limit = room["bot_limit"]
     home=room.get("return_to")
-    code=room.get("hub_code",HUB_CODE)
     room.clear()
-    room.update(fresh_room(),hub_code=code)
+    room.update(fresh_room())
     room["bot_limit"] = bot_limit
     for i, old in enumerate(humans):
         pid = old["id"]
@@ -3460,14 +3459,13 @@ async def handle_message(session, writer, host, raw):
         if room["players"]:
             broadcast(room,{"t":"left","id":player["id"]})
         else:rooms.pop(code,None)
-        home_code=room.get("hub_code",HUB_CODE)
-        home=below_deck(home_code)
+        home=below_deck()
         pid=player["id"]
         fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player["look"])
         fresh.update({key:player[key] for key in ("session","special","writer","queue","pump")})
         player.clear()
         player.update(fresh,resetting=True)
-        session["room"]=home_code
+        session["room"]=HUB_CODE
         home["players"][pid]=player
         enqueue(player,{**snap_of(home),"t":"lobby_reset"})
         return
@@ -3726,7 +3724,7 @@ async def main():
         server = await asyncio.start_server(handle, host, PORT)
     except OSError as error:
         raise SystemExit(f"Cannot listen on {host}:{PORT}. Check for another running server. {error}") from error
-    print(f"Hero Arena v{HERO_PROTOCOL} | Dead Man's Harbor", flush=True)
+    print(f"Hero Arena v{HERO_PROTOCOL} | Deathmatch & Dead Man's Harbor", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Local game: http://127.0.0.1:{PORT}/", flush=True)
     if not LOCAL_ONLY:

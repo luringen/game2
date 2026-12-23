@@ -172,15 +172,15 @@ function initialize(canvas,gl,images,wick,dispose){
   const world={render,dispose,ship:null,prepareShip};
   function prepareShip(){
     // Complete static shadow passes during loading, before live play.
-    if(active!==world.ship)upload({kind:"hub"});
+    if(active!=="hub")upload({kind:"hub"});
     if(gl.getError()!==gl.NO_ERROR)throw Error("Ship lighting unavailable");
   }
   function upload(room){
     const isDM=room.kind==="dm";
-    const hub=room.kind==="hub";
+    const hub=room.kind==="hub"||room.kind==="deck";
     let geometry=buildQuay(wick,room);
     world.kraken=hub?krakenLayer(geometry):null;
-    if(hub)geometry=world.ship.attach(geometry);
+    if(hub)geometry=world.ship.attach(geometry,room.kind==="deck");
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;
     gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,gl.STATIC_DRAW);
@@ -211,15 +211,16 @@ function initialize(canvas,gl,images,wick,dispose){
     // The lounge has a physical screen and uses its original full-res source.
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hub?images.at(-1):room.art);
     gl.generateMipmap(gl.TEXTURE_2D);
-    active=hub?world.ship:room.art;
+    active=hub?room.kind:room.art;
     ready=false;
   }
   function render(g,c,x,y,w,h,room){
     if(gl.isContextLost())throw Error("World context lost");
-    if(active!==(room.kind==="hub"?world.ship:room.art))upload(room);
+    const ship=room.kind==="hub"||room.kind==="deck";
+    if(active!==(ship?room.kind:room.art))upload(room);
     const ratio=Math.min(1,[960,1366,2048,2880][g.detail]/Math.max(g.canvas.width,g.canvas.height));
     let width=Math.max(1,Math.round(g.canvas.width*ratio)),height=Math.max(1,Math.round(g.canvas.height*ratio));
-    if(room.kind==="hub"){
+    if(ship){
       [x,y,w,h,width,height]=shipRaster(x,y,w,h,width,height);
     }
     if(canvas.width!==width||canvas.height!==height){
@@ -240,7 +241,7 @@ function initialize(canvas,gl,images,wick,dispose){
         if(++j===4)break;
       }
     }
-    if(room.kind==="hub"){
+    if(ship){
       world.ship.draw(x,y,w,h,t,positions,colors,g.time,g.vaultOpen);
       gl.useProgram(main);
     }else{
@@ -272,11 +273,11 @@ function initialize(canvas,gl,images,wick,dispose){
       ready=true;
     }
     c.save();
-    if(room.kind==="hub")c.imageSmoothingEnabled=true;
+    if(ship)c.imageSmoothingEnabled=true;
     c.drawImage(canvas,x,y,w,h);
     c.globalCompositeOperation="lighter";
     // Lobby luminaires already scatter in the HDR resolve.
-    if(room.kind!=="hub")for(const [u,v,z,k] of lights){
+    if(!ship)for(const [u,v,z,k] of lights){
       const py=v-z*RISE,r=54*k;
       if((u<0&&z>32&&k<1)||u+r<x||u-r>x+w||py+r<y||py-r>y+h)continue;
       c.globalAlpha=(.81+.08*Math.sin(5.3*t+u))*(z>85&&u>800?fade:1);

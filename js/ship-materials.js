@@ -1,5 +1,6 @@
 import {bitmap,readAsset,readLibrary,textureArray,uploadLibrary} from "./pbr-materials.js";
-import {cabin} from "./lobby-plan.js";
+import {cabin} from "./cabin.js";
+import {matchDeck} from "./lobby-plan.js";
 import {shipBounds} from "./ship.js";
 import {makeVaultMotion,vaultX,vaultY} from "./captains-vault.js";
 
@@ -18,9 +19,9 @@ export async function readKit(url=manifest){
     [file,await (await readAsset(url,file)).json()]
   ))]);
   const models=new Map(entries);
-  const {gun,props,vault}=mountProps(config.props,models);
+  const {gun,matchGun,props,vault}=mountProps(config.props,models);
   const library=await readLibrary(url,config.materials,models.values(),config.maxTextureSize);
-  return {tiles,library,props,gun,vault,exposure:config.exposure};
+  return {tiles,library,props,gun,matchGun,vault,exposure:config.exposure};
 }
 
 export function mountProps(items,models){
@@ -30,11 +31,12 @@ export function mountProps(items,models){
     model.offset=offset;offset+=model.materials.length;
   }
   const props=[];
-  let gun,vault;
+  let gun,matchGun,vault;
   for(const item of items){
     const model=models.get(item.file);
     if(item.mount==="guns"){
-      gun=gunMesh(model,cabin.gunScale??item.scale,cabin.gunYaw??Math.PI/2);
+      gun=gunMesh(model,item.scale,Math.PI/2);
+      matchGun=gunMesh(model,matchDeck.gunScale,matchDeck.gunYaw);
       continue;
     }
     // Keep only geometry for re-entering the lobby after texture upload.
@@ -54,7 +56,7 @@ export function mountProps(items,models){
     }
     props.push(prop);
   }
-  return {props,gun,vault};
+  return {props,gun,matchGun,vault};
 }
 
 export function bindDeck(gl,tiles){

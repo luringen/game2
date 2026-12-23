@@ -4,6 +4,7 @@ import {RISE} from "./quay-geometry.js";
 import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
 import {readKit,bindKit,addProps,shipBatches} from "./ship-materials.js";
+import {matchDeck} from "./lobby-plan.js";
 import {makeBattery} from "./ship-battery.js";
 import {makeBloom} from "./ship-bloom.js";
 import {makeSparks} from "./ship-sparks.js";
@@ -26,8 +27,9 @@ function pipeline(gl,fragment,exposure){
   const lid=loc("lid"),opening=loc("vaultOpening"),emissive=loc("selfLit");
   const slots=["style","axis","tint","tile","factors","mapped","channels"].map(loc);
   return {
-    setup(extent,lights){
+    setup(extent,lights,duel){
       gl.useProgram(program);
+      gl.uniform1i(loc("duelDeck"),duel);
       gl.uniform4fv(loc("extent"),extent);
       gl.uniform4fv(loc("lights[0]"),lights);
     },
@@ -56,8 +58,9 @@ export async function makeShipPass(gl){
   const deck=pipeline(gl,teakFragment,kit.exposure);
   const sea=pipeline(gl,seaFragment,kit.exposure);
   const setMaps=bindKit(gl,kit);
-  const battery=kit.gun&&makeBattery(gl,kit.gun,RISE);
-  const gunMaterial=battery&&kit.library.materials.get(kit.gun.name);
+  const lobbyGuns=kit.gun&&makeBattery(gl,kit.gun,RISE);
+  const matchGuns=kit.matchGun&&makeBattery(gl,kit.matchGun,RISE,matchDeck.battery);
+  const gunMaterial=kit.gun&&kit.library.materials.get(kit.gun.name);
   gl.activeTexture(gl.TEXTURE2);
   const harbor=gl.getParameter(gl.TEXTURE_BINDING_2D);
   gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,harbor);
@@ -65,9 +68,13 @@ export async function makeShipPass(gl){
   const bloom=makeBloom(gl);
   const sparks=makeSparks(gl);
   if(gl.getError()!==gl.NO_ERROR)throw Error("Ship PBR texture or probe upload failed");
-  let shadows,batches;
+  let shadows,batches,battery,duel;
   return {
-    attach(mesh){return shipBatches(addProps(mesh,kit.props),RISE)},
+    attach(mesh,isMatch){
+      duel=isMatch;
+      battery=duel?matchGuns:lobbyGuns;
+      return shipBatches(addProps(mesh,kit.props),RISE);
+    },
     castShadows(){
       if(battery?.select())battery.draw();
     },
@@ -75,8 +82,8 @@ export async function makeShipPass(gl){
       if(shadows)gl.deleteTexture(shadows);
       shadows=bakeLocal(gl,mesh,battery);
       const lights=new Float32Array(mesh.lights.flat());
-      sparks.setup(lights);
-      for(const p of [solid,deck,sea])p.setup(extent,lights);
+      sparks.setup(lights,duel);
+      for(const p of [solid,deck,sea])p.setup(extent,lights,duel);
       batches=mesh.batches.map(group=>{
         const material=kit.library.materials.get(group.name);
         if(!material&&group.name!=="deck")throw Error("Missing material "+group.name);

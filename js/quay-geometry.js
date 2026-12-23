@@ -146,7 +146,7 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   }
   if(room.kind!=="dm"){
     const mesh={quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}};
-    if(room.kind==="hub"){
+    if(room.kind==="hub"||room.kind==="deck"){
       // Keep the vertex layout shared with the shadow passes. Sections label
       // whole pieces during construction, independently of camera and UVs.
       const sections=[];
@@ -191,11 +191,11 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       figurehead(mesh);
       const bowEnd=indices.length;
       mesh.section(null);
-      furnishLounge(mesh,RISE);
+      furnishLounge(mesh,RISE,room.kind);
       mesh.section(null);
       const cabinEnd=indices.length;
       mesh.section("hull");
-      shipHull(mesh);
+      shipHull(mesh,room.kind);
       mesh.section(null);
       const end=indices.length;
       shipSea(mesh);

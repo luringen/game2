@@ -1,6 +1,5 @@
-import {lobby2} from "./lobby-plan.js";
-// Lobby-only art direction. Colours are sRGB, gains multiply linear radiance.
-// The shader constants are compiled once, with no per-frame uniform traffic.
+// Shared ship art direction. Colours are sRGB, gains multiply linear radiance.
+// The match flag changes only when loading a different ship layout.
 export const mysticElectric={
   name:"Mystic Electric",
   palette:{
@@ -8,7 +7,7 @@ export const mysticElectric={
     violet:"#9146F5",gold:"#BD9150",burgundy:"#701D40"
   },
   lighting:{
-    moon:1,lantern:lobby2 ? 1.45 : 1,hearth:1,railPools:lobby2 ? .32 : 1,portal:1,table:1,kraken:1,
+    moon:1,lantern:1,hearth:1,railPools:1,portal:1,table:1,kraken:1,
     exposure:1,bloom:.52,threshold:.35
   },
   effects:{
@@ -25,6 +24,7 @@ function linear(hex){
 }
 const {palette,lighting,effects}=mysticElectric;
 export const atmosphere=[
+  "uniform bool duelDeck;",
   ...Object.entries(palette).map(([k,v])=>"const vec3 hue_"+k+"=vec3("+linear(v)+");"),
   ...Object.entries({...lighting,...effects}).map(([k,v])=>"const float gain_"+k+"="+number(v)+";")
 ].join("\n")+"\n";

@@ -1,20 +1,22 @@
 import {vaultX,vaultY} from "./captains-vault.js";
-import {cabin,rearShift,lobby2} from "./lobby-plan.js";
+import {cabin} from "./cabin.js";
+import {matchDeck} from "./lobby-plan.js";
 
 // Keep light, surface animation and dust on the same transform as the
 // active chart tables. Z stores the uniform scale of the 272-unit model.
-const tableData=cabin.tables.map(([x,y,w,h])=>
-  "vec3("+[x+w/2,y+h/2,w/272].map(v=>v.toFixed(3)).join(",")+")");
+const tableData=([x,y,w,h])=>
+  "vec3("+[x+w/2,y+h/2,w/272].map(v=>v.toFixed(3)).join(",")+")";
 export const chartAnchors=`
-const vec3 loungeChart=${tableData[0]},rangeChart=${tableData[1]??"vec3(0.)"};
-const float rearShift=${rearShift.toFixed(1)};
+#define loungeChart (duelDeck?${tableData(matchDeck.tables[0])}:${tableData(cabin.tables[0])})
+#define rangeChart (duelDeck?vec3(0.):${tableData(cabin.tables[1])})
+#define rearShift (duelDeck?${matchDeck.rearShift.toFixed(1)}:0.)
 `;
-const [rugX,rugY,rugW,rugH]=cabin.rugs[0];
+const rug=([x,y,w,h])=>"vec4("+[x+w/2,y+h/2,w/2,h/2].map(n=>n.toFixed(1)).join(",")+")";
 // Warm raking highlights separate the two batteries and cargo from the
 // open fighting lanes. Select the nearest island in each half of the ship.
 const fillAt=([x,y])=>`vec3(${x-88},${y-60},250.)`;
-const freightLights=cabin.freight?.map(([x,y,w,h])=>fillAt([x+w/2,y+h/2]));
-const cannonLights=cabin.battery?.map(fillAt);
+const freightLights=matchDeck.freight.map(([x,y,w,h])=>fillAt([x+w/2,y+h/2]));
+const cannonLights=matchDeck.battery.map(fillAt);
 
 // Lights in deck coordinates. Local reflections use the same normals,
 // roughness and metalness as the key light and the environment probe.
@@ -39,12 +41,11 @@ vec3 shoreHue(float id){
 vec3 accents(Surface m,vec3 eye){
   float t=time*gain_drift;
   vec3 light=vec3(0.);
-  ${lobby2?`
-  if(pos.z>=0.&&(pos.y<260.||pos.y>950.)){
+  if(duelDeck&&pos.z>=0.&&(pos.y<260.||pos.y>950.)){
     vec3 key=pos.y<260.?(pos.x<2750.?${cannonLights[0]}:${freightLights[0]})
                        :(pos.x<2750.?${freightLights[1]}:${cannonLights[1]});
     light+=pool(m,eye,key,452.,vec3(7.5,4.4,1.96));
-  }`:""}
+  }
   if(pos.x<850.&&abs(pos.y-vaultCenter.y)<360.){
     vec3 inside=vec3(vaultCenter,86.);
     float spill=mix(3.3+3.1*vaultOpening,.16,smoothstep(.22,.7,m.metal));
@@ -76,7 +77,7 @@ vec3 accents(Surface m,vec3 eye){
     float bend=max(0.,abs(x-2630.)-1160.);
     float y=670.+side*(994.-.000136*bend*bend);
     vec3 hue=shoreHue(id+.5*side);
-    light+=pool(m,eye,vec3(x,y,104.),315.,hue*(gain_railPools*10.4*tidePulse(id)));
+    light+=pool(m,eye,vec3(x,y,104.),315.,hue*(gain_railPools*(duelDeck?3.328:10.4)*tidePulse(id)));
   }
   if(pos.x>2700.&&pos.x<4400.&&pos.z<240.){
     light+=pool(m,eye,vec3(3770.,695.,195.),445.,hue_teal*.78);
@@ -137,8 +138,9 @@ vec3 currents(Surface m,vec3 eye){
     float line=style==3?.58:.039;
     energy+=hue*(line+.47*rim)*(.26+.74*wave)*smoothstep(69.,366.,pos.z);
   }
-  if(kind==7&&pos.x<${lobby2?rugX+rugW:2300}.){
-    vec2 border=abs(pos.xy-vec2(${rugX+rugW/2}.,${rugY+rugH/2}.))/vec2(${rugW/2}.,${rugH/2}.);
+  if(kind==7&&pos.x<(duelDeck?2470.:2300.)){
+    vec4 carpet=duelDeck?${rug(matchDeck.rugs[0])}:${rug(cabin.rugs[0])};
+    vec2 border=abs(pos.xy-carpet.xy)/carpet.zw;
     float corners=smoothstep(.62,.95,min(border.x,border.y));
     energy+=hue_violet*corners*m.color.r*(.41+.41*chargeBand(pos.x+pos.y,1.));
   }

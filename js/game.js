@@ -6,7 +6,7 @@ import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
-import {rearShift} from "./lobby-plan.js";
+import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
@@ -367,9 +367,9 @@ export class Game {
 
   view() {
     // Keep landscape framing. Reserve enough lateral visibility in portrait.
-    const spanW = this.port?this.bounds.w:this.place === "hub" ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
+    const spanW = this.port?this.bounds.w:this.grounded ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.bounds.h;
-    const originX = this.place === "hub" || wideDeck(this.mode) ? 0 : INNER_X;
+    const originX = this.grounded || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
       const scale = Math.min(this.cssW / spanW, this.cssH / spanH);
       return { scale, camX: originX + spanW / 2, camY: spanH / 2 };
@@ -396,7 +396,7 @@ export class Game {
   }
 
   get pitchScale(){
-    return !this.input.touch&&(this.place==="hub"||(this.mode==="dm"||this.mode==="dm2")&&!this.chase) ? .91 : 1;
+    return !this.input.touch&&(this.grounded||(this.mode==="dm"||this.mode==="dm2")&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
@@ -1226,8 +1226,8 @@ export class Game {
       }
       return false;
     }
+    if(this.grounded&&shipContact(b.x,b.y,b.r))return true;
     if (this.place === "hub") {
-      if(shipContact(b.x,b.y,b.r))return true;
       if(!b.cosmetic && practiceHit(this,b.x,b.y,20+b.r,b.damage)){
         if(b.weapon==="arc"){
           const q=this.range.find(q=>q.hp&&Math.hypot(q.x-b.x,q.y-b.y)>28&&Math.hypot(q.x-b.x,q.y-b.y)<=205);
@@ -1535,7 +1535,7 @@ export class Game {
   }
 
   collectPacks() {
-    if(this.mode==="dm2")return; // Server-owned healing pickups only.
+    if(this.mode==="dm2"||this.mode==="deck")return; // Server-owned healing pickups only.
     if (this.online) {
       const f = this.player;
       if (!f || f.respawn > 0 || f.hp >= f.maxHp || !this.net) return;
@@ -1603,7 +1603,7 @@ export class Game {
   }
 
   spawnAwayFromCrowd() {
-    const spots=this.mode==="dm2"?hall.spawns.map(([x,y])=>({x,y})):this.mode==="dm"?DM_SPAWNS:SPAWNS;
+    const spots=this.mode==="deck"||this.mode==="dm2"?(this.mode==="deck"?matchDeck:hall).spawns.map(([x,y])=>({x,y})):this.mode==="dm"?DM_SPAWNS:SPAWNS;
     let best = spots[0];
     let bestScore = -1;
     for (const spot of spots) {
@@ -1669,12 +1669,12 @@ export class Game {
         }
       }
       if(this.place==="arena"&&this.mode==="dm")hullContact(ent.x,ent.y,ent.r,ent);
-      if(this.place==="hub")shipContact(ent.x,ent.y,ent.r,ent);
+      if(this.grounded)shipContact(ent.x,ent.y,ent.r,ent);
       if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
         [ent.x,ent.y]=ent.shore;
       }
       if(this.port&&dry(this,ent.x,ent.y))ent.shore=[ent.x,ent.y];
-      if (this.place !== "hub") {
+      if (!this.grounded) {
         if(!this.port&&this.mode!=="dm2"&&!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
           const dy = (ent.y - lagoon.y) / (lagoon.ry + ent.r * 0.65);
@@ -1699,7 +1699,7 @@ export class Game {
 
   setScene(place, mode, mapId = "riviera") {
     const nextMode = mode || this.mode || "dm";
-    const grounded=place==="hub";
+    const grounded=place==="hub"||nextMode==="deck";
     if(this.place===place && this.mode===nextMode && this.mapId===mapId && this.room && this.grounded===grounded)return;
     this.grounded=grounded;
     this.vaultRequest=undefined;
@@ -1730,8 +1730,8 @@ export class Game {
     if(place==="arena"&&nextMode==="hill"){
       this.packs.push({i:4,x:1400,y:982,r:16,ready:true,timer:0,wait:18,pending:0});
     }
-    if (place === "hub") {
-      this.blocks = hubBlocks();
+    if (grounded) {
+      this.blocks = place==="hub"?hubBlocks():shotBlocks("deck");
       this.room = this.shipBounds??={width:HUB_W,height:HUB_H};
     } else {
       this.blocks = this.baseBlocks = shotBlocks(nextMode);
@@ -2600,7 +2600,7 @@ export class Game {
     this.echoes = [];
     this.hooks = [];
     this.podiumRows = [];
-    if(this.mode==="dm"||this.place==="hub"){this.items=[];this.coins=[];return}
+    if(this.mode==="dm"||this.grounded){this.items=[];this.coins=[];return}
     this.scatterCoins();
     this.items = PLATEAUS.map(p => ({id:p.id, ...itemPoint(p), kind:"power", wait:0}));
     this.items.push({id:"center", x:WORLD_W/2, y:WORLD_H/2, kind:"power", wait:0});
@@ -2711,7 +2711,7 @@ export class Game {
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
         if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<this.bounds.minY+8||g.y>this.bounds.maxY-8||
-           (this.place==="hub"?shipContact(g.x,g.y,8):((this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)))||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+           (this.grounded?shipContact(g.x,g.y,8):((this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)))||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -3023,7 +3023,7 @@ export class Game {
     const ship=this.place==="arena"&&this.mode==="dm";
     let nearest=steps+1,anchor=true;
     for(const box of this.blocks){
-      const r=ship||box.noGrapple?7:4;
+      const r=ship||this.mode==="deck"||box.noGrapple?7:4;
       const x0=box.x-r-x,x1=x0+box.w+2*r,y0=box.y-r-y,y1=y0+box.h+2*r;
       if((!dx&&(x0>0||x1<0))||(!dy&&(y0>0||y1<0)))continue;
       const enter=Math.max(1,dx?(dx>0?x0:x1)/dx:1,dy?(dy>0?y0:y1)/dy:1);
@@ -3032,7 +3032,7 @@ export class Game {
         if(circleHitsBox(x+dx*i,y+dy*i,r,box)){nearest=i;anchor=!box.noGrapple;break}
       }
     }
-    if(this.place==="hub"&&shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7))return null;
+    if(this.grounded&&shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7))return null;
     if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
@@ -3309,7 +3309,7 @@ export class Game {
     if (msg.ctf) this.ctf = msg.ctf;
     for (const f of this.fighters) f.bounty = !this.chase && f.id === msg.bounty;
     this.podiumRows = msg.podium || [];
-    if (mode==="dm"||mode==="dm2") this.items.length=0;
+    if (mode==="dm"||mode==="dm2"||mode==="deck") this.items.length=0;
     else if (msg.items) this.applyServerItems(msg.items);
     if (COINS_ON && msg.coins) this.applyServerCoins(msg.coins);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0 && !this.hasUlt(this.player)) this.giveUlt(this.player);
@@ -3450,6 +3450,8 @@ export class Game {
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
     const indoor=this.place==="arena"&&this.mode==="dm2";
+    const deathmatch=this.place==="arena"&&this.mode==="deck";
+    const rearShift=deathmatch?matchDeck.rearShift:0;
     const inset = this.port||indoor?0:dm?WALL:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
     this.bank=inset;
     this.sky=voyage(this);
@@ -3495,7 +3497,7 @@ export class Game {
       ctx.clip(hullPath);
     }
     if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
-    else if(!indoor&&this.place!=="hub"&&!wideDeck(this.mode)){
+    else if(!indoor&&!this.grounded&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
       if(!this.room.temple)drawRoomLife(ctx,dm&&this.calm?0:this.time,false,!dm);
@@ -3505,7 +3507,7 @@ export class Game {
 
     if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
-    if(!indoor&&!this.port&&!this.room.temple)drawBeachLife(ctx, {
+    if(!deathmatch&&!indoor&&!this.port&&!this.room.temple)drawBeachLife(ctx, {
       grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,
@@ -3526,7 +3528,7 @@ export class Game {
     });
 
     if(!indoor&&!this.port)tideWater(ctx,this);
-    if(!indoor&&!this.port)harbour(ctx,this,this.calm?0:this.time);
+    if(!deathmatch&&!indoor&&!this.port)harbour(ctx,this,this.calm?0:this.time);
     if(this.chase||this.phaseName==="triumph")huntWorld(ctx,this);
     if(this.place==="arena"&&this.mode==="ctf")vaultFoam(ctx,this.calm?0:this.time);
     if (!this.online&&this.place !== "hub" && !this.chase && !this.frozen) {
@@ -3571,7 +3573,7 @@ export class Game {
     }
     for (const f of actors) {
       if(!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
-      const cover=this.place==="hub"&&this.maskKraken?.(ctx,f);
+      const cover=this.grounded&&this.maskKraken?.(ctx,f);
       ctx.save();
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
@@ -3592,7 +3594,7 @@ export class Game {
       if (f.bounty) drawOrbits(ctx,f,this.place==="hub"?this.time:this.matchTime,this.calm);
       if(f.monster)drawBoss(ctx,this,f);
       else {
-        f.loungeShadow=this.place==="hub";
+        f.loungeShadow=this.grounded;
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         const cushion=this.place==="hub"&&deckSeats[f.seat];
         if(cushion){

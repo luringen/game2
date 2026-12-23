@@ -1,15 +1,12 @@
-// Shared by Python and JS. Keep this object JSON-compatible.
+// Deathmatch on the second ship layout, shared by Python and JS. Keep this object JSON-compatible.
 // The back wall moves inboard, leaving a lane behind the two cover islands.
 export const cabin2 = {
   "rearShift":112,
-  "sofas":[
-    {"x":1290,"y":608,"w":112,"h":304,"turn":1,"bend":84,"places":3},
-    {"x":2238,"y":608,"w":112,"h":304,"turn":-1,"bend":84,"places":3},
-    {"x":3460,"y":983,"w":356,"h":102,"turn":0,"faceY":-1,"places":3}
-  ],
+  "spawns":[[800,238],[4580,1110],[4580,238],[800,1110],
+            [2825,-105],[2825,1460],[1350,748],[4070,748]],
+  "heals":[[845,682],[4550,682],[2120,-130],[3380,-130],[2120,1480],[3380,1480]],
   "tables":[[1684,667,272,216,44]],
   "rugs":[[1170,521,1300,502]],
-  "practiceBots":[[3900,579],[4060,579],[4220,579],[3900,942],[4060,942],[4220,942]],
   "walls":[[1110,392,335,81],[2418,392,113,80],[1074,401,61,73],[2178,398,244,84]],
   "quarter":{
     "north":[1030,112,1580,281],

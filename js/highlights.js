@@ -78,7 +78,7 @@ export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
     renderWorld:game.renderWorld,canvas:game.canvas,bounds:game.bounds,
     detail:game.detail,bank:reel.mode==="dm"?WALL:reel.mode==="monster"?INNER_X:0,
-    place:"arena",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
+    place:"arena",grounded:reel.mode==="deck",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
     room:game.room,layout:game.layout,shores:game.shores,port:game.port,base:game.port?game.blocks:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
     grenades:[],hooks:[],echoes:[],jumps:[],blasts:[],bombs:[],online:false,net:null
   });
@@ -287,6 +287,7 @@ function deck(c,w,h,r,dt,age){
   const time=g.calm?0:g.time;
   g.sky=voyage(g);
   if(g.mode==="dm2")drawHall(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  else if(g.grounded)g.renderWorld(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   else if(g.room.temple){
     g.v2=!!g.renderWorld?.(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
     if(!g.v2){
@@ -328,7 +329,7 @@ function deck(c,w,h,r,dt,age){
   if(g.port){
     portArt(c,g,r.x-w/(2*z),r.y-h/(2*z),r.x+w/(2*z),r.y+h/(2*z));
     lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  }else if(g.mode!=="dm2")harbour(c,g,time);
+  }else if(!g.grounded&&g.mode!=="dm2")harbour(c,g,time);
   battleArt(c,g);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);

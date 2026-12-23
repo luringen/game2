@@ -1,6 +1,6 @@
 import {rigShip} from "./rigging.js";
 import {shipRail,deckGuns} from "./ship.js";
-import {cabin,lobby2} from "./lobby-plan.js";
+import {cabin} from "./cabin.js";
 
 const {sin,cos,PI}=Math,tau=PI*2;
 const iron=0x292430,ebony=0x281b1e,oak=0x5c3624,brass=0x89552d,gold=0xd59649,teal=0x154141;
@@ -141,7 +141,7 @@ function broadside({quad,tube,line}){
     tube(cloth(0,-172,0),cloth(0,-172,13),22,18,gold,metal,16);
   }
 }
-export function shipHull(mesh){
+export function shipHull(mesh,kind){
   const {quad,block,column,rope,lamp}=mesh;
   const centre=[2600,axis,0];
   const profile=[
@@ -181,7 +181,7 @@ export function shipHull(mesh){
   alongRail((a,b,len)=>{
     for(;u<len;u+=spacing){
       const [x,y]=a(20,0).map((n,i)=>n+(b(20,0)[i]-n)*u/len);
-      const gun=deckGuns.some(([gx,gy])=>Math.abs(gx-x)<45&&Math.abs(gy-y)<150);
+      const gun=kind!=="deck"&&deckGuns.some(([gx,gy])=>Math.abs(gx-x)<45&&Math.abs(gy-y)<150);
       if(gun)continue;
       const lit=posts.length%2===0;
       const z=lit?82:67;
@@ -203,7 +203,7 @@ export function shipHull(mesh){
   }
   rigShip(mesh,Math.max(...shipRail.map(p=>p.x)),axis);
   mesh.section("hatch");
-  if(!lobby2)for(const s of sides){
+  if(kind!=="deck")for(const s of sides){
     grate(mesh,610,axis+s*496);
     grate(mesh,4630,axis+s*484);
   }

@@ -1,71 +1,14 @@
-import {cabin} from "./lobby-plan.js";
+import {matchDeck as cabin} from "./lobby-plan.js";
 
 const {cos,sin,PI}=Math,tau=2*PI,sides=[-1,1];
-const metal=1,wood=2,atlas=8,hide=13,gem=17;
+const metal=1,wood=2,atlas=8,gem=17;
 const walnut=0x61351f,oak=0x905330,bronze=0xb57035,gold=0xf6b64e,
-  dark=0x291e23,iron=0x252635,blue=0x173565,navy=0x0d1b3c;
+  dark=0x291e23,iron=0x252635;
 
 // Model the low cover pieces in deck units, in the same static mesh and
 // shadow atlas as the rest of the ship. The inlays are never obstructions.
-export function furnishDuelDeck(mesh,{ball,barrel,puff,bevel,scroll}){
+export function furnishDuelDeck(mesh,{ball,barrel,bevel}){
   const {block,column,line,quad,section,place}=mesh;
-
-  function settee({x,y,w,h,turn,bend}){
-    // Sweep each upholstery layer along the same parabola as the seats.
-    const point=(u,t,z)=>[x+w/2+turn*(bend*t*t+u),y+h/2+t*h/2,z];
-    const path=(u,z,r,c,m=metal)=>scroll(t=>point(u,t*2-1,z),32,r,c,m);
-    function band(lo,hi,z,top,c,m){
-      for(let j=0;j<32;j++){
-        const a=j/16-1,b=(j+1)/16-1;
-        const u=turn>0?lo:hi,v=turn>0?hi:lo;
-        quad(point(u,a,top),point(v,a,top),point(v,b,top),point(u,b,top),c,m);
-        for(const [k,s,e] of [[u,b,a],[v,a,b]]){
-          quad(point(k,s,z),point(k,e,z),point(k,e,top),point(k,s,top),c,m);
-        }
-      }
-      for(const s of sides)quad(point(lo,s,z),point(hi,s,z),point(hi,s,top),point(lo,s,top),c,m);
-    }
-    for(const v of [-.93,0,.93])for(const u of [-34,32]){
-      column(...point(u,v,0),9,7,17,bronze);
-      column(...point(u,v,3),10,10,3,gold);
-    }
-    band(-50,50,13,31,walnut,wood);
-    band(-53,53,28,34,bronze,metal);
-    band(-46,49,34,45,navy,hide);
-    band(-54,-24,34,87,blue,hide);
-    path(52,30,2,gold);
-    path(-54,87,4,gold);
-    path(-42,87,10,navy,hide);
-    path(-30,86,2.4,bronze);
-    for(let i=-16;i<=16;i++)column(...point(-29,i/16,88),1.85,1.8,2,gold);
-    // Fitted, individually piped cushions with recessed brass buttons.
-    for(let panel=-2;panel<=2;panel++){
-      const pt=(i,j)=>{
-        const u=i/12,v=j/10;
-        const t=panel*.385+(v-.5)*.381;
-        return point(-28+79*u,t,44+10*sin(PI*v)**.36*sin(PI*u)**.38-
-          3.5*Math.pow(.5+.5*cos(u*6*PI)*cos(v*4*PI),5));
-      };
-      for(let i=0;i<12;i++)for(let j=0;j<10;j++){
-        const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);
-        if(turn>0)quad(a,b,c,d,blue,hide);
-        else quad(d,c,b,a,blue,hide);
-      }
-      for(const u of [-2,24])column(...point(u,panel*.385,50),2.1,1.7,2.4,bronze);
-      scroll(t=>point(50,panel*.385+(t-.5)*.38,44),9,1.9,gold);
-    }
-    for(const s of sides){
-      puff(...point(0,s*.947,59),105,30,38,0,blue);
-      for(const u of [-48,48]){
-        column(...point(u,s*.95,27),8,9,47,bronze);
-        column(...point(u,s*.95,73),10,8,6,gold);
-        ball(...point(u,s*.95,79),5,5,4,iron);
-      }
-      // Scroll ends and bright piping on the arms.
-      scroll(t=>point(43-14*t*cos(1.4*tau*t),s*1.04,59+15*t*sin(1.4*tau*t)),23,2.8,gold);
-      line(point(-39,s,76),point(42,s,76),2.5,gold);
-    }
-  }
 
   function chartTable(){
     for(const s of sides)for(const d of sides){
@@ -203,7 +146,6 @@ export function furnishDuelDeck(mesh,{ball,barrel,puff,bevel,scroll}){
   dial(2825,738,125,true);
   dial(3480,736,186,false);
   section("furniture");
-  for(const s of cabin.sofas)if(s.bend)settee(s);
   const [x,y,w,h]=cabin.tables[0];
   place({x:x+w/2,y:y+h/2},chartTable);
   for(const box of cabin.freight)cargo(box);

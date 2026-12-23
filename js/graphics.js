@@ -48,7 +48,7 @@ export function graphics(game){
   });
   let start=null,frames=0;
   return now=>{
-    const show=checkbox.checked&&game.place==="arena"&&game.mode==="dm"&&!game.victory;
+    const show=checkbox.checked&&game.place==="arena"&&(game.mode==="dm"||game.mode==="deck")&&!game.victory;
     if(stats.hidden===show)stats.hidden=!show;
     if(!show||document.hidden){start=null;return}
     if(start===null||now-start>2000){

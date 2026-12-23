@@ -1,4 +1,4 @@
-import {cabin,lobby2,rearShift} from "./lobby-plan.js";
+import {shipPlan} from "./lobby-plan.js";
 import {furnishDuelDeck} from "./duel-deck.js";
 import {HUB_MAPS,REFIT_TV} from "./map.js";
 
@@ -13,7 +13,8 @@ const uv=[[0,0],[1,0],[1,1],[0,1]];
 const blend=(a,b,t)=>a.map((p,i)=>p+t*(b[i]-p));
 const along=(p,h)=>[p[0],p[1],p[2]+h];
 
-export function furnishLounge(mesh,rise){
+export function furnishLounge(mesh,rise,kind){
+  const cabin=shipPlan(kind),deathmatch=kind==="deck",rearShift=cabin.rearShift??0;
   const {quad,block,line,tube,column,rope,lamp,lights,moving,section}=mesh;
   let seed=127;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -140,8 +141,8 @@ export function furnishLounge(mesh,rise){
   }
   const {north,northReturn,east,south,upperJamb,lowerJamb}=cabin.range;
   const end=east[0]+east[2],edge=east[0],foot=south[1];
-  const portLeft=lobby2?cabin.quarter.north[0]+cabin.quarter.north[2]:north[0]+north[2];
-  const portRight=lobby2?north[0]:northReturn[0];
+  const portLeft=deathmatch?cabin.quarter.north[0]+cabin.quarter.north[2]:north[0]+north[2];
+  const portRight=deathmatch?north[0]:northReturn[0];
   const returnX=edge+east[2]/2;
   // Fixtures authored in the original back wall's local coordinates.
   // mesh.place translates the attached light sources along with the vertices.
@@ -193,7 +194,7 @@ export function furnishLounge(mesh,rise){
     arch(x,259,229,w/2-6,51,2,18,brass);
     for(const s of sides)block(x+s*(w/2+1),247,138,10,23,93,0x442e26,wood,0,1.8);
   }
-  for(const x of [1059,1472,2164,...(lobby2?[]:[2591]),portLeft-34,portRight+34,returnX]){
+  for(const x of [1059,1472,2164,...(deathmatch?[]:[2591]),portLeft-34,portRight+34,returnX]){
     section("pillar");
     pillar(x,269,320,46);
     for(const d of sides){
@@ -271,7 +272,7 @@ export function furnishLounge(mesh,rise){
   const {west,westLower}=cabin.quarter;
   const {eastLower}=cabin.range;
   const doorways=[[west,westLower],[east,eastLower]];
-  if(lobby2)doorways.push([cabin.quarter.east,cabin.quarter.eastLower],[cabin.range.west,cabin.range.westLower]);
+  if(deathmatch)doorways.push([cabin.quarter.east,cabin.quarter.eastLower],[cabin.range.west,cabin.range.westLower]);
   for(const [x,y,w,h] of doorways.flat()){
     const upper=y===north[1]+north[3],cx=x+w/2,exit=upper?y+h:y;
     section("rail");
@@ -295,7 +296,7 @@ export function furnishLounge(mesh,rise){
     section(null);
   }
   // The brass strips lie flush with the boards between the actual jambs.
-  if(!lobby2)for(const [[x,y,w,h],[,lower]] of doorways){
+  if(!deathmatch)for(const [[x,y,w,h],[,lower]] of doorways){
     section("rail");
     const gap=lower-y-h;
     for(const s of sides){
@@ -314,7 +315,7 @@ export function furnishLounge(mesh,rise){
   }
   // Lash chests and casks against the end bulkheads, outside the two gates.
   section(null);
-  if(!lobby2)for(const [left,y,width] of cabin.ship.cargo){
+  if(!deathmatch)for(const [left,y,width] of cabin.ship.cargo){
     const s=left<1030?1:-1,x=left+width/2;
     const caskY=y+(y<600?55:96),chestY=y+(y<600?124:28);
     barrel(x+s*14,caskY,0,31);
@@ -333,12 +334,12 @@ export function furnishLounge(mesh,rise){
     scroll(t=>[x-s*14+(18+t*9)*cos(t*6*PI),chestY+13*sin(t*6*PI),55-5*t],68,2.4,0xb18352,wood);
   }
   atBackWall(()=>{
-  for(const [a,b] of [[1075,1450],[2190,2560],lobby2?[3096,4380]:[2620,3096]]){
+  for(const [a,b] of [[1075,1450],[2190,2560],deathmatch?[3096,4380]:[2620,3096]]){
     section("rope");
     rope([a,290,285],[b,290,285],65,3.1);
     rope([a,291,286],[b,291,286],54,1.3);
   }
-  for(const x of lobby2?[1117,2488,3260,4220]:[1117,2488,2700,3010]){
+  for(const x of deathmatch?[1117,2488,3260,4220]:[1117,2488,2700,3010]){
     section("banner");
     line([x-51,262,243],[x+51,262,243],3,brass);
     moving(-1);
@@ -384,7 +385,7 @@ export function furnishLounge(mesh,rise){
       lights.push([x+s*92,269,87,.66]);
     }
   }
-  if(lobby2)for(const x of [3450,3740,4030])trophy(x);
+  if(deathmatch)for(const x of [3450,3740,4030])trophy(x);
   else trophy(2855);
   });
   // All screens share the same stepped housing and animated artwork.
@@ -446,7 +447,7 @@ export function furnishLounge(mesh,rise){
   pillar(returnX,foot+35,113,49);
   lamp(returnX,foot+35,113,1);
   section("furniture");
-  if(!lobby2)for(const x of [1200,2457])barrel(x,1211,0,21);
+  if(!deathmatch)for(const x of [1200,2457])barrel(x,1211,0,21);
   atBackWall(()=>{
   // Hearth ashlar, brass lintel, firebrick lining and grate.
   const fx=cabin.walls[0][0]+cabin.walls[0][2]/2;
@@ -549,7 +550,7 @@ export function furnishLounge(mesh,rise){
     }
   }
   mantelShip(1280,294,179,.91);
-  if(!lobby2)for(const [x,y,r] of [[1111,324,24],[1142,284,24],[2573,367,24]])barrel(x,y,0,r);
+  if(!deathmatch)for(const [x,y,r] of [[1111,324,24],[1142,284,24],[2573,367,24]])barrel(x,y,0,r);
   section("portal");
   // Anchor portal. Concentric voussoirs, a carved keystone and a recessed flow.
   const px=HUB_MAPS[0].x+HUB_MAPS[0].w/2;
@@ -651,10 +652,9 @@ export function furnishLounge(mesh,rise){
       if(j===rows/2+1)line(pt(i,j),pt(i+1,j),.88,m===hide?0x6a6860:gold);
     }
   }
-  if(lobby2)furnishDuelDeck(mesh,{ball,barrel,puff,bevel,scroll});
+  if(deathmatch)furnishDuelDeck(mesh,{ball,barrel,bevel});
   section("furniture");
-  for(const {x,y,w,h,turn,faceY,bend} of cabin.sofas){
-    if(bend)continue;
+  for(const {x,y,w,h,turn,faceY} of cabin.sofas){
     const X=x+w/2,Y=y+h/2;
     for(const s of sides)for(const d of sides){
       const u=X+s*(w/2-10),v=Y+d*(h/2-10);
@@ -713,7 +713,7 @@ export function furnishLounge(mesh,rise){
       column(u,b,76,2,2,1,gold);
     }
   }
-  if(!lobby2)for(const [x,y,w,h] of cabin.tables){
+  if(!deathmatch)for(const [x,y,w,h] of cabin.tables){
     mesh.place({x:x+w/2,y:y+h/2,scale:w/272},chartTable);
   }
   function chartTable(){
@@ -774,7 +774,7 @@ export function furnishLounge(mesh,rise){
       lights.push([x,y,93,.83]);
     }
   }
-  if(lobby2)return;
+  if(deathmatch)return;
   section("holiday");
   // A tiered fir, individually drooping boughs, baubles and wrapped parcels.
   const Xtree=2493,Ytree=335;

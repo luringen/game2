@@ -1,5 +1,4 @@
 import {inPractice} from "./map.js";
-import {lobby2} from "./lobby-plan.js";
 import {wraithPortrait,kingPortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -268,7 +267,7 @@ function lobbyTitle(c,w){
   c.save();c.translate(w/2,22);
   if(w<650)c.scale(.77,.77);
   c.shadowColor="#000";c.shadowBlur=5;
-  label(c,lobby2?"L O B B Y  2":"L  O  B  B  Y",0,0,19);
+  label(c,"L  O  B  B  Y",0,0,19);
   for(const d of [-1,1]){
     c.save();c.scale(d,1);
     for(const [x,y,length] of [[78,0,37],[0,24,112]]){
@@ -423,7 +422,7 @@ function header(c,h,w){
       panel(c,x+3,39,width-9,15,"#fa5974","#681636");
       text(c,"NEMESIS",x+width/2,47,10,"#fff",width-13);
     }
-    const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm"||h.mode==="dm2");
+    const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm"||h.mode==="dm2"||h.mode==="deck");
     text(c,r.name,tiny?x+width/2:x+width*.56,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-12:width*.52);
     if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width*.56,34,10,gold);
     text(c,r.monster?"☠":h.mode==="hill"?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);

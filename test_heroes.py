@@ -176,7 +176,7 @@ class BelowDeck(TestCase):
                 self.assertEqual(server.position(p),(3410,965))
         asyncio.run(run())
 
-    def test_only_harbor_can_leave_the_lobby(self):
+    def test_archived_deathmatch_maps_stay_disabled(self):
         room=server.fresh_room()
         p=server.new_player(room,"one","one",(2300,420),look="jarl")
         room["players"]["one"]=p
@@ -227,13 +227,25 @@ class BelowDeck(TestCase):
             asyncio.run(run())
 
 
-class SecondLobby(TestCase):
+class DeckDeathmatch(TestCase):
+    def solo(self):
+        room=server.fresh_room()
+        room["bot_limit"]=0
+        p=server.new_player(room,"one","guest",(0,0),look="jarl")
+        room["players"]["one"]=p
+        server.begin_match(room,"deck",server.time.monotonic())
+        server.update_match(room,.03,room["started"])
+        return room,p
+
     def test_open_lanes_and_cover(self):
-        room=dict(server.fresh_room(),hub_code=server.SECOND_HUB_CODE)
-        sim=heroes.Arena(server,room,True)
-        self.assertEqual([bot["home"] for bot in sim.units],
-                         [(x,y) for y in (579,942) for x in (3900,4060,4220)])
-        self.assertEqual(len(sim.lobby.seats),9)
+        room,_=self.solo()
+        sim=room["battle"]
+        self.assertFalse(sim.practice)
+        self.assertFalse(sim.units)
+        for x,y in [*server.DECK_SPAWNS,*server.DECK["heals"],(1346,760),(2294,760),(3638,1034)]:
+            self.assertTrue(server.walkable(x,y,"deck"),(x,y))
+        self.assertTrue(server.routes["deck"].route((800,238),(4580,1110)))
+        self.assertFalse(server.clear_shot(room,(4600,670),(5080,670)))
         for x in (2670,2825,2980):
             for y in range(-330,1631,10):
                 self.assertFalse(sim.blocked(x,y,20),(x,y))
@@ -247,36 +259,65 @@ class SecondLobby(TestCase):
                 self.assertFalse(sim.blocked(x,y,20),(x,y))
         self.assertTrue(server.clear_shot(room,(2825,-320),(2825,1630)))
         for x,y in [(1780,-130),(3730,1530),(3756,-180),(1822,1450),
-                    (1820,750),(1346,760),(2294,760),(3638,1034)]:
+                    (1820,750)]:
             self.assertTrue(sim.blocked(x,y,20),(x,y))
             self.assertFalse(server.clear_shot(room,(x-195,y),(x+195,y)),(x,y))
 
-    def test_lobby_selection_and_harbor_return(self):
+    def test_reusable_health_packs_and_north_lane(self):
+        room,p=self.solo()
+        sim=room["battle"]
+        now=room["started"]
+        self.assertEqual(len(sim.coins),6)
+        self.assertTrue(all(c.get("heal") for c in sim.coins))
+        p.update(x=2120,y=-130,hp=heroes.cap(p)-54)
+        sim.tick(.02,now+.03)
+        self.assertEqual(p["hp"],heroes.cap(p)-9)
+        self.assertEqual(len(sim.snapshot()["coins"]),5)
+        sim.tick(.02,now+14.9)
+        self.assertEqual(p["hp"],heroes.cap(p)-9)
+        sim.tick(.02,now+15.1)
+        self.assertEqual(p["hp"],heroes.cap(p))
+        p.update(y=1480)
+        sim.tick(.02,now+15.2)
+        self.assertEqual(len(sim.snapshot()["coins"]),5)
+        p.update(x=2300,y=-120,last_state=0)
+        asyncio.run(server.on_state(room,p,dict(x=2300,y=-145)))
+        self.assertEqual(server.position(p),(2300,-145))
+
+    def test_queue_score_and_return_to_shared_lobby(self):
         async def run():
-            first,second=[dict(id=None,account=name) for name in ("alice","bob")]
-            for number,session in enumerate((first,second),1):
+            first,second,other=sessions=[dict(id=None,account=name) for name in ("alice","bob","carol")]
+            for session in sessions:
                 await server.on_hello(session,None,dict(look="jarl",special="hand",
-                    heroProtocol=server.HERO_PROTOCOL,lobby=number),"localhost")
-            self.assertEqual(first["room"],server.HUB_CODE)
-            self.assertEqual(second["room"],server.SECOND_HUB_CODE)
-            home=server.rooms[second["room"]]
-            for leave_early in (True,False):
-                player=home["players"][second["id"]]
-                player.update(x=1430,y=760)
-                await server.on_state(home,player,dict(seat=1))
-                self.assertEqual(player["seat"],1)
-                player.update(x=2300,y=529,seat=None)
-                await server.on_mode(home,player,dict(mode="harbor"))
-                server.resolve_invite(home,server.time.monotonic())
-                arena=server.rooms[second["room"]]
-                self.assertIsNot(arena,home)
-                self.assertEqual(set(server.below_deck()["players"]),{first["id"]})
-                if leave_early:
-                    await server.handle_message(second,None,None,'{"t":"leave_harbor"}')
-                else:
-                    server.restart_lobby(arena)
-                self.assertEqual(second["room"],server.SECOND_HUB_CODE)
-                self.assertEqual(set(home["players"]),{second["id"]})
+                    heroProtocol=server.HERO_PROTOCOL),"localhost")
+            home=server.below_deck()
+            server.update_match(home,.03,server.time.monotonic())
+            p=home["players"][first["id"]]
+            p.update(x=2300,y=416)
+            await server.on_mode(home,p,dict(mode="deck"))
+            await server.handle_message(second,None,None,'{"t":"ready","mode":"deck"}')
+            server.resolve_invite(home,home["invite"]+.01)
+            arena=server.rooms[first["room"]]
+            self.assertEqual(arena["mode"],"deck")
+            self.assertEqual(len(arena["players"]),4)
+            self.assertEqual(set(home["players"]),{other["id"]})
+            self.assertEqual(len(home["battle"].units),6)
+            server.update_match(arena,.03,arena["started"])
+            self.assertEqual(arena["deadline"]-arena["started"],300)
+            server.hurt_player(arena,arena["players"][second["id"]],p,500)
+            self.assertEqual(p["frags"],1)
+            server.update_match(arena,.03,arena["deadline"]+3.1)
+            self.assertEqual(arena["phase"],"score")
+            server.end_match(arena,arena["deadline"]+1)
+            if arena["phase"]=="highlight":
+                server.end_match(arena,arena["deadline"]+1)
+            self.assertEqual(arena["phase"],"result")
+            self.assertIn(first["id"],arena["result"]["winners"])
+            for session in (first,second):
+                await server.handle_message(session,None,None,'{"t":"continue"}')
+            server.update_match(arena,.03,server.time.monotonic())
+            self.assertEqual(list(server.rooms),[server.HUB_CODE])
+            self.assertEqual(set(home["players"]),{s["id"] for s in sessions})
 
         with patch.dict(server.rooms,{},clear=True),patch("server.pump"),patch("builtins.print"):
             asyncio.run(run())

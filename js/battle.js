@@ -524,7 +524,7 @@ export function battleArt(c,g,view){
       continue;
     }
     if(!type){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
-    if(g.v2){
+    if(g.v2||g.mode==="deck"){
       c.save();c.translate(x,y);glow(c,0,0,40,"#3dff9659");
       c.fillStyle="#0d4436d9";c.strokeStyle="#88fbbb";c.lineWidth=1.6;
       c.beginPath();c.ellipse(0,3,20,14,0,0,2*Math.PI);c.fill();c.stroke();

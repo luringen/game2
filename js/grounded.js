@@ -2,7 +2,7 @@ import {loadKraken} from "./stern.js";
 import {stud} from "./shipyard.js";
 import {glow,wash} from "./scenery.js";
 import {REFIT_TV} from "./map.js";
-import {cabin,lobby2} from "./lobby-plan.js";
+import {cabin} from "./cabin.js";
 
 const {east}=cabin.range;
 
@@ -42,8 +42,6 @@ function anchorLight(c,t){
 }
 
 export function saloonLife(c,scene){
-  // The cutaway deck uses its own 3D emitters and has no Christmas tree.
-  if(lobby2)return;
   const t=scene.calm?0:scene.time;
   if(scene.top<300){
     c.save();

@@ -3,7 +3,7 @@ import {deckGuns} from "./ship.js";
 // Set the two carriages below the masts slightly inboard to clear the
 // flared mast shoes. All four wheel contacts stay inside the original box.
 const port=deckGuns.filter(([, ,sign])=>sign<0);
-const mountsOnDeck=deckGuns.map(gun=>{
+const lobbyMounts=deckGuns.map(gun=>{
   const [x,y,sign]=gun;
   return gun===port[0]||gun===port.at(-1)?[x,y+17,sign]:gun;
 });
@@ -20,14 +20,14 @@ export function bindMesh(gl){
 
 // One indexed mesh and one short list of centres and facing signs. Upload
 // only when the set changes. Static shadow passes use the same instances.
-export function makeBattery(gl,{vertices,indices},rise){
+export function makeBattery(gl,{vertices,indices},rise,mountsOnDeck=lobbyMounts){
   const vao=gl.createVertexArray(),instances=gl.createBuffer();
   const prev=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
   gl.bindVertexArray(vao);
   bindMesh(gl);
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-  const mounts=new Float32Array(deckGuns.length*4);
+  const mounts=new Float32Array(mountsOnDeck.length*4);
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);
   gl.bufferData(gl.ARRAY_BUFFER,mounts.byteLength,gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(5);

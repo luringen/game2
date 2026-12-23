@@ -244,7 +244,7 @@ def credit(room,p,v,lost,now,bounty):
 class Arena:
     def __init__(self,api,room,practice=False):
         self.api,self.room,self.practice=api,room,practice
-        self.lobby=api.lobby_plan(room) if practice else None
+        self.ship=practice or room["mode"]=="deck"
         self.port=room.get("portgame")
         self.magic=arcana.Magic(self)
         self.shots=[]
@@ -276,7 +276,7 @@ class Arena:
     def blocked(self,x,y,r=5):
         if self.magic.wall((x,y),r):return True
         if self.practice:
-            return self.api.ship_contact(x,y,r) or any(self.api.circle_hits(x,y,r,b) for b in self.lobby.cover)
+            return self.api.ship_contact(x,y,r) or any(self.api.circle_hits(x,y,r,b) for b in self.api.CABIN_COVER)
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
@@ -366,7 +366,7 @@ class Arena:
 
     def valid_gate(self,x,y):
         if self.blocked(x,y,20):return False
-        if self.practice:return True
+        if self.ship:return True
         if self.port:return self.api.harbor.walk(x,y)
         lo,hi=self.api.horizontal_limits(self.room["mode"])
         margin=self.api.WALL+20
@@ -445,14 +445,15 @@ class Arena:
             return
         if now<p["cd"].get(slot,0):return
         if slot=="hook":
+            no_hook=self.api.CABIN_NO_HOOK if self.practice else self.api.DECK_NO_HOOK
             escaping=in_vortex(p,now)
             water=False
             for length in range(8,HOOK_RANGE+8,8):
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
                 if self.blocked(x,y,7):
-                    # Practice perimeter stops shots but has no grapple anchors.
-                    if water or (self.practice and (self.api.ship_contact(x,y,7) or
-                            any(self.api.circle_hits(x,y,7,b) for b in self.lobby.no_hook))):return
+                    # The rail, statue and decorative fittings cannot anchor a hook.
+                    if water or (self.ship and (self.api.ship_contact(x,y,7) or
+                            any(self.api.circle_hits(x,y,7,b) for b in no_hook))):return
                     p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:
@@ -733,7 +734,7 @@ class Arena:
                     tx,ty=arcana.point(pos(p),a,distance*i/steps)
                     if self.port:
                         if not self.api.harbor.nav.clear((x,y),(tx,ty)):break
-                    elif not self.practice:
+                    elif not self.ship:
                         lo,hi=self.api.horizontal_limits(self.room["mode"])
                         if not (lo+20<=tx<=hi-20 and self.api.WALL+20<=ty<=self.api.arena_height(self.room)-self.api.WALL-20):break
                     if self.blocked(tx,ty,20) or (not self.practice and self.water(tx,ty,20)):break
@@ -1000,7 +1001,7 @@ class Arena:
 
     def rewind_clear(self,x,y):
         if self.port:return self.api.harbor.walk(x,y)
-        if self.practice:
+        if self.ship:
             return not self.blocked(x,y,20)
         if self.room["mode"]!="dm":
             lo,hi=self.api.horizontal_limits(self.room["mode"])
@@ -1159,15 +1160,16 @@ class Arena:
             self.units.extend(self.api.harbor.inhabitants())
             return
         if self.practice:
-            for i,(x,y) in enumerate(self.lobby.bots,start=1):
+            for i,(x,y) in enumerate(self.api.CABIN["practiceBots"],start=1):
                 key=self.api.LOOKS[0]
                 bot=self.api.new_player(self.room,f"npc{i}",f"Storm {i+1}",(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,
                            base=KITS[key][0],cap=KITS[key][0],a=pi,brine=0,wall_end=0,alive=True)
                 reset(bot,True)
                 self.units.append(bot)
-        elif self.room["mode"]=="dm2":
-            self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in self.api.HALL["heals"]]
+        elif self.room["mode"] in ("dm2","deck"):
+            data=self.api.DECK if self.room["mode"]=="deck" else self.api.HALL
+            self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in data["heals"]]
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]
             self.coins.extend(dict(x=x,y=y,at=0,heal=True) for x,y in self.api.DM_HEALS)

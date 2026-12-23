@@ -576,7 +576,7 @@ body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
 #modes header,#records nav{display:flex;align-items:center;gap:10px;justify-content:space-between}
 #modes h2{margin:0;color:#7affea;font-size:26px}
 #modes header button{width:36px;padding:4px;margin:0}
-#modes div{display:grid;margin:14px 0 0}
+#modes div{display:grid;gap:10px;margin:14px 0 0}
 #modes [data-mode],#records nav button{margin:0;float:none;border:1px solid #286577;background:#0a2939;color:white;box-shadow:inset 0 1px #ffffff18;text-align:left;padding:13px;border-radius:14px;font:600 clamp(14px,2.4vw,19px) Fredoka,sans-serif}
 #modes [data-mode]:is(:focus,:hover),#records nav [aria-pressed=true]{background:#105051;border-color:#64ffe3;color:#98ffef}
 #modes b{font:26px sans-serif;display:block;color:#62ffdb}

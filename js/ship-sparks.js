@@ -4,7 +4,7 @@ import {radianceCodec} from "./pbr-shading.js";
 import {RISE} from "./quay-geometry.js";
 import {vaultX,vaultY} from "./captains-vault.js";
 import {chartAnchors} from "./ship-radiance.js";
-import {rearShift} from "./lobby-plan.js";
+import {matchDeck} from "./lobby-plan.js";
 
 // Conductive paths in projected deck units (x, y - rise*z). The middle
 // point controls the bow of the discharge, not a change to the rigging.
@@ -35,8 +35,8 @@ const arcs=[
   [5835,805,5792,943,5674,1035,0,.71],
   [5674,1040,5624,1114,5511,1183,1,.95],
   // Wisps on the portal keystone.
-  [2291,139+rearShift,2271,80+rearShift,2310,61+rearShift,0,.96],
-  [2312,121+rearShift,2340,69+rearShift,2293,24+rearShift,.07,.63],
+  [2291,139,2271,80,2310,61,0,.96],
+  [2312,121,2340,69,2293,24,.07,.63],
   // Sides of the vault mouth, relative to the lock and moving lid.
   [60,-111,76,-126,54,-149,1,.65],
   [60,5,71,-16,54,-34,1,.58]
@@ -67,6 +67,11 @@ void main(){
   float t=time*gain_drift;
   float u=float(gl_VertexID/2)/32.,side=float(2*(gl_VertexID&1)-1);
   vec2 start=a.xy,curve=a.zw,end=b.xy;
+  if(duelDeck&&i>=${arcs.length-4}&&i<${arcs.length-2}){
+    start.y+=${matchDeck.rearShift}.;
+    curve.y+=${matchDeck.rearShift}.;
+    end.y+=${matchDeck.rearShift}.;
+  }
   if(i>=${arcs.length-2}){
     vec2 shift=(mat2(lid.z,-lid.w,lid.w,lid.z)*vec2(116.,39.)-vec2(116.,39.))*vec2(1.,-${RISE});
     start+=vault;
@@ -107,7 +112,7 @@ void main(){
     p=l.xy-vec2(0.,l.z*${RISE});
     size=52.*l.w;
     float f=.94+.04*sin(5.*t+l.x)+.02*sin(8.7*t+l.y);
-    flux=vec4(1.,.31,.025,gain_lantern*f);
+    flux=vec4(1.,.31,.025,gain_lantern*f*(duelDeck?1.45:1.));
   }else{
     float id=float(i);
     float h=hash(id+8.),w=hash(id*1.17+2.);
@@ -197,8 +202,9 @@ export function makeSparks(gl){
       gl.uniform4fv(path,new Float32Array(arcs.flat()));
     }
     return {
-      setup(values){
+      setup(values,duel){
         gl.useProgram(p);
+        gl.uniform1i(gl.getUniformLocation(p,"duelDeck"),duel);
         gl.uniform4fv(lights,values);
       },
       draw(x,y,w,h,t,n,count,pose){
@@ -215,7 +221,7 @@ export function makeSparks(gl){
   const bolts=batch(ribbon,spark),dust=batch(particles,ember);
   let lamps=0;
   return {
-    setup(values){lamps=values.length/4;dust.setup(values)},
+    setup(values,duel){lamps=values.length/4;dust.setup(values,duel);bolts.setup(values,duel)},
     draw(x,y,w,h,t,pose){
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
