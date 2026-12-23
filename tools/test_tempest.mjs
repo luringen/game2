@@ -6,7 +6,7 @@ const {heroEvent,syncHero,controls,powerSound}=await import("../js/heroes.js");
 const {sfx}=await import("../js/audio.js");
 
 const heard=[];
-for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect"]){
+for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect","kingCast"]){
   sfx[effect]=clip=>{
     heard.push([effect,clip]);
     return ()=>heard.push(["stop",clip]);
@@ -110,12 +110,12 @@ assert.equal(sent.at(-1).slot,"q");
 player.hero.vortices=[[1,120,240,36],[2,50,80,36]];
 player.vortexChoice=g.time+4;
 controls(g,player,key=>key==="Digit2",false,null,{},false);
-assert.equal(sent.at(-1).slot,"move");
+assert.equal(sent.at(-1).slot,"gate");
 assert.equal(sent.at(-1).d,2);
 assert.equal(player.vortexChoice,0);
 player.hero.shade=10;
 controls(g,player,()=>false,true,null,{shotTap:true,secondaryTap:true},false);
-assert.deepEqual(sent.map(m=>m.slot),["q","move","a","s"]);
+assert.deepEqual(sent.map(m=>m.slot),["q","gate","a","s"]);
 player.hero.shade=0;
 player.launches=[];
 for(const [id,slot] of [[85,"a"],[86,"r"]]){
@@ -125,6 +125,7 @@ for(const [id,slot] of [[85,"a"],[86,"r"]]){
 assert.equal(player.lastPistol,g.time-.05);
 assert.equal(player.matterAt,g.time);
 assert.deepEqual(player.launches.map(m=>m.id),[85,86]);
+assert.deepEqual(heard.filter(([id])=>id==="kingCast").map(v=>v[1]),["ruby","matter"]);
 heard.length=0;
 remote.look={key:"king"};
 for(const kind of ["cast","gather","darkfall"]){

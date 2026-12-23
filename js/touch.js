@@ -204,6 +204,13 @@ export function installTouch(input, game, openChat) {
     use.hidden=hud.chase?f.lives!==0:!hud.prompt;
     if(!use.hidden)label(use,hud.chase?"NEXT":hud.prompt.replace("Press E to ","").toUpperCase());
     const list=abilities(hud);
+    if(f.hero?.phaseLeft&&!f.hero.diveLeft){
+      for(const [n] of f.hero.vortices){
+        const button=list.find(a=>a.key===(n===1?"Q":"E"));
+        if(button)Object.assign(button,{action:"Digit"+n,icon:"vortex",name:"Vortex "+n,
+          recast:"Vortex "+n,timer:String(n),cd:0,fill:1,on:true});
+      }
+    }
     const aim=find(".aim span");
     label(aim,pad.firing&&!f.monster&&!f.wall?"FIRE":"AIM");
     for(const b of buttons){

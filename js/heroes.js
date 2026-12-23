@@ -31,7 +31,7 @@ kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enem
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Unbound",hz:148,
   skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
-kits.king={color:"#37ffcd",gun:"pistol",basic:"Ruby Burst",secondary:"Dark Matter",hz:165,
+kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Burst",secondary:"Dark Matter",hz:165,
   move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===1?44:0,0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
@@ -91,15 +91,32 @@ export function syncHero(g,f,p,phase){
     }else if(prev?.pistolAge!=null){
       f.lastPistol=f.drawAt=undefined;
     }
-    if(!p.hero.vortices?.length||!p.hp)f.vortexChoice=0;
-    else if(prev?.vortices&&p.hero.vortices.some(([n,x,y])=>
+    const h=p.hero;
+    if(h.phaseLeft||h.diveLeft){
+      if(f.isPlayer&&h.surfacing&&!prev?.surfacing&&g.camera){
+        f.riseView={x:g.camera.x,y:g.camera.y,start:g.time};
+      }
+      f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=f.dodgeT=0;
+      f.segment=f.grapple=f.seat=f.vector=null;
+      if(f.isPlayer){
+        if(h.phaseLeft&&!prev?.phaseLeft)sfx.kingCast("phase");
+        if(h.diveLeft&&!prev?.diveLeft)sfx.kingCast("sink");
+        if(h.surfacing&&!prev?.surfacing)sfx.kingCast("rise");
+      }
+    }else f.riseView=null;
+    if(h.diveLeft||!h.vortices?.length||!p.hp||prev?.phaseLeft&&!h.phaseLeft)f.vortexChoice=0;
+    else if(h.phaseLeft)f.vortexChoice=g.time+h.phaseLeft;
+    if(prev?.vortices&&p.hero.vortices.some(([n,x,y])=>
       !prev.vortices.some(v=>v[0]===n&&v[1]===x&&v[2]===y))){
       f.matterAt=g.time;
-      if(f.isPlayer)sfx.brush(.28,155,760,.12);
+      if(f.isPlayer)sfx.kingCast("well");
     }
-    if(p.hero.shade&&!prev?.shade&&f.isPlayer)sfx.brush(.43,1600,73,.21);
+    if(h.shade&&!prev?.shade){
+      f.matterAt=g.time;
+      if(f.isPlayer)sfx.kingCast("shade");
+    }
   }
-  else f.vortexChoice=0;
+  else {f.vortexChoice=0;f.riseView=null}
   if(p.hero.blood&&!prev?.blood&&f.isPlayer)sfx.thump(158,47,.48,.21);
   if(p.hero.scope||p.hero.wrath){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
@@ -139,6 +156,15 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
   };
+  if(key==="king"&&(h.phaseLeft||h.diveLeft||f.vortexChoice>g.time)){
+    if(!h.diveLeft&&f.vortexChoice>g.time)for(const [number] of h.vortices||[]){
+      if(!pressed("Digit"+number)&&!pressed("Numpad"+number))continue;
+      send("gate",f.angle,number);
+      f.vortexChoice=0;
+      break;
+    }
+    return;
+  }
   // Tap at the original aim point. Held swings use live aim and the
   // authoritative cooldown, with a retry interval for rejected inputs.
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
@@ -152,14 +178,6 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f.primaryRetry=g.time+.11;
   }
   if(h.scope){f.vector=null;return}
-  if(key==="king"&&f.vortexChoice>g.time){
-    for(const [number] of h.vortices||[]){
-      if(!pressed("Digit"+number)&&!pressed("Numpad"+number))continue;
-      send("move",f.angle,number);
-      f.vortexChoice=0;
-      break;
-    }
-  }
   if(key!=="wraith"&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
@@ -199,7 +217,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
-  const color=dark?"#7c829e":k?.color||"#ffb274";
+  const color=dark?"#6e66ac":(m.look??f?.look.key)==="king"&&m.slot==="a"?"#ff1242":k?.color||"#ffb274";
   if(m.kind==="wraithCast"&&f){
     if(m.slot==="a"){
       if(g.time-(f.swordAt??-10)>.55){
@@ -241,7 +259,7 @@ export function heroEvent(g,m){
   if(m.kind==="gather"&&f){
     if(m.look==="king"){
       f.matterAt=g.time;
-      if(f.isPlayer)sfx.brush(.82,148,1060,.16);
+      if(f.isPlayer)sfx.kingCast("gather");
       return;
     }
     f.fallAt=g.time;
@@ -384,10 +402,7 @@ export function heroEvent(g,m){
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
       if(m.look==="king"){
-        const heavy=m.slot==="r";
-        sfx.thump(heavy?181:251-(m.burst||0)*13,heavy?48:78,heavy?.235:.105,heavy?.19:.115);
-        sfx.brush(heavy?.24:.098,heavy?2940:2210,210,heavy?.32:.21);
-        if(heavy)sfx.brush(.29,680,134,.19,.04);
+        sfx.kingCast(m.slot==="r"?"matter":"ruby",m.burst);
       }else if(m.look==="jarl"&&m.slot==="a"){
         f.boltVoice=(f.boltVoice||0)%3+1;
         sfx.playEffect("storm-bolt-"+f.boltVoice);
@@ -434,7 +449,7 @@ export function heroEvent(g,m){
   }else if(m.kind==="cinderfall"){
     if(f?.isPlayer){sfx.thump(161,46,.3,.2);sfx.brush(.35,2800,110,.25)}
   }else if(m.kind==="darkfall"){
-    if(f?.isPlayer){sfx.thump(136,39,.32,.25);sfx.brush(.38,1900,85,.22)}
+    if(f?.isPlayer)sfx.kingCast("fall");
   }else if(m.kind==="thunder"){
     if(f?.isPlayer)sfx.playEffect("thunderfall");
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){

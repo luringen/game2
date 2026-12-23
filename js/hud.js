@@ -188,7 +188,10 @@ export function abilities(h){
     const left=Math.max(0,state.blood-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
   }
-  if(f.look.key==="king"&&!state?.vortices?.length)Object.assign(list.at(-1),{locked:true,desc:"Place a vortex with Q first."});
+  if(state?.phaseLeft){
+    const left=Math.max(0,state.phaseLeft-elapsed);
+    Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/2});
+  }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0||f.leap?.cast.slot==="move");
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
   if(rift)Object.assign(list.at(-1),{name:"Hellrush",icon:"jet",desc:"Charge 210 toward your aim, launching enemies for 0.6s.",max:2});
@@ -379,7 +382,8 @@ function bar(c,h,w,height){
     const x=(index-3)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
     const dark=f.look.key==="king"&&!a.locked&&i>=0&&i<=4;
     const blood=f.look.key==="rift"&&i===4;
-    skillTile(c,a,i,x,y,h,blood?"#ff576a":dark?"#ccd0f6":col);
+    const ruby=f.look.key==="king"&&i===-1;
+    skillTile(c,a,i,x,y,h,blood?"#ff576a":ruby?"#ff1749":dark?"#ccd0f6":col);
     if(a.timer){
       c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
       label(c,a.timer,x+16,y+19,15,"#fff9e2",27);
@@ -392,7 +396,8 @@ function bar(c,h,w,height){
   }
   if(practice)c.translate(0,26);
   const primary=k.basic;
-  if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
+  if(s.phaseLeft||s.diveLeft)label(c,s.phaseLeft?"IMMUNE   ·   "+s.phaseLeft.toFixed(1)+"s":"SHADOWSTEP",0,-137,14,"#d1daff",455);
+  else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
   else if(s.blood)label(c,"BLOOD AURA   ·   20% DAMAGE REDUCTION",0,-137,14,"#ff8b89",455);
   else if(f.look.key==="wraith")label(c,s.revive?"DEATHLESS   ·   RETURNING":s.spin&&s.siphon?"BLADESTORM   ·   25% LIFESTEAL":s.spin?"BLADESTORM   ·   +85% SPEED":s.siphon?"SOUL SIPHON   ·   25% LIFESTEAL":"M1 Spectral Slash   ·   R Deathless (Passive)",0,-137,14,k.color,455);
   else if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);

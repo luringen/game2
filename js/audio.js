@@ -448,7 +448,73 @@ export class Sfx {
   }
 
   dodge(look) {
+    if(look==="king")return this.kingCast("dash");
     this.playEffect(look==="jarl"?"slipstream":look==="rift"?"veil-step":34);
+  }
+
+  // A low D drone, glass partials and filtered noise. Schedule on the audio
+  // clock so individual attacks and tails stay smooth at low frame rates.
+  kingCast(action,round=0){
+    const c=this.ctx;
+    if(!c)return;
+    const note=(start,end,length,volume,delay=0,attack=.012)=>{
+      const t=c.currentTime+delay,voice=c.createOscillator(),gain=c.createGain();
+      voice.frequency.setValueAtTime(start,t);
+      voice.frequency.exponentialRampToValueAtTime(end,t+length);
+      gain.gain.setValueAtTime(.0001,t);
+      gain.gain.linearRampToValueAtTime(volume,t+attack);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+length);
+      voice.connect(gain).connect(this.master);
+      voice.start(t);voice.stop(t+length);
+    };
+    switch(action){
+      case "ruby":{
+        const pitch=1+.043*round;
+        this.thump(298*pitch,72,.145,.16);
+        this.brush(.124,3900*pitch,305,.27);
+        note(1470*pitch,1175*pitch,.14,.045,.009);
+        note(2200*pitch,1740*pitch,.115,.021,.013);
+        break;
+      }
+      case "matter":
+        this.brush(.43,1870,90,.32);
+        this.thump(153,39,.51,.23);
+        note(350,55,.52,.11,.025,.048);
+        note(512,73,.41,.057,.032,.066);
+        break;
+      case "well":
+        this.brush(.52,234,1410,.18);
+        note(330,73,.58,.17);note(586,587,.66,.054,.056);
+        note(882,880,.57,.034,.14);
+        break;
+      case "gather":
+        this.brush(.94,130,2860,.22);
+        note(94,294,.97,.094,0,.79);note(118,440,.95,.043,0,.82);
+        break;
+      case "fall":
+        this.thump(171,38,.51,.28);this.brush(.49,3570,88,.35);
+        this.brush(.36,900,77,.18,.094);note(620,147,.42,.065);
+        break;
+      case "shade":
+        this.brush(1.22,1700,74,.24);
+        for(const hz of [73.42,110,174.61,220])note(hz*1.35,hz,1.8,.075,0,.19);
+        break;
+      case "phase":
+        this.thump(180,51,.36,.19);
+        note(294,147,.95,.066);note(440,220,.94,.045);
+        this.brush(.46,2700,144,.18);
+        break;
+      case "sink":
+        note(175,41,1,.14,0,.31);note(350,55,.98,.054,0,.38);
+        this.brush(.95,1150,93,.25);
+        break;
+      case "rise":
+        note(46,147,.99,.14,0,.38);note(110,440,.92,.061,0,.53);
+        note(587,587,.52,.055,.68);this.brush(.71,170,1820,.22,.14);
+        break;
+      case "dash":
+        this.brush(.21,1530,180,.22);note(350,110,.25,.115);
+    }
   }
 
   powerup() {

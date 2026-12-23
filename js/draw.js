@@ -2689,11 +2689,12 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.translate(-f.x,-plateY);
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
   const choosing=f.isPlayer&&f.vortexChoice>time&&f.hero?.vortices?.length;
-  if(choosing||f.hero?.shade||f.hero?.blood){
+  if(choosing||f.hero?.phaseLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
     ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
     const y=plateY-(f.stun||f.brine?35:17);
-    const text=choosing?"TELEPORT   "+f.hero.vortices.map(v=>v[0]).sort().map(n=>"["+n+"]").join("  "):f.hero.blood?"BLOOD AURA":"SHADOWFORM";
+    const text=choosing?"TELEPORT   "+f.hero.vortices.map(v=>v[0]).sort().map(n=>"["+n+"]").join("  "):
+      f.hero.phaseLeft?"IMMUNE":f.hero.diveLeft?"SHADOWSTEP":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
     if(choosing){
       ctx.font="bold 16px sans-serif";
       const w=ctx.measureText(text).width+26;

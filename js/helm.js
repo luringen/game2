@@ -41,6 +41,14 @@ export function follow(g,dt){
   const gain=Math.min(1,Math.hypot(x,y)/140)*.08;
   const k=1-Math.exp(-dt*9);
   cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
+  if(f.riseView&&!g.calm){
+    // Ease the camera across the gap while the body is still below deck.
+    const u=Math.min(1,(g.time-f.riseView.start)/.38),s=u*u*(3-2*u);
+    cam.x=f.riseView.x+(f.x-f.riseView.x)*s;
+    cam.y=f.riseView.y+(f.y-f.riseView.y)*s;
+    if(u===1)f.riseView=null;
+    return;
+  }
   const rate=1-Math.exp(-dt*(f.respawn?9:f.grapple||f.dodgeT?34:25));
   const focus=f.leap||f;
   const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);

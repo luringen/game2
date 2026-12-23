@@ -70,13 +70,13 @@ function ring(c,r,color,width,end=tau){
   c.beginPath();c.arc(0,0,r,-tau/4,end-tau/4);stroke(c,color,width);
 }
 // A cut ruby, with one hot edge and a darker face so it reads on bright floors.
-function shard(c,x,y,w,h,a,jade=false){
+function shard(c,x,y,w,h,a,ruby=false){
   c.save();c.translate(x,y);c.rotate(a);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(0,h*.56);c.lineTo(-w,0);c.closePath();
-  c.fillStyle=jade?"#00534a":"#661831";c.fill();stroke(c,jade?"#43ffcb":"#ff693b",.95);
+  c.fillStyle=ruby?"#85001c":"#661831";c.fill();stroke(c,ruby?"#ff1641":"#ff693b",.95);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(-w*.5,h*.22);
-  c.fillStyle=jade?"#16e9ae":"#ff4435";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
-  stroke(c,jade?"#defff9":"#ffdc96",1.3);c.restore();
+  c.fillStyle=ruby?"#ee0035":"#ff4435";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
+  stroke(c,ruby?"#ffd7e0":"#ffdc96",1.3);c.restore();
 }
 
 // Keep the actual edge and remaining wind-up legible under the ornament.
@@ -196,17 +196,17 @@ export function ghostWake(c,f,t){
   c.restore();
 }
 
-// Each jade round trails its own split wake. Keep the primary tails shorter
+// Each ruby round trails its own split wake. Keep the primary tails shorter
 // than the gap between rounds, even while the facets roll in flight.
 export function rubyRound(c,x,y,angle,t,id){
   c.save();
   c.translate(x,y);c.rotate(angle);
   const len=54,width=6, phase=t*19+id*2;
   const wake=c.createLinearGradient(-len,0,6,0);
-  wake.addColorStop(0,"#00495200");wake.addColorStop(.5,"#00b99485");
-  wake.addColorStop(.9,"#2bffbf");wake.addColorStop(1,"#ecfff9");
+  wake.addColorStop(0,"#69002200");wake.addColorStop(.5,"#ce001aa8");
+  wake.addColorStop(.9,"#ff0033");wake.addColorStop(1,"#ffe4ec");
   c.globalCompositeOperation="lighter";
-  halo(c,-4,0,23,"#09ffbd93","#009c8100");
+  halo(c,-4,0,23,"#ff062caa","#a9001100");
   for(const sign of [-1,1]){
     const wing=sign*width*(1.15+.3*Math.sin(phase));
     c.beginPath();c.moveTo(6,0);

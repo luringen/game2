@@ -159,7 +159,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
 function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   let muzzle;
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
-  const color=key==="king"&&slot==="r"?"#848db2":special||kits[key]?.color||"#ff6748";
+  const color=key==="king"?(slot==="r"?"#7063b2":"#ff1242"):special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
   // Only bridge the first snapshot. Never change server hit detection or
@@ -240,7 +240,7 @@ function shot(c,data,g,t){
   // Secondary filaments follow the real shot, clipped by travel from
   // the muzzle. Keep the leading edge and the impact radius unchanged.
   if(!g.calm&&source&&(slot==="a"||slot==="r"||slot==="round")&&
-      (key==="wick"||key==="ember"||key==="corsair"||key==="king")){
+      (key==="wick"||key==="ember"||key==="corsair"||key==="king"&&slot==="a")){
     const tail=Math.min(slot==="a"?48:74,Math.hypot(x-source.x,y-source.y)*.72);
     c.save();c.translate(x,y);c.rotate(a);
     c.globalCompositeOperation="lighter";c.lineWidth=1.25;

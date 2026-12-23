@@ -84,12 +84,12 @@ export function makeMatterOrb(gl){
   const center=gl.getUniformLocation(program,"center");
   const radius=gl.getUniformLocation(program,"radius");
   const clockCast=gl.getUniformLocation(program,"clockCast");
-  return ({hand,cast},time)=>{
+  return ({hand,cast},time,drop=0)=>{
     gl.useProgram(program);
     gl.bindVertexArray(null);
     // Invert the combat projection of the exact M2 launch point.
-    gl.uniform3f(center,hand.x/37.44,-(hand.y+9.6)/37.44,hand.depth);
-    gl.uniform1f(radius,.16+.008*sin(time*4.8)+.02*cast);
+    gl.uniform3f(center,hand.x/37.44,-(hand.y+9.6)/37.44-.875*drop,hand.depth-.484*drop);
+    gl.uniform1f(radius,(.16+.008*sin(time*4.8)+.048*cast)*Math.min(1,1.1-drop));
     gl.uniform2f(clockCast,time,cast);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -98,13 +98,72 @@ export function makeMatterOrb(gl){
   };
 }
 
+// Interpolate only inside the current leg. A late position update can
+// hold the king below deck but can never make him surface at the old well.
+export function submersion(f,t){
+  if(!f.hero?.diveLeft)return 0;
+  const left=f.hero.diveLeft-Math.max(0,t-f.heroAt);
+  const u=Math.min(1,Math.max(0,f.hero.surfacing?left:2-left));
+  return u*u*(3-2*u);
+}
+
+export function shadowPool(c,f,t,depth,front){
+  const remaining=Math.max(f.hero.phaseLeft||0,f.hero.diveLeft||0);
+  const fade=Math.min(1,remaining*5);
+  const radius=23+7*depth+sin(t*5);
+  c.save();
+  c.translate(0,20);
+  c.globalAlpha*=fade;
+  if(!front){
+    halo(c,0,-18,51,"#7750dd99");
+    c.save();c.scale(1,.46);
+    halo(c,0,0,radius*1.7,"#6145cacc");
+    c.fillStyle="#01010a";c.beginPath();c.arc(0,0,radius,0,tau);c.fill();
+    for(let i=0;i<6;i++)stream(c,radius+4,t*3+i*tau/6,.14,2.1,5,
+      i%2?"#8468ff":"#479de0","#090521ec");
+    c.restore();
+  }
+  c.lineWidth=.85;
+  c.strokeStyle=front?"#b8abff":"#7653ed";
+  c.beginPath();c.ellipse(0,0,radius,8,0,front?0:Math.PI,front?Math.PI:tau);c.stroke();
+  for(let i=0;i<15;i++){
+    const a=i*2.4+t*2.75;
+    if((sin(a)>0)!==front)continue;
+    const u=(t*.84+i*.618)%1;
+    const x=cos(a)*(radius-4*u),y=sin(a)*8;
+    c.globalAlpha=fade*sin(Math.PI*u);
+    tongue(c,x,y,1.7,7+11*u,6*sin(a),a+6*t);
+    c.fillStyle=i%2?"#877cff":"#63ffde";
+    c.fillRect(x+4*sin(a+u),y-23*u,1,1.6);
+  }
+  c.restore();
+}
+
 export function kingMist(c,tip,f,t,front){
   const shade=!!f.hero?.shade,hand=tip.hand;
   c.save();
+  // Emit from posed coat points so the wisps follow turns and trail runs.
+  const opacity=c.globalAlpha;
+  for(const [i,p] of tip.hem.entries()){
+    if((p.depth>0)!==front)continue;
+    for(let j=0;j<4;j++){
+      const seed=i*4+j,u=(t*(.64+.1*sin(seed))+seed*.618)%1;
+      const drift=(i-1)*u*9+3*sin(t*3+seed)-12*u*(f.walkX||0);
+      const x=p.x/1.2+drift,y=p.y/1.2-u*(14+10*(f.walkY||0));
+      c.globalAlpha=opacity*.85*sin(Math.PI*u);
+      halo(c,x,y,7+4*u,"#010005ee");
+      tongue(c,x,y,1.9,10+6*cos(seed),drift*.55,t*4+seed);
+      if(j===0){
+        c.fillStyle="#898da0";
+        c.fillRect(x,y-9,.74,1.4);
+      }
+    }
+  }
+  c.globalAlpha=opacity;
   if(!front){
     const alpha=c.globalAlpha;
     halo(c,0,1,39,shade?"#939fc07a":"#03040acc");
-    for(let i=0;i<10;i++){
+    for(let i=0;i<(shade?10:4);i++){
       const u=(t*.68+i*.382)%1,a=i*2.4+.24*sin(t*2+i);
       c.globalAlpha=alpha*(shade?.88:.57)*sin(Math.PI*u);
       tongue(c,cos(a)*(17+6*u),20+6*sin(a)-28*u,2.6+1.18*cos(i),
@@ -127,18 +186,14 @@ export function kingMist(c,tip,f,t,front){
     }
   }
   c.restore();
-  if(front&&!shade){
-    c.save();
-    const opacity=c.globalAlpha;
-    for(let i=0;i<6;i++){
-      const side=i%2?1:-1,u=(i*.382+t*.67)%1;
-      c.globalAlpha=opacity*.51*sin(u*Math.PI);
-      tongue(c,side*(15+6*u),16-22*u,1.7,11+3*sin(i),side*4,i+t*4);
-    }
-    c.restore();
-  }
   if(front&&shade){
     c.save();c.scale(1,.38);c.lineWidth=1.6;
+    const onset=Math.min(1,(10-f.hero.shade)*1.5);
+    if(onset<1){
+      c.save();c.translate(0,44);c.globalAlpha*=1-onset;
+      for(let j=0;j<8;j++)stream(c,23+36*onset,t*3+j*tau/8,.24,1.7,6,"#a98bff");
+      c.restore();
+    }
     for(let j=0;j<3;j++){
       const a=t*3+tau*j/3;
       c.beginPath();c.arc(0,44,24+sin(5*t+j),a,a+1.44);
@@ -152,19 +207,28 @@ export function kingMist(c,tip,f,t,front){
 export function darkLance(c,x,y,a,time,id){
   const t=time*13+id;
   c.save();c.translate(x,y);c.rotate(a);
-  halo(c,0,0,26,"#b8c5ecad");
+  c.scale(1.28,1.55);
+  halo(c,-7,0,35,"#060115ff");
+  c.fillStyle="#03020b";c.beginPath();
+  c.moveTo(13,0);c.bezierCurveTo(10,-19,-44,-12,-93,0);
+  c.bezierCurveTo(-44,12,10,19,13,0);c.fill();
   for(let i=0;i<7;i++){
     const u=t+i*2.4,dy=(i%2?1:-1)*(8+4*sin(u));
     c.beginPath();c.moveTo(5,0);
     c.bezierCurveTo(-31,dy*2,-54,-dy,-96-17*sin(u),dy*1.64);
     c.quadraticCurveTo(-50,-dy,-12,dy*.56);
-    c.fillStyle=i%3?ink:"#727ea2a8";c.fill();
+    c.fillStyle=i%3?ink:"#392565ca";c.fill();
     const p=(time*2+i*.27)%1;
     c.fillStyle=i%2?silver:ink;c.fillRect(-34-78*p,dy*(1.3+p),6*(1-p),1.6);
   }
   c.beginPath();c.moveTo(19,0);c.lineTo(-8,-11);c.lineTo(-27,-5);
   c.lineTo(-53,0);c.lineTo(-27,5);c.lineTo(-8,11);c.closePath();
-  c.fillStyle=ink;c.fill();c.strokeStyle="#d6e0ff";c.lineWidth=1.3;c.stroke();
+  c.fillStyle="#010107";c.fill();c.strokeStyle="#ac92fb";c.lineWidth=.9;c.stroke();
+  for(let i=0;i<2;i++){
+    const u=i*.5+t*.085%1,phase=u%1;
+    c.strokeStyle=i?"#775af0":"#4e69cb";c.lineWidth=1-phase*.82;
+    c.beginPath();c.ellipse(-6-51*phase,0,5,12-5*phase,.22*sin(t),t+i*3,t+i*3+4);c.stroke();
+  }
   c.beginPath();c.moveTo(11,0);c.lineTo(-10,-5);c.lineTo(-16,0);
   c.lineTo(-9,-2);c.fillStyle=silver;c.fill();
   c.restore();

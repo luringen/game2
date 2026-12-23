@@ -771,6 +771,11 @@ export class Game {
     const dash = pressed("Space");
     const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
     const firing = mouse.down || mouse.shotTap || touch?.firing;
+    if(f.hero?.phaseLeft||f.hero?.diveLeft){
+      f.spaceLock=!!dash;f.hookLock=!!hook;
+      controls(this,f,pressed,false,touch,mouse,false);
+      return;
+    }
     let mx = touch?.x || 0;
     let my = touch?.y || 0;
     if (touch) {
@@ -2972,7 +2977,10 @@ export class Game {
 
   fireGrapple(f) {
     if(f.look.key==="king"){
-      if(f.hero?.vortices?.length)f.vortexChoice=f.vortexChoice>this.time?0:this.time+4;
+      if(f.dodgeT>0)return;
+      this.net?.send({t:"cast",slot:"move",a:f.angle});
+      // Permit a fast Shift + number chord before the first server snapshot.
+      f.vortexChoice=this.time+.25;
       return;
     }
     if(kits[f.look.key]?.move){

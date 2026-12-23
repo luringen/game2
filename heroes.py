@@ -74,6 +74,10 @@ def rewind_wait(p,now):
     return max(0,history[0][0]+REWIND_SECONDS-now) if history else REWIND_SECONDS
 
 def clear_darkness(p):
+    dive=p.pop("dive",None)
+    lock=dive["end"] if dive else p.get("phase_end",0)
+    if lock and p.get("root")==lock:p["root"]=0
+    p.pop("phase_end",None)
     p.pop("ruby_burst",None)
     p.pop("pistol_at",None)
     p.update(blood_end=0,shade_end=0,siphon_end=0)
@@ -113,6 +117,8 @@ BURST_INTERVAL = .11
 THUNDER_RADIUS = 128
 VORTEX_HP, VORTEX_LEASH, HEAL_RADIUS = 36, 1650, 118
 SHADE_DURATION = 10
+PHASE_DURATION = 2
+DIVE_LEG = 1
 
 def spec(p,slot):
     if p["look"]=="wraith" and slot in WRAITH:return WRAITH[slot]
@@ -167,11 +173,14 @@ def disoriented(p,now):
 def in_shadowform(p,now):
     return now<p.get("shade_end",0)
 
+def phased(p,now):
+    return now<p.get("phase_end",0)
+
 def draining(p,now):
     return now<max(p.get("siphon_end",0),p.get("drain_end",0))
 
 def stationary(p,now):
-    return scoped(p,now) or channeling(p,now)
+    return phased(p,now) or bool(p.get("dive")) or scoped(p,now) or channeling(p,now)
 
 def slow_factor(p,now):
     if p.get("caged"):return .60
@@ -204,6 +213,10 @@ def public(p,now):
     if p["look"]=="king":
         darkness=dict(shade=left(p["shade_end"]),vortices=[
             [v["number"],round(v["x"]),round(v["y"]),v["hp"]] for v in p["vortices"] if v["hp"]])
+        if phased(p,now):darkness["phaseLeft"]=left(p["phase_end"])
+        if dive:=p.get("dive"):
+            darkness["diveLeft"]=round(max(0,dive["end"]-now),3)
+            darkness["surfacing"]=dive["swapped"]
         if now-p.get("pistol_at",-10)<3.35:
             darkness["pistolAge"]=round(now-p["pistol_at"],3)
     if p["look"]=="rift":darkness=dict(blood=left(p["blood_end"]))
@@ -264,6 +277,7 @@ class Arena:
     def targets(self,p,include_dodge=False):
         if not self.practice:
             for v in self.room["players"].values():
+                if phased(v,self.now):continue
                 if v is not p and v["alive"] and not active(v,"astra",self.now) and (not p.get("npc") or v.get("hidden",0)<=self.now) and v["safe"]<=self.now and (include_dodge or not v["dodge"]):
                     yield v
         if not p.get("npc"):
@@ -280,6 +294,7 @@ class Arena:
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
+        if phased(v,self.now):return
         for _ in range(ceil(length/7)):
             step=min(7,length)
             x,y=v["x"]+step*cos(a),v["y"]+step*sin(a)
@@ -293,11 +308,11 @@ class Arena:
 
     def hit(self,p,v,damage,slot,a):
         now=self.now
-        if v["hp"]<=0:return False
+        if v["hp"]<=0 or phased(v,now):return False
         if self.api.allies(p,v):return False
         if v.get("vortex"):
             v["hp"]=max(0,v["hp"]-damage)
-            self.emit("impact",x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=False)
+            self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=False)
             return True
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         hp_before=v["hp"]
@@ -333,7 +348,7 @@ class Arena:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source)
         if hp_before>v["hp"]:self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
-            self.emit("impact",x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=not v["hp"])
+            self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],n=damage,lethal=not v["hp"])
         return True
 
     def projectile(self,p,a,slot,damage,length,speed,radius):
@@ -376,6 +391,15 @@ class Arena:
     def update_gates(self,p):
         gates=p["vortices"]
         gates[:]=[v for v in gates if v["hp"] and dist(pos(p),pos(v))<=VORTEX_LEASH]
+        if dive:=p.get("dive"):
+            if not dive["swapped"] and self.now>=dive["end"]-DIVE_LEG:
+                # Check the specific well again at the submerged midpoint.
+                # If destroyed or blocked, rise at the departure point.
+                gate=dive["gate"]
+                if gate in gates and self.valid_gate(*pos(gate)):
+                    p.update(x=gate["x"],y=gate["y"],last_pos=pos(gate))
+                dive["swapped"]=True
+            if self.now>=dive["end"]:del p["dive"]
         if not p["alive"] or not any(dist(pos(p),pos(v))<=HEAL_RADIUS for v in gates):
             p["heal_at"]=0
         elif not p["heal_at"]:p["heal_at"]=self.now+.5
@@ -395,11 +419,10 @@ class Arena:
             gates.append(dict(id=f"gate-{self.seq}",number=number,x=x,y=y,hp=VORTEX_HP,
                               cap=VORTEX_HP,team=p.get("team"),npc="vortex",vortex=True))
         elif slot=="move":
-            v=next((v for v in gates if v["number"]==d and v["hp"]),None)
-            if not v or dist(pos(p),pos(v))>VORTEX_LEASH or not self.valid_gate(*pos(v)):return
+            end=self.now+PHASE_DURATION
             p.pop("seat",None)
-            p.update(x=v["x"],y=v["y"],root=self.now+.18,rope=None,hook_until=0)
-            self.emit("blink",id=p["id"],x=p["x"],y=p["y"])
+            p.pop("ruby_burst",None)
+            p.update(phase_end=end,root=end,rope=None,hook_until=0)
         else:
             p["shade_end"]=self.now+SHADE_DURATION
             if p["cd"].get("s",0)>self.now+M2_COOLDOWN/2:
@@ -410,6 +433,14 @@ class Arena:
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
         if not p["alive"] or p["wall_end"]>now or disoriented(p,now):return
+        if p["look"]=="king" and (phased(p,now) or p.get("dive")):
+            # Only a single numbered follow-up may bypass the movement lock.
+            if slot=="gate" and phased(p,now) and not p.get("dive"):
+                gate=next((v for v in p["vortices"] if v["number"]==d and v["hp"]),None)
+                if gate and dist(pos(p),pos(gate))<=VORTEX_LEASH and self.valid_gate(*pos(gate)):
+                    end=now+2*DIVE_LEG
+                    p.update(root=end,dive=dict(gate=gate,end=end,swapped=False))
+            return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
         if key=="wraith":

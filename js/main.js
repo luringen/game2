@@ -218,7 +218,7 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
-  if(["KeyF","KeyQ","KeyE","KeyR","ShiftLeft","ShiftRight","Space"].includes(event.code)&&!event.repeat){
+  if(["KeyF","KeyQ","KeyE","KeyR","ShiftLeft","ShiftRight","Space","Digit1","Digit2","Numpad1","Numpad2"].includes(event.code)&&!event.repeat){
     input.buffer??=new Set();input.buffer.add(event.code);
   }
   if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {

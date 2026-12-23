@@ -8,7 +8,7 @@ export const arsenal = {
     ["Black Vortex","Place two wells (36 HP each). Heal 4 HP/s nearby. Beyond 1650 they fade.",3,"singularity"],
     ["Darkfall","After 1s, deal 44 damage (+10 airborne) and stun for 0.8s.",5,"darkfall"],
     ["Shadowform","For 10s gain 15% movement speed and halve Dark Matter's cooldown.",40,"shade"],
-    ["Shadowstep","Press Shift, then 1 or 2 to teleport to a numbered vortex.",6,"vortex"]],
+    ["Shadowstep","Immobile and immune for 2s. Press 1 or 2 to dive to a vortex.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
   "ember":[["Cinderfall","After 1s, erupt in flame for 20 damage and stun enemies for 0.8s.",5,"eruption"],["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[

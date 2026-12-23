@@ -1,4 +1,4 @@
-import {kingMist,makeMatterOrb} from "./dark-matter.js";
+import {kingMist,makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
 import {bladeFX} from "./wraith.js";
 import {reaver} from "./reaver.js";
@@ -13,17 +13,21 @@ layout(location=2) in vec2 uv;
 layout(location=4) in vec4 bone;
 layout(location=5) in vec4 weight;
 uniform mat4 joints[61];
+uniform float submerge;
 uniform vec2 view;
 out vec3 n;
 out vec2 tex;
 out vec3 world;
 out vec3 rest;
+uniform float handJoint;
+out float handWeight;
 uniform vec2 storm;
 
 void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
   rest=position/16384.;
+  handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
   vec3 local=rest;
   if(storm.y==-2.){
     // Animate the outer tendrils, keeping the fist and shoulder socket stable.
@@ -32,6 +36,7 @@ void main(){
     local+=w*vec3(.026*sin(phase),.021*cos(phase),.018*sin(phase*.8));
   }
   vec3 p=(skin*vec4(local,1.)).xyz;
+  p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
   mat3 cam=transpose(mat3(side,.875*up-.484*forward,.484*up+.875*forward));
@@ -54,8 +59,10 @@ in vec3 n;
 in vec2 tex;
 in vec3 world;
 in vec3 rest;
+in float handWeight;
 uniform vec2 storm;
-uniform bool materials,shadowform,blood;
+uniform bool materials,shadowform,blood,phased;
+uniform float submerge;
 uniform sampler2D normalMap,metalMap;
 
 uniform sampler2D skinMap;
@@ -177,31 +184,34 @@ void main(){
   lit=lit*1.08-vec3(.022,.019,.012);
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
-    // Rest-space masks stay attached as the captain twists and fires.
-    float x=abs(rest.x), z=rest.z;
-    float warm=smoothstep(.018,.09,base.r-base.g);
-    float skin=warm*(1.-smoothstep(.01,.095,base.g*2.-base.r-base.b));
-    if((x<.175 && rest.y<-.08 && z>.13 && z<.81) || (rest.x>.3 && z<.02))
-      lit*=mix(vec3(1.),vec3(.69,.61,.56),skin);
-    float neutral=1.-smoothstep(.065,.16,max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b)));
-    float hair=max(smoothstep(.454,.493,z),smoothstep(.12,.17,rest.y)*smoothstep(.27,.33,z));
-    if(hair>0.){
-      float strand=dot(lit,vec3(.25,.6,.15));
-      lit=mix(lit,vec3(.83,.9,1.)*(.009+.16*strand/(.38+strand)),neutral*hair);
-    }
-    float tide=smoothstep(.35,.47,-rest.x)*smoothstep(-.24,-.05,rest.z);
-    float crest=smoothstep(.10,.43,base.g-base.r);
-    float wave=.5+.5*sin(4.*storm.x-16.*rest.z+7.*rest.x);
-    lit+=tide*(.15+.35*wave)*vec3(.04,.77,.78)*(crest+.24*rim);
+    // Dye the sculpt in rest space so its borders follow the moving coat.
+    float x=abs(rest.x),y=rest.y,z=rest.z;
+    float value=max(0.,dot(lit,vec3(.25,.6,.15)));
+    float cloth=smoothstep(.018,.085,base.g-base.r);
+    float gold=smoothstep(.025,.11,base.g-base.b)*smoothstep(.025,.135,base.r-base.b);
+    float chest=(1.-smoothstep(.095,.18,x))*smoothstep(-.13,-.055,-y)*smoothstep(.134,.164,z)*(1.-smoothstep(.255,.285,-y)*(1.-smoothstep(.215,.24,z)));
+    float skin=max(chest,smoothstep(.55,.9,handWeight))*smoothstep(.08,.19,base.r-base.g);
+    float hair=max(smoothstep(.42,.54,z),smoothstep(.12,.23,y)*smoothstep(.27,.36,z));
+    hair*=1.-smoothstep(.04,.135,abs(base.r-base.g)+abs(base.b-base.g));
+    float cape=max(cloth,smoothstep(.04,.11,y))*(1.-smoothstep(.22,.38,z));
+    float shoulder=smoothstep(.18,.28,x)*smoothstep(.26,.34,z)*(1.-smoothstep(.56,.64,z));
+    float trim=max(gold,smoothstep(.10,.28,base.g-base.r));
+    vec3 graphite=vec3(.92,.96,1.)*(.053+.39*value+.12*glint+.07*rim);
+    vec3 velvet=vec3(.006+.105*value+.031*rim);
+    vec3 ruby=vec3(.93,.012,.083)*(.39+.91*value)+vec3(.6,.21,.23)*glint;
+    vec3 dye=mix(graphite,velvet,cape);
+    dye=mix(dye,ruby,shoulder*trim);
+    float brass=smoothstep(.04,.115,base.g*2.-base.r-base.b);
+    dye=mix(dye,lit*vec3(.78,.69,.65),skin*(1.-brass));
+    lit=mix(dye,vec3(.96,.97,1.)*(.064+.31*value/(.33+value)),hair);
   }
   if(storm.y==-3.){
-    // Match the coat enamel on the barrel and inlays, retaining the brass trim.
-    float gem=smoothstep(.08,.31,base.r-base.g)*(1.-smoothstep(.04,.18,base.g-base.b));
-    float brass=smoothstep(.045,.15,base.g-base.b)*smoothstep(.28,.65,base.r);
-    vec3 coat=vec3(.027,.235,.251);
-    vec3 enamel=coat*(.28+.85*max(lit.r,lit.g)) + vec3(.035,.065,.075)*rim;
-    lit=mix(enamel,lit,brass);
-    lit=mix(lit,coat*(.52+.64*base.r+.22*light.y)+vec3(.04,.08,.09)*glint,gem);
+    float gem=smoothstep(.12,.36,base.r-base.g)*(1.-smoothstep(.015,.14,base.g-base.b));
+    float edge=smoothstep(.24,.56,base.g-base.b);
+    vec3 steel=vec3(.012,.012,.014)+vec3(.13,.133,.142)*max(lit.r,lit.g);
+    steel+=vec3(.34,.38,.48)*glint+vec3(.062,.069,.094)*rim;
+    steel+=vec3(.31,.006,.052)*edge;
+    lit=mix(steel,vec3(1.,.012,.115)*(.44+.68*base.r+.28*light.y)+.4*glint,gem);
   }
   if(storm.y==-4.){
     // Animate the inlays in Thunderblade's albedo, leaving the silver filigree
@@ -221,7 +231,10 @@ void main(){
     lit=vec3(.028,.014,.074)+gleam*vec3(.40,.23,.69)+vec3(.44,.27,.87)*rim*rim;
   }
   if(blood)lit+=vec3(.85,.055,.09)*(.12+rim*rim)*(.87+.13*sin(storm.x*6.));
-  result=vec4(lit,1.);
+  // Recover the vertical coordinate from the orthographic basis. This
+  // clips the moving mesh at deck level, including the angled barrel.
+  if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;
+  result=vec4(phased?vec3(0.):lit,1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 // Project each boot's sole with the same basis as the vertex shader, but
@@ -306,9 +319,12 @@ export async function makeCaptain(hero,game){
 
   const move=rigFor(data.anchors,profile);
   const keys=Object.keys(data.anchors);
+  if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
   const shadowform=gl.getUniformLocation(program,"shadowform");
+  const phased=gl.getUniformLocation(program,"phased");
+  const submerge=gl.getUniformLocation(program,"submerge");
   const storm=gl.getUniformLocation(program,"storm");
   const materials=gl.getUniformLocation(program,"materials");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
@@ -347,6 +363,8 @@ export async function makeCaptain(hero,game){
     const a=(f.visualAim??f.angle)+(profile.wraith&&spinAge>=0&&spinAge<3?spinAge*Math.PI*4:0);
     const motion=move(f,t,a);
     const {pose,power,tip,leap,cut}=motion;
+    const black=profile.pistol&&f.hero?.phaseLeft>0;
+    const depth=profile.pistol?submersion(f,t):0;
     // Only the static practice dummies can skip a skinning pass. The
     // live hand sockets, hit reactions, effects and camera stay frame-rate
     // independent. Stagger updates across dummies to avoid sync spikes.
@@ -361,9 +379,11 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(light,flash||0,power);
       if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
       if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
+      if(profile.pistol)gl.uniform1i(phased,black?1:0);
+      if(profile.pistol)gl.uniform1f(submerge,depth*2.35);
       pass.begin();
       for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
-      if(orb)orb(tip,game.calm?0:t);
+      if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,depth*2.35);
       pass.finish();
       if(idle){
         if(!cached){
@@ -390,8 +410,8 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow);
-    if(ghost&&!leap&&!f.airborne&&f.seat==null){
+    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow);
+    if(ghost&&!leap&&!depth&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
     }
@@ -400,14 +420,20 @@ export async function makeCaptain(hero,game){
     if(!ghost&&!lantern)astral(c,motion,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
-    if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,false);
+    if(profile.pistol){
+      if(black||f.hero?.diveLeft)shadowPool(c,f,t,depth,false);
+      else kingMist(c,tip,f,game.calm?0:t,false);
+    }
     if(profile.wraith){
       bladeFX(c,f,motion,t,false,game.calm,scale);
       c.drawImage(model,-97.5,-105.5,195,195);
       bladeFX(c,f,motion,t,true,game.calm,scale);
     }
     else c.drawImage(model,-78,-86,156,156);
-    if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,true);
+    if(profile.pistol){
+      if(black||f.hero?.diveLeft)shadowPool(c,f,t,depth,true);
+      else kingMist(c,tip,f,game.calm?0:t,true);
+    }
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(!ghost&&!lantern)astral(c,motion,true,game.calm);
@@ -415,13 +441,13 @@ export async function makeCaptain(hero,game){
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;
     tip.y=(tip.y-29*1.2*leap)*scale+offset;
-    if((profile.rifle||profile.pistol)&&!f.unarmed&&(f.hero?.scope||power>.01)){
+    if((profile.rifle||profile.pistol)&&!black&&!f.unarmed&&(f.hero?.scope||power>.01)){
       c.save();c.translate(tip.x,tip.y);
       c.globalCompositeOperation="lighter";
       const r=4+power*13;
       const flare=c.createRadialGradient(0,0,0,0,0,r);
-      flare.addColorStop(0,"#fff4bb");flare.addColorStop(.26,profile.pistol?"#28ffcecf":"#62eaffb0");
-      flare.addColorStop(1,profile.pistol?"#00aa9700":"#1997ff00");
+      flare.addColorStop(0,profile.pistol?"#fff1f7":"#fff4bb");flare.addColorStop(.26,profile.pistol?"#ff073de3":"#62eaffb0");
+      flare.addColorStop(1,profile.pistol?"#a5002100":"#1997ff00");
       c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
       c.restore();
     }

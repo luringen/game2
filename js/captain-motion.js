@@ -468,7 +468,8 @@ export function rigFor(anchors,profile){
       const project=([u,v,w])=>({x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6,
         depth:.484*w-.875*(c*u+s*v)});
       const hand=project(point(orb.glove[0],anchors.RightFingers));
-      return {pose,power:recoil,leap:0,raise:0,socket,tip:{...project(socket),hand,cast}};
+      const hem=[-1,0,1].map(side=>project(point(tails[0],[side*.415,side?.23:.49,-.55])));
+      return {pose,power:recoil,leap:0,raise:0,socket,tip:{...project(socket),hand,cast,hem}};
     }
     if(profile.rifle){
       // The sculpt already grips the stock. Turn it as a rigid unit, then
