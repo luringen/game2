@@ -1,6 +1,6 @@
-import {RANGE_COVER,INNER_W,WORLD_H,WALL} from "./map.js";
+import {INNER_W,WORLD_H,WALL} from "./map.js";
 import {glow} from "./scenery.js";
-import {drawCharacter,LOOKS} from "./draw.js";
+import {drawCharacter} from "./draw.js";
 import {sfx} from "./audio.js";
 export const cooldown={hand:18,boots:14,heal:22,golden:35,blast:90,pierce:25};
 const gold="#ffd471", ink="#061827";
@@ -48,52 +48,9 @@ export function winter(c,hub){
    for(const r of [43,35,27,19,10])dot(c,x,553,r,r%16===11?"#f9855f66":"#ffeaba55");
  }
  for(let i=0;i<4;i++)box(c,1650,375+i*118,920,3,"#ffdc8a60");
- for(const {x,y,w,h} of RANGE_COVER){
-   box(c,x,y,w,h,ink);box(c,x+3,y+3,w-6,h-6,"#995537");
-   for(const v of [10,105]){box(c,x,y+v,w,11,gold);dot(c,x+13,y+v+5,4,ink)}
- }
  label(c,"FIRING RANGE   /   Q   E   R",2130,355);
  label(c,"TRAINING ONLY   /   SHORT COOLDOWNS",2130,830);
  c.restore();
-}
-function resetPracticeKills(g){
- g.practiceStreak=0;
- g.practiceCombo=0;
- g.practiceComboUntil=0;
-}
-
-export function training(g,dt){
- const f=g.player,t=g.time;
- if(!g.range){
-   g.range=Array.from({length:3},(_,i)=>({id:"target"+i,name:"BOT "+(i+1),look:Object.values(LOOKS)[i+3],angle:Math.PI,hp:100,maxHp:100,unarmed:true,moving:true,r:20,hitFlash:0,recoil:0,invuln:0}));
-   g.station=Array(14).fill(0);
-   resetPracticeKills(g);
- }
- g.range.forEach((b,i)=>{
-   if(t<b.until)return;
-   if(!b.hp)b.hp=100;
-   if(b.pull){
-     if(!pullPosition(b,b.pull,t))b.pull.owner=null;
-     return;
-   }
-   const clock=t+(g.practiceOffset||0);
-   b.x=2080+(i===1?184:340)*Math.cos(clock*(.8+i*.2)+i*2);b.y=428+i*134+26*Math.sin(clock*2+i);
- });
- if(f.x<1550||f.x>2650)return;
- const i=Math.round((f.x-1640)/70);
- if(i>=0&&i<14&&Math.hypot(f.x-1640-i*70,f.y-211)<32&&t>=g.station[i]&&f.level<15){
-   g.station[i]=t+4;g.levelUp(++f.level);g.equipBest(f);
-   if(f.level===4)f.shield=15;
-   if(f.level>=7)f.hp=Math.min(100,f.hp+8);
- }
- if(f.y>832&&f.y<901&&Math.abs(f.x-2480)<78){
-   resetPracticeKills(g);
-   g.burst(f);sfx.down();f.level=Math.max(1,f.level-2);f.hp=100;f.shield=0;f.gold=false;f.active=0;g.equipBest(f);f.y=774;
- }
- if(t>(g.nextTargetShot||0)&&f.y>380&&f.y<765){
-   g.nextTargetShot=t+2;
-   if(g.range.some(b=>b.hp&&Math.hypot(f.x-b.x,f.y-b.y)<200)){f.hp=Math.max(10,f.hp-Math.max(0,10-f.shield));f.shield=Math.max(0,f.shield-10);g.vignette=.25}
- }
 }
 export function practiceHit(g,x,y,r,damage){
  const b=g.range?.find(b=>b.hp&&Math.hypot(b.x-x,b.y-y)<r);
@@ -215,12 +172,6 @@ export function specialFx(g,m){
 export function effects(g,c){
  c.save();
  if(g.place==="hub"&&g.range){
-   g.station.forEach((t,i)=>{
-     const x=1640+i*70;
-     if(g.time<t){label(c,Math.ceil(t-g.time),x,222);return}
-     glow(c,x,211,45,"#32ffdeb3");c.save();c.translate(x,211+Math.sin(g.time*3+i)*4);c.rotate(.785);
-     box(c,-13,-13,26,26,"#38ffdf");box(c,-9,-9,18,18,"#08799d");box(c,-9,-9,8,8,"white");c.restore();
-   });
    for(const b of g.range)if(b.hp)drawCharacter(c,b,g.time,null,1);
  }
  for(const f of g.fighters){

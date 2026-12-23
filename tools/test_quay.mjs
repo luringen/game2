@@ -70,11 +70,26 @@ for(const [kind,x,y,width,height] of [
   if(kind==="hub"){
     const materials=new Set(),motion=new Set(),portal=HUB_MAPS[0];
     const [x0,,span]=cabin.walls[0],blocks=hubBlocks();
-    const chairs=new Set();
+    assert(mesh.lights.length<=128);
+    assert(mesh.vertices.every(Number.isFinite));
+    assert(mesh.sternEnd>0&&mesh.sternEnd<mesh.indices.length);
+    assert(mesh.lights.some(([x,y])=>x<1030&&y>300&&y<1100));
+    assert(mesh.lights.some(([x,y])=>x>=cabin.range.east[0]&&y>400&&y<1100));
+    const chairs=new Set(),rangeMaterials=new Set(),deck=[];
+    let aft=Infinity,fore=-Infinity,height=0;
     for(let i=0;i<mesh.vertices.length;i+=stride){
       const vx=mesh.vertices[i],vy=mesh.vertices[i+1],vz=mesh.vertices[i+2];
       const surface=mesh.vertices[i+11];
+      if(surface===21){
+        const v=mesh.vertices[i+7];
+        assert(vx<1030,"Kraken remains outside the walkable cabin");
+        if(v>.92)aft=Math.min(aft,vx);
+        if(v<.08)fore=Math.max(fore,vx);
+        height=Math.max(height,vz);
+      }
       materials.add(surface);
+      if(vx>cabin.range.upperJamb[0]+cabin.range.upperJamb[2])rangeMaterials.add(surface);
+      if(surface===5)deck.push([vx,vy,vz]);
       motion.add(mesh.vertices[i+12]);
       if(surface===14)assert(overGate({x:vx,y:vy-RISE*vz},portal),"portal click area");
       if(surface===15)assert(vx>=x0&&vx<=x0+span,"flame inside hearth");
@@ -82,7 +97,19 @@ for(const [kind,x,y,width,height] of [
         if(vx>=sofa.x&&vx<=sofa.x+sofa.w&&vy>=sofa.y&&vy<=sofa.y+sofa.h)chairs.add(sofa);
       }
     }
-    for(const material of [5,7,8,9,10,11,12,13,14,15,16,17,18,19])assert(materials.has(material));
+    for(const material of [5,7,8,9,11,12,13,14,15,16,17,18,19])assert(materials.has(material));
+    assert(fore-aft>300&&height>50,"raised transom faces aft");
+    assert(!materials.has(10),"no painted range overlay");
+    for(const material of [1,2,5,9,11,19])assert(rangeMaterials.has(material));
+    assert.deepEqual(deck,[[1030,0,0],[4320,0,0],[4320,1340,0],[1030,1340,0]]);
+    const {north,east,south}=cabin.range;
+    assert.equal(north[1]+north[3],east[1]);
+    assert.equal(east[1]+east[3],south[1]);
+    assert.equal(north[0]+north[2],east[0]+east[2]);
+    assert.equal(south[0]+south[2],east[0]+east[2]);
+    for(const [x,y,w,h] of Object.values(cabin.range)){
+      assert(blocks.some(b=>b.x===x&&b.y===y&&b.w===w&&b.h===h&&b.noGrapple));
+    }
     for(const effect of [-1,-2,-3])assert(motion.has(effect));
     assert.equal(chairs.size,cabin.sofas.length);
     assert.equal(deckSeats.length,8);
@@ -119,4 +146,4 @@ for(const [kind,x,y,width,height] of [
     assert(Math.abs(py-y-mesh.vertices[i+7]*height)<.001,kind);
   }
 }
-console.log("Quay mesh, lights, arena hull, Wick, sea depth, XP, lounge fixtures, seat reservations, gate and practice lane OK");
+console.log("Quay mesh, lights, arena hull, Wick, sea depth, XP, Kraken relief, lounge fixtures, seat reservations, gate and practice lane OK");

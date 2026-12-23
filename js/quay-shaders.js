@@ -229,6 +229,16 @@ void main(){
 
   float sun=shade(pos);
   vec3 rgb;
+  if(lounge&&kind==22){
+    float crest=texture(slate,p*.004+vec2(time*.013,-time*.028)).r;
+    float surge=uv.y*463.+9.*sin(dot(p,vec2(.06,.018))+time*1.54)+21.*(crest-.5);
+    float foam=exp(-abs(surge-19.)*.083)*smoothstep(.22,.78,crest);
+    vec3 tide=bay(p,sun)*vec3(.41,.44,.54)+vec3(.09,.44,.46)*foam;
+    float a=1.-smoothstep(.1,.98,uv.y);
+    if(p.x>2550.)a*=smoothstep(2610.,2920.,p.x)*smoothstep(-156.,-30.,p.y);
+    outColor=vec4(tide*a,a);
+    return;
+  }
   if(kind==20){
     vec2 gap=min(uv,1.-uv);
     float edge=min(gap.x,gap.y);
@@ -237,7 +247,7 @@ void main(){
     rgb+=vec3(.04,.31,.36)*exp(-abs(edge-.06-surge)*63.);
   }else if(kind==6){
     rgb=bay(p,sun);
-  }else if(lounge&&kind!=10&&(pos.x<2800.||kind==7)){
+  }else if(lounge){
     rgb=saloon(p,sun);
   }else if(kind==12){
     float down=uv.y*1.2+time*.84;
@@ -266,7 +276,7 @@ void main(){
       bool velvet=hall&&pos.z<1.&&((inset.x<605.&&inset.y<475.)||
         (abs(inset.x-1152.)<365.&&inset.y<317.)||
         (inset.x<98.&&abs(inset.y-841.)<171.));
-      if(!lounge&&!hall){
+      if(!hall){
         vec2 throne=abs(p-vec2(1400.,672.));
         bool vertical=hill&&max(throne.x,throne.y)>460.;
         deckUV=(vertical?p.yx:p)/vec2(768.,512.);
@@ -282,16 +292,12 @@ void main(){
         stain+=vec3(.014,.019,.032)*split*(1.-grain.b);
         if(velvet){
           stain*=vec3(1.05,.96,1.04)*(.85+.3*grain.g);
-        }else if(!lounge){
+        }else{
           // Sample within a single oak board so no false seams cross
           // an existing bridge, plank joint or painted objective.
           vec3 planks=texture(wood,vec2(deckUV.x,.013+.031*fract(deckUV.y*2.))).rgb;
           float woodTone=1.-smoothstep(.085,.29,max(stain.r,max(stain.g,stain.b))-min(stain.r,min(stain.g,stain.b)));
           stain*=mix(vec3(.91,.94,1.),vec3(.52,.56,.67)+planks*1.78,woodTone);
-        }
-        if(lounge&&pos.z<1.){
-          float fade=smoothstep(2800.,2950.,p.x)*(1.-smoothstep(4080.,4280.,p.x));
-          stain+=fade*(texture(wood,deckUV).rgb*vec3(.27,.25,.23)+vec3(.017,.014,.017));
         }
       }
       uvec4 nearby=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);

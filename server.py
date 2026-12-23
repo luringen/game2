@@ -57,13 +57,9 @@ COINS_ON = False
 CABIN=json.loads(Path(__file__).with_name("js").joinpath("cabin.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
 HUB_SEATS=[(s["x"]+s["w"]/2+15*s["turn"],s["y"]+s["h"]/2+dy-(0 if s["turn"] else 15))
            for s in CABIN["sofas"] for dy in ([-79,0,79] if s.get("places")==3 else [0])]
-RANGE_COVER=tuple(map(tuple,CABIN["range"]))
-CABIN_COVER=tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
+RANGE_WALLS=tuple(map(tuple,CABIN["range"].values()))
+CABIN_COVER=RANGE_WALLS+tuple(map(tuple,CABIN["tables"]+CABIN["walls"]))+tuple(
     (s["x"],s["y"],s["w"],s["h"]) for s in CABIN["sofas"])
-REFIT_COVER=RANGE_COVER+((3652,147,26,110),)
-
-def range_cover(room):
-    return (REFIT_COVER if room.get("refit") else RANGE_COVER)+CABIN_COVER
 
 GUN_DAMAGE = 34
 COMBO_TIME = 3
@@ -1012,7 +1008,7 @@ def fresh_room():
     return {
         "players": {},
         "bot_limit": 3,
-        "packs": [{"ready": True, "timer": 0.0} for _ in PACK_SPOTS],
+        "packs": [],  # begin_match supplies packs only for the selected PvP map.
         "started": time.monotonic(),
         "phase": "hub",
         "place": "hub",
@@ -1274,6 +1270,8 @@ async def on_state(room, player, msg):
     if room.get("place") == "hub":
         player["x"] = clamp(num(msg.get("x"), player["x"]), 56, HUB_W - 56)
         player["y"] = clamp(num(msg.get("y"), player["y"]), 56, HUB_H - 56)
+        if any(circle_hits(player["x"],player["y"],RADIUS,wall) for wall in RANGE_WALLS):
+            player["x"],player["y"]=old
         seat=msg.get("seat")
         if type(seat) is int and 0<=seat<len(HUB_SEATS) and math.dist(position(player),HUB_SEATS[seat])<110 and not any(
                 other is not player and other.get("seat")==seat for other in room["players"].values()):
@@ -2016,7 +2014,7 @@ def clear_shot(room, start, end, ignore=None):
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
-    for box in (range_cover(room) if room.get('phase')=='hub' else blockers(room)):
+    for box in (CABIN_COVER if room.get('phase')=='hub' else blockers(room)):
         if box is ignore:continue
         if len(box)==6:
             cx,cy,w,h,c,s=box
@@ -2543,6 +2541,7 @@ def publish_result(room):
             remove_bot(room, pid)
     room["phase"] = "result"
     room["place"] = "hub"
+    room["packs"] = []
     room.pop("battle",None)
     room.pop("portgame",None)
     room["pending"] = set(room["players"])

@@ -1,3 +1,4 @@
+import {carvingSamples} from "./transom.js";
 import {bindLounge} from "./lounge-atlas.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
@@ -56,7 +57,7 @@ function lanternGlow(){
 export async function makeQuay(){
   const wick=await (await fetch("img/wick.json")).json();
   const images=await Promise.all(["temple/paving.webp","combat/oak.png","temple/cavern.webp",
-    ...wick.parts.map(p=>p.maps.color),"temple/slate.png","dreadwake.webp"].map(load));
+    ...wick.parts.map(p=>p.maps.color),"transom.webp","temple/slate.png","dreadwake.webp"].map(load));
   const canvas=document.createElement("canvas");
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
   if(!gl)throw Error("WebGL2 required for the quay");
@@ -129,10 +130,12 @@ function initialize(canvas,gl,images,wick,dispose){
   const broken=loc("broken");
   const flash=loc("flash[0]"),flashColor=loc("flashColor[0]");
   const positions=new Float32Array(16),colors=new Float32Array(12);
-  let active,atlas,ready=false,lights,statueStart,statueEnd,end;
+  const carving=carvingSamples(images.at(-3));
+  let active,atlas,ready=false,lights,statueStart,statueEnd,sternEnd,end;
   function upload(room){
     const isDM=room.kind==="dm";
-    const geometry=buildQuay(wick,room);
+    const geometry=buildQuay(wick,room.kind==="hub"?{...room,carving}:room);
+    sternEnd=geometry.sternEnd||0;
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;
     gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,gl.STATIC_DRAW);
@@ -154,7 +157,10 @@ function initialize(canvas,gl,images,wick,dispose){
     bind(7,gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,grid.w,grid.h,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,grid.cells);
     bind(6,gl.LINEAR_MIPMAP_LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,room.art);
+    // The hub uses the material atlases for the entire floor, leaving
+    // this texture unit for the transom instead of a second full-size deck.
+    const art=room.kind==="hub"?images.at(-3):room.art;
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);
     gl.generateMipmap(gl.TEXTURE_2D);
     active=room.art;
     ready=false;
@@ -190,7 +196,7 @@ function initialize(canvas,gl,images,wick,dispose){
     gl.uniform4fv(flash,positions);
     gl.uniform3fv(flashColor,colors);
     gl.uniform1f(opacity,1);
-    draw(0,statueStart);
+    draw(x>1050?sternEnd:0,statueStart);
     draw(statueEnd,end);
     let fade=1;
     if(statueEnd>statueStart&&x<1070&&x+w>780&&y<920&&y+h>420){

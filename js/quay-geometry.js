@@ -1,7 +1,7 @@
 import {DM_LANDING,DM_PLATFORMS,DM_BASTIONS,DM_HOOK_WALLS,hullPlanes,CARGO,DM_CENTER,DM_TIMBER,DM_H,terrain,wideDeck,PLATEAUS} from "./map.js";
 import {hall} from "./grand-hall.js";
+import {transom} from "./transom.js";
 import {furnishLounge} from "./lounge-mesh.js";
-import {cabin} from "./cabin.js";
 import {profiles,rigFor} from "./captain-motion.js";
 
 // Only rendering uses the third axis. Positive Z is height. A surface
@@ -136,10 +136,13 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       statueStart,statueEnd,oceanStart};
   }
   if(room.kind!=="dm"){
-    buildInterior(room,{quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}});
+    const mesh={quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}};
+    if(room.kind==="hub")transom(mesh,RISE,room.carving);
+    const sternEnd=indices.length;
+    buildInterior(room,mesh);
     const end=indices.length;
     if(room.kind!=="dm2"&&room.kind!=="hub")ocean(room.width,room.height);
-    return finish(end,end,end);
+    return {...finish(end,end,end),sternEnd};
   }
   // Triangulate the convex server hull. Keep the near parapet outside the
   // combat area even where the camera projects the top towards the player.
@@ -706,8 +709,19 @@ function buildInterior(room,mesh){
   }
   if(kind==="hub"){
     furnishLounge(mesh);
-    rect(2800,0,width-2800,height,0);
-  }else rect(room.x,room.y,width,height,0);
+    // Continue the stern wash round the square return. The UV across the
+    // two bevelled strips measures distance from the edge of the hull.
+    const bottom=height-16*RISE,top=-156-16*RISE;
+    const lip=width+5,span=463;
+    const at=(x,y)=>[x,y,-16];
+    const waterUV=[[0,0],[1,0],[1,1],[0,1]];
+    quad(at(lip,top),at(lip,bottom),at(lip+span,bottom+span),at(lip+span,top),
+      0xffffff,22,waterUV);
+    quad(at(lip,bottom),at(2610,bottom),at(2610,bottom+span),at(lip+span,bottom+span),
+      0xffffff,22,waterUV);
+    return;
+  }
+  rect(room.x,room.y,width,height,0);
   if(kind==="harbor"){
     // The island map has transparent water. Give the irregular shoreline,
     // the basin, the piers and the four moorings their actual vertical faces.
@@ -723,33 +737,6 @@ function buildInterior(room,mesh){
         column(u,v,-115,14,12,149,0x54382a,timber);
         lamp(u,v,34,.86);
       }
-    }
-    return;
-  }
-  if(kind==="hub"){
-    for(const a of cabin.range){
-      relief(...a,20);
-      fittings(...a,20,true);
-    }
-    // Shallow fretwork at the four corners of the practice deck.
-    for(const sx of sides)for(const sy of sides){
-      const at=(u,v)=>[3410+sx*(435-u),711+sy*(425-v),.86];
-      for(const inset of [0,6]){
-        const bend=u=>at(61+inset-60*cos(u),61+inset-60*sin(u));
-        for(let i=0;i<14;i++)line(bend(i*tau/56),bend((i+1)*tau/56),1,brass);
-        line(bend(0),at(1+inset,173-inset),.9,brass);
-        line(bend(tau/4),at(173-inset,1+inset),.9,brass);
-      }
-      for(const [u,v] of [[6,131],[131,6],[36,36]]){
-        const [x,y]=at(u,v);
-        block(x,y,.4,10,10,1,brass,metal,tau/8,.45);
-        block(x,y,1.4,6,6,.86,0x297979,metal,tau/8,.4);
-      }
-    }
-    for(const y of [195,1015])relief(4254,y,21,202,36);
-    for(const [x,y] of [[2647,168],[4209,1200]]){
-      column(x,y,0,18,14,38,iron);
-      lamp(x,y,38,.85);
     }
     return;
   }

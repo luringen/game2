@@ -1,3 +1,9 @@
+import {cabin} from "./cabin.js";
+
+function contactBox([x,y,w,h]){
+  return `nearBox(pos.xy-vec2(${(x+w/2).toFixed(1)},${(y+h/2).toFixed(1)}),vec2(${(w/2).toFixed(1)},${(h/2).toFixed(1)}),2.)`;
+}
+
 // The same world and sun coordinates as the quay, with a warmer interior
 // BRDF and two local emitters for the hearth and the gate.
 export const loungeMotion=`
@@ -98,12 +104,29 @@ float nearBox(vec2 p,vec2 halfSize,float radius){
   return length(max(v,0.))+min(max(v.x,v.y),0.)-radius;
 }
 vec3 saloon(vec2 p,float sun){
+  if(kind==21){
+    vec4 carving=texture(artwork,uv);
+    if(carving.a<.8)discard;
+    vec3 n=normalize(N);
+    float edge=max(0.,dot(n,normalize(vec3(-.72,.24,1.))));
+    float varnish=.54+.21*sun+.17*edge;
+    vec2 dist=abs(p-vec2(741.,670.));
+    float warm=exp(-length((dist-vec2(196.,225.))*.009));
+    vec3 bronze=carving.rgb*vec3(.91,.88,.92)*varnish;
+    bronze+=carving.rgb*vec3(.39,.21,.076)*warm;
+    float glint=pow(max(0.,dot(n,normalize(vec3(-.23,.1,.97)))),17.);
+    bronze+=vec3(.12,.077,.034)*glint*carving.r;
+    bronze*=smoothstep(.72,.97,carving.a);
+    float eyes=length((abs(uv-vec2(.5,.477))-vec2(.045,0.))*vec2(2.,1.));
+    float glow=exp(-eyes*29.)*(.92+.08*sin(time*1.72));
+    return bronze+vec3(.01,.95,.81)*glow*(.35+smoothstep(.0,.13,carving.g-carving.r));
+  }
   if(kind==11)return panes();
   if(kind==14)return whirl();
   if(kind==15)return embers();
   if(kind==19)return vec3(1.,.87,.39)+.18*sin(pos.z*.15+time*8.);
   if(kind==16)return base*(1.06+.29*pow(.5+.5*sin(time*2.7+pos.x*.14+pos.z*.26),3.));
-  if(kind==3&&pos.x<1115.&&pos.y>390.)return vec3(.11,.82,.83);
+  if(kind==3&&pos.x>1030.&&pos.x<1115.&&pos.y>390.)return vec3(.11,.82,.83);
   if(kind==3)return vec3(1.,.7,.26)+vec3(.18,.22,.28)*abs(N.y)+.07*sin(6.*time+pos.x);
   if(kind==17)return base*(.78+.22*sin(time*2.4)+abs(N.x)*.3)+vec3(.43)*pow(abs(N.z),2.);
   if(kind==12)return texture(inlayAtlas,uv).rgb*vec3(1.09,1.05,1.);
@@ -130,6 +153,13 @@ vec3 saloon(vec2 p,float sun){
     rough=clamp(.16+rough*.52+.06*noise(vec2(plankId,2.)),.24,.63);
   }
   if(kind==2)c*=.26+texture(wood,coord).rgb*3.46;
+  if(kind==2&&pos.x<1028.&&pos.z<2.){
+    vec2 local=p-vec2(778.,670.);
+    float u=local.y/882.;
+    float v=(85.*pow(abs(2.*u),2.6)-local.x)/400.;
+    float contact=textureLod(artwork,vec2(.5+u,.5+v),4.).a;
+    c*=1.-.77*contact;
+  }
   if(kind==2&&pos.y<400.)c*=vec3(.73,.79,.9);
   if(kind==0||kind==1)c*=.43+texture(stone,coord).g*4.4;
   if(kind==1){
@@ -248,6 +278,11 @@ vec3 saloon(vec2 p,float sun){
     gap=min(gap,nearBox(side-vec2(0.,720.),vec2(134.,81.),17.));
     gap=min(gap,nearBox(pos.xy-vec2(2493.,358.),vec2(99.,78.),28.));
     gap=min(gap,min(pos.x-1086.,pos.y-298.));
+    if(pos.x>${cabin.range.north[0]}.){
+      gap=min(gap,min(${cabin.range.east[0]}.-pos.x,${cabin.range.south[1]}.-pos.y));
+      gap=min(gap,${contactBox(cabin.range.upperJamb)});
+      gap=min(gap,${contactBox(cabin.range.lowerJamb)});
+    }
     occlusion*=.4+.6*smoothstep(-3.,29.,gap);
     if(floorboard){
       float carpet=nearBox(pos.xy-vec2(1820.,720.),vec2(465.,367.),2.);
@@ -261,13 +296,7 @@ vec3 saloon(vec2 p,float sun){
     rgb*=.86+.14*slope;
     rgb+=vec3(.28,.2,.11)*smoothstep(.85,1.,n.z)*slope;
   }
-  if(kind==5){
-    rgb*=.82;
-    if(pos.x>2620.){
-      float a=smoothstep(2620.,2800.,pos.x);
-      rgb=mix(rgb,texture(artwork,pos.xy/vec2(4320.,1340.)).rgb,a);
-    }
-  }
+  if(floorboard)rgb*=.82;
   if(kind==4&&base.r>.9)rgb+=vec3(.23,.18,.11);
   if(kind==1&&base.g>.3){
     float sharp=pow(max(0.,dot(n,normalize(vec3(-.25,.285,.93)))),32.);

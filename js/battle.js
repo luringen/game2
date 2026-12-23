@@ -386,19 +386,6 @@ function shot(c,data,g,t){
   }
   c.restore();
 }
-function practiceDeck(c,b,t){
-  c.save();c.textAlign="center";c.textBaseline="middle";
-  for(const [x,y] of b.orbs)drawCrystal(c,{x,y,training:true,step:b.step},t,1);
-  const [x,y]=b.trap;
-  glow(c,x,y,70,"#ff352988");
-  oval(c,x,y,43,43,"#360f16","#f5a444");
-  oval(c,x,y,35,35,"#190e19","#ff5949");
-  skull(c,x,y,1.35);
-  c.font="bold 15px Georgia";c.strokeStyle="#160a12";c.lineWidth=5;c.fillStyle="#ffae83";
-  const label="DEATH TRAP   -"+(b.trapStep||1)+" LV";
-  c.strokeText(label,x,y+61);c.fillText(label,x,y+61);
-  c.restore();
-}
 // Compose hand effects after actors to use this frame's projected sockets.
 export function weaponArt(c,g){
   const t=g.calm?0:g.time;
@@ -462,7 +449,6 @@ export function battleArt(c,g,view){
     }
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
   }
-  if(b.orbs)practiceDeck(c,b,t);
   magicArt(c,g,t);
   for(const f of g.fighters){
     if(f.look.key==="rift"&&!g.calm&&!f.respawn)ghostWake(c,f,g.time);

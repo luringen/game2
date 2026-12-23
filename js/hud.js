@@ -1,3 +1,4 @@
+import {inPractice} from "./map.js";
 import {wraithPortrait,kingPortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -362,12 +363,15 @@ function bar(c,h,w,height){
   vitals(c,h,w,art);
   c.save();c.translate(w/2,height-8);
   const scale=Math.min(1,w/(h.touch?1060:670),height/575);c.scale(scale,scale);
-  const ratio=level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
-  plaque(c,"panel",-245,-154,490,34);
-  plaque(c,"panel",-245,-122,490,26);
-  label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+xp[level],-182,-107,13,gold,108);
-  plaque(c,"xp",-127,-118,363,18);
-  line(c,-101,-111,312,ratio);
+  const practice=h.lounge&&inPractice(f.x);
+  plaque(c,"panel",-245,practice?-128:-154,490,34);
+  if(!practice){
+    const ratio=level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
+    plaque(c,"panel",-245,-122,490,26);
+    label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+xp[level],-182,-107,13,gold,108);
+    plaque(c,"xp",-127,-118,363,18);
+    line(c,-101,-111,312,ratio);
+  }
 
   const list=abilities(h);
   for(const [index,a] of list.entries()){
@@ -386,6 +390,7 @@ function bar(c,h,w,height){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
+  if(practice)c.translate(0,26);
   const primary=k.basic;
   if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
   else if(s.blood)label(c,"BLOOD AURA   ·   20% DAMAGE REDUCTION",0,-137,14,"#ff8b89",455);
@@ -397,8 +402,7 @@ function bar(c,h,w,height){
 }
 function header(c,h,w){
   if(h.lounge){
-    // The title would overlap the XP crystal labels in the practice lane.
-    if(h.player.x<2800)lobbyTitle(c,w);
+    if(!inPractice(h.player.x))lobbyTitle(c,w);
     if(h.player.drain>0)label(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",w/2,65,14,mint);
     return;
   }

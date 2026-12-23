@@ -1,4 +1,4 @@
-import {RANGE_COVER,DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
+import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {templeLight} from "./temple.js";
 import {deckSky} from "./voyage.js";
@@ -176,31 +176,20 @@ export function lightDeck(c,g,left,top,w,h,lounge3D=false){
   if(!g.port){c.beginPath();const start=g.grounded?1030:origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
-  if(!g.port){
+  if(!g.port&&!lounge3D){
     const deck=!hub&&g.mode==="dm";
     const sky=c.createLinearGradient(0,0,0,g.room.height);
     sky.addColorStop(0,hub?"#040a2283":deck?"#03071c63":night?"#12083073":phase?"#06202e42":"#ffe1a134");
     sky.addColorStop(.55,deck?"#0709211f":night?"#30123833":hub?"#06091e55":"#ffd89108");
     sky.addColorStop(1,hub?"#050920a3":deck?"#09051d62":night?"#050f3066":"#07204a41");
     c.fillStyle=sky;
-    if(lounge3D){
-      // Crossfade onto the original practice lighting over the passage.
-      if(left+w>2620){
-        c.save();
-        if(left<2800)for(let i=0;i<18;i++){
-          c.globalAlpha=(i+.5)/18;
-          c.fillRect(2620+i*10,top,10,h);
-        }
-        c.restore();
-        c.fillRect(2800,top,g.room.width-2800,h);
-      }
-    }else c.fillRect(left,top,w,h);
+    c.fillRect(left,top,w,h);
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
   if(!hub&&g.mode==="dm")deckReflections(c,t,q,visible,phase);
   // Project down-sun silhouettes and contact shadows outside actual cover.
   if(!g.port)for(let b of g.blocks){
-    if(hub&&(b.x<1040||g.grounded&&!RANGE_COVER.includes(b)))continue;
+    if(hub&&(b.x<1040||g.grounded))continue;
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
     c.save();
     if(b.local){c.translate(b.cx,b.cy);c.rotate(b.angle);b=b.local}

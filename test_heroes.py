@@ -9,7 +9,7 @@ import server
 
 
 class BelowDeck(TestCase):
-    def test_cabin_seats_and_hook_lane(self):
+    def test_cabin_seats_and_range_walls(self):
         async def run():
             room=server.fresh_room()
             a,b=[server.new_player(room,str(i),"guest",(1616,620)) for i in range(2)]
@@ -23,7 +23,7 @@ class BelowDeck(TestCase):
                     if i<6:p.update(x=x+(88 if x<1820 else -88),y=y)
                     else:p.update(x=x,y=y-80)
                     self.assertFalse(any(server.circle_hits(p["x"],p["y"],20,box)
-                                         for box in server.range_cover(room)))
+                                         for box in server.CABIN_COVER))
                 await sit(a,i)
                 await sit(b,i)
                 self.assertEqual(a.get("seat"),i)
@@ -36,11 +36,20 @@ class BelowDeck(TestCase):
             self.assertIsNone(b.get("seat"))
             self.assertEqual(len(server.HUB_SEATS),8)
             for x,y in server.HUB_SPAWNS:
-                self.assertFalse(any(server.circle_hits(x,y,21,box) for box in server.range_cover(room)))
+                self.assertFalse(any(server.circle_hits(x,y,21,box) for box in server.CABIN_COVER))
             sim=heroes.Arena(server,room,True)
-            wall=server.RANGE_COVER[-1]
-            self.assertTrue(sim.blocked(wall[0],202,7))
-            self.assertLess(wall[0]-heroes.TRAINING_ORBS[0][0]+80,heroes.HOOK_RANGE)
+            self.assertFalse(server.public_packs(room))
+            self.assertTrue(server.clear_shot(room,(2220,640),(4200,640)))
+            for x,y in [(3410,270),(4270,640),(3410,1260),(2610,330),(2610,900)]:
+                self.assertTrue(sim.blocked(x,y,7))
+                self.assertFalse(server.clear_shot(room,(3410,640),(x,y)))
+                a.update(last_state=0,x=3410,y=640)
+                await server.on_state(room,a,dict(x=x,y=y))
+                self.assertEqual(server.position(a),(3410,640))
+            for x in (2640,2610,2580):
+                a.update(last_state=0)
+                await server.on_state(room,a,dict(x=x,y=640))
+                self.assertEqual(server.position(a),(x,640))
         asyncio.run(run())
 
     def test_shared_lobby_and_private_matches(self):
@@ -192,7 +201,7 @@ class PausedSkills(TestCase):
         room["players"]["one"]=p
         sim=heroes.Arena(server,room,True)
         sim.now=100
-        v,other=sim.units[1:3]
+        v,other=sim.units[:2]
         other.update(x=3500,y=502)
         sim.cast(p,"thunder",0,310)
         sim.cast(p,"q",0)
@@ -1024,7 +1033,7 @@ class Deathmatch(TestCase):
         p.update(look="king",dodge=False,x=3100,y=502)
         sim=heroes.Arena(server,self.room,True)
         sim.now=self.now
-        bot=sim.units[1]
+        bot=sim.units[0]
         before=bot["hp"]
         sim.cast(p,"a",0)
         sim.cast(p,"a",0)
@@ -1105,10 +1114,10 @@ class Deathmatch(TestCase):
         self.assertFalse(self.sim.update_zone(z,1))
 
     def test_wall_lanes_and_shield(self):
-        self.hex.update(look="astra",x=2750,y=500)
-        self.wick.update(x=2970,y=500)
-        self.rook.update(x=2970,y=400)
-        self.pearl.update(x=2970,y=600,a=math.pi,wall_end=self.now+2)
+        self.hex.update(look="astra",x=2500,y=790)
+        self.wick.update(x=2720,y=890)
+        self.rook.update(x=2720,y=690)
+        self.pearl.update(x=2720,y=790,a=math.pi,wall_end=self.now+2)
         sim=heroes.Arena(server,self.room,True)
         sim.now=self.now
         sim.units=[self.wick,self.rook,self.pearl]
@@ -1116,7 +1125,7 @@ class Deathmatch(TestCase):
         z=sim.zones[0]
         sim.now+=.4
         sim.update_zone(z,.4)
-        self.assertFalse(self.wick["air"])  # behind the range post
+        self.assertFalse(self.wick["air"])  # behind the lower door jamb
         self.assertGreater(self.rook["air"],sim.now)
         self.assertFalse(self.pearl["air"])  # facing the wave with shield raised
         self.assertNotEqual(z["lanes"],(1<<heroes.WAVE_LANES)-1)
@@ -1210,7 +1219,7 @@ class Deathmatch(TestCase):
         heroes.reset(p,True)
         sim.now=self.now
         sim.cast(p,"r",0,410)
-        v=sim.units[1]
+        v=sim.units[0]
         hp=v["hp"]
         self.advance(21)
         self.assertEqual(v["hp"],hp-8)
@@ -1247,56 +1256,39 @@ class Deathmatch(TestCase):
         self.assertEqual(self.rook["hp"],old-62)
         self.assertGreater(p["x"],1170)
 
-    def test_training(self):
+    def test_range_walls_are_not_grapple_points(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        self.assertEqual(p["level"],1)
-        self.assertTrue(all(v["npc"] in heroes.KITS for v in sim.units))
-        for i,(x,y) in enumerate(heroes.TRAINING_ORBS,1):
-            n=1+i*2
-            p.update(x=x,y=y)
-            sim.tick(.05,self.now)
-            sim.tick(.05,self.now+.05)
-            self.assertEqual(p["level"],n)
-            self.assertEqual(p["xp"],heroes.XP[n-1])
-        self.assertFalse(sim.snapshot()["orbs"])
-        self.now+=4
-        sim.tick(.05,self.now)
-        self.assertEqual(sim.snapshot()["orbs"],heroes.TRAINING_ORBS)
-        self.assertEqual(p["level"],15)
-        for level in [*range(14,0,-1),1]:
-            p.update(x=heroes.TRAP[0],y=heroes.TRAP[1])
-            self.now+=.4
-            sim.tick(.05,self.now)
-            self.assertEqual(p["level"],level)
-            self.assertGreater(heroes.dist(heroes.pos(p),heroes.TRAP),43)
-            self.assertEqual(p["weapon"],heroes.best(p))
+        for x,y,a in [(4150,640,0),(3410,350,-math.pi/2),(3410,1100,math.pi/2),(2770,980,math.pi)]:
+            p.update(x=x,y=y,hook_until=0)
+            sim.cast(p,"hook",a)
+            self.assertEqual(p["hook_until"],0)
+        p.update(x=1820,y=530)
+        sim.cast(p,"hook",math.pi/2)
+        self.assertGreater(p["hook_until"],sim.now)
 
-    def test_refit_range(self):
-        self.room["refit"]=True
-        sim=heroes.Arena(server,self.room,True)
-        p=self.wick
-        p.update(x=4120,y=315,level=3)
-        sim.cast(p,"reset",0)
-        self.assertEqual(p["level"],3)
-        p.update(level=1)
-        self.assertNotIn("reset",sim.snapshot())
-        wall=server.REFIT_COVER[-1]
-        self.assertTrue(sim.blocked(wall[0],202,7))
-        self.assertLess(wall[0]-heroes.REFIT_ORBS[0][0]+80,heroes.HOOK_RANGE)
-        for i,(x,y) in enumerate(heroes.REFIT_ORBS,1):
-            p.update(x=x,y=y)
-            sim.train(p)
-            self.assertEqual(p["level"],1+2*i)
-        self.assertEqual(p["level"],15)
-        for expected in [13,11,9,7,5,3,1,1]:
-            sim.now+=.4
-            x,y=heroes.REFIT_TRAP
-            p.update(x=x,y=y,hp=1)
-            sim.train(p)
-            self.assertEqual((p["x"],p["y"],p["level"],p["hp"]),(x,y+105,expected,heroes.cap(p)))
-            self.assertEqual(p["xp"],heroes.XP[expected-1])
-            self.assertEqual(p["weapon"],heroes.best(p))
+    def test_training_no_pickups_or_rewards(self):
+        for refit in (False,True):
+            self.room["refit"]=refit
+            sim=heroes.Arena(server,self.room,True)
+            p=self.wick
+            sim.now=self.now
+            before=p["xp"],p["level"],p["wallet"]
+            # Former hook pads and the old level trap are open deck.
+            for x,y in [(2853,500),(3943,500),(2915,874),(3905,874),(3410,1195),(4125,1110)]:
+                self.assertFalse(sim.blocked(x,y,20))
+                p.update(x=x,y=y)
+                sim.tick(.05,self.now)
+                self.assertEqual(heroes.pos(p),(x,y))
+            bot=sim.units[0]
+            sim.hit(p,bot,500,"a",0)
+            self.assertFalse(bot["alive"])
+            sim.tick(.05,self.now+4)
+            self.assertTrue(bot["alive"])
+            self.assertEqual((p["xp"],p["level"],p["wallet"]),before)
+            state=sim.snapshot()
+            self.assertFalse({"orbs","step","trap","trapStep"} & state.keys())
+            self.assertFalse(state["coins"] or state["xpWait"])
 
     def test_hook_escape(self):
         self.rook.update(root=self.now+2,vortex_end=self.now+2)
@@ -1498,11 +1490,11 @@ class Deathmatch(TestCase):
 
     def test_training_stationary(self):
         sim=heroes.Arena(server,self.room,True)
-        self.assertEqual(len(sim.units),5)
-        for x,y,w,h in server.RANGE_COVER:
-            self.assertTrue(sim.blocked(x+w/2,y+h/2,7))
-        for dx in (0,-105):
-            self.assertFalse(sim.blocked(heroes.TRAP[0]+dx,heroes.TRAP[1],20))
+        self.assertEqual([(v["id"],v["home"]) for v in sim.units],
+                         [(f"npc{i}",(3410,y)) for i,y in enumerate((502,684,870,1060),1)])
+        for v in sim.units:
+            self.assertIn(v["npc"],heroes.KITS)
+            self.assertFalse(sim.blocked(*v["home"],server.RADIUS))
         for i in range(220):
             sim.tick(.05,self.now+i*.05)
             for v in sim.units:self.assertEqual(heroes.pos(v),v["home"])
@@ -1595,7 +1587,7 @@ class Deathmatch(TestCase):
         sim.cast(p,"q",0)
         self.assertEqual(sim.shots.pop()["r"],54)
         sim.cast(p,"r",0)
-        v=sim.units[1]
+        v=sim.units[0]
         v.update(hp=300,cap=300)
         for i in range(1,60):sim.tick(.05,self.now+.05*i)
         self.assertEqual(v["hp"],120)  # Twelve ticks, no extra hit at expiry.
@@ -1650,7 +1642,7 @@ class Deathmatch(TestCase):
         heroes.reset(p,True)
         sim.now=self.now
         sim.cast(p,"thunder",0,310)
-        v=sim.units[1]
+        v=sim.units[0]
         hp=v["hp"]
         zone=sim.zones[0]
         sim.now+=.99
@@ -1661,7 +1653,7 @@ class Deathmatch(TestCase):
         self.assertEqual(v["hp"],hp-44)
         self.assertAlmostEqual(v["stun_end"]-sim.now,.8)
         self.assertEqual(v["root"],v["stun_end"])
-        self.assertLessEqual(sim.units[0].get("stun_end",0),sim.now)
+        self.assertLessEqual(sim.units[1].get("stun_end",0),sim.now)
 
     def test_shatter(self):
         p=self.wick
@@ -1815,9 +1807,9 @@ class Deathmatch(TestCase):
         sim=heroes.Arena(server,self.room,True)
         p.update(xp=49,x=3466,y=202)
         sim.tick(.05,self.now)
-        self.assertEqual((p["level"],p["xp"]),(3,120))
+        self.assertEqual((p["level"],p["xp"]),(1,49))
         sim.cast(p,"reset",0)
-        self.assertEqual(p["level"],3)
+        self.assertEqual(p["level"],1)
         p.update(level=13,x=4120,y=315)
         sim.hit(p,dict(npc="dummy",hp=1,x=3950,y=315),15,"a",0)
         self.assertEqual(p["shield"],0)

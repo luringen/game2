@@ -44,9 +44,6 @@ WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
 LIFT_TIME = .75
 XP=(0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580)
-TRAINING_ORBS=[(3466+98*i,202) for i in range(7)]
-REFIT_ORBS=[(2976+98*i,202) for i in range(7)]
-REFIT_TRAP=(4030,202)
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,39,M2_COOLDOWN)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
@@ -60,7 +57,6 @@ def hook_speed(level):
 def hook_cd(p):
     return 7 if p.get("harbor") else 7.5
 
-TRAP=(4125,1110)
 def best(p):
     return 1
 
@@ -256,12 +252,6 @@ class Arena:
         self.zones=[]
         self.units=[]
         self.coins=[]
-        self.refit=practice and room.get("refit",False)
-        self.orb_points=REFIT_ORBS if self.refit else TRAINING_ORBS
-        self.trap=REFIT_TRAP if self.refit else TRAP
-        self.level_step=2
-        self.trap_step=2 if self.refit else 1
-        self.orbs=[0]*len(self.orb_points) if practice else []
         self.seq=0
         self.now=api.combat_time(room)
         for p in room["players"].values():reset(p,practice)
@@ -285,7 +275,7 @@ class Arena:
     def blocked(self,x,y,r=5):
         if self.magic.wall((x,y),r):return True
         if self.practice:
-            return any(self.api.circle_hits(x,y,r,b) for b in self.api.range_cover(self.room))
+            return any(self.api.circle_hits(x,y,r,b) for b in self.api.CABIN_COVER)
         return self.api.room_blocked(self.room,x,y,r)
 
     def push(self,v,a,length,stun=False,patrol=False):
@@ -333,8 +323,9 @@ class Arena:
                     v["alert"]=now+4
             if not v["hp"]:
                 v["return_at"]=now+(v["camp"]["respawn"] if self.port else 3)
-                xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
-                award(self.room,p,xp,gold)
+                if not self.practice:
+                    xp,gold={"warden":(90,45),"captain":(30,17)}.get(v["npc"],(11,6))
+                    award(self.room,p,xp,gold)
         else:
             source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep"
             if hero=="king" and slot in ("r","darkfall"):
@@ -459,7 +450,8 @@ class Arena:
             for length in range(8,HOOK_RANGE+8,8):
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
                 if self.blocked(x,y,7) or (self.practice and (x<40 or x>self.api.HUB_W-40 or y<40 or y>self.api.HUB_H-40)):
-                    if water:return
+                    # Practice perimeter stops shots but has no grapple anchors.
+                    if water or (self.practice and any(self.api.circle_hits(x,y,7,b) for b in self.api.RANGE_WALLS)):return
                     p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:
@@ -1075,7 +1067,6 @@ class Arena:
                 reset(p,self.practice)
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
-            if self.practice:self.train(p)
             if p["look"]=="king":self.update_gates(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
             if p["look"]=="wraith":self.wraith_tick(p)
@@ -1167,39 +1158,14 @@ class Arena:
             while len(history)>1 and history[1][0]<=now-REWIND_SECONDS:
                 history.popleft()
 
-    def train(self,p):
-        if not p["alive"] or p.get("root",0)>self.now:return
-        if dist(pos(p),self.trap)<43:
-            if p.get("timeline"):p["timeline"].clear()
-            level=max(1,p["level"]-self.trap_step)
-            x,y=self.trap
-            if self.refit:
-                reset(p,True)
-                p.update(brine=0,stun_end=0,dodge=False)
-                y+=105
-            else:
-                x-=105
-            p.update(training_streak=0,training_until=0,x=x,y=y,root=self.now+.22,hp=cap(p),shield=0,rope=None,
-                     rewind=None,dash_end=0,hook_until=0,hidden=0,shadow=0,drain_end=0,wall_end=0)
-            self.emit("trap",id=p["id"],x=self.trap[0],y=self.trap[1],step=self.trap_step)
-        else:
-            if p["level"]>=len(XP):return
-            for i,point in enumerate(self.orb_points):
-                if self.orbs[i]<=self.now and dist(pos(p),point)<37:
-                    self.orbs[i]=self.now+3
-                    level=min(len(XP),p["level"]+self.level_step)
-                    self.emit("pickup",id=p["id"],x=point[0],y=point[1],xp=XP[level-1]-p["xp"],level=level)
-                    break
-            else:return
-        p.update(level=level,peak=level,xp=XP[level-1])
-        p["weapon"]=best(p)
-
     def populate(self):
         if self.port:
             self.units.extend(self.api.harbor.inhabitants())
             return
         if self.practice:
-            for i,(x,y) in enumerate([(3410,320),(3410,502),(3410,684),(3410,870),(3410,1060)]):
+            # Keep the original four southern targets, including their network IDs.
+            for i,y in enumerate((502,684,870,1060),start=1):
+                x=3410
                 key=self.api.LOOKS[0]
                 bot=self.api.new_player(self.room,f"npc{i}",f"Storm {i+1}",(x,y),look=key)
                 bot.update(bot=True,training_bot=True,npc=key,home=(x,y),lane=i,
@@ -1301,8 +1267,7 @@ class Arena:
     def snapshot(self):
         return dict(magic=self.magic.snapshot(),
                     disoriented=[v["id"] for v in self.units if disoriented(v,self.now)],
-                    **(dict(step=self.level_step,trapStep=self.trap_step,
-                            orbs=[pt for pt,end in zip(self.orb_points,self.orbs) if end<=self.now],trap=self.trap) if self.practice else {}),barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
+                    barrels=[[k["x"],k["y"],*k["start"],round(k["land"]-self.now,2)] for k in self.barrels if k["end"]],
                     xpWait=[[c["x"],c["y"],round(c["at"]-self.now,2)] for c in self.coins
                             if c["at"]>self.now and not c.get("heal") and "expires" not in c],
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],

@@ -170,7 +170,6 @@ export const HUB_ARCADES = ["SURF","ORBIT","RUSH"].map((name,i)=>({
 }));
 export const HUB_TV = { x: 1540, y: 48, w: 560, h: 210 };
 export const HUB_DUMMY = { x: 1360, y: 820, r: 26 };
-export const HUB_HOOK = { x: 1240, y: 690 };
 
 export function itemPoint(plateau) {
   return { x: plateau.x + plateau.w / 2, y: plateau.y + plateau.h / 2 };
@@ -251,7 +250,8 @@ export function inPalm(x, y, r = 0) {
 
 import {cabin} from "./cabin.js";
 const rect=([x,y,w,h])=>({x,y,w,h});
-export const RANGE_COVER=cabin.range.map(rect);
+const rangeWalls=Object.values(cabin.range).map(box=>({...rect(box),noGrapple:true}));
+export const inPractice=x=>x>=cabin.range.north[0];
 export const deckSofas=cabin.sofas;
 const [tableX,tableY,tableW,tableH]=cabin.tables[0];
 export const deckSeats=deckSofas.flatMap(({x,y,w,h,turn,places})=>
@@ -275,14 +275,13 @@ export function hubBlocks(){
     REFIT_TV,...HUB_MAPS,...deckSofas,
     {x:1090,y:1155,w:120,h:85},{x:2440,y:1155,w:155,h:85},
     ...cabin.tables.map(rect),...cabin.walls.map(rect),
-    {x:2595,y:0,w:30,h:374},{x:2595,y:854,w:30,h:486},
-    {x:2610,y:0,w:1710,h:145},{x:4248,y:145,w:72,h:1095},
-    {x:1030,y:1240,w:3290,h:100}, ...RANGE_COVER
+    {x:1030,y:1240,w:1580,h:100},...rangeWalls
   ];
 }
 
 export function boundsFor(place, mode) {
-  if (place === "hub") return { w: HUB_W, h: HUB_H, minX: 36, minY: 36, maxX: HUB_W - 36, maxY: HUB_H - 36 };
+  if (place === "hub") return { w: HUB_W, h: HUB_H, minX:1090, maxX:cabin.range.east[0],
+    minY:cabin.range.north[3], maxY:cabin.range.south[1] };
   if(mode==="dm2")return {w:hall.width,h:hall.height,minX:WALL,minY:WALL,maxX:hall.width-WALL,maxY:hall.height-WALL};
   if(mode==="dm")return {w:DM_W,h:DM_H,minX:DM_X+WALL,minY:DM_EDGE,maxX:DM_X+DM_W-WALL,maxY:DM_H-DM_EDGE};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };

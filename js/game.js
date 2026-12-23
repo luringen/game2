@@ -6,7 +6,7 @@ import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
-import {drawCabinEnds} from "./grounded.js";
+import {drawCabinEnds,drawSternFallback} from "./grounded.js";
 import {cabinOutline} from "./quarters.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -23,14 +23,14 @@ import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js"
 import {playOfGame,startReplay,treasureArt} from "./highlights.js";
 import {drawCargo,pirateWake} from "./pirate.js";
 import {drawEnergy,drawJumps} from "./energy.js";
-import {pullPosition,training,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
+import {pullPosition,practiceHit,practiceSpecial,effects,specialFx} from "./winter.js";
 import { seaMenu, hull, barrier, bombArt, shockwave } from "./pirate.js";
 import { arenaHud } from "./hud.js";
 import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_WAIT } from "./power.js";
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
-import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
+import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -1698,7 +1698,6 @@ export class Game {
     this.sentStates.length=0;this.marks=[];this.camera=null;this.ripples=[];this.warning=null;
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
-    if(grounded)Object.assign(this.bounds,{minX:1090,maxX:4248,minY:145,maxY:HUB_H-100});
     this.cargo=null;
     if(nextMode==="harbor"&&place==="arena"){
       if(this.arenaKey!=="harbor:flagship"){
@@ -3008,21 +3007,22 @@ export class Game {
     const dy = Math.sin(angle) * 8;
     // Clip each box to the ray, then sample only its candidate steps.
     // Deathmatch hook approval samples a radius of 7 every eight pixels.
-    const ship=this.place==="arena"&&this.mode==="dm",r=ship?7:4;
-    let nearest=steps+1;
+    const ship=this.place==="arena"&&this.mode==="dm";
+    let nearest=steps+1,anchor=true;
     for(const box of this.blocks){
+      const r=ship||box.noGrapple?7:4;
       const x0=box.x-r-x,x1=x0+box.w+2*r,y0=box.y-r-y,y1=y0+box.h+2*r;
       if((!dx&&(x0>0||x1<0))||(!dy&&(y0>0||y1<0)))continue;
       const enter=Math.max(1,dx?(dx>0?x0:x1)/dx:1,dy?(dy>0?y0:y1)/dy:1);
       const exit=Math.min(nearest-1,dx?(dx>0?x1:x0)/dx:steps,dy?(dy>0?y1:y0)/dy:steps);
       for(let i=Math.ceil(enter);i<=exit;i++){
-        if(circleHitsBox(x+dx*i,y+dy*i,r,box)){nearest=i;break}
+        if(circleHitsBox(x+dx*i,y+dy*i,r,box)){nearest=i;anchor=!box.noGrapple;break}
       }
     }
-    if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),r)){
+    if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
-    return nearest>steps?null:{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
+    return !anchor||nearest>steps?null:{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
   }
 
   pullGrapple(f, dt) {
@@ -3467,9 +3467,13 @@ export class Game {
           // The header beam rises above the walkable deck. Clip actors to
           // the hull only after projecting the roof and the rear windows.
           ctx.save();
-          ctx.beginPath();ctx.rect(989,-156,width-989,height+156);ctx.clip();
+          ctx.beginPath();
+          ctx.rect(0,top,1030,2*halfH);
+          ctx.rect(1030,-156,width-1030+480,height+156+480);
+          ctx.clip();
           lounge3D=!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
           ctx.restore();
+          if(!lounge3D&&left<1030)drawSternFallback(ctx);
           ctx.beginPath();ctx.rect(1030,0,width-1030,height);
         }
         else if(this.place==="hub")cabinOutline(ctx,width);
