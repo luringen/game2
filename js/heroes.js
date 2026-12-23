@@ -37,14 +37,14 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
-  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(s=>s?
-    [s[0],s[1],15,0,s[2],s[3]]:["Locked","Unavailable",0,0,1,"curse"])};
+  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map((s,i)=>s?
+    [s[0],s[1],i===0?20:15,0,s[2],s[3]]:["Locked","Unavailable",0,0,1,"curse"])};
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
 // Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
-const ghostCasts={s:"shockwave",q:"upheaval",e:"groundbreaker",r:"shipbreaker",move:"hellrush"};
+const ghostCasts={s:"shockwave",q:"upheaval",e:"groundbreaker",r:"shipbreaker"};
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral",mobility:"stormflight"};
 export const beamDuration=2.8,beamLive=2.4;
 
@@ -62,6 +62,11 @@ export function syncHero(g,f,p,phase){
     const offset=zone?Math.max(0,1-zone[5]):0;
     f.fallAt=g.time-offset;
     if(zone&&f.isPlayer)sfx.playEffect("gather",1,{offset});
+  }
+  if(p.look==="ember"){
+    const seal=g.battle?.zones?.findLast(z=>z[0]===p.id&&z[1]==="cinderfall");
+    if(seal&&seal[5]>(f.cinderLeft||0))f.cinderAt=g.time-1+seal[5];
+    f.cinderLeft=seal?.[5]||0;
   }
   if(p.hero.disoriented){
     f.leap=f.riftCast=f.grapple=f.vector=null;
@@ -86,13 +91,17 @@ export function syncHero(g,f,p,phase){
     }else if(prev?.pistolAge!=null){
       f.lastPistol=f.drawAt=undefined;
     }
-    if(p.hero.blackHole>(prev?.blackHole||0)){
+    if(!p.hero.vortices?.length||!p.hp)f.vortexChoice=0;
+    else if(prev?.vortices&&p.hero.vortices.some(([n,x,y])=>
+      !prev.vortices.some(v=>v[0]===n&&v[1]===x&&v[2]===y))){
       f.matterAt=g.time;
-      if(f.isPlayer){sfx.brush(.87,920,58,.28);sfx.thump(109,34,.68,.26)}
+      if(f.isPlayer)sfx.brush(.28,155,760,.12);
     }
     if(p.hero.shade&&!prev?.shade&&f.isPlayer)sfx.brush(.43,1600,73,.21);
   }
-  if(p.hero.scope||p.hero.wrath||p.hero.shade){
+  else f.vortexChoice=0;
+  if(p.hero.blood&&!prev?.blood&&f.isPlayer)sfx.thump(158,47,.48,.21);
+  if(p.hero.scope||p.hero.wrath){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){
       f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=0;
@@ -123,7 +132,7 @@ export function syncHero(g,f,p,phase){
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
   const key=f.look.key,k=kits[key],h=f.hero;
-  if(!h||!k||h.wrath||h.disoriented||h.shade)return;
+  if(!h||!k||h.wrath||h.disoriented)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   const send=(slot,a=f.angle,range=d,drag=a)=>{
@@ -142,7 +151,15 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     send(h.scope?"round":"a",angle,range);
     f.primaryRetry=g.time+.11;
   }
-  if(h.scope||h.silenced){f.vector=null;return}
+  if(h.scope){f.vector=null;return}
+  if(key==="king"&&f.vortexChoice>g.time){
+    for(const [number] of h.vortices||[]){
+      if(!pressed("Digit"+number)&&!pressed("Numpad"+number))continue;
+      send("move",f.angle,number);
+      f.vortexChoice=0;
+      break;
+    }
+  }
   if(key!=="wraith"&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
@@ -161,10 +178,10 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const code="Key"+slot.toUpperCase(),down=pressed(code);
     const edge=down&&!f["held"+slot];
     f["held"+slot]=down;
-    if(!edge||(key==="king"&&slot==="q"))continue;
+    if(!edge)continue;
     if(slot==="e"&&interact){g.tryUse(f);continue}
-    if(slot==="r"&&key==="wick"&&!h.skillsPaused){
-      send("r",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
+    if((slot==="r"&&key==="wick")||(slot==="q"&&(key==="king"||key==="ember"))){
+      send(slot,touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
     if(slot==="e"&&key==="jarl"){
@@ -250,6 +267,12 @@ export function heroEvent(g,m){
     g.spark(m.x,m.y,"#ff8b38",12);
     return;
   }
+  if(m.kind==="blink"&&f){
+    g.spark(f.x,f.y,"#a289ff",12);
+    f.x=f.tx=m.x;f.y=f.ty=m.y;f.segment=f.grapple=f.seat=null;f.dodgeT=0;
+    if(f.isPlayer)sfx.brush(.27,1750,80,.23);
+    g.spark(m.x,m.y,"#c0afff",18);return;
+  }
   if(m.kind==="land"&&f){
     f.x=f.tx=m.x;f.y=f.ty=m.y;f.grapple=null;f.dodgeT=0;
     g.spark(m.x,m.y,"#59f7eb",9);return;
@@ -270,7 +293,8 @@ export function heroEvent(g,m){
         if(m.slot==="a"){
           f.swingVoice=(f.swingVoice||0)%3+1;
           sfx.playEffect("swing-"+f.swingVoice);
-        }else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
+        }else if(m.slot==="move")sfx.dodge("rift");
+        else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
       }
     }else{
       const big=m.slot==="r";
@@ -407,6 +431,8 @@ export function heroEvent(g,m){
     }
     const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
+  }else if(m.kind==="cinderfall"){
+    if(f?.isPlayer){sfx.thump(161,46,.3,.2);sfx.brush(.35,2800,110,.25)}
   }else if(m.kind==="darkfall"){
     if(f?.isPlayer){sfx.thump(136,39,.32,.25);sfx.brush(.38,1900,85,.22)}
   }else if(m.kind==="thunder"){

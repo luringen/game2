@@ -66,7 +66,7 @@ for(const f of [remote,player]){
 }
 sfx.dodge("rift");
 assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","swing-2","swing-3","shockwave",
-  "upheaval","groundbreaker","shipbreaker","hellrush","soul-prison","veil-step"]);
+  "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison","veil-step"]);
 const sent=[];
 g.net={send:msg=>sent.push(msg)};
 g.screenToWorld=()=>({x:player.x-300,y:player.y+400});
@@ -106,13 +106,16 @@ heard.length=sent.length=0;
 player.look={key:"king"};
 player.hero={cds:[0,0,0,0],cap:116,dash:[]};
 controls(g,player,key=>key==="KeyQ",false,null,{},false);
-assert.equal(sent.length,0);
-player.hero.silenced=true;
-controls(g,player,()=>true,true,null,{shotTap:true,secondaryTap:true},false);
-assert.deepEqual(sent.map(m=>m.slot),["a"]);
-player.hero.shade=2.5;
-controls(g,player,()=>true,true,null,{shotTap:true,secondaryTap:true},false);
-assert.equal(sent.length,1);
+assert.equal(sent.at(-1).slot,"q");
+player.hero.vortices=[[1,120,240,36],[2,50,80,36]];
+player.vortexChoice=g.time+4;
+controls(g,player,key=>key==="Digit2",false,null,{},false);
+assert.equal(sent.at(-1).slot,"move");
+assert.equal(sent.at(-1).d,2);
+assert.equal(player.vortexChoice,0);
+player.hero.shade=10;
+controls(g,player,()=>false,true,null,{shotTap:true,secondaryTap:true},false);
+assert.deepEqual(sent.map(m=>m.slot),["q","move","a","s"]);
 player.hero.shade=0;
 player.launches=[];
 for(const [id,slot] of [[85,"a"],[86,"r"]]){
@@ -128,4 +131,4 @@ for(const kind of ["cast","gather","darkfall"]){
   heroEvent(g,{id:remote.id,kind,look:"king",slot:"r",x:20,y:10,a:0});
 }
 assert.deepEqual(heard,[]);
-console.log("Crimson King passive, silence, Shadowform and separate cast hands OK");
+console.log("Crimson King vortex selection, Shadowform and separate cast hands OK");

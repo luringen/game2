@@ -24,7 +24,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 33
+HERO_PROTOCOL = 34
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -774,7 +774,7 @@ def storm_tick(room,now):
             vortices.append([x,y])
     room["weather"]=[round(age,3),[[x,y,round(at,3)] for x,y,at,_ in slams],vortices,duration]
     def vulnerable(p):
-        return p["alive"] and not heroes.in_shadowform(p,now) and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
+        return p["alive"] and not p["dodge"] and now>=max(p["safe"],p["wall_end"],p.get("stun_end",0))
     for slam in slams:
         x,y,at,done=slam
         if done or age<at:continue
@@ -1257,7 +1257,7 @@ async def on_state(room, player, msg):
     if not player["alive"]:
         return
     now=combat_time(room,now)
-    if player.get("root",0)>now or heroes.disoriented(player,now) or heroes.in_shadowform(player,now):return
+    if player.get("root",0)>now or heroes.disoriented(player,now):return
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
@@ -1529,9 +1529,10 @@ def apply_lifesteal(room,attacker,lost,now):
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"]:return
-    if heroes.in_shadowform(victim,combat_time(room)) or heroes.active(victim,"astra",combat_time(room)):return
+    if heroes.active(victim,"astra",combat_time(room)):return
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
+    if amount>0 and victim.get("blood_end",0)>combat_time(room):amount=max(1,round(amount*.8))
     before=victim["hp"]
     soaked = absorb(victim, amount)
     if soaked or victim["hp"]<before:victim.pop("disorient",None)
@@ -2076,8 +2077,10 @@ def plan_bot(room, bot, now):
         bot["strafe"] *= -1
     bot["aim_error"] = random.gauss(0,.165)
     bot["armed"] = heroes.KITS[bot["look"]][1]
-    if target and not bot.get("silenced") and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
-        bot["dodge_until"] = now+.17
+    if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
+        if bot["look"]=="rift":
+            room["battle"].cast(bot,"dash",math.atan2(target["y"]-bot["y"],target["x"]-bot["x"]))
+        else:bot["dodge_until"] = now+.17
         bot["dodge_ready"] = now+heroes.dash_cd(bot["level"],bot["look"])
 
     supplies = []
@@ -2316,7 +2319,7 @@ def tick_bots(room, dt, now):
                 priority=("q","e","a") if d<240 else ()
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
-            if bot.get("silenced"):priority=("a",)
+            elif bot["look"]=="rift":priority=("move","r","q","e","s","a")
             for slot in priority:
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue

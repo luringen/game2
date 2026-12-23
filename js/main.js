@@ -328,6 +328,10 @@ function selectLook(look) {
     moves.push([kit.basic,"Hold to slash repeatedly for 11 damage per hit.",.33,"blade"],
                ["Dash","Evade in your movement direction.",3,"jet"]);
   }
+  if(look.key==="rift"){
+    moves.push([kit.basic,"Chop forward for 15 damage. Hold to chain strikes.",.425,"blade"],
+               ["Hellrush","Charge 210 toward your aim, launching enemies for 0.6s.",2,"jet"]);
+  }
   if(look.key==="king"){
     moves.push([kit.basic,"Fire three shots in the aimed direction for 4 damage each.",.7,"burst"],
                [kit.secondary,"Launch black matter from your palm for 39 damage.",2.8,"matter"]);
@@ -338,7 +342,7 @@ function selectLook(look) {
   }
   for(const [i,[name,desc,cd,icon]] of moves.entries()){
     if(name==="Locked")continue;
-    const key=["Q","E","R","Shift","M1",look.key==="wraith"?"Space":"M2"][i];
+    const key=["Q","E","R","Shift","M1",look.key==="wraith"||look.key==="rift"?"Space":"M2"][i];
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     title.textContent=key+"   "+name+"  ·  "+(cd?cd+"s":"Passive");
     body.textContent=desc;

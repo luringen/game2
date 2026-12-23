@@ -29,7 +29,7 @@ function combatLight(c,g,t,q,visible){
       const muzzle=king?f.launches?.find(m=>m.id===f.shotId)?.origin:
         f.muzzle&&f.muzzle.at===f.firedAt?f.muzzle:null;
       if(king&&f.gunSlot==="r"){
-        if(muzzle&&!f.hero?.shade)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
+        if(muzzle)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
         continue;
       }
       const light=king?"#37ffcd":f.look?.key==="wick"?ice:f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
@@ -272,7 +272,7 @@ export function followAim(current,target,dt){
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
 }
-const impactHold={a:.36,s:.2,q:.43,e:.55,r:.7};
+const impactHold={a:.26,s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   if(!Number.isFinite(d)||d>160||f.respawn>0){

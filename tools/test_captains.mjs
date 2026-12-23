@@ -147,12 +147,12 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   if(locomotion==="lantern"){
     for(const a of [0,1.57,3.14,-1.57]){
-      const height=(t)=>{
+      for(const t of [0,1.7]){
         const {socket,pose}=move({firedAt:1},t,a);
-        return socket[2]-point(pose,index("RightHand"),anchors.RightHand)[2];
-      };
-      assert.ok(height(0)<-.35&&height(1.7)<-.35);
-      assert.ok(height(1.12)>height(0)+.33);
+        const palm=point(pose,index("RightHand"),anchors.RightHand);
+        assert.ok(socket[2]-palm[2]>.4,"crescent held up");
+        assert.ok(socket[1]-palm[1]<-.55&&Math.abs(socket[0]-palm[0])<.25,"points forward");
+      }
     }
     for(let i=0;i<120;i++){
       const {pose,tip,socket}=move({hookAt:0,scatterAt:1,firedAt:.7,walkX:1},i/60,i*.05);
@@ -262,6 +262,9 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
     }
     const previousStrike={slot:"a",time:0};
+    const chop=t=>move({riftCast:previousStrike},t,0).socket;
+    assert.ok(chop(.10)[2]>chop(.18)[2]+.5&&chop(.18)[2]>chop(.23)[2]+.3);
+    assert.ok(dist(chop(.425),move({},.425,0).socket)<1e-5,"ready before next chop");
     const before=move({riftCast:previousStrike},.37,0).pose.slice();
     const after=move({previousStrike,riftCast:{slot:"r",time:.37}},.37,0).pose;
     assert.deepEqual(before,after);

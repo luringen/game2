@@ -36,7 +36,7 @@ const ease=x=>clamp(x)**2*(3-2*clamp(x));
 // adds the forward running pose. Fade it out when a dash takes over.
 const runLean=(forward,run,rush)=>ease(forward)*(.45+.55*run)*(1-rush);
 const pulse=(t,start,peak,end)=>ease((t-start)/(peak-start))*(1-ease((t-peak)/(end-peak)));
-const impact={a:.25,s:.13,q:.35,e:.5,r:.65};
+const impact={a:.18,s:.13,q:.35,e:.5,r:.65};
 
 // Choose a knee on the intersection of the hip and ankle spheres.
 // The foot is positioned independently, so a bent shin never tips a planted sole.
@@ -67,7 +67,7 @@ export const profiles={
 };
 
 // Contact time comes from the same wind-up as the server. Separate the
-// horizontal cut, rising uppercut and two overhead impacts into distinct arcs.
+// diagonal chop, rising uppercut and two overhead impacts into distinct arcs.
 function action(cast,t){
   const slot=cast?.slot,age=t-(cast?.time??-10);
   const wind=cast?.duration||impact[slot]||.25;
@@ -75,6 +75,15 @@ function action(cast,t){
     const surge=ease(age/.055)*(1-ease((age-wind+.045)/.17));
     return {draw:0,strike:surge,twist:-.34*surge,sweep:.48*surge,pitch:-.22*surge,
       raise:0,height:.08*surge,tuck:.42*surge,leap:0,land:0,cut:0};
+  }
+  if(slot==="a"){
+    // Heave the head over the shoulder, then drive the cutting edge through
+    // the aim line. Finish the recovery before the next 425 ms swing.
+    const lift=ease(age/.09),chop=ease((age-.09)/.14);
+    const draw=lift*(1-chop),strike=chop*(1-ease((age-.25)/.17));
+    return {draw,strike,twist:-.48*draw+.76*strike,sweep:.87*draw+1.78*strike,
+      pitch:.91*draw-.79*strike,raise:.86*draw,height:.37*draw-.14*strike,
+      tuck:.66*strike,leap:0,land:0,cut:pulse(age,.10,wind,.31)};
   }
   const overhead=slot==="r"||slot==="e",rise=slot==="q";
   const prep=wind-Math.min(.17,wind*.49);
@@ -144,9 +153,9 @@ function lanternRig(anchors){
     // towards the camera a little more when travelling across the screen.
     enlarge(pose,head,anchors.Head,1.29,1.16);
     pivot(head,anchors.Head,-.74*twist-.38*c+.08*turn,-.35-.34*lean+.035*wave,-.68*tilt);
-    // Let the elbow drop and the blade hang outside the coat between shots.
+    // Keep the crescent in a high forward guard, clear of the lantern.
     const lift=Math.max(thrust,kick,reel,summon);
-    pivot(cuff,anchors.RightForeArm,0,-.30-.50*lift-.22*thrust-.67*kick-.52*reel+.085*wave,0);
+    pivot(cuff,anchors.RightForeArm,0,-.52-.28*lift-.22*thrust-.67*kick-.52*reel+.085*wave,0);
     pivot(right,anchors.RightArm,.34*thrust-.14*reel,-.11-.31*thrust+.14*kick+.065*drift,.06+.08*side);
     pivot(offhand,anchors.LeftForeArm,.23*reel,-.35-.31*reel+.18*float,0);
     pivot(left,anchors.LeftArm,.31*thrust,-.14+.24*thrust-.84*reel-.43*kick-1.42*summon-.14*forward+.12*wave,.18+.14*thrust);
@@ -160,10 +169,10 @@ function lanternRig(anchors){
     const aura=[project(head[0],anchors.Head),project(tail[0],[0,0,-.8])];
 
     // Twist the wrist before extending, then pull the shaft back with the elbow.
-    const rest=2.38+.065*float+.19*forward;
-    const pitch=rest+(1.58+.22*s-rest)*thrust-.72*kick-.65*reel-1.83*summon*(1-thrust);
+    const rest=.91+.047*float+.12*forward;
+    const pitch=rest+(1.58+.22*s-rest)*thrust-.45*kick-.34*reel-.67*summon*(1-thrust);
     adjust(pose,blade,0,-.84*c*thrust,0,0,0,0,0);
-    adjust(pose,blade,0,.14*twist,pitch,-.78+.41*lift+.54*thrust-.32*reel+.075*drift,...point(hand,anchors.RightHand));
+    adjust(pose,blade,0,.14*twist,pitch,-.115-.12*lift+.28*thrust-.20*reel+.044*drift,...point(hand,anchors.RightHand));
     for(let j=0;j<3;j++)pose[weapon+12+j]+=.34*pose[weapon+8+j];
     const socket=point(weapon,[0,0,.585]),[u,v,w]=socket;
     return {pose,power,leap:0,socket,aura,clock,tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
@@ -476,15 +485,16 @@ export function rigFor(anchors,profile){
     }
     if(profile.casting){
       let socket;
+      const summon=pulse(t-(f.cinderAt??-10),0,.72,1.05);
       for(const limb of limbs){
         const {sign,arm,glove,lowerArm}=limb;
         const shoulder=point(chest[0],arm);
-        const fire=sign<0?cast:0;
+        const fire=sign<0?cast:summon;
         const swing=sign*(.36*drive-.09*pass*forward+.21*follow+.15*dash);
         const guard=.095*run+.10*rush+.036*breath;
         const palm=[shift+sign*(.50-.045*run-.21*fire+.13*exhale)+.12*side*step*(1-fire),
           -.24+(swing-.065*run+.11*blaze)*(1-fire)-.40*fire+advance+.28*exhale,
-          -.105-sink+(guard-.36*swing)*(1-fire)+.46*fire];
+          -.105-sink+(guard-.36*swing)*(1-fire)+(sign<0?.46:.68)*fire];
         reach(pose,limb,shoulder,palm,twist);
         for(const i of glove)pose.copyWithin(i,lowerArm[0],lowerArm[0]+16);
         rotate(glove,palm,.09*sign*pass,.18*swing-.1*fire,.08*turn);
@@ -497,7 +507,7 @@ export function rigFor(anchors,profile){
     const az=.095+.11*counter+.075*sway-.13*turn+motion.sweep;
     const tilt=.32+.043*breath+.075*pass+motion.pitch;
     const u=Math.cos(az),v=Math.sin(az),h=Math.cos(tilt),k=Math.sin(tilt);
-    const roll=.26+.085*step-.87*cut,cr=Math.cos(roll),sr=Math.sin(roll);
+    const roll=.26+.085*step-(f.riftCast?.slot==="a"?.08:.87)*cut,cr=Math.cos(roll),sr=Math.sin(roll);
     const ax=[k*u,k*v,h],ay=[-v,u,0],azimuth=[-u*h,-v*h,k];
     const center=point(chest[0],[.01-.18*motion.raise,-.482-.038*cut,-.049+.032*pass+motion.height]);
     // Carry the axe clear of the lead knee as the shoulders pitch down.

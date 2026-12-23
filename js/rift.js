@@ -119,6 +119,51 @@ export function riftZone(c,z,mine,elapsed,calm){
   c.restore();
 }
 
+// Sample alternating footfalls by distance so remote interpolation and frame rate
+// don't change the spacing. The smoke and red slivers stay on the deck.
+export function bloodWake(c,f,t,calm){
+  const x=f.leap?.x??f.x,y=(f.leap?.y??f.y)+26;
+  const steps=f.bloodSteps??=[];
+  if(!calm){
+    const prev=f.lastFoot??={x,y,side:1};
+    const d=Math.hypot(x-prev.x,y-prev.y);
+    if(d>22){
+      const a=Math.atan2(y-prev.y,x-prev.x);
+      if(d<112&&!f.leap&&!f.air){
+        steps.push({x:x-8*prev.side*Math.sin(a),y:y+8*prev.side*Math.cos(a),a,t});
+        prev.side*=-1;
+      }
+      prev.x=x;prev.y=y;
+    }
+  }
+  while(steps.length&&t-steps[0].t>.38)steps.shift();
+  for(const foot of steps){
+    const u=(t-foot.t)/.38;
+    c.save();c.translate(foot.x,foot.y);c.rotate(foot.a);
+    c.globalAlpha=.88*(1-u);c.fillStyle="#050109";
+    c.beginPath();c.ellipse(-5*u,0,13+7*u,6+3*u,0,0,Math.PI*2);c.fill();
+    c.shadowColor="#ff1637";c.shadowBlur=6;
+    for(let i=-1;i<=1;i++){
+      c.save();c.translate(-12*u-6*Math.abs(i),i*(3+7*u));c.rotate(.77);
+      c.fillStyle=i?"#ef1133":"#ff7862";c.fillRect(-2,-2,4,4);c.restore();
+    }
+    c.restore();
+  }
+  if(!f.hero?.blood)return;
+  c.save();c.translate(x,y-20);c.scale(1,.76);
+  const a=calm?0:t*3;
+  const aura=c.createRadialGradient(0,0,5,0,0,83);
+  aura.addColorStop(0,"#ff1a3599");aura.addColorStop(.52,"#50001799");aura.addColorStop(1,"#07000b00");
+  c.fillStyle=aura;c.fillRect(-84,-84,168,168);
+  for(let j=0;j<7;j++){
+    c.rotate(Math.PI*2/7);const r=50+6*Math.cos(a+j);
+    c.beginPath();c.arc(0,0,r,a,a+.66);
+    c.strokeStyle="#100310ce";c.lineWidth=11;c.stroke();
+    c.strokeStyle="#ff3445cf";c.lineWidth=2;c.stroke();
+  }
+  c.restore();
+}
+
 // World-space ribbons behind the axe. Sample rendered travel, not network
 // steps, and discard older samples on a teleport.
 export function ghostWake(c,f,t){

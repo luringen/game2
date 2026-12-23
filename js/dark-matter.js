@@ -184,33 +184,41 @@ function stream(c,r,a,start,bend,w,edge,fill="#020309b0"){
   }
   c.fillStyle=fill;c.fill();
 }
-export function blackHole(c,f,t){
-  const {holeRadius:r,blackHole:left}=f.hero;
-  c.save();c.translate(f.x,f.y);
-  c.globalAlpha*=Math.min(1,.5+(6-left)*2,.36+left*2);
-  const g=c.createRadialGradient(0,0,0,0,0,r);
-  for(const [u,color] of [[0,"#000107ed"],[.11,"#020410da"],[.16,"#3943686e"],
-    [.23,"#050719aa"],[.74,"#05041477"],[.97,"#000007c9"],[1,"#070814df"]])g.addColorStop(u,color);
-  c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,tau);c.fill();
-  c.strokeStyle="#b9c9eeaa";c.lineWidth=2;c.stroke();
-  // Multiple angular speeds shear the bands. The wisps spiral into a
-  // dark core, while the outermost ring always tracks the actual radius.
-  for(let i=0;i<18;i++){
-    const a=t*(.31+.092*sin(i*1.7))+i*2.4,p=i*7.3+t*.42;
-    stream(c,r*(.86+.13*cos(p)),a,.14+.26*(1+sin(p)),1.6+.53*sin(p),
-      28+17*cos(i+t),"#b9c5fc24","#02030967");
-    stream(c,r*(.955+.051*sin(p)),a,.81+.09*cos(i),.84+.37*sin(p),17,"#95a3c95c","#05051486");
-    if(i<10)stream(c,r*(.26+.09*sin(p)),a+t*.82,.09,2.9,17,"#8292bf5e","#0101078c");
+export function blackVortex(c,f,[number,x,y,hp],t,selecting){
+  const healing=f.isPlayer&&!f.respawn&&Math.hypot(f.x-x,f.y-y)<=118;
+  const accent=healing?"#78ffcb":selecting?"#faf1ff":f.isPlayer?"#cbbafa":"#ff9ea6";
+  c.save();c.translate(x,y);
+  if(f.isPlayer){
+    c.beginPath();c.arc(0,0,118,0,tau);
+    c.strokeStyle=healing?"#65efb475":"#ad8df634";c.lineWidth=1.5;c.stroke();
+    if(healing)for(let i=0;i<6;i++){
+      const u=(t*.9+i*.677)%1,a=i*2.4+t*.6;
+      const dx=62*cos(a),dy=45*sin(a)-24*u;
+      c.globalAlpha=sin(Math.PI*u);c.fillStyle=accent;
+      c.fillRect(dx-4,dy,9,2);c.fillRect(dx,dy-4,2,9);
+    }
+    c.globalAlpha=1;
   }
-  halo(c,0,0,r*.145,"#000006");
-  for(let i=0;i<64;i++){
-    const u=(i*.618+t*.29)%1,a=2.4*i+t*.37+u*u*3,d=(1-u*.92)*r;
-    c.fillStyle=i%4?"#8994bda1":"#d5e0fe";
-    c.fillRect(d*cos(a),d*sin(a),1.5,1.5);
+  c.save();c.scale(1,.78);
+  halo(c,0,0,92,selecting?"#a480ffde":"#6347bd94");
+  halo(c,0,0,68,"#010007");
+  for(let i=0;i<8;i++){
+    const a=t*(1.9+.3*sin(i))+i*tau/8;
+    stream(c,62+6*cos(a*3),a,.23,2.4,11,i%3?"#9678ed90":"#e6deffcc","#02010cdd");
+    const u=(t*.68+i*.382)%1,d=69-45*u;
+    c.fillStyle=i%2?"#bbb0ff":"#b780ff";
+    c.fillRect(d*cos(a+u),d*sin(a+u),2,2);
   }
-  // A diminishing edge segment also gives opponents a six-second clock.
-  c.beginPath();c.arc(0,0,r-6,-tau/4,tau*(left/6-.25));
-  c.strokeStyle="#dbe4ffbc";c.lineWidth=3;c.stroke();
+  halo(c,0,0,33,"#020108","#00000000");
+  c.beginPath();c.arc(0,0,21,0,tau);
+  c.fillStyle="#04020d";c.fill();c.strokeStyle=accent;c.lineWidth=selecting?3:1.6;c.stroke();
+  c.restore();
+  // Offset the badge beside the well when the owner stands on its center.
+  if(Math.hypot(f.x-x,f.y-y)<48)c.translate(57,0);
+  c.font="bold 22px Georgia";c.textAlign="center";c.fillStyle=accent;
+  c.lineWidth=5;c.strokeStyle=ink;c.strokeText(number,0,7);c.fillText(number,0,7);
+  c.fillStyle=ink;c.fillRect(-25,20,50,7);
+  c.fillStyle=accent;c.fillRect(-23,22,46*hp/36,3);
   c.restore();
 }
 

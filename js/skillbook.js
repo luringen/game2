@@ -5,12 +5,12 @@ export const arsenal = {
     ["Bladestorm","Surge forward and spin for 3s. Steer or stop after the rush. +85% speed, 5 damage every 0.3s.",6,"vortex"],
     ["Deathless","Rise where you fell with full health after 2 seconds.",0,"curse"]],
   "king":[
-    ["Soul Feast","Land 3 consecutive shots in 1.5s to steal 25% of damage dealt for 2s.",0,"feast"],
+    ["Black Vortex","Place two wells (36 HP each). Heal 4 HP/s nearby. Beyond 1650 they fade.",3,"singularity"],
     ["Darkfall","After 1s, deal 44 damage (+10 airborne) and stun for 0.8s.",5,"darkfall"],
-    ["Black Hole","For 6s, nearby enemies can only use M1. Follows you through walls.",40,"singularity"],
-    ["Shadowform","Become invulnerable for 2.5s. No movement or attacks.",14,"shade"]],
+    ["Shadowform","For 10s gain 15% movement speed and halve Dark Matter's cooldown.",40,"shade"],
+    ["Shadowstep","Press Shift, then 1 or 2 to teleport to a numbered vortex.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
-  "ember":[null,["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
+  "ember":[["Cinderfall","After 1s, erupt in flame for 20 damage and stun enemies for 0.8s.",5,"eruption"],["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],null,["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
@@ -19,7 +19,7 @@ export const arsenal = {
     ["Upheaval","Launch enemies within 160 for 0.65s, then stun for 0.3s.",7.5,"vortex"],
     ["Groundbreaker","Leap up to 450. Stun within 130 for 0.75s.",8,"anchor"],
     ["Shipbreaker","Charge 0.65s. Slam within 280 and slow by 35% for 1.5s.",20,"hull"],
-    ["Hellrush","Charge 210 toward your aim, knocking enemies airborne for 0.6s.",8,"jet"]],
+    ["Blood Aura","Reduce all incoming damage by 20% for 5s.",12,"feast"]],
   "jarl":[
     ["Storm Spiral","Wide whirlwind · 19 damage · Lift for 0.95s · +10 on airborne Thunderfall.",7,"vortex"],
     ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],
@@ -53,7 +53,7 @@ export const arsenal = {
     ["Void Volley","Seven orbs. Pin first or close the distance for maximum damage.",5,"barrage"],
     ["Omega Beam","Pierce the whole map after 0.7s. Execute pinned or stunned targets.",27,"sniper"],
     ["Night Pounce","Leap forward toward your aim.",7,"jet"]],
-  "wick":[null,null,["Soul Prison","Trap an area for 5s. Enemies move 40% slower and take 4 damage every 0.5s, plus 22 on exit.",30,"prison"]],
+  "wick":[null,null,["Soul Prison","Trap an area for 5s. Enemies move 40% slower and take 8 damage each second. Leaving early costs 50% of max HP, even when pulled out.",30,"prison"]],
   "dredge":[null,null,["Abyssal Barrage","Three overlapping depth blasts across your aim line.",25,"bomb"]],
   "jet":[null,["Venom Star","Throw a piercing star that slows targets for 2s.",6,"pierce"],["Jade Tempest","Three staggered fans of throwing stars.",22,"barrage"],["Rocket Boots","Sprint for 1s at 235% speed.",8,"jet"]],
   "astra":[null,["Tidal Wall","A wave launches enemies for 0.75s.",10,"wave"],["Shellquake","Pull enemies in, then stun them with a second shockwave.",25,"slam"],["Sky Ascension","Fly for 2s with invulnerability and 55% extra speed.",16,"wave"]]

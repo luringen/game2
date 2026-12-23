@@ -55,7 +55,7 @@ in vec2 tex;
 in vec3 world;
 in vec3 rest;
 uniform vec2 storm;
-uniform bool materials,shadowform;
+uniform bool materials,shadowform,blood;
 uniform sampler2D normalMap,metalMap;
 
 uniform sampler2D skinMap;
@@ -204,7 +204,11 @@ void main(){
     float soul=smoothstep(.15,.55,base.g-base.r);
     lit+=soul*vec3(.02,.42,.18)*(.69+.26*sin(storm.x*5.+rest.z*4.)+.4*light.y);
   }
-  if(shadowform)lit=vec3(.004,.006,.012)+vec3(.039,.052,.072)*rim*rim;
+  if(shadowform){
+    float gleam=dot(lit,vec3(.25,.55,.2));
+    lit=vec3(.028,.014,.074)+gleam*vec3(.40,.23,.69)+vec3(.44,.27,.87)*rim*rim;
+  }
+  if(blood)lit+=vec3(.85,.055,.09)*(.12+rim*rim)*(.87+.13*sin(storm.x*6.));
   result=vec4(lit,1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
@@ -258,6 +262,7 @@ export async function makeCaptain(hero,game){
   const move=rigFor(data.anchors,profile);
   const keys=Object.keys(data.anchors);
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
+  const blood=gl.getUniformLocation(program,"blood");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const storm=gl.getUniformLocation(program,"storm");
   const materials=gl.getUniformLocation(program,"materials");
@@ -299,10 +304,11 @@ export async function makeCaptain(hero,game){
     gl.uniformMatrix4fv(joints,false,pose);
     gl.uniform2f(view,Math.cos(a),Math.sin(a));
     gl.uniform2f(light,flash||0,power);
+    if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
     if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
     pass.begin();
     for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
-    if(orb&&!f.hero?.shade)orb(tip,game.calm?0:t);
+    if(orb)orb(tip,game.calm?0:t);
     pass.finish();
     if(motion.hands)tip.hands=motion.hands;
     if(lantern&&!f.unarmed)tip.crescent=crescent;
@@ -341,7 +347,7 @@ export async function makeCaptain(hero,game){
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;
     tip.y=(tip.y-29*1.2*leap)*scale+offset;
-    if((profile.rifle||profile.pistol)&&!f.unarmed&&!f.hero?.shade&&(f.hero?.scope||power>.01)){
+    if((profile.rifle||profile.pistol)&&!f.unarmed&&(f.hero?.scope||power>.01)){
       c.save();c.translate(tip.x,tip.y);
       c.globalCompositeOperation="lighter";
       const r=4+power*13;

@@ -2657,10 +2657,19 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.scale(1/zoom,1/zoom);
   ctx.translate(-f.x,-plateY);
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
-  if(f.hero?.silenced||f.hero?.shade){
+  const choosing=f.isPlayer&&f.vortexChoice>time&&f.hero?.vortices?.length;
+  if(choosing||f.hero?.shade||f.hero?.blood){
     ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
-    const text=f.hero.shade?"SHADOWFORM":"M1 ONLY",y=plateY-(f.stun||f.brine?35:17);
+    const y=plateY-(f.stun||f.brine?35:17);
+    const text=choosing?"TELEPORT   "+f.hero.vortices.map(v=>v[0]).sort().map(n=>"["+n+"]").join("  "):f.hero.blood?"BLOOD AURA":"SHADOWFORM";
+    if(choosing){
+      ctx.font="bold 16px sans-serif";
+      const w=ctx.measureText(text).width+26;
+      ctx.fillStyle="#140d26f5";ctx.strokeStyle="#c6a7ff";ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.roundRect(f.x-w/2,y-19,w,27,9);ctx.fill();ctx.stroke();
+      ctx.strokeStyle="#160634";ctx.fillStyle="#f1deff";
+    }else if(f.hero.blood)ctx.fillStyle="#ff938c";
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }
   if(f.stun>0||f.brine>0){

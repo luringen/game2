@@ -3,7 +3,7 @@
 const sheet=new Image();
 sheet.decoding="async";
 sheet.src=new URL("../img/dragon-breath.png",import.meta.url).href;
-export const breathDuration=1.3;
+export const breathDuration=.7;
 const tau=Math.PI*2;
 function halo(c,x,y,r,tint){
   const light=c.createRadialGradient(x,y,0,x,y,r);
@@ -74,6 +74,45 @@ function flameFrame(u){
     flame.drawImage(sheet,352*(n%4),576*Math.floor(n/4),352,576,0,0,352,576);
   }
   return flame.canvas;
+}
+
+// The outside ring is fixed to the damage radius. A second ring burns
+// inward until the delayed eruption, using the same atlas as Dragon's Breath.
+export function cinderSeal(c,x,y,r,u,t){
+  c.save();c.translate(x,y);
+  const a=t*.45;
+  c.fillStyle="#58150c57";c.strokeStyle="#ff7c37";c.lineWidth=2.5;
+  c.beginPath();c.arc(0,0,r,0,tau);c.fill();c.stroke();
+  halo(c,0,0,r,"#ff6600"+(40+Math.floor(u*130)).toString(16));
+  c.strokeStyle="#ffd471";c.lineWidth=2;
+  c.beginPath();c.arc(0,0,r*(1-u),0,tau);c.stroke();
+  c.rotate(a);
+  for(let i=0;i<12;i++){
+    c.rotate(tau/12);const h=i%3?11:25;
+    c.beginPath();c.moveTo(r-3,-5);c.lineTo(r-h,0);c.lineTo(r-3,5);
+    c.strokeStyle=i%3?"#ff8b38":"#ffefa6";c.stroke();
+    c.fillStyle="#ffd568";c.fillRect((.15+.6*((t+i*.38)%1))*r,4,2.5,2.5);
+  }
+  c.restore();
+}
+export function cinderHit(c,{x,y,r},age,calm){
+  const u=Math.min(1,age/.59);
+  c.save();c.translate(x,y);c.globalAlpha*=(1-u)*(calm?.65:1);
+  c.globalCompositeOperation="lighter";
+  halo(c,0,0,r*1.35,"#ff5900de");
+  c.beginPath();c.arc(0,0,r*(1-(1-u)**5),0,tau);c.strokeStyle="#ffaf43";c.lineWidth=10*(1-u);c.stroke();
+  if(sheet.naturalWidth){
+    const frame=flameFrame(.18+.82*u);
+    c.save();c.rotate(-Math.PI*.5);
+    c.drawImage(frame,-9,-r,158+72*u,2*r);
+    c.scale(1,-1);c.drawImage(frame,-6,-r*.48,189+87*u,r*.96);c.restore();
+  }
+  for(let i=0;i<24;i++){
+    const a=i*2.4,d=r*(.45+.55*Math.sin(i)**2)*Math.sqrt(u);
+    c.fillStyle=i%2?"#fff0af":"#ff640b";
+    c.fillRect(d*Math.cos(a),d*Math.sin(a)-42*u,3,7*(1-u));
+  }
+  c.restore();
 }
 
 export function dragonBreath(c,m,age,calm){

@@ -1,7 +1,7 @@
-import {breathDuration,dragonBreath} from "./dragon-breath.js";
+import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
-import {riftZone,fissure,shockBlade,ghostWake,hellfire,rubyRound} from "./rift.js";
-import {blackHole,darkSeal,darkfall,darkLance} from "./dark-matter.js";
+import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
+import {blackVortex,darkSeal,darkfall,darkLance} from "./dark-matter.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant} from "./harbor-mobs.js";
@@ -71,7 +71,6 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;f.air=air;
     f.hero.disoriented=g.battle.disoriented?.includes(id);
-    f.hero.silenced=g.battle.silenced?.includes(id);
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
     drawCharacter(c,f,g.time,g.sky,g.combatZoom);
@@ -130,6 +129,7 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   c.restore();
 }
 function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
+  if(slot==="cinderfall")return cinderSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
   if(slot==="darkfall")return darkSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
   if(slot==="thunder"){
     const charge=Math.max(0,Math.min(1,1-left+elapsed));
@@ -281,7 +281,10 @@ function shot(c,data,g,t){
   }
   if(key==="jarl"&&(slot==="a"||slot==="r")){
     const distance=source?Math.hypot(x-source.x,y-source.y):235;
-    return shotWake(c,x,y,a,t+id,slot==="r",distance,g.calm);
+    if(slot==="r")return shotWake(c,x,y,a,t+id,true,distance,g.calm);
+    c.save();c.translate(x,y);c.scale(.5,.5);
+    shotWake(c,0,0,a,t+id,false,distance,g.calm);
+    c.restore();return;
   }
   c.save();c.translate(x,y);c.rotate(a);
   if(key==="wick"){
@@ -424,7 +427,10 @@ export function battleArt(c,g,view){
   const b=g.battle;if(!b)return;
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
-    if(f.hero?.blackHole&&!f.respawn&&onDeck(view,f.x,f.y,f.hero.holeRadius+30))blackHole(c,f,t);
+    if(f.hero?.vortices)for(const v of f.hero.vortices){
+      if(onDeck(view,v[1],v[2],128))blackVortex(c,f,v,t,f.isPlayer&&f.vortexChoice>g.time);
+    }
+    if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
   }
   if(b.orbs)practiceDeck(c,b,t);
   magicArt(c,g,t);
@@ -541,7 +547,7 @@ export function battleArt(c,g,view){
     c.restore();
   }
   for(const z of b.zones){
-    if((z[1]==="thunder"||z[1]==="darkfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
+    if((z[1]==="thunder"||z[1]==="darkfall"||z[1]==="cinderfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
     if(z[1]==="prison"){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
@@ -563,6 +569,7 @@ export function battleArt(c,g,view){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
     if(m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
+    else if(m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm);
     else if(m.kind==="darkfall"&&onDeck(view,m.x,m.y,560))darkfall(c,m,age,g.calm);
     else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
     else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
@@ -626,7 +633,7 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall")continue;
+    if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);
