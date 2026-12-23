@@ -128,7 +128,10 @@ class PortTest(unittest.TestCase):
         shot=self.sim.shots[0]
         for _ in range(20):
             if not self.sim.advance(shot,.05):break
-        self.assertEqual([v["hp"] for v in self.sim.units],[40,40,40,40,50])
+        self.assertEqual([v["hp"] for v in self.sim.units],[41,41,41,41,50])
+        self.sim.now+=.15
+        self.sim.king_tick(p)
+        self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[3,3])
 
     def test_home_and_rival_bounties(self):
         for owner in self.room["players"].values():

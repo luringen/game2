@@ -1204,7 +1204,7 @@ class Deathmatch(TestCase):
             self.sim.cast(p,"a",-.1)
             self.assertEqual(len(self.sim.shots),1)
             b=self.sim.shots[0]
-            self.assertEqual((b["damage"],b["a"],b["left"]),(10,.3,850))
+            self.assertEqual((b["damage"],b["a"],b["left"]),(9,.3,850))
             emit.assert_called_once()
             self.assertEqual(emit.call_args.kwargs["firstShot"],b["id"])
             self.assertEqual(emit.call_args.kwargs["pellets"],1)
@@ -1214,6 +1214,21 @@ class Deathmatch(TestCase):
         self.assertEqual(self.sim.shots[-1]["damage"],39)
         self.assertAlmostEqual(heroes.public(p,self.now+.35)["pistolAge"],.35)
         self.assertNotIn("pistolAge",heroes.public(p,self.now+4))
+
+    def test_king_three_distinct_rounds_per_trigger(self):
+        p=self.spawn_king()
+        start=self.now
+        with patch.object(self.sim,"emit") as emit:
+            self.sim.cast(p,"a",.3)
+            for elapsed,count in ((.05,1),(.075,2),(.14,2),(.15,3),(.25,3)):
+                self.sim.now=start+elapsed
+                self.sim.king_tick(p)
+                self.sim.cast(p,"a",-.1)
+                self.assertEqual(len(self.sim.shots),count)
+            self.assertEqual([call.kwargs["firstShot"] for call in emit.call_args_list],
+                             [b["id"] for b in self.sim.shots])
+        self.assertEqual([(b["damage"],b["a"]) for b in self.sim.shots],[(9,.3)]*3)
+        self.assertAlmostEqual(p["cd"]["a"],start+.7)
 
     def spawn_king(self):
         p=self.wick
@@ -1442,11 +1457,13 @@ class Deathmatch(TestCase):
         sim.cast(p,"a",0)
         sim.cast(p,"a",0)
         for i in range(1,15):sim.tick(.05,self.now+.05*i)
-        self.assertEqual(bot["hp"],before-10)
+        self.assertEqual(bot["hp"],before-27)
         self.assertFalse(sim.shots)
         sim.cast(p,"a",0)
         p["stun_end"]=self.now+1
         sim.tick(.05,self.now+.75)
+        self.assertEqual(len(sim.shots),1)
+        sim.tick(.1,self.now+.85)
         self.assertEqual(len(sim.shots),1)
 
     def record_tick(self):
