@@ -127,6 +127,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       const t=i/100, firedAt=gunSlot==="r"?0:Math.min(2,Math.floor(t/.11))*.11;
       const {pose,socket,tip}=move({drawAt:0,firedAt,gunSlot,lastPistol:gunSlot==="a"?firedAt:-5,
         matterAt:gunSlot==="r"?firedAt:-5,gait:1,walkX:1,stride:t*17},t,t*6);
+      assert.equal(tip.locks.length,3);
+      assert.ok(tip.locks.every(lock=>Number.isFinite(lock.x+lock.y+lock.depth)));
       const hand=point(pose,index("RightHand"),anchors.RightFingers);
       assert.ok(Math.abs(tip.hand.x-37.44*(Math.sin(t*6)*hand[0]-Math.cos(t*6)*hand[1]))<1e-4);
       const forward=Math.cos(t*6)*hand[0]+Math.sin(t*6)*hand[1];

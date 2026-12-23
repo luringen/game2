@@ -1,4 +1,4 @@
-import {kingMist,makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
+import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
 import {bladeFX} from "./wraith.js";
 import {reaver} from "./reaver.js";
@@ -70,7 +70,8 @@ uniform sampler2D skinMap;
 uniform vec2 light;
 out vec4 result;
 void main(){
-  vec3 N=normalize(n);
+  // The cut stones use flat face normals to catch the light as the chest turns.
+  vec3 N=storm.y==6.?normalize(cross(dFdx(world),dFdy(world))):normalize(n);
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   vec3 base=texture(skinMap,tex,-.38).rgb;
@@ -189,29 +190,37 @@ void main(){
     float x=abs(rest.x),y=rest.y,z=rest.z;
     float value=max(0.,dot(lit,vec3(.25,.6,.15)));
     float cloth=smoothstep(.018,.085,base.g-base.r);
-    float gold=smoothstep(.025,.11,base.g-base.b)*smoothstep(.025,.135,base.r-base.b);
-    float chest=(1.-smoothstep(.095,.18,x))*smoothstep(-.13,-.055,-y)*smoothstep(.134,.164,z)*(1.-smoothstep(.255,.285,-y)*(1.-smoothstep(.215,.24,z)));
-    float skin=max(chest,smoothstep(.55,.9,handWeight))*smoothstep(.08,.19,base.r-base.g);
-    float hair=max(smoothstep(.42,.54,z),smoothstep(.12,.23,y)*smoothstep(.27,.36,z));
+    float warmth=smoothstep(.08,.19,base.r-base.g);
+    float brass=smoothstep(.03,.11,base.g*2.-base.r-base.b);
+    float chest=(1.-smoothstep(.096,.14,x))*smoothstep(-.13,-.055,-y)*smoothstep(.134,.164,z);
+    chest*=1.-smoothstep(.255,.285,-y)*(1.-smoothstep(.215,.24,z));
+    float skin=max(chest*warmth*(1.-brass),smoothstep(.08,.38,handWeight)*smoothstep(.012,.076,base.r-base.g));
+    skin*=1.-smoothstep(.239,.26,-y)*smoothstep(.305,.345,z)*(1.-smoothstep(.51,.55,z));
+    float hair=max(smoothstep(.405,.54,z),smoothstep(.12,.23,y)*smoothstep(.27,.36,z));
     hair*=1.-smoothstep(.04,.135,abs(base.r-base.g)+abs(base.b-base.g));
     float cape=max(cloth,smoothstep(.04,.11,y))*(1.-smoothstep(.22,.38,z));
-    float shoulder=smoothstep(.18,.28,x)*smoothstep(.26,.34,z)*(1.-smoothstep(.56,.64,z));
-    float trim=max(gold,smoothstep(.10,.28,base.g-base.r));
-    vec3 graphite=vec3(.92,.96,1.)*(.053+.39*value+.12*glint+.07*rim);
-    vec3 velvet=vec3(.006+.105*value+.031*rim);
-    vec3 ruby=vec3(.93,.012,.083)*(.39+.91*value)+vec3(.6,.21,.23)*glint;
+    vec3 graphite=vec3(1.,.96,.98)*(.018+.218*value+.059*glint+.029*rim);
+    vec3 velvet=vec3(.006+.087*value+.021*rim);
     vec3 dye=mix(graphite,velvet,cape);
-    dye=mix(dye,ruby,shoulder*trim);
-    float brass=smoothstep(.04,.115,base.g*2.-base.r-base.b);
-    dye=mix(dye,lit*vec3(.78,.69,.65),skin*(1.-brass));
-    lit=mix(dye,vec3(.96,.97,1.)*(.064+.31*value/(.33+value)),hair);
+    dye=mix(dye,lit*vec3(.466,.389,.326),skin);
+    // Keep one dark charcoal tone across the hair and beard. A travelling
+    // shadow rolls through the locks without tinting the face or jewellery.
+    float curl=9.*rest.x+4.*sin(8.*z-1.6*storm.x)+10.*y;
+    float veil=.5+.5*sin(curl+2.*storm.x);
+    vec3 charcoal=vec3(1.,.95,.965)*(.043+.243*value/(.33+value));
+    dye=mix(dye,charcoal*(1.-.24*veil*veil),hair);
+    if(x>.119 && x<.19 && z>.625 && z<.72 && y<-.035){
+      float hoops=smoothstep(.07,.18,base.r-base.b)*smoothstep(.21,.56,base.g);
+      dye=mix(dye,vec3(1.,.63,.19)*(.09+.79*value)+vec3(.36,.3,.12)*glint,hoops);
+    }
+    lit=dye;
   }
   if(storm.y==-3.){
     float gem=smoothstep(.12,.36,base.r-base.g)*(1.-smoothstep(.015,.14,base.g-base.b));
-    float edge=smoothstep(.24,.56,base.g-base.b);
+    float edge=smoothstep(.08,.38,base.g-base.b);
     vec3 steel=vec3(.012,.012,.014)+vec3(.13,.133,.142)*max(lit.r,lit.g);
-    steel+=vec3(.34,.38,.48)*glint+vec3(.062,.069,.094)*rim;
-    steel+=vec3(.31,.006,.052)*edge;
+    steel+=vec3(.31,.244,.27)*glint+vec3(.053,.046,.057)*rim;
+    steel+=vec3(.108,.065,.09)*edge;
     lit=mix(steel,vec3(1.,.012,.115)*(.44+.68*base.r+.28*light.y)+.4*glint,gem);
   }
   if(storm.y==-4.){
@@ -226,6 +235,12 @@ void main(){
   if(storm.y==-5.){
     float soul=smoothstep(.15,.55,base.g-base.r);
     lit+=soul*vec3(.02,.42,.18)*(.69+.26*sin(storm.x*5.+rest.z*4.)+.4*light.y);
+  }
+  if(storm.y==6.){
+    float cut=max(0.,key);
+    float shine=pow(max(0.,dot(N,normalize(vec3(-.29,.54,.79)))),18.);
+    vec3 ruby=vec3(.59,.005,.056)*(.47+1.42*cut)+vec3(.19,0.,.03)*max(0.,-N.y);
+    lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
   }
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
@@ -322,6 +337,7 @@ export async function makeCaptain(hero,game){
 
   const move=rigFor(data.anchors,profile);
   const keys=Object.keys(data.anchors);
+  const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
@@ -388,6 +404,11 @@ export async function makeCaptain(hero,game){
       if(profile.pistol)gl.uniform1f(submerge,drop);
       pass.begin();
       for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
+      if(clasp){
+        gl.uniform2f(storm,t,6);
+        gl.uniform1i(materials,0);
+        clasp();
+      }
       if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop);
       pass.finish();
       if(idle){

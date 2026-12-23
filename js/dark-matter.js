@@ -20,6 +20,40 @@ function tongue(c,x,y,w,h,lean,phase){
   c.bezierCurveTo(x+w*.6,y-h*.31,x+w*2,y-h*.19,x,y);
   c.fillStyle=ink;c.fill();
 }
+// Two small cuts set into the existing necklace. Render the facets with
+// the body joints and depth buffer so hair, beard and coat can occlude them.
+export function makeRubyClasp(gl,spine){
+  const vertices=[];
+  function setting(z,rx,rz,sides){
+    // Section through the bevelled silver rim and inset ruby crown.
+    const rings=[[1,-.256],[1,-.287],[.89,-.298],[.71,-.294],[.66,-.302],[.38,-.311],[0,-.314]];
+    function point(i,j){
+      const [r,y]=rings[j],a=tau*i/sides;
+      return [(-.022+rx*r*sin(a))*16384,y*16384,(z+rz*r*cos(a))*16384];
+    }
+    for(let i=0;i<sides;i++)for(let j=1;j<rings.length;j++){
+      const a=point(i,j-1),b=point(i+1,j-1),c=point(i,j),d=point(i+1,j);
+      const put=p=>vertices.push(...p,Number(j>3),.87+.13*cos(i*2.7+j));
+      put(a);put(b);put(c);
+      if(j<rings.length-1){put(c);put(b);put(d)}
+    }
+  }
+  setting(.44,.037,.041,16);
+  setting(.365,.022,.038,4);
+  const vao=gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,20,12);
+  return ()=>{
+    gl.bindVertexArray(vao);
+    gl.vertexAttrib4f(4,spine,0,0,0);
+    gl.vertexAttrib4f(5,1,0,0,0);
+    gl.drawArrays(gl.TRIANGLES,0,vertices.length/5);
+  };
+}
+
 // The orb shares the character's depth buffer. Its near hemisphere can
 // cover a fingertip while its far orbit passes behind the hand and coat.
 const orbVertex=`#version 300 es
@@ -171,6 +205,18 @@ export function kingMist(c,tip,f,t,glide,lift,front){
   c.save();
   // Emit from posed coat points so the wisps follow turns and trail runs.
   const opacity=c.globalAlpha;
+  // Backlight the silhouette with a few soft smoke curls from the crown
+  // and outer locks. Always draw behind the head to keep the face clear.
+  if(!front)for(const [i,p] of tip.locks.entries()){
+    for(let j=0;j<3;j++){
+      const seed=i*3+j,u=(t*(.55+.08*sin(seed))+seed*.618)%1;
+      const drift=(i-1)*u*3.4+1.2*sin(t*2+seed)-4*u*(f.walkX||0);
+      const x=p.x/1.2+drift,y=p.y/1.2-2*u;
+      c.globalAlpha=opacity*.36*sin(Math.PI*u);
+      halo(c,x,y,5+2*u,"#030207cd");
+      tongue(c,x,y,1.05,5+1.6*cos(seed),drift*.52,t*2.7+seed);
+    }
+  }
   for(const [i,p] of tip.hem.entries()){
     if((p.depth>0)!==front)continue;
     for(let j=0;j<4;j++){
