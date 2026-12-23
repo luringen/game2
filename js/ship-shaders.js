@@ -171,9 +171,9 @@ vec3 emission(Surface m,vec3 eye){
   if(style==7){
     if(pos.z<-83.){
       // Warm cabin light behind the grille, darker under the upper lip.
-      float pane=1.-smoothstep(4.,30.,abs(pos.z+144.));
+      float pane=1.-smoothstep(.05,1.,length(vec2(uv.x/57.,(pos.z+266.)/70.)));
       float cabin=.81+.19*sin(pos.x*.008+pos.y*.014);
-      return factors.w*vec3(1.,.32,.042)*(.34+1.7*pane)*cabin*pulse;
+      return factors.w*vec3(1.,.29,.004)*(.47+8.2*pane*pane)*cabin*pulse;
     }
     float face=abs(dot(m.n,eye));
     return factors.w*vec3(1.,.40,.061)*pulse*(.58+1.3*face*face);
@@ -212,10 +212,15 @@ void main(){
   // Soft reflection from the overhead opening on bevelled metal edges.
   if(m.metal>.3)light+=direct(m,eye,normalize(vec3(.26,-.77,1.)),vec3(.49,.39,.24))*m.metal*contact;
   if(pos.z<-83.){
-    light*=mix(vec3(.23,.39,.45),vec3(1.),smoothstep(-250.,-185.,pos.z));
-    if(kind==2&&abs(N.z)<.2){
-      vec2 offset=vec2((fract(uv.x)-.5)*194.,pos.z+140.);
-      light+=m.color*vec3(1.7,.76,.19)*exp(-dot(offset,offset)/3100.);
+    light*=mix(vec3(.23,.39,.45),vec3(1.),smoothstep(-620.,-304.,pos.z));
+    light*=.35+.65*smoothstep(83.,183.,-pos.z);
+    if(kind==4)light=light*1.35+m.color*.63;
+    if(kind==2){
+      light*=mix(vec3(.52,.54,.56),vec3(.74,.78,.85),step(.3,base.r));
+    }
+    if(kind==2&&abs(N.z)<.45&&abs(uv.x)<5.){
+      vec2 offset=vec2((fract(uv.x)-.5)*400.,pos.z+255.);
+      light+=m.color*vec3(2.4,.91,.15)*exp(-dot(offset,offset)/8200.);
     }
   }
   if(style==5)light*=mix(vec3(.53,.71,.87),vec3(1.),smoothstep(.007,.065,m.color.g));
@@ -266,10 +271,11 @@ void main(){
   sea=mix(sea,vec3(.47,.86,.92),foam);
   if(d<330.){
     // The portholes share their arc-length phase with the water mesh.
-    float bay=uv.x+.14*b.x+.045*ripples+.028*swell;
-    float glint=exp(-abs(fract(bay)-.5)*13.-d*.014);
+    float bay=uv.x+.077*b.x+.031*ripples+.015*swell;
+    float glint=exp(-abs(fract(bay)-.5)*16.-d*.008);
     sea*=.65+.35*smoothstep(0.,92.,d);
-    sea+=vec3(1.,.43,.094)*glint*(.16+1.12*light+.35*bubbles)*smoothstep(600.,1150.,pos.y);
+    sea+=vec3(.34,.61,.66)*exp(-abs(wash-8.)*.061)*(.2+bubbles);
+    sea+=vec3(1.,.43,.094)*glint*(.19+4.6*light+.57*bubbles)*smoothstep(600.,1150.,pos.y)*(1.-smoothstep(4.85,5.,abs(uv.x)));
     uvec4 nearLights=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
     for(int j=0;j<4;j++){
       int i=int(nearLights[j])-1;if(i<0)break;
