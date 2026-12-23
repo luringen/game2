@@ -119,7 +119,12 @@ for(const [hero,profile] of Object.entries(profiles)){
       trail.frameX=trail.x;trail.frameY=0;trail.x+=4;
       animateCrew(trail,1/60,i/60);
     }
-    assert.ok(trail.shadeTrail.length>2&&trail.shadeTrail.length<=14);
+    assert.ok(trail.shadeTrail.length>25&&trail.shadeTrail.length<=37);
+    const stopped={...trail,hero:{shade:0},shadeTrail:trail.shadeTrail.slice()};
+    animateCrew(stopped,1/60,3);
+    assert.ok(stopped.shadeTrail.length);
+    animateCrew(stopped,1/60,3.2);
+    assert.equal(stopped.shadeTrail.length,0);
     trail.hero.diveLeft=1.6;
     animateCrew(trail,1/60,1.7);
     assert.equal(trail.shadeTrail,null);

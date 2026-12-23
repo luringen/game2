@@ -799,18 +799,29 @@ class Deathmatch(TestCase):
         self.assertFalse(p["dodge"])
         self.assertFalse(self.sim.zones)
 
+        self.advance(3)
+        self.sim.cast(p,"move",3.14159)
+        hud=heroes.public(p,self.now)
+        self.assertEqual((hud["dash"],hud["hook"]),([1.5,3.5],1.5))
+        self.advance(10)
         self.sim.cast(p,"dash",0)
+        self.sim.cast(p,"move",0)
         self.assertFalse(self.sim.zones)
-        self.advance(34)
+        self.advance(21)
         self.sim.cast(p,"dash",0)
         self.assertEqual(self.sim.zones[0]["slot"],"rift_move")
 
     def test_blood_aura_reduces_all_sources_and_expires(self):
         p=self.spawn_rift()
         hp=p["hp"]
-        self.sim.cast(p,"move",0)
-        hud=heroes.public(p,self.now)
-        self.assertEqual((hud["blood"],hud["hook"],hud["dash"]),(5,12,[]))
+        self.hex.update(x=self.rook["x"],y=self.rook["y"])
+        for angle,count in [(0,1),(3.14159,1),(0,2),(0,0)]:
+            self.sim.cast(p,"a",angle)
+            self.advance(9)
+            hud=heroes.public(p,self.now)
+            self.assertEqual(hud["bloodHits"],count)
+            self.assertEqual(bool(hud["blood"]),count==0)
+        self.assertTrue(4.5<hud["blood"]<=5)
         server.hurt_player(self.room,p,None,10)
         self.sim.hit(self.rook,p,15,"a",0)
         self.assertEqual(p["hp"],hp-20)

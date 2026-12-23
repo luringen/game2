@@ -182,19 +182,20 @@ export function abilities(h){
   if(wraith)Object.assign(list.at(-1),{name:"Unbound",desc:"No secondary attack",locked:true,icon:"unbound",fill:0});
   else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
-  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.blood||f.vortexChoice>h.time||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
+  add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||f.vortexChoice>h.time||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
-  if(state?.blood){
-    const left=Math.max(0,state.blood-elapsed);
-    Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
-  }
   if(state?.phaseLeft){
     const left=Math.max(0,state.phaseLeft-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/2});
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0||f.leap?.cast.slot==="move");
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
-  if(rift)Object.assign(list.at(-1),{name:"Hellrush",icon:"jet",desc:"Charge 210 toward your aim, launching enemies for 0.6s.",max:2});
+  if(rift){
+    const dash=list.at(-1),shift=list.at(-2);
+    const bars=[0,1].map(i=>i<n?1:i===n?1-d/move[2]:0);
+    Object.assign(dash,{name:move[0],icon:move[3],desc:move[1],max:move[2],bars});
+    Object.assign(shift,{bars,on:dash.on,cd:dash.cd,fill:dash.fill,timer:dash.timer,flash:dash.flash});
+  }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
   }
@@ -381,9 +382,8 @@ function bar(c,h,w,height){
     const i=index-1; // Q/E/R keep their original art indices.
     const x=(index-3)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
     const dark=f.look.key==="king"&&!a.locked&&i>=0&&i<=4;
-    const blood=f.look.key==="rift"&&i===4;
     const ruby=f.look.key==="king"&&i===-1;
-    skillTile(c,a,i,x,y,h,blood?"#ff576a":ruby?"#ff1749":dark?"#ccd0f6":col);
+    skillTile(c,a,i,x,y,h,ruby?"#ff1749":dark?"#ccd0f6":col);
     if(a.timer){
       c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
       label(c,a.timer,x+16,y+19,15,"#fff9e2",27);
@@ -398,7 +398,8 @@ function bar(c,h,w,height){
   const primary=k.basic;
   if(s.phaseLeft||s.diveLeft)label(c,s.phaseLeft?"IMMUNE   ·   "+s.phaseLeft.toFixed(1)+"s":"SHADOWSTEP",0,-137,14,"#d1daff",455);
   else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
-  else if(s.blood)label(c,"BLOOD AURA   ·   20% DAMAGE REDUCTION",0,-137,14,"#ff8b89",455);
+  else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#ff8b89",455);
+  else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#ff8b89",455);
   else if(f.look.key==="wraith")label(c,s.revive?"DEATHLESS   ·   RETURNING":s.spin&&s.siphon?"BLADESTORM   ·   25% LIFESTEAL":s.spin?"BLADESTORM   ·   +85% SPEED":s.siphon?"SOUL SIPHON   ·   25% LIFESTEAL":"M1 Spectral Slash   ·   R Deathless (Passive)",0,-137,14,k.color,455);
   else if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
   else if(s.wrath)label(c,(s.wrath>beamLive?"CHARGING":"THUNDER GOD’S WRATH")+"   ·   STEER WITH AIM",0,-137,14,mint,455);

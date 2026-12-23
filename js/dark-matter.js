@@ -1,3 +1,4 @@
+import {shadeLifetime} from "./captain-motion.js";
 import {link} from "./captain-pass.js";
 import {bolt,skyStrike} from "./storm-weather.js";
 
@@ -173,27 +174,25 @@ export function shadowPool(c,f,t,depth,front){
   c.restore();
 }
 
-// Taper three threads along the last fraction of a second of actual travel.
+// Taper the smoke along actual travel.
 // Time-based fading also lets the last curl dissipate after a sudden stop.
-export function shadeWake(c,f,t,strength,groundY){
-  if(!strength)return;
+export function shadeWake(c,f,t,groundY){
   c.save();
   c.translate(0,groundY-f.y-14);
-  const alpha=c.globalAlpha*strength;
+  const alpha=c.globalAlpha;
   c.lineCap="round";
   for(let i=0;i<3;i++){
-    let x=f.x,y=f.y;
+    let {x,y}=f.shadeTrail.at(-1);
     for(let j=f.shadeTrail.length-1;j>=0;j--){
-      const p=f.shadeTrail[j],u=(t-p.at)/.42;
-      const phase=t*6+i*2.1-u*5;
+      const p=f.shadeTrail[j],u=(t-p.at)/shadeLifetime;
+      const phase=t*3+i*2.1-u*(10+i*2);
       const dx=p.x+(9+9*u)*cos(phase),dy=p.y-14*u*u+7*sin(phase);
       const fade=Math.max(0,1-u);
-      c.globalAlpha=alpha*fade;
+      c.globalAlpha=alpha*fade*p.strength;
       c.beginPath();c.moveTo(x,y);
       c.quadraticCurveTo((x+dx)*.5+1.6*sin(phase),(y+dy)*.5,dx,dy);
-      if(!i&&j%2===0)halo(c,p.x,p.y-7*u,30,"#6131a4ac");
-      c.strokeStyle="#180b32a6";c.lineWidth=2+8*fade;c.stroke();
-      c.strokeStyle=i?"#9654ffc6":"#c492ffde";c.lineWidth=.66+1.85*fade;c.stroke();
+      halo(c,dx,dy,18+8*fade,"#030106da");
+      c.strokeStyle=i?"#27153890":"#66448689";c.lineWidth=.66+1.85*fade;c.stroke();
       x=dx;y=dy;
     }
   }
@@ -237,12 +236,12 @@ export function kingMist(c,tip,f,t,glide,lift,front){
     halo(c,0,1-lift,39,"#03040acc");
     if(glide){
       c.globalAlpha=opacity*glide;
-      halo(c,0,-lift,43,"#7841cb9a");
+      halo(c,0,-lift,43,"#37205599");
       // Keep a low veil of mist between the rising boots and deck shadow.
       c.save();c.translate(0,20-lift*.45);c.scale(1,.49);
       for(let i=0;i<7;i++){
         const a=t*(1.4+.23*sin(i))+i*2.4;
-        halo(c,cos(a)*18,sin(a)*7,16+4*sin(2*a),"#492189c8");
+        halo(c,cos(a)*18,sin(a)*7,16+4*sin(2*a),"#11091ee0");
       }
       c.restore();
     }
@@ -254,6 +253,21 @@ export function kingMist(c,tip,f,t,glide,lift,front){
     }
     c.globalAlpha=opacity;
   }
+  // Split the orbit at the silhouette, keeping foreground smoke below the face.
+  if(glide)for(let i=0;i<14;i++){
+    const a=t*(1.9+.22*sin(i))+i*2.4,z=sin(a);
+    if((z>0)!==front)continue;
+    const x=(28+4*cos(i))*cos(a),y=3-lift+14*z+6*sin(2*a+i);
+    c.globalAlpha=opacity*glide*(front?.66:.94)*Math.min(1,5*Math.abs(z));
+    halo(c,x,y,12,"#020107ec");
+    tongue(c,x,y,2.4,8+4*cos(i),7*z,a);
+    if(i%5===0){
+      halo(c,x,y,4,"#cf1026bb");
+      c.fillStyle="#ff3445";
+      c.beginPath();c.ellipse(x,y,.48,1.35,a,0,tau);c.fill();
+    }
+  }
+  c.globalAlpha=opacity;
   if((hand.depth>0)===front){
     c.translate(hand.x/1.2,hand.y/1.2);
     // The smoke is part of the mesh. Only shed a few motes at the tips.
@@ -286,10 +300,10 @@ export function kingMist(c,tip,f,t,glide,lift,front){
       const u=(t*.72+j*.618)%1,side=j%2?1:-1;
       const x=side*(8+10*u+3*sin(j*4+t*2)),y=21+3*sin(t*3+j)-12*u;
       c.globalAlpha=alpha*sin(Math.PI*u);
-      halo(c,x,y,6+3*u,"#6930b4a0");
+      halo(c,x,y,6+3*u,"#160d25df");
       c.beginPath();c.moveTo(x-side*4,y+3);
       c.bezierCurveTo(x+side*6,y+3,x-side*3,y-3,x+side*4,y-8*u);
-      c.lineWidth=.5+.4*(1-u);c.strokeStyle="#a575fc99";c.stroke();
+      c.lineWidth=.5+.4*(1-u);c.strokeStyle="#71538f88";c.stroke();
     }
     c.restore();
   }

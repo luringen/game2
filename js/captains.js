@@ -49,7 +49,7 @@ void main(){
     p.xy=spin*p.xy;norm.xy=spin*norm.xy;
   }
   vec3 q=cam*p;
-  if(storm.y<=-4.)q.xy*=.8;
+  if(storm.y<=-4.)q.xy*=.75;
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
@@ -244,7 +244,7 @@ void main(){
   }
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
-    vec3 shade=vec3(.031,.013,.067)+gleam*vec3(.54,.36,.91)+vec3(.48,.26,.88)*rim*rim;
+    vec3 shade=vec3(.013,.009,.023)+gleam*vec3(.38,.31,.52)+vec3(.34,.21,.56)*rim*rim;
     lit=mix(lit,shade,shadowform);
   }
   if(blood)lit+=vec3(.85,.055,.09)*(.12+rim*rim)*(.87+.13*sin(storm.x*6.));
@@ -283,7 +283,7 @@ function castShadow(c,canvas,wraith,lounge,lift){
   shadeMask.globalCompositeOperation="source-in";
   shadeMask.fillStyle=lounge?"#100a10":"#020410";
   shadeMask.fillRect(0,0,res,res);
-  const size=wraith?195:156;
+  const size=wraith?208:156;
   c.save();
   c.translate(2,20);
   // A second, slightly sheared silhouette softens the penumbra away
@@ -452,7 +452,7 @@ export async function makeCaptain(hero,game){
     }
     if(profile.wraith){
       bladeFX(c,f,motion,t,false,game.calm,scale);
-      c.drawImage(model,-97.5,-105.5,195,195);
+      c.drawImage(model,-104,-112,208,208);
       bladeFX(c,f,motion,t,true,game.calm,scale);
     }
     else c.drawImage(model,-78,-86,156,156);

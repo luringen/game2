@@ -118,7 +118,7 @@ export function syncHero(g,f,p,phase){
     }
   }
   else {f.vortexChoice=0;f.riseView=null}
-  if(p.hero.blood&&!prev?.blood&&f.isPlayer)sfx.thump(158,47,.48,.21);
+  if(p.hero.blood>(prev?.blood||0)&&f.isPlayer)sfx.thump(158,47,.48,.21);
   if(p.hero.scope||p.hero.wrath){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){
@@ -131,7 +131,7 @@ export function syncHero(g,f,p,phase){
   f.hero=p.hero;f.maxHp=p.hero.cap;f.heroAt=g.time;
   if(f.isPlayer){
     f.dodgeCdMax=p.hero.dashMax;
-    f.dodgeCharges=1-p.hero.dash.length;
+    f.dodgeCharges=(p.look==="rift"?2:1)-p.hero.dash.length;
     f.dodgeCd=p.hero.dash[0]||0;
     f.grappleCd=p.hero.hook;
   }

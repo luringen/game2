@@ -1,3 +1,4 @@
+import {shadeLifetime,shadowGlide} from "./captain-motion.js";
 import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {templeLight} from "./temple.js";
@@ -288,12 +289,12 @@ export function animateCrew(f,dt,time){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
-  if(f.look?.key==="king"&&f.hero?.shade&&!f.hero.diveLeft&&!f.hero.phaseLeft&&d<=160&&!f.respawn){
+  if(f.look?.key==="king"&&!f.hero?.diveLeft&&!f.hero?.phaseLeft&&d<=160&&!f.respawn){
     const trail=f.shadeTrail??=[];
-    while(trail.length&&time-trail[0].at>.42)trail.shift();
-    const last=trail.at(-1);
-    if(!last||time-last.at>=1/32&&Math.hypot(f.x-last.x,f.y-last.y)>2)
-      trail.push({x:f.x,y:f.y,at:time});
+    while(trail.length&&time-trail[0].at>=shadeLifetime)trail.shift();
+    const last=trail.at(-1),strength=shadowGlide(f,time);
+    if(strength&&(!last||time-last.at>=1/24&&Math.hypot(f.x-last.x,f.y-last.y)>2))
+      trail.push({x:f.x,y:f.y,at:time,strength});
   }else if(f.shadeTrail)f.shadeTrail=null;
   if(!Number.isFinite(d)||d>160||f.respawn>0){
     f.visualAim=a;

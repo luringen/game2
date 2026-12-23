@@ -57,7 +57,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
-  wraith:{locomotion:"ground",wraith:true,bodyScale:.70},
+  wraith:{locomotion:"ground",wraith:true,bodyScale:1},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
   ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
@@ -279,6 +279,7 @@ function reach(pose,limb,shoulder,palm,yaw){
 
 // The remaining time comes from the same authoritative snapshots as the HUD.
 // Ease the last half-second within the spell so the stride resumes at expiry.
+export const shadeLifetime=1.5;
 export function shadowGlide(f,t){
   if(!f.hero?.shade)return 0;
   const left=f.hero.shade-Math.max(0,t-(f.heroAt??t));
@@ -441,7 +442,7 @@ export function rigFor(anchors,profile){
       for(let j=0;j<3;j++){
         pose[weapon+j]=1.65*(Math.cos(roll)*edge[j]+Math.sin(roll)*flat[j]);
         pose[weapon+j+4]=1.65*(Math.cos(roll)*flat[j]-Math.sin(roll)*edge[j]);
-        pose[weapon+j+8]=1.51*axis[j];
+        pose[weapon+j+8]=1.61*axis[j];
         pose[weapon+j+12]=center[j]+pose[weapon+j+8]*.686;
       }
       for(const limb of limbs){
@@ -486,7 +487,7 @@ export function rigFor(anchors,profile){
       // projected body measures ~73 px with 32.76 px per vertical model unit.
       const hover=glide*(.377+.033*Math.sin(idle*2.7)+.009*Math.sin(idle*4.3));
       if(glide){
-        const pitch=.113*glide*(x*c+y*s),roll=.113*glide*(x*s-y*c);
+        const pitch=.265*glide*(x*c+y*s),roll=.265*glide*(x*s-y*c);
         adjust(pose,floatingRig,0,0,pitch,roll,0,0,hover);
       }
       const socket=point(weapon,[-.95,0,.20]);

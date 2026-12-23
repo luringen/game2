@@ -323,8 +323,8 @@ function selectLook(look) {
                ["Dash","Evade in your movement direction.",3,"jet"]);
   }
   if(look.key==="rift"){
-    moves.push([kit.basic,"Chop forward for 15 damage. Hold to chain strikes.",.425,"blade"],
-               ["Hellrush","Charge 210 toward your aim, launching enemies for 0.6s.",2,"jet"]);
+    moves.push([kit.basic,"15 damage. Every 3 landed swings grant Blood Aura (20% damage reduction for 5s).",.425,"blade"],
+               kit.move);
   }
   if(look.key==="king"){
     moves.push([kit.basic,"Fire three shots in the aimed direction for 4 damage each.",.7,"burst"],

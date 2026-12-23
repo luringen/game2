@@ -19,7 +19,7 @@ export const arsenal = {
     ["Upheaval","Launch enemies within 160 for 0.65s, then stun for 0.3s.",7.5,"vortex"],
     ["Groundbreaker","Leap up to 450. Stun within 130 for 0.75s.",8,"anchor"],
     ["Shipbreaker","Charge 0.65s. Slam within 280 and slow by 35% for 1.5s.",20,"hull"],
-    ["Blood Aura","Reduce all incoming damage by 20% for 5s.",12,"feast"]],
+    ["Hellrush","Rush 210 and launch enemies for 0.6s. Shift and Space share 2 charges.",2,"jet"]],
   "jarl":[
     ["Storm Spiral","Wide whirlwind · 19 damage · Lift for 0.95s · +10 on airborne Thunderfall.",7,"vortex"],
     ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],

@@ -2426,6 +2426,7 @@ def tick_bots(room, dt, now):
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             elif bot["look"]=="rift":priority=("move","r","q","e","s","a")
             for slot in priority:
+                if bot["look"]=="rift" and slot=="move" and (d<=100 or sum(t>now for t in bot["dashes"])>=2):continue
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue

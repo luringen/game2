@@ -80,7 +80,7 @@ def clear_darkness(p):
     p.pop("phase_end",None)
     p.pop("ruby_burst",None)
     p.pop("pistol_at",None)
-    p.update(blood_end=0,shade_end=0,siphon_end=0)
+    p.update(blood_end=0,blood_hits=0,shade_end=0,siphon_end=0)
 
 def reset(p, practice=False):
     p.pop("disorient",None)
@@ -219,7 +219,10 @@ def public(p,now):
             darkness["surfacing"]=dive["swapped"]
         if now-p.get("pistol_at",-10)<3.35:
             darkness["pistolAge"]=round(now-p["pistol_at"],3)
-    if p["look"]=="rift":darkness=dict(blood=left(p["blood_end"]))
+    dash=[left(t) for t in p["dashes"] if t>now]
+    if p["look"]=="rift":
+        darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
+        wait=dash[0] if len(dash)>=2 else 0
     return dict(disoriented=disoriented(p,now),**darkness,m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
@@ -227,7 +230,7 @@ def public(p,now):
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
-                dash=[left(t) for t in p["dashes"] if t>now],hook=wait,thunder=left(p["cd"].get("thunder",0)),sniper=left(p["cd"].get("s",0)),recast=next((b["button"] for b in p.get("recasts",[]) if b["left"]>0),None))
+                dash=dash,hook=wait,thunder=left(p["cd"].get("thunder",0)),sniper=left(p["cd"].get("s",0)),recast=next((b["button"] for b in p.get("recasts",[]) if b["left"]>0),None))
 
 
 def award(room,p,xp,coins=0):
@@ -457,16 +460,16 @@ class Arena:
             if p.get("stun_end",0)>now or p["dash_end"]>now or p["hook_until"]>now:return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
-        if key=="rift" and slot=="move" and p["dash_end"]>now:return
+        if key=="rift" and slot=="move":slot="dash"
         again=arcana.cast_again(p,slot)
         if again:
             self.magic.detonate(again)
             return
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
-            if p["dashes"] or now<p["dash_end"]:return
-            if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
+            if len(p["dashes"])>=(2 if key=="rift" else 1) or now<p["dash_end"]:return
             if key=="rift":return self.rift_cast(p,"move",a,d)
+            if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
             p.update(dash_end=now+.17,dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
@@ -508,9 +511,6 @@ class Arena:
         else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
         if key=="wraith":return self.wraith_cast(p,slot,a)
-        if key=="rift" and slot=="move":
-            p["blood_end"]=now+5
-            return
         if key=="king" and slot=="a":
             # Lock the clicked direction, never a target. Each round leaves
             # the shooter's current position and resolves independently.
@@ -772,9 +772,11 @@ class Arena:
                     x,y=tx,ty
                 if slot=="move":
                     distance=dist(pos(p),(x,y))
-                    if not distance:
-                        p["dashes"].clear()
-                        return
+                    if not distance:return
+                    if not self.practice:
+                        # Both keys draw from one sequential recharge queue.
+                        start=p["dashes"][-1] if p["dashes"] else self.now
+                        p["dashes"].append(start+dash_cd(p["level"],"rift"))
                     delay=max(.05,delay*distance/reach)
                     # A dash cancels an unfinished swing rather than carrying it through the charge.
                     self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
@@ -821,6 +823,7 @@ class Arena:
         x,y=pos(z)
         self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
+        landed=False
         for v in list(self.attack_targets(p)):
             distance=dist((x,y),pos(v))
             if slot=="a":
@@ -829,12 +832,18 @@ class Arena:
             if not self.api.clear_shot(self.room,(x,y),pos(v)):continue
             angle=atan2(v["y"]-y,v["x"]-x)
             damage=42 if slot=="r" and distance>140 else z["damage"]
-            if not self.hit(p,v,damage,"rift_"+slot,angle) or not v["hp"] or v.get("vortex"):continue
+            before=v["hp"]
+            if not self.hit(p,v,damage,"rift_"+slot,angle) or v.get("vortex"):continue
+            if slot=="a" and v["hp"]<before:landed=True
+            if not v["hp"]:continue
             if slot=="q":
                 arcana.stop(v,self.now+.95)
                 v.update(air=self.now+.65,air_duration=.65)
             elif slot=="e":arcana.stop(v,self.now+.75)
             elif slot=="r":v["rift_slow"]=self.now+1.5
+        if landed:
+            p["blood_hits"]=(p["blood_hits"]+1)%3
+            if not p["blood_hits"]:p["blood_end"]=self.now+5
         return False
 
     def explode(self,b):
