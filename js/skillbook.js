@@ -5,8 +5,8 @@ export const arsenal = {
     ["Phantom Cyclone","Spin forward for 0.4s. Hit each enemy once for 24 base damage. M1 hits refund 0.5s.",8,"vortex"],
     ["Deathless","Passive. Survive lethal damage at 1 HP for 3s. Each soul heals 8 HP at the end.",60,"curse"]],
   "king":[
-    ["Shadowform","For 10s gain 15% movement speed and halve Dark Matter's cooldown.",20,"shade"],
-    ["Black Vortex","Slow by 37% for 1s. Pull enemies still inside to the center and stun them there for 1.5s.",8,"singularity"],
+    ["Shadowform","For 10s fire 5 shots/s, ricocheting to 3 nearby monsters. Move 15% faster and halve Dark Matter's cooldown.",15,"shade"],
+    ["Black Vortex","Slow by 37% for 1s. Deal 35 damage to enemies still inside, pull them in and stun for 1.5s.",8,"singularity"],
     ["Darkfall","13 eruptions in 5s target low-HP and nearby foes. 44 damage (+10 airborne) and 0.8s stun each.",40,"darkfall"],
     ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],

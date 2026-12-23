@@ -1308,7 +1308,9 @@ class Deathmatch(TestCase):
         self.hex["x"]=1620
         v["x"]=1200
         self.pearl["x"]=1210
+        hp=v["hp"]
         self.advance()
+        self.assertEqual(v["hp"],hp-35)
         self.assertEqual(v["x"],1200)
         self.assertFalse(self.sim.snapshot()["zones"])
         self.hex["x"]=1390
@@ -1316,6 +1318,7 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(v["x"],1270)
         self.advance(3)
         self.assertAlmostEqual(v["x"],1340)
+        self.assertEqual(v["hp"],hp-35)
         self.assertAlmostEqual(v["stun_end"],self.now+1.5)
         self.assertEqual(v["stun_end"],v["root"])
         self.assertFalse(heroes.in_vortex(v,self.now))
@@ -1344,7 +1347,8 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"s",0)
         self.sim.cast(p,"q",0)
         hud=heroes.public(p,self.now)
-        self.assertEqual(p["cd"]["q"],self.now+20)
+        self.assertEqual(p["cd"]["q"],self.now+15)
+        self.assertEqual(hud["m1Max"],.2)
         self.assertEqual((hud["shade"],hud["move"],hud["sniper"],hud["m2Max"]),(10,1.15,1.4,1.4))
         self.assertFalse(heroes.stationary(p,self.now))
         hp=p["hp"]

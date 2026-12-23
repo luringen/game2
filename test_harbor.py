@@ -106,22 +106,37 @@ class PortTest(unittest.TestCase):
         self.sim.projectile(self.a,3.14159,"a",64,300,900,6)
         self.sim.tick(.05,self.now+.05)
         self.assertFalse(self.sim.snapshot()["units"])
-        self.assertEqual(self.a["wallet"],wallet)
-        item=next(iter(self.game.loot))
-        self.act(self.a,"pickup",item)
+        self.assertFalse(any(d[3] or d[4] for _,_,d in self.game.loot.values()))
         self.assertEqual(self.a["wallet"],wallet+6)
         self.assertGreater(self.a["xp"],0)
         self.sim.tick(.05,self.now+24)
         self.assertEqual(v["hp"],v["cap"])
         self.assertEqual(len(self.sim.snapshot()["units"]),1)
 
+    def test_shadowform_ricochets(self):
+        p=self.a
+        p.update(look="king",safe=0)
+        heroes.reset(p)
+        self.sim.units=self.sim.units[:5]
+        x,y=self.sim.units[0]["camp"]["center"]
+        p.update(x=x-140,y=y)
+        for i,v in enumerate(self.sim.units):
+            v.update(x=x-80+i*50,y=y,hp=50)
+        self.sim.cast(p,"q",0)
+        self.sim.cast(p,"a",0)
+        self.assertAlmostEqual(p["cd"]["a"],self.sim.now+.2)
+        shot=self.sim.shots[0]
+        for _ in range(20):
+            if not self.sim.advance(shot,.05):break
+        self.assertEqual([v["hp"] for v in self.sim.units],[40,40,40,40,50])
+
     def test_home_and_rival_bounties(self):
         for owner in self.room["players"].values():
             native=[v for v in self.sim.units if v["camp"]["biome"]==owner["port"]]
-            self.game.loot.clear()
+            for p in self.room["players"].values():p.update(wallet=0,gems=0)
             for v in native:self.game.reward(owner,v,self.now)
             def value():
-                return sum(d[3]+d[4]*harbor.GEM_VALUE for _,_,d in self.game.loot.values())
+                return sum(p["wallet"]+p["gems"]*harbor.GEM_VALUE for p in self.room["players"].values())
             total=value()
             self.assertGreater(total,0)
             self.assertLess(total,harbor.GOAL)
@@ -368,6 +383,8 @@ class PortTest(unittest.TestCase):
         self.sim.hit(p,target,1,"e",0)
         self.sim.now+=1.99
         self.sim.hit(self.b,target,80,"a",0)
+        self.assertEqual(p["wallet"],0)
+        self.assertGreater(self.b["wallet"],0)
         self.assertNotIn("e",p["cd"])
         self.game.drop(*server.position(p),self.now,boost="speed")
         self.act(p,"pickup",self.game.serial)

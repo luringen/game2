@@ -14,7 +14,7 @@ Håll **M** för att läsa kartan. Tryck **L** för att lämna matchen och åter
 
 1. Du spelar som den pirat du valt i lobbyn.
 2. Matchen börjar direkt vid din kista.
-3. Besegra monster eller andra pirater. Klicka på byten i närheten för att ta dem. Hälsa ger upp till 24 HP och fart ger 20 procent högre hastighet i sex sekunder. Vanliga fiender kommer tillbaka efter 23 sekunder och bossar efter 55.
+3. Den som ger ett monster dödsstöten får dess guld och diamanter direkt i ryggsäcken. Klicka på tappade spelarskatter och bonusar i närheten för att ta dem. Hälsa ger upp till 24 HP och fart ger 20 procent högre hastighet i sex sekunder. Vanliga fiender kommer tillbaka efter 23 sekunder och bossar efter 55.
 4. I flerspelarläget ger varje monster på egen mark bara en skattbelöning. På andras mark kan man ta upprepade belöningar och får 50 procent extra guld. I sololäget kan man fortsätta samla guld hemma.
 5. Klicka på din egen kista eller tryck **F** i närheten. En diamant är värd 25 guld. Först till **300 säkrat guld** vinner. Om du dör i skogen tappar du allt i ryggsäcken. Säkrade skatter stannar i kistan.
 6. Med minst två spelare dras alla till mittskeppet efter 60–180 sekunder. Tiden lottas på nytt varje gång skogsfasen börjar. Ryggsäcken följer med. Vid död ombord tappar du hälften av varje sort, avrundat uppåt. Byten ligger kvar högst 100 sekunder och kvarvarande byten på skeppet försvinner vid återfärden.

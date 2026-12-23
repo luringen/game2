@@ -213,6 +213,31 @@ export function backpack(c,g,f){
   const size=Math.min(1,value/110);
   f.packSize=mix(f.packSize??size,size,.12);
   const side=Math.cos(f.angle)<0?1:-1;
+  if(f.lootFlights?.length){
+    c.save();
+    f.lootFlights=f.lootFlights.filter(b=>{
+      const age=g.time-b.at;
+      if(age<0||age>.72||b.revision!==g.port.revision)return false;
+      const count=(b.gold?3:0)+(b.gems?1:0);
+      for(let i=0;i<count;i++){
+        const t=(age-i*.045)/.52;
+        if(t<0||t>=1)continue;
+        const gem=b.gems&&i===count-1,arc=Math.sin(Math.PI*t),u=ease(t);
+        const x=mix(b.x,f.x+side*32,u)+(i-1)*18*arc;
+        const y=mix(b.y-10,f.y-57,u)-(62+i*9)*arc;
+        flare(c,x,y,15,gem?ice:gold);
+        if(gem)label(c,"♦",x,y,19,ice);
+        else{
+          const w=2+4*Math.abs(Math.cos(t*10));
+          oval(c,x,y+1,w,6,"#a45312");
+          oval(c,x,y-1,w,5,gold);
+          oval(c,x,y-2,w*.55,3,"#fff4bf");
+        }
+      }
+      return true;
+    });
+    c.restore();
+  }
   c.save();c.translate(f.x+side*32,f.y-43+(f.moving?1.7*Math.sin(g.time*11):0));
   c.rotate(.1*side);c.scale(.7+.4*f.packSize,.72+.5*f.packSize);
   const leather=c.createLinearGradient(-17,0,16,0);
@@ -310,7 +335,7 @@ export function phaseHud(c,h,w,height){
     hint("First to bank "+rules.goal+" gold wins    ·    1 diamond = "+rules.gem+" gold",ice,height-56);
   }else if(p.phase==="gate"){
     hint(world.bases[home.port].name+"    ·    Gates open in "+seconds,gold,48);
-    hint("Click nearby loot    ·    F at your chest to bank",ice,height-90);
+    hint("Last hit wins the bounty    ·    F at your chest to bank",ice,height-90);
     hint("Hunt in rival territory for repeat bounties",gold,height-46);
   }else if(p.phase==="prize"){
     hint(name+" won the deck",gold);

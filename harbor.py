@@ -348,9 +348,11 @@ class Harbor:
         elif not home:
             gold=round(gold*1.5)
         x,y=v["x"],v["y"]
-        self.drop(x,y,now,gold)
         if not home and not gems and gold and random()<.08:gems=1
-        if gems:self.drop(x+51,y,now,gems=gems)
+        if gold or gems:
+            p["wallet"]+=gold
+            p["gems"]+=gems
+            self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems)
         if random()<.35 or not gold:
             self.drop(x-51,y,now,boost=choice(("heal","speed")))
 

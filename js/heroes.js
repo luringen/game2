@@ -29,7 +29,7 @@ kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread C
   curseHelp:"Curse nearby enemies for 3s. Retreating slows them by 35%.",
   skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Shot",secondary:"Dark Matter",hz:165,
-  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===2?44:0,0,cd,art])};
+  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[0,35,44][i],0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
@@ -222,6 +222,14 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
+  if(m.kind==="bounty"){
+    if(f&&g.port){
+      const flights=f.lootFlights??=[];
+      flights.push({x:m.x,y:m.y,at:g.time,gold:m.gold,gems:m.gems,revision:g.port.revision});
+      if(flights.length>24)flights.shift();
+    }
+    return;
+  }
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
   const color=dark?"#6e66ac":(m.look??f?.look.key)==="king"&&m.slot==="a"?"#ff1242":k?.color||"#ffb274";
   if(m.kind==="wraithCast"&&f){

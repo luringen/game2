@@ -124,6 +124,7 @@ THUNDER_RADIUS = 128
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
 SHADE_DURATION = 10
+SHADE_INTERVAL, SHADE_BOUNCES, SHADE_REACH = .2, 3, 340
 STEP_WINDOW, STEP_LOCK, DIVE_LEG = 2, .5, .2
 
 def spec(p,slot):
@@ -131,7 +132,7 @@ def spec(p,slot):
     if p["look"]=="king":
         if slot in ("q","e","r","move"):
             reach=850 if slot in ("q","r") else 720
-            return (44 if slot=="r" else 0),arcana.skill("king",slot)[2],reach
+            return {"r":44,"e":35}.get(slot,0),arcana.skill("king",slot)[2],reach
     if p["look"]=="corsair":
         if slot in ("q","e"):return 0,0,0
         if slot=="r":return 0,arcana.skill("corsair","r")[2],SCOPE_RANGE
@@ -255,7 +256,7 @@ def public(p,now):
         darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
         wait=dash[0] if len(dash)>=2 else 0
     if p.get("dread") and p["dread"][1]>now:darkness["dread"]=p["dread"][0]
-    return dict(disoriented=disoriented(p,now),**darkness,m1Max=spec(p,"a")[1],m2Max=WRAITH["s"][1] if p["look"]=="wraith" else M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
+    return dict(disoriented=disoriented(p,now),**darkness,m1Max=SHADE_INTERVAL if in_shadowform(p,now) else spec(p,"a")[1],m2Max=WRAITH["s"][1] if p["look"]=="wraith" else M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"],p["look"]),cds=cds,vortex=in_vortex(p,now),
@@ -486,6 +487,8 @@ class Arena:
         now=self.now
         if slot=="q":
             p["shade_end"]=now+SHADE_DURATION
+            if p["cd"].get("a",0)>now+SHADE_INTERVAL:
+                p["cd"]["a"]=now+SHADE_INTERVAL
             if p["cd"].get("s",0)>now+M2_COOLDOWN/2:
                 p["cd"]["s"]=now+M2_COOLDOWN/2
         elif slot=="r":
@@ -631,7 +634,7 @@ class Arena:
         damage,cd,length=spec(p,slot)
         if key=="king" and slot in ("q","e","move","r"):return self.king_spell(p,slot,a,d,cd,length)
         if slot=="s" and in_shadowform(p,now):cd/=2
-        # Ordinary attacks keep their normal cadence in every mode.
+        if slot=="a" and in_shadowform(p,now):cd=SHADE_INTERVAL
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
@@ -707,6 +710,8 @@ class Arena:
                 else:
                     self.projectile(p,a,"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
+                    if key=="king" and in_shadowform(p,now):
+                        self.shots[-1]["bounces"]=SHADE_BOUNCES
 
     def dragon_breath(self,p,a,damage,reach):
         origin=pos(p)
@@ -1018,7 +1023,8 @@ class Arena:
         # Keep Harbor NPC salvos balanced against the original ground disc.
         targets=[(v,(motion or {}).get(v["id"],(0,0)),
                   hitboxes.frame(v,self.now,ground=b["slot"]=="npc"))
-                 for v in candidates if not self.api.allies(p,v)]
+                 for v in candidates if not self.api.allies(p,v)
+                 and ("bounces" not in b or not b["hits"] or (v.get("npc") and v["id"] not in b["hits"]))]
         u=0
         for index in range(count):
             start_x,start_y=pos(b)
@@ -1069,6 +1075,16 @@ class Arena:
                     health=v["cap"] if v.get("npc") else cap(v)
                     damage=(health*7+5)//10
                 landed=self.hit(p,v,damage,b["slot"],a)
+                if landed and b.get("bounces"):
+                    b["hits"].add(v["id"])
+                    nearby=(u for u in self.targets(p) if u.get("npc") and u["id"] not in b["hits"]
+                            and not self.api.allies(p,u) and dist((x,y),pos(u))<=SHADE_REACH
+                            and self.api.clear_shot(self.room,(x,y),pos(u)))
+                    target=min(nearby,key=lambda u:dist((x,y),pos(u)),default=None)
+                    if target:
+                        b.update(x=x,y=y,a=arcana.angle((x,y),pos(target)),left=SHADE_REACH,
+                                 bounces=b["bounces"]-1)
+                        return True
                 if landed and b["slot"]=="arc":
                     self.api.arc_jump(self.room,p,v,self.now,self)
                 if landed and b["slot"]=="r":
@@ -1159,6 +1175,8 @@ class Arena:
             self.emit("collapse",id=owner["id"],look="king",x=z["x"],y=z["y"],r=z["r"])
             until=z["end"]+PULL_DURATION+VORTEX_STUN
             for v in z["caught"]:
+                self.hit(owner,v,spec(owner,"e")[0],"e",arcana.angle(pos(z),pos(v)))
+                if not v["hp"]:continue
                 if v.get("training_bot"):v["returning"]=True
                 v.update(rope=None,hook_until=0,caught=None,flight_end=0,vortex_end=0,
                          stun_end=max(v.get("stun_end",0),until),root=max(v.get("root",0),until))
