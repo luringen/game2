@@ -1,3 +1,4 @@
+import {deathless} from "./wraith.js";
 import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
 import {seaBeast} from "./stern.js";
@@ -825,6 +826,7 @@ export class Game {
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
     if(dash&&!f.spaceLock)f.dashIntent=this.time+.11;
     if(hook&&!f.hookLock)f.hookIntent=this.time+.11;
+    if(f.hero?.spin)f.hookIntent=0;
     if(f.hero?.silenced)f.dashIntent=f.hookIntent=0;
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
@@ -1375,7 +1377,7 @@ export class Game {
     if (victim.hp > 0) return;
     this.clearKit(victim);
     victim.hp = 0;
-    victim.respawn = respawnDelay(this.mode);
+    victim.respawn = victim.look.key==="wraith"?2:respawnDelay(this.mode);
     victim.deaths += 1;
     victim.down = true;
     victim.announced = true;
@@ -1819,7 +1821,7 @@ export class Game {
     f.announced = f.down;
     f.invuln = isPlayer ? 1 : 0;
     if (typeof p.team === "string") f.team = p.team;
-    if (f.down) f.respawn = respawnDelay(this.mode);
+    if (f.down) f.respawn = p.hero?.revive||respawnDelay(this.mode);
     return f;
   }
 
@@ -2483,7 +2485,7 @@ export class Game {
       this.clearKit(victim);
     }
     if (first) {
-      victim.respawn = respawnDelay(this.mode);
+      victim.respawn = victim.look.key==="wraith"?2:respawnDelay(this.mode);
       if (typeof info.deaths === "number") victim.deaths = info.deaths;
       else victim.deaths += 1;
       if (victim.isPlayer) {
@@ -3529,6 +3531,7 @@ export class Game {
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     battleArt(ctx,this,{...view,halfW,halfH});
+    for(const f of this.fighters)if(f.look.key==="wraith"&&f.hero?.revive)deathless(ctx,f,this.time);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
       this.ripples=this.ripples.filter(r=>r.end>this.time);

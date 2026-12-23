@@ -1,6 +1,15 @@
 import {makeCaptain} from "./captains.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
+export const wraithPortrait=new Image();
+wraithPortrait.src="img/wraith-face.png";
+let wraith;
+export function drawWraith(c,f,t,flash){
+  if(!wraith)wraith=makeCaptain("wraith",{}).then(fn=>{wraith=fn}).catch(console.warn);
+  if(typeof wraith==="function")return wraith(c,f,t,null,flash);
+  if(wraithPortrait.naturalWidth)c.drawImage(wraithPortrait,-36,-48,72,72);
+  return {x:0,y:0};
+}
 export const kingPortrait=new Image();
 kingPortrait.src="img/king-face.png";
 let king;

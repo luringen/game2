@@ -7,6 +7,7 @@ from math import pi, sin, cos, atan2, hypot, ceil, dist, exp
 
 # Base HP, weapon sprite, class ability cooldown.
 KITS = {
+    "wraith": (128,"axe",8),
     "king": (116,"pistol",8),
     "corsair": (116,"pistol",8),
     "ember": (116,"pistol",8),
@@ -24,6 +25,8 @@ STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,pro
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
+WRAITH={"a":(11,.33,152),"q":(0,arcana.skill("wraith","q")[2],200),
+        "e":(5,arcana.skill("wraith","e")[2],168),"r":(0,0,0),"s":(0,0,0)}
 M2_COOLDOWN = 2.8
 CAGE_RADIUS, CAGE_HEIGHT = 360, 232  # Horizontal radius and vertical half-span on the floor
 CAGE_DURATION, CAGE_INTERVAL, CAGE_EXIT = 5, .5, 22
@@ -47,7 +50,7 @@ REFIT_TRAP=(4030,202)
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,39,M2_COOLDOWN)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
-def dash_cd(level):return 10
+def dash_cd(level,look=None):return 3 if look=="wraith" else 10
 
 HOOK_RANGE=780
 
@@ -83,7 +86,7 @@ def clear_darkness(p):
 def reset(p, practice=False):
     p.pop("disorient",None)
     clear_darkness(p)
-    p.update(scope_end=0,rounds=0)
+    p.update(spin_end=0,revive_at=0,scope_end=0,rounds=0)
     key=p["look"]
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
@@ -102,6 +105,7 @@ def cap(p):
 ACTIVE_KITS = {"rift","wick"}
 
 def rank(p,slot):
+    if p["look"]=="wraith":return int(slot in ("a","q","e","dash","hook"))
     if p["look"]=="king" and slot in ("q","e","r"):return int(slot!="q")
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
     if p["look"]=="ember" and slot in ("q","e","r"):return int(slot=="e")
@@ -118,6 +122,7 @@ SHADE_DURATION = 2.5
 SOUL_WINDOW, SOUL_DURATION = 1.5, 2
 
 def spec(p,slot):
+    if p["look"]=="wraith" and slot in WRAITH:return WRAITH[slot]
     if p["look"]=="king":
         if slot=="a":return 4,.7,850
         if slot=="q":return 0,0,0
@@ -180,6 +185,7 @@ def slow_factor(p,now):
 
 def movement(p,now):
     slow=slow_factor(p,now)
+    if p.get("spin_end",0)>now:return 1.85*slow
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost*slow
@@ -198,6 +204,8 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness={}
+    if p["look"]=="wraith":
+        darkness=dict(spin=left(p["spin_end"]),siphon=left(p["siphon_end"]),revive=left(p["revive_at"]))
     if p["look"]=="king":
         darkness=dict(shade=left(p["shade_end"]),blackHole=left(p["hole_end"]),holeRadius=HOLE_RADIUS,
                       siphon=left(p["siphon_end"]),chain=sum(now-t<=SOUL_WINDOW for t in p.get("soul_hits",())))
@@ -206,7 +214,7 @@ def public(p,now):
     return dict(disoriented=disoriented(p,now),silenced=p.get("silenced",False),**darkness,m1Max=spec(p,"a")[1],m2Max=M2_COOLDOWN,**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
-                flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"]),cds=cds,vortex=in_vortex(p,now),
+                flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"],p["look"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
                 stacks=0,weapon=p["weapon"],hidden=left(p["hidden"]),
                 drain=left(p.get("drain_end",0)),caught=p["caught"][0]["id"] if p.get("caught") else None,
@@ -375,6 +383,9 @@ class Arena:
         if self.silence(p,self.black_holes()) and slot!="a":return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
+        if key=="wraith":
+            if p.get("stun_end",0)>now or (slot=="e" and (p["dodge"] or p.get("caught"))):return
+            if p["spin_end"]>now and slot in ("e","a","hook"):return
         if key=="king" and slot=="move" and (p["dodge"] or p.get("caught") or p.get("stun_end",0)>now):return
         if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
         if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
@@ -394,7 +405,7 @@ class Arena:
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if p["dashes"] or now<p["dash_end"]:return
-            if not self.practice:p["dashes"].append(now+dash_cd(p["level"]))
+            if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
             p.update(dash_end=now+.17,dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
@@ -430,6 +441,7 @@ class Arena:
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
+        if key=="wraith":return self.wraith_cast(p,slot,a)
         if key=="king" and slot=="move":
             p.pop("ruby_burst",None)
             p.pop("seat",None)
@@ -632,6 +644,50 @@ class Arena:
             if t is None or not self.api.clear_shot(self.room,pos(p),pos(v)):continue
             p["beam_hits"][v["id"]]=now+BEAM_INTERVAL
             self.hit(p,v,BEAM_DAMAGE,"beam",a)
+
+    def wraith_cast(self,p,slot,a):
+        now=self.now
+        if slot=="q":
+            p["siphon_end"]=now+3
+        elif slot=="a":
+            self.zones.append(dict(p=p,slot="wraith_a",a=a,end=now+.15))
+        else:
+            p.update(spin_start=now,spin_end=now+3,spin_angle=a,spin_travel=0,
+                     spin_hits=0,root=now+.24,rope=None,hook_until=0)
+        self.emit("wraithCast",id=p["id"],look="wraith",slot=slot,a=a,x=p["x"],y=p["y"])
+
+    def blade_hit(self,p,slot,a):
+        damage,_,radius=WRAITH[slot]
+        for v in list(self.targets(p)):
+            if slot=="a":
+                if not hitboxes.in_swing(v,self.now,pos(p),a,radius):continue
+            elif dist(pos(p),pos(v))>radius:continue
+            if self.api.clear_shot(self.room,pos(p),pos(v)):
+                self.hit(p,v,damage,slot,atan2(v["y"]-p["y"],v["x"]-p["x"]))
+
+    def wraith_tick(self,p):
+        now=self.now
+        if not p["alive"]:
+            if not p.get("revive_at") or now<p["revive_at"]:return
+            p.update(alive=True,hp=cap(p),xp_budget=cap(p),revive_at=0,respawn_at=0,
+                     safe=now+self.api.SAFE_TIME,fire_at=now+.25,think=0,path=[],target=None)
+            self.api.enqueue(p,dict(t="spawned",x=p["x"],y=p["y"],level=p["level"]))
+            self.emit("reborn",id=p["id"],look="wraith",x=p["x"],y=p["y"])
+            return
+        if not p.get("spin_end"):return
+        if p.get("stun_end",0)>now or disoriented(p,now):
+            p["spin_end"]=0
+            return
+        age=now-p["spin_start"]
+        # Only the initial surge is forced. Sweep short steps against cover.
+        travel=128*(1-max(0,1-age/.22)**2)
+        if travel>p["spin_travel"]:
+            self.push(p,p["spin_angle"],travel-p["spin_travel"],patrol=True)
+            p["spin_travel"]=travel
+        while p["spin_hits"]<10 and age>=.15+.3*p["spin_hits"]:
+            p["spin_hits"]+=1
+            self.blade_hit(p,"e",p["spin_angle"])
+        if now>=p["spin_end"]:p["spin_end"]=0
 
     def rift_cast(self,p,slot,a,d):
         damage,_,reach=RIFT[slot]
@@ -896,6 +952,12 @@ class Arena:
         return now+1e-7<z["end"]
 
     def update_zone(self,z,dt,motion=None):
+        if z["slot"]=="wraith_a":
+            p=z["p"]
+            if not p["alive"] or p["look"]!="wraith" or p.get("stun_end",0)>self.now:return False
+            if self.now+1e-8<z["end"]:return True
+            self.blade_hit(p,"a",z["a"])
+            return False
         if z["slot"]=="prison":return self.prison(z)
         if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
         if z["slot"] in ("thunder","darkfall"):
@@ -996,6 +1058,7 @@ class Arena:
             if p.get("rewind"):self.rewind(p)
             if self.practice and not in_shadowform(p,now):self.train(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
+            if p["look"]=="wraith":self.wraith_tick(p)
             if "ruby_burst" in p:self.fire_burst(p)
         holes=self.black_holes()
         for v in [*self.room["players"].values(),*self.units]:
@@ -1234,5 +1297,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move")],
+                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move","wraith_a")],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

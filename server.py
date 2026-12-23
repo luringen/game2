@@ -24,11 +24,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 32
+HERO_PROTOCOL = 33
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","corsair","king")
+LOOKS = ("jarl","rift","wick","ember","corsair","king","wraith")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1372,6 +1372,10 @@ def kill_player(room, victim, attacker):
     victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
     if victim.get("bot") or room["mode"] in ("hill","dm","dm2","harbor"):
         victim["respawn_at"] = combat_time(room) + (5.0 if room["mode"] in ("hill","harbor") else RESPAWN_DELAY)
+    if victim["look"]=="wraith" and room["mode"] in MODES:
+        revive=combat_time(room)+2
+        victim.update(spin_end=0,revive_at=revive,respawn_at=revive,dodge=False,dash_end=0,
+                      dodge_until=0,rope=None,hook_until=0,caught=None)
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -2074,7 +2078,7 @@ def plan_bot(room, bot, now):
     bot["armed"] = heroes.KITS[bot["look"]][1]
     if target and not bot.get("silenced") and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
         bot["dodge_until"] = now+.17
-        bot["dodge_ready"] = now+heroes.dash_cd(bot["level"])
+        bot["dodge_ready"] = now+heroes.dash_cd(bot["level"],bot["look"])
 
     supplies = []
     if room["mode"] in ("dm","dm2"):
@@ -2140,7 +2144,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(path[0][1]-y,path[0][0]-x)
     elif target:
         dx,dy = target["x"]-x,target["y"]-y
-        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(106 if bot["look"]=="rook" else 290))/115,-1,1)
+        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(106 if bot["look"] in ("rook","wraith") else 290))/115,-1,1)
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
@@ -2279,7 +2283,7 @@ def tick_bots(room, dt, now):
         if not bot.get("bot"):
             continue
         if not bot["alive"]:
-            if now < bot["respawn_at"]:
+            if bot.get("revive_at") or now < bot["respawn_at"]:
                 continue
             x,y = respawn_spot(room,bot)
             set_level(bot,bot["level"])
@@ -2308,6 +2312,8 @@ def tick_bots(room, dt, now):
             priority=("r","q","e","thunder","s","a")
             if bot["look"]=="wick":
                 priority=("r","e","q","s","a")
+            elif bot["look"]=="wraith":
+                priority=("q","e","a") if d<240 else ()
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             if bot.get("silenced"):priority=("a",)
@@ -3184,6 +3190,7 @@ async def on_say(room, player, msg):
 
 
 async def on_spawn(room, player, msg):
+    if player.get("revive_at"):return
     if room["mode"] in ("dm","dm2","hill","harbor") and combat_time(room) < player.get("respawn_at", 0):
         return
     if player["alive"] and player["hp"] > 0:

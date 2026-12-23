@@ -88,7 +88,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"king":"q","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"qr"}.get(key,"qer")
+                locked={"wraith":"r","king":"q","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"qr"}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -99,7 +99,7 @@ class PausedSkills(TestCase):
                 self.assertEqual(sim.snapshot(),before)
                 self.assertFalse(p["cd"])
                 for slot in ("a","s","dash","move","hook"):
-                    self.assertTrue(heroes.rank(p,slot))
+                    self.assertEqual(bool(heroes.rank(p,slot)),key!="wraith" or slot not in ("s","move"))
 
 
     def test_lobby_and_range_recasts_stop_at_match_start(self):
@@ -145,7 +145,7 @@ class PausedSkills(TestCase):
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
 
     def test_practice_primary_recovers_at_match_cadence(self):
-        for look,delay in (("ember",.7),("rift",.85)):
+        for look,delay in (("ember",.7),("rift",.85),("wraith",.33)):
             with self.subTest(look=look):
                 room=server.fresh_room()
                 room.update(phase="hub",place="hub")
@@ -422,6 +422,87 @@ class Deathmatch(TestCase):
             self.now+=.05
             self.sim.tick(.05,self.now)
 
+    def spawn_wraith(self):
+        p=self.wick
+        p.update(look="wraith",dodge=False)
+        heroes.reset(p)
+        return p
+
+    def test_wraith_slash_and_siphon(self):
+        p=self.spawn_wraith()
+        p["hp"]=70
+        self.hex["x"]=1000
+        front,back=self.rook["hp"],self.hex["hp"]
+        for slot in ("s","r"):
+            self.sim.cast(p,slot,0)
+        self.assertFalse(p["cd"] or self.sim.shots or self.sim.zones)
+        self.sim.cast(p,"q",0)
+        self.sim.cast(p,"a",0)
+        self.sim.cast(p,"a",0)
+        self.assertAlmostEqual(p["cd"]["a"]-self.now,.33)
+        self.assertAlmostEqual(p["siphon_end"]-self.now,3)
+        self.advance(2)
+        self.assertEqual(self.rook["hp"],front)
+        self.advance(2)
+        self.assertEqual(self.rook["hp"],front-11)
+        self.assertEqual(self.hex["hp"],back)
+        self.assertEqual(p["hp"],72)
+        self.advance(57)
+        self.assertFalse(heroes.draining(p,self.now))
+        self.sim.cast(p,"a",0)
+        self.advance(4)
+        self.assertEqual(p["hp"],72)
+
+    def test_wraith_bladestorm_and_dash(self):
+        p=self.spawn_wraith()
+        x=p["x"]
+        front=self.rook["hp"]
+        self.sim.cast(p,"e",0)
+        self.assertAlmostEqual(p["cd"]["e"]-self.now,6)
+        self.advance(6)
+        self.assertAlmostEqual(p["x"],x+128)
+        self.assertLess(p["root"],self.now)
+        self.assertAlmostEqual(heroes.movement(p,self.now),1.85)
+        self.sim.cast(p,"a",0)
+        self.assertNotIn("a",p["cd"])
+        self.advance(55)
+        self.assertAlmostEqual(p["x"],x+128)
+        self.assertEqual(p["spin_hits"],10)
+        self.assertEqual(self.rook["hp"],front-50)
+        self.assertEqual(heroes.movement(p,self.now),1)
+        self.sim.cast(p,"dash",0)
+        self.assertAlmostEqual(p["dashes"][0]-self.now,3)
+
+    def test_wraith_cover_stops_both_rush_and_damage(self):
+        p=self.spawn_wraith()
+        self.hex["x"]=1200
+        self.rook.update(x=1130,dodge=True)
+        health=self.hex["hp"],self.rook["hp"]
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:x>=1180), \
+             patch.object(server,"clear_shot",side_effect=lambda room,a,b:b[0]<1180):
+            self.sim.cast(p,"a",0)
+            self.advance(4)
+            self.sim.cast(p,"e",0)
+            self.advance(12)
+        self.assertLess(p["x"],1180)
+        self.assertEqual((self.hex["hp"],self.rook["hp"]),health)
+
+    def test_wraith_rebirth(self):
+        p=self.spawn_wraith()
+        p["bot"]=False
+        location=heroes.pos(p)
+        self.sim.cast(p,"e",0)
+        server.kill_player(self.room,p,self.rook)
+        self.assertEqual(self.rook["frags"],1)
+        self.assertAlmostEqual(heroes.public(p,self.now)["revive"],2)
+        self.advance(39)
+        self.assertFalse(p["alive"])
+        self.advance(2)
+        self.assertTrue(p["alive"])
+        self.assertEqual(heroes.pos(p),location)
+        self.assertEqual(p["hp"],heroes.cap(p))
+        self.assertFalse(p["revive_at"] or p["spin_end"])
+
     def spawn_rift(self):
         p=self.wick
         p.update(look="rift")
@@ -525,6 +606,9 @@ class Deathmatch(TestCase):
             heroes.reset(p)
             self.sim.cast(p,"s",0)
             hud=heroes.public(p,self.now)
+            if key=="wraith":
+                self.assertEqual(hud["sniper"],0)
+                continue
             self.assertEqual(hud["sniper"],2.8)
             self.assertEqual(hud["m2Max"],hud["sniper"])
             self.assertEqual(heroes.public(p,self.now+2.8)["sniper"],0)
@@ -767,8 +851,8 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","corsair","king"))
-        expected.update(("rift","ember","corsair","king"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","corsair","king","wraith"))
+        expected.update(("rift","ember","corsair","king","wraith"))
         self.assertEqual(set(heroes.KITS),expected)
 
     def test_king_burst(self):
@@ -1498,6 +1582,7 @@ class Deathmatch(TestCase):
 
     def test_secondary_faster_and_stronger(self):
         for key in server.LOOKS:
+            if key=="wraith":continue
             p=self.wick
             p.update(look=key)
             heroes.reset(p)

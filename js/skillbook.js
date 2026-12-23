@@ -1,5 +1,9 @@
 // Q, E, R and optional movement. Each entry is [name, description, cooldown, icon].
 export const arsenal = {
+  "wraith":[
+    ["Soul Siphon","Steal 25% of damage dealt for 3 seconds.",8,"feast"],
+    ["Bladestorm","Surge forward and spin for 3s. Steer or stop after the rush. +85% speed, 5 damage every 0.3s.",6,"vortex"],
+    ["Deathless","Rise where you fell with full health after 2 seconds.",0,"curse"]],
   "king":[
     ["Soul Feast","Land 3 consecutive shots in 1.5s to steal 25% of damage dealt for 2s.",0,"feast"],
     ["Darkfall","After 1s, deal 44 damage (+10 airborne) and stun for 0.8s.",5,"darkfall"],

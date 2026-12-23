@@ -20,6 +20,7 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
   [key,{key,name:({brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
+crew.wraith={key:"wraith",name:"Wraith",body:"#55ff97",cloth:"#073c39",skin:"#e8e4ca",accent:"#dbff83",boot:"#163631",gun:"#23773a",gunTrim:"#45ff83"};
 crew.king={key:"king",name:"Crimson King",body:"#37ffcd",cloth:"#073c40",skin:"#ab6948",
   accent:"#f7bd61",boot:"#311e22",gun:"#073c40",gunTrim:"#ffcb6e"};
 crew.corsair={key:"corsair",name:"Midnight Corsair",body:"#61e7ff",cloth:"#262042",skin:"#e5b699",

@@ -1,6 +1,6 @@
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
-import {drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
+import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -2484,7 +2484,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const socketView=(f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
-  const grounded=f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
+  const grounded=f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
   contact(ctx,f.x+6,groundY,42*worldScale,17*worldScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*worldScale,10*worldScale,grounded?.4:.25);
@@ -2595,7 +2595,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.translate(0,-footOffset);
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  const tip=look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="wraith"?drawWraith(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(socketView&&tip.hands){
       // Invert the camera transform only. Keep zoom, bob and all joint rotations.

@@ -310,7 +310,7 @@ function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
   const portrait=picker.querySelector("#storm-portrait");
-  portrait.src=look.key==="king"?"img/king-face.png":look.key==="corsair"?"img/corsair-face.png":look.key==="ember"?"img/ember-face.png":look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
+  portrait.src=look.key==="wraith"?"img/wraith-face.png":look.key==="king"?"img/king-face.png":look.key==="corsair"?"img/corsair-face.png":look.key==="ember"?"img/ember-face.png":look.key==="wick"?"img/wick-face.png":look.key==="rift"?"img/ghoststep-face.png":"img/tempest-face.png";
   portrait.alt=look.name;
   picker.querySelector("h1").textContent=look.name;
   picker.querySelector("#play").textContent="Play as "+look.name;
@@ -320,10 +320,14 @@ function selectLook(look) {
   const card=document.createElement("span");
   summary.replaceChildren();
   const stats=document.createElement("p");
-  stats.textContent="M1  "+kit.basic+"   ·   M2  "+kit.secondary;
+  stats.textContent=look.key==="wraith"?"M1  Spectral Slash   ·   Space  Dash":"M1  "+kit.basic+"   ·   M2  "+kit.secondary;
   summary.append(stats);
   const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
   moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
+  if(look.key==="wraith"){
+    moves.push([kit.basic,"Hold to slash repeatedly for 11 damage per hit.",.33,"blade"],
+               ["Dash","Evade in your movement direction.",3,"jet"]);
+  }
   if(look.key==="king"){
     moves.push([kit.basic,"Fire three shots in the aimed direction for 4 damage each.",.7,"burst"],
                [kit.secondary,"Launch black matter from your palm for 39 damage.",2.8,"matter"]);
@@ -334,7 +338,7 @@ function selectLook(look) {
   }
   for(const [i,[name,desc,cd,icon]] of moves.entries()){
     if(name==="Locked")continue;
-    const key=["Q","E","R","Shift","M1","M2"][i];
+    const key=["Q","E","R","Shift","M1",look.key==="wraith"?"Space":"M2"][i];
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     title.textContent=key+"   "+name+"  ·  "+(cd?cd+"s":"Passive");
     body.textContent=desc;

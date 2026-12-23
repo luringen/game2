@@ -218,6 +218,28 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
       continue;
     }
+    if(profile.wraith){
+      const f={drawSword:0,swordAt:0,swordSide:1,walkX:1,gait:1,runWeight:1};
+      const rest=move({},0,0).socket;
+      for(const spin of [false,true]){
+        if(spin)f.spinAt=0;
+        for(let frame=0;frame<fps*(spin?3:.82);frame++){
+          const t=frame/fps;
+          const {pose,socket}=move({...f,stride:t*17},t,Math.PI/2);
+          assert.ok(pose.every(Number.isFinite));
+          const weapon=pose.length-16;
+          assert.ok(dist(socket,point(pose,weapon,[0,0,-.94]))>2.6);
+          if(t<.12||(!spin&&t>.5))continue;
+          for(const [side,sign] of [["Right",-1],["Left",1]]){
+            const palm=point(pose,index(side+"Hand"),anchors[side+"Hand"]);
+            assert.ok(dist(palm,point(pose,weapon,[0,0,-.686-sign*.105]))<1e-5);
+          }
+        }
+      }
+      assert.ok(dist(rest,move({swordAt:0,drawSword:0},.15,0).socket)>1.5);
+      assert.deepEqual(rest,move({swordAt:0,drawSword:0},0,0).socket);
+      continue;
+    }
     for(const slot of ["a","s","e","q","r"]){
       let last;
       for(let frame=0;frame<fps*1.15;frame++){

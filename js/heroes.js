@@ -29,6 +29,8 @@ Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
+kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Unbound",hz:148,
+  skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.king={color:"#37ffcd",gun:"pistol",basic:"Ruby Burst",secondary:"Dark Matter",hz:165,
   move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===1?44:0,0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
@@ -49,6 +51,11 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  if(p.look==="wraith"){
+    if(p.hero.spin&&!prev?.spin&&!(g.time-f.spinAt<.3))f.spinAt=g.time-3+p.hero.spin;
+    if(!p.hero.spin&&prev?.spin){f.spinRelease=g.time;f.spinAt=undefined}
+    if(p.hero.revive)f.swordAt=f.spinAt=f.spinRelease=undefined;
+  }
   if(p.look==="jarl"&&p.hero.thunder>prev?.thunder){
     // Join the wind-up at the same point as the ground indicator, even on a late snapshot.
     const zone=g.battle?.zones?.find(z=>z[0]===p.id&&z[1]==="thunder");
@@ -128,7 +135,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  if(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0))){
+  if(!h.spin&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -136,7 +143,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f.primaryRetry=g.time+.11;
   }
   if(h.scope||h.silenced){f.vector=null;return}
-  if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
+  if(key!=="wraith"&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
   }
@@ -176,6 +183,34 @@ export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
   const color=dark?"#7c829e":k?.color||"#ffb274";
+  if(m.kind==="wraithCast"&&f){
+    if(m.slot==="a"){
+      if(g.time-(f.swordAt??-10)>.55){
+        f.drawSword=g.time;
+        f.swordSide=-1;
+      }
+      f.swordAt=g.time;f.swordSide=-(f.swordSide||-1);f.swordAim=m.a;
+      if(f.isPlayer){
+        f.swingVoice=(f.swingVoice||0)%3+1;
+        sfx.playEffect("swing-"+f.swingVoice,.65);
+      }
+    }else if(m.slot==="e"){
+      f.spinAt=g.time;
+      if(f.isPlayer){
+        sfx.brush(.28,2050,180,.21);
+        sfx.brush(2.94,1270,275,.13);
+      }
+    }else if(m.slot==="q"){
+      g.spark(m.x,m.y,color,9);
+      if(f.isPlayer)sfx.brush(.38,190,1440,.14);
+    }
+    return;
+  }
+  if(m.kind==="reborn"){
+    g.spark(m.x,m.y,color,24);
+    if(f?.isPlayer)sfx.brush(.65,140,1830,.2);
+    return;
+  }
   if(m.kind==="trainingKill"){
     const look=crew[m.look];
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};

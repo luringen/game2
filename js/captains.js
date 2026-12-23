@@ -1,5 +1,6 @@
 import {kingMist,makeMatterOrb} from "./dark-matter.js";
 import {astral,soulFire} from "./astral.js";
+import {bladeFX} from "./wraith.js";
 import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
@@ -43,6 +44,7 @@ void main(){
     p.xy=spin*p.xy;norm.xy=spin*norm.xy;
   }
   vec3 q=cam*p;
+  if(storm.y<=-4.)q.xy*=.8;
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
@@ -189,6 +191,26 @@ void main(){
     lit=mix(enamel,lit,brass);
     lit=mix(lit,coat*(.52+.64*base.r+.22*light.y)+vec3(.04,.08,.09)*glint,gem);
   }
+  if(storm.y==-4.){
+    // Untextured Thunderblade. Bevel light, moving emerald veins and gold guard.
+    float z=rest.z,x=abs(rest.x);
+    float face=abs(N.z);
+    float edge=pow(1.-face,2.)+smoothstep(.064,.112,x)*.53;
+    float wave=.5+.5*cos(z*24.-storm.x*10.);
+    float rune=1.-smoothstep(.008,.019,abs(x-.028*abs(sin(z*18.))));
+    float shine=pow(abs(dot(N,normalize(vec3(.35,.76,.44)))),10.);
+    vec3 steel=vec3(.024,.135,.116)*(.65+key)+vec3(.25,.5,.4)*shine;
+    if(z<-.462&&z>-.84)lit=vec3(.035,.1,.087)+vec3(.27,.2,.08)*smoothstep(.67,.92,cos(z*104.));
+    else if(z<-.32&&x>.045)lit=vec3(.91,.59,.19)*(.56+.48*key+shine);
+    else{
+      float fire=(.23+edge+rune*(.38+.49*wave))*(.85+.52*light.y);
+      lit=steel+vec3(.11,1.,.45)*fire+vec3(.62,1.,.72)*pow(max(0.,fire-.55),2.);
+    }
+  }
+  if(storm.y==-5.){
+    float soul=smoothstep(.15,.55,base.g-base.r);
+    lit+=soul*vec3(.02,.42,.18)*(.69+.26*sin(storm.x*5.+rest.z*4.)+.4*light.y);
+  }
   if(shadowform)lit=vec3(.004,.006,.012)+vec3(.039,.052,.072)*rim*rim;
   result=vec4(lit,1.);
 }`;
@@ -217,7 +239,7 @@ export async function makeCaptain(hero,game){
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const parts=await Promise.all(data.parts.map(async part=>{
-    const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
+    const files=profile.wraith&&part.name.endsWith("-weapon")?[]:part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
     const textures=await Promise.all(files.map(async file=>{
       const img=new Image();img.src="img/"+file;await img.decode();
       const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -249,10 +271,10 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.wraith?(p.weapon?-4:-5):profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
-    for(let i=0;i<3;i++){
+    for(let i=0;p.textures.length&&i<3;i++){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
@@ -277,7 +299,8 @@ export async function makeCaptain(hero,game){
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
-    const a=f.visualAim??f.angle;
+    const spinAge=t-(f.spinAt??-10);
+    const a=(f.visualAim??f.angle)+(profile.wraith&&spinAge>=0&&spinAge<3?spinAge*Math.PI*4:0);
     const motion=move(f,t,a);
     const {pose,power,tip,leap,cut}=motion;
     gl.uniformMatrix4fv(joints,false,pose);
@@ -313,7 +336,12 @@ export async function makeCaptain(hero,game){
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,false);
-    c.drawImage(canvas,-78,-86,156,156);
+    if(profile.wraith){
+      bladeFX(c,f,motion,t,false,game.calm);
+      c.drawImage(canvas,-97.5,-105.5,195,195);
+      bladeFX(c,f,motion,t,true,game.calm);
+    }
+    else c.drawImage(canvas,-78,-86,156,156);
     if(profile.pistol)kingMist(c,tip,f,game.calm?0:t,true);
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
