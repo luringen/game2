@@ -91,7 +91,7 @@ export async function makeShipPass(gl){
         return {...group,material,shader};
       });
     },
-    draw(x,y,w,h,t,positions,colors,clock,open){
+    draw(x,y,w,h,t,positions,colors,clock,open,moored=false){
       const pose=kit.vault(clock,open);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,lut);
       let current,previous;
@@ -102,6 +102,7 @@ export async function makeShipPass(gl){
         battery.draw();
       }
       for(const batch of batches){
+        if(moored&&batch.shader===sea)continue;
         if(batch.left>x+w+12||batch.right<x-12||batch.top>y+h+12||batch.bottom<y-12)continue;
         if(batch.shader!==current){
           current=batch.shader;
@@ -114,7 +115,7 @@ export async function makeShipPass(gl){
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
       }
       sparks.draw(x,y,w,h,t,pose);
-      bloom(x,y,w,h);
+      bloom(x,y,w,h,moored);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
     }
   };

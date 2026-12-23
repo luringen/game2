@@ -620,7 +620,7 @@ export function battleArt(c,g,view){
   for(const u of b.units){
     if(u.length>12){
       if(u[8])g.wickLinks.push([u[8],u[2],u[3]]);
-      inhabitant(c,u,t,g);
+      if(onDeck(view,u[2],u[3],500))inhabitant(c,u,t,g);
     }else if(!view||u[8]||(Math.abs(u[2]-view.camX)<view.halfW+180&&Math.abs(u[3]-view.camY)<view.halfH+180)){
       // Preserve chains that cross the camera. Skip offscreen practice rigs.
       unit(c,u,t,g);

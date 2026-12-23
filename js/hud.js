@@ -472,7 +472,7 @@ function header(c,h,w){
   const col=urgent||h.chase?hot:mint;
   if(urgent&&!h.calm){ c.shadowColor=hot; c.shadowBlur=13+8*Math.sin(h.time*10); }
   plaque(c,"clock",mid-tw/2-2,2,tw+4,49);c.shadowBlur=0;
-  text(c,h.port?"ISLE":h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
+  text(c,h.port?(h.port.stage?"PvP":"PvE"):h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
   h.rows.slice(0,4).forEach((r,i)=>{
     const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
     const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
@@ -606,6 +606,11 @@ function intro(c,h,w,height){
 // Open compass rose: stationary center, brass bezel and a red north needle.
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
+  if(h.port&&h.chart&&!h.frozen&&h.phase!=="ready"){
+    c.fillStyle="#030d1bd9";c.fillRect(0,0,w,height);
+    portHud(c,h,w,height);
+    c.restore();return;
+  }
   if(["freeze","reveal","triumph"].includes(h.phase)){
     c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.16:.45)+")";c.fillRect(0,0,w,height);
   }

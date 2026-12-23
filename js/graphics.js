@@ -22,10 +22,11 @@ export function graphics(game){
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
     if(!world||!art||!Number.isFinite(w+h))return false;
-    const kind=this.place==="hub"?"hub":this.mode;
+    // The Harbor uses the live, full-size lounge pass over its own water.
+    const kind=this.place==="hub"||this.port?"hub":this.mode;
     if(kind==="dm"&&!this.room.temple?.inlay)return false;
     const room={kind,x:originX,y:originY,art:kind==="dm"?this.room.temple.inlay:art,
-      width:this.port?this.bounds.w:art.width,height:this.port?this.bounds.h:art.height,layout:this.layout};
+      width:art.width,height:art.height,layout:this.layout};
     try{return world.render(this,c,x,y,w,h,room)}
     catch(error){failed(error);return false}
   };

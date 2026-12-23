@@ -1,4 +1,5 @@
 import {graphics} from "./graphics.js";
+import {loadScenery} from "./harbor-sprites.js";
 import {animateTitle,shutters} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {kits} from "./heroes.js";
@@ -488,6 +489,7 @@ modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
 game.chooseMode=map=>{
   if(modes.open||game.invite||game.phaseName!=="hub")return;
+  loadScenery();
   game.menuOpen=true;
   input.clear();
   modes.showModal();

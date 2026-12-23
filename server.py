@@ -5,6 +5,8 @@ Use python server.py --local for loopback multiplayer with local accounts.
 
 import asyncio
 import heroes, harbor
+from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VAULT,
+                         CABIN_COVER, CABIN_NO_HOOK, DECK_COVER, DECK_NO_HOOK)
 import sys
 import accounts, secrets, sqlite3
 import base64
@@ -24,7 +26,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 35
+HERO_PROTOCOL = 36
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -53,56 +55,13 @@ INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 4320, 1340
 MAP_BUTTONS = {"riviera": (2300, 324)}
 COINS_ON = False
-def cabin_data(filename):
-    source=Path(__file__).with_name("js").joinpath(filename).read_text(encoding="utf8")
-    return json.loads(source.split("=",1)[1].strip().rstrip(";"))
-
-CABIN=cabin_data("cabin.js")
-DECK=cabin_data("cabin2.js")
 HUB_SEATS=[(s["x"]+s["w"]/2+(15*s["turn"] if s["turn"] else offset),
             s["y"]+s["h"]/2+(offset if s["turn"] else 15*s["faceY"]))
            for s in CABIN["sofas"] for offset in ([-79,0,79] if s.get("places")==3 else [0])]
-def ship_planes(ship):
-    # Same two rounding passes as js/ship.js. Convex inward planes also
-    # cover the previously unused negative Y coordinates behind the cabin.
-    points=ship["rail"]
-    ring=points+[[x,2*ship["axis"]-y] for x,y in points[-2:0:-1]]
-    for _ in range(2):
-        ring=[((k*x+(4-k)*u)/4,(k*y+(4-k)*v)/4)
-              for (x,y),(u,v) in zip(ring,ring[1:]+ring[:1]) for k in (3,1)]
-    for (x,y),(u,v) in zip(ring,ring[1:]+ring[:1]):
-        length=math.hypot(u-x,v-y)
-        yield x,y,(y-v)/length,(u-x)/length
-
-
-SHIP=CABIN["ship"]
-SHIP_PLANES=tuple(ship_planes(SHIP))
-SHIP_BASES=(SHIP["kraken"],SHIP["krakenBrow"])
-CAPTAINS_VAULT=tuple(SHIP["vault"])
 # Start abreast of the vault, clear of its interaction prompt. Fill the
 # adjoining stern positions only when someone is already standing there.
 HUB_SPAWNS=tuple((x,SHIP["axis"]+dy) for x in (350,270,190)
                  for dy in (0,-110,110,-220,220,-330,330))
-# Both maps use the same hull. Derive cover and hook rules from each
-# layout so the match has no lingering lounge or training collisions.
-def ship_layout(data):
-    furniture=tuple((x,y-rise,w,h+rise) for x,y,w,h,rise in data["tables"])
-    furniture+=tuple((s["x"],s["y"],s["w"],s["h"]) for s in data.get("sofas",()))
-    if "gunCover" in data:
-        guns=tuple((x+u,y+v,w,h) for x,y,_ in data["battery"] for u,v,w,h in data["gunCover"])
-    else:
-        guns=tuple((x-36,v-57,72,114) for x,y in SHIP["guns"] for v in (y,2*SHIP["axis"]-y))
-    rise=data.get("freightRise",0)
-    cargo=tuple((x,y-rise,w,h+rise) for x,y,w,h in data.get("freight",SHIP["cargo"]))
-    walls=tuple(map(tuple,data["range"].values()))
-    no_hook=walls+tuple(b for b in furniture if b[0]>=data["range"]["north"][0])+guns+(CAPTAINS_VAULT,)
-    cover=(walls+tuple(map(tuple,data["quarter"].values()))+guns+cargo+(CAPTAINS_VAULT,)
-           +tuple(map(tuple,data["walls"]))+furniture)
-    return cover,no_hook
-
-
-CABIN_COVER,CABIN_NO_HOOK=ship_layout(CABIN)
-DECK_COVER,DECK_NO_HOOK=ship_layout(DECK)
 DECK_SPAWNS=tuple(map(tuple,DECK["spawns"]))
 SHIP_LEFT=min(x for x,y,nx,ny in SHIP_PLANES)
 SHIP_RIGHT=max(x for x,y,nx,ny in SHIP_PLANES)
@@ -1344,6 +1303,8 @@ async def on_state(room, player, msg):
         player["a"]=num(msg.get("a"),player["a"])
         return
     old=position(player)
+    if room.get("portgame") and msg.get("voyage",0)!=room["portgame"].revision:
+        return  # Movement sent before boarding or returning to shore.
     # Discard in-flight movement packets reporting the old side of the hall.
     if (room["mode"]=="dm2" and player.get("gate_at",0)>now and
         math.dist(old,(num(msg.get("x"),old[0]),num(msg.get("y"),old[1])))>900):return
@@ -1393,7 +1354,7 @@ async def on_state(room, player, msg):
         if heroes.flying(player,now):
             if room.get("portgame"):
                 steps=max(1,math.ceil(d/6))
-                if any(not harbor.dry(old[0]+(player["x"]-old[0])*i/steps,
+                if any(not room["portgame"].dry(old[0]+(player["x"]-old[0])*i/steps,
                                       old[1]+(player["y"]-old[1])*i/steps) for i in range(1,steps+1)):
                     player["x"],player["y"]=old
             elif room["mode"]=="deck" and off_ship(*position(player),RADIUS):
@@ -1401,7 +1362,7 @@ async def on_state(room, player, msg):
             elif room["mode"]=="dm" and outside_hull(*position(player),RADIUS):
                 player["x"],player["y"]=old
         elif room.get("portgame"):
-            if d and not harbor.nav.clear(old,position(player)):player["x"],player["y"]=old
+            if d and not room["portgame"].nav.clear(old,position(player)):player["x"],player["y"]=old
         elif d>0 and not deck_clear(room,old,position(player),RADIUS-3):
             player["x"],player["y"]=old
     if room.get("battle") and room["battle"].magic.crossed(old,position(player),19):
@@ -1626,6 +1587,7 @@ def apply_lifesteal(room,attacker,lost,now):
 
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
+    if attacker and room.get("portgame") and not room["portgame"].boarded:return
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"] or heroes.shadowstep(victim,combat_time(room)):return
     if heroes.active(victim,"astra",combat_time(room)):return
@@ -2372,7 +2334,7 @@ def advance_bot_shot(room, shot, dt, now):
 
 
 def respawn_spot(room,p):
-    if room["mode"]=="harbor":return harbor.PORTS[p["port"]]
+    if room["mode"]=="harbor":return room["portgame"].spawn(p)
     mode=room["mode"]
     spots=TEAM_SPAWNS[p["team"]] if mode=="ctf" else HILL_START if mode=="hill" else spawns(room)
     living=[q for q in room["players"].values() if q is not p and q["alive"]]
@@ -2716,6 +2678,7 @@ def update_match(room, dt, now):
     if room["phase"]=="play":
         now=combat_time(room,real)
         dt=max(0,now-combat_time(room,real-dt))
+        if room.get("portgame"):room["portgame"].tick(now)
         if not room.get("portgame") and not room["overtime"] and real>=room["deadline"]+3:
             rows=ranking(room)
             if room["mode"]=="hill" and len(rows)>1 and round(rows[0]["objective"],2)==round(rows[1]["objective"],2):

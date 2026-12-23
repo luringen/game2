@@ -37,13 +37,16 @@ void main(){
 
 const resolve=header+outputTransform+`
 uniform highp sampler2D glow;
+uniform bool moored;
 void main(){
-  vec3 light=decodeLight(texelFetch(scene,ivec2(gl_FragCoord.xy),0).rgb);
+  vec4 pixel=texelFetch(scene,ivec2(gl_FragCoord.xy),0);
+  vec3 light=decodeLight(pixel.rgb);
   vec2 st=(gl_FragCoord.xy+vec2(offset))*.5/vec2(textureSize(glow,0));
   // Hardware trilinear reconstruction blends six mip levels with three taps.
   vec3 spill=1.44*textureLod(glow,st,.83).rgb+1.56*textureLod(glow,st,2.45).rgb+
              textureLod(glow,st,4.22).rgb;
-  result=vec4(display(tone(light+gain_bloom*spill)),1.);
+  float coverage=moored?pixel.a:1.;
+  result=vec4(display(tone(light+gain_bloom*spill))*coverage,coverage);
 }`;
 
 // The coarsest glow texel covers 2 * 2^5 scene pixels. Anchor all six
@@ -66,6 +69,7 @@ export function makeBloom(gl){
   }
   const down=program(extract),up=program(resolve);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
+  const mooring=gl.getUniformLocation(up,"moored");
   gl.uniform1i(gl.getUniformLocation(up,"glow"),4);
   const target=gl.createFramebuffer(),scene=gl.createTexture(),glow=gl.createTexture();
   function allocate(w,h,mips){
@@ -77,7 +81,7 @@ export function makeBloom(gl){
     if(mips)gl.texParameteri(tex,gl.TEXTURE_MAX_LEVEL,lastLevel);
   }
   let width=0,height=0;
-  return (x,y,spanX,spanY)=>{
+  return (x,y,spanX,spanY,moored)=>{
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const [dx,dy,u,v]=bloomGrid(Math.round(x*w/spanX),Math.round(y*h/spanY),w,h);
     const resize=w!==width||h!==height;
@@ -103,6 +107,7 @@ export function makeBloom(gl){
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.viewport(0,0,w,h);
     gl.useProgram(up);
+    gl.uniform1i(mooring,moored?1:0);
     gl.uniform2i(upOffset,dx,dy);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);

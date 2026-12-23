@@ -735,7 +735,7 @@ function bytes(source){
 // the floor. Keep the top registered over the collider while adding thickness.
 function buildInterior(room,mesh){
   const {quad,block,lamp,column,line}=mesh;
-  const {kind,width,height,layout}=room;
+  const {kind,width,height}=room;
   const rect=(x,y,w,h,z)=>{
     const at=(u,v)=>[u,v+z*RISE,z];
     const points=[at(x,y),at(x+w,y),at(x+w,y+h),at(x,y+h)];
@@ -770,24 +770,6 @@ function buildInterior(room,mesh){
     }
   }
   rect(room.x,room.y,width,height,0);
-  if(kind==="harbor"){
-    // The island map has transparent water. Give the irregular shoreline,
-    // the basin, the piers and the four moorings their actual vertical faces.
-    for(const ring of [layout[7].basin,...layout[0]]){
-      for(let i=0;i<ring.length;i++){
-        const [x,y]=ring[i],[u,v]=ring[(i+1)%ring.length];
-        quad([x,y,-106],[u,v,-106],[u,v,0],[x,y,0],stone,granite);
-      }
-    }
-    for(const [x,y] of layout[3]){
-      for(const s of sides)for(const d of sides){
-        const u=x+s*304,v=y+d*198;
-        column(u,v,-115,14,12,149,0x54382a,timber);
-        lamp(u,v,34,.86);
-      }
-    }
-    return;
-  }
   if(kind==="dm2"){
     for(const a of hall.walls){relief(...a,35);fittings(...a,35)}
     // Leather rolls above the tufted seats. The buttons and seams

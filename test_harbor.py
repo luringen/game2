@@ -38,14 +38,16 @@ class PortTest(unittest.TestCase):
             self.assertEqual(server.position(p),harbor.PORTS[i])
             self.assertEqual(server.respawn_spot(self.room,p),harbor.PORTS[i])
             self.assertFalse(harbor.walk(*harbor.BASES[i]["chest"]))
+        self.assertFalse(self.sim.valid_gate(*harbor.CENTER))
         self.now+=650
         server.update_match(self.room,.05,self.now)
         self.assertEqual(self.room["phase"],"play")
         self.assertFalse(self.sim.coins or self.room["items"])
-        self.assertEqual(len(self.sim.units),48)
+        self.assertEqual(len(self.sim.units),54)
         self.assertEqual({v["camp"]["id"] for v in self.sim.units},{c["id"] for c in harbor.CAMPS})
         self.assertTrue(all(harbor.walk(v["x"],v["y"]) for v in self.sim.units))
         self.assertFalse(harbor.dry(*harbor.CENTER))
+        self.assertFalse(harbor.dry(*harbor.point(715,325)))
         self.assertNotIn("transfer",harbor.layout()[7])
 
     def encounter(self,role):
@@ -100,12 +102,100 @@ class PortTest(unittest.TestCase):
         for path in harbor.ROUTES:
             for a,b in zip(path,path[1:]):
                 self.assertTrue(harbor.nav.clear(a,b),(a,b))
-        for i,start in enumerate(harbor.PORTS):
-            self.assertTrue(harbor.nav.clear(start,harbor.local(i,1480,560)))
-            self.assertTrue(harbor.nav.route(start,harbor.PORTS[i-1]))
+        for a,b,width in harbor.BRIDGES:
+            self.assertTrue(harbor.nav.clear(a,b),(a,b))
+        for start in harbor.PORTS[1:]:
+            self.assertTrue(harbor.nav.route(start,harbor.PORTS[0]))
+        for gap in [(836,325),(845,533),(616,453),(1060,448),(646,348),(1026,348)]:
+            self.assertFalse(harbor.dry(*harbor.point(*gap)))
+        self.assertEqual(len(harbor.BRIDGES),17)
+
+    def test_random_boarding_after_pve(self):
+        self.assertGreaterEqual(self.game.transfer_at-self.game.start,60)
+        with patch.object(harbor,"uniform",side_effect=[60,143.5]) as roll:
+            game=harbor.Harbor(self.room)
+            self.room["portgame"]=self.sim.port=game
+            start=game.start
+            self.assertIsNone(game.snapshot(start+54)["left"])
+            self.assertEqual(game.snapshot(start+56)["left"],4)
+            game.tick(start+59.99)
+            self.assertFalse(game.boarded)
+            self.assertNotIn(self.b,list(self.sim.targets(self.a)))
+            self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
+            game.tick(start+60)
+            self.assertTrue(game.boarded)
+            self.assertIn(self.b,list(self.sim.targets(self.a)))
+            self.assertNotIn(self.sim.units[0],list(self.sim.targets(self.a)))
+            self.assertTrue(self.sim.hit(self.a,self.b,10,"a",0))
+            end=start+60+harbor.PVP_DURATION
+            game.tick(end)
+            self.assertFalse(game.boarded)
+            self.assertEqual(game.transfer_at,end+143.5)
+            game.tick(end+143)
+            self.assertFalse(game.boarded)
+            game.tick(end+143.5)
+            self.assertTrue(game.boarded)
+            self.assertEqual(roll.call_count,2)
+
+    def test_pvp_transfer_and_return(self):
+        self.a.update(x=self.a["x"]+80,xp=35,wallet=12,hp=90)
+        loc=server.position(self.a)
+        self.a.update(shadow=self.now+300,origin=loc,hook_until=self.now+300,rope=loc)
+        self.sim.projectile(self.a,0,"a",14,600,925,6)
+        self.now=self.game.transfer_at
+        server.update_match(self.room,.05,self.now)
+        self.assertTrue(self.game.boarded)
+        self.assertFalse(self.sim.shots or self.a["shadow"] or self.a["rope"])
+        self.assertEqual(self.game.snapshot(self.now)["left"],harbor.PVP_DURATION)
+        self.assertEqual(self.game.revision,1)
+        self.assertFalse(self.sim.valid_gate(*loc))
+        self.assertTrue(self.sim.valid_gate(*harbor.CENTER))
+        for p in self.room["players"].values():
+            self.assertEqual(server.position(p),server.respawn_spot(self.room,p))
+            self.assertTrue(harbor.on_deck(*server.position(p)))
+            self.assertFalse(harbor.dry(*server.position(p)))
+        self.now+=.2
+        x,y=server.position(self.a)
+        asyncio.run(server.on_state(self.room,self.a,dict(x=x+45,y=y,voyage=0)))
+        self.assertEqual(server.position(self.a),(x,y))
+        self.now+=.2
+        asyncio.run(server.on_state(self.room,self.a,dict(x=x+45,y=y,voyage=1)))
+        self.assertEqual(server.position(self.a),(x+45,y))
+        self.now+=harbor.PVP_DURATION
+        server.update_match(self.room,.05,self.now)
+        self.assertFalse(self.game.boarded)
+        self.assertEqual(self.game.revision,2)
+        self.assertEqual(server.position(self.a),loc)
+        self.assertEqual((self.a["xp"],self.a["wallet"],self.a["hp"]),(35,12,90))
+        self.assertFalse(self.sim.valid_gate(x,y))
+
+    def test_last_player_returns_from_ship(self):
+        self.a["x"]+=90
+        shore=server.position(self.a)
+        now=self.game.transfer_at
+        self.game.tick(now)
+        self.assertTrue(self.game.boarded)
+        for key in list(self.room["players"]):
+            if key!=self.a["id"]:del self.room["players"][key]
+        self.game.tick(now+.1)
+        self.assertFalse(self.game.boarded)
+        self.assertEqual(server.position(self.a),shore)
+        self.assertFalse(self.game.ashore)
+        self.game.tick(now+300)
+        self.assertFalse(self.game.boarded)
+        self.assertIsNone(self.game.snapshot(now+300)["left"])
+
+    def test_flagship_uses_lounge_cover(self):
+        x,y=harbor.layout()[7]["ship"]
+        for a,b,w,h in server.CABIN_COVER:
+            self.assertFalse(harbor.on_deck(x+a+w/2,y+b+h/2))
+        self.assertTrue(harbor.on_deck(x+350,y+670))
+        self.assertFalse(harbor.dry(x+350,y+670))
+        for a,b,r in server.SHIP_BASES:
+            self.assertFalse(harbor.on_deck(x+a,y+b))
 
     def test_clearings(self):
-        self.assertEqual(len({c["id"] for c in harbor.CAMPS}),20)
+        self.assertEqual(len({c["id"] for c in harbor.CAMPS}),22)
         for camp in harbor.CAMPS:
             area=harbor.prepare(camp["boundary"])
             x,y=camp["center"]
@@ -126,9 +216,10 @@ class PortTest(unittest.TestCase):
                 self.assertGreater(p["hook_until"],self.sim.now)
             self.sim.cast(p,"dash",0)
             self.assertGreater(p["dash_end"],self.sim.now)
-            self.sim.push(p,math.pi/2,1200)
+            # Push towards the outer ocean, past the end of each island.
+            self.sim.push(p,-math.pi/2 if i<2 else math.pi/2,3200)
             self.assertTrue(harbor.walk(*server.position(p)))
-            self.assertLessEqual(abs(p["y"]-harbor.PORTS[i][1]),300)
+            self.assertLess(abs(p["y"]-harbor.PORTS[i][1]),2000)
 
     def test_leave_does_not_end_trip(self):
         session={"room":"trip","id":self.a["id"]}
@@ -148,6 +239,8 @@ class PortTest(unittest.TestCase):
         room["players"]["one"]=server.new_player(room,"one","one",(0,0))
         server.begin_match(room,"harbor",self.now)
         self.assertEqual(len(room["players"]),1)
+        room["portgame"].tick(room["started"]+harbor.PVE_WINDOW[1])
+        self.assertFalse(room["portgame"].boarded)
         server._setup_match(room,"dm",self.now)
         self.assertNotIn("portgame",room)
         self.assertNotEqual(room["deck"],harbor.WALLS)

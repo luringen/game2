@@ -1726,12 +1726,6 @@ export class Game {
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
     if(nextMode==="harbor"&&place==="arena"){
-      if(this.arenaKey!=="harbor:flagship"){
-        this.arenaArt?.close?.();
-        this.arenaArt=buildRoomCanvas("dm","harbor");
-        finishDeck(this.arenaArt,"dm");
-        this.arenaKey="harbor:flagship";
-      }
       buildPort(this);
       return;
     }
@@ -1885,7 +1879,7 @@ export class Game {
     const seq=++this.sequence;
     this.sentStates[seq%32]={seq,at:performance.now(),x:Math.round(p.x),y:Math.round(p.y),seat:p.seat,scene:this.room};
     this.net.send({
-      t: "state",seq, life:p.life,
+      t: "state",seq, life:p.life,voyage:this.port?.revision,
       x: Math.round(p.x),
       y: Math.round(p.y),
       a: Math.round(p.angle * 1000) / 1000,
@@ -2056,7 +2050,11 @@ export class Game {
       return;
     }
     const next=msg.match?.phase;
-    const transition=next!==this.phaseName;
+    const crossing=this.port&&msg.match?.port&&msg.match.port.revision!==this.port.revision;
+    const transition=next!==this.phaseName||crossing;
+    if(crossing){
+      this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];
+    }
     const seen = new Set();
     for (const p of msg.players || []) {
       seen.add(p.id);
@@ -2067,6 +2065,11 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
+      if(crossing){
+        f.x=f.tx=p.x;f.y=f.ty=p.y;f.shore=[p.x,p.y];
+        f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=null;
+        f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
+      }
       if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){
         if(p.hero?.disoriented)sampleRemote(f,p,this.time,!f.hero?.disoriented);
         else{
@@ -3473,7 +3476,7 @@ export class Game {
     else if(this.room.temple){
       if(!this.v2)outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
     }
-    else if ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || this.port || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height) {
+    else if (!this.port && ((dm&&(left<560||left+halfW*2>2290||top<DM_EDGE||top+halfH*2>height-DM_EDGE)) || left < inset || top < 0 || view.camX+halfW > inset+width || view.camY+halfH > height)) {
       drawOffshore(ctx,left,top,halfW*2,halfH*2,this.calm ? 0 : this.time,this);
       tideSky(ctx,this.sky,left,top,halfW*2,halfH*2);
       seaSpray(ctx,this,left,top,halfW*2,halfH*2);

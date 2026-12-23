@@ -233,16 +233,18 @@ function initialize(canvas,gl,images,wick,dispose){
     positions.fill(0);
     if(!g.calm&&g.detail){
       let j=0;
+      const [ox,oy]=g.port?g.layout[7].ship:[0,0];
       for(const b of g.shotLights){
-        if(b.x<x-150||b.x>x+w+150||b.y<y-150||b.y>y+h+150)continue;
+        const px=b.x-ox,py=b.y-oy;
+        if(px<x-150||px>x+w+150||py<y-150||py>y+h+150)continue;
         const rgb=parseInt(shotColor(b).slice(1),16);
-        positions.set([b.x,b.y,b.weapon==="sniper"?130:82,1],4*j);
+        positions.set([px,py,b.weapon==="sniper"?130:82,1],4*j);
         colors.set([rgb>>16,(rgb>>8)&255,rgb&255],3*j);
         if(++j===4)break;
       }
     }
     if(ship){
-      world.ship.draw(x,y,w,h,t,positions,colors,g.time,g.vaultOpen);
+      world.ship.draw(x,y,w,h,t,positions,colors,g.time,g.vaultOpen,!!g.port);
       gl.useProgram(main);
     }else{
       gl.uniform4f(view,x,y,w,h);

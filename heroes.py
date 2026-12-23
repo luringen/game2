@@ -309,18 +309,19 @@ class Arena:
         self.api.broadcast(self.room,dict(t="hero",kind=kind,**data))
 
     def targets(self,p,include_dodge=False):
-        if not self.practice:
+        if self.port and self.port.boarded and p.get("npc"):return
+        if not self.practice and (not self.port or self.port.boarded or p.get("npc")):
             for v in self.room["players"].values():
                 if v is p or not v["alive"] or v["safe"]>self.now:continue
                 if shadowstep(v,self.now) or active(v,"astra",self.now):continue
                 if p.get("npc") and v.get("hidden",0)>self.now:continue
                 if include_dodge or not v["dodge"]:yield v
-        if not p.get("npc"):
+        if not p.get("npc") and not (self.port and self.port.boarded):
             for v in self.units:
                 if v["hp"]>0:yield v
 
     def water(self,x,y,r):
-        return not self.api.harbor.dry(x,y) if self.port else self.api.in_lagoon(x,y,r,"dm")
+        return not self.port.dry(x,y) if self.port else self.api.in_lagoon(x,y,r,"dm")
 
     def blocked(self,x,y,r=5):
         if self.magic.wall((x,y),r):return True
@@ -342,6 +343,9 @@ class Arena:
 
     def hit(self,p,v,damage,slot,a):
         now=self.now
+        if self.port:
+            pvp=not p.get("npc") and not v.get("npc")
+            if pvp!=self.port.boarded:return False
         if v["hp"]<=0 or shadowstep(v,now):return False
         if self.api.allies(p,v):return False
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
@@ -396,6 +400,23 @@ class Arena:
         self.barrels=[b for b in self.barrels if b["p"] is not p]
         self.zones=[z for z in self.zones if z["p"] is not p]
 
+    def break_travel(self):
+        # A forced Harbor transfer invalidates destinations and attacks from
+        # the previous play area. Preserve progression, HP and cooldowns.
+        for group in (self.shots,self.barrels,self.zones,self.magic.effects,self.magic.links,
+                      self.magic.walls,self.previous_targets):
+            group.clear()
+        for v in self.units:
+            v.update(caught=None,wind=0)
+        for p in self.room["players"].values():
+            for name in ("dive","darkfall","disorient","pull","step_end"):
+                p.pop(name,None)
+            if p.get("timeline") is not None:p["timeline"].clear()
+            p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
+                     hook_until=0,dash_end=0,dodge=False,jump_until=0,rift_busy=0,root=0,
+                     stun_end=0,vortex_end=0,wrath_end=0,blade=None,blade_busy=0,air=0,
+                     flight_end=0,storm_end=0,scope_end=0,rounds=0,recasts=[])
+
     def start_cooldown(self,p,slot,delay):
         # The lounge and range waive ability cooldowns, including scoped rounds.
         if not self.practice:p["cd"][slot]=self.now+delay
@@ -424,7 +445,7 @@ class Arena:
     def valid_gate(self,x,y):
         if self.blocked(x,y,20):return False
         if self.ship:return True
-        if self.port:return self.api.harbor.walk(x,y)
+        if self.port:return self.port.walk(x,y)
         lo,hi=self.api.horizontal_limits(self.room["mode"])
         margin=self.api.WALL+20
         return (lo+20<=x<=hi-20 and margin<=y<=self.api.arena_height(self.room)-margin
@@ -580,8 +601,8 @@ class Arena:
                     p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:
-                    if not self.api.harbor.dry(x,y):water=True
-                    elif water and self.api.harbor.walk(x,y):
+                    if not self.port.dry(x,y):water=True
+                    elif water and self.port.walk(x,y):
                         p.update(x=x,y=y,root=now+.2)
                         break
             else:return
@@ -865,7 +886,7 @@ class Arena:
                 for i in range(1,steps+1):
                     tx,ty=arcana.point(pos(p),a,distance*i/steps)
                     if self.port:
-                        if not self.api.harbor.nav.clear((x,y),(tx,ty)):break
+                        if not self.port.nav.clear((x,y),(tx,ty)):break
                     elif not self.ship:
                         lo,hi=self.api.horizontal_limits(self.room["mode"])
                         if not (lo+20<=tx<=hi-20 and self.api.WALL+20<=ty<=self.api.arena_height(self.room)-self.api.WALL-20):break
@@ -1169,7 +1190,7 @@ class Arena:
         return True
 
     def rewind_clear(self,x,y):
-        if self.port:return self.api.harbor.walk(x,y)
+        if self.port:return self.port.walk(x,y)
         if self.ship:
             return not self.blocked(x,y,20)
         if self.room["mode"]!="dm":
@@ -1207,7 +1228,7 @@ class Arena:
         def valid(x,y):
             if self.practice:
                 return not self.blocked(x,y,21)
-            if self.port:return self.api.harbor.walk(x,y)
+            if self.port:return self.port.walk(x,y)
             return not self.blocked(x,y,21) and not self.water(x,y,21)
         x,y=pos(p)
         if valid(x,y):return

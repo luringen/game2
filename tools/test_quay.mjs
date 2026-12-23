@@ -60,14 +60,9 @@ for(const {cx,cy} of DM_PLATFORMS)for(const dx of [-width/2,width/2])for(const d
 // registered over their original world rectangle, even with a negative origin.
 for(const [kind,x,y,width,height] of [
   ["hub",0,0,4320,1340],["dm2",-160,-340,4028,3174],
-  ["ctf",0,0,2800,1344],["hill",0,0,2800,1344],["monster",0,0,2440,1344],
-  ["harbor",0,0,5200,4400]
+  ["ctf",0,0,2800,1344],["hill",0,0,2800,1344],["monster",0,0,2440,1344]
 ]){
-  const layout=[];
-  layout[0]=[[[24,24],[38,16],[42,37]]];
-  layout[3]=[[480,390]];
-  layout[7]={basin:[[36,84],[76,85],[57,46]]};
-  const mesh=buildQuay(null,{kind,x,y,width,height,layout});
+  const mesh=buildQuay(null,{kind,x,y,width,height});
   if(kind==="hub"){
     const materials=new Set(),motion=new Set(),portal=HUB_MAPS[0];
     const [x0,,span]=cabin.walls[0],blocks=hubBlocks();
