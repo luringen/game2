@@ -3445,6 +3445,7 @@ export class Game {
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
+    let lounge3D=false;
     this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
     else if(this.room.temple){
@@ -3463,6 +3464,12 @@ export class Game {
         if(inset)hull(ctx,this.calm?0:this.time);
         if(this.grounded){
           drawCabinEnds(ctx,left,left+2*halfW,this.calm?0:this.time);
+          // The header beam rises above the walkable deck. Clip actors to
+          // the hull only after projecting the roof and the rear windows.
+          ctx.save();
+          ctx.beginPath();ctx.rect(989,-156,width-989,height+156);ctx.clip();
+          lounge3D=!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
+          ctx.restore();
           ctx.beginPath();ctx.rect(1030,0,width-1030,height);
         }
         else if(this.place==="hub")cabinOutline(ctx,width);
@@ -3470,10 +3477,10 @@ export class Game {
         ctx.clip();
       }
     }
-    if(!indoor&&!this.port&&!this.v2){
+    if(!indoor&&!this.port&&!this.v2&&!lounge3D){
       const world=!dm&&this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
       if(!world)ctx.drawImage(this.room,dm?DM_X:0,0);
-      else if(this.grounded)drawCabinEnds(ctx,left,left+2*halfW,this.calm?0:this.time);
+      else if(this.grounded)lounge3D=true;
     }
     if(dm){
       const world={left,top,right:left+2*halfW,bottom:top+2*halfH},t=this.calm?0:this.time;
@@ -3492,10 +3499,10 @@ export class Game {
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90,this.room.temple?.cargo,this.v2);
     }
 
-    if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
+    if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2,lounge3D);
     floorFX(ctx,this,drawCharacter);
     if(!indoor&&!this.port&&!this.room.temple)drawBeachLife(ctx, {
-      grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
+      grounded:this.grounded,lounge3D,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,
       place: this.place,

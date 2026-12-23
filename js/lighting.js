@@ -166,7 +166,7 @@ function deckReflections(c,t,detail,visible,sky){
   c.restore();
 }
 
-export function lightDeck(c,g,left,top,w,h){
+export function lightDeck(c,g,left,top,w,h,lounge3D=false){
   if(g.room.temple)return templeLight(c,g,left,top,w,h);
   const origin=g.mode==="dm"&&g.place==="arena"?DM_X:0;
   const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=origin+g.room.width/2;
@@ -182,7 +182,19 @@ export function lightDeck(c,g,left,top,w,h){
     sky.addColorStop(0,hub?"#040a2283":deck?"#03071c63":night?"#12083073":phase?"#06202e42":"#ffe1a134");
     sky.addColorStop(.55,deck?"#0709211f":night?"#30123833":hub?"#06091e55":"#ffd89108");
     sky.addColorStop(1,hub?"#050920a3":deck?"#09051d62":night?"#050f3066":"#07204a41");
-    c.fillStyle=sky;c.fillRect(left,top,w,h);
+    c.fillStyle=sky;
+    if(lounge3D){
+      // Crossfade onto the original practice lighting over the passage.
+      if(left+w>2620){
+        c.save();
+        if(left<2800)for(let i=0;i<18;i++){
+          c.globalAlpha=(i+.5)/18;
+          c.fillRect(2620+i*10,top,10,h);
+        }
+        c.restore();
+        c.fillRect(2800,top,g.room.width-2800,h);
+      }
+    }else c.fillRect(left,top,w,h);
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
   if(!hub&&g.mode==="dm")deckReflections(c,t,q,visible,phase);

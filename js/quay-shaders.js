@@ -1,3 +1,4 @@
+import {loungeMotion,loungeSurface} from "./lounge-shaders.js";
 import {RISE} from "./quay-geometry.js";
 
 // Off-centre orthographic projection. Camera looks down and north along
@@ -28,6 +29,7 @@ layout(location=3) in vec3 color;
 layout(location=4) in vec2 surface;
 uniform vec4 view;
 uniform int broken;
+uniform bool lounge;
 uniform float time;
 out vec3 pos,N,base;
 out vec2 uv;
@@ -46,6 +48,8 @@ void main(){
       p.y+=sin(st.y*3.14159)*(5.*sin(t*2.7+st.y*7.+st.x*5.)+2.*sin(t*5.+st.x*19.));
     }
   }
+
+  ${loungeMotion}
   if(kind==6)p.z+=1.9*sin(dot(p.xy,vec2(.018,.031))+t*1.6)+1.2*sin(p.x*.06-t);
   pos=p;N=normal;base=color;uv=st;
   vec2 ground=p.xy-vec2(0.,p.z*rise);
@@ -135,6 +139,7 @@ vec3 bay(vec2 p,float lit){
   sea+=vec3(.51,.89,1.)*exp(-abs(spume-43.+4.*a)*.17)*(.18+.7*crest);
   return mix(far*.91,sea,smoothstep(52.,109.,farPlane.y+5.*a));
 }
+${loungeSurface}
 void main(){
   vec2 p=pos.xy-vec2(0.,rise*pos.z);
 
@@ -142,6 +147,8 @@ void main(){
   vec3 rgb;
   if(kind==6){
     rgb=bay(p,sun);
+  }else if(lounge&&kind!=10&&(pos.x<2800.||kind==7)){
+    rgb=saloon(p,sun);
   }else if(kind==12){
     float down=uv.y*1.2+time*.84;
     vec2 sampleUV=vec2(uv.x+.019*sin(21.*down+17.*uv.x),down);

@@ -1,0 +1,637 @@
+import {cabin} from "./cabin.js";
+import {HUB_MAPS,REFIT_TV} from "./map.js";
+
+// The coordinates at the foot of each fixture come from the collision map.
+// Positive Z is up. Nothing in this mesh adds a movement obstacle.
+const {sin,cos,PI}=Math,tau=2*PI,sides=[-1,1];
+const stone=0,metal=1,wood=2,lumen=3,velvet=4,oak=5,rug=7,enamel=8,flag=9,
+  bay=11,sign=12,hide=13,gate=14,fire=15,bulb=16,gem=17,pine=18,wick=19;
+const umber=0x613720,ebony=0x281821,iron=0x28232b,brass=0x956139,gold=0xe6a24d,
+  slate=0x58505a,teal=0x134448,wine=0x521c39;
+const uv=[[0,0],[1,0],[1,1],[0,1]];
+const blend=(a,b,t)=>a.map((p,i)=>p+t*(b[i]-p));
+const along=(p,h)=>[p[0],p[1],p[2]+h];
+
+export function furnishLounge(mesh){
+  const {quad,block,line,tube,column,rope,lamp,lights,moving}=mesh;
+  let seed=127;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function paint(x,y,w,d,z,m,art=null){
+    const map=art?uv.map(([u,v])=>[(art[0]+u*art[2])/2048,(art[1]+v*art[3])/2048]):uv;
+    quad([x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z],0xffffff,m,map);
+  }
+  function face(x,y,z,w,h,m,art=null,color=0xffffff){
+    const map=art?uv.map(([u,v])=>[(art[0]+u*art[2])/2048,(art[1]+v*art[3])/2048]):uv;
+    quad([x-w/2,y,z+h],[x+w/2,y,z+h],[x+w/2,y,z],[x-w/2,y,z],color,m,map);
+  }
+  function ball(x,y,z,r,d,h,c,m=metal,n=9,rows=6){
+    const point=(i,j)=>{
+      const a=i*tau/n,t=j*PI/rows-PI/2;
+      return [x+r*cos(a)*cos(t),y+d*sin(a)*cos(t),z+h*sin(t)];
+    };
+    for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
+      quad(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),c,m);
+    }
+  }
+  function scroll(at,n,r,c,m=metal){
+    let a=at(0);
+    for(let i=1;i<=n;i++){
+      const b=at(i/n);
+      line(a,b,typeof r==="number"?r:r(i/n),c,m);a=b;
+    }
+  }
+  function anchor(x,y,z,r){
+    const at=(u,v)=>[x+u*r,y,z+v*r];
+    line(at(0,-.8),at(0,.62),r*.077,gold);
+    line(at(-.5,.32),at(.5,.32),r*.081,gold);
+    scroll(t=>at(.18*cos(t*tau),.79+.18*sin(t*tau)),13,r*.064,gold);
+    for(const s of sides){
+      scroll(t=>at(s*t*.84,-.8+.41*t*t),10,r*.084,gold);
+      tube(at(s*.72,-.5),at(s*.91,-.22),.19*r,0,gold);
+    }
+  }
+  function bevel(x,y,z,w,d,h,r,c,m,angle=0){
+    const pt=(i,q,k)=>{
+      const [u,v]=[[-1,1],[-1,-1],[1,-1],[1,1]][i>>1];
+      const a=u*(w/2-q-(i%2===(i>>1)%2?r:0)),b=v*(d/2-q-(i%2!==(i>>1)%2?r:0));
+      return [x+a*cos(angle)-b*sin(angle),y+a*sin(angle)+b*cos(angle),z+k];
+    };
+    const f=Math.min(2,h*.33);
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8,a=pt(i,0,h-f),b=pt(j,0,h-f),u=pt(i,f,h),v=pt(j,f,h);
+      quad(pt(i,0,0),pt(j,0,0),b,a,c,m);
+      quad(a,b,v,u,c,m);quad(u,v,[x,y,z+h],[x,y,z+h],c,m);
+    }
+  }
+  // Segmental arches with independently bevelled voussoirs and an exposed soffit.
+  function arch(x,y,z,rx,rz,r,d,col,material=metal,count=23){
+    for(let i=0;i<count;i++){
+      const point=(t,k,b)=>{
+        const a=PI*(i+t)/count;
+        return [x+(rx+k)*cos(a),y+b,z+(rz+k)*sin(a)];
+      };
+      const a=point(.014,0,0),b=point(.986,0,0),e=point(.986,r,0),f=point(.014,r,0);
+      quad(a,b,e,f,i%2||material===metal?col:0x514246,material);
+      quad(a,f,point(.014,r,-d),point(.014,0,-d),col,material);
+      quad(b,e,point(.986,r,-d),point(.986,0,-d),col,material);
+      quad(f,e,point(.986,r,-d),point(.014,r,-d),col,material);
+      quad(a,b,point(.986,0,-d),point(.014,0,-d),col,material);
+      if(r>=10)line(a,b,.95,brass);
+    }
+  }
+  function barrel(x,y,z,r){
+    const at=(v,a)=>[x+r*(.9+.105*sin(v*PI))*cos(a),y+r*(.9+.105*sin(v*PI))*sin(a),z+2.35*r*v];
+    for(let j=0;j<16;j++)for(let i=0;i<3;i++){
+      const a=tau*j/16,b=tau*(j+.98)/16;
+      quad(at(i/3,a),at(i/3,b),at((i+1)/3,b),at((i+1)/3,a),j%3?umber:0x795335,wood);
+    }
+    for(const v of [.04,.21,.76,.96]){
+      const r1=r*(.94+.1*sin(v*PI));
+      column(x,y,z+v*r*2.35,r1,r1,3,iron,metal,16);
+      column(x,y,z+v*r*2.35+3,r1,r1,1,brass,metal,16);
+    }
+    column(x,y,z+2.32*r,r*.88,r*.88,1,0x563222,wood,16);
+  }
+  function candle(x,y,z,h){
+    for(const [a,r,s,l] of [[0,9,10,3],[3,9,4,4],[7,4,4,6],[13,4,8,2],[15,8,8,2]]){
+      column(x,y,z+a,r,s,l,gold,metal,12);
+    }
+    column(x,y,z+17,5.1,4.7,h,0xffdca4,velvet,12);
+    const top=z+17+h;
+    column(x,y,top,.89,.86,4,iron);
+    tube([x,y,top+2],[x+1,y,top+15],3.7,0,0xffda73,wick,9);
+    ball(x,y,top+3,3.8,3.8,4,0xffd766,wick,7,4);
+  }
+  function tome(x,y,z,w,d,a,c){
+    block(x,y,z,w,d,2,brass,metal,a);
+    block(x,y,z+2,w-2,d-2,7,0xc79964,velvet,a,1);
+    block(x,y,z+9,w,d,3,c,velvet,a,1);
+    const pt=(u,v)=>[x+u*cos(a)-v*sin(a),y+u*sin(a)+v*cos(a),z+12];
+    for(const s of sides){
+      line(pt(s*(w/2-3),3-d/2),pt(s*(w/2-3),d/2-3),.95,gold);
+      line(pt(3-w/2,s*(d/2-3)),pt(w/2-3,s*(d/2-3)),.95,gold);
+      line(pt(0,7*s),pt(6,0),.95,gold);line(pt(0,7*s),pt(-6,0),.95,gold);
+    }
+    line(pt(-w/2,1-d/2),pt(-w/2,d/2-1),3.2,c,velvet);
+  }
+  function pillar(x,y,h,w){
+    block(x,y,0,w,w,h,0x432a21,wood,0,3);
+    for(const d of sides){
+      block(x+d*w*.31,y+w*.5,0,w*.13,6,h,0x583524,wood,0,1.3);
+      line([x+d*w*.4,y+w*.5,0],[x+d*w*.4,y+w*.5,h],.92,brass);
+    }
+    for(const [a,b,k,c,m] of [[0,13,16,iron,metal],[13,6,12,brass,metal],[19,19,7,umber,wood],[38,5,11,gold,metal],
+      [h-48,6,7,gold,metal],[h-42,18,13,umber,wood],[h-24,5,21,brass,metal],[h-19,19,18,iron,wood]]){
+      block(x,y,a,w+k,w+k,b,c,m,0,1.35);
+    }
+    for(const z of [55,h-63]){
+      block(x,y,z,w+4,w+4,11,iron,metal,0,1);
+      for(const s of sides)ball(x+s*w*.31,y+w/2+2,z+5,2.4,2.4,2.4,gold,metal,6,4);
+    }
+  }
+  function sconce(x,y,z,k=1){
+    const a=[x,y,z+72*k],b=[x,y+31*k,z+72*k];
+    line(a,b,3.1,brass);
+    line(along(a,-20*k),b,1.8,gold);
+    line(b,along(b,-30*k),1.5,gold);
+    lamp(b[0],b[1],z,k);
+    for(const s of sides)line([x+s*7*k,b[1]+6*k,z+5*k],[x+s*7*k,b[1]+6*k,z+28*k],1.2,iron);
+  }
+  function plaque(x,y,z,w,i){
+    block(x,y,z,w,15,38,brass,metal,0,3);
+    block(x,y+3,z+2,w-4,14,34,iron,metal,0,2);
+    face(x,y+11,z+3,w-7,32,sign,[1756,1530+i*78,286,42]);
+    for(const s of sides)ball(x+s*(w/2-8),y+12,z+19,2.5,2,2.5,gold,metal,6,4);
+  }
+  paint(1030,0,1770,1340,0,oak);
+  paint(1355,353,930,734,2,rug,[20,18,1860,1468]);
+  paint(2328,553,604,154,2,rug,[16,1518,1208,308]);
+  // A narrow brass sill follows the room seam. No raised tread crosses the lane.
+  for(const x of [2618,2630,2638]){
+    block(x,620,0,3,457,1.1,x===2630?iron:brass,metal);
+  }
+  for(const y of [353,875]){
+    pillar(2611,y,146,32);
+    lamp(2611,y,146,.92);
+  }
+  // Rear wall, a row of tide windows, and a beam held by iron clamps.
+  block(1820,198,-10,1580,48,540,0x241815,wood);
+  for(let i=0;i<40;i++){
+    block(1050+i*39.4,225,0,38.5,19,355,i%3?0x442721:0x372323,wood,0,1);
+  }
+  block(1820,270,0,1570,24,24,0x37201d,wood,0,2);
+  block(1820,270,23,1570,25,4,brass,metal);
+  for(const [x,w] of [[1593,144],[1746,144],[1899,144],[2052,144],[2301,139]]){
+    face(x,238,143,w,142,bay);
+    block(x,251,141,w+9,29,9,umber,wood,0,2);
+    arch(x,258,229,w/2-4,53,9,21,0x402213,wood,15);
+    arch(x,259,229,w/2-6,51,2,18,brass);
+    for(const s of sides)block(x+s*(w/2+1),247,138,10,23,93,0x442e26,wood,0,1.8);
+  }
+  for(const x of [1059,1472,2164,2591]){
+    pillar(x,269,320,46);
+    for(const s of sides)scroll(t=>[x+s*(22+90*t*t),280,218+86*(2*t-t*t)],13,10,0x542f20,wood);
+    sconce(x,294,171,1.25);
+  }
+  block(1820,260,327,1584,51,39,0x4e2e25,wood,0,3);
+  block(1820,260,326,1584,53,4,brass,metal);
+  for(let x=1127;x<2610;x+=169){
+    block(x,261,322,24,57,46,iron,metal,0,3);
+    for(const d of sides){
+      block(x+d*10,261,323,3,59,44,brass,metal,0,1);
+      for(const z of [330,358])ball(x+d*6,290,z,2.5,2,2.5,gold,metal,6,4);
+    }
+  }
+  for(const d of sides){
+    scroll(t=>[1820+d*(68+205*t),319,217+9*sin(t*PI*2.)],25,.96,brass);
+    scroll(t=>[1820+d*(298-20*t),317,218-16*sin(t*PI*.5)],12,1.9,gold);
+  }
+  for(const x of [1060,2610]){
+    const sections=x===2610?[[0,374],[854,1240]]:[[0,1240]];
+    for(const [a,b] of sections){
+      block(x,(a+b)/2,0,x===2610?30:60,b-a,67,0x462920,wood,0,2);
+      for(const d of sides)block(x+d*(x===2610?14:28),(a+b)/2,66,3,b-a,4,brass,metal,0,1);
+      block(x,(a+b)/2,66,x===2610?23:47,b-a,6,0x331d17,wood,0,2);
+      for(let j=b-19;j>a;j-=224){
+        pillar(x,j,93,x===2610?28:41);
+        if(x===1060&&j>320)lamp(x+42,j,58,.92);
+      }
+    }
+  }
+  // Carved return along the port side, bridging the keel to the old stern.
+  for(const y of [216,484,708,932,1156]){
+    for(const side of sides){
+      const curve=t=>[1056-39*sin(t*PI),y+side*(4+104*t),86-20*t];
+      scroll(curve,19,7,0x563623,wood);
+      scroll(t=>along(curve(t),6.4),19,1.1,brass);
+      for(let j=1;j<5;j++)ball(...along(curve(j*.2),7),2.6,2.6,2,gold,metal,6,3);
+    }
+    block(1058,y,86,59,23,10,iron,metal,0,2);
+    for(const d of sides)column(1058+d*19,y,96,3,2,2,gold,metal,7);
+  }
+  for(const [a,b] of [[1075,1450],[2190,2560]]){
+    rope([a,290,285],[b,290,285],65,3.1);
+    rope([a,291,286],[b,291,286],54,1.3);
+  }
+  for(const x of [1117,2488]){
+    line([x-51,262,243],[x+51,262,243],3,brass);
+    moving(-1);
+    for(let i=0;i<20;i++){
+      const at=t=>[x+84*(t-.5),264+6*cos(14*t),64+42*Math.abs(2*t-1)];
+      const a=i/20,b=(i+1)/20;
+      quad([at(a)[0],at(a)[1],243],[at(b)[0],at(b)[1],243],at(b),at(a),0xffffff,flag,[[a,0],[b,0],[b,1],[a,1]]);
+    }
+    moving(0);
+  }
+  // The sign remains a live display. Its header and armature are solid.
+  const X=REFIT_TV.x+REFIT_TV.w/2;
+  block(X,299,6,596,10,218,0x39211a,wood,0,4);
+  block(X,305,9,598,7,212,brass,metal,0,2);
+  block(X,308,13,591,4,205,0x101521,metal);
+  face(X,311,115,580,105,sign,[0,1844,1192,202]);
+  for(const z of [11,115,220])line([X-294,311,z],[X+294,311,z],2.2,brass);
+  for(const d of sides){
+    for(const z of [20,111,208]){
+      block(X+d*292,310,z-10,15,7,21,brass,metal,0,1);
+      ball(X+d*291,314,z,3,3,3,gold);
+    }
+  }
+  // Rear exit and practice corridor have identical boundaries to hubBlocks.
+  for(const y of [537,730]){
+    pillar(2339,y,46,15);pillar(2596,y,46,15);
+  }
+  for(const x of [2372,2557])column(x,538,0,4,3,43,brass);
+  plaque(2465,542,18,207,1);
+  plaque(2756,540,18,142,2);
+  for(const x of [1106,1348,1572,1850,2100,2360,2561]){
+    pillar(x,1280,56,39);lamp(x,1280,56,.85);
+  }
+  block(1830,1287,0,1560,79,31,0x36211b,wood,0,3);
+  for(const x of [1200,2457])barrel(x,1211,0,21);
+  // Hearth ashlar, brass lintel, firebrick lining and grate.
+  const fx=cabin.walls[0][0]+cabin.walls[0][2]/2;
+  for(let i=0;i<8;i++){
+    block(fx+(i-3.5)*39,308,0,38.5,91,14,slate,stone,0,1.3);
+    block(fx+(i-3.5)*39,338,0,38.5,33,16,0x806253,stone,0,1.4);
+  }
+  block(fx,253,12,284,49,164,0x332333,stone,0,2);
+  for(let j=0;j<9;j++)for(let i=0;i<7;i++){
+    block(fx+(i-3)*34+(j%2)*16,279,17+15*j,33,8,14,0x593426,stone,0,1.6);
+  }
+  for(const s of sides){
+    const u=fx+132*s;
+    pillar(u,303,167,25);
+    for(let i=0;i<4;i++)block(fx+s*95,298,16+18*i,22,44,17.4,0x58413a,stone,0,1.7);
+    line([u,319,52],[u,319,122],2,gold);
+    scroll(t=>[fx+s*(21+85*t),325,148+13*sin(6.7*t)-10*t],16,2.1,brass);
+  }
+  arch(fx,321,87,84,48,21,42,slate,stone,13);
+  arch(fx,323,87,82,46,3,33,brass);
+  block(fx,308,167,301,36,11,0x52382a,wood,0,2);
+  block(fx,324,176,302,9,3,brass,metal,0,1.4);
+  for(const s of sides){
+    for(let i=0;i<5;i++){
+      const u=fx+s*(40+i*18);
+      ball(u,327,170,1.8,1.9,1.8,gold,metal,7,4);
+    }
+    scroll(t=>[fx+s*(16+76*t),329,150+7*sin(t*8.2)],19,1.4,gold);
+    scroll(t=>[fx+s*(96-11*t*cos(t*6)),329,156+10*t*sin(t*6)],14,1.7,brass);
+  }
+  block(fx,308,165,298,36,3,gold,metal,0,1);
+  ball(fx,329,158,14,9,15,gold);
+  for(const s of sides)for(let i=0;i<4;i++){
+    scroll(t=>[fx+s*(6+i*3+t*(10+i*8)+4*sin(t*7)),335,152-(21-5*i)*t+4*sin(8*t+i)],11,t=>2.4-t*1.6,gold);
+  }
+  for(const s of sides)ball(fx+s*5,337,156,2,2,2,iron);
+  for(let i=0;i<5;i++){
+    const u=fx+(i-2)*28;
+    tube([u-15,303,21],[u+18,327,26],9,10,0x502118,wood);
+    tube([u+17,326,26],[u+20,329,26],7,7,0xff6533,bulb);
+  }
+  // Charred billets and coals are in front of the fire, below the grate.
+  face(fx,329,18,154,102,fire);
+  for(let i=0;i<17;i++){
+    const u=fx+(i-8)*8;
+    ball(u,334,22+9*rand(),6,4,4,i%3?0x391b18:0xff6912,i%3?wood:bulb,6,4);
+  }
+  for(const s of sides){
+    line([fx+s*60,336,22],[fx+s*15,337,36],5.2,0x321310,wood);
+    line([fx+s*55,340,23],[fx+s*18,340,35],.8,0xff6533,bulb);
+  }
+  for(const i of [-65,-34,0,34,65]){
+    column(fx+i,340,14,3,3,31,iron);ball(fx+i,340,45,4,4,4,brass,metal,7,4);
+  }
+  line([fx-71,341,34],[fx+71,341,34],4,iron);
+  lights.push([fx,340,44,1.52]);
+  for(const x of [1154,1398])candle(x,344,16,14);
+  for(const d of sides)candle(1204+d*7,297,179,15+d*5);
+  tome(1163,290,179,42,27,.03,teal);tome(1163,290,191,36,23,-.16,wine);
+  for(const x of [1364,1386]){
+    ball(x,289,192,9,9,14,teal);
+    column(x,289,202,4,4,13,gold);column(x,289,210,5,5,3,brass);
+  }
+  // Ship models outside the three panes and a smaller one on the mantel.
+  function vessel(x,y,z,k,mini){
+    const ship=(a,b,h)=>[x+a*k,y+b*k,z+h*k];
+    for(let j=-4;j<4;j++){
+      const keel=(i,v)=>ship(12*i*(.83+v*.17),v*4,v*11+4*(i/4)**4);
+      quad(keel(j,0),keel(j+1,0),keel(j+1,1),keel(j,1),0x241d24,wood);
+      line(keel(j,1),keel(j+1,1),1.2*k,gold);
+      if(!mini)line(ship(j*10,5,6),ship(j*10+3,5,6),1.2,0xffaf50,bulb);
+    }
+    for(let j=-1;j<2;j++){
+      const a=j*23,h=j===0?78:60;
+      line(ship(a,1,7),ship(a,1,h),1.2,umber);
+      line(ship(a,1,h-7),ship(a+(j===1?22:-18),1,12),.55,brass);
+      for(const s of sides){
+        line(ship(a,2,h-19),ship(a+s*9,3,11),.7,0x141221);
+        for(let l=0;l<4;l++){
+          line(ship(a,2,14+4*l),ship(a+s*(8-l),3,14+4*l),.55,0x171421);
+        }
+      }
+      if(!mini)quad(ship(a,1,h),ship(a+10,1,h-1),ship(a+7,2,h-4),ship(a,2,h-4),wine,velvet);
+      for(const b of [h-10,h-27]){
+        line(ship(a-12,1,b),ship(a+10,1,b),.84,brass);
+        quad(ship(a-8,1,b),ship(a+9,1,b),ship(a+7,2,b-14),ship(a-13,2,b-15),mini?0xc9976b:0x1e4150,velvet);
+      }
+    }
+  }
+  vessel(1280,294,179,.91,true);
+  moving(-2);
+  vessel(1742,242,159,1,false);vessel(2048,242,159,.97,false);vessel(1905,242,173,.64,false);
+  moving(0);
+  for(const [x,y,r] of [[1111,324,24],[1142,284,24],[2573,367,24]])barrel(x,y,0,r);
+  // Anchor portal. Concentric voussoirs, a carved keystone and a recessed flow.
+  const px=HUB_MAPS[0].x+HUB_MAPS[0].w/2;
+  for(let i=0;i<3;i++){
+    bevel(px,324-i*7,i*10,242-i*14,94-13*i,10,18,i%2?0x443336:slate,stone);
+    bevel(px,324-i*7,i*10+8,243-i*14,95-13*i,2,18,brass,metal);
+  }
+  face(px,310,25,156,182,gate);
+  for(const s of sides){
+    block(px+s*76,318,27,6,12,93,0x37221c,metal,0,1.4);
+    block(px+s*79,320,29,2.4,12,79,gold,metal,0,.7);
+    block(px+s*89,315,26,38,33,10,gold,metal,0,1.1);
+  }
+  for(const r of [69,72])arch(px,320,118,r,r+6,1.2,13,iron);
+  for(const s of sides){
+    const x=px+s*89;
+    for(let i=0;i<4;i++)block(x,295,30+i*22,29,53,21,0x50443e,stone,0,1.8);
+    for(const z of [29,51,110])block(x,296,z,39,58,8,brass,metal,0,1.5);
+    block(x,323,59,19,4,41,iron,metal,0,1);
+    ball(x,327,80,3,3,3,gold);
+  }
+  arch(px,315,118,74,78,27,15,0x775135,metal,17);
+  for(const r of [71,98,104])arch(px,320,118,r,r+4,3,17,gold);
+  for(const [radius,y,c] of [[36,328,brass],[33,331,gold],[31,334,iron]]){
+    tube([px,320,227],[px,y,227],radius,radius,c,metal,36);
+  }
+  anchor(px,339,227,25);
+  for(let i=0;i<12;i++){
+    const a=PI*(i+.5)/12;
+    const at=y=>[px+86*cos(a),y,118+90*sin(a)];
+    ball(...at(322),4,2.3,4,iron,metal,9,4);
+    ball(...at(324),2.6,2,2.6,gold,metal,9,4);
+  }
+  for(const [r,c] of [[33,brass],[31,gold],[29,iron]]){
+    scroll(t=>[px+r*cos(t*tau),335,227+r*sin(t*tau)],40,1.1,c);
+  }
+  for(const s of sides)for(const z of [38,83,115])ball(px+89*s,329,z,3.8,3,3.8,gold,metal,8,4);
+  for(const s of sides){
+    scroll(t=>[px+s*(22+70*t),323,210-72*t*t],15,1.3,brass);
+  }
+  plaque(px,361,18,180,0);
+  for(const [x,c] of [[1472,0x32e6f4],[2162,0xba61ff]]){
+    column(x,336,0,23,19,42,iron);column(x,336,38,21,21,6,brass);
+    for(const z of [3,8,34])column(x,336,z,22,22,2,brass);
+    for(const d of sides)line([x+d*11,353,7],[x+d*10,352,34],1.2,gold);
+    moving(-3);
+    column(x,336,48,.25,10,16,c,gem,5);column(x,336,64,10,0,17,c,gem,5);
+    moving(0);
+  }
+  // Soft volumes. Squared superellipsoids with button depressions in
+  // the upper skin. Brass tacks sit in the valleys of the diamond seams.
+  function puff(x,y,z,w,d,h,angle,c,m=hide,tuft=false){
+    const n=tuft?56:24,rows=tuft?19:10;
+    const power=a=>Math.sign(a)*Math.pow(Math.abs(a),.44);
+    const pt=(i,j)=>{
+      const a=tau*i/n,b=PI*(j/rows-.5);
+      const u=w*.5*power(cos(a)*cos(b)),v=d*.5*power(sin(a)*cos(b));
+      const q=tuft?Math.pow(.5+.5*cos(u*.16)*cos(v*.16),5):0;
+      return [x+u*cos(angle)-v*sin(angle),y+u*sin(angle)+v*cos(angle),z+power(sin(b))*h*.5-(b>0?q*4:0)];
+    };
+    if(tuft&&w>45){
+      // A regular grid across the crown prevents the central fan of long
+      // triangles from flattening the stitched diamonds at grazing angles.
+      const cols=18,lines=Math.ceil(d/4);
+      const at=(i,j)=>{
+        const u=(i/cols-.5)*(w-5),v=(j/lines-.5)*(d-6);
+        const seam=Math.abs(Math.cos(.162*u)+Math.cos(.162*v));
+        const dent=Math.pow(.5+.5*cos(u*.162)*cos(v*.162),5);
+        const roll=(u*2/(w-4))**8+(v*2/(d-5))**14;
+        return [x+u*cos(angle)-v*sin(angle),y+u*sin(angle)+v*cos(angle),
+          z+h*.5+2.2-5*roll-5.8*dent-1.6*Math.exp(-seam*6)];
+      };
+      for(let j=0;j<lines;j++)for(let i=0;i<cols;i++){
+        const a=at(i,j),b=at(i+1,j),p=at(i+1,j+1),q=at(i,j+1);
+        quad(a,b,p,q,c,m);
+        if(!i)quad(q,a,along(a,-13),along(q,-13),c,m);
+        if(i===cols-1)quad(b,p,along(p,-13),along(b,-13),c,m);
+        if(!j)quad(a,b,along(b,-13),along(a,-13),c,m);
+        if(j===lines-1)quad(p,q,along(q,-13),along(p,-13),c,m);
+      }
+      return;
+    }
+    for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
+      quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),c,m);
+      if(j===rows/2+1)line(pt(i,j),pt(i+1,j),.88,m===hide?0x6a6860:gold);
+    }
+  }
+  for(const {x,y,w,h,turn} of cabin.sofas){
+    const X=x+w/2,Y=y+h/2;
+    for(const s of sides)for(const d of sides){
+      const u=X+s*(w/2-10),v=Y+d*(h/2-10);
+      column(u,v,1,7,5,13,brass);column(u,v,11,6,7,6,gold);
+    }
+    bevel(X,Y,14,w,h,13,11,0x482519,wood);
+    bevel(X,Y,25,w,h,5,12,brass,metal);
+    const a=turn?0:PI/2;
+    const at=(u,v)=>[X+(turn?-turn*u:v),Y+(turn?v:u)];
+    const L=turn?h:w;
+    puff(...at(-10,0),37,76,L-27,22,a,teal,hide,true);
+    puff(...at(37,0),48,34,L,48,a,0x0b3439);
+    puff(...at(37,0),67,33,L+1,22,a,0x13474c);
+    for(let i=-Math.floor((L-28)/39);i<=Math.floor((L-28)/39);i++){
+      const p=at(36,i*19.5);
+      column(...p,78,1.5,1.2,1.8,gold,metal,6);
+      if(Math.abs(i*19.5)<L/2-30){
+        for(const u of i%2?[9.4,-29.4]:[-10])column(...at(u,i*19.4),43,1.7,1.45,3,gold);
+      }
+    }
+    for(const side of sides){
+      // Piping, clasp and studs along the rolled outer edge.
+      const len=(L-23)*.5;
+      for(let j=0;j<12;j++){
+        const v=side*j*len/12;
+        column(...at(52,v),65,1.35,1.45,2.5,gold,metal,6);
+      }
+      line([...at(49,0),75],[...at(49,side*len),75],.78,brass);
+      for(const v of [22,58,95])if(v<len){
+        scroll(t=>[...at(37+16*cos(t*PI),v*side),67+10*sin(t*PI)],8,.9,0x0b2326,hide);
+      }
+      const v=side*(L/2-13);
+      puff(...at(-7,v),49,91,24,36,a,teal);
+      for(const k of [-40,24]){
+        const [u,b]=at(k,v);
+        column(u,b,28,8,7,37,brass);column(u,b,65,8,8,3,gold);
+        column(u,b,68,6,5,3,iron);ball(u,b,71,3.8,3.8,3,gold,metal,7,4);
+      }
+      if(turn||side>0){
+        const [u,b]=at(6,v-side*(turn?32:22)),r=turn?21:15;
+        puff(u,b,64,r*2,r*2,24,side*.37,wine,velvet);
+        for(const d of sides)for(const s of sides){
+          line([u+d*.46*r,b+d*.17*r,76],[u+s*.17*r,b-s*.46*r,76],1,gold);
+        }
+        column(u,b,75,3,2,3,gold);
+      }
+    }
+  }
+  const [tx,ty,tw,th]=cabin.tables[0],cx=tx+tw/2,cy=ty+th/2;
+  for(const s of sides)for(const d of sides){
+    const x=cx+s*109,y=cy+d*64;
+    column(x,y,2,12,9,23,brass);column(x,y,18,11,15,20,umber,wood);
+  }
+  for(const [z,r,h,c,m] of [[16,-5,9,ebony,wood],[25,0,4,brass,metal],[29,0,12,umber,wood],[41,2,4,brass,metal],[45,-3,6,0x633f32,wood]]){
+    bevel(cx,cy,z,tw+r,th+r,h,24,c,m);
+  }
+  for(const s of sides){
+    for(const d of sides){
+      column(cx+s*120,cy+d*64,51,5,4,3,gold);
+      block(cx+s*119,cy+d*65,51,35,12,3,brass,metal,-s*d*.78,1);
+      column(cx+s*119,cy+d*65,54,3,3,2,gold);
+    }
+    for(let i=-7;i<=7;i++)column(cx+15*i,cy+s*77,50,1.6,1.7,2,gold,metal,6);
+  }
+  for(const s of sides){
+    line([cx+s*105,cy+th/2+1,19],[cx+s*10,cy+th/2+1,19],1.3,gold);
+    block(cx+s*13,cy+82,21,14,4,19,brass,metal,0,1.6);
+  }
+  ball(cx,cy+84,31,9,4,10,gold);ball(cx,cy+88,32,4,3,4,iron);
+  column(cx,cy,51,68,68,3,gold,metal,60);
+  for(let i=0;i<64;i++){
+    const p=j=>[cx+65*cos(tau*j/64),cy+65*sin(tau*j/64),54.5];
+    const u=j=>[.5+.5*cos(tau*j/64),.5+.5*sin(tau*j/64)];
+    quad([cx,cy,54.5],p(i),p(i+1),[cx,cy,54.5],0xffffff,enamel,
+      [[.5,.5],u(i),u(i+1),[.5,.5]].map(([x,y])=>[(1240+512*x)/2048,(1512+512*y)/2048]));
+  }
+  tome(1733,674,51,44,39,-.17,0x34234a);
+  tome(1734,674,63,45,39,-.3,0x302147);
+  block(1908,760,51,45,49,2,0xecc78d,velvet,.17);
+  quad([1890,732,53.4],[1934,740,53.4],[1926,788,53.4],[1882,780,53.4],
+    0xffffff,enamel,uv.map(([u,v])=>[(1770+256*u)/2048,(1770+256*v)/2048]));
+  for(const x of [1886,1930])line([x+4,732+(x-1886)*.18,56],[x-4,781+(x-1886)*.18,56],4,0xecbe86,velvet);
+  for(const s of sides){
+    const x=cx+s*87,y=cy-s*44;
+    for(const [dx,dy,h] of [[0,-7,26],[12,7,15],[-11,8,9]])candle(x+dx,y+dy,51,h);
+    lights.push([x,y,93,.83]);
+  }
+  // A tiered fir, individually drooping boughs, baubles and wrapped parcels.
+  const Xtree=2493,Ytree=335;
+  column(Xtree,Ytree,0,20,12,100,umber,wood);
+  const conifer=(a,z,d=0)=>{
+    const r=96-.312*z+d;
+    return [Xtree+cos(a)*r,Ytree+sin(a)*r,z];
+  };
+  for(let j=0;j<9;j++){
+    const z=42+j*28,r=96-.312*z;
+    column(Xtree,Ytree,z-15,r,r*.18,55,0x0e2d27,pine,21);
+    for(let i=0;i<32;i++){
+      const a=i*tau/32+j*1.83;
+      const b=conifer(a,z,rand()*13);
+      b[2]-=rand()*18;
+      const c=conifer(a+.1,z+29,-r*.48);
+      for(let f=0;f<6;f++){
+        const w=(.6+rand())*(1-j/12)*10;
+        const tip=blend(c,b,1-f*.126);
+        tip[2]+=rand()*9;
+        const r0=blend(c,b,.63-f*.117);
+        const p=t=>[r0[0]+sin(a)*w*t,r0[1]-cos(a)*w*t,r0[2]-5];
+        quad(p(-1),tip,p(1),r0,[0x1f5034,0x214433,0x15382b,0x38582d][f%4],pine);
+      }
+    }
+  }
+  const string=t=>conifer(t*7*tau,41+218*t+6*cos(t*7*tau),10);
+  scroll(string,199,1.3,brass);
+  for(let i=0;i<115;i++){
+    const p=string(i/115);
+    ball(...p,2.35,2.35,2.35,0xffdc86,bulb,6,4);
+  }
+  for(let j=0;j<4;j++){
+    const curl=t=>conifer(t*tau+.36*j,74+j*48+9*cos(t*tau*5),8);
+    scroll(curl,72,3.8,0x89251b,velvet);
+    scroll(t=>along(curl(t),3.7),72,1.1,brass);
+  }
+  for(let i=0;i<63;i++){
+    const p=conifer(i*2.39,42+194*rand(),rand()*10+6);
+    ball(...p,6,6,7,i%3?0xb32421:gold,metal,8,5);column(...along(p,6),2,2,3,brass);
+  }
+  for(let i=0;i<8;i++){
+    const a=PI*i/4,r=i%2?12:22;
+    tube([Xtree,Ytree+8,274],[Xtree+r*cos(a),Ytree+8,274+1.25*r*sin(a)],5,.2,0xffce56,bulb);
+  }
+  for(let i=0;i<20;i++){
+    const t=-.48+(i%13)*.342+(i>=13?.2:0),z=i>=13?31:0;
+    const x=Xtree+(i>=13?66:92)*cos(t)+rand()*13,y=Ytree+(i>=13?69:90)*sin(t)+rand()*18-8;
+    const w=20+rand()*19,h=i>=13?w*(.53+rand()*.63):21+rand()*15;
+    block(x,y,z,w,w,h,[wine,0x21524a,0x941b19,0x4c2854,0xab5924][i%5],velvet,t,1.5);
+    block(x,y,z+h,w+2,w+2,5,0x752633,velvet,t,1.3);
+    for(const a of [t,t+PI/2])block(x,y,z,w+3,4,h+6,gold,metal,a,1);
+    for(const s of sides)scroll(t=>[x+s*(5-5*cos(t*tau)),y+sin(t*tau)*2,z+h+8+sin(t*tau)*3],9,1.3,gold);
+  }
+  lamp(2406,409,2,.77);
+  // A pair of small brass-bound sea chests under the starboard flag.
+  for(const [x,y,a] of [[2571,397,-.39],[2559,423,-.23]]){
+    block(x,y,0,45,22,22,0x4a2717,wood,a,2);
+    const alongChest=(dx,dy,z)=>[x+dx*cos(a)-dy*sin(a),y+dx*sin(a)+dy*cos(a),z];
+    tube(alongChest(-23,0,22),alongChest(23,0,22),11,11,0x522b1f,wood,12);
+    for(const s of sides){
+      tube(alongChest(s*14,0,22),alongChest(s*17,0,22),12,12,brass,metal,12);
+      line(alongChest(s*15,11,0),alongChest(s*15,11,22),1.5,brass);
+    }
+    block(...alongChest(0,12,13),6,2,10,gold,metal,a,1);
+  }
+  // The two small trees are tucked into the blocked corners by the stern.
+  // Fewer tiers and bulbs for their smaller projected area.
+  for(const x of [1146,2520]){
+    const y=1198;
+    column(x,y,0,22,18,36,umber,wood,12);
+    column(x,y,24,21,21,4,brass);
+    const branch=(a,r,z)=>[x+r*cos(a),y+r*sin(a),z];
+    for(let i=0;i<6;i++){
+      const h=32+i*21,r=49-i*6.6;
+      column(x,y,h-4,r-4,2,46,0x0d3126,pine,17);
+      for(let j=0;j<20;j++){
+        const a=tau*j/20+i;
+        const tip=branch(a,r+8*rand(),h-10*rand());
+        const crown=branch(a,r*.38,h+26);
+        for(const s of sides)quad(tip,branch(a+.21*s,r*.83,h+3),crown,branch(a,r*.81,h+10),j%3?0x215034:0x364b2b,pine);
+      }
+    }
+    const goldThread=t=>branch(tau*5*t,56-t*35,34+103*t+6*cos(tau*10*t));
+    scroll(goldThread,85,1.3,brass);
+    for(let j=0;j<48;j++){
+      const lit=j%3!==0;
+      const r=lit?2.2:4.7;
+      ball(...goldThread(j/48),r,r,r,lit?0xffcc66:0xbd1929,lit?bulb:metal,6,4);
+    }
+    for(let j=0;j<8;j++){
+      const a=PI*j/4,r=j%2?7:14;
+      tube([x,y,175],[x+r*cos(a),y,175+1.23*r*sin(a)],3.3,0,0xffcf61,bulb);
+    }
+    for(const s of sides){
+      const u=x+21*s;
+      block(u,y+26,0,26,22,21,s===1?wine:teal,velvet,0,1.3);
+      for(const a of [0,PI/2])block(u,y+26,0,27,3,22,brass,metal,a);
+    }
+    lights.push([x,y,148,.84]);
+  }
+  // Raised evergreen garlands on the south rail.
+  for(let i=0;i<6;i++){
+    const a=1106+240*i;
+    const at=t=>[a+t*240,1283+27*sin(t*PI),48+5*sin(t*6*PI)];
+    scroll(at,28,5,0x1d492c,pine);
+    for(let j=1;j<27;j++){
+      const p=at(j/27);
+      for(const s of sides)tube(p,[p[0]-7,p[1]+s*9,p[2]+2],4,.5,0x234632,pine,5);
+      if(j%3===0)ball(...along(p,7),2.6,2.6,2.6,j%6?0xffbe52:0xb71e2a,j%6?bulb:metal,6,4);
+    }
+  }
+  // A brass armillary and coiled rope by the port bulkhead.
+  column(1158,858,0,32,28,12,umber,wood,12);
+  column(1158,858,12,14,9,47,brass);
+  ball(1158,858,73,28,28,28,teal,metal,14,9);
+  for(const a of [-.6,.65,1.57]){
+    scroll(t=>[1158+cos(t*tau)*39,858+sin(t*tau)*39*cos(a),73+sin(t*tau)*39*sin(a)],32,1.6,gold);
+  }
+  scroll(t=>[1134+(14+t*17)*cos(34*t),383+(14+t*17)*sin(34*t),10-t*4],134,3.8,0x936b49,wood);
+}

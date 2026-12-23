@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {buildQuay,RISE} from "../js/quay-geometry.js";
-import {DM_PLATFORMS,DM_LANDING,hullContact} from "../js/map.js";
+import {cabin} from "../js/cabin.js";
+import {DM_PLATFORMS,DM_LANDING,hullContact,deckSeats,HUB_MAPS,freeSeat,nearbyMap,overGate,hubBlocks} from "../js/map.js";
 
 const wick=JSON.parse(readFileSync("img/wick.json","utf8"));
 const {vertices,indices,lights,statueStart,statueEnd,oceanStart}=buildQuay(wick);
@@ -66,11 +67,39 @@ for(const [kind,x,y,width,height] of [
   layout[3]=[[480,390]];
   layout[7]={basin:[[36,84],[76,85],[57,46]]};
   const mesh=buildQuay(null,{kind,x,y,width,height,layout});
+  if(kind==="hub"){
+    const materials=new Set(),motion=new Set(),portal=HUB_MAPS[0];
+    const [x0,,span]=cabin.walls[0],blocks=hubBlocks();
+    const chairs=new Set();
+    for(let i=0;i<mesh.vertices.length;i+=stride){
+      const vx=mesh.vertices[i],vy=mesh.vertices[i+1],vz=mesh.vertices[i+2];
+      const surface=mesh.vertices[i+11];
+      materials.add(surface);
+      motion.add(mesh.vertices[i+12]);
+      if(surface===14)assert(overGate({x:vx,y:vy-RISE*vz},portal),"portal click area");
+      if(surface===15)assert(vx>=x0&&vx<=x0+span,"flame inside hearth");
+      if(surface===13&&vz>38)for(const sofa of cabin.sofas){
+        if(vx>=sofa.x&&vx<=sofa.x+sofa.w&&vy>=sofa.y&&vy<=sofa.y+sofa.h)chairs.add(sofa);
+      }
+    }
+    for(const material of [5,7,8,9,10,11,12,13,14,15,16,17,18,19])assert(materials.has(material));
+    for(const effect of [-1,-2,-3])assert(motion.has(effect));
+    assert.equal(chairs.size,cabin.sofas.length);
+    assert.equal(deckSeats.length,8);
+    for(const [index,seat] of deckSeats.entries()){
+      assert.equal(freeSeat(seat,[]),index);
+      assert.notEqual(freeSeat(seat,[{seat:index}]),index);
+    }
+    assert.equal(nearbyMap({x:portal.x+portal.w/2,y:portal.y+portal.h+20}),portal);
+    for(let u=2250;u<=3280;u+=10){
+      assert(!blocks.some(b=>u>=b.x&&u<=b.x+b.w&&640>=b.y&&640<=b.y+b.h),"practice corridor");
+    }
+  }
   assert(mesh.vertices.every(Number.isFinite),kind);
   assert(mesh.indices.every(i=>i<mesh.vertices.length/stride),kind);
   assert(mesh.lights.length<=128);
   assert.equal(mesh.statueStart,mesh.statueEnd);
-  assert.equal(mesh.oceanStart===mesh.indices.length,kind==="dm2");
+  assert.equal(mesh.oceanStart===mesh.indices.length,kind==="dm2"||kind==="hub");
   for(let i=0;i<mesh.vertices.length;i+=stride){
     if(mesh.vertices[i+11]!==10)continue;
     const px=mesh.vertices[i],py=mesh.vertices[i+1]-RISE*mesh.vertices[i+2];
@@ -78,4 +107,4 @@ for(const [kind,x,y,width,height] of [
     assert(Math.abs(py-y-mesh.vertices[i+7]*height)<.001,kind);
   }
 }
-console.log("Quay mesh, lights, arena hull, Wick, sea depth, XP and room registration OK");
+console.log("Quay mesh, lights, arena hull, Wick, sea depth, XP, lounge fixtures, seat reservations, gate and practice lane OK");

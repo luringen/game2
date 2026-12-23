@@ -1,5 +1,6 @@
 import {DM_LANDING,DM_PLATFORMS,DM_BASTIONS,DM_HOOK_WALLS,hullPlanes,CARGO,DM_CENTER,DM_TIMBER,DM_H,terrain,wideDeck,PLATEAUS} from "./map.js";
 import {hall} from "./grand-hall.js";
+import {furnishLounge} from "./lounge-mesh.js";
 import {cabin} from "./cabin.js";
 import {profiles,rigFor} from "./captain-motion.js";
 
@@ -127,9 +128,9 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       statueStart,statueEnd,oceanStart};
   }
   if(room.kind!=="dm"){
-    buildInterior(room,{quad,block,lamp,column,line});
+    buildInterior(room,{quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}});
     const end=indices.length;
-    if(room.kind!=="dm2")ocean(room.width,room.height);
+    if(room.kind!=="dm2"&&room.kind!=="hub")ocean(room.width,room.height);
     return finish(end,end,end);
   }
   // Triangulate the convex server hull. Keep the near parapet outside the
@@ -588,7 +589,10 @@ function buildInterior(room,mesh){
     block(x+w/2,y+h/2+z*RISE,z-2,w+1,h+1,1.9,brass,metal,0,.7);
     rect(x,y,w,h,z);
   }
-  rect(room.x,room.y,width,height,0);
+  if(kind==="hub"){
+    furnishLounge(mesh);
+    rect(2800,0,width-2800,height,0);
+  }else rect(room.x,room.y,width,height,0);
   if(kind==="harbor"){
     // The island map has transparent water. Give the irregular shoreline,
     // the basin, the piers and the four moorings their actual vertical faces.
@@ -608,19 +612,12 @@ function buildInterior(room,mesh){
     return;
   }
   if(kind==="hub"){
-    for(const b of cabin.sofas)relief(b.x,b.y,b.w,b.h,27);
-    for(const a of cabin.tables)relief(...a,32);
     for(const a of cabin.range)relief(...a,20);
-    for(const x of [1098,2597,4254]){
-      for(const y of [195,1015])relief(x,y,21,202,36);
-    }
-    for(const [x,y] of [[1124,1162],[2536,1172],[2647,168],[4209,1200]]){
+    for(const y of [195,1015])relief(4254,y,21,202,36);
+    for(const [x,y] of [[2647,168],[4209,1200]]){
       column(x,y,0,18,14,38,iron);
       lamp(x,y,38,.85);
     }
-    // Raised hearth, dado and screen surround along the rear wall.
-    relief(1112,268,331,65,21);
-    for(const x of [1475,2154,2613,4248])relief(x,52,29,201,23);
     return;
   }
   if(kind==="dm2"){
