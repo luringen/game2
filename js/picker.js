@@ -1,9 +1,9 @@
 import {abilities,skillArt} from "./hud.js";
 import {kits} from "./heroes.js";
 import {stormRenderer} from "./graphics.js";
-import {drawWraith,drawKing,drawCorsair,drawEmber,drawWick,drawRift} from "./rift.js";
+import {drawWraith,drawKing,drawEmber,drawWick,drawRift} from "./rift.js";
 
-const renderers={rift:drawRift,wick:drawWick,ember:drawEmber,corsair:drawCorsair,king:drawKing,wraith:drawWraith};
+const renderers={rift:drawRift,wick:drawWick,ember:drawEmber,king:drawKing,wraith:drawWraith};
 const faces={rift:"ghoststep",jarl:"tempest"};
 
 export function createShowcase(picker,lobby,calm){
@@ -21,9 +21,8 @@ export function createShowcase(picker,lobby,calm){
     button.replaceChildren(portrait,label);
     button.style.setProperty("--gem",kits[key].color);
   }
-  // The six original berths + 24 future berths. Keep the extra playable
-  // captain accessible via the full-width banner below the grid.
-  for(let i=0;i<24;i++){
+  // Fill the 30 berths above the featured captain.
+  for(let i=grid.children.length-1;i<30;i++){
     const lock=document.createElement("div");
     lock.className="sealed";lock.title="Locked";lock.setAttribute("aria-hidden","true");
     grid.insertBefore(lock,featured);

@@ -20,9 +20,9 @@ export function drawKing(c,f,t,flash){
   return {x:0,y:0};
 }
 export const corsairPortrait=new Image();
-corsairPortrait.src="img/corsair-face.png";
 let corsair;
 export function drawCorsair(c,f,t,flash){
+  if(!corsairPortrait.src)corsairPortrait.src="img/corsair-face.png";
   if(!corsair)corsair=makeCaptain("corsair",{}).then(fn=>{corsair=fn}).catch(console.warn);
   if(typeof corsair==="function")return corsair(c,f,t,null,flash);
   if(corsairPortrait.naturalWidth)c.drawImage(corsairPortrait,-36,-48,72,72);

@@ -1143,7 +1143,7 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","corsair","king","wraith"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","wraith"))
         expected.update(("rift","ember","corsair","king","wraith"))
         self.assertEqual(set(heroes.KITS),expected)
 
