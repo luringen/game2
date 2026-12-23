@@ -61,7 +61,8 @@ in vec3 world;
 in vec3 rest;
 in float handWeight;
 uniform vec2 storm;
-uniform bool materials,shadowform,blood,phased;
+uniform bool materials,blood,phased;
+uniform float shadowform;
 uniform float submerge;
 uniform sampler2D normalMap,metalMap;
 
@@ -226,9 +227,10 @@ void main(){
     float soul=smoothstep(.15,.55,base.g-base.r);
     lit+=soul*vec3(.02,.42,.18)*(.69+.26*sin(storm.x*5.+rest.z*4.)+.4*light.y);
   }
-  if(shadowform){
+  if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
-    lit=vec3(.028,.014,.074)+gleam*vec3(.40,.23,.69)+vec3(.44,.27,.87)*rim*rim;
+    vec3 shade=vec3(.031,.013,.067)+gleam*vec3(.54,.36,.91)+vec3(.48,.26,.88)*rim*rim;
+    lit=mix(lit,shade,shadowform);
   }
   if(blood)lit+=vec3(.85,.055,.09)*(.12+rim*rim)*(.87+.13*sin(storm.x*6.));
   // Recover the vertical coordinate from the orthographic basis. This
@@ -251,7 +253,7 @@ function sole(c,pose,i,x,a){
 // Project the current skinned silhouette onto the receiver. This inexpensive
 // contact pass follows changes of stance, weapons and facing at full frame rate.
 let shadeMask;
-function castShadow(c,canvas,wraith,lounge){
+function castShadow(c,canvas,wraith,lounge,lift){
   if(!shadeMask){
     const mask=document.createElement("canvas");
     mask.width=mask.height=160;
@@ -272,13 +274,14 @@ function castShadow(c,canvas,wraith,lounge){
   // A second, slightly sheared silhouette softens the penumbra away
   // from the boots without a full-frame blur or a second model pass.
   const alpha=c.globalAlpha*(lounge?.76:1);
+  // Undo the levitation inside the projection. Its receiver stays on deck.
   if(lounge)c.transform(.85,.055,-.41,-.24,0,0);
   else c.transform(.79,.055,-.83,-.4,0,0);
   c.globalAlpha=alpha*.3;
-  c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28,size,size);
+  c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28+lift,size,size);
   c.transform(1,0,-.055,1.08,0,0);
   c.globalAlpha=alpha*.19;
-  c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28,size,size);
+  c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28+lift,size,size);
   c.restore();
 }
 export async function makeCaptain(hero,game){
@@ -362,9 +365,11 @@ export async function makeCaptain(hero,game){
     const spinAge=t-(f.spinAt??-10);
     const a=(f.visualAim??f.angle)+(profile.wraith&&spinAge>=0&&spinAge<3?spinAge*Math.PI*4:0);
     const motion=move(f,t,a);
-    const {pose,power,tip,leap,cut}=motion;
+    const {pose,power,tip,leap,cut,glide=0}=motion;
+    const hover=glide?motion.hover:0,lift=hover*.875*31.2;
     const black=profile.pistol&&f.hero?.phaseLeft>0;
     const depth=profile.pistol?submersion(f,t):0;
+    const drop=depth*(2.35+hover);
     // Only the static practice dummies can skip a skinning pass. The
     // live hand sockets, hit reactions, effects and camera stay frame-rate
     // independent. Stagger updates across dummies to avoid sync spikes.
@@ -378,12 +383,12 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
       if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
-      if(profile.pistol)gl.uniform1i(shadowform,f.hero?.shade>0?1:0);
+      if(profile.pistol)gl.uniform1f(shadowform,glide);
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
-      if(profile.pistol)gl.uniform1f(submerge,depth*2.35);
+      if(profile.pistol)gl.uniform1f(submerge,drop);
       pass.begin();
       for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
-      if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,depth*2.35);
+      if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop);
       pass.finish();
       if(idle){
         if(!cached){
@@ -410,8 +415,8 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow);
-    if(ghost&&!leap&&!depth&&!f.airborne&&f.seat==null){
+    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow,lift);
+    if(ghost&&glide<1&&!leap&&!depth&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
     }
@@ -422,7 +427,7 @@ export async function makeCaptain(hero,game){
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     if(profile.pistol){
       if(black||f.hero?.diveLeft)shadowPool(c,f,t,depth,false);
-      else kingMist(c,tip,f,game.calm?0:t,false);
+      else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
     }
     if(profile.wraith){
       bladeFX(c,f,motion,t,false,game.calm,scale);
@@ -432,7 +437,7 @@ export async function makeCaptain(hero,game){
     else c.drawImage(model,-78,-86,156,156);
     if(profile.pistol){
       if(black||f.hero?.diveLeft)shadowPool(c,f,t,depth,true);
-      else kingMist(c,tip,f,game.calm?0:t,true);
+      else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
     if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
@@ -462,7 +467,7 @@ export async function makeCaptain(hero,game){
       c.restore();
     }
     // Keep the health bar clear of the head and the raised blade.
-    if(ghost)tip.headroom=42.46*leap+36*motion.raise;
+    if(ghost)tip.headroom=42.46*leap+36*motion.raise+1.46*lift;
     return tip;
   };
 }

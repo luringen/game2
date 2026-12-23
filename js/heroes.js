@@ -112,6 +112,7 @@ export function syncHero(g,f,p,phase){
       if(f.isPlayer)sfx.kingCast("well");
     }
     if(h.shade&&!prev?.shade){
+      f.shadeAt=g.time-(10-h.shade);
       f.matterAt=g.time;
       if(f.isPlayer)sfx.kingCast("shade");
     }

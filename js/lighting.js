@@ -286,6 +286,15 @@ export function followAim(current,target,dt){
 const impactHold={a:.26,s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
+  // A short world-space history lets the vapour keep curving through turns.
+  // Never connect a previous position to a respawn or Shadowstep destination.
+  if(f.look?.key==="king"&&f.hero?.shade&&!f.hero.diveLeft&&!f.hero.phaseLeft&&d<=160&&!f.respawn){
+    const trail=f.shadeTrail??=[];
+    while(trail.length&&time-trail[0].at>.42)trail.shift();
+    const last=trail.at(-1);
+    if(!last||time-last.at>=1/32&&Math.hypot(f.x-last.x,f.y-last.y)>2)
+      trail.push({x:f.x,y:f.y,at:time});
+  }else if(f.shadeTrail)f.shadeTrail=null;
   if(!Number.isFinite(d)||d>160||f.respawn>0){
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
@@ -389,7 +398,7 @@ export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];
   for(const f of g.fighters){
-    if(f.respawn||f.monster||f.look?.key==="wick"||f.look?.key==="jarl"||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
+    if(f.respawn||f.monster||f.hero?.shade||f.look?.key==="wick"||f.look?.key==="jarl"||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
     f.printAt=t+.15;
     marks.push({x:f.x,y:f.y+12,at:t,type:"print",angle:f.angle+Math.atan2(f.strafe,f.forward)});
   }

@@ -139,8 +139,35 @@ export function shadowPool(c,f,t,depth,front){
   c.restore();
 }
 
-export function kingMist(c,tip,f,t,front){
-  const shade=!!f.hero?.shade,hand=tip.hand;
+// Taper three threads along the last fraction of a second of actual travel.
+// Time-based fading also lets the last curl dissipate after a sudden stop.
+export function shadeWake(c,f,t,strength,groundY){
+  if(!strength)return;
+  c.save();
+  c.translate(0,groundY-f.y-14);
+  const alpha=c.globalAlpha*strength;
+  c.lineCap="round";
+  for(let i=0;i<3;i++){
+    let x=f.x,y=f.y;
+    for(let j=f.shadeTrail.length-1;j>=0;j--){
+      const p=f.shadeTrail[j],u=(t-p.at)/.42;
+      const phase=t*6+i*2.1-u*5;
+      const dx=p.x+(9+9*u)*cos(phase),dy=p.y-14*u*u+7*sin(phase);
+      const fade=Math.max(0,1-u);
+      c.globalAlpha=alpha*fade;
+      c.beginPath();c.moveTo(x,y);
+      c.quadraticCurveTo((x+dx)*.5+1.6*sin(phase),(y+dy)*.5,dx,dy);
+      if(!i&&j%2===0)halo(c,p.x,p.y-7*u,30,"#6131a4ac");
+      c.strokeStyle="#180b32a6";c.lineWidth=2+8*fade;c.stroke();
+      c.strokeStyle=i?"#9654ffc6":"#c492ffde";c.lineWidth=.66+1.85*fade;c.stroke();
+      x=dx;y=dy;
+    }
+  }
+  c.restore();
+}
+
+export function kingMist(c,tip,f,t,glide,lift,front){
+  const hand=tip.hand;
   c.save();
   // Emit from posed coat points so the wisps follow turns and trail runs.
   const opacity=c.globalAlpha;
@@ -161,15 +188,25 @@ export function kingMist(c,tip,f,t,front){
   }
   c.globalAlpha=opacity;
   if(!front){
-    const alpha=c.globalAlpha;
-    halo(c,0,1,39,shade?"#939fc07a":"#03040acc");
-    for(let i=0;i<(shade?10:4);i++){
-      const u=(t*.68+i*.382)%1,a=i*2.4+.24*sin(t*2+i);
-      c.globalAlpha=alpha*(shade?.88:.57)*sin(Math.PI*u);
-      tongue(c,cos(a)*(17+6*u),20+6*sin(a)-28*u,2.6+1.18*cos(i),
-        13+8*sin(a)+(shade?15:0),6*sin(t*2+i),a+t*4);
+    halo(c,0,1-lift,39,"#03040acc");
+    if(glide){
+      c.globalAlpha=opacity*glide;
+      halo(c,0,-lift,43,"#7841cb9a");
+      // Keep a low veil of mist between the rising boots and deck shadow.
+      c.save();c.translate(0,20-lift*.45);c.scale(1,.49);
+      for(let i=0;i<7;i++){
+        const a=t*(1.4+.23*sin(i))+i*2.4;
+        halo(c,cos(a)*18,sin(a)*7,16+4*sin(2*a),"#492189c8");
+      }
+      c.restore();
     }
-    c.globalAlpha=alpha;
+    for(let i=0;i<(glide?10:4);i++){
+      const u=(t*.68+i*.382)%1,a=i*2.4+.24*sin(t*2+i);
+      c.globalAlpha=opacity*(i<4?.57:.6*glide)*sin(Math.PI*u);
+      tongue(c,cos(a)*(17+6*u),20+6*sin(a)-28*u-lift*.65,2.6+1.18*cos(i),
+        13+8*sin(a)+7*glide,6*sin(t*2+i),a+t*4);
+    }
+    c.globalAlpha=opacity;
   }
   if((hand.depth>0)===front){
     c.translate(hand.x/1.2,hand.y/1.2);
@@ -186,19 +223,27 @@ export function kingMist(c,tip,f,t,front){
     }
   }
   c.restore();
-  if(front&&shade){
+  if(front&&glide){
     c.save();c.scale(1,.38);c.lineWidth=1.6;
-    const onset=Math.min(1,(10-f.hero.shade)*1.5);
+    c.globalAlpha*=glide;
+    const onset=Math.min(1,Math.max(0,(t-(f.shadeAt??t-1))*1.5));
     if(onset<1){
       c.save();c.translate(0,44);c.globalAlpha*=1-onset;
       for(let j=0;j<8;j++)stream(c,23+36*onset,t*3+j*tau/8,.24,1.7,6,"#a98bff");
       c.restore();
     }
-    for(let j=0;j<3;j++){
-      const a=t*3+tau*j/3;
-      c.beginPath();c.arc(0,44,24+sin(5*t+j),a,a+1.44);
-      c.strokeStyle="#a5acd6ab";c.stroke();c.lineWidth=3.5;
-      c.strokeStyle=ink;c.stroke();c.lineWidth=1.6;
+    // Wisps rise from the contact shadow. Leave the centre and boots visible.
+    c.restore();
+    c.save();
+    const alpha=c.globalAlpha*glide;
+    for(let j=0;j<9;j++){
+      const u=(t*.72+j*.618)%1,side=j%2?1:-1;
+      const x=side*(8+10*u+3*sin(j*4+t*2)),y=21+3*sin(t*3+j)-12*u;
+      c.globalAlpha=alpha*sin(Math.PI*u);
+      halo(c,x,y,6+3*u,"#6930b4a0");
+      c.beginPath();c.moveTo(x-side*4,y+3);
+      c.bezierCurveTo(x+side*6,y+3,x-side*3,y-3,x+side*4,y-8*u);
+      c.lineWidth=.5+.4*(1-u);c.strokeStyle="#a575fc99";c.stroke();
     }
     c.restore();
   }

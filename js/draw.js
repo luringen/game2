@@ -1,4 +1,5 @@
-import {profiles} from "./captain-motion.js";
+import {profiles,shadowGlide} from "./captain-motion.js";
+import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
 import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
@@ -2498,6 +2499,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const shadowScale=worldScale*bodyScale;
   contact(ctx,f.x+6*bodyScale,groundY,42*shadowScale,17*shadowScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*shadowScale,10*shadowScale,grounded?.4:.25);
+  if(f.shadeTrail?.length>1)shadeWake(ctx,f,time,shadowGlide(f,time),groundY);
   const dashAngle=Math.atan2(f.y-(f.frameY??f.y),f.x-(f.frameX??f.x));
   if(f.dodgeT>0&&f.look.key==="jarl")windTrail(ctx,f,time,dashAngle,true);
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){

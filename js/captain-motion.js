@@ -277,10 +277,20 @@ function reach(pose,limb,shoulder,palm,yaw){
   segment(pose,lowerArm,fore,hand,elbow,palm);
 }
 
+// The remaining time comes from the same authoritative snapshots as the HUD.
+// Ease the last half-second within the spell so the stride resumes at expiry.
+export function shadowGlide(f,t){
+  if(!f.hero?.shade)return 0;
+  const left=f.hero.shade-Math.max(0,t-(f.heroAt??t));
+  const age=f.shadeAt==null?10-left:t-f.shadeAt;
+  return ease(age/.52)*ease(left/.56);
+}
+
 export function rigFor(anchors,profile){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="vortex")return vortexRig(anchors);
   const bones=Object.keys(anchors),weapon=bones.length*16;
+  const floatingRig=profile.pistol?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
   const ids=(...names)=>names.map(n=>bones.indexOf(n)*16);
   const chest=ids("Spine","Head","Hair","Scarf"),hips=ids("Hips","Coat");
@@ -323,10 +333,12 @@ export function rigFor(anchors,profile){
       motion.tuck=spin?.38:motion.cut*.34;
     }
     const {draw,strike,leap,cut}=motion;
-    const land=Math.max(f.land||0,motion.land);
+    const glide=profile.pistol?shadowGlide(f,t):0;
+    const planted=1-glide;
+    const land=Math.max(f.land||0,motion.land)*planted;
     const charging=f.riftCast?.slot==="move"?strike:0;
-    const phase=f.stride||0,rush=f.lunge||0,turn=f.turnLean||0;
-    const grounded=(1-.92*rush)*(1-leap)*(1-.9*land)*(f.airborne?0:1);
+    const phase=f.stride||0,rush=(f.lunge||0)*planted,turn=f.turnLean||0;
+    const grounded=planted*(1-.92*rush)*(1-leap)*(1-.9*land)*(f.airborne?0:1);
     const g=Math.max(f.gait||0,charging)*grounded,run=Math.max(f.runWeight||0,charging);
     const step=Math.sin(phase)*g,pass=Math.cos(phase)*g;
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
@@ -355,7 +367,7 @@ export function rigFor(anchors,profile){
     const twist=(ember?.27:.17)*counter-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
     // Let the swing or charge supply its own weight at impact.
     const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
-    const dash=(f.dashLean||0)*(1-leap)*(1-.6*strike);
+    const dash=(f.dashLean||0)*planted*(1-leap)*(1-.6*strike);
     const blaze=ember?(f.blazeLean||0)*grounded:0;
     const lean=(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
       +(ember?.52:.64)*dash+.43*blaze+.27*exhale
@@ -397,8 +409,14 @@ export function rigFor(anchors,profile){
       const target=[spread*sign*Math.cos(yaw)+lateral*(ember?.435:sign*lateral<0?.31:.435),
         b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+(.06+.16*sign)*dash+.18*sign*leap-.085*sign*strike,
         b[2]+lift*lift*(.126+.068*run)+(.20+.09*sign)*leap+.095*rush+.065*sign*dash];
+      if(glide){
+        // Relax the knees, narrow the stance and let the feet trail the hips.
+        target[0]-=glide*.065*sign;
+        target[1]+=glide*(.085+.059*sign+.021*Math.sin(idle*2+sign));
+        target[2]+=glide*(.027+.023*sign);
+      }
       const roll=ember?lift*(-.24+.32*forward*step*sign):-.22*lift;
-      plant(pose,limb,hip,target,yaw*.72-sign*.045,roll+.25*leap);
+      plant(pose,limb,hip,target,yaw*.72-sign*.045,roll+.25*leap+.23*glide);
     }
 
     if(profile.wraith){
@@ -464,12 +482,19 @@ export function rigFor(anchors,profile){
       rotate([weapon],grip,Math.PI/2,0,0,...sub(palm,grip));
       rotate([weapon],palm,.27*ready-.105*aim,
         (.78+.14*Math.max(0,c))*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
+      // Raise and bank the complete rig, including both spell sockets. The
+      // projected body measures ~73 px with 32.76 px per vertical model unit.
+      const hover=glide*(.377+.033*Math.sin(idle*2.7)+.009*Math.sin(idle*4.3));
+      if(glide){
+        const pitch=.113*glide*(x*c+y*s),roll=.113*glide*(x*s-y*c);
+        adjust(pose,floatingRig,0,0,pitch,roll,0,0,hover);
+      }
       const socket=point(weapon,[-.95,0,.20]);
       const project=([u,v,w])=>({x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6,
         depth:.484*w-.875*(c*u+s*v)});
       const hand=project(point(orb.glove[0],anchors.RightFingers));
       const hem=[-1,0,1].map(side=>project(point(tails[0],[side*.415,side?.23:.49,-.55])));
-      return {pose,power:recoil,leap:0,raise:0,socket,tip:{...project(socket),hand,cast,hem}};
+      return {pose,power:recoil,leap:0,raise:0,glide,hover,socket,tip:{...project(socket),hand,cast,hem}};
     }
     if(profile.rifle){
       // The sculpt already grips the stock. Turn it as a rigid unit, then

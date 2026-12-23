@@ -79,6 +79,50 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.ok(sprint>lean(0,1)+.09&&sprint>lean(0,-1)+.09&&sprint>lean(-1,0));
   }
   if(profile.pistol){
+    // Full hover follows movement, never the walk cycle, including during
+    // weapon fire. The original ground pose must match exactly on expiry.
+    const king={gait:1,walkX:1,walkY:0,stride:.8,runWeight:1,shadeAt:0,heroAt:0,hero:{shade:10}};
+    const sample=(t,info=king)=>move(info,t,0);
+    for(const t of [0,10]){
+      const normal=sample(t,{...king,hero:{}}).pose.slice();
+      assert.deepEqual(sample(t).pose,normal);
+    }
+    assert.ok(sample(.23).glide>0&&sample(.23).glide<1);
+    assert.ok(sample(9.7).glide>0&&sample(9.7).glide<1);
+    for(const t of [.6,1.3,4,8.4,9.4]){
+      const floating=sample(t).pose.slice();
+      assert.deepEqual(sample(t,{...king,stride:4.7,gait:.28,runWeight:0}).pose,floating);
+      const back=sample(t,{...king,walkX:-1}).pose.slice();
+      assert.ok(back[index("Spine")+9]-floating[index("Spine")+9]>.16);
+      const armed=sample(t,{...king,lastPistol:t-.06,drawAt:t-.4});
+      const palm=point(armed.pose,index("LeftHand"),anchors.LeftHand);
+      assert.ok(dist(palm,point(armed.pose,joints*16,[.69,0,-.165]))<1e-5);
+    }
+    for(const fps of [30,60,144]){
+      for(const walkX of [0,1]){
+        let min=1,max=0,last=0;
+        for(let i=0;i<=fps*10;i++){
+          const t=i/fps;
+          const {hover}=sample(t,{...king,walkX});
+          assert.ok(Math.abs(hover-last)<1.4/fps);
+          last=hover;
+          if(t>.55&&t<9.4){
+            const fraction=hover*32.76/73;
+            min=Math.min(min,fraction);max=Math.max(max,fraction);
+          }
+        }
+        assert.ok(min>.15&&max<.2&&max-min>.03);
+      }
+    }
+    const trail={...king,angle:0,look:{key:"king"},x:0,y:0};
+    for(let i=0;i<100;i++){
+      trail.frameX=trail.x;trail.frameY=0;trail.x+=4;
+      animateCrew(trail,1/60,i/60);
+    }
+    assert.ok(trail.shadeTrail.length>2&&trail.shadeTrail.length<=14);
+    trail.hero.diveLeft=1.6;
+    animateCrew(trail,1/60,1.7);
+    assert.equal(trail.shadeTrail,null);
     for(const gunSlot of ["a","r"])for(let i=0;i<100;i++){
       const t=i/100, firedAt=gunSlot==="r"?0:Math.min(2,Math.floor(t/.11))*.11;
       const {pose,socket,tip}=move({drawAt:0,firedAt,gunSlot,lastPistol:gunSlot==="a"?firedAt:-5,
