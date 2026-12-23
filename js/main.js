@@ -450,7 +450,6 @@ outfit.onclick=()=>{
   changing=true;game.menuOpen=true;
   input.clear();setBusy(false);
   selectLook(selected);
-  sfx.menuSound(true);
   backName.setAttribute("aria-label","Back");
   setStatus("");
   lobby.classList.remove("hidden");

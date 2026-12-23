@@ -69,7 +69,6 @@ export class Sfx {
     this.music=new Audio("sfx/update/theme.mp3");
     this.music.loop=true;
     this.music.volume=this.musicVolume;
-    this.choose=this.makeClip("sfx/update/choose.mp3");
     this.tap=this.makeClip("sfx/update/HelmClick.wav");
     this.tap.volume=.43;
   }
@@ -247,19 +246,10 @@ export class Sfx {
     src.start(now,offset);
   }
 
-  playMenuClip(clip){
-    clip.currentTime=0;
-    clip.play().catch(()=>{});
-  }
-
-  menuSound(voice=false){
+  menuSound(){
     this.unlock();
-    if(voice){
-      this.choose.volume=.68;
-      this.playMenuClip(this.choose);
-      return;
-    }
-    this.playMenuClip(this.tap);
+    this.tap.currentTime=0;
+    this.tap.play().catch(()=>{});
   }
 
   startMusic() {
