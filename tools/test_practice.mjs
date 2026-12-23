@@ -7,6 +7,7 @@ import {makeBattery} from "../js/ship-battery.js";
 import {deckGuns,shipBounds,shipContact} from "../js/ship.js";
 import {teakFragment,shipFragment,seaFragment} from "../js/ship-shaders.js";
 import {buildQuay,RISE,shipRaster} from "../js/quay-geometry.js";
+import {bloomGrid} from "../js/ship-bloom.js";
 
 // Fractional and negative camera origins must not change the sampling phase
 // or the 2x2 derivative group. No guard texel can change the visible span.
@@ -15,6 +16,16 @@ for(const [width,height] of [[960,540],[1366,768],[1920,1080],[2048,1213],[2880,
   for(let i=-40;i<=40;i++){
     const x=3145.73+i*dx/4,y=-.13-i*dy/4;
     const [u,v,s,t,n,m]=shipRaster(x,y,w,h,width,height);
+    // Panning a fixed point across the frame must not change its phase
+    // in the glow texture, even in odd-sized viewports or across zero.
+    const left=Math.round(u/dx),top=Math.round(v/dy);
+    const [ox,oy,gw,gh]=bloomGrid(left,top,n,m);
+    assert(ox>=0&&oy>=0&&ox+n<=2*gw&&oy+m<=2*gh);
+    assert(gw%32===0&&gh%32===0);
+    for(let grid=2;grid<=64;grid*=2){
+      assert((ox-left)%grid===0);
+      assert((oy+top+m)%grid===0);
+    }
     for(const [a,b,span,size,step,target] of [[u,x,s,n,dx,w],[v,y,t,m,dy,h]]){
       assert.ok(Math.abs((a/step+1)/2-Math.round((a/step+1)/2))<1e-8);
       assert.ok(a+.99*step<=b&&a+span-.99*step>=b+target);

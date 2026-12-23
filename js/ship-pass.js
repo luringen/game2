@@ -107,7 +107,7 @@ export async function makeShipPass(gl){
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
       }
       sparks.draw(x,y,w,h,t,pose);
-      bloom();
+      bloom(x,y,w,h);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
     }
   };

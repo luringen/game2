@@ -17,6 +17,26 @@ function envGain(ctx, time, duration, peak) {
   return gain;
 }
 
+// Stopping mid-wave creates a click. Hold the current envelope (including
+// an in-progress attack) and release on the audio clock, not the next frame.
+function release(level) {
+  const now=level.context.currentTime, gain=level.gain;
+  if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
+  else{
+    const value=gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(value,now);
+  }
+  gain.setTargetAtTime(0,now,.003);
+  return now+.03;
+}
+
+function stopCue(node) {
+  if(!node)return;
+  const end=release(node.level);
+  node.stop?.(end);
+}
+
 export class Sfx {
   rewind(step,volume){
     const ctx=this.ctx;
@@ -72,7 +92,7 @@ export class Sfx {
       if(slow){this.whoosh();this.pulse(78,2.7,.28)}
     }
     if(t==null||t<4.5){
-      if(this.wind){this.wind.stop();this.wind=null}
+      if(this.wind){this.wind.stop(release(this.windLevel));this.wind=null}
       this.creakAt=0;return;
     }
     if(!this.wind){
@@ -133,8 +153,18 @@ export class Sfx {
       node.level.connect(limiter);
       limiter.connect(c.destination);
     }else node.level.connect(c.destination);
-    node.start(when,i===9?.5:offset);
-    if(i===4)node.stop(c.currentTime+.65);
+    const start=Math.max(c.currentTime,when),seek=i===9?.5:offset;
+    const duration=Math.min(i===4?.65:Infinity,(node.buffer.duration-seek)/node.playbackRate.value);
+    if(duration<=0)return;
+    const level=node.level.gain,peak=level.value;
+    level.setValueAtTime(0,start);
+    level.linearRampToValueAtTime(peak,start+Math.min(.002,duration*.25));
+    if(!node.loop){
+      level.setValueAtTime(peak,start+duration-Math.min(.008,duration*.5));
+      level.linearRampToValueAtTime(0,start+duration);
+    }
+    node.start(start,seek);
+    if(i===4)node.stop(start+duration);
     return node;
   }
 
@@ -150,7 +180,7 @@ export class Sfx {
   }
 
   resetFinalSeconds(){
-    this.lastFive?.stop();
+    stopCue(this.lastFive);
     this.lastFive=null;
   }
 
@@ -159,11 +189,11 @@ export class Sfx {
     const when=(this.ctx?.currentTime||0)+.015;
     this.inBoss=phase==="chase";
     if(!this.inBoss){
-      this.boss?.stop();
+      stopCue(this.boss);
       this.boss=null;
     }else if(!this.boss)this.boss=this.cue(5,0,when);
     // Let GO ring out across the ready -> play boundary.
-    if(phase!=="play"&&phase!=="chase")this.sequence?.stop();
+    if(phase!=="play"&&phase!=="chase")stopCue(this.sequence);
     this.sequence=null;
     this.pauseBackground(true);
     this.goAt=null;
@@ -185,7 +215,8 @@ export class Sfx {
         note(end-5+t,96+t*12,.12,.32,"sine");
       }
       for(const hz of [196,294,392,494])note(end-.165,hz,.165,.22,"triangle");
-      this.sequence={stop:()=>bus.disconnect()};
+      // These short oscillators already have individual stop times.
+      this.sequence={level:bus};
       return;
     }
     if(phase==="ready")return this.countIn(remaining);
@@ -284,7 +315,7 @@ export class Sfx {
   }
 
   setVictory(active) {
-    this.results?.stop();
+    stopCue(this.results);
     this.results=null;
     if(active){
       this.pauseBackground(true);
