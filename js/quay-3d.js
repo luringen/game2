@@ -4,7 +4,7 @@ import {bakeShipLight} from "./lounge-light.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {link} from "./captain-pass.js";
-import {buildQuay,RISE} from "./quay-geometry.js";
+import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
 import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
 
 async function load(path){
@@ -55,7 +55,7 @@ function lanternGlow(){
   return c;
 }
 
-export async function makeQuay(practice=new URLSearchParams(location.search).get("practice")!=="legacy"){
+export async function makeQuay(){
   const wick=await (await fetch("img/wick.json")).json();
   const images=await Promise.all(["temple/paving.webp","combat/oak.png","temple/cavern.webp",
     ...wick.parts.map(p=>p.maps.color),"temple/slate.png","dreadwake.webp"].map(load));
@@ -65,32 +65,26 @@ export async function makeQuay(practice=new URLSearchParams(location.search).get
   const dispose=()=>gl.getExtension("WEBGL_lose_context")?.loseContext();
   try{
     const world=initialize(canvas,gl,images,wick,dispose);
-    if(practice){
-      try{
-        const {makePractice}=await import("./practice-pass.js");
-        world.enablePractice(await makePractice(gl));
-      }catch(error){
-        console.warn("Practice PBR unavailable, keeping original ship",error);
-        dispose();
-        return makeQuay(false);
-      }
-    }
+    const {makeShipPass}=await import("./ship-pass.js");
+    world.ship=await makeShipPass(gl);
     return world;
   }catch(error){dispose();throw error}
 }
 
 // Store the four closest contributing lights for each 96-unit tile. This
 // makes the fragment cost independent of the total perimeter lamp count.
-export function lightGrid(lights,width,height){
+export function lightGrid(lights,width,height,ship=false){
   const w=Math.ceil((width+4096)/96),h=Math.ceil((height+4096)/96);
   const cells=new Uint8Array(w*h*4);
   const best=new Float64Array(cells.length).fill(Infinity);
   for(const [index,[x,y,,k]] of lights.entries()){
     const u=(x+2048)/96,v=(y+2048)/96;
-    for(let i=Math.max(0,Math.floor(u)-3);i<Math.min(w,u+3);i++){
-      for(let j=Math.max(0,Math.floor(v)-3);j<Math.min(h,v+3);j++){
+    // Include all tiles within range of the larger sconces and hearth.
+    const reach=ship?Math.ceil(265*k/96):3;
+    for(let i=Math.max(0,Math.floor(u)-reach);i<Math.min(w,u+reach);i++){
+      for(let j=Math.max(0,Math.floor(v)-reach);j<Math.min(h,v+reach);j++){
         let d=((u-i-.5)**2+(v-j-.5)**2)/k**2,id=index+1;
-        if(d>12)continue;
+        if(!ship&&d>12)continue;
         for(let q=(i+j*w)*4,n=q+4;q<n;q++){
           if(d>=best[q])continue;
           [d,best[q]]=[best[q],d];
@@ -142,22 +136,22 @@ function initialize(canvas,gl,images,wick,dispose){
   const broken=loc("broken");
   const flash=loc("flash[0]"),flashColor=loc("flashColor[0]");
   const positions=new Float32Array(16),colors=new Float32Array(12);
-  let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,sternEnd,bowEnd,cabinEnd,end;
-  let pilot,propStart;
+  let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end;
+  const world={render,dispose,ship:null,prepareShip};
+  function prepareShip(){
+    // Complete static shadow passes during loading, before live play.
+    if(active!==world.ship)upload({kind:"hub"});
+    if(gl.getError()!==gl.NO_ERROR)throw Error("Ship lighting unavailable");
+  }
   function upload(room){
     const isDM=room.kind==="dm";
     const hub=room.kind==="hub";
     let geometry=buildQuay(wick,room);
-    if(hub&&pilot){
-      try{geometry=pilot.attach(geometry)}
-      catch(error){console.warn("Invalid practice kit",error);pilot=null}
-    }
-    ({sternEnd,bowEnd,cabinEnd}=geometry);
+    if(hub)geometry=world.ship.attach(geometry);
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;
     gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,gl.STATIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,geometry.indices,gl.STATIC_DRAW);
-    propStart=geometry.propStart??end;
     const w=hub?bounds.maxX:room.width,h=hub?bounds.maxY:room.height;
     const extent=hub?[(bounds.minX+w)/2,(bounds.minY+h)/2,(w-bounds.minX)/2+380,(h-bounds.minY)/2+310]:isDM?[1340,1220,2360,1770]:[w/2,h/2,w/2+310,h/2+270];
     if(atlas)gl.deleteTexture(atlas);
@@ -165,55 +159,39 @@ function initialize(canvas,gl,images,wick,dispose){
     const casters=()=>draw(0,geometry.oceanStart);
     atlas=bakeSun(gl,casters,extent);
     shipLight=hub?bakeShipLight(gl,casters,extent,shadowFragment):null;
-    if(hub&&pilot){
-      const elements=gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
-      try{
-        pilot.bake(geometry,extent,casters);
-        if(gl.getError()!==gl.NO_ERROR)throw Error("Practice lighting unavailable");
-      }catch(error){
-        console.warn("Keeping original deck",error);
-        pilot=null;
-        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
-        gl.disable(gl.POLYGON_OFFSET_FILL);
-      }
-    }
+    if(hub)world.ship.bake(geometry,extent);
     gl.useProgram(main);
-    gl.uniform1i(loc("shipLight"),hub?12:0);
     gl.uniform4fv(loc("extent"),extent);
     gl.uniform1i(loc("arena"),isDM?1:0);
     gl.uniform1i(loc("island"),room.kind==="harbor"?1:0);
     gl.uniform1i(loc("hall"),room.kind==="dm2"?1:0);
     gl.uniform1i(loc("hill"),room.kind==="hill"?1:0);
-    gl.uniform1i(loc("lounge"),room.kind==="hub"?1:0);
     if(lights.length>128)throw Error("Exceeded harbor light budget");
     if(lights.length)gl.uniform4fv(loc("lights[0]"),new Float32Array(lights.flat()));
-    const grid=lightGrid(lights,w,h);
+    const grid=lightGrid(lights,w,h,hub);
     bind(7,gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,grid.w,grid.h,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,grid.cells);
     bind(6,gl.LINEAR_MIPMAP_LINEAR);
     // The lounge has a physical screen and uses its original full-res source.
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hub?images.at(-1):room.art);
     gl.generateMipmap(gl.TEXTURE_2D);
-    active=room.art;
+    active=hub?world.ship:room.art;
     ready=false;
   }
   function render(g,c,x,y,w,h,room){
     if(gl.isContextLost())throw Error("World context lost");
-    if(active!==room.art)upload(room);
+    if(active!==(room.kind==="hub"?world.ship:room.art))upload(room);
     const ratio=Math.min(1,[960,1366,2048,2880][g.detail]/Math.max(g.canvas.width,g.canvas.height));
-    const width=Math.max(1,Math.round(g.canvas.width*ratio)),height=Math.max(1,Math.round(g.canvas.height*ratio));
+    let width=Math.max(1,Math.round(g.canvas.width*ratio)),height=Math.max(1,Math.round(g.canvas.height*ratio));
+    if(room.kind==="hub"){
+      [x,y,w,h,width,height]=shipRaster(x,y,w,h,width,height);
+    }
     if(canvas.width!==width||canvas.height!==height){
       canvas.width=width;canvas.height=height;
     }
     gl.viewport(0,0,width,height);
     const t=g.calm?0:g.time;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.uniform4f(view,x,y,w,h);
-    gl.uniform1f(time,t);
-    let hidden=0;
-    for(let i=0;i<6;i++)if(g.cargo?.[i]===0)hidden|=1<<i;
-    gl.uniform1i(broken,hidden);
     g.shotLights=g.battle?.shots?.length?visibleShots(g):g.bullets||[];
     positions.fill(0);
     if(!g.calm&&g.detail){
@@ -226,27 +204,20 @@ function initialize(canvas,gl,images,wick,dispose){
         if(++j===4)break;
       }
     }
-    gl.uniform4fv(flash,positions);
-    gl.uniform3fv(flashColor,colors);
-    gl.uniform1f(opacity,1);
-    const trial=room.kind==="hub"&&pilot?.visible(x,y,w,h);
-    if(trial&&!pilot.floorOnly)pilot.begin(x,y,w,h,t,hidden,positions,colors);
     if(room.kind==="hub"){
-      if(x<835&&x+w>290&&y<930&&y+h>390)draw(0,sternEnd);
-      if(x<5090&&x+w>4550&&y<930&&y+h>260)draw(sternEnd,bowEnd);
-      if(x<4450&&x+w>900&&y<1370&&y+h>-130)draw(bowEnd,cabinEnd);
-      if(trial&&pilot.floorOnly){
-        pilot.begin(x,y,w,h,t,hidden,positions,colors);
-        pilot.drawDeck(x,y,w,h,width,height);
-        pilot.end();
-        gl.useProgram(main);
-      }
-      draw(cabinEnd,statueStart);
-    }else draw(0,statueStart);
-    draw(statueEnd,trial?end:propStart);
-    if(trial&&!pilot.floorOnly){
-      pilot.end();
+      world.ship.draw(x,y,w,h,t,positions,colors);
       gl.useProgram(main);
+    }else{
+      gl.uniform4f(view,x,y,w,h);
+      gl.uniform1f(time,t);
+      let hidden=0;
+      for(let i=0;i<6;i++)if(g.cargo?.[i]===0)hidden|=1<<i;
+      gl.uniform1i(broken,hidden);
+      gl.uniform4fv(flash,positions);
+      gl.uniform3fv(flashColor,colors);
+      gl.uniform1f(opacity,1);
+      draw(0,statueStart);
+      draw(statueEnd,end);
     }
     let fade=1;
     if(statueEnd>statueStart&&x<1070&&x+w>780&&y<920&&y+h>420){
@@ -264,8 +235,10 @@ function initialize(canvas,gl,images,wick,dispose){
       if(gl.getError()!==gl.NO_ERROR)throw Error("World draw failed");
       ready=true;
     }
+    c.save();
+    if(room.kind==="hub")c.imageSmoothingEnabled=true;
     c.drawImage(canvas,x,y,w,h);
-    c.save();c.globalCompositeOperation="lighter";
+    c.globalCompositeOperation="lighter";
     for(const [u,v,z,k] of lights){
       const py=v-z*RISE,r=54*k;
       if((u<0&&z>32&&k<1)||u+r<x||u-r>x+w||py+r<y||py-r>y+h)continue;
@@ -289,5 +262,5 @@ function initialize(canvas,gl,images,wick,dispose){
     c.restore();
     return true;
   }
-  return {render,dispose,enablePractice(pass){pilot=pass}};
+  return world;
 }

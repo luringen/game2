@@ -1,0 +1,89 @@
+import {link} from "./captain-pass.js";
+import {vertex} from "./quay-shaders.js";
+import {RISE} from "./quay-geometry.js";
+import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
+import {bakeProbe,bakeLocal} from "./pbr-light.js";
+import {readKit,bindKit,addProps,shipBatches} from "./ship-materials.js";
+
+function pipeline(gl,fragment,exposure){
+  const program=link(gl,vertex,fragment),loc=k=>gl.getUniformLocation(program,k);
+  gl.useProgram(program);
+  const names=["albedoMaps","colors","surfaceMaps","properties","brdfTable","depths","orm","cells",
+    "inlayAtlas",null,"slate",null,"shipLight","roomProbe","lampDepth"];
+  names.forEach((s,i)=>{if(s)gl.uniform1i(loc(s),i)});
+  // Sampler arrays and 2D textures occupy distinct units in each program.
+  if(fragment!==teakFragment){
+    gl.uniform1i(loc("harbor"),11);
+    gl.uniform1i(loc("artwork"),6);
+  }
+  gl.uniform1i(loc("lounge"),1);
+  gl.uniform1f(loc("exposure"),exposure);
+  const frame=["view","time","flash[0]","flashColor[0]"].map(loc);
+  const slots=["style","axis","tint","tile","factors","mapped","channels"].map(loc);
+  return {
+    setup(extent,lights){
+      gl.useProgram(program);
+      gl.uniform4fv(loc("extent"),extent);
+      gl.uniform4fv(loc("lights[0]"),lights);
+    },
+    begin(x,y,w,h,t,positions,colors){
+      gl.useProgram(program);
+      gl.uniform4f(frame[0],x,y,w,h);
+      gl.uniform1f(frame[1],t);
+      gl.uniform4fv(frame[2],positions);gl.uniform3fv(frame[3],colors);
+    },
+    set(m){
+      gl.uniform1i(slots[0],m.type);gl.uniform1i(slots[1],m.axis);
+      gl.uniform3fv(slots[2],m.tint);gl.uniform2fv(slots[3],m.repeat);
+      gl.uniform4fv(slots[4],m.params);
+      gl.uniform1i(slots[5],m.layer>=0?1:0);
+      if(m.channels)gl.uniform4iv(slots[6],m.channels);
+    }
+  };
+}
+
+export async function makeShipPass(gl){
+  const kit=await readKit();
+  const solid=pipeline(gl,shipFragment,kit.exposure);
+  const deck=pipeline(gl,teakFragment,kit.exposure);
+  const sea=pipeline(gl,seaFragment,kit.exposure);
+  const setMaps=bindKit(gl,kit);
+  gl.activeTexture(gl.TEXTURE2);
+  const harbor=gl.getParameter(gl.TEXTURE_BINDING_2D);
+  gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,harbor);
+  const {lut,saved}=bakeProbe(gl);
+  if(gl.getError()!==gl.NO_ERROR)throw Error("Ship PBR texture or probe upload failed");
+  let shadows,batches;
+  return {
+    attach(mesh){return shipBatches(addProps(mesh,kit.props),RISE)},
+    bake(mesh,extent){
+      if(shadows)gl.deleteTexture(shadows);
+      shadows=bakeLocal(gl,mesh);
+      const lights=new Float32Array(mesh.lights.flat());
+      for(const p of [solid,deck,sea])p.setup(extent,lights);
+      batches=mesh.batches.map(group=>{
+        const material=kit.library.materials.get(group.name);
+        if(!material&&group.name!=="deck")throw Error("Missing material "+group.name);
+        const shader=group.name==="deck"?deck:group.name==="sea"?sea:solid;
+        return {...group,material,shader};
+      });
+    },
+    draw(x,y,w,h,t,positions,colors){
+      gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,lut);
+      let current,previous;
+      for(const batch of batches){
+        if(batch.left>x+w+12||batch.right<x-12||batch.top>y+h+12||batch.bottom<y-12)continue;
+        if(batch.shader!==current){
+          current=batch.shader;
+          current.begin(x,y,w,h,t,positions,colors);
+        }
+        const m=batch.material;
+        if(m&&m!==previous){
+          current.set(m);setMaps(m.layer);previous=m;
+        }
+        gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
+      }
+      gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
+    }
+  };
+}

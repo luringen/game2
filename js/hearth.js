@@ -1,7 +1,7 @@
 import {wash,glow} from "./scenery.js";
 import {stud,metal} from "./shipyard.js";
-import {abyssalRug,seaChart} from "./lounge-atlas.js";
-import {tableProps,relicStorm,seaLife,nightLight} from "./nocturne.js";
+import {seaChart} from "./lounge-atlas.js";
+import {tableProps} from "./nocturne.js";
 import {cabin} from "./cabin.js";
 
 function box(c,x,y,w,h,r,color,rim){
@@ -35,7 +35,6 @@ function swag(c,x,y,width,sag){
   c.restore();
 }
 
-const bays=[[2433,72,114,145]];
 export function winterView(c,x,y,w,h){
   c.save();c.translate(x,y);
   c.shadowColor="#040b14";c.shadowBlur=15;
@@ -143,22 +142,6 @@ export function moonlight(c,beams=[[1092,385,-.58,630],[1990,301,-.58,563],[2870
   c.restore();
 }
 
-const candles=[[1720,761,23],[1736,764,14],[1914,674,23],[1898,678,15],
-  [1238,1222,28],[1254,1226,19],[2355,1222,25],[2372,1226,16]];
-function candlelight(c,t){
-  for(const [x,y,h] of candles){
-    const phase=t*4.9+x,f=Math.sin(phase)+.44*Math.sin(phase*2.7);
-    c.save();c.translate(x,y-h);
-    c.globalCompositeOperation="screen";
-    glow(c,0,0,(h*5)+6*f,"#fc782848");
-    glow(c,0,-6,32+2*f,"#ffad38a4");
-    c.globalCompositeOperation="source-over";
-    c.fillStyle=wash(c,-17,0,"#ff7839","#fff5bc","#ffc53f");
-    c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-8,-3,2*f,-15-f);
-    c.quadraticCurveTo(8,-2,0,0);c.fill();dot(c,0,-4,2.1,"#fffde8");c.restore();
-  }
-}
-
 export function relicTable(c,[x,y,w,h]){
   c.save();c.translate(x+w/2,y+h/2);
   c.shadowBlur=22;c.shadowOffsetY=16;c.shadowColor="#05060bec";
@@ -203,52 +186,6 @@ export function relicLight(c,t){
     dot(c,Math.cos(a)*r,Math.sin(a)*r,1.4,"#73ffb0");
   }
   c.restore();
-}
-
-export function winterCabin(c){
-  for(const [x,y,w,h] of [[1090,44,1500,209],[1090,1268,1510,43]]){
-    box(c,x,y,w,h,3,"#102931");
-    for(let u=x;u<x+w-30;u+=33)box(c,u,y,31,h,2,metal(c,u,32,true));
-    c.fillStyle="#0a4146c9";c.fillRect(x,y,w,h);
-  }
-  const stain=c.createLinearGradient(1030,0,2760,0);
-  stain.addColorStop(0,"#040e2ba8");stain.addColorStop(.85,"#06193795");stain.addColorStop(1,"#06193700");
-  c.fillStyle=stain;c.fillRect(1030,0,1730,1340);
-  abyssalRug(c,1820,720);
-  abyssalRug(c,2630,630,true);
-  moonlight(c);
-  for(const b of bays)winterView(c,...b);
-  hearth(c);
-  for(const table of cabin.tables)relicTable(c,table);
-  for(const [x,y,h] of candles){
-    dot(c,x+2,y+2,10,"#070513a3");dot(c,x,y,9,"#d69d4b");dot(c,x,y,7,"#502626");
-    box(c,x-5,y-h,10,h,3,wash(c,y-h,y,"#fff0c4","#e1bd86","#925932"),"#5e3526");
-    box(c,x-4,y-h,2,h*.45,1,"#fff6d2");dot(c,x,y-h,2,"#2e1522");
-  }
-  for(const x of [2250,2675,3100,3525,3950])swag(c,x,1280,380,29);
-  for(const x of [2630,3050,3470,3890])swag(c,x,115,412,21);
-}
-
-export function winterLife(c,t,focus,{player,detail,top,bottom}){
-  if(focus<3030)nightLight(c,t,player,detail);
-  for(const [x,y,w,h] of bays){
-    const pane=w/Math.max(1,Math.round(w/108));
-    if(y>bottom||y+h<top||Math.abs(x+w/2-focus)>1160)continue;
-    c.save();c.translate(x,y);
-    c.beginPath();
-    for(let j=0;j<Math.round(w/pane);j++)c.rect(j*pane+6,7,pane-12,h-15);
-    c.clip();seaLife(c,w,h,t);
-    for(let i=0;i<w*.28;i++){
-      const u=(i*89+t*(6+i%7)+7*Math.sin(t+i))%w;
-      if(Math.abs(u-pane*Math.round(u/pane))<6)continue;
-      dot(c,u,(i*31+t*(17+i%18))%h,.7+i%3*.43,"#eeffffcc");
-    }
-    c.restore();
-  }
-  if(focus>2930)return;
-  relicLight(c,t);relicStorm(c,t,player);
-  candlelight(c,t);
-  firelight(c,t,detail);
 }
 
 export function firelight(c,t,detail){

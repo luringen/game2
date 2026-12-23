@@ -1,4 +1,4 @@
-import {loungeMotion,loungeSurface} from "./lounge-shaders.js";
+import {loungeMotion} from "./lounge-shaders.js";
 import {RISE} from "./quay-geometry.js";
 
 // Off-centre orthographic projection. Camera looks down and north along
@@ -233,15 +233,11 @@ vec3 marquetry(vec3 under,vec2 p,vec3 n,float grain,float sun){
   inlay+=vec3(.58,.47,.32)*clamp(relief,-.16,.19);
   return mix(under,inlay,ink.a);
 }
-${loungeSurface}
+uniform highp sampler2DArray grainMaps;
 void main(){
   vec2 p=pos.xy-vec2(0.,rise*pos.z);
 
-  if(lounge&&kind==22){
-    outColor=vec4(openSea(pos.xy,uv.y),1.);
-    return;
-  }
-  float sun=lounge&&(kind==5||kind==7)?deckSun(pos.xy):shade(pos);
+  float sun=shade(pos);
   vec3 rgb;
   if(kind==20){
     vec2 gap=min(uv,1.-uv);
@@ -251,8 +247,6 @@ void main(){
     rgb+=vec3(.04,.31,.36)*exp(-abs(edge-.06-surge)*63.);
   }else if(kind==6){
     rgb=bay(p,sun);
-  }else if(lounge){
-    rgb=saloon(p,sun);
   }else if(kind==12){
     float down=uv.y*1.2+time*.84;
     vec2 sampleUV=vec2(uv.x+.019*sin(21.*down+17.*uv.x),down);

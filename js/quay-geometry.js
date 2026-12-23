@@ -19,6 +19,15 @@ const granite=0,metal=1,timber=2,glass=3,carpet=4,tiles=5,sea=6,bronze=7,blade=8
 const sq=(x,y)=>[cos(x)*y,sin(x)*y,0];
 const tint=c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255];
 
+// WebGL derivatives and implicit texture LOD operate on 2x2 fragment quads.
+// Retain the same neighbours at each world location, even when panning by
+// one pixel. Guard pixels cover bilinear sampling at both ends of the crop.
+export function shipRaster(x,y,w,h,width,height){
+  const dx=w/width,dy=h/height;
+  const left=(2*Math.floor(x/(2*dx))-1)*dx,top=(2*Math.floor(y/(2*dy))-1)*dy;
+  return [left,top,(width+4)*dx,(height+4)*dy,width+4,height+4];
+}
+
 // One indexed batch for opaque geometry. No scene-graph traversal per frame.
 export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   const vertices=[],indices=[],lights=[];
@@ -138,16 +147,40 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   if(room.kind!=="dm"){
     const mesh={quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}};
     if(room.kind==="hub"){
+      // Keep the vertex layout shared with the shadow passes. Sections label
+      // whole pieces during construction, independently of camera and UVs.
+      const sections=[];
+      let activePart;
+      mesh.section=part=>{
+        activePart=part;
+        const last=sections.at(-1);
+        if(last&&last.end==null)last.end=indices.length;
+        if(part)sections.push({part,start:indices.length});
+      };
+      const scoped=(part,build)=>(...args)=>{
+        const parent=activePart;
+        mesh.section(part);
+        build(...args);
+        mesh.section(parent);
+      };
+      mesh.lamp=scoped("lantern",lamp);
+      mesh.rope=scoped("rope",rope);
+      mesh.section("helm");
       quarterdeck(mesh);
       const sternEnd=indices.length;
+      mesh.section("statue");
       figurehead(mesh);
       const bowEnd=indices.length;
+      mesh.section(null);
       furnishLounge(mesh,RISE);
+      mesh.section(null);
       const cabinEnd=indices.length;
+      mesh.section("hull");
       shipHull(mesh);
+      mesh.section(null);
       const end=indices.length;
       shipSea(mesh);
-      return {...finish(end,end,end),sternEnd,bowEnd,cabinEnd};
+      return {...finish(end,end,end),sternEnd,bowEnd,cabinEnd,sections};
     }
     buildInterior(room,mesh);
     const end=indices.length;

@@ -1,112 +1,24 @@
-import {loadKraken} from './stern.js';
-import {cabinFinish} from "./nocturne.js";
-import {winterCabin,winterLife} from "./hearth.js";
-import {metal,stud,barrel,mast,rope} from "./shipyard.js";
-import {canvasFold} from "./flagship.js";
+import {loadKraken} from "./stern.js";
+import {stud} from "./shipyard.js";
 import {glow,wash} from "./scenery.js";
-import {REFIT_TV,deckSofas} from "./map.js";
-import {seat} from "./lounge.js";
+import {REFIT_TV} from "./map.js";
 import {cabin} from "./cabin.js";
-import {shipRail,deckBases,deckGuns} from "./ship.js";
 
-const {north,northReturn,east,south}=cabin.range;
+const {east}=cabin.range;
 
-const lounge=new Image(), gallery=new Image(), tree=new Image(), broadcastArt=new Image();
+// These images are still sampled by the arena gate and cinema.
+const lounge=new Image(), tree=new Image(), broadcastArt=new Image();
 export async function loadSaloon(){
-  const art=[[lounge,"grounded"],[gallery,"gallery"],[tree,"festive-tree"],[broadcastArt,"dreadwake"]];
+  const art=[[lounge,"grounded"],[tree,"festive-tree"],[broadcastArt,"dreadwake"]];
   await Promise.all([loadKraken(),...art.map(([image,file])=>{
     if(!image.src)image.src="img/"+file+".webp";
     return image.decode();
   })]);
 }
 
-// The fixtures, brass and upholstery are baked once. Only the highlights pulse.
 export const treeBulbs=[[543,131],[437,339],[670,308],[374,412],[544,420],[300,535],
   [701,523],[523,529],[365,689],[800,682],[613,600],[257,826],[693,664],
   [879,817],[470,917],[264,960],[577,814],[721,875],[642,987],[522,709]];
-const treeLights=treeBulbs.map(([x,y])=>[2360+x*.238,124+y*.238]);
-
-const strings=[];
-for(const [a,b,y,sag] of [[1090,1472,26,38],[2215,2560,26,38],[1090,1600,1238,16],
-  [1600,1750,1238,16],[2074,2580,1238,16]]){
-  const n=Math.round((b-a)/22);
-  for(let i=1;i<n;i++){
-    const u=i/n;
-    strings.push([a+(b-a)*u,y+4*sag*u*(1-u)]);
-  }
-}
-
-function ribs(c){
-  // Overlapping oak strakes, caulk seams, nail heads and curved ship knees.
-  for(const [x,y,w,rows] of [[1030,0,1580,8],[1030,1240,3290,3]]){
-    for(let i=0;i<rows;i++){
-      const v=y+35*i;
-      c.fillStyle=wash(c,v,v+35,"#876442","#4d3528","#342622","#221c1b","#0e1114");
-      c.fillRect(x,v,w,35);
-      for(let j=0;j<7;j++){
-        c.fillStyle=j%2?"#ffbb6812":"#090c1170";
-        c.fillRect(x,v+3+j*4,w,.7);
-      }
-      for(let u=x+85+i%3*112;u<x+w-12;u+=360){
-        c.fillStyle="#100e13";c.fillRect(u,v,2,35);
-        for(const d of [-9,9])stud(c,u+d,v+16);
-      }
-    }
-  }
-  for(const [x,y,d] of [[1078,279,1],[2598,279,-1],[1078,1245,1],[2598,1245,-1],
-    [2625,1245,1],[4268,1245,-1],[2625,north[3],1],[4268,north[3],-1]]){
-    c.save();c.translate(x,y);c.scale(d,y>800?-1:1);
-    const knee=new Path2D("M-12 -14 H133 V6 Q28 15 10 119 H-12Z");
-    c.fillStyle=wash(c,-14,105,"#976438","#563124","#27191a","#906139");
-    c.strokeStyle="#151519";c.lineWidth=6;c.stroke(knee);c.fill(knee);
-    c.strokeStyle="#cf9957";c.lineWidth=2;c.stroke(new Path2D("M4 75 Q24 17 89 -3"));
-    for(const [u,v] of [[1,-2],[24,12],[113,-4],[1,99]])stud(c,u,v);
-    c.restore();
-  }
-}
-
-function cushions(c){
-  c.save();
-  c.imageSmoothingQuality="high";
-  glow(c,2488,320,238,"#ff9b276e");
-  c.shadowColor="#06050aeb";c.shadowBlur=15;c.shadowOffsetY=12;
-  c.drawImage(tree,2360,124,258,344);
-  c.drawImage(tree,1072,1030,148,197);
-  c.drawImage(tree,2434,1030,148,197);
-  c.restore();
-
-  for(const sofa of deckSofas){
-    const cx=sofa.x+sofa.w/2,cy=sofa.y+sofa.h/2;
-    glow(c,cx,cy,201,"#a383ea28");
-    c.save();c.translate(cx,cy);c.rotate(sofa.turn===0?Math.PI:-sofa.turn*Math.PI/2);
-    seat(c,{x:-sofa.h/2,y:-sofa.w/2,w:sofa.h,h:sofa.w,places:sofa.places??1});
-    c.restore();
-  }
-}
-
-function garlands(c){
-  for(const [x,y] of [...strings,...treeLights]){
-    glow(c,x,y,38,"#ffa72965");
-    c.save();c.translate(x,y);circle(c,2.4,"#fff1a3");c.restore();
-  }
-}
-
-function circle(c,r,fill){
-  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=fill;c.fill();
-}
-
-function beam(c,x,y,length,angle){
-  c.save();c.translate(x,y);c.rotate(angle);
-  c.fillStyle=wash(c,-15,15,"#150f13","#a98258","#62402b","#2f1917","#130e11");
-  c.fillRect(0,-15,length,30);
-  const n=Math.ceil(length/137);
-  for(let i=0;i<=n;i++){
-    const u=i*length/n;
-    c.fillStyle=metal(c,u-10,20);c.fillRect(u-10,-18,20,36);
-    stud(c,u,-9);stud(c,u,9);
-  }
-  c.restore();
-}
 
 function anchorGate(c){
   // Clip just the original anchor gate; none of the old room is visible.
@@ -129,91 +41,7 @@ function anchorLight(c,t){
   }
 }
 
-export function paintSaloon(c){
-  c.save();
-  // Keep the seasonal overlays out of every exterior passage during loading.
-  c.beginPath();c.rect(1030,0,3290,1340);
-  for(const [a,b] of [[cabin.quarter.south,cabin.quarter.southReturn],[south,cabin.range.southReturn]]){
-    const edge=a[0]+a[2];
-    c.rect(edge,a[1],b[0]-edge,a[3]);
-  }
-  for(const [a,b] of [[cabin.quarter.west,cabin.quarter.westLower],[east,cabin.range.eastLower]]){
-    const edge=a[1]+a[3];
-    c.rect(a[0],edge,a[2],b[1]-edge);
-  }
-  const jamb=north[0]+north[2];
-  c.rect(jamb,0,northReturn[0]-jamb,north[3]);
-  c.clip("evenodd");
-  // Recessed planking and heavy internal ribs, with the original gun rack above the range.
-  for(const [x,y,w,h] of [...Object.values(cabin.quarter),...Object.values(cabin.range)]){
-    c.fillStyle="#130f1799";c.fillRect(x,y,w,h);
-    for(let i=0;i<w;i+=46){
-      c.fillStyle=metal(c,x+i,46,true);c.globalAlpha=.13;
-      c.fillRect(x+i,y,Math.min(w-i,44),h);c.globalAlpha=1;
-    }
-  }
-  ribs(c);
-  c.drawImage(gallery,0,0,1536,205,north[0],0,east[0]+east[2]-north[0],north[3]);
-  // Reinforced jambs between the firing targets.
-  for(const u of [273,475,650,884,1059,1264]){
-    const x=2610+u*1710/1536;
-    c.save();c.translate(x,0);c.scale(1,north[3]/145);
-    c.fillStyle=wash(c,0,145,"#1e1514","#58382a","#321e18");c.fillRect(-28,0,56,145);
-    beam(c,0,14,114,Math.PI/2);
-    for(let i=0;i<4;i++)rope(c,-22,54+i*6,44,5);
-    for(const y of [15,123]){
-      c.fillStyle=metal(c,-29,58);c.fillRect(-29,y-8,58,16);
-      stud(c,-21,y);stud(c,21,y);
-    }
-    c.restore();
-  }
-  c.fillStyle=wash(c,281,383,"#05050bc4","#03080a00");c.fillRect(1030,281,3290,102);
-  c.fillStyle=wash(c,1140,1240,"#070b1200","#0a0613c4");c.fillRect(1030,1140,3290,100);
-  for(const [x,y,length,angle] of [[1048,25,1550,0],[1048,266,1550,0],
-    ...[cabin.quarter.west,cabin.quarter.westLower,east,cabin.range.eastLower].map(([x,y,w,h])=>[x+w/2,y,h,Math.PI/2]),
-    ...[cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn].map(([x,y,w])=>[x,y+34,w,0]),
-    ...[cabin.range.upperJamb,cabin.range.lowerJamb].map(([x,y,w,h])=>[x+w/2,y,h,Math.PI/2])]){
-    beam(c,x,y,length,angle);
-  }
-  winterCabin(c);
-  c.save();
-  c.strokeStyle="#dcac6559";c.lineWidth=1.5;
-  for(const s of [-1,1])for(const d of [-1,1]){
-    const x=3410+s*454,y=d<0?north[3]+78:south[1]-72;
-    for(const k of [0,7]){
-      c.beginPath();c.moveTo(x-s*167,y-d*k);c.lineTo(x-s*k,y-d*k);
-      c.lineTo(x-s*k,y-d*115);c.stroke();
-    }
-  }
-  c.restore();
-  for(const x of [1120,1460,2170,2570]){
-    mast(c,x,254,true);
-    c.save();c.translate(x,54);
-    c.fillStyle=metal(c,-36,72);c.fillRect(-36,-9,72,22);
-    stud(c,-24,2);stud(c,24,2);c.restore();
-  }
-  for(const x of [1185,2190]){
-    const span=x===1185||x===2229?222:185;
-    c.save();c.translate(x,18);c.scale(span/128,.74);canvasFold(c);c.restore();
-  }
-
-  barrel(c,2680,1222);barrel(c,2735,1223);
-  for(const x of [1144,2506]){
-    mast(c,x,1222,true);
-    rope(c,x-27,1081,54,9);
-  }
-  cabinFinish(c);
-  cushions(c);
-  garlands(c);
-  // The actual WebGL screen is built in lounge-mesh.js.
-  backupDisplay(c);
-  c.save();c.translate(480,0);anchorGate(c);c.restore();
-  c.restore();
-}
-
-// Transparent, emissive accents over the opaque WebGL room. Coordinates
-// are the projected positions of the lanterns and candle clusters.
-function loungeLife(c,scene){
+export function saloonLife(c,scene){
   const t=scene.calm?0:scene.time;
   if(scene.top<300){
     c.save();
@@ -286,25 +114,6 @@ function loungeLife(c,scene){
   c.restore();
 }
 
-export function saloonLife(c,scene){
-  if(scene.lounge3D)return loungeLife(c,scene);
-  const t=scene.calm?0:scene.time,focus=scene.player?.x??1820;
-  c.save();
-  winterLife(c,t,focus,scene);
-  c.globalCompositeOperation="screen";
-  for(const list of [strings,treeLights])for(const [x,y] of list){
-    if(Math.abs(x-focus)>1300)continue;
-    const pulse=.5+.5*Math.sin(t*2.7+x*.13+y*.28);
-    c.globalAlpha=.26+.5*pulse;
-    glow(c,x,y,10+11*pulse,"#ffd468cd");
-  }
-  c.globalAlpha=1;
-  glow(c,2488,157,76+9*Math.sin(t*2),"#ffcb526e");
-  glow(c,2488,408,202+14*Math.sin(t*1.6),"#ffaf342d");
-  c.translate(480,0);anchorLight(c,t);
-  c.restore();
-}
-
 export {tree,anchorGate,anchorLight};
 export function cinema(c,{x,y,w,h}=REFIT_TV,full=false){
   c.save();c.translate(x,y);
@@ -332,59 +141,5 @@ export function cinema(c,{x,y,w,h}=REFIT_TV,full=false){
     for(const v of [10,h-10])stud(c,d?w-10:10,v);
   }
   c.fillStyle="#6ffff0";c.fillRect(w/2-9,h-9,18,2);
-  c.restore();
-}
-
-function backupDisplay(c){
-  const {x,y,w,h}=REFIT_TV;
-  c.save();
-  c.translate(x,y);
-  c.fillStyle="#101521";c.fillRect(0,0,w,h);
-  c.strokeStyle="#795430";c.lineWidth=2;c.strokeRect(1,1,w-2,h-2);
-  const height=(w-18)*332/1380/.91;
-  c.beginPath();c.rect(9,9,w-18,h-18);c.clip();
-  c.drawImage(broadcastArt,0,0,1380,332,9,9,w-18,height);
-  // Break up the reflection in horizontal ripples in the loading view.
-  for(let row=0;row<h-18-height;row+=2){
-    const shift=15*Math.sin(row*1.04)+8*Math.cos(row*.22);
-    const v=322-1.6*row+8*Math.sin(.63*row);
-    c.drawImage(broadcastArt,24+shift,v,1332,5,9,9+height+row,w-18,2);
-  }
-  c.fillStyle=wash(c,9+height,h-9,"#00548577","#022748ef","#021724fe");
-  c.fillRect(9,9+height,w-18,h-18-height);
-  c.restore();
-}
-
-// Keep the full walkable silhouette during WebGL startup or context loss.
-let outline;
-export function drawShipFallback(c,room,wood,x,y,w,h,t){
-  if(!outline){
-    outline=new Path2D();
-    for(const p of shipRail)outline.lineTo(p.x,p.y);
-    outline.closePath();
-  }
-  c.save();
-  c.fillStyle="#082838";c.fillRect(x,y,w,h);
-  c.lineJoin="round";
-  for(const [width,col] of [[95,"#15101b"],[83,"#97633a"],[77,"#41251c"],[10,"#98643d"]]){
-    c.strokeStyle=col;c.lineWidth=width;c.stroke(outline);
-  }
-  c.clip(outline);
-  if(wood){
-    const tile=c.createPattern(wood,"repeat");
-    tile.setTransform(new DOMMatrix().scale(844/wood.naturalWidth,737/wood.naturalHeight));
-    c.fillStyle=tile;
-  }else c.fillStyle="#37212a";
-  c.fillRect(x,y,w,h);
-  c.drawImage(room,0,0);
-  for(const [u,v] of cabin.ship.cargo){
-    barrel(c,u+33,v+54);barrel(c,u+62,v+119);
-  }
-  for(const b of deckBases){
-    c.fillStyle="#221d22";c.strokeStyle="#b88049";c.lineWidth=6;
-    c.beginPath();c.arc(b.x,b.y,b.r,0,2*Math.PI);c.fill();c.stroke();
-    glow(c,b.x,b.y,70+5*Math.sin(t),"#43e6d994");
-  }
-  for(const [u,v] of deckGuns){c.fillStyle="#251a20";c.fillRect(u-36,v-57,72,114)}
   c.restore();
 }

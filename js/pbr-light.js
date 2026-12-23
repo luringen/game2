@@ -1,8 +1,7 @@
 import {link} from "./captain-pass.js";
-import {bakeShipLight} from "./lounge-light.js";
 import {shadowFragment} from "./quay-shaders.js";
 
-// A finite local probe for the open side of the cabin. Convolve the existing
+// A finite local probe for an open ship at sunset. Convolve the existing
 // harbour image, wood and bright window apertures once, never per game frame.
 const fullScreen=`#version 300 es
 out vec2 st;
@@ -74,7 +73,7 @@ void main(){
 }`;
 
 function check(gl){
-  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Practice lighting framebuffer");
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("PBR lighting framebuffer");
 }
 export function bakeProbe(gl){
   const program=link(gl,fullScreen,convolution);
@@ -121,48 +120,70 @@ void main(){
   float w=(face%2==0?1.:-1.)*q.z;
   gl_Position=vec4(q.xy,w-2.*lamp.w,w);
 }`;
-export const contactArea=[3465,640,890,705];
-export function bakeLocal(gl,mesh,draw){
-  const ids=[];
-  mesh.lights.forEach(([x,y],i)=>{if(x>2550&&x<4380&&y>200&&y<1350)ids.push(i)});
-  if(!ids.length||ids.length*6>gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))throw Error("Practice light budget exceeded");
-  const ao=bakeShipLight(gl,draw,contactArea,shadowFragment,true);
-  const program=link(gl,shadowVS,shadowFragment);
-  const target=gl.createFramebuffer(),depth=gl.createTexture();
+
+// One depth layer per point light with six 128² faces packed 3 × 2.
+// Even 128 lights fit within WebGL2's guaranteed array layer count.
+// The broad phase bins each caster once, independent of the light count.
+function casterCells(mesh){
+  const {indices,vertices}=mesh,groups=new Map();
+  for(let i=0;i<mesh.oceanStart;i+=3){
+    const a=indices[i]*13,b=indices[i+1]*13,c=indices[i+2]*13,kind=vertices[a+11];
+    if(kind===3||kind===5||kind===14||kind===15||kind===16||kind===19)continue;
+    const x=(vertices[a]+vertices[b]+vertices[c])/3,y=(vertices[a+1]+vertices[b+1]+vertices[c+1])/3;
+    const key=Math.floor(x/192)+Math.floor(y/192)*128;
+    let group=groups.get(key);
+    if(!group){
+      group={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,tri:[]};
+      groups.set(key,group);
+    }
+    group.x0=Math.min(group.x0,vertices[a],vertices[b],vertices[c]);
+    group.x1=Math.max(group.x1,vertices[a],vertices[b],vertices[c]);
+    group.y0=Math.min(group.y0,vertices[a+1],vertices[b+1],vertices[c+1]);
+    group.y1=Math.max(group.y1,vertices[a+1],vertices[b+1],vertices[c+1]);
+    group.tri.push(indices[i],indices[i+1],indices[i+2]);
+  }
+  const collected=new Uint32Array(indices.length);
+  let start=0;
+  for(const g of groups.values()){
+    g.start=start;g.count=g.tri.length;
+    collected.set(g.tri,start);start+=g.count;delete g.tri;
+  }
+  return {indices:collected.subarray(0,start),cells:[...groups.values()]};
+}
+
+export function bakeLocal(gl,mesh){
+  const program=link(gl,shadowVS,shadowFragment),depth=gl.createTexture();
+  const target=gl.createFramebuffer(),size=128;
   gl.bindFramebuffer(gl.FRAMEBUFFER,target);
   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
   gl.activeTexture(gl.TEXTURE14);
   const array=gl.TEXTURE_2D_ARRAY;
   gl.bindTexture(array,depth);
-  gl.texStorage3D(array,1,gl.DEPTH_COMPONENT16,192,192,6*ids.length);
+  gl.texStorage3D(array,1,gl.DEPTH_COMPONENT16,3*size,2*size,mesh.lights.length);
   gl.texParameteri(array,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
   gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   for(const d of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(array,d,gl.CLAMP_TO_EDGE);
-  gl.viewport(0,0,192,192);
   gl.useProgram(program);
-  // Only submit triangles from the target bay to the six views per light.
   const prev=gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING),buffer=gl.createBuffer();
-  const {indices,vertices}=mesh,subset=[];
-  for(let j=0;j<indices.length;j+=3){
-    const i=indices[j]*13;
-    if(vertices[i]>2230&&vertices[i]<4650&&vertices[i+1]<1550&&vertices[i+1]>0&&vertices[i+11]!==3)
-      subset.push(indices[j],indices[j+1],indices[j+2]);
-  }
+  const {indices,cells}=casterCells(mesh);
+  const lamp=gl.getUniformLocation(program,"lamp"),face=gl.getUniformLocation(program,"face");
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(subset),gl.STATIC_DRAW);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
-  for(const [index,id] of ids.entries()){
-    const [x,y,z,k]=mesh.lights[id];
-    gl.uniform4f(gl.getUniformLocation(program,"lamp"),x,y,z,24*k);
-    for(let face=0;face<6;face++){
-      gl.uniform1i(gl.getUniformLocation(program,"face"),face);
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,depth,0,6*index+face);
-      check(gl);gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.drawElements(gl.TRIANGLES,subset.length,gl.UNSIGNED_INT,0);
+  for(const [index,[x,y,z,k]] of mesh.lights.entries()){
+    const r=265*k;
+    const visible=cells.filter(c=>c.x1>=x-r&&c.x0<=x+r&&c.y1>=y-r&&c.y0<=y+r);
+    gl.uniform4f(lamp,x,y,z,24*k);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,depth,0,index);
+    check(gl);gl.clear(gl.DEPTH_BUFFER_BIT);
+    for(let i=0;i<6;i++){
+      gl.viewport((i>>1)*size,(i&1)*size,size,size);
+      gl.uniform1i(face,i);
+      for(const cell of visible)gl.drawElements(gl.TRIANGLES,cell.count,gl.UNSIGNED_INT,4*cell.start);
     }
   }
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,prev);gl.deleteBuffer(buffer);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(target);gl.deleteProgram(program);
-  return {ids,dispose(){gl.deleteTexture(ao);gl.deleteTexture(depth)}};
+  return depth;
 }

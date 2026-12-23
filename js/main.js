@@ -284,7 +284,8 @@ async function enterDeck(){
   setBusy(true);
   setStatus("Connecting...");
   try {
-    await loadSaloon();
+    const [ready]=await Promise.all([game.worldReady,loadSaloon()]);
+    if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
     await connectGame(game,{special:"hand",look:selected.key});
     setStatus("");
     enterMatch();

@@ -1,13 +1,10 @@
 // Captain's Lounge. World-space details only, independent of walkable geometry.
 import {glow,wash} from "./scenery.js";
 import {screenArm} from "./stern.js";
-import {lantern} from "./shipyard.js";
-import {deckSofas,DM_CENTER,DM_PLATFORMS,DM_LANDING} from "./map.js";
+import {DM_CENTER,DM_PLATFORMS,DM_LANDING} from "./map.js";
 
 const tau=Math.PI*2;
-const gems=[[1460,288,0],[2170,288,1],[1340,1218,1],[2290,1218,0]];
 const clamp=x=>Math.max(0,Math.min(1,x));
-const near=(p,x,y,r)=>p?clamp(1-Math.hypot(p.x-x,p.y-y)/r):0;
 const flashes=t=>{
   const u=(t+6)%21.4;
   return Math.max(0,1-Math.abs(u-1)*11,.72-Math.abs(u-1.28)*5);
@@ -15,16 +12,11 @@ const flashes=t=>{
 function stroke(c,path,color,w){
   c.strokeStyle=color;c.lineWidth=w;c.stroke(path);
 }
-function dot(c,x,y,r,color){
-  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill();
-}
 function arc(c,x,y,r,a,b,color,w){
   c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.arc(x,y,r,a,b);c.stroke();
 }
 const flourish=new Path2D("M0 -258 Q17 -227 49 -224 C90 -220 86 -260 66 -250 Q55 -243 68 -237 M16 -247 Q103 -274 134 -209 Q134 -185 111 -194 Q100 -205 114 -210 M30 -252 Q54 -270 74 -264");
 const star=new Path2D("M0 -10 L2 -2 8 0 2 2 0 10 -2 2 -8 0 -2 -2Z");
-const tentacle=new Path2D("M4 -2Q35 8 50 -15C69 -50 96 -20 82 -16Q76 -14 77 -20Q81 -16 83 -22Q71 -36 57 -11Q44 12 7 11Z");
-const facet=new Path2D("M0 -16L-9 -2L1 3L0 15L4 -2Z");
 const shard=new Path2D("M0 -16L9 -2L0 15L-9 -2Z");
 
 // Embroidered compass and tide calendar, drawn once into the room canvas.
@@ -79,37 +71,6 @@ function keepsakes(c,x,y,turn){
   }
   c.strokeRect(-16,-10,32,20);c.scale(.7,.7);c.fill(star);c.restore();
 }
-export function cabinFinish(c){
-  c.save();
-  // Occlusion is cached with the furniture, with a gentle fade towards the range.
-  const shade=c.createRadialGradient(1820,670,165,1820,670,990);
-  shade.addColorStop(0,"#08051b0d");shade.addColorStop(.8,"#02051c78");shade.addColorStop(1,"#01031799");
-  c.fillStyle=shade;c.fillRect(1030,0,1570,1340);
-  const fade=c.createLinearGradient(2600,0,2800,0);
-  fade.addColorStop(0,"#02051c78");fade.addColorStop(1,"#02051c00");
-  c.fillStyle=fade;c.fillRect(2600,0,200,1340);
-  for(const y of [420,720,1020])lantern(c,1063,y,true);
-  for(const x of [1120,1460,2170,2570])lantern(c,x,151,x===2170||x===2570);
-  for(const {x,y,w,h} of deckSofas){
-    c.save();c.translate(x+w/2,y+h/2+11);c.scale(1,h/w*.83+.4);
-    glow(c,0,0,98,"#010614dc");c.restore();
-  }
-  for(const [x,y] of gems){
-    c.save();c.translate(x,y);
-    c.shadowColor="#02030e";c.shadowBlur=9;
-    for(let i=0;i<3;i++){
-      c.beginPath();c.ellipse(0,17-i*4,20-i*2,7,0,0,tau);
-      c.fillStyle=["#211326","#b37a42","#0d1421"][i];c.fill();
-      c.strokeStyle="#f1c47b";c.lineWidth=1;c.stroke();
-    }
-    for(const d of [-1,1]){
-      c.scale(d,1);
-      stroke(c,new Path2D("M9 10Q23 3 14 -11Q11 3 6 4"),"#d1a569",2);
-    }
-    c.restore();
-  }
-  c.restore();
-}
 export function tableProps(c){
   keepsakes(c,-84,-47,-.28);
   c.save();c.translate(83,35);c.rotate(.19);
@@ -128,81 +89,6 @@ function spark(c,x,y,u,v,t){
     path.lineTo(x+(u-x)*i/8+a,y+(v-y)*i/8+a*.72);
   }
   path.lineTo(u,v);stroke(c,path,"#38aaff63",4);stroke(c,path,"#b5ffff",1.2);
-}
-export function relicStorm(c,t,player){
-  const proximity=near(player,1820,711,280);
-  const phase=(t+3)%14;
-  c.save();c.translate(1820,711);c.globalCompositeOperation="screen";
-  c.globalAlpha=.35+proximity*.6;
-  for(let j=0;j<3;j++){
-    const a=t*.66+tau*j/3;
-    arc(c,0,0,61,a,a+.48,"#68ffe4",1.65);
-    glow(c,61*Math.cos(a),61*Math.sin(a),12,"#54ffce99");
-  }
-  for(let i=0;i<13;i++){
-    const f=(t*.36+i*.619)%1;
-    const x=49*Math.sin(i*17+t*.44),y=18*Math.cos(i)-f*90;
-    c.globalAlpha=Math.sin(f*Math.PI)*(.5+proximity*.5);
-    dot(c,x,y,1.4,"#bcfff5");glow(c,x,y,6,"#53fdc483");
-  }
-  if(phase<.26||proximity>.35&&(t%4)<.14){
-    c.globalAlpha=.72;
-    for(const d of [-1,1])spark(c,d*38,4,d*94,-7,t+d);
-  }
-  c.restore();
-}
-
-export function nightLight(c,t,player,detail){
-  const flash=flashes(t),fire=.78+.12*Math.sin(t*7)+.09*Math.sin(t*17);
-  c.save();
-  if(detail){
-    for(const s of deckSofas){
-      const x=s.x+s.w*.5,y=s.y+s.h*.5;
-      c.save();c.translate(x,y);
-      const cast=(1+fire*.22)*clamp(1-Math.hypot(x-1284,y-300)/850);
-      c.globalCompositeOperation="multiply";
-      c.translate(32*cast,21*cast);c.scale(1,s.h/s.w);
-      glow(c,0,0,87,"#03061551");c.restore();
-    }
-  }
-  c.globalCompositeOperation="screen";
-  c.globalAlpha=fire;
-  glow(c,1321,362,338,"#ff862b35");
-  glow(c,1450,425,124,"#ff99431e");
-  c.globalAlpha=1;
-  for(const x of [1120,1460,2170,2570])glow(c,x,151,78+5*Math.sin(t*3+x),x>2000?"#1affbc51":"#ff8c336b");
-  glow(c,1820,321,304+Math.sin(t*1.6)*11,"#23bbc329");
-  glow(c,1857,1140,386,"#496dff28");
-  if(flash){
-    c.globalAlpha=flash;
-    glow(c,2400,246,625,"#8baeff39");glow(c,1830,1240,670,"#7da1ff52");
-  }
-  c.translate(1820,720);
-  const phase=(t+3)%14;
-  if(phase<4){
-    c.globalAlpha=Math.sin(phase*Math.PI/4)*.68;
-    for(const d of [-1,1]){
-      const a=phase*Math.PI/4+d*Math.PI/2;
-      for(let j=0;j<6;j++){
-        arc(c,0,0,252,a-.12*j,a-.12*j+.12,"rgba(100,239,255,"+(.82-.13*j)+")",2);
-      }
-      glow(c,252*Math.cos(a),252*Math.sin(a),18,"#62eaff8e");
-      const rune=Math.round(a*16/tau)*tau/16;
-      glow(c,233*Math.cos(rune),233*Math.sin(rune),22,"#76ffe6a1");
-    }
-  }
-  c.restore();
-  for(const [x,y,violet] of gems){
-    const power=near(player,x,y,210),u=t*1.8+y*.1;
-    c.save();c.translate(x,y-14-power*8+4*Math.sin(u));
-    glow(c,0,0,78+power*44,violet?"#a067ff57":"#2cfadc52");
-    glow(c,0,0,21,violet?"#be80ffd9":"#62ffddc6");
-    c.scale(.85+.13*Math.cos(u),.88);c.rotate(.12*Math.sin(u));
-    c.fillStyle=violet?"#583197":"#087079";c.fill(shard);stroke(c,shard,"#c6fbff",1);
-    c.fillStyle=violet?"#cf9aff":"#79fff0";c.fill(facet);
-    if(power>.4&&phase%3<.15)spark(c,3,5,14,23,t);
-    c.restore();
-  }
 }
 // Secondary shadows cast by the lights at the stair landings.
 export function stairShadow(c,f,t){
@@ -247,37 +133,6 @@ export function fireCast(c,f,t,shadow,deck=false,sourceX=1284,sourceY=304){
   }else{
     c.globalCompositeOperation="screen";
     glow(c,-dx*.042,-8-dy*.04,50,"#ff972fab");
-  }
-  c.restore();
-}
-
-// A passing shape behind the glass. Clip at each mullion before drawing.
-export function seaLife(c,w,h,t){
-  const u=(t+4)%39,flash=flashes(t);
-  c.save();
-  c.fillStyle="#04143243";c.fillRect(0,0,w,h);
-  if(flash){
-    c.globalAlpha=flash;
-    glow(c,w*.61,26,202,"#c0dfffaf");
-    spark(c,w*.61,0,w*.57,h*.6,t);
-  }
-  c.globalAlpha=1;
-  for(let i=0;i<18;i++){
-    c.fillStyle="#adf6ff69";
-    c.fillRect((i*73+Math.sin(t*1.7+i)*8+w)%w,h*(.65+i%6*.044),4+6*Math.cos(t+i),1);
-  }
-  if(u<12){
-    const scale=w>200?1:.48;
-    c.translate(-145*scale+(w+290*scale)*u/12,h*(w>200 ? .58 : .32)+Math.sin(t*2)*2);
-    c.scale(scale,scale);
-    c.fillStyle="#051531df";
-    c.beginPath();c.ellipse(0,0,31,20,.14,0,tau);c.fill();
-    for(let i=0;i<5;i++){
-      c.save();c.scale(i%2?-1:1,1);c.translate(i*10,3);
-      c.rotate(Math.sin(t+i)*.15);
-      c.fill(tentacle);c.restore();
-    }
-    for(const d of [-1,1])glow(c,12*d,-1,4,"#5fe9ccab");
   }
   c.restore();
 }

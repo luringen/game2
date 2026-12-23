@@ -15,7 +15,7 @@ import {signatureGun,signatureEdge} from "./armory.js";
 import {oak,rose,bulwark,lantern,mast,standard} from "./shipyard.js";
 import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
-import {paintSaloon,saloonLife} from "./grounded.js";
+import {saloonLife} from "./grounded.js";
 import {cabinOutline,quarters} from "./quarters.js";
 import {rankOf} from "./ranks.js";
 import {winter} from "./winter.js";
@@ -3094,15 +3094,6 @@ function drawRecordCorner(c) {
   }
   c.restore();
 
-}
-
-export function buildHubCanvas() {
-  const canvas=document.createElement("canvas");
-  canvas.width=HUB_W;
-  canvas.height=HUB_H;
-  // The fallback deck is a single repeating material below these fixtures.
-  paintSaloon(canvas.getContext("2d"));
-  return canvas;
 }
 
 export function drawBeachLife(ctx, scene) {

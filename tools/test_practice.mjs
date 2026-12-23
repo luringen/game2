@@ -1,12 +1,29 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {packStatic} from "./pack-static.mjs";
-import {packLayer,addProps,bindKit} from "../js/practice-materials.js";
-import {teakFragment} from "../js/practice-shaders.js";
+import {packLayer,readLibrary,describe} from "../js/pbr-materials.js";
+import {addProps,bindDeck,shipBatches} from "../js/ship-materials.js";
+import {teakFragment,shipFragment,seaFragment} from "../js/ship-shaders.js";
+import {buildQuay,RISE,shipRaster} from "../js/quay-geometry.js";
 
-const config=JSON.parse(readFileSync("img/practice/materials.json","utf8"));
-const tiles=Object.values(config.floorOnly).map(file=>{
-  const png=readFileSync("img/practice/"+file);
+// Fractional and negative camera origins must not change the sampling phase
+// or the 2x2 derivative group. No guard texel can change the visible span.
+for(const [width,height] of [[960,540],[1366,768],[1920,1080],[2048,1213],[2880,1440]]){
+  const w=1539.715,h=1001.946,dx=w/width,dy=h/height;
+  for(let i=-40;i<=40;i++){
+    const x=3145.73+i*dx/4,y=-.13-i*dy/4;
+    const [u,v,s,t,n,m]=shipRaster(x,y,w,h,width,height);
+    for(const [a,b,span,size,step,target] of [[u,x,s,n,dx,w],[v,y,t,m,dy,h]]){
+      assert.ok(Math.abs((a/step+1)/2-Math.round((a/step+1)/2))<1e-8);
+      assert.ok(a+.99*step<=b&&a+span-.99*step>=b+target);
+      assert.ok(Math.abs(span/size-step)<1e-10);
+    }
+  }
+}
+
+const config=JSON.parse(readFileSync("img/ship-materials.json","utf8"));
+const tiles=Object.values(config.deck).map(file=>{
+  const png=readFileSync("img/"+file);
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20),png[24],png[25]],[2048,2048,8,2]);
   return {close(){}};
 });
@@ -17,7 +34,7 @@ const mock={
   texStorage3D(target,...args){storage.push(args)},texSubImage3D(...args){uploads.push(args.at(-1))},
   generateMipmap(target){mips.push(target)}
 };
-bindKit(mock,{tiles});
+bindDeck(mock,tiles);
 assert.deepEqual(storage,[35907,32856,32856].map(f=>[12,f,2048,2048,1]));
 assert.deepEqual(uploads,tiles);assert.equal(mips.length,3);
 assert.doesNotMatch(teakFragment,/saloon\(|texture\w*\(timber/);
@@ -58,8 +75,50 @@ const input={vertices:new Float32Array(13),indices:new Uint32Array(0)};
 const result=addProps(input,[{model,at:[2900,300,0]}]);
 assert.deepEqual([...result.indices],[1,2,3,4,6,5]);
 assert.equal(result.vertices[13+11],34);
-assert.throws(()=>addProps(input,[{model,at:[1100,300,0]}]),/outside/);
+assert.throws(()=>addProps(input,[{model,at:[NaN,300,0]}]),/Invalid/);
+assert.throws(()=>describe({projection:"unknown"}),/Invalid/);
+const definitions=Object.fromEntries(Object.entries(config.materials).map(([name,{maps,...m}])=>[name,m]));
+const {materials}=await readLibrary(null,definitions,[model],2048);
+assert.equal(materials.get("glb2").params[1],.75);
+assert.deepEqual(materials.get("glb2").tint,[1,1,1]);
+
+// Each source triangle must occur exactly once, including imported props
+// outside Practice Range. Batches must not silently lose a material.
+const mesh=addProps(buildQuay(null,{kind:"hub"}),[{model,at:[1100,300,0]}]);
+const {indices,batches,oceanStart}=shipBatches(mesh,RISE);
+assert.equal(indices.length,mesh.indices.length);
+const triangles=new Map();
+for(let i=0;i<mesh.indices.length;i+=3){
+  const key=mesh.indices.subarray(i,i+3).join();
+  triangles.set(key,(triangles.get(key)??0)+1);
+}
+for(let i=0;i<indices.length;i+=3){
+  const key=indices.subarray(i,i+3).join(),count=triangles.get(key);
+  assert.ok(count);
+  if(count===1)triangles.delete(key);
+  else triangles.set(key,count-1);
+}
+assert.equal(triangles.size,0);
+let end=0;
+for(const b of batches){
+  assert.ok(b.name==="deck"||materials.has(b.name),b.name);
+  assert.ok(b.left<=b.right&&b.top<=b.bottom&&b.count%3===0);
+  assert.equal(b.start,end);
+  end+=b.count;
+}
+assert.equal(end,indices.length);
+assert.equal(batches.at(-1).name,"sea");
+assert.equal(oceanStart,batches.at(-1).start);
+assert.equal(batches.filter(b=>b.name==="deck").length,1);
+for(const role of ["rug","runner","bronze","lantern","beam","wall","rail","hull","cannon","screen","pillar","leather","glb2"]){
+  assert.ok(batches.some(b=>b.name===role),role);
+}
+for(const shader of [teakFragment,shipFragment,seaFragment]){
+  assert.match(shader,/vec3 direct\(Surface/);
+  assert.match(shader,/finishPBR\(/);
+}
+console.log(new Set(batches.map(b=>b.name)).size,"materials including GLB,",batches.length,"batches,",mesh.lights.length,"lights");
 assert.equal(input.vertices.length,13);
 doc.nodes[0].children.push(0);
 assert.throws(()=>packStatic(glb()),/cycle/);
-console.log("Practice PBR channels, sRGB, GLB hierarchy, mirrored winding, UVs and bounds OK");
+console.log("Ship PBR channels, sRGB, GLB hierarchy, mirrored winding, UVs and bounds OK");

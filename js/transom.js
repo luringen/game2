@@ -64,6 +64,7 @@ export function shipHull(mesh){
     step-=len;
   });
   // Space posts by arc length. Nested ropes close the last span at the stern.
+  mesh.section("gunwale");
   const length=stations.reduce((sum,p)=>sum+p.length,0);
   const spacing=length/(Math.round(length/338)*2);
   let u=0;
@@ -102,7 +103,9 @@ export function shipHull(mesh){
     rope([nose-89,axis+s*210,36],tip,26,2.7);
   }
   line([nose+26,axis,-62],tip,3,brass);
+  mesh.section("cannon");
   for(const gun of deckGuns)cannon(mesh,...gun);
+  mesh.section("hatch");
   for(const s of sides){
     grate(mesh,610,axis+s*496);
     grate(mesh,4630,axis+s*484);

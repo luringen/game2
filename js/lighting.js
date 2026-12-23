@@ -167,31 +167,37 @@ function deckReflections(c,t,detail,visible,sky){
   c.restore();
 }
 
-export function lightDeck(c,g,left,top,w,h,lounge3D=false){
+export function lightDeck(c,g,left,top,w,h){
   if(g.room.temple)return templeLight(c,g,left,top,w,h);
   const origin=g.mode==="dm"&&g.place==="arena"?DM_X:0;
-  const t=g.calm?0:g.time,q=g.detail,night=g.chase,hub=g.place==="hub",mid=origin+g.room.width/2;
+  const t=g.calm?0:g.time,q=g.detail,night=g.chase,mid=origin+g.room.width/2;
   const drift=Math.sin(t*.21);
   const visible=(x,y,r)=>x+r>left&&y+r>top&&x-r<left+w&&y-r<top+h;
   c.save();
-  if(g.grounded)clipShip(c);
-  else if(!g.port){c.beginPath();const start=origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
+  if(g.grounded){
+    // Environmental lighting is already integrated in the ship pass.
+    clipShip(c);
+    c.globalCompositeOperation="screen";
+    combatLight(c,g,t,q,visible);
+    c.restore();
+    return;
+  }
+  if(!g.port){c.beginPath();const start=origin+g.bank;c.rect(start,0,g.room.width-g.bank+origin-start,g.room.height);c.clip()}
   const phase=g.sky;
   const strength=phase?.strength??0;
-  if(!g.port&&!lounge3D){
-    const deck=!hub&&g.mode==="dm";
+  if(!g.port){
+    const deck=g.mode==="dm";
     const sky=c.createLinearGradient(0,0,0,g.room.height);
-    sky.addColorStop(0,hub?"#040a2283":deck?"#03071c63":night?"#12083073":phase?"#06202e42":"#ffe1a134");
-    sky.addColorStop(.55,deck?"#0709211f":night?"#30123833":hub?"#06091e55":"#ffd89108");
-    sky.addColorStop(1,hub?"#050920a3":deck?"#09051d62":night?"#050f3066":"#07204a41");
+    sky.addColorStop(0,deck?"#03071c63":night?"#12083073":phase?"#06202e42":"#ffe1a134");
+    sky.addColorStop(.55,deck?"#0709211f":night?"#30123833":"#ffd89108");
+    sky.addColorStop(1,deck?"#09051d62":night?"#050f3066":"#07204a41");
     c.fillStyle=sky;
     c.fillRect(left,top,w,h);
   }
   if(phase)deckSky(c,g,left,top,w,h,pool);
-  if(!hub&&g.mode==="dm")deckReflections(c,t,q,visible,phase);
+  if(g.mode==="dm")deckReflections(c,t,q,visible,phase);
   // Project down-sun silhouettes and contact shadows outside actual cover.
   if(!g.port)for(let b of g.blocks){
-    if(hub&&(b.x<1040||g.grounded))continue;
     if(!visible(b.x,b.y,Math.max(b.w,b.h)+44)||b.w>470||b.h>470)continue;
     c.save();
     if(b.local){c.translate(b.cx,b.cy);c.rotate(b.angle);b=b.local}
@@ -222,20 +228,20 @@ export function lightDeck(c,g,left,top,w,h,lounge3D=false){
 
   c.globalCompositeOperation="screen";
   combatLight(c,g,t,q,visible);
-  if(!hub&&g.mode==="hill"){
+  if(g.mode==="hill"){
     const owner=g.fighters.find(f=>f.id===g.control);
     const color=g.control==="contested"?blood:owner?.look?.body||"#ffd166";
     pool(c,mid,672,420,color,.26+.08*Math.sin(4*t));
   }
-  if(!hub&&g.mode==="ctf"){
+  if(g.mode==="ctf"){
     for(const flag of g.flags){
       const p=g.fighters.find(f=>f.id===flag.carrier)||flag;
       pool(c,p.x,p.y,220,flag.team==="blue"?"#367aff":blood,.38);
     }
   }
-  if(!g.port&&!g.grounded)for(const y of [62,g.room.height-62]){
+  if(!g.port)for(const y of [62,g.room.height-62]){
     for(let x=origin+g.bank+128;x<origin+g.room.width-g.bank-60;x+=394){
-      if((hub&&x<1040)||(hub&&y<100&&x>1450&&x<2450)||!visible(x,y,190))continue;
+      if(!visible(x,y,190))continue;
       pool(c,x,y,170,night?blood:fire,(1-strength)*(.38+.05*Math.sin(t*9+x)));
       if(phase){
         const flicker=strength*(.41+.09*Math.sin(t*9+x)+.06*Math.sin(t*17+x));
@@ -259,7 +265,7 @@ export function lightDeck(c,g,left,top,w,h,lounge3D=false){
       c.globalCompositeOperation="screen";pool(c,x,y,38,fire,.95);
     }
   }
-  if(q>0&&!hub){
+  if(q>0){
     for(let i=0;i<4;i++){
       const x=mid+840*Math.cos(i*1.63+t*.12),y=g.room.height*(.5+.39*Math.sin(i*1.3+t*.18));
       pool(c,x,y,night?380:495,night?"#8899c7":"#ffcf83",night?.14:.096*(1-strength));

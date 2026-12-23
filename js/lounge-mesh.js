@@ -13,7 +13,7 @@ const blend=(a,b,t)=>a.map((p,i)=>p+t*(b[i]-p));
 const along=(p,h)=>[p[0],p[1],p[2]+h];
 
 export function furnishLounge(mesh,rise){
-  const {quad,block,line,tube,column,rope,lamp,lights,moving}=mesh;
+  const {quad,block,line,tube,column,rope,lamp,lights,moving,section}=mesh;
   let seed=127;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function paint(x,y,w,d,z,m,art=null){
@@ -141,22 +141,36 @@ export function furnishLounge(mesh,rise){
   const end=east[0]+east[2],edge=east[0],foot=south[1];
   const portLeft=north[0]+north[2],portRight=northReturn[0];
   // The ship's continuous deck runs under the entire interior.
+  section("rug");
   paint(1355,353,930,734,2,rug,[20,18,1860,1468]);
+  section("runner");
   paint(2328,553,604,154,2,rug,[16,1518,1208,308]);
   // Both the header and the sill stop at the two jambs of the open bay.
-  for(const [a,b] of [[1030,portLeft],[portRight,end]]){
+  const back=[[1030,portLeft],[portRight,end]];
+  for(const [a,b] of back){
     const rear=(a+b)/2,span=b-a;
+    section("beam");
     block(rear,211,-10,span,24,342,0x241815,wood);
     block(rear,230,341,span,22,10,0x412519,wood,0,2);
     block(rear,218,347,span,4,4,brass,metal);
+    section("wall");
     const count=Math.round(span/39.4),step=span/count;
     for(let i=0;i<count;i++){
-      block(a+(i+.5)*step,225,0,step-.9,19,355,i%3?0x442721:0x372323,wood,0,1);
+      const u=a+(i+.5)*step;
+      // Vertical bevels catch light from the candles between the panels.
+      bevel(u,225,0,step-.65,19,355,2.1,i%3?0x64402a:0x51311e,wood);
+      for(const z of [40,301])ball(u,235,z,1.8,1.2,1.8,iron,metal,6,3);
     }
+    section("beam");
     block(rear,270,0,span,24,24,0x37201d,wood,0,2);
     block(rear,270,23,span,25,4,brass,metal);
     block(rear,260,327,span,51,39,0x4e2e25,wood,0,3);
     block(rear,260,326,span,53,4,brass,metal);
+    block(rear,246,21,span,13,12,0x8c512b,wood,0,2);
+    block(rear,279,9,span,7,3,brass,metal,0,1);
+    block(rear,243,302,span,19,22,0x643a20,wood,0,3);
+    for(const z of [300,315])block(rear,253,z,span,4,4,brass,metal,0,1);
+    section(null);
   }
   // Only the window over the portal remains.
   {
@@ -169,23 +183,38 @@ export function furnishLounge(mesh,rise){
   }
   const returnX=edge+east[2]/2;
   for(const x of [1059,1472,2164,2591,portLeft-34,portRight+34,returnX]){
+    section("pillar");
     pillar(x,269,320,46);
+    for(const d of sides){
+      block(x+d*20,292,22,6,7,263,0x815130,wood,0,1.7);
+      block(x+d*20,296,22,1.7,2,263,brass,metal);
+      for(const z of [25,251]){
+        block(x+d*20,294,z,10,9,27,brass,metal,0,1.6);
+        ball(x+d*20,299,z+12,2.5,2,2.5,gold);
+      }
+    }
+    for(const z of [7,44,260,306])block(x,269,z,64,61,4,gold,metal,0,1.3);
     for(const s of sides){
       const tip=x+s*112;
       if(tip<=1030||tip>=end||(tip>portLeft&&tip<portRight)||(tip>REFIT_TV.x&&tip<REFIT_TV.x+REFIT_TV.w))continue;
       scroll(t=>[x+s*(22+90*t*t),280,218+86*(2*t-t*t)],13,10,0x542f20,wood);
     }
-    sconce(x,294,171,1.25);
+    section("lantern");
+    sconce(x,294,171,1.39);
+    section(null);
   }
   for(let x=1127;x<end-20;x+=169){
     if(x+13>portLeft&&x-13<portRight)continue;
+    section("beam");
     block(x,261,322,24,57,46,iron,metal,0,3);
     for(const d of sides){
       block(x+d*10,261,323,3,59,44,brass,metal,0,1);
       for(const z of [330,358])ball(x+d*6,290,z,2.5,2,2.5,gold,metal,6,4);
     }
+    section(null);
   }
   // Finish the exposed timber end grain without spanning the opening.
+  section("beam");
   for(const [x,s] of [[portLeft,-1],[portRight,1]]){
     block(x+s*6,232,0,12,65,344,ebony,wood,0,1.5);
     block(x+s*13,243,326,26,88,41,iron,metal,0,2);
@@ -194,6 +223,7 @@ export function furnishLounge(mesh,rise){
   // The cutaway bulkhead stops just outside the runner, including the
   // projected height of the southern cap. Keep the tall lanterns set back.
   for(const [x,y,w,h] of [upperJamb,lowerJamb]){
+    section("rail");
     const cx=x+w/2,top=y===0,a=top?north[3]:y,b=Math.min(y+h,foot);
     const mid=(a+b)/2,len=b-a;
     block(cx,mid,0,w,len,49,umber,wood,0,2);
@@ -213,9 +243,11 @@ export function furnishLounge(mesh,rise){
       }
     }
     const post=top?b-32:a+116;
+    section("pillar");
     pillar(cx,post,96,34);
     lamp(cx,post,96,.86);
   }
+  section(null);
   function sideWall(x,a,b,width){
     block(x,(a+b)/2,0,width,b-a,67,0x462920,wood,0,2);
     for(const d of sides)block(x+d*Math.round(width*.47),(a+b)/2,66,3,b-a,4,brass,metal,0,1);
@@ -225,16 +257,26 @@ export function furnishLounge(mesh,rise){
   const {eastLower}=cabin.range;
   for(const [x,y,w,h] of [west,westLower,east,eastLower]){
     const cx=x+w/2,exit=y===north[3]?y+h:y;
+    section("rail");
     sideWall(cx,y,Math.min(y+h,foot),w);
+    for(const s of sides){
+      block(cx+s*22,y+h/2,72,3,h,2,brass,metal,0,.7);
+      for(let v=y+33;v<y+h-15;v+=59)column(cx+s*17,v,72,2.8,2.1,1.8,gold);
+    }
     const count=Math.ceil(h/210);
     for(let i=1;i<=count;i++){
       const v=exit+(y===north[3]?-1:1)*(24+(i-1)*h/count);
-      pillar(cx,v,105,44);lamp(cx,v,105,.93);
+      section("pillar");
+      pillar(cx,v,105,44);
+      lamp(cx,v,105,.93);
     }
+    section("rail");
     block(cx,exit,0,w,10,70,brass,metal,0,2);
+    section(null);
   }
   // The brass strips lie flush with the boards between the actual jambs.
   for(const [[x,y,w,h],[,lower]] of [[west,westLower],[east,eastLower]]){
+    section("rail");
     const gap=lower-y-h;
     for(const s of sides){
       const u=x+w/2+s*(w/2-2);
@@ -243,6 +285,7 @@ export function furnishLounge(mesh,rise){
     }
   }
   // Wrap the upper beam in a capped post so it ends flush with the rail.
+  section("beam");
   block(returnX,246,284,72,36,75,0x42241b,wood,0,2);
   for(const x of [edge+4,end-5])block(x,259,283,4,5,76,brass,metal,0,1);
   for(const h of [299,344]){
@@ -250,6 +293,7 @@ export function furnishLounge(mesh,rise){
     for(const s of sides)ball(returnX+s*23,267,h+9,3,3,3,gold);
   }
   // Lash chests and casks against the end bulkheads, outside the two gates.
+  section(null);
   for(const [left,y,width] of cabin.ship.cargo){
     const s=left<1030?1:-1,x=left+width/2;
     const caskY=y+(y<600?55:96),chestY=y+(y<600?124:28);
@@ -269,10 +313,12 @@ export function furnishLounge(mesh,rise){
     scroll(t=>[x-s*14+(18+t*9)*cos(t*6*PI),chestY+13*sin(t*6*PI),55-5*t],68,2.4,0xb18352,wood);
   }
   for(const [a,b] of [[1075,1450],[2190,2560],[2620,3096],[3724,returnX-24]]){
+    section("rope");
     rope([a,290,285],[b,290,285],65,3.1);
     rope([a,291,286],[b,291,286],54,1.3);
   }
   for(const x of [1117,2488,2700,3010,3835,4145]){
+    section("banner");
     line([x-51,262,243],[x+51,262,243],3,brass);
     moving(-1);
     for(let i=0;i<20;i++){
@@ -285,6 +331,7 @@ export function furnishLounge(mesh,rise){
   // Mounted firing targets in the blind bays. The crossed cutlasses and
   // painted rings are part of the rear panelling, above the walkable deck.
   function trophy(x){
+    section("target");
     for(const s of sides){
       const blade=(u,v)=>[x+s*(u-v*.56),242,135+u*.56+v];
       const grip=blade(-100,0);
@@ -297,7 +344,7 @@ export function furnishLounge(mesh,rise){
         quad(edge(j,0),edge(j+1,0),edge(j+1,1),edge(j,1),0xd2c1a8,metal);
       }
     }
-    const disc=(y,r,d,c,m)=>tube([x,y,135],[x,y+d,135],r,r,c,m,40);
+    const disc=(y,r,d,c,m)=>tube([x,y,135],[x,y+d,135],r,r,c,m,64);
     disc(245,68,16,umber,wood);
     for(const [i,r] of [69,65,58,51,42,33,24,15,7].entries()){
       disc(261+i,r,1,i===0||i===2||i===8?brass:i===1?iron:i%2?0xb29269:0x822435,i<3||i===8?metal:velvet);
@@ -306,8 +353,11 @@ export function furnishLounge(mesh,rise){
       const a=i*tau/16;
       ball(x+62*cos(a),265,135+62*sin(a),2.2,2,2.2,gold,metal,6,4);
     }
+    for(const r of [56,69])scroll(t=>[x+r*cos(t*tau),264,135+r*sin(t*tau)],56,1.5,gold);
+    for(const s of sides)block(x+s*92,256,28,21,26,12,0x603622,wood,0,2);
     block(x,254,36,212,37,8,umber,wood,0,2);
     block(x,272,39,212,3,3,brass,metal);
+    section("candle");
     for(const s of sides){
       candle(x+s*92,257,44,s===1?21:15);
       lights.push([x+s*92,269,87,.66]);
@@ -315,6 +365,7 @@ export function furnishLounge(mesh,rise){
   }
   trophy(2855);trophy(3990);
   // Thin corner inlays leave an uninterrupted, low-contrast practice lane.
+  section("inlay");
   for(const s of sides)for(const d of sides){
     const x=3410+s*454,y=d<0?north[3]+78:foot-72;
     for(const k of [0,7]){
@@ -325,6 +376,7 @@ export function furnishLounge(mesh,rise){
     block(x-s*21,y-d*21,.1,10,10,1,gold,metal,PI/4,.5);
   }
   // Wall mounts, stepped gunmetal housing and an emissive glass face.
+  section(null);
   // The screen follows the same projection as the wall and its solid foot.
   {
     const {x,y,w,h}=REFIT_TV,X=x+w/2,front=y+h;
@@ -345,20 +397,30 @@ export function furnishLounge(mesh,rise){
   }
   const intervals=[];
   for(const [x,y,w] of [cabin.quarter.south,cabin.quarter.southReturn,south,cabin.range.southReturn]){
+    section("handrail");
     block(x+w/2,y+47,0,w,79,31,0x36211b,wood,0,3);
     block(x+w/2,y+80,31,w,4,3,brass,metal);
+    for(const v of [13,70])block(x+w/2,y+v,31,w,3,3,brass,metal,0,1);
+    block(x+w/2,y+17,31,w,8,7,0x774425,wood,0,2);
     const n=Math.ceil((w-52)/251),step=(w-52)/n;
     for(let i=0;i<=n;i++){
       const u=x+26+step*i;
-      if(u<end-55){pillar(u,1280,56,39);lamp(u,1280,56,.85)}
+      if(u<end-55){
+        section("pillar");
+        pillar(u,1280,56,39);
+        lamp(u,1280,56,.85);
+      }
       if(i)intervals.push([u-step,step]);
     }
   }
   // Square end cap joins both rails, including the projected height of the east wall.
+  section("rail");
   block(returnX,foot+35,0,east[2],70,67,0x462920,wood,0,2);
   block(returnX,foot+35,66,east[2]-4,66,5,brass,metal,0,1);
+  section("pillar");
   pillar(returnX,foot+35,113,49);
   lamp(returnX,foot+35,113,1);
+  section("furniture");
   for(const x of [1200,2457])barrel(x,1211,0,21);
   // Hearth ashlar, brass lintel, firebrick lining and grate.
   const fx=cabin.walls[0][0]+cabin.walls[0][2]/2;
@@ -462,6 +524,7 @@ export function furnishLounge(mesh,rise){
   }
   mantelShip(1280,294,179,.91);
   for(const [x,y,r] of [[1111,324,24],[1142,284,24],[2573,367,24]])barrel(x,y,0,r);
+  section("portal");
   // Anchor portal. Concentric voussoirs, a carved keystone and a recessed flow.
   const px=HUB_MAPS[0].x+HUB_MAPS[0].w/2;
   for(let i=0;i<3;i++){
@@ -516,6 +579,7 @@ export function furnishLounge(mesh,rise){
     column(x,336,48,.25,10,16,c,gem,5);column(x,336,64,10,0,17,c,gem,5);
     moving(0);
   }
+  section("furniture");
   // Soft volumes. Squared superellipsoids with button depressions in
   // the upper skin. Brass tacks sit in the valleys of the diamond seams.
   function puff(x,y,z,w,d,h,angle,c,m=hide,tuft=false){
@@ -539,9 +603,15 @@ export function furnishLounge(mesh,rise){
         return [x+u*cos(angle)-v*sin(angle),y+u*sin(angle)+v*cos(angle),
           z+h*.5+2.2-5*roll-5.8*dent-1.6*Math.exp(-seam*6)];
       };
+      // Share a smooth cushion normal at each stitch. Leave the side seam sharp.
+      const normals=Array.from({length:lines+1},(_,j)=>Array.from({length:cols+1},(_,i)=>{
+        const u=(at(i-1,j)[2]-at(i+1,j)[2])*cols/(2*(w-5));
+        const v=(at(i,j-1)[2]-at(i,j+1)[2])*lines/(2*(d-6));
+        return [u*cos(angle)-v*sin(angle),u*sin(angle)+v*cos(angle),1];
+      }));
       for(let j=0;j<lines;j++)for(let i=0;i<cols;i++){
         const a=at(i,j),b=at(i+1,j),p=at(i+1,j+1),q=at(i,j+1);
-        quad(a,b,p,q,c,m);
+        quad(a,b,p,q,c,m,null,[normals[j][i],normals[j][i+1],normals[j+1][i+1],normals[j+1][i]]);
         if(!i)quad(q,a,along(a,-13),along(q,-13),c,m);
         if(i===cols-1)quad(b,p,along(p,-13),along(b,-13),c,m);
         if(!j)quad(a,b,along(b,-13),along(a,-13),c,m);
@@ -669,6 +739,7 @@ export function furnishLounge(mesh,rise){
     for(const [dx,dy,h] of [[0,-7,26],[12,7,15],[-11,8,9]])candle(x+dx,y+dy,51,h);
     lights.push([x,y,93,.83]);
   }
+  section("holiday");
   // A tiered fir, individually drooping boughs, baubles and wrapped parcels.
   const Xtree=2493,Ytree=335;
   column(Xtree,Ytree,0,20,12,100,umber,wood);
@@ -780,7 +851,11 @@ export function furnishLounge(mesh,rise){
       if(j%3===0)ball(...along(p,7),2.6,2.6,2.6,j%6?0xffbe52:0xb71e2a,j%6?bulb:metal,6,4);
     }
   }
-  for(const [start,span] of intervals)garland(start,span);
+  for(const [start,span] of intervals){
+    section("garland");
+    garland(start,span);
+  }
+  section(null);
   // A brass armillary and coiled rope by the port bulkhead.
   column(1158,858,0,32,28,12,umber,wood,12);
   column(1158,858,12,14,9,47,brass);

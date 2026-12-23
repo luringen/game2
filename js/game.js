@@ -6,7 +6,6 @@ import {outerHall} from "./temple.js";
 import {deckDisplays} from "./night-deck.js";
 import {hullPath,wake,shipRig,shipAxes} from "./flagship.js";
 import {fireCast,stairShadow} from "./nocturne.js";
-import {drawShipFallback} from "./grounded.js";
 import {shipContact} from "./ship.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {kits,controls,heroEvent,syncHero,powerSound} from "./heroes.js";
@@ -30,7 +29,7 @@ import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
-import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
+import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -45,7 +44,6 @@ import {
   drawCoin,
   drawHud,
   drawRoomLife,
-  buildHubCanvas,
   SPRITES,
   drawBeachLife,
 } from "./draw.js";
@@ -1726,7 +1724,7 @@ export class Game {
     }
     if (place === "hub") {
       this.blocks = hubBlocks();
-      this.room = this.sandbarArt??=buildHubCanvas();
+      this.room = this.shipBounds??={width:HUB_W,height:HUB_H};
     } else {
       this.blocks = this.baseBlocks = shotBlocks(nextMode);
       const key=nextMode+":"+mapId;
@@ -3451,10 +3449,9 @@ export class Game {
     const left = view.camX-halfW, top = view.camY-halfH;
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
-    const lounge3D=this.grounded&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     if(this.grounded){
-      if(!lounge3D)drawShipFallback(ctx,this.room,SPRITES.oak,left,top,2*halfW,2*halfH,this.calm?0:this.time);
+      this.renderWorld(ctx,left,top,2*halfW,2*halfH);
     }else if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
     else if(this.room.temple){
       if(!this.v2)outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
@@ -3495,10 +3492,10 @@ export class Game {
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90,this.room.temple?.cargo,this.v2);
     }
 
-    if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2,lounge3D);
+    if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
     floorFX(ctx,this,drawCharacter);
     if(!indoor&&!this.port&&!this.room.temple)drawBeachLife(ctx, {
-      grounded:this.grounded,lounge3D,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
+      grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
       time: this.time,
       place: this.place,

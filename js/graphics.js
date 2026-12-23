@@ -14,7 +14,11 @@ export function graphics(game){
     world?.dispose();
     world=null;
   }
-  import("./quay-3d.js").then(m=>m.makeQuay()).then(renderer=>{world=renderer}).catch(failed);
+  game.worldReady=import("./quay-3d.js").then(m=>m.makeQuay()).then(renderer=>{
+    world=renderer;
+    renderer.prepareShip();
+    return true;
+  }).catch(error=>{failed(error);return false});
   game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
     if(!world||!art||!Number.isFinite(w+h))return false;
     const kind=this.place==="hub"?"hub":this.mode;

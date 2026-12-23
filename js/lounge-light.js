@@ -45,8 +45,8 @@ void main(){
   light=vec2(1.-min(.74,cavity*.069),texture(depths,vec3(uv,.497)));
 }`;
 
-export function bakeShipLight(gl,draw,extent,depthFragment,contact=false){
-  const width=contact?1024:Math.min(3072,gl.getParameter(gl.MAX_TEXTURE_SIZE)),height=contact?1280:width>>1;
+export function bakeShipLight(gl,draw,extent,depthFragment){
+  const width=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),height=width>>1;
   const fbo=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
   gl.viewport(0,0,width,height);
@@ -73,7 +73,7 @@ export function bakeShipLight(gl,draw,extent,depthFragment,contact=false){
   gl.clear(gl.DEPTH_BUFFER_BIT);
   draw();
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,null,0);
-  const map=target(contact?15:12,contact?gl.R8:gl.RG8,gl.COLOR_ATTACHMENT0,6);
+  const map=target(12,gl.RG8,gl.COLOR_ATTACHMENT0,6);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
   const resolve=pass(resolveVertex,resolveFragment);
   gl.uniform1i(gl.getUniformLocation(resolve,"heights"),13);
