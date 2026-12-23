@@ -71,6 +71,7 @@ uniform sampler2D normalMap,metalMap;
 
 uniform sampler2D skinMap;
 uniform vec2 light;
+uniform vec3 previewRim;
 out vec4 result;
 void main(){
   // The cut stones use flat face normals to catch the light as the chest turns.
@@ -278,6 +279,11 @@ void main(){
   // Recover the vertical coordinate from the orthographic basis. This
   // clips the moving mesh at deck level, including the angled barrel.
   if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;
+  if(previewRim.r>0.){
+    // The preview is lit by lanterns, with a much softer fill than the arena.
+    lit*=storm.y==1.?vec3(.76,.635,.74):vec3(.87,.86,.89);
+    lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x));
+  }
   result=vec4(phased?vec3(0.):lit,1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
@@ -375,6 +381,7 @@ export async function makeCaptain(hero,game){
   const storm=gl.getUniformLocation(program,"storm");
   const formLocation=gl.getUniformLocation(program,"tempestForm");
   const materials=gl.getUniformLocation(program,"materials");
+  const previewRim=gl.getUniformLocation(program,"previewRim");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
@@ -420,12 +427,21 @@ export async function makeCaptain(hero,game){
     // live hand sockets, hit reactions, effects and camera stay frame-rate
     // independent. Stagger updates across dummies to avoid sync spikes.
     let model=canvas;
+    // Spend more of the existing framebuffer on the idle pose. Undo this
+    // crop at composite time so that hand effects and feet stay registered.
+    const zoom=f.previewRim?1.625:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
-    const form=hero==="tempest"?tempestForm(f):null;
+    const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
     const tick=Math.floor(t*120+phase);
     let cached=trainingFrames.get(f);
     if(!idle||!cached||cached.tick!==tick||cached.form!==form||Math.abs(cached.angle-a)>.001){
+      // Resolve the existing 1024px skinning pass at native size for the
+      // full-height preview. Restore normal resolution and light on exit.
+      const size=f.previewRim?1024:512;
+      if(canvas.width!==size)canvas.width=canvas.height=size;
+      if(f.previewRim)gl.uniform3fv(previewRim,f.previewRim);
+      else gl.uniform3f(previewRim,0,0,0);
       gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
@@ -435,7 +451,7 @@ export async function makeCaptain(hero,game){
       if(profile.pistol)gl.uniform1f(shadowform,glide);
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
       if(profile.pistol)gl.uniform1f(submerge,drop);
-      pass.begin();
+      pass.begin(zoom);
       for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
       if(clasp){
         gl.uniform2f(storm,t,6);
@@ -489,7 +505,10 @@ export async function makeCaptain(hero,game){
       c.drawImage(model,-104,-112,208,208);
       bladeFX(c,f,motion,t,true,game.calm,scale);
     }
-    else c.drawImage(model,-78,-86,156,156);
+    else{
+      const half=78/zoom;
+      c.drawImage(model,-half,-8-half,2*half,2*half);
+    }
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,true);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);

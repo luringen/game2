@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dreadwake</title>
-  <link rel="preload" as="image" href="img/sea-gate.png">
+  <link rel="preload" as="image" href="img/entry/login_background.png">
+  <link rel="preload" as="image" href="img/entry/select_background.png" fetchpriority="low">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
@@ -15,44 +16,53 @@
 <body>
   <output id="frame-meter" hidden aria-live="off"></output>
   <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
-  <div id="title" class="title-screen" aria-hidden="true"></div>
   <div id="lobby">
     <form id="join" aria-label="Dreadwake sign in" inert>
-      <label id="user-label" for="name">Username</label>
-      <input id="name" name="name" required minlength="2" maxlength="16" placeholder="Enter your username" autocomplete="username" spellcheck="false">
-      <label id="pass-label" for="pass">Password</label>
-      <input id="pass" name="password" required minlength="8" maxlength="128" type="password" placeholder="Password" autocomplete="current-password">
-      <label id="save-name"><input id="remember" type="checkbox">Remember username</label>
-      <button id="login" type="submit" aria-label="Log in"></button>
-      <button id="guest" type="submit" formnovalidate aria-label="Play as guest"></button>
-      <button id="create" type="button" aria-label="Create account"></button>
-      <button id="settings" type="button" aria-label="Settings"></button>
-      <button id="quit" type="button" aria-label="Quit"></button>
-      <output id="error" role="status"></output>
+      <div class="night-sea" aria-hidden="true">
+        <img src="img/entry/login_background.png" alt="">
+        <canvas width="1672" height="941"></canvas>
+      </div>
+      <div class="credentials">
+        <img class="silver" src="img/entry/dreadwake_logo.png" alt="Dreadwake">
+        <label id="user-label" for="name">Account name</label>
+        <input id="name" name="name" required minlength="2" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off">
+        <label id="pass-label" for="pass">Password</label>
+        <input id="pass" name="password" required minlength="8" maxlength="128" type="password" autocomplete="current-password">
+        <label id="save-name"><input id="remember" type="checkbox">Remember username</label>
+        <button id="login" class="command" type="submit">Log In</button>
+        <button id="guest" type="submit" formnovalidate>Play as Guest</button>
+        <footer>
+          <button id="create" type="button" aria-haspopup="dialog">Create account</button>
+          <button id="settings" type="button" aria-haspopup="dialog">Settings</button>
+          <button id="quit" type="button" aria-haspopup="dialog">Quit</button>
+        </footer>
+        <output id="error" role="status">Connecting…</output>
+      </div>
     </form>
     <section id="picker" hidden aria-label="Choose your pirate">
-      <div id="showcase">
-        <div class="dais">
-          <div class="porthole"></div>
-          <div class="plinth"></div>
-          <canvas width="1140" height="760" aria-hidden="true"></canvas>
-          <h1>Tempest</h1>
+      <div class="dais">
+        <div class="night-deck" aria-hidden="true"><i></i><i></i><i></i></div>
+        <canvas id="preview" width="1000" height="800" aria-hidden="true"></canvas>
+        <span class="preview-loading" role="status">Loading pirate…</span>
+        <img class="silver" src="img/entry/dreadwake_logo.png" alt="Dreadwake">
+        <div class="caption">
+          <div class="inscription">Pirate</div>
+          <h1 aria-live="polite">Tempest</h1>
           <button id="details" aria-haspopup="dialog"></button>
         </div>
-        <div class="muster">
-          <div class="roll-title">Pirate roster</div>
-      <nav id="pirate-choice" aria-label="Choose pirate">
-        <button type="button" data-pirate="jarl" aria-pressed="true">Tempest</button>
-        <button type="button" data-pirate="rift" aria-pressed="false">Ghoststep</button>
-        <button type="button" data-pirate="wick" aria-pressed="false">Wick</button>
-        <button type="button" data-pirate="ember" aria-pressed="false">Emberclaw</button>
-        <button type="button" data-pirate="king" aria-pressed="false">Crimson King</button>
-        <button type="button" data-pirate="wraith" aria-pressed="false">Wraith</button>
-      </nav>
-        </div>
+      </div>
+      <div class="muster">
+        <div class="inscription">Choose your pirate</div>
+        <nav id="pirate-choice" aria-label="Choose pirate">
+          <button type="button" data-pirate="jarl" aria-pressed="true">Tempest</button>
+          <button type="button" data-pirate="rift" aria-pressed="false">Ghoststep</button>
+          <button type="button" data-pirate="wick" aria-pressed="false">Wick</button>
+          <button type="button" data-pirate="ember" aria-pressed="false">Emberclaw</button>
+          <button type="button" data-pirate="king" aria-pressed="false">Crimson King</button>
+        </nav>
       </div>
       <button id="back-name">Back</button>
-      <button id="play">Lock In</button>
+      <button id="play" class="command">Lock In</button>
       <p id="status" role="status"></p>
     </section>
   </div>

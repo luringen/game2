@@ -10,10 +10,18 @@ const screenFragment=`#version 300 es
 precision highp float;
 uniform highp sampler2D depths;
 uniform sampler2D albedo;
+uniform bool showcase;
 in vec2 uv;
 out vec4 result;
 void main(){
   vec4 pixel=texture(albedo,uv);
+  // The menu resolves at 1:1, so it doesn't get the combat pass's
+  // implicit 2x2 filter. Smooth fine trim and silhouette coverage here.
+  if(showcase){
+    vec2 d=vec2(.55)/vec2(textureSize(albedo,0));
+    pixel=.25*pixel+.1875*(texture(albedo,uv+d)+texture(albedo,uv-d)
+          +texture(albedo,uv+vec2(d.x,-d.y))+texture(albedo,uv+vec2(-d.x,d.y)));
+  }
   const vec2 stepXY=vec2(.004,.006);
   const vec2 dirs[8]=vec2[](vec2(1,0),vec2(.707,.707),vec2(0,1),vec2(-.707,.707),
     vec2(-1,0),vec2(-.707,-.707),vec2(0,-1),vec2(.707,-.707));
@@ -21,7 +29,7 @@ void main(){
     float edge=0.;
     for(int i=0;i<8;i+=2)
       edge=max(edge,texture(albedo,uv+dirs[i]*stepXY).a);
-    result=pixel+vec4(.019,.016,.045,.85)*(1.-pixel.a)*edge;
+    result=pixel+vec4(.019,.016,.045,showcase?.52:.85)*(1.-pixel.a)*edge;
     return;
   }
   float z=texture(depths,uv).r;
@@ -65,6 +73,7 @@ export function portraitPass(gl,size,program){
   const resolve=link(gl,screenVertex,screenFragment);
   gl.useProgram(resolve);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
+  const showcase=gl.getUniformLocation(resolve,"showcase");
   const buffer=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
   const side=size<=512?size*2:size;
@@ -82,15 +91,17 @@ export function portraitPass(gl,size,program){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Captain framebuffer");
   gl.useProgram(program);
   return {
-    begin(){
+    begin(zoom=1){
       gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
-      gl.viewport(0,0,side,side);gl.enable(gl.DEPTH_TEST);
+      const span=side*zoom,edge=(side-span)/2;
+      gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
     finish(){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-      gl.viewport(0,0,size,size);gl.disable(gl.DEPTH_TEST);
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
+      gl.uniform1i(showcase,gl.drawingBufferWidth>size?1:0);
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
       gl.drawArrays(gl.TRIANGLES,0,3);

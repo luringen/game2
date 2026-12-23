@@ -10,6 +10,7 @@ function image(path){
   return img;
 }
 for(const key of [...stormSlots,"auto","m1"])icons.set(key,image("icons/"+key+".png"));
+export const stormIconsReady=Promise.allSettled([...icons.values()].map(icon=>icon.decode()));
 
 export const stormReady=fetch(new URL("atlas.json",base))
   .then(response=>response.json())

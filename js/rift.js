@@ -12,9 +12,12 @@ export function drawWraith(c,f,t,flash){
 }
 export const kingPortrait=new Image();
 kingPortrait.src="img/king-face.png";
-let king;
+let king,kingReady;
+export function loadKing(){
+  return kingReady??=makeCaptain("king",{}).then(fn=>king=fn).catch(console.warn);
+}
 export function drawKing(c,f,t,flash){
-  if(!king)king=makeCaptain("king",{}).then(fn=>{king=fn}).catch(console.warn);
+  if(!king)loadKing();
   if(typeof king==="function")return king(c,f,t,null,flash);
   if(kingPortrait.naturalWidth)c.drawImage(kingPortrait,-36,-48,72,72);
   return {x:0,y:0};
@@ -31,7 +34,7 @@ export function drawCorsair(c,f,t,flash){
 export const emberPortrait=new Image();
 emberPortrait.src="img/ember-face.png";
 let ember;
-makeCaptain("ember",{}).then(fn=>{ember=fn}).catch(console.warn);
+export const emberReady=makeCaptain("ember",{}).then(fn=>ember=fn).catch(console.warn);
 export function drawEmber(c,f,t,flash){
   if(ember)return ember(c,f,t,null,flash);
   if(emberPortrait.naturalWidth)c.drawImage(emberPortrait,-36,-48,72,72);
@@ -40,7 +43,7 @@ export function drawEmber(c,f,t,flash){
 export const wickPortrait=new Image();
 wickPortrait.src="img/wick-face.png";
 let wick;
-makeCaptain("wick",{}).then(fn=>{wick=fn}).catch(console.warn);
+export const wickReady=makeCaptain("wick",{}).then(fn=>wick=fn).catch(console.warn);
 export function drawWick(c,f,t,flash){
   if(wick)return wick(c,f,t,null,flash);
   if(wickPortrait.naturalWidth)c.drawImage(wickPortrait,-36,-48,72,72);
@@ -52,7 +55,7 @@ export function drawRift(c,f,t,flash){
   if(riftPortrait.naturalWidth)c.drawImage(riftPortrait,-33,-48,85,85);
   return {x:0,y:0};
 }
-export const riftReady=makeCaptain("ghoststep",{}).then(fn=>{render=fn}).catch(console.warn);
+export const riftReady=makeCaptain("ghoststep",{}).then(fn=>render=fn).catch(console.warn);
 
 // Match the server's radii and warning clocks in world units.
 const tau=2*Math.PI;

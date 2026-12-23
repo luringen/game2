@@ -1,82 +1,180 @@
 import {abilities,skillArt} from "./hud.js";
 import {kits} from "./heroes.js";
-import {stormRenderer} from "./graphics.js";
+import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
-import {drawWraith,drawKing,drawEmber,drawWick,drawRift} from "./rift.js";
+import {loadKing,emberReady,wickReady,riftReady} from "./rift.js";
+import {stormIconsReady} from "./storm-assets.js";
+import {menuLoop,still} from "./portraits.js";
 
-const renderers={rift:drawRift,wick:drawWick,ember:drawEmber,king:drawKing,wraith:drawWraith};
-const faces={rift:"ghoststep",jarl:"tempest"};
+// Same rigs, equipment, ability art and idle states as in the match. These
+// offsets register each rig's support plane to the deck, in preview pixels.
+const profiles={
+  jarl:{ready:()=>tempestReady,face:"tempest",accent:"#b5a2f8",rim:"#d7d1ee",scale:7.35,ground:26,angle:1.55},
+  rift:{ready:()=>riftReady,face:"ghoststep",accent:"#dc4652",rim:"#e7a8a9",scale:7.7,ground:27,angle:1.45},
+  wick:{ready:()=>wickReady,face:"wick",accent:"#29cfc5",rim:"#a2ded7",scale:7.5,ground:27,angle:1.46},
+  ember:{ready:()=>emberReady,face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
+  king:{ready:loadKing,face:"king",accent:"#963244",rim:"#bd8e95",scale:7.6,ground:29,angle:1.34}
+};
 
-export function createShowcase(picker,lobby,calm){
-  const grid=picker.querySelector("nav"),featured=grid.querySelector('[data-pirate="wraith"]');
-  const icons=picker.querySelector("#details"),canvas=picker.querySelector("canvas");
+function paintSkills(f,details,guide){
+  const look=f.look,summary=guide.querySelector("#hero-guide");
+  details.replaceChildren();
+  summary.replaceChildren();
+  guide.querySelector("h2").textContent=look.name;
+  details.setAttribute("aria-label",look.name+" · Show ability details");
+  const moves=abilities({player:f,calm:true,time:0});
+  for(const [i,a] of moves.entries()){
+    if(a.name==="Locked"||a.name==="Unbound")continue;
+    const slot=document.createElement("span"),glyph=document.createElement("canvas");
+    glyph.width=152;glyph.height=144;
+    const pen=glyph.getContext("2d");
+    pen.scale(2,2);
+    const color=i<3?kits[look.key].color:i<5?"#ffda79":"#55ffe1";
+    const kingInk=i===0?"#ff1749":i<6?"#ccd0f6":color;
+    skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color);
+    slot.title=a.key+" · "+a.name;
+    slot.append(glyph,a.key);details.append(slot);
+    const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
+    const icon=glyph.cloneNode();
+    icon.getContext("2d").drawImage(glyph,0,0);
+    const seconds=i>=1&&i<=3?kits[look.key].skills[i-1][4]:i===5||look.key==="rift"&&i===6?a.max:null;
+    title.textContent=slot.title+(seconds?" · "+seconds+"s":"");
+    body.textContent=a.desc;
+    if(look.key==="rift"&&i===0)body.textContent+=". Every 3 landed swings grant Blood Aura (20% damage reduction for 5s).";
+    row.append(icon,title,body);summary.append(row);
+  }
+}
+
+// Localized pools, contact and slow airborne particles. Weapon effects and
+// spectral flames are drawn by the hero pass at its animated hand sockets.
+function stage(c,key,accent,t,quiet){
+  function pool(x,y,w,h,ink){
+    c.save();c.translate(x,y);c.scale(w,h);
+    const light=c.createRadialGradient(0,0,0,0,0,1);
+    light.addColorStop(0,ink);light.addColorStop(1,ink.slice(0,7)+"00");
+    c.fillStyle=light;c.fillRect(-1,-1,2,2);c.restore();
+  }
+  pool(500,714,250,51,"#000000ed");
+  c.save();
+  c.globalCompositeOperation="lighter";
+  pool(495,682,296,85,accent+"3d");
+  pool(488,420,386,360,accent+(key==="king"?"44":"24"));
+  if(!quiet){
+    for(let i=0;i<(key==="ember"?29:16);i++){
+      const u=(t*(.09+.032*(i%4))+.618*i)%1;
+      const a=i*23.41+u*.88;
+      const x=500+(196+91*Math.sin(i*42))*Math.cos(a);
+      const y=710-497*u+12*Math.sin(a);
+      c.globalAlpha=Math.sin(Math.PI*u)*.73;
+      if(key==="king"||key==="wick"&&i%2){
+        pool(x,y,60,28,accent+"4b");
+      }else{
+        pool(x,y,10,10,accent+"91");
+        c.fillStyle=i%4?accent:"#ffebcd";
+        c.fillRect(x-1,y,2.4,key==="ember"?6:2.4);
+      }
+    }
+  }
+  c.restore();
+}
+
+export function createShowcase(picker,lobby,calm,guide){
+  const grid=picker.querySelector("nav"),choices=[...grid.querySelectorAll("[data-pirate]")];
+  const details=picker.querySelector("#details"),canvas=picker.querySelector("#preview");
   const ctx=canvas.getContext("2d");
   const portraits={};
-  for(const button of grid.querySelectorAll("button")){
-    const key=button.dataset.pirate;
+  for(const button of choices){
+    const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
-    portrait.src="img/"+(faces[key]||key)+"-face.png";
+    portrait.src="img/"+profile.face+"-face.png";
     if(key==="jarl")portrait.style.filter=tempestForms[0].portrait;
     portrait.alt="";portrait.draggable=false;
     const label=document.createElement("span");
     label.textContent=button.textContent;
     button.replaceChildren(portrait,label);
-    button.style.setProperty("--gem",kits[key].color);
+    // Pre-filter the large source portraits once for the small roster cells.
+    portrait.decode().then(()=>{
+      const stamp=document.createElement("canvas");
+      stamp.width=192;stamp.height=Math.round(192*portrait.naturalHeight/portrait.naturalWidth);
+      const c=stamp.getContext("2d");
+      c.imageSmoothingQuality="high";
+      c.drawImage(portrait,0,0,stamp.width,stamp.height);
+      stamp.style.filter=portrait.style.filter;
+      stamp.setAttribute("aria-hidden","true");
+      portrait.replaceWith(stamp);
+    }).catch(()=>{});
+    button.style.setProperty("--gem",profile.accent);
   }
-  // Fill the 30 berths above the featured captain.
-  for(let i=grid.children.length-1;i<30;i++){
-    const lock=document.createElement("div");
-    lock.className="sealed";lock.title="Locked";lock.setAttribute("aria-hidden","true");
-    grid.insertBefore(lock,featured);
+  while(grid.children.length<30){
+    const lock=document.createElement("button");
+    lock.className="sealed";lock.type="button";lock.disabled=true;
+    lock.setAttribute("aria-label","Locked");
+    grid.append(lock);
   }
-  let f,frame=0,last=-100;
-  function paint(now){
-    if(now-last<1000/40){frame=requestAnimationFrame(paint);return}
-    last=now;
-    const t=calm.checked?0:now/1000;
-    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.save();ctx.translate(570,475);
-    const scale=f.look.key==="wraith"?8.6:6.2;
+  grid.addEventListener("keydown",event=>{
+    const i=choices.indexOf(event.target);
+    if(i<0||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+    event.preventDefault();
+    const next=event.key==="Home"?0:event.key==="End"?choices.length-1:
+      (i+(event.key==="ArrowRight"?1:-1)+choices.length)%choices.length;
+    choices[next].focus();choices[next].click();
+  });
+
+  let f,render,stop,fade;
+  function visible(){
+    return !picker.hidden&&!lobby.classList.contains("hidden")&&!document.hidden;
+  }
+  function paint(t,quiet){
+    const key=f.look.key,{accent,scale,ground}=profiles[key];
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    stage(ctx,key,accent,t,quiet);
+    ctx.save();
+    ctx.translate(500,715-ground*scale);
     ctx.scale(scale,scale);
-    const renderer=renderers[f.look.key];
-    if(renderer)renderer(ctx,f,t,0);
-    else if(stormRenderer)stormRenderer(ctx,f,t,null,0);
-    else if(portraits.jarl.naturalWidth)ctx.drawImage(portraits.jarl,-36,-48,72,72);
+    if(render)render(ctx,f,t,null,0);
+    else if(portraits[key].naturalWidth)ctx.drawImage(portraits[key],-32,-42,64,64);
     ctx.restore();
-    frame=requestAnimationFrame(paint);
   }
   function sync(){
-    cancelAnimationFrame(frame);
-    if(f&&!picker.hidden&&!lobby.classList.contains("hidden")&&!document.hidden){
-      frame=requestAnimationFrame(paint);
-      if(f.look.key==="jarl")paintIcons(f.look);
+    stop?.();
+    if(visible()&&f&&render!==undefined){
+      const quiet=still.matches||calm.checked;
+      stop=menuLoop(t=>paint(quiet?0:t,quiet),quiet);
     }
   }
   const observer=new MutationObserver(sync);
   observer.observe(lobby,{attributes:true,attributeFilter:["class"]});
   observer.observe(picker,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
-  function paintIcons(look){
-    icons.replaceChildren();
-    const moves=abilities({player:f,calm:true,time:0});
-    for(const [index,a] of moves.entries()){
-      if(a.name==="Locked"||a.name==="Unbound")continue;
-      const slot=document.createElement("span"),glyph=document.createElement("canvas");
-      glyph.width=152;glyph.height=144;
-      const pen=glyph.getContext("2d");
-      pen.scale(2,2);
-      skillArt(pen,a,index-1,38,36,look.key,index<3?kits[look.key].color:index<5?"#ffda79":"#55ffe1");
-      slot.title=a.key+" · "+a.name;
-      slot.append(glyph,a.key);icons.append(slot);
-    }
-  }
-  return {select(look){
-    f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
-       firedAt:-20,grappleCd:0,angle:1.26};
+  still.addEventListener("change",sync);
+  calm.addEventListener("change",sync);
+  stormIconsReady.then(()=>{if(f?.look.key==="jarl")paintSkills(f,details,guide)});
+
+  return {async select(look){
+    if(f?.look===look)return;
+    const profile=profiles[look.key];
+    const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
+      firedAt:-20,grappleCd:0,angle:profile.angle,
+      previewRim:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
+    if(look.key==="jarl")current.previewForm={...tempestForms[0],preview:true,
+      halo:"#9970ed",arc:"#ccbbff",core:"#f5f1ff"};
     picker.querySelector("h1").textContent=look.name;
     picker.querySelector("#play").setAttribute("aria-label","Lock In · "+look.name);
-    picker.style.setProperty("--aura",kits[look.key].color);
-    paintIcons(look);
+    picker.style.setProperty("--aura",profile.accent);
+    paintSkills(current,details,guide);
+    stop?.();
+    fade?.cancel();
+    render=undefined;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    canvas.setAttribute("aria-busy","true");
+    const ready=await profile.ready();
+    if(f!==current)return;
+    render=ready||null;
+    canvas.setAttribute("aria-busy","false");
     sync();
+    if(visible()&&!still.matches&&!calm.checked){
+      fade=canvas.animate([{opacity:0,transform:"translateY(1.3%)"},{opacity:1,transform:"none"}],
+        {duration:300,easing:"ease-out"});
+    }
   }};
 }

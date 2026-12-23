@@ -1,9 +1,8 @@
 import {graphics} from "./graphics.js";
 import {loadScenery} from "./harbor-sprites.js";
 import {harborClick,harborKey,releaseAim} from "./harbor-match.js";
-import {animateTitle,shutters} from "./portraits.js";
+import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
-import {kits} from "./heroes.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -12,7 +11,6 @@ import { DM_H, nearbyMap, overGate } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { createShowcase } from "./picker.js";
-import { icons } from "./hud.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
@@ -20,7 +18,7 @@ const canvas = document.getElementById("game");
 const chatForm = document.getElementById("chat");
 const chatInput = document.getElementById("chat-text");
 const lobby = document.getElementById("lobby");
-const title = document.getElementById("title");
+canvas.inert=true;
 const form = document.getElementById("join");
 const nameInput = document.getElementById("name");
 const calmInput = document.getElementById("calm");
@@ -283,6 +281,7 @@ function setBusy(busy) {
 
 function enterMatch() {
   lobby.classList.add("hidden");
+  canvas.inert=false;
   canvas.style.cursor = "none";
   if (document.activeElement) document.activeElement.blur();
   canvas.focus();
@@ -297,7 +296,7 @@ async function enterDeck(){
   }
   game.calm=calmInput.checked;
   setBusy(true);
-  setStatus("Connecting...");
+  setStatus("Connecting…",true);
   try {
     const [ready]=await Promise.all([game.worldReady,loadSaloon()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
@@ -318,52 +317,11 @@ const choices=picker.querySelectorAll("[data-pirate]");
 for(const button of choices)button.onclick=()=>{
   if(!connecting)selectLook(LOOKS[button.dataset.pirate]);
 };
-const ability=document.querySelector("#details");
-const showcase=createShowcase(picker,lobby,calmInput);
+const showcase=createShowcase(picker,lobby,calmInput,guide);
 function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
   showcase.select(look);
-  guide.style.setProperty("--shot",look.body);
-  guide.querySelector("h2").textContent=look.name;
-  const kit=kits[look.key],summary=document.querySelector("#hero-guide");
-  summary.replaceChildren();
-  const stats=document.createElement("p");
-  stats.textContent=look.key==="wraith"?"Soul Fury   ·   Fury and missing HP each grant up to 20% damage. Fury fades after 8s out of combat.":"M1  "+kit.basic+"   ·   M2  "+kit.secondary;
-  summary.append(stats);
-  const moves=kit.skills.map(([name,desc,,,cd,icon])=>[name,desc,cd,icon]);
-  moves.push(kit.move||["Hook","Grapple to cover.",7.5,"hook"]);
-  if(look.key==="wraith"){
-    moves.push([kit.basic,kit.slashHelp,.6,"blade"],[kit.secondary,kit.curseHelp,12,"curse"],
-               ["Dash","Evade in your movement direction.",3,"jet"]);
-  }
-  if(look.key==="rift"){
-    moves.push([kit.basic,"15 damage. Every 3 landed swings grant Blood Aura (20% damage reduction for 5s).",.425,"blade"],
-               kit.move);
-  }
-  if(look.key==="king"){
-    moves.push([kit.basic,"Fire one ruby round for 10 damage.",.7,"ruby"],
-               [kit.secondary,"Launch black matter from your palm for 39 damage.",2.8,"matter"]);
-  }
-  if(look.key==="ember"){
-    moves.push([kit.basic,"Throw a fireball for 10 damage.",.7,"flame"],
-               [kit.secondary,"Hurl a fast lance of fire for 39 damage.",2.8,"lance"]);
-  }
-  for(const [i,[name,desc,cd,icon]] of moves.entries()){
-    if(name==="Locked")continue;
-    const key=["Q","E","R","Shift","M1",look.key==="rift"?"Space":"M2","Space"][i];
-    const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
-    title.textContent=key+"   "+name+"  ·  "+(cd?cd+"s":"Passive");
-    body.textContent=desc;
-    const glyph=document.createElement("canvas");
-    glyph.width=glyph.height=26;
-    const pen=glyph.getContext("2d");
-    pen.strokeStyle=look.key==="king"&&key!=="M1"?"#c5cfee":kit.color;
-    pen.lineWidth=2;
-    pen.stroke(new Path2D(icons[icon]));
-    row.append(glyph,title,body);summary.append(row);
-  }
-  ability.setAttribute("aria-label",look.name+" · Show ability details");
 }
 
 selectLook(selected);
@@ -377,7 +335,7 @@ const remember=document.querySelector("#remember");
 const pass=document.querySelector("#pass");
 const error=document.querySelector("#error");
 const storageKey="dreadwake-username";
-let guest=false,accountsEnabled=false;
+let guest=false,accountsEnabled=false,arrival;
 function restoreName(){
   let saved="";
   try{saved=localStorage.getItem(storageKey)||""}catch{}
@@ -409,16 +367,20 @@ fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=
     error.textContent=data?versionError:"Server unavailable. Check the connection and reload.";
     return;
   }
+  error.textContent="";
   form.inert=false;
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){
     restoreName();
     return;
   }
-  for(const el of form.querySelectorAll("#pass,#create,#remember,#login"))el.disabled=true;
+  form.classList.add("guest-only");
+  // Leave Guest as the first submit button so Enter works without accounts.
+  for(const el of form.querySelectorAll("#pass-label,#pass,#create,#save-name,#login"))el.remove();
+  document.querySelector("#user-label").textContent="Guest name (optional)";
+  document.querySelector("#guest").classList.add("command");
   nameInput.required=false;
   nameInput.minLength=0;
-  nameInput.placeholder="Guest name (optional)";
   nameInput.autocomplete="off";
   error.textContent="Guest mode · Accounts unavailable";
 });
@@ -439,19 +401,20 @@ async function signIn(event){
     if(!guest&&remember.checked)try{localStorage.setItem(storageKey,name)}catch{}
     if(create)registration.close();
     pass.value="";
-    if(accountsEnabled)error.textContent="";
+    error.textContent=accountsEnabled?"":"Guest mode · Accounts unavailable";
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
   form.inert=true;
-  await shutters(document.body,()=>{
-    form.hidden=true;
-    form.inert=false;
-    picker.hidden=false;
-    backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
-    picker.inert=true;
-    lobby.classList.add("choosing");
-  });
-  picker.inert=false;
+  picker.hidden=false;
+  backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
+  lobby.classList.add("choosing");
+  // Only the presentation fades. Input is live as soon as the server accepts us.
+  const hideForm=()=>{if(!picker.hidden){form.hidden=true;form.inert=false}};
+  if(still.matches||calmInput.checked)hideForm();
+  else{
+    arrival=picker.animate([{opacity:0},{opacity:1}],{duration:550,easing:"ease-in-out"});
+    arrival.onfinish=hideForm;
+  }
   document.querySelector("#play").focus({preventScroll:true});
 }
 registration.oncancel=e=>{if(signup.inert)e.preventDefault()};
@@ -462,7 +425,7 @@ const outfit=document.querySelector("#outfit");
 let changing=false;
 outfit.onpointerdown=e=>e.stopPropagation();
 outfit.onclick=()=>{
-  changing=true;game.menuOpen=true;
+  changing=true;game.menuOpen=true;canvas.inert=true;
   input.clear();setBusy(false);
   selectLook(selected);
   backName.setAttribute("aria-label","Back");
@@ -472,12 +435,14 @@ outfit.onclick=()=>{
 };
 function finishChange(){
   changing=false;game.menuOpen=false;
-  skills.close();input.clear();enterMatch();
+  guide.close();skills.close();input.clear();enterMatch();
 }
 backName.addEventListener("click",()=>{
   if(changing){finishChange();return}
   logout();
-  restoreName();
+  arrival?.cancel();
+  form.inert=false;
+  if(accountsEnabled)restoreName();
   picker.hidden = true;
   lobby.classList.remove("choosing");
   form.hidden = false;
@@ -489,7 +454,7 @@ document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
   picker.inert=true;
   try{
-    if(changing)await enterDeck();
+    if(changing||calmInput.checked)await enterDeck();
     else await shutters(document.body,enterDeck);
   }finally{
     picker.inert=false;
@@ -597,7 +562,6 @@ let refresh=0;
 
 // On touch devices create the audio context inside a real user gesture.
 if (!input.touch) sfx.unlock();
-title.classList.add("hidden");
 lobby.classList.remove("hidden");
 game.calm = calmInput.checked;
 calmInput.addEventListener("change", () => { game.calm = calmInput.checked; });
@@ -633,7 +597,8 @@ function frame(now) {
   game.update(dt);
   input.mouse.shotTap=input.mouse.secondaryTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
-  game.draw();
+  // Don't paint the legacy title or a second set of captains under the menu.
+  if(game.phase!=="title"&&!changing)game.draw();
   meter(now);
   placeChat();
   requestAnimationFrame(frame);

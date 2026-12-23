@@ -30,6 +30,7 @@ export function soulFire(c,motion,f,front,calm){
   const t=calm?0:motion.clock;
   const dx=f.walkX||0,dy=f.walkY||0;
   c.save();
+  if(f.previewRim)c.globalAlpha*=.48;
   c.globalCompositeOperation="lighter";
   if(!front){
     nimbus(c,hx,hy-8,32,"#4599ff78");
@@ -75,8 +76,9 @@ export function astral(c,motion,front,calm,form){
   const t=calm?0:motion.clock;
   c.save();
   c.globalCompositeOperation="lighter";
-  const alpha=c.globalAlpha;
-  if(!front){
+  const alpha=c.globalAlpha*(form.preview?.57:1);
+  c.globalAlpha=alpha;
+  if(!front&&!form.preview){
     // The seal stays on the deck while the body and its wake levitate.
     c.save();c.translate(0,22);c.scale(1,.32);
     nimbus(c,0,0,27+4*power,form.halo+"88");
@@ -124,7 +126,7 @@ export function astral(c,motion,front,calm,form){
     if((Math.sin(a)>0)!==front)continue;
     const r=9+18*k+1.8*Math.sin(a*3);
     const x=Math.cos(a)*r,y=16-29*k+Math.sin(a)*r*.28;
-    const size=.33+.73*Math.sin(k*Math.PI);
+    const size=(.33+.73*Math.sin(k*Math.PI))*(form.preview?.5:1);
     c.globalAlpha=alpha*Math.sin(k*Math.PI);
     c.fillStyle=i%3?form.arc:form.core;
     c.beginPath();c.moveTo(x,y-size*1.52);c.lineTo(x+.58*size,y);

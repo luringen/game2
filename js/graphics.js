@@ -1,6 +1,7 @@
 // A single character pass is shared by all rooms, replays and portraits.
 // It remains available even when the Deathmatch deck pass is inactive.
 export let stormRenderer=null;
+export let tempestReady;
 
 export function graphics(game){
   const stats=document.querySelector("#frame-meter");
@@ -35,10 +36,11 @@ export function graphics(game){
     console.warn("Storm 3D unavailable, using illustrated crew",error);
   }
   checkbox.checked=query.has("fps")||read("deck-meter")!=="off";
-  import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
+  tempestReady=import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
     stormRenderer=(ctx,f,t,sky,flash)=>{
       try{return render(ctx,f,t,sky,flash)}catch(error){modelFallback(error)}
     };
+    return stormRenderer;
   }).catch(modelFallback);
   checkbox.onchange=()=>save("deck-meter",checkbox.checked?"on":"off");
   window.addEventListener("keydown",event=>{
