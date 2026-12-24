@@ -89,7 +89,7 @@ def clear_darkness(p):
     p.pop("step_end",None)
     p.pop("darkfall",None)
     p.pop("pistol_at",None)
-    p.pop("ruby_burst",None)
+    p.pop("primary_burst",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,dread=None)
     p.update(fury=0,combat_at=0,slashes=0,blade=None,blade_busy=0,feast_at=0,curse_at=0,deathless_end=0,souls=0)
 
@@ -127,7 +127,8 @@ def rank(p,slot):
 BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
 DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
-RUBY_BURST = (0, .075, .15)
+BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
+PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
@@ -448,7 +449,7 @@ class Arena:
             v.update(caught=None,wind=0)
             v.pop("wick_hook",None)
         for p in self.room["players"].values():
-            for name in ("dive","darkfall","ruby_burst","disorient","pull","step_end","wick_hook"):
+            for name in ("dive","darkfall","primary_burst","disorient","pull","step_end","wick_hook"):
                 p.pop(name,None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
@@ -571,29 +572,30 @@ class Arena:
         storm["wave"]+=1
         self.emit("darkCharge",id=p["id"],look="king")
 
-    def ruby_burst(self,p):
+    def primary_burst(self,p):
         # One accepted input owns the aim, cooldown and Shadowform state.
         # Fire from the moving pirate's actual position at each muzzle flash.
-        burst=p["ruby_burst"]
+        burst=p["primary_burst"]
+        key=p["look"]
         now=self.now
         if (not p["alive"] or p["dodge"] or p.get("dive") or disoriented(p,now)
-            or max(p["wall_end"],p.get("root",0),p.get("stun_end",0))>now):
-            del p["ruby_burst"]
+            or channeling(p,now) or max(p["wall_end"],p.get("root",0),p.get("stun_end",0))>now):
+            del p["primary_burst"]
             return
         damage,_,length=spec(p,"a")
-        while now+1e-8>=burst["start"]+RUBY_BURST[burst["fired"]]:
-            p["pistol_at"]=now
-            self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look="king",
+        while now+1e-8>=burst["start"]+PRIMARY_BURST[burst["fired"]]:
+            if key=="king":p["pistol_at"]=now
+            self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
                       slot="a",x=p["x"],y=p["y"],a=burst["aim"],n=1)
-            self.projectile(p,burst["aim"],"a",damage,length,BASIC_SPEED,8)
-            if burst["shade"]:self.shots[-1]["bounces"]=SHADE_BOUNCES
+            shot=self.projectile(p,burst["aim"],"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
+            if burst["shade"]:shot["bounces"]=SHADE_BOUNCES
+            if "cargo_hits" in burst:shot["cargo_hits"]=burst["cargo_hits"]
             burst["fired"]+=1
-            if burst["fired"]==len(RUBY_BURST):
-                del p["ruby_burst"]
+            if burst["fired"]==len(PRIMARY_BURST):
+                del p["primary_burst"]
                 break
 
     def king_tick(self,p):
-        if "ruby_burst" in p:self.ruby_burst(p)
         if dive:=p.get("dive"):
             if not dive["swapped"] and self.now+1e-8>=dive["end"]-DIVE_LEG:
                 point=dive["point"]
@@ -686,9 +688,11 @@ class Arena:
         else:self.start_cooldown(p,slot,cd)
         if slot!="move":p["hidden"]=0
         if key=="wraith":return self.wraith_cast(p,slot,a)
-        if key=="king" and slot=="a":
-            p["ruby_burst"]=dict(start=now,aim=a,fired=0,shade=in_shadowform(p,now))
-            return self.ruby_burst(p)
+        if slot=="a" and key in BURST_PIRATES:
+            burst=p["primary_burst"]=dict(start=now,aim=a,fired=0,shade=in_shadowform(p,now))
+            # Keep one hit per crate for the formerly single-shot pirates.
+            if key!="king":burst["cargo_hits"]=set()
+            return self.primary_burst(p)
         if key=="ember" and slot=="e":
             self.dragon_breath(p,a,damage,length)
             return
@@ -757,7 +761,7 @@ class Arena:
                     self.projectile(p,a,"r",damage,length,VOID[0],6 if key=="jarl" else VOID[2])
                     self.shots[-1].update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
                 else:
-                    self.projectile(p,a,"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
+                    self.projectile(p,a,"a",damage,length,BASIC_SPEED,8)
                     self.shots[-1].update(x=origin[0],y=origin[1])
 
     def dragon_breath(self,p,a,damage,reach):
@@ -1126,7 +1130,7 @@ class Arena:
                 if not self.port and not self.practice and self.room["mode"]=="dm" and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
-                            if b["slot"]=="buck":
+                            if "cargo_hits" in b:
                                 if i in b["cargo_hits"]:break
                                 b["cargo_hits"].add(i)
                             self.api.break_cover(self.room,i,30,self.now)
@@ -1370,6 +1374,7 @@ class Arena:
                 reset(p,self.practice)
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
+            if "primary_burst" in p:self.primary_burst(p)
             if p["look"]=="king":self.king_tick(p)
             if p.get("tempest_form")==TEMPEST_BLUE:self.blue_regen(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]

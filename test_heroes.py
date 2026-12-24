@@ -1215,20 +1215,39 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(heroes.public(p,self.now+.35)["pistolAge"],.35)
         self.assertNotIn("pistolAge",heroes.public(p,self.now+4))
 
-    def test_king_three_distinct_rounds_per_trigger(self):
-        p=self.spawn_king()
+    def test_three_distinct_rounds_per_trigger(self):
+        p=self.wick
         start=self.now
-        with patch.object(self.sim,"emit") as emit:
-            self.sim.cast(p,"a",.3)
-            for elapsed,count in ((.05,1),(.075,2),(.14,2),(.15,3),(.25,3)):
-                self.sim.now=start+elapsed
-                self.sim.king_tick(p)
-                self.sim.cast(p,"a",-.1)
-                self.assertEqual(len(self.sim.shots),count)
-            self.assertEqual([call.kwargs["firstShot"] for call in emit.call_args_list],
-                             [b["id"] for b in self.sim.shots])
-        self.assertEqual([(b["damage"],b["a"]) for b in self.sim.shots],[(9,.3)]*3)
-        self.assertAlmostEqual(p["cd"]["a"],start+.7)
+        for key,damage,radius,cd in (("king",9,8,.7),("jarl",10,10,.6),("wick",10,8,.7),("ember",10,8,.7)):
+            with self.subTest(key=key),patch.object(self.sim,"emit") as emit:
+                self.sim.now=start
+                self.sim.shots.clear()
+                p.update(look=key,dodge=False,x=1100)
+                heroes.reset(p)
+                self.sim.cast(p,"a",.3)
+                for elapsed,count in ((.05,1),(.075,2),(.14,2),(.15,3),(.25,3)):
+                    self.sim.now=start+elapsed
+                    p["x"]=1100+elapsed*200
+                    if "primary_burst" in p:self.sim.primary_burst(p)
+                    self.sim.cast(p,"a",-.1)
+                    self.assertEqual(len(self.sim.shots),count)
+                self.assertEqual([(c.kwargs["firstShot"],c.kwargs["look"]) for c in emit.call_args_list],
+                                 [(b["id"],key) for b in self.sim.shots])
+                self.assertEqual([b["x"] for b in self.sim.shots],[1100,1115,1130])
+                self.assertEqual([(b["damage"],b["r"],b["a"]) for b in self.sim.shots],[(damage,radius,.3)]*3)
+                self.assertAlmostEqual(p["cd"]["a"],start+cd)
+                self.assertNotIn("primary_burst",p)
+
+    def test_tempest_channel_interrupts_remaining_rounds(self):
+        p=self.wick
+        p.update(look="jarl",dodge=False)
+        heroes.reset(p)
+        self.sim.cast(p,"a",0)
+        self.sim.cast(p,"r",0)
+        self.advance(4)
+        self.assertNotIn("primary_burst",p)
+        self.assertEqual(self.sim.shots,[])
+        self.assertEqual(self.rook["hp"],heroes.KITS["rook"][0]-10)
 
     def spawn_king(self):
         p=self.wick

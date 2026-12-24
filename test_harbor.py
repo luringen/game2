@@ -142,7 +142,7 @@ class PortTest(unittest.TestCase):
             if not self.sim.advance(shot,.05):break
         self.assertEqual([v["hp"] for v in self.sim.units],[41,41,41,41,50])
         self.sim.now+=.15
-        self.sim.king_tick(p)
+        self.sim.primary_burst(p)
         self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[3,3])
 
     def test_home_and_rival_bounties(self):
