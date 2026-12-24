@@ -297,7 +297,7 @@ async function enterDeck(){
   setBusy(true);
   setStatus("Connecting…",true);
   try {
-    const [ready]=await Promise.all([game.prepareWorld(),loadSaloon()]);
+    const [ready]=await Promise.all([game.prepareWorld(),loadSaloon(),showcase.prepareCrew()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
     await connectGame(game,{special:"hand",look:selected.key});
     setStatus("");
@@ -405,7 +405,6 @@ async function signIn(event){
   form.inert=true;
   picker.hidden=false;
   selectLook(selected);
-  game.prepareWorld();
   const gate=new Image();
   gate.src="img/sea-gate.png";
   gate.decode().catch(()=>{});

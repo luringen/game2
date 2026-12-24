@@ -346,8 +346,9 @@ function castShadow(c,canvas,wraith,lounge,lift,field){
 }
 export async function makeCaptain(hero,game){
   const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
-  const data=await (await fetch("img/"+hero+".json")).json();
-  const canvas=document.createElement("canvas");
+  const asset=file=>new URL("../img/"+file,import.meta.url);
+  const data=await (await fetch(asset(hero+".json"))).json();
+  const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
@@ -359,9 +360,16 @@ export async function makeCaptain(hero,game){
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
     const textures=await Promise.all(files.map(async file=>{
-      const img=new Image();img.src="img/"+file;await img.decode();
+      let img;
+      if(game.previewWorker){
+        const response=await fetch(asset(file));
+        img=await createImageBitmap(await response.blob(),{premultiplyAlpha:"none"});
+      }else{
+        img=new Image();img.src=asset(file);await img.decode();
+      }
       const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      if(game.previewWorker)img.close();
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,4);
@@ -417,7 +425,7 @@ export async function makeCaptain(hero,game){
     gl.uniformMatrix4fv(joints,false,bind);
     gl.uniform2f(view,0,1);gl.uniform2f(light,0,.55);
     pass.begin();paint(parts.find(p=>p.weapon),0);pass.finish();
-    crescent=document.createElement("canvas");
+    crescent=game.previewWorker?new OffscreenCanvas(96,96):document.createElement("canvas");
     crescent.width=crescent.height=96;
     const px=canvas.width/5;
     crescent.getContext("2d").drawImage(canvas,2.1*px,1.84*px,.8*px,.8*px,0,0,96,96);

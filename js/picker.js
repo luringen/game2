@@ -121,8 +121,57 @@ export function createShowcase(picker,lobby,calm,guide){
   });
 
   let f,render,stop,fade;
+  let worker,pending=false,selection=0;
+  let threaded=!!(window.Worker&&window.OffscreenCanvas&&window.createImageBitmap);
+  function release(){
+    worker?.terminate();
+    worker=null;
+    pending=false;
+  }
+  async function fallback(){
+    release();
+    threaded=false;
+    const current=f;
+    const ready=await profiles[current.look.key].ready();
+    if(current!==f)return;
+    render=ready||null;
+    reveal();
+    sync();
+  }
+  function reveal(){
+    if(canvas.getAttribute("aria-busy")!=="true")return;
+    canvas.setAttribute("aria-busy","false");
+    if(visible()&&!still.matches&&!calm.checked){
+      fade=canvas.animate([{opacity:0,transform:"translateY(1.3%)"},{opacity:1,transform:"none"}],
+        {duration:300,easing:"ease-out"});
+    }
+  }
+  function preview(t,quiet){
+    if(pending)return;
+    const {face,scale,ground}=profiles[f.look.key];
+    try{
+      if(!worker){
+        worker=new Worker(new URL("./crew-worker.js",import.meta.url),{type:"module"});
+        worker.onerror=fallback;
+        worker.onmessage=({data})=>{
+          pending=false;
+          if(data.error){console.warn(data.error);fallback();return}
+          if(data.id===selection&&visible()){
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            stage(ctx,f.look.key,profiles[f.look.key].accent,data.t,data.quiet);
+            ctx.drawImage(data.frame,0,0);
+            reveal();
+          }
+          data.frame.close();
+          if(data.id!==selection)sync();
+        };
+      }
+      pending=true;
+      worker.postMessage({id:selection,hero:face,f:{...f,look:{key:f.look.key}},t,quiet,scale,ground});
+    }catch{fallback()}
+  }
   function visible(){
-    return !picker.hidden&&!lobby.classList.contains("hidden")&&!document.hidden;
+    return !picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
   function paint(t,quiet){
     const key=f.look.key,{accent,scale,ground}=profiles[key];
@@ -137,22 +186,33 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function sync(){
     stop?.();
-    if(visible()&&f&&render!==undefined){
+    if(picker.hidden||lobby.classList.contains("hidden")){
+      release();
+      return;
+    }
+    if(visible()&&f&&(threaded||render!==undefined)){
       const quiet=still.matches||calm.checked;
-      stop=menuLoop(t=>paint(quiet?0:t,quiet),quiet);
+      const draw=threaded?preview:paint;
+      stop=menuLoop(t=>draw(quiet?0:t,quiet),quiet,30);
     }
   }
   const observer=new MutationObserver(sync);
   observer.observe(lobby,{attributes:true,attributeFilter:["class"]});
-  observer.observe(picker,{attributes:true,attributeFilter:["hidden"]});
+  observer.observe(picker,{attributes:true,attributeFilter:["hidden","inert"]});
   document.addEventListener("visibilitychange",sync);
   still.addEventListener("change",sync);
   calm.addEventListener("change",sync);
   stormIconsReady.then(()=>{if(f?.look.key==="jarl")paintSkills(f,details,guide)});
 
-  return {async select(look){
-    // Warm the remaining crew only once the player reaches selection.
-    if(!f)for(const p of Object.values(profiles))if(p!==profiles.king)p.ready();
+  // Only compile the selected rig while the menu is interactive. The rest
+  // share their cached renderers with the match once the gate is closed.
+  return {async prepareCrew(){
+    release();
+    await profiles[f.look.key].ready();
+    for(const profile of Object.values(profiles)){
+      if(profile!==profiles.king&&profile!==profiles[f.look.key])await profile.ready();
+    }
+  },async select(look){
     if(f?.look===look)return;
     const profile=profiles[look.key];
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
@@ -169,14 +229,8 @@ export function createShowcase(picker,lobby,calm,guide){
     render=undefined;
     ctx.clearRect(0,0,canvas.width,canvas.height);
     canvas.setAttribute("aria-busy","true");
-    const ready=await profile.ready();
-    if(f!==current)return;
-    render=ready||null;
-    canvas.setAttribute("aria-busy","false");
-    sync();
-    if(visible()&&!still.matches&&!calm.checked){
-      fade=canvas.animate([{opacity:0,transform:"translateY(1.3%)"},{opacity:1,transform:"none"}],
-        {duration:300,easing:"ease-out"});
-    }
+    selection++;
+    if(threaded)sync();
+    else await fallback();
   }};
 }

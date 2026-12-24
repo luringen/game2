@@ -25,7 +25,7 @@ export function drawModel(ctx,source,x,y,size){
 
 export function contact(ctx,x,y,rx,ry,opacity){
   if(!shade){
-    shade=document.createElement("canvas");
+    shade=typeof document==="undefined"?new OffscreenCanvas(96,96):document.createElement("canvas");
     shade.width=shade.height=96;
     const c=shade.getContext("2d"),g=c.createRadialGradient(48,48,0,48,48,48);
     g.addColorStop(0,"#050312");
