@@ -827,6 +827,45 @@ class Deathmatch(TestCase):
         self.assertEqual(self.rook["hp"],front-30)
         self.assertEqual(self.hex["hp"],back)
 
+    def test_rift_fourth_swing_and_recovery(self):
+        p=self.spawn_rift()
+        hp=self.rook["hp"]
+        with patch.object(server,"broadcast") as send:
+            for _ in range(3):
+                self.sim.cast(p,"a",0)
+                self.sim.cast(p,"a",0)  # early retries do not count
+                self.advance(9)
+            self.assertEqual(self.rook["hp"],hp-45)
+            self.assertGreater(p["blood_end"],self.now)
+            self.sim.cast(p,"a",0)
+            hero=heroes.public(p,self.now)
+            self.assertEqual((hero["m1Max"],hero["cds"][0],hero["m1Recovery"]),(.86,.86,.52))
+            self.advance(6)
+            self.assertEqual(self.rook["hp"],hp-45)
+            self.advance()
+            self.assertEqual(self.rook["hp"],hp-60)
+            self.assertEqual(p["blood_hits"],1)
+            self.advance(10)
+            self.sim.cast(p,"a",0)
+            self.assertFalse(self.sim.zones)
+            self.advance()
+            self.sim.cast(p,"a",0)
+            self.assertNotIn("m1Recovery",heroes.public(p,self.now))
+            casts=[c.args[1] for c in send.call_args_list if c.args[1].get("kind")=="riftCast"]
+            self.assertEqual([(m["swing"],m["duration"]) for m in casts],
+                             [(0,.18),(1,.18),(2,.18),(3,.34),(0,.18)])
+
+    def test_rift_chain_counts_misses_and_breaks_on_pause_or_skill(self):
+        p=self.spawn_rift()
+        with patch.object(server,"broadcast") as send:
+            for delay,slot in [(0,"a"),(9,"a"),(15,"a"),(9,"a"),(9,"s"),(9,"a")]:
+                self.advance(delay)
+                self.sim.cast(p,slot,3.14)
+            swings=[c.args[1]["swing"] for c in send.call_args_list
+                    if c.args[1].get("kind")=="riftCast" and c.args[1]["slot"]=="a"]
+            self.assertEqual(swings,[0,1,0,1,0])
+            self.assertEqual(p["blood_hits"],0)
+
     def test_rift_charge_crosses_enemies_once_without_damage(self):
         p=self.spawn_rift()
         v=self.rook

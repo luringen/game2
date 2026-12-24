@@ -6,7 +6,7 @@ const mix=(a,b,u)=>a+(b-a)*u;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const pulse=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
-const windTime=cast=>cast.duration||windup[cast.slot]||.25;
+export const windTime=cast=>cast.duration||windup[cast.slot]||.25;
 const liftTime=wind=>wind-Math.min(.155,wind*.395);
 
 // Ground motion is in map units, but the rig foreshortens depth by .484.
@@ -31,9 +31,18 @@ export function bootPath(sign,phase,c,s,x,y,gait,run,scale){
       (stance+rounding*.5)*Math.cos(.5*Math.PI*(slack-rounding)/(Math.PI-stance-rounding));
     progress=Math.sign(angle)*extension;
   }
-  const lift=ease(slack/(Math.PI-stance));
+  // The heel folds up early after push-off, the knee passes underneath
+  // the hips, then the boot reaches ahead and flattens before contact.
+  // A strafe can shorten the horizontal plant, but never turn both legs
+  // into a simultaneous high kick. Compress onto the leading foot first.
+  const off=Math.max(stance,1.17),touchdown=tau-1.34;
+  const air=clamp(((angle<0?angle+tau:angle)-off)/(touchdown-off));
+  const heel=pulse(air,0,.365,1);
+  const toe=pulse(air,0,.24,.68),land=pulse(air,.58,.82,1);
+  const lift=gait*(heel*(.104+.132*run)+toe*.052+land*.016);
+  const roll=gait*((.34+.41*run)*toe-.24*land);
   return {x:sign*width-lateral*progress,y:-fore*progress+.063*(1-sign)*(1-gait),
-    lift:gait*lift**3*(.168+.087*run),roll:-.29*gait*lift*Math.sign(angle)*Math.sin(Math.abs(angle)),
+    lift,roll,
     contact:slack<=0};
 }
 
@@ -89,7 +98,10 @@ const shoulder=[-.46,-.20,.57,1.22,1.09,-.08];
 const chop=[
   [[-.38,-.16,.735,-.31,1.19,-.32],[-.18,-.78,.26,-.04,.02,-.27],[.12,-.64,.08,.56,-.32,-.08]],
   [[.09,-.51,.64,.97,.85,.48],[-.18,-.78,.26,.09,-.03,.22],[-.60,-.41,.03,-.83,-.25,.04]],
-  [[-.12,-.31,.815,.18,1.38,-.14],[-.07,-.64,.15,.06,-.13,-.03],[-.08,-.53,.1,.11,-.31,0]]
+  [[-.12,-.31,.815,.18,1.38,-.14],[-.07,-.64,.15,.06,-.13,-.03],[-.08,-.53,.1,.11,-.31,0]],
+  // Two-handed finisher: load above the right shoulder and cut across
+  // the centre line, carrying the axe low past the opposite hip.
+  [[-.32,-.23,.84,-.93,1.27,-.55],[-.14,-.74,.22,.02,-.04,-.33],[.14,-.46,.025,1.04,-.36,-.11]]
 ];
 const hook=[[-.62,-.13,.14,-1.09,-.38,-.55],[-.16,-.76,.39,.02,.24,-.38],[.06,-.57,.79,.53,.94,-.23]];
 const wave=[[-.17,-.37,.46,.91,.64,.65],[-.13,-.77,.37,.04,.03,.6],[-.48,-.51,.3,-.81,-.15,.43]];
@@ -103,32 +115,38 @@ function sample(cast,t){
   const elapsed=age-wind;
   const motion={draw:0,strike:charge,twist:-.24*charge,charge,
     raise:0,tuck:.42*charge,leap:0,land:0,cut:0,grasp:0,free:0,brace:0,drive:0,step:0,axe:rack};
-  if(!cast||dash||age<=0||elapsed>=.85)return motion;
+  if(!cast||dash||age<=0||elapsed>=.96)return motion;
   const variant=slot==="a"?cast.swing||0:heavy?2:0;
+  const finish=variant===3;
   const [high,contact,low]=slot==="s"?wave:slot==="q"?hook:chop[variant];
   const sign=variant===1?-1:1;
   const lift=liftTime(wind);
   const reach=Math.min(.115,lift*.41);
-  const follow=heavy?.101:.081;
-  const recover=heavy?.33:.242;
+  const follow=finish?.132:heavy?.101:.081;
+  const recover=finish?.412:heavy?.33:.242;
+  const release=finish?.48:.37;
   const take=ease(age/reach);
   const free=ease((age-reach)/(lift-reach));
   const lower=ease((elapsed-follow)/(recover-follow));
-  const sheathe=ease((elapsed-.56)/.16);
-  motion.grasp=take*(1-ease((elapsed-.72)/.13));
+  const sheathe=ease((elapsed-release-.19)/.16);
+  motion.grasp=take*(1-ease((elapsed-release-.35)/.13));
   motion.free=free*(1-sheathe);
   motion.draw=ease(age/lift)*(1-ease((age-lift)/(wind-lift)));
   motion.strike=ease((age-lift)/(wind-lift+.024))*(1-lower);
-  motion.twist=sign*((variant===2?-.25:-.64)*motion.draw+(variant===2?.22:.60)*motion.strike);
+  motion.twist=sign*((finish?-.89:variant===2?-.25:-.64)*motion.draw+(finish?.82:variant===2?.22:.60)*motion.strike);
   motion.raise=slot==="q"?pulse(elapsed,-.07,follow,recover):motion.draw;
-  const support=variant===2?ease((age-reach)/(lift-reach)):lower;
-  motion.brace=support*(1-ease((elapsed-.37)/.155));
+  const support=finish?take:variant===2?free:lower;
+  motion.brace=support*(1-ease((elapsed-release)/.155));
   motion.tuck=.53*pulse(age,0,lift,wind)+pulse(elapsed,-.049,.056,recover);
   motion.leap=slot==="e"?pulse(age,0,wind*.48,wind):0;
   motion.land=slot==="e"?pulse(elapsed,-.05,.05,.29):0;
   motion.cut=pulse(elapsed,lift-wind,0,follow+.038);
   motion.drive=pulse(elapsed,lift-wind-.044,.015,recover+.054);
   motion.step=pulse(elapsed,lift-wind-.046,-.016,recover+.09);
+  if(finish){
+    motion.tuck+=.44*motion.draw+.42*motion.strike;
+    motion.drive*=1.33;
+  }
 
   // Piecewise Hermite swing. Carry a nonzero angular velocity through
   // contact, then let the weight settle before moving back into guard.
@@ -139,7 +157,7 @@ function sample(cast,t){
     const speed=(low[j]-v)/(wind-lift+follow);
     const arc=mix(start,end,k)+speed*span*u*(1-u)*(before?-u:1-u);
     const held=mix(arc,guard[j],lower);
-    return mix(held,shoulder[j],ease((elapsed-.37)/.19));
+    return mix(held,shoulder[j],ease((elapsed-release)/.19));
   });
   motion.axe=grip;
   return motion;
@@ -158,6 +176,7 @@ export function reaverMotion(f,t){
   if(f.riftCast.slot!=="move"){
     now.grasp=Math.max(old.grasp,now.grasp);
     now.free=Math.max(old.free,now.free);
+    if(f.riftCast.swing===3)now.brace=Math.max(old.brace,now.brace);
   }
   const u=ease(age/blend);
   for(const key in now)if(key!=="axe")now[key]=mix(old[key],now[key],u);

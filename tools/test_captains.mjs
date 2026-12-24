@@ -313,6 +313,20 @@ for(const [hero,profile] of Object.entries(profiles)){
     };
     const [foot,hand]=stridePose(Math.PI/2),[back,wrist]=stridePose(-Math.PI/2);
     assert.ok((foot-back)*(hand-wrist)<-.12,"arm counters the stride");
+    // Both sides of the stride wrap must have the same pose and velocity.
+    const cycle=phase=>move({...run,stride:phase},.33,0).pose.slice();
+    const l=cycle(2*Math.PI-.001),centre=cycle(0),r=cycle(.001);
+    for(let i=0;i<centre.length;i++)assert.ok(Math.abs(l[i]+r[i]-2*centre[i])<.00012,"stride seam");
+    const right=cycle(0),left=cycle(Math.PI);
+    assert.ok(right[index("Hips")+12]<-.035&&left[index("Hips")+12]>.035);
+    const pull=cycle(Math.PI/2);
+    assert.ok(pull[index("Hips")+1]<0&&pull[index("Spine")+1]>0);
+    assert.ok(pull[index("Lumbar")+1]>pull[index("Hips")+1]&&pull[index("Lumbar")+1]<pull[index("Spine")+1]);
+    for(const side of ["Right","Left"]){
+      const shoulder=anchors[side+"Arm"];
+      assert.ok(dist(point(pull,index(side+"Collar"),shoulder),point(pull,index(side+"Arm"),shoulder))<1e-5);
+      assert.ok(dist(point(pull,index("Spine"),shoulder),point(pull,index(side+"Arm"),shoulder))>.02);
+    }
     // Project the stance ankle back onto the moving deck. Check the
     // actual rig, including diagonal, reverse and sideways travel.
     for(let i=0;i<8;i++){
@@ -382,6 +396,28 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
     }
     const previousStrike={slot:"a",time:0};
+    // Test a real third-to-fourth transition. Both hands must stay on the
+    // same physical shaft during the wind-up, contact and follow-through.
+    const finish={previousStrike:{...previousStrike,swing:2,time:-.45},
+      riftCast:{slot:"a",time:0,swing:3,duration:.34}};
+    for(const speed of [0,1]){
+      for(let j=0;j<=fps*.48;j++){
+        const t=j/fps,stride=t*13;
+        const {pose,grip,brace,grasp}=move({...finish,stride,walkX:speed,gait:speed,runWeight:speed},t,0);
+        assert.equal(grasp,1);
+        assert.equal(brace,1);
+        for(const [side,offset] of [["Right",grip],["Left",supportGrip]]){
+          const [x,y,z]=anchors[side+"Hand"];
+          const centre=point(pose,index(side+"Hand"),[x-Math.sign(x)*.034,y,z-.044]);
+          assert.ok(dist(centre,point(pose,weapon,[0,0,-offset]))<1e-5);
+          const at=joint=>point(pose,index(side+joint),anchors[side+joint]);
+          assert.ok(dist(at("UpLeg"),at("Foot"))<.8,"rear leg remains in reach");
+        }
+      }
+    }
+    assert.equal(move(finish,.18,0).cut,0);
+    assert.equal(move(finish,.34,0).cut,1);
+    assert.deepEqual(move(finish,1.31,0).socket,move({},1.31,0).socket);
     for(const swing of [0,1,2]){
       const wield=t=>move({riftCast:{...previousStrike,swing}},t,0);
       const high=wield(.10).socket,hit=wield(.18);

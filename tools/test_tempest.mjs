@@ -90,10 +90,12 @@ for(const f of [remote,player]){
   f.look={key:"rift"};
   const swings=[];
   for(const slot of ["a","a","a","a","s","q","e","r","move"]){
-    for(const kind of ["riftCast","riftHit"])heroEvent(g,{kind,slot,id:f.id,look:"rift",x:0,y:0,a:0});
+    const swing=slot==="a"?swings.length:0,duration=swing===3?.34:.18;
+    for(const kind of ["riftCast","riftHit"])heroEvent(g,{kind,slot,id:f.id,look:"rift",x:0,y:0,a:0,swing,duration});
+    if(swing===3)assert.equal(f.riftCast.duration,.34);
     swings.push(f.riftCast.swing);
   }
-  assert.deepEqual(swings,[0,1,2,0,0,0,0,0,0]);
+  assert.deepEqual(swings,[0,1,2,3,0,0,0,0,0]);
   f.look={key:"wick"};
   for(const kind of ["prison","chainBreak","impact"])heroEvent(g,{kind,id:f.id,look:"wick",x:1,y:2,a:0});
   if(!f.isPlayer)assert.deepEqual(heard,[]);

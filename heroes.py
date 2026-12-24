@@ -44,6 +44,8 @@ RIFT = {"a":(15,.425,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
         "move":(0,arcana.skill("rift","move")[2],210)}
 RIFT_DELAY = {"move":.27,"a":.18,"q":.35,"e":.5,"r":.65}
+RIFT_CHAIN_WINDOW = .68
+RIFT_FINISH_WIND, RIFT_RECOVERY = .34, .52
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -90,6 +92,8 @@ def clear_darkness(p):
     p.pop("darkfall",None)
     p.pop("pistol_at",None)
     p.pop("primary_burst",None)
+    p.pop("rift_chain",None)
+    p.pop("rift_finisher",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,dread=None)
     p.update(fury=0,combat_at=0,slashes=0,blade=None,blade_busy=0,feast_at=0,curse_at=0,deathless_end=0,souls=0)
 
@@ -263,11 +267,15 @@ def public(p,now):
         if now-p.get("pistol_at",-10)<3.35:
             darkness["pistolAge"]=round(now-p["pistol_at"],3)
     dash=[left(t) for t in p["dashes"] if t>now]
+    m1_max=SHADE_INTERVAL if in_shadowform(p,now) else spec(p,"a")[1]
     if p["look"]=="rift":
         darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
+        if p.get("rift_finisher") and cds[0]:
+            m1_max=round(RIFT_FINISH_WIND+RIFT_RECOVERY,3)
+            darkness["m1Recovery"]=RIFT_RECOVERY
         wait=dash[0] if len(dash)>=2 else 0
     if p.get("dread") and p["dread"][1]>now:darkness["dread"]=p["dread"][0]
-    return dict(disoriented=disoriented(p,now),**darkness,m1Max=SHADE_INTERVAL if in_shadowform(p,now) else spec(p,"a")[1],m2Max=WRAITH["s"][1] if p["look"]=="wraith" else M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
+    return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=WRAITH["s"][1] if p["look"]=="wraith" else M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"],p["look"]),cds=cds,vortex=in_vortex(p,now),
@@ -450,7 +458,7 @@ class Arena:
             v.update(caught=None,wind=0)
             v.pop("wick_hook",None)
         for p in self.room["players"].values():
-            for name in ("dive","darkfall","primary_burst","disorient","pull","step_end","wick_hook"):
+            for name in ("dive","darkfall","primary_burst","disorient","pull","step_end","wick_hook","rift_chain"):
                 p.pop(name,None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
@@ -951,6 +959,15 @@ class Arena:
             self.projectile(p,a,"shockwave",damage,reach,990,28)
         else:
             delay=RIFT_DELAY[slot]
+            if slot=="a":
+                # Count accepted swings, independent of Blood Aura's landed hits.
+                index,expires=p.get("rift_chain",(0,0))
+                swing=index if self.now<expires else 0
+                p["rift_finisher"]=swing==3
+                if swing==3:
+                    delay=RIFT_FINISH_WIND
+                    p["cd"]["a"]=self.now+delay+RIFT_RECOVERY
+                p["rift_chain"]=((swing+1)%4,self.now+RIFT_CHAIN_WINDOW)
             travel=slot in ("e","move")
             if travel:
                 distance=reach if slot=="move" else min(reach,max(0,d))
@@ -983,6 +1000,8 @@ class Arena:
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
+        if slot=="a":flight.update(swing=swing,duration=delay)
+        else:p.pop("rift_chain",None)
         self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 
     def charge_contacts(self,z,start,motion):

@@ -1,5 +1,5 @@
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
-import {cycleLength,updateFootwork} from "./warlord.js";
+import {cycleLength,updateFootwork,windTime} from "./warlord.js";
 import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
@@ -289,7 +289,15 @@ export function followAim(current,target,dt,tuning=gaitConfig){
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
 }
-const impactHold={a:.26,s:.2,q:.43,e:.55,r:.7};
+const impactHold={s:.2,q:.43,e:.55,r:.7};
+// Closed-form critically damped response for a constant target over dt.
+function followAxis(f,position,velocity,target,rate,decay,dt){
+  const error=(f[position]||0)-target,v=f[velocity]||0;
+  const impulse=(v+rate*error)*dt;
+  f[position]=target+(error+impulse)*decay;
+  f[velocity]=(v-rate*impulse)*decay;
+}
+
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
@@ -319,7 +327,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     f.stepSpeed=0;f.hipTrail=0;
     if(lord){
       f.reaverFeet=null;
-      f.footVX=f.footVY=0;
+      f.footVX=f.footVY=f.walkVX=f.walkVY=0;
     }
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
@@ -335,7 +343,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Track the swing through impact, then smoothly release back to the cursor.
   // Never mix two wrapped angles in the model renderer.
   const cast=lord&&f.riftCast;
-  const hold=cast&&time-cast.time<(cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
+  const hold=cast&&time-cast.time<(cast.slot==="a"?windTime(cast)+(cast.swing===3?.132:.08):
+    cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
@@ -390,21 +399,24 @@ export function animateCrew(f,dt,time,zoom=.8){
     // Critically damp the foot direction so a full reversal cannot
     // flip a leg across the body in one frame. Movement stays immediate.
     const rate=42,decay=Math.exp(-rate*dt),drive=Math.min(1,speed/150);
-    const ex=(f.footX||0)-drive*x,ey=(f.footY||0)-drive*y;
-    const vx=(f.footVX||0)+rate*ex,vy=(f.footVY||0)+rate*ey;
-    f.footX=drive*x+(ex+vx*dt)*decay;
-    f.footY=drive*y+(ey+vy*dt)*decay;
-    f.footVX=((f.footVX||0)-rate*vx*dt)*decay;
-    f.footVY=((f.footVY||0)-rate*vy*dt)*decay;
+    followAxis(f,"footX","footVX",drive*x,rate,decay,dt);
+    followAxis(f,"footY","footVY",drive*y,rate,decay,dt);
     updateFootwork(f,dt,37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1));
+    // Let the ribcage follow the planted foot. Retain the velocity of the
+    // upper body across a reversal rather than snapping it to the new input.
+    const bodyRate=27,bodyDecay=Math.exp(-bodyRate*dt);
+    followAxis(f,"walkX","walkVX",drive*x,bodyRate,bodyDecay,dt);
+    followAxis(f,"walkY","walkVY",drive*y,bodyRate,bodyDecay,dt);
   }else if(harbor){
     // Let the planted foot lead the heavier torso into a change of heading.
     const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }
-  f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
-  f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
+  if(!lord){
+    f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
+    f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
+  }
   // A second velocity filter leaves a short, signed lean on acceleration,
   // braking and reversals. Keep this entirely out of the movement solver.
   const trailBlend=-Math.expm1(-dt*6.8);

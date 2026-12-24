@@ -159,11 +159,12 @@ export function abilities(h){
   add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":(wraith?k.slashHelp:rift?"Sweep 140 · 15 damage":
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Sweep 140 · 15 damage · Two-handed 4th swing, then reload":(wraith?k.slashHelp:
       f.look.key==="king"?"3 shots × 9 damage · 850 range":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:scope?"scope":wraith?"blade":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
+  if(rift&&cd>0&&cd<=state?.m1Recovery)list.at(-1).recast="RELOAD";
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;

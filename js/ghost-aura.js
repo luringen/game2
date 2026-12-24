@@ -1,4 +1,5 @@
 import {link} from "./captain-pass.js";
+import {windTime} from "./warlord.js";
 
 // Ground plane in units of the server radius. The skirt outside r=1
 // holds only the diffused edge light and a few drifting embers.
@@ -156,7 +157,8 @@ export function collectAuras(g,view){
   if(!g.calm)for(const f of g.fighters){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
-    const seconds=g.time-cast.time;
+    // The slash shader peaks at .18. Align it to the server's contact frame.
+    const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===3?1.32:1);
     if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.swing===1?1:-1);
   }
   for(const z of g.battle.zones){
