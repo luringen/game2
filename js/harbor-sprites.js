@@ -1,4 +1,5 @@
-// Crew atlases from tools/harbor_crew.py. Each four-row block is one view.
+import {loadTidebound} from "./tidebound.js";
+// Fallback crew atlases from tools/harbor_crew.py. Each four-row block is one view.
 const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 const sheets={
@@ -103,8 +104,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
   c.drawImage(cloth.canvas,-33,-54,66,54);c.restore();
 }
 
-export function loadScenery(){
-  return pending??=Promise.all(Object.entries(sheets).map(async([name,grid])=>{
+async function loadSheet([name,grid]){
     const image=new Image();
     const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone";
     image.src="img/harbor/"+name+(webp?".webp":".png");
@@ -118,7 +118,14 @@ export function loadScenery(){
     for(let j=1;j<rows.length;j++)for(let i=1;i<cols.length;i++){
       sprites.push([image,cols[i-1]+1,rows[j-1]+1,cols[i]-cols[i-1]-2,rows[j]-rows[j-1]-2]);
     }
-  })).then(()=>{
+}
+export function loadScenery(){
+  const entries=Object.entries(sheets);
+  const fallback=()=>Promise.all(entries.filter(([,grid])=>grid===crewGrid).map(loadSheet));
+  return pending??=Promise.all([
+    ...entries.filter(([,grid])=>grid!==crewGrid).map(loadSheet),
+    loadTidebound(fallback).then(ok=>ok||fallback())
+  ]).then(()=>{
     atlas.flags=[[.73,.02,1.18],[0,.86,.54],[1.26,.08,.04],[.04,.42,1.26]].map(watchFlag);
     // Keep the carved statues and falls. Replace violet blooms on these
     // two pieces only, leaving water, team colours and portals intact.
@@ -144,6 +151,7 @@ export function loadScenery(){
   });
 }
 export function packed(){return ready}
+export function crewFallbackReady(role){return !!atlas[role]?.length}
 
 export function paint(c,name,n,x,y,w,h,flip=false){
   const cell=atlas[name]?.[n];
@@ -156,7 +164,7 @@ export function paint(c,name,n,x,y,w,h,flip=false){
 // Low resolution silhouettes are enough for the soft part of a cast shadow.
 // Cache by source sprite, including for the animated pirate crews.
 export function castShadow(c,name,n,x,y,w,h,flip=false,light){
-  if(!ready)return;
+  if(!ready||!atlas[name]?.[n])return;
   const key=name+n;
   let shadow=shadows.get(key);
   if(!shadow){

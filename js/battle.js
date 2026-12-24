@@ -4,7 +4,7 @@ import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from
 import {blackVortex,collapse,darkSeal,darkfall,darkLance} from "./dark-matter.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
-import {inhabitant,fallenCrew,shotGlow} from "./harbor-mobs.js";
+import {inhabitant,prepareCrew,shotGlow} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
@@ -640,7 +640,7 @@ export function battleArt(c,g,view){
       unit(c,u,t,g);
     }
   }
-  if(g.port)fallenCrew(c,g,b.units);
+  if(g.port)prepareCrew(c,g,b.units,visiblePirates);
   // Sort just the visible pirates by their feet, never the network snapshot.
   visiblePirates.sort((a,b)=>a[3]-b[3]);
   for(const u of visiblePirates)inhabitant(c,u,t,g);

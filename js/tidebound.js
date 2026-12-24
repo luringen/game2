@@ -1,0 +1,220 @@
+import {link} from "./captain-pass.js";
+import {campaign} from "./campaign-rules.js";
+
+// One instance per visible actor. The island name determines the livery even
+// while chasing across a border. Each pair of shooters gets different weapons.
+const liveries=[
+  0x9652ba,0x505887,0xa12a5c, 0x7db346,0x27baa1,0x19a6c4,
+  0xf55c46,0xca2047,0xee8d36, 0x4275e0,0x4caacf,0x8687ed
+];
+export function tideLook(id,role){
+  const [camp,lane]=id.slice(4).split("-").map(Number);
+  const model=role==="warden"?4:role==="gunner"?(camp+(lane>0?1:0))%2:
+    role==="raider"?3:2;
+  const pigment=liveries[camp]??0x539ac8;
+  return {model,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
+}
+
+const vertex=`#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec3 paint;
+layout(location=3) in vec4 slot;
+layout(location=4) in vec4 motion;
+layout(location=5) in vec4 outfit;
+layout(location=6) in vec4 light;
+uniform int model;
+uniform vec2 grid;
+out vec3 N,base,glint,fill;
+out float cavity,metal,glow;
+out vec2 local;
+mat2 rot(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
+void main(){
+  vec3 p=position/30000.,n=normal;
+  float t=slot.w,stepPhase=motion.x,run=motion.y,attack=motion.z,fall=motion.w;
+  float arm=paint.z/255.,side=sign(p.x);
+  float leg=(1.-arm)*(1.-smoothstep(.17,.43,p.z));
+  float bob=sin(t)*.018;
+  if(model==1){
+    // Wisp floats with its trident held high. Cloth trails behind the hood.
+    p.z+=.048+.036*sin(t)+run*.025*sin(stepPhase);
+    p.y+=leg*(.096*run+.044*sin(t*1.6+p.z*6.));
+    p.x+=leg*.032*cos(t+p.z*7.);
+  }else{
+    float stride=side*run*sin(stepPhase);
+    float gait=model==3?.09:model==4?.105:.135;
+    p.y+=stride*gait*(arm*.54-leg);
+    p.z+=leg*max(0.,cos(stepPhase)*side)*run*.078;
+    p.z+=run*.025*abs(sin(stepPhase))*smoothstep(.06,.32,p.z);
+  }
+  p.z+=bob*smoothstep(.04,.55,p.z);
+  // Bend around the shoulder on the same timeline as windup and contact.
+  float bend=arm*(.055*sin(t+side)-attack*(model==3?.80:.61));
+  mat2 swing=rot(bend);
+  p.yz=swing*(p.yz-vec2(0.,.61))+vec2(0.,.61);n.yz=swing*n.yz;
+  p.x-=side*arm*attack*(model==3?.101:.045);
+  float upper=smoothstep(.16,.68,p.z);
+  p.y-=upper*(.095*run+attack*(model==0?-.077:.095));
+  p.z-=abs(attack)*upper*.057;
+  mat2 lean=rot(1.47*fall+outfit.w*.21);
+  p.yz=lean*p.yz;n.yz=lean*n.yz;
+  p.z-=.16*fall;
+  // Rest pose looks down -Y in Blender, positive chart Y goes south.
+  mat2 turn=rot(1.57079633-slot.z);
+  p.xy=turn*p.xy;n.xy=turn*n.xy;
+  p.yz=rot(-1.095)*p.yz;n.yz=rot(-1.095)*n.yz;
+  N=n;fill=light.rgb;
+  local=vec2(p.x,p.y-.41)*grid.y;
+  vec2 at=slot.xy+vec2(.5)+local;
+  gl_Position=vec4(2.*at/grid.x-1.,-p.z*.48,1.);
+  vec3 clan=outfit.rgb;
+  int m=int(paint.x+.5);
+  vec3 skin=mix(vec3(.24,.54,.60),clan,.22);
+  if(model==4)skin=vec3(.39,.46,.54);
+  base=m==0?skin:m==1?clan:m==2?vec3(1.,.63,.24):m==3?vec3(.91,.83,.68):
+       m==4?vec3(.38,1.,.99):m==5?mix(vec3(.19,.235,.32),clan,.2):
+       m==6?clan*.42:m==7?vec3(.067,.029,.081):vec3(.50,.25,.13);
+  glint=mix(vec3(.66,.93,1.),clan,.34);
+  metal=m==5||m==2?1.:.11;glow=m==4?1.:0.;cavity=paint.y/255.;
+  base*=.77+.28*smoothstep(-.04,.8,position.z/30000.);
+}`;
+const fragment=`#version 300 es
+precision highp float;
+in vec3 N,base,glint,fill;
+in float cavity,metal,glow;
+in vec2 local;
+out vec4 result;
+void main(){
+  if(max(abs(local.x),abs(local.y))>.493)discard;
+  vec3 n=normalize(N),L=normalize(vec3(-.48,.78,.62));
+  float rim=pow(1.-clamp(n.z,0.,1.),2.);
+  float key=smoothstep(-.28,.86,dot(n,L));
+  float shine=max(0.,dot(n,normalize(L+vec3(0.,0.,1.))));
+  vec3 lit=base*(vec3(.39,.44,.58)+vec3(.83,.74,.62)*key);
+  lit+=fill*(.1+.19*rim)*(.26+base);
+  lit+=pow(shine,20.)*mix(vec3(.16,.15,.19),vec3(.84,.72,.57),metal);
+  lit+=rim*(.36+.32*n.y)*glint+.2*metal*max(0.,-n.y);
+  lit*=cavity*cavity*.73+.27;
+  lit*=.86+.095*max(0.,n.y);
+  lit*=1.-.44*smoothstep(.71,.99,rim);
+  lit+=smoothstep(.2,.92,glow)*vec3(.22,1.14,1.02);
+  result=vec4(lit,1.);
+}`;
+
+export function tideMeshes(buffer){
+  const info=new DataView(buffer);
+  if(info.getUint32(0)!==0x54494445)throw Error("Tidebound mesh header");
+  let offset=4;
+  return Array.from({length:5},()=>{
+    const count=info.getUint32(offset,true),size=info.getUint32(offset+4,true);
+    offset+=8;
+    const vertices=new Uint8Array(buffer,offset,count*16);
+    offset+=vertices.byteLength;
+    const triangles=new Uint16Array(buffer,offset,size);
+    offset+=triangles.byteLength;
+    return {vertices,triangles};
+  });
+}
+let render,loading;
+const capacity=144;
+export function loadTidebound(fallback){
+  return loading??=fetch("img/harbor/tidebound.json").then(r=>{
+    if(!r.ok)throw Error("Missing Tidebound mesh");
+    return r.json();
+  }).then(({mesh})=>{
+    const data=Uint8Array.fromBase64?Uint8Array.fromBase64(mesh).buffer:
+      Uint8Array.from(atob(mesh),v=>v.charCodeAt(0)).buffer;
+    const canvas=document.createElement("canvas");
+    const gl=canvas.getContext("webgl2",{alpha:true,antialias:false});
+    if(!gl)throw Error("WebGL2 unavailable");
+    canvas.width=canvas.height=1536;
+    function build(){
+      const program=link(gl,vertex,fragment);
+      gl.useProgram(program);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      const grid=gl.getUniformLocation(program,"grid"),model=gl.getUniformLocation(program,"model");
+      const instances=new Float32Array(capacity*16);
+      const meshes=tideMeshes(data).map(({vertices,triangles})=>{
+        const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+        const v=gl.ARRAY_BUFFER;
+        gl.bindBuffer(v,gl.createBuffer());gl.bufferData(v,vertices,gl.STATIC_DRAW);
+        for(const [j,type,offset] of [[0,gl.SHORT,0],[1,gl.BYTE,6],[2,gl.UNSIGNED_BYTE,10]]){
+          gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,type,j===1,16,offset);
+        }
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,triangles,gl.STATIC_DRAW);
+        const poses=gl.createBuffer();
+        gl.bindBuffer(v,poses);gl.bufferData(v,instances.byteLength,gl.DYNAMIC_DRAW);
+        for(let i=0;i<4;i++){
+          gl.enableVertexAttribArray(i+3);
+          gl.vertexAttribPointer(i+3,4,gl.FLOAT,false,64,i*16);gl.vertexAttribDivisor(i+3,1);
+        }
+        return {vao,poses,count:triangles.length,group:[]};
+      });
+      // One filtered silhouette atlas follows the same animated geometry.
+      const mask=document.createElement("canvas");
+      mask.width=mask.height=384;
+      const pen=mask.getContext("2d");
+      return (actors,g)=>{
+        if(!actors.length||gl.isContextLost())return;
+        const cols=Math.ceil(Math.sqrt(actors.length));
+        const cell=Math.min([128,192,256,320][g.detail]??192,4*Math.floor(384/cols));
+        const px=cell*cols;
+        for(const m of meshes)m.group.length=0;
+        for(const actor of actors)meshes[actor.skin.model].group.push(actor);
+        gl.viewport(0,0,px,px);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,px,px);
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        let cursor=0;
+        for(const [i,m] of meshes.entries()){
+          if(!m.group.length)continue;
+          const zoom=[.59,.66,.68,.59,.63][i];
+          let offset=0;
+          for(const f of m.group){
+            const x=cursor%cols,y=Math.floor(cursor/cols),l=f.light;
+            const hurt=g.calm?0:Math.max(0,1-(g.time-f.hurt)/.17);
+            const fall=f.fell==null?0:Math.min(1,Math.max(0,g.time-Math.max(f.fell,f.holdUntil??0))/campaign.effects.death);
+            const held=f.holdUntil>g.time;
+            const t=held?f.hurt:g.time;
+            const sway=g.calm?0:t*(i===4?2.45:3.72)+6.28*f.seed;
+            const pose=held&&f.freezePose?f.freezePose:[f.step*6.283,f.run,f.swing];
+            if(!held)f.freezePose=pose;
+            instances.set([x,y,f.angle,sway,...pose,fall*fall*(3-2*fall),...f.skin.tint,hurt,
+              (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,0],offset);
+            offset+=16;cursor++;
+            f.tile={x:x*cell,y:canvas.height-(y+1)*cell,cell,zoom,canvas,mask};
+          }
+          gl.uniform1i(model,i);gl.uniform2f(grid,cols,zoom);
+          gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ARRAY_BUFFER,m.poses);
+          gl.bufferSubData(gl.ARRAY_BUFFER,0,instances,0,offset);
+          gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,m.group.length);
+        }
+        pen.globalCompositeOperation="copy";pen.filter="blur(1.4px)";
+        pen.drawImage(canvas,0,1536-px,px,px,0,384-px/4,px/4,px/4);
+        pen.filter="none";pen.globalCompositeOperation="source-in";pen.fillStyle="#04051972";pen.fillRect(0,384-px/4,px/4,px/4);
+      };
+    }
+    canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();render=null;fallback?.()});
+    canvas.addEventListener("webglcontextrestored",()=>{render=build()});
+    render=build();
+    return true;
+  }).catch(e=>console.warn("Tidebound models unavailable, using crew atlas",e));
+}
+
+export function tideBatch(actors,g){
+  for(const f of actors)f.tile=null;
+  if(render)render(actors.length>capacity?actors.slice(0,capacity):actors,g);
+}
+
+export function drawTide(c,f,height,shadow=false){
+  const {canvas,x,y,cell,zoom,mask}=f.tile;
+  const size=height/zoom,top=-size*.5-height*.41;
+  c.save();
+  c.translate(0,height*.17);
+  if(shadow){
+    const l=f.light;
+    c.transform(1,0,.53*(l?.x??.48),.36*(l?.y??-.85),0,0);
+    c.drawImage(mask,x/4,y/4,cell/4,cell/4,-size*.5,top,size,size);
+  }else c.drawImage(canvas,x,y,cell,cell,-size*.5,top,size,size);
+  c.restore();
+}

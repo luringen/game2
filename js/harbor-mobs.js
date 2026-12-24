@@ -1,7 +1,8 @@
 import {dreadMark} from "./wraith.js";
 import {dizzyStars} from "./dragon-breath.js";
-import {paint,packed,castShadow} from "./harbor-sprites.js";
+import {paint,crewFallbackReady,castShadow} from "./harbor-sprites.js";
 import {crewPose,newCrewActor} from "./harbor-motion.js";
+import {tideLook,tideBatch,drawTide} from "./tidebound.js";
 import {actorLight} from "./harbor-terrain.js";
 import {campaign} from "./campaign-rules.js";
 import {healthPlate} from "./campaign-feedback.js";
@@ -17,6 +18,7 @@ const palettes=[
 const pirates={swabbie:[82,97],raider:[95,97],gunner:[94,103],captain:[112,108],warden:[148,114]};
 
 function sprite(c,f,index,height,flip=f.flip){
+  if(f.tile)return drawTide(c,f,height);
   const span=height*190/pirates[f.role][1];
   // The foot pivot is 49 px above the bottom of the untrimmed cell.
   paint(c,f.role,index,0,height*.2+span*48/190,span,span,flip);
@@ -76,9 +78,8 @@ export function shotGlow(c,{x,y,a,r,color:tint,source,speed}){
 
 // Dead units disappear from the simulation immediately. Only retain a short,
 // non-interactive visual tail for pirates seen before the lethal hit.
-export function fallenCrew(c,g,units){
-  const actors=g.harborActors;
-  if(!actors?.size)return;
+export function prepareCrew(c,g,units,visible){
+  const actors=g.harborActors??=new Map();
   if(g.port.stage||g.port.phase==="lift"){actors.clear();return}
   if(g.crewSnapshot!==units){
     g.crewSnapshot=units;
@@ -88,6 +89,20 @@ export function fallenCrew(c,g,units){
       else if(f.fell!=null||g.time-f.at>.35)actors.delete(id);
     }
   }
+  const batch=[];
+  for(const u of visible){
+    const [id,role]=u;
+    let f=actors.get(id);
+    if(!f||g.time-f.at>.35||f.role!==role){
+      actors.set(id,f=newCrewActor(u,g.time));
+      f.skin=tideLook(id,role);
+    }
+    crewPose(f,u,g.time,g.battleAt??g.time,g.calm,g.battle.disoriented?.includes(id));
+    f.light=actorLight(g,f);
+    batch.push(f);
+  }
+  for(const f of actors.values())if(f.fell!=null)batch.push(f);
+  tideBatch(batch,g);
   for(const [id,f] of actors){
     if(f.fell==null)continue;
     const age=Math.max(0,g.time-Math.max(f.fell,f.holdUntil??0))/effects.death;
@@ -97,7 +112,8 @@ export function fallenCrew(c,g,units){
     const start=f.holdUntil>=f.fell?f.heldFrame:f.frame;
     c.save();
     if(g.time-f.hurt<effects.flash)c.filter="brightness(1.85)";
-    transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],start,age*8);
+    if(f.tile)drawTide(c,f,pirates[f.role][0]);
+    else transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],start,age*8);
     c.restore();
     if(g.detail&&g.time-f.hurt<.5){
       c.translate(0,-29);
@@ -163,18 +179,15 @@ function attackLight(c,f,gun,size){
 }
 
 export function inhabitant(c,unit,t,g){
-  if(g.port?.phase==="lift")return;
+  if(g.port?.phase==="lift"||g.port?.stage)return;
   const [id,role,,,hp,max,a,wind,caught,slow,stun,air,i]=unit;
   const [mid]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
   const [height,pixels]=pirates[role];
   const size=height/96;
-  const frames=g.harborActors??=new Map();
-  let f=frames.get(id);
-  if(!f||g.time-f.at>.35||f.role!==role)frames.set(id,f=newCrewActor(unit,g.time));
+  const f=g.harborActors.get(id);
   const dizzy=g.battle.disoriented?.includes(id);
-  const frame=crewPose(f,unit,g.time,g.battleAt??g.time,g.calm,dizzy);
   const held=f.holdUntil>g.time&&f.heldFrame!=null;
-  const index=held?f.heldFrame:frame;
+  const index=held?f.heldFrame:f.frame;
   const span=height*190/pixels;
   c.save();c.translate(f.x,f.y);
   if(g.phaseName==="ready"&&g.port?.phase!=="gate"){
@@ -186,8 +199,9 @@ export function inhabitant(c,unit,t,g){
     const distance=Math.hypot(f.x-g.player.x,f.y-g.player.y);
     if(distance<750)sfx.feedback(gun?"launch":"swing",1-distance/750);
   }
-  const light=actorLight(g,f);
-  castShadow(c,role,index,0,(light?19:8)*size,span,span,f.flip,light);
+  const light=f.light;
+  if(f.tile)drawTide(c,f,height,true);
+  else castShadow(c,role,index,0,(light?19:8)*size,span,span,f.flip,light);
   c.save();c.translate(0,15*size);c.scale(32*size,11*size);
   const contact=c.createRadialGradient(0,0,0,0,0,1);
   contact.addColorStop(0,"#040619be");contact.addColorStop(1,"#04061900");
@@ -211,7 +225,7 @@ export function inhabitant(c,unit,t,g){
     c.restore();
   }
   c.translate(0,-62*Math.sin(Math.PI*air/.75));
-  if(gun&&!g.calm)ghostWake(c,f,t,size);
+  if(gun&&!g.calm&&(!f.tile||f.skin.model===1))ghostWake(c,f,t,size);
   c.save();
   c.imageSmoothingQuality="medium";
   const since=g.time-f.hurt;
@@ -221,7 +235,8 @@ export function inhabitant(c,unit,t,g){
     const push=effects.recoil*(f.heavy?1.6:1)*Math.sin(Math.PI*u)*(1-u);
     c.translate(push*Math.cos(f.hitAngle),push*Math.sin(f.hitAngle)*.65);
   }
-  if(packed()){
+  if(f.tile)drawTide(c,f,height);
+  else if(crewFallbackReady(role)){
     if(f.lean&&!held)c.transform(1,0,-f.lean,1,height*.2*f.lean,0);
     if(held||!g.detail)sprite(c,f,index,height);
     else transition(c,f,f.drawFrame,height,f.prior,f.blend);

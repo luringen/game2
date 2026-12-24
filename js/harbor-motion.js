@@ -48,6 +48,17 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   }
   f.at=now;f.hp=hp;
   f.strike=strike;f.angle=a;
+  // The unrigged Tidebound sculpts use the actual stride phase and attack
+  // clock. Peak extension is at contact, not at the start of the windup.
+  const run=blocked||winding||strike<.2?0:Math.min(1,f.speed/tuning.speed[role]);
+  f.run=calm?0:(f.run||0)+(run-(f.run||0))*(-Math.expm1(-dt*18));
+  const remaining=clock/1000-delay;
+  if(winding){
+    const load=clamp(1-remaining/attack.windup);
+    const snap=clamp(1-remaining/.095);
+    f.swing=-.64*load+1.64*snap*snap;
+  }else if(strike<.36)f.swing=(1-strike/.36)**2;
+  else f.swing=0;
   const idle=calm?0:(now*tuning.idle[role]+f.seed)%1;
   let index;
   if(blocked)index=37;
