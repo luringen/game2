@@ -1,4 +1,5 @@
 import {hall} from "./grand-hall.js";
+import {beginReaverCast} from "./warlord.js";
 import {arsenal} from "./skillbook.js";
 import {spells} from "./spells.js";
 import {crew} from "./crew.js";
@@ -319,9 +320,7 @@ export function heroEvent(g,m){
     const local=f?.isPlayer;
     if(m.kind==="riftCast"){
       if(f){
-        // Preserve only the previous strike for its short follow-through.
-        f.previousStrike=f.riftCast;
-        f.riftCast={slot:m.slot,a:m.a,time:g.time,duration:m.duration,swing:m.swing??0};
+        beginReaverCast(f,{slot:m.slot,a:m.a,time:g.time,duration:m.duration,swing:m.swing??0});
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};

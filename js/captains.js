@@ -329,8 +329,8 @@ void main(){
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 // Project each boot's sole with the same basis as the vertex shader, but
 // keep the shadow on the ground during the swing and Groundbreaker.
-function sole(c,pose,i,x,a){
-  const y=-.2,z=-.95;
+function sole(c,pose,i,x,a,y=-.2){
+  const z=-.95;
   const px=pose[i]*x+pose[i+4]*y+pose[i+8]*z+pose[i+12];
   const py=pose[i+1]*x+pose[i+5]*y+pose[i+9]*z+pose[i+13];
   const height=Math.max(0,pose[i+2]*x+pose[i+6]*y+pose[i+10]*z+pose[i+14]-z);
@@ -543,7 +543,7 @@ export async function makeCaptain(hero,game){
     if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
     if(ghost&&glide<1&&!leap&&!depth&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
-        sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
+        sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);
     }
     c.translate(0,-29*leap);
     if(lantern)soulFire(c,motion,f,false,game.calm);

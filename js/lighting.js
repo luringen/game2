@@ -328,6 +328,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(lord){
       f.reaverFeet=null;
       f.footVX=f.footVY=f.walkVX=f.walkVY=0;
+      f.axeYaw=f.axeYawRate=f.axePitch=f.axePitchRate=0;
     }
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
@@ -357,6 +358,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   const turning=lord&&!hold?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
   f.visualAim=followAim(previous,aim,dt,turning);
   const turn=f.visualAim-previous;
+  const deltaAngle=Math.atan2(Math.sin(turn),Math.cos(turn));
+  if(lord)f.visualAim=previous+deltaAngle;
   // A small dead band stops the stock flipping on vertical aim jitter.
   const horizontal=Math.cos(f.visualAim);
   if(!f.gripSide||Math.abs(horizontal)>.14)f.gripSide=horizontal<0?-1:1;
@@ -366,7 +369,6 @@ export function animateCrew(f,dt,time,zoom=.8){
   const gap=view-(f.viewIndex??view);
   const wrapped=gap-8*Math.round(gap/8);
   f.viewIndex=view-Math.max(-.012,Math.min(.012,wrapped));
-  const deltaAngle=Math.atan2(Math.sin(turn),Math.cos(turn));
   // The head leads the turn. Let the hips follow on a slower, bounded time constant.
   const drag=-Math.expm1(-dt*gaitConfig.hipRate);
   const trail=(f.hipTrail||0)*(1-drag)+deltaAngle*drag/(gaitConfig.hipRate*dt);
@@ -390,18 +392,25 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const pace=air||f.dodgeT>0||f.grapple||(lord&&f.leap)?0:target*dt;
-  const length=lord?cycleLength(f.runWeight):
-    pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
-  f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
-  if(f.leap?.travel!=null&&!lord)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
+  const c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
+  if(!lord){
+    const length=pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
+    f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
+    if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
+  }
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
   if(lord){
     // Critically damp the foot direction so a full reversal cannot
     // flip a leg across the body in one frame. Movement stays immediate.
     const rate=42,decay=Math.exp(-rate*dt),drive=Math.min(1,speed/150);
-    followAxis(f,"footX","footVX",drive*x,rate,decay,dt);
-    followAxis(f,"footY","footVY",drive*y,rate,decay,dt);
-    updateFootwork(f,dt,37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1));
+    // Slow walks already advance the distance clock more slowly. Keep
+    // the full contact velocity until the last part of the stop.
+    const directionWeight=Math.min(1,speed/60);
+    followAxis(f,"footX","footVX",directionWeight*x,rate,decay,dt);
+    followAxis(f,"footY","footVY",directionWeight*y,rate,decay,dt);
+    const length=cycleLength(f.runWeight,f.footX,f.footY,c,s);
+    f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
+    updateFootwork(f,dt,37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1),pace);
     // Let the ribcage follow the planted foot. Retain the velocity of the
     // upper body across a reversal rather than snapping it to the new input.
     const bodyRate=27,bodyDecay=Math.exp(-bodyRate*dt);
@@ -423,8 +432,14 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.trailX=(f.trailX||0)+(f.walkX-(f.trailX||0))*trailBlend;
   f.trailY=(f.trailY||0)+(f.walkY-(f.trailY||0))*trailBlend;
   const tx=f.walkX-f.trailX,ty=f.walkY-f.trailY;
-  const c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
   f.drive=tx*c+ty*s;f.bank=tx*s-ty*c;
+  if(lord){
+    // Inertia on the carried weapon, never on the aim or movement input.
+    // The change of velocity is signed so braking reverses the response.
+    const drag=Math.exp(-21*dt);
+    followAxis(f,"axeYaw","axeYawRate",.15*f.turnLean-.09*f.bank,21,drag,dt);
+    followAxis(f,"axePitch","axePitchRate",-.129*f.drive+.061*f.bank,21,drag,dt);
+  }
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
   f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);

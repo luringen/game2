@@ -18,12 +18,23 @@ function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
 // Map a bind-space segment onto a posed segment. Ease into extension by
 // allowing a little length adjustment along the bone, never across it.
 // Rodrigues' shortest arc leaves the original twist intact.
-function segment(pose,ids,from,to,start,end){
+function segment(pose,ids,from,to,start,end,hinge=null,bent=null){
   const u=unit(sub(to,from)),v=unit(sub(end,start));
-  const [x,y,z]=cross(u,v),k=1/Math.max(.0001,1+dot(u,v));
-  const m=[1-k*(y*y+z*z),z+k*x*y,-y+k*x*z,0,
-    -z+k*x*y,1-k*(x*x+z*z),x+k*y*z,0,
-    y+k*x*z,-x+k*y*z,1-k*(x*x+y*y),0,0,0,0,1];
+  let m;
+  if(hinge){
+    // At the top of an overhead cut the forearm can point exactly
+    // opposite its bind direction. The elbow supplies the missing twist
+    // axis so the wrist remains attached even at 180 degrees.
+    const a=cross(u,hinge),b=cross(v,bent);
+    m=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+      m[i*4+j]=u[i]*v[j]+hinge[i]*bent[j]+a[i]*b[j];
+  }else{
+    const [x,y,z]=cross(u,v),k=1/Math.max(.0001,1+dot(u,v));
+    m=[1-k*(y*y+z*z),z+k*x*y,-y+k*x*z,0,
+      -z+k*x*y,1-k*(x*x+z*z),x+k*y*z,0,
+      y+k*x*z,-x+k*y*z,1-k*(x*x+y*y),0,0,0,0,1];
+  }
   const stretch=Math.hypot(...sub(end,start))/Math.hypot(...sub(to,from))-1;
   for(let i=0;i<3;i++)for(let j=0;j<3;j++)m[i*4+j]+=stretch*u[i]*v[j];
   for(let i=0;i<3;i++)m[12+i]=start[i]-m[i]*from[0]-m[i+4]*from[1]-m[i+8]*from[2];
@@ -254,8 +265,9 @@ function reach(pose,limb,shoulder,palm,yaw,swing=null){
   const bend2=u*u-along*along;
   const bend=Math.sqrt(.5*(bend2+Math.hypot(bend2,.006)));
   const elbow=shoulder.map((x,j)=>x+axis[j]*along+normal[j]*bend);
-  segment(pose,upperArm,arm,fore,shoulder,elbow);
-  segment(pose,lowerArm,fore,hand,elbow,palm);
+  const bent=swing?unit(cross(normal,axis)):null;
+  segment(pose,upperArm,arm,fore,shoulder,elbow,limb.hinge,bent);
+  segment(pose,lowerArm,fore,hand,elbow,palm,limb.hinge,bent);
 }
 
 // The remaining time comes from the same authoritative snapshots as the HUD.
@@ -288,6 +300,9 @@ export function rigFor(anchors,profile){
       glove:profile.rifle?ids(name+"Hand"):ids(name+"Hand",name+"Fingers"),fingers:ids(name+"Fingers"),
       thigh:ids(name+"UpLeg"),shin:ids(name+"Leg"),foot:ids(name+"Foot")};
   });
+  if(profile.warlord)for(const limb of limbs){
+    limb.hinge=unit(cross(sub(limb.fore,limb.arm),sub(limb.hand,limb.fore)));
+  }
   function rotate(group,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
     for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
     adjust(pose,group,z,yaw,pitch,roll,x+dx,y+dy,dz);
@@ -371,23 +386,27 @@ export function rigFor(anchors,profile){
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
     let sink=(lord?.061+.029*g+layers.drop-.012*breath:stance+(profile.wraith?.047*g-.035*settle:0))+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
     const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze-(lord?.107*motion.drive+.45*layers.chestDrop:0);
-    const hipRoll=lord?-1.03*layers.load:.042*pass;
+    const hipRoll=lord?-1.21*layers.load:.042*pass;
     if(lord){
       // Settle the pelvis against both boot targets before solving the
       // spine. Preserve the leading plant even in a running two-hand cut.
       rotate(hips,anchors.Hips,yaw,0,hipRoll,shift,advance,-sink);
       const push=Math.max(charging,rush),weight=grounded*(1-charging);
-      const plantStep=motion.step*(1-g);
+      // Only the leading foot steps into a stationary strike. Crossfade
+      // to the travel layer if the player starts running mid-swing.
+      const plantStep=motion.step*(1-ease(g/.75));
       let excess=0;
       for(const limb of limbs){
         const {sign,h,b}=limb,hip=point(hips[0],h);
         const boot=f.reaverFeet?.[sign<0?0:1]??bootPath(sign,phase,c,s,x,y,g,run,79);
-        const stride=(.11*plantStep+.10*strike*(1-g))*(sign<0?.42:1);
+        const stride=sign>0?.19*plantStep:0;
         const target=limb.target??=[0,0,0];
         target[0]=boot.x*weight+.21*sign*(1-weight);
         target[1]=b[1]*(1-weight)+boot.y*weight-sign*stride+(.09+.235*sign)*push+.18*sign*leap;
-        target[2]=b[2]+boot.lift*weight+.041*Math.sin(Math.PI*plantStep)+(.20+.09*sign)*leap+(.103+.071*sign)*push;
+        const stepping=sign>0?.052*Math.sin(Math.PI*plantStep):0;
+        target[2]=b[2]+boot.lift*weight+stepping+(.20+.09*sign)*leap+(.103+.071*sign)*push;
         limb.roll=boot.roll*weight+.25*leap;
+        limb.heading=boot.yaw*weight+(yaw*.51-sign*.06)*(1-weight);
         const horizontal=(hip[0]-target[0])**2+(hip[1]-target[1])**2;
         const reach=Math.sqrt(Math.max(.01,(limb.upper+limb.lower)**2-horizontal));
         const over=hip[2]-target[2]-reach-excess;
@@ -409,7 +428,9 @@ export function rigFor(anchors,profile){
       rotate(scarf,anchors.Scarf,yaw*.5+.22*turn+.18*step-.13*pass+.08*sway,
         -.06*run-.08*(f.drive||0)-.16*(blaze+dash),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
     }else rotate(scarf,anchors.Scarf,.17*turn+.13*Math.sin(idle*3.8)+.072*pass,-.12*forward-.19*(f.drive||0)+.064*settle,.12*sway+.22*strike-.084*side);
-    rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,-.36-.61*lean+.24*aim-.16*exhale+.032*breath+(lord?.135*lead:0),-.62*bank);
+    rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,
+      -.36-.61*lean+.24*aim-.16*exhale+.032*breath+(lord?.135*lead+.71*layers.neck:0),
+      -.62*bank+(lord?.43*(layers.lag-layers.sway):0));
     const chestZ=.019*breath-sink+(lord?layers.drop-layers.chestDrop:0);
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,chestZ);
     if(ember)rotate(tails,anchors.Coat,yaw*.65,.1*forward+.06*pass,-.08*side,shift,advance,-sink);
@@ -432,7 +453,7 @@ export function rigFor(anchors,profile){
       const {sign,h,b}=limb;
       const hip=point(hips[0],h);
       if(lord){
-        plant(pose,limb,hip,limb.target,yaw*.51-sign*.06,limb.roll);
+        plant(pose,limb,hip,limb.target,limb.heading,limb.roll);
         continue;
       }
       const lift=Math.max(0,sign*pass);
@@ -598,8 +619,9 @@ export function rigFor(anchors,profile){
     const home=point(chest[0],rack);
     const dock=[0,1,2].map(j=>pose[chest[0]+j]*Math.cos(rack[4])+pose[chest[0]+8+j]*Math.sin(rack[4]));
     const over=Math.sin(Math.PI*free);
-    const spread=mix(Math.atan2(dock[0],-dock[1])+.21*layers.axe-.061*turn,yaw0,free);
-    const tilt=mix(Math.asin(Math.max(-1,Math.min(1,dock[2])))+.81*layers.lag-.36*layers.nod,pitch0,free)+.235*over;
+    const spread=mix(Math.atan2(dock[0],-dock[1])+.21*layers.axe+(f.axeYaw||0),yaw0,free);
+    const tilt=mix(Math.asin(Math.max(-1,Math.min(1,dock[2])))+.81*layers.lag-.36*layers.nod+
+      (f.axePitch||0),pitch0,free)+.235*over;
     const u=Math.sin(spread),v=Math.cos(spread),h=Math.cos(tilt),k=Math.sin(tilt);
     const edge=[-u*k,v*k,h],normal=[-v,-u,0],shaft=[u*h,-v*h,k];
     const cant=mix(Math.atan2(pose[chest[0]+6],Math.hypot(dock[0],dock[1])),roll,free);
@@ -635,10 +657,11 @@ export function rigFor(anchors,profile){
       // Pendulum from the shoulder. The forearm follows a little later
       // and flexes on the forward beat instead of pinning both fists high.
       const track=layers.arms[i],load=g*(.67+.33*run);
-      const back=.115+.09*load+track.upper+.041*breath+.43*rush+.23*strike-.24*draw;
+      const back=.115+.09*load+track.upper+.041*breath+.43*rush+.23*strike-.24*draw
+        +.095*(f.drive||0)-.16*sign*(f.axeYaw||0);
       const flex=.535+track.forearm+.18*rush+.31*draw-.08*strike;
       const bend=flex-back;
-      const out=.126-.052*load+.027*draw+.024*track.upper;
+      const out=.126-.034*load+.027*draw+.024*track.upper+sign*track.open;
       const span=Math.sqrt(.315**2-out*out);
       const upper=[sign*out,span*Math.sin(back),-span*Math.cos(back)];
       const lower=[sign*(.035-.065*load+.051*track.upper),-.337*Math.sin(bend),-.337*Math.cos(bend)];

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
-import {rack,supportGrip} from "../js/warlord.js";
+import {beginReaverCast,rack,supportGrip} from "../js/warlord.js";
 import {animateCrew} from "../js/lighting.js";
 
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -369,6 +369,76 @@ for(const [hero,profile] of Object.entries(profiles)){
         prev=hand;
       }
     }
+    // Measure both ends of each sole on consecutive frames. Checking
+    // just the ankle against a freshly recomputed anchor misses skating
+    // and a boot spinning in place as the player aims across the seam.
+    for(let i=0;i<8;i++){
+      const direction=i*Math.PI/4;
+      const actor={angle:Math.PI,visualAim:Math.PI,x:0,y:0,look:{key:"rift"}};
+      const scale=37.44*profile.bodyScale*1.22*1.32*1.15;
+      let prev=[],samples=0;
+      for(let j=0;j<fps*2;j++){
+        const t=j/fps,speed=t<1?379.5:95;
+        const aim=actor.visualAim??actor.angle;
+        actor.angle=Math.atan2(Math.sin(Math.PI+t-.5),Math.cos(Math.PI+t-.5));
+        actor.frameX=actor.x;actor.frameY=actor.y;
+        actor.x+=speed*Math.cos(direction)/fps;actor.y+=speed*Math.sin(direction)/fps;
+        animateCrew(actor,1/fps,t);
+        assert.ok(Math.abs(actor.visualAim-aim)<=18/fps+.00001);
+        const c=Math.cos(actor.visualAim),s=Math.sin(actor.visualAim);
+        const {pose}=move(actor,t,actor.visualAim);
+        for(const [k,name] of ["RightFoot","LeftFoot"].entries()){
+          if(!actor.reaverFeet[k].planted){prev[k]=null;continue}
+          const sole=[-.12,.135].flatMap(y=>{
+            const p=point(pose,index(name),[anchors[name][0],y,-.951]);
+            assert.ok(Math.abs(p[2]+.951)<1e-5);
+            return [actor.x+scale*(s*p[0]-c*p[1]),actor.y-.484*scale*(c*p[0]+s*p[1])];
+          });
+          if(prev[k]){
+            assert.ok(dist(prev[k],sole)<1e-4,"locked sole remains fixed through aim changes");
+            samples++;
+          }
+          prev[k]=sole;
+        }
+      }
+      assert.ok(samples>fps*.2,"sustained contacts, including sideways travel");
+    }
+    // A turn or an interrupted attack must not restart the lower body.
+    const runner={angle:0,x:0,y:0,look:{key:"rift"}};
+    for(let j=0;j<fps*3;j++){
+      const t=j/fps,direction=Math.floor(t*5)%2?-1:1;
+      const speed=t%.6>.32?0:379.5*direction;
+      runner.angle=direction>0?0:Math.PI;
+      runner.frameX=runner.x;runner.frameY=runner.y;
+      runner.x+=speed/fps;
+      const phase=runner.stride||0;
+      animateCrew(runner,1/fps,t);
+      if(!speed)assert.equal(runner.stride,phase);
+      const m=move(runner,t,runner.visualAim);
+      assert.ok(m.pose.every(Number.isFinite));
+      const feet=["RightFoot","LeftFoot"].map(name=>point(m.pose,index(name),anchors[name]));
+      assert.ok(feet[1][0]-feet[0][0]>.149,"turn clearance");
+    }
+    for(const [time,slot] of [[3,"a"],[3.2,"move"],[3.25,"a"],[3.29,"q"]]){
+      const pose=move(runner,time,runner.visualAim).pose.slice();
+      beginReaverCast(runner,{slot,time,duration:.18,a:runner.visualAim});
+      assert.deepEqual(move(runner,time,runner.visualAim).pose,pose,"interrupt from the blended pose");
+    }
+    // Small idle aim changes leave both soles still. A half-turn needs
+    // two replacement steps without advancing the distance clock.
+    const pivot={look:{key:"rift"},frameX:0,frameY:0,x:0,y:0};
+    const lifted=[false,false];
+    for(let j=0;j<2*fps;j++){
+      const t=j/fps;
+      pivot.angle=t<.5?0:t<1?.13:Math.PI;
+      animateCrew(pivot,1/fps,t);
+      assert.equal(pivot.stride,0);
+      for(const [k,boot] of pivot.reaverFeet.entries()){
+        if(t<1)assert.ok(Math.abs(boot.yaw-pivot.visualAim-(k?-.067:.067))<1e-5);
+        if(boot.lift>.03)lifted[k]=true;
+      }
+    }
+    assert.ok(lifted.every(Boolean)&&pivot.reaverFeet.every(foot=>foot.lift===0));
     for(const slot of ["a","s","e","q","r","move"]){
       let last,elbow;
       for(let frame=0;frame<fps*1.6;frame++){
@@ -398,8 +468,8 @@ for(const [hero,profile] of Object.entries(profiles)){
     const previousStrike={slot:"a",time:0};
     // Test a real third-to-fourth transition. Both hands must stay on the
     // same physical shaft during the wind-up, contact and follow-through.
-    const finish={previousStrike:{...previousStrike,swing:2,time:-.45},
-      riftCast:{slot:"a",time:0,swing:3,duration:.34}};
+    const finish={riftCast:{...previousStrike,swing:2,time:-.45}};
+    beginReaverCast(finish,{slot:"a",time:0,swing:3,duration:.34});
     for(const speed of [0,1]){
       for(let j=0;j<=fps*.48;j++){
         const t=j/fps,stride=t*13;
@@ -427,7 +497,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.deepEqual(wield(1.1).socket,move({},1.1,0).socket);
     }
     const before=move({riftCast:previousStrike},.37,0).pose.slice();
-    const combo={previousStrike,riftCast:{slot:"r",time:.37}};
+    const combo={riftCast:previousStrike};
+    beginReaverCast(combo,{slot:"r",time:.37});
     assert.deepEqual(before,move(combo,.37,0).pose);
     let held=move(combo,.37,0).socket;
     for(let i=1;i<=fps*.6;i++){

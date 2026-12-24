@@ -23,13 +23,15 @@ const walk={
   humerus:[.045,.22,.33,.365,.32,.187,-.01,-.21,-.35,-.395,-.32,-.17],
   elbow:[.51,.59,.65,.74,.79,.72,.58,.46,.39,.33,.34,.39],
 };
+// Load the front leg before mid-stance, then push the pelvis forward
+// and up. The spine unwinds while the opposite shoulder is still rising.
 const run={
-  drop:[.049,.021,-.039,-.062,-.037,.018,.049,.021,-.039,-.062,-.037,.018],
-  load:[-.058,-.044,-.026,.004,.03,.052,.058,.044,.026,-.004,-.03,-.052],
-  hip:[-.038,-.135,-.19,-.181,-.135,-.077,.038,.135,.19,.181,.135,.077],
-  ribs:[-.066,.053,.164,.228,.219,.154,.066,-.053,-.164,-.228,-.219,-.154],
-  humerus:[-.12,.28,.59,.79,.72,.48,.19,-.15,-.44,-.58,-.54,-.38],
-  elbow:[.89,1.08,1.28,1.47,1.55,1.48,1.27,1.06,.87,.72,.67,.73],
+  drop:[.058,.026,-.019,-.046,-.036,.016,.058,.026,-.019,-.046,-.036,.016],
+  load:[-.067,-.051,-.017,.014,.036,.059,.067,.051,.017,-.014,-.036,-.059],
+  hip:[-.049,-.154,-.231,-.217,-.159,-.075,.049,.154,.231,.217,.159,.075],
+  ribs:[-.105,.033,.153,.245,.257,.206,.105,-.033,-.153,-.245,-.257,-.206],
+  humerus:[-.19,.205,.604,.866,.823,.563,.216,-.136,-.455,-.678,-.705,-.52],
+  elbow:[1.05,1.21,1.435,1.54,1.48,1.29,1.1,.94,.76,.635,.688,.85],
 };
 
 // The walk/run clocks share contact phases. The arm muscles trail the
@@ -38,26 +40,31 @@ export function strideLayers(phase,forward,side,gait,sprint,attack){
   const sample=(key,at=phase)=>mix(track(walk[key],at),track(run[key],at),sprint);
   const weight=gait*(1-.82*attack);
   const drop=gait*sample("drop"),load=gait*sample("load");
-  const shoulder=weight*(forward*sample("ribs")+.54*side*sample("ribs",phase+1.12));
-  const hip=gait*(forward*sample("hip")+.5*side*sample("hip",phase+1.12));
-  const chestDrop=gait*sample("drop",phase-.31);
-  const sway=gait*sample("load",phase-.38);
-  const lag=gait*sample("load",phase-.76);
+  const shoulder=weight*(forward*sample("ribs")+.64*side*sample("ribs",phase+1.36));
+  const hip=gait*(forward*sample("hip")+.56*side*sample("hip",phase+1.36));
+  const chestDrop=gait*sample("drop",phase-.33);
+  const sway=gait*sample("load",phase-.48);
+  const lag=gait*sample("load",phase-.91);
   function arm(sign){
     const at=phase+(sign<0?0:Math.PI);
-    const drive=forward*sample("humerus",at)-.61*side*sample("humerus",at+1.14);
-    const flex=sample("elbow",at-.12);
-    const back=-forward*sample("humerus",at+.24);
+    // Swing along the direction of travel. On a side step the arm also
+    // opens at the shoulder instead of just swinging forward and back.
+    const pump=sample("humerus",at);
+    const drive=forward*pump-.49*side*sample("humerus",at+1.38);
+    const flex=sample("elbow",at-.25);
+    const reach=forward*sample("humerus",at+.34)-.45*side*sample("humerus",at+1.68);
     return {
-      lift:weight*(.032*back+.22*chestDrop),
-      reach:-weight*(.046*back+.021*sign*side),
+      lift:weight*(.039*reach-.23*chestDrop+.014*sign*side),
+      reach:-weight*(.061*reach+.018*sign*side),
+      open:weight*(.066*side*pump+.025*sign*sample("humerus",at-.33)),
       upper:-drive*(1-.8*attack),
-      forearm:((flex-.54)*gait+.26*(drive-sample("humerus",at)*gait))*(1-.78*attack),
+      forearm:((flex-.54)*gait+.45*(drive-pump*gait))*(1-.78*attack),
     };
   }
   return {drop,load,hip,shoulder,chestDrop,sway,lag,
-    nod:(drop-chestDrop)*1.15,
-    axe:weight*sample("ribs",phase-.65),
+    nod:(drop-chestDrop)*.93,
+    neck:gait*(chestDrop-sample("drop",phase-.67)*gait),
+    axe:weight*sample("ribs",phase-.8),
     arms:[arm(-1),arm(1)]};
 }
 
