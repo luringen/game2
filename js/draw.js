@@ -2496,7 +2496,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const socketView=(f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
-  const grounded=f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
+  const grounded=f.look.key==="jarl"||f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
   const bodyScale=f.look.key==="wraith"?profiles.wraith.bodyScale:f.look.key==="rift"?profiles.ghoststep.bodyScale:1;
   const shadowScale=worldScale*bodyScale;
@@ -2626,7 +2626,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
       }));
       f.palmsAt=time;
       for(const cast of f.launches||[]){
-        if(!cast.origin&&time-cast.at<.16)cast.origin=f.palms[cast.hand];
+        const age=time-cast.at;
+        if(!cast.origin&&age>=.045&&age<.16)cast.origin=f.palms[cast.hand];
       }
     }
     if(socketView&&tip.crescent){

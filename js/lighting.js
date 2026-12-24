@@ -394,8 +394,14 @@ export function animateCrew(f,dt,time,zoom=.8){
   const pace=air||f.dodgeT>0||f.grapple||(lord&&f.leap)?0:target*dt;
   const c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
   if(!lord){
-    const length=pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
-    f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
+    // Meshy in-place cycles travel a different distance under each boot.
+    // Use the same model-to-world scale as drawCharacter, including zoom.
+    const tempest=f.look?.key==="jarl",king=f.look?.key==="king";
+    const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
+    const length=tempest?scale*(1.55+1.79*f.runWeight):
+      king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
+    const strideTravel=tempest&&f.dodgeT>0?Math.min(speed,510)*dt:pace;
+    f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
     if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
   }
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));

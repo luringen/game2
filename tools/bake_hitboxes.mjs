@@ -61,8 +61,8 @@ function fit(){
 }
 
 for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"king",wraith:"wraith"})){
-  const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
-  const body=parts[0],profile=profiles[model],move=rigFor(anchors,profile);
+  const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
+  const body=parts[0],profile=profiles[model],move=rigFor(anchors,profile,skeleton);
   const vertices=Buffer.from(body.vertices,"base64"),indices=Buffer.from(body.indices,"base64");
   const mesh={vertices,indices,xy:new Float32Array(vertices.length/12)};
   const poses=[[0,0],[1,0],[0,1],[-1,0],[0,-1]];

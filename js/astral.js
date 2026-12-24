@@ -76,74 +76,24 @@ export function astral(c,motion,front,calm,form){
   const t=calm?0:motion.clock;
   c.save();
   c.globalCompositeOperation="lighter";
-  const alpha=c.globalAlpha*(form.preview?.57:1);
+  const alpha=c.globalAlpha*(form.preview?.48:.76);
   c.globalAlpha=alpha;
+  // The new rig has boots. Leave the footprint and leg silhouettes clear,
+  // and draw the storm at the skinned palms rather than under a funnel.
   if(!front&&!form.preview){
-    // The seal stays on the deck while the body and its wake levitate.
-    c.save();c.translate(0,22);c.scale(1,.32);
-    nimbus(c,0,0,27+4*power,form.halo+"88");
-    c.beginPath();c.arc(0,0,11.8,0,2*Math.PI);
-    c.strokeStyle=form.halo+"aa";c.lineWidth=2.2;c.stroke();
-    c.strokeStyle=form.core;c.lineWidth=.67;c.stroke();
-    for(let i=0;i<3;i++){
-      const a=i*2.094+t*2;
-      c.beginPath();c.arc(0,0,13+.42*Math.cos(t*4+i),a,a+1.28);
-      c.strokeStyle=form.arc;c.lineWidth=.48;c.stroke();
-    }
-    c.restore();
-    nimbus(c,0,13-27.3*hover,26+power*7,form.halo+"69");
+    nimbus(c,0,13-27.3*hover,22+power*7,form.halo+"41");
   }
-  c.translate(0,7-27.3*hover);
-  // Split each half-turn at the depth plane. The orbit narrows as it falls.
-  for(let i=0;i<6;i++){
-    const angle=t*(i%2?-3.4:3.85)+i*2.4;
-    const r=6+i*3.1+power*3.1,base=15-i*3.1;
-    const y=base+.052*r*Math.cos(t*3+i);
-    const start=front?0:Math.PI;
-    const sweep=(angle%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
-    c.beginPath();
-    for(let side=1;side>=-1;side-=2)for(let k=0;k<=24;k++){
-      const j=side===1?k:24-k,a=start+Math.PI*j/24;
-      const d=r+1.23*Math.sin(a*2-angle);
-      const width=.15+1.01*(.5+.5*Math.cos(a-angle))**2;
-      c.lineTo(Math.cos(a)*d,y+Math.sin(a)*d*.28+Math.cos(a+angle)*1.69
-        -3.1*(a/Math.PI-1)+side*width*Math.sin(j*Math.PI/24)**.45);
-    }
-    c.globalAlpha=alpha*(.32+.065*Math.cos(angle)+.14*power);
-    const haze=c.createLinearGradient(-r,0,r,0);
-    haze.addColorStop(0,form.halo+"00");haze.addColorStop(.21,i%2?form.halo:form.arc);
-    haze.addColorStop(.72,i%2?form.arc:form.core);haze.addColorStop(1,form.halo+"00");
-    c.fillStyle=haze;c.fill();
-    c.strokeStyle=haze;c.lineWidth=.37;c.stroke();
-    if((sweep<Math.PI)!==front)continue;
-    const x=r*Math.cos(angle),py=y+r*.28*Math.sin(angle);
-    c.globalAlpha=alpha*(.43+.28*power);
-    nimbus(c,x,py,4.2,form.arc+"bc");
-    if(i%2||power>.4)bolt(c,x,py,.48*x,py-4.1-2.8*Math.sin(t*7+i),angle*6,1.3,form);
-  }
-  for(let i=0;i<24;i++){
-    const k=(i*.618+t*(.4+i%3*.11))%1,a=t*3.2+i*2.39;
-    if((Math.sin(a)>0)!==front)continue;
-    const r=9+18*k+1.8*Math.sin(a*3);
-    const x=Math.cos(a)*r,y=16-29*k+Math.sin(a)*r*.28;
-    const size=(.33+.73*Math.sin(k*Math.PI))*(form.preview?.5:1);
-    c.globalAlpha=alpha*Math.sin(k*Math.PI);
-    c.fillStyle=i%3?form.arc:form.core;
-    c.beginPath();c.moveTo(x,y-size*1.52);c.lineTo(x+.58*size,y);
-    c.lineTo(x,y+size*1.52);c.lineTo(x-.58*size,y);c.fill();
-  }
-  c.translate(0,-7+27.3*hover);
   for(let i=0;i<2;i++){
     const {x,y,depth}=hands[i];
     if((depth>-.15)!==front)continue;
-    const energy=power*(i===active||motion.brace||motion.sweep||motion.gather?1:.48);
+    const energy=motion.energy[i];
     if(energy>.06&&!calm){
       // A broken seal coils around the wrist, on its true side of the body.
       c.save();c.translate(x,y);c.rotate(t*(i?4:-4));c.scale(1,.76);
       c.globalAlpha=alpha*energy*.86;
       for(let j=0;j<5;j++){
         c.rotate(Math.PI*.4);
-        const r=6+energy*6;
+        const r=4.2+energy*3.4;
         c.beginPath();c.arc(0,0,r,.12,1.05);
         c.strokeStyle=motion.brace||motion.gather?form.core:form.arc;c.lineWidth=.59;c.stroke();
         c.beginPath();c.moveTo(r-1,0);c.lineTo(r+2,-1);c.lineTo(r+1,1);
@@ -152,21 +102,21 @@ export function astral(c,motion,front,calm,form){
       c.restore();
     }
     c.globalAlpha=alpha;
-    nimbus(c,x,y,10+energy*6,form.halo+"83");
-    nimbus(c,x,y,4+energy*4,form.arc+"98");
-    for(let j=0;j<3;j++){
+    nimbus(c,x,y,8+energy*5,form.halo+"6b");
+    nimbus(c,x,y,3+energy*3,form.arc+"82");
+    for(let j=0;j<2;j++){
       const a=t*(6+i*1.2)+j*2.094;
-      const r=5+1.1*Math.sin(t*7.2+j)+energy*6;
+      const r=3.5+.8*Math.sin(t*7.2+j)+energy*4;
       c.globalAlpha=alpha*(.51+.25*Math.cos(3*a+t*8+j));
       bolt(c,x+Math.cos(a)*r,y+.88*Math.sin(a)*r,x,y,a*4,1.04+energy,form);
     }
     if(!calm&&energy>.45&&front){
-      c.globalAlpha=alpha*energy*(motion.brace?.46:.8);
+      c.globalAlpha=alpha*energy*(motion.brace?.34:.57);
       if(motion.gather||motion.sweep||motion.brace||i===active){
-        nimbus(c,x,y,18,form.halo+"78");
+        nimbus(c,x,y,12,form.halo+"5f");
         for(let j=0;j<2;j++){
           const a=t*7.4+j*Math.PI;
-          bolt(c,x,y,x+14*Math.cos(a),y+11*Math.sin(a),t*13+j,2.4,form);
+          bolt(c,x,y,x+9*Math.cos(a),y+8*Math.sin(a),t*13+j,1.7,form);
         }
       }
       bolt(c,x,y,x*.53,y+7+4*Math.sin(t*5),t*21+i,2.1,form);

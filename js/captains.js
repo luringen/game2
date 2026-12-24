@@ -42,13 +42,6 @@ void main(){
   vec3 up=vec3(0.,0.,1.);
   mat3 cam=transpose(mat3(side,.875*up-.484*forward,.484*up+.875*forward));
   vec3 norm=mat3(skin)*normal;
-  if(storm.y==1.){
-    float w=(1.-smoothstep(-.71,-.405,rest.z))*(1.-smoothstep(.31,.41,length(rest.xy)));
-    float twist=w*(.72*sin(storm.x*3.2)+.32*sin(storm.x*4.9+w*3.));
-    p.xy*=1.+w*.085*sin(rest.z*18.+storm.x*6.);
-    mat2 spin=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
-    p.xy=spin*p.xy;norm.xy=spin*norm.xy;
-  }
   vec3 q=cam*p;
   if(storm.y<=-4.)q.xy*=.75;
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
@@ -106,37 +99,14 @@ void main(){
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
   if(storm.y==1.){
-    // Astral Warden: blue-black tempered steel. Separate the neutral
-    // alloy from the saturated crystal inlays and the living storm.
-    float value=dot(base,vec3(.25,.62,.13));
-    float alloy=1.-smoothstep(.085,.245,base.b-min(base.r,base.g));
-    float plate=max(alloy,smoothstep(.35,.8,rm.y))*(1.-smoothstep(.19,.36,base.b-base.g));
-    float trim=smoothstep(.49,.86,value);
-    // Keep the chain, anchor and buckle readable at combat zoom.
-    float clasp=1.-smoothstep(.10,.18,abs(rest.x));
-    float highPoint=clasp*(1.-smoothstep(-.31,-.18,rest.y));
-    trim=max(trim,highPoint*smoothstep(.24,.76,value)*.85);
-    vec3 steel=vec3(.018,.023,.041)+vec3(.29,.36,.48)*value*value;
-    steel=mix(steel,vec3(.75,.83,.97)*value,trim*.8);
-    vec3 finish=steel*(.57+.73*smoothstep(-.5,.84,key));
-    finish+=vec3(.44,.55,.72)*glint*(.32+.68*rm.y);
-    finish+=vec3(.22,.31,.52)*rim*(.64+.3*N.y);
-    finish+=vec3(.095,.039,.18)*light.y*max(0.,-N.y);
-    lit=mix(lit,finish,plate);
-    float arc=sin(storm.x*5.-rest.z*17.+rest.x*6.);
-    float rune=smoothstep(.15,.55,base.b-max(base.r,base.g)*.62);
-    float flux=1.-smoothstep(-.89,-.35,rest.z);
-    lit+=(1.-plate)*rune*(.2+.22*light.y+.14*arc+flux*.26)*vec3(.34,.45,1.);
-    // Catch cold light under the hood without recolouring the silver trim.
-    float mask=(1.-smoothstep(.14,.205,abs(rest.x)))*smoothstep(.39,.55,rest.z)
-              *(1.-smoothstep(.66,.72,rest.z))*(1.-smoothstep(-.035,.04,rest.y));
-    lit+=mask*base*vec3(.42,.88,.6);
-    lit+=(1.-plate)*rim*vec3(.08,.14,.29);
-    vec2 eye=vec2(abs(rest.x)-.066,rest.z-.665);
-    float d=length(vec2(eye.x*21.,(eye.y-.38*eye.x)*49.));
-    float face=1.-smoothstep(.032,.065,abs(rest.y+.14));
-    lit*=1.-face*.60*(1.-smoothstep(1.,1.95,d));
-    lit+=face*(1.-smoothstep(.4,1.08,d))*vec3(.69,1.,1.);
+    // Voidflame: preserve the white hair, gold, violet skin and dark tailoring.
+    // Only the saturated emissive veins take on the current form's charge.
+    float vein=smoothstep(.22,.62,base.b-base.g)*smoothstep(.42,.88,base.b);
+    vec3 charge=tempestForm==3?vec3(1.,.55,.085):tempestForm==2?vec3(.055,.48,1.):vec3(.76,.88,1.);
+    float flux=.86+.075*sin(storm.x*4.-rest.z*11.)+.26*light.y;
+    vec3 energy=mix(charge,vec3(1.),smoothstep(.25,.68,base.g)*.62);
+    lit=mix(lit,energy*(.47+.65*base.b)*flux,vein*.92);
+    lit+=rim*vec3(.15,.13,.28)+charge*(.12*light.y+.035)*rim;
   }else if(storm.y==5.){
     float azure=smoothstep(.12,.45,base.b-base.r);
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
@@ -219,27 +189,6 @@ void main(){
     }
     lit=mix(iron,ruby,soul)+rim*vec3(.15,.009,.028);
   }
-  if(storm.y==1.){
-    // Retain the sculpted shadows and polished edges. Blue and violet texels
-    // in the original skin mark the cloth, charged skin and crystal seams.
-    bool gold=tempestForm==3, frost=tempestForm==1;
-    float v=max(0.,dot(lit,vec3(.24,.43,.33)));
-    float charged=smoothstep(.105,.4,base.b-min(base.r,base.g));
-    float face=(1.-smoothstep(.115,.155,abs(rest.x)))*smoothstep(.40,.54,rest.z)
-              *(1.-smoothstep(.66,.72,rest.z))*(1.-smoothstep(-.075,.0,rest.y));
-    v*=1.-.25*face;
-    float spark=smoothstep(.55,1.12,v);
-    vec3 silver=vec3(.78,.87,1.08)*v;
-    vec3 trim=gold?mix(vec3(.86,.87,1.01),vec3(1.46,1.06,.59),smoothstep(.16,.54,v))*v:silver;
-    vec3 cloth=gold?vec3(.71,.71,.83):frost?vec3(1.15,1.30,1.60):vec3(.21,.56,1.42);
-    vec3 magic=gold?vec3(1.48,.96,.29):frost?vec3(.87,1.16,1.56):vec3(.025,.86,1.87);
-    vec3 core=gold?vec3(1.,.92,.55):frost?vec3(1.):vec3(.51,1.,1.);
-    float energy=max(face,smoothstep(.29,.62,v));
-    vec3 dye=mix(cloth,magic,energy)*v;
-    dye+=core*spark*spark*.44;
-    lit=mix(trim,dye,charged);
-    lit+=core*smoothstep(.84,1.35,v)*.36;
-  }
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
     // Dye the sculpt in rest space so its borders follow the moving coat.
@@ -321,7 +270,7 @@ void main(){
   if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;
   if(previewRim.r>0.){
     // The preview is lit by lanterns, with a much softer fill than the arena.
-    lit*=storm.y==1.?vec3(.76,.635,.74):vec3(.87,.86,.89);
+    lit*=vec3(.87,.86,.89);
     lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x));
   }
   result=vec4(phased?vec3(0.):lit,1.);
@@ -416,7 +365,7 @@ export async function makeCaptain(hero,game){
     return {vao,textures,count:index.length/2,weapon:part.name.endsWith("-weapon")};
   }));
 
-  const move=rigFor(data.anchors,profile);
+  const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
@@ -541,7 +490,7 @@ export async function makeCaptain(hero,game){
     }
     c.scale(1.2,1.2);
     if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
-    if(ghost&&glide<1&&!leap&&!depth&&!f.airborne&&f.seat==null){
+    if((ghost||form)&&glide<1&&!leap&&!depth&&!f.airborne&&!f.hero?.flight&&!f.hero?.wrath&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);
     }

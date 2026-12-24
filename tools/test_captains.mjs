@@ -8,7 +8,7 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const point=(p,i,v)=>v.map((_,j)=>p[i+j]*v[0]+p[i+j+4]*v[1]+p[i+j+8]*v[2]+p[i+j+12]);
 for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
-  const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
+  const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
   assert.equal(parts.length,hero==="tempest"||profile.casting||profile.rifle?1:2);
   for(const part of parts){
@@ -27,8 +27,41 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.equal(readFileSync(new URL("../img/"+map,import.meta.url)).toString("ascii",8,12),"WEBP");
     }
   }
-  const move=rigFor(anchors,profile);
+  const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  if(hero==="tempest"||hero==="king"){
+    // Sample between the authored keys. A flipped knee pole or a wrapped
+    // ankle angle can be invisible when checking only exact GLB frames.
+    for(let n=0;n<16;n++){
+      const a=n*Math.PI/8;
+      const runner={walkX:Math.cos(a),walkY:Math.sin(a),gait:1,runWeight:1};
+      let prev;
+      for(let i=0;i<=120;i++){
+        const {pose}=move({...runner,stride:i*Math.PI/60},2,0);
+        const joints=["Right","Left"].flatMap((side,k)=>[
+          point(pose,index(side+"Leg"),anchors[side+"Leg"]),
+          point(pose,index(side+"Foot"),anchors[side+"ToeBase"]||[k?.26:-.26,-.37,-.94])
+        ]);
+        if(prev)joints.forEach((v,j)=>assert.ok(dist(prev[j],v)<.11,hero+" knee and toe continuity"));
+        prev=joints;
+      }
+    }
+  }
+  if(hero==="tempest"){
+    const launches=[];
+    for(const hand of [0,1,0]){
+      const at=.075*launches.length,t=at+.063;
+      const run={walkX:1,gait:1,runWeight:1,stride:t*11};
+      const normal=move(run,t,0).pose.slice();
+      launches.push({at,hand,slot:"a"});
+      const shot=move({...run,launches,castHand:hand},t,0);
+      assert.ok(shot.socket[1]<-.35,"burst releases from the extended palm");
+      for(const foot of ["RightFoot","LeftFoot"]){
+        const i=index(foot);
+        assert.deepEqual(shot.pose.slice(i,i+16),normal.slice(i,i+16),"shooting preserves the stride");
+      }
+    }
+  }
   for(const fps of [30,60,144]){
     const key=({tempest:"jarl",ghoststep:"rift"})[hero]||hero;
     const f={angle:1.1,x:0,y:0,look:{key},hero:{storm:0}};
@@ -230,9 +263,13 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,tip,socket}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       if(!walking){
-        assert.ok(dist(socket,point(pose,index("RightHand"),[-.64,-.373,-.61]))<1e-5);
+        const wrist=anchors.RightHand.map((v,k)=>v+.69*(anchors.RightHandMiddle1[k]-v));
+        assert.ok(dist(socket,point(pose,index("RightHand"),wrist))<1e-5);
         const original=pose.slice();
-        assert.deepEqual(move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose,original);
+        const next=move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose;
+        if(f.gait>.9)assert.ok(dist(original,next)>.25,"Tempest must cycle his legs");
+        const loop=move({...f,stride:f.stride+2*Math.PI},t,f.visualAim).pose;
+        assert.ok(dist(original,loop)<.0001,"step phase wraps smoothly");
         const [x,y,z]=socket,c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
         assert.ok(Math.abs(tip.x-37.44*(s*x-c*y))<1e-5);
         assert.ok(Math.abs(tip.y+37.44*(.484*(c*x+s*y)+.875*z)+9.6)<1e-5);
@@ -255,8 +292,10 @@ for(const [hero,profile] of Object.entries(profiles)){
       for(const gunSlot of ["a","r"])for(const active of [0,1]){
         const {pose,hands,socket}=move({firedAt:0,gunSlot,castHand:active},.09,1);
         assert.equal(hands[active].p,socket);
-        assert.ok(dist(socket,point(pose,index(active?"LeftHand":"RightHand"),
-          [active?.64:-.64,-.373,-.61]))<1e-5);
+        const name=active?"LeftHand":"RightHand";
+        const palm=anchors[name].map((v,k)=>v+.69*(anchors[name+"Middle1"][k]-v));
+        assert.ok(dist(socket,point(pose,index(name),palm))<1e-5);
+        assert.ok(socket[1]<-.35,"cast must reach forward");
       }
       for(const event of [{beamAt:0,hero:{wrath:2.8}},{fallAt:0},{galeAt:0}]){
         const rest=move(event,0,0).hands;

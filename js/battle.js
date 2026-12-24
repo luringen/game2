@@ -171,13 +171,11 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   if(source&&key==="jarl"&&(slot==="a"||slot==="r")){
     const launch=source.launches?.find(m=>m.id===id);
     const age=g.time-launch?.at;
-    if(age<.045&&!launch.origin)return;
+    if(age<.06&&!launch.origin)return;
     if(age<.15&&launch.origin){
-      const blend=(1-age/.15)**2;
-      const dx=launch.origin.x-x,dy=launch.origin.y-y;
-      const distance=Math.max(0,-dx*Math.cos(a)-dy*Math.sin(a));
-      x+=blend*(dx+distance*Math.cos(a));
-      y+=blend*(dy+distance*Math.sin(a));
+      const blend=Math.min(1,(.15-age)/.105)**2;
+      x+=blend*(launch.origin.x-x);
+      y+=blend*(launch.origin.y-y);
     }
   }else if(source&&key==="wick"){
     const launch=source.launches?.find(m=>id>=m.id&&id<m.id+m.count);

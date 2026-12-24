@@ -1,3 +1,5 @@
+import {sovereignRig} from "./sovereign.js";
+import {kingRun} from "./king-run.js";
 import {bootPath,rack,reaverMotion,supportGrip} from "./warlord.js";
 import {strideLayers,waist} from "./warlord-stride.js";
 
@@ -76,7 +78,7 @@ export const profiles={
   ghoststep:{locomotion:"ground",warlord:true,bodyScale:1.22,grip:.515,tip:.78,scale:1.09},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"lantern"},
-  tempest:{locomotion:"vortex"}
+  tempest:{locomotion:"sovereign"}
 };
 
 // The Warlord pose is sampled separately from the other ground rigs.
@@ -156,85 +158,13 @@ function lanternRig(anchors){
   };
 }
 
-// The Warden has two independent casting hands. The actual palm transforms
-// supply both the lightning effects and the game's projectile launch point.
-function vortexRig(anchors){
-  const names=Object.keys(anchors),pose=new Float32Array(names.length*16);
-  const ids=(...list)=>list.map(name=>names.indexOf(name)*16);
-  const all=ids(...names),torso=ids(...names.filter(n=>n!=="Vortex"));
-  const head=ids("Head"),funnel=ids("Vortex");
-  const arms=["Right","Left"].map((name,i)=>({
-    sign:i?1:-1,arm:anchors[name+"Arm"],elbow:anchors[name+"ForeArm"],hand:anchors[name+"Hand"],
-    sleeve:ids(name+"Arm",name+"ForeArm",name+"Hand"),cuff:ids(name+"ForeArm",name+"Hand"),palm:ids(name+"Hand")
-  }));
-  function turn(group,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
-    for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
-    adjust(pose,group,z,yaw,pitch,roll,x+dx,y+dy,dz);
-  }
-  return (f,t,a)=>{
-    pose.fill(0);
-    for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
-    const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
-    const forward=x*c+y*s,side=x*s-y*c,bank=f.turnLean||0,rush=f.lunge||0;
-    const clock=t+(String(f.id??"").at(-1)?.charCodeAt(0)%13||0)*.39;
-    const tide=clock*2.54+.14*Math.sin(clock*1.31);
-    const wave=Math.sin(tide),flow=Math.sin(tide-.85),drift=Math.sin(clock*1.72);
-    // Each hand finishes its own stroke even when primary and secondary
-    // are pressed together. The shoulders counter-rotate under the throw.
-    const active=f.castHand??0;
-    const age=t-(f.firedAt??-10);
-    const shot=pulse(age,0,.076,.36),recoil=pulse(age,.077,.18,.46);
-    const spiral=t-(f.galeAt??-10),summon=t-(f.fallAt??-10);
-    const sweep=pulse(spiral,0,.115,.59),unwind=pulse(spiral,.1,.31,.74);
-    const gather=ease(summon/.34)*(1-ease((summon-.82)/.19));
-    const slam=pulse(summon,.83,1.01,1.33);
-    const channel=t-(f.beamAt??-10);
-    const brace=f.hero?.wrath?ease(channel/.29):1-ease((t-(f.beamRelease??-10))/.25);
-    const focus=pulse(channel,0,.27,.5)*brace;
-    const discharge=brace*ease((channel-.29)/.14);
-    const kick=pulse(channel,.38,.48,.74)*brace;
-    const flight=f.hero?.flight?ease((2-f.hero.flight)/.19)*ease(f.hero.flight/.25):0;
-    const power=Math.max(shot,sweep,unwind*.72,gather,slam,brace);
-    const twist=(active?1:-1)*(.46*shot-.18*recoil)+.073*flow-.13*bank+
-      .49*sweep-.43*unwind+.17*gather-.24*slam+.09*discharge*Math.sin(6*t);
-    const lead=runLean(forward,f.runWeight||0,rush)*(1-.55*gather);
-    const dash=f.dashLean||0;
-    const lean=.19*forward+.22*lead+.13*(f.drive||0)+.25*rush+.51*dash+.035*flow+
-      .21*unwind-.22*gather+.36*slam+.15*shot+.17*discharge-.22*kick+.14*flight*forward;
-    const tilt=.17*side+.11*(f.bank||0)+.13*bank+.035*drift+.13*sweep-.1*unwind;
-    const hover=.174+.104*wave+.024*Math.sin(4.5*clock)+.2*gather-.12*slam+.11*brace-.09*rush+.07*flight;
-    for(const [i,arm] of arms.entries()){
-      const {sign}=arm;
-      const cast=f.launches?.findLast(m=>m.hand===i);
-      const handAge=cast?t-cast.at:i===active?age:10;
-      const thrust=pulse(handAge,0,.073,.38)*(cast?.slot==="r"?1.14:1);
-      const push=thrust-(i!==active?.22*shot:0)+.95*discharge+.58*slam-.32*focus+.16*unwind;
-      const lift=.12*Math.sin(clock*3.1+sign)+Math.max((i?.92:1.55)*gather,
-        .75*focus,.68*sweep,.41*unwind)+.13*discharge*Math.sin(13*t+sign);
-      const stream=(1-power)*(.47*flight+.58*rush);
-      turn(arm.palm,arm.hand,.21*sign*wave-.29*unwind,-.13-.27*push-.2*sweep,sign*(.19*flow-.23*gather+.4*focus));
-      turn(arm.cuff,arm.elbow,-sign*(.08+.36*push+.11*drift+.16*sweep+.36*focus),
-        -.52-.52*lift-.15*push+.24*recoil+.24*stream,sign*(.08*wave-.12*lift+.45*sweep));
-      turn(arm.sleeve,arm.arm,-sign*(.13+.48*push+.19*sweep+.37*focus)+.37*unwind,
-        -.18-.73*push-.7*lift-.14*forward+.06*wave+.61*stream+.14*kick,
-        -sign*(.055+.065*drift+.22*lift-.14*push+.36*sweep+.18*stream)+.09*bank);
-    }
-    enlarge(pose,head,anchors.Head,1.19,1.13);
-    turn(head,anchors.Head,-.68*twist+.07*bank-.13*c,-.39-.55*lean+.035*wave,-.57*tilt);
-    turn(torso,anchors.Spine,twist,lean,tilt,0,0,.026*flow);
-    turn(funnel,anchors.Vortex,-.62*(f.hipTrail||0),-.24*forward+.46*lead-.18*rush+.68*dash,.26*side,.043*flow,.03*drift,-.06*wave);
-    turn(all,[0,0,0],0,0,0,.04*drift+.035*side,.024*flow,hover);
-    const hands=arms.map(({palm,sign,hand})=>{
-      const i=palm[0];
-      const p=hand.map((_,j)=>pose[i+12+j]+pose[i+j]*sign*.64-pose[i+4+j]*.373-pose[i+8+j]*.61);
-      const [x,y,z]=p;
-      return {p,x:31.2*(s*x-c*y),y:-31.2*(.484*(c*x+s*y)+.875*z)-8,
-        depth:.484*z-.875*(x*c+y*s)};
-    });
-    const palm=hands[active];
-    return {pose,leap:0,power,hover,hands,clock,active,brace,gather,sweep,socket:palm.p,
-      tip:{x:palm.x*1.2,y:palm.y*1.2}};
-  };
+// The original GLB contains the same character with different limb lengths.
+// Sample the measured tracks by stride phase. Retarget the ankle and wrist
+// paths through the existing IK so gun, orb and Shadowform keep their sockets.
+function kingStep(phase){
+  const u=(phase/(2*Math.PI)%1+1)%1*(kingRun.length-1);
+  const i=Math.floor(u),k=u-i;
+  return kingRun[i].map((x,j)=>x+(kingRun[i+1][j]-x)*k);
 }
 
 // Solve elbows outward from the chest, keeping each palm on its grip.
@@ -280,9 +210,9 @@ export function shadowGlide(f,t){
   return ease(age/.52)*ease(left/.56);
 }
 
-export function rigFor(anchors,profile){
+export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
-  if(profile.locomotion==="vortex")return vortexRig(anchors);
+  if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
@@ -361,6 +291,8 @@ export function rigFor(anchors,profile){
       (f.scopedShot?1:pulse(age,0,.085,.38))*(1-ease((age-.12)/.37))):0;
     const recoil=profile.pistol?pulse(pistolAge,0,.041,.109)*.51:
       profile.rifle?pulse(age,.073,.13,.36)*(f.gunSlot==="a"?.43:1):0;
+    const strideMix=profile.pistol?ease(g)*ease(run)*(1-rush):0;
+    const track=strideMix?kingStep(phase):null;
     const drive=forward*step;
     const follow=side*pass;
     const layers=lord?strideLayers(phase,forward,side,g*(1-charging),run,clamp(draw+strike)):null;
@@ -370,8 +302,8 @@ export function rigFor(anchors,profile){
     const breath=Math.sin(idle*2.64+.15*Math.sin(idle*1.2));
     const sway=.8*Math.sin(idle*1.92+.73)+.35*Math.sin(idle*.82);
     const settle=g*Math.sin(phase*2-.55)*(1-clamp(strike+draw));
-    const yaw=-(f.hipTrail||0)+.34*side+(lord?layers.hip+.31*motion.twist:-.13*counter+.22*motion.twist);
-    const twist=(lord?layers.shoulder:(ember?.27:profile.wraith?.34:.17)*counter)-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
+    let yaw=-(f.hipTrail||0)+.34*side+(lord?layers.hip+.31*motion.twist:-.13*counter+.22*motion.twist);
+    let twist=(lord?layers.shoulder:(ember?.27:profile.wraith?.34:.17)*counter)-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
     // Let the swing or charge supply its own weight at impact.
     const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
     const dash=(f.dashLean||0)*planted*(1-leap)*(1-.6*strike);
@@ -385,6 +317,11 @@ export function rigFor(anchors,profile){
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
     let sink=(lord?.061+.029*g+layers.drop-.012*breath:stance+(profile.wraith?.047*g-.035*settle:0))+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
+    if(track){
+      sink+=strideMix*(.072+.863-track[0]-stance);
+      yaw+=strideMix*(.13*counter+track[1]*forward);
+      twist+=strideMix*(track[2]*forward-.17*counter)*(1-.68*aim);
+    }
     const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze-(lord?.107*motion.drive+.45*layers.chestDrop:0);
     const hipRoll=lord?-1.21*layers.load:.042*pass;
     if(lord){
@@ -474,7 +411,22 @@ export function rigFor(anchors,profile){
         target[1]+=glide*(.085+.059*sign+.021*Math.sin(idle*2+sign));
         target[2]+=glide*(.027+.023*sign);
       }
-      const roll=ember?lift*(-.24+.32*forward*step*sign):-.22*lift;
+      let roll=ember?lift*(-.24+.32*forward*step*sign):-.22*lift;
+      if(track){
+        const j=sign<0?3:7;
+        const travel=.86*(track[j]-.04);
+        const swing=Math.max(0,track[j+1]-.213);
+        const pitch=track[j+2];
+        const sideStep=-footSide*travel;
+        target[0]+=strideMix*(sign*.224+sideStep*(sideStep*sign<0?.29:.78)-target[0]);
+        target[1]+=strideMix*(b[1]+footForward*travel+.17*sign*Math.sin(yaw)-target[1]);
+        roll+=strideMix*(Math.max(-.18,Math.min(.92,(pitch-.94)*.49))-roll);
+        // The sculpt's long toe extends 0.36 from the pivot, farther
+        // than the source shoe. Roll over its edge before lifting off.
+        const clearance=(roll>0?.36:-.18)*Math.sin(roll)-.137*(1-Math.cos(roll));
+        target[2]+=strideMix*(b[2]+swing*.68-target[2]);
+        target[2]=Math.max(target[2],b[2]+clearance);
+      }
       plant(pose,limb,hip,target,yaw*.72-sign*.045,roll+.25*leap+.23*glide);
     }
 
@@ -542,11 +494,13 @@ export function rigFor(anchors,profile){
       const tuck=(.5+.5*Math.sin(1.59*t+.42))**3;
       const cradle=[shift-.545+.04*tuck+.04*cast,advance-.458+.054*tuck-.035*drive-.208*cast+.04*aim,
         -.025-sink+.026*breath+.016*pass+.054*tuck+.052*cast];
+      if(track)cradle[1]+=strideMix*.18*(track[6]+.12)*(1-cast);
       reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
       rotate(orb.glove,orb.hand,.08*sway,-.93+.085*breath+.44*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
       const ready=1-aim;
       const palm=[shift+.528-.16*aim,advance-.286-.383*aim+.061*recoil+.095*counter*ready,
         -.182-sink-.065*ready*Math.max(0,c)+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
+      if(track)palm[1]+=strideMix*.31*(track[10]+.12)*ready;
       reach(pose,gun,point(chest[0],gun.arm),palm,twist);
       for(const i of gun.glove)pose.copyWithin(i,gun.lowerArm[0],gun.lowerArm[0]+16);
       // Model +X points back along the barrel. Pivot around the handle,
