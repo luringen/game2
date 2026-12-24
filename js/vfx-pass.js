@@ -107,7 +107,9 @@ export function effectPass(images,createEmitter){
     // tail. Both reuse this context, resolve program and texture allocation.
     const square=batch[0].extent>0;
     gl.activeTexture(gl.TEXTURE7);
-    const reduced=batch.length>2||detail<2;
+    // A standard Darkfall wave can have three live seals overlapping two
+    // prior impacts. Hold the same resolution across that transition.
+    const reduced=batch.length>(batch[0].shadow?5:2)||detail<2;
     const {w,h,color,buffer}=square?
       (reduced?(compact??=target(gl,256,256)):(field??=target(gl,512,512))):
       (reduced?small:large);

@@ -1,4 +1,5 @@
 import {drawEffects} from "./spell-vfx.js";
+import {collectShadows} from "./shadow-fields.js";
 import {darkLance} from "./dark-matter.js";
 
 export const isMatter=data=>data[2]==="king"&&data[3]==="r";
@@ -11,6 +12,7 @@ export function prepareMatter(g,view,positionShot){
     g.matter={room:g.room,flights:new Map(),list:[],lights:[]};
   const state=g.matter;
   state.at=t;
+  state.shadows=collectShadows(g,view);
   state.list.length=state.lights.length=0;
   if(!g.battle){state.flights.clear();return}
   function add(fx){
@@ -71,6 +73,15 @@ export function matterLight(g,f){
     if(k<=best)continue;
     best=k;
     light={x:dx/Math.max(25,d),y:dy/Math.max(25,d),red:k*203,green:k*94,blue:k*294};
+  }
+  // A sliver of reflected light keeps a black coat legible over the void.
+  if(!light&&!g.calm&&g.detail>0)for(const fx of g.matter?.shadows||[]){
+    const dx=fx.x-f.x,dy=fx.y-f.y,d=Math.hypot(dx,dy);
+    const fade=fx.age<0?Math.min(1,fx.charge*7):Math.max(0,1-fx.age/.48);
+    const k=fade*Math.min(1,(fx.r+60-d)/92);
+    if(k<=best)continue;
+    best=k;
+    light={x:dx/Math.max(44,d),y:dy/Math.max(44,d),red:k*117,green:k*124,blue:k*139};
   }
   return light;
 }

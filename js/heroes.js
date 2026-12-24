@@ -495,7 +495,8 @@ export function heroEvent(g,m){
   else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
   else if(m.kind==="impact"){
     if(g.port&&m.target!=null)campaignImpact(g,f,m);
-    else if(!(f?.look.key==="king"&&m.slot==="r"))g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
+    else if(!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))
+      g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
     }

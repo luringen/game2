@@ -1,10 +1,15 @@
 import {effectPass} from "./vfx-pass.js";
 import {makeMatterEmitter} from "./matter-shaders.js";
 import {makeAuraEmitter} from "./ghost-aura.js";
+import {makeShadowEmitter} from "./shadow-fields.js";
 
 function emitters(gl){
   const shot=makeMatterEmitter(gl),aura=makeAuraEmitter(gl);
-  return (fx,detail,calm,count)=>fx.extent?aura(fx,detail,calm,count):shot(fx,detail,calm,count);
+  const shadow=makeShadowEmitter(gl);
+  return (fx,detail,calm,count)=>{
+    const emit=fx.shadow?shadow:fx.extent?aura:shot;
+    emit(fx,detail,calm,count);
+  };
 }
 
 let render,ready;
@@ -25,4 +30,17 @@ export function loadSpellFX(){
 
 export function drawEffects(c,batch,g){
   return !batch.length||render?.(c,batch,g.detail,g.calm);
+}
+
+export function drawShadows(c,g){
+  const fields=g.matter.shadows;
+  if(drawEffects(c,fields,g))return;
+  for(const f of fields){
+    c.save();
+    c.globalAlpha*=1-Math.max(0,f.age)/.59;
+    c.beginPath();c.arc(f.x,f.y,f.r,0,Math.PI*2);
+    c.fillStyle="#020207ca";c.fill();
+    c.strokeStyle=f.enemy?"#ed887c":"#aaaeb9";c.lineWidth=2;c.stroke();
+    c.restore();
+  }
 }

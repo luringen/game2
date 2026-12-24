@@ -1,7 +1,7 @@
 import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
-import {blackVortex,collapse,darkSeal,darkfall} from "./dark-matter.js";
+import {drawShadows} from "./spell-vfx.js";
 import {isMatter,prepareMatter,drawMatter,matterLight} from "./matter-vfx.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
@@ -135,8 +135,6 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
 }
 function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
   if(slot==="cinderfall")return cinderSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
-  if(slot==="blackVortex")return blackVortex(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t,owner===me,calm);
-  if(slot==="darkfall")return darkSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t,owner===me);
   if(slot==="thunder"){
     const charge=Math.max(0,Math.min(1,1-left+elapsed));
     const color=owner===me?"#61ecff":"#ff795e";
@@ -592,7 +590,8 @@ export function battleArt(c,g,view){
     c.restore();
   }
   for(const z of b.zones){
-    if((z[1]==="thunder"||z[1]==="blackVortex"||z[1]==="darkfall"||z[1]==="cinderfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
+    if(z[1]==="blackVortex"||z[1]==="darkfall")continue;
+    if((z[1]==="thunder"||z[1]==="cinderfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
     if(z[1]==="prison"){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
@@ -606,6 +605,7 @@ export function battleArt(c,g,view){
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
   }
+  drawShadows(c,g);
   riftAuras(c,g,view);
   // Ground fractures and loose chain links go beneath practice actors too.
   for(const m of g.heroFX||[]){
@@ -613,8 +613,6 @@ export function battleArt(c,g,view){
     if(age<0||age>=.59)continue;
     if(m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
     else if(m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm);
-    else if(m.kind==="collapse"&&onDeck(view,m.x,m.y,m.r+60))collapse(c,m,age);
-    else if(m.kind==="darkfall"&&onDeck(view,m.x,m.y,240))darkfall(c,m,age,g.calm);
     else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
     else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
   }
