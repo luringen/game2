@@ -145,24 +145,7 @@ void main(){
     float lava=smoothstep(.22,.62,base.r-base.b)*smoothstep(.15,.55,base.r);
     lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
     lit+=rim*vec3(.12,.046,.026);
-  }else if(storm.y>=2.){
-    // The skull and glass share a very bright baked cyan albedo. Preserve
-    // the dark eye sockets instead of driving the entire pane to white.
-    float soul=smoothstep(.08,.38,max(base.g,base.b)-base.r);
-    float shimmer=.08*sin(storm.x*4.+rest.z*6.)+.36*light.y;
-    lit+=soul*base*(.13+shimmer)+rim*vec3(.02,.11,.14);
-    if(storm.y==2. && rest.z>.32 && rest.z<.59){
-      float pane=(1.-smoothstep(.107,.141,abs(rest.x)))*(1.-smoothstep(-.18,-.135,rest.y));
-      float relief=smoothstep(.58,1.,base.g)*(.66+.34*base.g);
-      vec3 bone=mix(vec3(.002,.036,.068),vec3(.23,.89,.91),relief);
-      vec2 eye=vec2(abs(rest.x)-.055,rest.z-.49);
-      eye.y-=eye.x*.41;
-      float d=length(eye*vec2(21.,35.));
-      bone*=.28+.72*smoothstep(.9,1.35,d);
-      bone+=vec3(.79,1.,.96)*(1.-smoothstep(.44,.9,d))*(1.+shimmer);
-      lit=mix(lit,mix(base*.52,bone,pane),soul);
-    }
-  }else{
+  }else if(storm.y<2.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
     lit+=metal*vec3(.36,.25,.12)*polish;
@@ -190,6 +173,29 @@ void main(){
     lit*=1.-.065*smoothstep(.03,.78,-rest.z)*(1.-rim);
   }
   lit=lit*1.08-vec3(.022,.019,.012);
+  if(storm.y==2.||storm.y==3.){
+    // Wick's cyan texels identify glass and blade inlays. Retain the
+    // engraved normals and specular highlights on the blackened steel.
+    float soul=smoothstep(.07,.34,min(base.g,base.b)-base.r);
+    float value=max(0.,dot(lit,vec3(.26,.55,.19)));
+    float edge=smoothstep(.36,.95,value);
+    vec3 iron=vec3(.009,.007,.013)+value*vec3(.37,.33,.40)+edge*vec3(.25,.23,.22);
+    float shimmer=.08*sin(storm.x*4.+rest.z*6.)+.36*light.y;
+    float heat=max(base.g,base.b)*(.93+shimmer)+.22*glint;
+    vec3 ruby=vec3(1.19,.018,.13)*heat+vec3(.29,.26,.21)*pow(heat,4.);
+    if(storm.y==2. && rest.z>.32 && rest.z<.59){
+      float pane=(1.-smoothstep(.107,.141,abs(rest.x)))*(1.-smoothstep(-.18,-.135,rest.y));
+      float relief=smoothstep(.58,1.,base.g)*(.66+.34*base.g);
+      vec3 bone=mix(vec3(.085,.003,.018),vec3(1.,.065,.19),relief);
+      vec2 eye=vec2(abs(rest.x)-.055,rest.z-.49);
+      eye.y-=eye.x*.41;
+      float d=length(eye*vec2(21.,35.));
+      bone*=.24+.76*smoothstep(.9,1.35,d);
+      bone+=vec3(1.6,.69,.64)*(1.-smoothstep(.44,.9,d))*(1.+shimmer);
+      ruby=mix(ruby*.59,bone,pane);
+    }
+    lit=mix(iron,ruby,soul)+rim*vec3(.15,.009,.028);
+  }
   if(storm.y==1.){
     // Retain the sculpted shadows and polished edges. Blue and violet texels
     // in the original skin mark the cloth, charged skin and crystal seams.

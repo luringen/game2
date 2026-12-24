@@ -7,7 +7,7 @@ const finishes={
   jet:["#203931","#778b31","#baff19","#ecffba"],
   astra:["#192649","#137972","#ffca4b","#fff2b0"],
   tick:["#332325","#076c68","#ffd05c","#a7ffeb"],
-  wick:["#092b2b","#207766","#5bffab","#caffdf"],
+  wick:["#100913","#4e1424","#ff1745","#ffc7cf"],
   riptide:["#091a3f","#145798","#37efff","#cdfaff"],
   echo:["#231832","#773375","#ffbe59","#ffdaec"]
 };

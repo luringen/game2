@@ -34,7 +34,7 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
       // Seven close-range hits on one target share one burst of fragments.
       if(soul&&fields.some(s=>s.element==="soulHit"&&Math.hypot(s.x-m.x,s.y-m.y)<30))continue;
       fields.push({element:soul?"soulHit":"boltHit",x:m.x,y:m.y,a:0,age,extent:soul?74:112,seed:m.x%6.28});
-      light(m.x,m.y,soul?"#15ffb4":"#53ccff",.85*(1-age/.345),136);
+      light(m.x,m.y,soul?"#ff123b":"#53ccff",.85*(1-age/.345),136);
     }
   }
   for(const f of g.fighters){
@@ -81,11 +81,20 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
         const aim=launch?.a??a;
         group={element:"scatter",owner:s.owner,launch,age,seed:(launch?.id??id)%31,n:0,
           x:origin?.x??x,y:origin?.y??y,a:aim,shots:new Float32Array(28),
-          extent:322,frame:{x:108,y:322,width:688,height:644}};
+          extent:322,frame:{x:0,y:0,width:0,height:0}};
         volleys.push(group);
       }
       const dx=x-group.x,dy=y-group.y,c=Math.cos(group.a),d=Math.sin(group.a);
-      group.shots.set([dx*c+dy*d,dy*c-dx*d,a-group.a,Math.min(149,tail)],4*group.n++);
+      const u=dx*c+dy*d,v=dy*c-dx*d;
+      group.shots.set([u,v,a-group.a,Math.min(149,tail)],4*group.n++);
+      // Follow the surviving projectiles, leaving room for tails and the
+      // edge fade. Keep the GPU target fixed even at maximum range.
+      const bounds=group.frame;
+      const left=group.n===1?202-u:Math.max(bounds.x,202-u);
+      bounds.width=(group.n===1?u+90:Math.max(bounds.width-bounds.x,u+90))+left;
+      bounds.x=left;
+      bounds.y=Math.max(bounds.y,Math.abs(v)+128);
+      bounds.height=2*bounds.y;
     }
   }
   return {fields,rays,lances,volleys,lights};

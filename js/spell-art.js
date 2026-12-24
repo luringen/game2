@@ -27,27 +27,27 @@ export function soulChain(c,source,x,y,t,caught=false){
   const dx=x-source.x,dy=y-source.y,len=Math.hypot(dx,dy);
   c.save();c.translate(source.x,source.y);c.rotate(Math.atan2(dy,dx));
   const beam=new Path2D();beam.moveTo(0,0);beam.lineTo(len,0);
-  stroke(c,beam,"#19deff42",12);stroke(c,beam,"#061323",6);
+  stroke(c,beam,"#ef004954",12);stroke(c,beam,"#220912",6);
   const links=new Path2D();
   for(let j=7;j<len-8;j+=11){
     links.moveTo(j+7,0);links.ellipse(j,0,7,j%2?3.5:1.6,0,0,tau);
   }
-  stroke(c,links,"#2786ad",3.3);
-  stroke(c,links,"#bffaff",1.35);
+  stroke(c,links,"#b30a33",3.3);
+  stroke(c,links,"#ff8195",1.35);
   c.setLineDash([6,36]);c.lineDashOffset=(caught?1:-1)*t*174;
-  stroke(c,beam,"#efffff",2);c.setLineDash([]);
-  c.translate(len,0);glow(c,0,0,37,"#14dfffb0");
+  stroke(c,beam,"#ffdee0",2);c.setLineDash([]);
+  c.translate(len,0);glow(c,0,0,37,"#f2003db0");
   if(source.crescent){
     c.rotate(Math.PI*.5+(caught?.45:0));
     c.drawImage(source.crescent,-20,-20,40,40);
   }else{
-    c.fillStyle="#00aecc";c.fill(hook);
-    stroke(c,hook,"#d4ffff",2);
+    c.fillStyle="#bc0b2d";c.fill(hook);
+    stroke(c,hook,"#ffccd4",2);
   }
   c.restore();
   if(caught){
     c.save();c.translate(x,y);c.rotate(t*5);
-    for(let i=0;i<3;i++){c.rotate(tau/3);ring(c,36,"#4afaff",3,0,1.58)}
+    for(let i=0;i<3;i++){c.rotate(tau/3);ring(c,36,"#ff2342",3,0,1.58)}
     c.restore();
   }
 }

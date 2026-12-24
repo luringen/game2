@@ -9,7 +9,7 @@ import {bounty,campaignProgress,campaignImpact} from "./campaign-feedback.js";
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export const kits={};
 for(const [key,color] of [
-  ["wick","#50ecff"],["rook","#ff596a"],["riptide","#41ecff"],
+  ["wick","#ff1745"],["rook","#ff596a"],["riptide","#41ecff"],
   ["hex","#cf89ff"],["pearl","#b5caff"],["brine","#83eeff"],["dredge","#ff6935"],
   ...fleet.map(([name,,,hex])=>[name.toLowerCase(),"#"+hex])
 ]){
@@ -23,7 +23,7 @@ for(const [key,color] of [
 }
 Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
-kits.wick.skills[0]=["Soul Scatter","Launch 7 souls in a wide 54° fan for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
+kits.wick.skills[0]=["Soul Scatter","Launch 7 souls up to 920 units in a 54° fan for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread Curse",hz:148,
   slashHelp:"15 base damage. Every third hit strikes for 160%. +10 Fury per swing that lands.",
@@ -413,7 +413,8 @@ export function heroEvent(g,m){
       f.recoil=8;f.voidAt=g.time;
       if(f.isPlayer){
         g.shake=4;
-        if(m.look!=="ember"&&m.look!=="jarl"&&m.look!=="king")sfx.cue(26);
+        if(m.look==="wick")sfx.playEffect("crescent-lance");
+        else if(m.look!=="ember"&&m.look!=="jarl"&&m.look!=="king")sfx.cue(26);
       }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
@@ -428,7 +429,7 @@ export function heroEvent(g,m){
       }else if(m.look==="ember"&&m.slot==="r"){
         sfx.infernoLance();
       }else if(m.look==="wick"&&m.slot==="e"){
-        sfx.hook(.58);
+        sfx.playEffect("hook-cast");
       }else if(m.look==="wick"&&m.slot==="q"){
         sfx.shotgun();
       }
@@ -440,8 +441,11 @@ export function heroEvent(g,m){
       sfx.pulse(k?.hz||213,.18,.045);
     }
   }else if(m.kind==="catch"||m.kind==="reel"){
-    if(f&&m.kind==="catch")f.caughtAt=g.time;
-    g.spark(m.x,m.y,"#64eaff",m.kind==="catch"?10:21);
+    if(f&&m.kind==="catch"){
+      f.caughtAt=g.time;
+      if(f.isPlayer&&f.look.key==="wick")sfx.playEffect("hook-catch");
+    }
+    g.spark(m.x,m.y,color,m.kind==="catch"?10:21);
   }else if(m.kind==="hallGate"&&f&&g.mode==="dm2"){
     f.x=f.tx=f.frameX=m.tx;f.y=f.ty=f.frameY=m.ty;
     f.segment=f.grapple=null;f.dodgeT=0;
@@ -479,7 +483,7 @@ export function heroEvent(g,m){
     if(f?.isPlayer){sfx.pulse(78,.36,.19);g.shake=3}
   }else if(m.kind==="void"){
     if(f?.look.key==="king")m={...m,matter:true,a:f.fireAngle||0};
-    else g.spark(m.x,m.y,f?.look.key==="jet"?"#caff75":"#da9cff",16);
+    else g.spark(m.x,m.y,f?.look.key==="wick"?color:f?.look.key==="jet"?"#caff75":"#da9cff",16);
   }
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);

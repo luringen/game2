@@ -141,7 +141,7 @@ export const strikeFragment=`
     float side=sat(dot(normal,normalize(vec3(-.6,.8,.42))));
     float rim=1.-smoothstep(.0,.12,min(fract(u*5.),1.-fract(u*5.)));
     float gleam=.23+side*.82+rim*.36;
-    vec3 tint=storm?ice:spell==SPLASH?vec3(.11,1.42,.84):hot;
+    vec3 tint=storm?ice:spell==SPLASH?vec3(1.48,.026,.13):hot;
     light=(tint*gleam+vec3(.5)*sq(gleam))*(1.-meta.y)*smoothstep(.0,.067,age);
     shade=.78*(1.-meta.y);
   }else if(part==5){
@@ -149,7 +149,7 @@ export const strikeFragment=`
   }else{
     float life=sat(age/.345);
     float ink=flip(burst,st,life,4.);
-    vec3 tint=storm?ice:vec3(.15,1.5,.9);
+    vec3 tint=storm?ice:vec3(1.7,.04,.16);
     light=(tint*ink*1.4+vec3(2.)*sq(ink)+tint*bell(length(st-.5)*7.))*(1.-life);
   }
 `;

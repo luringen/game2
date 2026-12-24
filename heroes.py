@@ -125,7 +125,7 @@ def rank(p,slot):
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
-SCATTER_RANGE, SCATTER_HALF_ANGLE, SCATTER_RADIUS = 460, 27*pi/180, 9
+SCATTER_RANGE, SCATTER_HALF_ANGLE, SCATTER_RADIUS = 920, 27*pi/180, 9
 DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
 BURST_PIRATES = frozenset(("king","jarl","wick","ember"))

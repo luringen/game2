@@ -43,14 +43,34 @@ export function drawEmber(c,f,t,flash){
   if(emberPortrait.naturalWidth)c.drawImage(emberPortrait,-36,-48,72,72);
   return {x:0,y:0};
 }
-export const wickPortrait=new Image();
-wickPortrait.src="img/wick-face.png";
+// Cache the same black steel and ruby treatment for the HUD and roster.
+const wickFace=new Image();
+export let wickPortrait=wickFace;
+wickFace.onload=()=>{
+  const art=document.createElement("canvas");
+  art.width=wickFace.naturalWidth;
+  art.height=wickFace.naturalHeight;
+  const pen=art.getContext("2d");
+  pen.drawImage(wickFace,0,0);
+  const image=pen.getImageData(0,0,art.width,art.height),p=image.data;
+  for(let i=0;i<p.length;i+=4){
+    const r=p[i],g=p[i+1],b=p[i+2];
+    const mask=Math.max(0,Math.min(1,(Math.min(g,b)-r-14)/60));
+    const steel=(r*.3+g*.55+b*.15)*(.53+.33*g/255)*(1-mask);
+    p[i]=steel+mask*g*1.12;
+    p[i+1]=steel*.93+mask*(r*.54+g*.045);
+    p[i+2]=steel*1.04+mask*(r*.55+b*.19);
+  }
+  pen.putImageData(image,0,0);
+  wickPortrait=art;
+};
+wickFace.src="img/wick-face.png";
 let wick;
 let wickLoad;
 export const wickReady=()=>wickLoad??=makeCaptain("wick",{}).then(fn=>wick=fn).catch(console.warn);
 export function drawWick(c,f,t,flash){
   if(wick)return wick(c,f,t,null,flash);
-  if(wickPortrait.naturalWidth)c.drawImage(wickPortrait,-36,-48,72,72);
+  if(wickPortrait.width)c.drawImage(wickPortrait,-36,-48,72,72);
   return {x:0,y:0};
 }
 let render;

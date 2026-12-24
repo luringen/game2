@@ -125,6 +125,14 @@ assert.equal(sent[0].slot,"r");
 assert.equal(sent[0].d,500);
 assert.equal(sent[0].a,Math.atan2(400,-300));
 console.log("Wick aim and Ghoststep cast audio OK");
+heard.length=0;
+for(const f of [remote,player]){
+  for(const slot of ["r","e"])heroEvent(g,{kind:"cast",id:f.id,look:"wick",slot,a:0,x:0,y:0});
+  assert.deepEqual(heard,f.isPlayer?[["playEffect","crescent-lance"],["playEffect","hook-cast"]]:[]);
+  for(const kind of ["catch","reel"])heroEvent(g,{kind,id:f.id,look:"wick",x:0,y:0});
+}
+assert.deepEqual(heard.map(([,clip])=>clip),["crescent-lance","hook-cast","hook-catch"]);
+heard.length=0;
 
 heard.length=sent.length=0;
 player.look={key:"ember"};

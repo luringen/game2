@@ -89,7 +89,7 @@ function portraitArt(r){
     return portraits.get(form);
   }
   if(r.look.key==="ember"&&emberPortrait.naturalWidth)return emberPortrait;
-  if(r.look.key==="wick"&&wickPortrait.naturalWidth)return wickPortrait;
+  if(r.look.key==="wick"&&wickPortrait.width)return wickPortrait;
   if(r.look.key==="rift"&&riftPortrait.naturalWidth)return riftPortrait;
   // Refresh the cached preview when the asynchronous 3D model is ready.
   const key=r.look.key==="jarl"&&stormRenderer ? stormRenderer : r.look;
@@ -313,6 +313,7 @@ function lobbyTitle(c,w){
 // surrounds once instead of building gradients and bloom every frame.
 const medallions=new Map();
 export function skillArt(c,a,i,x,y,hero,col){
+  if(hero==="wick"&&!a.locked)col=kits.wick.color;
   if(hero==="jarl"&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
   const key=a.icon||a.id;
   const stamp=key+col;

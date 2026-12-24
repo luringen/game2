@@ -324,6 +324,9 @@ export class Sfx {
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
         ["dragon-breath","ember/dragon-breath.wav"],
         ["soul-prison","wick/soul-prison.wav"],
+        ["crescent-lance","wick/crescent-lance.wav"],
+        ["hook-cast","wick/hook-cast.wav"],
+        ["hook-catch","wick/hook-catch.wav"],
         ["thunderpiercer","attacks/thunderpiercer.wav"],
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])

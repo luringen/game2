@@ -33,8 +33,8 @@ export function soulFire(c,motion,f,front,calm){
   if(f.previewRim)c.globalAlpha*=.48;
   c.globalCompositeOperation="lighter";
   if(!front){
-    nimbus(c,hx,hy-8,32,"#4599ff78");
-    nimbus(c,tx,ty-6,29,"#239eff97");
+    nimbus(c,hx,hy-8,32,"#dc002e94");
+    nimbus(c,tx,ty-6,29,"#fa003592");
   }
   c.globalAlpha*=front?.47:.68;
   // Curl each tongue in a different phase, with the root tucked under the coat.
@@ -53,9 +53,9 @@ export function soulFire(c,motion,f,front,calm){
     const curl=4.5*Math.sin(phase);
     c.save();c.translate(x,y);
     const ink=c.createLinearGradient(0,4,bend,top);
-    ink.addColorStop(0,"#0946b300");ink.addColorStop(.33,"#208effb5");
-    ink.addColorStop(.72,"#38dfffba");ink.addColorStop(1,"#288fff12");
-    for(const color of [ink,"#88faff91"]){
+    ink.addColorStop(0,"#59001900");ink.addColorStop(.33,"#e2002db5");
+    ink.addColorStop(.72,"#ff163dbf");ink.addColorStop(1,"#ec073012");
+    for(const color of [ink,"#ff626a91"]){
       c.fillStyle=color;c.beginPath();c.moveTo(-width,0);
       c.bezierCurveTo(-width+curl,top*.46,bend-width*1.6-curl,top*.57,bend,top);
       c.bezierCurveTo(bend-width*.63-curl,top*.57,width+curl,top*.62,width,0);
@@ -65,7 +65,7 @@ export function soulFire(c,motion,f,front,calm){
     c.restore();
     if(!calm&&!front&&i%3===0){
       const age=(t*1.22+i*.27)%1;
-      c.fillStyle="#a5eeee";c.fillRect(x+side*5+bend*age,y-21*age,1.3*(1-age),2*(1-age));
+      c.fillStyle="#ff8992";c.fillRect(x+side*5+bend*age,y-21*age,1.3*(1-age),2*(1-age));
     }
   }
   c.restore();

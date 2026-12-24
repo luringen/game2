@@ -113,12 +113,12 @@ export const streamFragment=`
       light=ice*bell((u-.5)*4.)*bell(v*2.)*sin(meta.y*TAU*.5)*1.25;
     }
   }else if(part<=5){
-    vec3 soul=vec3(.035,1.26,.78),aqua=vec3(.12,.76,1.46);
+    vec3 soul=vec3(1.63,.028,.14),ruby=vec3(.98,.006,.12);
     if(part==3){
       float n=flow(vec2(7.*u+t*5.+meta.z,v*2.+meta.y*3.));
       float d=abs(v+(n-.5)*.49);
       float wisp=(1.-u)*(1.-smoothstep(.56,.98,u));
-      vec3 tint=mix(aqua,soul,meta.z);
+      vec3 tint=mix(ruby,soul,meta.z);
       light=tint*(bell(d*2.1)*(.46+n)+bell(d*7.)*.6)*wisp;
       shade=.34*wisp*bell(d*1.61);
     }else if(part==4){
@@ -127,9 +127,9 @@ export const streamFragment=`
       float shell=1.-smoothstep(.47,.59,d);
       float eye=length(vec2((q.x-.28)*.83,abs(q.y)-.175+.28*(q.x-.28)));
       float slit=1.-smoothstep(.082,.144,eye);
-      light=(soul*(.7+bell((d-.46)*14.))+vec3(.51,.89,.82)*bell(d*3.))*
+      light=(soul*(.7+bell((d-.46)*14.))+vec3(1.15,.22,.21)*bell(d*3.))*
           (shell*(1.-slit)+.4*bell(2.2*d));
-      light+=aqua*bell((d-.56)*10.)*.56+vec3(.56,1.05,.74)*bell((d-.42)*18.);
+      light+=ruby*bell((d-.56)*10.)*.56+vec3(1.2,.19,.28)*bell((d-.42)*18.);
       shade=shell;
     }else light=soul*bell((u-.5)*4.)*bell(v*2.)*sin(meta.y*TAU*.5);
   }else{

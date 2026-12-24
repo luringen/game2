@@ -1586,21 +1586,22 @@ class Deathmatch(TestCase):
         p=self.wick
         for side,v in ((-1,self.hex),(1,self.pearl)):
             v.update(x=p["x"]+390,y=p["y"]+side*199)
-        self.rook.update(x=p["x"]+540)
+        self.rook.update(x=p["x"]+980)
         targets=(self.hex,self.pearl,self.rook)
         before=[v["hp"] for v in targets]
         self.sim.cast(p,"q",0)
-        self.advance(10)
+        self.advance(20)
         self.assertEqual([hp-v["hp"] for hp,v in zip(before,targets)],[7,7,0])
         self.assertFalse(self.sim.shots)
 
     def test_scatter_at_range(self):
         p,v=self.wick,self.rook
-        v.update(x=p["x"]+320,y=p["y"])
+        v.update(x=p["x"]+880,y=p["y"])
         self.hex.update(y=p["y"]+400)
         self.pearl.update(y=p["y"]+500)
         self.sim.cast(p,"q",0)
-        self.advance(8)
+        self.assertEqual([s["left"] for s in self.sim.shots],[920]*7)
+        self.advance(18)
         self.assertEqual(v["hp"],136-7)
 
     def test_scatter(self):

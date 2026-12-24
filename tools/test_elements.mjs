@@ -28,6 +28,18 @@ assert.equal(live.lances.length,1);
 assert.equal(live.volleys.length,1);
 assert.equal(live.volleys[0].n,7);
 assert.equal(live.volleys[0].shots[0],145);
+const farShots=[-27,0,27].map((deg,i)=>{
+  const a=deg*Math.PI/180;
+  return [20+i,3,"wick","buck",920*Math.cos(a),920*Math.sin(a),a];
+});
+const [far]=collectElements({...g,battle:{shots:farShots}},null,
+  ([id,owner,,,x,y,a])=>({id,owner,x,y,a,source:wick}),2.4,.7).volleys;
+assert.equal(far.n,3);
+for(let i=0;i<far.n*4;i+=4){
+  const {x,y,width,height}=far.frame;
+  assert.ok(far.shots[i]+x>150&&far.shots[i]+x<width-40);
+  assert.ok(Math.abs(far.shots[i+1])+50<Math.min(y,height-y));
+}
 g.battle.shots.pop();
 g.battle.zones[1][5]=.05;
 g.heroFX=[{kind:"cinderfall",id:2,x:250,y:170,r:128,start:1},
