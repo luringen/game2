@@ -26,7 +26,7 @@ uniform vec2 storm;
 
 void main(){
   mat4 skin=mat4(0.);
-  for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
+  for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
   handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
   vec3 local=rest;
@@ -145,19 +145,36 @@ void main(){
     float lava=smoothstep(.22,.62,base.r-base.b)*smoothstep(.15,.55,base.r);
     lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
     lit+=rim*vec3(.12,.046,.026);
+  }else if(storm.y==-1.){
+    // Both Reavers use the same etched mask in bind space. Red crystal and
+    // inlays carry the enchantment, while the cutting steel stays wine-dark.
+    float luma=dot(base,vec3(.31,.53,.16));
+    float rune=smoothstep(.15,.43,base.r-max(base.g,base.b))*smoothstep(.32,.68,base.r);
+    float bevel=smoothstep(.24,.51,luma)*(1.-smoothstep(.08,.31,base.r-base.b));
+    float flow=.5+.5*sin(4.3*storm.x-8.*rest.z+5.*rest.x);
+    float charge=.75+.21*flow+.39*light.y;
+    vec3 wine=vec3(.058,.002,.023)+luma*vec3(.76,.035,.18);
+    vec3 steel=wine*(.59+.69*smoothstep(-.65,.91,key));
+    steel+=vec3(.61,.33,.41)*glint+.22*rim*vec3(.97,.23,.48);
+    steel+=vec3(.12,.95,.6)*charge*smoothstep(.70,.96,luma);
+    lit=mix(lit*vec3(.81,.59,.65),steel,bevel);
+    vec3 jewel=vec3(.005,.94,.52)*charge*base.r+vec3(.43,.88,.62)*base.g;
+    lit=mix(lit,jewel,rune);
+    lit+=vec3(.01,.43,.25)*rim*rim*charge*smoothstep(.14,.55,rest.z);
+  }else if(storm.y==0.){
+    float vein=smoothstep(.17,.48,base.r-max(base.g,base.b));
+    float surge=.58+.24*sin(storm.x*3.2-rest.z*3.)+.36*light.y;
+    lit*=vec3(1.,.86,.94);
+    lit+=vec3(.52,.01,.065)*vein*surge;
+    lit+=vec3(.015,.39,.25)*rim*rim*(.7+.3*sin(3.2*storm.x+rest.z*4.));
   }else if(storm.y<2.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
     lit+=metal*vec3(.36,.25,.12)*polish;
     float ember=smoothstep(.22,.57,base.r-max(base.g,base.b))*smoothstep(.42,.85,base.r);
     float pulse=.55+.3*sin(6.*storm.x-11.*rest.z)+.68*light.y;
-    float runes=storm.y==-2.?.12:storm.y<0.?1.:smoothstep(.46,.59,rest.z);
+    float runes=storm.y==-2.?.12:1.;
     lit+=ember*runes*pulse*vec3(.76,.12,.06);
-    if(storm.y==0.){
-      float cheek=(1.-smoothstep(.105,.18,abs(rest.x)))*(1.-smoothstep(-.125,-.09,rest.y));
-      float eye=cheek*smoothstep(.525,.552,rest.z)*(1.-smoothstep(.62,.67,rest.z));
-      lit+=eye*ember*vec3(.85,.21,.03);
-    }
   }
   // Cool skylight separates the shaded silhouette from the dark decks.
   float sky=max(0.,dot(N,normalize(vec3(.75,.49,-.38))));
@@ -318,7 +335,7 @@ function sole(c,pose,i,x,a){
 // Project the current skinned silhouette onto the receiver. This inexpensive
 // contact pass follows changes of stance, weapons and facing at full frame rate.
 let shadeMask;
-function castShadow(c,canvas,wraith,lounge,lift,field){
+function castShadow(c,canvas,size,lounge,lift,field){
   if(!shadeMask){
     const mask=document.createElement("canvas");
     mask.width=mask.height=160;
@@ -333,7 +350,6 @@ function castShadow(c,canvas,wraith,lounge,lift,field){
   shadeMask.globalCompositeOperation="source-in";
   shadeMask.fillStyle=lounge?"#100a10":"#020410";
   shadeMask.fillRect(0,0,res,res);
-  const size=wraith?208:156;
   c.save();
   c.translate(2,20);
   // A second, slightly sheared silhouette softens the penumbra away
@@ -420,7 +436,8 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
+    if(profile.dual&&p.weapon)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,2);
+    else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
   // Render the actual crescent once, face-on, to launch its spectral
   // counterpart on the chain without loading a second weapon asset.
@@ -446,7 +463,7 @@ export async function makeCaptain(hero,game){
     const turn=Math.min(1,Math.max(0,spinAge/.4));
     const a=(f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
     const motion=move(f,t,a);
-    const {pose,power,tip,leap,cut,glide=0}=motion;
+    const {pose,power,tip,leap,cuts,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
     const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
     const depth=profile.pistol?submersion(f,t):0;
@@ -457,7 +474,9 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
-    const zoom=f.previewRim?1.625:1;
+    // Both Reavers must clear the offscreen target during the overhead
+    // stroke. The matching inverse in drawImage preserves world scale.
+    const zoom=profile.dual?(f.previewRim?1.26:.84):f.previewRim?1.625:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
@@ -518,7 +537,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith,f.loungeShadow,lift,f.harborLight);
+    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
     if(ghost&&glide<1&&!leap&&!depth&&!f.airborne&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a);
@@ -527,7 +546,7 @@ export async function makeCaptain(hero,game){
     if(lantern)soulFire(c,motion,f,false,game.calm);
     if(form)astral(c,motion,false,game.calm,form);
     const armed=hero==="ghoststep"&&!f.unarmed;
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
+    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,false);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
@@ -546,7 +565,7 @@ export async function makeCaptain(hero,game){
       if(black)shadowPool(c,f,t,depth,true);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
+    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(form)astral(c,motion,true,game.calm,form);
     c.restore();
@@ -574,7 +593,10 @@ export async function makeCaptain(hero,game){
       c.restore();
     }
     // Keep the health bar clear of the head and the raised blade.
-    if(ghost)tip.headroom=42.46*leap+36*motion.raise+1.46*lift;
+    if(ghost){
+      const clearance=profile.dual?69-27*Math.sin(a):36;
+      tip.headroom=42.46*leap+clearance*motion.raise+1.46*lift;
+    }
     return tip;
   };
 }

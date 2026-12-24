@@ -303,26 +303,34 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
       continue;
     }
-    for(const slot of ["a","s","e","q","r"]){
-      let last;
+    for(const slot of ["a","s","e","q","r","move"]){
+      const last=[];
       for(let frame=0;frame<fps*1.15;frame++){
         const t=frame/fps;
         const {pose}=move({riftCast:{slot,time:0},walkX:1,gait:1,runWeight:1,stride:t*17},t,Math.PI/2);
         assert.ok(pose.every(Number.isFinite));
-        const weapon=pose.length-16;
+        assert.equal(pose.length,(joints+2)*16);
         for(const side of ["Right","Left"]){
           const palm=point(pose,index(side+"Hand"),anchors[side+"Hand"]);
-          const offset=side==="Right"?profile.span:-profile.span;
-          assert.ok(dist(palm,point(pose,weapon,[0,0,-grip+offset]))<1e-5);
+          const weapon=(joints+(side==="Right"?0:1))*16;
+          assert.ok(dist(palm,point(pose,weapon,[0,0,-grip]))<1e-5);
           assert.ok(dist(palm,point(pose,index(side+"ForeArm"),anchors[side+"Hand"]))<1e-5);
+          const blade=point(pose,weapon,[0,0,.94]),end=point(pose,weapon,[0,0,-.94]);
+          assert.ok(Math.abs(dist(blade,end)-1.88*profile.scale)<1e-5);
+          if(last[weapon])assert.ok(dist(blade,last[weapon])*fps<65);
+          last[weapon]=blade;
         }
-        const blade=point(pose,weapon,[0,0,.94]),end=point(pose,weapon,[0,0,-.94]);
-        assert.ok(Math.abs(dist(blade,end)-1.88*profile.scale)<1e-5);
-        if(last)assert.ok(dist(blade,last)*fps<65);
-        last=blade;
       }
     }
     const previousStrike={slot:"a",time:0};
+    for(const side of [-1,1]){
+      const wield=t=>move({riftCast:{...previousStrike,side}},t,0);
+      const start=wield(.10).socket,end=wield(.23).socket;
+      assert.ok(start[2]-end[2]>1.45&&Math.abs(start[0]-end[0])<.9,"vertical axe arc");
+      const {cuts}=wield(.18);
+      assert.equal(cuts[side<0?0:1],1);
+      assert.equal(cuts[side<0?1:0],0);
+    }
     const chop=t=>move({riftCast:previousStrike},t,0).socket;
     assert.ok(chop(.10)[2]>chop(.18)[2]+.5&&chop(.18)[2]>chop(.23)[2]+.3);
     assert.ok(dist(chop(.425),move({},.425,0).socket)<1e-5,"ready before next chop");

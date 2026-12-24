@@ -40,21 +40,19 @@ void main(){
   vec3 light=vec3(.072,.004,.031)*inside*(.49+fog)+
     vec3(.35,.008,.102)*heart*(.76+.56*fog+.29*charge);
   light+=vec3(.102,.014,.046)*fog*fog*inside;
-  if(field.w>0.){
-    // The bright cutting front sweeps across the strike direction at 180 ms.
-    // Its trailing fan turns with the body. Never draw a full aura for M1.
-    float angle=atan(p.y,p.x+.00001);
-    float sweep=mix(1.3,-1.3,smoothstep(.103,.257,t));
-    float along=angle-sweep;
-    float tail=1.-smoothstep(.0,1.96,along);
-    float start=smoothstep(.091,.163,t)*(1.-smoothstep(.207,.32,t));
-    float opening=smoothstep(-.17,.085,along)*tail*start*(1.-smoothstep(1.08,1.44,abs(angle)));
-    float lip=.934+.043*fog-.073*along;
-    float inner=bell((r-lip+.1)*5.);
-    float flash=bell(6.*along)*bell((r-lip+.08)*7.);
-    float cut=bell((r-lip)*47.);
-    vec3 energy=vec3(.83,.045,.112)*inner*(.68+fog)+vec3(1.32,.68,.44)*(flash+cut*.71);
-    result=vec4(energy*.25*opening,.46*inner*opening);
+  if(abs(field.w)>.5){
+    // A downward cut leaves a short forward fissure under the active hand.
+    // The muted radial impact still covers the server's 0.38*pi half-angle.
+    float sector=smoothstep(.34,.405,polar.x)*(1.-smoothstep(.97,1.,r));
+    float strength=smoothstep(.145,.18,t)*(1.-smoothstep(.191,.32,t));
+    float reach=.32+.64*smoothstep(.147,.215,t);
+    float side=p.y+field.w*(.18-.12*p.x)+.055*(a.b-b.b);
+    float line=bell(side*37.)+.32*bell(side*11.);
+    float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
+    float splash=bell((r-reach+.065)*13.)*(.25+fog);
+    vec3 wine=vec3(.69,.013,.105)*(splash+.29*fog);
+    vec3 emerald=vec3(.09,.97,.56)*streak*(.7+fog);
+    result=vec4((wine+emerald)*.25,.25*splash+.17*streak)*strength*sector;
     return;
   }
   // Long scarlet tongues curve up from the perimeter. The wisps flow
@@ -132,7 +130,7 @@ export function makeAuraEmitter(gl){
     gl.useProgram(program);gl.bindVertexArray(null);
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     gl.uniform4f(timing,calm?0:fx.time,fx.charge,fx.release,calm?0:1);
-    gl.uniform4f(field,Math.max(.009,2.1/fx.r),fx.slot==="r"?140/fx.r:0,fx.enemy?1:0,fx.slot==="a"?1:0);
+    gl.uniform4f(field,Math.max(.009,2.1/fx.r),fx.slot==="r"?140/fx.r:0,fx.enemy?1:0,fx.side||0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(!calm&&fx.slot!=="a"&&detail>0){
       gl.enable(gl.BLEND);
@@ -149,17 +147,17 @@ const decay={q:.39,e:.43,r:.56};
 export function collectAuras(g,view){
   const batch=[];
   const age=Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time)));
-  function add(id,slot,x,y,r,charge,release,time,a=0){
+  function add(id,slot,x,y,r,charge,release,time,a=0,side=0){
     if(view&&(Math.abs(x-view.camX)>view.halfW+r*1.25||Math.abs(y-view.camY)>view.halfH+r*1.25))return;
     const owner=g.fighters.find(f=>f.id===id);
     const enemy=g.place!=="hub"&&id!==g.netId&&!(owner?.team&&owner.team===g.player?.team);
-    batch.push({slot,x,y,r,a,extent:r*1.25,enemy,charge,release,time});
+    batch.push({slot,x,y,r,a,extent:r*1.25,enemy,charge,release,time,side});
   }
   if(!g.calm)for(const f of g.fighters){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     const seconds=g.time-cast.time;
-    if(seconds>.09&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a);
+    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.side||-1);
   }
   for(const z of g.battle.zones){
     const [id,kind,x,y,r,left]=z;

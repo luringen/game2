@@ -60,46 +60,42 @@ export const profiles={
   wraith:{locomotion:"ground",wraith:true,bodyScale:1},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
-  ghoststep:{locomotion:"ground",grip:.295,span:.213,tip:.78,scale:1.23},
+  ghoststep:{locomotion:"ground",dual:true,grip:.342,tip:.78,scale:1.4},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"vortex"}
 };
 
-// Contact time comes from the same wind-up as the server. Separate the
-// diagonal chop, rising uppercut and two overhead impacts into distinct arcs.
+// Wind-up and contact use the server clock. Blend the hand bias along with
+// the pose so cancelling a single chop into a double strike stays continuous.
 function action(cast,t){
   const slot=cast?.slot,age=t-(cast?.time??-10);
   const wind=cast?.duration||impact[slot]||.25;
   if(slot==="move"){
     const surge=ease(age/.055)*(1-ease((age-wind+.045)/.17));
-    return {draw:0,strike:surge,twist:-.34*surge,sweep:.48*surge,pitch:-.22*surge,
-      raise:0,height:.08*surge,tuck:.42*surge,leap:0,land:0,cut:0};
+    return {draw:0,strike:surge,twist:-.24*surge,bias:0,charge:surge,
+      raise:0,tuck:.42*surge,leap:0,land:0,cut:0};
   }
   if(slot==="a"){
-    // Load the back leg, carry the axe through the aim at 180 ms, then
-    // let the heavy head pull the shoulders around before the next swing.
+    // Alternate arms. Drive the head down through the aim at 180 ms.
     const pull=ease(age/.082),turn=ease((age-wind+.098)/.16);
     const draw=pull*(1-turn),strike=turn*(1-ease((age-.25)/.174));
     const load=pulse(age,.008,.102,.164),brace=pulse(age,.122,.215,.352);
-    return {draw,strike,twist:-.72*draw+.96*strike,sweep:-.32*draw+2.42*strike,
-      pitch:.87*draw-.80*strike,raise:.91*draw,height:.37*draw-.13*strike,
+    const side=cast.side||-1;
+    return {draw,strike,twist:side*(.42*draw-.35*strike),bias:side*(draw+strike),
+      charge:0,raise:.91*draw,
       tuck:.5*load+.94*brace,leap:0,land:0,cut:pulse(age,.084,wind,.28)};
   }
-  const overhead=slot==="r"||slot==="e",rise=slot==="q";
+  const overhead=slot==="r"||slot==="e";
   const prep=wind-Math.min(.17,wind*.49);
   const release=ease((age-prep)/(wind-prep+(overhead?.02:.06)));
   const draw=ease(age/prep)*(1-release);
   const strike=release*(1-ease((age-wind-.065)/.36));
-  const strength=slot==="s"?.78:1;
+  const strength=slot==="s"?.63:overhead?1:.84;
   return {
-    draw,strike,
-    twist:(overhead?-.42:rise?-.55:-.62)*draw+(overhead?.4:rise?.69:1.04)*strike,
-    sweep:overhead?.28*draw+1.39*strike:rise?.24*draw+1.22*strike:strength*(-.52*draw+2.06*strike),
-    pitch:overhead?1.13*draw-.51*strike:rise?-.57*draw+.84*strike:.27*draw-.25*strike,
-    raise:overhead?draw:0,
-    height:overhead?.43*draw-.18*strike:rise?-.21*draw+.29*strike:.11*draw+.02*strike,
-    tuck:rise?draw:overhead?strike:.5*strike,
+    draw:strength*draw,strike:strength*strike,bias:0,charge:0,
+    twist:-.13*draw+.14*strike,raise:strength*draw,
+    tuck:overhead?strike:.5*strike,
     leap:slot==="e"?pulse(age,0,wind*.48,wind):0,
     land:slot==="e"?pulse(age,wind-.055,wind+.055,wind+.29):0,
     cut:pulse(age,prep,wind,wind+.15)
@@ -261,8 +257,7 @@ function vortexRig(anchors){
   };
 }
 
-// Solve elbows outward from the chest. The shaft drives both palms, so even
-// the pommel moves through the entire arc without separating from the glove.
+// Solve elbows outward from the chest, keeping each palm on its grip.
 function reach(pose,limb,shoulder,palm,yaw){
   const {sign,arm,fore,hand,upperArm,lowerArm}=limb;
   const delta=sub(palm,shoulder),axis=unit(delta);
@@ -293,7 +288,7 @@ export function rigFor(anchors,profile){
   if(profile.locomotion==="vortex")return vortexRig(anchors);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
-  const pose=new Float32Array(weapon+16);
+  const pose=new Float32Array(weapon+(profile.dual?32:16));
   const ids=(...names)=>names.map(n=>bones.indexOf(n)*16);
   const chest=ids("Spine","Head","Hair","Scarf"),hips=ids("Hips","Coat");
   const rifle=ids("Rifle");
@@ -346,7 +341,7 @@ export function rigFor(anchors,profile){
       ease(spectralAge/.15)*(1-ease((spectralAge-3)/.25)):0;
     const planted=1-glide;
     const land=Math.max(f.land||0,motion.land)*planted;
-    const charging=f.riftCast?.slot==="move"?strike:0;
+    const charging=motion.charge;
     const phase=f.stride||0,rush=(f.lunge||0)*planted,turn=f.turnLean||0;
     const grounded=planted*(1-.92*rush)*(1-leap)*(1-.9*land)*(f.airborne?0:1);
     const g=Math.max(f.gait||0,charging)*grounded,run=Math.max(f.runWeight||0,charging);
@@ -568,51 +563,47 @@ export function rigFor(anchors,profile){
       return {pose,power:cast,cut:0,leap:0,raise:0,socket,
         tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
     }
-    const az=.095+.11*counter+.075*sway-.13*turn+motion.sweep;
-    const tilt=.32+.043*breath+.075*pass+motion.pitch;
-    const u=Math.cos(az),v=Math.sin(az),h=Math.cos(tilt),k=Math.sin(tilt);
-    const roll=.26+.085*step-(f.riftCast?.slot==="a"?.38:.87)*cut,cr=Math.cos(roll),sr=Math.sin(roll);
-    const ax=[k*u,k*v,h],ay=[-v,u,0],azimuth=[-u*h,-v*h,k];
-    const center=point(chest[0],[.01-.18*motion.raise,-.482-.038*cut,-.049+.032*pass+motion.height]);
-    // Carry the axe clear of the lead knee as the shoulders pitch down.
-    center[1]-=.17*dash;
-    center[2]+=.28*dash;
-    // Pull the grip back within reach of both shoulders without changing
-    // the blade angle, hand spacing, or the scale of the weapon.
-    for(const limb of limbs)limb.shoulder=point(chest[0],limb.arm);
-    for(let i=0;i<3;i++)for(const {shoulder,sign} of limbs){
-      const offset=profile.span*profile.scale*sign;
-      const delta=center.map((x,j)=>x-shoulder[j]-offset*azimuth[j]);
-      const d=Math.hypot(...delta);
-      if(d>.698)for(let j=0;j<3;j++)center[j]-=delta[j]*(1-.698/d);
-    }
-    for(let j=0;j<3;j++){
-      pose[weapon+j]=profile.scale*(cr*ax[j]+sr*ay[j]);
-      pose[weapon+j+4]=profile.scale*(cr*ay[j]-sr*ax[j]);
-      pose[weapon+j+8]=profile.scale*azimuth[j];
-      pose[weapon+j+12]=center[j]+pose[weapon+j+8]*profile.grip;
-    }
+    // The last two matrices instance the same Reaver mesh. Each shaft lies
+    // in its own vertical cutting plane, with the bevel facing the deck.
+    const sockets=[],cuts=[];
     for(const limb of limbs){
-      const {sign,shoulder}=limb;
-      const palm=point(weapon,[0,0,-profile.grip-sign*profile.span]);
-      if(f.unarmed){
-        palm.splice(0,3,shift+sign*.52,-.23+.24*sign*counter,-.24-sink+.075*breath);
-      }
+      const {sign,hand,glove}=limb;
+      const blade=sign<0?weapon:weapon+16;
+      const active=1-clamp(-sign*motion.bias/(draw+strike||1));
+      const load=draw*active,slam=(strike-charging)*active;
+      const swing=sign*counter*(1-clamp(load+slam));
+      const shoulder=point(chest[0],limb.arm);
+      const palm=[
+        shoulder[0]+sign*(.238+.05*load-.166*slam+.055*charging),
+        shoulder[1]-.34-.07*load-.24*slam+.16*swing+.07*charging,
+        shoulder[2]-.416+.014*breath+.69*load+.11*slam+.042*swing+.18*charging
+      ];
+      const delta=sub(palm,shoulder),length=Math.hypot(...delta);
+      if(length>.656)for(let j=0;j<3;j++)palm[j]-=delta[j]*(1-.656/length);
       reach(pose,limb,shoulder,palm,twist);
-      if(f.unarmed){
-        for(const i of limb.glove)pose.copyWithin(i,limb.lowerArm[0],limb.lowerArm[0]+16);
-        rotate(limb.fingers,palm,0,0,sign*.31);
-      }else{
-        // Wrap the fingers before turning each glove onto the handle.
-        const {hand,glove}=limb;
-        rotate(limb.fingers,hand,0,0,sign*1.52);
-        rotate(glove,hand,-sign*1.45,0,sign*.18);
-        rotate(glove,hand,az,-.84,tilt,...sub(palm,hand));
+      const spread=sign*(.43-.17*load-.34*slam+.12*charging+.05*swing)+.025*sway;
+      const tilt=.34+.04*breath-.14*swing+.82*load-.62*slam+.18*charging;
+      const u=Math.sin(spread),v=Math.cos(spread),h=Math.cos(tilt),k=Math.sin(tilt);
+      const roll=sign*(.44-.33*slam),cr=Math.cos(roll),sr=Math.sin(roll);
+      const edge=[-u*k,v*k,h],normal=[-v,-u,0],shaft=[u*h,-v*h,k];
+      for(let j=0;j<3;j++){
+        pose[blade+j]=profile.scale*(cr*edge[j]+sr*normal[j]);
+        pose[blade+j+4]=profile.scale*(cr*normal[j]-sr*edge[j]);
+        pose[blade+j+8]=profile.scale*shaft[j];
+        pose[blade+j+12]=palm[j]+pose[blade+j+8]*profile.grip;
       }
+      if(f.unarmed){
+        for(const i of glove)pose.copyWithin(i,limb.lowerArm[0],limb.lowerArm[0]+16);
+      }else{
+        rotate(limb.fingers,hand,0,0,sign*.91);
+        rotate(glove,hand,spread,-tilt-.25,sign*.25,...sub(palm,hand));
+      }
+      sockets.push(point(blade,[0,0,profile.tip]));
+      cuts.push(cut*active);
     }
-    const socket=point(weapon,[0,0,profile.tip]);
+    const socket=sockets[motion.bias>0?1:0];
     const [tx,ty,tz]=socket;
-    return {pose,power:Math.max(draw,strike),cut,leap,raise:motion.raise,socket,
+    return {pose,power:Math.max(draw,strike),cuts,leap,raise:motion.raise,socket,
       tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
   };
 }
