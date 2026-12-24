@@ -273,20 +273,22 @@ export function freeSeat(f,players){
   return nearest;
 }
 export function hubBlocks(plan=cabin){
-  const rangeWalls=Object.values(plan.range).map(box=>({...rect(box),noGrapple:true}));
+  // Only the competitive deck restricts anchor points.
+  const noGrapple=plan!==cabin;
+  const rangeWalls=Object.values(plan.range).map(box=>({...rect(box),noGrapple}));
   const guns=plan.gunCover?
     plan.battery.flatMap(([x,y])=>plan.gunCover.map(([u,v,w,h])=>[x+u,y+v,w,h])):
     deckGuns.map(([x,y])=>[x-36,y-57,72,114]);
   const rise=plan.freightRise??0;
   return [
-    ...(plan===cabin?HUB_MAPS:[]),...plan.sofas.map(s=>({...s,noGrapple:!!s.faceY})),
-    ...plan.tables.map(([x,y,w,h,rise])=>({x,y:y-rise,w,h:h+rise,noGrapple:x>=plan.range.north[0]})),
+    ...(plan===cabin?HUB_MAPS:[]),...plan.sofas.map(s=>({...s,noGrapple:noGrapple&&!!s.faceY})),
+    ...plan.tables.map(([x,y,w,h,rise])=>({x,y:y-rise,w,h:h+rise,noGrapple:noGrapple&&x>=plan.range.north[0]})),
     ...plan.walls.map(rect),
     ...Object.values(plan.quarter).map(rect),...rangeWalls,
     ...(plan.freight??plan.ship.cargo).map(([x,y,w,h])=>({x,y:y-rise,w,h:h+rise})),
-    {...rect(plan.ship.vault),noGrapple:true},
-    ...guns.map(b=>({...rect(b),noGrapple:true})),
-    ...deckBases.map(base=>({x:base.x-base.r,y:base.y-base.r,w:2*base.r,h:2*base.r,base,noGrapple:true}))
+    {...rect(plan.ship.vault),noGrapple},
+    ...guns.map(b=>({...rect(b),noGrapple})),
+    ...deckBases.map(base=>({x:base.x-base.r,y:base.y-base.r,w:2*base.r,h:2*base.r,base,noGrapple}))
   ];
 }
 

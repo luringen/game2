@@ -3061,7 +3061,7 @@ export class Game {
     const ship=this.place==="arena"&&this.mode==="dm";
     let nearest=steps+1,anchor=true;
     for(const box of this.blocks){
-      const r=ship||this.mode==="deck"||box.noGrapple?7:4;
+      const r=ship||this.grounded||box.noGrapple?7:4;
       const x0=box.x-r-x,x1=x0+box.w+2*r,y0=box.y-r-y,y1=y0+box.h+2*r;
       if((!dx&&(x0>0||x1<0))||(!dy&&(y0>0||y1<0)))continue;
       const enter=Math.max(1,dx?(dx>0?x0:x1)/dx:1,dy?(dy>0?y0:y1)/dy:1);
@@ -3070,7 +3070,19 @@ export class Game {
         if(circleHitsBox(x+dx*i,y+dy*i,r,box)){nearest=i;anchor=!box.noGrapple;break}
       }
     }
-    if(this.grounded&&shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7))return null;
+    if(this.place==="hub"){
+      // The rope tip stays on the last free sample, even on the curved bow.
+      // Check temporary stone walls as well as the static boxes above.
+      const stones=this.battle?.magic?.filter(z=>z[9]?.length);
+      if(stones?.length||shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
+        for(let i=1;i<nearest;i++){
+          const u=x+dx*i,v=y+dy*i;
+          if(shipContact(u,v,7)||stones?.some(z=>z[9].some(([sx,sy])=>Math.hypot(u-sx,v-sy)<28))){
+            nearest=i;break;
+          }
+        }
+      }
+    }else if(this.grounded&&shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7))return null;
     if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }

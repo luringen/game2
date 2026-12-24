@@ -46,5 +46,5 @@ def ship_layout(data):
     return cover,no_hook
 
 
-CABIN_COVER,CABIN_NO_HOOK=ship_layout(CABIN)
+CABIN_COVER,_=ship_layout(CABIN)
 DECK_COVER,DECK_NO_HOOK=ship_layout(DECK)

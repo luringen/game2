@@ -79,7 +79,8 @@ for(const [kind,x,y,width,height] of [
     assert(mesh.lights.length<=128);
     assert(mesh.vertices.every(Number.isFinite));
     assert(!blocked(559,670),"no round helm base");
-    assert(blocks.some(b=>b.x===501&&b.y===566&&b.w===116&&b.h===208&&b.noGrapple));
+    assert(blocks.some(b=>b.x===501&&b.y===566&&b.w===116&&b.h===208));
+    assert(blocks.every(b=>!b.noGrapple),"all solid lounge objects accept a grapple");
     assert(mesh.lights.some(([x,y])=>x<1030&&y>300&&y<1100));
     assert(mesh.lights.some(([x,y])=>x>=cabin.range.east[0]&&y>400&&y<1100));
     const chairs=new Set(),rangeMaterials=new Set(),deck=[],screen=[];
@@ -173,7 +174,7 @@ for(const [kind,x,y,width,height] of [
       assert(blocks.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h),"solid projected door end");
     }
     for(const [x,y,w,h] of Object.values(cabin.range)){
-      assert(blocks.some(b=>b.x===x&&b.y===y&&b.w===w&&b.h===h&&b.noGrapple));
+      assert(blocks.some(b=>b.x===x&&b.y===y&&b.w===w&&b.h===h&&!b.noGrapple));
     }
     for(const effect of [-1,-3])assert(motion.has(effect));
     assert.equal(chairs.size,cabin.sofas.length);

@@ -656,15 +656,15 @@ class Arena:
             return
         if now<p["cd"].get(slot,0):return
         if slot=="hook":
-            no_hook=self.api.CABIN_NO_HOOK if self.practice else self.api.DECK_NO_HOOK
             escaping=in_vortex(p,now)
             water=False
             for length in range(8,HOOK_RANGE+8,8):
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
-                if self.blocked(x,y,7):
-                    # The rail, statue and decorative fittings cannot anchor a hook.
-                    if water or (self.ship and (self.api.ship_contact(x,y,7) or
-                            any(self.api.circle_hits(x,y,7,b) for b in no_hook))):return
+                if self.blocked(x,y,7) or (self.practice and self.api.circle_hits(x,y,7,self.api.HUB_PORTAL)):
+                    # The lounge permits every solid surface. Retain the
+                    # competitive deck's original exclusions and water rules.
+                    if water or (self.ship and not self.practice and (self.api.ship_contact(x,y,7) or
+                            any(self.api.circle_hits(x,y,7,b) for b in self.api.DECK_NO_HOOK))):return
                     p["hook_until"]=now+length/hook_speed(p["level"])+.14
                     break
                 if self.port:

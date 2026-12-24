@@ -6,7 +6,7 @@ Use python server.py --local for loopback multiplayer with local accounts.
 import asyncio
 import heroes, harbor
 from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VAULT,
-                         CABIN_COVER, CABIN_NO_HOOK, DECK_COVER, DECK_NO_HOOK)
+                         CABIN_COVER, DECK_COVER, DECK_NO_HOOK)
 import sys
 import accounts, secrets, sqlite3
 import base64
@@ -55,6 +55,7 @@ WORLD_W, WORLD_H, WALL, RADIUS = 2440, 1344, 48, 20
 INNER_X, INNER_R = 220, 2220
 HUB_W, HUB_H = 4320, 1340
 MAP_BUTTONS = {"riviera": (2300, 324)}
+HUB_PORTAL = (MAP_BUTTONS["riviera"][0]-94, MAP_BUTTONS["riviera"][1]-32, 188, 64)
 COINS_ON = False
 HUB_SEATS=[(s["x"]+s["w"]/2+(15*s["turn"] if s["turn"] else offset),
             s["y"]+s["h"]/2+(offset if s["turn"] else 15*s["faceY"]))

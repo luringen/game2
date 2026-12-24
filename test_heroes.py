@@ -263,6 +263,19 @@ class DeckDeathmatch(TestCase):
             self.assertTrue(sim.blocked(x,y,20),(x,y))
             self.assertFalse(server.clear_shot(room,(x-195,y),(x+195,y)),(x,y))
 
+    def test_lobby_grapple_rules_do_not_change_deathmatch(self):
+        room,p=self.solo()
+        sim=room["battle"]
+        p.update(look="wick",dodge=False)
+        heroes.reset(p)
+        for x,y,a in [(350,670,0),(350,670,math.pi),(4500,670,0)]:
+            p.update(x=x,y=y)
+            sim.cast(p,"hook",a)
+            self.assertEqual(p["hook_until"],0)
+        p.update(x=1820,y=530)
+        sim.cast(p,"hook",math.pi/2)
+        self.assertGreater(p["hook_until"],sim.now)
+
     def test_reusable_health_packs_and_north_lane(self):
         room,p=self.solo()
         sim=room["battle"]
@@ -1697,16 +1710,22 @@ class Deathmatch(TestCase):
         self.assertEqual(self.rook["hp"],old-62)
         self.assertGreater(p["x"],1170)
 
-    def test_range_walls_are_not_grapple_points(self):
+    def test_lobby_grapple_anchors_on_cover_and_curved_rail(self):
         sim=heroes.Arena(server,self.room,True)
         p=self.wick
-        for x,y,a in [(4150,450,0),(3100,350,-math.pi/2),(3080,1100,math.pi/2),(2770,980,math.pi)]:
+        for x,y,a in [(4150,450,0),(3100,350,-math.pi/2),(3080,1100,math.pi/2),(2770,980,math.pi),
+                      (1820,530,math.pi/2),(350,670,0),(350,670,math.pi),(4500,670,0),
+                      (1370,-150,-math.pi/2),(3210,750,0),(2850,620,-math.pi/2)]:
             p.update(x=x,y=y,hook_until=0)
             sim.cast(p,"hook",a)
-            self.assertEqual(p["hook_until"],0)
-        p.update(x=1820,y=530)
-        sim.cast(p,"hook",math.pi/2)
-        self.assertGreater(p["hook_until"],sim.now)
+            self.assertGreater(p["hook_until"],sim.now,(x,y,a))
+            self.assertNotIn("hook",p["cd"])
+        p.update(x=2300,y=575,hook_until=0)
+        sim.cast(p,"hook",-math.pi/2)
+        self.assertAlmostEqual(p["hook_until"],sim.now+216/heroes.hook_speed(1)+.14)
+        p.update(x=1610,y=-185,hook_until=0)
+        sim.cast(p,"hook",0)
+        self.assertEqual(p["hook_until"],0)
 
     def test_training_no_pickups_or_rewards(self):
         for refit in (False,True):
