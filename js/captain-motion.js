@@ -203,7 +203,7 @@ export function shadowGlide(f,t){
 export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
-  if(profile.warlord)return twinRig(anchors,skeleton,plant,reach);
+  if(profile.warlord)return twinRig(anchors,skeleton);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);

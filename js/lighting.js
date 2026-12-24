@@ -1,5 +1,5 @@
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
-import {cycleLength,updateFootwork,windTime} from "./warlord.js";
+import {windTime} from "./warlord.js";
 import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
@@ -290,14 +290,6 @@ export function followAim(current,target,dt,tuning=gaitConfig){
   return target-Math.sign(gap)*left;
 }
 const impactHold={s:.2,q:.43,e:.55,r:.7};
-// Closed-form critically damped response for a constant target over dt.
-function followAxis(f,position,velocity,target,rate,decay,dt){
-  const error=(f[position]||0)-target,v=f[velocity]||0;
-  const impulse=(v+rate*error)*dt;
-  f[position]=target+(error+impulse)*decay;
-  f[velocity]=(v-rate*impulse)*decay;
-}
-
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
@@ -326,9 +318,8 @@ export function animateCrew(f,dt,time,zoom=.8){
     }
     f.stepSpeed=0;f.hipTrail=0;
     if(lord){
-      f.reaverFeet=null;
-      f.footVX=f.footVY=f.walkVX=f.walkVY=0;
-      f.bladeYaw=f.bladeYawRate=f.bladePitch=f.bladePitchRate=0;
+      f.deckContact=null;
+      f.backpedal=f.sprint=0;
     }
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
@@ -351,10 +342,13 @@ export function animateCrew(f,dt,time,zoom=.8){
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
   const palm=(f.look?.key==="jarl"||f.look?.key==="king")&&time-f.firedAt<.115&&f.fireAngle!=null;
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
+  // Convert rendered deck travel into the actor's foreshortened plane.
+  // Follow the feet while running, then face the cursor for the strike.
+  const travel=lord&&d>dt*4?Math.atan2(dy/.484,dx):a;
   const aim=f.look?.key==="wraith"&&time-f.spinAt<.4?f.spinAim??a:
     f.look?.key==="wraith"&&time-f.swordAt<.26?f.swordAim:exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
     hold?cast.a:volley&&time<volley.until?volley.a:
-    tether?Math.atan2(tether.y-f.y,tether.x-f.x):a;
+    tether?Math.atan2(tether.y-f.y,tether.x-f.x):travel;
   const turning=lord&&!hold?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
   f.visualAim=followAim(previous,aim,dt,turning);
   const turn=f.visualAim-previous;
@@ -381,7 +375,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const target=speed;
   const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*(harbor?pose.stepRate:20)));
   f.stepSpeed=(f.stepSpeed??0)+delta;
-  const gait=Math.min(1,f.stepSpeed/150);
+  const gait=Math.min(1,f.stepSpeed/(lord?82:150));
   const flying=f.look?.key==="astra"&&f.hero?.storm>0;
   const air=flying||f.hero?.buff?.[1]>0;
   if(f.airborne&&!air)f.land=1;
@@ -406,22 +400,17 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
   if(lord){
-    // Critically damp the foot direction so a full reversal cannot
-    // flip a leg across the body in one frame. Movement stays immediate.
-    const rate=42,decay=Math.exp(-rate*dt),drive=Math.min(1,speed/150);
-    // Slow walks already advance the distance clock more slowly. Keep
-    // the full contact velocity until the last part of the stop.
-    const directionWeight=Math.min(1,speed/60);
-    followAxis(f,"footX","footVX",directionWeight*x,rate,decay,dt);
-    followAxis(f,"footY","footVY",directionWeight*y,rate,decay,dt);
-    const length=cycleLength(f.runWeight,f.footX,f.footY,c,s);
-    f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
-    updateFootwork(f,dt,37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1),pace);
-    // Let the ribcage follow the planted foot. Retain the velocity of the
-    // upper body across a reversal rather than snapping it to the new input.
-    const bodyRate=27,bodyDecay=Math.exp(-bodyRate*dt);
-    followAxis(f,"walkX","walkVX",drive*x,bodyRate,bodyDecay,dt);
-    followAxis(f,"walkY","walkVY",drive*y,bodyRate,bodyDecay,dt);
+    const scale=37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1);
+    f.deckScale=scale;
+    // Calibrated from toe travel through the support frames on each
+    // original cycle. Walk and run both advance on the same phase clock.
+    const facing=x*c+y*s/.484;
+    f.backpedal=approach(f.backpedal,hold?Math.min(1,Math.max(0,-facing*1.4)):0);
+    f.sprint=approach(f.sprint,Math.max(0,Math.min(1,(f.stepSpeed-405)/102)));
+    const length=1.72+(2.19-.87*f.sprint-1.28*f.backpedal)*f.runWeight;
+    f.stride=((f.stride||0)+pace*Math.hypot(x,y/.484)*2*Math.PI/(scale*length))%(2*Math.PI);
+    f.walkX=approach(f.walkX,x);
+    f.walkY=approach(f.walkY,y);
   }else if(harbor){
     // Let the planted foot lead the heavier torso into a change of heading.
     const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
@@ -439,13 +428,6 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.trailY=(f.trailY||0)+(f.walkY-(f.trailY||0))*trailBlend;
   const tx=f.walkX-f.trailX,ty=f.walkY-f.trailY;
   f.drive=tx*c+ty*s;f.bank=tx*s-ty*c;
-  if(lord){
-    // Inertia on the carried weapon, never on the aim or movement input.
-    // The change of velocity is signed so braking reverses the response.
-    const drag=Math.exp(-21*dt);
-    followAxis(f,"bladeYaw","bladeYawRate",.15*f.turnLean-.09*f.bank,21,drag,dt);
-    followAxis(f,"bladePitch","bladePitchRate",-.129*f.drive+.061*f.bank,21,drag,dt);
-  }
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
   f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);

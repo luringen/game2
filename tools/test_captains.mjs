@@ -13,22 +13,31 @@ for(const [hero,profile] of Object.entries(profiles)){
   assert.equal(parts.length,hero==="tempest"||profile.casting||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
-    assert.equal(vertices.length%24,0);
-    for(let i=0;i<vertices.length;i+=24){
-      assert.equal(vertices[i+18]+vertices[i+19]+vertices[i+20]+vertices[i+21],255);
+    const stride=part.floatWeights?36:24;
+    assert.equal(vertices.length%stride,0);
+    for(let i=0;i<vertices.length;i+=stride){
+      if(part.floatWeights){
+        const weights=[0,1,2,3].map(j=>vertices.readFloatLE(i+20+4*j));
+        assert.ok(Math.abs(weights.reduce((a,b)=>a+b)-1)<1e-5);
+      }else assert.equal(vertices[i+18]+vertices[i+19]+vertices[i+20]+vertices[i+21],255);
       for(let j=0;j<4;j++)assert.ok(vertices[i+14+j]<joints+parts.length-1);
       if(part.name.endsWith("-weapon")){
         assert.equal(vertices[i+14],joints);
         assert.equal(vertices[i+18],255);
       }
     }
-    for(let i=0;i<indices.length;i+=2)assert.ok(indices.readUInt16LE(i)<vertices.length/24);
+    for(let i=0;i<indices.length;i+=2)assert.ok(indices.readUInt16LE(i)<vertices.length/stride);
     for(const map of Object.values(part.maps)){
       assert.equal(readFileSync(new URL("../img/"+map,import.meta.url)).toString("ascii",8,12),"WEBP");
     }
   }
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  if(profile.warlord){
+    checkWarrior(anchors,skeleton,parts,move);
+    console.log(hero,"OK");
+    continue;
+  }
   if(hero==="tempest"||hero==="king"){
     // Sample between the authored keys. A flipped knee pole or a wrapped
     // ankle angle can be invisible when checking only exact GLB frames.
@@ -251,7 +260,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const walking=locomotion==="ground";
   for(const fps of [30,60,90,144,240]){
-    const f={angle:Math.PI-.015,x:0,y:0,look:{key:walking?"rift":"jarl"}};
+    const f={angle:Math.PI-.015,x:0,y:0,look:{key:walking?hero:"jarl"}};
     for(let i=0;i<fps*3;i++){
       const t=i/fps;
       f.frameX=f.x;f.frameY=f.y;
@@ -343,193 +352,120 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
       continue;
     }
-    const weapon=joints*16;
-    const run={walkX:1,gait:1,runWeight:1};
-    const stridePose=stride=>{
-      const {pose}=move({...run,stride},0,0);
-      return ["RightFoot","RightHand"].map(key=>point(pose,index(key),anchors[key])[1]);
-    };
-    const [foot,hand]=stridePose(Math.PI/2),[back,wrist]=stridePose(-Math.PI/2);
-    assert.ok((foot-back)*(hand-wrist)<-.12,"arm counters the stride");
-    // Both sides of the stride wrap must have the same pose and velocity.
-    const cycle=phase=>move({...run,stride:phase},.33,0).pose.slice();
-    const l=cycle(2*Math.PI-.0005),centre=cycle(0),r=cycle(.0005);
-    for(let i=0;i<centre.length;i++)assert.ok(Math.abs(l[i]+r[i]-2*centre[i])<.00012,"stride seam");
-    const right=cycle(0),left=cycle(Math.PI);
-    assert.ok(right[index("Hips")+12]<-.035&&left[index("Hips")+12]>.035);
-    const pull=cycle(Math.PI/2);
-    assert.ok(pull[index("Hips")+1]<0&&pull[index("Spine")+1]>0);
-    assert.ok(pull[index("Spine2")+1]>pull[index("Spine")+1]);
-    for(const side of ["Right","Left"]){
-      const shoulder=anchors[side+"Arm"];
-      assert.ok(dist(point(pull,index(side+"Shoulder"),shoulder),point(pull,index(side+"Arm"),shoulder))<1e-5);
-      assert.ok(dist(point(pull,index("Spine"),shoulder),point(pull,index(side+"Arm"),shoulder))>.02);
-    }
-    // Project the stance ankle back onto the moving deck. Check the
-    // actual rig, including diagonal, reverse and sideways travel.
-    for(let i=0;i<8;i++){
-      const direction=i*Math.PI/4,zoom=i%2?.8:1;
-      const scale=37.44*profile.bodyScale*1.22*1.32*(zoom<1?1.15:1);
-      const actor={angle:i%2?direction:0,x:0,y:0,look:{key:"rift"}};
-      let contacts=0,previous;
-      for(let j=0;j<fps*2.7;j++){
-        const t=j/fps;
-        const speed=t>2.25?0:t<1?379.5:Math.floor((t-1)/.15)%2?379.5:-379.5;
-        actor.frameX=actor.x;actor.frameY=actor.y;
-        actor.x+=speed*Math.cos(direction)/fps;
-        actor.y+=speed*Math.sin(direction)/fps;
-        animateCrew(actor,1/fps,t,zoom);
-        const {pose}=move(actor,t,actor.visualAim);
-        const feet=["RightFoot","LeftFoot"].map(name=>point(pose,index(name),anchors[name]));
-        assert.ok(feet[0][0]<feet[1][0]);
-        for(let side=0;side<2;side++){
-          const boot=actor.reaverFeet[side],p=feet[side];
-          if(previous)assert.ok(dist(p,previous[side])*fps<17,"smooth reversal");
-          if(!boot.planted)continue;
-          contacts++;
-          const c=Math.cos(actor.visualAim),s=Math.sin(actor.visualAim);
-          const ground=[actor.x+scale*(s*p[0]-c*p[1]),actor.y-.484*scale*(c*p[0]+s*p[1])];
-          assert.ok(dist(ground,[boot.worldX,boot.worldY])<1e-4,"planted foot stays on deck");
-        }
-        previous=feet;
-      }
-      assert.ok(contacts>fps*.2);
-      assert.ok(previous.every(p=>Math.abs(p[2]-anchors.RightFoot[2])<.001),"both boots down on stop");
-    }
-    for(const direction of [-1,1]){
-      let prev;
-      for(let i=0;i<fps;i++){
-        const {pose}=move({walkY:direction,gait:1,runWeight:1,stride:i*13/fps},i/fps,0);
-        const foot=key=>point(pose,index(key),anchors[key])[0];
-        assert.ok(foot("LeftFoot")>foot("RightFoot"));
-        const hand=point(pose,index("RightHand"),anchors.RightHand);
-        if(prev)assert.ok(dist(prev,hand)*fps<8,"smooth sidestep");
-        prev=hand;
-      }
-    }
-    // Measure both ends of each sole on consecutive frames. Checking
-    // just the ankle against a freshly recomputed anchor misses skating
-    // and a boot spinning in place as the player aims across the seam.
+  }
+  console.log(hero,"OK");
+}
+
+// Validate the full SmartRig rather than the old synthetic ankle and
+// elbow paths. All motion here passes through the production mixer.
+function checkWarrior(anchors,skeleton,parts,move){
+  const names=Object.keys(anchors),joints=names.length;
+  const index=name=>names.indexOf(name)*16;
+  const keys={Running:20,Walking:32,Axe_Spin_Attack:76,BackLeft_run_inplace:25,
+    Basic_Jump:177,Run_02:22,Run_03:25,Triple_Combo_Attack:131,
+    run_fast_10_inplace:25,run_fast_6_inplace:26};
+  assert.equal(joints,128);
+  assert.equal(parts[1].instances,2);
+  assert.ok(parts[0].floatWeights);
+  assert.equal(skeleton.fps,30);
+  for(const [name,count] of Object.entries(keys)){
+    assert.equal(Buffer.from(skeleton.clips[name],"base64").length,count*(12+joints*8),name);
+  }
+  const run={gait:1,runWeight:1};
+  const cycle=phase=>move({...run,stride:phase},.33,0).pose.slice();
+  assert.deepEqual(cycle(0),cycle(2*Math.PI));
+  const stance=cycle(0),fold=cycle(Math.PI);
+  const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
+  assert.ok(delta("RightFoot")*delta("RightHand")<-.032,"opposing arm swing");
+  assert.ok(point(fold,index("RightFoot"),anchors.RightFoot)[2]>-.43,"running knee flexion");
+  assert.ok(dist(stance.slice(0,12),fold.slice(0,12))>.05,"authored hip turn");
+  const still=move({},.21,0).pose.slice();
+  assert.deepEqual(move({},.21,0).pose,still,"repeatable pose on redraw");
+  for(let i=15;i<still.length;i+=16)assert.equal(still[i],1);
+  for(let side=0;side<2;side++){
+    const sword=(joints+side)*16;
+    assert.ok(Math.abs(still[sword+8])<.03&&still[sword+9]<-.8&&still[sword+10]<-.36,
+      "both blades carried forward and low");
+  }
+  for(const fps of [30,60,90,144,240]){
     for(let i=0;i<8;i++){
       const direction=i*Math.PI/4;
-      const actor={angle:Math.PI,visualAim:Math.PI,x:0,y:0,look:{key:"rift"}};
-      const scale=37.44*profile.bodyScale*1.22*1.32*1.15;
-      let prev=[],samples=0;
-      for(let j=0;j<fps*2;j++){
-        const t=j/fps,speed=t<1?379.5:95;
-        const aim=actor.visualAim??actor.angle;
-        actor.angle=Math.atan2(Math.sin(Math.PI+t-.5),Math.cos(Math.PI+t-.5));
-        actor.frameX=actor.x;actor.frameY=actor.y;
-        actor.x+=speed*Math.cos(direction)/fps;actor.y+=speed*Math.sin(direction)/fps;
-        animateCrew(actor,1/fps,t);
-        assert.ok(Math.abs(actor.visualAim-aim)<=18/fps+.00001);
-        const c=Math.cos(actor.visualAim),s=Math.sin(actor.visualAim);
-        const {pose}=move(actor,t,actor.visualAim);
-        for(const [k,name] of ["RightFoot","LeftFoot"].entries()){
-          if(!actor.reaverFeet[k].planted){prev[k]=null;continue}
-          const sole=[-.12,.135].flatMap(y=>{
-            const p=point(pose,index(name),[anchors[name][0],y,-.951]);
-            assert.ok(Math.abs(p[2]+.951)<1e-5);
-            return [actor.x+scale*(s*p[0]-c*p[1]),actor.y-.484*scale*(c*p[0]+s*p[1])];
-          });
-          if(prev[k]){
-            assert.ok(dist(prev[k],sole)<1e-4,"locked sole remains fixed through aim changes");
-            samples++;
-          }
-          prev[k]=sole;
+      const f={angle:Math.PI,visualAim:Math.PI,x:0,y:0,look:{key:"rift"}};
+      let contacts=0,previous,prevToe;
+      for(let j=0;j<fps*3.1;j++){
+        const t=j/fps;
+        const speed=t<1?379.5:t<1.85?95:t<2.66?[379.5,-379.5,0][Math.floor(t*6)%3]:0;
+        f.frameX=f.x;f.frameY=f.y;
+        f.x+=speed*Math.cos(direction)/fps;f.y+=speed*Math.sin(direction)/fps;
+        const phase=f.stride,aim=f.visualAim;
+        animateCrew(f,1/fps,t,i%2?1:.8);
+        if(!speed)assert.equal(f.stride,phase,"stop retains phase");
+        assert.ok(Math.abs(f.visualAim-aim)<=18/fps+.00001,"bounded turn");
+        const {pose}=move(f,t,f.visualAim);
+        assert.ok(pose.every(Number.isFinite));
+        const hip=point(pose,0,anchors.Hips);
+        if(previous)assert.ok(dist(hip,previous)*fps<6,"no root pop on reversal");
+        previous=hip;
+        const {toe,anchorX,anchorY}=f.deckContact;
+        if(toe!=null&&toe===prevToe){
+          const p=point(pose,16*toe,anchors[names[toe]]),s=Math.sin(f.visualAim),c=Math.cos(f.visualAim);
+          const contact=[f.x+f.deckScale*(s*p[0]-c*p[1]),f.y-.484*f.deckScale*(c*p[0]+s*p[1])];
+          assert.ok(dist(contact,[anchorX,anchorY])<.0001,"support toe stays in world space");
+          if(t<1)contacts++;
+        }
+        prevToe=toe;
+        for(const side of ["Right","Left"]){
+          const knee=anchors[side+"Leg"],ankle=anchors[side+"Foot"];
+          assert.ok(dist(point(pose,index(side+"UpLeg"),knee),point(pose,index(side+"Leg"),knee))<1e-5);
+          assert.ok(dist(point(pose,index(side+"Leg"),ankle),point(pose,index(side+"Foot"),ankle))<1e-5);
         }
       }
-      assert.ok(samples>fps*.2,"sustained contacts, including sideways travel");
+      assert.ok(contacts>=fps*.08,"running support in direction "+i);
+      assert.ok(f.gait<.01);
     }
-    // A turn or an interrupted attack must not restart the lower body.
-    const runner={angle:0,x:0,y:0,look:{key:"rift"}};
-    for(let j=0;j<fps*3;j++){
-      const t=j/fps,direction=Math.floor(t*5)%2?-1:1;
-      const speed=t%.6>.32?0:379.5*direction;
-      runner.angle=direction>0?0:Math.PI;
-      runner.frameX=runner.x;runner.frameY=runner.y;
-      runner.x+=speed/fps;
-      const phase=runner.stride||0;
-      animateCrew(runner,1/fps,t);
-      if(!speed)assert.equal(runner.stride,phase);
-      const m=move(runner,t,runner.visualAim);
-      assert.ok(m.pose.every(Number.isFinite));
-      const feet=["RightFoot","LeftFoot"].map(name=>point(m.pose,index(name),anchors[name]));
-      assert.ok(feet[1][0]-feet[0][0]>.149,"turn clearance");
-    }
+    const runner={...run,stride:1.93};
     for(const [time,slot] of [[3,"a"],[3.2,"move"],[3.25,"a"],[3.29,"q"]]){
-      const pose=move(runner,time,runner.visualAim).pose.slice();
-      beginReaverCast(runner,{slot,time,duration:.18,a:runner.visualAim});
-      assert.deepEqual(move(runner,time,runner.visualAim).pose,pose,"interrupt from the blended pose");
+      const pose=move(runner,time,0).pose.slice();
+      beginReaverCast(runner,{slot,time,duration:.18,a:0});
+      assert.deepEqual(move(runner,time,0).pose,pose,"interrupt from blended pose");
     }
-    // Small idle aim changes leave both soles still. A half-turn needs
-    // two replacement steps without advancing the distance clock.
-    const pivot={look:{key:"rift"},frameX:0,frameY:0,x:0,y:0};
-    const lifted=[false,false];
-    for(let j=0;j<2*fps;j++){
-      const t=j/fps;
-      pivot.angle=t<.5?0:t<1?.13:Math.PI;
-      animateCrew(pivot,1/fps,t);
-      assert.equal(pivot.stride,0);
-      for(const [k,boot] of pivot.reaverFeet.entries()){
-        if(t<1)assert.ok(Math.abs(boot.yaw-pivot.visualAim-(k?-.067:.067))<1e-5);
-        if(boot.lift>.03)lifted[k]=true;
-      }
-    }
-    assert.ok(lifted.every(Boolean)&&pivot.reaverFeet.every(foot=>foot.lift===0));
-    assert.equal(parts[1].instances,2);
-    const still=move(run,.21,0).pose.slice();
-    assert.deepEqual(move(run,.21,0).pose,still,"boot rotation must not accumulate on redraw");
-    for(let j=15;j<still.length;j+=16)assert.equal(still[j],1,"every joint has a transform");
-    // Each grip follows its own set of metacarpals through wind-up,
-    // contact, follow-through and interruptions, even while strafing.
     const spells=[["a",.18,0],["a",.18,1],["a",.18,2],["a",.34,3],
       ["s",.13],["e",.5],["q",.35],["r",.65],["move",.27]];
-    for(const [slot,duration,swing=0] of spells){
-      const actor={...run,riftCast:{slot,swing,duration,time:0}};
-      let prev,elbow;
-      for(let j=0;j<=fps*(duration+.52);j++){
+    for(const [slot,duration,swing=0] of spells)for(const gait of [0,1]){
+      const actor={gait,runWeight:gait,riftCast:{slot,swing,duration,time:0}};
+      let prev;
+      for(let j=0;j<=fps*(duration+.6);j++){
         const t=j/fps;
-        const {pose,tips}=move({...actor,stride:t*13},t,0);
+        const {pose,tips}=move({...actor,stride:t*10},t,0);
         assert.equal(pose.length,(joints+2)*16);
         assert.ok(pose.every(Number.isFinite));
         for(const [i,name] of ["Right","Left"].entries()){
-          const joint=key=>index(name+key);
-          const tip=tips[i],sword=weapon+16*i,hand=anchors[name+"Hand"];
-          const grip=[hand[0]+(i?-.044:.044),hand[1]-.005,hand[2]-.083];
-          const origin=point(pose,sword,[0,0,0]);
-          assert.ok(dist(point(pose,joint("Hand"),grip),origin)<1e-5,"fixed to palm");
-          assert.ok(dist(point(pose,joint("Hand"),hand),point(pose,joint("ForeArm"),hand))<1e-5);
-          assert.ok(dist(tip,point(pose,sword,[0,0,.995]))<1e-5);
-          assert.ok(Math.abs(dist(tip,origin)-.995)<1e-5);
-          assert.ok(tip[2]>-.96,"clear of deck");
-          if(prev)assert.ok(dist(prev[i],tip)*fps<65,slot+" blade continuity");
+          const wrist=index(name+"Hand"),sword=(joints+i)*16,hand=anchors[name+"Hand"];
+          const grip=[hand[0]+(i?-.054:.054),hand[1]-.032,hand[2]-.061];
+          assert.ok(dist(point(pose,wrist,grip),point(pose,sword,[0,0,0]))<1e-5,"fixed grip");
+          assert.ok(dist(point(pose,wrist,hand),point(pose,index(name+"ForeArm"),hand))<1e-5);
+          assert.ok(dist(tips[i],point(pose,sword,[0,0,.995]))<1e-5);
+          assert.ok(tips[i][2]>-.95,"sword clears deck");
+          if(prev)assert.ok(dist(prev[i],tips[i])*fps<100,slot+" blade continuity");
         }
-        const arm=point(pose,index("RightForeArm"),anchors.RightForeArm);
-        if(elbow)assert.ok(dist(elbow,arm)*fps<24,slot+" elbow continuity");
-        elbow=arm;prev=tips;
+        prev=tips;
       }
       const hit=move(actor,duration,0);
       if(slot==="move"){
-        assert.ok(move(actor,.115,0).tips.every(t=>t[1]>.58));
+        assert.ok(hit.power>.99);
       }else{
         assert.equal(hit.cut,1);
         assert.equal(move(actor,0,0).cut,0);
         const active=slot!=="a"||swing===3?[1,1]:swing===1?[0,1]:[1,0];
         assert.deepEqual(hit.cuts,active);
-        hit.tips.forEach((v,i)=>{if(active[i])assert.ok(v[1]<-1,"strike reaches forward")});
+        assert.ok(hit.tips.some((p,i)=>active[i]&&p[1]<-.88),"contact in front");
       }
       const after=move(actor,1.31,0).pose.slice();
-      assert.deepEqual(after,move(run,1.31,0).pose);
+      assert.deepEqual(after,move({gait,runWeight:gait},1.31,0).pose);
     }
-    const finish={riftCast:{time:0,slot:"a",duration:.34,swing:3}};
-    const high=move(finish,.199,0).tips;
-    const hit=move(finish,.34,0).tips;
-    for(let i=0;i<2;i++)assert.ok(high[i][2]-hit[i][2]>1.35,"double overhead cut");
-    const cast={riftCast:{time:0,slot:"e",duration:.5}};
-    assert.equal(move(cast,0,0).leap,0);
-    assert.equal(move(cast,.24,0).leap,1);
-    assert.equal(move(cast,.5,0).leap,0);
   }
-  console.log(hero,"OK");
+  const jump={riftCast:{time:0,slot:"e",duration:.5}};
+  assert.equal(move(jump,0,0).leap,0);
+  assert.ok(move(jump,.28,0).leap>1);
+  assert.equal(move(jump,.5,0).leap,0);
 }

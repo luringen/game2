@@ -6,14 +6,14 @@ import {reaver} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=`#version 300 es
+const vertex=largeRig=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
 
 layout(location=4) in vec4 bone;
 layout(location=5) in vec4 weight;
-uniform mat4 joints[61];
+${largeRig?"layout(std140) uniform Warrior { mat4 joints[130]; };":"uniform mat4 joints[61];"}
 uniform float submerge;
 uniform vec2 view;
 out vec3 n;
@@ -311,7 +311,15 @@ export async function makeCaptain(hero,game){
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
-  const program=link(gl,vertex,fragment);
+  const program=link(gl,vertex(profile.warlord),fragment);
+  // The full SmartRig and both blade sockets exceed the portable vertex
+  // uniform limit. One 8.125 KiB block fits even WebGL2's minimum size.
+  const palette=profile.warlord?gl.createBuffer():null;
+  if(palette){
+    gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
+    gl.bufferData(gl.UNIFORM_BUFFER,130*64,gl.DYNAMIC_DRAW);
+  }
   const pass=portraitPass(gl,canvas.width,program);
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
@@ -340,10 +348,12 @@ export async function makeCaptain(hero,game){
       gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,raw,gl.STATIC_DRAW);
     }
     function attr(i,n,type,unit,offset){
-      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,unit,24,offset);
+      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,unit,part.floatWeights?36:24,offset);
     }
     attr(0,3,gl.SHORT,false,0);attr(1,3,gl.BYTE,true,6);attr(2,2,gl.UNSIGNED_SHORT,true,10);
-    attr(4,4,gl.UNSIGNED_BYTE,false,14);attr(5,4,gl.UNSIGNED_BYTE,true,18);
+    attr(4,4,gl.UNSIGNED_BYTE,false,14);
+    if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
+    else attr(5,4,gl.UNSIGNED_BYTE,true,18);
     return {vao,textures,count:index.length/2,instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }));
 
@@ -431,7 +441,8 @@ export async function makeCaptain(hero,game){
         gl.uniform3f(harborTint,field.red/255,field.green/255,field.blue/255);
         gl.uniform2f(harborDir,field.x,field.y);
       }else gl.uniform3f(harborTint,0,0,0);
-      gl.uniformMatrix4fv(joints,false,pose);
+      if(palette)gl.bufferSubData(gl.UNIFORM_BUFFER,0,pose);
+      else gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
       if(form)gl.uniform1i(formLocation,form.id);

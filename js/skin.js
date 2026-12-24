@@ -30,9 +30,10 @@ export function decode(encoded,count){
 
 // Blend local rotations in a common quaternion hemisphere. This avoids
 // matrix shear in the elbows and shoulders and keeps the loop seam smooth.
-export function sample(out,clip,phase,weight){
+export function sample(out,clip,phase,weight,loop=true){
   if(weight<=0)return;
-  const u=(phase-Math.floor(phase))*(clip.length-1),index=Math.min(clip.length-2,Math.floor(u));
+  const u=(loop?phase-Math.floor(phase):Math.min(1,Math.max(0,phase)))*(clip.length-1);
+  const index=Math.min(clip.length-2,Math.floor(u));
   const a=clip[index],b=clip[index+1],k=u-index;
   for(let j=0;j<3;j++)out.root[j]=mix(out.root[j],mix(a.root[j],b.root[j],k),weight);
   const A=a.rot,B=b.rot;

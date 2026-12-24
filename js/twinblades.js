@@ -1,180 +1,249 @@
 import {decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
-import {bootPath,reaverMotion} from "./warlord.js";
+import {reaverMotion} from "./warlord.js";
 
-const tau=2*Math.PI;
-const mix=(a,b,k)=>a+(b-a)*k;
-const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
-const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
-const clamp=v=>Math.min(1,Math.max(0,v));
+const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>clamp(v)**2*(3-2*clamp(v));
-const zero=[0,0,0];
+const mix=(x,y,w)=>x+(y-x)*w;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const tau=Math.PI*2;
+const up=[0,0,1],forward=[0,-1,0];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
+const normal=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d)};
+const frame=n=>({root:[0,0,0],rot:Array.from({length:n},()=>[0,0,0,1])});
 
-function put(pose,i,axes,bind,p){
-  for(let j=0;j<3;j++){
-    pose[i+j]=axes[0][j];pose[i+4+j]=axes[1][j];pose[i+8+j]=axes[2][j];
-    pose[i+12+j]=p[j]-axes[0][j]*bind[0]-axes[1][j]*bind[1]-axes[2][j]*bind[2];
-  }
-  pose[i+15]=1;
-}
-const offset=(axes,p,v)=>p.map((x,j)=>x+axes[0][j]*v[0]+axes[1][j]*v[1]+axes[2][j]*v[2]);
-
-// The blade's grip is the local origin. Map the crossguard, blade flat
-// and wrist to a common orthonormal frame. Roll the cutting edge into
-// the swing plane without spinning the whole forearm through 90 degrees.
-function wield(pose,limb,shoulder,goal,reach){
-  const {sign,arm,fore,hand,grip,blade,fingers}=limb;
-  const [x,y,z,yaw,pitch,roll]=goal;
-  const u=Math.sin(yaw),v=Math.cos(yaw),h=Math.cos(pitch),k=Math.sin(pitch);
-  const shaft=[u*h,-v*h,k],across=[v,u,0],up=[-u*k,v*k,h];
-  const edge=angle=>up.map((n,j)=>n*Math.cos(angle)+across[j]*Math.sin(angle));
-  const width=edge(roll),knuckles=edge(roll*.31);
-  const glove=[cross(knuckles,shaft),shaft.map(x=>-x),knuckles];
-  const palm=offset(glove,[x,y,z],grip.map(n=>-n));
-  const delta=sub(palm,shoulder),d=Math.hypot(...delta);
-  const length=Math.hypot(...sub(fore,arm))+Math.hypot(...sub(hand,fore));
-  // Soft extension limit. Moving the wrist and handle together keeps
-  // both hands attached even when a running shoulder trails a fast cut.
-  const excess=d-length+.014;
-  const shorten=.5*(excess+Math.hypot(excess,.035))/Math.max(.001,d);
-  for(let j=0;j<3;j++)palm[j]-=shorten*delta[j];
-  reach(pose,limb,shoulder,palm,0);
-  put(pose,limb.wrist,glove,hand,palm);
-  for(const finger of fingers){
-    // Curl each finger around the leather, carrying the distal phalanges
-    // from their posed parent instead of locking them in the bind pose.
-    const {index,bind,parent,local,angle}=finger;
-    const origin=offset(parent?.axes??glove,parent?.p??palm,local);
-    const c=Math.cos(angle),s=Math.sin(angle)*sign;
-    const axes=[glove[0].map((x,j)=>x*c-glove[2][j]*s),glove[1],
-      glove[2].map((x,j)=>x*c+glove[0][j]*s)];
-    put(pose,index,axes,bind,origin);
-    finger.p=origin;finger.axes=axes;
-  }
-  const centre=offset(glove,palm,grip);
-  put(pose,blade,[width,cross(shaft,width),shaft],zero,centre);
-  return centre.map((n,j)=>n+shaft[j]*.995);
+function blend(q,r,w){
+  if(w<=0)return;
+  const u=dot(q,r)+q[3]*r[3]<0?-w:w;
+  for(let i=0;i<4;i++)q[i]=q[i]*(1-w)+r[i]*u;
+  const inv=1/Math.hypot(...q);
+  for(let i=0;i<4;i++)q[i]*=inv;
 }
 
-export function twinRig(anchors,{parents,clips},plant,reach){
+function sampleKey(out,clip,key){
+  sample(out,clip,key/(clip.length-1),1,false);
+}
+
+// Apply the original bind-relative rotations in parent order. The same
+// FK path is used to check raw Meshy keys against the GLB off-line.
+export function worldPose(local,parents,offsets,out){
+  for(let i=0;i<parents.length;i++){
+    const parent=parents[i],q=out.rot[i];
+    if(parent<0){
+      out.pos[i]=local.root.slice();
+      for(let j=0;j<4;j++)q[j]=local.rot[i][j];
+    }else{
+      multiply(q,out.rot[parent],local.rot[i]);
+      out.pos[i]=add(out.pos[parent],rotate(out.rot[parent],offsets[i]));
+    }
+  }
+}
+
+function layer(out,take,mask,weight,lower,mirror){
+  for(let j=0;j<3;j++)out.root[j]=mix(out.root[j],take.root[j],weight*lower);
+  // Keep the original chest heading at contact when running legs
+  // contribute a different hip rotation. Hips and Spine are joints 0,1.
+  const chest=[],strike=[];
+  if(lower<1){
+    multiply(chest,out.rot[0],out.rot[1]);
+    multiply(strike,take.rot[0],take.rot[1]);
+    if(mirror){strike[1]*=-1;strike[2]*=-1}
+    blend(chest,strike,weight);
+  }
+  for(let i=0;i<out.rot.length;i++){
+    const r=take.rot[mirror?mask[i].other:i];
+    blend(out.rot[i],mirror?[r[0],-r[1],-r[2],r[3]]:r,weight*(mask[i].upper?1:lower));
+  }
+  if(lower<1){
+    const [x,y,z,w]=out.rot[0];
+    multiply(out.rot[1],[-x,-y,-z,w],chest);
+  }
+}
+
+// Match the point of support in world space, using the original ankle
+// and toe tracks. Correct only planar root drift, never synthesize steps.
+function ground(f,t,a,world,legs,allow){
+  const scale=f.deckScale;
+  if(!scale)return;
+  const c=Math.cos(a),s=Math.sin(a);
+  let track=f.deckContact;
+  if(!track||t<track.t||t-track.t>.11)track=f.deckContact={t:t-.016,x:0,y:0};
+  if(track.t!==t){
+    const dt=t-track.t;
+    track.t=t;
+    let contact;
+    for(const limb of legs){
+      const toe=world.pos[limb.toe],heel=world.pos[limb.foot];
+      if(allow&&toe[2]<-.904&&heel[2]<-.762&&(!contact||toe[2]<world.pos[contact.toe][2]))contact=limb;
+    }
+    const p=contact&&world.pos[contact.toe];
+    const x=p&&f.x+scale*(s*p[0]-c*p[1]),y=p&&f.y-.484*scale*(c*p[0]+s*p[1]);
+    if(contact&&track.toe===contact.toe){
+      const dx=track.anchorX-x,dy=track.anchorY-y;
+      if(Math.hypot(dx,dy/.484)<scale*.076&&Math.hypot(dx-track.x,dy-track.y)<dt*135){
+        track.x=dx;track.y=dy;
+      }else contact=null;
+    }else if(contact){
+      track.anchorX=x+track.x;track.anchorY=y+track.y;
+    }
+    if(!contact){
+      const decay=Math.exp(-dt*21);
+      track.x*=decay;track.y*=decay;
+    }
+    track.toe=contact?.toe;
+  }
+  const dx=track.x/scale,dy=track.y/(scale*.484);
+  for(const p of world.pos){p[0]+=s*dx-c*dy;p[1]-=c*dx+s*dy}
+}
+
+// Apply a minimal wrist correction in model space. The hilt is then
+// rigid in hand space, including during spell blends and interrupted cuts.
+function align(q,from,to){
+  const axis=cross(from,to),w=1+dot(from,to);
+  if(w>.00001)multiply(q,normal([...axis,w]),q);
+}
+function guard(local,limb,idle){
+  const {hand,sign,chain}=limb;
+  const parent=[0,0,0,1];
+  for(const i of chain)multiply(parent,parent,local.rot[i]);
+  const q=local.rot[hand];
+  multiply(q,parent,q);
+  const dir=rotate(q,forward);
+  // Calibrate the unarmed take before the attack blend. Both blades lead
+  // forward and low, retaining some of the weight of the arm swing.
+  const x=sign*.012+.105*dir[0]*(1-idle);
+  align(q,dir,normal([x,-.86,mix(-.27+.55*dir[2],-.51,idle)]));
+  multiply(q,[-parent[0],-parent[1],-parent[2],parent[3]],q);
+}
+
+function equip(world,limb){
+  const {hand,grip}=limb,q=world.rot[hand];
+  const dir=rotate(q,forward);
+  const floor=Math.min(0,(-.84-world.pos[hand][2])/.995);
+  if(dir[2]<floor){
+    const k=Math.sqrt(1-floor*floor)/Math.max(.0001,Math.hypot(dir[0],dir[1]));
+    align(q,dir,[dir[0]*k,dir[1]*k,floor]);
+  }
+  return add(world.pos[hand],rotate(q,grip));
+}
+
+export function twinRig(anchors,{parents,offsets,clips}){
   const names=Object.keys(anchors),bind=Object.values(anchors),count=names.length;
-  const ids=Object.fromEntries(names.map((name,i)=>[name,i]));
-  const offsets=bind.map((v,i)=>i?sub(v,bind[parents[i]]):v);
-  const pose=new Float32Array(16*(count+2));
-  const position=names.map(()=>[0,0,0]),rot=names.map(()=>[0,0,0,1]);
-  const buffer={root:[0,0,0],rot};
-  const cycles=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
-  const torso=["Hips","Spine","Spine1","Spine2","Neck","Head","RightShoulder","LeftShoulder",
-    "RightFlap","LeftFlap","BackFlap","RightHem","LeftHem","BackHem"].map(n=>ids[n]);
-  // Only solve chains needed for the torso and reach targets. The fingers
-  // and lower legs get their final transforms directly from the IK pass.
-  const chain=names.map((_,i)=>i).filter(i=>torso.includes(i)||/Arm$|Hand$|UpLeg$/.test(names[i]));
-  const limbs=["Right","Left"].map((name,i)=>{
-    const sign=i?1:-1,id=key=>ids[name+key],v=key=>bind[id(key)];
-    const arm=v("Arm"),fore=v("ForeArm"),hand=v("Hand"),h=v("UpLeg"),k=v("Leg"),b=v("Foot");
-    const fingers=[];
-    for(const digit of ["Index","Middle","Ring","Pinky","Thumb"]){
-      let parent;
-      for(let j=1;j<=3;j++){
-        const bone=id("Hand"+digit+j);
-        const angle=(digit==="Thumb"?[0,-.37,-.63]:[.48,1.04,1.2])[j-1];
-        parent={index:bone*16,parent,bind:bind[bone],local:offsets[bone],angle};
-        fingers.push(parent);
-      }
-    }
-    return {sign,arm,fore,hand,h,k,b,upper:Math.hypot(...sub(h,k)),lower:Math.hypot(...sub(k,b)),
-      thigh:[id("UpLeg")*16],shin:[id("Leg")*16],foot:[id("Foot")*16,id("ToeBase")*16],
-      upperArm:[id("Arm")*16],lowerArm:[id("ForeArm")*16],wrist:id("Hand")*16,
-      hinge:unit(cross(sub(fore,arm),sub(hand,fore))),fingers,grip:[-sign*.044,-.005,-.083],
-      shoulder:id("Arm"),hip:id("UpLeg"),blade:(count+i)*16};
+  const ids=Object.fromEntries(names.map((n,i)=>[n,i]));
+  const mask=names.map((name,i)=>{
+    const other=name.replace(/^Left|^Right/,side=>side==="Left"?"Right":"Left");
+    let j=i;
+    while(parents[j]>0)j=parents[j];
+    return {other:ids[other],upper:j===ids.Spine};
   });
-  return (f,t,a)=>{
-    const phase=f.stride||0,c=Math.cos(a),s=Math.sin(a);
-    const x=f.walkX||0,y=f.walkY||0,forward=c*x+s*y,side=s*x-c*y;
-    const m=reaverMotion(f,t),{draw,strike,charge,leap,land}=m;
-    const dash=Math.max(charge,f.dashLean||0),g=clamp(f.gait||0),run=clamp(f.runWeight||0);
-    const clock=t+(String(f.id??"").charCodeAt(0)%11||0)*.47;
-    const breath=Math.sin(clock*2.7+.2*Math.sin(clock*1.6));
-    const turnLean=f.turnLean||0,load=g*(1-.5*m.weight);
-    // Phase zero is mid-stance on the right. Match the authored contacts
-    // before mixing, even if a cast begins halfway through the stride.
-    sample(buffer,cycles.walk,.02+.014*Math.sin(clock*1.82),1);
-    sample(buffer,cycles.walk,phase/tau,g);
-    sample(buffer,cycles.run,phase/tau+2/24,run*g);
-    const hipHeight=buffer.root[2],hipX=buffer.root[0];
-    for(const [name,at,w] of m.layers)sample(buffer,cycles[name],at,w);
-    const flex=(f.drive||0)*.087;
-    const bank=side*.114+turnLean*.07+(f.bank||0)*.085;
-    const lean=.025+.017*breath+flex+.09*forward+.5*dash+.22*strike-.115*draw
-      -run*g*(.44-.13*forward)*(1-.52*m.weight);
-    const pivot=side*.28-.48*(f.hipTrail||0);
-    const yaw=pivot+.34*m.twist;
-    const stream=.28*g+.17*flex+.36*dash+.23*leap+.11*strike;
-    const lag=-.23*(f.hipTrail||0)-.14*side+.064*g*Math.sin(phase-.83);
-    position[0][0]=.007+(hipX-.007)*g-.037*Math.cos(phase)*g+.035*side+.008*breath;
-    position[0][1]=.024-.086*m.drive+.043*draw+.063*dash;
-    position[0][2]=.032+.01*breath+g*(hipHeight-(1.031-.015*run))-.092*m.tuck-.066*land-.074*dash;
-    turn(rot[0],yaw,0,.048*g*Math.cos(phase));
-    for(let n=1;n<chain.length;n++){
-      const i=chain[n];
-      const p=parents[i],v=rotate(rot[p],offsets[i]);
-      for(let j=0;j<3;j++)position[i][j]=position[p][j]+v[j];
-      multiply(rot[i],rot[p],rot[i]);
-      if(i===ids.Spine)turn(rot[i],.36*m.twist-.42*pivot,lean*.67,bank*.54);
-      if(i===ids.Spine1)turn(rot[i],.3*m.twist-.38*pivot,lean*.33,bank*.46);
-      if(i===ids.Neck)turn(rot[i],-.74*m.twist-.15*pivot,-.14-.73*lean,-.64*bank);
-      if(i===ids.BackFlap||i===ids.LeftFlap||i===ids.RightFlap)
-        turn(rot[i],lag,stream-.16*g,i===ids.BackFlap?0:i===ids.LeftFlap?-.085*g:.085*g);
-      if(i===ids.BackHem||i===ids.LeftHem||i===ids.RightHem)
-        turn(rot[i],lag*.53,.55*stream+.054*g*Math.sin(phase*2-1.6)+.02*breath,0);
-    }
-    // Preserve the supplied shoulder swing, hip load and spine. Constrain
-    // only the endpoints against the deck and the two weapon sockets.
-    const weight=(1-leap)*(1-dash);
-    let compress=0;
-    for(const [i,limb] of limbs.entries()){
-      const {sign,b,hip}=limb;
-      const boot=f.reaverFeet?.[i]??bootPath(sign,phase,c,s,x,y,g,run,79);
-      const step=sign>0?m.step*(1-ease(g/.73)):0;
-      const target=limb.target??=[0,0,0];
-      target[0]=mix(sign*.207,boot.x,weight);
-      target[1]=boot.y*weight-.18*step+(.09+.243*sign)*dash+.22*sign*leap;
-      target[2]=b[2]+boot.lift*weight+.048*Math.sin(Math.PI*step)+(.22+.095*sign)*leap+(.12+.065*sign)*dash;
-      limb.roll=boot.roll*weight+.31*leap+.2*dash;
-      limb.heading=boot.yaw*weight+(yaw*.5-sign*.06)*(1-weight);
-      const [dx,dy,dz]=sub(position[hip],target);
-      const excess=dz-Math.sqrt(Math.max(.01,(limb.upper+limb.lower)**2-dx*dx-dy*dy))-compress;
-      compress+=.5*(excess+Math.hypot(excess,.011));
-    }
-    const drop=.105*Math.tanh(compress/.105);
-    for(const i of chain)position[i][2]-=drop;
-    for(const i of torso)matrix(pose,16*i,rot[i],bind[i],position[i]);
-    const tips=limbs.map((limb,i)=>{
-      const {sign,shoulder,wrist}=limb;
-      // plant() composes the heading and roll over the current ankle
-      // frame. Start both boot joints at bind for every render pass.
-      for(const j of limb.foot){
-        pose.fill(0,j,j+16);
-        pose[j]=pose[j+5]=pose[j+10]=pose[j+15]=1;
+  const pose=new Float32Array(16*(count+2));
+  const local=frame(count),take=frame(count),world={...frame(count),pos:[]};
+  const source=Object.fromEntries(Object.entries(clips).map(([k,data])=>[k,decode(data,count)]));
+  const loops={};
+  for(const [key,clip] of Object.entries(source)){
+    if(key.includes("Attack")||key==="Basic_Jump")continue;
+    const loop=clip.slice(),end=clip.length-1;
+    // Distribute the residual seam transform while preserving velocity.
+    for(let n=end-2;n<=end;n++){
+      const before=clip[n],root=before.root.slice(),rot=before.rot.slice();
+      const u=ease((n-end+3)/3);
+      for(let j=0;j<3;j++)root[j]+=u*(clip[0].root[j]-clip[end].root[j]);
+      for(let j=0;j<rot.length;j+=4){
+        const q=rot.subarray(j,j+4),start=clip[0].rot.subarray(j,j+4),last=clip[end].rot.subarray(j,j+4);
+        const delta=[];
+        multiply(delta,start,[-last[0],-last[1],-last[2],last[3]]);
+        const fix=[0,0,0,1];
+        blend(fix,delta,u);multiply(q,fix,q);
       }
-      plant(pose,limb,position[limb.hip],limb.target,limb.heading,limb.roll);
-      const hand=position[wrist/16],swing=(hand[1]-position[0][1])*(1-.72*ease(-forward));
-      // Feed the real pendulum motion into a wider guard to clear the
-      // cuirass and the opposite blade. Stagger the two wrists at rest.
-      const moving=[
-        sign*(.448+.034*run+.048*side*sign)+.21*load*(hand[0]-sign*.31),
-        -.288+.073*sign+.021*breath+load*(.8*swing+.09),
-        .042-.046*sign+.019*breath+load*(.7*hand[2]-.01),
-        sign*(.76+.38*load+.49*load*swing)+(f.bladeYaw||0)-.16*turnLean,
-        -.46+.107*sign+.046*Math.sin(clock*2.7+sign)+(f.bladePitch||0)-.43*load*swing,
-        sign*(.41+.067*breath+.22*load)
-      ];
-      const goal=m.blades[i].map((v,j)=>mix(moving[j],(j===0||j===3||j===5?sign:1)*v,m.weight));
-      goal[2]-=drop;
-      return wield(pose,limb,position[shoulder],goal,reach);
+      loop[n]={rot,root};
+    }
+    loops[key]=loop;
+  }
+  const limbs=["Right","Left"].map((side,i)=>{
+    const sign=i?1:-1;
+    const hand=ids[side+"Hand"],chain=[];
+    for(let i=parents[hand];i>=0;i=parents[i])chain.unshift(i);
+    return {sign,hand,chain,toe:ids[side+"ToeBase"],foot:ids[side+"Foot"],
+      grip:[-sign*.054,-.032,-.061],blade:(count+i)*16};
+  });
+  const fingers=names.map((n,i)=>n.includes("Hand")&&!n.endsWith("Hand")?i:-1).filter(i=>i>0);
+  // Closed grip taken from the export rather than curling open running
+  // fingers mathematically. Each finger keeps its own Meshy rotation.
+  const grip=frame(count);
+  sampleKey(grip,source.BackLeft_run_inplace,12);
+  return (f,t,a)=>{
+    const m=reaverMotion(f,t),g=ease(f.gait||0),r=ease(f.runWeight||0);
+    const phase=(f.stride||0)/tau,reverse=ease(f.backpedal||0);
+    // No named idle in this export. The settled guard after the spin
+    // provides a two-foot stance with motion in the chest and wrists.
+    if(g<1){
+      const clock=t+(String(f.id??"").charCodeAt(0)%11||0)*.47;
+      sampleKey(local,source.Axe_Spin_Attack,55);
+      sampleKey(take,source.Axe_Spin_Attack,53+1.85*Math.sin(clock*2.35));
+      layer(local,take,mask,1,0,false);
+      local.root[0]=0;local.root[1]=0;
+    }
+    // Phase 0 = right mid-stance, regardless of the authored first key.
+    if(g*r<1){
+      sample(local,loops.Walking,phase,g);
+      sample(local,loops.Run_03,phase+2.6/24,g*r);
+    }
+    sample(local,loops.Run_02,phase+12.3/21,g*r*ease((r-.4)/.6));
+    sample(local,loops.Running,phase+17/19,g*r*ease(f.sprint||0));
+    sample(local,loops.BackLeft_run_inplace,phase+.5,g*reverse);
+    local.root[1]=0;
+    for(const limb of limbs)guard(local,limb,1-g);
+    let total=0,jump=0,dash=0;
+    for(const l of m.layers)total+=l.weight;
+    // Normalise interrupted layers so A -> B never drops through idle.
+    let used=1-total;
+    for(const l of m.layers){
+      const {name,weight,mirror}=l;
+      if(l.dash){
+        sample(take,loops.run_fast_6_inplace,l.frame/24+.84,1);
+        sample(take,loops[name],l.frame/24+.8,.6);
+        for(const limb of limbs)guard(take,limb,0);
+        dash+=weight;
+      }else sampleKey(take,source[name],l.frame);
+      const airborne=name==="Basic_Jump",full=airborne||name==="Axe_Spin_Attack"||l.dash;
+      // Strip horizontal root travel; the game already moves the actor.
+      take.root[0]=take.root[1]=0;
+      if(airborne){
+        const lift=Math.max(0,take.root[2]-.056);
+        jump+=lift*weight;
+        take.root[2]-=lift;
+      }
+      used+=weight;
+      layer(local,take,mask,weight/used,full?1:1-.83*g,mirror);
+    }
+    if(!f.unarmed)for(const i of fingers)blend(local.rot[i],grip.rot[i],1);
+    // Secondary motion only on unkeyed hair and coat helper chains.
+    const lag=(f.hipTrail||0)*.22,flow=.11*g+.08*dash+.038*(f.drive||0);
+    for(const i of [ids.Bone_045,ids.Bone_049,ids.Bone_053])turn(local.rot[i],lag*.6,-flow*.6,0);
+    for(const i of [ids.Bone_016,ids.Bone_018,ids.Bone_020,ids.Bone_022,ids.Bone_024])
+      turn(local.rot[i],lag,-flow,0);
+    worldPose(local,parents,offsets,world);
+    const low=Math.min(...limbs.map(({toe,foot})=>Math.min(world.pos[toe][2]-.037,world.pos[foot][2]-.103)));
+    const bias=Math.max(-.046,Math.min(.062,-.95-low))*(1-ease(jump/.1));
+    for(const p of world.pos)p[2]+=bias;
+    ground(f,t,a,world,limbs,!f.leap&&total<.15&&g>.85);
+    const tips=limbs.map(limb=>{
+      const {hand,blade}=limb;
+      const centre=equip(world,limb);
+      // Propagate corrected hand rotation into every authored finger.
+      for(let i=hand+1;i<count&&parents[i]>=hand;i++){
+        const p=parents[i];
+        multiply(world.rot[i],world.rot[p],local.rot[i]);
+        world.pos[i]=add(world.pos[p],rotate(world.rot[p],offsets[i]));
+      }
+      const q=world.rot[hand],axis=rotate(q,forward),edge=rotate(q,up);
+      pose.set([...edge,0,...cross(axis,edge),0,...axis,0,...centre,1],blade);
+      return centre.map((n,i)=>n+.995*axis[i]);
     });
-    const socket=tips[m.left>m.right?1:0],[tx,ty,tz]=socket;
-    return {pose,leap,cut:m.cut,cuts:[m.right,m.left],raise:m.raise,power:Math.max(draw,strike,charge),
-      socket,tips,tip:{x:37.44*(s*tx-c*ty),y:-37.44*(.484*(c*tx+s*ty)+.875*tz)-9.6}};
+    for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
+    const socket=tips[m.left>m.right?1:0],[x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
+    return {pose,tips,socket,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,
+      cuts:[m.right,m.left],cut:Math.max(m.left,m.right),
+      tip:{x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6}};
   };
 }

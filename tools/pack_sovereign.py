@@ -155,22 +155,27 @@ class Rig(Glb):
             packed[-stride:] = packed[:stride]
         return b64(packed)
 
-    def body(self, name="tempest-body", skin=None):
+    def body(self, name="tempest-body", float_weights=False):
         mesh = self.doc["meshes"][0]["primitives"][0]
         pos, normal, uv, joints, weights = [self.read(mesh["attributes"][k])
             for k in ("POSITION","NORMAL","TEXCOORD_0","JOINTS_0","WEIGHTS_0")]
         faces = self.read(mesh["indices"])
-        if skin:
-            joints, weights = skin(pos, joints, weights, faces)
         vertices = bytearray()
         for p, n, tex, js, ws in zip(pos, normal, uv, joints, weights):
-            weights8 = [round(255*w/sum(ws)) for w in ws]
-            weights8[ws.index(max(ws))] += 255-sum(weights8)
-            vertices.extend(struct.pack("<3h3bx2H8B2x", *(round(x*16384) for x in point(p)),
+            vertices.extend(struct.pack("<3h3bx2H4B", *(round(x*16384) for x in point(p)),
                 *(round(x*127) for x in axis(n)), *(round(max(0,min(1,x))*65535) for x in tex),
-                *js, *weights8))
+                *js))
+            if float_weights:
+                vertices.extend(struct.pack("<2x4f", *ws))
+            else:
+                weights8 = [round(255*w/sum(ws)) for w in ws]
+                weights8[ws.index(max(ws))] += 255-sum(weights8)
+                vertices.extend(struct.pack("<4B2x", *weights8))
         indices = b"".join(struct.pack("<H", i) for i, in faces)
-        return dict(name=name, vertices=b64(vertices), indices=b64(indices), maps=self.maps(name))
+        part = dict(name=name, vertices=b64(vertices), indices=b64(indices), maps=self.maps(name))
+        if float_weights:
+            part["floatWeights"] = True
+        return part
 
 
 def king_tracks(rig):
