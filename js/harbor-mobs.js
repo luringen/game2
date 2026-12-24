@@ -4,7 +4,8 @@ import {paint,packed,castShadow} from "./harbor-sprites.js";
 import {crewPose,newCrewActor} from "./harbor-motion.js";
 import {actorLight} from "./harbor-terrain.js";
 import {campaign} from "./campaign-rules.js";
-import {trailHp} from "./campaign-feedback.js";
+import {healthPlate} from "./campaign-feedback.js";
+import {lastHit} from "./harbor-light.js";
 import {sfx} from "./audio.js";
 
 const {effects}=campaign;
@@ -22,11 +23,14 @@ function sprite(c,f,index,height,flip=f.flip){
 }
 
 function transition(c,f,index,height,old,weight){
-  if(weight>=1||old==null)return sprite(c,f,index,height);
+  if(weight>=.99||old==null)return sprite(c,f,index,height);
+  if(weight<=.01)return sprite(c,f,old,height);
   const alpha=c.globalAlpha;
-  c.globalAlpha=alpha*(1-weight*weight);
+  // Source-over already attenuates the earlier pose. Hold its opaque
+  // centre to avoid a dip in brightness on every half-step.
+  c.globalAlpha=alpha*(1-weight**4);
   sprite(c,f,old,height);
-  c.globalAlpha=alpha*weight*(2-weight);
+  c.globalAlpha=alpha*(1-(1-weight)**2);
   sprite(c,f,index,height);
   c.globalAlpha=alpha;
 }
@@ -95,7 +99,10 @@ export function fallenCrew(c,g,units){
     if(g.time-f.hurt<effects.flash)c.filter="brightness(1.85)";
     transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],start,age*8);
     c.restore();
-    if(g.detail)sparks(c,f,(g.time-f.hurt)/.32,f.critical?"#ff8b57":"#ffbe56");
+    if(g.detail&&g.time-f.hurt<.5){
+      c.translate(0,-29);
+      lastHit(c,g.time-f.fell,f.hitAngle??f.angle);
+    }
     c.restore();
   }
 }
@@ -158,7 +165,7 @@ function attackLight(c,f,gun,size){
 export function inhabitant(c,unit,t,g){
   if(g.port?.phase==="lift")return;
   const [id,role,,,hp,max,a,wind,caught,slow,stun,air,i]=unit;
-  const [mid,eye]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
+  const [mid]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
   const [height,pixels]=pirates[role];
   const size=height/96;
   const frames=g.harborActors??=new Map();
@@ -214,7 +221,11 @@ export function inhabitant(c,unit,t,g){
     const push=effects.recoil*(f.heavy?1.6:1)*Math.sin(Math.PI*u)*(1-u);
     c.translate(push*Math.cos(f.hitAngle),push*Math.sin(f.hitAngle)*.65);
   }
-  if(packed())transition(c,f,index,height,f.prior,held?1:f.blend);
+  if(packed()){
+    if(f.lean&&!held)c.transform(1,0,-f.lean,1,height*.2*f.lean,0);
+    if(held||!g.detail)sprite(c,f,index,height);
+    else transition(c,f,f.drawFrame,height,f.prior,f.blend);
+  }
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
   c.restore();
   if(!g.calm)attackLight(c,f,gun,size);
@@ -222,19 +233,12 @@ export function inhabitant(c,unit,t,g){
   const top=-size*90-(dizzy?28:0),width=boss?128:58;
   if(g.battle.cursed?.includes(id))dreadMark(c,0,top-16,t);
   if(dizzy)dizzyStars(c,0,top+20,t);
-  c.fillStyle="#100f1c";c.fillRect(-width/2-2,top-2,width+4,9);
   const current=Math.min(hp,f.confirmedHp??hp);
-  const trail=trailHp(f,current,g.time);
-  if(trail>current){c.fillStyle="#ffcb92";c.fillRect(-width/2,top,width*trail/max,5)}
-  c.fillStyle=slow?"#92efff":wind?"#ff7848":mid;c.fillRect(-width/2,top,width*current/max,5);
-  c.fillStyle=eye;c.fillRect(-width/2,top,width*current/max,1);
-  c.save();c.translate(-width/2-3,top+2.5);c.rotate(Math.PI/4);
-  c.fillStyle="#090d19";c.fillRect(-4,-4,8,8);
-  c.fillStyle=mid;c.fillRect(-2.7,-2.7,5.4,5.4);c.restore();
-  if(boss||stun){
-    const name=stun?"✦ ✦ ✦":g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name;
-    c.font="bold 14px Georgia";c.textAlign="center";c.lineWidth=3;c.strokeStyle="#100920";
-    c.strokeText(name,0,top-7);c.fillStyle="#fff0b8";c.fillText(name,0,top-7);
+  healthPlate(c,f,g.time,0,top,width,current,max,slow?"#92efff":wind?"#ffb260":null);
+  if(boss||stun||current<max&&!dizzy&&!g.battle.cursed?.includes(id)){
+    const name=stun?"✦ ✦ ✦":boss?g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name:String(current);
+    c.font="bold 14px Arial,sans-serif";c.textAlign="center";c.lineWidth=3;c.strokeStyle="#100920";
+    c.strokeText(name,0,top-7);c.fillStyle=boss||stun?"#fff0b8":"#ffffff";c.fillText(name,0,top-7);
   }
   c.restore();
 }

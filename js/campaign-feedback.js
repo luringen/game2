@@ -30,26 +30,100 @@ export function bagDisplay(f,now){
 
 export function campaignProgress(g,f,p){
   const prev=f.hero,h=p.hero;
-  if(!prev?.harbor){f.experience=f.bagGain=null;return}
+  if(!prev?.harbor){f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=0;return}
   if(h.wallet>prev.wallet){
-    f.bagGain=g.calm?null:{at:g.time,from:prev.wallet,to:h.wallet};
-    sfx.feedback("gold");
+    // Crew bounties arrive before the next snapshot. A pickup or winner's
+    // prize has no bounty event, so display only the remaining difference.
+    const other=h.wallet-prev.wallet-(f.bountyGold||0);
+    if(other>0)coins(f,other,g.time);
+    if(f.isPlayer){
+      f.bagGain=g.calm?null:{at:g.time,from:prev.wallet,to:h.wallet};
+      sfx.feedback("gold");
+    }
   }else if(h.wallet<prev.wallet)f.bagGain=null;
+  f.bountyGold=0;
   if(h.xp!==prev.xp){
     f.experience=g.calm||h.xp<prev.xp?null:{at:g.time,from:position(f,g.time),to:progress(h.xp)};
   }
-  if(p.level>f.level)sfx.feedback("level");
+  if(f.isPlayer&&p.level>f.level)sfx.feedback("level");
 }
 
-// The solid bar uses confirmed HP. Only the pale trail lags.
+// Only the yellow loss strip lags. Hold the old edge briefly, then pull it
+// in with zero velocity at both ends. Restart a burst from the visible edge.
 export function trailHp(f,hp,now){
   const age=now-f.damageAt;
-  return age<effects.healthTrail?Math.max(hp,mix(f.damageFrom,hp,clamp(age/effects.healthTrail)**2)):hp;
+  if(!(age<effects.healthTrail))return hp;
+  const u=clamp((age/effects.healthTrail-.29)/.71);
+  return Math.max(hp,mix(f.damageFrom,hp,u*u*(3-2*u)));
 }
 export function trailDamage(f,hp,now){
   if(hp>=f.hp||!hp){f.damageAt=-Infinity;return}
-  f.damageFrom=trailHp(f,f.hp,now);
+  f.damageFrom=trailHp(f,f.confirmedHp??f.hp,now);
   f.damageAt=now;
+}
+
+// Shared fill for the compact crew plate and the captain's level / XP plate.
+export function healthPlate(c,f,now,x,y,width,hp,max,edge){
+  const hero=!!f.hero,bar=hero?10:5,badge=hero?20:0;
+  const left=x-width/2,px=left+badge+2,w=width-badge-4;
+  const live=w*clamp(hp/max),lost=w*clamp(trailHp(f,hp,now)/max);
+  c.save();
+  c.fillStyle="#040710e0";c.fillRect(left-1,y-3,width+2,hero?22:10);
+  c.fillStyle=hero?"#83766b":"#413840";c.fillRect(left,y-2,width,hero?19:9);
+  c.fillStyle="#100f18";c.fillRect(left+1,y-1,width-2,hero?17:7);
+  c.fillStyle="#36171b";c.fillRect(px,y,w,bar);
+  if(lost>live){c.fillStyle="#ffe372";c.fillRect(px,y,lost,bar)}
+  const red=c.createLinearGradient(0,y,0,y+bar);
+  red.addColorStop(0,"#ff9983");red.addColorStop(.24,"#eb5546");red.addColorStop(1,"#a61f23");
+  c.fillStyle=red;c.fillRect(px,y,live,bar);
+  if(edge){c.fillStyle=edge;c.fillRect(px,y,live,1.3)}
+  if(hero){
+    c.fillStyle="#240d15b8";
+    for(let i=1;i<17;i++)c.fillRect(px+Math.round(w*i/17),y,1,i%4?6:9);
+    c.fillStyle="#132c42";c.fillRect(px,y+12,w,3);
+    c.fillStyle="#47bdff";c.fillRect(px,y+12,w*xpFill(f,now),3);
+    c.fillStyle="#c8aa77";c.fillRect(left-1,y-4,21,23);
+    c.fillStyle="#100c11";c.fillRect(left,y-3,19,21);
+    c.fillStyle="#451a19";c.fillRect(left+2,y-1,15,17);
+    c.textAlign="center";c.textBaseline="middle";
+    c.fillStyle="#fff8e7";c.font="bold 12px Arial,sans-serif";
+    c.fillText(String(f.level||1),left+9.5,y+8);
+  }
+  c.restore();
+}
+
+function coins(f,n,at){
+  const queue=f.coinsWon??=[];
+  while(queue.length&&at-queue[0].at>=1)queue.shift();
+  // Keep the full sum visible even if a single cast clears a camp.
+  if(queue.length>=3)queue.at(-1).n+=n;
+  else queue.push({n,at});
+  queue.at(-1).at=at;
+}
+
+function earnings(c,g,f){
+  const q=f.coinsWon;
+  if(!q?.length)return;
+  while(q.length&&g.time-q[0].at>=1)q.shift();
+  c.save();
+  c.textBaseline="middle";c.font="900 22px Arial,sans-serif";c.lineWidth=4.2;
+  let base=(f.plateBottom??f.y-118)+15;
+  for(let i=0;i<q.length;i++){
+    const {at,n}=q[i],u=g.time-at;
+    const y=Math.max(base,f.y-43-(g.calm?0:out(u)*29)-21*(q.length-1-i)),x=f.x-8;
+    base=y+21;
+    c.globalAlpha=clamp((1-u)*4.7);
+    const label="+"+n;
+    c.fillStyle="#ffdb42";c.strokeStyle="#251303";
+    c.strokeText(label,x,y);c.fillText(label,x,y);
+    const cx=x+c.measureText(label).width*.5+10;
+    c.lineWidth=2.5;
+    c.beginPath();c.arc(cx,y,6.6,0,Math.PI*2);c.stroke();c.fill();
+    c.fillStyle="#cd790a";c.beginPath();c.arc(cx,y,4.5,0,Math.PI*2);c.fill();
+    c.fillStyle="#fff6ad";c.fillRect(cx-3,y-4,4,2.4);
+    c.lineWidth=4.2;
+  }
+  c.restore();
 }
 
 // One running damage total per rapid burst, one two-line receipt per
@@ -68,45 +142,55 @@ function caption(g,m,kind,life){
   const index=g.nextCaption??0;
   g.nextCaption=(index+1)%pool.length;
   const side=m.x<g.player.x?-1:1;
-  let x=m.x,y=m.y-(loot?145:61);
+  let x=m.x+(loot?0:side*42),y=m.y-(loot?148:49);
   // Leave the player's nameplate, level and health visible in melee.
   const pad=loot?138:103;
   if(Math.abs(x-g.player.x)<pad&&Math.abs(y-g.player.y+135)<102)x=g.player.x+side*pad;
   for(let i=0;i<5;i++){
     const overlap=pool.some(other=>other.end>now&&Math.abs(other.x-x)<(loot||other.kind==="loot"?88:34)
-      &&Math.abs(other.y-y)<(loot||other.kind==="loot"?64:29));
+      &&Math.abs(other.y-y)<(loot||other.kind==="loot"?64:29))||
+      !loot&&g.harborActors&&nearPlate(g,x,y);
     if(!overlap)break;
     if(loot)y-=65;
     else x+=side*36;
   }
   return Object.assign(pool[index],{kind,life,target:m.target,x,y,originX:m.x,originY:m.y,
-    start:now,at:now,end:now+life,n:0,heavy:false,gold:0,gems:0,xp:0,second:""});
+    start:now,at:now,end:now+life,n:0,heavy:false,gems:0,xp:0,second:""});
+}
+
+function nearPlate(g,x,y){
+  for(const f of g.harborActors.values()){
+    if(f.fell!=null||Math.abs(x-f.x)>(f.role==="warden"?80:49))continue;
+    const top=f.y-(f.role==="warden"?139:f.role==="swabbie"?77:94);
+    if(y>=top-35&&y<=top+47)return true;
+  }
+  return false;
 }
 
 export function battleText(c,g){
   const f=g.player,age=g.time-f?.ascend;
-  if(!g.campaignText&&!(age<1.6))return;
   c.save();
   c.textAlign="center";c.lineJoin="round";c.strokeStyle="#100a1a";c.lineWidth=4;
   for(const item of g.campaignText||[]){
     if(item.end<=g.time)continue;
-    const rise=g.calm?0:out((g.time-item.start)/item.life)*(item.kind==="loot"?43:32);
+    const rise=g.calm?0:out((g.time-item.start)/item.life)*(item.kind==="loot"?43:24);
     const scale=g.calm?1:1+.14*Math.sin(Math.PI*clamp((g.time-item.at)/.15));
     const x=item.x,y=item.y-rise;
     c.globalAlpha=clamp((item.end-g.time)*4.5);
-    c.font="bold "+Math.round(scale*item.size)+"px Georgia, serif";
+    c.font="bold "+Math.round(scale*item.size)+"px Arial,sans-serif";
     c.fillStyle=item.color;
     c.strokeText(item.text,x,y);c.fillText(item.text,x,y);
     if(item.second){
-      c.fillStyle="#7dffec";c.font="bold 16px Georgia, serif";
+      c.fillStyle="#7dffec";c.font="bold 16px Arial,sans-serif";
       c.strokeText(item.second,x,y+21);c.fillText(item.second,x,y+21);
     }
   }
-  if(age>=0&&age<1.6){
-    const title="LEVEL UP · "+f.level+(f.level===levels.length?" · MAX":"");
-    const y=f.y-187-(g.calm?0:out(age/1.6)*31);
-    c.globalAlpha=clamp((1.6-age)*1.6);
-    c.fillStyle="#ffdf84";c.font="bold 19px Georgia, serif";
+  for(const hero of g.fighters)if(!hero.hero?.hidden||hero.isPlayer)earnings(c,g,hero);
+  if(age>=.1&&age<1.18){
+    const title=f.level===levels.length?"MAX LEVEL!":"LEVEL UP!";
+    const y=f.y+40-(g.calm?0:out(age-.1)*24);
+    c.globalAlpha=clamp((1.18-age)*3.6);
+    c.fillStyle="#65eeff";c.font="900 22px Arial,sans-serif";
     c.strokeText(title,f.x,y);c.fillText(title,f.x,y);
   }
   c.restore();
@@ -124,14 +208,17 @@ export function bounty(g,f,m){
     flights.push({x:m.x,y:m.y,at:g.time,gold:m.gold,gems:m.gems,bonus:m.bonus,revision:g.port.revision});
     if(flights.length>24)flights.shift();
   }
+  if(m.gold>0){
+    coins(f,m.gold,g.time);
+    f.bountyGold=(f.bountyGold||0)+m.gold;
+  }
   if(!f.isPlayer)return;
-  if(m.gold||m.gems||m.xp){
+  if(m.gems||m.xp){
     const entry=caption(g,m,"loot",.95);
-    entry.gold+=m.gold||0;entry.gems+=m.gems||0;entry.xp+=m.xp||0;
-    const gold=[entry.gold&&"+"+entry.gold+" Gold",entry.gems&&"+"+entry.gems+" ♦"].filter(Boolean).join("  ");
+    entry.gems+=m.gems||0;entry.xp+=m.xp||0;
     const xp=entry.xp?"+"+entry.xp+" XP":"";
-    entry.text=gold||xp;entry.second=gold?xp:"";
-    entry.color=gold?"#ffda6f":"#7dffec";entry.size=19;
+    entry.text=entry.gems?"+"+entry.gems+" ♦":xp;entry.second=entry.gems?xp:"";
+    entry.color=entry.gems?"#8bd3ff":"#7dffec";entry.size=16;
   }
   sfx.feedback("fallen");
 }

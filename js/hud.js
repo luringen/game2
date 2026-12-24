@@ -263,7 +263,7 @@ function meter(c,x,y,w,h,ratio,danger=false,trail=ratio){
   c.save();c.beginPath();c.roundRect(x+2,y+2,w-4,h-4,h/2);c.clip();
   const g=c.createLinearGradient(x,y,x+w,y+h);
   g.addColorStop(0,danger?"#d32e3a":"#00869a");g.addColorStop(1,danger?"#ff7662":"#02d5ae");
-  if(trail>ratio){c.fillStyle="#ffcb92";c.fillRect(x,y,w*Math.min(1,trail),h)}
+  if(trail>ratio){c.fillStyle="#ffe372";c.fillRect(x,y,w*Math.min(1,trail),h)}
   c.fillStyle=g;c.fillRect(x,y,w*Math.max(0,Math.min(1,ratio)),h);
   c.fillStyle="#ffffff55";c.fillRect(x+3,y+2,(w-6)*Math.min(1,Math.max(0,ratio)),1.6);c.restore();
 }

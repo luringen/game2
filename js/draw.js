@@ -1,5 +1,5 @@
 import {dreadMark} from "./wraith.js";
-import {trailHp} from "./campaign-feedback.js";
+import {healthPlate} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
@@ -2734,8 +2734,9 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.save();
   ctx.textAlign="center";ctx.textBaseline="middle";
   const tint=kits[look.key]?.color||look.body;
-  const tag=f.level>1?"LV "+f.level+"  "+f.name:f.name;
-  ctx.font="bold 14px Georgia, serif";
+  const campaign=f.hero?.harbor;
+  const tag=!campaign&&f.level>1?"LV "+f.level+"  "+f.name:f.name;
+  ctx.font=campaign?"bold 13px Arial,sans-serif":"bold 14px Georgia, serif";
   ctx.lineJoin="round";ctx.lineWidth=4;ctx.strokeStyle="#091720";
   if(Number.isFinite(f.rating)){
     const [,color,symbol]=rankOf(f.rating);
@@ -2743,22 +2744,23 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
     ctx.strokeText(symbol,x,plateY);ctx.fillStyle=color;ctx.fillText(symbol,x,plateY);
   }
   ctx.strokeText(tag,f.x,plateY,164);
-  ctx.fillStyle=f.isPlayer?"#ffe680":tint;
+  ctx.fillStyle=campaign?"#fffdf7":f.isPlayer?"#ffe680":tint;
   ctx.fillText(tag,f.x,plateY,164);
 
-  const bw=f.isPlayer?82:62,bh=f.isPlayer?7:4;
-  const bx=f.x-bw/2,by=plateY+9;
-  const pct=Math.max(0,Math.min(1,f.hp/f.maxHp));
-  ctx.fillStyle="#091720";ctx.fillRect(bx-2,by-2,bw+4,bh+4);
-  if(f.hero?.harbor){
-    const trail=Math.min(1,trailHp(f,f.hp,time)/f.maxHp);
-    if(trail>pct){ctx.fillStyle="#ffcb92";ctx.fillRect(bx,by,bw*trail,bh)}
-  }
-  ctx.fillStyle=f.isPlayer?(pct<=.3?"#ff5257":pct<=.55?"#ffc04c":"#40f4ad"):tint;
-  if(pct>0)ctx.fillRect(bx,by,Math.max(1,bw*pct),bh);
-  if(f.isPlayer){
-    ctx.fillStyle="#09172099";
-    for(let i=1;i<4;i++)ctx.fillRect(bx+Math.round(bw*i/4),by,1,bh);
+  const bw=campaign?124:f.isPlayer?82:62,bh=campaign?18:f.isPlayer?7:4;
+  const bx=f.x-bw/2,by=plateY+(campaign?12:9);
+  if(campaign){
+    healthPlate(ctx,f,time,f.x,by,bw,f.hp,f.maxHp);
+    f.plateBottom=plateY+(by-plateY+bh+(f.shield?6:0))/zoom;
+  }else{
+    const pct=Math.max(0,Math.min(1,f.hp/f.maxHp));
+    ctx.fillStyle="#091720";ctx.fillRect(bx-2,by-2,bw+4,bh+4);
+    ctx.fillStyle=f.isPlayer?(pct<=.3?"#ff5257":pct<=.55?"#ffc04c":"#40f4ad"):tint;
+    if(pct>0)ctx.fillRect(bx,by,Math.max(1,bw*pct),bh);
+    if(f.isPlayer){
+      ctx.fillStyle="#09172099";
+      for(let i=1;i<4;i++)ctx.fillRect(bx+Math.round(bw*i/4),by,1,bh);
+    }
   }
   ctx.restore();
   if ((f.shield || 0) > 0) {
@@ -2962,7 +2964,19 @@ export function drawHud(ctx, hud, cssW, cssH) {
   });
   ctx.globalAlpha=1;
 
-  if (hud.banner) {
+  if (hud.port && hud.linked && hud.banner) {
+    // Keep the fallen captain and the last-hit flare readable on the field.
+    ctx.save();
+    ctx.translate(cssW/2, Math.max(100, cssH*.22));
+    ctx.fillStyle="#091421de";ctx.strokeStyle="#bd9150";ctx.lineWidth=1;
+    roundBox(ctx,-88,-26,176,52,7);ctx.fill();ctx.stroke();
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="700 18px Fredoka, Trebuchet MS, sans-serif";
+    ctx.fillStyle="#ffb098";ctx.fillText(hud.banner,0,-10);
+    ctx.font="700 14px Fredoka, Trebuchet MS, sans-serif";
+    ctx.fillStyle="#fff4dd";ctx.fillText(hud.bannerSub,0,11);
+    ctx.restore();
+  } else if (hud.banner) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "400 58px 'Lilita One', Fredoka, sans-serif";

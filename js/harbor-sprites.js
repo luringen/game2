@@ -3,7 +3,7 @@ const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 const sheets={
   grove:null,
-  moongrove:null,moonstone:null,"veilwood-geode":null,"veilwood-tree":null,
+  moongrove:null,moonstone:null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
   "watch-north":null,"watch-south":null,
@@ -21,8 +21,16 @@ const pieces={
     [0,842,408,406],[416,875,418,342],[881,814,322,435]
   ],
   moonstone:[[0,0,1536,1536]],
-  "veilwood-geode":[[0,0,266,221]],
-  "veilwood-tree":[[0,0,258,264]],
+  "cursed-isle":[
+    [0,0,418,416],[430,19,413,387],[860,0,394,419],
+    [17,420,377,405],[422,472,414,326],[850,428,400,397],
+    [0,837,413,411],[419,874,417,341],[850,836,381,418]
+  ],
+  "isle-crags":[
+    [8,0,481,509],[520,0,473,510],[1024,0,512,510],
+    [8,514,475,507],[487,515,509,505],[1001,514,534,508]
+  ],
+  "isle-moss":[[0,0,1254,1254]],
   "watch-north":[[0,0,1440,1080]],
   "watch-south":[[0,0,1440,1080]],
   kraken:[[0,0,1536,1024]],
@@ -112,15 +120,24 @@ export function loadScenery(){
     }
   })).then(()=>{
     atlas.flags=[[.73,.02,1.18],[0,.86,.54],[1.26,.08,.04],[.04,.42,1.26]].map(watchFlag);
-    // Bake variations once instead of filtering every tree in each tile.
-    atlas.canopy=[103,126,214,99,141,200].map((angle,i)=>{
+    // Keep the carved statues and falls. Replace violet blooms on these
+    // two pieces only, leaving water, team colours and portals intact.
+    for(const i of [4,5]){
+      const source=atlas.moongrove[i];
       const tile=document.createElement("canvas");
-      tile.width=434;tile.height=417;
+      tile.width=source[3];tile.height=source[4];
       const ink=tile.getContext("2d");
-      ink.filter="hue-rotate("+angle+"deg) saturate(.99) brightness(.81)";
-      ink.drawImage(...atlas.grove[i<3?1:0],0,0,tile.width,tile.height);
-      return [tile,0,0,tile.width,tile.height];
-    });
+      ink.drawImage(...source,0,0,tile.width,tile.height);
+      const pixels=ink.getImageData(0,0,tile.width,tile.height),p=pixels.data;
+      for(let j=0;j<p.length;j+=4){
+        const green=p[j+1],b=p[j+2];
+        if(b>green+15&&p[j]>green+2){
+          p[j]=green*.82;p[j+1]=(green+b)*.46;p[j+2]=green*.9;
+        }
+      }
+      ink.putImageData(pixels,0,0);
+      atlas.moongrove[i]=[tile,0,0,tile.width,tile.height];
+    }
     ready=true;
   }).catch(error=>{
     pending=null;console.warn("Harbor artwork unavailable",error);
@@ -170,13 +187,15 @@ export function surface(c,id,span){
     return p;
   }
   const tile=document.createElement("canvas");
-  const size=id===0?768:512;
+  const size=id<=1?768:512;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  if(id===0)ink.filter="contrast(1.03) brightness(1.58) saturate(.43)";
+  const source=id===0?atlas.earth[0]:id===1?atlas["isle-moss"][0]:atlas.ground[id];
+  if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
+  if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){
     ink.setTransform(a,0,0,b,size,size);
-    ink.drawImage(...(id===0?atlas.earth[0]:atlas.ground[id]),0,0,size,size);
+    ink.drawImage(...source,0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
   p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,-14,0][id]).scaleSelf(span/size));

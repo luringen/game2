@@ -352,6 +352,9 @@ export function rigFor(anchors,profile){
     const step=Math.sin(phase)*g,pass=Math.cos(phase)*g;
     const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
     const forward=((x*c+y*s)*(1-charging)+charging)*grounded,side=(x*s-y*c)*grounded*(1-charging);
+    const walking=f.hero?.harbor&&f.footX!=null&&!charging;
+    const footForward=walking?(f.footX*c+f.footY*s)*grounded:forward;
+    const footSide=walking?(f.footX*s-f.footY*c)*grounded:side;
     // Keep an arm beat while strafing, even on diagonals where the two
     // components used to cancel. Shoulders follow the leading knee.
     const ember=profile.casting;
@@ -411,13 +414,17 @@ export function rigFor(anchors,profile){
       const {sign,h,b}=limb;
       const hip=point(hips[0],h);
       const lift=Math.max(0,sign*pass);
-      const stride=ember?sign*Math.sin(phase)*(.245+.08*run):
+      // Straighter travel during the planted part of a step, followed by
+      // a higher toe clearance on the forward swing.
+      const arc=sign*Math.sin(phase);
+      const stride=walking?(arc-.11*arc**3)*(.278+.095*run):
+        ember?sign*Math.sin(phase)*(.245+.08*run):
         sign*Math.tanh(1.18*Math.sin(phase))*(profile.wraith?.29+.095*run:.239+.06*run);
-      const lateral=side*stride;
+      const lateral=footSide*stride;
       const spread=profile.rifle?.167+.04*aim:ember?.255-.042*g:profile.wraith?.225-.057*g:.247;
       const target=[spread*sign*Math.cos(yaw)+lateral*(ember?.435:sign*lateral<0?.31:.435),
-        b[1]+.19*sign*Math.sin(yaw)-forward*stride+.11*rush+(.06+.16*sign)*dash+.18*sign*leap-.085*sign*strike,
-        b[2]+lift*lift*(profile.wraith?.17+.1*run:.126+.068*run)+(.20+.09*sign)*leap+.095*rush+.065*sign*dash];
+        b[1]+.19*sign*Math.sin(yaw)-footForward*stride+.11*rush+(.06+.16*sign)*dash+.18*sign*leap-.085*sign*strike,
+        b[2]+lift*lift*(profile.wraith?.17+.1*run:.126+.068*run)*(walking?1.12:1)+(.20+.09*sign)*leap+.095*rush+.065*sign*dash];
       if(glide){
         // Relax the knees, narrow the stance and let the feet trail the hips.
         target[0]-=glide*.065*sign;

@@ -113,13 +113,14 @@ export function sampleRemote(f,p,now,reset){
   const backlog=(q.length-1)*TICK-s.age;
   s.rate=1+Math.max(-.1,Math.min(.25,(backlog-.016)*3));
 }
-export function interpolate(f,dt){
+export function interpolate(f,dt,smooth=false){
   const s=f.segment;
   if(!s)return false;
   const q=s.queue;
   s.age+=dt*s.rate;
   while(q.length&&s.age>=TICK){
     const end=q.shift();
+    if(smooth){s.dx=end.x-s.x;s.dy=end.y-s.y}
     s.x=end.x;s.y=end.y;s.age-=TICK;
   }
   if(!q.length){
@@ -127,8 +128,17 @@ export function interpolate(f,dt){
     if(s.age>TICK)f.segment=null;
   }else{
     const u=Math.max(0,s.age/TICK);
-    f.x=s.x+(q[0].x-s.x)*u;
-    f.y=s.y+(q[0].y-s.y)*u;
+    const dx=q[0].x-s.x,dy=q[0].y-s.y;
+    f.x=s.x+dx*u;f.y=s.y+dy*u;
+    // A Hermite segment with the previous exit velocity at its start and
+    // the current velocity at its end. Never extrapolate, drift during a
+    // stop, or carry momentum through a reversal or an ability dash.
+    if(smooth&&s.dx!=null&&dx*dx+dy*dy<24*24&&s.dx*dx+s.dy*dy>=0){
+      const ax=s.dx-dx,ay=s.dy-dy;
+      const limit=Math.min(movement.campaignPose.maxBend,Math.hypot(dx,dy)*.2);
+      const k=u*(1-u)**2*Math.min(1,6.75*limit/(Math.hypot(ax,ay)||1));
+      f.x+=ax*k;f.y+=ay*k;
+    }
   }
   return true;
 }

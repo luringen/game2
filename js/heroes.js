@@ -58,7 +58,7 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
-  if(f.isPlayer&&phase==="play"&&p.hero.harbor)campaignProgress(g,f,p);
+  if(phase==="play"&&p.hero.harbor)campaignProgress(g,f,p);
   if(p.look==="wraith"){
     if(p.hero.spin&&!prev?.spin)f.spinAt=g.time-.4+p.hero.spin;
     if(prev?.spin&&!p.hero.spin){

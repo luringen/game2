@@ -35,7 +35,8 @@ export function portSync(g,p){
     g.campaignText=null;
     g.harborActors?.clear();
     for(const f of g.fighters){
-      f.receipts=f.experience=f.bagGain=f.lootFlights=null;
+      f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=null;
+      f.bountyGold=0;
       f.damageAt=-Infinity;
     }
   }

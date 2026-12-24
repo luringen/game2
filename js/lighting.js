@@ -1,5 +1,6 @@
 import {shadeLifetime,shadowGlide} from "./captain-motion.js";
 import {movement} from "./movement.js";
+import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
 import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
@@ -279,9 +280,9 @@ export function lightDeck(c,g,left,top,w,h){
 
 // Follow the shortest arc at a bounded speed, then ease into the final sector.
 // Integrating both parts analytically keeps even a 180 degree turn independent of FPS.
-export function followAim(current,target,dt){
+export function followAim(current,target,dt,tuning=gaitConfig){
   const gap=Math.atan2(Math.sin(target-current),Math.cos(target-current));
-  const rate=gaitConfig.aimRate,limit=gaitConfig.turnLimit,tail=limit/rate;
+  const rate=tuning.aimRate,limit=tuning.turnLimit,tail=limit/rate;
   const linear=Math.min(dt,Math.max(0,(Math.abs(gap)-tail)/limit));
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
@@ -315,12 +316,13 @@ export function animateCrew(f,dt,time){
     f.stepSpeed=0;f.hipTrail=0;
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
-    f.gait=f.walkX=f.walkY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
+    f.gait=f.walkX=f.walkY=f.footX=f.footY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
     f.castAge=null;
     return;
   }
   if(!(dt>0))return;
-  const blend=-Math.expm1(-dt*gaitConfig.gaitRate);
+  const harbor=f.hero?.harbor,pose=harbor?movement.campaignPose:gaitConfig;
+  const blend=-Math.expm1(-dt*(harbor?pose.weightRate:gaitConfig.gaitRate));
   const approach=(value,target)=>(value||0)+(target-(value||0))*blend;
   const previous=f.visualAim??a;
   // Track the swing through impact, then smoothly release back to the cursor.
@@ -336,7 +338,7 @@ export function animateCrew(f,dt,time){
     f.look?.key==="wraith"&&time-f.swordAt<.26?f.swordAim:exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
     hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):a;
-  f.visualAim=followAim(previous,aim,dt);
+  f.visualAim=followAim(previous,aim,dt,harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig);
   const turn=f.visualAim-previous;
   // A small dead band stops the stock flipping on vertical aim jitter.
   const horizontal=Math.cos(f.visualAim);
@@ -358,7 +360,7 @@ export function animateCrew(f,dt,time){
   // One continuous distance clock for idle, walking, sprinting and changing direction.
   const speed=Math.min(gaitConfig.strideLimit,d/dt);
   const target=speed;
-  const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*20));
+  const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*(harbor?pose.stepRate:20)));
   f.stepSpeed=(f.stepSpeed??0)+delta;
   const gait=Math.min(1,f.stepSpeed/150);
   const flying=f.look?.key==="astra"&&f.hero?.storm>0;
@@ -371,10 +373,16 @@ export function animateCrew(f,dt,time){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const pace=air||f.dodgeT>0||f.grapple?0:target*dt;
-  const length=gaitConfig.walkStride+(gaitConfig.runStride-gaitConfig.walkStride)*f.runWeight;
+  const length=pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
   if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
-  const direction=-Math.expm1(-dt*14);
+  const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
+  if(harbor){
+    // Let the planted foot lead the heavier torso into a change of heading.
+    const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
+    f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
+    f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
+  }
   f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
   f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
   // A second velocity filter leaves a short, signed lean on acceleration,
@@ -410,18 +418,24 @@ export function floorFX(c,g,drawCharacter){
   if(marks.length>90)marks.splice(0,marks.length-90);
   c.save();let keep=0;
   for(const m of marks){
-    const age=t-m.at,k=age/(m.type==="print"?.54:m.type==="fall"?.46:3);
+    const age=t-m.at,k=age/(m.type==="print"?.54:m.type==="fall"?(g.port?.86:.46):3);
     if(k>=1)continue;
     marks[keep++]=m;
     c.save();c.translate(m.x,m.y);c.globalAlpha=.66*(1-k);
     if(m.type==="fall"){
+      if(g.port&&!g.calm){
+        c.globalAlpha=1;
+        lastHit(c,age,m.angle,true);
+        c.globalAlpha=Math.min(.91,2*(1-k));
+      }
       if(drawCharacter&&m.look&&!g.calm){
-        c.save();c.translate(16*Math.cos(m.angle)*k,15*k*k-24*Math.sin(Math.PI*k));
-        c.rotate((Math.cos(m.angle)<0?-1:1)*1.45*k*(2-k));c.scale(1-k*.28,1-k*.54);
+        const fall=g.port?Math.min(1,age/.37):k;
+        c.save();c.translate(16*Math.cos(m.angle)*fall,15*fall*fall-24*Math.sin(Math.PI*fall));
+        c.rotate((Math.cos(m.angle)<0?-1:1)*1.45*fall*(2-fall));c.scale(1-fall*.28,1-fall*.54);
         drawCharacter(c,m.pose,m.at,null,g.combatZoom);
         c.restore();
       }
-      for(let j=0;j<12;j++){
+      if(!g.port)for(let j=0;j<12;j++){
         c.rotate(2.4);c.fillStyle=j%2?"#ffe298":"#85e8ff";c.fillRect(18+62*k,j%3*3,11*(1-k),3);
       }
     }else if(m.type==="print"){

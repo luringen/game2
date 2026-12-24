@@ -1862,7 +1862,7 @@ export class Game {
     const prevY = f.y;
     const tx = f.tx ?? f.x;
     const ty = f.ty ?? f.y;
-    if (interpolate(f,dt)) {
+    if (interpolate(f,dt,!!this.port&&!f.dodgeT&&!f.grapple)) {
       f.angle=lerpAngle(f.angle,f.ta??f.angle,1-Math.exp(-movement.player.remoteTurn*dt));
     } else if (Math.hypot(tx - f.x, ty - f.y) > 310) {
       f.x = tx;

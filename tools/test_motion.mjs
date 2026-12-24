@@ -39,6 +39,39 @@ for(const fps of [2,60,144]){
   assert.equal(interrupted.embers,undefined);
 }
 
+// Fractional turns must meet the real endpoint and stay within the limited
+// bend. Never carry the previous step through a stop or reversal.
+for(const fps of [30,60,90,120,144,240]){
+  for(const [x,y] of [[6,7],[0,0],[-10,0]]){
+    const f={x:0,y:0};
+    sampleRemote(f,{x:10,y:0},0,false);
+    interpolate(f,.05,true);
+    sampleRemote(f,{x:10+x,y},.05,false);
+    interpolate(f,.016,true); // consume the initial jitter buffer
+    for(let i=1;i<=Math.ceil(fps*.05);i++){
+      const end=Math.min(.05,i/fps);
+      interpolate(f,end-(i-1)/fps,true);
+      const k=end/.05;
+      assert.ok(Math.hypot(f.x-10-x*k,f.y-y*k)<=movement.campaignPose.maxBend+1e-6);
+      if(!y)assert.ok(Math.abs(f.x-10-x*k)<1e-6);
+    }
+    assert.ok(Math.hypot(f.x-10-x,f.y-y)<1e-6);
+  }
+  const dt=1/fps;
+  const f={x:0,y:0,angle:0,hero:{harbor:true},look:{key:"king"}};
+  for(let i=0;i<fps*3;i++){
+    f.frameX=f.x;f.frameY=f.y;
+    if(i<fps)f.x+=movement.player.speed*dt;
+    else if(i<fps*2){f.y+=movement.player.speed*dt;f.angle=Math.PI*.5}
+    const prev=f.visualAim??0;
+    animateCrew(f,dt,i*dt);
+    assert.ok(Math.abs(f.visualAim-prev)<=movement.campaignPose.turnLimit*dt+1e-6);
+    if(i===fps)assert.ok(f.footY>f.walkY&&f.footX>0);
+    if(i===fps*2-1)assert.ok(f.footY>.99&&f.gait>.99&&f.walkY>.99);
+  }
+  assert.ok(Math.abs(f.footY)<.001&&f.gait<.001);
+}
+
 for(const fps of [60,90,144,240]){
   const dt=1/fps;
   // Groundbreaker must cover the approved segment without moving the hitbox.

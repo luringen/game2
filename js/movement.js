@@ -10,6 +10,11 @@ export const movement = {
     "remoteTurn": 34, "remoteFollow": 21, "remoteDash": 32, "strideLimit": 790
   },
   "camera": {"follow": 25, "lead": 9, "dash": 34, "revive": 9, "lookAhead": 0.08, "maxLag": 42, "elevation": 0.046},
+  "campaignPose": {
+    "walkStride": 99, "runStride": 142, "stepRate": 26, "weightRate": 18,
+    "turnLimit": 20, "aimRate": 31, "footRate": 26, "bodyRate": 16,
+    "crewBlend": 0.105, "maxBend": 1.25
+  },
   "bot": {"speed": 265, "offline": 175, "dodge": 740, "acceleration": 16, "turnLimit": 16, "chaseScale": 1.12},
   "crew": {
     "speed": {"swabbie": 204.6, "raider": 136.4, "gunner": 136.4, "captain": 136.4, "warden": 124},
