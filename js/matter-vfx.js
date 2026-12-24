@@ -1,22 +1,5 @@
-import {effectPass} from "./vfx-pass.js";
-import {makeMatterEmitter} from "./matter-shaders.js";
+import {drawEffects} from "./spell-vfx.js";
 import {darkLance} from "./dark-matter.js";
-
-let render,ready;
-export function loadMatter(){
-  return ready??=Promise.all(["plasma","burst"].map(async name=>{
-    const image=new Image();
-    image.src="img/vfx/matter-"+name+".png";
-    await image.decode();
-    return image;
-  })).then(art=>{
-    render=effectPass(art,makeMatterEmitter);
-    return true;
-  }).catch(error=>{
-    console.warn("Dark Matter GPU effects unavailable",error);
-    return false;
-  });
-}
 
 export const isMatter=data=>data[2]==="king"&&data[3]==="r";
 
@@ -94,7 +77,7 @@ export function matterLight(g,f){
 
 export function drawMatter(c,g){
   const batch=g.matter.list;
-  if(!batch.length||render?.(c,batch,g.detail,g.calm))return;
+  if(drawEffects(c,batch,g))return;
   // Preserve visibility of live rounds during startup or GL context loss.
   for(const fx of batch)if(fx.kind===0)darkLance(c,fx.x,fx.y,fx.a,g.calm?0:g.time,fx.seed);
 }

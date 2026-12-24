@@ -79,7 +79,7 @@ export function effectPass(images,createEmitter){
   canvas.width=1024;canvas.height=1152;
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,depth:false,premultipliedAlpha:true});
   if(!gl)throw Error("No WebGL2 for VFX");
-  let emit,post,gain,large,small;
+  let emit,post,gain,large,small,field,compact;
   function setup(){
     images.forEach((source,index)=>{
       gl.activeTexture(gl.TEXTURE0+index);
@@ -93,6 +93,7 @@ export function effectPass(images,createEmitter){
     emit=createEmitter(gl);
     gl.activeTexture(gl.TEXTURE7);
     large=target(gl,512,288);small=target(gl,288,162);
+    field=compact=null;
     post=link(gl,triangle,resolve);gl.useProgram(post);
     gl.uniform1i(gl.getUniformLocation(post,"lightMap"),7);
     gain=gl.getUniformLocation(post,"gain");
@@ -102,10 +103,18 @@ export function effectPass(images,createEmitter){
   setup();
   return (ctx,batch,detail,calm)=>{
     if(gl.isContextLost())return false;
-    const {w,h,color,buffer}=batch.length>2||detail<2?small:large;
-    gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,color);
-    for(let start=0;start<batch.length;start+=4){
-      const count=Math.min(4,batch.length-start);
+    // A ground field has a square footprint, unlike a projectile with a long
+    // tail. Both reuse this context, resolve program and texture allocation.
+    const square=batch[0].extent>0;
+    gl.activeTexture(gl.TEXTURE7);
+    const reduced=batch.length>2||detail<2;
+    const {w,h,color,buffer}=square?
+      (reduced?(compact??=target(gl,256,256)):(field??=target(gl,512,512))):
+      (reduced?small:large);
+    gl.bindTexture(gl.TEXTURE_2D,color);
+    const capacity=h>288?2:4;
+    for(let start=0;start<batch.length;start+=capacity){
+      const count=Math.min(capacity,batch.length-start);
       for(let j=0;j<count;j++){
         gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
         gl.viewport(0,0,w,h);
@@ -123,9 +132,10 @@ export function effectPass(images,createEmitter){
         const fx=batch[start+j],x=(j%2)*w,y=(j>>1)*2*h;
         ctx.save();ctx.translate(fx.x,fx.y);ctx.rotate(fx.a);
         ctx.imageSmoothingEnabled=true;
-        ctx.drawImage(canvas,x,y,w,h,-tile.x,-tile.y,tile.width,tile.height);
+        const r=fx.extent,left=r||tile.x,top=r||tile.y,width=r?2*r:tile.width,height=r?2*r:tile.height;
+        ctx.drawImage(canvas,x,y,w,h,-left,-top,width,height);
         ctx.globalCompositeOperation="lighter";
-        ctx.drawImage(canvas,x,y+h,w,h,-tile.x,-tile.y,tile.width,tile.height);
+        ctx.drawImage(canvas,x,y+h,w,h,-left,-top,width,height);
         ctx.restore();
       }
     }

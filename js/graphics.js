@@ -1,4 +1,4 @@
-import {loadMatter} from "./matter-vfx.js";
+import {loadSpellFX} from "./spell-vfx.js";
 
 // A single character pass is shared by all rooms, replays and portraits.
 // It remains available even when the Deathmatch deck pass is inactive.
@@ -22,7 +22,7 @@ export function graphics(game){
     renderer.prepareShip();
     return true;
   }).catch(error=>{failed(error);return false});
-  game.worldReady.then(loadMatter);
+  game.worldReady.then(loadSpellFX);
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
     if(!world||!art||!Number.isFinite(w+h))return false;

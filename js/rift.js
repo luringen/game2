@@ -1,4 +1,6 @@
 import {makeCaptain} from "./captains.js";
+import {drawEffects} from "./spell-vfx.js";
+import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
 export const wraithPortrait=new Image();
@@ -59,7 +61,6 @@ export const riftReady=makeCaptain("ghoststep",{}).then(fn=>render=fn).catch(con
 
 // Match the server's radii and warning clocks in world units.
 const tau=2*Math.PI;
-const duration={q:.35,e:.5,r:.65};
 const clamp=n=>Math.min(1,Math.max(0,n));
 function stroke(c,color,width){
   c.strokeStyle=color;c.lineWidth=width;c.stroke();
@@ -82,44 +83,20 @@ function shard(c,x,y,w,h,a,ruby=false){
   stroke(c,ruby?"#ffd7e0":"#ffdc96",1.3);c.restore();
 }
 
-// Keep the actual edge and remaining wind-up legible under the ornament.
-export function riftZone(c,z,mine,elapsed,calm){
-  const [,slot,x,y,r,left,a]=z,key=slot.slice(-1),u=clamp(1-(left-elapsed)/duration[key]);
-  const big=key==="r",jump=key==="e",bright=mine?"#ffdb98":"#ff846b";
-  c.save();c.translate(x,y);
-  c.fillStyle=mine?"#aa072724":"#fa26182c";
-  ring(c,r,bright,1.8);c.fill();
-  ring(c,r-4,"#fe603d69",7);
-  ring(c,r-4,bright,3.8,u*tau);
-  if(big){
-    // Shipbreaker's inner damage tier.
-    c.setLineDash([12,6]);ring(c,140,"#ffad79",1.8);c.setLineDash([]);
-    ring(c,r-16,"#ed884e99",1.5);
+export function riftAuras(c,g,view){
+  const fields=collectAuras(g,view);
+  if(drawEffects(c,fields,g))return;
+  // Keep the warning visible during context restoration.
+  for(const fx of fields){
+    if(fx.slot==="a")continue;
+    c.save();c.translate(fx.x,fx.y);
+    c.globalAlpha*=1-Math.max(0,fx.release);
+    halo(c,0,0,fx.r,"#d4154a88");
+    ring(c,fx.r,fx.enemy?"#ff6448":"#ff8b99",2.5);
+    ring(c,fx.r-3,"#ffe7ce",1.5,fx.charge*tau);
+    if(fx.slot==="r")ring(c,140,"#f98582aa",1.5);
+    c.restore();
   }
-  if(!calm){
-    c.globalCompositeOperation="lighter";
-    halo(c,0,0,r*(1.25-u*.81),big?"#fb0f297a":"#ff363b56");
-    c.rotate(a);
-    const n=big?16:jump?4:8;
-    for(let i=0;i<n;i++){
-      c.rotate(tau/n);
-      const d=r*(.91-.63*u),k=big?i%4?8:20:12;
-      c.beginPath();c.moveTo(r-k-4,-6);c.lineTo(r-3,0);c.lineTo(r-k-4,6);
-      c.lineTo(r-k+2,0);c.closePath();
-      c.fillStyle=bright;c.fill();
-      if(jump){
-        c.beginPath();c.moveTo(d-13,-15);c.lineTo(d,0);c.lineTo(d-13,15);stroke(c,bright,3);
-        c.beginPath();c.moveTo(d,0);c.lineTo(r-17,0);stroke(c,"#ff623e9f",1.5);
-      }else{
-        const phase=(u+.618*i)%1;
-        const rad=r*(.14+.7*(1-phase));
-        c.beginPath();c.arc(0,0,rad,-.65+phase*1.6,-.26+phase*1.6);
-        stroke(c,"#ff383b5f",big?3:2);
-        shard(c,rad*Math.cos(-.26+phase*1.6),rad*Math.sin(-.26+phase*1.6),2,7,phase*1.6);
-      }
-    }
-  }
-  c.restore();
 }
 
 // Sample alternating footfalls by distance so remote interpolation and frame rate
@@ -327,25 +304,23 @@ export function hellfire(c,x,y,u,t,born){
   c.restore();
 }
 
-// A vertical eruption on Q, a torn landing scar on E and two concentric
-// fractures on R. Hit flashes are tied to the server's slam, even on a miss.
+// Hellrush keeps its short ground fracture. Q, E and R resolve in the aura.
 export function fissure(c,m,age,calm){
-  const big=m.slot==="r",rise=m.slot==="q",rush=m.slot==="move";
-  const r=rush?59:m.r,u=clamp(age/(big?.58:rush?.28:.49));
+  if(m.slot!=="move")return;
+  const r=59,u=clamp(age/.28);
   if(u>=1)return;
-  const size=r*(1-(1-u)**(rise?5:3)),fade=1-u*u;
+  const size=r*(1-(1-u)**3),fade=1-u*u;
   c.save();c.translate(m.x,m.y);c.globalAlpha*=fade;
   c.save();c.rotate(m.a);
-  const count=big?22:rise?10:rush?5:14;
-  if(!calm&&size>1)splitDeck(c,size,big,count,Math.sin(Math.PI*u));
+  const count=5;
+  if(!calm&&size>1)splitDeck(c,size,false,count,Math.sin(Math.PI*u));
   c.restore();
   c.globalCompositeOperation="lighter";
   if(!calm){
     halo(c,0,0,r*.8,"#ff1e2954");
     if(u<.5)halo(c,0,0,Math.max(1,r*(1-2*u)),"#ff7c4cbd");
   }
-  ring(c,size,"#e7133337",big?21:10);ring(c,size,"#ff573a87",4);ring(c,size,"#ffcca9b9",1.4);
-  if(big)ring(c,size*.5,"#ffc989ac",1.5);
+  ring(c,size,"#e7133337",10);ring(c,size,"#ff573a87",4);ring(c,size,"#ffcca9b9",1.4);
   if(!calm){
     // Wind-shorn arcs shear off from the moving pressure front.
     for(let i=0;i<9;i++){
@@ -364,30 +339,13 @@ export function fissure(c,m,age,calm){
     for(let i=0;i<count;i++){
       const a=i*tau/count+.22*Math.sin(i*51),d=size*(.78+.17*Math.cos(i*21.8));
       const x=d*Math.cos(a),y=d*Math.sin(a);
-      const h=(rise?148:big?94:rush?40:71)*flight*(.72+.28*Math.sin(i*15));
-      if(rise){
-        const bend=40*Math.sin(i*3+u*5);
-        c.beginPath();c.moveTo(x-5,y);c.quadraticCurveTo(x+bend,y-h*.33,x+15,y-h);
-        c.quadraticCurveTo(x+bend+10,y-h*.35,x+6,y);
-        c.fillStyle="#fc24377c";c.fill();stroke(c,"#ff8b458a",1.6);
-        c.beginPath();c.moveTo(x,y);c.lineTo(x+2,y-h*.73);stroke(c,"#ffca84",1.3);
-      }
-      const k=(i%3+1)*(big?1.9:1.35);
+      const h=40*flight*(.72+.28*Math.sin(i*15));
+      const k=(i%3+1)*1.35;
       c.globalCompositeOperation="source-over";
-      shard(c,x+(rise?15:0),y-h,k,k*2.6,rise?.17:a+u*6);
+      shard(c,x,y-h,k,k*2.6,a+u*6);
       c.globalCompositeOperation="lighter";
       halo(c,x,y-h,13,"#ff542690");
       c.fillStyle="#ffcc76";c.fillRect(x*.8+6,y-h*.69,1.7,4.5);
-    }
-    if(rise){
-      for(const sign of [-1,1]){
-        c.beginPath();
-        for(let i=0;i<=24;i++){
-          const a=u*6+i*.135,v=i/24;
-          c.lineTo(sign*size*(.6+.26*v)*Math.cos(a),size*.43*Math.sin(a)-v*flight*117);
-        }
-        stroke(c,"#ff10294a",16);stroke(c,"#ff542eae",5);stroke(c,"#ffce98",1.8);
-      }
     }
   }
   c.restore();

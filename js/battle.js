@@ -1,6 +1,6 @@
 import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
-import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
+import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
 import {blackVortex,collapse,darkSeal,darkfall} from "./dark-matter.js";
 import {isMatter,prepareMatter,drawMatter,matterLight} from "./matter-vfx.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
@@ -600,15 +600,13 @@ export function battleArt(c,g,view){
       soulPrison(c,z,enemy,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),t,g.calm);
       continue;
     }
-    if(z[1].startsWith("rift_")){
-      riftZone(c,z,z[0]===g.netId,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);
-      continue;
-    }
+    if(z[1].startsWith("rift_"))continue;
     if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);continue}
     const [id,,x,y,,left,key,a,delay]=z;
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
   }
+  riftAuras(c,g,view);
   // Ground fractures and loose chain links go beneath practice actors too.
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;

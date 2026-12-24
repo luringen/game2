@@ -77,13 +77,14 @@ function action(cast,t){
       raise:0,height:.08*surge,tuck:.42*surge,leap:0,land:0,cut:0};
   }
   if(slot==="a"){
-    // Heave the head over the shoulder, then drive the cutting edge through
-    // the aim line. Finish the recovery before the next 425 ms swing.
-    const lift=ease(age/.09),chop=ease((age-.09)/.14);
-    const draw=lift*(1-chop),strike=chop*(1-ease((age-.25)/.17));
-    return {draw,strike,twist:-.48*draw+.76*strike,sweep:.87*draw+1.78*strike,
-      pitch:.91*draw-.79*strike,raise:.86*draw,height:.37*draw-.14*strike,
-      tuck:.66*strike,leap:0,land:0,cut:pulse(age,.10,wind,.31)};
+    // Load the back leg, carry the axe through the aim at 180 ms, then
+    // let the heavy head pull the shoulders around before the next swing.
+    const pull=ease(age/.082),turn=ease((age-wind+.098)/.16);
+    const draw=pull*(1-turn),strike=turn*(1-ease((age-.25)/.174));
+    const load=pulse(age,.008,.102,.164),brace=pulse(age,.122,.215,.352);
+    return {draw,strike,twist:-.72*draw+.96*strike,sweep:-.32*draw+2.42*strike,
+      pitch:.87*draw-.80*strike,raise:.91*draw,height:.37*draw-.13*strike,
+      tuck:.5*load+.94*brace,leap:0,land:0,cut:pulse(age,.084,wind,.28)};
   }
   const overhead=slot==="r"||slot==="e",rise=slot==="q";
   const prep=wind-Math.min(.17,wind*.49);
@@ -570,7 +571,7 @@ export function rigFor(anchors,profile){
     const az=.095+.11*counter+.075*sway-.13*turn+motion.sweep;
     const tilt=.32+.043*breath+.075*pass+motion.pitch;
     const u=Math.cos(az),v=Math.sin(az),h=Math.cos(tilt),k=Math.sin(tilt);
-    const roll=.26+.085*step-(f.riftCast?.slot==="a"?.08:.87)*cut,cr=Math.cos(roll),sr=Math.sin(roll);
+    const roll=.26+.085*step-(f.riftCast?.slot==="a"?.38:.87)*cut,cr=Math.cos(roll),sr=Math.sin(roll);
     const ax=[k*u,k*v,h],ay=[-v,u,0],azimuth=[-u*h,-v*h,k];
     const center=point(chest[0],[.01-.18*motion.raise,-.482-.038*cut,-.049+.032*pass+motion.height]);
     // Carry the axe clear of the lead knee as the shoulders pitch down.

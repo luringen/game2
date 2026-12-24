@@ -1,0 +1,180 @@
+import {link} from "./captain-pass.js";
+
+// Ground plane in units of the server radius. The skirt outside r=1
+// holds only the diffused edge light and a few drifting embers.
+const vertex=`#version 300 es
+out vec2 p;
+void main(){
+  vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
+  gl_Position=vec4(q,0.,1.);
+  p=q*vec2(1.25,-1.25);
+}`;
+const fragment=`#version 300 es
+precision highp float;
+uniform sampler2D ink;
+uniform vec4 timing; // local time, charge progress, release progress, motion
+uniform vec4 field;  // edge width, inner boundary, hostile, swing
+in vec2 p;
+out vec4 result;
+mat2 turn(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
+float bell(float d){return exp(-d*d);}
+void main(){
+  float r=length(p);
+  float t=timing.x,charge=timing.y,release=timing.z,motion=timing.w;
+  float impact=step(0.,release);
+  float u=max(0.,release);
+  float heat=impact*(1.-smoothstep(.0,.4,u))*motion;
+  float fade=(1.-smoothstep(.12,1.,u))*(.58+.42*smoothstep(0.,.19,charge));
+  float width=field.x;
+  vec2 polar=p/max(.0001,r);
+  // Counter-rotating veils cut from the painted plasma. Only density is
+  // sampled, so blue/violet pigments never bleed into Ghoststep's reds.
+  vec2 drift=turn(-1.32*t+.94*r)*p;
+  vec3 a=texture(ink,.5+.416*drift).rgb;
+  vec2 curl=turn(1.73*t-1.42*r+.56*a.b)*p;
+  vec3 b=texture(ink,.5+.421*curl+.028*(a.bg-.35)).rgb;
+  float fog=.64*a.b+.53*b.b;
+  float inside=1.-smoothstep(.91,1.055,r);
+  float shadow=inside*(.5+.18*fog+.15*bell((r-.78)*5.));
+  float heart=bell(2.07*r);
+  vec3 light=vec3(.072,.004,.031)*inside*(.49+fog)+
+    vec3(.35,.008,.102)*heart*(.76+.56*fog+.29*charge);
+  light+=vec3(.102,.014,.046)*fog*fog*inside;
+  if(field.w>0.){
+    // The bright cutting front sweeps across the strike direction at 180 ms.
+    // Its trailing fan turns with the body. Never draw a full aura for M1.
+    float angle=atan(p.y,p.x+.00001);
+    float sweep=mix(1.3,-1.3,smoothstep(.103,.257,t));
+    float along=angle-sweep;
+    float tail=1.-smoothstep(.0,1.96,along);
+    float start=smoothstep(.091,.163,t)*(1.-smoothstep(.207,.32,t));
+    float opening=smoothstep(-.17,.085,along)*tail*start*(1.-smoothstep(1.08,1.44,abs(angle)));
+    float lip=.934+.043*fog-.073*along;
+    float inner=bell((r-lip+.1)*5.);
+    float flash=bell(6.*along)*bell((r-lip+.08)*7.);
+    float cut=bell((r-lip)*47.);
+    vec3 energy=vec3(.83,.045,.112)*inner*(.68+fog)+vec3(1.32,.68,.44)*(flash+cut*.71);
+    result=vec4(energy*.25*opening,.46*inner*opening);
+    return;
+  }
+  // Long scarlet tongues curve up from the perimeter. The wisps flow
+  // independently of the hit boundary, which stays at the exact radius.
+  vec2 n=turn(-t*2.35)*polar;
+  float s=2.*n.x*n.y,c=n.x*n.x-n.y*n.y;
+  float twist=(2.*s*c)*n.y+(c*c-s*s)*n.x;
+  float lobes=.5+.5*twist;
+  float crest=1.006-.124*lobes+.032*s+.024*(b.b-.25);
+  float flame=bell((r-crest)*57.)*(.18+lobes)*(.28+.89*a.b);
+  flame+=.3*bell((r-crest+.041)*26.)*lobes;
+  float rim=bell((r-1.)/width);
+  float haze=exp(-19.*abs(1.-r));
+  float shimmer=.82+.20*c+.24*fog;
+  float flare=(.67+.27*charge+.33*heat)*shimmer*(1.-smoothstep(.0,.45,u));
+  vec3 edge=mix(vec3(1.64,.36,.33),vec3(2.15,.22,.11),field.z);
+  light+=edge*rim*flare+vec3(.42,.041,.063)*haze*flare;
+  light+=vec3(.96,.37,.45)*flame*(.82+.39*charge);
+  // Growing arc doubles as a wind-up clock. Shipbreaker's 140-unit inner
+  // damage tier stays readable even when the image is in reduced motion.
+  float arc=atan(p.x,p.y+.00001)*.15915494+.5;
+  light+=vec3(.18,.16,.12)*rim*step(arc,charge)*(1.-impact);
+  if(field.y>0.)light+=vec3(.68,.16,.11)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
+  float pressure=1.-pow(1.-min(1.,u*2.05),3.);
+  float shock=bell((r-pressure)*10.)*heat;
+  light+=vec3(.65,.13,.18)*shock*(.41+fog);
+  light+=vec3(.24,.025,.052)*heat*inside*(.49+fog);
+  // The smoke breaks into brush strokes on release, leaving the floor clear.
+  float dissolve=1.-smoothstep(.86,1.33,u*.95+.26*r+.23*(1.-fog));
+  float gain=fade*dissolve;
+  result=vec4(light*.25*gain,shadow*gain);
+}`;
+
+// Thin, tumbling cinders lift off the rotating rim. Their individual lifetimes
+// and the burst on impact live entirely on the GPU.
+const moteVertex=`#version 300 es
+uniform vec4 clock;
+out vec2 st;
+flat out vec2 ash;
+float hash(float j){return fract(sin(53.71*j+2.55)*12703.92);}
+void main(){
+  float j=float(gl_InstanceID),h=hash(j),k=hash(j+71.),t=clock.x;
+  float u=fract(h+t*(1.6+.94*k)),blast=max(0.,clock.y);
+  float lift=sin(3.14159*u);
+  float a=6.28318*k+u*.44+.66*t+h*.07;
+  vec2 radial=vec2(cos(a),sin(a));
+  float r=.96+.11*h-.22*u+.23*blast;
+  vec2 p=r*radial;
+  p.y-=(.08+.25*blast)*u;
+  st=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vec2 axis=normalize(vec2(-radial.y,radial.x-.44));
+  p+=mat2(axis,vec2(-axis.y,axis.x))*st*vec2(.029+.023*h,.005+.004*k)*lift;
+  ash=vec2(lift*(1.-smoothstep(.0,.89,blast)),h);
+  gl_Position=vec4(p*vec2(.8,-.8),0.,1.);
+}`;
+const moteFragment=`#version 300 es
+precision highp float;
+in vec2 st;
+flat in vec2 ash;
+out vec4 result;
+void main(){
+  float mask=(1.-smoothstep(.12,1.,abs(st.y)+.94*abs(st.x)))*ash.x;
+  float hot=smoothstep(.35,.91,ash.y);
+  result=vec4(vec3(.48,.108,.115)*hot,.87*(1.-hot))*mask;
+}`;
+
+export function makeAuraEmitter(gl){
+  const motes=link(gl,moteVertex,moteFragment);
+  const clock=gl.getUniformLocation(motes,"clock");
+  const program=link(gl,vertex,fragment);
+  gl.useProgram(program);
+  gl.uniform1i(gl.getUniformLocation(program,"ink"),0);
+  const timing=gl.getUniformLocation(program,"timing"),field=gl.getUniformLocation(program,"field");
+  return (fx,detail,calm,count)=>{
+    gl.useProgram(program);gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+    gl.uniform4f(timing,calm?0:fx.time,fx.charge,fx.release,calm?0:1);
+    gl.uniform4f(field,Math.max(.009,2.1/fx.r),fx.slot==="r"?140/fx.r:0,fx.enemy?1:0,fx.slot==="a"?1:0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(!calm&&fx.slot!=="a"&&detail>0){
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(motes);
+      gl.uniform4f(clock,fx.time,fx.release,0,0);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count<=2?48:22);
+    }
+  };
+}
+
+const wind={q:.35,e:.5,r:.65};
+const decay={q:.39,e:.43,r:.56};
+export function collectAuras(g,view){
+  const batch=[];
+  const age=Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time)));
+  function add(id,slot,x,y,r,charge,release,time,a=0){
+    if(view&&(Math.abs(x-view.camX)>view.halfW+r*1.25||Math.abs(y-view.camY)>view.halfH+r*1.25))return;
+    const owner=g.fighters.find(f=>f.id===id);
+    const enemy=g.place!=="hub"&&id!==g.netId&&!(owner?.team&&owner.team===g.player?.team);
+    batch.push({slot,x,y,r,a,extent:r*1.25,enemy,charge,release,time});
+  }
+  if(!g.calm)for(const f of g.fighters){
+    const cast=f.riftCast;
+    if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
+    const seconds=g.time-cast.time;
+    if(seconds>.09&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a);
+  }
+  for(const z of g.battle.zones){
+    const [id,kind,x,y,r,left]=z;
+    if(!kind.startsWith("rift_"))continue;
+    const slot=kind.slice(5);
+    if(!wind[slot])continue;
+    const seconds=Math.min(wind[slot],Math.max(0,wind[slot]-left+age));
+    if(g.heroFX?.some(m=>m.kind==="riftHit"&&m.slot===slot&&m.id===id&&m.start>=g.battleAt))continue;
+    add(id,slot,x,y,r,seconds/wind[slot],-1,seconds);
+  }
+  for(const m of g.heroFX||[]){
+    if(m.kind!=="riftHit"||!decay[m.slot])continue;
+    const seconds=g.time-m.start;
+    if(seconds<0||seconds>=decay[m.slot])continue;
+    add(m.id,m.slot,m.x,m.y,m.r,1,seconds/decay[m.slot],wind[m.slot]+seconds);
+  }
+  return batch;
+}
