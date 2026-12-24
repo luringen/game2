@@ -47,20 +47,12 @@ def b64(buf):
     return base64.b64encode(buf).decode("ascii")
 
 
-class Rig:
+class Glb:
     def __init__(self, path):
         data = Path(path).read_bytes()
         end = 20 + struct.unpack_from("<I", data, 12)[0]
         self.doc = json.loads(data[20:end])
         self.bin = memoryview(data)[end+8:]
-        self.ids = self.doc["skins"][0]["joints"]
-        nodes = self.doc["nodes"]
-        self.names = [nodes[j]["name"].split(":")[-1] for j in self.ids]
-        parents = {child: i for i, j in enumerate(self.ids) for child in nodes[j].get("children", [])}
-        self.parents = [parents.get(j, -1) for j in self.ids]
-        assert self.names[0] == "Hips" and all(0 <= p < i for i, p in enumerate(self.parents) if i)
-        self.rest = self.world([nodes[j]["translation"] for j in self.ids],
-                               [nodes[j].get("rotation", [0, 0, 0, 1]) for j in self.ids])
 
     def view(self, i):
         v = self.doc["bufferViews"][i]
@@ -74,6 +66,32 @@ class Rig:
         fmt = {5121:"B", 5123:"H", 5125:"I", 5126:"f"}[a["componentType"]]
         assert not a.get("byteOffset")
         return list(struct.iter_unpack(f"<{width}{fmt}", self.view(a["bufferView"])))
+
+    def maps(self, name, resolution=2048):
+        mat = self.doc["materials"][self.doc["meshes"][0]["primitives"][0]["material"]]
+        pbr = mat["pbrMetallicRoughness"]
+        maps = {}
+        for key, ref, size in [("color", pbr["baseColorTexture"],resolution), ("normal",mat["normalTexture"],1024),
+                               ("metal",pbr["metallicRoughnessTexture"],1024)]:
+            src = self.doc["textures"][ref["index"]]["source"]
+            image = Image.open(io.BytesIO(self.view(self.doc["images"][src]["bufferView"])))
+            image.thumbnail((size, size), Image.Resampling.LANCZOS)
+            maps[key] = f"{name}-{key}.webp"
+            image.save(OUT / maps[key], quality=94, method=5)
+        return maps
+
+
+class Rig(Glb):
+    def __init__(self, path):
+        super().__init__(path)
+        self.ids = self.doc["skins"][0]["joints"]
+        nodes = self.doc["nodes"]
+        self.names = [nodes[j]["name"].split(":")[-1] for j in self.ids]
+        parents = {child: i for i, j in enumerate(self.ids) for child in nodes[j].get("children", [])}
+        self.parents = [parents.get(j, -1) for j in self.ids]
+        assert self.names[0] == "Hips" and all(0 <= p < i for i, p in enumerate(self.parents) if i)
+        self.rest = self.world([nodes[j]["translation"] for j in self.ids],
+                               [nodes[j].get("rotation", [0, 0, 0, 1]) for j in self.ids])
 
     def world(self, positions, rotations):
         result = []
@@ -110,8 +128,10 @@ class Rig:
             yield self.world([tracks[j,"translation"][t] for j in self.ids],
                              [tracks[j,"rotation"][t] for j in self.ids])
 
-    def clip(self, name):
+    def clip(self, name, section=None):
         frames = list(self.frames(name, fixed_lengths=True))
+        if section:
+            frames = frames[slice(*section)]
         packed = bytearray()
         for k, frame in enumerate(frames):
             root = list(axis(frame[0][0]))
@@ -131,13 +151,17 @@ class Rig:
         # The charge has a small residual rotation on its final sample.
         # Close the loop after stripping travel, before the client blends clips.
         stride = 12 + 8 * len(self.ids)
-        packed[-stride:] = packed[:stride]
+        if not section:
+            packed[-stride:] = packed[:stride]
         return b64(packed)
 
-    def body(self):
+    def body(self, name="tempest-body", skin=None):
         mesh = self.doc["meshes"][0]["primitives"][0]
         pos, normal, uv, joints, weights = [self.read(mesh["attributes"][k])
             for k in ("POSITION","NORMAL","TEXCOORD_0","JOINTS_0","WEIGHTS_0")]
+        faces = self.read(mesh["indices"])
+        if skin:
+            joints, weights = skin(pos, joints, weights, faces)
         vertices = bytearray()
         for p, n, tex, js, ws in zip(pos, normal, uv, joints, weights):
             weights8 = [round(255*w/sum(ws)) for w in ws]
@@ -145,18 +169,8 @@ class Rig:
             vertices.extend(struct.pack("<3h3bx2H8B2x", *(round(x*16384) for x in point(p)),
                 *(round(x*127) for x in axis(n)), *(round(max(0,min(1,x))*65535) for x in tex),
                 *js, *weights8))
-        indices = b"".join(struct.pack("<H", i) for i, in self.read(mesh["indices"]))
-        mat = self.doc["materials"][mesh["material"]]
-        pbr = mat["pbrMetallicRoughness"]
-        maps = {}
-        for key, ref, size in [("color", pbr["baseColorTexture"],2048), ("normal",mat["normalTexture"],1024),
-                               ("metal",pbr["metallicRoughnessTexture"],1024)]:
-            src = self.doc["textures"][ref["index"]]["source"]
-            image = Image.open(io.BytesIO(self.view(self.doc["images"][src]["bufferView"])))
-            image.thumbnail((size, size), Image.Resampling.LANCZOS)
-            maps[key] = f"tempest-body-{key}.webp"
-            image.save(OUT / maps[key], quality=94, method=5)
-        return dict(name="tempest-body", vertices=b64(vertices), indices=b64(indices), maps=maps)
+        indices = b"".join(struct.pack("<H", i) for i, in faces)
+        return dict(name=name, vertices=b64(vertices), indices=b64(indices), maps=self.maps(name))
 
 
 def king_tracks(rig):

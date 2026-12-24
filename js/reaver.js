@@ -1,7 +1,7 @@
-// Keep trail history per fighter. Only the axe's cutting interval leaves a mark.
-const trails=new WeakMap();
+// Keep separate trail histories for each hand of each fighter.
+const trails=[new WeakMap(),new WeakMap()];
 
-function aftercut(c,f,t,heel,edge,cut){
+function aftercut(c,f,t,heel,edge,cut,trails){
   let frames=trails.get(f);
   if(!frames){
     if(cut<.02)return;
@@ -93,9 +93,9 @@ function mantle(c,t,power,front){
   c.globalAlpha=original;
 }
 
-export function reaver(c,f,pose,a,t,power,cut,front){
-  const m=pose.length-16,s=Math.sin(a),d=Math.cos(a);
-  function project(v,b=0){
+export function reaver(c,f,pose,a,t,power,cuts,front){
+  const s=Math.sin(a),d=Math.cos(a);
+  function project(m,v,b=0){
     const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
     const y=pose[m+13]+pose[m+9]*v+pose[m+1]*b;
     const z=pose[m+14]+pose[m+10]*v+pose[m+2]*b;
@@ -104,10 +104,11 @@ export function reaver(c,f,pose,a,t,power,cut,front){
   c.save();
   c.globalCompositeOperation="lighter";
   mantle(c,t,power,front);
-  const [x,y,depth]=project(.594);
-  if(!front)aftercut(c,f,t,project(.26,-.32),project(.835,-.38),cut);
-  if((depth>0)===front){
-    glow(c,x,y,8+Math.sin(t*3.2)+6*cut,"#f50022");
+  for(let i=0;i<2;i++){
+    const m=pose.length-32+16*i,cut=cuts[i];
+    const [x,y,depth]=project(m,.58);
+    if(!front)aftercut(c,f,t,project(m,.28),project(m,.99),cut,trails[i]);
+    if((depth>0)===front)glow(c,x,y,5+Math.sin(t*3.2)+6*cut,"#f50022");
   }
   c.restore();
 }

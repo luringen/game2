@@ -1,3 +1,4 @@
+import {decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 // Tempest uses the actual local Meshy rotations, with the bind orientations
 // removed at export. Only the root translates. All 52 pivots stay connected.
 const tau=2*Math.PI;
@@ -9,23 +10,6 @@ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const unit=v=>{const h=Math.hypot(...v)||1;return v.map(x=>x/h)};
 
-function multiply(out,[x,y,z,w],[a,b,c,d]){
-  out[0]=w*a+x*d+y*c-z*b;out[1]=w*b+y*d+z*a-x*c;
-  out[2]=w*c+z*d+x*b-y*a;out[3]=w*d-x*a-y*b-z*c;
-}
-
-function turn(q,yaw,pitch,roll){
-  const y=yaw*.5,p=pitch*.5,r=roll*.5;
-  multiply(q,[0,Math.sin(r),0,Math.cos(r)],q);
-  multiply(q,[Math.sin(p),0,0,Math.cos(p)],q);
-  multiply(q,[0,0,Math.sin(y),Math.cos(y)],q);
-}
-
-function rotate([x,y,z,w],[a,b,c]){
-  const i=2*(y*c-z*b),j=2*(z*a-x*c),k=2*(x*b-y*a);
-  return [a+w*i+y*k-z*j,b+w*j+z*i-x*k,c+w*k+x*j-y*i];
-}
-
 // Swing a bone without discarding the twist from the source performance.
 function direct(q,segment,target,weight){
   if(weight<=0)return;
@@ -34,48 +18,6 @@ function direct(q,segment,target,weight){
   delta[3]=mix(1,delta[3],weight);
   for(let i=0;i<3;i++)delta[i]*=weight;
   multiply(q,unit(delta),q);
-}
-
-function decode(encoded,count){
-  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-  const frames=[],stride=12+8*count;
-  for(let offset=0;offset<bytes.length;offset+=stride){
-    const root=new Float32Array(bytes.buffer,offset,3);
-    const packed=new Int16Array(bytes.buffer,offset+12,count*4);
-    frames.push({root,rot:Float32Array.from(packed,v=>v/32767)});
-  }
-  return frames;
-}
-
-// Blend local rotations in a common quaternion hemisphere. This avoids
-// matrix shear in the elbows and shoulders and keeps the loop seam smooth.
-function sample(out,clip,phase,weight){
-  if(weight<=0)return;
-  const u=(phase-Math.floor(phase))*(clip.length-1),index=Math.min(clip.length-2,Math.floor(u));
-  const a=clip[index],b=clip[index+1],k=u-index;
-  for(let j=0;j<3;j++)out.root[j]=mix(out.root[j],mix(a.root[j],b.root[j],k),weight);
-  const A=a.rot,B=b.rot;
-  for(let i=0;i<A.length;i+=4){
-    const d=A[i]*B[i]+A[i+1]*B[i+1]+A[i+2]*B[i+2]+A[i+3]*B[i+3]<0?-k:k;
-    const q=out.rot[i/4];
-    let x=A[i]*(1-k)+B[i]*d,y=A[i+1]*(1-k)+B[i+1]*d;
-    let z=A[i+2]*(1-k)+B[i+2]*d,w=A[i+3]*(1-k)+B[i+3]*d;
-    if(weight<1){
-      const m=x*q[0]+y*q[1]+z*q[2]+w*q[3]<0?-weight:weight;
-      x=q[0]*(1-weight)+x*m;y=q[1]*(1-weight)+y*m;
-      z=q[2]*(1-weight)+z*m;w=q[3]*(1-weight)+w*m;
-    }
-    const inv=1/Math.sqrt(x*x+y*y+z*z+w*w);
-    q[0]=x*inv;q[1]=y*inv;q[2]=z*inv;q[3]=w*inv;
-  }
-}
-
-function matrix(out,i,[x,y,z,w],[a,b,c],p){
-  out[i]=1-2*(y*y+z*z);out[i+1]=2*(x*y+z*w);out[i+2]=2*(x*z-y*w);
-  out[i+4]=2*(x*y-z*w);out[i+5]=1-2*(x*x+z*z);out[i+6]=2*(y*z+x*w);
-  out[i+8]=2*(x*z+y*w);out[i+9]=2*(y*z-x*w);out[i+10]=1-2*(x*x+y*y);
-  for(let j=0;j<3;j++)out[i+12+j]=p[j]-a*out[i+j]-b*out[i+4+j]-c*out[i+8+j];
-  out[i+15]=1;
 }
 
 export function sovereignRig(anchors,{parents,clips}){

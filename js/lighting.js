@@ -328,7 +328,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(lord){
       f.reaverFeet=null;
       f.footVX=f.footVY=f.walkVX=f.walkVY=0;
-      f.axeYaw=f.axeYawRate=f.axePitch=f.axePitchRate=0;
+      f.bladeYaw=f.bladeYawRate=f.bladePitch=f.bladePitchRate=0;
     }
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
@@ -443,8 +443,8 @@ export function animateCrew(f,dt,time,zoom=.8){
     // Inertia on the carried weapon, never on the aim or movement input.
     // The change of velocity is signed so braking reverses the response.
     const drag=Math.exp(-21*dt);
-    followAxis(f,"axeYaw","axeYawRate",.15*f.turnLean-.09*f.bank,21,drag,dt);
-    followAxis(f,"axePitch","axePitchRate",-.129*f.drive+.061*f.bank,21,drag,dt);
+    followAxis(f,"bladeYaw","bladeYawRate",.15*f.turnLean-.09*f.bank,21,drag,dt);
+    followAxis(f,"bladePitch","bladePitchRate",-.129*f.drive+.061*f.bank,21,drag,dt);
   }
   f.forward=approach(f.forward,x*Math.cos(a)+y*Math.sin(a));
   f.strafe=approach(f.strafe,y*Math.cos(a)-x*Math.sin(a));

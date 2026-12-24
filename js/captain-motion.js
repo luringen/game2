@@ -1,7 +1,6 @@
 import {sovereignRig} from "./sovereign.js";
 import {kingRun} from "./king-run.js";
-import {bootPath,rack,reaverMotion,supportGrip} from "./warlord.js";
-import {strideLayers,waist} from "./warlord-stride.js";
+import {twinRig} from "./twinblades.js";
 
 function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
   const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
@@ -75,13 +74,12 @@ export const profiles={
   wraith:{locomotion:"ground",wraith:true,bodyScale:1},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
-  ghoststep:{locomotion:"ground",warlord:true,bodyScale:1.22,grip:.515,tip:.78,scale:1.09},
+  ghoststep:{locomotion:"ground",warlord:true,bodyScale:1.22},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"sovereign"}
 };
 
-// The Warlord pose is sampled separately from the other ground rigs.
 const rest=()=>({draw:0,strike:0,twist:0,charge:0,raise:0,tuck:0,leap:0,land:0,cut:0});
 
 // Scale from the neck, leaving the collar and shoulder sockets in place.
@@ -168,25 +166,17 @@ function kingStep(phase){
 }
 
 // Solve elbows outward from the chest, keeping each palm on its grip.
-function reach(pose,limb,shoulder,palm,yaw,swing=null){
+function reach(pose,limb,shoulder,palm,yaw){
   const {sign,arm,fore,hand,upperArm,lowerArm}=limb;
   const delta=sub(palm,shoulder),axis=unit(delta);
   const d=Math.hypot(...delta),u=Math.hypot(...sub(fore,arm)),v=Math.hypot(...sub(hand,fore));
   const along=(u*u-v*v+d*d)/(2*Math.max(.01,d));
   let normal;
-  if(swing){
-    // Transport the elbow's rest direction through the shortest rotation
-    // to the wrist. A fixed pole flips as the wrist passes the shoulder.
-    const {upper,lower,hold}=swing;
-    const restAxis=unit(upper.map((x,j)=>x+lower[j]));
-    const out=unit(cross(cross(restAxis,upper),restAxis));
-    const k=dot(out,axis)/Math.max(.0001,1+dot(restAxis,axis));
-    normal=out.map((x,j)=>x-k*(restAxis[j]+axis[j]));
-    // Let the elbow open away from the ribs under load. Keep the free
-    // arm's actual bend plane through the rest of the stride.
-    const pole=[sign*.62,.43,-.78];
-    const bias=cross(cross(axis,pole),axis);
-    normal=unit(normal.map((x,j)=>x+.72*hold*bias[j]));
+  if(limb.hinge){
+    // Transport the elbow plane from a forward guard. A fixed pole
+    // becomes parallel to the trailing forearm during Hellrush.
+    const pole=[sign*.84,0,-.54],k=dot(pole,axis)/Math.max(.001,1-axis[1]);
+    normal=unit([pole[0]-k*axis[0],k*(1-axis[1]),pole[2]-k*axis[2]]);
   }else{
     const pole=[sign*Math.cos(yaw),sign*Math.sin(yaw)+.45,-1.1];
     normal=unit(cross(cross(axis,pole),axis));
@@ -195,7 +185,7 @@ function reach(pose,limb,shoulder,palm,yaw,swing=null){
   const bend2=u*u-along*along;
   const bend=Math.sqrt(.5*(bend2+Math.hypot(bend2,.006)));
   const elbow=shoulder.map((x,j)=>x+axis[j]*along+normal[j]*bend);
-  const bent=swing?unit(cross(normal,axis)):null;
+  const bent=limb.hinge?unit(cross(normal,axis)):null;
   segment(pose,upperArm,arm,fore,shoulder,elbow,limb.hinge,bent);
   segment(pose,lowerArm,fore,hand,elbow,palm,limb.hinge,bent);
 }
@@ -213,26 +203,22 @@ export function shadowGlide(f,t){
 export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
+  if(profile.warlord)return twinRig(anchors,skeleton,plant,reach);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
   const ids=(...names)=>names.map(n=>bones.indexOf(n)*16);
   const chest=ids("Spine","Head","Hair","Scarf"),hips=ids("Hips","Coat");
-  const lumbar=profile.warlord?ids("Lumbar")[0]:null;
   const rifle=ids("Rifle");
   const head=ids("Head","Hair"),hair=ids("Hair"),tails=ids("Coat"),scarf=ids("Scarf");
   const limbs=["Right","Left"].map((name,i)=>{
     const sign=i?1:-1,h=anchors[name+"UpLeg"],k=anchors[name+"Leg"],b=anchors[name+"Foot"];
     return {sign,h,k,b,upper:Math.hypot(...sub(h,k)),lower:Math.hypot(...sub(k,b)),
       arm:anchors[name+"Arm"],fore:anchors[name+"ForeArm"],hand:anchors[name+"Hand"],
-      collar:profile.warlord?ids(name+"Collar"):null,
       upperArm:ids(name+"Arm"),lowerArm:ids(name+"ForeArm"),
       glove:profile.rifle?ids(name+"Hand"):ids(name+"Hand",name+"Fingers"),fingers:ids(name+"Fingers"),
       thigh:ids(name+"UpLeg"),shin:ids(name+"Leg"),foot:ids(name+"Foot")};
   });
-  if(profile.warlord)for(const limb of limbs){
-    limb.hinge=unit(cross(sub(limb.fore,limb.arm),sub(limb.hand,limb.fore)));
-  }
   function rotate(group,[x,y,z],yaw,pitch,roll,dx=0,dy=0,dz=0){
     for(const i of group){pose[i+12]-=x;pose[i+13]-=y}
     adjust(pose,group,z,yaw,pitch,roll,x+dx,y+dy,dz);
@@ -243,8 +229,7 @@ export function rigFor(anchors,profile,skeleton){
   return (f,t,a)=>{
     pose.fill(0);
     for(let i=0;i<pose.length;i+=16)pose[i]=pose[i+5]=pose[i+10]=pose[i+15]=1;
-    const lord=profile.warlord;
-    const motion=lord?reaverMotion(f,t):rest();
+    const motion=rest();
     const age=t-(f.firedAt??-1);
     const cast=profile.casting?pulse(age,0,.082,f.gunSlot==="r"?.48:.35):0;
     motion.twist-=.42*cast;
@@ -295,64 +280,33 @@ export function rigFor(anchors,profile,skeleton){
     const track=strideMix?kingStep(phase):null;
     const drive=forward*step;
     const follow=side*pass;
-    const layers=lord?strideLayers(phase,forward,side,g*(1-charging),run,clamp(draw+strike)):null;
     const counter=ember||profile.wraith?drive+.64*follow:step*(forward+.54*side);
     // Offset each pirate's resting pose without touching the strike clock.
     const idle=t+(String(f.id??"").charCodeAt(0)%11||0)*.47;
     const breath=Math.sin(idle*2.64+.15*Math.sin(idle*1.2));
     const sway=.8*Math.sin(idle*1.92+.73)+.35*Math.sin(idle*.82);
     const settle=g*Math.sin(phase*2-.55)*(1-clamp(strike+draw));
-    let yaw=-(f.hipTrail||0)+.34*side+(lord?layers.hip+.31*motion.twist:-.13*counter+.22*motion.twist);
-    let twist=(lord?layers.shoulder:(ember?.27:profile.wraith?.34:.17)*counter)-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
+    let yaw=-(f.hipTrail||0)+.34*side+(-.13*counter+.22*motion.twist);
+    let twist=((ember?.27:profile.wraith?.34:.17)*counter)-.14*side-.16*turn+.042*sway+motion.twist+(profile.pistol?-.39:-.53)*aim;
     // Let the swing or charge supply its own weight at impact.
     const lead=runLean(forward,run,rush)*(1-clamp(strike+.6*draw));
     const dash=(f.dashLean||0)*planted*(1-leap)*(1-.6*strike);
     const blaze=ember?(f.blazeLean||0)*grounded:0;
-    const lean=(profile.wraith?.085+.105*g+.04*settle:lord?.068+.046*g+layers.nod+.061*(f.drive||0):0)+(ember?.06+.075*run+.115*forward+.16*lead:lord?.094*forward+.237*lead+.11*strike:.16*forward+.24*lead)
+    const lean=(profile.wraith?.085+.105*g+.04*settle:0)+(ember?.06+.075*run+.115*forward+.16*lead:.16*forward+.24*lead)
       +(ember?.52:.64)*dash+.43*blaze+.27*exhale
       +.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath+.105*aim-.088*recoil;
-    const bank=(lord?.9*layers.sway+.082*(f.bank||0)+.053*turn:
-      (profile.wraith?.09*counter:0)+.045*pass)+.13*side+.09*(f.bank||0)+.09*turn-.065*draw+.084*strike;
-    const shift=(lord?layers.load:(ember?-.057:profile.wraith?.064:.035)*pass)+.02*side+.01*sway-.04*draw+.045*strike;
+    const bank=((profile.wraith?.09*counter:0)+.045*pass)+.13*side+.09*(f.bank||0)+.09*turn-.065*draw+.084*strike;
+    const shift=((ember?-.057:profile.wraith?.064:.035)*pass)+.02*side+.01*sway-.04*draw+.045*strike;
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=ember?.085+.02*g+.052*step*step-.023*step*pass:.035+.04*g+.032*step*step;
-    let sink=(lord?.061+.029*g+layers.drop-.012*breath:stance+(profile.wraith?.047*g-.035*settle:0))+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
+    let sink=(stance+(profile.wraith?.047*g-.035*settle:0))+.086*land+.085*rush+.083*motion.tuck+.037*exhale;
     if(track){
       sink+=strideMix*(.072+.863-track[0]-stance);
       yaw+=strideMix*(.13*counter+track[1]*forward);
       twist+=strideMix*(track[2]*forward-.17*counter)*(1-.68*aim);
     }
-    const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze-(lord?.107*motion.drive+.45*layers.chestDrop:0);
-    const hipRoll=lord?-1.21*layers.load:.042*pass;
-    if(lord){
-      // Settle the pelvis against both boot targets before solving the
-      // spine. Preserve the leading plant even in a running two-hand cut.
-      rotate(hips,anchors.Hips,yaw,0,hipRoll,shift,advance,-sink);
-      const push=Math.max(charging,rush),weight=grounded*(1-charging);
-      // Only the leading foot steps into a stationary strike. Crossfade
-      // to the travel layer if the player starts running mid-swing.
-      const plantStep=motion.step*(1-ease(g/.75));
-      let excess=0;
-      for(const limb of limbs){
-        const {sign,h,b}=limb,hip=point(hips[0],h);
-        const boot=f.reaverFeet?.[sign<0?0:1]??bootPath(sign,phase,c,s,x,y,g,run,79);
-        const stride=sign>0?.19*plantStep:0;
-        const target=limb.target??=[0,0,0];
-        target[0]=boot.x*weight+.21*sign*(1-weight);
-        target[1]=b[1]*(1-weight)+boot.y*weight-sign*stride+(.09+.235*sign)*push+.18*sign*leap;
-        const stepping=sign>0?.052*Math.sin(Math.PI*plantStep):0;
-        target[2]=b[2]+boot.lift*weight+stepping+(.20+.09*sign)*leap+(.103+.071*sign)*push;
-        limb.roll=boot.roll*weight+.25*leap;
-        limb.heading=boot.yaw*weight+(yaw*.51-sign*.06)*(1-weight);
-        const horizontal=(hip[0]-target[0])**2+(hip[1]-target[1])**2;
-        const reach=Math.sqrt(Math.max(.01,(limb.upper+limb.lower)**2-horizontal));
-        const over=hip[2]-target[2]-reach-excess;
-        excess+=.5*(over+Math.hypot(over,.013));
-      }
-      const compression=.092*Math.tanh(excess/.092);
-      sink+=compression;
-      for(const i of hips)pose[i+14]-=compression;
-    }
+    const advance=-.08*strike+.038*draw-.035*lead-.055*dash-.04*blaze;
+    const hipRoll=.042*pass;
     const crown=profile.wraith?.95:profile.pistol?1.09:ember?1.06:null;
     enlarge(pose,head,anchors.Head,crown??1.2,crown??1.16);
     rotate(hair,anchors.Hair,.12*turn+.056*sway,.066*Math.sin(idle*4.5)+.19*forward+.038*settle,0);
@@ -366,33 +320,19 @@ export function rigFor(anchors,profile,skeleton){
         -.06*run-.08*(f.drive||0)-.16*(blaze+dash),.12+.07*sway+.055*pass,shift*.7,advance,-sink*.22);
     }else rotate(scarf,anchors.Scarf,.17*turn+.13*Math.sin(idle*3.8)+.072*pass,-.12*forward-.19*(f.drive||0)+.064*settle,.12*sway+.22*strike-.084*side);
     rotate(head,anchors.Head,-.68*twist+.12*turn-.135*c,
-      -.36-.61*lean+.24*aim-.16*exhale+.032*breath+(lord?.135*lead+.71*layers.neck:0),
-      -.62*bank+(lord?.43*(layers.lag-layers.sway):0));
-    const chestZ=.019*breath-sink+(lord?layers.drop-layers.chestDrop:0);
+      -.36-.61*lean+.24*aim-.16*exhale+.032*breath,
+      -.62*bank);
+    const chestZ=.019*breath-sink;
     rotate(chest,anchors.Spine,twist,lean,bank,shift,advance,chestZ);
     if(ember)rotate(tails,anchors.Coat,yaw*.65,.1*forward+.06*pass,-.08*side,shift,advance,-sink);
-    else rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+(lord?-1.4*layers.lag:.13*counter)-.22*motion.twist,.054*breath+.34*forward+.31*leap+.065*settle,-.17*side+.042*pass);
-    if(!lord)rotate(hips,anchors.Hips,yaw,0,hipRoll,shift,advance,-sink);
-    if(lord){
-      waist(pose,lumbar,anchors.Lumbar,[yaw,0,hipRoll],[twist,lean,bank],shift,advance,(sink-chestZ)*.5);
-      for(let i=0;i<2;i++){
-        const {collar,sign}=limbs[i],track=layers.arms[i];
-        const anchor=sign<0?anchors.RightCollar:anchors.LeftCollar;
-        // Move the shoulder socket and pauldron together before solving arms.
-        rotate(collar,anchor,sign*track.reach*3,0,-sign*track.lift*3,0,track.reach*.5,track.lift*.5);
-        rotate(collar,anchors.Spine,twist,lean,bank,shift,advance,chestZ);
-      }
-    }
+    else rotate(tails,anchors.Coat,-.25*turn-.38*(f.hipTrail||0)+.13*counter-.22*motion.twist,.054*breath+.34*forward+.31*leap+.065*settle,-.17*side+.042*pass);
+    rotate(hips,anchors.Hips,yaw,0,hipRoll,shift,advance,-sink);
 
     // In a strafe the pelvis opens toward the travel direction. Keep the
     // inside foot on its own side, and roll the toes only during swing.
     for(const limb of limbs){
       const {sign,h,b}=limb;
       const hip=point(hips[0],h);
-      if(lord){
-        plant(pose,limb,hip,limb.target,limb.heading,limb.roll);
-        continue;
-      }
       const lift=Math.max(0,sign*pass);
       // Straighter travel during the planted part of a step, followed by
       // a higher toe clearance on the forward swing.
@@ -564,73 +504,5 @@ export function rigFor(anchors,profile,skeleton){
       return {pose,power:cast,cut:0,leap:0,raise:0,socket,
         tip:{x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6}};
     }
-    // Carry the entire axe with the spine. Resolve the stowed shaft and
-    // cutting face in body space before lifting the blade over the shoulder.
-    const {grasp,free,axe,brace}=motion;
-    const {grip,scale}=profile;
-    const mix=(x,y,k)=>x+(y-x)*k;
-    const [x0,y0,z0,yaw0,pitch0,roll]=axe;
-    const home=point(chest[0],rack);
-    const dock=[0,1,2].map(j=>pose[chest[0]+j]*Math.cos(rack[4])+pose[chest[0]+8+j]*Math.sin(rack[4]));
-    const over=Math.sin(Math.PI*free);
-    const spread=mix(Math.atan2(dock[0],-dock[1])+.21*layers.axe+(f.axeYaw||0),yaw0,free);
-    const tilt=mix(Math.asin(Math.max(-1,Math.min(1,dock[2])))+.81*layers.lag-.36*layers.nod+
-      (f.axePitch||0),pitch0,free)+.235*over;
-    const u=Math.sin(spread),v=Math.cos(spread),h=Math.cos(tilt),k=Math.sin(tilt);
-    const edge=[-u*k,v*k,h],normal=[-v,-u,0],shaft=[u*h,-v*h,k];
-    const cant=mix(Math.atan2(pose[chest[0]+6],Math.hypot(dock[0],dock[1])),roll,free);
-    const cr=Math.cos(cant),sr=Math.sin(cant);
-    const root=[mix(home[0],x0+shift,free)-.208*over,
-      mix(home[1],y0+advance,free),mix(home[2],z0-sink,free)+.098*over];
-    for(let j=0;j<3;j++){
-      pose[weapon+j]=scale*(cr*edge[j]+sr*normal[j]);
-      pose[weapon+j+4]=scale*(cr*normal[j]-sr*edge[j]);
-      pose[weapon+j+8]=scale*shaft[j];
-    }
-    // Move the entire rigid weapon into reach before solving either arm.
-    // The second hand is higher on the shaft, never below the pommel.
-    const wrists=limbs.map(({sign,arm,collar})=>{
-      const anchor=point(collar[0],arm);
-      const offset=shaft.map((x,j)=>x*(sign>0?scale*(grip-supportGrip):0)
-        +(.044*pose[weapon+j]-.034*sign*pose[weapon+4+j])/scale);
-      return {anchor,offset};
-    });
-    function limit({anchor,offset},weight){
-      const delta=root.map((x,j)=>x+offset[j]-anchor[j]);
-      const d=Math.hypot(...delta);
-      if(d>.636)for(let j=0;j<3;j++)root[j]+=delta[j]*(.636/d-1)*weight;
-    }
-    if(brace)limit(wrists[1],brace);
-    if(free)limit(wrists[0],ease(free*4));
-    for(let j=0;j<3;j++)pose[weapon+j+12]=root[j]+pose[weapon+j+8]*grip;
-
-    for(let i=0;i<limbs.length;i++){
-      const limb=limbs[i],{sign,glove,hand}=limb;
-      const {anchor,offset}=wrists[i];
-      const hold=f.unarmed?0:sign<0?grasp:brace;
-      // Pendulum from the shoulder. The forearm follows a little later
-      // and flexes on the forward beat instead of pinning both fists high.
-      const track=layers.arms[i],load=g*(.67+.33*run);
-      const back=.115+.09*load+track.upper+.041*breath+.43*rush+.23*strike-.24*draw
-        +.095*(f.drive||0)-.16*sign*(f.axeYaw||0);
-      const flex=.535+track.forearm+.18*rush+.31*draw-.08*strike;
-      const bend=flex-back;
-      const out=.126-.034*load+.027*draw+.024*track.upper+sign*track.open;
-      const span=Math.sqrt(.315**2-out*out);
-      const upper=[sign*out,span*Math.sin(back),-span*Math.cos(back)];
-      const lower=[sign*(.035-.065*load+.051*track.upper),-.337*Math.sin(bend),-.337*Math.cos(bend)];
-      const palm=anchor.map((x,j)=>mix(x+upper[j]+lower[j],root[j]+offset[j],hold));
-      palm[0]+=sign*.13*Math.sin(hold*Math.PI);
-      reach(pose,limb,anchor,palm,twist,{upper,lower,hold});
-      // Centre the fist around the wood. Wrist and finger rotations share
-      // the shaft's orthonormal frame whenever the hand has closed.
-      rotate(limb.fingers,limb.hand,0,0,sign*(.32+.36*load+.54*hold));
-      rotate(glove,hand,mix(.08*sign*pass,spread,hold),mix(-bend+.21,-tilt,hold),
-        mix(-.1*sign,-cant,hold),...sub(palm,hand));
-    }
-    const socket=point(weapon,[0,0,profile.tip]);
-    const [tx,ty,tz]=socket;
-    return {pose,power:Math.max(draw,strike),cut,leap,raise:motion.raise,socket,grip,grasp,brace,
-      tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
   };
 }

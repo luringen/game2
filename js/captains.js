@@ -26,7 +26,7 @@ uniform vec2 storm;
 
 void main(){
   mat4 skin=mat4(0.);
-  for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
+  for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
   handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
   vec3 local=rest;
@@ -116,33 +116,15 @@ void main(){
     lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
     lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y==-1.){
-    // Blackened steel with crimson cutting edges and hot etched seams.
-    float luma=dot(base,vec3(.31,.53,.16));
-    float rune=smoothstep(.15,.43,base.r-max(base.g,base.b))*smoothstep(.32,.68,base.r);
-    float bevel=smoothstep(.24,.51,luma)*(1.-smoothstep(.08,.31,base.r-base.b));
-    float flow=.5+.5*sin(4.3*storm.x-8.*rest.z+5.*rest.x);
-    vec3 iron=vec3(.012,.009,.019)+vec3(.29,.245,.31)*luma*luma;
-    iron*=.66+.62*smoothstep(-.65,.91,key);
-    iron+=vec3(.29,.28,.37)*glint+.18*rim*vec3(.92,.56,.67);
-    vec3 steel=vec3(.62,.012,.042)*luma+vec3(.39,.21,.23)*glint;
-    lit=mix(iron,steel,bevel);
-    lit+=vec3(.91,.18,.16)*smoothstep(.72,.95,luma);
-    vec3 jewel=vec3(1.16,.009,.046)*(.84+.21*flow+.39*light.y)*base.r+vec3(.42,.18,.15)*base.g;
-    lit=mix(lit,jewel,rune);
+    // Keep Emberfang's gold guard and dark fuller. Illuminate the red
+    // inlays along the blade, pulsing brighter through the cutting phase.
+    float vein=smoothstep(.12,.42,base.r-max(base.g,base.b))*smoothstep(.19,.62,base.r);
+    float pulse=.55+.19*sin(4.6*storm.x-12.*rest.z)+.49*light.y;
+    lit+=vein*pulse*vec3(.76,.044,.026)+rim*vec3(.14,.07,.07);
   }else if(storm.y==0.){
-    // Pale skin, keeping the relief in the sculpt, dark armour and red veins.
-    float vein=smoothstep(.17,.48,base.r-max(base.g,base.b));
-    float flesh=smoothstep(.009,.074,base.r-base.g);
-    flesh*=max(smoothstep(-.09,.12,rest.z),smoothstep(.31,.385,abs(rest.x))*smoothstep(-.24,-.19,rest.z));
-    flesh*=1.-smoothstep(.638,.715,rest.z);
-    float value=dot(base,vec3(.46,.43,.11));
-    float bone=.25+.82*smoothstep(.045,.55,value);
-    vec3 ivory=mix(vec3(.64,.70,.84),vec3(1.,.992,.963),smoothstep(.05,.81,value))*bone;
-    ivory*=.75+.39*smoothstep(-.6,.76,key);
-    ivory+=vec3(.24,.19,.2)*glint+rim*.16;
-    lit=mix(lit*vec3(.76,.78,.85),ivory,flesh);
-    float surge=.68+.15*sin(storm.x*3.2-rest.z*3.)+.27*light.y;
-    lit=mix(lit,vec3(1.16,.044,.099)*surge,vein);
+    float ruby=smoothstep(.15,.43,base.r-base.g)*smoothstep(.28,.65,base.r);
+    lit+=ruby*vec3(.24,.018,.022)*(.9+.13*sin(storm.x*3.2-rest.z*4.)+.36*light.y);
+    lit+=vec3(.12,.13,.16)*rim+vec3(.09,.065,.028)*glint;
   }else if(storm.y<2.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
@@ -362,7 +344,7 @@ export async function makeCaptain(hero,game){
     }
     attr(0,3,gl.SHORT,false,0);attr(1,3,gl.BYTE,true,6);attr(2,2,gl.UNSIGNED_SHORT,true,10);
     attr(4,4,gl.UNSIGNED_BYTE,false,14);attr(5,4,gl.UNSIGNED_BYTE,true,18);
-    return {vao,textures,count:index.length/2,weapon:part.name.endsWith("-weapon")};
+    return {vao,textures,count:index.length/2,instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }));
 
   const move=rigFor(data.anchors,profile,data.skeleton);
@@ -391,7 +373,10 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
+    // Emberfang uses the same VAO and textures in both hands. The two
+    // adjacent matrices after the body palette are its grip transforms.
+    if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,p.instances);
+    else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
   // Render the actual crescent once, face-on, to launch its spectral
   // counterpart on the chain without loading a second weapon asset.
@@ -417,7 +402,7 @@ export async function makeCaptain(hero,game){
     const turn=Math.min(1,Math.max(0,spinAge/.4));
     const a=(f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
     const motion=move(f,t,a);
-    const {pose,power,tip,leap,cut,glide=0}=motion;
+    const {pose,power,tip,leap,cuts,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
     const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
     const depth=profile.pistol?submersion(f,t):0;
@@ -428,7 +413,7 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
-    const zoom=f.previewRim?1.625:profile.warlord?.94:1;
+    const zoom=f.previewRim?(profile.warlord?1.34:1.625):profile.warlord?.94:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
@@ -498,7 +483,7 @@ export async function makeCaptain(hero,game){
     if(lantern)soulFire(c,motion,f,false,game.calm);
     if(form)astral(c,motion,false,game.calm,form);
     const armed=hero==="ghoststep"&&!f.unarmed;
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
+    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,false);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
@@ -517,7 +502,7 @@ export async function makeCaptain(hero,game){
       if(black)shadowPool(c,f,t,depth,true);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
+    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(form)astral(c,motion,true,game.calm,form);
     c.restore();
