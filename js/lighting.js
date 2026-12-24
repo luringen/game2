@@ -373,13 +373,14 @@ export function animateCrew(f,dt,time){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const pace=air||f.dodgeT>0||f.grapple?0:target*dt;
-  const length=pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
+  const length=f.look?.key==="rift"?118+57*f.runWeight:
+    pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
   if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
-  if(harbor){
+  if(harbor||f.look?.key==="rift"){
     // Let the planted foot lead the heavier torso into a change of heading.
-    const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
+    const foot=-Math.expm1(-dt*movement.campaignPose.footRate),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }

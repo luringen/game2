@@ -6,7 +6,7 @@ import {animateCrew} from "../js/lighting.js";
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const point=(p,i,v)=>v.map((_,j)=>p[i+j]*v[0]+p[i+j+4]*v[1]+p[i+j+8]*v[2]+p[i+j+12]);
 for(const [hero,profile] of Object.entries(profiles)){
-  const {locomotion,grip}=profile;
+  const {locomotion}=profile;
   const {anchors,parts}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
   assert.equal(parts.length,hero==="tempest"||profile.casting||profile.rifle?1:2);
@@ -303,40 +303,79 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
       continue;
     }
+    const weapon=joints*16;
+    const run={walkX:1,gait:1,runWeight:1};
+    const stridePose=stride=>{
+      const {pose,grip}=move({...run,stride},0,0);
+      assert.ok(dist(point(pose,weapon,[0,0,-grip]),point(pose,index("Spine"),[-.21,.29,.26]))<1e-5);
+      return ["RightFoot","RightHand"].map(key=>point(pose,index(key),anchors[key])[1]);
+    };
+    const [foot,hand]=stridePose(Math.PI/2),[back,wrist]=stridePose(-Math.PI/2);
+    assert.ok((foot-back)*(hand-wrist)<-.12,"arm counters the stride");
+    // At mid-stance the planted boot should track the floor as the body
+    // moves forward, across both gameplay scaling factors.
+    for(const runWeight of [0,1]){
+      const step=stride=>{
+        const {pose}=move({...run,runWeight,stride},0,0);
+        return point(pose,index("RightFoot"),anchors.RightFoot)[1];
+      };
+      for(const zoomScale of [1,1.15]){
+        const advance=(118+57*runWeight)/(2*Math.PI);
+        const boot=(step(.1)-step(-.1))/.2*37.44*profile.bodyScale*1.22*1.32*zoomScale;
+        assert.ok(Math.abs(boot/advance-1)<.12,"planted boot speed");
+      }
+    }
+    for(const direction of [-1,1]){
+      let prev;
+      for(let i=0;i<fps;i++){
+        const {pose}=move({walkY:direction,gait:1,runWeight:1,stride:i*13/fps},i/fps,0);
+        const foot=key=>point(pose,index(key),anchors[key])[0];
+        assert.ok(foot("LeftFoot")>foot("RightFoot"));
+        const hand=point(pose,index("RightHand"),anchors.RightHand);
+        if(prev)assert.ok(dist(prev,hand)*fps<8,"smooth sidestep");
+        prev=hand;
+      }
+    }
     for(const slot of ["a","s","e","q","r","move"]){
-      const last=[];
-      for(let frame=0;frame<fps*1.15;frame++){
+      let last,elbow;
+      for(let frame=0;frame<fps*1.6;frame++){
         const t=frame/fps;
-        const {pose}=move({riftCast:{slot,time:0},walkX:1,gait:1,runWeight:1,stride:t*17},t,Math.PI/2);
+        const {pose,grasp,grip}=move({riftCast:{slot,time:0},...run,stride:t*12},t,0);
         assert.ok(pose.every(Number.isFinite));
-        assert.equal(pose.length,(joints+2)*16);
+        assert.equal(pose.length,(joints+1)*16);
         for(const side of ["Right","Left"]){
           const palm=point(pose,index(side+"Hand"),anchors[side+"Hand"]);
-          const weapon=(joints+(side==="Right"?0:1))*16;
-          assert.ok(dist(palm,point(pose,weapon,[0,0,-grip]))<1e-5);
           assert.ok(dist(palm,point(pose,index(side+"ForeArm"),anchors[side+"Hand"]))<1e-5);
-          const blade=point(pose,weapon,[0,0,.94]),end=point(pose,weapon,[0,0,-.94]);
-          assert.ok(Math.abs(dist(blade,end)-1.88*profile.scale)<1e-5);
-          if(last[weapon])assert.ok(dist(blade,last[weapon])*fps<65);
-          last[weapon]=blade;
+          if(side==="Right"&&grasp===1)assert.ok(dist(palm,point(pose,weapon,[0,0,-grip]))<1e-5);
         }
+        const blade=point(pose,weapon,[0,0,.94]),end=point(pose,weapon,[0,0,-.94]);
+        const joint=point(pose,index("RightForeArm"),anchors.RightForeArm);
+        if(elbow&&(slot==="e"||slot==="r"))assert.ok(dist(joint,elbow)*fps<22,"smooth overhead draw");
+        elbow=joint;
+        assert.ok(Math.abs(dist(blade,end)-1.88*profile.scale)<1e-5);
+        if(last)assert.ok(dist(blade,last)*fps<90,slot+" blade speed at "+t+": "+dist(blade,last)*fps);
+        last=blade;
       }
     }
     const previousStrike={slot:"a",time:0};
-    for(const side of [-1,1]){
-      const wield=t=>move({riftCast:{...previousStrike,side}},t,0);
-      const start=wield(.10).socket,end=wield(.23).socket;
-      assert.ok(start[2]-end[2]>1.45&&Math.abs(start[0]-end[0])<.9,"vertical axe arc");
-      const {cuts}=wield(.18);
-      assert.equal(cuts[side<0?0:1],1);
-      assert.equal(cuts[side<0?1:0],0);
+    for(const swing of [0,1,2]){
+      const wield=t=>move({riftCast:{...previousStrike,swing}},t,0);
+      const high=wield(.10).socket,hit=wield(.18);
+      assert.ok(high[2]-hit.socket[2]>.5&&hit.socket[1]<-1.35,"downward strike");
+      assert.equal(hit.cut,1);
+      assert.equal(wield(.425).grasp,1);
+      assert.deepEqual(wield(1.1).socket,move({},1.1,0).socket);
     }
-    const chop=t=>move({riftCast:previousStrike},t,0).socket;
-    assert.ok(chop(.10)[2]>chop(.18)[2]+.5&&chop(.18)[2]>chop(.23)[2]+.3);
-    assert.ok(dist(chop(.425),move({},.425,0).socket)<1e-5,"ready before next chop");
     const before=move({riftCast:previousStrike},.37,0).pose.slice();
-    const after=move({previousStrike,riftCast:{slot:"r",time:.37}},.37,0).pose;
-    assert.deepEqual(before,after);
+    const combo={previousStrike,riftCast:{slot:"r",time:.37}};
+    assert.deepEqual(before,move(combo,.37,0).pose);
+    let held=move(combo,.37,0).socket;
+    for(let i=1;i<=fps*.6;i++){
+      const m=move(combo,.37+i/fps,0);
+      assert.equal(m.grasp,1);
+      assert.ok(dist(m.socket,held)*fps<45,"continuous combo");
+      held=m.socket;
+    }
     const cast={riftCast:{time:0,slot:"e",duration:.5}};
     assert.equal(move(cast,0,0).leap,0);
     assert.equal(move(cast,.24,0).leap,1);

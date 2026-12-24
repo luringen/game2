@@ -26,7 +26,7 @@ uniform vec2 storm;
 
 void main(){
   mat4 skin=mat4(0.);
-  for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
+  for(int i=0;i<4;i++) skin+=joints[int(bone[i])]*weight[i];
   rest=position/16384.;
   handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
   vec3 local=rest;
@@ -146,27 +146,33 @@ void main(){
     lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
     lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y==-1.){
-    // Both Reavers use the same etched mask in bind space. Red crystal and
-    // inlays carry the enchantment, while the cutting steel stays wine-dark.
+    // Blackened steel with crimson cutting edges and hot etched seams.
     float luma=dot(base,vec3(.31,.53,.16));
     float rune=smoothstep(.15,.43,base.r-max(base.g,base.b))*smoothstep(.32,.68,base.r);
     float bevel=smoothstep(.24,.51,luma)*(1.-smoothstep(.08,.31,base.r-base.b));
     float flow=.5+.5*sin(4.3*storm.x-8.*rest.z+5.*rest.x);
-    float charge=.75+.21*flow+.39*light.y;
-    vec3 wine=vec3(.058,.002,.023)+luma*vec3(.76,.035,.18);
-    vec3 steel=wine*(.59+.69*smoothstep(-.65,.91,key));
-    steel+=vec3(.61,.33,.41)*glint+.22*rim*vec3(.97,.23,.48);
-    steel+=vec3(.12,.95,.6)*charge*smoothstep(.70,.96,luma);
-    lit=mix(lit*vec3(.81,.59,.65),steel,bevel);
-    vec3 jewel=vec3(.005,.94,.52)*charge*base.r+vec3(.43,.88,.62)*base.g;
+    vec3 iron=vec3(.012,.009,.019)+vec3(.29,.245,.31)*luma*luma;
+    iron*=.66+.62*smoothstep(-.65,.91,key);
+    iron+=vec3(.29,.28,.37)*glint+.18*rim*vec3(.92,.56,.67);
+    vec3 steel=vec3(.62,.012,.042)*luma+vec3(.39,.21,.23)*glint;
+    lit=mix(iron,steel,bevel);
+    lit+=vec3(.91,.18,.16)*smoothstep(.72,.95,luma);
+    vec3 jewel=vec3(1.16,.009,.046)*(.84+.21*flow+.39*light.y)*base.r+vec3(.42,.18,.15)*base.g;
     lit=mix(lit,jewel,rune);
-    lit+=vec3(.01,.43,.25)*rim*rim*charge*smoothstep(.14,.55,rest.z);
   }else if(storm.y==0.){
+    // Pale skin, keeping the relief in the sculpt, dark armour and red veins.
     float vein=smoothstep(.17,.48,base.r-max(base.g,base.b));
-    float surge=.58+.24*sin(storm.x*3.2-rest.z*3.)+.36*light.y;
-    lit*=vec3(1.,.86,.94);
-    lit+=vec3(.52,.01,.065)*vein*surge;
-    lit+=vec3(.015,.39,.25)*rim*rim*(.7+.3*sin(3.2*storm.x+rest.z*4.));
+    float flesh=smoothstep(.009,.074,base.r-base.g);
+    flesh*=max(smoothstep(-.09,.12,rest.z),smoothstep(.31,.385,abs(rest.x))*smoothstep(-.24,-.19,rest.z));
+    flesh*=1.-smoothstep(.638,.715,rest.z);
+    float value=dot(base,vec3(.46,.43,.11));
+    float bone=.25+.82*smoothstep(.045,.55,value);
+    vec3 ivory=mix(vec3(.64,.70,.84),vec3(1.,.992,.963),smoothstep(.05,.81,value))*bone;
+    ivory*=.75+.39*smoothstep(-.6,.76,key);
+    ivory+=vec3(.24,.19,.2)*glint+rim*.16;
+    lit=mix(lit*vec3(.76,.78,.85),ivory,flesh);
+    float surge=.68+.15*sin(storm.x*3.2-rest.z*3.)+.27*light.y;
+    lit=mix(lit,vec3(1.16,.044,.099)*surge,vein);
   }else if(storm.y<2.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
@@ -436,8 +442,7 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    if(profile.dual&&p.weapon)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,2);
-    else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
+    gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
   // Render the actual crescent once, face-on, to launch its spectral
   // counterpart on the chain without loading a second weapon asset.
@@ -463,7 +468,7 @@ export async function makeCaptain(hero,game){
     const turn=Math.min(1,Math.max(0,spinAge/.4));
     const a=(f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
     const motion=move(f,t,a);
-    const {pose,power,tip,leap,cuts,glide=0}=motion;
+    const {pose,power,tip,leap,cut,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
     const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
     const depth=profile.pistol?submersion(f,t):0;
@@ -474,9 +479,7 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
-    // Both Reavers must clear the offscreen target during the overhead
-    // stroke. The matching inverse in drawImage preserves world scale.
-    const zoom=profile.dual?(f.previewRim?1.26:.84):f.previewRim?1.625:1;
+    const zoom=f.previewRim?1.625:profile.warlord?.94:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
@@ -546,7 +549,7 @@ export async function makeCaptain(hero,game){
     if(lantern)soulFire(c,motion,f,false,game.calm);
     if(form)astral(c,motion,false,game.calm,form);
     const armed=hero==="ghoststep"&&!f.unarmed;
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,false);
+    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,false);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
@@ -565,7 +568,7 @@ export async function makeCaptain(hero,game){
       if(black)shadowPool(c,f,t,depth,true);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,true);
+    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cut,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(form)astral(c,motion,true,game.calm,form);
     c.restore();
@@ -594,8 +597,8 @@ export async function makeCaptain(hero,game){
     }
     // Keep the health bar clear of the head and the raised blade.
     if(ghost){
-      const clearance=profile.dual?69-27*Math.sin(a):36;
-      tip.headroom=42.46*leap+clearance*motion.raise+1.46*lift;
+      const clearance=profile.warlord?52-20*Math.sin(a):36;
+      tip.headroom=scale*(42.46*leap+clearance*motion.raise+1.46*lift);
     }
     return tip;
   };

@@ -6,7 +6,7 @@ const g={time:.18,battleAt:.15,netId:1,battle:{zones:[]},fighters:[owner]};
 assert.equal(collectAuras(g)[0].slot,"a");
 assert.equal(collectAuras(g)[0].a,.3);
 assert.equal(collectAuras(g)[0].side,-1);
-owner.riftCast.side=1;
+owner.riftCast.swing=1;
 assert.equal(collectAuras(g)[0].side,1);
 g.calm=true;
 assert.equal(collectAuras(g).length,0);

@@ -321,8 +321,9 @@ export function heroEvent(g,m){
       if(f){
         // Preserve only the previous strike for its short follow-through.
         f.previousStrike=f.riftCast;
-        if(m.slot==="a")f.axeSide=-(f.axeSide||1);
-        f.riftCast={slot:m.slot,a:m.a,time:g.time,duration:m.duration,side:m.slot==="a"?f.axeSide:0};
+        const chain=m.slot==="a"&&f.previousStrike?.slot==="a"&&g.time-f.previousStrike.time<.68;
+        const swing=chain?((f.previousStrike.swing??0)+1)%3:0;
+        f.riftCast={slot:m.slot,a:m.a,time:g.time,duration:m.duration,swing};
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};

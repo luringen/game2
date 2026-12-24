@@ -51,8 +51,8 @@ void main(){
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
     vec3 wine=vec3(.69,.013,.105)*(splash+.29*fog);
-    vec3 emerald=vec3(.09,.97,.56)*streak*(.7+fog);
-    result=vec4((wine+emerald)*.25,.25*splash+.17*streak)*strength*sector;
+    vec3 ember=vec3(1.,.16,.11)*streak*(.7+fog);
+    result=vec4((wine+ember)*.25,.25*splash+.17*streak)*strength*sector;
     return;
   }
   // Long scarlet tongues curve up from the perimeter. The wisps flow
@@ -157,7 +157,7 @@ export function collectAuras(g,view){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     const seconds=g.time-cast.time;
-    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.side||-1);
+    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.swing===1?1:-1);
   }
   for(const z of g.battle.zones){
     const [id,kind,x,y,r,left]=z;

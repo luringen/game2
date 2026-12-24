@@ -1,14 +1,13 @@
-// Both the mesh instances and the enchantments follow the final two joints.
-// Keep blade histories separate, even when a combo switches the leading hand.
+// Keep trail history per fighter. Only the axe's cutting interval leaves a mark.
 const trails=new WeakMap();
 
-function aftercut(c,f,i,t,heel,edge,cut){
-  let pair=trails.get(f);
-  if(!pair){
+function aftercut(c,f,t,heel,edge,cut){
+  let frames=trails.get(f);
+  if(!frames){
     if(cut<.02)return;
-    trails.set(f,pair=[[],[]]);
+    trails.set(f,frames=[]);
   }
-  const frames=pair[i],last=frames.at(-1);
+  const last=frames.at(-1);
   if(last&&(t<last.t||t-last.t>.09||last.cast!==f.riftCast))frames.length=0;
   while(frames.length&&t-frames[0].t>.118)frames.shift();
   if(cut>.02&&(!frames.length||last.t!==t))frames.push({t,heel,edge,cut,cast:f.riftCast});
@@ -20,8 +19,8 @@ function aftercut(c,f,i,t,heel,edge,cut){
     c.beginPath();c.moveTo(...a.heel);c.lineTo(...a.edge);c.lineTo(...b.edge);c.lineTo(...b.heel);
     c.fillStyle="#a200385c";c.fill();
     c.beginPath();c.moveTo(...a.edge);c.lineTo(...b.edge);
-    c.strokeStyle="#00ed9187";c.lineWidth=3.6;c.stroke();
-    c.strokeStyle="#b9ffdc";c.lineWidth=.85;c.stroke();
+    c.strokeStyle="#ff0c3487";c.lineWidth=3.6;c.stroke();
+    c.strokeStyle="#ffd0c0";c.lineWidth=.85;c.stroke();
     c.beginPath();c.moveTo(...a.heel);c.lineTo(...b.heel);
     c.strokeStyle="#ff285580";c.lineWidth=1.4;c.stroke();
   }
@@ -56,7 +55,7 @@ function wisp(ink){
 function mantle(c,t,power,front){
   wisps??=[wisp("#d30039"),wisp("#04ff97")];
   const beat=.5+.5*Math.sin(t*3.2);
-  const alpha=c.globalAlpha;
+  const original=c.globalAlpha,alpha=original*.72;
   if(!front){
     c.globalAlpha=alpha*(.55+.28*beat+.15*power);
     glow(c,0,-8,32+9*beat,"#ab0038");
@@ -91,38 +90,24 @@ function mantle(c,t,power,front){
     c.fillStyle=green?"#8bffcc":"#ff3662";
     c.beginPath();c.arc(x+2*Math.cos(a),y-6,.33,0,Math.PI*2);c.fill();
   }
-  c.globalAlpha=alpha;
+  c.globalAlpha=original;
 }
 
-export function reaver(c,f,pose,a,t,power,cuts,front){
-  const s=Math.sin(a),d=Math.cos(a);
+export function reaver(c,f,pose,a,t,power,cut,front){
+  const m=pose.length-16,s=Math.sin(a),d=Math.cos(a);
+  function project(v,b=0){
+    const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
+    const y=pose[m+13]+pose[m+9]*v+pose[m+1]*b;
+    const z=pose[m+14]+pose[m+10]*v+pose[m+2]*b;
+    return [31.2*(s*x-d*y),31.2*(-.484*(d*x+s*y)-.875*z)-8,.484*z-.875*(d*x+s*y)];
+  }
   c.save();
   c.globalCompositeOperation="lighter";
   mantle(c,t,power,front);
-  for(let i=0;i<2;i++){
-    const m=pose.length-32+i*16;
-    function project(v,b=0){
-      const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
-      const y=pose[m+13]+pose[m+9]*v+pose[m+1]*b;
-      const z=pose[m+14]+pose[m+10]*v+pose[m+2]*b;
-      return [31.2*(s*x-d*y),31.2*(-.484*(d*x+s*y)-.875*z)-8,.484*z-.875*(d*x+s*y)];
-    }
-    const [x,y,depth]=project(.594);
-    if(!front)aftercut(c,f,i,t,project(.26,-.32),project(.835,-.38),cuts[i]);
-    if((depth>0)!==front)continue;
-    const phase=t*3.2+i*.64;
-    const size=12+2*Math.sin(phase)+5*cuts[i];
-    glow(c,x,y,size,"#00ef94");
-    const [bx,by]=project(-.84);
-    glow(c,bx,by,4,"#3affab");
-    for(let j=0;j<7;j++){
-      const angle=phase*(.75+j%3*.15)+j*2.4;
-      const r=size*(.87+.28*Math.sin(j+phase));
-      const px=x+r*Math.cos(angle),py=y+r*Math.sin(angle);
-      c.fillStyle=j%3?"#64ffc7cf":"#ff3159ef";
-      c.beginPath();c.moveTo(px,py-1.1);c.lineTo(px+.53,py);c.lineTo(px,py+1.1);
-      c.lineTo(px-.53,py);c.fill();
-    }
+  const [x,y,depth]=project(.594);
+  if(!front)aftercut(c,f,t,project(.26,-.32),project(.835,-.38),cut);
+  if((depth>0)===front){
+    glow(c,x,y,8+Math.sin(t*3.2)+6*cut,"#f50022");
   }
   c.restore();
 }

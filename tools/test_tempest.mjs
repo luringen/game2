@@ -88,12 +88,12 @@ console.log("Tempest hands, local-only sounds, steering lock and interruption OK
 heard.length=0;
 for(const f of [remote,player]){
   f.look={key:"rift"};
-  const hands=[];
+  const swings=[];
   for(const slot of ["a","a","a","a","s","q","e","r","move"]){
     for(const kind of ["riftCast","riftHit"])heroEvent(g,{kind,slot,id:f.id,look:"rift",x:0,y:0,a:0});
-    hands.push(f.riftCast.side);
+    swings.push(f.riftCast.swing);
   }
-  assert.deepEqual(hands,[-1,1,-1,1,0,0,0,0,0]);
+  assert.deepEqual(swings,[0,1,2,0,0,0,0,0,0]);
   f.look={key:"wick"};
   for(const kind of ["prison","chainBreak","impact"])heroEvent(g,{kind,id:f.id,look:"wick",x:1,y:2,a:0});
   if(!f.isPlayer)assert.deepEqual(heard,[]);
