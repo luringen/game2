@@ -69,10 +69,12 @@ export function matterLight(g,f){
   let light=null,best=.01;
   for(const s of g.matter?.lights||[]){
     const dx=s.x-f.x,dy=s.y-f.y,d=Math.hypot(dx,dy);
-    const k=s.power*(1-d/202);
+    const k=s.power*(1-d/(s.radius||202));
     if(k<=best)continue;
     best=k;
-    light={x:dx/Math.max(25,d),y:dy/Math.max(25,d),red:k*203,green:k*94,blue:k*294};
+    const rgb=s.weapon==="element"?parseInt(s.color.slice(1),16):0;
+    light={x:dx/Math.max(25,d),y:dy/Math.max(25,d),
+      red:k*(rgb?rgb>>16:203),green:k*(rgb?rgb>>8&255:94),blue:k*(rgb?rgb&255:294)};
   }
   // A sliver of reflected light keeps a black coat legible over the void.
   if(!light&&!g.calm&&g.detail>0)for(const fx of g.matter?.shadows||[]){

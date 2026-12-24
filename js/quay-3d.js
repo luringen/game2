@@ -239,7 +239,7 @@ function initialize(canvas,gl,images,wick,dispose){
         if(px<x-150||px>x+w+150||py<y-150||py>y+h+150)continue;
         const rgb=parseInt(shotColor(b).slice(1),16);
         const k=b.power??1;
-        positions.set([px,py,b.weapon==="matter"?185:b.weapon==="sniper"?130:82,1+(b.lens||0)],4*j);
+        positions.set([px,py,b.radius??(b.weapon==="matter"?185:b.weapon==="sniper"?130:82),1+(b.lens||0)],4*j);
         colors.set([(rgb>>16)*k,((rgb>>8)&255)*k,(rgb&255)*k],3*j);
         if(++j===4)break;
       }

@@ -1582,6 +1582,18 @@ class Deathmatch(TestCase):
         self.assertFalse(self.pearl["air"])  # facing the wave with shield raised
         self.assertNotEqual(z["lanes"],(1<<heroes.WAVE_LANES)-1)
 
+    def test_scatter_outer_souls_reach_both_edges_of_wider_fan(self):
+        p=self.wick
+        for side,v in ((-1,self.hex),(1,self.pearl)):
+            v.update(x=p["x"]+390,y=p["y"]+side*199)
+        self.rook.update(x=p["x"]+540)
+        targets=(self.hex,self.pearl,self.rook)
+        before=[v["hp"] for v in targets]
+        self.sim.cast(p,"q",0)
+        self.advance(10)
+        self.assertEqual([hp-v["hp"] for hp,v in zip(before,targets)],[7,7,0])
+        self.assertFalse(self.sim.shots)
+
     def test_scatter_at_range(self):
         p,v=self.wick,self.rook
         v.update(x=p["x"]+320,y=p["y"])

@@ -35,7 +35,7 @@ export function crewLighting(g,f){
       if(age>=0&&age<.32&&(m.kind==="thunder"||m.kind==="bolt"))
         consider(m.x,m.y,m.r*2,m.kind==="bolt"?"#ffd38d":"#76eaff",1.65*(1-age/.32)**2);
     }
-    for(const b of g.shotLights)consider(b.x,b.y,b.weapon==="sniper"?195:132,shotColor(b),.97);
+    for(const b of g.shotLights)consider(b.x,b.y,b.radius??(b.weapon==="sniper"?195:132),shotColor(b),b.power??.97);
   }
   const length=Math.hypot(dx,dy)||1;
   return {...g.sky,edge:{x:dx/length,y:dy/length,power,color}};

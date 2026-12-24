@@ -1,7 +1,8 @@
 import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
-import {drawShadows} from "./spell-vfx.js";
+import {drawEffects,drawShadows} from "./spell-vfx.js";
+import {collectElements} from "./elements.js";
 import {isMatter,prepareMatter,drawMatter,matterLight} from "./matter-vfx.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
@@ -226,6 +227,9 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
 
 export function prepareBattle(g,view){
   prepareMatter(g,view,positionShot);
+  if(!g.battle){g.elements=null;return}
+  g.elements=collectElements(g,view,positionShot,beamLive,breathDuration);
+  g.matter.lights.push(...g.elements.lights);
 }
 
 export function visibleShots(g){
@@ -234,8 +238,10 @@ export function visibleShots(g){
     if(isMatter(data))continue;
     const s=positionShot(data,g);
     if(!s||s.slot==="e"&&s.key==="wick")continue;
+    const bolt=s.key==="jarl"&&s.slot==="r";
     lights.push({x:s.x,y:s.y,vx:Math.cos(s.a),vy:Math.sin(s.a),
-      color:s.color,weapon:s.slot==="r"?"sniper":s.slot});
+      color:bolt?"#62caff":s.slot==="buck"?"#31efbd":s.color,
+      weapon:bolt?"element":s.slot==="r"?"sniper":s.slot});
   }
   return lights;
 }
@@ -453,7 +459,8 @@ export function weaponArt(c,g){
     f.chainSeen=g.time;
     soulChain(c,f.glaive?.at===g.time?f.glaive:f,x,y,t,true);
   }
-  for(const s of g.battle?.shots||[])if(s[2]==="wick")shot(c,s,g,t);
+  const scatter=g.elements&&drawEffects(c,g.elements.volleys,g);
+  for(const s of g.battle?.shots||[])if(s[2]==="wick"&&!(scatter&&s[3]==="buck"))shot(c,s,g,t);
 }
 
 function onDeck(view,x,y,pad){
@@ -589,9 +596,10 @@ export function battleArt(c,g,view){
     }
     c.restore();
   }
+  const fields=drawEffects(c,g.elements.fields,g);
   for(const z of b.zones){
     if(z[1]==="blackVortex"||z[1]==="darkfall")continue;
-    if((z[1]==="thunder"||z[1]==="cinderfall")&&!onDeck(view,z[2],z[3],z[4]+50))continue;
+    if((z[1]==="thunder"||z[1]==="cinderfall")&&(fields||!onDeck(view,z[2],z[3],z[4]+50)))continue;
     if(z[1]==="prison"){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
@@ -611,15 +619,16 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
-    else if(m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm);
+    if(!fields&&m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
+    else if(!fields&&m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm);
     else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
     else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
   }
   // Run the long discharge under bodies and nameplates. Only the two
   // short hand-to-focus connections need the post-character pass.
+  const rays=drawEffects(c,g.elements.rays,g);
   for(const f of g.fighters){
-    if(f.breath&&f.look.key==="ember"){
+    if(!fields&&f.breath&&f.look.key==="ember"){
       const age=g.time-f.breath.start;
       if(age>=breathDuration)f.breath=null;
       else if(!view||(Math.abs(f.breath.x-view.camX)<view.halfW+360&&Math.abs(f.breath.y-view.camY)<view.halfH+360)){
@@ -628,11 +637,12 @@ export function battleArt(c,g,view){
     }
     if(!f.hero?.wrath||f.respawn||!onDeck(view,f.x,f.y,f.hero.beamLength+90))continue;
     const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
-    stormBeam(c,f,g.time,beamLive-left,g.calm,false);
+    if(!rays||left>beamLive)stormBeam(c,f,g.time,beamLive-left,g.calm,false);
   }
   // Keep the tall funnel behind training actors and nameplates, just as in PvP.
+  const lances=drawEffects(c,g.elements.lances,g);
   for(const s of b.shots){
-    if(s[2]==="jarl"&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
+    if(s[2]==="jarl"&&!(lances&&s[3]==="r")&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
   }
   const visiblePirates=[];
   for(const u of b.units){
@@ -687,6 +697,7 @@ export function battleArt(c,g,view){
     if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
+    if(fields&&m.kind==="void"&&f?.look.key==="jarl")continue;
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
     if(m.kind==="sigil"){sigil(c,m.look,0,0,m.a,m.color,u,true)}

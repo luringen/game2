@@ -125,6 +125,7 @@ def rank(p,slot):
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
+SCATTER_RANGE, SCATTER_HALF_ANGLE, SCATTER_RADIUS = 460, 27*pi/180, 9
 DISORIENT_DURATION, STAGGER_STEP = 2, .4
 BASIC_SPEED = 820
 BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
@@ -152,7 +153,7 @@ def spec(p,slot):
         if slot=="q":return 20,arcana.skill("ember","q")[2],670
         if slot=="r":return 0,0,0
     if p["look"]=="wick":
-        if slot=="q":return 7,7,350
+        if slot=="q":return 7,7,SCATTER_RANGE
         if slot=="e":return 8,8,745
         if slot=="r":return 8,arcana.skill("wick","r")[2],800
     if p["look"]=="rift" and slot in RIFT:return RIFT[slot]
@@ -740,7 +741,7 @@ class Arena:
         if scatter:
             cargo_hits=set()
             for i in range(-3,4):
-                self.projectile(p,a+i*.102,"buck",damage,length,1050,5)
+                self.projectile(p,a+i*SCATTER_HALF_ANGLE/3,"buck",damage,length,1050,SCATTER_RADIUS)
                 self.shots[-1]["cargo_hits"]=cargo_hits
         elif arcana.skill(key,slot):
             self.magic.cast(p,slot,a,arcana.clamp(d,11000),a if drag is None else drag)

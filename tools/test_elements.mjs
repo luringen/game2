@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import {collectElements} from "../js/elements.js";
+import {drakeMesh} from "../js/fire-drake.js";
+
+const deck={camX:100,camY:50,halfW:590,halfH:350};
+const mage={id:1,look:{key:"jarl"},hero:{wrath:2.7,beamLength:320,beamAim:.2},heroAt:1,x:24,y:16};
+const drake={id:2,look:{key:"ember"},breath:{x:22,y:90,r:350,a:Math.PI,half:.873,
+  start:.8,rays:Array(25).fill(224)}};
+const wick={id:3,look:{key:"wick"},x:0,y:0,launches:[{id:20,count:7,at:.8,a:0,origin:{x:55,y:8}}]};
+const g={time:1,battleAt:1,netId:1,detail:3,fighters:[mage,drake,wick],heroFX:[],
+  battle:{zones:[[1,"thunder",150,85,128,.5],[2,"cinderfall",250,170,128,.2],[2,"cinderfall",2850,400,128,.6]],shots:[]}};
+const collect=()=>collectElements(g,deck,([id,owner,,,x,y,a])=>({id,owner,x,y,a,source:g.fighters.find(f=>f.id===owner)}),2.4,.7);
+const first=collect();
+assert.deepEqual(first.fields.map(f=>f.element),["thunder","cinderfall","breath"]);
+assert.equal(first.fields[0].age,-.5);
+assert.equal(first.fields[0].enemy,false);
+assert.equal(first.fields[1].enemy,true);
+assert.equal(first.fields[2].sign,-1);
+assert.deepEqual(first.fields[2].clip,drake.breath.rays);
+assert.equal(first.rays.length,0);
+mage.hero.wrath=2.35;
+g.battle.shots=[[10,1,"jarl","r",540,145,0],[11,1,"jarl","a",440,145,0],
+  ...Array.from({length:7},(_,i)=>[20+i,3,"wick","buck",200,8+20*i,i*.1])];
+let live=collect();
+assert.equal(live.rays[0].r,320);
+assert.equal(live.rays[0].a,.2);
+assert.equal(live.lances.length,1);
+assert.equal(live.volleys.length,1);
+assert.equal(live.volleys[0].n,7);
+assert.equal(live.volleys[0].shots[0],145);
+g.battle.shots.pop();
+g.battle.zones[1][5]=.05;
+g.heroFX=[{kind:"cinderfall",id:2,x:250,y:170,r:128,start:1},
+  {kind:"void",id:1,x:620,y:145,start:1},
+  ...Array.from({length:5},()=>({kind:"impact",id:3,slot:"buck",x:211,y:4,start:1}))];
+g.time=1.1;
+live=collect();
+assert.equal(live.volleys[0].n,6);
+assert.deepEqual(live.fields.map(f=>f.element),["thunder","cinderfall","boltHit","soulHit","breath"]);
+assert.ok(live.fields[1].age>0);
+g.calm=true;
+assert.equal(collect().lights.length,0);
+g.time=1.8;mage.hero.wrath=0;
+g.battle={zones:[],shots:[]};
+assert.deepEqual(collect(),{fields:[],rays:[],lances:[],volleys:[],lights:[]});
+assert.equal(drake.breath,null);
+const head=drakeMesh();
+assert.ok(head.every(Number.isFinite));
+assert.equal(head.length%30,0);
+assert.deepEqual(new Set(head.filter((_,i)=>i%10===9)),new Set([0,1]));
+console.log("Elemental spells, clipping, channel timing, pellet batches, drake hinges and cleanup OK");

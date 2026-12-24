@@ -2,12 +2,14 @@ import {effectPass} from "./vfx-pass.js";
 import {makeMatterEmitter} from "./matter-shaders.js";
 import {makeAuraEmitter} from "./ghost-aura.js";
 import {makeShadowEmitter} from "./shadow-fields.js";
+import {makeElementEmitter} from "./element-shaders.js";
 
 function emitters(gl){
   const shot=makeMatterEmitter(gl),aura=makeAuraEmitter(gl);
   const shadow=makeShadowEmitter(gl);
+  const element=makeElementEmitter(gl);
   return (fx,detail,calm,count)=>{
-    const emit=fx.shadow?shadow:fx.extent?aura:shot;
+    const emit=fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;
     emit(fx,detail,calm,count);
   };
 }
@@ -19,7 +21,10 @@ export function loadSpellFX(){
     image.src="img/vfx/matter-"+name+".png";
     await image.decode();
     return image;
-  })).then(art=>{
+  })).then(async art=>{
+    const {sheet}=await import("./dragon-breath.js");
+    await sheet.decode();
+    art.push(sheet);
     render=effectPass(art,emitters);
     return true;
   }).catch(error=>{

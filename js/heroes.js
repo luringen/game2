@@ -23,7 +23,7 @@ for(const [key,color] of [
 }
 Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
-kits.wick.skills[0]=["Soul Scatter","Fire 7 pellets for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
+kits.wick.skills[0]=["Soul Scatter","Launch 7 souls in a wide 54° fan for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread Curse",hz:148,
   slashHelp:"15 base damage. Every third hit strikes for 160%. +10 Fury per swing that lands.",

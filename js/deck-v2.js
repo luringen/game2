@@ -202,7 +202,7 @@ export async function makeDeck(){
     if(canvas.width!==width||canvas.height!==height)renderer.resize(width,height);
     view[0]=x;view[1]=y;view[2]=w;view[3]=h;
     light[2]=g.calm?0:g.time;light[3]=g.detail===0 ? .34 : 1;
-    g.shotLights=g.battle?.shots?.length?visibleShots(g):g.bullets;
+    g.shotLights=g.battle?.shots?.length||g.matter?.lights.length?visibleShots(g):g.bullets;
     let index=0;
     for(const slot of shots)slot.tint[3]=0;
     // Reserve at most two of the existing four light slots for recent strikes.
@@ -219,10 +219,11 @@ export async function makeDeck(){
       const b=g.shotLights[i],speed=Math.hypot(b.vx,b.vy);
       if(!speed||b.x<x-220||b.x>x+w+220||b.y<y-220||b.y>y+h+220)continue;
       const {ray,tint}=shots[index++],heavy=b.weapon==="sniper";
-      const rgb=parseInt(shotColor(b).slice(1),16),scale=(heavy?110:52)/speed;
+      const rgb=parseInt(shotColor(b).slice(1),16),scale=(b.radius?1:heavy?110:52)/speed;
+      const power=(b.power??1)/255;
       ray[0]=b.x;ray[1]=b.y;ray[2]=b.vx*scale;ray[3]=b.vy*scale;
-      tint[0]=(rgb>>16)/255;tint[1]=(rgb>>8&255)/255;tint[2]=(rgb&255)/255;
-      tint[3]=1/(heavy?124:81)**2;
+      tint[0]=(rgb>>16)*power;tint[1]=(rgb>>8&255)*power;tint[2]=(rgb&255)*power;
+      tint[3]=1/(b.radius??(heavy?124:81))**2;
       if(index===(g.detail===1?2:4))break;
     }
     mesh.shader.resources.lights.update();

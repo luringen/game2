@@ -1,0 +1,92 @@
+// Frame-local batches. Positions and lifetimes always come from the same
+// authoritative events and interpolated shots used by the fallback renderer.
+export function collectElements(g,view,positionShot,beamLive,breathDuration){
+  const fields=[],rays=[],lances=[],volleys=[],lights=[];
+  const now=g.time,elapsed=Math.min(.1,Math.max(0,now-(g.battleAt??now)));
+  const visible=(x,y,r)=>!view||Math.abs(x-view.camX)<=view.halfW+r&&Math.abs(y-view.camY)<=view.halfH+r;
+  const light=(x,y,color,power,radius)=>{
+    if(!g.calm&&g.detail>0&&power>.025)
+      lights.push({x,y,color,power,radius,weapon:"element",vx:1,vy:0});
+  };
+  const last=g.heroFX||[];
+  function field(owner,element,x,y,r,age){
+    if(!visible(x,y,375))return;
+    const fire=element==="cinderfall";
+    const seed=(x*.27+y*.31)%6.28;
+    const height=age<0&&!fire?182:385;
+    fields.push({element,x,y,r,age,enemy:owner!==g.netId,a:0,seed,extent:184,
+      frame:{x:184,y:height,width:368,height:height+182}});
+    light(x,y,fire?"#ff6218":"#3bbaff",age<0?.12+.47*(1+age)**2:1.55*(1-age/.59)**2,215);
+  }
+  for(const [owner,slot,x,y,r,left] of g.battle.zones||[]){
+    if(slot!=="thunder"&&slot!=="cinderfall")continue;
+    if(left<=elapsed&&last.some(m=>m.kind===slot&&m.id===owner&&m.start>=g.battleAt&&
+        Math.abs(m.x-x)<1&&Math.abs(m.y-y)<1))continue;
+    field(owner,slot,x,y,r,Math.min(-.001,elapsed-left));
+  }
+  for(const m of last){
+    const age=now-m.start;
+    if(age<0||age>=.59)continue;
+    if(m.kind==="thunder"||m.kind==="cinderfall")field(m.id,m.kind,m.x,m.y,m.r,age);
+    else if(age<.345&&(m.kind==="void"||m.kind==="impact"&&m.slot==="buck")&&visible(m.x,m.y,120)){
+      const soul=m.kind==="impact";
+      if(!soul&&g.fighters.find(f=>f.id===m.id)?.look.key!=="jarl")continue;
+      // Seven close-range hits on one target share one burst of fragments.
+      if(soul&&fields.some(s=>s.element==="soulHit"&&Math.hypot(s.x-m.x,s.y-m.y)<30))continue;
+      fields.push({element:soul?"soulHit":"boltHit",x:m.x,y:m.y,a:0,age,extent:soul?74:112,seed:m.x%6.28});
+      light(m.x,m.y,soul?"#15ffb4":"#53ccff",.85*(1-age/.345),136);
+    }
+  }
+  for(const f of g.fighters){
+    if(f.breath&&f.look.key==="ember"){
+      const m=f.breath,age=now-m.start;
+      if(age>=breathDuration)f.breath=null;
+      else if(age>=0&&m.rays?.length===25&&visible(m.x,m.y,m.r+70)){
+        const sign=Math.cos(m.a)<0?-1:1,extent=m.r*.91;
+        fields.push({element:"breath",x:m.x,y:m.y,a:m.a,age,sign,r:m.r,half:m.half,
+          clip:m.rays,seed:m.start%6.28,extent,frame:{x:94,y:extent,width:m.r+134,height:2*extent}});
+        const length=Math.min(175,m.rays[12]*.65);
+        light(m.x+length*Math.cos(m.a),m.y+length*Math.sin(m.a),"#ff620e",
+          Math.min(1,age*16,(breathDuration-age)*4),206);
+      }
+    }
+    const length=f.hero?.beamLength;
+    if(!f.hero?.wrath||!length||f.respawn||!visible(f.x,f.y,length+90))continue;
+    const age=beamLive-f.hero.wrath+Math.min(.08,Math.max(0,now-f.heroAt));
+    // Keep the existing aim guide for the entire server-side charge.
+    if(age<0)continue;
+    const a=f.hero.beamAim??f.visualAim;
+    rays.push({element:"wrath",a,x:f.x,y:f.y,age,seed:(f.beamAt||0)%6.28,r:length,enemy:!f.isPlayer,
+      frame:{x:42,y:82,width:length+125,height:164}});
+    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a),"#42afff",.78,176);
+  }
+  for(const data of g.battle.shots||[]){
+    const bolt=data[2]==="jarl"&&data[3]==="r",soul=data[2]==="wick"&&data[3]==="buck";
+    if(!bolt&&!soul||!visible(data[4],data[5],bolt?340:206))continue;
+    const s=positionShot(data,g);
+    if(!s)continue;
+    const {id,x,y,a,source}=s;
+    const launch=source?.launches?.find(l=>id>=l.id&&id<l.id+(l.count||1));
+    const origin=launch?.origin||source;
+    const age=Math.max(0,now-(launch?.at??(now-.4)));
+    const tail=origin?Math.max(0,(x-origin.x)*Math.cos(a)+(y-origin.y)*Math.sin(a)):330;
+    if(bolt){
+      lances.push({element:"piercer",x,y,a,age,seed:id%31,r:Math.min(tail,283),
+        frame:{x:316,y:92,width:378,height:184}});
+    }else{
+      // One tile and one instanced draw per volley. Only surviving shots
+      // occupy a slot, so a pellet stopped by cover cannot be drawn beyond it.
+      let group=volleys.find(v=>v.owner===s.owner&&v.launch===launch&&v.n<7);
+      if(!group){
+        const aim=launch?.a??a;
+        group={element:"scatter",owner:s.owner,launch,age,seed:(launch?.id??id)%31,n:0,
+          x:origin?.x??x,y:origin?.y??y,a:aim,shots:new Float32Array(28),
+          extent:322,frame:{x:108,y:322,width:688,height:644}};
+        volleys.push(group);
+      }
+      const dx=x-group.x,dy=y-group.y,c=Math.cos(group.a),d=Math.sin(group.a);
+      group.shots.set([dx*c+dy*d,dy*c-dx*d,a-group.a,Math.min(149,tail)],4*group.n++);
+    }
+  }
+  return {fields,rays,lances,volleys,lights};
+}

@@ -79,7 +79,7 @@ export function effectPass(images,createEmitter){
   canvas.width=1024;canvas.height=1152;
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,depth:false,premultipliedAlpha:true});
   if(!gl)throw Error("No WebGL2 for VFX");
-  let emit,post,gain,large,small,field,compact;
+  let emit,post,gain,large,small,field,compact,stream;
   function setup(){
     images.forEach((source,index)=>{
       gl.activeTexture(gl.TEXTURE0+index);
@@ -93,7 +93,7 @@ export function effectPass(images,createEmitter){
     emit=createEmitter(gl);
     gl.activeTexture(gl.TEXTURE7);
     large=target(gl,512,288);small=target(gl,288,162);
-    field=compact=null;
+    field=compact=stream=null;
     post=link(gl,triangle,resolve);gl.useProgram(post);
     gl.uniform1i(gl.getUniformLocation(post,"lightMap"),7);
     gain=gl.getUniformLocation(post,"gain");
@@ -110,11 +110,12 @@ export function effectPass(images,createEmitter){
     // A standard Darkfall wave can have three live seals overlapping two
     // prior impacts. Hold the same resolution across that transition.
     const reduced=batch.length>(batch[0].shadow?5:2)||detail<2;
-    const {w,h,color,buffer}=square?
+    const {w,h,color,buffer}=batch[0].element==="wrath"&&!reduced?
+      (stream??=target(gl,1024,144)):square?
       (reduced?(compact??=target(gl,256,256)):(field??=target(gl,512,512))):
       (reduced?small:large);
     gl.bindTexture(gl.TEXTURE_2D,color);
-    const capacity=h>288?2:4;
+    const columns=canvas.width/w|0,capacity=columns*(canvas.height/(2*h)|0);
     for(let start=0;start<batch.length;start+=capacity){
       const count=Math.min(capacity,batch.length-start);
       for(let j=0;j<count;j++){
@@ -126,15 +127,17 @@ export function effectPass(images,createEmitter){
         gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
         gl.bindFramebuffer(gl.FRAMEBUFFER,null);
         gl.generateMipmap(gl.TEXTURE_2D);
-        gl.viewport((j%2)*w,canvas.height-(1+(j>>1))*2*h,w,2*h);
+        gl.viewport((j%columns)*w,canvas.height-(1+Math.floor(j/columns))*2*h,w,2*h);
         gl.useProgram(post);gl.uniform1f(gain,calm?.22:.78);
         gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
       }
       for(let j=0;j<count;j++){
-        const fx=batch[start+j],x=(j%2)*w,y=(j>>1)*2*h;
+        const fx=batch[start+j],x=(j%columns)*w,y=Math.floor(j/columns)*2*h;
         ctx.save();ctx.translate(fx.x,fx.y);ctx.rotate(fx.a);
         ctx.imageSmoothingEnabled=true;
-        const r=fx.extent,left=r||tile.x,top=r||tile.y,width=r?2*r:tile.width,height=r?2*r:tile.height;
+        const r=fx.extent,frame=fx.frame||tile;
+        const left=fx.frame?frame.x:r||tile.x,top=fx.frame?frame.y:r||tile.y;
+        const width=fx.frame?frame.width:r?2*r:tile.width,height=fx.frame?frame.height:r?2*r:tile.height;
         ctx.drawImage(canvas,x,y,w,h,-left,-top,width,height);
         ctx.globalCompositeOperation="lighter";
         ctx.drawImage(canvas,x,y+h,w,h,-left,-top,width,height);

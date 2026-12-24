@@ -1,6 +1,6 @@
 // A 20-frame indexed atlas of advected flame. The server supplies the visible
 // distances along the arc, so the fire stops at the same cover as the hit test.
-const sheet=new Image();
+export const sheet=new Image();
 sheet.decoding="async";
 sheet.src=new URL("../img/dragon-breath.png",import.meta.url).href;
 export const breathDuration=.7;
