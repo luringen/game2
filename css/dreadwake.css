@@ -206,27 +206,22 @@ body > .hatch {
 /* Keep both sockets registered to the source even on wider monitors. */
 .hatch.arrival > div > span {
   position:absolute;top:50%;right:0;translate:50% -50%;
-  width:max(200%,177.69vh);aspect-ratio:1672/941;
+  width:max(200%,208.286vh);aspect-ratio:1810/869;
   background:url("../img/sea-gate.png") center/contain no-repeat;
 }
 .hatch.arrival > div:last-child > span {right:auto;left:0;translate:-50% -50%}
-.arrival i,.arrival i::after {
-  content:"";position:absolute;inset:0;
-  background:radial-gradient(ellipse 4.8% 2.8% at 47.15% 46.25%,#01090d 33%,transparent 78%),
-             radial-gradient(ellipse 4.8% 2.8% at 52.85% 46.25%,#01090d 33%,transparent 78%);
+.hatch.arrival i {
+  position:absolute;left:47.13%;top:45%;width:5.7%;aspect-ratio:1;
+  translate:-50% -50%;opacity:.35;
+  background:radial-gradient(#fff4ff 1%,#efbaffed 7%,#c14bffb0 20%,#9023fa55 41%,transparent 71%);
 }
-.arrival i::after {
-  background:inherit;transform:scaleX(1.02);
+.hatch.arrival > div:last-child i {left:52.87%}
+.hatch.arrival.sealed i {animation:spectral 1.4s ease-in-out forwards}
+@keyframes spectral {
+  0% {opacity:.35;transform:scale(.75)}
+  65% {opacity:1;transform:scale(1.25)}
+  100% {opacity:.66;transform:scale(1)}
 }
-.arrival.sealed i {animation:ignite .85s ease-in forwards}
-.arrival.sealed span::after {
-  content:"";position:absolute;inset:0;mix-blend-mode:screen;
-  background:radial-gradient(ellipse 6% 6% at 47.15% 46.25%,#cfffff 1%,#08ffe8a6 23%,transparent 86%),
-             radial-gradient(ellipse 6% 6% at 52.85% 46.25%,#cfffff 1%,#08ffe8a6 23%,transparent 86%);
-  animation:spectral 1.4s ease-in-out forwards;
-}
-@keyframes ignite {to{opacity:0}}
-@keyframes spectral {0%,30%{opacity:0}75%{opacity:1}100%{opacity:.55}}
 /* Match the canvas vitals in the top left. */
 body #stats,body #outfit {
   top:clamp(50px,7vw,76px);left:clamp(79.2px,11.111vw,120px);

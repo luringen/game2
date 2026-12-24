@@ -17,12 +17,12 @@ export function graphics(game){
     world?.dispose();
     world=null;
   }
-  game.worldReady=import("./quay-3d.js").then(m=>m.makeQuay()).then(renderer=>{
+  game.prepareWorld=()=>game.worldReady??=import("./quay-3d.js").then(m=>m.makeQuay()).then(renderer=>{
     world=renderer;
     renderer.prepareShip();
+    loadSpellFX();
     return true;
   }).catch(error=>{failed(error);return false});
-  game.worldReady.then(loadSpellFX);
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
     if(!world||!art||!Number.isFinite(w+h))return false;
@@ -39,7 +39,8 @@ export function graphics(game){
     console.warn("Storm 3D unavailable, using illustrated crew",error);
   }
   checkbox.checked=query.has("fps")||read("deck-meter")!=="off";
-  tempestReady=import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
+  let tempest;
+  tempestReady=()=>tempest??=import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
     stormRenderer=(ctx,f,t,sky,flash)=>{
       try{return render(ctx,f,t,sky,flash)}catch(error){modelFallback(error)}
     };

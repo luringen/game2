@@ -9,10 +9,10 @@ import {menuLoop,still} from "./portraits.js";
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the deck, in preview pixels.
 const profiles={
-  jarl:{ready:()=>tempestReady,face:"tempest",accent:"#b5a2f8",rim:"#d7d1ee",scale:7.35,ground:26,angle:1.55},
-  rift:{ready:()=>riftReady,face:"ghoststep",accent:"#dc4652",rim:"#e7a8a9",scale:7.7,ground:27,angle:1.45},
-  wick:{ready:()=>wickReady,face:"wick",accent:"#29cfc5",rim:"#a2ded7",scale:7.5,ground:27,angle:1.46},
-  ember:{ready:()=>emberReady,face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
+  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#b5a2f8",rim:"#d7d1ee",scale:7.35,ground:26,angle:1.55},
+  rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#dc4652",rim:"#e7a8a9",scale:7.7,ground:27,angle:1.45},
+  wick:{ready:()=>wickReady(),face:"wick",accent:"#29cfc5",rim:"#a2ded7",scale:7.5,ground:27,angle:1.46},
+  ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   king:{ready:loadKing,face:"king",accent:"#963244",rim:"#bd8e95",scale:7.6,ground:29,angle:1.34}
 };
 
@@ -151,6 +151,8 @@ export function createShowcase(picker,lobby,calm,guide){
   stormIconsReady.then(()=>{if(f?.look.key==="jarl")paintSkills(f,details,guide)});
 
   return {async select(look){
+    // Warm the remaining crew only once the player reaches selection.
+    if(!f)for(const p of Object.values(profiles))if(p!==profiles.king)p.ready();
     if(f?.look===look)return;
     const profile=profiles[look.key];
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,

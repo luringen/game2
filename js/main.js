@@ -297,7 +297,7 @@ async function enterDeck(){
   setBusy(true);
   setStatus("Connecting…",true);
   try {
-    const [ready]=await Promise.all([game.worldReady,loadSaloon()]);
+    const [ready]=await Promise.all([game.prepareWorld(),loadSaloon()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
     await connectGame(game,{special:"hand",look:selected.key});
     setStatus("");
@@ -323,7 +323,6 @@ function selectLook(look) {
   showcase.select(look);
 }
 
-selectLook(selected);
 picker.onkeydown=event=>{
   if(event.key==="Escape")backName.click();
 };
@@ -405,6 +404,11 @@ async function signIn(event){
   finally{form.inert=signup.inert=false}
   form.inert=true;
   picker.hidden=false;
+  selectLook(selected);
+  game.prepareWorld();
+  const gate=new Image();
+  gate.src="img/sea-gate.png";
+  gate.decode().catch(()=>{});
   backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
   lobby.classList.add("choosing");
   // Only the presentation fades. Input is live as soon as the server accepts us.

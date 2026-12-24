@@ -296,15 +296,15 @@ export class Game {
     this.room = null;
     this.bounds = boundsFor("hub", "dm");
     loadSprites(()=>{
-      // Rasterize the static deck once, before the match countdown.
+      // Only rebuild a deck that was actually entered before sprites loaded.
       const warm=()=>{
         // A fast join can precede the last sprite when the browser cache is cold.
         const late=this.arenaKey==="dm:riviera"&&!this.arenaArt?.temple;
-        if(!late&&(this.place!=="hub"||this.arenaKey))return;
+        if(!late)return;
         const deck=buildRoomCanvas("dm","riviera");
         finishDeck(deck,"dm");
         this.arenaKey="dm:riviera";
-        if(late&&this.room===this.arenaArt)this.room=deck;
+        if(this.room===this.arenaArt)this.room=deck;
         this.cacheArena(deck);
       };
       if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});
