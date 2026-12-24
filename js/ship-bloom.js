@@ -38,10 +38,23 @@ void main(){
 const resolve=header+outputTransform+`
 uniform highp sampler2D glow;
 uniform bool moored;
+uniform vec4 lenses[4],worldRect;
+uniform int lensCount;
 void main(){
-  vec4 pixel=texelFetch(scene,ivec2(gl_FragCoord.xy),0);
+  vec2 at=gl_FragCoord.xy;
+  vec2 size=vec2(textureSize(scene,0));
+  // Only bend the lit ship. The HUD, characters and hit coordinates stay fixed.
+  if(lensCount>0){
+    vec2 world=worldRect.xy+vec2(at.x/size.x,1.-at.y/size.y)*worldRect.zw;
+    for(int i=0;i<lensCount;i++){
+      vec2 d=world-lenses[i].xy;
+      float k=(lenses[i].w-1.)*(1.-smoothstep(100.,5200.,dot(d,d)));
+      at+=(d*.29+vec2(-d.y,d.x)*.15)*vec2(1.,-1.)*size/worldRect.zw*k;
+    }
+  }
+  vec4 pixel=lensCount==0?texelFetch(scene,ivec2(at),0):textureLod(scene,at/size,0.);
   vec3 light=decodeLight(pixel.rgb);
-  vec2 st=(gl_FragCoord.xy+vec2(offset))*.5/vec2(textureSize(glow,0));
+  vec2 st=(at+vec2(offset))*.5/vec2(textureSize(glow,0));
   // Hardware trilinear reconstruction blends six mip levels with three taps.
   vec3 spill=1.44*textureLod(glow,st,.83).rgb+1.56*textureLod(glow,st,2.45).rgb+
              textureLod(glow,st,4.22).rgb;
@@ -70,6 +83,8 @@ export function makeBloom(gl){
   const down=program(extract),up=program(resolve);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
   const mooring=gl.getUniformLocation(up,"moored");
+  const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");
+  const rect=gl.getUniformLocation(up,"worldRect"),fields=new Float32Array(16);
   gl.uniform1i(gl.getUniformLocation(up,"glow"),4);
   const target=gl.createFramebuffer(),scene=gl.createTexture(),glow=gl.createTexture();
   function allocate(w,h,mips){
@@ -77,11 +92,11 @@ export function makeBloom(gl){
     gl.texImage2D(tex,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
     if(mips)gl.texParameteri(tex,gl.TEXTURE_MAX_LEVEL,lastLevel);
   }
   let width=0,height=0;
-  return (x,y,spanX,spanY,moored)=>{
+  return (x,y,spanX,spanY,moored,positions)=>{
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const [dx,dy,u,v]=bloomGrid(Math.round(x*w/spanX),Math.round(y*h/spanY),w,h);
     const resize=w!==width||h!==height;
@@ -107,6 +122,15 @@ export function makeBloom(gl){
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.viewport(0,0,w,h);
     gl.useProgram(up);
+    let n=0;
+    for(let i=0;i<16;i+=4)if(positions?.[i+3]>1){
+      fields.set(positions.subarray(i,i+4),4*n++);
+    }
+    gl.uniform1i(count,n);
+    if(n){
+      gl.uniform4f(rect,x,y,spanX,spanY);
+      gl.uniform4fv(lenses,fields);
+    }
     gl.uniform1i(mooring,moored?1:0);
     gl.uniform2i(upOffset,dx,dy);
     gl.drawArrays(gl.TRIANGLES,0,3);

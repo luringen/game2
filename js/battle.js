@@ -1,7 +1,8 @@
 import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftZone,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
-import {blackVortex,collapse,darkSeal,darkfall,darkLance} from "./dark-matter.js";
+import {blackVortex,collapse,darkSeal,darkfall} from "./dark-matter.js";
+import {isMatter,prepareMatter,drawMatter,matterLight} from "./matter-vfx.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
 import {inhabitant,prepareCrew,shotGlow} from "./harbor-mobs.js";
@@ -75,6 +76,7 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
     f.loungeShadow=g.place==="hub";
+    f.matterLight=matterLight(g,f);
     f.restingDummy=g.place==="hub"&&!caught&&!slow&&!stun&&!air&&!f.hero.disoriented&&Math.hypot(dx,dy)<.001;
     drawCharacter(c,f,g.time,g.sky,g.combatZoom);
     return;
@@ -224,9 +226,14 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   return {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle};
 }
 
+export function prepareBattle(g,view){
+  prepareMatter(g,view,positionShot);
+}
+
 export function visibleShots(g){
-  const lights=[];
+  const lights=g.matter?.lights.slice()||[];
   if(!g.calm&&g.detail>0)for(const data of g.battle?.shots||[]){
+    if(isMatter(data))continue;
     const s=positionShot(data,g);
     if(!s||s.slot==="e"&&s.key==="wick")continue;
     lights.push({x:s.x,y:s.y,vx:Math.cos(s.a),vy:Math.sin(s.a),
@@ -277,7 +284,7 @@ function shot(c,data,g,t){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
-  if(key==="king")return slot==="r"?darkLance(c,x,y,a,t,id):rubyRound(c,x,y,a,t,id);
+  if(key==="king")return rubyRound(c,x,y,a,t,id);
   if(key==="corsair"){
     const salvo=slot==="round",heavy=salvo||slot==="r";
     c.save();c.translate(x,y);c.rotate(a);
@@ -458,6 +465,7 @@ function onDeck(view,x,y,pad){
 export function battleArt(c,g,view){
   (g.wickLinks??=[]).length=0;
   const b=g.battle;if(!b)return;
+  if(g.matter?.at!==g.time)prepareBattle(g,view);
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
@@ -644,7 +652,8 @@ export function battleArt(c,g,view){
   // Sort just the visible pirates by their feet, never the network snapshot.
   visiblePirates.sort((a,b)=>a[3]-b[3]);
   for(const u of visiblePirates)inhabitant(c,u,t,g);
-  for(const s of b.shots)if(s[2]!=="wick"&&s[2]!=="jarl")shot(c,s,g,t);
+  for(const s of b.shots)if(s[2]!=="wick"&&s[2]!=="jarl"&&!isMatter(s))shot(c,s,g,t);
+  drawMatter(c,g);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
     if(f.hero?.caught)g.wickLinks.push([f.hero.caught,f.x,f.y]);
@@ -678,6 +687,7 @@ export function battleArt(c,g,view){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
+    if(m.matter||m.kind==="cast"&&m.look==="king"&&m.slot==="r")continue;
     if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);

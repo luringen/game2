@@ -477,7 +477,10 @@ export function heroEvent(g,m){
   }else if(m.kind==="sonic"){
     g.spark(m.x,m.y,color,25);
     if(f?.isPlayer){sfx.pulse(78,.36,.19);g.shake=3}
-  }else if(m.kind==="void")g.spark(m.x,m.y,f?.look.key==="king"?"#8792b7":f?.look.key==="jet"?"#caff75":"#da9cff",16);
+  }else if(m.kind==="void"){
+    if(f?.look.key==="king")m={...m,matter:true,a:f.fireAngle||0};
+    else g.spark(m.x,m.y,f?.look.key==="jet"?"#caff75":"#da9cff",16);
+  }
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);
     if(f?.isPlayer){
@@ -492,7 +495,7 @@ export function heroEvent(g,m){
   else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
   else if(m.kind==="impact"){
     if(g.port&&m.target!=null)campaignImpact(g,f,m);
-    else g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
+    else if(!(f?.look.key==="king"&&m.slot==="r"))g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
     }

@@ -14,7 +14,8 @@ import {buildPort,dry,portArt} from "./harbor.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleText,trailDamage} from "./campaign-feedback.js";
-import {battleArt,weaponArt} from "./battle.js";
+import {battleArt,weaponArt,prepareBattle} from "./battle.js";
+import {matterLight} from "./matter-vfx.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
@@ -3485,6 +3486,7 @@ export class Game {
     const halfW = this.cssW / (2*view.scale);
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
+    prepareBattle(this,{...view,halfW,halfH});
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
     this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
@@ -3604,6 +3606,7 @@ export class Game {
       if(this.port?.locked)liftPirate(ctx,this,f);
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
+      f.matterLight=matterLight(this,f);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(indoor)hallFire(ctx,f,this,true);
       else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm,1284,304+rearShift);

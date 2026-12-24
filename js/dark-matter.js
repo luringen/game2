@@ -68,7 +68,7 @@ const orbFragment=`#version 300 es
 precision highp float;
 uniform vec3 center;
 uniform float radius;
-uniform vec2 clockCast;
+uniform vec3 clockCast;
 in vec2 p;
 out vec4 result;
 void main(){
@@ -78,7 +78,7 @@ void main(){
   float a=r<.001?0.:atan(p.y,p.x);
   float z=sqrt(max(0.,1.-r*r));
   float wave=sin(3.*a+5.*t+6.*r);
-  vec3 ice=vec3(.62,.75,1.);
+  vec3 ice=mix(vec3(.62,.75,1.),vec3(1.23,.38,1.96),clockCast.z);
   float shimmer=.5+.5*cos(a-3.*t+.37*wave);
   float h=r+.025*wave+.024*sin(5.*a-4.*t);
   float glow=exp(-6.*abs(h-1.));
@@ -118,13 +118,14 @@ export function makeMatterOrb(gl){
   const center=gl.getUniformLocation(program,"center");
   const radius=gl.getUniformLocation(program,"radius");
   const clockCast=gl.getUniformLocation(program,"clockCast");
-  return ({hand,cast},time,drop=0)=>{
+  return ({hand,cast},time,drop=0,age=1)=>{
     gl.useProgram(program);
     gl.bindVertexArray(null);
     // Invert the combat projection of the exact M2 launch point.
     gl.uniform3f(center,hand.x/37.44,-(hand.y+9.6)/37.44-.875*drop,hand.depth-.484*drop);
-    gl.uniform1f(radius,(.16+.008*sin(time*4.8)+.048*cast)*Math.min(1,1.1-drop));
-    gl.uniform2f(clockCast,time,cast);
+    const charge=age<0?0:Math.min(1,age/.033)*Math.max(0,1-(age-.033)/.125);
+    gl.uniform1f(radius,(.16+.008*sin(time*4.8)+.048*cast+.115*charge)*Math.min(1,1.1-drop));
+    gl.uniform3f(clockCast,time,cast,charge);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);

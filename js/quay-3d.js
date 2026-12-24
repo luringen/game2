@@ -229,7 +229,7 @@ function initialize(canvas,gl,images,wick,dispose){
     gl.viewport(0,0,width,height);
     const t=g.calm?0:g.time;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    g.shotLights=g.battle?.shots?.length?visibleShots(g):g.bullets||[];
+    g.shotLights=g.battle?.shots?.length||g.matter?.lights.length?visibleShots(g):g.bullets||[];
     positions.fill(0);
     if(!g.calm&&g.detail){
       let j=0;
@@ -238,8 +238,9 @@ function initialize(canvas,gl,images,wick,dispose){
         const px=b.x-ox,py=b.y-oy;
         if(px<x-150||px>x+w+150||py<y-150||py>y+h+150)continue;
         const rgb=parseInt(shotColor(b).slice(1),16);
-        positions.set([px,py,b.weapon==="sniper"?130:82,1],4*j);
-        colors.set([rgb>>16,(rgb>>8)&255,rgb&255],3*j);
+        const k=b.power??1;
+        positions.set([px,py,b.weapon==="matter"?185:b.weapon==="sniper"?130:82,1+(b.lens||0)],4*j);
+        colors.set([(rgb>>16)*k,((rgb>>8)&255)*k,(rgb&255)*k],3*j);
         if(++j===4)break;
       }
     }

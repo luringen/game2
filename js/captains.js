@@ -456,7 +456,7 @@ export async function makeCaptain(hero,game){
       if(canvas.width!==size)canvas.width=canvas.height=size;
       if(f.previewRim)gl.uniform3fv(previewRim,f.previewRim);
       else gl.uniform3f(previewRim,0,0,0);
-      const field=f.harborLight;
+      const field=f.matterLight||f.harborLight;
       if(field){
         gl.uniform3f(harborTint,field.red/255,field.green/255,field.blue/255);
         gl.uniform2f(harborDir,field.x,field.y);
@@ -477,7 +477,7 @@ export async function makeCaptain(hero,game){
         gl.uniform1i(materials,0);
         clasp();
       }
-      if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop);
+      if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       pass.finish();
       if(idle){
         if(!cached){
