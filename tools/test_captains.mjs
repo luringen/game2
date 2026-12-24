@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
+import {rack,supportGrip} from "../js/warlord.js";
 import {animateCrew} from "../js/lighting.js";
 
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -307,23 +308,41 @@ for(const [hero,profile] of Object.entries(profiles)){
     const run={walkX:1,gait:1,runWeight:1};
     const stridePose=stride=>{
       const {pose,grip}=move({...run,stride},0,0);
-      assert.ok(dist(point(pose,weapon,[0,0,-grip]),point(pose,index("Spine"),[-.21,.29,.26]))<1e-5);
+      assert.ok(dist(point(pose,weapon,[0,0,-grip]),point(pose,index("Spine"),rack.slice(0,3)))<1e-5);
       return ["RightFoot","RightHand"].map(key=>point(pose,index(key),anchors[key])[1]);
     };
     const [foot,hand]=stridePose(Math.PI/2),[back,wrist]=stridePose(-Math.PI/2);
     assert.ok((foot-back)*(hand-wrist)<-.12,"arm counters the stride");
-    // At mid-stance the planted boot should track the floor as the body
-    // moves forward, across both gameplay scaling factors.
-    for(const runWeight of [0,1]){
-      const step=stride=>{
-        const {pose}=move({...run,runWeight,stride},0,0);
-        return point(pose,index("RightFoot"),anchors.RightFoot)[1];
-      };
-      for(const zoomScale of [1,1.15]){
-        const advance=(118+57*runWeight)/(2*Math.PI);
-        const boot=(step(.1)-step(-.1))/.2*37.44*profile.bodyScale*1.22*1.32*zoomScale;
-        assert.ok(Math.abs(boot/advance-1)<.12,"planted boot speed");
+    // Project the stance ankle back onto the moving deck. Check the
+    // actual rig, including diagonal, reverse and sideways travel.
+    for(let i=0;i<8;i++){
+      const direction=i*Math.PI/4,zoom=i%2?.8:1;
+      const scale=37.44*profile.bodyScale*1.22*1.32*(zoom<1?1.15:1);
+      const actor={angle:i%2?direction:0,x:0,y:0,look:{key:"rift"}};
+      let contacts=0,previous;
+      for(let j=0;j<fps*2.7;j++){
+        const t=j/fps;
+        const speed=t>2.25?0:t<1?379.5:Math.floor((t-1)/.15)%2?379.5:-379.5;
+        actor.frameX=actor.x;actor.frameY=actor.y;
+        actor.x+=speed*Math.cos(direction)/fps;
+        actor.y+=speed*Math.sin(direction)/fps;
+        animateCrew(actor,1/fps,t,zoom);
+        const {pose}=move(actor,t,actor.visualAim);
+        const feet=["RightFoot","LeftFoot"].map(name=>point(pose,index(name),anchors[name]));
+        assert.ok(feet[0][0]<feet[1][0]);
+        for(let side=0;side<2;side++){
+          const boot=actor.reaverFeet[side],p=feet[side];
+          if(previous)assert.ok(dist(p,previous[side])*fps<17,"smooth reversal");
+          if(!boot.planted)continue;
+          contacts++;
+          const c=Math.cos(actor.visualAim),s=Math.sin(actor.visualAim);
+          const ground=[actor.x+scale*(s*p[0]-c*p[1]),actor.y-.484*scale*(c*p[0]+s*p[1])];
+          assert.ok(dist(ground,[boot.worldX,boot.worldY])<1e-4,"planted foot stays on deck");
+        }
+        previous=feet;
       }
+      assert.ok(contacts>fps*.2);
+      assert.ok(previous.every(p=>Math.abs(p[2]-anchors.RightFoot[2])<.001),"both boots down on stop");
     }
     for(const direction of [-1,1]){
       let prev;
@@ -340,13 +359,18 @@ for(const [hero,profile] of Object.entries(profiles)){
       let last,elbow;
       for(let frame=0;frame<fps*1.6;frame++){
         const t=frame/fps;
-        const {pose,grasp,grip}=move({riftCast:{slot,time:0},...run,stride:t*12},t,0);
+        const {pose,grasp,grip,brace}=move({riftCast:{slot,time:0},...run,stride:t*12},t,0);
+        assert.ok(grip>.48&&grip<.59&&supportGrip<grip);
         assert.ok(pose.every(Number.isFinite));
         assert.equal(pose.length,(joints+1)*16);
         for(const side of ["Right","Left"]){
           const palm=point(pose,index(side+"Hand"),anchors[side+"Hand"]);
           assert.ok(dist(palm,point(pose,index(side+"ForeArm"),anchors[side+"Hand"]))<1e-5);
-          if(side==="Right"&&grasp===1)assert.ok(dist(palm,point(pose,weapon,[0,0,-grip]))<1e-5);
+          if((side==="Right"?grasp:brace)===1){
+            const [x,y,z]=anchors[side+"Hand"];
+            const fist=point(pose,index(side+"Hand"),[x-Math.sign(x)*.034,y,z-.044]);
+            assert.ok(dist(fist,point(pose,weapon,[0,0,side==="Right"?-grip:-supportGrip]))<1e-5);
+          }
         }
         const blade=point(pose,weapon,[0,0,.94]),end=point(pose,weapon,[0,0,-.94]);
         const joint=point(pose,index("RightForeArm"),anchors.RightForeArm);

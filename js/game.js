@@ -609,7 +609,7 @@ export class Game {
 
     // Use solved positions so pushing into a wall cannot drive a running cycle.
     follow(this,dt);
-    for(const f of this.fighters)animateCrew(f,dt,this.time);
+    for(const f of this.fighters)animateCrew(f,dt,this.time,this.combatZoom);
     this.updateBullets(dt);
     this.updateGrenades(dt);
     this.updateFx(dt);

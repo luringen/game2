@@ -1,7 +1,9 @@
-import {shadeLifetime,shadowGlide} from "./captain-motion.js";
+import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
+import {cycleLength,updateFootwork} from "./warlord.js";
 import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
+const warlordTurn={aimRate:30,turnLimit:18};
 import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {templeLight} from "./temple.js";
@@ -288,8 +290,9 @@ export function followAim(current,target,dt,tuning=gaitConfig){
   return target-Math.sign(gap)*left;
 }
 const impactHold={a:.26,s:.2,q:.43,e:.55,r:.7};
-export function animateCrew(f,dt,time){
+export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
+  const lord=f.look?.key==="rift";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -314,6 +317,10 @@ export function animateCrew(f,dt,time){
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
     f.stepSpeed=0;f.hipTrail=0;
+    if(lord){
+      f.reaverFeet=null;
+      f.footVX=f.footVY=0;
+    }
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
     f.gait=f.walkX=f.walkY=f.footX=f.footY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
@@ -327,7 +334,7 @@ export function animateCrew(f,dt,time){
   const previous=f.visualAim??a;
   // Track the swing through impact, then smoothly release back to the cursor.
   // Never mix two wrapped angles in the model renderer.
-  const cast=f.look?.key==="rift"&&f.riftCast;
+  const cast=lord&&f.riftCast;
   const hold=cast&&time-cast.time<(cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
@@ -338,7 +345,8 @@ export function animateCrew(f,dt,time){
     f.look?.key==="wraith"&&time-f.swordAt<.26?f.swordAim:exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
     hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):a;
-  f.visualAim=followAim(previous,aim,dt,harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig);
+  const turning=lord&&!hold?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
+  f.visualAim=followAim(previous,aim,dt,turning);
   const turn=f.visualAim-previous;
   // A small dead band stops the stock flipping on vertical aim jitter.
   const horizontal=Math.cos(f.visualAim);
@@ -372,15 +380,26 @@ export function animateCrew(f,dt,time){
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
-  const pace=air||f.dodgeT>0||f.grapple?0:target*dt;
-  const length=f.look?.key==="rift"?118+57*f.runWeight:
+  const pace=air||f.dodgeT>0||f.grapple||(lord&&f.leap)?0:target*dt;
+  const length=lord?cycleLength(f.runWeight):
     pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   f.stride=((f.stride||0)+pace*2*Math.PI/length)%(2*Math.PI);
-  if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
+  if(f.leap?.travel!=null&&!lord)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
-  if(harbor||f.look?.key==="rift"){
+  if(lord){
+    // Critically damp the foot direction so a full reversal cannot
+    // flip a leg across the body in one frame. Movement stays immediate.
+    const rate=42,decay=Math.exp(-rate*dt),drive=Math.min(1,speed/150);
+    const ex=(f.footX||0)-drive*x,ey=(f.footY||0)-drive*y;
+    const vx=(f.footVX||0)+rate*ex,vy=(f.footVY||0)+rate*ey;
+    f.footX=drive*x+(ex+vx*dt)*decay;
+    f.footY=drive*y+(ey+vy*dt)*decay;
+    f.footVX=((f.footVX||0)-rate*vx*dt)*decay;
+    f.footVY=((f.footVY||0)-rate*vy*dt)*decay;
+    updateFootwork(f,dt,37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1));
+  }else if(harbor){
     // Let the planted foot lead the heavier torso into a change of heading.
-    const foot=-Math.expm1(-dt*movement.campaignPose.footRate),drive=Math.min(1,speed/150);
+    const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }

@@ -9,18 +9,90 @@ const pulse=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
 const windTime=cast=>cast.duration||windup[cast.slot]||.25;
 const liftTime=wind=>wind-Math.min(.155,wind*.395);
 
-// Hand target in body space, shaft yaw, elevation, edge roll. The roll
-// carries the cutting face through the arc instead of turning it edge-on.
-export const rack=[-.21,.29,.26,-Math.PI/2,.52,0];
-const guard=[-.46,-.32,.19,-.68,.37,-.29];
-const shoulder=[-.53,-.01,.70,-1.36,.97,-.12];
+// Ground motion is in map units, but the rig foreshortens depth by .484.
+// Invert that projection before posing a boot. A linear contact interval
+// transitions into a rounded toe-off, a passing swing and a heel strike.
+const tau=2*Math.PI;
+export const cycleLength=run=>118+57*run;
+export function bootPath(sign,phase,c,s,x,y,gait,run,scale){
+  const angle=Math.atan2(-sign*Math.sin(phase),-sign*Math.cos(phase));
+  const across=x*s-y*c;
+  const advance=cycleLength(run)/(tau*scale);
+  const lateral=(x*s-y*c/.484)*advance;
+  const fore=-(x*c+y*s/.484)*advance;
+  const width=.259-.084*gait+.116*Math.abs(across);
+  // Limit travel before pushing off, especially on a lateral crossover.
+  const stance=Math.min(1.19,(width-.088)/(Math.abs(lateral)+.0001),(.26+.085*run)/(Math.abs(fore)+.0001));
+  const slack=Math.abs(angle)-stance;
+  const rounding=Math.min(.38,stance*.65);
+  let progress=angle;
+  if(slack>0){
+    const extension=slack<rounding?stance+slack*(1-.5*slack/rounding):
+      (stance+rounding*.5)*Math.cos(.5*Math.PI*(slack-rounding)/(Math.PI-stance-rounding));
+    progress=Math.sign(angle)*extension;
+  }
+  const lift=ease(slack/(Math.PI-stance));
+  return {x:sign*width-lateral*progress,y:-fore*progress+.063*(1-sign)*(1-gait),
+    lift:gait*lift**3*(.168+.087*run),roll:-.29*gait*lift*Math.sign(angle)*Math.sin(Math.abs(angle)),
+    contact:slack<=0};
+}
+
+// Track contact in world space between simulation updates, never during
+// rendering. Release a plant early on sharp turns, stops or a dash.
+export function updateFootwork(f,dt,scale){
+  const s=Math.sin(f.visualAim),c=Math.cos(f.visualAim);
+  const feet=f.reaverFeet??=[{},{}];
+  for(let i=0;i<2;i++){
+    const sign=i?1:-1,foot=feet[i];
+    const step=bootPath(sign,f.stride,c,s,f.footX,f.footY,f.gait,f.runWeight,scale);
+    const anchor=step.contact&&f.gait>.75&&!f.leap&&!f.airborne&&!f.dodgeT;
+    if(foot.planted){
+      const dx=(foot.worldX-f.x)/scale,dy=(foot.worldY-f.y)/(.484*scale);
+      const ox=s*dx-c*dy-step.x,oy=-c*dx-s*dy-step.y;
+      if(anchor&&Math.hypot(ox,oy)<.105&&sign*(step.x+ox)>.058){
+        foot.ox=ox;foot.oy=oy;
+      }else foot.planted=false;
+    }
+    if(!foot.planted){
+      const decay=Math.exp(-dt*30);
+      foot.ox=(foot.ox||0)*decay;foot.oy=(foot.oy||0)*decay;
+      // When strafe input reverses at full extension the swinging leg
+      // needs time to cross back through neutral before it can plant.
+      if(foot.x!=null){
+        const dx=step.x+foot.ox-foot.x,dy=step.y+foot.oy-foot.y;
+        const distance=Math.hypot(dx,dy),travel=dt*11;
+        if(distance>travel){
+          foot.ox-=dx*(1-travel/distance);
+          foot.oy-=dy*(1-travel/distance);
+        }
+      }
+      if(anchor){
+        const x=step.x+foot.ox,y=step.y+foot.oy;
+        foot.worldX=f.x+scale*(s*x-c*y);
+        foot.worldY=f.y-.484*scale*(c*x+s*y);
+        foot.planted=true;
+      }
+    }
+    foot.x=step.x+foot.ox;foot.y=step.y+foot.oy;
+    foot.lift=step.lift;foot.roll=step.roll;
+  }
+}
+
+// The haft is straight from -.60 to +.10 in the packed Reaver mesh.
+// The lower grip sits just above the ferrule, even on the back. Mount
+// the hilt by the right hip where the drawing hand can reach it.
+export const rack=[-.378,.225,.083,Math.PI/2,.425,0];
+export const supportGrip=.262;
+// Right palm, shaft yaw, elevation and roll in body space.
+const guard=[-.206,-.393,.122,.69,.36,-.18];
+const shoulder=[-.46,-.20,.57,1.22,1.09,-.08];
 const chop=[
-  [[-.50,-.14,.77,-.94,1.21,-.51],[-.18,-.78,.26,-.04,.02,-.27],[.12,-.64,.08,.56,-.32,-.08]],
+  [[-.38,-.16,.735,-.31,1.19,-.32],[-.18,-.78,.26,-.04,.02,-.27],[.12,-.64,.08,.56,-.32,-.08]],
   [[.09,-.51,.64,.97,.85,.48],[-.18,-.78,.26,.09,-.03,.22],[-.60,-.41,.03,-.83,-.25,.04]],
-  [[-.22,-.24,.94,-.16,1.43,-.14],[-.12,-.82,.11,0,-.17,-.03],[-.08,-.63,.069,.08,-.348,0]]
+  [[-.12,-.31,.815,.18,1.38,-.14],[-.07,-.64,.15,.06,-.13,-.03],[-.08,-.53,.1,.11,-.31,0]]
 ];
 const hook=[[-.62,-.13,.14,-1.09,-.38,-.55],[-.16,-.76,.39,.02,.24,-.38],[.06,-.57,.79,.53,.94,-.23]];
-const wave=[[-.56,-.06,.53,-1.08,.54,-.74],[-.13,-.77,.37,-.04,.03,-.6],[.14,-.61,.3,.81,-.15,-.43]];
+const wave=[[-.17,-.37,.46,.91,.64,.65],[-.13,-.77,.37,.04,.03,.6],[-.48,-.51,.3,-.81,-.15,.43]];
 
 function sample(cast,t){
   const age=t-(cast?.time??-10),slot=cast?.slot;
@@ -49,7 +121,8 @@ function sample(cast,t){
   motion.strike=ease((age-lift)/(wind-lift+.024))*(1-lower);
   motion.twist=sign*((variant===2?-.25:-.64)*motion.draw+(variant===2?.22:.60)*motion.strike);
   motion.raise=slot==="q"?pulse(elapsed,-.07,follow,recover):motion.draw;
-  motion.brace=variant===2?free*(1-lower):0;
+  const support=variant===2?ease((age-reach)/(lift-reach)):lower;
+  motion.brace=support*(1-ease((elapsed-.37)/.155));
   motion.tuck=.53*pulse(age,0,lift,wind)+pulse(elapsed,-.049,.056,recover);
   motion.leap=slot==="e"?pulse(age,0,wind*.48,wind):0;
   motion.land=slot==="e"?pulse(elapsed,-.05,.05,.29):0;
