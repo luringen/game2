@@ -1274,31 +1274,30 @@ class Deathmatch(TestCase):
         p,v=self.wick,self.rook
         p.update(look="ember")
         heroes.reset(p)
-        v.update(x=1500,hp=200)
+        v.update(x=1500,hp=500)
         self.hex.update(x=1180)
         self.pearl.update(x=1506)
         start=self.now
         self.sim.cast(p,"r",math.pi,fire_view=(900,900,1505,1600,1504,1220,.8))
-        self.assertFalse(self.sim.snapshot()["zones"])
+        self.assertEqual(len(self.sim.snapshot()["zones"]),1)
         self.assertEqual(p["cd"]["r"],start+40)
         self.assertEqual(heroes.public(p,start)["firestorm"],7)
         self.assertEqual(len(self.sim.zones),3)
         self.assertTrue(all(z["target"] is v for z in self.sim.zones))
-        for wait in (19,29,49):
-            self.advance(wait)
-            self.assertFalse(self.sim.snapshot()["zones"])
+        # The second flies while the first finishes. The third outlives R.
+        for frame in range(210):
+            visible=self.sim.snapshot()["zones"]
+            self.assertEqual(len(visible),sum(i<=frame<i+69 for i in (0,60,140)))
+            if frame in (0,60,140):
+                self.assertEqual(visible[-1][5],3.45)
+            for z in self.sim.zones:
+                if self.now+1e-8>=z["launch"]+.45:
+                    self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(z)),0)
+            if frame in (9,69,149,209):
+                self.assertEqual(v["hp"],{9:500,69:380,149:260,209:140}[frame])
+            v["y"]+=.5
             self.advance()
-            zones=self.sim.snapshot()["zones"]
-            self.assertEqual(len(zones),1)
-            self.assertEqual(zones[0][1],"twister")
-            self.assertEqual(zones[0][5],1)
-            v["y"]+=30
-            self.advance(10)
-            self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(self.sim.zones[0])),46)
-            self.advance(10)
-            self.assertFalse(self.sim.snapshot()["zones"])
         self.assertFalse(self.sim.zones)
-        self.assertEqual(v["hp"],110)
         self.assertNotIn("firestorm",heroes.public(p,self.now))
         self.sim.break_travel()
         self.assertNotIn("firestorm_end",p)

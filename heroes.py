@@ -140,8 +140,8 @@ BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 FIRESTORM_DURATION = 7
-FIRE_TWISTER_LAUNCHES = (1, 3.5, FIRESTORM_DURATION)
-FIRE_TWISTER_TIME, FIRE_TWISTER_RADIUS = 1, 74
+FIRE_TWISTER_LAUNCHES = (0, 3, FIRESTORM_DURATION)
+FIRE_TWISTER_FLIGHT, FIRE_TWISTER_HOLD, FIRE_TWISTER_RADIUS = .45, 3, 74
 FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
@@ -756,8 +756,9 @@ class Arena:
                         phase=heading+i*2*pi/3
                         launch=now+delay
                         zone=dict(p=p,slot="twister",phase=phase,launch=launch,target=target,x=p["x"],y=p["y"],
-                                  goal=pos(target),r=FIRE_TWISTER_RADIUS,end=launch+FIRE_TWISTER_TIME,
-                                  next=launch+FIRE_TWISTER_TICK,hits=hits)
+                                  goal=pos(target),r=FIRE_TWISTER_RADIUS,
+                                  end=launch+FIRE_TWISTER_FLIGHT+FIRE_TWISTER_HOLD,
+                                  next=launch+FIRE_TWISTER_FLIGHT+FIRE_TWISTER_TICK,hits=hits)
                         self.fire_twister(zone)
                         self.zones.append(zone)
                 self.emit("firestorm",look=key,id=p["id"])
@@ -1379,11 +1380,12 @@ class Arena:
                 if "preview" not in z:return False
                 z["target"]=None
         def center(t):
-            age=max(0,t-z["end"]+FIRE_TWISTER_TIME)
-            u=min(1,age/.45)
+            age=max(0,t-z["launch"])
+            if age>=FIRE_TWISTER_FLIGHT:return z["goal"]
+            u=age/FIRE_TWISTER_FLIGHT
             u=u*u*(3-2*u)
             base=tuple(a+(b-a)*u for a,b in zip(z["start"],z["goal"]))
-            return arcana.point(base,z["phase"]+age*3.6,94-48*u)
+            return arcana.point(base,z["phase"]+age*3.6,94*(1-u))
         while z["next"]<=min(self.now,z["end"])+1e-8:
             due=z["next"]
             z["next"]+=FIRE_TWISTER_TICK

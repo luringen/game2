@@ -24,9 +24,11 @@ export const infernoFragment=`
 
 // Project a tapered whirl of rising flame, broad at its mouth, with
 // separate rising cinders and a ground wake at the server damage radius.
+export const twisterLifetime=3.45; // 0.45s flight + 3s tracking
 export const twisterVertex=`
-  float grow=smoothstep(0.,.10,age)*(1.-smoothstep(.83,1.,age));
-  float clock=t*4.8+seed;
+  float release=smoothstep(0.,.42,age-(${twisterLifetime}-.42));
+  float grow=smoothstep(0.,.10,age);
+  float clock=t*4.8+seed+release*1.35;
   if(part==0){
     p.xy=shape.xy*r*1.22;
   }else if(part==1){
@@ -37,24 +39,25 @@ export const twisterVertex=`
     float gust=sin(9.*lift-clock*1.38+seed);
     float width=(.19+.13*s)*(1.-.25*lift);
     float radius=r*(.19+.52*lift*lift+.106*h+.071*gust+width*v*.59);
-    vec2 around=unit(phi)*radius*(.29+.71*grow);
-    float height=r*(lift*1.75+.155*v*(1.+lift)+.105*gust)*grow;
+    vec2 around=unit(phi)*radius*(.29+.71*grow)*(1.-.73*release);
+    float height=r*(lift*1.75+.155*v*(1.+lift)+.105*gust)*grow+r*release*.52;
     p=vec3(around.x+.128*height*sin(.42*clock+lift*3.),
            .59*around.y-height,around.y+.45*height);
   }else{
     float life=fract(t*(.67+.55*k)+h);
     float phi=i*2.4+clock*1.31+life*3.5;
-    float distance=r*(.42+.47*s+.14*life);
-    float height=life*grow*r*(1.12+.82*k);
+    float distance=r*(.42+.47*s+.14*life+release*(.37+.34*h));
+    float height=life*grow*r*(1.12+.82*k)+r*release*.57;
     vec2 edge=unit(phi)*distance;
     p=vec3(edge.x,.61*edge.y-height,edge.y+.43*height);
     p.xy+=turn(phi-.9)*shape.xy*vec2(1.75+2.8*s,5.+8.*s);
-    meta.w=sin(life*TAU*.5);
+    meta.w=sin(life*TAU*.5)*(1.+2.7*release);
   }
 `;
 
 export const twisterFragment=`
-  float envelope=smoothstep(0.,.14,age)*(1.-smoothstep(.85,1.,age));
+  float remaining=${twisterLifetime}-age;
+  float envelope=smoothstep(0.,.14,age)*smoothstep(0.,part==2?.16:.36,remaining);
   if(part==0){
     vec2 p=local.xy/r;
     float d=length(p);
@@ -77,6 +80,7 @@ export const twisterFragment=`
     float streak=bell(curl*2.76)+.61*bell((curl-.41+.28*n)*8.);
     float trim=smoothstep(.01,.12,u)*(1.-smoothstep(.58,1.,u+.24*(n-.5)));
     float w=skin*trim*(.77+.22*sin(13.*u+seed+6.*t+i));
+    w*=smoothstep(0.,.22,remaining-.23*(1.-u)+.14*(n-.5));
     float heat=sat(.09+streak*.67+.62*(n-.32)-u*.14);
     light=fire(heat)*w*(.22+streak)*(.19+1.04*n);
     shade=w*(.3+.44*(1.-heat));
