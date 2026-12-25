@@ -165,7 +165,7 @@ export function abilities(h){
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"shadebolt",desc:"12 damage · 880 range · 0.42s",max:.42});
-  if(firestorm)Object.assign(list.at(-1),{name:"Fire Tornado",icon:"twister",desc:"40 damage/s · 3s · 850 range · "+max+"s"});
+  if(firestorm)Object.assign(list.at(-1),{name:"Inferno Burst",icon:"lance",desc:"2 fireballs + 1 Inferno Lance · "+max+"s"});
   if(rift&&cd>0&&cd<=state?.m1Recovery)list.at(-1).recast="RELOAD";
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
@@ -179,7 +179,7 @@ export function abilities(h){
       const left=Math.max(0,state.double[3]-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/8,recast:"RETURN"});
     }
-    if(i===2&&firestorm)Object.assign(list.at(-1),{on:true,cd:0,timer:firestorm.toFixed(1),fill:firestorm/7});
+    if(i===2&&firestorm)Object.assign(list.at(-1),{on:true,cd:0,timer:firestorm.toFixed(1),fill:firestorm/9});
     if(i===2&&state?.darkfall){
       const left=Math.max(0,state.darkfall-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
@@ -207,6 +207,7 @@ export function abilities(h){
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
   if(wraith)Object.assign(list.at(-1),{name:k.secondary,desc:k.curseHelp,icon:"dread",max:12});
   else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
+  if(firestorm)Object.assign(list.at(-1),{locked:true,timer:firestorm.toFixed(1),fill:firestorm/9,desc:"Locked during Firestorm"});
   if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"phantom",desc:"Charge for 0.26s · 32 damage · 1100 range · 2.8s"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
@@ -449,7 +450,7 @@ function bar(c,h,w,height){
     }
   }
   if(practice)c.translate(0,26);
-  const primary=s.firestorm?"Fire Tornado":k.basic;
+  const primary=s.firestorm?"Inferno Burst":k.basic;
   if(s.diveLeft)label(c,"SHADOWSTEP",0,-137,14,"#d1daff",455);
   else if(s.stepLeft){
     const elapsed=Math.max(0,h.time-f.heroAt);

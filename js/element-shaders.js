@@ -2,7 +2,7 @@ import {link} from "./captain-pass.js";
 import {gridMesh,tile} from "./vfx-pass.js";
 import {strikeVertex,strikeFragment} from "./sky-strikes.js";
 import {streamVertex,streamFragment} from "./spell-streams.js";
-import {twisterVertex,twisterFragment} from "./firestorm.js";
+import {infernoVertex,infernoFragment,twisterVertex,twisterFragment} from "./firestorm.js";
 import {makeDrake} from "./fire-drake.js";
 
 const header=`#version 300 es
@@ -79,7 +79,7 @@ void main(){
   float shade=0.;
 `;
 
-const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister"];
+const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister","inferno"];
 function material(gl,vs,fs){
   const program=link(gl,header+vertex+vs+"\nlocal=p;gl_Position=project(p);}",
     header+fragment+fs+"\nresult=vec4(light*.25*mix(.63,1.,anim.w),shade);}");
@@ -105,6 +105,7 @@ export function makeElementEmitter(gl){
   const field=material(gl,strikeVertex,strikeFragment);
   const stream=material(gl,streamVertex,streamFragment);
   const drake=makeDrake(gl,header);
+  const inferno=material(gl,infernoVertex,infernoFragment);
   const twister=material(gl,twisterVertex,twisterFragment);
   const plane=(u,v)=>[u*2-1,v*2-1,0];
   const quad=gridMesh(gl,1,1,plane),ribbon=gridMesh(gl,52,2,plane);
@@ -121,6 +122,10 @@ export function makeElementEmitter(gl){
     gl.depthMask(false);
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     switch(element){
+      case "inferno":
+        inferno.use(fx,box,calm);
+        inferno.draw(0,quad);
+        break;
       case "twister":
         twister.use(fx,box,calm);
         twister.draw(0,quad);

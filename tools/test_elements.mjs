@@ -10,13 +10,17 @@ const wick={id:3,look:{key:"wick"},x:0,y:0,launches:[{id:20,count:7,at:.8,a:0,or
 const g={time:1,battleAt:1,netId:1,detail:3,fighters:[mage,drake,wick],heroFX:[],
   battle:{zones:[[1,"thunder",150,85,128,.5],[2,"cinderfall",250,170,128,.2],[2,"cinderfall",2850,400,128,.6]],shots:[]}};
 const collect=()=>collectElements(g,deck,([id,owner,,,x,y,a])=>({id,owner,x,y,a,source:g.fighters.find(f=>f.id===owner)}),2.4,.7);
-g.battle.zones.push([1,"twister",131,73,104,2.1,3.713],[1,"twister",4000,0,104,1,1]);
+g.battle.zones.push([1,"twister",131,73,74,8.1,3.713,160,2],[1,"twister",4000,0,104,1,1]);
 const funnels=collect().fields.filter(s=>s.element==="twister");
 assert.equal(funnels.length,1);
-assert.equal(funnels[0].r,104);
+assert.equal(funnels[0].r,74);
 assert.equal(funnels[0].seed,3.713);
 assert.ok(Math.abs(funnels[0].age-.9)<1e-6);
+assert.ok(Math.abs(funnels[0].x-mage.x-160*Math.cos(3.713+1.8))<.001);
 g.battle.zones.splice(-2);
+g.battle.shots.push([10,2,"ember","r",200,80,.2]);
+assert.equal(collect().lances[0].element,"inferno");
+g.battle.shots.pop();
 const first=collect();
 assert.deepEqual(first.fields.map(f=>f.element),["thunder","cinderfall","breath"]);
 assert.equal(first.fields[0].age,-.5);

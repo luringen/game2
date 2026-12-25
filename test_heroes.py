@@ -1270,67 +1270,57 @@ class Deathmatch(TestCase):
         self.assertEqual(v["hp"],hp-20)
         self.assertGreater(v["stun_end"],self.now+.7)
 
-    def test_ember_firestorm_window_and_moving_tail(self):
+    def test_ember_firestorm_orbit(self):
         p,v=self.wick,self.rook
         p.update(look="ember")
         heroes.reset(p)
         start=self.now
         self.sim.cast(p,"r",0)
         self.assertEqual(p["cd"]["r"],start+40)
-        self.assertEqual(heroes.public(p,start)["firestorm"],7)
-        self.sim.cast(p,"a",0,80)
-        self.sim.cast(p,"a",0,310)
-        self.assertFalse(self.sim.shots)
-        self.assertNotIn("primary_burst",p)
-        self.assertEqual(p["ember_hand"],0)
-        self.assertEqual(len(self.sim.zones),1)
-        z=self.sim.zones[0]
-        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["twister",1180,1220,104,3])
-        v["hp"]=200
-        self.advance(45)
-        self.assertEqual((z["x"],z["y"]),(1180,1220))
-        self.assertEqual(v["hp"],110)
-        self.advance(7)
-        self.assertTrue(1180<z["x"]<1212)
-        self.advance(8)
-        self.assertFalse(self.sim.zones)
-        self.assertEqual(v["hp"],80)
-        self.assertAlmostEqual(z["x"],1212)
-        self.sim.now=start+6.9
-        self.sim.cast(p,"a",0,1600)
-        self.assertEqual(self.sim.zones[0]["x"],p["x"]+850)
-        self.assertEqual(p["ember_hand"],1)
-        self.sim.now=start+7.61
-        self.assertNotIn("firestorm",heroes.public(p,self.sim.now))
-        self.sim.cast(p,"a",0)
-        self.assertIn("primary_burst",p)
-        self.assertEqual(len(self.sim.shots),1)
-        self.assertEqual(len(self.sim.zones),1)
+        self.assertEqual(heroes.public(p,start)["firestorm"],9)
+        self.assertEqual(len(self.sim.zones),3)
+        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["twister",1260,1220,74,9])
+        v.update(x=1241,y=1295,hp=200)
+        self.advance(5)
+        self.assertEqual(v["hp"],190)
+        p["x"]+=200
+        self.advance(11)
+        zones=self.sim.zones
+        self.assertAlmostEqual(zones[0]["x"],p["x"])
+        self.assertAlmostEqual(zones[0]["y"],p["y"]+160)
+        for z in zones:
+            self.assertAlmostEqual(heroes.dist(heroes.pos(p),heroes.pos(z)),160)
+        self.assertAlmostEqual(sum(z["x"] for z in zones),3*p["x"])
+        self.assertAlmostEqual(sum(z["y"] for z in zones),3*p["y"])
         self.sim.break_travel()
         self.assertFalse(self.sim.zones)
         self.assertNotIn("firestorm_end",p)
 
-    def test_firestorm_overlap_escape_and_reset(self):
-        p,v=self.wick,self.rook
+    def test_ember_firestorm_burst_and_secondary_lock(self):
+        p=self.wick
         p.update(look="ember")
         heroes.reset(p)
         self.sim.cast(p,"r",0)
-        self.sim.cast(p,"a",0,80)
-        v["hp"]=200
-        self.advance(15)
-        self.sim.cast(p,"a",0,80)
-        self.assertEqual(len(self.sim.zones),2)
-        self.advance(15)
-        self.assertEqual(v["hp"],140)
-        v["y"]+=110
-        self.advance(5)
-        self.assertEqual(v["hp"],140)
-        v["y"]-=110
-        self.advance(5)
-        self.assertEqual(v["hp"],130)
-        self.sim.clear_attacks(p)
-        self.assertNotIn("firestorm",heroes.public(p,self.now))
-        self.assertFalse(self.sim.zones)
+        self.sim.cast(p,"s",0)
+        self.assertFalse(self.sim.shots)
+        self.sim.cast(p,"a",0)
+        self.sim.now=self.now+.16
+        self.sim.primary_burst(p)
+        self.assertEqual([(s["slot"],s["damage"]) for s in self.sim.shots],
+                         [("a",10),("a",10),("r",39)])
+        self.assertEqual(len(self.sim.zones),3)
+        self.sim.now=self.now+8.99
+        self.sim.cast(p,"s",0)
+        self.assertEqual(len(self.sim.shots),3)
+        self.sim.now=self.now+9
+        self.assertNotIn("firestorm",heroes.public(p,self.sim.now))
+        self.assertFalse(self.sim.fire_twister(self.sim.zones[0]))
+        self.sim.cast(p,"s",0)
+        self.assertEqual(len(self.sim.shots),4)
+        self.sim.cast(p,"a",0)
+        self.sim.now+=.16
+        self.sim.primary_burst(p)
+        self.assertEqual([s["slot"] for s in self.sim.shots[-3:]],["a"]*3)
 
     def test_emberclaw_run(self):
         p=self.wick

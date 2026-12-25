@@ -176,7 +176,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const send=(slot,a=f.angle,range=d,drag=a)=>{
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     const msg={t:"cast",slot,a,d:Math.round(range),drag};
-    if((key==="rogue"&&slot==="s"&&f.double)||(key==="ember"&&slot==="a"&&!touch)){
+    if(key==="rogue"&&slot==="s"&&f.double){
       // Capture the queued click in world space, even between movement packets.
       msg.aimX=f.x+Math.cos(a)*range;
       msg.aimY=f.y+Math.sin(a)*range;
@@ -246,7 +246,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f.primaryRetry=g.time+.11;
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
-  if(key!=="wraith"&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
+  if(key!=="wraith"&&!h.firestorm&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
   }
@@ -341,15 +341,6 @@ export function heroEvent(g,m){
   }
   if(m.kind==="firestorm"){
     if(f?.isPlayer)sfx.playEffect("firestorm");
-    return;
-  }
-  if(m.kind==="twister"){
-    if(f){
-      f.twisterAt=g.time;
-      f.emberHand=m.hand||0;
-      f.fireAngle=m.a;
-      if(f.isPlayer)sfx.playEffect("firestorm",.36,{offset:.07,fadeAt:.26});
-    }
     return;
   }
   if(m.kind==="breath"){
@@ -497,7 +488,8 @@ export function heroEvent(g,m){
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
       if(m.slot==="a"){
-        primarySound(f,m.look);
+        if(m.finisher)sfx.infernoLance();
+        else primarySound(f,m.look);
       }else if(m.look==="king"){
         sfx.kingCast("matter");
       }else if(m.look==="jarl"&&m.slot==="mobility"){

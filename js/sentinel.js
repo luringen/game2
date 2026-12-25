@@ -112,10 +112,9 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     const summon=pulse(t-(f.cinderAt??-10),.28,.72,1.05)*(1-fall);
     const breath=pulse(t-(f.breath?.start??-10),.09,.39,.69)*(1-fall);
     const inferno=Math.max(0,(f.hero?.firestorm||0)-Math.max(0,t-(f.heroAt??t)));
-    const ignite=pulse(7-inferno,.135,.39,.84)*(1-fall);
-    const vortex=(f.twisterAt??-10)>(f.emberStart??-10);
-    const castAge=vortex?t-f.twisterAt:age;
-    const charged=vortex||!heavy?pulse(castAge,vortex?.095:.044,.235,.47)*(1-fall):0;
+    const ignite=pulse(9-inferno,.135,.39,.84)*(1-fall);
+    const castAge=age;
+    const charged=!heavy?pulse(castAge,.044,.235,.47)*(1-fall):0;
     const left=!!f.emberHand;
     const power=Math.max(fire,summon,breath,rush*.65,ignite,charged);
     turn(local.rot[0],yaw,0,0);
@@ -125,8 +124,8 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     turn(local.rot[id.Neck],-.2*fire+.17*summon,-.17+.29*moving-.12*breath+.05*kick,0);
     // Meshy's mage hand peaks at frame 24. Frames 53–62 of Charged
     // are the thrust, 62–86 the release, then the natural withdrawal.
-    upperCast(takes.mage_soell_cast,(7-inferno)*60,pulse(7-inferno,.14,.81,1.14)*(1-fall));
-    const release=vortex?.123:.061;
+    upperCast(takes.mage_soell_cast,(9-inferno)*60,pulse(9-inferno,.14,.81,1.14)*(1-fall));
+    const release=.061;
     const key=castAge<release?53+9*castAge/release:castAge<.235?
       62+24*(castAge-release)/(.235-release):86+22*(castAge-.235)/.235;
     upperCast(takes.Charged_Spell_Cast_1,key,charged,left);
@@ -147,7 +146,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
       world.pos[i][2]+=lift;
       matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     }
-    const socket=world.pos[arms[left&&(!heavy||vortex)?1:0].knuckle], [x,y,z]=socket;
+    const socket=world.pos[arms[left&&!heavy?1:0].knuckle], [x,y,z]=socket;
     const tip={x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6};
     // Follow each arm's cast envelope independently, including M2's brace.
     const rightHeat=Math.max(heavy?fire:0,breath,rush*.65,ignite,left?.16*charged:charged);

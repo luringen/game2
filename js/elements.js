@@ -18,13 +18,19 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
       frame:{x:184,y:height,width:368,height:height+182}});
     light(x,y,fire?"#ff6218":"#3bbaff",age<0?.12+.47*(1+age)**2:1.55*(1-age/.59)**2,215);
   }
-  for(const [owner,slot,x,y,r,left,seed] of g.battle.zones||[]){
+  for(let [owner,slot,x,y,r,left,seed,orbit,rate] of g.battle.zones||[]){
     if(slot==="twister"){
-      const age=Math.max(0,3-left+elapsed);
-      if(age>=3||!visible(x,y,270))continue;
+      const age=Math.max(0,9-left+elapsed);
+      const caster=g.fighters.find(f=>f.id===owner);
+      if(caster&&orbit){
+        const angle=seed+age*rate;
+        x=caster.x+orbit*Math.cos(angle);
+        y=caster.y+orbit*Math.sin(angle);
+      }
+      if(age>=9||!visible(x,y,270))continue;
       fields.push({element:slot,x,y,r,age,enemy:owner!==g.netId,a:0,extent:150,
         seed:seed??0,frame:{x:150,y:270,width:300,height:414}});
-      light(x,y,"#ff5a0c",Math.min(.83,(3-age)*3,age*7),r*1.56);
+      light(x,y,"#ff5a0c",Math.min(.83,(9-age)*3,age*7),r*1.56);
       continue;
     }
     if(slot!=="thunder"&&slot!=="cinderfall")continue;
@@ -70,7 +76,8 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
   }
   for(const data of g.battle.shots||[]){
     const bolt=data[2]==="jarl"&&data[3]==="r",soul=data[2]==="wick"&&data[3]==="buck";
-    if(!bolt&&!soul||!visible(data[4],data[5],bolt?340:206))continue;
+    const lance=data[2]==="ember"&&data[3]==="r";
+    if(!bolt&&!lance&&!soul||!visible(data[4],data[5],bolt?340:206))continue;
     const s=positionShot(data,g);
     if(!s)continue;
     const {id,x,y,a,source}=s;
@@ -78,7 +85,11 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
     const origin=launch?.origin||source;
     const age=Math.max(0,now-(launch?.at??(now-.4)));
     const tail=origin?Math.max(0,(x-origin.x)*Math.cos(a)+(y-origin.y)*Math.sin(a)):330;
-    if(bolt){
+    if(lance){
+      lances.push({element:"inferno",x,y,a,age:now,seed:id%31,r:Math.min(tail,128),
+        frame:{x:144,y:60,width:204,height:120}});
+      light(x,y,"#ff6a13",.91,140);
+    }else if(bolt){
       lances.push({element:"piercer",x,y,a,age,seed:id%31,r:Math.min(tail,283),
         frame:{x:316,y:92,width:378,height:184}});
     }else{

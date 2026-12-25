@@ -1,7 +1,31 @@
+// Sample the rolling flame front on a curved surface. Clip the wake at
+// the firing hand while the projectile is still leaving the caster.
+export const infernoVertex=`
+  p.xy=shape.xy*vec2(102.,60.)-vec2(42.,0.);
+`;
+export const infernoFragment=`
+  vec2 q=local.xy/27.;
+  float d=length(q);
+  float z=sqrt(max(0.,1.-d*d));
+  vec2 uv=turn(t*2.3+seed)*q/(1.+z*.51);
+  float roll=flow(uv*3.1+vec2(seed,t*2.));
+  float lava=flow(uv*6.8+roll*2.3-vec2(t*4.8,t));
+  float radius=d+.21*(roll-.5)+.11*(lava-.5);
+  float crust=1.-smoothstep(.87,1.08,radius);
+  float heat=.35+.44*z+.78*(lava-.37)+.15*q.x;
+  float stream=flow(vec2(q.x*1.6+t*7.,q.y*2.+seed));
+  float plume=bell((q.y+.64*(stream-.5))*(1.45+.32*abs(q.x)));
+  float tail=smoothstep(-5.,-.5,q.x)*(1.-smoothstep(-.8,.15,q.x))
+            *smoothstep(-r-24.,-r+2.,local.x)*plume;
+  light=fire(heat)*crust+fire(.23+stream*.68)*tail
+       +hot*(.42*bell(d*.94)+.64*bell((radius-.93)*9.));
+  shade=.85*crust+.12*tail;
+`;
+
 // Project a tapered whirl of rising flame, broad at its mouth, with
 // separate rising cinders and a ground wake at the server damage radius.
 export const twisterVertex=`
-  float grow=smoothstep(0.,.21,age)*(1.-smoothstep(2.68,3.,age));
+  float grow=smoothstep(0.,.21,age)*(1.-smoothstep(8.68,9.,age));
   float clock=t*4.8+seed;
   if(part==0){
     p.xy=shape.xy*r*1.22;
@@ -30,7 +54,7 @@ export const twisterVertex=`
 `;
 
 export const twisterFragment=`
-  float envelope=smoothstep(0.,.14,age)*(1.-smoothstep(2.71,3.,age));
+  float envelope=smoothstep(0.,.14,age)*(1.-smoothstep(8.71,9.,age));
   if(part==0){
     vec2 p=local.xy/r;
     float d=length(p);

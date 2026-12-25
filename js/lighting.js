@@ -322,7 +322,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
     if(rogue||ember){f.legYaw=0;f.reverseStep=false}
-    if(ember)f.emberStart=f.cinderAt=f.breath=f.twisterAt=undefined;
+    if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
     if(lord)f.legYaw=f.reverseStep=0;
     f.drive=f.bank=f.trailX=f.trailY=0;
@@ -344,8 +344,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const palm=f.fireAngle!=null&&((tempest||ember||f.look?.key==="king")&&time-f.firedAt<(tempest?.245:.115)||
-      ember&&time-f.twisterAt<.26);
+  const palm=f.fireAngle!=null&&((tempest||ember||f.look?.key==="king")&&time-f.firedAt<(tempest?.245:.115));
   const stormCast=tempest&&(time-f.galeAt<.43||time-f.fallAt<1.38);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.

@@ -18,6 +18,12 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
     bounce+=pool*(.77+.34*grips[i].w)*vec3(.39,.115,.019)*(.38+base);
   }
   lit+=ascend*vec3(1.,.254,.012)*(.84*rim*rim+.17*rim+.052*base.r);
+  if(ascend>0.){
+    vec2 cell=vec2(13.*rest.x+6.*rest.y,9.*rest.z-3.1*t);
+    vec2 warp=textureLod(eddies,cell/64.,0.).rg;
+    float flare=textureLod(eddies,(cell*2.1+warp*3.)/64.,0.).g;
+    lit+=ascend*vec3(1.38,.29,.012)*smoothstep(.42,.86,flare)*(.17+rim*rim);
+  }
   float cover=smoothstep(.15,.83,handWeight)*(1.-smoothstep(.215,.284,rest.z));
   if(cover<=0.)return lit+bounce;
   float power=rest.x<0.?grips[0].w:grips[4].w;
@@ -61,7 +67,20 @@ void main(){
   vec3 q;
   float alpha=1.;
   float kind=0.;
-  if(layer==3){
+  if(layer==5){
+    // Offset successive roots around the silhouette from boots to crown.
+    u/=16.;
+    float z=-.94+1.68*hash(i+76.);
+    float a=i*2.4+t*.81+u*.44;
+    float radius=.28+.13*exp(-16.*(z-.41)*(z-.41));
+    float flicker=sin(seed*21.+t*5.4-6.*u);
+    float depth=radius*sin(a);
+    q=up*(z+u*(.31+.24*seed+.078*flicker));
+    q+=vec3(cos(a)*radius+.05*u*flicker,-.484*depth,.875*depth);
+    q.x+=x*(.085+.047*seed)*(1.-.75*u);
+    q.xy-=wind*u*u;
+    alpha=ascend*(.72+.24*flicker);
+  }else if(layer==3){
     // Rising, asymmetric sails of fire. Their front and rear arcs run
     // through the existing character depth test, never a screen overlay.
     kind=3.;
@@ -264,7 +283,7 @@ export function fireGauntlets(gl,body,anchors){
         resolve[k+3]=i?clock:strength;
       }
       gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tile);
-      ascend=Math.max(0,Math.min(1,(7-motion.inferno)*8,motion.inferno*4))*strength;
+      ascend=Math.max(0,Math.min(1,(9-motion.inferno)*8,motion.inferno*4))*strength;
       gl.uniform1f(casting,ascend);
       gl.uniform4fv(contact,hands);
       gl.useProgram(program);
@@ -283,6 +302,8 @@ export function fireGauntlets(gl,body,anchors){
       if(ascend>0){
         gl.uniform1i(layer,4);
         gl.drawArrays(gl.TRIANGLE_STRIP,0,146);
+        gl.uniform1i(layer,5);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,34,quiet?12:38);
         gl.uniform1i(layer,3);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,106,quiet?2:4);
       }

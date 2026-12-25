@@ -183,12 +183,16 @@ controls(g,player,key=>key==="KeyR",true,null,{shotTap:true},false);
 assert.deepEqual(sent.map(s=>s.slot),["r"]);
 for(const id of [remote.id,player.id]){
   heroEvent(g,{kind:"firestorm",look:"ember",id});
-  heroEvent(g,{kind:"twister",look:"ember",id,hand:1,a:2});
 }
-assert.equal(remote.emberHand,1);
-assert.equal(player.twisterAt,g.time);
-assert.deepEqual(heard.map(a=>a[1]),["firestorm","firestorm"]);
-console.log("Firestorm activation, cast hand and local sound OK");
+assert.deepEqual(heard.map(a=>a[1]),["firestorm"]);
+player.hero.firestorm=9;
+sent.length=0;
+controls(g,player,()=>false,false,null,{secondaryTap:true},false);
+assert.equal(sent.length,0);
+delete player.hero.firestorm;
+controls(g,player,()=>false,false,null,{secondaryTap:true},false);
+assert.equal(sent.at(-1).slot,"s");
+console.log("Firestorm activation, secondary lock and local sound OK");
 
 heard.length=sent.length=0;
 player.look={key:"king"};

@@ -3556,8 +3556,7 @@ async def handle_message(session, writer, host, raw):
                 battle.now=combat_time(room)
                 slot=msg.get("slot")
                 a,d=num(msg.get("a")),num(msg.get("d"),300)
-                if ((slot=="s" and player["look"]=="rogue" and player.get("double")) or
-                    (slot=="a" and player["look"]=="ember" and player.get("firestorm_end",0)>battle.now)):
+                if slot=="s" and player["look"]=="rogue" and player.get("double"):
                     # Rebase a shared world-space aim on the authoritative origin.
                     x,y=num(msg.get("aimX"),None),num(msg.get("aimY"),None)
                     if x is not None and y is not None:

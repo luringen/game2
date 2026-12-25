@@ -318,7 +318,7 @@ function shot(c,data,g,t){
   if(key==="ember"){
     c.save();c.translate(x,y);c.rotate(a);
     const heavy=slot==="r";
-    c.scale(heavy?1.6:1,heavy?1.18:1);
+    c.scale(heavy?2.5:1,heavy?2.5:1);
     glow(c,0,0,30,"#ff4500cc");
     for(let i=0;i<3;i++){
       const radius=10-i*3,tail=37-i*10+4*Math.sin(32*t+id+i);
@@ -607,7 +607,7 @@ export function battleArt(c,g,view){
   const fields=drawEffects(c,g.elements.fields,g);
   for(const z of b.zones){
     if(z[1]==="twister"){
-      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],3-z[5],g.calm);
+      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],9-z[5],g.calm);
       continue;
     }
     if(z[1]==="blackVortex"||z[1]==="darkfall")continue;
@@ -671,7 +671,7 @@ export function battleArt(c,g,view){
   visiblePirates.sort((a,b)=>a[3]-b[3]);
   for(const u of visiblePirates)inhabitant(c,u,t,g);
   const veil=drawVeil(c,g,view);
-  for(const s of b.shots)if(!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&s[2]!=="jarl"&&!isMatter(s))shot(c,s,g,t);
+  for(const s of b.shots)if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&s[2]!=="jarl"&&!isMatter(s))shot(c,s,g,t);
   drawMatter(c,g);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
