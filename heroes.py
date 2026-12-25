@@ -140,7 +140,7 @@ BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 FIRESTORM_DURATION = 7
-FIRE_TWISTER_LAUNCHES = (0, 3, FIRESTORM_DURATION)
+FIRE_TWISTER_LAUNCHES = (0, 3)
 FIRE_TWISTER_FLIGHT, FIRE_TWISTER_HOLD, FIRE_TWISTER_RADIUS = .45, 3, 74
 FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
@@ -747,15 +747,16 @@ class Arena:
                     if (0<x1-x0<=6000 and 0<y1-y0<=6000 and .25<=pitch<=1.5
                             and x0<=p["x"]<=x1 and y0<=p["y"]<=y1):
                         visible=(v for v in self.targets(p) if x0<=v["x"]<=x1 and y0<=v["y"]<=y1
-                                 and v.get("hidden",0)<=now)
+                                 and v.get("hidden",0)<=now and not self.api.allies(p,v))
                         target=min(visible,key=lambda v:hypot(v["x"]-mx,(v["y"]-my)*pitch),default=None)
                 if target is not None:
                     hits={}
+                    mark=dict(enemy=target,bounds=(x0-p["x"],y0-p["y"],x1-p["x"],y1-p["y"]))
                     heading=arcana.angle(pos(p),pos(target))
                     for i,delay in enumerate(FIRE_TWISTER_LAUNCHES):
-                        phase=heading+i*2*pi/3
+                        phase=heading+i*pi
                         launch=now+delay
-                        zone=dict(p=p,slot="twister",phase=phase,launch=launch,target=target,x=p["x"],y=p["y"],
+                        zone=dict(p=p,slot="twister",phase=phase,launch=launch,mark=mark,x=p["x"],y=p["y"],
                                   goal=pos(target),r=FIRE_TWISTER_RADIUS,
                                   end=launch+FIRE_TWISTER_FLIGHT+FIRE_TWISTER_HOLD,
                                   next=launch+FIRE_TWISTER_FLIGHT+FIRE_TWISTER_TICK,hits=hits)
@@ -1369,23 +1370,38 @@ class Arena:
     def fire_twister(self,z):
         p=z["p"]
         if not p["alive"] or not p.get("firestorm_end"):return False
+        # Both launches share the replacement target, even during overlap.
+        mark=z["mark"]
+        target=mark["enemy"]
+        if target is not None and (target["hp"]<=0 or not target.get("alive",True)):
+            left,top,right,bottom=mark["bounds"]
+            candidates=(v for v in self.targets(p)
+                        if v is not target and v["hp"]>0 and not self.api.allies(p,v)
+                        and v.get("hidden",0)<=self.now
+                        and left<=v["x"]-p["x"]<=right and top<=v["y"]-p["y"]<=bottom)
+            mark["enemy"]=min(candidates,key=lambda v:dist(pos(target),pos(v)),default=None)
+            target=mark["enemy"]
         if self.now+1e-8<z["launch"]:return True
-        if "start" not in z:z["start"]=pos(p)
-        # All three lock onto one enemy. Finish at its last visible position
-        # if it dies, disconnects or becomes untargetable during flight.
-        if z["target"] is not None:
-            if z["target"].get("hidden",0)<=self.now and any(v is z["target"] for v in self.targets(p)):
-                z["goal"]=pos(z["target"])
-            else:
-                if "preview" not in z:return False
-                z["target"]=None
+        if "start" not in z:
+            z.update(start=pos(p),travel=z["launch"],flight=FIRE_TWISTER_FLIGHT,offset=94)
+        if target is not None and (target.get("hidden",0)>self.now or
+                                   not any(v is target for v in self.targets(p))):
+            target=None
+        if target is None:
+            if "preview" not in z:return False
+        else:
+            if "preview" in z and z["target"] is not target:
+                # Redirect from the current position without resetting damage or expiry.
+                z.update(start=pos(z),travel=self.now,flight=.22,offset=0)
+            z["goal"]=pos(target)
+        z["target"]=target
         def center(t):
-            age=max(0,t-z["launch"])
-            if age>=FIRE_TWISTER_FLIGHT:return z["goal"]
-            u=age/FIRE_TWISTER_FLIGHT
+            age=max(0,t-z["travel"])
+            if age>=z["flight"]:return z["goal"]
+            u=age/z["flight"]
             u=u*u*(3-2*u)
             base=tuple(a+(b-a)*u for a,b in zip(z["start"],z["goal"]))
-            return arcana.point(base,z["phase"]+age*3.6,94*(1-u))
+            return arcana.point(base,z["phase"]+age*3.6,z["offset"]*(1-u))
         while z["next"]<=min(self.now,z["end"])+1e-8:
             due=z["next"]
             z["next"]+=FIRE_TWISTER_TICK

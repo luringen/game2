@@ -30,7 +30,7 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
       if(age>=twisterLifetime||!visible(x,y,270))continue;
       fields.push({element:slot,x,y,r,age,enemy:owner!==g.netId,a:0,extent:150,
         seed:seed??0,frame:{x:150,y:270,width:300,height:414}});
-      light(x,y,"#ff5a0c",Math.min(.63,(twisterLifetime-age)*3,age*9),r*1.56);
+      light(x,y,"#ff5a0c",Math.min(.63,(twisterLifetime-age)*.53,age*9),r*1.56);
       continue;
     }
     if(slot!=="thunder"&&slot!=="cinderfall")continue;

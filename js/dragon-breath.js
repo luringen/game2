@@ -122,7 +122,7 @@ export function flameFunnel(c,x,y,r,age,calm){
   if(age<0||age>=twisterLifetime)return;
   c.save();
   c.translate(x,y);
-  c.globalAlpha*=Math.min(1,age*9,(twisterLifetime-age)*3);
+  c.globalAlpha*=Math.min(1,age*9,(twisterLifetime-age)/1.2);
   halo(c,0,0,r,"#ff781cac");
   c.strokeStyle="#ff943b";c.lineWidth=2;
   c.beginPath();c.arc(0,0,r,0,tau);c.stroke();

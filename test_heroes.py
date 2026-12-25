@@ -1282,25 +1282,47 @@ class Deathmatch(TestCase):
         self.assertEqual(len(self.sim.snapshot()["zones"]),1)
         self.assertEqual(p["cd"]["r"],start+40)
         self.assertEqual(heroes.public(p,start)["firestorm"],7)
-        self.assertEqual(len(self.sim.zones),3)
-        self.assertTrue(all(z["target"] is v for z in self.sim.zones))
-        # The second flies while the first finishes. The third outlives R.
+        self.assertEqual(len(self.sim.zones),2)
+        self.assertTrue(all(z["mark"]["enemy"] is v for z in self.sim.zones))
+        # The second flies while the first finishes.
         for frame in range(210):
             visible=self.sim.snapshot()["zones"]
-            self.assertEqual(len(visible),sum(i<=frame<i+69 for i in (0,60,140)))
-            if frame in (0,60,140):
+            self.assertEqual(len(visible),sum(i<=frame<i+69 for i in (0,60)))
+            if frame in (0,60):
                 self.assertEqual(visible[-1][5],3.45)
             for z in self.sim.zones:
                 if self.now+1e-8>=z["launch"]+.45:
                     self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(z)),0)
-            if frame in (9,69,149,209):
-                self.assertEqual(v["hp"],{9:500,69:380,149:260,209:140}[frame])
+            if frame in (9,69,129,209):
+                self.assertEqual(v["hp"],{9:500,69:380,129:260,209:260}[frame])
             v["y"]+=.5
             self.advance()
         self.assertFalse(self.sim.zones)
         self.assertNotIn("firestorm",heroes.public(p,self.now))
         self.sim.break_travel()
         self.assertNotIn("firestorm_end",p)
+
+    def test_firestorm_retargets_after_kill(self):
+        p,v=self.wick,self.rook
+        p.update(look="ember")
+        heroes.reset(p)
+        self.sim.units.clear()
+        v.update(x=1400,hp=10)
+        self.hex.update(x=1200,hp=200)
+        self.pearl.update(x=1410,hp=200)  # Closer but outside the camera.
+        self.sim.cast(p,"r",0,fire_view=(900,900,1405,1500,1400,1220,.8))
+        first,second=self.sim.zones
+        end=first["end"]
+        self.advance(15)
+        self.assertFalse(v["alive"])
+        self.assertIs(first["target"],self.hex)
+        self.assertEqual(first["end"],end)
+        self.advance(6)
+        self.assertEqual(heroes.pos(first),heroes.pos(self.hex))
+        self.assertLess(self.hex["hp"],200)
+        self.advance(39)
+        self.assertIs(second["target"],self.hex)
+        self.assertEqual(len(self.sim.zones),2)
 
     def test_ember_firestorm_without_targets(self):
         p=self.wick
@@ -1323,7 +1345,7 @@ class Deathmatch(TestCase):
         self.sim.primary_burst(p)
         self.assertEqual([(s["slot"],s["damage"]) for s in self.sim.shots],
                          [("a",10),("a",10),("r",39)])
-        self.assertEqual(len(self.sim.zones),3)
+        self.assertEqual(len(self.sim.zones),2)
         self.sim.now=self.now+6.99
         self.sim.cast(p,"s",0)
         self.assertEqual(len(self.sim.shots),3)

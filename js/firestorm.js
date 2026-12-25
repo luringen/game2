@@ -26,7 +26,7 @@ export const infernoFragment=`
 // separate rising cinders and a ground wake at the server damage radius.
 export const twisterLifetime=3.45; // 0.45s flight + 3s tracking
 export const twisterVertex=`
-  float release=smoothstep(0.,.42,age-(${twisterLifetime}-.42));
+  float release=smoothstep(0.,1.2,age-(${twisterLifetime}-1.2));
   float grow=smoothstep(0.,.10,age);
   float clock=t*4.8+seed+release*1.35;
   if(part==0){
@@ -57,7 +57,11 @@ export const twisterVertex=`
 
 export const twisterFragment=`
   float remaining=${twisterLifetime}-age;
-  float envelope=smoothstep(0.,.14,age)*smoothstep(0.,part==2?.16:.36,remaining);
+  float envelope=smoothstep(0.,.14,age);
+  float fade=smoothstep(0.,1.2,remaining);
+  if(part==0)envelope*=smoothstep(0.,.18,remaining)*(.32+.68*fade);
+  else if(part==1)envelope*=smoothstep(0.,1.1,remaining);
+  else envelope*=smoothstep(0.,.57,remaining);
   if(part==0){
     vec2 p=local.xy/r;
     float d=length(p);
@@ -80,7 +84,7 @@ export const twisterFragment=`
     float streak=bell(curl*2.76)+.61*bell((curl-.41+.28*n)*8.);
     float trim=smoothstep(.01,.12,u)*(1.-smoothstep(.58,1.,u+.24*(n-.5)));
     float w=skin*trim*(.77+.22*sin(13.*u+seed+6.*t+i));
-    w*=smoothstep(0.,.22,remaining-.23*(1.-u)+.14*(n-.5));
+    w*=smoothstep(0.,.22,remaining-.43*(1.-u)+.14*(n-.5));
     float heat=sat(.09+streak*.67+.62*(n-.32)-u*.14);
     light=fire(heat)*w*(.22+streak)*(.19+1.04*n);
     shade=w*(.3+.44*(1.-heat));
