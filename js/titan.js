@@ -27,9 +27,12 @@ const tracks={
   Axe_Spin_Attack:[[1,-63,20,-38,.33,-.33,46],[9,-107,12,-86,.42,-.19,72],
     [16,-148,22,-142,.43,-.05,87],[22,-205,16,-216,.46,.02,91],[26,-285,3,-292,.53,-.11,90],
     [29,-360,-8,-356,.56,-.17,90],[35,-426,4,-402,.4,-.17,61],[39,-441,22,-399,.35,-.19,45]],
-  Sword_Judgment:[[4,-56,31,5,.36,-.31,50],[15,-53,8,-16,.46,-.23,62],
-    [21,-97,36,-96,.41,.04,43],[25,-182,54,-190,.37,.14,18],[31,-312,40,-317,.42,.09,18],
-    [35,-360,-26,-360,.51,-.28,0],[42,-409,-13,-404,.4,-.25,21],[48,-436,18,-413,.37,-.21,50]],
+  // Load against the rear hip, raise the head during the knee tuck, then
+  // drive it down with the first planted foot of the exported jump.
+  Basic_Jump:[[39,-69,24,-22,.37,-.31,44],[47,-85,8,-45,.45,-.26,48],
+    [51,-63,43,-35,.43,.01,21],[56,-42,85,-20,.32,.28,4],[61,-20,109,-10,.18,.39,0],
+    [65,-8,94,-5,.23,.41,0],[68,-3,49,-2,.51,.21,0],[71.5,0,-29,0,.54,-.27,0],
+    [76,1,-17,2,.48,-.23,0],[91,-5,-11,-4,.42,-.19,7],[108,-51,14,-28,.39,-.27,34]],
   Heavy_Hammer_Swing:[[0,-66,25,-35,.34,-.36,42],[13,-103,8,-75,.41,-.29,27],
     [23,-132,50,-114,.38,.09,12],[30,-101,87,-92,.20,.43,5],[35,-49,103,-43,.22,.46,0],
     [40,-14,68,-19,.47,.21,0],[46,0,-26,0,.54,-.34,0],[50,6,-23,6,.47,-.37,4],[55,-12,4,0,.39,-.27,6]]
@@ -141,7 +144,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
   const pose=new Float32Array(16*(count+1));
   const local=frame(count),take=frame(count),world={...frame(count),pos:[]};
   const source=Object.fromEntries(Object.entries(clips).map(([k,data])=>[k,decode(data,count)]));
-  const walk=closeLoop(source.Walking),run=closeLoop(source.Running);
+  const walk=closeLoop(source.Walking),run=closeLoop(source.Run_03);
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
     const hand=ids[side+"Hand"],fore=parents[hand],arm=parents[fore];
@@ -163,10 +166,12 @@ export function titanRig(anchors,{parents,offsets,clips}){
       turn(local.rot[ids.Neck],0,-.013*breath,0);
     }
     sample(local,walk,phase,gait);
-    sample(local,run,phase,gait*running);
+    // Run_03 plants the right boot two keys later in its 24-frame cycle.
+    // Preserve the same distance clock and foot when blending out of walk.
+    sample(local,run,phase+2/24,gait*running);
     if(f.reverseStep>0&&gait>0){
       sample(take,walk,1.08-phase,1);
-      sample(take,run,.82-phase,running);
+      sample(take,run,1.08+2/24-phase,running);
       for(let i=ids.LeftUpLeg;i<count;i++)blend(local.rot[i],take.rot[i],gait*f.reverseStep);
     }
     const yaw=(f.legYaw||0)*gait;

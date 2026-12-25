@@ -16,7 +16,7 @@ const strikes=[
 const casts={
   s:["Attack",24,33,39,.09,.31],
   q:[spin,1,29,39,.18,.44],
-  e:["Sword_Judgment",4,35,48,.23,.53],
+  e:["Basic_Jump",39,71.5,108,.145,.49],
   r:["Heavy_Hammer_Swing",0,46,55,.25,.57]
 };
 const rest={layers:[],cut:0,raise:0,power:0};
@@ -26,7 +26,7 @@ function action(cast,t){
   if(slot==="move"){
     const weight=ease(age/.067)*(1-ease(after/.125));
     if(!weight)return rest;
-    return {...rest,power:weight,layers:[{name:"Running",slot,weight}]};
+    return {...rest,power:weight,layers:[{name:"Run_03",slot,weight}]};
   }
   const i=cast.swing||0;
   const [name,start,hit,finish,follow,recovery]=casts[slot]||strikes[i];

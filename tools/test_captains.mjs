@@ -486,7 +486,7 @@ for(const [hero,profile] of Object.entries(profiles)){
 function checkWarrior(anchors,skeleton,parts,move){
   const names=Object.keys(anchors),joints=names.length;
   const index=name=>names.indexOf(name)*16;
-  const keys={Running:20,Walking:32,Axe_Spin_Attack:76,Attack:85,
+  const keys={Running:20,Run_03:25,Basic_Jump:177,Walking:32,Axe_Spin_Attack:76,Attack:85,
     Heavy_Hammer_Swing:56,Dead:90,Sword_Judgment:131,Triple_Combo_Attack:131};
   assert.equal(joints,52);
   assert.equal(parts[1].instances??1,1);
@@ -557,7 +557,11 @@ function checkWarrior(anchors,skeleton,parts,move){
         assert.ok(hit.cut>.99&&hit.socket[1]<-1,slot+" forward contact");
         assert.ok(move(f,duration+.6,0).power===0);
       }
-      if(slot==="e")assert.ok(lift>.3,"jump");
+      if(slot==="e"){
+        assert.equal(reaverMotion(f,duration).layers[0].name,"Basic_Jump");
+        assert.ok(lift>.94&&hit.leap===0,"airborne before Groundbreaker contact");
+        assert.ok(peak>1.75&&hit.socket[2]<-.48,"two-handed jumping slam");
+      }
       if(slot==="r"){
         assert.equal(lift,0);
         assert.ok(peak>1.8&&hit.socket[2]<-.48,"overhead hammer swing");

@@ -62,7 +62,7 @@ void main(){
   };
 }
 
-// Keep separate trail histories for each hand of each fighter.
+// Each fighter has one trail following the shared hammer socket.
 const trails=new WeakMap();
 
 function aftercut(c,f,t,heel,edge,cut,trails){

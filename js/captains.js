@@ -177,7 +177,7 @@ void main(){
     lit+=claws*(.14*rim+fissure+.23*lava)*(.21+.21*flow+.64*light.y)*vec3(1.,.51,.06);
     lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y==-1.){
-    // The Titan keeps its original material. Charge only the red inlays
+    // Charge only the red inlays
     // of the warhammer, using the same contact envelope as its trail.
     float vein=smoothstep(.07,.38,base.r-max(base.g,base.b));
     float flow=.26+.08*sin(17.*rest.z-4.1*storm.x+sin(28.*rest.x+storm.x));
@@ -205,6 +205,28 @@ void main(){
     lit*=1.-.065*smoothstep(.03,.78,-rest.z)*(1.-rim);
   }
   lit=lit*1.08-vec3(.022,.019,.012);
+  if(storm.y==0.){
+    // Isolate the Titan's sashes, wraps and crossed harness in bind space.
+    // The same red paint appears on bare skin, so colour alone is ambiguous.
+    float x=abs(rest.x),z=rest.z;
+    float dye=smoothstep(.055,.185,base.r-max(base.g,base.b));
+    float ink=smoothstep(.62,.86,base.r)*dye*smoothstep(.075,.145,z);
+    float chest=1.-smoothstep(.19,.235,x);
+    float strap=(1.-smoothstep(.049,.076,abs(x-.64*abs(z-.31))))*chest
+               *smoothstep(.14,.24,z)*(1.-smoothstep(.55,.605,z));
+    float waist=(1.-smoothstep(.22,.27,x))*(1.-smoothstep(.22,.27,z));
+    float cuff=smoothstep(.28,.335,x)*smoothstep(-.109,-.041,z)*(1.-smoothstep(.13,.185,z));
+    float skirt=(1.-smoothstep(.329,.409,x))*smoothstep(-.52,-.416,z)*(1.-smoothstep(-.16,.0,z));
+    float seam=dye*(1.-smoothstep(.212,.265,z));
+    float fabric=max(max(waist,skirt),max(strap,max(cuff,seam)))*(1.-ink);
+    float grain=dot(base,vec3(.39,.42,.19));
+    float thread=(.038+.38*grain)*(.56+.60*smoothstep(-.67,.88,key));
+    vec3 coal=vec3(.91,.897,1.03)*thread+vec3(.047,.054,.084)*rim+.054*glint;
+    vec3 leather=dot(lit,vec3(.31,.52,.17))*vec3(1.05,.69,.55);
+    lit=mix(lit,leather,.61*(1.-smoothstep(-.57,-.47,z)));
+    lit=mix(lit,coal,fabric);
+    lit+=ink*vec3(.32,.016,.018)*(.88+.12*sin(3.2*storm.x+6.*z)+.45*light.y);
+  }
   if(storm.y==2.||storm.y==3.){
     // Separate the warm engraved trim from the original lantern glass.
     float soul=smoothstep(.04,.31,min(base.g,base.b)-base.r);
