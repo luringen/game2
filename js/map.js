@@ -1,5 +1,6 @@
 // Four-way beach layout with side terraces reserved for capture the flag.
 import {hall} from "./grand-hall.js";
+import {pit} from "./pit.js";
 import {cabin} from "./cabin.js";
 import {matchDeck} from "./lobby-plan.js";
 export const SIDE = 220;
@@ -217,6 +218,7 @@ export function crateBoxes() {
 }
 
 export function shotBlocks(mode) {
+  if(mode==="pit")return pit.walls.map(w=>beam(...w));
   if(mode==="deck")return hubBlocks(matchDeck);
   if(mode==="dm2"){
     const {width:w,height:h}=hall;
@@ -294,6 +296,7 @@ export function hubBlocks(plan=cabin){
 
 export function boundsFor(place, mode) {
   if (place === "hub" || mode==="deck") return {w:HUB_W,h:HUB_H,...shipBounds};
+  if(mode==="pit")return {w:pit.width,h:pit.height,minX:0,minY:0,maxX:pit.width,maxY:pit.height};
   if(mode==="dm2")return {w:hall.width,h:hall.height,minX:WALL,minY:WALL,maxX:hall.width-WALL,maxY:hall.height-WALL};
   if(mode==="dm")return {w:DM_W,h:DM_H,minX:DM_X+WALL,minY:DM_EDGE,maxX:DM_X+DM_W-WALL,maxY:DM_H-DM_EDGE};
   if (wideDeck(mode)) return { w: FORT_WIDTH, h: WORLD_H, minX: WALL, minY: WALL, maxX: FORT_WIDTH - WALL, maxY: WORLD_H - WALL };

@@ -76,7 +76,7 @@ export function treasureArt(c,chest,time){
 // input handler or references to live fighters.
 export function startReplay(game,reel){
   const sim=Object.assign(Object.create(Object.getPrototypeOf(game)),{
-    renderWorld:game.renderWorld,canvas:game.canvas,bounds:game.bounds,
+    renderWorld:game.renderWorld,drawPit:game.drawPit,canvas:game.canvas,bounds:game.bounds,
     detail:game.detail,bank:reel.mode==="dm"?WALL:reel.mode==="monster"?INNER_X:0,
     place:"arena",grounded:reel.mode==="deck",mode:reel.mode,chase:reel.mode==="monster",time:0,matchTime:0,netId:reel.hero,calm:game.calm,
     room:game.room,layout:game.layout,shores:game.shores,port:game.port,base:game.port?game.blocks:shotBlocks(reel.mode),fighters:[],effects:[],particles:[],bullets:[],
@@ -286,7 +286,9 @@ function deck(c,w,h,r,dt,age){
   c.scale(z,z);c.translate(-r.x,-r.y);
   const time=g.calm?0:g.time;
   g.sky=voyage(g);
-  if(g.mode==="dm2")drawHall(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  const indoor=g.mode==="dm2"||g.mode==="pit";
+  if(g.mode==="pit")g.drawPit(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  else if(g.mode==="dm2")drawHall(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   else if(g.grounded)g.renderWorld(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
   else if(g.room.temple){
     g.v2=!!g.renderWorld?.(c,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
@@ -324,12 +326,12 @@ function deck(c,w,h,r,dt,age){
   }
   g.control=g.objective;
   g.flags=g.mode==="ctf"?g.objective||[]:[];
-  if(!g.port&&g.mode!=="dm2")lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  if(g.mode!=="dm2")tideWater(c,g);
+  if(!g.port&&!indoor)lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
+  if(!indoor)tideWater(c,g);
   if(g.port){
     portArt(c,g,r.x-w/(2*z),r.y-h/(2*z),r.x+w/(2*z),r.y+h/(2*z));
     lightDeck(c,g,r.x-w/(2*z),r.y-h/(2*z),w/z,h/z);
-  }else if(!g.grounded&&g.mode!=="dm2")harbour(c,g,time);
+  }else if(!g.grounded&&!indoor)harbour(c,g,time);
   battleArt(c,g);
   if(g.weather){
     c.save();c.translate(r.x-w/(2*z),r.y-h/(2*z));c.scale(1/z,1/z);

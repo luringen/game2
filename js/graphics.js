@@ -24,6 +24,17 @@ export function graphics(game){
     return true;
   }).catch(error=>{failed(error);return false});
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
+  let pitReady,pitDraw,preview;
+  game.preparePit=()=>pitReady??=game.prepareWorld().then(async()=>{
+    preview=new Image();
+    preview.src="img/pit/preview.webp";
+    if(world)pitDraw=await world.preparePit();
+  }).catch(error=>{console.warn("Arena preview only",error);pitReady=null});
+  game.drawPit=function(c,x,y,w,h){
+    c.fillStyle="#091529";c.fillRect(x,y,w,h);
+    if(pitDraw)pitDraw(this,c,x,y,w,h);
+    else if(preview?.naturalWidth)c.drawImage(preview,0,0,this.room.width,this.room.height);
+  };
   game.renderWorld=function(c,x,y,w,h,art=this.room,originX=0,originY=0){
     if(!world||!art||!Number.isFinite(w+h))return false;
     // The Harbor uses the live, full-size lounge pass over its own water.
@@ -55,7 +66,7 @@ export function graphics(game){
   });
   let start=null,frames=0;
   return now=>{
-    const show=checkbox.checked&&game.place==="arena"&&(game.mode==="dm"||game.mode==="deck")&&!game.victory;
+    const show=checkbox.checked&&game.place==="arena"&&["dm","deck","pit"].includes(game.mode)&&!game.victory;
     if(stats.hidden===show)stats.hidden=!show;
     if(!show||document.hidden){start=null;return}
     if(start===null||now-start>2000){

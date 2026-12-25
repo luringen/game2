@@ -169,7 +169,8 @@ function initialize(canvas,gl,images,wick,dispose){
   const flash=loc("flash[0]"),flashColor=loc("flashColor[0]");
   const positions=new Float32Array(16),colors=new Float32Array(12);
   let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end;
-  const world={render,dispose,ship:null,prepareShip};
+  const world={render,dispose,ship:null,prepareShip,
+    preparePit:()=>import("./pit-pass.js").then(m=>m.makePit(gl))};
   function prepareShip(){
     // Complete static shadow passes during loading, before live play.
     if(active!=="hub")upload({kind:"hub"});

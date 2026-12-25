@@ -60,7 +60,7 @@ export function finalScore(c,g){
   if(!row)return;
   const win=r.winners.includes(row.id),color=r.draw?aqua:win?gold:"#ff6a5a";
   const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
-  const sub=["dm","dm2","deck"].includes(r.mode)?(r.mode==="dm2"?"DEATHMATCH2":"DEATHMATCH")+"   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
+  const sub=["dm","dm2","deck","pit"].includes(r.mode)?(r.mode==="dm2"||r.mode==="pit"?"DEATHMATCH 2":"DEATHMATCH")+"   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
     r.mode==="harbor"?"CAMPAIGN   /   "+row.objective+" GOLD SECURED":
     r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" PTS":

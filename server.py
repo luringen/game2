@@ -186,11 +186,17 @@ def wall_boxes(width=WORLD_W):
     )
 
 
-MODES = ("harbor","deck")
+MODES = ("harbor","deck","pit")
 # Combat rules are also exercised by the archived arena simulations.
 HERO_MODES = (*MODES,"dm","dm2")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
 HALL_W,HALL_H=HALL["width"],HALL["height"]
+PIT=json.loads(Path(__file__).with_name("js").joinpath("pit.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+
+def outside_pit(x,y,r):
+    cx,cy,rx,ry=PIT["rim"]
+    return ((x-cx)/(rx-r))**2+((y-cy)/(ry-r))**2>1
+
 WIDE = ("ctf", "hill")
 FORT_WIDTH = 2800
 FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPOTS)
@@ -198,7 +204,7 @@ FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPO
 HILL_PACKS = FORT_PACKS+((1400,982),)
 HILL_NORTH = FORT_PACKS+((1400,362),)
 def pack_spots(room):
-    if room["mode"] in ("harbor","dm2","deck"):return ()
+    if room["mode"] in ("harbor","dm2","deck","pit"):return ()
     if room["mode"]=="hill":return HILL_NORTH if room.get("north_pack") else HILL_PACKS
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
@@ -207,6 +213,7 @@ def arena_x(room):
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
+    if room["mode"]=="pit":return PIT["width"]
     if room["mode"]=="deck":return SHIP_RIGHT-SHIP_LEFT
     if room["mode"]=="dm2":return HALL_W
     if room['mode']=='dm':return DM_W
@@ -327,17 +334,20 @@ DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             *DM_TIMBER,*DM_HOOK_WALLS,*DM_BASTIONS,*platform_walls())
 
 def arena_height(room):
+    if room["mode"]=="pit":return PIT["height"]
     if room["mode"]=="deck":return SHIP_BOTTOM-SHIP_TOP
     if room["mode"]=="dm2":return HALL_H
     if room["mode"]=="harbor":return harbor.HEIGHT
     return DM_H if room["mode"]=="dm" else WORLD_H
 
 def spawns(room):
+    if room["mode"]=="pit":return PIT["spawns"]
     if room["mode"]=="deck":return DECK_SPAWNS
     if room["mode"]=="dm2":return HALL["spawns"]
     return DM_SPAWNS if room["mode"]=="dm" else SPAWNS
 
 def horizontal_limits(mode):
+    if mode=="pit":return 0,PIT["width"]
     if mode=="deck":return SHIP_LEFT,SHIP_RIGHT
     if mode=="dm2":return WALL,HALL_W-WALL
     if mode=="harbor":return 0,harbor.SIZE
@@ -351,8 +361,8 @@ def circle_hits(x, y, r, box):
     if len(box)==6:
         cx,cy,bw,bh,c,s=box
         dx,dy=x-cx,y-cy
-        if abs(dx)>bw/2+r or abs(dy)>bw/2+r:return False
         x,y=dx*c+dy*s,dy*c-dx*s
+        if abs(x)>bw/2+r or abs(y)>bh/2+r:return False
         bx,by=-bw/2,-bh/2
     else:
         bx, by, bw, bh = box
@@ -366,6 +376,8 @@ def circle_hits(x, y, r, box):
 FIELDS = {mode: (*wall_boxes(FORT_WIDTH), *pieces) for mode,pieces in COVER.items()}
 
 FIELDS["deck"]=DECK_COVER
+FIELDS["pit"]=tuple((x,y,w,h,math.cos(math.radians(a)),math.sin(math.radians(a)))
+                    for x,y,a,w,h in PIT["walls"])
 FIELDS["dm"]=DM_FIXED+CARGO
 FIELDS["dm2"]=((0,0,HALL_W,WALL),(0,HALL_H-WALL,HALL_W,WALL),
                (0,0,WALL,HALL_H),(HALL_W-WALL,0,WALL,HALL_H),
@@ -375,6 +387,7 @@ def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
 
 def room_blocked(room,x,y,r):
+    if room["mode"]=="pit" and outside_pit(x,y,r):return True
     if room["mode"]=="deck" and ship_contact(x,y,r):return True
     if room["mode"]=="dm" and outside_hull(x,y,r):return True
     return any(circle_hits(x,y,r,b) for b in blockers(room))
@@ -418,6 +431,7 @@ def repair_deck(room,now):
         refresh_deck(room)
 
 def point_blocked(x, y, r=16, mode="monster"):
+    if mode=="pit" and outside_pit(x,y,r):return True
     if mode=="deck" and ship_contact(x,y,r):return True
     if mode=="dm" and outside_hull(x,y,r):return True
     return any(circle_hits(x, y, r, box) for box in FIELDS.get(mode,BLOCKERS))
@@ -465,7 +479,7 @@ def set_level(player, level):
 
 
 def in_lagoon(x, y, r=0,mode="monster"):
-    if mode in ("dm","dm2","deck"):return False
+    if mode in ("dm","dm2","deck","pit"):return False
     for lx, ly, rx, ry in LAGOONS:
         dx = (x - lx) / (rx+r*.65)
         dy = (y - ly) / (ry+r*.65)
@@ -488,6 +502,7 @@ TYPES = {
     ".svg": "image/svg+xml",
     ".ico": "image/x-icon",
     ".webp": "image/webp",
+    ".bin": "application/octet-stream",
     ".json": "application/json",
 }
 
@@ -765,7 +780,7 @@ def combat_time(room,real=None):
     return real-.75*clamp(real-room["deadline"],0,3)
 
 def storm_tick(room,now):
-    if room["mode"] in ("harbor","dm2","deck"):return
+    if room["mode"] in ("harbor","dm2","deck","pit"):return
     remaining=room["deadline"]-now
     duration=75 if room["mode"]=="dm" else STORM_DURATION
     start=150 if room["mode"]=="dm" else (180 if remaining>duration else duration)
@@ -1362,6 +1377,8 @@ async def on_state(room, player, msg):
                                       old[1]+(player["y"]-old[1])*i/steps) for i in range(1,steps+1)):
                     player["x"],player["y"]=old
             elif room["mode"]=="deck" and off_ship(*position(player),RADIUS):
+                player["x"],player["y"]=old
+            elif room["mode"]=="pit" and outside_pit(*position(player),RADIUS):
                 player["x"],player["y"]=old
             elif room["mode"]=="dm" and outside_hull(*position(player),RADIUS):
                 player["x"],player["y"]=old
@@ -2068,7 +2085,7 @@ BOT_WEAPONS = {
 
 
 def walkable(x, y, mode="dm"):
-    if mode=="deck":return not point_blocked(x,y,RADIUS,mode)
+    if mode in ("deck","pit"):return not point_blocked(x,y,RADIUS,mode)
     lo,hi=horizontal_limits(mode)
     if not (lo+RADIUS <= x <= hi-RADIUS and WALL+RADIUS <= y <= arena_height({"mode":mode})-WALL-RADIUS):
         return False
@@ -2080,7 +2097,7 @@ def walkable(x, y, mode="dm"):
 
 
 navigation = Navigation(walkable)
-routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in (*WIDE,"dm2","deck")}
+routes = {mode:Navigation(lambda x,y,m=mode:walkable(x,y,m)) for mode in (*WIDE,"dm2","deck","pit")}
 
 
 def beast_path(x,y,mode="monster"):
@@ -2169,7 +2186,7 @@ def plan_bot(room, bot, now):
         bot["dodge_ready"] = now+heroes.dash_cd(bot["level"],bot["look"])
 
     supplies = []
-    if room["mode"] in ("dm","dm2","deck"):
+    if room["mode"] in ("dm","dm2","deck","pit"):
         for item in room["battle"].coins:
             if now<item["at"] or now>=item.get("expires",now+1):continue
             if item.get("heal"):
@@ -2361,6 +2378,9 @@ def respawn_spot(room,p):
                 distance-=165
             score=min(score,distance)
         return score
+    if mode=="pit":
+        safe=[spot for spot in spots if safety(spot)>=540]
+        if safe:return random.choice(safe)
     return max(random.sample(spots,len(spots)),key=safety)
 
 
@@ -2476,7 +2496,7 @@ def begin_match(room, mode, now):
 
 def _setup_match(room,mode,now):
     room.pop("portgame",None)
-    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck","pit") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["north_pack"]=False
@@ -2497,6 +2517,10 @@ def _setup_match(room,mode,now):
     room["result"] = None
     room["starting"] = False
     players = list(room["players"].values())
+    if mode=="pit":
+        # Pick one of three berths per quadrant. No adjacent starts.
+        pit_starts=[random.choice(PIT["spawns"][i:i+3]) for i in range(0,12,3)]
+        random.shuffle(pit_starts)
     for i, p in enumerate(players):
         p.pop("seat",None)
         p.update(brine=0,stun_end=0,vortex_safe=0,gate_at=0)
@@ -2507,7 +2531,7 @@ def _setup_match(room,mode,now):
         p["pending_shots"] = {}
         p["shot_ready"] = 0
         p["team"] = ("blue" if i % 2 == 0 else "red") if mode == "ctf" else ""
-        spots = TEAM_SPAWNS[p["team"]] if mode == "ctf" else HILL_START if mode=="hill" else spawns(room)
+        spots = pit_starts if mode=="pit" else TEAM_SPAWNS[p["team"]] if mode == "ctf" else HILL_START if mode=="hill" else spawns(room)
         spot = spots[i//2 if mode=="ctf" else i % len(spots)]
         p["x"], p["y"] = spot
         p["hp"] = 100
@@ -2591,7 +2615,7 @@ def final_score(room):
     winners={standings[0]["id"]} if standings else set()
     detail=""
     draw=False
-    if mode in ("dm","dm2","deck") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
+    if mode in ("dm","dm2","deck","pit") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
         title,winners,draw="Draw",set(),True
     if mode=="ctf":
         scores=room["ctf_score"]
@@ -2708,7 +2732,7 @@ def update_match(room, dt, now):
                     room["next_snap"]=now+.05
                     broadcast(room,snap_of(room))
                 return
-        if not room.get("portgame") and not room["overtime"] and real>=room["deadline"]+3:
+        if not room.get("portgame") and not room["overtime"] and real>=room["deadline"]+(0 if room["mode"]=="pit" else 3):
             rows=ranking(room)
             if room["mode"]=="hill" and len(rows)>1 and round(rows[0]["objective"],2)==round(rows[1]["objective"],2):
                 room.update(overtime=True,deadline=real+3600)
@@ -2735,7 +2759,7 @@ def update_match(room, dt, now):
                 broadcast(room,snap)
             return
         if now >= room["deadline"]:
-            room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150,"harbor":600}.get(room["mode"],MATCH_LEN))
+            room.update(phase="play", deadline=room["started"]+{"ctf":180,"hill":150,"harbor":600,"pit":PIT["seconds"]}.get(room["mode"],MATCH_LEN))
             storm_tick(room,now)
             if room.get("portgame"):room["battle"].now=now
             else:save_moment(room,now)

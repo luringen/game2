@@ -491,7 +491,7 @@ function header(c,h,w){
       panel(c,x+3,39,width-9,15,"#fa5974","#681636");
       text(c,"NEMESIS",x+width/2,47,10,"#fff",width-13);
     }
-    const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm"||h.mode==="dm2"||h.mode==="deck");
+    const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm"||h.mode==="dm2"||h.mode==="deck"||h.mode==="pit");
     text(c,r.name,tiny?x+width/2:x+width*.56,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-12:width*.52);
     if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width*.56,34,10,gold);
     text(c,r.monster?"☠":h.mode==="hill"||h.port?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);

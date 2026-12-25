@@ -1507,8 +1507,8 @@ class Arena:
                            base=KITS[key][0],cap=KITS[key][0],a=pi,brine=0,wall_end=0,alive=True)
                 reset(bot,True)
                 self.units.append(bot)
-        elif self.room["mode"] in ("dm2","deck"):
-            data=self.api.DECK if self.room["mode"]=="deck" else self.api.HALL
+        elif self.room["mode"] in ("dm2","deck","pit"):
+            data={"deck":self.api.DECK,"dm2":self.api.HALL,"pit":self.api.PIT}[self.room["mode"]]
             self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in data["heals"]]
         else:
             self.coins=[dict(x=x,y=y,at=0) for x,y in [self.api.DM_CENTER,*self.api.DM_CENTERS]]

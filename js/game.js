@@ -22,6 +22,7 @@ import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {hall} from "./grand-hall.js";
+import {pit} from "./pit.js";
 import {buildHall,drawHall,hallFire} from "./hall-art.js";
 import {hullContact,DM_X,DM_EDGE,DM_PAD,DM_PACKS,DM_LAGOONS,DM_SPAWNS,CARGO} from "./map.js";
 import {drawDoubloon,finishDeck,harbour,motion,rigging,signals} from "./tide.js";
@@ -61,7 +62,15 @@ const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
 const PACK_WAIT = 8;
 const RESPAWN_DELAY = 0.5;
-const isDeathmatch = mode => ["dm","dm2","deck"].includes(mode);
+const isDeathmatch = mode => ["dm","dm2","deck","pit"].includes(mode);
+
+function pitContact(x,y,r,actor){
+  const [cx,cy,rx,ry]=pit.rim;
+  const d=Math.hypot((x-cx)/(rx-r),(y-cy)/(ry-r));
+  if(d<=1)return false;
+  if(actor){actor.x=cx+(x-cx)/d;actor.y=cy+(y-cy)/d}
+  return true;
+}
 const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => !f.hero && f.level>=5 ? 815 : 740;
@@ -401,7 +410,7 @@ export class Game {
   }
 
   get pitchScale(){
-    return !this.input.touch&&(this.grounded||(this.mode==="dm"||this.mode==="dm2")&&!this.chase) ? .91 : 1;
+    return !this.input.touch&&(this.grounded||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
@@ -1559,7 +1568,7 @@ export class Game {
   }
 
   collectPacks() {
-    if(this.mode==="dm2"||this.mode==="deck")return; // Server-owned healing pickups only.
+    if(this.mode==="dm2"||this.mode==="deck"||this.mode==="pit")return; // Server-owned healing pickups only.
     if (this.online) {
       const f = this.player;
       if (!f || f.respawn > 0 || f.hp >= f.maxHp || !this.net) return;
@@ -1627,7 +1636,8 @@ export class Game {
   }
 
   spawnAwayFromCrowd() {
-    const spots=this.mode==="deck"||this.mode==="dm2"?(this.mode==="deck"?matchDeck:hall).spawns.map(([x,y])=>({x,y})):this.mode==="dm"?DM_SPAWNS:SPAWNS;
+    const data={deck:matchDeck,dm2:hall,pit}[this.mode];
+    const spots=data?data.spawns.map(([x,y])=>({x,y})):this.mode==="dm"?DM_SPAWNS:SPAWNS;
     let best = spots[0];
     let bestScore = -1;
     for (const spot of spots) {
@@ -1646,6 +1656,7 @@ export class Game {
   }
 
   randomOpenPoint() {
+    if(this.mode==="pit")return this.spawnAwayFromCrowd();
     for (let i = 0; i < 24; i++) {
       const x = WALL + 90 + Math.random() * (WORLD_W - WALL * 2 - 180);
       const y = WALL + 90 + Math.random() * (WORLD_H - WALL * 2 - 180);
@@ -1694,6 +1705,7 @@ export class Game {
       }
       if(this.place==="arena"&&this.mode==="dm")hullContact(ent.x,ent.y,ent.r,ent);
       if(this.grounded)shipContact(ent.x,ent.y,ent.r,ent);
+      if(this.mode==="pit"){pitContact(ent.x,ent.y,ent.r,ent);continue}
       if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
         [ent.x,ent.y]=ent.shore;
       }
@@ -1736,6 +1748,12 @@ export class Game {
     this.cargo=null;
     if(nextMode==="harbor"&&place==="arena"){
       buildPort(this);
+      return;
+    }
+    if(nextMode==="pit"&&place==="arena"){
+      this.preparePit?.();
+      this.blocks=this.baseBlocks=shotBlocks(nextMode);
+      this.room=pit;
       return;
     }
     this.packs.length=Math.min(4,this.packs.length);
@@ -2632,13 +2650,14 @@ export class Game {
     this.echoes = [];
     this.hooks = [];
     this.podiumRows = [];
-    if(this.mode==="dm"||this.grounded){this.items=[];this.coins=[];return}
+    if(this.mode==="dm"||this.mode==="pit"||this.grounded){this.items=[];this.coins=[];return}
     this.scatterCoins();
     this.items = PLATEAUS.map(p => ({id:p.id, ...itemPoint(p), kind:"power", wait:0}));
     this.items.push({id:"center", x:WORLD_W/2, y:WORLD_H/2, kind:"power", wait:0});
   }
 
   matchLeft() {
+    if(this.mode==="pit")return Math.max(0,pit.seconds-this.matchTime);
     if (this.phaseName === "podium") return Math.max(0, MATCH_LEN + PODIUM_LEN - this.matchTime);
     return Math.max(0, MATCH_LEN - this.matchTime);
   }
@@ -2743,7 +2762,7 @@ export class Game {
         const velocity=axis==="x"?"vx":"vy",old=g[axis];
         g[axis]+=g[velocity]*dt/steps;
         if(g.x<this.bounds.minX+8||g.x>this.bounds.maxX-8||g.y<this.bounds.minY+8||g.y>this.bounds.maxY-8||
-           (this.grounded?shipContact(g.x,g.y,8):((this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)))||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
+           (this.grounded?shipContact(g.x,g.y,8):this.mode==="pit"?pitContact(g.x,g.y,8):((this.mode==="dm"?hullContact(g.x,g.y,8):this.mode!=="dm2"&&!wideDeck(this.mode)&&inLagoon(g.x,g.y,8))||inPalm(g.x,g.y,8)))||this.blocks.some(b=>circleHitsBox(g.x,g.y,8,b))){
           g[axis]=old;
           g[velocity]*=-.86;
         }
@@ -3061,7 +3080,7 @@ export class Game {
     const ship=this.place==="arena"&&this.mode==="dm";
     let nearest=steps+1,anchor=true;
     for(const box of this.blocks){
-      const r=ship||this.grounded||box.noGrapple?7:4;
+      const r=ship||this.grounded||this.mode==="pit"||box.noGrapple?7:4;
       const x0=box.x-r-x,x1=x0+box.w+2*r,y0=box.y-r-y,y1=y0+box.h+2*r;
       if((!dx&&(x0>0||x1<0))||(!dy&&(y0>0||y1<0)))continue;
       const enter=Math.max(1,dx?(dx>0?x0:x1)/dx:1,dy?(dy>0?y0:y1)/dy:1);
@@ -3083,6 +3102,9 @@ export class Game {
         }
       }
     }else if(this.grounded&&shipContact(x+dx*(nearest-1),y+dy*(nearest-1),7))return null;
+    if(this.mode==="pit"){
+      for(let i=1;i<nearest;i++)if(pitContact(x+i*dx,y+i*dy,7)){nearest=i;anchor=true;break}
+    }
     if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
@@ -3347,7 +3369,7 @@ export class Game {
     if (msg.ctf) this.ctf = msg.ctf;
     for (const f of this.fighters) f.bounty = !this.chase && f.id === msg.bounty;
     this.podiumRows = msg.podium || [];
-    if (mode==="dm"||mode==="dm2"||mode==="deck") this.items.length=0;
+    if (isDeathmatch(mode)) this.items.length=0;
     else if (msg.items) this.applyServerItems(msg.items);
     if (COINS_ON && msg.coins) this.applyServerCoins(msg.coins);
     if (this.player && msg.ult === this.netId && msg.ultLeft > 0 && !this.hasUlt(this.player)) this.giveUlt(this.player);
@@ -3487,7 +3509,8 @@ export class Game {
     ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
-    const indoor=this.place==="arena"&&this.mode==="dm2";
+    const pitMatch=this.place==="arena"&&this.mode==="pit";
+    const indoor=pitMatch||this.place==="arena"&&this.mode==="dm2";
     const deathmatch=this.place==="arena"&&this.mode==="deck";
     const rearShift=deathmatch?matchDeck.rearShift:0;
     const inset = this.port||indoor?0:dm?WALL:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
@@ -3504,7 +3527,8 @@ export class Game {
     this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     if(this.grounded){
       this.renderWorld(ctx,left,top,2*halfW,2*halfH);
-    }else if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
+    }else if(pitMatch)this.drawPit(ctx,left,top,2*halfW,2*halfH);
+    else if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
     else if(this.room.temple){
       if(!this.v2)outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
     }
@@ -3620,7 +3644,7 @@ export class Game {
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
       f.matterLight=matterLight(this,f);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
-      if(indoor)hallFire(ctx,f,this,true);
+      if(indoor&&!pitMatch)hallFire(ctx,f,this,true);
       else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm,1284,304+rearShift);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
@@ -3648,7 +3672,7 @@ export class Game {
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
         }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
         if(this.port&&!f.hero?.hidden)backpack(ctx,this,f);
-        if(indoor)hallFire(ctx,f,this,false);
+        if(indoor&&!pitMatch)hallFire(ctx,f,this,false);
         else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm,1284,304+rearShift);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }

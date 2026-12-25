@@ -227,6 +227,45 @@ class BelowDeck(TestCase):
             asyncio.run(run())
 
 
+class ArenaDeathmatch(TestCase):
+    def setUp(self):
+        room=self.room=server.fresh_room()
+        self.p=server.new_player(room,"one","guest",server.MAP_BUTTONS["riviera"],look="jarl")
+        room["players"]["one"]=self.p
+        asyncio.run(server.on_mode(room,self.p,dict(mode="pit")))
+        self.assertEqual(room["proposal"],"pit")
+        server.resolve_invite(room,server.time.monotonic())
+        self.start=room["started"]
+        server.update_match(room,.03,self.start)
+
+    def test_round_and_spawns(self):
+        room=self.room
+        self.assertEqual(room["mode"],"pit")
+        positions=[server.position(p) for p in room["players"].values()]
+        self.assertEqual(len(set(positions)),4)
+        self.assertEqual({server.PIT["spawns"].index(list(pos))//3 for pos in positions},set(range(4)))
+        self.assertEqual(room["deadline"]-self.start,60)
+        server.update_match(room,.03,self.start+59.99)
+        self.assertEqual(room["phase"],"play")
+        server.update_match(room,.01,self.start+60)
+        self.assertEqual(room["phase"],"score")
+
+    def test_cover_and_health(self):
+        sim=self.room["battle"]
+        self.assertTrue(sim.blocked(320,1554,1))
+        for x,y,a,w,h in server.PIT["walls"]:
+            self.assertTrue(sim.blocked(x,y,1))
+        self.assertEqual(len(sim.coins),5)
+        center=server.PIT["heals"][0]
+        for x,y in server.PIT["spawns"]+server.PIT["heals"]:
+            self.assertFalse(sim.blocked(x,y,48),(x,y))
+            if [x,y]!=center:self.assertTrue(server.routes["pit"].route((x,y),center))
+        self.p.update(x=center[0],y=center[1],hp=30)
+        sim.tick(.05,self.start+.05)
+        self.assertEqual(self.p["hp"],75)
+        self.assertEqual(sim.coins[0]["at"],sim.now+15)
+
+
 class DeckDeathmatch(TestCase):
     def solo(self):
         room=server.fresh_room()

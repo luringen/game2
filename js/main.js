@@ -464,7 +464,7 @@ document.querySelector("#play").onclick=async()=>{
 };
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
-const modeNames={deck:"Deathmatch",harbor:"Campaign"};
+const modeNames={deck:"Deathmatch",pit:"Deathmatch 2",harbor:"Campaign"};
 modes.onpointerdown=e=>e.stopPropagation();
 modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
@@ -475,6 +475,7 @@ game.chooseMode=map=>{
   input.clear();
   modes.showModal();
   modes.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.mode==="pit")game.preparePit?.();
     game.net.send({t:"mode",map,mode:b.dataset.mode});
     modes.close();
   });
