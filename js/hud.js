@@ -437,8 +437,8 @@ function bar(c,h,w,height){
     const i=index-1; // Q/E/R keep their original art indices.
     const x=(index-3)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
     const dark=f.look.key==="king"&&!a.locked&&i>=0&&i<=4;
-    const ruby=f.look.key==="king"&&i===-1;
-    skillTile(c,a,i,x,y,h,ruby?"#ff1749":dark?"#ccd0f6":col);
+    const tide=f.look.key==="king"&&(i===-1||i===3&&!a.locked);
+    skillTile(c,a,i,x,y,h,tide?"#24efdb":dark?"#ccd0f6":col);
     if(a.timer){
       c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
       label(c,a.timer,x+16,y+19,15,"#fff9e2",27);

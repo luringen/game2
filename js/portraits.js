@@ -18,57 +18,16 @@ export function menuLoop(draw,once=false,fps=60){
 }
 
 export function animateTitle(form,calm){
-  const scene=form.querySelector(".night-sea");
-  let canvas=scene.querySelector("canvas");
-  const image=scene.querySelector("img");
-  for(let i=0;i<16;i++){
+  const lights=form.querySelector(".lanterns");
+  for(let i=0;i<10;i++){
     const spark=document.createElement("i");
-    spark.style.left=(53+Math.sin(i*28)*5)+"%";
-    spark.style.top=(73+Math.cos(i*17)*1.8)+"%";
-    spark.style.animationDuration=(4.6+i%4)+"s";
-    spark.style.animationDelay=-i*.93+"s";
-    scene.append(spark);
+    spark.style.left=(i%2?66+i*2:32-i*2)+"%";
+    spark.style.top=(35+i*6)+"%";
+    spark.style.animationDuration=(7+i%4)+"s";
+    spark.style.animationDelay=-i*1.63+"s";
+    lights.append(spark);
   }
-  let generation=0,stop;
-  async function sync(){
-    const id=++generation;
-    stop?.();
-    stop=null;
-    scene.classList.remove("live");
-    form.parentElement.classList.toggle("calm",calm.checked);
-    if(form.hidden||document.hidden||still.matches||calm.checked||!image.naturalWidth)return;
-    try{
-      if(canvas.transferControlToOffscreen&&window.Worker&&window.createImageBitmap){
-        const bitmap=await createImageBitmap(image);
-        if(id!==generation){bitmap.close();return}
-        // A transferred canvas cannot be reused after leaving the menu.
-        const fresh=canvas.cloneNode(false);
-        canvas.replaceWith(fresh);
-        canvas=fresh;
-        const surface=canvas.transferControlToOffscreen();
-        const worker=new Worker(new URL("./login-worker.js",import.meta.url),{type:"module"});
-        stop=()=>worker.terminate();
-        worker.onmessage=event=>{
-          if(id===generation)scene.classList.toggle("live",event.data);
-          if(!event.data)worker.terminate();
-        };
-        worker.onerror=()=>{worker.terminate();if(id===generation)scene.classList.remove("live")};
-        worker.postMessage({canvas:surface,image:bitmap},[surface,bitmap]);
-        return;
-      }
-      const {makeSea}=await import("./login-sea.js");
-      if(id!==generation)return;
-      const sea=makeSea(canvas,image);
-      if(!sea)return;
-      const cancel=menuLoop(t=>{
-        sea.draw(t);
-        scene.classList.add("live");
-      },false,30);
-      stop=()=>{cancel();sea.dispose()};
-    }catch(e){stop?.();console.warn("Using the still sea",e)}
-  }
-  image.addEventListener("load",sync);
-  new MutationObserver(sync).observe(form,{attributes:true,attributeFilter:["hidden"]});
+  const sync=()=>lights.hidden=calm.checked||still.matches||document.hidden;
   document.addEventListener("visibilitychange",sync);
   still.addEventListener("change",sync);
   calm.addEventListener("change",sync);
@@ -114,8 +73,8 @@ export async function shutters(host,swap){
     // Let the seal paint before loading the world. The swap awaits the
     // renderer, the selected rig and the server's welcome packet.
     const painted=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const pulse=gate.animate([{opacity:1},{opacity:1}],390);
-    sfx.sealMotion("sealed",pulse);
+    const pulse=gate.querySelector("i").getAnimations()[0]||gate.animate([],550);
+    sfx.sealMotion("sealed",pulse).catch(err=>console.warn("Seal sound unavailable",err));
     await Promise.all([pulse.finished,painted().then(swap).then(painted)]);
     await play("open",sides.map((door,i)=>door.animate([
       {transform:"translateX(0)"},{transform:"translateX("+(i?101:-101)+"%)"}

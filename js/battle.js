@@ -165,7 +165,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
 function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   let muzzle;
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
-  const color=slot==="seeker"?"#42ffe3":key==="king"?(slot==="r"?"#7063b2":"#ff1242"):special||kits[key]?.color||"#ff6748";
+  const color=slot==="seeker"?"#42ffe3":key==="king"?(slot==="r"?"#24efdb":"#187d78"):special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
   // Only bridge the first snapshot. Never change server hit detection or

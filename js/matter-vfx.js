@@ -22,7 +22,7 @@ export function prepareMatter(g,view,positionShot){
     if(!g.calm&&g.detail>0&&fx.fade>.01){
       const power=fx.fade*Math.min(1,fx.size/47);
       state.lights.push({x:fx.x,y:fx.y,vx:Math.cos(fx.a),vy:Math.sin(fx.a),
-        weapon:"matter",color:"#bc65ff",power,lens:fx.kind===0||fx.kind===2?power:0});
+        weapon:"matter",color:"#24efdb",power,lens:fx.kind===0||fx.kind===2?power:0});
     }
   }
 
@@ -72,7 +72,7 @@ export function matterLight(g,f){
     const k=s.power*(1-d/(s.radius||202));
     if(k<=best)continue;
     best=k;
-    const rgb=s.weapon==="element"?parseInt(s.color.slice(1),16):0;
+    const rgb=s.weapon==="element"||s.weapon==="matter"?parseInt(s.color.slice(1),16):0;
     light={x:dx/Math.max(25,d),y:dy/Math.max(25,d),
       red:k*(rgb?rgb>>16:203),green:k*(rgb?rgb>>8&255:94),blue:k*(rgb?rgb&255:294)};
   }

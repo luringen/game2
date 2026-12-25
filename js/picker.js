@@ -33,7 +33,7 @@ function paintSkills(f,details,guide){
     const pen=glyph.getContext("2d");
     pen.scale(2,2);
     const color=i<3?kits[look.key].color:i<5?"#ffda79":"#55ffe1";
-    const kingInk=i===0?"#ff1749":i<6?"#ccd0f6":color;
+    const kingInk=i===0||i===4?"#24efdb":i<6?"#ccd0f6":color;
     skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color);
     slot.title=a.key+" · "+a.name;
     slot.append(glyph,a.key);details.append(slot);

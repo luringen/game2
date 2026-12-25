@@ -183,7 +183,10 @@ void main(){
     float mark=(1.-smoothstep(.16,.87,abs(d-body.w)))*smoothstep(.21,.76,abs(local.y)/max(.1,d));
     light=vec3(.56,.39,.82)*mark;
   }
-  result=vec4(light*.25*fade,dark*fade);
+  // Preserve the plasma sheet's fine detail while matching the arm's teal emission.
+  float energy=max(light.r,max(light.g,light.b));
+  vec3 tide=mix(vec3(.10,.94,.86),vec3(.73,1.,.96),smoothstep(1.2,3.2,energy));
+  result=vec4(tide*energy*.22*fade,dark*fade);
 }`;
 export function makeMatterEmitter(gl){
   const program=link(gl,vertex,fragment);

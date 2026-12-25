@@ -91,10 +91,10 @@ function ring(c,r,color,width,end=tau){
 function shard(c,x,y,w,h,a,ruby=false){
   c.save();c.translate(x,y);c.rotate(a);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(0,h*.56);c.lineTo(-w,0);c.closePath();
-  c.fillStyle=ruby?"#85001c":"#661831";c.fill();stroke(c,ruby?"#ff1641":"#ff693b",.95);
+  c.fillStyle=ruby?"#010507":"#661831";c.fill();stroke(c,ruby?"#24beaf":"#ff693b",.95);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(-w*.5,h*.22);
-  c.fillStyle=ruby?"#ee0035":"#ff4435";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
-  stroke(c,ruby?"#ffd7e0":"#ffdc96",1.3);c.restore();
+  c.fillStyle=ruby?"#061f23":"#ff4435";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
+  stroke(c,ruby?"#75e9d8":"#ffdc96",1.3);c.restore();
 }
 
 export function riftAuras(c,g,view){
@@ -190,17 +190,18 @@ export function ghostWake(c,f,t){
   c.restore();
 }
 
-// Each ruby round trails its own split wake. Keep the primary tails shorter
+// Each cursed round trails its own split wake. Keep the primary tails shorter
 // than the gap between rounds, even while the facets roll in flight.
 export function rubyRound(c,x,y,angle,t,id){
   c.save();
   c.translate(x,y);c.rotate(angle);
   const len=54,width=6, phase=t*19+id*2;
   const wake=c.createLinearGradient(-len,0,6,0);
-  wake.addColorStop(0,"#69002200");wake.addColorStop(.5,"#ce001aa8");
-  wake.addColorStop(.9,"#ff0033");wake.addColorStop(1,"#ffe4ec");
+  wake.addColorStop(0,"#02141400");wake.addColorStop(.5,"#02070baf");
+  wake.addColorStop(.9,"#031014");wake.addColorStop(1,"#24efdb");
   c.globalCompositeOperation="lighter";
-  halo(c,-4,0,23,"#ff062caa","#a9001100");
+  halo(c,-4,0,20,"#24efdb71","#006b6300");
+  c.globalCompositeOperation="source-over";
   for(const sign of [-1,1]){
     const wing=sign*width*(1.15+.3*Math.sin(phase));
     c.beginPath();c.moveTo(6,0);

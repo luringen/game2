@@ -384,7 +384,7 @@ fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=
   // Leave Guest as the first submit button so Enter works without accounts.
   for(const el of form.querySelectorAll("#pass-label,#pass,#create,#save-name,#login"))el.remove();
   document.querySelector("#user-label").textContent="Guest name (optional)";
-  document.querySelector("#guest").classList.add("command");
+  nameInput.placeholder="Guest name (optional)";
   nameInput.required=false;
   nameInput.minLength=0;
   nameInput.autocomplete="off";

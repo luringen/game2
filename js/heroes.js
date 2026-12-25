@@ -327,7 +327,8 @@ export function heroEvent(g,m){
     return;
   }
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
-  const color=dark?"#6e66ac":(m.look??f?.look.key)==="king"&&m.slot==="a"?"#ff1242":k?.color||"#ffb274";
+  const beard=(m.look??f?.look.key)==="king";
+  const color=beard&&m.slot==="a"?"#187d78":beard&&m.slot==="r"&&!["darkfall","void"].includes(m.kind)?"#24efdb":dark?"#6e66ac":k?.color||"#ffb274";
   if(m.kind==="wraithCast"&&f){
     if(m.slot==="a"){
       f.swordAt=g.time;f.swordSide=-(f.swordSide||-1);f.swordAim=m.a;

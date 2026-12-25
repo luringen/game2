@@ -230,6 +230,8 @@ export class Sfx {
       this.brush(.2,4600,250,.44);
       for(const hz of [339,576,907])this.thump(hz,hz*.97,.5,.106);
       this.playEffect("latch",.8,{fadeAt:.26});
+      const rise=animation.effect.getTiming().duration*.00048;
+      this.brush(rise,380,2450,.24);
     }else{
       this.brush(.58,235,2850,.37);
       this.brush(.56,2450,180,.33,.06);
