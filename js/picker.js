@@ -9,7 +9,7 @@ import {menuLoop,still} from "./portraits.js";
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the deck, in preview pixels.
 const profiles={
-  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#b5a2f8",rim:"#d7d1ee",scale:7.35,ground:26,angle:1.55},
+  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#4dafff",rim:"#87cfff",scale:7.35,ground:26,angle:1.55},
   rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#b71f4a",rim:"#d8c6ce",scale:6.95,ground:24,angle:1.31},
   wick:{ready:()=>wickReady(),face:"wick",accent:"#e00d38",rim:"#ff2846",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
@@ -87,7 +87,6 @@ export function createShowcase(picker,lobby,calm,guide){
     const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
     portrait.src="img/"+profile.face+"-face.png";
-    if(key==="jarl")portrait.style.filter=tempestForms[0].portrait;
     portrait.alt="";portrait.draggable=false;
     const label=document.createElement("span");
     label.textContent=button.textContent;
@@ -100,7 +99,6 @@ export function createShowcase(picker,lobby,calm,guide){
       c.imageSmoothingQuality="high";
       if(key==="wick")portraits[key]=wickPortrait;
       c.drawImage(portraits[key],0,0,stamp.width,stamp.height);
-      stamp.style.filter=portrait.style.filter;
       stamp.setAttribute("aria-hidden","true");
       portrait.replaceWith(stamp);
     }).catch(()=>{});
@@ -219,8 +217,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
       firedAt:-20,grappleCd:0,angle:profile.angle,
       previewRim:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
-    if(look.key==="jarl")current.previewForm={...tempestForms[0],preview:true,
-      halo:"#9970ed",arc:"#ccbbff",core:"#f5f1ff"};
+    if(look.key==="jarl")current.previewForm=tempestForms[0];
     picker.querySelector("h1").textContent=look.name;
     picker.querySelector("#play").setAttribute("aria-label","Lock In · "+look.name);
     picker.style.setProperty("--aura",profile.accent);

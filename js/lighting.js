@@ -311,7 +311,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.launches=f.drawAt=f.lastPistol=f.matterAt=undefined;
     }
     if(tempest){
-      f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=f.arcTrail=undefined;
+      f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
       f.beamAt=f.beamRelease=undefined;
       f.archonFacing=a;
       f.restFade=null;

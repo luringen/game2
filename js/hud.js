@@ -78,16 +78,7 @@ function portraitArt(r){
   if(r.look.key==="wraith"&&wraithPortrait.naturalWidth)return wraithPortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
-  if(r.look.key==="jarl"&&tempestPortrait.naturalWidth){
-    const form=tempestForm(r);
-    if(!portraits.has(form)){
-      const art=document.createElement("canvas");art.width=art.height=192;
-      const pen=art.getContext("2d");pen.filter=form.portrait;
-      pen.drawImage(tempestPortrait,0,0,192,192);
-      portraits.set(form,art);
-    }
-    return portraits.get(form);
-  }
+  if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
   if(r.look.key==="ember"&&emberPortrait.naturalWidth)return emberPortrait;
   if(r.look.key==="wick"&&wickPortrait.width)return wickPortrait;
   if(r.look.key==="rift"&&riftPortrait.naturalWidth)return riftPortrait;

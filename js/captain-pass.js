@@ -11,6 +11,7 @@ precision highp float;
 uniform highp sampler2D depths;
 uniform sampler2D albedo;
 uniform bool showcase;
+uniform bool charged;
 in vec2 uv;
 out vec4 result;
 void main(){
@@ -21,6 +22,20 @@ void main(){
     vec2 d=vec2(.55)/vec2(textureSize(albedo,0));
     pixel=.25*pixel+.1875*(texture(albedo,uv+d)+texture(albedo,uv-d)
           +texture(albedo,uv+vec2(d.x,-d.y))+texture(albedo,uv+vec2(-d.x,d.y)));
+  }
+  if(charged){
+    // A compact blue-channel bloom threshold excludes silver and skin.
+    vec2 d=vec2(.0105);
+    vec3 hot=vec3(0.);
+    for(int i=0;i<8;i++){
+      float a=float(i)*.785398;
+      vec3 tap=texture(albedo,uv+d*vec2(cos(a),sin(a))*(i%2==0?.62:1.55)).rgb;
+      hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
+    }
+    pixel.rgb+=hot*.062;
+    pixel.a=min(1.,pixel.a+.012*hot.b);
+    vec3 excess=max(pixel.rgb-.74,0.);
+    pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
   }
   const vec2 stepXY=vec2(.004,.006);
   const vec2 dirs[8]=vec2[](vec2(1,0),vec2(.707,.707),vec2(0,1),vec2(-.707,.707),
@@ -69,10 +84,11 @@ export function link(gl,vs,fs){
   return program;
 }
 
-export function portraitPass(gl,size,program){
+export function portraitPass(gl,size,program,charged=false){
   const resolve=link(gl,screenVertex,screenFragment);
   gl.useProgram(resolve);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
+  gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
   const showcase=gl.getUniformLocation(resolve,"showcase");
   const buffer=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
@@ -86,7 +102,8 @@ export function portraitPass(gl,size,program){
     gl.framebufferTexture2D(gl.FRAMEBUFFER,point,gl.TEXTURE_2D,tex,0);
     return tex;
   }
-  const color=attachment(gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
+  const hdr=charged&&gl.getExtension("EXT_color_buffer_float");
+  const color=attachment(hdr?gl.RGBA16F:gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
   const depth=attachment(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT,gl.NEAREST);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Captain framebuffer");
   gl.useProgram(program);

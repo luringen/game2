@@ -1,5 +1,6 @@
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
-import {astral,soulFire} from "./astral.js";
+import {soulFire} from "./astral.js";
+import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {reaver,bloodBlades} from "./reaver.js";
@@ -152,21 +153,39 @@ void main(){
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
   if(storm.y==1.){
-    // Voidstorm's original ink and crystal facets are embedded in the albedo.
-    // Two matching currents move across the armour in bind space.
-    vec3 charge=tempestForm==3?vec3(1.,.55,.085):tempestForm==2?vec3(.055,.48,1.):vec3(.76,.88,1.);
-    float ink=smoothstep(.13,.41,base.b-base.g)*smoothstep(.33,.86,base.b);
-    float gem=smoothstep(.14,.37,base.b-base.r)*smoothstep(.32,.68,base.g);
-    float x=abs(rest.x),z=rest.z;
-    float plate=smoothstep(.18,.28,x)*smoothstep(.38,.51,z);
-    float curl=sin(28.*rest.y+storm.x*3.+sin(26.*z-5.*storm.x));
-    float flow=.5+.5*cos(30.*x-16.*z-5.3*storm.x+curl);
-    float pulse=.55+.19*sin(4.5*storm.x-7.*z)+.65*light.y;
-    vec3 violet=vec3(.48,.095,1.);
-    lit+=violet*ink*pulse*(.14+.27*flow)+gem*(charge*.55+violet*.35)*pulse;
-    lit+=violet*plate*(ink+rim*.36)*(.24+.78*flow*flow+.48*light.y);
-    lit+=charge*(1.-plate)*ink*smoothstep(.35,.76,base.g)*(.56+.48*light.y);
-    lit+=rim*(vec3(.12,.07,.29)+.13*light.y*charge);
+    // The exported mask is packed into the chroma of the colour atlas.
+    // Combine with metalness to keep the engraved fittings off the skin.
+    float x=abs(rest.x),z=rest.z,t=storm.x;
+    float value=dot(base,vec3(.26,.55,.19));
+    float hair=smoothstep(.48,.58,z)*smoothstep(.09,.31,base.g)
+              *(1.-smoothstep(.0,.097,base.r-base.b));
+    float flesh=smoothstep(.008,.102,base.r-base.g)*(1.-smoothstep(.02,.18,rm.y))
+               *smoothstep(.025,.24,z)*(1.-smoothstep(.0,.126,base.b-base.r));
+    float steel=smoothstep(.10,.43,rm.y)*smoothstep(.028,.24,value);
+    float diffuse=.57+.55*smoothstep(-.76,.86,key);
+    vec3 navy=vec3(.008,.016,.041)+value*vec3(.14,.36,.91);
+    vec3 silver=vec3(.71,.86,1.)*(.018+value*.93+.36*glint+.13*rim);
+    lit=mix(navy,silver,steel)*diffuse;
+    lit=mix(lit,base*vec3(.95,.90,.86)*diffuse,flesh);
+    lit=mix(lit,vec3(.89,.95,1.)*value*(.81+.50*diffuse)+.06*glint,hair);
+    float fresnel=rim*(.65+.35*N.y);
+    lit+=vec3(.06,.21,.53)*fresnel*(.66+.48*steel+.5*light.y);
+    float ink=smoothstep(.23,.51,base.b-base.g)*smoothstep(.36,.78,base.b);
+    float crystal=smoothstep(.36,.76,base.b)*smoothstep(.18,.50,base.r-base.g);
+    // Narrow sockets in the original head mesh. A broader blue penumbra
+    // falls across the lids, but stops before the silver fringe.
+    vec3 socket=(vec3(x,rest.y,z-.34*(x-.033))-vec3(.033,-.143,.805))/vec3(.023,.017,.009);
+    float eyes=exp(-dot(socket,socket));
+    float rune=max(ink,crystal);
+    float curl=sin(19.*rest.y+t*2.7+sin(25.*z-4.1*t));
+    float flow=.5+.5*cos(30.*x-19.*z-5.3*t+curl);
+    float pulse=.85+.14*sin(4.5*t-7.*z)+.58*light.y;
+    vec3 charge=tempestForm==2?vec3(.006,.44,1.52):tempestForm==3?vec3(.024,.68,1.2):vec3(.028,.51,1.54);
+    lit=mix(lit,navy*.46,rune);
+    lit+=rune*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
+    lit+=eyes*vec3(.04,1.22,3.8)*pulse+sqrt(eyes)*vec3(0.,.16,.65);
+    lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x);
+    base=navy;
   }else if(storm.y==5.){
     float azure=smoothstep(.12,.45,base.b-base.r);
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
@@ -407,7 +426,8 @@ export async function makeCaptain(hero,game){
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
     gl.bufferData(gl.UNIFORM_BUFFER,130*64,gl.DYNAMIC_DRAW);
   }
-  const pass=portraitPass(gl,canvas.width,program);
+  const pass=portraitPass(gl,canvas.width,program,hero==="tempest");
+  const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
@@ -517,7 +537,9 @@ export async function makeCaptain(hero,game){
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
-    const tick=Math.floor(t*120+phase);
+    // Reuse the resolved HDR image for stationary Tempest practice targets.
+    // Player and combat frames bypass the cache, even on high-refresh screens.
+    const tick=Math.floor(t*(current?30:120)+phase);
     let cached=trainingFrames.get(f);
     if(!idle||!cached||cached.tick!==tick||cached.form!==form||Math.abs(cached.angle-a)>.001){
       // Resolve the existing 1024px skinning pass at native size for the
@@ -547,6 +569,7 @@ export async function makeCaptain(hero,game){
       if(profile.pistol)gl.uniform1f(submerge,drop);
       pass.begin(zoom);
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
+      if(current&&!f.fallen)current(f,motion,a,game.calm);
       if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power);
       if(clasp){
         gl.uniform2f(storm,t,6);
@@ -587,7 +610,6 @@ export async function makeCaptain(hero,game){
     }
     c.translate(0,-29*leap);
     if(lantern)soulFire(c,motion,f,false,game.calm);
-    if(form)astral(c,motion,false,game.calm,form,f);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,motion,a,game.calm?0:t,false);
     if(profile.pistol){
@@ -610,7 +632,6 @@ export async function makeCaptain(hero,game){
     }
     if(armed)reaver(c,f,motion,a,game.calm?0:t,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
-    if(form)astral(c,motion,true,game.calm,form,f);
     c.restore();
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;

@@ -45,7 +45,7 @@ fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
 for(const [row,key] of ["jarl","jet","astra","echo","brine","dredge"].entries())
   crew[key].row=row;
 Object.assign(crew.brine,{cloth:"#172c53",body:"#88ccff",accent:"#ffcf77",skin:"#bf8360"});
-Object.assign(crew.jarl,{name:"Tempest",body:"#759eff",cloth:"#452366",skin:"#6468c4",floating:true});
+Object.assign(crew.jarl,{name:"Tempest",body:"#45b9ff",cloth:"#07142e",accent:"#b0c9df",skin:"#ca8b78",floating:true});
 Object.assign(crew.jet,{body:"#aeed29",cloth:"#313226",skin:"#91ba25"});
 Object.assign(crew.astra,{name:"Shellwind",body:"#45e0ca",cloth:"#182e55",skin:"#75a647"});
 Object.assign(crew.echo,{name:"Sable",body:"#cd5898",cloth:"#451c59",skin:"#392d40",boot:"#221927"});

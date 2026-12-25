@@ -8,7 +8,6 @@ import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rif
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
-import {tempestForm} from "./tempest-forms.js";
 import {releaseTime} from "./sovereign.js";
 import {paintTemple} from "./temple.js";
 import {nightInlay,paintFittings} from "./night-deck.js";
@@ -1975,7 +1974,7 @@ const kitTrim={
   tick:["#bb7743","#38231d","#ffbf59","#5affd8",.95,"buckle"],
   jet:["#879839","#242931","#b6ff36","#acca62",.92,"lace"],
   dredge:["#d79953","#473032","#fbd683","#66e0d3",1.13,"plate"],
-  jarl:["#91bcff","#35206e","#ffe094","#a2eeff",1.1,"gem"],
+  jarl:["#61bcff","#0b214c","#b0c9df","#a2eeff",1.1,"gem"],
   wick:["#ff1745","#151018","#ad8090","#ffccd7",.96,"gem"]
 };
 const highBoot=new Path2D("M-4 -5 Q-1 -6 3 -5 L4 -2 Q7 -1 6 2 Q5 5 -4 4 Q-6 3 -5 0Z");
@@ -2658,8 +2657,6 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }
   }else{
-    // Keep the illustrated fallback recognisable while WebGL loads.
-    if(look.key==="jarl")ctx.filter=tempestForm(f).portrait;
     if(f.hero?.stepLeft||f.hero?.diveLeft)ctx.filter="brightness(0)";
     if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
     if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);

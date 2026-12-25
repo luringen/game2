@@ -1,0 +1,226 @@
+import {link} from "./captain-pass.js";
+
+// One batch of depth-tested swept strips. Start, end and quadratic bend are
+// in the same camera basis as the skinned mesh, including depth. Both forks
+// sample the parent spine before splitting, so they cannot drift apart.
+const vertex=`#version 300 es
+layout(location=0) in vec4 root;
+layout(location=1) in vec4 tip;
+layout(location=2) in vec4 curve;
+layout(location=3) in vec4 params;
+uniform float time;
+out vec2 uv;
+out vec4 style;
+float hash(float n){return fract(sin(mod(n,623.17))*4375.21);}
+float noise(float x){
+  float n=floor(x),k=fract(x);
+  return mix(hash(n),hash(n+1.),k*k*(3.-2.*k));
+}
+vec3 path(float u){
+  vec3 p=mix(root.xyz,tip.xyz,u);
+  float seed=params.x;
+  vec3 bend=curve.xyz;
+  float scale=4.*u*(1.-u);
+  float t=time*6.+seed;
+  vec3 r=vec3(noise(t+u*5.),noise(t*.81-u*6.),noise(t+u*6.+17.))-.5;
+  r+=.45*(vec3(noise(3.*t+u*15.),noise(t*2.-u*18.),noise(t-u*16.))-.5);
+  return p+scale*(bend+params.y*r);
+}
+void main(){
+  float s=float(gl_VertexID/2)/18.;
+  float side=float(gl_VertexID%2)*2.-1.;
+  float u=mix(params.z,params.w,s);
+  vec3 p=path(u);
+  float fork=curve.w;
+  vec2 dir=normalize(tip.xy-root.xy+vec2(.0001));
+  vec2 perp=vec2(-dir.y,dir.x);
+  // Fork origins share both the displacement and depth of their parent.
+  p.xy+=fork*s*(perp+dir*.27);
+  float w=root.w*(1.-.52*s);
+  p.xy+=side*perp*w*(.23+.77*sqrt(max(0.,4.*s*(1.-s))));
+  gl_Position=vec4(p.xy/2.5,-p.z/4.,1.);
+  uv=vec2(s,side);
+  style=vec4(params.x,root.w,tip.w,params.y);
+}`;
+const fragment=`#version 300 es
+precision highp float;
+in vec2 uv;
+in vec4 style;
+uniform float time;
+out vec4 pixel;
+void main(){
+  float seed=style.x;
+  float x=uv.x;
+  float w=abs(uv.y);
+  float noise=sin(x*14.+time*5.+seed+sin(x*24.-time*6.));
+  float width=style.y;
+  float haze=smoothstep(.075,.145,width);
+  float envelope=smoothstep(0.,.16,x)*(1.-smoothstep(.72,1.,x));
+  float a=abs(uv.y+.095*noise);
+  float hot=exp(-a*a*100.);
+  float plasma=exp(-a*a*12.);
+  float vapor=exp(-w*w*3.)*(.76+.24*noise);
+  float flicker=.84+.16*sin(seed*4.+time*7.+x*3.);
+  vec3 ion=vec3(.008,.165,1.)*vapor*.68+vec3(.02,.53,1.35)*plasma+vec3(.84,1.35,1.55)*hot;
+  vec3 mist=vec3(.006,.17,.92)*vapor;
+  float k=envelope*flicker*(1.-smoothstep(.75,1.,w));
+  float gain=style.z;
+  pixel=vec4(mix(ion,mist,haze)*k*gain,min(.85,k*gain*mix(plasma*.43,vapor*.18,haze)));
+}`;
+
+const add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z];
+const none=[0,0,0];
+const capacity=112, stride=16;
+
+export function stormCurrent(gl,body,anchors){
+  const program=link(gl,vertex,fragment),time=gl.getUniformLocation(program,"time");
+  const vao=gl.createVertexArray(),buffer=gl.createBuffer();
+  const data=new Float32Array(stride*capacity);
+  const keys=Object.keys(anchors);
+  const limbs=["Right","Left"].map((side,i)=>({
+    sign:i?1:-1,hand:keys.indexOf(side+"Hand"),elbow:keys.indexOf(side+"ForeArm"),
+    knee:keys.indexOf(side+"Leg"),toe:keys.indexOf(side+"ToeBase")
+  }));
+  const chest=keys.indexOf("Spine2"),waist=keys.indexOf("Hips");
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
+  for(let i=0;i<4;i++){
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i,4,gl.FLOAT,false,stride*4,i*16);
+    gl.vertexAttribDivisor(i,1);
+  }
+  gl.bindVertexArray(null);
+  const trails=new WeakMap();
+  return (f,m,a,calm)=>{
+    const t=calm?0:m.clock,cos=Math.cos(a),sin=Math.sin(a);
+    const boost=m.power,run=calm?0:Math.min(1,f.gait||0);
+    const dx=(f.walkX||0)*run,dy=(f.walkY||0)*run;
+    const pulse=.87+.1*Math.sin(t*3.1)+.09*Math.sin(t*5.7)+.42*boost;
+    let used=0;
+    function project([x,y,z]){
+      const fwd=x*cos+y*sin;
+      return [x*sin-y*cos,.875*z+.484*fwd,.484*z-.875*fwd];
+    }
+    function joint(i,x=0,y=0,z=0){
+      const o=i*16,p=m.pose,b=anchors[keys[i]];
+      x+=b[0];y+=b[1];z+=b[2];
+      return project([0,1,2].map(j=>p[o+j]*x+p[o+4+j]*y+p[o+8+j]*z+p[o+12+j]));
+    }
+    function strip(from,to,arc,width,gain,seed,rough=.052,fork=0){
+      if(gain<.01||used>=capacity)return;
+      const i=used++*stride;
+      data.set(from,i);data.set(to,i+4);data.set(arc,i+8);
+      data[i+3]=width;data[i+7]=gain;data[i+11]=fork;
+      data[i+12]=seed;data[i+13]=rough;data[i+14]=fork?.35:0;data[i+15]=fork?.79:1;
+    }
+    function bolt(from,to,arc,width,gain,seed,fork){
+      strip(from,to,arc,width,gain,seed,.09);
+      if(fork)strip(from,to,arc,width*.64,gain*.72,seed,.09,fork);
+    }
+    function fog(at,r,gain,seed){
+      strip(add(at,0,-r,.015),add(at,0,r,.015),none,r,gain,seed,.042);
+    }
+    const shoulders=m.shoulders.map(v=>project(v.p));
+    const torso=joint(chest),hip=joint(waist);
+    const back=joint(chest,0,.24,.14);
+    const surge=Math.pow(.5+.5*Math.sin(3.43*t+1.9*Math.sin(1.34*t)),5);
+    fog(add(torso,0,0,-.17),.64,.31*pulse,93);
+    fog(add(hip,0,-.02,-.22),.55,.18*pulse,46);
+    if(!calm&&surge+.4*boost>.12){
+      for(let i=0;i<2;i++){
+        const s=i?1:-1;
+        bolt(shoulders[i],back,[.03*s,.095,.044],.049,surge+.35*boost,56+i,.095*s);
+      }
+    }
+    if(boost>.21&&Math.hypot(m.hands[0].x-m.hands[1].x,m.hands[0].y-m.hands[1].y)<16){
+      bolt(project(m.hands[0].p),project(m.hands[1].p),[0,.074,.12],.049,boost*.64,58,.075);
+    }
+    // Small sections of winding current at different heights, never a shell.
+    for(let i=0;i<4;i++){
+      const p=t*(i%2?1.82:-1.55)+i*4.25;
+      const r=.36+.12*Math.sin(i+1.8*t),z=.53-i*.25;
+      const at=q=>joint(waist,r*Math.cos(q),.32*Math.sin(q),z+.095*Math.sin(q*2.+t));
+      const from=at(p),to=at(p+1.33),mid=at(p+.69);
+      const bend=mid.map((v,k)=>v-(from[k]+to[k])*.5);
+      strip(from,to,bend,.054,.21*pulse,70+i,.057);
+      strip(from,to,bend,.135,.16*pulse,70+i,.084);
+    }
+    for(let i=0;i<2;i++){
+      const {sign,hand,elbow,knee,toe}=limbs[i];
+      const palm=project(m.hands[i].p),guard=shoulders[i],fore=joint(elbow),ankle=joint(toe,0,-.05,-.03);
+      const power=m.energy[i];
+      const seed=i*17.67,beat=.7+.3*Math.sin(t*4.73+seed);
+      // Rising filaments sit above the armour. The longer tails lag behind
+      // movement in world direction, independently of the aiming direction.
+      fog(guard,.29,.77*pulse,seed);
+      for(let j=0;j<3;j++){
+        const k=t*3.12+j*2.094;
+        const u=.5+.5*Math.sin(k);
+        const start=add(guard,sign*.066*(j-1),.01,.018);
+        const end=add(guard,sign*(.052+.11*Math.cos(k)+.055*u)-dx*.32,.135+.205*u+dy*.17,-.04+.07*Math.cos(k));
+        const curl=[sign*(.071*Math.sin(k)+.038),.028,.051*Math.cos(k)];
+        strip(start,end,curl,.11,.44*pulse,32+j,.108);
+        bolt(start,end,curl,.048,(.31+.27*u)*pulse,32+j,j===1?.074*sign:0);
+      }
+      if(run>.12)strip(guard,add(guard,-dx*.72,dy*.54+.12,dy*.34),[0,.13,-.1],.063,run*.45,39+i,.11);
+      fog(palm,.205+.058*power,.97+.4*power,17+i);
+      fog(add(palm,0,0,.087),.16,.52+.84*power,seed+7);
+      bolt(fore,palm,[sign*.082,0,.105],.041,.51+.42*power,seed,.07*sign);
+      bolt(guard,fore,[sign*.08,.03,.085],.038,beat*.49+.2*boost,18+seed,-.06*sign);
+      for(let j=0;j<3;j++){
+        const k=seed+j*2.09+4.4*t;
+        const finger=joint(hand,sign*(-.014+.052*(j-1)),-.04,-.187);
+        const edge=add(palm,Math.cos(k)*.148,Math.sin(k)*.153,.086);
+        bolt(finger,edge,[.045*Math.sin(k),.058*Math.cos(k),.053],.037,.61+.55*power,k*.17);
+      }
+      const leg=joint(knee,sign*.084,0,.03);
+      bolt(leg,ankle,[.069*sign,.027,.047],.038,beat*.24+.24*boost,seed+6);
+      const height=ankle[1]*.875+ankle[2]*.484;
+      const planted=run*Math.min(1,Math.max(0,(-.79-height)*9));
+      if(planted>.15){
+        const ground=add(ankle,0,-.015,.035);
+        bolt(ground,add(ground,-dx*.26+sign*.116,dy*.14,-.018),[0,.046,0],.042,planted*.58,seed+3,.048);
+      }
+      if(!calm){
+        for(let j=0;j<(f.restingDummy?3:8);j++){
+          const phase=(j*.618+seed+t*(.61+.083*(j%4)))%1;
+          const angle=seed+j*3.47+phase*2.5;
+          const source=j%3===0?guard:j%3===1?palm:leg;
+          const p=add(source,.16*Math.cos(angle)-dx*.33*phase,.38*phase+.05*Math.sin(angle),.14*Math.sin(angle));
+          strip(p,add(p,.013*sign,.035+.037*phase,0),none,.013,.88*Math.sin(phase*Math.PI)*pulse,j,.004);
+        }
+      }
+      // Retain a fixed number of actual hand samples, including the actor's
+      // movement. Reset history at teleports or when the clock is rewound.
+      if(!calm&&!f.restingDummy){
+        let ring=trails.get(f);
+        if(!ring){
+          ring=[0,1].map(()=>({at:0,points:Array.from({length:10},()=>({t:-100}))}));
+          trails.set(f,ring);
+        }
+        const trail=ring[i],points=trail.points;
+        let from=palm;
+        for(let j=1;j<=points.length;j++){
+          const h=points[(trail.at+points.length-j)%points.length],age=t-h.t;
+          if(age<0||age>.109||Math.abs(h.x-f.x)+Math.abs(h.y-f.y)>100)break;
+          const to=add(h.p,(h.x-f.x)/37.44,(f.y-h.y)/37.44,0);
+          const k=(1-age/.109)*Math.max(h.power,power,run*.25);
+          strip(from,to,none,.04+.032*k,.57*k,8+i,.018);
+          from=to;
+        }
+        const prev=points[(trail.at+points.length-1)%points.length];
+        if(t-prev.t>=.011||t<prev.t){
+          const h=points[trail.at];h.p=palm;h.x=f.x;h.y=f.y;h.t=t;h.power=power;
+          trail.at=(trail.at+1)%points.length;
+        }
+      }
+    }
+    gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,used*stride);
+    gl.uniform1f(time,t);
+    gl.depthMask(false);gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,38,used);
+    gl.disable(gl.BLEND);gl.depthMask(true);gl.bindVertexArray(null);gl.useProgram(body);
+  };
+}

@@ -3,7 +3,7 @@
 const cache=new Map();
 const lengths={pistol:32,ak:43,shell:37,arc:41,sniper:53};
 const finishes={
-  jarl:["#201636","#494698","#59d7ff","#ffe480"],
+  jarl:["#07112a","#153d80","#59d7ff","#bbd5ed"],
   jet:["#203931","#778b31","#baff19","#ecffba"],
   astra:["#192649","#137972","#ffca4b","#fff2b0"],
   tick:["#332325","#076c68","#ffd05c","#a7ffeb"],
