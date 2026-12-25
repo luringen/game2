@@ -7,58 +7,7 @@ import {reaver,bloodBlades} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
-// Smooth capsule clearance for the five skinned hem panels. The bones
-// supply the swing, this last constraint catches the toe on high kicks.
-const coatConstraints=`
-uniform vec3 leg[6];
-uniform float bladeDraw;
-void deflect(inout vec3 p,vec3 a,vec3 b,float radius,vec3 away,float weight){
-  vec3 axis=b-a;
-  vec3 origin=a+axis*clamp(dot(p-a,axis)/max(dot(axis,axis),.0001),0.,1.);
-  vec3 delta=p-origin;
-  float d=length(delta);
-  if(d>=radius+.032)return;
-  // Bias deep contacts to the outside of the coat rather than allowing
-  // individual vertices to flip between opposite sides of the shin.
-  float inside=1.-smoothstep(.0,radius,d);
-  vec3 dir=normalize(delta+away*inside*max(.016,radius-dot(delta,away)));
-  float shift=max(radius-d,0.)+.008*pow(max(0.,1.-abs(radius-d)/.032),2.);
-  p=mix(p,origin+dir*(d+shift),weight);
-}
-void drape(inout vec3 p,vec3 bindPos){
-  // 116..125 are the original coat chains, front sash excluded.
-  float cloth=dot(weight,step(vec4(116.),bone)*(1.-step(vec4(126.),bone)));
-  float w=smoothstep(.15,.64,cloth)*(1.-smoothstep(-.26,-.12,bindPos.z));
-  // The upper belt panels have mostly pelvis weights. Keep the cloth
-  // under the crossguards while holstered, leaving the buckle untouched.
-  float belt=bladeDraw>=0.?1.-smoothstep(.0,.52,bladeDraw):0.;
-  belt*=smoothstep(.15,.64,cloth+dot(weight,vec4(equal(bone,vec4(0.)))));
-  belt*=smoothstep(.12,.21,abs(bindPos.x))*(1.-smoothstep(.0,.085,bindPos.z));
-  if(w<=0.&&belt<=0.)return;
-  vec3 outwards=normalize(mat3(joints[0])*vec3(bindPos.x*3.,.46,.65));
-  for(int i=0;i<2;i++){
-    deflect(p,leg[3*i],leg[3*i+1],.132,outwards,w);
-    deflect(p,leg[3*i+1],leg[3*i+2],.145,outwards,w);
-    if(bladeDraw>=0.){
-      mat4 blade=joints[128+i];
-      vec3 grip=blade[3].xyz, axis=blade[2].xyz;
-      // Route the trailing hem between the sheathed swords. A radial
-      // constraint alone can flip a whole panel to the far side of a blade.
-      if(bladeDraw<1.){
-        vec3 side=joints[0][0].xyz*(i==0?-1.:1.);
-        float u=clamp(dot(p-grip,axis),0.,1.);
-        vec3 v=p-grip-axis*u;
-        float back=smoothstep(-.26,-.04,dot(v,joints[0][1].xyz));
-        float fold=max(0.,dot(v,side)+.135);
-        float guard=1.-smoothstep(.19,.27,abs(dot(v,blade[0].xyz)));
-        float tuck=clamp(dot(v,side)+.085,0.,.08)*guard*belt;
-        p-=side*max(tuck,fold*back*w*(1.-bladeDraw));
-      }
-      deflect(p,grip+.13*axis,grip+.90*axis,.123,-outwards,w);
-    }
-  }
-}`;
-const vertex=(largeRig,coat)=>`#version 300 es
+const vertex=largeRig=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -75,7 +24,6 @@ out vec3 rest;
 uniform float handJoint;
 out float handWeight;
 uniform vec2 storm;
-${coat?coatConstraints:""}
 
 void main(){
   mat4 skin=mat4(0.);
@@ -90,7 +38,6 @@ void main(){
     local+=w*vec3(.026*sin(phase),.021*cos(phase),.018*sin(phase*.8));
   }
   vec3 p=(skin*vec4(local,1.)).xyz;
-  ${coat?"if(storm.y==0.)drape(p,local);":""}
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
@@ -208,10 +155,16 @@ void main(){
     lit+=vec3(.32,.23,.09)*glint*smoothstep(.16,.43,base.r-base.b);
   }else if(storm.y==4.){
     float lava=smoothstep(.22,.62,base.r-base.b)*smoothstep(.15,.55,base.r);
-    lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
+    // Ember Sentinel's molten scales live on the mesh so a hand behind
+    // the face or torso cannot project a bright disc over the silhouette.
+    float claws=smoothstep(.31,.41,abs(rest.x))*(1.-smoothstep(.10,.31,rest.z));
+    float flow=.5+.5*sin(storm.x*5.+rest.z*24.+3.*sin(rest.y*19.-storm.x*3.));
+    float fissure=smoothstep(.23,.71,base.g)*smoothstep(.09,.34,base.r-base.b);
+    lit+=lava*vec3(.16,.049,.008)*(.74+.24*flow+light.y);
+    lit+=claws*(.14*rim+fissure+.23*lava)*(.21+.21*flow+.64*light.y)*vec3(1.,.51,.06);
     lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y==-1.){
-    // Emberfang: keep the engraved fuller and drive emission from the
+    // Tide Reaver: keep the forged edge and drive emission from the
     // original inlay, with a second travelling band in blade space.
     float vein=smoothstep(.07,.38,base.r-max(base.g,base.b));
     float brass=smoothstep(.03,.24,base.g-base.b);
@@ -434,9 +387,9 @@ export async function makeCaptain(hero,game){
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.warlord||profile.rogue;
-  const program=link(gl,vertex(large,profile.warlord),fragment);
-  // The full SmartRig and both blade sockets exceed the portable vertex
-  // uniform limit. One 8.125 KiB block fits even WebGL2's minimum size.
+  const program=link(gl,vertex(large),fragment);
+  // Share the skinning palette with the blood ribbons. The largest rig
+  // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
   if(palette){
     gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
@@ -487,9 +440,7 @@ export async function makeCaptain(hero,game){
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
-  const bladeDraw=gl.getUniformLocation(program,"bladeDraw");
-  const legs=profile.warlord?gl.getUniformLocation(program,"leg[0]"):null;
-  const enchant=profile.warlord?bloodBlades(gl):null;
+  const enchant=profile.warlord?bloodBlades(gl,keys.length):null;
   const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const phased=gl.getUniformLocation(program,"phased");
@@ -511,7 +462,7 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    // Both Emberfang instances use the socket matrices after the body palette.
+    // Both Tide Reaver instances use the socket matrices after the body palette.
     if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,p.instances);
     else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
@@ -579,8 +530,6 @@ export async function makeCaptain(hero,game){
       if(form)gl.uniform1i(formLocation,form.id);
       if(enchant){
         gl.uniform1i(blood,f.hero?.blood>0?1:0);
-        gl.uniform1f(bladeDraw,f.unarmed?-1:motion.draw);
-        gl.uniform3fv(legs,motion.capsules);
       }
       if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
       if(profile.pistol)gl.uniform1f(shadowform,glide);
@@ -662,16 +611,6 @@ export async function makeCaptain(hero,game){
       const flare=c.createRadialGradient(0,0,0,0,0,r);
       flare.addColorStop(0,profile.pistol?"#fff1f7":"#fff4bb");flare.addColorStop(.26,profile.pistol?"#ff073de3":"#62eaffb0");
       flare.addColorStop(1,profile.pistol?"#a5002100":"#1997ff00");
-      c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
-      c.restore();
-    }
-    if(profile.casting&&!f.unarmed){
-      c.save();c.translate(tip.x,tip.y);
-      const r=6+power*6+Math.sin(t*7);
-      c.globalAlpha=.72+.25*Math.sin(a);
-      const flare=c.createRadialGradient(0,0,0,0,0,r);
-      flare.addColorStop(0,"#fff495");flare.addColorStop(.24,"#ff901a");
-      flare.addColorStop(1,"#ff300000");
       c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
       c.restore();
     }

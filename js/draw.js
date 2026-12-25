@@ -2657,7 +2657,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
         cast.origin={x:m.e+m.a*p.x+m.c*p.y,y:m.f+m.b*p.x+m.d*p.y};
       }
     }
-    if(f.shotView&&f.muzzle?.at!==f.firedAt){
+    if(f.shotView&&f.muzzle?.at!==f.firedAt&&(look.key!=="ember"||time-f.firedAt>=.033)){
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }
   }else{

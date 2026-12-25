@@ -1,9 +1,9 @@
 import {link} from "./captain-pass.js";
 
-// Three soft, independently flowing ribbons per sword. Reuse the two blade
+// Three soft, independently flowing ribbons per axe. Reuse the two blade
 // matrices in the skinning palette and the actor's depth buffer. Six small
 // strips in one draw; no screen-sized pass or extra framebuffer.
-export function bloodBlades(gl){
+export function bloodBlades(gl,bodyJoints){
   const program=link(gl,`#version 300 es
 layout(std140) uniform Warrior { mat4 joints[130]; };
 uniform vec2 view;
@@ -13,12 +13,12 @@ void main(){
   float x=float(gl_VertexID%2)*2.-1., u=float(gl_VertexID/2)/24.;
   float layer=float(gl_InstanceID%3);
   float seed=float(gl_InstanceID)*2.39996;
-  float t=charge.x, h=.21+u*.82;
+  float t=charge.x, h=.29+u*.50;
   float twist=h*(7.+layer*2.7)-t*(2.4+.68*layer)+seed;
   float radius=sin(3.14159*u)*(.087+.031*sin(13.*h+seed-3.*t))+.014;
   float width=(layer==0.?.17:.067)+.065*charge.y;
   vec3 local=vec3(radius*vec2(cos(twist),sin(twist)),h);
-  mat4 socket=joints[128+gl_InstanceID/3];
+  mat4 socket=joints[${bodyJoints}+gl_InstanceID/3];
   vec3 p=(socket*vec4(local,1.)).xyz;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   mat3 cam=transpose(mat3(side,.875*vec3(0,0,1)-.484*forward,.484*vec3(0,0,1)+.875*forward));
@@ -172,13 +172,13 @@ export function reaver(c,f,{pose,power,cuts,centre},a,t,front){
   for(let i=0;i<2;i++){
     const m=pose.length-32+16*i,cut=cuts[i];
     const [x,y,depth]=project(m,.58);
-    if(!front)aftercut(c,f,t,project(m,.28),project(m,.99),cut,trails[i]);
+    if(!front)aftercut(c,f,t,project(m,.34),project(m,.77),cut,trails[i]);
     if((depth>0)!==front)continue;
     glow(c,x,y,6+Math.sin(t*3.2)+6*cut,"#a40023");
     const alpha=c.globalAlpha;
     for(let k=0;k<6;k++){
       const u=(t*(.6+.074*k)+.38*i+.619*k)%1;
-      const [px,py]=project(m,.24+.73*u,.11*Math.sin(6*u+2*k+t*1.6));
+      const [px,py]=project(m,.30+.45*u,.11*Math.sin(6*u+2*k+t*1.6));
       c.globalAlpha=alpha*Math.sin(Math.PI*u)*(.77+.21*cut);
       c.fillStyle=k%2?"#fe3453":"#ff7b82";
       c.fillRect(px,py-u*3,.42+.19*cut,.73);

@@ -1,6 +1,6 @@
 """Compare the packed game rig against a Meshy source before gameplay layers.
 
-python -B tools/check_ghoststep.py <Crimson_Warlord_animate.glb>
+python -B tools/check_ghoststep.py <animated.glb> [ghoststep|ember]
 """
 import base64
 import json
@@ -14,9 +14,9 @@ from pack_sovereign import OUT, ROOT, Rig, axis, inverse, mul, point
 
 PLAYBACK = """
 import {readFileSync} from "node:fs";
-import {worldPose} from "./js/twinblades.js";
+import {worldPose} from "./js/skin.js";
 import {decode,sample} from "./js/skin.js";
-const {skeleton}=JSON.parse(readFileSync("img/ghoststep.json"));
+const {skeleton}=JSON.parse(readFileSync(process.argv[1]));
 const count=skeleton.parents.length;
 const rotations=()=>Array.from({length:count},()=>[0,0,0,1]);
 const local={rot:rotations(),root:[0,0,0]},world={pos:[],rot:rotations()};
@@ -31,9 +31,10 @@ for(const data of Object.values(skeleton.clips)){
 """
 
 
-def check(source):
+def check(source, hero="ghoststep"):
     rig = Rig(source)
-    asset = json.loads((OUT / "ghoststep.json").read_text())
+    target = OUT / f"{hero}.json"
+    asset = json.loads(target.read_text())
     skeleton = asset["skeleton"]
     assert list(asset["anchors"]) == rig.names
     assert skeleton["parents"] == rig.parents
@@ -51,7 +52,7 @@ def check(source):
     print(len(weights), "vertices with exact skin joints and weights")
 
     count = len(rig.names)
-    raw = subprocess.check_output(["node", "--input-type=module", "-e", PLAYBACK], cwd=ROOT)
+    raw = subprocess.check_output(["node", "--input-type=module", "-e", PLAYBACK, target], cwd=ROOT)
     rows = struct.iter_unpack(f"<{7*count}f", raw)
     for name in skeleton["clips"]:
         distance = angle = 0
@@ -72,4 +73,4 @@ def check(source):
 
 
 if __name__ == "__main__":
-    check(sys.argv[1])
+    check(*sys.argv[1:])

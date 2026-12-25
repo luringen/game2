@@ -293,7 +293,7 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
-  const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue";
+  const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -321,13 +321,13 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
-    if(rogue){f.legYaw=0;f.reverseStep=false}
+    if(rogue||ember){f.legYaw=0;f.reverseStep=false}
+    if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
     if(lord){
       f.deckContact=null;
       f.warriorIdle=null;
-      f.coatFlow=0;
-      f.backpedal=f.sprint=0;
+      f.backpedal=0;
     }
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
@@ -348,7 +348,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const palm=(tempest||f.look?.key==="king")&&time-f.firedAt<(tempest?.245:.115)&&f.fireAngle!=null;
+  const palm=(tempest||ember||f.look?.key==="king")&&time-f.firedAt<(tempest?.245:.115)&&f.fireAngle!=null;
   const stormCast=tempest&&(time-f.galeAt<.43||time-f.fallAt<1.38);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
@@ -411,14 +411,15 @@ export function animateCrew(f,dt,time,zoom=.8){
     const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
     // Voidstorm's left toe travels .58 units over running frames 6..9
     // and .79 over walking frames 10..22. Project deck travel accordingly.
-    const length=rogue?scale*(1.8+2*f.runWeight):tempest?scale*(2.04+1.63*f.runWeight):
+    const length=ember?scale*profiles.ember.bodyScale*(1.72+1.79*f.runWeight):
+      rogue?scale*(1.8+2*f.runWeight):tempest?scale*(2.04+1.63*f.runWeight):
       king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
     let strideTravel=pace;
-    if(tempest||rogue){
+    if(tempest||rogue||ember){
       const direction=Math.atan2(y/.484,x),relative=facing-direction;
       // Change the clock's sign instead of jumping to another phase. Use
       // hysteresis about broadside so a small reticle motion can't flip legs.
-      if(rogue){
+      if(rogue||ember){
         if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
         const sign=f.reverseStep?-1:1;
         const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));
@@ -428,7 +429,7 @@ export function animateCrew(f,dt,time,zoom=.8){
         f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
       }
       if(!air&&!f.grapple)strideTravel=Math.min(speed*Math.hypot(x,y/.484),f.dodgeT>0?525:700)*dt;
-      if(rogue&&f.reverseStep)strideTravel*=-1;
+      if((rogue||ember)&&f.reverseStep)strideTravel*=-1;
     }
     if(tempest){
       const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;
@@ -445,17 +446,13 @@ export function animateCrew(f,dt,time,zoom=.8){
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
   if(lord){
     updateWarriorIdle(f,time,d>dt*4);
-    // Let the hem follow acceleration, then settle more slowly on a stop.
-    const flow=Math.min(1,speed/315);
-    f.coatFlow=(f.coatFlow||0)+(flow-(f.coatFlow||0))*(-Math.expm1(-dt*(flow>f.coatFlow?19:7)));
     const scale=37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1);
     f.deckScale=scale;
     // Calibrated from toe travel through the support frames on each
     // original cycle. Walk and run both advance on the same phase clock.
     const facing=x*c+y*s/.484;
     f.backpedal=approach(f.backpedal,hold?Math.min(1,Math.max(0,-facing*1.4)):0);
-    f.sprint=approach(f.sprint,Math.max(0,Math.min(1,(f.stepSpeed-405)/102)));
-    const length=1.72+(2.19-.87*f.sprint-1.28*f.backpedal)*f.runWeight;
+    const length=1.72+(1.51-.60*f.backpedal)*f.runWeight;
     f.stride=((f.stride||0)+pace*Math.hypot(x,y/.484)*2*Math.PI/(scale*length))%(2*Math.PI);
     f.walkX=approach(f.walkX,x);
     f.walkY=approach(f.walkY,y);
@@ -511,7 +508,7 @@ export function floorFX(c,g,drawCharacter){
         lastHit(c,age,m.angle,true);
         c.globalAlpha=Math.min(.91,2*(1-k));
       }
-      if(drawCharacter&&m.look?.key==="jarl"&&!g.calm){
+      if(drawCharacter&&(m.look?.key==="jarl"||m.look?.key==="ember"||m.look?.key==="rift")&&!g.calm){
         m.pose.fallPhase=Math.min(1,k*1.35);
         drawCharacter(c,m.pose,t,null,g.combatZoom);
       }else if(drawCharacter&&m.look&&!g.calm){

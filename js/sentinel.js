@@ -1,0 +1,116 @@
+import {blend,closeLoop,decode,matrix,rotate,sample,turn,worldPose} from "./skin.js";
+
+const clamp=x=>Math.max(0,Math.min(x,1));
+const ease=x=>clamp(x)**2*(3-2*clamp(x));
+const pulse=(t,rise,hold,end)=>ease(t/rise)*(1-ease((t-hold)/(end-hold)));
+const tau=2*Math.PI;
+
+// Bind-relative rotation from a bone's original axis to a cast direction.
+// Solve once for this skeleton. No stretching, no generated walk tracks.
+function aim(from,to){
+  const [x,y,z]=from,[a,b,c]=to;
+  const q=[y*c-z*b,z*a-x*c,x*b-y*a,Math.hypot(...from)*Math.hypot(...to)+x*a+y*b+z*c];
+  const n=Math.hypot(...q);
+  return q.map(v=>v/n);
+}
+
+export function sentinelRig(anchors,{parents,clips,offsets}){
+  const names=Object.keys(anchors),bind=Object.values(anchors),count=names.length;
+  const id=Object.fromEntries(names.map((name,i)=>[name,i]));
+  const takes={};
+  for(const [name,data] of Object.entries(clips)){
+    const clip=decode(data,count);
+    takes[name]=name==="Dead"?clip:closeLoop(clip);
+  }
+  const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0]});
+  const local=frame(),stride=frame(),world={...frame(),pos:[]};
+  const pose=new Float32Array(count*16);
+  const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
+  const arms=["Right","Left"].map((side,i)=>{
+    const sign=i?1:-1;
+    const arm=id[side+"Arm"],elbow=id[side+"ForeArm"],hand=id[side+"Hand"];
+    const knuckle=id[side+"HandMiddle1"];
+    function gesture(upper,lower,palm){
+      return [aim(offsets[elbow],upper),aim(offsets[hand],lower),aim(offsets[knuckle],palm)];
+    }
+    let end=hand+1;
+    while(end<count&&parents[end]>=hand)end++;
+    return {arm,elbow,hand,knuckle,end,
+      throw:gesture([sign*.28,-1,-.38],[-sign*.25,-1,.21],[-sign*.23,-1,.29]),
+      brace:gesture([sign*.62,-.54,-.84],[-sign*.84,-1,.42],[-sign*.61,-1,.42]),
+      lift:gesture([sign*.73,-1,.41],[-sign*.15,-.51,1],[-sign*.21,-.74,1]),
+      spread:gesture([sign*1,-.31,-.52],[sign*.45,-1,.04],[sign*.29,-1,.16])
+    };
+  });
+  // Blend in model space so the hand still aims at the reticle during
+  // counter-rotation of the chest. Re-propagate fingers and their weights.
+  function gesture(limb,shape,u){
+    if(u<=0)return;
+    const {arm,elbow,hand}=limb;
+    for(const [k,i] of [arm,elbow,hand].entries()){
+      blend(world.rot[i],limb[shape][k],u);
+      if(i!==hand){
+        const child=i===arm?elbow:hand;
+        const v=rotate(world.rot[i],offsets[child]);
+        world.pos[child]=world.pos[i].map((x,j)=>x+v[j]);
+      }
+    }
+    worldPose(local,parents,offsets,world,hand+1,limb.end);
+  }
+  return (f,t,a)=>{
+    const g=ease(f.gait||0),r=ease(f.runWeight||0),phase=(f.stride||0)/tau;
+    const s=Math.sin(a),c=Math.cos(a);
+    const dash=f.dashLean||0,blaze=f.blazeLean||0;
+    const rush=Math.max(dash,blaze);
+    const fast=ease(((f.stepSpeed||0)-310)/120);
+    const moving=Math.max(g,rush);
+    sample(local,takes.Idle_8,(t+(Number(f.id)||0)*.63)/8,1);
+    if(moving){
+      // Right mid-stance measured on each take before the stride blend.
+      sample(stride,takes.Walking,phase,1);
+      sample(stride,takes.Running,phase+17/19,r);
+      sample(stride,takes.Run_02,phase+12.4/21,r*fast);
+      sample(stride,takes.RunFast,phase+9/14,rush);
+      for(let i=0;i<count;i++)blend(local.rot[i],stride.rot[i],moving);
+      local.root[2]+=(stride.root[2]-local.root[2])*moving;
+    }
+    // Only the simulation owns horizontal movement.
+    local.root[0]=bind[0][0];local.root[1]=bind[0][1];
+    const fall=ease((f.fallPhase||0)*6);
+    const yaw=(f.legYaw||0)*g;
+    const forward=clamp((f.walkX||0)*c+(f.walkY||0)*s);
+    const lean=g*(1-rush)*(.17*forward-.11)-.035*rush;
+    const shot=t-(f.firedAt??-10),heavy=f.gunSlot==="r";
+    const age=t-(f.emberStart??f.firedAt??-10);
+    const fire=ease(age/(heavy?.055:.045))*(1-ease((shot-(heavy?.13:.095))/(heavy?.32:.12)))*(1-fall);
+    const kick=heavy?pulse(shot,.095,.115,.42):pulse(shot,.044,.048,.075);
+    const summon=pulse(t-(f.cinderAt??-10),.28,.72,1.05)*(1-fall);
+    const breath=pulse(t-(f.breath?.start??-10),.09,.39,.69)*(1-fall);
+    const power=Math.max(fire,summon,breath,rush*.65);
+    turn(local.rot[0],yaw,0,0);
+    turn(local.rot[id.Spine],-yaw*.67,lean+.095*breath,.065*(f.turnLean||0));
+    turn(local.rot[id.Spine2],-yaw*.33+.27*fire-.24*summon,
+      .12*fire-(heavy?.22:.11)*kick+.23*breath-.14*summon,0);
+    turn(local.rot[id.Neck],-.2*fire+.17*summon,-.17+.29*moving-.12*breath+.05*kick,0);
+    if(fall){
+      sample(local,takes.Dead,f.fallPhase,fall,false);
+      local.root[0]=bind[0][0];local.root[1]=bind[0][1];
+    }
+    worldPose(local,parents,offsets,world);
+    gesture(arms[0],"spread",breath);
+    gesture(arms[1],"spread",breath);
+    gesture(arms[1],"lift",summon);
+    if(heavy)gesture(arms[1],"brace",fire);
+    gesture(arms[0],"throw",fire);
+    let floor=Infinity;
+    for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
+    const lift=Math.max(-.045,Math.min(.075,-floor))*(1-fall);
+    for(let i=0;i<count;i++){
+      world.pos[i][2]+=lift;
+      matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
+    }
+    const socket=world.pos[arms[0].knuckle], [x,y,z]=socket;
+    const tip={x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6};
+    return {pose,tip,socket,power,leap:0,raise:0,cut:0};
+  };
+}

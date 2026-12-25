@@ -295,6 +295,36 @@ for(const [hero,profile] of Object.entries(profiles)){
     continue;
   }
   if(profile.casting){
+    assert.equal(joints,53);
+    assert.ok(parts[0].floatWeights);
+    for(const [name,count] of Object.entries({Idle_8:241,Walking:32,Running:20,Run_02:22,RunFast:15,Dead:90})){
+      assert.equal(Buffer.from(skeleton.clips[name],"base64").length,count*(12+8*joints),name);
+    }
+    const foots=["LeftFoot","RightFoot","LeftLeg","RightLeg"];
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      const runner={gait:1,runWeight:1,walkX:Math.cos(a),walkY:Math.sin(a),legYaw:Math.sin(a)};
+      for(const speed of [{runWeight:0},{},{stepSpeed:460},{dashLean:1},{blazeLean:1}]){
+        const first=move({...runner,...speed},0,a).pose.slice();
+        assert.ok(dist(first,move({...runner,...speed,stride:2*Math.PI},0,a).pose)<.00001,"loop seam");
+      }
+      for(const time of [.04,.075,.115,.15,.19]){
+        const f={...runner,stride:time*12};
+        const base=move(f,time,a).pose.slice();
+        const firedAt=Math.floor(time/.075)*.075;
+        const shot=move({...f,emberStart:0,firedAt,gunSlot:"a"},time,a);
+        assert.ok(shot.socket[1]<-.42,"keep the casting arm extended during the burst");
+        for(const name of foots){
+          const k=index(name);
+          assert.deepEqual(shot.pose.slice(k,k+16),base.slice(k,k+16),"casts preserve foot phase");
+        }
+      }
+    }
+    const hand=(f,t)=>point(move(f,t,0).pose,index("LeftHand"),anchors.LeftHand);
+    assert.ok(hand({cinderAt:0},.55)[2]>.6,"raise off hand for Cinderfall");
+    assert.ok(hand({breath:{start:0}},.18)[0]>.4,"spread arms for breath");
+    assert.ok(hand({gunSlot:"r",firedAt:0},.1)[1]<-.25,"brace during Inferno Lance");
+    assert.ok(point(move({fallPhase:1},0,0).pose,index("Head"),anchors.Head)[2]<-.66,"fall onto the deck");
     // Include the diagonal where the former linear blend cancelled the arm swing.
     for(const angle of [0,Math.PI/2,Math.PI,Math.atan2(1,-.54)]){
       const samples=[];
@@ -309,7 +339,7 @@ for(const [hero,profile] of Object.entries(profiles)){
       const t=i/60;
       const {pose,socket,tip}=move({firedAt:Math.floor(t),walkX:1,gait:1,stride:t*12},t,t*3);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
-      assert.ok(dist(socket,point(pose,index("RightHand"),anchors.RightFingers))<1e-5);
+      assert.ok(dist(socket,point(pose,index("RightHandMiddle1"),anchors.RightHandMiddle1))<1e-5);
     }
     console.log(hero,"OK");
     continue;
@@ -431,29 +461,28 @@ for(const [hero,profile] of Object.entries(profiles)){
   console.log(hero,"OK");
 }
 
-// Validate the full SmartRig rather than the old synthetic ankle and
-// elbow paths. All motion here passes through the production mixer.
+// Validate the Warlord and its two hand sockets through the production mixer.
 function checkWarrior(anchors,skeleton,parts,move){
   const names=Object.keys(anchors),joints=names.length;
   const index=name=>names.indexOf(name)*16;
   const keys={Running:20,Walking:32,Axe_Spin_Attack:76,BackLeft_run_inplace:25,
-    Basic_Jump:177,Run_02:22,Run_03:25,Triple_Combo_Attack:131,
+    Basic_Jump:177,Dead:90,push_up:46,Triple_Combo_Attack:131,
       run_fast_10_inplace:25,run_fast_6_inplace:26,
       Idle_15:211,idle_to_push_up:78,push_up_to_idle:93};
-  assert.equal(joints,128);
+  assert.equal(joints,52);
   assert.equal(parts[1].instances,2);
   assert.ok(parts[0].floatWeights);
   assert.equal(skeleton.fps,30);
   for(const [name,count] of Object.entries(keys)){
-    assert.equal(Buffer.from(skeleton.clips[name],"base64").length,count*(12+joints*8),name);
+    assert.equal(Buffer.from(skeleton.clips[name]??skeleton.supplement[name],"base64").length,count*(12+joints*8),name);
   }
   const run={gait:1,runWeight:1};
   const cycle=phase=>move({...run,stride:phase},.33,0).pose.slice();
   assert.deepEqual(cycle(0),cycle(2*Math.PI));
-  const stance=cycle(0),fold=cycle(Math.PI);
+  const stance=cycle(Math.PI/4),fold=cycle(5*Math.PI/4);
   const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
   assert.ok(delta("RightFoot")*delta("RightHand")<-.032,"opposing arm swing");
-  assert.ok(point(fold,index("RightFoot"),anchors.RightFoot)[2]>-.43,"running knee flexion");
+  assert.ok(point(cycle(Math.PI),index("RightFoot"),anchors.RightFoot)[2]>-.43,"running knee flexion");
   assert.ok(dist(stance.slice(0,12),fold.slice(0,12))>.05,"authored hip turn");
   const still=move({},.21,0).pose.slice();
   assert.deepEqual(move({},.21,0).pose,still,"repeatable pose on redraw");
@@ -471,7 +500,7 @@ function checkWarrior(anchors,skeleton,parts,move){
       const hilt=point(pose,sword,[0,0,0]);
       const socket=hipSpace(pose,hilt);
       assert.ok(Math.abs(socket[1])<1e-5,"hilt exactly on pelvis lateral axis");
-      assert.ok(dist(socket,[sign*.283,0,.029])<1e-5,"symmetric hip sockets");
+      assert.ok(dist(socket,[sign*.345,0,.025])<1e-5,"symmetric hip sockets");
       const hand=point(pose,index(name),anchors[name]);
       assert.ok(dist(hand,hilt)>.08,"free hand");
       if(pace!==undefined){
@@ -482,7 +511,7 @@ function checkWarrior(anchors,skeleton,parts,move){
         assert.ok(Math.abs(angle-(.09+.73*pace))<.001,"speed-dependent blade lean");
         assert.ok(sign*(tip[0]-socket[0])>.1&&tip[2]<socket[2],"outward cant");
       }
-      assert.ok(Math.abs(dist(hilt,tips[i])-.995)<1e-5,"unchanged blade length");
+      assert.ok(Math.abs(dist(hilt,tips[i])-.773)<1e-5,"axe head reach");
       assert.ok(tips[i][2]>-.95,"stowed sword clears deck");
     }
   }
@@ -491,8 +520,12 @@ function checkWarrior(anchors,skeleton,parts,move){
   }
   const hip=point(still,0,anchors.Hips),head=point(still,index("Head"),anchors.Head);
   assert.ok(head[2]-hip[2]>.62&&Math.abs(head[1]-hip[1])<.08,"upright idle");
-  const heel=point(stance,index("Bone_023"),anchors.Bone_023);
-  assert.ok(heel[1]>hip[1]+.3,"back of coat lifted behind runner");
+  for(const name of ["Right","Left"]){
+    const hand=anchors[name+"Hand"];
+    const palm=point(still,index(name+"Hand"),hand);
+    const middle=point(still,index(name+"HandMiddle3"),anchors[name+"HandMiddle3"]);
+    assert.ok(dist(palm,middle)>.21,"relaxed fingers at rest");
+  }
   const resting={};
   let now=0;
   for(const kind of ["stretch","push"]){
@@ -576,10 +609,17 @@ function checkWarrior(anchors,skeleton,parts,move){
         assert.ok(pose.every(Number.isFinite));
         for(const [i,name] of ["Right","Left"].entries()){
           const wrist=index(name+"Hand"),sword=(joints+i)*16,hand=anchors[name+"Hand"];
-          const grip=[hand[0]+(i?-.054:.054),hand[1]-.032,hand[2]-.061];
-          if(draw===1)assert.ok(dist(point(pose,wrist,grip),point(pose,sword,[0,0,0]))<1e-5,"fixed grip");
+          const grip=anchors[name+"HandIndex1"].map((x,k)=>(x+anchors[name+"HandPinky1"][k])/2);
+          grip[0]+=i?-.052:.052;grip[2]+=.017;
+          if(draw===1){
+            assert.ok(dist(point(pose,wrist,grip),point(pose,sword,[0,0,0]))<1e-5,"fixed grip");
+            const knuckle=anchors[name+"HandMiddle1"];
+            assert.ok(dist(point(pose,wrist,knuckle),point(pose,index(name+"HandMiddle1"),knuckle))<1e-5);
+            const finger=name+"HandMiddle3";
+            assert.ok(dist(point(pose,index(finger),anchors[finger]),point(pose,sword,[0,0,0]))<.082,"fingers wrap the grip");
+          }
           assert.ok(dist(point(pose,wrist,hand),point(pose,index(name+"ForeArm"),hand))<1e-5);
-          assert.ok(dist(tips[i],point(pose,sword,[0,0,.995]))<1e-5);
+          assert.ok(dist(tips[i],point(pose,sword,[0,0,.773]))<1e-5);
           assert.ok(tips[i][2]>-.95,"sword clears deck");
           if(prev)assert.ok(dist(prev[i],tips[i])*fps<100,slot+" blade continuity");
         }

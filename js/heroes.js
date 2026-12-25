@@ -388,6 +388,11 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="cast"&&f){
+    if(m.look==="ember"&&(m.slot==="a"||m.slot==="r")){
+      // Three Fireballs arrive 75 ms apart. Hold the casting arm up
+      // between confirmed rounds, while keeping each release independent.
+      if(m.slot!=="a"||f.gunSlot!=="a"||!(g.time-f.firedAt<.16))f.emberStart=g.time;
+    }
     if(m.look==="king"){
       if(m.slot==="a"){
         if(f.lastPistol==null||g.time-f.lastPistol>3)f.drawAt=g.time;

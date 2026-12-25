@@ -59,3 +59,46 @@ export function matrix(out,i,[x,y,z,w],[a,b,c],p){
   for(let j=0;j<3;j++)out[i+12+j]=p[j]-a*out[i+j]-b*out[i+4+j]-c*out[i+8+j];
   out[i+15]=1;
 }
+
+export function blend(q,r,w){
+  if(w<=0)return;
+  const u=q[0]*r[0]+q[1]*r[1]+q[2]*r[2]+q[3]*r[3]<0?-w:w;
+  for(let i=0;i<4;i++)q[i]=q[i]*(1-w)+r[i]*u;
+  const inv=1/Math.hypot(...q);
+  for(let i=0;i<4;i++)q[i]*=inv;
+}
+
+// Apply the original bind-relative rotations in parent order. The same
+// FK path is used to check raw Meshy keys against the GLB off-line.
+export function worldPose(local,parents,offsets,out,first=0,end=parents.length){
+  for(let i=first;i<end;i++){
+    const parent=parents[i],q=out.rot[i];
+    if(parent<0){
+      out.pos[i]=local.root.slice();
+      for(let j=0;j<4;j++)q[j]=local.rot[i][j];
+    }else{
+      multiply(q,out.rot[parent],local.rot[i]);
+      out.pos[i]=rotate(out.rot[parent],offsets[i]);
+      for(let j=0;j<3;j++)out.pos[i][j]+=out.pos[parent][j];
+    }
+  }
+}
+
+export function closeLoop(clip){
+  const loop=clip.slice(),end=clip.length-1;
+  // Distribute the residual seam transform while preserving velocity.
+  for(let n=end-2;n<=end;n++){
+    const before=clip[n],root=before.root.slice(),rot=before.rot.slice();
+    const v=(n-end+3)/3,u=v*v*(3-2*v);
+    for(let j=0;j<3;j++)root[j]+=u*(clip[0].root[j]-clip[end].root[j]);
+    for(let j=0;j<rot.length;j+=4){
+      const q=rot.subarray(j,j+4),start=clip[0].rot.subarray(j,j+4),last=clip[end].rot.subarray(j,j+4);
+      const delta=[];
+      multiply(delta,start,[-last[0],-last[1],-last[2],last[3]]);
+      const fix=[0,0,0,1];
+      blend(fix,delta,u);multiply(q,fix,q);
+    }
+    loop[n]={rot,root};
+  }
+  return loop;
+}

@@ -81,6 +81,34 @@ class Glb:
         return maps
 
 
+def animations(rig):
+    # Rest-relative local quaternions in captain axes.
+    clips = {}
+    offsets = None
+    for animation in rig.doc["animations"]:
+        name = animation["name"]
+        data = bytearray()
+        for frame in rig.frames(name):
+            data.extend(struct.pack("<3f", *point(frame[0][0])))
+            skin, local_offsets = [], []
+            for i, (p, rotation) in enumerate(frame):
+                parent = rig.parents[i]
+                q = axis(mul(rotation, inverse(rig.rest[i][1])))
+                local = mul(inverse(skin[parent]), q) if i else q
+                skin.append(q)
+                data.extend(struct.pack("<4h", *(round(32767*x/math.hypot(*local)) for x in local)))
+                if i:
+                    delta = axis(tuple(x-y for x, y in zip(p, frame[parent][0])))
+                    local_offsets.append(transform((0,0,0), inverse(skin[parent]), delta))
+            # Meshy keys slightly different hip offsets from the bind pose.
+            # Verify they are constant before sharing them across frames.
+            if offsets is None:
+                offsets = local_offsets
+            assert all(math.dist(a, b) < 1e-5 for a, b in zip(offsets, local_offsets))
+        clips[name] = b64(data)
+    return dict(parents=rig.parents, offsets=[[0,0,0], *offsets], clips=clips, fps=30)
+
+
 class Rig(Glb):
     def __init__(self, path):
         super().__init__(path)

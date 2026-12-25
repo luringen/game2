@@ -1,4 +1,4 @@
-"""python -B tools/pack_ghoststep.py <blender> <Crimson_Warlord_animate.glb> <Emberfang_Blade_texture.glb>"""
+"""python -B tools/pack_ghoststep.py <blender> <Crimson_Warlord_animate.glb> <Crimson_Tide_Reaver.glb> <Warlord_20261224_animate_2.glb>"""
 import json
 import math
 import struct
@@ -7,36 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pack_sovereign import Glb, OUT, Rig, axis, b64, inverse, mul, point, transform
-
-
-def animations(rig):
-    # Rest-relative local quaternions in captain axes. The helper bones
-    # are part of the skin even though only 52 joints have keyframes.
-    clips = {}
-    offsets = None
-    for animation in rig.doc["animations"]:
-        name = animation["name"]
-        data = bytearray()
-        for frame in rig.frames(name):
-            data.extend(struct.pack("<3f", *point(frame[0][0])))
-            skin, local_offsets = [], []
-            for i, (p, rotation) in enumerate(frame):
-                parent = rig.parents[i]
-                q = axis(mul(rotation, inverse(rig.rest[i][1])))
-                local = mul(inverse(skin[parent]), q) if i else q
-                skin.append(q)
-                data.extend(struct.pack("<4h", *(round(32767*x/math.hypot(*local)) for x in local)))
-                if i:
-                    delta = axis(tuple(x-y for x, y in zip(p, frame[parent][0])))
-                    local_offsets.append(transform((0,0,0), inverse(skin[parent]), delta))
-            # Meshy keys slightly different hip offsets from the bind pose.
-            # Verify they are constant before sharing them across frames.
-            if offsets is None:
-                offsets = local_offsets
-            assert all(math.dist(a, b) < 1e-5 for a, b in zip(offsets, local_offsets))
-        clips[name] = b64(data)
-    return dict(parents=rig.parents, offsets=[[0,0,0], *offsets], clips=clips, fps=30)
+from pack_sovereign import Glb, OUT, Rig, animations, axis, b64, inverse, mul, point
 
 
 def blade(source, data, joint):
@@ -49,19 +20,44 @@ def blade(source, data, joint):
                 indices=b64(data[4+size:]), maps=Glb(source).maps("ghoststep-weapon", 1024))
 
 
-def pack(body, weapon, data):
+def supplemental(rig, previous):
+    # Keep the older stretch, reverse step and dash takes. Only transfer
+    # rotations on matching chains, never the older proportions or helpers.
+    joints = [previous.names.index(n) for n in rig.names]
+    for i, j in enumerate(joints):
+        if i:
+            assert previous.parents[j] == joints[rig.parents[i]]
+    delta = [a-b for a,b in zip(point(rig.rest[0][0]), point(previous.rest[0][0]))]
+    clips = {}
+    for name in ("Idle_15", "BackLeft_run_inplace", "run_fast_6_inplace", "run_fast_10_inplace"):
+        data = bytearray()
+        for frame in previous.frames(name):
+            root = point(frame[0][0])
+            data.extend(struct.pack("<3f", *(a+b for a,b in zip(root,delta))))
+            skin = []
+            for i,j in enumerate(joints):
+                q = axis(mul(frame[j][1], inverse(previous.rest[j][1])))
+                local = mul(inverse(skin[rig.parents[i]]), q) if i else q
+                skin.append(q)
+                data.extend(struct.pack("<4h", *(round(32767*x/math.hypot(*local)) for x in local)))
+        clips[name] = b64(data)
+    return clips
+
+
+def pack(body, weapon, data, previous):
     rig = Rig(body)
     anchors = {name:point(p) for name,(p,_) in zip(rig.names,rig.rest)}
-    assert len(anchors) == len(rig.ids) == 128
+    assert len(anchors) == len(rig.ids) == 52
     asset = dict(anchors=anchors, skeleton=animations(rig),
                  parts=[rig.body("ghoststep-body", float_weights=True), blade(weapon, data, len(anchors))])
+    asset['skeleton']['supplement'] = supplemental(rig, Rig(previous))
     (OUT / "ghoststep.json").write_text(json.dumps(asset,separators=(",",":"))+"\n")
 
 
 if __name__ == "__main__":
-    blender, body, weapon = sys.argv[1:]
+    blender, body, weapon, previous = sys.argv[1:]
     with tempfile.TemporaryDirectory() as temp:
         target = Path(temp)/"blade.bin"
         subprocess.run([blender,"-b","--factory-startup","--python-exit-code","1","-P",
                         Path(__file__).with_name("emberfang.py"),"--",weapon,target], check=True)
-        pack(body, weapon, target.read_bytes())
+        pack(body, weapon, target.read_bytes(), previous)

@@ -20,10 +20,10 @@ const casts={
   q:[spin,1,29,44,.205,.44,true],
   e:slam,r:slam
 };
-export const idleSeconds={stretch:7,push:5.86};
+export const idleSeconds={stretch:7,push:7.39};
 
 // Visual state only. The server still accepts actions while a flourish plays.
-// Both clips start and end at rest; the push-up has a short shared bottom pose.
+// The push-up has a separate down, hold and return take.
 export function updateWarriorIdle(f,time,moving){
   if(!Number.isFinite(time))return;
   const cast=f.riftCast;

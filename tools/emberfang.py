@@ -9,7 +9,7 @@ source, target = sys.argv[sys.argv.index("--")+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=source, merge_vertices=True, import_shading="SMOOTH")
 obj, = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-mod = obj.modifiers.new("Emberfang game mesh", "DECIMATE")
+mod = obj.modifiers.new("Tide Reaver game mesh", "DECIMATE")
 mod.ratio = min(1., 12500 / len(obj.data.polygons))
 mod.use_collapse_triangulate = True
 mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
@@ -22,13 +22,13 @@ for tri in mesh.loop_triangles:
         key = (v.index, round(u*65535), round((1-t)*65535))
         if key not in seen:
             seen[key] = len(seen)
-            # Blender has converted glTF Y to Z. The blade points down.
-            # Rebase at the leather grip and turn it to +Z in the socket.
+            # Blender has converted glTF Y to Z. The Reaver head is at +Z.
+            # Put the lower leather grip at the palm socket.
             x, y, z = v.co
             nx, ny, nz = v.normal
-            verts.extend(struct.pack("<3h3bx2H", *(round(x*16384*.62) for x in (x,-y,.655-z)),
-                *(round(x*127) for x in (nx,-ny,-nz)),
+            verts.extend(struct.pack("<3h3bx2H", *(round(x*16384*.56) for x in (x,y,z+.43)),
+                *(round(x*127) for x in (nx,ny,nz)),
                 *(max(0,min(65535,x)) for x in key[1:])))
         indices.extend(struct.pack("<H", seen[key]))
-print("Emberfang:", len(seen), "vertices,", len(indices)//6, "triangles")
+print("Tide Reaver:", len(seen), "vertices,", len(indices)//6, "triangles")
 Path(target).write_bytes(struct.pack("<I", len(verts))+verts+indices)
