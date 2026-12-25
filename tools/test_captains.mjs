@@ -112,7 +112,17 @@ for(const [hero,profile] of Object.entries(profiles)){
     continue;
   }
   if(profile.warlord){
-    checkWarrior(anchors,skeleton,parts,move);
+    for(const swing of [0,1,2,3]){
+      const t=swing===3?.34:.18;
+      const f={riftCast:{slot:"a",swing,time:0,duration:t}};
+      const m=move(f,t,0);
+      assert.equal(m.bladeDraw,0);
+      assert.equal(m.draw,0);
+      assert.ok(m.pose.every(Number.isFinite));
+      assert.equal(sampleEdges(new WeakMap(),f,m,0,t),null);
+    }
+    // Keep the optional dual-wield rig covered while fists are equipped.
+    checkWarrior(anchors,skeleton,parts,rigFor(anchors,{...profile,dualBlades:true},skeleton));
     console.log(hero,"OK");
     continue;
   }

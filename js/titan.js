@@ -206,6 +206,32 @@ function beltSocket({pos,rot},l,gait){
   return {handle,q,axis:rotate(q,forward),edge:rotate(q,l.socket.edge)};
 }
 
+// Drive bare knuckles from a compact guard. Keep the wrist in line with
+// the forearm and let the existing hip and shoulder tracks power the hits.
+function punch(world,l,hold,strokes){
+  const {pos,rot}=world,{arm,hand,fore,sign}=l;
+  const lateral=normal(sub(pos[l.leftArm],pos[l.rightArm]));
+  const front=normal([lateral[1],-lateral[0],0]);
+  const guard=add(add(pos[arm],front,.31),lateral,-sign*.06);
+  guard[2]+=.04;
+  let target=guard;
+  for(const {hand:active,key,weight,slot,swing} of strokes){
+    if(active*sign<0)continue;
+    const spin=slot==="a"&&swing===3;
+    const yaw=key[3]*rad*(swing===2?-sign:1);
+    const dir=spin?lateral.map(v=>v*sign):direction(yaw,0);
+    const reach=add(pos[arm],dir,spin?l.reach:key[4]);
+    reach[2]+=spin?-.04:key[5]+.105;
+    target=add(target,sub(reach,guard),weight);
+  }
+  l.origin=pos[arm];l.delta=[0,0,0];
+  const ray=sub(target,l.origin);
+  const end=add(l.origin,normal(ray),Math.min(l.reach,Math.hypot(...ray)));
+  const w=ease(hold);
+  solveElbow(world,l,end,front,true,w);
+  blend(rot[hand],rot[fore],w);
+}
+
 // The fingers first reach a stationary grip. Once closed, the final wrist
 // transform alone drives the sword until the reverse hand-off on the belt.
 function swordArm(world,l,belt,hold,gait,impact,strokes,ready){
@@ -337,7 +363,7 @@ function layer(out,take,upper,weight,lower){
   }
 }
 
-export function titanRig(anchors,{parents,offsets,clips}){
+export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
   const names=Object.keys(anchors),bind=Object.values(anchors),count=names.length;
   const ids=Object.fromEntries(names.map((n,i)=>[n,i]));
   const upper=names.map((name,i)=>{
@@ -446,7 +472,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     // Let the fingers return the blades before taking the hammer on interrupt.
     const hold=f.unarmed?0:m.hold*(1-fall);
     const draw=f.unarmed?0:ease((hammer-blades)/.82)*(1-ease(hold/.4));
-    const bladeDraw=f.unarmed?0:clamp(blades-hammer);
+    const bladeDraw=f.unarmed||!dualBlades?0:clamp(blades-hammer);
     if(blades)lead/=blades;
     const gripWeight=Math.max(draw,ease(hold/.4))*(1-fall);
     if(gripWeight)for(const l of limbs)for(const {i,q} of l.joints)blend(local.rot[i],q,gripWeight);
@@ -460,6 +486,10 @@ export function titanRig(anchors,{parents,offsets,clips}){
     const backEdge=rotate(rot[spine],[-.694,0,-.72]);
     let axis=backAxis,edge=backEdge,handle=back;
     for(const l of limbs){
+      if(!dualBlades){
+        if(hold&&draw<1)punch(world,l,hold,strokes);
+        continue;
+      }
       l.belt=beltSocket(world,l,gait);
       if(hold&&draw<1)swordArm(world,l,l.belt,hold,gait,impact,strokes,m.guard);
     }
@@ -506,6 +536,10 @@ export function titanRig(anchors,{parents,offsets,clips}){
         pos[hand]=add(pos[fore],rotate(rot[fore],lowerBind));
       }
       worldPose(local,parents,offsets,world,l.hand+1,l.hand+1+l.joints.length);
+      if(!dualBlades){
+        if(i===(lead>0?1:0)&&hold)socket=add(socket,sub(pos[l.hand],socket),ease(hold));
+        continue;
+      }
       const blade=hold<=.4?l.belt:handSocket(world,l);
       storeWeapon(pose,count+1+i,blade);
       if(bladeDraw&&i===(lead>0?1:0)){

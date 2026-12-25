@@ -395,7 +395,7 @@ export async function makeCaptain(hero,game){
   const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
   const asset=file=>new URL("../img/"+file,import.meta.url);
   const loadPart=async name=>(await fetch(asset(name+".json"))).json();
-  const [data,blades]=await Promise.all([loadPart(hero),profile.warlord?loadPart("emberfang"):null]);
+  const [data,blades]=await Promise.all([loadPart(hero),profile.dualBlades?loadPart("emberfang"):null]);
   if(blades)data.parts.push(blades);
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
@@ -454,7 +454,7 @@ export async function makeCaptain(hero,game){
   gl.useProgram(program);
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
-  const debugGrip=profile.warlord&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
+  const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
   const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));

@@ -77,7 +77,7 @@ export const profiles={
   wraith:{locomotion:"ground",wraith:true,bodyScale:1},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
-  ghoststep:{locomotion:"ground",warlord:true,bodyScale:1.07},
+  ghoststep:{locomotion:"ground",warlord:true,dualBlades:false,bodyScale:1.07},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"sovereign"}
@@ -208,7 +208,7 @@ export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
   if(profile.casting)return sentinelRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);
-  if(profile.warlord)return titanRig(anchors,skeleton);
+  if(profile.warlord)return titanRig(anchors,skeleton,profile.dualBlades);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
