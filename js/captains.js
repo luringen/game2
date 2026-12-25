@@ -6,6 +6,7 @@ import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {reaver,hammerCharge} from "./reaver.js";
+import {showSwordSockets} from "./titan.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
@@ -453,6 +454,7 @@ export async function makeCaptain(hero,game){
   gl.useProgram(program);
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
+  const debugGrip=profile.warlord&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
   const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
@@ -560,7 +562,7 @@ export async function makeCaptain(hero,game){
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
       if(fire&&!f.fallen)fire.draw();
       if(current&&!f.fallen)current(f,motion,a,game.calm);
-      if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power*motion.draw);
+      if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power*motion.draw,game.calm?0:motion.spin);
       if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       if(clasp){
         gl.uniform2f(storm,t,6);
@@ -622,6 +624,7 @@ export async function makeCaptain(hero,game){
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
     if(armed)reaver(c,f,motion,a,game.calm?0:t,true);
+    if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     c.restore();
     // Local blade effects need the unscaled tip until both passes are complete.

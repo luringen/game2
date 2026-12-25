@@ -42,12 +42,13 @@ void main(){
     vec3(.35,.008,.102)*heart*(.76+.56*fog+.29*charge);
   light+=vec3(.102,.014,.046)*fog*fog*inside;
   if(abs(field.w)>.5){
-    // A downward cut leaves a short forward fissure under the active hand.
-    // The muted radial impact still covers the server's 0.38*pi half-angle.
+    // Keep the ground cue in the real forward hit sector, even when
+    // both swords trace a complete circle above it.
     float sector=smoothstep(.34,.405,polar.x)*(1.-smoothstep(.97,1.,r));
     float strength=smoothstep(.145,.18,t)*(1.-smoothstep(.191,.32,t));
     float reach=.32+.64*smoothstep(.147,.215,t);
-    float side=p.y+field.w*(.18-.12*p.x)+.055*(a.b-b.b);
+    float side=(field.w>1.5?abs(p.y):p.y)+sign(field.w)*(.18-.12*p.x)*(
+      field.w>1.5?-1.:1.)+.055*(a.b-b.b);
     float line=bell(side*37.)+.32*bell(side*11.);
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
@@ -159,7 +160,7 @@ export function collectAuras(g,view){
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     // The slash shader peaks at .18. Align it to the server's contact frame.
     const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===3?1.32:1);
-    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.swing===1?1:-1);
+    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.swing>=2?2:cast.swing===1?1:-1);
   }
   for(const z of g.battle.zones){
     const [id,kind,x,y,r,left]=z;

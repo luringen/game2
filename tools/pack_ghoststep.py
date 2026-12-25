@@ -1,5 +1,6 @@
 """python -B tools/pack_ghoststep.py <blender> <Crimson_Titan_animate.glb> <Crimson_Rift_Warhammer.glb> <Crimson_Titan_texture_remesh_tri.glb>"""
 import json
+import math
 import struct
 import subprocess
 import sys
@@ -39,7 +40,24 @@ def pack(body, weapon, data, textured):
     (OUT / "ghoststep.json").write_text(json.dumps(asset,separators=(",",":"))+"\n")
 
 
+def add_combo(source):
+    """Add the separate Meshy weapon take without repacking the body or maps."""
+    path = OUT / "ghoststep.json"
+    asset = json.loads(path.read_text())
+    rig = Rig(source)
+    take, skeleton = animations(rig), asset["skeleton"]
+    if (rig.names != list(asset["anchors"]) or rig.parents != skeleton["parents"]
+            or any(math.dist(a, point(b[0])) > 1e-6 for a,b in zip(asset["anchors"].values(), rig.rest))
+            or any(math.dist(a,b) > 1e-5 for a,b in zip(take["offsets"], skeleton["offsets"]))):
+        raise ValueError("Weapon combo doesn't match the Titan bind pose")
+    skeleton["clips"]["Weapon_Combo_2"] = take["clips"]["Weapon_Combo_2"]
+    path.write_text(json.dumps(asset,separators=(",",":"))+"\n")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--combo":
+        add_combo(sys.argv[2])
+        sys.exit(0)
     # Also supports: pack_ghoststep.py <blender> --emberfang <blade.glb>
     blender, body, weapon, *extra = sys.argv[1:]
     blade = body == "--emberfang"

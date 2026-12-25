@@ -5,57 +5,70 @@ const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 export const windTime=cast=>cast.duration||windup[cast.slot]||.25;
 
-const combo="Triple_Combo_Attack",spin="Axe_Spin_Attack";
+const combo="Weapon_Combo_2",spin="Axe_Spin_Attack";
 // Take, first key, contact key, release key, follow-through, recovery.
+const upheaval=[spin,1,29,39,.18,.44];
 const strikes=[
-  [combo,9,21.8,25,.07,.29],
-  [combo,37,46.25,50,.075,.3],
-  [combo,60,66.7,72,.084,.31],
-  ["Attack",9,33,42,.16,.50]
+  [combo,24,33.6,39,.065,.30],
+  [combo,52,59.15,64,.072,.30],
+  [combo,84.5,92.75,99,.085,.31],
+  [spin,1,24.5,39,.15,.39]
 ];
 // Both breakers land on the same foot plant. Shipbreaker has no travel
 // and stretches the take to the longer server wind-up.
 const jump=["Basic_Jump",39,71.5,108];
 const casts={
   s:["Attack",24,33,39,.09,.31],
-  q:[spin,1,29,39,.18,.44],
+  q:upheaval,
   e:[...jump,.145,.49],
   r:[...jump,.19,.63]
 };
-const rest={layers:[],cut:0,raise:0,power:0};
+// Match the server's .68 s chain window. A fresh cast can interrupt
+// either reaching for the belt or returning to it, at the exact same pose.
+const rest={layers:[],cut:0,raise:0,power:0,hold:0};
+function swordHold(cast,age,wind){
+  const initial=cast.hold??0;
+  if(cast.slot==="a"||cast.slot==="s"||cast.slot==="r"){
+    // Give the last recovery (.34 + .52) a short grace for held M1.
+    const end=cast.slot==="a"?(cast.swing===3?.94:.68):wind+.58;
+    const reach=cast.slot==="s"?.085:.112;
+    return clamp(initial+age/reach)*(1-clamp((age-end)/.23));
+  }
+  return initial*(1-clamp(age/.16));
+}
 function action(cast,t){
-  if(!cast||t<=cast.time)return rest;
+  if(!cast||t<cast.time)return rest;
+  if(t===cast.time)return cast.hold?{...rest,hold:cast.hold}:rest;
   const age=t-cast.time,wind=windTime(cast),after=age-wind,slot=cast.slot;
+  const hold=swordHold(cast,age,wind);
   if(slot==="move"){
     const weight=ease(age/.067)*(1-ease(after/.125));
     if(!weight)return rest;
-    return {...rest,power:weight,layers:[{name:"Run_03",slot,weight}]};
+    return {...rest,hold,power:weight,layers:[{name:"Run_03",slot,weight}]};
   }
   const i=cast.swing||0;
   const [name,start,hit,finish,follow,recovery]=casts[slot]||strikes[i];
-  if(after>=recovery)return rest;
-  const draw=slot==="a"&&i===0 ? .169 : Math.min(wind*(slot==="s" ? .99 : .83),.15);
-  const weight=ease(age/draw)*(1-ease((after-follow)/(recovery-follow)));
+  if(after>=recovery)return hold?{...rest,hold}:rest;
+  const reach=slot==="a"||slot==="s"||slot==="r"?Math.max(0,.4-(cast.hold||0))*(slot==="s"?.085:.112):0;
+  const draw=Math.min(wind*.82,.15);
+  const weight=ease((age-reach)/(draw-reach))*(1-ease((after-follow)/(recovery-follow)));
   // Match key velocity on both sides of contact, then ease through the
   // follow-through while fading back to the continuing distance clock.
   const rate=(hit-start)/wind;
   const frame=after<=0?start+rate*age:hit-(finish-hit)*Math.expm1(-after*rate/(finish-hit));
   const cut=ease(1+after/Math.min(.11,wind*.5))*(1-ease(after/(Math.min(follow,.14)+.035)));
-  // Titan leads left on the first and third cuts, right on the others.
-  const authored=i%2?-1:1;
-  const hand=slot==="a"?(cast.hand??authored):0;
-  return {layers:[{name,frame,slot,swing:i,weight,hand,mirror:hand===-authored}],cut,
+  // The sequence, including a reset after a pause, always starts on the right.
+  const hand=slot==="a"?[-1,1,0,0][i]:0;
+  return {layers:[{name,frame,slot,swing:i,weight,hand}],cut,hold,
     raise:weight*(1-ease(after/.25)),power:weight*(.34+.66*cut)};
 }
 
 export function beginReaverCast(f,cast){
-  if(cast.slot==="a"){
-    // Servers already running before the hand field was added still
-    // broadcast each accepted swing, including misses and combo resets.
-    cast.hand??=f.lastRiftHand?-f.lastRiftHand:cast.swing%2?-1:1;
-    f.lastRiftHand=cast.hand;
+  if(f.riftCast){
+    const from=reaverMotion(f,cast.time);
+    cast.hold=from.hold;
+    if(from.layers.length)cast.from=from;
   }
-  if(f.riftCast)cast.from=reaverMotion(f,cast.time);
   f.riftCast=cast;
 }
 
@@ -68,6 +81,7 @@ export function reaverMotion(f,t){
   if(u===1)return now;
   const out={layers:old.layers.map(l=>({...l,weight:l.weight*(1-u)}))
     .concat(now.layers.map(l=>({...l,weight:l.weight*u}))).filter(l=>l.weight>.00001)};
+  out.hold=now.hold;
   for(const key of ["cut","raise","power"])out[key]=old[key]+(now[key]-old[key])*u;
   return out;
 }

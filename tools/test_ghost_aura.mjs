@@ -8,6 +8,8 @@ assert.equal(collectAuras(g)[0].a,.3);
 assert.equal(collectAuras(g)[0].side,-1);
 owner.riftCast.swing=1;
 assert.equal(collectAuras(g)[0].side,1);
+owner.riftCast.swing=2;
+assert.equal(collectAuras(g)[0].side,2);
 owner.riftCast.swing=3;
 owner.riftCast.duration=.34;
 assert.equal(collectAuras(g).length,0);

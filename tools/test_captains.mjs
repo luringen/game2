@@ -563,7 +563,7 @@ function checkWarrior(anchors,skeleton,parts,move){
   const names=Object.keys(anchors),joints=names.length;
   const index=name=>names.indexOf(name)*16;
   const keys={Running:20,Run_03:25,Basic_Jump:177,Walking:32,Axe_Spin_Attack:76,Attack:85,
-    Heavy_Hammer_Swing:56,Dead:90,Sword_Judgment:131,Triple_Combo_Attack:131};
+    Heavy_Hammer_Swing:56,Dead:90,Sword_Judgment:131,Triple_Combo_Attack:131,Weapon_Combo_2:136};
   assert.equal(joints,52);
   assert.equal(parts[1].instances??1,1);
   assert.ok(parts[0].floatWeights);
@@ -579,13 +579,14 @@ function checkWarrior(anchors,skeleton,parts,move){
   const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
   assert.ok(delta("RightFoot")*delta("LeftFoot")<-.032,"opposing strides");
 
-  // Blade tips follow the knee forward instead of splaying out at the sides.
+  // Scabbards trail the moving hips and leave the hands free.
   for(const gait of [0,.5,1]){
     for(let n=0;n<48;n++){
-      const p=move({...run,gait,stride:n*Math.PI/24},.33,0).pose;
+      const motion=move({...run,gait,stride:n*Math.PI/24},.33,0),p=motion.pose;
+      checkGrip(motion);
       for(const [j,side] of [[joints+1,"Right"],[joints+2,"Left"]]){
         const hilt=point(p,j*16,[0,0,0]),tip=point(p,j*16,[0,0,.83]);
-        assert.ok(Math.abs(tip[0])<.35&&tip[1]<hilt[1]-.25&&tip[2]<hilt[2]-.5,"close forward hang");
+        assert.ok(Math.abs(tip[0]-hilt[0])<.21&&tip[1]>hilt[1]+.28&&tip[2]<hilt[2]-.62,"trailing belt hang");
         const knee=point(p,index(side+"Leg"),anchors[side+"Leg"]);
         for(let i=0;i<9;i++)assert.ok(dist(knee,point(p,j*16,[0,0,i*.1]))>.16,"knee clearance");
       }
@@ -606,7 +607,7 @@ function checkWarrior(anchors,skeleton,parts,move){
     assert.equal(readFileSync(new URL("../img/"+map,import.meta.url)).toString("ascii",8,12),"WEBP");
   }
 
-  function checkGrip({pose:p,socket,draw,bladeDraw}){
+  function checkGrip({pose:p,socket,draw,bladeDraw,hold}){
     assert.ok(p.every(Number.isFinite));
     const socketOffset=joints*16;
     assert.equal(p.length,socketOffset+48);
@@ -623,11 +624,16 @@ function checkWarrior(anchors,skeleton,parts,move){
       const centre=point(p,index(hand),palm);
       const blade=socketOffset+(sign<0?16:32);
       const hilt=point(p,blade,[0,0,0]);
-      if(!bladeDraw){
-        const hip=anchors.Hips.map((x,i)=>x+[sign*.285,-.13,.025][i]);
+      if(hold<=.4){
+        const hip=anchors.Hips.map((x,i)=>x+[sign*.318,-.038,.097][i]);
         assert.ok(dist(hilt,point(p,0,hip))<1e-5,"belt socket");
       }
-      if(bladeDraw===1)assert.ok(dist(centre,hilt)<1e-5,side+" blade grip");
+      if(hold>.4&&draw===0){
+        const grip=anchors[hand].map((x,i)=>x+[-sign*.024,-.017,sign===1?-.126:-.127][i]);
+        assert.ok(dist(point(p,index(hand),grip),hilt)<1e-5,side+" blade grip");
+        grip[1]-=.83;
+        assert.ok(dist(point(p,index(hand),grip),point(p,blade,[0,0,.83]))<1e-5,side+" wrist rotation");
+      }
       if(draw===1){
         // A hand may slide along the leather, but never across the shaft.
         const z=centre.reduce((v,x,i)=>v+(x-p[socketOffset+12+i])*p[socketOffset+8+i],0);
@@ -708,23 +714,50 @@ function checkWarrior(anchors,skeleton,parts,move){
       }
     }
   }
-  // Exercise both the authored and mirrored clip after a chain reset.
-  for(const hand of [-1,1])for(const swing of [0,1,2,3]){
-    const duration=swing===3?.34:.18;
-    const f={...run};
-    beginReaverCast(f,{slot:"a",swing,hand,duration,time:0});
+  // Sequence is driven by the replicated combo index, independent of the
+  // legacy hand counter which may still be alternating after a pause.
+  for(const swing of [0,1,2,3]){
+    const duration=swing===3?.34:.18,f={...run};
+    beginReaverCast(f,{slot:"a",swing,hand:swing? -1:1,duration,time:0});
+    assert.equal(reaverMotion(f,duration).layers[0].name,swing===3?"Axe_Spin_Attack":"Weapon_Combo_2");
     const hit=move(f,duration,0);
     checkGrip(hit);
-    assert.equal(hit.lead,hand);
-    const active=(joints+(hand===1?2:1))*16;
-    const guard=(joints+(hand===1?1:2))*16;
-    assert.ok(dist(point(hit.pose,active,[0,0,.83]),hit.socket)<1e-5);
-    assert.ok(hit.socket[1]<point(hit.pose,guard,[0,0,.83])[1]-.45,"one forward cut");
+    assert.equal(hit.lead,[-1,1,0,0][swing]);
+    const tip=i=>point(hit.pose,(joints+i)*16,[0,0,.83]);
+    if(swing<2){
+      assert.ok(dist(tip(1+swing),hit.socket)<1e-5);
+      assert.ok(hit.socket[1]<tip(2-swing)[1]-.35,"one forward cut");
+    }else if(swing===2)assert.ok(tip(1)[1]<-1&&tip(2)[1]<-1,"double cut");
+    else assert.ok(hit.spin>.98&&dist(tip(1),tip(2))>2.65,"extended spinning blades");
+    let previous=0,rotation=0;
+    for(let i=0;i<120;i++){
+      const p=move(f,i/120,0).pose;
+      const [x,y]=["LeftArm","RightArm"].map(k=>point(p,index(k),anchors[k]));
+      const angle=Math.atan2(x[1]-y[1],x[0]-y[0]),delta=angle-previous;
+      if(i)rotation+=Math.atan2(Math.sin(delta),Math.cos(delta));
+      if(swing!==3)assert.ok(Math.abs(rotation)<Math.PI/2,"no full-body spin before finisher");
+      previous=angle;
+    }
+    assert.ok(Math.abs(rotation+(swing===3?2*Math.PI:0))<.01);
   }
-  const paused={};
-  for(let i=0;i<4;i++){
-    beginReaverCast(paused,{slot:"a",swing:0,time:i});
-    assert.equal(move(paused,i+.18,0).lead,i%2?-1:1);
+  for(const legYaw of [-1.12,0,1.12]){
+    const f={...run,legYaw};
+    let previous;
+    for(let i=0;i<=600;i++){
+      const time=i/240;
+      if(i%102===0&&i<=306){
+        const swing=i/102;
+        beginReaverCast(f,{slot:"a",swing,time,duration:swing===3?.34:.18});
+      }
+      f.stride=time*10;
+      const m=move(f,time,0);
+      checkGrip(m);
+      if(time>.115&&time<2.2)assert.equal(m.hold,1,"stay drawn through the chain");
+      if(time>2.45)assert.equal(m.hold,0,"back on belt");
+      const tips=[1,2].map(j=>point(m.pose,(joints+j)*16,[0,0,.83]));
+      if(previous)tips.forEach((v,j)=>assert.ok(dist(v,previous[j])<.31,"continuous blade path"));
+      previous=tips;
+    }
   }
   const f={...run};
   beginReaverCast(f,{slot:"a",duration:.18,swing:1,time:0});

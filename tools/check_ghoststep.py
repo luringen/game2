@@ -20,7 +20,8 @@ const {skeleton}=JSON.parse(readFileSync(process.argv[1]));
 const count=skeleton.parents.length;
 const rotations=()=>Array.from({length:count},()=>[0,0,0,1]);
 const local={rot:rotations(),root:[0,0,0]},world={pos:[],rot:rotations()};
-for(const data of Object.values(skeleton.clips)){
+for(const name of JSON.parse(process.argv[2])){
+  const data=skeleton.clips[name];
   const frames=decode(data,count);
   for(let n=0;n<frames.length;n++){
     sample(local,frames,n/(frames.length-1),1,false);
@@ -38,7 +39,8 @@ def check(source, hero="ghoststep"):
     skeleton = asset["skeleton"]
     assert list(asset["anchors"]) == rig.names
     assert skeleton["parents"] == rig.parents
-    assert list(skeleton["clips"]) == [a["name"] for a in rig.doc["animations"]]
+    names = [a["name"] for a in rig.doc["animations"]]
+    assert names and all(name in skeleton["clips"] for name in names)
     for anchor, (p, _) in zip(asset["anchors"].values(), rig.rest):
         assert math.dist(anchor, point(p)) < 1e-6
 
@@ -52,9 +54,9 @@ def check(source, hero="ghoststep"):
     print(len(weights), "vertices with exact skin joints and weights")
 
     count = len(rig.names)
-    raw = subprocess.check_output(["node", "--input-type=module", "-e", PLAYBACK, target], cwd=ROOT)
+    raw = subprocess.check_output(["node", "--input-type=module", "-e", PLAYBACK, target, json.dumps(names)], cwd=ROOT)
     rows = struct.iter_unpack(f"<{7*count}f", raw)
-    for name in skeleton["clips"]:
+    for name in names:
         distance = angle = 0
         for n, frame in enumerate(rig.frames(name), 1):
             row = next(rows)
