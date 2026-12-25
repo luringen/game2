@@ -388,7 +388,7 @@ export function heroEvent(g,m){
     const local=f?.isPlayer;
     if(m.kind==="riftCast"){
       if(f){
-        beginReaverCast(f,{slot:m.slot,a:m.a,time:g.time,duration:m.duration,swing:m.swing??0});
+        beginReaverCast(f,{slot:m.slot,a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};

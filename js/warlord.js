@@ -41,11 +41,20 @@ function action(cast,t){
   const rate=(hit-start)/wind;
   const frame=after<=0?start+rate*age:hit-(finish-hit)*Math.expm1(-after*rate/(finish-hit));
   const cut=ease(1+after/Math.min(.11,wind*.5))*(1-ease(after/(Math.min(follow,.14)+.035)));
-  return {layers:[{name,frame,slot,swing:i,weight}],cut,
+  // Titan leads left on the first and third cuts, right on the others.
+  const authored=i%2?-1:1;
+  const hand=slot==="a"?(cast.hand??authored):0;
+  return {layers:[{name,frame,slot,swing:i,weight,hand,mirror:hand===-authored}],cut,
     raise:weight*(1-ease(after/.25)),power:weight*(.34+.66*cut)};
 }
 
 export function beginReaverCast(f,cast){
+  if(cast.slot==="a"){
+    // Servers already running before the hand field was added still
+    // broadcast each accepted swing, including misses and combo resets.
+    cast.hand??=f.lastRiftHand?-f.lastRiftHand:cast.swing%2?-1:1;
+    f.lastRiftHand=cast.hand;
+  }
   if(f.riftCast)cast.from=reaverMotion(f,cast.time);
   f.riftCast=cast;
 }

@@ -118,23 +118,30 @@ function grip(world,limbs,centre,axis,front,slide){
 const bladeLength=.83;
 const floorPitch=z=>Math.asin(Math.max(-1,Math.min(1,(-.925-z)/bladeLength)));
 
-// The hip and palm are separate rigid sockets. Let each belt loop pivot
-// under gravity. The blades lag behind the runner rather than tilting with
-// every pelvic roll. Interpolate angles through the draw, even overhead.
-function emberfang(world,l,carry,draw,lead,gait,impact){
+// Both belt loops point down and forward in pelvis space. The transverse
+// edge faces the direction of travel, keeping the guard clear of the thigh.
+function emberfang(world,l,carry,draw,lead,gait,travel,impact){
   const {pos,rot}=world,{sign,arm}=l;
   const hip=rotate(rot[0],[1,0,0]);
-  let handle=add(pos[0],rotate(rot[0],[sign*.32,-.13,.025]));
-  let yaw=Math.atan2(hip[1],hip[0])+sign*(1.82+.22*gait);
-  let pitch=-1.04+.26*gait,roll=sign>0?Math.PI:0;
+  let yaw=Math.atan2(hip[1],hip[0]);
+  const sway=travel-yaw;
+  yaw+=Math.atan2(Math.sin(sway),Math.cos(sway))*gait*.85;
+  const knee=gait*ease((dot(sub(pos[l.knee],pos[0]),direction(yaw,0))-.05)/.21);
+  // Let the loop follow the rising knee without fanning the tips sideways.
+  let handle=add(pos[0],rotate(rot[0],[sign*.285,-.13,.025]));
+  let pitch=-1.12-.09*gait+.52*knee,roll=sign>0?Math.PI-.28:.28;
   if(draw){
-    const support=(Math.abs(lead)-lead*sign)*.5;
-    const bearing=carry[3]*rad*.72+sign*(.14+.23*support);
+    // On M1 the other hand stays in a low guard, tucked to its own
+    // side and counterbalancing the turn instead of copying the cut.
+    const guard=Math.max(0,-lead*sign);
+    const bearing=mix(carry[3]*rad*.72+sign*.14,sign*.59,guard);
     const front=[Math.sin(bearing),-Math.cos(bearing),0];
-    const target=add(pos[arm],front,carry[4]-.095*support);
-    target[2]+=carry[5]+.105*support-.21*impact;
-    const heading=carry[1]*rad*.74+sign*(.13+.28*support);
-    const swing=carry[2]*rad+.23*support;
+    const target=add(pos[arm],front,carry[4]);
+    target[2]+=carry[5]-.21*impact;
+    const brace=add(pos[arm],[sign*.19,-.12,-.39]);
+    for(let i=0;i<3;i++)target[i]=mix(target[i],brace[i],guard);
+    const heading=mix(carry[1]*rad*.74+sign*.13,sign*.17,guard);
+    const swing=mix(carry[2]*rad,-1.03,guard);
     let elevation=swing;
     // Drive both points into the same landing beat as Shipbreaker's damage.
     // Re-solve the wrists as the hands reach the limit of their travel.
@@ -151,7 +158,7 @@ function emberfang(world,l,carry,draw,lead,gait,impact){
     handle=add(add(handle,sub(palm,handle),draw),[sign*.22,-.08,.08],arc);
     yaw=mix(yaw,heading,draw);
     pitch=mix(pitch,elevation,draw);
-    roll=mix(roll,carry[6]*rad,draw);
+    roll=mix(roll,carry[6]*rad,draw*(1-guard));
   }
   pitch=Math.max(pitch,floorPitch(handle[2]));
   const axis=direction(yaw,pitch),side=[Math.cos(yaw),Math.sin(yaw),0];
@@ -190,6 +197,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     while(parents[i]>0)i=parents[i];
     return i===ids.Spine;
   });
+  const opposite=names.map(n=>ids[n.replace(/^(Left|Right)/,side=>side==="Left"?"Right":"Left")]);
   const pose=new Float32Array(16*(count+3));
   const local=frame(count),take=frame(count),world={...frame(count),pos:[]};
   const source=Object.fromEntries(Object.entries(clips).map(([k,data])=>[k,decode(data,count)]));
@@ -199,7 +207,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     const hand=ids[side+"Hand"],fore=parents[hand],arm=parents[fore];
     const upperBind=offsets[fore],lowerBind=offsets[hand];
     const upper=Math.hypot(...upperBind),lower=Math.hypot(...lowerBind);
-    return {sign,hand,fore,arm,shoulder:parents[arm],upperBind,lowerBind,upper,lower,reach:upper+lower-.006,
+    return {sign,hand,fore,arm,knee:ids[side+"Leg"],shoulder:parents[arm],upperBind,lowerBind,upper,lower,reach:upper+lower-.006,
       joints:fingers(names,side,sign),palm:[-sign*.026,-.021,-.131]};
   });
   return (f,t,a)=>{
@@ -236,7 +244,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
       else{
         blades+=l.weight;
         if(l.slot==="r")impact+=l.weight*ease((l.frame-66)/5.5)*(1-ease((l.frame-72)/5));
-        if(l.slot==="a"&&l.swing<3)lead+=(l.swing===1?1:-1)*l.weight;
+        lead+=l.hand*l.weight;
       }
     }
     let used=1-hammer-blades;
@@ -247,6 +255,15 @@ export function titanRig(anchors,{parents,offsets,clips}){
       used+=l.weight;
       const weight=l.weight/used,clip=source[l.name];
       sample(take,clip,l.frame/(clip.length-1),1,false);
+      if(l.mirror){
+        // Reflect the sampled local rotations across X and exchange paired
+        // limbs. The running legs are mixed in afterwards, never mirrored.
+        for(let i=0;i<count;i++){
+          const j=opposite[i],q=take.rot[i];
+          q[1]=-q[1];q[2]=-q[2];
+          if(i<j)[take.rot[i],take.rot[j]]=[take.rot[j],q];
+        }
+      }
       if(l.name==="Basic_Jump"){
         const lift=Math.max(0,take.root[2]-.03);
         jump+=lift*l.weight;
@@ -254,6 +271,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
       }
       layer(local,take,upper,weight,l.slot==="q"||l.slot==="e"||l.slot==="r"?1:1-.85*gait);
       const key=weaponKey(l);
+      if(l.mirror){key[1]*=-1;key[3]*=-1}
       for(let i=1;i<carry.length;i++){
         const delta=key[i]-carry[i];
         carry[i]+=weight*(i===1||i===3?delta-360*Math.round(delta/360):delta);
@@ -268,6 +286,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     const draw=f.unarmed?0:ease((hammer-blades)/.82);
     const bladeDraw=f.unarmed?0:ease((blades-hammer)/.82);
     const held=draw+bladeDraw;
+    if(blades)lead/=blades;
     if(held)for(const l of limbs)for(const {i,q} of l.joints)blend(local.rot[i],q,held);
     worldPose(local,parents,offsets,world);
     const {pos,rot}=world;
@@ -313,7 +332,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     storeWeapon(pose,count,{handle,axis,edge});
     let socket=add(handle,axis,.95);
     for(const [i,l] of limbs.entries()){
-      const blade=emberfang(world,l,carry,bladeDraw,lead,gait,impact);
+      const blade=emberfang(world,l,carry,bladeDraw,lead,gait*(1-attacking),yaw,impact);
       storeWeapon(pose,count+1+i,blade);
       if(bladeDraw&&i===(lead>0?1:0)){
         const tip=add(blade.handle,blade.axis,bladeLength);
@@ -332,7 +351,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     const [x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
     const chest=pos[ids.Spine];
     const centre=[31.2*(s*chest[0]-c*chest[1]),31.2*(-.484*(c*chest[0]+s*chest[1])-.875*chest[2])];
-    return {pose,socket,centre,draw,bladeDraw,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,cut:m.cut,
+    return {pose,socket,centre,draw,bladeDraw,lead,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,cut:m.cut,
       tip:{x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6}};
   };
 }

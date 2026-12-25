@@ -579,6 +579,19 @@ function checkWarrior(anchors,skeleton,parts,move){
   const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
   assert.ok(delta("RightFoot")*delta("LeftFoot")<-.032,"opposing strides");
 
+  // Blade tips follow the knee forward instead of splaying out at the sides.
+  for(const gait of [0,.5,1]){
+    for(let n=0;n<48;n++){
+      const p=move({...run,gait,stride:n*Math.PI/24},.33,0).pose;
+      for(const [j,side] of [[joints+1,"Right"],[joints+2,"Left"]]){
+        const hilt=point(p,j*16,[0,0,0]),tip=point(p,j*16,[0,0,.83]);
+        assert.ok(Math.abs(tip[0])<.35&&tip[1]<hilt[1]-.25&&tip[2]<hilt[2]-.5,"close forward hang");
+        const knee=point(p,index(side+"Leg"),anchors[side+"Leg"]);
+        for(let i=0;i<9;i++)assert.ok(dist(knee,point(p,j*16,[0,0,i*.1]))>.16,"knee clearance");
+      }
+    }
+  }
+
   const blade=JSON.parse(readFileSync(new URL("../img/emberfang.json",import.meta.url)));
   assert.equal(blade.instances,2);
   assert.equal(blade.name,"emberfang-weapon");
@@ -611,7 +624,7 @@ function checkWarrior(anchors,skeleton,parts,move){
       const blade=socketOffset+(sign<0?16:32);
       const hilt=point(p,blade,[0,0,0]);
       if(!bladeDraw){
-        const hip=anchors.Hips.map((x,i)=>x+[sign*.32,-.13,.025][i]);
+        const hip=anchors.Hips.map((x,i)=>x+[sign*.285,-.13,.025][i]);
         assert.ok(dist(hilt,point(p,0,hip))<1e-5,"belt socket");
       }
       if(bladeDraw===1)assert.ok(dist(centre,hilt)<1e-5,side+" blade grip");
@@ -694,6 +707,24 @@ function checkWarrior(anchors,skeleton,parts,move){
         }
       }
     }
+  }
+  // Exercise both the authored and mirrored clip after a chain reset.
+  for(const hand of [-1,1])for(const swing of [0,1,2,3]){
+    const duration=swing===3?.34:.18;
+    const f={...run};
+    beginReaverCast(f,{slot:"a",swing,hand,duration,time:0});
+    const hit=move(f,duration,0);
+    checkGrip(hit);
+    assert.equal(hit.lead,hand);
+    const active=(joints+(hand===1?2:1))*16;
+    const guard=(joints+(hand===1?1:2))*16;
+    assert.ok(dist(point(hit.pose,active,[0,0,.83]),hit.socket)<1e-5);
+    assert.ok(hit.socket[1]<point(hit.pose,guard,[0,0,.83])[1]-.45,"one forward cut");
+  }
+  const paused={};
+  for(let i=0;i<4;i++){
+    beginReaverCast(paused,{slot:"a",swing:0,time:i});
+    assert.equal(move(paused,i+.18,0).lead,i%2?-1:1);
   }
   const f={...run};
   beginReaverCast(f,{slot:"a",duration:.18,swing:1,time:0});

@@ -891,6 +891,7 @@ class Deathmatch(TestCase):
             self.sim.cast(p,"a",0)
             self.assertNotIn("m1Recovery",heroes.public(p,self.now))
             casts=[c.args[1] for c in send.call_args_list if c.args[1].get("kind")=="riftCast"]
+            self.assertEqual([m["hand"] for m in casts],[1,-1,1,-1,1])
             self.assertEqual([(m["swing"],m["duration"]) for m in casts],
                              [(0,.18),(1,.18),(2,.18),(3,.34),(0,.18)])
 
@@ -904,6 +905,16 @@ class Deathmatch(TestCase):
                     if c.args[1].get("kind")=="riftCast" and c.args[1]["slot"]=="a"]
             self.assertEqual(swings,[0,1,0,1,0])
             self.assertEqual(p["blood_hits"],0)
+
+    def test_rift_blade_alternation_survives_chain_resets(self):
+        p=self.spawn_rift()
+        with patch.object(server,"broadcast") as send:
+            for delay,slot in [(0,"a"),(15,"a"),(9,"s"),(9,"a"),(9,"a")]:
+                self.advance(delay)
+                self.sim.cast(p,slot,3.14)
+            strikes=[(m["swing"],m["hand"]) for c in send.call_args_list
+                     if (m:=c.args[1]).get("kind")=="riftCast" and m["slot"]=="a"]
+            self.assertEqual(strikes,[(0,1),(0,-1),(0,1),(1,-1)])
 
     def test_rift_charge_crosses_enemies_once_without_damage(self):
         p=self.spawn_rift()

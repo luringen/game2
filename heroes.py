@@ -99,6 +99,7 @@ def clear_darkness(p):
     p.pop("primary_burst",None)
     p.pop("rift_chain",None)
     p.pop("rift_finisher",None)
+    p.pop("rift_hand",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,dread=None)
     p.update(fury=0,combat_at=0,slashes=0,blade=None,blade_busy=0,feast_at=0,curse_at=0,deathless_end=0,souls=0)
 
@@ -1068,7 +1069,11 @@ class Arena:
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
-        if slot=="a":flight.update(swing=swing,duration=delay)
+        if slot=="a":
+            # Alternate on accepted swings, even when the combo timed out.
+            # Replicate the striking side so spectators see the same cut.
+            p["rift_hand"]=-p.get("rift_hand",-1)
+            flight.update(swing=swing,duration=delay,hand=p["rift_hand"])
         else:p.pop("rift_chain",None)
         self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 

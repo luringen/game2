@@ -154,7 +154,7 @@ function mantle(c,t,power,front){
   c.globalAlpha=original;
 }
 
-export function reaver(c,f,{pose,power,cut,centre,draw,bladeDraw},a,t,front){
+export function reaver(c,f,{pose,power,cut,centre,draw,bladeDraw,lead},a,t,front){
   const s=Math.sin(a),d=Math.cos(a);
   function project(m,v,b=0){
     const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
@@ -173,7 +173,8 @@ export function reaver(c,f,{pose,power,cut,centre,draw,bladeDraw},a,t,front){
     if(draw)aftercut(c,f,t,project(m,.704),project(m,1.18),cut*draw,trails[0]);
     if(bladeDraw)for(let i=1;i<=2;i++){
       const blade=m+i*16;
-      aftercut(c,f,t,project(blade,.18),project(blade,.83),cut*bladeDraw,trails[i]);
+      const strike=1-Math.max(0,i===1?lead:-lead);
+      aftercut(c,f,t,project(blade,.18),project(blade,.83),cut*bladeDraw*strike,trails[i]);
     }
   }
   cut*=draw;
