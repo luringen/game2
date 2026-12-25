@@ -206,30 +206,54 @@ export function titanRig(anchors,{parents,offsets,clips}){
       sample(local,source.Dead,f.fallPhase,fall,false);
       local.root[0]=local.root[1]=0;
     }
-    if(!f.unarmed)for(const l of limbs)for(const {i,q} of l.joints)blend(local.rot[i],q,1);
+    const draw=f.unarmed?0:ease(attacking/.82);
+    if(draw)for(const l of limbs)for(const {i,q} of l.joints)blend(local.rot[i],q,draw);
     worldPose(local,parents,offsets,world);
     const {pos,rot}=world;
-    const shoulders=add(pos[ids.LeftArm],sub(pos[ids.RightArm],pos[ids.LeftArm]),.5);
-    const heading=carry[1]*rad,gripYaw=carry[3]*rad,roll=carry[6]*rad;
-    const front=[Math.sin(gripYaw),-Math.cos(gripYaw),0];
-    const side=[Math.cos(heading),Math.sin(heading),0];
-    const desired=add(shoulders,front,carry[4]);
-    // Lead with the outside of the shoulder so the pommel clears the ribs.
-    const offset=.17*attacking*Math.cos(carry[2]*rad);
-    desired[0]+=offset*front[1];desired[1]-=offset*front[0];
-    desired[2]+=carry[5];
-    // The final slam must meet the deck even if the body is crouched.
-    // Pitch the head up at the grip, then re-solve both wrists together.
-    let pitch=carry[2]*rad,axis,edge,handle;
-    for(let pass=0;pass<3;pass++){
-      axis=[Math.sin(heading)*Math.cos(pitch),-Math.cos(heading)*Math.cos(pitch),Math.sin(pitch)];
-      edge=add(cross(axis,side).map(x=>-x*Math.cos(roll)),side,Math.sin(roll));
-      handle=f.unarmed?desired:grip(world,limbs,add(desired,axis,slide),axis,front,slide);
-      const bottom=handle[2]+1.12*axis[2]-.34*Math.abs(edge[2])-.108*Math.abs(Math.sin(roll));
-      if(bottom>=-.947||pitch>=0)break;
-      pitch+=(-.944-bottom)/(1.08+slide);
-    }
-    if(!f.unarmed){
+    // Rigid diagonal sling in chest space. Leave the running arms untouched.
+    const spine=ids.Spine2;
+    const back=add(pos[spine],rotate(rot[spine],[.21,.224,-.39]));
+    const backAxis=rotate(rot[spine],[-.72,0,.694]);
+    const backEdge=rotate(rot[spine],[-.694,0,-.72]);
+    let axis=backAxis,edge=backEdge,handle=back;
+    if(draw){
+      const relaxed=draw<1;
+      if(relaxed)for(const {arm,fore,hand} of limbs){
+        for(const j of [arm,fore,hand])take.rot[j]=rot[j].slice();
+      }
+      const shoulders=add(pos[ids.LeftArm],sub(pos[ids.RightArm],pos[ids.LeftArm]),.5);
+      const heading=carry[1]*rad,gripYaw=carry[3]*rad,roll=carry[6]*rad;
+      const front=[Math.sin(gripYaw),-Math.cos(gripYaw),0];
+      const side=[Math.cos(heading),Math.sin(heading),0];
+      const desired=add(shoulders,front,carry[4]);
+      // Lead with the outside of the shoulder so the pommel clears the ribs.
+      const offset=.17*attacking*Math.cos(carry[2]*rad);
+      desired[0]+=offset*front[1];desired[1]-=offset*front[0];
+      desired[2]+=carry[5];
+      // The final slam must meet the deck even if the body is crouched.
+      // Pitch the head up at the grip, then re-solve both wrists together.
+      let pitch=carry[2]*rad;
+      for(let pass=0;pass<3;pass++){
+        axis=[Math.sin(heading)*Math.cos(pitch),-Math.cos(heading)*Math.cos(pitch),Math.sin(pitch)];
+        edge=add(cross(axis,side).map(x=>-x*Math.cos(roll)),side,Math.sin(roll));
+        handle=grip(world,limbs,add(desired,axis,slide),axis,front,slide);
+        const bottom=handle[2]+1.12*axis[2]-.34*Math.abs(edge[2])-.108*Math.abs(Math.sin(roll));
+        if(bottom>=-.947||pitch>=0)break;
+        pitch+=(-.944-bottom)/(1.08+slide);
+      }
+      if(relaxed){
+        // Swing clear of the right shoulder and keep the socket orthonormal.
+        const arc=Math.sin(Math.PI*draw);
+        handle=add(add(back,sub(handle,back),draw),[-.43,0,.27],arc);
+        axis=normal(add(add(backAxis,sub(axis,backAxis),draw),[0,0,.52],arc));
+        edge=add(backEdge,sub(edge,backEdge),draw);
+        edge=normal(add(edge,axis,-dot(edge,axis)));
+        for(const {arm,fore,hand,upperBind,lowerBind} of limbs){
+          for(const j of [arm,fore,hand])blend(rot[j],take.rot[j],1-draw);
+          pos[fore]=add(pos[arm],rotate(rot[arm],upperBind));
+          pos[hand]=add(pos[fore],rotate(rot[fore],lowerBind));
+        }
+      }
       for(const l of limbs)worldPose(local,parents,offsets,world,l.hand+1,l.hand+1+l.joints.length);
     }
     pose.set([...edge,0,...cross(axis,edge),0,...axis,0,...handle,1],count*16);
@@ -237,7 +261,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     const socket=add(handle,axis,.95),[x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
     const chest=pos[ids.Spine];
     const centre=[31.2*(s*chest[0]-c*chest[1]),31.2*(-.484*(c*chest[0]+s*chest[1])-.875*chest[2])];
-    return {pose,socket,centre,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,cut:m.cut,
+    return {pose,socket,centre,draw,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,cut:m.cut,
       tip:{x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6}};
   };
 }

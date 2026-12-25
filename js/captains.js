@@ -227,9 +227,11 @@ void main(){
     float grain=dot(base,vec3(.39,.42,.19));
     float thread=(.038+.38*grain)*(.56+.60*smoothstep(-.67,.88,key));
     vec3 coal=vec3(.91,.897,1.03)*thread+vec3(.047,.054,.084)*rim+.054*glint;
-    vec3 leather=dot(lit,vec3(.31,.52,.17))*vec3(1.05,.69,.55);
-    lit=mix(lit,leather,.61*(1.-smoothstep(-.57,-.47,z)));
     lit=mix(lit,coal,fabric);
+    float boot=1.-smoothstep(-.59,-.51,z);
+    vec3 blackLeather=vec3(.012,.014,.019)+dot(lit,vec3(.31,.52,.17))*vec3(.24,.25,.29)
+                      +.035*rim+.042*glint;
+    lit=mix(lit,blackLeather,boot);
     lit+=ink*vec3(.32,.016,.018)*(.88+.12*sin(3.2*storm.x+6.*z)+.45*light.y);
   }
   if(storm.y==2.||storm.y==3.){

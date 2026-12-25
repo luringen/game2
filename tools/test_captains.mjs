@@ -579,11 +579,18 @@ function checkWarrior(anchors,skeleton,parts,move){
   const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
   assert.ok(delta("RightFoot")*delta("LeftFoot")<-.032,"opposing strides");
 
-  function checkGrip({pose:p,socket}){
+  function checkGrip({pose:p,socket,draw}){
     assert.ok(p.every(Number.isFinite));
     const socketOffset=joints*16;
     assert.equal(p.length,socketOffset+16);
     assert.ok(dist(socket,point(p,socketOffset,[0,0,.95]))<1e-5);
+    if(draw<1){
+      if(!draw){
+        const back=point(p,index("Spine2"),anchors.Spine2.map((x,i)=>x+[.21,.224,-.39][i]));
+        assert.ok(dist(back,point(p,socketOffset,[0,0,0]))<1e-5,"back socket");
+      }
+      return;
+    }
     const grip=[];
     for(const [side,sign] of [["Right",-1],["Left",1]]){
       const hand=side+"Hand",fore=side+"ForeArm";
@@ -630,6 +637,8 @@ function checkWarrior(anchors,skeleton,parts,move){
       }
       const hit=move(f,duration,0);
       if(slot!=="move"){
+        assert.equal(hit.draw,1,slot+" two-handed contact");
+        checkGrip(hit);
         assert.ok(hit.cut>.99&&hit.socket[1]<-1,slot+" forward contact");
         assert.ok(move(f,duration+.6,0).power===0);
       }
