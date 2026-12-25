@@ -5,7 +5,6 @@ import {noiseTile} from "./ascended.js";
 // falloff. Compare them on the original UVs before adding any cast lighting.
 export const lavaMaterial=`
 uniform vec4 grips[8];
-uniform float ascend;
 uniform sampler2D eddies;
 vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
   float t=storm.x;
@@ -16,13 +15,6 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
     float diffuse=max(0.,dot(N,toFire)*inversesqrt(d2+.0001));
     float pool=(1.-smoothstep(.012,.205,d2))*(.15+.85*diffuse);
     bounce+=pool*(.77+.34*grips[i].w)*vec3(.39,.115,.019)*(.38+base);
-  }
-  lit+=ascend*vec3(1.,.254,.012)*(.84*rim*rim+.17*rim+.052*base.r);
-  if(ascend>0.){
-    vec2 cell=vec2(13.*rest.x+6.*rest.y,9.*rest.z-3.1*t);
-    vec2 warp=textureLod(eddies,cell/64.,0.).rg;
-    float flare=textureLod(eddies,(cell*2.1+warp*3.)/64.,0.).g;
-    lit+=ascend*vec3(1.38,.29,.012)*smoothstep(.42,.86,flare)*(.17+rim*rim);
   }
   float cover=smoothstep(.15,.83,handWeight)*(1.-smoothstep(.215,.284,rest.z));
   if(cover<=0.)return lit+bounce;
@@ -37,7 +29,7 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
   vec2 p=vec2(16.*rest.y+11.*rest.x,15.*rest.z-1.42*t);
   vec2 n=textureLod(eddies,p/64.,0.).rg;
   float wave=textureLod(eddies,(p*1.83+1.9*n+vec2(.73*t,-t))/64.,0.).g;
-  float heat=.72+.32*ascend+.32*wave+.15*sin(t*2.7+rest.z*21.+5.*n.r)+.48*power;
+  float heat=.72+.32*wave+.15*sin(t*2.7+rest.z*21.+5.*n.r)+.48*power;
   vec3 magma=vec3(1.38,.282,.008)*seam*(.72+1.21*slope);
   magma+=vec3(.68,.27,.012)*seam*seam*slope;
   magma+=vec3(1.37,1.11,.31+.45*tips)*tips;
@@ -67,20 +59,7 @@ void main(){
   vec3 q;
   float alpha=1.;
   float kind=0.;
-  if(layer==5){
-    // Offset successive roots around the silhouette from boots to crown.
-    u/=16.;
-    float z=-.94+1.68*hash(i+76.);
-    float a=i*2.4+t*.81+u*.44;
-    float radius=.28+.13*exp(-16.*(z-.41)*(z-.41));
-    float flicker=sin(seed*21.+t*5.4-6.*u);
-    float depth=radius*sin(a);
-    q=up*(z+u*(.31+.24*seed+.078*flicker));
-    q+=vec3(cos(a)*radius+.05*u*flicker,-.484*depth,.875*depth);
-    q.x+=x*(.085+.047*seed)*(1.-.75*u);
-    q.xy-=wind*u*u;
-    alpha=ascend*(.72+.24*flicker);
-  }else if(layer==3){
+  if(layer==3){
     // Rising, asymmetric sails of fire. Their front and rear arcs run
     // through the existing character depth test, never a screen overlay.
     kind=3.;
@@ -254,7 +233,7 @@ export function fireGauntlets(gl,body,anchors){
   const names=Object.keys(anchors);
   const [grips,history,time,gain,wind,layer]=["grips[0]","history[0]","time","gain","wind","layer"].map(k=>gl.getUniformLocation(program,k));
   const contact=gl.getUniformLocation(body,"grips[0]");
-  const casting=gl.getUniformLocation(body,"ascend"),vortex=gl.getUniformLocation(program,"ascend");
+  const vortex=gl.getUniformLocation(program,"ascend");
   gl.useProgram(body);
   gl.uniform4fv(gl.getUniformLocation(body,"gloveBones"),
     ["LeftForeArm","LeftHandThumb3","RightForeArm","RightHandThumb3"].map(n=>names.indexOf(n)));
@@ -284,7 +263,6 @@ export function fireGauntlets(gl,body,anchors){
       }
       gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tile);
       ascend=Math.max(0,Math.min(1,(9-motion.inferno)*8,motion.inferno*4))*strength;
-      gl.uniform1f(casting,ascend);
       gl.uniform4fv(contact,hands);
       gl.useProgram(program);
       gl.uniform1f(vortex,ascend);
@@ -302,8 +280,6 @@ export function fireGauntlets(gl,body,anchors){
       if(ascend>0){
         gl.uniform1i(layer,4);
         gl.drawArrays(gl.TRIANGLE_STRIP,0,146);
-        gl.uniform1i(layer,5);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,34,quiet?12:38);
         gl.uniform1i(layer,3);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,106,quiet?2:4);
       }

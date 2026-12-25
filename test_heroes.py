@@ -1270,31 +1270,44 @@ class Deathmatch(TestCase):
         self.assertEqual(v["hp"],hp-20)
         self.assertGreater(v["stun_end"],self.now+.7)
 
-    def test_ember_firestorm_orbit(self):
+    def test_ember_firestorm_homes_on_nearest(self):
         p,v=self.wick,self.rook
         p.update(look="ember")
         heroes.reset(p)
+        v.update(x=1500,hp=200)
+        self.hex.update(x=1700)
+        self.pearl.update(x=1900)
         start=self.now
-        self.sim.cast(p,"r",0)
+        self.sim.cast(p,"r",math.pi)
         self.assertEqual(p["cd"]["r"],start+40)
         self.assertEqual(heroes.public(p,start)["firestorm"],9)
         self.assertEqual(len(self.sim.zones),3)
-        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["twister",1260,1220,74,9])
-        v.update(x=1241,y=1295,hp=200)
+        self.assertTrue(all(z["target"] is v for z in self.sim.zones))
+        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["twister",1194,1220,74,1])
         self.advance(5)
+        self.assertEqual(v["hp"],200)
+        v["y"]+=260
+        self.hex["x"]=1160
+        self.advance(5)
+        for z in self.sim.zones:
+            self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(z)),46)
         self.assertEqual(v["hp"],190)
-        p["x"]+=200
-        self.advance(11)
-        zones=self.sim.zones
-        self.assertAlmostEqual(zones[0]["x"],p["x"])
-        self.assertAlmostEqual(zones[0]["y"],p["y"]+160)
-        for z in zones:
-            self.assertAlmostEqual(heroes.dist(heroes.pos(p),heroes.pos(z)),160)
-        self.assertAlmostEqual(sum(z["x"] for z in zones),3*p["x"])
-        self.assertAlmostEqual(sum(z["y"] for z in zones),3*p["y"])
-        self.sim.break_travel()
+        self.advance(10)
         self.assertFalse(self.sim.zones)
+        self.assertEqual(v["hp"],170)
+        self.assertAlmostEqual(heroes.public(p,self.now)["firestorm"],8)
+        self.sim.break_travel()
         self.assertNotIn("firestorm_end",p)
+
+    def test_ember_firestorm_without_targets(self):
+        p=self.wick
+        p.update(look="ember")
+        heroes.reset(p)
+        for v in (self.rook,self.hex,self.pearl):v["safe"]=self.now+2
+        self.sim.units.clear()
+        self.sim.cast(p,"r",0)
+        self.assertFalse(self.sim.zones)
+        self.assertEqual(heroes.public(p,self.now)["firestorm"],9)
 
     def test_ember_firestorm_burst_and_secondary_lock(self):
         p=self.wick

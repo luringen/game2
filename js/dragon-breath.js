@@ -117,10 +117,10 @@ export function cinderHit(c,{x,y,r},age,calm){
 
 // Preserve the damage tell while WebGL loads or its context is unavailable.
 export function flameFunnel(c,x,y,r,age,calm){
-  if(age<0||age>=9)return;
+  if(age<0||age>=1)return;
   c.save();
   c.translate(x,y);
-  c.globalAlpha*=Math.min(1,age*9,(9-age)*5);
+  c.globalAlpha*=Math.min(1,age*9,(1-age)*7);
   halo(c,0,0,r,"#ff781cac");
   c.strokeStyle="#ff943b";c.lineWidth=2;
   c.beginPath();c.arc(0,0,r,0,tau);c.stroke();

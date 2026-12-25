@@ -18,19 +18,17 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
       frame:{x:184,y:height,width:368,height:height+182}});
     light(x,y,fire?"#ff6218":"#3bbaff",age<0?.12+.47*(1+age)**2:1.55*(1-age/.59)**2,215);
   }
-  for(let [owner,slot,x,y,r,left,seed,orbit,rate] of g.battle.zones||[]){
+  for(let [owner,slot,x,y,r,left,seed,nextX,nextY] of g.battle.zones||[]){
     if(slot==="twister"){
-      const age=Math.max(0,9-left+elapsed);
-      const caster=g.fighters.find(f=>f.id===owner);
-      if(caster&&orbit){
-        const angle=seed+age*rate;
-        x=caster.x+orbit*Math.cos(angle);
-        y=caster.y+orbit*Math.sin(angle);
-      }
-      if(age>=9||!visible(x,y,270))continue;
+      const age=Math.max(0,1-left+elapsed);
+      // Blend toward the server's 50 ms preview, including curved approaches.
+      const u=Math.min(1,elapsed/.05);
+      x+=((nextX??x)-x)*u;
+      y+=((nextY??y)-y)*u;
+      if(age>=1||!visible(x,y,270))continue;
       fields.push({element:slot,x,y,r,age,enemy:owner!==g.netId,a:0,extent:150,
         seed:seed??0,frame:{x:150,y:270,width:300,height:414}});
-      light(x,y,"#ff5a0c",Math.min(.83,(9-age)*3,age*7),r*1.56);
+      light(x,y,"#ff5a0c",Math.min(.63,(1-age)*5,age*9),r*1.56);
       continue;
     }
     if(slot!=="thunder"&&slot!=="cinderfall")continue;

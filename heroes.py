@@ -140,9 +140,8 @@ BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 FIRESTORM_DURATION = 9
-FIRE_TWISTER_ORBIT, FIRE_TWISTER_RADIUS = 160, 74
+FIRE_TWISTER_TIME, FIRE_TWISTER_RADIUS = 1, 74
 FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
-FIRE_TWISTER_RATE = 2*pi/3.2
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
 SHADE_DURATION = 10
@@ -741,13 +740,17 @@ class Arena:
             if slot=="r":
                 if p.get("firestorm_end",0)>now:return
                 p["firestorm_end"]=now+FIRESTORM_DURATION
-                hits={}
-                for i in range(3):
-                    phase=a+i*2*pi/3
-                    x,y=arcana.point(pos(p),phase,FIRE_TWISTER_ORBIT)
-                    self.zones.append(dict(p=p,slot="twister",x=x,y=y,phase=phase,
-                        r=FIRE_TWISTER_RADIUS,end=p["firestorm_end"],
-                        next=now+FIRE_TWISTER_TICK,hits=hits))
+                target=min(self.targets(p),key=lambda v:dist(pos(p),pos(v)),default=None)
+                if target is not None:
+                    hits={}
+                    heading=arcana.angle(pos(p),pos(target))
+                    for i in range(3):
+                        phase=heading+i*2*pi/3
+                        zone=dict(p=p,slot="twister",phase=phase,start=pos(p),target=target,
+                                  goal=pos(target),r=FIRE_TWISTER_RADIUS,end=now+FIRE_TWISTER_TIME,
+                                  next=now+FIRE_TWISTER_TICK,hits=hits)
+                        self.fire_twister(zone)
+                        self.zones.append(zone)
                 self.emit("firestorm",look=key,id=p["id"])
                 return
             if slot=="a":p["ember_hand"]=1-p.get("ember_hand",1)
@@ -1355,10 +1358,20 @@ class Arena:
 
     def fire_twister(self,z):
         p=z["p"]
-        if not p["alive"] or p.get("firestorm_end")!=z["end"]:return False
+        if not p["alive"] or not p.get("firestorm_end"):return False
+        # All three lock onto one enemy. Finish at its last visible position
+        # if it dies, disconnects or becomes untargetable during flight.
+        if z["target"] is not None:
+            if any(v is z["target"] for v in self.targets(p)):
+                z["goal"]=pos(z["target"])
+            else:
+                z["target"]=None
         def center(t):
-            age=t-z["end"]+FIRESTORM_DURATION
-            return arcana.point(pos(p),z["phase"]+age*FIRE_TWISTER_RATE,FIRE_TWISTER_ORBIT)
+            age=max(0,t-z["end"]+FIRE_TWISTER_TIME)
+            u=min(1,age/.45)
+            u=u*u*(3-2*u)
+            base=tuple(a+(b-a)*u for a,b in zip(z["start"],z["goal"]))
+            return arcana.point(base,z["phase"]+age*3.6,94-48*u)
         while z["next"]<=min(self.now,z["end"])+1e-8:
             due=z["next"]
             z["next"]+=FIRE_TWISTER_TICK
@@ -1370,6 +1383,7 @@ class Arena:
                 if self.hit(p,v,FIRE_TWISTER_DAMAGE,"twister",arcana.angle(origin,pos(v))):
                     z["hits"][v["id"]]=due+FIRE_TWISTER_TICK
         z["x"],z["y"]=center(self.now)
+        z["preview"]=center(self.now+.05)
         return self.now+1e-8<z["end"]
 
     def update_zone(self,z,dt,motion=None):
@@ -1756,6 +1770,6 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([round(z["phase"],4),FIRE_TWISTER_ORBIT,FIRE_TWISTER_RATE] if z["slot"]=="twister" else
+                           +([round(z["phase"],4),*map(round,z["preview"])] if z["slot"]=="twister" else
                              [CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

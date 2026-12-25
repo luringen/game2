@@ -607,7 +607,7 @@ export function battleArt(c,g,view){
   const fields=drawEffects(c,g.elements.fields,g);
   for(const z of b.zones){
     if(z[1]==="twister"){
-      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],9-z[5],g.calm);
+      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],1-z[5],g.calm);
       continue;
     }
     if(z[1]==="blackVortex"||z[1]==="darkfall")continue;

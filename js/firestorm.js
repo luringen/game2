@@ -25,7 +25,7 @@ export const infernoFragment=`
 // Project a tapered whirl of rising flame, broad at its mouth, with
 // separate rising cinders and a ground wake at the server damage radius.
 export const twisterVertex=`
-  float grow=smoothstep(0.,.21,age)*(1.-smoothstep(8.68,9.,age));
+  float grow=smoothstep(0.,.10,age)*(1.-smoothstep(.83,1.,age));
   float clock=t*4.8+seed;
   if(part==0){
     p.xy=shape.xy*r*1.22;
@@ -54,7 +54,7 @@ export const twisterVertex=`
 `;
 
 export const twisterFragment=`
-  float envelope=smoothstep(0.,.14,age)*(1.-smoothstep(8.71,9.,age));
+  float envelope=smoothstep(0.,.14,age)*(1.-smoothstep(.85,1.,age));
   if(part==0){
     vec2 p=local.xy/r;
     float d=length(p);
