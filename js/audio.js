@@ -224,13 +224,24 @@ export class Sfx {
   // Each phase follows its animation clock, including after a slow login.
   async sealMotion(phase,animation){
     const c=this.ctx;
+    if(!c)return;
+    if(phase==="sealed"){
+      this.thump(182,34,.5,.68);
+      this.brush(.2,4600,250,.44);
+      for(const hz of [339,576,907])this.thump(hz,hz*.97,.5,.106);
+      this.playEffect("latch",.8,{fadeAt:.26});
+    }else{
+      this.brush(.58,235,2850,.37);
+      this.brush(.56,2450,180,.33,.06);
+    }
     const buffer=await this.shutterClips?.[phase];
     if(!buffer)return;
     if(c.state==="suspended")await c.resume().catch(()=>{});
     if(c.state!=="running"||animation.playState!=="running")return;
     const elapsed=animation.currentTime/1000,now=c.currentTime;
+    const duration=animation.effect.getTiming().duration/1000;
     // Seek into both the recording and its envelope if decoding took a frame.
-    function glide(offset,rate,attack,length,volume,hz,endPan){
+    const glide=(offset,rate,attack,length,volume,hz,endPan)=>{
       if(elapsed+.005>=length)return;
       const src=c.createBufferSource(),tone=c.createBiquadFilter(),level=c.createGain(),side=c.createStereoPanner();
       const end=now+length-elapsed;
@@ -244,13 +255,13 @@ export class Sfx {
       level.gain.linearRampToValueAtTime(volume*Math.min(at/attack,(length-at)/(length-attack)),now+.005);
       if(at<attack)level.gain.linearRampToValueAtTime(volume,now+attack-elapsed);
       level.gain.linearRampToValueAtTime(0,end);
-      src.connect(tone).connect(side).connect(level).connect(c.destination);
+      src.connect(tone).connect(side).connect(level).connect(this.master);
       src.start(now,offset+elapsed*rate);
       src.stop(end);
-    }
+    };
     if(phase==="open"){
-      glide(.05,.71,.49,1.4,.24,3500,-.84);
-      glide(.12,.45,.58,1.4,.25,2200,.84);
+      glide(.05,.86,duration*.3,duration,.49,3500,-.84);
+      glide(.12,.57,duration*.39,duration,.46,2200,.84);
       return;
     }
     if(elapsed>=buffer.duration)return;
@@ -262,8 +273,24 @@ export class Sfx {
     level.gain.setValueAtTime(0,now);
     level.gain.linearRampToValueAtTime(.48-.34*fade/.3,now+.005);
     if(fade>.005)level.gain.linearRampToValueAtTime(.48,now+fade);
-    src.connect(level).connect(c.destination);
+    src.connect(level).connect(this.master);
     src.start(now,offset);
+  }
+
+  fighterHover(){
+    const t=this.ctx?.currentTime;
+    if(t==null||t<this.nextHover)return;
+    this.nextHover=t+.07;
+    this.playEffect("brass",.14,{fadeAt:.05});
+    this.thump(820,610,.09,.037);
+  }
+
+  fighterSelect(){
+    this.unlock();
+    this.playEffect("latch",.44,{fadeAt:.21});
+    this.thump(171,43,.32,.4);
+    this.brush(.23,1900,240,.26);
+    this.thump(665,643,.38,.06);
   }
 
   menuSound(){

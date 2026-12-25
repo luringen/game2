@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dreadwake</title>
   <link rel="preload" as="image" href="img/entry/login_background.png">
-  <link rel="preload" as="image" href="img/entry/select_background.png" fetchpriority="low">
+  <link rel="preload" as="image" href="img/entry/muster.png" fetchpriority="low">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
@@ -39,32 +39,34 @@
         <output id="error" role="status">Connecting…</output>
       </div>
     </form>
-    <section id="picker" hidden aria-label="Choose your pirate">
-      <div class="dais">
-        <div class="night-deck" aria-hidden="true"><i></i><i></i><i></i></div>
-        <canvas id="preview" width="1000" height="800" aria-hidden="true"></canvas>
-        <span class="preview-loading" role="status">Loading pirate…</span>
-        <img class="silver" src="img/entry/dreadwake_logo.png" alt="Dreadwake">
-        <div class="caption">
-          <div class="inscription">Pirate</div>
-          <h1 aria-live="polite">Tempest</h1>
-          <button id="details" aria-haspopup="dialog"></button>
-        </div>
-      </div>
+    <section id="picker" hidden aria-label="Select your fighter">
       <div class="muster">
-        <div class="inscription">Choose your pirate</div>
-        <nav id="pirate-choice" aria-label="Choose pirate">
+        <div class="masthead" role="img" aria-label="Dreadwake"></div>
+        <h2>Select your fighter</h2>
+        <nav id="pirate-choice" aria-label="Choose fighter">
           <button type="button" data-pirate="jarl" aria-pressed="true">Tempest</button>
-          <button type="button" data-pirate="rift" aria-pressed="false">Ghoststep</button>
-          <button type="button" data-pirate="wick" aria-pressed="false">Wick</button>
-          <button type="button" data-pirate="ember" aria-pressed="false">Emberclaw</button>
-          <button type="button" data-pirate="king" aria-pressed="false">Crimson King</button>
-          <button type="button" data-pirate="rogue" aria-pressed="false">Shadowstep Rogue</button>
+          <button type="button" data-pirate="rift" aria-pressed="false">Bloodfang</button>
+          <button type="button" data-pirate="wick" aria-pressed="false">Soulkeeper</button>
+          <button type="button" data-pirate="ember" aria-pressed="false">Inferna</button>
+          <button type="button" data-pirate="king" aria-pressed="false">Dreadbeard</button>
+          <button type="button" data-pirate="rogue" aria-pressed="false">Phantom</button>
         </nav>
+        <button id="play">Lock In</button>
       </div>
-      <button id="back-name">Back</button>
-      <button id="play" class="command">Lock In</button>
+      <footer>
+        <button id="back-name"><kbd>Esc</kbd> Back</button>
+        <button id="abilities" aria-haspopup="dialog"><kbd>F1</kbd> Abilities</button>
+        <button id="info" aria-haspopup="dialog"><kbd>I</kbd> Info</button>
+        <button id="fighter-settings" aria-haspopup="dialog">&#9881; Settings</button>
+      </footer>
       <p id="status" role="status"></p>
+      <dialog class="sea-menu" id="fighter-info">
+        <button data-close aria-label="Close">&#215;</button>
+        <h1 aria-live="polite"></h1>
+        <canvas id="preview" width="1000" height="800" aria-hidden="true"></canvas>
+        <span class="preview-loading" role="status">Loading fighter...</span>
+        <button id="details" aria-haspopup="dialog"></button>
+      </dialog>
     </section>
   </div>
   <dialog id="registration" class="sea-menu">

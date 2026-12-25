@@ -1,179 +1,132 @@
-/* Stage coordinates match the insignia on the shared deck plate. */
+/* The supplied deck plate doubles as an atlas for the crest, portraits and sigils. */
 #picker {
-  --anchor:32.8%;
-  --panel:min(36.5vw,67dvh);
-  --center:78%;
-  --aura:#b5a2f8;
-  background:#0f0d13;
+  --art:url("../img/entry/muster.png");
+  --size:min(100vw,177.58dvh);
+  background:radial-gradient(ellipse at 50% 70%,#102830,#040b10 66%,#010305);
+  color:#fff1dc;display:grid;place-items:center;
 }
-.dais {position:absolute;inset:0;isolation:isolate;overflow:hidden}
-.night-deck {
-  position:absolute;top:0;left:var(--anchor);translate:-32.8% 0;
-  height:100%;aspect-ratio:1672/941;z-index:-1;
-  background:url("../img/entry/select_background.png") center/cover no-repeat;
-}
-@media(min-aspect-ratio:178/100) {
-  .night-deck {mask-image:linear-gradient(to right,transparent,#000 6%,#000 85%,transparent)}
-}
-.night-deck i {
-  position:absolute;top:31.8%;left:7.6%;width:13%;aspect-ratio:1;translate:-50% -50%;
-  background:radial-gradient(closest-side,#ffc28a63,#ffb27822 34%,transparent);
-  animation:deck-flame 3.6s ease-in-out infinite;
-}
-.night-deck i:nth-child(2) {top:47.2%;left:14.3%;width:8%;animation-delay:-2.3s}
-.night-deck i:last-child {top:47.7%;left:53.1%;width:8%;animation-duration:4.7s}
-@keyframes deck-flame {0%,100%{opacity:.42}22%,76%{opacity:.72}39%{opacity:.5}52%{opacity:.8}}
-.calm .night-deck i {animation:none;opacity:.25}
-.dais .silver {position:absolute;top:1.55%;left:3.6%;width:min(16vw,28.2dvh)}
-#preview {
-  position:absolute;pointer-events:none;left:var(--anchor);translate:-50% 0;
-  width:auto;height:min(75%,48vw);aspect-ratio:5/4;
-  top:max(0px,calc(67% - 42.88vw));
-}
-.preview-loading {
-  position:absolute;left:var(--anchor);top:45%;translate:-50% -50%;
-  visibility:hidden;color:var(--text);letter-spacing:.1em;
-  text-shadow:0 2px 6px black;
-}
-#preview[aria-busy=true] + .preview-loading {visibility:visible;transition:visibility 0s .35s}
-.caption {
-  position:absolute;top:72%;left:var(--anchor);translate:-50% 0;
-  display:flex;flex-direction:column;align-items:center;text-align:center;
-  text-shadow:0 2px 6px #000;
-}
-.inscription {
-  display:flex;align-items:center;justify-content:center;gap:.77em;
-  font-size:clamp(12px,1.86dvh,26px);letter-spacing:.33em;text-transform:uppercase;
-  line-height:1.25;color:#d5cfd2;white-space:nowrap;
-}
-.inscription::before,.inscription::after {
-  content:"";height:1px;width:4.6em;
-  background:linear-gradient(90deg,transparent,#b2a9ae);
-}
-.inscription::after {scale:-1 1}
-.caption h1 {
-  margin:.1em 0 .58em;
-  font:normal clamp(20px,min(2.42vw,4.3dvh),64px)/1.1 "Times New Roman",Georgia,serif;
-  text-indent:.3em;letter-spacing:.3em;text-transform:uppercase;white-space:nowrap;
-}
-#lobby #details {
-  display:flex;gap:min(1.2vw,2.1dvh);font-size:clamp(11px,1.55dvh,22px);
-  text-align:center;letter-spacing:.09em;border-radius:4px;
-}
-#details span {display:grid;justify-items:center;gap:.45em}
-#details canvas {
-  width:min(4.5vw,8dvh);height:auto;border-radius:5px;border:1px solid #98929c;
-  box-shadow:0 1px 5px #000b;background:#0d0e17;
-  filter:saturate(.6) brightness(.93);
-}
-#details span:hover canvas {filter:none;border-color:var(--aura);box-shadow:0 0 10px var(--aura)}
 .muster {
-  position:absolute;left:var(--center);translate:-50% 0;width:var(--panel);
-  top:11.8%;height:69.4%;padding:calc(.034 * var(--panel)) calc(.052 * var(--panel)) calc(.052 * var(--panel));
-  display:grid;grid-template-rows:auto minmax(0,1fr);gap:3.1dvh;
-  border:1px solid #514e57;border-radius:clamp(8px,1.3dvh,17px);
-  background:linear-gradient(135deg,#14141bbc,#0e0e14e8 55%,#111116ed);
-  box-shadow:0 0 0 1px #08080cb3,inset 0 0 45px #07070b91;
+  position:relative;isolation:isolate;width:var(--size);aspect-ratio:1671/941;
+  container-type:inline-size;
 }
-.muster .inscription {font-size:clamp(13px,min(1.37vw,2.45dvh),38px);letter-spacing:.27em;min-width:0}
-.muster .inscription::before,.muster .inscription::after {width:auto;flex:1}
-#pirate-choice {
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1.18fr repeat(4,1fr);
-  gap:calc(.014 * var(--panel));min-height:0;
+.masthead,.muster::before,.muster::after {
+  position:absolute;inset:0;background:var(--art) center/100% 100% no-repeat;
+  pointer-events:none;z-index:-1;
 }
-#pirate-choice button, #lobby [data-pirate] {
-  opacity:1;
-  position:relative;min-width:0;min-height:0;overflow:hidden;
-  border:1px solid #35343d;border-radius:min(.46vw,9px);
-  background:linear-gradient(140deg,#1b1b22,#101017 58%,#17171e);
-  box-shadow:inset 0 0 9px #0f0f15b3;
+.masthead {clip-path:inset(0 0 78.4%);mask-image:linear-gradient(black 19%,transparent 21.6%)}
+.muster::before {
+  content:"";mask-image:linear-gradient(90deg,black 4%,transparent 6.35%,transparent 94.5%,black 97%),linear-gradient(black 88%,transparent 93%);
+  mask-composite:intersect;
 }
-#pirate-choice .sealed::before {
-  content:"";position:absolute;inset:7%;opacity:.81;
-  filter:grayscale(.85);background:center/contain no-repeat url("../img/crew-seal.svg");
+.muster::after {
+  content:"";mask-image:linear-gradient(transparent 78%,black 84%,black 90%,transparent 93%),
+    linear-gradient(90deg,black 26%,transparent 37%,transparent 63%,black 74%);
+  mask-composite:intersect;
 }
-#lobby [data-pirate] {
-  display:grid;grid-template-rows:minmax(0,1fr) auto;
-  border-color:#68646b;background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--gem) 21%,#15151d),#101015 88%);
+#picker h2 {
+  position:absolute;inset:21.9% 0 auto;margin:0;display:flex;align-items:center;justify-content:center;gap:1.55em;
+  font:600 1.63cqw/1.2 Georgia,serif;text-transform:uppercase;letter-spacing:.32em;text-shadow:0 2px 6px black;
 }
-#pirate-choice :is(img,canvas) {
-  min-height:0;height:100%;width:100%;object-fit:cover;object-position:50% 15%;
-  pointer-events:none;align-self:end;min-width:0;
+#picker h2::before,#picker h2::after {content:"";width:11cqw;height:.76cqw;background:linear-gradient(90deg,transparent,#dfd3bf);clip-path:polygon(0 45%,88% 40%,93% 0,100% 50%,93% 100%,88% 60%,0 55%)}
+#picker h2::after {scale:-1 1}
+#pirate-choice {position:absolute;inset:29% 6.4% 24%;display:grid;grid-template-columns:repeat(6,1fr);gap:1.02cqw}
+#lobby #pirate-choice button {
+  position:relative;isolation:isolate;min-width:0;overflow:visible;
+  --cut:polygon(10% 0,90% 0,100% 5%,100% 95%,90% 100%,10% 100%,0 95%,0 5%);
+  transition:transform .19s ease-out,filter .2s,opacity .2s;
+  opacity:.88;filter:brightness(.93);cursor:pointer;
 }
-#pirate-choice [data-pirate=ember] :is(img,canvas) {scale:1.28;transform-origin:50% 25%}
+#pirate-choice button::before,#pirate-choice button::after {
+  content:"";position:absolute;inset:0;clip-path:var(--cut);z-index:-2;
+  background:linear-gradient(145deg,#fff,#685d60 11%,#f0e2d4 19%,#53515a 40%,#c9b9b1 57%,#605962 84%,#eee);
+}
+#pirate-choice button::after {
+  inset:max(1.5px,.14cqw);z-index:-1;
+  background:radial-gradient(ellipse at 50% 114%,color-mix(in srgb,var(--gem) 34%,black),#040407 24%);
+}
+#pirate-choice .portrait {
+  position:absolute;inset:1% 1.55% 22%;background-image:var(--art);clip-path:polygon(9% 0,91% 0,100% 6%,100% 100%,0 100%,0 6%);
+  mask-image:linear-gradient(black 89%,transparent 99%);
+}
 #pirate-choice span {
-  position:relative;display:grid;place-items:center;line-height:1.06;font-weight:bold;
-  width:100%;min-height:1.9em;font-size:max(11px,calc(.023 * var(--panel)));
-  color:#e4ddda;background:#0b0b0ff5;border-top:1px solid #43414b;
+  position:absolute;top:74.5%;left:5%;width:90%;font:600 1.39cqw/3.5cqw Georgia,serif;
+  text-transform:uppercase;letter-spacing:.018em;border-top:1px solid #bfaba0;white-space:nowrap;
+  background:linear-gradient(black,transparent);
 }
-#pirate-choice :is([data-pirate=king],[data-pirate=rogue]) span {font-size:max(10px,calc(.0187 * var(--panel)));min-height:2.24em}
-#lobby [data-pirate]:enabled:hover {border-color:var(--gem)}
-#lobby [data-pirate][aria-pressed=true] {
-  border-color:color-mix(in srgb,var(--gem),white 47%);
-  box-shadow:0 0 0 1px var(--gem),0 0 12px color-mix(in srgb,var(--gem) 65%,transparent),
-    inset 0 0 12px color-mix(in srgb,var(--gem) 50%,transparent);
+#pirate-choice b,#pirate-choice span::before {
+  content:"";position:absolute;width:1.47cqw;aspect-ratio:1;left:50%;top:0;translate:-50% -50%;rotate:45deg;
+  background:radial-gradient(white 5%,var(--gem) 42%,#04121a 53% 62%,#d1c5ba 65%,#4c4749);
+  border:1px solid #dcd5c9;box-shadow:0 0 5px #000;
 }
+#pirate-choice span::before {width:.83cqw}
+#pirate-choice .sigil {
+  position:absolute;bottom:1.4%;left:36%;width:28%;aspect-ratio:62/58;background-image:var(--art);
+  mask-image:radial-gradient(ellipse,#000 54%,transparent 76%);
+}
+#lobby #pirate-choice button:is(:hover,:focus-visible) {
+  opacity:1;transform:scale(1.03);filter:drop-shadow(0 0 .42cqw var(--gem));z-index:1;
+}
+#lobby #pirate-choice button:focus-visible {outline:none}
+#lobby #pirate-choice button:focus-visible b {outline:2px solid white;outline-offset:2px}
+#lobby #pirate-choice button[aria-pressed=true] {
+  opacity:1;transform:scale(1.07);z-index:2;filter:drop-shadow(0 0 .77cqw var(--gem));
+}
+#pirate-choice button:is(:hover,:focus-visible,[aria-pressed=true])::before {
+  background:linear-gradient(155deg,var(--gem),white 33%,var(--gem) 62%,white 93%,var(--gem));
+}
+#pirate-choice [aria-pressed=true]::after {inset:.22cqw}
+#pirate-choice [aria-pressed=true] b {box-shadow:0 0 1cqw var(--gem)}
+#pirate-choice canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
 #lobby #play {
-  position:absolute;left:var(--center);translate:-50% 0;
-  top:84.6%;height:7.6%;width:calc(.78 * var(--panel));
+  position:absolute;left:37%;top:81.8%;width:26%;height:9.5%;cursor:pointer;
+  background:var(--art) 50.1% 90.3%/382.38% 1045.56%;
+  clip-path:polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%);
+  color:transparent;text-shadow:none;
 }
-#lobby #back-name {
-  position:absolute;bottom:3.3%;left:2.8%;padding:.4em 0;
-  letter-spacing:.25em;text-transform:uppercase;
-  border-bottom:1px solid #807d83;font-size:clamp(14px,2.2dvh,32px);
+#lobby #play:hover {filter:brightness(1.35)}
+#lobby #play:focus-visible {filter:brightness(1.24)}
+#picker footer {
+  position:absolute;inset:auto 3% 2.8%;display:flex;align-items:center;gap:2.4vw;
+  font:small-caps 600 clamp(12px,1.3vw,26px) Georgia,serif;
 }
-#back-name::before {
-  content:"";display:inline-block;width:.54em;height:.54em;
-  border-left:.16em solid;border-bottom:.16em solid;rotate:45deg;margin-right:.65em;
+#lobby #picker footer button {padding:.25em 0;cursor:pointer}
+#lobby #picker footer button:hover {color:#64efef}
+#lobby #fighter-settings {margin-left:auto}
+#picker kbd {display:inline-block;font:inherit;border:1px solid #d9cdb9;border-radius:4px;padding:.13em .5em;margin-right:.37em}
+#status {position:absolute;top:91%;width:100%;text-align:center;pointer-events:none}
+#fighter-info {width:min(86vw,68dvh);text-align:center;background:radial-gradient(ellipse at center,#1c3038,#04090c 76%);border-color:var(--aura)}
+#fighter-info h1 {font:normal 1.55em Georgia;letter-spacing:.12em;text-transform:uppercase;margin:0}
+#lobby #fighter-info [data-close] {position:absolute;right:4%;top:1%;font-size:2em}
+#preview {display:block;width:100%;height:auto}
+.preview-loading {position:absolute;top:46%;left:0;right:0;visibility:hidden}
+#preview[aria-busy=true]+.preview-loading {visibility:visible;transition:visibility 0s .35s}
+#lobby #details {display:flex;gap:1.5%;font-size:13px;width:100%;justify-content:center}
+#details span {display:grid;justify-items:center;gap:.45em;width:12%}
+#details canvas {width:100%;height:auto;border-radius:5px;border:1px solid #98929c;background:#0d0e17}
+@media(max-aspect-ratio:6/5){
+  #picker {--size:min(98vw,85dvh);min-height:0}
+  .muster {aspect-ratio:1/1.15}
+  .masthead {inset:0 -17% auto;aspect-ratio:1671/941}
+  #picker h2 {top:14%;font-size:2.6cqw}
+  #pirate-choice {inset:20% 12% 14%;grid-template-columns:repeat(3,1fr);gap:3.3cqw 2.5cqw}
+  #pirate-choice span {font-size:2.3cqw;line-height:5.7cqw}
+  #pirate-choice b {width:2.25cqw}
+  #lobby #play {width:42%;height:7.6%;left:29%;top:88%}
+  #picker footer {inset:auto 2% 1%;justify-content:space-between;font-size:clamp(11px,2.7vw,16px)}
+  #lobby #fighter-settings {margin:0}
+  #picker kbd {display:none}
+  .muster::after {display:none}
 }
-#status {position:absolute;top:93.7%;width:var(--panel);left:var(--center);translate:-50% 0;margin:0}
-@media(max-aspect-ratio: 15/10) {
-  #picker {--anchor:29%;--panel:41vw;--center:77%}
-  .muster {height:min(68%,69vw);top:auto;bottom:19%}
-  .caption h1 {font-size:3vw}
-  #details canvas {width:5.7vw}
-  #lobby #back-name {bottom:1.3%}
+@media(max-aspect-ratio:3/4){
+  .muster {aspect-ratio:1/1.56}
+  #pirate-choice {inset:18% 6% 14%;gap:4cqw 3cqw}
+  #pirate-choice span {font-size:2.7cqw;line-height:7cqw}
+  #pirate-choice b {width:3.3cqw}
+  #lobby #play {width:54%;height:7.6%;left:23%;top:89%}
+  #picker h2 {top:11%;font-size:3.1cqw}
+  .muster::before {mask-image:linear-gradient(90deg,black,transparent 5%,transparent 95%,black),linear-gradient(transparent,black 16%,black 84%,transparent 92%)}
 }
-@media(max-width:1100px) and (min-aspect-ratio: 1/1), (max-height:590px) {
-  #picker {--panel:min(43vw,85dvh);--center:76%;--anchor:28%}
-  .muster {padding:1.4vw;gap:2dvh;top:7%;height:72%}
-  #pirate-choice {grid-template:1.9fr repeat(5,1fr)/repeat(5,1fr);gap:4px}
-  #pirate-choice span, #pirate-choice [data-pirate=king] span {
-    min-height:2.2em;font-size:clamp(9px,1.18vw,12px);
-  }
-  #lobby #play {top:82%;height:9%}
-  #lobby #back-name {bottom:1.3%;font-size:13px}
-  #lobby #details {gap:1vw}
-  #details canvas {width:min(5.9vw,8.2dvh)}
-  .caption h1 {margin:.05em 0 .28em}
-  #status {top:92%;font-size:12px}
-}
-@media(max-aspect-ratio:1/1) {
-  #picker {--anchor:50%;--center:50%;--panel:min(94vw,59dvh);min-height:560px}
-  .dais {height:55%}
-  .night-deck {mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent)}
-  .dais .silver {width:min(26vw,17dvh);left:1.5%}
-  #preview {height:min(75%,83vw);top:max(0px,calc(67% - 74.15vw))}
-  .caption {top:72%}
-  .caption h1 {font-size:clamp(18px,2.6dvh,32px);margin:0 0 .25em}
-  .caption .inscription {font-size:11px}
-  #lobby #details {gap:1.6vw;font-size:10px}
-  #details span {gap:.22em}
-  #details canvas {width:min(10.2vw,5.9dvh)}
-  .muster {top:55%;height:34%;padding:1.3dvh;gap:.9dvh}
-  .muster .inscription {font-size:clamp(11px,1.5dvh,18px)}
-  #pirate-choice {gap:4px;grid-template:2.55fr repeat(5,1fr)/repeat(5,1fr)}
-  #pirate-choice :is(img,canvas) {object-position:50% 29%}
-  #pirate-choice span, #pirate-choice [data-pirate=king] span {font-size:clamp(9px,min(2.95vw,1.25dvh),13px);min-height:2.2em}
-  #lobby #back-name {left:4%;bottom:4%;height:5.6%;font-size:clamp(12px,2dvh,18px)}
-  #lobby #play {top:90.4%;height:5.6%;width:56%;left:62%;font-size:clamp(16px,2.6dvh,30px)}
-  #status {top:96.5%;width:95%;font-size:12px}
-}
-@media(max-width:820px) and (aspect-ratio > 1/1) {
-  #lobby #back-name {bottom:auto;top:17%;font-size:12px;left:2%}
-  #pirate-choice :is(img,canvas) {object-position:50% 34%}
-  #pirate-choice span, #pirate-choice [data-pirate=king] span {font-size:min(1.38vw,10px)}
-}
+@media(prefers-reduced-motion:reduce){#lobby #pirate-choice button {transition:none}}
 
 /* The same navy lacquer, brass lips and aqua selection across dialogs. */
 body dialog:is(#modes,#records) {

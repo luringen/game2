@@ -78,6 +78,9 @@ export function animateTitle(form,calm){
 // The two halves meet on the same frame. Swap the menu while the latch is shut.
 export async function shutters(host,swap){
   if(still.matches)return swap?.();
+  const art=new Image();
+  art.src="img/entry/tide-gate.png";
+  try{await art.decode()}catch{return swap()}
   host.querySelector(":scope > .hatch")?.remove();
   const gate=document.createElement("div");
   gate.className="hatch";
@@ -103,14 +106,19 @@ export async function shutters(host,swap){
     return door.animate([
       {transform:"translateX("+(i?101:-101)+"%)"},
       {transform:"translateX(0)"}
-    ],{duration:1200,easing:"cubic-bezier(.45,0,.4,1)"}).finished;
+    ],{duration:515,easing:"cubic-bezier(.5,0,.76,.5)"}).finished;
   });
   try{
     await Promise.all(closing);
     gate.classList.add("sealed");
-    await Promise.all([play("sealed",[gate.animate([],1400)]),swap()]);
+    // Let the seal paint before loading the world. The swap awaits the
+    // renderer, the selected rig and the server's welcome packet.
+    const painted=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const pulse=gate.animate([{opacity:1},{opacity:1}],390);
+    sfx.sealMotion("sealed",pulse);
+    await Promise.all([pulse.finished,painted().then(swap).then(painted)]);
     await play("open",sides.map((door,i)=>door.animate([
       {transform:"translateX(0)"},{transform:"translateX("+(i?101:-101)+"%)"}
-    ],{duration:1400,fill:"forwards",easing:"cubic-bezier(.55,0,.23,1)"})));
+    ],{duration:655,fill:"forwards",easing:"cubic-bezier(.55,0,.23,1)"})));
   }finally{gate.remove()}
 }

@@ -1,3 +1,5 @@
+import {fighterFX} from "./fighter-fx.js";
+import {sfx} from "./audio.js";
 import {abilities,skillArt} from "./hud.js";
 import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
@@ -9,11 +11,11 @@ import {menuLoop,still} from "./portraits.js";
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the deck, in preview pixels.
 const profiles={
-  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#4dafff",rim:"#87cfff",scale:7.35,ground:26,angle:1.55},
-  rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#b71f4a",rim:"#d8c6ce",scale:6.95,ground:24,angle:1.31},
+  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#13ccff",rim:"#87cfff",scale:7.35,ground:26,angle:1.55},
+  rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#ff293e",rim:"#d8c6ce",scale:6.95,ground:24,angle:1.31},
   wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
-  rogue:{ready:rogueReady,face:"rogue",accent:"#9953ff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
+  rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
   king:{ready:loadKing,face:"king",accent:"#21caba",rim:"#67ccc4",scale:7.6,ground:29,angle:1.34}
 };
 
@@ -89,27 +91,32 @@ export function createShowcase(picker,lobby,calm,guide){
     const portrait=portraits[key]=new Image();
     portrait.src="img/"+profile.face+"-face.png";
     portrait.alt="";portrait.draggable=false;
-    const label=document.createElement("span");
+    // Independent crops in the supplied 1671 x 941 artwork. Keep names,
+    // keyboard focus, frames and selection state live at every resolution.
+    const [x,width,cx]={
+      jarl:[114,238,233],rift:[376,214,484],wick:[613,220,724],
+      ember:[856,216,966],king:[1097,220,1207],rogue:[1342,220,1453]
+    }[key];
+    const label=document.createElement("span"),face=document.createElement("i");
+    const symbol=document.createElement("i"),gem=document.createElement("b");
     label.textContent=button.textContent;
-    button.replaceChildren(portrait,label);
-    // Pre-filter the large source portraits once for the small roster cells.
-    portrait.decode().then(()=>{
-      const stamp=document.createElement("canvas");
-      stamp.width=192;stamp.height=Math.round(192*portrait.naturalHeight/portrait.naturalWidth);
-      const c=stamp.getContext("2d");
-      c.imageSmoothingQuality="high";
-      c.drawImage(portrait,0,0,stamp.width,stamp.height);
-      stamp.setAttribute("aria-hidden","true");
-      portrait.replaceWith(stamp);
-    }).catch(()=>{});
+    face.className="portrait";symbol.className="sigil";
+    const crop=(el,left,top,w,h)=>{
+      el.style.backgroundSize=167100/w+"% "+94100/h+"%";
+      el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
+    };
+    crop(face,x,284,width,316);
+    crop(symbol,cx-31,650,62,58);
     button.style.setProperty("--gem",profile.accent);
+    button.replaceChildren(face,label,symbol,gem);
+    button.onpointerenter=e=>{
+      if(e.pointerType==="mouse"&&button.getAttribute("aria-pressed")!=="true")sfx.fighterHover();
+    };
   }
-  while(grid.children.length<30){
-    const lock=document.createElement("button");
-    lock.className="sealed";lock.type="button";lock.disabled=true;
-    lock.setAttribute("aria-label","Locked");
-    grid.append(lock);
-  }
+  const activate=fighterFX(grid,lobby,calm);
+  const info=picker.querySelector("#fighter-info");
+  info.onclose=()=>sync();
+  picker.querySelector("#info").onclick=()=>{info.showModal();if(threaded||render!==undefined)sync();else fallback()};
   grid.addEventListener("keydown",event=>{
     const i=choices.indexOf(event.target);
     if(i<0||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
@@ -170,7 +177,7 @@ export function createShowcase(picker,lobby,calm,guide){
     }catch{fallback()}
   }
   function visible(){
-    return !picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
+    return info.open&&!picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
   function paint(t,quiet){
     const key=f.look.key,{accent,scale,ground}=profiles[key];
@@ -185,7 +192,7 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function sync(){
     stop?.();
-    if(picker.hidden||lobby.classList.contains("hidden")){
+    if(!info.open||picker.hidden||lobby.classList.contains("hidden")){
       release();
       return;
     }
@@ -203,8 +210,7 @@ export function createShowcase(picker,lobby,calm,guide){
   calm.addEventListener("change",sync);
   stormIconsReady.then(()=>{if(f?.look.key==="jarl")paintSkills(f,details,guide)});
 
-  // Only compile the selected rig while the menu is interactive. The rest
-  // share their cached renderers with the match once the gate is closed.
+  // Prepare the selected rig first, including heroes normally loaded on demand.
   return {async prepareCrew(){
     release();
     await profiles[f.look.key].ready();
@@ -212,6 +218,7 @@ export function createShowcase(picker,lobby,calm,guide){
       if(profile!==profiles.rogue&&profile!==profiles.king&&profile!==profiles[f.look.key])await profile.ready();
     }
   },async select(look){
+    activate(look.key);
     if(f?.look===look)return;
     const profile=profiles[look.key];
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
@@ -229,6 +236,6 @@ export function createShowcase(picker,lobby,calm,guide){
     canvas.setAttribute("aria-busy","true");
     selection++;
     if(threaded)sync();
-    else await fallback();
+    else if(info.open)await fallback();
   }};
 }

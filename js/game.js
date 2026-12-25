@@ -455,7 +455,7 @@ export class Game {
     this.resetPacks();
     const bots = [
       ["Brine", "brine"],
-      ["Wick", "wick"],
+      ["Soulkeeper", "wick"],
       ["Pinch", "pinch"],
     ];
     this.fighters = [

@@ -43,7 +43,7 @@ const input = {
 const game = new Game(canvas, input);
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
-  if(button && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
+  if(button && !button.matches("[data-pirate]") && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
 },true);
 document.addEventListener("keydown",()=>sfx.unlock(),{once:true});
 document.addEventListener("pointerdown",()=>sfx.unlock(),{once:true});
@@ -288,6 +288,8 @@ function enterMatch() {
 
 async function enterDeck(){
   if(changing){
+    try{await showcase.prepareCrew()}
+    catch(err){setStatus(err.message||"Could not load fighter");return}
     game.net.send({t:"outfit",special:"hand",look:selected.key});
     Object.assign(game.player,{active:0,gold:false});
     finishChange();
@@ -314,7 +316,9 @@ const guide = document.querySelector("#guide");
 let selected=LOOKS.jarl;
 const choices=picker.querySelectorAll("[data-pirate]");
 for(const button of choices)button.onclick=()=>{
-  if(!connecting)selectLook(LOOKS[button.dataset.pirate]);
+  if(connecting)return;
+  sfx.fighterSelect();
+  selectLook(LOOKS[button.dataset.pirate]);
 };
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 function selectLook(look) {
@@ -323,8 +327,12 @@ function selectLook(look) {
   showcase.select(look);
 }
 
+document.querySelector("#abilities").onclick=()=>guide.showModal();
+document.querySelector("#fighter-settings").onclick=()=>document.querySelector("#preferences").showModal();
 picker.onkeydown=event=>{
-  if(event.key==="Escape")backName.click();
+  if(picker.querySelector("dialog[open]")||event.repeat)return;
+  const id={Escape:"back-name",F1:"abilities",KeyI:"info"}[event.code];
+  if(id){event.preventDefault();document.getElementById(id).click()}
 };
 
 const registration=document.querySelector("#registration");
@@ -406,7 +414,7 @@ async function signIn(event){
   picker.hidden=false;
   selectLook(selected);
   const gate=new Image();
-  gate.src="img/sea-gate.png";
+  gate.src="img/entry/tide-gate.png";
   gate.decode().catch(()=>{});
   backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
   lobby.classList.add("choosing");
@@ -414,7 +422,7 @@ async function signIn(event){
   const hideForm=()=>{if(!picker.hidden){form.hidden=true;form.inert=false}};
   if(still.matches||calmInput.checked)hideForm();
   else{
-    arrival=picker.animate([{opacity:0},{opacity:1}],{duration:550,easing:"ease-in-out"});
+    arrival=picker.animate([{opacity:0},{opacity:1}],{duration:320,easing:"ease-out"});
     arrival.onfinish=hideForm;
   }
   document.querySelector("#play").focus({preventScroll:true});
@@ -456,7 +464,7 @@ document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
   picker.inert=true;
   try{
-    if(changing||calmInput.checked)await enterDeck();
+    if(calmInput.checked)await enterDeck();
     else await shutters(document.body,enterDeck);
   }finally{
     picker.inert=false;

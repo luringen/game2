@@ -17,19 +17,19 @@ const designs = [
 ];
 
 export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,...frame],index) =>
-  [key,{key,name:({brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
+  [key,{key,name:({wick:"Soulkeeper",brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
 crew.wraith={key:"wraith",name:"Wraith",body:"#55ff97",cloth:"#073c39",skin:"#e8e4ca",accent:"#dbff83",boot:"#163631",gun:"#23773a",gunTrim:"#45ff83"};
-crew.king={key:"king",name:"Crimson King",body:"#393b40",cloth:"#070707",skin:"#ab6948",
+crew.king={key:"king",name:"Dreadbeard",body:"#393b40",cloth:"#070707",skin:"#ab6948",
   accent:"#df1236",boot:"#23252a",gun:"#111117",gunTrim:"#24efdb"};
 crew.corsair={key:"corsair",name:"Midnight Corsair",body:"#61e7ff",cloth:"#262042",skin:"#e5b699",
   accent:"#e9ba62",boot:"#302647",gun:"#633aaf",gunTrim:"#ffa84b"};
-crew.rogue={key:"rogue",name:"Shadowstep Rogue",body:"#8c63d8",cloth:"#1a1539",skin:"#ad826a",
+crew.rogue={key:"rogue",name:"Phantom",body:"#8c63d8",cloth:"#1a1539",skin:"#ad826a",
   accent:"#49ffe4",boot:"#171228",gun:"#472088",gunTrim:"#69fce2"};
-crew.ember={key:"ember",name:"Emberclaw",body:"#ff7134",cloth:"#242034",skin:"#e0440a",
+crew.ember={key:"ember",name:"Inferna",body:"#ff7134",cloth:"#242034",skin:"#e0440a",
   accent:"#ffc051",boot:"#421f19",gun:"#ed3c07",gunTrim:"#ffc051"};
-crew.rift={key:"rift",name:"Ghoststep",body:"#ff5861",cloth:"#60152a",skin:"#b1cfcd",
+crew.rift={key:"rift",name:"Bloodfang",body:"#ff5861",cloth:"#60152a",skin:"#b1cfcd",
   accent:"#eeb962",boot:"#302636",gun:"#6c1a28",gunTrim:"#ecc880"};
 crew.riptide={key:"riptide",name:"Riptide",body:"#4edefb",cloth:"#223456",skin:"#7288c8",
   accent:"#e9ba62",boot:"#452c36",gun:"#244563",gunTrim:"#69ffff"};
