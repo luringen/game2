@@ -6,12 +6,17 @@ void main(){
   uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
   gl_Position=vec4(uv*2.-1.,0.,1.);
 }`;
-const screenFragment=`#version 300 es
+const screenFragment=fire=>`#version 300 es
+${fire?"#define EMBER":""}
 precision highp float;
 uniform highp sampler2D depths;
 uniform sampler2D albedo;
 uniform bool showcase;
 uniform bool charged;
+#ifdef EMBER
+uniform vec4 coals[2];
+uniform float crop;
+#endif
 uniform vec2 shadowBlur;
 in vec2 uv;
 out vec4 result;
@@ -35,6 +40,38 @@ void main(){
     pixel=.25*pixel+.1875*(texture(albedo,uv+d)+texture(albedo,uv-d)
           +texture(albedo,uv+vec2(d.x,-d.y))+texture(albedo,uv+vec2(-d.x,d.y)));
   }
+#ifdef EMBER
+  // Only sample around the two moving hands. Reject a hand hidden behind
+  // the body. Refract the rendered actor and fire, never the UI or level.
+  vec2 q=(uv-.5)*5./crop;
+  vec2 dl=q-coals[0].xy,dr=q-coals[1].xy;
+  float dl2=dot(dl,dl),dr2=dot(dr,dr);
+  float nearHeat=(1.-smoothstep(.012,.153,min(dl2,dr2)))*coals[0].w;
+  if(nearHeat>0.){
+    float z=(.5-texture(depths,uv).r)*8.;
+    float palm=dl2<dr2?coals[0].z:coals[1].z;
+    float t=coals[1].w;
+    nearHeat*=1.-smoothstep(.105,.22,z-palm);
+    vec2 d=(dl2<dr2?dl:dr);
+    float eddy=sin(d.y*39.-t*8.+1.4*sin(d.x*32.+t*4.));
+    vec2 wobble=vec2(eddy,sin(24.*d.x+1.6*eddy-t*4.7));
+    float haze=nearHeat*smoothstep(.04,.116,length(d))*min(1.,t);
+    vec2 v=uv+.00125*crop*wobble*haze;
+    pixel=mix(pixel,texture(albedo,v),haze*.64);
+    float hot=0.;
+    for(int i=0;i<16;i++){
+      float a=float(i)*2.399963;
+      vec3 tap=texture(albedo,v+vec2(cos(a),sin(a))*crop*(.0028+.00083*float(i))).rgb;
+      hot+=min(2.,max(0.,tap.r-.83)*smoothstep(.11,.46,tap.g));
+    }
+    hot*=.032*nearHeat;
+    float penumbra=.19*nearHeat*exp(-48.*dot(d,d))*(1.-pixel.a);
+    pixel.rgb+=vec3(.79,.194,.019)*(hot+penumbra);
+    pixel.a=min(1.,pixel.a+.17*(hot+penumbra));
+    vec3 excess=max(pixel.rgb-.78,0.);
+    pixel.rgb=min(pixel.rgb,vec3(.78))+.22*(1.-exp(-4.54*excess));
+  }
+#endif
   if(charged){
     // A compact blue-channel bloom threshold excludes silver and skin.
     vec2 d=vec2(.0105);
@@ -96,13 +133,16 @@ export function link(gl,vs,fs){
   return program;
 }
 
-export function portraitPass(gl,size,program,charged=false){
-  const resolve=link(gl,screenVertex,screenFragment);
+export function portraitPass(gl,size,program,charged=false,fire=false){
+  const resolve=link(gl,screenVertex,screenFragment(fire));
   gl.useProgram(resolve);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
   gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
   const showcase=gl.getUniformLocation(resolve,"showcase");
   const blur=gl.getUniformLocation(resolve,"shadowBlur");
+  const coals=fire&&gl.getUniformLocation(resolve,"coals[0]");
+  const crop=fire&&gl.getUniformLocation(resolve,"crop");
+  let magnification;
   const buffer=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
   const side=size<=512?size*2:size;
@@ -115,22 +155,27 @@ export function portraitPass(gl,size,program,charged=false){
     gl.framebufferTexture2D(gl.FRAMEBUFFER,point,gl.TEXTURE_2D,tex,0);
     return tex;
   }
-  const hdr=charged&&gl.getExtension("EXT_color_buffer_float");
+  const hdr=(charged||fire)&&gl.getExtension("EXT_color_buffer_float");
   const color=attachment(hdr?gl.RGBA16F:gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
   const depth=attachment(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT,gl.NEAREST);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Captain framebuffer");
   gl.useProgram(program);
   return {
     begin(zoom=1){
+      magnification=zoom;
       gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
       const span=side*zoom,edge=(side-span)/2;
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(speed=0,angle=0){
+    finish(speed=0,angle=0,centres){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
+      if(fire){
+        gl.uniform4fv(coals,centres);
+        gl.uniform1f(crop,magnification);
+      }
       gl.uniform1i(showcase,gl.drawingBufferWidth>size?1:0);
       gl.uniform2f(blur,.071*speed*Math.cos(angle),-.071*speed*Math.sin(angle));
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);

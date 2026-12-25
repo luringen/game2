@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
 import {beginReaverCast,reaverMotion} from "../js/warlord.js";
 import {animateCrew} from "../js/lighting.js";
+import {handSockets,trackHands} from "../js/fire-gauntlets.js";
 import {releaseTime} from "../js/sovereign.js";
 
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -345,6 +346,22 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.ok(parts[0].floatWeights);
     for(const [name,count] of Object.entries({Idle_8:241,Walking:32,Running:20,Run_02:22,RunFast:15,Dead:90})){
       assert.equal(Buffer.from(skeleton.clips[name],"base64").length,count*(12+8*joints),name);
+    }
+    const hands=handSockets(anchors);
+    const track={path:new Float32Array(40)};
+    for(const angle of [0,Math.PI*.5,-Math.PI*.75]){
+      const shot=move({firedAt:0,gunSlot:"a"},.07,angle);
+      const points=hands(shot,angle);
+      assert.ok(points.every(Number.isFinite));
+      assert.ok(points[3]>points[19],"M1 charges the throwing arm");
+      assert.ok(Math.abs(points[0]*37.44-shot.tip.x)<.001);
+      assert.ok(Math.abs(-points[1]*37.44-9.6-shot.tip.y)<.001);
+      trackHands(track,points,.07,{x:10,y:15});
+      const raised=hands(move({cinderAt:0},.5,angle),angle);
+      assert.ok(raised[19]>raised[3],"Cinderfall heats the raised left palm");
+      trackHands(track,raised,.1,{x:600,y:15});
+      assert.deepEqual(track.path.slice(16,20),raised.slice(0,4),"do not trail across respawn");
+      assert.deepEqual(track.path.slice(36),raised.slice(16,20));
     }
     const foots=["LeftFoot","RightFoot","LeftLeg","RightLeg"];
     for(let i=0;i<8;i++){

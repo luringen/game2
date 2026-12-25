@@ -1,4 +1,5 @@
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
+import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
 import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
@@ -8,7 +9,7 @@ import {reaver,hammerCharge} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=largeRig=>`#version 300 es
+const vertex=(largeRig,fire)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -23,6 +24,7 @@ out vec2 tex;
 out vec3 world;
 out vec3 rest;
 uniform float handJoint;
+${fire?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
 
@@ -31,6 +33,10 @@ void main(){
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
   handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
+  ${fire?`// Bind the mask to the same weighted joints as the mesh.
+  vec4 left=step(gloveBones.x,bone)*step(bone,vec4(gloveBones.y));
+  vec4 right=step(gloveBones.z,bone)*step(bone,vec4(gloveBones.w));
+  handWeight=dot(weight,left+right);`:""}
   vec3 local=rest;
   if(storm.y==-2.){
     // Animate the outer tendrils, keeping the fist and shoulder socket stable.
@@ -49,7 +55,7 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=`#version 300 es
+const fragment=fire=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -72,6 +78,7 @@ uniform vec3 previewRim;
 uniform vec3 harborTint;
 uniform vec2 harborDir;
 out vec4 result;
+${fire?lavaMaterial:""}
 void main(){
   // The cut stones use flat face normals to catch the light as the chest turns.
   vec3 N=storm.y==6.?normalize(cross(dFdx(world),dFdy(world))):normalize(n);
@@ -173,15 +180,7 @@ void main(){
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
     lit+=vec3(.32,.23,.09)*glint*smoothstep(.16,.43,base.r-base.b);
   }else if(storm.y==4.){
-    float lava=smoothstep(.22,.62,base.r-base.b)*smoothstep(.15,.55,base.r);
-    // Ember Sentinel's molten scales live on the mesh so a hand behind
-    // the face or torso cannot project a bright disc over the silhouette.
-    float claws=smoothstep(.31,.41,abs(rest.x))*(1.-smoothstep(.10,.31,rest.z));
-    float flow=.5+.5*sin(storm.x*5.+rest.z*24.+3.*sin(rest.y*19.-storm.x*3.));
-    float fissure=smoothstep(.23,.71,base.g)*smoothstep(.09,.34,base.r-base.b);
-    lit+=lava*vec3(.16,.049,.008)*(.74+.24*flow+light.y);
-    lit+=claws*(.14*rim+fissure+.23*lava)*(.21+.21*flow+.64*light.y)*vec3(1.,.51,.06);
-    lit+=rim*vec3(.12,.046,.026);
+    ${fire?"lit=kindle(lit,base,N,rim);":""}
   }else if(storm.y==-1.){
     // Charge only the red inlays
     // of the warhammer, using the same contact envelope as its trail.
@@ -399,7 +398,7 @@ export async function makeCaptain(hero,game){
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.warlord||profile.rogue;
-  const program=link(gl,vertex(large),fragment);
+  const program=link(gl,vertex(large,profile.casting),fragment(profile.casting));
   // Share the skinning palette with the blood ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -408,7 +407,7 @@ export async function makeCaptain(hero,game){
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
     gl.bufferData(gl.UNIFORM_BUFFER,130*64,gl.DYNAMIC_DRAW);
   }
-  const pass=portraitPass(gl,canvas.width,program,hero==="tempest"||profile.rogue);
+  const pass=portraitPass(gl,canvas.width,program,hero==="tempest"||profile.rogue,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
@@ -446,6 +445,7 @@ export async function makeCaptain(hero,game){
     return {vao,textures,count:index.length/2,instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }));
 
+  const fire=profile.casting?fireGauntlets(gl,program,data.anchors):null;
   const aura=profile.rogue?ascended(gl,data.anchors):null;
   gl.useProgram(program);
   const move=rigFor(data.anchors,profile,data.skeleton);
@@ -552,8 +552,10 @@ export async function makeCaptain(hero,game){
       if(profile.pistol)gl.uniform1f(shadowform,glide);
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
       if(profile.pistol)gl.uniform1f(submerge,drop);
+      if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
+      if(fire&&!f.fallen)fire.draw();
       if(current&&!f.fallen)current(f,motion,a,game.calm);
       if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power);
       if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
@@ -563,7 +565,7 @@ export async function makeCaptain(hero,game){
         clasp();
       }
       if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
-      pass.finish(f.ambush&&!game.calm?f.blur:0,a);
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve);
       if(idle){
         if(!cached){
           const image=document.createElement("canvas");

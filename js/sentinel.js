@@ -111,6 +111,9 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     }
     const socket=world.pos[arms[0].knuckle], [x,y,z]=socket;
     const tip={x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6};
-    return {pose,tip,socket,power,leap:0,raise:0,cut:0};
+    // Follow each arm's cast envelope independently, including M2's brace.
+    const rightHeat=Math.max(fire,breath,rush*.65);
+    const leftHeat=Math.max(heavy?fire:.16*fire,summon,breath,rush*.65);
+    return {pose,tip,socket,power,rightHeat,leftHeat,leap:0,raise:0,cut:0};
   };
 }

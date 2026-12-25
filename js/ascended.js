@@ -1,8 +1,8 @@
 import {link} from "./captain-pass.js";
 
-// A small seamless noise tile shared by every instance of the Rogue.
+// A small seamless noise tile shared by all instances on the actor canvas.
 // Interpolate multiple octaves on the GPU, advecting the UVs continuously.
-function noiseTile(gl){
+export function noiseTile(gl){
   const pixels=new Uint8Array(64*64*2);
   let seed=12719;
   for(let i=0;i<pixels.length;i++){
