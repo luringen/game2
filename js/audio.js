@@ -25,6 +25,8 @@ const ghostClips=[
   "swing-1","swing-2","swing-3","shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
 ];
 
+const rogueClips=["bolt","charge","phantom","hit","repulse","clone","swap","ambush","execute","flash"];
+
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, time);
@@ -330,6 +332,7 @@ export class Sfx {
         ["hook-catch","wick/hook-catch.wav"],
         ["thunderpiercer","attacks/thunderpiercer.wav"],
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
+        ...rogueClips.map(name=>["rogue-"+name,"rogue/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
         fetch("sfx/"+path).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))

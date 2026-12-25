@@ -288,9 +288,40 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   }
 }
 
+// Follow server events, never snapshot restores or predicted inputs.
+function rogueSound(f,m){
+  // An older projectile may land in the middle of the next charge.
+  if(m.kind==="veilCancel"||m.kind==="veilFire"||(m.kind==="veilHit"&&m.slot==="r")||m.kind==="veilBlink"){
+    f.stopVeilCharge?.();
+    f.stopVeilCharge=null;
+  }
+  switch(m.kind){
+    case "veilCast":
+      if(m.slot==="s"||m.slot==="r"){
+        f.stopVeilCharge=sfx.playEffect(m.slot==="s"?"rogue-charge":"rogue-ambush",.48,{interruptible:true});
+      }
+      break;
+    case "veilFire":
+      if(m.echo)sfx.playEffect("rogue-bolt",.28);
+      else if(m.slot==="a")sfx.playEffect("rogue-bolt",.49);
+      else sfx.playEffect("rogue-phantom",.69);
+      break;
+    case "veilCopy":sfx.playEffect("rogue-clone",.56);break;
+    case "veilBlink":sfx.playEffect(m.slot==="e"?"rogue-swap":"rogue-flash",.6);break;
+    case "veilHit":
+      if(m.slot==="q")sfx.playEffect("rogue-repulse",m.hit?.72:.45);
+      else if(m.slot==="r")sfx.playEffect(m.hit?"rogue-execute":"rogue-flash",m.hit?.83:.4);
+      else sfx.playEffect("rogue-hit",m.slot==="phantom"?.48:.31);
+      break;
+  }
+}
+
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
-  if(m.kind?.startsWith("veil"))return veilEvent(g,f,m);
+  if(m.kind?.startsWith("veil")){
+    if(f?.isPlayer)rogueSound(f,m);
+    return veilEvent(g,f,m);
+  }
   if(m.kind==="bounty"){
     if(f&&g.port)bounty(g,f,m);
     return;
