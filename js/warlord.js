@@ -14,12 +14,39 @@ const strikes=[
   [combo,60,66.7,72,.084,.31],
   [spin,2,29.65,42,.195,.5]
 ];
+const slam=["Basic_Jump",43,72,110,.37,.53];
 const casts={
   s:[combo,38,46.35,49,.09,.31],
   q:[spin,1,29,44,.205,.44,true],
-  e:["Basic_Jump",43,72,110,.37,.53],
-  r:[spin,0,29.5,55,.34,.58]
+  e:slam,r:slam
 };
+export const idleSeconds={stretch:7,push:5.86};
+
+// Visual state only. The server still accepts actions while a flourish plays.
+// Both clips start and end at rest; the push-up has a short shared bottom pose.
+export function updateWarriorIdle(f,time,moving){
+  if(!Number.isFinite(time))return;
+  const cast=f.riftCast;
+  const busy=moving||f.gait>.04||f.leap||f.dodgeT>0||f.grapple||f.stun||f.hitFlash||
+    f.down||f.unarmed||f.seat!=null||f.restingDummy||cast&&time<cast.time+windTime(cast)+.6;
+  const idle=f.warriorIdle??={};
+  if(busy){
+    idle.due=null;
+    if(idle.kind&&idle.cancel==null)idle.cancel=time;
+  }
+  if(idle.kind){
+    if(time>=idle.start+idleSeconds[idle.kind]||idle.cancel!=null&&time>=idle.cancel+.15){
+      idle.kind=idle.cancel=undefined;
+      idle.due=null;
+    }
+  }
+  if(busy||idle.kind)return;
+  idle.due??=time+16+Math.random()*14;
+  if(time<idle.due)return;
+  idle.kind=idle.next||"stretch";
+  idle.next=idle.kind==="stretch"?"push":"stretch";
+  idle.start=time;
+}
 
 const rest={layers:[],right:0,left:0,raise:0,power:0};
 function action(cast,t){
@@ -33,7 +60,8 @@ function action(cast,t){
   const i=cast.swing||0;
   const [name,start,hit,finish,follow,recovery,mirror]=casts[slot]||strikes[i];
   if(after>=recovery)return rest;
-  const weight=ease(age/Math.min(wind*.72,.15))*(1-ease((after-follow)/(recovery-follow)));
+  const draw=slot==="a"&&i===0 ? .169 : Math.min(wind*(slot==="s" ? .99 : .83),.15);
+  const weight=ease(age/draw)*(1-ease((after-follow)/(recovery-follow)));
   // Match key velocity on both sides of contact, then ease through the
   // follow-through while fading back to the continuing distance clock.
   const rate=(hit-start)/wind;

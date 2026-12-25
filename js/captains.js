@@ -2,10 +2,44 @@ import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark
 import {astral,soulFire} from "./astral.js";
 import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
-import {reaver} from "./reaver.js";
+import {reaver,bloodBlades} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
+// Smooth capsule clearance for the five skinned hem panels. The bones
+// supply the swing, this last constraint catches the toe on high kicks.
+const coatConstraints=`
+uniform vec3 leg[6];
+uniform float bladePresence;
+void deflect(inout vec3 p,vec3 a,vec3 b,float radius,vec3 away,float weight){
+  vec3 axis=b-a;
+  vec3 origin=a+axis*clamp(dot(p-a,axis)/max(dot(axis,axis),.0001),0.,1.);
+  vec3 delta=p-origin;
+  float d=length(delta);
+  if(d>=radius+.032)return;
+  // Bias deep contacts to the outside of the coat rather than allowing
+  // individual vertices to flip between opposite sides of the shin.
+  float inside=1.-smoothstep(.0,radius,d);
+  vec3 dir=normalize(delta+away*inside*max(.016,radius-dot(delta,away)));
+  float shift=max(radius-d,0.)+.008*pow(max(0.,1.-abs(radius-d)/.032),2.);
+  p=mix(p,origin+dir*(d+shift),weight);
+}
+void drape(inout vec3 p,vec3 bindPos){
+  // 116..125 are the original coat chains, front sash excluded.
+  float w=dot(weight,step(vec4(116.),bone)*(1.-step(vec4(126.),bone)));
+  w=smoothstep(.15,.64,w)*(1.-smoothstep(-.26,-.12,bindPos.z));
+  if(w<=0.)return;
+  vec3 outwards=normalize(mat3(joints[0])*vec3(bindPos.x*3.,.46,.65));
+  for(int i=0;i<2;i++){
+    deflect(p,leg[3*i],leg[3*i+1],.132,outwards,w);
+    deflect(p,leg[3*i+1],leg[3*i+2],.145,outwards,w);
+    if(bladePresence>.0){
+      mat4 blade=joints[128+i];
+      vec3 grip=blade[3].xyz;
+      deflect(p,grip+.13*blade[2].xyz,grip+.90*blade[2].xyz,.123,-outwards,w*bladePresence);
+    }
+  }
+}`;
 const vertex=largeRig=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -23,6 +57,7 @@ out vec3 rest;
 uniform float handJoint;
 out float handWeight;
 uniform vec2 storm;
+${largeRig?coatConstraints:""}
 
 void main(){
   mat4 skin=mat4(0.);
@@ -37,6 +72,7 @@ void main(){
     local+=w*vec3(.026*sin(phase),.021*cos(phase),.018*sin(phase*.8));
   }
   vec3 p=(skin*vec4(local,1.)).xyz;
+  ${largeRig?"if(storm.y==0.)drape(p,local);":""}
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
@@ -57,7 +93,7 @@ in float handWeight;
 uniform vec2 storm;
 uniform bool materials,blood,phased;
 uniform int tempestForm;
-uniform float shadowform;
+uniform float shadowform,bladePresence;
 uniform vec2 spectral;
 uniform float submerge;
 uniform sampler2D normalMap,metalMap;
@@ -116,15 +152,49 @@ void main(){
     lit+=lava*vec3(.19,.063,.009)*(.85+.17*sin(storm.x*5.+rest.x*8.)+light.y);
     lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y==-1.){
-    // Keep Emberfang's gold guard and dark fuller. Illuminate the red
-    // inlays along the blade, pulsing brighter through the cutting phase.
-    float vein=smoothstep(.12,.42,base.r-max(base.g,base.b))*smoothstep(.19,.62,base.r);
-    float pulse=.55+.19*sin(4.6*storm.x-12.*rest.z)+.49*light.y;
-    lit+=vein*pulse*vec3(.76,.044,.026)+rim*vec3(.14,.07,.07);
+    // Emberfang: keep the engraved fuller and drive emission from the
+    // original inlay, with a second travelling band in blade space.
+    float vein=smoothstep(.07,.38,base.r-max(base.g,base.b));
+    float brass=smoothstep(.03,.24,base.g-base.b);
+    float h=rest.z;
+    float w=sin(17.*h-4.1*storm.x+sin(28.*rest.x+storm.x));
+    float wake=smoothstep(.63,1.,sin(11.*h-3.1*storm.x+.84*w));
+    float pulse=.46+.09*w+.23*wake+.41*light.y;
+    float luma=dot(lit,vec3(.39,.46,.15));
+    vec3 steel=vec3(.4,.25,.32)*luma+vec3(.11,.072,.089)*rim;
+    vec3 bronze=vec3(.60,.358,.229)*luma+glint*vec3(.15,.089,.036);
+    lit=mix(steel,bronze,brass);
+    lit+=vein*pulse*vec3(1.,.017,.125)*(.21+.8*base.r);
+    lit+=vec3(.24,.006,.04)*(rim+.5*wake)*smoothstep(.15,.42,h);
+    // Fold the summoned weapon back into its hilt before either hand
+    // leaves the grip. Keep depth writes only on the remaining steel.
+    if(bladePresence<1.){
+      float line=bladePresence*1.52-.36-h+.049*w;
+      if(line<0.)discard;
+      lit+=vec3(.96,.025,.14)*(1.-smoothstep(.0,.13,line));
+    }
   }else if(storm.y==0.){
-    float ruby=smoothstep(.15,.43,base.r-base.g)*smoothstep(.28,.65,base.r);
-    lit+=ruby*vec3(.24,.018,.022)*(.9+.13*sin(storm.x*3.2-rest.z*4.)+.36*light.y);
-    lit+=vec3(.12,.13,.16)*rim+vec3(.09,.065,.028)*glint;
+    float luma=dot(lit,vec3(.35,.52,.13));
+    float hue=base.r-max(base.g,base.b);
+    float cloth=smoothstep(.03,.14,hue);
+    float brass=smoothstep(.025,.16,base.g-base.b)*smoothstep(.12,.48,base.g);
+    float x=abs(rest.x),y=rest.y,z=rest.z;
+    float head=(1.-smoothstep(.148,.182,x))*smoothstep(.553,.625,z);
+    float chest=(1.-smoothstep(.073,.123,x))*smoothstep(.215,.38,z)*smoothstep(.088,.125,-y);
+    float skin=max(head,chest*(1.-smoothstep(.23,.44,hue)));
+    vec3 charcoal=vec3(.014,.014,.023)+luma*vec3(.225,.227,.268)+rim*vec3(.064,.057,.085);
+    // Keep wine in the sash, front ties, pauldron edging and raised piping.
+    float sash=(1.-smoothstep(.095,.135,abs(z-.118)))*(1.-smoothstep(.23,.3,x));
+    float ties=(1.-smoothstep(.105,.16,x))*smoothstep(.15,.21,-y)*(1.-smoothstep(.05,.13,z));
+    float piping=smoothstep(.46,.69,luma)*smoothstep(.25,.42,hue);
+    float dye=max(max(sash,ties),max(piping,.37*smoothstep(.39,.54,z)));
+    vec3 wine=vec3(.038,.004,.014)+luma*vec3(.54,.048,.12);
+    vec3 coat=mix(charcoal,wine,cloth*(.095+.86*dye));
+    vec3 bronze=vec3(.565,.346,.21)*luma+vec3(.18,.115,.056)*glint+.06*rim;
+    coat=mix(coat,bronze,brass);
+    float beat=pow(.5+.5*cos(storm.x*2.53+.22*sin(storm.x*.84)),6.);
+    coat+=vec3(.24,.004,.032)*(beat+.84*light.y)*(.24*cloth+rim);
+    lit=mix(coat,lit,skin);
   }else if(storm.y<2.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
@@ -363,6 +433,9 @@ export async function makeCaptain(hero,game){
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
+  const presence=gl.getUniformLocation(program,"bladePresence");
+  const legs=profile.warlord?gl.getUniformLocation(program,"leg[0]"):null;
+  const enchant=profile.warlord?bloodBlades(gl):null;
   const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const phased=gl.getUniformLocation(program,"phased");
@@ -412,7 +485,7 @@ export async function makeCaptain(hero,game){
     const turn=Math.min(1,Math.max(0,spinAge/.4));
     const a=(f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
     const motion=move(f,t,a);
-    const {pose,power,tip,leap,cuts,glide=0}=motion;
+    const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
     const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
     const depth=profile.pistol?submersion(f,t):0;
@@ -446,13 +519,19 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
       if(form)gl.uniform1i(formLocation,form.id);
-      if(hero==="ghoststep")gl.uniform1i(blood,f.hero?.blood>0?1:0);
+      if(enchant){
+        gl.uniform1i(blood,f.hero?.blood>0?1:0);
+        gl.uniform1f(presence,motion.armed);
+        gl.uniform3fv(legs,motion.capsules);
+      }
       if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
       if(profile.pistol)gl.uniform1f(shadowform,glide);
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
       if(profile.pistol)gl.uniform1f(submerge,drop);
       pass.begin(zoom);
-      for(const p of parts)if(!f.unarmed||!p.weapon)paint(p,t);
+      for(const p of parts)if(!p.weapon||(!f.unarmed&&motion.armed!==0))paint(p,t);
+      if(enchant&&!f.unarmed&&motion.armed>0)
+        enchant(a,game.calm?0:t,power,motion.armed);
       if(clasp){
         gl.uniform2f(storm,t,6);
         gl.uniform1i(materials,0);
@@ -494,7 +573,7 @@ export async function makeCaptain(hero,game){
     if(lantern)soulFire(c,motion,f,false,game.calm);
     if(form)astral(c,motion,false,game.calm,form);
     const armed=hero==="ghoststep"&&!f.unarmed;
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,false);
+    if(armed)reaver(c,f,motion,a,game.calm?0:t,false);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
@@ -513,7 +592,7 @@ export async function makeCaptain(hero,game){
       if(black)shadowPool(c,f,t,depth,true);
       else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
-    if(armed)reaver(c,f,pose,a,game.calm?0:t,power,cuts,true);
+    if(armed)reaver(c,f,motion,a,game.calm?0:t,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     if(form)astral(c,motion,true,game.calm,form);
     c.restore();

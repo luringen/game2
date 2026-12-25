@@ -1,5 +1,5 @@
 import {decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
-import {reaverMotion} from "./warlord.js";
+import {idleSeconds,reaverMotion} from "./warlord.js";
 
 const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>clamp(v)**2*(3-2*clamp(v));
@@ -26,8 +26,8 @@ function sampleKey(out,clip,key){
 
 // Apply the original bind-relative rotations in parent order. The same
 // FK path is used to check raw Meshy keys against the GLB off-line.
-export function worldPose(local,parents,offsets,out){
-  for(let i=0;i<parents.length;i++){
+export function worldPose(local,parents,offsets,out,first=0,end=parents.length){
+  for(let i=first;i<end;i++){
     const parent=parents[i],q=out.rot[i];
     if(parent<0){
       out.pos[i]=local.root.slice();
@@ -102,23 +102,85 @@ function align(q,from,to){
   const axis=cross(from,to),w=1+dot(from,to);
   if(w>.00001)multiply(q,normal([...axis,w]),q);
 }
-function guard(local,limb,idle){
-  const {hand,sign,chain}=limb;
-  const parent=[0,0,0,1];
-  for(const i of chain)multiply(parent,parent,local.rot[i]);
-  const q=local.rot[hand];
-  multiply(q,parent,q);
-  const dir=rotate(q,forward);
-  // Calibrate the unarmed take before the attack blend. Both blades lead
-  // forward and low, retaining some of the weight of the arm swing.
-  const x=sign*.012+.105*dir[0]*(1-idle);
-  align(q,dir,normal([x,-.86,mix(-.27+.55*dir[2],-.51,idle)]));
-  multiply(q,[-parent[0],-parent[1],-parent[2],parent[3]],q);
+// Ease the upper arm out by the clearance required for a one-handed
+// sword. Preserve the captured elbow bend and timing of the arm swing.
+function carry(local,limb,offsets,gait,relaxed){
+  const {hand,arm,forearm,sign,chain}=limb;
+  const parent=[0,0,0,1],p=local.root.slice();
+  for(const i of chain){
+    const v=rotate(parent,offsets[i]);
+    for(let j=0;j<3;j++)p[j]+=v[j];
+    multiply(parent,parent,local.rot[i]);
+  }
+  const socket=add(p,rotate(parent,offsets[arm]));
+  const upper=local.rot[arm],lower=local.rot[forearm],wrist=local.rot[hand];
+  blend(lower,relaxed.rot[forearm],.32*gait);
+  multiply(upper,parent,upper);
+  const reach=rotate(upper,add(offsets[forearm],rotate(lower,offsets[hand])));
+  const swing=reach[1]+socket[1];
+  const target=[sign*(.498+.076*gait)+local.root[0]-socket[0],
+    .02+.56*swing+.095*gait-socket[1],reach[2]];
+  align(upper,normal(reach),normal(target));
+  const armQ=[];
+  multiply(armQ,upper,lower);
+  multiply(wrist,armQ,wrist);
+  // Match the source grip space for crossfading into a swing. The
+  // outside draw arc is applied after blending to avoid antipodal wrists.
+  const dir=rotate(wrist,forward);
+  limb.ready=normal([sign*.012+.105*dir[0]*gait,-.86,mix(-.51,-.27+.55*dir[2],gait)]);
+  align(wrist,dir,limb.ready);
+  multiply(wrist,[-armQ[0],-armQ[1],-armQ[2],armQ[3]],wrist);
+  multiply(upper,[-parent[0],-parent[1],-parent[2],parent[3]],upper);
 }
 
-function equip(world,limb){
-  const {hand,grip}=limb,q=world.rot[hand];
-  const dir=rotate(q,forward);
+// Meshy's Idle_15 raises a hand to the face. Keep the final quiet passage
+// for breathing, reserving the full performance for prolonged inactivity.
+function flourish(idle,t,local,take,source,mask){
+  if(!idle?.kind)return {free:0,armed:1};
+  const u=(idle.cancel??t)-idle.start,stretch=idle.kind==="stretch";
+  const length=idleSeconds[idle.kind];
+  const release=idle.cancel==null?1:1-ease((t-idle.cancel)/.13);
+  const edge=Math.min(u,length-u);
+  const free=ease((edge-.21)/.35)*release;
+  // Dissolve the blades before the open hands approach the face or floor.
+  const armed=Math.max(1-ease(edge/.21),ease((1-release-.66)/.34));
+  if(free>0){
+    if(stretch){
+      sampleKey(take,source.Idle_15,u*30);
+    }else{
+      // Register both takes to the same deck contact. Crossfade at the
+      // bottom, removing the second take's horizontal origin offset.
+      sampleKey(take,source.idle_to_push_up,(u-.21)*30);
+      const k=ease((u-2.67)/.23);
+      if(k>0){
+        take.root[0]-=.036;take.root[1]+=.182;
+        sample(take,source.push_up_to_idle,(u-2.74)*30/92,k,false);
+        take.root[0]+=.036;take.root[1]-=.182;
+      }
+    }
+    layer(local,take,mask,free,1,false);
+  }
+  return {free,armed};
+}
+
+function equip(world,limb,attack,gait){
+  const {hand,grip,sign}=limb,q=world.rot[hand];
+  let dir=rotate(q,forward);
+  if(attack<1){
+    const arm=world.pos[hand],swing=arm[1]-world.pos[0][1];
+    // Negative Y is forward. Trail both tips along the outside of the
+    // hips. Draw around the thigh instead of through the knee or floor.
+    const carry=normal([sign*.075,.493+.55*gait+.49*swing,-.75+.09*gait]);
+    const d=limb.ready, u=Math.min(1,attack/.67);
+    const bend=Math.sin(Math.PI*u);
+    const target=normal([mix(carry[0],d[0],u)+sign*.72*bend,
+      mix(carry[1],d[1],u),mix(carry[2],d[2],u)+.17*bend]);
+    const v=clamp((attack-.07)/.59);
+    const angle=Math.acos(Math.max(-1,Math.min(1,dot(target,dir))));
+    const reach=angle<.001?target:normal(target.map((x,j)=>x*Math.sin((1-v)*angle)+dir[j]*Math.sin(v*angle)));
+    align(q,dir,reach);
+    dir=reach;
+  }
   const floor=Math.min(0,(-.84-world.pos[hand][2])/.995);
   if(dir[2]<floor){
     const k=Math.sqrt(1-floor*floor)/Math.max(.0001,Math.hypot(dir[0],dir[1]));
@@ -141,7 +203,7 @@ export function twinRig(anchors,{parents,offsets,clips}){
   const source=Object.fromEntries(Object.entries(clips).map(([k,data])=>[k,decode(data,count)]));
   const loops={};
   for(const [key,clip] of Object.entries(source)){
-    if(key.includes("Attack")||key==="Basic_Jump")continue;
+    if(!/^(Running|Walking|Run_|BackLeft_|run_fast_)/.test(key))continue;
     const loop=clip.slice(),end=clip.length-1;
     // Distribute the residual seam transform while preserving velocity.
     for(let n=end-2;n<=end;n++){
@@ -162,26 +224,33 @@ export function twinRig(anchors,{parents,offsets,clips}){
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
     const hand=ids[side+"Hand"],chain=[];
-    for(let i=parents[hand];i>=0;i=parents[i])chain.unshift(i);
-    return {sign,hand,chain,toe:ids[side+"ToeBase"],foot:ids[side+"Foot"],
+    const forearm=parents[hand],arm=parents[forearm];
+    for(let i=parents[arm];i>=0;i=parents[i])chain.unshift(i);
+    return {sign,hand,arm,forearm,chain,toe:ids[side+"ToeBase"],foot:ids[side+"Foot"],
       grip:[-sign*.054,-.032,-.061],blade:(count+i)*16};
   });
   const fingers=names.map((n,i)=>n.includes("Hand")&&!n.endsWith("Hand")?i:-1).filter(i=>i>0);
   // Closed grip taken from the export rather than curling open running
   // fingers mathematically. Each finger keeps its own Meshy rotation.
-  const grip=frame(count);
+  const grip=frame(count),relaxed=frame(count);
+  const panels=[ids.Bone_016,ids.Bone_018,ids.Bone_020,ids.Bone_022,ids.Bone_024];
+  const capsules=new Float32Array(18);
+  sampleKey(relaxed,source.Idle_15,181);
   sampleKey(grip,source.BackLeft_run_inplace,12);
   return (f,t,a)=>{
     const m=reaverMotion(f,t),g=ease(f.gait||0),r=ease(f.runWeight||0);
     const phase=(f.stride||0)/tau,reverse=ease(f.backpedal||0);
-    // No named idle in this export. The settled guard after the spin
-    // provides a two-foot stance with motion in the chest and wrists.
     if(g<1){
       const clock=t+(String(f.id??"").charCodeAt(0)%11||0)*.47;
-      sampleKey(local,source.Axe_Spin_Attack,55);
-      sampleKey(take,source.Axe_Spin_Attack,53+1.85*Math.sin(clock*2.35));
+      const breath=Math.sin(clock*1.76);
+      // Keep both boots anchored through the original upper-body breathing.
+      sampleKey(local,source.Idle_15,181);
+      sampleKey(take,source.Idle_15,181+23*breath);
       layer(local,take,mask,1,0,false);
-      local.root[0]=0;local.root[1]=0;
+      turn(local.rot[ids.Spine2],0,.016*breath,0);
+      turn(local.rot[ids.Neck],0,-.17,0);
+      turn(local.rot[ids.Head],0,-.077,0);
+      local.root[1]=0;
     }
     // Phase 0 = right mid-stance, regardless of the authored first key.
     if(g*r<1){
@@ -192,7 +261,8 @@ export function twinRig(anchors,{parents,offsets,clips}){
     sample(local,loops.Running,phase+17/19,g*r*ease(f.sprint||0));
     sample(local,loops.BackLeft_run_inplace,phase+.5,g*reverse);
     local.root[1]=0;
-    for(const limb of limbs)guard(local,limb,1-g);
+    for(const limb of limbs)carry(local,limb,offsets,g,relaxed);
+    const {free,armed}=flourish(f.warriorIdle,t,local,take,source,mask);
     let total=0,jump=0,dash=0;
     for(const l of m.layers)total+=l.weight;
     // Normalise interrupted layers so A -> B never drops through idle.
@@ -202,7 +272,7 @@ export function twinRig(anchors,{parents,offsets,clips}){
       if(l.dash){
         sample(take,loops.run_fast_6_inplace,l.frame/24+.84,1);
         sample(take,loops[name],l.frame/24+.8,.6);
-        for(const limb of limbs)guard(take,limb,0);
+        for(const limb of limbs)carry(take,limb,offsets,1,relaxed);
         dash+=weight;
       }else sampleKey(take,source[name],l.frame);
       const airborne=name==="Basic_Jump",full=airborne||name==="Axe_Spin_Attack"||l.dash;
@@ -216,20 +286,35 @@ export function twinRig(anchors,{parents,offsets,clips}){
       used+=weight;
       layer(local,take,mask,weight/used,full?1:1-.83*g,mirror);
     }
-    if(!f.unarmed)for(const i of fingers)blend(local.rot[i],grip.rot[i],1);
+    if(!f.unarmed)for(const i of fingers)blend(local.rot[i],grip.rot[i],1-free);
     // Secondary motion only on unkeyed hair and coat helper chains.
-    const lag=(f.hipTrail||0)*.22,flow=.11*g+.08*dash+.038*(f.drive||0);
-    for(const i of [ids.Bone_045,ids.Bone_049,ids.Bone_053])turn(local.rot[i],lag*.6,-flow*.6,0);
-    for(const i of [ids.Bone_016,ids.Bone_018,ids.Bone_020,ids.Bone_022,ids.Bone_024])
-      turn(local.rot[i],lag,-flow,0);
-    worldPose(local,parents,offsets,world);
+    const lag=(f.hipTrail||0)*.22,flow=Math.max(g*(.5+.5*r),f.coatFlow||0,dash);
+    for(const i of [ids.Bone_045,ids.Bone_049,ids.Bone_053])turn(local.rot[i],lag*.6,-.072*flow,0);
+    // Five independent two-joint panels. Positive pitch sweeps the hem
+    // towards +Y behind the runner. The central tail clears the high heel.
+    worldPose(local,parents,offsets,world,0,panels[0]);
+    const heel=Math.max(world.pos[ids.RightFoot][2],world.pos[ids.LeftFoot][2])-world.pos[0][2];
+    const kick=ease((heel+.47)/.41)*(1-free);
+    const swing=Math.sin(phase*tau-.75),flutter=.052*Math.sin(t*7.7+phase*tau);
+    for(let i=0;i<panels.length;i++){
+      const side=panels[i];
+      const sign=i===4?0:i%2?1:-1;
+      const lift=(i<2?.57:i<4?.97:1.10)+sign*swing*.086+flutter;
+      const clearance=kick*(i<2?.16:i<4?.44:.68);
+      turn(local.rot[side],lag,flow*lift+clearance,sign*flow*.1);
+      turn(local.rot[side+1],lag*.55,flow*(.21+flutter),0);
+    }
+    worldPose(local,parents,offsets,world,panels[0]);
     const low=Math.min(...limbs.map(({toe,foot})=>Math.min(world.pos[toe][2]-.037,world.pos[foot][2]-.103)));
     const bias=Math.max(-.046,Math.min(.062,-.95-low))*(1-ease(jump/.1));
     for(const p of world.pos)p[2]+=bias;
     ground(f,t,a,world,limbs,!f.leap&&total<.15&&g>.85);
-    const tips=limbs.map(limb=>{
-      const {hand,blade}=limb;
-      const centre=equip(world,limb);
+    const tips=limbs.map((limb,index)=>{
+      const {hand,blade,foot,toe}=limb;
+      capsules.set(world.pos[parents[foot]],index*9);
+      capsules.set(world.pos[foot],index*9+3);
+      capsules.set(world.pos[toe],index*9+6);
+      const centre=armed>0?equip(world,limb,total-dash,Math.max(g,dash)):add(world.pos[hand],rotate(world.rot[hand],limb.grip));
       // Propagate corrected hand rotation into every authored finger.
       for(let i=hand+1;i<count&&parents[i]>=hand;i++){
         const p=parents[i];
@@ -242,7 +327,9 @@ export function twinRig(anchors,{parents,offsets,clips}){
     });
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     const socket=tips[m.left>m.right?1:0],[x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
-    return {pose,tips,socket,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,
+    const chest=world.pos[ids.Spine];
+    const centre=[31.2*(s*chest[0]-c*chest[1]),31.2*(-.484*(c*chest[0]+s*chest[1])-.875*chest[2])];
+    return {pose,tips,socket,armed,capsules,centre,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,
       cuts:[m.right,m.left],cut:Math.max(m.left,m.right),
       tip:{x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6}};
   };

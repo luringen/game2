@@ -74,7 +74,7 @@ export const profiles={
   wraith:{locomotion:"ground",wraith:true,bodyScale:1},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
-  ghoststep:{locomotion:"ground",warlord:true,bodyScale:1.22},
+  ghoststep:{locomotion:"ground",warlord:true,bodyScale:1.07},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"lantern"},
   tempest:{locomotion:"sovereign"}

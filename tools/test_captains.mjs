@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
-import {beginReaverCast} from "../js/warlord.js";
+import {beginReaverCast,idleSeconds,updateWarriorIdle} from "../js/warlord.js";
 import {animateCrew} from "../js/lighting.js";
 
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -363,7 +363,8 @@ function checkWarrior(anchors,skeleton,parts,move){
   const index=name=>names.indexOf(name)*16;
   const keys={Running:20,Walking:32,Axe_Spin_Attack:76,BackLeft_run_inplace:25,
     Basic_Jump:177,Run_02:22,Run_03:25,Triple_Combo_Attack:131,
-    run_fast_10_inplace:25,run_fast_6_inplace:26};
+      run_fast_10_inplace:25,run_fast_6_inplace:26,
+      Idle_15:211,idle_to_push_up:78,push_up_to_idle:93};
   assert.equal(joints,128);
   assert.equal(parts[1].instances,2);
   assert.ok(parts[0].floatWeights);
@@ -384,8 +385,45 @@ function checkWarrior(anchors,skeleton,parts,move){
   for(let i=15;i<still.length;i+=16)assert.equal(still[i],1);
   for(let side=0;side<2;side++){
     const sword=(joints+side)*16;
-    assert.ok(Math.abs(still[sword+8])<.03&&still[sword+9]<-.8&&still[sword+10]<-.36,
-      "both blades carried forward and low");
+      assert.ok(Math.abs(still[sword+12])>.39&&still[sword+9]>.4&&still[sword+10]<-.48,
+        "both blades beside hips, trailing low");
+    for(let i=0;i<32;i++){
+      const {pose,tips}=move({...run,stride:i*Math.PI/16},i/60,-Math.PI/2);
+      const sign=side?1:-1;
+      assert.ok(sign*pose[sword+12]>.36&&sign*tips[side][0]>.38,"blade outside thigh");
+      assert.ok(tips[side][1]>.41&&tips[side][2]>-.95,"blade trails runner");
+    }
+  }
+  const hip=point(still,0,anchors.Hips),head=point(still,index("Head"),anchors.Head);
+  assert.ok(head[2]-hip[2]>.62&&Math.abs(head[1]-hip[1])<.08,"upright idle");
+  const heel=point(stance,index("Bone_023"),anchors.Bone_023);
+  assert.ok(heel[1]>hip[1]+.3,"back of coat lifted behind runner");
+  const resting={};
+  let now=0;
+  for(const kind of ["stretch","push"]){
+    updateWarriorIdle(resting,now,false);
+    const start=resting.warriorIdle.due;
+    assert.ok(start>=now+16&&start<=now+30);
+    updateWarriorIdle(resting,start,false);
+    assert.equal(resting.warriorIdle.kind,kind);
+    const bottom=start+2.81;
+    const floorPose=move(resting,bottom,0);
+    assert.equal(floorPose.armed,0,"hands free during idle action");
+    if(kind==="push")assert.ok(point(floorPose.pose,index("Head"),anchors.Head)[2]<-.6);
+    for(const slot of ["walk","a","q","s","e","r","move"]){
+      const actor={warriorIdle:{...resting.warriorIdle}};
+      const before=move(actor,bottom,0).pose.slice();
+      if(slot!=="walk")beginReaverCast(actor,{time:bottom,slot,a:0,duration:.18});
+      updateWarriorIdle(actor,bottom,slot==="walk");
+      assert.equal(actor.warriorIdle.cancel,bottom);
+      assert.deepEqual(move(actor,bottom,0).pose,before,"interrupt from current pose");
+      assert.equal(move(actor,bottom+.14,0).armed,1);
+      updateWarriorIdle(actor,bottom+.16,true);
+      assert.equal(actor.warriorIdle.kind,undefined);
+    }
+    now=start+idleSeconds[kind];
+    updateWarriorIdle(resting,now,false);
+    assert.equal(move(resting,now,0).armed,1);
   }
   for(const fps of [30,60,90,144,240]){
     for(let i=0;i<8;i++){
@@ -468,4 +506,14 @@ function checkWarrior(anchors,skeleton,parts,move){
   assert.equal(move(jump,0,0).leap,0);
   assert.ok(move(jump,.28,0).leap>1);
   assert.equal(move(jump,.5,0).leap,0);
+  const smash={x:83,y:21,riftCast:{time:0,slot:"r"}};
+  for(const progress of [.47,.61,.8,1]){
+    const e=move(jump,.5*progress,0),pose=e.pose.slice();
+    const r=move(smash,.65*progress,0);
+    assert.ok(dist(pose,r.pose)<.001,"Shipbreaker uses Groundbreaker pose");
+    assert.ok(Math.abs(e.leap-r.leap)<.001);
+    const p=point(r.pose,0,anchors.Hips);
+    assert.ok(Math.abs(p[0])+Math.abs(p[1])<.0001,"Shipbreaker has no horizontal root motion");
+    assert.deepEqual([smash.x,smash.y],[83,21]);
+  }
 }

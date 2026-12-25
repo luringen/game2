@@ -1,5 +1,5 @@
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
-import {windTime} from "./warlord.js";
+import {updateWarriorIdle,windTime} from "./warlord.js";
 import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
@@ -319,6 +319,8 @@ export function animateCrew(f,dt,time,zoom=.8){
     f.stepSpeed=0;f.hipTrail=0;
     if(lord){
       f.deckContact=null;
+      f.warriorIdle=null;
+      f.coatFlow=0;
       f.backpedal=f.sprint=0;
     }
     f.drive=f.bank=f.trailX=f.trailY=0;
@@ -400,6 +402,10 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
   if(lord){
+    updateWarriorIdle(f,time,d>dt*4);
+    // Let the hem follow acceleration, then settle more slowly on a stop.
+    const flow=Math.min(1,speed/315);
+    f.coatFlow=(f.coatFlow||0)+(flow-(f.coatFlow||0))*(-Math.expm1(-dt*(flow>f.coatFlow?19:7)));
     const scale=37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1);
     f.deckScale=scale;
     // Calibrated from toe travel through the support frames on each

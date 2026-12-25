@@ -1,3 +1,69 @@
+import {link} from "./captain-pass.js";
+
+// Three soft, independently flowing ribbons per sword. Reuse the two hand
+// matrices in the skinning palette and the actor's depth buffer. Six small
+// strips in one draw; no screen-sized pass or extra framebuffer.
+export function bloodBlades(gl){
+  const program=link(gl,`#version 300 es
+layout(std140) uniform Warrior { mat4 joints[130]; };
+uniform vec2 view;
+uniform vec3 charge;
+out vec3 uv;
+void main(){
+  float x=float(gl_VertexID%2)*2.-1., u=float(gl_VertexID/2)/24.;
+  float layer=float(gl_InstanceID%3);
+  float seed=float(gl_InstanceID)*2.39996;
+  float t=charge.x, h=.21+u*.82;
+  float twist=h*(7.+layer*2.7)-t*(2.4+.68*layer)+seed;
+  float radius=sin(3.14159*u)*(.087+.031*sin(13.*h+seed-3.*t))+.014;
+  float width=(layer==0.?.17:.067)+.065*charge.y;
+  vec3 local=vec3(radius*vec2(cos(twist),sin(twist)),h);
+  mat4 socket=joints[128+gl_InstanceID/3];
+  vec3 p=(socket*vec4(local,1.)).xyz;
+  vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
+  mat3 cam=transpose(mat3(side,.875*vec3(0,0,1)-.484*forward,.484*vec3(0,0,1)+.875*forward));
+  vec3 q=cam*p, axis=cam*socket[2].xyz;
+  q.xy+=width*x*vec2(axis.y,-axis.x)/max(.26,length(axis.xy));
+  gl_Position=vec4(q.xy/2.5,-q.z/4.,1.);
+  uv=vec3(x,u,seed);
+}`,`#version 300 es
+precision highp float;
+uniform vec3 charge;
+in vec3 uv;
+out vec4 color;
+float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec4 h=fract((dot(i,vec2(17.,139.))+vec4(0.,17.,139.,156.))*.1031);
+  h*=h+33.33; h=fract(2.*h*h);
+  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+}
+void main(){
+  float t=charge.x,u=uv.y,seed=uv.z;
+  float warp=noise(vec2(uv.x*1.77+seed,9.*u-3.1*t));
+  float curl=noise(vec2(uv.x*3.1+warp,14.*u+seed-5.*t));
+  float x=uv.x+.47*(warp-.5);
+  float falloff=smoothstep(0.,.17,u)*(1.-smoothstep(.76,1.,u));
+  float life=falloff*(1.-smoothstep(.0,.11,u+1.-charge.z*2.));
+  float flux=.53+.19*sin(seed+u*5.-3.5*t)+.70*charge.y;
+  float smoke=(1.-smoothstep(.04,1.,abs(x)))*(.23+.81*curl);
+  float filament=exp(-x*x*57.)*smoothstep(.31,.85,curl);
+  vec3 light=vec3(.42,.001,.056)*smoke+vec3(.58,.031,.067)*filament;
+  color=vec4(light,.19*smoke)*life*flux;
+}`);
+  gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
+  const view=gl.getUniformLocation(program,"view"),charge=gl.getUniformLocation(program,"charge");
+  return (a,t,power,presence)=>{
+    gl.useProgram(program);gl.bindVertexArray(null);
+    gl.uniform2f(view,Math.cos(a),Math.sin(a));
+    gl.uniform3f(charge,t,power,presence);
+    gl.depthMask(false);gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,50,6);
+    gl.disable(gl.BLEND);gl.depthMask(true);
+  };
+}
+
 // Keep separate trail histories for each hand of each fighter.
 const trails=[new WeakMap(),new WeakMap()];
 
@@ -10,19 +76,31 @@ function aftercut(c,f,t,heel,edge,cut,trails){
   const last=frames.at(-1);
   if(last&&(t<last.t||t-last.t>.09||last.cast!==f.riftCast))frames.length=0;
   while(frames.length&&t-frames[0].t>.118)frames.shift();
-  if(cut>.02&&(!frames.length||last.t!==t))frames.push({t,heel,edge,cut,cast:f.riftCast});
+  // Keep the tip current but cap the history at 120 samples/s, even on
+  // unlocked displays. Cache the gradient in local coordinates per sample.
+  if(cut>.02&&(!frames.length||last.t!==t)){
+    if(frames.length>1&&t-frames.at(-2).t<1/120)frames.pop();
+    frames.push({t,heel,edge,cut,cast:f.riftCast});
+  }
+  if(frames.length<2)return;
   c.save();
   const alpha=c.globalAlpha;
   for(let k=1;k<frames.length;k++){
     const a=frames[k-1],b=frames[k];
     c.globalAlpha=alpha*b.cut*(1-(t-b.t)/.118)**2;
     c.beginPath();c.moveTo(...a.heel);c.lineTo(...a.edge);c.lineTo(...b.edge);c.lineTo(...b.heel);
-    c.fillStyle="#a200385c";c.fill();
+    if(!b.wash){
+      const wash=c.createLinearGradient(b.heel[0],b.heel[1],b.edge[0],b.edge[1]);
+      wash.addColorStop(0,"#47001700");wash.addColorStop(.38,"#93001666");
+      wash.addColorStop(.78,"#da032477");wash.addColorStop(.95,"#ff224bb7");
+      wash.addColorStop(1,"#e41d3400");
+      b.wash=wash;
+    }
+    c.fillStyle=b.wash;c.fill();
     c.beginPath();c.moveTo(...a.edge);c.lineTo(...b.edge);
-    c.strokeStyle="#ff0c3487";c.lineWidth=3.6;c.stroke();
-    c.strokeStyle="#ffd0c0";c.lineWidth=.85;c.stroke();
-    c.beginPath();c.moveTo(...a.heel);c.lineTo(...b.heel);
-    c.strokeStyle="#ff285580";c.lineWidth=1.4;c.stroke();
+    c.lineCap="round";
+    c.strokeStyle="#b3002f52";c.lineWidth=4.2*b.cut;c.stroke();
+    c.strokeStyle="#ff5d70";c.lineWidth=.69*b.cut;c.stroke();
   }
   c.restore();
 }
@@ -49,51 +127,36 @@ function wisp(ink){
     g.globalAlpha=.21*strength;
     glow(g,x+3,y,9-6*u,ink);
   }
+  glow(g,49,68,7,ink==="#ad002a"?"#fe3157":"#ff9b88");
   return c;
 }
 
 function mantle(c,t,power,front){
-  wisps??=[wisp("#d30039"),wisp("#04ff97")];
-  const beat=.5+.5*Math.sin(t*3.2);
-  const original=c.globalAlpha,alpha=original*.72;
+  wisps??=[wisp("#ad002a"),wisp("#7e0429")];
+  const swell=.5+.5*Math.cos(t*2.53+.22*Math.sin(t*.84));
+  const beat=swell**6,original=c.globalAlpha;
   if(!front){
-    c.globalAlpha=alpha*(.55+.28*beat+.15*power);
-    glow(c,0,-8,32+9*beat,"#ab0038");
-    c.save();c.translate(0,16);c.scale(1,.38);
-    glow(c,0,0,29+7*beat,"#16cf87");
-    // Paired ripples fade outward, well inside the real Blood Aura tell.
-    for(let i=0;i<2;i++){
-      const u=(t*.51+i*.5+.32)%1,r=9+u*27;
-      const pulse=c.createRadialGradient(0,0,0,0,0,r);
-      pulse.addColorStop(.38,"#74012200");
-      pulse.addColorStop(.71,i?"#08ee9596":"#ed003eaa");
-      pulse.addColorStop(1,"#74012200");
-      c.globalAlpha=alpha*.6*Math.sin(Math.PI*u);
-      c.fillStyle=pulse;c.fillRect(-r,-r,r*2,r*2);
-    }
-    c.restore();
+    c.globalAlpha=original*(.29+.58*beat+.34*power);
+    glow(c,0,-6,26+13*beat,"#970328");
+    glow(c,-7,4,19+7*beat,"#680020");
   }
-  for(let i=0;i<18;i++){
-    const green=i%3===0,sign=i%2?1:-1;
+  for(let i=0;i<16;i++){
     const u=(t*(.33+.023*(i%4))+i*.38197)%1;
     const a=i*4.38+u*1.65+t*.83,depth=Math.sin(a);
     if((depth>0)!==front)continue;
-    const r=13+u*6+5*beat+2*Math.sin(i+u*5);
-    const x=sign*r*(.77+.3*Math.cos(a)),y=16-u*(front?24:49)+depth*6;
-    c.globalAlpha=alpha*Math.sin(Math.PI*u)*(.58+.42*beat)*(front?.59:1);
+    const r=12+u*8+5*beat+2*Math.sin(i+u*5);
+    const x=(i%2?1:-1)*r*(.73+.37*Math.cos(a)),y=16-u*(front?29:51)+depth*6;
+    c.globalAlpha=original*Math.sin(Math.PI*u)*(.52+.47*beat)*(front?.54:1);
     c.save();
     c.translate(x,y);
-    c.rotate(.42*Math.cos(a)-sign*.2);
-    c.scale(sign*(.84+.25*Math.sin(a)),1);
-    c.drawImage(wisps[+green],-5,-14,10,19);
+    c.rotate(.49*Math.cos(a)+.21*Math.sin(t+i));
+    c.drawImage(wisps[i%2],-6,-14,12,22);
     c.restore();
-    c.fillStyle=green?"#8bffcc":"#ff3662";
-    c.beginPath();c.arc(x+2*Math.cos(a),y-6,.33,0,Math.PI*2);c.fill();
   }
   c.globalAlpha=original;
 }
 
-export function reaver(c,f,pose,a,t,power,cuts,front){
+export function reaver(c,f,{pose,power,cuts,armed:presence,centre},a,t,front){
   const s=Math.sin(a),d=Math.cos(a);
   function project(m,v,b=0){
     const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
@@ -103,12 +166,26 @@ export function reaver(c,f,pose,a,t,power,cuts,front){
   }
   c.save();
   c.globalCompositeOperation="lighter";
+  c.save();
+  c.translate(...centre);
   mantle(c,t,power,front);
-  for(let i=0;i<2;i++){
+  c.restore();
+  c.globalAlpha*=presence;
+  for(let i=0;presence>0&&i<2;i++){
     const m=pose.length-32+16*i,cut=cuts[i];
     const [x,y,depth]=project(m,.58);
     if(!front)aftercut(c,f,t,project(m,.28),project(m,.99),cut,trails[i]);
-    if((depth>0)===front)glow(c,x,y,5+Math.sin(t*3.2)+6*cut,"#f50022");
+    if((depth>0)!==front)continue;
+    glow(c,x,y,6+Math.sin(t*3.2)+6*cut,"#a40023");
+    const alpha=c.globalAlpha;
+    for(let k=0;k<6;k++){
+      const u=(t*(.6+.074*k)+.38*i+.619*k)%1;
+      const [px,py]=project(m,.24+.73*u,.11*Math.sin(6*u+2*k+t*1.6));
+      c.globalAlpha=alpha*Math.sin(Math.PI*u)*(.77+.21*cut);
+      c.fillStyle=k%2?"#fe3453":"#ff7b82";
+      c.fillRect(px,py-u*3,.42+.19*cut,.73);
+    }
+    c.globalAlpha=alpha;
   }
   c.restore();
 }
