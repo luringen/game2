@@ -349,7 +349,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
     assert.equal(Buffer.from(skeleton.clips.Charged_Spell_Cast_1,"base64").length,130*(12+8*joints));
     assert.equal(Buffer.from(skeleton.clips.mage_soell_cast,"base64").length,69*(12+8*joints));
-    const mage=move({hero:{firestorm:8.6}},1,0);
+    const mage=move({hero:{firestorm:6.6}},1,0);
     assert.ok(mage.socket[2]>.93,"R lifts the hand with the original casting take");
     const hands=handSockets(anchors);
     const track={path:new Float32Array(40)};

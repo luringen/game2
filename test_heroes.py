@@ -1279,27 +1279,27 @@ class Deathmatch(TestCase):
         self.pearl.update(x=1506)
         start=self.now
         self.sim.cast(p,"r",math.pi,fire_view=(900,900,1505,1600,1504,1220,.8))
-        self.assertEqual(len(self.sim.snapshot()["zones"]),1)
+        self.assertFalse(self.sim.snapshot()["zones"])
         self.assertEqual(p["cd"]["r"],start+40)
-        self.assertEqual(heroes.public(p,start)["firestorm"],9)
+        self.assertEqual(heroes.public(p,start)["firestorm"],7)
         self.assertEqual(len(self.sim.zones),3)
         self.assertTrue(all(z["target"] is v for z in self.sim.zones))
-        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["twister",1194,1220,74,1])
-        self.advance(5)
-        self.assertEqual(len(self.sim.snapshot()["zones"]),2)
-        self.assertEqual(v["hp"],200)
-        v["y"]+=260
-        self.hex["x"]=1160
-        self.advance(5)
-        self.assertEqual(len(self.sim.snapshot()["zones"]),3)
-        self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(self.sim.zones[0])),46)
-        self.assertEqual(v["hp"],190)
-        self.advance(10)
-        self.assertEqual(len(self.sim.zones),2)
-        self.advance(10)
+        for wait in (19,29,49):
+            self.advance(wait)
+            self.assertFalse(self.sim.snapshot()["zones"])
+            self.advance()
+            zones=self.sim.snapshot()["zones"]
+            self.assertEqual(len(zones),1)
+            self.assertEqual(zones[0][1],"twister")
+            self.assertEqual(zones[0][5],1)
+            v["y"]+=30
+            self.advance(10)
+            self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(self.sim.zones[0])),46)
+            self.advance(10)
+            self.assertFalse(self.sim.snapshot()["zones"])
         self.assertFalse(self.sim.zones)
-        self.assertEqual(v["hp"],150)
-        self.assertAlmostEqual(heroes.public(p,self.now)["firestorm"],7.5)
+        self.assertEqual(v["hp"],110)
+        self.assertNotIn("firestorm",heroes.public(p,self.now))
         self.sim.break_travel()
         self.assertNotIn("firestorm_end",p)
 
@@ -1310,7 +1310,7 @@ class Deathmatch(TestCase):
         self.sim.units.clear()
         self.sim.cast(p,"r",0,fire_view=(900,900,1150,1400,1150,1220,.8))
         self.assertFalse(self.sim.zones)
-        self.assertEqual(heroes.public(p,self.now)["firestorm"],9)
+        self.assertEqual(heroes.public(p,self.now)["firestorm"],7)
 
     def test_ember_firestorm_burst_and_secondary_lock(self):
         p=self.wick
@@ -1325,10 +1325,10 @@ class Deathmatch(TestCase):
         self.assertEqual([(s["slot"],s["damage"]) for s in self.sim.shots],
                          [("a",10),("a",10),("r",39)])
         self.assertEqual(len(self.sim.zones),3)
-        self.sim.now=self.now+8.99
+        self.sim.now=self.now+6.99
         self.sim.cast(p,"s",0)
         self.assertEqual(len(self.sim.shots),3)
-        self.sim.now=self.now+9
+        self.sim.now=self.now+7
         self.assertNotIn("firestorm",heroes.public(p,self.sim.now))
         self.assertFalse(self.sim.fire_twister(self.sim.zones[0]))
         self.sim.cast(p,"s",0)

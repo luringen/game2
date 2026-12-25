@@ -262,7 +262,7 @@ export function fireGauntlets(gl,body,anchors){
         resolve[k+3]=i?clock:strength;
       }
       gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tile);
-      ascend=Math.max(0,Math.min(1,(9-motion.inferno)*8,motion.inferno*4))*strength;
+      ascend=Math.max(0,Math.min(1,(7-motion.inferno)*8,motion.inferno*4))*strength;
       gl.uniform4fv(contact,hands);
       gl.useProgram(program);
       gl.uniform1f(vortex,ascend);

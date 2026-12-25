@@ -139,7 +139,8 @@ BASIC_SPEED = 820
 BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
-FIRESTORM_DURATION = 9
+FIRESTORM_DURATION = 7
+FIRE_TWISTER_LAUNCHES = (1, 3.5, FIRESTORM_DURATION)
 FIRE_TWISTER_TIME, FIRE_TWISTER_RADIUS = 1, 74
 FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
@@ -751,9 +752,9 @@ class Arena:
                 if target is not None:
                     hits={}
                     heading=arcana.angle(pos(p),pos(target))
-                    for i in range(3):
+                    for i,delay in enumerate(FIRE_TWISTER_LAUNCHES):
                         phase=heading+i*2*pi/3
-                        launch=now+i*.25
+                        launch=now+delay
                         zone=dict(p=p,slot="twister",phase=phase,launch=launch,target=target,x=p["x"],y=p["y"],
                                   goal=pos(target),r=FIRE_TWISTER_RADIUS,end=launch+FIRE_TWISTER_TIME,
                                   next=launch+FIRE_TWISTER_TICK,hits=hits)

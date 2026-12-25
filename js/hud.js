@@ -179,7 +179,7 @@ export function abilities(h){
       const left=Math.max(0,state.double[3]-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/8,recast:"RETURN"});
     }
-    if(i===2&&firestorm)Object.assign(list.at(-1),{on:true,cd:0,timer:firestorm.toFixed(1),fill:firestorm/9});
+    if(i===2&&firestorm)Object.assign(list.at(-1),{on:true,cd:0,timer:firestorm.toFixed(1),fill:firestorm/7});
     if(i===2&&state?.darkfall){
       const left=Math.max(0,state.darkfall-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
@@ -207,7 +207,7 @@ export function abilities(h){
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
   if(wraith)Object.assign(list.at(-1),{name:k.secondary,desc:k.curseHelp,icon:"dread",max:12});
   else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
-  if(firestorm)Object.assign(list.at(-1),{locked:true,timer:firestorm.toFixed(1),fill:firestorm/9,desc:"Locked during Firestorm"});
+  if(firestorm)Object.assign(list.at(-1),{locked:true,timer:firestorm.toFixed(1),fill:firestorm/7,desc:"Locked during Firestorm"});
   if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"phantom",desc:"Charge for 0.26s · 32 damage · 1100 range · 2.8s"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);

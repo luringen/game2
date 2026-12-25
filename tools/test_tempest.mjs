@@ -189,7 +189,7 @@ for(const id of [remote.id,player.id]){
   heroEvent(g,{kind:"firestorm",look:"ember",id});
 }
 assert.deepEqual(heard.map(a=>a[1]),["firestorm"]);
-player.hero.firestorm=9;
+player.hero.firestorm=7;
 sent.length=0;
 controls(g,player,()=>false,false,null,{secondaryTap:true},false);
 assert.equal(sent.length,0);
