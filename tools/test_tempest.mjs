@@ -57,6 +57,9 @@ for(const [i,slot] of ["a","a","r","a"].entries()){
   assert.equal(player.launches.at(-1).hand,[0,1,null,0][i]);
   assert.equal(player.launches.at(-1).id,i+1);
 }
+const rounds=player.launches.filter(m=>m.slot==="a");
+assert.deepEqual(rounds.map(m=>m.hand),[0,1,0]);
+assert.deepEqual(rounds.map(m=>m.at),[1,1.05,1.1]);
 assert.deepEqual(heard,[["pulse",kits.wick.hz],["pulse",kits.wick.hz],["playEffect","thunderpiercer"],["pulse",kits.wick.hz]]);
 heard.length=0;
 // Exercise all three server event types. Check duration and level as well

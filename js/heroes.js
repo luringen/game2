@@ -387,8 +387,12 @@ export function heroEvent(g,m){
       if(m.slot==="a")f.castHand=f.castHand===0?1:0;
       if(m.slot==="q")f.galeAt=g.time;
       const launches=f.launches??=[];
+      // A late packet can contain two rounds. Keep the visual wind-ups
+      // distinct by at least one simulation tick, bounded to this burst.
+      const last=m.slot==="a"&&launches.findLast(shot=>shot.slot==="a");
+      const at=last?Math.min(g.time+.1,Math.max(g.time,last.at+.05)):g.time;
       if(launches.length>=8)launches.shift();
-      launches.push({id:m.firstShot,hand:m.slot==="a"?f.castHand:null,at:g.time,a:m.a,
+      launches.push({id:m.firstShot,hand:m.slot==="a"?f.castHand:null,at,a:m.a,
         slot:m.slot==="q"?"gale":m.slot});
     }
     if(m.look==="jarl"&&m.slot==="e")f.fallAt=g.time;
