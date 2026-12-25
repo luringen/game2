@@ -102,48 +102,29 @@ function align(q,from,to){
   const axis=cross(from,to),w=1+dot(from,to);
   if(w>.00001)multiply(q,normal([...axis,w]),q);
 }
-// Ease the upper arm out by the clearance required for a one-handed
-// sword. Preserve the captured elbow bend and timing of the arm swing.
-function carry(local,limb,offsets,gait,relaxed){
-  const {hand,arm,forearm,sign,chain}=limb;
-  const parent=[0,0,0,1],p=local.root.slice();
-  for(const i of chain){
-    const v=rotate(parent,offsets[i]);
-    for(let j=0;j<3;j++)p[j]+=v[j];
-    multiply(parent,parent,local.rot[i]);
-  }
-  const socket=add(p,rotate(parent,offsets[arm]));
-  const upper=local.rot[arm],lower=local.rot[forearm],wrist=local.rot[hand];
-  blend(lower,relaxed.rot[forearm],.32*gait);
-  multiply(upper,parent,upper);
-  const reach=rotate(upper,add(offsets[forearm],rotate(lower,offsets[hand])));
-  const swing=reach[1]+socket[1];
-  const target=[sign*(.498+.076*gait)+local.root[0]-socket[0],
-    .02+.56*swing+.095*gait-socket[1],reach[2]];
-  align(upper,normal(reach),normal(target));
-  const armQ=[];
-  multiply(armQ,upper,lower);
-  multiply(wrist,armQ,wrist);
-  // Match the source grip space for crossfading into a swing. The
-  // outside draw arc is applied after blending to avoid antipodal wrists.
+
+// Give the strike a consistent starting wrist frame. A swinging empty
+// hand can face directly away from the blade during the opposite stride.
+function prepareGrip(local,limb,gait){
+  const wrist=local.rot[limb.hand],parent=[0,0,0,1];
+  limb.freeWrist=wrist.slice();
+  for(const i of limb.chain)multiply(parent,parent,local.rot[i]);
+  multiply(wrist,parent,wrist);
   const dir=rotate(wrist,forward);
-  limb.ready=normal([sign*.012+.105*dir[0]*gait,-.86,mix(-.51,-.27+.55*dir[2],gait)]);
+  limb.ready=normal([limb.sign*.012+.105*dir[0]*gait,-.86,mix(-.51,-.27+.55*dir[2],gait)]);
   align(wrist,dir,limb.ready);
-  multiply(wrist,[-armQ[0],-armQ[1],-armQ[2],armQ[3]],wrist);
-  multiply(upper,[-parent[0],-parent[1],-parent[2],parent[3]],upper);
+  multiply(wrist,[-parent[0],-parent[1],-parent[2],parent[3]],wrist);
 }
 
 // Meshy's Idle_15 raises a hand to the face. Keep the final quiet passage
 // for breathing, reserving the full performance for prolonged inactivity.
 function flourish(idle,t,local,take,source,mask){
-  if(!idle?.kind)return {free:0,armed:1};
+  if(!idle?.kind)return 0;
   const u=(idle.cancel??t)-idle.start,stretch=idle.kind==="stretch";
   const length=idleSeconds[idle.kind];
   const release=idle.cancel==null?1:1-ease((t-idle.cancel)/.13);
   const edge=Math.min(u,length-u);
   const free=ease((edge-.21)/.35)*release;
-  // Dissolve the blades before the open hands approach the face or floor.
-  const armed=Math.max(1-ease(edge/.21),ease((1-release-.66)/.34));
   if(free>0){
     if(stretch){
       sampleKey(take,source.Idle_15,u*30);
@@ -160,18 +141,22 @@ function flourish(idle,t,local,take,source,mask){
     }
     layer(local,take,mask,free,1,false);
   }
-  return {free,armed};
+  return free;
 }
 
-function equip(world,limb,attack,gait){
-  const {hand,grip,sign}=limb,q=world.rot[hand];
+// Both sockets use the same local blade frame (-Y tip, +Z cutting edge).
+// Hips carry the entire weapon until the attack starts, even during dashes.
+function equip(world,limb,attack,draw){
+  const hip=world.rot[0],belt=add(world.pos[0],rotate(hip,limb.belt));
+  const mount=[];
+  multiply(mount,hip,limb.mount);
+  if(!draw)return {centre:belt,q:mount};
+  const {hand,grip,sign}=limb,wrist=world.rot[hand];
+  const q=wrist.slice();
   let dir=rotate(q,forward);
   if(attack<1){
-    const arm=world.pos[hand],swing=arm[1]-world.pos[0][1];
-    // Negative Y is forward. Trail both tips along the outside of the
-    // hips. Draw around the thigh instead of through the knee or floor.
-    const carry=normal([sign*.075,.493+.55*gait+.49*swing,-.75+.09*gait]);
-    const d=limb.ready, u=Math.min(1,attack/.67);
+    // Draw around the thigh, then follow the authored wrist through impact.
+    const carry=rotate(mount,forward),d=limb.ready,u=Math.min(1,attack/.67);
     const bend=Math.sin(Math.PI*u);
     const target=normal([mix(carry[0],d[0],u)+sign*.72*bend,
       mix(carry[1],d[1],u),mix(carry[2],d[2],u)+.17*bend]);
@@ -181,12 +166,23 @@ function equip(world,limb,attack,gait){
     align(q,dir,reach);
     dir=reach;
   }
-  const floor=Math.min(0,(-.84-world.pos[hand][2])/.995);
+  const height=mix(belt[2],world.pos[hand][2],draw);
+  const floor=Math.min(0,(-.84-height)/.995);
   if(dir[2]<floor){
     const k=Math.sqrt(1-floor*floor)/Math.max(.0001,Math.hypot(dir[0],dir[1]));
     align(q,dir,[dir[0]*k,dir[1]*k,floor]);
   }
-  return add(world.pos[hand],rotate(q,grip));
+  multiply(wrist,world.rot[limb.forearm],limb.freeWrist);
+  blend(wrist,q,draw);
+  const palm=add(world.pos[hand],rotate(q,grip));
+  if(draw===1)return {centre:palm,q};
+  const arc=rotate(hip,[sign*.32*draw*(1-draw),0,0]);
+  const centre=belt.map((x,i)=>mix(x,palm[i],draw)+arc[i]);
+  // Match the blade axis first so wrist roll cannot swing the tip across
+  // the body when the captured hand and belt face opposite directions.
+  align(mount,rotate(mount,forward),rotate(q,forward));
+  blend(mount,q,draw);
+  return {centre,q:mount};
 }
 
 export function twinRig(anchors,{parents,offsets,clips}){
@@ -223,19 +219,20 @@ export function twinRig(anchors,{parents,offsets,clips}){
   }
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
-    const hand=ids[side+"Hand"],chain=[];
-    const forearm=parents[hand],arm=parents[forearm];
-    for(let i=parents[arm];i>=0;i=parents[i])chain.unshift(i);
-    return {sign,hand,arm,forearm,chain,toe:ids[side+"ToeBase"],foot:ids[side+"Foot"],
+    const hand=ids[side+"Hand"],forearm=parents[hand],chain=[],mount=[0,0,0,1];
+    for(let i=forearm;i>=0;i=parents[i])chain.unshift(i);
+    turn(mount,0,2.17,0);
+    turn(mount,0,0,-sign*.36);
+    return {sign,hand,forearm,chain,mount,belt:[sign*.154,.158,.042],
+      toe:ids[side+"ToeBase"],foot:ids[side+"Foot"],
       grip:[-sign*.054,-.032,-.061],blade:(count+i)*16};
   });
   const fingers=names.map((n,i)=>n.includes("Hand")&&!n.endsWith("Hand")?i:-1).filter(i=>i>0);
   // Closed grip taken from the export rather than curling open running
   // fingers mathematically. Each finger keeps its own Meshy rotation.
-  const grip=frame(count),relaxed=frame(count);
+  const grip=frame(count);
   const panels=[ids.Bone_016,ids.Bone_018,ids.Bone_020,ids.Bone_022,ids.Bone_024];
   const capsules=new Float32Array(18);
-  sampleKey(relaxed,source.Idle_15,181);
   sampleKey(grip,source.BackLeft_run_inplace,12);
   return (f,t,a)=>{
     const m=reaverMotion(f,t),g=ease(f.gait||0),r=ease(f.runWeight||0);
@@ -255,16 +252,23 @@ export function twinRig(anchors,{parents,offsets,clips}){
     // Phase 0 = right mid-stance, regardless of the authored first key.
     if(g*r<1){
       sample(local,loops.Walking,phase,g);
+      // The walking take swings close to the back of the belt. Leave
+      // room for the guards on the backswing without locking the elbows.
+      for(const limb of limbs)turn(local.rot[parents[limb.forearm]],0,-.17*g,-limb.sign*.17*g);
       sample(local,loops.Run_03,phase+2.6/24,g*r);
     }
     sample(local,loops.Run_02,phase+12.3/21,g*r*ease((r-.4)/.6));
     sample(local,loops.Running,phase+17/19,g*r*ease(f.sprint||0));
     sample(local,loops.BackLeft_run_inplace,phase+.5,g*reverse);
     local.root[1]=0;
-    for(const limb of limbs)carry(local,limb,offsets,g,relaxed);
-    const {free,armed}=flourish(f.warriorIdle,t,local,take,source,mask);
+    const free=flourish(f.warriorIdle,t,local,take,source,mask);
     let total=0,jump=0,dash=0;
-    for(const l of m.layers)total+=l.weight;
+    for(const l of m.layers){
+      total+=l.weight;
+      if(l.dash)dash+=l.weight;
+    }
+    const attack=f.unarmed?0:clamp(total-dash),draw=ease(attack/.49);
+    if(draw)for(const limb of limbs)prepareGrip(local,limb,g);
     // Normalise interrupted layers so A -> B never drops through idle.
     let used=1-total;
     for(const l of m.layers){
@@ -272,8 +276,6 @@ export function twinRig(anchors,{parents,offsets,clips}){
       if(l.dash){
         sample(take,loops.run_fast_6_inplace,l.frame/24+.84,1);
         sample(take,loops[name],l.frame/24+.8,.6);
-        for(const limb of limbs)carry(take,limb,offsets,1,relaxed);
-        dash+=weight;
       }else sampleKey(take,source[name],l.frame);
       const airborne=name==="Basic_Jump",full=airborne||name==="Axe_Spin_Attack"||l.dash;
       // Strip horizontal root travel; the game already moves the actor.
@@ -286,7 +288,7 @@ export function twinRig(anchors,{parents,offsets,clips}){
       used+=weight;
       layer(local,take,mask,weight/used,full?1:1-.83*g,mirror);
     }
-    if(!f.unarmed)for(const i of fingers)blend(local.rot[i],grip.rot[i],1-free);
+    if(draw)for(const i of fingers)blend(local.rot[i],grip.rot[i],draw);
     // Secondary motion only on unkeyed hair and coat helper chains.
     const lag=(f.hipTrail||0)*.22,flow=Math.max(g*(.5+.5*r),f.coatFlow||0,dash);
     for(const i of [ids.Bone_045,ids.Bone_049,ids.Bone_053])turn(local.rot[i],lag*.6,-.072*flow,0);
@@ -314,14 +316,14 @@ export function twinRig(anchors,{parents,offsets,clips}){
       capsules.set(world.pos[parents[foot]],index*9);
       capsules.set(world.pos[foot],index*9+3);
       capsules.set(world.pos[toe],index*9+6);
-      const centre=armed>0?equip(world,limb,total-dash,Math.max(g,dash)):add(world.pos[hand],rotate(world.rot[hand],limb.grip));
+      const {centre,q}=equip(world,limb,attack,draw);
       // Propagate corrected hand rotation into every authored finger.
-      for(let i=hand+1;i<count&&parents[i]>=hand;i++){
+      for(let i=hand+1;draw&&i<count&&parents[i]>=hand;i++){
         const p=parents[i];
         multiply(world.rot[i],world.rot[p],local.rot[i]);
         world.pos[i]=add(world.pos[p],rotate(world.rot[p],offsets[i]));
       }
-      const q=world.rot[hand],axis=rotate(q,forward),edge=rotate(q,up);
+      const axis=rotate(q,forward),edge=rotate(q,up);
       pose.set([...edge,0,...cross(axis,edge),0,...axis,0,...centre,1],blade);
       return centre.map((n,i)=>n+.995*axis[i]);
     });
@@ -329,7 +331,7 @@ export function twinRig(anchors,{parents,offsets,clips}){
     const socket=tips[m.left>m.right?1:0],[x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
     const chest=world.pos[ids.Spine];
     const centre=[31.2*(s*chest[0]-c*chest[1]),31.2*(-.484*(c*chest[0]+s*chest[1])-.875*chest[2])];
-    return {pose,tips,socket,armed,capsules,centre,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,
+    return {pose,tips,socket,draw,capsules,centre,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,
       cuts:[m.right,m.left],cut:Math.max(m.left,m.right),
       tip:{x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6}};
   };

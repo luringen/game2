@@ -10,7 +10,7 @@ import {rigFor,profiles} from "./captain-motion.js";
 // supply the swing, this last constraint catches the toe on high kicks.
 const coatConstraints=`
 uniform vec3 leg[6];
-uniform float bladePresence;
+uniform float bladeDraw;
 void deflect(inout vec3 p,vec3 a,vec3 b,float radius,vec3 away,float weight){
   vec3 axis=b-a;
   vec3 origin=a+axis*clamp(dot(p-a,axis)/max(dot(axis,axis),.0001),0.,1.);
@@ -33,10 +33,20 @@ void drape(inout vec3 p,vec3 bindPos){
   for(int i=0;i<2;i++){
     deflect(p,leg[3*i],leg[3*i+1],.132,outwards,w);
     deflect(p,leg[3*i+1],leg[3*i+2],.145,outwards,w);
-    if(bladePresence>.0){
+    if(bladeDraw>=0.){
       mat4 blade=joints[128+i];
-      vec3 grip=blade[3].xyz;
-      deflect(p,grip+.13*blade[2].xyz,grip+.90*blade[2].xyz,.123,-outwards,w*bladePresence);
+      vec3 grip=blade[3].xyz, axis=blade[2].xyz;
+      // Route the trailing hem between the sheathed swords. A radial
+      // constraint alone can flip a whole panel to the far side of a blade.
+      if(bladeDraw<1.){
+        vec3 side=joints[0][0].xyz*(i==0?-1.:1.);
+        float u=clamp(dot(p-grip,axis),0.,1.);
+        vec3 v=p-grip-axis*u;
+        float back=smoothstep(-.26,-.04,dot(v,joints[0][1].xyz));
+        float fold=max(0.,dot(v,side)+.135);
+        p-=side*fold*back*w*(1.-bladeDraw);
+      }
+      deflect(p,grip+.13*axis,grip+.90*axis,.123,-outwards,w);
     }
   }
 }`;
@@ -93,7 +103,7 @@ in float handWeight;
 uniform vec2 storm;
 uniform bool materials,blood,phased;
 uniform int tempestForm;
-uniform float shadowform,bladePresence;
+uniform float shadowform;
 uniform vec2 spectral;
 uniform float submerge;
 uniform sampler2D normalMap,metalMap;
@@ -166,13 +176,6 @@ void main(){
     lit=mix(steel,bronze,brass);
     lit+=vein*pulse*vec3(1.,.017,.125)*(.21+.8*base.r);
     lit+=vec3(.24,.006,.04)*(rim+.5*wake)*smoothstep(.15,.42,h);
-    // Fold the summoned weapon back into its hilt before either hand
-    // leaves the grip. Keep depth writes only on the remaining steel.
-    if(bladePresence<1.){
-      float line=bladePresence*1.52-.36-h+.049*w;
-      if(line<0.)discard;
-      lit+=vec3(.96,.025,.14)*(1.-smoothstep(.0,.13,line));
-    }
   }else if(storm.y==0.){
     float luma=dot(lit,vec3(.35,.52,.13));
     float hue=base.r-max(base.g,base.b);
@@ -433,7 +436,7 @@ export async function makeCaptain(hero,game){
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
-  const presence=gl.getUniformLocation(program,"bladePresence");
+  const bladeDraw=gl.getUniformLocation(program,"bladeDraw");
   const legs=profile.warlord?gl.getUniformLocation(program,"leg[0]"):null;
   const enchant=profile.warlord?bloodBlades(gl):null;
   const spectral=gl.getUniformLocation(program,"spectral");
@@ -456,8 +459,7 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    // Emberfang uses the same VAO and textures in both hands. The two
-    // adjacent matrices after the body palette are its grip transforms.
+    // Both Emberfang instances use the socket matrices after the body palette.
     if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,p.instances);
     else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
@@ -521,7 +523,7 @@ export async function makeCaptain(hero,game){
       if(form)gl.uniform1i(formLocation,form.id);
       if(enchant){
         gl.uniform1i(blood,f.hero?.blood>0?1:0);
-        gl.uniform1f(presence,motion.armed);
+        gl.uniform1f(bladeDraw,f.unarmed?-1:motion.draw);
         gl.uniform3fv(legs,motion.capsules);
       }
       if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
@@ -529,9 +531,8 @@ export async function makeCaptain(hero,game){
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
       if(profile.pistol)gl.uniform1f(submerge,drop);
       pass.begin(zoom);
-      for(const p of parts)if(!p.weapon||(!f.unarmed&&motion.armed!==0))paint(p,t);
-      if(enchant&&!f.unarmed&&motion.armed>0)
-        enchant(a,game.calm?0:t,power,motion.armed);
+      for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
+      if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power);
       if(clasp){
         gl.uniform2f(storm,t,6);
         gl.uniform1i(materials,0);

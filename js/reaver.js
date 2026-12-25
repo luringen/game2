@@ -1,13 +1,13 @@
 import {link} from "./captain-pass.js";
 
-// Three soft, independently flowing ribbons per sword. Reuse the two hand
+// Three soft, independently flowing ribbons per sword. Reuse the two blade
 // matrices in the skinning palette and the actor's depth buffer. Six small
 // strips in one draw; no screen-sized pass or extra framebuffer.
 export function bloodBlades(gl){
   const program=link(gl,`#version 300 es
 layout(std140) uniform Warrior { mat4 joints[130]; };
 uniform vec2 view;
-uniform vec3 charge;
+uniform vec2 charge;
 out vec3 uv;
 void main(){
   float x=float(gl_VertexID%2)*2.-1., u=float(gl_VertexID/2)/24.;
@@ -28,7 +28,7 @@ void main(){
   uv=vec3(x,u,seed);
 }`,`#version 300 es
 precision highp float;
-uniform vec3 charge;
+uniform vec2 charge;
 in vec3 uv;
 out vec4 color;
 float noise(vec2 p){
@@ -44,19 +44,18 @@ void main(){
   float curl=noise(vec2(uv.x*3.1+warp,14.*u+seed-5.*t));
   float x=uv.x+.47*(warp-.5);
   float falloff=smoothstep(0.,.17,u)*(1.-smoothstep(.76,1.,u));
-  float life=falloff*(1.-smoothstep(.0,.11,u+1.-charge.z*2.));
   float flux=.53+.19*sin(seed+u*5.-3.5*t)+.70*charge.y;
   float smoke=(1.-smoothstep(.04,1.,abs(x)))*(.23+.81*curl);
   float filament=exp(-x*x*57.)*smoothstep(.31,.85,curl);
   vec3 light=vec3(.42,.001,.056)*smoke+vec3(.58,.031,.067)*filament;
-  color=vec4(light,.19*smoke)*life*flux;
+  color=vec4(light,.19*smoke)*falloff*flux;
 }`);
   gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
   const view=gl.getUniformLocation(program,"view"),charge=gl.getUniformLocation(program,"charge");
-  return (a,t,power,presence)=>{
+  return (a,t,power)=>{
     gl.useProgram(program);gl.bindVertexArray(null);
     gl.uniform2f(view,Math.cos(a),Math.sin(a));
-    gl.uniform3f(charge,t,power,presence);
+    gl.uniform2f(charge,t,power);
     gl.depthMask(false);gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,50,6);
@@ -156,7 +155,7 @@ function mantle(c,t,power,front){
   c.globalAlpha=original;
 }
 
-export function reaver(c,f,{pose,power,cuts,armed:presence,centre},a,t,front){
+export function reaver(c,f,{pose,power,cuts,centre},a,t,front){
   const s=Math.sin(a),d=Math.cos(a);
   function project(m,v,b=0){
     const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
@@ -170,8 +169,7 @@ export function reaver(c,f,{pose,power,cuts,armed:presence,centre},a,t,front){
   c.translate(...centre);
   mantle(c,t,power,front);
   c.restore();
-  c.globalAlpha*=presence;
-  for(let i=0;presence>0&&i<2;i++){
+  for(let i=0;i<2;i++){
     const m=pose.length-32+16*i,cut=cuts[i];
     const [x,y,depth]=project(m,.58);
     if(!front)aftercut(c,f,t,project(m,.28),project(m,.99),cut,trails[i]);
