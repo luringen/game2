@@ -53,7 +53,8 @@ assert.deepEqual(heard,[["playEffect","gather"],["playEffect","gather"]]);
 heard.length=0;
 for(const [i,slot] of ["a","a","r","a"].entries()){
   heroEvent(g,{id:1,kind:"cast",slot,look:"jarl",x:0,y:0,a:0,firstShot:i+1});
-  assert.equal(player.castHand,i%2);
+  assert.equal(player.castHand,[0,1,1,0][i]);
+  assert.equal(player.launches.at(-1).hand,[0,1,null,0][i]);
   assert.equal(player.launches.at(-1).id,i+1);
 }
 assert.deepEqual(heard,[["pulse",kits.wick.hz],["pulse",kits.wick.hz],["playEffect","thunderpiercer"],["pulse",kits.wick.hz]]);

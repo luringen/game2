@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
 import {beginReaverCast,idleSeconds,updateWarriorIdle} from "../js/warlord.js";
 import {animateCrew} from "../js/lighting.js";
+import {releaseTime} from "../js/sovereign.js";
 
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const point=(p,i,v)=>v.map((_,j)=>p[i+j]*v[0]+p[i+j+4]*v[1]+p[i+j+8]*v[2]+p[i+j+12]);
@@ -57,6 +58,47 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   if(hero==="tempest"){
+    assert.equal(joints,34);
+    assert.equal(parts[0].floatWeights,true);
+    assert.deepEqual(Object.keys(skeleton.clips).sort(),[
+      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","Running","Walking","mage_soell_cast_3"
+    ]);
+    // Both feet stay in the bind stance until a real idle starts. Neither
+    // attack input nor a single moving frame may resume the old idle timer.
+    for(const fps of [30,60,144]){
+      const f={look:{key:"jarl"},angle:0,x:0,y:0,frameX:0,frameY:0};
+      const tick=i=>animateCrew(f,1/fps,i/fps);
+      for(let i=1;i<=10*fps;i++){
+        tick(i);
+        if(i%fps)continue;
+        const {pose,hands}=move(f,i,0);
+        const foot=point(pose,index("LeftFoot"),anchors.LeftFoot);
+        if(i<=9*fps){
+          assert.ok(dist(foot,anchors.LeftFoot)<1e-5);
+          assert.ok(hands[1].p[0]>.46&&hands[0].p[0]<-.46);
+          assert.ok(Math.abs(hands[1].p[2]-hands[0].p[2])<.08);
+        }else assert.ok(dist(foot,anchors.LeftFoot)>.04);
+      }
+      f.x=2;tick(10*fps+1);
+      assert.equal(f.archonRest,0);
+      f.frameX=f.x;
+      for(let i=2;i<=fps;i++)tick(10*fps+i);
+      assert.ok(!f.restFade&&f.archonRest<1);
+      f.archonRest=26;f.firedAt=11;f.fireAngle=0;tick(11*fps+1);
+      assert.equal(f.archonRest,0);
+    }
+    for(const archonRest of [10,27,43]){
+      const a=move({archonRest},1,0).pose.slice();
+      assert.ok(dist(a,move({},1,0).pose)>1);
+    }
+    assert.ok(move({galeAt:0},releaseTime.gale,0).hands.every(h=>h.p[2]>1));
+    const contact=move({fallAt:0},releaseTime.thunder,0).hands[0].p[2];
+    assert.ok(contact<-.78&&contact>-.95);
+    assert.ok(move({beamAt:0,hero:{wrath:2.4}},releaseTime.wrath,0).hands.every(h=>h.p[1]<-.8));
+    const both=move({launches:[{at:0,slot:"r"}]},releaseTime.r,0).hands;
+    assert.ok(both.every(h=>h.p[1]<-.6)&&dist(both[0].p,both[1].p)>.2);
+    const fallen=move({fallen:true,fallPhase:1},1,0).pose;
+    assert.ok(point(fallen,index("Head"),anchors.Head)[2]<-.45);
     const launches=[];
     for(const hand of [0,1,0]){
       const at=.075*launches.length,t=at+.063;
@@ -272,7 +314,7 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,tip,socket}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       if(!walking){
-        const wrist=anchors.RightHand.map((v,k)=>v+.69*(anchors.RightHandMiddle1[k]-v));
+        const wrist=anchors.RightHand.map((v,k)=>v+[.014,-.023,-.145][k]);
         assert.ok(dist(socket,point(pose,index("RightHand"),wrist))<1e-5);
         const original=pose.slice();
         const next=move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose;
@@ -302,7 +344,7 @@ for(const [hero,profile] of Object.entries(profiles)){
         const {pose,hands,socket}=move({firedAt:0,gunSlot,castHand:active},.09,1);
         assert.equal(hands[active].p,socket);
         const name=active?"LeftHand":"RightHand";
-        const palm=anchors[name].map((v,k)=>v+.69*(anchors[name+"Middle1"][k]-v));
+        const palm=anchors[name].map((v,k)=>v+[active?-.014:.014,-.023,-.145][k]);
         assert.ok(dist(socket,point(pose,index(name),palm))<1e-5);
         assert.ok(socket[1]<-.35,"cast must reach forward");
       }

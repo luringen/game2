@@ -152,14 +152,21 @@ void main(){
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
   if(storm.y==1.){
-    // Voidflame: preserve the white hair, gold, violet skin and dark tailoring.
-    // Only the saturated emissive veins take on the current form's charge.
-    float vein=smoothstep(.22,.62,base.b-base.g)*smoothstep(.42,.88,base.b);
+    // Voidstorm's original ink and crystal facets are embedded in the albedo.
+    // Two matching currents move across the armour in bind space.
     vec3 charge=tempestForm==3?vec3(1.,.55,.085):tempestForm==2?vec3(.055,.48,1.):vec3(.76,.88,1.);
-    float flux=.86+.075*sin(storm.x*4.-rest.z*11.)+.26*light.y;
-    vec3 energy=mix(charge,vec3(1.),smoothstep(.25,.68,base.g)*.62);
-    lit=mix(lit,energy*(.47+.65*base.b)*flux,vein*.92);
-    lit+=rim*vec3(.15,.13,.28)+charge*(.12*light.y+.035)*rim;
+    float ink=smoothstep(.13,.41,base.b-base.g)*smoothstep(.33,.86,base.b);
+    float gem=smoothstep(.14,.37,base.b-base.r)*smoothstep(.32,.68,base.g);
+    float x=abs(rest.x),z=rest.z;
+    float plate=smoothstep(.18,.28,x)*smoothstep(.38,.51,z);
+    float curl=sin(28.*rest.y+storm.x*3.+sin(26.*z-5.*storm.x));
+    float flow=.5+.5*cos(30.*x-16.*z-5.3*storm.x+curl);
+    float pulse=.55+.19*sin(4.5*storm.x-7.*z)+.65*light.y;
+    vec3 violet=vec3(.48,.095,1.);
+    lit+=violet*ink*pulse*(.14+.27*flow)+gem*(charge*.55+violet*.35)*pulse;
+    lit+=violet*plate*(ink+rim*.36)*(.24+.78*flow*flow+.48*light.y);
+    lit+=charge*(1.-plate)*ink*smoothstep(.35,.76,base.g)*(.56+.48*light.y);
+    lit+=rim*(vec3(.12,.07,.29)+.13*light.y*charge);
   }else if(storm.y==5.){
     float azure=smoothstep(.12,.45,base.b-base.r);
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
@@ -492,7 +499,8 @@ export async function makeCaptain(hero,game){
     if(replacement)return replacement(c,f,t,sky,flash);
     const spinAge=t-(f.spinAt??-10);
     const turn=Math.min(1,Math.max(0,spinAge/.4));
-    const a=(f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
+    const heading=hero==="tempest"?f.archonFacing:undefined;
+    const a=(heading??f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
@@ -579,7 +587,7 @@ export async function makeCaptain(hero,game){
     }
     c.translate(0,-29*leap);
     if(lantern)soulFire(c,motion,f,false,game.calm);
-    if(form)astral(c,motion,false,game.calm,form);
+    if(form)astral(c,motion,false,game.calm,form,f);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,motion,a,game.calm?0:t,false);
     if(profile.pistol){
@@ -602,7 +610,7 @@ export async function makeCaptain(hero,game){
     }
     if(armed)reaver(c,f,motion,a,game.calm?0:t,true);
     if(lantern)soulFire(c,motion,f,true,game.calm);
-    if(form)astral(c,motion,true,game.calm,form);
+    if(form)astral(c,motion,true,game.calm,form,f);
     c.restore();
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;

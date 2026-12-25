@@ -293,6 +293,7 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
+  const tempest=f.look?.key==="jarl";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -309,8 +310,12 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(f.look?.key==="king"&&f.respawn>0){
       f.launches=f.drawAt=f.lastPistol=f.matterAt=undefined;
     }
-    if(f.look?.key==="jarl"){
-      f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
+    if(tempest){
+      f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=f.arcTrail=undefined;
+      f.beamAt=f.beamRelease=undefined;
+      f.archonFacing=a;
+      f.restFade=null;
+      f.archonRest=f.legYaw=f.reverseStep=0;
     }
     if(f.look?.key==="wick"){
       f.wickAim=f.glaive=null;
@@ -342,7 +347,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const palm=(f.look?.key==="jarl"||f.look?.key==="king")&&time-f.firedAt<.115&&f.fireAngle!=null;
+  const palm=(tempest||f.look?.key==="king")&&time-f.firedAt<(tempest?.245:.115)&&f.fireAngle!=null;
+  const stormCast=tempest&&(time-f.galeAt<.43||time-f.fallAt<1.38);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
   // Follow the feet while running, then face the cursor for the strike.
@@ -388,15 +394,37 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const pace=air||f.dodgeT>0||f.grapple||(lord&&f.leap)?0:target*dt;
-  const c=Math.cos(f.visualAim),s=Math.sin(f.visualAim);
+  if(tempest){
+    // Keep visualAim (reticle and effects) separate from the travelling rig.
+    const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
+    const heading=moving?Math.atan2(dy/.484,dx):aim;
+    f.archonFacing=followAim(f.archonFacing??heading,heading,dt,turning);
+  }
+  const facing=tempest?f.archonFacing:f.visualAim;
+  const c=Math.cos(facing),s=Math.sin(facing);
   if(!lord){
     // Meshy in-place cycles travel a different distance under each boot.
     // Use the same model-to-world scale as drawCharacter, including zoom.
-    const tempest=f.look?.key==="jarl",king=f.look?.key==="king";
+    const king=f.look?.key==="king";
     const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
-    const length=tempest?scale*(1.55+1.79*f.runWeight):
+    // Voidstorm's left toe travels .58 units over running frames 6..9
+    // and .79 over walking frames 10..22. Project deck travel accordingly.
+    const length=tempest?scale*(2.04+1.63*f.runWeight):
       king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
-    const strideTravel=tempest&&f.dodgeT>0?Math.min(speed,510)*dt:pace;
+    let strideTravel=pace;
+    if(tempest){
+      const direction=Math.atan2(y/.484,x),relative=facing-direction;
+      f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
+      f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
+      const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;
+      if(busy&&f.archonRest>=9)f.restFade={at:f.archonRest,weight:1};
+      f.archonRest=busy?0:(f.archonRest||0)+dt;
+      if(f.restFade){
+        f.restFade.weight*=Math.exp(-dt*30);
+        if(f.restFade.weight<.004)f.restFade=null;
+      }
+      if(!air&&!f.grapple)strideTravel=Math.min(speed*Math.hypot(x,y/.484),f.dodgeT>0?525:700)*dt;
+    }
     f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
     if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
   }
@@ -439,7 +467,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
   // Use actual travel relative to the rendered facing, including remote players.
   // A grapple shares the lunge animation but does not trigger a dash pose.
-  const ahead=Math.max(0,x*c+y*s)*Math.min(1,speed/150);
+  const ahead=Math.max(0,tempest?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
   f.dashLean=approach(f.dashLean,f.dodgeT>0?ahead:0);
   if(f.look?.key==="ember")f.blazeLean=approach(f.blazeLean,f.hero?.storm>0?ahead:0);
   f.kick=approach(f.kick,Math.min(1,(f.recoil||0)/6));
@@ -469,7 +497,10 @@ export function floorFX(c,g,drawCharacter){
         lastHit(c,age,m.angle,true);
         c.globalAlpha=Math.min(.91,2*(1-k));
       }
-      if(drawCharacter&&m.look&&!g.calm){
+      if(drawCharacter&&m.look?.key==="jarl"&&!g.calm){
+        m.pose.fallPhase=Math.min(1,k*1.35);
+        drawCharacter(c,m.pose,t,null,g.combatZoom);
+      }else if(drawCharacter&&m.look&&!g.calm){
         const fall=g.port?Math.min(1,age/.37):k;
         c.save();c.translate(16*Math.cos(m.angle)*fall,15*fall*fall-24*Math.sin(Math.PI*fall));
         c.rotate((Math.cos(m.angle)<0?-1:1)*1.45*fall*(2-fall));c.scale(1-fall*.28,1-fall*.54);

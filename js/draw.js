@@ -9,6 +9,7 @@ import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
 import {tempestForm} from "./tempest-forms.js";
+import {releaseTime} from "./sovereign.js";
 import {paintTemple} from "./temple.js";
 import {nightInlay,paintFittings} from "./night-deck.js";
 import {embroidery} from "./nocturne.js";
@@ -2492,7 +2493,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   // World passes supply camera zoom. Keep portraits and menu previews at native size.
   const worldScale=zoom==null?1:1.32;
   zoom??=1;
-  const casting=f.look.key==="jarl"&&(f.hero?.wrath||time-f.firedAt<.2);
+  const casting=f.look.key==="jarl"&&(f.hero?.wrath||time-f.firedAt<.22||time-f.galeAt<.22);
   const socketView=(f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
@@ -2627,7 +2628,11 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
       f.palmsAt=time;
       for(const cast of f.launches||[]){
         const age=time-cast.at;
-        if(!cast.origin&&age>=.045&&age<.16)cast.origin=f.palms[cast.hand];
+        if(!cast.origin&&age>=releaseTime[cast.slot]&&age<.22){
+          const [right,left]=f.palms;
+          cast.origin=cast.hand==null?{x:(right.x+left.x)/2,y:(right.y+left.y)/2}:f.palms[cast.hand];
+          cast.releasedAt=time;
+        }
       }
     }
     if(socketView&&tip.crescent){

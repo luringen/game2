@@ -382,7 +382,15 @@ export function heroEvent(g,m){
       if(launches.length>=5)launches.shift();
       launches.push({id:m.firstShot,count:m.pellets,a:m.a,slot:m.slot,at});
     }
-    if(m.look==="jarl"&&m.slot==="q")f.galeAt=g.time;
+    if(m.look==="jarl"&&["a","r","q"].includes(m.slot)){
+      // Only a confirmed Storm Bolt consumes a hand in the alternating pair.
+      if(m.slot==="a")f.castHand=f.castHand===0?1:0;
+      if(m.slot==="q")f.galeAt=g.time;
+      const launches=f.launches??=[];
+      if(launches.length>=8)launches.shift();
+      launches.push({id:m.firstShot,hand:m.slot==="a"?f.castHand:null,at:g.time,a:m.a,
+        slot:m.slot==="q"?"gale":m.slot});
+    }
     if(m.look==="jarl"&&m.slot==="e")f.fallAt=g.time;
     if(m.claws){
       f.clawAt=g.time;f.clawSide=-(f.clawSide||1);f.clawAim=m.a;f.castAge=0;f.spell="claw";
@@ -393,13 +401,6 @@ export function heroEvent(g,m){
       f.castAge=0;f.swingAt=g.time;f.spell=m.slot;
     }
     if(m.slot==="a"||m.slot==="r"){
-      if(m.look==="jarl"){
-        // Count accepted casts, never held inputs or rejected cooldown attempts.
-        f.castHand=f.castHand===0?1:0;
-        const launches=f.launches??=[];
-        if(launches.length>=4)launches.shift();
-        launches.push({id:m.firstShot,hand:f.castHand,at:g.time,a:m.a,slot:m.slot});
-      }
       f.previousShot=f.muzzle;
       f.shotId=m.firstShot;f.pellets=m.pellets;
       f.fireX=m.x;f.fireY=m.y;

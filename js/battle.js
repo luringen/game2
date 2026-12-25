@@ -3,6 +3,7 @@ import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
 import {drawEffects,drawShadows} from "./spell-vfx.js";
 import {collectElements} from "./elements.js";
+import {releaseTime} from "./sovereign.js";
 import {isMatter,prepareMatter,drawMatter,matterLight} from "./matter-vfx.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
@@ -168,12 +169,12 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   // Only bridge the first snapshot. Never change server hit detection or
   // drag an older round along with a moving shooter.
   const source=g.fighters.find(f=>f.id===owner);
-  if(source&&key==="jarl"&&(slot==="a"||slot==="r")){
+  if(source&&key==="jarl"&&(slot==="a"||slot==="r"||slot==="gale")){
     const launch=source.launches?.find(m=>m.id===id);
     const age=g.time-launch?.at;
-    if(age<.06&&!launch.origin)return;
-    if(age<.15&&launch.origin){
-      const blend=Math.min(1,(.15-age)/.105)**2;
+    if(age<releaseTime[slot]+.055&&!launch.origin)return;
+    if(launch?.origin&&g.time-launch.releasedAt<.12){
+      const blend=(1-(g.time-launch.releasedAt)/.12)**2;
       x+=blend*(launch.origin.x-x);
       y+=blend*(launch.origin.y-y);
     }
@@ -335,7 +336,8 @@ function shot(c,data,g,t){
     return soulChain(c,source.glaive?.at===g.time?source.glaive:source,x,y,t);
   }
   if(key==="jarl"&&(slot==="a"||slot==="r")){
-    const distance=source?Math.hypot(x-source.x,y-source.y):235;
+    const origin=source?.launches?.find(m=>m.id===id)?.origin||source;
+    const distance=origin?Math.hypot(x-origin.x,y-origin.y):235;
     if(slot==="r")return shotWake(c,x,y,a,t+id,true,distance,g.calm);
     c.save();c.translate(x,y);c.scale(.5,.5);
     shotWake(c,0,0,a,t+id,false,distance,g.calm);

@@ -1,153 +1,238 @@
 import {decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
-// Tempest uses the actual local Meshy rotations, with the bind orientations
-// removed at export. Only the root translates. All 52 pivots stay connected.
+
+// Client-side release cues. The server still owns shot creation and damage.
+// "r" in a shot event is Thunderpiercer (M2). Wrath is a timed beam.
+export const releaseTime={a:.063,r:.09,gale:.09,thunder:1,wrath:.4};
 const tau=2*Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-const pulse=(t,peak,end)=>ease(t/peak)*(1-ease((t-peak)/(end-peak)));
 const mix=(a,b,k)=>a+(b-a)*k;
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const add=(a,b)=>a.map((x,i)=>x+b[i]);
 const unit=v=>{const h=Math.hypot(...v)||1;return v.map(x=>x/h)};
+const windowed=(age,rise,hold,end)=>ease(age/rise)*(1-ease((age-hold)/(end-hold)));
+const identity=()=>[0,0,0,1];
 
-// Swing a bone without discarding the twist from the source performance.
-function direct(q,segment,target,weight){
-  if(weight<=0)return;
-  const [x,y,z]=unit(rotate(q,segment)),[a,b,c]=unit(target);
-  const delta=unit([y*c-z*b,z*a-x*c,x*b-y*a,1+x*a+y*b+z*c]);
-  delta[3]=mix(1,delta[3],weight);
-  for(let i=0;i<3;i++)delta[i]*=weight;
-  multiply(q,unit(delta),q);
+function swing(from,to){
+  const [x,y,z]=unit(from),[a,b,c]=unit(to);
+  return unit([y*c-z*b,z*a-x*c,x*b-y*a,1+x*a+y*b+z*c]);
+}
+function local(parent,q){
+  const result=[];
+  multiply(result,[-parent[0],-parent[1],-parent[2],parent[3]],q);
+  return result;
+}
+function blend(q,target,w){
+  if(w<=0)return;
+  const d=q[0]*target[0]+q[1]*target[1]+q[2]*target[2]+q[3]*target[3]<0?-w:w;
+  for(let j=0;j<4;j++)q[j]=q[j]*(1-w)+target[j]*d;
+  const length=Math.hypot(...q);
+  for(let j=0;j<4;j++)q[j]/=length;
+}
+
+// Authored upper-body keys in chest space. Convert the elbow, forearm and
+// palm directions into local rotations once, on this skeleton's bind pivots.
+// The short anticipation lets the opposite arm wind up during a burst.
+const strike=[
+  // time, clavicle yaw, upper arm, forearm, palm
+  [0,    -.04,[.49,-.15,-.88],[-.38,-.88,.27],[-.12,-.87,.31]],
+  [.022, -.27,[.67,.45,-.66],[-.11,-.86,.50],[.06,-.93,.36]],
+  [.044,  .02,[.53,-.65,-.53],[-.47,-.82,.38],[-.35,-.92,.17]],
+  [releaseTime.a,.29,[.06,-1,.02],[-.18,-1,.09],[-.18,-1,.08]],
+  [.085, .22,[.11,-1,.09],[-.28,-1,.16],[-.25,-1,.20]],
+  [.126, .05,[.57,-.44,-.67],[-.46,-.91,.37],[-.31,-.87,.38]],
+  [.212,-.04,[.48,-.17,-.87],[-.31,-.88,.24],[-.24,-.93,.12]]
+];
+const pierce=[
+  [0,0,[.55,-.25,-.87],[-.38,-.8,.33],[-.3,-1,.07]],
+  [.041,-.08,[.58,-.54,-.74],[-.75,-.7,.31],[-.53,-.79,.43]],
+  [releaseTime.r,.24,[.15,-1,-.28],[-.5,-1,.19],[-.29,-1,.04]],
+  [.13,.19,[.29,-1,-.13],[-.61,-1,.25],[-.32,-1,.07]],
+  [.22,.06,[.67,-.59,-.41],[-.59,-.89,.38],[-.35,-.9,.18]],
+  [.40,0,[.58,-.32,-.81],[-.37,-.76,.46],[-.27,-.82,.32]]
+];
+function armTrack(keys,limb,offsets){
+  const {sign,fore,hand,palm}=limb;
+  const mirror=([x,y,z])=>[x*sign,y,z];
+  return keys.map(([time,yaw,upper,lower,fist])=>{
+    const clavicle=identity();
+    turn(clavicle,-sign*yaw,0,0);
+    const a=swing(offsets[fore],mirror(upper)),b=swing(offsets[hand],mirror(lower));
+    return {time,rot:[clavicle,local(clavicle,a),local(a,b),local(b,swing(palm,mirror(fist)))]};
+  });
+}
+function layerArm(rot,limb,track,age,weight){
+  let j=1;
+  while(j<track.length-1&&age>track[j].time)j++;
+  const a=track[j-1],b=track[j],u=ease((age-a.time)/(b.time-a.time));
+  for(let i=0;i<4;i++){
+    const q=a.rot[i].slice();
+    blend(q,b.rot[i],u);
+    blend(rot[limb.shoulder+i],q,weight);
+  }
 }
 
 export function sovereignRig(anchors,{parents,clips}){
-  const names=Object.keys(anchors),bind=Object.values(anchors),count=names.length;
-  const ids=Object.fromEntries(names.map((name,i)=>[name,i]));
+  const bind=Object.values(anchors),count=bind.length;
+  const ids=Object.fromEntries(Object.keys(anchors).map((name,i)=>[name,i]));
   const offsets=bind.map((v,i)=>i?sub(v,bind[parents[i]]):v);
-  const position=names.map(()=>[0,0,0]),rot=names.map(()=>[0,0,0,1]);
-  const buffers={root:[0,0,0],rot},pose=new Float32Array(16*count);
-  const cycles=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
-  const limbs=["Right","Left"].map((side,i)=>({
-    sign:i?1:-1,arm:ids[side+"Arm"],fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],
-    finger:ids[side+"HandMiddle1"],thigh:ids[side+"UpLeg"],shin:ids[side+"Leg"],
-    foot:ids[side+"Foot"],toe:ids[side+"ToeBase"]
-  }));
-  function resolve(i){
-    const p=parents[i],v=rotate(rot[p],offsets[i]);
-    for(let j=0;j<3;j++)position[i][j]=position[p][j]+v[j];
+  const buffer=()=>({root:[0,0,0],rot:bind.map(identity)});
+  const base=buffer(),layer=buffer(),pose=new Float32Array(16*count);
+  const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
+  const rests=[takes.Idle_02,takes.Idle,takes.Idle_03];
+  const limbs=["Right","Left"].map((side,i)=>{
+    const sign=i?1:-1;
+    const limb={sign,shoulder:ids[side+"Shoulder"],arm:ids[side+"Arm"],
+      fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],palm:[-.014*sign,-.023,-.145]};
+    limb.strike=armTrack(strike,limb,offsets);
+    limb.pierce=armTrack(pierce,limb,offsets);
+    return limb;
+  });
+  const upper=bind.map((_,i)=>i>=ids.Spine&&i<ids.LeftUpLeg);
+  function cast(clip,frame,weight,moving){
+    if(weight<=0)return;
+    sample(layer,clip,frame/(clip.length-1),1,false);
+    // No horizontal root travel. Retain the slam's vertical compression
+    // at rest and give control of the legs to the gait while travelling.
+    const lower=weight*(1-moving);
+    base.root[2]=mix(base.root[2],layer.root[2],lower);
+    for(let i=0;i<count;i++)blend(base.rot[i],layer.rot[i],upper[i]?weight:lower);
   }
   return (f,t,a)=>{
     const clock=t+((String(f.id??"").at(-1)?.charCodeAt(0)||0)%13)*.39;
-    const c=Math.cos(a),s=Math.sin(a),x=f.walkX||0,y=f.walkY||0;
-    const forward=c*x+s*y,side=s*x-c*y;
-    const age=t-(f.firedAt??-10),active=f.castHand??0;
-    const sweep=pulse(t-(f.galeAt??-10),.135,.65),fall=t-(f.fallAt??-10);
-    const gather=ease(fall/.34)*(1-ease((fall-.82)/.19)),slam=pulse(fall-.83,.18,.5);
-    const beam=t-(f.beamAt??-10);
-    const brace=f.hero?.wrath?ease(beam/.23):1-ease((t-(f.beamRelease??-10))/.25);
-    const flight=f.hero?.flight?ease((2-f.hero.flight)/.19)*ease(f.hero.flight/.25):0;
-    // Consecutive rounds can arrive only 75 ms apart. Preserve the previous
-    // extension as the next one starts, even on a second cast by the same hand.
-    const strokes=[0,0],release=[0,0];
-    let guard=0;
-    function stroke(hand,elapsed,heavy){
-      strokes[hand]=Math.max(strokes[hand],pulse(elapsed,heavy?.09:.063,heavy?.34:.215));
-      release[hand]=Math.max(release[hand],pulse(elapsed-.048,.069,.29));
-      guard=Math.max(guard,ease(elapsed/.085)*(1-ease((elapsed-.42)/.44)));
+    const c=Math.cos(a),s=Math.sin(a),phase=(f.stride||0)/tau;
+    const dash=clamp(f.dashLean||0),flight=f.hero?.flight?windowed(2-f.hero.flight,.16,1.77,2):0;
+    const beam=t-(f.beamAt??-10),out=t-(f.beamRelease??-10);
+    const live=!!f.hero?.wrath,brace=live?ease(beam/.14):1-ease(out/.26);
+    const gait=Math.max(clamp(f.gait||0),dash)*(1-flight)*(1-brace);
+    const run=Math.max(clamp(f.runWeight||0),dash);
+    const {rot,root}=base;
+    // The supplied bind pose is the square, relaxed stance. Let the chest
+    // breathe over planted feet without starting a Meshy idle on every stop.
+    for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
+    root[0]=bind[0][0];root[1]=bind[0][1];root[2]=.95+bind[0][2];
+    const breath=Math.sin(clock*2.35),sway=Math.sin(clock*1.67);
+    turn(rot[ids.Spine],.014*sway,.019*breath,.026*sway);
+    turn(rot[ids.Spine2],0,.017*breath,-.013*sway);
+    turn(rot[ids.Neck],-.01*sway,-.028*breath,-.009*sway);
+    for(const {sign,shoulder,arm} of limbs){
+      turn(rot[shoulder],-.024*sign*breath,0,-.029*sign*breath);
+      turn(rot[arm],0,.033*Math.sin(clock*2.35-.42),.023*sign*breath);
     }
-    if(f.launches?.length){
-      for(const m of f.launches)stroke(m.hand,t-m.at,m.slot==="r");
-    }else stroke(active,age,f.gunSlot==="r");
-    const power=Math.max(...strokes,gather,slam,sweep,brace);
-    const gait=clamp(f.gait||0)*(1-Math.max(flight,brace)),run=clamp(f.runWeight||0);
-    const phase=(f.stride||0)/tau,dash=f.dashLean||0;
-    const ready=Math.max(guard,gather,sweep,slam,brace);
-    sample(buffers,cycles.idle,clock/2,1);
-    // The four-second ready take contains a punch mid-clip. Only use
-    // the breathing lead-in to keep unprompted attacks out of the idle.
-    sample(buffers,cycles.ready,.062+.06*Math.sin(clock*2.7),.62*ready*(1-gait));
-    sample(buffers,cycles.walk,phase,gait);
-    sample(buffers,cycles.run,phase,gait*run);
-    sample(buffers,cycles.dash,phase+.13,.68*dash);
-    const hover=.06*flight+.026*brace;
-    position[0][0]=buffers.root[0];position[0][1]=buffers.root[1];
-    position[0][2]=buffers.root[2]-.95+hover+.039*(1-gait)+.01*gait;
-    const lean=.045+.215*forward+.5*dash+.105*(f.drive||0)+.16*slam-.13*gather+.095*brace;
-    const tilt=.105*side+.09*(f.bank||0)+.065*(f.turnLean||0);
-    const hip=.34*side-.44*(f.hipTrail||0);
-    const twist=.31*sweep-.09*slam;
-    turn(rot[0],hip,0,0);
-    for(let i=1;i<count;i++){
-      resolve(i);
-      multiply(rot[i],rot[parents[i]],rot[i]);
-      if(i===ids.Spine)turn(rot[i],twist-hip*.8,lean,tilt);
-      if(i===ids.Neck)turn(rot[i],-twist*.7,-.15-.63*lean,-.58*tilt);
-    }
-    const energy=[];
-    const hands=limbs.map(({sign,arm,fore,hand,finger,thigh,shin,foot,toe},index)=>{
-      // Redirect the ankle trajectory, rather than turning a casting torso
-      // away from the mouse. Keep the two feet on opposite sides in a strafe.
-      const redirect=gait*ease((1-forward)/.6);
-      if(redirect>.001){
-        const leg=sub(position[foot],position[thigh]);
-        const travel=leg[1]-.08;
-        const spread=-side*travel;
-        const target=[mix(leg[0],sign*.04+spread*(sign*spread<0?.21:.73),redirect),
-          mix(leg[1],.06+travel*forward,redirect),leg[2]];
-        // A backstep does not fold the heel up behind the belt like a
-        // sprint. Keep the ankle below the hip so the knee cannot flip.
-        target[2]-=redirect*.71*Math.max(0,leg[2]+.57);
-        // Keep the sampled boot height and pitch. Solve for a bent knee
-        // inside reach rather than rotating the toe down through the deck.
-        const upper=Math.hypot(...offsets[shin]),lower=Math.hypot(...offsets[foot]);
-        const reach=Math.sqrt(Math.max(0,(upper+lower)**2-target[2]**2));
-        const ratio=Math.min(1,reach/(Math.hypot(target[0],target[1])||1));
-        target[0]*=ratio;target[1]*=ratio;
-        const axis=unit(target),d=Math.hypot(...target);
-        const along=(upper*upper-lower*lower+d*d)/(2*Math.max(d,.001));
-        const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
-        const knee=sub(position[shin],position[thigh]);
-        const pole=[mix(knee[0],.09*sign,redirect),mix(knee[1],-.35,redirect),knee[2]*(1-redirect)];
-        const depth=dot(axis,pole);
-        const normal=unit(pole.map((v,j)=>v-axis[j]*depth));
-        const joint=axis.map((v,j)=>v*along+normal[j]*bend);
-        direct(rot[thigh],offsets[shin],joint,1);
-        direct(rot[shin],offsets[foot],sub(target,joint),1);
-        resolve(shin);resolve(foot);resolve(toe);
+    const rest=(f.restFade?.at??f.archonRest??0)-9;
+    if(rest>=0){
+      const clip=rests[Math.floor(rest/16)%rests.length];
+      const elapsed=rest%16,duration=(clip.length-1)/30;
+      const weight=(f.restFade?.weight??1)*windowed(elapsed,.4,duration-.4,duration);
+      if(weight>0){
+        sample(base,clip,elapsed/duration,weight,false);
+        root[1]-=weight*clip[0].root[1];
       }
+    }
+    sample(base,takes.Walking,phase,gait);
+    sample(base,takes.Running,phase,gait*run);
+    // Centre the three different Meshy in-place origins over the same feet.
+    root[1]-=.02*gait;
+    if(f.reverseStep){
+      sample(layer,takes.Walking,1.08-phase,1);
+      sample(layer,takes.Running,.82-phase,run);
+      for(let i=ids.LeftUpLeg;i<=ids.Bone_017;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
+    }
+    const yaw=(f.legYaw||0)*gait;
+    turn(rot[0],yaw,0,0);
+    turn(rot[ids.Spine],-yaw,0,0);
+    const q=t-(f.galeAt??-10),e=t-(f.fallAt??-10);
+    const sweep=windowed(q,.065,.22,.52),slam=windowed(e,.16,1.12,1.54);
+    const gather=windowed(e,.24,.93,1.08);
+    // Upward lift, knuckles against the deck, palms extended. Skip the
+    // long pre-roll and retime each take around the actual release key.
+    cast(takes.Charged_Spell_Cast,q<releaseTime.gale?44+11*q/releaseTime.gale:55+25*(q-releaseTime.gale)/.43,sweep,gait);
+    cast(takes.Charged_Ground_Slam,e<releaseTime.thunder?54*e:54+36*(e-1)/.54,slam,gait);
+    const beamFrame=beam<releaseTime.wrath?32*beam/releaseTime.wrath:32+46*clamp((beam-.4)/2.4);
+    cast(takes.mage_soell_cast_3,live?beamFrame:mix(beamFrame,99,ease(out/.26)),brace,0);
 
-      const channel=brace*ease((beam-.19)/.2);
-      const raise=gather+.44*(brace-channel);
-      const push=Math.max(strokes[index],channel,slam);
-      const weight=1-(1-Math.max(push,raise,sweep))*(1-Math.max(.73*ready,.45*flight,.21*(1-gait)));
-      energy.push(Math.max(push,.58*release[index],gather,sweep,brace));
-      if(weight>.001){
-        // A separate stroke per accepted shot lets the second arm start
-        // extending while the first is still recovering from a burst.
-        const [qx,qy,qz,qw]=rot[hand],change=[];
-        const out=sign*(.39+.74*sweep-.27*push);
-        const drive=Math.sqrt(push);
-        direct(rot[arm],offsets[fore],[out,-.19-.69*drive-.48*raise+.42*flight,
-          -.92+.84*drive+1.57*raise+.54*sweep-.24*slam],weight);
-        resolve(fore);
-        direct(rot[fore],offsets[hand],[-sign*(.21+.16*channel),-.85+.52*raise,
-          .32+.72*raise-.26*push-.68*slam+.25*release[index]],weight);
-        resolve(hand);
-        direct(rot[hand],offsets[finger],[.04*sign,-1+.65*raise,.22+.76*raise-.52*slam],weight);
-        // Carry the entire hand, including the authored finger tracks.
-        multiply(change,rot[hand],[-qx,-qy,-qz,qw]);
-        for(let i=hand+1;i<count&&parents[i]>=hand;i++){
-          resolve(i);multiply(rot[i],change,rot[i]);
-        }
+    let heavy=-1;
+    const launches=f.launches??(f.firedAt!=null?[{at:f.firedAt,slot:f.gunSlot,hand:f.castHand??0}]:[]);
+    for(const shot of launches)if(shot.slot==="r"&&shot.at<=t)heavy=t-shot.at;
+    const thrust=windowed(heavy,.039,.18,.4)*(1-brace);
+    const force=Math.max(gather,slam*.6,sweep,brace,thrust);
+    let torque=0;
+    const energy=limbs.map((limb,i)=>{
+      let strength=0;
+      // Include the previous punch's recoil until the new key takes over.
+      for(const shot of launches){
+        if(shot.hand!==i||shot.slot!=="a")continue;
+        const age=t-shot.at,w=windowed(age,.024,.094,.212)*(1-thrust)*(1-brace);
+        if(!w)continue;
+        layerArm(rot,limb,limb.strike,age,w);
+        strength=Math.max(strength,w);
+        torque+=limb.sign*w*(.15-.39*windowed(age-.019,.044,.08,.137));
       }
-      const p=position[hand].map((v,j)=>mix(v,position[finger][j],.69));
+      if(thrust)layerArm(rot,limb,limb.pierce,heavy,thrust);
+      return Math.max(force,strength,windowed(e-.9,.10,.14,.32),flight*.46);
+    });
+    const power=Math.max(...energy);
+    const bank=(f.turnLean||0)*.06+(f.bank||0)*.055;
+    const wind=windowed(heavy,.039,.045,.089);
+    const lean=.045*(f.drive||0)+.16*thrust-.28*wind;
+    const drive=(f.walkX||0)*c+(f.walkY||0)*s;
+    const pitch=(.125*drive-.065)*run*gait*(1-force);
+    turn(rot[ids.Spine],torque*.46,lean*.57+.45*dash+pitch,bank);
+    turn(rot[ids.Spine2],torque*.54,lean*.43-.075*dash,0);
+    turn(rot[ids.Neck],-torque*.68,-lean*.56-.18*dash-.7*pitch,-bank*.5);
+    // Let the unkeyed tabards move away from the rising knees.
+    turn(rot[ids.Bone_007],gait*.06*Math.sin(phase*tau),-.43*gait*run,0);
+    turn(rot[ids.Bone_009],0,.49*gait*run,0);
+    if(f.fallen)cast(takes.Dead,89*clamp(f.fallPhase||0),ease((f.fallPhase||0)*6),0);
+
+    const hover=.06*flight;
+    const positions=[[root[0],root[1],root[2]-.95+hover]];
+    // The exported slam puts the long gauntlet below the sole plane.
+    // Open the reach just at contact, keeping the arm chain intact.
+    const contact=windowed(e-.935,.065,.19,.32)*(1-gait)*(1-brace);
+    for(let i=0;i<count;i++){
+      const p=parents[i];
+      if(p>=0){
+        positions[i]=add(positions[p],rotate(rot[p],offsets[i]));
+        multiply(rot[i],rot[p],rot[i]);
+        if(contact&&i===ids.RightArm)turn(rot[i],0,-(.47+.065*ease((e-1)/.05))*contact,0);
+        if(contact&&i===ids.RightHand)turn(rot[i],0,-.4*contact,0);
+      }
+      matrix(pose,16*i,rot[i],bind[i],positions[i]);
+    }
+    // Sole support under a blended stance. Only correct penetration, never
+    // pull the character down during the airborne part of a stride.
+    function height(bone,x,y,z){
+      const k=16*bone;
+      return pose[k+2]*x+pose[k+6]*y+pose[k+10]*z+pose[k+14];
+    }
+    let floor=-.95;
+    for(const {sign} of limbs){
+      const foot=sign<0?ids.RightFoot:ids.LeftFoot,toe=foot+1;
+      floor=Math.min(floor,height(foot,sign*.25,.174,-.947),height(foot,sign*.38,-.045,-.948),
+        height(toe,sign*.32,-.206,-.94),height(toe,sign*.42,-.104,-.947));
+    }
+    const lift=-.95-floor+.18*ease(((f.fallPhase||0)-.51)/.2);
+    if(lift>0)for(let i=0;i<count;i++){
+      positions[i][2]+=lift;
+      pose[i*16+14]+=lift;
+    }
+    function project(p){
       const [u,v,w]=p;
       return {p,x:31.2*(s*u-c*v),y:-31.2*(.484*(c*u+s*v)+.875*w)-8,
         depth:.484*w-.875*(u*c+v*s)};
+    }
+    const hands=limbs.map(l=>project(add(positions[l.hand],rotate(rot[l.hand],l.palm))));
+    // Approximate the weighted centre of each guard, including the clavicle
+    // and the unkeyed upper-arm helper. Their transforms split during a cast.
+    const shoulders=limbs.map(({sign,arm,shoulder})=>{
+      const centre=[.37*sign,.036,.591];
+      const at=i=>add(positions[i],rotate(rot[i],sub(centre,bind[i])));
+      const a=at(arm),b=at(shoulder);
+      return project(a.map((x,j)=>mix(x,b[j],.35)));
     });
-    for(let i=0;i<count;i++)matrix(pose,16*i,rot[i],bind[i],position[i]);
-    const palm=hands[active];
-    return {pose,leap:0,power,hover,hands,energy,clock,active,brace,gather,sweep,socket:palm.p,
-      tip:{x:palm.x*1.2,y:palm.y*1.2}};
+    const active=f.castHand??0,palm=hands[active];
+    return {pose,leap:0,power,hover,hands,shoulders,energy,clock,active,brace,gather,sweep,
+      socket:palm.p,tip:{x:palm.x*1.2,y:palm.y*1.2}};
   };
 }
