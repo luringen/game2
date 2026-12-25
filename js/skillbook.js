@@ -16,7 +16,7 @@ export const arsenal = {
     ["Darkfall","13 eruptions in 5s target low-HP and nearby foes. 44 damage (+10 airborne) and 0.8s stun each.",40,"darkfall"],
     ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
-  "ember":[["Cinderfall","After 1s, erupt in flame for 20 damage and stun enemies for 0.8s.",5,"eruption"],["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],["Firestorm","Send 3 fire tornadoes at the nearest enemy for 1s · 40 DPS. For 9s, M1 fires two fireballs and an Inferno Lance. M2 locked.",40,"twister"],["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
+  "ember":[["Cinderfall","After 1s, erupt in flame for 20 damage and stun enemies for 0.8s.",5,"eruption"],["Dragon's Breath","Breathe fire in a 100° cone up to 350 away. Deal 15 damage, then disorient for 2s. Further damage breaks the effect.",9,"breath"],["Firestorm","Launch 3 tornadoes in sequence at the on-screen enemy closest to your cursor · 1s each · 40 DPS. For 9s, M1 fires two fireballs and an Inferno Lance. M2 locked.",40,"twister"],["Blaze Run","Run 80% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],

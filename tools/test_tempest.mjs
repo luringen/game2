@@ -179,8 +179,12 @@ assert.equal(sent.at(-1).slot,"a");
 console.log("Dragon's Breath cast, local sound and Disorient input lock OK");
 heard.length=sent.length=0;
 player.hero.skillsPaused=false;
-controls(g,player,key=>key==="KeyR",true,null,{shotTap:true},false);
+const savedProjection=g.screenToWorld;
+Object.assign(g,{cssW:800,cssH:600,pitchScale:.8,screenToWorld:(x,y)=>({x:x+100,y:y/.8})});
+controls(g,player,key=>key==="KeyR",true,null,{shotTap:true,cssX:310,cssY:240},false);
 assert.deepEqual(sent.map(s=>s.slot),["r"]);
+assert.deepEqual(sent[0].fireView,[100,0,900,750,410,300,.8]);
+g.screenToWorld=savedProjection;
 for(const id of [remote.id,player.id]){
   heroEvent(g,{kind:"firestorm",look:"ember",id});
 }

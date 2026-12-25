@@ -648,7 +648,7 @@ class Arena:
                 self.darkfall_wave(p,storm)
             if self.now+1e-8>=storm["start"]+len(DARKFALL_WAVES):del p["darkfall"]
 
-    def cast(self,p,slot,a,d=300,drag=None):
+    def cast(self,p,slot,a,d=300,drag=None,*,fire_view=None):
         if self.port and self.port.locked:return
         now=self.now
         if not isinstance(slot,str) or not rank(p,slot):return
@@ -740,15 +740,23 @@ class Arena:
             if slot=="r":
                 if p.get("firestorm_end",0)>now:return
                 p["firestorm_end"]=now+FIRESTORM_DURATION
-                target=min(self.targets(p),key=lambda v:dist(pos(p),pos(v)),default=None)
+                target=None
+                if fire_view:
+                    x0,y0,x1,y1,mx,my,pitch=fire_view
+                    if (0<x1-x0<=6000 and 0<y1-y0<=6000 and .25<=pitch<=1.5
+                            and x0<=p["x"]<=x1 and y0<=p["y"]<=y1):
+                        visible=(v for v in self.targets(p) if x0<=v["x"]<=x1 and y0<=v["y"]<=y1
+                                 and v.get("hidden",0)<=now)
+                        target=min(visible,key=lambda v:hypot(v["x"]-mx,(v["y"]-my)*pitch),default=None)
                 if target is not None:
                     hits={}
                     heading=arcana.angle(pos(p),pos(target))
                     for i in range(3):
                         phase=heading+i*2*pi/3
-                        zone=dict(p=p,slot="twister",phase=phase,start=pos(p),target=target,
-                                  goal=pos(target),r=FIRE_TWISTER_RADIUS,end=now+FIRE_TWISTER_TIME,
-                                  next=now+FIRE_TWISTER_TICK,hits=hits)
+                        launch=now+i*.25
+                        zone=dict(p=p,slot="twister",phase=phase,launch=launch,target=target,x=p["x"],y=p["y"],
+                                  goal=pos(target),r=FIRE_TWISTER_RADIUS,end=launch+FIRE_TWISTER_TIME,
+                                  next=launch+FIRE_TWISTER_TICK,hits=hits)
                         self.fire_twister(zone)
                         self.zones.append(zone)
                 self.emit("firestorm",look=key,id=p["id"])
@@ -1359,12 +1367,15 @@ class Arena:
     def fire_twister(self,z):
         p=z["p"]
         if not p["alive"] or not p.get("firestorm_end"):return False
+        if self.now+1e-8<z["launch"]:return True
+        if "start" not in z:z["start"]=pos(p)
         # All three lock onto one enemy. Finish at its last visible position
         # if it dies, disconnects or becomes untargetable during flight.
         if z["target"] is not None:
-            if any(v is z["target"] for v in self.targets(p)):
+            if z["target"].get("hidden",0)<=self.now and any(v is z["target"] for v in self.targets(p)):
                 z["goal"]=pos(z["target"])
             else:
+                if "preview" not in z:return False
                 z["target"]=None
         def center(t):
             age=max(0,t-z["end"]+FIRE_TWISTER_TIME)
@@ -1771,5 +1782,5 @@ class Arena:
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
                            +([round(z["phase"],4),*map(round,z["preview"])] if z["slot"]=="twister" else
-                             [CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
+                             [CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if (z["slot"]!="twister" or "preview" in z) and z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

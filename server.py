@@ -3563,7 +3563,13 @@ async def handle_message(session, writer, host, raw):
                         dx,dy=x-player["x"],y-player["y"]
                         d=math.hypot(dx,dy)
                         if d>.001:a=math.atan2(dy,dx)
-                battle.cast(player,slot,a,d,num(msg.get("drag"),a))
+                view=None
+                if slot=="r" and player["look"]=="ember":
+                    raw_view=msg.get("fireView")
+                    if isinstance(raw_view,list) and len(raw_view)==7:
+                        view=tuple(num(n,None) for n in raw_view)
+                        if None in view:view=None
+                battle.cast(player,slot,a,d,num(msg.get("drag"),a),fire_view=view)
             return
         if kind not in ("state","spawn","mode","say"):return
         if kind=="spawn" and room["phase"]!="play":return

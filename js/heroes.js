@@ -176,6 +176,11 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const send=(slot,a=f.angle,range=d,drag=a)=>{
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     const msg={t:"cast",slot,a,d:Math.round(range),drag};
+    if(key==="ember"&&slot==="r"){
+      const lo=g.screenToWorld(0,0),hi=g.screenToWorld(g.cssW,g.cssH);
+      const aim=touch?{x:f.x+Math.cos(a)*range,y:f.y+Math.sin(a)*range}:cursor;
+      msg.fireView=[lo.x,lo.y,hi.x,hi.y,aim.x,aim.y,g.pitchScale];
+    }
     if(key==="rogue"&&slot==="s"&&f.double){
       // Capture the queued click in world space, even between movement packets.
       msg.aimX=f.x+Math.cos(a)*range;
