@@ -182,8 +182,7 @@ void main(){
   }else if(storm.y==4.){
     ${fire?"lit=kindle(lit,base,N,rim);":""}
   }else if(storm.y==-1.){
-    // Charge only the red inlays
-    // of the warhammer, using the same contact envelope as its trail.
+    // Charge only the red inlays on the warhammer and paired blades.
     float vein=smoothstep(.07,.38,base.r-max(base.g,base.b));
     float flow=.26+.08*sin(17.*rest.z-4.1*storm.x+sin(28.*rest.x+storm.x));
     lit+=vein*(flow+.58*light.y)*vec3(1.,.017,.063);
@@ -394,7 +393,9 @@ function castShadow(c,canvas,size,lounge,lift,field){
 export async function makeCaptain(hero,game){
   const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
   const asset=file=>new URL("../img/"+file,import.meta.url);
-  const data=await (await fetch(asset(hero+".json"))).json();
+  const loadPart=async name=>(await fetch(asset(name+".json"))).json();
+  const [data,blades]=await Promise.all([loadPart(hero),profile.warlord?loadPart("emberfang"):null]);
+  if(blades)data.parts.push(blades);
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
@@ -559,7 +560,7 @@ export async function makeCaptain(hero,game){
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
       if(fire&&!f.fallen)fire.draw();
       if(current&&!f.fallen)current(f,motion,a,game.calm);
-      if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power);
+      if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power*motion.draw);
       if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       if(clasp){
         gl.uniform2f(storm,t,6);

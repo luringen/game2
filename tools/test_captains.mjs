@@ -558,7 +558,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   console.log(hero,"OK");
 }
 
-// Validate both palm contacts and the hammer in the production mixer.
+// Validate the belt, sling and palm contacts in the production mixer.
 function checkWarrior(anchors,skeleton,parts,move){
   const names=Object.keys(anchors),joints=names.length;
   const index=name=>names.indexOf(name)*16;
@@ -579,39 +579,62 @@ function checkWarrior(anchors,skeleton,parts,move){
   const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
   assert.ok(delta("RightFoot")*delta("LeftFoot")<-.032,"opposing strides");
 
-  function checkGrip({pose:p,socket,draw}){
+  const blade=JSON.parse(readFileSync(new URL("../img/emberfang.json",import.meta.url)));
+  assert.equal(blade.instances,2);
+  assert.equal(blade.name,"emberfang-weapon");
+  const mesh=Buffer.from(blade.vertices,"base64"),triangles=Buffer.from(blade.indices,"base64");
+  assert.ok(mesh.length>0&&mesh.length%24===0&&triangles.length%6===0);
+  for(let i=0;i<mesh.length;i+=24){
+    assert.equal(mesh[i+14],joints+1);
+    assert.equal(mesh[i+18],255);
+  }
+  for(let i=0;i<triangles.length;i+=2)assert.ok(triangles.readUInt16LE(i)<mesh.length/24);
+  for(const map of Object.values(blade.maps)){
+    assert.equal(readFileSync(new URL("../img/"+map,import.meta.url)).toString("ascii",8,12),"WEBP");
+  }
+
+  function checkGrip({pose:p,socket,draw,bladeDraw}){
     assert.ok(p.every(Number.isFinite));
     const socketOffset=joints*16;
-    assert.equal(p.length,socketOffset+16);
-    assert.ok(dist(socket,point(p,socketOffset,[0,0,.95]))<1e-5);
-    if(draw<1){
-      if(!draw){
-        const back=point(p,index("Spine2"),anchors.Spine2.map((x,i)=>x+[.21,.224,-.39][i]));
-        assert.ok(dist(back,point(p,socketOffset,[0,0,0]))<1e-5,"back socket");
-      }
-      return;
+    assert.equal(p.length,socketOffset+48);
+    assert.ok(!draw||!bladeDraw,"one weapon set at a time");
+    if(!bladeDraw)assert.ok(dist(socket,point(p,socketOffset,[0,0,.95]))<1e-5);
+    if(!draw){
+      const back=point(p,index("Spine2"),anchors.Spine2.map((x,i)=>x+[.21,.224,-.39][i]));
+      assert.ok(dist(back,point(p,socketOffset,[0,0,0]))<1e-5,"back socket");
     }
     const grip=[];
     for(const [side,sign] of [["Right",-1],["Left",1]]){
       const hand=side+"Hand",fore=side+"ForeArm";
       const palm=anchors[hand].map((x,i)=>x+[-sign*.026,-.021,-.131][i]);
-      // A hand may slide along the leather, but never across the shaft.
       const centre=point(p,index(hand),palm);
-      const z=centre.reduce((v,x,i)=>v+(x-p[socketOffset+12+i])*p[socketOffset+8+i],0);
-      assert.ok(z>=-.4&&z<.2);
-      assert.ok(dist(centre,point(p,socketOffset,[0,0,z]))<1e-5);
-      grip.push(z);
+      const blade=socketOffset+(sign<0?16:32);
+      const hilt=point(p,blade,[0,0,0]);
+      if(!bladeDraw){
+        const hip=anchors.Hips.map((x,i)=>x+[sign*.32,-.13,.025][i]);
+        assert.ok(dist(hilt,point(p,0,hip))<1e-5,"belt socket");
+      }
+      if(bladeDraw===1)assert.ok(dist(centre,hilt)<1e-5,side+" blade grip");
+      if(draw===1){
+        // A hand may slide along the leather, but never across the shaft.
+        const z=centre.reduce((v,x,i)=>v+(x-p[socketOffset+12+i])*p[socketOffset+8+i],0);
+        assert.ok(z>=-.4&&z<.2);
+        assert.ok(dist(centre,point(p,socketOffset,[0,0,z]))<1e-5);
+        grip.push(z);
+      }
       for(const [a,b] of [[hand,fore],[fore,side+"Arm"]]){
         const d=dist(point(p,index(a),anchors[a]),point(p,index(b),anchors[b]));
         assert.ok(Math.abs(d-dist(anchors[a],anchors[b]))<.001,"arm length");
       }
     }
-    assert.ok(Math.abs(grip[0]-grip[1]-.36)<1e-5);
+    if(draw===1)assert.ok(Math.abs(grip[0]-grip[1]-.36)<1e-5);
   }
   // Sample the mesh itself to catch an inverted socket or floor clipping.
   const buffer=Buffer.from(parts[1].vertices,"base64"),vertices=[];
   for(let i=0;i<buffer.length;i+=24)vertices.push([0,2,4].map(k=>buffer.readInt16LE(i+k)/16384));
   assert.ok(Math.max(...vertices.map(v=>v[2]))-Math.min(...vertices.map(v=>v[2]))>1.75);
+  const bladeVertices=[];
+  for(let i=0;i<mesh.length;i+=24)bladeVertices.push([0,2,4].map(k=>mesh.readInt16LE(i+k)/16384));
   for(const [slot,duration,swing=0] of [["a",.18],["a",.18,1],["a",.18,2],["a",.34,3],
     ["s",.13],["q",.35],["e",.5],["r",.65],["move",.27]]){
     for(const moving of [false,true]){
@@ -627,6 +650,14 @@ function checkWarrior(anchors,skeleton,parts,move){
         lift=Math.max(lift,motion.leap);
         if(last)assert.ok(dist(last,motion.socket)<.62,slot+" continuous swing");
         last=motion.socket;
+        if(i%5===0){
+          for(const j of [(joints+1)*16,(joints+2)*16]){
+            for(const [x,y,z] of bladeVertices){
+              const bottom=p[j+14]+p[j+2]*x+p[j+6]*y+p[j+10]*z;
+              assert.ok(bottom>=-.955,slot+" blade above deck");
+            }
+          }
+        }
         if(!moving&&i%5===0){
           const j=joints*16;
           for(const [x,y,z] of vertices){
@@ -635,12 +666,14 @@ function checkWarrior(anchors,skeleton,parts,move){
           }
         }
       }
+      assert.ok(move(f,duration+.65,0).power===0);
       const hit=move(f,duration,0);
       if(slot!=="move"){
-        assert.equal(hit.draw,1,slot+" two-handed contact");
+        const hammer=slot==="q"||slot==="e";
+        assert.equal(hit.draw,hammer?1:0,slot+" hammer");
+        assert.equal(hit.bladeDraw,hammer?0:1,slot+" dual blades");
         checkGrip(hit);
         assert.ok(hit.cut>.99&&hit.socket[1]<-1,slot+" forward contact");
-        assert.ok(move(f,duration+.6,0).power===0);
       }
       if(slot==="e"){
         assert.equal(reaverMotion(f,duration).layers[0].name,"Basic_Jump");
@@ -648,9 +681,17 @@ function checkWarrior(anchors,skeleton,parts,move){
         assert.ok(peak>1.75&&hit.socket[2]<-.48,"two-handed jumping slam");
       }
       if(slot==="r"){
-        assert.equal(lift,0);
-        assert.ok(peak>1.8&&hit.socket[2]<-.48,"overhead hammer swing");
-        assert.equal(reaverMotion(f,duration).layers[0].name,"Heavy_Hammer_Swing");
+        assert.ok(lift>.94&&hit.leap===0,"stationary jump lands at contact");
+        for(const j of [joints+1,joints+2]){
+          assert.ok(Math.abs(point(hit.pose,j*16,[0,0,.83])[2]+.925)<.012,"both blades land");
+        }
+        const cast={riftCast:{slot:"r",time:0}};
+        for(const u of [.25,.5,.75,1]){
+          const r=reaverMotion(cast,.65*u).layers[0];
+          const e=reaverMotion({riftCast:{slot:"e",time:0}},.5*u).layers[0];
+          assert.equal(r.name,e.name);
+          assert.ok(Math.abs(r.frame-e.frame)<1e-5);
+        }
       }
     }
   }

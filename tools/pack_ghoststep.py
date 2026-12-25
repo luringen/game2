@@ -9,14 +9,14 @@ from pathlib import Path
 from pack_sovereign import Glb, OUT, Rig, animations, b64, point
 
 
-def hammer(source, data, joint):
+def weapon_part(source, data, joint, name="ghoststep-weapon"):
     size, = struct.unpack_from("<I", data)
     verts = bytearray()
     for i in range(4, size+4, 14):
         verts.extend(data[i:i+14])
         verts.extend(bytes([joint,0,0,0,255,0,0,0,0,0]))
-    return dict(name="ghoststep-weapon", vertices=b64(verts),
-                indices=b64(data[4+size:]), maps=Glb(source).maps("ghoststep-weapon", 1024))
+    return dict(name=name, vertices=b64(verts),
+                indices=b64(data[4+size:]), maps=Glb(source).maps(name, 1024))
 
 
 def pack(body, weapon, data, textured):
@@ -35,14 +35,23 @@ def pack(body, weapon, data, textured):
     anchors = {name:point(p) for name,(p,_) in zip(rig.names,rig.rest)}
     assert len(anchors) == len(rig.ids) == 52
     asset = dict(anchors=anchors, skeleton=animations(rig),
-                 parts=[rig.body("ghoststep-body", float_weights=True), hammer(weapon, data, len(anchors))])
+                 parts=[rig.body("ghoststep-body", float_weights=True), weapon_part(weapon, data, len(anchors))])
     (OUT / "ghoststep.json").write_text(json.dumps(asset,separators=(",",":"))+"\n")
 
 
 if __name__ == "__main__":
-    blender, body, weapon, textured = sys.argv[1:]
+    # Also supports: pack_ghoststep.py <blender> --emberfang <blade.glb>
+    blender, body, weapon, *extra = sys.argv[1:]
+    blade = body == "--emberfang"
     with tempfile.TemporaryDirectory() as temp:
         target = Path(temp)/"hammer.bin"
         subprocess.run([blender,"-b","--factory-startup","--python-exit-code","1","-P",
-                        Path(__file__).with_name("warhammer.py"),"--",weapon,target], check=True)
-        pack(body, weapon, target.read_bytes(), textured)
+                        Path(__file__).with_name("warhammer.py"),"--",weapon,target,
+                        *(["emberfang"] if blade else [])], check=True)
+        if blade:
+            joint = len(json.loads((OUT/"ghoststep.json").read_text())["anchors"])+1
+            part = weapon_part(weapon, target.read_bytes(), joint, "emberfang-weapon")
+            part["instances"] = 2
+            (OUT/"emberfang.json").write_text(json.dumps(part,separators=(",",":"))+"\n")
+        else:
+            pack(body, weapon, target.read_bytes(), extra[0])

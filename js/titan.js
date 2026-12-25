@@ -12,7 +12,7 @@ const normal=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d)};
 const frame=n=>({root:[0,0,0],rot:Array.from({length:n},()=>[0,0,0,1])});
 const forward=[0,-1,0],identity=[0,0,0,1],rad=Math.PI/180;
 
-// Hammer channels in the original Titan take's frame numbers. Heading,
+// Weapon channels in the original Titan take's frame numbers. Heading,
 // elevation, grip bearing, reach, height relative to shoulders, face roll.
 // Unwrapped headings carry the hammer all the way around during both spins.
 const sweeps=[
@@ -32,10 +32,7 @@ const tracks={
   Basic_Jump:[[39,-69,24,-22,.37,-.31,44],[47,-85,8,-45,.45,-.26,48],
     [51,-63,43,-35,.43,.01,21],[56,-42,85,-20,.32,.28,4],[61,-20,109,-10,.18,.39,0],
     [65,-8,94,-5,.23,.41,0],[68,-3,49,-2,.51,.21,0],[71.5,0,-29,0,.54,-.27,0],
-    [76,1,-17,2,.48,-.23,0],[91,-5,-11,-4,.42,-.19,7],[108,-51,14,-28,.39,-.27,34]],
-  Heavy_Hammer_Swing:[[0,-66,25,-35,.34,-.36,42],[13,-103,8,-75,.41,-.29,27],
-    [23,-132,50,-114,.38,.09,12],[30,-101,87,-92,.20,.43,5],[35,-49,103,-43,.22,.46,0],
-    [40,-14,68,-19,.47,.21,0],[46,0,-26,0,.54,-.34,0],[50,6,-23,6,.47,-.37,4],[55,-12,4,0,.39,-.27,6]]
+    [76,1,-17,2,.48,-.23,0],[91,-5,-11,-4,.42,-.19,7],[108,-51,14,-28,.39,-.27,34]]
 };
 
 function weaponKey(layer){
@@ -73,8 +70,8 @@ function fingers(names,side,sign){
   return joints;
 }
 
-// Move the shared handle into reach of both arms before solving elbows.
-// Neither arm is stretched and both palms remain on the same rigid shaft.
+// Project each handle into reach before solving elbows. A single blade
+// sits at the palm centre. Both hands share one shaft for the hammer.
 function grip(world,limbs,centre,axis,front,slide){
   const {rot,pos}=world;
   for(const l of limbs){
@@ -87,7 +84,7 @@ function grip(world,limbs,centre,axis,front,slide){
     const dest=add(toward,axis,-dot(toward,axis));
     const angle=Math.atan2(dot(axis,cross(v,dest)),dot(v,dest))*.5;
     multiply(hand,[...axis.map(n=>n*Math.sin(angle)),Math.cos(angle)],hand);
-    l.delta=add(rotate(hand,l.palm),axis,l.sign*.18+slide);
+    l.delta=add(rotate(hand,l.palm),axis,limbs.length===1?0:l.sign*.18+slide);
     l.origin=add(pos[l.arm],l.delta);
   }
   for(let i=0;i<8;i++){
@@ -118,6 +115,58 @@ function grip(world,limbs,centre,axis,front,slide){
   return centre;
 }
 
+const bladeLength=.83;
+const floorPitch=z=>Math.asin(Math.max(-1,Math.min(1,(-.925-z)/bladeLength)));
+
+// The hip and palm are separate rigid sockets. Let each belt loop pivot
+// under gravity. The blades lag behind the runner rather than tilting with
+// every pelvic roll. Interpolate angles through the draw, even overhead.
+function emberfang(world,l,carry,draw,lead,gait,impact){
+  const {pos,rot}=world,{sign,arm}=l;
+  const hip=rotate(rot[0],[1,0,0]);
+  let handle=add(pos[0],rotate(rot[0],[sign*.32,-.13,.025]));
+  let yaw=Math.atan2(hip[1],hip[0])+sign*(1.82+.22*gait);
+  let pitch=-1.04+.26*gait,roll=sign>0?Math.PI:0;
+  if(draw){
+    const support=(Math.abs(lead)-lead*sign)*.5;
+    const bearing=carry[3]*rad*.72+sign*(.14+.23*support);
+    const front=[Math.sin(bearing),-Math.cos(bearing),0];
+    const target=add(pos[arm],front,carry[4]-.095*support);
+    target[2]+=carry[5]+.105*support-.21*impact;
+    const heading=carry[1]*rad*.74+sign*(.13+.28*support);
+    const swing=carry[2]*rad+.23*support;
+    let elevation=swing;
+    // Drive both points into the same landing beat as Shipbreaker's damage.
+    // Re-solve the wrists as the hands reach the limit of their travel.
+    let palm;
+    for(let i=0;i<3;i++){
+      const cut=direction(heading,elevation);
+      palm=grip(world,[l],target,cut,front,0);
+      const floor=floorPitch(palm[2]);
+      const next=Math.max(floor,mix(swing,Math.max(-1.06,floor),impact));
+      if(Math.abs(elevation-next)<.001)break;
+      elevation=next;
+    }
+    const arc=Math.sin(Math.PI*draw);
+    handle=add(add(handle,sub(palm,handle),draw),[sign*.22,-.08,.08],arc);
+    yaw=mix(yaw,heading,draw);
+    pitch=mix(pitch,elevation,draw);
+    roll=mix(roll,carry[6]*rad,draw);
+  }
+  pitch=Math.max(pitch,floorPitch(handle[2]));
+  const axis=direction(yaw,pitch),side=[Math.cos(yaw),Math.sin(yaw),0];
+  const edge=add(side.map(x=>x*Math.sin(roll)),cross(side,axis),Math.cos(roll));
+  return {handle,axis,edge};
+}
+
+function direction(yaw,pitch){
+  return [Math.sin(yaw)*Math.cos(pitch),-Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch)];
+}
+
+function storeWeapon(pose,index,{handle,axis,edge}){
+  pose.set([...edge,0,...cross(axis,edge),0,...axis,0,...handle,1],index*16);
+}
+
 function layer(out,take,upper,weight,lower){
   out.root[2]=mix(out.root[2],take.root[2],weight*lower);
   // Maintain the authored torso heading even when the legs keep running.
@@ -141,7 +190,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
     while(parents[i]>0)i=parents[i];
     return i===ids.Spine;
   });
-  const pose=new Float32Array(16*(count+1));
+  const pose=new Float32Array(16*(count+3));
   const local=frame(count),take=frame(count),world={...frame(count),pos:[]};
   const source=Object.fromEntries(Object.entries(clips).map(([k,data])=>[k,decode(data,count)]));
   const walk=closeLoop(source.Walking),run=closeLoop(source.Run_03);
@@ -180,8 +229,17 @@ export function titanRig(anchors,{parents,offsets,clips}){
     local.root[1]=0;
     const carry=[0,-76+6*step*gait,36-11*gait+2*breath,5*gait*step,
       .405+.03*gait,-.307+.05*gait+.012*breath,42];
-    let jump=0,used=1;
-    for(const l of m.layers)if(l.slot!=="move")used-=l.weight;
+    let jump=0,hammer=0,blades=0,lead=0,impact=0;
+    for(const l of m.layers){
+      if(l.slot==="move")continue;
+      if(l.slot==="e"||l.slot==="q")hammer+=l.weight;
+      else{
+        blades+=l.weight;
+        if(l.slot==="r")impact+=l.weight*ease((l.frame-66)/5.5)*(1-ease((l.frame-72)/5));
+        if(l.slot==="a"&&l.swing<3)lead+=(l.swing===1?1:-1)*l.weight;
+      }
+    }
+    let used=1-hammer-blades;
     const attacking=clamp(1-used),slide=.21*attacking;
     local.root[0]*=clamp(used);
     for(const l of m.layers){
@@ -189,7 +247,7 @@ export function titanRig(anchors,{parents,offsets,clips}){
       used+=l.weight;
       const weight=l.weight/used,clip=source[l.name];
       sample(take,clip,l.frame/(clip.length-1),1,false);
-      if(l.slot==="e"){
+      if(l.name==="Basic_Jump"){
         const lift=Math.max(0,take.root[2]-.03);
         jump+=lift*l.weight;
         take.root[2]-=lift;
@@ -206,8 +264,11 @@ export function titanRig(anchors,{parents,offsets,clips}){
       sample(local,source.Dead,f.fallPhase,fall,false);
       local.root[0]=local.root[1]=0;
     }
-    const draw=f.unarmed?0:ease(attacking/.82);
-    if(draw)for(const l of limbs)for(const {i,q} of l.joints)blend(local.rot[i],q,draw);
+    // Release one grip before taking the other, including interrupted casts.
+    const draw=f.unarmed?0:ease((hammer-blades)/.82);
+    const bladeDraw=f.unarmed?0:ease((blades-hammer)/.82);
+    const held=draw+bladeDraw;
+    if(held)for(const l of limbs)for(const {i,q} of l.joints)blend(local.rot[i],q,held);
     worldPose(local,parents,offsets,world);
     const {pos,rot}=world;
     // Rigid diagonal sling in chest space. Leave the running arms untouched.
@@ -216,11 +277,10 @@ export function titanRig(anchors,{parents,offsets,clips}){
     const backAxis=rotate(rot[spine],[-.72,0,.694]);
     const backEdge=rotate(rot[spine],[-.694,0,-.72]);
     let axis=backAxis,edge=backEdge,handle=back;
+    if(held>0&&held<1)for(const {arm,fore,hand} of limbs){
+      for(const j of [arm,fore,hand])take.rot[j]=rot[j].slice();
+    }
     if(draw){
-      const relaxed=draw<1;
-      if(relaxed)for(const {arm,fore,hand} of limbs){
-        for(const j of [arm,fore,hand])take.rot[j]=rot[j].slice();
-      }
       const shoulders=add(pos[ids.LeftArm],sub(pos[ids.RightArm],pos[ids.LeftArm]),.5);
       const heading=carry[1]*rad,gripYaw=carry[3]*rad,roll=carry[6]*rad;
       const front=[Math.sin(gripYaw),-Math.cos(gripYaw),0];
@@ -234,34 +294,45 @@ export function titanRig(anchors,{parents,offsets,clips}){
       // Pitch the head up at the grip, then re-solve both wrists together.
       let pitch=carry[2]*rad;
       for(let pass=0;pass<3;pass++){
-        axis=[Math.sin(heading)*Math.cos(pitch),-Math.cos(heading)*Math.cos(pitch),Math.sin(pitch)];
+        axis=direction(heading,pitch);
         edge=add(cross(axis,side).map(x=>-x*Math.cos(roll)),side,Math.sin(roll));
         handle=grip(world,limbs,add(desired,axis,slide),axis,front,slide);
         const bottom=handle[2]+1.12*axis[2]-.34*Math.abs(edge[2])-.108*Math.abs(Math.sin(roll));
         if(bottom>=-.947||pitch>=0)break;
         pitch+=(-.944-bottom)/(1.08+slide);
       }
-      if(relaxed){
+      if(draw<1){
         // Swing clear of the right shoulder and keep the socket orthonormal.
         const arc=Math.sin(Math.PI*draw);
         handle=add(add(back,sub(handle,back),draw),[-.43,0,.27],arc);
         axis=normal(add(add(backAxis,sub(axis,backAxis),draw),[0,0,.52],arc));
         edge=add(backEdge,sub(edge,backEdge),draw);
         edge=normal(add(edge,axis,-dot(edge,axis)));
-        for(const {arm,fore,hand,upperBind,lowerBind} of limbs){
-          for(const j of [arm,fore,hand])blend(rot[j],take.rot[j],1-draw);
-          pos[fore]=add(pos[arm],rotate(rot[arm],upperBind));
-          pos[hand]=add(pos[fore],rotate(rot[fore],lowerBind));
-        }
       }
-      for(const l of limbs)worldPose(local,parents,offsets,world,l.hand+1,l.hand+1+l.joints.length);
     }
-    pose.set([...edge,0,...cross(axis,edge),0,...axis,0,...handle,1],count*16);
+    storeWeapon(pose,count,{handle,axis,edge});
+    let socket=add(handle,axis,.95);
+    for(const [i,l] of limbs.entries()){
+      const blade=emberfang(world,l,carry,bladeDraw,lead,gait,impact);
+      storeWeapon(pose,count+1+i,blade);
+      if(bladeDraw&&i===(lead>0?1:0)){
+        const tip=add(blade.handle,blade.axis,bladeLength);
+        socket=add(socket,sub(tip,socket),bladeDraw);
+      }
+      if(!held)continue;
+      if(held<1){
+        const {arm,fore,hand,upperBind,lowerBind}=l;
+        for(const j of [arm,fore,hand])blend(rot[j],take.rot[j],1-held);
+        pos[fore]=add(pos[arm],rotate(rot[arm],upperBind));
+        pos[hand]=add(pos[fore],rotate(rot[fore],lowerBind));
+      }
+      worldPose(local,parents,offsets,world,l.hand+1,l.hand+1+l.joints.length);
+    }
     for(let i=0;i<count;i++)matrix(pose,16*i,rot[i],bind[i],pos[i]);
-    const socket=add(handle,axis,.95),[x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
+    const [x,y,z]=socket,c=Math.cos(a),s=Math.sin(a);
     const chest=pos[ids.Spine];
     const centre=[31.2*(s*chest[0]-c*chest[1]),31.2*(-.484*(c*chest[0]+s*chest[1])-.875*chest[2])];
-    return {pose,socket,centre,draw,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,cut:m.cut,
+    return {pose,socket,centre,draw,bladeDraw,leap:jump*.875*31.2/29,raise:m.raise,power:m.power,cut:m.cut,
       tip:{x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6}};
   };
 }

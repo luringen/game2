@@ -13,11 +13,14 @@ const strikes=[
   [combo,60,66.7,72,.084,.31],
   ["Attack",9,33,42,.16,.50]
 ];
+// Both breakers land on the same foot plant. Shipbreaker has no travel
+// and stretches the take to the longer server wind-up.
+const jump=["Basic_Jump",39,71.5,108];
 const casts={
   s:["Attack",24,33,39,.09,.31],
   q:[spin,1,29,39,.18,.44],
-  e:["Basic_Jump",39,71.5,108,.145,.49],
-  r:["Heavy_Hammer_Swing",0,46,55,.25,.57]
+  e:[...jump,.145,.49],
+  r:[...jump,.19,.63]
 };
 const rest={layers:[],cut:0,raise:0,power:0};
 function action(cast,t){
