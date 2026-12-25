@@ -344,6 +344,13 @@ export function heroEvent(g,m){
     if(f.isPlayer)sfx.playEffect("gather");
     return;
   }
+  if(m.kind==="firestormEcho"){
+    if(f){
+      f.firestormEchoAt=g.time;
+      if(f.isPlayer)sfx.playEffect("firestorm",.62,{offset:.08,fadeAt:.73});
+    }
+    return;
+  }
   if(m.kind==="firestorm"){
     if(f?.isPlayer)sfx.playEffect("firestorm");
     return;

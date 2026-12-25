@@ -189,6 +189,10 @@ for(const id of [remote.id,player.id]){
   heroEvent(g,{kind:"firestorm",look:"ember",id});
 }
 assert.deepEqual(heard.map(a=>a[1]),["firestorm"]);
+for(const id of [remote.id,player.id])heroEvent(g,{kind:"firestormEcho",look:"ember",id});
+assert.equal(player.firestormEchoAt,g.time);
+assert.equal(remote.firestormEchoAt,g.time);
+assert.deepEqual(heard.map(a=>a[1]),["firestorm","firestorm"]);
 player.hero.firestorm=7;
 sent.length=0;
 controls(g,player,()=>false,false,null,{secondaryTap:true},false);

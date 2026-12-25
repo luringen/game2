@@ -142,7 +142,7 @@ THUNDER_RADIUS = 128
 FIRESTORM_DURATION = 7
 FIRE_TWISTER_LAUNCHES = (0, 3)
 FIRE_TWISTER_FLIGHT, FIRE_TWISTER_HOLD, FIRE_TWISTER_RADIUS = .85, 3, 74
-FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
+FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 3
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
 SHADE_DURATION = 10
@@ -756,7 +756,7 @@ class Arena:
                     for i,delay in enumerate(FIRE_TWISTER_LAUNCHES):
                         phase=heading+i*pi
                         launch=now+delay
-                        zone=dict(p=p,slot="twister",phase=phase,launch=launch,mark=mark,x=p["x"],y=p["y"],
+                        zone=dict(p=p,slot="twister",phase=phase,launch=launch,second=i==1,mark=mark,x=p["x"],y=p["y"],
                                   goal=pos(target),r=FIRE_TWISTER_RADIUS,
                                   end=launch+FIRE_TWISTER_FLIGHT+FIRE_TWISTER_HOLD,
                                   next=launch+FIRE_TWISTER_FLIGHT+FIRE_TWISTER_TICK,hits=hits)
@@ -1394,6 +1394,8 @@ class Arena:
                 # Redirect from the current position without resetting damage or expiry.
                 z.update(start=pos(z),travel=self.now,flight=.45,offset=0)
             z["goal"]=pos(target)
+        if z["second"] and "preview" not in z:
+            self.emit("firestormEcho",id=p["id"],look="ember")
         z["target"]=target
         def center(t):
             age=max(0,t-z["travel"])

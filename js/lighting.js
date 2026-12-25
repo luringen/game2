@@ -322,7 +322,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
     if(rogue||ember){f.legYaw=0;f.reverseStep=false}
-    if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
+    if(ember)f.emberStart=f.cinderAt=f.breath=f.firestormEchoAt=undefined;
     f.stepSpeed=0;f.hipTrail=0;
     if(lord)f.legYaw=f.reverseStep=0;
     f.drive=f.bank=f.trailX=f.trailY=0;

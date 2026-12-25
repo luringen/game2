@@ -373,6 +373,9 @@ for(const [hero,profile] of Object.entries(profiles)){
     const mage=move({hero:{firestorm:6.6}},1,0);
     assert.ok(mage.socket[2]>.93,"R lifts the hand with the original casting take");
     const hands=handSockets(anchors);
+    const echo=move({firestormEchoAt:0,gait:1,runWeight:1},.14,0);
+    assert.ok(echo.leftHeat>1&&echo.leftHeat>echo.rightHeat);
+    assert.equal(move({firestormEchoAt:0},.65,0).leftHeat,0);
     const track={path:new Float32Array(40)};
     for(const angle of [0,Math.PI*.5,-Math.PI*.75]){
       const shot=move({firedAt:0,gunSlot:"a"},.07,angle);

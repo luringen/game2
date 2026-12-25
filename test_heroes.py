@@ -1294,7 +1294,7 @@ class Deathmatch(TestCase):
                 if self.now+1e-8>=z["launch"]+.85:
                     self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(z)),0)
             if frame in (17,77,137,209):
-                self.assertEqual(v["hp"],{17:500,77:380,137:260,209:260}[frame])
+                self.assertEqual(v["hp"],{17:500,77:464,137:428,209:428}[frame])
             v["y"]+=.5
             self.advance()
         self.assertFalse(self.sim.zones)
@@ -1307,7 +1307,7 @@ class Deathmatch(TestCase):
         p.update(look="ember")
         heroes.reset(p)
         self.sim.units.clear()
-        v.update(x=1400,hp=10)
+        v.update(x=1400,hp=3)
         self.hex.update(x=1200,hp=200)
         self.pearl.update(x=1410,hp=200)  # Closer but outside the camera.
         self.sim.cast(p,"r",0,fire_view=(900,900,1405,1500,1400,1220,.8))
@@ -1320,7 +1320,9 @@ class Deathmatch(TestCase):
         self.advance(11)
         self.assertEqual(heroes.pos(first),heroes.pos(self.hex))
         self.assertLess(self.hex["hp"],200)
-        self.advance(26)
+        with patch.object(self.sim,"emit") as emit:
+            self.advance(30)
+            self.assertEqual(sum(call.args[0]=="firestormEcho" for call in emit.call_args_list),1)
         self.assertIs(second["target"],self.hex)
         self.assertEqual(len(self.sim.zones),2)
 
