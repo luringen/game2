@@ -24,7 +24,7 @@ export const infernoFragment=`
 
 // Project a tapered whirl of rising flame, broad at its mouth, with
 // separate rising cinders and a ground wake at the server damage radius.
-export const twisterLifetime=3.45; // 0.45s flight + 3s tracking
+export const twisterLifetime=3.85; // 0.85s flight + 3s tracking
 export const twisterVertex=`
   float release=smoothstep(0.,1.2,age-(${twisterLifetime}-1.2));
   float grow=smoothstep(0.,.10,age);

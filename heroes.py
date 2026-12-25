@@ -141,7 +141,7 @@ PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 FIRESTORM_DURATION = 7
 FIRE_TWISTER_LAUNCHES = (0, 3)
-FIRE_TWISTER_FLIGHT, FIRE_TWISTER_HOLD, FIRE_TWISTER_RADIUS = .45, 3, 74
+FIRE_TWISTER_FLIGHT, FIRE_TWISTER_HOLD, FIRE_TWISTER_RADIUS = .85, 3, 74
 FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
@@ -1392,7 +1392,7 @@ class Arena:
         else:
             if "preview" in z and z["target"] is not target:
                 # Redirect from the current position without resetting damage or expiry.
-                z.update(start=pos(z),travel=self.now,flight=.22,offset=0)
+                z.update(start=pos(z),travel=self.now,flight=.45,offset=0)
             z["goal"]=pos(target)
         z["target"]=target
         def center(t):

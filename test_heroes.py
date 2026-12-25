@@ -1287,14 +1287,14 @@ class Deathmatch(TestCase):
         # The second flies while the first finishes.
         for frame in range(210):
             visible=self.sim.snapshot()["zones"]
-            self.assertEqual(len(visible),sum(i<=frame<i+69 for i in (0,60)))
+            self.assertEqual(len(visible),sum(i<=frame<i+77 for i in (0,60)))
             if frame in (0,60):
-                self.assertEqual(visible[-1][5],3.45)
+                self.assertEqual(visible[-1][5],3.85)
             for z in self.sim.zones:
-                if self.now+1e-8>=z["launch"]+.45:
+                if self.now+1e-8>=z["launch"]+.85:
                     self.assertAlmostEqual(heroes.dist(heroes.pos(v),heroes.pos(z)),0)
-            if frame in (9,69,129,209):
-                self.assertEqual(v["hp"],{9:500,69:380,129:260,209:260}[frame])
+            if frame in (17,77,137,209):
+                self.assertEqual(v["hp"],{17:500,77:380,137:260,209:260}[frame])
             v["y"]+=.5
             self.advance()
         self.assertFalse(self.sim.zones)
@@ -1313,14 +1313,14 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"r",0,fire_view=(900,900,1405,1500,1400,1220,.8))
         first,second=self.sim.zones
         end=first["end"]
-        self.advance(15)
+        self.advance(23)
         self.assertFalse(v["alive"])
         self.assertIs(first["target"],self.hex)
         self.assertEqual(first["end"],end)
-        self.advance(6)
+        self.advance(11)
         self.assertEqual(heroes.pos(first),heroes.pos(self.hex))
         self.assertLess(self.hex["hp"],200)
-        self.advance(39)
+        self.advance(26)
         self.assertIs(second["target"],self.hex)
         self.assertEqual(len(self.sim.zones),2)
 

@@ -15,7 +15,7 @@ const funnels=collect().fields.filter(s=>s.element==="twister");
 assert.equal(funnels.length,1);
 assert.equal(funnels[0].r,74);
 assert.equal(funnels[0].seed,3.713);
-assert.ok(Math.abs(funnels[0].age-3.35)<1e-6);
+assert.ok(Math.abs(funnels[0].age-3.75)<1e-6);
 assert.equal(funnels[0].x,131);
 g.time+=.025;
 assert.ok(Math.abs(collect().fields.find(s=>s.element==="twister").x-160.5)<.001);
