@@ -33,6 +33,17 @@ export function drawCorsair(c,f,t,flash){
   if(corsairPortrait.naturalWidth)c.drawImage(corsairPortrait,-36,-48,72,72);
   return {x:0,y:0};
 }
+export const roguePortrait=new Image();
+roguePortrait.src="img/rogue-face.png";
+let rogue,rogueLoad;
+export const rogueReady=()=>rogueLoad??=makeCaptain("rogue",{}).then(fn=>rogue=fn).catch(console.warn);
+export function drawRogue(c,f,t,flash){
+  if(rogue)return rogue(c,f,t,null,flash);
+  rogueReady();
+  if(roguePortrait.naturalWidth)c.drawImage(roguePortrait,-36,-48,72,72);
+  return {x:0,y:0};
+}
+
 export const emberPortrait=new Image();
 emberPortrait.src="img/ember-face.png";
 let ember;

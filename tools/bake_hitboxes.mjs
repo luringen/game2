@@ -5,7 +5,8 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
 
 const size=144, cell=2, origin=size/2, headings=16;
-const result={headings,bodies:{}};
+const only=process.argv[2];
+const result=only?JSON.parse(readFileSync(new URL("../hitboxes.json",import.meta.url))):{headings,bodies:{}};
 const world=1.32, scale=1.22*1.15*world;
 const area=size*size;
 const mask=new Uint8Array(area);
@@ -14,11 +15,11 @@ const distance=new Float32Array(area);
 function project(mesh,pose,a,modelScale){
   const {vertices,indices,xy}=mesh;
   const c=Math.cos(a),s=Math.sin(a);
-  for(let i=0,n=0;i<vertices.length;i+=24){
+  for(let i=0,n=0;i<vertices.length;i+=mesh.stride){
     const x=vertices.readInt16LE(i)/16384,y=vertices.readInt16LE(i+2)/16384,z=vertices.readInt16LE(i+4)/16384;
     let u=0,v=0,w=0;
     for(let j=0;j<4;j++){
-      const m=16*vertices[i+14+j],k=vertices[i+18+j]/255;
+      const m=16*vertices[i+14+j],k=mesh.stride===36?vertices.readFloatLE(i+20+4*j):vertices[i+18+j]/255;
       if(!k)continue;
       u+=k*(pose[m]*x+pose[m+4]*y+pose[m+8]*z+pose[m+12]);
       v+=k*(pose[m+1]*x+pose[m+5]*y+pose[m+9]*z+pose[m+13]);
@@ -60,11 +61,12 @@ function fit(){
   return discs;
 }
 
-for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"king",wraith:"wraith"})){
+for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"king",wraith:"wraith",rogue:"rogue"})){
+  if(only&&only!==key)continue;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
   const body=parts[0],profile=profiles[model],move=rigFor(anchors,profile,skeleton);
   const vertices=Buffer.from(body.vertices,"base64"),indices=Buffer.from(body.indices,"base64");
-  const mesh={vertices,indices,xy:new Float32Array(vertices.length/12)};
+  const mesh={vertices,indices,stride:body.floatWeights?36:24,xy:new Float32Array(vertices.length/12)};
   const poses=[[0,0],[1,0],[0,1],[-1,0],[0,-1]];
   if(profile.rifle){
     // The rifle shares the body mesh. Ignore its silhouette, just as we do
@@ -87,6 +89,9 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
+        if(profile.rogue){
+          f.legYaw=-y*1.48;
+        }
         if(special==="scope")f.hero={scope:5};
         if(special==="blaze")f.blazeLean=f.runWeight=1;
         const {pose}=move(f,stride/2.7,a);

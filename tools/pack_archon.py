@@ -1,11 +1,12 @@
-"""python -B tools/pack_archon.py <Voidstorm_animate.glb> <Voidstorm_texture_remesh_tri.glb>"""
+"""python -B tools/pack_archon.py <animated.glb> <textured.glb> [tempest|rogue]"""
 import json
 import sys
 
 from pack_sovereign import Glb, OUT, Rig, point
 
 
-def pack(animated, textured):
+def pack(animated, textured, hero="tempest"):
+    assert hero in ("tempest", "rogue")
     rig = Rig(animated)
     source = Glb(textured)
     # The animated export includes the remeshed material with the images
@@ -19,9 +20,9 @@ def pack(animated, textured):
     # Preserve the last frame even for non-looping clips such as Dead.
     clips = {a["name"]: rig.clip(a["name"], (0, None)) for a in rig.doc["animations"]}
     skeleton = dict(parents=rig.parents, clips=clips)
-    part = rig.body(float_weights=True)
+    part = rig.body(name=hero+"-body", float_weights=True)
     asset = dict(anchors=anchors, skeleton=skeleton, parts=[part])
-    (OUT / "tempest.json").write_text(json.dumps(asset, separators=(",", ":")) + "\n")
+    (OUT / (hero+".json")).write_text(json.dumps(asset, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

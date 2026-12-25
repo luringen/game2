@@ -293,7 +293,7 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
-  const tempest=f.look?.key==="jarl";
+  const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -321,6 +321,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
+    if(rogue){f.legYaw=0;f.reverseStep=false}
     f.stepSpeed=0;f.hipTrail=0;
     if(lord){
       f.deckContact=null;
@@ -353,7 +354,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Convert rendered deck travel into the actor's foreshortened plane.
   // Follow the feet while running, then face the cursor for the strike.
   const travel=lord&&d>dt*4?Math.atan2(dy/.484,dx):a;
-  const aim=f.look?.key==="wraith"&&time-f.spinAt<.4?f.spinAim??a:
+  const focused=rogue&&f.veilCast&&time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel+.09;
+  const aim=focused?f.veilCast.a:f.look?.key==="wraith"&&time-f.spinAt<.4?f.spinAim??a:
     f.look?.key==="wraith"&&time-f.swordAt<.26?f.swordAim:exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
     hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):travel;
@@ -409,13 +411,26 @@ export function animateCrew(f,dt,time,zoom=.8){
     const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
     // Voidstorm's left toe travels .58 units over running frames 6..9
     // and .79 over walking frames 10..22. Project deck travel accordingly.
-    const length=tempest?scale*(2.04+1.63*f.runWeight):
+    const length=rogue?scale*(1.8+2*f.runWeight):tempest?scale*(2.04+1.63*f.runWeight):
       king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
     let strideTravel=pace;
-    if(tempest){
+    if(tempest||rogue){
       const direction=Math.atan2(y/.484,x),relative=facing-direction;
-      f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
-      f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
+      // Change the clock's sign instead of jumping to another phase. Use
+      // hysteresis about broadside so a small reticle motion can't flip legs.
+      if(rogue){
+        if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
+        const sign=f.reverseStep?-1:1;
+        const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));
+        f.legYaw=approach(f.legYaw,d>dt*4?Math.max(-1.48,Math.min(1.48,yaw)):0);
+      }else{
+        f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
+        f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
+      }
+      if(!air&&!f.grapple)strideTravel=Math.min(speed*Math.hypot(x,y/.484),f.dodgeT>0?525:700)*dt;
+      if(rogue&&f.reverseStep)strideTravel*=-1;
+    }
+    if(tempest){
       const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;
       if(busy&&f.archonRest>=9)f.restFade={at:f.archonRest,weight:1};
       f.archonRest=busy?0:(f.archonRest||0)+dt;
@@ -423,7 +438,6 @@ export function animateCrew(f,dt,time,zoom=.8){
         f.restFade.weight*=Math.exp(-dt*30);
         if(f.restFade.weight<.004)f.restFade=null;
       }
-      if(!air&&!f.grapple)strideTravel=Math.min(speed*Math.hypot(x,y/.484),f.dodgeT>0?525:700)*dt;
     }
     f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
     if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);

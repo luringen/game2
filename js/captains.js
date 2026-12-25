@@ -58,7 +58,7 @@ void drape(inout vec3 p,vec3 bindPos){
     }
   }
 }`;
-const vertex=largeRig=>`#version 300 es
+const vertex=(largeRig,coat)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -75,7 +75,7 @@ out vec3 rest;
 uniform float handJoint;
 out float handWeight;
 uniform vec2 storm;
-${largeRig?coatConstraints:""}
+${coat?coatConstraints:""}
 
 void main(){
   mat4 skin=mat4(0.);
@@ -90,7 +90,7 @@ void main(){
     local+=w*vec3(.026*sin(phase),.021*cos(phase),.018*sin(phase*.8));
   }
   vec3 p=(skin*vec4(local,1.)).xyz;
-  ${largeRig?"if(storm.y==0.)drape(p,local);":""}
+  ${coat?"if(storm.y==0.)drape(p,local);":""}
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
@@ -109,6 +109,7 @@ in vec3 world;
 in vec3 rest;
 in float handWeight;
 uniform vec2 storm;
+uniform vec2 veil;
 uniform bool materials,blood,phased;
 uniform int tempestForm;
 uniform float shadowform;
@@ -152,7 +153,22 @@ void main(){
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
-  if(storm.y==1.){
+  if(storm.y==7.){
+    float t=storm.x;
+    float w=sin(9.*rest.x+4.*sin(7.*rest.y+2.*t)+13.*rest.z-5.*t);
+    float field=.51+.19*w+.16*sin(24.*rest.z+7.*rest.x+3.*t+w*2.)+.13*cos(34.*rest.y-31.*rest.x+w);
+    if(veil.y>0. && field<veil.y)discard;
+    vec3 cyan=vec3(.11,1.35,1.08),iris=vec3(.65,.17,1.4);
+    float jewel=smoothstep(.04,.31,max(base.b,base.g)-base.r);
+    float value=dot(base,vec3(.26,.55,.19));
+    vec3 fabric=mix(vec3(.64,.55,.93),vec3(1.08,.99,1.06),smoothstep(.15,.55,key));
+    lit=base*fabric*(.62+.54*smoothstep(-.5,.7,key))+glint*mix(vec3(.14),base,rm.y);
+    lit+=jewel*value*(.35+.32*field+light.y)*mix(iris,cyan,smoothstep(.0,.25,base.g-base.r));
+    lit+=rim*mix(iris,cyan,smoothstep(-.55,.65,N.x))*(.21+.34*light.y);
+    vec3 shadow=vec3(.046,.012,.09)+iris*(value*.4+rim*(.55+field*.43))+.34*cyan*pow(rim,3.);
+    lit=mix(lit,shadow,veil.x);
+    if(veil.y>0.)lit+=mix(iris,cyan,field)*(1.-smoothstep(.0,.082,field-veil.y));
+  }else if(storm.y==1.){
     // The exported mask is packed into the chroma of the colour atlas.
     // Combine with metalness to keep the engraved fittings off the skin.
     float x=abs(rest.x),z=rest.z,t=storm.x;
@@ -417,16 +433,17 @@ export async function makeCaptain(hero,game){
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
-  const program=link(gl,vertex(profile.warlord),fragment);
+  const large=profile.warlord||profile.rogue;
+  const program=link(gl,vertex(large,profile.warlord),fragment);
   // The full SmartRig and both blade sockets exceed the portable vertex
   // uniform limit. One 8.125 KiB block fits even WebGL2's minimum size.
-  const palette=profile.warlord?gl.createBuffer():null;
+  const palette=large?gl.createBuffer():null;
   if(palette){
     gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
     gl.bufferData(gl.UNIFORM_BUFFER,130*64,gl.DYNAMIC_DRAW);
   }
-  const pass=portraitPass(gl,canvas.width,program,hero==="tempest");
+  const pass=portraitPass(gl,canvas.width,program,hero==="tempest"||profile.rogue);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
@@ -477,6 +494,7 @@ export async function makeCaptain(hero,game){
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
+  const veil=profile.rogue&&gl.getUniformLocation(program,"veil");
   const storm=gl.getUniformLocation(program,"storm");
   const formLocation=gl.getUniformLocation(program,"tempestForm");
   const materials=gl.getUniformLocation(program,"materials");
@@ -486,7 +504,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.wraith?(p.weapon?-4:-5):profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.rogue?7:profile.wraith?(p.weapon?-4:-5):profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -557,6 +575,7 @@ export async function makeCaptain(hero,game){
       else gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
+      if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
       if(form)gl.uniform1i(formLocation,form.id);
       if(enchant){
         gl.uniform1i(blood,f.hero?.blood>0?1:0);
@@ -603,7 +622,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
+    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
     if((ghost||form)&&glide<1&&!leap&&!depth&&!f.airborne&&!f.hero?.flight&&!f.hero?.wrath&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);

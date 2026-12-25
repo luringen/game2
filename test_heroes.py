@@ -385,7 +385,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"wraith":"r","king":"","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"r"}.get(key,"qer")
+                locked={"wraith":"r","king":"","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"r","rogue":""}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -1284,8 +1284,8 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","wraith"))
-        expected.update(("rift","ember","corsair","king","wraith"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","wraith","rogue"))
+        expected.update(("rift","ember","corsair","king","wraith","rogue"))
         self.assertEqual(set(heroes.KITS),expected)
 
     def test_king_ruby_shot(self):
@@ -2065,7 +2065,7 @@ class Deathmatch(TestCase):
             self.assertNotIn("a",p["cd"])
             self.sim.cast(p,"a",0)
             self.sim.cast(p,"a",0)
-            self.assertEqual(len(self.sim.shots)+len(self.sim.zones)+bool(p.get("blade")),1)
+            self.assertEqual(len(self.sim.shots)+len(self.sim.zones)+bool(p.get("blade") or p.get("veil_action")),1)
             hud=heroes.public(p,self.now)
             self.assertEqual(hud["cds"][0],hud["m1Max"])
             self.assertEqual(hud["sniper"],0)

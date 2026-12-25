@@ -1,5 +1,11 @@
 // Q, E, R and optional movement. Each entry is [name, description, cooldown, icon].
 export const arsenal = {
+  "rogue":[
+    ["Shadow Repulsion","Repel one enemy within 170 for 16 damage and a 1s stun. Backflip 185 away.",8,"repulse"],
+    ["Shadow Clone","Leave a double for 8s. It targets the nearest visible enemy with Phantom Shot. Recast to teleport to it.",14,"double"],
+    ["Phantom Ambush","Leap to a targeted enemy within 570. Strike for 70% of their maximum HP.",45,"ambush"],
+    ["Shadow Flash","Blink 220 units in the aimed direction. Stops at cover.",7,"flash"]
+  ],
   "wraith":[
     ["Soul Feast","Consume all Fury to heal up to 45 HP after 0.2s.",10,"feast"],
     ["Phantom Cyclone","Spin forward for 0.4s. Hit each enemy once for 24 base damage. M1 hits refund 0.5s.",8,"vortex"],

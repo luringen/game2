@@ -106,7 +106,7 @@
   width:100%;min-height:1.9em;font-size:max(11px,calc(.023 * var(--panel)));
   color:#e4ddda;background:#0b0b0ff5;border-top:1px solid #43414b;
 }
-#pirate-choice [data-pirate=king] span {font-size:max(10px,calc(.0187 * var(--panel)));min-height:2.24em}
+#pirate-choice :is([data-pirate=king],[data-pirate=rogue]) span {font-size:max(10px,calc(.0187 * var(--panel)));min-height:2.24em}
 #lobby [data-pirate]:enabled:hover {border-color:var(--gem)}
 #lobby [data-pirate][aria-pressed=true] {
   border-color:color-mix(in srgb,var(--gem),white 47%);

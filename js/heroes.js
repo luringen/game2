@@ -1,3 +1,4 @@
+import {syncVeil,veilEvent} from "./veil-state.js";
 import {hall} from "./grand-hall.js";
 import {beginReaverCast} from "./warlord.js";
 import {arsenal} from "./skillbook.js";
@@ -30,6 +31,8 @@ kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread C
   slashHelp:"15 base damage. Every third hit strikes for 160%. +10 Fury per swing that lands.",
   curseHelp:"Curse nearby enemies for 3s. Retreating slows them by 35%.",
   skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
+kits.rogue={color:"#a476ff",gun:"pistol",basic:"Shadow Bolt",secondary:"Phantom Shot",hz:206,
+  move:arsenal.rogue[3],skills:arsenal.rogue.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===0?16:0,0,cd,art])};
 kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Shot",secondary:"Dark Matter",hz:165,
   move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[0,35,44][i],0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
@@ -59,6 +62,7 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  if(p.look==="rogue")syncVeil(g,f,p,prev);
   if(phase==="play"&&p.hero.harbor)campaignProgress(g,f,p);
   if(p.look==="wraith"){
     if(p.hero.spin&&!prev?.spin)f.spinAt=g.time-.4+p.hero.spin;
@@ -188,14 +192,42 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.08;
     }
   }
-  if(!h.spin&&!f.queuedBlade&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
+  // Don't lose a single button press to a held Shadow Bolt or a pending
+  // release. Keep its original world target even if the caster is strafing.
+  let prioritise=false;
+  if(key==="rogue"){
+    const secondary=mouse.secondaryTap||touch?.taps.has("Mouse2");
+    let action=secondary?"s":null;
+    for(const slot of ["q","e","r"]){
+      const down=pressed("Key"+slot.toUpperCase());
+      if(down&&!f["held"+slot]){
+        if(slot==="e"&&interact&&!h.double)g.tryUse(f);
+        else action=slot;
+      }
+      f["held"+slot]=down;
+    }
+    const point=action==="s"?mouse.secondaryPoint||cursor:cursor;
+    if(action)f.queuedVeil={slot:action,until:g.time+.33,point:touch?null:point};
+    if(f.queuedVeil&&f.queuedVeil.until<g.time)f.queuedVeil=null;
+    const cast=f.veilCast;
+    const busy=cast&&g.time-cast.at<cast.wind+cast.travel&&cast.slot!=="e";
+    prioritise=busy||!!f.queuedVeil;
+    if(f.queuedVeil&&!busy){
+      const {slot,point}=f.queuedVeil;
+      if(point)send(slot,Math.atan2(point.y-f.y,point.x-f.x),Math.hypot(point.y-f.y,point.x-f.x));
+      else send(slot);
+      f.queuedVeil=null;
+      f.primaryRetry=g.time+.085;
+    }
+  }
+  if(!prioritise&&!h.spin&&!f.queuedBlade&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
     send(h.scope?"round":"a",angle,range);
     f.primaryRetry=g.time+.11;
   }
-  if(h.scope){f.vector=null;return}
+  if(h.scope||key==="rogue"){f.vector=null;return}
   if(key!=="wraith"&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
@@ -235,6 +267,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
+  if(m.kind?.startsWith("veil"))return veilEvent(g,f,m);
   if(m.kind==="bounty"){
     if(f&&g.port)bounty(g,f,m);
     return;

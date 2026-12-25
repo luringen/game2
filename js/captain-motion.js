@@ -1,3 +1,4 @@
+import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
 import {kingRun} from "./king-run.js";
 import {twinRig} from "./twinblades.js";
@@ -71,6 +72,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
+  rogue:{locomotion:"rogue",rogue:true},
   wraith:{locomotion:"ground",wraith:true,bodyScale:1},
   king:{locomotion:"ground",pistol:true},
   corsair:{locomotion:"ground",rifle:true},
@@ -203,6 +205,7 @@ export function shadowGlide(f,t){
 export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
+  if(profile.rogue)return rogueRig(anchors,skeleton);
   if(profile.warlord)return twinRig(anchors,skeleton);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;

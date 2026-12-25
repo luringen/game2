@@ -12,6 +12,7 @@ import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
+import {travelOffset} from "./veil-state.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {battleText,trailDamage} from "./campaign-feedback.js";
 import {battleArt,weaponArt,prepareBattle} from "./battle.js";
@@ -1909,7 +1910,7 @@ export class Game {
     const x=this.port?p.x:Math.round(p.x),y=this.port?p.y:Math.round(p.y);
     this.sentStates[seq%32]={seq,at:performance.now(),x,y,seat:p.seat,scene:this.room};
     this.net.send({
-      t: "state",seq, life:p.life,voyage:this.port?.revision,
+      t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,
       x,y,
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
@@ -2083,7 +2084,7 @@ export class Game {
     const transition=next!==this.phaseName||crossing;
     if(crossing){
       this.campaignText=null;
-      this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];
+      this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];this.veils=[];
     }
     const seen = new Set();
     for (const p of msg.players || []) {
@@ -2278,7 +2279,7 @@ export class Game {
     if (msg.match) this.applyServerMatch(msg.match);
     if (msg.packs) this.applyPacks(msg.packs);
     if (this.place !== prevPlace && this.player) {
-      this.heroFX=[];
+      this.heroFX=[];this.veils=[];
       this.range=null;this.effects=[];
       this.bullets = [];
       this.grenades = [];
@@ -3022,7 +3023,7 @@ export class Game {
   }
 
   fireGrapple(f) {
-    if(f.look.key==="king"){
+    if(f.look.key==="king"||f.look.key==="rogue"){
       if(f.dodgeT>0)return;
       const {mouse,touch}=this.input;
       const point=touch?null:this.screenToWorld(mouse.cssX,mouse.cssY);
@@ -3640,6 +3641,7 @@ export class Game {
       const cover=this.grounded&&this.maskKraken?.(ctx,f);
       ctx.save();
       if(this.port?.locked)liftPirate(ctx,this,f);
+      if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
       f.matterLight=matterLight(this,f);

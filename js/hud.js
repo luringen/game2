@@ -1,5 +1,5 @@
 import {inPractice} from "./map.js";
-import {wraithPortrait,kingPortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {wraithPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -16,6 +16,12 @@ import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
+  shadebolt:"M2 21L11 7Q15 1 22 2Q23 10 17 13ZM9 13L18 6M2 15L5 10M10 22L15 19",
+  phantom:"M1 18L11 4Q19 0 22 9Q22 14 17 16L5 22L9 16ZM11 11L16 6L18 11L13 14ZM3 10L7 5",
+  repulse:"M2 12L8 6M2 12L8 18M22 12L16 6M22 12L16 18M12 3L15 12L12 21L9 12Z",
+  double:"M2 16L4 7L9 3L14 7L16 16L9 21ZM6 12L8 13M12 12L10 13M13 3L18 5L22 15L17 20",
+  ambush:"M2 22L10 10Q16 3 22 2Q20 9 14 14ZM3 13L11 21M2 8L9 2M16 21L22 15",
+  flash:"M2 7L8 5L14 12L8 19L2 17L7 12ZM13 3L22 12L13 21",
   unbound:"M5 5L19 19M19 5L5 19",
   ruby:"M3 9H15Q20 9 22 12Q20 15 15 15H3ZM7 9V15M14 9V15M1 6H9M2 18H7",
   prison:"M2 7L7 3H17L22 7V17L17 21H7L2 17ZM2 7L7 11H17L22 7M7 11V21M17 11V21M12 14V18M12 3V7",
@@ -76,6 +82,7 @@ const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
   if(r.look.key==="wraith"&&wraithPortrait.naturalWidth)return wraithPortrait;
+  if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
   if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
@@ -155,6 +162,7 @@ export function abilities(h){
     icon:scope?"scope":wraith?"blade":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
+  if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"shadebolt",desc:"12 damage · 880 range · 0.42s",max:.42});
   if(rift&&cd>0&&cd<=state?.m1Recovery)list.at(-1).recast="RELOAD";
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
@@ -164,6 +172,10 @@ export function abilities(h){
     const max=delay||1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
+    if(i===1&&state?.double){
+      const left=Math.max(0,state.double[3]-elapsed);
+      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/8,recast:"RETURN"});
+    }
     if(i===2&&state?.darkfall){
       const left=Math.max(0,state.darkfall-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
@@ -191,6 +203,7 @@ export function abilities(h){
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
   if(wraith)Object.assign(list.at(-1),{name:k.secondary,desc:k.curseHelp,icon:"dread",max:12});
   else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
+  if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"phantom",desc:"Charge for 0.26s · 32 damage · 1100 range · 2.8s"});
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -227,7 +240,7 @@ export function abilities(h){
 }
 let scene,sceneKey;
 function crewArt(look){
-  if(look.key==="wraith"||look.key==="king"||look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
+  if(look.key==="rogue"||look.key==="wraith"||look.key==="king"||look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
   if(!look.name)return;
   if(sceneKey!==look.key){
     sceneKey=look.key;
@@ -278,7 +291,7 @@ function vitals(c,h,w,art){
   label(c,"Lv "+(f.level||1),143,54,18,gold,48);
   label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
   c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
-  if(f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
+  if(f.look.key==="rogue"||f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
   else if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
   else c.drawImage(portraitArt(f),32,22,66,66);
   c.restore();
@@ -305,6 +318,7 @@ function lobbyTitle(c,w){
 // surrounds once instead of building gradients and bloom every frame.
 const medallions=new Map();
 export function skillArt(c,a,i,x,y,hero,col){
+  if(hero==="rogue"&&!a.locked)col=i===1||i===4?"#51f8df":"#b58aff";
   if(hero==="wick"&&!a.locked)col=kits.wick.color;
   if(hero==="jarl"&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
   const key=a.icon||a.id;

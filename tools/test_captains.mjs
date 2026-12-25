@@ -11,7 +11,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.casting||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.rogue||profile.casting||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -34,6 +34,39 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  if(profile.rogue){
+    assert.equal(joints,88);
+    assert.ok(parts[0].floatWeights);
+    const f={look:{key:"rogue"},x:0,y:0,frameX:0,frameY:0,angle:0};
+    for(const fps of [30,60,120]){
+      for(let d=0;d<8;d++){
+        const a=d*Math.PI/4;
+        for(let frame=0;frame<fps;frame++){
+          f.frameX=f.x;f.frameY=f.y;
+          const sign=frame<fps*.6?1:frame<fps*.8?-1:0;
+          f.x+=Math.cos(a)*sign*325/fps;f.y+=Math.sin(a)*sign*325/fps;
+          animateCrew(f,1/fps,frame/fps,.8);
+          const {pose,tip}=move(f,frame/fps,f.visualAim);
+          assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
+        }
+      }
+    }
+    // Spell overlays must not replace the running legs during either shot.
+    for(const [slot,wind,travel] of [["a",.085,0],["s",.26,0],["q",.09,.46],["r",.19,.235],["e",.14,0]]){
+      const f={gait:1,runWeight:1,stride:1.41};
+      const reference=move(f,0,0).pose.slice();
+      f.veilCast={slot,wind,travel,at:0};
+      for(let frame=0;frame<=60;frame++){
+        const {pose,tip,dissolve}=move(f,frame/60,0);
+        assert.ok(pose.every(Number.isFinite)&&dissolve>=0&&dissolve<=1);
+        assert.ok(Number.isFinite(tip.x+tip.y));
+        if(!travel)assert.deepEqual(pose.slice(index("LeftUpLeg")),reference.slice(index("LeftUpLeg")));
+        if(frame===60)assert.deepEqual(pose,reference);
+      }
+    }
+    console.log(hero,"OK");
+    continue;
+  }
   if(profile.warlord){
     checkWarrior(anchors,skeleton,parts,move);
     console.log(hero,"OK");

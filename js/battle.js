@@ -1,6 +1,7 @@
 import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
+import {prepareVeil,drawVeil} from "./veil-art.js";
 import {drawEffects,drawShadows} from "./spell-vfx.js";
 import {collectElements} from "./elements.js";
 import {releaseTime} from "./sovereign.js";
@@ -169,7 +170,13 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   // Only bridge the first snapshot. Never change server hit detection or
   // drag an older round along with a moving shooter.
   const source=g.fighters.find(f=>f.id===owner);
-  if(source&&key==="jarl"&&(slot==="a"||slot==="r"||slot==="gale")){
+  if(source&&key==="rogue"){
+    const event=g.veils?.find(e=>e.shot===id);
+    if(event?.origin){
+      const k=Math.max(0,1-(g.time-event.at)/.09)**2;
+      x+=(event.origin.x-x)*k;y+=(event.origin.y-y)*k;
+    }
+  }else if(source&&key==="jarl"&&(slot==="a"||slot==="r"||slot==="gale")){
     const launch=source.launches?.find(m=>m.id===id);
     const age=g.time-launch?.at;
     if(age<releaseTime[slot]+.055&&!launch.origin)return;
@@ -229,6 +236,7 @@ export function prepareBattle(g,view){
   if(!g.battle){g.elements=null;return}
   g.elements=collectElements(g,view,positionShot,beamLive,breathDuration);
   g.matter.lights.push(...g.elements.lights);
+  prepareVeil(g,view,positionShot);
 }
 
 export function visibleShots(g){
@@ -658,7 +666,8 @@ export function battleArt(c,g,view){
   // Sort just the visible pirates by their feet, never the network snapshot.
   visiblePirates.sort((a,b)=>a[3]-b[3]);
   for(const u of visiblePirates)inhabitant(c,u,t,g);
-  for(const s of b.shots)if(s[2]!=="wick"&&s[2]!=="jarl"&&!isMatter(s))shot(c,s,g,t);
+  const veil=drawVeil(c,g,view);
+  for(const s of b.shots)if(!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&s[2]!=="jarl"&&!isMatter(s))shot(c,s,g,t);
   drawMatter(c,g);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){

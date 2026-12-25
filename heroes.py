@@ -1,7 +1,7 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
 import random
-import spells, arcana, hitboxes
+import spells, arcana, hitboxes, rogue
 from locomotion import CREW, Neighbours, advance, turn
 from collections import deque
 from pathlib import Path
@@ -13,6 +13,7 @@ KITS = {
     "king": (116,"pistol",8),
     "corsair": (116,"pistol",8),
     "ember": (116,"pistol",8),
+    "rogue": (110,"pistol",14),
     "wick": (112,"pistol",8),
     "rook": (136,"shell",13),
     "hex": (110,"arc",10),
@@ -86,6 +87,8 @@ def rewind_wait(p,now):
     return max(0,history[0][0]+REWIND_SECONDS-now) if history else REWIND_SECONDS
 
 def clear_darkness(p):
+    rogue.clear(p)
+    p.pop("repelled",None)
     dive=p.pop("dive",None)
     if dive and p.get("root")==dive["end"]:p["root"]=0
     p.pop("step_end",None)
@@ -119,7 +122,7 @@ def cap(p):
 
 
 # Add pirate keys here as their Q/E/R kits are approved again.
-ACTIVE_KITS = {"rift","wick","king"}
+ACTIVE_KITS = {"rift","wick","king","rogue"}
 
 def rank(p,slot):
     if p["look"]=="wraith":return int(slot in ("a","s","q","e","dash","hook"))
@@ -142,6 +145,7 @@ SHADE_INTERVAL, SHADE_BOUNCES, SHADE_REACH = .2, 3, 340
 STEP_WINDOW, STEP_LOCK, DIVE_LEG = 2, .5, .2
 
 def spec(p,slot):
+    if p["look"]=="rogue" and slot in rogue.KIT:return rogue.KIT[slot]
     if p["look"]=="wraith" and slot in WRAITH:return WRAITH[slot]
     if p["look"]=="king":
         if slot=="a":return 9,.7,850
@@ -206,7 +210,9 @@ def storm_planted(p,now):
     return p.get("look")=="jarl" and p.get("storm_plant_end",0)>now+1e-6
 
 def stationary(p,now):
-    return bool(p.get("dive")) or scoped(p,now) or channeling(p,now) or storm_planted(p,now)
+    jump=p.get("veil_action")
+    return bool(p.get("dive") or (jump and jump["cue"]["travel"]) or scoped(p,now)
+                or channeling(p,now) or storm_planted(p,now))
 
 def slow_factor(p,now):
     if p.get("caged"):return .60
@@ -252,7 +258,7 @@ def public(p,now):
               beamLength=round(p["beam_length"])) if channeling(p,now) else {}
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
-    darkness={}
+    darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
     if p["look"]=="jarl":
         darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
         if storm_planted(p,now):darkness["plant"]=True
@@ -400,7 +406,7 @@ class Arena:
                               a=v["a"],streak=p["training_streak"],combo=p["training_combo"])
             else:
                 # Campaign progression only affects damage dealt to crews.
-                if self.port and p.get("harbor"):
+                if self.port and p.get("harbor") and slot!="ambush":
                     damage=round(damage*(1+(p["level"]-1)*CAMPAIGN["damagePerLevel"]))
                 if draining(p,now):
                     self.api.apply_lifesteal(self.room,p,min(damage,v["hp"]),now)
@@ -461,9 +467,12 @@ class Arena:
         for v in self.units:
             v.update(caught=None,wind=0)
             v.pop("wick_hook",None)
+            v.pop("repelled",None)
         for p in self.room["players"].values():
             for name in ("dive","darkfall","primary_burst","disorient","pull","step_end","wick_hook","rift_chain"):
                 p.pop(name,None)
+            rogue.clear(p)
+            p.pop("repelled",None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
                      hook_until=0,dash_end=0,dodge=False,jump_until=0,rift_busy=0,root=0,
@@ -651,6 +660,10 @@ class Arena:
             if p.get("stun_end",0)>now or p["dash_end"]>now or p["hook_until"]>now:return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
+        if key=="rogue":
+            if slot=="dash":
+                if p.get("veil_action"):return
+            else:return rogue.cast(self,p,slot,a,d)
         if key=="rift" and slot=="move":slot="dash"
         again=arcana.cast_again(p,slot)
         if again:
@@ -1115,6 +1128,7 @@ class Arena:
             return self.magic.advance(b,dt)
         p,a=b["p"],b["a"]
         candidates=self.targets(p)
+        if "first_dt" in b:dt=min(dt,b.pop("first_dt"))
         duration=b["speed"]*dt
         extra=0
         if "muzzle" in b:
@@ -1190,6 +1204,8 @@ class Arena:
                     health=v["cap"] if v.get("npc") else cap(v)
                     damage=(health*7+5)//10
                 landed=self.hit(p,v,damage,b["slot"],a)
+                if landed and b["slot"] in ("shadebolt","phantom"):
+                    self.emit("veilHit",id=p["id"],slot=b["slot"],x=x,y=y,a=a)
                 if landed and b.get("bounces"):
                     b["hits"].add(v["id"])
                     nearby=(u for u in self.targets(p) if u.get("npc") and u["id"] not in b["hits"]
@@ -1403,12 +1419,14 @@ class Arena:
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
             if "primary_burst" in p:self.primary_burst(p)
+            if p["look"]=="rogue":rogue.tick(self,p,cap,disoriented)
             if p["look"]=="king":self.king_tick(p)
             if p.get("tempest_form")==TEMPEST_BLUE:self.blue_regen(p)
             if not p.get("bot"):p["dodge"]=now<p["dash_end"]
             if p["look"]=="wraith":self.wraith_tick(p,dt)
         units=() if self.port and self.port.boarded else self.units
         for v in [*self.room["players"].values(),*units]:
+            if "repelled" in v:rogue.recoil(self,v)
             if "disorient" in v:self.stagger(v)
             if not v.get("caught"):continue
             owner,start,previous=v["caught"]

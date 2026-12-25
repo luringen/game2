@@ -1,0 +1,208 @@
+"""Shadowstep Rogue. The server owns targeting, movement, clone and release clocks."""
+from math import cos, sin, pi, dist, ceil
+from arcana import skill, xy, point, angle, stop
+
+KIT = {"a": (12, .42, 880), "s": (32, 2.8, 1100)}
+for slot, damage, reach in (("q",16,170), ("e",0,0), ("r",70,570), ("move",0,220)):
+    KIT[slot] = (damage, skill("rogue",slot)[2], reach)
+# Time until release, travel duration. Shots allow normal movement while casting.
+TIMING = {"a":(.085,0), "s":(.26,0), "q":(.09,.46), "r":(.19,.235)}
+CLONE_LIFE = 8
+
+
+def clear(p):
+    p.pop("double",None)
+    action=p.pop("veil_action",None)
+    if action and p.get("root")==action["end"]:
+        p["root"]=0
+
+
+def public(p,now):
+    info={"veilStep":p.get("veil_step",0)}
+    if p["alive"] and (clone:=p.get("double")) and clone["end"]>now:
+        info["double"]=[clone["x"],clone["y"],round(clone["a"],4),round(clone["end"]-now,3)]
+    if (action:=p.get("veil_action")) and action["end"]>now:
+        info["veil"]={**action["cue"],"age":round(now-action["start"],3)}
+    return info
+
+
+def visible(sim,origin,target):
+    return sim.api.clear_shot(sim.room,origin,target) and not sim.magic.crossed(origin,target,0)
+
+
+def choose(sim,p,origin,reach,aim=None):
+    """Choose one legal enemy. Player casts favour the cursor, doubles use proximity."""
+    best=None
+    score=float("inf")
+    for v in sim.targets(p):
+        if sim.api.allies(p,v):continue
+        pos=xy(v)
+        if dist(origin,pos)>reach:continue
+        d=dist(aim if aim is not None else origin,pos)
+        if d<score and visible(sim,origin,pos):
+            best,score=v,d
+    return best
+
+
+def sweep(sim,origin,a,length):
+    last=origin
+    for i in range(1,ceil(length/5)+1):
+        end=point(origin,a,min(i*5,length))
+        if not sim.valid_gate(*end) or sim.magic.crossed(last,end,19):break
+        last=end
+    return last
+
+
+def expire(sim,p):
+    clone=p.pop("double",None)
+    if clone:
+        sim.emit("veilFade",id=p["id"],x=clone["x"],y=clone["y"],a=clone["a"])
+
+
+def blink(sim,p,slot,dest,a):
+    x,y=xy(p)
+    p.pop("seat",None)
+    p.update(x=dest[0],y=dest[1],last_pos=dest,travel=0,rope=None,hook_until=0)
+    p["veil_step"]=p.get("veil_step",0)+1
+    sim.previous_targets.pop(p["id"],None)
+    sim.emit("veilBlink",id=p["id"],slot=slot,x=x,y=y,tx=dest[0],ty=dest[1],a=a,step=p["veil_step"])
+
+
+def cast(sim,p,slot,a,d):
+    now=sim.now
+    if (slot not in KIT or (p.get("veil_action") and slot!="move") or p.get("caught") or p.get("dodge")
+            or now<p.get("stun_end",0) or p.get("pull")):return
+    damage,cd,reach=KIT[slot]
+    origin=xy(p)
+    if p.get("double") and p["double"]["end"]<=now:expire(sim,p)
+    if slot=="e" and (clone:=p.get("double")):
+        dest=xy(clone)
+        if not sim.valid_gate(*dest) or sim.magic.crossed(origin,dest,19):return
+        expire(sim,p)
+        blink(sim,p,"e",dest,a)
+        return
+    if now<p["cd"].get(slot,0):return
+    if slot=="move":
+        dest=sweep(sim,origin,a,reach)
+        if dist(origin,dest)<2:return
+        if p.pop("veil_action",None):sim.emit("veilCancel",id=p["id"])
+        blink(sim,p,slot,dest,a)
+    elif slot=="e":
+        p["double"]=dict(x=origin[0],y=origin[1],a=a,end=now+CLONE_LIFE)
+        sim.emit("veilCopy",id=p["id"],x=origin[0],y=origin[1],a=a)
+    else:
+        wait,travel=TIMING[slot]
+        target=None
+        dest=origin
+        if slot in ("q","r"):
+            aim=point(origin,a,max(0,min(reach,d)))
+            target=choose(sim,p,origin,reach,aim)
+            if target:
+                if slot=="r" and dist(xy(target),aim)>120:return
+                a=angle(origin,xy(target))
+            elif slot=="r":return
+            if slot=="q":
+                dest=sweep(sim,origin,a+pi,185)
+            else:
+                dest=sweep(sim,origin,a,max(0,dist(origin,xy(target))-43))
+                if dist(dest,xy(target))>78:return
+            p.update(root=now+wait+travel,rope=None,hook_until=0,travel=0)
+            p.pop("seat",None)
+        cue=dict(slot=slot,x=origin[0],y=origin[1],tx=dest[0],ty=dest[1],a=a,
+                 wind=wait,travel=travel)
+        if slot=="s" and (clone:=p.get("double")):
+            victim=choose(sim,p,xy(clone),reach)
+            clone["a"]=angle(xy(clone),xy(victim)) if victim else a
+            cue["echo"]=clone["a"]
+        p["veil_action"]=dict(start=now,end=now+wait+travel,cue=cue,
+                              target=target["id"] if target else None)
+        sim.emit("veilCast",id=p["id"],**cue)
+    p["hidden"]=0
+    if slot=="a":p["cd"][slot]=now+cd
+    else:sim.start_cooldown(p,slot,cd)
+
+
+def fire(sim,p,cue,elapsed):
+    heavy=cue["slot"]=="s"
+    damage,_,length=KIT[cue["slot"]]
+    for echo in (False,True):
+        source=p
+        a=cue["a"]
+        if echo:
+            if "echo" not in cue or not (source:=p.get("double")):break
+            # Reacquire on release. No target means a parallel shot.
+            victim=choose(sim,p,xy(source),length)
+            source["a"]=a=angle(xy(source),xy(victim)) if victim else a
+        bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
+                            damage,length,1260 if heavy else 1550,10 if heavy else 6)
+        bolt.update(x=source["x"],y=source["y"],first_dt=max(0,elapsed))
+        sim.emit("veilFire",id=p["id"],shot=bolt["id"],slot=cue["slot"],echo=echo,
+                 x=bolt["x"],y=bolt["y"],a=a)
+
+
+def strike(sim,p,action,cap):
+    cue=action["cue"]
+    slot=cue["slot"]
+    v=next((v for v in sim.targets(p) if v["id"]==action["target"] and not sim.api.allies(p,v)),None)
+    radius=170 if slot=="q" else 115
+    hit=False
+    a=cue["a"]
+    if v and dist(xy(p),xy(v))<=radius and visible(sim,xy(p),xy(v)):
+        a=angle(xy(p),xy(v))
+        if slot=="q":
+            hit=sim.hit(p,v,KIT["q"][0],"repulsion",a)
+            if hit and v["hp"]>0:
+                stop(v,sim.now+1)
+                if v.get("training_bot"):v["returning"]=True
+                v["repelled"]=(sim.now,a,0)
+        else:
+            hp=v["cap"] if v.get("npc") else cap(v)
+            hit=sim.hit(p,v,(hp*7+5)//10,"ambush",a)
+    x,y=xy(v) if slot=="r" and hit else xy(p)
+    sim.emit("veilHit",id=p["id"],slot=slot,x=x,y=y,a=a,hit=hit)
+
+
+def recoil(sim,v):
+    start,a,prev=v["repelled"]
+    u=min(1,max(0,(sim.now-start)/.19))
+    progress=1-(1-u)**3
+    if v["hp"]>0 and sim.now<v.get("stun_end",0):
+        v["x"],v["y"]=sweep(sim,xy(v),a,(progress-prev)*155)
+        if u<1:
+            v["repelled"]=(start,a,progress)
+            return
+    del v["repelled"]
+
+
+def tick(sim,p,cap,disoriented):
+    now=sim.now
+    if not p["alive"]:
+        clear(p)
+        return
+    if p.get("double") and now>=p["double"]["end"]:expire(sim,p)
+    action=p.get("veil_action")
+    if not action:return
+    cue=action["cue"]
+    slot=cue["slot"]
+    if p.get("caught") or p.get("pull") or disoriented(p,now) or p.get("stun_end",0)>now:
+        if p.get("root")==action["end"]:p["root"]=max(now,p.get("stun_end",0))
+        del p["veil_action"]
+        sim.emit("veilCancel",id=p["id"])
+        return
+    elapsed=now-action["start"]-cue["wind"]
+    if elapsed < -1e-8:return
+    if not cue["travel"]:
+        fire(sim,p,cue,elapsed)
+        del p["veil_action"]
+        return
+    if slot=="q" and not action.get("released"):
+        strike(sim,p,action,cap)
+        action["released"]=True
+    u=min(1,max(0,elapsed/cue["travel"]))
+    k=u*u*(3-2*u)
+    next_pos=(cue["x"]+(cue["tx"]-cue["x"])*k,cue["y"]+(cue["ty"]-cue["y"])*k)
+    p["x"],p["y"]=sweep(sim,xy(p),angle(xy(p),next_pos),dist(xy(p),next_pos))
+    if now+1e-8>=action["end"]:
+        if slot=="r":strike(sim,p,action,cap)
+        p["veil_step"]=p.get("veil_step",0)+1
+        del p["veil_action"]

@@ -1,3 +1,4 @@
+import {makeVeilEmitter} from "./veil-shaders.js";
 import {effectPass} from "./vfx-pass.js";
 import {makeMatterEmitter} from "./matter-shaders.js";
 import {makeAuraEmitter} from "./ghost-aura.js";
@@ -7,9 +8,9 @@ import {makeElementEmitter} from "./element-shaders.js";
 function emitters(gl){
   const shot=makeMatterEmitter(gl),aura=makeAuraEmitter(gl);
   const shadow=makeShadowEmitter(gl);
-  const element=makeElementEmitter(gl);
+  const element=makeElementEmitter(gl),veil=makeVeilEmitter(gl);
   return (fx,detail,calm,count)=>{
-    const emit=fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;
+    const emit=fx.veil!=null?veil:fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;
     emit(fx,detail,calm,count);
   };
 }

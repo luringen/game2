@@ -4,7 +4,7 @@ import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
-import {drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
+import {drawRogue,drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer} from "./graphics.js";
@@ -2493,10 +2493,10 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   const worldScale=zoom==null?1:1.32;
   zoom??=1;
   const casting=f.look.key==="jarl"&&(f.hero?.wrath||time-f.firedAt<.22||time-f.galeAt<.22);
-  const socketView=(f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
+  const socketView=(f.look.key==="rogue"||f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
-  const grounded=f.look.key==="jarl"||f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
+  const grounded=f.look.key==="rogue"||f.look.key==="jarl"||f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
   const bodyScale=f.look.key==="wraith"?profiles.wraith.bodyScale:f.look.key==="rift"?profiles.ghoststep.bodyScale:1;
   const shadowScale=worldScale*bodyScale;
@@ -2616,8 +2616,12 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.translate(0,-footOffset);
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
-  const tip=look.key==="wraith"?drawWraith(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="wraith"?drawWraith(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
+    if(socketView&&look.key==="rogue"){
+      const m=socketView.multiply(ctx.getTransform());
+      f.veilPalm={x:m.e+m.a*tip.x+m.c*tip.y,y:m.f+m.b*tip.x+m.d*tip.y};
+    }
     if(socketView&&tip.hands){
       // Invert the camera transform only. Keep zoom, bob and all joint rotations.
       const m=socketView.multiply(ctx.getTransform());

@@ -27,11 +27,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 38
+HERO_PROTOCOL = 39
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","king","wraith")
+LOOKS = ("jarl","rift","wick","ember","king","wraith","rogue")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1313,6 +1313,8 @@ async def on_state(room, player, msg):
         return
     now=combat_time(room,now)
     if player.get("root",0)>now or heroes.disoriented(player,now):return
+    # Ignore stale movement in transit from before a server-driven leap or blink.
+    if player["look"]=="rogue" and player.get("veil_step",0)!=msg.get("veilStep",0):return
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
