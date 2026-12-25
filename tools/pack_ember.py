@@ -1,4 +1,4 @@
-"""python -B tools/pack_ember.py <Ember_Sentinel_animate.glb> <Ember_Sentinel_texture_remesh_tri.glb>"""
+"""Pack the base and optional casting take, or add casts to the checked-in rig."""
 import json
 import sys
 from pathlib import Path
@@ -21,5 +21,24 @@ def pack(animated, textured):
     (OUT / "ember.json").write_text(json.dumps(asset, separators=(",", ":"))+"\n")
 
 
+def add_casts(path):
+    rig = Rig(path)
+    target = OUT / "ember.json"
+    actor = json.loads(target.read_bytes())
+    original = actor["skeleton"]
+    source = animations(rig)
+    assert rig.names == list(actor["anchors"]) and source["parents"] == original["parents"]
+    assert [list(point(p)) for p, _ in rig.rest] == list(actor["anchors"].values())
+    assert list(map(list, source["offsets"])) == original["offsets"]
+    for clip in ("mage_soell_cast", "Charged_Spell_Cast_1"):
+        original["clips"][clip] = source["clips"][clip]
+    target.write_text(json.dumps(actor, separators=(",", ":"))+"\n")
+
+
 if __name__ == "__main__":
-    pack(*map(Path, sys.argv[1:]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--casts":
+        add_casts(Path(sys.argv[2]))
+    else:
+        pack(*map(Path, sys.argv[1:3]))
+        if len(sys.argv) == 4:
+            add_casts(Path(sys.argv[3]))

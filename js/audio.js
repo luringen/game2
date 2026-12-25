@@ -323,6 +323,7 @@ export class Sfx {
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
         ["dragon-breath","ember/dragon-breath.wav"],
+        ["firestorm","ember/firestorm.wav"],
         ["soul-prison","wick/soul-prison.wav"],
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],

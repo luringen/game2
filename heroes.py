@@ -93,6 +93,9 @@ def clear_darkness(p):
     if dive and p.get("root")==dive["end"]:p["root"]=0
     p.pop("step_end",None)
     p.pop("darkfall",None)
+    p.pop("firestorm_end",None)
+    p.pop("firestorm_hits",None)
+    p.pop("ember_hand",None)
     p.pop("pistol_at",None)
     p.pop("primary_burst",None)
     p.pop("rift_chain",None)
@@ -122,12 +125,11 @@ def cap(p):
 
 
 # Add pirate keys here as their Q/E/R kits are approved again.
-ACTIVE_KITS = {"rift","wick","king","rogue"}
+ACTIVE_KITS = {"rift","wick","king","rogue","ember"}
 
 def rank(p,slot):
     if p["look"]=="wraith":return int(slot in ("a","s","q","e","dash","hook"))
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
-    if p["look"]=="ember" and slot in ("q","e","r"):return int(slot!="r")
     if slot in ("q","r") and p["look"]=="jarl":return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
@@ -138,6 +140,10 @@ BASIC_SPEED = 820
 BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
+FIRESTORM_DURATION = 7
+FIRE_TWISTER_TIME, FIRE_TWISTER_RADIUS = 3, 104
+FIRE_TWISTER_TICK, FIRE_TWISTER_DAMAGE = .25, 10
+FIRE_TWISTER_DRIFT, FIRE_TWISTER_TRAVEL = .75, 32
 VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, .30, 1.5
 DARKFALL_WAVES = (3,2,3,2,3)
 SHADE_DURATION = 10
@@ -159,7 +165,7 @@ def spec(p,slot):
     if p["look"]=="ember":
         if slot=="e":return 15,arcana.skill("ember","e")[2],350
         if slot=="q":return 20,arcana.skill("ember","q")[2],670
-        if slot=="r":return 0,0,0
+        if slot=="r":return 0,arcana.skill("ember","r")[2],850
     if p["look"]=="wick":
         if slot=="q":return 7,7,SCATTER_RANGE
         if slot=="e":return 8,8,745
@@ -259,6 +265,8 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
+    if p["look"]=="ember" and p.get("firestorm_end",0)>now:
+        darkness["firestorm"]=left(p["firestorm_end"])
     if p["look"]=="jarl":
         darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
         if storm_planted(p,now):darkness["plant"]=True
@@ -469,7 +477,7 @@ class Arena:
             v.pop("wick_hook",None)
             v.pop("repelled",None)
         for p in self.room["players"].values():
-            for name in ("dive","darkfall","primary_burst","disorient","pull","step_end","wick_hook","rift_chain"):
+            for name in ("dive","darkfall","firestorm_end","firestorm_hits","primary_burst","disorient","pull","step_end","wick_hook","rift_chain"):
                 p.pop(name,None)
             rogue.clear(p)
             p.pop("repelled",None)
@@ -608,7 +616,8 @@ class Arena:
         while now+1e-8>=burst["start"]+PRIMARY_BURST[burst["fired"]]:
             if key=="king":p["pistol_at"]=now
             self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=key,
-                      slot="a",x=p["x"],y=p["y"],a=burst["aim"],n=1)
+                      slot="a",x=p["x"],y=p["y"],a=burst["aim"],n=1,
+                      **({"hand":p["ember_hand"],"roundIndex":burst["fired"]} if key=="ember" else {}))
             shot=self.projectile(p,burst["aim"],"a",damage,length,BASIC_SPEED,10 if key=="jarl" else 8)
             if burst["shade"]:shot["bounces"]=SHADE_BOUNCES
             if "cargo_hits" in burst:shot["cargo_hits"]=burst["cargo_hits"]
@@ -718,6 +727,22 @@ class Arena:
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0
         if key=="wraith":return self.wraith_cast(p,slot,a)
+        if key=="ember":
+            if slot=="r":
+                if p.get("firestorm_end",0)>now:return
+                p["firestorm_end"]=now+FIRESTORM_DURATION
+                p.setdefault("firestorm_hits",{})
+                self.emit("firestorm",look=key,id=p["id"])
+                return
+            if slot=="a":p["ember_hand"]=1-p.get("ember_hand",1)
+            if slot=="a" and p.get("firestorm_end",0)>now:
+                origin=arcana.point(pos(p),a,arcana.clamp(d,length))
+                # One held M1 interval creates one anchored field, never three pellets.
+                self.zones.append(dict(p=p,slot="twister",x=origin[0],y=origin[1],origin=origin,
+                    heading=a,r=FIRE_TWISTER_RADIUS,end=now+FIRE_TWISTER_TIME,
+                    next=now+FIRE_TWISTER_TICK,hits=p["firestorm_hits"]))
+                self.emit("twister",look=key,id=p["id"],a=a,hand=p["ember_hand"],x=origin[0],y=origin[1])
+                return
         if slot=="a" and key in BURST_PIRATES:
             burst=p["primary_burst"]=dict(start=now,aim=a,fired=0,shade=in_shadowform(p,now))
             # Keep one hit per crate for the formerly single-shot pirates.
@@ -1320,7 +1345,28 @@ class Arena:
         z["progress"]=progress
         return u<1-1e-8
 
+    def fire_twister(self,z):
+        # Drift only over the final quarter. Recompute from the original point
+        # rather than integrating velocity, so damage and snapshots agree.
+        def center(t):
+            u=max(0,min(1,1-(z["end"]-t)/FIRE_TWISTER_DRIFT))
+            return arcana.point(z["origin"],z["heading"],FIRE_TWISTER_TRAVEL*u*u*(3-2*u))
+        p=z["p"]
+        while z["next"]<=min(self.now,z["end"])+1e-8:
+            due=z["next"]
+            z["next"]+=FIRE_TWISTER_TICK
+            origin=center(due)
+            for v in self.targets(p):
+                # Multiple storms from one caster cover more space, not more
+                # damage per tick. Other casters have independent hit clocks.
+                if due+1e-8<z["hits"].get(v["id"],0) or dist(origin,pos(v))>z["r"]:continue
+                if self.hit(p,v,FIRE_TWISTER_DAMAGE,"twister",arcana.angle(origin,pos(v))):
+                    z["hits"][v["id"]]=due+FIRE_TWISTER_TICK
+        z["x"],z["y"]=center(self.now)
+        return self.now+1e-8<z["end"]
+
     def update_zone(self,z,dt,motion=None):
+        if z["slot"]=="twister":return self.fire_twister(z)
         if z["slot"]=="blackVortex":return self.black_vortex(z)
         if z["slot"]=="prison":return self.prison(z)
         if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
@@ -1703,5 +1749,6 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
+                           +([round(z["end"]%6.28,3)] if z["slot"]=="twister" else
+                             [CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"]=="wave" else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

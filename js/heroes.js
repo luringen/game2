@@ -39,8 +39,7 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
-  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map((s,i)=>s?
-    [s[0],s[1],i===0?20:15,0,s[2],s[3]]:["Locked","Unavailable",0,0,1,"curse"])};
+  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[20,15,10][i],0,cd,art])};
 kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
@@ -177,7 +176,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const send=(slot,a=f.angle,range=d,drag=a)=>{
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     const msg={t:"cast",slot,a,d:Math.round(range),drag};
-    if(key==="rogue"&&slot==="s"&&f.double){
+    if((key==="rogue"&&slot==="s"&&f.double)||(key==="ember"&&slot==="a"&&!touch)){
       // Capture the queued click in world space, even between movement packets.
       msg.aimX=f.x+Math.cos(a)*range;
       msg.aimY=f.y+Math.sin(a)*range;
@@ -212,7 +211,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   }
   // Don't lose a single button press to a held Shadow Bolt or a pending
   // release. Keep its original world target even if the caster is strafing.
-  let prioritise=false;
+  // A held M1 must not sneak a normal burst ahead of Firestorm on the same frame.
+  let prioritise=key==="ember"&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
   if(key==="rogue"){
     const secondary=mouse.secondaryTap||touch?.taps.has("Mouse2");
     let action=secondary?"s":null;
@@ -339,6 +339,19 @@ export function heroEvent(g,m){
     if(f.isPlayer)sfx.playEffect("gather");
     return;
   }
+  if(m.kind==="firestorm"){
+    if(f?.isPlayer)sfx.playEffect("firestorm");
+    return;
+  }
+  if(m.kind==="twister"){
+    if(f){
+      f.twisterAt=g.time;
+      f.emberHand=m.hand||0;
+      f.fireAngle=m.a;
+      if(f.isPlayer)sfx.playEffect("firestorm",.36,{offset:.07,fadeAt:.26});
+    }
+    return;
+  }
   if(m.kind==="breath"){
     if(f){
       f.breath={...m,start:g.time};
@@ -409,7 +422,9 @@ export function heroEvent(g,m){
     if(m.look==="ember"&&(m.slot==="a"||m.slot==="r")){
       // Three Fireballs arrive 75 ms apart. Hold the casting arm up
       // between confirmed rounds, while keeping each release independent.
-      if(m.slot!=="a"||f.gunSlot!=="a"||!(g.time-f.firedAt<.16))f.emberStart=g.time;
+      if(m.slot==="a")f.emberHand=m.hand||0;
+      if(m.slot!=="a"||m.roundIndex===0||f.emberStart==null||
+         (m.roundIndex==null&&!(g.time-f.firedAt<.16)))f.emberStart=g.time;
     }
     if(m.look==="king"){
       if(m.slot==="a"){

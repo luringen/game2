@@ -1,0 +1,65 @@
+// Project a tapered whirl of rising flame, broad at its mouth, with
+// separate rising cinders and a ground wake at the server damage radius.
+export const twisterVertex=`
+  float grow=smoothstep(0.,.21,age)*(1.-smoothstep(2.68,3.,age));
+  float clock=t*4.8+seed;
+  if(part==0){
+    p.xy=shape.xy*r*1.22;
+  }else if(part==1){
+    // Separate pitch, angular velocity and width for each interleaving sheet.
+    float turnRate=1.36+h*.48;
+    float lift=u*(.84+.16*s);
+    float phi=i*2.4+clock*turnRate+lift*(8.1+2.6*k);
+    float gust=sin(9.*lift-clock*1.38+seed);
+    float width=(.19+.13*s)*(1.-.25*lift);
+    float radius=r*(.19+.52*lift*lift+.106*h+.071*gust+width*v*.59);
+    vec2 around=unit(phi)*radius*(.29+.71*grow);
+    float height=r*(lift*1.75+.155*v*(1.+lift)+.105*gust)*grow;
+    p=vec3(around.x+.128*height*sin(.42*clock+lift*3.),
+           .59*around.y-height,around.y+.45*height);
+  }else{
+    float life=fract(t*(.67+.55*k)+h);
+    float phi=i*2.4+clock*1.31+life*3.5;
+    float distance=r*(.42+.47*s+.14*life);
+    float height=life*grow*r*(1.12+.82*k);
+    vec2 edge=unit(phi)*distance;
+    p=vec3(edge.x,.61*edge.y-height,edge.y+.43*height);
+    p.xy+=turn(phi-.9)*shape.xy*vec2(1.75+2.8*s,5.+8.*s);
+    meta.w=sin(life*TAU*.5);
+  }
+`;
+
+export const twisterFragment=`
+  float envelope=smoothstep(0.,.14,age)*(1.-smoothstep(2.71,3.,age));
+  if(part==0){
+    vec2 p=local.xy/r;
+    float d=length(p);
+    float a=atan(p.y,p.x+.0001);
+    // Flow into the throat, with a much thinner unbroken limit at d=1.
+    vec2 roll=turn(3.35*d+t*2.93+seed)*p;
+    float n=flow(roll*4.9+vec2(seed,-1.7*t));
+    float foam=smoothstep(.35,.8,n+.12*sin(5.*a+11.*d+6.*t));
+    float rush=(1.-smoothstep(.64,1.,d))*(.15+.62*foam);
+    float boundary=bell((d-1.)*83.);
+    float cinders=bell((d-.925+.056*n)*14.)*foam;
+    light=fire(rush)*(.31+rush)+cinders*hot*.45
+       +mix(vec3(1.75,.54,.04),vec3(2.1,.08,.008),params.z)*boundary*.67;
+    shade=.48*(1.-smoothstep(.87,1.,d));
+  }else if(part==1){
+    vec2 q=vec2(5.4*u-3.1*t+i,1.3*v+.7*t);
+    float n=flow(q)+.26*(noise(q*4.75+2.*u)-.5);
+    float curl=v+1.34*(n-.5)+.31*sin(u*15.-t*6.4+seed+i);
+    float skin=1.-smoothstep(.35,1.,abs(v));
+    float streak=bell(curl*2.76)+.61*bell((curl-.41+.28*n)*8.);
+    float trim=smoothstep(.01,.12,u)*(1.-smoothstep(.58,1.,u+.24*(n-.5)));
+    float w=skin*trim*(.77+.22*sin(13.*u+seed+6.*t+i));
+    float heat=sat(.09+streak*.67+.62*(n-.32)-u*.14);
+    light=fire(heat)*w*(.22+streak)*(.19+1.04*n);
+    shade=w*(.3+.44*(1.-heat));
+  }else{
+    float spark=bell((2.*u-1.)*2.2)*bell(v*2.25)*meta.w;
+    light=vec3(2.7,.58+.91*meta.z,.045)*spark;
+  }
+  light*=envelope;
+  shade*=envelope;
+`;

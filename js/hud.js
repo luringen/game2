@@ -32,6 +32,7 @@ export const icons={
   matter:"M2 16L15 3L22 2L21 9L8 22M4 20L14 10M13 6L18 6L18 11",
   scope:"M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3M12 0V7M12 17V24M0 12H7M17 12H24M10 12L12 10L14 12L12 14Z",
   breath:"M2 12Q6 10 8 6Q10 3 19 2L15 6Q19 5 22 8L17 11Q21 12 22 17L16 16L19 22Q12 21 9 18Q6 14 2 12ZM6 12Q10 9 15 9L12 12L15 15Q10 15 6 12Z",
+  twister:"M2 5Q13 1 22 5Q15 9 4 7M21 8Q18 13 6 11M18 12Q15 16 8 15M15 16Q12 20 9 18L13 22",
   eruption:"M2 19Q12 24 22 19M12 17C3 15 11 8 9 2Q19 7 12 17ZM4 14 2 10M19 14 22 9",
   flame:"M12 22C3 22 2 13 7 8Q7 12 10 12Q8 6 14 2Q13 7 17 10L18 7C23 15 19 22 12 22ZM11 21Q8 19 13 14Q17 19 13 21",
   lance:"M2 14L10 9 6 7Q18 6 22 12Q16 18 5 18L11 14ZM12 12H18",
@@ -154,7 +155,8 @@ export function abilities(h){
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
   const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?.425:.7);
   const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
-  add("primary","M1","Mouse1",cd,max,scope);
+  const firestorm=Math.max(0,(state?.firestorm||0)-elapsed);
+  add("primary","M1","Mouse1",cd,max,scope||firestorm>0);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
     desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Sweep 140 · 15 damage · Two-handed 4th swing, then reload":(wraith?k.slashHelp:
@@ -163,6 +165,7 @@ export function abilities(h){
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"shadebolt",desc:"12 damage · 880 range · 0.42s",max:.42});
+  if(firestorm)Object.assign(list.at(-1),{name:"Fire Tornado",icon:"twister",desc:"40 damage/s · 3s · 850 range · "+max+"s"});
   if(rift&&cd>0&&cd<=state?.m1Recovery)list.at(-1).recast="RELOAD";
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
@@ -176,6 +179,7 @@ export function abilities(h){
       const left=Math.max(0,state.double[3]-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/8,recast:"RETURN"});
     }
+    if(i===2&&firestorm)Object.assign(list.at(-1),{on:true,cd:0,timer:firestorm.toFixed(1),fill:firestorm/7});
     if(i===2&&state?.darkfall){
       const left=Math.max(0,state.darkfall-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
@@ -445,7 +449,7 @@ function bar(c,h,w,height){
     }
   }
   if(practice)c.translate(0,26);
-  const primary=k.basic;
+  const primary=s.firestorm?"Fire Tornado":k.basic;
   if(s.diveLeft)label(c,"SHADOWSTEP",0,-137,14,"#d1daff",455);
   else if(s.stepLeft){
     const elapsed=Math.max(0,h.time-f.heroAt);

@@ -385,7 +385,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"wraith":"r","king":"","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"r","rogue":""}.get(key,"qer")
+                locked={"wraith":"r","king":"","rift":"","wick":"","jarl":"e","corsair":"qe","ember":"","rogue":""}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -1270,13 +1270,74 @@ class Deathmatch(TestCase):
         self.assertEqual(v["hp"],hp-20)
         self.assertGreater(v["stun_end"],self.now+.7)
 
+    def test_ember_firestorm_window_and_moving_tail(self):
+        p,v=self.wick,self.rook
+        p.update(look="ember")
+        heroes.reset(p)
+        start=self.now
+        self.sim.cast(p,"r",0)
+        self.assertEqual(p["cd"]["r"],start+40)
+        self.assertEqual(heroes.public(p,start)["firestorm"],7)
+        self.sim.cast(p,"a",0,80)
+        self.sim.cast(p,"a",0,310)
+        self.assertFalse(self.sim.shots)
+        self.assertNotIn("primary_burst",p)
+        self.assertEqual(p["ember_hand"],0)
+        self.assertEqual(len(self.sim.zones),1)
+        z=self.sim.zones[0]
+        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["twister",1180,1220,104,3])
+        v["hp"]=200
+        self.advance(45)
+        self.assertEqual((z["x"],z["y"]),(1180,1220))
+        self.assertEqual(v["hp"],110)
+        self.advance(7)
+        self.assertTrue(1180<z["x"]<1212)
+        self.advance(8)
+        self.assertFalse(self.sim.zones)
+        self.assertEqual(v["hp"],80)
+        self.assertAlmostEqual(z["x"],1212)
+        self.sim.now=start+6.9
+        self.sim.cast(p,"a",0,1600)
+        self.assertEqual(self.sim.zones[0]["x"],p["x"]+850)
+        self.assertEqual(p["ember_hand"],1)
+        self.sim.now=start+7.61
+        self.assertNotIn("firestorm",heroes.public(p,self.sim.now))
+        self.sim.cast(p,"a",0)
+        self.assertIn("primary_burst",p)
+        self.assertEqual(len(self.sim.shots),1)
+        self.assertEqual(len(self.sim.zones),1)
+        self.sim.break_travel()
+        self.assertFalse(self.sim.zones)
+        self.assertNotIn("firestorm_end",p)
+
+    def test_firestorm_overlap_escape_and_reset(self):
+        p,v=self.wick,self.rook
+        p.update(look="ember")
+        heroes.reset(p)
+        self.sim.cast(p,"r",0)
+        self.sim.cast(p,"a",0,80)
+        v["hp"]=200
+        self.advance(15)
+        self.sim.cast(p,"a",0,80)
+        self.assertEqual(len(self.sim.zones),2)
+        self.advance(15)
+        self.assertEqual(v["hp"],140)
+        v["y"]+=110
+        self.advance(5)
+        self.assertEqual(v["hp"],140)
+        v["y"]-=110
+        self.advance(5)
+        self.assertEqual(v["hp"],130)
+        self.sim.clear_attacks(p)
+        self.assertNotIn("firestorm",heroes.public(p,self.now))
+        self.assertFalse(self.sim.zones)
+
     def test_emberclaw_run(self):
         p=self.wick
         p.update(look="ember")
         heroes.reset(p)
-        for slot in ("r","hook"):
-            self.sim.cast(p,slot,0,200)
-            self.assertNotIn(slot,p["cd"])
+        self.sim.cast(p,"hook",0,200)
+        self.assertNotIn("hook",p["cd"])
         self.sim.cast(p,"move",0,200)
         self.assertEqual(p["cd"]["move"],self.now+8)
         self.assertEqual(heroes.movement(p,self.now+1.99),1.8)

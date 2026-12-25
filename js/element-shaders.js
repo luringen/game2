@@ -2,6 +2,7 @@ import {link} from "./captain-pass.js";
 import {gridMesh,tile} from "./vfx-pass.js";
 import {strikeVertex,strikeFragment} from "./sky-strikes.js";
 import {streamVertex,streamFragment} from "./spell-streams.js";
+import {twisterVertex,twisterFragment} from "./firestorm.js";
 import {makeDrake} from "./fire-drake.js";
 
 const header=`#version 300 es
@@ -78,7 +79,7 @@ void main(){
   float shade=0.;
 `;
 
-const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath"];
+const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister"];
 function material(gl,vs,fs){
   const program=link(gl,header+vertex+vs+"\nlocal=p;gl_Position=project(p);}",
     header+fragment+fs+"\nresult=vec4(light*.25*mix(.63,1.,anim.w),shade);}");
@@ -104,6 +105,7 @@ export function makeElementEmitter(gl){
   const field=material(gl,strikeVertex,strikeFragment);
   const stream=material(gl,streamVertex,streamFragment);
   const drake=makeDrake(gl,header);
+  const twister=material(gl,twisterVertex,twisterFragment);
   const plane=(u,v)=>[u*2-1,v*2-1,0];
   const quad=gridMesh(gl,1,1,plane),ribbon=gridMesh(gl,52,2,plane);
   const fan=gridMesh(gl,30,22,plane);
@@ -119,6 +121,12 @@ export function makeElementEmitter(gl){
     gl.depthMask(false);
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     switch(element){
+      case "twister":
+        twister.use(fx,box,calm);
+        twister.draw(0,quad);
+        twister.draw(1,ribbon,full?8:5);
+        if(!calm)twister.draw(2,quad,full?42:19);
+        break;
       case "thunder":case "cinderfall":{
         const storm=element==="thunder";
         field.use(fx,box,calm);

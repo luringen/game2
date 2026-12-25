@@ -115,6 +115,30 @@ export function cinderHit(c,{x,y,r},age,calm){
   c.restore();
 }
 
+// Preserve the damage tell while WebGL loads or its context is unavailable.
+export function flameFunnel(c,x,y,r,age,calm){
+  if(age<0||age>=3)return;
+  c.save();
+  c.translate(x,y);
+  c.globalAlpha*=Math.min(1,age*9,(3-age)*5);
+  halo(c,0,0,r,"#ff781cac");
+  c.strokeStyle="#ff943b";c.lineWidth=2;
+  c.beginPath();c.arc(0,0,r,0,tau);c.stroke();
+  if(sheet.naturalWidth){
+    const t=calm?0:age;
+    const sprite=flameFrame(.5+.32*Math.sin(t*7.7));
+    c.globalCompositeOperation="lighter";
+    for(let i=0;i<5;i++){
+      const a=i*2.4+t*6;
+      c.save();c.translate(.35*r*Math.sin(a),-r*(.39+i*.24));
+      c.rotate(.23*Math.cos(a)-.29);c.globalAlpha*=.55;
+      c.drawImage(sprite,-r*.65,-r*.35,r*1.3,r*.72);
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
 export function dragonBreath(c,m,age,calm){
   const u=age/breathDuration;
   if(u<0||u>=1)return;

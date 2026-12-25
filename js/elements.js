@@ -18,7 +18,15 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
       frame:{x:184,y:height,width:368,height:height+182}});
     light(x,y,fire?"#ff6218":"#3bbaff",age<0?.12+.47*(1+age)**2:1.55*(1-age/.59)**2,215);
   }
-  for(const [owner,slot,x,y,r,left] of g.battle.zones||[]){
+  for(const [owner,slot,x,y,r,left,seed] of g.battle.zones||[]){
+    if(slot==="twister"){
+      const age=Math.max(0,3-left+elapsed);
+      if(age>=3||!visible(x,y,270))continue;
+      fields.push({element:slot,x,y,r,age,enemy:owner!==g.netId,a:0,extent:150,
+        seed:seed??0,frame:{x:150,y:270,width:300,height:414}});
+      light(x,y,"#ff5a0c",Math.min(.83,(3-age)*3,age*7),r*1.56);
+      continue;
+    }
     if(slot!=="thunder"&&slot!=="cinderfall")continue;
     if(left<=elapsed&&last.some(m=>m.kind===slot&&m.id===owner&&m.start>=g.battleAt&&
         Math.abs(m.x-x)<1&&Math.abs(m.y-y)<1))continue;

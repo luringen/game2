@@ -5,6 +5,7 @@ import {noiseTile} from "./ascended.js";
 // falloff. Compare them on the original UVs before adding any cast lighting.
 export const lavaMaterial=`
 uniform vec4 grips[8];
+uniform float ascend;
 uniform sampler2D eddies;
 vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
   float t=storm.x;
@@ -16,6 +17,7 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
     float pool=(1.-smoothstep(.012,.205,d2))*(.15+.85*diffuse);
     bounce+=pool*(.77+.34*grips[i].w)*vec3(.39,.115,.019)*(.38+base);
   }
+  lit+=ascend*vec3(1.,.254,.012)*(.84*rim*rim+.17*rim+.052*base.r);
   float cover=smoothstep(.15,.83,handWeight)*(1.-smoothstep(.215,.284,rest.z));
   if(cover<=0.)return lit+bounce;
   float power=rest.x<0.?grips[0].w:grips[4].w;
@@ -29,7 +31,7 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
   vec2 p=vec2(16.*rest.y+11.*rest.x,15.*rest.z-1.42*t);
   vec2 n=textureLod(eddies,p/64.,0.).rg;
   float wave=textureLod(eddies,(p*1.83+1.9*n+vec2(.73*t,-t))/64.,0.).g;
-  float heat=.72+.32*wave+.15*sin(t*2.7+rest.z*21.+5.*n.r)+.48*power;
+  float heat=.72+.32*ascend+.32*wave+.15*sin(t*2.7+rest.z*21.+5.*n.r)+.48*power;
   vec3 magma=vec3(1.38,.282,.008)*seam*(.72+1.21*slope);
   magma+=vec3(.68,.27,.012)*seam*seam*slope;
   magma+=vec3(1.37,1.11,.31+.45*tips)*tips;
@@ -43,8 +45,8 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
 const vertex=`#version 300 es
 uniform vec4 grips[8],history[10];
 uniform vec2 wind;
-uniform float time;
-uniform int sparks;
+uniform float time,ascend;
+uniform int layer;
 out vec2 uv;
 out vec3 style;
 const vec3 up=vec3(0.,.875,.484);
@@ -59,7 +61,28 @@ void main(){
   vec3 q;
   float alpha=1.;
   float kind=0.;
-  if(sparks==1){
+  if(layer==3){
+    // Rising, asymmetric sails of fire. Their front and rear arcs run
+    // through the existing character depth test, never a screen overlay.
+    kind=3.;
+    u/=52.;
+    float a=6.9*u+1.79*t+i*2.39+.32*sin(u*7.+t*.88+i);
+    float rad=.67+.086*sin(a*2.-t+i)+.037*x;
+    float z=-.92+1.69*u+.103*x+.115*sin(2.4*a-t)+.21*seed;
+    float along=sin(a)*rad;
+    q=vec3(cos(a)*rad,.875*z-.484*along,.484*z+.875*along);
+    // Retain a tapered width on the turn where the ribbon is nearly edge-on.
+    q.x+=.057*x*cos(a);
+    q.xy-=wind*(u*.81);
+    alpha=ascend*(.71+.29*seed)*sin(u*3.14159);
+  }else if(layer==4){
+    kind=4.;
+    u/=72.;
+    float a=u*6.2831853;
+    float r=.565+.144*x;
+    q=vec3(r*cos(a),-.824-.484*r*sin(a),-.456+.875*r*sin(a));
+    alpha=ascend;
+  }else if(layer==1){
     kind=2.;
     float life=fract(t*(1.74+.61*seed)+hash(i+37.));
     float a=i*2.4+t*.6+life;
@@ -68,7 +91,7 @@ void main(){
     q.xy-=wind*life*.83;
     alpha=sin(3.14159*life)*(.55+.55*power);
     q.xy+=vec2(x,2.*u-1.)*vec2(.012,.019)*(.69+.72*seed);
-  }else if(sparks==2){
+  }else if(layer==2){
     kind=1.;
     int j=side*5+int(u);
     vec4 samplePoint=history[j];
@@ -113,7 +136,17 @@ in vec3 style;
 out vec4 result;
 void main(){
   float x=uv.x,u=uv.y,seed=style.z,k=gain*style.y;
-  if(style.x>1.5){
+  if(style.x>3.5){
+    float a=u*6.2831853+time*.41;
+    float folds=abs(sin(4.*a));
+    float lace=abs(abs(x)-.54*folds);
+    float lines=exp(-19.*abs(abs(x)-.74))+.81*exp(-20.*lace);
+    float knot=exp(-6.*(abs(abs(x)-.34)+folds));
+    float heat=k*(.15*(1.-x*x)+lines+1.5*knot);
+    result=vec4(vec3(1.38,.35,.035)*heat,heat*.31);
+    return;
+  }
+  if(style.x>1.5&&style.x<2.5){
     vec2 p=vec2(x,u*2.-1.);
     float spark=exp(-dot(p,p)*2.8)*k*1.44;
     result=vec4(vec3(1.83,.73,.11)*spark,spark*.39);
@@ -122,6 +155,16 @@ void main(){
   vec2 p=vec2(1.51*x+seed*3.72,4.35*u-time*(4.8+.46*sin(seed)));
   vec2 n=texture(eddies,p/64.).rg-.5;
   n+=.48*(texture(eddies,(2.43*p+1.86*n+vec2(time*.54,-time*1.1))/64.).gr-.5);
+  if(style.x>2.5){
+    n+=.32*(texture(eddies,vec2(4.*x,28.*u-time*3.+seed*21.)/64.).rg-.5);
+    float warp=x+.93*n.x+.26*sin(15.*u-time*4.+seed);
+    float feather=1.-smoothstep(.06,1.,abs(x));
+    float silk=exp(-3.9*warp*warp)*(.56+.86*n.y);
+    float core=exp(-14.*abs(warp-.15))+.38*exp(-21.*abs(warp+.31+.25*n.y));
+    vec3 rgb=vec3(.93,.083,.002)*silk+vec3(1.57,.57,.035)*core*(1.+n.x);
+    result=vec4(rgb, .24*silk)*k*feather;
+    return;
+  }
   float d=abs(x+n.x*(.47+.38*u));
   float taper=1.-smoothstep(.58,1.,u+.24*n.y);
   float soft=(1.-smoothstep(.12,1.,abs(x)))*smoothstep(0.,.19,u)*taper;
@@ -190,8 +233,9 @@ export function fireGauntlets(gl,body,anchors){
   const program=link(gl,vertex,fragment),tile=noiseTile(gl);
   const project=handSockets(anchors),trails=new WeakMap();
   const names=Object.keys(anchors);
-  const [grips,history,time,gain,wind,sparks]=["grips[0]","history[0]","time","gain","wind","sparks"].map(k=>gl.getUniformLocation(program,k));
+  const [grips,history,time,gain,wind,layer]=["grips[0]","history[0]","time","gain","wind","layer"].map(k=>gl.getUniformLocation(program,k));
   const contact=gl.getUniformLocation(body,"grips[0]");
+  const casting=gl.getUniformLocation(body,"ascend"),vortex=gl.getUniformLocation(program,"ascend");
   gl.useProgram(body);
   gl.uniform4fv(gl.getUniformLocation(body,"gloveBones"),
     ["LeftForeArm","LeftHandThumb3","RightForeArm","RightHandThumb3"].map(n=>names.indexOf(n)));
@@ -200,7 +244,7 @@ export function fireGauntlets(gl,body,anchors){
   gl.uniform1i(gl.getUniformLocation(program,"eddies"),3);
   gl.useProgram(body);
   const resolve=new Float32Array(8);
-  let quiet=false,streak=false;
+  let quiet=false,streak=false,ascend=0;
   return {resolve,
     prepare(f,motion,a,t,calm){
       const hands=project(motion,a);
@@ -220,8 +264,11 @@ export function fireGauntlets(gl,body,anchors){
         resolve[k+3]=i?clock:strength;
       }
       gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tile);
+      ascend=Math.max(0,Math.min(1,(7-motion.inferno)*8,motion.inferno*4))*strength;
+      gl.uniform1f(casting,ascend);
       gl.uniform4fv(contact,hands);
       gl.useProgram(program);
+      gl.uniform1f(vortex,ascend);
       gl.uniform4fv(grips,hands);
       if(streak)gl.uniform4fv(history,track.path);
       gl.uniform1f(time,clock);
@@ -233,14 +280,20 @@ export function fireGauntlets(gl,body,anchors){
       gl.useProgram(program);gl.bindVertexArray(null);
       gl.depthMask(false);gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform1i(sparks,0);
+      if(ascend>0){
+        gl.uniform1i(layer,4);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,146);
+        gl.uniform1i(layer,3);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,106,quiet?2:4);
+      }
+      gl.uniform1i(layer,0);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,34,14);
       if(!quiet){
         if(streak){
-          gl.uniform1i(sparks,2);
+          gl.uniform1i(layer,2);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,10,2);
         }
-        gl.uniform1i(sparks,1);
+        gl.uniform1i(layer,1);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,12);
       }
       gl.disable(gl.BLEND);gl.depthMask(true);gl.activeTexture(gl.TEXTURE0);

@@ -347,6 +347,10 @@ for(const [hero,profile] of Object.entries(profiles)){
     for(const [name,count] of Object.entries({Idle_8:241,Walking:32,Running:20,Run_02:22,RunFast:15,Dead:90})){
       assert.equal(Buffer.from(skeleton.clips[name],"base64").length,count*(12+8*joints),name);
     }
+    assert.equal(Buffer.from(skeleton.clips.Charged_Spell_Cast_1,"base64").length,130*(12+8*joints));
+    assert.equal(Buffer.from(skeleton.clips.mage_soell_cast,"base64").length,69*(12+8*joints));
+    const mage=move({hero:{firestorm:6.6}},1,0);
+    assert.ok(mage.socket[2]>.93,"R lifts the hand with the original casting take");
     const hands=handSockets(anchors);
     const track={path:new Float32Array(40)};
     for(const angle of [0,Math.PI*.5,-Math.PI*.75]){
@@ -357,6 +361,12 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(Math.abs(points[0]*37.44-shot.tip.x)<.001);
       assert.ok(Math.abs(-points[1]*37.44-9.6-shot.tip.y)<.001);
       trackHands(track,points,.07,{x:10,y:15});
+      const alt=move({firedAt:0,gunSlot:"a",emberHand:1},.07,angle);
+      const left=hands(alt,angle);
+      assert.ok(left[19]>left[3]&&alt.socket[1]<-.6);
+      assert.ok(Math.abs(left[16]*37.44-alt.tip.x)<.001);
+      assert.ok(Math.abs(-left[17]*37.44-9.6-alt.tip.y)<.001);
+      assert.ok(Math.abs(shot.socket[0]+alt.socket[0])<.055,"mirrored launch");
       const raised=hands(move({cinderAt:0},.5,angle),angle);
       assert.ok(raised[19]>raised[3],"Cinderfall heats the raised left palm");
       trackHands(track,raised,.1,{x:600,y:15});

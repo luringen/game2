@@ -1,4 +1,4 @@
-import {breathDuration,dragonBreath,cinderSeal,cinderHit} from "./dragon-breath.js";
+import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
 import {prepareVeil,drawVeil} from "./veil-art.js";
@@ -606,6 +606,10 @@ export function battleArt(c,g,view){
   }
   const fields=drawEffects(c,g.elements.fields,g);
   for(const z of b.zones){
+    if(z[1]==="twister"){
+      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],3-z[5],g.calm);
+      continue;
+    }
     if(z[1]==="blackVortex"||z[1]==="darkfall")continue;
     if((z[1]==="thunder"||z[1]==="cinderfall")&&(fields||!onDeck(view,z[2],z[3],z[4]+50)))continue;
     if(z[1]==="prison"){

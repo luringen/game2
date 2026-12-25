@@ -177,6 +177,18 @@ player.hero.disoriented=false;
 controls(g,player,()=>false,true,null,{shotTap:true},false);
 assert.equal(sent.at(-1).slot,"a");
 console.log("Dragon's Breath cast, local sound and Disorient input lock OK");
+heard.length=sent.length=0;
+player.hero.skillsPaused=false;
+controls(g,player,key=>key==="KeyR",true,null,{shotTap:true},false);
+assert.deepEqual(sent.map(s=>s.slot),["r"]);
+for(const id of [remote.id,player.id]){
+  heroEvent(g,{kind:"firestorm",look:"ember",id});
+  heroEvent(g,{kind:"twister",look:"ember",id,hand:1,a:2});
+}
+assert.equal(remote.emberHand,1);
+assert.equal(player.twisterAt,g.time);
+assert.deepEqual(heard.map(a=>a[1]),["firestorm","firestorm"]);
+console.log("Firestorm activation, cast hand and local sound OK");
 
 heard.length=sent.length=0;
 player.look={key:"king"};

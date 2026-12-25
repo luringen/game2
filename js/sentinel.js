@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,rotate,sample,turn,worldPose} from "./skin.js";
+import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 
 const clamp=x=>Math.max(0,Math.min(x,1));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -20,11 +20,36 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
   const takes={};
   for(const [name,data] of Object.entries(clips)){
     const clip=decode(data,count);
-    takes[name]=name==="Dead"?clip:closeLoop(clip);
+    takes[name]=["Running","Walking","Run_02","RunFast","Idle_8"].includes(name)?closeLoop(clip):clip;
   }
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0]});
   const local=frame(),stride=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(count*16);
+  // Preserve the imported world rotation of the chest without applying
+  // the clip's forward travel or changing the planted leg transforms.
+  const layer=frame(),relative=[0,0,0,1],reflected=[0,0,0,1];
+  const mirror=names.map(n=>id[n.replace(/^(Left|Right)/,side=>side==="Right"?"Left":"Right")]);
+  const upper=names.map((_,i)=>i).filter(i=>{
+    while(i>0&&i!==id.Spine)i=parents[i];
+    return i===id.Spine;
+  });
+  function upperCast(clip,key,weight,left=false){
+    if(weight<=0)return;
+    sample(layer,clip,key/(clip.length-1),1,false);
+    multiply(layer.rot[id.Spine],layer.rot[0],layer.rot[id.Spine]);
+    const [x,y,z,w]=local.rot[0];
+    for(const i of upper){
+      let q=layer.rot[left?mirror[i]:i];
+      if(left){
+        reflected[0]=q[0];reflected[1]=-q[1];reflected[2]=-q[2];reflected[3]=q[3];q=reflected;
+      }
+      if(i===id.Spine){
+        multiply(relative,[-x,-y,-z,w],q);
+        q=relative;
+      }
+      blend(local.rot[i],q,weight);
+    }
+  }
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
   const arms=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
@@ -86,12 +111,25 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     const kick=heavy?pulse(shot,.095,.115,.42):pulse(shot,.044,.048,.075);
     const summon=pulse(t-(f.cinderAt??-10),.28,.72,1.05)*(1-fall);
     const breath=pulse(t-(f.breath?.start??-10),.09,.39,.69)*(1-fall);
-    const power=Math.max(fire,summon,breath,rush*.65);
+    const inferno=Math.max(0,(f.hero?.firestorm||0)-Math.max(0,t-(f.heroAt??t)));
+    const ignite=pulse(7-inferno,.135,.39,.84)*(1-fall);
+    const vortex=(f.twisterAt??-10)>(f.emberStart??-10);
+    const castAge=vortex?t-f.twisterAt:age;
+    const charged=vortex||!heavy?pulse(castAge,vortex?.095:.044,.235,.47)*(1-fall):0;
+    const left=!!f.emberHand;
+    const power=Math.max(fire,summon,breath,rush*.65,ignite,charged);
     turn(local.rot[0],yaw,0,0);
     turn(local.rot[id.Spine],-yaw*.67,lean+.095*breath,.065*(f.turnLean||0));
     turn(local.rot[id.Spine2],-yaw*.33+.27*fire-.24*summon,
       .12*fire-(heavy?.22:.11)*kick+.23*breath-.14*summon,0);
     turn(local.rot[id.Neck],-.2*fire+.17*summon,-.17+.29*moving-.12*breath+.05*kick,0);
+    // Meshy's mage hand peaks at frame 24. Frames 53–62 of Charged
+    // are the thrust, 62–86 the release, then the natural withdrawal.
+    upperCast(takes.mage_soell_cast,(7-inferno)*60,pulse(7-inferno,.14,.81,1.14)*(1-fall));
+    const release=vortex?.123:.061;
+    const key=castAge<release?53+9*castAge/release:castAge<.235?
+      62+24*(castAge-release)/(.235-release):86+22*(castAge-.235)/.235;
+    upperCast(takes.Charged_Spell_Cast_1,key,charged,left);
     if(fall){
       sample(local,takes.Dead,f.fallPhase,fall,false);
       local.root[0]=bind[0][0];local.root[1]=bind[0][1];
@@ -101,7 +139,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     gesture(arms[1],"spread",breath);
     gesture(arms[1],"lift",summon);
     if(heavy)gesture(arms[1],"brace",fire);
-    gesture(arms[0],"throw",fire);
+    if(heavy)gesture(arms[0],"throw",fire);
     let floor=Infinity;
     for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
     const lift=Math.max(-.045,Math.min(.075,-floor))*(1-fall);
@@ -109,11 +147,11 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
       world.pos[i][2]+=lift;
       matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     }
-    const socket=world.pos[arms[0].knuckle], [x,y,z]=socket;
+    const socket=world.pos[arms[left&&(!heavy||vortex)?1:0].knuckle], [x,y,z]=socket;
     const tip={x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6};
     // Follow each arm's cast envelope independently, including M2's brace.
-    const rightHeat=Math.max(fire,breath,rush*.65);
-    const leftHeat=Math.max(heavy?fire:.16*fire,summon,breath,rush*.65);
-    return {pose,tip,socket,power,rightHeat,leftHeat,leap:0,raise:0,cut:0};
+    const rightHeat=Math.max(heavy?fire:0,breath,rush*.65,ignite,left?.16*charged:charged);
+    const leftHeat=Math.max(heavy?fire:0,summon,breath,rush*.65,ignite,left?charged:.16*charged);
+    return {pose,tip,socket,power,rightHeat,leftHeat,inferno,leap:0,raise:0,cut:0};
   };
 }
