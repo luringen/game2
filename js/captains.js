@@ -26,9 +26,14 @@ void deflect(inout vec3 p,vec3 a,vec3 b,float radius,vec3 away,float weight){
 }
 void drape(inout vec3 p,vec3 bindPos){
   // 116..125 are the original coat chains, front sash excluded.
-  float w=dot(weight,step(vec4(116.),bone)*(1.-step(vec4(126.),bone)));
-  w=smoothstep(.15,.64,w)*(1.-smoothstep(-.26,-.12,bindPos.z));
-  if(w<=0.)return;
+  float cloth=dot(weight,step(vec4(116.),bone)*(1.-step(vec4(126.),bone)));
+  float w=smoothstep(.15,.64,cloth)*(1.-smoothstep(-.26,-.12,bindPos.z));
+  // The upper belt panels have mostly pelvis weights. Keep the cloth
+  // under the crossguards while holstered, leaving the buckle untouched.
+  float belt=bladeDraw>=0.?1.-smoothstep(.0,.52,bladeDraw):0.;
+  belt*=smoothstep(.15,.64,cloth+dot(weight,vec4(equal(bone,vec4(0.)))));
+  belt*=smoothstep(.12,.21,abs(bindPos.x))*(1.-smoothstep(.0,.085,bindPos.z));
+  if(w<=0.&&belt<=0.)return;
   vec3 outwards=normalize(mat3(joints[0])*vec3(bindPos.x*3.,.46,.65));
   for(int i=0;i<2;i++){
     deflect(p,leg[3*i],leg[3*i+1],.132,outwards,w);
@@ -44,7 +49,9 @@ void drape(inout vec3 p,vec3 bindPos){
         vec3 v=p-grip-axis*u;
         float back=smoothstep(-.26,-.04,dot(v,joints[0][1].xyz));
         float fold=max(0.,dot(v,side)+.135);
-        p-=side*fold*back*w*(1.-bladeDraw);
+        float guard=1.-smoothstep(.19,.27,abs(dot(v,blade[0].xyz)));
+        float tuck=clamp(dot(v,side)+.085,0.,.08)*guard*belt;
+        p-=side*max(tuck,fold*back*w*(1.-bladeDraw));
       }
       deflect(p,grip+.13*axis,grip+.90*axis,.123,-outwards,w);
     }

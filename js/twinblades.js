@@ -144,22 +144,70 @@ function flourish(idle,t,local,take,source,mask){
   return free;
 }
 
+// In pelvis space -Y is forward. Hilts stay on the lateral axis at 9 and 3.
+function hipSocket(sign){
+  const rotation=[0,0,0,1];
+  turn(rotation,0,Math.PI/2,0);
+  turn(rotation,0,0,-sign*.24);
+  return {position:[sign*.283,0,.029],rotation};
+}
+const sockets={Hip_L:hipSocket(1),Hip_R:hipSocket(-1)};
+
+// Redirect the captured arm swing in front of the hilts. Elbows and
+// wrists keep the timing of the take. Never stretch a bone to reach a grip.
+function clearGuard(world,limb,run,weight,free){
+  const {arm,forearm,hand,sign}=limb,hip=world.rot[0];
+  const inv=[-hip[0],-hip[1],-hip[2],hip[3]];
+  const relative=i=>rotate(inv,world.pos[i].map((x,k)=>x-world.pos[0][k]));
+  const shoulder=relative(arm),elbow=relative(forearm),palm=relative(hand);
+  const redirect=(i,start,end,goal)=>{
+    const from=normal(end.map((v,k)=>v-start[k]));
+    const to=normal(goal);
+    const target=normal(from.map((v,k)=>mix(v,to[k],weight)));
+    align(world.rot[i],rotate(hip,from),rotate(hip,target));
+  };
+  // During a stretch or push-up release the arm once it clears the guard.
+  weight*=mix(1,ease((.32-palm[2])/.19)*ease((palm[1]+.405)/.21),free);
+  if(free)weight*=ease((rotate(hip,up)[2]-.25)/.48);
+  const back=ease((palm[1]+.41)/.49);
+  const wide=run*back;
+  const elbowX=sign*(.362+.086*wide+.095*Math.sin(Math.PI*run));
+  const swing=.75*elbow[1]-.158+.112*back;
+  const elbowY=mix(-.145+.04*elbow[1],swing>0?.033*Math.tanh(swing/.033):swing,run);
+  redirect(arm,shoulder,elbow,[elbowX-shoulder[0],elbowY-shoulder[1],elbow[2]-shoulder[2]]);
+  const low=palm[2]-elbow[2];
+  redirect(forearm,elbow,palm,[
+    sign*mix(.006,-.12+.085*back,run),
+    mix(-.149,-.245,run),mix(.65*low-.07,low*.79+.053,run)
+  ]);
+}
+
 // Both sockets use the same local blade frame (-Y tip, +Z cutting edge).
 // Hips carry the entire weapon until the attack starts, even during dashes.
-function equip(world,limb,attack,draw){
-  const hip=world.rot[0],belt=add(world.pos[0],rotate(hip,limb.belt));
-  const mount=[];
-  multiply(mount,hip,limb.mount);
+function equip(world,limb,attack,draw,pace,q){
+  const hip=world.rot[0],belt=add(world.pos[0],rotate(hip,limb.socket.position));
+  const mount=limb.socket.rotation.slice();
+  const prone=ease((.81-rotate(hip,up)[2])/.55);
+  if(prone)turn(mount,0,0,-limb.sign*.33*prone);
+  // Swing the blade back around the local pivot, keeping the hilt fixed.
+  turn(mount,0,.09+.73*pace,0);
+  multiply(mount,hip,mount);
+  // The wide guard needs room when the pelvis lies flat in the push-up.
+  // Hinge about the hilt, never displace either hip socket.
+  if(world.pos[0][2]<-.38)turn(mount,0,.64*ease((-.38-world.pos[0][2])/.38),0);
+  const low=belt[2]+rotate(mount,forward)[2];
+  if(low<-.94){
+    turn(mount,0,0,-limb.sign*Math.min(.16,(-.94-low)*4));
+  }
   if(!draw)return {centre:belt,q:mount};
   const {hand,grip,sign}=limb,wrist=world.rot[hand];
-  const q=wrist.slice();
   let dir=rotate(q,forward);
   if(attack<1){
     // Draw around the thigh, then follow the authored wrist through impact.
-    const carry=rotate(mount,forward),d=limb.ready,u=Math.min(1,attack/.67);
+    const start=rotate(mount,forward),d=limb.ready,u=Math.min(1,attack/.67);
     const bend=Math.sin(Math.PI*u);
-    const target=normal([mix(carry[0],d[0],u)+sign*.72*bend,
-      mix(carry[1],d[1],u),mix(carry[2],d[2],u)+.17*bend]);
+    const target=normal([mix(start[0],d[0],u)+sign*.86*bend,
+      mix(start[1],d[1],u),mix(start[2],d[2],u)+.17*bend]);
     const v=clamp((attack-.07)/.59);
     const angle=Math.acos(Math.max(-1,Math.min(1,dot(target,dir))));
     const reach=angle<.001?target:normal(target.map((x,j)=>x*Math.sin((1-v)*angle)+dir[j]*Math.sin(v*angle)));
@@ -167,12 +215,11 @@ function equip(world,limb,attack,draw){
     dir=reach;
   }
   const height=mix(belt[2],world.pos[hand][2],draw);
-  const floor=Math.min(0,(-.84-height)/.995);
+  const floor=mix(-1,Math.min(0,(-.84-height)/.995),draw);
   if(dir[2]<floor){
     const k=Math.sqrt(1-floor*floor)/Math.max(.0001,Math.hypot(dir[0],dir[1]));
     align(q,dir,[dir[0]*k,dir[1]*k,floor]);
   }
-  multiply(wrist,world.rot[limb.forearm],limb.freeWrist);
   blend(wrist,q,draw);
   const palm=add(world.pos[hand],rotate(q,grip));
   if(draw===1)return {centre:palm,q};
@@ -219,11 +266,11 @@ export function twinRig(anchors,{parents,offsets,clips}){
   }
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
-    const hand=ids[side+"Hand"],forearm=parents[hand],chain=[],mount=[0,0,0,1];
+    const hand=ids[side+"Hand"],forearm=parents[hand],arm=parents[forearm],chain=[];
     for(let i=forearm;i>=0;i=parents[i])chain.unshift(i);
-    turn(mount,0,2.17,0);
-    turn(mount,0,0,-sign*.36);
-    return {sign,hand,forearm,chain,mount,belt:[sign*.154,.158,.042],
+    let armEnd=hand+1;
+    while(armEnd<count&&parents[armEnd]>=arm)armEnd++;
+    return {sign,hand,arm,forearm,armEnd,chain,socket:side==="Left"?sockets.Hip_L:sockets.Hip_R,
       toe:ids[side+"ToeBase"],foot:ids[side+"Foot"],
       grip:[-sign*.054,-.032,-.061],blade:(count+i)*16};
   });
@@ -252,9 +299,6 @@ export function twinRig(anchors,{parents,offsets,clips}){
     // Phase 0 = right mid-stance, regardless of the authored first key.
     if(g*r<1){
       sample(local,loops.Walking,phase,g);
-      // The walking take swings close to the back of the belt. Leave
-      // room for the guards on the backswing without locking the elbows.
-      for(const limb of limbs)turn(local.rot[parents[limb.forearm]],0,-.17*g,-limb.sign*.17*g);
       sample(local,loops.Run_03,phase+2.6/24,g*r);
     }
     sample(local,loops.Run_02,phase+12.3/21,g*r*ease((r-.4)/.6));
@@ -288,7 +332,10 @@ export function twinRig(anchors,{parents,offsets,clips}){
       used+=weight;
       layer(local,take,mask,weight/used,full?1:1-.83*g,mirror);
     }
-    if(draw)for(const i of fingers)blend(local.rot[i],grip.rot[i],draw);
+    const pace=mix(g*(.34+.66*r)*(1-.24*reverse),1,dash);
+    const clear=1-ease(draw/.83);
+    const curl=f.unarmed?0:mix((.48+.50*pace)*(1-free),1,draw);
+    if(curl)for(const i of fingers)blend(local.rot[i],grip.rot[i],curl);
     // Secondary motion only on unkeyed hair and coat helper chains.
     const lag=(f.hipTrail||0)*.22,flow=Math.max(g*(.5+.5*r),f.coatFlow||0,dash);
     for(const i of [ids.Bone_045,ids.Bone_049,ids.Bone_053])turn(local.rot[i],lag*.6,-.072*flow,0);
@@ -312,17 +359,26 @@ export function twinRig(anchors,{parents,offsets,clips}){
     for(const p of world.pos)p[2]+=bias;
     ground(f,t,a,world,limbs,!f.leap&&total<.15&&g>.85);
     const tips=limbs.map((limb,index)=>{
-      const {hand,blade,foot,toe}=limb;
+      const {arm,forearm,hand,blade,foot,toe}=limb;
       capsules.set(world.pos[parents[foot]],index*9);
       capsules.set(world.pos[foot],index*9+3);
       capsules.set(world.pos[toe],index*9+6);
-      const {centre,q}=equip(world,limb,attack,draw);
-      // Propagate corrected hand rotation into every authored finger.
-      for(let i=hand+1;draw&&i<count&&parents[i]>=hand;i++){
-        const p=parents[i];
-        multiply(world.rot[i],world.rot[p],local.rot[i]);
-        world.pos[i]=add(world.pos[p],rotate(world.rot[p],offsets[i]));
+      // Capture the strike before adjusting the free arm so the correction
+      // cannot twist the sword or change the hand pose at contact.
+      const strike=draw?world.rot[hand].slice():null;
+      const wrist=draw?limb.freeWrist:local.rot[hand];
+      if(draw&&draw<1)multiply(world.rot[hand],world.rot[forearm],wrist);
+      if(clear){
+        const rest=world.rot[hand].slice();
+        clearGuard(world,limb,pace,clear,free);
+        world.pos[forearm]=add(world.pos[arm],rotate(world.rot[arm],offsets[forearm]));
+        world.pos[hand]=add(world.pos[forearm],rotate(world.rot[forearm],offsets[hand]));
+        multiply(world.rot[hand],world.rot[forearm],wrist);
+        blend(world.rot[hand],rest,clear*(1-pace)*(1-free));
       }
+      const {centre,q}=equip(world,limb,attack,draw,pace,strike);
+      // The gauntlet helpers are siblings of the hand after the fingers.
+      if(draw||clear)worldPose(local,parents,offsets,world,hand+1,limb.armEnd);
       const axis=rotate(q,forward),edge=rotate(q,up);
       pose.set([...edge,0,...cross(axis,edge),0,...axis,0,...centre,1],blade);
       return centre.map((n,i)=>n+.995*axis[i]);

@@ -384,26 +384,35 @@ function checkWarrior(anchors,skeleton,parts,move){
   assert.deepEqual(move({},.21,0).pose,still,"repeatable pose on redraw");
   for(let i=15;i<still.length;i+=16)assert.equal(still[i],1);
   // Measure each socket in the moving pelvis frame, including rotation.
-  // Both swords must stay fixed there even as the hands swing independently.
+  // Both hilts must stay fixed while blades sweep back and hands swing.
   const hipSpace=(pose,p)=>{
     const origin=point(pose,0,anchors.Hips);
     return [0,4,8].map(i=>p.reduce((v,x,j)=>v+(x-origin[j])*pose[i+j],0));
   };
-  function checkBelt({pose,tips,draw}){
+  function checkBelt({pose,tips,draw},pace){
     assert.equal(draw,0);
     for(const [i,name] of ["RightHand","LeftHand"].entries()){
       const sword=(joints+i)*16,sign=i?1:-1;
       const hilt=point(pose,sword,[0,0,0]);
-      assert.ok(dist(hipSpace(pose,hilt),[sign*.154,.158,.042])<1e-5,"fixed belt socket");
-      assert.ok(dist(point(pose,index(name),anchors[name]),hilt)>.08,"free hand");
-      const tip=hipSpace(pose,tips[i]);
-      assert.ok(dist(tip,hipSpace(still,point(still,sword,[0,0,.995])))<1e-5,"stable belt angle");
-      assert.ok(sign*tip[0]>.36&&tip[1]>.5&&tip[2]<-.6,"blade trails outside thigh");
+      const socket=hipSpace(pose,hilt);
+      assert.ok(Math.abs(socket[1])<1e-5,"hilt exactly on pelvis lateral axis");
+      assert.ok(dist(socket,[sign*.283,0,.029])<1e-5,"symmetric hip sockets");
+      const hand=point(pose,index(name),anchors[name]);
+      assert.ok(dist(hand,hilt)>.08,"free hand");
+      if(pace!==undefined){
+        const wrist=hipSpace(pose,hand);
+        assert.ok(Math.abs(wrist[0])<.47&&wrist[1]<-.1,"hands close and in front of hilts");
+        const tip=hipSpace(pose,tips[i]);
+        const angle=Math.atan2(tip[1]-socket[1],socket[2]-tip[2]);
+        assert.ok(Math.abs(angle-(.09+.73*pace))<.001,"speed-dependent blade lean");
+        assert.ok(sign*(tip[0]-socket[0])>.1&&tip[2]<socket[2],"outward cant");
+      }
+      assert.ok(Math.abs(dist(hilt,tips[i])-.995)<1e-5,"unchanged blade length");
       assert.ok(tips[i][2]>-.95,"stowed sword clears deck");
     }
   }
-  for(const gait of [{},{gait:1},run,{...run,sprint:1},{...run,backpedal:1}]){
-    for(let i=0;i<32;i++)checkBelt(move({...gait,stride:i*Math.PI/16},i/60,-Math.PI/2));
+  for(const [gait,pace] of [[{},0],[{gait:1},.34],[run,1],[{...run,sprint:1},1],[{...run,backpedal:1},.76]]){
+    for(let i=0;i<32;i++)checkBelt(move({...gait,stride:i*Math.PI/16},i/60,-Math.PI/2),pace);
   }
   const hip=point(still,0,anchors.Hips),head=point(still,index("Head"),anchors.Head);
   assert.ok(head[2]-hip[2]>.62&&Math.abs(head[1]-hip[1])<.08,"upright idle");
