@@ -14,7 +14,7 @@ const profiles={
   wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#9953ff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
-  king:{ready:loadKing,face:"king",accent:"#963244",rim:"#bd8e95",scale:7.6,ground:29,angle:1.34}
+  king:{ready:loadKing,face:"king",accent:"#21caba",rim:"#67ccc4",scale:7.6,ground:29,angle:1.34}
 };
 
 function paintSkills(f,details,guide){

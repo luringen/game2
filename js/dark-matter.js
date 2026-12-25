@@ -78,7 +78,7 @@ void main(){
   float a=r<.001?0.:atan(p.y,p.x);
   float z=sqrt(max(0.,1.-r*r));
   float wave=sin(3.*a+5.*t+6.*r);
-  vec3 ice=mix(vec3(.62,.75,1.),vec3(1.23,.38,1.96),clockCast.z);
+  vec3 ice=mix(vec3(.19,1.,.92),vec3(.72,1.47,1.42),clockCast.z);
   float shimmer=.5+.5*cos(a-3.*t+.37*wave);
   float h=r+.025*wave+.024*sin(5.*a-4.*t);
   float glow=exp(-6.*abs(h-1.));
@@ -124,7 +124,7 @@ export function makeMatterOrb(gl){
     // Invert the combat projection of the exact M2 launch point.
     gl.uniform3f(center,hand.x/37.44,-(hand.y+9.6)/37.44-.875*drop,hand.depth-.484*drop);
     const charge=age<0?0:Math.min(1,age/.033)*Math.max(0,1-(age-.033)/.125);
-    gl.uniform1f(radius,(.16+.008*sin(time*4.8)+.048*cast+.115*charge)*Math.min(1,1.1-drop));
+    gl.uniform1f(radius,(.16+.008*sin(time*4.8)+.048*cast+.115*charge)*Math.min(1,1.1-drop,cast*3));
     gl.uniform3f(clockCast,time,cast,charge);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -274,7 +274,7 @@ export function kingMist(c,tip,f,t,glide,lift,front){
     for(let i=0;i<5;i++){
       const u=(t*.88+i*.382)%1,a=i*2.4+t*2.6;
       c.globalAlpha=opacity*(.55+.45*tip.cast)*sin(Math.PI*u);
-      c.fillStyle=i%2?"#080914":tip.cast>.25?"#ccd7ee":"#626b83";
+      c.fillStyle=i%2?"#080914":tip.cast>.25?"#affff6":"#30d8cb";
       c.beginPath();
       const spiral=1-.6*tip.cast;
       c.ellipse((7*cos(a)+2*sin(u*5))*spiral,(-3-u*13)*spiral,.55,.95+tip.cast,.56*sin(a),0,tau);

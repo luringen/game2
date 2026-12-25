@@ -22,7 +22,7 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
 
 crew.wraith={key:"wraith",name:"Wraith",body:"#55ff97",cloth:"#073c39",skin:"#e8e4ca",accent:"#dbff83",boot:"#163631",gun:"#23773a",gunTrim:"#45ff83"};
 crew.king={key:"king",name:"Crimson King",body:"#393b40",cloth:"#070707",skin:"#ab6948",
-  accent:"#df1236",boot:"#23252a",gun:"#111117",gunTrim:"#ea123d"};
+  accent:"#df1236",boot:"#23252a",gun:"#111117",gunTrim:"#24efdb"};
 crew.corsair={key:"corsair",name:"Midnight Corsair",body:"#61e7ff",cloth:"#262042",skin:"#e5b699",
   accent:"#e9ba62",boot:"#302647",gun:"#633aaf",gunTrim:"#ffa84b"};
 crew.rogue={key:"rogue",name:"Shadowstep Rogue",body:"#8c63d8",cloth:"#1a1539",skin:"#ad826a",

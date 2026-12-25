@@ -36,7 +36,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
-  if(skeleton?.clips?.Dead){
+  if(skeleton?.clips?.Dead||profile.pistol){
     const look={key:({tempest:"jarl",ghoststep:"rift"})[hero]??hero};
     const pose={look,fallen:true,angle:0,hero:{buff:[0,0,0,0]}};
     const scene={fighters:[],marks:[{type:"fall",pose,look,at:0,angle:0,x:0,y:0}]};
@@ -276,6 +276,22 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.ok(sprint>lean(0,1)+.09&&sprint>lean(0,-1)+.09&&sprint>lean(-1,0));
   }
   if(profile.pistol){
+    // Check both sockets through the mage cast while moving in eight directions.
+    for(let i=0;i<8;i++){
+      const angle=Math.PI*i/4;
+      for(const gait of [0,1]){
+        const f={vortexAt:1,walkX:Math.cos(angle),walkY:Math.sin(angle),gait,runWeight:1};
+        for(let n=0;n<=90;n++){
+          f.stride=n*.19;
+          const {pose,tip}=move(f,1+n/60,angle);
+          assert.ok(pose.every(Number.isFinite));
+          if(n===34)assert.ok(tip.arm[2][2]>.75,"mage raises his arm");
+          if(n===90)assert.equal(tip.cast,0);
+          const palm=point(pose,index("LeftHand"),anchors.LeftHand);
+          assert.ok(dist(palm,point(pose,pose.length-16,[.69,0,-.165]))<1e-5);
+        }
+      }
+    }
     // Full hover follows movement, never the walk cycle, including during
     // weapon fire. The original ground pose must match exactly on expiry.
     const king={gait:1,walkX:1,walkY:0,stride:.8,runWeight:1,shadeAt:0,heroAt:0,hero:{shade:10}};

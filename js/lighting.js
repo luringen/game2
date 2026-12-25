@@ -40,7 +40,7 @@ function combatLight(c,g,t,q,visible){
         if(muzzle)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
         continue;
       }
-      const light=king?"#ff1242":f.look?.key==="wick"?"#1ff795":f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
+      const light=king?"#30f2de":f.look?.key==="wick"?"#1ff795":f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
   }
@@ -308,7 +308,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
     if(f.look?.key==="king"&&f.respawn>0){
-      f.launches=f.drawAt=f.lastPistol=f.matterAt=undefined;
+      f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=undefined;
     }
     if(tempest){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
@@ -468,7 +468,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
 }
 // Render the full one-shot independently of respawn and the shorter hit flash.
-const deathClips=new Set(["jarl","ember","rift","rogue"]);
+const deathClips=new Set(["jarl","ember","rift","rogue","king"]);
 const fallTime=1.24,fadeTime=.32;
 export function floorFX(c,g,drawCharacter){
   const t=g.time;

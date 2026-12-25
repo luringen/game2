@@ -1,7 +1,8 @@
 import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
-import {kingRun} from "./king-run.js";
+import {coralActions} from "./coralbeard.js";
+import {kingRun,kingBank} from "./coral-tracks.js";
 import {titanRig} from "./titan.js";
 
 function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
@@ -210,6 +211,7 @@ export function rigFor(anchors,profile,skeleton){
   if(profile.rogue)return rogueRig(anchors,skeleton);
   if(profile.warlord)return titanRig(anchors,skeleton,profile.dualBlades);
   const bones=Object.keys(anchors),weapon=bones.length*16;
+  const coral=profile.pistol?coralActions(anchors):null;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
   const ids=(...names)=>names.map(n=>bones.indexOf(n)*16);
@@ -294,7 +296,8 @@ export function rigFor(anchors,profile,skeleton){
     const dash=(f.dashLean||0)*planted*(1-leap)*(1-.6*strike);
     const lean=(profile.wraith?.085+.105*g+.04*settle:0)+.16*forward+.24*lead+.64*dash
       +.105*(f.drive||0)+.25*rush+.28*strike-.15*draw+.19*land+.032*breath+.105*aim-.088*recoil;
-    const bank=((profile.wraith?.09*counter:0)+.045*pass)+.13*side+.09*(f.bank||0)+.09*turn-.065*draw+.084*strike;
+    const turnBank=track?strideMix*turn*kingBank[turn>0?0:1]*.42:0;
+    const bank=turnBank+((profile.wraith?.09*counter:0)+.045*pass)+.13*side+.09*(f.bank||0)+.09*turn-.065*draw+.084*strike;
     const shift=((profile.wraith?.064:.035)*pass)+.02*side+.01*sway-.04*draw+.045*strike;
     // Compress into foot contact and let the shoulders rise at mid-step.
     const stance=.035+.04*g+.032*step*step;
@@ -420,14 +423,14 @@ export function rigFor(anchors,profile,skeleton){
         tip:{x:(s*tx-c*ty)*37.44,y:(-.484*(c*tx+s*ty)-.875*tz)*37.44-9.6}};
     }
     if(profile.pistol){
-      // Cradle the orb just outside the chest and roll the coral wrist
-      // inward on the inhale. Only the casting gesture extends the arm.
+      // Relax the coral arm beside the coat, then bring it forward
+      // on the Dark Matter release.
       const [orb,gun]=limbs;
       const cast=pulse(t-(f.matterAt??-1),0,.085,.43);
       const tuck=(.5+.5*Math.sin(1.59*t+.42))**3;
-      const cradle=[shift-.545+.04*tuck+.04*cast,advance-.458+.054*tuck-.035*drive-.208*cast+.04*aim,
-        -.025-sink+.026*breath+.016*pass+.054*tuck+.052*cast];
-      if(track)cradle[1]+=strideMix*.18*(track[6]+.12)*(1-cast);
+      const cradle=[shift-.545+.04*tuck+.04*cast,advance-.236+.034*tuck-.035*drive-.43*cast+.04*aim,
+        -.19-sink+.022*breath+.016*pass+.027*tuck+.218*cast];
+      if(track)cradle[1]+=strideMix*.46*(track[6]+.12)*(1-cast);
       reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
       rotate(orb.glove,orb.hand,.08*sway,-.93+.085*breath+.44*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
       const ready=1-aim;
@@ -436,12 +439,14 @@ export function rigFor(anchors,profile,skeleton){
       if(track)palm[1]+=strideMix*.31*(track[10]+.12)*ready;
       reach(pose,gun,point(chest[0],gun.arm),palm,twist);
       for(const i of gun.glove)pose.copyWithin(i,gun.lowerArm[0],gun.lowerArm[0]+16);
+      const vortex=coral(pose,point,f,t,g,aim);
+      const gripPoint=point(gun.glove[0],gun.hand);
       // Model +X points back along the barrel. Pivot around the handle,
-      // then project the actual ruby muzzle through the gameplay camera.
+      // then project the actual muzzle through the gameplay camera.
       const scale=.57,grip=[.69*scale,0,-.165*scale];
       for(const j of [0,5,10])pose[weapon+j]=scale;
-      rotate([weapon],grip,Math.PI/2,0,0,...sub(palm,grip));
-      rotate([weapon],palm,.27*ready-.105*aim,
+      rotate([weapon],grip,Math.PI/2,0,0,...sub(gripPoint,grip));
+      rotate([weapon],gripPoint,.27*ready-.105*aim,
         (.78+.14*Math.max(0,c))*ready+(.16+.18*c)*aim-.21*recoil+.045*pass*ready,.05*turn);
       // Raise and bank the complete rig, including both spell sockets. The
       // projected body measures ~73 px with 32.76 px per vertical model unit.
@@ -453,10 +458,11 @@ export function rigFor(anchors,profile,skeleton){
       const socket=point(weapon,[-.95,0,.20]);
       const project=([u,v,w])=>({x:37.44*(s*u-c*v),y:-37.44*(.484*(c*u+s*v)+.875*w)-9.6,
         depth:.484*w-.875*(c*u+s*v)});
+      const arm=[point(orb.upperArm[0],orb.arm),point(orb.lowerArm[0],orb.fore),point(orb.glove[0],orb.hand)];
       const hand=project(point(orb.glove[0],anchors.RightFingers));
       const hem=[-1,0,1].map(side=>project(point(tails[0],[side*.415,side?.23:.49,-.55])));
       const locks=[-1,0,1].map(side=>project(point(hair[0],[side*.327,side?.012:.015,side?.696:.902])));
-      return {pose,power:recoil,leap:0,raise:0,glide,hover,socket,tip:{...project(socket),hand,cast,hem,locks}};
+      return {pose,power:recoil,leap:0,raise:0,glide,hover,socket,tip:{...project(socket),hand,arm,cast:Math.max(cast,vortex),hem,locks}};
     }
     if(profile.rifle){
       // The sculpt already grips the stock. Turn it as a rigid unit, then

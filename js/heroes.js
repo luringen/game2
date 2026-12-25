@@ -366,7 +366,10 @@ export function heroEvent(g,m){
     return;
   }
   if(m.look==="king"&&(m.kind==="darkCharge"||m.kind==="gather")){
-    if(f)f.matterAt=g.time;
+    if(f){
+      if(m.kind==="gather")f.vortexAt=g.time;
+      else f.matterAt=g.time;
+    }
     if(f?.isPlayer)sfx.kingCast(m.kind);
     return;
   }

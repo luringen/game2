@@ -1,3 +1,4 @@
+import {tideArm} from "./tide-arm.js";
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
@@ -25,6 +26,8 @@ out vec2 tex;
 out vec3 world;
 out vec3 rest;
 uniform float handJoint;
+uniform vec2 tideJoints;
+out float tideWeight;
 ${fire?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
@@ -33,6 +36,7 @@ void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
+  tideWeight=storm.y==-2.?dot(weight,step(vec4(tideJoints.x),bone)*step(bone,vec4(tideJoints.y))):0.;
   handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
   ${fire?`// Bind the mask to the same weighted joints as the mesh.
   vec4 left=step(gloveBones.x,bone)*step(bone,vec4(gloveBones.y));
@@ -65,7 +69,9 @@ in vec3 rest;
 in float handWeight;
 uniform vec2 storm;
 uniform vec2 veil;
+in float tideWeight;
 uniform bool materials,blood,phased;
+uniform float surge;
 uniform int tempestForm;
 uniform float stormRush;
 uniform float shadowform;
@@ -277,18 +283,27 @@ void main(){
     vec3 graphite=vec3(1.,.96,.98)*(.018+.218*value+.059*glint+.029*rim);
     vec3 velvet=vec3(.006+.087*value+.021*rim);
     vec3 dye=mix(graphite,velvet,cape);
-    dye=mix(dye,lit*vec3(.466,.389,.326),skin);
+    dye=mix(dye,lit*vec3(.38,.285,.246),skin);
     // Keep one dark charcoal tone across the hair and beard. A travelling
     // shadow rolls through the locks without tinting the face or jewellery.
     float curl=9.*rest.x+4.*sin(8.*z-1.6*storm.x)+10.*y;
     float veil=.5+.5*sin(curl+2.*storm.x);
-    vec3 charcoal=vec3(1.,.95,.965)*(.043+.243*value/(.33+value));
+    vec3 charcoal=vec3(1.,.95,.965)*(.026+.19*value/(.33+value));
     dye=mix(dye,charcoal*(1.-.24*veil*veil),hair);
     if(x>.119 && x<.19 && z>.625 && z<.72 && y<-.035){
       float hoops=smoothstep(.07,.18,base.r-base.b)*smoothstep(.21,.56,base.g);
       dye=mix(dye,vec3(1.,.63,.19)*(.09+.79*value)+vec3(.36,.3,.12)*glint,hoops);
     }
-    lit=dye;
+    // Flow along the coral ridges in bind space. Keep the valleys ink black.
+    float arm=max(smoothstep(.12,.79,tideWeight),smoothstep(.26,.46,-rest.x)*smoothstep(.14,.31,z)*(1.-smoothstep(.50,.62,z)));
+    float wave=sin(15.*y+6.*z+2.*storm.x)+.55*sin(22.*z-1.6*storm.x+11.*rest.x);
+    float ribbon=sin(35.*rest.x+24.*y+9.*z+1.65*wave);
+    float pulse=.68+.24*sin(storm.x*3.1+z*13.+wave)+.48*surge;
+    float crest=smoothstep(.54,.98,ribbon)*(.32+.68*smoothstep(.12,.65,value));
+    float glow=arm*pulse*(.84*rim+1.16*crest+.28*glint);
+    vec3 obsidian=vec3(.014,.02,.026)+vec3(.13,.15,.16)*value+.24*glint;
+    lit=mix(dye,obsidian,arm)+glow*vec3(.016,1.21,1.12)
+        +arm*vec3(.55,1.,.98)*smoothstep(.85,1.22,glow);
   }
   if(storm.y==-3.){
     float gem=smoothstep(.12,.36,base.r-base.g)*(1.-smoothstep(.015,.14,base.g-base.b));
@@ -296,7 +311,7 @@ void main(){
     vec3 steel=vec3(.012,.012,.014)+vec3(.13,.133,.142)*max(lit.r,lit.g);
     steel+=vec3(.31,.244,.27)*glint+vec3(.053,.046,.057)*rim;
     steel+=vec3(.108,.065,.09)*edge;
-    lit=mix(steel,vec3(1.,.012,.115)*(.44+.68*base.r+.28*light.y)+.4*glint,gem);
+    lit=mix(steel,vec3(.035,1.,.91)*(.55+.68*base.r+.28*light.y+.11*sin(5.*storm.x+rest.x*15.))+.4*glint,gem);
   }
   if(storm.y==-4.){
     // Animate the inlays in Thunderblade's albedo, leaving the silver filigree
@@ -317,7 +332,7 @@ void main(){
   if(storm.y==6.){
     float cut=max(0.,key);
     float shine=pow(max(0.,dot(N,normalize(vec3(-.29,.54,.79)))),18.);
-    vec3 ruby=vec3(.59,.005,.056)*(.47+1.42*cut)+vec3(.19,0.,.03)*max(0.,-N.y);
+    vec3 ruby=vec3(.055,.058,.06)*(.47+1.42*cut)+vec3(.08,.084,.085)*max(0.,-N.y);
     lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
   }
   if(harborTint.b>0.){
@@ -413,6 +428,7 @@ export async function makeCaptain(hero,game){
   }
   const pass=portraitPass(gl,canvas.width,program,hero==="tempest"||profile.rogue,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
+  const tide=profile.pistol?tideArm(gl):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
@@ -456,12 +472,16 @@ export async function makeCaptain(hero,game){
   const keys=Object.keys(data.anchors);
   const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
   const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
-  if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
+  if(profile.pistol){
+    gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
+    gl.uniform2f(gl.getUniformLocation(program,"tideJoints"),keys.indexOf("RightArm"),keys.indexOf("RightFingers"));
+  }
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
   const enchant=profile.warlord?hammerCharge(gl,keys.length):null;
   const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
+  const surge=profile.pistol?gl.getUniformLocation(program,"surge"):null;
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
   const veil=profile.rogue&&gl.getUniformLocation(program,"veil");
@@ -554,7 +574,10 @@ export async function makeCaptain(hero,game){
         gl.uniform1i(blood,f.hero?.blood>0?1:0);
       }
       if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
-      if(profile.pistol)gl.uniform1f(shadowform,glide);
+      if(profile.pistol){
+        gl.uniform1f(shadowform,glide);
+        gl.uniform1f(surge,tip.cast);
+      }
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
       if(profile.pistol)gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
@@ -569,7 +592,8 @@ export async function makeCaptain(hero,game){
         gl.uniform1i(materials,0);
         clasp();
       }
-      if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
+      if(tide&&!f.fallen&&!black&&!depth)tide(tip.arm,a,game.calm?0:t,tip.cast);
+      if(orb&&!black&&!f.fallen&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve);
       if(idle){
         if(!cached){
@@ -607,7 +631,7 @@ export async function makeCaptain(hero,game){
     if(armed)reaver(c,f,motion,a,game.calm?0:t,false);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
-      else kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
+      else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
     }
     if(profile.wraith){
       if(!game.calm)cycloneEcho(c,f,t,model);
@@ -621,7 +645,7 @@ export async function makeCaptain(hero,game){
     }
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,true);
-      else kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
+      else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
     if(armed)reaver(c,f,motion,a,game.calm?0:t,true);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
@@ -635,8 +659,8 @@ export async function makeCaptain(hero,game){
       c.globalCompositeOperation="lighter";
       const r=4+power*13;
       const flare=c.createRadialGradient(0,0,0,0,0,r);
-      flare.addColorStop(0,profile.pistol?"#fff1f7":"#fff4bb");flare.addColorStop(.26,profile.pistol?"#ff073de3":"#62eaffb0");
-      flare.addColorStop(1,profile.pistol?"#a5002100":"#1997ff00");
+      flare.addColorStop(0,profile.pistol?"#ebfffd":"#fff4bb");flare.addColorStop(.26,profile.pistol?"#14ffe6e3":"#62eaffb0");
+      flare.addColorStop(1,profile.pistol?"#00857900":"#1997ff00");
       c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
       c.restore();
     }
