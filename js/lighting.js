@@ -410,7 +410,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     const king=f.look?.key==="king";
     const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
     // Voidstorm's left toe travels .58 units over running frames 6..9
-    // and .79 over walking frames 10..22. Project deck travel accordingly.
+    // and .79 over walking frames 10..22.
     const length=ember?scale*profiles.ember.bodyScale*(1.72+1.79*f.runWeight):
       rogue?scale*(1.8+2*f.runWeight):tempest?scale*(2.04+1.63*f.runWeight):
       king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
@@ -428,7 +428,12 @@ export function animateCrew(f,dt,time,zoom=.8){
         f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
         f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
       }
-      if(!air&&!f.grapple)strideTravel=Math.min(speed*Math.hypot(x,y/.484),f.dodgeT>0?525:700)*dt;
+      if(!air&&!f.grapple){
+        // Tempest uses the projected heading for facing only. Advance his
+        // cycle by map distance so every direction matches a lateral run.
+        const strideSpeed=tempest?speed:speed*Math.hypot(x,y/.484);
+        strideTravel=Math.min(strideSpeed,f.dodgeT>0?525:700)*dt;
+      }
       if((rogue||ember)&&f.reverseStep)strideTravel*=-1;
     }
     if(tempest){

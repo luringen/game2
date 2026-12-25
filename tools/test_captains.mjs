@@ -96,6 +96,25 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.deepEqual(Object.keys(skeleton.clips).sort(),[
       "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","Running","Walking","mage_soell_cast_3"
     ]);
+    // Equal travel must advance the same phase, including through turns.
+    for(const fps of [30,60,144]){
+      for(const zoom of [.8,1]){
+        const runner=()=>({look:{key:"jarl"},angle:0,x:0,y:0});
+        const lateral=runner(),turning=runner();
+        function advance(f,angle,i){
+          f.frameX=f.x;f.frameY=f.y;
+          f.x+=320*Math.cos(angle)/fps;
+          f.y+=320*Math.sin(angle)/fps;
+          animateCrew(f,1/fps,i/fps,zoom);
+        }
+        for(let i=0;i<fps*4;i++){
+          advance(lateral,0,i);
+          advance(turning,Math.floor(2*i/fps)*Math.PI/4,i);
+          const gap=turning.stride-lateral.stride;
+          assert.ok(Math.abs(Math.atan2(Math.sin(gap),Math.cos(gap)))<1e-8,"Tempest directional stride");
+        }
+      }
+    }
     // Both feet stay in the bind stance until a real idle starts. Neither
     // attack input nor a single moving frame may resume the old idle timer.
     for(const fps of [30,60,144]){
