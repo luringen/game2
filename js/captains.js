@@ -3,7 +3,7 @@ import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
-import {reaver,bloodBlades} from "./reaver.js";
+import {reaver,hammerCharge} from "./reaver.js";
 import {link,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
@@ -164,43 +164,12 @@ void main(){
     lit+=claws*(.14*rim+fissure+.23*lava)*(.21+.21*flow+.64*light.y)*vec3(1.,.51,.06);
     lit+=rim*vec3(.12,.046,.026);
   }else if(storm.y==-1.){
-    // Tide Reaver: keep the forged edge and drive emission from the
-    // original inlay, with a second travelling band in blade space.
+    // The Titan keeps its original material. Charge only the red inlays
+    // of the warhammer, using the same contact envelope as its trail.
     float vein=smoothstep(.07,.38,base.r-max(base.g,base.b));
-    float brass=smoothstep(.03,.24,base.g-base.b);
-    float h=rest.z;
-    float w=sin(17.*h-4.1*storm.x+sin(28.*rest.x+storm.x));
-    float wake=smoothstep(.63,1.,sin(11.*h-3.1*storm.x+.84*w));
-    float pulse=.46+.09*w+.23*wake+.41*light.y;
-    float luma=dot(lit,vec3(.39,.46,.15));
-    vec3 steel=vec3(.4,.25,.32)*luma+vec3(.11,.072,.089)*rim;
-    vec3 bronze=vec3(.60,.358,.229)*luma+glint*vec3(.15,.089,.036);
-    lit=mix(steel,bronze,brass);
-    lit+=vein*pulse*vec3(1.,.017,.125)*(.21+.8*base.r);
-    lit+=vec3(.24,.006,.04)*(rim+.5*wake)*smoothstep(.15,.42,h);
-  }else if(storm.y==0.){
-    float luma=dot(lit,vec3(.35,.52,.13));
-    float hue=base.r-max(base.g,base.b);
-    float cloth=smoothstep(.03,.14,hue);
-    float brass=smoothstep(.025,.16,base.g-base.b)*smoothstep(.12,.48,base.g);
-    float x=abs(rest.x),y=rest.y,z=rest.z;
-    float head=(1.-smoothstep(.148,.182,x))*smoothstep(.553,.625,z);
-    float chest=(1.-smoothstep(.073,.123,x))*smoothstep(.215,.38,z)*smoothstep(.088,.125,-y);
-    float skin=max(head,chest*(1.-smoothstep(.23,.44,hue)));
-    vec3 charcoal=vec3(.014,.014,.023)+luma*vec3(.225,.227,.268)+rim*vec3(.064,.057,.085);
-    // Keep wine in the sash, front ties, pauldron edging and raised piping.
-    float sash=(1.-smoothstep(.095,.135,abs(z-.118)))*(1.-smoothstep(.23,.3,x));
-    float ties=(1.-smoothstep(.105,.16,x))*smoothstep(.15,.21,-y)*(1.-smoothstep(.05,.13,z));
-    float piping=smoothstep(.46,.69,luma)*smoothstep(.25,.42,hue);
-    float dye=max(max(sash,ties),max(piping,.37*smoothstep(.39,.54,z)));
-    vec3 wine=vec3(.038,.004,.014)+luma*vec3(.54,.048,.12);
-    vec3 coat=mix(charcoal,wine,cloth*(.095+.86*dye));
-    vec3 bronze=vec3(.565,.346,.21)*luma+vec3(.18,.115,.056)*glint+.06*rim;
-    coat=mix(coat,bronze,brass);
-    float beat=pow(.5+.5*cos(storm.x*2.53+.22*sin(storm.x*.84)),6.);
-    coat+=vec3(.24,.004,.032)*(beat+.84*light.y)*(.24*cloth+rim);
-    lit=mix(coat,lit,skin);
-  }else if(storm.y<2.){
+    float flow=.26+.08*sin(17.*rest.z-4.1*storm.x+sin(28.*rest.x+storm.x));
+    lit+=vein*(flow+.58*light.y)*vec3(1.,.017,.063);
+  }else if(storm.y<0.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
     lit+=metal*vec3(.36,.25,.12)*polish;
@@ -440,7 +409,7 @@ export async function makeCaptain(hero,game){
   if(profile.pistol)gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const blood=gl.getUniformLocation(program,"blood");
-  const enchant=profile.warlord?bloodBlades(gl,keys.length):null;
+  const enchant=profile.warlord?hammerCharge(gl,keys.length):null;
   const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const phased=gl.getUniformLocation(program,"phased");
@@ -462,7 +431,6 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    // Both Tide Reaver instances use the socket matrices after the body palette.
     if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,p.instances);
     else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }

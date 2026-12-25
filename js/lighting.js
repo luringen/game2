@@ -1,5 +1,5 @@
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
-import {updateWarriorIdle,windTime} from "./warlord.js";
+import {windTime} from "./warlord.js";
 import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
@@ -324,11 +324,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(rogue||ember){f.legYaw=0;f.reverseStep=false}
     if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
-    if(lord){
-      f.deckContact=null;
-      f.warriorIdle=null;
-      f.backpedal=0;
-    }
+    if(lord)f.legYaw=f.reverseStep=0;
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
     f.gait=f.walkX=f.walkY=f.footX=f.footY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
@@ -382,10 +378,9 @@ export function animateCrew(f,dt,time,zoom=.8){
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
   const speed=Math.min(gaitConfig.strideLimit,d/dt);
-  const target=speed;
-  const delta=(target-(f.stepSpeed??0))*(-Math.expm1(-dt*(harbor?pose.stepRate:20)));
+  const delta=(speed-(f.stepSpeed??0))*(-Math.expm1(-dt*(harbor?pose.stepRate:20)));
   f.stepSpeed=(f.stepSpeed??0)+delta;
-  const gait=Math.min(1,f.stepSpeed/(lord?82:150));
+  const gait=Math.min(1,f.stepSpeed/150);
   const flying=f.look?.key==="astra"&&f.hero?.storm>0;
   const air=flying||f.hero?.buff?.[1]>0;
   if(f.airborne&&!air)f.land=1;
@@ -395,7 +390,6 @@ export function animateCrew(f,dt,time,zoom=.8){
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
-  const pace=air||f.dodgeT>0||f.grapple||(lord&&f.leap)?0:target*dt;
   if(tempest){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
@@ -404,73 +398,54 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
   const facing=tempest?f.archonFacing:f.visualAim;
   const c=Math.cos(facing),s=Math.sin(facing);
-  if(!lord){
-    // Meshy in-place cycles travel a different distance under each boot.
-    // Use the same model-to-world scale as drawCharacter, including zoom.
-    const king=f.look?.key==="king";
-    const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
-    // Voidstorm's left toe travels .58 units over running frames 6..9
-    // and .79 over walking frames 10..22.
-    const length=ember?scale*profiles.ember.bodyScale*(1.72+1.79*f.runWeight):
-      rogue?scale*(1.8+2*f.runWeight):tempest?scale*(2.04+1.63*f.runWeight):
-      king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
-    let strideTravel=pace;
-    if(tempest||rogue||ember){
-      const direction=Math.atan2(y/.484,x),relative=facing-direction;
-      // Change the clock's sign instead of jumping to another phase. Use
-      // hysteresis about broadside so a small reticle motion can't flip legs.
-      if(rogue||ember){
-        if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
-        const sign=f.reverseStep?-1:1;
-        const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));
-        f.legYaw=approach(f.legYaw,d>dt*4?Math.max(-1.48,Math.min(1.48,yaw)):0);
-      }else{
-        f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
-        f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
-      }
-      if(!air&&!f.grapple){
-        // Tempest uses the projected heading for facing only. Advance his
-        // cycle by map distance so every direction matches a lateral run.
-        const strideSpeed=tempest?speed:speed*Math.hypot(x,y/.484);
-        strideTravel=Math.min(strideSpeed,f.dodgeT>0?525:700)*dt;
-      }
-      if((rogue||ember)&&f.reverseStep)strideTravel*=-1;
+  // Meshy in-place cycles travel a different distance under each boot.
+  // Use the same model-to-world scale as drawCharacter, including zoom.
+  const king=f.look?.key==="king";
+  const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
+  // Voidstorm's left toe travels .58 units over running frames 6..9
+  // and .79 over walking frames 10..22.
+  const length=ember?scale*profiles.ember.bodyScale*(1.72+1.79*f.runWeight):
+    rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
+    king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
+  // Projection affects facing only. Every stride uses actual map travel.
+  const stepping=tempest||lord||rogue||ember;
+  const limit=f.dodgeT>0?(stepping?525:0):700;
+  let strideTravel=air||f.grapple||lord&&f.leap?0:Math.min(speed,limit)*dt;
+  if(stepping){
+    const direction=Math.atan2(y/.484,x),relative=facing-direction;
+    // Change the clock's sign instead of jumping to another phase. Use
+    // hysteresis about broadside so a small reticle motion can't flip legs.
+    if(rogue||ember){
+      if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
+      const sign=f.reverseStep?-1:1;
+      const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));
+      f.legYaw=approach(f.legYaw,d>dt*4?Math.max(-1.48,Math.min(1.48,yaw)):0);
+    }else{
+      f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
+      f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
-    if(tempest){
-      const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;
-      if(busy&&f.archonRest>=9)f.restFade={at:f.archonRest,weight:1};
-      f.archonRest=busy?0:(f.archonRest||0)+dt;
-      if(f.restFade){
-        f.restFade.weight*=Math.exp(-dt*30);
-        if(f.restFade.weight<.004)f.restFade=null;
-      }
-    }
-    f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
-    if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*.048)%(2*Math.PI);
+    if((rogue||ember)&&f.reverseStep)strideTravel*=-1;
   }
+  if(tempest){
+    const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;
+    if(busy&&f.archonRest>=9)f.restFade={at:f.archonRest,weight:1};
+    f.archonRest=busy?0:(f.archonRest||0)+dt;
+    if(f.restFade){
+      f.restFade.weight*=Math.exp(-dt*30);
+      if(f.restFade.weight<.004)f.restFade=null;
+    }
+  }
+  f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
+  if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*2*Math.PI/length)%(2*Math.PI);
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
-  if(lord){
-    updateWarriorIdle(f,time,d>dt*4);
-    const scale=37.44*profiles.ghoststep.bodyScale*1.22*1.32*(zoom<1?1.15:1);
-    f.deckScale=scale;
-    // Calibrated from toe travel through the support frames on each
-    // original cycle. Walk and run both advance on the same phase clock.
-    const facing=x*c+y*s/.484;
-    f.backpedal=approach(f.backpedal,hold?Math.min(1,Math.max(0,-facing*1.4)):0);
-    const length=1.72+(1.51-.60*f.backpedal)*f.runWeight;
-    f.stride=((f.stride||0)+pace*Math.hypot(x,y/.484)*2*Math.PI/(scale*length))%(2*Math.PI);
-    f.walkX=approach(f.walkX,x);
-    f.walkY=approach(f.walkY,y);
-  }else if(harbor){
+  if(harbor){
     // Let the planted foot lead the heavier torso into a change of heading.
     const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }
-  if(!lord){
-    f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
-    f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
-  }
+  f.walkX=(f.walkX||0)+(x*Math.min(1,speed/150)-(f.walkX||0))*direction;
+  f.walkY=(f.walkY||0)+(y*Math.min(1,speed/150)-(f.walkY||0))*direction;
   // A second velocity filter leaves a short, signed lean on acceleration,
   // braking and reversals. Keep this entirely out of the movement solver.
   const trailBlend=-Math.expm1(-dt*6.8);

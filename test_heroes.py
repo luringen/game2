@@ -2134,28 +2134,39 @@ class Deathmatch(TestCase):
         self.assertEqual(heroes.public(p,self.now)["tempestForm"],1)
         self.assertNotIn("blue_heal_at",p)
 
-    def test_tempest_stands_for_one_second_per_accepted_q_or_thunder(self):
+    def test_tempest_can_move_immediately_during_q(self):
         p=self.wick
         p.update(look="jarl",last_state=0)
         heroes.reset(p)
-        for slot in ("q","thunder"):
-            start=heroes.pos(p)
-            self.sim.cast(p,slot,0)
-            self.assertTrue(heroes.public(p,self.now)["plant"])
-            self.advance(19)
-            self.assertTrue(heroes.stationary(p,self.now))
-            self.sim.cast(p,slot,0)  # On cooldown, cannot prolong the stop.
-            self.sim.cast(p,"move",0)
-            self.sim.cast(p,"dash",0)
-            self.assertFalse(p["dodge"] or p["flight_end"])
-            asyncio.run(server.on_state(self.room,p,dict(x=1130,y=1220,a=.4)))
-            self.assertEqual(heroes.pos(p),start)
-            self.assertAlmostEqual(p["a"],.4)
-            self.advance()
-            self.assertNotIn("plant",heroes.public(p,self.now))
-            self.assertFalse(heroes.stationary(p,self.now))
-            self.sim.cast(p,slot,0)
-            self.assertFalse(heroes.stationary(p,self.now))
+        self.sim.cast(p,"q",0)
+        self.assertGreater(p["cd"]["q"],self.now)
+        self.assertNotIn("plant",heroes.public(p,self.now))
+        self.assertFalse(heroes.stationary(p,self.now))
+        asyncio.run(server.on_state(self.room,p,dict(x=1130,y=1220,a=.4)))
+        self.assertGreater(p["x"],1100)
+
+    def test_tempest_stands_for_one_second_on_thunder_only(self):
+        p=self.wick
+        p.update(look="jarl",last_state=0)
+        heroes.reset(p)
+        slot="thunder"
+        start=heroes.pos(p)
+        self.sim.cast(p,slot,0)
+        self.assertTrue(heroes.public(p,self.now)["plant"])
+        self.advance(19)
+        self.assertTrue(heroes.stationary(p,self.now))
+        self.sim.cast(p,slot,0)  # On cooldown, cannot prolong the stop.
+        self.sim.cast(p,"move",0)
+        self.sim.cast(p,"dash",0)
+        self.assertFalse(p["dodge"] or p["flight_end"])
+        asyncio.run(server.on_state(self.room,p,dict(x=1130,y=1220,a=.4)))
+        self.assertEqual(heroes.pos(p),start)
+        self.assertAlmostEqual(p["a"],.4)
+        self.advance()
+        self.assertNotIn("plant",heroes.public(p,self.now))
+        self.assertFalse(heroes.stationary(p,self.now))
+        self.sim.cast(p,slot,0)
+        self.assertFalse(heroes.stationary(p,self.now))
 
     def test_tempest_channel_and_steering(self):
         p=self.wick

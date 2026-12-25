@@ -713,7 +713,7 @@ class Arena:
         if slot=="a" and in_shadowform(p,now):cd=SHADE_INTERVAL
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
-        if key=="jarl" and slot in ("q","thunder"):
+        if key=="jarl" and slot=="thunder":
             p.update(storm_plant_end=now+1,dash_end=0,dodge=False,hook_until=0,rope=None)
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0

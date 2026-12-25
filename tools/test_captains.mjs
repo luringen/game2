@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
-import {beginReaverCast,idleSeconds,updateWarriorIdle} from "../js/warlord.js";
+import {beginReaverCast,reaverMotion} from "../js/warlord.js";
 import {animateCrew} from "../js/lighting.js";
 import {releaseTime} from "../js/sovereign.js";
 
@@ -34,6 +34,27 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  // Equal travel must advance the same phase, including through turns.
+  for(const fps of [30,60,144]){
+    for(const zoom of [.8,1]){
+      const runner=()=>({look:{key:({tempest:"jarl",ghoststep:"rift"})[hero]||hero},angle:0,x:0,y:0});
+      const lateral=runner(),turning=runner();
+      function advance(f,angle,i){
+        const prev=f.stride||0;
+        f.frameX=f.x;f.frameY=f.y;
+        f.x+=320*Math.cos(angle)/fps;
+        f.y+=320*Math.sin(angle)/fps;
+        animateCrew(f,1/fps,i/fps,zoom);
+        const delta=f.stride-prev;
+        return Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)));
+      }
+      for(let i=0;i<fps*4;i++){
+        const ref=advance(lateral,0,i);
+        const step=advance(turning,Math.floor(2*i/fps)*Math.PI/4,i);
+        assert.ok(step>0&&Math.abs(step-ref)<1e-8,hero+" directional stride");
+      }
+    }
+  }
   if(profile.rogue){
     assert.equal(joints,88);
     assert.ok(parts[0].floatWeights);
@@ -96,25 +117,6 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.deepEqual(Object.keys(skeleton.clips).sort(),[
       "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","Running","Walking","mage_soell_cast_3"
     ]);
-    // Equal travel must advance the same phase, including through turns.
-    for(const fps of [30,60,144]){
-      for(const zoom of [.8,1]){
-        const runner=()=>({look:{key:"jarl"},angle:0,x:0,y:0});
-        const lateral=runner(),turning=runner();
-        function advance(f,angle,i){
-          f.frameX=f.x;f.frameY=f.y;
-          f.x+=320*Math.cos(angle)/fps;
-          f.y+=320*Math.sin(angle)/fps;
-          animateCrew(f,1/fps,i/fps,zoom);
-        }
-        for(let i=0;i<fps*4;i++){
-          advance(lateral,0,i);
-          advance(turning,Math.floor(2*i/fps)*Math.PI/4,i);
-          const gap=turning.stride-lateral.stride;
-          assert.ok(Math.abs(Math.atan2(Math.sin(gap),Math.cos(gap)))<1e-8,"Tempest directional stride");
-        }
-      }
-    }
     // Both feet stay in the bind stance until a real idle starts. Neither
     // attack input nor a single moving frame may resume the old idle timer.
     for(const fps of [30,60,144]){
@@ -480,197 +482,94 @@ for(const [hero,profile] of Object.entries(profiles)){
   console.log(hero,"OK");
 }
 
-// Validate the Warlord and its two hand sockets through the production mixer.
+// Validate both palm contacts and the hammer in the production mixer.
 function checkWarrior(anchors,skeleton,parts,move){
   const names=Object.keys(anchors),joints=names.length;
   const index=name=>names.indexOf(name)*16;
-  const keys={Running:20,Walking:32,Axe_Spin_Attack:76,BackLeft_run_inplace:25,
-    Basic_Jump:177,Dead:90,push_up:46,Triple_Combo_Attack:131,
-      run_fast_10_inplace:25,run_fast_6_inplace:26,
-      Idle_15:211,idle_to_push_up:78,push_up_to_idle:93};
+  const keys={Running:20,Walking:32,Axe_Spin_Attack:76,Attack:85,
+    Heavy_Hammer_Swing:56,Dead:90,Sword_Judgment:131,Triple_Combo_Attack:131};
   assert.equal(joints,52);
-  assert.equal(parts[1].instances,2);
+  assert.equal(parts[1].instances??1,1);
   assert.ok(parts[0].floatWeights);
   assert.equal(skeleton.fps,30);
+  assert.deepEqual(Object.keys(skeleton.clips).sort(),Object.keys(keys).sort());
   for(const [name,count] of Object.entries(keys)){
-    assert.equal(Buffer.from(skeleton.clips[name]??skeleton.supplement[name],"base64").length,count*(12+joints*8),name);
+    assert.equal(Buffer.from(skeleton.clips[name],"base64").length,count*(12+joints*8),name);
   }
   const run={gait:1,runWeight:1};
   const cycle=phase=>move({...run,stride:phase},.33,0).pose.slice();
   assert.deepEqual(cycle(0),cycle(2*Math.PI));
   const stance=cycle(Math.PI/4),fold=cycle(5*Math.PI/4);
   const delta=name=>point(fold,index(name),anchors[name])[1]-point(stance,index(name),anchors[name])[1];
-  assert.ok(delta("RightFoot")*delta("RightHand")<-.032,"opposing arm swing");
-  assert.ok(point(cycle(Math.PI),index("RightFoot"),anchors.RightFoot)[2]>-.43,"running knee flexion");
-  assert.ok(dist(stance.slice(0,12),fold.slice(0,12))>.05,"authored hip turn");
-  const still=move({},.21,0).pose.slice();
-  assert.deepEqual(move({},.21,0).pose,still,"repeatable pose on redraw");
-  for(let i=15;i<still.length;i+=16)assert.equal(still[i],1);
-  // Measure each socket in the moving pelvis frame, including rotation.
-  // Both hilts must stay fixed while blades sweep back and hands swing.
-  const hipSpace=(pose,p)=>{
-    const origin=point(pose,0,anchors.Hips);
-    return [0,4,8].map(i=>p.reduce((v,x,j)=>v+(x-origin[j])*pose[i+j],0));
-  };
-  function checkBelt({pose,tips,draw},pace){
-    assert.equal(draw,0);
-    for(const [i,name] of ["RightHand","LeftHand"].entries()){
-      const sword=(joints+i)*16,sign=i?1:-1;
-      const hilt=point(pose,sword,[0,0,0]);
-      const socket=hipSpace(pose,hilt);
-      assert.ok(Math.abs(socket[1])<1e-5,"hilt exactly on pelvis lateral axis");
-      assert.ok(dist(socket,[sign*.345,0,.025])<1e-5,"symmetric hip sockets");
-      const hand=point(pose,index(name),anchors[name]);
-      assert.ok(dist(hand,hilt)>.08,"free hand");
-      if(pace!==undefined){
-        const wrist=hipSpace(pose,hand);
-        assert.ok(Math.abs(wrist[0])<.47&&wrist[1]<-.1,"hands close and in front of hilts");
-        const tip=hipSpace(pose,tips[i]);
-        const angle=Math.atan2(tip[1]-socket[1],socket[2]-tip[2]);
-        assert.ok(Math.abs(angle-(.09+.73*pace))<.001,"speed-dependent blade lean");
-        assert.ok(sign*(tip[0]-socket[0])>.1&&tip[2]<socket[2],"outward cant");
+  assert.ok(delta("RightFoot")*delta("LeftFoot")<-.032,"opposing strides");
+
+  function checkGrip({pose:p,socket}){
+    assert.ok(p.every(Number.isFinite));
+    const socketOffset=joints*16;
+    assert.equal(p.length,socketOffset+16);
+    assert.ok(dist(socket,point(p,socketOffset,[0,0,.95]))<1e-5);
+    const grip=[];
+    for(const [side,sign] of [["Right",-1],["Left",1]]){
+      const hand=side+"Hand",fore=side+"ForeArm";
+      const palm=anchors[hand].map((x,i)=>x+[-sign*.026,-.021,-.131][i]);
+      // A hand may slide along the leather, but never across the shaft.
+      const centre=point(p,index(hand),palm);
+      const z=centre.reduce((v,x,i)=>v+(x-p[socketOffset+12+i])*p[socketOffset+8+i],0);
+      assert.ok(z>=-.4&&z<.2);
+      assert.ok(dist(centre,point(p,socketOffset,[0,0,z]))<1e-5);
+      grip.push(z);
+      for(const [a,b] of [[hand,fore],[fore,side+"Arm"]]){
+        const d=dist(point(p,index(a),anchors[a]),point(p,index(b),anchors[b]));
+        assert.ok(Math.abs(d-dist(anchors[a],anchors[b]))<.001,"arm length");
       }
-      assert.ok(Math.abs(dist(hilt,tips[i])-.773)<1e-5,"axe head reach");
-      assert.ok(tips[i][2]>-.95,"stowed sword clears deck");
     }
+    assert.ok(Math.abs(grip[0]-grip[1]-.36)<1e-5);
   }
-  for(const [gait,pace] of [[{},0],[{gait:1},.34],[run,1],[{...run,sprint:1},1],[{...run,backpedal:1},.76]]){
-    for(let i=0;i<32;i++)checkBelt(move({...gait,stride:i*Math.PI/16},i/60,-Math.PI/2),pace);
-  }
-  const hip=point(still,0,anchors.Hips),head=point(still,index("Head"),anchors.Head);
-  assert.ok(head[2]-hip[2]>.62&&Math.abs(head[1]-hip[1])<.08,"upright idle");
-  for(const name of ["Right","Left"]){
-    const hand=anchors[name+"Hand"];
-    const palm=point(still,index(name+"Hand"),hand);
-    const middle=point(still,index(name+"HandMiddle3"),anchors[name+"HandMiddle3"]);
-    assert.ok(dist(palm,middle)>.21,"relaxed fingers at rest");
-  }
-  const resting={};
-  let now=0;
-  for(const kind of ["stretch","push"]){
-    updateWarriorIdle(resting,now,false);
-    const start=resting.warriorIdle.due;
-    assert.ok(start>=now+16&&start<=now+30);
-    updateWarriorIdle(resting,start,false);
-    assert.equal(resting.warriorIdle.kind,kind);
-    const bottom=start+2.81;
-    const floorPose=move(resting,bottom,0);
-    checkBelt(floorPose);
-    if(kind==="push")assert.ok(point(floorPose.pose,index("Head"),anchors.Head)[2]<-.6);
-    for(const slot of ["walk","a","q","s","e","r","move"]){
-      const actor={warriorIdle:{...resting.warriorIdle}};
-      const before=move(actor,bottom,0).pose.slice();
-      if(slot!=="walk")beginReaverCast(actor,{time:bottom,slot,a:0,duration:.18});
-      updateWarriorIdle(actor,bottom,slot==="walk");
-      assert.equal(actor.warriorIdle.cancel,bottom);
-      assert.deepEqual(move(actor,bottom,0).pose,before,"interrupt from current pose");
-      assert.equal(move(actor,bottom+.14,0).draw,slot==="walk"||slot==="move"?0:1);
-      updateWarriorIdle(actor,bottom+.16,true);
-      assert.equal(actor.warriorIdle.kind,undefined);
-    }
-    now=start+idleSeconds[kind];
-    updateWarriorIdle(resting,now,false);
-    checkBelt(move(resting,now,0));
-  }
-  for(const fps of [30,60,90,144,240]){
-    for(let i=0;i<8;i++){
-      const direction=i*Math.PI/4;
-      const f={angle:Math.PI,visualAim:Math.PI,x:0,y:0,look:{key:"rift"}};
-      let contacts=0,previous,prevToe;
-      for(let j=0;j<fps*3.1;j++){
-        const t=j/fps;
-        const speed=t<1?379.5:t<1.85?95:t<2.66?[379.5,-379.5,0][Math.floor(t*6)%3]:0;
-        f.frameX=f.x;f.frameY=f.y;
-        f.x+=speed*Math.cos(direction)/fps;f.y+=speed*Math.sin(direction)/fps;
-        const phase=f.stride,aim=f.visualAim;
-        animateCrew(f,1/fps,t,i%2?1:.8);
-        if(!speed)assert.equal(f.stride,phase,"stop retains phase");
-        assert.ok(Math.abs(f.visualAim-aim)<=18/fps+.00001,"bounded turn");
-        const {pose}=move(f,t,f.visualAim);
-        assert.ok(pose.every(Number.isFinite));
-        const hip=point(pose,0,anchors.Hips);
-        if(previous)assert.ok(dist(hip,previous)*fps<6,"no root pop on reversal");
-        previous=hip;
-        const {toe,anchorX,anchorY}=f.deckContact;
-        if(toe!=null&&toe===prevToe){
-          const p=point(pose,16*toe,anchors[names[toe]]),s=Math.sin(f.visualAim),c=Math.cos(f.visualAim);
-          const contact=[f.x+f.deckScale*(s*p[0]-c*p[1]),f.y-.484*f.deckScale*(c*p[0]+s*p[1])];
-          assert.ok(dist(contact,[anchorX,anchorY])<.0001,"support toe stays in world space");
-          if(t<1)contacts++;
-        }
-        prevToe=toe;
-        for(const side of ["Right","Left"]){
-          const knee=anchors[side+"Leg"],ankle=anchors[side+"Foot"];
-          assert.ok(dist(point(pose,index(side+"UpLeg"),knee),point(pose,index(side+"Leg"),knee))<1e-5);
-          assert.ok(dist(point(pose,index(side+"Leg"),ankle),point(pose,index(side+"Foot"),ankle))<1e-5);
-        }
-      }
-      assert.ok(contacts>=fps*.08,"running support in direction "+i);
-      assert.ok(f.gait<.01);
-    }
-    const runner={...run,stride:1.93};
-    for(const [time,slot] of [[3,"a"],[3.2,"move"],[3.25,"a"],[3.29,"q"]]){
-      const pose=move(runner,time,0).pose.slice();
-      beginReaverCast(runner,{slot,time,duration:.18,a:0});
-      assert.deepEqual(move(runner,time,0).pose,pose,"interrupt from blended pose");
-    }
-    const spells=[["a",.18,0],["a",.18,1],["a",.18,2],["a",.34,3],
-      ["s",.13],["e",.5],["q",.35],["r",.65],["move",.27]];
-    for(const [slot,duration,swing=0] of spells)for(const gait of [0,1]){
-      const actor={gait,runWeight:gait,riftCast:{slot,swing,duration,time:0}};
-      let prev;
-      for(let j=0;j<=fps*(duration+.6);j++){
-        const t=j/fps;
-        const motion=move({...actor,stride:t*10},t,0);
-        const {pose,tips,draw}=motion;
-        if(slot==="move"||!draw)checkBelt(motion);
-        assert.equal(pose.length,(joints+2)*16);
-        assert.ok(pose.every(Number.isFinite));
-        for(const [i,name] of ["Right","Left"].entries()){
-          const wrist=index(name+"Hand"),sword=(joints+i)*16,hand=anchors[name+"Hand"];
-          const grip=anchors[name+"HandIndex1"].map((x,k)=>(x+anchors[name+"HandPinky1"][k])/2);
-          grip[0]+=i?-.052:.052;grip[2]+=.017;
-          if(draw===1){
-            assert.ok(dist(point(pose,wrist,grip),point(pose,sword,[0,0,0]))<1e-5,"fixed grip");
-            const knuckle=anchors[name+"HandMiddle1"];
-            assert.ok(dist(point(pose,wrist,knuckle),point(pose,index(name+"HandMiddle1"),knuckle))<1e-5);
-            const finger=name+"HandMiddle3";
-            assert.ok(dist(point(pose,index(finger),anchors[finger]),point(pose,sword,[0,0,0]))<.082,"fingers wrap the grip");
+  // Sample the mesh itself to catch an inverted socket or floor clipping.
+  const buffer=Buffer.from(parts[1].vertices,"base64"),vertices=[];
+  for(let i=0;i<buffer.length;i+=24)vertices.push([0,2,4].map(k=>buffer.readInt16LE(i+k)/16384));
+  assert.ok(Math.max(...vertices.map(v=>v[2]))-Math.min(...vertices.map(v=>v[2]))>1.75);
+  for(const [slot,duration,swing=0] of [["a",.18],["a",.18,1],["a",.18,2],["a",.34,3],
+    ["s",.13],["q",.35],["e",.5],["r",.65],["move",.27]]){
+    for(const moving of [false,true]){
+      const f=moving?{...run}:{};
+      beginReaverCast(f,{slot,duration,swing,time:0});
+      let last,lift=0,peak=0;
+      for(let i=0;i<=(duration+.6)*120;i++){
+        const t=i/120;
+        f.stride=t*9;
+        const motion=move(f,t,0),p=motion.pose;
+        checkGrip(motion);
+        peak=Math.max(peak,motion.socket[2]);
+        lift=Math.max(lift,motion.leap);
+        if(last)assert.ok(dist(last,motion.socket)<.62,slot+" continuous swing");
+        last=motion.socket;
+        if(!moving&&i%5===0){
+          const j=joints*16;
+          for(const [x,y,z] of vertices){
+            const bottom=p[j+14]+p[j+2]*x+p[j+6]*y+p[j+10]*z;
+            assert.ok(bottom>=-.955,slot+" hammer above deck");
           }
-          assert.ok(dist(point(pose,wrist,hand),point(pose,index(name+"ForeArm"),hand))<1e-5);
-          assert.ok(dist(tips[i],point(pose,sword,[0,0,.773]))<1e-5);
-          assert.ok(tips[i][2]>-.95,"sword clears deck");
-          if(prev)assert.ok(dist(prev[i],tips[i])*fps<100,slot+" blade continuity");
         }
-        prev=tips;
       }
-      const hit=move(actor,duration,0);
-      if(slot==="move"){
-        assert.ok(hit.power>.99);
-      }else{
-        assert.equal(hit.draw,1,"swords in hands on contact");
-        assert.equal(hit.cut,1);
-        assert.equal(move(actor,0,0).cut,0);
-        const active=slot!=="a"||swing===3?[1,1]:swing===1?[0,1]:[1,0];
-        assert.deepEqual(hit.cuts,active);
-        assert.ok(hit.tips.some((p,i)=>active[i]&&p[1]<-.88),"contact in front");
+      const hit=move(f,duration,0);
+      if(slot!=="move"){
+        assert.ok(hit.cut>.99&&hit.socket[1]<-1,slot+" forward contact");
+        assert.ok(move(f,duration+.6,0).power===0);
       }
-      const after=move(actor,1.31,0).pose.slice();
-      assert.deepEqual(after,move({gait,runWeight:gait},1.31,0).pose);
+      if(slot==="e")assert.ok(lift>.3,"jump");
+      if(slot==="r"){
+        assert.equal(lift,0);
+        assert.ok(peak>1.8&&hit.socket[2]<-.48,"overhead hammer swing");
+        assert.equal(reaverMotion(f,duration).layers[0].name,"Heavy_Hammer_Swing");
+      }
     }
   }
-  const jump={riftCast:{time:0,slot:"e",duration:.5}};
-  assert.equal(move(jump,0,0).leap,0);
-  assert.ok(move(jump,.28,0).leap>1);
-  assert.equal(move(jump,.5,0).leap,0);
-  const smash={x:83,y:21,riftCast:{time:0,slot:"r"}};
-  for(const progress of [.47,.61,.8,1]){
-    const e=move(jump,.5*progress,0),pose=e.pose.slice();
-    const r=move(smash,.65*progress,0);
-    assert.ok(dist(pose,r.pose)<.001,"Shipbreaker uses Groundbreaker pose");
-    assert.ok(Math.abs(e.leap-r.leap)<.001);
-    const p=point(r.pose,0,anchors.Hips);
-    assert.ok(Math.abs(p[0])+Math.abs(p[1])<.0001,"Shipbreaker has no horizontal root motion");
-    assert.deepEqual([smash.x,smash.y],[83,21]);
-  }
+  const f={...run};
+  beginReaverCast(f,{slot:"a",duration:.18,swing:1,time:0});
+  const mid=move(f,.12,0).pose.slice();
+  beginReaverCast(f,{slot:"e",duration:.5,time:.12});
+  assert.deepEqual(move(f,.12,0).pose,mid);
+  for(let i=0;i<=120;i++)checkGrip(move(f,.12+i/120,0));
+  for(let i=0;i<=90;i++)assert.ok(move({fallPhase:i/90},i/30,0).pose.every(Number.isFinite));
 }

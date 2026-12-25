@@ -2,7 +2,7 @@ import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
 import {kingRun} from "./king-run.js";
-import {twinRig} from "./twinblades.js";
+import {titanRig} from "./titan.js";
 
 function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
   const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
@@ -208,7 +208,7 @@ export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
   if(profile.casting)return sentinelRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);
-  if(profile.warlord)return twinRig(anchors,skeleton);
+  if(profile.warlord)return titanRig(anchors,skeleton);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const floatingRig=profile.pistol||profile.wraith?Array.from({length:bones.length+1},(_,i)=>16*i):null;
   const pose=new Float32Array(weapon+16);
