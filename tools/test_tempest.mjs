@@ -44,6 +44,17 @@ for(const kind of ["riftCast","thunder","sigil","sonic"]){
 remote.hero={thunder:0};
 syncHero(g,remote,{id:2,look:"jarl",hero:{cap:116,thunder:5,wrath:2.8}},"play");
 assert.deepEqual(heard,[]);
+// Shift starts one cue on acceptance and cancels its tail on interruption.
+{
+  const actor={id:6,isPlayer:true,look:{key:"jarl"},x:0,y:0};
+  const match={...g,player:actor,fighters:[actor]};
+  const packet=flight=>syncHero(match,actor,{id:6,look:"jarl",hp:116,
+    hero:{cap:116,flight,dash:[]}},"play");
+  heroEvent(match,{id:6,kind:"cast",slot:"mobility",look:"jarl",x:0,y:0,a:0});
+  packet(1.98);packet(1.6);packet(0);packet(0);
+  assert.deepEqual(heard,[["playEffect","stormflight"],["stop","stormflight"]]);
+  heard.length=0;
+}
 assert.equal(remote.recoil,6); // Remote motion and FX still run.
 assert.equal(remote.fallAt,.98);
 // A practice cast has no rising cooldown to trigger Thunderfall's wind-up.

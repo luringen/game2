@@ -16,7 +16,7 @@ export const stormReady=fetch(new URL("atlas.json",base))
   .then(response=>response.json())
   .then(atlas=>Promise.all(Object.entries(atlas).map(async ([key,spec])=>{
     // Tempest's attacks now render at combat resolution in storm-weather.js.
-    if(!["m2","space","shift"].includes(key))return;
+    if(!["m2","space"].includes(key))return;
     const img=image("vfx/"+key+".png");
     await img.decode();
     sheets.set(key,{...spec,img});

@@ -24,7 +24,7 @@ vec3 path(float u){
   float t=time*6.+seed;
   vec3 r=vec3(noise(t+u*5.),noise(t*.81-u*6.),noise(t+u*6.+17.))-.5;
   r+=.45*(vec3(noise(3.*t+u*15.),noise(t*2.-u*18.),noise(t-u*16.))-.5);
-  return p+scale*(bend+params.y*r);
+  return p+scale*(bend+abs(params.y)*r);
 }
 void main(){
   float s=float(gl_VertexID/2)/18.;
@@ -51,6 +51,22 @@ out vec4 pixel;
 void main(){
   float seed=style.x;
   float x=uv.x;
+  // Negative displacement marks broad Stormflight ribbons. Warp three
+  // filaments inside a single tapered strip, leaving a soft cobalt wake.
+  if(style.w<0.){
+    float t=5.1*time+seed;
+    float swell=sin(x*9.-t+1.3*sin(6.*x+t*.38));
+    float curl=sin(x*23.-t*1.82+2.3*swell);
+    float v=uv.y+.23*swell+.093*curl;
+    float w=abs(v);
+    float fold=abs(v-.32+.21*sin(x*14.-t));
+    float filaments=exp(-19.*w)+.54*exp(-21.*fold)+.27*exp(-26.*abs(v+.4+.08*curl));
+    float flow=.55+.45*pow(.5+.5*cos(x*14.-t*2.7+.61*swell),3.);
+    float k=style.z*smoothstep(0.,.09,x)*(1.-smoothstep(.21,1.,x))*(1.-smoothstep(.71,1.,abs(uv.y)));
+    vec3 silk=vec3(.008,.146,.83)*exp(-4.2*v*v)+vec3(.05,.71,1.52)*exp(-26.*v*v)*flow;
+    pixel=vec4((silk+vec3(.64,1.34,1.78)*filaments)*k,.69*k*exp(-4.*v*v));
+    return;
+  }
   float w=abs(uv.y);
   float noise=sin(x*14.+time*5.+seed+sin(x*24.-time*6.));
   float width=style.y;
@@ -78,7 +94,7 @@ export function stormCurrent(gl,body,anchors){
   const data=new Float32Array(stride*capacity);
   const keys=Object.keys(anchors);
   const limbs=["Right","Left"].map((side,i)=>({
-    sign:i?1:-1,hand:keys.indexOf(side+"Hand"),elbow:keys.indexOf(side+"ForeArm"),
+    sign:i?1:-1,hand:keys.indexOf(side+"Hand"),elbow:keys.indexOf(side+"ForeArm"),foot:keys.indexOf(side+"Foot"),
     knee:keys.indexOf(side+"Leg"),toe:keys.indexOf(side+"ToeBase")
   }));
   const chest=keys.indexOf("Spine2"),waist=keys.indexOf("Hips");
@@ -95,6 +111,7 @@ export function stormCurrent(gl,body,anchors){
     const t=calm?0:m.clock,cos=Math.cos(a),sin=Math.sin(a);
     const boost=m.power,run=calm?0:Math.min(1,f.gait||0);
     const dx=(f.walkX||0)*run,dy=(f.walkY||0)*run;
+    const rush=calm?0:m.rush;
     const pulse=.87+.1*Math.sin(t*3.1)+.09*Math.sin(t*5.7)+.42*boost;
     let used=0;
     function project([x,y,z]){
@@ -146,7 +163,7 @@ export function stormCurrent(gl,body,anchors){
       strip(from,to,bend,.135,.16*pulse,70+i,.084);
     }
     for(let i=0;i<2;i++){
-      const {sign,hand,elbow,knee,toe}=limbs[i];
+      const {sign,hand,elbow,knee,toe,foot}=limbs[i];
       const palm=project(m.hands[i].p),guard=shoulders[i],fore=joint(elbow),ankle=joint(toe,0,-.05,-.03);
       const power=m.energy[i];
       const seed=i*17.67,beat=.7+.3*Math.sin(t*4.73+seed);
@@ -162,7 +179,40 @@ export function stormCurrent(gl,body,anchors){
         strip(start,end,curl,.11,.44*pulse,32+j,.108);
         bolt(start,end,curl,.048,(.31+.27*u)*pulse,32+j,j===1?.074*sign:0);
       }
-      if(run>.12)strip(guard,add(guard,-dx*.72,dy*.54+.12,dy*.34),[0,.13,-.1],.063,run*.45,39+i,.11);
+      // Follow the turn with the filtered travel vector, not cursor aim.
+      // Keep width and depth in the same units as the animated skeleton.
+      if(rush>.01){
+        const vx=f.trailX||0,vy=f.trailY||0;
+        const motion=Math.min(1,Math.hypot(vx,vy));
+        const wave=Math.sin(t*6.6+seed);
+        const heel=joint(foot,0,.045,-.025);
+        if(motion>.04){
+          // Fan to opposite sides of the actual travel vector, including
+          // when facing away and the body masks the centre of the wake.
+          const sweep=1.79+.16*wave;
+          const tail=add(guard,-vx*sweep+sign*vy*.32,vy*sweep*.98+.07+sign*vx*.32,-.17-.52*vy);
+          const arc=[.27*sign*vy,.14*wave+.19*sign*vx,sign*.11];
+          strip(guard,tail,arc,.238,1.13*rush*motion,seed+21,-.17);
+          bolt(guard,tail,arc,.044,.74*rush*motion,seed+21,.13*sign);
+          const wake=add(heel,-vx*1.42+sign*.14*vy,vy*1.24+.12,-.36*vy-.1);
+          strip(heel,wake,[.13*sign,.14*wave,.075],.165,.89*rush*motion,seed+38,-.16);
+          strip(palm,add(palm,-1.2*vx,.99*vy,-.44*vy),arc,.131,.84*rush*motion,seed+45,-.08);
+        }
+        // Twin contacts strike only at the supporting boot. Dissipating
+        // embers travel away from the contact and fade between both steps.
+        const support=Math.min(1,Math.max(0,(-.69-ankle[1]*.875-ankle[2]*.484)*6));
+        fog(ankle,.246,rush*(.31+.64*support),seed+56);
+        bolt(ankle,add(ankle,sign*.43-vx*.22,vy*.19+.02,-.05),[.023,.14,.08],.058,
+          rush*support*(.55+.18*wave),seed+36,-.105*sign);
+        for(let j=0;j<5;j++){
+          const life=(t*(1.9+.23*j)+.618*j+seed)%1;
+          const drift=.32*Math.sin(seed+j*1.78+life*3.);
+          const at=add(heel,(drift-vx*1.57)*life,life*(.48+vy*1.17+.11*wave),life*(drift+.4*vy));
+          strip(at,add(at,-vx*.13+sign*.024,vy*.1+.047,.02),none,.024,
+            1.52*rush*Math.sin(Math.PI*life),seed+j,.004);
+        }
+      }
+      if(run>.12)strip(guard,add(guard,-dx*.72,dy*.54+.12,dy*.34),[0,.13,-.1],.063,run*.45*(1-rush),39+i,.11);
       fog(palm,.205+.058*power,.97+.4*power,17+i);
       fog(add(palm,0,0,.087),.16,.52+.84*power,seed+7);
       bolt(fore,palm,[sign*.082,0,.105],.041,.51+.42*power,seed,.07*sign);

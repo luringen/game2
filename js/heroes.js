@@ -56,7 +56,7 @@ function primarySound(f,look){
     sfx.playEffect("swing-"+f.swingVoice);
   }else sfx.pulse(kits.wick.hz,.09,.11);
 }
-const tempestCasts={r:"thunderpiercer",q:"storm-spiral",mobility:"stormflight"};
+const tempestCasts={r:"thunderpiercer",q:"storm-spiral"};
 export const beamDuration=2.8,beamLive=2.4;
 
 export function syncHero(g,f,p,phase){
@@ -72,6 +72,10 @@ export function syncHero(g,f,p,phase){
     }
     if(p.hero.deathless)f.deathlessAt=g.time-3+p.hero.deathless;
     if(!p.hp)f.swordAt=f.spinAt=f.feastAt=f.curseAt=f.deathlessAt=undefined;
+  }
+  if(f.stopRush&&!p.hero.flight&&(prev?.flight||!p.hp)){
+    if(prev?.flight>.13||!p.hp)f.stopRush();
+    f.stopRush=null;
   }
   if(p.look==="jarl"&&p.hero.thunder>prev?.thunder){
     // Join the wind-up at the same point as the ground indicator, even on a late snapshot.
@@ -481,6 +485,9 @@ export function heroEvent(g,m){
         primarySound(f,m.look);
       }else if(m.look==="king"){
         sfx.kingCast("matter");
+      }else if(m.look==="jarl"&&m.slot==="mobility"){
+        f.stopRush?.();
+        f.stopRush=sfx.playEffect("stormflight",1,{interruptible:true});
       }else if(m.look==="jarl"&&tempestCasts[m.slot]){
         sfx.playEffect(tempestCasts[m.slot]);
       }else if(m.look==="ember"&&m.slot==="r"){

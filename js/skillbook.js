@@ -30,7 +30,7 @@ export const arsenal = {
     ["Storm Spiral","Wide whirlwind · 19 damage · Lift for 0.95s · +10 on airborne Thunderfall.",7,"vortex"],
     ["Wind Cut","Dash through enemies. Air hits reset E and extend the next cut by 30%.",6,"blade"],
     ["Thunder God's Wrath","Stand still. Aim to steer after a 0.4s charge. 15 damage every 0.2s for 2.4s.",50,"wrath"],
-    ["Stormflight","Fly 80% faster for 2 seconds.",8,"jet"]],
+    ["Stormflight","Sprint 80% faster for 2 seconds.",8,"jet"]],
   "rook":[
     ["Blood Harpoon","Chain the first victim to a nearby enemy for 4s.",8,"hook"],
     ["Ruby Ricochet","Bounce up to three times for extra speed and damage. Hits echo across chains.",5,"bomb"],

@@ -115,8 +115,33 @@ for(const [hero,profile] of Object.entries(profiles)){
     assert.equal(joints,34);
     assert.equal(parts[0].floatWeights,true);
     assert.deepEqual(Object.keys(skeleton.clips).sort(),[
-      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","Running","Walking","mage_soell_cast_3"
+      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","RunFast","Running","Walking","mage_soell_cast_3"
     ]);
+    assert.equal(Buffer.from(skeleton.clips.RunFast,"base64").length,15*(12+8*joints));
+    // Stormflight is an upper/lower body clip driven by the existing stride.
+    // It may charge in place, but the feet must wait for actual travel.
+    {
+      const boosted={hero:{flight:1},heroAt:4};
+      const runner={gait:1,runWeight:1,walkX:1,stride:1.75};
+      const base=move({},4,0).pose.slice();
+      const charged=move(boosted,4,0);
+      assert.equal(charged.rush,1);
+      assert.deepEqual(charged.pose,base);
+      const ordinary=move(runner,4,0).pose.slice();
+      for(const stride of [0,.5,1.75,4.35]){
+        const f={...boosted,...runner,stride};
+        const sprint=move(f,4,0).pose.slice();
+        assert.ok(dist(sprint,move({...f,stride:stride+2*Math.PI},4,0).pose)<1e-5);
+        if(stride===1.75)assert.ok(dist(ordinary,sprint)>1);
+        const fire=move({...f,launches:[{at:4,slot:"a",hand:1}]},4+releaseTime.a,0);
+        for(const foot of ["RightFoot","LeftFoot"]){
+          const j=index(foot);
+          assert.deepEqual(fire.pose.slice(j,j+16),sprint.slice(j,j+16));
+        }
+      }
+      assert.equal(move(boosted,5,0).rush,0);
+      assert.deepEqual(move({...boosted,...runner},5,0).pose,ordinary);
+    }
     // Both feet stay in the bind stance until a real idle starts. Neither
     // attack input nor a single moving frame may resume the old idle timer.
     for(const fps of [30,60,144]){

@@ -1,6 +1,6 @@
 // Run with node tools/render_tempest.mjs [optional-preview.wav].
 // Offline stereo sound design. Only the rendered clips are needed by the game.
-import {writeFileSync} from "node:fs";
+import {readFileSync,writeFileSync} from "node:fs";
 import {studio} from "./sfx-studio.mjs";
 const {clips,random,layer,arc,gust,render,wav,rate,tau,stereo,frames,fade}=
   studio(new URL("../sfx/tempest/",import.meta.url));
@@ -163,16 +163,28 @@ render("storm-beam",3.42,.155,.38,()=>{
   veil(2.79,.58,.21,219,.1);
 });
 
-render("stormflight",1.68,.107,.32,()=>{
-  veil(.049,1.51,.64,293,-.29);
-  gust(0,.51,.091,.82,960,205,1.25);
-  arc(.015,.39,.03,.87,260,104);
-  sparks(.01,.17,6,.17);
-  for(const p of [-.52,.52]){
-    gust(.045,1.32,.19,.54,194,365,1,p);
-    gust(.022,1.27,.18,.38,320,1240,3,p,.56);
-    gust(.3,1.13,.37,.23,1300,360,1.76,-p);
+// Centre the cropped Sound transient over the first stride and let a
+// stereo corona taper off as the two-second sprint ends.
+const air=readFileSync(new URL("./stormflight-air.wav",import.meta.url));
+render("stormflight",2.01,.108,.29,()=>{
+  layer(0,.465,.009,1.34,0,t=>air.readInt16LE(44+2*frames(t))/3800);
+  arc(0,.27,.005,.96,235,77);
+  gust(0,.205,.016,.43,3500,510,1.22);
+  filament(.009,.17,.28,895);
+  sparks(.002,.17,16,.42);
+  roll(.058,.54,.128);
+  for(const p of [-.54,.54]){
+    gust(.064,1.77,.16,.29,176,422,.92,p);
+    gust(.17,1.64,.18,.18,1110,237,1.48,-p);
+    gust(.73,1.24,.33,.15,484,1478,.95,p);
   }
+  for(const at of [.15,.38,.79,1.01,1.47,1.72]){
+    corona(at,.22,.36);
+    sparks(at,.12,8,.25);
+    filament(at+.017,.15,.084,870+random()*450);
+  }
+  gust(1.63,.35,.08,.23,1240,284,1.26);
+  arc(1.76,.21,.012,.39,317,109);
 });
 
 render("slipstream",.52,.115,.26,()=>{

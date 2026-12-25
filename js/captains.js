@@ -60,6 +60,7 @@ uniform vec2 storm;
 uniform vec2 veil;
 uniform bool materials,blood,phased;
 uniform int tempestForm;
+uniform float stormRush;
 uniform float shadowform;
 uniform vec2 spectral;
 uniform float submerge;
@@ -161,6 +162,11 @@ void main(){
     lit+=rune*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
     lit+=eyes*vec3(.04,1.22,3.8)*pulse+sqrt(eyes)*vec3(0.,.16,.65);
     lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x);
+    // A band of ionised edge light races from the boots to the guards.
+    if(stormRush>0.){
+      float spark=pow(.5+.5*cos(z*12.-t*18.+1.8*curl),4.);
+      lit+=stormRush*(rim*(.19+.44*spark)+rune*.18)*vec3(.09,.56,1.17);
+    }
     base=navy;
   }else if(storm.y==5.){
     float azure=smoothstep(.12,.45,base.b-base.r);
@@ -456,6 +462,7 @@ export async function makeCaptain(hero,game){
   const veil=profile.rogue&&gl.getUniformLocation(program,"veil");
   const storm=gl.getUniformLocation(program,"storm");
   const formLocation=gl.getUniformLocation(program,"tempestForm");
+  const stormRush=current&&gl.getUniformLocation(program,"stormRush");
   const materials=gl.getUniformLocation(program,"materials");
   const previewRim=gl.getUniformLocation(program,"previewRim");
   const harborTint=gl.getUniformLocation(program,"harborTint");
@@ -534,7 +541,10 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
       if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
-      if(form)gl.uniform1i(formLocation,form.id);
+      if(form){
+        gl.uniform1i(formLocation,form.id);
+        gl.uniform1f(stormRush,motion.rush*(game.calm?.35:1));
+      }
       if(enchant){
         gl.uniform1i(blood,f.hero?.blood>0?1:0);
       }
@@ -580,7 +590,7 @@ export async function makeCaptain(hero,game){
     }
     c.scale(1.2,1.2);
     if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
-    if((ghost||form)&&glide<1&&!leap&&!depth&&!f.airborne&&!f.hero?.flight&&!f.hero?.wrath&&f.seat==null){
+    if((ghost||form)&&glide<1&&!leap&&!depth&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);
     }

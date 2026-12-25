@@ -1,4 +1,4 @@
-import {decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
+import {closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 // Client-side release cues. The server still owns shot creation and damage.
 // "r" in a shot event is Thunderpiercer (M2). Wrath is a timed beam.
@@ -79,6 +79,7 @@ export function sovereignRig(anchors,{parents,clips}){
   const buffer=()=>({root:[0,0,0],rot:bind.map(identity)});
   const base=buffer(),layer=buffer(),pose=new Float32Array(16*count);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
+  const sprint=closeLoop(takes.RunFast);
   const rests=[takes.Idle_02,takes.Idle,takes.Idle_03];
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
@@ -101,10 +102,14 @@ export function sovereignRig(anchors,{parents,clips}){
   return (f,t,a)=>{
     const clock=t+((String(f.id??"").at(-1)?.charCodeAt(0)||0)%13)*.39;
     const c=Math.cos(a),s=Math.sin(a),phase=(f.stride||0)/tau;
-    const dash=clamp(f.dashLean||0),flight=f.hero?.flight?windowed(2-f.hero.flight,.16,1.77,2):0;
+    const dash=clamp(f.dashLean||0);
+    // Interpolate the server's timer between snapshots. Shift changes the
+    // gait, never the world-space movement or the phase of a planted foot.
+    const age=2-(f.hero?.flight||0)+Math.max(0,t-(f.heroAt??t));
+    const rush=f.fallen?0:windowed(age,.115,1.84,2);
     const beam=t-(f.beamAt??-10),out=t-(f.beamRelease??-10);
     const live=!!f.hero?.wrath,brace=live?ease(beam/.14):1-ease(out/.26);
-    const gait=Math.max(clamp(f.gait||0),dash)*(1-flight)*(1-brace);
+    const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
     const {rot,root}=base;
     // The supplied bind pose is the square, relaxed stance. Let the chest
@@ -131,11 +136,16 @@ export function sovereignRig(anchors,{parents,clips}){
     }
     sample(base,takes.Walking,phase,gait);
     sample(base,takes.Running,phase,gait*run);
-    // Centre the three different Meshy in-place origins over the same feet.
-    root[1]-=.02*gait;
+    // Left toe support is at key 3/14 in RunFast and 8/19 in Running.
+    // The new take is in place and has its own centred root.
+    const sprintWeight=rush*run*(1-dash);
+    const sprintPhase=3/14-8/19;
+    sample(base,sprint,phase+sprintPhase,gait*sprintWeight);
+    root[1]-=.02*gait*(1-sprintWeight);
     if(f.reverseStep){
       sample(layer,takes.Walking,1.08-phase,1);
       sample(layer,takes.Running,.82-phase,run);
+      sample(layer,sprint,.82-phase+sprintPhase,sprintWeight);
       for(let i=ids.LeftUpLeg;i<=ids.Bone_017;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
     }
     const yaw=(f.legYaw||0)*gait;
@@ -169,14 +179,14 @@ export function sovereignRig(anchors,{parents,clips}){
         torque+=limb.sign*w*(.15-.39*windowed(age-.019,.044,.08,.137));
       }
       if(thrust)layerArm(rot,limb,limb.pierce,heavy,thrust);
-      return Math.max(force,strength,windowed(e-.9,.10,.14,.32),flight*.46);
+      return Math.max(force,strength,windowed(e-.9,.10,.14,.32),rush*(.51+.19*gait));
     });
     const power=Math.max(...energy);
     const bank=(f.turnLean||0)*.06+(f.bank||0)*.055;
     const wind=windowed(heavy,.039,.045,.089);
     const lean=.045*(f.drive||0)+.16*thrust-.28*wind;
     const drive=(f.walkX||0)*c+(f.walkY||0)*s;
-    const pitch=(.125*drive-.065)*run*gait*(1-force);
+    const pitch=(.125*drive-.065)*run*gait*(1-force)*(1-sprintWeight);
     turn(rot[ids.Spine],torque*.46,lean*.57+.45*dash+pitch,bank);
     turn(rot[ids.Spine2],torque*.54,lean*.43-.075*dash,0);
     turn(rot[ids.Neck],-torque*.68,-lean*.56-.18*dash-.7*pitch,-bank*.5);
@@ -185,8 +195,7 @@ export function sovereignRig(anchors,{parents,clips}){
     turn(rot[ids.Bone_009],0,.49*gait*run,0);
     if(f.fallen)cast(takes.Dead,89*clamp(f.fallPhase||0),ease((f.fallPhase||0)*6),0);
 
-    const hover=.06*flight;
-    const positions=[[root[0],root[1],root[2]-.95+hover]];
+    const positions=[[root[0],root[1],root[2]-.95]];
     // The exported slam puts the long gauntlet below the sole plane.
     // Open the reach just at contact, keeping the arm chain intact.
     const contact=windowed(e-.935,.065,.19,.32)*(1-gait)*(1-brace);
@@ -232,7 +241,7 @@ export function sovereignRig(anchors,{parents,clips}){
       return project(a.map((x,j)=>mix(x,b[j],.35)));
     });
     const active=f.castHand??0,palm=hands[active];
-    return {pose,leap:0,power,hover,hands,shoulders,energy,clock,active,brace,gather,sweep,
+    return {pose,leap:0,power,rush,hands,shoulders,energy,clock,active,brace,gather,sweep,
       socket:palm.p,tip:{x:palm.x*1.2,y:palm.y*1.2}};
   };
 }
