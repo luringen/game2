@@ -833,7 +833,7 @@ export class Game {
     if(this.chase && f.monster) {
       if(pressed("Space")&&!f.spaceLock&&!f.boostCd)this.net?.send({t:"boost"});
       f.spaceLock=keys.has("Space");
-      const step=PLAYER_SPEED*this.monsterSpeed*(f.tired>0?.48:f.boost>0?1.65:1)*dt;
+      const step=movement.bot.chaseBaseSpeed*this.monsterSpeed*(f.tired>0?.48:f.boost>0?1.65:1)*dt;
       run(this,f,mx,my,step/(dt||1),dt);
       if(pressed("KeyE")&&!f.scanLock)this.net?.send({t:"vision"});
       f.scanLock=keys.has("KeyE");

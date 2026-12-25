@@ -4,7 +4,7 @@ export const movement = {
   "tick": 0.05,
   "frameLimit": 0.10,
   "player": {
-    "speed": 379.5, "validationMargin": 10, "acceleration": 58, "braking": 92,
+    "speed": 322.575, "validationMargin": 10, "acceleration": 58, "braking": 92,
     "initialDrive": 0.64, "reversal": 93, "aimRate": 39, "turnLimit": 26,
     "gaitRate": 22, "walkStride": 83, "runStride": 114, "hipRate": 11,
     "remoteTurn": 34, "remoteFollow": 21, "remoteDash": 32, "strideLimit": 790
@@ -15,7 +15,10 @@ export const movement = {
     "turnLimit": 20, "aimRate": 31, "footRate": 26, "bodyRate": 16,
     "crewBlend": 0.105, "maxBend": 1.25
   },
-  "bot": {"speed": 265, "offline": 175, "dodge": 740, "acceleration": 16, "turnLimit": 16, "chaseScale": 1.12},
+  "bot": {
+    "speed": 265, "offline": 175, "dodge": 740, "acceleration": 16, "turnLimit": 16,
+    "chaseBaseSpeed": 379.5, "chaseScale": 1.12
+  },
   "crew": {
     "speed": {"swabbie": 204.6, "raider": 136.4, "gunner": 136.4, "captain": 136.4, "warden": 124},
     "stride": {"swabbie": 85, "raider": 92, "gunner": 116, "captain": 106, "warden": 144},

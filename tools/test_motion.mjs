@@ -7,11 +7,12 @@ import {movement} from "../js/movement.js";
 // Brake, reverse and turn on exact one-second boundaries. The same
 // inputs must result in the same position, including on slow displays.
 let reference;
+assert.ok(Math.abs(movement.player.speed-379.5*.85)<1e-8);
+assert.equal(movement.bot.chaseBaseSpeed,379.5);
 for(const fps of [20,24,30,60,90,120,144,240]){
   const game={moveEntity(f,x,y){f.x+=x;f.y+=y}};
   const f={x:0,y:0};
   const route=[];
-  assert.ok(Math.abs(movement.player.speed-330*1.15)<1e-8);
   for(const [x,y] of [[1,0],[-1,0],[1,1],[0,0]]){
     for(let i=0;i<fps;i++){
       game.time=route.length+i/fps;
@@ -20,7 +21,7 @@ for(const fps of [20,24,30,60,90,120,144,240]){
     route.push([f.x,f.y]);
   }
   reference??=route;
-  assert.ok(route[0][0]>376 && route[0][0]<380);
+  assert.ok(route[0][0]>320 && route[0][0]<323);
   for(const [i,[x,y]] of route.entries())
     assert.ok(Math.hypot(x-reference[i][0],y-reference[i][1])<.02);
 }

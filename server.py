@@ -3223,7 +3223,7 @@ def finale(room,dt,now):
                     a=p["evade_angle"]
             r=RADIUS*(MONSTER_SIZE if beast else 1)
             for turn in (0,.8,-.8,1.56,-1.56,math.pi):
-                step=dt*(PLAYER["speed"]*MONSTER_SPEED*(1.22 if p["hunting"] else 1)*(1.65 if now<p["boost_end"] else .48 if now<p["tired"] else 1) if beast else BOT["dodge"] if p['dodge'] else PLAYER["speed"]*(1.24 if now<p['haste'] else 1))
+                step=dt*(BOT["chaseBaseSpeed"]*MONSTER_SPEED*(1.22 if p["hunting"] else 1)*(1.65 if now<p["boost_end"] else .48 if now<p["tired"] else 1) if beast else BOT["dodge"] if p['dodge'] else PLAYER["speed"]*(1.24 if now<p['haste'] else 1))
                 x,y=p["x"]+step*math.cos(a+turn),p["y"]+step*math.sin(a+turn)
                 lo,hi=horizontal_limits(room["mode"])
                 if (lo+r<x<hi-r and WALL+r<y<arena_height(room)-WALL-r and not room_blocked(room,x,y,r)
