@@ -1415,6 +1415,7 @@ export class Game {
     });
     if (victim.isPlayer && hpHit > 0) this.vignette = Math.min(1, this.vignette + 0.62);
     if (victim.hp > 0) return;
+    this.fallFX(victim);
     this.clearKit(victim);
     victim.hp = 0;
     victim.respawn = respawnDelay(this.mode);
@@ -1426,7 +1427,6 @@ export class Game {
       attacker.frags += 1;
       if (attacker.isPlayer) attacker.streak += 1;
     }
-    this.burst(victim);
     if (victim.isPlayer && !attacker?.isPlayer) sfx.down();
   }
 
@@ -2526,6 +2526,7 @@ export class Game {
     const {look,angle,visualAim,viewIndex,level,spell,saber,swingAt,castAge,
       gunSlot,voidAt,swapAt,firedAt,fireAngle,gripSide,recoil,knifeT}=f;
     return {look,angle,visualAim,viewIndex,level,spell,saber,swingAt,castAge,
+      gait:f.gait,stride:f.stride,runWeight:f.runWeight,archonFacing:f.archonFacing,
       gunSlot,voidAt,swapAt,firedAt,fireAngle,gripSide,recoil,knifeT,
       hero:{weapon:f.hero?.weapon??1,buff:[0,0,0,0]},fallen:true,x:0,y:0};
   }

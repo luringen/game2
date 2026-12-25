@@ -467,6 +467,9 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(f.castAge>.38)f.castAge=null;
   }
 }
+// Render the full one-shot independently of respawn and the shorter hit flash.
+const deathClips=new Set(["jarl","ember","rift","rogue"]);
+const fallTime=1.24,fadeTime=.32;
 export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];
@@ -478,7 +481,8 @@ export function floorFX(c,g,drawCharacter){
   if(marks.length>90)marks.splice(0,marks.length-90);
   c.save();let keep=0;
   for(const m of marks){
-    const age=t-m.at,k=age/(m.type==="print"?.54:m.type==="fall"?(g.port?.86:.46):3);
+    const animated=m.type==="fall"&&!g.calm&&deathClips.has(m.look?.key);
+    const age=t-m.at,k=age/(animated?fallTime+fadeTime:m.type==="print"?.54:m.type==="fall"?(g.port?.86:.46):3);
     if(k>=1)continue;
     marks[keep++]=m;
     c.save();c.translate(m.x,m.y);c.globalAlpha=.66*(1-k);
@@ -488,8 +492,10 @@ export function floorFX(c,g,drawCharacter){
         lastHit(c,age,m.angle,true);
         c.globalAlpha=Math.min(.91,2*(1-k));
       }
-      if(drawCharacter&&(m.look?.key==="jarl"||m.look?.key==="ember"||m.look?.key==="rift")&&!g.calm){
-        m.pose.fallPhase=Math.min(1,k*1.35);
+      if(drawCharacter&&animated){
+        m.pose.fallPhase=Math.min(1,age/fallTime);
+        const fade=Math.max(0,(age-fallTime)/fadeTime);
+        c.globalAlpha=1-fade*fade*(3-2*fade);
         drawCharacter(c,m.pose,t,null,g.combatZoom);
       }else if(drawCharacter&&m.look&&!g.calm){
         const fall=g.port?Math.min(1,age/.37):k;
@@ -498,7 +504,9 @@ export function floorFX(c,g,drawCharacter){
         drawCharacter(c,m.pose,m.at,null,g.combatZoom);
         c.restore();
       }
-      if(!g.port)for(let j=0;j<12;j++){
+      if(!g.port&&age<.46)for(let j=0;j<12;j++){
+        const k=age/.46;
+        c.globalAlpha=.66*(1-k);
         c.rotate(2.4);c.fillStyle=j%2?"#ffe298":"#85e8ff";c.fillRect(18+62*k,j%3*3,11*(1-k),3);
       }
     }else if(m.type==="print"){

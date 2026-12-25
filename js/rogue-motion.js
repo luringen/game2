@@ -109,7 +109,7 @@ export function rogueRig(anchors,{parents,clips}){
         dissolve=Math.max(dissolve,(f.ambush?.19:.45)*flight);
       }
     }
-    if(f.fallPhase)overlay(takes.Dead,Math.min(88,f.fallPhase*64),ease(f.fallPhase*5),ease(f.fallPhase*5));
+    if(f.fallPhase)overlay(takes.Dead,(takes.Dead.length-1)*f.fallPhase,ease(f.fallPhase*5),ease(f.fallPhase*5));
     const s=Math.sin(a),c=Math.cos(a);
     pos[0][0]=bind[0][0];pos[0][1]=bind[0][1];pos[0][2]=root[2]-.95;
     for(let i=0;i<count;i++){

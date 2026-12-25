@@ -193,7 +193,7 @@ export function sovereignRig(anchors,{parents,clips}){
     // Let the unkeyed tabards move away from the rising knees.
     turn(rot[ids.Bone_007],gait*.06*Math.sin(phase*tau),-.43*gait*run,0);
     turn(rot[ids.Bone_009],0,.49*gait*run,0);
-    if(f.fallen)cast(takes.Dead,89*clamp(f.fallPhase||0),ease((f.fallPhase||0)*6),0);
+    if(f.fallen)cast(takes.Dead,(takes.Dead.length-1)*clamp(f.fallPhase||0),ease((f.fallPhase||0)*6),0);
 
     const positions=[[root[0],root[1],root[2]-.95]];
     // The exported slam puts the long gauntlet below the sole plane.

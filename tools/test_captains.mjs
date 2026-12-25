@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
 import {beginReaverCast,reaverMotion} from "../js/warlord.js";
-import {animateCrew} from "../js/lighting.js";
+import {animateCrew,floorFX} from "../js/lighting.js";
 import {handSockets,trackHands} from "../js/fire-gauntlets.js";
 import {releaseTime} from "../js/sovereign.js";
 
@@ -35,6 +35,27 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
+  if(skeleton?.clips?.Dead){
+    const look={key:({tempest:"jarl",ghoststep:"rift"})[hero]??hero};
+    const pose={look,fallen:true,angle:0,hero:{buff:[0,0,0,0]}};
+    const scene={fighters:[],marks:[{type:"fall",pose,look,at:0,angle:0,x:0,y:0}]};
+    const ctx={save(){},restore(){},translate(){},rotate(){},fillRect(){}};
+    let last=-1,frames=0;
+    for(let i=0;i<100;i++){
+      scene.time=i/60;
+      floorFX(ctx,scene,(c,f,t)=>{
+        const phase=f.fallPhase;
+        assert.ok(phase>=last&&phase<=1,hero+" death phase");
+        if(phase<1)assert.equal(c.globalAlpha,1);
+        const {pose}=move(f,t,0);
+        assert.ok(pose.every(Number.isFinite));
+        if(phase===1)assert.ok(point(pose,index("Head"),anchors.Head)[2]<0,hero+" down");
+        last=phase;frames++;
+      });
+    }
+    assert.equal(last,1);
+    assert.ok(frames>60&&!scene.marks.length);
+  }
   // Equal travel must advance the same phase, including through turns.
   for(const fps of [30,60,144]){
     for(const zoom of [.8,1]){
