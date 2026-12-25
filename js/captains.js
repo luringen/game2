@@ -562,7 +562,7 @@ export async function makeCaptain(hero,game){
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
       if(fire&&!f.fallen)fire.draw();
       if(current&&!f.fallen)current(f,motion,a,game.calm);
-      if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power*motion.draw,game.calm?0:motion.spin);
+      if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
       if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       if(clasp){
         gl.uniform2f(storm,t,6);

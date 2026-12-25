@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
+import {sampleEdges} from "../js/reaver.js";
 import {beginReaverCast,reaverMotion} from "../js/warlord.js";
 import {animateCrew,floorFX} from "../js/lighting.js";
 import {handSockets,trackHands} from "../js/fire-gauntlets.js";
@@ -719,7 +720,7 @@ function checkWarrior(anchors,skeleton,parts,move){
   for(const swing of [0,1,2,3]){
     const duration=swing===3?.34:.18,f={...run};
     beginReaverCast(f,{slot:"a",swing,hand:swing? -1:1,duration,time:0});
-    assert.equal(reaverMotion(f,duration).layers[0].name,swing===3?"Axe_Spin_Attack":"Weapon_Combo_2");
+    assert.equal(reaverMotion(f,duration).layers[0].name,["ShoulderCleaver","LeftRiposte","CrossCut","Axe_Spin_Attack"][swing]);
     const hit=move(f,duration,0);
     checkGrip(hit);
     assert.equal(hit.lead,[-1,1,0,0][swing]);
@@ -740,6 +741,56 @@ function checkWarrior(anchors,skeleton,parts,move){
     }
     assert.ok(Math.abs(rotation+(swing===3?2*Math.PI:0))<.01);
   }
+  // A planted toe stays fixed as the heel turns. Use the actual idle FK
+  // position, since the mesh bind anchors differ from the animated rig.
+  const toes=["LeftToeBase","RightToeBase"];
+  const rest=move({},0,0).pose.slice();
+  for(let swing=0;swing<3;swing++){
+    const f={riftCast:{slot:"a",swing,hold:swing?1:0,time:0,duration:.18}};
+    for(let n=0;n<80;n++){
+      const p=move(f,n/120,0).pose;
+      for(const k of toes)assert.ok(dist(point(p,index(k),anchors[k]),point(rest,index(k),anchors[k]))<.002,"planted toe");
+    }
+    const tips=t=>{
+      const p=move(f,t,0).pose;
+      return [1,2].map(j=>point(p,(joints+j)*16,[0,0,.83]));
+    };
+    const [r0,l0]=tips(.15),[r1,l1]=tips(.21);
+    if(swing===0)assert.ok(r0[2]-r1[2]>.9&&r1[0]-r0[0]>1,"diagonal from right shoulder");
+    if(swing===1)assert.ok(Math.abs(l0[2]-l1[2])<.13&&l0[0]-l1[0]>1.5,"horizontal left riposte");
+    if(swing===2)assert.ok(r0[0]<l0[0]&&r1[0]>l1[0],"cross through contact");
+    for(const t of [.415,.55,.65]){
+      const p=move(f,t,0).pose;
+      for(const j of [joints+1,joints+2]){
+        assert.ok(p[16*j+9]<-.35&&p[16*j+10]>.45,"high forward guard");
+      }
+    }
+  }
+  for(const fps of [30,60,144]){
+    const f={},history=new WeakMap();
+    for(let swing=0;swing<4;swing++){
+      const duration=swing===3?.34:.18;
+      f.riftCast={slot:"a",swing,hold:1,time:0,duration};
+      let peak=0;
+      for(let n=0;n<=fps*.7;n++){
+        const t=n/fps,angle=n*.01,m=move(f,t,angle);
+        const path=sampleEdges(history,f,m,angle,t);
+        if(t===0||t>.62)assert.equal(path,null,"no lingering or cross-cast trail");
+        if(!path)continue;
+        assert.ok(path.count<=16&&path.samples.every(Number.isFinite));
+        for(const i of [0,1]){
+          const tip=point(m.pose,(joints+1+i)*16,[0,0,.83]);
+          const x=tip[0]*Math.sin(angle)-tip[1]*Math.cos(angle);
+          const base=i*128;
+          assert.ok(Math.abs(path.samples[base+4]-x)<1e-5,"trail starts on actual blade");
+          const strength=path.samples[base+7];
+          if(swing<2&&swing!==i)assert.equal(strength,0,"guard blade does not slash");
+          peak=Math.max(peak,strength);
+        }
+      }
+      assert.ok(peak>.6,"moving blade generates energy");
+    }
+  }
   for(const legYaw of [-1.12,0,1.12]){
     const f={...run,legYaw};
     let previous;
@@ -752,7 +803,7 @@ function checkWarrior(anchors,skeleton,parts,move){
       f.stride=time*10;
       const m=move(f,time,0);
       checkGrip(m);
-      if(time>.115&&time<2.2)assert.equal(m.hold,1,"stay drawn through the chain");
+      if(time>.127&&time<2.2)assert.equal(m.hold,1,"stay drawn through the chain");
       if(time>2.45)assert.equal(m.hold,0,"back on belt");
       const tips=[1,2].map(j=>point(m.pose,(joints+j)*16,[0,0,.83]));
       if(previous)tips.forEach((v,j)=>assert.ok(dist(v,previous[j])<.31,"continuous blade path"));
