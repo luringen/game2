@@ -107,7 +107,7 @@ def reset(p, practice=False):
     else:p.pop("tempest_form",None)
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
-    p.update(stance=0,jump_until=0,caged=False,rift_slow=0,rift_busy=0,wrath_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
+    p.update(stance=0,jump_until=0,caged=False,rift_slow=0,rift_busy=0,wrath_end=0,storm_plant_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
              shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
@@ -202,8 +202,11 @@ def shadowstep(p,now):
 def draining(p,now):
     return now<p.get("drain_end",0)
 
+def storm_planted(p,now):
+    return p.get("look")=="jarl" and p.get("storm_plant_end",0)>now+1e-6
+
 def stationary(p,now):
-    return bool(p.get("dive")) or scoped(p,now) or channeling(p,now)
+    return bool(p.get("dive")) or scoped(p,now) or channeling(p,now) or storm_planted(p,now)
 
 def slow_factor(p,now):
     if p.get("caged"):return .60
@@ -252,6 +255,7 @@ def public(p,now):
     darkness={}
     if p["look"]=="jarl":
         darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
+        if storm_planted(p,now):darkness["plant"]=True
     if p["look"]=="wraith":
         darkness=dict(fury=round(p["fury"],1),slashes=p["slashes"],souls=p["souls"],
                       deathless=left(p["deathless_end"]),spin=left(p["blade_busy"]) if (p["blade"] or {}).get("slot")=="e" else 0)
@@ -440,7 +444,7 @@ class Arena:
 
     def clear_attacks(self,p):
         clear_darkness(p)
-        p.update(scope_end=0,rounds=0,wrath_end=0)
+        p.update(scope_end=0,rounds=0,wrath_end=0,storm_plant_end=0)
         p["recasts"]=[]
         for group in (self.magic.effects,self.magic.links,self.magic.walls):
             group[:]=[z for z in group if z["p"] is not p]
@@ -463,7 +467,7 @@ class Arena:
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
                      hook_until=0,dash_end=0,dodge=False,jump_until=0,rift_busy=0,root=0,
-                     stun_end=0,vortex_end=0,wrath_end=0,blade=None,blade_busy=0,air=0,
+                     stun_end=0,vortex_end=0,wrath_end=0,storm_plant_end=0,blade=None,blade_busy=0,air=0,
                      flight_end=0,storm_end=0,scope_end=0,rounds=0,recasts=[],
                      curse_at=0,feast_at=0,deathless_end=0,quick_until=0)
 
@@ -635,6 +639,7 @@ class Arena:
             if shadowstep(p,now):return self.recast_step(p,a,d)
         if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
         if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
+        if storm_planted(p,now) and slot in ("dash","move","hook"):return
         if key=="jarl" and slot in TEMPEST_FORMS:
             if p.get("stun_end",0)>now:return
             return self.switch_form(p,TEMPEST_FORMS[slot])
@@ -695,6 +700,9 @@ class Arena:
         if slot=="a" and in_shadowform(p,now):cd=SHADE_INTERVAL
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
+        if key=="jarl" and slot in ("q","thunder"):
+            p.update(storm_plant_end=now+1,dash_end=0,dodge=False,hook_until=0,rope=None)
+            p.pop("seat",None)
         if slot!="move":p["hidden"]=0
         if key=="wraith":return self.wraith_cast(p,slot,a)
         if slot=="a" and key in BURST_PIRATES:

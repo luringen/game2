@@ -125,11 +125,12 @@ export function syncHero(g,f,p,phase){
   }
   else f.riseView=null;
   if(p.hero.blood>(prev?.blood||0)&&f.isPlayer)sfx.thump(158,47,.48,.21);
-  if(p.hero.scope||p.hero.wrath){
+  if(p.hero.scope||p.hero.wrath||p.hero.plant){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){
       f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=0;
       f.grapple=null;f.dodgeT=0;f.seat=null;
+      if(p.hero.plant)f.paceX=f.paceY=0;
     }
   }else if(prev?.scope){
     f.loweredAt=g.time;

@@ -1301,8 +1301,8 @@ async def on_state(room, player, msg):
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
-    if heroes.scoped(player,now):
-        # A scoped marksman can rotate but cannot send movement or a rope.
+    if heroes.scoped(player,now) or heroes.storm_planted(player,now):
+        # Stationary casts still allow aim updates.
         player["a"]=num(msg.get("a"),player["a"])
         return
     old=position(player)
@@ -1436,7 +1436,7 @@ def kill_player(room, victim, attacker):
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
     heroes.clear_darkness(victim)
-    victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
+    victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0,storm_plant_end=0)
     if victim.get("bot") or room["mode"] in ("hill",*HERO_MODES):
         victim["respawn_at"] = combat_time(room) + (harbor.RESPAWN if room.get("portgame") else 5.0 if room["mode"]=="hill" else RESPAWN_DELAY)
     if victim["look"]=="wraith" and room["mode"] in HERO_MODES:

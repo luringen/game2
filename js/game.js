@@ -594,7 +594,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.disoriented) {
+      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.plant && !me.hero?.disoriented) {
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
@@ -816,7 +816,7 @@ export class Game {
       }
       return;
     }
-    if(f.hero?.scope||f.hero?.wrath){
+    if(f.hero?.scope||f.hero?.wrath||f.hero?.plant){
       f.spaceLock=!!dash;f.hookLock=!!hook;
       controls(this,f,pressed,firing,touch,mouse,false);
       return;
