@@ -34,7 +34,7 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
       // Seven close-range hits on one target share one burst of fragments.
       if(soul&&fields.some(s=>s.element==="soulHit"&&Math.hypot(s.x-m.x,s.y-m.y)<30))continue;
       fields.push({element:soul?"soulHit":"boltHit",x:m.x,y:m.y,a:0,age,extent:soul?74:112,seed:m.x%6.28});
-      light(m.x,m.y,soul?"#ff123b":"#53ccff",.85*(1-age/.345),136);
+      light(m.x,m.y,soul?"#17fa88":"#53ccff",.85*(1-age/.345),136);
     }
   }
   for(const f of g.fighters){

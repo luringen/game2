@@ -3,7 +3,7 @@ import {shuriken} from "./spell-art.js";
 
 // Hot edge, shadow, barrel lift, recovery and tracer length. Visuals only.
 const motifs={
-  wick:["#ff1745","#6a011d",.7,.6,32],
+  wick:["#1ff795","#014031",.7,.6,32],
   rook:["#ff7256","#8a1232",1.3,1.3,17],
   riptide:["#70fcff","#08689e",.92,.8,20],
   hex:["#de8bff","#5512a1",.76,.9,22],
@@ -92,7 +92,7 @@ function crest(c,key,light,t,arc){
         const y=d*(3+Math.sin(spin)*1.5);
         stroke(c,light,1.6,-9,y,-2,y,6,0);
       }
-      stroke(c,"#ffdde4",3,-10,0,7,0);break;
+      stroke(c,"#d5ffeb",3,-10,0,7,0);break;
     case "jet":
       shuriken(c,t,arc?.78:.6);break;
     case "hex":

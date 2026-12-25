@@ -106,7 +106,7 @@ export function rogueRig(anchors,{parents,clips}){
         overlay(takes.Charged_Slash,4+4*progress+7*u+Math.max(0,release)*38,weight,weight*(1-.55*flight));
         turn(rot[id.Spine],0,.27*flight,0);
         root[2]+=.6*flight;
-        dissolve=.57*flight;
+        dissolve=Math.max(dissolve,(f.ambush?.19:.45)*flight);
       }
     }
     if(f.fallPhase)overlay(takes.Dead,Math.min(88,f.fallPhase*64),ease(f.fallPhase*5),ease(f.fallPhase*5));

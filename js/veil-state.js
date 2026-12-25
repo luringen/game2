@@ -24,7 +24,8 @@ export function syncVeil(g,f,p,prev){
   if(h.double){
     const [x,y,a,left]=h.double;
     if(!f.double)f.double={echo:true,born:g.time-(8-left)};
-    Object.assign(f.double,{x,y,angle:a,until:g.time+left});
+    if(!f.isPlayer||f.double.angle==null)f.double.angle=a;
+    Object.assign(f.double,{x,y,until:g.time+left});
   }else f.double=null;
   if(h.veil){
     const at=g.time-h.veil.age;
@@ -45,6 +46,12 @@ export function veilEvent(g,f,m){
   }
   const fx={...m,at};
   if(f){
+    if(m.kind==="veilHit"&&m.slot==="r"&&f.veilCast?.slot==="r"){
+      // Reconcile the landing of all three figures with the same impact.
+      const cue=f.veilCast;
+      if(m.hit)cue.focus=[m.x,m.y];
+      cue.at=Math.min(cue.at,at-cue.wind-cue.travel);
+    }
     if(m.kind==="veilCopy"){
       start(f,{slot:"e",a:m.a,wind:.14,travel:0},at);
       f.double={echo:true,x:m.x,y:m.y,angle:m.a,born:at,until:at+8,veilCast:f.veilCast};

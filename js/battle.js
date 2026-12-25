@@ -247,7 +247,7 @@ export function visibleShots(g){
     if(!s||s.slot==="e"&&s.key==="wick")continue;
     const bolt=s.key==="jarl"&&s.slot==="r";
     lights.push({x:s.x,y:s.y,vx:Math.cos(s.a),vy:Math.sin(s.a),
-      color:bolt?"#62caff":s.slot==="buck"?"#ff1745":s.color,
+      color:bolt?"#62caff":s.slot==="buck"?"#1ff795":s.color,
       weapon:bolt?"element":s.slot==="r"?"sniper":s.slot});
   }
   return lights;
@@ -277,7 +277,7 @@ function shot(c,data,g,t){
     const tail=Math.min(slot==="a"?48:74,Math.hypot(x-source.x,y-source.y)*.72);
     c.save();c.translate(x,y);c.rotate(a);
     c.globalCompositeOperation="lighter";c.lineWidth=1.25;
-    c.strokeStyle=key==="ember"?"#ff912a":key==="wick"?"#ff1241":color;
+    c.strokeStyle=key==="ember"?"#ff912a":key==="wick"?"#21f496":color;
     for(const d of [-1,1]){
       const wave=Math.sin(t*21+id+d*.86);
       c.globalAlpha=.48;
@@ -334,8 +334,8 @@ function shot(c,data,g,t){
     c.restore();return;
   }
   if(slot==="buck"){
-    line(c,"#ef003caa",6,x-19*Math.cos(a),y-19*Math.sin(a),x,y);
-    line(c,"#ffb9c9",3,x-8*Math.cos(a),y-8*Math.sin(a),x,y);
+    line(c,"#00e67caa",6,x-19*Math.cos(a),y-19*Math.sin(a),x,y);
+    line(c,"#a9ffd8",3,x-8*Math.cos(a),y-8*Math.sin(a),x,y);
     return;
   }
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
@@ -355,13 +355,13 @@ function shot(c,data,g,t){
   if(key==="wick"){
     const heavy=slot==="r",size=heavy?1.32:.89;
     c.scale(size,size);
-    glow(c,0,0,24,"#fa003baa");
-    line(c,"#db002eac",8,-31,0,2,0);
-    line(c,"#ff4964",2,-26,0,8,0);
+    glow(c,0,0,24,"#02fa85aa");
+    line(c,"#00d572ac",8,-31,0,2,0);
+    line(c,"#42ffaf",2,-26,0,8,0);
     c.beginPath();c.moveTo(-15,-9);c.quadraticCurveTo(6,-7,11,0);
     c.quadraticCurveTo(6,7,-15,9);c.quadraticCurveTo(4,0,-15,-9);
-    c.fillStyle="#ffe6e6";c.fill();
-    c.strokeStyle="#ff153f";c.lineWidth=1.6;c.stroke();
+    c.fillStyle="#e6fff1";c.fill();
+    c.strokeStyle="#19ff8a";c.lineWidth=1.6;c.stroke();
     c.restore();return;
   }
   if(missile(c,slot,color,t,r)){c.restore();return}
@@ -445,17 +445,17 @@ export function weaponArt(c,g){
       c.save();c.translate(tip.x,tip.y);c.rotate(launch.a);c.scale(size,size);
       c.globalCompositeOperation="lighter";
       c.globalAlpha*=flash*(g.calm?.35:.85);
-      glow(c,0,0,47,"#ef002dcc");
-      c.fillStyle="#ffc5ce";c.beginPath();
+      glow(c,0,0,47,"#00ef7ecc");
+      c.fillStyle="#bcffd7";c.beginPath();
       c.moveTo(-10,0);c.lineTo(-2,-4);c.lineTo(1,-13);c.lineTo(4,-3);
       c.lineTo(24,0);c.lineTo(4,3);c.lineTo(1,13);c.lineTo(-2,4);c.fill();
       if(!g.calm){
         const radius=7+u*34;
-        c.strokeStyle="#ff1a48";c.lineWidth=2;
+        c.strokeStyle="#1aff97";c.lineWidth=2;
         c.beginPath();c.ellipse(6,0,radius*.35,radius,0,0,tau);c.stroke();
         for(let i=0;i<7;i++){
           const a=(i-3)*(q?.19:.115),d=(16+u*52)*(i%2?.59:1);
-          line(c,"#ff697d",1.7,d*Math.cos(a),d*Math.sin(a),(d+8)*Math.cos(a),(d+8)*Math.sin(a));
+          line(c,"#6effbb",1.7,d*Math.cos(a),d*Math.sin(a),(d+8)*Math.cos(a),(d+8)*Math.sin(a));
         }
       }
       c.restore();

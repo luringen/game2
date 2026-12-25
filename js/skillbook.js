@@ -2,7 +2,7 @@
 export const arsenal = {
   "rogue":[
     ["Shadow Repulsion","Repel one enemy within 170 for 16 damage and a 1s stun. Backflip 185 away.",8,"repulse"],
-    ["Shadow Clone","Leave a double for 8s. It targets the nearest visible enemy with Phantom Shot. Recast to teleport to it.",14,"double"],
+    ["Shadow Clone","Leave a double for 8s. It fires Phantom Shot at your aim point. Recast to teleport to it.",14,"double"],
     ["Phantom Ambush","Leap to a targeted enemy within 570. Strike for 70% of their maximum HP.",45,"ambush"],
     ["Shadow Flash","Blink 220 units in the aimed direction. Stops at cover.",7,"flash"]
   ],

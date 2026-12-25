@@ -1911,7 +1911,7 @@ export class Game {
     this.sentStates[seq%32]={seq,at:performance.now(),x,y,seat:p.seat,scene:this.room};
     this.net.send({
       t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,
-      x,y,
+      x,y,echoAim:p.double?.angle,
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
       seat:this.phaseName==="hub"?p.seat:undefined,

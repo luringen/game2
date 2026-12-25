@@ -2,7 +2,7 @@ import {abilities,skillArt} from "./hud.js";
 import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
-import {loadKing,rogueReady,emberReady,wickReady,riftReady,wickPortrait} from "./rift.js";
+import {loadKing,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 
@@ -11,7 +11,7 @@ import {menuLoop,still} from "./portraits.js";
 const profiles={
   jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#4dafff",rim:"#87cfff",scale:7.35,ground:26,angle:1.55},
   rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#b71f4a",rim:"#d8c6ce",scale:6.95,ground:24,angle:1.31},
-  wick:{ready:()=>wickReady(),face:"wick",accent:"#e00d38",rim:"#ff2846",scale:7.5,ground:27,angle:1.46},
+  wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#9953ff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
   king:{ready:loadKing,face:"king",accent:"#963244",rim:"#bd8e95",scale:7.6,ground:29,angle:1.34}
@@ -98,8 +98,7 @@ export function createShowcase(picker,lobby,calm,guide){
       stamp.width=192;stamp.height=Math.round(192*portrait.naturalHeight/portrait.naturalWidth);
       const c=stamp.getContext("2d");
       c.imageSmoothingQuality="high";
-      if(key==="wick")portraits[key]=wickPortrait;
-      c.drawImage(portraits[key],0,0,stamp.width,stamp.height);
+      c.drawImage(portrait,0,0,stamp.width,stamp.height);
       stamp.setAttribute("aria-hidden","true");
       portrait.replaceWith(stamp);
     }).catch(()=>{});

@@ -18,7 +18,7 @@ void main(){
     float k=float(gl_InstanceID);
     float sweep=mix(.14,1.,smoothstep(0.,.39,u));
     float v=uv.x*sweep,arc=kind==3?6.28:3.72;
-    float a=(v-.5)*arc+.18*k+.62*u;
+    float a=(v-.5)*arc+(kind==5?(k-1.)*1.5708:.18*k)+.62*u;
     float taper=pow(max(0.,sin(3.14159*uv.x)),.6);
     float r=(.43+.34*u-.092*k)+(.25-.11*k)*(uv.y-.5)*taper;
     if(kind==3){
@@ -28,7 +28,7 @@ void main(){
     }
     float h=(.3+.16*k)*sin(a*1.6+u*2.)*r;
     p=vec3(cos(a)*r,.78*sin(a)*r+.62*h,.5*h-.36*sin(a)*r);
-    opacity=(1.-k*.46)*taper;
+    opacity=(kind==5?(k==1.?1.:.53):1.-k*.46)*taper;
   }
   if(surface==2){
     float i=float(gl_InstanceID)+clock.z;
@@ -83,7 +83,8 @@ void main(){
     float d=length(vec2(p.x*4.4,y))+.16*(ink-.5);
     float wake=exp(-abs(y)*1.81)*smoothstep(0.,.14,back)*(1.-back);
     float edge=exp(-9.*abs(d-.94));
-    alpha=.98*(1.-smoothstep(.71,1.18,d))+.82*wake;
+    float smoke=texture(plasma,.5+vec2(.34*p.x+t*.12,.31*p.y)).g;
+    alpha=.98*(1.-smoothstep(.71,1.18,d))+.82*wake+.5*smoke*exp(-abs(y)*.44)*back*(1.-back);
     energy=ice*edge*(.66+ink)+amethyst*(.23*exp(-2.*d)+wake*(.54+2.8*ink));
     energy+=ice*(.5+.5*sin(p.x*27.-t*17.))*wake*.57;
   }else{
@@ -124,9 +125,13 @@ void main(){
     }
     float strength=kind==1?.52+.68*life:fade;
     alpha=fog*strength*.9;
-    energy+=(amethyst*fog*(.18+.9*rim)+ice*rim*.77)*strength;
+    // Absorbing black smoke underneath the bright edge of the veil.
+    if(kind==4){
+      alpha*=clock.w;
+      energy+=vec3(.014,.007,.035)*fog*strength+amethyst*rim*.38*strength;
+    }else energy+=(amethyst*fog*(.18+.9*rim)+ice*rim*.77)*strength;
     if(kind==1)energy+=ice*exp(-10.*length(p))*(.36+1.4*life);
-    else energy+=vec3(.68,.46,1.)*exp(-8.*length(p)-10.*life)*3.;
+    else if(kind!=4)energy+=vec3(.68,.46,1.)*exp(-8.*length(p)-10.*life)*3.;
   }
   result=vec4(.25*energy*clock.w,clamp(alpha,0.,1.));
 }`;
@@ -144,9 +149,9 @@ export function makeVeilEmitter(gl){
     gl.uniform1i(surface,0);plane(1);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     if(fx.veil===3||fx.veil===5){
-      gl.uniform1i(surface,1);slash(2);
+      gl.uniform1i(surface,1);slash(fx.veil===5?3:2);
     }
-    if(!calm&&detail>0){
+    if(!calm&&detail>0&&fx.veil!==4){
       gl.uniform1i(surface,2);plane(count>5||detail<2?11:27);
     }
   };

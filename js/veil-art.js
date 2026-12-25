@@ -1,3 +1,4 @@
+import {ambushFlanks} from "./ambush.js";
 import {drawRogue} from "./rift.js";
 import {drawEffects} from "./spell-vfx.js";
 
@@ -18,7 +19,7 @@ export function prepareVeil(g,view,positionShot){
     const clock=g.calm?0:g.time+seed*.307;
     batch.push({veil,x,y,a,extent,u,strength,clock,seed});
     if(!g.calm&&g.detail>0&&veil!==BOLT)g.matter.lights.push({
-      x,y,vx:Math.cos(a),vy:Math.sin(a),weapon:"element",color:veil===CHARGE?"#4cffe5":"#a36bff",
+      x,y,vx:Math.cos(a),vy:Math.sin(a),weapon:"element",color:veil===CHARGE?"#20e8df":"#b17aff",
       radius:extent+95,power:strength*.78*(veil===CHARGE?u:(1-u)**2)
     });
   }
@@ -40,6 +41,12 @@ export function prepareVeil(g,view,positionShot){
   for(const f of g.fighters)if(f.look.key==="rogue"&&!f.respawn){
     wind(f);
     if(f.double)wind(f.double);
+    const copies=ambushFlanks(f,g.time,g.fighters);
+    if(copies)for(const d of copies){
+      // Leave the densest smoke just behind each advancing silhouette.
+      const lag=18+53*d.blur;
+      add(SMOKE,d.x-lag*Math.cos(d.angle),d.y-32-lag*Math.sin(d.angle),96,.28+.4*d.fade,d.angle-Math.PI/2,.83*d.opacity);
+    }
   }
   for(const s of g.battle.shots){
     if(s[2]!=="rogue")continue;
@@ -53,7 +60,10 @@ export function prepareVeil(g,view,positionShot){
     const age=g.time-e.at;
     switch(e.kind){
       case "veilHit":{
-        if(e.slot==="r")add(AMBUSH,e.x,e.y-7,193,age/.425,e.a-.44,e.hit?1.5:.56);
+        if(e.slot==="r"){
+          add(AMBUSH,e.x,e.y-7,193,age/.425,e.a-.44,e.hit?1.5:.56);
+          add(SMOKE,e.x,e.y-12,128,age/.56,0,.56);
+        }
         else if(e.slot==="q")add(REPEL,e.x,e.y,203,age/.4,e.a,1.04);
         else add(IMPACT,e.x,e.y,e.slot==="phantom"?121:68,age/.33,e.a,e.slot==="phantom"?1.5:.95);
         break;
@@ -88,10 +98,13 @@ export function drawVeil(c,g,view){
     c.restore();
   }
   for(const f of g.fighters){
+    if(f.look.key!=="rogue"||f.respawn)continue;
+    const copies=ambushFlanks(f,g.time);
+    if(copies)for(const flank of copies)echo(flank,flank.opacity,flank.fade);
     const d=f.double;
-    if(!d||f.look.key!=="rogue"||f.respawn)continue;
+    if(!d)continue;
     const amount=Math.max(0,Math.min(1,(g.time-d.born)*6,(d.until-g.time)*4));
-    echo(d,(.69+.043*Math.sin(tau*g.time*.63))*amount,.5*(1-amount));
+    echo(d,(.86+.028*Math.sin(tau*g.time*.63))*amount,.5*(1-amount));
   }
   for(const e of g.veils){
     if(!e.ghost)continue;

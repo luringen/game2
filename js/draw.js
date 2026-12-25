@@ -1975,7 +1975,7 @@ const kitTrim={
   jet:["#879839","#242931","#b6ff36","#acca62",.92,"lace"],
   dredge:["#d79953","#473032","#fbd683","#66e0d3",1.13,"plate"],
   jarl:["#61bcff","#0b214c","#b0c9df","#a2eeff",1.1,"gem"],
-  wick:["#ff1745","#151018","#ad8090","#ffccd7",.96,"gem"]
+  wick:["#1ff795","#122224","#c39e68","#baffd9",.96,"gem"]
 };
 const highBoot=new Path2D("M-4 -5 Q-1 -6 3 -5 L4 -2 Q7 -1 6 2 Q5 5 -4 4 Q-6 3 -5 0Z");
 const platedBoot=new Path2D("M-5 -5 L4 -5 4 -2 6 0 6 3 4 4 -5 4 -6 2Z");
@@ -2020,10 +2020,10 @@ function drawBoot(c,key,toe,back,flash){
 
 function wickMist(c,t,breath,walk){
   c.save();c.translate(0,6-2*breath);
-  glow(c,0,5,16,"#df003675");
+  glow(c,0,5,16,"#00de8075");
   for(let i=-2;i<=2;i++){
     const x=i*4,tip=x+Math.sin(t*4+i)*4-6*walk,y=10-Math.abs(i)*1.4+Math.sin(t*5+i*3)*2;
-    c.fillStyle=wash(c,-1,y,"#140d17","#390817","#ed0036a3","#ff657500");
+    c.fillStyle=wash(c,-1,y,"#061a17","#075043","#00ec83a3","#6dffb800");
     c.beginPath();c.moveTo(x-4,-3);
     c.bezierCurveTo(x-5,4,tip+3,y-3,tip-3,y);
     c.bezierCurveTo(tip+6,y-2,x+1,2,x+4,-3);c.fill();
@@ -2149,7 +2149,7 @@ function castFocus(c,hex,kick,t,age){
 }
 
 const styles={
-  riptide:["#43e4ff",1,1.05],wick:["#ff1745",1,.7],rook:["#ff596a",-1,1.3],hex:["#d07aff",1,1.1],
+  riptide:["#43e4ff",1,1.05],wick:["#1ff795",1,.7],rook:["#ff596a",-1,1.3],hex:["#d07aff",1,1.1],
   pearl:["#b5caff",-1,.6],brine:["#6df4ff",-1,1],dredge:["#ff612e",1,1.4]
 };
 // Joint and weapon share one local coordinate system. The forehand
@@ -2236,7 +2236,7 @@ function equipped(c,f,look,t,col,weight,grip){
       }else if(look.key==="rook"){
         for(let i=0;i<3;i++)blob(c,i*4,-1,2.1,4,0,"#da9747",1);
       }else if(look.key==="wick"){
-        glow(c,5,0,13,"#ff174599");c.fillStyle=col;c.fillRect(-6,-3,20,2);
+        glow(c,5,0,13,"#1ff79599");c.fillStyle=col;c.fillRect(-6,-3,20,2);
       }else{
         blob(c,1,-1,5,5,0,"#ab6532",1);blob(c,1,-1,3,3,0,col,1);
       }

@@ -11,7 +11,7 @@ import {bounty,campaignProgress,campaignImpact} from "./campaign-feedback.js";
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export const kits={};
 for(const [key,color] of [
-  ["wick","#ff1745"],["rook","#ff596a"],["riptide","#41ecff"],
+  ["wick","#1ff795"],["rook","#ff596a"],["riptide","#41ecff"],
   ["hex","#cf89ff"],["pearl","#b5caff"],["brine","#83eeff"],["dredge","#ff6935"],
   ...fleet.map(([name,,,hex])=>[name.toLowerCase(),"#"+hex])
 ]){
@@ -162,9 +162,23 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   if(!h||!k||h.wrath||h.disoriented)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
+  if(key==="rogue"&&f.double){
+    const echo=f.double,cast=echo.veilCast;
+    if(cast?.slot!=="s"||g.time>=cast.at+cast.wind){
+      const x=touch?f.x+d*Math.cos(f.angle):cursor.x;
+      const y=touch?f.y+d*Math.sin(f.angle):cursor.y;
+      echo.angle=Math.atan2(y-echo.y,x-echo.x);
+    }
+  }
   const send=(slot,a=f.angle,range=d,drag=a)=>{
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
-    g.net.send({t:"cast",slot,a,d:Math.round(range),drag});
+    const msg={t:"cast",slot,a,d:Math.round(range),drag};
+    if(key==="rogue"&&slot==="s"&&f.double){
+      // Capture the queued click in world space, even between movement packets.
+      msg.aimX=f.x+Math.cos(a)*range;
+      msg.aimY=f.y+Math.sin(a)*range;
+    }
+    g.net.send(msg);
   };
   if(h.diveLeft)return;
   if(key==="jarl"){

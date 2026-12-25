@@ -30,15 +30,15 @@ def visible(sim,origin,target):
     return sim.api.clear_shot(sim.room,origin,target) and not sim.magic.crossed(origin,target,0)
 
 
-def choose(sim,p,origin,reach,aim=None):
-    """Choose one legal enemy. Player casts favour the cursor, doubles use proximity."""
+def choose(sim,p,origin,reach,aim):
+    """Choose the legal enemy closest to the cursor for Q or R."""
     best=None
     score=float("inf")
     for v in sim.targets(p):
         if sim.api.allies(p,v):continue
         pos=xy(v)
         if dist(origin,pos)>reach:continue
-        d=dist(aim if aim is not None else origin,pos)
+        d=dist(aim,pos)
         if d<score and visible(sim,origin,pos):
             best,score=v,d
     return best
@@ -110,9 +110,14 @@ def cast(sim,p,slot,a,d):
             p.pop("seat",None)
         cue=dict(slot=slot,x=origin[0],y=origin[1],tx=dest[0],ty=dest[1],a=a,
                  wind=wait,travel=travel)
+        if slot=="r":
+            # Visual convergence point only. Strike still resolves one target.
+            cue["focus"]=xy(target)
+            cue["focusId"]=target["id"]
         if slot=="s" and (clone:=p.get("double")):
-            victim=choose(sim,p,xy(clone),reach)
-            clone["a"]=angle(xy(clone),xy(victim)) if victim else a
+            # Both origins converge at the cast point. Never retarget during windup.
+            aim=point(origin,a,max(0,min(11000,d)))
+            clone["a"]=angle(xy(clone),aim) if dist(xy(clone),aim)>.001 else a
             cue["echo"]=clone["a"]
         p["veil_action"]=dict(start=now,end=now+wait+travel,cue=cue,
                               target=target["id"] if target else None)
@@ -130,9 +135,7 @@ def fire(sim,p,cue,elapsed):
         a=cue["a"]
         if echo:
             if "echo" not in cue or not (source:=p.get("double")):break
-            # Reacquire on release. No target means a parallel shot.
-            victim=choose(sim,p,xy(source),length)
-            source["a"]=a=angle(xy(source),xy(victim)) if victim else a
+            a=cue["echo"]
         bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
                             damage,length,1260 if heavy else 1550,10 if heavy else 6)
         bolt.update(x=source["x"],y=source["y"],first_dt=max(0,elapsed))

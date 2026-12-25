@@ -1,5 +1,6 @@
 """Shadowstep Rogue integration tests against the live Arena and map geometry."""
 import asyncio
+import json
 from math import pi
 from unittest import TestCase
 from unittest.mock import patch
@@ -51,7 +52,7 @@ class Shadowstep(TestCase):
         self.assertFalse(p.get("veil_action"))
         self.assertFalse(self.sim.shots)
 
-    def test_double_independent_target_and_recast(self):
+    def test_double_converges_on_aim_and_recasts(self):
         p=self.p
         self.sim.cast(p,"e",0)
         p["x"]=1500
@@ -72,6 +73,33 @@ class Shadowstep(TestCase):
         self.assertEqual(heroes.public(p,self.now)["veilStep"],1)
         self.sim.cast(p,"e",0)
         self.assertNotIn("double",p)
+
+    def test_double_does_not_snap_to_nearest_enemy_on_windup_or_release(self):
+        p=self.p
+        self.sim.cast(p,"e",0)
+        p["y"]+=200
+        self.sim.cast(p,"s",0,200)
+        self.assertAlmostEqual(p["veil_action"]["cue"]["echo"],pi/4)
+        self.target["y"]-=50
+        self.advance(.27)
+        self.assertEqual(len(self.sim.shots),2)
+        main,echo=self.sim.shots
+        self.assertEqual(main["a"],0)
+        self.assertAlmostEqual(echo["a"],pi/4)
+        self.assertEqual(echo["damage"],main["damage"])
+
+    def test_double_uses_world_click_between_movement_packets(self):
+        p=self.p
+        self.sim.cast(p,"e",0)
+        # Client clicked due east from (1100,1420). Its last movement
+        # packet placed the player slightly short of that position.
+        p["y"]=1410
+        self.enterContext(patch.dict(server.rooms,{"test":self.room}))
+        packet=json.dumps(dict(t="cast",slot="s",a=0,d=200,aimX=1300,aimY=1420))
+        asyncio.run(server.handle_message(dict(room="test",id=p["id"]),None,None,packet))
+        self.assertAlmostEqual(p["veil_action"]["cue"]["echo"],pi/4)
+        self.advance(.27)
+        self.assertAlmostEqual(self.sim.shots[1]["a"],pi/4)
 
     def test_double_expires_and_cannot_cross_rounds(self):
         self.sim.cast(self.p,"e",0)
@@ -151,10 +179,10 @@ class Shadowstep(TestCase):
             self.sim.cast(self.p,"r",0,240)
             self.assertNotIn("veil_action",self.p)
         self.sim.cast(self.p,"s",pi)
-        self.assertEqual(self.p["veil_action"]["cue"]["echo"],0)
+        self.assertAlmostEqual(self.p["veil_action"]["cue"]["echo"],pi)
         self.advance(.5)
         self.assertEqual(self.target["hp"],heroes.cap(self.target))
-        self.assertEqual(self.other["hp"],heroes.cap(self.other)-32)
+        self.assertEqual(self.other["hp"],heroes.cap(self.other))
 
     def test_interrupt_prevents_release(self):
         self.sim.cast(self.p,"s",0)

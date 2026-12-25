@@ -12,10 +12,22 @@ uniform highp sampler2D depths;
 uniform sampler2D albedo;
 uniform bool showcase;
 uniform bool charged;
+uniform vec2 shadowBlur;
 in vec2 uv;
 out vec4 result;
 void main(){
   vec4 pixel=texture(albedo,uv);
+  // Only the two visual flankers get a directional shutter. Reuse this
+  // resolved pose for all taps instead of drawing extra animated actors.
+  if(dot(shadowBlur,shadowBlur)>0.){
+    vec2 stepUV=vec2(1.)/vec2(textureSize(albedo,0));
+    vec2 side=vec2(-shadowBlur.y,shadowBlur.x)*.12+stepUV;
+    pixel=.39*pixel+.14*(texture(albedo,uv+side)+texture(albedo,uv-side))
+          +.15*texture(albedo,uv+shadowBlur*.21)
+          +.11*texture(albedo,uv+shadowBlur*.52)
+          +.07*texture(albedo,uv+shadowBlur*.78)
+          +.04*texture(albedo,uv+shadowBlur);
+  }
   // The menu resolves at 1:1, so it doesn't get the combat pass's
   // implicit 2x2 filter. Smooth fine trim and silhouette coverage here.
   if(showcase){
@@ -90,6 +102,7 @@ export function portraitPass(gl,size,program,charged=false){
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
   gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
   const showcase=gl.getUniformLocation(resolve,"showcase");
+  const blur=gl.getUniformLocation(resolve,"shadowBlur");
   const buffer=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
   const side=size<=512?size*2:size;
@@ -114,11 +127,12 @@ export function portraitPass(gl,size,program,charged=false){
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(){
+    finish(speed=0,angle=0){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
       gl.uniform1i(showcase,gl.drawingBufferWidth>size?1:0);
+      gl.uniform2f(blur,.071*speed*Math.cos(angle),-.071*speed*Math.sin(angle));
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
       gl.drawArrays(gl.TRIANGLES,0,3);

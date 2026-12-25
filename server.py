@@ -1314,7 +1314,10 @@ async def on_state(room, player, msg):
     now=combat_time(room,now)
     if player.get("root",0)>now or heroes.disoriented(player,now):return
     # Ignore stale movement in transit from before a server-driven leap or blink.
-    if player["look"]=="rogue" and player.get("veil_step",0)!=msg.get("veilStep",0):return
+    if player["look"]=="rogue":
+        if player.get("veil_step",0)!=msg.get("veilStep",0):return
+        if (clone:=player.get("double")) and not player.get("veil_action"):
+            clone["a"]=num(msg.get("echoAim"),clone["a"])
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
@@ -3551,7 +3554,16 @@ async def handle_message(session, writer, host, raw):
             battle=room.get("battle")
             if battle and player.get("hero_key")==player["look"] and battle.practice==(room["phase"]=="hub"):
                 battle.now=combat_time(room)
-                battle.cast(player,msg.get("slot"),num(msg.get("a")),num(msg.get("d"),300),num(msg.get("drag"),num(msg.get("a"))))
+                slot=msg.get("slot")
+                a,d=num(msg.get("a")),num(msg.get("d"),300)
+                if slot=="s" and player["look"]=="rogue" and player.get("double"):
+                    # Rebase a shared world-space aim on the authoritative origin.
+                    x,y=num(msg.get("aimX"),None),num(msg.get("aimY"),None)
+                    if x is not None and y is not None:
+                        dx,dy=x-player["x"],y-player["y"]
+                        d=math.hypot(dx,dy)
+                        if d>.001:a=math.atan2(dy,dx)
+                battle.cast(player,slot,a,d,num(msg.get("drag"),a))
             return
         if kind not in ("state","spawn","mode","say"):return
         if kind=="spawn" and room["phase"]!="play":return

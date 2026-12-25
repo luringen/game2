@@ -1,4 +1,5 @@
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
+import {ascended} from "./ascended.js";
 import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
@@ -105,15 +106,27 @@ void main(){
     float w=sin(9.*rest.x+4.*sin(7.*rest.y+2.*t)+13.*rest.z-5.*t);
     float field=.51+.19*w+.16*sin(24.*rest.z+7.*rest.x+3.*t+w*2.)+.13*cos(34.*rest.y-31.*rest.x+w);
     if(veil.y>0. && field<veil.y)discard;
-    vec3 cyan=vec3(.11,1.35,1.08),iris=vec3(.65,.17,1.4);
-    float jewel=smoothstep(.04,.31,max(base.b,base.g)-base.r);
+    vec3 cyan=vec3(.125,1.36,1.26),iris=vec3(.56,.24,1.12);
+    // Original turquoise embroidery and the darker ink on both arms.
+    float mint=smoothstep(.015,.19,min(base.b,base.g)-base.r);
+    float arm=smoothstep(.155,.225,abs(rest.x))*smoothstep(.17,.24,rest.z)*(1.-smoothstep(.42,.51,rest.z));
+    float tattoo=arm*smoothstep(.03,.16,base.b-base.r)*smoothstep(.16,.33,base.b);
+    float rune=max(mint,tattoo);
     float value=dot(base,vec3(.26,.55,.19));
     vec3 fabric=mix(vec3(.64,.55,.93),vec3(1.08,.99,1.06),smoothstep(.15,.55,key));
     lit=base*fabric*(.62+.54*smoothstep(-.5,.7,key))+glint*mix(vec3(.14),base,rm.y);
-    lit+=jewel*value*(.35+.32*field+light.y)*mix(iris,cyan,smoothstep(.0,.25,base.g-base.r));
-    lit+=rim*mix(iris,cyan,smoothstep(-.55,.65,N.x))*(.21+.34*light.y);
-    vec3 shadow=vec3(.046,.012,.09)+iris*(value*.4+rim*(.55+field*.43))+.34*cyan*pow(rim,3.);
-    lit=mix(lit,shadow,veil.x);
+    float pulse=.84+.14*sin(2.78*t+4.*rest.z)+.34*field+.55*light.y;
+    lit+=cyan*rune*(.38+.56*value)*pulse;
+    lit+=vec3(.59,.29,1.12)*rim*(.32+.34*light.y+.16*field);
+    vec3 shadow=vec3(.048,.019,.106)+iris*(value*.67+rim*(.64+field*.54))+.39*cyan*pow(rim,3.);
+    lit=mix(lit,shadow+.36*lit+.29*rune*cyan,veil.x);
+    vec2 eye=vec2(abs(rest.x)-.041,rest.z-.6555);
+    eye.y-=eye.x*.24;
+    float lens=dot(eye*vec2(53.,121.),eye*vec2(53.,121.));
+    float front=(1.-smoothstep(-.134,-.109,rest.y))*smoothstep(.006,.021,abs(rest.x));
+    float irisMask=front*exp(-lens*.59);
+    lit=mix(lit,vec3(.035,1.68,1.31)*pulse,irisMask);
+    lit+=front*pulse*(exp(-lens)*vec3(.035,.67,.55)+.23*iris*exp(-.24*lens));
     if(veil.y>0.)lit+=mix(iris,cyan,field)*(1.-smoothstep(.0,.082,field-veil.y));
   }else if(storm.y==1.){
     // The exported mask is packed into the chroma of the colour atlas.
@@ -193,27 +206,29 @@ void main(){
   }
   lit=lit*1.08-vec3(.022,.019,.012);
   if(storm.y==2.||storm.y==3.){
-    // Wick's cyan texels identify glass and blade inlays. Retain the
-    // engraved normals and specular highlights on the blackened steel.
-    float soul=smoothstep(.07,.34,min(base.g,base.b)-base.r);
+    // Separate the warm engraved trim from the original lantern glass.
+    float soul=smoothstep(.04,.31,min(base.g,base.b)-base.r);
+    float warm=smoothstep(.019,.15,base.r-base.b)*smoothstep(.13,.41,base.r);
+    float brass=max(warm,smoothstep(.24,.49,base.r)*smoothstep(-.14,.0,base.r-base.b));
     float value=max(0.,dot(lit,vec3(.26,.55,.19)));
-    float edge=smoothstep(.36,.95,value);
-    vec3 iron=vec3(.009,.007,.013)+value*vec3(.37,.33,.40)+edge*vec3(.25,.23,.22);
-    float shimmer=.08*sin(storm.x*4.+rest.z*6.)+.36*light.y;
-    float heat=max(base.g,base.b)*(.93+shimmer)+.22*glint;
-    vec3 ruby=vec3(1.19,.018,.13)*heat+vec3(.29,.26,.21)*pow(heat,4.);
+    vec3 cloth=vec3(.009,.021,.024)+value*vec3(.41,.54,.56)+rim*vec3(.05,.074,.067);
+    vec3 bronze=value*vec3(1.08,.928,.696)+vec3(.062,.04,.019);
+    vec3 metal=mix(bronze,lit*vec3(.96,.96,.96),warm)+glint*vec3(.22,.15,.06);
+    float shimmer=.065*sin(4.*storm.x+6.*rest.z)+.31*light.y;
+    float heat=max(base.g,base.b)*(.92+shimmer)+.17*glint;
+    vec3 emerald=vec3(.015,1.16,.61)*heat+vec3(.44,.34,.34)*pow(heat,5.);
     if(storm.y==2. && rest.z>.32 && rest.z<.59){
       float pane=(1.-smoothstep(.107,.141,abs(rest.x)))*(1.-smoothstep(-.18,-.135,rest.y));
-      float relief=smoothstep(.58,1.,base.g)*(.66+.34*base.g);
-      vec3 bone=mix(vec3(.085,.003,.018),vec3(1.,.065,.19),relief);
+      float relief=smoothstep(.49,.98,base.g)*(.66+.34*base.g);
+      vec3 bone=mix(vec3(.006,.13,.073),vec3(.37,1.08,.64),relief);
       vec2 eye=vec2(abs(rest.x)-.055,rest.z-.49);
       eye.y-=eye.x*.41;
       float d=length(eye*vec2(21.,35.));
-      bone*=.24+.76*smoothstep(.9,1.35,d);
-      bone+=vec3(1.6,.69,.64)*(1.-smoothstep(.44,.9,d))*(1.+shimmer);
-      ruby=mix(ruby*.59,bone,pane);
+      bone*=.21+.79*smoothstep(.9,1.35,d);
+      bone+=vec3(.73,1.45,.95)*(1.-smoothstep(.44,.9,d))*(1.+shimmer);
+      emerald=mix(emerald*.66,bone,pane);
     }
-    lit=mix(iron,ruby,soul)+rim*vec3(.15,.009,.028);
+    lit=mix(mix(cloth,metal,brass),emerald,soul)+rim*soul*vec3(.02,.18,.07);
   }
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
@@ -403,6 +418,8 @@ export async function makeCaptain(hero,game){
     return {vao,textures,count:index.length/2,instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }));
 
+  const aura=profile.rogue?ascended(gl,data.anchors):null;
+  gl.useProgram(program);
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
@@ -507,13 +524,14 @@ export async function makeCaptain(hero,game){
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
       if(current&&!f.fallen)current(f,motion,a,game.calm);
       if(enchant&&!f.unarmed)enchant(a,game.calm?0:t,power);
+      if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       if(clasp){
         gl.uniform2f(storm,t,6);
         gl.uniform1i(materials,0);
         clasp();
       }
       if(orb&&!black&&depth<.47)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
-      pass.finish();
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a);
       if(idle){
         if(!cached){
           const image=document.createElement("canvas");
