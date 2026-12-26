@@ -127,7 +127,7 @@ void main(){
 // One depth layer per point light with six 128² faces packed 3 × 2.
 // Even 128 lights fit within WebGL2's guaranteed array layer count.
 // The broad phase bins each caster once, independent of the light count.
-function casterCells(mesh){
+export function casterCells(mesh){
   const {indices,vertices}=mesh,groups=new Map();
   for(let i=0;i<(mesh.shadowEnd??mesh.oceanStart);i+=3){
     const a=indices[i]*13,b=indices[i+1]*13,c=indices[i+2]*13,kind=vertices[a+11];
@@ -168,7 +168,7 @@ export function bakeLocal(gl,mesh,battery,size=128){
   for(const d of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(array,d,gl.CLAMP_TO_EDGE);
   gl.useProgram(program);
   const prev=gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING),buffer=gl.createBuffer();
-  const {indices,cells}=casterCells(mesh);
+  const {indices,cells}=mesh.casters??casterCells(mesh);
   const lamp=gl.getUniformLocation(program,"lamp"),face=gl.getUniformLocation(program,"face");
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);

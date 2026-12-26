@@ -10,7 +10,7 @@ const scenes=new WeakMap();
 export function actorLight(g,f){
   const s=scenes.get(g.layout);
   if(!s||g.port?.phase!=="islands"||!g.detail)return;
-  return keyLight(s,f.x/s.S,f.y/s.S,g.calm?0:g.time);
+  return keyLight(s,f.x/s.S,f.y/s.S,g.calm?0:g.time,s.activeLights);
 }
 const {sin,cos,hypot}=Math;
 export function polygon(points){
@@ -32,6 +32,7 @@ function pool(c,x,y,w,h,color){
   c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();
 }
 function canvas(w,h){
+  if(typeof document==="undefined")return new OffscreenCanvas(w,h);
   const el=document.createElement("canvas");
   el.width=w;el.height=h;return el;
 }
@@ -52,7 +53,7 @@ function random(seed){
 
 // The atlas, paths, hitboxes and minimap use the same chart coordinates.
 // Only the unplayable forest fringe is filled densely. Keep combat lanes clear.
-function plan(c,layout){
+function plan(layout){
   const [floor,,width,,,height,,world]=layout,S=world.scale;
   const rand=random(1343),chart=p=>p.map(x=>x/S);
   const outer=floor[0].map(chart),woods=polygon(outer);
@@ -174,6 +175,7 @@ function plan(c,layout){
     }
     if(!ruin&&w>=30)reeds.push([x,y+h*.5+3,w*.83,12+rand()*6,1]);
   }
+  const coverEnd=objects.length,coverReeds=reeds.length;
   for(const sx of [-1,1])for(const sy of [-1,1]){
     const x=cx+sx*58,y=cy+sy*159;
     beacon(x,y+12,true);
@@ -209,6 +211,10 @@ function plan(c,layout){
     lights.push([a+side*6,b-21,36,"#ffa74daa"]);
     lights.push([x,y-6,29,"#ffbd546b"]);
   }
+  // The relief pass has its own lamps, vegetation, gate and masonry.
+  // The coast is volumetric too. Only bake the small off-lane decorations.
+  const shore=objects.slice(coverEnd).filter(([x,y])=>
+    Math.abs(x-cx)>200||Math.abs(y-cy)>207).sort((a,b)=>a[1]-b[1]);
   objects.sort((a,b)=>a[1]-b[1]);
   const ferns=new Set();
   for(const obj of objects){
@@ -227,18 +233,28 @@ function plan(c,layout){
       tussocks.push([u,v,6+rand()*14,3+rand()*6,i%2?0:2,rand()*3]);
     }
   }
-  const scene={tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,falls,
+  const scene={shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,falls,
     center,tiles:new Map(),S,width:width/S,height:height/S};
-  // Keep the seeded scene if the first frame preceded the atlas download.
-  // Only its surfaces and cached tiles depend on the arriving textures.
-  scene.refresh=ctx=>{
+  // Don't rebuild the worker's full-resolution trail masks on the main
+  // thread. Only the large chart or the permanent 2D fallback needs them.
+  scene.refresh=(ctx,preview=false)=>{
     scene.ready=packed();
-    scene.textures=[176,134,366].map((span,i)=>surface(ctx,i,span));
-    scene.paths=trailSurface(scene.width,scene.height,track,fringe,camps,scene.textures[0],scene.textures[2]);
+    scene.preview=preview;
+    if(preview){
+      scene.textures=["#546674","#224746",scene.ready?surface(ctx,2,366):"#445974"];
+      scene.paths=canvas(scene.width,scene.height);
+      const ink=scene.paths.getContext("2d");
+      ink.lineCap=ink.lineJoin="round";
+      stroke(ink,track,105,"#4f625c");stroke(ink,track,83,"#576979");
+      for(const [x,y,w,h] of camps)disc(ink,x,y,w*.52,"#546979",h*.51);
+      ink.globalCompositeOperation="source-atop";ink.globalAlpha=.54;
+      ink.fillStyle=scene.textures[2];ink.fillRect(0,0,scene.width,scene.height);
+    }else{
+      scene.textures=[176,134,366].map((span,i)=>surface(ctx,i,span));
+      scene.paths=trailSurface(scene.width,scene.height,track,fringe,camps,scene.textures[0],scene.textures[2]);
+    }
     scene.tiles.clear();scene.overview=scene.chart=null;
-    if(scene.ready)scene.refresh=null;
   };
-  scene.refresh(c);
   return scene;
 }
 
@@ -342,7 +358,7 @@ function vaultFrame(g,base){
   return 14+Math.round((age-1.3)*9*30/29);
 }
 
-function terrain(c,s,visible){
+function terrain(c,s,visible,relief=false){
   const {woods,paths,objects,bases,camps,debris,textures:[,grass]}=s;
   c.lineCap=c.lineJoin="round";
   c.save();
@@ -368,7 +384,7 @@ function terrain(c,s,visible){
     pool(c,x-w*.25,y-h*.33,w*.4,h*.3,"#ffeab21a");
   }
   for(const base of bases)if(visible(...base.court,128))campArt(c,base);
-  if(visible(...s.center,226))compassCourt(c,...s.center,s.textures[2],pool);
+  if(visible(...s.center,226))compassCourt(c,...s.center,s.textures[2],pool,!relief);
   // Establish wet, mossy shoulders at the feet of ruins and headlands.
   for(const [x,y,w,h] of s.footings){
     if(!visible(x,y,w+h+65))continue;
@@ -376,7 +392,24 @@ function terrain(c,s,visible){
     pool(c,x-w*.33,y+h*.13,w*.53+32,h*.67+27,"#214f3ac7");
     pool(c,x+w*.35,y-h*.23,w*.51+27,h*.43+22,"#436936b5");
   }
-  for(const [x,y,w,h] of s.walls){
+  if(relief){
+    // Contact darkening follows the full footprint including long straight
+    // runs. Vary the moss fringe, leaving the collision plane untouched.
+    const rand=random(991);
+    for(const [x,y,w,h] of s.footings){
+      for(let j=0;j<(w+h)*.34;j++){
+        const u=(rand()-.5)*w,v=(rand()-.5)*h;
+        const side=rand()<w/(w+h),r=4+rand()*12;
+        pool(c,x+(side?u:Math.sign(u)*w*.5),y+(side?Math.sign(v)*h*.5:v),
+          r,r*.69,j%4?"#165241ae":"#76935185");
+      }
+      for(const size of [15,9,5,2,0]){
+        c.beginPath();c.roundRect(x-w*.5-size,y-h*.5-size,w+2*size,h+2*size,5+size);
+        c.fillStyle=size>5?"#07172c22":"#030f20a1";c.fill();
+      }
+    }
+  }
+  if(!relief)for(const [x,y,w,h] of s.walls){
     if(!visible(x,y,w+h+20))continue;
     pool(c,x+3,y+3,w*.68+18,h*.66+15,"#030e1bd9");
   }
@@ -385,11 +418,11 @@ function terrain(c,s,visible){
       c.globalAlpha=.64;castShadow(c,atlas,id,x,y,w,h,flip);c.globalAlpha=1;
     }
   }
-  for(const [x,y,r,col,type] of s.lights){
+  if(!relief)for(const [x,y,r,col,type] of s.lights){
     if(visible(x,y,r*2))pool(c,x,y+10,r*1.6,r*.81,type==="fire"?"#ff902479":col.slice(0,7)+"47");
   }
   c.restore();
-  for(const args of s.walls){
+  if(!relief)for(const args of s.walls){
     if(visible(args[0],args[1],args[2]+args[3]+30))parapet(c,...args,pool);
   }
   for(const object of objects){
@@ -416,7 +449,7 @@ function terrain(c,s,visible){
   c.restore();
 
   for(const [i,[x,y]] of s.runes.entries()){
-    if(visible(x,y,83))altar(c,x,y,i%2,pool);
+    if(visible(x,y,83))altar(c,x,y,i%2,pool,!relief);
   }
 }
 
@@ -433,7 +466,7 @@ function staticLand(c,s,l,t,r,b,wide,g){
   // Cache only nearby high-density tiles. A two-pixel gutter on each
   // side prevents texture bleed under subpixel camera motion.
   const detail=g.detail,span=detail>=2?160:192;
-  const pixels=detail>=3?1120:960,density=pixels/span,margin=2/density;
+  const pixels=s.preview?480:detail>=3?1120:960,density=pixels/span,margin=2/density;
   if(s.tileDetail!==detail){s.tiles.clear();s.tileDetail=detail}
   const {a,d,e,f}=c.getTransform();
   const snapX=x=>(Math.round(x*a+e)-e)/a,snapY=y=>(Math.round(y*d+f)-f)/d;
@@ -445,9 +478,9 @@ function staticLand(c,s,l,t,r,b,wide,g){
       tile=canvas(pixels+4,pixels+4);
       const pen=tile.getContext("2d");
       pen.setTransform(density,0,0,density,2-x*density,2-y*density);
-      pen.imageSmoothingQuality=detail>=2?"high":"low";
+      pen.imageSmoothingQuality=detail>=2&&!s.preview?"high":"low";
       terrain(pen,s,(a,b,r)=>a+r>x-margin&&a-r<x+span+margin&&b+r>y-margin&&b-r<y+span+margin);
-      if(detail>=2)g.lightTerrain?.(pen);
+      if(detail>=2&&!s.preview)g.lightTerrain?.(pen);
       if(s.tiles.size>=24)s.tiles.delete(s.tiles.keys().next().value);
     }else s.tiles.delete(key);
     s.tiles.set(key,tile);
@@ -460,13 +493,13 @@ function staticLand(c,s,l,t,r,b,wide,g){
 }
 
 
-function effects(c,s,t,visible,g){
+function effects(c,s,t,visible,g,relief=false){
   const detail=g?.detail??2;
   c.save();
   c.clip(s.woods);
   c.save();
   c.imageSmoothingQuality=detail>=2?"high":"medium";
-  for(const [x,y,w,h,id,flip,atlas] of s.ferns){
+  if(!relief)for(const [x,y,w,h,id,flip,atlas] of s.ferns){
     if(!visible(x,y,w))continue;
     const breeze=detail?.034*sin(x*.047+t*1.6)+.017*cos(t*2.7+y*.047):0;
     c.save();c.transform(1,0,breeze,1,x,y);
@@ -474,11 +507,25 @@ function effects(c,s,t,visible,g){
     c.restore();
   }
   c.restore();
-  for(const [x,y,w,h,index] of s.reeds)if(visible(x,y,w))drawReeds(c,x,y,w,h,index,detail?t:0);
+  for(let i=relief?s.coverReeds:0;i<s.reeds.length;i++){
+    const [x,y,w,h,index]=s.reeds[i];
+    if(visible(x,y,w))drawReeds(c,x,y,w,h,index,detail?t:0);
+  }
   for(const [x,y,w] of s.ropes)if(visible(x,y,w))festoon(c,x,y,w,detail?t:0);
   nightAir(c,t,visible,detail);
   c.globalCompositeOperation="lighter";
-  for(const [x,y,r,col,type] of s.lights){
+  if(relief)for(const [x,y,r,col,lift] of s.meshLights){
+    if(!visible(x,y-lift,r*1.6))continue;
+    const warm=col==="#ffab50";
+    c.globalAlpha=.81+.055*sin(t*4.9+x)+.035*cos(t*7.2+y);
+    pool(c,x,y-lift,r*.91,r*.83,warm?"#ff761546":"#10e7fb43");
+    pool(c,x,y-lift,6,8,warm?"#ffb233a1":"#61ecee56");
+    if(detail>1)for(let i=0;i<5;i++){
+      const u=(t*.23+x*.75+i*.618)%1;
+      disc(c,x+sin(t*.72+y+i)*u*9,y-lift-u*21,.4*sin(u*Math.PI),warm?"#ffe298":"#77fff6");
+    }
+  }
+  if(!relief)for(const [x,y,r,col,type] of s.lights){
     if(!visible(x,y,r*1.95))continue;
     const flicker=sin(t*4.9+x)+.65*cos(t*7.2+y);
     c.globalAlpha=.54+.04*flicker;
@@ -556,6 +603,11 @@ export function forestChart(layout){
   if(!s.chart){
     s.chart=canvas(s.width,s.height);
     const c=s.chart.getContext("2d"),all=()=>true;
+    if(s.preview){
+      const chart=s.chart;
+      s.refresh(c);
+      s.chart=chart;
+    }
     c.imageSmoothingQuality="medium";
     outerTide(c,s,0,0,0,s.width,s.height,all,pool);
     terrain(c,s,all);
@@ -565,12 +617,30 @@ export function forestChart(layout){
   return s.chart;
 }
 
+export function bakeForestGround(layout){
+  return forestBase(plan(layout)).transferToImageBitmap();
+}
+
+function forestBase(s){
+  const density=2;
+  const ground=canvas(density*s.width,density*s.height),pen=ground.getContext("2d");
+  if(!s.paths||s.preview)s.refresh(pen);
+  pen.scale(density,density);
+  terrain(pen,{...s,objects:s.shore,ferns:new Set()},()=>true,true);
+  return ground;
+}
+
 export function harborTerrain(c,g,left,top,w,h){
   let s=scenes.get(g.layout);
   if(!s){
-    s=plan(c,g.layout);
+    s=plan(g.layout);
     scenes.set(g.layout,s);
-  }else if(!s.ready&&packed())s.refresh(c);
+  }
+  const baking=g.port.phase==="islands"&&g.forestPending?.(g.layout);
+  if(!s.paths)s.refresh(c,!packed()||baking);
+  // Keep the initial tiles while the GPU textures are prepared. Rebuilding
+  // the chart as soon as the sprite sheets arrive stalls the first walk.
+  if(!s.ready&&packed())s.ready=true;
   const {S}=s,time=g.calm?0:g.time;
   const zoom=deckZoom(g),factor=zoom/g.layout[7].deckScale;
   const reveal=Math.min(1,(factor-1)*3);
@@ -581,9 +651,14 @@ export function harborTerrain(c,g,left,top,w,h){
   c.save();
   c.translate(cx*(1-factor),cy*(1-factor));c.scale(unit,unit);
   outerTide(c,s,time,l,t,r-l,b-t,visible,pool);
-  staticLand(c,s,l,t,r,b,wide,g);
+  const relief=s.ready&&g.port.phase==="islands"&&g.drawForest?.(c,g,s,l,t,r-l,b-t,forestBase);
+  s.activeLights=relief?s.meshLights:s.lights;
+  if(!relief){
+    if(s.preview&&s.ready&&!baking)s.refresh(c);
+    staticLand(c,s,l,t,r,b,wide,g);
+  }
   waterfalls(c,s,time,visible,pool);
-  effects(c,s,time,visible,g);
+  effects(c,s,time,visible,g,relief);
   c.restore();
   if(reveal>0){
     c.save();c.globalAlpha=reveal;

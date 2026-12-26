@@ -491,7 +491,7 @@ game.chooseMode=map=>{
   modes.showModal();
   modes.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
     if(b.dataset.mode==="pit")game.preparePit?.();
-    if(b.dataset.mode==="harbor")loadScenery();
+    if(b.dataset.mode==="harbor"){loadScenery();game.prepareForest?.()}
     game.net.send({t:"mode",map,mode:b.dataset.mode});
     modes.close();
   });

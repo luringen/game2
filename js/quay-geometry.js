@@ -146,6 +146,10 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   }
   if(room.kind!=="dm"){
     const mesh={quad,block,lamp,column,line,tube,rope,lights,moving:v=>{motion=v}};
+    if(room.kind==="forest"){
+      room.build(mesh,()=>indices.length);
+      return finish(0,0,indices.length);
+    }
     if(room.kind==="hub"||room.kind==="deck"){
       // Keep the vertex layout shared with the shadow passes. Sections label
       // whole pieces during construction, independently of camera and UVs.

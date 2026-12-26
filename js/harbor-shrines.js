@@ -4,13 +4,15 @@ const {sin,cos,PI}=Math,tau=2*PI;
 const color=["#13efec","#c353ff"];
 const hot=["#a3fffa","#f3cfff"];
 
-export function altar(c,x,y,variant,pool){
+export function altar(c,x,y,variant,pool,paintArch=true){
   pool(c,x,y+5,73,41,"#050919ed");
-  paint(c,"cursed-isle",6,x,y-8,78,79);
-  c.save();
-  if(variant)c.filter="hue-rotate(95deg) saturate(.72)";
-  paint(c,"grove",8,x,y+34,108,77);
-  c.restore();
+  if(paintArch){
+    paint(c,"cursed-isle",6,x,y-8,78,79);
+    c.save();
+    if(variant)c.filter="hue-rotate(95deg) saturate(.72)";
+    paint(c,"grove",8,x,y+34,108,77);
+    c.restore();
+  }
   c.save();c.translate(x,y-5.5);c.scale(.79,.49);
   const stone=c.createRadialGradient(0,0,1,0,0,36);
   stone.addColorStop(0,variant?"#42236c":"#085356");

@@ -41,7 +41,7 @@ function stair(c,sign,pool){
   c.restore();
 }
 
-export function compassCourt(c,x,y,stone,pool){
+export function compassCourt(c,x,y,stone,pool,paintSteps=true){
   c.save();c.translate(x,y);
   c.save();c.scale(1,.77);c.lineCap='butt';
   c.beginPath();c.arc(0,0,211,0,tau);c.clip();
@@ -85,7 +85,7 @@ export function compassCourt(c,x,y,stone,pool){
   c.moveTo(-12,3);c.quadraticCurveTo(-9,9,0,12);c.quadraticCurveTo(9,9,12,3);c.stroke();
   c.beginPath();c.arc(0,-10,3.6,0,tau);c.stroke();
   c.restore();
-  for(const sign of [-1,1])stair(c,sign,pool);
+  if(paintSteps)for(const sign of [-1,1])stair(c,sign,pool);
   c.beginPath();c.ellipse(0,0,131,102,0,0,tau);
   for(const sign of [-1,1])c.rect(-50,sign*154-26,100,52);
   c.clip();c.globalAlpha=.46;c.globalCompositeOperation="soft-light";

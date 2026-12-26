@@ -84,6 +84,7 @@ function makeShipPass(gl,kit,solid,deck,sea){
   if(gl.getError()!==gl.NO_ERROR)throw Error("Ship PBR texture or probe upload failed");
   let shadows,batches,battery,duel;
   return {
+    lut,bloom,
     attach(mesh,isMatch){
       duel=isMatch;
       battery=duel?matchGuns:lobbyGuns;

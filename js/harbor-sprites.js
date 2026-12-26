@@ -47,6 +47,33 @@ const pieces={
   [15,788,390,458],[408,875,419,286],[837,873,414,278]
 ]};
 const atlas={};
+// Send only the cells used by the static forest and foliage to the worker.
+// The original sprite sheets stay available for the chart and fallback.
+export async function groundImages(plants){
+  await loadScenery();
+  if(!ready)throw Error("Campaign atlas unavailable");
+  const cells={earth:[0],"isle-moss":[0],moonstone:[0],courtyard:[0],"watch-vault":[0],
+    "cursed-isle":[4,5,7],salvage:[0,6]};
+  for(const [sheet,id] of plants){
+    const ids=cells[sheet]??=[];
+    if(!ids.includes(id))ids.push(id);
+  }
+  return Promise.all(Object.entries(cells).flatMap(([sheet,ids])=>ids.map(async id=>
+    [sheet,id,await createImageBitmap(...atlas[sheet][id])])));
+}
+export function plantPixels(plants,size){
+  const tile=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
+  tile.width=size;tile.height=plants.length*size;
+  const pen=tile.getContext("2d",{willReadFrequently:true});
+  plants.forEach(([sheet,id],layer)=>paint(pen,sheet,id,size/2,(layer+1)*size,size,size));
+  return new Uint8Array(pen.getImageData(0,0,tile.width,tile.height).data.buffer);
+}
+export function useGroundImages(images){
+  for(const [sheet,id,image] of images){
+    (atlas[sheet]??=[])[id]=[image,0,0,image.width,image.height];
+  }
+  ready=true;
+}
 const shadows=new Map();
 let pending,ready=false;
 
@@ -185,7 +212,7 @@ export function castShadow(c,name,n,x,y,w,h,flip=false,light){
   const key=name+n;
   let shadow=shadows.get(key);
   if(!shadow){
-    shadow=document.createElement("canvas");
+    shadow=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
     const crew=sheets[name]===crewGrid;
     shadow.width=shadow.height=crew?56:224;
     const ctx=shadow.getContext("2d");
@@ -212,7 +239,7 @@ export function surface(c,id,span){
     p.setTransform(new DOMMatrix().scaleSelf(span/1536,.68*span/1536).rotateSelf(14));
     return p;
   }
-  const tile=document.createElement("canvas");
+  const tile=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");

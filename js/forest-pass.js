@@ -1,0 +1,216 @@
+import {linkAsync} from "./captain-pass.js";
+import {vertex,shadowFragment} from "./quay-shaders.js";
+import {bakeShipLight} from "./lounge-light.js";
+import {shipRaster,RISE} from "./quay-geometry.js";
+import {bindMesh} from "./ship-battery.js";
+import {bakeLocal} from "./pbr-light.js";
+import {plantPixels,groundImages} from "./harbor-sprites.js";
+import {visibleShots} from "./battle.js";
+import {shotColor} from "./combat-light.js";
+import {forestMesh,leaves} from "./forest-mesh.js";
+import {slateMap,forestFragment} from "./forest-materials.js";
+
+const prepared=new WeakMap(),plantSize=384;
+async function plan(layout){
+  if(prepared.has(layout))return;
+  const job={};
+  prepared.set(layout,job);
+  let worker;
+  function fallback(){
+    worker?.terminate();
+    try{job.data={mesh:forestMesh(layout),grain:slateMap()}}
+    catch(error){job.error=error}
+  }
+  try{
+    if(!globalThis.Worker||!globalThis.OffscreenCanvas||!globalThis.createImageBitmap)return fallback();
+    const images=await groundImages(leaves);
+    worker=new Worker(new URL("./forest-bake.js",import.meta.url),{type:"module"});
+    worker.onmessage=({data})=>{
+      if(data.error){console.warn("Using main-thread forest bake",data.error);fallback();return}
+      worker.terminate();
+      job.data=data;
+    };
+    worker.onerror=e=>{e.preventDefault();fallback()};
+    worker.onmessageerror=fallback;
+    worker.postMessage({layout,images,size:plantSize},images.map(cell=>cell[2]));
+  }catch{fallback()}
+}
+
+// Actors live in a separate pass. Draw their upright foot planes against the
+// retained terrain depth, clearing only pixels where the actor is in front.
+// The remaining foreground can be composited without a GPU readback.
+const planeVertex=`#version 300 es
+uniform vec4 view,rect;
+void main(){
+  vec2 uv=vec2(gl_VertexID&1,gl_VertexID>>1);
+  vec2 p=rect.xy+uv*rect.zw;
+  float feet=rect.y+rect.w;
+  float z=(feet-p.y)/${RISE};
+  gl_Position=vec4((p-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
+    -((feet-view.y)*${RISE}+z)/max(5000.,view.w+1500.),1.);
+}`;
+const clearFragment=`#version 300 es
+precision highp float;
+out vec4 color;
+void main(){color=vec4(0.);}`;
+
+// Let the original world renderer retain its buffers, texture bindings,
+// prefiltered sky and material library across island/deck transitions.
+export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
+  const [program,plane]=await Promise.all([linkAsync(gl,vertex,forestFragment),linkAsync(gl,planeVertex,clearFragment)]);
+  const planeView=gl.getUniformLocation(plane,"view"),rect=gl.getUniformLocation(plane,"rect");
+  const loc=name=>gl.getUniformLocation(program,name);
+  const frame=["view","time","flash[0]","flashColor[0]","loungeQuality"].map(loc);
+  const shots=new Float32Array(16),colors=new Float32Array(12);
+  const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
+  const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[4,"brdfTable"],[5,"depths"],
+    [7,"cells"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
+  const select=i=>gl.activeTexture(gl.TEXTURE0+i);
+  let current,failed=false,release;
+  function upload(g,s,base,{mesh,grain,floor,plants}){
+    const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
+    gl.bindVertexArray(vao);
+    const before=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+    gl.useProgram(program);
+    for(const [i,name,target=tex] of slots){
+      gl.uniform1i(loc(name),i);
+      if(i===13)continue;
+      select(i);
+      previous.push([i,target,gl.getParameter(target===array?gl.TEXTURE_BINDING_2D_ARRAY:gl.TEXTURE_BINDING_2D)]);
+    }
+    function dispose(){
+      for(const [i,target,texture] of previous){select(i);gl.bindTexture(target,texture)}
+      for(const texture of textures)gl.deleteTexture(texture);
+      for(const buffer of buffers)gl.deleteBuffer(buffer);
+      gl.deleteVertexArray(vao);
+      gl.bindVertexArray(null);gl.useProgram(main);
+      current=release=null;
+    }
+    release=dispose;
+    function create(i,target=tex){
+      select(i);
+      const texture=gl.createTexture();textures.push(texture);gl.bindTexture(target,texture);
+    }
+    const w=g.layout[2],h=g.layout[5],extent=[w/2,h/2,w/2+400,h/2+400];
+    if(mesh.lights.length>128)throw Error("Forest lantern budget exceeded");
+    bindMesh(gl);
+    buffers.push(gl.getParameter(gl.ARRAY_BUFFER_BINDING),gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING));
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,before);
+
+    create(0);
+    gl.texImage2D(tex,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,floor||base(s));
+    floor?.close();
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(tex);
+    create(1);
+    gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
+    gl.generateMipmap(tex);
+    create(2,array);
+    const n=plantSize;
+    gl.texStorage3D(array,9,gl.RGBA8,n,n,leaves.length);
+    gl.texSubImage3D(array,0,0,0,0,n,n,leaves.length,gl.RGBA,gl.UNSIGNED_BYTE,plants||plantPixels(leaves,n));
+    gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(array);
+
+    const grid=lightGrid(mesh.lights,w,h,true);
+    create(7);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texImage2D(tex,0,gl.RGBA8UI,grid.w,grid.h,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,grid.cells);
+    textures.push(bakeSun(gl,()=>gl.drawElements(gl.TRIANGLES,mesh.shadowEnd,gl.UNSIGNED_INT,0),extent));
+    textures.push(bakeShipLight(gl,()=>{
+      gl.drawElements(gl.TRIANGLES,mesh.solidEnd,gl.UNSIGNED_INT,0);
+      gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_INT,mesh.batches.at(-1).start*4);
+    },extent,shadowFragment));
+    textures.push(bakeLocal(gl,mesh,null,g.detail>=2?128:80));
+    gl.useProgram(program);
+    gl.uniform4fv(loc("extent"),extent);
+    gl.uniform1f(loc("exposure"),1.);
+    gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
+    const portals=g.layout[7].runes.map(([x,y],i)=>[x,y,65,i%2?-1:1]);
+    gl.uniform4fv(loc("beacons[0]"),new Float32Array(mesh.magic.concat(portals).flat()));
+    s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
+    for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
+    current={scene:s,vao,batches:mesh.batches};
+    g.releaseForest=()=>{g.releaseForest=g.forestCover=null;release?.()};
+    g.forestCover=(ctx,f,local=false)=>{
+      if(!current||f.leap||f.airborne)return;
+      const {x,y,w,h,W,H}=current;
+      const r=local?53:71,u=f.x-r,v=f.y-116,d=local?146:161;
+      if(!g.layout[7].cover.some(([a,b,bw,bh])=>
+        Math.abs(f.x-a)<bw/2+r+67&&b+bh/2>f.y&&b-bh/2<f.y+386))return;
+      gl.useProgram(plane);
+      gl.uniform4f(planeView,x,y,w,h);
+      gl.uniform4f(rect,u,v,2*r,d);
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      gl.depthMask(true);
+      gl.useProgram(main);
+      ctx.save();
+      ctx.globalAlpha*=f.isPlayer?.52:.81;
+      if(local)ctx.translate(-f.x,-f.y);
+      ctx.drawImage(gl.canvas,(u-x)*W/w,(v-y)*H/h,2*r*W/w,d*H/h,u,v,2*r,d);
+      ctx.restore();
+    };
+  }
+  function draw(ctx,g,s,left,top,width,height,base){
+    if(failed||gl.isContextLost())return false;
+    const fresh=current?.scene!==s;
+    try{
+      if(fresh){
+        plan(g.layout);
+        const job=prepared.get(g.layout);
+        if(job.error)throw job.error;
+        if(!job.data)return false;
+        release?.();upload(g,s,base,job.data);
+        prepared.delete(g.layout);
+      }
+      const ratio=Math.min(1,[960,1366,2304,3328][g.detail]/Math.max(g.canvas.width,g.canvas.height));
+      const [x,y,w,h,W,H]=shipRaster(left*s.S,top*s.S,width*s.S,height*s.S,
+        Math.max(1,Math.round(g.canvas.width*ratio)),Math.max(1,Math.round(g.canvas.height*ratio)));
+      Object.assign(current,{x,y,w,h,W,H});
+      if(gl.canvas.width!==W||gl.canvas.height!==H){gl.canvas.width=W;gl.canvas.height=H}
+      gl.viewport(0,0,W,H);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.bindVertexArray(current.vao);gl.useProgram(program);
+      gl.uniform1i(frame[4],g.detail);
+      select(4);gl.bindTexture(tex,ship.lut);
+      gl.uniform4f(frame[0],x,y,w,h);gl.uniform1f(frame[1],g.calm?0:g.time);
+      shots.fill(0);
+      let j=0;
+      if(g.detail&&!g.calm)for(const b of visibleShots(g)){
+        if(b.x<x-170||b.x>x+w+170||b.y<y-170||b.y>y+h+170)continue;
+        const rgb=parseInt(shotColor(b).slice(1),16),k=b.power??1;
+        shots.set([b.x,b.y,b.radius??113,1+(b.lens||0)],4*j);
+        colors.set([(rgb>>16)*k,(rgb>>8&255)*k,(rgb&255)*k],3*j);
+        if(++j===4)break;
+      }
+      gl.uniform4fv(frame[2],shots);gl.uniform3fv(frame[3],colors);
+      for(const batch of current.batches){
+        if(batch.x+batch.w<x||batch.x-batch.w>x+w||batch.y+batch.h<y||batch.y-batch.h>y+h)continue;
+        gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,batch.start*4);
+      }
+      gl.bindVertexArray(null);
+      ship.bloom(x,y,w,h,true,shots,g.detail);
+      gl.useProgram(main);
+      if(fresh&&gl.getError()!==gl.NO_ERROR)throw Error("Campaign material upload failed");
+      ctx.drawImage(gl.canvas,x/s.S,y/s.S,w/s.S,h/s.S);
+      return true;
+    }catch(error){
+      failed=true;
+      g.forestCover=null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.enable(gl.DEPTH_TEST);
+      release?.();
+      console.warn("Using chart terrain",error);
+      return false;
+    }
+  }
+  draw.plan=plan;
+  draw.pending=layout=>!failed&&prepared.has(layout);
+  return draw;
+}

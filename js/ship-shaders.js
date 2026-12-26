@@ -3,7 +3,7 @@ import {shipEffects} from "./lounge-shaders.js";
 import {pbr} from "./pbr-shading.js";
 
 import {nightLights,conductor} from "./ship-radiance.js";
-const shipLight=`
+export const contactLight=`
 uniform int loungeQuality;
 float roomAO(vec2 p){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
@@ -17,7 +17,8 @@ float roomAO(vec2 p){
   }
   return mix(contact,1.,smoothstep(.489,.499,edge));
 }
-`+nightLights;
+`;
+const shipLight=contactLight+nightLights;
 
 // One submission for the continuous hull fan. The 2K tile's native scale
 // and derivative footprint are fixed in the world, even across doorways.

@@ -3,6 +3,7 @@
 const {sin,cos,PI}=Math;
 const beds=[],strings=new Map();
 function make(w,h){
+  if(typeof document==="undefined")return new OffscreenCanvas(w,h).getContext("2d");
   const tile=document.createElement("canvas");
   tile.width=w;tile.height=h;
   return tile.getContext("2d");

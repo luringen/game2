@@ -127,7 +127,7 @@ export function nightAir(c,t,visible,detail){
   for(const [x,y,w,h,lean,power] of shafts){
     if(!visible(x+w*.5*lean,y+h*.5,h))continue;
     c.save();
-    c.globalAlpha=power*(.81+.11*sin(t*.4+x));
+    c.globalAlpha=power*(.49+.08*sin(t*.4+x));
     c.transform(1,0,lean+.018*sin(y+t*.25),1,x,y);
     c.drawImage(beam,-w*.5,0,w,h);
     if(detail>1){
@@ -144,7 +144,7 @@ export function nightAir(c,t,visible,detail){
   }
   for(const [x,y,w] of wisps){
     if(!visible(x,y,w*.66))continue;
-    c.globalAlpha=w<160 ? .36 : .78;
+    c.globalAlpha=w<160 ? .18 : .35;
     c.drawImage(mist,x-w*.5+16*sin(t*.14+y),y-w*.19+5*cos(t*.27+x),w,.39*w);
     if(detail>1){
       c.globalAlpha*=.49;
@@ -176,7 +176,7 @@ export function nightAir(c,t,visible,detail){
 
 // Weight nearby lights continuously. Crossing the midpoint between two
 // torches shortens the shadow instead of snapping it to the opposite side.
-export function keyLight(s,x,y,t){
+export function keyLight(s,x,y,t,lights=s.lights){
   let dx=0,dy=0,power=0,sum=0,red=0,green=0,blue=0;
   function consider(u,v,r,col,level){
     if(Math.abs(x-u)>r||Math.abs(y-v)>r)return;
@@ -189,7 +189,7 @@ export function keyLight(s,x,y,t){
     dx+=weight*(u-x)/(d+4);dy+=weight*(v-y)/(d+4);
     red+=weight*(rgb>>16);green+=weight*(rgb>>8&255);blue+=weight*(rgb&255);
   }
-  for(const [u,v,r,col] of s.lights){
+  for(const [u,v,r,col] of lights){
     if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u));
   }
   for(const [i,[u,v]] of s.runes.entries()){

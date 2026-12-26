@@ -248,6 +248,7 @@ export function inhabitant(c,unit,t,g){
   }
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
   c.restore();
+  if(!air)g.forestCover?.(c,f,true);
   if(!g.calm)attackLight(c,f,gun,size);
   if(!g.calm&&g.detail)sparks(c,f,since/.23,f.critical?"#ff8b57":gun?"#60ffed":"#ffcf76");
   const top=-size*90-(dizzy?28:0),width=boss?128:58;

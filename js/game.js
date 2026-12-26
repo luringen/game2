@@ -384,14 +384,12 @@ export class Game {
   }
 
   get combatZoom(){
-    // Fit a full clearing and both exits on a landscape Campaign screen.
-    if(this.port?.phase==="islands")return this.input.touch ? .67 : this.player?.look.key==="jarl" ? .65 : .59;
     return this.phase==="play"&&!(this.port&&this.phaseName==="ready") ? .8 : 1;
   }
 
   view() {
     // Keep landscape framing. Reserve enough lateral visibility in portrait.
-    const spanW = this.port?this.bounds.w:this.grounded ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
+    const spanW = this.grounded||this.port?.phase==="islands" ? HUB_W : this.port||wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.bounds.h;
     const originX = this.grounded || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
@@ -420,8 +418,7 @@ export class Game {
   }
 
   get pitchScale(){
-    if(this.port?.phase==="islands")return !this.input.touch&&this.player?.look.key==="jarl"?.88:.93;
-    return !this.input.touch&&(this.grounded||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
+    return !this.input.touch&&(this.grounded||this.port?.phase==="islands"||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
@@ -3701,6 +3698,7 @@ export class Game {
       }
       ctx.restore();
       if(cover)cover();
+      if(this.port?.phase==="islands")this.forestCover?.(ctx,f);
     }
 
 

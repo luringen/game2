@@ -26,6 +26,14 @@ export function graphics(game){
     return true;
   }).catch(error=>{failed(error);return false});
   game.lightTerrain=pen=>world?.lightTerrain?.(pen);
+  let forest,compiled=false;
+  game.forestPending=layout=>!compiled||game.drawForest?.pending(layout);
+  game.prepareForest=layout=>{
+    forest??=game.prepareWorld().then(async()=>{
+      if(world)game.drawForest=await world.prepareForest();
+    }).catch(error=>console.warn("Using chart terrain",error)).finally(()=>{compiled=true});
+    if(layout)forest.then(()=>game.drawForest?.plan(layout));
+  };
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   let pitReady,pitDraw,preview;
   game.preparePit=()=>pitReady??=game.prepareWorld().then(async()=>{

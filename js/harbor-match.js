@@ -31,6 +31,7 @@ function flare(c,x,y,r,color){
 
 export function portSync(g,p){
   const prev=g.port;
+  if(prev?.phase==="islands"&&p?.phase!=="islands")g.releaseForest?.();
   if(!!prev!==!!p){
     g.campaignText=null;
     g.harborActors?.clear();

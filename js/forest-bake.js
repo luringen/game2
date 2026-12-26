@@ -1,0 +1,18 @@
+import {forestMesh,leaves} from "./forest-mesh.js";
+import {slateMap} from "./forest-materials.js";
+import {casterCells} from "./pbr-light.js";
+import {bakeForestGround} from "./harbor-terrain.js";
+import {useGroundImages,plantPixels} from "./harbor-sprites.js";
+
+// Keep the expensive triangulation and shadow broad phase off the input thread.
+self.onmessage=({data})=>{
+  try{
+    const {layout,images,size}=data;
+    useGroundImages(images);
+    const floor=bakeForestGround(layout);
+    const mesh=forestMesh(layout),grain=slateMap(),plants=plantPixels(leaves,size);
+    mesh.casters=casterCells(mesh);
+    self.postMessage({mesh,grain,floor,plants},[floor,plants.buffer,grain.buffer,mesh.vertices.buffer,
+      mesh.indices.buffer,mesh.casters.indices.buffer]);
+  }catch(error){self.postMessage({error:error.message})}
+};
