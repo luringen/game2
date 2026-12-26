@@ -6,9 +6,10 @@ const frames={
   golden:[0,938,612,296,51,83], knife:[622,964,632,230,41,112]
 };
 const sheet=new Image();
-sheet.src="img/arsenal.png";
+
 const colors={ak:"#44ffdc",arc:"#49dfff",sniper:"#c294ff",golden:"#ffd244",shell:"#ff907b"};
 export function weapon(c,kind,x,y){
+  if(!sheet.src)sheet.src="img/arsenal.png";
   const [sx,sy,w,h,length,bore]=frames[kind]||frames.pistol;
   const scale=length/w;
   if(sheet.naturalWidth)c.drawImage(sheet,sx,sy,w,h,x,y-bore*scale,length,h*scale);

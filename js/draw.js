@@ -7,7 +7,7 @@ import {contact} from "./model-art.js";
 import {drawRogue,drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
-import {stormRenderer} from "./graphics.js";
+import {stormRenderer,tempestReady} from "./graphics.js";
 import {releaseTime} from "./sovereign.js";
 import {paintTemple} from "./temple.js";
 import {nightInlay,paintFittings} from "./night-deck.js";
@@ -2612,6 +2612,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.translate(0,-footOffset);
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
+  if(look.key==="jarl"&&!stormRenderer)tempestReady?.();
   const tip=look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="wraith"?drawWraith(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(socketView&&look.key==="rogue"){

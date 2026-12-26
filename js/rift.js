@@ -50,6 +50,7 @@ let ember;
 let emberLoad;
 export const emberReady=()=>emberLoad??=makeCaptain("ember",{}).then(fn=>ember=fn).catch(console.warn);
 export function drawEmber(c,f,t,flash){
+  if(!ember)emberReady();
   if(ember)return ember(c,f,t,null,flash);
   if(emberPortrait.naturalWidth)c.drawImage(emberPortrait,-36,-48,72,72);
   return {x:0,y:0};
@@ -60,12 +61,14 @@ let wick;
 let wickLoad;
 export const wickReady=()=>wickLoad??=makeCaptain("wick",{}).then(fn=>wick=fn).catch(console.warn);
 export function drawWick(c,f,t,flash){
+  if(!wick)wickReady();
   if(wick)return wick(c,f,t,null,flash);
   if(wickPortrait.width)c.drawImage(wickPortrait,-36,-48,72,72);
   return {x:0,y:0};
 }
 let render;
 export function drawRift(c,f,t,flash){
+  if(!render)riftReady();
   if(render)return render(c,f,t,null,flash);
   if(riftPortrait.naturalWidth)c.drawImage(riftPortrait,-33,-48,85,85);
   return {x:0,y:0};

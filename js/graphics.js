@@ -17,10 +17,11 @@ export function graphics(game){
     world?.dispose();
     world=null;
   }
-  game.prepareWorld=()=>game.worldReady??=import("./quay-3d.js").then(m=>m.makeQuay()).then(renderer=>{
+  game.prepareWorld=()=>game.worldReady??=Promise.all([
+    import("./quay-3d.js").then(m=>m.makeQuay()),loadSpellFX()
+  ]).then(async ([renderer])=>{
     world=renderer;
-    renderer.prepareShip();
-    loadSpellFX();
+    await renderer.prepareShip();
     return true;
   }).catch(error=>{failed(error);return false});
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);

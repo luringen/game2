@@ -305,21 +305,24 @@ export class Game {
     this.dpr = 1;
     this.room = null;
     this.bounds = boundsFor("hub", "dm");
-    loadSprites(()=>{
-      // Only rebuild a deck that was actually entered before sprites loaded.
-      const warm=()=>{
-        // A fast join can precede the last sprite when the browser cache is cold.
-        const late=this.arenaKey==="dm:riviera"&&!this.arenaArt?.temple;
-        if(!late)return;
-        const deck=buildRoomCanvas("dm","riviera");
-        finishDeck(deck,"dm");
-        this.arenaKey="dm:riviera";
-        if(this.room===this.arenaArt)this.room=deck;
-        this.cacheArena(deck);
-      };
-      if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});
-      else setTimeout(warm,100);
-    });
+    this.prepareSprites=()=>{
+      this.prepareSprites=()=>{};
+      loadSprites(()=>{
+        // Only rebuild a deck that was actually entered before sprites loaded.
+        const warm=()=>{
+          // A fast join can precede the last sprite when the browser cache is cold.
+          const late=this.arenaKey==="dm:riviera"&&!this.arenaArt?.temple;
+          if(!late)return;
+          const deck=buildRoomCanvas("dm","riviera");
+          finishDeck(deck,"dm");
+          this.arenaKey="dm:riviera";
+          if(this.room===this.arenaArt)this.room=deck;
+          this.cacheArena(deck);
+        };
+        if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});
+        else setTimeout(warm,100);
+      });
+    };
     this.blocks = hubBlocks();
     this.crates = crateBoxes();
     this.fighters = [];
@@ -1747,6 +1750,7 @@ export class Game {
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
+    if(place==="arena"&&!grounded&&nextMode!=="pit"&&nextMode!=="harbor")this.prepareSprites?.();
     if(nextMode==="harbor"&&place==="arena"){
       buildPort(this);
       return;

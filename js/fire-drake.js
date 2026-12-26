@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 
 // Local axes: muzzle forward, chin down, near cheek towards the camera.
 // A single static mesh, two hinges and painted bands along each swept horn.
@@ -84,8 +84,8 @@ export function drakeMesh(){
   return new Float32Array(data);
 }
 
-export function makeDrake(gl,header){
-  const program=link(gl,header+`
+export async function makeDrake(gl,header){
+  const program=await linkAsync(gl,header+`
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 color;

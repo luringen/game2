@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 
 // Local projection in gameplay units. CPU submits effect parameters only.
 // The two halves of each resolved tile carry absorption and emission separately.
@@ -74,13 +74,14 @@ function target(gl,w,h){
   return {w,h,color,buffer};
 }
 
-export function effectPass(images,createEmitter){
+export async function effectPass(images,createEmitter){
   const canvas=document.createElement("canvas");
   canvas.width=1024;canvas.height=1152;
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,depth:false,premultipliedAlpha:true});
   if(!gl)throw Error("No WebGL2 for VFX");
   let emit,post,gain,large,small,field,compact,stream;
-  function setup(){
+  async function setup(){
+    emit=null;
     images.forEach((source,index)=>{
       gl.activeTexture(gl.TEXTURE0+index);
       gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -90,19 +91,19 @@ export function effectPass(images,createEmitter){
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       gl.generateMipmap(gl.TEXTURE_2D);
     });
-    emit=createEmitter(gl);
+    [emit,post]=await Promise.all([createEmitter(gl),linkAsync(gl,triangle,resolve)]);
     gl.activeTexture(gl.TEXTURE7);
     large=target(gl,512,288);small=target(gl,288,162);
     field=compact=stream=null;
-    post=link(gl,triangle,resolve);gl.useProgram(post);
+    gl.useProgram(post);
     gl.uniform1i(gl.getUniformLocation(post,"lightMap"),7);
     gain=gl.getUniformLocation(post,"gain");
   }
   canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
-  canvas.addEventListener("webglcontextrestored",setup);
-  setup();
+  canvas.addEventListener("webglcontextrestored",()=>setup().catch(console.warn));
+  await setup();
   return (ctx,batch,detail,calm)=>{
-    if(gl.isContextLost())return false;
+    if(!emit||gl.isContextLost())return false;
     // A ground field has a square footprint, unlike a projectile with a long
     // tail. Both reuse this context, resolve program and texture allocation.
     const square=batch[0].extent>0;

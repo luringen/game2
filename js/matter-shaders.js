@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {gridMesh,tile} from "./vfx-pass.js";
 
 const header=`#version 300 es
@@ -188,8 +188,8 @@ void main(){
   vec3 tide=mix(vec3(.10,.94,.86),vec3(.73,1.,.96),smoothstep(1.2,3.2,energy));
   result=vec4(tide*energy*.22*fade,dark*fade);
 }`;
-export function makeMatterEmitter(gl){
-  const program=link(gl,vertex,fragment);
+export async function makeMatterEmitter(gl){
+  const program=await linkAsync(gl,vertex,fragment);
   gl.useProgram(program);
   const loc=name=>gl.getUniformLocation(program,name);
   const parts=loc("part"),stage=loc("stage"),body=loc("body"),clock=loc("clock");

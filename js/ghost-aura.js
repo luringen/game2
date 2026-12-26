@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {windTime} from "./warlord.js";
 
 // Ground plane in units of the server radius. The skirt outside r=1
@@ -121,10 +121,9 @@ void main(){
   result=vec4(vec3(.48,.108,.115)*hot,.87*(1.-hot))*mask;
 }`;
 
-export function makeAuraEmitter(gl){
-  const motes=link(gl,moteVertex,moteFragment);
+export async function makeAuraEmitter(gl){
+  const [motes,program]=await Promise.all([linkAsync(gl,moteVertex,moteFragment),linkAsync(gl,vertex,fragment)]);
   const clock=gl.getUniformLocation(motes,"clock");
-  const program=link(gl,vertex,fragment);
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program,"ink"),0);
   const timing=gl.getUniformLocation(program,"timing"),field=gl.getUniformLocation(program,"field");

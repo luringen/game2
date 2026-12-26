@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {gridMesh} from "./vfx-pass.js";
 
 // Local VFX tile. Surface 0 is an absorbing volume, 1 a swept blade mesh,
@@ -136,8 +136,8 @@ void main(){
   result=vec4(.25*energy*clock.w,clamp(alpha,0.,1.));
 }`;
 
-export function makeVeilEmitter(gl){
-  const program=link(gl,vertex,fragment);
+export async function makeVeilEmitter(gl){
+  const program=await linkAsync(gl,vertex,fragment);
   const [surface,kind,clock]=["surface","kind","clock"].map(k=>gl.getUniformLocation(program,k));
   const plane=gridMesh(gl,1,1,()=>[0,0,0]),slash=gridMesh(gl,54,6,()=>[0,0,0]);
   return (fx,detail,calm,count)=>{

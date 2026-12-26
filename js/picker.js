@@ -211,12 +211,13 @@ export function createShowcase(picker,lobby,calm,guide){
   stormIconsReady.then(()=>{if(f?.look.key==="jarl")paintSkills(f,details,guide)});
 
   // Prepare the selected rig first, including heroes normally loaded on demand.
-  return {async prepareCrew(){
+  return {warmSelected(){
+    // Rapid keyboard navigation should not compile every intermediate rig.
+    const current=f;
+    requestAnimationFrame(()=>{if(f===current)profiles[current.look.key].ready()});
+  },async prepareCrew(){
     release();
     await profiles[f.look.key].ready();
-    for(const profile of Object.values(profiles)){
-      if(profile!==profiles.rogue&&profile!==profiles.king&&profile!==profiles[f.look.key])await profile.ready();
-    }
   },async select(look){
     activate(look.key);
     if(f?.look===look)return;

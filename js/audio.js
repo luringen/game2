@@ -87,6 +87,7 @@ export class Sfx {
     this.musicVolume = 0.4;
     this.backgroundPaused=false;
     this.music=new Audio("sfx/update/theme.mp3");
+    this.music.preload="none";
     this.music.loop=true;
     this.music.volume=this.musicVolume;
     this.tap=this.makeClip("sfx/update/HelmClick.wav");
@@ -364,11 +365,11 @@ export class Sfx {
         ...rogueClips.map(name=>["rogue-"+name,"rogue/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
-        fetch("sfx/"+path).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+        fetch("sfx/"+path,{priority:i==="brass"||i==="oak"?"high":"low"}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
       }
       const clips={25:"arc-pulse",26:"void-strike",28:"results"};
-      for(const i of [1,4,5,6,7,23,24,25,26,28])fetch("sfx/update/"+(clips[i]??i)+".mp3")
+      for(const i of [1,4,5,6,7,23,24,25,26,28])fetch("sfx/update/"+(clips[i]??i)+".mp3",{priority:"low"})
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

@@ -1,17 +1,17 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {vertex} from "./quay-shaders.js";
 import {RISE} from "./quay-geometry.js";
 import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
-import {readKit,bindKit,addProps,shipBatches} from "./ship-materials.js";
+import {bindKit,addProps,shipBatches} from "./ship-materials.js";
 import {matchDeck} from "./lobby-plan.js";
 import {makeBattery} from "./ship-battery.js";
 import {makeBloom} from "./ship-bloom.js";
 import {makeSparks} from "./ship-sparks.js";
 
 const dark=[0,0,0];
-function pipeline(gl,fragment,exposure){
-  const program=link(gl,vertex,fragment),loc=k=>gl.getUniformLocation(program,k);
+function pipeline(gl,fragment,exposure,program){
+  const loc=k=>gl.getUniformLocation(program,k);
   gl.useProgram(program);
   const names=["albedoMaps","colors","surfaceMaps","properties","brdfTable","depths","orm","cells",
     "inlayAtlas",null,"slate",null,"shipLight","roomProbe","lampDepth"];
@@ -52,11 +52,16 @@ function pipeline(gl,fragment,exposure){
   };
 }
 
-export async function makeShipPass(gl){
-  const kit=await readKit();
-  const solid=pipeline(gl,shipFragment,kit.exposure);
-  const deck=pipeline(gl,teakFragment,kit.exposure);
-  const sea=pipeline(gl,seaFragment,kit.exposure);
+export async function prepareShipPass(gl){
+  const sources=[shipFragment,teakFragment,seaFragment];
+  const programs=await Promise.all(sources.map(fs=>linkAsync(gl,vertex,fs)));
+  return kit=>{
+    const passes=sources.map((fs,i)=>pipeline(gl,fs,kit.exposure,programs[i]));
+    return makeShipPass(gl,kit,...passes);
+  };
+}
+
+function makeShipPass(gl,kit,solid,deck,sea){
   const setMaps=bindKit(gl,kit);
   const lobbyGuns=kit.gun&&makeBattery(gl,kit.gun,RISE);
   const matchGuns=kit.matchGun&&makeBattery(gl,kit.matchGun,RISE,matchDeck.battery);
@@ -73,7 +78,7 @@ export async function makeShipPass(gl){
     attach(mesh,isMatch){
       duel=isMatch;
       battery=duel?matchGuns:lobbyGuns;
-      return shipBatches(addProps(mesh,kit.props),RISE);
+      return mesh.batches?mesh:shipBatches(addProps(mesh,kit.props),RISE);
     },
     castShadows(){
       if(battery?.select())battery.draw();

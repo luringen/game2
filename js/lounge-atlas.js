@@ -127,8 +127,8 @@ function sailEmbroidery(g){
   g.restore();
 }
 
-function atlas(){
-  const c=document.createElement("canvas");
+export function atlas(){
+  const c=typeof document==="undefined"?new OffscreenCanvas(2048,2048):document.createElement("canvas");
   c.width=c.height=2048;
   const g=c.getContext("2d");
   g.save();
@@ -180,12 +180,12 @@ function atlas(){
 
 // RG stores tangent normals, B roughness, A micro-occlusion. Derived from
 // real oak and slate luminance, with a separate pebbled hide in layer two.
-function surfaces(gl,wood,stone){
+export function surfaces(wood,stone){
   const size=512;
-  const canvas=document.createElement("canvas");
+  const canvas=typeof document==="undefined"?new OffscreenCanvas(size,size):document.createElement("canvas");
   canvas.width=canvas.height=size;
   const c=canvas.getContext("2d",{willReadFrequently:true});
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,10,gl.RGBA8,size,size,3);
+  const maps=[];
   const height=new Float32Array(size*size),pixels=new Uint8Array(size*size*4);
   const index=(x,y)=>(x&511)+((y&511)<<9);
   let seed=812;
@@ -210,17 +210,21 @@ function surfaces(gl,wood,stone){
       const l=127/Math.hypot(u,v,1.3);
       pixels.set([128+l*u,128+l*v,Math.min(243,89+56*h+layer*11),Math.min(255,168+130*h-30*(Math.abs(u)+Math.abs(v)))],i*4);
     }
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    maps.push(pixels.slice());
   }
-  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  return maps;
 }
-export function bindLounge(gl,main,wood,stone){
+export function bindLounge(gl,main,wood,stone,baked){
   gl.activeTexture(gl.TEXTURE8);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,baked?.cloth??atlas());
+  baked?.cloth.close();
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.activeTexture(gl.TEXTURE9);
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture());
-  surfaces(gl,wood,stone);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,10,gl.RGBA8,512,512,3);
+  const maps=baked?.maps??surfaces(wood,stone);
+  maps.forEach((pixels,i)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels));
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.uniform1i(gl.getUniformLocation(main,"grainMaps"),9);
 }

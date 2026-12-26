@@ -121,15 +121,40 @@ void main(){
   result=vec4(color,1.);
 }`;
 
-export function link(gl,vs,fs){
+// Queue the whole program before querying status. A shader status query
+// immediately after compileShader stalls the UI thread on the GPU process.
+function submit(gl,vs,fs){
   const program=gl.createProgram();
   for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
     const sh=gl.createShader(kind);gl.shaderSource(sh,src);gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
     gl.attachShader(program,sh);gl.deleteShader(sh);
   }
   gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  return program;
+}
+
+function verify(gl,program){
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+    const logs=gl.getAttachedShaders(program)?.map(sh=>gl.getShaderInfoLog(sh))||[];
+    throw Error([gl.getProgramInfoLog(program),...logs].join("\n"));
+  }
+  return program;
+}
+
+export function link(gl,vs,fs){
+  return verify(gl,submit(gl,vs,fs));
+}
+
+export async function linkAsync(gl,vs,fs){
+  const parallel=gl.getExtension("KHR_parallel_shader_compile");
+  const program=submit(gl,vs,fs);
+  if(parallel){
+    gl.flush();
+    while(!gl.isContextLost()&&!gl.getProgramParameter(program,parallel.COMPLETION_STATUS_KHR)){
+      await new Promise(resolve=>setTimeout(resolve,12));
+    }
+  }
+  verify(gl,program);
   return program;
 }
 

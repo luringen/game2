@@ -4,6 +4,8 @@ Use python server.py --local for loopback multiplayer with local accounts.
 """
 
 import asyncio
+import gzip
+from functools import lru_cache
 import heroes, harbor
 from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VAULT,
                          CABIN_COVER, DECK_COVER, DECK_NO_HOOK)
@@ -1015,12 +1017,34 @@ async def send_json(writer, obj):
     await writer.drain()
 
 
-def enqueue(player, obj):
+class Outbox(asyncio.Queue):
+    """Coalesce consecutive snapshots without crossing reliable events."""
+    pending = None
+
+    def send(self, raw, snapshot):
+        if snapshot and self.pending is not None:
+            self.pending[0] = raw
+            return
+        entry = [raw]
+        self.pending = entry if snapshot else None
+        self.put_nowait(entry)
+
+    def get_nowait(self):
+        entry = super().get_nowait()
+        if entry is self.pending:
+            self.pending = None
+        return entry[0]
+
+
+def enqueue(player, obj, snapshot=False):
     raw = obj if isinstance(obj, (bytes, bytearray)) else encode_frame(json.dumps(obj, separators=(",", ":")))
     queue = player.get("queue")
     if queue is None:
         return
-    queue.put_nowait(raw)
+    if isinstance(queue, Outbox):
+        queue.send(raw, snapshot)
+    else:
+        queue.put_nowait(raw)
 
 
 def broadcast(room, obj, skip=None):
@@ -1030,7 +1054,7 @@ def broadcast(room, obj, skip=None):
     for pid, player in list(room["players"].items()):
         if pid == skip:
             continue
-        enqueue(player, raw)
+        enqueue(player, raw, obj.get("t") == "snap")
 
 
 async def pump(player):
@@ -1257,7 +1281,7 @@ async def on_hello(session, writer, msg, host):
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot,look=msg["look"])
     player.update(session=session,special=special)
-    player.update(writer=writer, queue=asyncio.Queue())
+    player.update(writer=writer, queue=Outbox())
     player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player
     session["id"] = pid
@@ -3589,14 +3613,15 @@ async def handle_message(session, writer, host, raw):
         await on_mode(room, player, msg)
 
 
-async def read_headers(reader):
-    data = b""
+async def read_headers(reader, data=b""):
     while b"\r\n\r\n" not in data and len(data) < 65536:
         chunk = await reader.read(1024)
         if not chunk:
             break
         data += chunk
-    head, _, rest = data.partition(b"\r\n\r\n")
+    head, sep, rest = data.partition(b"\r\n\r\n")
+    if not sep or len(head)>65536:
+        return "", b""
     return head.decode("latin1", "replace"), rest
 
 
@@ -3693,7 +3718,24 @@ def safe_file(url_path):
     return target
 
 
-async def serve_static(writer, url_path):
+@lru_cache(maxsize=128)
+def compressed_asset(target, modified, size):
+    # The modification time and size invalidate cached representations.
+    return gzip.compress(target.read_bytes(), compresslevel=2, mtime=0)
+
+
+def accepts_gzip(value):
+    for entry in value.lower().split(","):
+        coding, _, options = entry.strip().partition(";")
+        if coding.strip() == "gzip":
+            try:
+                return not options or float(options.strip().removeprefix("q=")) > 0
+            except ValueError:
+                return False
+    return False
+
+
+async def serve_static(writer, url_path, headers=None, keep=False):
     if url_path=="/storage":
         body=json.dumps({"accounts":accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"+body)
@@ -3723,47 +3765,73 @@ async def serve_static(writer, url_path):
         writer.write(b"HTTP/1.1 404 Not Found\r\nContent-Length: 3\r\nConnection: close\r\n\r\n" + body)
         await writer.drain()
         return
-    body = target.read_bytes()
-    if LOCAL_ONLY and target.name == "index.html":
+    headers = headers or {}
+    stat = target.stat()
+    ext = target.suffix.lower()
+    local_index = LOCAL_ONLY and target.name == "index.html"
+    zipped = (not local_index and stat.st_size >= 1024 and
+              ext in (".json",".js",".css",".svg",".html") and
+              accepts_gzip(headers.get("accept-encoding","")))
+    tag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}-{int(zipped)}-{int(local_index)}"'
+    cache = "no-cache" if ext in (".html",".js",".css",".json") else "max-age=3600"
+    connection = "keep-alive" if keep else "close"
+    common = (f"ETag: {tag}\r\nVary: Accept-Encoding\r\nCache-Control: {cache}\r\n"
+              f"Connection: {connection}\r\n\r\n")
+    if headers.get("if-none-match") == tag:
+        writer.write(("HTTP/1.1 304 Not Modified\r\n"+common).encode())
+        await writer.drain()
+        return keep
+    encoding = ""
+    if zipped:
+        body = await asyncio.to_thread(compressed_asset,target,stat.st_mtime_ns,stat.st_size)
+        encoding = "Content-Encoding: gzip\r\n"
+    else:
+        body = await asyncio.to_thread(target.read_bytes)
+    if local_index:
         body = b"".join(line for line in body.splitlines(True) if b"https://fonts." not in line)
-    kind = TYPES[target.suffix.lower()]
-    head = (
-        "HTTP/1.1 200 OK\r\n"
-        f"Content-Type: {kind}\r\n"
-        "Cache-Control: no-cache\r\n"
-        f"Content-Length: {len(body)}\r\n"
-        "Connection: close\r\n\r\n"
-    ).encode()
-    writer.write(head + body)
-    await writer.drain()
+    head = (f"HTTP/1.1 200 OK\r\nContent-Type: {TYPES[ext]}\r\n"
+            f"Content-Length: {len(body)}\r\n{encoding}{common}")
+    writer.write(head.encode())
+    # Give WebSocket traffic a turn during multi-MB downloads.
+    view = memoryview(body)
+    for start in range(0,len(view),65536):
+        writer.write(view[start:start+65536])
+        await writer.drain()
+        if len(view)>65536:
+            await asyncio.sleep(0)
+    return keep
 
 
 async def handle(reader, writer):
+    rest = b""
     try:
-        head, rest = await read_headers(reader)
-        if not head:
-            writer.close()
-            return
-        request, headers = header_map(head)
-        parts = request.split(" ")
-        if len(parts) < 2:
-            writer.close()
-            return
-        method, path = parts[0], parts[1]
-        upgrade = headers.get("upgrade", "").lower()
-        if upgrade == "websocket" and path.split("?", 1)[0] == "/ws":
-            await websocket(reader, writer, headers, rest)
-            return
-        if method == "GET":
-            await serve_static(writer, path)
-        else:
-            writer.write(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-            await writer.drain()
-        writer.close()
-        await writer.wait_closed()
+        for index in range(100):
+            head, rest = await asyncio.wait_for(read_headers(reader,rest),timeout=12)
+            if not head:
+                return
+            request, headers = header_map(head)
+            parts = request.split()
+            if len(parts) != 3:
+                return
+            method, path, version = parts
+            if headers.get("upgrade","").lower()=="websocket" and path.split("?",1)[0]=="/ws":
+                await websocket(reader, writer, headers, rest)
+                return
+            if method != "GET":
+                writer.write(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                await writer.drain()
+                return
+            keep = (version=="HTTP/1.1" and index<99 and
+                    "close" not in headers.get("connection","").lower() and
+                    "transfer-encoding" not in headers and "content-length" not in headers)
+            if not await serve_static(writer,path,headers,keep):
+                return
     except (ConnectionError, OSError, asyncio.IncompleteReadError, RuntimeError):
+        pass
+    finally:
+        writer.close()
         try:
-            writer.close()
+            await writer.wait_closed()
         except (ConnectionError, OSError, RuntimeError):
             pass
 

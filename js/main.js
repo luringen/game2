@@ -292,6 +292,7 @@ async function enterDeck(){
     catch(err){setStatus(err.message||"Could not load fighter");return}
     game.net.send({t:"outfit",special:"hand",look:selected.key});
     Object.assign(game.player,{active:0,gold:false});
+    setStatus("");
     finishChange();
     return;
   }
@@ -319,6 +320,7 @@ for(const button of choices)button.onclick=()=>{
   if(connecting)return;
   sfx.fighterSelect();
   selectLook(LOOKS[button.dataset.pirate]);
+  showcase.warmSelected();
 };
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 function selectLook(look) {
@@ -368,13 +370,17 @@ for(const button of document.querySelectorAll(".sea-menu [data-close]")){
   button.onclick=()=>button.closest("dialog").close();
 }
 
-fetch("/storage",{signal:AbortSignal.timeout(6000)}).then(r=>r.json()).catch(()=>null).then(data=>{
+fetch("/storage",{priority:"high",signal:AbortSignal.timeout(15000)}).then(r=>r.json()).catch(()=>null).then(data=>{
   if(data?.heroProtocol!==heroProtocol||data.deckHeight!==DM_H){
     error.textContent=data?versionError:"Server unavailable. Check the connection and reload.";
     return;
   }
   error.textContent="";
   form.inert=false;
+  // Start after the login controls have painted. Lock In reuses this promise.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(!document.hidden)game.prepareWorld();
+  }));
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){
     restoreName();
@@ -463,6 +469,8 @@ const skills=document.querySelector("#skills"),ready=document.querySelector("#re
 document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
   picker.inert=true;
+  setStatus("Loading lobby...",true);
+  showcase.warmSelected();
   try{
     if(calmInput.checked)await enterDeck();
     else await shutters(document.body,enterDeck);
@@ -478,12 +486,12 @@ modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
 game.chooseMode=map=>{
   if(modes.open||game.invite||game.phaseName!=="hub")return;
-  loadScenery();
   game.menuOpen=true;
   input.clear();
   modes.showModal();
   modes.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
     if(b.dataset.mode==="pit")game.preparePit?.();
+    if(b.dataset.mode==="harbor")loadScenery();
     game.net.send({t:"mode",map,mode:b.dataset.mode});
     modes.close();
   });

@@ -5,10 +5,10 @@ import {makeAuraEmitter} from "./ghost-aura.js";
 import {makeShadowEmitter} from "./shadow-fields.js";
 import {makeElementEmitter} from "./element-shaders.js";
 
-function emitters(gl){
-  const shot=makeMatterEmitter(gl),aura=makeAuraEmitter(gl);
-  const shadow=makeShadowEmitter(gl);
-  const element=makeElementEmitter(gl),veil=makeVeilEmitter(gl);
+async function emitters(gl){
+  const [shot,aura,shadow,element,veil]=await Promise.all([
+    makeMatterEmitter(gl),makeAuraEmitter(gl),makeShadowEmitter(gl),makeElementEmitter(gl),makeVeilEmitter(gl)
+  ]);
   return (fx,detail,calm,count)=>{
     const emit=fx.veil!=null?veil:fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;
     emit(fx,detail,calm,count);
@@ -26,7 +26,7 @@ export function loadSpellFX(){
     const {sheet}=await import("./dragon-breath.js");
     await sheet.decode();
     art.push(sheet);
-    render=effectPass(art,emitters);
+    render=await effectPass(art,emitters);
     return true;
   }).catch(error=>{
     console.warn("Spell GPU effects unavailable",error);

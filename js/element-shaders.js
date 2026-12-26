@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {gridMesh,tile} from "./vfx-pass.js";
 import {strikeVertex,strikeFragment} from "./sky-strikes.js";
 import {streamVertex,streamFragment} from "./spell-streams.js";
@@ -80,8 +80,8 @@ void main(){
 `;
 
 const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister","inferno"];
-function material(gl,vs,fs){
-  const program=link(gl,header+vertex+vs+"\nlocal=p;gl_Position=project(p);}",
+async function material(gl,vs,fs){
+  const program=await linkAsync(gl,header+vertex+vs+"\nlocal=p;gl_Position=project(p);}",
     header+fragment+fs+"\nresult=vec4(light*.25*mix(.63,1.,anim.w),shade);}");
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
@@ -101,12 +101,12 @@ function material(gl,vs,fs){
   };
 }
 
-export function makeElementEmitter(gl){
-  const field=material(gl,strikeVertex,strikeFragment);
-  const stream=material(gl,streamVertex,streamFragment);
-  const drake=makeDrake(gl,header);
-  const inferno=material(gl,infernoVertex,infernoFragment);
-  const twister=material(gl,twisterVertex,twisterFragment);
+export async function makeElementEmitter(gl){
+  const [field,stream,drake,inferno,twister]=await Promise.all([
+    material(gl,strikeVertex,strikeFragment),material(gl,streamVertex,streamFragment),
+    makeDrake(gl,header),material(gl,infernoVertex,infernoFragment),
+    material(gl,twisterVertex,twisterFragment)
+  ]);
   const plane=(u,v)=>[u*2-1,v*2-1,0];
   const quad=gridMesh(gl,1,1,plane),ribbon=gridMesh(gl,52,2,plane);
   const fan=gridMesh(gl,30,22,plane);

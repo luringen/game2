@@ -184,6 +184,13 @@ body > .hatch {
   position:fixed;z-index:1000;pointer-events:auto;
   width:100%;height:100%;padding:0;margin:0;border:none;background:transparent;
 }
+.gate-status {
+  position:absolute;bottom:6%;left:50%;translate:-50% 0;
+  color:#cbfffa;background:#010b11dc;padding:.5em 1.4em;border-radius:4px;
+  font:small-caps 16px Georgia,serif;letter-spacing:.13em;
+  animation:gate-hint .3s .8s both;
+}
+@keyframes gate-hint {from{opacity:0}to{opacity:1}}
 .hatch > div {position:relative;width:50%;overflow:hidden}
 /* The illustrated seam is at x=916 on a 1815px sheet. Overscan both
    halves from that common anchor, including on ultrawide screens. */

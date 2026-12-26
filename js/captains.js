@@ -8,7 +8,7 @@ import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {reaver,hammerCharge} from "./reaver.js";
 import {showSwordSockets} from "./titan.js";
-import {link,portraitPass} from "./captain-pass.js";
+import {linkAsync,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
 const vertex=(largeRig,fire)=>`#version 300 es
@@ -417,7 +417,7 @@ export async function makeCaptain(hero,game){
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.warlord||profile.rogue;
-  const program=link(gl,vertex(large,profile.casting),fragment(profile.casting));
+  const program=await linkAsync(gl,vertex(large,profile.casting),fragment(profile.casting));
   // Share the skinning palette with the blood ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;

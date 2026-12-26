@@ -1,6 +1,6 @@
 import {edgeLight} from "./combat-light.js";
 const shark=new Image();
-shark.src="img/turns/riptide.png";
+
 import {fleet} from "./fleet.js";
 // Source rectangles in the two-row transparent atlas, ending at each belt.
 const designs = [
@@ -35,7 +35,7 @@ crew.riptide={key:"riptide",name:"Riptide",body:"#4edefb",cloth:"#223456",skin:"
   accent:"#e9ba62",boot:"#452c36",gun:"#244563",gunTrim:"#69ffff"};
 
 export const stormAtlas=new Image();
-stormAtlas.src="img/refit.webp";
+
 fleet.forEach(([name,gun,spell,hex,form,effect,cd,profile],i)=>{
   const key=name.toLowerCase(),body="#"+hex;
   const cloth="#"+hex.match(/../g).map(v=>Math.round(parseInt(v,16)*.42).toString(16).padStart(2,"0")).join("");
@@ -54,13 +54,12 @@ Object.assign(crew.echo,{name:"Sable",body:"#cd5898",cloth:"#451c59",skin:"#392d
 Object.assign(crew.dredge,{body:"#46e2d5",cloth:"#4b332e",skin:"#aa713d",boot:"#774825"});
 
 export const atlas = new Image();
-atlas.src = "img/crew.png";
+
 
 // Each direction has its own bounds so belts and feet stay anchored through a turn.
 function sheet(name,frames){
   const image=new Image();
-  image.src="img/crew-"+name+".webp";
-  return {image,frames};
+  return {image,frames,name};
 }
 export const front=sheet("front",[
   [20,0,366,388],[406,0,376,388],[804,0,376,388],[1190,51,400,343],[1604,0,379,391],
@@ -80,6 +79,9 @@ const side=sheet("side",[
 ]);
 const views=[side,null,front,null,side,away,back,away];
 function paintView(c,look,pose,sky,flash){
+  const source=views[pose];
+  if(source&&!source.image.src)source.image.src="img/crew-"+source.name+".webp";
+  if(!atlas.src)atlas.src="img/crew.png";
   const view=views[pose]?.image.naturalWidth?views[pose]:null;
   const image=view?.image??atlas,frame=view?.frames[look.index]??look.frame;
   const [x,y,w,h]=frame,scale=39/Math.max(w,h);
@@ -136,7 +138,6 @@ const N=128,steps=8, strips=new Map();
 for(const key of ["jarl","jet","astra","echo","brine","rook","wick","dredge","hex","pearl","tick"]){
   const image=new Image();
   image.decoding="async";
-  image.src="img/turns/"+(outfits[key]??key)+".webp";
   strips.set(key,image);
 }
 
@@ -145,6 +146,9 @@ export const portraitSources=[shark,front.image,atlas,stormAtlas,...strips.value
 export function pirateBody(c,look,step,breath,flash,time,sky,angle,viewIndex){
   const sector=((viewIndex??angle*4/Math.PI)%8+8)%8;
   const strip=strips.get(look.key);
+  if(strip&&!strip.src)strip.src="img/turns/"+(outfits[look.key]??look.key)+".webp";
+  if(look.key==="riptide"&&!shark.src)shark.src="img/turns/riptide.png";
+  if(!outfits[look.key]&&look.row!=null&&!stormAtlas.src)stormAtlas.src="img/refit.webp";
   const baked=strip?.naturalWidth>0;
   const size=baked?strip.naturalHeight/steps:N;
   const count=baked?strip.naturalWidth/size*steps:8*steps;

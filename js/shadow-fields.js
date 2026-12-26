@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {gridMesh} from "./vfx-pass.js";
 
 // Both effects use the same local space. One unit is exactly one server radius.
@@ -209,8 +209,8 @@ void main(){
   result=vec4(light*.25,min(1.,shade))*fade;
 }`;
 
-export function makeShadowEmitter(gl){
-  const program=link(gl,vertex,fragment);
+export async function makeShadowEmitter(gl){
+  const program=await linkAsync(gl,vertex,fragment);
   gl.useProgram(program);
   const loc=name=>gl.getUniformLocation(program,name);
   const clock=loc("clock"),part=loc("part"),settings=loc("settings");

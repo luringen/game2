@@ -3,13 +3,11 @@ export const versionError="Game and server versions differ. Restart the game ser
 let ws;
 export function logout(){ws?.close();ws=null}
 export function authenticate(name,password,create,guest){
+  if(!guest&&!window.isSecureContext)return Promise.reject(Error("Use HTTPS to sign in, or play as guest."));
   ws?.close();
   const socket=ws=new WebSocket((location.protocol==="https:"?"wss":"ws")+"://"+location.host+"/ws");
   return new Promise((resolve,reject)=>{
     socket.onopen=()=>{
-      if(!guest&&!window.isSecureContext){
-        reject(Error("Use HTTPS to sign in."));socket.close();return;
-      }
       socket.send(JSON.stringify(guest?{t:"guest",name}:{t:"account",name,password,create}));
       socket.onopen=null;
     };

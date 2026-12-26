@@ -4,7 +4,7 @@ import {bindLounge} from "./lounge-atlas.js";
 import {bakeShipLight} from "./lounge-light.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
-import {link} from "./captain-pass.js";
+import {link,linkAsync} from "./captain-pass.js";
 import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
 import {bindMesh} from "./ship-battery.js";
 import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
@@ -92,18 +92,47 @@ function lanternGlow(){
   return c;
 }
 
+// Bake static, CPU-heavy lobby assets off the input/render thread.
+// Keep the original sources until success so older browsers can fall back.
+async function bakeLobby(kit){
+  const {library}=kit;
+  if(!globalThis.Worker||!globalThis.OffscreenCanvas||!globalThis.createImageBitmap)return;
+  let worker;
+  try{
+    worker=new Worker(new URL("./lobby-bake.js",import.meta.url),{type:"module"});
+    return await new Promise((resolve,reject)=>{
+      worker.onerror=e=>{e.preventDefault();reject(Error(e.message))};
+      worker.onmessageerror=reject;
+      worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+      worker.postMessage({images:library.images,layers:library.layers,props:kit.props});
+    });
+  }catch(error){console.warn("Using main-thread lobby bake",error)}
+  finally{worker?.terminate()}
+}
+
 export async function makeQuay(){
-  const wick=await (await fetch("img/wick.json")).json();
-  const images=await Promise.all(["temple/paving.webp","combat/oak.png","temple/cavern.webp",
-    ...wick.parts.map(p=>p.maps.color),"temple/slate.png","dreadwake.webp"].map(load));
   const canvas=document.createElement("canvas");
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
   if(!gl)throw Error("WebGL2 required for the quay");
   const dispose=()=>gl.getExtension("WEBGL_lose_context")?.loseContext();
   try{
-    const world=initialize(canvas,gl,images,wick,dispose);
-    const {makeShipPass}=await import("./ship-pass.js");
-    world.ship=await makeShipPass(gl);
+    const [main,bindShip,{wick,images},{kit,baked}]=await Promise.all([
+      linkAsync(gl,vertex,fragment),
+      import("./ship-pass.js").then(m=>m.prepareShipPass(gl)),
+      fetch("img/wick.json").then(r=>r.json()).then(async wick=>({
+        wick,images:await Promise.all(["temple/paving.webp","combat/oak.png","temple/cavern.webp",
+          ...wick.parts.map(p=>p.maps.color),"temple/slate.png","dreadwake.webp"].map(load))
+      })),
+      import("./ship-materials.js").then(async m=>{
+        const kit=await m.readKit();
+        return {kit,baked:await bakeLobby(kit)};
+      })
+    ]);
+    if(baked)kit.library.packed=baked.packed;
+    const world=initialize(canvas,gl,images,wick,dispose,main,baked);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    world.ship=bindShip(kit);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
     return world;
   }catch(error){dispose();throw error}
 }
@@ -133,8 +162,8 @@ export function lightGrid(lights,width,height,ship=false){
   return {cells,w,h};
 }
 
-function initialize(canvas,gl,images,wick,dispose){
-  const main=link(gl,vertex,fragment),loc=k=>gl.getUniformLocation(main,k);
+function initialize(canvas,gl,images,wick,dispose,main,baked){
+  const loc=k=>gl.getUniformLocation(main,k);
   gl.useProgram(main);
   const samplers=["stone","wood","harbor","body","weapon","depths","artwork","cells"];
   samplers.forEach((name,i)=>{
@@ -152,7 +181,9 @@ function initialize(canvas,gl,images,wick,dispose){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,images.at(-2));
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(loc("slate"),10);
-  bindLounge(gl,main,images[1],images[0]);
+  bindLounge(gl,main,images[1],images[0],baked);
+  let firstHub=baked?.hub;
+  baked=null;
   const bind=(unit,filter)=>{
     gl.activeTexture(gl.TEXTURE0+unit);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
@@ -171,16 +202,32 @@ function initialize(canvas,gl,images,wick,dispose){
   let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end;
   const world={render,dispose,ship:null,prepareShip,
     preparePit:()=>import("./pit-pass.js").then(m=>m.makePit(gl))};
-  function prepareShip(){
+  async function prepareShip(){
     // Complete static shadow passes during loading, before live play.
     if(active!=="hub")upload({kind:"hub"});
+    // Drivers may defer shader specialization until the first draw. Prime
+    // the real deck pipeline at low resolution, before the doors start moving.
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    world.ship.draw(bounds.minX,bounds.minY,bounds.maxX-bounds.minX,
+      bounds.maxY-bounds.minY,0,positions,colors,0,false);
+    gl.useProgram(main);
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    gl.flush();
+    if(fence){
+      while(!gl.isContextLost()&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      gl.deleteSync(fence);
+    }
     if(gl.getError()!==gl.NO_ERROR)throw Error("Ship lighting unavailable");
   }
   function upload(room){
     const isDM=room.kind==="dm";
     const hub=room.kind==="hub"||room.kind==="deck";
-    let geometry=buildQuay(wick,room);
-    world.kraken=hub?krakenLayer(geometry):null;
+    let geometry=room.kind==="hub"&&firstHub?firstHub:buildQuay(wick,room);
+    firstHub=null;
+    world.kraken=hub?krakenLayer(geometry.bowIndices?
+      {...geometry,indices:geometry.bowIndices}:geometry):null;
     if(hub)geometry=world.ship.attach(geometry,room.kind==="deck");
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;

@@ -38,6 +38,7 @@ export function animateTitle(form,calm){
 export async function shutters(host,swap){
   if(still.matches)return swap?.();
   const art=new Image();
+  art.fetchPriority="high";
   art.src="img/entry/tide-gate.png";
   try{await art.decode()}catch{return swap()}
   host.querySelector(":scope > .hatch")?.remove();
@@ -75,7 +76,12 @@ export async function shutters(host,swap){
     const painted=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const pulse=gate.querySelector("i").getAnimations()[0]||gate.animate([],550);
     sfx.sealMotion("sealed",pulse).catch(err=>console.warn("Seal sound unavailable",err));
+    const hint=document.createElement("span");
+    hint.className="gate-status";
+    hint.textContent="Loading lobby...";
+    gate.prepend(hint);
     await Promise.all([pulse.finished,painted().then(swap).then(painted)]);
+    hint.remove();
     await play("open",sides.map((door,i)=>door.animate([
       {transform:"translateX(0)"},{transform:"translateX("+(i?101:-101)+"%)"}
     ],{duration:655,fill:"forwards",easing:"cubic-bezier(.55,0,.23,1)"})));

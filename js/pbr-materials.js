@@ -134,13 +134,10 @@ export function textureArray(gl,unit,width,height,srgb){
   return texture;
 }
 
-export function uploadLibrary(gl,{images,layers}){
-  const target=gl.TEXTURE_2D_ARRAY;
-  // Empty samplers must also be complete in WebGL when a material has no maps.
-  const neutral=[textureArray(gl,0,1,1,true),textureArray(gl,2,1,1,false)];
-  const canvas=document.createElement("canvas");
+export function packLibrary({images,layers}){
+  const canvas=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
-  const sets=layers.map(m=>{
+  return layers.map(m=>{
     const {width:w,height:h}=m;
     canvas.width=w;canvas.height=h;
     const pixels={},decoded=new Map();
@@ -152,7 +149,18 @@ export function uploadLibrary(gl,{images,layers}){
       pixels[key]=decoded.get(m[key]);
     }
     const {color,data}=packLayer(m,pixels,w*h);
-    return [color,data].map((src,i)=>{
+    return [color,data];
+  });
+}
+
+export function uploadLibrary(gl,{images,layers,packed}){
+  const target=gl.TEXTURE_2D_ARRAY;
+  // Empty samplers must also be complete in WebGL when a material has no maps.
+  const neutral=[textureArray(gl,0,1,1,true),textureArray(gl,2,1,1,false)];
+  const sets=layers.map((m,index)=>{
+    const {width:w,height:h}=m;
+    const pair=packed?packed[index]:packLibrary({images,layers:[m]})[0];
+    return pair.map((src,i)=>{
       const texture=textureArray(gl,i*2,w,h,i===0);
       gl.texSubImage3D(target,0,0,0,0,w,h,1,gl.RGBA,gl.UNSIGNED_BYTE,src);
       gl.generateMipmap(target);
@@ -162,6 +170,7 @@ export function uploadLibrary(gl,{images,layers}){
   for(const img of images.values())img.close();
   images.clear();
   layers.length=0;
+  if(packed)packed.length=0;
   let active;
   return layer=>{
     const pair=sets[layer]??neutral;
