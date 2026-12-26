@@ -121,7 +121,21 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(m.pose.every(Number.isFinite));
       assert.equal(sampleEdges(new WeakMap(),f,m,0,t),null);
     }
-    // Keep the optional dual-wield rig covered while fists are equipped.
+    for(let i=0;i<8;i++)for(const gait of [0,1]){
+      const f={gait,runWeight:gait};
+      beginReaverCast(f,{slot:"a",hammer:true,time:0,duration:1.2});
+      for(let j=0;j<=120;j++){
+        f.stride=j*.18;
+        const m=move(f,j/60,i*Math.PI/4);
+        assert.ok(m.pose.every(Number.isFinite));
+        assert.equal(m.bladeDraw,0);
+        if(j>=20&&j<=92)assert.equal(m.draw,1);
+        if(j===54)assert.ok(m.socket[2]>1.5);
+        if(j===72)assert.ok(m.socket[1]<-1.3&&m.socket[2]<-.35&&m.cut>.99);
+        if(j===120)assert.equal(m.draw,0);
+      }
+    }
+    // Keep the optional dual-wield rig covered.
     checkWarrior(anchors,skeleton,parts,rigFor(anchors,{...profile,dualBlades:true},skeleton));
     console.log(hero,"OK");
     continue;

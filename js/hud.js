@@ -153,13 +153,13 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift",wraith=f.look.key==="wraith";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?.425:.7);
+  const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?2:.7);
   const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
   const firestorm=Math.max(0,(state?.firestorm||0)-elapsed);
   add("primary","M1","Mouse1",cd,max,scope||firestorm>0);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Sweep 140 · 15 damage · Two-handed 4th swing, then reload":(wraith?k.slashHelp:
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Sweep 140 · 20 damage / 2s hammer swing":(wraith?k.slashHelp:
       f.look.key==="king"?"3 shots × 9 damage · 850 range":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:scope?"scope":wraith?"blade":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""

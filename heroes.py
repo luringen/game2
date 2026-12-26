@@ -41,12 +41,12 @@ TEMPEST_WHITE, TEMPEST_BLUE, TEMPEST_GOLD = 1, 2, 3
 TEMPEST_FORMS = {"form1":TEMPEST_WHITE, "form2":TEMPEST_BLUE, "form3":TEMPEST_GOLD}
 FORM_COOLDOWN, BLUE_INTERVAL, BLUE_HEAL = 2, 5, 5
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
-RIFT = {"a":(15,.425,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
+RIFT = {"a":(20,2.0,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
         "move":(0,arcana.skill("rift","move")[2],210)}
-RIFT_DELAY = {"move":.27,"a":.18,"q":.35,"e":.5,"r":.65}
-RIFT_CHAIN_WINDOW = .68
-RIFT_FINISH_WIND, RIFT_RECOVERY = .34, .52
+RIFT_DELAY = {"move":.27,"a":1.2,"q":.35,"e":.5,"r":.65}
+RIFT_CHAIN_WINDOW = RIFT["a"][1] + .4
+RIFT_RECOVERY = .52
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -289,7 +289,6 @@ def public(p,now):
     if p["look"]=="rift":
         darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
         if p.get("rift_finisher") and cds[0]:
-            m1_max=round(RIFT_FINISH_WIND+RIFT_RECOVERY,3)
             darkness["m1Recovery"]=RIFT_RECOVERY
         wait=dash[0] if len(dash)>=2 else 0
     if p.get("dread") and p["dread"][1]>now:darkness["dread"]=p["dread"][0]
@@ -1033,9 +1032,6 @@ class Arena:
                 index,expires=p.get("rift_chain",(0,0))
                 swing=index if self.now<expires else 0
                 p["rift_finisher"]=swing==3
-                if swing==3:
-                    delay=RIFT_FINISH_WIND
-                    p["cd"]["a"]=self.now+delay+RIFT_RECOVERY
                 p["rift_chain"]=((swing+1)%4,self.now+RIFT_CHAIN_WINDOW)
             travel=slot in ("e","move")
             if travel:
@@ -1058,8 +1054,6 @@ class Arena:
                         start=p["dashes"][-1] if p["dashes"] else self.now
                         p["dashes"].append(start+dash_cd(p["level"],"rift"))
                     delay=max(.05,delay*distance/reach)
-                    # A dash cancels an unfinished swing rather than carrying it through the charge.
-                    self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
                 else:p["jump_until"]=self.now+delay
             if travel or slot=="r":
                 p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
@@ -1074,7 +1068,10 @@ class Arena:
             # Replicate the striking side so spectators see the same cut.
             p["rift_hand"]=-p.get("rift_hand",-1)
             flight.update(swing=swing,duration=delay,hand=p["rift_hand"])
-        else:p.pop("rift_chain",None)
+        else:
+            # Replacing the two-handed windup also cancels its pending hit.
+            self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
+            p.pop("rift_chain",None)
         self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 
     def charge_contacts(self,z,start,motion):

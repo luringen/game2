@@ -1,10 +1,10 @@
-import {cuts} from "./titan-combo.js";
+import {cuts,sampleTrack} from "./titan-combo.js";
 
 // Only time the performance. Travel, cooldowns and damage stay on the server.
 const windup={a:.18,s:.13,q:.35,e:.5,r:.65};
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-export const windTime=cast=>cast.duration||windup[cast.slot]||.25;
+export const windTime=cast=>cast.duration||(cast.hammer?1.2:0)||windup[cast.slot]||.25;
 
 // Take, first key, contact key, release key, follow-through, recovery.
 const finisher=["Axe_Spin_Attack",1,24.5,39,.15,.39];
@@ -17,7 +17,20 @@ const casts={
   e:[...jump,.145,.49],
   r:[...jump,.19,.63]
 };
-// Match the server's .68 s chain window. A fresh cast can interrupt
+// Time-warp the Titan's overhead take. Ease into the high bind, then
+// accelerate through frame 33. Contact is anchored to the server clock.
+const liftKeys=[[0,9],[.22,11],[.54,17],[.87,23],[.98,24.5],[1.09,27],[1.2,33],
+  [1.26,36],[1.39,38],[1.61,40],[2,42]];
+function hammerSwing(age,wind){
+  const after=age-wind,clock=after<=0?1.2*age/wind:1.2+after;
+  const weight=ease(age/.32)*(1-ease((clock-1.54)/.46));
+  if(!weight)return rest;
+  const frame=sampleTrack(liftKeys,clock)[1];
+  const cut=ease((clock-1.01)/.18)*(1-ease(after/.24));
+  return {...rest,layers:[{slot:"a",hammer:true,name:"Attack",frame,weight}],
+    cut,raise:weight*(1-ease(after/.25)),power:weight*(.22+.78*cut)};
+}
+// A fresh cast can interrupt
 // either reaching for the belt or returning to it, at the exact same pose.
 const rest={layers:[],cut:0,raise:0,power:0,hold:0,guard:0};
 const drawTime=slot=>slot==="s"?.085:slot==="a"?.126:.112;
@@ -33,6 +46,7 @@ function swordHold(cast,age,wind){
 function action(cast,t){
   if(!cast||t<cast.time)return rest;
   const age=t-cast.time,wind=windTime(cast),after=age-wind,slot=cast.slot;
+  if(slot==="a"&&cast.hammer)return hammerSwing(age,wind);
   const hold=swordHold(cast,age,wind);
   const guard=slot==="a"?ease((hold-.4)/.6):0;
   if(age===0)return {...rest,hold,guard:cast.guard??guard};

@@ -161,6 +161,11 @@ export function syncHero(g,f,p,phase){
 }
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
+  const swing=f.riftCast;
+  if(swing?.soundPending&&g.time-swing.time>=swing.duration-.19){
+    swing.soundPending=false;
+    if(!f.stun&&!f.down&&g.time-swing.time<swing.duration)primarySound(f,"rift");
+  }
   const key=f.look.key,k=kits[key],h=f.hero;
   if(!h||!k||h.wrath||h.disoriented)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
@@ -423,14 +428,14 @@ export function heroEvent(g,m){
     const local=f?.isPlayer;
     if(m.kind==="riftCast"){
       if(f){
-        beginReaverCast(f,{slot:m.slot,a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
+        beginReaverCast(f,{slot:m.slot,hammer:m.slot==="a",a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};
         }
       }
       if(local){
-        if(m.slot==="a")primarySound(f,"rift");
+        if(m.slot==="a")f.riftCast.soundPending=true;
         else if(m.slot==="move")sfx.dodge("rift");
         else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
       }
@@ -444,7 +449,10 @@ export function heroEvent(g,m){
           f.leap.tx=m.x;f.leap.ty=m.y;f.leap.landed=true;
         }
       }
-      if(m.slot==="a")return;
+      if(m.slot==="a"){
+        if(local)sfx.impact(.55);
+        return;
+      }
       const list=g.heroFX??=[];
       if(list.length>=48)list.shift();
       list.push({...m,start:g.time});

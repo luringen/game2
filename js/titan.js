@@ -28,7 +28,7 @@ const tracks={
     [76,1,-17,2,.48,-.23,0],[91,-5,-11,-4,.42,-.19,7],[108,-51,14,-28,.39,-.27,34]]
 };
 
-const grounded=l=>l.slot==="a"&&l.swing<3;
+const grounded=l=>l.slot==="a"&&!l.hammer&&l.swing<3;
 
 // Shape the whole body from the support side up. Running keeps its distance
 // clock and its leg tracks. The waist takes up the difference in heading.
@@ -428,7 +428,7 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     let spin=0,jump=0,hammer=0,blades=0,lead=0,impact=0;
     for(const l of m.layers){
       if(l.slot==="move")continue;
-      if(l.slot==="e"||l.slot==="q")hammer+=l.weight;
+      if(l.hammer||l.slot==="e"||l.slot==="q")hammer+=l.weight;
       else{
         blades+=l.weight;
         if(l.slot==="r")impact+=l.weight*ease((l.frame-66)/5.5)*(1-ease((l.frame-72)/5));
@@ -458,7 +458,7 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
       layer(local,take,upper,weight,l.slot==="q"||l.slot==="e"||l.slot==="r"||l.swing===3?1:1-.85*gait);
       const key=sampleTrack(tracks[l.name],l.frame);
       if(l.slot==="a"&&l.swing===3)spin+=l.weight*ease((l.frame-8)/9)*(1-ease((l.frame-29)/7));
-      if(l.slot==="a"||l.slot==="s"||l.slot==="r")strokes.push({...l,key});
+      if(!l.hammer&&(l.slot==="a"||l.slot==="s"||l.slot==="r"))strokes.push({...l,key});
       for(let i=1;i<carry.length;i++){
         const delta=key[i]-carry[i];
         carry[i]+=weight*(i===1||i===3?delta-360*Math.round(delta/360):delta);
