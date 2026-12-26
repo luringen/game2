@@ -85,7 +85,7 @@ export function prepareCrew(c,g,units,visible){
     g.crewSnapshot=units;
     const alive=new Set(units.map(u=>u[0]));
     for(const [id,f] of actors){
-      if(!alive.has(id))f.fell??=g.time;
+      if(!alive.has(id))f.fell??=f.lethalAt??g.time;
       else if(f.fell!=null||g.time-f.at>.35)actors.delete(id);
     }
   }
@@ -109,9 +109,14 @@ export function prepareCrew(c,g,units,visible){
     if(age>=1||g.calm){actors.delete(id);continue}
     c.save();c.translate(f.x,f.y);
     c.globalAlpha*=Math.min(1,(1-age)*2);
+    if(f.tile){
+      c.save();c.globalAlpha*=.5*(1-age);
+      drawTide(c,f,pirates[f.role][0],true);
+      c.restore();
+    }
     const start=f.holdUntil>=f.fell?f.heldFrame:f.frame;
     c.save();
-    if(g.time-f.hurt<effects.flash)c.filter="brightness(1.85)";
+    if(g.time-f.hurt<effects.flash)c.filter="brightness(1.28)";
     if(f.tile)drawTide(c,f,pirates[f.role][0]);
     else transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],start,age*8);
     c.restore();
@@ -229,7 +234,7 @@ export function inhabitant(c,unit,t,g){
   c.save();
   c.imageSmoothingQuality="medium";
   const since=g.time-f.hurt;
-  if(!g.calm&&since<effects.flash)c.filter=f.heavy?"brightness(1.85)":"brightness(1.5)";
+  if(!g.calm&&since<effects.flash)c.filter=f.heavy?"brightness(1.39)":"brightness(1.22)";
   if(!g.calm&&since<.18&&f.hitAngle!=null){
     const u=since/.18;
     const push=effects.recoil*(f.heavy?1.6:1)*Math.sin(Math.PI*u)*(1-u);

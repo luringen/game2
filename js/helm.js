@@ -45,7 +45,20 @@ export function follow(g,dt){
   // Show more of the far bank above the player. Keep the chart projection,
   // sprite proportions and cursor transform identical to the actual map.
   const elevation=g.port?.phase==="islands"&&!disabled?g.cssH*camera.elevation:0;
-  cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-elevation-cam.leadY)*k;
+  if(g.port?.phase==="islands"&&f.look?.key==="jarl"&&!disabled){
+    // Critically damp only the look-ahead. Moving the cursor across a
+    // target no longer kicks the camera, and centre tracking is unchanged.
+    const omega=2*camera.lead,decay=Math.exp(-omega*dt);
+    const dx=cam.leadX-x*gain,dy=cam.leadY-y*gain+elevation;
+    const vx=(cam.panX||0)+omega*dx,vy=(cam.panY||0)+omega*dy;
+    cam.leadX=x*gain+(dx+vx*dt)*decay;
+    cam.leadY=y*gain-elevation+(dy+vy*dt)*decay;
+    cam.panX=((cam.panX||0)-omega*vx*dt)*decay;
+    cam.panY=((cam.panY||0)-omega*vy*dt)*decay;
+  }else{
+    cam.panX=cam.panY=0;
+    cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-elevation-cam.leadY)*k;
+  }
   if(f.riseView&&!g.calm){
     // Ease the camera across the gap while the body is still below deck.
     const u=Math.min(1,(g.time-f.riseView.start)/.12),s=u*u*(3-2*u);
@@ -103,7 +116,12 @@ export function sampleRemote(f,p,now,reset){
   }
   // Server ticks at 20 Hz. Carry fractional frame time across snapshots instead
   // of restarting the movement clock whenever a packet arrives early.
-  const s=f.segment??={x:f.x,y:f.y,age:-.016,queue:[]};
+  // Absorb arrival jitter in the remote presentation clock only. The local
+  // predicted player, dash correction and collision solver bypass this.
+  const storm=f.hero?.harbor&&f.look?.key==="jarl"&&!f.isPlayer;
+  if(storm)f.packetJitter=(f.packetJitter||0)*.86+.14*Math.min(.04,Math.abs(gap-TICK));
+  const reserve=.016+(storm?Math.min(.022,1.4*f.packetJitter):0);
+  const s=f.segment??={x:f.x,y:f.y,age:-reserve,queue:[]};
   const q=s.queue;
   if(q.length>=3){
     s.x=f.x;s.y=f.y;s.age=0;q.length=0;
@@ -111,7 +129,7 @@ export function sampleRemote(f,p,now,reset){
   q.push({x:p.x,y:p.y});
   // Correct clock drift gradually, without predicting through walls.
   const backlog=(q.length-1)*TICK-s.age;
-  s.rate=1+Math.max(-.1,Math.min(.25,(backlog-.016)*3));
+  s.rate=1+Math.max(-.1,Math.min(.25,(backlog-reserve)*3));
 }
 export function interpolate(f,dt,smooth=false){
   const s=f.segment;

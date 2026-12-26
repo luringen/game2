@@ -92,7 +92,12 @@ export function syncHero(g,f,p,phase){
     f.leap=f.riftCast=f.grapple=f.vector=null;
     f.dashIntent=f.hookIntent=f.dodgeT=0;
   }
-  if(p.hero.wrath)f.beamAt=g.time-(beamDuration-p.hero.wrath);
+  if(p.hero.wrath){
+    const start=g.time-(beamDuration-p.hero.wrath);
+    // Keep the release key stable when the next packet is a few ms late.
+    if(!prev?.wrath||f.beamAt==null||Math.abs(start-f.beamAt)>.095)f.beamAt=start;
+    else f.beamAt+=.12*(start-f.beamAt);
+  }
   if(p.hero.wrath&&!prev?.wrath){
     if(f.isPlayer)f.stopBeam=sfx.playEffect("storm-beam",1,{
       offset:Math.max(0,beamDuration-p.hero.wrath),interruptible:true

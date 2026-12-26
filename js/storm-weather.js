@@ -196,10 +196,10 @@ function beamFocus(c,f,angle,t,start,strength,charge,calm){
   c.globalCompositeOperation="lighter";
   for(const {x,y} of f.palms){
     const u=(x-f.x)*cos+(y-f.y)*sin,v=(y-f.y)*cos-(x-f.x)*sin;
-    c.globalAlpha=.18+.49*strength;
+    c.globalAlpha=.14+.34*strength;
     if(!calm)bolt(c,u,v,start,0,t*14+v*.1,9,cobalt,1.24);
     c.beginPath();c.moveTo(u,v);c.bezierCurveTo(u+14,v,start-27,0,start,0);
-    plasma(c,cyan,2.8);
+    plasma(c,cyan,1.95);
     spill(c,u,v,24,cobalt,.46,1);
     if(!calm){
       for(let i=0;i<3;i++){
@@ -220,8 +220,21 @@ export function gale(c,x,y,r,t,a,calm){
   const size=r/54;
   c.scale(size,size);
   // Foot stays on the projectile, even when the lip leans into the wind.
-  spill(c,0,9,87,cobalt,.39);
-  reflect(c,0,32,55,cobalt,.64);
+  // Silt is pulled into the foot before the brighter corkscrew passes it.
+  c.save();
+  c.globalCompositeOperation="source-over";
+  c.scale(1,.44);
+  spill(c,0,11,82,cobalt,.18);
+  if(!calm)for(let i=0;i<16;i++){
+    const u=(i*.618+t*(1.4+.12*(i%4)))%1,p=t*7.1+i*2.4+u*u*3;
+    const radius=68-57*u;
+    c.save();c.rotate(p);c.translate(radius,0);
+    c.globalAlpha=.79*Math.sin(Math.PI*u);
+    c.beginPath();c.moveTo(0,0);c.lineTo(3,-2);c.lineTo(1,-6-i%5);c.closePath();
+    c.fillStyle=i%3?"#273b50":"#90d9d4";c.fill();c.restore();
+  }
+  c.restore();
+  reflect(c,0,32,55,cobalt,.41);
   if(!calm){
     for(let i=0;i<8;i++){
       const u=(t*2+i*.618)%1,dist=u*127,side=16*Math.sin(i*9+t*5);
@@ -234,7 +247,7 @@ export function gale(c,x,y,r,t,a,calm){
   }
   for(let i=0;i<5;i++){
     const p=t*8+i*2.4;
-    c.globalAlpha=.78-i*.1;
+    c.globalAlpha=.56-i*.09;
     c.beginPath();c.ellipse(0,7,18+9*i,6+i*3,-.13,p,p+3.16);
     plasma(c,i%2?cobalt:cyan,1.3);
   }
@@ -247,7 +260,7 @@ export function gale(c,x,y,r,t,a,calm){
     const frame=(t*43)%30,index=Math.floor(frame),mix=frame-index;
     for(let i=0;i<2;i++){
       const n=(index+i)%30;
-      c.globalAlpha=i?mix:1-mix;
+      c.globalAlpha=.8*(i?mix:1-mix);
       c.drawImage(spiral,n%6*320,Math.floor(n/6)*352,320,352,-86.4,-153.36,172.8,190.08);
     }
   }else{
@@ -265,8 +278,8 @@ export function gale(c,x,y,r,t,a,calm){
       bolt(c,z,-h,59*Math.cos(p-.67),-105+16*Math.sin(p-.67),t*11+i,8,i%2?cobalt:cyan,.94);
     }
     for(let i=0;i<23;i++){
-      const k=(i*.382+t*1.6)%1,p=i*7-t*9,r=18+62*k;
-      c.globalAlpha=Math.sin(k*Math.PI)*.88;
+      const k=(i*.382+t*(1.16+.19*(i%5)))%1,p=i*7-t*9+2*k,r=15+58*k;
+      c.globalAlpha=Math.sin(k*Math.PI)*.76;
       c.beginPath();c.ellipse(0,-111*k,r,r*.32,-.12,p,p+.028+.085*(i%3===0));
       stroke(c,i%3?"#8bcbff":"#97e6ff",1.3);
     }
@@ -514,7 +527,7 @@ export function stormImpact(c,x,y,age,calm){
 
 export function tempest(c,f,t,lift){
   c.save();c.translate(f.x,f.y+24);
-  c.globalAlpha*=lift;
+  c.globalAlpha*=lift*.54;
   c.globalCompositeOperation="lighter";
   spill(c,0,0,72,"#0b63ff",.47);
   reflect(c,0,20,68,cobalt,.56);

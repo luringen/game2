@@ -233,7 +233,7 @@ function plan(c,layout){
   // Only its surfaces and cached tiles depend on the arriving textures.
   scene.refresh=ctx=>{
     scene.ready=packed();
-    scene.textures=[141,102,298].map((span,i)=>surface(ctx,i,span));
+    scene.textures=[176,134,366].map((span,i)=>surface(ctx,i,span));
     scene.paths=trailSurface(scene.width,scene.height,track,fringe,camps,scene.textures[0],scene.textures[2]);
     scene.tiles.clear();scene.overview=scene.chart=null;
     if(scene.ready)scene.refresh=null;
@@ -254,8 +254,8 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
   // Patchy mulch under the worn edges. Disturb the alpha mask before
   // feathering so the grass texture continues through gaps in the path.
   pen.globalCompositeOperation="destination-out";
-  for(let n=0;n<2800;n++){
-    const r=1+rng()*9;
+  for(let n=0;n<1180;n++){
+    const r=3+rng()*16;
     disc(pen,rng()*w,rng()*h,r,"#00000048",r*.68);
   }
   pen.globalCompositeOperation="source-over";
@@ -272,26 +272,26 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
   stroke(pen,track,56,"#fff");pen.fill(fringe);
   for(const [x,y,a,b] of camps)disc(pen,x,y,a*.44,"#ffffffbc",b*.43);
   pen.globalCompositeOperation="destination-out";
-  for(let n=0;n<4900;n++){
-    const r=1+rng()*19;
+  for(let n=0;n<1720;n++){
+    const r=4+rng()*29;
     disc(pen,rng()*w,rng()*h,r,"#0000008d",r*.68);
   }
   const road=canvas(w*2,h*2),top=road.getContext("2d");
   top.filter="blur(4px)";top.drawImage(mask,0,0,2*w,2*h);
   top.filter="none";top.scale(2,2);
   top.globalCompositeOperation="source-in";
-  top.filter="brightness(1.56) saturate(.44)";
+  top.filter="brightness(1.52) saturate(.49)";
   top.fillStyle=pavers;top.fillRect(0,0,w,h);
   ink.globalCompositeOperation="source-atop";ink.globalAlpha=.83;
   ink.drawImage(road,0,0,w,h);
-  ink.globalAlpha=.75;ink.fillStyle="#6791c978";ink.fillRect(0,0,w,h);
+  ink.globalAlpha=.57;ink.fillStyle="#6791c978";ink.fillRect(0,0,w,h);
   // Long broken plates of blue slate just under the silt. Sharpen the
   // downhill lip and lose the other edges in the dirt.
   const tile=polygon([[-1,-.12],[-.65,-.67],[.42,-.8],[.9,-.35],[.62,.45],[-.32,.82]]);
   const stone=ink.createLinearGradient(-1,-.3,.85,.39);
   stone.addColorStop(0,"#36486700");stone.addColorStop(.51,"#233b5b51");stone.addColorStop(1,"#21395908");
-  for(let i=0;i<910;i++){
-    const span=5+rng()*21;
+  for(let i=0;i<380;i++){
+    const span=11+rng()*25;
     ink.save();
     ink.translate(rng()*w,rng()*h);ink.rotate(rng()*1.7-.85);
     ink.scale(span,span*(.23+rng()*.47));
@@ -300,9 +300,21 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
     ink.lineTo(-.35,.72);ink.fillStyle="#1c355556";ink.fill();
     ink.restore();
   }
-  for(let i=0;i<870;i++){
-    const r=12+rng()*62;
-    pool(ink,rng()*w,rng()*h,r,r*.79,["#183d5861","#bcd5d643","#99836751","#1627474a"][i%4]);
+  // Broad washes bridge the warm worn walking surface and the cool forest.
+  ink.globalAlpha=.82;
+  for(let i=0;i<435;i++){
+    const r=23+rng()*91;
+    pool(ink,rng()*w,rng()*h,r,r*.79,["#2059647d","#c0dcda67","#af926969","#29446055"][i%4]);
+  }
+  for(const [x,y,a,b] of camps){
+    for(let i=0;i<17;i++){
+      const p=tau*(i+rng()*.52)/17,r=.42+rng()*.105;
+      const u=x+a*Math.cos(p)*r,v=y+b*Math.sin(p)*r;
+      const w=17+rng()*24;
+      pool(ink,u,v,w,w*.77,i%3?"#356442bf":"#257365ac");
+      pool(ink,u-6,v-4,w*.6,w*.34,"#92a64485");
+    }
+    pool(ink,x,y,a*.42,b*.43,"#cbac7950");
   }
   return surface;
 }
@@ -339,9 +351,7 @@ function terrain(c,s,visible){
   c.fillStyle="#1146394d";c.fill(woods);
 
   c.globalAlpha=.97;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
-  // Repeat the fine surface grain at native tile resolution. The low
-  // frequency colour of the underlying ground stays visible through it.
-  c.globalAlpha=.44;c.globalCompositeOperation="soft-light";
+  c.globalAlpha=.16;c.globalCompositeOperation="soft-light";
   c.fillStyle=s.textures[0];c.fill(woods);
   c.globalAlpha=1;c.globalCompositeOperation="source-over";
   for(const [x,y,r,pale] of debris){
@@ -354,7 +364,7 @@ function terrain(c,s,visible){
   }
   c.fillStyle="#1329481c";c.fill(woods);
   for(const [x,y,w,h] of camps)if(visible(x,y,w)){
-    pool(c,x,y,w*.62,h*.73,"#c0e0ff37");
+    pool(c,x,y,w*.58,h*.64,"#c0e0ff2d");
     pool(c,x-w*.25,y-h*.33,w*.4,h*.3,"#ffeab21a");
   }
   for(const base of bases)if(visible(...base.court,128))campArt(c,base);

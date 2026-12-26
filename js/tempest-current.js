@@ -112,7 +112,7 @@ export function stormCurrent(gl,body,anchors){
     const boost=m.power,run=calm?0:Math.min(1,f.gait||0);
     const dx=(f.walkX||0)*run,dy=(f.walkY||0)*run;
     const rush=calm?0:m.rush;
-    const pulse=.87+.1*Math.sin(t*3.1)+.09*Math.sin(t*5.7)+.42*boost;
+    const pulse=.66+.09*Math.sin(t*3.1)+.07*Math.sin(t*5.7)+.28*boost;
     let used=0;
     function project([x,y,z]){
       const fwd=x*cos+y*sin;
@@ -127,7 +127,7 @@ export function stormCurrent(gl,body,anchors){
       if(gain<.01||used>=capacity)return;
       const i=used++*stride;
       data.set(from,i);data.set(to,i+4);data.set(arc,i+8);
-      data[i+3]=width;data[i+7]=gain;data[i+11]=fork;
+      data[i+3]=width;data[i+7]=gain*(f.hero?.harbor?.64:1);data[i+11]=fork;
       data[i+12]=seed;data[i+13]=rough;data[i+14]=fork?.35:0;data[i+15]=fork?.79:1;
     }
     function bolt(from,to,arc,width,gain,seed,fork){
@@ -213,8 +213,16 @@ export function stormCurrent(gl,body,anchors){
         }
       }
       if(run>.12)strip(guard,add(guard,-dx*.72,dy*.54+.12,dy*.34),[0,.13,-.1],.063,run*.45*(1-rush),39+i,.11);
-      fog(palm,.205+.058*power,.97+.4*power,17+i);
-      fog(add(palm,0,0,.087),.16,.52+.84*power,seed+7);
+      // Contract three filaments into the active palm during the wind-up.
+      // The socket follows the rig even when a burst begins during a turn.
+      const gather=m.coil[i];
+      if(gather>0&&!calm)for(let j=0;j<3;j++){
+        const q=t*16+j*2.0944,r=.29-.14*gather;
+        const p=add(palm,r*Math.cos(q),r*Math.sin(q),.074*Math.sin(q*2));
+        strip(p,palm,[-.09*Math.sin(q),.09*Math.cos(q),.046],.034,gather,seed+36+j,.021);
+      }
+      fog(palm,.162+.05*power,.55+.85*power+.52*gather,17+i);
+      fog(add(palm,0,0,.087),.13,.37+.66*power,seed+7);
       bolt(fore,palm,[sign*.082,0,.105],.041,.51+.42*power,seed,.07*sign);
       bolt(guard,fore,[sign*.08,.03,.085],.038,beat*.49+.2*boost,18+seed,-.06*sign);
       for(let j=0;j<3;j++){
@@ -253,7 +261,8 @@ export function stormCurrent(gl,body,anchors){
         for(let j=1;j<=points.length;j++){
           const h=points[(trail.at+points.length-j)%points.length],age=t-h.t;
           if(age<0||age>.109||Math.abs(h.x-f.x)+Math.abs(h.y-f.y)>100)break;
-          const to=add(h.p,(h.x-f.x)/37.44,(f.y-h.y)/37.44,0);
+          const scale=f.stormStep?.scale??37.44;
+          const to=add(h.p,(h.x-f.x)/scale,(f.y-h.y)/scale,0);
           const k=(1-age/.109)*Math.max(h.power,power,run*.25);
           strip(from,to,none,.04+.032*k,.57*k,8+i,.018);
           from=to;

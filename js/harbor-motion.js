@@ -23,6 +23,16 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   const max=tuning.renderTurn*dt;
   const lock=blocked||strike<.25||winding&&clock<=100;
   const a=lock?goal:old+Math.max(-max,Math.min(max,turn*(1-Math.exp(-dt*tuning.turnRate))));
+  // The mesh is viewed in a shortened ground plane. Turn into a moving
+  // target throughout the wind-up, then commit on the actual release tick.
+  const meshGoal=Math.atan2(Math.sin(goal)/.458,Math.cos(goal));
+  const prev=f.meshAngle??meshGoal;
+  const arc=Math.atan2(Math.sin(meshGoal-prev),Math.cos(meshGoal-prev));
+  const planted=role==="warden"||role==="gunner";
+  const limit=max*(winding?1.32:planted?.72:.98);
+  f.meshAngle=calm||strike<.25?meshGoal:prev+Math.max(-limit,Math.min(limit,arc*(-Math.expm1(-dt*21))));
+  const bank=blocked||lock||calm?0:Math.sin(arc)*Math.min(1,f.speed/76);
+  f.bank=(f.bank||0)+(bank-(f.bank||0))*(-Math.expm1(-dt*10));
   const forward=Math.sin(a),lateral=Math.cos(a);
   if(f.flip==null||Math.abs(lateral)>.16)f.flip=lateral<0;
   if(f.view==null||Math.abs(Math.abs(forward)-.60)>.08)
@@ -55,8 +65,9 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   const remaining=clock/1000-delay;
   if(winding){
     const load=clamp(1-remaining/attack.windup);
-    const snap=clamp(1-remaining/.095);
-    f.swing=-.64*load+1.64*snap*snap;
+    const snap=clamp(1-remaining/(role==="warden"?.155:.103));
+    const pull=role==="warden"?.81:role==="gunner"?.38:.62;
+    f.swing=-pull*load*load*(3-2*load)+(1+pull)*snap*snap*(3-2*snap);
   }else if(strike<.36)f.swing=(1-strike/.36)**2;
   else f.swing=0;
   const idle=calm?0:(now*tuning.idle[role]+f.seed)%1;

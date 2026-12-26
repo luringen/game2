@@ -9,12 +9,22 @@ export const streamVertex=`
     if(part==0){
       float phase=i*2.39+seed+u*r*.031-t*(i+5.);
       float through=sin(u*3.14159);
-      float helix=(beam?19.:16.)*sin(phase)*through;
+      float helix=(beam?12.:13.)*sin(phase)*through;
       float steps=floor(u*52.);
       float bolt=(hash(steps+i*57.)-.5)*12.*sin(t*22.+steps);
       float attack=i==0.?0.:helix+through*(bolt+4.*sin(phase*3.));
-      if(i>3.)attack+=(i-2.)*5.*sin(phase*.47)*through;
-      float width=(i==0.?(beam?33.:21.):i<3.?9.:5.)*(beam?.9+.1*sin(phase):.18+.82*u);
+      float width=(i==0.?(beam?22.:17.):i<3.?6.:3.8)*(beam?.91+.09*sin(phase):.18+.82*u);
+      if(beam&&i>2.){
+        // Brief, tapering forks peel off the core at staggered points.
+        // Keep the main ray on the exact damage line, including its endpoint.
+        float life=fract(t*2.7+h),span=.13+.16*k;
+        float root=.08+(.84-span)*fract(h+floor(t*2.7+h)*.618);
+        float q=(u-root)/span;
+        float envelope=smoothstep(0.,.24,q)*(1.-smoothstep(.48,1.,q));
+        float lateral=(mod(i,2.)*2.-1.)*(24.+22.*k);
+        attack=envelope*(lateral+bolt+7.*sin(phase*2.));
+        width*=envelope*sin(life*3.14159)*1.48;
+      }
       p=vec3(d,attack+v*width,i==0.?0.:15.*cos(phase));
     }else if(part==1){
       float size=beam?66.:52.;
@@ -79,13 +89,13 @@ export const streamFragment=`
       float gain=(beam?1.:smoothstep(.0,.8,u))*smoothstep(.0,.065,u);
       if(i==0.){
         float surge=bell((fract(age*5.-u*1.63)-.5)*6.);
-        light=vec3(1.63,1.81,2.18)*strand+ice*spark*(.37+n*.7)+blue*bell(d*1.64);
-        light+=ice*bell(d*3.)*(.25*sat(wave)+.68*surge);
+        light=vec3(1.56,1.82,2.04)*strand+ice*spark*(.21+n*.41)+blue*bell(d*1.8)*.69;
+        light+=ice*bell(d*3.)*(.16*sat(wave)+.44*surge);
         if(beam&&params.z>.5)light+=vec3(1.38,.29,.12)*bell((d-.58)*19.);
         shade=.56*bell(d*1.4);
       }else{
         vec3 tint=mix(vec3(.42,.082,1.15),ice,meta.y);
-        light=(strand*(tint+vec3(.41))+spark*tint*.4)*(.38+n);
+        light=(strand*(tint+vec3(.27))+spark*tint*.29)*(.32+n*.76);
       }
       light*=gain;
     }else if(part==1){
@@ -96,7 +106,7 @@ export const streamFragment=`
         vec2 warp=turn(t*4.)*q;
         float n=texture(plasma,.5+.49*warp).b;
         light=(ice*bell(2.7*d)+vec3(1.6)*bell(5.*d)+blue*sq(n)*1.5)
-            *(.8+.55*(1.-pulse))*(1.-smoothstep(.68,.96,d));
+            *(.54+.32*(1.-pulse))*(1.-smoothstep(.48,.90,d));
       }else{
         // Faceted spearhead, swept wings and an exposed white cutting edge.
         float x=.83-q.x,d=abs(q.y),center=.40*max(0.,x);

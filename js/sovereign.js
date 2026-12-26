@@ -72,6 +72,81 @@ function layerArm(rot,limb,track,age,weight){
   }
 }
 
+// Redirect the imported leg swing, then hold the supporting boot against the
+// chart. All offsets are in the original bind space. Never move the actor root
+// in world space, stretch a bone, or advance phase on a second render pass.
+function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,offsets){
+  const c=Math.cos(a),s=Math.sin(a),scale=step.scale;
+  const relative=a-step.axis,side=Math.sin(relative),forward=Math.cos(relative);
+  const thighYaw=f.legYaw*weight;
+  for(let i=0;i<2;i++){
+    const sign=i?-1:1,hip=i?ids.RightUpLeg:ids.LeftUpLeg,knee=hip+1,ankle=hip+2,toe=hip+3;
+    const support=mix(.55,.397,run)+i*.5;
+    const u=phase-support-Math.round(phase-support);
+    const reach=mix(.251,.148,run)-.015*sprint;
+    const contact=weight*ease((reach-Math.abs(u))/.09);
+    let plant=step.plants[i];
+    if(contact<.001||!plant||t-plant.t>.09||t<plant.t||plant.u>u+.1)plant=step.plants[i]=null;
+    if(weight<.003)continue;
+
+    const H=pos[hip],K=pos[knee],A=pos[ankle];
+    const dist=(A[1]-H[1])*Math.cos(thighYaw)-(A[0]-H[0])*Math.sin(thighYaw);
+    // Keep knee flexion and toe roll from the clip. Shorten the stride across
+    // the body during strafes, so the recovering boot clears the other shin.
+    const delta=dist*weight*(.81-.29*Math.abs(side));
+    let dx=delta*(Math.sin(thighYaw)-side),dy=delta*(forward-Math.cos(thighYaw));
+    dx=sign*Math.max(.052,sign*(A[0]+dx))-A[0];
+    const ball=add(pos[toe],rotate(rot[toe],sub([sign*.32,-.206,-.94],bind[toe])));
+    if(contact>0){
+      const x=ball[0]+dx,y=ball[1]+dy;
+      if(!plant){
+        // Predict mid-stance, not heel strike. In the shortened depth axis
+        // the forward reach is needed on both sides of the contact frame.
+        const heading=Math.atan2(.484*Math.sin(step.axis),Math.cos(step.axis));
+        const span=u*step.length;
+        const midX=sign*(mix(.27,.174,run)+.106*Math.abs(side)),midY=mix(-.22,-.044,run);
+        plant=step.plants[i]={
+          x:f.x-span*Math.cos(heading)+scale*(s*midX-c*midY),
+          y:f.y-span*Math.sin(heading)-scale*.484*(c*midX+s*midY)
+        };
+      }
+      plant.t=t;plant.u=u;
+      const X=(plant.x-f.x)/scale,Y=(f.y-plant.y)/(scale*.484);
+      const ex=s*X+c*Y-x,ey=-c*X+s*Y-y;
+      const k=contact*Math.min(1,.48/(Math.hypot(ex,ey)||1));
+      dx+=ex*k;dy+=ey*k;
+      // On a cross-step the supporting ankle can pass the centreline
+      // briefly while the other boot is airborne. Preserve a wider base
+      // at walking pace where both feet can be supporting weight.
+      const clearance=.046-.17*run*Math.abs(side);
+      dx=sign*Math.max(clearance,sign*(A[0]+dx))-A[0];
+    }
+    const dz=Math.max(-.065,Math.min(.04,-.941-ball[2]))*contact;
+    if(Math.hypot(dx,dy,dz)<.0001)continue;
+    const upper=sub(K,H),lower=sub(A,K),l=Math.hypot(...upper),r=Math.hypot(...lower);
+    const axis=sub([A[0]+dx,A[1]+dy,A[2]+dz],H);
+    const d=Math.min(l+r-.0001,Math.max(Math.abs(l-r)+.001,Math.hypot(...axis)));
+    const n=unit(axis),along=(l*l-r*r+d*d)/(2*d);
+    const bend=Math.sqrt(Math.max(0,l*l-along*along));
+    // Swing the original bend plane with the ankle. This avoids pole flips
+    // when the lower leg approaches full extension.
+    const pole=rotate(swing(sub(A,H),n),upper);
+    const proj=pole[0]*n[0]+pole[1]*n[1]+pole[2]*n[2];
+    const across=unit(pole.map((v,j)=>v-n[j]*proj));
+    const thigh=n.map((v,j)=>v*along+across[j]*bend);
+    const shin=n.map((v,j)=>v*d-thigh[j]);
+    const hipQ=swing(upper,thigh),kneeQ=swing(lower,shin);
+    multiply(rot[hip],hipQ,rot[hip]);multiply(rot[knee],kneeQ,rot[knee]);
+    pos[knee]=add(H,thigh);pos[ankle]=add(pos[knee],shin);
+    // Preserve the animated foot orientation and repair the calf/cloth helpers.
+    for(let b=toe;b<hip+6;b++){
+      const parent=parents[b];
+      pos[b]=add(pos[parent],rotate(rot[parent],offsets[b]));
+      if(parent===knee||parent===hip)multiply(rot[b],parent===knee?kneeQ:hipQ,rot[b]);
+    }
+  }
+}
+
 export function sovereignRig(anchors,{parents,clips}){
   const bind=Object.values(anchors),count=bind.length;
   const ids=Object.fromEntries(Object.keys(anchors).map((name,i)=>[name,i]));
@@ -111,7 +186,7 @@ export function sovereignRig(anchors,{parents,clips}){
     const live=!!f.hero?.wrath,brace=live?ease(beam/.14):1-ease(out/.26);
     const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
-    const {rot,root}=base;
+    const {rot,root}=base,step=f.hero?.harbor&&f.stormStep;
     // The supplied bind pose is the square, relaxed stance. Let the chest
     // breathe over planted feet without starting a Meshy idle on every stop.
     for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
@@ -149,8 +224,7 @@ export function sovereignRig(anchors,{parents,clips}){
       for(let i=ids.LeftUpLeg;i<=ids.Bone_017;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
     }
     const yaw=(f.legYaw||0)*gait;
-    turn(rot[0],yaw,0,0);
-    turn(rot[ids.Spine],-yaw,0,0);
+    if(!step){turn(rot[0],yaw,0,0);turn(rot[ids.Spine],-yaw,0,0)}
     const q=t-(f.galeAt??-10),e=t-(f.fallAt??-10);
     const sweep=windowed(q,.065,.22,.52),slam=windowed(e,.16,1.12,1.54);
     const gather=windowed(e,.24,.93,1.08);
@@ -181,6 +255,13 @@ export function sovereignRig(anchors,{parents,clips}){
       if(thrust)layerArm(rot,limb,limb.pierce,heavy,thrust);
       return Math.max(force,strength,windowed(e-.9,.10,.14,.32),rush*(.51+.19*gait));
     });
+    const coil=limbs.map((_,i)=>{
+      let strength=Math.max(windowed(beam,.34,.4,.47)*brace,windowed(e,.83,.97,1.02),
+        windowed(q,.065,.09,.13),windowed(heavy,.071,.09,.135));
+      for(const shot of launches)if(shot.hand===i&&shot.slot==="a")
+        strength=Math.max(strength,windowed(t-shot.at,.048,releaseTime.a,.092));
+      return strength;
+    });
     const power=Math.max(...energy);
     const bank=(f.turnLean||0)*.06+(f.bank||0)*.055;
     const wind=windowed(heavy,.039,.045,.089);
@@ -190,6 +271,28 @@ export function sovereignRig(anchors,{parents,clips}){
     turn(rot[ids.Spine],torque*.46,lean*.57+.45*dash+pitch,bank);
     turn(rot[ids.Spine2],torque*.54,lean*.43-.075*dash,0);
     turn(rot[ids.Neck],-torque*.68,-lean*.56-.18*dash-.7*pitch,-bank*.5);
+    if(step){
+      // Follow the planted foot with the pelvis, then unwind up the spine.
+      const beat=phase*tau-.91,weight=gait*(1-.65*force);
+      const shift=Math.sin(beat)*weight,brake=(f.drive||0)*(1-brace);
+      const twist=yaw+.068*shift+.14*(f.hipTrail||0)*weight;
+      root[0]+=.019*shift;
+      const cross=Math.sin(a-step.axis);
+      root[2]-=.038*Math.abs(brake)+.013*weight*(1+Math.cos(beat*2))+.048*cross*cross*gait;
+      turn(rot[0],twist,0,.035*shift);
+      turn(rot[ids.Spine],-.52*twist,.14*brake,.07*(f.bank||0)-.038*shift);
+      turn(rot[ids.Spine1],-.32*twist+.42*step.lead,0,0);
+      turn(rot[ids.Spine2],-.16*twist-.05*shift+.58*step.lead,0,0);
+      turn(rot[ids.Neck],.04*shift,-.082*brake,0);
+      // Compress on wind-up, release through the chest, settle on recovery.
+      const charge=windowed(beam,.29,.32,.41)*brace;
+      const recoil=.14*windowed(beam-.386,.068,.12,.32)*brace+
+        .088*windowed(q-.078,.048,.083,.24)+.055*windowed(heavy-.078,.043,.1,.24);
+      const load=.09*charge-.105*windowed(q,.042,.049,.105)-recoil;
+      turn(rot[ids.Spine],0,load*.72,0);
+      turn(rot[ids.Spine2],0,load*.42,0);
+      turn(rot[ids.Neck],0,-load*.68,0);
+    }
     // Let the unkeyed tabards move away from the rising knees.
     turn(rot[ids.Bone_007],gait*.06*Math.sin(phase*tau),-.43*gait*run,0);
     turn(rot[ids.Bone_009],0,.49*gait*run,0);
@@ -207,8 +310,10 @@ export function sovereignRig(anchors,{parents,clips}){
         if(contact&&i===ids.RightArm)turn(rot[i],0,-(.47+.065*ease((e-1)/.05))*contact,0);
         if(contact&&i===ids.RightHand)turn(rot[i],0,-.4*contact,0);
       }
-      matrix(pose,16*i,rot[i],bind[i],positions[i]);
     }
+    if(step)plantFeet(step,f,t,a,phase,f.fallen||f.airborne||f.grapple?0:gait*(1-dash),
+      run,sprintWeight,ids,positions,rot,bind,parents,offsets);
+    for(let i=0;i<count;i++)matrix(pose,16*i,rot[i],bind[i],positions[i]);
     // Sole support under a blended stance. Only correct penetration, never
     // pull the character down during the airborne part of a stride.
     function height(bone,x,y,z){
@@ -241,7 +346,7 @@ export function sovereignRig(anchors,{parents,clips}){
       return project(a.map((x,j)=>mix(x,b[j],.35)));
     });
     const active=f.castHand??0,palm=hands[active];
-    return {pose,leap:0,power,rush,hands,shoulders,energy,clock,active,brace,gather,sweep,
+    return {pose,leap:0,power,rush,hands,shoulders,energy,coil,clock,active,brace,gather,sweep,
       socket:palm.p,tip:{x:palm.x*1.2,y:palm.y*1.2}};
   };
 }

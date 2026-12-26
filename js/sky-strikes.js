@@ -88,7 +88,8 @@ export const strikeFragment=`
     vec3 tone=storm?ice:hot;
     vec3 edge=params.z>.5?vec3(1.7,.28,.09):storm?vec3(.39,1.4,1.65):vec3(1.7,.77,.17);
     if(storm){
-      light=energy*(tone*(.36*rim+textureLight*.68)+.09*tone*floorMask);
+      light=energy*(tone*(.23*rim+textureLight*.42)+.043*tone*floorMask);
+      shade*=.64;
     }else{
       // Fractured, carbonised crust above a luminous bed of magma.
       float fissure=1.-smoothstep(.007,.062,split);
@@ -105,6 +106,7 @@ export const strikeFragment=`
       light+=tone*(heat*1.05+bell(d*3.)*1.04+wave*.43)*fade*floorMask;
       light+=mix(tone,vec3(1.),.3)*sq(heat)*fade;
       light*=fade;
+      if(storm)light*=.42+.26*(1.-smoothstep(.0,.10,age));
     }
   }else if(part==1){
     float strand=abs(v+.14*(noise(vec2(u*45.,t*22.))-.5));
@@ -113,7 +115,7 @@ export const strikeFragment=`
     float pulse=1.-smoothstep(.095,.32,age+fork*.045);
     float gain=(i==0.?1.:.64)*(1.-fork*.45*u)*pulse*smoothstep(0.,.11,u);
     if(age<0.)gain=(.14+.68*sq(charge))*(.8+.2*sin(t*16.+meta.z*8.))*smoothstep(.0,.18,u);
-    light=(blue*bell(strand*1.7)+ice*bell(strand*4.)+vec3(2.5)*core)*gain;
+    light=(blue*bell(strand*2.)+ice*bell(strand*4.8)+vec3(1.85)*core)*gain*.72;
   }else if(part==2){
     vec2 q=vec2((u*2.-1.)*2.38+1.2,v);
     float n=flow(vec2(q.x*2.-t*6.,q.y*2.6+seed));

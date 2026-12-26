@@ -2541,13 +2541,13 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   const gait=f.gait??(f.moving?1:0),phase=f.stride??time*10;
   const personality=((look.key?.charCodeAt(0)||0)*13+(look.key?.length||0)*17)%11;
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
-  const wrath=f.hero?.wrath||0;
+  const wrath=f.hero?.wrath?Math.max(0,f.hero.wrath-Math.min(.08,Math.max(0,time-(f.heroAt??time)))):0;
   const liftOff=Math.min(1,wrath*5,Math.max(0,beamDuration-wrath)*6);
   if(wrath){
     if(time)tempest(ctx,f,time,liftOff);
   }
   if(liftOff){
-    ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff;
+    ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff*.49;
     glow(ctx,0,0,44,"#53bcff77");
     ctx.scale(1,.42);
     for(let i=0;i<3;i++){
@@ -2626,6 +2626,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
     if(socketView&&tip.hands){
       // Invert the camera transform only. Keep zoom, bob and all joint rotations.
       const m=socketView.multiply(ctx.getTransform());
+      const previous=f.palms,dt=time-f.palmsAt;
       f.palms=tip.hands.map(({x,y})=>({
         x:m.e+1.2*(m.a*x+m.c*y),y:m.f+1.2*(m.b*x+m.d*y)
       }));
@@ -2633,9 +2634,15 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
       for(const cast of f.launches||[]){
         const age=time-cast.at;
         if(!cast.origin&&age>=releaseTime[cast.slot]&&age<.22){
-          const [right,left]=f.palms;
-          cast.origin=cast.hand==null?{x:(right.x+left.x)/2,y:(right.y+left.y)/2}:f.palms[cast.hand];
-          cast.releasedAt=time;
+          // Resolve the release between two sampled hand poses, including
+          // locomotion. A gap or a teleport invalidates the previous socket.
+          const late=age-releaseTime[cast.slot];
+          const k=previous&&dt>late&&dt<.065?late/dt:0;
+          const [right,left]=k?f.palms.map((p,i)=>({
+            x:p.x+(previous[i].x-p.x)*k,y:p.y+(previous[i].y-p.y)*k
+          })):f.palms;
+          cast.origin=cast.hand==null?{x:(right.x+left.x)/2,y:(right.y+left.y)/2}:cast.hand?left:right;
+          cast.releasedAt=time-late;
         }
       }
     }

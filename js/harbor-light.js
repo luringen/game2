@@ -196,6 +196,6 @@ export function keyLight(s,x,y,t){
     consider(u,v,86,i%2?"#cd80ff":"#35ffec",1.24);
   }
   const k=Math.min(.93,power*1.6),mix=k/(sum||1),moon=1-k;
-  return {x:.52*moon+dx*mix,y:-.86*moon+dy*mix,power:k,
+  return {x:-.52*moon+dx*mix,y:-.86*moon+dy*mix,power:k,
     red:123*moon+red*mix,green:183*moon+green*mix,blue:255*moon+blue*mix};
 }

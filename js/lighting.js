@@ -4,6 +4,7 @@ import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
 const warlordTurn={aimRate:30,turnLimit:18};
+const stormCastTurn={aimRate:51,turnLimit:34};
 import {DM_X,DM_CENTER,DM_PLATFORMS,DM_LANDING,DM_BASTIONS,DM_PACKS,DM_W,DM_H} from "./map.js";
 import {lantern} from "./shipyard.js";
 import {templeLight} from "./temple.js";
@@ -314,6 +315,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
       f.beamAt=f.beamRelease=undefined;
       f.archonFacing=a;
+      f.stormStep=null;
       f.restFade=null;
       f.archonRest=f.legYaw=f.reverseStep=0;
     }
@@ -390,18 +392,43 @@ export function animateCrew(f,dt,time,zoom=.8){
   const x=d?dx/d:0,y=d?dy/d:0;
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
+  const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
   if(tempest){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
-    const heading=moving?Math.atan2(dy/.484,dx):aim;
-    f.archonFacing=followAim(f.archonFacing??heading,heading,dt,turning);
+    let heading=moving?Math.atan2(dy/.484,dx):aim;
+    let response=turning;
+    if(harbor){
+      // The torso can track a cast independently of the feet. Ignore tiny
+      // residual braking velocities and keep a burst on a single heading.
+      const step=f.stormStep??={axis:heading,plants:[],lastMove:-10};
+      if(d>dt*12){
+        step.lastMove=time;
+        step.axis=followAim(step.axis,Math.atan2(dy/.484,dx),dt,gaitConfig);
+      }
+      const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32;
+      const target=aim??a;
+      heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
+      if(casting)response=stormCastTurn;
+      step.scale=scale;
+    }else f.stormStep=null;
+    f.archonFacing=followAim(f.archonFacing??heading,heading,dt,response);
+    if(harbor){
+      const step=f.stormStep;
+      const gap=f.archonFacing-heading;
+      // Let the shoulders lead a snap cast, then give the turn back to the
+      // pelvis. The reticle and the server never use this visual correction.
+      const lead=Math.max(-.84,Math.min(.84,Math.atan2(Math.sin(gap),Math.cos(gap))));
+      const desired=response===stormCastTurn?lead:0;
+      const k=-Math.expm1(-dt*(desired?66:34));
+      step.lead=(step.lead||0)+(desired-(step.lead||0))*k;
+    }
   }
   const facing=tempest?f.archonFacing:f.visualAim;
   const c=Math.cos(facing),s=Math.sin(facing);
   // Meshy in-place cycles travel a different distance under each boot.
   // Use the same model-to-world scale as drawCharacter, including zoom.
   const king=f.look?.key==="king";
-  const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
   // Voidstorm's left toe travels .58 units over running frames 6..9
   // and .79 over walking frames 10..22.
   const length=ember?scale*profiles.ember.bodyScale*(1.72+1.79*f.runWeight):
@@ -415,7 +442,14 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(rogue||ember){
+    if(tempest&&harbor){
+      // A single, forward-running phase drives both legs. Retarget the
+      // foot paths in pelvis space instead of crossfading opposite knees.
+      const step=f.stormStep,angle=facing-step.axis;
+      step.length=length;
+      f.legYaw=approach(f.legYaw,Math.asin(.78*Math.sin(angle)));
+      f.reverseStep=0;
+    }else if(rogue||ember){
       if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
       const sign=f.reverseStep?-1:1;
       const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));

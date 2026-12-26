@@ -116,6 +116,23 @@ async function loadSheet([name,grid]){
       sprites.push([image,cols[i-1]+1,rows[j-1]+1,cols[i]-cols[i-1]-2,rows[j]-rows[j-1]-2]);
     }
 }
+// Build one small mip per painted prop. Blend the broad pigment shapes
+// back through the original alpha so fine leaf silhouettes stay crisp.
+function wash(sheet,ids){
+  for(const id of ids){
+    const cell=atlas[sheet][id],w=cell[3],h=cell[4];
+    const tile=document.createElement("canvas"),mip=document.createElement("canvas");
+    tile.width=w;tile.height=h;
+    mip.width=Math.ceil(w/8);mip.height=Math.ceil(h/8);
+    const pen=tile.getContext("2d"),broad=mip.getContext("2d");
+    broad.imageSmoothingQuality="high";
+    broad.drawImage(...cell,0,0,mip.width,mip.height);
+    pen.drawImage(...cell,0,0,w,h);
+    pen.globalCompositeOperation="source-atop";pen.globalAlpha=.37;
+    pen.drawImage(mip,0,0,w,h);
+    atlas[sheet][id]=[tile,0,0,w,h];
+  }
+}
 export function loadScenery(){
   const entries=Object.entries(sheets);
   const fallback=()=>Promise.all(entries.filter(([,grid])=>grid===crewGrid).map(loadSheet));
@@ -142,6 +159,9 @@ export function loadScenery(){
       ink.putImageData(pixels,0,0);
       atlas.moongrove[i]=[tile,0,0,tile.width,tile.height];
     }
+    wash("cursed-isle",[0,1,2,3,4,5,7]);
+    wash("moongrove",[0,1,2]);
+    wash("isle-crags",[0,1,2,3,4,5]);
     ready=true;
   }).catch(error=>{
     pending=null;console.warn("Harbor artwork unavailable",error);

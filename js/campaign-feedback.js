@@ -181,7 +181,7 @@ export function battleText(c,g,legacyLabels=true){
     c.fillStyle=item.color;
     c.strokeText(item.text,x,y);c.fillText(item.text,x,y);
     if(item.second){
-      c.fillStyle="#7dffec";c.font="bold 16px Arial,sans-serif";
+      c.fillStyle="#7dffec";c.font="bold 19px Arial,sans-serif";
       c.strokeText(item.second,x,y+21);c.fillText(item.second,x,y+21);
     }
   }
@@ -205,9 +205,12 @@ export function bounty(g,f,m){
     if((paid.get(m.target)??-1)>=m.spawn)return;
     paid.set(m.target,m.spawn);
   }
+  // The interpolation clock can be one tick behind the confirmed hit.
+  const actor=g.harborActors?.get(m.target);
+  const origin=actor?.lethalAt!=null&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)?actor:m;
   if(m.gold||m.gems||m.bonus){
     const flights=f.lootFlights??=[];
-    flights.push({x:m.x,y:m.y,at:g.time,gold:m.gold,gems:m.gems,bonus:m.bonus,revision:g.port.revision});
+    flights.push({x:origin.x,y:origin.y,at:g.time,gold:m.gold,gems:m.gems,bonus:m.bonus,revision:g.port.revision});
     if(flights.length>24)flights.shift();
   }
   if(m.gold>0){
@@ -216,11 +219,11 @@ export function bounty(g,f,m){
   }
   if(!f.isPlayer)return;
   if(m.gems||m.xp){
-    const entry=caption(g,m,"loot",.95);
+    const entry=caption(g,origin,"loot",1.08);
     entry.gems+=m.gems||0;entry.xp+=m.xp||0;
     const xp=entry.xp?"+"+entry.xp+" XP":"";
     entry.text=entry.gems?"+"+entry.gems+" ♦":xp;entry.second=entry.gems?xp:"";
-    entry.color=entry.gems?"#8bd3ff":"#7dffec";entry.size=16;
+    entry.color=entry.gems?"#8bd3ff":"#7dffec";entry.size=19;
   }
   sfx.feedback("fallen");
 }
@@ -231,6 +234,7 @@ export function campaignImpact(g,f,m){
     trailDamage(actor,m.hp,g.time);
     actor.confirmedHp=m.hp;
     actor.hurt=g.time;
+    if(m.lethal)actor.lethalAt=g.time;
     actor.hitAngle=m.a;
     actor.heavy=m.heavy||m.lethal;
     actor.critical=m.crit;

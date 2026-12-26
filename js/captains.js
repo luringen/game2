@@ -74,6 +74,7 @@ in float tideWeight;
 uniform bool materials,blood,phased;
 uniform float surge;
 uniform int tempestForm;
+uniform bool stormField;
 uniform float stormRush;
 uniform float shadowform;
 uniform vec2 spectral;
@@ -94,7 +95,7 @@ void main(){
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
-  vec3 base=texture(skinMap,tex,portrait?-.52:-.38).rgb;
+  vec3 base=texture(skinMap,tex,stormField?.17:portrait?-.52:-.38).rgb;
   if(materials){
     // Reconstruct tangent space from UV derivatives, including mirrored islands.
     vec3 dp=dFdx(world),dq=dFdy(world);
@@ -103,7 +104,7 @@ void main(){
     vec3 T=a*du.x+b*dv.x,B=a*du.y+b*dv.y;
     float scale=inversesqrt(max(1.e-12,max(dot(T,T),dot(B,B))));
     vec3 detail=texture(normalMap,tex,portrait?.32:0.).xyz*2.-1.;
-    N=normalize(N+(portrait?.43:.55)*scale*(T*detail.x-B*detail.y));
+    N=normalize(N+(stormField?.24:portrait?.43:.55)*scale*(T*detail.x-B*detail.y));
   }
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
   float rim=pow(1.-abs(N.z),2.);
@@ -167,7 +168,28 @@ void main(){
                          :vec3(.89,.95,1.)*value*(.81+.50*diffuse)+.06*glint;
     lit=mix(lit,strands,hair);
     float fresnel=rim*(.65+.35*N.y);
-    lit+=vec3(.06,.21,.53)*fresnel*(.66+.48*steel+.5*light.y);
+    if(stormField){
+      // Broad warm key, cool bounce, and a roughness-bounded GGX lobe.
+      // Work with the same view-space sun as the Tidebound instance pass.
+      vec3 L=normalize(vec3(-.48,.78,.62)),V=vec3(0.,0.,1.);
+      vec3 H=normalize(L+V);
+      float nl=dot(N,L),nv=max(.06,N.z),nh=max(0.,dot(N,H));
+      float rough=clamp(.65*rm.x+.36+.14*(1.-steel),.51,.91);
+      float a2=rough*rough*rough*rough,k=.125*(rough+1.)*(rough+1.);
+      float den=nh*nh*(a2-1.)+1.;
+      float disc=a2/(3.14159*den*den);
+      float vis=.25/(mix(nv,1.,k)*mix(max(0.,nl),1.,k));
+      vec3 F0=mix(vec3(.032),vec3(.35,.39,.45),steel);
+      vec3 F=F0+(1.-F0)*pow(1.-dot(V,H),5.);
+      vec3 mat=mix(navy,vec3(.72,.83,.94)*(.083+.9*value),steel);
+      mat=mix(mat,base*vec3(1.,.94,.89),flesh);
+      mat=mix(mat,vec3(.9,.95,1.)*value,hair);
+      float ao=.81+.12*smoothstep(-.86,.24,z)+.07*smoothstep(-.54,.07,N.y);
+      vec3 fill=vec3(.56,.64,.76)+vec3(.13,.092,.057)*max(0.,-N.y);
+      lit=mat*ao*(fill+vec3(.81,.72,.59)*smoothstep(-.44,.88,nl));
+      lit+=min(vec3(.23),F*disc*vis*max(0.,nl))*(1.-hair*.75);
+      lit+=fresnel*vec3(.11,.23,.34)*(.52+.3*steel+.18*light.y);
+    }else lit+=vec3(.06,.21,.53)*fresnel*(.66+.48*steel+.5*light.y);
     float ink=smoothstep(.23,.51,base.b-base.g)*smoothstep(.36,.78,base.b);
     float crystal=smoothstep(.36,.76,base.b)*smoothstep(.18,.50,base.r-base.g);
     // Narrow sockets in the original head mesh. A broader blue penumbra
@@ -180,7 +202,7 @@ void main(){
     float pulse=.85+.14*sin(4.5*t-7.*z)+.58*light.y;
     vec3 charge=tempestForm==2?vec3(.006,.44,1.52):tempestForm==3?vec3(.024,.68,1.2):vec3(.028,.51,1.54);
     lit=mix(lit,navy*.46,rune);
-    lit+=rune*(portrait?.69:1.)*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
+    lit+=rune*(stormField?.41:portrait?.69:1.)*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
     lit+=eyes*vec3(.04,1.22,3.8)*pulse+sqrt(eyes)*vec3(0.,.16,.65);
     lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x);
     // A band of ionised edge light races from the boots to the guards.
@@ -342,7 +364,7 @@ void main(){
     vec3 ruby=vec3(.055,.058,.06)*(.47+1.42*cut)+vec3(.08,.084,.085)*max(0.,-N.y);
     lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
   }
-  if(portrait)lit=paintLight(lit,N,rm,key,rim);
+  if(portrait&&!stormField)lit=paintLight(lit,N,rm,key,rim);
   else if(harborTint.b>0.){
     // Chart Y points down, view-space normals point up. Light the cloth,
     // polished edges and silhouette before any ability overrides.
@@ -497,6 +519,7 @@ export async function makeCaptain(hero,game){
   const veil=profile.rogue&&gl.getUniformLocation(program,"veil");
   const storm=gl.getUniformLocation(program,"storm");
   const formLocation=gl.getUniformLocation(program,"tempestForm");
+  const fieldLocation=gl.getUniformLocation(program,"stormField");
   const stormRush=current&&gl.getUniformLocation(program,"stormRush");
   const materials=gl.getUniformLocation(program,"materials");
   const previewRim=gl.getUniformLocation(program,"previewRim");
@@ -582,6 +605,7 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(light,flash||0,power);
       if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
       if(form){
+        gl.uniform1i(fieldLocation,!!f.hero?.harbor);
         gl.uniform1i(formLocation,form.id);
         gl.uniform1f(stormRush,motion.rush*(game.calm?.35:1));
       }

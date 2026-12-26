@@ -31,10 +31,14 @@ void main(){
   float depression=clamp(.25*(left+right+top+bottom)-l,-.12,.12);
   float leaf=smoothstep(.002,.09,c.g-max(c.r,c.b*.76));
   float lamp=smoothstep(.09,.47,c.r-c.b);
-  float key=clamp((bottom-top)*.22+(right-left)*.13,-.046,.046);
-  float cavity=clamp(depression*.53,-.043,.056);
+  // Suppress fine grain within a paint plane while retaining strong edges
+  // of masonry, leaves and lanterns. Reuse the four relief taps.
+  float flatness=1.-smoothstep(.055,.20,abs(top-bottom)+abs(right-left)+abs(depression));
+  c=max(vec3(.0),c+depression*flatness*(.62+.13*leaf)*(1.-lamp));
+  float key=clamp((bottom-top)*.13+(right-left)*.075,-.033,.033);
+  float cavity=clamp(depression*.28,-.028,.037);
   vec3 linearRGB=mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
-  vec3 night=mix(vec3(.64,.74,1.14),vec3(.94,1.,1.12),smoothstep(.04,.52,l));
+  vec3 night=mix(vec3(.73,.84,1.09),vec3(1.,1.025,1.06),smoothstep(.04,.52,l));
   vec3 pigment=mix(night,vec3(1.12,.97,.82),lamp);
   pigment*=mix(vec3(1.),vec3(.94,1.13,1.03),leaf);
   vec3 lit=linearRGB*pigment*(1.+(key-cavity)*(2.1-.91*lamp));

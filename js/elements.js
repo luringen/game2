@@ -18,7 +18,8 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
     const height=age<0&&!fire?182:385;
     fields.push({element,x,y,r,age,enemy:owner!==g.netId,a:0,seed,extent:184,
       frame:{x:184,y:height,width:368,height:height+182}});
-    light(x,y,fire?"#ff6218":"#3bbaff",age<0?.12+.47*(1+age)**2:1.55*(1-age/.59)**2,215);
+    const power=age<0?.12+.47*(1+age)**2:1.55*(1-age/.59)**2;
+    light(x,y,fire?"#ff6218":"#3bbaff",fire?power:power*.54,fire?215:181);
   }
   for(let [owner,slot,x,y,r,left,seed,nextX,nextY] of g.battle.zones||[]){
     if(slot==="twister"){
@@ -72,7 +73,7 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
     const a=f.hero.beamAim??f.visualAim;
     rays.push({element:"wrath",a,x:f.x,y:f.y,age,seed:(f.beamAt||0)%6.28,r:length,enemy:!f.isPlayer,
       frame:{x:42,y:82,width:length+125,height:164}});
-    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a),"#42afff",.78,176);
+    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a),"#42afff",.5,148);
   }
   for(const data of g.battle.shots||[]){
     const bolt=data[2]==="jarl"&&data[3]==="r",soul=data[2]==="wick"&&data[3]==="buck";

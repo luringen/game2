@@ -385,7 +385,7 @@ export class Game {
 
   get combatZoom(){
     // Fit a full clearing and both exits on a landscape Campaign screen.
-    if(this.port?.phase==="islands")return this.input.touch ? .67 : .59;
+    if(this.port?.phase==="islands")return this.input.touch ? .67 : this.player?.look.key==="jarl" ? .65 : .59;
     return this.phase==="play"&&!(this.port&&this.phaseName==="ready") ? .8 : 1;
   }
 
@@ -420,7 +420,7 @@ export class Game {
   }
 
   get pitchScale(){
-    if(this.port?.phase==="islands")return .93;
+    if(this.port?.phase==="islands")return !this.input.touch&&this.player?.look.key==="jarl"?.88:.93;
     return !this.input.touch&&(this.grounded||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
   }
 

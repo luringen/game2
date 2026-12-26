@@ -34,31 +34,51 @@ void main(){
   float t=slot.w,stepPhase=motion.x,run=motion.y,attack=motion.z,fall=motion.w;
   float arm=paint.z/255.,side=sign(p.x);
   float leg=(1.-arm)*(1.-smoothstep(.17,.43,p.z));
-  float bob=sin(t)*.018;
+  float heavy=model==4?1.:0.,torso=smoothstep(.22,.74,p.z);
+  float bob=sin(t)*(.016+.009*heavy);
+  float breath=sin(t-.62)*(.031+.009*heavy)*(1.-run);
+  p.y-=breath*torso*(1.-smoothstep(.76,.97,p.z));
+  p.x+=.018*torso*sin(t*.71)*(1.-run);
   if(model==1){
     // Wisp floats with its trident held high. Cloth trails behind the hood.
     p.z+=.048+.036*sin(t)+run*.025*sin(stepPhase);
     p.y+=leg*(.096*run+.044*sin(t*1.6+p.z*6.));
     p.x+=leg*.032*cos(t+p.z*7.);
   }else{
-    float stride=side*run*sin(stepPhase);
-    float gait=model==3?.09:model==4?.105:.135;
-    p.y+=stride*gait*(arm*.54-leg);
-    p.z+=leg*max(0.,cos(stepPhase)*side)*run*.078;
-    p.z+=run*.025*abs(sin(stepPhase))*smoothstep(.06,.32,p.z);
+    // A nearly linear support stroke and a fast, eased return. Distances
+    // are derived from crew stride / drawn height, in rest-mesh units.
+    float u=fract(stepPhase/6.2831853+(side<0.?.5:0.));
+    float flight=clamp((u-.41)/.59,0.,1.);
+    float stride=clamp(u/.41,0.,1.)-smoothstep(0.,1.,flight)-.5;
+    float span=model==3?.397:model==4?.399:model==0?.506:.425;
+    float lift=sin(3.14159*flight);
+    p.y+=run*stride*span*(leg-.42*arm);
+    p.z+=leg*lift*lift*run*(.105-.033*heavy);
+    p.z+=run*(.021-.006*heavy)*cos(2.*stepPhase+1.22)*smoothstep(.06,.32,p.z);
+    p.x+=run*sin(stepPhase+.3)*.035*smoothstep(.08,.38,p.z);
   }
+  // Lead with the hips, counter-rotate the chest and draw the blade back.
+  float twist=.14*run*sin(stepPhase-.49)*(1.-2.*torso)
+              +torso*(.032*sin(.79*t)-attack*(model==3?.36:.18));
+  mat2 twistQ=rot(twist);
+  p.xy=twistQ*p.xy;n.xy=twistQ*n.xy;
+  mat2 bank=rot(.16*light.w*torso);
+  p.xz=bank*p.xz;n.xz=bank*n.xz;
   p.z+=bob*smoothstep(.04,.55,p.z);
   // Bend around the shoulder on the same timeline as windup and contact.
-  float bend=arm*(.055*sin(t+side)-attack*(model==3?.80:.61));
+  float bend=arm*(.055*sin(t+side)+side*.13*run*sin(stepPhase-.5)-attack*(model==3?1.01:.74));
   mat2 swing=rot(bend);
   p.yz=swing*(p.yz-vec2(0.,.61))+vec2(0.,.61);n.yz=swing*n.yz;
   p.x-=side*arm*attack*(model==3?.101:.045);
   float upper=smoothstep(.16,.68,p.z);
   p.y-=upper*(.095*run+attack*(model==0?-.077:.095));
   p.z-=abs(attack)*upper*.057;
-  mat2 lean=rot(1.47*fall+outfit.w*.21);
+  float buckle=sin(fall*3.14159);
+  p.z-=.16*buckle*upper;
+  p.x+=.14*fall*upper*sin(t*.71);
+  mat2 lean=rot(1.33*fall-outfit.w*.24*upper);
   p.yz=lean*p.yz;n.yz=lean*n.yz;
-  p.z-=.16*fall;
+  p.z-=.055*fall;
   // Rest pose looks down -Y in Blender, positive chart Y goes south.
   mat2 turn=rot(1.57079633-slot.z);
   p.xy=turn*p.xy;n.xy=turn*n.xy;
@@ -92,8 +112,8 @@ void main(){
   float shine=max(0.,dot(n,normalize(L+vec3(0.,0.,1.))));
   vec3 lit=base*(vec3(.39,.44,.58)+vec3(.83,.74,.62)*key);
   lit+=fill*(.1+.19*rim)*(.26+base);
-  lit+=pow(shine,20.)*mix(vec3(.16,.15,.19),vec3(.84,.72,.57),metal);
-  lit+=rim*(.36+.32*n.y)*glint+.2*metal*max(0.,-n.y);
+  lit+=pow(shine,14.)*mix(vec3(.10,.10,.13),vec3(.52,.46,.39),metal);
+  lit+=rim*(.27+.23*n.y)*glint+.13*metal*max(0.,-n.y);
   lit*=cavity*cavity*.73+.27;
   lit*=.86+.095*max(0.,n.y);
   lit*=1.-.44*smoothstep(.71,.99,rim);
@@ -175,12 +195,12 @@ export function loadTidebound(fallback){
             const hurt=g.calm?0:Math.max(0,1-(g.time-f.hurt)/.17);
             const fall=f.fell==null?0:Math.min(1,Math.max(0,g.time-Math.max(f.fell,f.holdUntil??0))/campaign.effects.death);
             const held=f.holdUntil>g.time;
-            const t=held?f.hurt:g.time;
-            const sway=g.calm?0:t*(i===4?2.45:3.72)+6.28*f.seed;
+            const t=f.fell??(held?f.hurt:g.time);
+            const sway=g.calm?0:t*(i===4?2.45:3.72)*(.89+.22*f.seed)+6.28*f.seed;
             const pose=held&&f.freezePose?f.freezePose:[f.step*6.283,f.run,f.swing];
             if(!held)f.freezePose=pose;
-            instances.set([x,y,f.angle,sway,...pose,fall*fall*(3-2*fall),...f.skin.tint,hurt,
-              (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,0],offset);
+            instances.set([x,y,f.meshAngle??f.angle,sway,...pose,fall*fall*(3-2*fall),...f.skin.tint,hurt,
+              (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,f.bank||0],offset);
             offset+=16;cursor++;
             f.tile={x:x*cell,y:canvas.height-(y+1)*cell,cell,zoom,canvas,mask};
           }
@@ -215,7 +235,7 @@ export function drawTide(c,f,height,shadow=false){
   c.translate(0,height*.17);
   if(shadow){
     const l=f.light;
-    c.transform(1,0,.53*(l?.x??.48),.36*(l?.y??-.85),0,0);
+    c.transform(1,0,.53*(l?.x??-.48),.36*(l?.y??-.85),0,0);
     c.drawImage(mask,x/4,y/4,cell/4,cell/4,-size*.5,top,size,size);
   }else c.drawImage(canvas,x,y,cell,cell,-size*.5,top,size,size);
   c.restore();

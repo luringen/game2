@@ -81,7 +81,14 @@ heard.length=0;
   for(const look of Object.keys(kits)){
     const f={id:5,isPlayer:true,look:{key:look}};
     const kind=look==="wraith"?"wraithCast":look==="rift"?"riftCast":"cast";
-    heroEvent({...g,fighters:[f]},{id:5,kind,look,slot:"a",n:1,a:0});
+    const match={...g,fighters:[f]};
+    heroEvent(match,{id:5,kind,look,slot:"a",n:1,a:0,duration:kind==="riftCast"?2:undefined});
+    if(kind==="riftCast"){
+      // The hammer sound follows its two-second wind-up, unlike a bolt.
+      assert.deepEqual(heard,[]);
+      match.time+=1.82;
+      controls(match,f,()=>false,false,null,{},false);
+    }
     const expected=look==="ember"?["fireball",undefined]:look==="rift"?["playEffect","swing-1"]:["pulse",kits.wick.hz,.09,.11];
     assert.deepEqual(heard,[expected],look);
     heard.length=0;
@@ -89,7 +96,7 @@ heard.length=0;
   sfx.pulse=pulse;
 }
 const update=wrath=>syncHero(g,player,{id:1,look:"jarl",x:10,y:12,hp:116,
-  hero:{cap:116,wrath,dash:[],thunder:0}},"play");
+  hero:{cap:116,wrath,dash:[],cds:[0],thunder:0}},"play");
 update(2.78);
 update(2.73);
 assert.deepEqual([player.x,player.y],[10,12]);
@@ -101,13 +108,21 @@ console.log("Tempest hands, local-only sounds, steering lock and interruption OK
 // Only accepted local casts make sound. Neither a damage tick nor an
 // additional player crossing the perimeter should replay the cast.
 heard.length=0;
+const impact=sfx.impact;
+sfx.impact=()=>heard.push(["impact","contact"]);
 for(const f of [remote,player]){
   f.look={key:"rift"};
   const swings=[];
   for(const slot of ["a","a","a","a","s","q","e","r","move"]){
-    const swing=slot==="a"?swings.length:0,duration=swing===3?.34:.18;
-    for(const kind of ["riftCast","riftHit"])heroEvent(g,{kind,slot,id:f.id,look:"rift",x:0,y:0,a:0,swing,duration});
-    if(swing===3)assert.equal(f.riftCast.duration,.34);
+    const swing=slot==="a"?swings.length:0,duration=slot==="a"?2:.18;
+    const cast={slot,id:f.id,look:"rift",x:0,y:0,a:0,swing,duration};
+    heroEvent(g,{...cast,kind:"riftCast"});
+    if(slot==="a"&&f.isPlayer){
+      assert.equal(f.riftCast.duration,2);
+      const match={...g,time:g.time+1.82,screenToWorld:()=>({x:0,y:0})};
+      controls(match,f,()=>false,false,null,{},false);
+    }
+    heroEvent(g,{...cast,kind:"riftHit"});
     swings.push(f.riftCast.swing);
   }
   assert.deepEqual(swings,[0,1,2,3,0,0,0,0,0]);
@@ -116,7 +131,8 @@ for(const f of [remote,player]){
   if(!f.isPlayer)assert.deepEqual(heard,[]);
 }
 sfx.dodge("rift");
-assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","swing-2","swing-3","swing-1","shockwave",
+sfx.impact=impact;
+assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","contact","swing-2","contact","swing-3","contact","swing-1","contact","shockwave",
   "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison","veil-step"]);
 const sent=[];
 g.net={send:msg=>sent.push(msg)};
