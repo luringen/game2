@@ -73,6 +73,40 @@ for(const fps of [30,60,90,120,144,240]){
   assert.ok(Math.abs(f.footY)<.001&&f.gait<.001);
 }
 
+// Campaign framing stays fixed while aiming, reversing, stopping and dashing.
+for(const fps of [30,60,144,240]){
+  for(const key of ["jarl","king"]){
+    const player={x:1000,y:1000,look:{key}};
+    const mouse={cssX:0,cssY:0};
+    const game={player,cssW:1440,cssH:810,input:{mouse},port:{phase:"islands"}};
+    const dt=1/fps;
+    follow(game,dt);
+    const cam=game.camera;
+    for(const dir of [1,-1,0]){
+      for(let i=0;i<fps;i++){
+        mouse.cssX=i%2?0:game.cssW;
+        mouse.cssY=i%2?0:game.cssH;
+        player.x+=dir*movement.player.speed*dt;
+        follow(game,dt);
+        assert.equal(cam.leadX,0);
+        assert.equal(cam.leadY,-game.cssH*movement.camera.elevation);
+        assert.ok(Math.abs(player.x-cam.x)<6);
+      }
+    }
+    assert.ok(Math.abs(player.x-cam.x)<1e-6);
+    player.dodgeT=.1;
+    player.y+=60;
+    follow(game,dt);
+    assert.ok(Math.abs(player.y-cam.y)<=8);
+    player.y+=500;
+    follow(game,dt);
+    assert.equal(player.y,cam.y);
+    game.port=null;
+    follow(game,dt);
+    assert.ok(cam.leadX<0,"Outside Campaign the camera still leads the cursor");
+  }
+}
+
 for(const fps of [60,90,144,240]){
   const dt=1/fps;
   // Groundbreaker must cover the approved segment without moving the hitbox.

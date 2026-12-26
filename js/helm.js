@@ -38,26 +38,17 @@ export function follow(g,dt){
   const f=g.phaseName==="triumph"?g.fighters.find(p=>p.monster):(g.chase&&g.watching)||g.player;
   if(!f)return;
   const cam=g.camera??={x:f.x,y:f.y,leadX:0,leadY:0};
-  const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
-  const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
-  const gain=Math.min(1,Math.hypot(x,y)/140)*camera.lookAhead;
-  const k=1-Math.exp(-dt*camera.lead);
-  // Show more of the far bank above the player. Keep the chart projection,
-  // sprite proportions and cursor transform identical to the actual map.
-  const elevation=g.port?.phase==="islands"&&!disabled?g.cssH*camera.elevation:0;
-  if(g.port?.phase==="islands"&&f.look?.key==="jarl"&&!disabled){
-    // Critically damp only the look-ahead. Moving the cursor across a
-    // target no longer kicks the camera, and centre tracking is unchanged.
-    const omega=2*camera.lead,decay=Math.exp(-omega*dt);
-    const dx=cam.leadX-x*gain,dy=cam.leadY-y*gain+elevation;
-    const vx=(cam.panX||0)+omega*dx,vy=(cam.panY||0)+omega*dy;
-    cam.leadX=x*gain+(dx+vx*dt)*decay;
-    cam.leadY=y*gain-elevation+(dy+vy*dt)*decay;
-    cam.panX=((cam.panX||0)-omega*vx*dt)*decay;
-    cam.panY=((cam.panY||0)-omega*vy*dt)*decay;
+  const campaign=g.port?.phase==="islands";
+  if(campaign){
+    // Keep the hero's upper body near centre even when aiming at the screen edge.
+    cam.leadX=0;
+    cam.leadY=g.calm||g.input.touch?0:-g.cssH*camera.elevation;
   }else{
-    cam.panX=cam.panY=0;
-    cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-elevation-cam.leadY)*k;
+    const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
+    const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
+    const gain=Math.min(1,Math.hypot(x,y)/140)*camera.lookAhead;
+    const k=1-Math.exp(-dt*camera.lead);
+    cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
   }
   if(f.riseView&&!g.calm){
     // Ease the camera across the gap while the body is still below deck.
@@ -67,10 +58,14 @@ export function follow(g,dt){
     if(u===1)f.riseView=null;
     return;
   }
-  const rate=1-Math.exp(-dt*(f.respawn?camera.revive:f.grapple||f.dodgeT?camera.dash:camera.follow));
+  const anchored=campaign&&!f.respawn;
+  const tracking=anchored?camera.campaignFollow:
+    f.respawn?camera.revive:f.grapple||f.dodgeT?camera.dash:camera.follow;
+  const maxLag=anchored?camera.campaignMaxLag:camera.maxLag;
+  const rate=1-Math.exp(-dt*tracking);
   const focus=f.leap||f;
   const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);
-  const a=dist>300||g.calm?1:Math.max(rate,1-camera.maxLag/(dist||1));
+  const a=dist>300||g.calm?1:Math.max(rate,1-maxLag/(dist||1));
   cam.x+=(focus.x-cam.x)*a;cam.y+=(focus.y-cam.y)*a;
 }
 
