@@ -525,7 +525,8 @@ class Arena:
         # A blink can cross cover, but never end inside it or in the sea.
         while d>0:
             point=arcana.point(pos(p),a,d)
-            if self.valid_gate(*point):return point
+            if self.valid_gate(*point) and not (self.port and self.port.crosses_cliff(pos(p),point)):
+                return point
             d-=10
 
     def recast_step(self,p,a,d):
@@ -1217,7 +1218,7 @@ class Arena:
                     self.sonic_burst(b)
                     return False
                 continue
-            if b["slot"]!="r" and self.blocked(x,y,5):
+            if (b["slot"]!="r" or (self.port and not self.port.boarded)) and self.blocked(x,y,5):
                 if not self.port and not self.practice and self.room["mode"]=="dm" and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):

@@ -159,7 +159,7 @@ export function nightAir(c,t,visible,detail){
     for(let i=0;i<2;i++){
       const u=(phase+i*.5)%1;
       const dx=(u-.5)*w*1.14,dy=7*cos(2*PI*u+x)+i*10-7;
-      c.globalAlpha=.73*sin(PI*u)**2;
+      c.globalAlpha=.28*sin(PI*u)**2;
       c.drawImage(breeze,dx-w*.48,dy-w*.17,w,.34*w);
     }
     if(detail>1)for(let i=0;i<15;i++){

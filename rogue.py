@@ -78,6 +78,7 @@ def cast(sim,p,slot,a,d):
     if slot=="e" and (clone:=p.get("double")):
         dest=xy(clone)
         if not sim.valid_gate(*dest) or sim.magic.crossed(origin,dest,19):return
+        if sim.port and sim.port.crosses_cliff(origin,dest):return
         expire(sim,p)
         blink(sim,p,"e",dest,a)
         return

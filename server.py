@@ -389,6 +389,8 @@ def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
 
 def room_blocked(room,x,y,r):
+    if room.get("portgame") and not room["portgame"].boarded and r<=20:
+        return any(circle_hits(x,y,r,b) for b in harbor.forest_cells.get((x//512,y//512),()))
     if room["mode"]=="pit" and outside_pit(x,y,r):return True
     if room["mode"]=="deck" and ship_contact(x,y,r):return True
     if room["mode"]=="dm" and outside_hull(x,y,r):return True
@@ -1402,7 +1404,7 @@ async def on_state(room, player, msg):
         if heroes.flying(player,now):
             if room.get("portgame"):
                 steps=max(1,math.ceil(d/6))
-                if any(not room["portgame"].dry(old[0]+(player["x"]-old[0])*i/steps,
+                if room["portgame"].crosses_cliff(old,position(player)) or any(not room["portgame"].dry(old[0]+(player["x"]-old[0])*i/steps,
                                       old[1]+(player["y"]-old[1])*i/steps) for i in range(1,steps+1)):
                     player["x"],player["y"]=old
             elif room["mode"]=="deck" and off_ship(*position(player),RADIUS):

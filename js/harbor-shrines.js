@@ -6,16 +6,12 @@ const hot=["#a3fffa","#f3cfff"];
 
 export function altar(c,x,y,variant,pool){
   pool(c,x,y+5,73,41,"#050919ed");
-  if(!variant){
-    for(const dir of [-1,1]){
-      paint(c,"grove",6,x+dir*37,y-16,25,34,dir>0);
-    }
-  }
+  paint(c,"cursed-isle",6,x,y-8,78,79);
   c.save();
   if(variant)c.filter="hue-rotate(95deg) saturate(.72)";
-  paint(c,"grove",8,x,y+40,128,90);
+  paint(c,"grove",8,x,y+34,108,77);
   c.restore();
-  c.save();c.translate(x,y-5.5);c.scale(1,.63);
+  c.save();c.translate(x,y-5.5);c.scale(.79,.49);
   const stone=c.createRadialGradient(0,0,1,0,0,36);
   stone.addColorStop(0,variant?"#42236c":"#085356");
   stone.addColorStop(.85,variant?"#180f39":"#052e34");
@@ -42,7 +38,22 @@ export function current(c,x,y,variant,t,pool,detail){
   c.globalCompositeOperation="lighter";
   pool(c,x,y-4,86+pulse*5,50,tone+"36");
   pool(c,x,y+18,51,26,tone+"27");
-  c.translate(x,y-5.5);c.scale(1,.63);
+  c.save();
+  c.translate(x,y-35);c.scale(1,1.15);
+  pool(c,0,0,31+pulse,35,tone+"77");
+  c.lineCap="round";
+  for(let i=0;i<2;i++){
+    const p=new Path2D();
+    for(let j=0;j<=46;j++){
+      const f=j/46,a=i*PI+f*5.7-t*1.6;
+      const r=1+(17+pulse)*f;
+      p.lineTo(r*cos(a),r*sin(a));
+    }
+    c.lineWidth=4;c.strokeStyle=tone+"42";c.stroke(p);
+    c.lineWidth=1.1;c.strokeStyle=tip+"b0";c.stroke(p);
+  }
+  c.restore();
+  c.translate(x,y-5.5);c.scale(.79,.49);
   pool(c,0,0,36,36,tone+"64");
   if(!variant){
     c.lineJoin="round";

@@ -1,4 +1,4 @@
-import {loadScenery,paint} from "./harbor-sprites.js";
+import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
@@ -25,7 +25,10 @@ export function dry(g,x,y){
       const [u,v]=poly[i],[a,b]=poly[j];
       if((v>y)!==(b>y)&&x<u+(y-v)*(a-u)/(b-v))inside=!inside;
     }
-    if(inside)land=!land; // The second land contour cuts out the central lake.
+    if(inside)land=true;
+  }
+  if(land&&!deck&&g.player?.hero?.storm>0){
+    for(const [a,b,w,h] of g.layout[7].cliffs)if(x>=a&&x<=a+w&&y>=b&&y<=b+h)return false;
   }
   return land;
 }
@@ -65,15 +68,19 @@ function chart(layout){
   c.scale(1/S,1/S);
   c.fillStyle="#082739";c.fillRect(0,0,layout[2],layout[5]);
   c.lineWidth=7*S;c.lineJoin=c.lineCap="round";
-  c.fillStyle="#40573d";c.fill(polygon(floor[0]));
-  c.fillStyle="#036369";c.fill(polygon(floor[1]));
-  c.strokeStyle="#ffe2b460";
+  c.fillStyle="#304959";c.fill(polygon(floor[0]));
+  c.strokeStyle="#a5cbce70";c.lineWidth=35*S;
   for(const path of world.routes){
     c.beginPath();for(const [x,y] of path)c.lineTo(x,y);c.stroke();
   }
+  c.fillStyle="#101e30";
+  for(const wall of layout[1])c.fillRect(...wall);
+  c.save();c.translate(...world.objective);c.scale(S,S);c.rotate(Math.PI/4);
+  c.fillStyle="#e4bc73";c.fillRect(-21,-21,42,42);
+  c.fillStyle="#123b4e";c.fillRect(-12,-12,24,24);c.restore();
   for(const {center:[x,y],kind} of world.camps){
     const boss=kind==="boss";
-    c.fillStyle=boss?"#f56145":"#f2cd88";
+    c.fillStyle=boss?"#f9945e":"#edd39a";
     c.beginPath();c.arc(x,y,(boss?27:13)*S,0,Math.PI*2);c.fill();
   }
   charts.set(layout,canvas);return canvas;
@@ -94,25 +101,29 @@ export function portHud(c,h,w,height){
   c.strokeStyle="#cf9957";c.lineWidth=2;c.strokeRect(0,0,span,high);
   const preview=big&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
-  if(!preview){
+  if(h.port.stage){
     c.save();c.scale(k,k);c.translate(...h.layout[4]);
-    if(h.port.stage){
-      c.scale(world.deckScale,world.deckScale);c.translate(-h.layout[4][0],-h.layout[4][1]);
-      c.fillStyle="#905133";c.fill(polygon(world.deck));
-    }else{
-      c.scale(world.scale,world.scale);
-      paint(c,"kraken",0,0,112,336,224);
-    }
+    c.scale(world.deckScale,world.deckScale);c.translate(-h.layout[4][0],-h.layout[4][1]);
+    c.fillStyle="#905133";c.fill(polygon(world.deck));
     c.restore();
+  }else for(const [i,[u,v]] of world.runes.entries()){
+    c.beginPath();c.arc(u*k,v*k,big?8:4,0,2*Math.PI);
+    c.fillStyle="#081326";c.fill();
+    c.strokeStyle=i%2?"#df91ff":"#37fff1";c.lineWidth=big?4:2;c.stroke();
+    if(big)caption(c,"F  →  "+["North","East","South","West"][world.links[i]],u*k,v*k+26,Math.min(14,span/44),c.strokeStyle);
   }
   const player=h.player,home=h.port.ships.find(s=>s.id===player.id);
   if(home&&h.port.stage===0){
     const [a,b]=ports[home.port];
-    caption(c,"Home",a*k,b*k-12,big?17:11);
+    if(big)caption(c,"Home",a*k,b*k-12,17);
+    else{
+      c.beginPath();c.arc(a*k,b*k,8,0,Math.PI*2);
+      c.lineWidth=1.5;c.strokeStyle="#ffe1a3";c.stroke();
+    }
   }
-  if(big)for(const camp of world.camps){
+  if(big&&!h.port.stage)for(const camp of world.camps){
     const [a,b]=camp.center;
-    caption(c,camp.difficulty+" · "+camp.name,a*k,b*k+11,Math.min(14,span/96),"#fff4d8");
+    caption(c,camp.difficulty+" · "+camp.name,a*k,b*k+11,Math.min(14,span/61),"#fff4d8");
   }
   for(const {chest:[u,v],color} of world.bases){
     const s=big?10:5;
@@ -121,7 +132,7 @@ export function portHud(c,h,w,height){
   const [cx,cy]=h.layout[4],factor=h.port.stage?world.deckScale:1;
   c.beginPath();c.arc((cx+(player.x-cx)*factor)*k,(cy+(player.y-cy)*factor)*k,big?7:4,0,Math.PI*2);
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
-  caption(c,big?"1 Small    2 Medium    3 Elite    4 Contested    5 Boss":"M  Chart     /     L  Lobby",span/2,high+20,big?15:13);
+  caption(c,big?"1 Crew     3 Elite     5 Boss      ·      F  Paired portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
   if(!big&&!h.port.stage){
     const camp=world.camps.find(({center:[a,b],size:[u,v]})=>Math.hypot((player.x-a)/u,(player.y-b)/v)<.52);
     if(camp)caption(c,camp.name+"  /  "+camp.kind,span/2,high+54,15);

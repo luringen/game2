@@ -1,36 +1,37 @@
-"""Campaign. Author the coastline, trails and clearings in chart
-coordinates. Both the client and the simulation receive the same world units.
+"""Campaign. All positions, including scenery footings, are authored once
+in chart coordinates. The server and chart receive the same world units.
 """
 from math import hypot, dist
-from random import Random, uniform, shuffle, choice, random
+from random import uniform, shuffle, choice, random
 import heroes
 from navigation import Navigation
 from ship_layout import SHIP_PLANES, SHIP_BASES, CABIN_COVER
 
-# The deck occupies its own play space during summons. The forest lagoon
-# stays impassable even while the camera transitions to the PvP encounter.
-SCALE=5
-DECK_SCALE=SCALE/20
+SCALE=5.4
+DECK_SCALE=.25
+MID=660
+
 def point(x,y):
     return round(x*SCALE),round(y*SCALE)
 
-SIZE,HEIGHT=point(1254,1254)
-CENTER=point(627,610)
+def offset(x,y):
+    return point(MID+x,MID+y)
+
+SIZE,HEIGHT=point(2*MID,2*MID)
+CENTER=offset(0,0)
 OX,OY=CENTER[0]-2800,CENTER[1]-670
 
-def outline(coords):
-    return [point(*p) for p in coords]
-
-FOREST=outline([(81,149),(152,78),(281,76),(375,96),(467,68),(632,98),
-    (760,69),(892,95),(975,71),(1114,81),(1174,137),(1160,251),(1203,368),
-    (1189,493),(1208,601),(1181,720),(1201,830),(1162,971),(1178,1086),
-    (1110,1140),(948,1150),(834,1126),(689,1154),(546,1130),(425,1154),
-    (290,1137),(155,1154),(75,1084),(90,990),(56,870),(72,744),(46,630),
-    (71,474),(52,355),(94,254)])
-LAKE=outline([(431,604),(457,550),(511,508),(561,476),(626,470),(690,478),
-    (757,509),(803,550),(823,616),(799,661),(746,708),(684,740),
-    (624,751),(561,742),(506,705),(454,661)])
-FLOOR=[FOREST,LAKE]
+# Mirror a single shore segment. The slight indents break up the skyline
+# without pinching the flanking paths or favouring any of the four homes.
+SHORE=[(0,-584),(89,-566),(115,-531),(152,-527),(161,-553),
+       (302,-552),(308,-526),(333,-524),(366,-513),(406,-539),(482,-548),
+       (534,-544),(548,-502),(544,-450),(569,-399),(564,-344),
+       (537,-307),(544,-281),(574,-254),(572,-158),(541,-126),
+       (536,-103),(575,-65)]
+FOREST=[offset(sx*x,sy*y) for sx,sy in ((1,1),(1,-1),(-1,-1),(-1,1))
+        for x,y in (SHORE if sx==sy else SHORE[::-1])]
+FLOOR=[FOREST]
+# The existing timed PvP encounter has its own independent collision plane.
 FLAGSHIP=[(round(OX+x+20*nx),round(OY+y+20*ny)) for x,y,nx,ny in SHIP_PLANES]
 DECK_WALLS=[(OX+x,OY+y,w,h) for x,y,w,h in CABIN_COVER]
 # Approximate the two circular statue footprints with narrow overlapping bands.
@@ -44,35 +45,27 @@ BASES=[]
 PORTS=[]
 CAMPS=[]
 ROUTES=[]
-RUNES=outline([(627,352),(910,610),(627,868),(344,610)])
+COVER=[]
+CLIFFS=[]
+RUNES=[offset(0,-508),offset(508,0),offset(0,508),offset(-508,0)]
+LINKS=(2,3,0,1)
+PORTAL_REACH=165
+PORTAL_WAIT=1.5
 
-def barrier(x,y,w,h):
-    WALLS.append((*point(x-w/2,y-h/2),*point(w,h)))
+def barrier(x,y,w,h,kind=None):
+    a,b=point(x-w/2,y-h/2)
+    u,v=point(x+w/2,y+h/2)
+    box=(a,b,u-a,v-b)
+    WALLS.append(box)
+    if kind:COVER.append((*point(x,y),*point(w,h),kind))
+    if kind=="cliff":CLIFFS.append(box)
+    return box
 
-# The back and flanks of each camp have a low stone wall. The two gaps on
-# the inner side admit both the lakeside and outer forest trails.
-for i,(name,color,x,y) in enumerate([
-        ("Violet Watch","#cd8aff",206,180),("Emerald Watch","#4de6a1",1048,180),
-        ("Crimson Watch","#ff6353",1048,1040),("Sapphire Watch","#4fbfff",206,1040)]):
-    dx=1 if i in (0,3) else -1
-    dy=1 if i<2 else -1
-    PORTS.append(point(x+dx*68,y+dy*29))
-    props=[]
-    for a,b,w in [(-79,-29,26),(-46,-52,40),(0,-58,46),(47,-51,38),
-                  (80,-30,23),(-92,0,22),(-79,31,26),(-45,52,36),(-5,58,32),(91,0,16)]:
-        u,v=x+a*dx,y+b*dy
-        props.append((*point(u,v),w*SCALE))
-        barrier(u,v,w,14)
-    BASES.append(dict(name=name,color=color,chest=point(x,y),walls=props,side=dx,approach=dy))
-    barrier(x,y,48,30)
-
-# Ranks run from the back to the front of the clearing. Leave open
-# space for dodges between the admiral and the melee screen.
+# The first two camps offer different approaches to the lanes. The
+# inner crew guards the short route to the compass. No random economy.
 FORMATIONS={
-    "small":("swabbie swabbie","raider gunner raider","swabbie swabbie"),
-    "medium":("raider gunner raider","swabbie swabbie","swabbie gunner swabbie"),
+    "small":("swabbie captain swabbie","raider gunner raider","swabbie swabbie"),
     "elite":("gunner captain gunner","raider swabbie raider","swabbie raider swabbie"),
-    "contested":("raider captain raider","gunner raider gunner","swabbie swabbie swabbie"),
     "boss":("gunner warden gunner","raider raider raider","swabbie swabbie swabbie swabbie"),
 }
 HEALTH={"swabbie":55,"raider":80,"gunner":64,"captain":144,"warden":360}
@@ -86,51 +79,107 @@ def inhabitants():
                        base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2,
                        state="idle",spawn=0)
 
-def camp(i,name,kind,x,y):
-    w,h=(178,134) if kind=="boss" else (160,120)
-    center=point(x,y)
-    corners=[point(x+u*w,y+v*h) for u,v in
-             [(-.48,-.26),(-.28,-.5),(.32,-.47),(.5,-.19),(.46,.29),(.24,.5),(-.35,.46),(-.5,.18)]]
-    # Break up the ranks without rolling new spawn points at every respawn.
-    scatter=Random(x*1254+y)
+
+def camp(i,name,kind,center,sx,sy):
+    # Local +v faces the open side of a camp, including the two side lanes.
+    side=kind=="elite"
+    w,h={"small":(228,148),"elite":(196,154),"boss":(208,144)}[kind]
+    x,y=center
+    def at(u,v):
+        du,dv=(v,u) if side else (u,v)
+        return offset(sx*(x-du),sy*(y-dv))
+    corners=[at(u*w,v*h) for u,v in
+             [(-.39,-.09),(-.22,-.43),(.22,-.43),(.39,-.09),(.39,.25),(.25,.5),(-.25,.5),(-.39,.25)]]
     spawns=[]
     roles=[]
     for row,line in enumerate(FORMATIONS[kind]):
         rank=line.split()
         for lane,role in enumerate(rank):
-            dx=(lane-(len(rank)-1)/2)*{2:54,3:46,4:36}[len(rank)]+scatter.randint(-7,7)
-            dy=(row-1)*(39 if kind=="boss" else 34)+scatter.randint(-7,7)
-            spawns.append(point(x+dx,y+dy*(1 if i<2 else -1)))
+            dx=(lane-(len(rank)-1)/2)*(36 if len(rank)==4 else 49)
+            dy=(row-1)*36+(4 if (lane+row)%2 else -3)
+            spawns.append(at(dx,dy))
             roles.append(role)
     CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,
-        center=center,size=point(w,h),boundary=corners,spawns=spawns,
-        difficulty=list(FORMATIONS).index(kind)+1,
-        aggro=h*SCALE*.61,leash=w*SCALE*.54,reset=w*SCALE*.64,
-        respawn=23,loot=["xp","coins"],mechanics=roles,
-        patrol=[point(x-w/4,y),point(x,y-h/4),point(x+w/4,y),point(x,y+h/4)]))
+        center=at(0,0),size=point(h,w) if side else point(w,h),boundary=corners,spawns=spawns,
+        difficulty={"small":1,"elite":3,"boss":5}[kind],
+        aggro=365 if kind!="boss" else 380,leash=440 if kind!="boss" else 480,
+        reset=520 if kind!="boss" else 570,respawn=23,loot=["xp","coins"],mechanics=roles,
+        patrol=[at(-w/4,0),at(0,-h/4),at(w/4,0),at(0,h/4)]))
 
-# Mirrored routes keep all four starting chests equally close to the first
-# two crews. Each quadrant has a third, heavier crew on the outer loop.
-for i,(deckhands,cutthroats,admiral) in enumerate([
-        ("Violet Mutiny","Black Sails","Admiral Vane"),
-        ("Bilge Rats","Green Corsairs","Admiral Keel"),
-        ("Red Knives","Blood Tide","Admiral Ash"),
-        ("Salt Dogs","Blue Marauders","Admiral Storm")]):
-    def mirror(x,y):
-        return (1254-x if i in (1,2) else x,1220-y if i>=2 else y)
-    def road(*coords):
-        ROUTES.append(outline([mirror(*p) for p in coords]))
+def quadrant(i,side,approach,names):
+    # Positive distances point away from the compass. Independent mirrors
+    # keep the gates exclusively north and south (never quarter-turn them).
+    def at(x,y):
+        return offset(side*x,approach*y)
+    def wall(x,y,w,h,kind="ruin"):
+        return barrier(MID+side*x,MID+approach*y,w,h,kind)
+    def road(*points):
+        ROUTES.append([at(*p) for p in points])
 
-    camp(i,deckhands,"small",*mirror(296,373))
-    camp(i,cutthroats,"elite" if i%2 else "contested",*mirror(428,190))
-    camp(i,admiral,"boss",*mirror(170,514))
-    road((274,209),(305,218),(362,191),(428,190),(522,161),(627,175))
-    road((274,209),(272,268),(296,373),(223,421),(170,514),(152,610))
-    road((272,268),(155,319),(119,406),(170,514),(246,585),(344,610))
-    road((428,190),(394,272),(296,373),(374,425),(344,514),(344,610))
-    road((394,272),(484,319),(548,368),(627,352))
-    if i in (0,3):road((627,352),(627,175))
-    road((374,425),(457,422),(548,368))
+    name,color,*crews=names
+    PORTS.append(at(471,456))
+    parapet=[]
+    for x,y,w,h in [(546,488,19,80),(519,548,66,17),(469,542,36,17),(537,535,25,26)]:
+        wall(x,y,w,h,"base")
+        parapet.append((*at(x,y),w*SCALE))
+    BASES.append(dict(name=name,color=color,chest=at(516,513),court=at(489,486),
+                      walls=parapet,side=-side,approach=-approach))
+    wall(516,513,25,17,None)
+
+    camp(i,crews[0],"small",(231,480),side,approach)
+    camp(i,crews[1],"elite",(478,207),side,approach)
+    camp(i,crews[2],"boss",(242,278),side,approach)
+    # Back walls and short cheeks leave two flanking gaps and a wide mouth.
+    wall(230,559,158,22)
+    wall(335,527,46,30,"rock")
+    wall(125,528,45,33,"rock")
+    wall(347,480,24,66)
+    wall(113,480,22,66)
+    wall(571,207,31,168)
+    wall(537,307,49,37,"rock")
+    wall(535,107,48,40,"rock")
+    wall(475,318,64,21)
+    wall(474,95,64,21)
+    wall(275,361,85,19)
+    wall(169,353,45,18)
+    wall(130,326,31,43,"rock")
+    wall(361,274,24,80)
+    wall(345,219,42,37,"rock")
+    # Break long sight lines out of spawn without sealing either exit.
+    wall(413,413,49,42,"grove")
+    wall(442,395,34,32,"rock")
+    wall(403,114,30,43,"grove")
+    wall(74,454,34,40,"grove")
+    # A hooked outcrop splits the approach from each inner camp. Leave
+    # the outer end clear for a retreat behind the captain's parapet.
+    wall(74,313,36,36,"grove")
+    wall(59,293,25,26,"rock")
+
+    # Overlapping vertical strata form an uninterrupted crescent on each
+    # flank. The four short interior ruins protect players contesting centre.
+    wall(240,84,66,40,"grove")
+    wall(211,43,51,92,"cliff")
+    wall(187,103,54,54,"cliff")
+    wall(149,134,54,53,"cliff")
+    wall(97,156,78,43,"cliff")
+    wall(111,77,43,15)
+    # Bypasses run between the crews, round the headlands and into both gates.
+    road((471,456),(384,485),(370,439),(353,389),(278,400),(209,395),(111,381),(0,384))
+    road((471,456),(486,369),(399,341),(401,243),(381,181),(339,107),(331,0))
+    road((399,341),(353,389))
+    road((381,181),(265,166),(195,187),(92,233),(0,235))
+    road((381,181),(450,159),(478,207))
+    road((331,0),(419,0),(508,0))
+    road((209,389),(222,420),(231,480))
+    road((265,166),(242,278),(178,255),(92,233))
+    if side==1:road((0,508),(0,384),(0,235),(0,156),(0,0))
+
+for i,entry in enumerate([
+        ("Violet Watch","#cd8aff","Violet Mutiny","Black Sails","Admiral Vane"),
+        ("Emerald Watch","#4de6a1","Bilge Rats","Green Corsairs","Admiral Keel"),
+        ("Crimson Watch","#ff6353","Red Knives","Blood Tide","Admiral Ash"),
+        ("Sapphire Watch","#4fbfff","Salt Dogs","Blue Marauders","Admiral Storm")]):
+    quadrant(i,-1 if i in (0,3) else 1,-1 if i<2 else 1,entry)
 
 def prepare(poly):
     xs,ys=zip(*poly)
@@ -147,35 +196,8 @@ def inside(x,y,area):
 AREAS=list(map(prepare,FLOOR))
 DECK_AREA=prepare(FLAGSHIP)
 def dry(x,y):
-    return inside(x,y,AREAS[0]) and not inside(x,y,AREAS[1])
+    return inside(x,y,AREAS[0])
 
-# Cluster foundations leave a broad clearance for combat on each trail.
-def distance(p,a,b):
-    dx,dy=b[0]-a[0],b[1]-a[1]
-    f=max(0,min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy or 1)))
-    return hypot(p[0]-a[0]-f*dx,p[1]-a[1]-f*dy)
-
-COVER=[]
-def groves():
-    rand=Random(87)
-    segments=[(a,b) for path in ROUTES for a,b in zip(path,path[1:])]
-    for _ in range(4300):
-        x,y=rand.randrange(46,1208),rand.randrange(68,1154)
-        pt=point(x,y)
-        if not dry(*pt):continue
-        i=int(pt[0]>CENTER[0]) if pt[1]<CENTER[1] else 3-int(pt[0]>CENTER[0])
-        r=rand.randrange(13,28)
-        if any(hypot((x-u/SCALE)/(109+r),(y-v/SCALE)/(77+r))<1
-               for base in BASES for u,v in [base["chest"]]):continue
-        if any(dist(pt,p)<(r+51)*SCALE for p in RUNES):continue
-        if any(hypot((pt[0]-u)/(w*.56+r*SCALE),(pt[1]-v)/(h*.56+r*SCALE))<1
-               for c in CAMPS for (u,v),(w,h) in [(c["center"],c["size"])]):continue
-        if any(distance(pt,a,b)<(r+24)*SCALE for a,b in segments):continue
-        if any(dist(pt,(u,v))<s+r*SCALE+70 for u,v,s,_ in COVER):continue
-        COVER.append((*pt,r*SCALE,i))
-        barrier(x,y,r*1.52,r*1.03)
-
-groves()
 
 # Restrict frequent movement checks to nearby solid footprints.
 def blocker_index(walls):
@@ -196,11 +218,27 @@ def clear(x,y,cells):
 def walk(x,y):
     return dry(x,y) and clear(x,y,forest_cells)
 
+def crosses_cliff(a,b):
+    # Even long blinks must pass through one of the two stair gates.
+    return any(segment_hits(a,b,box) for box in CLIFFS)
+
+def segment_hits(a,b,box):
+    lo,hi=0,1
+    for start,end,edge,span in zip(a,b,box,box[2:]):
+        if start==end:
+            if not edge<=start<=edge+span:return False
+        else:
+            t=(edge-start)/(end-start)
+            u=(edge+span-start)/(end-start)
+            lo,hi=max(lo,min(t,u)),min(hi,max(t,u))
+            if lo>hi:return False
+    return True
+
 def on_deck(x,y):
     return inside(x,y,DECK_AREA) and clear(x,y,deck_cells)
 
 nav=Navigation(walk)
-nav.step=48  # Resolve both flanks of the smaller groves on the existing floor.
+nav.step=44  # Fits the narrowest shortcuts around the campsite parapets.
 deck_nav=Navigation(on_deck)
 DECK_SPAWNS=[(OX+x,OY+y) for x,y in [(1550,-181),(3700,-181),(3700,1510),(1550,1510)]]
 # Harbor playtest rules. Durations are in seconds, distances in deck units.
@@ -226,7 +264,8 @@ OPEN_PHASES={"islands","battle","last"}
 def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
-            camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,
+            camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
+            links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
                        vault=VAULT,muster=MUSTER,respawn=RESPAWN))]
 
@@ -276,6 +315,9 @@ class Harbor:
 
     def dry(self,x,y):
         return inside(x,y,DECK_AREA) if self.boarded else dry(x,y)
+
+    def crosses_cliff(self,a,b):
+        return not self.boarded and crosses_cliff(a,b)
 
     def walk(self,x,y):
         return self.nav.walkable(x,y)
@@ -378,6 +420,32 @@ class Harbor:
         self.drop(p["x"],p["y"],now,gold,gems)
         p.update(quick_until=0,respawn_at=now+RESPAWN)
 
+    def cross_portal(self,p,now):
+        if (self.phase!="islands" or p.get("portal_until",0)>now or p.get("caught")
+                or p.get("hook_until",0)>now or p.get("dash_end",0)>now
+                or p.get("pull") or p.get("dive") or heroes.channeling(p,now)
+                or p.get("veil_action") or heroes.disoriented(p,now) or heroes.flying(p,now)):return
+        origin=p["x"],p["y"]
+        source=next((i for i,pt in enumerate(RUNES) if dist(origin,pt)<=PORTAL_REACH),None)
+        if source is None:return
+        tx,ty=RUNES[LINKS[source]]
+        battle=self.room["battle"]
+        if battle.magic.crossed(origin,RUNES[source],19):return
+        # Two clients pushed out of an identical landing point would keep
+        # correcting each other. Reserve a clear place on the receiving pad.
+        for dx,dy in ((0,0),(-60,0),(60,0),(0,60),(0,-60)):
+            target=tx+dx,ty+dy
+            if not battle.valid_gate(*target):continue
+            if any(q is not p and q["alive"] and dist((q["x"],q["y"]),target)<2*battle.api.RADIUS
+                   for q in self.players.values()):continue
+            break
+        else:return
+        # A new movement generation discards in-flight coordinates from the
+        # old shore. Do not revive, clear debuffs or move the other clients.
+        p.update(x=target[0],y=target[1],last_pos=target,travel=0,state_ack=0,
+                 life=p.get("life",0)+1,portal_until=now+PORTAL_WAIT,rope=None)
+        battle.previous_targets.pop(p["id"],None)
+
     def interact(self,p,msg,now):
         if msg.get("voyage")!=self.revision or not p["alive"] or self.finished:return
         action=msg.get("action")
@@ -388,6 +456,7 @@ class Harbor:
             return
         if self.locked or p.get("stun_end",0)>now or p.get("root",0)>now:return
         pos=(p["x"],p["y"])
+        if action=="portal":return self.cross_portal(p,now)
         if action=="bank" and self.phase=="islands":
             cx,cy=BASES[p["port"]]["chest"]
             if dist(pos,(cx,cy))>BANK_REACH:return
@@ -484,6 +553,7 @@ class Harbor:
                   locked=self.locked,champion=self.champion,
                   drops=[v for deck,end,v in self.loot.values() if deck==self.boarded and end>now],
                   ships=[dict(id=p["id"],port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
+                              portal=round(max(0,p.get("portal_until",0)-now),2),
                               shore=self.ashore.get(p["id"]) if self.phase=="return" else None)
                          for p in self.players.values()])
         if self.phase=="draft":

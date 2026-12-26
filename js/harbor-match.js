@@ -68,6 +68,10 @@ function preview(g,key,lock){
   if(p.order[0]!==g.netId||!key||Object.values(p.picks).includes(key))return;
   g.net.send({t:"harbor",action:"pick",look:key,lock});
 }
+const directions=["North","East","South","West"];
+function nearPortal(world,f){
+  return world.runes.findIndex(([x,y])=>distance(f,x,y)<=world.portalReach);
+}
 export function harborKey(g,key){
   const p=g.port;
   if(!p)return false;
@@ -78,7 +82,8 @@ export function harborKey(g,key){
     return true;
   }
   if(key!=="KeyF")return false;
-  const action=p.phase==="prize"?"claim":"bank";
+  const action=p.phase==="prize"?"claim":
+    p.phase==="islands"&&g.player&&nearPortal(g.layout[7],g.player)>=0?"portal":"bank";
   g.net.send({t:"harbor",action,voyage:p.revision});
   return true;
 }
@@ -108,7 +113,12 @@ export function harborClick(g,x,y){
   if(p.locked||f.down)return true;
   const chest=homeChest(g);
   const unit=g.layout[7].scale;
-  if(!p.stage&&chest&&Math.abs(pos.x-chest[0])<27*unit&&Math.abs(pos.y-chest[1]+8*unit)<22*unit){
+  const world=g.layout[7];
+  if(p.phase==="islands"&&world.runes.some(([u,v])=>
+    distance(f,u,v)<=world.portalReach&&Math.hypot((pos.x-u)/32,(pos.y-v+unit*20)/46)<unit)){
+    send("portal");return true;
+  }
+  if(!p.stage&&chest&&Math.abs(pos.x-chest[0])<17*unit&&Math.abs(pos.y-chest[1]+5*unit)<15*unit){
     if(distance(f,...chest)<=rules.bank)send("bank");
     else g.harborHint={text:"Move closer to your chest",end:g.time+1.3};
     return true;
@@ -343,10 +353,10 @@ export function portObjects(c,g,view,halfW,halfH){
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
-      if(!can)label(c,"HOME CHEST",x,y-46*world.scale,23);
+      if(!can)label(c,"HOME CHEST",x,y-28*world.scale,23);
       // Keep the proximity marker on the paving, clear of the lock and lid.
       c.strokeStyle=can?ice:"#ffe8a589";c.lineWidth=3;
-      c.beginPath();c.ellipse(x,y+3*world.scale,29*world.scale,14*world.scale,0,-.34,Math.PI+.34);c.stroke();
+      c.beginPath();c.ellipse(x,y+3*world.scale,18*world.scale,9*world.scale,0,-.34,Math.PI+.34);c.stroke();
     }
   }
   if(p.phase==="lift"||p.phase==="return"){c.restore();return}
@@ -405,7 +415,12 @@ export function phaseHud(c,h,w,height){
     const bag=bagDisplay(f,h.time);
     label(c,"BAG    "+bag.value+" gold    "+home.gems+" ♦",x+width/2,y+38,15+bag.pulse*2,bag.pulse>.1?gold:ice,width-6);
     if(home.speed>0)label(c,"Speed  +20%    "+home.speed.toFixed(1),x+width/2,y+71,14,"#d1b3ff");
-    if(p.phase==="last"){
+    const rune=p.phase==="islands"&&!f.down?nearPortal(world,f):-1;
+    if(rune>=0){
+      const wait=Math.max(0,home.portal-(performance.now()-p.received)/1000);
+      hint(wait?"Portal ready in "+wait.toFixed(1)+" s":"F    Travel "+directions[world.links[rune]],
+           rune%2?"#dfbaff":ice,85);
+    }else if(p.phase==="last"){
       const line=f.down?"Eliminated   ·   Spectating":seconds?"Last pirate standing   ·   Curse in "+seconds:"The curse drains your life";
       hint(line,"#ffd5ba",83);
     }else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,85);

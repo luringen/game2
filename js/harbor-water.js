@@ -1,45 +1,6 @@
 import {paint} from "./harbor-sprites.js";
 
 const {sin,cos,PI}=Math;
-// Chart-space feet and widths, on the high (far) bank.
-export const falls=[[467,567,44],[572,493,58],[697,500,49],[765,535,42]];
-
-export function spillways(c,visible){
-  for(const [x,y,w] of falls){
-    if(visible(x,y,w))paint(c,"moongrove",5,x,y,w,w*.93,x>627);
-  }
-}
-
-// Bake the mirrored north shore once. Distort short strips, never the
-// moving creature or a copy of the framebuffer.
-const left=416,top=450,width=420,height=316;
-function reflections(s){
-  const copy=document.createElement("canvas");
-  copy.width=2*width;copy.height=2*height;
-  const c=copy.getContext("2d");
-  c.scale(2,2);c.translate(-left,-top);
-  const [cx,cy]=s.center;
-  for(const [x,y,w,h,id,flip,atlas] of s.objects){
-    const d=Math.hypot((x-cx)/194,(y-cy)/139);
-    if(y>cy+32||d<.88||d>1.28)continue;
-    c.save();c.translate(x,y);c.scale(1,-.66);
-    paint(c,atlas,id,0,1,w,h,flip);
-    c.restore();
-  }
-  c.save();
-  c.globalCompositeOperation="source-atop";
-  c.fillStyle="#08344987";c.fillRect(left,top,width,height);
-  c.restore();
-  const haze=document.createElement("canvas");
-  haze.width=copy.width;haze.height=copy.height;
-  const pen=haze.getContext("2d");
-  pen.filter="blur(4px)";pen.drawImage(copy,0,0);
-  pen.scale(2,2);pen.translate(-left,-top);
-  pen.filter="blur(18px)";
-  pen.strokeStyle="#021931bf";pen.lineWidth=25;pen.stroke(s.banks);
-  return haze;
-}
-
 // A repeating field of broken, fine capillary highlights. The two
 // surface layers drift independently in world space.
 function wavelet(){
@@ -96,49 +57,54 @@ function plunge(c,x,y,w,t,pool){
 }
 
 let ripples;
-export function lagoonLight(c,s,t,visible,pool){
-  const mirror=s.reflections??=reflections(s);
-  c.save();
-  c.globalAlpha=.64;
-  // Snap both edges of translucent strips to the same device pixel. Even a
-  // quarter-unit overlap here produces a dark moving grid in gameplay zoom.
-  const {d,f}=c.getTransform();
-  const snap=y=>(Math.round(y*d+f)-f)/d;
-  for(let i=0;i<210;i+=2){
-    const y=top+i;
-    if(!visible(626,y,211))continue;
-    const dx=sin(1.7*t+i*.33)*.92+cos(t+i*.69)*.44;
-    const start=snap(y),end=snap(y+2);
-    if(end>start)c.drawImage(mirror,0,2*i,2*width,4,left+dx,start,width,end-start);
-  }
-  c.globalAlpha=1;
+
+export function outerTide(c,s,t,l,u,w,h,visible,pool){
+  c.fillStyle="#031528";c.fillRect(l,u,w,h);
+  if(l>132&&u>132&&l+w<s.width-132&&u+h<s.height-132)return;
   ripples??=wavelet();
   s.wavePattern??=c.createPattern(ripples,"repeat");
+  c.save();
+  // Depth changes gradually along the whole shoreline. Cache the contour
+  // once and let the two animated surface layers move independently.
+  if(!s.sea){
+    const sheet=s.sea=document.createElement("canvas");
+    sheet.width=s.width;sheet.height=s.height;
+    const pen=sheet.getContext("2d");
+    pen.lineJoin="round";
+    for(let i=55;i>0;i--){
+      const k=(1-i/56)**2.4;
+      pen.strokeStyle=`rgb(${3+21*k},${21+164*k},${40+170*k})`;
+      pen.lineWidth=i*4;pen.stroke(s.woods);
+    }
+  }
+  c.drawImage(s.sea,0,0);
   c.globalCompositeOperation="lighter";
   for(let j=0;j<2;j++){
-    c.save();
-    c.globalAlpha=j ? .18 : .35;
-    c.translate(left+sin(t*.19)*11,top+cos(t*.25)*6);
-    c.scale(j ? -.15 : .24,j ? .15 : .19);
-    c.translate(j?-(t*12%960):t*9%960,t*7%512);
+    c.save();c.globalAlpha=j?.24:.42;
+    c.translate(sin(t*.19)*11,cos(t*.25)*6);
+    c.scale(j?-.23:.36,j?.14:.18);
+    c.translate((t*(j?-12:9))%960,(t*7)%512);
     c.fillStyle=s.wavePattern;
-    c.fillRect(j?-3050:-1024,-640,4100,2920);
-    c.restore();
+    c.fillRect(-12000,-12000,24000,24000);c.restore();
   }
-  for(const [x,y,r] of [[473,571,28],[792,575,37],[606,729,32],[689,704,30]]){
-    const h=7+2*sin(t*1.8+x);
-    pool(c,x,y,r,h,"#39dfff56");
-    c.beginPath();
-    for(let i=0;i<31;i++){
-      const v=sin(i*i+1.2)*24;
-      const u=sin(i*962+y)*h*.88+2*sin(t*2+i);
-      const a=sin(t*1.7+v*.5)*1.9;
-      c.moveTo(x+v+a,y+u);c.lineTo(x+v+a+3+2*sin(i+t),y+u+.43);
-    }
-    c.lineWidth=.49;c.strokeStyle="#7fefff9e";c.stroke();
-  }
-  c.globalCompositeOperation="source-over";
-  spillways(c,visible);
-  for(const [x,y,w] of falls)if(visible(x,y,w))plunge(c,x,y,w,t+x,pool);
   c.restore();
+  for(const [x,y,a,phase] of s.foam){
+    if(!visible(x,y,24))continue;
+    const dx=cos(a),dy=sin(a);
+    for(let i=0;i<3;i++){
+      const drift=sin(phase+t*1.6+i*2),r=12+phase+i*3+drift*2;
+      const bx=x+dy*r,by=y-dx*r;
+      c.beginPath();c.moveTo(bx-dx*5,by-dy*5);
+      c.quadraticCurveTo(bx+dy*drift*5,by-dx*drift*5,bx+dx*4,by+dy*4);
+      c.strokeStyle=i===0?"#9affffbc":"#78efef74";c.lineWidth=i?.51:1.55;c.stroke();
+    }
+  }
+}
+
+export function waterfalls(c,s,t,visible,pool){
+  for(const [x,y,w] of s.falls){
+    if(!visible(x,y,w))continue;
+    paint(c,"moongrove",5,x,y,w,w*.93,x>s.center[0]);
+    plunge(c,x,y-2,w,t+x,pool);
+  }
 }

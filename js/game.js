@@ -384,6 +384,8 @@ export class Game {
   }
 
   get combatZoom(){
+    // Fit a full clearing and both exits on a landscape Campaign screen.
+    if(this.port?.phase==="islands")return this.input.touch ? .67 : .59;
     return this.phase==="play"&&!(this.port&&this.phaseName==="ready") ? .8 : 1;
   }
 
@@ -418,6 +420,7 @@ export class Game {
   }
 
   get pitchScale(){
+    if(this.port?.phase==="islands")return .93;
     return !this.input.touch&&(this.grounded||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
   }
 
@@ -2104,7 +2107,14 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
+      const portalHop=msg.match?.port?.phase==="islands"&&f.life!==p.life&&
+        msg.match.port.ships.some(s=>s.id===p.id&&s.portal>0);
       if(crossing||(msg.match?.port&&f.life!==p.life)){
+        if(portalHop){
+          const tint=Math.abs(p.x-this.layout[4][0])<100?"#36fff1":"#c887ff";
+          this.spark(f.x,f.y,tint,14);this.spark(p.x,p.y,tint,21);
+          if(f.isPlayer){this.sentStates.length=0;sfx.chime([294,440,659])}
+        }
         f.life=p.life;
         if(p.hp>0){f.respawn=0;f.down=false;f.hp=p.hp;f.moving=false}
         if(f.isPlayer){this.spawnWait=0;this.camera=null}
@@ -2258,7 +2268,7 @@ export class Game {
           f.announced = false;
         }
       } else {
-        sampleRemote(f,p,this.time,transition||!p.hp);
+        sampleRemote(f,p,this.time,transition||portalHop||!p.hp);
         f.invuln=p.safe||0;
         f.dodgeT=p.dodge ? .12 : 0;
         if(p.knife&&!f.wasKnife){

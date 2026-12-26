@@ -7,11 +7,9 @@ const sheets={
   moongrove:null,moonstone:null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
-  "watch-north":null,"watch-south":null,
   "watch-vault":[Array.from({length:7},(_,i)=>i*384),Array.from({length:5},(_,i)=>i*384)],
   corsairs:[[0,418,836,1254],[0,363,744,1254]],
-  ground:[[0,627,1254],[0,627,1254]],
-  kraken:null,
+  courtyard:null,
   earth:null,
   salvage:null,
 };
@@ -32,9 +30,7 @@ const pieces={
     [8,514,475,507],[487,515,509,505],[1001,514,534,508]
   ],
   "isle-moss":[[0,0,1254,1254]],
-  "watch-north":[[0,0,1440,1080]],
-  "watch-south":[[0,0,1440,1080]],
-  kraken:[[0,0,1536,1024]],
+  courtyard:[],
   earth:[[0,0,1254,1254]],
   salvage:[
     [20,1,374,408],[422,15,409,392],[876,0,369,412],
@@ -48,7 +44,7 @@ const pieces={
 ],forest:[
   [5,3,402,387],[418,25,412,355],[845,33,409,343],
   [0,413,411,359],[417,397,407,393],[878,384,359,410],
-  [15,788,390,458],[408,875,419,286],[831,848,423,316]
+  [15,788,390,458],[408,875,419,286],[837,873,414,278]
 ]};
 const atlas={};
 const shadows=new Map();
@@ -100,8 +96,8 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
     cloth.drawImage(flag,i,98,6,h-98,i,98,6,h-98+wave*Math.sin(Math.PI*u));
   }
   c.save();
-  c.translate(x-side*58,y-42);c.transform(side,-.45,0,1,0,0);
-  c.drawImage(cloth.canvas,-33,-54,66,54);c.restore();
+  c.translate(x+side*35,y-30);c.transform(side,-.15,0,1,0,0);
+  c.drawImage(cloth.canvas,-23,-39,46,39);c.restore();
 }
 
 async function loadSheet([name,grid]){
@@ -111,6 +107,7 @@ async function loadSheet([name,grid]){
     await image.decode();
     const sprites=atlas[name]=[];
     if(!grid){
+      if(!pieces[name].length)sprites.push([image,0,0,image.width,image.height]);
       for(const rect of pieces[name])sprites.push([image,...rect]);
       return;
     }
@@ -189,17 +186,17 @@ export function castShadow(c,name,n,x,y,w,h,flip=false,light){
 }
 
 export function surface(c,id,span){
-  if(!ready)return ["#cb9e6d","#586031","#38353e","#085466","#655f65"][id];
-  if(id===4){
+  if(!ready)return ["#cb9e6d","#586031","#655f65"][id];
+  if(id===2){
     const p=c.createPattern(atlas.moonstone[0][0],"repeat");
     p.setTransform(new DOMMatrix().scaleSelf(span/1536,.68*span/1536).rotateSelf(14));
     return p;
   }
   const tile=document.createElement("canvas");
-  const size=id<=1?768:512;
+  const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=id===0?atlas.earth[0]:id===1?atlas["isle-moss"][0]:atlas.ground[id];
+  const source=id===0?atlas.earth[0]:atlas["isle-moss"][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -207,6 +204,6 @@ export function surface(c,id,span){
     ink.drawImage(...source,0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
-  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,-14,0][id]).scaleSelf(span/size));
+  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11][id]).scaleSelf(span/size));
   return p;
 }
