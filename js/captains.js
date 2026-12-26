@@ -1,3 +1,4 @@
+import {captainLight} from "./captain-light.js";
 import {tideArm} from "./tide-arm.js";
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
@@ -84,6 +85,7 @@ uniform vec2 light;
 uniform vec3 previewRim;
 uniform vec3 harborTint;
 uniform vec2 harborDir;
+${captainLight}
 out vec4 result;
 ${fire?lavaMaterial:""}
 void main(){
@@ -91,7 +93,8 @@ void main(){
   vec3 N=storm.y==6.?normalize(cross(dFdx(world),dFdy(world))):normalize(n);
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
-  vec3 base=texture(skinMap,tex,-.38).rgb;
+  bool portrait=sceneDetail>=2;
+  vec3 base=texture(skinMap,tex,portrait?-.52:-.38).rgb;
   if(materials){
     // Reconstruct tangent space from UV derivatives, including mirrored islands.
     vec3 dp=dFdx(world),dq=dFdy(world);
@@ -99,8 +102,8 @@ void main(){
     vec3 a=cross(dq,N),b=cross(N,dp);
     vec3 T=a*du.x+b*dv.x,B=a*du.y+b*dv.y;
     float scale=inversesqrt(max(1.e-12,max(dot(T,T),dot(B,B))));
-    vec3 detail=texture(normalMap,tex).xyz*2.-1.;
-    N=normalize(N+.55*scale*(T*detail.x-B*detail.y));
+    vec3 detail=texture(normalMap,tex,portrait?.32:0.).xyz*2.-1.;
+    N=normalize(N+(portrait?.43:.55)*scale*(T*detail.x-B*detail.y));
   }
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
   float rim=pow(1.-abs(N.z),2.);
@@ -154,11 +157,15 @@ void main(){
                *smoothstep(.025,.24,z)*(1.-smoothstep(.0,.126,base.b-base.r));
     float steel=smoothstep(.10,.43,rm.y)*smoothstep(.028,.24,value);
     float diffuse=.57+.55*smoothstep(-.76,.86,key);
-    vec3 navy=vec3(.008,.016,.041)+value*vec3(.14,.36,.91);
+    vec3 navy=portrait?vec3(.014,.029,.056)+value*vec3(.18,.36,.66)
+                     :vec3(.008,.016,.041)+value*vec3(.14,.36,.91);
     vec3 silver=vec3(.71,.86,1.)*(.018+value*.93+.36*glint+.13*rim);
+    if(portrait)silver=vec3(.61,.79,1.)*(.04+value*.84+.19*glint+.09*rim);
     lit=mix(navy,silver,steel)*diffuse;
-    lit=mix(lit,base*vec3(.95,.90,.86)*diffuse,flesh);
-    lit=mix(lit,vec3(.89,.95,1.)*value*(.81+.50*diffuse)+.06*glint,hair);
+    lit=mix(lit,base*(portrait?vec3(.92,.90,.80):vec3(.95,.90,.86))*diffuse,flesh);
+    vec3 strands=portrait?vec3(.84,.92,1.)*value*(.68+.415*diffuse)+.03*glint
+                         :vec3(.89,.95,1.)*value*(.81+.50*diffuse)+.06*glint;
+    lit=mix(lit,strands,hair);
     float fresnel=rim*(.65+.35*N.y);
     lit+=vec3(.06,.21,.53)*fresnel*(.66+.48*steel+.5*light.y);
     float ink=smoothstep(.23,.51,base.b-base.g)*smoothstep(.36,.78,base.b);
@@ -173,7 +180,7 @@ void main(){
     float pulse=.85+.14*sin(4.5*t-7.*z)+.58*light.y;
     vec3 charge=tempestForm==2?vec3(.006,.44,1.52):tempestForm==3?vec3(.024,.68,1.2):vec3(.028,.51,1.54);
     lit=mix(lit,navy*.46,rune);
-    lit+=rune*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
+    lit+=rune*(portrait?.69:1.)*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
     lit+=eyes*vec3(.04,1.22,3.8)*pulse+sqrt(eyes)*vec3(0.,.16,.65);
     lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x);
     // A band of ionised edge light races from the boots to the guards.
@@ -335,7 +342,8 @@ void main(){
     vec3 ruby=vec3(.055,.058,.06)*(.47+1.42*cut)+vec3(.08,.084,.085)*max(0.,-N.y);
     lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
   }
-  if(harborTint.b>0.){
+  if(portrait)lit=paintLight(lit,N,rm,key,rim);
+  else if(harborTint.b>0.){
     // Chart Y points down, view-space normals point up. Light the cloth,
     // polished edges and silhouette before any ability overrides.
     vec3 L=normalize(vec3(harborDir.x,-harborDir.y,.26));
@@ -375,7 +383,7 @@ function sole(c,pose,i,x,a,y=-.2){
 // Project the current skinned silhouette onto the receiver. This inexpensive
 // contact pass follows changes of stance, weapons and facing at full frame rate.
 let shadeMask;
-function castShadow(c,canvas,size,lounge,lift,field){
+function castShadow(c,canvas,size,lounge,lift,field,deck){
   if(!shadeMask){
     const mask=document.createElement("canvas");
     mask.width=mask.height=160;
@@ -383,7 +391,7 @@ function castShadow(c,canvas,size,lounge,lift,field){
   }
   // The ship receives diffuse skylight. Minify only the shadow matte so
   // its soft edge follows the pose without blurring the actual pirate.
-  const res=lounge?32:field?58:160;
+  const res=deck?56:lounge?32:field?58:160;
   shadeMask.imageSmoothingQuality=lounge||field?"high":"low";
   shadeMask.globalCompositeOperation="copy";
   shadeMask.drawImage(canvas,0,0,res,res);
@@ -397,6 +405,7 @@ function castShadow(c,canvas,size,lounge,lift,field){
   const alpha=c.globalAlpha*(lounge?.76:1);
   // Undo the levitation inside the projection. Its receiver stays on deck.
   if(field)c.transform(.85,.04,.94*field.x,.42*field.y,0,0);
+  else if(deck)c.transform(.85,.055,-.35+deck.x*.45,-.26+deck.y*.26,0,0);
   else if(lounge)c.transform(.85,.055,-.41,-.24,0,0);
   else c.transform(.79,.055,-.83,-.4,0,0);
   c.globalAlpha=alpha*.3;
@@ -431,6 +440,7 @@ export async function makeCaptain(hero,game){
   const tide=profile.pistol?tideArm(gl):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
+  const taps=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
@@ -447,7 +457,7 @@ export async function makeCaptain(hero,game){
       if(game.previewWorker)img.close();
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-      if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,4);
+      if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,taps);
       return texture;
     }));
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
@@ -492,6 +502,7 @@ export async function makeCaptain(hero,game){
   const previewRim=gl.getUniformLocation(program,"previewRim");
   const harborTint=gl.getUniformLocation(program,"harborTint");
   const harborDir=gl.getUniformLocation(program,"harborDir");
+  const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
@@ -549,14 +560,18 @@ export async function makeCaptain(hero,game){
     // Player and combat frames bypass the cache, even on high-refresh screens.
     const tick=Math.floor(t*(current?30:120)+phase);
     let cached=trainingFrames.get(f);
-    if(!idle||!cached||cached.tick!==tick||cached.form!==form||Math.abs(cached.angle-a)>.001){
+    if(!idle||!cached||cached.detail!==f.sceneDetail||cached.tick!==tick||cached.form!==form||Math.abs(cached.angle-a)>.001){
       // Resolve the existing 1024px skinning pass at native size for the
       // full-height preview. Restore normal resolution and light on exit.
-      const size=f.previewRim?1024:512;
+      const quality=f.previewRim?0:f.sceneDetail||0;
+      // Use the same resolve size for every actor on this context. Mixing
+      // sizes between practice targets and players would reallocate per draw.
+      const size=f.previewRim?1024:quality>=3?768:512;
       if(canvas.width!==size)canvas.width=canvas.height=size;
       if(f.previewRim)gl.uniform3fv(previewRim,f.previewRim);
       else gl.uniform3f(previewRim,0,0,0);
-      const field=f.matterLight||f.harborLight;
+      gl.uniform1i(detail,quality);
+      const field=f.matterLight||f.harborLight||f.deckLight;
       if(field){
         gl.uniform3f(harborTint,field.red/255,field.green/255,field.blue/255);
         gl.uniform2f(harborDir,field.x,field.y);
@@ -594,9 +609,9 @@ export async function makeCaptain(hero,game){
       }
       if(tide&&!f.fallen&&!black&&!depth)tide(tip.arm,a,game.calm?0:t,tip.cast);
       if(orb&&!black&&!f.fallen&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
-      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve);
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality);
       if(idle){
-        if(!cached){
+        if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
           image.width=canvas.width;image.height=canvas.height;
           cached={image,pen:image.getContext("2d")};
@@ -604,7 +619,7 @@ export async function makeCaptain(hero,game){
         }
         cached.pen.globalCompositeOperation="copy";
         cached.pen.drawImage(canvas,0,0);
-        cached.tick=tick;cached.angle=a;cached.form=form;
+        cached.tick=tick;cached.angle=a;cached.form=form;cached.detail=f.sceneDetail;
       }else if(cached)cached.tick=-Infinity;
     }else model=cached.image;
     if(motion.hands)tip.hands=motion.hands;
@@ -620,7 +635,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight);
+    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
     if((ghost||form)&&glide<1&&!leap&&!depth&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
       for(const foot of ["LeftFoot","RightFoot"])
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);

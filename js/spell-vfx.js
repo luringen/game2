@@ -1,3 +1,4 @@
+import {bakeCompass} from "./compass-ring.js";
 import {makeVeilEmitter} from "./veil-shaders.js";
 import {effectPass} from "./vfx-pass.js";
 import {makeMatterEmitter} from "./matter-shaders.js";
@@ -7,7 +8,8 @@ import {makeElementEmitter} from "./element-shaders.js";
 
 async function emitters(gl){
   const [shot,aura,shadow,element,veil]=await Promise.all([
-    makeMatterEmitter(gl),makeAuraEmitter(gl),makeShadowEmitter(gl),makeElementEmitter(gl),makeVeilEmitter(gl)
+    makeMatterEmitter(gl),makeAuraEmitter(gl),makeShadowEmitter(gl),makeElementEmitter(gl),makeVeilEmitter(gl),
+    bakeCompass(gl).catch(e=>console.warn("Compass fallback",e))
   ]);
   return (fx,detail,calm,count)=>{
     const emit=fx.veil!=null?veil:fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;

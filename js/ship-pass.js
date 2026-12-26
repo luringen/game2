@@ -23,6 +23,7 @@ function pipeline(gl,fragment,exposure,program){
   }
   gl.uniform1i(loc("lounge"),1);
   gl.uniform1f(loc("exposure"),exposure);
+  const quality=loc("loungeQuality");
   const frame=["view","time","flash[0]","flashColor[0]"].map(loc);
   const lid=loc("lid"),opening=loc("vaultOpening"),emissive=loc("selfLit");
   const slots=["style","axis","tint","tile","factors","mapped","channels"].map(loc);
@@ -33,8 +34,9 @@ function pipeline(gl,fragment,exposure,program){
       gl.uniform4fv(loc("extent"),extent);
       gl.uniform4fv(loc("lights[0]"),lights);
     },
-    begin(x,y,w,h,t,positions,colors,pose){
+    begin(x,y,w,h,t,positions,colors,pose,detail){
       gl.useProgram(program);
+      if(quality)gl.uniform1i(quality,detail);
       gl.uniform4f(frame[0],x,y,w,h);
       gl.uniform1f(frame[1],t);
       gl.uniform4fv(frame[2],positions);gl.uniform3fv(frame[3],colors);
@@ -71,6 +73,13 @@ function makeShipPass(gl,kit,solid,deck,sea){
   gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,harbor);
   const {lut,saved}=bakeProbe(gl);
   const bloom=makeBloom(gl);
+  // Only the lounge inlay atlas needs this sampler. Leave the shared
+  // texture's original sampling state intact for the match deck.
+  const cloth=gl.createSampler();
+  gl.samplerParameteri(cloth,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
+  if(aniso)gl.samplerParameterf(cloth,aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+    Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   const sparks=makeSparks(gl);
   if(gl.getError()!==gl.NO_ERROR)throw Error("Ship PBR texture or probe upload failed");
   let shadows,batches,battery,duel;
@@ -83,9 +92,12 @@ function makeShipPass(gl,kit,solid,deck,sea){
     castShadows(){
       if(battery?.select())battery.draw();
     },
-    bake(mesh,extent){
+    bake(mesh,extent,detail){
       if(shadows)gl.deleteTexture(shadows);
-      shadows=bakeLocal(gl,mesh,battery);
+      // Static map, allocated once when the room loads. Cap the array at
+      // roughly 32 MiB for ships with many independent light sources.
+      const size=!duel&&detail>=2&&mesh.lights.length<=95?(detail===3?168:144):128;
+      shadows=bakeLocal(gl,mesh,battery,size);
       const lights=new Float32Array(mesh.lights.flat());
       sparks.setup(lights,duel);
       for(const p of [solid,deck,sea])p.setup(extent,lights,duel);
@@ -96,13 +108,14 @@ function makeShipPass(gl,kit,solid,deck,sea){
         return {...group,material,shader};
       });
     },
-    draw(x,y,w,h,t,positions,colors,clock,open,moored=false){
+    draw(x,y,w,h,t,positions,colors,clock,open,moored=false,detail=0){
+      gl.bindSampler(8,detail>=2?cloth:null);
       const pose=kit.vault(clock,open);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,lut);
       let current,previous;
       if(battery?.select(x-12,y-12,x+w+12,y+h+12,true)){
         current=solid;
-        solid.begin(x,y,w,h,t,positions,colors,pose);
+        solid.begin(x,y,w,h,t,positions,colors,pose,detail);
         solid.set(gunMaterial);setMaps(gunMaterial.layer);
         battery.draw();
       }
@@ -111,7 +124,7 @@ function makeShipPass(gl,kit,solid,deck,sea){
         if(batch.left>x+w+12||batch.right<x-12||batch.top>y+h+12||batch.bottom<y-12)continue;
         if(batch.shader!==current){
           current=batch.shader;
-          current.begin(x,y,w,h,t,positions,colors,pose);
+          current.begin(x,y,w,h,t,positions,colors,pose,detail);
         }
         const m=batch.material;
         if(m&&m!==previous){
@@ -120,7 +133,8 @@ function makeShipPass(gl,kit,solid,deck,sea){
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
       }
       sparks.draw(x,y,w,h,t,pose);
-      bloom(x,y,w,h,moored,positions);
+      gl.bindSampler(8,null);
+      bloom(x,y,w,h,moored,positions,detail);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
     }
   };

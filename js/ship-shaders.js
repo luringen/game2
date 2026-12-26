@@ -4,12 +4,17 @@ import {pbr} from "./pbr-shading.js";
 
 import {nightLights,conductor} from "./ship-radiance.js";
 const shipLight=`
+uniform int loungeQuality;
 float roomAO(vec2 p){
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
   // High rigging and the tip of the bowsprit project beyond the baked
   // deck map. Fade contact off before UV wrap repeats the opposite rail.
   float edge=max(abs(st.x-.5),abs(st.y-.5));
   float contact=min(textureLod(shipLight,st,.16).r,textureLod(shipLight,st,1.3).r);
+  if(loungeQuality>=2){
+    float wide=textureLod(shipLight,st,2.7).r;
+    contact*=mix(.67,1.,wide);
+  }
   return mix(contact,1.,smoothstep(.489,.499,edge));
 }
 `+nightLights;
@@ -51,7 +56,14 @@ void main(){
   }
   // Moonlit grain and clearcoat retain the authored microstructure. Use
   // the full warm albedo under firelight and cooler diffuse at night.
-  m.color=mix(albedo,vec3(dot(albedo,vec3(.31,.53,.16))),.68);
+  m.color=mix(albedo,vec3(dot(albedo,vec3(.31,.53,.16))),loungeQuality>=2?.51:.68);
+  if(loungeQuality>=2){
+    // Cool the lacquer away from the lamps. Grain remains warm where
+    // the lantern pass below restores the original linear wood colour.
+    m.color*=vec3(.72,.85,1.08)*mix(.87,1.06,packedData.r);
+    m.n=normalize(normal*vec3(1.19,1.19,1.));
+    m.rough=clamp(m.rough+.048,.22,.93);
+  }
   vec3 light=indirect(m,eye)*ao*vec3(.29,.375,.595);
   light+=direct(m,eye,sunDir(),vec3(.218,.18,.39)*gain_moon)*(.39+.61*sun);
   vec3 grazing=normalize(vec3(-.25,-.94,.085));
@@ -159,6 +171,17 @@ Surface surface(vec3 n){
     m.metal=.64*gilt;
     m.rough-=.34*gilt;
     slope=.065*vec2(grain,lace(pos.xy*.31)-.5);
+    if(loungeQuality>=2&&style==5){
+      // Low-pile navy cloth. Separate the silk inlay from the rough
+      // fabric without lifting the whole rug into a glossy plane.
+      float silk=smoothstep(.04,.18,pattern.g);
+      float nap=lace(pos.xy*vec2(.042,.29))-.5;
+      float weave=sin(dot(pos.xy,vec2(1.39,1.86)))*clamp(1.-fwidth(pos.x)*.83,0.,1.);
+      m.color*=mix(vec3(.64,.67,.91),vec3(1.07,.97,1.),max(silk,gilt));
+      m.color*=1.+nap*.12+weave*.027;
+      m.rough=mix(.93,.65,silk)-.22*gilt;
+      slope+=vec2(.028*weave,.046*nap);
+    }
   }else if(style==6){
     m.color=paint*(1.05+.28*grain);
     slope=.075*vec2(grain,lace(pos.xz*.42)-.5);
@@ -295,6 +318,20 @@ void main(){
     }
   }
   if(style==5)light*=mix(vec3(.53,.71,.87),vec3(1.),smoothstep(.007,.065,m.color.g));
+  if(loungeQuality>=2){
+    if(style==5){
+      float stitch=smoothstep(.01,.054,m.color.g);
+      float thread=(1.-smoothstep(.013,.077,m.color.r))*smoothstep(.003,.052,m.color.g);
+      light*=mix(vec3(.55,.63,.74),vec3(.61,.57,.60),stitch);
+      light=mix(light,vec3(.0013,.005,.014),thread*.84);
+    }
+    // Broad sky reflection on the upper edge of bevels. Suppress the
+    // near-white glints from the much rougher textile and leather.
+    float bevel=smoothstep(.06,.68,m.metal)*smoothstep(.23,.91,m.n.z);
+    light+=vec3(.087,.132,.197)*bevel*(1.-m.rough)*contact;
+    if(style==6||style==10)light*=vec3(.87,.86,.98);
+    light*=.81+.19*contact;
+  }
   outColor=finishPBR(light+emission(m,eye)+cabinAir(p));
 }`;
 

@@ -95,9 +95,12 @@ vec3 nearby(Surface m,vec3 eye,float ao,float intensity){
     float fade=1.-r2/(radius*radius);
     float falloff=fade*fade*k*51000./(r2+1200.);
     float flicker=1.+.037*sin(time*5.+lights[i].x);
-    float shadow=visibility(i,delta,24.*k);
     vec3 flux=vec3(1.,.46,.146)*min(falloff,8.)*flicker*intensity*gain_lantern*(duelDeck?1.45:1.);
-    light+=direct(m,eye,normalize(-delta),flux)*shadow+.021*flux*m.color*ao*(1.-.86*m.metal);
+    // Back-facing surfaces only receive the indirect bounce. Skip four
+    // shadow comparisons for lights on the other side of the surface.
+    vec3 bounce=.021*flux*m.color*ao*(1.-.86*m.metal);
+    if(dot(m.n,delta)>=0.)light+=bounce;
+    else light+=direct(m,eye,normalize(-delta),flux)*visibility(i,delta,24.*k)+bounce;
   }
   return light;
 }
@@ -110,6 +113,7 @@ vec3 shotLight(Surface m,vec3 eye,vec2 p){
   for(int j=0;j<4;j++){
     if(flash[j].w<.5)break;
     float falloff=max(0.,1.-distance(p,flash[j].xy)/flash[j].z);
+    if(falloff<=0.)continue;
     vec3 dir=normalize(vec3(flash[j].xy-p,35.));
     light+=direct(m,eye,dir,decodeSRGB(flashColor[j]/255.)*3.6*falloff*falloff);
   }

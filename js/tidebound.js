@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {campaign} from "./campaign-rules.js";
 
 // One instance per visible actor. The island name determines the livery even
@@ -121,15 +121,15 @@ export function loadTidebound(fallback){
   return loading??=fetch("img/harbor/tidebound.json").then(r=>{
     if(!r.ok)throw Error("Missing Tidebound mesh");
     return r.json();
-  }).then(({mesh})=>{
+  }).then(async ({mesh})=>{
     const data=Uint8Array.fromBase64?Uint8Array.fromBase64(mesh).buffer:
       Uint8Array.from(atob(mesh),v=>v.charCodeAt(0)).buffer;
     const canvas=document.createElement("canvas");
     const gl=canvas.getContext("webgl2",{alpha:true,antialias:false});
     if(!gl)throw Error("WebGL2 unavailable");
     canvas.width=canvas.height=1536;
-    function build(){
-      const program=link(gl,vertex,fragment);
+    async function build(){
+      const program=await linkAsync(gl,vertex,fragment);
       gl.useProgram(program);
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
@@ -195,8 +195,10 @@ export function loadTidebound(fallback){
       };
     }
     canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();render=null;fallback?.()});
-    canvas.addEventListener("webglcontextrestored",()=>{render=build()});
-    render=build();
+    canvas.addEventListener("webglcontextrestored",async ()=>{
+      try{render=await build()}catch(error){console.warn("Crew atlas retained",error)}
+    });
+    render=await build();
     return true;
   }).catch(e=>console.warn("Tidebound models unavailable, using crew atlas",e));
 }

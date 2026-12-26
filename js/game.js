@@ -14,6 +14,8 @@ import {buildPort,dry,portArt} from "./harbor.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
 import {travelOffset} from "./veil-state.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
+import {prepareActorLight} from "./captain-light.js";
+import {CaptainHUD} from "./captain-hud.js";
 import {battleText,trailDamage} from "./campaign-feedback.js";
 import {battleArt,weaponArt,prepareBattle} from "./battle.js";
 import {matterLight} from "./matter-vfx.js";
@@ -49,6 +51,7 @@ import {
   drawParticle,
   drawFloater,
   drawCharacter,
+  plateExtras,
   drawCoin,
   drawHud,
   drawRoomLife,
@@ -293,6 +296,7 @@ function separate(a, b) {
 export class Game {
   constructor(canvas, input) {
     this.canvas = canvas;
+    this.captainHUD=new CaptainHUD();
     this.input = input;
     this.ctx = canvas.getContext("2d");
     this.phase = "title";
@@ -3623,7 +3627,8 @@ export class Game {
     }
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
-    battleArt(ctx,this,{...view,halfW,halfH});
+    const plates=this.phase==="play"&&(this.place==="hub"||this.port)?this.captainHUD.begin(this):null;
+    battleArt(ctx,this,{...view,halfW,halfH},plates);
     for(const f of this.fighters)if(f.look.key==="wraith"&&!f.respawn&&!f.hero?.hidden)spectralGround(ctx,f,this.time,this.calm);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
@@ -3669,6 +3674,7 @@ export class Game {
       if(f.monster)drawBoss(ctx,this,f);
       else {
         f.loungeShadow=this.grounded;
+        prepareActorLight(this,f);
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         const cushion=this.place==="hub"&&deckSeats[f.seat];
         if(cushion){
@@ -3676,8 +3682,8 @@ export class Game {
           ctx.translate(f.x,f.y);ctx.scale(1,.87);ctx.translate(-f.x,-f.y);
           drawCharacter(ctx,{...f,angle:cushion.angle,visualAim:cushion.angle,
             viewIndex:cushion.angle*4/Math.PI,turnLean:0,walkX:0,walkY:0,
-            moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom);
-        }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom);
+            moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom,plates,f);
+        }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom,plates);
         if(this.port&&!f.hero?.hidden)backpack(ctx,this,f);
         if(indoor&&!pitMatch)hallFire(ctx,f,this,false);
         else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm,1284,304+rearShift);
@@ -3744,13 +3750,14 @@ export class Game {
     if(this.jumps?.length)this.jumps=drawJumps(ctx,this.jumps,this.time);
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
-    if(this.port)battleText(ctx,this);
+    if(this.port)battleText(ctx,this,!plates);
     ctx.restore();
     if(this.score){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
       finalScore(ctx,this);return;
     }
     finishFrame(ctx,this);
+    plates?.render(ctx,this.time,plateExtras);
     warning(ctx,this);
 
     if (this.phase !== "play" || !this.player) {

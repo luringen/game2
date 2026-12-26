@@ -154,9 +154,9 @@ function casterCells(mesh){
   return {indices:collected.subarray(0,start),cells:[...groups.values()]};
 }
 
-export function bakeLocal(gl,mesh,battery){
+export function bakeLocal(gl,mesh,battery,size=128){
   const program=link(gl,shadowVS,shadowFragment),depth=gl.createTexture();
-  const target=gl.createFramebuffer(),size=128;
+  const target=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,target);
   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
   gl.activeTexture(gl.TEXTURE14);

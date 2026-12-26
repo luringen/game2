@@ -1,3 +1,4 @@
+import {prepareActorLight} from "./captain-light.js";
 import {twisterLifetime} from "./firestorm.js";
 import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
@@ -56,7 +57,7 @@ function coin(c,x,y,t){
   oval(c,0,0,9,10,"#995815");skull(c,0,0,.39);
   c.fillStyle="white";c.fillRect(4,-9,3,2);c.restore();
 }
-function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
+function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g,plates){
 
   if(kits[kind]){
     const look=crew[kind];
@@ -80,9 +81,10 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g){
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;
     f.loungeShadow=g.place==="hub";
+    prepareActorLight(g,f);
     f.matterLight=matterLight(g,f);
     f.restingDummy=g.place==="hub"&&!caught&&!slow&&!stun&&!air&&!f.hero.disoriented&&Math.hypot(dx,dy)<.001;
-    drawCharacter(c,f,g.time,g.sky,g.combatZoom);
+    drawCharacter(c,f,g.time,g.sky,g.combatZoom,plates);
     return;
   }
 }
@@ -476,7 +478,7 @@ function onDeck(view,x,y,pad){
   return !view||Math.abs(x-view.camX)<=view.halfW+pad&&Math.abs(y-view.camY)<=view.halfH+pad;
 }
 
-export function battleArt(c,g,view){
+export function battleArt(c,g,view,plates=null){
   (g.wickLinks??=[]).length=0;
   const b=g.battle;if(!b)return;
   if(g.matter?.at!==g.time)prepareBattle(g,view);
@@ -664,7 +666,7 @@ export function battleArt(c,g,view){
       if(onDeck(view,u[2],u[3],u[7]?500:250))visiblePirates.push(u);
     }else if(!view||u[8]||(Math.abs(u[2]-view.camX)<view.halfW+180&&Math.abs(u[3]-view.camY)<view.halfH+180)){
       // Preserve chains that cross the camera. Skip offscreen practice rigs.
-      unit(c,u,t,g);
+      unit(c,u,t,g,plates);
     }
   }
   if(g.port)prepareCrew(c,g,b.units,visiblePirates);
@@ -696,7 +698,7 @@ export function battleArt(c,g,view){
           line(c,"#ffe4a0",2,x-4,y,x+4,y);line(c,"#fff5cd",2,x,y-6,x,y+6);
         }
         c.fillStyle=col;c.strokeStyle="#091828";c.lineWidth=4;
-        if(!f.hero?.harbor){
+        if(!plates&&!f.hero?.harbor){
           const title="LEVEL "+f.level+(max?" · MAX":"");
           c.strokeText(title,0,-107);c.fillText(title,0,-107);
         }

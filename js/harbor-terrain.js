@@ -35,9 +35,9 @@ function canvas(w,h){
   const el=document.createElement("canvas");
   el.width=w;el.height=h;return el;
 }
-function distance(x,y,[u,v,dx,dy,length]){
+function distanceSquared(x,y,[u,v,dx,dy,length]){
   const f=Math.max(0,Math.min(length,(x-u)*dx+(y-v)*dy));
-  return hypot(x-u-f*dx,y-v-f*dy);
+  return (x-u-f*dx)**2+(y-v-f*dy)**2;
 }
 function segment([x,y],[u,v]){
   const d=hypot(u-x,v-y);
@@ -71,9 +71,12 @@ function plan(c,layout){
   const isle=(id,x,y,w,h,flip)=>place(id,x,y,w,h,"cursed-isle",flip);
   const crag=(id,x,y,w,h,flip)=>place(id,x,y,w,h,"isle-crags",flip);
   const ropes=[],reeds=[],detail=random(5883);
-  const clear=(x,y,r)=>camps.some(([a,b,w,h])=>hypot((x-a)/(w*.5+r),(y-b)/(h*.5+r))<1)
-    ||bases.some(({chest:[a,b]})=>hypot((a-x)/(106+r),(b-y)/(68+r))<1)
-    ||runes.some(([a,b])=>hypot((x-a)/(48+r),(y-b)/(36+r))<1);
+  // Avoid a square root and general hypot normalisation for every
+  // placement test. These are visual features, never navigation inputs.
+  const inside=(x,y,w,h)=>(x/w)**2+(y/h)**2<1;
+  const clear=(x,y,r)=>camps.some(([a,b,w,h])=>inside(x-a,y-b,w*.5+r,h*.5+r))
+    ||bases.some(({chest:[a,b]})=>inside(a-x,b-y,106+r,68+r))
+    ||runes.some(([a,b])=>inside(x-a,y-b,48+r,36+r));
   for(const route of roads){
     track.moveTo(...route[0]);
     const path=pathEdges(route);
@@ -95,7 +98,7 @@ function plan(c,layout){
     }
   }
   const pen=canvas(1,1).getContext("2d");
-  const inLane=(x,y,r)=>clear(x,y,r)||lanes.some(line=>distance(x,y,line)<r+15);
+  const inLane=(x,y,r)=>clear(x,y,r)||lanes.some(line=>distanceSquared(x,y,line)<(r+15)**2);
   const shore=random(944);
   for(const [x,y,dx,dy,d] of pathEdges([...lake,lake[0]])){
     for(let i=0;i<d;i+=4+rand()*6)foam.push([x+dx*i,y+dy*i,Math.atan2(dy,dx),rand()*6]);
@@ -215,7 +218,7 @@ function plan(c,layout){
     for(let n=0;n<90&&sites.length<props.length;n++){
       const a=(cy<610?-1:1)*Math.PI*.5+n*2.4+index*.8;
       const x=cx+w*.52*cos(a),y=cy+h*.51*sin(a);
-      if(lanes.some(seg=>distance(x,y,seg)<19)||sites.some(([u,v])=>hypot(x-u,y-v)<31)
+      if(lanes.some(seg=>distanceSquared(x,y,seg)<19**2)||sites.some(([u,v])=>hypot(x-u,y-v)<31)
         ||!pen.isPointInPath(woods,x,y)||clear(x,y,-4))continue;
       const id=props[sites.length],flip=x>cx;
       if(id===7&&hearths.some(([u,v])=>hypot(x-u,y-v)<110))continue;
@@ -236,7 +239,7 @@ function plan(c,layout){
     const x=rand()*width/S,y=rand()*height/S;
     if(!pen.isPointInPath(woods,x,y)||pen.isPointInPath(banks,x,y)||inLane(x,y,5))continue;
     const r=rand()*19+9;
-    if(detail()<.22||world.cover.some(([u,v,w])=>hypot(u/S-x,v/S-y)<w/S*.91))continue;
+    if(detail()<.22||world.cover.some(([u,v,w])=>(u/S-x)**2+(v/S-y)**2<(w/S*.91)**2))continue;
     if(rand()<.11)isle(3,x,y,r*.8,r*.79);
     else if(rand()<.21)isle(4,x,y,r,r*.65);
     else isle(7,x,y,r,r*(.48+rand()*.25));
@@ -266,8 +269,6 @@ function plan(c,layout){
   // Large background trees sit behind the smaller details at the forest edge.
   const layer=([,,w,,id,,atlas])=>w>85&&(atlas==="isle-crags"||atlas==="cursed-isle"&&id<=2)?1:0;
   objects.sort((a,b)=>layer(b)-layer(a)||a[1]-b[1]);
-  const textures=[141,102,87,152,298].map((span,i)=>surface(c,i,span));
-  const paths=trailSurface(width/S,height/S,track,fringe,camps,textures[0],textures[4]);
   // Only free-standing fronds belong in the animated foreground. Bake
   // partially hidden vegetation at its true depth behind trunks and arches.
   const ferns=new Set(),foliage=random(208);
@@ -289,8 +290,19 @@ function plan(c,layout){
     }
     if(!hidden)ferns.add(plant);
   }
-  return {woods,banks,land,bases,camps,runes,paths,objects,ferns,foam,debris,textures,lights,ropes,reeds,
-    center:chart(layout[4]),tiles:new Map(),ready:packed(),S,width:width/S,height:height/S};
+  const scene={woods,banks,land,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,
+    center:chart(layout[4]),tiles:new Map(),S,width:width/S,height:height/S};
+  // Keep the seeded scene if the first frame preceded the atlas download.
+  // Only its surfaces and cached tiles depend on the arriving textures.
+  scene.refresh=ctx=>{
+    scene.ready=packed();
+    scene.textures=[141,102,87,152,298].map((span,i)=>surface(ctx,i,span));
+    scene.paths=trailSurface(scene.width,scene.height,track,fringe,camps,scene.textures[0],scene.textures[4]);
+    scene.tiles.clear();scene.overview=scene.chart=scene.reflections=null;
+    if(scene.ready)scene.refresh=null;
+  };
+  scene.refresh(c);
+  return scene;
 }
 
 // Feather the footprint, not the artwork. One continuous mask keeps
@@ -338,14 +350,14 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
   ink.fillStyle="#5287b982";ink.fillRect(0,0,w,h);
   // Long broken plates of blue slate just under the silt. Sharpen the
   // downhill lip and lose the other edges in the dirt.
+  const tile=polygon([[-1,-.12],[-.65,-.67],[.42,-.8],[.9,-.35],[.62,.45],[-.32,.82]]);
+  const stone=ink.createLinearGradient(-1,-.3,.85,.39);
+  stone.addColorStop(0,"#36486700");stone.addColorStop(.51,"#233b5b51");stone.addColorStop(1,"#21395908");
   for(let i=0;i<910;i++){
     const span=5+rng()*21;
     ink.save();
     ink.translate(rng()*w,rng()*h);ink.rotate(rng()*1.7-.85);
     ink.scale(span,span*(.23+rng()*.47));
-    const tile=polygon([[-1,-.12],[-.65,-.67],[.42,-.8],[.9,-.35],[.62,.45],[-.32,.82]]);
-    const stone=ink.createLinearGradient(-1,-.3,.85,.39);
-    stone.addColorStop(0,"#36486700");stone.addColorStop(.51,"#233b5b51");stone.addColorStop(1,"#21395908");
     ink.fillStyle=stone;ink.fill(tile);
     ink.beginPath();ink.moveTo(-1,-.12);ink.lineTo(-.32,.82);ink.lineTo(.62,.45);
     ink.lineTo(-.35,.72);ink.fillStyle="#1c355556";ink.fill();
@@ -361,6 +373,15 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
 function campArt(c,{chest:[x,y],side,approach}){
   pool(c,x,y+5,128,84,"#040e17fd");
   paint(c,approach===1?"watch-north":"watch-south",0,x,y+108,288,216,side<0);
+
+  // Directional falloff from the three actual corner lanterns. Bake
+  // broad pools into the paving and leave flames to the animated pass.
+  c.save();c.globalCompositeOperation="source-atop";
+  for(const [u,v] of [[-92,0],[-45,82],[80,-approach*47]]){
+    pool(c,x+u*side,y+v*.63,37,23,"#ffa0543e");
+    pool(c,x+u*side,y+v*.63+3,12,5,"#160d21cc");
+  }
+  c.restore();
 
   // The flag follows the outside arc.
   pool(c,x-side*79,y-34,12,6,"#080916cb");
@@ -439,6 +460,9 @@ function terrain(c,s,visible){
     const stone=atlas==="cursed-isle"&&id>=3&&id<=5;
     const ridge=atlas==="isle-crags";
     pool(c,x+1,y-h*.11,w*.64,h*.31,ridge?"#050f1e7a":"#050f1eb0");
+    if(stone||ridge||s.ferns.has(object)){
+      pool(c,x+1,y-h*.05,w*.48,h*.13,"#02081cc7");
+    }
     if(w>32)pool(c,x,y-h*.09,w*.51,h*.16,ridge?"#0812246b":"#081224ae");
     if(!s.ferns.has(object))paint(c,atlas,id,x,y+(stone?h*.09:ridge?h*.045:0),w,h,flip);
   }
@@ -454,7 +478,7 @@ function terrain(c,s,visible){
   }
 }
 
-function staticLand(c,s,l,t,r,b,wide){
+function staticLand(c,s,l,t,r,b,wide,g){
   if(wide){
     if(!s.overview){
       s.overview=canvas(2*s.width,2*s.height);
@@ -466,7 +490,9 @@ function staticLand(c,s,l,t,r,b,wide){
   }
   // Cache only nearby high-density tiles. A two-pixel gutter on each
   // side prevents texture bleed under subpixel camera motion.
-  const span=192,pixels=960,density=pixels/span,margin=2/density;
+  const detail=g.detail,span=detail>=2?160:192;
+  const pixels=detail>=3?1120:960,density=pixels/span,margin=2/density;
+  if(s.tileDetail!==detail){s.tiles.clear();s.tileDetail=detail}
   const {a,d,e,f}=c.getTransform();
   const snapX=x=>(Math.round(x*a+e)-e)/a,snapY=y=>(Math.round(y*d+f)-f)/d;
   for(let j=Math.floor(t/span);j*span<b;j++)for(let i=Math.floor(l/span);i*span<r;i++){
@@ -477,7 +503,9 @@ function staticLand(c,s,l,t,r,b,wide){
       tile=canvas(pixels+4,pixels+4);
       const pen=tile.getContext("2d");
       pen.setTransform(density,0,0,density,2-x*density,2-y*density);
+      pen.imageSmoothingQuality=detail>=2?"high":"low";
       terrain(pen,s,(a,b,r)=>a+r>x-margin&&a-r<x+span+margin&&b+r>y-margin&&b-r<y+span+margin);
+      if(detail>=2)g.lightTerrain?.(pen);
       if(s.tiles.size>=24)s.tiles.delete(s.tiles.keys().next().value);
     }else s.tiles.delete(key);
     s.tiles.set(key,tile);
@@ -516,7 +544,7 @@ function effects(c,s,t,visible,g){
   c.save();
   c.clip(s.land,"evenodd");
   c.save();
-  c.imageSmoothingQuality="medium";
+  c.imageSmoothingQuality=detail>=2?"high":"medium";
   for(const [x,y,w,h,id,flip,atlas] of s.ferns){
     if(!visible(x,y,w))continue;
     const breeze=detail?.034*sin(x*.047+t*1.6)+.017*cos(t*2.7+y*.047):0;
@@ -637,10 +665,10 @@ export function forestChart(layout){
 
 export function harborTerrain(c,g,left,top,w,h){
   let s=scenes.get(g.layout);
-  if(!s||s.ready!==packed()){
+  if(!s){
     s=plan(c,g.layout);
     scenes.set(g.layout,s);
-  }
+  }else if(!s.ready&&packed())s.refresh(c);
   const {S}=s,time=g.calm?0:g.time;
   const zoom=deckZoom(g),factor=zoom/g.layout[7].deckScale;
   const reveal=Math.min(1,(factor-1)*3);
@@ -657,7 +685,7 @@ export function harborTerrain(c,g,left,top,w,h){
     c.restore();
   }
   surf(c,s,time,visible);
-  staticLand(c,s,l,t,r,b,wide);
+  staticLand(c,s,l,t,r,b,wide,g);
   effects(c,s,time,visible,g);
   c.restore();
   if(reveal>0){

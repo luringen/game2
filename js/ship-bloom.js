@@ -38,6 +38,17 @@ void main(){
 const resolve=header+outputTransform+`
 uniform highp sampler2D glow;
 uniform bool moored;
+uniform int loungeQuality;
+// Scene-referred grade. Use the same soft shoulder as the deck, then
+// a split tone before the single sRGB conversion, never on the HUD.
+vec3 grade(vec3 linearRGB){
+  vec3 c=tone(linearRGB);
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  float lift=smoothstep(.015,.31,l);
+  vec3 tint=mix(vec3(.85,.91,1.04),vec3(1.035,1.,.945),lift);
+  vec3 vibrant=mix(vec3(l),c,1.055-.072*smoothstep(.38,.93,l));
+  return max(vibrant,vec3(0.))*tint+vec3(.0009,.001,.0024)*(1.-lift);
+}
 uniform vec4 lenses[4],worldRect;
 uniform int lensCount;
 void main(){
@@ -59,7 +70,20 @@ void main(){
   vec3 spill=1.44*textureLod(glow,st,.83).rgb+1.56*textureLod(glow,st,2.45).rgb+
              textureLod(glow,st,4.22).rgb;
   float coverage=moored?pixel.a:1.;
-  result=vec4(display(tone(light+gain_bloom*spill))*coverage,coverage);
+  if(loungeQuality>=2){
+    if(loungeQuality>=3&&pixel.a>.99){
+      // Sharpen in the bounded radiance encoding. Limit the residual
+      // near exposed lamps and the edge of the transparent deck.
+      vec2 uv=at/size,d=1./size;
+      vec3 softness=.25*(textureLod(scene,uv+vec2(d.x,0.),0.).rgb+
+        textureLod(scene,uv-vec2(d.x,0.),0.).rgb+
+        textureLod(scene,uv+vec2(0.,d.y),0.).rgb+
+        textureLod(scene,uv-vec2(0.,d.y),0.).rgb);
+      vec3 detail=clamp(.24*(pixel.rgb-softness),-.009,.012);
+      light=decodeLight(clamp(pixel.rgb+detail,0.,1.));
+    }
+    result=vec4(display(grade(light+gain_bloom*.74*spill))*coverage,coverage);
+  }else result=vec4(display(tone(light+gain_bloom*spill))*coverage,coverage);
 }`;
 
 // The coarsest glow texel covers 2 * 2^5 scene pixels. Anchor all six
@@ -82,7 +106,7 @@ export function makeBloom(gl){
   }
   const down=program(extract),up=program(resolve);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
-  const mooring=gl.getUniformLocation(up,"moored");
+  const mooring=gl.getUniformLocation(up,"moored"),quality=gl.getUniformLocation(up,"loungeQuality");
   const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");
   const rect=gl.getUniformLocation(up,"worldRect"),fields=new Float32Array(16);
   gl.uniform1i(gl.getUniformLocation(up,"glow"),4);
@@ -96,7 +120,7 @@ export function makeBloom(gl){
     if(mips)gl.texParameteri(tex,gl.TEXTURE_MAX_LEVEL,lastLevel);
   }
   let width=0,height=0;
-  return (x,y,spanX,spanY,moored,positions)=>{
+  return (x,y,spanX,spanY,moored,positions,detail=0)=>{
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const [dx,dy,u,v]=bloomGrid(Math.round(x*w/spanX),Math.round(y*h/spanY),w,h);
     const resize=w!==width||h!==height;
@@ -132,6 +156,7 @@ export function makeBloom(gl){
       gl.uniform4fv(lenses,fields);
     }
     gl.uniform1i(mooring,moored?1:0);
+    gl.uniform1i(quality,detail);
     gl.uniform2i(upOffset,dx,dy);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);

@@ -6,6 +6,7 @@ import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {link,linkAsync} from "./captain-pass.js";
 import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
+import {makeTileLight} from "./harbor-grade.js";
 import {bindMesh} from "./ship-battery.js";
 import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
 
@@ -132,6 +133,9 @@ export async function makeQuay(){
     const world=initialize(canvas,gl,images,wick,dispose,main,baked);
     await new Promise(resolve=>requestAnimationFrame(resolve));
     world.ship=bindShip(kit);
+    world.lightTerrain=await makeTileLight(gl,main).catch(e=>{
+      console.warn("Using original terrain colours",e);
+    });
     await new Promise(resolve=>requestAnimationFrame(resolve));
     return world;
   }catch(error){dispose();throw error}
@@ -202,9 +206,9 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
   let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end;
   const world={render,dispose,ship:null,prepareShip,
     preparePit:()=>import("./pit-pass.js").then(m=>m.makePit(gl))};
-  async function prepareShip(){
+  async function prepareShip(detail){
     // Complete static shadow passes during loading, before live play.
-    if(active!=="hub")upload({kind:"hub"});
+    if(active!=="hub")upload({kind:"hub"},detail);
     // Drivers may defer shader specialization until the first draw. Prime
     // the real deck pipeline at low resolution, before the doors start moving.
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -221,7 +225,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
     }
     if(gl.getError()!==gl.NO_ERROR)throw Error("Ship lighting unavailable");
   }
-  function upload(room){
+  function upload(room,detail){
     const isDM=room.kind==="dm";
     const hub=room.kind==="hub"||room.kind==="deck";
     let geometry=room.kind==="hub"&&firstHub?firstHub:buildQuay(wick,room);
@@ -243,7 +247,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
     };
     atlas=bakeSun(gl,casters,extent);
     shipLight=hub?bakeShipLight(gl,casters,extent,shadowFragment):null;
-    if(hub)world.ship.bake(geometry,extent);
+    if(hub)world.ship.bake(geometry,extent,detail);
     gl.useProgram(main);
     gl.uniform4fv(loc("extent"),extent);
     gl.uniform1i(loc("arena"),isDM?1:0);
@@ -265,8 +269,11 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
   function render(g,c,x,y,w,h,room){
     if(gl.isContextLost())throw Error("World context lost");
     const ship=room.kind==="hub"||room.kind==="deck";
-    if(active!==(ship?room.kind:room.art))upload(room);
-    const ratio=Math.min(1,[960,1366,2048,2880][g.detail]/Math.max(g.canvas.width,g.canvas.height));
+    if(active!==(ship?room.kind:room.art))upload(room,g.detail);
+    const lounge=room.kind==="hub";
+    g.deckLamps=lounge?lights:null;
+    const cap=lounge?[960,1366,2304,3328]:[960,1366,2048,2880];
+    const ratio=Math.min(1,cap[g.detail]/Math.max(g.canvas.width,g.canvas.height));
     let width=Math.max(1,Math.round(g.canvas.width*ratio)),height=Math.max(1,Math.round(g.canvas.height*ratio));
     if(ship){
       [x,y,w,h,width,height]=shipRaster(x,y,w,h,width,height);
@@ -293,7 +300,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
       }
     }
     if(ship){
-      world.ship.draw(x,y,w,h,t,positions,colors,g.time,g.vaultOpen,!!g.port);
+      world.ship.draw(x,y,w,h,t,positions,colors,g.time,g.vaultOpen,!!g.port,lounge?g.detail:0);
       gl.useProgram(main);
     }else{
       gl.uniform4f(view,x,y,w,h);

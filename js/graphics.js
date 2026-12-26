@@ -1,3 +1,4 @@
+import {loadPlates} from "./captain-hud.js";
 import {loadSpellFX} from "./spell-vfx.js";
 
 // A single character pass is shared by all rooms, replays and portraits.
@@ -18,12 +19,13 @@ export function graphics(game){
     world=null;
   }
   game.prepareWorld=()=>game.worldReady??=Promise.all([
-    import("./quay-3d.js").then(m=>m.makeQuay()),loadSpellFX()
+    import("./quay-3d.js").then(m=>m.makeQuay()),loadSpellFX(),loadPlates()
   ]).then(async ([renderer])=>{
     world=renderer;
-    await renderer.prepareShip();
+    await renderer.prepareShip(game.detail);
     return true;
   }).catch(error=>{failed(error);return false});
+  game.lightTerrain=pen=>world?.lightTerrain?.(pen);
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   let pitReady,pitDraw,preview;
   game.preparePit=()=>pitReady??=game.prepareWorld().then(async()=>{

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="100" viewBox="0 0 64 50">
+ <defs>
+  <linearGradient id="edge"><stop stop-color="#c97207"/><stop offset=".34" stop-color="#ffdc46"/><stop offset=".43" stop-color="#ed9610"/><stop offset=".75" stop-color="#a84609"/><stop offset="1" stop-color="#ffd960"/></linearGradient>
+  <linearGradient id="face" x2=".4" y2="1"><stop stop-color="#ffea74"/><stop offset=".53" stop-color="#ffb209"/><stop offset="1" stop-color="#db6c00"/></linearGradient>
+  <g id="coin">
+   <path d="M-15 0V6A15 8.5 0 0 0 15 6V0Z" fill="url(#edge)" stroke="#7b3400"/>
+   <ellipse rx="15" ry="8.5" fill="url(#face)" stroke="#ffed86" stroke-width="1.7"/>
+   <ellipse rx="11" ry="6" fill="none" stroke="#bd6216"/>
+   <path d="M-7 -4L1 -5L-5 4L-9 2 M2 -5L7 -4L0 5H-3Z" fill="#fffbc6" opacity=".8"/>
+  </g>
+ </defs>
+ <use href="#coin" transform="translate(45 34)"/><use href="#coin" transform="translate(45 28)"/>
+ <use href="#coin" transform="translate(18 33)"/><use href="#coin" transform="translate(18 27)"/>
+ <use href="#coin" transform="translate(32 15) rotate(-23)"/>
+</svg>

@@ -12,6 +12,7 @@ precision highp float;
 uniform highp sampler2D depths;
 uniform sampler2D albedo;
 uniform bool showcase;
+uniform int fidelity;
 uniform bool charged;
 #ifdef EMBER
 uniform vec4 coals[2];
@@ -33,10 +34,10 @@ void main(){
           +.07*texture(albedo,uv+shadowBlur*.78)
           +.04*texture(albedo,uv+shadowBlur);
   }
-  // The menu resolves at 1:1, so it doesn't get the combat pass's
-  // implicit 2x2 filter. Smooth fine trim and silhouette coverage here.
-  if(showcase){
-    vec2 d=vec2(.55)/vec2(textureSize(albedo,0));
+  // The 1:1 preview and 4:3 Ultra downsample both miss the default
+  // 2x2 bilinear resolve. Filter subpixel trim before the detail pass.
+  if(showcase||fidelity>=3){
+    vec2 d=vec2(showcase?.55:.40)/vec2(textureSize(albedo,0));
     pixel=.25*pixel+.1875*(texture(albedo,uv+d)+texture(albedo,uv-d)
           +texture(albedo,uv+vec2(d.x,-d.y))+texture(albedo,uv+vec2(-d.x,d.y)));
   }
@@ -72,7 +73,7 @@ void main(){
     pixel.rgb=min(pixel.rgb,vec3(.78))+.22*(1.-exp(-4.54*excess));
   }
 #endif
-  if(charged){
+  if(charged&&(fidelity<2||pixel.a>.001)){
     // A compact blue-channel bloom threshold excludes silver and skin.
     vec2 d=vec2(.0105);
     vec3 hot=vec3(0.);
@@ -81,7 +82,7 @@ void main(){
       vec3 tap=texture(albedo,uv+d*vec2(cos(a),sin(a))*(i%2==0?.62:1.55)).rgb;
       hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
     }
-    pixel.rgb+=hot*.062;
+    pixel.rgb+=hot*(fidelity>=2?.044:.062);
     pixel.a=min(1.,pixel.a+.012*hot.b);
     vec3 excess=max(pixel.rgb-.74,0.);
     pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
@@ -93,11 +94,41 @@ void main(){
     float edge=0.;
     for(int i=0;i<8;i+=2)
       edge=max(edge,texture(albedo,uv+dirs[i]*stepXY).a);
-    result=pixel+vec4(.019,.016,.045,showcase?.52:.85)*(1.-pixel.a)*edge;
+    if(fidelity>=2){
+      vec3 shade=vec3(.014,.023,.049);
+      float cover=(1.-pixel.a)*edge*.54;
+      result=pixel+vec4(shade,1.)*cover;
+    }else result=pixel+vec4(.019,.016,.045,showcase?.52:.85)*(1.-pixel.a)*edge;
     return;
   }
   float z=texture(depths,uv).r;
   float occlusion=0.,rim=0.;
+  if(fidelity>=2){
+    // Paired depth horizons cancel on sloped fabric. Only recesses
+    // darken, and a distant limb can't stamp a black outline on a face.
+    vec3 detail=vec3(0.);
+    for(int i=0;i<4;i++){
+      vec2 dir=dirs[i],stepUV=dir*.0052;
+      vec2 h=z-vec2(texture(depths,uv+stepUV).r,texture(depths,uv-stepUV).r);
+      vec2 slope=h*inversesqrt(h*h+.000022);
+      occlusion+=max(0.,slope.x+slope.y);
+      rim+=smoothstep(.009,.051,-h.x)*max(0.,dir.y-.38*dir.x);
+      float dist=z-texture(depths,uv+stepUV*2.9).r;
+      occlusion+=smoothstep(.012,.036,dist)*(1.-smoothstep(.08,.15,dist))*.74;
+      if(fidelity>=3){
+        float farD=z-texture(depths,uv+stepUV*5.6).r;
+        occlusion+=.59*smoothstep(.017,.048,farD)*(1.-smoothstep(.10,.18,farD));
+      }
+      vec4 v=texture(albedo,uv+.0039*dirs[2*i]);
+      detail+=pixel.rgb*v.a-v.rgb;
+    }
+    vec3 pigment=pixel.rgb+clamp(.083*detail,vec3(-.038),vec3(.053));
+    float exposure=1.-smoothstep(.51,.91,max(pigment.b,max(pigment.r,pigment.g)));
+    pigment*=1.-min(.36,occlusion*.061)*(.5+.5*exposure);
+    pigment+=vec3(.063,.086,.128)*rim*(.52+.48*exposure);
+    result=vec4(pigment,1.);
+    return;
+  }
   for(int i=0;i<8;i++){
     vec2 dir=dirs[i];
     float d=z-texture(depths,uv+.011*dir).r;
@@ -164,6 +195,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
   gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
   const showcase=gl.getUniformLocation(resolve,"showcase");
+  const fidelity=gl.getUniformLocation(resolve,"fidelity");
   const blur=gl.getUniformLocation(resolve,"shadowBlur");
   const coals=fire&&gl.getUniformLocation(resolve,"coals[0]");
   const crop=fire&&gl.getUniformLocation(resolve,"crop");
@@ -193,7 +225,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(speed=0,angle=0,centres){
+    finish(speed=0,angle=0,centres,quality=0){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
@@ -201,7 +233,8 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
         gl.uniform4fv(coals,centres);
         gl.uniform1f(crop,magnification);
       }
-      gl.uniform1i(showcase,gl.drawingBufferWidth>size?1:0);
+      gl.uniform1i(showcase,gl.drawingBufferWidth>size&&!quality?1:0);
+      gl.uniform1i(fidelity,quality);
       gl.uniform2f(blur,.071*speed*Math.cos(angle),-.071*speed*Math.sin(angle));
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);

@@ -170,10 +170,11 @@ export function castShadow(c,name,n,x,y,w,h,flip=false,light){
   if(!shadow){
     shadow=document.createElement("canvas");
     const crew=sheets[name]===crewGrid;
-    shadow.width=shadow.height=crew?56:112;
+    shadow.width=shadow.height=crew?56:224;
     const ctx=shadow.getContext("2d");
-    if(crew)ctx.scale(.5,.5);
-    ctx.filter=crew?"blur(1px)":"blur(2px)";
+    const density=crew?.5:2;
+    ctx.scale(density,density);
+    ctx.filter=crew?"blur(1px)":"blur(3.6px)";
     ctx.drawImage(...atlas[name][n],8,8,96,96);
     ctx.filter="none";ctx.globalCompositeOperation="source-in";
     ctx.fillStyle="#03081999";ctx.fillRect(0,0,112,112);

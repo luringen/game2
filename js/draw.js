@@ -1,3 +1,4 @@
+import {compass} from "./compass-ring.js";
 import {dreadMark} from "./wraith.js";
 import {healthPlate} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
@@ -2487,7 +2488,7 @@ function moonStaff(c,kind,cycle,t){
   return size;
 }
 
-export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
+export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, actor=f) {
   if (f.respawn > 0) return;
   // World passes supply camera zoom. Keep portraits and menu previews at native size.
   const worldScale=zoom==null?1:1.32;
@@ -2564,18 +2565,21 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   ctx.save();
   if (f.invuln > 0) ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 26));
 
-  ctx.fillStyle = "rgba(50,35,20,0.2)";
-  ctx.beginPath();
   const ringY=grounded?groundY:f.y+16;
-  ctx.ellipse(f.x, ringY, 18, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if(plates)compass(ctx,f.x,ringY,f.isPlayer,plates.calm?0:time);
+  else{
+    ctx.fillStyle = "rgba(50,35,20,0.2)";
+    ctx.beginPath();
+    ctx.ellipse(f.x, ringY, 18, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.strokeStyle = f.isPlayer ? "#fffaf0" : look.body;
-  ctx.globalAlpha *= f.isPlayer ? 0.95 : 0.4;
-  ctx.lineWidth = f.isPlayer ? 3 : 2;
-  ctx.beginPath();
-  ctx.ellipse(f.x, ringY, 22, 9, 0, 0, Math.PI * 2);
-  ctx.stroke();
+    ctx.strokeStyle = f.isPlayer ? "#fffaf0" : look.body;
+    ctx.globalAlpha *= f.isPlayer ? 0.95 : 0.4;
+    ctx.lineWidth = f.isPlayer ? 3 : 2;
+    ctx.beginPath();
+    ctx.ellipse(f.x, ringY, 22, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 
   ctx.save();
@@ -2694,47 +2698,18 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   if (!f.name) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   const plateY=f.y-lift-14*liftOff-(headroom-85*(1-bodyScale))*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);
+  if(plates){
+    // Clear the model silhouette, not the old two-row name and XP strip.
+    const inset=look.key==="ember"?30:look.key==="rift"?22:look.key==="wick"?12:17;
+    plates.project(ctx,actor,plateY+(inset+6)*worldScale/1.32,time);
+    return;
+  }
   // Preserve label, health and shield sizes around the projected head anchor.
   ctx.save();
   ctx.translate(f.x,plateY);
   ctx.scale(1/zoom,1/zoom);
   ctx.translate(-f.x,-plateY);
-  if(f.hero?.dread)dreadMark(ctx,f.x,plateY-((f.hero.shade||f.hero.blood||f.hero.deathless)?49:24),time);
-  if(f.hero?.disoriented)dizzyStars(ctx,f.x,plateY+34,time);
-  if(f.hero?.deathless||f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
-    ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
-    ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
-    const y=plateY-(f.stun||f.brine?35:17);
-    const text=f.hero.deathless?"DEATHLESS "+Math.max(0,f.hero.deathless-(time-f.heroAt)).toFixed(1)+"s":
-      f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
-    if(f.hero.blood)ctx.fillStyle="#ff938c";
-    ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
-  }
-  if(f.stun>0||f.brine>0){
-    ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
-    ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
-  }
-  if (f.bounty) {
-    ctx.save();
-    ctx.translate(f.x,plateY-21);
-    glow(ctx,0,0,26,"#ffac29aa");
-    ctx.beginPath();
-    ctx.moveTo(-12,7);
-    ctx.lineTo(-16,-7);
-    ctx.lineTo(-6,0);
-    ctx.lineTo(0,-11);
-    ctx.lineTo(6,0);
-    ctx.lineTo(16,-7);
-    ctx.lineTo(12,7);
-    ctx.closePath();
-    ctx.fillStyle = wash(ctx,-10,8,"#fffde0","#ffdc4a","#f18c23");
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    blob(ctx,0,2,2.5,3,0,"#ec354b",1);
-    ctx.restore();
-  }
+  drawStatus(ctx,f,time,plateY);
   ctx.save();
   ctx.textAlign="center";ctx.textBaseline="middle";
   const tint=kits[look.key]?.color||look.body;
@@ -2798,6 +2773,50 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null) {
   }
   drawSay(ctx,f,plateY-((f.bounty||f.stun||f.brine)?47:20));
   ctx.restore();
+}
+
+function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
+  if(f.hero?.dread)dreadMark(ctx,f.x,plateY-((f.hero.shade||f.hero.blood||f.hero.deathless)?49:24),time);
+  if(f.hero?.disoriented)dizzyStars(ctx,f.x,starsY,time);
+  if(f.hero?.deathless||f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
+    ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
+    ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
+    const y=plateY-(f.stun||f.brine?35:17);
+    const text=f.hero.deathless?"DEATHLESS "+Math.max(0,f.hero.deathless-(time-f.heroAt)).toFixed(1)+"s":
+      f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
+    if(f.hero.blood)ctx.fillStyle="#ff938c";
+    ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
+  }
+  if(f.stun>0||f.brine>0){
+    ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
+    ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
+  }
+  if (f.bounty) {
+    ctx.save();
+    ctx.translate(f.x,plateY-21);
+    glow(ctx,0,0,26,"#ffac29aa");
+    ctx.beginPath();
+    ctx.moveTo(-12,7);
+    ctx.lineTo(-16,-7);
+    ctx.lineTo(-6,0);
+    ctx.lineTo(0,-11);
+    ctx.lineTo(6,0);
+    ctx.lineTo(16,-7);
+    ctx.lineTo(12,7);
+    ctx.closePath();
+    ctx.fillStyle = wash(ctx,-10,8,"#fffde0","#ffdc4a","#f18c23");
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    blob(ctx,0,2,2.5,3,0,"#ec354b",1);
+    ctx.restore();
+  }
+}
+
+export function plateExtras(ctx,f,time,top){
+  drawStatus(ctx,f,time,top,29);
+  drawSay(ctx,f,top-((f.bounty||f.stun||f.brine||f.hero?.blood||f.hero?.shade||f.hero?.dread)?48:8));
 }
 
 function wrapLines(ctx, text, maxW) {

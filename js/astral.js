@@ -17,14 +17,15 @@ export function soulFire(c,motion,f,front,calm){
     nimbus(c,hx,hy-8,25,"#00e78565");
     nimbus(c,tx,ty-6,24,"#00fa826c");
   }
-  c.globalAlpha*=front?.42:.51;
+  const refined=f.sceneDetail>=2&&!f.previewRim;
+  c.globalAlpha*=refined?(front?.21:.36):(front?.42:.51);
   // Curl each tongue in a different phase, with the root tucked under the coat.
   const count=front?6:14;
   for(let i=0;i<count;i++){
     const side=i%2?1:-1;
     const u=front?.65+.32*i/count:i/count;
     const phase=t*5+i*2.39;
-    const width=(front?2.4:5.5)*(1+.18*Math.cos(phase));
+    const width=(front?2.4:refined?4.4:5.5)*(1+.18*Math.cos(phase));
     const span=front?9:10+4*Math.sin(u*Math.PI)-3*Math.hypot(dx,dy);
     const x=hx+(tx-hx)*u+side*span*(.82-.52*u*u);
     const y=hy+(ty-hy)*u+1.6*Math.cos(phase);
@@ -36,7 +37,14 @@ export function soulFire(c,motion,f,front,calm){
     const ink=c.createLinearGradient(0,4,bend,top);
     ink.addColorStop(0,"#00383000");ink.addColorStop(.33,"#00cc76b5");
     ink.addColorStop(.72,"#22fe9bbf");ink.addColorStop(1,"#00ff9312");
-    for(const color of [ink,"#74ffbd91"]){
+    let core="#74ffbd91";
+    if(refined){
+      core=c.createLinearGradient(0,2,bend,top);
+      core.addColorStop(0,"#18ff8822");
+      core.addColorStop(.42,"#93ffcbba");
+      core.addColorStop(1,"#63ffb300");
+    }
+    for(const color of [ink,core]){
       c.fillStyle=color;c.beginPath();c.moveTo(-width,0);
       c.bezierCurveTo(-width+curl,top*.46,bend-width*1.6-curl,top*.57,bend,top);
       c.bezierCurveTo(bend-width*.63-curl,top*.57,width+curl,top*.62,width,0);

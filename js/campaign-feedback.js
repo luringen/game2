@@ -167,7 +167,7 @@ function nearPlate(g,x,y){
   return false;
 }
 
-export function battleText(c,g){
+export function battleText(c,g,legacyLabels=true){
   const f=g.player,age=g.time-f?.ascend;
   c.save();
   c.textAlign="center";c.lineJoin="round";c.strokeStyle="#100a1a";c.lineWidth=4;
@@ -185,7 +185,9 @@ export function battleText(c,g){
       c.strokeText(item.second,x,y+21);c.fillText(item.second,x,y+21);
     }
   }
-  for(const hero of g.fighters)if(!hero.hero?.hidden||hero.isPlayer)earnings(c,g,hero);
+  if(legacyLabels){
+    for(const hero of g.fighters)if(!hero.hero?.hidden||hero.isPlayer)earnings(c,g,hero);
+  }
   if(age>=.1&&age<1.18){
     const title=f.level===levels.length?"MAX LEVEL!":"LEVEL UP!";
     const y=f.y+40-(g.calm?0:out(age-.1)*24);

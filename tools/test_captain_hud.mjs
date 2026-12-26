@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import {prepareActorLight} from "../js/captain-light.js";
+import {CaptainHUD,readPlate} from "../js/captain-hud.js";
+
+const fighter={id:"me",name:"Guest-000000",look:{key:"rift"},isPlayer:true,
+  x:300,hp:148,maxHp:148,level:1,hero:{harbor:true,wallet:9}};
+for(const rate of [30,60,144]){
+  const f=structuredClone(fighter);
+  let s=readPlate(null,f,1,false);
+  assert.equal(s.value,9);
+  assert.equal(s.bonus,0);
+  f.hp=74;
+  s=readPlate(s,f,1.1,false);
+  assert.equal(s.hp,74);
+  assert.equal(s.trail,148);
+  for(let i=1;i<=rate*.2;i++)readPlate(s,f,1.1+i/rate,false);
+  assert(s.trail>74&&s.trail<148);
+  const old=s.trail;
+  f.hp=5;
+  readPlate(s,f,s.t,false);
+  assert.equal(s.trail,old);
+  readPlate(s,f,1.7,false);
+  assert.equal(s.trail,5);
+  f.hp=112;f.level=2;f.hero.wallet=14;f.bagGain={at:1.75,to:14};
+  readPlate(s,f,1.76,false);
+  assert.equal(s.healedFrom,5);
+  assert.equal(s.trail,112);
+  assert.equal(s.up,1.76);
+  assert.equal(s.gain,f.bagGain.at);
+  readPlate(s,f,1.82,false);
+  assert(s.value>9&&s.value<14);
+  f.hero.wallet+=6;
+  readPlate(s,f,1.83,false);
+  assert.equal(s.bonus,11);
+  readPlate(s,f,2.25,false);
+  assert.equal(s.value,20);
+  f.hero.wallet=0;
+  readPlate(s,f,2.3,false);
+  assert.equal(s.value,0);
+  assert.equal(s.bonus,0);
+  f.hp=6;f.hero.wallet=7;
+  readPlate(s,f,2.4,true);
+  assert.equal(s.value,7);
+  assert.equal(s.trail,6);
+  f.deaths=1;f.hp=148;
+  s=readPlate(s,f,2.5,false);
+  assert(s.heal<0&&s.gain<0);
+}
+
+const hud=new CaptainHUD();
+const ctx=new Proxy({
+  getTransform:()=>({a:2,b:0,c:0,d:1.6,e:6,f:10}),
+  measureText:()=>({width:110}),
+  createLinearGradient:()=>({addColorStop(){}}),
+  createRadialGradient:()=>({addColorStop(){}})
+},{get:(target,key)=>target[key]??(()=>{})});
+const crowd=[fighter,...["b","c","d"].map(id=>({...fighter,isPlayer:false,id}))];
+for(let i=0;i<4;i++){
+  hud.begin({dpr:2,cssW:1400,cssH:934,calm:false});
+  for(const f of crowd)hud.project(ctx,f,550,i/60);
+  hud.render(ctx,i/60,()=>{});
+  assert.equal(hud.plates[0].x,303);
+  assert.equal(hud.plates[0].y,445);
+  assert.equal(hud.plates[0].k,.82);
+  assert.equal(new Set(hud.plates.map(p=>p.y)).size,4);
+  assert(hud.plates.every(p=>p.y<=445));
+}
+// Check the actual paint commands between segment boundaries. The HP
+// fraction must not round up to an entire cell, even at 1 HP.
+for(const hp of [0,1,71,148]){
+  const bars=[],text=[];
+  ctx.fillRect=(x,y,w,h)=>{if(y===-6&&h===12)bars.push(w)};
+  ctx.fillText=value=>text.push(value);
+  hud.begin({dpr:2,cssW:1400,cssH:934,calm:true});
+  hud.project(ctx,{...fighter,hp},550,0);
+  hud.render(ctx,0,()=>{});
+  assert.equal(bars.filter(w=>w===.96).length,19);
+  assert.equal(bars[1],120*(hp/148));
+  assert.deepEqual(text,["1","$","9",fighter.name]);
+}
+const captain={x:1285,y:360};
+prepareActorLight({place:"hub",detail:3},captain);
+assert(captain.deckLight.red>captain.deckLight.blue);
+const aboard={x:5285,y:3360};
+const layout=[];
+layout[7]={ship:[4000,3000]};
+prepareActorLight({place:"harbor",layout,port:{stage:1},detail:3},aboard);
+assert.deepEqual(aboard.deckLight,captain.deckLight);
+prepareActorLight({place:"dm",detail:3},captain);
+assert.equal(captain.sceneDetail,0);
+assert.equal(captain.deckLight,null);
+prepareActorLight({place:"harbor",port:{phase:"islands"},detail:2},captain);
+assert.equal(captain.sceneDetail,2);
+assert.equal(captain.deckLight,null);
+console.log("Captain HUD: HP, healing, gold bursts, banking, leveling, respawn, reduced motion and stacked plates OK");
