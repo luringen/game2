@@ -28,7 +28,10 @@ export function syncLoading(g,msg){
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
   task("rift",Promise.allSettled([loadVoices(),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{
     job.fallback||=results.some(r=>r.status==="rejected");
-    if(job.trial)job.arena=g.trialScene?.preview();
+    if(job.trial&&g.trialScene){
+      job.arena=g.trialScene.preview();
+      job.chartPoint=g.trialScene.chartPoint;
+    }
   }));
   task("heroes",g.prepareRoster?.(g.fighters.map(f=>f.look.key)));
   if(!job.trial){

@@ -31,13 +31,13 @@ uniform highp samplerCube roomProbe;
 uniform highp sampler2DArrayShadow lampDepth;
 uniform sampler2D brdfTable,shipLight;
 uniform float exposure;
+`;
+export const directLighting=`
 const float PI=3.14159265;
 vec3 decodeSRGB(vec3 c){
   return mix(pow((max(c,vec3(0.))+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
 }
 struct Surface {vec3 color;vec3 n;float rough;float metal;float ao;};
-`;
-const brdf=`
 vec3 fresnel(vec3 f0,float vh){
   return f0+(1.-f0)*pow(1.-clamp(vh,0.,1.),5.);
 }
@@ -56,6 +56,8 @@ vec3 direct(Surface m,vec3 v,vec3 l,vec3 flux){
   vec3 diffuse=(1.-F)*(1.-m.metal)*m.color/PI;
   return (diffuse+F*distribution*vis)*nl*flux;
 }
+`;
+const brdf=directLighting+`
 vec3 radiance(vec3 d,float level){
   vec3 c=textureLod(roomProbe,d,level).rgb;
   return 8.*c*c;

@@ -266,7 +266,9 @@ export function muster(c,h,w,height,portrait){
     if(!row)continue;
     const side=i===1||i===2?1:-1,top=i<2;
     const y=top?-257:65,col=["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
-    const [u,v]=ports[i],px=(u/size-.5)*(job.trial?700:675),py=54+(v/depth-.5)*(job.trial?394:675);
+    const [u,v]=ports[i];
+    const [ux,uy]=job.chartPoint?job.chartPoint(u,v):[u/size,v/depth];
+    const px=(ux-.5)*(job.trial?700:675),py=54+(uy-.5)*(job.trial?394:675);
     const anchor=y+(top?94:192);
     c.save();c.shadowBlur=10;c.shadowColor=col;
     c.beginPath();c.moveTo(side*352,anchor);c.lineTo(side*303,anchor);c.lineTo(px,py);
