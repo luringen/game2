@@ -133,7 +133,7 @@ export function portHud(c,h,w,height){
     c.beginPath();c.arc(u*k,v*k,big?8:4,0,2*Math.PI);
     c.fillStyle="#081326";c.fill();
     c.strokeStyle=i%2?"#df91ff":"#37fff1";c.lineWidth=big?4:2;c.stroke();
-    if(big)caption(c,"F  →  "+["North","East","South","West"][world.links[i]],u*k,v*k+26,Math.min(14,span/44),c.strokeStyle);
+    if(big)caption(c,"→  "+["North","East","South","West"][world.links[i]],u*k,v*k+26,Math.min(14,span/44),c.strokeStyle);
   }
   const player=h.player,home=h.port.ships.find(s=>s.id===player.id);
   if(home&&h.port.stage===0){
@@ -158,7 +158,7 @@ export function portHud(c,h,w,height){
   if(debugging){
     const key=[["Crew","#ff314d"],["Leaders","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else caption(c,big?"1 Crew     3 Elite     5 Boss      ·      F  Paired portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
+  }else caption(c,big?"1 Crew     3 Elite     5 Boss      ·      Walk through portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
   if(!big&&!h.port.stage){
     const camp=world.camps.find(({center:[a,b],size:[u,v]})=>Math.hypot((player.x-a)/u,(player.y-b)/v)<.52);
     if(camp)caption(c,camp.name+"  /  "+camp.kind,span/2,high+54,15);

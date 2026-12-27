@@ -65,7 +65,10 @@ export function watchReef({quad,tube,crystals,waterlines,fern}){
     const rim=Array.from({length:7},(_,i)=>[cos(i*tau/7),sin(i*tau/7)]);
     for(const [u,v,w,d,h] of [[-68,8,27,15,12],[-42,9,36,19,14],[-57,10,26,18,12],[29,7,23,16,9],
         [42,4,21,18,9],[-58,17,29,15,12],[-35,16,23,14,12],[94,-16,28,21,9],[81,-10,24,19,11]]){
-      ledge(x-u*sx,y+v*sy,w,d,-1,h,rim,.15,.12*sx,0x465269,0x7f887c);
+      // Keep the near breakwater clear of the two outer lamp piles.
+      const flank=sy>0&&Math.abs(u)<43;
+      const offset=flank?Math.sign(u)*Math.max(37+w*.42,Math.abs(u)):u;
+      ledge(x-offset*sx,y+v*sy,w,d,-1,h,rim,.15,.12*sx,0x465269,0x7f887c);
     }
     fern(x+52*sx,y+sy*7,15,.84,x);
   }

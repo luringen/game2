@@ -1,4 +1,4 @@
-import {cedars,basalt,coastalFern,spire,arch,palmRidge,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
+import {crate,cedars,basalt,coastalFern,spire,arch,palmRidge,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
   palm,vinePalm,anchorPlate,fanPalm,curtainPalm} from "./forest-groves.js";
 import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
@@ -9,7 +9,7 @@ import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
 import {tidalSurface} from "./tidal-surface.js";
 import {gateMaterials as gate} from "./harbor-shrines.js";
-import {deckCargo} from "./watch-dock.js";
+import {deckCargo,skiffCargo} from "./watch-dock.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
 // gradients once. RG = tangent normal, B = cavity, A = wet moss coverage.
@@ -192,7 +192,10 @@ void main(){
 // Same orthographic vertex/depth convention, GGX, IBL, lamp shadow cubes,
 // projectile lighting and soft HDR resolve as the cabin. Only the surface
 // recipe and the outdoor key/fill balance differ.
-export const forestFragment=worldHeader+pbr+contactLight+`
+export const forestFragment=worldHeader+`
+#define CAMPAIGN
+uniform ivec4 courtLamps;
+`+pbr+contactLight+`
 uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
 flat in vec4 panel;
@@ -426,6 +429,11 @@ void main(){
         color*=vec3(.76,.94,.87);
         ao=.78+.22*top;
       }
+    }else if(kind==${30+crate}){
+      // Painted wood is already warmly lit. Avoid washing out the cargo
+      // between the four close lamps at the southern landings.
+      lampGain=.18;
+      rough=.83;
     }else if(kind>=33&&kind<=38){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
@@ -470,6 +478,10 @@ void main(){
     float x=uv.x-.5-.095*h*sin(t+5.*h);
     float fire=1.-smoothstep(.04,.44,abs(x)+.33*h*h);
     emit=mix(vec3(2.8,.59,.017),vec3(15.,7.1,.83),fire)*(.96+.04*sin(t));
+    if(all(lessThan(abs(pos.xy-court.xy)/court.z,vec2(125.,100.)))){
+      float core=1.-smoothstep(.04,.31,abs(x)+.64*abs(h-.44));
+      emit=mix(vec3(.012,.28,.11)*(1.+fire),vec3(2.,9.,4.5),core)*(.91+.09*sin(t*.53));
+    }
   }else if(kind==24||kind==27){
     float pulse=.91+.09*sin(1.82*time+pos.x*.015);
     vec3 glyph=kind==27?vec3(.62,.094,1.63):vec3(.038,1.52,1.33);
@@ -570,9 +582,17 @@ void main(){
       // The deck coordinates run down the ship regardless of berth.
       // Local contact shadows pin cargo and the mainmast to the sheer.
       if(dot(normal,eye)<0.)normal=-normal;
-      vec2 delta=uv-vec2(39.,0.);
-      float contact=dot(delta,delta)*1.48;
-      ${deckCargo.map(([x,y])=>`delta=uv-vec2(${x},${y});contact=min(contact,dot(delta,delta));`).join("\n      ")}
+      vec2 delta;
+      float contact;
+      if(pos.y>court.y){
+        delta=uv-vec2(114.,5.);
+        contact=dot(delta,delta);
+        ${skiffCargo.concat([[-67,-5],[-39,6],[39,6],[-56,-4],[56,-4]]).map(([x,y])=>`delta=uv-vec2(${x},${y});contact=min(contact,dot(delta,delta));`).join("\n        ")}
+      }else{
+        delta=uv-vec2(39.,0.);
+        contact=dot(delta,delta)*1.48;
+        ${deckCargo.map(([x,y])=>`delta=uv-vec2(${x},${y});contact=min(contact,dot(delta,delta));`).join("\n        ")}
+      }
       float edge=1.-smoothstep(8.,65.,contact);
       float fibre=sin(uv.y*4.65+veins.a*4.+grit.a*1.8);
       ao=1.-.63*edge;
@@ -652,6 +672,10 @@ void main(){
       metal=.66;
       rough=.36+.14*patina;
       emit=decodeSRGB(color)*(.18+.16*max(normal.z,0.));
+      if(all(lessThan(abs(pos.xy-court.xy)/court.z,vec2(125.,100.)))){
+        color=mix(color,vec3(.21,.28,.2),.62);
+        emit*=.14;
+      }
       lampGain=.39;
     }else if(kind==1){
       if(lampGain<1.)lampGain=.27;
@@ -744,7 +768,6 @@ void main(){
   else if((kind>=33&&kind<=38)||(kind>=46&&kind<=49)||isShoreFern(kind))
     daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
-  if(kind==25)light+=courtLight(m,eye);
   light+=nearby(m,eye,ao,3.55)*vec3(1.12,1.04,.68)*lampGain*(.53+.47*ao);
   if(flash[0].w>.5)light+=any(lessThan(flashHeight,vec4(0.)))||pos.z<-.5?
     courtFlash(m,eye):shotLight(m,eye,pos.xy);

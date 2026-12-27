@@ -10,158 +10,46 @@ uniform vec2 home;
 float strokeAt(float d,float w,float aa){
   return 1.-smoothstep(w-aa,w+aa,abs(d));
 }
-const vec3 jade=vec3(.012,.89,.73);
-const vec3 lilac=vec3(.65,.16,1.);
-
-// Tapered channel cut on each side of the wind rose. Project onto the
-// control chord then refine the nearest point on the curved centreline.
-float scrollCut(vec2 p,vec2 a,vec2 b,vec2 c,float w0,float w1){
-  vec2 step0=b-a,turn=(c-b)-step0,chord=c-a;
-  float t=clamp(dot(p-a,chord)/dot(chord,chord),0.,1.);
-  for(int j=0;j<3;j++){
-    vec2 delta=a+t*(2.*step0+t*turn)-p,velocity=2.*(step0+t*turn);
-    t=clamp(t-dot(delta,velocity)/max(1.,dot(velocity,velocity)+2.*dot(turn,delta)),0.,1.);
-  }
-  return length(a+t*(2.*step0+t*turn)-p)-mix(w0,w1,t);
-}
-float krakenScroll(vec2 p){
-  float d=scrollCut(p,vec2(144.,6.),vec2(127.,68.),vec2(83.,76.),.12,4.7);
-  d=min(d,scrollCut(p,vec2(83.,76.),vec2(39.,84.),vec2(30.,107.),4.7,3.8));
-  d=min(d,scrollCut(p,vec2(30.,107.),vec2(21.,130.),vec2(44.,131.),3.8,2.1));
-  d=min(d,scrollCut(p,vec2(44.,131.),vec2(63.,132.),vec2(61.,117.),2.1,1.3));
-  d=min(d,scrollCut(p,vec2(61.,117.),vec2(59.,107.),vec2(50.,113.),1.3,.17));
-  return d;
-}
-
-// All distances in this engraving are in chart units. Shape the metal
-// before GGX lighting, leaving only the gemstones and current emissive.
+// Four worn points and an oxidised ring. The carving shares the same
+// normals and lighting as the slab under it, including its joints.
 void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
-           inout float metal,inout float rough,inout float ao,inout vec3 emit){
-  float a=atan(q.y,q.x+.00001);
-  vec2 dir=q/max(r,.001);
-  float nearRing=r<81.?76.:86.5;
-  float ring=r<66.?55.:(r<115.?nearRing:(r<163.?155.:170.));
-  float d=r-ring;
-  float width=ring==155.?.28:.49;
-  float bevel=strokeAt(d,width,aa);
-  float cavity=strokeAt(d,width+.37,aa+.09);
-  float shine=.74+.25*wear.b+.12*cos(5.*a);
-  float ridge=strokeAt(d+.14,.083,aa);
-  albedo*=1.-.58*cavity;
-  albedo=mix(albedo,(vec3(.62,.44,.23)*shine+vec3(.28,.26,.23)*ridge)*(ring>100.?.85:1.),bevel);
-  metal=bevel*.67;
-  rough=mix(rough,.43,bevel);
-  slope+=dir*clamp(d*1.5,-.4,.4)*cavity;
-  ao*=1.-.33*(cavity-bevel);
+           inout float metal,inout float rough,inout float ao){
+  if(r>51.)return;
   vec2 p=abs(q);
   vec2 axis=vec2(max(p.x,p.y),min(p.x,p.y));
-  if(r>87.&&r<151.){
-    float cut=krakenScroll(p);
-    float inset=1.-smoothstep(-aa,aa,cut);
-    float edge=strokeAt(cut,.53,aa);
-    float recess=strokeAt(cut-.31,1.25,aa);
-    albedo=mix(albedo,vec3(.074,.21,.205)*shine,inset);
-    albedo*=1.-.65*recess;
-    albedo=mix(albedo,vec3(.71,.48,.21)*shine,edge);
-    metal=max(metal,edge*.65);
-    ao*=1.-.48*recess*(1.-edge);
-    rough=mix(rough,.45,edge);
-    emit+=jade*.016*inset*(.67+.33*sin(.18*r-time*.42));
-  }
-  float spoke=strokeAt(axis.y,.42,aa)*smoothstep(20.,51.,r)*(1.-smoothstep(168.,171.,r));
-  albedo=mix(albedo,vec3(.63,.39,.18)*shine,spoke);
-  metal=max(metal,.55*spoke);
-  if(r>99.&&abs(r-169.)>14.)return;
-
-  // A slow current travels through the outer wire, with two softer wakes.
-  float flow=4.*a-time*.44;
-  float head=pow(.5+.5*cos(flow),30.);
-  float wake=pow(.5+.5*cos(flow+.41),6.);
-  float chain=.46+.54*pow(.5+.5*cos(31.*a-time*2.),3.);
-  float pulse=(head*.59+wake*.15)*chain;
-  emit+=jade*pulse*(strokeAt(r-86.5,.18,aa)+.1*exp(-abs(r-86.5)*.8));
-
-  // Four engraved curls and pairs of small sea-glass rivets.
-  if(r>66.&&r<82.){
-    vec2 k=vec2((axis.x-axis.y)*.7071,r-76.);
-    float curl=length(k-vec2(4.,-.8));
-    float tail=strokeAt(k.y-.83*sin(k.x*.53),.14,aa)*(1.-smoothstep(4.,9.,k.x));
-    float hook=strokeAt(curl-1.42,.12,aa)*smoothstep(3.2,4.7,k.x);
-    float bead=strokeAt(abs(axis.y-13.)+abs(r-76.)-.62,.22,aa);
-    float rune=max(max(tail,hook),bead);
-    emit+=jade*rune*(.32+.15*sin(time*1.17+4.*a));
-  }
-
-  // Opposed, long gold lancets around the four amethyst settings.
-  if(r>69.){
-    vec2 g=abs(axis-vec2(r>100.?169.:p.y>p.x?79.:84.,0.))*.61;
-    float needle=min(g.x*.073+g.y,g.x+g.y*.35);
-    float gem=.68*(sqrt(g.x)+sqrt(g.y))+.32*.63*(g.x+g.y);
-    float bed=min(needle-.81,gem-2.04);
-    float trim=1.-smoothstep(-aa,aa,bed);
-    float face=1.-smoothstep(1.71-aa*.6,1.71+aa*.6,gem);
-    float pulseV=.69+.13*sin(time*1.48+2.*a);
-    albedo*=.36+.64*smoothstep(.04,.44,bed);
-    albedo=mix(albedo,mix(vec3(.39,.24,.21),vec3(.91,.7,.38),strokeAt(bed+.13,.12,aa)),trim);
-    metal=max(metal,trim*.62);
-    float edgeLight=strokeAt(gem-1.61,.12,aa*.69);
-    float sparkle=exp(-min(g.x,g.y)*3.1)*.72;
-    emit+=pulseV*(lilac*(face*(.39+sparkle)+.078*exp(-length(g)*.35))+
-                  vec3(.84,.51,.81)*(edgeLight+exp(-dot(g,g)*2.)));
-    return;
-  }
-  if(r>54.)return;
-  r*=.52;
-  axis*=.52;
-  aa*=.52;
-
-  // Fold into eight octants. A separate facet on either side of each
-  // needle catches the light, then disappears into the central bezel.
-  vec2 diagonal=vec2(axis.x+axis.y,axis.x-axis.y)*.707107;
-  bool cardinal=axis.y<diagonal.y;
-  vec2 tip=cardinal?axis:diagonal;
-  float lengthRay=cardinal?26.:20.;
-  float gap=tip.y-(lengthRay-tip.x)*(cardinal?.097:.127);
-  float ray=1.-smoothstep(-aa,aa,gap);
-  float lip=strokeAt(gap+.12,.105,aa);
-  float flank=smoothstep(-aa,aa,sin(a*8.)*r*.12);
-  albedo*=.32+.68*smoothstep(.03,.54,gap);
-  vec3 brass=mix(vec3(.38,.244,.125),vec3(.81,.59,.29),flank);
-  brass+=vec3(.32,.28,.21)*(lip+.7*strokeAt(tip.y,.13,aa));
-  albedo=mix(albedo,brass,ray);
-  metal=max(metal,ray*.62);
-  rough=mix(rough,.39,ray);
-  if(r<9.){
-    float bezel=strokeAt(r-5.73,.46,aa);
-    albedo*=smoothstep(6.,6.92,r);
-    albedo+=vec3(.8,.62,.31)*bezel*(.58+.57*strokeAt(r-5.97,.1,aa));
-    metal=bezel*.7;
-    // Spiral UVs wind the three crests into a hollow jade cabochon.
-    float phase=3.*a-time*.89-1.82*r+.094*r*r;
-    float wave=.5+.5*sin(phase+.52*sin(phase+r*.91));
-    float crest=pow(wave,14.)*smoothstep(.15,2.1,r);
-    float water=1.-smoothstep(4.96,5.42,r);
-    float glint=strokeAt(r-4.47,.085,aa);
-    emit+=jade*water*(.07+.12*wave+crest*.89+glint*.83);
-    emit+=vec3(.35,.8,.69)*water*(glint*.29+crest*crest*.71);
-  }
-  emit+=jade*.044*exp(-.26*max(0.,r-5.));
+  vec2 tip=abs(axis-vec2(40.,0.));
+  float point=min(tip.x*.3+tip.y,tip.x+tip.y*.54)-2.94;
+  float ring=abs(r-40.)-.53;
+  float edge=min(ring,point);
+  float seal=max(edge,1.52-tip.x-tip.y);
+  float face=1.-smoothstep(-aa,aa,seal);
+  float groove=strokeAt(seal-.25,.36,aa);
+  float patina=clamp(.65+.4*wear.a+.1*wear.b,.52,1.1);
+  albedo=mix(albedo,vec3(.21,.35,.27)*patina,face*.74);
+  albedo*=1.-.24*groove;
+  slope+=q/max(r,.01)*clamp((r-40.)*.33,-.23,.23)*groove;
+  rough=mix(rough,.58,face);
+  metal=.36*face;
+  ao*=1.-.22*groove;
 }
 
-// Short plumes drift along the stones, never tracing a full bright circle.
-vec3 currents(vec2 q,float r,float aa){
-  if(r<37.||r>78.)return vec3(0.);
-  float a=atan(q.y,q.x+.00001);
-  float part=4.*a-.24*time;
-  float u=sin(part);
-  float envelope=smoothstep(.15,.98,cos(part));
-  vec2 seed=vec2(u*.18-time*.027,r*.016+cos(a*3.));
-  float mist=textureLod(grain,seed,1.).a;
-  float d=r-59.-6.*sin(3.*a+time*.16)-2.5*sin(2.6*u-time*.53)-1.4*(mist-.5);
-  float whorl=.5+.5*cos(d*2.7+mist+time*.69);
-  float line=strokeAt(d,.16,aa)+.51*strokeAt(d+.9+2.7*u*u,.107,aa);
-  line+=.36*strokeAt(d-1.6+3.*u,.14,aa);
-  return jade*envelope*(line*.094+.048*whorl*exp(-abs(d)*.48))*(.36+mist);
+// Rotate the whole noise field in Cartesian space. No angular seam or
+// respawn boundary, even as the fine vapour shears past the denser banks.
+vec3 courtMist(vec2 q,float r){
+  if(r<75.||r>176.)return vec3(0.);
+  float a=.114*time+.005*(r-136.);
+  float c=cos(a),s=sin(a);
+  vec2 p=mat2(c,-s,s,c)*q;
+  vec4 billow=textureLod(grain,p/476.,1.4);
+  vec2 curl=p+18.*(billow.rg-.5);
+  float roll=textureLod(grain,curl/253.+vec2(.014,-.018)*time,1.3).a;
+  float lace=textureLod(grain,curl/121.-vec2(.012,.009)*time,1.).a;
+  float drift=8.*sin(p.x*.047+p.y*.021)+15.*(roll-.5);
+  float band=abs(r-119.-drift);
+  float mask=1.-smoothstep(3.,32.,band);
+  float cloud=smoothstep(.27,.75,.49*billow.a+.35*roll+.16*lace);
+  float feather=smoothstep(76.,98.,r)*(1.-smoothstep(146.,174.,r));
+  return vec3(.004,.098,.056)*feather*mask*cloud*(.44+.81*lace);
 }
 
 // Vary the isolated leaf and shale motifs per cell. Only their cut-outs
@@ -343,20 +231,20 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     vec3 face=textureGrad(pigment,vec3(faceUV,slateID),dx/112.,dy/112.).rgb;
     vec4 wear=textureGrad(coast,vec3(faceUV,slateID),dx/112.,dy/112.);
     float patina=smoothstep(.45,.79,drift.a*.71+grainy.a*.29)*(1.-slab.a);
-    vec3 beds=face*vec3(.48,.69,.69)*mix(1.,.86,smoothstep(86.,194.,r));
+    vec3 beds=face*vec3(.38,.76,.69)*mix(1.,.86,smoothstep(86.,194.,r));
     beds*=.46+.81*slab.b;
     float vein=smoothstep(.67,.96,grainy.a)*smoothstep(.41,.78,drift.a);
     beds+=vec3(.019,.052,.054)*vein*(1.+.62*fine.b);
     float lichen=smoothstep(.57,.74,drift.a+.22*(fine.a-.5));
-    beds=mix(beds,beds*vec3(.62,1.08,1.12),lichen*smoothstep(67.,130.,r));
+    beds=mix(beds,beds*vec3(.74,1.08,.94),lichen*smoothstep(67.,130.,r));
     beds=mix(beds,vec3(.12,.17,.052),patina);
     albedo=mix(albedo,beds*clamp(ground.g*4.,.52,1.),apron);
     slope=mix(slope,(slab.rg-128./255.)*.9+.32*reliefAt(wear),apron);
     ao=mix(ao,(.32+.41*slab.a)*wear.a,apron);
     rough=mix(rough,wear.b-.14*slab.a+.06*grainy.a,apron);
-    inlay(q,r,aa,grainy,albedo,slope,metal,rough,ao,emit);
+    inlay(q,r,aa,grainy,albedo,slope,metal,rough,ao);
     ao=mix(ao,.94,metal);
-    emit+=currents(q,r,aa);
+    emit+=courtMist(q,r);
   }
   albedo*=1.+mottling*1.18+.36*(grainy.b-.76)+.13*(fine.b-.76);
   slope+=(grainy.rg-.5)*.31+(fine.rg-.5)*.124;
@@ -365,17 +253,4 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
   lampGain=1.-.39*apron*(1.-metal)-.51*quay;
 }
 
-// Direct jade and amethyst spill uses the final roughness and normal of
-// each flagstone. Restrict its range to the stones next to the setting.
-vec3 courtLight(Surface m,vec3 eye){
-  vec2 q=(pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z/vec2(1.,${courtAspect});
-  vec2 target=abs(q.x)>abs(q.y)?vec2(sign(q.x)*84.,0.):vec2(0.,sign(q.y)*79.);
-  if(dot(q,q)>14400.)target=normalize(target)*169.;
-  bool hub=dot(q,q)<900.;
-  vec3 delta=vec3(((hub?vec2(0.):target)-q)*vec2(1.,${courtAspect}),hub?5.:2.5);
-  float f=max(0.,1.-dot(delta,delta)/(hub?900.:190.));
-  if(f==0.)return vec3(0.);
-  vec3 radianceLocal=hub?jade*.84:lilac*(1.3+.24*sin(time*1.48+2.*atan(q.y,q.x+.00001)));
-  return direct(m,eye,normalize(delta),radianceLocal*f*f);
-}
 `;

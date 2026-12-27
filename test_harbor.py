@@ -60,6 +60,21 @@ class PortTest(unittest.TestCase):
         self.assertEqual((p["wallet"],p["objective"]),(0,500))
         self.assertEqual(heroes.movement(p,self.now),normal)
 
+    def test_watch_vaults_follow_the_recesses(self):
+        for p in self.room["players"].values():
+            base=harbor.BASES[p["port"]]
+            with self.subTest(watch=base["name"]):
+                x,y=base["chest"]
+                self.assertEqual((x,y),harbor.offset(-base["side"]*512,
+                                 -530 if base["approach"]>0 else 503))
+                self.assertFalse(harbor.walk(x,y))
+                # Bank from the open side of the chest, clear of the posts.
+                approach=x+base["side"]*round(22*harbor.SCALE)
+                self.assertTrue(harbor.walk(approach,y))
+                p.update(x=approach,y=y,wallet=31)
+                self.act(p,"bank")
+                self.assertEqual((p["wallet"],p["objective"]),(0,31))
+
     def test_shared_combat_tempo(self):
         for p in self.room["players"].values():
             with self.subTest(hero=p["look"]):
@@ -250,6 +265,39 @@ class PortTest(unittest.TestCase):
         origin=server.position(p)
         self.act(p,"portal")
         self.assertEqual(server.position(p),origin)
+
+    def test_walk_through_each_portal(self):
+        p=self.a
+        for i,(dx,dy) in enumerate(((0,-1),(1,0),(0,1),(-1,0))):
+            x,y=harbor.RUNES[i]
+            for start,end in ((44,64),(136,114)):
+                self.now+=harbor.PORTAL_WAIT+.1
+                p.update(x=x+start*dx,y=y+start*dy,last_state=self.now-.1,travel=66)
+                life=p.get("life",0)
+                msg=dict(x=x+end*dx,y=y+end*dy,life=life,voyage=self.game.revision,seq=13)
+                asyncio.run(server.on_state(self.room,p,msg))
+                target=harbor.RUNES[harbor.LINKS[i]]
+                self.assertEqual(server.position(p),target)
+                self.assertEqual((p["life"],p["state_ack"],p["travel"]),(life+1,0,0))
+                self.now+=.1
+                asyncio.run(server.on_state(self.room,p,msg))
+                self.assertEqual(server.position(p),target)
+                self.now+=harbor.PORTAL_WAIT
+                asyncio.run(server.on_state(self.room,p,dict(msg,x=target[0],y=target[1],life=life+1)))
+                self.assertEqual(p["life"],life+1)
+
+    def test_portal_approach_and_limits(self):
+        x,y=harbor.RUNES[3]
+        self.assertIsNone(harbor.portal_crossing((x+44,y),(x-34,y)))
+        self.assertIsNone(harbor.portal_crossing((x-25,y+120),(x-80,y+120)))
+        self.assertEqual(harbor.portal_crossing((x,y),(x-165,y)),3)
+        p=self.a
+        for key in ("portal_until","stun_end","dash_end","hook_until","root"):
+            p.update(x=x-67,y=y)
+            p[key]=self.now+1
+            self.game.cross_portal(p,self.now,previous=(x-42,y))
+            self.assertEqual(server.position(p),(x-67,y),key)
+            p[key]=0
 
     def test_simultaneous_portal_landings(self):
         landings=[]

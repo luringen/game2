@@ -48,10 +48,29 @@ ROUTES=[]
 COVER=[]
 CLIFFS=[]
 ARENA_COVER=[]
-RUNES=[offset(0,-508),offset(508,0),offset(0,508),offset(-508,0)]
+PORTAL_AXES=((0,-1),(1,0),(0,1),(-1,0))
+RUNES=[offset(508*dx,508*dy) for dx,dy in PORTAL_AXES]
 LINKS=(2,3,0,1)
 PORTAL_REACH=165
 PORTAL_WAIT=1.5
+# Chart bounds of the water curtain in harbor-shrines.js, measured from
+# the centre of the landing pad towards the sea. Leave the pad walkable.
+PORTAL_FRONT=10*SCALE
+PORTAL_BACK=23*SCALE
+PORTAL_HALF_WIDTH=20*SCALE
+
+def portal_crossing(start,end):
+    """Sweep accepted movement through either face, even between packets."""
+    for i,((x,y),(nx,ny)) in enumerate(zip(RUNES,PORTAL_AXES)):
+        a=(start[0]-x)*nx+(start[1]-y)*ny
+        b=(end[0]-x)*nx+(end[1]-y)*ny
+        if a<PORTAL_FRONT<=b:edge=PORTAL_FRONT
+        elif a>PORTAL_BACK>=b:edge=PORTAL_BACK
+        else:continue
+        t=(edge-a)/(b-a)
+        dx=start[0]+(end[0]-start[0])*t-x
+        dy=start[1]+(end[1]-start[1])*t-y
+        if abs(dx*ny-dy*nx)<=PORTAL_HALF_WIDTH:return i
 
 def barrier(x,y,w,h,kind=None):
     a,b=point(x-w/2,y-h/2)
@@ -147,9 +166,12 @@ def quadrant(i,side,approach,names):
     for x,y,w,h in [(546,488,19,80),(519,548,66,17),(469,542,36,17),(537,535,25,26)]:
         wall(x,y,w,h,"base")
         parapet.append((*at(x,y),w*SCALE))
-    BASES.append(dict(name=name,color=color,chest=at(516,513),court=at(489,486),
+    # The vault sits in the timber recess behind each stand. The near
+    # pair face the same camera, so their recess opens towards the island.
+    vault=(512,530 if approach<0 else 503)
+    BASES.append(dict(name=name,color=color,chest=at(*vault),court=at(489,486),
                       walls=parapet,side=-side,approach=-approach))
-    wall(516,513,25,17,None)
+    wall(*vault,25,17,None)
 
     camp(i,crews[0],"small",(231,480),side,approach)
     camp(i,crews[1],"elite",(478,207),side,approach)
@@ -449,14 +471,18 @@ class Harbor:
         self.drop(p["x"],p["y"],now,gold,gems)
         p.update(quick_until=0,respawn_at=now+RESPAWN)
 
-    def cross_portal(self,p,now):
-        if (self.phase!="islands" or p.get("portal_until",0)>now or p.get("caught")
+    def cross_portal(self,p,now,previous=None):
+        if self.phase!="islands" or self.finished or not p["alive"] or p.get("portal_until",0)>now:return
+        origin=p["x"],p["y"]
+        if previous is None:
+            source=next((i for i,pt in enumerate(RUNES) if dist(origin,pt)<=PORTAL_REACH),None)
+        else:
+            source=portal_crossing(previous,origin)
+        if source is None:return
+        if (p.get("stun_end",0)>now or p.get("root",0)>now or p.get("caught")
                 or p.get("hook_until",0)>now or p.get("dash_end",0)>now
                 or p.get("pull") or p.get("dive") or heroes.channeling(p,now)
                 or p.get("veil_action") or heroes.disoriented(p,now) or heroes.flying(p,now)):return
-        origin=p["x"],p["y"]
-        source=next((i for i,pt in enumerate(RUNES) if dist(origin,pt)<=PORTAL_REACH),None)
-        if source is None:return
         tx,ty=RUNES[LINKS[source]]
         battle=self.room["battle"]
         if battle.magic.crossed(origin,RUNES[source],19):return

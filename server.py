@@ -1436,6 +1436,8 @@ async def on_state(room, player, msg):
         player["knife"]=player["laser"]=False
         return  # Finale snapshots go out once per server tick.
     player["dodge"]=now<player.get("dash_end",0)
+    if room["phase"]=="play" and (port:=room.get("portgame")) and position(player)!=old:
+        port.cross_portal(player,now,previous=old)
     if not player["rope"]:player["hook_until"]=0
 
 

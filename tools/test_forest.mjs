@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
 import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,palmRidge,cascade,
-  palm,vinePalm,anchorPlate,heliconia,fanPalm,windPalm,banana,curtainPalm,rootSpur} from "../js/forest-groves.js";
+  palm,vinePalm,anchorPlate,heliconia,fanPalm,windPalm,banana,curtainPalm,rootSpur,awning,rushes} from "../js/forest-groves.js";
 import {bronze} from "../js/forest-corsair.js";
 import {palmCamps,sandCamps,grassCamps,tideLine} from "../js/forest-paths.js";
 import {compressColor} from "../js/coast-bc7.js";
@@ -28,6 +28,11 @@ assert(vertices.every(Number.isFinite));
 assert(indices.every(i=>i<vertices.length/stride));
 assert(0<solidEnd&&solidEnd<shadowEnd&&shadowEnd<indices.length);
 assert(lights.length>0&&lights.length<=128);
+assert.equal(new Set(mesh.courtLamps).size,4);
+for(const i of mesh.courtLamps){
+  const [x,y]=lights[i];
+  assert(Math.abs(x-world.objective[0])<125*world.scale&&Math.abs(y-world.objective[1])<100*world.scale);
+}
 assert(lights.every(l=>l.length===4&&l.every(Number.isFinite)&&l[2]>groundZ(world,l[0],l[1])),
   "All lanterns sit above their own floor");
 let glass=0;
@@ -73,6 +78,10 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
     let posts=0;
     for(let j=b.start;j<b.start+b.count;j++){
       const k=indices[j]*stride;
+      if(vertices[k+11]===bronze&&Math.abs(vertices[k]-x)<w/2-16*world.scale){
+        const across=Math.abs(vertices[k+1]-RISE*floorZ-y);
+        assert(across>d*.38,"No transverse bronze seams on the long capstone");
+      }
       if(vertices[k+11]!==2)continue;
       const dx=(vertices[k]-x)/world.scale;
       const dy=(vertices[k+1]-RISE*floorZ-y)/world.scale;
@@ -126,11 +135,16 @@ for(const b of batches){
     for(const [a,d] of [[0,3],[1,2]]){
       assert(Math.abs((vertices[i+a*stride]+vertices[i+d*stride])/2-gate[0])<.01,"Gangplank off centre");
     }
-    assert(vertices[i+stride+2]>vertices[i+2],"Gangplank dips on the way to the deck");
+    assert(b.y>cy?vertices[i+stride+2]>=vertices[i+2]:vertices[i+stride+2]>vertices[i+2],"Gangplank dips on the way to the deck");
   }
   const end=planks.at(-1)+stride;
+  if(b.y>cy){
+    const run=i=>(vertices[i+1]-RISE*baseZ(i)-gate[1])/world.scale;
+    assert(run(end)>99,"South gangplank must extend across the deck");
+    assert(planks.every(i=>run(i)<71||Math.abs(vertices[i+2]-vertices[end+2])<.01));
+  }
   assert(Math.abs((vertices[end+2]-baseZ(end))/world.scale-(b.y<cy?37:31))<.25,"Gangplank misses the deck");
-  assert.equal(sails.size,2,"Both the mainsail and pointed sail must move");
+  assert.equal(sails.size,b.y>cy?1:2,"South pennant and north sails must move");
   berths.add(quadrant);
   for(let j=b.start;j<b.start+b.count;j++){
     const i=indices[j]*stride;
@@ -255,6 +269,7 @@ const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
 const species=new Set(),faces=new Set(),treesByLayer=new Set(),anchors=[];
 const flags=[],crowns=[],palms=[],rootPanels=[],spillways=[];
+const guardians=[],tents=[],flowers=[];
 let next=0,layers=0;
 const S=world.scale;
 const coves=new Map();
@@ -279,6 +294,10 @@ for(const patch of patches){
     assert(id>=0&&id<leaves.length,"Invalid foliage layer");
     assert(!gateKinds.has(kind),`Portal shader would replace scenery layer ${leaves[id]}`);
     species.add(id);
+    if(id===keeper||id===awning||id===rushes){
+      const u=(x-midX)/S,v=(y-RISE*z-midY)/S,base=groundZ(world,x,y-RISE*z);
+      (id===keeper?guardians:id===awning?tents:flowers).push([u,v,(z-base)/S]);
+    }
     if(id===keeper||id>=arch){
       const u=Math.abs(x-midX)/S,bottom=(y-RISE*z-midY)/S;
       assert(u-w*.5/S>217||bottom< -264||bottom-1.1*h/S> -230,
@@ -298,11 +317,15 @@ for(const patch of patches){
     if(id===rootSpur)rootPanels.push([x,y]);
     if(isCedar(id)||id===palmRidge||id===arch||id===cascade||frond||treePalm||id===banana||id===curtainPalm)
       crowns.push([x,y-RISE*z,w,h]);
-    if(frond||id===anchorPlate||id===heliconia){
+    if(id===anchorPlate){
+      assert(world.cover.some(([a,b,r,d,kind])=>kind==="ruin"&&d>r&&
+        Math.abs(a-x)<1&&Math.abs(b+d/2-y+RISE*groundZ(world,a,b+d/2))<S),"Anchor must sit on a pier");
+      for(const cove of coves.values())if(Math.abs(cove.x-x)<130*S&&Math.abs(cove.y-y+RISE*z)<90*S)cove.plates++;
+    }
+    if(frond||id===heliconia){
       const cove=[...coves.values()].find(c=>Math.abs(c.x-x)<130*S&&Math.abs(c.y-y+RISE*z)<90*S);
       assert(cove,"Tropical decoration outside the two selected camps");
       if(frond)cove.fronds++;
-      if(id===anchorPlate)cove.plates++;
     }
     if(isCliff(id)){
       faces.add(id);
@@ -320,8 +343,16 @@ for(const patch of patches){
   next=patch.end;
 }
 assert.equal(next,instances.length);
+assert.equal(guardians.length,4,"Only the four cliff guardians belong in Campaign");
+assert.equal(tents.length,4);
+assert(tents.some(([x,y,z])=>Math.abs(x+333)<1&&Math.abs(y-303)<1&&Math.abs(z)<.01));
+for(const sx of [-1,1])for(const sy of [-1,1]){
+  assert(guardians.some(([x,y])=>Math.abs(x*sx-187)<1&&Math.abs(y*sy-103)<38));
+  const groups=flowers.filter(([x,y,z])=>x*sx>250&&x*sx<310&&y*sy>440&&y*sy<510&&Math.abs(z)<.01);
+  assert.equal(groups.length,sx===sy?3:0,"Flowering rushes should frame the two black sand camps");
+}
 for(const cove of coves.values()){
-  assert.equal(cove.plates,1);
+  assert.equal(cove.plates,2);
   assert.equal(cove.fronds,4);
 }
 const trees=mesh.trees.length;
@@ -349,6 +380,8 @@ for(const id of [arch,cascade,palmRidge])assert.equal(leaves[id][0],"Emerald_Ree
 assert.equal(flags.filter(([x,y])=>Math.abs((y-midY)/S+539)<1&&Math.abs(x-midX)<290*S).length,2,
   "North coast signals should be on the ground behind the last guard rank");
 assert.equal(flags.length,24);
+assert(flags.some(([x,y])=>Math.abs(x-midX+378*S)<1&&Math.abs(y-midY+502*S)<1),
+  "Violet Watch flag must stand on the ground at the reef");
 for(const [x,y] of palms)for(const [a,b] of rootPanels)
   assert(Math.hypot(x-a,y-b)>9*S,"Do not layer two root systems on the same ledge");
 for(const sx of [-1,1])for(const sy of [-1,1]){

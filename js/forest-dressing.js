@@ -1,4 +1,4 @@
-import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck,awning,rushes,isSignalGrove} from "./forest-groves.js";
+import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,ivyTrail,wreck,awning,rushes,isSignalGrove} from "./forest-groves.js";
 import {bronze,cornice} from "./forest-corsair.js";
 
 const {cos,sin,PI}=Math;
@@ -88,11 +88,11 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
   function masonry(x,y,w,d){
     const sx=Math.sign(x-cx),sy=Math.sign(y-cy),u=Math.abs(x-cx),v=Math.abs(y-cy);
     const front=y+d*.5,port=sx===sy;
+    const southwest=sx<0&&sy>0;
     if(u<125&&v<100){
-      // Low reliquaries inside the compass court leave the stairs clear.
-      anchor(x,front+1,15,.87);
-      plant(fern,x+sx*14,front+3,0,17,11);
-      plant(caps,x-sx*14,front+4,0,10,9);
+      // Keep the outer lantern exposed and let ivy trail down the inner pier.
+      plant(fern,x-sx*14,front+3,0,15,10);
+      plant(ivyTrail,x-sx*14,front+.8,14,13,22);
     }else if(w>130){
       // Plant the signal at the wall foot behind the guard ranks. The
       // staggered rope posts follow the lamp return instead of the coping.
@@ -106,6 +106,13 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       }
       moor(x-sy*94,y-sy*81,0,-sy,[[-5,-7,10],[1,1,9],[5,8,8]]);
       plant(rushes,x-sx*64,y-sy*100,1,port?37:30,port?31:25,sx>0);
+      // Frame the two black-sand clearings with one tall clump by the
+      // guard line and a loose pair of shorter rushes along the path.
+      if(port){
+        plant(rushes,x+sx*57,y-sy*61,0,33,27.5,sx<0);
+        plant(rushes,x+sx*55,y-sy*103,0,20,16.7,sx>0);
+        plant(rushes,x+sx*32,y-sy*114,0,17,14.2,sx<0);
+      }
       ivy(x+sx*47,front,29,25);
     }else if(d>120){
       plant(banner,x-sx*8,y-sy*36,22,35,43,sx>0);
@@ -120,18 +127,22 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       plant(port?snag:crate,x+sx*13,front+3,1,24,17,sy<0);
       plant(fern,x+sx*21,front+7,1,17,11);
     }else if(d>70){
-      // The canvas and both feet sit on a timber lookout on the old wall.
-      for(const q of [-1,1]){
-        line([x+q*10,y,13],[x+q*18,y,27],1.45,0x694331,timber);
-        block(x+q*16,y,26,3,16,2,iron,metal,0,.2);
+      if(southwest){
+        // Admiral Storm's tent, barrel and crate share one painted footprint.
+        // Tuck the left pole against the camp side of the wall.
+        plant(awning,x+w*.5+16,y+29,0,31,29,false);
+      }else{
+        for(const q of [-1,1]){
+          line([x+q*10,y,13],[x+q*18,y,27],1.45,0x694331,timber);
+          block(x+q*16,y,26,3,16,2,iron,metal,0,.2);
+        }
+        for(let j=-1;j<=1;j++)block(x,y+j*4.8,28,40,4.76,2,0x73503b,timber,0,.29);
+        plant(awning,x,y+3,30,42,39,sx>0);
       }
-      for(let j=-1;j<=1;j++)block(x,y+j*4.8,28,40,4.76,2,0x73503b,timber,0,.29);
-      plant(awning,x,y+3,30,42,39,sx>0);
       vein(x-sx*7,y+16,31,port,.85);
       plant(fern,x,y+18,30,18,11);
     }else if(u>425){
       if(v>200){
-        plant(keeper,x-sx*3,y,26,29,47,sx>0);
         plant(fern,x,front+4,0,19,12);
         plant(caps,x+sx*16,front+6,0,12,10);
       }else{
@@ -139,7 +150,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
         plant(port?crate:snag,x-sx*8,front+3,0,26,18);
       }
     }else if(v>420){
-      if(u>200)plant(cask,x+sx*6,front+4,0,23,21);
+      if(u>200)plant(cask,x+sx*16,front+4,0,19,17);
       else plant(caps,x-sx*10,y+9,1,12,10);
       tuftWall(x,front);
     }else if(port)vein(x,front-3,28,false,.73);
@@ -171,13 +182,17 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
         // The landmark overlooking the split immediately outside spawn.
         pier(x+q*8,y+5,z-3,19,.08*q);
         lantern(x+q*8,y+5,z+18,.3);
-        plant(banner,x-q*6,y+9,z-2,39,45,q>0);
+        // Violet Watch flies its signal at the foot of the north reef.
+        if(q<0&&y<cy)plant(banner,cx-378,cy-502,0,39,45,false);
+        else plant(banner,x-q*6,y+9,z-2,39,45,q>0);
         plant(fern,x+q*6,y+10,z,20,13);
       }else if(u>200&&u<300){
         plant(snag,x+q*17,y+14,z-4,26,17,q>0);
       }
     }else if(u>430&&v>370){
-      moor(x,y,z-3,q);
+      // Follow the bank on the left of the fork with a low rope rail.
+      if(q<0&&y<cy)moor(cx-473,cy-422,0,q,[[-13,-2,13],[1,0,11],[15,1,10]]);
+      else moor(x,y,z-3,q);
       plant(crate,x,y+d*.46,1,22,17);
     }else if(u>500){
       if(v>200)moor(x,y,z-3,q);

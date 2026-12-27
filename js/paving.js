@@ -14,45 +14,51 @@ export const courtSpan=432;
 export const courtAspect=.754;
 const clamp=t=>Math.max(0,Math.min(1,t));
 
-// The bowl is cut in courses. Adjacent slabs share the same chipped edge
-// even where the masons changed the number of blocks in the next course.
+// Bake large fitted flagstones once into the existing court relief layer.
+// Clip each stone to its neighbours' bisectors so the worn joints line up.
 export function layCourt(c){
   let seed=8734;
   const random=()=> (seed=seed*16807%2147483647)/2147483647;
-  const tau=Math.PI*2;
-  const course=(radius,count,offset,wear)=>Array.from({length:count},(_,i)=>{
-    const a=(i+offset+wear*(random()-.5)*.49)*tau/count;
-    const r=radius+wear*(random()-.5)*12;
-    return [Math.cos(a)*r,Math.sin(a)*r];
-  });
-  const point=(ring,u)=>{
-    const i=Math.floor(u),[x,y]=ring[i%ring.length],[a,b]=ring[(i+1)%ring.length];
-    return [x+(a-x)*(u-i),y+(b-y)*(u-i)];
-  };
+  const sites=[];
+  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+    sites.push([53*(i+(j&1)*.5+(random()-.5)*.63),49*(j+(random()-.5)*.6)]);
+  }
   c.save();
-  c.fillStyle="#888";c.fillRect(-216,-216,432,432);
-  let inner=[[0,0]];
-  for(const [radius,n,offset,wear] of [[45,16,0,.24],[88,16,0,.34],[124,32,.5,.89],[161,32,.14,1],[202,32,.53,1],[240,32,.21,1]]){
-    const outer=course(radius,n,offset,wear);
-    for(let i=0;i<n;i++){
-      const u=i*inner.length/n;
-      const path=new Path2D();
-      const corners=[point(inner,u),outer[i],outer[(i+1)%n],point(inner,u+inner.length/n)];
-      for(let j=0;j<4;j++){
-        const [x,y]=corners[j],cut=.014+.084*random()**2;
-        for(const k of [(j+3)%4,(j+1)%4]){
-          const [a,b]=corners[k];
-          path.lineTo(x+(a-x)*cut,y+(b-y)*cut);
+  c.fillStyle="#333";c.fillRect(-216,-216,432,432);
+  for(const [x,y] of sites){
+    let shape=[[-216,-216],[216,-216],[216,216],[-216,216]];
+    for(const [a,b] of sites){
+      const dx=a-x,dy=b-y;
+      if(!shape.length||(!dx&&!dy)||dx*dx+dy*dy>160*160)continue;
+      const side=([u,v])=>(u-(x+a)/2)*dx+(v-(y+b)/2)*dy;
+      const next=[];
+      let p=shape.at(-1),s=side(p);
+      for(const q of shape){
+        const t=side(q);
+        if((s>0)!==(t>0)){
+          const f=s/(s-t);
+          next.push([p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]);
         }
+        if(t<=0)next.push(q);
+        p=q;s=t;
       }
-      path.closePath();
-      const grey=137+Math.floor(random()*33);
-      c.fillStyle="rgb("+grey+","+grey+","+grey+")";
-      c.fill(path);c.lineJoin="round";
-      c.strokeStyle="#d7d7d7";c.lineWidth=1.12;c.stroke(path);
-      c.strokeStyle="#2a2a2a";c.lineWidth=.58;c.stroke(path);
+      shape=next;
     }
-    inner=outer;
+    if(shape.length<3)continue;
+    const path=new Path2D();
+    for(let i=0;i<shape.length;i++){
+      const [u,v]=shape[i],cut=.022+.092*random()**2;
+      for(const j of [i+shape.length-1,i+1]){
+        const [a,b]=shape[j%shape.length];
+        path.lineTo(u+(a-u)*cut,v+(b-v)*cut);
+      }
+    }
+    path.closePath();
+    const grey=137+Math.floor(random()*33);
+    c.fillStyle="rgb("+grey+","+grey+","+grey+")";
+    c.fill(path);c.lineJoin="round";
+    c.strokeStyle="#c9c9c9";c.lineWidth=1.05;c.stroke(path);
+    c.strokeStyle="#323232";c.lineWidth=.55;c.stroke(path);
   }
   c.restore();
 }

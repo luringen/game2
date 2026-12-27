@@ -95,7 +95,11 @@ vec3 nearby(Surface m,vec3 eye,float ao,float intensity){
     float fade=1.-r2/(radius*radius);
     float falloff=fade*fade*k*51000./(r2+1200.);
     float flicker=1.+.037*sin(time*5.+lights[i].x);
-    vec3 flux=vec3(1.,.46,.146)*min(falloff,8.)*flicker*intensity*gain_lantern*(duelDeck?1.45:1.);
+    vec3 hue=vec3(1.,.46,.146);
+    #ifdef CAMPAIGN
+    if(any(equal(courtLamps,ivec4(i))))hue=vec3(.028,.39,.2);
+    #endif
+    vec3 flux=hue*min(falloff,8.)*flicker*intensity*gain_lantern*(duelDeck?1.45:1.);
     // Back-facing surfaces only receive the indirect bounce. Skip four
     // shadow comparisons for lights on the other side of the surface.
     vec3 bounce=.021*flux*m.color*ao*(1.-.86*m.metal);

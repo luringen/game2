@@ -1,12 +1,12 @@
-import {fern} from "./forest-groves.js";
+import {fern,crate} from "./forest-groves.js";
 import {watchDock} from "./watch-dock.js";
 
-// All four watches use the existing wall and vault footprints. Nothing in
+// All four watches use the chart’s wall and vault footprints. Nothing in
 // this mesh participates in navigation, deposits or projectile collision.
 const oak=15,rail=16,iron=18,brass=1,stone=23;
 const cut=0x9a7046,heart=0x5c3a26,tar=0x33231e,band=0x424045,gilt=0xcc9040;
 const {PI,sin,cos}=Math;
-export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving,waterlines}){
+export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,waterlines}){
   function post(x,y,h,w=8){
     block(x,y,-1,w+1,w+1,4,0x524e43,stone,0,.63);
     block(x,y,2,w,w,h-2,0x805436,oak,0,.76);
@@ -50,26 +50,9 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving
     lantern(x,y,z-4-49*k,k);
   }
 
-  // Brass-bound wheel with turned handles in a raised arched transom.
-  function helm(x,y,z){
-    const polar=(a,r,depth=0)=>[x+r*cos(a),y+depth,z+r*sin(a)];
-    for(let i=0;i<24;i++){
-      const a=PI*i/12,b=a+PI/12;
-      line(polar(a,8.35),polar(b,8.35),.97,0xa3581a,rail);
-      line(polar(a,8.63,.88),polar(b,8.63,.88),.29,gilt,brass);
-      if(i%3)continue;
-      line(polar(a,0),polar(a,11.9),.59,0xeeb15a,rail);
-      line(polar(a,2,.56),polar(a,8,.56),.17,0xffd685,brass);
-      tube(polar(a,9.5),polar(a,11.8),.64,.89,0xe89c3b,brass,7);
-      tube(polar(a,7.8),polar(a,8.81),1.22,1.22,cut,rail,6);
-    }
-    for(const [d,r,tint] of [[0,2.52,gilt],[1,1.78,heart],[1.6,1.16,0xe5b957]]){
-      tube([x,y+d,z],[x,y+d+.75,z],r,r*.87,tint,brass,10);
-    }
-  }
-
+  // A shallow, open-front timber recess frames the animated chest.
   function transom(x,y,z,near){
-    const w=near?13:17;
+    const w=17;
     const crest=u=>z+16-9*(u/w)**2;
     const n=near?9:13;
     for(let i=0;i<n;i++){
@@ -84,15 +67,14 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving
       const theta=i*PI/16,pt=t=>[x+cos(t)*(w-3),y+2.56,z-3+sin(t)*15];
       line(pt(theta),pt(theta+PI/16),.56,0xb37b3f,brass);
     }
-    helm(x,y+3.6,z);
     for(const s of [-1,1]){
       const u=x+s*w;
       post(u,y,z+10,near?5.4:7.5);
-      hook(near?u:u-s*1.6,y+7.5,z+(near?3:6),near?.229:.264);
+      hook(near?u+s*.85:u-s*1.35,y+7.5,z+6,.245);
     }
   }
 
-  const {gate,ship}=watchDock({block,quad,line,tube,column,lantern,barrel,hook,post,moving,waterlines});
+  const {gate,ship}=watchDock({plant,block,quad,line,tube,column,lantern,barrel,hook,post,moving,waterlines});
 
   function build(x,y,w,d,sx,sy,[ax,ay],colors){
     // The almost-square corner buttress is not a second run of fencing.
@@ -122,6 +104,7 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving
         line([x-3.1,b,24.3],[x+3.1,b,24.3],.53,0xab7b48,oak);
         line([x+3.1,b,24.3],[x+3.1,b,18.3],.53,0xab7b48,oak);
       }
+      if(near)return;
       hook(x-sx*9,y-sy*2,24);
       barrel(x-sx*8,y+sy*14,2.9);
       plant(fern,x-sx*8,y+sy*27,1,11,7,sx>0);
@@ -131,7 +114,7 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving
       lantern(x-sx*8,b,8,.27);
     }else if(w>55){
       foot(w,d,3.6);
-      // A low timber sill under the original animated vault. The
+      // A low timber sill under the animated vault. The
       // platform is purely visual, as is the shadow under its lip.
       block(ax,ay,.05,30,17,1.42,tar,rail,0,.37);
       for(let j=-1;j<=1;j++)block(ax,ay+j*5.36,1.42,29,5.25,.78,heart,rail,0,.18);
@@ -140,20 +123,29 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving
         for(const v of [-1,1])column(ax+q*13,ay+v*6.8,2.4,.46,.38,.28,gilt,brass,6);
       }
       if(near){
-        // Near-side posts stay below the vault sprite. The wheel stands
-        // on the back of the blocked vault footprint facing the camera.
-        for(const z of [4,9])block(x,y,z,w,4.8,3,heart,rail,0,.62);
-        for(const dir of [-1,1])post(x+dir*(w/2-4),y,16,7);
-        rope([x-w/2+4,y+3,14],[x+w/2-4,y+3,14],5,.57);
-        transom(ax,ay-6.1,33,true);
+        // Stop the low rail at the outside light. Its pile already
+        // closes this end of the seawall and leaves the gate in view.
+        const end=x-sx*(w/2-12),far=x+sx*(w/2-4);
+        for(const z of [3,6])block((end+far)/2,y,z,w-16,4.8,2.4,heart,rail,0,.62);
+        post(far,y,13,7);
       }else{
         block(x,y,0,w,7,17,tar,oak,0,.36);
-        transom(ax,y+9.4,17,false);
       }
+      transom(ax,ay-10.5,17,near);
     }else if(w>30){
       block(x,y,0,w+3,10,2.1,tar,rail,0,.33);
       block(x,y,2,w+2,9.7,.74,heart,rail,0,.19);
       gate(x,y,near,colors);
+      if(near)for(const dir of [-1,1]){
+        const u=x+dir*27;
+        block(u,y+6,-1,16,19,4.1,heart,rail,0,.42);
+        for(let i=0;i<6;i++)block(u,y+i*2.9,3,16,2.77,.7,cut,rail,0,.18);
+        block(u,y+15.2,0,16.3,1.3,1.6,band,iron,0,.25);
+        column(u,y+12,-1,3.8,3.4,7,heart,oak,10);
+        column(u,y+12,5.7,3.6,3.7,.74,band,iron,10);
+        lantern(u,y+12,6.4,.225);
+        plant(crate,u+dir*5.7,y+1.5,3.7,14,10,dir>0);
+      }
     }else{
       foot(w,d,2.4);
       for(let j=0;j<5;j++)block(x,y+d*((j+.5)/5-.5),1.4,w,d/5-.08,1.6,j%2?heart:tar,rail,0,.27);

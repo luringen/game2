@@ -261,9 +261,19 @@ function plan(layout){
   return scene;
 }
 
+// Compensate for the atlas camera's 13 degree yaw in projection.
+// Keep the lid, coins and shadow on the same upright frame for both sides.
+function vaultArt(c,x,y,side,frame,shadow=false){
+  c.save();
+  c.transform(1,.14*side,-.06*side,1,x,y);
+  if(shadow)castShadow(c,"watch-vault",0,0,5,37,37,side<0);
+  else paint(c,"watch-vault",frame,0,11,37,37,side<0);
+  c.restore();
+}
+
 function campArt(c,{chest:[x,y],side}){
   pool(c,x,y,40,33,"#ffab4a66");
-  castShadow(c,"watch-vault",0,x,y+5,37,37,side<0);
+  vaultArt(c,x,y,side,0,true);
   pool(c,x,y+6,21,9,"#050717fd");
 }
 
@@ -421,7 +431,7 @@ function effects(c,s,t,visible,g,relief=false){
   const detail=g?.detail??2;
   c.save();
   c.clip(s.woods);
-  if(visible(...s.center,90))courtMotes(c,...s.center,t,detail,relief);
+  if(visible(...s.center,186))courtMotes(c,...s.center,t,detail,relief);
   c.save();
   c.imageSmoothingQuality=detail>=2?"high":"medium";
   if(!relief)for(const [x,y,w,h,id,flip,atlas] of s.ferns){
@@ -477,11 +487,11 @@ function effects(c,s,t,visible,g,relief=false){
   }
   if(relief)for(const [x,y,r,col,lift] of s.meshLights){
     if(!visible(x,y-lift,r*1.6))continue;
-    const warm=col==="#ffab50",violet=col==="#ae79fe";
+    const warm=col==="#ffab50",violet=col==="#ae79fe",jade=col==="#4bf0a5";
     c.globalAlpha=warm?.81+.055*sin(t*4.9+x)+.035*cos(t*7.2+y):.71+.1*sin(t*1.82+x*s.S*.015);
     if(warm)c.globalAlpha*=Math.abs(x-s.center[0])>350&&Math.abs(y-s.center[1])>412?.49:.73;
-    pool(c,x,y-lift,r*.81,r*.73,warm?"#ff761546":violet?"#943cff42":"#10e7fb43");
-    pool(c,x,y-lift,6,8,warm?"#ffb233a1":violet?"#cd93ff51":"#61ecee56");
+    pool(c,x,y-lift,r*.81,r*.73,warm?"#ff761546":violet?"#943cff42":jade?"#18c3783c":"#10e7fb43");
+    pool(c,x,y-lift,6,8,warm?"#ffb233a1":violet?"#cd93ff51":jade?"#68ffb75a":"#61ecee56");
     if(detail>1)for(let i=0;i<5;i++){
       const u=(t*.23+x*.75+i*.618)%1;
       disc(c,x+sin(t*.72+y+i)*u*9,y-lift-u*21,.4*sin(u*Math.PI),warm?"#ffe298":violet?"#dfbcff":"#77fff6");
@@ -516,7 +526,7 @@ function effects(c,s,t,visible,g,relief=false){
     if(!relief&&visible(x+side*35,y-30,55))watchBanner(c,base,t);
     if(!visible(x,y,48))continue;
     if(relief)pool(c,x,y+4,20,8,"#100900e5");
-    paint(c,"watch-vault",frame,x,y+11,37,37,side<0);
+    vaultArt(c,x,y,side,frame);
     const glow=Math.min(1,frame/10,(23-frame)/7);
     pool(c,x+side*3,y-2,10+19*glow,10+8*glow,"#36fff46c");
     for(let i=0;i<7;i++){

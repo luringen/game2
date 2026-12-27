@@ -1,5 +1,6 @@
 // Decorative shipyard. The closed doors sit in the existing wall footprint.
 // Everything seaward of them, including the gangplank, is render geometry.
+import {crate} from "./forest-groves.js";
 import {carving} from "./watch-carving.js";
 const {PI,sin,cos,hypot}=Math;
 const teak=9,oak=15,rail=16,canvas=17,iron=18,brass=19,hull=29;
@@ -7,7 +8,9 @@ const tar=0x291e1a,strap=0x40393a,patina=0x85603d,gold=0xd69842,ropeTan=0xc79354
 // Local deck coordinates also drive contact shading in forest-materials.
 export const deckCargo=[[-39,-11],[23,-10],[32,-12],[88,2]];
 
-export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,moving,waterlines}){
+export const skiffCargo=[[-84,-4],[73,-5],[98,-1]];
+
+export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook,post,moving,waterlines}){
   const {crest,scroll,eye,anchor,hawser:rope}=carving({quad,tube});
   function loop(x,y,z,r,width,tint,m=brass,n=14){
     const at=i=>[x+r*cos(2*PI*i/n),y,z+r*sin(2*PI*i/n)];
@@ -80,12 +83,160 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
     tube([x,front+2.3,lock],[x,front+3.1,lock],1.02,.66,colors,canvas,6);
   }
 
+  const cutwood=0x785034;
+  function fabric(panel,z,pointed=false,mast){
+    const yardA=panel(0,0),yardB=panel(1,0);
+    line(yardA,yardB,.78,cutwood,rail);
+    // Bind hem, embroidered crest and tack to the same wind field.
+    moving(z);
+    for(let i=0;i<18;i++){
+      const a=i/18,b=(i+1)/18;
+      for(let j=0;j<7;j++){
+        const v=j/7,t=(j+1)/7;
+        quad(panel(a,v),panel(b,v),panel(b,t),panel(a,t),
+          [0x145568,0x134e5d,0x135465,0x15576a][i%4],canvas,
+          pointed?null:[[2+a,v],[2+b,v],[2+b,t],[2+a,t]]);
+      }
+      line(panel(a,1),panel(b,1),.29,0xbc8c48,rail);
+    }
+    for(const a of [0,1])for(let j=0;j<7;j++)line(panel(a,j/7),panel(a,(j+1)/7),.33,patina,rail);
+    if(pointed){
+      // Brocade follows the folds, including when the wind bends the hem.
+      for(const s of [-1,1]){
+        const stitch=(x,y,d)=>{
+          const q=panel(.56+s*x,.75-y);
+          q[1]+=.31+d;
+          return q;
+        };
+        scroll(stitch,[[.0,0,.012],[.064,.07,.017],[.166,.101,.017],[.218,.066,.015],
+          [.2,.032,.011],[.165,.046,.006]],0xc5a158);
+        scroll(stitch,[[.03,.024,.01],[.101,-.008,.014],[.12,.021,.005]],0xc5a158);
+      }
+      const tack=panel(12/18,1);
+      loop(tack[0],tack[1]+.3,tack[2]+.35,.76,.19,gold);
+    }
+    moving(0);
+    if(pointed)for(const a of [0,1])rope(panel(a,0),mast,1,.28);
+  }
+
+  // At the near shore the viewer looks over the gate, across the water
+  // and onto the deck. Keep the centre clear and fly the colours aft.
+  function cutter(pt,off,deckHeight){
+    const deck=(u,v,h=0)=>pt(u,off+v,deckHeight(u)+h);
+    crest(...pt(57,off+16,18.3),3.12,true);
+    anchor(...pt(105,off+14,28));
+    for(const u of [-32,89])eye(...pt(u,off+15.7,24),3.22);
+    scroll((u,h,d)=>pt(-66+u,off+15.6+d+.025*u,h),
+      [[-15,23,.09],[-9,21,.58],[-4,17,.78],[0,14,.82],[3,12,.87],
+       [6,14,.91],[5,17,.94],[2,17,.7],[1.8,15.2,.26]]);
+    scroll((u,h,d)=>pt(-112+u,off+10+d+.26*u,h),
+      [[-9,38,.22],[-7,31,.74],[-4,26,.88],[0,24,.92],[3,26,.83],[1,29,.7],[-1,27,.21]]);
+    const spar=t=>pt(-110-27*t,off,38+14*t);
+    tube(spar(0),spar(1),2.1,1.52,0x765034,rail,9);
+    for(const t of [.21,.51,.93])tube(spar(t),spar(t+.049),2.38-t*.5,2.38-t*.5,gold,brass,9);
+
+    for(const [u,v] of skiffCargo)plant(crate,...deck(u,v+5.4,-.17),17,12,u>0);
+    barrel(...deck(-67,-5,-.35));
+    for(const s of [-1,1]){
+      const bollard=deck(s*39,6);
+      column(...bollard,3.8,3.7,1.6,strap,iron,10);
+      column(...deck(s*39,6,1.6),2.2,2.2,2.6,tar,oak,10);
+      column(...deck(s*39,6,4.2),3.1,2.8,.87,gold,brass,10);
+      rope(deck(s*39,6,3.72),deck(s*10.86,-15,6.41),1.48,.65,ropeTan);
+      const coil=i=>deck(s*56+3.4*cos(i*PI/6),-4+3.4*sin(i*PI/6),.5+i*.106);
+      for(let j=0;j<34;j++)tube(coil(j),coil(j+1),.68,.67,ropeTan,rail,5,false);
+      block(...deck(s*14.1,14,-3),4.3,4.3,7.8,0x6a4528,oak,0,.38);
+      lantern(...deck(s*14.1,14,4.8),.19);
+    }
+    block(...deck(0,16,-3.1),32,3.1,2.9,0x653d26,rail,0,.3);
+    block(...deck(0,17.4,-3.4),32.7,.58,1.4,strap,iron);
+    for(let i=-3;i<=3;i++)tube(deck(i*4.68,17.7,-2.61),deck(i*4.68,18,-2.61),.38,.29,gold,brass,6);
+
+    const pole=h=>pt(114,off+5,h);
+    tube(pole(35),pole(67),1.46,.86,0x845330,oak,9);
+    for(const h of [39,44,55,61,66])column(...pole(h),1.56,1.4,1,gold,brass,8);
+    const flag=(a,b)=>pt(114+23*a,off+5+sin(PI*a)*(3+sin(5*PI*a+b*2)),
+      62+5*a-36*b-7*b*Math.max(0,1-Math.abs(a-.66)*3));
+    rope(pole(64),flag(1,0),2,.46,ropeTan);
+    fabric(flag,62);
+  }
+
+  function flagship(pt,off,deckHeight,deckZ){
+    // Deck cargo, pin rails, rigging and the dipped bowsprit.
+    for(const [u,v] of deckCargo){
+      barrel(...pt(u,off+v,deckHeight(u)-.32));
+    }
+    const face=(u,h,d)=>pt(u,off-d,h);
+    // The landing opens through the bulwark. The two lanterns hang on
+    // short iron arms above the oak cheeks of the gangway.
+    for(const s of [-1,1]){
+      block(...pt(s*14,off-30.5,10),8.9,3.8,deckZ-10,0x563320,oak,0,.52);
+      for(const u of [9.6,18.3]){
+        const p=pt(u*s,off-31.4,9);
+        block(...p,1.58,3.85,deckZ-7,strap,iron,0,.29);
+        for(const z of [11,25,deckZ-1])block(p[0],p[1],z,1.85,4.14,.86,patina,brass,0,.22);
+      }
+      for(const z of [10,deckZ-1])block(...pt(s*14,off-31.7,z),10.1,3.61,1.9,cutwood,rail,0,.38);
+      hook(...pt(s*13.4,off-33,deckZ+7.5),.179);
+      block(...pt(s*13.9,off-32.51,11.31),6.7,.64,1.05,0x92603e,13,0,.2);
+    }
+    tube(pt(124,off,38),pt(184,off,62),1.85,.62,0xa26b39,rail,8);
+    rope(pt(183,off,62),pt(150,off,36),4,.33,ropeTan);
+    const mast=pt(39,off,106);
+    tube(pt(39,off,31),mast,2.36,1.17,0x69412a,oak,10);
+    for(const h of [1,3,5])column(...pt(39,off,deckZ+h),3.24,2.91,1,h===3?gold:strap,h===3?brass:iron,9);
+    for(const s of [-1,1]){
+      rope(mast,pt(104,off+s*16,36),4,.32);
+      rope(mast,pt(-58,off+s*23,34),7,.4);
+      rope(pt(39,off,mast[2]-16),pt(137,off+s*9,43),6,.22);
+    }
+    // A broad, wind-filled sail and a pointed heraldic sail draped over
+    // the gunwale. Both use a two-dimensional grid of actual folds.
+    function sail(u,v,z,w,h,pointed){
+      const panel=(a,b)=>pt(u+w*(a-.5)*(1-.16*b),
+        v-(sin(PI*a)*(4+4*sin(PI*b))+1.2*sin(7*PI*a+b)*b),
+        z-h*b+(pointed?18*Math.abs(a-.66)*b:5*sin(PI*a)*b)+a*(pointed?-5:3));
+      fabric(panel,z,pointed,mast);
+    }
+    sail(39,off,mast[2]-5,69,61,false);
+    sail(132,off-22,60,31,40,true);
+
+    // Gilt relief on the inboard side of the northern ships.
+    crest(...face(65,26.8,30.1),3.91,true);
+    anchor(...face(109,31,25.9));
+    const filigree=(u,h,d)=>face(-61+u,h+4,28.6+d+.061*u);
+    scroll(filigree,[[-12,25,.14],[-9,22,.58],[-4,19,.78],[0,14,.82],[3,12,.87],
+      [6,14,.91],[5,17,.94],[2,17,.7],[1.8,15.2,.26]]);
+    scroll(filigree,[[-8,17,.09],[-4,15,.41],[1,11,.5],[6,10,.09]]);
+    // The two ropes clear the bridge handrails even at their lowest point.
+    for(const s of [-1,1]){
+      const ring=s<0?face(-29,deckZ-2.8,31.25):face(94,deckZ-6,26.35);
+      eye(...ring,3.82);
+      const u=s<0?-58:46,top=s<0?17.7:14.8;
+      const p=pt(u,11,0);
+      column(...p,3.78,2.59,top,0x69422a,oak,10);
+      for(const z of [-5,-3.6,-2.36,-.87]){
+        column(p[0],p[1],top+z,3.16,3.36,.98,z===-5?strap:z===-.87?gold:ropeTan,z===-5?iron:z===-.87?brass:rail,10);
+      }
+      column(p[0],p[1],top,2.4,2.12,.52,tar,rail,10);
+      const winding=i=>[p[0]+2.44*cos(i*PI/6),p[1]+2.44*sin(i*PI/6),top-.54+i*.085];
+      for(let j=0;j<20;j++){
+        tube(winding(j),winding(j+1),.54,.56,ropeTan,rail,5,false);
+      }
+      const tie=[p[0],p[1],top+.36];
+      rope(tie,[ring[0],ring[1]+1.6,ring[2]],4.7,1.08,ropeTan);
+    }
+  }
+
   function ship(x,y,sx,sy){
-    const near=sy>0,off=near?86:76,deckZ=near?31:37;
-    const cutwood=0x785034;
+    const near=sy>0,off=near?85:76,deckZ=near?31:37;
     // The gunport, the gate and the entire gangway share local X = 0.
     // The belly rolls under near the water, with a gentler sheer amidships.
-    const stations=[[-103,9,47],[-98,16,43],[-87,23,39],[-65,27,34],[-42,29,32],
+    const stations=near?
+      [[-129,2,47],[-121,8,40],[-99,13,35],[-78,14.7,33],[-49,15.2,32],
+       [-28,15.5,31],[-13,15.5,31],[13,15.5,31],[28,15.5,31],[49,15.4,31],
+       [80,15,32],[99,14,34],[117,11,38],[127,7,43],[133,.5,46]]:
+      [[-103,9,47],[-98,16,43],[-87,23,39],[-65,27,34],[-42,29,32],
       [-23,30,31],[-10,30,31],[10,30,31],[23,30,31],[44,29,31],[66,28,32],
       [86,26,34],[108,23,37],[128,18,40],[143,12,44],[159,.5,51]];
     if(!near)for(const station of stations)station[2]+=6;
@@ -117,7 +268,7 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
         quad(seam(left,a),seam(left,a+.006),seam(right,a+.006),seam(right,a),tar,rail);
       }
       for(const s of [-1,1]){
-        const opening=left[0]===-10&&s===-1;
+        const opening=near?left[0]===-13:left[0]===-10&&s===-1;
         const strake=(a,b,c,d,col,material)=>quad(shell(i-1,s,a,c),shell(i,s,a,c),shell(i,s,b,d),shell(i-1,s,b,d),col,material,
           [[left[0],a*8],[right[0],a*8],[right[0],b*8],[left[0],b*8]]);
         // The back of the hull is in the lee of the deck at all times.
@@ -159,112 +310,16 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
     const stern=(s,t)=>shell(0,s,t);
     quad(stern(-1,0),stern(1,0),stern(1,1),stern(-1,1),0x30261e,hull);
 
-    // Deck cargo, pin rails, rigging and the dipped bowsprit.
-    for(const [u,v] of deckCargo){
-      barrel(...pt(u,off+v,deckHeight(u)-.32));
-    }
-    const face=(u,h,d)=>pt(u,off+sy*d,h);
-    // The landing opens through the bulwark. The two lanterns hang on
-    // short iron arms above the oak cheeks of the gangway.
-    for(const s of [-1,1]){
-      block(...pt(s*14,off-30.5,10),8.9,3.8,deckZ-10,0x563320,oak,0,.52);
-      for(const u of [9.6,18.3]){
-        const p=pt(u*s,off-31.4,9);
-        block(...p,1.58,3.85,deckZ-7,strap,iron,0,.29);
-        for(const z of [11,25,deckZ-1])block(p[0],p[1],z,1.85,4.14,.86,patina,brass,0,.22);
-      }
-      for(const z of [10,deckZ-1])block(...pt(s*14,off-31.7,z),10.1,3.61,1.9,cutwood,rail,0,.38);
-      hook(...pt(s*13.4,off-33,deckZ+7.5),.179);
-      block(...pt(s*13.9,off-32.51,11.31),6.7,.64,1.05,0x92603e,13,0,.2);
-    }
-    tube(pt(124,off,38),pt(184,off,62),1.85,.62,0xa26b39,rail,8);
-    rope(pt(183,off,62),pt(150,off,36),4,.33,ropeTan);
-    const mast=pt(39,off,near?104:106);
-    tube(pt(39,off,31),mast,2.36,1.17,0x69412a,oak,10);
-    for(const h of [1,3,5])column(...pt(39,off,deckZ+h),3.24,2.91,1,h===3?gold:strap,h===3?brass:iron,9);
-    for(const s of [-1,1]){
-      rope(mast,pt(104,off+s*16,36),4,.32);
-      rope(mast,pt(-58,off+s*23,34),7,.4);
-      rope(pt(39,off,mast[2]-16),pt(137,off+s*9,43),6,.22);
-    }
-    // A broad, wind-filled sail and a pointed heraldic sail draped over
-    // the gunwale. Both use a two-dimensional grid of actual folds.
-    function sail(u,v,z,w,h,pointed){
-      const panel=(a,b)=>pt(u+w*(a-.5)*(1-.16*b),
-        v+sy*(sin(PI*a)*(4+4*sin(PI*b))+1.2*sin(7*PI*a+b)*b),
-        z-h*b+(pointed?18*Math.abs(a-.66)*b:5*sin(PI*a)*b)+a*(pointed?-5:3));
-      const yardA=panel(0,0),yardB=panel(1,0);
-      line(yardA,yardB,.78,cutwood,rail);
-      // Bind hem, embroidered crest and tack to the same wind field.
-      moving(z);
-      for(let i=0;i<18;i++){
-        const a=i/18,b=(i+1)/18;
-        for(let j=0;j<7;j++){
-          const v=j/7,t=(j+1)/7;
-          quad(panel(a,v),panel(b,v),panel(b,t),panel(a,t),
-            [0x145568,0x134e5d,0x135465,0x15576a][i%4],canvas,
-            pointed?null:[[2+a,v],[2+b,v],[2+b,t],[2+a,t]]);
-        }
-        line(panel(a,1),panel(b,1),.29,0xbc8c48,rail);
-      }
-      for(const a of [0,1])for(let j=0;j<7;j++)line(panel(a,j/7),panel(a,(j+1)/7),.33,patina,rail);
-      if(pointed){
-        // Brocade follows the folds, including when the wind bends the hem.
-        for(const s of [-1,1]){
-          const stitch=(x,y,d)=>{
-            const q=panel(.56+s*x,.75-y);
-            q[1]+=.31+d;
-            return q;
-          };
-          scroll(stitch,[[.0,0,.012],[.064,.07,.017],[.166,.101,.017],[.218,.066,.015],
-            [.2,.032,.011],[.165,.046,.006]],0xc5a158);
-          scroll(stitch,[[.03,.024,.01],[.101,-.008,.014],[.12,.021,.005]],0xc5a158);
-        }
-        const tack=panel(12/18,1);
-        loop(tack[0],tack[1]+.3,tack[2]+.35,.76,.19,gold);
-      }
-      moving(0);
-      if(pointed)for(const a of [0,1])rope(panel(a,0),mast,1,.28);
-    }
-    sail(near?55:39,off,mast[2]-5,near?64:69,near?55:61,false);
-    sail(132,off+sy*22,60,31,40,true);
+    if(near)cutter(pt,off,deckHeight);
+    else flagship(pt,off,deckHeight,deckZ);
 
-    // Gilt relief runs along the camera-facing broadside in both berths.
-    crest(...face(65,near?19:26.8,30.1),3.91,true);
-    anchor(...face(109,near?26:31,25.9));
-    const filigree=(u,h,d)=>face(-61+u,h+4,28.6+d+.061*u);
-    scroll(filigree,[[-12,25,.14],[-9,22,.58],[-4,19,.78],[0,14,.82],[3,12,.87],
-      [6,14,.91],[5,17,.94],[2,17,.7],[1.8,15.2,.26]]);
-    scroll(filigree,[[-8,17,.09],[-4,15,.41],[1,11,.5],[6,10,.09]]);
-    // The two ropes clear the bridge handrails even at their lowest point.
-    for(const s of [-1,1]){
-      const ring=near?pt(s<0?-29:94,off-(s<0?30:24.9),deckHeight(s<0?-29:94)+1.4):
-        s<0?face(-29,deckZ-2.8,31.25):face(94,deckZ-6,26.35);
-      if(near){
-        column(ring[0],ring[1],ring[2]-2.1,1.58,1.13,3.7,tar,oak,8);
-        column(ring[0],ring[1],ring[2]+1.6,1.86,1.76,.7,gold,brass,8);
-      }else eye(...ring,3.82);
-      const u=s<0?-58:46,top=s<0?17.7:14.8;
-      const p=pt(u,11,0);
-      column(...p,3.78,2.59,top,0x69422a,oak,10);
-      for(const z of [-5,-3.6,-2.36,-.87]){
-        column(p[0],p[1],top+z,3.16,3.36,.98,z===-5?strap:z===-.87?gold:ropeTan,z===-5?iron:z===-.87?brass:rail,10);
-      }
-      column(p[0],p[1],top,2.4,2.12,.52,tar,rail,10);
-      const winding=i=>[p[0]+2.44*cos(i*PI/6),p[1]+2.44*sin(i*PI/6),top-.54+i*.085];
-      for(let j=0;j<20;j++){
-        tube(winding(j),winding(j+1),.54,.56,ropeTan,rail,5,false);
-      }
-      const tie=[p[0],p[1],top+.36];
-      rope(tie,[ring[0],ring[1]+(near?0:1.6),ring[2]],near?3.9:4.7,1.08,ropeTan);
-    }
-
-    // One straight, continuous grade. The far end sits flush with the
-    // sheer line at the opening. Rope posts follow that same surface.
-    const reach=off-28;
+    // The southern walk rises to the aft rail, then stays level all
+    // the way across the deck. Posts and stringers use the same bend.
+    const reach=near?off+16:off-28,landing=near?(off-15-3)/(reach-3):1;
     block(...pt(0,8,-1.3),35,13,3.8,tar,rail,0,.42);
-    const ramp=(u,t,lift=0)=>pt(u*(2.18-1.18*t),3+t*(reach-3),2.6+(deckZ-2.4)*t+lift);
-    const steps=Math.ceil(reach/2.3),width=8.67;
+    const ramp=(u,t,lift=0)=>pt(u*(near?.9+.1*t:2.18-1.18*t),
+      3+t*(reach-3),2.6+(deckZ-2.4)*Math.min(t/landing,1)+lift);
+    const steps=Math.ceil(reach/2.3),width=near?11.2:8.67;
     for(let i=0;i<steps;i++){
       const a=i/steps,b=(i+.94)/steps,c=(i+1)/steps;
       const tone=[0x93603c,0x805034,0x926541,0x805537,0x745036][i%5];
@@ -277,11 +332,16 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
     block(...ramp(0,1,.29),19,.35,.15,patina,brass);
     for(const s of [-1,1]){
       const edge=width*s;
-      line(ramp(edge,0),ramp(edge,1),1.14,cutwood,rail);
-      line(ramp(edge,0,.86),ramp(edge,1,.86),.25,patina,brass);
+      const span=(a,b)=>{
+        line(ramp(edge,a),ramp(edge,b),1.14,cutwood,rail);
+        line(ramp(edge,a,.86),ramp(edge,b,.86),.25,patina,brass);
+      };
+      span(0,landing);
+      if(near)span(landing,1);
+      const posts=near?10:6;
       let prev;
-      for(let j=0;j<=6;j++){
-        const [u,v,h]=ramp(edge,j/6);
+      for(let j=0;j<=posts;j++){
+        const [u,v,h]=ramp(edge,j/posts);
         const postTop=near?6.78:9.31;
         block(u,v,h-.83,1.81,1.81,postTop+1.74,0xa36b3f,oak,0,.29);
         block(u,v,h+.71,2.03,2.03,1.46,strap,iron,0,.22);

@@ -200,6 +200,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform2fv(loc("home"),s.bases[0].court.map((n,i)=>Math.abs(n-s.center[i])));
     gl.uniform1f(loc("exposure"),1.);
     gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
+    gl.uniform4iv(loc("courtLamps"),mesh.courtLamps);
     const beds=mesh.gates.poses.map(([x,y])=>groundZ(g.layout[7],x,y));
     gl.uniform4fv(loc("gateBed"),beds);
     const portals=mesh.gates.poses.map(([x,y,a,b],i)=>
@@ -210,7 +211,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform4fv(loc("beacons[0]"),new Float32Array(beacons.flat()));
     s.spores=mesh.spores;
     s.glimmers=mesh.glimmers;
-    s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
+    s.meshLights=mesh.lights.map(([x,y,z,k],i)=>[x/s.S,y/s.S,26*k,
+      mesh.courtLamps.includes(i)?"#4bf0a5":"#ffab50",z/s.S*RISE]);
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
     for(const [x,y,z,r] of mesh.crystals)s.meshLights.push([x,y,Math.abs(r)*.59,r<0?"#ae79fe":"#32ffe3",z*RISE]);
     current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates,beacons};

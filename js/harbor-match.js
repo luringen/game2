@@ -267,11 +267,11 @@ export function backpack(c,g,f){
 }
 
 function gate(c,g,owner){
-  const {chest:[x,y],side,approach}=g.layout[7].bases[owner.port];
+  const {court:[x,y],side,approach}=g.layout[7].bases[owner.port];
   const unit=g.layout[7].scale;
   const raised=ease((progress(g.port)-.875)*8);
   // Two exits, each between the inner pillar and the low stone parapet.
-  for(const [a,b,slope] of [[42,66,-.32],[87,43,-1.15]]){
+  for(const [a,b,slope] of [[15,39,-.32],[60,16,-1.15]]){
     c.save();c.translate(x+side*a*unit,y+approach*b*unit);
     c.scale(unit/10,unit/10);
     c.transform(1.55,slope*side*approach,0,1.35,0,0);
@@ -406,7 +406,7 @@ export function phaseHud(c,h,w,height){
     const rune=p.phase==="islands"&&!f.down?nearPortal(world,f):-1;
     if(rune>=0){
       const wait=Math.max(0,home.portal-(performance.now()-p.received)/1000);
-      hint(wait?"Portal ready in "+wait.toFixed(1)+" s":"F    Travel "+directions[world.links[rune]],
+      hint(wait?"Portal ready in "+wait.toFixed(1)+" s":"Walk through  →  "+directions[world.links[rune]],
            rune%2?"#dfbaff":ice,85);
     }else if(p.phase==="last"){
       const line=f.down?"Eliminated   ·   Spectating":seconds?"Last pirate standing   ·   Curse in "+seconds:"The curse drains your life";
