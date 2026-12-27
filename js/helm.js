@@ -38,18 +38,11 @@ export function follow(g,dt){
   const f=g.phaseName==="triumph"?g.fighters.find(p=>p.monster):(g.chase&&g.watching)||g.player;
   if(!f)return;
   const cam=g.camera??={x:f.x,y:f.y,leadX:0,leadY:0};
-  const campaign=g.port?.phase==="islands";
-  if(campaign){
-    // Keep the hero's upper body near centre even when aiming at the screen edge.
-    cam.leadX=0;
-    cam.leadY=g.calm||g.input.touch?0:-g.cssH*camera.elevation;
-  }else{
-    const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
-    const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
-    const gain=Math.min(1,Math.hypot(x,y)/140)*camera.lookAhead;
-    const k=1-Math.exp(-dt*camera.lead);
-    cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
-  }
+  const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
+  const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
+  const gain=Math.min(1,Math.hypot(x,y)/140)*camera.lookAhead;
+  const k=1-Math.exp(-dt*camera.lead);
+  cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
   if(f.riseView&&!g.calm){
     // Ease the camera across the gap while the body is still below deck.
     const u=Math.min(1,(g.time-f.riseView.start)/.12),s=u*u*(3-2*u);
@@ -58,14 +51,11 @@ export function follow(g,dt){
     if(u===1)f.riseView=null;
     return;
   }
-  const anchored=campaign&&!f.respawn;
-  const tracking=anchored?camera.campaignFollow:
-    f.respawn?camera.revive:f.grapple||f.dodgeT?camera.dash:camera.follow;
-  const maxLag=anchored?camera.campaignMaxLag:camera.maxLag;
+  const tracking=f.respawn?camera.revive:f.grapple||f.dodgeT?camera.dash:camera.follow;
   const rate=1-Math.exp(-dt*tracking);
   const focus=f.leap||f;
   const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);
-  const a=dist>300||g.calm?1:Math.max(rate,1-maxLag/(dist||1));
+  const a=dist>300||g.calm?1:Math.max(rate,1-camera.maxLag/(dist||1));
   cam.x+=(focus.x-cam.x)*a;cam.y+=(focus.y-cam.y)*a;
 }
 

@@ -72,13 +72,17 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(box.every(Number.isFinite)&&guides.every(Number.isFinite),hero);
       assert.equal(guides.length,66);
       if(profile.warlord){
-        // Keep the original Campaign sling on the side as the bag expands.
+        // The shaft crosses the centre of the back beneath the pack. Check
+        // depth along the animated spine even when running or turning.
         const hammer=16*Object.keys(anchors).length;
-        const offset=[0,1,2].map(k=>pose[hammer+12+k]-pose[index+12+k]-
-          anchors.Spine2.reduce((sum,v,n)=>sum+v*pose[index+4*n+k],0));
-        const local=axis=>offset.reduce((sum,v,k)=>sum+v*pose[index+axis+k],0);
-        assert.ok(Math.abs(local(0)+.23)<1e-5&&Math.abs(local(4)-(.28+.058*pack.fill))<1e-5);
-        assert.ok(Math.abs(local(8)+.55)<1e-5);
+        const relative=(d,axis)=>[0,1,2].reduce((sum,k)=>sum+
+          (pose[hammer+12+k]+d*pose[hammer+8+k]-box[12+k])*pose[index+axis+k],0);
+        assert.ok(relative(.29,4)<-.075,"handle behind inner panel");
+        assert.ok(Math.abs(relative(.29,0))<.035,"handle crosses the back");
+        assert.ok(relative(1,8)>.28&&relative(1,0)<-.44,"head above right shoulder");
+        const sling=pose.slice(hammer,hammer+16);
+        const lobby=move({...actor,pack:null},i/60,angle).pose;
+        assert.deepEqual(sling,lobby.slice(hammer,hammer+16),"same hammer sling as the lobby");
       }
       if(i===0){
         const width=Math.hypot(...box.subarray(0,3)),height=Math.hypot(...box.subarray(8,11));

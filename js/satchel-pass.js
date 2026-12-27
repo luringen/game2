@@ -181,7 +181,7 @@ export function preparePack(gl,hero,anchors,main){
     gl.useProgram(main);
 
     draw=(p,motion,a,t,field,depth,hit,fx)=>{
-      const {box,guides}=fit(motion.pose,p);
+      const {box,guides}=fit(motion.pose,p,motion.draw);
       const c=Math.cos(a),s=Math.sin(a);
       const open=Math.min(1,Math.max((p.fill-.14)/.63,.88*Math.min(1,p.stones)));
       gl.useProgram(program);gl.bindVertexArray(vao);

@@ -10,8 +10,7 @@ export const movement = {
     "remoteTurn": 34, "remoteFollow": 21, "remoteDash": 32, "strideLimit": 790
   },
   "camera": {
-    "follow": 25, "lead": 9, "dash": 34, "revive": 9, "lookAhead": 0.08, "maxLag": 42,
-    "campaignFollow": 60, "campaignMaxLag": 8, "elevation": 0.023
+    "follow": 25, "lead": 9, "dash": 34, "revive": 9, "lookAhead": 0.08, "maxLag": 42
   },
   "campaignPose": {
     "walkStride": 99, "runStride": 142, "stepRate": 26, "weightRate": 18,

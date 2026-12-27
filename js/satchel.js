@@ -82,8 +82,11 @@ export function packFrame(hero,anchors){
     ]);
   }
   const at=(m,j,k,x,y,z)=>m[j+k+12]+x*m[j+k]+y*m[j+k+4]+z*m[j+k+8];
-  function update(pose,p){
+  function update(pose,p,draw=0){
     const fill=p.fill,scale=size*(1+p.inflate);
+    // Bloodfang's diagonal shaft runs between the spine and the inner
+    // panel. Let the pack settle against his coat once the hammer is out.
+    const depth=hero==="ghoststep"?back+.17*(1-draw):back;
     // The full mesh already doubles in depth. Broaden and lengthen the
     // body as it fills, leaving the collar and strap widths independent.
     const width=scale*(1+.30*fill),height=scale*(1+.35*fill);
@@ -94,7 +97,7 @@ export function packFrame(hero,anchors){
       box[k+4]=(a*Y+b*(s*X+c*Z))*scale;
       box[k+8]=(-b*Y+a*(s*X+c*Z))*height;
       // Anchor the upper inside edge. Extra volume grows down and out.
-      box[k+12]=at(pose,socket,k,cx,back,lip-.04*fill+p.lifted);
+      box[k+12]=at(pose,socket,k,cx,depth,lip-.04*fill+p.lifted);
     }
     box[15]=1;
     for(let side=0;side<2;side++)for(let i=0;i<11;i++){

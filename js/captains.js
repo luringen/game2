@@ -737,7 +737,9 @@ export async function makeCaptain(hero,game){
     // Keep the health bar clear of the head and the raised blade.
     if(ghost){
       const clearance=profile.warlord?52-20*Math.sin(a):36;
-      tip.headroom=scale*(42.46*leap+clearance*motion.raise+1.46*lift);
+      // The top corner of the stowed hammer rises over the shoulder in profile.
+      const stowed=profile.warlord&&f.pack&&!f.unarmed?14*(1-motion.draw):0;
+      tip.headroom=scale*(42.46*leap+Math.max(stowed,clearance*motion.raise)+1.46*lift);
     }
     return tip;
   };
