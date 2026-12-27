@@ -1,5 +1,7 @@
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
-import {crew} from "./crew.js";
+import {riftSound} from "./rift-audio.js";
+import {pit} from "./pit.js";
+import {campaign} from "./campaign-rules.js";
 import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
@@ -32,7 +34,8 @@ function flare(c,x,y,r,color){
 
 export function portSync(g,p){
   const prev=g.port;
-  if(prev?.phase==="islands"&&p?.phase!=="islands")g.releaseForest?.();
+  if(prev&&!p)g.releaseForest?.();
+  riftSound(prev,p);
   if(!!prev!==!!p){
     if(p&&typeof createImageBitmap==="function")preloadSatchel();
     g.campaignText=null;
@@ -41,36 +44,23 @@ export function portSync(g,p){
       f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=null;
       f.bountyGold=0;
       f.damageAt=-Infinity;
+      f.trialHidden=false;f.trialDepth=0;
     }
   }
-  if(!p){g.port=null;g.portBlocks=g.portCollision=g.collisionOverlay=null;return}
-  if(g.portBlocks&&prev?.stage!==p.stage)g.blocks=g.baseBlocks=g.portBlocks[p.stage];
+  if(!p){g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
   p.received=performance.now();
   if(p.phase!==prev?.phase){
-    g.input.clear();
-    g.harborHint=null;
-    if(p.phase==="muster"){
-      sfx.pulse(94,.8,.18);
-      const voices=globalThis.speechSynthesis;
-      if(voices&&!g.calm&&document.visibilityState==="visible"){
-        const voice=new SpeechSynthesisUtterance("Pirates! Prepare for battle.");
-        voice.lang="en-US";voice.pitch=.68;voice.volume=.6;voice.rate=1.12;
-        voices.speak(voice);
-      }
+    g.input.clear();g.harborHint=null;
+    if(g.portBlocks){
+      g.blocks=g.baseBlocks=g.portBlocks[p.stage];
+      g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;
+      g.room=p.stage?pit:{width:g.layout[2],height:g.layout[5]};
     }
-    if(p.phase==="last")sfx.chime([294,220,147]);
-    if(p.phase==="prize")sfx.chime([330,494,660]);
+    for(const f of g.fighters){f.trialHidden=p.locked;f.trialDepth=0}
   }
   g.port=p;
 }
 
-function draftSize(w,h){return Math.min(1,(w-20)/964,(h-24)/486)}
-function draftPoint(i){return -444+150*i}
-function preview(g,key,lock){
-  const p=g.port;
-  if(p.order[0]!==g.netId||!key||Object.values(p.picks).includes(key))return;
-  g.net.send({t:"harbor",action:"pick",look:key,lock});
-}
 const directions=["North","East","South","West"];
 function nearPortal(world,f){
   return world.runes.findIndex(([x,y])=>distance(f,x,y)<=world.portalReach);
@@ -82,14 +72,8 @@ export function harborKey(g,key){
     g.collisionOverlay=g.collisionOverlay?null:drawCollisions;
     return true;
   }
-  if(p.phase==="draft"){
-    if(key==="Enter")preview(g,p.hover,true);
-    else if(/^Digit[1-6]$/.test(key))preview(g,p.roster[+key[5]-1],false);
-    else return false;
-    return true;
-  }
   if(key!=="KeyF")return false;
-  const action=p.phase==="prize"?"claim":
+  const action=
     p.phase==="islands"&&g.player&&nearPortal(g.layout[7],g.player)>=0?"portal":"bank";
   g.net.send({t:"harbor",action,voyage:p.revision,life:g.player?.life});
   return true;
@@ -103,20 +87,8 @@ function homeChest(g){
 export function harborClick(g,x,y){
   const p=g.port,f=g.player;
   if(!p||!f||g.chatOpen||g.menuOpen||g.consoleOpen||g.victory)return false;
-  if(p.phase==="draft"){
-    const ratio=draftSize(g.cssW,g.cssH),u=(x-g.cssW/2)/ratio,v=(y-g.cssH/2)/ratio;
-    if(v>=-92&&v<=74){
-      for(const [i,key] of p.roster.entries())if(u>=draftPoint(i)&&u<=draftPoint(i)+138)preview(g,key,false);
-    }else if(Math.abs(u)<=116&&v>=151&&v<=201)preview(g,p.hover,true);
-    return true;
-  }
   const pos=g.screenToWorld(x,y),rules=g.layout[7].rules;
   const send=(action,item)=>g.net.send({t:"harbor",action,item,voyage:p.revision,life:f.life});
-  if(p.phase==="prize"){
-    if(p.champion===g.netId&&(distance(pos,...rules.vault)<190||
-        (Math.abs(x-g.cssW/2)<185&&Math.abs(y-g.cssH*.75)<28)))send("claim");
-    return true;
-  }
   if(p.locked||f.down)return true;
   const chest=homeChest(g);
   const unit=g.layout[7].scale;
@@ -142,95 +114,130 @@ export function harborClick(g,x,y){
   return true;
 }
 
-export function draftHud(c,h,w,height,portrait){
-  const p=h.port,turn=p.order[0],active=turn===h.player.id,who=id=>h.rows.find(r=>r.id===id)?.name||"Pirate";
-  c.save();c.fillStyle="#0207119c";c.fillRect(0,0,w,height);
-  c.translate(w/2,height/2);const k=draftSize(w,height);c.scale(k,k);
-  plate(c,-481,-242,962,484,"#dfa44e","#03101bf7");
-  plate(c,-473,-234,946,468,"#553e2d","#081d2a99");
-  label(c,"C A M P A I G N",0,-200,20);
-  label(c,active?"Choose your pirate":who(turn)+" is choosing",0,-151,32,"#fff4d6",670);
-  label(c,Math.ceil(p.left)+" s",395,-151,25,ice);
-  for(const [i,key] of p.roster.entries()){
-    const x=draftPoint(i),owner=Object.keys(p.picks).find(id=>p.picks[id]===key),sel=p.hover===key;
-    plate(c,x,-92,138,166,sel?ice:owner?"#534535":"#9d794d",sel?"#10404a":"#0b1724");
-    c.save();if(owner)c.globalAlpha=.46;
-    portrait(c,{look:crew[key]},x+69,-32,102);c.restore();
-    label(c,crew[key].name,x+69,29,16,sel?ice:gold,125);
-    label(c,owner?who(owner):sel?"SELECTED":"·  "+(i+1)+"  ·",x+69,55,13,owner?gold:ice,120);
-  }
-  const next=p.order.slice(1).map(who);
-  label(c,next.length?"Up next    "+next.join("    /    "):"Last pick",0,111,17,"#d4e5e9",850);
-  const ok=active&&p.hover;
-  plate(c,-116,151,232,50,ok?gold:"#465363",ok?"#0c5559":"#101c29");
-  label(c,active?"Lock in   ↵":"Waiting for pick",0,177,20,ok?"#fff1c8":"#97adbd");
-  c.restore();
-}
-
-function destination(g,f){
-  const p=g.port,base=mine(p,f),world=g.layout[7],k=progress(p);
-  if(!base)return [f.x,f.y,0];
-  const [mx,my]=world.rules.muster[base.port];
-  let x=f.x,y=f.y,lift=0;
-  if(p.phase==="lift"){
-    const t=ease((k-.35)/.65);
-    x=mix(x,mx,t);y=mix(y,my,t);lift=95*ease(k/.35);
-  }else if(p.phase==="muster")lift=95*(1-ease(k*2))+13*Math.sin(k*Math.PI);
-  else if(p.phase==="scatter"){
-    x=mix(mx,x,ease(k));y=mix(my,y,ease(k));lift=Math.sin(k*Math.PI)*180;
-  }else if(p.phase==="return"&&base.shore){
-    const t=ease((k-.2)/.8);
-    x=mix(mx,base.shore[0],t);y=mix(my,base.shore[1],t);lift=125*Math.sin(Math.PI*k);
-  }
-  return [x,y,lift];
-}
-
 export function harborView(g,scale){
-  const p=g.port,w=g.cssW,h=g.cssH,f=g.player;
-  const [,,width,,,height,,world]=g.layout;
-  const full=Math.min(w/width,h/height),k=progress(p);
-  const view=(camX,camY,scale)=>({camX,camY,scale});
-  if(p.phase==="draft")return view(width/2,height/2,full);
-  const campScale=Math.min(scale,w/(320*world.scale),h/(275*world.scale));
-  if(p.phase==="tour"){
-    if(g.calm)return view(width/2,height/2,full);
-    const route=[[width/2,height/2,1],...world.camps.filter(a=>a.kind==="boss").map(({center:[x,y]})=>[x,y,2.5]),[width/2,height/2,1]];
-    const [x,y]=world.bases[mine(p,f).port].chest;
-    route.push([x,y,campScale/full]);
-    const pos=k*(route.length-1),i=Math.min(route.length-2,Math.floor(pos)),t=ease(pos-i);
-    const [u,v,z]=route[i].map((n,j)=>mix(n,route[i+1][j],t));
-    return view(u,v,z*full);
+  const p=g.port,f=g.player,[cx,cy]=pit.rim,k=progress(p);
+  const view=(camX,camY,s=scale)=>({camX,camY,scale:s});
+  if(["speech","muster","scatter"].includes(p.phase)){
+    const focus=p.phase==="scatter"?ease(k):0;
+    return view(mix(cx,f.x,focus),mix(cy-45,f.y,focus),
+      mix(Math.min(g.cssW/820,g.cssH/660),scale,focus));
   }
-  if(p.phase==="gate"){
-    const [x,y]=world.bases[mine(p,f).port].chest,t=ease((k-.83)/.17);
-    return view(mix(x,f.x,t),mix(y,f.y,t),mix(campScale,scale,t));
+  if(p.champion&&p.stage){
+    const target=g.fighters.find(q=>q.id===p.champion)||f;
+    return view(target.x,target.y+10,Math.min(scale*1.35,g.cssH/510));
   }
-  if(p.locked){
-    const target=p.phase==="prize"?g.fighters.find(q=>q.id===p.champion)||f:f;
-    const [x,y]=destination(g,target);
-    const wide=p.phase==="lift"||p.phase==="return";
-    return view(x,y,wide&&!g.calm?mix(scale,full*2.35,Math.sin(Math.PI*k)**2):scale);
+  if(p.stage&&!mine(p,f)?.alive){
+    const alive=g.fighters.find(q=>mine(p,q)?.alive);
+    if(alive)return view(alive.x,alive.y);
   }
-  if(p.phase==="last"&&f.down){
-    const alive=g.fighters.find(q=>!q.down&&q.hp>0);
-    if(alive)return view(alive.x,alive.y,scale);
-  }
+  if(p.locked)return view(f.x,f.y-40);
   return null;
 }
 
-export function liftPirate(c,g,f){
-  const [x,y,z]=destination(g,f);
-  c.translate(x-f.x,y-f.y);
-  if(z>1){
-    oval(c,f.x,f.y+8,35,13,"#08061399");flare(c,f.x,f.y+5,57,"#6b44fc");
-    c.strokeStyle="#8effec";c.lineWidth=2;
-    c.beginPath();c.ellipse(f.x,f.y+6,30,10,0,0,tau);c.stroke();
-    for(let i=0;i<18;i++){
-      const a=i*2.4+g.time*2;
-      oval(c,f.x+Math.sin(a)*39,f.y-z*((g.time*1.1+i*.36)%1),1.6,4,i%2?gold:ice);
-    }
-    c.translate(0,-z);
+function ward(c,x,y,t,r,col,opacity=1){
+  c.save();c.translate(x,y);c.scale(r/100,r/153);c.globalAlpha*=opacity;
+  oval(c,0,0,93,93,"#040321cc");
+  c.globalCompositeOperation="lighter";
+  flare(c,0,0,147,col);
+  c.lineWidth=1.6;c.shadowBlur=9;c.shadowColor=col;
+  c.rotate(t*.42);
+  for(const a of [74,79,99]){
+    c.beginPath();c.arc(0,0,a,0,tau);c.strokeStyle=col;c.stroke();
   }
+  for(let n=0;n<25;n++){
+    c.rotate(tau/25);
+    c.beginPath();c.moveTo(-2,-95);c.lineTo(-2,-82);c.lineTo(3,-90);c.lineTo(-5,n%2?-93:-86);c.stroke();
+  }
+  c.rotate(-t*.73);c.lineWidth=2.2;c.strokeStyle="#acdfff";
+  c.beginPath();
+  for(let i=0;i<5;i++)c.lineTo(74*Math.sin(i*tau*.4),-74*Math.cos(i*tau*.4));
+  c.closePath();c.stroke();
+  c.restore();
+  c.save();c.translate(x,y);c.globalAlpha*=opacity;
+  for(let i=0;i<32;i++){
+    const a=2.4*i+t*1.4,u=(t*.54+i*.617)%1;
+    const px=Math.cos(a)*r*(.5+.32*Math.sin(i)),py=Math.sin(a)*r*.36-r*1.5*u;
+    c.globalAlpha=opacity*Math.sin(u*Math.PI);
+    if(i%4===0)flare(c,px,py,r*.42,col);
+    oval(c,px,py,1.4,2+u*4,i%3?col:"#cdefff");
+  }
+  c.restore();
+}
+export function liftPirate(c,g,f){
+  const p=g.port,k=progress(p),t=g.time;
+  if(p.phase==="scatter"){
+    const [x,y]=g.layout[7].rules.muster[mine(p,f).port];
+    c.translate((x-f.x)*(1-ease(k)),(y-f.y)*(1-ease(k))-Math.sin(Math.PI*k)*142);
+  }
+  if(p.phase==="fade")return true;
+  if(!["lift","extract","muster","return"].includes(p.phase))return false;
+  const lift=p.phase==="lift",sink=p.phase==="extract";
+  const depth=lift?0:sink?ease(k):ease(1-k);
+  const a=lift?ease(k):sink?1-ease(k*2):0;
+  ward(c,f.x,f.y+32,t,106,lift?"#5027bf":"#186dff",lift?.63*ease(k):sink?1:1-ease((k-.76)*4.2));
+  if(depth>.995)return true;
+  if(!lift){
+    c.beginPath();c.rect(f.x-260,f.y-390,520,426);c.clip();
+  }
+  // Dreadbeard’s dive shader cuts the skinned mesh and satchel at ground level.
+  f.trialDepth=depth;
+  c.translate(0,-a*(67+Math.sin(t*3)*6));
+}
+
+// A hand-painted apparition over a world-space summoning circle.
+function tribunal(c,g,k){
+  const [x,y]=pit.rim,t=g.time,p=g.port.phase,blast=p==="scatter";
+  c.save();c.translate(x,y);
+  if(blast){
+    c.globalAlpha=1-ease(k);
+    for(const r of [1120,920,840]){
+      c.beginPath();c.ellipse(0,0,12+k*r,10+k*r*.88,0,0,tau);
+      c.lineWidth=12;c.strokeStyle="#729aff";c.shadowColor="#112aff";c.shadowBlur=18;c.stroke();
+    }
+    c.globalAlpha=1-ease(k*2);
+  }else if(p==="muster")c.globalAlpha=ease(k*2);
+  ward(c,0,0,t,119,"#aa154c",c.globalAlpha);
+  const charge=blast?1-ease(k*2):p==="speech"?ease((k-.72)/.28):0;
+  const pulse=.5+.5*Math.sin(t*3.4);
+  c.translate(0,-153+Math.sin(2*t)*7);
+  c.globalCompositeOperation="lighter";
+  flare(c,0,45,190,"#731734");
+  c.globalCompositeOperation="source-over";
+  if(g.riftLord?.naturalWidth)c.drawImage(g.riftLord,-149,-149,298,298);
+  c.globalCompositeOperation="lighter";
+  for(const s of [-1,1]){
+    flare(c,s*5-1,-103,9+4*pulse,"#15adff");
+    const hand=s*116;
+    flare(c,hand,-28,24+8*pulse+48*charge,"#149eff");
+    for(let i=0;i<13;i++){
+      const a=i*2.4+t*2,r=14+charge*24+Math.sin(i*12)*8;
+      oval(c,hand+Math.cos(a)*r,-28+Math.sin(a)*r*.4,1.3,1.8,"#a4edff");
+    }
+  }
+  flare(c,1,-46,25+23*pulse+103*charge,"#008eff");
+  c.restore();
+}
+function vault(c,g,x,y,age,claim,ceremony){
+  const t=g.time,col=ceremony&&age<1?"#4837e9":"#f5a222",r=ceremony?126:campaign.rift.huntRadius;
+  const u=ease(age/.55);
+  c.save();c.translate(x,y);
+  c.strokeStyle=col;c.lineWidth=3;c.shadowBlur=13;c.shadowColor=col;
+  c.beginPath();c.arc(0,0,r,0,tau);c.stroke();c.shadowBlur=0;
+  flare(c,0,-22,r*1.28,col);oval(c,0,15,80,23,"#10071388");
+  const size=(ceremony?235:183)*u;
+  paint(c,"watch-vault",Math.min(13,Math.floor(claim*15)),0,62-115*(1-u),size,size);
+  for(let i=0;i<32;i++){
+    const a=i*2.4+t,v=(t*.7+i*.41)%1;
+    if(claim>0){
+      const k=ease((claim-.026*i)/1.07);
+      if(k===0||k===1)continue;
+      const arc=Math.sin(k*Math.PI),px=Math.cos(i*1.43)*r*arc,py=-38-arc*(122+i*4)+(ceremony?-150*k:Math.sin(i)*r*.7*k);
+      oval(c,px,py,2+5*Math.abs(Math.sin(a*4)),7,"#da6817");oval(c,px,py-2,5,6,"#ffec82");
+    }else{
+      c.globalAlpha=Math.sin(v*Math.PI);oval(c,r*Math.cos(a)*.87,r*Math.sin(a)*.85-v*83,2,4,gold);
+    }
+  }
+  c.restore();
 }
 
 export function backpack(c,g,f){
@@ -269,28 +276,36 @@ export function backpack(c,g,f){
   }
 }
 
-function gate(c,g,owner){
-  const {court:[x,y],side,approach}=g.layout[7].bases[owner.port];
-  const unit=g.layout[7].scale;
-  const raised=ease((progress(g.port)-.875)*8);
-  // Two exits, each between the inner pillar and the low stone parapet.
-  for(const [a,b,slope] of [[15,39,-.32],[60,16,-1.15]]){
-    c.save();c.translate(x+side*a*unit,y+approach*b*unit);
-    c.scale(unit/10,unit/10);
-    c.transform(1.55,slope*side*approach,0,1.35,0,0);
-    oval(c,0,9,147,24,"#0a0a13a2");
-    for(const x of [-149,149]){
-      plate(c,x-13,-145,26,154,"#93542b","#241814");
-      for(const dy of [-134,-17])plate(c,x-17,dy,34,14,"#d4ab65","#633417");
-      flare(c,x,-161,46,"#ffa83c");paint(c,"corsairs",8,x,-136,38,65);
+function gate(c,g,[a,b]){
+  const age=g.port.phase==="gate"?0:g.port.elapsed+(performance.now()-g.port.received)/1000;
+  if(age>1.2)return;
+  const n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/33);
+  const fall=ease(age*2.35);
+  for(const h of [99,32]){
+    if(168*fall>h)continue;
+    for(const [color,width] of [["#140e11",17],["#a06b2c",14],["#413837",10],["#231d24",6]]){
+      c.strokeStyle=color;c.lineWidth=width;c.beginPath();
+      c.moveTo(a[0],a[1]-h+168*fall);c.lineTo(b[0],b[1]-h+168*fall);c.stroke();
     }
-    c.globalAlpha=1-raised;c.translate(0,-153*raised);
-    for(let n=-5;n<=5;n++){
-      const u=n*24;
-      plate(c,u-5,-126,10,128,"#101217","#323446");c.fillStyle="#a08f74";c.fillRect(u-4,-126,2,122);
-      c.fillStyle="#b88548";c.beginPath();c.moveTo(u-7,1);c.lineTo(u+7,1);c.lineTo(u,15);c.fill();
+  }
+  for(let i=0;i<=n;i++){
+    c.save();c.translate(mix(a[0],b[0],i/n),mix(a[1],b[1],i/n));
+    oval(c,0,4,22,10,"#07070ec0");
+    if(age>0){
+      c.globalAlpha=1-ease(age/1.2);
+      flare(c,Math.sin(i)*age*32,-age*52,26+age*28,"#b48761");
+      oval(c,Math.sin(i*42)*age*70,-Math.sin(Math.PI*age)*52,2,3,gold);
+      c.globalAlpha=1;
     }
-    for(const y of [-130,-34])plate(c,-138,y,276,12,"#bc8f55","#2e2230");
+    c.beginPath();c.rect(-18,-171,36,175);c.clip();c.translate(0,fall*169);
+    const steel=c.createLinearGradient(-14,0,14,0);
+    for(const [a,col] of [[0,"#171528"],[.28,"#acb8bb"],[.48,"#ffdfaa"],[.51,"#544e58"],[1,"#070918"]])steel.addColorStop(a,col);
+    c.fillStyle=steel;c.beginPath();c.moveTo(-9,6);c.lineTo(-9,-98);c.lineTo(-16,-109);c.lineTo(0,-158);
+    c.lineTo(16,-109);c.lineTo(9,-98);c.lineTo(9,6);c.fill();
+    for(const v of [-105,-38]){
+      plate(c,-10,v,20,12,"#bf904e","#4d3430");
+      oval(c,0,v+6,3,3,"#f7d092");
+    }
     c.restore();
   }
 }
@@ -332,13 +347,23 @@ export function watchMark(c,g,f){
 export function portObjects(c,g,view,halfW,halfH){
   const p=g.port,f=g.player,world=g.layout[7];
   c.save();
-  if(p.locked&&p.phase!=="draft"&&p.phase!=="tour"&&p.phase!=="gate"){
-    const k=progress(p),fade=p.phase==="lift"?ease(k*3):p.phase==="return"?1-ease(k):p.phase==="scatter"?1-ease(k):1;
-    c.fillStyle="rgba(2,3,19,"+(.48*fade)+")";
+  const k=progress(p);
+  if(p.locked&&p.phase!=="victory"){
+    const fade=p.phase==="lift"?ease(k):p.phase==="return"||p.phase==="scatter"?1-ease(k):1;
+    c.fillStyle="rgba(2,3,19,"+(.42*fade)+")";
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
-  if(p.phase==="gate")for(const owner of p.ships)gate(c,g,owner);
+  if(["muster","speech","scatter"].includes(p.phase))tribunal(c,g,k);
+  if(p.stage&&p.champion){
+    const target=g.fighters.find(q=>q.id===p.champion);
+    const age=k*p.duration+(p.phase==="homefade"?campaign.rift.prize:0);
+    if(target)vault(c,g,target.x,target.y+126,age,Math.max(0,age-1),true);
+  }
+  if(p.phase==="gate"||p.phase==="islands"&&p.elapsed<1.2){
+    for(const edge of world.gates)if(distance(f,...edge[0])<halfW+halfH+650)gate(c,g,edge);
+  }
   if(p.phase==="islands"){
+    if(p.hunt!=null||p.taken)vault(c,g,...g.layout[4],p.hunt??5,p.claimAge||0,false);
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
@@ -348,8 +373,8 @@ export function portObjects(c,g,view,halfW,halfH){
       c.beginPath();c.ellipse(x,y+3*world.scale,18*world.scale,9*world.scale,0,-.34,Math.PI+.34);c.stroke();
     }
   }
-  if(p.phase==="lift"||p.phase==="return"){c.restore();return}
-  for(const [id,x,y,coins,gems] of p.drops){
+  if(p.locked){c.restore();return}
+  for(const [id,x,y,coins,gems,age] of p.drops){
     if(Math.abs(x-view.camX)>halfW+60||Math.abs(y-view.camY)>halfH+60)continue;
     const near=distance(f,x,y)<=world.rules.reach,phase=g.calm?0:g.time*3+id;
     const col=gems?ice:gold;
@@ -357,7 +382,14 @@ export function portObjects(c,g,view,halfW,halfH){
     if(near){
       c.strokeStyle=col;c.lineWidth=1.6;c.beginPath();c.ellipse(x,y,23,10,0,0,tau);c.stroke();
     }
-    const v=y-13+Math.sin(phase)*2;
+    const flight=g.calm?1:Math.min(1,(age+(performance.now()-p.received)/1000)/.68);
+    const v=y-13+Math.sin(phase)*2-62*Math.sin(Math.PI*flight);
+    if(flight<1){
+      for(let i=0;i<8;i++){
+        const d=42*Math.sin(Math.PI*flight),a=i*2.4;
+        oval(c,x+d*Math.sin(a),v+d*.66*Math.cos(a),5,4,i%2?gold:"#be741a");
+      }
+    }
     flare(c,x,v,32,col);
     if(coins){
       for(const [off,h] of [[-7,0],[6,2],[0,-5]]){
@@ -371,40 +403,88 @@ export function portObjects(c,g,view,halfW,halfH){
   c.restore();
 }
 
+function tempest(c,w,h,t,strength,calm){
+  c.save();c.globalAlpha=strength;
+  const shade=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.66);
+  shade.addColorStop(0,"#00021800");shade.addColorStop(1,"#010721ed");
+  c.fillStyle=shade;c.fillRect(0,0,w,h);
+  c.globalAlpha*=.28;
+  for(let i=0;i<14;i++){
+    const u=(i*.382+t*.076)%1;
+    flare(c,(u*1.6-.3)*w,(.48+.5*Math.sin(i*2))*h,w*.31,"#47497c");
+  }
+  if(!calm){
+    const bolt=Math.floor(t*.86),flash=Math.max(0,1-(t*.86-bolt)*6);
+    c.globalAlpha=strength*flash*.6;
+    if(flash>0){
+      c.fillStyle="#a6cfff50";c.fillRect(0,0,w,h);
+      c.beginPath();const start=w*(.5+.4*Math.sin(bolt*52));
+      c.moveTo(start,0);
+      for(let j=1;j<=18;j++)c.lineTo(start+Math.sin(j*21+bolt)*23-j*4,h*.032*j);
+      c.strokeStyle="#b4eaff";c.shadowColor="#036bff";c.lineWidth=3;c.shadowBlur=15;c.stroke();
+    }
+    c.shadowBlur=0;c.globalAlpha=.46*strength;c.fillStyle="#95abff";
+    for(let i=0;i<84;i++)c.fillRect(((i*.618+t*.44)%1)*w,((i*.371+t*.175)%1)*h,7,1);
+  }
+  c.restore();
+}
 export function phaseHud(c,h,w,height){
   const p=h.port,world=h.layout[7],rules=world.rules,f=h.player,home=mine(p,f);
-  const mid=w/2,seconds=Math.ceil(p.left);
-  const name=h.rows.find(r=>r.id===p.champion)?.name||"Pirate";
-  const hint=(line,color=gold,y=height*.22)=>{
-    const span=Math.min(w-18,Math.max(260,line.length*11+38));
-    plate(c,mid-span/2,y-19,span,38);
-    label(c,line,mid,y+1,18,color,span-16);
+  const mid=w/2,k=progress(p),seconds=Math.ceil((1-k)*p.duration),phase=p.phase;
+  const find=id=>h.rows.find(r=>r.id===id);
+  const hint=(line,color=gold,y=height*.22,size=18)=>{
+    const span=Math.min(w-18,Math.max(260,line.length*size*.61+38));
+    plate(c,mid-span/2,y-size-3,span,size*2+6);
+    label(c,line,mid,y+1,size,color,span-16);
   };
-  if(p.phase==="tour"){
-    hint("CAMPAIGN",gold,50);
-    hint("First to bank "+rules.goal+" gold wins    ·    1 diamond = "+rules.gem+" gold",ice,height-56);
-  }else if(p.phase==="gate"){
-    hint(world.bases[home.port].name+"    ·    Gates open in "+seconds,gold,48);
-    hint("Last hit wins the bounty    ·    F at your chest to bank",ice,height-90);
-    hint("Hunt in rival territory for repeat bounties",gold,height-46);
-  }else if(p.phase==="prize"){
-    hint(name+" won the deck",gold);
-    const win=p.champion===f.id;
-    hint(win?"F    Claim "+rules.prize[0]+" gold + "+rules.prize[1]+" ♦    ·    "+seconds:"Captain’s Vault    ·    "+seconds,ice,height*.75);
-  }else if(p.locked){
-    const text={lift:"The sea calls you to battle",muster:"Prepare for battle",scatter:"To arms!",return:"Returning to shore"};
-    if(text[p.phase])hint(text[p.phase]);
-  }else{
-    if(!home)return;
-    const rune=p.phase==="islands"&&!f.down?nearPortal(world,f):-1;
-    if(rune>=0){
-      hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,85);
-    }else if(p.phase==="last"){
-      const line=f.down?"Eliminated   ·   Spectating":seconds?"Last pirate standing   ·   Curse in "+seconds:"The curse drains your life";
-      hint(line,"#ffd5ba",83);
-    }else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,85);
-    else if(p.phase==="islands"&&distance(f,...world.bases[home.port].chest)<=rules.bank){
+  if(!home)return;
+  if(phase==="gate"){
+    hint("PACIFIC RIFT   ·   "+seconds,gold,48,21);
+    hint("Bank "+rules.goal.toLocaleString("en-US")+" gold to win   ·   Gates open in "+seconds+"s",ice,102,16);
+  }else if(phase==="islands"){
+    const rune=!f.down?nearPortal(world,f):-1;
+    if(p.hunt!=null){
+      hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,38,16);
+      if(home.progress>0){
+        const span=Math.min(300,w*.52);
+        plate(c,mid-span/2,height*.65,span,21);
+        c.fillStyle="#ecae38";c.fillRect(mid-span/2+3,height*.65+3,(span-6)*home.progress,15);
+        label(c,"Hold the circle   ·   "+Math.ceil((1-home.progress)*campaign.rift.huntHold)+"s",mid,height*.65+10,15,"#fff");
+      }else if(p.hunt<5)hint("A treasure has appeared at the center!",ice,85,16);
+    }else if(p.taken)hint((find(p.taken)?.name||"Pirate")+" claimed the treasure!",gold,40);
+    if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,83);
+    else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,85);
+    else if(!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)
       hint(f.powerups||home.gems?"F    Bank "+(f.powerups+home.gems*rules.gem)+" gold":"Your treasure is secure",ice,84);
+  }else if(["lift","extract","fade"].includes(phase)){
+    tempest(c,w,height,h.time,phase==="lift"?ease(k*2):1,h.calm);
+    hint(phase==="lift"?"THE  AWAKENING":"DEMONIC  EXTRACTION","#a8ccff",height*.13,23);
+  }else if(phase==="speech"){
+    const lines=["Greed has brought you here.","Four souls, bound by their lust for treasure.",
+      "Fight for my amusement, mortals.","Only one shall claim my fortune!"];
+    hint(lines[k<.2?0:k<.49?1:k<.74?2:3],"#ffe4b9",height*.85,20);
+    label(c,"T H E    A B Y S S A L    J U D G E",mid,height*.85-42,16,"#ff9354");
+  }else if(phase==="prize"||phase==="homefade"||phase==="victory"){
+    const row=find(p.winner||p.champion);
+    hint(phase==="victory"?"PACIFIC RIFT    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);
+    if(row)hint(row.name+"    ·    "+row.look.name,ice,height*.12+63,20);
+    if(phase!=="victory"&&(k>.19||phase==="homefade"))hint("+"+rules.prize[0].toLocaleString("en-US")+" GOLD",gold,height*.82,25);
+  }else if(p.stage&&!p.locked){
+    const last=phase!=="battle",time=seconds+(last?0:campaign.rift.last);
+    const title=phase==="last"?"FINAL STAND":last?"SUDDEN DEATH":"THE DEMON’S TRIAL";
+    if(last){
+      const vignette=c.createRadialGradient(mid,height/2,w*.22,mid,height/2,w*.63);
+      vignette.addColorStop(0,"#9f000000");vignette.addColorStop(1,"#b70c0077");
+      c.fillStyle=vignette;c.fillRect(0,0,w,height);
     }
+    hint(title+"   ·   "+Math.floor(time/60)+":"+String(time%60).padStart(2,"0"),last?"#ff7359":gold,40,20);
+    if(last){
+      const names=p.ships.filter(s=>s.alive).map(s=>find(s.id)?.name).join("   ·   ");
+      hint((home.alive?"Alive":"Spectating")+"    /    "+names,ice,89,15);
+    }
+  }
+  if(["fade","muster","homefade","return"].includes(phase)){
+    c.save();c.globalAlpha=phase==="fade"||phase==="homefade"?ease(k):1-ease(k*p.duration/campaign.rift.fade);
+    c.fillStyle="#000";c.fillRect(0,0,w,height);c.restore();
   }
 }

@@ -1,26 +1,30 @@
-# Campaign
+# Campaign – Pacific Rift
 
-Första spelbara versionen. Starta från portalen i lobbyn och välj Campaign. En till fyra spelare kan delta. Testmatcher påverkar inte rankingen.
+Välj Campaign i lobbyn. Varje match har fyra deltagare. Lediga platser fylls med botar. Vid ett kort nätavbrott tar en bot över spelarens plats medan klienten försöker återansluta i upp till 20 sekunder. Den som lämnar frivilligt med **L** återvänder till lobbyn och lämnar sin plats till en bot.
 
-## Kartan
+## På ön
 
-Fyra färgkodade läger har varsin kista. Kartan är 6 270 × 6 270 spelvärldsenheter. Stigarna genom skogen ligger på ett enda plan och förbinder tolv piratläger. I varje fjärdedel av kartan finns ett läger med sju odöda pirater, ett med nio och ett med en amiral och nio följeslagare. De fyra runorna vid sjön är riktmärken.
+- Laddskärmen visar de fyra hörnbaserna. Servern inväntar varje klients bekräftelse på att laddningen är klar. Om laddningen tar mer än 120 sekunder avbryts starten.
+- Under de första 20 sekunderna kan du röra dig i basen. Matchklockan börjar när spjuten sänks.
+- Säkra **10 000 guld** före de andra. Klicka på din egen kista eller tryck **F** i närheten. En diamant är värd 25 guld. Håll **M** för att se kartan.
+- Besegra monster och andra pirater. Ett monster på någon annans mark ger 50 procent extra guld. Du får 120 guld för varje motståndare du besegrar på ön.
+- Vid död tappar du innehållet i ryggsäcken och återuppstår i basen efter fem sekunder. Pengar på banken är säkra. Klicka på tappade skatter i närheten för att ta dem.
+- Ryggsäcken når sin största storlek vid 1 000 guld. Över den gränsen rör du dig 20 procent långsammare.
+- Efter 75 sekunder dyker en kista upp i mitten. Stanna i cirkeln i åtta sekunder i sträck. Den första som lyckas får 1 000 guld i ryggsäcken. Nästa kista dyker upp 75 sekunder efter att föregående öppnats.
 
-Kraken ligger i den oframkomliga sjön mitt i skogen. Den är en del av miljön. PvP-striderna utspelar sig på ett separat skepp med egna kollisionsytor i full skala. Skogens hinder och besättningar finns kvar när spelarna återvänder.
+## The Demon’s Trial
 
-Håll **M** för att läsa kartan. Tryck **L** för att lämna matchen och återgå till lobbyn. Sikta med musen. **Q**, **E** och **R** aktiveras direkt vid tangenttryck som i lobbyn. Hinder kan stoppa förmågan tidigare. Wick får tillbaka E om det krokade målet dör inom två sekunder.
+Två minuter efter att baserna öppnats pausas ön en gång. Alla fyra deltar i en separat strid på Deathmatch2. Striden har egna karaktärstillstånd och börjar på nivå 15.
 
-## Regler för speltest
+1. De första 60 sekunderna återuppstår döda spelare på avstånd från motståndarna.
+2. Under 30 sekunders Final Stand får utslagna spelare följa de överlevande. Den sista överlevande vinner direkt.
+3. Finns flera kvar tar de ökande skada under högst tolv sekunders Sudden Death. Vid tidsgränsen avgör kvarvarande hälsa. Vid lika hälsa eller samtidiga elimineringar avgör utdelad skada, sedan antal dödade och slutligen en förlottad ordning.
+4. Alla återvänder till sina platser och får tillbaka sina värden från ön. Vinnaren får 2 000 guld i ryggsäcken när spelet återupptas. Återkomstskyddet varar i 2,5 sekunder.
 
-1. Du spelar som den pirat du valt i lobbyn.
-2. Matchen börjar direkt vid din kista.
-3. Den som ger ett monster dödsstöten får dess guld och diamanter direkt i ryggsäcken. Eventuell bonus aktiveras samtidigt. Hälsa ger upp till 24 HP och fart ger 20 procent högre hastighet i sex sekunder. Klicka på tappade spelarskatter i närheten för att ta dem. Vanliga fiender kommer tillbaka efter 23 sekunder och bossar efter 55.
-4. I flerspelarläget ger varje monster på egen mark bara en skattbelöning. På andras mark kan man ta upprepade belöningar och får 50 procent extra guld. I sololäget kan man fortsätta samla guld hemma.
-5. Klicka på din egen kista eller tryck **F** i närheten. En diamant är värd 25 guld. Först till **300 säkrat guld** vinner. Om du dör i skogen tappar du allt i ryggsäcken. Säkrade skatter stannar i kistan.
-6. Med minst två spelare dras alla till PvP-skeppet efter 60–180 sekunder. Tiden lottas på nytt varje gång skogsfasen börjar. Ryggsäcken följer med. Vid död ombord tappar du hälften av varje sort, avrundat uppåt. Byten ligger kvar högst 100 sekunder och kvarvarande byten på skeppet försvinner vid återfärden.
-7. Under de första 90 sekunderna ombord återuppstår spelare efter fem sekunder. Den som redan väntar får återvända när slutstriden börjar. Därefter får utslagna spelare titta på. Efter 30 sekunder i slutstriden börjar en allt starkare förbannelse skada överlevande.
-8. Sista piraten får åtta sekunder att hämta 50 guld och två diamanter med **F** eller klick. Vid lika utgång eller missat pris delas inget ut. Alla återvänder till sina tidigare platser i skogen. Priset måste fortfarande säkras i den egna kistan.
+## Utveckling
 
-## Fortsatt balansering
+Balansvärden för tider, belöningar och ryggsäck finns i `js/campaign-rules.js` under `rift` och `satchel`. Python och webbläsaren läser samma värden. Servern i `harbor.py` styr fasbyten och utbetalningar. Skattjakten pågår parallellt med övrigt spel på ön och använder samma pausbara klocka.
 
-Mät tiden till första bankning och hur ofta någon hinner säkra priset efter en omgång ombord. Justera vinstgräns, belöningar och tider i `harbor.py` efter speltest med fyra personer. Positioner och hinder i samma fil styr både spelservern och klientens karta. Kör `python -B -m unittest test_harbor` efter ändringar.
+Laddskärmen använder en rendering av Campaign i 6 144 × 6 144 pixlar, komprimerad till 1 536 × 1 536 i `img/harbor/pacific.webp`. Domaren använder den transparenta originalbilden `img/harbor/abyssal-judge.png` i 1 254 × 1 254 pixlar med separata animerade ljus och partikeleffekter.
+
+Kör `python -B -m unittest test_harbor`, `node tools/test_harbor_collision.mjs` och `node tools/test_satchel.mjs` efter ändringar. Tryck **F8** för att visa kollisionsytorna.

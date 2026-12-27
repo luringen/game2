@@ -1,4 +1,4 @@
-// Exercise both solvers on every Campaign footprint, including the boarding deck.
+// Exercise both solvers on every Campaign footprint, including the closed spawn gates and the Demon’s Trial.
 import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 import {CampaignField} from "../js/harbor-collision.js";
@@ -6,7 +6,7 @@ import {CampaignField} from "../js/harbor-collision.js";
 const source=String.raw`
 import harbor, json, math
 out=[]
-for nav in (harbor.nav,harbor.deck_nav):
+for nav in (harbor.nav,harbor.gate_nav,harbor.pit_nav):
     trials=[]
     for kind,*shape in nav.data["solids"]+[["coast",*p,0] for p in nav.data["boundary"]]:
         if len(shape)==3:

@@ -1,3 +1,4 @@
+import {rankOf} from "./ranks.js";
 import {bagDisplay,trailHp} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
 
@@ -144,20 +145,21 @@ export function captainHud(c,h,w,height,art){
   ribbon(c,59,7,356,49);
   if(mine){
     ribbon(c,82,70,332,78);
-    const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>=campaign.satchel.fullGold;
+    const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>campaign.satchel.fullGold;
     coins(c,138,97);purse(c,138,130);
     c.textAlign="left";
     text(c,"BANK",161,98,16);text(c,"BAG",161,131,16);
     c.textAlign="center";
-    text(c,f.objective+" / "+goal,281,98,17);
+    text(c,f.objective+" / "+goal,270,98,16,ivory,115);
     text(c,bag.value+" GOLD",281,131,16+bag.pulse*2,heavy?"#ffb273":ivory,100);
     c.fillStyle="#b3977459";c.fillRect(123,113,204,1);
     // Keep temporary bonuses and carried gems out of the way when empty.
     if(mine.gems)text(c,"♦ "+mine.gems,352,130,16,mint);
-    if(mine.speed>0||heavy){
-      const bonus=mine.speed>0?"↑ "+mine.speed.toFixed(1)+"s":"−"+Math.round((1-campaign.satchel.moveFactor)*100)+"%";
-      text(c,bonus,355,98,15,mine.speed>0?mint:gold);
+    if(heavy){
+      purse(c,346,97);
+      text(c,"−"+Math.round((1-campaign.satchel.moveFactor)*100)+"%",379,98,14,"#ffb273");
     }
+    if(mine.speed>0)text(c,"↑ "+mine.speed.toFixed(1)+"s",389,130,13,mint,46);
   }else if(!h.lounge){
     ribbon(c,83,74,242,30);
     text(c,score(f,h.mode),201,90,14,ivory,177);
@@ -184,9 +186,9 @@ export function captainHud(c,h,w,height,art){
       gauge(c,212,y-9,110,18,r.hp/cap);
       text(c,r.hp+" / "+cap,267,y+1,13);
     }else if(h.port){
-      text(c,"LV "+r.level,224,y,14,ivory,39);
-      coins(c,259,y);
-      text(c,r.objective+" / "+goal,305,y,15,ivory,64);
+      text(c,"LV "+r.level,221,y,14,ivory,37);
+      coins(c,253,y);
+      text(c,r.objective+" / "+goal,314,y,15,ivory,86);
     }else text(c,rival?"NEMESIS   ·   "+r.frags+" KILLS":score(r,h.mode),270,y,14,color,132);
     y+=60;
   }
@@ -197,26 +199,140 @@ function score(r,mode){
   if(mode==="ctf")return (r.team||"").toUpperCase()+"   ·   "+r.objective+" CAPS";
   return r.frags+" KILLS   ·   "+r.deaths+" DEATHS";
 }
+function jewel(c,x,y,r,tint,symbol){
+  c.save();c.translate(x,y);
+  c.shadowBlur=18;c.shadowColor=tint;
+  c.rotate(Math.PI/4);
+  for(const [a,fill] of [[r,gradient(c,-r,r*2,brass)],[r-2,"#001416"],[r-5,tint],[r-7,gradient(c,-r,r*2,[tint,"#001418"])]]){
+    c.fillStyle=fill;c.fillRect(-a,-a,a*2,a*2);c.shadowBlur=0;
+  }
+  c.rotate(-Math.PI/4);
+  text(c,symbol,0,1,r*1.12,ivory);
+  c.restore();
+}
+// Cache the feathered edges so the chart and the title blend into the ocean.
+function loadingArt(job,key,image,x,y,w,h){
+  if(job[key]||!image.naturalWidth)return job[key];
+  const art=job[key]=document.createElement("canvas");
+  art.width=w;art.height=h;
+  const c=art.getContext("2d");
+  c.drawImage(image,x,y,w,h,0,0,w,h);
+  c.globalCompositeOperation="destination-in";
+  for(const dir of [0,1]){
+    const fade=c.createLinearGradient(0,0,w*dir,h*(1-dir));
+    for(const [k,col] of [[0,"transparent"],[.044,"black"],[.956,"black"],[1,"transparent"]])fade.addColorStop(k,col);
+    c.fillStyle=fade;c.fillRect(0,0,w,h);
+  }
+  return art;
+}
 export function muster(c,h,w,height,portrait){
   const job=h.loading;
-  c.fillStyle="#020c10ed";c.fillRect(0,0,w,height);
-  c.save();c.translate(w/2,height/2);
-  const width=188*h.rows.length;
-  const scale=Math.min(1.3,(w-30)/Math.max(512,width+50),height/410);
-  c.scale(scale,scale);
-  wings(c,0,-158,288);text(c,"C A M P A I G N",0,-158,26,gold);
-  text(c,"D R E A D W A K E",0,-194,12,mint);
-  h.rows.forEach((r,i)=>{
-    const x=(i+.5)*188-width/2,ready=job.loaded.includes(r.id)||r.isPlayer&&job.sent;
-    frame(c,x-84,-64,168,133,18);
-    medal(c,r,x,-60,100,portrait);
-    text(c,r.name,x,10,17,r.isPlayer?mint:ivory,148);
-    text(c,r.look.name||r.look.key,x,31,14,gold,142);
-    text(c,ready?"READY":"LOADING",x,52,11,ready?mint:"#b3c9c6");
+  c.save();c.fillStyle="#001418";c.fillRect(0,0,w,height);
+  c.translate(w/2,height/2);
+  const scale=Math.min(w/1600,height/900);c.scale(scale,scale);
+  if(job.title.naturalWidth){
+    c.save();c.globalAlpha=.72;
+    c.drawImage(job.title,0,0,1902,215,-820,-450,1640,185);
+    c.drawImage(job.title,0,638,1902,189,-820,287,1640,163);
+    c.restore();
+    c.fillStyle=gradient(c,-450,900,["#00141800","#001418","#001418","#001418","#001418","#00141800"]);
+    c.fillRect(-820,-450,1640,900);
+  }
+  const map=loadingArt(job,"chart",job.map,0,0,1536,1536);
+  if(map)c.drawImage(map,-364,-310,728,728);
+  if(job.title.naturalWidth){
+    c.drawImage(loadingArt(job,"logo",job.title,340,207,1222,510),-176,-448,352,147);
+  }else text(c,"DREADWAKE",0,-367,54,gold);
+  wings(c,0,-291,378,.94);
+  frame(c,-191,-307,382,32,14);
+  text(c,"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
+  const [, ,size,ports,,depth]=h.layout;
+  for(const ship of h.port.ships){
+    const i=ship.port,row=h.rows.find(r=>r.id===ship.id);
+    if(!row)continue;
+    const side=i===1||i===2?1:-1,top=i<2;
+    const y=top?-257:65,col=["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
+    const [u,v]=ports[i],px=(u/size-.5)*675,py=54+(v/depth-.5)*675;
+    const anchor=y+(top?94:192);
+    c.save();c.shadowBlur=10;c.shadowColor=col;
+    c.beginPath();c.moveTo(side*352,anchor);c.lineTo(side*303,anchor);c.lineTo(px,py);
+    c.strokeStyle=col;c.lineWidth=2.5;c.stroke();c.restore();
+    jewel(c,px,py,15,col,"◆");
+    const cx=side*570;
+    c.save();c.translate(cx,y);
+    frame(c,-222,0,444,280,24);
+    c.save();c.beginPath();c.roundRect(-218,4,436,272,20);c.clip();
+    c.scale(-side,1);
+    const wash=c.createRadialGradient(-130,94,5,-130,94,240);
+    wash.addColorStop(0,col+"72");wash.addColorStop(1,"#00101300");
+    c.fillStyle=wash;c.fillRect(-220,0,440,280);
+    const art=portrait(row),n=Math.min(art.width,art.height);
+    if(n)c.drawImage(art,(art.width-n)/2,0,n,n,-244,1,265,265);
+    const edge=c.createLinearGradient(-68,0,34,0);
+    edge.addColorStop(0,"#01121400");edge.addColorStop(1,"#011214");
+    c.fillStyle=edge;c.fillRect(-70,4,290,273);
+    c.fillStyle=gradient(c,170,90,["#00060800","#000c11"]);
+    c.fillRect(-222,170,444,120);c.restore();
+    for(const s of [-1,1])for(const t of [-1,1]){
+      c.save();c.translate(s*219,t===-1?3:277);c.scale(-s,-t);
+      c.strokeStyle=gold;c.lineWidth=1.5;
+      c.beginPath();c.moveTo(0,61);c.lineTo(5,34);c.lineTo(5,23);c.lineTo(23,5);c.lineTo(34,5);c.lineTo(61,0);c.stroke();
+      gem(c,9,9,4,false);c.restore();
+    }
+    const tx=-side*111;
+    text(c,ship.bot?row.name.replace(/\s*\[BOT\]$/,""):row.name,tx,38,27,row.isPlayer?mint:ivory,194);
+    text(c,row.look.name||row.look.key,tx,68,19,gold,192);
+    const [rank,tint,symbol]=rankOf(row.rating??0);
+    wings(c,tx,120,40,.75);jewel(c,tx,118,22,tint,symbol);
+    text(c,rank,tx,162,20,tint);
+    text(c,(ship.bot?"BOT    ·    ":"")+"BASE   "+["NW","NE","SE","SW"][i],tx,201,17,col);
+    const value=ship.bot||job.loaded.includes(row.id)||row.isPlayer&&job.sent?100:
+      row.isPlayer?job.reported||0:job.byId?.[row.id]||0;
+    frame(c,-197,234,322,21,10);
+    if(value>0)box(c,-193,238,314*value/100,13,6,gradient(c,238,13,["#fff9",col,col,col+"7a"]));
+    text(c,value+"%",164,246,19);
+    c.restore();
+  }
+  wings(c,0,416,420,.82);frame(c,-213,398,426,36,17);
+  text(c,job.sent?"Waiting for players…":job.stage,0,417,19,ivory,404);
+  c.restore();
+}
+
+export function riftVictory(c,g,score,t){
+  const w=g.cssW,h=g.cssH,scale=Math.min(w/900,h/645);
+  c.save();c.translate(w/2,h/2);c.scale(scale,scale);
+  c.textAlign="center";c.textBaseline="middle";
+  const progress=Math.min(1,t*1.5);
+  c.globalAlpha=progress;
+  c.translate(0,22*(1-progress)**3);
+  const win=score.rows[0];
+  const glow=c.createRadialGradient(0,-110,0,0,-110,360);
+  glow.addColorStop(0,"#ce8c334f");glow.addColorStop(1,"#e7b64400");
+  c.fillStyle=glow;c.fillRect(-390,-490,780,780);
+  for(let i=0;i<60;i++){
+    const u=(i*.382+t*.33)%1;
+    c.fillStyle=gold;c.globalAlpha=progress*4*u*(1-u);
+    c.fillRect(Math.sin(i*37)*360,-100-u*220,2+i%3,2+i%3);
+  }
+  c.globalAlpha=progress;
+  wings(c,0,-234,440,1.7);frame(c,-237,-256,474,44,21);
+  text(c,"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold);
+  c.shadowBlur=15;c.shadowColor="#e9a23c";
+  text(c,win.name,0,-148,65,ivory,720);
+  c.shadowBlur=0;
+  text(c,win.objective.toLocaleString("en-US")+" GOLD SECURED",0,-87,23,gold);
+  frame(c,-370,-41,740,290,26);
+  for(const [x,head] of [[-208,"CAPTAIN"],[26,"KILLS"],[138,"DEATHS"],[270,"BANK"]])text(c,head,x,-8,16,gold);
+  score.rows.forEach((row,i)=>{
+    const y=42+55*i;
+    if(!i)box(c,-354,y-24,708,48,14,"#d18a2738");
+    const color=row.id===g.netId?mint:i?ivory:gold;
+    jewel(c,-322,y,16,i?"#758d9f":"#ffb43c",i?String(i+1):"♛");
+    text(c,row.name,-178,y,22,color,214);
+    text(c,row.frags,26,y,21,color);
+    text(c,row.deaths,138,y,21,color);
+    coins(c,221,y);
+    text(c,row.objective.toLocaleString("en-US"),286,y,22,color,90);
   });
-  const span=Math.max(420,width-20);
-  gauge(c,-span/2,110,span,17,job.progress);
-  text(c,job.stage,0,152,16,ivory);
-  text(c,Math.min(100,Math.round(job.progress*100))+"%",0,95,14,mint);
   c.restore();
 }

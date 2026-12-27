@@ -40,9 +40,10 @@ export function finishLights(pair){
 export function prepareActorLight(g,f){
   f.sceneDetail=g.place==="hub"||g.port||g.place==="arena"?g.detail:0;
   f.sceneDpr=g.dpr||1;
-  const aboard=g.port?.stage===1;
+  const trial=g.port?.stage===1&&g.layout[7].rules?.muster;
+  const aboard=g.port?.stage===1&&!trial;
   const cabinView=g.place==="hub"||aboard;
-  if(!cabinView&&!(g.place==="arena"&&!g.port&&g.deckLamps?.length)){
+  if(!trial&&!cabinView&&!(g.place==="arena"&&!g.port&&g.deckLamps?.length)){
     f.deckLight=null;
     return;
   }
@@ -59,6 +60,11 @@ export function prepareActorLight(g,f){
     const a=fall**3;
     collectLight(pair,u,w,z-57,a,red,green,blue);
     dx+=a*u/range;dy+=a*w/range;
+  }
+  if(trial){
+    const glow=g.port.phase==="sudden"||g.port.phase==="last"?1:.58;
+    collectLight(pair,15,68,35,glow,1,.27,.055);
+    if(g.port.locked)collectLight(pair,0,4,-42,.68,.09,.38,1);
   }
   if(cabinView)for(const light of accents)add(...light);
   if(g.deckLamps)for(const [x,y,z,k] of g.deckLamps){

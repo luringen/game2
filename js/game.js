@@ -392,7 +392,7 @@ export class Game {
 
   view() {
     // Keep landscape framing. Reserve enough lateral visibility in portrait.
-    const spanW = this.grounded||this.port?.phase==="islands" ? HUB_W : this.port||wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
+    const spanW = this.grounded||this.port&&!this.port.stage ? HUB_W : this.port||wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.bounds.h;
     const originX = this.grounded || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
@@ -421,7 +421,7 @@ export class Game {
   }
 
   get pitchScale(){
-    return !this.input.touch&&(this.grounded||this.port?.phase==="islands"||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
+    return !this.input.touch&&(this.grounded||this.port&&!this.port.stage||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
@@ -2102,6 +2102,7 @@ export class Game {
     const transition=next!==this.phaseName||crossing;
     if(crossing){
       this.campaignText=null;
+      this.blasts=[];this.floaters=[];this.echoes=[];this.particles=[];
       this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];this.veils=[];
     }
     const seen = new Set();
@@ -2130,6 +2131,11 @@ export class Game {
         f.x=f.tx=p.x;f.y=f.ty=p.y;f.shore=[p.x,p.y];
         f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=null;
         f.ghostInk=null;
+        if(msg.match?.port?.locked){
+          f.ascend=undefined;
+          f.angle=f.ta=f.visualAim=p.a;f.viewIndex=p.a*4/Math.PI;
+          f.walkX=f.walkY=f.gait=f.runWeight=0;
+        }
         f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
       }
       if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){
@@ -2167,7 +2173,7 @@ export class Game {
       if(f.leap&&(transition||!p.hp||p.stun||p.look!=="rift")){
         f.leap=null;f.riftCast=null;
       }
-      syncHero(this,f,p,next);
+      syncHero(this,f,p,next,msg.match?.port);
       if(f.hero)this.equipBest(f);
       if (typeof p.frags === "number") f.frags = p.frags;
       f.bounties = p.bounties || 0;
@@ -3541,7 +3547,7 @@ export class Game {
     ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
-    const pitMatch=this.place==="arena"&&this.mode==="pit";
+    const pitMatch=this.place==="arena"&&(this.mode==="pit"||this.port?.stage===1);
     const indoor=pitMatch||this.place==="arena"&&this.mode==="dm2";
     const deathmatch=this.place==="arena"&&this.mode==="deck";
     const rearShift=deathmatch?matchDeck.rearShift:0;
@@ -3592,7 +3598,7 @@ export class Game {
       }
       ctx.clip(hullPath);
     }
-    if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
+    if(this.port&&!pitMatch)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
     else if(!indoor&&!this.grounded&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
@@ -3650,7 +3656,7 @@ export class Game {
     }
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
-    const plates=this.phase==="play"&&(this.place==="hub"||this.port)?this.captainHUD.begin(this):null;
+    const plates=this.phase==="play"&&(this.place==="hub"||this.port&&!this.port.locked)?this.captainHUD.begin(this):null;
     battleArt(ctx,this,{...view,halfW,halfH},plates);
     for(const f of this.fighters)if(f.look.key==="wraith"&&!f.respawn&&!f.hero?.hidden)spectralGround(ctx,f,this.time,this.calm);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
@@ -3673,7 +3679,7 @@ export class Game {
       if(!this.port?.locked&&!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
       const cover=this.grounded&&this.maskKraken?.(ctx,f);
       ctx.save();
-      if(this.port?.locked)liftPirate(ctx,this,f);
+      if(this.port?.stage&&!this.port.ships.find(a=>a.id===f.id)?.alive||this.port?.locked&&liftPirate(ctx,this,f)){ctx.restore();continue}
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
@@ -3775,9 +3781,9 @@ export class Game {
     if(this.jumps?.length)this.jumps=drawJumps(ctx,this.jumps,this.time);
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
-    if(this.port)battleText(ctx,this,!plates);
+    if(this.port&&!this.port.locked)battleText(ctx,this,!plates);
     if(this.port&&this.collisionOverlay&&!this.input.keys.has("KeyM")){
-      this.collisionOverlay(ctx,this.layout[7],this.port.stage,false,this.player);
+      this.collisionOverlay(ctx,this.layout[7],this.port.stage,false,this.player,this.port.phase==="gate");
     }
     ctx.restore();
     if(this.score){
@@ -3801,7 +3807,7 @@ export class Game {
     const rows = [...this.fighters]
       .sort((a,b)=>(this.port||this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
-        id:f.id, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
+        id:f.id, rating:f.rating, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
         name: f.name, team:f.team, objective:f.objective||0,hero:f.hero,hp:f.hp,
         frags: f.frags,
         deaths: f.deaths,
@@ -3813,7 +3819,7 @@ export class Game {
       }));
 
     const {mouse,touch} = this.input;
-    const hud = {chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked,port:this.port,layout:this.layout,
+    const hud = {calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
       collisionOverlay:this.collisionOverlay,
       harborHint:this.harborHint,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
@@ -3872,7 +3878,7 @@ export class Game {
       arenaHud(ctx,hud,this.cssW,this.cssH);
       return;
     }
-    if(this.port?.phase==="last"&&this.player.down)hud.banner=hud.bannerSub="";
+    if(["last","sudden"].includes(this.port?.phase)&&this.player.down)hud.banner=hud.bannerSub="";
     if(this.chase)huntHud(ctx,this);
     if (!touch) {
       drawHud(ctx,hud,this.cssW,this.cssH);

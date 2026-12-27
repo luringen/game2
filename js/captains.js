@@ -616,7 +616,7 @@ export async function makeCaptain(hero,game){
     const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
     const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
-    const depth=profile.pistol?submersion(f,t):0;
+    const depth=f.trialDepth||(profile.pistol?submersion(f,t):0);
     const drop=depth*(2.35+hover);
     // Only the static practice dummies can skip a skinning pass. The
     // live hand sockets, hit reactions, effects and camera stay frame-rate
@@ -665,7 +665,7 @@ export async function makeCaptain(hero,game){
         gl.uniform1f(surge,tip.cast);
       }
       if(profile.pistol)gl.uniform1i(phased,black?1:0);
-      if(profile.pistol)gl.uniform1f(submerge,drop);
+      gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
@@ -673,17 +673,20 @@ export async function makeCaptain(hero,game){
         pack??=preparePack(gl,hero,data.anchors,program);
         pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash,f.matterLight);
       }
-      if(fire&&!f.fallen)fire.draw();
-      if(current&&!f.fallen)current(f,motion,a,game.calm);
-      if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
-      if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
+      // Hand and weapon glows use separate passes above the ground plane.
+      if(!f.trialDepth){
+        if(fire&&!f.fallen)fire.draw();
+        if(current&&!f.fallen)current(f,motion,a,game.calm);
+        if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
+        if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
+      }
       if(clasp){
         gl.uniform2f(storm,t,6);
         gl.uniform1i(materials,0);
         clasp();
       }
       if(tide&&!f.fallen&&!black&&!depth)tide(tip.arm,a,game.calm?0:t,tip.cast);
-      if(orb&&!black&&!f.fallen&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
+      if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       const screen=c.getTransform();
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(profile.wraith?208:156/zoom);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field);
@@ -720,6 +723,12 @@ export async function makeCaptain(hero,game){
     if(f.pack?.target&&!f.echo&&f.lootFlights?.length){
       const [x,y]=f.pack.target,m=c.getTransform();
       f.pack.screen=[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f];
+    }
+    if(f.trialDepth){
+      const half=profile.wraith?104:78/zoom;
+      c.drawImage(model,-half,-8-half,2*half,2*half);
+      c.restore();
+      return tip;
     }
     if(lantern)soulFire(c,motion,f,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;

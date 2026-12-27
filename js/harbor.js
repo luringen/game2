@@ -1,3 +1,4 @@
+import {pit} from "./pit.js";
 import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
 import {frame,plaque} from "./nautical-hud.js";
 import {loadScenery} from "./harbor-sprites.js";
@@ -8,21 +9,27 @@ export function buildPort(g){
   g.harborActors=new Map();
   const [floor,walls,size,,,height]=g.layout;
   g.portCollision=g.layout[7].collision.map(data=>new CampaignField(data));
+  const terrain=g.layout[7].collision[0],gates=g.layout[7].gates;
+  g.islandCollision=g.portCollision[0];
+  g.gateCollision=new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
+  g.portCollision[0]=g.port.phase==="gate"?g.gateCollision:g.islandCollision;
   g.collisionOverlay=showCollisions?drawCollisions:null;
-  g.portBlocks=[walls,g.layout[7].deckWalls].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
+  g.portBlocks=[walls,[]].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
   g.blocks=g.baseBlocks=g.portBlocks[g.port.stage];
   g.bounds={w:size,h:height,minX:0,minY:0,maxX:size,maxY:height};
-  g.room={width:size,height};
-  g.shores=[g.layout[7].deck,...floor].map(poly=>{
+  g.room=g.port.stage?pit:{width:size,height};
+  g.shores=floor.map(poly=>{
     const xs=poly.map(v=>v[0]),ys=poly.map(v=>v[1]);
     return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys),poly];
   });
 }
 export function dry(g,x,y){
-  const deck=g.port.stage===1;
+  if(g.port.stage){
+    const [u,v,a,b]=pit.rim;
+    return ((x-u)/a)**2+((y-v)/b)**2<=1;
+  }
   let land=false;
-  for(let n=deck?0:1;n<(deck?1:g.shores.length);n++){
-    const [l,r,t,b,poly]=g.shores[n];
+  for(const [l,r,t,b,poly] of g.shores){
     if(x<l||x>r||y<t||y>b)continue;
     let inside=false;
     for(let i=0,j=poly.length-1;i<poly.length;j=i++){
@@ -107,12 +114,7 @@ function chart(layout){
 }
 
 export function portHud(c,h,w,height){
-  if(h.phase==="ready")return;
-  if(!h.chart&&h.port.phase==="battle"){
-    const remaining=Math.ceil(h.port.left);
-    const time=Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0");
-    caption(c,"Respawns end in  "+time,w/2,65,15,remaining<=10?"#7ffff6":"#ffe1a3");
-  }
+  if(h.phase==="ready"||h.port.stage)return;
   const [,,width,ports,,depth,,world]=h.layout;
   const big=h.chart,span=big?Math.min(w*.94,(height-118)*width/depth):Math.min(213,w*.215,height*.214);
   const k=span/width,high=k*depth,x=big?(w-span)/2:w-span-27,y=big?(height-high)/2:23;
@@ -129,19 +131,13 @@ export function portHud(c,h,w,height){
   const debugging=big&&!collisions&&showCamps&&!h.port.stage;
   if(collisions){
     c.save();c.beginPath();c.rect(0,0,span,high);c.clip();c.scale(k,k);
-    if(h.port.stage){c.fillStyle="#081623";c.fillRect(0,0,width,depth)}
-    drawCollisions(c,world,h.port.stage,true);
+    drawCollisions(c,world,0,true,null,h.port.phase==="gate");
     c.restore();
   }
   if(debugging){
     c.save();c.scale(k,k);campOverlay(c,h.layout,h.player?.r);c.restore();
   }
-  if(!collisions&&h.port.stage){
-    c.save();c.scale(k,k);c.translate(...h.layout[4]);
-    c.scale(world.deckScale,world.deckScale);c.translate(-h.layout[4][0],-h.layout[4][1]);
-    c.fillStyle="#905133";c.fill(polygon(world.deck));
-    c.restore();
-  }else if(!collisions)for(const [i,[u,v]] of world.runes.entries()){
+  if(!collisions)for(const [i,[u,v]] of world.runes.entries()){
     c.beginPath();c.arc(u*k,v*k,big?8:4,0,2*Math.PI);
     c.fillStyle="#081326";c.fill();
     c.strokeStyle=i%2?"#df91ff":"#37fff1";c.lineWidth=big?4:2;c.stroke();
@@ -164,8 +160,15 @@ export function portHud(c,h,w,height){
     const s=big?10:5;
     c.fillStyle=color;c.fillRect(u*k-s/2,v*k-s/2,s,s);
   }
-  const [cx,cy]=h.layout[4],factor=h.port.stage&&!collisions?world.deckScale:1;
-  c.beginPath();c.arc((cx+(player.x-cx)*factor)*k,(cy+(player.y-cy)*factor)*k,big?7:4,0,Math.PI*2);
+  const [cx,cy]=h.layout[4];
+  if(h.port.hunt!=null){
+    c.save();c.translate(cx*k,cy*k);c.scale(big?1.5:1,big?1.5:1);
+    c.shadowBlur=12;c.shadowColor="#ffba26";
+    c.globalAlpha=.72+.28*Math.cos(h.time*6);
+    frame(c,-10,-9,20,17,5);c.fillStyle="#ffcb44";c.fillRect(-9,-2,18,3);c.fillRect(-2,-5,4,9);
+    c.restore();
+  }
+  c.beginPath();c.arc(player.x*k,player.y*k,big?7:4,0,Math.PI*2);
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
   if(!big){
     c.restore();

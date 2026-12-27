@@ -130,12 +130,12 @@ function overlay(data,world,stage){
       yellow.moveTo(x+world.rules.bank,y);yellow.arc(x,y,world.rules.bank,0,Math.PI*2);
     }
     for(const sign of [-1,1])yellow.rect(world.objective[0]-230,world.objective[1]+sign*156*world.scale-110,460,220);
-  }else yellow.arc(...world.rules.vault,world.rules.reach,0,Math.PI*2);
+  }else for(const [x,y] of world.rules.muster){yellow.moveTo(x+48,y);yellow.arc(x,y,48,0,Math.PI*2)}
   return {land,sea,red,yellow};
 }
 
 const overlays=new WeakMap();
-export function drawCollisions(c,world,stage,map=false,player=null){
+export function drawCollisions(c,world,stage,map=false,player=null,closed=false){
   const data=world.collision[stage];
   if(!overlays.has(data))overlays.set(data,overlay(data,world,stage));
   const {land,sea,red,yellow}=overlays.get(data);
@@ -146,6 +146,9 @@ export function drawCollisions(c,world,stage,map=false,player=null){
   c.lineJoin="round";c.lineWidth=data.radius*2;c.strokeStyle="#ff002f7a";c.stroke(land);
   c.fillStyle="#ff083677";
   for(const path of red){c.fill(path);c.stroke(path)}
+  if(closed)for(const [a,b] of world.gates){
+    c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
   c.lineWidth=3;c.strokeStyle="#ff3447";c.stroke(land);
   for(const path of red)c.stroke(path);
   c.strokeStyle="#ffe12d";c.lineWidth=map?14:5;c.stroke(yellow);

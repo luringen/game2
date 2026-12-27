@@ -4,7 +4,7 @@ import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
-import {draftHud,phaseHud} from "./harbor-match.js";
+import {phaseHud} from "./harbor-match.js";
 import {captainHud,muster,plaque,cutCorners,experienceBar} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
@@ -533,10 +533,9 @@ function intro(c,h,w,height){
 }
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
-  if(h.loading){muster(c,h,w,height,portrait);c.restore();return}
+  if(h.loading){muster(c,h,w,height,portraitArt);c.restore();return}
   if(h.port?.locked){
-    if(h.port.phase==="draft")draftHud(c,h,w,height,portrait);
-    else phaseHud(c,h,w,height);
+    phaseHud(c,h,w,height);
     c.restore();return;
   }
   if(h.port&&h.chart&&!h.frozen&&h.phase!=="ready"){

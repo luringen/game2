@@ -58,7 +58,7 @@ function primarySound(f,look){
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral"};
 export const beamDuration=2.8,beamLive=2.4;
 
-export function syncHero(g,f,p,phase){
+export function syncHero(g,f,p,phase,port=g.port){
   if(!p.hero?.cap)return;
   const prev=f.hero;
   if(p.look==="rift"){
@@ -71,7 +71,7 @@ export function syncHero(g,f,p,phase){
     }
   }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
-  if(phase==="play"&&p.hero.harbor)campaignProgress(g,f,p);
+  if(phase==="play"&&p.hero.harbor&&!port?.stage&&!port?.locked)campaignProgress(g,f,p);
   if(p.look==="wraith"){
     if(p.hero.spin&&!prev?.spin)f.spinAt=g.time-.4+p.hero.spin;
     if(prev?.spin&&!p.hero.spin){
@@ -163,7 +163,7 @@ export function syncHero(g,f,p,phase){
     f.dodgeCd=p.hero.dash[0]||0;
     f.grappleCd=p.hero.hook;
   }
-  if((phase==="play"||phase==="hub"&&prev)&&p.level>f.level){
+  if((phase==="play"&&!port?.stage&&!port?.locked||phase==="hub"&&prev)&&p.level>f.level){
     f.ascend=g.time;
     g.spark(f.x,f.y,kits[p.look].color,p.level===15?38:18);
   }
@@ -175,6 +175,7 @@ export function syncHero(g,f,p,phase){
 }
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
+  if(g.port?.phase==="gate"||g.port?.locked)return;
   const swing=f.riftCast;
   if(swing?.soundPending&&g.time-swing.time>=swing.duration-.14){
     swing.soundPending=false;

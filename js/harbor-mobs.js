@@ -81,7 +81,7 @@ export function shotGlow(c,{x,y,a,r,color:tint,source,speed}){
 // non-interactive visual tail for pirates seen before the lethal hit.
 export function prepareCrew(c,g,units,visible){
   const actors=g.harborActors??=new Map();
-  if(g.port.stage||g.port.phase==="lift"){actors.clear();return}
+  if(g.port.stage){actors.clear();return}
   if(g.crewSnapshot!==units){
     g.crewSnapshot=units;
     const alive=new Set(units.map(u=>u[0]));
@@ -190,7 +190,7 @@ function attackLight(c,f,gun,size){
 }
 
 export function inhabitant(c,unit,t,g){
-  if(g.port?.phase==="lift"||g.port?.stage)return;
+  if(g.port?.stage)return;
   const [id,role,,,hp,max,a,wind,caught,slow,stun,air,i]=unit;
   const [mid]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
   const [height,pixels]=pirates[role];
@@ -257,6 +257,7 @@ export function inhabitant(c,unit,t,g){
   if(!air)g.forestCover?.(c,f,true);
   if(!g.calm)attackLight(c,f,gun,size);
   if(!g.calm&&g.detail)sparks(c,f,since/.23,f.critical?"#ff8b57":gun?"#60ffed":"#ffcf76");
+  if(g.port?.locked){c.restore();return}
   const top=-size*90-(dizzy?28:0),width=boss?128:58;
   if(g.battle.cursed?.includes(id))dreadMark(c,0,top-16,t);
   if(dizzy)dizzyStars(c,0,top+20,t);

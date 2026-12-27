@@ -2566,6 +2566,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   if (f.invuln > 0) ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 26));
 
   const ringY=grounded?groundY:f.y+16;
+  if(f.trialHidden)ctx.globalAlpha=0;
   if(plates)compass(ctx,f.x,ringY,f.isPlayer,plates.calm?0:time,look.key);
   else{
     ctx.fillStyle = "rgba(50,35,20,0.2)";
@@ -2669,6 +2670,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
       ctx.save();ctx.translate(tip.x,tip.y);recordMuzzle(ctx,f);ctx.restore();
     }
   }else{
+    // Mirrors the WebGL dive for captains rendered without a 3D context.
+    if(f.trialDepth)ctx.translate(0,207*f.trialDepth/(1.22*modelScale));
     if(f.hero?.stepLeft||f.hero?.diveLeft)ctx.filter="brightness(0)";
     if(!behind) drawCrewMember(ctx,look,f,angle,step,breath,flash,time,sky);
     if(look.key==="echo"&&f.hero?.storm>0)clawStrike(ctx,f,time);
@@ -2702,7 +2705,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
     }
     ctx.restore();
   }
-  if (!f.name) return;
+  if (!f.name||f.trialHidden) return;
   const headroom=(tip?.headroom||0)+(tip?14:0)+(f.isPlayer?68:64)+(f.hero?.storm>0?(look.key==="astra"?37:look.key==="jarl"?10:0):0);
   const plateY=f.y-lift-14*liftOff-(headroom-85*(1-bodyScale))*modelScale-footOffset-(f.hero?.disoriented?24/zoom:0);
   if(plates){

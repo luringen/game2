@@ -1,3 +1,4 @@
+import {riftVictory} from "./nautical-hud.js";
 import {rankOf,ranks} from "./ranks.js";
 import {sfx,stormFade} from "./audio.js";
 import {skull} from "./pirate.js";
@@ -69,6 +70,7 @@ export function finalScore(c,g){
   const fade=c.createRadialGradient(w/2,h*.46,0,w/2,h*.46,Math.hypot(w,h)*.54);
   fade.addColorStop(0,"#031222a6");fade.addColorStop(1,"#010919db");
   c.fillStyle=fade;c.fillRect(0,0,w,h);
+  if(r.mode==="harbor"){riftVictory(c,g,r,t);c.restore();return}
   c.translate(w/2,h*.48);
   const k=Math.min(w/810,h/490,1.48);c.scale(k,k);
   c.globalAlpha=rise(t*3);

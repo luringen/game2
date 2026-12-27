@@ -3,7 +3,14 @@
 export const campaign = {
   "levels": [0,40,90,150,220,300,390,490,600,720,850,995,1155,1340,1550],
   "damagePerLevel": 0.015,
-  "satchel": {"fullGold":500, "moveFactor":0.8},
+  "satchel": {"fullGold":1000, "moveFactor":0.8},
+  "rift": {
+    "goal":10000, "gate":20, "respawn":5, "killGold":120, "mobGoldScale":8,
+    "huntInterval":75, "huntRadius":169, "huntHold":8, "huntGold":1000,
+    "awakening":120, "lift":5, "extract":4, "fade":2, "rise":4, "speech":10,
+    "scatter":1.1, "battle":60, "last":30, "sudden":12, "prize":6,
+    "bonus":2000, "return":4, "protection":2.5, "loadTimeout":120
+  },
   "roles": {
     "swabbie": {"gold":5, "xp":10, "gems":0, "attack":"cutlass", "damage":9},
     "raider": {"gold":7, "xp":14, "gems":0, "attack":"cutlass", "damage":9},

@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import atan2, hypot, dist
+from math import atan2, hypot, dist, sin, cos, radians, tau
 from random import uniform, shuffle, choice, random
 import heroes
 import json
@@ -281,43 +281,58 @@ PORTAL_ZONES=[[(x+nx*d-ny*w,y+ny*d+nx*w) for d,w in (
 
 DECK_SPAWNS=[(OX+x,OY+y) for x,y in [(1550,-181),(3700,-181),(3700,1510),(1550,1510)]]
 # Harbor playtest rules. Durations are in seconds, distances in deck units.
-PVE_WINDOW=(60,180)
-PICK_TIME,TOUR_TIME,GATE_TIME=30,10,10
-LIFT_TIME,ASSEMBLE_TIME,SCATTER_TIME=2.6,2.4,1.1
-PVP_DURATION,PRIZE_TIME,RETURN_TIME=90,8,2.6
-LAST_GRACE=30
-RESPAWN=5
-GOAL,GEM_VALUE=300,25
-PRIZE=(50,2)
+RULES=heroes.CAMPAIGN["rift"]
+GATE_TIME,RESPAWN=RULES["gate"],RULES["respawn"]
+GOAL,GEM_VALUE=RULES["goal"],25
+PRIZE=(RULES["bonus"],0)
+PIT=json.loads(Path(__file__).with_name("js").joinpath("pit.js").read_text().split("=",1)[1].strip().rstrip(";"))
+cx,cy,rx,ry=PIT["rim"]
+RIM=[(cx+rx*cos(i*tau/128),cy+ry*sin(i*tau/128)) for i in range(128)]
+PIT_AREA=prepare(RIM)
+def pit_wall(x,y,angle,w,h):
+    a=radians(angle)
+    return ["rock",*(v for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]
+                     for v in (x+(i*w*cos(a)-j*h*sin(a))/2,y+(i*w*sin(a)+j*h*cos(a))/2))]
+pit_nav=Field(RIM,[pit_wall(*wall) for wall in PIT["walls"]])
+# Each line ends inside the two adjacent footprints. The render and both
+# movement solvers use these same eight sills, including the angled exits.
+def sills(b):
+    def at(x,y):return offset(-b["side"]*x,-b["approach"]*y)
+    return [(at(550,425),at(435,425)),(at(351,450),at(403,420))]
+GATES=[line for base in BASES for line in sills(base)]
+gate_nav=Field(FOREST,nav.data["solids"]+[["cliff",*a,*b] for a,b in GATES])
 REACH,BANK_REACH=150,360
 LOOT_LIFETIME=100
 HEAL,BOOST_DURATION,BOOST_SPEED=24,6,1.2
-VAULT=(OX+559,OY+670)
-WINNER_SPOT=(OX+715,OY+670)
-# Spread out the four arrivals enough to see the other pirates before launch.
-MUSTER=[(CENTER[0]+u,CENTER[1]+v) for u,v in [(-118,-86),(118,-86),(118,103),(-118,103)]]
-DECK_PHASES={"muster","scatter","battle","last","prize","return"}
-OPEN_PHASES={"islands","battle","last"}
+MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
+DECK_PHASES={"muster","speech","scatter","battle","last","sudden","prize","homefade"}
+OPEN_PHASES={"islands","battle","last","sudden"}
+# These fields belong to the connection, even across a temporary arena body.
+IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","id","name","look","resume","absent")
 
 
 def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
-            arenaCover=ARENA_COVER,collision=[nav.data,deck_nav.data],portalZones=PORTAL_ZONES,
+            arenaCover=ARENA_COVER,collision=[nav.data,pit_nav.data],gates=GATES,portalZones=PORTAL_ZONES,
             links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
-                       vault=VAULT,muster=MUSTER,respawn=RESPAWN))]
+                       muster=MUSTER,respawn=RESPAWN))]
 
 
 class Harbor:
     def __init__(self,room,roster,now):
         self.room=room
-        self.roster=roster
-        self.order=list(room["players"])
-        shuffle(self.order)
-        self.picks={}
-        self.hover=None
+        self.paused=0
+        self.frozen_at=None
+        self.saved={}
+        self.hunt={}
+        self.hunt_start=None
+        self.taken=None
+        self.next_hunt=RULES["huntInterval"]
+        self.winner=None
+        self.tried=False
         self.revision=0
         self.nav=nav
         self.ashore={}
@@ -326,9 +341,8 @@ class Harbor:
         self.finished=False
         self.loot={}
         self.serial=0
-        self.collected=set()
-        self.spots=DECK_SPAWNS.copy()
-        self.set_phase("draft",now,PICK_TIME)
+        self.spots=[tuple(PIT["spawns"][i]) for i in (0,3,6,9)]
+        self.set_phase("loading",now,RULES["loadTimeout"])
         for i,p in enumerate(self.players.values()):
             x,y=PORTS[i]
             p.update(port=i,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
@@ -350,11 +364,11 @@ class Harbor:
         self.phase=phase
         self.until=now+duration
         self.duration=duration
-        self.nav=deck_nav if self.boarded else nav
-        self.room["deck"]=DECK_WALLS if self.boarded else WALLS
+        self.nav=pit_nav if self.boarded else gate_nav if phase=="gate" else nav
+        self.room["deck"]=[] if self.boarded else WALLS
 
     def dry(self,x,y):
-        return inside(x,y,DECK_AREA) if self.boarded else dry(x,y)
+        return inside(x,y,PIT_AREA) if self.boarded else dry(x,y)
 
     def crosses_cliff(self,a,b):
         return not self.boarded and crosses_cliff(a,b)
@@ -374,45 +388,23 @@ class Harbor:
         p.update(alive=True,hp=heroes.cap(p),xp_budget=heroes.cap(p),respawn_at=0,
                  life=p.get("life",0)+1,safe=now+1.5,shield=0)
 
-    def choose(self,p,look,lock,now):
-        if (self.phase!="draft" or now>=self.until or not self.order or self.order[0]!=p["id"]
-                or look not in self.roster or look in self.picks.values()):return
-        self.hover=look
-        if lock:self.lock_pick(now)
+    def clock(self,real):
+        # Countdown and trial deadlines use monotonic time. The island has
+        # its own clock so all absolute cooldowns, AI and loot deadlines pause.
+        if self.boarded:return real
+        return (self.frozen_at if self.frozen_at is not None else real)-self.paused
 
-    def lock_pick(self,now):
-        pid=self.order.pop(0)
-        if pid in self.players:
-            look=self.hover or choice([k for k in self.roster if k not in self.picks.values()])
-            self.picks[pid]=look
-            p=self.players[pid]
-            p["look"]=look
-            heroes.reset(p)
-        self.hover=None
-        if self.order:
-            self.set_phase("draft",now,PICK_TIME)
-        else:
-            self.set_phase("tour",now,TOUR_TIME)
-            self.room["started"]=self.room["deadline"]=self.until+GATE_TIME
-
-    def prepare(self,now):
-        if self.phase=="draft":
-            self.picks={k:v for k,v in self.picks.items() if k in self.players}
-            while self.order and self.order[0] not in self.players:self.lock_pick(now)
-            if self.order and now>=self.until:self.lock_pick(now)
-        if self.phase=="tour" and now>=self.until:
-            self.set_phase("gate",self.until,GATE_TIME)
-        if self.phase=="gate" and now>=self.until:
-            self.start_forest(now)
-            return True
-        return False
+    def preparation(self,now):
+        self.revision+=1
+        self.set_phase("gate",now,GATE_TIME)
+        self.room["started"]=self.until
+        for p in self.players.values():self.move(p,PORTS[p["port"]])
 
     def start_forest(self,now):
-        self.start=now
-        self.room["started"]=now
-        self.set_phase("islands",now,uniform(*PVE_WINDOW))
+        self.start=self.room["started"]=now
+        self.set_phase("islands",now,RULES["awakening"])
+        self.room["battle"].now=now
         self.revision+=1
-        for p in self.players.values():self.move(p,PORTS[p["port"]])
 
     def drop(self,x,y,now,gold=0,gems=0):
         if not (gold or gems):return
@@ -428,14 +420,9 @@ class Harbor:
         before=p["xp"]
         heroes.award(self.room,p,stats["xp"])
         xp=p["xp"]-before
-        # One home bounty per guardian. Visitors can always raid the next spawn.
         home=p["port"]==v["camp"]["biome"]
-        gold,gems=stats["gold"],stats["gems"]
-        if home and len(self.players)>1:
-            if v["id"] in self.collected:gold=gems=0
-            self.collected.add(v["id"])
-        elif not home:
-            gold=round(gold*1.5)
+        gold,gems=stats["gold"]*RULES["mobGoldScale"],stats["gems"]
+        if not home:gold=round(gold*1.5)
         x,y=v["x"],v["y"]
         if not home and not gems and gold and random()<.08:gems=1
         p["wallet"]+=gold
@@ -454,7 +441,8 @@ class Harbor:
 
     def fallen(self,p,now):
         gold,gems=p["wallet"],p["gems"]
-        if self.boarded:gold,gems=(gold+1)//2,(gems+1)//2
+        if self.boarded:return
+        self.hunt.pop(p["id"],None)
         p["wallet"]-=gold
         p["gems"]-=gems
         self.drop(p["x"],p["y"],now,gold,gems)
@@ -496,11 +484,6 @@ class Harbor:
     def interact(self,p,msg,now):
         if msg.get("voyage")!=self.revision or not p["alive"] or self.finished:return
         action=msg.get("action")
-        if self.phase=="prize" and action=="claim" and self.champion==p["id"] and now<self.until:
-            p["wallet"]+=PRIZE[0]
-            p["gems"]+=PRIZE[1]
-            self.gather(now)
-            return
         if self.locked or p.get("stun_end",0)>now or p.get("root",0)>now:return
         pos=(p["x"],p["y"])
         if action=="portal":
@@ -512,7 +495,10 @@ class Harbor:
             if dist(pos,(cx,cy))>BANK_REACH:return
             p["objective"]+=p["wallet"]+p["gems"]*GEM_VALUE
             p["wallet"]=p["gems"]=0
-            self.finished=p["objective"]>=GOAL
+            if p["objective"]>=GOAL:
+                self.finished=True
+                self.winner=p["id"]
+                self.set_phase("victory",now,4)
         elif action=="pickup":
             n=msg.get("item")
             if type(n)!=int or n not in self.loot:return
@@ -522,90 +508,222 @@ class Harbor:
             p["gems"]+=gems
             del self.loot[n]
 
-    def transfer(self,phase,now,duration):
-        self.room["battle"].break_travel()
+    def plan(self,bot,now):
+        # Use the normal attack, steering and swept movement paths. Expensive
+        # A* routes are retained while a distant objective stays in place.
+        here=bot["x"],bot["y"]
+        bot["think"]=now+.28+random()*.13
+        def distance(q):return dist(here,(q["x"],q["y"]))
+        enemies=[q for q in self.players.values() if q is not bot and q["alive"] and q.get("hidden",0)<=now]
+        rivals=[q for q in enemies if distance(q)<520]
+        def interact(action,**msg):self.interact(bot,dict(voyage=self.revision,action=action,**msg),now)
+        if not self.boarded:
+            for n,(_,_,(_,x,y,_,_)) in list(self.loot.items()):
+                if dist(here,(x,y))<=REACH:interact("pickup",item=n)
+            if bot["wallet"]:interact("bank")
+        units=[q for q in self.room["battle"].units if q["hp"]>0] if not self.boarded else []
+        target=min(rivals or (enemies if self.boarded else units),key=distance,default=None)
+        heading_home=not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
+        if heading_home:
+            port=bot["port"]
+            goal=tuple((a+b)/2 for a,b in zip(PORTS[port],BASES[port]["chest"]))
+        elif not self.boarded and self.hunt_start is not None:
+            goal=CENTER
+        elif target:
+            goal=(target["x"],target["y"])
+        else:goal=(cx,cy) if self.boarded else CENTER
+        bot["target"]=target if target and distance(target)<640 and self.nav.clear(here,(target["x"],target["y"])) else None
+        if goal==CENTER and dist(here,goal)<90:
+            bot.update(path=[],hold=True)
+            return
+        bot["hold"]=False
+        if bot["target"] and distance(target)<min(300,heroes.spec(bot,"a")[2]*.74) and goal!=CENTER and not heading_home:
+            bot["path"]=[]
+        elif self.nav.clear(here,goal):
+            bot["path"]=[goal]
+        elif not bot.get("path") or dist(goal,bot.get("plan_goal",here))>145:
+            bot.update(path=self.nav.route(here,goal,connected=True),plan_goal=goal)
+
+    def transfer(self,phase,now):
         self.revision+=1
-        self.set_phase(phase,now,duration)
+        self.set_phase(phase,now,RULES[{"muster":"rise","homefade":"fade"}.get(phase,phase)])
 
-    def lift(self,now):
-        self.transfer("lift",now,LIFT_TIME)
-        for p in self.players.values():
-            loc=p["x"],p["y"]
-            spot=loc if walk(*loc) else PORTS[p["port"]]
-            self.ashore[p["id"]]=spot
-            if not p["alive"]:self.revive(p,spot,now)
-            self.move(p,spot)
+    def treasure(self,now):
+        elapsed=now-self.start
+        if self.hunt_start is None:
+            if elapsed<self.next_hunt:return
+            self.hunt_start=now
+            self.taken=None
+        for pid,p in self.players.items():
+            if not p["alive"] or dist((p["x"],p["y"]),CENTER)>RULES["huntRadius"]:
+                self.hunt.pop(pid,None)
+            else:
+                self.hunt.setdefault(pid,now)
+        if not self.hunt:return
+        pid=min(self.hunt,key=self.hunt.get)
+        if now-self.hunt[pid]<RULES["huntHold"]:return
+        p=self.players[pid]
+        p["wallet"]+=RULES["huntGold"]
+        self.taken=(pid,now)
+        self.hunt.clear()
+        self.hunt_start=None
+        self.next_hunt=elapsed+RULES["huntInterval"]
 
-    def gather(self,now):
-        self.transfer("return",now,RETURN_TIME)
-        for p in self.players.values():
-            self.revive(p,MUSTER[p["port"]],now)
+    def lift(self,real):
+        self.tried=True
+        self.frozen_at=real
+        self.island=self.room["battle"]
+        self.duels=self.room["duels"]
+        self.room["duels"]=[]
+        # End casts once. No transient references to targets or projectiles
+        # can survive a dimension change. Preserve the island simulation itself.
+        boosts={pid:p["quick_until"] for pid,p in self.players.items()}
+        self.island.break_travel()
+        self.transfer("lift",real)
+        for pid,p in self.players.items():
+            self.ashore[pid]=p["x"],p["y"]
+            p["quick_until"]=boosts[pid]
+            self.saved[pid]={k:v for k,v in p.items() if k not in IDENTITY}
+            p.update(alive=True,hp=max(1,p["hp"]),respawn_at=0)
 
-    def land(self,now):
-        self.transfer("islands",now,uniform(*PVE_WINDOW))
+    def summon(self,real):
+        self.transfer("muster",real)
+        api=self.island.api
         for p in self.players.values():
-            self.revive(p,self.ashore.get(p["id"],PORTS[p["port"]]),now)
+            # Keep the dictionary used by the socket pump, replace its game
+            # fields with a fresh body. No nested kit or cooldown is shared.
+            identity={k:p[k] for k in IDENTITY if k in p}
+            spot=MUSTER[p["port"]]
+            fresh=api.new_player(self.room,p["id"],p["name"],spot,look=p["look"])
+            p.clear()
+            p.update(fresh)
+            p.update(identity)
+            p.update(harbor=True,brine=0,stun_end=0,vortex_safe=0,objective=self.saved[p["id"]]["objective"],
+                     quick_until=0,gems=0,respawn_at=0,life=self.saved[p["id"]].get("life",0)+1,
+                     active=0,root=0,damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0,
+                     combo_until=0,drain_end=0,pending_shots={},blade_ready=0,orbit_ready=0,wall_ready=0,
+                     fire_at=real,think=0,path=[],aim_error=0,strafe=1,dodge_ready=0,dodge_until=0)
+        self.room["battle"]=heroes.Arena(api,self.room)
+        for p in self.players.values():
+            p.update(level=15,peak=15,xp=heroes.CAMPAIGN["levels"][-1],safe=0,
+                     a=atan2(cy-p["y"],cx-p["x"]))
+
+    def restore(self,real):
+        self.transfer("return",real)
+        self.room["battle"]=self.island
+        self.room["duels"]=self.duels
+        for pid,p in self.players.items():
+            life=p["life"]+1
+            keep={k:p[k] for k in IDENTITY if k in p}
+            p.clear()
+            p.update(self.saved[pid])
+            p.update(keep)
+            if p.get("bot"):
+                p.update(strafe=1,dodge_ready=0,dodge_until=0,aim_error=0,fire_at=0,hold=False,target=None)
+            p.update(life=life,last_pos=self.ashore[pid],state_ack=0,travel=0,alive=True,
+                     hp=max(1,p["hp"]),respawn_at=0)
+        self.island.now=self.clock(real)
+
+    def land(self,real):
+        self.paused+=real-self.frozen_at
+        self.frozen_at=None
+        now=self.clock(real)
+        self.revision+=1
+        self.set_phase("islands",real,0)
+        for pid,p in self.players.items():
+            saved=self.saved[pid]
+            if pid==self.champion:p["wallet"]+=RULES["bonus"]
+            p.update(alive=saved["alive"],hp=saved["hp"],respawn_at=saved["respawn_at"],
+                     safe=max(saved["safe"],now+RULES["protection"]),think=0,path=[])
+        self.saved.clear()
         self.ashore.clear()
         self.champion=None
-        self.loot={n:item for n,item in self.loot.items() if not item[0]}
 
-    def tick(self,now):
+    def safe_spawn(self,p):
+        enemies=[(v["x"],v["y"]) for v in self.players.values() if v is not p and v["alive"]]
+        return max(PIT["spawns"],key=lambda s:min((dist(s,e) for e in enemies),default=0))
+
+    def settle(self,real):
+        living=[p for p in self.players.values() if p["alive"]]
+        if len(living)>1 and self.phase=="sudden":
+            # Escalating true damage ends even a stalemate between healers.
+            if real>=self.next_curse:
+                self.next_curse=real+1
+                for p in living:
+                    p["hp"]=max(0,p["hp"]-6-3*int(real-self.sudden_at))
+                    if not p["hp"]:self.room["battle"].api.kill_player(self.room,p,None)
+                living=[p for p in living if p["alive"]]
+        if len(living)>1 and (self.phase!="sudden" or real<self.until):
+            self.contenders=[p["id"] for p in living]
+            return
+        # Mutual lethal hits among the last survivors: arena damage, kills,
+        # then a stable, randomly assigned tiebreaker for otherwise exact ties.
+        pool=living or [self.players[i] for i in self.contenders if i in self.players]
+        winner=max(pool or self.players.values(),key=lambda p:(p["hp"],p["damage"],p["frags"],self.tie[p["id"]]))
+        self.champion=winner["id"]
+        self.room["battle"].break_travel()
+        if not winner["alive"]:self.revive(winner,(winner["x"],winner["y"]),real)
+        self.transfer("prize",real)
+
+    def tick(self,real):
         if self.finished:return
-        for n,(_,expires,_) in list(self.loot.items()):
-            if now>=expires:del self.loot[n]
-        if len(self.players)<2 and self.phase!="islands":
-            self.land(now)
-            return
-        if self.phase in ("islands","battle"):
-            for p in self.players.values():
-                if not p["alive"] and now>=p["respawn_at"]:self.revive(p,self.spawn(p),now)
-        if self.phase=="last":
-            living=[p for p in self.players.values() if p["alive"]]
-            if len(living)==1:
-                winner=living[0]
-                self.champion=winner["id"]
-                self.transfer("prize",now,PRIZE_TIME)
-                self.move(winner,WINNER_SPOT)
-            elif not living:
-                self.gather(now)
-            elif now>=self.until:
-                # The curse grows until hiding or healing can no longer stall the match.
-                if now>=self.next_curse:
-                    self.next_curse=now+1
-                    for p in living:
-                        self.room["battle"].api.hurt_player(self.room,p,None,5+int(now-self.until),source="curse")
-            return
-        if now<self.until:return
+        if self.phase=="gate" and real>=self.until:self.start_forest(self.until)
         if self.phase=="islands":
-            if len(self.players)>=2:self.lift(now)
-        elif self.phase=="lift":
-            self.transfer("muster",now,ASSEMBLE_TIME)
-            for p in self.players.values():self.revive(p,MUSTER[p["port"]],now)
-        elif self.phase=="muster":
-            self.transfer("scatter",now,SCATTER_TIME)
-            shuffle(self.spots)
+            if not self.tried and real>=self.until:
+                self.lift(self.until)
+                return
+            now=self.clock(real)
+            for n,(_,expires,_) in list(self.loot.items()):
+                if now>=expires:del self.loot[n]
+            self.treasure(now)
+        if self.phase in ("islands","battle"):
+            now=self.clock(real)
+            for p in self.players.values():
+                if not p["alive"] and now>=p["respawn_at"]:
+                    self.revive(p,self.safe_spawn(p) if self.boarded else self.spawn(p),now)
+            if self.phase=="islands":return
+        if self.phase in ("last","sudden"):
+            if self.phase=="last" and real>=self.until:
+                self.sudden_at=self.next_curse=self.until
+                self.set_phase("sudden",self.until,RULES["sudden"])
+            self.settle(real)
+            return
+        if real<self.until:return
+        at=self.until
+        if self.phase=="lift":self.transfer("extract",at)
+        elif self.phase=="extract":self.transfer("fade",at)
+        elif self.phase=="fade":self.summon(at)
+        elif self.phase=="muster":self.transfer("speech",at)
+        elif self.phase=="speech":
+            self.transfer("scatter",at)
             for p in self.players.values():self.move(p,self.spawn(p))
         elif self.phase=="scatter":
-            self.transfer("battle",now,PVP_DURATION)
+            self.transfer("battle",at)
+            self.room["battle"].now=at
         elif self.phase=="battle":
-            # Honour respawns earned before the cut-off, even on a last-second kill.
+            # Deaths incurred before Final Stand still earn their last life.
             for p in self.players.values():
-                if not p["alive"]:self.revive(p,self.spawn(p),now)
-            self.set_phase("last",now,LAST_GRACE)
-            self.next_curse=self.until
-        elif self.phase=="prize":self.gather(now)
-        elif self.phase=="return":self.land(now)
+                if not p["alive"]:self.revive(p,self.safe_spawn(p),real)
+            self.contenders=list(self.players)
+            shuffle(self.contenders)
+            self.tie={pid:i for i,pid in enumerate(self.contenders)}
+            self.set_phase("last",at,RULES["last"])
+        elif self.phase=="prize":self.transfer("homefade",at)
+        elif self.phase=="homefade":self.restore(at)
+        elif self.phase=="return":self.land(at)
 
-    def snapshot(self,now):
-        left=max(0,self.until-now)
-        data=dict(stage=int(self.boarded),phase=self.phase,revision=self.revision,
-                  left=None if self.phase=="islands" else round(left,2),duration=self.duration if self.phase!="islands" else None,
-                  locked=self.locked,champion=self.champion,
-                  drops=[v for deck,end,v in self.loot.values() if deck==self.boarded and end>now],
-                  ships=[dict(id=p["id"],port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
-                              portalLife=p.get("portal_life"),
-                              shore=self.ashore.get(p["id"]) if self.phase=="return" else None)
-                         for p in self.players.values()])
-        if self.phase=="draft":
-            data.update(order=self.order,picks=self.picks,hover=self.hover,roster=self.roster)
-        return data
+    def snapshot(self,real):
+        now=self.clock(real)
+        elapsed=max(0,(self.frozen_at or real)-self.paused-(self.start or real))
+        hunting=self.hunt_start is not None and self.phase=="islands"
+        return dict(stage=int(self.boarded),phase=self.phase,revision=self.revision,
+                    left=round(max(0,self.until-real),3),duration=self.duration,elapsed=round(elapsed,2),
+                    locked=self.locked and self.phase!="gate",champion=self.champion,winner=self.winner,
+                    hunt=round(now-self.hunt_start,2) if hunting else None,
+                    claimAge=round(now-self.taken[1],2) if self.taken else 0,
+                    taken=self.taken[0] if self.phase=="islands" and self.taken and now-self.taken[1]<3 else None,
+                    drops=[[*v,round(now+LOOT_LIFETIME-end,3)] for deck,end,v in self.loot.values() if not self.boarded and end>now],
+                    ships=[dict(id=pid,port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
+                                progress=round((now-self.hunt[pid])/RULES["huntHold"],3) if hunting and pid in self.hunt else 0,
+                                alive=p["alive"],bot=p.get("bot",False),portalLife=p.get("portal_life"))
+                           for pid,p in self.players.items()])

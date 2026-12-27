@@ -13,7 +13,7 @@ const tau=Math.PI*2;
 const scenes=new WeakMap();
 export function actorLight(g,f){
   const s=scenes.get(g.layout);
-  if(!s||g.port?.phase!=="islands"||(!g.detail&&!f.look))return;
+  if(!s||!g.port||g.port.stage||(!g.detail&&!f.look))return;
   const z=s.activeLights===s.meshLights?groundZ(g.layout[7],f.x,f.y):0;
   return keyLight(s,f.x/s.S,(f.y+z*RISE)/s.S,g.calm?0:g.time,s.activeLights,z/s.S,
     f.look?(f.actorSources??=new Float32Array(12)):null);
@@ -545,35 +545,6 @@ function effects(c,s,t,visible,g,relief=false){
   }
 }
 
-// The deck exists only during the PvP encounter and its teleport transition.
-function deckZoom(g){
-  const p=g.port,base=g.layout[7].deckScale;
-  if(p.phase!=="lift"&&p.phase!=="return")return p.stage?1:base;
-  const k=Math.max(0,Math.min(1,1-(p.left-(performance.now()-p.received)/1000)/p.duration));
-  const focus=p.phase==="lift"?Math.max(0,(k-.35)/.65):1-k;
-  return base+(1-base)*focus*focus*(3-2*focus);
-}
-
-function flagship(c,g,s,l,t,w,h,scale){
-  const [ox,oy]=g.layout[7].ship,[cx,cy]=g.layout[4];
-  const x=(l-cx)/scale+cx-ox,y=(t-cy)/scale+cy-oy;
-  w/=scale;h/=scale;
-  if(x>6530||x+w< -240||y>2410||y+h< -1630)return;
-  c.save();
-  c.translate(cx,cy);c.scale(scale,scale);c.translate(ox-cx,oy-cy);
-  const hull=polygon(g.layout[7].deck.map(([u,v])=>[u-ox,v-oy]));
-  c.save();c.translate(0,200);
-  stroke(c,hull,150,"#47fff433");stroke(c,hull,62,"#a9fff35a");
-  stroke(c,hull,28,"#d4ffffc0");c.restore();
-  if(!g.renderWorld?.(c,x,y,w,h)){
-    c.fillStyle=s.textures[0];c.fill(hull);stroke(c,hull,42,"#5a331d");
-    c.fillStyle="#57352a";for(const [a,b,u,v] of g.layout[7].deckWalls){
-      if(a>=ox&&a<ox+5550&&b>=oy-420&&b<oy+1750)c.fillRect(a-ox,b-oy,u,v);
-    }
-  }
-  c.restore();
-}
-
 // Build the large chart on demand even when the match skips the intro.
 // Only terrain goes into the cache, never live players or NPCs.
 export function forestChart(layout){
@@ -624,22 +595,19 @@ export function harborTerrain(c,g,left,top,w,h){
     s=plan(g.layout);
     scenes.set(g.layout,s);
   }
-  const baking=g.port.phase==="islands"&&g.forestPending?.(g.layout);
+  const baking=!g.port.stage&&g.forestPending?.(g.layout);
   if(!s.paths)s.refresh(c,!packed()||baking);
   // Keep the initial tiles while the GPU textures are prepared. Rebuilding
   // the chart as soon as the sprite sheets arrive stalls the first walk.
   if(!s.ready&&packed())s.ready=true;
   const {S}=s,time=g.calm?0:g.time;
-  const zoom=deckZoom(g),factor=zoom/g.layout[7].deckScale;
-  const reveal=Math.min(1,(factor-1)*3);
-  const [cx,cy]=g.layout[4],unit=S*factor;
-  const l=(left-cx)/unit+cx/S,t=(top-cy)/unit+cy/S,r=l+w/unit,b=t+h/unit;
+  const l=left/S,t=top/S,r=l+w/S,b=t+h/S;
   const visible=(x,y,d)=>x+d>l&&x-d<r&&y+d>t&&y-d<b;
-  const wide=r-l>570||b-t>420||g.port.phase==="tour";
+  const wide=r-l>570||b-t>420;
   c.save();
-  c.translate(cx*(1-factor),cy*(1-factor));c.scale(unit,unit);
-  outerTide(c,s,time,l,t,r-l,b-t,visible,g.port.phase==="islands"&&!!g.forestCover);
-  const relief=s.ready&&g.port.phase==="islands"&&g.drawForest?.(c,g,s,l,t,r-l,b-t,forestBase);
+  c.scale(S,S);
+  outerTide(c,s,time,l,t,r-l,b-t,visible,!g.port.stage&&!!g.forestCover);
+  const relief=s.ready&&!g.port.stage&&g.drawForest?.(c,g,s,l,t,r-l,b-t,forestBase);
   s.activeLights=relief?s.meshLights:s.lights;
   if(!relief){
     if(s.preview&&s.ready&&!baking)s.refresh(c);
@@ -647,9 +615,4 @@ export function harborTerrain(c,g,left,top,w,h){
   }
   effects(c,s,time,visible,g,relief);
   c.restore();
-  if(reveal>0){
-    c.save();c.globalAlpha=reveal;
-    flagship(c,g,s,left,top,w,h,zoom);
-    c.restore();
-  }
 }

@@ -23,18 +23,18 @@ assert.deepEqual([...straps],[-1,1]);
 // Same snapshot in both client orders. Banked totals and the price of
 // gems never contribute to the volume of unbanked gold.
 const f={id:"a",angle:0,look:{key:"jarl"},hero:{wallet:0},objective:200};
-const remote={id:"b",angle:0,look:{key:"rift"},powerups:250};
+const remote={id:"b",angle:0,look:{key:"rift"},powerups:500};
 const port={phase:"islands",revision:1,ships:[{id:"b",gems:0},{id:"a",gems:3}]};
 const update=(t,calm)=>carryTreasure(f,port,t,calm);
 assert.equal(update(0).fill,0);
 assert.equal(f.pack.stones,3);
 assert.equal(carryTreasure(remote,port,0).fill,.5);
-for(const [wallet,fill] of [[300,.6],[499,.998],[500,1],[750,1]]){
+for(const [wallet,fill] of [[500,.5],[999,.999],[1000,1],[2000,1]]){
   assert.equal(carryTreasure({...remote,hero:{wallet},pack:null},port,0).fill,fill);
 }
 assert.equal(remote.pack.stones,0);
 port.ships.reverse();
-f.hero.wallet=500;
+f.hero.wallet=1000;
 assert.ok(update(.016).fill>0&&f.pack.fill<.2);
 assert.ok(update(.1).inflate>0);
 assert.ok(update(1).fill>.999);
@@ -60,7 +60,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   assert.ok(index>=0&&attach,hero);
   let lastWidth=0,lastHeight=0;
   for(let j=0;j<=4;j++){
-    const actor={id:"a",angle:0,look:{key:hero},powerups:125*j};
+    const actor={id:"a",angle:0,look:{key:hero},powerups:250*j};
     for(let i=0;i<64;i++){
       const angle=Math.floor(i/8)*Math.PI/4,run=i%8>=2;
       Object.assign(actor,{angle,walkX:run?Math.cos(angle):0,walkY:run?Math.sin(angle):0,
