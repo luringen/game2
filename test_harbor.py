@@ -422,7 +422,9 @@ class PortTest(unittest.TestCase):
             self.now+=.05
             self.sim.tick(.05,self.now)
         for v in crew:
-            self.assertLess(dist(heroes.pos(v),v["home"]),36)
+            self.assertLess(dist(heroes.pos(v),v["home"]),CREW["arrival"])
+            self.assertEqual(v["state"],"idle")
+            self.assertEqual(v["a"],v["rest_angle"])
 
     def test_long_pursuit_keeps_spawn_and_neighbours_quiet(self):
         camp=harbor.CAMPS[1]
@@ -557,19 +559,22 @@ class PortTest(unittest.TestCase):
                 crew=[v for v in guards if v["camp"] is camp and v["guard"]==group["center"]]
                 self.assertEqual(len(crew),group["count"])
                 xs,ys=zip(*(v["home"] for v in crew))
-                self.assertEqual(max(xs)-min(xs)>max(ys)-min(ys),group["patrol"][0]>group["patrol"][1])
+                self.assertEqual(max(xs)-min(xs)>max(ys)-min(ys),abs(sin(group["facing"]))>.5)
         for i in range(200):
             self.now+=.05
             self.sim.tick(.05,self.now)
             for v in guards:
                 self.assertTrue(harbor.walk(*heroes.pos(v)),v["id"])
-                self.assertLess(dist(heroes.pos(v),v["home"]),20,v["id"])
+                self.assertEqual(heroes.pos(v),v["home"],v["id"])
+                self.assertEqual(v["a"],v["rest_angle"],v["id"])
+                self.assertEqual(v["state"],"idle",v["id"])
         for v in guards:
-            v.update(hp=0,return_at=self.now,x=0,y=0)
+            v.update(hp=0,return_at=self.now,x=0,y=0,a=.5)
         self.sim.tick(.05,self.now+.05)
         for v in guards:
             self.assertEqual(v["spawn"],1)
-            self.assertLess(dist(heroes.pos(v),v["home"]),3)
+            self.assertEqual(heroes.pos(v),v["home"])
+            self.assertEqual(v["a"],v["rest_angle"])
             self.assertTrue(harbor.walk(*heroes.pos(v)))
 
     def test_compass_ruins_are_freestanding(self):
@@ -893,7 +898,8 @@ class PortTest(unittest.TestCase):
                 self.assertIn(v["home"],camp["spawns"])
                 self.assertTrue(harbor.nav.clear(v["guard"],v["home"]))
                 a,b=v["home"]
-                rx,ry=v["patrol"]
+                # Check clearance along and across the rank at each post.
+                rx,ry=(11,5) if abs(sin(v["rest_angle"]))>.5 else (5,11)
                 for dx in (-rx,rx):
                     for dy in (-ry,ry):
                         self.assertTrue(harbor.nav.clear(v["home"],(a+dx,b+dy)),v["id"])

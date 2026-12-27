@@ -260,14 +260,14 @@ vec4 surf(float contact){
   float peak=.71*waves.g+.48*chop.g;
   // Long petrol troughs, short wind ripples. The waterline is baked from
   // the real contours of rocks and hulls in chart units, even on terraces.
-  vec3 sea=mix(vec3(.0006,.008,.006),vec3(.001,.031,.023),smoothstep(.085,.42,peak));
-  sea+=decodeSRGB(waves*.61+chop*.39)*vec3(.105,.153,.083);
+  vec3 sea=mix(vec3(.0003,.0036,.0042),vec3(.0006,.012,.014),smoothstep(.12,.48,peak));
+  sea+=decodeSRGB(waves*.61+chop*.39)*vec3(.054,.087,.088);
   if(contact>.015){
     float distanceToReef=(1.-contact)*(255./8.);
     float surge=sin(time*1.14+q.x*.26+q.y*.31+1.9*peak);
     float depth=distanceToReef+1.1*surge-6.*(peak-.26);
     float shoal=1.-smoothstep(-2.,30.,depth);
-    sea+=vec3(.0008,.026,.018)*shoal*(.26+2.42*peak);
+    sea+=vec3(.0005,.013,.015)*shoal*(.26+2.42*peak);
     // Refract the painted foam into two different swells. Only crests
     // fold over into light foam, letting the aquamarine show through.
     vec2 eddy=offset*1.4+.66*shear;
@@ -276,7 +276,7 @@ vec4 surf(float contact){
     float caustic=sin(lens.x+.43*time)+sin(lens.y-.58*time)
       +.7*sin(lens.x-lens.y+.32*time);
     float thread=1.-smoothstep(.01,.29,abs(caustic));
-    sea+=vec3(.003,.060,.045)*thread*shoal*shoal*(.33+1.9*peak);
+    sea+=vec3(.002,.034,.039)*thread*shoal*shoal*(.33+1.9*peak);
     float lace=trimAt(foamID,(q-flow*.59+eddy)/vec2(52.,39.)).g;
     float backwash=trimAt(foamID,(q+flow*1.13-eddy)/vec2(-71.,52.)).g;
     float water=distanceToReef+2.2*(peak-.25)+.85*(lace-.45);
@@ -284,10 +284,10 @@ vec4 surf(float contact){
     float inner=1.-smoothstep(.3,10.8,depth);
     float web=smoothstep(.22,.74,lace+.39*backwash);
     float wash=smoothstep(.28,.78,backwash+.57*peak);
-    sea+=vec3(.005,.084,.066)*inner*(.65+.37*surge+.72*web);
-    sea+=vec3(.002,.052,.037)*wash*shoal*shoal;
+    sea+=vec3(.003,.048,.056)*inner*(.65+.37*surge+.72*web);
+    sea+=vec3(.001,.027,.031)*wash*shoal*shoal;
     float foam=crest*(.21+.53*web)+inner*web*.49+wash*shoal*peak*.43;
-    sea=mix(sea,vec3(.23,.60,.48),min(.93,foam*(.25+foam)));
+    sea=mix(sea,vec3(.13,.49,.50),min(.93,foam*(.25+foam)));
   }
   // Fragment the sky streaks and lantern reflections with the same moving
   // normals as the surface. The warm glints stay in world space.
@@ -297,7 +297,7 @@ vec4 surf(float contact){
   float shift=offset.x*6.+sin(q.y*2.3+time)*1.5;
   vec2 beam=(abs(chart)-vec2(606.+shift,554.))/vec2(23.,68.);
   float sky=max(0.,1.-dot(beam,beam));
-  sea+=vec3(3.35,1.54,.35)*sky*sky*(.001+glint*(.16+.84*glint));
+  sea+=vec3(1.63,.74,.18)*sky*sky*(.001+glint*glint*glint*glint);
   if(glint>0.&&contact>.015){
     uvec4 ids=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
     for(int j=0;j<4;j++){
@@ -317,7 +317,7 @@ void main(){
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 normal=normalize(N),color=base;
   vec3 local=pos-vec3(0.,rise*footing,footing);
-  float ao=1.,rough=.72,metal=0.,lampGain=1.;
+  float ao=1.,rough=.72,metal=0.,lampGain=1.,basaltMask=0.;
   vec3 emit=vec3(0.);
   if(kind==${gate.water}){
     outColor=finishPBR(gateWater(uv,tideState.x,tideState.y));
@@ -361,6 +361,12 @@ void main(){
     if(leaf.a<.42)discard;
     bool spur=onSpur(kind);
     color=leaf.rgb*base;
+    // The painted cliffs share their cutouts with foliage and waterfalls.
+    // Isolate the neutral stone before lighting so the greens stay distinct.
+    if(isCliff(kind)||isHeadland(kind)||isFall(kind)||spur||kind==${30+rootSpur}){
+      float chroma=max(max(leaf.r,leaf.g),leaf.b)-min(min(leaf.r,leaf.g),leaf.b);
+      basaltMask=1.-smoothstep(.035,.16,chroma);
+    }
     ao=mix(.42,1.,smoothstep(0.,.49,uv.y));
     rough=.89;
     if(isFall(kind)||isHeadland(kind)||kind==${30+keeper}||kind==${30+awning}||kind==${30+rootSpur}){
@@ -385,6 +391,7 @@ void main(){
         // Moving ribbons in the painted whitewater only. Keep the rock,
         // foliage and the alpha boundary still, including at the waterline.
         float water=smoothstep(.04,.17,leaf.b-leaf.r+.09*value)*smoothstep(.28,.65,value);
+        basaltMask*=1.-water;
         float phase=uv.y*46.+time*5.6+pos.x*.026;
         float streams=sin(phase+2.2*sin(102.*uv.x))+.53*sin(phase*1.74+53.*uv.x);
         float froth=1.-smoothstep(.04,.24,uv.y);
@@ -599,6 +606,7 @@ void main(){
       mineral*=(.106+2.78*crag.g)*(.68+.33*height)*(1.-.21*fissure);
       vec3 lichen=mossPaint*vec3(1.36,1.16,.83);
       color=mix(mineral,lichen,.86*moss);
+      basaltMask=1.-moss;
       emit=decodeSRGB(color)*(.069+.16*moss*height);
       float sea=1.-textureLod(soil,local.xy/(2.*extent.xy),3.).a;
       float wet=sea*(1.-smoothstep(.02,.49,height*mix(.49,1.,uv.y)+grit.a*.23-.13));
@@ -742,6 +750,7 @@ void main(){
         lampGain*=1.24;
       }else if(crag){
         mineral*=vec3(.91,.95,1.03)*(.91+.12*finish.a);
+        basaltMask=1.-verdigris;
       }
       color=mix(mineral,velvet*vec3(1.24,1.21,1.09),verdigris*.91);
       color*=.93+(kind==23?.14:.23)*rim;
@@ -783,7 +792,9 @@ void main(){
     ao*=1.-.76*shadeRoot;
     color*=mix(vec3(1.),vec3(.51,.68,.38),shadeRoot);
   }
-  Surface m=Surface(decodeSRGB(color),normal,rough,metal,ao);
+  vec3 basaltTint=mix(vec3(1.),vec3(.24,.42,.53),basaltMask);
+  Surface m=Surface(decodeSRGB(color)*basaltTint,normal,rough,metal,ao);
+  emit*=basaltTint;
   float daylight=kind==25?mix(textureLod(shipLight,st,1.3).g,textureLod(shipLight,st,3.1).g,.56):shade(pos+N*1.5);
   if(kind==25&&pos.z<-.5){
     float fill=.24*(1.-smoothstep(130.,201.,length((ground-court.xy)/court.z)));

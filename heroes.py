@@ -1723,12 +1723,10 @@ class Arena:
             x,y=pos(target)
         else:
             x,y=v["home"]
-            if not v.get("leash") and dist(pos(v),v["home"])<36:
-                phase=(now-self.room["started"])*CREW["patrolRate"]+v["phase"]
-                rx,ry=v["patrol"]
-                x+=cos(phase)*rx
-                y+=sin(phase)*ry
         d=hypot(x-v["x"],y-v["y"])
+        if not target and d<CREW["arrival"]:
+            v.update(state="idle",pace=0,a=v["rest_angle"])
+            return
         aim=atan2(y-v["y"],x-v["x"])
         stop=CREW["rangedStop" if ranged else "meleeStop"]
         if (target and d<=stop and self.api.clear_shot(self.room,pos(v),pos(target))
@@ -1741,14 +1739,9 @@ class Arena:
                 v["a"]=turn(v["a"],aim,dt*CREW["turnLimit"])
                 crew.separate(v,self.port.nav,self.magic,dt)
             return
-        patrol=not target and not v.get("leash") and dist(pos(v),v["home"])<36
-        if not target and d<CREW["arrival"]:
-            v.update(state="idle",pace=0)
-            return
-        v["state"]="chase" if target else "patrol" if patrol else "return"
+        v["state"]="chase" if target else "return"
         speed=CREW["speed"][role]*slow_factor(v,now)*(.55 if v["brine"]>now else 1)
-        if patrol:speed=min(speed,d*3.4)
-        elif not target:speed=min(speed,d*7)
+        if not target:speed=min(speed,d*7)
         elif d>stop:speed=min(speed,45+(d-stop)*9)
         if target and not ranged and stop<d<stop+CREW["spacing"]*2.15:
             point=crew.approach(v,(x,y),self.port.nav,now)

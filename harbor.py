@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import hypot, dist
+from math import atan2, hypot, dist
 from random import uniform, shuffle, choice, random
 import heroes
 from navigation import Navigation
@@ -101,9 +101,9 @@ def inhabitants():
                 x,y=c["spawns"][lane]
                 hp=HEALTH[role]
                 yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
-                           guard=group["center"],patrol=group["patrol"],
+                           guard=group["center"],rest_angle=group["facing"],
                            respawn=55 if role=="warden" else c["respawn"],
-                           base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2,
+                           base=hp,hp=hp,cap=hp,a=group["facing"],wind=0,brine=0,next=0,phase=index+lane*2,
                            state="idle",spawn=0)
                 lane+=1
 
@@ -122,11 +122,11 @@ def camp(i,name,kind,center,sx,sy):
     groups=[]
     roles=FORMATIONS[kind].split()
 
-    def post(a,b,vertical,slots):
-        # Each cluster detects players at its own post. Mirror both the
-        # post and its slots, keeping patrol radii in server units.
-        groups.append(dict(center=offset(sx*a,sy*b),count=len(slots),
-                           patrol=(5,11) if vertical else (11,5)))
+    def post(a,b,vertical,slots,*,outward=False):
+        # Face the lane perpendicular to the wall. Only the central guards
+        # stand with their backs to the arena and look out towards the coast.
+        facing=atan2(0,sx if outward else -sx) if vertical else atan2(-sy,0)
+        groups.append(dict(center=offset(sx*a,sy*b),count=len(slots),facing=facing))
         for along,depth in slots:
             dx,dy=(depth,along) if vertical else (along,depth)
             spawns.append(offset(sx*(a+dx),sy*(b+dy)))
@@ -157,7 +157,7 @@ def camp(i,name,kind,center,sx,sy):
         post(316,258,True,pair)
         # Each half of a central flank belongs to the nearest admiral.
         # The two halves meet without exchanging IDs, loot or return points.
-        post(264,20,True,[(-10,-9),(-10,9),(10,-9),(10,9)])
+        post(264,20,True,[(-10,-9),(-10,9),(10,-9),(10,9)],outward=True)
     assert len(spawns)==len(roles)
     CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,
         center=at(0,0),size=point(h,w) if side else point(w,h),boundary=corners,spawns=spawns,

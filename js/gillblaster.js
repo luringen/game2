@@ -29,11 +29,12 @@ export function muzzle(f){
 }
 
 // Keep the imported bind weights and local rotations. Only the server moves
-// the feet across the map. All instances share the same seven decoded takes.
+// the feet across the map. All instances share the same decoded takes.
 export function gillRig({anchors,skeleton:{parents,offsets,clips,fps}}){
   const bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const takes={};
   for(const [name,data] of Object.entries(clips)){
+    if(name==="Idle_8")continue; // Looks over both shoulders while standing guard.
     const clip=decode(data,count);
     takes[name]=name==="Left_Slash"||name==="Cowboy_Quick_Draw_Shooting"?clip:closeLoop(clip);
   }
@@ -43,7 +44,7 @@ export function gillRig({anchors,skeleton:{parents,offsets,clips,fps}}){
   return (f,time,calm)=>{
     if(f.gillPose&&(f.holdUntil>time||f.fell!=null))return f.gillPose;
     const out=f.gillPose??=new Float32Array(count*16);
-    const idle=f.seed<.5?takes.Idle_5:takes.Idle_8;
+    const idle=takes.Idle_5;
     sample(local,idle,f.seed+(calm?0:time*fps/(idle.length-1)),1);
     if(!calm&&!f.blocked&&f.run>0){
       sample(local,takes.Walking,f.step,ease(f.run*2.7));

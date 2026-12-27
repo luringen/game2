@@ -55,6 +55,17 @@ for(let i=0;i<vertices.length;i+=24){
 for(let i=0;i<indices.length;i+=2)assert.ok(indices.readUInt16LE(i)<vertices.length/24);
 
 const pose=gillRig(gizmo);
+// Both phase ranges should breathe without twisting away from the lane.
+const chest=Object.keys(gizmo.anchors).indexOf("Spine2")*16;
+for(const seed of [.2,.7]){
+  const guard={role:"swabbie",seed,actionTime:Infinity,run:0,meshAngle:0};
+  const yaw=Array.from({length:601},(_,i)=>{
+    const p=pose(guard,i/30,false);
+    return Math.atan2(p[chest+1],p[chest]);
+  });
+  const range=Math.max(...yaw)-Math.min(...yaw);
+  assert.ok(range>.01&&range<.1);
+}
 const f={role:"gunner",step:.27,run:0,seed:.4,meshAngle:0,actionTime:0};
 const shot=pose(f,0,false).slice();
 assert.ok(shot.every(Number.isFinite));

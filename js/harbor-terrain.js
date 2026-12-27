@@ -371,7 +371,12 @@ function terrain(c,s,visible,relief=false){
       pool(c,x+1,y-h*.05,w*.48,h*.13,"#02081cc7");
     }
     if(w>32)pool(c,x,y-h*.09,w*.51,h*.16,ridge?"#0812246b":"#081224ae");
-    if(!s.ferns.has(object))paint(c,atlas,id,x,y+(stone?h*.09:ridge?h*.045:0),w,h,flip);
+    if(!s.ferns.has(object)){
+      const shadeRock=!relief&&(stone||ridge);
+      if(shadeRock){c.save();c.filter="brightness(70%)"}
+      paint(c,atlas,id,x,y+(stone?h*.09:ridge?h*.045:0),w,h,flip);
+      if(shadeRock)c.restore();
+    }
   }
   c.globalAlpha=relief?.36:.76;
   for(const tuft of s.tussocks){

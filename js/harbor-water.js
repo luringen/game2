@@ -26,7 +26,7 @@ let ripples;
 export function outerTide(c,s,t,l,u,w,h,visible,relief=false){
   // WebGL covers the chart with the painted sea and animated wakes.
   // Leave just a matching deep-water underlay outside the chart bounds.
-  c.fillStyle=relief?"#01141b":"#031528";c.fillRect(l,u,w,h);
+  c.fillStyle="#011115";c.fillRect(l,u,w,h);
   if(relief)return;
   if(l>132&&u>132&&l+w<s.width-132&&u+h<s.height-132)return;
   ripples??=wavelet();
@@ -41,14 +41,14 @@ export function outerTide(c,s,t,l,u,w,h,visible,relief=false){
     pen.lineJoin="round";
     for(let i=55;i>0;i--){
       const k=(1-i/56)**2.4;
-      pen.strokeStyle=`rgb(${3+21*k},${21+164*k},${40+170*k})`;
+      pen.strokeStyle=`rgb(${1+16*k},${17+115*k},${21+126*k})`;
       pen.lineWidth=i*4;pen.stroke(s.woods);
     }
   }
   c.drawImage(s.sea,0,0);
   c.globalCompositeOperation="lighter";
   for(let j=0;j<2;j++){
-    c.save();c.globalAlpha=j?.24:.42;
+    c.save();c.globalAlpha=j?.16:.30;
     c.translate(sin(t*.19)*11,cos(t*.25)*6);
     c.scale(j?-.23:.36,j?.14:.18);
     c.translate((t*(j?-12:9))%960,(t*7)%512);
