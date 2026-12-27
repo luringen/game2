@@ -3,7 +3,7 @@ import {vertex} from "./quay-shaders.js";
 import {RISE} from "./quay-geometry.js";
 import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
-import {bindKit,addProps,shipBatches} from "./ship-materials.js";
+import {bindKit,bindFinishes,addProps,shipBatches} from "./ship-materials.js";
 import {matchDeck} from "./lobby-plan.js";
 import {makeBattery} from "./ship-battery.js";
 import {makeBloom} from "./ship-bloom.js";
@@ -14,7 +14,7 @@ function pipeline(gl,fragment,exposure,program){
   const loc=k=>gl.getUniformLocation(program,k);
   gl.useProgram(program);
   const names=["albedoMaps","colors","surfaceMaps","properties","brdfTable","depths","orm","cells",
-    "inlayAtlas",null,"slate",null,"shipLight","roomProbe","lampDepth"];
+    "inlayAtlas",null,"slate",null,"shipLight","roomProbe","lampDepth","cabinArt"];
   names.forEach((s,i)=>{if(s)gl.uniform1i(loc(s),i)});
   // Sampler arrays and 2D textures occupy distinct units in each program.
   if(fragment!==teakFragment){
@@ -23,7 +23,7 @@ function pipeline(gl,fragment,exposure,program){
   }
   gl.uniform1i(loc("lounge"),1);
   gl.uniform1f(loc("exposure"),exposure);
-  const quality=loc("loungeQuality");
+  const quality=loc("loungeQuality"),refit=loc("refit");
   const frame=["view","time","flash[0]","flashColor[0]"].map(loc);
   const lid=loc("lid"),opening=loc("vaultOpening"),emissive=loc("selfLit");
   const slots=["style","axis","tint","tile","factors","mapped","channels"].map(loc);
@@ -34,8 +34,9 @@ function pipeline(gl,fragment,exposure,program){
       gl.uniform4fv(loc("extent"),extent);
       gl.uniform4fv(loc("lights[0]"),lights);
     },
-    begin(x,y,w,h,t,positions,colors,pose,detail){
+    begin(x,y,w,h,t,positions,colors,pose,detail,refitted){
       gl.useProgram(program);
+      gl.uniform1i(refit,refitted);
       if(quality)gl.uniform1i(quality,detail);
       gl.uniform4f(frame[0],x,y,w,h);
       gl.uniform1f(frame[1],t);
@@ -64,7 +65,7 @@ export async function prepareShipPass(gl){
 }
 
 function makeShipPass(gl,kit,solid,deck,sea){
-  const setMaps=bindKit(gl,kit);
+  const setMaps=bindKit(gl,kit),finishes=bindFinishes(gl,kit.finishes);
   const lobbyGuns=kit.gun&&makeBattery(gl,kit.gun,RISE);
   const matchGuns=kit.matchGun&&makeBattery(gl,kit.matchGun,RISE,matchDeck.battery);
   const gunMaterial=kit.gun&&kit.library.materials.get(kit.gun.name);
@@ -110,30 +111,43 @@ function makeShipPass(gl,kit,solid,deck,sea){
       });
     },
     draw(x,y,w,h,t,positions,colors,clock,open,moored=false,detail=0){
+      const refitted=!duel&&!moored;
+      gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,finishes);
       gl.bindSampler(8,detail>=2?cloth:null);
       const pose=kit.vault(clock,open);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,lut);
       let current,previous;
       if(battery?.select(x-12,y-12,x+w+12,y+h+12,true)){
         current=solid;
-        solid.begin(x,y,w,h,t,positions,colors,pose,detail);
+        solid.begin(x,y,w,h,t,positions,colors,pose,detail,refitted);
         solid.set(gunMaterial);setMaps(gunMaterial.layer);
         battery.draw();
       }
-      for(const batch of batches){
+      const visible=b=>b.left<=x+w+12&&b.right>=x-12&&b.top<=y+h+12&&b.bottom>=y-12;
+      for(let i=0;i<batches.length;i++){
+        const batch=batches[i];
         if(moored&&batch.shader===sea)continue;
-        if(batch.left>x+w+12||batch.right<x-12||batch.top>y+h+12||batch.bottom<y-12)continue;
+        if(!visible(batch))continue;
         if(batch.shader!==current){
           current=batch.shader;
-          current.begin(x,y,w,h,t,positions,colors,pose,detail);
+          current.begin(x,y,w,h,t,positions,colors,pose,detail,refitted);
         }
         const m=batch.material;
         if(m&&m!==previous){
           current.set(m);setMaps(m.layer);previous=m;
         }
-        gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,4*batch.start);
+        // Adjacent visible zones share one sorted index buffer. Combine
+        // their ranges without rebuilding a draw list or submitting gaps.
+        let count=batch.count;
+        if(refitted&&m)while(i+1<batches.length){
+          const next=batches[i+1];
+          if(next.material!==m||!visible(next))break;
+          count+=next.count;
+          i++;
+        }
+        gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*batch.start);
       }
-      sparks.draw(x,y,w,h,t,pose);
+      sparks.draw(x,y,w,h,t,pose,refitted);
       gl.bindSampler(8,null);
       bloom(x,y,w,h,moored,positions,detail);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);

@@ -35,19 +35,31 @@ function frame(f,z,relief=0){
   return [x-(x-2800)*.087*t*t,y-(y-axis)*.099*t*t,z];
 }
 const phase=arc=>(arc-midship)/pitch;
-export function shipSea({quad}){
+export function shipSea({quad},project=0){
   alongRail((a,b,len,arc)=>{
     // Carry foam to the projected far lip where the deck hides the sea.
     const inset=f=>Math.max(0,(f(0,0)[1]-f(1,0)[1])*
       ((28-waterZ)*.86+frame(f,waterZ)[1]-f(39,0)[1]));
-    const u=inset(a),v=inset(b);
+    // The end-on view hides more water than the broadside. Project the
+    // flared belly and the lip onto the same ray as the sea, then find
+    // the outermost silhouette along the interpolated station normal.
+    function hidden(f){
+      if(!project)return inset(f);
+      const wet=frame(f,waterZ),rail=f(0,0),out=f(1,0);
+      const n=[out[0]-rail[0],out[1]-rail[1]];
+      const overhang=p=>(p[0]-wet[0])*n[0]+(p[1]-wet[1]-project*(p[2]-waterZ))*n[1];
+      let d=Math.max(0,overhang(f(40,28)));
+      for(const z of [-83,-180,-276,-374,-474,-574])d=Math.max(d,overhang(frame(f,z,4)));
+      return d/(n[0]*n[0]+n[1]*n[1]);
+    }
+    const u=hidden(a),v=hidden(b);
     const i=phase(arc),j=phase(arc+len);
     quad(frame(a,waterZ),frame(b,waterZ),b(8240,waterZ),a(8240,waterZ),
       0xffffff,22,[[i,-u],[j,-v],[j,8200-v],[i,8200-u]]);
   });
 }
 
-function broadside({quad,tube,line}){
+function broadside({quad,tube,line},refit){
   // Use the same interpolated frames for planks, ribs and window reveals.
   const spans=[];
   alongRail((a,b,len,arc)=>spans.push({a,b,len,arc}));
@@ -113,6 +125,18 @@ function broadside({quad,tube,line}){
       const a=u*53/68,b=v*53/68;
       quad(p(a,arch(a,53),-13),p(b,arch(b,53),-13),p(b,-324,-13),p(a,-324,-13),0xffad43,3,[[a,0],[b,0],[b,1],[a,1]]);
     }
+    if(refit){
+      // Carved keystones and gilded knees flank each recessed light.
+      for(const sign of sides){
+        const at=t=>p(sign*(82+30*t+14*sin(t*tau)), -244+60*t+14*cos(t*tau),14);
+        for(let i=0;i<12;i++)line(at(i/12),at((i+1)/12),3.7,brass);
+        line(p(sign*76,-241,13),p(sign*76,-319,13),3,gold);
+        line(p(sign*67,-332,3),p(sign*44,-360,7),6,brass);
+      }
+      tube(p(0,-184,13),p(0,-184,31),17,11,brass,metal,8);
+      tube(p(0,-184,31),p(0,-184,38),9,4,teal,metal,6);
+      for(const z of [-365,-374])line(p(-173,z,6),p(173,z,6),z===-365?5:1.9,brass);
+    }
     for(const z of [-243,-281])line(p(-57,z,0),p(57,z,0),3.7,iron);
     for(const u of [-18,18])line(p(u,-202,1),p(u,-313,-5),3.6,iron);
     for(const [z,d,h,e,c] of [[-315,-14,-315,7,brass],[-315,7,-325,7,brass],[-325,7,-332,2,iron]]){
@@ -172,7 +196,8 @@ export function shipHull(mesh,kind){
     }
     step-=len;
   });
-  broadside(mesh);
+  const refit=kind==="hub";
+  broadside(mesh,refit);
   // Space posts by arc length. Nested ropes close the last span at the stern.
   mesh.section("gunwale");
   const spacing=length/(Math.round(length/338)*2);
@@ -189,7 +214,11 @@ export function shipHull(mesh,kind){
         [z-9,16,18,3,brass],[z-6,20,20,5,iron],[z-1,20,18,2,gold]]){
         column(x,y,h,r,s,d,c,c===oak?wood:metal,8);
       }
-      if(lit)lamp(x,y,z+1,1.12);
+      if(refit&&!lit){
+        column(x,y,z+1,15,12,8,iron,metal,8);
+        column(x,y,z+9,13,15,4,brass,metal,8);
+        column(x,y,z+13,14,0,23,gold,metal,8);
+      }else if(lit)lamp(x,y,z+1,refit?1.32:1.12);
       else column(x,y,z+1,10,5,6,brass);
       posts.push([x,y,z-8]);
     }
@@ -201,7 +230,7 @@ export function shipHull(mesh,kind){
     rope(a,b,13,3.8,0x966331);
     rope([a[0],a[1],a[2]-16],[b[0],b[1],b[2]-16],9,2,0x644226);
   }
-  rigShip(mesh,Math.max(...shipRail.map(p=>p.x)),axis);
+  rigShip(mesh,Math.max(...shipRail.map(p=>p.x)),axis,refit);
   mesh.section("hatch");
   if(kind!=="deck")for(const s of sides){
     grate(mesh,610,axis+s*496);

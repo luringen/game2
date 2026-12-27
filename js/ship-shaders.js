@@ -1,5 +1,6 @@
 import {worldHeader} from "./quay-shaders.js";
 import {shipEffects} from "./lounge-shaders.js";
+import {joinery,wake,upholstery} from "./lounge-finish.js";
 import {pbr} from "./pbr-shading.js";
 
 import {nightLights,conductor} from "./ship-radiance.js";
@@ -18,15 +19,14 @@ float roomAO(vec2 p){
   return mix(contact,1.,smoothstep(.489,.499,edge));
 }
 `;
-const shipLight=contactLight+nightLights;
+const shipLight=contactLight+nightLights+upholstery;
 
 // One submission for the continuous hull fan. The 2K tile's native scale
 // and derivative footprint are fixed in the world, even across doorways.
-export const teakFragment=worldHeader+pbr+shipLight+`
+export const teakFragment=worldHeader+pbr+shipLight+joinery+`
 uniform highp sampler2DArray colors,properties,orm;
 uniform vec4 lid;
-void main(){
-  vec2 p=pos.xy;
+Surface teak(vec2 p){
   vec3 uvw=vec3(p/vec2(932.,819.),0.);
   // Hardware converts SRGB8 to linear exactly once. Both data arrays use RGBA8.
   // Keep the 2K grain legible after the world canvas is resampled by the HUD.
@@ -37,7 +37,13 @@ void main(){
   // normal's positive bitangent therefore points towards negative world Y.
   const mat3 tbn=mat3(1.,0.,0., 0.,-1.,0., 0.,0.,1.);
   vec3 normal=normalize(tbn*(2.*textureGrad(properties,uvw,du,dv).rgb-1.));
-  Surface m=Surface(albedo,normal,max(.085,packedData.g),packedData.b,packedData.r);
+  return Surface(albedo,normal,max(.085,packedData.g),packedData.b,packedData.r);
+}
+void main(){
+  vec2 p=pos.xy;
+  Surface m;
+  if(refit)m=planking(p);
+  else m=teak(p);
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec2 st=(p-extent.xy)/extent.zw*.5+.5;
 
@@ -55,13 +61,29 @@ void main(){
     ao*=1.-.33*shade;
     sun*=1.-.87*shade;
   }
+  if(refit){
+    // Broad occlusion layer beneath the close contact map. Both are
+    // static and reuse the shadow bake, including the moving chest lid.
+    float broad=textureLod(shipLight,st,3.45).r;
+    float weight=occlusion*mix(.55,1.,broad)*mix(.49,1.,sun);
+    vec3 fill=indirect(m,eye)*ao*vec3(.29,.418,.32);
+    fill+=direct(m,eye,sunDir(),vec3(.46,.51,.51)*gain_moon)*(.24+.76*sun);
+    fill+=direct(m,eye,normalize(vec3(-.2,-.91,.24)),vec3(.2,.41,.39))*occlusion;
+    fill+=accents(m,eye)*mix(.15,1.,ao);
+    fill*=mix(.45,1.,weight);
+    fill+=nearby(m,eye,ao,3.32)*mix(.52,1.,occlusion)+shotLight(m,eye,p);
+    fill*=furnitureShade(p);
+    outColor=finishPBR(fill+cabinAir(p));
+    return;
+  }
+  vec3 albedo=m.color,normal=m.n;
   // Moonlit grain and clearcoat retain the authored microstructure. Use
   // the full warm albedo under firelight and cooler diffuse at night.
   m.color=mix(albedo,vec3(dot(albedo,vec3(.31,.53,.16))),loungeQuality>=2?.51:.68);
   if(loungeQuality>=2){
     // Cool the lacquer away from the lamps. Grain remains warm where
     // the lantern pass below restores the original linear wood colour.
-    m.color*=vec3(.72,.85,1.08)*mix(.87,1.06,packedData.r);
+    m.color*=vec3(.72,.85,1.08)*mix(.87,1.06,m.ao);
     m.n=normalize(normal*vec3(1.19,1.19,1.));
     m.rough=clamp(m.rough+.048,.22,.93);
   }
@@ -115,7 +137,16 @@ Surface surface(vec3 n){
   Surface m=Surface(color,n,factors.x,factors.y,1.);
   float grain=lace(st*vec2(171.,147.))-.5;
   vec2 slope=vec2(0.);
-  if(style==1){
+  if(refit&&style==1){
+    // Reflect alternate runs to hide the longitudinal join at beam ends.
+    vec2 g=st*vec2(.73,.251);
+    vec2 q=.012+.976*(1.-abs(mod(g,2.)-1.));
+    vec3 oak=texture(cabinArt,vec3(q,0.)).rgb;
+    float l=sqrt(dot(oak,vec3(.38,.48,.14)));
+    m.color=mix(color,oak,.55)*(.42+1.06*base.r)*(.54+1.28*l);
+    slope=clamp(vec2(dFdx(l),dFdy(l))*.84,vec2(-.14),vec2(.14));
+    m.rough=clamp(.65-.24*l+.07*grain,.32,.78);
+  }else if(style==1){
     vec2 fiber=st*vec2(4.,24.);
     float warp=lace(fiber*vec2(.45,.32))+.15*lace(fiber*.91);
     fiber.y+=2.6*warp+.11*sin(5.*fiber.x);
@@ -131,6 +162,15 @@ Surface surface(vec3 n){
     m.color*=.70+.49*base.r+.21*grain;
     m.rough+=.12*grain+.08*etch;
     slope=vec2(etch,grain)*.079;
+    if(refit&&pos.z<3.&&kind==1){
+      m.color=mix(m.color,paint,.56)*.78;
+      m.rough=.52;
+    }
+    if(refit&&m.color.r>1.3*m.color.g){
+      float tarnish=smoothstep(.57,.84,wear+.18*grain);
+      m.color=mix(m.color*vec3(1.17,1.04,.72),vec3(.04,.081,.054),.57*tarnish);
+      m.rough=clamp(m.rough+.12*tarnish,.27,.68);
+    }
     if(style==13){
       float oxide=smoothstep(.57,.84,wear+.18*grain);
       m.color=mix(paint*1.36,vec3(.026,.11,.095),.51*oxide);
@@ -152,7 +192,17 @@ Surface surface(vec3 n){
     float seam=1.-smoothstep(.0,.024+fwidth(stitch.x),abs(fract(stitch.x+.5)-.5));
     float fold=sin(uv.x*38.+4.*uv.y+1.6*grain)*.035+grain*.19;
     float dye=lace(stitch*vec2(2.,7.))*.19+lace(stitch*vec2(16.,62.))*.14;
-    m.color=mix(hue_burgundy*(.72+dye+fold),hue_gold*2.35,gold);
+    m.color=mix((refit?vec3(.006,.068,.054):hue_burgundy)*(.72+dye+fold),hue_gold*2.35,gold);
+    if(refit){
+      // Embroider a carved wave border on the moving lower hem.
+      vec2 thread=vec2(uv.x*(kind==25?6.:1.),(uv.y-.843)*7.);
+      vec2 at=vec2(.01+.98*fract(thread.x),.267+.21*clamp(thread.y,0.,1.));
+      vec3 edge=texture(cabinArt,vec3(at,2.)).rgb;
+      float band=smoothstep(.0,.08,thread.y)*(1.-smoothstep(.92,1.,thread.y));
+      m.color=mix(m.color,edge*.81,band*.85*(1.-gold));
+      float ridge=sin(uv.x*54.+sin(uv.y*5.)*1.6)+.61*sin(uv.x*94.-uv.y*3.);
+      m.color*=.83+.18*ridge+.18*gold;
+    }
     float lap=uv.x*52.+sin(uv.y*4.+2.*uv.x)*2.1;
     float crease=sin(lap+sin(uv.x*15.+uv.y*3.))*.075+.043*cos(lap*2.7);
     m.color*=(.96-.19*seam+crease+.085*grain)*(.69+.31*smoothstep(0.,.26,uv.y));
@@ -162,9 +212,22 @@ Surface surface(vec3 n){
   }else if(style==4){
     vec2 atlas=(vec2(1901.,1.)+uv*vec2(146.,346.))/2048.;
     vec3 dye=decodeSRGB(texture(inlayAtlas,atlas).rgb);
-    m.color=dye*vec3(1.47,.65,.53)*(.93+.15*grain);
+    m.color=(refit?mix(dye.r*vec3(.053,.42,.33),dye,smoothstep(.02,.19,dye.g)):dye*vec3(1.47,.65,.53))*(.93+.15*grain);
     m.metal=.44*smoothstep(.13,.5,dye.r);
     m.rough-=.3*m.metal;
+  }else if(refit&&style==5){
+    // Rug UVs occupy the unit square. A separate range indexes joinery
+    // bands on the same batched material without touching the old atlas.
+    bool relief=uv.x>1.5;
+    vec3 dye=texture(cabinArt,vec3(relief?uv-vec2(2.,0.):uv,relief?2.:1.)).rgb;
+    float thread=smoothstep(.032,.19,dye.g);
+    if(!relief&&pos.x>2310.)dye=mix(dye.r*vec3(.057,.48,.43),dye,thread);
+    float h=sqrt(max(dye.r,dye.g));
+    if(relief&&pos.z<3.)dye*=vec3(.47,.44,.28);
+    m.color=dye*(relief?1.13:1.03)*(.96+.15*grain);
+    m.metal=thread*(relief?.56:.19);
+    m.rough=mix(relief?.59:.93,.39,thread);
+    slope=vec2(dFdx(h),dFdy(h))*(relief?1.35:.34)+.061*grain;
   }else if(style==5||style==11){
     vec3 pattern=decodeSRGB(texture(inlayAtlas,uv).rgb);
     float gilt=smoothstep(.14,.56,pattern.r);
@@ -187,6 +250,7 @@ Surface surface(vec3 n){
     m.color=paint*(1.05+.28*grain);
     slope=.075*vec2(grain,lace(pos.xz*.42)-.5);
   }else if(style==10){
+    if(refit)m.color=mix(vec3(.009,.051,.041),vec3(.019,.112,.087),lace(3.2*st));
     m.color*=vec3(.73,1.26,1.14)*(1.08+.36*grain);
     m.rough+=.16*grain;
     slope=.13*vec2(grain,lace(st*96.)-.5);
@@ -253,6 +317,7 @@ void main(){
   // Self-lit displays and volumetric effects supply their own radiance.
   if(style==15){
     vec3 content=kind==24?broadcast():kind==11?panes():kind==14?whirl():embers();
+    if(refit&&kind==24)content*=vec3(.77,.74,.62);
     if(kind==14){
       vec2 q=2.08*(uv-.5);
       float a=atan(q.y,q.x),t=time*gain_drift;
@@ -271,21 +336,27 @@ void main(){
   if(dot(n,eye)<0.)n=-n;
   Surface m=surface(n);
   float contact=roomAO(p),ao=m.ao*contact;
-  vec3 light=indirect(m,eye)*ao*vec3(.36,.43,.62);
-  vec3 key=direct(m,eye,sunDir(),vec3(.68,.68,1.34)*gain_moon);
+  vec3 light=indirect(m,eye)*ao*(refit?vec3(.36,.49,.38):vec3(.36,.43,.62));
+  vec3 key=direct(m,eye,sunDir(),(refit?vec3(.84,.9,.83):vec3(.68,.68,1.34))*gain_moon);
   light+=key*(.26+.74*shade(pos));
-  light+=direct(m,eye,normalize(vec3(-.71,.75,.49)),vec3(.37,.33,.68))*contact;
+  light+=direct(m,eye,normalize(vec3(-.71,.75,.49)),refit?vec3(.42,.52,.45):vec3(.37,.33,.68))*contact;
   light+=direct(m,eye,normalize(vec3(.28,.65,-.69)),vec3(.12,.19,.32))*ao;
   light+=nearby(m,eye,ao,.93)+accents(m,eye)*mix(.23,1.,ao)+shotLight(m,eye,p);
   if(m.metal>.3)light+=direct(m,eye,normalize(vec3(.26,-.77,1.)),vec3(.74,.67,.91))*m.metal*contact;
   // A cool edge catches the iron bindings and upper ridges of the spars.
   float edge=smoothstep(.48,.97,1.-dot(m.n,eye));
-  light+=gain_moon*vec3(.19,.28,.59)*edge*(.23+.6*m.metal);
+  light+=gain_moon*(refit?vec3(.102,.205,.185):vec3(.19,.28,.59))*edge*(.23+.6*m.metal);
   // Soft deck-side fill on the iron, brass, leather and sail embroidery.
   if(duelDeck&&pos.z>3.){
     light+=direct(m,eye,normalize(vec3(-.25,.48,.84)),vec3(1.34,.83,.4))*contact;
     light+=m.metal*edge*vec3(.3,.15,.043);
     if(kind==25)light+=m.color*vec3(.72,.41,.13);
+  }
+  if(refit){
+    if(style==3)light+=m.color*vec3(.24,.155,.05);
+    if(style==7&&pos.z>0.)light+=vec3(1.7,.98,.12);
+    if(style==10)light*=vec3(.85,1.12,.88);
+    if(pos.z>=0.&&pos.z<20.)light*=mix(.62,1.,contact);
   }
   light+=currents(m,eye);
   if(kind>=32&&abs(pos.x-vaultCenter.x)<160.){
@@ -318,9 +389,13 @@ void main(){
       light+=m.color*vec3(2.4,.91,.15)*exp(-dot(offset,offset)/8200.);
     }
   }
-  if(style==5)light*=mix(vec3(.53,.71,.87),vec3(1.),smoothstep(.007,.065,m.color.g));
+  if(refit&&style==5){
+    light+=m.color*vec3(.22,.19,.16)*contact;
+    if(pos.z<3.)light*=mix(.43,1.,contact)*mix(.66,1.,shade(pos))*furnitureShade(p);
+  }
+  if(!refit&&style==5)light*=mix(vec3(.53,.71,.87),vec3(1.),smoothstep(.007,.065,m.color.g));
   if(loungeQuality>=2){
-    if(style==5){
+    if(!refit&&style==5){
       float stitch=smoothstep(.01,.054,m.color.g);
       float thread=(1.-smoothstep(.013,.077,m.color.r))*smoothstep(.003,.052,m.color.g);
       light*=mix(vec3(.55,.63,.74),vec3(.61,.57,.60),stitch);
@@ -338,12 +413,16 @@ void main(){
 
 // Waves advect in world space. Shore distance affects foam and absorption,
 // while the shared probe and roughness determine the reflected sky.
-export const seaFragment=worldHeader+pbr+shipEffects+nightLights+`
+export const seaFragment=worldHeader+pbr+shipEffects+nightLights+wake+`
 uniform vec3 tint;
 uniform vec4 factors;
 void main(){
   vec2 p=pos.xy;
   float t=time;
+  if(refit){
+    outColor=finishPBR(hullWater(p-vec2(0.,rise*pos.z),max(0.,uv.y),uv.x));
+    return;
+  }
   vec2 q=p*vec2(.005,.010);
   // Filter subpixel wave detail with a stable world footprint. Keep the
   // advection and wavelengths independent of camera scale.

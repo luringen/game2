@@ -229,7 +229,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
   function upload(room,detail){
     const isDM=room.kind==="dm";
     const hub=room.kind==="hub"||room.kind==="deck";
-    let geometry=room.kind==="hub"&&firstHub?firstHub:buildQuay(wick,room);
+    let geometry=room.kind==="hub"&&!room.moored&&firstHub?firstHub:buildQuay(wick,room);
     firstHub=null;
     world.kraken=hub?krakenLayer(geometry.bowIndices?
       {...geometry,indices:geometry.bowIndices}:geometry):null;
@@ -264,13 +264,16 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
     // The lounge has a physical screen and uses its original full-res source.
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hub?images.at(-1):room.art);
     gl.generateMipmap(gl.TEXTURE_2D);
-    active=hub?room.kind:room.art;
+    active=room.moored?"moored":hub?room.kind:room.art;
     ready=false;
   }
   function render(g,c,x,y,w,h,room){
     if(gl.isContextLost())throw Error("World context lost");
     const ship=room.kind==="hub"||room.kind==="deck";
-    if(active!==(ship?room.kind:room.art))upload(room,g.detail);
+    // Campaign's flagship uses the original hull and cabin, including its
+    // own lamp positions. Rebuild shadow maps when crossing that boundary.
+    const moored=room.kind==="hub"&&!!g.port;
+    if(active!==(moored?"moored":ship?room.kind:room.art))upload(moored?{...room,moored}:room,g.detail);
     const lounge=room.kind==="hub";
     g.deckLamps=lights;
     const cap=lounge?[960,1366,2304,3328]:[960,1366,2048,2880];

@@ -88,10 +88,20 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
   function lamp(x,y,z,k=1){
     const part=(h,r,s,d,c,m)=>column(x,y,z+h*k,r*k,s*k,d*k,c,m,6);
     part(0,15,12,4,iron);part(4,12,10,2,gold);
-    part(6,9,10,22,0xffd06a,glass);
+    const lantern=room.kind==="hub"&&!room.moored;
+    if(lantern){
+      part(6,9,12,8,0xffba39,glass);
+      part(14,12,10,14,0xffe590,glass);
+      part(5,13,12,2,iron);
+      part(27,12,15,2,iron);
+    }else part(6,9,10,22,0xffd06a,glass);
     for(let i=0;i<6;i++){
       const p=add([x,y,z+6*k],sq((i+.5)*tau/6,10*k));
-      line(p,add(p,UP,22*k),1.25*k,brass);
+      if(lantern){
+        const edge=add([x,y,z+14*k],sq((i+.5)*tau/6,12.6*k));
+        line(p,edge,1.58*k,iron);
+        line(edge,add(p,UP,22*k),1.58*k,iron);
+      }else line(p,add(p,UP,22*k),1.25*k,brass);
     }
     part(28,14,14,2,gold);part(30,14,3,10,0x77431b);part(40,3,1,4,gold);
     // Cap ridges and a pivoting brass handle catch the light above the glass.
@@ -100,6 +110,7 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       line(base,[x+dir*5*k,y,z+47*k],k,brass);
       line([x+dir*5*k,y,z+47*k],[x,y,z+50*k],k,gold);
     }
+    if(lantern)part(31,15,10,5,iron);
     part(32,13,13,1.3,iron);part(36,8,7,1,gold);
     for(const s of sides)line([x-6*k,y+9*k,z+(16-s*10)*k],[x+6*k,y+9*k,z+(16+s*10)*k],.8*k,brass);
     lights.push([x,y,z+15*k,k]);
@@ -195,14 +206,15 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       figurehead(mesh);
       const bowEnd=indices.length;
       mesh.section(null);
-      furnishLounge(mesh,RISE,room.kind);
+      const layout=room.moored?"moored":room.kind;
+      furnishLounge(mesh,RISE,layout);
       mesh.section(null);
       const cabinEnd=indices.length;
       mesh.section("hull");
-      shipHull(mesh,room.kind);
+      shipHull(mesh,layout);
       mesh.section(null);
       const end=indices.length;
-      shipSea(mesh);
+      shipSea(mesh,layout==="hub"?RISE:0);
       return {...finish(end,end,end),bowEnd,cabinEnd,sections};
     }
     buildInterior(room,mesh);

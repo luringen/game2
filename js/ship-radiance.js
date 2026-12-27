@@ -21,7 +21,10 @@ const cannonLights=matchDeck.battery.map(fillAt);
 // Lights in deck coordinates. Local reflections use the same normals,
 // roughness and metalness as the key light and the environment probe.
 export const nightLights=chartAnchors+`
+uniform bool refit;
+uniform highp sampler2DArray cabinArt;
 uniform float vaultOpening;
+vec3 emerald(){return refit?vec3(.017,.41,.26):hue_violet;}
 const vec2 vaultCenter=vec2(${vaultX}.,${vaultY}.);
 float tidePulse(float seed){
   float t=time*gain_drift;
@@ -36,11 +39,25 @@ vec3 pool(Surface m,vec3 eye,vec3 source,float radius,vec3 power){
 }
 vec3 shoreHue(float id){
   float pick=sin(id*2.7+.6);
+  if(refit)return mix(vec3(.006,.17,.126),vec3(.41,.165,.045),smoothstep(-.55,.55,pick));
   return mix(hue_teal,hue_violet*1.23,smoothstep(-.55,.55,pick));
 }
 vec3 accents(Surface m,vec3 eye){
   float t=time*gain_drift;
   vec3 light=vec3(0.);
+  // Indirect glow below the eaves and ledges. Reuse the same four
+  // nearest lights as the direct pass without extra shadow map taps.
+  if(refit&&pos.z<=3.){
+    uvec4 lamps=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
+    float bounce=0.;
+    for(int j=0;j<4;j++){
+      int i=int(lamps[j])-1;if(i<0)break;
+      vec2 d=pos.xy-lights[i].xy;
+      float w=max(0.,1.-dot(d,d)/(235.*235.));
+      bounce+=w*w*w*lights[i].w;
+    }
+    light+=m.color*vec3(.39,.20,.052)*min(1.7,bounce);
+  }
   if(duelDeck&&pos.z>=0.&&(pos.y<260.||pos.y>950.)){
     vec3 key=pos.y<260.?(pos.x<2750.?${cannonLights[0]}:${freightLights[0]})
                        :(pos.x<2750.?${freightLights[1]}:${cannonLights[1]});
@@ -48,25 +65,27 @@ vec3 accents(Surface m,vec3 eye){
   }
   if(pos.x<850.&&abs(pos.y-vaultCenter.y)<360.){
     vec3 inside=vec3(vaultCenter,86.);
+    if(refit)light+=pool(m,eye,inside+vec3(83.,-112.,110.),368.,vec3(6.6,3.54,1.14));
     float spill=mix(3.3+3.1*vaultOpening,.16,smoothstep(.22,.7,m.metal));
     light+=pool(m,eye,inside+vec3(35.,0.,0.),206.,hue_teal*spill*tidePulse(1.7));
     light+=pool(m,eye,inside+vec3(-97.,66.,88.),285.,hue_gold*5.6);
     light+=pool(m,eye,inside+vec3(20.,-65.,77.),176.,vec3(2.2,1.14,.33)*vaultOpening);
   }
   if(pos.x<2700.&&pos.y<1100.){
+    if(refit)light+=pool(m,eye,vec3(2493.,350.,162.),226.,vec3(.12,3.75,1.72)*tidePulse(1.));
     vec3 hearth=vec3(1.,.345,.075)*gain_hearth*(1.+.037*sin(time*6.)+.04*sin(time*9.3));
     light+=pool(m,eye,vec3(1278.,359.+rearShift,79.),369.,hearth*6.);
-    light+=pool(m,eye,vec3(2300.,390.+rearShift,111.),335.,hue_teal*(gain_portal*14.*tidePulse(1.)));
-    light+=pool(m,eye,vec3(1510.,599.,183.),383.,hue_violet*1.12);
+    light+=pool(m,eye,vec3(2300.,390.+rearShift,111.),335.,hue_teal*(gain_portal*(refit?6.5:14.)*tidePulse(1.)));
+    light+=pool(m,eye,vec3(1510.,599.,183.),383.,emerald()*1.12);
   }
   vec3 chart=pos.x<2600.?loungeChart:rangeChart;
   if(chart.z>0.)light+=pool(m,eye,vec3(chart.xy,0.)+vec3(0.,4.,103.)*chart.z,245.*chart.z,
-              hue_teal*(gain_table*4.6*tidePulse(5.)));
+              hue_teal*(gain_table*(refit?2.2:4.6)*tidePulse(5.)));
   if(pos.x>4410.){
     light+=pool(m,eye,vec3(4820.,765.,121.),399.,hue_teal*gain_kraken*(pos.z<15.?22.:4.)*tidePulse(3.));
-    light+=pool(m,eye,vec3(4900.,540.,246.),347.,hue_violet*gain_kraken*4.4*tidePulse(6.));
+    light+=pool(m,eye,vec3(4900.,540.,246.),347.,emerald()*gain_kraken*4.4*tidePulse(6.));
     light+=pool(m,eye,vec3(5684.,960.,64.),442.,hue_teal*2.7*tidePulse(2.));
-    light+=pool(m,eye,vec3(5890.,596.,113.),406.,hue_violet*3.4*tidePulse(1.));
+    light+=pool(m,eye,vec3(5890.,596.,113.),406.,emerald()*3.4*tidePulse(1.));
   }
   // Alternate broad pools along the rails. Attenuation reaches zero well
   // before the cell boundaries, including where the bow turns inward.
@@ -80,8 +99,12 @@ vec3 accents(Surface m,vec3 eye){
     light+=pool(m,eye,vec3(x,y,104.),315.,hue*(gain_railPools*(duelDeck?3.328:10.4)*tidePulse(id)));
   }
   if(pos.x>2700.&&pos.x<4400.&&pos.z<240.){
+    if(refit){
+      vec3 side=vec3(3950.,pos.y<790.?338.:1280.,160.);
+      light+=pool(m,eye,side,420.,vec3(3.2,1.62,.49));
+    }
     light+=pool(m,eye,vec3(3770.,695.,195.),445.,hue_teal*.78);
-    light+=pool(m,eye,vec3(3110.,930.,147.),356.,hue_violet*.63);
+    light+=pool(m,eye,vec3(3110.,930.,147.),356.,emerald()*.63);
   }
   return light;
 }
@@ -95,6 +118,12 @@ float shaft(vec2 p,float width,float spread,float reach){
   return max(0.,1.-q*q)*smoothstep(0.,.09,p.y/reach)*(1.-smoothstep(.15,1.,p.y/reach));
 }
 vec3 cabinAir(vec2 p){
+  if(refit&&p.x>2680.&&p.x<4300.){
+    vec2 lane=p-vec2(3350.,-180.);
+    lane.x-=.33*lane.y;
+    float mist=.64+.18*sin(.015*lane.x+.15*time)+.18*sin(.033*lane.x-.26*time);
+    return vec3(.002,.012,.011)*gain_haze*mist*shaft(lane,195.,.13,1360.);
+  }
   if(p.x<930.||p.x>2660.||p.y<80.||p.y>1360.)return vec3(0.);
   vec2 q=(p-vec2(1800.,710.))/vec2(860.,655.);
   float air=max(0.,1.-dot(q,q));
@@ -103,7 +132,7 @@ vec3 cabinAir(vec2 p){
   heat.x+=heat.y*.22;
   float veil=.5+.3*sin(q.y*8.+sin(5.*q.x-.27*t)+t*.19)+.2*sin(8.*q.x-.32*t+q.y*2.);
   float fire=shaft(heat,37.,.27,412.)+.44*shaft(heat-vec2(44.,0.),12.,.11,352.);
-  return gain_haze*hue_indigo*(.133*air*air*veil)+
+  return gain_haze*(refit?vec3(.005,.031,.028):hue_indigo)*(.133*air*air*veil)+
     vec3(1.,.38,.086)*gain_shafts*gain_hearth*fire*.16*(.75+.25*veil);
 }
 `;
@@ -128,13 +157,13 @@ vec3 currents(Surface m,vec3 eye){
     float filigree=lace(pos.xy*.043+pos.z*.019)-.5;
     float strand=sin((d.x+d.y)*.065+filigree*2.+4.*m.n.z+path*.031);
     float line=smoothstep(.86,1.,strand);
-    vec3 hue=mix(hue_teal,hue_violet*1.45,smoothstep(-.4,.51,sin(.014*d.x+.019*d.z+.53*time)));
+    vec3 hue=mix(hue_teal,emerald()*1.45,smoothstep(-.4,.51,sin(.014*d.x+.019*d.z+.53*time)));
     energy=hue*(rim*(.17+.84*wave)+wave*line*.28+.033*wave);
   }
   if(pos.y< -282.&&kind!=22&&(kind<25||kind>27)&&pos.z>69.){
     float phase=pos.x+.54*pos.z;
     float wave=chargeBand(phase*.37,.85);
-    vec3 hue=mix(hue_teal,hue_violet,.5+.49*sin(phase*.012+time*.53));
+    vec3 hue=mix(hue_teal,emerald(),.5+.49*sin(phase*.012+time*.53));
     float line=style==3?.58:.039;
     energy+=hue*(line+.47*rim)*(.26+.74*wave)*smoothstep(69.,366.,pos.z);
   }
@@ -142,8 +171,8 @@ vec3 currents(Surface m,vec3 eye){
     vec4 carpet=duelDeck?${rug(matchDeck.rugs[0])}:${rug(cabin.rugs[0])};
     vec2 border=abs(pos.xy-carpet.xy)/carpet.zw;
     float corners=smoothstep(.62,.95,min(border.x,border.y));
-    energy+=hue_violet*corners*m.color.r*(.41+.41*chargeBand(pos.x+pos.y,1.));
+    if(!refit)energy+=hue_violet*corners*m.color.r*(.41+.41*chargeBand(pos.x+pos.y,1.));
   }
-  return energy*gain_charge;
+  return energy*gain_charge*(refit?.39:1.);
 }
 `;

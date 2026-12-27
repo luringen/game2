@@ -61,7 +61,7 @@ function canvas(mesh,kind,point,across,down){
   moving(0);
 }
 
-function mast(mesh,x,level,dir){
+function mast(mesh,x,level,dir,refit){
   const {column,tube,line,lamp,rope,section}=mesh;
   const y=railY(x)-73;
   section("pillar");
@@ -78,6 +78,21 @@ function mast(mesh,x,level,dir){
     }
   }
   column(x,y,level+374,30,1,46,brass,metal,12);
+  if(refit){
+    // Fluted lower mast, held by a toothed bronze shoe. All relief is
+    // seaward of the rail so the cannon approaches remain unobstructed.
+    for(let i=0;i<16;i++){
+      const angle=i*PI/16,at=(r,h)=>[x+r*cos(angle),y+r*sin(angle),h];
+      tube(at(95,58),at(77,106),11,7,oak,wood,6);
+      line(at(78,123),at(69,272),2.8,brass);
+      line(at(74,299),at(64,level-161),2.2,brass);
+    }
+    // A split swallowtail flies freely above the basket.
+    const tip=(u,v)=>[x+dir*(18+u*(356-100*sin(v*PI))),y+38*sin(u*8+v),
+      level+348-36*u-119*v+21*sin(u*9)];
+    canvas(mesh,26,tip,26,6);
+    for(const j of [0,1])line([x,y,level+348-119*j],tip(0,j),4,brass);
+  }
   // Tapered fighting top with radial knees and two guard rails.
   const rim=(i,r,z)=>[x+r*cos(tau*i/20),y+r*sin(tau*i/20),level+z];
   for(const [z,r,s,h,c] of [[-60,82,163,53,oak],[-11,168,173,10,iron],[-1,174,174,7,brass],[6,170,170,9,oak]]){
@@ -134,12 +149,12 @@ function mast(mesh,x,level,dir){
   return [x,y,level];
 }
 
-export function rigShip(mesh,nose,axis){
+export function rigShip(mesh,nose,axis,refit){
   const {rope,lamp,line,tube}=mesh;
   // Both decks share the original mast stations, independent of movable guns.
   const guns=cabin.ship.guns;
-  const [ax,ay,az]=mast(mesh,guns[0][0],659,-1);
-  const [fx,fy,fz]=mast(mesh,guns.at(-1)[0],786,1);
+  const [ax,ay,az]=mast(mesh,guns[0][0],659,-1,refit);
+  const [fx,fy,fz]=mast(mesh,guns.at(-1)[0],786,1,refit);
   const a=[ax,ay-92,az-53],b=[fx,fy-92,fz+7];
   spar(mesh,a,b,24,24,Array.from({length:17},(_,i)=>(i+.5)/17));
   rope([ax,ay,az+354],[fx,fy,fz+354],208,6);
@@ -155,6 +170,17 @@ export function rigShip(mesh,nose,axis){
       (z-13)*(1-v)+v*foot+curve*.94];
   };
   canvas(mesh,25,main,84,24);
+  if(refit){
+    // Footropes and brass reef points track the scalloped lower hem.
+    for(let j=0;j<4;j++){
+      const a=main(j/4,1),b=main((j+1)/4,1);
+      rope(a,b,37,2.4);
+      for(let i=0;i<8;i++){
+        const [x,y,z]=main(j/4+i/32,.978);
+        tube([x,y,z],[x,y+11,z],4,5,brass,metal,7);
+      }
+    }
+  }
   for(const u of [0,1]){
     const corner=main(u,1);
     rope(corner,[corner[0]+(u?75:-75),railY(corner[0])-24,50],11,3.8);

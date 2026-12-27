@@ -6,7 +6,7 @@ import {HUB_MAPS,REFIT_TV} from "./map.js";
 // Positive Z is up. Nothing in this mesh adds a movement obstacle.
 const {sin,cos,PI}=Math,tau=2*PI,sides=[-1,1];
 const stone=0,metal=1,wood=2,lumen=3,velvet=4,rug=7,enamel=8,flag=9,
-  bay=11,hide=13,gate=14,fire=15,bulb=16,gem=17,pine=18,wick=19,plasma=24;
+  bay=11,hide=13,gate=14,fire=15,bulb=16,gem=17,leaf=18,wick=19,plasma=24;
 const umber=0x613720,ebony=0x281821,iron=0x28232b,brass=0x956139,gold=0xe6a24d,
   slate=0x58505a,teal=0x134448,wine=0x521c39;
 const uv=[[0,0],[1,0],[1,1],[0,1]];
@@ -14,7 +14,7 @@ const blend=(a,b,t)=>a.map((p,i)=>p+t*(b[i]-p));
 const along=(p,h)=>[p[0],p[1],p[2]+h];
 
 export function furnishLounge(mesh,rise,kind){
-  const cabin=shipPlan(kind),deathmatch=kind==="deck",rearShift=cabin.rearShift??0;
+  const cabin=shipPlan(kind),deathmatch=kind==="deck",refit=kind==="hub",rearShift=cabin.rearShift??0;
   const {quad,block,line,tube,column,rope,lamp,lights,moving,section}=mesh;
   let seed=127;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -25,6 +25,19 @@ export function furnishLounge(mesh,rise,kind){
   function face(x,y,z,w,h,m,art=null,color=0xffffff){
     const map=art?uv.map(([u,v])=>[(art[0]+u*art[2])/2048,(art[1]+v*art[3])/2048]):uv;
     quad([x-w/2,y,z+h],[x+w/2,y,z+h],[x+w/2,y,z],[x-w/2,y,z],color,m,map);
+  }
+  // Offset U by two to distinguish carved panels from woven cloth in
+  // the existing rug batch. The bands match the four painted reliefs.
+  const relief=[[8,312],[332,612],[636,904],[931,1245]].map(([a,b])=>
+    [4108,2048*a/1254,2024,2048*(b-a)/1254]);
+  function cartouche(x,y,z,w,h,index){
+    block(x,y,z-4,w+10,9,h+8,ebony,wood,0,2);
+    face(x,y+5,z,w,h,rug,relief[index]);
+    for(const s of sides){
+      block(x,y+5,z+h*.5+s*h*.5-1.6,w+6,5,3.2,brass,metal,0,.8);
+      block(x+s*w/2,y+5,z,4,5,h,brass,metal,0,1);
+      for(const v of [4,h-4])ball(x+s*(w/2-5),y+7,z+v,2,1.3,2,gold,metal,6,3);
+    }
   }
   function ball(x,y,z,r,d,h,c,m=metal,n=9,rows=6){
     const point=(i,j)=>{
@@ -93,6 +106,17 @@ export function furnishLounge(mesh,rise,kind){
       column(x,y,z+v*r*2.35+3,r1,r1,1,brass,metal,16);
     }
     column(x,y,z+2.32*r,r*.88,r*.88,1,0x563222,wood,16);
+    if(refit){
+      for(const s of [-1,0,1]){
+        const a=s*r*.36,u=r*Math.sqrt(.71-(a/r)**2);
+        line([x-u,y+a,z+2.32*r+1],[x+u,y+a,z+2.32*r+1],.75,ebony,wood);
+      }
+      column(x-r*.35,y-r*.19,z+2.32*r+1,3.8,3,2,brass);
+      for(let j=0;j<9;j++){
+        const p=at(.78,j*PI/9);
+        tube(p,[x+(p[0]-x)*1.047,y+(p[1]-y)*1.047,p[2]],1.6,1.4,gold,metal,5);
+      }
+    }
   }
   function candle(x,y,z,h){
     for(const [a,r,s,l] of [[0,9,10,3],[3,9,4,4],[7,4,4,6],[13,4,8,2],[15,8,8,2]]){
@@ -147,15 +171,57 @@ export function furnishLounge(mesh,rise,kind){
   // Fixtures authored in the original back wall's local coordinates.
   // mesh.place translates the attached light sources along with the vertices.
   const atBackWall=build=>rearShift?mesh.place({x:0,y:rearShift},build):build();
+  if(refit){
+    // Gilt compass rose recessed into the deck beneath the vault.
+    const [x,y,w,h]=cabin.ship.vault,cx=x+w/2,cy=y+h/2;
+    const at=(a,r)=>[cx+r*cos(a),cy+r*sin(a),.78];
+    section("inlay");
+    for(let i=0;i<16;i++){
+      const a=i*PI/8;
+      for(const r of [157,169])scroll(t=>at(a+t*PI/8,r),4,1.36,brass);
+      line(at(a,157),at(a,169),1.44,gold);
+      if(i%2===0){
+        const point=at(a,i%4?146:211);
+        for(const s of sides)quad(at(a,98),at(a+s*.17,125),point,point,s>0?brass:0x68411f,metal);
+      }
+    }
+  }
   // The ship's continuous deck runs under the entire interior.
   section("rug");
   const [mainRug,practiceRug]=cabin.rugs;
-  paint(...mainRug,2,rug,[20,18,1860,1468]);
-  if(practiceRug){
+  const border=[6,6,2036,2036];
+  if(!refit)paint(...mainRug,2,rug,[20,18,1860,1468]);
+  else paint(mainRug[0]+37,mainRug[1]+60,mainRug[2]-74,mainRug[3]-120,2,rug,border);
+  if(practiceRug&&!refit){
     const [rx,ry,rw,rh]=practiceRug;
     mesh.place({x:rx+rw,y:ry,yaw:PI/2},()=>paint(0,0,rh,rw,2,rug,[20,18,1860,1468]));
     section("runner");
     paint(...cabin.runner,2,rug,[16,1518,1208,308]);
+  }else if(practiceRug){
+    const [rx,ry,rw,rh]=practiceRug;
+    paint(rx,ry+(rh-rw)/2,rw,rw,2,rug,border);
+    section("runner");
+    const [x,y,w,h]=cabin.runner;
+    paint(x,y,w,h,2,rug,relief[2]);
+    for(const s of sides){
+      const v=y+h/2+s*(h/2-2);
+      block(x+w/2,v,1.9,w,4,1.2,brass,metal);
+    }
+    // A brass sight on each end of the three practice lanes. All inlay
+    // stays flush with the walking plane, including beneath moving bots.
+    section("inlay");
+    for(const [cx,cy] of cabin.practiceBots){
+      const inwards=cy<700?1:-1;
+      for(let j=0;j<4;j++){
+        const a=j*PI/2;
+        scroll(t=>[cx+59*cos(a+.1+t*1.37),cy+59*sin(a+.1+t*1.37),.8],10,1.5,brass);
+        block(cx+59*cos(a),cy+59*sin(a),.3,7,7,1,gold,metal,PI/4);
+      }
+      for(const s of sides){
+        const y=cy+inwards*81;
+        line([cx,y,1],[cx+s*11,y-10*inwards,1],1.3,gold);
+      }
+    }
   }
   atBackWall(()=>{
   // Both the header and the sill stop at the two jambs of the open bay.
@@ -181,6 +247,24 @@ export function furnishLounge(mesh,rise,kind){
     block(rear,260,326,span,53,4,brass,metal);
     block(rear,246,21,span,13,12,0x8c512b,wood,0,2);
     block(rear,279,9,span,7,3,brass,metal,0,1);
+    if(refit){
+      // Framed panels below a continuous top plate. End each bay on a rib
+      // and leave the actual opening between the two practice jambs clear.
+      const bays=Math.ceil(span/228),pitch=span/bays;
+      for(let i=0;i<bays;i++){
+        const x=a+pitch*(i+.5);
+        cartouche(x,282,329,pitch-12,32,i%3===0?2:1);
+        for(const s of sides){
+          const u=x+s*(pitch*.5-6);
+          block(u,241,28,12,16,273,0x351e15,wood,0,2);
+          block(u,250,33,2,3,259,brass,metal);
+          line([u,254,270],[u-s*34,254,302],6,umber,wood);
+          line([u,258,271],[u-s*32,258,302],1.45,gold);
+        }
+        for(const z of [38,116])block(x,244,z,pitch-20,12,8,brass,metal,0,1.8);
+        cartouche(x,239,52,pitch-32,54,3);
+      }
+    }
     block(rear,243,302,span,19,22,0x643a20,wood,0,3);
     for(const z of [300,315])block(rear,253,z,span,4,4,brass,metal,0,1);
     section(null);
@@ -399,6 +483,19 @@ export function furnishLounge(mesh,rise,kind){
     for(const u of [-edge,edge])line([u,1,3],[u,1,height-3],.95,brass);
     for(const z of [2,height-2])line([-edge,1,z],[edge,1,z],.95,brass);
     block(0,2,3,17,1.6,1.8,0x58efe5,gem);
+    if(refit){
+      for(const s of sides){
+        block(s*edge,3,-4,13,16,height+9,0x4a2718,wood,0,2);
+        block(s*(edge-6),10,0,3.5,4,height,brass,metal,0,1);
+        for(const u of [0,height-10]){
+          block(s*edge,4,u,21,21,10,iron,metal,0,1.7);
+          ball(s*edge,15,u+5,3,2,3,gold,metal,6,3);
+        }
+        block(0,5,s===1?height-5:-1,w,9,7,brass,metal,0,1.3);
+      }
+      cartouche(0,7,height-2,w*.48,49,0);
+      for(const s of sides)cartouche(s*w*.37,7,height-2,w*.24,23,1);
+    }
   }
   for(const [x,y,w,h] of [cabin.quarter.display,cabin.range.display].filter(Boolean)){
     const center=x+w/2;
@@ -483,6 +580,10 @@ export function furnishLounge(mesh,rise,kind){
     scroll(t=>[fx+s*(96-11*t*cos(t*6)),329,156+10*t*sin(t*6)],14,1.7,brass);
   }
   block(fx,308,165,298,36,3,gold,metal,0,1);
+  if(refit){
+    cartouche(fx,250,238,254,53,3);
+    for(const s of sides)cartouche(fx+s*91,327,165,111,12,1);
+  }
   ball(fx,329,158,14,9,15,gold);
   for(const s of sides)for(let i=0;i<4;i++){
     scroll(t=>[fx+s*(6+i*3+t*(10+i*8)+4*sin(t*7)),335,152-(21-5*i)*t+4*sin(8*t+i)],11,t=>2.4-t*1.6,gold);
@@ -598,7 +699,7 @@ export function furnishLounge(mesh,rise,kind){
   for(const s of sides){
     scroll(t=>[px+s*(22+70*t),323,210-72*t*t],15,1.3,brass);
   }
-  for(const [x,c] of [[1472,0x32e6f4],[2162,0xba61ff]]){
+  for(const [x,c] of [[1472,0x32e6f4],[2162,refit?0x17c392:0xba61ff]]){
     column(x,336,0,23,19,42,iron);column(x,336,38,21,21,6,brass);
     for(const z of [3,8,34])column(x,336,z,22,22,2,brass);
     for(const d of sides)line([x+d*11,353,7],[x+d*10,352,34],1.2,gold);
@@ -745,6 +846,10 @@ export function furnishLounge(mesh,rise,kind){
         column(94*s,75*d,51,2,1.6,1.5,gold);
       }
     }
+    if(refit)for(const s of sides){
+      cartouche(s*65,83,22,83,18,1);
+      paint(s*95-13,-42,26,84,51.25,rug,relief[2]);
+    }
     ball(0,84,31,9,4,10,gold);ball(0,88,32,4,3,4,iron);
     column(0,0,51,68,68,3,gold,metal,60);
     for(let i=0;i<64;i++){
@@ -775,60 +880,103 @@ export function furnishLounge(mesh,rise,kind){
     }
   }
   if(deathmatch)return;
-  section("holiday");
-  // A tiered fir, individually drooping boughs, baubles and wrapped parcels.
-  const Xtree=2493,Ytree=335;
-  column(Xtree,Ytree,0,20,12,100,umber,wood);
-  const conifer=(a,z,d=0)=>{
-    const r=96-.312*z+d;
-    return [Xtree+cos(a)*r,Ytree+sin(a)*r,z];
-  };
-  for(let j=0;j<9;j++){
-    const z=42+j*28,r=96-.312*z;
-    column(Xtree,Ytree,z-15,r,r*.18,55,0x0e2d27,pine,21);
-    for(let i=0;i<32;i++){
-      const a=i*tau/32+j*1.83;
-      const b=conifer(a,z,rand()*13);
-      b[2]-=rand()*18;
-      const c=conifer(a+.1,z+29,-r*.48);
-      for(let f=0;f<6;f++){
-        const w=(.6+rand())*(1-j/12)*10;
-        const tip=blend(c,b,1-f*.126);
-        tip[2]+=rand()*9;
-        const r0=blend(c,b,.63-f*.117);
-        const p=t=>[r0[0]+sin(a)*w*t,r0[1]-cos(a)*w*t,r0[2]-5];
-        quad(p(-1),tip,p(1),r0,[0x1f5034,0x214433,0x15382b,0x38582d][f%4],pine);
+  if(refit)armillary();
+  else seasonalTree();
+  function armillary(){
+    section("furniture");
+    // Navigator's armillary, in the alcove on the right of the portal.
+    // Four inclined brass great circles cradle the suspended tide crystal.
+    const X=2493,Y=350;
+    for(const [z,r,s,h,c,m] of [[0,80,78,10,iron,metal],[10,75,72,5,gold,metal],
+      [15,70,62,38,umber,wood],[53,63,70,9,brass,metal],[62,69,67,6,iron,metal],
+      [68,66,33,12,teal,metal],[80,32,23,11,brass,metal],[91,28,16,10,gold,metal]]){
+      column(X,Y,z,r,s,h,c,m,24);
+    }
+    for(let i=0;i<16;i++){
+      const a=tau*i/16;
+      line([X+71*cos(a),Y+71*sin(a),15],[X+63*cos(a),Y+63*sin(a),53],2.6,brass);
+    }
+    const ring=(angle,tilt,r,t)=>{
+      const a=t*tau,u=cos(a)*r,v=sin(a)*r;
+      return [X+u*cos(angle)-v*sin(angle)*cos(tilt),
+        Y+u*sin(angle)+v*cos(angle)*cos(tilt),166+v*sin(tilt)];
+    };
+    for(const [a,b,r] of [[0,PI/2,80],[.74,1.19,71],[-.54,.38,85],[-1.28,1.05,64]]){
+      scroll(t=>ring(a,b,r,t),40,3.8,brass);
+      scroll(t=>ring(a,b,r-4,t),40,1.1,gold);
+      for(let i=0;i<24;i++)line(ring(a,b,r-3,i/24),ring(a,b,r+(i%6?3:9),i/24),1.6,gold);
+    }
+    for(const s of sides){
+      tube([X,Y,162],[X,Y,162+s*46],26,0,0x13ba89,gem,6);
+      for(let j=0;j<6;j++){
+        const a=j*PI/3;
+        line([X+26*cos(a),Y+26*sin(a),162],[X,Y,162+s*46],1.2,brass);
+      }
+      column(X+78*s,Y,17,9,6,149,iron,metal,9);
+      for(const z of [21,97,145,164])column(X+78*s,Y,z,10,10,5,brass);
+      ball(X+78*s,Y,168,10,10,10,gold);
+    }
+    ball(X,Y,246,9,9,11,brass);
+    column(X,Y,253,7,0,23,gold);
+    cartouche(X,Y+69,23,96,24,2);
+  }
+  // The moored Campaign ship retains the original decorations.
+  function seasonalTree(){
+    section("holiday");
+    // A tiered fir, individually drooping boughs, baubles and wrapped parcels.
+    const Xtree=2493,Ytree=335;
+    column(Xtree,Ytree,0,20,12,100,umber,wood);
+    const conifer=(a,z,d=0)=>{
+      const r=96-.312*z+d;
+      return [Xtree+cos(a)*r,Ytree+sin(a)*r,z];
+    };
+    for(let j=0;j<9;j++){
+      const z=42+j*28,r=96-.312*z;
+      column(Xtree,Ytree,z-15,r,r*.18,55,0x0e2d27,leaf,21);
+      for(let i=0;i<32;i++){
+        const a=i*tau/32+j*1.83;
+        const b=conifer(a,z,rand()*13);
+        b[2]-=rand()*18;
+        const c=conifer(a+.1,z+29,-r*.48);
+        for(let f=0;f<6;f++){
+          const w=(.6+rand())*(1-j/12)*10;
+          const tip=blend(c,b,1-f*.126);
+          tip[2]+=rand()*9;
+          const r0=blend(c,b,.63-f*.117);
+          const p=t=>[r0[0]+sin(a)*w*t,r0[1]-cos(a)*w*t,r0[2]-5];
+          quad(p(-1),tip,p(1),r0,[0x1f5034,0x214433,0x15382b,0x38582d][f%4],leaf);
+        }
       }
     }
-  }
-  const string=t=>conifer(t*7*tau,41+218*t+6*cos(t*7*tau),10);
-  scroll(string,199,1.3,brass);
-  for(let i=0;i<115;i++){
-    const p=string(i/115);
-    ball(...p,2.15,2.15,2.15,i%3?0xffdc86:0xffae51,bulb,6,4);
-    if(!(i%5))ball(...along(p,-6),1.2,1.3,1.7,0xffc156,bulb,6,4);
-  }
-  for(let j=0;j<4;j++){
-    const curl=t=>conifer(t*tau+.36*j,74+j*48+9*cos(t*tau*5),8);
-    scroll(curl,72,3.8,0x89251b,velvet);
-    scroll(t=>along(curl(t),3.7),72,1.1,brass);
-  }
-  for(let i=0;i<63;i++){
-    const p=conifer(i*2.39,42+194*rand(),rand()*10+6);
-    ball(...p,6,6,7,i%3?0xb32421:gold,metal,8,5);column(...along(p,6),2,2,3,brass);
-  }
-  for(let i=0;i<8;i++){
-    const a=PI*i/4,r=i%2?12:22;
-    tube([Xtree,Ytree+8,274],[Xtree+r*cos(a),Ytree+8,274+1.25*r*sin(a)],5,.2,0xffce56,bulb);
-  }
-  for(let i=0;i<20;i++){
-    const t=-.48+(i%13)*.342+(i>=13?.2:0),z=i>=13?31:0;
-    const x=Xtree+(i>=13?66:92)*cos(t)+rand()*13,y=Ytree+(i>=13?69:90)*sin(t)+rand()*18-8;
-    const w=20+rand()*19,h=i>=13?w*(.53+rand()*.63):21+rand()*15;
-    block(x,y,z,w,w,h,[wine,0x21524a,0x941b19,0x4c2854,0xab5924][i%5],velvet,t,1.5);
-    block(x,y,z+h,w+2,w+2,5,[0x87262e,0x126455,0xb63b1c,0x6a2967,0x984625][i%5],velvet,t,1.3);
-    for(const a of [t,t+PI/2])block(x,y,z,w+3,4,h+6,gold,metal,a,1);
-    for(const s of sides)scroll(t=>[x+s*(5-5*cos(t*tau)),y+sin(t*tau)*2,z+h+8+sin(t*tau)*3],9,1.3,gold);
+    const string=t=>conifer(t*7*tau,41+218*t+6*cos(t*7*tau),10);
+    scroll(string,199,1.3,brass);
+    for(let i=0;i<115;i++){
+      const p=string(i/115);
+      ball(...p,2.15,2.15,2.15,i%3?0xffdc86:0xffae51,bulb,6,4);
+      if(!(i%5))ball(...along(p,-6),1.2,1.3,1.7,0xffc156,bulb,6,4);
+    }
+    for(let j=0;j<4;j++){
+      const curl=t=>conifer(t*tau+.36*j,74+j*48+9*cos(t*tau*5),8);
+      scroll(curl,72,3.8,0x89251b,velvet);
+      scroll(t=>along(curl(t),3.7),72,1.1,brass);
+    }
+    for(let i=0;i<63;i++){
+      const p=conifer(i*2.39,42+194*rand(),rand()*10+6);
+      ball(...p,6,6,7,i%3?0xb32421:gold,metal,8,5);column(...along(p,6),2,2,3,brass);
+    }
+    for(let i=0;i<8;i++){
+      const a=PI*i/4,r=i%2?12:22;
+      tube([Xtree,Ytree+8,274],[Xtree+r*cos(a),Ytree+8,274+1.25*r*sin(a)],5,.2,0xffce56,bulb);
+    }
+    for(let i=0;i<20;i++){
+      const t=-.48+(i%13)*.342+(i>=13?.2:0),z=i>=13?31:0;
+      const x=Xtree+(i>=13?66:92)*cos(t)+rand()*13,y=Ytree+(i>=13?69:90)*sin(t)+rand()*18-8;
+      const w=20+rand()*19,h=i>=13?w*(.53+rand()*.63):21+rand()*15;
+      block(x,y,z,w,w,h,[wine,0x21524a,0x941b19,0x4c2854,0xab5924][i%5],velvet,t,1.5);
+      block(x,y,z+h,w+2,w+2,5,[0x87262e,0x126455,0xb63b1c,0x6a2967,0x984625][i%5],velvet,t,1.3);
+      for(const a of [t,t+PI/2])block(x,y,z,w+3,4,h+6,gold,metal,a,1);
+      for(const s of sides)scroll(t=>[x+s*(5-5*cos(t*tau)),y+sin(t*tau)*2,z+h+8+sin(t*tau)*3],9,1.3,gold);
+    }
   }
   lamp(2406,409,2,.77);
   // A pair of small brass-bound sea chests under the starboard flag.
@@ -842,54 +990,94 @@ export function furnishLounge(mesh,rise,kind){
     }
     block(...alongChest(0,12,13),6,2,10,gold,metal,a,1);
   }
-  // The two small trees are tucked into the blocked corners by the stern.
-  // Fewer tiers and bulbs for their smaller projected area.
-  for(const x of [1146,2520]){
-    const y=1198;
-    column(x,y,0,22,18,36,umber,wood,12);
-    column(x,y,24,21,21,4,brass);
-    const branch=(a,r,z)=>[x+r*cos(a),y+r*sin(a),z];
-    for(let i=0;i<6;i++){
-      const h=32+i*21,r=49-i*6.6;
-      column(x,y,h-4,r-4,2,46,0x0d3126,pine,17);
-      for(let j=0;j<20;j++){
-        const a=tau*j/20+i;
-        const tip=branch(a,r+8*rand(),h-10*rand());
-        const crown=branch(a,r*.38,h+26);
-        for(const s of sides)quad(tip,branch(a+.21*s,r*.83,h+3),crown,branch(a,r*.81,h+10),j%3?0x215034:0x364b2b,pine);
+  if(refit)lanternRail();
+  else evergreenRail();
+  function lanternRail(){
+    // Pair of fluted post lanterns and leather-bound logbooks on the old
+    // corner plinths. Their feet stay within the existing solid cutaways.
+    for(const x of [1146,2520]){
+      const y=1198;
+      pillar(x,y,104,53);
+      lamp(x,y,104,1.4);
+      for(const s of sides){
+        column(x+s*38,y,0,15,12,19,brass,metal,10);
+        column(x+s*38,y,19,12,16,5,gold,metal,10);
+        if(s>0)tome(x+s*38,y,24,36,49,.16*s,wine);
+        else for(let j=0;j<14;j++){
+          const a=2.4*j,r=16+rand()*22,h=14+rand()*26;
+          const blade=(t,d)=>{
+            const w=sin(PI*t);
+            return [x+s*38+r*t*cos(a)-d*7*w*sin(a),y+r*t*sin(a)+d*7*w*cos(a),
+              24+h*t+(.61*h-3*Math.abs(d))*w];
+          };
+          for(let i=0;i<4;i++)for(const d of sides){
+            const p=i/4,q=(i+1)/4;
+            quad(blade(p,0),blade(p,d),blade(q,d),blade(q,0),d>0?0x33603c:0x24432e,leaf);
+          }
+        }
       }
     }
-    const goldThread=t=>branch(tau*5*t,56-t*35,34+103*t+6*cos(tau*10*t));
-    scroll(goldThread,85,1.3,brass);
-    for(let j=0;j<48;j++){
-      const lit=j%3!==0;
-      const r=lit?2.2:4.7;
-      ball(...goldThread(j/48),r,r,r,lit?0xffcc66:0xbd1929,lit?bulb:metal,6,4);
-    }
-    for(let j=0;j<8;j++){
-      const a=PI*j/4,r=j%2?7:14;
-      tube([x,y,175],[x+r*cos(a),y,175+1.23*r*sin(a)],3.3,0,0xffcf61,bulb);
-    }
-    for(const s of sides){
-      const u=x+21*s;
-      block(u,y+26,0,26,22,21,s===1?wine:teal,velvet,0,1.3);
-      for(const a of [0,PI/2])block(u,y+26,0,27,3,22,brass,metal,a);
-    }
-    lights.push([x,y,148,.84]);
-  }
-  // Raised evergreen garlands on the south rail.
-  function garland(a,span){
-    const at=t=>[a+t*span,1283+27*sin(t*PI),48+5*sin(t*6*PI)];
-    scroll(at,28,5,0x1d492c,pine);
-    for(let j=1;j<27;j++){
-      const p=at(j/27);
-      for(const s of sides)tube(p,[p[0]-7,p[1]+s*9,p[2]+2],4,.5,0x234632,pine,5);
-      if(j%3===0)ball(...along(p,7),2.6,2.6,2.6,j%6?0xffbe52:0xb71e2a,j%6?bulb:metal,6,4);
+    // Carved cap rails, with dark timber between individual brass sleeves.
+    for(const [start,span] of intervals){
+      section("handrail");
+      paint(start+24,1261,span-48,43,35.9,rug,relief[1]);
+      for(const s of sides){
+        const x=start+span*.5+s*(span*.5-29);
+        block(x,1282,32,10,51,6,brass,metal,0,1.2);
+        column(x,1282,38,3,2,2,gold);
+      }
     }
   }
-  for(const [start,span] of intervals){
-    section("garland");
-    garland(start,span);
+  function evergreenRail(){
+    // The two small trees are tucked into the blocked corners by the stern.
+    // Fewer tiers and bulbs for their smaller projected area.
+    for(const x of [1146,2520]){
+      const y=1198;
+      column(x,y,0,22,18,36,umber,wood,12);
+      column(x,y,24,21,21,4,brass);
+      const branch=(a,r,z)=>[x+r*cos(a),y+r*sin(a),z];
+      for(let i=0;i<6;i++){
+        const h=32+i*21,r=49-i*6.6;
+        column(x,y,h-4,r-4,2,46,0x0d3126,leaf,17);
+        for(let j=0;j<20;j++){
+          const a=tau*j/20+i;
+          const tip=branch(a,r+8*rand(),h-10*rand());
+          const crown=branch(a,r*.38,h+26);
+          for(const s of sides)quad(tip,branch(a+.21*s,r*.83,h+3),crown,branch(a,r*.81,h+10),j%3?0x215034:0x364b2b,leaf);
+        }
+      }
+      const goldThread=t=>branch(tau*5*t,56-t*35,34+103*t+6*cos(tau*10*t));
+      scroll(goldThread,85,1.3,brass);
+      for(let j=0;j<48;j++){
+        const lit=j%3!==0;
+        const r=lit?2.2:4.7;
+        ball(...goldThread(j/48),r,r,r,lit?0xffcc66:0xbd1929,lit?bulb:metal,6,4);
+      }
+      for(let j=0;j<8;j++){
+        const a=PI*j/4,r=j%2?7:14;
+        tube([x,y,175],[x+r*cos(a),y,175+1.23*r*sin(a)],3.3,0,0xffcf61,bulb);
+      }
+      for(const s of sides){
+        const u=x+21*s;
+        block(u,y+26,0,26,22,21,s===1?wine:teal,velvet,0,1.3);
+        for(const a of [0,PI/2])block(u,y+26,0,27,3,22,brass,metal,a);
+      }
+      lights.push([x,y,148,.84]);
+    }
+    // Raised evergreen garlands on the south rail.
+    function garland(a,span){
+      const at=t=>[a+t*span,1283+27*sin(t*PI),48+5*sin(t*6*PI)];
+      scroll(at,28,5,0x1d492c,leaf);
+      for(let j=1;j<27;j++){
+        const p=at(j/27);
+        for(const s of sides)tube(p,[p[0]-7,p[1]+s*9,p[2]+2],4,.5,0x234632,leaf,5);
+        if(j%3===0)ball(...along(p,7),2.6,2.6,2.6,j%6?0xffbe52:0xb71e2a,j%6?bulb:metal,6,4);
+      }
+    }
+    for(const [start,span] of intervals){
+      section("garland");
+      garland(start,span);
+    }
   }
   section(null);
   // Coiled rope by the port bulkhead.

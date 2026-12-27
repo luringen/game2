@@ -104,10 +104,38 @@ async function reconstruct({src,size,cell}){
 }
 
 (async()=>{
-  const dir="img/harbor/",sources=process.argv[2];
+  const sources=process.argv[2],ship=process.argv[3]==="lounge";
+  const dir=ship?"img/ship/":"img/harbor/";
   if(!sources)throw Error("Pass the original material directory");
   const browser=await chromium.launch({channel:"chrome",headless:true});
   try{
+    // Repack only the two channels the ship samples. Avoid decoding the
+    // complete 4K Campaign terrain atlas when entering the lounge.
+    if(ship){
+      const page=await browser.newPage();
+      const sheets=["dockyard","rigging"].map(name=>
+        "data:image/webp;base64,"+fs.readFileSync("img/harbor/"+name+"-sr.webp").toString("base64"));
+      const water=await page.evaluate(async sheets=>{
+        const n=1536,canvas=document.createElement("canvas");
+        canvas.width=canvas.height=n;
+        const ctx=canvas.getContext("2d",{willReadFrequently:true});
+        ctx.imageSmoothingQuality="high";
+        const data=ctx.createImageData(n,n);
+        for(const [i,url] of sheets.entries()){
+          const image=new Image();image.src=url;await image.decode();
+          const [x,y,w]=i?[1032,1032,1008]:[0,2048,2048];
+          ctx.drawImage(image,x,y,w,w,0,0,n,n);
+          const pixels=ctx.getImageData(0,0,n,n).data;
+          for(let k=0;k<pixels.length;k+=4){
+            data.data[k+i]=pixels[k+1];data.data[k+3]=255;
+          }
+        }
+        ctx.putImageData(data,0,0);
+        return canvas.toDataURL("image/webp",.98);
+      },sheets);
+      fs.writeFileSync(dir+"wake.webp",Buffer.from(water.split(",")[1],"base64"));
+      await page.close();
+    }
     const newArt=["tidewatch","smugglers","standard"];
     const jobs={quarry:["flagstones","ashlar","cliff","moss"],dockyard:["timber","hull","sea","soil"],
       rigging:["trim"],windward:["foliage"]};
@@ -117,9 +145,9 @@ async function reconstruct({src,size,cell}){
                        "Corsair_Slate","Corsair_Grass","Emerald_Palms","Emerald_Reef","Corsair_Foundry"])
       jobs[name]=[name];
     // Supply a sheet name to rebuild one material without rewriting the rest.
-    const only=process.argv[3];
+    const only=ship?null:process.argv[3];
     if(only&&!Object.hasOwn(jobs,only))throw Error("Unknown sheet: "+only);
-    for(const [name,inputs] of Object.entries(jobs)){
+    for(const [name,inputs] of Object.entries(ship?{"night-oak":["night-oak"],mariner:["mariner"],gilt:["gilt"]}:jobs)){
       if(only&&only!==name)continue;
       const p=await browser.newPage();
       for(const [i,input] of inputs.entries()){

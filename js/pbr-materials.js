@@ -121,11 +121,11 @@ export function packLayer(m,pixels,count){
 }
 
 
-export function textureArray(gl,unit,width,height,srgb){
+export function textureArray(gl,unit,width,height,srgb,layers=1){
   const target=gl.TEXTURE_2D_ARRAY,texture=gl.createTexture();
   gl.activeTexture(gl.TEXTURE0+unit);
   gl.bindTexture(target,texture);
-  gl.texStorage3D(target,1+Math.floor(Math.log2(Math.max(width,height))),srgb?gl.SRGB8_ALPHA8:gl.RGBA8,width,height,1);
+  gl.texStorage3D(target,1+Math.floor(Math.log2(Math.max(width,height))),srgb?gl.SRGB8_ALPHA8:gl.RGBA8,width,height,layers);
   gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.REPEAT);
   gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.REPEAT);
   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);

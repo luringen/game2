@@ -76,7 +76,7 @@ for(const [kind,x,y,width,height] of [
     const blocked=(x,y)=>bases.some(b=>Math.hypot(x-b.x,y-b.y)<b.r+20);
     assert(blocked(4820,505)&&blocked(4910,502));
     assert(!blocked(4820,440)&&!blocked(4960,520),"rounded Kraken clearance");
-    assert(mesh.lights.length<=128);
+    assert(mesh.lights.length<=95,"keep the full-size lounge shadow maps");
     assert(mesh.vertices.every(Number.isFinite));
     assert(!blocked(559,670),"no round helm base");
     assert(blocks.some(b=>b.x===501&&b.y===566&&b.w===116&&b.h===208));
@@ -135,6 +135,22 @@ for(const [kind,x,y,width,height] of [
     assert(screen[1][0]-screen[0][0]>=600&&screen[2][1]-screen[0][1]>270,"full-height display");
     assert(blocks.some(b=>b.x===1510&&b.y+b.h===316&&b.w===620),"solid display");
     assert.equal(deck.length,4*shipRail.length);
+    // The flagship shares the hull footprint and displays, but must never
+    // inherit the new trim UVs when switching between Campaign and the hub.
+    const moored=buildQuay(null,{kind,moored:true});
+    for(const ship of [mesh,moored]){
+      let panels=0,deckIndex=0,displayIndex=0;
+      const v=ship.vertices;
+      for(let j=0;j<v.length;j+=stride){
+        const k=v[j+11];
+        if(k===7&&v[j+6]>=2)panels++;
+        if(k===5)assert.deepEqual([v[j],v[j+1],v[j+2]],deck[deckIndex++]);
+        if(k===24)assert.deepEqual([v[j],v[j+1]-RISE*v[j+2],v[j+6],v[j+7]],screen[displayIndex++]);
+      }
+      assert.equal(deckIndex,deck.length);
+      assert.equal(displayIndex,screen.length);
+      assert.equal(panels>0,ship===mesh,"carved reliefs only in lobby");
+    }
     assert.equal(mesh.indices.length-mesh.oceanStart,6*shipRail.length);
     assert(0<mesh.bowEnd&&mesh.bowEnd<mesh.cabinEnd);
     // The sea must touch the same lower edge at every hull station.

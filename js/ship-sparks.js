@@ -51,6 +51,7 @@ const vec2 vault=vec2(${vaultX}.,${vaultY}.);
 out vec2 st;
 out vec4 flux;
 `+atmosphere+`
+uniform bool refit;
 void project(vec2 p){
   gl_Position=vec4((p-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),-.999,1.);
 }
@@ -91,7 +92,7 @@ void main(){
   p+=vec2(-dir.y,dir.x)*(width*side+(arc*7.+5.*sin(seed+t))*taper);
   project(p);
   st=vec2(side,u);
-  flux=vec4(mix(hue_teal,hue_violet,b.z),gain_arcs*b.w*power*(.35+.65*taper));
+  flux=vec4(mix(hue_teal,!refit?hue_violet:vec3(.025,.7,.33),b.z),gain_arcs*(refit?.48:1.)*b.w*power*(.35+.65*taper));
 }`;
 
 // A single batch of soft quads. Lantern filaments use the actual mesh
@@ -112,7 +113,7 @@ void main(){
     p=l.xy-vec2(0.,l.z*${RISE});
     size=52.*l.w;
     float f=.94+.04*sin(5.*t+l.x)+.02*sin(8.7*t+l.y);
-    flux=vec4(1.,.31,.025,gain_lantern*f*(duelDeck?1.45:1.));
+    flux=vec4(1.,.31,.025,gain_lantern*f*(duelDeck?1.45:refit?.35:1.));
   }else{
     float id=float(i);
     float h=hash(id+8.),w=hash(id*1.17+2.);
@@ -136,12 +137,12 @@ void main(){
       power*=gain_hearth;
     }else if(i<147){
       p=vec2(1110.+w*1430.,300.+hash(id*.47)*912.-age*128.)+spin*22.;
-      hue=mix(hue_violet,hue_gold,h);
+      hue=mix(!refit?hue_violet:vec3(1.,.36,.042),hue_gold,h);
       power=.55;
     }else if(i<184){
       p=(i<165?vec2(1370.,-1060.):vec2(3890.,-1149.))+spin*(89.+91.*w);
       p.y-=age*170.;
-      hue=mix(hue_teal,hue_violet,h);
+      hue=mix(hue_teal,!refit?hue_violet:vec3(.05,.46,.18),h);
       power=.72;
     }else if(i<208){
       p=vec2(2780.+3080.*cos(6.283*w),401.+1970.*sin(6.283*w))+spin*64.;
@@ -197,6 +198,7 @@ export function makeSparks(gl){
     const p=link(gl,vs,fs);
     const [view,pixel,time,lights,path,lid,opening]=["view","pixel","time","lights[0]","path[0]","lid","opening"]
       .map(k=>gl.getUniformLocation(p,k));
+    const refit=gl.getUniformLocation(p,"refit");
     if(path){
       gl.useProgram(p);
       gl.uniform4fv(path,new Float32Array(arcs.flat()));
@@ -207,8 +209,9 @@ export function makeSparks(gl){
         gl.uniform1i(gl.getUniformLocation(p,"duelDeck"),duel);
         gl.uniform4fv(lights,values);
       },
-      draw(x,y,w,h,t,n,count,pose){
+      draw(x,y,w,h,t,n,count,pose,refitted){
         gl.useProgram(p);
+        gl.uniform1i(refit,refitted);
         gl.uniform4f(view,x,y,w,h);
         gl.uniform1f(pixel,w/gl.drawingBufferWidth);
         gl.uniform1f(time,t);
@@ -222,13 +225,13 @@ export function makeSparks(gl){
   let lamps=0;
   return {
     setup(values,duel){lamps=values.length/4;dust.setup(values,duel);bolts.setup(values,duel)},
-    draw(x,y,w,h,t,pose){
+    draw(x,y,w,h,t,pose,refitted){
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
-      bolts.draw(x,y,w,h,t,66,arcs.length,pose);
+      bolts.draw(x,y,w,h,t,66,arcs.length,pose,refitted);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(false);
-      dust.draw(x,y,w,h,t,4,count+lamps,pose);
+      dust.draw(x,y,w,h,t,4,count+lamps,pose,refitted);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }

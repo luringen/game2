@@ -14,14 +14,22 @@ export async function readKit(url=manifest){
     if(tile.width!==2048||tile.height!==2048)throw Error("Expected 2K teak "+k);
     return tile;
   }));
+  // Size the mip chain to the maximum projected size of the rug and trim.
+  // Lower-memory devices retain all four materials at half source resolution.
+  const size=globalThis.navigator?.deviceMemory<=4?1024:1536;
+  const cabinArt=Promise.all(["night-oak-sr","mariner-sr","gilt-sr","wake"].map(async name=>{
+    const blob=await (await readAsset(url,"ship/"+name+".webp")).blob();
+    return createImageBitmap(blob,{resizeWidth:size,resizeHeight:size,resizeQuality:"high",
+      colorSpaceConversion:"none",premultiplyAlpha:"none"});
+  }));
   const files=[...new Set(config.props.map(p=>p.file))];
-  const [tiles,entries]=await Promise.all([deck,Promise.all(files.map(async file=>
+  const [tiles,finishes,entries]=await Promise.all([deck,cabinArt,Promise.all(files.map(async file=>
     [file,await (await readAsset(url,file)).json()]
   ))]);
   const models=new Map(entries);
   const {gun,matchGun,props,vault}=mountProps(config.props,models);
   const library=await readLibrary(url,config.materials,models.values(),config.maxTextureSize);
-  return {tiles,library,props,gun,matchGun,vault,exposure:config.exposure};
+  return {tiles,finishes,library,props,gun,matchGun,vault,exposure:config.exposure};
 }
 
 export function mountProps(items,models){
@@ -67,6 +75,17 @@ export function bindDeck(gl,tiles){
     tile.close();
     gl.generateMipmap(target);
   }
+}
+
+export function bindFinishes(gl,tiles){
+  const n=tiles[0].width,target=gl.TEXTURE_2D_ARRAY;
+  const texture=textureArray(gl,15,n,n,true,tiles.length);
+  tiles.forEach((tile,i)=>{
+    gl.texSubImage3D(target,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+    tile.close();
+  });
+  gl.generateMipmap(target);
+  return texture;
 }
 
 export function bindKit(gl,kit){
