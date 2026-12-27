@@ -1,4 +1,4 @@
-import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck,awning,rushes} from "./forest-groves.js";
+import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck,awning,rushes,isSignalGrove} from "./forest-groves.js";
 
 const {cos,sin,PI}=Math;
 const iron=0x293342,brass=0xb88a4d,slate=0x67788a,stone=23,moss=22,metal=1,timber=2;
@@ -26,7 +26,7 @@ export function glowGrid(sources,w,h,S){
 
 // All placement is relative to existing cover. Mirrored lanes share clearance,
 // but the local stories differ between the four watches.
-export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lantern,crystals}){
+export function dressing({cx,cy,column,block,tube,line,rope,plant,ivy,lantern,crystals}){
   function vein(x,y,z,purple=false,k=1){
     const mat=purple?27:24;
     // Retain the purple mineral's own facets. Jade clusters use a
@@ -72,25 +72,6 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       tube(a(6*q,-4),a(7*q,0),1.85*k,0,0xd4a35e,metal,4);
     }
   }
-  // Surviving voussoirs follow a real arc. A gap on one side leaves a
-  // broken skyline, rather than suggesting an extra walkable entrance.
-  function brokenArch(x,y,z,q){
-    pier(x-13*q,y,z,24,-.05);
-    pier(x+13*q,y,z,12,.13,true);
-    const at=(a,r,t)=>[x-q*r*cos(a),y+t,z+24+r*sin(a)];
-    for(let i=0;i<6;i++){
-      const a=i*.313,b=a+.304,r=18-i*.39+(i%2);
-      const l=at(a,9,5),u=at(a,r,5),v=at(b,r,5),h=at(b,9,5);
-      const p=at(a,r,-5),w=at(b,r,-5),d=at(b,9,-5),e=at(a,9,-5);
-      quad(l,u,v,h,i%2?0x778698:0x5e7181,stone);
-      quad(u,p,w,v,0x758277,moss);
-      quad(h,d,e,l,0x45495b,stone);
-      quad(v,w,d,h,slate,stone);
-      line(l,h,.52,brass);
-    }
-    ivy(x-6*q,y+5.2,z+39,19);
-    plant(shrub,x-11*q,y+2,z+36,16,10);
-  }
   function moor(x,y,z,q){
     let tip;
     for(const [u,v,h] of [[-10,-1,18],[8,1,12],[16,-2,8]]){
@@ -126,8 +107,8 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       plant(shrub,x-sx*13,y+sy*30+6,1,19,12);
       plant(caps,x-sx*16,y-8,0,13,12);
     }else if(w>75){
-      // Inner captain's court. One surviving arch on the high ledge.
-      brokenArch(x+sx*15,y,27,sx);
+      // Keep the flag clear above the captain's parapet.
+      plant(fern,x+sx*(w/2-6),y+2,37.6,14,10);
       plant(banner,x-sx*16,front+2,21,30,37,sx<0);
       plant(port?snag:crate,x+sx*13,front+3,1,24,17,sy<0);
       plant(fern,x+sx*21,front+7,1,17,11);
@@ -179,7 +160,7 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       return;
     }
     if(kind==="grove"){
-      if(u>400&&v>380){
+      if(isSignalGrove(x-cx,y-cy)){
         // The landmark overlooking the split immediately outside spawn.
         pier(x+q*8,y+5,z-3,19,.08*q);
         lantern(x+q*8,y+5,z+18,.3);

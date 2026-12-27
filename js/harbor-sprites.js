@@ -4,7 +4,7 @@ const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
 export const coastSheets=["quarry","dockyard","rigging"];
-const terrainSheets=["Forest_Ground","cut-slate","ruin-cut","ruin-rock",...forestSheets];
+const terrainSheets=["Forest_Ground","cut-slate","ruin-cut",...forestSheets];
 const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward"]);
 const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
   "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard"];
@@ -273,7 +273,7 @@ export function surface(c,id,span){
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=atlas[["earth","Forest_Ground","Dense_Moss","cut-slate","ruin-rock","isle-moss"][id]][0];
+  const source=atlas[["earth","Forest_Ground","Dense_Moss","cut-slate","isle-moss"][id]][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -281,6 +281,6 @@ export function surface(c,id,span){
     ink.drawImage(...source,0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
-  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0,-12,11][id]).scaleSelf(span/size));
+  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0,11][id]).scaleSelf(span/size));
   return p;
 }

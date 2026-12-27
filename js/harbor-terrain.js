@@ -7,6 +7,7 @@ import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide} from "./harbor-water.js";
 import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
 import {terrainPlan,paintZones} from "./forest-paths.js";
+import {isSignalGrove} from "./forest-groves.js";
 
 const tau=Math.PI*2;
 const scenes=new WeakMap();
@@ -153,7 +154,7 @@ function plan(layout){
       }
       if(kind==="grove"){
         const id=(x-cx)*(y-cy)>0?0:1;
-        place(id,x,y+3,60,id?50:44,"cedars",side>0);
+        if(!isSignalGrove(x-cx,y-cy))place(id,x,y+3,60,id?50:44,"cedars",side>0);
         place(7,x+side*(w*.5+4),y+5,13,12,"greenwake");
       }else if(cliff&&Math.abs(x-cx)>200){
         if(end<0)place(4,x,y+22,56,81,"moongrove",side>0);
@@ -243,12 +244,12 @@ function plan(layout){
     scene.ready=packed();
     scene.preview=preview;
     const size=preview?1:2;
-    scene.textures=preview?["#393a32","#11251c","#26391d","#2e3934","#203333"]:
-      [176,91,69,142,128].map((span,i)=>surface(ctx,i,span));
+    scene.textures=preview?["#393a32","#11251c","#26391d","#2e3934"]:
+      [176,91,69,142].map((span,i)=>surface(ctx,i,span));
     scene.paths=canvas(scene.width*size,scene.height*size);
     const ink=scene.paths.getContext("2d");
     ink.scale(size,size);
-    for(const [key,i] of [["moss",2],["flags",2],["road",3],["roots",1],["reef",4]]){
+    for(const [key,i] of [["moss",2],["flags",2],["road",3],["roots",1]]){
       ink.fillStyle=scene.textures[i];
       ink.globalAlpha=key==="moss"?.58:1;
       ink.fill(scene.pathsPlan[key]);
@@ -586,13 +587,13 @@ function forestBase(s){
   // baking an unrelated path shape into the lighting of the new banks.
   const paths=canvas(w,h),ink=paths.getContext("2d");
   ink.fillStyle="#414441";
-  for(const key of ["moss","flags","road","reef"])ink.fill(s.pathsPlan[key]);
+  for(const key of ["moss","flags","road"])ink.fill(s.pathsPlan[key]);
   disc(ink,...s.center,207,"#414441",160);
   const shade=canvas(w,h),brush=shade.getContext("2d");
   brush.filter="blur(9px)";brush.drawImage(paths,0,0);
   const ground=canvas(w*2,h*2),pen=ground.getContext("2d");
   pen.scale(2,2);
-  terrain(pen,{...s,paths:shade,textures:[null,surface(pen,5,134)],objects:s.shore,ferns:new Set()},()=>true,true);
+  terrain(pen,{...s,paths:shade,textures:[null,surface(pen,4,134)],objects:s.shore,ferns:new Set()},()=>true,true);
   return {ground,zones};
 }
 

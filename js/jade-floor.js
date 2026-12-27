@@ -205,7 +205,6 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
                        .14*sin(dot(chart,vec2(-.047,.113)))+
                        .11*(grainy.a-.5)+.055*(fine.a-.5);
     float edge=zone.r-.46+undulation;
-    float ledge=(zone.b-.5)*2.-.55+.46*undulation;
     float clearing=zone.g+.26*undulation;
     float shade=clamp(.27+ground.g*3.1,.42,1.05);
     vec3 growth=vec3(.143,.19,.076)*(.56+.36*fine.a+.37*grainy.a);
@@ -231,7 +230,6 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     }
     float bank=edge+.24*(block.a-.8)+.026*(fine.a-.5);
     float built=smoothstep(-.022,.028,bank);
-    float shelf=0.;
     vec4 material=block;
     float seam=(1.-smoothstep(.21,.89,block.a))*smoothstep(.44,.8,grainy.a+.21*drift.a-.35*edge);
     vec3 rock=mix(cutColor*vec3(1.,1.035,.967),growth*1.1,seam*.58);
@@ -274,25 +272,11 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
       material=mix(relief,block,built);
       occlusion=mix(cavity,occlusion,built);
     }
-    // A few hand-drawn stone spurs break through the banks. Deflect the
-    // stratification with the contours, thinning it towards either end.
-    if(ledge>-.09){
-      vec2 rockUV=vec2(chart.x,chart.y+8.*sin(chart.x*.046+chart.y*.032)+
-        3.*sin(chart.x*.078)+4.*ledge)/vec2(148.,86.);
-      vec2 rx=dx/vec2(148.,86.),ry=dy/vec2(148.,86.);
-      vec3 vein=textureGrad(paving,vec3(rockUV,1.),rx,ry).rgb;
-      vec4 ridge=textureGrad(paving,vec3(rockUV,2.),rx,ry);
-      shelf=smoothstep(-.036,.036,ledge+.31*(ridge.a-.5));
-      rock=mix(rock,vein*vec3(1.02,.98,.89),shelf);
-      material=mix(material,ridge,shelf);
-      occlusion=mix(occlusion,.53+.42*ridge.a,shelf);
-      occlusion*=1.-.26*exp(-abs(ledge)*12.);
-    }
     float portal=1.-smoothstep(.16,.42,zone.b);
     albedo=mix(rock*shade,ground.rgb,portal);
     slope=(material.rg-128./255.)*.86;
     rough=clamp(material.b+.048,.71,.99);
-    ao=occlusion*(1.-.21*exp(-abs(bank)*18.)*(1.-shelf));
+    ao=occlusion*(1.-.21*exp(-abs(bank)*18.));
     // The four treasury aprons use closer fitted blocks of the same
     // slate. Blend back into the cut courses before the open entrances.
     vec2 yard=abs(chart)-home;

@@ -27,7 +27,7 @@ function pool(path,x,y,a,b,angle=0){
 }
 
 export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
-  const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),reef=new Path2D(),roots=new Path2D();
+  const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),roots=new Path2D();
   for(const [x,y,a,b,kind] of footings){
     if(kind==="base"||Math.hypot(x-cx,(y-cy)/.754)<179)continue;
     const skirt=kind==="grove"?15:kind==="ruin"?6:10;
@@ -78,35 +78,12 @@ export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
       draw(moss,[379,420,15],[399,403,41],[424,362,14]);
       draw(moss,[62,308,46],[108,301,28],[168,293,19]);
       draw(moss,[369,102,17],[437,79,44],[481,14,9]);
-      // The exposed strata run into specific roots and parapets. Keep
-      // their tips short at the side paths and away from the portal art.
-      if(north){
-        draw(reef,[46,431,0],[104,434,12],[150,440,10],[180,428,6],[221,429,0]);
-        draw(reef,[206,352,0],[245,358,8],[282,345,15],[320,350,10],[347,371,0]);
-        draw(reef,[426,342,0],[465,338,14],[534,350,24],[560,331,0]);
-        draw(reef,[263,89,0],[275,129,16],[326,137,9],[358,105,0]);
-      }else{
-        draw(reef,[56,383,0],[84,355,11],[126,354,19],[178,372,0]);
-        draw(reef,[228,427,0],[295,439,17],[354,418,7],[373,388,0]);
-        draw(reef,[412,294,0],[434,313,10],[470,305,21],[511,326,0]);
-        draw(reef,[159,143,0],[194,151,15],[238,128,14],[297,125,0]);
-      }
-      if(east){
-        draw(reef,[351,18,0],[402,50,12],[453,61,24],[524,54,0]);
-        draw(reef,[383,378,0],[423,395,17],[453,421,14],[464,454,0]);
-        draw(reef,[39,251,0],[77,274,16],[108,290,13],[142,273,0]);
-      }else{
-        draw(reef,[234,13,0],[260,34,11],[274,78,17],[310,96,0]);
-        draw(reef,[376,259,0],[359,267,19],[321,241,14],[306,201,0]);
-        draw(reef,[6,318,0],[43,325,12],[83,302,18],[131,309,0]);
-      }
     }
   }
-  return {road,flags,moss,reef,roots};
+  return {road,flags,moss,roots};
 }
 
-// RGB encodes the outline of each connected surface, never the material
-// itself. The negative half of the blue channel protects the portal art.
+// Red and green mark the banks. Blue protects the portal art.
 export function paintZones(c,plan,runes){
   const {width:w,height:h}=c.canvas;
   c.fillStyle="#000080";c.fillRect(0,0,w,h);
@@ -117,10 +94,7 @@ export function paintZones(c,plan,runes){
   c.fillStyle="#00d600";c.fill(plan.flags);
   c.globalCompositeOperation="source-over";
   c.fillStyle="#000080";c.fill(plan.roots);
-  c.globalCompositeOperation="lighter";
-  c.filter="blur(4px)";
-  c.fillStyle="#00007f";c.fill(plan.reef);
-  c.filter="none";c.globalCompositeOperation="source-over";
+  c.filter="none";
   for(const [x,y] of runes){
     const portal=new Path2D();
     pool(portal,x,y-5.5,31,19);

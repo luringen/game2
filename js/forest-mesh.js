@@ -2,7 +2,7 @@ import {buildQuay,RISE} from "./quay-geometry.js";
 import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-court.js";
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
-import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
+import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
 import {tidalGate,gateFrame} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
@@ -274,13 +274,14 @@ export function forestMesh(layout){
       const narrow=grove&&w<=40;
       if(!narrow)cliffFace(plant,slice,x+side*(w-span)*.36,y+d*.49,1.1,span,origin%3===0);
       if(grove){
-        const entry=Math.abs(x-cx)>400&&Math.abs(y-cy)>380;
-        const threshold=Math.abs(x-cx)<100&&Math.abs(y-cy)>400;
-        const variant=threshold?(side>0?2:0):Math.abs(origin+Math.round(y))%5;
-        const wind=threshold?-side:side*Math.sign(y-cy);
-        const headroom=Math.abs(x-cx)>200?1.05:.88;
-        growCedar(garden,peak,wind,variant,threshold?1.09:entry?.94:headroom+rand()*.16,
-          false,narrow?[x,y+d*.5]:null);
+        if(!isSignalGrove(x-cx,y-cy)){
+          const threshold=Math.abs(x-cx)<100&&Math.abs(y-cy)>400;
+          const variant=threshold?(side>0?2:0):Math.abs(origin+Math.round(y))%5;
+          const wind=threshold?-side:side*Math.sign(y-cy);
+          const headroom=Math.abs(x-cx)>200?1.05:.88;
+          growCedar(garden,peak,wind,variant,threshold?1.09:headroom+rand()*.16,
+            narrow?[x,y+d*.5]:null);
+        }
         plant(caps,x+side*(w*.5+4),y+5,0,13,12);
       }
       // Plant at a sampled fault or corner, leaving some rock uninterrupted.
@@ -477,14 +478,13 @@ export function forestMesh(layout){
           }
           if(headland){
             cliffFace(plant,4,cap[0]+side*13,cap[1]+13,3,38,side<0);
-            growCedar(garden,cap,side,0,1,true);
             shoreFern(plant,cap[0]+side*7,cap[1]+19,cap[2]+2,18,false,side<0);
             shoreFern(plant,cap[0]+side*19,cap[1]+12,cap[2]+2,12,true,side>0);
           }
           if(!clear&&Math.hypot(x-lastX,y-lastY)>38&&rand()<.84){
             const span=.7+rand()*.18,variant=Math.floor(5*rand());
             const side=rand()<.5?-1:1;
-            // The broad watch crown already covers this strip.
+            // Leave a clear backdrop for the four coastal signal flags.
             if(!atDock&&!(u>319&&v>506))growCedar(garden,cap,side,variant,span);
             lastX=x;lastY=y;
           }else{

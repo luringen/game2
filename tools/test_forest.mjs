@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
-import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch} from "../js/forest-groves.js";
+import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,firs,cascade} from "../js/forest-groves.js";
 import {compressColor} from "../js/coast-bc7.js";
 import {RISE} from "../js/quay-geometry.js";
 import {coastNames,coastRelief,paintCount,paintSize,reliefCount,reliefSize} from "../js/coast-paint.js";
@@ -50,13 +50,18 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   const floorZ=groundZ(world,x,y);
   assert(low<=floorZ&&high>floorZ+world.scale*8,"Every wall must meet its walk plane and have visible height");
   if(kind==="grove"){
-    assert(rockTop>=17.5,"Keep the 3D shelf under each rooted crown");
-    assert(mesh.trees.some(t=>Math.abs(x-t.x*world.scale)<w/2&&Math.abs(y-t.y*world.scale)<d/2),
-      "Missing cedar on a grove");
+    assert(rockTop>=17.5,"Keep the 3D shelf under each grove");
+    const [cx,cy]=world.objective;
+    const lookout=Math.abs(x-cx)>400*world.scale&&Math.abs(y-cy)>380*world.scale;
+    const hasTree=mesh.trees.some(t=>Math.abs(x-t.x*world.scale)<w/2&&Math.abs(y-t.y*world.scale)<d/2);
+    assert.equal(hasTree,!lookout,"Only the four flag lookouts should be clear of cedars");
   }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
   if(kind==="ruin")assert(high>=floorZ+37*world.scale);
+  if(kind==="ruin"&&w/world.scale>75&&w/world.scale<=130){
+    assert(high<=floorZ+40*world.scale,"Captain's wall must end at the parapet");
+  }
   if(kind==="base"){
     assert(timber,"Every base section needs an oak frame");
     if(w>55*world.scale)vaults++;
@@ -65,7 +70,7 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
 assert.equal(vaults,4);
 // The ship batches must be culled by their whole projected silhouette,
 // independently of the shorter gate. Check the hulls against server land.
-const hullPoints=[],berths=new Set(),pines=new Set();
+const hullPoints=[],berths=new Set();
 for(const b of batches){
   const kinds=new Set(),sails=new Set(),planks=[];
   const [cx,cy]=world.objective;
@@ -111,11 +116,6 @@ for(const b of batches){
   }
 }
 assert.deepEqual(berths,new Set(world.bases.map(b=>[b.side,b.approach].join())));
-for(const t of mesh.trees.filter(t=>t.headland)){
-  const [cx,cy]=world.objective;
-  pines.add([Math.sign(cx-t.x*world.scale),Math.sign(cy-t.y*world.scale)].join());
-}
-assert.deepEqual(pines,berths);
 execFileSync("python",["-B","-c","import json,sys,harbor; assert not any(harbor.dry(x,y) for x,y in json.load(sys.stdin))"],
   {input:JSON.stringify(hullPoints)});
 for(let i=0;i<lights.length;i++)for(let j=0;j<i;j++){
@@ -231,7 +231,8 @@ for(const sign of [-1,1]){
 const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
 const species=new Set(),faces=new Set(),treesByLayer=new Set(),anchors=[];
-let next=0,layers=0,flags=0;
+const flags=[],crowns=[];
+let next=0,layers=0;
 const S=world.scale;
 for(const patch of patches){
   assert.equal(patch.start,next);
@@ -249,7 +250,9 @@ for(const patch of patches){
     }
     assert(x-w*.5>=patch.l&&x+w*.5<=patch.r&&y-RISE*z-h*1.1>=patch.t&&y-RISE*z<=patch.b,
       "Culling a patch must not hide a visible leaf");
-    if(id===banner)flags++;
+    // Compare the projected panels, including trees painted on the distant cliffs.
+    if(id===banner)flags.push([x,y-RISE*z,w,h]);
+    if(isCedar(id)||id===firs||id===arch||id===cascade)crowns.push([x,y-RISE*z,w,h]);
     if(isCliff(id)){
       faces.add(id);
       assert.equal(instances[i+11],4,"Rock faces must stay wind-free");
@@ -270,7 +273,8 @@ const trees=mesh.trees.length;
 assert.equal(new Set(mesh.trees.map(t=>t.variant)).size,5);
 assert.equal(layers,trees,"Every tree should have one coherent silhouette");
 assert.equal(faces.size,6);
-assert.equal(treesByLayer.size,6);
+// The fourth old-growth painting used to occur only at flag lookouts.
+assert(treesByLayer.size>=5);
 for(const {x,y,z,w,h} of mesh.trees){
   assert(anchors.some(([a,b,r,d])=>Math.abs(a/S-x)<5&&Math.abs(b/S-(y-RISE*z))<40&&
     Math.abs(r/S-w)<.001&&Math.abs(d/S-h)<.001),"Detached cedar");
@@ -282,8 +286,14 @@ for(const t of mesh.trees){
   for(const [a,b,r,d,k] of world.cover)if(k==="base"||k==="ruin"||k==="cliff")
     assert(Math.abs(a-x)>r*.5||Math.abs(b-y)>d*.5,"Tree on masonry");
 }
-assert(trees>=20&&flags>=12);
-assert.equal(species.size,leaves.length);
+assert(trees>=20);
+assert.equal(flags.length,24);
+for(const [x,y,w,h] of flags)for(const [a,b,r,d] of crowns){
+  const gap=3*S; // Allow for moving fabric and swaying branches.
+  assert(Math.abs(a-x)>(w+r)*.5+gap||b<y-h-gap||y<b-d-gap,
+    `Tree overlaps flag near ${Math.round((x-midX)/S)},${Math.round((y-midY)/S)}`);
+}
+for(const id of leaves.keys())if(!isCedar(id))assert(species.has(id),`Missing scenery layer ${id}`);
 assert.equal(paintings.length,gallery.rects.length);
 assert.equal(gallery.rects.at(-1)[3],sailLayer);
 assert.equal(gallery.size,2048);
@@ -364,6 +374,7 @@ assert(roadSize>=2048&&pavingSize>=2048);
   }
 }
 assert.deepEqual(forestSheets,["Dense_Moss","Mossy_Rock","Forest_Detail"]);
+assert.equal(forestLayer("Dense_Moss"),1,"Forest layers directly follow the court relief");
 assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
 {
   // Material array sizes, opposed normals and four-channel repeat edges.
@@ -424,4 +435,4 @@ for(const wild of [false,true]){
   assert.deepEqual(Array.from(rgb(44,44)),[41,52,48]);
 }
 console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",trees,"trees,",
-  crystals.length,"crystal clusters,",flags,"flags,",instances.length/floats,"instances in",patches.length,"patches");
+  crystals.length,"crystal clusters,",flags.length,"flags,",instances.length/floats,"instances in",patches.length,"patches");

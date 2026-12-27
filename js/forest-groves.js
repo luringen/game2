@@ -9,6 +9,8 @@ export const spire=28;
 export const arch=30,cascade=31,firs=32,awning=33,rushes=34,falls=35,rootSpur=36;
 export const isCedar=id=>cedars.includes(id)||id===spire||id===spire+1;
 export const isCliff=id=>id>=basalt&&id<coastalFern;
+// In chart units relative to the compass. Reserve each spawn lookout for its flag.
+export const isSignalGrove=(x,y)=>Math.abs(x)>400&&Math.abs(y)>380;
 export const leaves=[
   ["old-growth",0],["old-growth",1],["salvage",1],
   ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],

@@ -1,13 +1,13 @@
 import {paint,forestSheets} from "./harbor-sprites.js";
 
 export const pavingSize=2048,roadSize=2048;
-// Court courses and coastal ridge occupy layers 0–2.
+// The court occupies layer zero, followed by colour and relief pairs.
 export function forestLayer(name){
   const i=forestSheets.indexOf(name);
   if(i<0)throw Error("Unknown forest material: "+name);
-  return 3+2*i;
+  return 1+2*i;
 }
-export const pavingLayers=3+2*forestSheets.length;
+export const pavingLayers=1+2*forestSheets.length;
 // Spans in Campaign chart units at the normal gameplay zoom.
 export const cutSpan=[266,242];
 export const courtSpan=432;
@@ -207,12 +207,12 @@ export function wrapVerge(rgb,n,channels=3){
 export function bakePaving(){
   const n=pavingSize,stride=n*n*4,c=tileContext(n);
   const data=new Uint8Array(pavingLayers*stride);
-  for(const name of ["ruin-rock",...forestSheets]){
-    const ridge=name==="ruin-rock",i=ridge?1:forestLayer(name);
+  for(const name of forestSheets){
+    const i=forestLayer(name);
     paint(c,name,0,n/2,n,n,n);
     const rgb=c.getImageData(0,0,n,n).data;
     wrapVerge(rgb,n);
-    const relief=packRelief(rgb,n,false,ridge?"rock":name);
+    const relief=packRelief(rgb,n,false,name);
     data.set(rgb,i*stride);
     data.set(relief,(i+1)*stride);
   }

@@ -15,8 +15,6 @@ export function dressHeadlands(cx,cy,plant,waterlines){
   ledge(arch,110,-564,0,112,98);
   ledge(cascade,-149,-551,0,87,96);
   ledge(firs,-83,-558,10,75,77,true);
-  ledge(firs,-233,-561,6,54,56);
-  ledge(firs,201,-557,9,65,68,true);
   ledge(falls,-141,608,0,79,66);
   ledge(falls,73,623,0,85,71,true);
   ledge(falls,217,598,0,55,46);
@@ -33,7 +31,6 @@ export function dressHeadlands(cx,cy,plant,waterlines){
       cliffFace(plant,3,cx+s*(x-w*.38),cy+y+8,1,w*.62,east);
     }
     ledge(firs,118*s,-308,16,east?59:47,east?61:49,east);
-    ledge(firs,357*s,-511,12,east?41:50,east?43:52,!east);
     // On the existing crags only. Leave the entire east-west cut between
     // the north landing and the small grove open, even at canopy height.
     for(const v of [-1,1]){
