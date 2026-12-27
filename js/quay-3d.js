@@ -272,7 +272,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
     const ship=room.kind==="hub"||room.kind==="deck";
     if(active!==(ship?room.kind:room.art))upload(room,g.detail);
     const lounge=room.kind==="hub";
-    g.deckLamps=lounge?lights:null;
+    g.deckLamps=lights;
     const cap=lounge?[960,1366,2304,3328]:[960,1366,2048,2880];
     const ratio=Math.min(1,cap[g.detail]/Math.max(g.canvas.width,g.canvas.height));
     let width=Math.max(1,Math.round(g.canvas.width*ratio)),height=Math.max(1,Math.round(g.canvas.height*ratio));

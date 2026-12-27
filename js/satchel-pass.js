@@ -1,5 +1,5 @@
 import {linkAsync} from "./captain-pass.js";
-import {captainLight} from "./captain-light.js";
+import {captainLight,bindActorLights} from "./captain-light.js";
 import {satchelMesh} from "./satchel-mesh.js";
 import {packFrame} from "./satchel.js";
 
@@ -70,8 +70,7 @@ void main(){
 const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D hideMap;
-uniform vec2 storm,harborDir;
-uniform vec3 harborTint;
+uniform vec2 storm;
 uniform float drop,flash,vanish;
 in vec3 world;
 in vec2 uv;
@@ -128,7 +127,7 @@ void main(){
     if(kind==5)lit+=vec3(.55,.64,.65)*smoothstep(.66,.93,key);
   }
   lit=paintLight(lit,N,vec2(.81-.45*metal,metal),key,rim);
-  result=vec4(finishDye(mix(lit,vec3(1.,.86,.8),flash*.7),N),1.);
+  result=vec4(mix(lit,vec3(1.,.86,.8),flash*.7),1.);
 }`;
 
 let source;
@@ -160,7 +159,7 @@ export function preparePack(gl,hero,anchors,main){
     const {mesh,atlas}=assets;
     const loc=name=>gl.getUniformLocation(program,name);
     const socket=loc("socket"),nodes=loc("path[0]"),cargo=loc("cargo"),drop=loc("drop");
-    const storm=loc("storm"),view=loc("view"),dir=loc("harborDir"),tint=loc("harborTint");
+    const storm=loc("storm"),view=loc("view"),illuminate=bindActorLights(gl,program);
     const flash=loc("flash"),vanish=loc("vanish");
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
     for(const [type,raw] of [[gl.ARRAY_BUFFER,mesh.vertices],[gl.ELEMENT_ARRAY_BUFFER,mesh.indices]]){
@@ -181,7 +180,7 @@ export function preparePack(gl,hero,anchors,main){
     gl.uniform1f(loc("projection"),hero==="wraith"?.75:1);
     gl.useProgram(main);
 
-    draw=(p,motion,a,t,field,depth,hit)=>{
+    draw=(p,motion,a,t,field,depth,hit,fx)=>{
       const {box,guides}=fit(motion.pose,p);
       const c=Math.cos(a),s=Math.sin(a);
       const open=Math.min(1,Math.max((p.fill-.14)/.63,.88*Math.min(1,p.stones)));
@@ -193,9 +192,7 @@ export function preparePack(gl,hero,anchors,main){
       gl.uniform2f(view,c,s);
       gl.uniform1f(drop,depth);gl.uniform1f(flash,hit||0);
       gl.uniform1f(vanish,motion.dissolve||0);
-      gl.uniform2f(dir,field?.x||0,field?.y||0);
-      if(field)gl.uniform3f(tint,field.red/255,field.green/255,field.blue/255);
-      else gl.uniform3f(tint,0,0,0);
+      illuminate(field,fx);
       gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0);
       gl.activeTexture(gl.TEXTURE2);gl.useProgram(main);

@@ -204,7 +204,9 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     g.forestCover=(ctx,f,local=false)=>{
       if(!current||f.leap||f.airborne)return;
       const {x,y,w,h,W,H}=current;
-      const r=local?53:71,u=f.x-r,v=f.y-116,d=local?146:161;
+      // Include the ends of the longest swung weapons in the depth test.
+      // Extend up from the existing foot plane, never move the receiver.
+      const r=local?53:158,d=local?146:219,u=f.x-r,v=f.y+(local?30:45)-d;
       if(!g.layout[7].cover.some(([a,b,bw,bh])=>
         Math.abs(f.x-a)<bw/2+r+67&&b+bh/2>f.y&&b-bh/2<f.y+386))return;
       gl.useProgram(plane);

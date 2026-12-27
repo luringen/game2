@@ -1,3 +1,4 @@
+import {collectLight,finishLights} from "./captain-light.js";
 import {RISE} from "./quay-geometry.js";
 // All distances in this layer use Campaign chart units. Cache the soft
 // scattering field and fog density, animate just their world transforms.
@@ -177,7 +178,8 @@ export function nightAir(c,t,visible,detail){
 
 // Weight nearby lights continuously. Crossing the midpoint between two
 // torches shortens the shadow instead of snapping it to the opposite side.
-export function keyLight(s,x,y,t,lights=s.lights,z=0){
+export function keyLight(s,x,y,t,lights=s.lights,z=0,sources=null){
+  sources?.fill(0);
   let dx=0,dy=0,power=0,sum=0,red=0,green=0,blue=0;
   function consider(u,v,r,col,level,dz=0){
     if(Math.abs(x-u)>r||Math.abs(y-v)>r)return;
@@ -186,6 +188,7 @@ export function keyLight(s,x,y,t,lights=s.lights,z=0){
     if(!strength)return;
     power=Math.max(power,strength);
     const weight=strength*strength,rgb=parseInt(col.slice(1,7),16);
+    if(sources)collectLight(sources,u-x,v-y,dz,strength,(rgb>>16)/255,(rgb>>8&255)/255,(rgb&255)/255);
     sum+=weight;
     dx+=weight*(u-x)/(d+4);dy+=weight*(v-y)/(d+4);
     red+=weight*(rgb>>16);green+=weight*(rgb>>8&255);blue+=weight*(rgb&255);
@@ -198,6 +201,6 @@ export function keyLight(s,x,y,t,lights=s.lights,z=0){
     consider(u,v,86,"#35e4db",1.08);
   }
   const k=Math.min(.93,power*1.6),mix=k/(sum||1),moon=1-k;
-  return {x:-.52*moon+dx*mix,y:-.86*moon+dy*mix,power:k,
+  return {sources:sources&&finishLights(sources),x:-.52*moon+dx*mix,y:-.86*moon+dy*mix,power:k,
     red:123*moon+red*mix,green:183*moon+green*mix,blue:255*moon+blue*mix};
 }

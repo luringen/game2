@@ -11,7 +11,7 @@ vec3 ghostSurface(vec3 paint,vec3 N,float key,float rim,inout vec2 rm){
   float x=abs(rest.x),z=rest.z,t=storm.x;
   float value=dot(paint,vec3(.39,.42,.19));
   float top=smoothstep(-.66,.88,key);
-  vec3 sky=vec3(.078,.135,.21)*rim*(.57+.43*top);
+  vec3 sky=vec3(.078,.135,.21)*rim*top;
   if(storm.y==0.){
     float torso=smoothstep(.18,.25,z)*(1.-smoothstep(.54,.62,z));
     float arm=smoothstep(.215,.284,x)*smoothstep(.065,.162,z)*(1.-smoothstep(.51,.612,z));
@@ -31,12 +31,13 @@ vec3 ghostSurface(vec3 paint,vec3 N,float key,float rim,inout vec2 rm){
     float luma=.63*value+.37*paint.r;
     vec3 fabric=vec3(.024,.037,.057)+vec3(.232,.309,.426)*luma;
     vec3 hide=vec3(.033,.039,.055)+vec3(.33,.352,.419)*value;
-    vec3 ash=vec3(.047,.046,.057)+value*vec3(.84,.72,.72);
-    vec3 base=mix(mix(fabric,hide,leather),ash,flesh);
+    vec3 skin=vec3(.055,.041,.032)+value*vec3(.995,.77,.615);
+    vec3 base=mix(mix(fabric,hide,leather),skin,flesh);
     base=mix(base,vec3(.021,.023,.04)+value*vec3(.63,.67,.78),hair);
     float ao=.81+.11*smoothstep(.045,.28,value)+.08*smoothstep(-.65,.21,N.y);
     vec3 lit=base*ao*(.66+.78*top)+sky;
-    lit+=vec3(.104,.143,.21)*pow(max(0.,dot(N,normalize(vec3(-.25,.68,.94)))),17.)*(.25+.49*leather);
+    lit+=mix(vec3(.104,.143,.21),vec3(.16,.109,.075),flesh)*
+      pow(max(0.,dot(N,normalize(vec3(-.25,.68,.94)))),17.)*(.25+.49*leather);
     float route=z*17.-x*5.+rest.y*6.;
     float pulse=.5+.5*sin(route-3.1*t+.74*sin(t*1.72+rest.y*22.));
     float filament=pow(.5+.5*cos(route*2.7-5.3*t+pulse),5.);

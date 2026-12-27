@@ -3540,6 +3540,7 @@ export class Game {
     prepareBattle(this,{...view,halfW,halfH});
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
+    this.deckLamps=null;
     this.v2=dm&&!!this.renderWorld?.(ctx,left,top,2*halfW,2*halfH);
     if(this.grounded){
       this.renderWorld(ctx,left,top,2*halfW,2*halfH);

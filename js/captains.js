@@ -1,4 +1,4 @@
-import {captainLight} from "./captain-light.js";
+import {captainLight,bindActorLights} from "./captain-light.js";
 import {preparePack} from "./satchel-pass.js";
 import {tideArm} from "./tide-arm.js";
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
@@ -93,8 +93,6 @@ uniform sampler2D normalMap,metalMap;
 uniform sampler2D skinMap;
 uniform vec2 light;
 uniform vec3 previewRim;
-uniform vec3 harborTint;
-uniform vec2 harborDir;
 ${captainLight}
 out vec4 result;
 ${fire?lavaMaterial:""}
@@ -107,7 +105,7 @@ void main(){
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
   vec3 base=texture(skinMap,tex,stormField?.17:portrait?-.52:-.38).rgb;
-  vec2 rm=materials?texture(metalMap,tex).gb:vec2(0.);
+  vec2 rm=materials?texture(metalMap,tex).gb:vec2(.78,.0);
   float plate=0.,shirt=0.;
   if(storm.y==1.){
     plate=stormPlate(base,rm.y);
@@ -136,7 +134,7 @@ void main(){
     glint=.72*pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(36.,6.,rm.x));
     lit+=base*.08+mix(vec3(.045),base*.43,rm.y)*glint;
   }
-  lit+=rim*(materials?vec3(.27,.14,.15):vec3(.18,.22,.46))*(.55+.45*N.y);
+  lit+=rim*vec3(.042,.046,.053)*(.55+.45*N.y);
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
@@ -156,7 +154,7 @@ void main(){
     lit=base*fabric*(.62+.54*smoothstep(-.5,.7,key))+glint*mix(vec3(.14),base,rm.y);
     float pulse=.84+.14*sin(2.78*t+4.*rest.z)+.34*field+.55*light.y;
     lit+=cyan*rune*(.38+.56*value)*pulse;
-    lit+=vec3(.59,.29,1.12)*rim*(.32+.34*light.y+.16*field);
+    lit+=vec3(.59,.29,1.12)*rim*(.19*smoothstep(-.4,.75,key)+.34*light.y+.13*field);
     vec3 shadow=vec3(.048,.019,.106)+iris*(value*.67+rim*(.64+field*.54))+.39*cyan*pow(rim,3.);
     lit=mix(lit,shadow+.36*lit+.29*rune*cyan,veil.x);
     vec2 eye=vec2(abs(rest.x)-.041,rest.z-.6555);
@@ -208,7 +206,7 @@ void main(){
     lit=mix(lit,strands,hair);
     lit=mix(lit,cloth*diffuse,shirt);
     lit=mix(lit,shell*diffuse+vec3(.068,.086,.11)*glint,plate);
-    float fresnel=rim*(.65+.35*N.y);
+    float fresnel=rim*(.34+.5*smoothstep(-.5,.56,key));
     if(stormField){
       // Broad warm key, cool bounce, and a roughness-bounded GGX lobe.
       // Work with the same view-space sun as the Tidebound instance pass.
@@ -324,15 +322,16 @@ void main(){
     float hair=max(smoothstep(.405,.54,z),smoothstep(.12,.23,y)*smoothstep(.27,.36,z));
     hair*=1.-smoothstep(.04,.135,abs(base.r-base.g)+abs(base.b-base.g));
     float cape=max(cloth,smoothstep(.04,.11,y))*(1.-smoothstep(.22,.38,z));
-    vec3 graphite=vec3(1.,.96,.98)*(.018+.218*value+.059*glint+.029*rim);
-    vec3 velvet=vec3(.006+.087*value+.021*rim);
+    vec3 graphite=vec3(1.,.96,.98)*(.033+.305*value+.075*glint+.029*rim);
+    vec3 velvet=vec3(.018+.146*value+.026*rim);
     vec3 dye=mix(graphite,velvet,cape);
-    dye=mix(dye,lit*vec3(.38,.285,.246),skin);
+    dye=mix(dye,lit*vec3(.43,.35,.30),skin);
+    rm=mix(rm,vec2(.81,.018),max(cape,hair));
     // Keep one dark charcoal tone across the hair and beard. A travelling
     // shadow rolls through the locks without tinting the face or jewellery.
     float curl=9.*rest.x+4.*sin(8.*z-1.6*storm.x)+10.*y;
     float veil=.5+.5*sin(curl+2.*storm.x);
-    vec3 charcoal=vec3(1.,.95,.965)*(.026+.19*value/(.33+value));
+    vec3 charcoal=vec3(1.,.95,.965)*(.035+.235*value/(.33+value));
     dye=mix(dye,charcoal*(1.-.24*veil*veil),hair);
     if(x>.119 && x<.19 && z>.625 && z<.72 && y<-.035){
       float hoops=smoothstep(.07,.18,base.r-base.b)*smoothstep(.21,.56,base.g);
@@ -379,16 +378,7 @@ void main(){
     vec3 ruby=vec3(.055,.058,.06)*(.47+1.42*cut)+vec3(.08,.084,.085)*max(0.,-N.y);
     lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
   }
-  if(portrait&&!stormField)lit=paintLight(lit,N,rm,key,rim);
-  else if(harborTint.b>0.){
-    // Chart Y points down, view-space normals point up. Light the cloth,
-    // polished edges and silhouette before any ability overrides.
-    vec3 L=normalize(vec3(harborDir.x,-harborDir.y,.26));
-    float incidence=max(0.,dot(N,L));
-    float bevel=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),20.);
-    lit+=harborTint*(incidence*(.045+.28*rim+.13*base)+.11*bevel);
-    lit+=vec3(.034,.079,.13)*rim*(.55+.45*N.y);
-  }
+  lit=paintLight(lit,N,rm,key,rim);
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
     vec3 shade=vec3(.013,.009,.023)+gleam*vec3(.38,.31,.52)+vec3(.34,.21,.56)*rim*rim;
@@ -403,19 +393,35 @@ void main(){
     lit*=vec3(.87,.86,.89);
     lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x));
   }
-  result=vec4(phased?vec3(0.):finishDye(lit,N),1.);
+  result=vec4(phased?vec3(0.):lit,1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
-// Project each boot's sole with the same basis as the vertex shader, but
-// keep the shadow on the ground during the swing and Groundbreaker.
-function sole(c,pose,i,x,a,y=-.2){
+// Rig coordinates vary between captains. Bind once between heel and toe.
+// The floating Soulkeeper has no feet and only casts the broad shadow.
+function bindSoles(keys,anchors){
+  const boots=[];
+  for(const side of ["Left","Right"]){
+    const foot=anchors[side+"Foot"];
+    if(!foot)continue;
+    const toe=anchors[side+"ToeBase"];
+    const y=toe?toe[1]*.6+foot[1]*.4:foot[1]-.085;
+    boots.push({i:keys.indexOf(side+"Foot")*16,x:foot[0],y});
+  }
+  return boots;
+}
+
+// Project with the skinning camera, keeping the receiver on the floor.
+function sole(c,pose,{i,x,y},a){
   const z=-.95;
   const px=pose[i]*x+pose[i+4]*y+pose[i+8]*z+pose[i+12];
   const py=pose[i+1]*x+pose[i+5]*y+pose[i+9]*z+pose[i+13];
   const height=Math.max(0,pose[i+2]*x+pose[i+6]*y+pose[i+10]*z+pose[i+14]-z);
   const s=Math.sin(a),d=Math.cos(a);
   const u=(s*px-d*py)*31.2,v=(-.484*(d*px+s*py)-.875*z)*31.2-8;
-  contact(c,u,v,10+3*Math.abs(d),5.5,.94*Math.exp(-10*height));
+  const weight=Math.exp(-10*height);
+  if(weight<.025)return;
+  contact(c,u,v,11+3*Math.abs(d),6.2,.65*weight);
+  contact(c,u,v,6.6+3*Math.abs(d),3.1,.94*weight*weight);
 }
 // Project the current skinned silhouette onto the receiver. This inexpensive
 // contact pass follows changes of stance, weapons and facing at full frame rate.
@@ -518,6 +524,7 @@ export async function makeCaptain(hero,game){
   gl.useProgram(program);
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
+  const boots=bindSoles(keys,data.anchors);
   if(hero==="tempest"){
     gl.uniform2f(gl.getUniformLocation(program,"stormHands"),keys.indexOf("LeftHand"),keys.indexOf("RightHand"));
   }
@@ -542,8 +549,7 @@ export async function makeCaptain(hero,game){
   const stormRush=current&&gl.getUniformLocation(program,"stormRush");
   const materials=gl.getUniformLocation(program,"materials");
   const previewRim=gl.getUniformLocation(program,"previewRim");
-  const harborTint=gl.getUniformLocation(program,"harborTint");
-  const harborDir=gl.getUniformLocation(program,"harborDir");
+  const illuminate=bindActorLights(gl,program);
   const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
@@ -614,11 +620,8 @@ export async function makeCaptain(hero,game){
       if(f.previewRim)gl.uniform3fv(previewRim,f.previewRim);
       else gl.uniform3f(previewRim,0,0,0);
       gl.uniform1i(detail,quality);
-      const field=f.matterLight||f.harborLight||f.deckLight;
-      if(field){
-        gl.uniform3f(harborTint,field.red/255,field.green/255,field.blue/255);
-        gl.uniform2f(harborDir,field.x,field.y);
-      }else gl.uniform3f(harborTint,0,0,0);
+      const field=f.harborLight||f.deckLight;
+      illuminate(field,f.matterLight);
       if(palette)gl.bufferSubData(gl.UNIFORM_BUFFER,0,pose);
       else gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
@@ -645,7 +648,7 @@ export async function makeCaptain(hero,game){
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
         pack??=preparePack(gl,hero,data.anchors,program);
-        pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash);
+        pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash,f.matterLight);
       }
       if(fire&&!f.fallen)fire.draw();
       if(current&&!f.fallen)current(f,motion,a,game.calm);
@@ -660,7 +663,7 @@ export async function makeCaptain(hero,game){
       if(orb&&!black&&!f.fallen&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       const screen=c.getTransform();
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(profile.wraith?208:156/zoom);
-      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span);
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
@@ -687,9 +690,8 @@ export async function makeCaptain(hero,game){
     }
     c.scale(1.2,1.2);
     if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
-    if((ghost||form)&&glide<1&&!leap&&!depth&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
-      for(const foot of ["LeftFoot","RightFoot"])
-        sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);
+    if(!f.echo&&!f.fallen&&!glide&&!leap&&!depth&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
+      for(const boot of boots)sole(c,pose,boot,a);
     }
     c.translate(0,-29*leap);
     if(f.pack?.target&&!f.echo&&f.lootFlights?.length){

@@ -23,9 +23,11 @@ layout(location=3) in vec4 slot;
 layout(location=4) in vec4 motion;
 layout(location=5) in vec4 outfit;
 layout(location=6) in vec4 light;
+layout(location=7) in vec3 incident;
 uniform int model;
 uniform vec2 grid;
 out vec3 N,base,glint,fill;
+flat out vec3 source;
 out float cavity,metal,glow;
 out vec2 local;
 mat2 rot(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
@@ -83,7 +85,7 @@ void main(){
   mat2 turn=rot(1.57079633-slot.z);
   p.xy=turn*p.xy;n.xy=turn*n.xy;
   p.yz=rot(-1.095)*p.yz;n.yz=rot(-1.095)*n.yz;
-  N=n;fill=light.rgb;
+  N=n;fill=light.rgb;source=incident;
   local=vec2(p.x,p.y-.41)*grid.y;
   vec2 at=slot.xy+vec2(.5)+local;
   gl_Position=vec4(2.*at/grid.x-1.,-p.z*.48,1.);
@@ -101,6 +103,7 @@ void main(){
 const fragment=`#version 300 es
 precision highp float;
 in vec3 N,base,glint,fill;
+flat in vec3 source;
 in float cavity,metal,glow;
 in vec2 local;
 out vec4 result;
@@ -110,13 +113,16 @@ void main(){
   float rim=pow(1.-clamp(n.z,0.,1.),2.);
   float key=smoothstep(-.28,.86,dot(n,L));
   float shine=max(0.,dot(n,normalize(L+vec3(0.,0.,1.))));
-  vec3 lit=base*(vec3(.39,.44,.58)+vec3(.83,.74,.62)*key);
-  lit+=fill*(.1+.19*rim)*(.26+base);
-  lit+=pow(shine,14.)*mix(vec3(.10,.10,.13),vec3(.52,.46,.39),metal);
-  lit+=rim*(.27+.23*n.y)*glint+.13*metal*max(0.,-n.y);
+  // Keep the entire camp in one atlas. Its baked recesses and a narrow
+  // inward edge replace the captains' per-pixel neighbourhood resolve.
+  float facing=smoothstep(-.13,.68,dot(n.xy,source.xy));
+  vec3 lit=base*(vec3(.42,.45,.52)+vec3(.81,.75,.66)*key);
+  lit+=fill*source.z*facing*(.25*base+.065+.41*rim);
+  lit+=pow(shine,mix(9.,19.,metal))*mix(vec3(.067),vec3(.46,.395,.32),metal);
+  lit+=rim*key*.24*glint+.075*metal*max(0.,-n.y);
   lit*=cavity*cavity*.73+.27;
   lit*=.86+.095*max(0.,n.y);
-  lit*=1.-.44*smoothstep(.71,.99,rim);
+  lit=mix(lit,vec3(.048,.054,.062),.73*smoothstep(.61,.98,rim));
   lit+=smoothstep(.2,.92,glow)*vec3(.22,1.14,1.02);
   result=vec4(lit,1.);
 }`;
@@ -154,7 +160,8 @@ export function loadTidebound(fallback){
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
       const grid=gl.getUniformLocation(program,"grid"),model=gl.getUniformLocation(program,"model");
-      const instances=new Float32Array(capacity*16);
+      const stride=19;
+      const instances=new Float32Array(capacity*stride);
       const meshes=tideMeshes(data).map(({vertices,triangles})=>{
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         const v=gl.ARRAY_BUFFER;
@@ -166,9 +173,9 @@ export function loadTidebound(fallback){
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,triangles,gl.STATIC_DRAW);
         const poses=gl.createBuffer();
         gl.bindBuffer(v,poses);gl.bufferData(v,instances.byteLength,gl.DYNAMIC_DRAW);
-        for(let i=0;i<4;i++){
+        for(let i=0;i<5;i++){
           gl.enableVertexAttribArray(i+3);
-          gl.vertexAttribPointer(i+3,4,gl.FLOAT,false,64,i*16);gl.vertexAttribDivisor(i+3,1);
+          gl.vertexAttribPointer(i+3,i===4?3:4,gl.FLOAT,false,stride*4,i*16);gl.vertexAttribDivisor(i+3,1);
         }
         return {vao,poses,count:triangles.length,group:[]};
       });
@@ -200,8 +207,9 @@ export function loadTidebound(fallback){
             const pose=held&&f.freezePose?f.freezePose:[f.step*6.283,f.run,f.swing];
             if(!held)f.freezePose=pose;
             instances.set([x,y,f.meshAngle??f.angle,sway,...pose,fall*fall*(3-2*fall),...f.skin.tint,hurt,
-              (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,f.bank||0],offset);
-            offset+=16;cursor++;
+              (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,f.bank||0,
+              l?.x||0,-(l?.y||0),l?.power||0],offset);
+            offset+=stride;cursor++;
             f.tile={x:x*cell,y:canvas.height-(y+1)*cell,cell,zoom,canvas,mask};
           }
           gl.uniform1i(model,i);gl.uniform2f(grid,cols,zoom);

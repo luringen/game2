@@ -300,7 +300,7 @@ export function watchMark(c,g,f){
   const light=actorLight(g,f);
   c.save();
   c.translate(f.x,f.y+32);
-  if(light){
+  if(light&&g.detail){
     const dx=light.x*38,dy=light.y*31;
     c.save();c.scale(1,.64);
     const shade=c.createRadialGradient(-dx,-dy,0,-dx,-dy,61);

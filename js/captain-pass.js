@@ -1,3 +1,5 @@
+import {actorSources,bindActorLights} from "./captain-light.js";
+
 // The depth buffer lives only for the current actor. Resolve at 2x in
 // each dimension so thin trim, blades and interior edges don't flicker.
 const screenVertex=`#version 300 es
@@ -9,6 +11,7 @@ void main(){
 const screenFragment=fire=>`#version 300 es
 ${fire?"#define EMBER":""}
 precision highp float;
+${actorSources}
 uniform highp sampler2D depths;
 uniform sampler2D albedo;
 uniform bool showcase;
@@ -35,9 +38,9 @@ void main(){
           +.07*texture(albedo,uv+shadowBlur*.78)
           +.04*texture(albedo,uv+shadowBlur);
   }
-  // The 1:1 preview and 4:3 Ultra downsample both miss the default
-  // 2x2 bilinear resolve. Filter subpixel trim before the detail pass.
-  if(showcase||fidelity>=3){
+  // Skip the trim filter in empty space. The outer ink still samples
+  // depth, so the narrow end of a blade keeps its coverage.
+  if((showcase||fidelity>=3)&&pixel.a>0.){
     vec2 d=vec2(showcase?.55:.40)/vec2(textureSize(albedo,0));
     pixel=.25*pixel+.1875*(texture(albedo,uv+d)+texture(albedo,uv-d)
           +texture(albedo,uv+vec2(d.x,-d.y))+texture(albedo,uv+vec2(-d.x,d.y)));
@@ -88,76 +91,64 @@ void main(){
     vec3 excess=max(pixel.rgb-.74,0.);
     pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
   }
-  const vec2 dirs[8]=vec2[](vec2(1,0),vec2(.707,.707),vec2(0,1),vec2(-.707,.707),
-    vec2(-1,0),vec2(-.707,-.707),vec2(0,-1),vec2(.707,-.707));
+  const vec2 dirs[4]=vec2[](vec2(1,0),vec2(.707,.707),vec2(0,1),vec2(-.707,.707));
+  const vec2 cardinal[4]=vec2[](vec2(1,0),vec2(0,1),vec2(-1,0),vec2(0,-1));
   // Only solid fragments write depth. The additive trails, fire and bloom
   // share this colour buffer but must never contribute to a silhouette.
   float z=texture(depths,uv).r;
   if(z>=.99999){
-    float edge=0.;
-    for(int i=0;i<8;i+=2)
-      edge+=1.-step(.99999,texture(depths,uv+dirs[i]*inkWidth).r);
-    float cover=(1.-pixel.a)*min(.67,edge*.49);
-    result=pixel+vec4(.013,.016,.032,1.)*cover;
-    return;
-  }
-  float occlusion=0.,rim=0.,crease=0.;
-  // Share the nearest horizon samples between AO and ink. Opposing
-  // depths reject the continuous gradient across a blade or sleeve.
-  vec2 nearPair[4];
-  for(int i=0;i<4;i++){
-    vec2 d=dirs[i]*inkWidth;
-    vec2 h=z-vec2(texture(depths,uv+d).r,texture(depths,uv-d).r);
-    nearPair[i]=h;
-    crease=max(crease,smoothstep(.014,.049,max(h.x,h.y))*smoothstep(.006,.026,h.x+h.y));
-  }
-  if(fidelity>=2){
-    // Paired depth horizons cancel on sloped fabric. Only recesses
-    // darken, and a distant limb can't stamp a black outline on a face.
-    vec3 detail=vec3(0.);
-    for(int i=0;i<4;i++){
-      vec2 dir=dirs[i],stepUV=dir*.0052;
-      vec2 h=nearPair[i];
-      vec2 slope=h*inversesqrt(h*h+.000022);
-      occlusion+=max(0.,slope.x+slope.y);
-      rim+=smoothstep(.009,.051,-h.x)*max(0.,dir.y-.38*dir.x);
-      float dist=z-texture(depths,uv+stepUV*2.9).r;
-      occlusion+=smoothstep(.012,.036,dist)*(1.-smoothstep(.08,.15,dist))*.74;
-      if(fidelity>=3){
-        float farD=z-texture(depths,uv+stepUV*5.6).r;
-        occlusion+=.59*smoothstep(.017,.048,farD)*(1.-smoothstep(.10,.18,farD));
-      }
-      vec4 v=texture(albedo,uv+.0039*dirs[2*i]);
-      detail+=pixel.rgb*v.a-v.rgb;
+    // Coverage over eight directions on the supersampled silhouette.
+    // Composite behind premultiplied VFX and partially covered edges.
+    float taps=0.;
+    for(int i=0;i<4;i+=2){
+      vec2 d=dirs[i]*inkWidth;
+      taps+=2.-step(.99999,texture(depths,uv+d).r)-step(.99999,texture(depths,uv-d).r);
     }
-    vec3 pigment=pixel.rgb+clamp(.083*detail,vec3(-.038),vec3(.053));
-    float exposure=1.-smoothstep(.51,.91,max(pigment.b,max(pigment.r,pigment.g)));
-    pigment*=1.-min(.41,occlusion*.074)*(.62+.38*exposure);
-    pigment+=vec3(.047,.063,.095)*rim*(.52+.48*exposure);
-    result=vec4(pigment*(1.-.235*crease),1.);
+    if(taps==0.){result=pixel;return;}
+    for(int i=1;i<4;i+=2){
+      vec2 d=dirs[i]*inkWidth;
+      taps+=2.-step(.99999,texture(depths,uv+d).r)-step(.99999,texture(depths,uv-d).r);
+    }
+    float ink=(1.-pixel.a)*smoothstep(0.,2.8,taps)*.94;
+    result=pixel+vec4(.048,.054,.062,1.)*ink;
     return;
   }
-  for(int i=0;i<8;i++){
-    vec2 dir=dirs[i];
-    float d=z-texture(depths,uv+.011*dir).r;
-    float nearD=nearPair[i%4][i/4];
-    // A projecting shoulder casts a short shadow on the coat. Depth
-    // discontinuities on the exposed upper side pick up a fine edge light.
-    occlusion+=smoothstep(.004,.019,d)*(1.-smoothstep(.086,.18,d))*(1.+.45*dir.y);
-    occlusion+=.68*smoothstep(.003,.012,nearD);
-    rim+=smoothstep(.006,.026,-nearD)*max(0.,dir.y-.44*dir.x);
+  // Opposite samples cancel smooth slopes. Compare a short radius for
+  // overlaps with a second radius for soft contact in deeper cavities.
+  float ao=0.,crease=0.;
+  vec2 horizon=vec2(0.);
+  vec3 detail=vec3(0.);
+  for(int i=0;i<4;i++){
+    vec2 d=dirs[i]*inkWidth*.81;
+    vec2 h=z-vec2(texture(depths,uv+d).r,texture(depths,uv-d).r);
+    vec2 nearH=smoothstep(.004,.023,h);
+    vec2 drop=smoothstep(.012,.049,-h);
+    horizon+=dirs[i]*(drop.x-drop.y);
+    float cavity=smoothstep(.003,.019,h.x+h.y);
+    crease=max(crease,cavity*smoothstep(.013,.036,max(h.x,h.y)));
+    ao+=cavity*(nearH.x+nearH.y);
+    if(fidelity>=2){
+      vec2 stepUV=dirs[i]*.014;
+      vec2 farH=z-vec2(texture(depths,uv+stepUV).r,texture(depths,uv-stepUV).r);
+      vec2 contact=smoothstep(.008,.04,farH)*(1.-smoothstep(.085,.17,farH));
+      ao+=.73*dot(contact,vec2(1.))*smoothstep(-.004,.036,farH.x+farH.y);
+    }
+    vec4 tap=texture(albedo,uv+.0039*cardinal[i]);
+    detail+=pixel.rgb*tap.a-tap.rgb;
   }
-  // A bounded detail pass inside the silhouette. No color bleed from
-  // the transparent border into dark hair, hats or weapon tips.
-  vec3 details=vec3(0.);
-  for(int i=0;i<8;i+=2){
-    vec4 sampleColor=texture(albedo,uv+.0036*dirs[i]);
-    details+=(pixel.rgb*sampleColor.a-sampleColor.rgb);
-  }
-  vec3 color=pixel.rgb+clamp(.065*details,vec3(-.045),vec3(.055));
-  color*=1.-min(.48,occlusion*.046);
-  color+=vec3(.066,.082,.108)*rim;
-  result=vec4(color*(1.-.235*crease),1.);
+  vec3 pigment=pixel.rgb+clamp(.092*detail,vec3(-.042),vec3(.048));
+  float lit=1.-smoothstep(.51,.91,max(pigment.b,max(pigment.r,pigment.g)));
+  pigment*=1.-min(.36,ao*(fidelity>=2?.079:.119))*(.44+.56*lit);
+  pigment*=1.-.255*crease;
+  // A small cut of reflected colour on the lit edge. Deep shade on
+  // the back of a silhouette stays neutral. No rim on the empty side.
+  vec2 facing=horizon*.42;
+  float amber=clamp(dot(facing,sources[0].xy),0.,1.)*sources[0].w;
+  float magic=clamp(dot(facing,sources[1].xy),0.,1.)*sources[1].w;
+  float sky=clamp(dot(facing,vec2(-.51,.76)),0.,1.);
+  pigment+=(vec3(.045,.056,.067)*sky+vec3(.71,.376,.095)*amber+
+    .34*sources[2].rgb*magic)*(.35+.65*lit)*(1.-.51*crease);
+  result=vec4(pigment,1.);
 }`;
 
 // Queue the whole program before querying status. A shader status query
@@ -197,6 +188,12 @@ export async function linkAsync(gl,vs,fs){
   return program;
 }
 
+// The canvas is supersampled. Measure width in CSS pixels at the final
+// projection so high-DPI displays and Ultra use the same narrow stroke.
+export function outlineWidth(span){
+  return Math.max(.00125,Math.min(.006,1.59/Math.max(1,span)));
+}
+
 export function portraitPass(gl,size,program,charged=false,fire=false){
   const resolve=link(gl,screenVertex,screenFragment(fire));
   gl.useProgram(resolve);
@@ -204,6 +201,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
   gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
   const showcase=gl.getUniformLocation(resolve,"showcase");
   const fidelity=gl.getUniformLocation(resolve,"fidelity");
+  const illuminate=bindActorLights(gl,resolve);
   const ink=gl.getUniformLocation(resolve,"inkWidth");
   const blur=gl.getUniformLocation(resolve,"shadowBlur");
   const coals=fire&&gl.getUniformLocation(resolve,"coals[0]");
@@ -218,6 +216,8 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
     gl.texStorage2D(gl.TEXTURE_2D,1,format,side,side);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,point,gl.TEXTURE_2D,tex,0);
     return tex;
   }
@@ -234,7 +234,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(speed=0,angle=0,centres,quality=0,span=320){
+    finish(speed=0,angle=0,centres,quality=0,span=320,field=null){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
@@ -244,7 +244,8 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
       }
       gl.uniform1i(showcase,gl.drawingBufferWidth>size&&!quality?1:0);
       gl.uniform1i(fidelity,quality);
-      gl.uniform1f(ink,Math.max(.00135,Math.min(.0047,1.08/Math.max(1,span))));
+      illuminate(field);
+      gl.uniform1f(ink,outlineWidth(span));
       gl.uniform2f(blur,.071*speed*Math.cos(angle),-.071*speed*Math.sin(angle));
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);

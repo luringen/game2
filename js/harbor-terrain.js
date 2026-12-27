@@ -12,9 +12,10 @@ const tau=Math.PI*2;
 const scenes=new WeakMap();
 export function actorLight(g,f){
   const s=scenes.get(g.layout);
-  if(!s||g.port?.phase!=="islands"||!g.detail)return;
+  if(!s||g.port?.phase!=="islands"||(!g.detail&&!f.look))return;
   const z=s.activeLights===s.meshLights?groundZ(g.layout[7],f.x,f.y):0;
-  return keyLight(s,f.x/s.S,(f.y+z*RISE)/s.S,g.calm?0:g.time,s.activeLights,z/s.S);
+  return keyLight(s,f.x/s.S,(f.y+z*RISE)/s.S,g.calm?0:g.time,s.activeLights,z/s.S,
+    f.look?(f.actorSources??=new Float32Array(12)):null);
 }
 const {sin,cos,hypot}=Math;
 export function polygon(points){
