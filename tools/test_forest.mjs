@@ -5,6 +5,7 @@ import {forestMesh} from "../js/forest-mesh.js";
 import {leaves,stride as floats,cedar,fir,banner} from "../js/forest-groves.js";
 import {RISE} from "../js/quay-geometry.js";
 import {slateMap} from "../js/forest-materials.js";
+import {packRelief,wrapStone} from "../js/paving.js";
 import {casterCells} from "../js/pbr-light.js";
 
 const raw=execFileSync("python",["-B","-c","import json,harbor;print(json.dumps(harbor.layout()))"],{encoding:"utf8"});
@@ -25,16 +26,27 @@ for(let i=0;i<vertices.length;i+=stride)if(vertices[i+11]===3){
 }
 assert(glass>=lights.length*24);
 assert.equal(magic.length+world.runes.length,8);
-for(const [i,[x,y,w,d]] of world.cover.entries()){
+let vaults=0;
+for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   const b=batches[i];
   assert(Math.hypot(b.x-x,b.y-y)<.01&&b.w>=w/2&&b.h>=d/2,"Drift from cover footprint");
-  let low=Infinity,high=-Infinity;
+  let low=Infinity,high=-Infinity,timber=false;
   for(let j=b.start;j<b.start+b.count;j++){
     const z=vertices[indices[j]*stride+2];
+    if(vertices[indices[j]*stride+11]===15)timber=true;
     low=Math.min(low,z);
     high=Math.max(high,z);
   }
   assert(low<=0&&high>world.scale*8,"Every wall must meet the walk plane and have visible height");
+  if(kind==="base"){
+    assert(timber,"Every base section needs an oak frame");
+    if(w>55*world.scale)vaults++;
+  }
+}
+assert.equal(vaults,4);
+for(let i=0;i<lights.length;i++)for(let j=0;j<i;j++){
+  const [x,y,z]=lights[i],[u,v,h]=lights[j];
+  assert(Math.hypot(x-u,y-v,z-h)>world.scale*7,"Overlapping lanterns");
 }
 for(const {start,count} of batches){
   assert(count>0&&count%3===0&&start+count<=indices.length);
@@ -98,5 +110,31 @@ const grain=slateMap();
 assert.equal(grain.length,512*512*4);
 assert(grain.some((value,i)=>i%4===0&&value>140));
 assert(grain.some((value,i)=>i%4===1&&value<116));
+// A raised stone has opposing bevels, a level top and lower roughness
+// than moss. Bright green moss must not turn into raised stone.
+const n=128,paint=new Uint8ClampedArray(n*n*4);
+for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const flag=x>=32&&x<80&&y>=32&&y<80;
+  paint.set(flag?[41,52,48,255]:[x,75,y%21,255],4*(y*n+x));
+}
+const relief=packRelief(paint,n);
+const sample=(x,y,k)=>relief[4*(y*n+x)+k];
+assert(sample(32,44,0)<128&&sample(79,44,0)>128);
+assert(sample(44,32,1)<128&&sample(44,79,1)>128);
+assert.equal(sample(44,44,0),128);
+assert.equal(sample(44,44,1),128);
+assert(sample(44,44,2)<sample(14,14,2));
+assert(sample(44,44,3)>sample(14,14,3));
+for(const wild of [false,true]){
+  const pixels=paint.slice();
+  wrapStone(pixels,n,wild);
+  const rgb=(x,y)=>pixels.slice((x+y*n)*4,(x+y*n)*4+3);
+  for(let i=0;i<n;i++){
+    assert.deepEqual(rgb(i,0),rgb(i,n-1));
+    assert.deepEqual(rgb(i,0),rgb((i+Math.round(.382*n))%n,n-1));
+    assert.deepEqual(rgb(0,i),rgb(n-1,i));
+  }
+  assert.deepEqual(Array.from(rgb(44,44)),[41,52,48]);
+}
 console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",trees,"trees,",
   crystals.length,"crystal clusters,",flags,"flags,",instances.length/floats,"instances in",patches.length,"patches");

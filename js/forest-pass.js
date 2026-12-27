@@ -10,6 +10,7 @@ import {shotColor} from "./combat-light.js";
 import {forestMesh} from "./forest-mesh.js";
 import {makeGroves,leaves} from "./forest-groves.js";
 import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
+import {bakePaving,pavingSize,pavingLayers} from "./paving.js";
 
 const prepared=new WeakMap(),plantSize=384;
 async function plan(layout){
@@ -65,10 +66,11 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const shots=new Float32Array(16),colors=new Float32Array(12);
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
-    [6,"glowCells"],[7,"cells"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
+    [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],
+    [12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
-  function upload(g,s,base,{mesh,grain,floor,plants}){
+  function upload(g,s,base,{mesh,grain,floor,zones,paving,plants}){
     const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
     const groves=makeGroves(gl,mesh.groves);
     gl.bindVertexArray(vao);
@@ -102,12 +104,24 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,before);
 
-    create(0);
-    gl.texImage2D(tex,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,floor||base(s));
-    floor?.close();
-    gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.generateMipmap(tex);
+    if(!floor)({ground:floor,zones}=base(s));
+    for(const [unit,image] of [[0,floor],[9,zones]]){
+      create(unit);
+      gl.texImage2D(tex,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+      image.close?.();
+      gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.generateMipmap(tex);
+    }
+    create(8,array);
+    gl.texStorage3D(array,1+Math.log2(pavingSize),gl.RGBA8,pavingSize,pavingSize,pavingLayers);
+    gl.texSubImage3D(array,0,0,0,0,pavingSize,pavingSize,pavingLayers,gl.RGBA,gl.UNSIGNED_BYTE,paving||bakePaving());
+    gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.REPEAT);
+    gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.REPEAT);
+    gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    const af=gl.getExtension("EXT_texture_filter_anisotropic");
+    if(af)gl.texParameterf(array,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.generateMipmap(array);
     create(1);
     gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
     gl.generateMipmap(tex);
@@ -143,6 +157,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     textures.push(bakeLocal(gl,mesh,null,g.detail>=2?128:80));
     gl.useProgram(program);
     gl.uniform4fv(loc("extent"),extent);
+    gl.uniform3f(loc("court"),s.center[0]*s.S,s.center[1]*s.S,s.S);
+    gl.uniform2fv(loc("home"),s.bases[0].court.map((n,i)=>Math.abs(n-s.center[i])));
     gl.uniform1f(loc("exposure"),1.);
     gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
     const portals=g.layout[7].runes.map(([x,y],i)=>[x,y,65,i%2?-1:1]);

@@ -2,6 +2,7 @@ import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
 import {contactLight} from "./ship-shaders.js";
 import {RISE} from "./quay-geometry.js";
+import {jadeFloor} from "./jade-floor.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
 // gradients once. RG = tangent normal, B = cavity, A = wet moss coverage.
@@ -95,9 +96,7 @@ export const forestFragment=worldHeader+pbr+contactLight+`
 uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
-float heightAt(vec2 tc){
-  return dot(texture(soil,tc).rgb,vec3(.21,.71,.08));
-}
+${jadeFloor}
 vec3 skyKey(Surface m,vec3 v,float sun){
   vec3 light=indirect(m,v)*vec3(.13,.19,.19);
   light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.29,2.12,1.59))*(.08+.92*sun);
@@ -108,7 +107,7 @@ vec3 skyKey(Surface m,vec3 v,float sun){
 void main(){
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 normal=normalize(N),color=base;
-  float ao=1.,rough=.72,metal=0.;
+  float ao=1.,rough=.72,metal=0.,lampGain=1.;
   vec3 emit=vec3(0.);
   if(kind>=30){
     vec4 leaf=texture(plants,vec3(uv.x,1.-uv.y,float(kind-30)));
@@ -132,30 +131,7 @@ void main(){
       }
     }
   }else if(kind==25){
-    vec4 fleck=texture(grain,pos.xy/230.);
-    vec2 d=1./vec2(textureSize(soil,0));
-    vec2 worn=uv+d*(fleck.rg-.5)*1.12;
-    vec4 tile=texture(soil,worn);
-    if(tile.a<.5)discard;
-    vec2 slope=vec2(heightAt(worn-vec2(d.x,0.))-heightAt(worn+vec2(d.x,0.)),
-                    heightAt(worn-vec2(0.,d.y))-heightAt(worn+vec2(0.,d.y)));
-    vec4 drift=texture(grain,pos.xy/1130.);
-    vec4 grit=texture(grain,pos.xy/93.);
-    float wet=drift.a*.67+fleck.a*.33;
-    float path=1.-smoothstep(.018,.075,tile.g-tile.r);
-    float luma=dot(tile.rgb,vec3(.21,.71,.08));
-    float joint=1.-smoothstep(.08,.215,luma);
-    float rim=smoothstep(.036,.16,length(slope))*path;
-    normal=normalize(vec3(slope*3.25+(fleck.rg-.5)*.39+(grit.rg-.5)*.16,1.));
-    color=tile.rgb*(.47+.53*fleck.b+.36*(drift.a-.5)+.19*grit.b)*vec3(1.05,1.,.89);
-    // Let moss advance along the recessed joints first, with intermittent
-    // rough highlights on the upper lip of each cobblestone.
-    float patina=smoothstep(.63,.78,wet+.24*joint+.27*(grit.a-.44));
-    color=mix(color,vec3(.32,.44,.099)*fleck.b,patina*max(joint,1.-path)*.86);
-    float chip=smoothstep(.025,.16,-dot(slope,vec2(.73,.48)));
-    color+=vec3(.29,.23,.16)*rim*(.19+.81*chip)*smoothstep(.29,.72,grit.a);
-    rough=mix(.88,.52,path*wet);
-    ao=(.49+.32*fleck.b)*mix(.58,1.,path)*(1.-.46*joint);
+    stoneFloor(color,normal,rough,metal,ao,emit,lampGain);
   }else if(kind==26){
     normal=normalize(normal*.36+vec3(0.,.56,.86));
     color*=vec3(.91,1.06,.88);
@@ -183,7 +159,29 @@ void main(){
     float lush=.67*veins.a+.33*grit.a;
     vec2 bump=veins.rg-.5+.47*(grit.rg-.5);
     float verdigris=0.;
-    if(kind==1){
+    if(length(abs((pos.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
+    if(kind==15||kind==16){
+      // Plank fibres run along the rails, vertically on uprights and
+      // around the end grain on the exposed heads of mooring piles.
+      bool post=kind==15;
+      vec2 board=post?vec2(p.x,p.y):vec2(p.y,p.x);
+      float knot=veins.a-.5;
+      float banding=board.x*.67+2.7*knot+grit.a*.83;
+      float fibre=.5+.5*sin(banding+1.26*sin(banding*.62));
+      float split=smoothstep(.78,.97,fibre)*smoothstep(.26,.65,veins.a);
+      color*=(.73+.24*fibre-.39*split+.23*grit.b)*mix(.65,1.,smoothstep(0.,39.,pos.z));
+      bump+=vec2(post?1.:0.,post?0.:1.)*.14*cos(banding);
+      color*=.81;
+      lampGain=.104;
+      rough=.7+.18*grit.a;
+    }else if(kind==17){
+      color*=.81+.35*grit.b;
+      rough=.94;lampGain=.25;
+    }else if(kind==18){
+      color*=.81+.43*veins.b;
+      metal=.62;rough=.52;lampGain=.19;
+    }else if(kind==1){
+      if(lampGain<1.)lampGain=.27;
       metal=.81;rough=.32;
     }else if(kind==2){
       rough=.83;
@@ -223,7 +221,8 @@ void main(){
   if(kind>=30&&kind<=31)daylight=.64+.36*daylight;
   else if(kind>=33&&kind<=38)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
-  light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)+shotLight(m,eye,pos.xy);
+  if(kind==25)light+=courtLight(m,eye);
+  light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)*lampGain+shotLight(m,eye,pos.xy);
   ivec2 cell=clamp(ivec2(pos.xy/96.),ivec2(0),textureSize(glowCells,0)/ivec2(3,1)-1);
   for(int i=0;i<3;i++){
     vec4 source=texelFetch(glowCells,ivec2(cell.x*3+i,cell.y),0);

@@ -1,6 +1,7 @@
 import {buildQuay,RISE} from "./quay-geometry.js";
 import {cedar,fir,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
+import {vaultYard} from "./forest-vault.js";
 
 // Chart-space masonry. These are rendering materials, never physics layers.
 // Kinds 1, 2 and 3 are the quay's metal, timber and lantern glass.
@@ -40,6 +41,7 @@ export function forestMesh(layout){
   function build(parts,index){
     const {quad,block,tube,line,column,lamp,lights}=parts;
     const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals});
+    const yard=vaultYard({...parts,plant,lantern});
     function lantern(x,y,z,k){
       lamp(x,y,z,k);
       // Quay geometry emits four vertices per six quad indices.
@@ -384,14 +386,26 @@ export function forestMesh(layout){
       decor.threshold(x,y,purple);
     }
 
+    // Keep each quadrant's original landscape seed independent of how
+    // many boards, lights or leaves the replacement vault wall needs.
+    const landscape=[1791392516,1120172727,479264828,300996894];
     for(const [a,b,r,h,kind] of world.cover){
       const x=a/S,y=b/S,w=r/S,d=h/S;
+      if(kind==="base"){
+        const sx=Math.sign(x-cx),sy=Math.sign(y-cy);
+        const i=world.bases.findIndex(base=>base.side===-sx&&base.approach===-sy);
+        const chest=world.bases[i].chest.map(n=>n/S);
+        const colors=parseInt(world.bases[i].color.slice(1),16);
+        section(x,y,w/2+12,d/2+101,()=>yard(x,y,w,d,sx,sy,chest,colors));
+        seed=landscape[i];
+        continue;
+      }
       section(x,y,w/2+25,d/2+78,()=>{
-        if(kind==="ruin"||kind==="base"){
+        if(kind==="ruin"){
           parapet(x,y,w,d,0,true);
           tuft(x-w*.28,y+d*.49+3,0,16,12);
           tuft(x+w*.25,y+d*.48+4,0,15,12);
-          decor.masonry(x,y,w,d,kind==="base");
+          decor.masonry(x,y,w,d);
         }else crag(x,y,w,d,kind);
         verge(x,y,w,d);
       });
@@ -411,8 +425,12 @@ export function forestMesh(layout){
       const [ax,ay]=rim[i].map(n=>n/S),[bx,by]=rim[(i+1)%rim.length].map(n=>n/S);
       const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy),n=Math.ceil(d/30);
       for(let j=0;j<n;j++){
-        const x=ax+dx*(j+.5)/n+dy/d*10,y=ay+dy*(j+.5)/n-dx/d*10;
-        const h=7+rand()*12;
+        const u=ax+dx*(j+.5)/n,v=ay+dy*(j+.5)/n;
+        // Keep the seaward shelf under the sill of each timber wall.
+        const quay=Math.abs(u-cx)>428&&Math.abs(v-cy)>435;
+        const reachOut=quay?19:10;
+        const x=u+dy/d*reachOut,y=v-dx/d*reachOut;
+        const h=(7+rand()*12)*(quay?.37:1);
         section(x,y,46,52,()=>{
           shelf(x,y,36+rand()*5,34+rand()*5,-1,h,true,brine);
           const reach=14+rand()*9,px=x+dy/d*reach,py=y-dx/d*reach;

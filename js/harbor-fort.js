@@ -1,6 +1,7 @@
 // Hard cover and the compass court are baked into the same high-resolution
 // terrain tiles as the shore. Every parapet uses its simulation footprint.
 import {paint} from "./harbor-sprites.js";
+import {courtAspect,layCourt} from "./paving.js";
 
 const tau=Math.PI*2;
 function field(c,y,height,...colors){
@@ -41,57 +42,69 @@ function stair(c,sign,pool){
   c.restore();
 }
 
-export function compassCourt(c,x,y,stone,pool,paintSteps=true){
+// Chart and software fallback share the same joints and engraving scale
+// as the PBR floor. The animated core is drawn separately from tile caches.
+export function compassCourt(c,x,y,stone,pool){
   c.save();c.translate(x,y);
-  c.save();c.scale(1,.77);c.lineCap='butt';
-  c.beginPath();c.arc(0,0,211,0,tau);c.clip();
-  c.fillStyle=stone;c.fillRect(-214,-214,428,428);
-  const shade=c.createRadialGradient(0,0,48,0,0,211);
-  for(const [n,col] of [[0,"#347c9b8a"],[.58,"#2451848c"],[.74,"#223b62a1"],[.91,"#071932e0"],[1,"#040e20"]])shade.addColorStop(n,col);
-  c.fillStyle=shade;c.fillRect(-215,-215,430,430);
-  for(let i=0;i<64;i++){
-    const t=i*tau/64;
-    arc(c,171,13,"#122a43bf",t,t+tau/64-.01);
-    arc(c,170,11,"#54759099",t,t+tau/64-.012);
-    arc(c,165,.85,"#a4c4d6ab",t,t+tau/64-.012);
+  c.save();c.scale(1,courtAspect);
+  c.beginPath();c.arc(0,0,187,0,tau);c.clip();
+  layCourt(c);
+  c.globalCompositeOperation="multiply";
+  c.fillStyle="#2a4449";c.fillRect(-190,-190,380,380);
+  c.globalCompositeOperation="soft-light";c.globalAlpha=.27;
+  c.fillStyle=stone;c.fillRect(-190,-190,380,380);
+  c.globalCompositeOperation="source-over";c.globalAlpha=1;
+  for(const r of [76,86.5,155,170]){
+    arc(c,r,1.08,"#090d0d");arc(c,r,.51,"#78644a");arc(c,r-.17,.13,"#b19b7c");
   }
-  arc(c,151,.9,"#65c5cb66");
-  c.scale(.69,.69);
-  arc(c,121,7,"#182c46");arc(c,121,3.8,"#8d7256");arc(c,122,.8,"#f1ce92");
-  arc(c,110,15,"#12324aba");
-  for(let i=0;i<48;i++){
-    const a=i*tau/48;
-    arc(c,110,i%6===0?11:5,i%6===0?"#97eef3":"#6093a9",a-.011,a+.011);
-    arc(c,112,3,"#ae895a",a+.058,a+.068);
-  }
-  arc(c,101,1,"#6ee7f288");
-  arc(c,70,53,"#0f426782");
-  const sun=field(c,-139,142,"#ffdf95","#b17c42","#f9d99e","#9c764d");
-  const shadeGold=field(c,-139,142,"#906f49","#47394a","#907954","#584842");
   for(let i=0;i<8;i++){
+    const length=i%2?20:26;
+    patch(c,"#0a1114",-2.56,-5,0,-length-1,2.56,-5);
+    patch(c,"#aa905b",-2,-5,0,-length,0,-5);
+    patch(c,"#6b4c29",0,-5,0,-length,2,-5);
+    if(!(i%2)){
+      c.save();c.translate(0,i%4?0:5);
+      pool(c,0,-84,8,7,"#984ee07e");
+      patch(c,"#b79861",0,-92,2.8,-84,0,-76,-2.8,-84);
+      patch(c,"#ce8aff",0,-88,2.1,-84,0,-80,-2.1,-84);
+      c.restore();
+    }else arc(c,76,.32,"#4dd8b3",-Math.PI/2-.078,-Math.PI/2+.078);
     c.rotate(tau/8);
-    const reach=i%2?139:84;
-    patch(c,"#112237",-10,-17,0,-reach-3,10,-17,0,0);
-    patch(c,sun,-8,-19,0,-reach,0,-18);
-    patch(c,shadeGold,0,-18,0,-reach,8,-19);
-    patch(c,"#ffe3ab",-8,-19,0,-reach,-6.8,-19);
   }
-  arc(c,23,9,"#10263d");arc(c,24,3,"#d4a875");arc(c,20,1.5,"#5adda9");
-  c.beginPath();c.arc(0,0,19,0,tau);c.fillStyle="#0d364a";c.fill();
-  c.lineCap="round";
-  // Empty socket for a later objective. No interactable loot here.
-  c.strokeStyle="#f2c787";c.lineWidth=2;
-  c.beginPath();c.moveTo(0,-7);c.lineTo(0,12);c.moveTo(-7,-3);c.lineTo(7,-3);
-  c.moveTo(-12,3);c.quadraticCurveTo(-9,9,0,12);c.quadraticCurveTo(9,9,12,3);c.stroke();
-  c.beginPath();c.arc(0,-10,3.6,0,tau);c.stroke();
+  c.beginPath();c.arc(0,0,5.9,0,tau);c.fillStyle="#075556";c.fill();
+  arc(c,5.9,.53,"#cca665");arc(c,4.7,.26,"#57efda");
   c.restore();
-  if(paintSteps)for(const sign of [-1,1])stair(c,sign,pool);
-  c.beginPath();c.ellipse(0,0,131,102,0,0,tau);
-  for(const sign of [-1,1])c.rect(-50,sign*154-26,100,52);
-  c.clip();c.globalAlpha=.46;c.globalCompositeOperation="soft-light";
-  c.fillStyle=stone;c.fillRect(-134,-182,268,364);
+  for(const sign of [-1,1])stair(c,sign,pool);
   c.restore();
 }
+
+export function courtMotes(c,x,y,t,detail,relief){
+  c.save();c.translate(x,y);c.scale(1,courtAspect);
+  c.globalCompositeOperation="lighter";
+  if(!relief){
+    c.save();c.rotate(t*.3);
+    for(let i=0;i<3;i++){
+      c.rotate(tau/3);arc(c,86.5,.3,"#17c3ab",.4,.74);
+      c.beginPath();c.moveTo(0,0);c.bezierCurveTo(3,-1,2,4,-1,4.2);
+      c.strokeStyle="#65fff2";c.lineWidth=.54;c.stroke();
+    }
+    c.restore();
+  }
+  // Fixed cohorts trail the four currents. All particles are evaluated
+  // from age rather than integrated each frame, including after culling.
+  const count=detail>=2?6:3;
+  c.fillStyle="#ffdb80";
+  for(let i=0;i<4;i++)for(let j=0;j<count;j++){
+    const age=(t*.19+i*.417+j*.618)%1;
+    const a=i*tau/4+t*.06+.11*age+.17*sinSeed(j);
+    const r=59+6*Math.sin(3*a+t*.16)+2.5*Math.sin(2.6*Math.sin(4*a-.24*t)-t*.53)+1.2*sinSeed(i+3*j);
+    const pulse=Math.sin(age*Math.PI);
+    c.globalAlpha=.88*pulse;
+    c.beginPath();c.arc(r*Math.cos(a),r*Math.sin(a)-age*3.1,.13+.18*pulse,0,tau);c.fill();
+  }
+  c.restore();
+}
+function sinSeed(i){return Math.sin(i*17.53+3.45)}
 
 // Each ruin follows its actual collision footprint. Break the ends up
 // into separate courses so long stretches don't read as mirrored tiles.

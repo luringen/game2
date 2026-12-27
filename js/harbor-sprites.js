@@ -6,12 +6,11 @@ const sheets={
   cedars:null,
   greenwake:null,
   grove:null,
-  moongrove:null,moonstone:null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
+  moongrove:null,"wild-slate":null,"cut-slate":null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
   "watch-vault":[Array.from({length:7},(_,i)=>i*384),Array.from({length:5},(_,i)=>i*384)],
   corsairs:[[0,418,836,1254],[0,363,744,1254]],
-  courtyard:null,
   earth:null,
   salvage:null,
 };
@@ -29,7 +28,7 @@ const pieces={
     [6,400,410,424],[419,384,403,455],[830,426,416,384],
     [0,842,408,406],[416,875,418,342],[881,814,322,435]
   ],
-  moonstone:[[0,0,1536,1536]],
+  "wild-slate":[],"cut-slate":[],
   "cursed-isle":[
     [0,0,418,416],[430,19,413,387],[860,0,394,419],
     [17,420,377,405],[422,472,414,326],[850,428,400,397],
@@ -40,7 +39,6 @@ const pieces={
     [8,514,475,507],[487,515,509,505],[1001,514,534,508]
   ],
   "isle-moss":[[0,0,1254,1254]],
-  courtyard:[],
   earth:[[0,0,1254,1254]],
   salvage:[
     [20,1,374,408],[422,15,409,392],[876,0,369,412],
@@ -62,7 +60,7 @@ const atlas={};
 export async function groundImages(plants){
   await loadScenery();
   if(!ready)throw Error("Campaign atlas unavailable");
-  const cells={earth:[0],"isle-moss":[0],moonstone:[0],courtyard:[0],"watch-vault":[0],
+  const cells={"isle-moss":[0],"wild-slate":[0],"cut-slate":[0],"watch-vault":[0],
     "cursed-isle":[4,5],salvage:[0,6]};
   for(const [sheet,id] of plants){
     const ids=cells[sheet]??=[];
@@ -139,7 +137,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone"||name==="greenwake"||name==="cedars";
+    const webp=grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars";
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
@@ -242,17 +240,12 @@ export function castShadow(c,name,n,x,y,w,h,flip=false,light){
 }
 
 export function surface(c,id,span){
-  if(!ready)return ["#cb9e6d","#586031","#655f65"][id];
-  if(id===2){
-    const p=c.createPattern(atlas.moonstone[0][0],"repeat");
-    p.setTransform(new DOMMatrix().scaleSelf(span/1536,.68*span/1536).rotateSelf(14));
-    return p;
-  }
+  if(!ready)return ["#cb9e6d","#586031","#303831","#2e3934"][id];
   const tile=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=id===0?atlas.earth[0]:atlas["isle-moss"][0];
+  const source=atlas[["earth","isle-moss","wild-slate","cut-slate"][id]][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -260,6 +253,6 @@ export function surface(c,id,span){
     ink.drawImage(...source,0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
-  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11][id]).scaleSelf(span/size));
+  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0][id]).scaleSelf(span/size));
   return p;
 }

@@ -3,7 +3,8 @@ import {altar,current} from "./harbor-shrines.js";
 import {nightAir,keyLight} from "./harbor-light.js";
 import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide,waterfalls} from "./harbor-water.js";
-import {compassCourt,parapet} from "./harbor-fort.js";
+import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
+import {wildSpan,cutSpan} from "./paving.js";
 
 const tau=Math.PI*2;
 const scenes=new WeakMap();
@@ -236,7 +237,7 @@ function plan(layout){
       tussocks.push([u,v,6+rand()*8,3+rand()*4,i%2?0:2,rand()*3]);
     }
   }
-  const scene={shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,falls,
+  const scene={shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,falls,track,
     center,tiles:new Map(),S,width:width/S,height:height/S};
   // Don't rebuild the worker's full-resolution trail masks on the main
   // thread. Only the large chart or the permanent 2D fallback needs them.
@@ -244,7 +245,7 @@ function plan(layout){
     scene.ready=packed();
     scene.preview=preview;
     if(preview){
-      scene.textures=["#393a32","#11251c",scene.ready?surface(ctx,2,345):"#373736"];
+      scene.textures=["#393a32","#11251c","#303831","#2e3934"];
       scene.paths=canvas(scene.width,scene.height);
       const ink=scene.paths.getContext("2d");
       ink.lineCap=ink.lineJoin="round";
@@ -253,8 +254,11 @@ function plan(layout){
       ink.globalCompositeOperation="source-atop";ink.globalAlpha=.54;
       ink.fillStyle=scene.textures[2];ink.fillRect(0,0,scene.width,scene.height);
     }else{
-      scene.textures=[176,134,345].map((span,i)=>surface(ctx,i,span));
+      scene.textures=[176,134,wildSpan[0],cutSpan[0]].map((span,i)=>surface(ctx,i,span));
       scene.paths=trailSurface(scene.width,scene.height,track,fringe,camps,scene.textures[0],scene.textures[2]);
+      const ink=scene.paths.getContext("2d");
+      ink.save();ink.setTransform(2,0,0,2,0,0);ink.globalCompositeOperation="source-over";ink.globalAlpha=1;
+      ink.fillStyle=scene.textures[3];ink.fill(masonry(scene));ink.restore();
     }
     scene.tiles.clear();scene.overview=scene.chart=null;
   };
@@ -322,9 +326,7 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
   return surface;
 }
 
-function campArt(c,{chest:[x,y],court:[a,b],side}){
-  pool(c,a,b,108,87,"#02101dcd");
-  paint(c,"courtyard",0,a,b+88,219,176,side<0);
+function campArt(c,{chest:[x,y],side}){
   pool(c,x,y,40,33,"#ffab4a66");
   castShadow(c,"watch-vault",0,x,y+5,37,37,side<0);
   pool(c,x,y+6,21,9,"#050717fd");
@@ -354,8 +356,10 @@ function terrain(c,s,visible,relief=false){
   c.fillStyle="#0b2116a4";c.fill(woods);
 
   c.globalAlpha=.97;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
-  c.globalAlpha=.27;c.globalCompositeOperation="soft-light";
-  c.fillStyle=s.textures[0];c.fill(woods);
+  if(!relief){
+    c.globalAlpha=.27;c.globalCompositeOperation="soft-light";
+    c.fillStyle=s.textures[0];c.fill(woods);
+  }
   c.globalAlpha=1;c.globalCompositeOperation="source-over";
   for(const [x,y,r,pale] of debris){
     if(!visible(x,y,2))continue;
@@ -369,7 +373,7 @@ function terrain(c,s,visible,relief=false){
     pool(c,x,y,w*.58,h*.64,"#dbb4730f");
   }
   for(const base of bases)if(visible(...base.court,128))campArt(c,base);
-  if(visible(...s.center,226))compassCourt(c,...s.center,s.textures[2],pool,!relief);
+  if(!relief&&visible(...s.center,226))compassCourt(c,...s.center,s.textures[3],pool);
   // Establish wet, mossy shoulders at the feet of ruins and headlands.
   for(const [x,y,w,h] of s.footings){
     if(!visible(x,y,w+h+65))continue;
@@ -482,6 +486,7 @@ function effects(c,s,t,visible,g,relief=false){
   const detail=g?.detail??2;
   c.save();
   c.clip(s.woods);
+  if(visible(...s.center,90))courtMotes(c,...s.center,t,detail,relief);
   c.save();
   c.imageSmoothingQuality=detail>=2?"high":"medium";
   if(!relief)for(const [x,y,w,h,id,flip,atlas] of s.ferns){
@@ -557,8 +562,9 @@ function effects(c,s,t,visible,g,relief=false){
   }
   for(const base of s.bases){
     const {chest:[x,y],side}=base,frame=vaultFrame(g,base);
-    if(visible(x+side*35,y-30,55))watchBanner(c,base,t);
+    if(!relief&&visible(x+side*35,y-30,55))watchBanner(c,base,t);
     if(!visible(x,y,48))continue;
+    if(relief)pool(c,x,y+4,20,8,"#100900e5");
     paint(c,"watch-vault",frame,x,y+11,37,37,side<0);
     const glow=Math.min(1,frame/10,(23-frame)/7);
     pool(c,x+side*3,y-2,10+19*glow,10+8*glow,"#36fff46c");
@@ -620,17 +626,49 @@ export function forestChart(layout){
   return s.chart;
 }
 
-export function bakeForestGround(layout){
-  return forestBase(plan(layout)).transferToImageBitmap();
+// The same footprints drive the GPU material blend and the chart.
+function masonry(s){
+  const p=new Path2D(),[cx,cy]=s.center;
+  for(const {court:[x,y]} of s.bases)p.roundRect(x-104,y-83,208,166,47);
+  for(const [x,y] of s.runes)p.roundRect(x-67,y-47,134,96,44);
+  for(const [x,y,w,h] of s.walls)p.roundRect(x-w/2-29,y-h/2-29,w+58,h+58,30);
+  for(const sign of [-1,1])p.roundRect(cx-61,cy+sign*166-50,122,100,26);
+  return p;
 }
 
+export function bakeForestGround(layout){
+  const {ground,zones}=forestBase(plan(layout));
+  return {floor:ground.transferToImageBitmap(),zones:zones.transferToImageBitmap()};
+}
+
+// RGB = dressed stone, paths, protected portal inlays. Only these broad
+// weights are blurred. The shader samples the painted slabs at native scale.
 function forestBase(s){
-  const density=2;
-  const ground=canvas(density*s.width,density*s.height),pen=ground.getContext("2d");
-  if(!s.paths||s.preview)s.refresh(pen);
-  pen.scale(density,density);
-  terrain(pen,{...s,objects:s.shore,ferns:new Set()},()=>true,true);
-  return ground;
+  const {width:w,height:h}=s;
+  const zones=canvas(w,h),mask=zones.getContext("2d");
+  const paths=canvas(w,h),ink=paths.getContext("2d"),built=masonry(s);
+  ink.lineCap=ink.lineJoin="round";
+  stroke(ink,s.track,89,"#0f0");
+  for(const [x,y,a,b] of s.camps)disc(ink,x,y,a*.51,"#0f0",b*.51);
+  mask.fillStyle="#000";mask.fillRect(0,0,w,h);
+  mask.filter="blur(11px)";mask.drawImage(paths,0,0);
+  mask.globalCompositeOperation="lighter";
+  mask.filter="blur(10px)";mask.fillStyle="#f00";mask.fill(built);
+  mask.filter="none";
+  for(const [x,y] of s.runes)disc(mask,x,y-5.5,31,"#00f",19);
+
+  // Keep the existing shore, verge shading, foliage and portal artwork
+  // independent of the high-frequency albedo and tangent-space maps.
+  ink.fillStyle="#fff";ink.fill(built);
+  disc(ink,...s.center,207,"#fff",160);
+  ink.globalCompositeOperation="source-in";
+  ink.fillStyle="#414441";ink.fillRect(0,0,w,h);
+  const shade=canvas(w,h),brush=shade.getContext("2d");
+  brush.filter="blur(9px)";brush.drawImage(paths,0,0);
+  const ground=canvas(w*2,h*2),pen=ground.getContext("2d");
+  pen.scale(2,2);
+  terrain(pen,{...s,paths:shade,textures:[null,surface(pen,1,134)],objects:s.shore,ferns:new Set()},()=>true,true);
+  return {ground,zones};
 }
 
 export function harborTerrain(c,g,left,top,w,h){

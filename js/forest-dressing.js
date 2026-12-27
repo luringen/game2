@@ -99,22 +99,9 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       tip=end;
     }
   }
-  function masonry(x,y,w,d,base){
+  function masonry(x,y,w,d){
     const sx=Math.sign(x-cx),sy=Math.sign(y-cy),u=Math.abs(x-cx),v=Math.abs(y-cy);
     const front=y+d*.5,port=sx===sy;
-    if(base){
-      // A sentry tower and low cargo by the outside of each home vault.
-      if(d>60){
-        pier(x,y-sy*24,25,17,.03);
-        lantern(x,y-sy*24,44,.26);
-        plant(port?crate:cask,x-sx*10,y+16,0,23,20,sx<0);
-        plant(fern,x-sx*12,y+23,0,13,10);
-      }else if(w>55){
-        anchor(x+sx*7,front+.8,12,.87);
-        plant(shrub,x,front+4,0,21,13);
-      }else if(w<30)vein(x,y,27,sy<0&&sx<0,.82);
-      return;
-    }
     if(u<125&&v<100){
       // Low reliquaries inside the compass court leave the stairs clear.
       anchor(x,front+1,12,.78);
