@@ -1,4 +1,4 @@
-import {fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck} from "./forest-groves.js";
+import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck} from "./forest-groves.js";
 
 const {cos,sin,PI}=Math;
 const iron=0x293342,brass=0xb88a4d,slate=0x67788a,stone=23,moss=22,metal=1,timber=2;
@@ -29,7 +29,10 @@ export function glowGrid(sources,w,h,S){
 export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lantern,crystals}){
   function vein(x,y,z,purple=false,k=1){
     const mat=purple?27:24;
-    for(const [dx,dy,height,tilt] of [[-3,1,7,-4],[4,2,9,3],[0,0,15,1]]){
+    // Retain the purple mineral's own facets. Jade clusters use a
+    // folded painted surface, registered to the same local light.
+    if(!purple)plant(jade,x,y+.5,z-1,15.7*k,16.3*k,x<cx);
+    else for(const [dx,dy,height,tilt] of [[-3,1,7,-4],[4,2,9,3],[0,0,15,1]]){
       const a=[x+dx*k,y+dy*k,z-1],b=[x+(dx+tilt)*k,y+(dy-1)*k,z+height*k*.65];
       const tip=[b[0]+tilt*.53*k,b[1]+.3,z+height*k];
       const r=height*.19*k;

@@ -1,5 +1,7 @@
 import {paint,packed,surface,castShadow,watchBanner} from "./harbor-sprites.js";
 import {chartGate,gateFrame} from "./harbor-shrines.js";
+import {groundZ} from "./forest-court.js";
+import {RISE} from "./quay-geometry.js";
 import {nightAir,keyLight} from "./harbor-light.js";
 import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide} from "./harbor-water.js";
@@ -11,7 +13,8 @@ const scenes=new WeakMap();
 export function actorLight(g,f){
   const s=scenes.get(g.layout);
   if(!s||g.port?.phase!=="islands"||!g.detail)return;
-  return keyLight(s,f.x/s.S,f.y/s.S,g.calm?0:g.time,s.activeLights);
+  const z=s.activeLights===s.meshLights?groundZ(g.layout[7],f.x,f.y):0;
+  return keyLight(s,f.x/s.S,(f.y+z*RISE)/s.S,g.calm?0:g.time,s.activeLights,z/s.S);
 }
 const {sin,cos,hypot}=Math;
 export function polygon(points){
@@ -431,6 +434,18 @@ function effects(c,s,t,visible,g,relief=false){
   }
   for(const [x,y,w] of s.ropes)if(visible(x,y,w))festoon(c,x,y,w,detail?t:0);
   nightAir(c,t,visible,detail);
+  if(relief&&detail>1&&!g.calm)for(const [x,y,size] of s.glimmers){
+    if(!visible(x,y,size))continue;
+    const fall=(t*.101+x*.77)%1;
+    const bend=Math.sin(t*1.8+y);
+    c.save();
+    c.translate(x+size*(.35*fall-.21+.09*bend),y+size*(fall-.46));
+    c.rotate(bend+.65);
+    c.globalAlpha=.65*Math.sin(Math.PI*fall);
+    c.fillStyle="#a5ad47";
+    c.beginPath();c.ellipse(0,0,1.14,.36+.2*bend,0,0,tau);c.fill();
+    c.restore();
+  }
   c.globalCompositeOperation="lighter";
   if(relief&&detail>1)for(const [x,y,size] of s.glimmers){
     if(!visible(x,y,size))continue;

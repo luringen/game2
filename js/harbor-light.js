@@ -1,3 +1,4 @@
+import {RISE} from "./quay-geometry.js";
 // All distances in this layer use Campaign chart units. Cache the soft
 // scattering field and fog density, animate just their world transforms.
 const {sin,cos,PI}=Math;
@@ -176,11 +177,11 @@ export function nightAir(c,t,visible,detail){
 
 // Weight nearby lights continuously. Crossing the midpoint between two
 // torches shortens the shadow instead of snapping it to the opposite side.
-export function keyLight(s,x,y,t,lights=s.lights){
+export function keyLight(s,x,y,t,lights=s.lights,z=0){
   let dx=0,dy=0,power=0,sum=0,red=0,green=0,blue=0;
-  function consider(u,v,r,col,level){
+  function consider(u,v,r,col,level,dz=0){
     if(Math.abs(x-u)>r||Math.abs(y-v)>r)return;
-    const d=Math.hypot(u-x,v-y);
+    const d=Math.hypot(u-x,v-y,dz);
     const strength=level*Math.max(0,1-d/r)**2;
     if(!strength)return;
     power=Math.max(power,strength);
@@ -189,8 +190,9 @@ export function keyLight(s,x,y,t,lights=s.lights){
     dx+=weight*(u-x)/(d+4);dy+=weight*(v-y)/(d+4);
     red+=weight*(rgb>>16);green+=weight*(rgb>>8&255);blue+=weight*(rgb&255);
   }
-  for(const [u,v,r,col] of lights){
-    if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u));
+  const below=Math.min(1,-z/6);
+  for(const [u,v,r,col,lift] of lights){
+    if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u),lift==null?0:below*(lift/RISE-z-16));
   }
   for(const [u,v] of s.runes){
     consider(u,v,86,"#35e4db",1.08);

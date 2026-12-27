@@ -142,13 +142,16 @@ void scatterBed(float layer,vec2 p,vec2 dx,vec2 dy,float strength,vec3 tint,
 
 void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float rough,
                 inout float metal,inout float ao,inout vec3 emit,out float lampGain){
-  vec2 chart=(pos.xy-court.xy)/court.z;
+  // Use projected ground coordinates so the compass, its emission and
+  // all combat marks stay coincident across the change in elevation.
+  vec2 bed=pos.xy-vec2(0.,rise*pos.z);
+  vec2 chart=(bed-court.xy)/court.z;
   vec2 q=chart/vec2(1.,${courtAspect});
   float r=length(q);
   float aa=clamp(fwidth(q.x)+fwidth(q.y),.16,1.3)*.365;
-  vec4 drift=texture(grain,pos.xy/1590.);
-  vec4 grainy=texture(grain,pos.xy/308.);
-  vec4 fine=texture(grain,pos.xy/104.);
+  vec4 drift=texture(grain,bed/1590.);
+  vec4 grainy=texture(grain,bed/308.);
+  vec4 fine=texture(grain,bed/104.);
   float mottling=(drift.a-.5)*.24+(grainy.a-.5)*.13;
   vec2 slope=vec2(0.);
   float apron=1.-smoothstep(174.,199.,r+mottling*28.);
@@ -296,7 +299,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
 // Direct jade and amethyst spill uses the final roughness and normal of
 // each flagstone. Restrict its range to the stones next to the setting.
 vec3 courtLight(Surface m,vec3 eye){
-  vec2 q=(pos.xy-court.xy)/court.z/vec2(1.,${courtAspect});
+  vec2 q=(pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z/vec2(1.,${courtAspect});
   vec2 target=abs(q.x)>abs(q.y)?vec2(sign(q.x)*84.,0.):vec2(0.,sign(q.y)*79.);
   bool hub=dot(q,q)<900.;
   vec3 delta=vec3(((hub?vec2(0.):target)-q)*vec2(1.,${courtAspect}),hub?5.:2.5);

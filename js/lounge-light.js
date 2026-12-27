@@ -23,6 +23,7 @@ const resolveFragment=`#version 300 es
 precision highp float;
 uniform highp sampler2D heights;
 uniform highp sampler2DShadow depths;
+uniform bool recessed;
 uniform vec4 extent;
 in vec2 uv;
 out vec2 light;
@@ -45,10 +46,14 @@ void main(){
   }
   // The second channel stores sun visibility just above deck level.
   // Filtering it at several scales softens tall structures' cast shadows.
-  light=vec2(1.-min(.74,cavity*.069),texture(depths,vec3(uv,.497)));
+  // Campaign stores its lower floor on the same viewing ray. Move
+  // the lookup to the receiver in sun space before filtering the atlas.
+  float dz=recessed?min(0.,(.5-z)*1700.):0.;
+  vec2 sun=uv+vec2(.73,.48+${RISE})*dz/(2.*extent.zw);
+  light=vec2(1.-min(.74,cavity*.069),texture(depths,vec3(sun,.497-dz/1700.)));
 }`;
 
-export function bakeShipLight(gl,draw,extent,depthFragment){
+export function bakeShipLight(gl,draw,extent,depthFragment,recessed=false){
   const width=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),height=width>>1;
   const fbo=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
@@ -79,6 +84,7 @@ export function bakeShipLight(gl,draw,extent,depthFragment){
   const map=target(12,gl.RG8,gl.COLOR_ATTACHMENT0,6);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
   const resolve=pass(resolveVertex,resolveFragment);
+  gl.uniform1i(gl.getUniformLocation(resolve,"recessed"),recessed);
   gl.uniform1i(gl.getUniformLocation(resolve,"heights"),13);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),5);
   gl.drawArrays(gl.TRIANGLES,0,3);

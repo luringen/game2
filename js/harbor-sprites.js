@@ -7,6 +7,7 @@ const terrainSheets=["wild-slate","cut-slate","ruin-cut","ruin-rock",...forestSh
 const sheets={
   cedars:null,
   "cedar-sprays":null,
+  "ruin-garden":null,
   greenwake:null,
   grove:null,
   moongrove:null,...Object.fromEntries(terrainSheets.map(name=>[name,null])),
@@ -19,6 +20,7 @@ const sheets={
   salvage:null,
 };
 const pieces={
+  "ruin-garden":[[48,33,530,561],[654,29,561,574],[46,665,533,548],[660,739,558,445]],
   cedars:[[2,13,574,423],[582,16,548,420]],
   "cedar-sprays":Array.from({length:4},(_,i)=>[1024*(i%2),1024*(i>>1),1024,1024]),
   // Transparent gutters are irregular. Keep all the roots and leaf tips
@@ -142,7 +144,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars"||name==="cedar-sprays";
+    const webp=grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars"||name==="cedar-sprays"||name==="ruin-garden";
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];

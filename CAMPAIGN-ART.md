@@ -1,0 +1,34 @@
+# Miljögrafik i Campaign
+
+Granskningen omfattar de fyra baserna och kusten, samtliga tolv läger, skogspartierna, de fyra portalerna, centralarenan och övergången till skeppsdäcket. Källorna är verktygen i `tools/`, bildfilerna i `img/harbor/` och referenserna från klientens renderare. En bild utan sparad källhistorik kan inte säkert tillskrivas ett visst verktyg.
+
+## Spårbara Blender-källor
+
+| Verktyg och resultat | Ursprung och användning |
+| --- | --- |
+| `harbor_camps.py` → `watch-north.webp`, `watch-south.webp` | Äldre programskapade läger med kullersten, cirkulär stenläggning, murar, kantsten, lyktor på pelare, förtöjningsstolpar med beslag, rep och ormbunkar. Ingen av dessa två bilder laddas av den nuvarande kartan. |
+| `harbor_paths.py` → `moonstone.webp` | Äldre procedurbyggd vägsten. Ingen aktuell referens i spelet. |
+| `harbor_camps.py` → `watch-vault.webp` | Bildserie av den befintliga skattkistan från `ship-materials.json` med dess egna material och öppningsanimation. Kistan och dess skuggavtryck finns kvar. |
+| `harbor_crew.py` | Fem äldre animerade pirater används som reserv om Tidebound saknas. De är stridande figurer. |
+| `pack_tidebound.py`, `pack_arena.py` och övriga modellverktyg | Paketering, riggning eller bearbetning av importerade modeller och karaktärer. Tidebound och andra importer har lämnats intakta. |
+
+Inga aktiva fristående Blender-genererade dekormodeller kunde beläggas med dessa källor. De äldre verktygen är endast historik. Följ regeln i [AGENTS.md](AGENTS.md) innan Blender används.
+
+## Aktiva miljödelar
+
+| Område | Grafik och val av teknik |
+| --- | --- |
+| Skog och passager | Fem cederformer använder böjda stammar och rötter från `forest-cedar.js` och fyra transparenta bladsprayer i `cedar-sprays.webp`. Rötterna följer stenens yta. Kronans lager har separat djup och vind. |
+| Ruiner och läger | `greenwake.webp` står för buskar, ormbunkar och svampar. `salvage.png` innehåller bland annat tunnor, gods och flaggor. `moongrove.png` och `isle-crags.png` används till statyer och vrak. Ny murgröna, hängande rötter, turkosa kristaller och små mossiga klippor ersätter eller kompletterar enklare WebGL-detaljer. |
+| Kust och baser | `watch-reef.js`, `watch-dock.js`, `forest-vault.js` och `watch-carving.js` bygger strand, skepp, grind och landgång. Formerna som följer skrov, däck, kaj och skumkant behåller sitt djup, inklusive last på däcket. Vattnet animeras i `harbor-water.js` och materialshadern. |
+| Portaler | `harbor-shrines.js` och `tidal-surface.js` delar en roterbar båge, bassäng och vattenvirvel. Bevarade fästen och ljus runt portalen. |
+| Centralarena | `forest-court.js` bygger trappsteg, stödmurar, övre mark och nedsänkt golv. Hindren, deras belysning och växtlighet följer golvet. `jade-floor.js` förankrar kompassen i kartans koordinater. |
+| Skeppsdäck och översiktskarta | Befintlig däcksrendering och kartans förenklade 2D-vy behålls. Höjdmodellen gäller i WebGL2 under spel på ön. |
+
+## Material och höjd
+
+`faultstone.webp` och `cedar-sprays.webp` är 2048 × 2048. `tools/paint_forest.mjs` framställer dem utan Blender. Stenen använder RG för normal, B för håligheter och A för mossfördelning. Den separata atlasen `ruin-garden.webp` är 1254 × 1254 i generatorns originalupplösning. Lager för små detaljer laddas med separata mipkedjor på 384 × 384. De delar en instansierad ritning, med enklare geometri på låg detaljnivå.
+
+Den ortografiska kameran visar en 3D-punkt som `(x, y − 0.86 z)`. För en kartpunkt `(u, v)` på höjden `z` använder terrängen därför `(u, v + 0.86 z, z)`. Detta håller muspekare, områdeseffekter, projektiler, skuggor och fötter registrerade mot samma träffytor. Visuellt djup och ljus beräknas i 3D. Serverns förflyttning och kollisioner förblir tvådimensionella.
+
+Arenagolvet ligger 20 kartenheter under omgivningen. Båda trapporna har tio steg. En kontinuerlig höjdkurva med mjuka ändar används för rörliga figurer och ljus. Kör `node tools/test_forest.mjs` och `python -B -m unittest test_harbor` från projektroten för att kontrollera geometri och passager.

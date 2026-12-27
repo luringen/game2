@@ -1,6 +1,7 @@
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
 import {contactLight} from "./ship-shaders.js";
+import {drop} from "./forest-court.js";
 import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
 import {tidalSurface} from "./tidal-surface.js";
@@ -88,6 +89,12 @@ void main(){
       float sway=sin(wind)+.32*sin(time*1.91+phase+4.*u+v*3.);
       pos.x+=shape.y*weight*(tree?.015:.049)*sway;
       pos.z+=weight*(2.5*sin(2.4*u+wind*1.45)+1.2*sin(8.*u-wind));
+    }else if(kind==46||kind==47){
+      // Fix the crown of the ivy to the coping, leaving only the tips free.
+      float tip=1.-v;
+      pos.y+=shape.y*(.035+.13*tip*tip);
+      pos.x+=shape.x*(kind==46?.037:.012)*tip*tip*sin(wind+u*2.7);
+      N=vec3((u-.5)*.81,.93,.12+.53*v);
     }else if(kind==40){
       float freeEdge=smoothstep(.20,.96,uv.x)*(1.-smoothstep(.72,.93,v));
       vec2 bank=abs(root.xy-court.xy)/court.z;
@@ -121,6 +128,11 @@ void main(){
       }
       pos.xy=gate.xy+turn*pos.xy;
       N.xy=turn*N.xy;
+    }else if(kind==26){
+      float phase=time*1.52+pos.x*.014+pos.y*.009;
+      float tip=smoothstep(2.,21.,pos.z);
+      pos.x+=tip*2.16*sin(phase);
+      N.x+=tip*.09*cos(phase);
     }else if(surface.y<0.){
       // Displace by world position, never by the face UV. Both sides
       // of every fork, spray and trunk seam then move in unison.
@@ -153,8 +165,22 @@ uniform sampler2D soil,grain,roots,glowCells,watchAtlas,faultstone;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 uniform bool beaconVisible;
+uniform vec4 flashHeight;
 ${jadeFloor}
 ${tidalSurface}
+// Shots and ground FX already use projected chart XY. Reconstruct the
+// physical emitter on that ray before measuring light falloff in the bowl.
+vec3 courtFlash(Surface m,vec3 eye){
+  vec3 light=vec3(0.);
+  for(int j=0;j<4;j++){
+    if(flash[j].w<.5)break;
+    float z=flashHeight[j];
+    vec3 delta=vec3(flash[j].xy+vec2(0.,rise*z),z)-pos;
+    float f=max(0.,1.-length(delta)/flash[j].z);
+    if(f>0.)light+=direct(m,eye,normalize(vec3(delta.xy,max(1.,delta.z+35.))),decodeSRGB(flashColor[j]/255.)*3.6*f*f);
+  }
+  return light;
+}
 vec3 skyKey(Surface m,vec3 v,float sun){
   vec3 light=indirect(m,v)*vec3(.13,.19,.19);
   light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.29,2.12,1.59))*(.08+.92*sun);
@@ -246,6 +272,22 @@ void main(){
       ao=.69+.31*sky;
       rough=.83;
       lampGain=.49;
+    }else if(kind>=46){
+      float top=smoothstep(.04,.8,uv.y);
+      vec2 relief=vec2(dFdx(leaf.g),dFdy(leaf.g));
+      normal=normalize(normal+vec3(-relief.x,0.,relief.y)*.65);
+      ao=.63+.37*top;
+      lampGain=.61;
+      if(kind==48){
+        float crystal=smoothstep(.14,.41,leaf.b)*smoothstep(.07,.24,leaf.g-leaf.r);
+        float glint=.81+.12*sin(time*1.82+pos.x*.015);
+        color=mix(color,leaf.g*vec3(.18,.84,1.),crystal);
+        emit=vec3(.015,.94,1.05)*crystal*leaf.g*glint;
+        rough=.81-.49*crystal;
+      }else if(kind==46||kind==47){
+        color*=vec3(.76,.94,.87);
+        ao=.78+.22*top;
+      }
     }else if(kind>=33&&kind<=38){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
@@ -263,6 +305,12 @@ void main(){
       return;
     }
     stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
+    if(pos.z<-.5){
+      vec2 q=abs((pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z);
+      float rim=smoothstep(141.,195.,length(q*vec2(1.,1.36)));
+      ao*=.97-.25*rim;
+      color*=mix(vec3(.99,1.,.98),vec3(.76,.84,.77),rim);
+    }
   }else if(kind==8){
     // Fine, tapered needles spreading outwards from the folded rib.
     float axis=uv.x/(.53+uv.y);
@@ -455,23 +503,35 @@ void main(){
       rough=.83;
     }else{
       float rim=clamp(normal.z,0.,1.);
-      float foot=1.-smoothstep(0.,45.,pos.z);
+      // Measure weathering from the local stone footing, never sea level.
+      vec2 q=abs((pos.xy-court.xy)/court.z);
+      float altitude=kind==20?68.:pos.z+(q.x<128.&&q.y<94.?${drop}.0*court.z:0.);
+      float foot=1.-smoothstep(0.,45.,altitude);
       // Oblique projection keeps the veins continuous across the bevel
       // between the upright and the cap. A second scale breaks up long runs.
       vec2 faultUV=(pos.xy-pos.z*vec2(.61,.84))/342.;
       vec4 fault=texture(faultstone,faultUV);
       float pit=1.-smoothstep(.28,.65,fault.b);
-      float cover=kind==22?.18:kind==23?-.13:.0;
+      float cover=kind==22?.18:kind==23?-.13:kind==20?-.21:.0;
       float velvet=.56*fault.a+.31*lush+.13*grit.a;
       verdigris=smoothstep(.63,.81,velvet+cover+.14*rim+.08*foot+.09*pit);
       vec3 lichen=mix(vec3(.053,.102,.056),vec3(.35,.47,.108),smoothstep(.41,.89,velvet));
       vec3 mineral=color*vec3(.84,.84,.73)*(.54+.68*fault.b+.23*(veins.b-.63));
       color=mix(mineral,lichen,verdigris*.91);
       color*=.85+.24*rim;
-      ao=(.95-.23*pit)*mix(.57,1.,smoothstep(0.,68.,pos.z)+rim*foot);
+      ao=(.95-.23*pit)*mix(.57,1.,smoothstep(0.,68.,altitude)+rim*foot);
       rough=.66+.16*verdigris+.095*grit.a;
       bump=.45*bump+1.68*(fault.rg-.5);
-      if(kind==28){
+      if(kind==20){
+        // The near treads show their upper surfaces. A bevel catches
+        // light at the downhill edge and a narrow shadow sits uphill.
+        float tread=uv.y*224.+.24;
+        float grade=clamp(1.+pos.z/(${drop}.0*court.z),0.,1.);
+        float joint=pos.y>court.y?smoothstep(2.6,5.4,tread):0.;
+        color*=mix(.73,1.04,grade)*(1.-.52*joint);
+        emit=decodeSRGB(color)*(.16+.27*(1.-rim));
+        ao*=1.-.28*joint;
+      }else if(kind==28){
         float tide=8.+4.*sin(time*1.6+pos.x*.033+pos.y*.019)+grit.a*9.;
         float wet=1.-smoothstep(tide,tide+24.,pos.z);
         color*=mix(vec3(1.),vec3(.54,.77,.89),wet);
@@ -493,15 +553,18 @@ void main(){
   }
   Surface m=Surface(decodeSRGB(color),normal,rough,metal,ao);
   float daylight=kind==25?mix(textureLod(shipLight,st,1.3).g,textureLod(shipLight,st,3.1).g,.56):shade(pos+N*1.5);
+  if(kind==25&&pos.z<-.5)daylight=.24+.76*daylight;
   // Diffuse sky transmitted through leaf clusters softens self-shadowing
   // from the solid hull without brightening the ground beneath them.
   if((kind>=30&&kind<=31)||kind==44||kind==45)daylight=.49+.51*daylight;
   else if(kind==10)daylight=.23+.77*daylight;
   else if(kind==11||kind==8)daylight=.32+.68*daylight;
-  else if(kind>=33&&kind<=38)daylight=.35+.65*daylight;
+  else if((kind>=33&&kind<=38)||kind>=46)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
   if(kind==25)light+=courtLight(m,eye);
-  light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)*lampGain+shotLight(m,eye,pos.xy);
+  light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)*lampGain;
+  if(flash[0].w>.5)light+=any(lessThan(flashHeight,vec4(0.)))||pos.z<-.5?
+    courtFlash(m,eye):shotLight(m,eye,pos.xy);
   ivec2 cell=clamp(ivec2(pos.xy/96.),ivec2(0),textureSize(glowCells,0)/ivec2(3,1)-1);
   for(int i=0;i<3;i++){
     vec4 source=texelFetch(glowCells,ivec2(cell.x*3+i,cell.y),0);

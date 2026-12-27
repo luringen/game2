@@ -7,6 +7,7 @@ import {bakeLocal} from "./pbr-light.js";
 import {plantPixels,groundImages} from "./harbor-sprites.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
+import {groundZ} from "./forest-court.js";
 import {forestMesh} from "./forest-mesh.js";
 import {tidePower} from "./harbor-shrines.js";
 import {makeGroves,leaves} from "./forest-groves.js";
@@ -58,10 +59,11 @@ async function plan(layout){
 // The remaining foreground can be composited without a GPU readback.
 const planeVertex=`#version 300 es
 uniform vec4 view,rect;
+uniform float floorZ;
 void main(){
   vec2 uv=vec2(gl_VertexID&1,gl_VertexID>>1);
   vec2 p=rect.xy+uv*rect.zw;
-  float feet=rect.y+rect.w;
+  float feet=rect.y+rect.w+floorZ*${RISE};
   float z=(feet-p.y)/${RISE};
   gl_Position=vec4((p-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
     -((feet-view.y)*${RISE}+z)/max(5000.,view.w+1500.),1.);
@@ -76,9 +78,11 @@ void main(){color=vec4(0.);}`;
 export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const [program,plane]=await Promise.all([linkAsync(gl,forestVertex,forestFragment),linkAsync(gl,planeVertex,clearFragment)]);
   const planeView=gl.getUniformLocation(plane,"view"),rect=gl.getUniformLocation(plane,"rect");
+  const floorZ=gl.getUniformLocation(plane,"floorZ");
   const loc=name=>gl.getUniformLocation(program,name);
   const frame=["view","time","flash[0]","flashColor[0]","loungeQuality","instanced"].map(loc);
   const shots=new Float32Array(16),colors=new Float32Array(12),pulse=new Float32Array(4);
+  const flashHeight=loc("flashHeight"),shotZ=new Float32Array(4);
   const tide=loc("tide"),beaconVisible=loc("beaconVisible");
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
@@ -185,8 +189,9 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     textures.push(bakeSun(gl,()=>gl.drawElements(gl.TRIANGLES,mesh.shadowEnd,gl.UNSIGNED_INT,0),extent));
     textures.push(bakeShipLight(gl,()=>{
       gl.drawElements(gl.TRIANGLES,mesh.solidEnd,gl.UNSIGNED_INT,0);
-      gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_INT,mesh.batches.at(-1).start*4);
-    },extent,shadowFragment));
+      const floorBatch=mesh.batches.at(-1);
+      gl.drawElements(gl.TRIANGLES,floorBatch.count,gl.UNSIGNED_INT,floorBatch.start*4);
+    },extent,shadowFragment,true));
     textures.push(bakeLocal(gl,mesh,null,g.detail>=2?128:80));
     gl.useProgram(program);
     gl.uniform4fv(loc("extent"),extent);
@@ -214,6 +219,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.useProgram(plane);
       gl.uniform4f(planeView,x,y,w,h);
       gl.uniform4f(rect,u,v,2*r,d);
+      gl.uniform1f(floorZ,groundZ(g.layout[7],f.x,f.y));
       gl.depthMask(false);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       gl.depthMask(true);
@@ -252,15 +258,17 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       select(15);gl.bindTexture(tex,current.stoneMap);
       select(4);gl.bindTexture(tex,ship.lut);
       gl.uniform4f(frame[0],x,y,w,h);gl.uniform1f(frame[1],g.calm?0:g.time);
-      shots.fill(0);
+      shots.fill(0);shotZ.fill(0);
       let j=0;
       if(g.detail&&!g.calm)for(const b of visibleShots(g)){
         if(b.x<x-170||b.x>x+w+170||b.y<y-170||b.y>y+h+170)continue;
         const rgb=parseInt(shotColor(b).slice(1),16),k=b.power??1;
+        shotZ[j]=groundZ(g.layout[7],b.x,b.y);
         shots.set([b.x,b.y,b.radius??113,1+(b.lens||0)],4*j);
         colors.set([(rgb>>16)*k,(rgb>>8&255)*k,(rgb&255)*k],3*j);
         if(++j===4)break;
       }
+      gl.uniform4fv(flashHeight,shotZ);
       gl.uniform4fv(frame[2],shots);gl.uniform3fv(frame[3],colors);
       const gates=current.gates;
       let nearGate=false;

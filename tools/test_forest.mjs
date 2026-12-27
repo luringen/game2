@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
+import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
 import {leaves,stride as floats,isSpray,banner} from "../js/forest-groves.js";
 import {RISE} from "../js/quay-geometry.js";
 import {slateMap} from "../js/forest-materials.js";
@@ -20,7 +21,8 @@ assert(vertices.every(Number.isFinite));
 assert(indices.every(i=>i<vertices.length/stride));
 assert(0<solidEnd&&solidEnd<shadowEnd&&shadowEnd<indices.length);
 assert(lights.length>0&&lights.length<=128);
-assert(lights.every(l=>l.length===4&&l.every(Number.isFinite)&&l[2]>0));
+assert(lights.every(l=>l.length===4&&l.every(Number.isFinite)&&l[2]>groundZ(world,l[0],l[1])),
+  "All lanterns sit above their own floor");
 let glass=0;
 for(let i=0;i<vertices.length;i+=stride)if(vertices[i+11]===3){
   glass++;
@@ -43,11 +45,12 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
     low=Math.min(low,z);
     high=Math.max(high,z);
   }
-  assert(low<=0&&high>world.scale*8,"Every wall must meet the walk plane and have visible height");
+  const floorZ=kind==="ruin"?groundZ(world,x,y):0;
+  assert(low<=floorZ&&high>floorZ+world.scale*8,"Every wall must meet its walk plane and have visible height");
   if(kind==="grove")assert(root&&branch&&rockTop>=17.5,"Cedar needs roots, wind and a raised shelf");
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
-  if(kind==="ruin")assert(high>=37*world.scale);
+  if(kind==="ruin")assert(high>=floorZ+37*world.scale);
   if(kind==="base"){
     assert(timber,"Every base section needs an oak frame");
     if(w>55*world.scale)vaults++;
@@ -147,10 +150,55 @@ for(const [i,[x,y,c,s]] of poses.entries()){
   assert.equal(tidePower(layout,i,t+1.25),0);
 }
 assert.deepEqual(layout,JSON.parse(raw),"The tide is entirely visual");
-assert.equal(ground.count,6);
+assert(ground.count>6);
+const levels=new Set();
 for(const i of indices.subarray(ground.start)){
-  assert.equal(vertices[i*stride+2],0);
+  const [x,y,z,,,,u,v]=vertices.subarray(i*stride,i*stride+8);
+  levels.add(z);
+  assert(Math.abs(u*layout[2]-x)<.002&&Math.abs(v*layout[5]-(y-z*RISE))<.002,
+    "Floor UVs must land on the original gameplay coordinates");
   assert.equal(vertices[i*stride+11],25);
+}
+const [midX,midY]=world.objective;
+const bed=-drop*world.scale;
+assert.deepEqual(levels,new Set([0,bed]));
+assert.equal(groundZ(world,midX,midY),bed);
+assert.equal(world.arenaCover.length,4);
+for(const i of world.arenaCover){
+  const [x,y,w,h]=layout[1][i];
+  for(const n of [50,100,150])for(let k=0;k<=20;k++){
+    const u=x-n+(w+2*n)*k/20,v=y-n+(h+2*n)*k/20;
+    for(const [a,b] of [[u,y-n],[u,y+h+n],[x-n,v],[x+w+n,v]]){
+      assert.equal(groundZ(world,a,b),bed,"All four kiting loops stay on the lower floor");
+    }
+  }
+}
+for(const sign of [-1,1]){
+  let prev=0;
+  for(let i=0;i<=200;i++){
+    const y=lip-(lip-foot)*i/200,z=heightAt(0,sign*y);
+    assert(z<=prev&&prev-z<drop/150,"Smooth descent, no jump between treads");
+    assert.equal(heightAt(throat-1,sign*y),z);
+    assert.equal(heightAt(0,-sign*y),z);
+    prev=z;
+  }
+  assert.equal(prev,-drop);
+  // Measure the actual horizontal tops in the WebGL mesh. Both
+  // flights climb outward, and neither can protrude above the rim.
+  const tops=new Map();
+  for(let i=0;i<vertices.length;i+=stride*4){
+    if(vertices[i+11]!==20||vertices[i+5]<.999)continue;
+    const z=vertices[i+2];
+    const distance=sign*(vertices[i+1]-z*RISE-midY)/world.scale;
+    if(distance>0)tops.set(z,distance);
+  }
+  assert.equal(tops.size,steps);
+  let low=bed;
+  for(const [z,d] of [...tops].sort((a,b)=>a[1]-b[1])){
+    assert(z>low&&z<=0&&d>=foot-.5&&d<=lip+.5);
+    low=z;
+  }
+  assert.equal(low,0);
 }
 const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
