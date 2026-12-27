@@ -9,16 +9,18 @@ import server
 
 
 class BelowDeck(TestCase):
-    def test_arrivals_use_free_stern_spots_beside_vault(self):
+    def test_arrivals_use_free_lounge_spots_in_front_of_chart_table(self):
         room=server.fresh_room()
-        self.assertEqual(server.hub_spawn(room),(350,670))
+        self.assertEqual(server.hub_spawn(room),(1820,1006))
+        self.assertEqual(len(set(server.HUB_SPAWNS)),21)
         for i,spot in enumerate(server.HUB_SPAWNS):
             self.assertEqual(server.hub_spawn(room),spot)
+            self.assertTrue(all(math.dist(spot,other)>=80 for other in server.HUB_SPAWNS[:i]))
             self.assertFalse(server.ship_contact(*spot,server.RADIUS))
             self.assertFalse(server.circle_hits(*spot,95,server.CAPTAINS_VAULT))
             room["players"][i]=server.new_player(room,str(i),"guest",spot)
         room["players"][0].update(x=1820,y=462)
-        self.assertEqual(server.hub_spawn(room),(350,670))
+        self.assertEqual(server.hub_spawn(room),(1820,1006))
 
     def test_vault_interaction_and_clearance(self):
         room=server.fresh_room()

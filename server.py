@@ -62,10 +62,11 @@ COINS_ON = False
 HUB_SEATS=[(s["x"]+s["w"]/2+(15*s["turn"] if s["turn"] else offset),
             s["y"]+s["h"]/2+(offset if s["turn"] else 15*s["faceY"]))
            for s in CABIN["sofas"] for offset in ([-79,0,79] if s.get("places")==3 else [0])]
-# Start abreast of the vault, clear of its interaction prompt. Fill the
-# adjoining stern positions only when someone is already standing there.
-HUB_SPAWNS=tuple((x,SHIP["axis"]+dy) for x in (350,270,190)
-                 for dy in (0,-110,110,-220,220,-330,330))
+# The front of the chart table, centred on the lounge carpet. Fill the
+# adjoining spaces from the centre out, keeping the doorway clear.
+_table_x,_table_y,_table_w,_table_h,_=CABIN["tables"][0]
+HUB_SPAWNS=tuple((_table_x+_table_w//2+dx,_table_y+_table_h+138+dy)
+                 for dy in (0,85,170) for dx in (0,-100,100,-200,200,-300,300))
 DECK_SPAWNS=tuple(map(tuple,DECK["spawns"]))
 SHIP_LEFT=min(x for x,y,nx,ny in SHIP_PLANES)
 SHIP_RIGHT=max(x for x,y,nx,ny in SHIP_PLANES)

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {buildQuay,RISE} from "../js/quay-geometry.js";
 import {cabin} from "../js/cabin.js";
+import {deckScreens} from "../js/transom.js";
 import {shipRail,shipContact,shipBounds} from "../js/ship.js";
 import {DM_PLATFORMS,DM_LANDING,hullContact,deckSeats,HUB_MAPS,freeSeat,nearbyMap,overGate,hubBlocks,terrain} from "../js/map.js";
 
@@ -106,7 +107,17 @@ for(const [kind,x,y,width,height] of [
       if(vx>cabin.range.upperJamb[0]+cabin.range.upperJamb[2])rangeMaterials.add(surface);
       if(surface===5)deck.push([vx,vy,vz]);
       if(surface===11)assert(vx>2230&&vx<2372,"only the window above the portal");
-      if(surface===24)screen.push([vx,vy-RISE*vz,mesh.vertices[i+6],mesh.vertices[i+7]]);
+      if(surface===24){
+        const corner=[vx,vy-RISE*vz,mesh.vertices[i+6],mesh.vertices[i+7]];
+        if(screen.length>=8){
+          const [nx,ny,nz]=mesh.vertices.subarray(i+3,i+6);
+          assert(ny>0&&Math.abs(nz)<.00001,"upright glass faces the deck");
+          const clearance=Math.max(...shipRail.map(p=>(p.x-vx)*p.nx+(p.y-vy)*p.ny));
+          assert(clearance>12&&clearance<30,"glass seated over the cap rail");
+          corner.push(vy,vz);
+        }
+        screen.push(corner);
+      }
       if(vx>3155&&vx<3665&&vy>=-82&&vy<282)assert(vz<=2,"clear the full upper bay");
       motion.add(mesh.vertices[i+12]);
       if(surface===14)assert(overGate({x:vx,y:vy-RISE*vz},portal),"portal click area");
@@ -125,18 +136,53 @@ for(const [kind,x,y,width,height] of [
     assert(!materials.has(10),"no painted range overlay");
     for(const material of [1,2,5,9,19])assert(rangeMaterials.has(material));
     assert(!rangeMaterials.has(11));
-    assert.equal(screen.length,16);
-    for(let i=0;i<16;i+=4){
+    for(let i=0;i<8;i+=4){
       assert.deepEqual(screen.slice(i,i+4).map(v=>v.slice(2)),[[0,0],[1,0],[1,1],[0,1]]);
-      if(i>=8)for(const [x,y] of screen.slice(i,i+4))assert(shipContact(x,y,0),"rail screen beyond deck");
     }
     assert(screen[4][0]>3700&&screen[5][0]<4250,"range display over bots");
-    assert(screen[8][1]>screen[9][1]&&screen[12][1]<screen[13][1],"displays follow the sheer");
+    // Both panoramas run continuously from U=0 to U=1. The middle of
+    // each long edge must bow visibly away from the straight chord.
+    let cursor=8;
+    for(const {x:cx,y:cy,yaw,width,radius} of deckScreens){
+      const top=[],bottom=[];
+      do{
+        const [a,b,c,d]=screen.slice(cursor,cursor+4);
+        assert.deepEqual([a[3],b[3],c[3],d[3]],[0,0,1,1]);
+        assert(a[2]<b[2]&&a[2]===d[2]&&b[2]===c[2]);
+        if(!top.length){
+          assert.equal(a[2],0);
+          top.push(a);bottom.push(d);
+        }
+        assert.deepEqual(a,top.at(-1));assert.deepEqual(d,bottom.at(-1));
+        top.push(b);bottom.push(c);cursor+=4;
+      }while(top.at(-1)[2]<1);
+      for(const row of [top,bottom]){
+        assert(row.length>=24);
+        for(const [x,y] of row)assert(shipContact(x,y,0),"rail display beyond deck");
+        const [x,y]=row[0],[endX,endY,u]=row.at(-1);
+        assert.equal(u,1);
+        assert((endY-y)*yaw>0,"displays follow the sheer");
+        const [mx,my]=row[Math.floor(row.length/2)];
+        const dx=endX-x,dy=endY-y;
+        const sag=((mx-x)*dy-(my-y)*dx)/Math.hypot(dx,dy);
+        const expected=radius-Math.sqrt(radius**2-(dx*dx+dy*dy)/4);
+        assert(expected>0&&Math.abs(sag-expected)<.001,"curvature follows the rail");
+      }
+      let arc=0;
+      for(const [i,[x,,u,,y,z]] of top.entries()){
+        assert.equal(bottom[i][0],x);
+        assert.equal(bottom[i][4],y,"no overhang from tilt");
+        if(u===.5)assert(Math.hypot(x-cx,y-cy)<.001,"centred on the rail");
+        if(i)arc+=Math.hypot(x-top[i-1][0],y-top[i-1][4]);
+        assert(Math.abs(z-bottom[i][5]-(width*.37-18))<.001);
+      }
+      assert(Math.abs(arc/(top[0][5]-bottom[0][5])-1902/827)<.001,"native image aspect along arc");
+    }
+    assert.equal(cursor,screen.length);
     assert(screen[1][0]-screen[0][0]>=600&&screen[2][1]-screen[0][1]>270,"full-height display");
     assert(blocks.some(b=>b.x===1510&&b.y+b.h===316&&b.w===620),"solid display");
     assert.equal(deck.length,4*shipRail.length);
-    // The flagship shares the hull footprint and displays, but must never
-    // inherit the new trim UVs when switching between Campaign and the hub.
+    // The flagship keeps its four flat displays and original trim UVs.
     const moored=buildQuay(null,{kind,moored:true});
     for(const ship of [mesh,moored]){
       let panels=0,deckIndex=0,displayIndex=0;
@@ -145,10 +191,14 @@ for(const [kind,x,y,width,height] of [
         const k=v[j+11];
         if(k===7&&v[j+6]>=2)panels++;
         if(k===5)assert.deepEqual([v[j],v[j+1],v[j+2]],deck[deckIndex++]);
-        if(k===24)assert.deepEqual([v[j],v[j+1]-RISE*v[j+2],v[j+6],v[j+7]],screen[displayIndex++]);
+        if(k===24){
+          if(displayIndex<8)assert.deepEqual([v[j],v[j+1]-RISE*v[j+2],v[j+6],v[j+7]],screen[displayIndex]);
+          else if(ship===moored)assert(shipContact(v[j],v[j+1]-RISE*v[j+2],0));
+          displayIndex++;
+        }
       }
       assert.equal(deckIndex,deck.length);
-      assert.equal(displayIndex,screen.length);
+      assert.equal(displayIndex,ship===moored?16:screen.length);
       assert.equal(panels>0,ship===mesh,"carved reliefs only in lobby");
     }
     assert.equal(mesh.indices.length-mesh.oceanStart,6*shipRail.length);

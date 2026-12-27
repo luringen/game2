@@ -18,6 +18,7 @@ const stations=shipRail.map(({x,y,nx,ny,length},i)=>{
 
 const waterZ=-620;
 const length=stations.reduce((sum,p)=>sum+p.length,0);
+const spacing=length/(Math.round(length/338)*2),strapPitch=79;
 const pitch=400,midship=9550;
 function alongRail(fn){
   let arc=0;
@@ -26,6 +27,40 @@ function alongRail(fn){
     arc+=s.length;
   });
 }
+
+// Pick two clear mounting bays on the actual cap rail. The original
+// display anchors identify the area, the hull determines the orientation.
+function railPoint(arc){
+  for(const [i,p] of stations.entries()){
+    if(arc<=p.length){
+      const a=p.point(20,28),b=stations[(i+1)%stations.length].point(20,28);
+      return a.map((v,j)=>v+(b[j]-v)*arc/p.length);
+    }
+    arc-=p.length;
+  }
+}
+export const deckScreens=cabin.railDisplays.map(([cx,cy,width])=>{
+  let distance=Infinity,centre;
+  alongRail((a,b,len,arc)=>{
+    const [x,y]=a(0,0),[u,v]=b(0,0);
+    const t=Math.max(0,Math.min(1,((cx-x)*(u-x)+(cy-y)*(v-y))/(len*len)));
+    const d=Math.hypot(x+t*(u-x)-cx,y+t*(v-y)-cy);
+    if(d<distance){distance=d;centre=arc+t*len}
+  });
+  const bay=Math.floor(centre/spacing)+.5;
+  const feet=sides.map(s=>{
+    const arc=(Math.floor((bay+s)*spacing/strapPitch)+.5)*strapPitch;
+    const [x,y]=railPoint(arc);
+    return {arc,x,y};
+  });
+  const [a,b]=feet,dx=b.x-a.x,dy=b.y-a.y,yaw=Math.atan2(dy,dx);
+  const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,[rx,ry]=railPoint((a.arc+b.arc)/2);
+  const half=Math.hypot(dx,dy)/2,sag=Math.max(1,(my-ry)*cos(yaw)-(mx-rx)*sin(yaw));
+  // Circular arc through both sockets and the midpoint of the rail.
+  const radius=(half*half+sag*sag)/(2*sag);
+  for(const [i,foot] of feet.entries())foot.turn=sides[i]*Math.asin(half/radius);
+  return {x:mx+sin(yaw)*sag,y:my-cos(yaw)*sag,yaw,width,radius,half,sag,feet};
+});
 
 // Loft the frames from the existing wale. The belly first flares out,
 // then the waterplane contracts more at the stem and transom than amidships.
@@ -184,7 +219,7 @@ export function shipHull(mesh,kind){
     }
     for(const d of [-9,-15])quad(a(d,1),b(d,1),b(d+1.6,1),a(d+1.6,1),brass,metal);
     const [x,y]=a(0,0),[u,v]=b(0,0),angle=Math.atan2(v-y,u-x);
-    for(;step<len;step+=79){
+    for(;step<len;step+=strapPitch){
       const blend=(d,h)=>a(d,h).map((w,i)=>w+(b(d,h)[i]-w)*step/len);
       const [px,py]=blend(22,28);
       block(px,py,27,17,46,5,iron,metal,angle,1.2);
@@ -200,10 +235,9 @@ export function shipHull(mesh,kind){
   broadside(mesh,refit);
   // Space posts by arc length. Nested ropes close the last span at the stern.
   mesh.section("gunwale");
-  const spacing=length/(Math.round(length/338)*2);
   let u=0;
   const posts=[];
-  alongRail((a,b,len)=>{
+  alongRail((a,b,len,arc)=>{
     for(;u<len;u+=spacing){
       const [x,y]=a(20,0).map((n,i)=>n+(b(20,0)[i]-n)*u/len);
       const gun=kind!=="deck"&&deckGuns.some(([gx,gy])=>Math.abs(gx-x)<45&&Math.abs(gy-y)<150);
@@ -220,12 +254,21 @@ export function shipHull(mesh,kind){
         column(x,y,z+13,14,0,23,gold,metal,8);
       }else if(lit)lamp(x,y,z+1,refit?1.32:1.12);
       else column(x,y,z+1,10,5,6,brass);
-      posts.push([x,y,z-8]);
+      posts.push([x,y,z-8,arc+u]);
     }
     u-=len;
   });
+  // End the ropes at the eyelets instead of passing through the uprights.
+  if(refit){
+    for(const {feet,yaw} of deckScreens)for(const foot of feet){
+      const angle=yaw+foot.turn;
+      for(const s of sides)posts.push([foot.x+s*19*cos(angle),foot.y+s*19*sin(angle),67,foot.arc+s*19,s<0]);
+    }
+    posts.sort((a,b)=>a[3]-b[3]);
+  }
   for(let i=0;i<posts.length;i++){
-    const a=posts[i],b=posts[(i+1)%posts.length];
+    if(posts[i][4])continue; // Inboard of this pair is the solid timber.
+    const a=posts[i].slice(0,3),b=posts[(i+1)%posts.length].slice(0,3);
     if(Math.hypot(a[0]-b[0],a[1]-b[1])>spacing*1.5)continue;
     rope(a,b,13,3.8,0x966331);
     rope([a[0],a[1],a[2]-16],[b[0],b[1],b[2]-16],9,2,0x644226);

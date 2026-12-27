@@ -72,7 +72,7 @@ void main(){
     fill+=accents(m,eye)*mix(.15,1.,ao);
     fill*=mix(.45,1.,weight);
     fill+=nearby(m,eye,ao,3.32)*mix(.52,1.,occlusion)+shotLight(m,eye,p);
-    fill*=furnitureShade(p);
+    fill*=furnitureShade(p)*socketShade(p);
     outColor=finishPBR(fill+cabinAir(p));
     return;
   }
@@ -313,11 +313,25 @@ vec3 emission(Surface m,vec3 eye){
 }
 `;
 export const shipFragment=worldHeader+pbr+shipLight+shipEffects+solids+conductor+`
+vec3 moonrise(){
+  // Only the two flat cabin TVs face due south. The curved deck screens
+  // have native-aspect geometry and continuous UVs in arc length.
+  vec2 st=uv;
+  if(abs(N.x)<.001){
+    vec2 pixels=vec2(textureSize(artwork,0));
+    float aspect=length(vec2(dFdx(uv.y),dFdy(uv.y)))/length(vec2(dFdx(uv.x),dFdy(uv.x)));
+    float fit=aspect*pixels.y/pixels.x;
+    st=.5+(st-.5)*min(vec2(1.),vec2(fit,1./fit));
+  }
+  vec3 art=texture(artwork,st,-.48).rgb;
+  // Only the reflected light in the foreground surf shimmers.
+  float shimmer=sin(246.*st.y+4.*sin(25.*st.x+time*.72)-time*1.7);
+  return art*vec3(.88,.9,.83)*(1.+.12*shimmer*smoothstep(.82,.98,st.y));
+}
 void main(){
   // Self-lit displays and volumetric effects supply their own radiance.
   if(style==15){
-    vec3 content=kind==24?broadcast():kind==11?panes():kind==14?whirl():embers();
-    if(refit&&kind==24)content*=vec3(.77,.74,.62);
+    vec3 content=kind==24?(refit?moonrise():broadcast()):kind==11?panes():kind==14?whirl():embers();
     if(kind==14){
       vec2 q=2.08*(uv-.5);
       float a=atan(q.y,q.x),t=time*gain_drift;
@@ -357,6 +371,7 @@ void main(){
     if(style==7&&pos.z>0.)light+=vec3(1.7,.98,.12);
     if(style==10)light*=vec3(.85,1.12,.88);
     if(pos.z>=0.&&pos.z<20.)light*=mix(.62,1.,contact);
+    if(pos.z>=0.&&pos.z<=28.)light*=socketShade(pos.xy);
   }
   light+=currents(m,eye);
   if(kind>=32&&abs(pos.x-vaultCenter.x)<160.){

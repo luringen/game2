@@ -1,4 +1,5 @@
 import {shipPlan} from "./lobby-plan.js";
+import {deckScreens} from "./transom.js";
 import {furnishDuelDeck} from "./duel-deck.js";
 import {HUB_MAPS,REFIT_TV} from "./map.js";
 
@@ -474,12 +475,26 @@ export function furnishLounge(mesh,rise,kind){
   });
   // All screens share the same stepped housing and animated artwork.
   section(null);
-  function display(w,height){
+  function display(w,height,outdoor=false){
     const rim=9,edge=w/2-2;
     block(0,-8,0,w,16,height,0x11151e,metal,0,3);
     block(0,-2,2,w-4,5,height-4,0x263346,metal,0,1.5);
     block(0,0,4,w-8,3,height-8,0x050811,metal,0,1);
-    face(0,2,rim,w-rim*2,height-rim*2,plasma);
+    const glassHeight=height-2*rim;
+    const glassWidth=outdoor?glassHeight*1902/827:w-rim*2;
+    face(0,2,rim,glassWidth,glassHeight,plasma);
+    if(outdoor){
+      // The housings are wider than the panorama. Fill the two returns
+      // with vertical carved braid so the entire sky and sea stay visible.
+      const [u,v,du,dv]=relief[1];
+      for(const s of sides){
+        const a=s*(glassWidth/2+3),b=s*(edge-8);
+        const p=(x,z)=>[x,2,z];
+        const band=uv.map(([i,j])=>[(u+du*j)/2048,(v+dv*i)/2048]);
+        quad(p(a,height-rim),p(b,height-rim),p(b,rim),p(a,rim),0xffffff,rug,band);
+        block(a,3,rim,5,4,glassHeight,brass,metal,0,1);
+      }
+    }
     for(const u of [-edge,edge])line([u,1,3],[u,1,height-3],.95,brass);
     for(const z of [2,height-2])line([-edge,1,z],[edge,1,z],.95,brass);
     block(0,2,3,17,1.6,1.8,0x58efe5,gem);
@@ -493,8 +508,10 @@ export function furnishLounge(mesh,rise,kind){
         }
         block(0,5,s===1?height-5:-1,w,9,7,brass,metal,0,1.3);
       }
-      cartouche(0,7,height-2,w*.48,49,0);
-      for(const s of sides)cartouche(s*w*.37,7,height-2,w*.24,23,1);
+      const back=outdoor?-3:7; // Both the crest and glass face local Y=2.
+      const crown=height+(outdoor?6:-2);
+      cartouche(0,back,crown,w*.48,49,0);
+      for(const s of sides)cartouche(s*w*.37,back,crown,w*.24,23,1);
     }
   }
   for(const [x,y,w,h] of [cabin.quarter.display,cabin.range.display].filter(Boolean)){
@@ -502,9 +519,44 @@ export function furnishLounge(mesh,rise,kind){
     for(const d of sides)block(center+d*w*.327,265+rearShift,48,32,64,226,iron,metal,0,3);
     mesh.place({x:center,y:y+h,z:10},()=>display(w,h/rise-10));
   }
-  // The feet clamp onto the outer rail. Cant the glass out over the water
-  // so neither the panel nor its supports consume any walkable deck.
-  for(const [x,y,w,yaw] of cabin.railDisplays){
+  // The posts, cantilevers, fascia and glass share one rail-local frame.
+  // The sills sit above the lantern crowns. No forward pitch is applied.
+  if(refit)for(const {x,y,yaw,width:w,radius,half,sag,feet} of deckScreens){
+    mesh.place({x,y,yaw},()=>{
+      const base=194;
+      for(const [i,foot] of feet.entries()){
+        mesh.place({x:sides[i]*half,y:sag,yaw:foot.turn},()=>{
+          // Fitted iron shoe on the cap rail with brass bolts and two
+          // ferrules for the rope ends on either side of the upright.
+          block(0,0,28,51,35,7,iron,metal,0,2);
+          block(0,17,0,43,6,32,iron,metal,0,1.4);
+          for(const d of sides)tube([d*15,19,15],[d*15,21,15],3,3,gold,metal,8);
+          block(0,0,35,40,31,5,brass,metal,0,1.3);
+          for(const d of sides)for(const e of sides)column(d*21,e*11,35,2.4,2,2,gold,metal,6);
+          block(0,0,39,29,25,base-49,umber,wood,0,2);
+          block(0,12.5,77,18,3,base-116,ebony,wood,0,1);
+          for(const z of [51,67]){
+            block(0,0,z-4,38,31,8,iron,metal,0,1.5);
+            for(const d of sides)tube([d*16,0,z],[d*21,0,z],6,5,brass,metal,8);
+          }
+          for(const z of [41,73,base-38,base-23])block(0,0,z,34,29,5,brass,metal,0,1);
+          block(0,0,base-18,49,32,8,iron,metal,0,1.4);
+          for(const d of sides){
+            line([d*9,0,base-62],[d*63,0,base-10],7,ebony,wood);
+            line([d*9,6,base-62],[d*63,6,base-10],2,brass);
+            tube([d*8,12,base-57],[d*8,16,base-57],3,3,gold,metal,8);
+          }
+        });
+      }
+      mesh.bend(radius,()=>{
+        block(0,0,base-12,w-8,26,13,umber,wood,0,2);
+        block(0,12,base-8,w-10,4,4,brass,metal,0,1);
+        mesh.place({x:0,y:-2,z:base},()=>display(w,w*.37,true));
+      });
+    });
+  }
+  // The moored flagship and match deck retain their original screens.
+  else for(const [x,y,w,yaw] of cabin.railDisplays){
     mesh.place({x,y,yaw},()=>{
       for(const s of sides){
         const u=s*w*.29;

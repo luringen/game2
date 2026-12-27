@@ -117,7 +117,7 @@ export async function makeQuay(){
   if(!gl)throw Error("WebGL2 required for the quay");
   const dispose=()=>gl.getExtension("WEBGL_lose_context")?.loseContext();
   try{
-    const [main,bindShip,{wick,images},{kit,baked}]=await Promise.all([
+    const [main,bindShip,{wick,images},{kit,baked},poster]=await Promise.all([
       linkAsync(gl,vertex,fragment),
       import("./ship-pass.js").then(m=>m.prepareShipPass(gl)),
       fetch("img/wick.json").then(r=>r.json()).then(async wick=>({
@@ -127,10 +127,11 @@ export async function makeQuay(){
       import("./ship-materials.js").then(async m=>{
         const kit=await m.readKit();
         return {kit,baked:await bakeLobby(kit)};
-      })
+      }),
+      load("ship/moonrise.webp")
     ]);
     if(baked)kit.library.packed=baked.packed;
-    const world=initialize(canvas,gl,images,wick,dispose,main,baked);
+    const world=initialize(canvas,gl,images,wick,dispose,main,baked,poster);
     await new Promise(resolve=>requestAnimationFrame(resolve));
     world.ship=bindShip(kit);
     world.lightTerrain=await makeTileLight(gl,main).catch(e=>{
@@ -166,7 +167,7 @@ export function lightGrid(lights,width,height,ship=false){
   return {cells,w,h};
 }
 
-function initialize(canvas,gl,images,wick,dispose,main,baked){
+function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
   const loc=k=>gl.getUniformLocation(main,k);
   gl.useProgram(main);
   const samplers=["stone","wood","harbor","body","weapon","depths","artwork","cells"];
@@ -262,7 +263,8 @@ function initialize(canvas,gl,images,wick,dispose,main,baked){
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,grid.w,grid.h,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,grid.cells);
     bind(6,gl.LINEAR_MIPMAP_LINEAR);
     // The lounge has a physical screen and uses its original full-res source.
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hub?images.at(-1):room.art);
+    const artwork=room.kind==="hub"&&!room.moored?poster:hub?images.at(-1):room.art;
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,artwork);
     gl.generateMipmap(gl.TEXTURE_2D);
     active=room.moored?"moored":hub?room.kind:room.art;
     ready=false;

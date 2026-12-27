@@ -1,7 +1,12 @@
 import {cabin} from "./cabin.js";
+import {deckScreens} from "./transom.js";
 
 const seat=({x,y,w,h})=>rect([x,y,w,h]);
 const rect=([x,y,w,h])=>"vec4("+[x+w/2,y+h/2,w/2,h/2].map(n=>n.toFixed(2)).join(",")+")";
+const sockets=deckScreens.flatMap(({yaw,feet})=>feet.map(({x,y,turn})=>({
+  x,y,glsl:"vec4("+[x,y,Math.cos(yaw+turn),Math.sin(yaw+turn)].map(n=>n.toFixed(5)).join(",")+")"
+})));
+const split=i=>((sockets[i].x+sockets[i+1].x)/2).toFixed(2);
 // Soft feet and fabric contact at deck height, independent of the oblique
 // height map. Select just one sofa and one table per room.
 export const upholstery=`
@@ -9,6 +14,16 @@ float falloffBox(vec2 p,vec4 footprint,float radius,float spread){
   vec2 q=abs(p-footprint.xy)-footprint.zw+radius;
   float d=length(max(q,0.))+min(max(q.x,q.y),0.)-radius;
   return 1.-smoothstep(-2.,spread,d);
+}
+// Near-field occlusion below the iron shoes, including the lip beside
+// the deck. Select the nearest of the four sockets in world space.
+float socketShade(vec2 p){
+  if(p.y>${(Math.max(...sockets.map(s=>s.y))+64).toFixed(2)})return 1.;
+  vec4 foot=p.x<${split(1)}
+    ?(p.x<${split(0)}?${sockets[0].glsl}:${sockets[1].glsl})
+    :(p.x<${split(2)}?${sockets[2].glsl}:${sockets[3].glsl});
+  vec2 q=mat2(foot.z,-foot.w,foot.w,foot.z)*(p-foot.xy);
+  return 1.-.56*falloffBox(q,vec4(0.,2.,25.,19.),4.,18.);
 }
 float furnitureShade(vec2 p){
   if(p.x<1300.||p.x>3700.)return 1.;

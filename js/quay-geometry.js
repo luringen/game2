@@ -180,6 +180,37 @@ export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){
       };
       mesh.lamp=scoped("lantern",lamp);
       mesh.rope=scoped("rope",rope);
+      // Roll one section around a vertical axis. Local X measures arc
+      // length on the image plane, so the painting keeps its native aspect.
+      mesh.bend=(radius,build)=>{
+        const start=vertices.length,at=indices.length;
+        build();
+        const flat=vertices.splice(start);
+        indices.length=at;
+        function point(a,b,t){
+          const mix=k=>flat[a+k]+t*(flat[b+k]-flat[a+k]);
+          const angle=mix(0)/radius,s=sin(angle),c=cos(angle),r=radius-mix(1);
+          const x=r*s,y=radius-r*c;
+          const tangent=mix(3)*radius/r,normal=mix(4);
+          const nx=tangent*c-normal*s,ny=tangent*s+normal*c,nz=mix(5);
+          const len=hypot(nx,ny,nz)||1;
+          vertices.push(x,y,mix(2),nx/len,ny/len,nz/len,mix(6),mix(7),
+            flat[a+8],flat[a+9],flat[a+10],flat[a+11],flat[a+12]);
+        }
+        for(let i=0;i<flat.length;i+=52){
+          let a=i,b=i+13,c=i+26,d=i+39;
+          if(Math.abs(flat[d]-flat[a])>Math.abs(flat[b]-flat[a]))[a,b,c,d]=[b,c,d,a];
+          const span=Math.max(Math.abs(flat[b]-flat[a]),Math.abs(flat[c]-flat[d]));
+          // Even subdivisions put a vertex at each wide panel's centre.
+          const steps=span<=16?1:2*Math.ceil(span/32);
+          for(let j=0;j<steps;j++){
+            const v=vertices.length/13;
+            point(a,b,j/steps);point(a,b,(j+1)/steps);
+            point(d,c,(j+1)/steps);point(d,c,j/steps);
+            indices.push(v,v+1,v+2,v,v+2,v+3);
+          }
+        }
+      };
       // Bake a fixture and its lamp anchors together once. Leave atlas UVs
       // and material sections intact, rotating normals without translation.
       mesh.place=({x,y,z=0,yaw=0,tilt=0,scale=1},build)=>{
