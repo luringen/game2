@@ -7,6 +7,7 @@ export const crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
 export const cedars=[0,1,14,15],basalt=20,coastalFern=26;
 export const spire=28;
 export const arch=30,cascade=31,firs=32,awning=33,rushes=34,falls=35,rootSpur=36;
+export const palm=37,vinePalm=38,heliconia=39,anchorPlate=40;
 export const isCedar=id=>cedars.includes(id)||id===spire||id===spire+1;
 export const isCliff=id=>id>=basalt&&id<coastalFern;
 // In chart units relative to the compass. Reserve each spawn lookout for its flag.
@@ -20,7 +21,8 @@ export const leaves=[
   ...["escarpment","headland"].flatMap(name=>[0,1,2,3].map(i=>[name,i])),
   ["spire-cedars",0],["spire-cedars",1],
   ["tidewatch",0],["tidewatch",1],["tidewatch",3],
-  ...[0,1,2,3].map(i=>["smugglers",i])
+  ...[0,1,2,3].map(i=>["smugglers",i]),
+  ...[0,1,2,3].map(i=>["Emerald_Cove",i])
 ];
 // Cloth shares the texture array, but is sampled on the ship's curved sail mesh.
 export const paintings=[...leaves,["standard",0]];
@@ -32,6 +34,10 @@ const size=2048;
 let small=0;
 const rects=paintings.map(([sheet,cell])=>{
   if(sheet==="standard")return [0,0,1,sailLayer];
+  // Split the last empty 512px square above the two spires. Keep an
+  // independent mip gutter around each cutout without adding a page.
+  if(sheet==="Emerald_Cove")
+    return [(.75+(cell%2)*.125)+8/size,.25+(cell>>1)*.125+8/size,240/size,1];
   const index=largePages.indexOf(sheet),spirePair=sheet==="spire-cedars";
   const cols=index>=0||spirePair?2:4,margin=16/size;
   const page=index>=0?2+index:spirePair?1:small>>4;
@@ -59,7 +65,7 @@ export function groveInstances(foliage,S,rise){
     const start=offset;
     for(const [id,x,y,z,w,h,flip,sky=1] of items){
       const tree=isCedar(id)||id===arch||id===firs;
-      const green=id>=berry&&id<=torch||id===coastalFern||id===coastalFern+1||id===rushes;
+      const green=id>=berry&&id<=torch||id===coastalFern||id===coastalFern+1||id===rushes||id===heliconia;
       const trail=id===ivyTrail||id===rootsTrail;
       const hash=Math.floor(x*8+y*3)&3;
       const tint=tree?[0xf2fbf1,0xf5f9e9,0xfefdfa,0xeaf5f2][hash]:

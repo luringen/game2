@@ -26,8 +26,16 @@ function pool(path,x,y,a,b,angle=0){
   path.closePath();
 }
 
+// Spread the four outer camps between tidal sand and palm coves.
+// Only three of the inland clearings have the darker bent grass.
+export const tideLine=390;
+export const palmCamps=new Set(["bilge-rats","salt-dogs"]);
+export const sandCamps=new Set(["violet-mutiny","red-knives"]);
+export const grassCamps=new Set(["black-sails","admiral-keel","blue-marauders"]);
+
 export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
   const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),roots=new Path2D();
+  const sand=new Path2D(),grass=new Path2D();
   for(const [x,y,a,b,kind] of footings){
     if(kind==="base"||Math.hypot(x-cx,(y-cy)/.754)<179)continue;
     const skirt=kind==="grove"?15:kind==="ruin"?6:10;
@@ -35,10 +43,16 @@ export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
     pool(roots,x+4*lean,y+2,a*.54+skirt,b*.52+skirt,.17*lean);
     if(kind==="grove"||kind==="rock")pool(moss,x-5*lean,y+4,a*.59+24,b*.55+19,-.32*lean);
   }
-  for(const [x,y,a,b] of camps){
+  for(const [x,y,a,b,id] of camps){
     const lean=Math.sign((x-cx)*(y-cy));
     pool(flags,x,y,a*.35,b*.39,.18*lean);
     pool(moss,x,y,a*.47,b*.49,.14*lean);
+    if(sandCamps.has(id)||grassCamps.has(id)||palmCamps.has(id)){
+      const cover=sandCamps.has(id)?sand:grass;
+      pool(cover,x,y,a*.48,b*.47,.11*lean);
+      pool(cover,x-.22*a,y+.09*b*lean,a*.26,b*.35,-.32*lean);
+      pool(cover,x+.23*a,y-.08*b*lean,a*.25,b*.31,.22*lean);
+    }
   }
   for(const {court:[x,y]} of bases)pool(road,x,y,102,84);
   for(const [x,y] of runes)pool(road,x,y,66,50);
@@ -80,10 +94,11 @@ export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
       draw(moss,[369,102,17],[437,79,44],[481,14,9]);
     }
   }
-  return {road,flags,moss,roots};
+  return {road,flags,moss,roots,sand,grass};
 }
 
-// Red and green mark the banks. Blue protects the portal art.
+// The lower half of blue protects the portals. Use the upper half for
+// local ground cover, feathered back to moss at the same roots as before.
 export function paintZones(c,plan,runes){
   const {width:w,height:h}=c.canvas;
   c.fillStyle="#000080";c.fillRect(0,0,w,h);
@@ -92,6 +107,7 @@ export function paintZones(c,plan,runes){
   c.fillStyle="#f00";c.fill(plan.road);
   c.fillStyle="#006800";c.fill(plan.moss);
   c.fillStyle="#00d600";c.fill(plan.flags);
+  c.fillStyle="#00007f";c.fill(plan.sand);c.fill(plan.grass);
   c.globalCompositeOperation="source-over";
   c.fillStyle="#000080";c.fill(plan.roots);
   c.filter="none";

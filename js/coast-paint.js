@@ -1,16 +1,18 @@
-import {paint,coastSheets} from "./harbor-sprites.js";
+import {paint,coastCells} from "./harbor-sprites.js";
 import {wrapVerge} from "./paving.js";
 import {compressColor} from "./coast-bc7.js";
 
-// The two 4K colour atlases are split into eight isolated 2K array layers.
+// Each 4K atlas cell and standalone ground painting gets its own 2K layer.
 // The 512 array carries their relief, then four trim reliefs and their colours.
 // No blending between neighbouring swatches, even in the final 1x1 mip.
 export const paintSize=2048,reliefSize=512;
-export const coastNames=["flags","slate","cliff","moss","oak","tar","sea","loam","brass","hemp","cloth","foam"];
-export const paintCount=8,reliefCount=16;
+const cells=Object.entries(coastCells).flatMap(([name,labels])=>labels.map((label,cell)=>({name,cell,label})));
+export const coastNames=cells.map(c=>c.label);
+const trimCount=coastCells.rigging.length;
+export const paintCount=cells.length-trimCount,reliefCount=cells.length+trimCount;
 export function coastRelief(a,b,id){
-  const rough=[.69,.75,.79,.91,.65,.63,.24,.89,.38,.77,.91,.35];
-  const depth=[2.6,2.4,1.9,1.8,1.14,2.2,.75,1.8,.47,.59,1.2,.32];
+  const rough=[.69,.75,.79,.91,.65,.63,.24,.89,.88,.94,.38,.77,.91,.35];
+  const depth=[2.6,2.4,1.9,1.8,1.14,2.2,.75,1.8,1.3,1.1,.47,.59,1.2,.32];
   const n=reliefSize,last=n-1;
   const heights=new Float32Array(n*n);
   for(let i=0;i<heights.length;i++){
@@ -47,7 +49,7 @@ export function bakeCoast(bc7=false){
   pen.imageSmoothingQuality="high";
   const length=4*reliefSize**2;
   for(let id=0;id<coastNames.length;id++){
-    const name=coastSheets[id>>2],cell=id%4;
+    const {name,cell}=cells[id];
     if(id<paintCount){
       paint(pen,name,cell,paintSize/2,paintSize,paintSize,paintSize);
       const data=pen.getImageData(0,0,paintSize,paintSize).data;
@@ -58,7 +60,7 @@ export function bakeCoast(bc7=false){
     paint(pen,name,cell,reliefSize/2,reliefSize,reliefSize,reliefSize);
     const data=pen.getImageData(0,0,reliefSize,reliefSize).data;
     wrapVerge(data,reliefSize);
-    if(id>=paintCount)relief.set(data,(id+4)*length);
+    if(id>=paintCount)relief.set(data,(id+trimCount)*length);
     coastRelief(data,relief.subarray(id*length,(id+1)*length),id);
   }
   return {pigment,levels:pack?.levels,relief:new Uint8Array(relief.buffer)};
@@ -71,6 +73,6 @@ uniform highp sampler2DArray pigment,coast;
 ${coastNames.map((name,i)=>"const float "+name+"ID="+i+".;").join("\n")}
 vec3 dye(float id,vec2 p){return texture(pigment,vec3(p,id)).rgb;}
 vec4 wearAt(float id,vec2 p){return texture(coast,vec3(p,id));}
-vec3 trimAt(float id,vec2 p){return texture(coast,vec3(p,id+4.)).rgb;}
+vec3 trimAt(float id,vec2 p){return texture(coast,vec3(p,id+${trimCount}.)).rgb;}
 vec2 reliefAt(vec4 layer){return layer.xy*(255./128.)-1.;}
 `;

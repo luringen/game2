@@ -2,7 +2,9 @@ import {buildQuay,RISE} from "./quay-geometry.js";
 import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-court.js";
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
-import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
+import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,caps,torch,banner,groveInstances,
+  palm,vinePalm,heliconia,anchorPlate} from "./forest-groves.js";
+import {palmCamps} from "./forest-paths.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
 import {tidalGate,gateFrame} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
@@ -21,7 +23,7 @@ const rock=21,moss=22,stone=23,rune=24,leaf=26,brine=28;
 function rootShade(plantings,waterlines,width,height,world){
   const data=new Uint8Array(width*height*2);
   for(const [id,x,y,z,w,h] of plantings){
-    if(id===banner||id===ivyTrail||id===rootsTrail)continue;
+    if(id===banner||id===ivyTrail||id===rootsTrail||id===anchorPlate)continue;
     const r=w*(isCedar(id)?.43:.61),d=h*(isCedar(id)?.21:isCliff(id)?.19:.37);
     const v=y-z*RISE-.04*h;
     for(let b=Math.max(0,Math.floor(v-d));b<=v+d&&b<height;b++){
@@ -387,7 +389,7 @@ export function forestMesh(layout){
 
     // Keep each quadrant's original landscape seed independent of how
     // many boards, lights or leaves the replacement vault wall needs.
-    const moorings=[];
+    const moorings=[],coves=world.camps.filter(camp=>palmCamps.has(camp.id));
     const landscape=[1791392516,1120172727,479264828,300996894];
     for(const [a,b,r,h,kind] of world.cover){
       const x=a/S,y=b/S,w=r/S,d=h/S;
@@ -407,6 +409,18 @@ export function forestMesh(layout){
           tuft(x-w*.28,y+d*.49+3,0,16,12);
           tuft(x+w*.25,y+d*.48+4,0,15,12);
           decor.masonry(x,y,w,d);
+          // Hang the crest on the portal-side pier. On the south coast
+          // the lantern is on the far face and the rocks rise up the sill.
+          const cove=coves.find(({center:[u,v]})=>Math.abs(v/S-y)<1&&Math.abs(u/S-x)<125&&Math.abs(x-cx)<150);
+          if(cove){
+            const front=y+d*.5,south=y>cy;
+            plant(anchorPlate,x,front+.7,south?12:5,south?9.6:12,south?17:23,false);
+            if(south){
+              line([x+9,front-1,31],[x+9,front+8,31],.72,iron,1);
+              line([x+9,front+7,31],[x+9,front+7,27],.47,brass,1);
+              lantern(x+9,front+7,14,.28);
+            }
+          }
         }else crag(x,y,w,d,kind);
         if(kind!=="cliff")verge(x,y,w,d);
       });
@@ -505,6 +519,21 @@ export function forestMesh(layout){
       }
     }
     dressHeadlands(cx,cy,plant,waterlines);
+    // Keep the fronds on the flanks, away from guard ranks and flags.
+    for(const camp of coves){
+      const [x,y]=camp.center.map(n=>n/S),side=Math.sign(x-cx);
+      plant(heliconia,x-side*98,y+42,0,28,21,side<0);
+      plant(heliconia,x+side*99,y+36,0,29,21,side>0);
+      plant(palm,x+side*91,y-17,7,48,38,side<0);
+      plant(vinePalm,x-side*92,y-12,5,44,41,side>0);
+      if(side>0){
+        plant(vinePalm,x+68,y-43,3,36,34,false);
+        plant(palm,x-74,y-41,4,41,33,true);
+      }else{
+        plant(palm,x+91,y+58,16,41,33,false);
+        plant(vinePalm,x-68,y+61,19,32,31,true);
+      }
+    }
     solidEnd=index();
     // The projected crown and this low-cost caster share one footprint.
     // The gaps between its lobes let light through at the tree's edge.

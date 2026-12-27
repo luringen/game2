@@ -112,9 +112,14 @@ async function reconstruct({src,size,cell}){
     const jobs={quarry:["flagstones","ashlar","cliff","moss"],dockyard:["timber","hull","sea","soil"],
       rigging:["trim"],windward:["foliage"]};
     for(const name of [...newArt,"old-growth","escarpment","headland"])jobs[name]=[name];
-    for(const name of ["ruin-rock","Dense_Moss","Forest_Detail","Mossy_Rock","Forest_Ground","cut-slate","ruin-cut"])
+    for(const name of ["ruin-rock","Dense_Moss","Forest_Detail","Mossy_Rock","Forest_Ground",
+                       "Black_Sand","Bent_Grass","Emerald_Cove","cut-slate","ruin-cut"])
       jobs[name]=[name];
+    // Supply a sheet name to rebuild one material without rewriting the rest.
+    const only=process.argv[3];
+    if(only&&!Object.hasOwn(jobs,only))throw Error("Unknown sheet: "+only);
     for(const [name,inputs] of Object.entries(jobs)){
+      if(only&&only!==name)continue;
       const p=await browser.newPage();
       for(const [i,input] of inputs.entries()){
         const path=join(sources,input+".png");

@@ -3,11 +3,16 @@ import {loadTidebound} from "./tidebound.js";
 const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
-export const coastSheets=["quarry","dockyard","rigging"];
+// Atlas order is also the material order on the GPU. Keep small trim last.
+export const coastCells={
+  quarry:["flags","slate","cliff","moss"],dockyard:["oak","tar","sea","loam"],
+  Black_Sand:["sand"],Bent_Grass:["grass"],rigging:["brass","hemp","cloth","foam"]
+};
+const coastSheets=Object.keys(coastCells);
 const terrainSheets=["Forest_Ground","cut-slate","ruin-cut",...forestSheets];
-const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward"]);
+const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward","Emerald_Cove"]);
 const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
-  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard"];
+  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove"];
 const sheets={
   ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
   grove:null,
@@ -27,6 +32,8 @@ const pieces={
   smugglers:enlarged([[6,0,615,572],[623,20,613,500],[6,605,753,626],[763,525,459,718]]),
   standard:[],
   quarry:quarters(2048),dockyard:quarters(2048),
+  Black_Sand:[],Bent_Grass:[],
+  Emerald_Cove:enlarged([[12,70,609,482],[625,28,615,579],[12,707,609,472],[784,627,316,578]]),
   rigging:quarters(1024).map(([x,y])=>[x+8,y+8,1008,1008]),
   "old-growth":enlarged([[0,72,630,487],[638,70,616,516],[10,649,573,533],[590,696,664,490]]),
   "spire-cedars":[[13,3,868,878],[900,0,869,881]],
@@ -79,7 +86,8 @@ const atlas={};
 export async function groundImages(plants){
   await loadScenery();
   if(!ready)throw Error("Campaign atlas unavailable");
-  const cells={...Object.fromEntries(coastSheets.map(name=>[name,[0,1,2,3]])),"isle-moss":[0],...Object.fromEntries(terrainSheets.map(name=>[name,[0]])),"watch-vault":[0],
+  const cells={...Object.fromEntries(coastSheets.map(name=>[name,coastCells[name].map((_,i)=>i)])),
+    "isle-moss":[0],...Object.fromEntries(terrainSheets.map(name=>[name,[0]])),"watch-vault":[0],
     "cursed-isle":[4,5],salvage:[0,6]};
   for(const [sheet,id] of plants){
     const ids=cells[sheet]??=[];
@@ -273,7 +281,7 @@ export function surface(c,id,span){
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=atlas[["earth","Forest_Ground","Dense_Moss","cut-slate","isle-moss"][id]][0];
+  const source=atlas[["earth","Forest_Ground","Dense_Moss","cut-slate","isle-moss","Black_Sand","Bent_Grass"][id]][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -281,6 +289,6 @@ export function surface(c,id,span){
     ink.drawImage(...source,0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
-  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0,11][id]).scaleSelf(span/size));
+  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0,11,0,9][id]).scaleSelf(span/size));
   return p;
 }

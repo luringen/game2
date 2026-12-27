@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
-import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,firs,cascade} from "../js/forest-groves.js";
+import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,firs,cascade,
+  palm,vinePalm,anchorPlate,heliconia} from "../js/forest-groves.js";
+import {palmCamps,sandCamps,grassCamps,tideLine} from "../js/forest-paths.js";
 import {compressColor} from "../js/coast-bc7.js";
 import {RISE} from "../js/quay-geometry.js";
 import {coastNames,coastRelief,paintCount,paintSize,reliefCount,reliefSize} from "../js/coast-paint.js";
@@ -234,6 +236,19 @@ const species=new Set(),faces=new Set(),treesByLayer=new Set(),anchors=[];
 const flags=[],crowns=[];
 let next=0,layers=0;
 const S=world.scale;
+const coves=new Map();
+for(const {id,center:[x,y]} of world.camps){
+  if(palmCamps.has(id))coves.set(id,{x,y,plates:0,fronds:0});
+  // The shader shares one mask for all three variants. Check its
+  // material selection against the actual layout on every map change.
+  if(!palmCamps.has(id)&&!grassCamps.has(id)&&!sandCamps.has(id))continue;
+  const outer=Math.abs(y-midY)>tideLine*S;
+  assert.equal(outer, !grassCamps.has(id),id);
+  assert.equal(outer&&(x-midX)*(y-midY)>0,sandCamps.has(id),id);
+}
+assert.equal(coves.size,2);
+assert.equal(world.camps.filter(a=>sandCamps.has(a.id)).length,2);
+assert.equal(world.camps.filter(a=>grassCamps.has(a.id)).length,3);
 for(const patch of patches){
   assert.equal(patch.start,next);
   assert.equal((patch.end-patch.start)%floats,0);
@@ -252,7 +267,14 @@ for(const patch of patches){
       "Culling a patch must not hide a visible leaf");
     // Compare the projected panels, including trees painted on the distant cliffs.
     if(id===banner)flags.push([x,y-RISE*z,w,h]);
-    if(isCedar(id)||id===firs||id===arch||id===cascade)crowns.push([x,y-RISE*z,w,h]);
+    const frond=id===palm||id===vinePalm;
+    if(isCedar(id)||id===firs||id===arch||id===cascade||frond)crowns.push([x,y-RISE*z,w,h]);
+    if(frond||id===anchorPlate||id===heliconia){
+      const cove=[...coves.values()].find(c=>Math.abs(c.x-x)<130*S&&Math.abs(c.y-y+RISE*z)<90*S);
+      assert(cove,"Tropical decoration outside the two selected camps");
+      if(frond)cove.fronds++;
+      if(id===anchorPlate)cove.plates++;
+    }
     if(isCliff(id)){
       faces.add(id);
       assert.equal(instances[i+11],4,"Rock faces must stay wind-free");
@@ -269,6 +291,10 @@ for(const patch of patches){
   next=patch.end;
 }
 assert.equal(next,instances.length);
+for(const cove of coves.values()){
+  assert.equal(cove.plates,1);
+  assert.equal(cove.fronds,4);
+}
 const trees=mesh.trees.length;
 assert.equal(new Set(mesh.trees.map(t=>t.variant)).size,5);
 assert.equal(layers,trees,"Every tree should have one coherent silhouette");
@@ -297,6 +323,7 @@ for(const id of leaves.keys())if(!isCedar(id))assert(species.has(id),`Missing sc
 assert.equal(paintings.length,gallery.rects.length);
 assert.equal(gallery.rects.at(-1)[3],sailLayer);
 assert.equal(gallery.size,2048);
+assert.equal(gallery.pages,6,"Use the free space in the existing plant atlas");
 for(const [i,[u,v,w,page]] of gallery.rects.entries()){
   assert(page<gallery.pages&&u>=0&&v>=0&&u+w<=1&&v+w<=1);
   for(const [x,y,size,other] of gallery.rects.slice(0,i)){
@@ -379,6 +406,7 @@ assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
 {
   // Material array sizes, opposed normals and four-channel repeat edges.
   assert.equal(paintSize*2,4096);
+  assert.deepEqual(coastNames.slice(paintCount-2,paintCount),["sand","grass"]);
   assert.equal(paintCount+2*(coastNames.length-paintCount),reliefCount);
   const m=reliefSize,colour=new Uint8ClampedArray(m*m*4),surface=new Uint8ClampedArray(colour.length);
   for(let y=0;y<m;y++)for(let x=0;x<m;x++){
@@ -398,6 +426,7 @@ assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
     roughness[name]=sample(33,47,2);
   }
   assert(roughness.moss>roughness.slate&&roughness.slate>roughness.brass);
+  assert(roughness.grass>roughness.sand&&roughness.sand>roughness.slate);
   colour.fill(27);
   for(let i=m/2;i<m*m;i+=m)colour.fill(91,4*i,4*(i+32));
   coastRelief(colour,surface,0);

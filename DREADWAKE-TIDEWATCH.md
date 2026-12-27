@@ -19,6 +19,18 @@ Det inbyggda bildverktyget levererade de tre nya målningarna i 1254 × 1254. De
 
 Den befintliga filen spire-cedars.webp behåller sina 1774 × 887. Mindre dekorationer återanvänder också befintliga källor.
 
+### Läger vid kusten
+
+Bilge Rats och Salt Dogs har varsin ankarplakett, palmer och ett varmare gräs. Black Sails, Admiral Keel och Blue Marauders använder en svalare gräsvariant. Violet Mutiny och Red Knives har mörk vågig sand. Maskerna följer lägrens kanter och lämnar stenläggningen fri.
+
+| PNG-original i img/harbor | Källstorlek | WebP med superupplösning | I spelet |
+| --- | ---: | ---: | --- |
+| Black_Sand.png | 1254² | 2048² | Sand, 192 × 137 kartenheter per omtag |
+| Bent_Grass.png | 1254² | 2048² | Gräs, 124 × 101 kartenheter per omtag |
+| Emerald_Cove.png | 1254² | 2048² | Fyra utsnitt på 240² vardera med åtta texlars marginal i växtatlasen |
+
+De tre tillkommande WebP-filerna upptar 2 450 650 byte. Kör exempelvis `node tools/bake_campaign_sr.cjs img/harbor Emerald_Cove` för att bygga om enbart växtarket. Använd respektive filnamn utan ändelse för gräs och sand.
+
 ### Bygg om material
 
 Kör `node tools/bake_campaign_sr.cjs <katalog-med-original>` i projektroten med Chrome och `playwright-core` tillgängliga. Använd separata PNG-original med basnamnen flagstones, ashlar, cliff, moss, timber, hull, sea, soil, trim, foliage, old-growth, headland, escarpment, tidewatch, smugglers och standard. För mark och väg finns originalen i img/harbor. Källarkivet med de övriga målningarna förvaras separat. De färdiga WebP-filerna ingår i spelet.
@@ -34,9 +46,9 @@ Verktyget lär sig förhållandet mellan små bildutsnitt och deras halverade ko
 
 ### Grafikminne
 
-Med `EXT_texture_compression_bptc` kodar motorn de åtta stora färglagren i BC7, läge 6. Mipnivåerna kommer från de okomprimerade målningarna. Lagren tar cirka 42,7 MiB inklusive mippar jämfört med 170,7 MiB i RGBA8. Reservvägen utan tillägget använder RGBA8. Genomskinliga bladkanter och materialdata ligger kvar i RGBA8.
+Med `EXT_texture_compression_bptc` kodar motorn de tio stora färglagren inklusive sand och gräs i BC7, läge 6. Mipnivåerna kommer från de okomprimerade målningarna. Lagren tar cirka 53,3 MiB inklusive mippar jämfört med 213,3 MiB i RGBA8. Reservvägen utan tillägget använder RGBA8. Genomskinliga bladkanter och materialdata ligger kvar i RGBA8.
 
-Utifrån WebGL-anropens format, mått och mipnivåer ökade de fem stora texturarrayerna från cirka 219 till 427 MiB med BC7. Utan tillägget blir det cirka 555 MiB. Detta avser texturlagring och utesluter exempelvis renderingsbuffertar, drivrutinens extra minne och CPU-kopior.
+De fem stora texturarrayerna tog före lägertillägget cirka 427 MiB med BC7 och cirka 555 MiB utan tillägget. Sand och gräs lägger till cirka 13,3 MiB med BC7 eller 45,3 MiB utan, inklusive de två nya 512²-lagren för normaler, råhet och AO. Palmerna och ankaret ryms i den befintliga växtatlasen. Detta avser texturlagring och utesluter exempelvis renderingsbuffertar, drivrutinens extra minne och CPU-kopior.
 
 ## Verifiering
 

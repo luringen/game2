@@ -1,4 +1,5 @@
 import {courtAspect,courtSpan,forestLayer,cutSpan} from "./paving.js";
+import {tideLine} from "./forest-paths.js";
 
 export const jadeFloor=`
 uniform highp sampler2DArray paving,causeway;
@@ -266,6 +267,28 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
         verge*smoothstep(.35,.61,drift.a+.15*grainy.a),vec3(1.46,1.31,1.51),bed,relief);
       scatterBed(${forestLayer("Forest_Detail")}.,chart/litter+vec2(.29,.12),dx/litter,dy/litter,
         verge*(.59+.41*grainy.a),vec3(1.09,1.04,.98),bed,relief);
+      // Only replace the soft ground. Preserve the cut stones, their edge
+      // relief, wall contacts and the portal floor on top of it.
+      if(zone.b>.51){
+        bool outer=abs(chart.y)>${tideLine}.;
+        bool shore=outer&&chart.x*chart.y>0.;
+        float id=shore?sandID:grassID;
+        vec2 span=shore?vec2(192.,137.):vec2(124.,101.);
+        if(chart.y>0.)span.x=-span.x;
+        // Offset the tidal ridges to put the pebbles near the margins.
+        // Bend the tufts in broad sweeps across the inland clearings.
+        vec2 st=shore?(chart+2.*sin(chart.yx*.035))/span+vec2(.70,0.):
+          (bend+vec2(8.,6.)*sin(chart.yx*.052+chart*.014))/span;
+        vec3 surface=textureGrad(pigment,vec3(st,id),dx/span,dy/span).rgb;
+        vec4 finish=textureGrad(coast,vec3(st,id),dx/span,dy/span);
+        if(span.x<0.)finish.r=256./255.-finish.r;
+        float cover=smoothstep(.56,.91,zone.b+.14*(fine.a-.5)+.22*(grainy.a-.5));
+        if(!shore)cover*=.95-.25*exp(-abs(bank)*7.);
+        vec3 tint=outer?vec3(1.13,1.07,.91):vec3(.87,.86,1.14);
+        bed=mix(bed,surface*(shore?vec3(.94,1.05,1.12):tint),cover);
+        finish.a*=shore?.55:.47;
+        relief=mix(relief,finish,cover);
+      }
       float cavity=.69+.27*relief.a;
       bed*=1.-.29*exp(-abs(bank)*8.);
       rock=mix(bed,rock,built);

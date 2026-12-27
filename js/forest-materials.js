@@ -1,4 +1,5 @@
-import {cedars,basalt,coastalFern,spire,arch,firs,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves} from "./forest-groves.js";
+import {cedars,basalt,coastalFern,spire,arch,firs,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
+  palm,vinePalm,anchorPlate} from "./forest-groves.js";
 import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
@@ -116,6 +117,13 @@ void main(){
       float sway=sin(wind)+.32*sin(time*1.91+phase+4.*u+v*3.);
       pos.x+=shape.y*weight*.049*sway;
       pos.z+=weight*(2.5*sin(2.4*u+wind*1.45)+1.2*sin(8.*u-wind));
+    }else if(kind==${30+palm}||kind==${30+vinePalm}){
+      float tip=(1.-v)*(1.-v);
+      pos.x+=shape.x*.019*tip*sin(wind+u*2.7);
+      pos.z+=shape.y*.011*tip*cos(wind*1.35+u*3.);
+    }else if(kind==${30+anchorPlate}){
+      pos=root.xyz+vec3(x,0.,shape.y*v);
+      N=vec3(0.,1.,.04);
     }else if(kind==46||kind==47){
       // Fix the crown of the ivy to the coping, leaving only the tips free.
       float tip=1.-v;
@@ -348,6 +356,13 @@ void main(){
         lampGain=.66;
       }
       emit=decodeSRGB(color)*(.09+.07*ridge);
+    }else if(kind==${30+anchorPlate}){
+      normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*1.4);
+      metal=.68*smoothstep(.04,.33,leaf.r-leaf.b);
+      rough=.76-.48*metal;
+      ao=.9;
+      emit=decodeSRGB(color)*(.06+.36*metal);
+      lampGain=.84;
     }else if(kind>=46){
       float top=smoothstep(.04,.8,uv.y);
       normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*.65);
@@ -653,6 +668,7 @@ void main(){
   if(isCedar(kind)||isHeadland(kind))daylight=.66+.34*daylight;
   else if(isFall(kind)||kind==${30+keeper})daylight=.49+.51*daylight;
   else if(isCliff(kind))daylight=.48+.52*daylight;
+  else if(kind>=${30+palm}&&kind<=${30+anchorPlate})daylight=.58+.42*daylight;
   else if((kind>=33&&kind<=38)||(kind>=46&&kind<=49)||isShoreFern(kind))
     daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);

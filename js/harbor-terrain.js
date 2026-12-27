@@ -67,7 +67,7 @@ function plan(layout){
   const bases=world.bases.map(({chest,court,side,approach},index)=>({
     chest:chart(chest),court:chart(court),side,approach,index
   }));
-  const camps=world.camps.map(({center,size})=>[...chart(center),...chart(size)]);
+  const camps=world.camps.map(({center,size,id})=>[...chart(center),...chart(size),id]);
   const runes=world.runes.map(chart);
   const debris=[],lights=[],objects=[],foam=[];
   const place=(id,x,y,w,h,atlas="cursed-isle",flip=rand()>.5)=>objects.push([x,y,w,h,id,flip,atlas]);
@@ -249,8 +249,10 @@ function plan(layout){
     scene.paths=canvas(scene.width*size,scene.height*size);
     const ink=scene.paths.getContext("2d");
     ink.scale(size,size);
-    for(const [key,i] of [["moss",2],["flags",2],["road",3],["roots",1]]){
-      ink.fillStyle=scene.textures[i];
+    const [,roots,moss,road]=scene.textures;
+    const sand=preview?"#282624":surface(ink,5,222),grass=preview?"#162c1e":surface(ink,6,137);
+    for(const [key,fill] of [["moss",moss],["flags",moss],["sand",sand],["grass",grass],["road",road],["roots",roots]]){
+      ink.fillStyle=fill;
       ink.globalAlpha=key==="moss"?.58:1;
       ink.fill(scene.pathsPlan[key]);
     }
