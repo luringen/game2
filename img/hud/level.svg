@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="192" viewBox="0 0 82 96">
+ <defs>
+  <linearGradient id="rim" x2=".28" y2="1"><stop stop-color="#ffe294"/><stop offset=".25" stop-color="#fff2b0"/><stop offset=".33" stop-color="#693913"/><stop offset=".57" stop-color="#d49644"/><stop offset=".88" stop-color="#442317"/><stop offset="1" stop-color="#df9950"/></linearGradient>
+  <linearGradient id="edge"><stop stop-color="#9d5322"/><stop offset=".24" stop-color="#ffe588"/><stop offset=".48" stop-color="#c78734"/><stop offset=".65" stop-color="#fff4b7"/><stop offset=".86" stop-color="#8f5228"/><stop offset="1" stop-color="#dfb479"/></linearGradient>
+  <radialGradient id="depth" cy=".69" r=".62"><stop stop-color="#075257"/><stop offset=".65" stop-color="#042930"/><stop offset="1" stop-color="#031119"/></radialGradient>
+ </defs>
+ <path d="M41 2L79 25L77 49L79 72L41 95L3 72L5 49L3 25Z" fill="#120c0d" stroke="#170e0a" stroke-width="3"/>
+ <path d="M41 2Q54 13 79 24Q75 46 79 70L41 92L3 70Q7 46 3 24Q27 13 41 2Z" fill="url(#rim)" stroke="#e8ae62"/>
+ <path d="M41 3L41 13L12 30L3 24Z" fill="#ffe69a"/><path d="M41 3L41 13L70 30L79 24Z" fill="#a16b37"/>
+ <path d="M41 7L74 26V67L41 87L8 67V26Z" fill="#512a17" stroke="url(#edge)" stroke-width="2"/>
+ <path d="M41 11L70 28V65L41 83L12 65V28Z" fill="url(#depth)" stroke="url(#edge)" stroke-width="3"/>
+ <path d="M41 17L65 31V62L41 77L17 62V31Z" stroke="#06676a" stroke-width="1.6" fill="none"/>
+ <path d="M17 62L41 77L65 62L41 80Z" fill="#21edda"/>
+ <path d="M8 26L41 6L65 21L41 9Z" fill="#ffffdd"/>
+</svg>

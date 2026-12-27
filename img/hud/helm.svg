@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="156" viewBox="0 0 300 78">
+ <defs>
+  <linearGradient id="fire"><stop stop-color="#00b6a4" stop-opacity="0"/><stop offset=".37" stop-color="#00ffe0"/><stop offset=".62" stop-color="#00bfb9"/><stop offset="1" stop-color="#004d57" stop-opacity="0"/></linearGradient>
+  <linearGradient id="brass" x2="0" y2="1">
+   <stop stop-color="#fff5c8"/><stop offset=".17" stop-color="#efac58"/><stop offset=".39" stop-color="#804020"/><stop offset=".55" stop-color="#edbb78"/><stop offset="1" stop-color="#321c1b"/>
+  </linearGradient>
+  <radialGradient id="bone" cx=".35" cy=".18" r=".86">
+   <stop stop-color="#fff6c9"/><stop offset=".35" stop-color="#f4cb91"/><stop offset=".63" stop-color="#ac7548"/><stop offset="1" stop-color="#3c2018"/>
+  </radialGradient>
+  <g id="wake" fill="url(#fire)">
+   <path opacity=".5" d="M0 49Q32 69 60 49T109 68Q86 46 62 56T0 49"/>
+   <path d="M0 52C35 79 56 33 91 56C60 39 38 86 0 52"/>
+   <path d="M46 51Q84 22 109 66Q85 31 46 51"/>
+  </g>
+  <g id="spoke" stroke="#35170a" stroke-linejoin="round">
+   <path d="M148 55V18L145 11L150 1L155 11L152 18V55" fill="url(#brass)"/>
+   <path d="M146 11L150 2V16Z" fill="#ffdb8d" stroke="none"/>
+   <path d="M146 17H154" stroke="#fff5bc" stroke-width="2"/>
+   <circle cx="150" cy="24" r="2" fill="#ffdc97"/>
+  </g>
+  <g id="cheek">
+   <path d="M148.5 46Q138 36 135 47Q134 56 143 54Q148 53 148.5 46" fill="#110d0e" stroke="#6b4026" stroke-width="1.6"/>
+   <path d="M134 45Q138 37 148 45L149 48Q137 39 134 45M133 53Q137 59 144 54L139 60Z" fill="#fff1ba"/>
+   <path d="M149.5 52L146 58L149.7 57" fill="#1e0f0f"/>
+   <path d="M141 61L143 67M145 61L146 69M148 61L149 70" stroke="#dcaa73" stroke-width="2.4"/>
+  </g>
+ </defs>
+ <use href="#wake"/><use href="#wake" transform="translate(300 0) scale(-1 1)"/>
+ <use href="#spoke"/><use href="#spoke" transform="rotate(-90 150 55)"/><use href="#spoke" transform="rotate(90 150 55)"/>
+ <use href="#spoke" transform="rotate(-45 150 55)"/><use href="#spoke" transform="rotate(45 150 55)"/>
+ <path d="M118 74A37 37 0 1 1 182 74A42 42 0 0 0 192 55A42 42 0 1 0 108 55Q108 66 118 74" fill="#120f12"/>
+ <path d="M120 73A35 35 0 1 1 180 73L185 73A40 40 0 1 0 115 73Z" fill="url(#brass)" stroke="#4d2819"/>
+ <path d="M111 55A39 39 0 0 1 189 55" stroke="url(#brass)" stroke-width="2.8" fill="none"/>
+ <path d="M137 60Q129 58 131 48C127 20 173 20 169 48Q171 58 163 60L160 69Q150 79 140 69Z" fill="url(#bone)" stroke="#24151a" stroke-width="2.6"/>
+ <path d="M133 42Q136 26 155 32Q139 32 133 42" fill="#fffcdf"/>
+ <path d="M151 30L148 37L152 39L150 44" fill="none" stroke="#845334"/>
+ <use href="#cheek"/><use href="#cheek" transform="translate(300 0) scale(-1 1)"/>
+</svg>

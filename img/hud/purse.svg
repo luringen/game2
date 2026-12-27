@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="88" viewBox="0 0 140 44" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="rim" x2=".05" y2="1">
+   <stop stop-color="#ffd993"/><stop offset=".13" stop-color="#74402a"/><stop offset=".51" stop-color="#dfae75"/>
+   <stop offset=".8" stop-color="#865028"/><stop offset="1" stop-color="#ca9151"/>
+  </linearGradient>
+  <radialGradient id="cavity" cx=".28" r=".7"><stop stop-color="#58331b"/><stop offset=".49" stop-color="#221511"/><stop offset="1" stop-color="#0e0b0d"/></radialGradient>
+ </defs>
+ <path d="M1 22Q7 17 9 10L18 2H122L131 10Q133 17 139 22L131 35L123 42H17L9 35Z" fill="url(#rim)" stroke="#130b0b" stroke-width="2"/>
+ <path d="M5 22L12 11L19 5H121L128 11L135 22L128 33L121 39H19L12 33Z" fill="url(#cavity)" stroke="#5b3524" stroke-width="2"/>
+ <path d="M12 11L19 4H115M9 33L17 40H45" stroke="#fce0a7" fill="none"/>
+</svg>
