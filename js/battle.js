@@ -560,6 +560,16 @@ export function battleArt(c,g,view,plates=null){
       continue;
     }
     if(!type){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
+    if(g.port?.stage&&g.port.locked)continue;
+    if(g.port?.stage&&g.trialScene?.pot){
+      c.save();c.translate(x,y);
+      oval(c,0,5,39,14,"#120516ba");
+      glow(c,0,-12,71,"#09fa7b73");
+      c.strokeStyle="#6efba8";c.lineWidth=2;
+      c.beginPath();c.ellipse(0,3,33,12,0,0,tau);c.stroke();
+      c.drawImage(g.trialScene.pot,-42,-78+4*Math.sin(2.6*t+x),84,84);
+      c.restore();continue;
+    }
     if(g.v2||g.mode==="deck"){
       c.save();c.translate(x,y);glow(c,0,0,40,"#3dff9659");
       c.fillStyle="#0d4436d9";c.strokeStyle="#88fbbb";c.lineWidth=1.6;
@@ -763,6 +773,11 @@ export function battleArt(c,g,view,plates=null){
         c.restore();
       }
     }else if(m.kind==="drain"&&f)drainCoin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
+    else if(m.kind==="coin"&&g.port?.stage&&f){
+      c.translate((f.x-m.x)*u,(f.y-m.y)*u-84*u);
+      glow(c,0,0,55,"#09fa7b8c");
+      line(c,"#ceffcf",7,-13,0,13,0);line(c,"#ceffcf",7,0,-13,0,13);
+    }
     else if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if(m.kind==="sonic"){
       for(let j=0;j<3;j++){

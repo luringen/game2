@@ -371,12 +371,12 @@ function bar(c,h,w,height){
   const f=h.player,hero=f.look.key,k=kits[hero],level=f.level||1,s=f.hero;
   if(!k||!s)return;
   captainHud(c,h,w,height,portraitArt);
-  const practice=h.lounge&&inPractice(f.x,f.y);
+  const showXp=!h.port?.stage&&!(h.lounge&&inPractice(f.x,f.y));
   const barScale=h.touch?1:.75;
   const scale=Math.min(1.16,w/(w<650?735:h.touch?1340:900),height/865)*barScale;
   const bottom=height-28*scale;
   c.save();c.translate(w/2,bottom);c.scale(scale,scale);
-  if(!practice){
+  if(showXp){
     const thresholds=h.port?campaign.levels:xp;
     const maxed=level>=thresholds.length;
     const ratio=maxed?1:h.port?xpFill(f,h.time):
@@ -385,7 +385,7 @@ function bar(c,h,w,height){
   }
   // The touchscreen has its own tappable skill buttons and movement controls.
   if(h.touch){c.restore();return}
-  const y=practice?-61:-95;
+  const y=showXp?-95:-61;
   const fade=c.createLinearGradient(-318,0,318,0);
   for(const [at,col] of [[0,"#00000000"],[.11,"#020708d6"],[.89,"#020708d6"],[1,"#00000000"]])fade.addColorStop(at,col);
   c.fillStyle=fade;c.fillRect(-318,y-45,636,113);

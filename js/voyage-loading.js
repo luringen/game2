@@ -25,7 +25,7 @@ export function syncLoading(g,msg){
   job.map=artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
-  task("rift",Promise.allSettled([loadVoices(),g.preparePit?.(),g.riftLord.decode(),job.map.decode(),job.title.decode()]).then(results=>{
+  task("rift",Promise.allSettled([loadVoices(),g.prepareTrial?.(),g.riftLord.decode(),job.map.decode(),job.title.decode()]).then(results=>{
     job.fallback||=results.some(r=>r.status==="rejected");
   }));
   task("scenery",loadScenery());

@@ -403,7 +403,9 @@ export class Game {
     const heightScale=this.cssH/CAMERA_HEIGHT;
     const baseScale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
-    const scale=baseScale*this.combatZoom;
+    // Widen the playfield without changing rig scale, HUD or pointer coordinates.
+    const framing=this.place==="hub"||this.mode==="harbor" ? .8 : 1;
+    const scale=baseScale*this.combatZoom*framing;
     if(this.port&&this.player){
       const special=harborView(this,scale);
       if(special)return special;
@@ -3547,8 +3549,10 @@ export class Game {
     ctx.scale(view.scale, view.scale*this.pitchScale);
     ctx.translate(-view.camX, -view.camY);
     const dm=this.place==="arena"&&this.mode==="dm";
-    const pitMatch=this.place==="arena"&&(this.mode==="pit"||this.port?.stage===1);
-    const indoor=pitMatch||this.place==="arena"&&this.mode==="dm2";
+    const trial=this.port?.stage===1;
+    const pitMatch=this.place==="arena"&&this.mode==="pit";
+    const hallMatch=this.place==="arena"&&this.mode==="dm2";
+    const indoor=trial||pitMatch||hallMatch;
     const deathmatch=this.place==="arena"&&this.mode==="deck";
     const rearShift=deathmatch?matchDeck.rearShift:0;
     const inset = this.port||indoor?0:dm?WALL:this.place === "arena" && !wideDeck(this.mode) ? INNER_X : 0;
@@ -3567,7 +3571,7 @@ export class Game {
     if(this.grounded){
       this.renderWorld(ctx,left,top,2*halfW,2*halfH);
     }else if(pitMatch)this.drawPit(ctx,left,top,2*halfW,2*halfH);
-    else if(indoor)drawHall(ctx,this,left,top,2*halfW,2*halfH);
+    else if(hallMatch)drawHall(ctx,this,left,top,2*halfW,2*halfH);
     else if(this.room.temple){
       if(!this.v2)outerHall(ctx,this.room,left,top,2*halfW,2*halfH);
     }
@@ -3598,7 +3602,7 @@ export class Game {
       }
       ctx.clip(hullPath);
     }
-    if(this.port&&!pitMatch)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
+    if(this.port)portArt(ctx,this,left,top,left+2*halfW,top+2*halfH);
     else if(!indoor&&!this.grounded&&!wideDeck(this.mode)){
       ctx.save();
       if(dm){shipAxes(ctx);ctx.translate(0,DM_PAD)}
@@ -3685,7 +3689,7 @@ export class Game {
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
       f.matterLight=matterLight(this,f);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
-      if(indoor&&!pitMatch)hallFire(ctx,f,this,true);
+      if(hallMatch)hallFire(ctx,f,this,true);
       else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm,1284,304+rearShift);
       lift(ctx,f);
       motion(ctx,f,this.calm?0:this.time);
@@ -3715,12 +3719,13 @@ export class Game {
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom,plates,f);
         }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom,plates);
         if(this.port&&!f.hero?.hidden)backpack(ctx,this,f);
-        if(indoor&&!pitMatch)hallFire(ctx,f,this,false);
+        if(hallMatch)hallFire(ctx,f,this,false);
         else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm,1284,304+rearShift);
         if(f.wall)barrier(ctx,f,this.time,this.calm);
       }
       ctx.restore();
       if(cover)cover();
+      if(trial&&!this.port.locked)this.trialScene?.cover(ctx,f);
       if(this.port?.phase==="islands")this.forestCover?.(ctx,f);
     }
 

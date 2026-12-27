@@ -1,3 +1,5 @@
+import {trial} from "./trial-layout.js";
+
 // Same swept disc and contact tolerance as campaign_collision.Field.
 // The server supplies world-space contours, including rotated prop footings.
 const cell=v=>Math.floor(v/216);
@@ -56,8 +58,9 @@ export class CampaignField {
     }
     return this.polys.get(key(cell(x),cell(y)))?.some(p=>(!flying||p.kind==="cliff")&&inside(x,y,p.points))||false;
   }
+  contains(x,y){return inside(x,y,this.data.boundary)}
   walk(x,y,flying=false){
-    return !this.blocked(x,y,this.data.radius,true,flying)&&inside(x,y,this.data.boundary);
+    return !this.blocked(x,y,this.data.radius,true,flying)&&this.contains(x,y);
   }
   sweep(x,y,dx,dy,flying=false){
     const dd=dx*dx+dy*dy,radius=this.data.radius;
@@ -130,7 +133,12 @@ function overlay(data,world,stage){
       yellow.moveTo(x+world.rules.bank,y);yellow.arc(x,y,world.rules.bank,0,Math.PI*2);
     }
     for(const sign of [-1,1])yellow.rect(world.objective[0]-230,world.objective[1]+sign*156*world.scale-110,460,220);
-  }else for(const [x,y] of world.rules.muster){yellow.moveTo(x+48,y);yellow.arc(x,y,48,0,Math.PI*2)}
+  }else{
+    const mark=(x,y,r)=>{yellow.moveTo(x+r,y);yellow.arc(x,y,r,0,Math.PI*2)};
+    for(const [x,y] of world.rules.muster)mark(x,y,48);
+    for(const [x,y] of trial.spawns)mark(x*trial.unit,y*trial.unit,48);
+    for(const [x,y] of trial.heals)mark(x*trial.unit,y*trial.unit,56);
+  }
   return {land,sea,red,yellow};
 }
 

@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import atan2, hypot, dist, sin, cos, radians, tau
+from math import atan2, hypot, dist
 from random import uniform, shuffle, choice, random
 import heroes
 import json
@@ -285,15 +285,34 @@ RULES=heroes.CAMPAIGN["rift"]
 GATE_TIME,RESPAWN=RULES["gate"],RULES["respawn"]
 GOAL,GEM_VALUE=RULES["goal"],25
 PRIZE=(RULES["bonus"],0)
-PIT=json.loads(Path(__file__).with_name("js").joinpath("pit.js").read_text().split("=",1)[1].strip().rstrip(";"))
-cx,cy,rx,ry=PIT["rim"]
-RIM=[(cx+rx*cos(i*tau/128),cy+ry*sin(i*tau/128)) for i in range(128)]
-PIT_AREA=prepare(RIM)
-def pit_wall(x,y,angle,w,h):
-    a=radians(angle)
-    return ["rock",*(v for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]
-                     for v in (x+(i*w*cos(a)-j*h*sin(a))/2,y+(i*w*sin(a)+j*h*cos(a))/2))]
-pit_nav=Field(RIM,[pit_wall(*wall) for wall in PIT["walls"]])
+# Trial art, collision and pickups all use the same authored ground points.
+TRIAL=json.loads(Path(__file__).with_name("js").joinpath("trial-layout.js").read_text(
+    encoding="utf-8").split("export const trial =",1)[1].strip().rstrip(";"))
+
+def trial_point(x,y):
+    return x*TRIAL["unit"],y*TRIAL["unit"]
+
+cx,cy=trial_point(*TRIAL["center"])
+TRIAL_SPAWNS=[trial_point(*p) for p in TRIAL["spawns"]]
+TRIAL_HEALS=[trial_point(*p) for p in TRIAL["heals"]]
+RIM=[trial_point(*p) for p in TRIAL["boundary"]]
+TRIAL_AREA=prepare(RIM)
+
+def trial_field():
+    solids=[]
+    for x,y,_,u,v,_ in TRIAL["walls"]:
+        # Normal to the segment. End posts are wider than the stone panel.
+        k=9/hypot(u-x,v-y)
+        dx,dy=(y-v)*k,(u-x)*k
+        solids.append(["rock",*trial_point(x+dx,y+dy),*trial_point(u+dx,v+dy),
+                       *trial_point(u-dx,v-dy),*trial_point(x-dx,y-dy)])
+        for p in ((x,y),(u,v)):
+            solids.append(["post",*trial_point(*p),15*TRIAL["unit"]])
+    for x,y,_,radius in TRIAL["pillars"]:
+        solids.append(["post",*trial_point(x,y),(radius-4)*TRIAL["unit"]])
+    return Field(RIM,solids)
+
+trial_nav=trial_field()
 # Each line ends inside the two adjacent footprints. The render and both
 # movement solvers use these same eight sills, including the angled exits.
 def sills(b):
@@ -315,7 +334,7 @@ def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
-            arenaCover=ARENA_COVER,collision=[nav.data,pit_nav.data],gates=GATES,portalZones=PORTAL_ZONES,
+            arenaCover=ARENA_COVER,collision=[nav.data,trial_nav.data],gates=GATES,portalZones=PORTAL_ZONES,
             links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
                        muster=MUSTER,respawn=RESPAWN))]
@@ -341,7 +360,7 @@ class Harbor:
         self.finished=False
         self.loot={}
         self.serial=0
-        self.spots=[tuple(PIT["spawns"][i]) for i in (0,3,6,9)]
+        self.spots=TRIAL_SPAWNS
         self.set_phase("loading",now,RULES["loadTimeout"])
         for i,p in enumerate(self.players.values()):
             x,y=PORTS[i]
@@ -364,11 +383,11 @@ class Harbor:
         self.phase=phase
         self.until=now+duration
         self.duration=duration
-        self.nav=pit_nav if self.boarded else gate_nav if phase=="gate" else nav
+        self.nav=trial_nav if self.boarded else gate_nav if phase=="gate" else nav
         self.room["deck"]=[] if self.boarded else WALLS
 
     def dry(self,x,y):
-        return inside(x,y,PIT_AREA) if self.boarded else dry(x,y)
+        return inside(x,y,TRIAL_AREA) if self.boarded else dry(x,y)
 
     def crosses_cliff(self,a,b):
         return not self.boarded and crosses_cliff(a,b)
@@ -524,7 +543,15 @@ class Harbor:
         units=[q for q in self.room["battle"].units if q["hp"]>0] if not self.boarded else []
         target=min(rivals or (enemies if self.boarded else units),key=distance,default=None)
         heading_home=not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
-        if heading_home:
+        # Let wounded bots contest nearby potions without crossing walls.
+        potion=None
+        if self.boarded and bot["hp"]<heroes.cap(bot)*.65:
+            potion=min((q for q in self.room["battle"].coins if q["at"]<=now
+                        and distance(q)<570 and self.nav.clear(here,(q["x"],q["y"]))),
+                       key=distance,default=None)
+        if potion:
+            goal=potion["x"],potion["y"]
+        elif heading_home:
             port=bot["port"]
             goal=tuple((a+b)/2 for a,b in zip(PORTS[port],BASES[port]["chest"]))
         elif not self.boarded and self.hunt_start is not None:
@@ -537,7 +564,7 @@ class Harbor:
             bot.update(path=[],hold=True)
             return
         bot["hold"]=False
-        if bot["target"] and distance(target)<min(300,heroes.spec(bot,"a")[2]*.74) and goal!=CENTER and not heading_home:
+        if not potion and bot["target"] and distance(target)<min(300,heroes.spec(bot,"a")[2]*.74) and goal!=CENTER and not heading_home:
             bot["path"]=[]
         elif self.nav.clear(here,goal):
             bot["path"]=[goal]
@@ -641,7 +668,7 @@ class Harbor:
 
     def safe_spawn(self,p):
         enemies=[(v["x"],v["y"]) for v in self.players.values() if v is not p and v["alive"]]
-        return max(PIT["spawns"],key=lambda s:min((dist(s,e) for e in enemies),default=0))
+        return max(TRIAL_SPAWNS,key=lambda s:min((dist(s,e) for e in enemies),default=0))
 
     def settle(self,real):
         living=[p for p in self.players.values() if p["alive"]]

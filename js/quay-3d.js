@@ -207,6 +207,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
   let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end;
   const world={render,dispose,ship:null,prepareShip,
     prepareForest:()=>import("./forest-pass.js").then(m=>m.prepareForest(gl,main,world.ship,bakeSun,lightGrid)),
+    prepareTrial:make=>make(gl),
     preparePit:()=>import("./pit-pass.js").then(m=>m.makePit(gl))};
   async function prepareShip(detail){
     // Complete static shadow passes during loading, before live play.

@@ -1,11 +1,13 @@
-import {pit} from "./pit.js";
+import {trial} from "./trial-layout.js";
 import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
 import {frame,plaque} from "./nautical-hud.js";
 import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
-  if(!g.loading){loadScenery();g.prepareForest?.(g.layout)}
+  if(!g.loading){
+    loadScenery();g.prepareForest?.(g.layout);
+  }
   g.harborActors=new Map();
   const [floor,walls,size,,,height]=g.layout;
   g.portCollision=g.layout[7].collision.map(data=>new CampaignField(data));
@@ -17,7 +19,7 @@ export function buildPort(g){
   g.portBlocks=[walls,[]].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
   g.blocks=g.baseBlocks=g.portBlocks[g.port.stage];
   g.bounds={w:size,h:height,minX:0,minY:0,maxX:size,maxY:height};
-  g.room=g.port.stage?pit:{width:size,height};
+  g.room=g.port.stage?trial:{width:size,height};
   g.shores=floor.map(poly=>{
     const xs=poly.map(v=>v[0]),ys=poly.map(v=>v[1]);
     return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys),poly];
@@ -25,8 +27,7 @@ export function buildPort(g){
 }
 export function dry(g,x,y){
   if(g.port.stage){
-    const [u,v,a,b]=pit.rim;
-    return ((x-u)/a)**2+((y-v)/b)**2<=1;
+    return g.portCollision[1].contains(x,y);
   }
   let land=false;
   for(const [l,r,t,b,poly] of g.shores){
@@ -74,7 +75,20 @@ export function campOverlay(c,layout,radius=20){
 
 export function portArt(c,g,left,top,right,bottom){
   c.save();
-  harborTerrain(c,g,left,top,right-left,bottom-top);
+  if(g.port.stage){
+    if(g.trialScene)g.trialScene.render(g,c,left,top,right-left,bottom-top);
+    else{
+      // Keep every footprint visible on reconnect, even before the atlas arrives.
+      const field=g.layout[7].collision[1];
+      c.fillStyle="#130911";c.fillRect(left,top,right-left,bottom-top);
+      c.fillStyle="#422933";c.strokeStyle="#b97553";c.lineWidth=4;
+      c.beginPath();
+      for(const [x,y] of field.boundary)c.lineTo(x,y);
+      c.closePath();c.fill();c.stroke();
+      c.fillStyle="#170e16";
+      for(const path of footprints(field)){c.fill(path);c.stroke(path)}
+    }
+  }else harborTerrain(c,g,left,top,right-left,bottom-top);
   if(showCamps&&!g.port.stage)campOverlay(c,g.layout,g.player?.r);
   c.restore();
 }

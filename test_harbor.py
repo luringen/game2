@@ -884,6 +884,56 @@ class PortTest(unittest.TestCase):
         self.assertFalse(g.loot)
         self.assertEqual(g.phase,"islands")
 
+    def test_trial_routes_and_solid_cover(self):
+        self.board()
+        field=self.game.nav
+        self.assertEqual(len(set(harbor.TRIAL_SPAWNS)),4)
+        for spawn in harbor.TRIAL_SPAWNS:
+            self.assertTrue(field.walk(*spawn))
+            for goal in harbor.TRIAL_HEALS+harbor.MUSTER:
+                self.assertTrue(field.walk(*goal))
+                path=field.route(spawn,goal,connected=True)
+                self.assertTrue(path)
+                self.assertEqual(path[-1],goal)
+                for a,b in zip([spawn]+path,path):
+                    self.assertTrue(field.clear(a,b))
+        for x,y,_,u,v,_ in harbor.TRIAL["walls"]:
+            a,b=(x+u)/2,(y+v)/2
+            dx,dy=(v-y)*.34,(x-u)*.34
+            start=harbor.trial_point(a+dx,b+dy)
+            end=harbor.trial_point(a-dx,b-dy)
+            self.assertTrue(field.walk(*start) and field.walk(*end))
+            self.assertFalse(field.clear(start,end))
+            self.assertTrue(field.clear(start,field.slide(start,end)))
+        for x,y,_,_ in harbor.TRIAL["pillars"]:
+            self.assertFalse(field.walk(*harbor.trial_point(x,y)))
+        for start in harbor.TRIAL_SPAWNS:
+            edge=tuple(2*a-b for a,b in zip(start,(harbor.cx,harbor.cy)))
+            self.assertFalse(field.walk(*edge))
+            self.assertTrue(field.walk(*field.slide(start,edge)))
+
+    def test_trial_potions_are_shared_capped_and_regrow(self):
+        self.board()
+        arena=self.room["battle"]
+        self.assertFalse(arena.units)
+        self.assertEqual(len(arena.coins),4)
+        self.assertEqual([server.position(c) for c in arena.coins if c["heal"]],harbor.TRIAL_HEALS)
+        pot=arena.coins[0]
+        self.game.move(self.a,server.position(pot))
+        self.advance(.05)
+        self.assertEqual(pot["at"],0)
+        self.game.move(self.b,server.position(pot))
+        self.a["hp"]=self.b["hp"]=30
+        self.advance(.05)
+        self.assertEqual((self.a["hp"],self.b["hp"]),(75,30))
+        self.game.move(self.a,harbor.TRIAL_SPAWNS[0])
+        self.b["hp"]=heroes.cap(self.b)-5
+        self.advance(14.9)
+        self.assertEqual(self.b["hp"],heroes.cap(self.b)-5)
+        self.advance(.2)
+        self.assertEqual(self.b["hp"],heroes.cap(self.b))
+        self.assertFalse(self.sim.coins)
+
     def test_pvp_transfer_and_return(self):
         self.a.update(x=self.a["x"]+80,xp=35,wallet=12,hp=90,objective=220)
         loc=server.position(self.a)
@@ -893,7 +943,7 @@ class PortTest(unittest.TestCase):
         for p in self.room["players"].values():
             self.assertEqual(server.position(p),server.respawn_spot(self.room,p))
             self.assertTrue(self.game.walk(p["x"],p["y"]))
-            self.assertIs(self.game.nav,harbor.pit_nav)
+            self.assertIs(self.game.nav,harbor.trial_nav)
         x,y=server.position(self.a)
         for offset in (-1,0):
             self.now+=.2

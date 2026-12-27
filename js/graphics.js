@@ -36,6 +36,11 @@ export function graphics(game){
     return forest;
   };
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
+  let trialReady;
+  game.prepareTrial=()=>trialReady??=Promise.all([game.prepareWorld(),import("./trial-pass.js")])
+    .then(([,m])=>world?world.prepareTrial(m.makeTrial):m.makeTrial(null))
+    .then(scene=>{game.trialScene=scene})
+    .catch(error=>{trialReady=null;throw error});
   let pitReady,pitDraw,preview;
   game.preparePit=()=>pitReady??=game.prepareWorld().then(async()=>{
     preview=new Image();

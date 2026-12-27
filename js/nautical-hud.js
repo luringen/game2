@@ -143,7 +143,7 @@ export function captainHud(c,h,w,height,art){
   const cap=s.cap||100,goal=h.port&&h.layout[7].rules.goal;
   c.save();c.translate(h.touch&&h.lounge?46:10,6);c.scale(scale,scale);
   ribbon(c,59,7,356,49);
-  if(mine){
+  if(mine&&!h.port.stage){
     ribbon(c,82,70,332,78);
     const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>campaign.satchel.fullGold;
     coins(c,138,97);purse(c,138,130);
@@ -160,7 +160,7 @@ export function captainHud(c,h,w,height,art){
       text(c,"−"+Math.round((1-campaign.satchel.moveFactor)*100)+"%",379,98,14,"#ffb273");
     }
     if(mine.speed>0)text(c,"↑ "+mine.speed.toFixed(1)+"s",389,130,13,mint,46);
-  }else if(!h.lounge){
+  }else if(!h.lounge&&!h.port?.stage){
     ribbon(c,83,74,242,30);
     text(c,score(f,h.mode),201,90,14,ivory,177);
   }
@@ -173,6 +173,7 @@ export function captainHud(c,h,w,height,art){
   text(c,f.hp+" / "+cap+(f.shield?"  +"+f.shield:""),268,63,18,"white",231);
   c.shadowBlur=0;
   bust(c,f,64,57,art);
+  if(h.port?.stage){c.restore();return}
   let y=mine?187:h.lounge?Math.max(159,55/scale+94):143;
   for(const r of h.rows.filter(r=>!r.isPlayer&&(!h.lounge||f.party?.includes(r.id))).slice(0,3)){
     ribbon(c,58,y-21,324,41);

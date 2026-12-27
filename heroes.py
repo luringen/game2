@@ -1634,6 +1634,9 @@ class Arena:
 
     def populate(self):
         if self.port:
+            if self.port.boarded:
+                self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in self.api.harbor.TRIAL_HEALS]
+                return
             self.units.extend(self.api.harbor.inhabitants())
             return
         if self.practice:

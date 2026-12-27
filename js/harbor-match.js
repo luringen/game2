@@ -1,6 +1,6 @@
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
 import {riftSound} from "./rift-audio.js";
-import {pit} from "./pit.js";
+import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
 import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
@@ -8,6 +8,7 @@ import {actorLight} from "./harbor-terrain.js";
 import {preloadSatchel} from "./satchel-pass.js";
 import {drawCollisions} from "./harbor-collision.js";
 
+const arenaCenter=trial.center.map(n=>n*trial.unit);
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const mix=(x,y,n)=>x+(y-x)*n;
@@ -51,10 +52,11 @@ export function portSync(g,p){
   p.received=performance.now();
   if(p.phase!==prev?.phase){
     g.input.clear();g.harborHint=null;
+    if(p.stage&&!prev?.stage&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
     if(g.portBlocks){
       g.blocks=g.baseBlocks=g.portBlocks[p.stage];
       g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;
-      g.room=p.stage?pit:{width:g.layout[2],height:g.layout[5]};
+      g.room=p.stage?trial:{width:g.layout[2],height:g.layout[5]};
     }
     for(const f of g.fighters){f.trialHidden=p.locked;f.trialDepth=0}
   }
@@ -115,20 +117,24 @@ export function harborClick(g,x,y){
 }
 
 export function harborView(g,scale){
-  const p=g.port,f=g.player,[cx,cy]=pit.rim,k=progress(p);
+  const p=g.port,f=g.player,[cx,cy]=arenaCenter,k=progress(p);
   const view=(camX,camY,s=scale)=>({camX,camY,scale:s});
-  if(["speech","muster","scatter"].includes(p.phase)){
-    const focus=p.phase==="scatter"?ease(k):0;
-    return view(mix(cx,f.x,focus),mix(cy-45,f.y,focus),
-      mix(Math.min(g.cssW/820,g.cssH/660),scale,focus));
-  }
-  if(p.champion&&p.stage){
-    const target=g.fighters.find(q=>q.id===p.champion)||f;
-    return view(target.x,target.y+10,Math.min(scale*1.35,g.cssH/510));
-  }
-  if(p.stage&&!mine(p,f)?.alive){
-    const alive=g.fighters.find(q=>mine(p,q)?.alive);
-    if(alive)return view(alive.x,alive.y);
+  if(p.stage){
+    const target=g.fighters.find(q=>q.id===p.champion)||
+      (mine(p,f)?.alive?f:g.fighters.find(q=>mine(p,q)?.alive))||f;
+    // Show the entire court in landscape. Track the living fighter on narrow screens.
+    const fit=Math.min(g.cssW/1300,g.cssH/trial.height);
+    const center=(v,span,w)=>w>=span?span/2:Math.max(w/2,Math.min(span-w/2,v));
+    const x=center(target.x,trial.width,g.cssW/fit);
+    const y=trial.height/2;
+    if(p.champion){
+      return view(center(target.x,trial.width,g.cssW/scale),
+        center(target.y,trial.height,g.cssH/scale),scale);
+    }
+    const intro=["speech","muster","scatter"].includes(p.phase);
+    const focus=p.phase==="scatter"?ease(k):intro?0:1;
+    return view(mix(cx,x,focus),mix(cy-45,y,focus),
+      mix(Math.min(g.cssW/940,g.cssH/740),fit,focus));
   }
   if(p.locked)return view(f.x,f.y-40);
   return null;
@@ -186,7 +192,7 @@ export function liftPirate(c,g,f){
 
 // A hand-painted apparition over a world-space summoning circle.
 function tribunal(c,g,k){
-  const [x,y]=pit.rim,t=g.time,p=g.port.phase,blast=p==="scatter";
+  const [x,y]=arenaCenter,t=g.time,p=g.port.phase,blast=p==="scatter";
   c.save();c.translate(x,y);
   if(blast){
     c.globalAlpha=1-ease(k);
@@ -432,10 +438,11 @@ export function phaseHud(c,h,w,height){
   const p=h.port,world=h.layout[7],rules=world.rules,f=h.player,home=mine(p,f);
   const mid=w/2,k=progress(p),seconds=Math.ceil((1-k)*p.duration),phase=p.phase;
   const find=id=>h.rows.find(r=>r.id===id);
-  const hint=(line,color=gold,y=height*.22,size=18)=>{
+  const hint=(line,color=gold,y=height*.22,size=18,right=false)=>{
     const span=Math.min(w-18,Math.max(260,line.length*size*.61+38));
-    plate(c,mid-span/2,y-size-3,span,size*2+6);
-    label(c,line,mid,y+1,size,color,span-16);
+    const x=right?w-14-span/2:mid;
+    plate(c,x-span/2,y-size-3,span,size*2+6);
+    label(c,line,x,y+1,size,color,span-16);
   };
   if(!home)return;
   if(phase==="gate"){
@@ -477,10 +484,10 @@ export function phaseHud(c,h,w,height){
       vignette.addColorStop(0,"#9f000000");vignette.addColorStop(1,"#b70c0077");
       c.fillStyle=vignette;c.fillRect(0,0,w,height);
     }
-    hint(title+"   ·   "+Math.floor(time/60)+":"+String(time%60).padStart(2,"0"),last?"#ff7359":gold,40,20);
+    hint(title+"   ·   "+Math.floor(time/60)+":"+String(time%60).padStart(2,"0"),last?"#ff7359":gold,37,19,true);
     if(last){
       const names=p.ships.filter(s=>s.alive).map(s=>find(s.id)?.name).join("   ·   ");
-      hint((home.alive?"Alive":"Spectating")+"    /    "+names,ice,89,15);
+      hint((home.alive?"Alive":"Spectating")+"    /    "+names,ice,83,15,true);
     }
   }
   if(["fade","muster","homefade","return"].includes(phase)){
