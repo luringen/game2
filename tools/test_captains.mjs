@@ -116,18 +116,17 @@ for(const [hero,profile] of Object.entries(profiles)){
     const raw=Buffer.from(parts[1].vertices,"base64"),hammer=Buffer.from(raw);
     shapeHammer(hammer);
     const head=[];
-    let oldWidth=0,width=0;
     for(let i=0;i<raw.length;i+=24){
       if(raw.readInt16LE(i+4)/16384<neck){
         assert.ok(raw.subarray(i,i+24).equals(hammer.subarray(i,i+24)));
         continue;
       }
-      head.push([0,2,4].map(k=>hammer.readInt16LE(i+k)/16384));
-      oldWidth=Math.max(oldWidth,raw.readInt16LE(i));
-      width=Math.max(width,hammer.readInt16LE(i));
+      const [x,y,z]=[0,2,4].map(k=>raw.readInt16LE(i+k)/16384);
+      const sized=[0,2,4].map(k=>hammer.readInt16LE(i+k)/16384);
+      assert.ok(dist(sized,[1.56*x,1.464*y,neck+1.416*(z-neck)])<1/16384);
+      head.push(sized);
       assert.ok(raw.subarray(i+9,i+24).equals(hammer.subarray(i+9,i+24)));
     }
-    assert.ok(Math.abs(width/oldWidth-1.30)<.001);
     for(const swing of [0,1,2,3]){
       const t=swing===3?.34:.18;
       const f={riftCast:{slot:"a",swing,time:0,duration:t}};
@@ -750,7 +749,7 @@ function checkWarrior(anchors,skeleton,parts,move){
             }
           }
         }
-        if(!moving&&i%5===0){
+        if(slot==="e"||(!moving&&i%5===0)){
           const j=joints*16;
           for(const [x,y,z] of vertices){
             const bottom=p[j+14]+p[j+2]*x+p[j+6]*y+p[j+10]*z;
@@ -770,7 +769,9 @@ function checkWarrior(anchors,skeleton,parts,move){
       if(slot==="e"){
         assert.equal(reaverMotion(f,duration).layers[0].name,"Basic_Jump");
         assert.ok(lift>.94&&hit.leap===0,"airborne before Groundbreaker contact");
-        assert.ok(peak>1.75&&hit.socket[2]<-.48,"two-handed jumping slam");
+        // Check the striking face, since a wider head lands with a higher centre.
+        const contact=vertices.reduce((low,v)=>Math.min(low,point(hit.pose,joints*16,v)[2]),Infinity);
+        assert.ok(peak>1.75&&Math.abs(contact+.925)<.018,"two-handed jumping slam");
       }
       if(slot==="r"){
         assert.ok(lift>.94&&hit.leap===0,"stationary jump lands at contact");

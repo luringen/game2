@@ -490,8 +490,8 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     const {pos,rot}=world;
     // Rigid diagonal sling in chest space. Leave the running arms untouched.
     const spine=ids.Spine2;
-    // Stow beside the pack, keeping the in-hand transforms unchanged.
-    const sling=f.pack?[-.23,.28+.058*f.pack.fill,-.39]:[.21,.224,-.39];
+    // The upright sling needs clearance under the health bar for the top corner.
+    const sling=f.pack?[-.23,.28+.058*f.pack.fill,-.55]:[.21,.224,-.39];
     const back=add(pos[spine],rotate(rot[spine],sling));
     const backAxis=rotate(rot[spine],f.pack?[-.39,0,.9208]:[-.72,0,.694]);
     const backEdge=rotate(rot[spine],f.pack?[-.9208,0,-.39]:[-.694,0,-.72]);
@@ -520,7 +520,7 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
       // The final slam must meet the deck even if the body is crouched.
       // Pitch the head up at the grip, then re-solve both wrists together.
       let pitch=carry[2]*rad;
-      for(let pass=0;pass<3;pass++){
+      for(let pass=0;pass<5;pass++){
         axis=direction(heading,pitch);
         edge=add(cross(axis,side).map(x=>-x*Math.cos(roll)),side,Math.sin(roll));
         handle=grip(world,limbs,add(desired,axis,slide),axis,front,slide);

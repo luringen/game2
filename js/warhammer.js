@@ -1,6 +1,6 @@
 // Local Z runs up the shaft. The striking faces start above the last
 // metal collar. Keep the handle, butt, grip sockets and UVs untouched.
-export const neck=.745,headWidth=1.30,headDepth=1.22,headHeight=1.18;
+export const neck=.745,headWidth=1.56,headDepth=1.464,headHeight=1.416;
 export const headZ=z=>neck+(z-neck)*headHeight;
 export const headCenter=headZ(.95);
 
