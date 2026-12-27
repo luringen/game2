@@ -185,6 +185,18 @@ void main(){
     }
   }else if(kind==25){
     stoneFloor(color,normal,rough,metal,ao,emit,lampGain);
+  }else if(kind==11||kind==12){
+    if(dot(normal,eye)<0.)normal=-normal;
+    normal=normalize(normal+vec3(0.,.26,.46));
+    rough=.86;lampGain=.46;
+    if(kind==12){
+      emit=vec3(.018,.85,.67)*base.g*(.64+.11*sin(time*1.6+pos.x))*(.84+.24*normal.z);
+    }else{
+      float sky=smoothstep(.06,.9,normal.z);
+      float leafTint=texture(grain,pos.xy/111.).a;
+      color*=.55+.33*sky+.45*leafTint;
+      ao=.64+.36*sky;
+    }
   }else if(kind==26){
     normal=normalize(normal*.36+vec3(0.,.56,.86));
     color*=vec3(.91,1.06,.88);
@@ -213,22 +225,42 @@ void main(){
     vec2 bump=veins.rg-.5+.47*(grit.rg-.5);
     float verdigris=0.;
     if(length(abs((pos.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
-    if(kind==15||kind==16){
+    if(kind==29){
+      // Stained broadside planking, a cool wet waterline and a satin lip.
+      if(dot(normal,eye)<0.)normal=-normal;
+      float fibre=sin(p.y*1.14+grit.a*3.+veins.a*4.);
+      float wet=1.-smoothstep(0.,36.,pos.z);
+      color*=vec3(1.,1.02,1.08)*(.91+.063*fibre+.24*veins.b);
+      rough=.72-.27*wet;
+      lampGain=.32;
+      emit=vec3(.001,.036,.055)*wet*(.41+grit.a);
+    }else if(kind==19){
+      // Cast relief needs a soft fill on the camera side of the transom.
+      if(dot(normal,eye)<0.)normal=-normal;
+      rough=.46;metal=.63;lampGain=.18;
+      color*=.81+.38*veins.b;
+      emit=decodeSRGB(color)*(.12+.18*max(normal.z,0.));
+    }else if(kind==15||kind==16){
+      if(dot(normal,eye)<0.)normal=-normal;
       // Plank fibres run along the rails, vertically on uprights and
       // around the end grain on the exposed heads of mooring piles.
       bool post=kind==15;
       vec2 board=post?vec2(p.x,p.y):vec2(p.y,p.x);
+      vec4 grainLine=texture(grain,board/vec2(79.,457.));
       float knot=veins.a-.5;
-      float banding=board.x*.67+2.7*knot+grit.a*.83;
+      float banding=board.x*.67+2.7*knot+grit.a*.83+grainLine.a*.96;
       float fibre=.5+.5*sin(banding+1.26*sin(banding*.62));
       float split=smoothstep(.78,.97,fibre)*smoothstep(.26,.65,veins.a);
       color*=(.73+.24*fibre-.39*split+.23*grit.b)*mix(.65,1.,smoothstep(0.,39.,pos.z));
       bump+=vec2(post?1.:0.,post?0.:1.)*.14*cos(banding);
-      color*=.81;
+      color*=.779+.35*grainLine.a;
       lampGain=.104;
       rough=.7+.18*grit.a;
     }else if(kind==17){
-      color*=.81+.35*grit.b;
+      if(dot(normal,eye)<0.)normal=-normal;
+      color*=.87+.34*grit.b;
+      emit=color*vec3(.007,.062,.042);
+      color*=.99+.075*sin(pos.x*.144+2.2*veins.a+pos.z*.041);
       rough=.94;lampGain=.25;
     }else if(kind==18){
       color*=.81+.43*veins.b;
@@ -246,6 +278,14 @@ void main(){
       if(kind==22)verdigris=max(verdigris,.56);
       color*=vec3(.83,.79,.69)*(.71+.36*veins.b+.28*(grit.a-.45));
       vec3 lichen=mix(vec3(.055,.122,.061),vec3(.39,.54,.117),smoothstep(.36,.88,lush));
+      vec2 bank=abs((pos.xy-court.xy)/court.z);
+      float headland=smoothstep(343.,377.,bank.x)*smoothstep(402.,433.,bank.y);
+      if(headland>0.&&(kind==21||kind==22||kind==28)){
+        float velvet=smoothstep(.38,.84,lush+.13*grit.b);
+        lichen=mix(lichen,mix(vec3(.09,.17,.057),vec3(.48,.57,.122),velvet),headland);
+        verdigris=max(verdigris,smoothstep(.38,.91,rim)*velvet*headland);
+        if(kind==22)verdigris=max(.81*headland,verdigris);
+      }
       color=mix(color,lichen,verdigris);
       ao=(.58+.42*veins.b)*mix(.53,1.,smoothstep(0.,56.,pos.z)+rim*foot);
       rough=.53+.23*grit.a;

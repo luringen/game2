@@ -1,8 +1,9 @@
-import {fern,shrub} from "./forest-groves.js";
+import {fern} from "./forest-groves.js";
+import {watchDock} from "./watch-dock.js";
 
 // All four watches use the existing wall and vault footprints. Nothing in
 // this mesh participates in navigation, deposits or projectile collision.
-const oak=15,rail=16,canvas=17,iron=18,brass=1,stone=23;
+const oak=15,rail=16,iron=18,brass=1,stone=23;
 const cut=0x9a7046,heart=0x5c3a26,tar=0x33231e,band=0x424045,gilt=0xcc9040;
 const {PI,sin,cos}=Math;
 export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
@@ -87,34 +88,9 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
     }
   }
 
-  // Draped sail, a sewn hem and a knotted cargo net in the bay beside
-  // the wheel. The lower edge hangs deeper than the upper edge.
-  function sail(x,y,side,h,colors){
-    const knot=(t,v)=>[x+side*(t-.5)*33,y+1.5*sin(PI*t)+v,
-      h-4-5.3*sin(PI*t)-v*(10+6*sin(PI*t))];
-    for(let i=0;i<8;i++){
-      const a=i/8,b=(i+1)/8;
-      line(knot(a,1),knot(b,1),.19,cut,rail);
-      for(let j=0;j<3;j++){
-        line(knot(a,j/3),knot(a,(j+1)/3),.15,cut,rail);
-        line(knot(a,j/3),knot(b,(j+1)/3),.14,cut,rail);
-      }
-    }
-    const cloth=(u,v)=>[x+(u-.5)*37,y+1.7+sin(PI*u)*(2+sin(14*v)+.4*sin(27*u)),
-      h-1.5-sin(PI*u)*(4.7+9*v)-.76*v];
-    for(let i=0;i<16;i++){
-      const a=i/16,b=(i+1)/16;
-      for(let j=0;j<6;j++){
-        const s=j/6,t=(j+1)/6;
-        quad(cloth(a,s),cloth(b,s),cloth(b,t),cloth(a,t),[0x40655a,0x24453c,0x38584a][j%3],canvas);
-      }
-      line(cloth(a,1),cloth(b,1),.25,0x8e8553,rail);
-      // The player can still identify their watch by its colours.
-      line(cloth(a,.79),cloth(b,.79),.27,colors,canvas);
-    }
-  }
+  const {gate,ship}=watchDock({block,quad,line,tube,column,rope,lantern,barrel,hook,post});
 
-  return function build(x,y,w,d,sx,sy,[ax,ay],colors){
+  function build(x,y,w,d,sx,sy,[ax,ay],colors){
     // The almost-square corner buttress is not a second run of fencing.
     const near=sy>0,vertical=d>2*w;
     const foot=(u,v,z)=>block(x,y,-1,u,v,z,0x494941,stone,0,.84);
@@ -130,6 +106,11 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
       }
       for(const z of [4,18.75,21.5])block(x-sx*(z<5?7:0),y,z,5.3,d,2.6,z===18.75?tar:cut,rail,0,.48);
       for(const v of [-1,0,1])post(x,y+v*(d/2-4),v?28:25);
+      for(let i=0;i<15;i++){
+        const v=y+d*((i+.5)/15-.5);
+        block(x,v,23.9,5.64,d/15-.15,.86,i%2?0x956239:0xa0764e,rail,0,.24);
+        for(const q of [-1,1])column(x+q*1.76,v,24.75,.31,.26,.18,band,iron,6);
+      }
       // Lash the top rail to the piles at either end of the seawall.
       for(const v of [-1,1])for(const offset of [7,8,9]){
         const b=y+v*(d*.5-4-offset);
@@ -166,15 +147,9 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
         transom(ax,y+9.4,17,false);
       }
     }else if(w>30){
-      const h=near?26:32;
-      foot(w,d,3.6);
-      for(let i=0;i<7;i++)block(x+w*((i+.5)/7-.5),y,0,w/7-.1,5,h-3,i%2?heart:0x754b2f,oak,0,.34);
-      block(x,y,h-3,w+4,7,4,cut,rail,0,.48);
-      for(const dir of [-1,1])post(x+dir*(w/2-2),y,h+4,6);
-      sail(x,y+4,sx,h,colors);
-      hook(x-sx*14,y+9,h,.235);
-      plant(shrub,x+sx*11,y+7,2,12,8,sx>0);
-      if(!near)barrel(x+sx*2,y+7,3);
+      block(x,y,0,w+3,10,2.1,tar,rail,0,.33);
+      block(x,y,2,w+2,9.7,.74,heart,rail,0,.19);
+      gate(x,y,near,colors);
     }else{
       foot(w,d,2.4);
       for(let j=0;j<5;j++)block(x,y+d*((j+.5)/5-.5),1.4,w,d/5-.08,1.6,j%2?heart:tar,rail,0,.27);
@@ -187,5 +162,6 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
       }
       plant(fern,x-sx*4,y-sy*9,3,11,8,sx>0);
     }
-  };
+  }
+  return {build,ship};
 }

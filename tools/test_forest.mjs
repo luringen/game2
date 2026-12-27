@@ -46,6 +46,32 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   }
 }
 assert.equal(vaults,4);
+// The ship batches must be culled by their whole projected silhouette,
+// independently of the shorter gate. Check the hulls against server land.
+const hullPoints=[],berths=new Set();
+for(const b of batches){
+  const kinds=new Set();
+  for(let j=b.start;j<b.start+b.count;j+=6){
+    const i=indices[j]*stride;
+    kinds.add(vertices[i+11]);
+    if(vertices[i+11]===29)for(const k of [0,1,2,5]){
+      const p=indices[j+k]*stride;
+      hullPoints.push([vertices[p],vertices[p+1]]);
+    }
+  }
+  if(!kinds.has(29))continue;
+  assert(kinds.has(17)&&kinds.has(19)&&kinds.has(3),"Missing sails, fittings or deck lamps");
+  const [cx,cy]=world.objective;
+  berths.add([Math.sign(cx-b.x),Math.sign(cy-b.y)].join());
+  for(let j=b.start;j<b.start+b.count;j++){
+    const i=indices[j]*stride;
+    assert(Math.abs(vertices[i]-b.x)<=b.w&&Math.abs(vertices[i+1]-RISE*vertices[i+2]-b.y)<=b.h,
+      "Ship would disappear at the edge of the gameplay camera");
+  }
+}
+assert.deepEqual(berths,new Set(world.bases.map(b=>[b.side,b.approach].join())));
+execFileSync("python",["-B","-c","import json,sys,harbor; assert not any(harbor.dry(x,y) for x,y in json.load(sys.stdin))"],
+  {input:JSON.stringify(hullPoints)});
 for(let i=0;i<lights.length;i++)for(let j=0;j<i;j++){
   const [x,y,z]=lights[i],[u,v,h]=lights[j];
   assert(Math.hypot(x-u,y-v,z-h)>world.scale*7,"Overlapping lanterns");
