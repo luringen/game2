@@ -127,6 +127,19 @@ for(const [hero,profile] of Object.entries(profiles)){
       head.push(sized);
       assert.ok(raw.subarray(i+9,i+24).equals(hammer.subarray(i+9,i+24)));
     }
+    // At right profile screen X is -Y. Check the entire striking head,
+    // including its enlarged corners, through a full run cycle.
+    const weapon=joints*16;
+    for(const pack of [null,{fill:1}])for(let i=0;i<24;i++){
+      const f={gait:1,runWeight:1,stride:i*Math.PI/12,pack};
+      const p=move(f,.33,0).pose;
+      const face=point(p,index("Head"),anchors.Head)[1];
+      assert.ok(Math.abs(p[weapon+9])<.075,"upright shaft");
+      for(const [x,y,z] of head){
+        const depth=p[weapon+13]+p[weapon+1]*x+p[weapon+5]*y+p[weapon+9]*z;
+        assert.ok(depth>face+.12,"hammer clear of face");
+      }
+    }
     for(const swing of [0,1,2,3]){
       const t=swing===3?.34:.18;
       const f={riftCast:{slot:"a",swing,time:0,duration:t}};
@@ -153,6 +166,9 @@ for(const [hero,profile] of Object.entries(profiles)){
             assert.ok(p[k+14]+p[k+2]*x+p[k+6]*y+p[k+10]*z>=-.955,"combo above deck");
         }
         if([18,42,102].includes(k)&&j<240){
+          const gripPose=m.pose.slice(weapon,weapon+16);
+          const packed=move({...f,pack:{fill:1}},j/120,i*Math.PI/4);
+          assert.deepEqual(packed.pose.slice(weapon,weapon+16),gripPose,"same drawn hammer with pack");
           assert.ok(m.socket[1]<-1.25&&Math.abs(m.socket[0])<.25);
           if(k===102)assert.equal(reaverMotion(f,j/120).layers[0].name,"Axe_Spin_Attack");
           for(const [side,sign] of [["Right",-1],["Left",1]]){

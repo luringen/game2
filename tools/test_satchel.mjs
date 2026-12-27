@@ -71,6 +71,15 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {box,guides}=attach(pose,pack);
       assert.ok(box.every(Number.isFinite)&&guides.every(Number.isFinite),hero);
       assert.equal(guides.length,66);
+      if(profile.warlord){
+        // The shaft should cross the inner panel, even with a full bag.
+        const hammer=16*Object.keys(anchors).length;
+        const offset=[0,1,2].map(k=>pose[hammer+12+k]+.28*pose[hammer+8+k]-box[12+k]);
+        const local=axis=>offset.reduce((sum,v,k)=>sum+v*box[axis+k],0)/
+          Math.hypot(box[axis],box[axis+1],box[axis+2])**2;
+        assert.ok(Math.abs(local(0))<.04&&Math.abs(local(4))<.04,"shaft centered against back");
+        assert.ok(local(8)<-.1&&local(8)>-.28,"shaft within satchel height");
+      }
       if(i===0){
         const width=Math.hypot(...box.subarray(0,3)),height=Math.hypot(...box.subarray(8,11));
         assert.ok(width>lastWidth&&height>lastHeight,hero);
