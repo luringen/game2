@@ -159,7 +159,7 @@ class PortTest(unittest.TestCase):
         server.update_match(self.room,.05,self.now)
         self.assertEqual(self.room["phase"],"play")
         self.assertFalse(self.sim.coins or self.room["items"])
-        self.assertEqual(len(self.sim.units),108)
+        self.assertEqual(len(self.sim.units),96)
         self.assertEqual({v["camp"]["id"] for v in self.sim.units},{c["id"] for c in harbor.CAMPS})
         self.assertTrue(all(harbor.walk(v["x"],v["y"]) for v in self.sim.units))
         self.assertTrue(harbor.walk(*harbor.CENTER))
@@ -194,8 +194,8 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.a["hp"],hp-9)
 
     def test_only_melee_and_ranged_guards(self):
-        self.assertEqual(len(self.sim.units),108)
-        self.assertEqual(sum(v["npc"]=="swabbie" for v in self.sim.units),60)
+        self.assertEqual(len(self.sim.units),96)
+        self.assertEqual(sum(v["npc"]=="swabbie" for v in self.sim.units),48)
         self.assertEqual(sum(v["npc"]=="gunner" for v in self.sim.units),48)
         for camp in harbor.CAMPS:
             for group in camp["groups"]:
@@ -273,7 +273,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(len(centers),12)
         for camp in harbor.CAMPS:
             pirates=[v for v in self.sim.units if v["camp"] is camp]
-            self.assertIn(len(pirates),range(8,11))
+            self.assertEqual(len(pirates),8)
             self.assertEqual(len({v["home"] for v in pirates}),len(pirates))
             self.assertEqual([v["npc"] for v in pirates],camp["mechanics"])
             self.assertTrue(all(v["respawn"]==23 and v["cap"]<=64 for v in pirates))
@@ -448,9 +448,14 @@ class PortTest(unittest.TestCase):
     def test_pirates_surround_target_without_alerting_adjacent_camp(self):
         camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
         _,inner,outer,flank=camp["groups"]
-        x,y=[(a+b)/2 for a,b in zip(inner["center"],outer["center"])]
-        self.a.update(x=x,y=y,safe=0,hp=1000)
-        for _ in range(70):
+        # Cross the opening to engage both outlying pairs. Standing exactly
+        # halfway between them is outside their individual detection radii.
+        self.a.update(safe=0,hp=1000)
+        for i in range(70):
+            t=.4+.2*min(1,i/20)
+            x,y=[a+t*(b-a) for a,b in zip(inner["center"],outer["center"])]
+            self.assertTrue(harbor.walk(x,y))
+            self.a.update(x=x,y=y)
             self.now+=.05
             self.sim.tick(.05,self.now)
         crew=[v for v in self.sim.units if v.get("alert",0)>self.now]
@@ -615,11 +620,16 @@ class PortTest(unittest.TestCase):
 
     def test_wall_posts_and_respawns(self):
         guards=self.sim.units
-        self.assertEqual(len(guards),108)
-        self.assertEqual(len({v["home"] for v in guards}),108)
+        self.assertEqual(len(guards),96)
+        self.assertEqual(len({v["home"] for v in guards}),96)
+        for i,v in enumerate(guards):
+            # Keep space for the whole model to turn, not just its collision disc.
+            self.assertFalse(harbor.nav.blocked(*v["home"],60,coast=True),v["id"])
+            for other in guards[:i]:
+                self.assertGreater(dist(v["home"],other["home"]),100)
         for camp in harbor.CAMPS:
             groups=camp["groups"]
-            counts={"small":[2,2,2,2],"elite":[3,3,3],"boss":[2,2,2,4]}
+            counts={"small":[4,4],"elite":[4,4],"boss":[2,2,2,2]}
             self.assertEqual([g["count"] for g in groups],counts[camp["kind"]])
             for i,group in enumerate(groups):
                 for other in groups[:i]:
@@ -627,8 +637,18 @@ class PortTest(unittest.TestCase):
             for group in groups:
                 crew=[v for v in guards if v["camp"] is camp and v["guard"]==group["center"]]
                 self.assertEqual(len(crew),group["count"])
+                self.assertEqual(sum(v["npc"]=="gunner" for v in crew),len(crew)//2)
                 xs,ys=zip(*(v["home"] for v in crew))
                 self.assertEqual(max(xs)-min(xs)>max(ys)-min(ys),abs(sin(group["facing"]))>.5)
+        # The four centre posts form two continuous north/south files.
+        cx,cy=harbor.CENTER
+        for side in (-1,1):
+            row=sorted((x,y) for x,y in (v["home"] for v in guards)
+                       if abs(y-cy)<50*harbor.SCALE and (x-cx)*side>0)
+            self.assertEqual(len(row),4)
+            self.assertEqual(len({x for x,y in row}),1)
+            gaps=[b[1]-a[1] for a,b in zip(row,row[1:])]
+            self.assertLessEqual(max(gaps)-min(gaps),1)
         for i in range(200):
             self.now+=.05
             self.sim.tick(.05,self.now)

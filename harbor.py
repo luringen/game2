@@ -86,12 +86,8 @@ def barrier(x,y,w,h,kind=None):
     if kind=="cliff":CLIFFS.append(box)
     return box
 
-# Keep all 108 guard posts. Pairs split roles and trios screen one gunner.
-FORMATIONS={
-    "small":"swabbie gunner "*4,
-    "elite":"swabbie gunner swabbie "*3,
-    "boss":"swabbie gunner "*3+"swabbie swabbie gunner gunner",
-}
+# A post holds a mixed pair or a front line of two with two gunners behind.
+# Each quadrant has four squads and four pairs, including half the arena flank.
 HEALTH={"swabbie":55,"gunner":64}
 
 def inhabitants():
@@ -122,45 +118,40 @@ def camp(i,name,kind,center,sx,sy):
              [(-.39,-.09),(-.22,-.43),(.22,-.43),(.39,-.09),(.39,.25),(.25,.5),(-.25,.5),(-.39,.25)]]
     spawns=[]
     groups=[]
-    roles=FORMATIONS[kind].split()
+    roles=[]
 
     def post(a,b,vertical,slots,*,outward=False):
-        # Face the lane perpendicular to the wall. Only the central guards
-        # stand with their backs to the arena and look out towards the coast.
         facing=atan2(0,sx if outward else -sx) if vertical else atan2(-sy,0)
         groups.append(dict(center=offset(sx*a,sy*b),count=len(slots),facing=facing))
-        for along,depth in slots:
+        for index,(along,depth) in enumerate(slots):
+            roles.append("swabbie" if index<len(slots)//2 else "gunner")
             dx,dy=(depth,along) if vertical else (along,depth)
             spawns.append(offset(sx*(a+dx),sy*(b+dy)))
 
-    pair=[(-11,-2),(11,2)]
+    # Coordinates are distances from the compass. Mirror east/west and
+    # stagger the ranks to keep the back line visible past the front one.
+    # Southern posts sit a little further in, above the roof of each wall.
+    north=sy<0
     if kind=="small":
-        # Two pairs on each shoulder, opening towards the lane. The south
-        # coping projects over the back row, so keep that rank further in.
-        back=513 if sy<0 else 500
-        post(180 if sy<0 else 200,back,False,pair)
-        post(263,back,False,pair)
-        post(294,back-34,False,pair)
-        post(161,back-34,False,pair)
+        # One squad beside the portal, the other near the entrance to base.
+        if north:
+            post(175,498,False,[(-16,-9),(8,-12),(-8,12),(16,9)])
+            post(275,499,False,[(-7,-12),(17,-9),(-17,9),(7,12)])
+        else:
+            # Keep the southern banner and the tall reeds between the gunners.
+            post(172,485,False,[(-12,-11),(12,-11),(-25,11),(25,11)])
+            post(285,480,False,[(-12,-11),(12,-11),(-21,11),(21,11)])
     elif kind=="elite":
-        # Three staggered trios along the outer wall.
-        trio=[(-12,6),(0,-12),(12,6)]
-        middle=217 if sy<0 else 205
-        spacing=42 if sy<0 else 44
-        post(528,middle,True,trio)
-        post(504,middle-spacing,True,trio)
-        post(504,middle+spacing,True,trio)
+        # Leave the centre of each coastal clearing open.
+        post(512,258 if north else 233,True,[(-7,-12),(17,-12),(-17,10),(7,10)])
+        post(514,181 if north else 156,True,[(-17,-12),(7,-12),(-7,10),(17,10)])
     else:
-        # A mixed pair guards the long wall. A pair covers each
-        # of the other two walls, leaving the middle of the clearing open.
-        back=315 if sy<0 else 297
-        post(274,back,False,[(-14,2),(14,-2)])
-        post(192 if sy<0 else 207,back,False,pair)
-        post(316,258,True,pair)
-        # Each half of a central flank belongs to the nearest admiral.
-        # The two halves meet without exchanging IDs, loot or return points.
-        post(264,20,True,[(-10,-9),(-10,9),(10,-9),(10,9)],outward=True)
-    assert len(spawns)==len(roles)
+        # Three pairs along the long wall, the inner rock and the side wall.
+        post(275,331 if north else 316,False,[(-12,-1),(12,1)])
+        post(173 if north else 199,315 if north else 291,True,[(12,3),(-12,-3)],outward=True)
+        post(325 if north else 310,274 if north else 257,True,[(-12,-1),(12,1)])
+        # Opposite quadrants share a single file of four beside the arena.
+        post(256,22,True,[(11,0),(-11,0)],outward=True)
     CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,
         center=at(0,0),size=point(h,w) if side else point(w,h),boundary=corners,spawns=spawns,
         difficulty={"small":1,"elite":3,"boss":5}[kind],
