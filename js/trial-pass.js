@@ -202,6 +202,14 @@ export async function makeTrial(gl){
   if(gl)try{draw=batch(gl,sheet,vertices)}catch(err){console.warn("Trial terrain fallback",err)}
   return {
     pot:pot.naturalWidth?pot:null,
+    preview(){
+      const canvas=document.createElement("canvas");
+      canvas.width=W;canvas.height=H;
+      const c=canvas.getContext("2d");
+      c.drawImage(sheet,0,0);
+      for(const piece of pieces)inlay(c,sheet,piece);
+      return canvas;
+    },
     render(g,c,x,y,w,h){
       const t=g.calm?0:g.time;
       c.save();c.scale(unit,unit);

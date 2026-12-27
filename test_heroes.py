@@ -182,7 +182,7 @@ class BelowDeck(TestCase):
         room=server.fresh_room()
         p=server.new_player(room,"one","one",(2300,420),look="jarl")
         room["players"]["one"]=p
-        for mode in ("dm","dm2"):
+        for mode in ("dm","dm2","pit"):
             asyncio.run(server.on_mode(room,p,dict(mode=mode)))
             self.assertFalse(room.get("invite"))
             server.begin_match(room,mode,100)
@@ -234,9 +234,8 @@ class ArenaDeathmatch(TestCase):
         room=self.room=server.fresh_room()
         self.p=server.new_player(room,"one","guest",server.MAP_BUTTONS["riviera"],look="jarl")
         room["players"]["one"]=self.p
-        asyncio.run(server.on_mode(room,self.p,dict(mode="pit")))
-        self.assertEqual(room["proposal"],"pit")
-        server.resolve_invite(room,server.time.monotonic())
+        # Exercise archived pit geometry without exposing it in the lobby.
+        server._setup_match(room,"pit",server.time.monotonic())
         self.start=room["started"]
         server.update_match(room,.03,self.start)
 

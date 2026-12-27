@@ -43,7 +43,7 @@ export function riftSound(prev,p){
     case "scatter":fx(16.42,20.9);voice(29.8,33);break;
     case "last":voice(33.7,38.65);break;
     case "sudden":fx(7,13);break;
-    case "prize":voice(39.1,43.3);fx(3,6.4);break;
+    case "prize":if(!p.standalone)voice(39.1,43.3);fx(3,6.4);break;
     case "return":voice(43.7,48);break;
     case "victory":fx(3,6.4);break;
   }

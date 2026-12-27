@@ -239,21 +239,28 @@ export function muster(c,h,w,height,portrait){
     c.fillStyle=gradient(c,-450,900,["#00141800","#001418","#001418","#001418","#001418","#00141800"]);
     c.fillRect(-820,-450,1640,900);
   }
-  const map=loadingArt(job,"chart",job.map,0,0,1536,1536);
-  if(map)c.drawImage(map,-364,-310,728,728);
+  if(job.trial){
+    if(job.arena)c.drawImage(job.arena,-350,-143,700,394);
+    text(c,"LEVEL 15    ◆    4 PIRATES",0,-202,24,gold);
+    text(c,"60s with respawns    ·    30s Final Stand",0,300,21,ivory);
+    text(c,"Last pirate standing wins",0,338,19,gold);
+  }else{
+    const map=loadingArt(job,"chart",job.map,0,0,1536,1536);
+    if(map)c.drawImage(map,-364,-310,728,728);
+  }
   if(job.title.naturalWidth){
     c.drawImage(loadingArt(job,"logo",job.title,340,207,1222,510),-176,-448,352,147);
   }else text(c,"DREADWAKE",0,-367,54,gold);
   wings(c,0,-291,378,.94);
   frame(c,-191,-307,382,32,14);
-  text(c,"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
+  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
   const [, ,size,ports,,depth]=h.layout;
   for(const ship of h.port.ships){
     const i=ship.port,row=h.rows.find(r=>r.id===ship.id);
     if(!row)continue;
     const side=i===1||i===2?1:-1,top=i<2;
     const y=top?-257:65,col=["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
-    const [u,v]=ports[i],px=(u/size-.5)*675,py=54+(v/depth-.5)*675;
+    const [u,v]=ports[i],px=(u/size-.5)*(job.trial?700:675),py=54+(v/depth-.5)*(job.trial?394:675);
     const anchor=y+(top?94:192);
     c.save();c.shadowBlur=10;c.shadowColor=col;
     c.beginPath();c.moveTo(side*352,anchor);c.lineTo(side*303,anchor);c.lineTo(px,py);
@@ -286,7 +293,7 @@ export function muster(c,h,w,height,portrait){
     const [rank,tint,symbol]=rankOf(row.rating??0);
     wings(c,tx,120,40,.75);jewel(c,tx,118,22,tint,symbol);
     text(c,rank,tx,162,20,tint);
-    text(c,(ship.bot?"BOT    ·    ":"")+"BASE   "+["NW","NE","SE","SW"][i],tx,201,17,col);
+    text(c,(ship.bot?"BOT    ·    ":"")+(job.trial?"SPAWN   ":"BASE   ")+["NW","NE","SE","SW"][i],tx,201,17,col);
     const value=ship.bot||job.loaded.includes(row.id)||row.isPlayer&&job.sent?100:
       row.isPlayer?job.reported||0:job.byId?.[row.id]||0;
     frame(c,-197,234,322,21,10);
@@ -306,7 +313,7 @@ export function riftVictory(c,g,score,t){
   const progress=Math.min(1,t*1.5);
   c.globalAlpha=progress;
   c.translate(0,22*(1-progress)**3);
-  const win=score.rows[0];
+  const win=score.rows[0],trial=score.mode==="trial";
   const glow=c.createRadialGradient(0,-110,0,0,-110,360);
   glow.addColorStop(0,"#ce8c334f");glow.addColorStop(1,"#e7b64400");
   c.fillStyle=glow;c.fillRect(-390,-490,780,780);
@@ -317,13 +324,13 @@ export function riftVictory(c,g,score,t){
   }
   c.globalAlpha=progress;
   wings(c,0,-234,440,1.7);frame(c,-237,-256,474,44,21);
-  text(c,"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold);
+  text(c,trial?"T H E   D E M O N ’ S   T R I A L":"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold);
   c.shadowBlur=15;c.shadowColor="#e9a23c";
   text(c,win.name,0,-148,65,ivory,720);
   c.shadowBlur=0;
-  text(c,win.objective.toLocaleString("en-US")+" GOLD SECURED",0,-87,23,gold);
+  text(c,trial?"DEMON’S CHAMPION":win.objective.toLocaleString("en-US")+" GOLD SECURED",0,-87,23,gold);
   frame(c,-370,-41,740,290,26);
-  for(const [x,head] of [[-208,"CAPTAIN"],[26,"KILLS"],[138,"DEATHS"],[270,"BANK"]])text(c,head,x,-8,16,gold);
+  for(const [x,head] of [[-208,"CAPTAIN"],[26,"KILLS"],[138,"DEATHS"],[270,trial?"DAMAGE":"BANK"]])text(c,head,x,-8,16,gold);
   score.rows.forEach((row,i)=>{
     const y=42+55*i;
     if(!i)box(c,-354,y-24,708,48,14,"#d18a2738");
@@ -332,8 +339,8 @@ export function riftVictory(c,g,score,t){
     text(c,row.name,-178,y,22,color,214);
     text(c,row.frags,26,y,21,color);
     text(c,row.deaths,138,y,21,color);
-    coins(c,221,y);
-    text(c,row.objective.toLocaleString("en-US"),286,y,22,color,90);
+    if(!trial)coins(c,221,y);
+    text(c,(trial?Math.round(row.damage):row.objective).toLocaleString("en-US"),trial?270:286,y,22,color,90);
   });
   c.restore();
 }

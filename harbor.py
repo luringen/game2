@@ -330,7 +330,11 @@ OPEN_PHASES={"islands","battle","last","sudden"}
 IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","id","name","look","resume","absent")
 
 
-def layout():
+def layout(standalone=False):
+    if standalone:
+        # Preserve stage index 1 without sending island meshes and navigation.
+        return [[],[],TRIAL["width"],TRIAL_SPAWNS,(cx,cy),TRIAL["height"],[],
+                dict(collision=[None,trial_nav.data],rules=dict(muster=MUSTER,respawn=RESPAWN))]
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
@@ -343,6 +347,7 @@ def layout():
 class Harbor:
     def __init__(self,room,roster,now):
         self.room=room
+        self.standalone=room["mode"]=="trial"
         self.paused=0
         self.frozen_at=None
         self.saved={}
@@ -363,7 +368,7 @@ class Harbor:
         self.spots=TRIAL_SPAWNS
         self.set_phase("loading",now,RULES["loadTimeout"])
         for i,p in enumerate(self.players.values()):
-            x,y=PORTS[i]
+            x,y=(MUSTER if self.standalone else PORTS)[i]
             p.update(port=i,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
                      lobby_look=p["look"],respawn_at=0)
 
@@ -373,7 +378,7 @@ class Harbor:
 
     @property
     def boarded(self):
-        return self.phase in DECK_PHASES
+        return self.standalone or self.phase in DECK_PHASES
 
     @property
     def locked(self):
@@ -414,6 +419,10 @@ class Harbor:
         return (self.frozen_at if self.frozen_at is not None else real)-self.paused
 
     def preparation(self,now):
+        if self.standalone:
+            self.start=self.room["started"]=now
+            self.transfer("muster",now)
+            return
         self.revision+=1
         self.set_phase("gate",now,GATE_TIME)
         self.room["started"]=self.until
@@ -631,6 +640,9 @@ class Harbor:
                      combo_until=0,drain_end=0,pending_shots={},blade_ready=0,orbit_ready=0,wall_ready=0,
                      fire_at=real,think=0,path=[],aim_error=0,strafe=1,dodge_ready=0,dodge_until=0)
         self.room["battle"]=heroes.Arena(api,self.room)
+        self.equip_trial()
+
+    def equip_trial(self):
         for p in self.players.values():
             p.update(level=15,peak=15,xp=heroes.CAMPAIGN["levels"][-1],safe=0,
                      a=atan2(cy-p["y"],cx-p["x"]))
@@ -735,7 +747,11 @@ class Harbor:
             shuffle(self.contenders)
             self.tie={pid:i for i,pid in enumerate(self.contenders)}
             self.set_phase("last",at,RULES["last"])
-        elif self.phase=="prize":self.transfer("homefade",at)
+        elif self.phase=="prize":
+            if self.standalone:
+                self.winner=self.champion
+                self.finished=True
+            else:self.transfer("homefade",at)
         elif self.phase=="homefade":self.restore(at)
         elif self.phase=="return":self.land(at)
 
@@ -743,7 +759,7 @@ class Harbor:
         now=self.clock(real)
         elapsed=max(0,(self.frozen_at or real)-self.paused-(self.start or real))
         hunting=self.hunt_start is not None and self.phase=="islands"
-        return dict(stage=int(self.boarded),phase=self.phase,revision=self.revision,
+        return dict(stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
                     left=round(max(0,self.until-real),3),duration=self.duration,elapsed=round(elapsed,2),
                     locked=self.locked and self.phase!="gate",champion=self.champion,winner=self.winner,
                     hunt=round(now-self.hunt_start,2) if hunting else None,

@@ -5,15 +5,15 @@ import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
-  if(!g.loading){
+  if(!g.loading&&!g.port.standalone){
     loadScenery();g.prepareForest?.(g.layout);
   }
   g.harborActors=new Map();
   const [floor,walls,size,,,height]=g.layout;
-  g.portCollision=g.layout[7].collision.map(data=>new CampaignField(data));
+  g.portCollision=g.layout[7].collision.map(data=>data&&new CampaignField(data));
   const terrain=g.layout[7].collision[0],gates=g.layout[7].gates;
   g.islandCollision=g.portCollision[0];
-  g.gateCollision=new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
+  g.gateCollision=terrain&&new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
   g.portCollision[0]=g.port.phase==="gate"?g.gateCollision:g.islandCollision;
   g.collisionOverlay=showCollisions?drawCollisions:null;
   g.portBlocks=[walls,[]].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));

@@ -38,7 +38,7 @@ export function portSync(g,p){
   if(prev&&!p)g.releaseForest?.();
   riftSound(prev,p);
   if(!!prev!==!!p){
-    if(p&&typeof createImageBitmap==="function")preloadSatchel();
+    if(p&&!p.standalone&&typeof createImageBitmap==="function")preloadSatchel();
     g.campaignText=null;
     g.harborActors?.clear();
     for(const f of g.fighters){
@@ -74,7 +74,7 @@ export function harborKey(g,key){
     g.collisionOverlay=g.collisionOverlay?null:drawCollisions;
     return true;
   }
-  if(key!=="KeyF")return false;
+  if(key!=="KeyF"||p.stage)return false;
   const action=
     p.phase==="islands"&&g.player&&nearPortal(g.layout[7],g.player)>=0?"portal":"bank";
   g.net.send({t:"harbor",action,voyage:p.revision,life:g.player?.life});
@@ -88,7 +88,7 @@ function homeChest(g){
 
 export function harborClick(g,x,y){
   const p=g.port,f=g.player;
-  if(!p||!f||g.chatOpen||g.menuOpen||g.consoleOpen||g.victory)return false;
+  if(!p||p.stage||!f||g.chatOpen||g.menuOpen||g.consoleOpen||g.victory)return false;
   const pos=g.screenToWorld(x,y),rules=g.layout[7].rules;
   const send=(action,item)=>g.net.send({t:"harbor",action,item,voyage:p.revision,life:f.life});
   if(p.locked||f.down)return true;
@@ -360,7 +360,7 @@ export function portObjects(c,g,view,halfW,halfH){
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
   if(["muster","speech","scatter"].includes(p.phase))tribunal(c,g,k);
-  if(p.stage&&p.champion){
+  if(p.stage&&p.champion&&!p.standalone){
     const target=g.fighters.find(q=>q.id===p.champion);
     const age=k*p.duration+(p.phase==="homefade"?campaign.rift.prize:0);
     if(target)vault(c,g,target.x,target.y+126,age,Math.max(0,age-1),true);
@@ -475,7 +475,7 @@ export function phaseHud(c,h,w,height){
     const row=find(p.winner||p.champion);
     hint(phase==="victory"?"PACIFIC RIFT    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);
     if(row)hint(row.name+"    ·    "+row.look.name,ice,height*.12+63,20);
-    if(phase!=="victory"&&(k>.19||phase==="homefade"))hint("+"+rules.prize[0].toLocaleString("en-US")+" GOLD",gold,height*.82,25);
+    if(!p.standalone&&phase!=="victory"&&(k>.19||phase==="homefade"))hint("+"+rules.prize[0].toLocaleString("en-US")+" GOLD",gold,height*.82,25);
   }else if(p.stage&&!p.locked){
     const last=phase!=="battle",time=seconds+(last?0:campaign.rift.last);
     const title=phase==="last"?"FINAL STAND":last?"SUDDEN DEATH":"THE DEMON’S TRIAL";

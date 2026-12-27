@@ -78,7 +78,7 @@ function pitContact(x,y,r,actor){
   if(actor){actor.x=cx+(x-cx)/d;actor.y=cy+(y-cy)/d}
   return true;
 }
-const respawnDelay = mode => mode === "harbor" || mode === "hill" ? 5 : RESPAWN_DELAY;
+const respawnDelay = mode => mode === "harbor" || mode === "trial" || mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => !f.hero && f.level>=5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -404,7 +404,7 @@ export class Game {
     const baseScale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
     // Widen the playfield without changing rig scale, HUD or pointer coordinates.
-    const framing=this.place==="hub"||this.mode==="harbor" ? .8 : 1;
+    const framing=this.place==="hub"||this.port ? .8 : 1;
     const scale=baseScale*this.combatZoom*framing;
     if(this.port&&this.player){
       const special=harborView(this,scale);
@@ -1765,11 +1765,11 @@ export class Game {
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
-    if(place==="arena"&&!grounded&&nextMode!=="pit"&&nextMode!=="harbor")this.prepareSprites?.();
-    if(nextMode==="harbor"&&place==="arena"){
+    if((nextMode==="harbor"||nextMode==="trial")&&place==="arena"){
       buildPort(this);
       return;
     }
+    if(place==="arena"&&!grounded&&nextMode!=="pit")this.prepareSprites?.();
     if(nextMode==="pit"&&place==="arena"){
       this.preparePit?.();
       this.blocks=this.baseBlocks=shotBlocks(nextMode);

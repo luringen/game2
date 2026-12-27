@@ -189,9 +189,10 @@ def wall_boxes(width=WORLD_W):
     )
 
 
-MODES = ("harbor","deck","pit")
+PORT_MODES = ("harbor","trial")
+MODES = (*PORT_MODES,"deck")
 # Combat rules are also exercised by the archived arena simulations.
-HERO_MODES = (*MODES,"dm","dm2")
+HERO_MODES = (*MODES,"dm","dm2","pit")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
 HALL_W,HALL_H=HALL["width"],HALL["height"]
 PIT=json.loads(Path(__file__).with_name("js").joinpath("pit.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
@@ -207,7 +208,7 @@ FORT_PACKS = tuple((x if x<1220 else x+FORT_WIDTH-WORLD_W,y) for x,y in PACK_SPO
 HILL_PACKS = FORT_PACKS+((1400,982),)
 HILL_NORTH = FORT_PACKS+((1400,362),)
 def pack_spots(room):
-    if room["mode"] in ("harbor","dm2","deck","pit"):return ()
+    if room["mode"] in (*PORT_MODES,"dm2","deck","pit"):return ()
     if room["mode"]=="hill":return HILL_NORTH if room.get("north_pack") else HILL_PACKS
     return DM_PACKS if room["mode"]=="dm" else FORT_PACKS if room["mode"] in WIDE else PACK_SPOTS
 
@@ -216,6 +217,7 @@ def arena_x(room):
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
+    if room["mode"]=="trial":return harbor.TRIAL["width"]
     if room["mode"]=="pit":return PIT["width"]
     if room["mode"]=="deck":return SHIP_RIGHT-SHIP_LEFT
     if room["mode"]=="dm2":return HALL_W
@@ -337,6 +339,7 @@ DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             *DM_TIMBER,*DM_HOOK_WALLS,*DM_BASTIONS,*platform_walls())
 
 def arena_height(room):
+    if room["mode"]=="trial":return harbor.TRIAL["height"]
     if room["mode"]=="pit":return PIT["height"]
     if room["mode"]=="deck":return SHIP_BOTTOM-SHIP_TOP
     if room["mode"]=="dm2":return HALL_H
@@ -344,12 +347,14 @@ def arena_height(room):
     return DM_H if room["mode"]=="dm" else WORLD_H
 
 def spawns(room):
+    if room["mode"]=="trial":return harbor.TRIAL_SPAWNS
     if room["mode"]=="pit":return PIT["spawns"]
     if room["mode"]=="deck":return DECK_SPAWNS
     if room["mode"]=="dm2":return HALL["spawns"]
     return DM_SPAWNS if room["mode"]=="dm" else SPAWNS
 
 def horizontal_limits(mode):
+    if mode=="trial":return 0,harbor.TRIAL["width"]
     if mode=="pit":return 0,PIT["width"]
     if mode=="deck":return SHIP_LEFT,SHIP_RIGHT
     if mode=="dm2":return WALL,HALL_W-WALL
@@ -785,7 +790,7 @@ def combat_time(room,real=None):
     return real-.75*clamp(real-room["deadline"],0,3)
 
 def storm_tick(room,now):
-    if room["mode"] in ("harbor","dm2","deck","pit"):return
+    if room["mode"] in (*PORT_MODES,"dm2","deck","pit"):return
     remaining=room["deadline"]-now
     duration=75 if room["mode"]=="dm" else STORM_DURATION
     start=150 if room["mode"]=="dm" else (180 if remaining>duration else duration)
@@ -956,7 +961,7 @@ def match_blob(room):
         "e": round(elapsed, 3),
         "port":room["portgame"].snapshot(real) if room.get("portgame") else None,
         **({"loading":room["loading"],"loaded":sorted(room["loaded"]),"progress":room["load_progress"]} if room.get("loading") else {}),
-        "layout":harbor.layout() if room.get("portgame") and phase=="ready" else None,
+        "layout":harbor.layout(room["mode"]=="trial") if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         **({"vaultOpen":True} if phase=="hub" and vault_open(room) else {}),
@@ -1242,7 +1247,7 @@ def fill_bots(room, now):
         return
     bots = [pid for pid, p in room["players"].items() if p.get("bot")]
     humans = len(room["players"]) - len(bots)
-    target = MATCH_SIZE if room["mode"]=="harbor" else min(MATCH_SIZE, humans + room["bot_limit"])
+    target = MATCH_SIZE if room["mode"] in PORT_MODES else min(MATCH_SIZE, humans + room["bot_limit"])
     while len(room["players"]) > target:
         remove_bot(room, bots.pop())
     for i, name in enumerate(("Koko", "Fenris", "Mango")):
@@ -1251,7 +1256,7 @@ def fill_bots(room, now):
         pid = f"bot{i}"
         if pid in room["players"]:
             continue
-        bot = new_player(room, pid, name + " [BOT]", (0,0) if room["mode"]=="harbor" else pick_spawn(room))
+        bot = new_player(room, pid, name + " [BOT]", (0,0) if room["mode"] in PORT_MODES else pick_spawn(room))
         bot.update(bot=True, think=0, fire_at=now+.65, strafe=random.choice((-1, 1)),
                    switch=now+1, path=[], dodge_until=0, dodge_ready=now+1, aim_error=0)
         if room["mode"]=="ctf":
@@ -2423,7 +2428,7 @@ def advance_bot_shot(room, shot, dt, now):
 
 
 def respawn_spot(room,p):
-    if room["mode"]=="harbor":return room["portgame"].spawn(p)
+    if room.get("portgame"):return room["portgame"].spawn(p)
     mode=room["mode"]
     spots=TEAM_SPAWNS[p["team"]] if mode=="ctf" else HILL_START if mode=="hill" else spawns(room)
     living=[q for q in room["players"].values() if q is not p and q["alive"]]
@@ -2560,7 +2565,7 @@ def begin_match(room, mode, now):
 def _setup_match(room,mode,now):
     room.pop("loading",None)
     room.pop("portgame",None)
-    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck","pit") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
+    room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck","pit","trial") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
     room["mode"] = mode
     room["north_pack"]=False
@@ -2610,7 +2615,7 @@ def _setup_match(room,mode,now):
         p["streak"] = 0
         p["surf_until"] = 0.0
         p["surf_used"] = False
-    if mode=="harbor":
+    if mode in PORT_MODES:
         room["portgame"]=harbor.Harbor(room,LOOKS,now)
         room.update(phase="play",started=now,deadline=now+harbor.GATE_TIME)
         if any(p.get("session") for p in players):
@@ -2622,12 +2627,13 @@ def _setup_match(room,mode,now):
     else:
         for p in players:p["harbor"]=False
     room["battle"]=heroes.Arena(sys.modules[__name__],room)
+    if mode=="trial":room["portgame"].equip_trial()
     for pack in room["packs"]:pack["ready"]=False
     if mode=="monster":
         room.update(phase="freeze",deadline=now+FREEZE,items=[],standings=ranking(room))
     snap=snap_of(room)
-    if mode=="harbor":
-        snap["match"]["layout"]=harbor.layout()
+    if mode in PORT_MODES:
+        snap["match"]["layout"]=harbor.layout(room["mode"]=="trial")
     broadcast(room,snap)
 
 
@@ -2693,6 +2699,8 @@ def final_score(room):
         title="Draw" if draw else team.title()+" Crew"
         winners={p["id"] for p in standings if p["team"]==team and not draw}
         detail=f'Blue {scores["blue"]}  Â·  {scores["red"]} Red'
+    elif mode=="trial":
+        detail="Demon’s Champion"
     elif mode=="harbor" and standings:
         detail=f'{standings[0]["objective"]} gold secured'
     elif mode=="hill" and standings:
@@ -2797,7 +2805,7 @@ def update_match(room, dt, now):
             return
         room.pop("loading")
         room["portgame"].preparation(now)
-        room.update(started=now+harbor.GATE_TIME,deadline=now+harbor.GATE_TIME,next_snap=0)
+        room.update(deadline=room["portgame"].until,next_snap=0)
     if room["phase"] in FINALS:
         finale(room,dt,now)
         return
@@ -3071,7 +3079,11 @@ def tick_combat(room,dt,now):
 
 
 def ranking(room):
+    port=room.get("portgame")
     def order(p):
+        if port and port.standalone:
+            # Final Stand rewards survival, even if a fallen pirate got more kills.
+            return (p["id"]!=port.champion,not p["alive"],-p["hp"],-p["damage"],-p["frags"])
         team_score=room["ctf_score"].get(p["team"],0)
         return (-team_score,-p.get("objective",0),-p["frags"],p["deaths"])
     rows=sorted(room["players"].values(),key=order)
@@ -3563,7 +3575,7 @@ async def handle_message(session, writer, host, raw):
                     room["loaded"].discard(pid)
                     room["load_progress"][pid]=0
                 snap=snap_of(room)
-                snap["match"]["layout"]=harbor.layout()
+                snap["match"]["layout"]=harbor.layout(room["mode"]=="trial")
                 enqueue(p,snap)
                 return
         await send_json(writer,dict(t="no_resume"))

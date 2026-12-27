@@ -884,6 +884,70 @@ class PortTest(unittest.TestCase):
         self.assertFalse(g.loot)
         self.assertEqual(g.phase,"islands")
 
+    def test_trial_menu_launch_with_bots_and_loading(self):
+        room=server.fresh_room()
+        room["bot_limit"]=0
+        player=server.new_player(room,"one","Pirate",server.MAP_BUTTONS["riviera"],look="jarl")
+        room["players"]["one"]=player
+        player["session"]={"id":"one","room":"test"}
+        asyncio.run(server.on_mode(room,player,dict(mode="trial",map="riviera")))
+        self.assertEqual(room["proposal"],"trial")
+        with patch.object(server,"broadcast") as send:
+            server.resolve_invite(room,self.now)
+        layout=send.call_args.args[1]["match"]["layout"]
+        self.assertIsNone(layout[7]["collision"][0])
+        self.assertEqual(layout[7]["collision"][1],harbor.trial_nav.data)
+        game=room["portgame"]
+        self.assertEqual(room["mode"],"trial")
+        self.assertEqual(game.phase,"loading")
+        self.assertTrue(game.standalone and game.boarded and game.locked)
+        self.assertEqual(len(room["loaded"]),3)
+        self.assertEqual(len(game.players),4)
+        self.assertTrue(all(p["level"]==15 for p in game.players.values()))
+        self.assertEqual(len(room["battle"].coins),4)
+        self.assertFalse(room["battle"].units)
+        server.update_match(room,.03,self.now+5)
+        self.assertEqual(game.phase,"loading")
+        with patch.dict(server.rooms,{"test":room}):
+            msg=json.dumps(dict(t="assets_ready",token=room["loading"]))
+            asyncio.run(server.handle_message(player["session"],None,None,msg))
+        server.update_match(room,.03,self.now+6)
+        self.assertEqual(game.phase,"muster")
+        for phase in ("speech","scatter","battle"):
+            server.update_match(room,.03,game.until+.01)
+            self.assertEqual(game.phase,phase)
+        self.assertEqual(game.duration,60)
+        self.assertEqual({server.position(p) for p in game.players.values() if not p.get("bot")},
+                         {harbor.TRIAL_SPAWNS[0]})
+
+    def test_standalone_champion_wins_without_island_or_gold(self):
+        server.begin_match(self.room,"trial",self.now)
+        self.game=self.room["portgame"]
+        self.assertEqual(self.game.phase,"muster")
+        for phase in ("speech","scatter","battle"):
+            self.next_phase(phase)
+        server.kill_player(self.room,self.b,self.a)
+        self.advance(harbor.RESPAWN+.1)
+        self.assertTrue(self.b["alive"])
+        self.next_phase("last")
+        self.assertEqual(self.game.duration,30)
+        self.a["frags"]=15
+        for p in self.game.players.values():
+            if p is not self.b:server.kill_player(self.room,p,self.b)
+        self.advance(.05)
+        self.assertEqual(self.game.phase,"prize")
+        self.assertEqual(self.game.champion,self.b["id"])
+        self.advance(self.game.until-self.now+.01)
+        self.assertEqual(self.room["phase"],"score")
+        score=self.room["locked"]
+        self.assertEqual(score["mode"],"trial")
+        self.assertEqual(score["winners"],[self.b["id"]])
+        self.assertFalse(any(row["powerups"] for row in score["rows"]))
+        self.advance(4.1)
+        self.assertEqual(self.room["place"],"hub")
+        self.assertNotIn("portgame",self.room)
+        self.assertEqual(self.b["level"],1)
+
     def test_trial_routes_and_solid_cover(self):
         self.board()
         field=self.game.nav

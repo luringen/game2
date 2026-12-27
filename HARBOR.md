@@ -14,6 +14,8 @@ Välj Campaign i lobbyn. Varje match har fyra deltagare. Lediga platser fylls me
 
 ## The Demon’s Trial
 
+Välj **The Demon’s Trial** i lobbyns **Start Game** för en fristående match. Lediga platser fylls med botar. Efter laddningen samlas spelarna direkt i arenan. Striden följer steg 1–3 nedan. Vinnaren utses till Demon’s Champion och matchen avslutas med resultat och återgång till lobbyn. Guld och steg 4 gäller bara i Campaign.
+
 Två minuter efter att baserna öppnats pausas ön en gång. Alla fyra börjar på nivå 15 i en separat demonarena med varsin startplats i hörnen. Sex vinklade murar och fyra runpelare ger skydd. Det står två gröna hälsodrycker på vardera sidan. Gå över en dryck för att läka upp till 45 HP. Vid full hälsa ligger drycken kvar. Den som tar en dryck förbrukar den för alla i 15 sekunder.
 
 1. De första 60 sekunderna återuppstår döda spelare på avstånd från motståndarna.
