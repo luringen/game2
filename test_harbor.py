@@ -65,8 +65,8 @@ class PortTest(unittest.TestCase):
             base=harbor.BASES[p["port"]]
             with self.subTest(watch=base["name"]):
                 x,y=base["chest"]
-                self.assertEqual((x,y),harbor.offset(-base["side"]*512,
-                                 -530 if base["approach"]>0 else 503))
+                u,v=(512,-530) if base["approach"]>0 else (514,516)
+                self.assertEqual((x,y),harbor.offset(-base["side"]*u,v))
                 self.assertFalse(harbor.walk(x,y))
                 # Bank from the open side of the chest, clear of the posts.
                 approach=x+base["side"]*round(22*harbor.SCALE)

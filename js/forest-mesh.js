@@ -200,6 +200,7 @@ export function forestMesh(layout){
       return mid;
     }
 
+    const copingHeight=22.88*1.3;
     // Stagger the bond and raise the end stones. End piers also provide
     // light on the side of the ruin facing into each fighting area.
     function parapet(x,y,w,d,z,lit){
@@ -230,7 +231,7 @@ export function forestMesh(layout){
         brick(0,0,z+23.4,L-24,D*.91,1.65,0x738399,.5);
         cornice(quad,x,y,z+25.05*1.3,L-24,D*.91,PI/2,true);
       }else{
-        wallCoping(quad,pt,z+22.88*1.3,L-23,D*.93,vertical&&L>120?Math.ceil(L/6):1);
+        wallCoping(quad,pt,z+copingHeight,L-23,D*.93,vertical&&L>120?Math.ceil(L/6):1);
       }
       for(const q of [-1,1]){
         const u=(L/2-6)*q;
@@ -472,13 +473,13 @@ export function forestMesh(layout){
         seed=landscape[i];
         continue;
       }
-      const fence=kind==="rock"&&x<cx-430&&y<cy-370;
+      const fence=kind==="rock"&&x<cx-430&&Math.abs(y-cy)>370;
       section(x,y,w/2+(fence?40:32),d/2+92,()=>{
         if(kind==="ruin"){
           parapet(x,y,w,d,0,true);
           tuft(x-w*.28,y+d*.49+3,0,16,12);
           tuft(x+w*.25,y+d*.48+4,0,15,12);
-          decor.masonry(x,y,w,d);
+          decor.masonry(x,y,w,d,copingHeight);
         }else crag(x,y,w,d,kind);
         if(kind!=="cliff")verge(x,y,w,d);
       });

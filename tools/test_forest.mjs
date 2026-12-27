@@ -68,6 +68,18 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
+  if(kind==="rock"&&x<world.objective[0]-430*world.scale&&Math.abs(y-world.objective[1])>370*world.scale){
+    let rail=false;
+    for(let j=b.start;j<b.start+b.count;j++){
+      const k=indices[j]*stride;
+      if(vertices[k+11]!==2)continue;
+      rail=true;
+      assert(vertices[k]<x-w*.5+world.scale&&vertices[k+1]-RISE*floorZ<y-d*.5,
+        "Western rope rail must clear the top of the rock");
+      assert(vertices[k+2]<floorZ+14*world.scale,"Western rail must stand on the path");
+    }
+    assert(rail,"Western fork missing its rope rail");
+  }
   if(kind==="ruin"){
     assert(high>=floorZ+37*world.scale);
     assert(slate&&bound,"Every ruin must use both wall stone and bronze");
@@ -211,7 +223,18 @@ assert.equal(Math.max(...levels),0);
 assert.equal(Math.min(...levels),2*bed);
 assert(levels.has(bed));
 for(const [x,y] of world.runes)assert.equal(groundZ(world,x,y),y<midY?0:y>midY?2*bed:bed);
-for(const {chest:[x,y]} of world.bases)assert.equal(groundZ(world,x,y),y<midY?0:2*bed);
+for(const {chest:[x,y],side} of world.bases){
+  assert.equal(groundZ(world,x,y),y<midY?0:2*bed);
+  const lamps=[];
+  for(const [a,b,z] of lights){
+    const dx=(a-x)/world.scale,dy=(b-z*RISE-y)/world.scale;
+    // At game pitch the full lid animation spans ±15 horizontally and
+    // -24 to +8 vertically. Leave room for the cage around each flame.
+    if(dy>-31&&dy<16)assert(Math.abs(dx)>=20,"Lantern overlaps the animated vault");
+    if(Math.abs(dx)<23&&dy>-70&&dy<1)lamps.push(Math.sign(dx));
+  }
+  assert.deepEqual(lamps.sort(),y<midY?[-1,1]:[-side,-side],"Vault lamps must flank the arch or follow the side rail");
+}
 assert.equal(groundZ(world,midX,midY),bed);
 assert.equal(world.arenaCover.length,4);
 for(const i of world.arenaCover){
@@ -380,8 +403,14 @@ for(const id of [arch,cascade,palmRidge])assert.equal(leaves[id][0],"Emerald_Ree
 assert.equal(flags.filter(([x,y])=>Math.abs((y-midY)/S+539)<1&&Math.abs(x-midX)<290*S).length,2,
   "North coast signals should be on the ground behind the last guard rank");
 assert.equal(flags.length,24);
-assert(flags.some(([x,y])=>Math.abs(x-midX+378*S)<1&&Math.abs(y-midY+502*S)<1),
-  "Violet Watch flag must stand on the ground at the reef");
+for(const [site,u,v] of [
+  ["Violet Watch reef",-378,-502],["Southwest reef",-395,523],
+  ["Black Sails grass",-547.5,-198],["Vane's lantern pier",-328.5,-334.5],
+  ["Storm's short wall",-171,325.5]
+]){
+  assert(flags.some(([x,y])=>Math.abs((x-midX)/S-u)<1&&Math.abs((y-midY)/S-v)<1),
+    `Missing flag at ${site}`);
+}
 for(const [x,y] of palms)for(const [a,b] of rootPanels)
   assert(Math.hypot(x-a,y-b)>9*S,"Do not layer two root systems on the same ledge");
 for(const sx of [-1,1])for(const sy of [-1,1]){

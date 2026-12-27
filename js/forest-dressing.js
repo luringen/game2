@@ -85,7 +85,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       tip=end;
     }
   }
-  function masonry(x,y,w,d){
+  function masonry(x,y,w,d,copingHeight){
     const sx=Math.sign(x-cx),sy=Math.sign(y-cy),u=Math.abs(x-cx),v=Math.abs(y-cy);
     const front=y+d*.5,port=sx===sy;
     const southwest=sx<0&&sy>0;
@@ -115,15 +115,18 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       }
       ivy(x+sx*47,front,29,25);
     }else if(d>120){
-      plant(banner,x-sx*8,y-sy*36,22,35,43,sx>0);
+      // Fit a smaller signal in the grass between Black Sails and the wall.
+      if(sx<0&&sy<0)plant(banner,x+w*.5+8,y+9,0,17,21,true);
+      else plant(banner,x-sx*8,y-sy*36,22,35,43,sx>0);
       pier(x,y+sy*18,27,22,.05,true);
       plant(cask,x-sx*15,y+sy*30,0,23,22);
       plant(shrub,x-sx*13,y+sy*30+6,1,19,12);
       plant(caps,x-sx*16,y-8,0,13,12);
     }else if(w>75){
-      // Keep the flag clear above the captain's parapet.
+      // Vane's signal sits on the grass outside the lantern pier.
       plant(fern,x+sx*(w/2-6),y+2,37.6,14,10);
-      plant(banner,x-sx*16,front+2,21,30,37,sx<0);
+      if(sx<0&&sy<0)plant(banner,x-w*.5-11,front+17,0,27,34,true);
+      else if(!southwest)plant(banner,x-16,front+2,21,30,37,false);
       plant(port?snag:crate,x+sx*13,front+3,1,24,17,sy<0);
       plant(fern,x+sx*21,front+7,1,17,11);
     }else if(d>70){
@@ -153,6 +156,9 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       if(u>200)plant(cask,x+sx*16,front+4,0,19,17);
       else plant(caps,x-sx*10,y+9,1,12,10);
       tuftWall(x,front);
+    }else if(southwest&&v>300&&u<200){
+      // Storm's banner is mounted on the short wall east of the gap.
+      plant(banner,x-2,y-2,copingHeight,28,34,true);
     }else if(port)vein(x,front-3,28,false,.73);
   }
   function tuftWall(x,y){
@@ -182,8 +188,9 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
         // The landmark overlooking the split immediately outside spawn.
         pier(x+q*8,y+5,z-3,19,.08*q);
         lantern(x+q*8,y+5,z+18,.3);
-        // Violet Watch flies its signal at the foot of the north reef.
+        // The western signals stand at the edge of their home reefs.
         if(q<0&&y<cy)plant(banner,cx-378,cy-502,0,39,45,false);
+        else if(q<0)plant(banner,cx-395,cy+523,0,35,41,false);
         else plant(banner,x-q*6,y+9,z-2,39,45,q>0);
         plant(fern,x+q*6,y+10,z,20,13);
       }else if(u>200&&u<300){
@@ -191,7 +198,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       }
     }else if(u>430&&v>370){
       // Follow the bank on the left of the fork with a low rope rail.
-      if(q<0&&y<cy)moor(cx-473,cy-422,0,q,[[-13,-2,13],[1,0,11],[15,1,10]]);
+      if(q<0)moor(cx-473,cy+(y<cy?-422:375),0,q,[[-13,-2,13],[1,0,11],[15,1,10]]);
       else moor(x,y,z-3,q);
       plant(crate,x,y+d*.46,1,22,17);
     }else if(u>500){

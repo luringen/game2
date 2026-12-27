@@ -1,5 +1,5 @@
 import {fern,crate} from "./forest-groves.js";
-import {watchDock} from "./watch-dock.js";
+import {watchDock,southSill} from "./watch-dock.js";
 
 // All four watches use the chart’s wall and vault footprints. Nothing in
 // this mesh participates in navigation, deposits or projectile collision.
@@ -44,17 +44,18 @@ export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,wate
     column(x+1.5,y,z+12.17,.54,.54,.29,heart,oak,7);
   }
 
-  function hook(x,y,z,k=.262){
-    line([x,y-6,z],[x,y,z],.48,band,iron);
+  function hook(x,y,z,k=.262,offset=0){
+    line([x,y-6,z],[x+offset,y,z],.48,band,iron);
+    x+=offset;
     line([x,y,z],[x,y,z-4],.26,gilt,brass);
     lantern(x,y,z-4-49*k,k);
   }
 
   // A shallow, open-front timber recess frames the animated chest.
-  function transom(x,y,z,near){
-    const w=17;
+  function transom(x,y,z){
+    const w=18.5;
     const crest=u=>z+16-9*(u/w)**2;
-    const n=near?9:13;
+    const n=13;
     for(let i=0;i<n;i++){
       const u=w*((i+.5)*2/n-1);
       block(x+u,y,0,2*w/n-.13,4,crest(u),[0x664630,0x795334,heart][i%3],oak,0,.25);
@@ -69,8 +70,10 @@ export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,wate
     }
     for(const s of [-1,1]){
       const u=x+s*w;
-      post(u,y,z+10,near?5.4:7.5);
-      hook(near?u+s*.85:u-s*1.35,y+7.5,z+6,.245);
+      // The vault spans ±15 chart units with the lid fully open.
+      // Splay the hooks beyond that silhouette on both sides.
+      post(u,y,z+10,6.1);
+      hook(u,y+7.5,z+6,.22,s*1.8);
     }
   }
 
@@ -104,7 +107,18 @@ export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,wate
         line([x-3.1,b,24.3],[x+3.1,b,24.3],.53,0xab7b48,oak);
         line([x+3.1,b,24.3],[x+3.1,b,18.3],.53,0xab7b48,oak);
       }
-      if(near)return;
+      if(near){
+        // Keep the entire front of the chest open. Two iron brackets
+        // carry the light from the side rail into the southern court.
+        for(const v of [-27,20]){
+          const a=x-sx*11,b=y+v;
+          line([x,b,20],[a,b,20],.55,band,iron);
+          line([x-sx*2,b,14],[a+sx,b,20],.39,gilt,brass);
+          line([a,b,20],[a,b,17],.31,gilt,brass);
+          lantern(a,b,17-49*.225,.225);
+        }
+        return;
+      }
       hook(x-sx*9,y-sy*2,24);
       barrel(x-sx*8,y+sy*14,2.9);
       plant(fern,x-sx*8,y+sy*27,1,11,7,sx>0);
@@ -130,12 +144,16 @@ export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,wate
         post(far,y,13,7);
       }else{
         block(x,y,0,w,7,17,tar,oak,0,.36);
+        transom(ax,ay-10.5,17);
       }
-      transom(ax,ay-10.5,17,near);
     }else if(w>30){
       block(x,y,0,w+3,10,2.1,tar,rail,0,.33);
       block(x,y,2,w+2,9.7,.74,heart,rail,0,.19);
-      gate(x,y,near,colors);
+      // A low landing fills the original gate footprint. The southern
+      // doors stand at its seaward edge with the rail starting beyond.
+      if(near)for(let i=0;i<5;i++)
+        block(x,y-4+i*2.7,2.7,w+3,2.58,.65,i%2?heart:cut,rail,0,.14);
+      gate(x,near?y+southSill:y,near,colors);
       if(near)for(const dir of [-1,1]){
         const u=x+dir*27;
         block(u,y+6,-1,16,19,4.1,heart,rail,0,.42);

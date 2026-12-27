@@ -2,6 +2,7 @@
 // Everything seaward of them, including the gangplank, is render geometry.
 import {crate} from "./forest-groves.js";
 import {carving} from "./watch-carving.js";
+export const southSill=10;
 const {PI,sin,cos,hypot}=Math;
 const teak=9,oak=15,rail=16,canvas=17,iron=18,brass=19,hull=29;
 const tar=0x291e1a,strap=0x40393a,patina=0x85603d,gold=0xd69842,ropeTan=0xc79354;
@@ -56,7 +57,9 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
       column(u,y,h+6.78,.67,.49,.42,gold,13,7);
       block(u,y+4.21,h-5.8,5.27,.69,4.8,0x96643b,brass,0,.31);
       tube([u,y+4.5,h-3.46],[u,y+5.1,h-3.46],1.6,1.04,gold,13,9);
-      hook(u,y+7.6,h-2.8,.216);
+      // Turn the northern gate arms towards the doors to clear the
+      // neighbouring vault lamps. The southern doors face the bridge.
+      hook(u,y+7.6,h-2.8,.216,near?0:-s*3.4);
       rope([u,front+2,h*.41],[x,front+2.1,h*.39],.77,.57,ropeTan);
       // Three turns of the lashing at each end of the hawser.
       for(let i=0;i<3;i++)line([u+s*(i-1)*.84,front+1.5,h*.41-1.1],
@@ -315,11 +318,12 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
 
     // The southern walk rises to the aft rail, then stays level all
     // the way across the deck. Posts and stringers use the same bend.
-    const reach=near?off+16:off-28,landing=near?(off-15-3)/(reach-3):1;
+    const sill=near?southSill:0,start=sill+3,reach=near?off+16:off-28;
+    const landing=near?(off-15-start)/(reach-start):1;
     block(...pt(0,8,-1.3),35,13,3.8,tar,rail,0,.42);
     const ramp=(u,t,lift=0)=>pt(u*(near?.9+.1*t:2.18-1.18*t),
-      3+t*(reach-3),2.6+(deckZ-2.4)*Math.min(t/landing,1)+lift);
-    const steps=Math.ceil(reach/2.3),width=near?11.2:8.67;
+      start+t*(reach-start),2.6+(deckZ-2.4)*Math.min(t/landing,1)+lift);
+    const steps=Math.ceil((reach-sill)/2.3),width=near?11.2:8.67;
     for(let i=0;i<steps;i++){
       const a=i/steps,b=(i+.94)/steps,c=(i+1)/steps;
       const tone=[0x93603c,0x805034,0x926541,0x805537,0x745036][i%5];

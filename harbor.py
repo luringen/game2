@@ -166,9 +166,9 @@ def quadrant(i,side,approach,names):
     for x,y,w,h in [(546,488,19,80),(519,548,66,17),(469,542,36,17),(537,535,25,26)]:
         wall(x,y,w,h,"base")
         parapet.append((*at(x,y),w*SCALE))
-    # The vault sits in the timber recess behind each stand. The near
-    # pair face the same camera, so their recess opens towards the island.
-    vault=(512,530 if approach<0 else 503)
+    # The northern vaults have an arched recess. The southern pair sit
+    # directly on the timber sill in the corner beside the side rail.
+    vault=(512,530) if approach<0 else (514,516)
     BASES.append(dict(name=name,color=color,chest=at(*vault),court=at(489,486),
                       walls=parapet,side=-side,approach=-approach))
     wall(*vault,25,17,None)
