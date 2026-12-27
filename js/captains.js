@@ -737,7 +737,9 @@ export async function makeCaptain(hero,game){
     // Keep the health bar clear of the head and the raised blade.
     if(ghost){
       const clearance=profile.warlord?52-20*Math.sin(a):36;
-      tip.headroom=scale*(42.46*leap+clearance*motion.raise+1.46*lift);
+      // Reserve a steady margin above the carried hammer through the stride.
+      const sling=armed?(f.runWeight||0)*(1-motion.draw)*(11-4*Math.cos(a)):0;
+      tip.headroom=scale*(42.46*leap+Math.max(sling,clearance*motion.raise)+1.46*lift);
     }
     return tip;
   };

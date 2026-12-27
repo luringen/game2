@@ -16,12 +16,13 @@ const forward=[0,-1,0],identity=[0,0,0,1],rad=Math.PI/180;
 
 // Tip the head away from the pack lid. The shallower side pose leaves
 // room under the health bar when the runner leans forward.
-const packTilt=identity.slice(),profileTilt=identity.slice(),runTilt=identity.slice();
+const packTilt=identity.slice(),profileTilt=identity.slice(),runTilt=identity.slice(),packRunTilt=identity.slice();
 turn(packTilt,0,-.15,-.085);
 turn(profileTilt,0,0,-.07);
-// Lean the upper striking face toward the shoulder. Sweep the shaft
-// back around the sling so the high corner clears the runner's face.
-turn(runTilt,-28*rad,19*rad,-.07);
+// Steepen the shaft over the near shoulder while keeping the striking
+// faces parallel to the back. The satchel's lower socket needs more lift.
+turn(runTilt,-30*rad,11*rad,11*rad);
+turn(packRunTilt,-31*rad,6*rad,18*rad);
 
 const overhead=[[9,-70,38,-30,.36,-.25,32],[17,-58,81,-21,.39,.15,18],
   [24,-32,102,-14,.27,.39,0],[28,-15,73,-9,.41,.19,0],[33,0,-25,0,.52,-.30,0],[42,38,-17,30,.38,-.34,25]];
@@ -511,7 +512,7 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     if(f.pack)multiply(slingRot,rot[spine],packTilt);
     if(sideRun){
       const target=profileTilt.slice();
-      blend(target,runTilt,profileRun);
+      blend(target,f.pack?packRunTilt:runTilt,profileRun);
       blend(slingRot,target,.91*sideRun);
     }
     const backAxis=rotate(slingRot,[-.72,0,.694]);

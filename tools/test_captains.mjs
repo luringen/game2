@@ -139,10 +139,21 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(tilt>28&&tilt<33,"hammer leans forward along the running torso");
       const gap=point(p,weapon,[0,0,headCenter])[1]-face;
       assert.ok(gap>.41&&gap<.54,"hammer follows shoulder in profile");
+      // Measure from the same anatomical shoulder through the stride.
+      // The near arm projects lower than the far arm in this camera.
+      const clearance=(pose,side)=>{
+        const arm=point(pose,index("RightArm"),anchors.RightArm);
+        const crown=point(pose,weapon,[0,0,headCenter]);
+        return .875*(crown[2]-arm[2])+.484*side*(crown[0]-arm[0]);
+      };
+      const right=clearance(p,1);
+      assert.ok(right>.21&&right<.44,"hammer rides above the right shoulder");
       for(const [x,y,z] of head){
         const depth=p[weapon+13]+p[weapon+1]*x+p[weapon+5]*y+p[weapon+9]*z;
         assert.ok(depth>face+.05,"hammer clear of face");
       }
+      const left=clearance(move(f,.33,Math.PI).pose,-1);
+      assert.ok(Math.abs(right-left)<.14,"consistent shoulder height when reversing direction");
     }
     for(const swing of [0,1,2,3]){
       const t=swing===3?.34:.18;
