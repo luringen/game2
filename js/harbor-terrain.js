@@ -180,10 +180,17 @@ function plan(layout){
     if(!ruin&&w>=30)reeds.push([x,y+h*.5+3,w*.83,12+rand()*6,1]);
   }
   const coverEnd=objects.length,coverReeds=reeds.length;
+  // Keep the chart and fallback lanterns on the same end piers as the
+  // 3D ruins, including when a passage opens behind a wall.
+  const court=(world.arenaCover||[]).map(i=>chart(layout[1][i]));
   for(const sx of [-1,1])for(const sy of [-1,1]){
     const x=cx+sx*58,y=cy+sy*159;
     beacon(x,y+12,true);
-    beacon(cx+sx*148,cy+sy*79+3);
+    const pier=court.find(([u,v])=>(u-cx)*sx>0&&(v-cy)*sy>0);
+    if(pier){
+      const [u,v,w,d]=pier;
+      beacon(u+w/2+sx*(w/2-6),v+d);
+    }else beacon(cx+sx*148,cy+sy*79+3);
     place(2,x+sx*40,y+9,44,55,"salvage",sx<0);
     lights.push([x+sx*34,y-12,31,"#ffa83d8c"]);
     place(6,cx+sx*404,cy+sy*410+25,32,41,"salvage",sx>0);

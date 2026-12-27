@@ -1667,7 +1667,9 @@ class Arena:
     def island_enemy(self,v,dt,crew):
         now=self.now
         camp=v["camp"]
-        center=camp["center"]
+        # A detached guard pursues and returns around its own wall. Bounty,
+        # biome and all combat distances still belong to the parent camp.
+        center=v["guard"]
         role=v["npc"]
         stats=CAMPAIGN["roles"][role]
         attack=CAMPAIGN["attacks"][stats["attack"]]
@@ -1706,8 +1708,9 @@ class Arena:
             x,y=v["home"]
             if not v.get("leash") and dist(pos(v),v["home"])<36:
                 phase=(now-self.room["started"])*CREW["patrolRate"]+v["phase"]
-                x+=cos(phase)*21
-                y+=sin(phase)*15
+                rx,ry=v["patrol"]
+                x+=cos(phase)*rx
+                y+=sin(phase)*ry
         d=hypot(x-v["x"],y-v["y"])
         aim=atan2(y-v["y"],x-v["x"])
         stop=CREW["rangedStop" if ranged else "meleeStop"]

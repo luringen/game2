@@ -47,6 +47,7 @@ CAMPS=[]
 ROUTES=[]
 COVER=[]
 CLIFFS=[]
+ARENA_COVER=[]
 RUNES=[offset(0,-508),offset(508,0),offset(0,508),offset(-508,0)]
 LINKS=(2,3,0,1)
 PORTAL_REACH=165
@@ -61,27 +62,32 @@ def barrier(x,y,w,h,kind=None):
     if kind=="cliff":CLIFFS.append(box)
     return box
 
-# The first two camps offer different approaches to the lanes. The
-# inner crew guards the short route to the compass. No random economy.
+# The order fixes each spawn's identity, bounty and role across respawns.
 FORMATIONS={
-    "small":("swabbie captain swabbie","raider gunner raider","swabbie swabbie"),
-    "elite":("gunner captain gunner","raider swabbie raider","swabbie raider swabbie"),
-    "boss":("gunner warden gunner","raider raider raider","swabbie swabbie swabbie swabbie"),
+    "small":"swabbie captain swabbie raider gunner raider swabbie swabbie",
+    "elite":"gunner captain gunner raider swabbie raider swabbie raider swabbie",
+    "boss":"gunner warden gunner raider raider raider swabbie swabbie swabbie swabbie",
 }
 HEALTH={"swabbie":55,"raider":80,"gunner":64,"captain":144,"warden":360}
 
 def inhabitants():
     for index,c in enumerate(CAMPS):
-        for lane,(role,(x,y)) in enumerate(zip(c["mechanics"],c["spawns"])):
-            hp=HEALTH[role]
-            yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
-                       respawn=55 if role=="warden" else c["respawn"],
-                       base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2,
-                       state="idle",spawn=0)
+        lane=0
+        for group in c["groups"]:
+            for _ in range(group["count"]):
+                role=c["mechanics"][lane]
+                x,y=c["spawns"][lane]
+                hp=HEALTH[role]
+                yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
+                           guard=group["center"],patrol=group["patrol"],
+                           respawn=55 if role=="warden" else c["respawn"],
+                           base=hp,hp=hp,cap=hp,a=0,wind=0,brine=0,next=0,phase=index+lane*2,
+                           state="idle",spawn=0)
+                lane+=1
 
 
 def camp(i,name,kind,center,sx,sy):
-    # Local +v faces the open side of a camp, including the two side lanes.
+    # Keep the clearing, chart label and floor mask independent of the guards.
     side=kind=="elite"
     w,h={"small":(228,148),"elite":(196,154),"boss":(208,144)}[kind]
     x,y=center
@@ -91,20 +97,39 @@ def camp(i,name,kind,center,sx,sy):
     corners=[at(u*w,v*h) for u,v in
              [(-.39,-.09),(-.22,-.43),(.22,-.43),(.39,-.09),(.39,.25),(.25,.5),(-.25,.5),(-.39,.25)]]
     spawns=[]
-    roles=[]
-    for row,line in enumerate(FORMATIONS[kind]):
-        rank=line.split()
-        for lane,role in enumerate(rank):
-            dx=(lane-(len(rank)-1)/2)*(36 if len(rank)==4 else 49)
-            dy=(row-1)*36+(4 if (lane+row)%2 else -3)
-            spawns.append(at(dx,dy))
-            roles.append(role)
+    groups=[]
+    roles=FORMATIONS[kind].split()
+
+    def post(a,b,vertical,slots):
+        # Slots in chart units, relative to the wall. The longer patrol
+        # axis follows the rank. Patrol radii are in server movement units.
+        groups.append(dict(center=offset(sx*a,sy*b),count=len(slots),
+                           patrol=(5,11) if vertical else (11,5)))
+        for along,depth in slots:
+            dx,dy=(depth,along) if vertical else (along,depth)
+            spawns.append(offset(sx*(a+dx),sy*(b+dy)))
+
+    if kind=="small":
+        post(232,524 if sy<0 else 504,False,
+             [(-36,-10),(-13,-10),(10,-10),(33,-10),(-29,10),(-8,10),(13,10),(34,10)])
+    elif kind=="elite":
+        post(527,216 if sy<0 else 209,True,
+             [(-40,10),(0,10),(40,10),(-20,10),(20,10),(-30,-10),(-10,-10),(10,-10),(30,-10)])
+    else:
+        # The admiral between two gunners, raiders on the perpendicular wall.
+        # The south wall's tall arch projects over the near side of the rank.
+        post(270,334 if sy<0 else 303,False,[(-18,2),(0,-3),(18,2 if sy<0 else -3)])
+        post(325,274 if sy<0 else 264,True,[(-15,-5),(0,5),(15,-5)])
+        # Each half of a central flank belongs to the nearest admiral.
+        # The two halves meet without exchanging IDs, loot or return points.
+        post(264,20,True,[(-10,-9),(-10,9),(10,-9),(10,9)])
+    assert len(spawns)==len(roles)
     CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,
         center=at(0,0),size=point(h,w) if side else point(w,h),boundary=corners,spawns=spawns,
         difficulty={"small":1,"elite":3,"boss":5}[kind],
         aggro=365 if kind!="boss" else 380,leash=440 if kind!="boss" else 480,
         reset=520 if kind!="boss" else 570,respawn=23,loot=["xp","coins"],mechanics=roles,
-        patrol=[at(-w/4,0),at(0,-h/4),at(w/4,0),at(0,h/4)]))
+        groups=groups))
 
 def quadrant(i,side,approach,names):
     # Positive distances point away from the compass. Independent mirrors
@@ -162,7 +187,10 @@ def quadrant(i,side,approach,names):
     wall(187,103,54,54,"cliff")
     wall(149,134,54,53,"cliff")
     wall(97,156,78,43,"cliff")
-    wall(111,77,43,15)
+    # Freestanding inner ruins. One footprint feeds the server nav grid,
+    # client movement and the visible masonry. Leave the cliff gates intact.
+    ARENA_COVER.append(len(WALLS))
+    wall(100,49,43,15)
     # Bypasses run between the crews, round the headlands and into both gates.
     road((471,456),(384,485),(370,439),(353,389),(278,400),(209,395),(111,381),(0,384))
     road((471,456),(486,369),(399,341),(401,243),(381,181),(339,107),(331,0))
@@ -265,6 +293,7 @@ def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
+            arenaCover=ARENA_COVER,
             links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
                        vault=VAULT,muster=MUSTER,respawn=RESPAWN))]

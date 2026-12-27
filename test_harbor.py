@@ -271,13 +271,15 @@ class PortTest(unittest.TestCase):
 
     def test_pirates_surround_target_without_alerting_adjacent_camp(self):
         camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
-        x,y=camp["center"]
+        first,second,flank=camp["groups"]
+        x,y=[(a+b)/2 for a,b in zip(first["center"],second["center"])]
         self.a.update(x=x,y=y,safe=0,hp=1000)
         for _ in range(70):
             self.now+=.05
             self.sim.tick(.05,self.now)
         crew=[v for v in self.sim.units if v.get("alert",0)>self.now]
-        self.assertEqual(len(crew),10)
+        self.assertEqual(len(crew),6)
+        self.assertTrue(all(v["guard"]!=flank["center"] for v in crew))
         self.assertTrue(all(v["camp"] is camp for v in crew))
         self.assertLess(self.a["hp"],1000)
         for a in crew:
@@ -286,8 +288,10 @@ class PortTest(unittest.TestCase):
 
     def test_pursuit_crowd_settles_and_returns(self):
         camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
-        x,y=camp["center"]
-        crew=[v for v in self.sim.units if v["camp"] is camp]
+        first,second,flank=camp["groups"]
+        x,y=[(a+b)/2 for a,b in zip(first["center"],second["center"])]
+        crew=[v for v in self.sim.units if v["camp"] is camp and v["guard"]!=flank["center"]]
+        self.assertEqual(len(crew),6)
         self.a.update(x=x,y=y,safe=0,hp=10000)
         for i in range(260):
             if i<100:
@@ -313,8 +317,8 @@ class PortTest(unittest.TestCase):
 
     def test_long_pursuit_keeps_spawn_and_neighbours_quiet(self):
         camp=harbor.CAMPS[1]
-        x,y=camp["center"]
         v=next(v for v in self.sim.units if v["camp"] is camp and v["npc"]=="swabbie")
+        x,y=v["guard"]
         self.sim.units=[v]
         v.update(x=x,y=y)
         self.a.update(x=x+750,y=y,safe=0)
@@ -326,7 +330,7 @@ class PortTest(unittest.TestCase):
         self.a.update(x=x+camp["reset"]*3-1)
         self.b.update(x=x+690,y=y,safe=0)
         for i in range(150):
-            radius=dist(heroes.pos(v),camp["center"])
+            radius=dist(heroes.pos(v),v["guard"])
             self.sim.tick(.05,self.now+.1+.05*i)
             if v.get("leash"):break
             self.assertEqual(v["quarry"],self.a["id"])
@@ -337,7 +341,7 @@ class PortTest(unittest.TestCase):
     def launched_shot(self):
         v=next(v for v in self.sim.units if v["npc"]=="gunner")
         self.sim.units=[v]
-        x,y=v["camp"]["center"]
+        x,y=v["guard"]
         v.update(x=x,y=y)
         self.a.update(x=x+260,y=y,safe=0,dodge=False)
         self.sim.tick(.05,self.now)
@@ -411,7 +415,7 @@ class PortTest(unittest.TestCase):
 
     def test_crew_routes_cover_both_ways(self):
         # Circumnavigate a courtyard wall and the outer-lane grove both ways.
-        for a,b in [(harbor.offset(111,50),harbor.offset(111,106)),
+        for a,b in [(harbor.offset(100,27),harbor.offset(100,82)),
                     (harbor.offset(378,113),harbor.offset(437,113))]:
             self.assertFalse(harbor.nav.clear(a,b))
             for start,end in [(a,b),(b,a)]:
@@ -428,6 +432,65 @@ class PortTest(unittest.TestCase):
         cx,cy=harbor.CENTER
         scale=harbor.layout()[7]["deckScale"]
         return cx+(x-cx)*scale,cy+(y-cy)*scale
+
+    def test_wall_posts_and_respawns(self):
+        guards=self.sim.units
+        self.assertEqual(len(guards),108)
+        self.assertEqual(len({v["home"] for v in guards}),108)
+        for camp in harbor.CAMPS:
+            groups=camp["groups"]
+            counts={"small":[8],"elite":[9],"boss":[3,3,4]}
+            self.assertEqual([g["count"] for g in groups],counts[camp["kind"]])
+            for group in groups:
+                crew=[v for v in guards if v["camp"] is camp and v["guard"]==group["center"]]
+                self.assertEqual(len(crew),group["count"])
+                xs,ys=zip(*(v["home"] for v in crew))
+                self.assertEqual(max(xs)-min(xs)>max(ys)-min(ys),group["patrol"][0]>group["patrol"][1])
+        for i in range(200):
+            self.now+=.05
+            self.sim.tick(.05,self.now)
+            for v in guards:
+                self.assertTrue(harbor.walk(*heroes.pos(v)),v["id"])
+                self.assertLess(dist(heroes.pos(v),v["home"]),20,v["id"])
+        for v in guards:
+            v.update(hp=0,return_at=self.now,x=0,y=0)
+        self.sim.tick(.05,self.now+.05)
+        for v in guards:
+            self.assertEqual(v["spawn"],1)
+            self.assertLess(dist(heroes.pos(v),v["home"]),3)
+            self.assertTrue(harbor.walk(*heroes.pos(v)))
+
+    def test_compass_ruins_are_freestanding(self):
+        self.assertEqual(len(harbor.ARENA_COVER),4)
+        for index in harbor.ARENA_COVER:
+            x,y,w,h=harbor.WALLS[index]
+            u,v=x+w,y+h
+            self.assertFalse(harbor.walk(x+w/2,y+h/2))
+            self.assertFalse(server.clear_shot(self.room,(x-50,y+h/2),(u+50,y+h/2)))
+            for a,b,r,d in harbor.CLIFFS:
+                gap=dist((0,0),(max(0,a-u,x-a-r),max(0,b-v,y-b-d)))
+                self.assertGreater(gap,10*server.RADIUS)
+            # Two players can pass in opposite directions on either side.
+            for margin in (50,100,150):
+                ring=[(x-margin,y-margin),(u+margin,y-margin),
+                      (u+margin,v+margin),(x-margin,v+margin)]
+                for start,end in zip(ring,ring[1:]+ring[:1]):
+                    self.assertTrue(server.clear_shot(self.room,start,end))
+                    self.assertEqual(harbor.nav.slide(start,end),end)
+                    self.assertEqual(harbor.nav.slide(end,start),start)
+            # Exercise the actual crew steering for a melee and ranged boss
+            # around a blocked line without changing their combat leashes.
+            ends=[(x+w/2,y-90),(x+w/2,v+90)]
+            for role in ("raider","warden"):
+                for start,end in (ends,ends[::-1]):
+                    unit=dict(x=start[0],y=start[1],phase=1,hp=1)
+                    for step in range(160):
+                        prev=heroes.pos(unit)
+                        advance_crew(harbor.nav,self.sim.magic,unit,end,Neighbours([unit]),
+                                     CREW["speed"][role],.05,step*.05,lambda a,b:1)
+                        self.assertTrue(harbor.nav.clear(prev,heroes.pos(unit)))
+                        if dist(heroes.pos(unit),end)<7:break
+                    self.assertLess(dist(heroes.pos(unit),end),7,(role,index))
 
     def test_routes(self):
         for path in harbor.ROUTES:
@@ -672,9 +735,18 @@ class PortTest(unittest.TestCase):
             area=harbor.prepare(camp["boundary"])
             x,y=camp["center"]
             w,h=camp["size"]
-            for spawn in camp["spawns"]:self.assertTrue(harbor.inside(*spawn,area))
-            for point in camp["spawns"]+camp["patrol"]+camp["boundary"]:
+            # The original clearing stays open. Wall posts now sit outside it.
+            for point in camp["boundary"]:
                 self.assertTrue(harbor.nav.clear((x,y),point),(camp["name"],point))
+            for v in self.sim.units:
+                if v["camp"] is not camp:continue
+                self.assertIn(v["home"],camp["spawns"])
+                self.assertTrue(harbor.nav.clear(v["guard"],v["home"]))
+                a,b=v["home"]
+                rx,ry=v["patrol"]
+                for dx in (-rx,rx):
+                    for dy in (-ry,ry):
+                        self.assertTrue(harbor.nav.clear(v["home"],(a+dx,b+dy)),v["id"])
             for u in range(x-w//2,x+w//2,20):
                 for v in range(y-h//2,y+h//2,20):
                     if harbor.inside(u,v,area):

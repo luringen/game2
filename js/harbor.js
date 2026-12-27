@@ -35,21 +35,39 @@ export function dry(g,x,y){
 }
 
 const showCamps=new URLSearchParams(location.search).has("camps");
+// ?camps shows the authoritative home positions, clear floor, solid
+// footprints and the extra exclusion band for a player's centre.
+export function campOverlay(c,layout,radius=20){
+  const [floor,blocks,,,,,,world]=layout;
+  c.save();
+  c.lineJoin="round";
+  c.fillStyle="#30c8af29";
+  for(const area of floor)c.fill(polygon(area));
+  const walls=new Path2D();
+  for(const box of blocks)walls.rect(...box);
+  c.lineWidth=2*radius;c.strokeStyle="#ff92604d";c.stroke(walls);
+  c.fillStyle="#230f20b5";c.fill(walls);
+  c.lineWidth=4;c.strokeStyle="#ffac85c9";c.stroke(walls);
+  c.strokeStyle="#ffdf4f";c.lineWidth=9;
+  for(const index of world.arenaCover||[]){
+    const [x,y,w,h]=blocks[index];
+    c.beginPath();c.roundRect(x-100,y-100,w+200,h+200,88);c.stroke();
+  }
+  for(const camp of world.camps){
+    for(const [i,[x,y]] of camp.spawns.entries()){
+      const large=["warden","captain"].includes(camp.mechanics[i]);
+      c.beginPath();c.arc(x,y,large?32:22,0,Math.PI*2);
+      c.fillStyle=large?"#ffb526":"#ff314d";
+      c.fill();c.strokeStyle="#fff6de";c.lineWidth=5;c.stroke();
+    }
+  }
+  c.restore();
+}
+
 export function portArt(c,g,left,top,right,bottom){
   c.save();
   harborTerrain(c,g,left,top,right-left,bottom-top);
-  if(showCamps&&!g.port.stage){
-    c.lineWidth=4;
-    for(const camp of g.layout[7].camps){
-      const shape=polygon(camp.boundary);
-      c.fillStyle="#2ceebb28";c.strokeStyle="#afffef";c.fill(shape);c.stroke(shape);
-      c.strokeStyle="#fece74";
-      for(const [x,y] of camp.spawns){
-        c.beginPath();c.arc(x,y,20,0,Math.PI*2);c.stroke();
-      }
-      caption(c,camp.id,camp.center[0],camp.center[1]-50,24);
-    }
-  }
+  if(showCamps&&!g.port.stage)campOverlay(c,g.layout,g.player?.r);
   c.restore();
 }
 
@@ -102,6 +120,10 @@ export function portHud(c,h,w,height){
   c.strokeStyle="#cf9957";c.lineWidth=2;c.strokeRect(0,0,span,high);
   const preview=big&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
+  const debugging=big&&showCamps&&!h.port.stage;
+  if(debugging){
+    c.save();c.scale(k,k);campOverlay(c,h.layout,h.player?.r);c.restore();
+  }
   if(h.port.stage){
     c.save();c.scale(k,k);c.translate(...h.layout[4]);
     c.scale(world.deckScale,world.deckScale);c.translate(-h.layout[4][0],-h.layout[4][1]);
@@ -122,7 +144,7 @@ export function portHud(c,h,w,height){
       c.lineWidth=1.5;c.strokeStyle="#ffe1a3";c.stroke();
     }
   }
-  if(big&&!h.port.stage)for(const camp of world.camps){
+  if(big&&!h.port.stage&&!debugging)for(const camp of world.camps){
     const [a,b]=camp.center;
     caption(c,camp.difficulty+" · "+camp.name,a*k,b*k+11,Math.min(14,span/61),"#fff4d8");
   }
@@ -133,7 +155,10 @@ export function portHud(c,h,w,height){
   const [cx,cy]=h.layout[4],factor=h.port.stage?world.deckScale:1;
   c.beginPath();c.arc((cx+(player.x-cx)*factor)*k,(cy+(player.y-cy)*factor)*k,big?7:4,0,Math.PI*2);
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
-  caption(c,big?"1 Crew     3 Elite     5 Boss      ·      F  Paired portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
+  if(debugging){
+    const key=[["Crew","#ff314d"],["Leaders","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
+    key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
+  }else caption(c,big?"1 Crew     3 Elite     5 Boss      ·      F  Paired portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
   if(!big&&!h.port.stage){
     const camp=world.camps.find(({center:[a,b],size:[u,v]})=>Math.hypot((player.x-a)/u,(player.y-b)/v)<.52);
     if(camp)caption(c,camp.name+"  /  "+camp.kind,span/2,high+54,15);
