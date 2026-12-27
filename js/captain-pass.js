@@ -17,7 +17,7 @@ uniform sampler2D albedo;
 uniform bool showcase;
 uniform int fidelity;
 uniform float inkWidth;
-uniform bool charged;
+uniform int bloom;
 #ifdef EMBER
 uniform vec4 coals[2];
 uniform float crop;
@@ -77,17 +77,18 @@ void main(){
     pixel.rgb=min(pixel.rgb,vec3(.78))+.22*(1.-exp(-4.54*excess));
   }
 #endif
-  if(charged&&(fidelity<2||pixel.a>.001)){
-    // A compact blue-channel bloom threshold excludes silver and skin.
+  if(bloom!=0&&(fidelity<2||pixel.a>.001)){
+    // Sample only the active enchantment hue. Exclude silver and skin.
     vec2 d=vec2(.0105);
     vec3 hot=vec3(0.);
     for(int i=0;i<8;i++){
       float a=float(i)*.785398;
       vec3 tap=texture(albedo,uv+d*vec2(cos(a),sin(a))*(i%2==0?.62:1.55)).rgb;
-      hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
+      if(bloom==2)hot+=max(0.,tap.g-tap.r-.44)*vec3(.016,1.,.6);
+      else hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
     }
     pixel.rgb+=hot*(fidelity>=2?.044:.062);
-    pixel.a=min(1.,pixel.a+.012*hot.b);
+    pixel.a=min(1.,pixel.a+.012*max(hot.g,hot.b));
     vec3 excess=max(pixel.rgb-.74,0.);
     pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
   }
@@ -194,11 +195,11 @@ export function outlineWidth(span){
   return Math.max(.00125,Math.min(.006,1.59/Math.max(1,span)));
 }
 
-export function portraitPass(gl,size,program,charged=false,fire=false){
+export function portraitPass(gl,size,program,bloom=0,fire=false){
   const resolve=link(gl,screenVertex,screenFragment(fire));
   gl.useProgram(resolve);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
-  gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
+  gl.uniform1i(gl.getUniformLocation(resolve,"bloom"),bloom);
   const showcase=gl.getUniformLocation(resolve,"showcase");
   const fidelity=gl.getUniformLocation(resolve,"fidelity");
   const illuminate=bindActorLights(gl,resolve);
@@ -221,7 +222,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
     gl.framebufferTexture2D(gl.FRAMEBUFFER,point,gl.TEXTURE_2D,tex,0);
     return tex;
   }
-  const hdr=(charged||fire)&&gl.getExtension("EXT_color_buffer_float");
+  const hdr=(bloom||fire)&&gl.getExtension("EXT_color_buffer_float");
   const color=attachment(hdr?gl.RGBA16F:gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
   const depth=attachment(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT,gl.NEAREST);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Captain framebuffer");

@@ -2566,7 +2566,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   if (f.invuln > 0) ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 26));
 
   const ringY=grounded?groundY:f.y+16;
-  if(plates)compass(ctx,f.x,ringY,f.isPlayer,plates.calm?0:time);
+  if(plates)compass(ctx,f.x,ringY,f.isPlayer,plates.calm?0:time,look.key);
   else{
     ctx.fillStyle = "rgba(50,35,20,0.2)";
     ctx.beginPath();

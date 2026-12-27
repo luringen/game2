@@ -317,8 +317,10 @@ export function watchMark(c,g,f){
     c.fillStyle=bounce;c.fillRect(dx-89,dy-89,178,178);
     c.restore();
   }
-  // Two short inlaid strokes read as affiliation, not an ability radius.
-  for(const a of [0,Math.PI]){
+  // Keep the base marks on opponents. The local gilt compass already
+  // has inlays at both ends, in the captain's own colour.
+  const gilt=f.isPlayer&&(f.look.key==="rift"||f.look.key==="jarl");
+  if(!gilt)for(const a of [0,Math.PI]){
     c.beginPath();c.ellipse(0,0,48,18,0,a-.75,a+.75);
     c.lineWidth=5;c.strokeStyle="#070918ba";c.stroke();
     c.lineWidth=2.8;c.strokeStyle=color;c.stroke();

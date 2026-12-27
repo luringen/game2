@@ -153,12 +153,12 @@ float noise(vec2 p){
 void main(){
   if(ribbon>2.5){
     float point=max(0.,1.-abs(uv.x)-abs(uv.y));
-    color=vec4(mix(vec3(.64,.54,1.),vec3(.34,.95,.93),uv.z),.74)*point*gain;
+    color=vec4(mix(vec3(1.,.51,.06),vec3(1.,.75,.22),uv.z),.74)*point*gain;
     return;
   }
   if(ribbon>1.5){
     float e=uv.x*uv.x;
-    color=vec4(vec3(.38,.17,.97)*exp(-3.*e)+vec3(.62,.67,1.)*exp(-35.*e),.42)*gain;
+    color=vec4(vec3(.94,.27,.005)*exp(-3.*e)+vec3(1.,.79,.25)*exp(-35.*e),.42)*gain;
     return;
   }
   float t=charge.x,u=uv.y,seed=uv.z;
@@ -171,10 +171,10 @@ void main(){
     float body=smoothstep(-1.,.68,current)*(1.-smoothstep(.73,1.,current))*(.5+.65*warp);
     float filament=exp(-125.*pow(abs(current-.22-.19*warp),2.))*curl;
     float spin=step(1.5,sweep.w);
-    float teal=spin>.5?.47+.44*sin(12.*u+4.*curl):step(.5,sweep.w);
-    vec3 currentColor=mix(vec3(.276,.122,.86),vec3(.046,.65,.68),teal);
-    vec3 trace=currentColor*body+vec3(.36,.981,.957)*core
-               +mix(vec3(.19,.87,.94),vec3(.66,.49,1.),teal)*filament;
+    float heat=spin>.5?.47+.44*sin(12.*u+4.*curl):step(.5,sweep.w);
+    vec3 currentColor=mix(vec3(.92,.163,.006),vec3(1.,.47,.026),heat);
+    vec3 trace=currentColor*body+vec3(1.,.81,.32)*core
+               +mix(vec3(1.,.38,.01),vec3(1.,.73,.12),heat)*filament;
     color=vec4(trace,.43*body+.34*core)*gain*mix(.83,1.23,spin);
     return;
   }
@@ -182,7 +182,7 @@ void main(){
   float flux=.53+.19*sin(seed+u*5.-3.5*t)+.70*charge.y;
   float smoke=(1.-smoothstep(.04,1.,abs(x)))*(.23+.81*curl);
   float filament=exp(-x*x*57.)*smoothstep(.31,.85,curl);
-  vec3 light=vec3(.17,.089,.51)*smoke+vec3(.46,.45,.93)*filament;
+  vec3 light=vec3(.44,.108,.008)*smoke+vec3(.8,.33,.017)*filament;
   color=vec4(light,.19*smoke)*falloff*flux;
 }`);
   gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);

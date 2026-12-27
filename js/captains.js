@@ -10,7 +10,7 @@ import {tempestForm} from "./tempest-forms.js";
 import {tempestMaterial} from "./tempest-material.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {hammerCharge} from "./reaver.js";
-import {ghostTeal} from "./ghost-teal.js";
+import {bloodfangMaterial} from "./bloodfang-material.js";
 import {shapeHammer} from "./warhammer.js";
 import {inkGlow} from "./warlord.js";
 import {showSwordSockets} from "./titan.js";
@@ -96,7 +96,7 @@ uniform vec3 previewRim;
 ${captainLight}
 out vec4 result;
 ${fire?lavaMaterial:""}
-${titan?ghostTeal:""}
+${titan?bloodfangMaterial:""}
 ${tempestMaterial}
 void main(){
   // The cut stones use flat face normals to catch the light as the chest turns.
@@ -185,27 +185,42 @@ void main(){
     // drape, seams and normal map, matching the neighbouring cloth's value.
     float dye=mix(value,.10+.012*sin(31.*rest.x+14.*rest.y),bolt);
     float fold=.77+.23*smoothstep(.014,.145,dye);
-    vec3 navy=vec3(7.,16.,26.)/255.*(.68+3.26*min(.32,dye))*fold;
-    vec3 pewter=vec3(100.,116.,139.)/255.;
+    // Blackened enamel over the sleeves, with a green inset in the
+    // middle of the coat. Keep bright tattoos off the covered arms.
+    float sleeve=smoothstep(.18,.26,x)*smoothstep(.085,.18,z);
+    dye=mix(dye,.149+.053*key,sleeve);
+    vec3 enamel=vec3(.061,.072,.076)*(.7+4.1*min(.28,dye))*fold;
+    float inset=hem*(1.-smoothstep(.061,.081,x+.067*z))*smoothstep(.14,.20,-rest.y);
+    enamel=mix(enamel,vec3(.036,.244,.19)*(.34+3.4*dye),inset);
+    flesh*=1.-sleeve;
+    vec3 brass=vec3(.94,.73,.445);
     // Keep broad highlights on the bevels, with fine grain in texture space.
     float grain=sin(tex.y*2690.+sin(84.*tex.x))*(1.-smoothstep(.00025,.0013,fwidth(tex.y)));
     float recess=.78+.22*smoothstep(.15,.43,value);
-    vec3 silver=pewter*(.20+1.16*value+.11*glint+.078*rim+.021*grain)*recess;
-    vec3 silverHair=vec3(176.,185.,201.)/255.*value*1.16;
+    vec3 gold=brass*(.024+.92*value+.10*glint+.08*rim+.019*grain)*recess;
+    gold+=vec3(.23,.26,.25)*smoothstep(.57,.86,value);
+    vec3 silverHair=vec3(1.,.992,.966)*max(0.,1.49*value-.238);
     float diffuse=.57+.55*smoothstep(-.76,.86,key);
+    // The old violet face paint shares the gems' hue. Give those pixels
+    // the surrounding skin tone while retaining the brows and silver hair.
+    float face=smoothstep(.67,.73,z)*(1.-smoothstep(.08,.123,x))*smoothstep(.08,.12,-rest.y);
+    float paint=face*smoothstep(.21,.41,base.b-base.g);
+    hair*=1.-paint;
+    flesh=max(flesh,paint);
     float armor=(1.-flesh)*(1.-hair);
     vec3 cloth=stormWeave(value);
-    vec3 shell=vec3(.066,.082,.112)*(.72+.29*smoothstep(.52,.67,z));
+    vec3 shell=vec3(.071,.088,.09)*(.72+.37*smoothstep(.52,.67,z));
     rm.x=mix(rm.x,mix(.84,.71,steel),armor);
     rm.y=mix(rm.y,.51*steel,armor);
     rm=mix(rm,vec2(.94,0.),shirt);
     rm=mix(rm,vec2(.57,.61),plate);
-    lit=mix(navy,silver,steel)*diffuse;
-    lit=mix(lit,base*(portrait?vec3(.92,.90,.80):vec3(.95,.90,.86))*diffuse,flesh);
+    lit=mix(enamel,gold,steel)*diffuse;
+    vec3 skin=vec3(1.11,.84,.65)*mix(value,.505,paint);
+    lit=mix(lit,skin*diffuse,flesh);
     vec3 strands=silverHair*(.65+.44*diffuse)+.025*glint;
     lit=mix(lit,strands,hair);
     lit=mix(lit,cloth*diffuse,shirt);
-    lit=mix(lit,shell*diffuse+vec3(.068,.086,.11)*glint,plate);
+    lit=mix(lit,shell*diffuse+vec3(.077,.102,.093)*glint,plate);
     float fresnel=rim*(.34+.5*smoothstep(-.5,.56,key));
     if(stormField){
       // Broad warm key, cool bounce, and a roughness-bounded GGX lobe.
@@ -218,40 +233,48 @@ void main(){
       float den=nh*nh*(a2-1.)+1.;
       float disc=a2/(3.14159*den*den);
       float vis=.25/(mix(nv,1.,k)*mix(max(0.,nl),1.,k));
-      vec3 F0=mix(vec3(.032),vec3(.23,.26,.31),steel);
-      F0=mix(mix(F0,vec3(.012),shirt),vec3(.095,.119,.155),plate);
+      vec3 F0=mix(vec3(.032),vec3(.24,.185,.084),steel);
+      F0=mix(mix(F0,vec3(.012),shirt),vec3(.066,.085,.081),plate);
       vec3 F=F0+(1.-F0)*pow(1.-dot(V,H),5.);
-      vec3 mat=mix(navy,silver,steel);
-      mat=mix(mat,base*vec3(1.,.94,.89),flesh);
+      vec3 mat=mix(enamel,gold,steel);
+      mat=mix(mat,skin,flesh);
       mat=mix(mat,silverHair,hair);
       mat=mix(mix(mat,cloth,shirt),shell,plate);
       float ao=.81+.12*smoothstep(-.86,.24,z)+.07*smoothstep(-.54,.07,N.y);
       vec3 fill=vec3(.56,.64,.76)+vec3(.13,.092,.057)*max(0.,-N.y);
       lit=mat*ao*(fill+vec3(.81,.72,.59)*smoothstep(-.44,.88,nl));
       lit+=min(vec3(.23),F*disc*vis*max(0.,nl))*(1.-hair*.75);
-      lit+=fresnel*mix(vec3(.11,.23,.34),vec3(.105,.17,.24),armor)*(.52+.3*steel+.18*light.y);
-    }else lit+=mix(vec3(.06,.21,.53),vec3(.09,.15,.25),armor)*fresnel*(.66+.48*steel+.5*light.y);
+      lit+=fresnel*mix(vec3(.18,.16,.135),vec3(.13,.196,.163),armor)*(.52+.3*steel+.18*light.y);
+    }else lit+=mix(vec3(.16,.14,.12),vec3(.11,.165,.135),armor)*fresnel*(.66+.48*steel+.5*light.y);
+    // Isolate the cut stones from the similarly coloured hair, sleeves
+    // and painted hems. The three forms share the same emerald enamel.
     float ink=smoothstep(.23,.51,base.b-base.g)*smoothstep(.36,.78,base.b);
     float crystal=smoothstep(.36,.76,base.b)*smoothstep(.18,.50,base.r-base.g);
-    // Narrow sockets in the original head mesh. A broader blue penumbra
-    // falls across the lids, but stops before the silver fringe.
-    vec3 socket=(vec3(x,rest.y,z-.34*(x-.033))-vec3(.033,-.143,.805))/vec3(.023,.017,.009);
-    float eyes=exp(-dot(socket,socket));
-    float rune=max(ink,crystal)*(1.-hem)*(1.-plate);
+    float rune=max(ink,crystal)*(1.-hem)*(1.-plate)*(1.-sleeve)*(1.-hair)*(1.-face);
     float curl=sin(19.*rest.y+t*2.7+sin(25.*z-4.1*t));
     float flow=.5+.5*cos(30.*x-19.*z-5.3*t+curl);
-    float pulse=.85+.14*sin(4.5*t-7.*z)+.58*light.y;
-    vec3 charge=tempestForm==2?vec3(.006,.44,1.52):tempestForm==3?vec3(.024,.68,1.2):vec3(.028,.51,1.54);
-    lit=mix(lit,navy*.46,rune);
-    lit+=rune*(stormField?.41:portrait?.69:1.)*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
-    lit+=eyes*vec3(.04,1.22,3.8)*pulse+sqrt(eyes)*vec3(0.,.16,.65);
-    lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x)*(1.-hem);
-    // A band of ionised edge light races from the boots to the guards.
+    float pulse=.91+.09*sin(4.5*t-7.*z)+.5*light.y;
+    vec3 charge=tempestForm==2?vec3(.014,.83,.72):tempestForm==3?vec3(.18,.88,.46):vec3(.012,.91,.62);
+    float palm=smoothstep(.14,.68,handWeight);
+    vec3 gleam=charge*(.47+.41*flow+.42*base.g)+vec3(.77,1.,.96)*base.g*base.g;
+    lit=mix(lit,enamel*.46+gleam*pulse*(1.12-.72*palm),rune);
+    vec3 socket=(vec3(x,rest.y,z-.34*(x-.033))-vec3(.033,-.143,.805))/vec3(.023,.026,.008);
+    lit*=1.-.86*exp(-dot(socket,socket));
+    // A third stone in the green tabard, below the original belt socket.
+    vec2 insetUV=vec2(rest.x/.043,(z+.194)/.075);
+    float cut=abs(insetUV.x)+abs(insetUV.y);
+    float edge=max(.05,.5*fwidth(cut));
+    float facet=.27+.35*step(0.,insetUV.y)+.21*step(insetUV.x,0.)+.19*rim;
+    vec3 setting=brass*(.62+facet*.5);
+    vec3 stone=charge*facet*pulse+.17*pow(max(0.,1.-cut),2.);
+    lit=mix(lit,mix(stone,setting,smoothstep(.58-edge,.58+edge,cut)),
+            inset*(1.-smoothstep(1.-edge,1.+edge,cut)));
+    lit+=charge*rim*(.10+.21*flow)*smoothstep(.26,.45,x)*(1.-hem);
     if(stormRush>0.){
       float spark=pow(.5+.5*cos(z*12.-t*18.+1.8*curl),4.);
-      lit+=stormRush*(rim*(.19+.44*spark)+rune*.18)*vec3(.09,.56,1.17);
+      lit+=stormRush*(rim*(.19+.44*spark)+rune*.18)*charge;
     }
-    base=mix(mix(navy,cloth,shirt),shell,plate);
+    base=mix(mix(enamel,cloth,shirt),shell,plate);
   }else if(storm.y==5.){
     float azure=smoothstep(.12,.45,base.b-base.r);
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
@@ -281,7 +304,7 @@ void main(){
     lit*=1.-.065*smoothstep(.03,.78,-rest.z)*(1.-rim);
   }
   lit=lit*1.08-vec3(.022,.019,.012);
-  ${titan?"lit=ghostSurface(base,N,key,rim,rm);":""}
+  ${titan?"lit=bloodfangSurface(base,N,key,rim,rm);":""}
   if(storm.y==2.||storm.y==3.){
     // Separate the warm engraved trim from the original lantern glass.
     float soul=smoothstep(.04,.31,min(base.g,base.b)-base.r);
@@ -478,7 +501,7 @@ export async function makeCaptain(hero,game){
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
     gl.bufferData(gl.UNIFORM_BUFFER,130*64,gl.DYNAMIC_DRAW);
   }
-  const pass=portraitPass(gl,canvas.width,program,hero==="tempest"||profile.rogue,profile.casting);
+  const pass=portraitPass(gl,canvas.width,program,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
   const tide=profile.pistol?tideArm(gl):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;

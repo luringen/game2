@@ -52,7 +52,7 @@ void main(){
   float seed=style.x;
   float x=uv.x;
   // Negative displacement marks broad Stormflight ribbons. Warp three
-  // filaments inside a single tapered strip, leaving a soft cobalt wake.
+  // filaments inside a single tapered strip, leaving a soft emerald wake.
   if(style.w<0.){
     float t=5.1*time+seed;
     float swell=sin(x*9.-t+1.3*sin(6.*x+t*.38));
@@ -63,8 +63,8 @@ void main(){
     float filaments=exp(-19.*w)+.54*exp(-21.*fold)+.27*exp(-26.*abs(v+.4+.08*curl));
     float flow=.55+.45*pow(.5+.5*cos(x*14.-t*2.7+.61*swell),3.);
     float k=style.z*smoothstep(0.,.09,x)*(1.-smoothstep(.21,1.,x))*(1.-smoothstep(.71,1.,abs(uv.y)));
-    vec3 silk=vec3(.008,.146,.83)*exp(-4.2*v*v)+vec3(.05,.71,1.52)*exp(-26.*v*v)*flow;
-    pixel=vec4((silk+vec3(.64,1.34,1.78)*filaments)*k,.69*k*exp(-4.*v*v));
+    vec3 silk=vec3(.006,.65,.36)*exp(-4.2*v*v)+vec3(.045,1.44,.95)*exp(-26.*v*v)*flow;
+    pixel=vec4((silk+vec3(.72,1.73,1.36)*filaments)*k,.69*k*exp(-4.*v*v));
     return;
   }
   float w=abs(uv.y);
@@ -77,8 +77,8 @@ void main(){
   float plasma=exp(-a*a*12.);
   float vapor=exp(-w*w*3.)*(.76+.24*noise);
   float flicker=.84+.16*sin(seed*4.+time*7.+x*3.);
-  vec3 ion=vec3(.008,.165,1.)*vapor*.68+vec3(.02,.53,1.35)*plasma+vec3(.84,1.35,1.55)*hot;
-  vec3 mist=vec3(.006,.17,.92)*vapor;
+  vec3 ion=vec3(.004,.87,.52)*vapor*.58+vec3(.04,1.41,.94)*plasma+vec3(.93,1.59,1.36)*hot;
+  vec3 mist=vec3(.006,.72,.44)*vapor;
   float k=envelope*flicker*(1.-smoothstep(.75,1.,w));
   float gain=style.z;
   pixel=vec4(mix(ion,mist,haze)*k*gain,min(.85,k*gain*mix(plasma*.43,vapor*.18,haze)));
@@ -127,7 +127,7 @@ export function stormCurrent(gl,body,anchors){
       if(gain<.01||used>=capacity)return;
       const i=used++*stride;
       data.set(from,i);data.set(to,i+4);data.set(arc,i+8);
-      data[i+3]=width;data[i+7]=gain*(f.hero?.harbor?.64:1);data[i+11]=fork;
+      data[i+3]=width;data[i+7]=gain*(f.hero?.harbor?.88:1);data[i+11]=fork;
       data[i+12]=seed;data[i+13]=rough;data[i+14]=fork?.35:0;data[i+15]=fork?.79:1;
     }
     function bolt(from,to,arc,width,gain,seed,fork){
@@ -141,8 +141,8 @@ export function stormCurrent(gl,body,anchors){
     const torso=joint(chest),hip=joint(waist);
     const back=joint(chest,0,.24,.14);
     const surge=Math.pow(.5+.5*Math.sin(3.43*t+1.9*Math.sin(1.34*t)),5);
-    fog(add(torso,0,0,-.17),.64,.31*pulse,93);
-    fog(add(hip,0,-.02,-.22),.55,.18*pulse,46);
+    fog(add(torso,0,0,-.17),.64,.17*pulse,93);
+    fog(add(hip,0,-.02,-.22),.55,.09*pulse,46);
     if(!calm&&surge+.4*boost>.12){
       for(let i=0;i<2;i++){
         const s=i?1:-1;
@@ -153,7 +153,7 @@ export function stormCurrent(gl,body,anchors){
       bolt(project(m.hands[0].p),project(m.hands[1].p),[0,.074,.12],.049,boost*.64,58,.075);
     }
     // Small sections of winding current at different heights, never a shell.
-    for(let i=0;i<4;i++){
+    if(boost>.1||rush>.1)for(let i=0;i<4;i++){
       const p=t*(i%2?1.82:-1.55)+i*4.25;
       const r=.36+.12*Math.sin(i+1.8*t),z=.53-i*.25;
       const at=q=>joint(waist,r*Math.cos(q),.32*Math.sin(q),z+.095*Math.sin(q*2.+t));
@@ -173,11 +173,11 @@ export function stormCurrent(gl,body,anchors){
       for(let j=0;j<3;j++){
         const k=t*3.12+j*2.094;
         const u=.5+.5*Math.sin(k);
-        const start=add(guard,sign*.066*(j-1),.01,.018);
-        const end=add(guard,sign*(.052+.11*Math.cos(k)+.055*u)-dx*.32,.135+.205*u+dy*.17,-.04+.07*Math.cos(k));
+        const start=add(guard,sign*.066*(j-1),.01,.071);
+        const end=add(guard,sign*(.052+.126*Math.cos(k)+.055*u)-dx*.32,.133+.164*u+dy*.17,.01+.07*Math.cos(k));
         const curl=[sign*(.071*Math.sin(k)+.038),.028,.051*Math.cos(k)];
         strip(start,end,curl,.11,.44*pulse,32+j,.108);
-        bolt(start,end,curl,.048,(.31+.27*u)*pulse,32+j,j===1?.074*sign:0);
+        bolt(start,end,curl,.052,(.58+.46*u)*pulse,32+j,j===1?.074*sign:0);
       }
       // Follow the turn with the filtered travel vector, not cursor aim.
       // Keep width and depth in the same units as the animated skeleton.
@@ -221,18 +221,20 @@ export function stormCurrent(gl,body,anchors){
         const p=add(palm,r*Math.cos(q),r*Math.sin(q),.074*Math.sin(q*2));
         strip(p,palm,[-.09*Math.sin(q),.09*Math.cos(q),.046],.034,gather,seed+36+j,.021);
       }
-      fog(palm,.162+.05*power,.55+.85*power+.52*gather,17+i);
+      fog(palm,.19+.05*power,.86+.85*power+.52*gather,17+i);
       fog(add(palm,0,0,.087),.13,.37+.66*power,seed+7);
-      bolt(fore,palm,[sign*.082,0,.105],.041,.51+.42*power,seed,.07*sign);
-      bolt(guard,fore,[sign*.08,.03,.085],.038,beat*.49+.2*boost,18+seed,-.06*sign);
+      bolt(fore,palm,[sign*.082,0,.105],.045,.91+.42*power,seed,.07*sign);
+      bolt(guard,fore,[sign*.08,.03,.085],.043,beat*.91+.2*boost,18+seed,-.06*sign);
       for(let j=0;j<3;j++){
         const k=seed+j*2.09+4.4*t;
         const finger=joint(hand,sign*(-.014+.052*(j-1)),-.04,-.187);
-        const edge=add(palm,Math.cos(k)*.148,Math.sin(k)*.153,.086);
-        bolt(finger,edge,[.045*Math.sin(k),.058*Math.cos(k),.053],.037,.61+.55*power,k*.17);
+        const edge=add(palm,Math.cos(k)*.154,Math.sin(k)*.156,.098);
+        bolt(finger,edge,[.045*Math.sin(k),.058*Math.cos(k),.053],.043,1.+.55*power,k*.17);
+        const next=add(palm,Math.cos(k+2.09)*.15,Math.sin(k+2.09)*.15,.095);
+        bolt(edge,next,[.071*Math.cos(k+1.),.071*Math.sin(k+1.),.013],.039,.98+.4*power,k*.23);
       }
       const leg=joint(knee,sign*.084,0,.03);
-      bolt(leg,ankle,[.069*sign,.027,.047],.038,beat*.24+.24*boost,seed+6);
+      if(run>.12||boost>.1)bolt(leg,ankle,[.069*sign,.027,.047],.038,beat*.24+.24*boost,seed+6);
       const height=ankle[1]*.875+ankle[2]*.484;
       const planted=run*Math.min(1,Math.max(0,(-.79-height)*9));
       if(planted>.15){

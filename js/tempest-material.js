@@ -41,6 +41,6 @@ vec3 stormWeave(float value){
   fold+=.67*sin(99.*z+3.1*sin(17.*rest.x))*(1.-smoothstep(.31,.43,z));
   float hem=1.-smoothstep(.005,.017,seam);
   float shade=.42+.61*smoothstep(.19,.73,value)+.14*fold-.21*hem;
-  return vec3(.069,.085,.118)*shade+vec3(.038,.063,.092)*welt;
+  return vec3(.063,.075,.071)*shade+vec3(.34,.237,.099)*welt;
 }
 `;
