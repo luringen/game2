@@ -678,7 +678,7 @@ export class Game {
     }
     f.cooldown = Math.max(0, f.cooldown - dt);
     if(!f.cooldown)f.sniperTime=0;
-    const maxCharges=f.hero&&f.look.key!=="rift"?1:2;
+    const maxCharges=f.hero?1:2;
     if (!this.port && (f.dodgeCharges ?? maxCharges) < maxCharges) {
       f.dodgeCd = Math.max(0, (f.dodgeCd || 0) - dt);
       if (f.dodgeCd <= 0) {
@@ -870,14 +870,9 @@ export class Game {
       }else f.hookIntent=this.time+.11;
     }
     if(f.hero?.spin)f.hookIntent=0;
-    if(f.hero&&f.look.key==="rift"&&f.hookIntent>this.time){
-      f.dashIntent=f.hookIntent;
-      f.hookIntent=0;
-    }
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
-      if(f.look.key==="rift"&&f.hero)this.net.send({t:"cast",slot:"dash",a:f.angle});
-      else this.startDodge(f,mx,my);
+      this.startDodge(f,mx,my);
       this.stateAcc=.05;
     }
     f.spaceLock = dash;

@@ -220,14 +220,14 @@ export function abilities(h){
     const left=Math.max(0,state.diveLeft-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
   }
-  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0||f.leap?.cast.slot==="move");
-  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
   if(rift){
-    const dash=list.at(-1),shift=list.at(-2);
-    const bars=[0,1].map(i=>i<n?1:i===n?1-d/move[2]:0);
-    Object.assign(dash,{name:move[0],icon:move[3],desc:move[1],max:move[2],bars});
-    Object.assign(shift,{bars,on:dash.on,cd:dash.cd,fill:dash.fill,timer:dash.timer,flash:dash.flash});
+    const rushes=state?.rushes??[],available=2-rushes.length;
+    const next=Math.max(0,(rushes[0]||0)-elapsed);
+    const bars=[0,1].map(i=>i<available?1:i===available?1-next/move[2]:0);
+    Object.assign(list.at(-1),{bars,on:f.leap?.cast.slot==="move"});
   }
+  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
+  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
   }

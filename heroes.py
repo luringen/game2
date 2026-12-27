@@ -43,7 +43,7 @@ FORM_COOLDOWN, BLUE_INTERVAL, BLUE_HEAL = 2, 5, 5
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
 RIFT = {"a":(20,.25,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
-        "move":(0,arcana.skill("rift","move")[2],210)}
+        "move":(0,arcana.skill("rift","move")[2],630)}
 RIFT_DELAY = {"move":.27,"q":.35,"e":.5,"r":.65}
 RIFT_CONTACT = (.15,.10,.35)
 RIFT_CHAIN_WINDOW = RIFT["a"][1] + .2
@@ -61,7 +61,7 @@ def thresholds(p):
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(1500,.85,3,39,M2_COOLDOWN)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
-def dash_cd(level,look=None):return 2 if look=="rift" else 3 if look=="wraith" else 10
+def dash_cd(level,look=None):return 3 if look=="wraith" else 10
 
 HOOK_RANGE=780
 
@@ -116,7 +116,7 @@ def reset(p, practice=False):
     p.update(stance=0,jump_until=0,caged=False,rift_slow=0,rift_busy=0,wrath_end=0,storm_plant_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
-             shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
+             shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],rushes=[],dash_end=0,
              iron_end=0,heat_end=0,hero_key=key,practice=practice,ram=0,hook_until=0,travel=66)
 
 
@@ -291,7 +291,9 @@ def public(p,now):
         if (ink:=p.get("rift_ink")) and now<ink[1]+9:
             # Recover the ramp on a late join, even if the last swing missed.
             darkness["ink"]=[round(min(2,now-ink[0]),3),round(now-ink[1],3)]
-        wait=dash[0] if len(dash)>=2 else 0
+        rushes=[left(t) for t in p["rushes"] if t>now]
+        darkness["rushes"]=rushes
+        wait=rushes[0] if len(rushes)>=2 else 0
     if p.get("dread") and p["dread"][1]>now:darkness["dread"]=p["dread"][0]
     return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=WRAITH["s"][1] if p["look"]=="wraith" else M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
@@ -687,15 +689,17 @@ class Arena:
             if slot=="dash":
                 if p.get("veil_action"):return
             else:return rogue.cast(self,p,slot,a,d)
-        if key=="rift" and slot=="move":slot="dash"
+        if key=="rift" and slot=="move":
+            p["rushes"]=[t for t in p["rushes"] if t>now]
+            if len(p["rushes"])>=2 or now<p["dash_end"]:return
+            return self.rift_cast(p,slot,a,d)
         again=arcana.cast_again(p,slot)
         if again:
             self.magic.detonate(again)
             return
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
-            if len(p["dashes"])>=(2 if key=="rift" else 1) or now<p["dash_end"]:return
-            if key=="rift":return self.rift_cast(p,"move",a,d)
+            if p["dashes"] or now<p["dash_end"]:return
             if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
             p.update(dash_end=now+.17,dodge=True)
             return
@@ -1059,9 +1063,9 @@ class Arena:
                     distance=dist(pos(p),(x,y))
                     if not distance:return
                     if not self.practice:
-                        # Both keys draw from one sequential recharge queue.
-                        start=p["dashes"][-1] if p["dashes"] else self.now
-                        p["dashes"].append(start+dash_cd(p["level"],"rift"))
+                        # Hellrush recharges sequentially, independently of Space.
+                        start=p["rushes"][-1] if p["rushes"] else self.now
+                        p["rushes"].append(start+RIFT["move"][1])
                     delay=max(.05,delay*distance/reach)
                 else:p["jump_until"]=self.now+delay
             if travel or slot=="r":

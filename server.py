@@ -2211,9 +2211,7 @@ def plan_bot(room, bot, now):
     bot["aim_error"] = random.gauss(0,.165)
     bot["armed"] = heroes.KITS[bot["look"]][1]
     if target and distance < 300 and now >= bot["dodge_ready"] and random.random() < .04:
-        if bot["look"]=="rift":
-            room["battle"].cast(bot,"dash",math.atan2(target["y"]-bot["y"],target["x"]-bot["x"]))
-        else:bot["dodge_until"] = now+.17
+        bot["dodge_until"] = now+.17
         bot["dodge_ready"] = now+heroes.dash_cd(bot["level"],bot["look"])
 
     supplies = []
@@ -2467,7 +2465,7 @@ def tick_bots(room, dt, now):
                     if slot=="q" and (bot["fury"]<20 or bot["hp"]>heroes.cap(bot)-12):continue
                     if slot=="s" and d>heroes.WRAITH["s"][2]:continue
                     if slot=="e" and d<130:continue
-                if bot["look"]=="rift" and slot=="move" and (d<=100 or sum(t>now for t in bot["dashes"])>=2):continue
+                if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"] or sum(t>now for t in bot["rushes"])>=2):continue
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue

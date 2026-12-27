@@ -29,11 +29,12 @@ for(const fps of [20,24,30,60,90,120,144,240]){
 // Even a full rush between two draws must leave a continuous trail.
 for(const fps of [2,60,144]){
   const cast={slot:"move"};
-  const leap={fromX:10,fromY:50,tx:220,ty:50,start:0,duration:.27,cast,landed:true};
+  const leap={fromX:10,fromY:50,tx:640,ty:50,start:0,duration:.27,cast,landed:true};
   const fighter={riftCast:cast,leap};
   for(let i=1;i<=fps&&fighter.leap;i++)updateLeap(fighter,i/fps,1000*i/fps);
   assert.equal(fighter.leap,null);
-  assert.deepEqual(fighter.embers.map(e=>Math.round(e.x)),Array.from({length:18},(_,i)=>10+i*12));
+  assert.equal(leap.travel,630);
+  assert.deepEqual(fighter.embers.map(e=>Math.round(e.x)),Array.from({length:53},(_,i)=>10+i*12));
   assert.ok(fighter.embers.every(e=>e.y===78));
   const interrupted={riftCast:cast,leap:{...leap,nextFlame:0},stun:.1};
   updateLeap(interrupted,.2,200);
