@@ -1,19 +1,18 @@
 import {inPractice} from "./map.js";
 import {wraithPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
-import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
+import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {draftHud,phaseHud} from "./harbor-match.js";
-import {captainHud,muster,frame,gauge,nameplate,helm,gem} from "./nautical-hud.js";
+import {captainHud,muster,plaque,cutCorners,experienceBar} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
-import {kits,xp,beamDuration,beamLive,gates as baseGates,portGates} from "./heroes.js";
+import {kits,xp,beamDuration,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
 import {drawCharacter,compassSight,musicPanelY} from "./draw.js";
-import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
@@ -147,7 +146,7 @@ export function abilities(h){
     if((state.cd>0 && !cd) || (id==="dash" && n>state.n)) state.until=h.time+.35;
     state.cd=cd; state.n=n;
     list.push({id,key,action,cd,on,fill:1-cd/max,flash:h.time<state.until&&!h.calm,
-      timer:cd>0?(cd<1||key==="Q"||key==="R"?(Math.ceil(cd*10)/10).toFixed(1):Math.ceil(cd)):""});
+      timer:cd>0?(cd<1?(Math.ceil(cd*10)/10).toFixed(1):Math.ceil(cd)):""});
   }
   const k=kits[f.look.key];
   if(!k)return [];
@@ -171,7 +170,7 @@ export function abilities(h){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
     const thunder=i===1&&f.look.key==="jarl";
-    const cd=(thunder?state?.thunder:state?.cds[i+1])||0, key="QER"[i];
+    const cd=Math.max(0,((thunder?state?.thunder:state?.cds[i+1])||0)-elapsed), key="QER"[i];
     const max=delay||1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
@@ -222,7 +221,7 @@ export function abilities(h){
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
   }
   if(rift){
-    const rushes=state?.rushes??[],available=2-rushes.length;
+    const rushes=state?.rushes?.filter(t=>t>elapsed)??[],available=2-rushes.length;
     const next=Math.max(0,(rushes[0]||0)-elapsed);
     const bars=[0,1].map(i=>i<available?1:i===available?1-next/move[2]:0);
     Object.assign(list.at(-1),{bars,on:f.leap?.cast.slot==="move"});
@@ -247,10 +246,23 @@ function label(c,value,x,y,n,color="#fff6e2",width=500){
   c.font="bold "+n+"px Georgia, serif";c.fillStyle=color;
   c.fillText(value,x,y,width);
 }
-// The action bar and the roster share the same glyphs. Bake small metal
-// surrounds once instead of building gradients and bloom every frame.
+// The atlas has one row per captain, with Q, E, R, secondary and movement in order.
+// Keep the vector art for other slots and while the sheet is loading.
+const skillRows=["ember","rift","jarl","wick","king","rogue"];
+const sheet=new Image();
+sheet.src=new URL("../img/hud/abilities.png",import.meta.url);
+export const skillSheetReady=sheet.decode().catch(()=>{});
+export function paintedSkill(c,hero,i,x,y,size){
+  const row=skillRows.indexOf(hero);
+  if(row<0||i<0||i>=5||!sheet.naturalWidth||!sheet.complete)return false;
+  const w=sheet.naturalWidth/5,h=sheet.naturalHeight/skillRows.length;
+  // Inset the source by a couple of texels to avoid sampling adjacent spells.
+  c.drawImage(sheet,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
+  return true;
+}
 const medallions=new Map();
 export function skillArt(c,a,i,x,y,hero,col){
+  if(paintedSkill(c,hero,i,x-36,y-36,72))return;
   if(hero==="rogue"&&!a.locked)col=i===1||i===4?"#51f8df":"#b58aff";
   if(hero==="wick"&&!a.locked)col=kits.wick.color;
   if(hero==="jarl"&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
@@ -298,127 +310,118 @@ export function skillArt(c,a,i,x,y,hero,col){
   }
   c.drawImage(art,x-38,y-36,76,72);
 }
-function skillTile(c,a,i,x,y,h,col){
-  const ready=i===2&&!a.passive&&!a.locked&&!a.cd&&!a.on;
-  const pulse=h.calm?0:(1+Math.sin(h.time*3))*.5;
-  c.save();
-  if(a.on||a.flash||ready){
-    c.shadowBlur=ready?5+9*pulse:12;
-    c.shadowColor=ready?gold:mint;
+function skillTile(c,a,i,x,y,hero,color){
+  const waiting=a.cd>0,lit=!a.locked&&(a.on||a.flash);
+  c.save();c.translate(x,y);
+  plaque(c,-49,-49,98,98,9);
+  c.save();c.clip();
+  if(!paintedSkill(c,hero,i,-47,-47,94)){
+    c.scale(1.3,1.3);skillArt(c,a,i,0,0,hero,color);c.scale(1/1.3,1/1.3);
   }
-  if(a.locked)c.globalAlpha=.68;
-  frame(c,x-36,y-36,72,72);
-  c.beginPath();c.arc(x,y,31.5,0,Math.PI*2);c.clip();
-  skillArt(c,a,i,x,y,h.player.look.key,col);
-  c.shadowBlur=0;c.globalAlpha=1;
-  if(a.cd>0&&!a.locked){
-    c.save();c.beginPath();c.roundRect(x-34,y-31,68,62,10);c.clip();
-    c.beginPath();c.moveTo(x,y);
-    c.arc(x,y,48,-Math.PI/2,Math.PI*(1.5-2*Math.max(0,Math.min(1,a.fill))));
-    c.fillStyle="#02091bb0";c.fill();c.restore();
+  if(a.locked||waiting){
+    c.fillStyle=a.locked?"#03070bd0":"#04081566";c.fillRect(-48,-48,96,96);
+    if(!a.locked){
+      const progress=Math.max(0,Math.min(1,a.fill));
+      c.beginPath();c.moveTo(0,0);
+      c.arc(0,0,70,-Math.PI/2,Math.PI*(1.5-2*progress));
+      c.fillStyle="#01050c78";c.fill();
+    }
   }
-  if(a.on||ready||a.flash){
-    c.globalCompositeOperation="lighter";
-    c.globalAlpha=ready ? .16+.34*pulse:.56;
-    c.strokeStyle=ready?gold:mint;c.lineWidth=4;c.beginPath();c.arc(x,y,31,0,7);c.stroke();
-    c.globalCompositeOperation="source-over";c.globalAlpha=1;
-    if(a.on)line(c,x-21,y-27,42,1,mint);
+  const time=a.locked&&!a.timer?"—":a.timer;
+  if(time){
+    const w=String(time).length>2?44:32;
+    c.fillStyle="#020609e8";c.beginPath();c.roundRect(45-w,-46,w,27,6);c.fill();
+    label(c,time,45-w/2,-31,23,a.on&&!waiting?mint:"white",w-4);
+  }
+  if(a.bars){
+    c.fillStyle="#040609e6";c.fillRect(-42,29,84,11);
+    a.bars.forEach((v,j)=>line(c,-38+j*40,33,36,v,v>=1?mint:gold));
+  }
+  if(a.recast&&!a.locked&&!waiting){
+    c.fillStyle="#040609e6";c.fillRect(-47,16,94,23);
+    label(c,a.recast,0,29,14,mint,86);
   }
   c.restore();
-}
-function formBar(c,f,time){
-  const selected=tempestForm(f),left=formCooldown(f,time);
-  for(const form of tempestForms){
-    const x=(form.id-2)*146,on=form===selected;
-    const tint=form.id===1?form.core:form.arc;
-    c.save();c.translate(x,-137);
-    if(on){
-      c.fillStyle=form.halo+"46";c.fillRect(-68,-11,136,22);
-      line(c,-68,9,136,1-left/2,tint);
-    }
-    c.fillStyle=on?tint:"#0c1527";c.strokeStyle=tint;c.lineWidth=1;
-    c.beginPath();c.roundRect(-62,-9,20,18,4);c.fill();c.stroke();
-    text(c,String(form.id),-52,0,14,on?"#081423":tint);
-    const title=on&&left?form.name+" · "+left.toFixed(1)+"s":form.bonus;
-    label(c,title,11,0,14,on?form.core:"#c1cce0",102);
-    c.restore();
+  if(lit){
+    cutCorners(c,-48,-48,96,96,8);
+    c.strokeStyle=a.flash?"#fff1a7":mint;c.lineWidth=3;c.stroke();
   }
+  const w=a.key==="SHIFT"?78:66;
+  plaque(c,-w/2,42,w,26,10);
+  label(c,a.key,0,56,19,a.locked||waiting?"#b2b9bc":lit?mint:"#fff9ee",w-10);
+  c.restore();
+}
+function skillTip(c,a,y){
+  c.font="15px Georgia, serif";
+  const lines=[];
+  let current="";
+  for(const word of a.desc.split(" ")){
+    const next=current?current+" "+word:word;
+    if(c.measureText(next).width>452){lines.push(current);current=word}
+    else current=next;
+  }
+  lines.push(current);
+  const height=38+lines.length*19,top=y-height;
+  plaque(c,-240,top,480,height);
+  c.fillStyle="white";
+  lines.forEach((line,i)=>c.fillText(line,0,top+40+19*i));
+  label(c,a.name,0,top+17,17,gold);
 }
 function bar(c,h,w,height){
-  const f=h.player,k=kits[f.look.key],level=f.level||1,s=f.hero;
+  const f=h.player,hero=f.look.key,k=kits[hero],level=f.level||1,s=f.hero;
   if(!k||!s)return;
-  captainHud(c,h,w,height,portrait);
-  c.save();c.translate(w/2,height-16);
-  const scale=Math.min(1.22,w/(h.touch?1060:755),height/670);c.scale(scale,scale);
+  captainHud(c,h,w,height,portraitArt);
   const practice=h.lounge&&inPractice(f.x,f.y);
-  helm(c,practice);
+  const barScale=h.touch?1:.75;
+  const scale=Math.min(1.16,w/(w<650?735:h.touch?1340:900),height/865)*barScale;
+  const bottom=height-28*scale;
+  c.save();c.translate(w/2,bottom);c.scale(scale,scale);
   if(!practice){
     const thresholds=h.port?campaign.levels:xp;
-    const ratio=h.port?xpFill(f,h.time):level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
-    label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+thresholds[level],-182,-107,13,gold,108);
-    gauge(c,-117,-116,347,12,ratio);
+    const maxed=level>=thresholds.length;
+    const ratio=maxed?1:h.port?xpFill(f,h.time):
+      (s.xp-xp[level-1])/(xp[level]-xp[level-1]);
+    experienceBar(c,maxed?"MAX":s.xp+" / "+thresholds[level],ratio);
   }
-
-  const list=abilities(h);
-  for(const [index,a] of list.entries()){
-    const i=index-1; // Q/E/R keep their original art indices.
-    const x=(index-3)*82,y=-58,col=a.locked?dim:i<=1?k.color:i===2||i===3?gold:mint;
-    const dark=f.look.key==="king"&&!a.locked&&i>=0&&i<=4;
-    const tide=f.look.key==="king"&&(i===-1||i===3&&!a.locked);
-    skillTile(c,a,i,x,y,h,tide?"#24efdb":dark?"#ccd0f6":col);
-    if(a.timer){
-      c.fillStyle="#020611ed";c.beginPath();c.roundRect(x+2,y+9,29,20,5);c.fill();
-      label(c,a.timer,x+16,y+19,15,"#fff9e2",27);
-    }
-    if(a.bars)a.bars.forEach((v,j)=>line(c,x-24+j*25,y+25,22,v));
-    frame(c,x-30,-26,60,21,8);
-    label(c,a.recast||a.key,x,-15,13,a.on?mint:gold,55);
-    if(Math.abs(h.crosshair?.x-w/2-x*scale)<34*scale&&Math.abs(h.crosshair.y-height+16-y*scale)<31*scale){
-      panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
-    }
+  // The touchscreen has its own tappable skill buttons and movement controls.
+  if(h.touch){c.restore();return}
+  const y=practice?-61:-95;
+  const fade=c.createLinearGradient(-318,0,318,0);
+  for(const [at,col] of [[0,"#00000000"],[.11,"#020708d6"],[.89,"#020708d6"],[1,"#00000000"]])fade.addColorStop(at,col);
+  c.fillStyle=fade;c.fillRect(-318,y-45,636,113);
+  for(const d of [-1,1]){
+    c.save();c.translate(d*290,y+12);c.scale(d,1);
+    c.beginPath();c.moveTo(0,-29);c.quadraticCurveTo(10,-8,28,0);
+    c.quadraticCurveTo(10,8,0,29);c.lineTo(15,0);c.closePath();
+    c.strokeStyle="#af905c";c.lineWidth=1.2;c.fillStyle="#060b0f";c.fill();c.stroke();c.restore();
   }
-  if(practice)c.translate(0,26);
-  const primary=s.firestorm?"Inferno Burst":k.basic;
-  if(s.diveLeft)label(c,"SHADOWSTEP",0,-137,14,"#d1daff",455);
-  else if(s.stepLeft){
-    const elapsed=Math.max(0,h.time-f.heroAt);
-    const wait=Math.max(0,s.hook-elapsed),left=Math.max(0,s.stepLeft-elapsed);
-    const hint=wait?"TELEPORT IN "+wait.toFixed(1)+"s":"SHIFT AGAIN TO TELEPORT  ·  "+left.toFixed(1)+"s";
-    label(c,"IMMUNE  ·  "+hint,0,-137,14,"#d1daff",455);
+  let hover;
+  for(const [i,a] of abilities(h).slice(1,6).entries()){
+    const x=(i-2)*112;
+    skillTile(c,a,i,x,y,hero,k.color);
+    if(Math.abs((h.crosshair?.x-w/2)/scale-x)<49&&Math.abs((h.crosshair.y-bottom)/scale-y-9)<59)hover=a;
   }
-  else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
-  else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#58f5e9",455);
-  else if(s.bloodHits){
-    label(c,"BLOOD  AURA",-41,-137,14,mint);
-    for(let i=0;i<3;i++)gem(c,39+22*i,-137,6,i<s.bloodHits);
+  // Context-only feedback for passives and stance changes.
+  if(hover){
+    c.scale(1/barScale,1/barScale);
+    skillTip(c,hover,(y-58)*barScale);
+  }else if(s.blood||s.bloodHits||s.fury||formCooldown(f,h.time)>0){
+    const status=s.blood?"BLOOD AURA  "+s.blood.toFixed(1)+"s":s.bloodHits?"BLOOD AURA  "+s.bloodHits+"/3":
+      s.fury?"FURY  "+Math.floor(s.fury)+"/100":tempestForm(f).bonus;
+    plaque(c,-88,y-83,176,24);label(c,status,0,y-70,14,mint);
   }
-  else if(f.look.key==="wraith"){
-    const left=Math.max(0,s.deathless-(h.time-f.heroAt));
-    const fury=s.fury||0;
-    label(c,"FURY "+Math.floor(fury)+"/100",-182,-137,12,k.color,105);
-    c.fillStyle="#488874";c.fillRect(-130,-143,152,12);
-    c.fillStyle="#071e1c";c.fillRect(-129,-142,150,10);
-    c.fillStyle="#23ea97";c.fillRect(-129,-142,1.5*fury,10);
-    for(let i=1;i<10;i++){c.fillStyle="#00221f99";c.fillRect(-129+i*15,-142,1,10)}
-    const info=left?"DEATHLESS "+left.toFixed(1)+"s · "+s.souls+" SOULS":
-      s.slashes===2?"EMPOWERED SLASH":"SPECTRAL SLASH  "+(s.slashes||0)+"/3";
-    label(c,info,129,-137,13,left||s.slashes===2?k.color:gold,204);
-  }
-  else if(s.scope)label(c,"MIDNIGHT SALVO   ·   M1 × "+s.rounds+"   ·   "+s.scope.toFixed(1)+"s",0,-137,14,mint,455);
-  else if(s.wrath)label(c,(s.wrath>beamLive?"CHARGING":"THUNDER GOD’S WRATH")+"   ·   STEER WITH AIM",0,-137,14,mint,455);
-  else if(f.look.key==="jarl")formBar(c,f,h.time);
-  else label(c,"M1 "+primary+"    |    M2 "+k.secondary,0,-137,14,gold,455);
   c.restore();
 }
 function header(c,h,w){
   if(h.lounge){
-    if(!inPractice(h.player.x,h.player.y))nameplate(c,h,w,portrait,"LOBBY");
     if(h.player.drain>0)label(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",w/2,65,14,mint);
     return;
   }
   const mid=w/2,seconds=Math.max(0,Math.ceil(h.remaining||0));
-  const mode=h.port?(h.port.stage?"PvP":"RAID"):h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
-  nameplate(c,h,w,portrait,mode);
+  if(!h.port){
+    const mode=h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+    plaque(c,mid-42,10,84,29);label(c,mode,mid,25,18,seconds<=10?hot:gold);
+  }
   if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&!h.chest&&!h.player.drain){
     const chapter=chapters[Math.min(3,Math.max(0,Math.floor((300-seconds)/75)))];
     panel(c,mid-84,56,168,22,chapter.light,"#071522e6");
@@ -528,7 +531,6 @@ function intro(c,h,w,height){
   }
   c.restore();
 }
-// Open compass rose: stationary center, brass bezel and a red north needle.
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
   if(h.loading){muster(c,h,w,height,portrait);c.restore();return}
@@ -560,11 +562,12 @@ export function arenaHud(c,h,w,height){
     if(!h.touch){
       const y=musicPanelY(w,height);
       const over=h.crosshair.x>=12 && h.crosshair.x<=134 && h.crosshair.y>=y && h.crosshair.y<=y+32;
-      c.shadowColor=mint; c.shadowBlur=over?7:0;
-      panel(c,12,y,122,32);
-      icon(c,"music",29,y+16,20,h.musicMuted?dim:mint);
-      if(h.musicMuted)text(c,"╱",29,y+16,22,hot);
-      line(c,51,y+15,83,h.musicVolume);text(c,"●",51+83*h.musicVolume,y+16,14,mint);c.shadowBlur=0;
+      if(over){
+        panel(c,12,y,122,32);
+        icon(c,"music",29,y+16,20,h.musicMuted?dim:mint);
+        if(h.musicMuted)text(c,"╱",29,y+16,22,hot);
+        line(c,51,y+15,83,h.musicVolume);text(c,"●",51+83*h.musicVolume,y+16,14,mint);
+      }
     }
     if(h.board&&!h.chase){
       const x=w/2,y=height/2;

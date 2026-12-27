@@ -1,6 +1,6 @@
 import {fighterFX} from "./fighter-fx.js";
 import {sfx} from "./audio.js";
-import {abilities,skillArt} from "./hud.js";
+import {abilities,skillArt,skillSheetReady} from "./hud.js";
 import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
@@ -208,7 +208,7 @@ export function createShowcase(picker,lobby,calm,guide){
   document.addEventListener("visibilitychange",sync);
   still.addEventListener("change",sync);
   calm.addEventListener("change",sync);
-  stormIconsReady.then(()=>{if(f?.look.key==="jarl")paintSkills(f,details,guide)});
+  Promise.all([stormIconsReady,skillSheetReady]).then(()=>{if(f)paintSkills(f,details,guide)});
 
   // Prepare the selected rig first, including heroes normally loaded on demand.
   return {warmSelected(){

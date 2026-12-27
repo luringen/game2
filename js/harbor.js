@@ -1,5 +1,5 @@
 import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
-import {frame} from "./nautical-hud.js";
+import {frame,plaque} from "./nautical-hud.js";
 import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
@@ -114,15 +114,14 @@ export function portHud(c,h,w,height){
     caption(c,"Respawns end in  "+time,w/2,65,15,remaining<=10?"#7ffff6":"#ffe1a3");
   }
   const [,,width,ports,,depth,,world]=h.layout;
-  const big=h.chart,span=big?Math.min(w*.94,(height-118)*width/depth):Math.min(216,w*.215,height*.25);
+  const big=h.chart,span=big?Math.min(w*.94,(height-118)*width/depth):Math.min(213,w*.215,height*.214);
   const k=span/width,high=k*depth,x=big?(w-span)/2:w-span-27,y=big?(height-high)/2:23;
   c.save();c.translate(x,y);
   if(big)frame(c,-6,-6,span+12,high+42,13);
   else{
-    frame(c,-5,high+8,span+10,29,9);
-    // Rounded compass with room for all four corner spawns.
-    frame(c,-8,-8,span+16,high+16,span*.32);
-    c.save();c.beginPath();c.roundRect(0,0,span,high,span*.29);c.clip();
+    // Keep all four spawns inside the compass.
+    frame(c,-6,-6,span+12,high+12,span*.21);
+    c.save();c.beginPath();c.roundRect(0,0,span,high,span*.19);c.clip();
   }
   const preview=big&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
@@ -170,6 +169,17 @@ export function portHud(c,h,w,height){
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
   if(!big){
     c.restore();
+    if(!h.touch){
+      c.save();c.translate(span/2,high+34);const zoom=Math.min(1.12,span/184);
+      c.scale(zoom,zoom);
+      for(const [key,name,dx] of [["M","MAP",-53],["L","LOBBY",53]]){
+        plaque(c,dx-48,-14,96,28,12);
+        caption(c,key,dx-25,1,18,"#ffc46a");
+        c.fillStyle="#a88759";c.fillRect(dx-10,-9,1,18);
+        caption(c,name,dx+15,1,12,"#fff8e4");
+      }
+      c.restore();
+    }
     for(const [letter,u,v] of [["N",.5,0],["E",1,.5],["S",.5,1],["W",0,.5]]){
       const a=u*(span+10)-5,b=v*(high+10)-5;
       frame(c,a-10,b-10,20,20);caption(c,letter,a,b,12,"#f7d58d");
@@ -179,10 +189,6 @@ export function portHud(c,h,w,height){
     const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
       [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else caption(c,big?"1 Crew     3 Elite     5 Stronghold      ·      Walk through portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
-  if(!big&&!h.port.stage){
-    const camp=world.camps.find(({center:[a,b],size:[u,v]})=>Math.hypot((player.x-a)/u,(player.y-b)/v)<.52);
-    if(camp)caption(c,camp.name+"  /  "+(camp.kind==="boss"?"stronghold":camp.kind),span/2,high+54,15);
-  }
+  }else if(big)caption(c,"1 Crew     3 Elite     5 Stronghold      ·      Walk through portals",span/2,high+20,Math.min(15,span/30));
   c.restore();
 }

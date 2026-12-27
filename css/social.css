@@ -23,3 +23,9 @@ body #friends:hover,#social button:hover,body #friends.invited{color:#70fae7;bor
 #social input{flex:1;min-width:0;background:#010b11;color:white}
 @media(max-width:740px){body #friends{top:60px;right:10px;font-size:12px;padding:6px 10px}}
 @media(max-width:480px){body #friends{top:auto;bottom:60px}}
+@media(max-width:740px) {
+  body.touch-mode #friends {top:12px;bottom:auto;font-size:11px;max-width:155px}
+}
+@media(max-width:520px) {
+  body.touch-mode #friends {top:136px;right:6px;max-width:38vw;padding:6px 4px;font-size:10px}
+}

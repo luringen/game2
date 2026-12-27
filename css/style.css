@@ -212,6 +212,15 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
 #touch .action:has(b:not(:empty)) svg {opacity:.18;}
 #touch .action i {position:absolute;bottom:10%;width:30%;height:3px;left:18%;background:linear-gradient(90deg,#6fffe0 var(--fill),#435361 0);}
 #touch .action i+i {left:52%;}
+#touch .action canvas,#touch .painted svg,#touch .action:not(.charges) i {display:none}
+#touch .painted {border-radius:18%;border-color:#e4c48a;box-shadow:0 2px 6px #000b}
+#touch .painted canvas {display:block;width:94%;height:94%;position:absolute;border-radius:16%;pointer-events:none}
+#touch .painted.cooling canvas {opacity:.35}
+#touch .painted small,#touch .painted b {position:absolute;background:#030708ed;color:#fff4dc;border-radius:4px;padding:1px 3px}
+#touch .painted small {bottom:-5px}
+#touch .painted b {top:2px;right:2px}
+#touch .painted b:empty {display:none}
+#touch .painted i {bottom:18%}
 #touch .dash,#touch .blade {right:calc(var(--edge) + var(--stick) + 7px);}
 #touch .dash {bottom:calc(var(--base) + var(--gap));padding-bottom:6px;}
 #touch .hook,#touch .bomb,#touch .wall {bottom:calc(var(--base) + var(--gap)*2);}
@@ -240,6 +249,17 @@ button:disabled { opacity: 0.55; cursor: wait; transform: none; }
   #touch .toolbar{top:50px;} #touch .toolbar button{padding:3px;}
 }
 @media(max-width:520px){#touch .toolbar{top:92px;right:6px;}#touch .sound{top:130px;}}
+#touch.campaign {--map-space:calc(min(21.5vw,21.4vh,213px) + 52px)}
+#touch.campaign .toolbar,#touch.campaign .sound {right:var(--map-space)}
+#touch.campaign .toolbar {top:10px}
+#touch.campaign .sound {top:48px}
+#touch.campaign [data-ui="full"] {left:auto;right:calc(var(--map-space) + 148px);top:10px}
+@media(max-width:649px) {
+  #touch {--base:max(34px,env(safe-area-inset-bottom))}
+  #touch.campaign .toolbar {top:var(--map-space);right:8px}
+  #touch.campaign [data-ui="full"] {top:calc(var(--map-space) + 40px);right:8px}
+  #touch.campaign .sound {top:calc(var(--map-space) + 40px);right:54px}
+}
 .touch-mode #chat { top: 14px; left: 50%; transform: translateX(-50%); height: fit-content; }
 .touch-mode #chat input { font-size: 16px; }
 .touch-mode #lobby { overscroll-behavior: contain; }
@@ -397,7 +417,6 @@ dialog::backdrop{background:#02101de0}
 #records progress{accent-color:#58ffda;width:100%;display:block}
 #records p,#records small{color:#acd3df;max-width:62ch}
 #rank-result{padding:9px 14px;background:#061426ed;border-radius:12px;font-weight:bold}
-.touch-mode #stats{left:max(54px,calc(env(safe-area-inset-left) + 48px));font-size:13px}
 @media(max-width:540px){#victory-actions{gap:4px}#rank-result{font-size:12px;padding:6px}}
 
 #harbor{width:min(94vw,540px);max-height:92dvh;overflow:auto;padding:clamp(12px,3vw,24px);background:linear-gradient(150deg,#0c2838,#04111e);color:#effcff;border:1px solid #43bba9;border-radius:22px;box-shadow:0 20px 70px #0009}
@@ -415,7 +434,6 @@ dialog::backdrop{background:#02101de0}
 #harbor output:not(:empty){display:block;color:#ffca88;margin-bottom:12px}
 
 #outfit{top:100px;font-size:14px}
-.touch-mode #outfit{left:max(54px,calc(env(safe-area-inset-left) + 48px));font-size:13px}
 #records{overflow:auto;overscroll-behavior:contain}
 #records td:first-child{position:sticky;left:0}
 body:has(#lobby:not(.hidden)) #touch{visibility:hidden}

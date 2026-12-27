@@ -63,69 +63,132 @@ function coins(c,x,y){
   }
   c.restore();
 }
-export function captainHud(c,h,w,height,portrait){
-  const f=h.player,s=f.hero,mine=h.port?.ships.find(row=>row.id===f.id);
-  const scale=Math.min(h.lounge?1:1.13,w/1110,Math.max(.63,height/710));
-  c.save();c.translate(h.touch&&h.lounge?46:8,6);
-  c.scale(Math.max(.56,scale),Math.max(.56,scale));
-  const short=w<650;
-  if(short&&!h.lounge)c.translate(0,84);
-  const width=short?300:380;
-  frame(c,45,24,width-32,40,18);
-  text(c,"Lv "+(f.level||1),123,44,16,gold,48);
-  const cap=s.cap||100;
-  gauge(c,156,32,width-154,24,f.hp/cap,f.hp/cap<.35,h.port?trailHp(f,f.hp,h.time)/cap:undefined);
-  c.shadowBlur=3;c.shadowColor="#000";
-  text(c,f.hp+" / "+cap+(f.shield?"  +"+f.shield:""),(width+158)/2,45,16,ivory,width-162);
-  c.shadowBlur=0;
-  let y=120;
-  if(mine){
-    const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>=campaign.satchel.fullGold;
-    const buffs=[];
-    if(heavy)buffs.push(["HEAVY BAG","−"+Math.round((1-campaign.satchel.moveFactor)*100)+"% SPEED"]);
-    if(mine.speed>0)buffs.push(["SPEED","+20%    "+mine.speed.toFixed(1)+"s"]);
-    const rows=[["BANK",f.objective+" / "+h.layout[7].rules.goal],["BAG",bag.value+" gold   "+mine.gems+" ♦"],...buffs];
-    frame(c,79,69,219,rows.length*25+9,13);
-    rows.forEach(([title,value],i)=>{
-      const v=86+i*25;
-      if(!i)coins(c,101,v);else text(c,i===1?"◈":"◆",101,v,17,i===1?mint:gold);
-      c.textAlign="left";text(c,title,119,v,13,gold,76);
-      c.textAlign="right";text(c,value,283,v,i===1?15+bag.pulse*2:14,i===1?mint:ivory,90);
-      c.textAlign="center";
-      if(i){c.fillStyle="#a9c5ad32";c.fillRect(96,v-13,184,1)}
-    });
-    // Brass pendant below the portrait.
-    c.save();c.translate(49,121);c.lineWidth=2.6;c.lineCap="round";
-    c.strokeStyle=gradient(c,-20,38,brass);
-    c.beginPath();c.arc(0,-14,4,0,Math.PI*2);c.moveTo(0,-10);c.lineTo(0,14);
-    c.moveTo(-8,-5);c.lineTo(8,-5);c.moveTo(-14,3);c.quadraticCurveTo(0,24,14,3);
-    c.lineTo(8,5);c.moveTo(-14,3);c.lineTo(-8,5);c.stroke();c.restore();
-    y=Math.max(150,92+rows.length*25);
-  }else if(!h.lounge&&!h.chase){
-    frame(c,88,68,200,27);
-    text(c,score(f,h.mode),188,82,13,mint,180);
+// The last path is also the clip for the art and cooldown sweep.
+export function cutCorners(c,x,y,w,h,r){
+  c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.lineTo(x+w,y+r);
+  c.lineTo(x+w,y+h-r);c.lineTo(x+w-r,y+h);c.lineTo(x+r,y+h);
+  c.lineTo(x,y+h-r);c.lineTo(x,y+r);c.closePath();
+}
+export function plaque(c,x,y,w,h,r=8){
+  cutCorners(c,x,y,w,h,r);
+  c.fillStyle=gradient(c,y,h,["#1b2625","#030b0de8","#061114f5"]);c.fill();
+  c.lineWidth=5;c.strokeStyle="#020505e6";c.stroke();
+  c.lineWidth=1.6;c.strokeStyle=gradient(c,y,h,brass);c.stroke();
+  cutCorners(c,x+2,y+2,w-4,h-4,r-1);
+  c.strokeStyle="#76928b52";c.lineWidth=.85;c.stroke();
+}
+export function experienceBar(c,value,fraction){
+  plaque(c,-274,-12,548,24,11);
+  for(const d of [-1,1])gem(c,d*273,0,3,false);
+  text(c,"XP",-238,1,17,gold);
+  text(c,value,-174,1,17,ivory,84);
+  const x=-120,w=358;
+  box(c,x-1,-6,w+2,13,7,"#685479");
+  box(c,x,-5,w,11,6,"#080610");
+  if(fraction>0)box(c,x+2,-4,(w-4)*Math.min(1,fraction),9,5,
+    gradient(c,-4,9,["#7b29d7","#e8bcff","#be63ff","#8f2af8","#6423ba"]));
+}
+
+function ribbon(c,x,y,w,h){
+  const g=c.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,"#040908fa");g.addColorStop(.84,"#040909ec");g.addColorStop(1,"#05070500");
+  c.fillStyle=g;c.fillRect(x,y,w,h);
+  const trim=c.createLinearGradient(x,0,x+w,0);
+  trim.addColorStop(0,"#795835");trim.addColorStop(.34,"#e7c585");
+  trim.addColorStop(.77,"#826744");trim.addColorStop(1,"#82674400");
+  c.fillStyle=trim;c.fillRect(x,y,w,1.4);c.fillRect(x,y+h-1.4,w,1.4);
+}
+function bust(c,r,x,y,art,small=false){
+  const w=small?80:124,h=small?49:111,size=small?63:101;
+  c.save();c.translate(x,y);
+  const diamond=small?[[0,24],[20,0],[60,0],[80,24],[60,49],[20,49]]:
+    [[0,54],[46,5],[62,0],[78,5],[124,54],[92,93],[62,111],[32,93]];
+  c.beginPath();
+  for(const [u,v] of diamond)c.lineTo(u-w/2,v-h/2);
+  c.closePath();
+  c.fillStyle=gradient(c,-h/2,h,["#01070b","#0e2429","#092834"]);c.fill();
+  c.lineJoin="round";c.strokeStyle="#020404";c.lineWidth=8;c.stroke();
+  c.strokeStyle=gradient(c,-h/2,h,brass);c.lineWidth=3.5;c.stroke();
+  c.save();c.clip();c.drawImage(art(r),-size/2,small?-32:-48,size,size);c.restore();
+  c.strokeStyle="#080d10";c.lineWidth=1.7;c.stroke();
+  for(const d of [-1,1]){
+    c.fillStyle="#34e5d5";c.beginPath();c.moveTo(d*w/2,0);
+    c.lineTo(d*(w/2-9),-2);c.lineTo(d*(w/2-9),2);c.fill();
   }
-  medal(c,f,47,47,90,portrait);
-  if(h.lounge)y=short?192:130;
-  const rows=h.rows.filter(r=>!r.isPlayer&&(!h.lounge||f.party?.includes(r.id)));
-  if(!h.chase)for(const r of rows.slice(0,3)){
-    frame(c,32,y,207,56,26);
-    medal(c,r,36,y+28,61,portrait);
-    const rival=h.mode==="dm"&&f.nemeses?.includes(r.id);
-    const color=r.team==="blue"?"#87ccff":r.team==="red"||rival?"#ff8b79":gold;
-    c.textAlign="left";text(c,(r.bounty&&!h.lounge?"♛ ":"")+r.name,73,y+17,15,color,94);
-    c.textAlign="right";text(c,"Lv "+r.level,218,y+17,13,gold);
+  c.restore();
+}
+function health(c,ratio,trail){
+  c.save();c.translate(149,47);c.transform(1,0,-.83,1,0,0);
+  // Align the slanted ends of the bar with the edge of the portrait.
+  plaque(c,0,0,269,29,2);
+  c.fillStyle="#173636";c.fillRect(4,4,261,21);
+  c.fillStyle="#00090d";c.fillRect(5,5,259,19);
+  if(trail>ratio){c.fillStyle="#bc6030";c.fillRect(5,5,259*trail,19)}
+  c.fillStyle=gradient(c,5,19,ratio<.35?["#841833","#ff8466","#d32233","#8a1429"]:
+    ["#007b72","#46ffcc","#00cca5","#04d3b6","#006355"]);
+  if(ratio>0)c.fillRect(5,5,259*Math.min(1,ratio),19);
+  c.restore();
+}
+function purse(c,x,y){
+  c.save();c.translate(x,y);c.fillStyle=gradient(c,-13,25,["#bc773e","#623018","#cc8043","#6c351d","#381a11"]);
+  c.strokeStyle="#321b0d";c.lineWidth=1.6;
+  c.beginPath();c.moveTo(-4,-6);c.lineTo(-8,-12);c.lineTo(0,-10);c.lineTo(7,-13);c.lineTo(4,-6);
+  c.bezierCurveTo(19,11,7,13,0,13);c.bezierCurveTo(-15,13,-13,4,-4,-6);c.fill();c.stroke();
+  c.fillStyle=gold;c.fillRect(-5,-6,10,2);c.restore();
+}
+export function captainHud(c,h,w,height,art){
+  const f=h.player,s=f.hero,mine=h.port?.ships.find(row=>row.id===f.id);
+  const scale=Math.min(1.12,w/(w<650?755:980),height/850);
+  const cap=s.cap||100,goal=h.port&&h.layout[7].rules.goal;
+  c.save();c.translate(h.touch&&h.lounge?46:10,6);c.scale(scale,scale);
+  ribbon(c,59,7,356,49);
+  if(mine){
+    ribbon(c,82,70,332,78);
+    const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>=campaign.satchel.fullGold;
+    coins(c,138,97);purse(c,138,130);
+    c.textAlign="left";
+    text(c,"BANK",161,98,16);text(c,"BAG",161,131,16);
     c.textAlign="center";
-    c.fillStyle="#86bcbc44";c.fillRect(73,y+27,147,1);
+    text(c,f.objective+" / "+goal,281,98,17);
+    text(c,bag.value+" GOLD",281,131,16+bag.pulse*2,heavy?"#ffb273":ivory,100);
+    c.fillStyle="#b3977459";c.fillRect(123,113,204,1);
+    // Keep temporary bonuses and carried gems out of the way when empty.
+    if(mine.gems)text(c,"♦ "+mine.gems,352,130,16,mint);
+    if(mine.speed>0||heavy){
+      const bonus=mine.speed>0?"↑ "+mine.speed.toFixed(1)+"s":"−"+Math.round((1-campaign.satchel.moveFactor)*100)+"%";
+      text(c,bonus,355,98,15,mine.speed>0?mint:gold);
+    }
+  }else if(!h.lounge){
+    ribbon(c,83,74,242,30);
+    text(c,score(f,h.mode),201,90,14,ivory,177);
+  }
+  health(c,f.hp/cap,h.port?trailHp(f,f.hp,h.time)/cap:f.hp/cap);
+  c.textAlign="left";
+  text(c,"LV "+(f.level||1),134,28,18,gold,57);
+  text(c,f.name.toUpperCase(),200,28,19,ivory,156);
+  c.textAlign="center";
+  c.shadowBlur=3;c.shadowColor="#000";
+  text(c,f.hp+" / "+cap+(f.shield?"  +"+f.shield:""),268,63,18,"white",231);
+  c.shadowBlur=0;
+  bust(c,f,64,57,art);
+  let y=mine?187:h.lounge?Math.max(159,55/scale+94):143;
+  for(const r of h.rows.filter(r=>!r.isPlayer&&(!h.lounge||f.party?.includes(r.id))).slice(0,3)){
+    ribbon(c,58,y-21,324,41);
+    bust(c,r,59,y,art,true);
+    const rival=h.mode==="dm"&&f.nemeses?.includes(r.id);
+    const color=r.team==="blue"?"#87ccff":r.team==="red"||rival?"#ff8b79":ivory;
+    c.textAlign="left";text(c,(r.bounty&&!h.lounge?"♛ ":"")+r.name.toUpperCase(),109,y,15,color,92);
+    c.textAlign="center";
     if(h.lounge){
       const cap=r.hero?.cap||100;
-      gauge(c,73,y+31,145,17,r.hp/cap);
-      text(c,r.hp+" / "+cap,145,y+40,13);
+      gauge(c,212,y-9,110,18,r.hp/cap);
+      text(c,r.hp+" / "+cap,267,y+1,13);
     }else if(h.port){
-      coins(c,83,y+40);text(c,"BANK",117,y+41,13,gold);
-      text(c,r.objective+" / "+h.layout[7].rules.goal,184,y+41,14);
-    }else text(c,rival?"NEMESIS   ·   "+r.frags+" KILLS":score(r,h.mode),145,y+41,13,rival?color:mint,146);
-    y+=66;
+      text(c,"LV "+r.level,224,y,14,ivory,39);
+      coins(c,259,y);
+      text(c,r.objective+" / "+goal,305,y,15,ivory,64);
+    }else text(c,rival?"NEMESIS   ·   "+r.frags+" KILLS":score(r,h.mode),270,y,14,color,132);
+    y+=60;
   }
   c.restore();
 }
@@ -133,24 +196,6 @@ function score(r,mode){
   if(mode==="hill")return Math.floor(r.objective)+" POINTS";
   if(mode==="ctf")return (r.team||"").toUpperCase()+"   ·   "+r.objective+" CAPS";
   return r.frags+" KILLS   ·   "+r.deaths+" DEATHS";
-}
-export function nameplate(c,h,w,portrait,mode){
-  c.save();c.translate(w/2,30);
-  const scale=Math.min(1.1,Math.max(w<650&&!h.lounge ? .6 : .42,w/1300));c.scale(scale,scale);
-  wings(c,0,0,300,.88);frame(c,-146,-20,292,40);
-  medal(c,h.player,-123,0,31,portrait);
-  text(c,h.player.name,-49,1,16,mint,105);
-  c.fillStyle="#beaa7f";c.fillRect(15,-10,1,20);
-  const urgent=!h.port&&!h.lounge&&h.remaining<=10;
-  text(c,mode,78,1,21,urgent?"#ff856a":mint,106);
-  c.restore();
-}
-export function helm(c,practice){
-  wings(c,0,-56,595,1.08);wings(c,0,-25,580,.96);
-  frame(c,-299,-103,598,114,52);
-  frame(c,-245,practice?-128:-154,490,35,16);
-  if(!practice)frame(c,-251,-123,502,26);
-  gem(c,0,3,6,false);
 }
 export function muster(c,h,w,height,portrait){
   const job=h.loading;

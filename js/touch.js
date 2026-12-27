@@ -1,4 +1,4 @@
-import {abilities,icons} from "./hud.js";
+import {abilities,icons,paintedSkill,skillSheetReady} from "./hud.js";
 import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 const svg=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`;
 import { sfx } from "./audio.js";
@@ -54,7 +54,7 @@ export function installTouch(input, game, openChat) {
     <div class="stick move"><span>MOVE</span></div>
     <div class="stick aim"><span>AIM</span></div>
     ${["dash","blade","hook","wall","bomb","hand","boots","heal","golden","blast","pierce"].map(id=>
-      `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<b></b><small></small>${id==="dash"?"<i></i><i></i>":""}</button>`).join("")}
+      `<button hidden class="action ${id}" data-id="${id}" aria-label="${id}">${svg(id)}<canvas width="112" height="112"></canvas><b></b><small></small>${id==="dash"||id==="wall"?"<i></i><i></i>":""}</button>`).join("")}
     <button class="use" data-action="KeyE" hidden></button>
     <div class="loadout forms" hidden>
       ${tempestForms.map(form=>`<button data-action="Digit${form.id}" style="color:${form.arc}"
@@ -72,6 +72,7 @@ export function installTouch(input, game, openChat) {
   const mute = find('[data-ui="mute"]');
   const score = find('[data-ui="board"]');
   const buttons = [...panel.querySelectorAll(".action")];
+  skillSheetReady.then(()=>{for(const b of buttons)delete b.dataset.art});
   let lastAim=-Infinity;
   const lastAction=new WeakMap();
   const owners = new Map();
@@ -204,6 +205,7 @@ export function installTouch(input, game, openChat) {
     panel.hidden=!!(hud.chatOpen||hud.frozen);
     if(panel.hidden){ reset(); return; }
     const f=hud.player;
+    panel.classList.toggle("campaign",!!hud.port);
     label(mute,sfx.musicMuted ? "Unmute" : "Mute");
     score.hidden=hud.chase;
     label(score,hud.lounge?"Ranks":board?"Close":"Scores");
@@ -216,19 +218,23 @@ export function installTouch(input, game, openChat) {
       const a=list.find(v=>v.id===b.dataset.id);
       if(b.hidden!==!a)b.hidden=!a;
       if(!a)continue;
-      if(b.dataset.action!==a.action||b.dataset.art!==(a.icon||"")){
-        b.dataset.art=a.icon||"";
+      const art=f.look.key+":"+a.icon;
+      if(b.dataset.action!==a.action||b.dataset.art!==art){
+        b.dataset.art=art;
         b.dataset.action=a.action;
         b.querySelector("path").setAttribute("d",icons[a.icon||a.id]);
+        const ctx=b.querySelector("canvas").getContext("2d");
+        b.classList.toggle("painted",paintedSkill(ctx,f.look.key,list.indexOf(a)-1,0,0,112));
         b.setAttribute("aria-label",a.name||a.id);
       }
       b.classList.toggle("special",a.key==="E");
-      b.classList.toggle("cooling",!!a.cd);
+      b.classList.toggle("cooling",!!a.cd||!!a.locked);
       b.classList.toggle("live",!!a.on);
       b.classList.toggle("flash",a.flash);
+      b.classList.toggle("charges",!!a.bars);
       b.style.setProperty("--charge",Math.round(a.fill*360)+"deg");
-      label(b.querySelector("b"),a.timer);
-      label(b.querySelector("small"),a.recast||("QER".includes(a.key)?a.key:a.name));
+      label(b.querySelector("b"),a.timer||(a.locked?"—":""));
+      label(b.querySelector("small"),a.recast||(b.classList.contains("painted")?a.key:a.name));
 
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }

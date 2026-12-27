@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+
+// The HUD imports the browser renderer. Stub its loaders and read the actual
+// dimensions from the PNG header to check the atlas without decoding it.
+const png=readFileSync(new URL("../img/hud/abilities.png",import.meta.url));
+globalThis.location={search:""};
+globalThis.fetch=async()=>({json:async()=>({})});
+globalThis.Audio=globalThis.DOMMatrix=class {};
+globalThis.Image=class {
+  naturalWidth=png.readUInt32BE(16);
+  naturalHeight=png.readUInt32BE(20);
+  complete=true;
+  addEventListener(){}
+  async decode(){}
+};
+globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){} addPath(){}};
+const {abilities,paintedSkill}=await import("../js/hud.js");
+const cells=new Set();
+const pen={drawImage(img,x,y,w,h){
+  assert.ok(x>=0&&y>=0&&x+w<=img.naturalWidth&&y+h<=img.naturalHeight);
+  assert.ok(w>=200&&Math.abs(w-h)<2);
+  cells.add(x+","+y);
+}};
+function state(key,extra={}){
+  const hero={cds:[0,0,0,0],buff:[0,0,0,0],...extra};
+  return {time:10,player:{look:{key},level:8,hero,heroAt:10,grappleCd:hero.hook||0}};
+}
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const captains=[...html.matchAll(/data-pirate="(\w+)"/g)].map(m=>m[1]);
+assert.ok(captains.length);
+for(const key of captains){
+  const list=abilities(state(key));
+  assert.deepEqual(list.map(a=>a.key),["M1","Q","E","R","M2","SHIFT","SPACE"]);
+  list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i>=1&&i<=5));
+}
+assert.equal(cells.size,captains.length*5);
+
+const storm=state("jarl",{cds:[0,2,0,6],thunder:1,sniper:3});
+storm.time+=.75;
+assert.deepEqual(abilities(storm).slice(1,5).map(a=>a.timer),[2,"0.3",6,3]);
+storm.time+=.25;
+assert.equal(abilities(storm)[2].flash,true);
+assert.equal(abilities(storm)[2].timer,"");
+const rush=state("rift",{rushes:[1,3],hook:1});
+assert.deepEqual(abilities(rush)[5].bars,[.5,0]);
+rush.time+=1;
+rush.player.grappleCd=0;
+const shift=abilities(rush)[5];
+assert.deepEqual(shift.bars,[1,0]);
+assert.equal(shift.cd,0);
+assert.equal(shift.flash,true);
+const inferna=abilities(state("ember",{firestorm:5,cds:[0,0,0,38]}));
+assert.equal(inferna[3].on,true);
+assert.equal(inferna[4].locked,true);
+const clone=abilities(state("rogue",{double:[0,0,0,4],cds:[0,0,12,0]}))[2];
+assert.equal(clone.cd,0);
+assert.equal(clone.recast,"RETURN");

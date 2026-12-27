@@ -228,7 +228,7 @@ body > .hatch {
 @keyframes seal-flash {0%,100%{opacity:0} 48%{opacity:1}}
 /* Match the canvas vitals in the top left. */
 body #stats,body #outfit {
-  top:clamp(50px,7vw,76px);left:clamp(79.2px,11.111vw,120px);
+  top:calc(12px + min(8.7vw,10vh,95px));left:clamp(79.2px,11.111vw,120px);
   width:clamp(93px,13.05vw,141px);height:clamp(24px,3.15vw,34px);
   padding:0;margin:0;color:#fffbef;background:linear-gradient(#121a22ee,#030813eb);
   border:1px solid #bb9457;border-radius:8px;
@@ -238,10 +238,10 @@ body #stats,body #outfit {
 body #outfit {left:clamp(183px,25.65vw,277px)}
 body #outfit::before {content:"\21C4";color:#ffda80;margin-right:.45em}
 body :is(#outfit,#stats):enabled:hover {color:#ffe59c;border-color:#ffe3a2;background:#163038}
-body.touch-mode :is(#stats,#outfit) {translate:46px 0}
+body.touch-mode :is(#stats,#outfit) {translate:36px 0}
+@media(max-width:649px) {
+  body :is(#stats,#outfit) {top:min(11.9vw + 10px,10vh + 12px);font-size:10px;white-space:nowrap}
+}
 @media(max-width:335px) {
   body.touch-mode :is(#stats,#outfit) {translate:22px 0}
-}
-@media(max-width:649px) {
-  body #stats,body #outfit {top:78px}
 }
