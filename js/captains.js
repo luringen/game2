@@ -30,6 +30,7 @@ out vec2 tex;
 out vec3 world;
 out vec3 rest;
 uniform float handJoint;
+uniform vec2 stormHands;
 uniform vec2 tideJoints;
 out float tideWeight;
 ${fire?"uniform vec4 gloveBones;":""}
@@ -42,6 +43,9 @@ void main(){
   rest=position/16384.;
   tideWeight=storm.y==-2.?dot(weight,step(vec4(tideJoints.x),bone)*step(bone,vec4(tideJoints.y))):0.;
   handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
+  if(storm.y==1.){
+    handWeight=dot(weight,vec4(equal(bone,vec4(stormHands.x)))+vec4(equal(bone,vec4(stormHands.y))));
+  }
   ${fire?`// Bind the mask to the same weighted joints as the mesh.
   vec4 left=step(gloveBones.x,bone)*step(bone,vec4(gloveBones.y));
   vec4 right=step(gloveBones.z,bone)*step(bone,vec4(gloveBones.w));
@@ -161,15 +165,30 @@ void main(){
     float flesh=smoothstep(.008,.102,base.r-base.g)*(1.-smoothstep(.02,.18,rm.y))
                *smoothstep(.025,.24,z)*(1.-smoothstep(.0,.126,base.b-base.r));
     float steel=smoothstep(.10,.43,rm.y)*smoothstep(.028,.24,value);
+    // The hem and fingers overlap in bind space and use the same purple
+    // pigment. Keep the hand islands, belt and knee stones out of the repair.
+    float hem=smoothstep(-.475,-.43,z)*(1.-smoothstep(.012,.065,z))
+              *(1.-smoothstep(.08,.38,handWeight));
+    float fabric=hem*(1.-steel);
+    float bolt=fabric*smoothstep(.18,.36,base.b-base.g);
+    // Discard the painted highlight as well as emission. Keep the sculpted
+    // drape, seams and normal map, matching the neighbouring cloth's value.
+    float dye=mix(value,.10+.012*sin(31.*rest.x+14.*rest.y),bolt);
+    float fold=.77+.23*smoothstep(.014,.145,dye);
+    vec3 navy=vec3(7.,16.,26.)/255.*(.68+3.26*min(.32,dye))*fold;
+    vec3 pewter=vec3(100.,116.,139.)/255.;
+    // Keep broad highlights on the bevels, with fine grain in texture space.
+    float grain=sin(tex.y*2690.+sin(84.*tex.x))*(1.-smoothstep(.00025,.0013,fwidth(tex.y)));
+    float recess=.78+.22*smoothstep(.15,.43,value);
+    vec3 silver=pewter*(.20+1.16*value+.11*glint+.078*rim+.021*grain)*recess;
+    vec3 silverHair=vec3(176.,185.,201.)/255.*value*1.16;
     float diffuse=.57+.55*smoothstep(-.76,.86,key);
-    vec3 navy=portrait?vec3(.014,.029,.056)+value*vec3(.18,.36,.66)
-                     :vec3(.008,.016,.041)+value*vec3(.14,.36,.91);
-    vec3 silver=vec3(.71,.86,1.)*(.018+value*.93+.36*glint+.13*rim);
-    if(portrait)silver=vec3(.61,.79,1.)*(.04+value*.84+.19*glint+.09*rim);
+    float armor=(1.-flesh)*(1.-hair);
+    rm.x=mix(rm.x,mix(.84,.71,steel),armor);
+    rm.y=mix(rm.y,.51*steel,armor);
     lit=mix(navy,silver,steel)*diffuse;
     lit=mix(lit,base*(portrait?vec3(.92,.90,.80):vec3(.95,.90,.86))*diffuse,flesh);
-    vec3 strands=portrait?vec3(.84,.92,1.)*value*(.68+.415*diffuse)+.03*glint
-                         :vec3(.89,.95,1.)*value*(.81+.50*diffuse)+.06*glint;
+    vec3 strands=silverHair*(.65+.44*diffuse)+.025*glint;
     lit=mix(lit,strands,hair);
     float fresnel=rim*(.65+.35*N.y);
     if(stormField){
@@ -183,24 +202,24 @@ void main(){
       float den=nh*nh*(a2-1.)+1.;
       float disc=a2/(3.14159*den*den);
       float vis=.25/(mix(nv,1.,k)*mix(max(0.,nl),1.,k));
-      vec3 F0=mix(vec3(.032),vec3(.35,.39,.45),steel);
+      vec3 F0=mix(vec3(.032),vec3(.23,.26,.31),steel);
       vec3 F=F0+(1.-F0)*pow(1.-dot(V,H),5.);
-      vec3 mat=mix(navy,vec3(.72,.83,.94)*(.083+.9*value),steel);
+      vec3 mat=mix(navy,silver,steel);
       mat=mix(mat,base*vec3(1.,.94,.89),flesh);
-      mat=mix(mat,vec3(.9,.95,1.)*value,hair);
+      mat=mix(mat,silverHair,hair);
       float ao=.81+.12*smoothstep(-.86,.24,z)+.07*smoothstep(-.54,.07,N.y);
       vec3 fill=vec3(.56,.64,.76)+vec3(.13,.092,.057)*max(0.,-N.y);
       lit=mat*ao*(fill+vec3(.81,.72,.59)*smoothstep(-.44,.88,nl));
       lit+=min(vec3(.23),F*disc*vis*max(0.,nl))*(1.-hair*.75);
-      lit+=fresnel*vec3(.11,.23,.34)*(.52+.3*steel+.18*light.y);
-    }else lit+=vec3(.06,.21,.53)*fresnel*(.66+.48*steel+.5*light.y);
+      lit+=fresnel*mix(vec3(.11,.23,.34),vec3(.105,.17,.24),armor)*(.52+.3*steel+.18*light.y);
+    }else lit+=mix(vec3(.06,.21,.53),vec3(.09,.15,.25),armor)*fresnel*(.66+.48*steel+.5*light.y);
     float ink=smoothstep(.23,.51,base.b-base.g)*smoothstep(.36,.78,base.b);
     float crystal=smoothstep(.36,.76,base.b)*smoothstep(.18,.50,base.r-base.g);
     // Narrow sockets in the original head mesh. A broader blue penumbra
     // falls across the lids, but stops before the silver fringe.
     vec3 socket=(vec3(x,rest.y,z-.34*(x-.033))-vec3(.033,-.143,.805))/vec3(.023,.017,.009);
     float eyes=exp(-dot(socket,socket));
-    float rune=max(ink,crystal);
+    float rune=max(ink,crystal)*(1.-hem);
     float curl=sin(19.*rest.y+t*2.7+sin(25.*z-4.1*t));
     float flow=.5+.5*cos(30.*x-19.*z-5.3*t+curl);
     float pulse=.85+.14*sin(4.5*t-7.*z)+.58*light.y;
@@ -208,7 +227,7 @@ void main(){
     lit=mix(lit,navy*.46,rune);
     lit+=rune*(stormField?.41:portrait?.69:1.)*(charge*(.86+.68*flow)+vec3(.62,.85,1.)*base.g*base.g)*pulse;
     lit+=eyes*vec3(.04,1.22,3.8)*pulse+sqrt(eyes)*vec3(0.,.16,.65);
-    lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x);
+    lit+=vec3(.012,.10,.41)*rim*(.28+flow*.67)*smoothstep(.26,.45,x)*(1.-hem);
     // A band of ionised edge light races from the boots to the guards.
     if(stormRush>0.){
       float spark=pow(.5+.5*cos(z*12.-t*18.+1.8*curl),4.);
@@ -478,6 +497,9 @@ export async function makeCaptain(hero,game){
   gl.useProgram(program);
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
+  if(hero==="tempest"){
+    gl.uniform2f(gl.getUniformLocation(program,"stormHands"),keys.indexOf("LeftHand"),keys.indexOf("RightHand"));
+  }
   const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
   const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
   if(profile.pistol){
