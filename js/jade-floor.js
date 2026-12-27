@@ -1,4 +1,4 @@
-import {courtAspect,courtSpan,wildSpan,cutSpan,yardSpan} from "./paving.js";
+import {courtAspect,courtSpan,forestLayer,cutSpan,yardSpan} from "./paving.js";
 
 export const jadeFloor=`
 uniform highp sampler2DArray paving,causeway;
@@ -124,6 +124,22 @@ vec3 currents(vec2 q,float r,float aa){
   return jade*envelope*(line*.094+.048*whorl*exp(-abs(d)*.48))*(.36+mist);
 }
 
+// Vary the isolated leaf and shale motifs per cell. Only their cut-outs
+// are used, so each tile can turn independently of the continuous moss.
+void scatterBed(float layer,vec2 p,vec2 dx,vec2 dy,float strength,vec3 tint,
+                inout vec3 bed,inout vec4 relief){
+  vec2 seed=fract(sin(floor(p)*vec2(57.23,31.71)+floor(p.yx)*17.2)*2783.3);
+  vec2 flip=step(vec2(.5),seed)*2.-1.;
+  vec2 uv=(fract(p)-.5)*flip+.5;
+  vec4 pigment=textureGrad(paving,vec3(uv,layer),dx*flip,dy*flip);
+  if(pigment.a<.004)return;
+  vec4 detail=textureGrad(paving,vec3(uv,layer+1.),dx*flip,dy*flip);
+  detail.rg=(detail.rg-128./255.)*flip+128./255.;
+  float mask=pigment.a*strength;
+  bed=mix(bed,pigment.rgb*tint,mask);
+  relief=mix(relief,detail,mask);
+}
+
 void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
                 inout float metal,inout float ao,inout vec3 emit,out float lampGain){
   vec4 ground=texture(soil,uv);
@@ -154,7 +170,7 @@ void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
     float shade=clamp(.27+ground.g*3.1,.42,1.05);
     vec3 growth=vec3(.143,.19,.076)*(.56+.36*fine.a+.37*grainy.a);
     // Keep analytic gradients at UV phase changes and material boundaries.
-    const vec2 span=vec2(${wildSpan}),courses=vec2(${cutSpan});
+    const vec2 courses=vec2(${cutSpan});
     vec2 cut=(chart+vec2(4.,2.)*sin(chart*.024)+vec2(.55,.21)*sin(chart.yx*.049))/courses;
     cut.x+=.382*floor(cut.y);
     vec2 cx=dx/courses,cy=dy/courses;
@@ -172,34 +188,37 @@ void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
     vec3 rock=mix(cutColor*vec3(1.,1.035,.967),growth*1.1,seam*.58);
     float occlusion=.70+.21*block.a;
     if(built<1.){
-      // Soft broken tufts and moss roots at the toe of the masonry.
-      vec2 turf=(chart+4.*sin(chart.yx*.056+chart*.037))/91.;
-      vec3 grass=textureGrad(paving,vec3(turf,1.),dx/91.,dy/91.).rgb;
-      vec4 soilMap=textureGrad(paving,vec3(turf,3.),dx/91.,dy/91.);
-      float tuft=.23*(grass.g-.25)+.027*(fine.a-.5);
-      grass*=vec3(.93,1.08,1.16)*(.92+.20*drift.a);
-      vec3 bed=grass;
-      vec4 relief=soilMap;
-      float cavity=.68+.24*soilMap.a;
-      if(clearing>.08){
-        vec2 p=chart+vec2(0.,337.);
-        vec2 wild=vec2(.583,.679)+(p+vec2(8.,7.)*sin(p.yx*.017+p*.006)+
-          vec2(9.,6.)*sin(p*.012-p.yx*.007)+vec2(1.4,1.25)*sin(p*.034+p.yx*.051))/span;
-        wild.x+=.382*floor(wild.y);
-        vec4 slab=textureGrad(paving,vec3(wild,0.),dx/span,dy/span);
-        vec4 flag=textureGrad(paving,vec3(wild,2.),dx/span,dy/span);
-        float age=1.-smoothstep(.36,.88,clearing);
-        float retreat=smoothstep(-.28,-.015,bank);
-        float inset=slab.a-.045-1.42*(1.-smoothstep(.08,.52,clearing))-tuft-1.05*retreat;
-        float cap=smoothstep(-.023,.031,inset);
-        float lip=1.-smoothstep(.015,.13,abs(inset));
-        vec3 moss=mix(grass,slab.rgb*vec3(1.,1.24,1.13),.50*(1.-flag.a));
-        vec3 face=slab.rgb*vec3(1.06,1.13,1.01);
-        face=mix(face,growth*1.32,age*(1.-smoothstep(.04,.55,inset))*(.33+.58*grainy.a));
-        bed=mix(moss,face,cap)*(1.-.21*lip+.12*exp(-abs(inset-.09)*29.));
-        relief=mix(relief,flag,cap);
-        cavity=mix(cavity,.69+.26*flag.a,cap)*(1.-.17*lip);
+      // Overlapping windrows of moss wind around the worn camp entrances.
+      // Different physical spans keep the sparse details off a common grid.
+      vec2 bend=chart+vec2(4.,3.)*sin(chart.yx*.038+chart*.019);
+      vec2 turf=bend/94.;
+      vec2 felt=(chart+6.*sin(chart.yx*.032)+grainy.aa*1.7)/69.;
+      const float sod=${forestLayer("Forest_Ground")}.,moss=${forestLayer("Dense_Moss")}.;
+      vec3 bed=textureGrad(paving,vec3(turf,sod),dx/94.,dy/94.).rgb;
+      vec4 relief=textureGrad(paving,vec3(turf,sod+1.),dx/94.,dy/94.);
+      vec3 pile=textureGrad(paving,vec3(felt,moss),dx/69.,dy/69.).rgb;
+      vec4 tuft=textureGrad(paving,vec3(felt,moss+1.),dx/69.,dy/69.);
+      float wet=.36*drift.a+.43*grainy.a+.21*fine.a;
+      float plush=smoothstep(.36,.75,wet+.41*(tuft.a-relief.a)-.075*clearing);
+      bed=mix(bed*vec3(.94,1.03,.82),pile*vec3(1.09,1.04,.93),plush);
+      relief=mix(relief,tuft,plush);
+      // A little exposed earth in the darker, more heavily trodden hollows.
+      float worn=smoothstep(.64,.94,1.-wet+.19*clearing+.08*exp(-abs(bank)*4.));
+      if(worn>0.){
+        const float earth=${forestLayer("Forest_Soil")}.;
+        vec2 trail=(bend+.9*fine.aa)/83.;
+        vec3 dirt=textureGrad(paving,vec3(trail,earth),dx/83.,dy/83.).rgb;
+        vec4 furrow=textureGrad(paving,vec3(trail,earth+1.),dx/83.,dy/83.);
+        bed=mix(bed,dirt,worn*.56);
+        relief=mix(relief,furrow,worn*.56);
       }
+      float verge=1.-smoothstep(-.31,-.025,bank);
+      vec2 flake=vec2(189.,156.),litter=vec2(177.,148.);
+      scatterBed(${forestLayer("Mossy_Rock")}.,bend/flake+vec2(.25,.36),dx/flake,dy/flake,
+        verge*smoothstep(.35,.61,drift.a+.15*grainy.a),vec3(1.46,1.31,1.51),bed,relief);
+      scatterBed(${forestLayer("Forest_Detail")}.,chart/litter+vec2(.29,.12),dx/litter,dy/litter,
+        verge*(.59+.41*grainy.a),vec3(1.09,1.04,.98),bed,relief);
+      float cavity=.69+.27*relief.a;
       bed*=1.-.29*exp(-abs(bank)*8.);
       rock=mix(bed,rock,built);
       material=mix(relief,block,built);
@@ -211,8 +230,8 @@ void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
       vec2 rockUV=vec2(chart.x,chart.y+8.*sin(chart.x*.046+chart.y*.032)+
         3.*sin(chart.x*.078)+4.*ledge)/vec2(148.,86.);
       vec2 rx=dx/vec2(148.,86.),ry=dy/vec2(148.,86.);
-      vec3 vein=textureGrad(paving,vec3(rockUV,6.),rx,ry).rgb;
-      vec4 ridge=textureGrad(paving,vec3(rockUV,7.),rx,ry);
+      vec3 vein=textureGrad(paving,vec3(rockUV,3.),rx,ry).rgb;
+      vec4 ridge=textureGrad(paving,vec3(rockUV,4.),rx,ry);
       shelf=smoothstep(-.036,.036,ledge+.31*(ridge.a-.5));
       rock=mix(rock,vein*vec3(1.02,.98,.89),shelf);
       material=mix(material,ridge,shelf);
@@ -231,7 +250,7 @@ void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
     if(dist<103.){
       const float spanYard=${yardSpan}.;
       vec2 chip=(grainy.rg-.5)*.61+vec2(grainy.a,drift.a)*1.13;
-      vec4 slab=textureGrad(paving,vec3((yard+chip)/spanYard+.5,5.),dx/spanYard,dy/spanYard);
+      vec4 slab=textureGrad(paving,vec3((yard+chip)/spanYard+.5,2.),dx/spanYard,dy/spanYard);
       float weight=1.-smoothstep(66.,96.,dist+mottling*25.+2.*slab.a);
       quay=weight;
       float damp=smoothstep(.33,.86,drift.a*.8+fine.a*.31);
@@ -249,7 +268,7 @@ void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
   if(apron>0.){
     const vec2 span=vec2(${courtSpan}.,${courtSpan}.*${courtAspect});
     vec2 chip=(drift.rg-.5)*.89+(grainy.rg-.5)*.52+vec2(grainy.a,drift.a)*.68;
-    vec4 slab=textureGrad(paving,vec3((chart+chip)/span+.5,4.),dx/span,dy/span);
+    vec4 slab=textureGrad(paving,vec3((chart+chip)/span+.5,1.),dx/span,dy/span);
     // Sample an unbroken face between the joints of the painted slate.
     vec2 faceUV=vec2(.291,.17)+vec2(.13,.054)*
                 sin(chart*vec2(.025,.037)+chart.yx*vec2(.012,-.011));

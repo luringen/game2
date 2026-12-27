@@ -5,7 +5,8 @@ import {forestMesh} from "../js/forest-mesh.js";
 import {leaves,stride as floats,cedar,fir,banner} from "../js/forest-groves.js";
 import {RISE} from "../js/quay-geometry.js";
 import {slateMap} from "../js/forest-materials.js";
-import {packRelief,wrapStone,wrapVerge,flagInset,roadSize,pavingSize} from "../js/paving.js";
+import {packRelief,wrapStone,wrapVerge,forestLayer,pavingLayers,roadSize,pavingSize} from "../js/paving.js";
+import {forestSheets} from "../js/harbor-sprites.js";
 import {casterCells} from "../js/pbr-light.js";
 
 const raw=execFileSync("python",["-B","-c","import json,harbor;print(json.dumps(harbor.layout()))"],{encoding:"utf8"});
@@ -126,10 +127,8 @@ assert.equal(sample(44,44,1),128);
 assert(sample(44,44,2)<sample(14,14,2));
 assert(sample(44,44,3)>sample(14,14,3));
 assert(roadSize>=2048&&pavingSize>=1024);
-const inset=paint.slice();
-flagInset(inset,relief,n);
-assert(inset[4*(44*n+44)+3]>inset[4*(44*n+32)+3]);
-assert.equal(inset[4*(44*n+14)+3],0);
+assert.equal(forestSheets.length,5);
+assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
 const turf=paint.slice();
 wrapVerge(turf,n);
 for(let i=0;i<n;i++)for(let channel=0;channel<3;channel++){
@@ -137,7 +136,17 @@ for(let i=0;i<n;i++)for(let channel=0;channel<3;channel++){
   assert.equal(turf[4*n*i+channel],turf[4*(n*i+n-1)+channel]);
 }
 assert.deepEqual(Array.from(turf.slice(4*(44*n+44),4*(44*n+45))),[41,52,48,255]);
-const grass=packRelief(turf,n,false,"grass"),rock=packRelief(turf,n,false,"rock");
+for(const name of forestSheets){
+  const rgb=turf.slice(),detail=packRelief(rgb,n,false,name);
+  for(let i=0;i<rgb.length;i++)if(i%4!==3)assert.equal(rgb[i],turf[i]);
+  for(const pixels of [rgb,detail])for(let i=0;i<n;i++)for(let k=0;k<4;k++){
+    assert.equal(pixels[i*4+k],pixels[((n-1)*n+i)*4+k],name+" vertical seam");
+    assert.equal(pixels[i*n*4+k],pixels[(i*n+n-1)*4+k],name+" horizontal seam");
+  }
+  if(name==="Mossy_Rock")assert.equal(rgb[(44*n+44)*4+3],255);
+  if(name==="Forest_Detail")assert.equal(rgb[(44*n+44)*4+3],0);
+}
+const grass=packRelief(turf,n,false,"Forest_Ground"),rock=packRelief(turf,n,false,"rock");
 assert(grass[4*(44*n+44)+2]>rock[4*(44*n+44)+2]);
 for(const wild of [false,true]){
   const pixels=paint.slice();

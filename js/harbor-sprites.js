@@ -2,11 +2,13 @@ import {loadTidebound} from "./tidebound.js";
 // Fallback crew atlases from tools/harbor_crew.py. Each four-row block is one view.
 const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
+export const forestSheets=["Forest_Ground","Dense_Moss","Forest_Soil","Mossy_Rock","Forest_Detail"];
+const terrainSheets=["wild-slate","cut-slate","ruin-cut","ruin-rock",...forestSheets];
 const sheets={
   cedars:null,
   greenwake:null,
   grove:null,
-  moongrove:null,"wild-slate":null,"cut-slate":null,"ruin-cut":null,"ruin-grass":null,"ruin-rock":null,
+  moongrove:null,...Object.fromEntries(terrainSheets.map(name=>[name,null])),
   "cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
@@ -29,7 +31,7 @@ const pieces={
     [6,400,410,424],[419,384,403,455],[830,426,416,384],
     [0,842,408,406],[416,875,418,342],[881,814,322,435]
   ],
-  "wild-slate":[],"cut-slate":[],"ruin-cut":[],"ruin-grass":[],"ruin-rock":[],
+  ...Object.fromEntries(terrainSheets.map(name=>[name,[]])),
   "cursed-isle":[
     [0,0,418,416],[430,19,413,387],[860,0,394,419],
     [17,420,377,405],[422,472,414,326],[850,428,400,397],
@@ -61,7 +63,7 @@ const atlas={};
 export async function groundImages(plants){
   await loadScenery();
   if(!ready)throw Error("Campaign atlas unavailable");
-  const cells={"isle-moss":[0],"wild-slate":[0],"cut-slate":[0],"ruin-cut":[0],"ruin-grass":[0],"ruin-rock":[0],"watch-vault":[0],
+  const cells={"isle-moss":[0],...Object.fromEntries(terrainSheets.map(name=>[name,[0]])),"watch-vault":[0],
     "cursed-isle":[4,5],salvage:[0,6]};
   for(const [sheet,id] of plants){
     const ids=cells[sheet]??=[];
@@ -246,7 +248,7 @@ export function surface(c,id,span){
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=atlas[["earth","ruin-grass","wild-slate","cut-slate","ruin-rock","isle-moss"][id]][0];
+  const source=atlas[["earth","Forest_Ground","Dense_Moss","cut-slate","ruin-rock","isle-moss"][id]][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){

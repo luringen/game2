@@ -4,7 +4,6 @@ import {nightAir,keyLight} from "./harbor-light.js";
 import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide,waterfalls} from "./harbor-water.js";
 import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
-import {wildSpan} from "./paving.js";
 import {terrainPlan,paintZones} from "./forest-paths.js";
 
 const tau=Math.PI*2;
@@ -247,8 +246,8 @@ function plan(layout){
     scene.ready=packed();
     scene.preview=preview;
     const size=preview?1:2;
-    scene.textures=preview?["#393a32","#11251c","#303831","#2e3934","#203333"]:
-      [176,91,wildSpan[0],142,128].map((span,i)=>surface(ctx,i,span));
+    scene.textures=preview?["#393a32","#11251c","#26391d","#2e3934","#203333"]:
+      [176,91,69,142,128].map((span,i)=>surface(ctx,i,span));
     scene.paths=canvas(scene.width*size,scene.height*size);
     const ink=scene.paths.getContext("2d");
     ink.scale(size,size);

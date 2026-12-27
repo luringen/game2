@@ -1,9 +1,15 @@
-import {paint} from "./harbor-sprites.js";
+import {paint,forestSheets} from "./harbor-sprites.js";
 
 export const pavingSize=1254,roadSize=2048;
-export const pavingLayers=8,yardSpan=216;
+// Layers 0–4 hold the court's slate, courses, treasury and coastal ridge.
+export function forestLayer(name){
+  const i=forestSheets.indexOf(name);
+  if(i<0)throw Error("Unknown forest material: "+name);
+  return 5+2*i;
+}
+export const pavingLayers=5+2*forestSheets.length,yardSpan=216;
 // Spans in Campaign chart units at the normal gameplay zoom.
-export const wildSpan=[102,98],cutSpan=[266,242];
+export const cutSpan=[266,242];
 export const courtSpan=432;
 export const courtAspect=.754;
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -56,13 +62,26 @@ export function layCourt(c){
 // from bright yellow-green moss much better than luminance does here.
 export function packRelief(rgb,n,course=false,material="stone"){
   const count=n*n,height=new Float32Array(count),map=new Uint8ClampedArray(4*count);
+  const moss=material==="Dense_Moss",soil=material==="Forest_Soil";
+  const shale=material==="Mossy_Rock",leaf=material==="Forest_Detail";
   for(let i=0;i<count;i++){
     const k=4*i,b=rgb[k+2];
     if(material!=="stone"){
-      const grass=material==="grass";
-      const value=clamp((rgb[k+1]-24)/78);
-      height[i]=.34+value*.48;
-      map[k+2]=(grass?246:224)-value*25;
+      const r=rgb[k],g=rgb[k+1];
+      // Isolate the grey faces and the russet leaf silhouettes from their
+      // beds. Keep all three source channels for lighting, even at low LOD.
+      let mask=0;
+      if(shale||leaf){
+        const x=i%n,y=Math.floor(i/n);
+        // Keep a transparent gutter where adjacent cells change orientation.
+        const border=clamp(Math.min(x,n-1-x,y,n-1-y)/(n*.03));
+        mask=border*(shale?clamp((b-.42*g-4)/8):clamp((r-g+8)/16));
+        rgb[k+3]=255*mask;
+      }
+      const value=clamp((g-24)/78);
+      height[i]=material==="rock"?.34+value*.48:
+        soil?.32+.29*clamp((r-35)/25):.27+value*.50+mask*(shale?.32:.11);
+      map[k+2]=(material==="rock"?224:moss?249:soil?236:244)-value*25-mask*(shale?47:14);
       map[k+3]=height[i]*255;
       continue;
     }
@@ -80,6 +99,9 @@ export function packRelief(rgb,n,course=false,material="stone"){
     map[k]=128+gain*(dx*.66+(height[x>1?l-1:l]-height[x<n-2?r+1:r])*.34);
     map[k+1]=128+gain*(dy*.66+(height[y>1?t-n:t]-height[y<n-2?b+n:b])*.34);
   }
+  // Match wrapped tangent slopes too. Height and roughness already
+  // match because the full-colour source was closed before this pass.
+  if(material!=="stone"&&material!=="rock")wrapVerge(map,n);
   return new Uint8Array(map.buffer);
 }
 
@@ -224,41 +246,28 @@ export function wrapVerge(rgb,n){
   }
 }
 
-// Chamfer distance inside each individual flagstone. Retreat along its own
-// bevel where the grass takes over, instead of fading one road into another.
-export function flagInset(rgb,relief,n){
-  // The eastern stone continues over the western seam. Extend one
-  // distance radius into the adjacent copy on each side before sweeping.
-  const pad=85,w=n+2*pad,d=new Uint8Array(w*n);
-  for(let y=1;y<n-1;y++)for(let x=1;x<w-1;x++){
-    const i=y*w+x,j=y*n+(x+n-pad)%n;
-    if(relief[j*4+3]<134)continue;
-    d[i]=Math.min(255,d[i-1]+3,d[i-w]+3,d[i-w-1]+4,d[i-w+1]+4);
-  }
-  for(let i=d.length-1;i>=0;i--){
-    if(d[i])d[i]=Math.min(d[i],d[i+1]+3,d[i+w]+3,d[i+w+1]+4,d[i+w-1]+4);
-  }
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++)rgb[4*(y*n+x)+3]=d[y*w+x+pad];
-}
-
 export function bakePaving(){
   const n=pavingSize,stride=n*n*4,c=tileContext(n);
   const data=new Uint8Array(pavingLayers*stride);
-  for(const [name,i,material] of [["wild-slate",0,"stone"],["ruin-grass",1,"grass"],["ruin-rock",6,"rock"]]){
+  // Only the centre engraving still needs a sample of the old uncut slate.
+  paint(c,"wild-slate",0,n/2,n,n,n);
+  const face=c.getImageData(0,0,n,n).data;
+  wrapStone(face,n,true);
+  data.set(face);
+  for(const name of ["ruin-rock",...forestSheets]){
+    const ridge=name==="ruin-rock",i=ridge?3:forestLayer(name);
     paint(c,name,0,n/2,n,n,n);
     const rgb=c.getImageData(0,0,n,n).data;
-    if(i===0)wrapStone(rgb,n,true);
-    else wrapVerge(rgb,n);
-    const relief=packRelief(rgb,n,false,material);
-    if(i===0)flagInset(rgb,relief,n);
+    wrapVerge(rgb,n);
+    const relief=packRelief(rgb,n,false,ridge?"rock":name);
     data.set(rgb,i*stride);
-    data.set(relief,(i===6?7:i+2)*stride);
+    data.set(relief,(i+1)*stride);
   }
   c.translate(n/2,n/2);c.scale(n/courtSpan,n/courtSpan);
   layCourt(c);
-  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),4*stride);
+  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),stride);
   c.scale(courtSpan/yardSpan,courtSpan/yardSpan);
   layYard(c);
-  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),5*stride);
+  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),2*stride);
   return data;
 }
