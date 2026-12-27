@@ -12,10 +12,10 @@ const {sin,cos,PI}=Math,tau=PI*2;
 const rock=21,moss=22,stone=23,rune=24,ground=25,leaf=26,brine=28;
 
 // Use the fixed camera projection for plant contact shade.
-// The same footprint works on vertical rock, ledges and ground. One R8
-// texel per chart unit is enough for the soft indirect shadows.
-function rootShade(plantings,width,height){
-  const data=new Uint8Array(width*height);
+// R is projected plant shade. G stores proximity to the actual waterline
+// in chart space. Bake once in the forest worker, never trace on a frame.
+function rootShade(plantings,waterlines,width,height){
+  const data=new Uint8Array(width*height*2);
   for(const [id,x,y,z,w,h] of plantings){
     if(id===banner)continue;
     const r=w*(id<=fir?.48:.61),d=h*(id<=fir?.15:.37);
@@ -24,9 +24,26 @@ function rootShade(plantings,width,height){
       const fall=1-((b+.5-v)/d)**2;
       for(let a=Math.max(0,Math.floor(x-r));a<=x+r&&a<width;a++){
         const k=Math.max(0,fall-((a+.5-x)/r)**2);
-        const i=b*width+a;
+        const i=2*(b*width+a);
         data[i]=Math.max(data[i],Math.round(255*k*k));
       }
+    }
+  }
+  const range=9;
+  for(const path of waterlines){
+    let [x,y]=path.at(-1);
+    for(const [u,v] of path){
+      const dx=u-x,dy=v-y,len2=dx*dx+dy*dy||1;
+      const l=Math.max(0,Math.floor(Math.min(x,u)-range)),r=Math.min(width,Math.max(x,u)+range);
+      const t=Math.max(0,Math.floor(Math.min(y,v)-range)),b=Math.min(height,Math.max(y,v)+range);
+      for(let j=t;j<b;j++)for(let i=l;i<r;i++){
+        const a=i+.5-x,c=j+.5-y;
+        const k=Math.max(0,Math.min(1,(a*dx+c*dy)/len2));
+        const d=Math.sqrt((a-k*dx)**2+(c-k*dy)**2);
+        const p=2*(j*width+i)+1;
+        data[p]=Math.max(data[p],Math.round(255*(1-d/range)));
+      }
+      x=u;y=v;
     }
   }
   return {data,width,height};
@@ -35,7 +52,7 @@ function rootShade(plantings,width,height){
 export function forestMesh(layout){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
   const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
-  const crystals=[],capLights=[],glass=[];
+  const crystals=[],capLights=[],glass=[],waterlines=[];
   let seed=381,shadowEnd,solidEnd;
   const gates={poses:world.runes.map((_,i)=>gateFrame(world,i))};
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
@@ -44,8 +61,8 @@ export function forestMesh(layout){
   function build(parts,index){
     const {quad,block,tube,line,column,lamp,lights}=parts;
     const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals});
-    const yard=vaultYard({...parts,plant,lantern});
-    const reef=watchReef({...parts,crystals});
+    const yard=vaultYard({...parts,plant,lantern,waterlines});
+    const reef=watchReef({...parts,crystals,waterlines});
     function lantern(x,y,z,k){
       lamp(x,y,z,k);
       // Quay geometry emits four vertices per six quad indices.
@@ -418,7 +435,7 @@ export function forestMesh(layout){
           const headland=atDock&&Math.abs(u-370)<2&&v>520;
           if(headland){
             const side=Math.sign(x-cx);
-            reef.cedar(cap[0]+side*7,cap[1]-1,cap[2]-.7,side);
+            reef.pine(cap[0]+side*10,cap[1]-1,cap[2]-.7,side);
             reef.fern(cap[0]-5,cap[1]+6,cap[2]-.7,.91,y);
           }
           if(!clear&&Math.hypot(x-lastX,y-lastY)>38&&rand()<.84){
@@ -484,7 +501,7 @@ export function forestMesh(layout){
     }
     v[i]*=S;v[i+1]*=S;v[i+2]*=S;
   }
-  const roots=rootShade(foliage,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S));
+  const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S));
   const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
   const groves=groveInstances(foliage,S,RISE);
   return {...mesh,gates,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};

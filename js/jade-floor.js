@@ -140,10 +140,8 @@ void scatterBed(float layer,vec2 p,vec2 dx,vec2 dy,float strength,vec3 tint,
   relief=mix(relief,detail,mask);
 }
 
-void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
+void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float rough,
                 inout float metal,inout float ao,inout vec3 emit,out float lampGain){
-  vec4 ground=texture(soil,uv);
-  if(ground.a<.5)discard;
   vec2 chart=(pos.xy-court.xy)/court.z;
   vec2 q=chart/vec2(1.,${courtAspect});
   float r=length(q);

@@ -600,7 +600,7 @@ export function harborTerrain(c,g,left,top,w,h){
   const wide=r-l>570||b-t>420||g.port.phase==="tour";
   c.save();
   c.translate(cx*(1-factor),cy*(1-factor));c.scale(unit,unit);
-  outerTide(c,s,time,l,t,r-l,b-t,visible);
+  outerTide(c,s,time,l,t,r-l,b-t,visible,g.port.phase==="islands"&&!!g.forestCover);
   const relief=s.ready&&g.port.phase==="islands"&&g.drawForest?.(c,g,s,l,t,r-l,b-t,forestBase);
   s.activeLights=relief?s.meshLights:s.lights;
   if(!relief){

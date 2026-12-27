@@ -65,7 +65,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const loc=name=>gl.getUniformLocation(program,name);
   const frame=["view","time","flash[0]","flashColor[0]","loungeQuality","instanced"].map(loc);
   const shots=new Float32Array(16),colors=new Float32Array(12),pulse=new Float32Array(4);
-  const tide=loc("tide");
+  const tide=loc("tide"),beaconVisible=loc("beaconVisible");
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
     [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],[10,"causeway",array],
@@ -141,7 +141,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
 
     create(3);
     const roots=mesh.roots;
-    gl.texImage2D(tex,0,gl.R8,roots.width,roots.height,0,gl.RED,gl.UNSIGNED_BYTE,roots.data);
+    gl.texImage2D(tex,0,gl.RG8,roots.width,roots.height,0,gl.RG,gl.UNSIGNED_BYTE,roots.data);
     gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -169,13 +169,14 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
     const portals=mesh.gates.poses.map(([x,y,a,b])=>[x+b*11*s.S,y-a*11*s.S,21*s.S,1]);
     gl.uniform4fv(loc("gatePose[0]"),new Float32Array(mesh.gates.poses.flat()));
-    gl.uniform4fv(loc("beacons[0]"),new Float32Array(mesh.magic.concat(portals).flat()));
+    const beacons=mesh.magic.concat(portals);
+    gl.uniform4fv(loc("beacons[0]"),new Float32Array(beacons.flat()));
     s.spores=mesh.spores;
     s.glimmers=mesh.glimmers;
     s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
     for(const [x,y,z,r] of mesh.crystals)s.meshLights.push([x,y,Math.abs(r)*.59,r<0?"#ae79fe":"#32ffe3",z*RISE]);
-    current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates};
+    current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates,beacons};
     g.releaseForest=()=>{g.releaseForest=g.forestCover=null;release?.()};
     g.forestCover=(ctx,f,local=false)=>{
       if(!current||f.leap||f.airborne)return;
@@ -240,6 +241,11 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
         pulse[i]=g.calm?0:tidePower(g.layout,i,g.time);
       }
       gl.uniform4fv(tide,pulse);
+      // No portal or court lighting reaches a watch. Project the entire
+      // influence sphere (r² = 80000) before skipping those eight lights.
+      const rx=284,ry=rx*Math.hypot(1,RISE);
+      gl.uniform1i(beaconVisible,current.beacons.some(([u,v,z])=>
+        u>=x-rx&&u<=x+w+rx&&v-z*RISE>=y-ry&&v-z*RISE<=y+h+ry));
       for(const batch of current.batches){
         if(batch.x+batch.w<x||batch.x-batch.w>x+w||batch.y+batch.h<y||batch.y-batch.h>y+h)continue;
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,batch.start*4);

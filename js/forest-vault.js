@@ -6,15 +6,19 @@ import {watchDock} from "./watch-dock.js";
 const oak=15,rail=16,iron=18,brass=1,stone=23;
 const cut=0x9a7046,heart=0x5c3a26,tar=0x33231e,band=0x424045,gilt=0xcc9040;
 const {PI,sin,cos}=Math;
-export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
+export function vaultYard({block,quad,line,tube,column,rope,plant,lantern,moving,waterlines}){
   function post(x,y,h,w=8){
     block(x,y,-1,w+1,w+1,4,0x524e43,stone,0,.63);
     block(x,y,2,w,w,h-2,0x805436,oak,0,.76);
+    for(const q of [-1,1]){
+      block(x+q*(w/2-.26),y+w/2-.09,6.6,.64,.68,h-11.9,0x513627,oak,0,.15);
+    }
     for(const z of [3,h-6]){
       block(x,y,z,w+.86,w+.86,4.4,band,iron,0,.48);
       block(x,y,z+3.9,w+1,w+1,.52,0x957153,iron,0,.12);
       for(const q of [-1,1]){
         const a=x+q*w*.29,b=y+w*.5+.42;
+        block(x+q*(w*.5-.05),y+w*.5+.36,z+.22,1.12,.48,3.54,0x2d2929,iron,0,.15);
         tube([a,b,z+2],[a,b+.45,z+2],.54,.36,cut,brass,6);
       }
     }
@@ -24,7 +28,7 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
 
   function barrel(x,y,z=0){
     const stave=0x8c542d;
-    column(x,y,z,4.1,5,6,stave,oak,12);
+    tube([x,y,z],[x,y,z+6],4.1,5,stave,oak,12,false);
     column(x,y,z+6,5,4.1,6,0x805032,oak,12);
     for(let i=0;i<12;i++){
       const a=i*PI/6+PI/12;
@@ -33,7 +37,7 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
     }
     for(const h of [.3,3.8,8,11.3]){
       const r=h<1||h>10?4.3:4.96;
-      column(x,y,z+h,r,r,.73,band,iron,12);
+      tube([x,y,z+h],[x,y,z+h+.73],r,r,band,iron,12,false);
     }
     column(x,y,z+12,3.79,3.79,.16,cut,rail,12);
     for(const v of [-1.4,1.4])line([x-3.3,y+v,z+12.17],[x+3.3,y+v,z+12.17],.09,tar,rail);
@@ -88,7 +92,7 @@ export function vaultYard({block,quad,line,tube,column,rope,plant,lantern}){
     }
   }
 
-  const {gate,ship}=watchDock({block,quad,line,tube,column,rope,lantern,barrel,hook,post});
+  const {gate,ship}=watchDock({block,quad,line,tube,column,lantern,barrel,hook,post,moving,waterlines});
 
   function build(x,y,w,d,sx,sy,[ax,ay],colors){
     // The almost-square corner buttress is not a second run of fencing.

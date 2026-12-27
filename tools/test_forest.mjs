@@ -48,21 +48,32 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
 assert.equal(vaults,4);
 // The ship batches must be culled by their whole projected silhouette,
 // independently of the shorter gate. Check the hulls against server land.
-const hullPoints=[],berths=new Set();
+const hullPoints=[],berths=new Set(),pines=new Set();
 for(const b of batches){
-  const kinds=new Set();
+  const kinds=new Set(),sails=new Set();
+  const [cx,cy]=world.objective;
+  const quadrant=[Math.sign(cx-b.x),Math.sign(cy-b.y)].join();
   for(let j=b.start;j<b.start+b.count;j+=6){
     const i=indices[j]*stride;
-    kinds.add(vertices[i+11]);
-    if(vertices[i+11]===29)for(const k of [0,1,2,5]){
+    const material=vertices[i+11],motion=vertices[i+12];
+    kinds.add(material);
+    if(motion<0){
+      assert(material===10||material===11,"Pine wind must stay on the bole and branches");
+      pines.add(quadrant);
+    }
+    if(motion>1){
+      assert([16,17,19].includes(material),"Only sail fabric, trim and heraldry may billow");
+      if(material===17)sails.add(motion);
+    }
+    if(material===29)for(const k of [0,1,2,5]){
       const p=indices[j+k]*stride;
       hullPoints.push([vertices[p],vertices[p+1]]);
     }
   }
   if(!kinds.has(29))continue;
   assert(kinds.has(17)&&kinds.has(19)&&kinds.has(3),"Missing sails, fittings or deck lamps");
-  const [cx,cy]=world.objective;
-  berths.add([Math.sign(cx-b.x),Math.sign(cy-b.y)].join());
+  assert.equal(sails.size,2,"Both the mainsail and pointed sail must move");
+  berths.add(quadrant);
   for(let j=b.start;j<b.start+b.count;j++){
     const i=indices[j]*stride;
     assert(Math.abs(vertices[i]-b.x)<=b.w&&Math.abs(vertices[i+1]-RISE*vertices[i+2]-b.y)<=b.h,
@@ -70,6 +81,7 @@ for(const b of batches){
   }
 }
 assert.deepEqual(berths,new Set(world.bases.map(b=>[b.side,b.approach].join())));
+assert.deepEqual(pines,berths);
 execFileSync("python",["-B","-c","import json,sys,harbor; assert not any(harbor.dry(x,y) for x,y in json.load(sys.stdin))"],
   {input:JSON.stringify(hullPoints)});
 for(let i=0;i<lights.length;i++)for(let j=0;j<i;j++){
@@ -149,9 +161,20 @@ for(const [x,y] of crystals){
   const i=4*(Math.floor(x*S/96)*3+Math.floor(y*S/96)*glow.width);
   assert([i,i+4,i+8].some(k=>Math.hypot(glow.data[k]-x*S,glow.data[k+1]-y*S)<.01));
 }
-assert.equal(roots.width%4,0,"R8 texture rows must be aligned for upload");
-assert.equal(roots.data.length,roots.width*roots.height);
-assert(roots.data.some(v=>v>240)&&roots.data.some(v=>v===0));
+assert.equal(roots.width*2%4,0,"RG8 texture rows must be aligned for upload");
+assert.equal(roots.data.length,2*roots.width*roots.height);
+assert(roots.data.some((v,i)=>i%2===0&&v>240));
+const waterContact=(x,y)=>roots.data[(Math.floor(y/S)*roots.width+Math.floor(x/S))*2+1];
+for(const [x,y] of world.runes.concat([world.objective]))assert.equal(waterContact(x,y),0);
+const contacts=new Set();
+for(let i=0;i<vertices.length;i+=stride){
+  const kind=vertices[i+11];
+  if((kind===29||kind===14)&&vertices[i+2]<0&&waterContact(vertices[i],vertices[i+1])>195){
+    contacts.add([kind,...world.objective.map((v,k)=>Math.sign(v-vertices[i+k]))].join());
+  }
+}
+for(const quadrant of berths)for(const kind of [14,29])
+  assert(contacts.has(kind+","+quadrant),"Missing rock or keel waterline at "+quadrant);
 assert(mesh.glimmers.length>0&&mesh.spores.length>0);
 assert(patches.length<instances.length/floats,"Group nearby plants into shared draw calls");
 const casters=casterCells(mesh);

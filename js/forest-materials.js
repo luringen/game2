@@ -5,6 +5,7 @@ import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
 import {tidalSurface} from "./tidal-surface.js";
 import {gateMaterials as gate} from "./harbor-shrines.js";
+import {deckCargo} from "./watch-dock.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
 // gradients once. RG = tangent normal, B = cavity, A = wet moss coverage.
@@ -49,6 +50,7 @@ layout(location=5) in vec4 root;
 layout(location=6) in vec4 shape;
 layout(location=7) in vec4 tint;
 uniform vec4 view;
+uniform vec3 court;
 uniform float time;
 uniform bool instanced;
 uniform vec4 gatePose[4],tide;
@@ -80,6 +82,11 @@ void main(){
       pos.z+=weight*(2.5*sin(2.4*u+wind*1.45)+1.2*sin(8.*u-wind));
     }else if(kind==40){
       float freeEdge=smoothstep(.20,.96,uv.x)*(1.-smoothstep(.72,.93,v));
+      vec2 bank=abs(root.xy-court.xy)/court.z;
+      if(bank.x>340.&&bank.y>397.){
+        wind=.83*wind+.2*sin(time*.78+phase);
+        freeEdge*=.72+.16*sin(time*.85+phase);
+      }
       float ripple=sin(wind*1.92-uv.x*6.+v*1.5)+.28*sin(wind*3.1-uv.x*11.);
       pos.y+=freeEdge*8.*ripple;
       pos.z+=freeEdge*4.5*sin(2.*wind-uv.x*5.);
@@ -106,6 +113,23 @@ void main(){
       }
       pos.xy=gate.xy+turn*pos.xy;
       N.xy=turn*N.xy;
+    }else if(surface.y<0.){
+      // Displace by world position, never by the face UV. Both sides
+      // of every fork, spray and trunk seam then move in unison.
+      float free=smoothstep(9.,49.,pos.z/court.z+surface.y+1.);
+      float phase=pos.x*.014+pos.y*.009;
+      float gust=sin(.96*time+phase)+.29*sin(1.67*time+phase+pos.z*.019);
+      pos.x+=4.2*free*gust;
+      pos.z+=free*1.72*cos(1.22*time+phase);
+      N.x+=.048*gust*free;
+    }else if(surface.y>1.){
+      float free=smoothstep(5.,41.,surface.y-pos.z/court.z);
+      float phase=time*1.24-pos.x*.023+pos.z*.013;
+      float ripple=sin(phase)+.31*sin(1.83*phase+pos.x*.013);
+      pos.y+=6.2*free*ripple;
+      pos.x+=2.7*free*sin(.88*phase);
+      pos.z+=1.67*free*cos(phase);
+      N.x+=free*.13*cos(phase);
     }
   }
   vec2 ground=pos.xy-vec2(0.,pos.z*rise);
@@ -120,6 +144,7 @@ export const forestFragment=worldHeader+pbr+contactLight+`
 uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
+uniform bool beaconVisible;
 ${jadeFloor}
 ${tidalSurface}
 vec3 skyKey(Surface m,vec3 v,float sun){
@@ -129,6 +154,30 @@ vec3 skyKey(Surface m,vec3 v,float sun){
   light+=direct(m,v,normalize(vec3(-.76,.62,.08)),vec3(.18,.31,.38));
   return light*m.ao;
 }
+
+// Draw through the sea cut-out of the existing ground pass. A field
+// measured from the keel and rock contours gives a continuous shoreline
+// even where neighbouring meshes intersect. Alpha goes to the HDR resolve.
+vec4 surf(float contact){
+  if(contact<.03)discard;
+  vec2 q=pos.xy/court.z;
+  float phase=time*1.48+q.x*.26+q.y*.21;
+  vec2 flow=vec2(.82*time,-.32*time);
+  float swell=texture(grain,(q+flow)/63.).a;
+  float lace=texture(grain,(q-flow*.64)/23.).a;
+  float d=1.-contact+.26*(swell-.5)+.095*(lace-.5);
+  float wave=.26+.12*sin(phase)+.048*sin(phase*1.7+lace);
+  float crest=1.-smoothstep(.013,.079,abs(d-wave));
+  float backwash=1.-smoothstep(.008,.045,abs(d-wave-.23-.08*swell));
+  float spray=smoothstep(.6,.81,lace+.12*swell);
+  float foam=clamp(crest*(.31+.69*smoothstep(.19,.62,lace))+
+                   backwash*.47*smoothstep(.37,.69,swell)+spray*.74,0.,1.);
+  float edge=smoothstep(.06,.32,contact);
+  float coverage=edge*(.36*contact+.57*foam+.09);
+  vec3 sea=mix(vec3(.003,.051,.078),vec3(.017,.24,.31),smoothstep(.07,.49,d));
+  return vec4(encodeLight(mix(sea,vec3(.47,.95,1.),foam*foam)),coverage);
+}
+
 void main(){
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 normal=normalize(N),color=base;
@@ -184,7 +233,12 @@ void main(){
       }
     }
   }else if(kind==25){
-    stoneFloor(color,normal,rough,metal,ao,emit,lampGain);
+    vec4 ground=texture(soil,uv);
+    if(ground.a<.5){
+      outColor=surf(texture(roots,uv).g);
+      return;
+    }
+    stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
   }else if(kind==11||kind==12){
     if(dot(normal,eye)<0.)normal=-normal;
     normal=normalize(normal+vec3(0.,.26,.46));
@@ -193,9 +247,16 @@ void main(){
       emit=vec3(.018,.85,.67)*base.g*(.64+.11*sin(time*1.6+pos.x))*(.84+.24*normal.z);
     }else{
       float sky=smoothstep(.06,.9,normal.z);
-      float leafTint=texture(grain,pos.xy/111.).a;
+      vec4 leafSample=texture(grain,pos.xy/111.);
+      float leafTint=leafSample.a;
       color*=.55+.33*sky+.45*leafTint;
       ao=.64+.36*sky;
+      // The folded pine fans share the fern shader. Only these fans
+      // have a longitudinal UV with a central rib and two signed flanks.
+      float rib=abs(uv.y);
+      float vein=smoothstep(.71,.99,cos(30.*uv.x-4.*rib+leafTint*3.));
+      color*=1.+smoothstep(.14,.83,uv.x)*(.37+.17*vein-.19*rib);
+      normal=normalize(normal+vec3(leafSample.rg-.5,0.)*.29);
     }
   }else if(kind==26){
     normal=normalize(normal*.36+vec3(0.,.56,.86));
@@ -225,19 +286,59 @@ void main(){
     vec2 bump=veins.rg-.5+.47*(grit.rg-.5);
     float verdigris=0.;
     if(length(abs((pos.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
-    if(kind==29){
+    if(kind==14){
+      // A single continuous material from dark damp foot to mossy crown.
+      // Only a seaward toe catches blue light. Land-facing faces stay dry.
+      if(dot(normal,eye)<0.)normal=-normal;
+      float height=uv.x;
+      float moss=smoothstep(.375,.85,.59*height+.6*lush+.11*normal.z-.22);
+      vec3 lichen=mix(vec3(.087,.15,.043),vec3(.45,.54,.116),smoothstep(.36,.86,lush));
+      float stratum=.78+.38*smoothstep(.2,.87,height+.26*grit.a-.105);
+      color=mix(color*vec3(.81,.8,.76)*(.67+.42*veins.b)*stratum,lichen,moss*.93);
+      float sea=1.-textureLod(soil,pos.xy/(2.*extent.xy),3.).a;
+      float wet=sea*(1.-smoothstep(.02,.49,height*mix(.49,1.,uv.y)+grit.a*.23-.13));
+      color*=mix(vec3(1.),vec3(.52,.75,.91),wet);
+      ao=(.42+.58*smoothstep(.02,.68,height))*(.81+.22*grit.b);
+      rough=mix(.69+.19*moss+.052*veins.a,.39,wet);
+      emit=vec3(.001,.028,.045)*wet*(.32+.54*grit.a);
+      bump*=.63;
+    }else if(kind==10){
+      if(dot(normal,eye)<0.)normal=-normal;
+      float ridge=sin(3.14159*uv.x);
+      float furrow=.5+.5*cos(uv.x*12.566+sin(uv.y*8.)+grit.a*3.);
+      color*=.62+.37*ridge+.32*furrow+.41*(veins.a-.4);
+      color=mix(color,vec3(.21,.26,.07),.51*smoothstep(.47,.78,lush)*max(0.,normal.z));
+      ao=.63+.33*ridge;
+      rough=.83;
+      bump.x+=.23*cos(3.14159*uv.x)+.14*furrow;
+    }else if(kind==9){
+      // The deck coordinates run down the ship regardless of berth.
+      // Local contact shadows pin cargo and the mainmast to the sheer.
+      if(dot(normal,eye)<0.)normal=-normal;
+      vec2 delta=uv-vec2(39.,0.);
+      float contact=dot(delta,delta)*1.48;
+      ${deckCargo.map(([x,y])=>`delta=uv-vec2(${x},${y});contact=min(contact,dot(delta,delta));`).join("\n      ")}
+      float edge=1.-smoothstep(8.,65.,contact);
+      float fibre=sin(uv.y*4.65+veins.a*4.+grit.a*1.8);
+      ao=1.-.63*edge;
+      color*=(.89+.31*(veins.a-.4)+.05*fibre)*(1.-.27*edge);
+      rough=.66+.16*grit.a;
+      bump=vec2(.03*bump.x,.32*bump.y+.083*fibre);
+      lampGain=.09;
+    }else if(kind==29){
       // Stained broadside planking, a cool wet waterline and a satin lip.
       if(dot(normal,eye)<0.)normal=-normal;
       float fibre=sin(p.y*1.14+grit.a*3.+veins.a*4.);
       float wet=1.-smoothstep(0.,36.,pos.z);
-      color*=vec3(1.,1.02,1.08)*(.91+.063*fibre+.24*veins.b);
-      rough=.72-.27*wet;
-      lampGain=.32;
-      emit=vec3(.001,.036,.055)*wet*(.41+grit.a);
+      color*=vec3(.97,.98,1.03)*(.84+.083*fibre+.21*veins.b);
+      rough=.67+.09*grit.a-.28*wet;
+      bump=vec2(.08*bump.x,.33*bump.y+.11*fibre);
+      lampGain=.2;
+      emit=vec3(.001,.013,.024)*wet*(.41+grit.a);
     }else if(kind==19){
       // Cast relief needs a soft fill on the camera side of the transom.
       if(dot(normal,eye)<0.)normal=-normal;
-      rough=.46;metal=.63;lampGain=.18;
+      rough=.36+.19*veins.a;metal=.68;lampGain=.14;
       color*=.81+.38*veins.b;
       emit=decodeSRGB(color)*(.12+.18*max(normal.z,0.));
     }else if(kind==15||kind==16){
@@ -255,7 +356,9 @@ void main(){
       bump+=vec2(post?1.:0.,post?0.:1.)*.14*cos(banding);
       color*=.779+.35*grainLine.a;
       lampGain=.104;
-      rough=.7+.18*grit.a;
+      rough=.64+.18*grit.a+.06*split;
+      ao=1.-.24*split;
+      bump*=.65;
     }else if(kind==17){
       if(dot(normal,eye)<0.)normal=-normal;
       color*=.87+.34*grit.b;
@@ -263,8 +366,9 @@ void main(){
       color*=.99+.075*sin(pos.x*.144+2.2*veins.a+pos.z*.041);
       rough=.94;lampGain=.25;
     }else if(kind==18){
-      color*=.81+.43*veins.b;
-      metal=.62;rough=.52;lampGain=.19;
+      if(dot(normal,eye)<0.)normal=-normal;
+      color*=.76+.4*veins.b;
+      metal=.6;rough=.42+.21*grit.a;lampGain=.16;
     }else if(kind==1){
       if(lampGain<1.)lampGain=.27;
       metal=.81;rough=.32;
@@ -303,7 +407,9 @@ void main(){
   vec2 st=(ground-extent.xy)/extent.zw*.5+.5;
   if(kind<30){
     ao*=roomAO(ground);
-    float shadeRoot=texture(roots,ground/(2.*extent.xy)).r;
+    vec2 foot=texture(roots,ground/(2.*extent.xy)).rg;
+    float shadeRoot=foot.r;
+    if(kind==25)ao*=1.-.61*foot.g*foot.g;
     ao*=1.-.72*shadeRoot;
     color*=mix(vec3(1.),vec3(.51,.68,.38),shadeRoot);
   }
@@ -312,6 +418,8 @@ void main(){
   // Diffuse sky transmitted through leaf clusters softens self-shadowing
   // from the solid hull without brightening the ground beneath them.
   if(kind>=30&&kind<=31)daylight=.64+.36*daylight;
+  else if(kind==10)daylight=.23+.77*daylight;
+  else if(kind==11)daylight=.32+.68*daylight;
   else if(kind>=33&&kind<=38)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
   if(kind==25)light+=courtLight(m,eye);
@@ -328,7 +436,7 @@ void main(){
     float power=abs(source.w)<105.?1.45:3.85;
     light+=direct(m,eye,normalize(delta+vec3(0.,0.,.01)),hue*power*pulse*f*f);
   }
-  for(int i=0;i<8;i++){
+  if(beaconVisible)for(int i=0;i<8;i++){
     vec3 delta=beacons[i].xyz-pos;
     float r2=dot(delta,delta);
     if(r2>80000.)continue;
