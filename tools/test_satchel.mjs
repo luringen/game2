@@ -72,13 +72,13 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(box.every(Number.isFinite)&&guides.every(Number.isFinite),hero);
       assert.equal(guides.length,66);
       if(profile.warlord){
-        // The shaft should cross the inner panel, even with a full bag.
+        // Keep the original Campaign sling on the side as the bag expands.
         const hammer=16*Object.keys(anchors).length;
-        const offset=[0,1,2].map(k=>pose[hammer+12+k]+.28*pose[hammer+8+k]-box[12+k]);
-        const local=axis=>offset.reduce((sum,v,k)=>sum+v*box[axis+k],0)/
-          Math.hypot(box[axis],box[axis+1],box[axis+2])**2;
-        assert.ok(Math.abs(local(0))<.04&&Math.abs(local(4))<.04,"shaft centered against back");
-        assert.ok(local(8)<-.1&&local(8)>-.28,"shaft within satchel height");
+        const offset=[0,1,2].map(k=>pose[hammer+12+k]-pose[index+12+k]-
+          anchors.Spine2.reduce((sum,v,n)=>sum+v*pose[index+4*n+k],0));
+        const local=axis=>offset.reduce((sum,v,k)=>sum+v*pose[index+axis+k],0);
+        assert.ok(Math.abs(local(0)+.23)<1e-5&&Math.abs(local(4)-(.28+.058*pack.fill))<1e-5);
+        assert.ok(Math.abs(local(8)+.55)<1e-5);
       }
       if(i===0){
         const width=Math.hypot(...box.subarray(0,3)),height=Math.hypot(...box.subarray(8,11));

@@ -127,33 +127,13 @@ for(const [hero,profile] of Object.entries(profiles)){
       head.push(sized);
       assert.ok(raw.subarray(i+9,i+24).equals(hammer.subarray(i+9,i+24)));
     }
-    // At right profile screen X is -Y. Project the upper striking face
-    // (local -X) through the same camera as the running character.
+    // The stowed hammer rotates with the chest, independent of camera heading.
     const weapon=joints*16;
-    for(const pack of [null,{fill:1}])for(let i=0;i<24;i++){
+    for(const pack of [null,{fill:0},{fill:1}])for(let i=0;i<24;i++){
       const f={gait:1,runWeight:1,stride:i*Math.PI/12,pack};
-      const p=move(f,.33,0).pose;
-      const face=point(p,index("Head"),anchors.Head)[1];
-      const up=-.484*p[weapon]-.875*p[weapon+2];
-      const tilt=Math.atan2(p[weapon+1],up)*180/Math.PI;
-      assert.ok(tilt>28&&tilt<33,"hammer leans forward along the running torso");
-      const gap=point(p,weapon,[0,0,headCenter])[1]-face;
-      assert.ok(gap>.41&&gap<.54,"hammer follows shoulder in profile");
-      // Measure from the same anatomical shoulder through the stride.
-      // The near arm projects lower than the far arm in this camera.
-      const clearance=(pose,side)=>{
-        const arm=point(pose,index("RightArm"),anchors.RightArm);
-        const crown=point(pose,weapon,[0,0,headCenter]);
-        return .875*(crown[2]-arm[2])+.484*side*(crown[0]-arm[0]);
-      };
-      const right=clearance(p,1);
-      assert.ok(right>.21&&right<.44,"hammer rides above the right shoulder");
-      for(const [x,y,z] of head){
-        const depth=p[weapon+13]+p[weapon+1]*x+p[weapon+5]*y+p[weapon+9]*z;
-        assert.ok(depth>face+.05,"hammer clear of face");
-      }
-      const left=clearance(move(f,.33,Math.PI).pose,-1);
-      assert.ok(Math.abs(right-left)<.14,"consistent shoulder height when reversing direction");
+      const right=move(f,.33,0).pose.slice(weapon,weapon+16);
+      const left=move(f,.33,Math.PI).pose.slice(weapon,weapon+16);
+      assert.deepEqual(right,left,"same chest-relative sling in both running directions");
     }
     for(const swing of [0,1,2,3]){
       const t=swing===3?.34:.18;
