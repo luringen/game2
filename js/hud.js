@@ -153,20 +153,19 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift",wraith=f.look.key==="wraith";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?2:.7);
-  const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
+  const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?.25:.7);
+  const cd=rift?0:Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
   const firestorm=Math.max(0,(state?.firestorm||0)-elapsed);
   add("primary","M1","Mouse1",cd,max,scope||firestorm>0);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Sweep 140 · 20 damage / 2s hammer swing":(wraith?k.slashHelp:
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Hold to repeat · 3 forward hits × 20 damage · 140 range":(wraith?k.slashHelp:
       f.look.key==="king"?"3 shots × 9 damage · 850 range":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:scope?"scope":wraith?"blade":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"shadebolt",desc:"12 damage · 880 range · 0.42s",max:.42});
   if(firestorm)Object.assign(list.at(-1),{name:"Inferno Burst",icon:"lance",desc:"2 fireballs + 1 Inferno Lance · "+max+"s"});
-  if(rift&&cd>0&&cd<=state?.m1Recovery)list.at(-1).recast="RELOAD";
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
@@ -459,8 +458,8 @@ function bar(c,h,w,height){
     label(c,"IMMUNE  ·  "+hint,0,-137,14,"#d1daff",455);
   }
   else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
-  else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#ff8b89",455);
-  else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#ff8b89",455);
+  else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#58f5e9",455);
+  else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#58f5e9",455);
   else if(f.look.key==="wraith"){
     const left=Math.max(0,s.deathless-(h.time-f.heroAt));
     const fury=s.fury||0;

@@ -82,13 +82,7 @@ heard.length=0;
     const f={id:5,isPlayer:true,look:{key:look}};
     const kind=look==="wraith"?"wraithCast":look==="rift"?"riftCast":"cast";
     const match={...g,fighters:[f]};
-    heroEvent(match,{id:5,kind,look,slot:"a",n:1,a:0,duration:kind==="riftCast"?2:undefined});
-    if(kind==="riftCast"){
-      // The hammer sound follows its two-second wind-up, unlike a bolt.
-      assert.deepEqual(heard,[]);
-      match.time+=1.82;
-      controls(match,f,()=>false,false,null,{},false);
-    }
+    heroEvent(match,{id:5,kind,look,slot:"a",n:1,a:0,duration:kind==="riftCast"?.15:undefined});
     const expected=look==="ember"?["fireball",undefined]:look==="rift"?["playEffect","swing-1"]:["pulse",kits.wick.hz,.09,.11];
     assert.deepEqual(heard,[expected],look);
     heard.length=0;
@@ -113,26 +107,26 @@ sfx.impact=()=>heard.push(["impact","contact"]);
 for(const f of [remote,player]){
   f.look={key:"rift"};
   const swings=[];
-  for(const slot of ["a","a","a","a","s","q","e","r","move"]){
-    const swing=slot==="a"?swings.length:0,duration=slot==="a"?2:.18;
+  for(const slot of ["a","a","a","s","q","e","r","move"]){
+    const swing=slot==="a"?swings.length:0,duration=slot==="a"?[.15,.10,.35][swing]:.18;
     const cast={slot,id:f.id,look:"rift",x:0,y:0,a:0,swing,duration};
     heroEvent(g,{...cast,kind:"riftCast"});
     if(slot==="a"&&f.isPlayer){
-      assert.equal(f.riftCast.duration,2);
-      const match={...g,time:g.time+1.82,screenToWorld:()=>({x:0,y:0})};
+      assert.equal(f.riftCast.duration,duration);
+      const match={...g,time:g.time+duration-.05,screenToWorld:()=>({x:0,y:0})};
       controls(match,f,()=>false,false,null,{},false);
     }
-    heroEvent(g,{...cast,kind:"riftHit"});
+    heroEvent(g,{...cast,kind:"riftHit",contacts:[[0,0]]});
     swings.push(f.riftCast.swing);
   }
-  assert.deepEqual(swings,[0,1,2,3,0,0,0,0,0]);
+  assert.deepEqual(swings,[0,1,2,0,0,0,0,0]);
   f.look={key:"wick"};
   for(const kind of ["prison","chainBreak","impact"])heroEvent(g,{kind,id:f.id,look:"wick",x:1,y:2,a:0});
   if(!f.isPlayer)assert.deepEqual(heard,[]);
 }
 sfx.dodge("rift");
 sfx.impact=impact;
-assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","contact","swing-2","contact","swing-3","contact","swing-1","contact","shockwave",
+assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","contact","swing-2","contact","swing-3","contact",131,"shockwave",
   "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison","veil-step"]);
 const sent=[];
 g.net={send:msg=>sent.push(msg)};

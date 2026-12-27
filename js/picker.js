@@ -12,7 +12,7 @@ import {menuLoop,still} from "./portraits.js";
 // offsets register each rig's support plane to the deck, in preview pixels.
 const profiles={
   jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#13ccff",rim:"#87cfff",scale:7.35,ground:26,angle:1.55},
-  rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#ff293e",rim:"#d8c6ce",scale:6.95,ground:24,angle:1.31},
+  rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#26c9c2",rim:"#87ccee",scale:6.95,ground:24,angle:1.31},
   wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},

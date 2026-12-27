@@ -2,7 +2,7 @@ import {prepareActorLight} from "./captain-light.js";
 import {twisterLifetime} from "./firestorm.js";
 import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
-import {riftAuras,fissure,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
+import {riftAuras,fissure,hammerImpact,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
 import {prepareVeil,drawVeil} from "./veil-art.js";
 import {drawEffects,drawShadows} from "./spell-vfx.js";
 import {collectElements} from "./elements.js";
@@ -710,6 +710,7 @@ export function battleArt(c,g,view,plates=null){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
     if(m.matter||m.kind==="cast"&&m.look==="king"&&m.slot==="r")continue;
+    if(m.kind==="riftHit"&&m.slot==="a")hammerImpact(c,m,age,g.calm);
     if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);

@@ -4,7 +4,23 @@ import {cuts,sampleTrack} from "./titan-combo.js";
 const windup={a:.18,s:.13,q:.35,e:.5,r:.65};
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-export const windTime=cast=>cast.duration||(cast.hammer?1.2:0)||windup[cast.slot]||.25;
+export const windTime=cast=>cast.duration||(cast.hammer?[.15,.10,.35][cast.swing||0]:0)||windup[cast.slot]||.25;
+
+// A missed swing still charges the pigment. Keep the two-second ramp
+// independent of animation cuts, damage, HP and the defensive passive.
+export function inkGlow(f,t){
+  const ink=f.ghostInk;
+  return ink?ease(Math.min(t-ink.start,ink.last+9-t)/2):0;
+}
+function wakeInk(f,t){
+  const ink=f.ghostInk;
+  if(!ink||t<ink.last||t>=ink.last+9)f.ghostInk={start:t,last:t};
+  else{
+    // Reflect the falling ramp onto the rising one without a value jump.
+    if(t>ink.last+7)ink.start=t-(ink.last+9-t);
+    ink.last=t;
+  }
+}
 
 // Take, first key, contact key, release key, follow-through, recovery.
 const finisher=["Axe_Spin_Attack",1,24.5,39,.15,.39];
@@ -17,18 +33,23 @@ const casts={
   e:[...jump,.145,.49],
   r:[...jump,.19,.63]
 };
-// Time-warp the Titan's overhead take. Ease into the high bind, then
-// accelerate through frame 33. Contact is anchored to the server clock.
-const liftKeys=[[0,9],[.22,11],[.54,17],[.87,23],[.98,24.5],[1.09,27],[1.2,33],
-  [1.26,36],[1.39,38],[1.61,40],[2,42]];
-function hammerSwing(age,wind){
-  const after=age-wind,clock=after<=0?1.2*age/wind:1.2+after;
-  const weight=ease(age/.32)*(1-ease((clock-1.54)/.46));
+// The return stroke continues at 250 ms on the same two-handed track.
+function hammerSwing(cast,age,wind){
+  const swing=cast.swing||0,spin=swing===2,after=age-wind;
+  // A short pose-only hold on a confirmed contact. Catch up before
+  // the next transition without stopping input, movement or the server.
+  const held=age-(cast.freezeAt??Infinity),stop=spin?.036:.021;
+  if(held>0)age-=Math.min(held,stop)*(1-ease((held-stop)/.057));
+  const drawing=swing===0&&!cast.from?.layers.some(l=>l.hammer);
+  const weight=(drawing?ease(age/.078):1)*(1-ease((age-(spin?.5:.31))/(spin?.285:.215)));
   if(!weight)return rest;
-  const frame=sampleTrack(liftKeys,clock)[1];
-  const cut=ease((clock-1.01)/.18)*(1-ease(after/.24));
-  return {...rest,layers:[{slot:"a",hammer:true,name:"Attack",frame,weight}],
-    cut,raise:weight*(1-ease(after/.25)),power:weight*(.22+.78*cut)};
+  const frame=spin?sampleTrack([[0,1],[.09,9],[.193,17],[.275,23],[wind,29],[.425,36],[.5,39]],age)[1]:
+    swing*250+Math.min(250,age*1000);
+  const cut=spin?ease((age-.05)/.11)*(1-ease((age-.39)/.12)):
+    ease(1+after/.082)*(1-ease(after/.113));
+  return {...rest,layers:[{slot:"a",swing,hammer:true,cross:!spin,
+    name:spin?casts.q[0]:"HammerArc",frame,weight}],
+    cut,raise:weight*(1-ease(after/.14)),power:weight*(.27+.73*cut)};
 }
 // A fresh cast can interrupt
 // either reaching for the belt or returning to it, at the exact same pose.
@@ -46,7 +67,7 @@ function swordHold(cast,age,wind){
 function action(cast,t){
   if(!cast||t<cast.time)return rest;
   const age=t-cast.time,wind=windTime(cast),after=age-wind,slot=cast.slot;
-  if(slot==="a"&&cast.hammer)return hammerSwing(age,wind);
+  if(slot==="a"&&cast.hammer)return hammerSwing(cast,age,wind);
   const hold=swordHold(cast,age,wind);
   const guard=slot==="a"?ease((hold-.4)/.6):0;
   if(age===0)return {...rest,hold,guard:cast.guard??guard};
@@ -80,6 +101,7 @@ function action(cast,t){
 }
 
 export function beginReaverCast(f,cast){
+  if(cast.hammer&&cast.slot==="a")wakeInk(f,cast.time);
   if(f.riftCast){
     const from=reaverMotion(f,cast.time);
     cast.hold=from.hold;
@@ -93,7 +115,8 @@ export function beginReaverCast(f,cast){
 export function reaverMotion(f,t){
   const cast=f.riftCast,old=cast?.from,now=action(cast,t);
   if(!old)return now;
-  const u=ease((t-cast.time)/Math.min(.09,windTime(cast)*.6));
+  const blendTime=cast.hammer?(cast.swing===1?.036:.071):Math.min(.09,windTime(cast)*.6);
+  const u=ease((t-cast.time)/blendTime);
   if(!u)return old;
   if(u===1)return now;
   const out={layers:old.layers.map(l=>({...l,weight:l.weight*(1-u)}))

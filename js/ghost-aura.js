@@ -28,8 +28,8 @@ void main(){
   float fade=(1.-smoothstep(.12,1.,u))*(.58+.42*smoothstep(0.,.19,charge));
   float width=field.x;
   vec2 polar=p/max(.0001,r);
-  // Counter-rotating veils cut from the painted plasma. Only density is
-  // sampled, so blue/violet pigments never bleed into Ghoststep's reds.
+  // Counter-rotating veils cut from the painted plasma. Use the same
+  // density at all detail levels so the hit boundary stays readable.
   vec2 drift=turn(-1.32*t+.94*r)*p;
   vec3 a=texture(ink,.5+.416*drift).rgb;
   vec2 curl=turn(1.73*t-1.42*r+.56*a.b)*p;
@@ -38,12 +38,12 @@ void main(){
   float inside=1.-smoothstep(.91,1.055,r);
   float shadow=inside*(.5+.18*fog+.15*bell((r-.78)*5.));
   float heart=bell(2.07*r);
-  vec3 light=vec3(.072,.004,.031)*inside*(.49+fog)+
-    vec3(.35,.008,.102)*heart*(.76+.56*fog+.29*charge);
-  light+=vec3(.102,.014,.046)*fog*fog*inside;
+  vec3 light=vec3(.026,.031,.082)*inside*(.49+fog)+
+    vec3(.082,.036,.31)*heart*(.76+.56*fog+.29*charge);
+  light+=vec3(.014,.115,.127)*fog*fog*inside;
   if(abs(field.w)>.5){
     // Keep the ground cue in the real forward hit sector, even when
-    // both swords trace a complete circle above it.
+    // the hammer traces a complete circle above it.
     float sector=smoothstep(.34,.405,polar.x)*(1.-smoothstep(.97,1.,r));
     float strength=smoothstep(.145,.18,t)*(1.-smoothstep(.191,.32,t));
     float reach=.32+.64*smoothstep(.147,.215,t);
@@ -52,12 +52,12 @@ void main(){
     float line=bell(side*37.)+.32*bell(side*11.);
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
-    vec3 wine=vec3(.69,.013,.105)*(splash+.29*fog);
-    vec3 ember=vec3(1.,.16,.11)*streak*(.7+fog);
-    result=vec4((wine+ember)*.25,.25*splash+.17*streak)*strength*sector;
+    vec3 wake=mix(vec3(.29,.145,.79),vec3(.018,.73,.68),step(.0,field.w))*(splash+.29*fog);
+    vec3 frost=vec3(.63,.969,1.)*streak*(.7+fog);
+    result=vec4((wake+frost)*(field.w>1.5?.36:.25),.25*splash+.17*streak)*strength*sector;
     return;
   }
-  // Long scarlet tongues curve up from the perimeter. The wisps flow
+  // Spectral tongues curve up from the perimeter. The wisps flow
   // independently of the hit boundary, which stays at the exact radius.
   vec2 n=turn(-t*2.35)*polar;
   float s=2.*n.x*n.y,c=n.x*n.x-n.y*n.y;
@@ -70,18 +70,18 @@ void main(){
   float haze=exp(-19.*abs(1.-r));
   float shimmer=.82+.20*c+.24*fog;
   float flare=(.67+.27*charge+.33*heat)*shimmer*(1.-smoothstep(.0,.45,u));
-  vec3 edge=mix(vec3(1.64,.36,.33),vec3(2.15,.22,.11),field.z);
-  light+=edge*rim*flare+vec3(.42,.041,.063)*haze*flare;
-  light+=vec3(.96,.37,.45)*flame*(.82+.39*charge);
+  vec3 edge=mix(vec3(.22,1.58,1.51),vec3(1.21,.58,2.),field.z);
+  light+=edge*rim*flare+vec3(.17,.082,.48)*haze*flare;
+  light+=vec3(.194,.837,.92)*flame*(.82+.39*charge);
   // Growing arc doubles as a wind-up clock. Shipbreaker's 140-unit inner
   // damage tier stays readable even when the image is in reduced motion.
   float arc=atan(p.x,p.y+.00001)*.15915494+.5;
-  light+=vec3(.18,.16,.12)*rim*step(arc,charge)*(1.-impact);
-  if(field.y>0.)light+=vec3(.68,.16,.11)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
+  light+=vec3(.14,.28,.31)*rim*step(arc,charge)*(1.-impact);
+  if(field.y>0.)light+=vec3(.51,.338,1.)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
   float pressure=1.-pow(1.-min(1.,u*2.05),3.);
   float shock=bell((r-pressure)*10.)*heat;
-  light+=vec3(.65,.13,.18)*shock*(.41+fog);
-  light+=vec3(.24,.025,.052)*heat*inside*(.49+fog);
+  light+=vec3(.27,.63,.77)*shock*(.41+fog);
+  light+=vec3(.10,.065,.25)*heat*inside*(.49+fog);
   // The smoke breaks into brush strokes on release, leaving the floor clear.
   float dissolve=1.-smoothstep(.86,1.33,u*.95+.26*r+.23*(1.-fog));
   float gain=fade*dissolve;
@@ -118,7 +118,7 @@ out vec4 result;
 void main(){
   float mask=(1.-smoothstep(.12,1.,abs(st.y)+.94*abs(st.x)))*ash.x;
   float hot=smoothstep(.35,.91,ash.y);
-  result=vec4(vec3(.48,.108,.115)*hot,.87*(1.-hot))*mask;
+  result=vec4(mix(vec3(.034,.031,.078),vec3(.23,.48,.54),hot),.87*(1.-hot))*mask;
 }`;
 
 export async function makeAuraEmitter(gl){
@@ -158,8 +158,8 @@ export function collectAuras(g,view){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     // The slash shader peaks at .18. Align it to the server's contact frame.
-    const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===3?1.32:1);
-    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.hammer?2:cast.swing>=2?2:cast.swing===1?1:-1);
+    const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===2?1.32:1);
+    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,140,0,-1,seconds,cast.a,cast.swing>=2?2:cast.swing===1?1:-1);
   }
   for(const z of g.battle.zones){
     const [id,kind,x,y,r,left]=z;

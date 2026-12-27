@@ -1,6 +1,6 @@
 import {blend,closeLoop,worldPose,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 import {reaverMotion} from "./warlord.js";
-import {cuts,sampleTrack} from "./titan-combo.js";
+import {cuts,hammerArc,sampleTrack} from "./titan-combo.js";
 
 const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>clamp(v)**2*(3-2*clamp(v));
@@ -28,7 +28,7 @@ const tracks={
     [76,1,-17,2,.48,-.23,0],[91,-5,-11,-4,.42,-.19,7],[108,-51,14,-28,.39,-.27,34]]
 };
 
-const grounded=l=>l.slot==="a"&&!l.hammer&&l.swing<3;
+const grounded=l=>l.slot==="a"&&(l.hammer?l.cross:l.swing<3);
 
 // Shape the whole body from the support side up. Running keeps its distance
 // clock and its leg tracks. The waist takes up the difference in heading.
@@ -39,8 +39,8 @@ function fightingPose(local,m,ids,gait,other){
   let active=0;
   for(const l of m.layers){
     if(!grounded(l))continue;
-    const k=sampleTrack(cuts[l.swing].body,l.frame);
-    const w=l.weight*ease(m.hold/.43);
+    const k=sampleTrack(l.cross?hammerArc.body:cuts[l.swing].body,l.frame);
+    const w=l.weight*(l.cross?1:ease(m.hold/.43));
     active+=w;
     for(let i=1;i<k.length;i++)values[i]+=w*k[i];
     values[3]-=w*7*ready;values[6]-=w*.009*ready;values[7]-=w*.043*ready;
@@ -439,10 +439,18 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     for(const l of m.layers)if(l.slot!=="move"&&!grounded(l))other+=l.weight;
     let used=1-other;
     const attacking=clamp(hammer+blades),slide=.21*attacking;
+    // Both samples reference the same neutral carry. Combine their
+    // offsets once, otherwise a crossfade pulls the head back to idle.
+    const neutral=carry.slice();
     local.root[0]*=clamp(used);
     const stance=fightingPose(local,m,ids,gait,other);
     for(const l of m.layers){
       if(l.slot==="move")continue;
+      if(l.cross){
+        const key=sampleTrack(hammerArc.weapon,l.frame);
+        for(let i=1;i<carry.length;i++)carry[i]+=(key[i]-neutral[i])*l.weight;
+        continue;
+      }
       if(grounded(l)){
         strokes.push({...l,key:sampleTrack(cuts[l.swing].blade,l.frame)});
         continue;
@@ -455,9 +463,9 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
         jump+=lift*l.weight;
         take.root[2]-=lift;
       }
-      layer(local,take,upper,weight,l.slot==="q"||l.slot==="e"||l.slot==="r"||l.swing===3?1:1-.85*gait);
+      layer(local,take,upper,weight,l.slot==="q"||l.slot==="e"||l.slot==="r"||l.name==="Axe_Spin_Attack"?1:1-.85*gait);
       const key=sampleTrack(tracks[l.name],l.frame);
-      if(l.slot==="a"&&l.swing===3)spin+=l.weight*ease((l.frame-8)/9)*(1-ease((l.frame-29)/7));
+      if(l.slot==="a"&&l.name==="Axe_Spin_Attack")spin+=l.weight*ease((l.frame-5)/8)*(1-ease((l.frame-31)/7));
       if(!l.hammer&&(l.slot==="a"||l.slot==="s"||l.slot==="r"))strokes.push({...l,key});
       for(let i=1;i<carry.length;i++){
         const delta=key[i]-carry[i];

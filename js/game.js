@@ -2118,6 +2118,7 @@ export class Game {
         if(f.isPlayer){this.spawnWait=0;this.camera=null}
         f.x=f.tx=p.x;f.y=f.ty=p.y;f.shore=[p.x,p.y];
         f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=null;
+        f.ghostInk=null;
         f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
       }
       if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){

@@ -41,12 +41,13 @@ TEMPEST_WHITE, TEMPEST_BLUE, TEMPEST_GOLD = 1, 2, 3
 TEMPEST_FORMS = {"form1":TEMPEST_WHITE, "form2":TEMPEST_BLUE, "form3":TEMPEST_GOLD}
 FORM_COOLDOWN, BLUE_INTERVAL, BLUE_HEAL = 2, 5, 5
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
-RIFT = {"a":(20,2.0,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
+RIFT = {"a":(20,.25,140), "s":(24,M2_COOLDOWN,750), "q":(19,7.5,160),
         "e":(28,8,450), "r":(52,20,280),
         "move":(0,arcana.skill("rift","move")[2],210)}
-RIFT_DELAY = {"move":.27,"a":1.2,"q":.35,"e":.5,"r":.65}
-RIFT_CHAIN_WINDOW = RIFT["a"][1] + .4
-RIFT_RECOVERY = .52
+RIFT_DELAY = {"move":.27,"q":.35,"e":.5,"r":.65}
+RIFT_CONTACT = (.15,.10,.35)
+RIFT_CHAIN_WINDOW = RIFT["a"][1] + .2
+RIFT_SPIN = .5
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -98,8 +99,7 @@ def clear_darkness(p):
     p.pop("pistol_at",None)
     p.pop("primary_burst",None)
     p.pop("rift_chain",None)
-    p.pop("rift_finisher",None)
-    p.pop("rift_hand",None)
+    p.pop("rift_ink",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,dread=None)
     p.update(fury=0,combat_at=0,slashes=0,blade=None,blade_busy=0,feast_at=0,curse_at=0,deathless_end=0,souls=0)
 
@@ -288,8 +288,9 @@ def public(p,now):
     m1_max=SHADE_INTERVAL if in_shadowform(p,now) else spec(p,"a")[1]
     if p["look"]=="rift":
         darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
-        if p.get("rift_finisher") and cds[0]:
-            darkness["m1Recovery"]=RIFT_RECOVERY
+        if (ink:=p.get("rift_ink")) and now<ink[1]+9:
+            # Recover the ramp on a late join, even if the last swing missed.
+            darkness["ink"]=[round(min(2,now-ink[0]),3),round(now-ink[1],3)]
         wait=dash[0] if len(dash)>=2 else 0
     if p.get("dread") and p["dread"][1]>now:darkness["dread"]=p["dread"][0]
     return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=WRAITH["s"][1] if p["look"]=="wraith" else M2_COOLDOWN/(2 if in_shadowform(p,now) else 1),**scope,**beam,
@@ -666,7 +667,9 @@ class Arena:
         if key=="king" and slot=="move":
             if p["dodge"] or p.get("caught") or p.get("stun_end",0)>now:return
             if shadowstep(p,now):return self.recast_step(p,a,d)
-        if key=="rift" and (p.get("stun_end",0)>now or now<p.get("rift_busy",0) and slot=="a"):return
+        # Match the contact timer tolerance when a tick lands on the combo boundary.
+        ready_at=now+1e-8 if key=="rift" and slot=="a" else now
+        if key=="rift" and (p.get("stun_end",0)>now or ready_at<p.get("rift_busy",0) and slot=="a"):return
         if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
         if storm_planted(p,now) and slot in ("dash","move","hook"):return
         if key=="jarl" and slot in TEMPEST_FORMS:
@@ -701,7 +704,7 @@ class Arena:
             p.update(x=p["origin"][0],y=p["origin"][1],root=now+.16,shadow=0,hidden=0)
             self.emit("blink",id=p["id"],x=p["x"],y=p["y"])
             return
-        if now<p["cd"].get(slot,0):return
+        if ready_at<p["cd"].get(slot,0):return
         if slot=="hook":
             escaping=in_vortex(p,now)
             water=False
@@ -1027,13 +1030,18 @@ class Arena:
         if slot=="s":
             self.projectile(p,a,"shockwave",damage,reach,990,28)
         else:
-            delay=RIFT_DELAY[slot]
             if slot=="a":
-                # Count accepted swings, independent of Blood Aura's landed hits.
+                # Never queue the next hit. Each step requires a fresh input.
                 index,expires=p.get("rift_chain",(0,0))
                 swing=index if self.now<expires else 0
-                p["rift_finisher"]=swing==3
-                p["rift_chain"]=((swing+1)%4,self.now+RIFT_CHAIN_WINDOW)
+                delay=RIFT_CONTACT[swing]
+                p["rift_chain"]=((swing+1)%3,self.now+RIFT_CHAIN_WINDOW)
+                # The last frame of the spin can start a new swing immediately.
+                if swing==2:p["cd"]["a"]=self.now+RIFT_SPIN
+                start,last=p.get("rift_ink",(self.now,self.now))
+                if self.now>last+7:start=self.now-max(0,last+9-self.now)
+                p["rift_ink"]=(start,self.now)
+            else:delay=RIFT_DELAY[slot]
             travel=slot in ("e","move")
             if travel:
                 distance=reach if slot=="move" else min(reach,max(0,d))
@@ -1060,15 +1068,14 @@ class Arena:
                 p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
             zone=dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
                       end=self.now+delay,a=a,origin=pos(p),damage=damage,duration=delay)
+            if slot=="a":zone["swing"]=swing
             if slot=="move":zone["hits"]=set()
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
         if slot=="a":
-            # Alternate on accepted swings, even when the combo timed out.
-            # Replicate the striking side so spectators see the same cut.
-            p["rift_hand"]=-p.get("rift_hand",-1)
-            flight.update(swing=swing,duration=delay,hand=p["rift_hand"])
+            p["rift_busy"]=p["cd"]["a"]
+            flight.update(swing=swing,duration=delay)
         else:
             # Replacing the two-handed windup also cancels its pending hit.
             self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
@@ -1105,9 +1112,9 @@ class Arena:
             z["x"],z["y"]=pos(p)
         if self.now+1e-8<z["end"]:return True
         x,y=pos(z)
-        self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
+        if slot!="a":self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
-        landed=False
+        contacts=[]
         for v in list(self.targets(p)):
             distance=dist((x,y),pos(v))
             if slot=="a":
@@ -1118,14 +1125,17 @@ class Arena:
             damage=42 if slot=="r" and distance>140 else z["damage"]
             before=v["hp"]
             if not self.hit(p,v,damage,"rift_"+slot,angle):continue
-            if slot=="a" and v["hp"]<before:landed=True
+            if slot=="a" and v["hp"]<before and len(contacts)<8:
+                contacts.append((round(v["x"]),round(v["y"])))
             if not v["hp"]:continue
             if slot=="q":
                 arcana.stop(v,self.now+.95)
                 v.update(air=self.now+.65,air_duration=.65)
             elif slot=="e":arcana.stop(v,self.now+.75)
             elif slot=="r":v["rift_slow"]=self.now+1.5
-        if landed:
+        if contacts:
+            self.emit("riftHit",id=p["id"],look="rift",slot="a",x=x,y=y,r=z["r"],a=z["a"],
+                      swing=z["swing"],contacts=contacts)
             p["blood_hits"]=(p["blood_hits"]+1)%3
             if not p["blood_hits"]:p["blood_end"]=self.now+5
         return False

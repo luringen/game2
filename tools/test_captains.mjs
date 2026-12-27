@@ -123,16 +123,26 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
     for(let i=0;i<8;i++)for(const gait of [0,1]){
       const f={gait,runWeight:gait};
-      beginReaverCast(f,{slot:"a",hammer:true,time:0,duration:1.2});
-      for(let j=0;j<=120;j++){
-        f.stride=j*.18;
-        const m=move(f,j/60,i*Math.PI/4);
+      for(let j=0;j<=280;j++){
+        const k=j%120,swing=k/30;
+        if(k%30===0&&k<=60&&j<240)
+          beginReaverCast(f,{slot:"a",hammer:true,swing,time:j/120,duration:[.15,.10,.35][swing]});
+        f.stride=j*.09;
+        const m=move(f,j/120,i*Math.PI/4);
         assert.ok(m.pose.every(Number.isFinite));
         assert.equal(m.bladeDraw,0);
-        if(j>=20&&j<=92)assert.equal(m.draw,1);
-        if(j===54)assert.ok(m.socket[2]>1.5);
-        if(j===72)assert.ok(m.socket[1]<-1.3&&m.socket[2]<-.35&&m.cut>.99);
-        if(j===120)assert.equal(m.draw,0);
+        if(j>=9&&j<=240)assert.equal(m.draw,1);
+        if([18,42,102].includes(k)&&j<240){
+          assert.ok(m.socket[1]<-1.25&&Math.abs(m.socket[0])<.25);
+          if(k===102)assert.equal(reaverMotion(f,j/120).layers[0].name,"Axe_Spin_Attack");
+          for(const [side,sign] of [["Right",-1],["Left",1]]){
+            const name=side+"Hand",offset=[-sign*.026,-.021,-.131];
+            const palm=point(m.pose,index(name),anchors[name].map((x,n)=>x+offset[n]));
+            const grip=point(m.pose,joints*16,[0,0,-sign*.18-.21]);
+            assert.ok(dist(palm,grip)<.01,side+" "+dist(palm,grip));
+          }
+        }
+        if(j===280)assert.equal(m.draw,0);
       }
     }
     // Keep the optional dual-wield rig covered.

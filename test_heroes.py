@@ -442,7 +442,7 @@ class PausedSkills(TestCase):
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
 
     def test_practice_primary_recovers_at_match_cadence(self):
-        for look,delay in (("ember",.7),("rift",2.0),("wraith",.6)):
+        for look,delay in (("ember",.7),("rift",.25),("wraith",.6)):
             with self.subTest(look=look):
                 room=server.fresh_room()
                 room.update(phase="hub",place="hub")
@@ -852,79 +852,89 @@ class Deathmatch(TestCase):
         self.hex.update(x=1000)
         front,back=self.rook["hp"],self.hex["hp"]
         self.sim.cast(p,"a",0)
-        self.assertAlmostEqual(p["cd"]["a"]-self.now,2)
-        self.advance(23)
+        self.assertAlmostEqual(p["cd"]["a"]-self.now,.25)
+        self.advance(2)
         self.assertEqual(self.rook["hp"],front)
         self.advance()
         self.assertEqual(self.rook["hp"],front-20)
-        self.advance(15)
         self.sim.cast(p,"a",0)
         self.assertFalse(self.sim.zones)
-        self.advance(2)
-        self.sim.cast(p,"a",0)
-        self.advance(24)
-        self.assertEqual(self.rook["hp"],front-40)
+        # Releasing after the first cut schedules no further damage.
+        self.advance(60)
+        self.assertEqual(self.rook["hp"],front-20)
         self.assertEqual(self.hex["hp"],back)
 
     def test_rift_hammer_interrupted(self):
         p=self.spawn_rift()
         hp=self.rook["hp"]
         self.sim.cast(p,"a",0)
-        self.advance(12)
+        self.advance()
         self.sim.cast(p,"move",3.14)
         self.advance(14)
         self.assertEqual(self.rook["hp"],hp)
         self.assertEqual(p["blood_hits"],0)
 
-    def test_rift_fourth_swing_and_recovery(self):
+    def test_rift_triple_strike_restarts_on_last_spin_frame(self):
         p=self.spawn_rift()
+        self.hex.update(x=1000)
         hp=self.rook["hp"]
+        rear=self.hex["hp"]
         with patch.object(server,"broadcast") as send:
-            for _ in range(3):
+            for i,ticks in enumerate((3,2,7)):
                 self.sim.cast(p,"a",0)
                 self.sim.cast(p,"a",0)
-                self.advance(41)
-            self.assertEqual(self.rook["hp"],hp-60)
+                self.advance(ticks-1)
+                self.assertEqual(self.rook["hp"],hp-20*i)
+                self.advance()
+                self.assertEqual(self.rook["hp"],hp-20*(i+1))
+                if i<2:self.advance(5-ticks)
+            self.assertEqual(self.hex["hp"],rear)
+            self.assertEqual(self.rook["air"],0)
+            self.assertLessEqual(self.rook.get("stun_end",0),self.now)
             self.assertGreater(p["blood_end"],self.now)
-            self.sim.cast(p,"a",0)
-            hero=heroes.public(p,self.now)
-            self.assertEqual((hero["m1Max"],hero["cds"][0],hero["m1Recovery"]),(2,2,.52))
-            self.advance(23)
-            self.assertEqual(self.rook["hp"],hp-60)
-            self.advance()
-            self.assertEqual(self.rook["hp"],hp-80)
-            self.assertEqual(p["blood_hits"],1)
-            self.advance(15)
-            self.sim.cast(p,"a",0)
-            self.assertFalse(self.sim.zones)
             self.advance(2)
             self.sim.cast(p,"a",0)
-            self.assertNotIn("m1Recovery",heroes.public(p,self.now))
-            casts=[c.args[1] for c in send.call_args_list if c.args[1].get("kind")=="riftCast"]
-            self.assertEqual([m["hand"] for m in casts],[1,-1,1,-1,1])
-            self.assertEqual([(m["swing"],m["duration"]) for m in casts],
-                             [(0,1.2),(1,1.2),(2,1.2),(3,1.2),(0,1.2)])
+            self.assertFalse(self.sim.zones)
+            self.advance()
+            self.assertEqual(heroes.public(p,self.now)["cds"][:2],[0,0])
+            self.sim.cast(p,"a",0)
+            self.assertEqual(len(self.sim.zones),1)
+            events=[c.args[1] for c in send.call_args_list]
+            self.assertEqual([(m["swing"],m["duration"]) for m in events if m.get("kind")=="riftCast"],
+                             [(0,.15),(1,.10),(2,.35),(0,.15)])
+            self.assertEqual([m["contacts"] for m in events if m.get("kind")=="riftHit"],
+                             [[(1180,1220)]]*3)
 
     def test_rift_chain_counts_misses_and_breaks_on_pause_or_skill(self):
         p=self.spawn_rift()
         with patch.object(server,"broadcast") as send:
-            for delay,slot in [(0,"a"),(41,"a"),(51,"a"),(41,"a"),(41,"s"),(9,"a")]:
+            for delay,slot in [(0,"a"),(6,"a"),(11,"a"),(5,"a"),(5,"s"),(9,"a")]:
                 self.advance(delay)
                 self.sim.cast(p,slot,3.14)
             swings=[c.args[1]["swing"] for c in send.call_args_list
                     if c.args[1].get("kind")=="riftCast" and c.args[1]["slot"]=="a"]
             self.assertEqual(swings,[0,1,0,1,0])
             self.assertEqual(p["blood_hits"],0)
+            self.assertFalse(any(c.args[1].get("kind")=="riftHit" for c in send.call_args_list))
 
-    def test_rift_blade_alternation_survives_chain_resets(self):
+    def test_rift_ink_is_independent_of_damage_and_chain(self):
         p=self.spawn_rift()
-        with patch.object(server,"broadcast") as send:
-            for delay,slot in [(0,"a"),(51,"a"),(41,"s"),(9,"a"),(41,"a")]:
-                self.advance(delay)
-                self.sim.cast(p,slot,3.14)
-            strikes=[(m["swing"],m["hand"]) for c in send.call_args_list
-                     if (m:=c.args[1]).get("kind")=="riftCast" and m["slot"]=="a"]
-            self.assertEqual(strikes,[(0,1),(0,-1),(0,1),(1,-1)])
+        start=self.now
+        self.sim.cast(p,"a",math.pi)
+        self.advance(5)
+        self.sim.cast(p,"a",math.pi)
+        self.advance(35)
+        self.assertEqual(heroes.public(p,self.now)["ink"],[2,1.75])
+        self.assertEqual(p["blood_hits"],0)
+        self.assertEqual(p["blood_end"],0)
+        self.assertEqual(p["rift_ink"][0],start)
+        self.advance(125)
+        self.assertEqual(heroes.public(p,self.now)["ink"],[2,8])
+        self.sim.cast(p,"a",math.pi)
+        self.assertEqual(heroes.public(p,self.now)["ink"],[1,0])
+        self.assertNotIn("ink",heroes.public(p,self.now+9))
+        heroes.reset(p)
+        self.assertNotIn("ink",heroes.public(p,self.now))
 
     def test_rift_charge_crosses_enemies_once_without_damage(self):
         p=self.spawn_rift()
@@ -966,9 +976,9 @@ class Deathmatch(TestCase):
         p=self.spawn_rift()
         hp=p["hp"]
         self.hex.update(x=self.rook["x"],y=self.rook["y"])
-        for angle,count in [(0,1),(3.14159,1),(0,2),(0,0)]:
+        for angle,count,ticks in [(0,1,5),(3.14159,1,5),(0,2,10),(0,0,3)]:
             self.sim.cast(p,"a",angle)
-            self.advance(24 if count==0 else 41)
+            self.advance(ticks)
             hud=heroes.public(p,self.now)
             self.assertEqual(hud["bloodHits"],count)
             self.assertEqual(bool(hud["blood"]),count==0)

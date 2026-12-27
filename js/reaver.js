@@ -5,8 +5,9 @@ import {link} from "./captain-pass.js";
 const capacity=16,stride=capacity*8;
 export function sampleEdges(history,f,m,a,t){
   const cast=f.riftCast;
-  if(cast?.slot!=="a"||!m.bladeDraw||f.fallPhase||f.stun)return null;
-  const age=t-cast.time,spin=cast.swing===3;
+  const hammer=!!cast?.hammer;
+  if(cast?.slot!=="a"||!(hammer?m.draw:m.bladeDraw)||f.fallPhase||f.stun)return null;
+  const age=t-cast.time,spin=cast.swing===(hammer?2:3);
   const life=spin?.208:.102;
   if(age<0||age>(spin?.61:.375))return null;
   let path=history.get(f);
@@ -27,10 +28,10 @@ export function sampleEdges(history,f,m,a,t){
   }
   while(path.count>2&&age-data[(path.count-2)*8+3]>life)path.count--;
   const s=Math.sin(a),d=Math.cos(a),pose=m.pose;
-  for(let hand=0;hand<2;hand++){
-    const j=pose.length-32+16*hand,k=hand*stride;
+  for(let hand=0;hand<(hammer?1:2);hand++){
+    const j=pose.length-(hammer?48:32)+16*hand,k=hand*stride;
     for(let i=0;i<2;i++){
-      const v=i?.83:spin?.43:.15;
+      const v=hammer?(i?1.19:.704):i?.83:spin?.43:.15;
       const x=pose[j+12]+pose[j+8]*v,y=pose[j+13]+pose[j+9]*v,z=pose[j+14]+pose[j+10]*v;
       const depth=-d*x-s*y;
       data[k+i*4]=s*x-d*y;
@@ -39,7 +40,7 @@ export function sampleEdges(history,f,m,a,t){
     }
     const distance=Math.hypot(data[k+4]-data[k+12],data[k+5]-data[k+13],data[k+6]-data[k+14]);
     const speed=path.count>1?distance/Math.max(.001,age-data[k+11]):0;
-    const active=spin?m.spin:m.cut*(1-Math.max(0,hand?-m.lead:m.lead));
+    const active=hammer?m.cut*m.draw:spin?m.spin:m.cut*(1-Math.max(0,hand?-m.lead:m.lead));
     data[k+3]=age;
     data[k+7]=active*Math.min(1,Math.max(0,(speed-2)/(spin?13:19)));
   }
@@ -47,11 +48,14 @@ export function sampleEdges(history,f,m,a,t){
   return path.count>1?path:null;
 }
 
-export function hammerCharge(gl,bodyJoints){
+export function hammerCharge(gl,anchors){
+  const names=Object.keys(anchors),bodyJoints=names.length;
+  const bone=name=>"joints["+names.indexOf(name)+"]*vec4("+anchors[name].join(",")+",1.)";
   const program=link(gl,`#version 300 es
 layout(std140) uniform Warrior { mat4 joints[130]; };
 uniform vec2 view;
 uniform vec2 charge;
+uniform vec2 sparks;
 uniform vec4 path[64];
 uniform vec4 sweep;
 out vec3 uv;
@@ -71,11 +75,35 @@ void main(){
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   mat3 cam=transpose(mat3(side,.875*vec3(0,0,1)-.484*forward,.484*vec3(0,0,1)+.875*forward));
   vec3 q=cam*p, axis=cam*socket[2].xyz;
-  ribbon=gl_InstanceID>=3?1.:0.;
+  ribbon=0.;
   gain=1.;
-  if(gl_InstanceID>=3){
+  if(sparks.x>0.){
+    bool left=gl_InstanceID%2==0;
+    float phase=fract(seed+.84*t),z=sin(phase*3.14159);
+    bool arm=gl_InstanceID<12;
+    if(arm){
+      vec4 a=left?${bone("LeftArm")}:${bone("RightArm")};
+      vec4 b=left?${bone("LeftForeArm")}:${bone("RightForeArm")};
+      vec4 c=left?${bone("LeftHand")}:${bone("RightHand")};
+      vec3 joint=mix(mix(b.xyz,c.xyz,.35),a.xyz,.27+.72*phase);
+      float spin=seed*5.+t*2.9;
+      q=cam*(joint+vec3(.132*cos(spin),.132*sin(spin),.043*phase));
+    }else{
+      vec3 off=vec3(.32*cos(seed*8.),.128*sin(seed*8.),.94+phase*.28);
+      q=cam*(socket*vec4(off,1.)).xyz;
+    }
+    vec2 st=vec2(x,float(gl_VertexID/2)*2.-1.);
+    q.xy+=vec2(.019,.032)*st*z;
+    gain=z*(arm?sparks.y:.42+.75*charge.y);
+    ribbon=3.;
+    uv=vec3(st,arm?1.:0.);
+    gl_Position=vec4(q.xy/2.5,-q.z/4.,1.);
+    return;
+  }
+  if(gl_InstanceID>=5){
+    ribbon=1.;
     float sampleID=u*(sweep.x-1.);
-    int n=int(floor(sampleID)),offset=32*(gl_InstanceID-3);
+    int n=int(floor(sampleID)),offset=32*(gl_InstanceID-5);
     int end=int(sweep.x)-1;
     int i=offset+2*n,j=offset+2*min(end,n+1);
     float v=fract(sampleID);
@@ -89,6 +117,17 @@ void main(){
     vec3 before=mix(path[lo].xyz,path[lo+1].xyz,point);
     vec3 after=mix(path[hi].xyz,path[hi+1].xyz,point);
     q=mix(heel,tip,v*v*(3.-2.*v))+.5*v*(1.-v)*((1.-v)*(tip-before)-v*(after-heel));
+  }else if(gl_InstanceID>=3){
+    // A brief discharge bridges the two corner fittings on each face.
+    ribbon=2.;
+    float cycle=seed+t*1.17;
+    float flicker=sin(floor(cycle*22.)*5.77+floor(u*13.)*12.971);
+    vec3 bolt=vec3(mix(-.29,.29,u),gl_InstanceID==3?.115:-.115,
+      .95+.171*cos(cycle*2.21)+sin(u*3.14159)*(.053*flicker+.055*sin(u*19.+cycle)));
+    q=cam*(socket*vec4(bolt,1.)).xyz;
+    vec2 dir=(cam*socket[0].xyz).xy;
+    q.xy+=x*.023*vec2(dir.y,-dir.x)/max(.25,length(dir));
+    gain=sin(3.14159*u)*(1.-smoothstep(.0,.24+.19*charge.y,fract(cycle)));
   }else q.xy+=width*x*vec2(axis.y,-axis.x)/max(.26,length(axis.xy));
   gl_Position=vec4(q.xy/2.5,-q.z/4.,1.);
   uv=vec3(x,u,seed);
@@ -108,6 +147,16 @@ float noise(vec2 p){
   return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
 }
 void main(){
+  if(ribbon>2.5){
+    float point=max(0.,1.-abs(uv.x)-abs(uv.y));
+    color=vec4(mix(vec3(.64,.54,1.),vec3(.34,.95,.93),uv.z),.74)*point*gain;
+    return;
+  }
+  if(ribbon>1.5){
+    float e=uv.x*uv.x;
+    color=vec4(vec3(.38,.17,.97)*exp(-3.*e)+vec3(.62,.67,1.)*exp(-35.*e),.42)*gain;
+    return;
+  }
   float t=charge.x,u=uv.y,seed=uv.z;
   float warp=noise(vec2(uv.x*1.77+seed,9.*u-3.1*t));
   float curl=noise(vec2(uv.x*3.1+warp,14.*u+seed-5.*t));
@@ -117,22 +166,25 @@ void main(){
     float core=exp(-134.*(current-.78)*(current-.78));
     float body=smoothstep(-1.,.68,current)*(1.-smoothstep(.73,1.,current))*(.5+.65*warp);
     float filament=exp(-125.*pow(abs(current-.22-.19*warp),2.))*curl;
-    vec3 crimson=vec3(.69,.001,.031)*body+vec3(1.,.17,.1)*core
-                 +vec3(.87,.014,.078)*filament;
-    color=vec4(crimson,.48*body+.32*core)*gain*mix(.89,1.42,sweep.w);
+    float spin=step(1.5,sweep.w);
+    float teal=spin>.5?.47+.44*sin(12.*u+4.*curl):step(.5,sweep.w);
+    vec3 currentColor=mix(vec3(.276,.122,.86),vec3(.046,.65,.68),teal);
+    vec3 trace=currentColor*body+vec3(.36,.981,.957)*core
+               +mix(vec3(.19,.87,.94),vec3(.66,.49,1.),teal)*filament;
+    color=vec4(trace,.43*body+.34*core)*gain*mix(.83,1.23,spin);
     return;
   }
   float falloff=smoothstep(0.,.17,u)*(1.-smoothstep(.76,1.,u));
   float flux=.53+.19*sin(seed+u*5.-3.5*t)+.70*charge.y;
   float smoke=(1.-smoothstep(.04,1.,abs(x)))*(.23+.81*curl);
   float filament=exp(-x*x*57.)*smoothstep(.31,.85,curl);
-  vec3 light=vec3(.42,.001,.056)*smoke+vec3(.58,.031,.067)*filament;
+  vec3 light=vec3(.17,.089,.51)*smoke+vec3(.46,.45,.93)*filament;
   color=vec4(light,.19*smoke)*falloff*flux;
 }`);
   gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
   const view=gl.getUniformLocation(program,"view"),charge=gl.getUniformLocation(program,"charge");
   const history=new WeakMap(),samples=gl.getUniformLocation(program,"path[0]");
-  const sweep=gl.getUniformLocation(program,"sweep");
+  const sweep=gl.getUniformLocation(program,"sweep"),sparks=gl.getUniformLocation(program,"sparks");
   return (f,m,a,t,calm)=>{
     const trail=calm?null:sampleEdges(history,f,m,a,t);
     gl.useProgram(program);gl.bindVertexArray(null);
@@ -140,159 +192,16 @@ void main(){
     gl.uniform2f(charge,calm?0:t,m.power*m.draw);
     if(trail){
       gl.uniform4fv(samples,trail.samples);
-      gl.uniform4f(sweep,trail.count,trail.at,trail.life,trail.spin?1:0);
+      gl.uniform4f(sweep,trail.count,trail.at,trail.life,f.riftCast.swing||0);
     }
     gl.depthMask(false);gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,98,trail?5:3);
+    gl.uniform2f(sparks,0,0);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,98,calm?3:trail?6:5);
+    if(!calm&&!f.fallPhase){
+      gl.uniform2f(sparks,1,m.ink);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,19);
+    }
     gl.disable(gl.BLEND);gl.depthMask(true);
   };
-}
-
-// Separate histories prevent streaks between a blade and the back sling.
-const trails=[new WeakMap(),new WeakMap(),new WeakMap()];
-
-function aftercut(c,f,t,heel,edge,cut,trails){
-  let frames=trails.get(f);
-  if(!frames){
-    if(cut<.02)return;
-    trails.set(f,frames=[]);
-  }
-  const last=frames.at(-1);
-  if(last&&(t<last.t||t-last.t>.09||last.cast!==f.riftCast))frames.length=0;
-  while(frames.length&&t-frames[0].t>.118)frames.shift();
-  // Keep the tip current but cap the history at 120 samples/s, even on
-  // unlocked displays. Cache the gradient in local coordinates per sample.
-  if(cut>.02&&(!frames.length||last.t!==t)){
-    if(frames.length>1&&t-frames.at(-2).t<1/120)frames.pop();
-    frames.push({t,heel,edge,cut,cast:f.riftCast});
-  }
-  if(frames.length<2)return;
-  c.save();
-  const alpha=c.globalAlpha;
-  // Catmull–Rom controls keep consecutive samples tangent even at 30 Hz.
-  // Stroke one continuous edge so additive joins never form bright beads.
-  function curve(k,key,reverse=false){
-    const a=frames[k-1][key],b=frames[k][key];
-    const p=frames[k-2]?.[key]||a,q=frames[k+1]?.[key]||b;
-    const ax=a[0]+(b[0]-p[0])/6,ay=a[1]+(b[1]-p[1])/6;
-    const bx=b[0]-(q[0]-a[0])/6,by=b[1]-(q[1]-a[1])/6;
-    if(reverse)c.bezierCurveTo(bx,by,ax,ay,a[0],a[1]);
-    else c.bezierCurveTo(ax,ay,bx,by,b[0],b[1]);
-  }
-  for(let k=1;k<frames.length;k++){
-    const a=frames[k-1],b=frames[k];
-    c.globalAlpha=alpha*b.cut*(1-(t-b.t)/.118)**2;
-    c.beginPath();c.moveTo(...a.edge);curve(k,"edge");
-    c.lineTo(...b.heel);curve(k,"heel",true);
-    if(!b.wash){
-      const wash=c.createLinearGradient(b.heel[0],b.heel[1],b.edge[0],b.edge[1]);
-      wash.addColorStop(0,"#47001700");wash.addColorStop(.38,"#93001666");
-      wash.addColorStop(.78,"#da032477");wash.addColorStop(.95,"#ff224bb7");
-      wash.addColorStop(1,"#e41d3400");
-      b.wash=wash;
-    }
-    c.fillStyle=b.wash;c.fill();
-  }
-  const start=frames[0].edge,end=frames.at(-1);
-  const streak=c.createLinearGradient(start[0],start[1],end.edge[0],end.edge[1]);
-  streak.addColorStop(0,"#7c001600");streak.addColorStop(.63,"#db142fad");
-  streak.addColorStop(1,"#ff8391");
-  c.globalAlpha=alpha*end.cut*(1-(t-end.t)/.118)**2;
-  c.beginPath();c.moveTo(...start);
-  for(let k=1;k<frames.length;k++)curve(k,"edge");
-  c.strokeStyle=streak;c.lineCap="round";
-  c.shadowBlur=6;c.shadowColor="#fc002d";c.lineWidth=.78;c.stroke();
-  c.restore();
-}
-
-function glow(c,x,y,r,ink){
-  const light=c.createRadialGradient(x,y,0,x,y,r);
-  light.addColorStop(0,ink+"a4");light.addColorStop(.38,ink+"43");light.addColorStop(1,ink+"00");
-  c.fillStyle=light;c.fillRect(x-r,y-r,2*r,2*r);
-}
-
-// Build soft-edged curls once per renderer, including worker previews.
-// Motion stretches the coloured light around the silhouette in two layers.
-let wisps;
-function wisp(ink){
-  const c=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(96,192):document.createElement("canvas");
-  c.width=96;c.height=192;
-  const g=c.getContext("2d");
-  g.globalCompositeOperation="lighter";
-  for(let i=0;i<42;i++){
-    const u=i/42,x=48+19*Math.sin(u*6.4-1.6)+6*Math.sin(u*12),y=170-150*u;
-    const strength=Math.sin(Math.PI*u);
-    g.globalAlpha=.13*strength;
-    glow(g,x,y,27-13*u,ink);
-    g.globalAlpha=.21*strength;
-    glow(g,x+3,y,9-6*u,ink);
-  }
-  glow(g,49,68,7,ink==="#ad002a"?"#fe3157":"#ff9b88");
-  return c;
-}
-
-function mantle(c,t,power,front){
-  wisps??=[wisp("#ad002a"),wisp("#7e0429")];
-  const swell=.5+.5*Math.cos(t*2.53+.22*Math.sin(t*.84));
-  const beat=swell**6,original=c.globalAlpha;
-  if(!front){
-    c.globalAlpha=original*(.29+.58*beat+.34*power);
-    glow(c,0,-6,26+13*beat,"#970328");
-    glow(c,-7,4,19+7*beat,"#680020");
-  }
-  for(let i=0;i<16;i++){
-    const u=(t*(.33+.023*(i%4))+i*.38197)%1;
-    const a=i*4.38+u*1.65+t*.83,depth=Math.sin(a);
-    if((depth>0)!==front)continue;
-    const r=12+u*8+5*beat+2*Math.sin(i+u*5);
-    const x=(i%2?1:-1)*r*(.73+.37*Math.cos(a)),y=16-u*(front?29:51)+depth*6;
-    c.globalAlpha=original*Math.sin(Math.PI*u)*(.52+.47*beat)*(front?.54:1);
-    c.save();
-    c.translate(x,y);
-    c.rotate(.49*Math.cos(a)+.21*Math.sin(t+i));
-    c.drawImage(wisps[i%2],-6,-14,12,22);
-    c.restore();
-  }
-  c.globalAlpha=original;
-}
-
-export function reaver(c,f,{pose,power,cut,centre,draw,bladeDraw,lead},a,t,front){
-  const s=Math.sin(a),d=Math.cos(a);
-  function project(m,v,b=0){
-    const x=pose[m+12]+pose[m+8]*v+pose[m]*b;
-    const y=pose[m+13]+pose[m+9]*v+pose[m+1]*b;
-    const z=pose[m+14]+pose[m+10]*v+pose[m+2]*b;
-    return [31.2*(s*x-d*y),31.2*(-.484*(d*x+s*y)-.875*z)-8,.484*z-.875*(d*x+s*y)];
-  }
-  c.save();
-  c.globalCompositeOperation="lighter";
-  c.save();
-  c.translate(...centre);
-  mantle(c,t,power,front);
-  c.restore();
-  const m=pose.length-48; // hammer, right blade, left blade
-  if(!front){
-    if(draw)aftercut(c,f,t,project(m,.704),project(m,1.18),cut*draw,trails[0]);
-    if(bladeDraw&&f.riftCast?.slot!=="a")for(let i=1;i<=2;i++){
-      const blade=m+i*16;
-      const strike=1-Math.max(0,i===1?lead:-lead);
-      aftercut(c,f,t,project(blade,.18),project(blade,.83),cut*bladeDraw*strike,trails[i]);
-    }
-  }
-  cut*=draw;
-  const [x,y,depth]=project(m,.95);
-  if((depth>0)===front){
-    glow(c,x,y,6+Math.sin(t*3.2)+6*cut,"#a40023");
-    const alpha=c.globalAlpha;
-    for(let k=0;k<6;k++){
-      const u=(t*(.6+.074*k)+.619*k)%1;
-      const [px,py]=project(m,.714+.46*u,.24*Math.sin(6*u+2*k+t*1.6));
-      c.globalAlpha=alpha*Math.sin(Math.PI*u)*(.77+.21*cut);
-      c.fillStyle=k%2?"#fe3453":"#ff7b82";
-      c.fillRect(px,py-u*3,.42+.19*cut,.73);
-    }
-    c.globalAlpha=alpha;
-  }
-  c.restore();
 }

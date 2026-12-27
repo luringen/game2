@@ -1,3 +1,34 @@
+// One continuous two-handed arc in milliseconds. The hips reverse while
+// the head is still finishing its swing. The last key feeds the Q take.
+export const hammerArc={
+  // hips, chest, lean, bank, weight X, forward, sink, heels, clavicle, gaze
+  body:[
+    [0,-5,-12,4,0,0,0,.03,0,0,0,0],
+    [61,-24,-48,8,-6,-.046,-.024,.088,0,6,-9,-5],
+    [103,-9,-34,11,-4,-.038,.014,.081,2,4,1,-1],
+    [150,19,17,13,3,.023,.052,.084,9,0,9,3],
+    [208,28,52,9,7,.055,.018,.062,11,0,4,7],
+    [250,17,49,6,6,.053,-.013,.079,6,0,-3,4],
+    [302,0,31,9,4,.036,.011,.078,3,4,-5,1],
+    [350,-19,-17,13,-2,-.026,.049,.097,0,9,-9,-4],
+    [413,-28,-48,10,-7,-.064,.022,.081,0,12,-7,-7],
+    [500,-22,-40,7,-4,-.043,0,.058,0,6,-3,-5]
+  ],
+  // Head yaw, elevation, grip bearing, reach, height, face roll.
+  weapon:[
+    [0,-66,46,-30,.31,-.15,30],
+    [65,-101,14,-58,.396,-.135,75],
+    [107,-72,5,-29,.48,-.114,86],
+    [150,3,-2,16,.575,-.136,90],
+    [204,74,-9,59,.49,-.164,92],
+    [250,94,-3,66,.406,-.165,87],
+    [296,74,3,42,.49,-.155,84],
+    [350,4,1,13,.595,-.143,90],
+    [418,-69,10,-37,.46,-.18,75],
+    [500,-63,20,-38,.33,-.33,46]
+  ]
+};
+
 // Titan's three grounded cuts. Times in ms, angles in degrees. The hips
 // start the reversal before the shoulders, then the edge overtakes the hand.
 // The fourth cut retains the original full-body pivot from Axe_Spin_Attack.

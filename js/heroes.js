@@ -40,7 +40,7 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[20,15,10][i],0,cd,art])};
-kits.rift={color:"#ff6467",gun:"axe",basic:"Heavy Swing",secondary:"Shockwave",hz:122,
+kits.rift={color:"#26c9c2",gun:"axe",basic:"Triple Strike",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
 export const gates=[[1],[1],[1]],portGates=gates;
 
@@ -51,8 +51,8 @@ function primarySound(f,look){
     sfx.fireball(f.fireballAlt);
     f.fireballAlt=!f.fireballAlt;
   }else if(look==="rift"){
-    f.swingVoice=(f.swingVoice||0)%3+1;
-    sfx.playEffect("swing-"+f.swingVoice);
+    const step=f.riftCast.swing;
+    sfx.playEffect("swing-"+(step+1),step===2?.94:.76,{fadeAt:step===2?.39:.18});
   }else sfx.pulse(kits.wick.hz,.09,.11);
 }
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral"};
@@ -61,6 +61,15 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  if(p.look==="rift"){
+    if(!p.hp||p.stun)f.riftCast=null;
+    if(!p.hp)f.ghostInk=null;
+    else if(p.hero.ink){
+      const [rise,age]=p.hero.ink,last=g.time-age;
+      if(!f.ghostInk||Math.abs(last-f.ghostInk.last)>.22)
+        f.ghostInk={start:g.time-rise,last};
+    }
+  }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
   if(phase==="play"&&p.hero.harbor)campaignProgress(g,f,p);
   if(p.look==="wraith"){
@@ -167,7 +176,7 @@ export function syncHero(g,f,p,phase){
 
 export function controls(g,f,pressed,firing,touch,mouse,interact){
   const swing=f.riftCast;
-  if(swing?.soundPending&&g.time-swing.time>=swing.duration-.19){
+  if(swing?.soundPending&&g.time-swing.time>=swing.duration-.14){
     swing.soundPending=false;
     if(!f.stun&&!f.down&&g.time-swing.time<swing.duration)primarySound(f,"rift");
   }
@@ -258,7 +267,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
     send(h.scope?"round":"a",angle,range);
-    f.primaryRetry=g.time+.11;
+    f.primaryRetry=g.time+(key==="rift"?.045:.11);
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
   if(key!=="wraith"&&!h.firestorm&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
@@ -416,7 +425,7 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="launch"&&m.look==="rift"){
-    g.spark(m.x,m.y,"#ff8b38",12);
+    g.spark(m.x,m.y,"#a3f7ff",12);
     return;
   }
   if(m.kind==="blink"&&f){
@@ -440,7 +449,10 @@ export function heroEvent(g,m){
         }
       }
       if(local){
-        if(m.slot==="a")f.riftCast.soundPending=true;
+        if(m.slot==="a"){
+          if(m.duration<=.15)primarySound(f,"rift");
+          else f.riftCast.soundPending=true;
+        }
         else if(m.slot==="move")sfx.dodge("rift");
         else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
       }
@@ -455,8 +467,14 @@ export function heroEvent(g,m){
         }
       }
       if(m.slot==="a"){
-        if(local)sfx.impact(.55);
-        return;
+        if(!m.contacts?.length)return;
+        const cast=f?.riftCast;
+        if(!g.calm&&cast?.hammer&&cast.swing===m.swing)
+          cast.freezeAt=Math.max(cast.duration,g.time-cast.time);
+        if(local){
+          sfx.impact(m.swing===2?.8:.48);
+          if(m.swing===2)sfx.thump(131,36,.19,.16);
+        }
       }
       const list=g.heroFX??=[];
       if(list.length>=48)list.shift();

@@ -8,7 +8,9 @@ import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
-import {reaver,hammerCharge} from "./reaver.js";
+import {hammerCharge} from "./reaver.js";
+import {ghostTeal} from "./ghost-teal.js";
+import {inkGlow} from "./warlord.js";
 import {showSwordSockets} from "./titan.js";
 import {linkAsync,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
@@ -62,7 +64,7 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=fire=>`#version 300 es
+const fragment=(fire,titan)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -72,7 +74,7 @@ in float handWeight;
 uniform vec2 storm;
 uniform vec2 veil;
 in float tideWeight;
-uniform bool materials,blood,phased;
+uniform bool materials,phased;
 uniform float surge;
 uniform int tempestForm;
 uniform bool stormField;
@@ -90,6 +92,7 @@ uniform vec2 harborDir;
 ${captainLight}
 out vec4 result;
 ${fire?lavaMaterial:""}
+${titan?ghostTeal:""}
 void main(){
   // The cut stones use flat face normals to catch the light as the chest turns.
   vec3 N=storm.y==6.?normalize(cross(dFdx(world),dFdy(world))):normalize(n);
@@ -218,12 +221,7 @@ void main(){
     lit+=vec3(.32,.23,.09)*glint*smoothstep(.16,.43,base.r-base.b);
   }else if(storm.y==4.){
     ${fire?"lit=kindle(lit,base,N,rim);":""}
-  }else if(storm.y==-1.){
-    // Charge only the red inlays on the warhammer and paired blades.
-    float vein=smoothstep(.07,.38,base.r-max(base.g,base.b));
-    float flow=.26+.08*sin(17.*rest.z-4.1*storm.x+sin(28.*rest.x+storm.x));
-    lit+=vein*(flow+.58*light.y)*vec3(1.,.017,.063);
-  }else if(storm.y<0.){
+  }else if(storm.y<-1.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
     float polish=pow(max(0.,dot(N,normalize(vec3(-.25,.62,1.)))),13.);
     lit+=metal*vec3(.36,.25,.12)*polish;
@@ -246,30 +244,7 @@ void main(){
     lit*=1.-.065*smoothstep(.03,.78,-rest.z)*(1.-rim);
   }
   lit=lit*1.08-vec3(.022,.019,.012);
-  if(storm.y==0.){
-    // Isolate the Titan's sashes, wraps and crossed harness in bind space.
-    // The same red paint appears on bare skin, so colour alone is ambiguous.
-    float x=abs(rest.x),z=rest.z;
-    float dye=smoothstep(.055,.185,base.r-max(base.g,base.b));
-    float ink=smoothstep(.62,.86,base.r)*dye*smoothstep(.075,.145,z);
-    float chest=1.-smoothstep(.19,.235,x);
-    float strap=(1.-smoothstep(.049,.076,abs(x-.64*abs(z-.31))))*chest
-               *smoothstep(.14,.24,z)*(1.-smoothstep(.55,.605,z));
-    float waist=(1.-smoothstep(.22,.27,x))*(1.-smoothstep(.22,.27,z));
-    float cuff=smoothstep(.28,.335,x)*smoothstep(-.109,-.041,z)*(1.-smoothstep(.13,.185,z));
-    float skirt=(1.-smoothstep(.329,.409,x))*smoothstep(-.52,-.416,z)*(1.-smoothstep(-.16,.0,z));
-    float seam=dye*(1.-smoothstep(.212,.265,z));
-    float fabric=max(max(waist,skirt),max(strap,max(cuff,seam)))*(1.-ink);
-    float grain=dot(base,vec3(.39,.42,.19));
-    float thread=(.038+.38*grain)*(.56+.60*smoothstep(-.67,.88,key));
-    vec3 coal=vec3(.91,.897,1.03)*thread+vec3(.047,.054,.084)*rim+.054*glint;
-    lit=mix(lit,coal,fabric);
-    float boot=1.-smoothstep(-.59,-.51,z);
-    vec3 blackLeather=vec3(.012,.014,.019)+dot(lit,vec3(.31,.52,.17))*vec3(.24,.25,.29)
-                      +.035*rim+.042*glint;
-    lit=mix(lit,blackLeather,boot);
-    lit+=ink*vec3(.32,.016,.018)*(.88+.12*sin(3.2*storm.x+6.*z)+.45*light.y);
-  }
+  ${titan?"lit=ghostSurface(base,N,key,rim,rm);":""}
   if(storm.y==2.||storm.y==3.){
     // Separate the warm engraved trim from the original lantern glass.
     float soul=smoothstep(.04,.31,min(base.g,base.b)-base.r);
@@ -380,7 +355,7 @@ void main(){
     vec3 shade=vec3(.013,.009,.023)+gleam*vec3(.38,.31,.52)+vec3(.34,.21,.56)*rim*rim;
     lit=mix(lit,shade,shadowform);
   }
-  if(blood)lit+=vec3(.85,.055,.09)*(.12+rim*rim)*(.87+.13*sin(storm.x*6.));
+  // Defensive Blood Aura is a separate ground cue.
   // Recover the vertical coordinate from the orthographic basis. This
   // clips the moving mesh at deck level, including the angled barrel.
   if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;
@@ -449,8 +424,8 @@ export async function makeCaptain(hero,game){
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.warlord||profile.rogue;
-  const program=await linkAsync(gl,vertex(large,profile.casting),fragment(profile.casting));
-  // Share the skinning palette with the blood ribbons. The largest rig
+  const program=await linkAsync(gl,vertex(large,profile.casting),fragment(profile.casting,profile.warlord));
+  // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
   if(palette){
@@ -510,8 +485,8 @@ export async function makeCaptain(hero,game){
     gl.uniform2f(gl.getUniformLocation(program,"tideJoints"),keys.indexOf("RightArm"),keys.indexOf("RightFingers"));
   }
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
-  const blood=gl.getUniformLocation(program,"blood");
-  const enchant=profile.warlord?hammerCharge(gl,keys.length):null;
+  const ink=gl.getUniformLocation(program,"inkCharge");
+  const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
   const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const surge=profile.pistol?gl.getUniformLocation(program,"surge"):null;
@@ -612,7 +587,8 @@ export async function makeCaptain(hero,game){
         gl.uniform1f(stormRush,motion.rush*(game.calm?.35:1));
       }
       if(enchant){
-        gl.uniform1i(blood,f.hero?.blood>0?1:0);
+        motion.ink=inkGlow(f,t);
+        gl.uniform1f(ink,motion.ink);
       }
       if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
       if(profile.pistol){
@@ -679,7 +655,6 @@ export async function makeCaptain(hero,game){
     }
     if(lantern)soulFire(c,motion,f,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;
-    if(armed)reaver(c,f,motion,a,game.calm?0:t,false);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
       else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
@@ -698,7 +673,6 @@ export async function makeCaptain(hero,game){
       if(black)shadowPool(c,f,t,depth,true);
       else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
     }
-    if(armed)reaver(c,f,motion,a,game.calm?0:t,true);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     c.restore();

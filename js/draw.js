@@ -2791,7 +2791,7 @@ function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
     const y=plateY-(f.stun||f.brine?35:17);
     const text=f.hero.deathless?"DEATHLESS "+Math.max(0,f.hero.deathless-(time-f.heroAt)).toFixed(1)+"s":
       f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
-    if(f.hero.blood)ctx.fillStyle="#ff938c";
+    if(f.hero.blood)ctx.fillStyle="#58f5e9";
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }
   if(f.stun>0||f.brine>0){
