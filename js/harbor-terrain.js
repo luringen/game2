@@ -65,6 +65,7 @@ function plan(layout){
   const runes=world.runes.map(chart);
   const track=new Path2D(),debris=[],fringe=new Path2D(),lights=[],objects=[],foam=[];
   const place=(id,x,y,w,h,atlas="cursed-isle",flip=rand()>.5)=>objects.push([x,y,w,h,id,flip,atlas]);
+  const bush=(x,y,w,h)=>place(3+Math.abs(Math.floor(x*19+y*13))%4,x,y,w,h,"greenwake");
   const ropes=[],reeds=[],falls=[],walls=[];
   const lanes=[];
   for(const route of world.routes){
@@ -97,13 +98,13 @@ function plan(layout){
       const u=a+dy*13,v=b-dx*9;
       const w=30+rand()*19;
       place(rand()<.68?4:5,u,v+(b>cy?15:16),w,w*.88);
-      if(rand()<.73)place(7,u+5,v+(b>cy?15:3),25,17);
+      if(rand()<.73)bush(u+5,v+(b>cy?15:3),25,17);
       if(rand()<.47){
         const span=48+rand()*54;
         const id=rand()<.11?1:rand()<.64?0:2;
         const tx=a+dy*30,ty=b-dx*30+(b>cy?span*.58:14);
         place(4,tx,ty+10,span*.89,span*.67,"cursed-isle",dx<0);
-        place(id,tx,ty,span,span*.96,"moongrove");
+        place(id,tx,ty,span,span*.96,"greenwake");
       }
     }
   }
@@ -144,7 +145,7 @@ function plan(layout){
       if(horiz&&w>50&&kind!=="base"){
         const ox=x-side*(w*.42);
         place(4,ox,y+h*.43,30,23);
-        place(7,ox+6,y+h*.77,22,14);
+        bush(ox+6,y+h*.77,22,14);
         reeds.push([ox,y+h*.69,27,12,1]);
       }
     }else{
@@ -158,20 +159,19 @@ function plan(layout){
         if(cliff&&rand()<.58)place(3,u+1,v,size*.73,size*1.35);
       }
       if(kind==="grove"){
-        place(2,x+10,y+5,55,78);
-        place(Math.abs(y-cy)<350?2:0,x-6,y+12,58,66,"moongrove");
-        place(2,x-14,y+15,35,49);
+        place((x-cx)*(y-cy)>0?0:2,x,y+3,56,61,"greenwake",side>0);
+        place(7,x+side*(w*.5+4),y+5,13,12,"greenwake");
       }else if(cliff&&Math.abs(x-cx)>200){
         if(end<0)place(4,x,y+22,56,81,"moongrove",side>0);
         else place(5,x,y+3,55,69,"isle-crags",side<0);
-      }else if(!cliff&&rand()<.78)place(2,x+side*7,y+6,32,45);
+      }else if(!cliff&&rand()<.78)place(1,x+side*7,y+6,32,45,"greenwake");
     }
     const n=Math.ceil((w+h)/9);
     for(let i=0;i<n;i++){
       const u=x+(rand()-.5)*(w+8),v=y+(rand()-.5)*(h+5);
       if(ruin&&v<y+h*.29)continue;
       const size=10+rand()*17;
-      place(7,u,v+6,size,size*(.46+rand()*.3));
+      bush(u,v+6,size,size*(.46+rand()*.3));
     }
     if(!ruin&&w>=30)reeds.push([x,y+h*.5+3,w*.83,12+rand()*6,1]);
   }
@@ -189,7 +189,7 @@ function plan(layout){
       const fx=cx+sx*u,fy=cy+sy*v;
       if(lanes.some(seg=>distanceSquared(fx,fy,seg)<32**2))continue;
       reeds.push([fx,fy,43,15,2]);
-      for(let j=0;j<6;j++)place(7,fx-21+rand()*42,fy-13+rand()*16,14+rand()*10,11);
+      for(let j=0;j<6;j++)bush(fx-21+rand()*42,fy-13+rand()*16,14+rand()*10,11);
     }
   }
 
@@ -197,12 +197,12 @@ function plan(layout){
   for(let i=-6;i<=6;i++){
     const x=cx+i*16,y=cy+589-Math.abs(i)*3;
     place(5,x,y+15,37,29,"cursed-isle",i%2===0);
-    place(7,x+2,y,27,17);
+    bush(x+2,y,27,17);
   }
   for(const [x,y] of runes){
     for(const side of [-1,1]){
       place(4,x+side*46,y+6,27,19);
-      place(7,x+side*45,y+7,23,14);
+      bush(x+side*45,y+7,23,14);
     }
   }
   for(const {chest:[x,y],side,approach} of bases){
@@ -219,7 +219,7 @@ function plan(layout){
   const ferns=new Set();
   for(const obj of objects){
     const [x,y,w,,id,,atlas]=obj;
-    if(id===7&&atlas==="cursed-isle"&&w<22&&rand()<.23&&
+    if(atlas==="greenwake"&&id>=3&&id<=6&&w<22&&rand()<.23&&
         !walls.some(([a,b,r,d])=>Math.abs(a-x)<r*.5&&Math.abs(b-y)<d*.5))ferns.add(obj);
   }
   const footings=world.cover.map(box=>chart(box.slice(0,4)));
@@ -227,10 +227,10 @@ function plan(layout){
   // Bake these tufts into the terrain instead of animating every blade.
   const tussocks=[];
   for(const [x,y,w,h] of footings){
-    for(let i=0;i<11;i++){
+    for(let i=0;i<7;i++){
       const a=i*2.4+rand()*.5,u=x+(w*.55+rand()*12)*cos(a),v=y+(h*.55+rand()*10)*sin(a);
       if(hypot(u-cx,(v-cy)*1.3)<185||lanes.some(seg=>distanceSquared(u,v,seg)<25**2))continue;
-      tussocks.push([u,v,6+rand()*14,3+rand()*6,i%2?0:2,rand()*3]);
+      tussocks.push([u,v,6+rand()*8,3+rand()*4,i%2?0:2,rand()*3]);
     }
   }
   const scene={shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,falls,
@@ -241,16 +241,16 @@ function plan(layout){
     scene.ready=packed();
     scene.preview=preview;
     if(preview){
-      scene.textures=["#546674","#224746",scene.ready?surface(ctx,2,366):"#445974"];
+      scene.textures=["#393a32","#11251c",scene.ready?surface(ctx,2,345):"#373736"];
       scene.paths=canvas(scene.width,scene.height);
       const ink=scene.paths.getContext("2d");
       ink.lineCap=ink.lineJoin="round";
-      stroke(ink,track,105,"#4f625c");stroke(ink,track,83,"#576979");
-      for(const [x,y,w,h] of camps)disc(ink,x,y,w*.52,"#546979",h*.51);
+      stroke(ink,track,105,"#1e2d20");stroke(ink,track,83,"#343331");
+      for(const [x,y,w,h] of camps)disc(ink,x,y,w*.52,"#383731",h*.51);
       ink.globalCompositeOperation="source-atop";ink.globalAlpha=.54;
       ink.fillStyle=scene.textures[2];ink.fillRect(0,0,scene.width,scene.height);
     }else{
-      scene.textures=[176,134,366].map((span,i)=>surface(ctx,i,span));
+      scene.textures=[176,134,345].map((span,i)=>surface(ctx,i,span));
       scene.paths=trailSurface(scene.width,scene.height,track,fringe,camps,scene.textures[0],scene.textures[2]);
     }
     scene.tiles.clear();scene.overview=scene.chart=null;
@@ -276,61 +276,45 @@ function trailSurface(w,h,track,fringe,camps,sand,pavers){
   }
   pen.globalCompositeOperation="source-over";
   const surface=canvas(2*w,2*h),ink=surface.getContext("2d");
-  ink.filter="blur(21px)";
+  ink.filter="blur(15px)";
   ink.drawImage(mask,0,0,2*w,2*h);
   ink.filter="none";ink.scale(2,2);
   ink.globalAlpha=.32;ink.fill(fringe);ink.globalAlpha=1;
   ink.globalCompositeOperation="source-in";
   ink.fillStyle=sand;ink.fillRect(0,0,w,h);
+  ink.globalCompositeOperation="source-atop";
+  ink.fillStyle="#1d291b98";ink.fillRect(0,0,w,h);
   // The stones share a world-space pattern. Erode the shoulders into soil
   // and break up the paving inside each fighting circle.
   pen.clearRect(0,0,w,h);
-  stroke(pen,track,56,"#fff");pen.fill(fringe);
-  for(const [x,y,a,b] of camps)disc(pen,x,y,a*.44,"#ffffffbc",b*.43);
+  stroke(pen,track,62,"#fff");pen.fill(fringe);
+  for(const [x,y,a,b] of camps)disc(pen,x,y,a*.46,"#ffffffeb",b*.46);
   pen.globalCompositeOperation="destination-out";
-  for(let n=0;n<1720;n++){
-    const r=4+rng()*29;
-    disc(pen,rng()*w,rng()*h,r,"#0000008d",r*.68);
+  for(let n=0;n<940;n++){
+    const r=3+rng()*17;
+    disc(pen,rng()*w,rng()*h,r,"#00000050",r*.68);
   }
   const road=canvas(w*2,h*2),top=road.getContext("2d");
-  top.filter="blur(4px)";top.drawImage(mask,0,0,2*w,2*h);
+  top.filter="blur(7px)";top.drawImage(mask,0,0,2*w,2*h);
   top.filter="none";top.scale(2,2);
   top.globalCompositeOperation="source-in";
-  top.filter="brightness(1.52) saturate(.49)";
+  top.filter="saturate(.31) contrast(1.17) brightness(.93)";
   top.fillStyle=pavers;top.fillRect(0,0,w,h);
-  ink.globalCompositeOperation="source-atop";ink.globalAlpha=.83;
+  ink.globalCompositeOperation="source-atop";ink.globalAlpha=.98;
   ink.drawImage(road,0,0,w,h);
-  ink.globalAlpha=.57;ink.fillStyle="#6791c978";ink.fillRect(0,0,w,h);
-  // Long broken plates of blue slate just under the silt. Sharpen the
-  // downhill lip and lose the other edges in the dirt.
-  const tile=polygon([[-1,-.12],[-.65,-.67],[.42,-.8],[.9,-.35],[.62,.45],[-.32,.82]]);
-  const stone=ink.createLinearGradient(-1,-.3,.85,.39);
-  stone.addColorStop(0,"#36486700");stone.addColorStop(.51,"#233b5b51");stone.addColorStop(1,"#21395908");
-  for(let i=0;i<380;i++){
-    const span=11+rng()*25;
-    ink.save();
-    ink.translate(rng()*w,rng()*h);ink.rotate(rng()*1.7-.85);
-    ink.scale(span,span*(.23+rng()*.47));
-    ink.fillStyle=stone;ink.fill(tile);
-    ink.beginPath();ink.moveTo(-1,-.12);ink.lineTo(-.32,.82);ink.lineTo(.62,.45);
-    ink.lineTo(-.35,.72);ink.fillStyle="#1c355556";ink.fill();
-    ink.restore();
-  }
-  // Broad washes bridge the warm worn walking surface and the cool forest.
-  ink.globalAlpha=.82;
+  // Large patches of cool shade and warm breaks in the canopy.
+  ink.globalAlpha=.29;
   for(let i=0;i<435;i++){
     const r=23+rng()*91;
-    pool(ink,rng()*w,rng()*h,r,r*.79,["#2059647d","#c0dcda67","#af926969","#29446055"][i%4]);
+    pool(ink,rng()*w,rng()*h,r,r*.79,["#24493398","#99af9772","#ac825984","#252e3895"][i%4]);
   }
   for(const [x,y,a,b] of camps){
     for(let i=0;i<17;i++){
       const p=tau*(i+rng()*.52)/17,r=.42+rng()*.105;
       const u=x+a*Math.cos(p)*r,v=y+b*Math.sin(p)*r;
       const w=17+rng()*24;
-      pool(ink,u,v,w,w*.77,i%3?"#356442bf":"#257365ac");
-      pool(ink,u-6,v-4,w*.6,w*.34,"#92a64485");
+      pool(ink,u,v,w,w*.77,i%3?"#274831bd":"#224c37a0");
     }
-    pool(ink,x,y,a*.42,b*.43,"#cbac7950");
   }
   return surface;
 }
@@ -364,33 +348,31 @@ function terrain(c,s,visible,relief=false){
   c.save();
   c.clip(woods);
   c.fillStyle=grass;c.fill(woods);
-  c.fillStyle="#1146394d";c.fill(woods);
+  c.fillStyle="#0b2116a4";c.fill(woods);
 
   c.globalAlpha=.97;c.drawImage(paths,0,0,s.width,s.height);c.globalAlpha=1;
-  c.globalAlpha=.16;c.globalCompositeOperation="soft-light";
+  c.globalAlpha=.27;c.globalCompositeOperation="soft-light";
   c.fillStyle=s.textures[0];c.fill(woods);
   c.globalAlpha=1;c.globalCompositeOperation="source-over";
   for(const [x,y,r,pale] of debris){
     if(!visible(x,y,2))continue;
     c.save();c.translate(x,y);c.rotate(pale*5);
     disc(c,0,.24,r,"#160d2077",r*.56);
-    disc(c,0,0,r,pale<.45?"#4a5861":"#839397",r*.5);
-    disc(c,-r*.21,-r*.22,r*.5,"#b5dfed66",r*.16);
+    disc(c,0,0,r,pale<.45?"#29361f":"#505445",r*.5);
+    disc(c,-r*.21,-r*.22,r*.5,"#ffdf9266",r*.16);
     c.restore();
   }
-  c.fillStyle="#1329481c";c.fill(woods);
   for(const [x,y,w,h] of camps)if(visible(x,y,w)){
-    pool(c,x,y,w*.58,h*.64,"#c0e0ff2d");
-    pool(c,x-w*.25,y-h*.33,w*.4,h*.3,"#ffeab21a");
+    pool(c,x,y,w*.58,h*.64,"#dbb4730f");
   }
   for(const base of bases)if(visible(...base.court,128))campArt(c,base);
   if(visible(...s.center,226))compassCourt(c,...s.center,s.textures[2],pool,!relief);
   // Establish wet, mossy shoulders at the feet of ruins and headlands.
   for(const [x,y,w,h] of s.footings){
     if(!visible(x,y,w+h+65))continue;
-    pool(c,x,y,w*.69+30,h*.61+25,"#0a1a2ab7");
-    pool(c,x-w*.33,y+h*.13,w*.53+32,h*.67+27,"#214f3ac7");
-    pool(c,x+w*.35,y-h*.23,w*.51+27,h*.43+22,"#436936b5");
+    pool(c,x,y,w*.69+30,h*.61+25,"#061512d7");
+    pool(c,x-w*.33,y+h*.13,w*.53+32,h*.67+27,"#142c1dd8");
+    pool(c,x+w*.35,y-h*.23,w*.51+27,h*.43+22,"#1f371db9");
   }
   if(relief){
     // Contact darkening follows the full footprint including long straight
@@ -401,7 +383,7 @@ function terrain(c,s,visible,relief=false){
         const u=(rand()-.5)*w,v=(rand()-.5)*h;
         const side=rand()<w/(w+h),r=4+rand()*12;
         pool(c,x+(side?u:Math.sign(u)*w*.5),y+(side?Math.sign(v)*h*.5:v),
-          r,r*.69,j%4?"#165241ae":"#76935185");
+          r,r*.69,j%4?"#183322c2":"#46662696");
       }
       for(const size of [15,9,5,2,0]){
         c.beginPath();c.roundRect(x-w*.5-size,y-h*.5-size,w+2*size,h+2*size,5+size);
@@ -437,14 +419,14 @@ function terrain(c,s,visible,relief=false){
     if(w>32)pool(c,x,y-h*.09,w*.51,h*.16,ridge?"#0812246b":"#081224ae");
     if(!s.ferns.has(object))paint(c,atlas,id,x,y+(stone?h*.09:ridge?h*.045:0),w,h,flip);
   }
-  c.globalAlpha=.76;
+  c.globalAlpha=relief?.36:.76;
   for(const tuft of s.tussocks){
     if(visible(tuft[0],tuft[1],tuft[2]+10))drawReeds(c,...tuft);
   }
   c.globalAlpha=1;
   // Fall into blue-black at the treeline, leave the trails softly lit.
   c.save();
-  c.fillStyle="#091d3a12";c.fill(woods);
+  c.fillStyle=relief?"#08140f0a":"#06170e44";c.fill(woods);
   for(const w of [120,96,72,48,24])stroke(c,woods,w,"#02101d0d");
   c.restore();
 
@@ -514,6 +496,24 @@ function effects(c,s,t,visible,g,relief=false){
   for(const [x,y,w] of s.ropes)if(visible(x,y,w))festoon(c,x,y,w,detail?t:0);
   nightAir(c,t,visible,detail);
   c.globalCompositeOperation="lighter";
+  if(relief&&detail>1)for(const [x,y,size] of s.glimmers){
+    if(!visible(x,y,size))continue;
+    const phase=t*.77+x*1.17;
+    const u=x+size*.55*cos(phase*.24+y),v=y+size*.26*sin(phase*.48);
+    c.globalAlpha=.88*(.5+.5*sin(phase))**2;
+    if(c.globalAlpha<.06)continue;
+    pool(c,u,v,3.8,3.8,"#ff910049");
+    disc(c,u,v,.43,"#ffdf67");
+  }
+  if(relief&&detail)for(const [x,y,size] of s.spores){
+    if(!visible(x,y,size*1.6))continue;
+    c.globalAlpha=.72+.13*sin(t*1.7+x);
+    pool(c,x,y,size*.92,size*.67,"#00efbe46");
+    for(let i=0;i<3;i++){
+      const age=(x*.19+i/3+t*.21)%1;
+      disc(c,x+size*.43*cos(y+i*15+age),y-size*age,.46*sin(Math.PI*age),"#96ffde");
+    }
+  }
   if(relief)for(const [x,y,r,col,lift] of s.meshLights){
     if(!visible(x,y-lift,r*1.6))continue;
     const warm=col==="#ffab50";

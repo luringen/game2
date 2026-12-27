@@ -3,6 +3,7 @@ import {loadTidebound} from "./tidebound.js";
 const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 const sheets={
+  greenwake:null,
   grove:null,
   moongrove:null,moonstone:null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
@@ -14,6 +15,13 @@ const sheets={
   salvage:null,
 };
 const pieces={
+  // Transparent gutters are irregular. Keep all the roots and leaf tips
+  // inside their own layer when generating the GPU mip chain.
+  greenwake:[
+    [0,0,419,437],[423,0,391,452],[823,0,431,451],
+    [4,501,405,325],[410,486,434,353],[845,501,407,315],
+    [6,903,394,300],[425,902,389,293],[837,886,416,314]
+  ],
   moongrove:[
     [0,0,417,382],[419,0,417,382],[837,0,417,390],
     [6,400,410,424],[419,384,403,455],[830,426,416,384],
@@ -53,7 +61,7 @@ export async function groundImages(plants){
   await loadScenery();
   if(!ready)throw Error("Campaign atlas unavailable");
   const cells={earth:[0],"isle-moss":[0],moonstone:[0],courtyard:[0],"watch-vault":[0],
-    "cursed-isle":[4,5,7],salvage:[0,6]};
+    "cursed-isle":[4,5],salvage:[0,6]};
   for(const [sheet,id] of plants){
     const ids=cells[sheet]??=[];
     if(!ids.includes(id))ids.push(id);
@@ -129,7 +137,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone";
+    const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone"||name==="greenwake";
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
@@ -186,8 +194,7 @@ export function loadScenery(){
       ink.putImageData(pixels,0,0);
       atlas.moongrove[i]=[tile,0,0,tile.width,tile.height];
     }
-    wash("cursed-isle",[0,1,2,3,4,5,7]);
-    wash("moongrove",[0,1,2]);
+    wash("cursed-isle",[3,4,5]);
     wash("isle-crags",[0,1,2,3,4,5]);
     ready=true;
   }).catch(error=>{

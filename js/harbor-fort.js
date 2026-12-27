@@ -112,7 +112,7 @@ export function parapet(c,x,y,w,h,flip,pool){
       const u=2.1*Math.sin(x+y+i*17),v=(i+1)*h/n-h*.5;
       paint(c,"cursed-isle",4+i%2,u,v+3,w+14,32,!!(i%2));
       if(i%3===0||i===n-1)paint(c,"grove",6,-u,v,21,35,flip);
-      paint(c,"cursed-isle",7,(i%2?1:-1)*w*.45,v+5,18,11);
+      paint(c,"greenwake",3+i%4,(i%2?1:-1)*w*.45,v+5,18,12);
     }
   }
   c.restore();

@@ -127,7 +127,7 @@ export function nightAir(c,t,visible,detail){
   for(const [x,y,w,h,lean,power] of shafts){
     if(!visible(x+w*.5*lean,y+h*.5,h))continue;
     c.save();
-    c.globalAlpha=power*(.49+.08*sin(t*.4+x));
+    c.globalAlpha=power*(.22+.05*sin(t*.4+x));
     c.transform(1,0,lean+.018*sin(y+t*.25),1,x,y);
     c.drawImage(beam,-w*.5,0,w,h);
     if(detail>1){
@@ -144,7 +144,7 @@ export function nightAir(c,t,visible,detail){
   }
   for(const [x,y,w] of wisps){
     if(!visible(x,y,w*.66))continue;
-    c.globalAlpha=w<160 ? .18 : .35;
+    c.globalAlpha=w<160 ? .09 : .16;
     c.drawImage(mist,x-w*.5+16*sin(t*.14+y),y-w*.19+5*cos(t*.27+x),w,.39*w);
     if(detail>1){
       c.globalAlpha*=.49;

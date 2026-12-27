@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh,leaves} from "../js/forest-mesh.js";
+import {RISE} from "../js/quay-geometry.js";
 import {slateMap} from "../js/forest-materials.js";
 import {casterCells} from "../js/pbr-light.js";
 
@@ -38,10 +39,25 @@ for(const i of indices.subarray(ground.start)){
   assert.equal(vertices[i*stride+2],0);
   assert.equal(vertices[i*stride+11],25);
 }
-for(let j=shadowEnd;j<ground.start;j++){
-  const id=vertices[indices[j]*stride+11]-30;
-  assert(id>=0&&id<leaves.length,"Invalid foliage layer");
+const species=new Set(),patches=batches.filter(b=>b.start>=shadowEnd&&b.start<ground.start);
+for(const patch of patches){
+  for(let j=patch.start;j<patch.start+patch.count;j++){
+    const offset=indices[j]*stride,id=vertices[offset+11]-30;
+    assert(id>=0&&id<leaves.length,"Invalid foliage layer");
+    species.add(id);
+    const x=vertices[offset],y=vertices[offset+1]-RISE*vertices[offset+2];
+    const sway=vertices[offset+12]===-1?4:0;
+    assert(Math.abs(x-patch.x)<=patch.w+.01&&Math.abs(y-patch.y)+sway<=patch.h+.01,
+      "Culling a patch must not hide a visible leaf");
+  }
 }
+assert.equal(species.size,leaves.length);
+const {roots}=mesh;
+assert.equal(roots.width%4,0,"R8 texture rows must be aligned for upload");
+assert.equal(roots.data.length,roots.width*roots.height);
+assert(roots.data.some(v=>v>240)&&roots.data.some(v=>v===0));
+assert(mesh.glimmers.length>0&&mesh.spores.length>0);
+assert(patches.length<(ground.start-shadowEnd)/36,"Group nearby plants into shared draw calls");
 const casters=casterCells(mesh);
 assert(casters.cells.length>0);
 assert(casters.indices.every(i=>{
@@ -52,4 +68,4 @@ const grain=slateMap();
 assert.equal(grain.length,512*512*4);
 assert(grain.some((value,i)=>i%4===0&&value>140));
 assert(grain.some((value,i)=>i%4===1&&value<116));
-console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",indices.length/3,"triangles including shadows");
+console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",patches.length,"foliage patches,",indices.length/3,"triangles including shadows");

@@ -13,6 +13,6 @@ self.onmessage=({data})=>{
     const mesh=forestMesh(layout),grain=slateMap(),plants=plantPixels(leaves,size);
     mesh.casters=casterCells(mesh);
     self.postMessage({mesh,grain,floor,plants},[floor,plants.buffer,grain.buffer,mesh.vertices.buffer,
-      mesh.indices.buffer,mesh.casters.indices.buffer]);
+      mesh.indices.buffer,mesh.casters.indices.buffer,mesh.roots.data.buffer]);
   }catch(error){self.postMessage({error:error.message})}
 };

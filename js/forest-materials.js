@@ -37,17 +37,17 @@ export function slateMap(n=512){
 // projectile lighting and soft HDR resolve as the cabin. Only the surface
 // recipe and the outdoor key/fill balance differ.
 export const forestFragment=worldHeader+pbr+contactLight+`
-uniform sampler2D soil,grain;
+uniform sampler2D soil,grain,roots;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 float heightAt(vec2 tc){
   return dot(texture(soil,tc).rgb,vec3(.21,.71,.08));
 }
 vec3 skyKey(Surface m,vec3 v,float sun){
-  vec3 light=indirect(m,v)*vec3(.32,.44,.60);
-  light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.18,2.71,2.96))*(.16+.84*sun);
-  light+=direct(m,v,normalize(vec3(.44,.77,.34)),vec3(.61,.97,1.09));
-  light+=direct(m,v,normalize(vec3(-.76,.62,.08)),vec3(.39,.60,.77));
+  vec3 light=indirect(m,v)*vec3(.13,.19,.19);
+  light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.29,2.12,1.59))*(.08+.92*sun);
+  light+=direct(m,v,normalize(vec3(.44,.77,.34)),vec3(.26,.45,.48));
+  light+=direct(m,v,normalize(vec3(-.76,.62,.08)),vec3(.18,.31,.38));
   return light*m.ao;
 }
 void main(){
@@ -58,28 +58,48 @@ void main(){
   if(kind>=30){
     vec4 leaf=texture(plants,vec3(uv.x,1.-uv.y,float(kind-30)));
     if(leaf.a<.42)discard;
-    color=leaf.rgb*vec3(1.05,1.19,1.11);
-    normal=normalize(vec3((uv.x-.5)*.8,.57,.79));
-    ao=mix(.66,1.,smoothstep(0.,.26,uv.y));
-    if(kind==36||kind==34||kind==35)emit=color*color*.29;
+    color=leaf.rgb*base;
+    normal=normalize(vec3(N.x,.55,.64+uv.y*.7));
+    ao=mix(.42,1.,smoothstep(0.,.49,uv.y));
+    rough=.89;
+    if(kind<=38){
+      float green=smoothstep(.0,.13,leaf.g-leaf.r);
+      color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
+      // Only the turquoise caps emit light. Stems and surrounding leaves
+      // retain their shaded side under the trees.
+      if(kind==37){
+        float cap=smoothstep(.31,.74,leaf.b)*smoothstep(.10,.39,leaf.g-leaf.r);
+        emit=vec3(.024,1.14,.91)*cap*(.94+.14*sin(time*1.72+pos.x*.016));
+      }
+    }
   }else if(kind==25){
-    vec4 tile=texture(soil,uv);
-    if(tile.a<.5)discard;
+    vec4 fleck=texture(grain,pos.xy/230.);
     vec2 d=1./vec2(textureSize(soil,0));
-    vec2 slope=vec2(heightAt(uv-vec2(d.x,0.))-heightAt(uv+vec2(d.x,0.)),
-                    heightAt(uv-vec2(0.,d.y))-heightAt(uv+vec2(0.,d.y)));
-    vec4 fleck=texture(grain,pos.xy/380.);
-    float wet=texture(grain,pos.xy/948.).a;
-    normal=normalize(vec3(slope*1.35+(fleck.rg-.5)*.21,1.));
-    float path=1.-smoothstep(-.045,.04,tile.g-tile.b);
-    color=tile.rgb*(.82+.22*fleck.b+.19*(wet-.48))*vec3(1.,1.02,.92);
-    float tufts=(1.-path)*smoothstep(.51,.83,wet*.61+fleck.a*.39);
-    color=mix(color,vec3(.29,.47,.29)*(.44+.58*fleck.b),tufts*.67);
-    rough=mix(.84,.46,path*wet);
-    ao=.84+.16*fleck.b;
+    vec2 worn=uv+d*(fleck.rg-.5)*1.12;
+    vec4 tile=texture(soil,worn);
+    if(tile.a<.5)discard;
+    vec2 slope=vec2(heightAt(worn-vec2(d.x,0.))-heightAt(worn+vec2(d.x,0.)),
+                    heightAt(worn-vec2(0.,d.y))-heightAt(worn+vec2(0.,d.y)));
+    vec4 drift=texture(grain,pos.xy/1130.);
+    vec4 grit=texture(grain,pos.xy/93.);
+    float wet=drift.a*.67+fleck.a*.33;
+    float path=1.-smoothstep(.018,.075,tile.g-tile.r);
+    float luma=dot(tile.rgb,vec3(.21,.71,.08));
+    float joint=1.-smoothstep(.08,.215,luma);
+    float rim=smoothstep(.036,.16,length(slope))*path;
+    normal=normalize(vec3(slope*3.25+(fleck.rg-.5)*.39+(grit.rg-.5)*.16,1.));
+    color=tile.rgb*(.47+.53*fleck.b+.36*(drift.a-.5)+.19*grit.b)*vec3(1.05,1.,.89);
+    // Let moss advance along the recessed joints first, with intermittent
+    // rough highlights on the upper lip of each cobblestone.
+    float patina=smoothstep(.63,.78,wet+.24*joint+.27*(grit.a-.44));
+    color=mix(color,vec3(.32,.44,.099)*fleck.b,patina*max(joint,1.-path)*.86);
+    float chip=smoothstep(.025,.16,-dot(slope,vec2(.73,.48)));
+    color+=vec3(.29,.23,.16)*rim*(.19+.81*chip)*smoothstep(.29,.72,grit.a);
+    rough=mix(.88,.52,path*wet);
+    ao=(.49+.32*fleck.b)*mix(.58,1.,path)*(1.-.46*joint);
   }else if(kind==26){
     normal=normalize(normal*.36+vec3(0.,.56,.86));
-    color*=vec3(1.,1.24,1.07);
+    color*=vec3(.91,1.06,.88);
   }else if(kind==3||kind==24||kind==27){
     float pulse=.94+.06*sin(5.*time+pos.x*.05);
     vec3 glyph=kind==27?vec3(.62,.094,1.63):vec3(.038,1.52,1.33);
@@ -106,8 +126,8 @@ void main(){
       float cover=kind==22?.87:kind==21?.54:.16;
       verdigris=smoothstep(.49,.82,lush+.45*cover+.16*rim+.17*foot-.29);
       if(kind==22)verdigris=max(verdigris,.56);
-      color*=.74+.36*veins.b+.24*(grit.a-.45);
-      vec3 lichen=mix(vec3(.094,.273,.221),vec3(.52,.674,.29),smoothstep(.26,.86,lush));
+      color*=vec3(.83,.79,.69)*(.71+.36*veins.b+.28*(grit.a-.45));
+      vec3 lichen=mix(vec3(.055,.122,.061),vec3(.39,.54,.117),smoothstep(.36,.88,lush));
       color=mix(color,lichen,verdigris);
       ao=(.58+.42*veins.b)*mix(.53,1.,smoothstep(0.,56.,pos.z)+rim*foot);
       rough=.53+.23*grit.a;
@@ -116,11 +136,19 @@ void main(){
   }
   vec2 ground=pos.xy-vec2(0.,rise*pos.z);
   vec2 st=(ground-extent.xy)/extent.zw*.5+.5;
-  if(kind<30)ao*=roomAO(ground);
+  if(kind<30){
+    ao*=roomAO(ground);
+    float shadeRoot=texture(roots,ground/(2.*extent.xy)).r;
+    ao*=1.-.72*shadeRoot;
+    color*=mix(vec3(1.),vec3(.51,.68,.38),shadeRoot);
+  }
   Surface m=Surface(decodeSRGB(color),normal,rough,metal,ao);
   float daylight=kind==25?mix(textureLod(shipLight,st,1.3).g,textureLod(shipLight,st,3.1).g,.56):shade(pos+N*1.5);
+  // Diffuse sky transmitted through leaf clusters softens self-shadowing
+  // from the solid hull without brightening the ground beneath them.
+  if(kind>=30&&kind<=38)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
-  light+=nearby(m,eye,ao,2.43)+shotLight(m,eye,pos.xy);
+  light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)+shotLight(m,eye,pos.xy);
   for(int i=0;i<8;i++){
     vec3 delta=beacons[i].xyz-pos;
     float r2=dot(delta,delta);

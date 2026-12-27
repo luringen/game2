@@ -63,7 +63,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const frame=["view","time","flash[0]","flashColor[0]","loungeQuality"].map(loc);
   const shots=new Float32Array(16),colors=new Float32Array(12);
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
-  const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[4,"brdfTable"],[5,"depths"],
+  const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
     [7,"cells"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
@@ -116,6 +116,13 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.generateMipmap(array);
 
+    create(3);
+    const roots=mesh.roots;
+    gl.texImage2D(tex,0,gl.R8,roots.width,roots.height,0,gl.RED,gl.UNSIGNED_BYTE,roots.data);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+
     const grid=lightGrid(mesh.lights,w,h,true);
     create(7);
     gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
@@ -133,6 +140,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
     const portals=g.layout[7].runes.map(([x,y],i)=>[x,y,65,i%2?-1:1]);
     gl.uniform4fv(loc("beacons[0]"),new Float32Array(mesh.magic.concat(portals).flat()));
+    s.spores=mesh.spores;
+    s.glimmers=mesh.glimmers;
     s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
     current={scene:s,vao,batches:mesh.batches};
@@ -151,7 +160,9 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.depthMask(true);
       gl.useProgram(main);
       ctx.save();
-      ctx.globalAlpha*=f.isPlayer?.52:.81;
+      // Keep the controlled fighter readable under the wider canopies.
+      // Retain full foreground depth and the usual cover on other actors.
+      ctx.globalAlpha*=f.isPlayer?.28:.81;
       if(local)ctx.translate(-f.x,-f.y);
       ctx.drawImage(gl.canvas,(u-x)*W/w,(v-y)*H/h,2*r*W/w,d*H/h,u,v,2*r,d);
       ctx.restore();
