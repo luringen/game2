@@ -63,6 +63,9 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   const run=blocked||winding||strike<.2?0:Math.min(1,f.speed/tuning.speed[role]);
   f.run=calm?0:(f.run||0)+(run-(f.run||0))*(-Math.expm1(-dt*18));
   const remaining=clock/1000-delay;
+  // Signed seconds from server contact. A cancelled attack has no release.
+  f.actionTime=winding?-Math.max(.001,remaining):strike;
+  f.blocked=!!blocked;
   if(winding){
     const load=clamp(1-remaining/attack.windup);
     const snap=clamp(1-remaining/(role==="warden"?.155:.103));

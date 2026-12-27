@@ -3,6 +3,7 @@ import {dizzyStars} from "./dragon-breath.js";
 import {paint,crewFallbackReady,castShadow} from "./harbor-sprites.js";
 import {crewPose,newCrewActor} from "./harbor-motion.js";
 import {tideLook,tideBatch,drawTide} from "./tidebound.js";
+import {muzzle} from "./gillblaster.js";
 import {actorLight} from "./harbor-terrain.js";
 import {campaign} from "./campaign-rules.js";
 import {healthPlate} from "./campaign-feedback.js";
@@ -152,8 +153,13 @@ function attackLight(c,f,gun,size){
   const u=f.strike/.18;
   if(u>=1)return;
   c.save();
-  c.translate(0,-14*size);
+  const barrel=gun&&f.tile?.model===5&&f.muzzle;
+  if(barrel){
+    const [x,y]=muzzle(f);
+    c.translate(x*pirates[f.role][0],y*pirates[f.role][0]);
+  }else c.translate(0,-14*size);
   c.rotate(f.angle);
+  if(barrel)c.translate(-25,0);
   c.globalAlpha*=1-u;
   c.globalCompositeOperation="lighter";
   if(gun){
@@ -230,7 +236,7 @@ export function inhabitant(c,unit,t,g){
     c.restore();
   }
   c.translate(0,-62*Math.sin(Math.PI*air/.75));
-  if(gun&&!g.calm&&(!f.tile||f.skin.model===1))ghostWake(c,f,t,size);
+  if(gun&&!g.calm&&(!f.tile||f.tile.model===1))ghostWake(c,f,t,size);
   c.save();
   c.imageSmoothingQuality="medium";
   const since=g.time-f.hurt;

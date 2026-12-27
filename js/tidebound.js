@@ -1,18 +1,19 @@
 import {linkAsync} from "./captain-pass.js";
 import {campaign} from "./campaign-rules.js";
+import {loadGillblaster} from "./gillblaster.js";
 
 // One instance per visible actor. The island name determines the livery even
-// while chasing across a border. Each pair of shooters gets different weapons.
+// while chasing across a border. Only the admirals keep their original mesh.
 const liveries=[
   0x9652ba,0x505887,0xa12a5c, 0x7db346,0x27baa1,0x19a6c4,
   0xf55c46,0xca2047,0xee8d36, 0x4275e0,0x4caacf,0x8687ed
 ];
 export function tideLook(id,role){
   const [camp,lane]=id.slice(4).split("-").map(Number);
-  const model=role==="warden"?4:role==="gunner"?(camp+(lane>0?1:0))%2:
+  const fallback=role==="warden"?4:role==="gunner"?(camp+(lane>0?1:0))%2:
     role==="raider"?3:2;
   const pigment=liveries[camp]??0x539ac8;
-  return {model,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
+  return {model:role==="warden"?4:5,fallback,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
 }
 
 const vertex=`#version 300 es
@@ -144,10 +145,10 @@ export function tideMeshes(buffer){
 let render,loading;
 const capacity=144;
 export function loadTidebound(fallback){
-  return loading??=fetch("img/harbor/tidebound.json").then(r=>{
+  return loading??=Promise.all([fetch("img/harbor/tidebound.json").then(r=>{
     if(!r.ok)throw Error("Missing Tidebound mesh");
     return r.json();
-  }).then(async ({mesh})=>{
+  }),loadGillblaster().catch(e=>console.warn("Using original Tidebound crew",e))]).then(async ([{mesh},gill])=>{
     const data=Uint8Array.fromBase64?Uint8Array.fromBase64(mesh).buffer:
       Uint8Array.from(atob(mesh),v=>v.charCodeAt(0)).buffer;
     const canvas=document.createElement("canvas");
@@ -159,15 +160,22 @@ export function loadTidebound(fallback){
       gl.useProgram(program);
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
-      const grid=gl.getUniformLocation(program,"grid"),model=gl.getUniformLocation(program,"model");
+      const model=gl.getUniformLocation(program,"model");
       const stride=19;
       const instances=new Float32Array(capacity*stride);
-      const meshes=tideMeshes(data).map(({vertices,triangles})=>{
+      const bodies=tideMeshes(data);
+      if(gill)bodies.push(await gill(gl,capacity));
+      const meshes=bodies.map(({vertices,triangles,program:shader=program,animate},i)=>{
+        if(gill&&i<4)return null;
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         const v=gl.ARRAY_BUFFER;
         gl.bindBuffer(v,gl.createBuffer());gl.bufferData(v,vertices,gl.STATIC_DRAW);
-        for(const [j,type,offset] of [[0,gl.SHORT,0],[1,gl.BYTE,6],[2,gl.UNSIGNED_BYTE,10]]){
-          gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,type,j===1,16,offset);
+        const attrs=animate?
+          [[0,3,gl.SHORT,false,0],[1,3,gl.BYTE,true,6],[2,2,gl.UNSIGNED_SHORT,true,10],
+           [8,4,gl.UNSIGNED_BYTE,false,14],[9,4,gl.UNSIGNED_BYTE,true,18]]:
+          [[0,3,gl.SHORT,false,0],[1,3,gl.BYTE,true,6],[2,3,gl.UNSIGNED_BYTE,false,10]];
+        for(const [j,n,type,unit,offset] of attrs){
+          gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,n,type,unit,animate?24:16,offset);
         }
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,triangles,gl.STATIC_DRAW);
@@ -177,7 +185,7 @@ export function loadTidebound(fallback){
           gl.enableVertexAttribArray(i+3);
           gl.vertexAttribPointer(i+3,i===4?3:4,gl.FLOAT,false,stride*4,i*16);gl.vertexAttribDivisor(i+3,1);
         }
-        return {vao,poses,count:triangles.length,group:[]};
+        return {vao,poses,count:triangles.length,group:[],shader,animate,grid:gl.getUniformLocation(shader,"grid")};
       });
       // One filtered silhouette atlas follows the same animated geometry.
       const mask=document.createElement("canvas");
@@ -188,14 +196,14 @@ export function loadTidebound(fallback){
         const cols=Math.ceil(Math.sqrt(actors.length));
         const cell=Math.min([128,192,256,320][g.detail]??192,4*Math.floor(384/cols));
         const px=cell*cols;
-        for(const m of meshes)m.group.length=0;
-        for(const actor of actors)meshes[actor.skin.model].group.push(actor);
+        for(const m of meshes)if(m)m.group.length=0;
+        for(const actor of actors)meshes[gill?actor.skin.model:actor.skin.fallback].group.push(actor);
         gl.viewport(0,0,px,px);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,px,px);
         gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         let cursor=0;
         for(const [i,m] of meshes.entries()){
-          if(!m.group.length)continue;
-          const zoom=[.59,.66,.68,.59,.63][i];
+          if(!m?.group.length)continue;
+          const zoom=[.59,.66,.68,.59,.63,.54][i];
           let offset=0;
           for(const f of m.group){
             const x=cursor%cols,y=Math.floor(cursor/cols),l=f.light;
@@ -210,9 +218,12 @@ export function loadTidebound(fallback){
               (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,f.bank||0,
               l?.x||0,-(l?.y||0),l?.power||0],offset);
             offset+=stride;cursor++;
-            f.tile={x:x*cell,y:canvas.height-(y+1)*cell,cell,zoom,canvas,mask};
+            f.tile={x:x*cell,y:canvas.height-(y+1)*cell,cell,zoom,canvas,mask,model:i};
           }
-          gl.uniform1i(model,i);gl.uniform2f(grid,cols,zoom);
+          gl.useProgram(m.shader);
+          if(m.animate)m.animate(m.group,g);
+          else gl.uniform1i(model,i);
+          gl.uniform2f(m.grid,cols,zoom);
           gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ARRAY_BUFFER,m.poses);
           gl.bufferSubData(gl.ARRAY_BUFFER,0,instances,0,offset);
           gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,m.group.length);
