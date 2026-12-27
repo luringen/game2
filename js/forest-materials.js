@@ -1,5 +1,5 @@
-import {cedars,basalt,coastalFern,spire,arch,firs,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
-  palm,vinePalm,anchorPlate} from "./forest-groves.js";
+import {cedars,basalt,coastalFern,spire,arch,palmRidge,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
+  palm,vinePalm,anchorPlate,fanPalm,curtainPalm} from "./forest-groves.js";
 import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
@@ -49,7 +49,7 @@ bool isCedar(int k){return ${cedars.map(i=>"k=="+(30+i)).join("||")}||onSpur(k);
 bool isCliff(int k){return k>=${30+basalt}&&k<${30+coastalFern};}
 bool isShoreFern(int k){return k==${30+coastalFern}||k==${31+coastalFern};}
 bool isFall(int k){return k==${30+cascade}||k==${30+falls};}
-bool isHeadland(int k){return k==${30+arch}||k==${30+firs};}
+bool isHeadland(int k){return k==${30+arch}||k==${30+palmRidge};}
 `;
 
 // The same pitch and depth convention as the quay. Keep the lower trunk
@@ -117,7 +117,7 @@ void main(){
       float sway=sin(wind)+.32*sin(time*1.91+phase+4.*u+v*3.);
       pos.x+=shape.y*weight*.049*sway;
       pos.z+=weight*(2.5*sin(2.4*u+wind*1.45)+1.2*sin(8.*u-wind));
-    }else if(kind==${30+palm}||kind==${30+vinePalm}){
+    }else if(kind==${30+palm}||kind==${30+vinePalm}||kind==${30+curtainPalm}){
       float tip=(1.-v)*(1.-v);
       pos.x+=shape.x*.019*tip*sin(wind+u*2.7);
       pos.z+=shape.y*.011*tip*cos(wind*1.35+u*3.);
@@ -238,32 +238,58 @@ vec4 surf(float contact){
   vec3 waves=dye(seaID,st+.012*offset);
   vec3 chop=dye(seaID,(q-flow*.77+offset-shear)/vec2(-81.,57.));
   float peak=.71*waves.g+.48*chop.g;
-  vec3 sea=mix(vec3(.0006,.0065,.012),vec3(.001,.027,.036),smoothstep(.085,.42,peak));
-  sea+=.17*decodeSRGB(waves*.61+chop*.39)*vec3(.42,.91,.72);
-  if(contact>.01){
-    float lace=trimAt(foamID,(q-flow*.59+offset)/19.).g;
-    float wave=.13+.067*sin(time*1.41+q.x*.42+q.y*.38);
-    float d=1.-contact+.39*(peak-.25)+.12*(lace-.45);
-    float crest=1.-smoothstep(.02,.158,abs(d-wave));
-    float foam=crest*(.21+.53*lace)+lace*(1.-smoothstep(.05,.52,d))*.69;
-    float wash=1.-smoothstep(.06,.32,abs(d-wave-.27-.05*sin(q.y*.7+time)));
-    foam+=.39*wash*smoothstep(.22,.81,lace+peak*.31);
-    sea+=vec3(.001,.022,.024)*contact;
-    sea=mix(sea,vec3(.44,.74,.72),min(.91,foam*(.23+foam)));
+  // Long petrol troughs, short wind ripples. The waterline is baked from
+  // the real contours of rocks and hulls in chart units, even on terraces.
+  vec3 sea=mix(vec3(.0006,.009,.014),vec3(.001,.043,.049),smoothstep(.085,.42,peak));
+  sea+=.26*decodeSRGB(waves*.61+chop*.39)*vec3(.39,.92,.72);
+  if(contact>.015){
+    float distanceToReef=(1.-contact)*(255./8.);
+    float surge=sin(time*1.14+q.x*.26+q.y*.31+1.9*peak);
+    float depth=distanceToReef+1.1*surge-6.*(peak-.26);
+    float shoal=1.-smoothstep(-2.,30.,depth);
+    sea+=vec3(.0,.093,.092)*shoal*(.26+2.42*peak);
+    // Refract the painted foam into two different swells. Only crests
+    // fold over into light foam, letting the aquamarine show through.
+    vec2 eddy=offset*1.4+.66*shear;
+    // Slender, moving ridges of refracted light inside the breaking foam.
+    vec2 lens=(q+.75*eddy)*vec2(.76,1.03);
+    float caustic=sin(lens.x+.43*time)+sin(lens.y-.58*time)
+      +.7*sin(lens.x-lens.y+.32*time);
+    float thread=1.-smoothstep(.01,.29,abs(caustic));
+    sea+=vec3(.004,.235,.20)*thread*shoal*shoal*(.33+1.9*peak);
+    float lace=trimAt(foamID,(q-flow*.59+eddy)/vec2(52.,39.)).g;
+    float backwash=trimAt(foamID,(q+flow*1.13-eddy)/vec2(-71.,52.)).g;
+    float water=distanceToReef+2.2*(peak-.25)+.85*(lace-.45);
+    float crest=1.-smoothstep(.15,2.25,abs(water-1.42-.86*surge));
+    float inner=1.-smoothstep(.3,10.8,depth);
+    float web=smoothstep(.22,.74,lace+.39*backwash);
+    float wash=smoothstep(.28,.78,backwash+.57*peak);
+    sea+=vec3(.001,.29,.26)*inner*(.65+.37*surge+.72*web);
+    sea+=vec3(.002,.17,.16)*wash*shoal*shoal;
+    float foam=crest*(.21+.53*web)+inner*web*.49+wash*shoal*peak*.43;
+    sea=mix(sea,vec3(.46,.93,.89),min(.93,foam*(.19+foam)));
   }
-  // Project the harbour lamps into short gold trails. Broaden the
-  // reflection in the distance and break it up across travelling ripples.
-  if(peak>.18){
+  // Fragment the sky streaks and lantern reflections with the same moving
+  // normals as the surface. The warm glints stay in world space.
+  vec2 chart=q-court.xy/court.z;
+  float facet=.76*waves.g+.46*chop.g+.22*offset.y;
+  float glint=smoothstep(.235,.455,facet);
+  float shift=offset.x*6.+sin(q.y*2.3+time)*1.5;
+  vec2 beam=(abs(chart)-vec2(606.+shift,554.))/vec2(23.,68.);
+  float sky=max(0.,1.-dot(beam,beam));
+  sea+=vec3(3.35,1.54,.35)*sky*sky*(.001+glint*(.16+.84*glint));
+  if(glint>0.&&contact>.015){
     uvec4 ids=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
     for(int j=0;j<4;j++){
       int i=int(ids[j])-1;if(i<0)break;
       vec2 d=(pos.xy-lights[i].xy)/court.z;
-      d.x+=offset.x*4.+sin(q.y*3.+time)*1.4;
-      float falloff=max(0.,1.-dot(d*d,vec2(.005,.00025)));
-      sea+=vec3(.91,.42,.071)*falloff*falloff*smoothstep(.18,.46,peak);
+      d.x+=shift;
+      float falloff=max(0.,1.-dot(d*d,vec2(.0036,.00025)));
+      sea+=vec3(1.47,.66,.136)*falloff*falloff*glint;
     }
   }
-  float edge=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5)+${openSea}.*court.z/(2.*extent.y));
+  vec2 margin=.5-abs(uv-.5)+${openSea}.*court.z/(2.*extent.xy);
+  float edge=min(margin.x,margin.y);
   return vec4(encodeLight(sea),smoothstep(.0,.015,edge));
 }
 
@@ -287,9 +313,9 @@ void main(){
     vec2 p=abs(normal.z)>.65?pos.xy:vec2(abs(normal.x)>.7?pos.y:pos.x,-pos.z);
     bool bronze=kind==${gate.bronze};
     vec2 sampleUV=p/(bronze?142.:303.);
-    vec4 wear=wearAt(bronze?brassID:slateID,sampleUV);
+    vec4 wear=wearAt(bronze?brassID:wallID,sampleUV);
     vec4 veins=texture(grain,p/127.);
-    vec3 surface=bronze?trimAt(brassID,sampleUV):dye(slateID,sampleUV);
+    vec3 surface=bronze?trimAt(brassID,sampleUV):dye(wallID,sampleUV);
     color*=bronze?.56+.62*surface.r:.41+2.06*surface.g;
     normal=normalize(normal+vec3(reliefAt(wear),0.)*.47);
     rough=wear.b;ao=wear.a;
@@ -300,7 +326,7 @@ void main(){
     }else if(kind==${gate.glass}){
       emit=vec3(.015,.72,.69)*(.71+.12*sin(tideState.x*1.34)+tideState.y);
     }else{
-      color=mix(color,vec3(dot(color,vec3(.28,.59,.13))),.62)*(.92+.26*(veins.a-.4));
+      color=mix(color,surface*1.38,.54)*(.92+.26*(veins.a-.4));
       color=mix(color,vec3(.18,.28,.13),.77*smoothstep(.55,.84,veins.a)*max(0.,normal.z));
       lampGain=.68;
     }
@@ -325,6 +351,16 @@ void main(){
       rough=.83-.13*ledge;
       lampGain=.72;
       emit=decodeSRGB(color)*(.09+.08*ledge);
+      if((isFall(kind)||kind==${30+arch})&&uv.y<.21){
+        // Reflect the wash only on the irregular lower silhouette. Probe
+        // down within this atlas cell, never across to the next painting.
+        float reach=.026+.011*sin(1.43*time+pos.x*.056);
+        vec2 below=panel.xy+vec2(uv.x,min(1.,1.-uv.y+reach))*panel.z;
+        float rim=1.-textureLod(plants,vec3(below,panel.w),2.).a;
+        float wet=(1.-smoothstep(.0,.21,uv.y))*(.17+.83*rim);
+        emit+=vec3(.008,.21,.23)*wet*(.75+.25*ledge);
+        rough-=wet*.27;
+      }
       if(isFall(kind)){
         // Moving ribbons in the painted whitewater only. Keep the rock,
         // foliage and the alpha boundary still, including at the waterline.
@@ -363,12 +399,24 @@ void main(){
       ao=.9;
       emit=decodeSRGB(color)*(.06+.36*metal);
       lampGain=.84;
+    }else if(kind>=${30+fanPalm}&&kind<=${30+curtainPalm}){
+      vec2 ridge=clamp(gradient,vec2(-.21),vec2(.21));
+      normal=normalize(normal+vec3(ridge.x,0.,ridge.y)*1.24);
+      color*=mix(vec3(.91,.88,.84),vec3(.76,.86,.97),smoothstep(.0,.09,leaf.g-leaf.r));
+      ao=(.70+.30*smoothstep(.04,.44,uv.y))*(.76+.24*smoothstep(.04,.65,value));
+      rough=.87-.14*value;
+      lampGain=.56;
+      emit=decodeSRGB(color)*.084;
     }else if(kind>=46){
       float top=smoothstep(.04,.8,uv.y);
       normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*.65);
       ao=.63+.37*top;
       lampGain=.61;
-      if(kind==48){
+      if(kind==${30+palm}||kind==${30+vinePalm}){
+        ao=.82+.18*top;
+        emit=decodeSRGB(color)*.13;
+        normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*.65);
+      }else if(kind==48){
         float crystal=smoothstep(.14,.41,leaf.b)*smoothstep(.07,.24,leaf.g-leaf.r);
         float glint=.81+.12*sin(time*1.82+pos.x*.015);
         color=mix(color,leaf.g*vec3(.18,.84,1.),crystal);
@@ -516,7 +564,7 @@ void main(){
       color*=mix(vec3(1.),vec3(.52,.75,.91),wet);
       ao=(.42+.58*smoothstep(.02,.68,height))*(.81+.22*grit.b);
       rough=mix(.69+.19*moss+.052*veins.a,.39,wet);
-      emit+=vec3(.001,.028,.045)*wet*(.32+.54*grit.a);
+      emit+=vec3(.001,.052,.059)*wet*(.32+.54*grit.a);
       bump*=.63;
     }else if(kind==9){
       // The deck coordinates run down the ship regardless of berth.
@@ -592,6 +640,19 @@ void main(){
       color*=(.46+.76*veins.b)*(.64+.52*trimAt(brassID,p/121.).r);
       emit=decodeSRGB(color)*.19;
       metal=.6;rough=.42+.21*grit.a;lampGain=.16;
+    }else if(kind==7){
+      // Warm edges catch the sky, with darker oxide left in the recesses.
+      vec2 metalUV=p/109.;
+      vec3 alloy=trimAt(brassID,metalUV);
+      finish=wearAt(brassID,metalUV);
+      float patina=smoothstep(.53,.71,lush+.24*(1.-finish.a));
+      color*=.72+.57*alloy.r;
+      color=mix(color,color*vec3(.46,.61,.66),patina*.58);
+      ao=.79+.21*finish.a;
+      metal=.66;
+      rough=.36+.14*patina;
+      emit=decodeSRGB(color)*(.18+.16*max(normal.z,0.));
+      lampGain=.39;
     }else if(kind==1){
       if(lampGain<1.)lampGain=.27;
       finish=wearAt(brassID,p/128.);
@@ -609,9 +670,9 @@ void main(){
       float altitude=kind==20?68.:local.z;
       float foot=1.-smoothstep(0.,45.,altitude);
       // Project across the bevel between the upright and cap.
-      vec2 faultUV=(local.xy-local.z*vec2(.61,.84))/342.;
+      vec2 faultUV=(local.xy-local.z*vec2(.61,.84))/(kind==23?201.:342.);
       bool crag=kind==21||kind==22||kind==28;
-      float layer=crag?cliffID:slateID;
+      float layer=crag?cliffID:kind==23?wallID:slateID;
       vec3 fault=dye(layer,faultUV);
       finish=wearAt(layer,faultUV);
       float pit=1.-finish.a;
@@ -620,8 +681,17 @@ void main(){
       float verdigris=smoothstep(.64,.76,.41*lush+.98*velvet.g+cover+.13*rim+.055*foot+.25*pit);
       vec3 mineral=mix(color,vec3(dot(color,vec3(.31,.57,.12))),.84);
       mineral*=vec3(.986,1.,.992)*(crag?.11+2.79*fault.g:max(.27,4.24*fault.g-.39));
-      color=mix(mineral,velvet*vec3(1.34,1.25,1.06),verdigris*.91);
-      color*=.93+.23*rim;
+      if(kind==23){
+        mineral=fault*vec3(.99,1.,1.02)*(.67+.73*color.g);
+        // Keep a cool fracture line under warm caps and at the bases.
+        mineral*=.92+.19*finish.a-.11*rim;
+        verdigris*=.63;
+        lampGain*=1.24;
+      }else if(crag){
+        mineral*=vec3(.91,.95,1.03)*(.91+.12*finish.a);
+      }
+      color=mix(mineral,velvet*vec3(1.24,1.21,1.09),verdigris*.91);
+      color*=.93+(kind==23?.14:.23)*rim;
       if(!crag)color*=(.86+.22*grit.b)*(1.-.23*smoothstep(.05,.24,pit));
       ao=mix(.59,1.,clamp(smoothstep(0.,68.,altitude)+rim*foot,0.,1.));
       rough=finish.b+.12*verdigris;
@@ -637,7 +707,7 @@ void main(){
         float wet=sea*(1.-smoothstep(tide,tide+24.,local.z));
         color*=mix(vec3(1.),vec3(.54,.77,.89),wet);
         rough=mix(rough,.23,wet);
-        emit=vec3(.001,.027,.039)*wet*wet*(.21+grit.a);
+        emit=vec3(.001,.046,.054)*wet*wet*(.21+grit.a);
       }
     }
     ao*=finish.a;
@@ -652,7 +722,9 @@ void main(){
     vec2 foot=texture(roots,ground/(2.*extent.xy)).rg;
     float shadeRoot=foot.r*(kind==25?1.:1.-smoothstep(5.,65.,local.z));
     if(kind==25){
-      ao*=1.-.61*foot.g*foot.g;
+      // The wider underwater falloff must not extend AO onto the paths.
+      float foamContact=max(0.,1.-(1.-foot.g)*(255./72.));
+      ao*=1.-.61*foamContact*foamContact;
       lampGain*=1.-.36*shadeRoot;
     }
     ao*=1.-.76*shadeRoot;
@@ -668,7 +740,7 @@ void main(){
   if(isCedar(kind)||isHeadland(kind))daylight=.66+.34*daylight;
   else if(isFall(kind)||kind==${30+keeper})daylight=.49+.51*daylight;
   else if(isCliff(kind))daylight=.48+.52*daylight;
-  else if(kind>=${30+palm}&&kind<=${30+anchorPlate})daylight=.58+.42*daylight;
+  else if(kind>=${30+palm}&&kind<=${30+curtainPalm})daylight=.58+.42*daylight;
   else if((kind>=33&&kind<=38)||(kind>=46&&kind<=49)||isShoreFern(kind))
     daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
@@ -683,7 +755,7 @@ void main(){
     vec3 delta=source.xyz-pos;
     float f=max(0.,1.-dot(delta,delta)/(source.w*source.w));
     if(f==0.)continue;
-    vec3 hue=source.w<0.?vec3(.59,.16,1.):vec3(.031,.88,.72);
+    vec3 hue=source.w<0.?vec3(.54,.18,.96):vec3(.042,.86,.81);
     float pulse=.91+.09*sin(time*1.82+source.x*.015);
     float power=abs(source.w)<105.?1.45:3.85;
     light+=direct(m,eye,normalize(delta+vec3(0.,0.,.01)),hue*power*pulse*f*f);

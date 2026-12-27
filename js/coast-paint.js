@@ -11,8 +11,8 @@ export const coastNames=cells.map(c=>c.label);
 const trimCount=coastCells.rigging.length;
 export const paintCount=cells.length-trimCount,reliefCount=cells.length+trimCount;
 export function coastRelief(a,b,id){
-  const rough=[.69,.75,.79,.91,.65,.63,.24,.89,.88,.94,.38,.77,.91,.35];
-  const depth=[2.6,2.4,1.9,1.8,1.14,2.2,.75,1.8,1.3,1.1,.47,.59,1.2,.32];
+  const rough=[.69,.75,.79,.91,.65,.63,.24,.89,.72,.91,.88,.94,.38,.77,.91,.35];
+  const depth=[2.6,2.4,1.9,1.8,1.14,2.2,.75,1.8,2.45,1.3,1.3,1.1,.47,.59,1.2,.32];
   const n=reliefSize,last=n-1;
   const heights=new Float32Array(n*n);
   for(let i=0;i<heights.length;i++){

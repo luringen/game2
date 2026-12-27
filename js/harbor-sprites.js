@@ -6,13 +6,14 @@ export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
 // Atlas order is also the material order on the GPU. Keep small trim last.
 export const coastCells={
   quarry:["flags","slate","cliff","moss"],dockyard:["oak","tar","sea","loam"],
+  Corsair_Slate:["wall"],Corsair_Grass:["turf"],
   Black_Sand:["sand"],Bent_Grass:["grass"],rigging:["brass","hemp","cloth","foam"]
 };
 const coastSheets=Object.keys(coastCells);
 const terrainSheets=["Forest_Ground","cut-slate","ruin-cut",...forestSheets];
-const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward","Emerald_Cove"]);
+const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward","Emerald_Cove","Emerald_Palms","Emerald_Reef"]);
 const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
-  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove"];
+  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove","Emerald_Palms","Emerald_Reef"];
 const sheets={
   ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
   grove:null,
@@ -32,6 +33,8 @@ const pieces={
   smugglers:enlarged([[6,0,615,572],[623,20,613,500],[6,605,753,626],[763,525,459,718]]),
   standard:[],
   quarry:quarters(2048),dockyard:quarters(2048),
+  Corsair_Slate:[],Corsair_Grass:[],Emerald_Palms:quarters(1024),
+  Emerald_Reef:enlarged([[6,75,614,530],[634,10,612,619],[8,640,609,609],[629,701,620,527]]),
   Black_Sand:[],Bent_Grass:[],
   Emerald_Cove:enlarged([[12,70,609,482],[625,28,615,579],[12,707,609,472],[784,627,316,578]]),
   rigging:quarters(1024).map(([x,y])=>[x+8,y+8,1008,1008]),
@@ -109,7 +112,20 @@ export function plantPixels(plants,{size,pages,rects}){
       const [u,v,w,layer]=rects[i];
       if(layer===page)paint(pen,sheet,id,(u+w*.5)*size,(v+w)*size,w*size,w*size);
     });
-    rgba.set(pen.getImageData(0,0,size,size).data,page*stride);
+    const pixels=pen.getImageData(0,0,size,size).data;
+    // Remove the pale matte between leaflets once, before filtering the
+    // cutouts into mip levels. Retain the yellow highlights on the leaves.
+    plants.forEach(([sheet],i)=>{
+      const [u,v,w,layer]=rects[i];
+      if(layer!==page||sheet!=="Emerald_Palms")return;
+      for(let y=v*size;y<(v+w)*size;y++)for(let x=u*size;x<(u+w)*size;x++){
+        const k=(y*size+x)*4;
+        const blue=pixels[k+2],yellow=Math.max(pixels[k],pixels[k+1])-blue;
+        const matte=Math.min(1,Math.max(0,(blue-92-.24*yellow)/41));
+        pixels[k+3]*=1-matte;
+      }
+    });
+    rgba.set(pixels,page*stride);
   }
   return rgba;
 }

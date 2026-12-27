@@ -1,6 +1,6 @@
 # Dreadwake – Campaign, kust och norra vägskälet
 
-Vägen från den norra trappan till båda kaptenslägren förblir öppen. Träd, rötter, statyer och lägertak sitter utanför stråket. Klippvalvet, de animerade vattenfallen och skummet följer kusten i den nya kartbilden. Huvudseglen har ett gemensamt guldtryck på böjd segelduk. Den spelbara terrängen, kameran, baserna, portalerna och lägren har samma koordinater som tidigare. Havsytan fortsätter 84 kartenheter längre ut i norr och söder för att täcka bakgrunden bakom skeppen.
+Vägen från den norra trappan till båda kaptenslägren förblir öppen. Träd, rötter, statyer och lägertak sitter utanför stråket. Klippvalvet, de animerade vattenfallen och skummet följer kusten i den nya kartbilden. Huvudseglen har ett gemensamt guldtryck på böjd segelduk. Den spelbara terrängen, kameran, baserna, portalerna och lägren har samma koordinater som tidigare. Havsytan fortsätter 84 kartenheter längre ut på alla fyra sidor för att täcka bakgrunden bakom skeppen och längs kusten.
 
 ## Bildfiler och upplösning
 
@@ -31,6 +31,21 @@ Bilge Rats och Salt Dogs har varsin ankarplakett, palmer och ett varmare gräs. 
 
 De tre tillkommande WebP-filerna upptar 2 450 650 byte. Kör exempelvis `node tools/bake_campaign_sr.cjs img/harbor Emerald_Cove` för att bygga om enbart växtarket. Använd respektive filnamn utan ändelse för gräs och sand.
 
+### Emerald Corsair
+
+| PNG-original i img/harbor | Källstorlek | WebP med superupplösning | I spelet |
+| --- | ---: | ---: | --- |
+| Corsair_Slate.png | 1254² | 2048² | Eget skifferlager för murar och portalsten, skilt från vägarnas skiffer |
+| Corsair_Grass.png | 1254² | 2048² | 101 × 94 kartenheter i de två palmvikarna och 106 × 106 i fläckar mellan mossan |
+| Emerald_Palms.png | 1254² | 2048² | Två böjda stammar, en blommande bladgrupp och hängande blad |
+| Emerald_Reef.png | 1254² | 2048² | Klippvalv, palmrygg och två vattenfall med palmer |
+
+De fyra WebP-filerna tar 4 136 632 byte. Palmerna delar en befintlig sida med kustmotiven från smugglers. Varje motiv på den sidan har 650² texlar med 16 texlars marginal. Stam och rot är förankrade i klippan medan bladverket följer vinden. Träden lämnar plats åt flaggorna.
+
+De stora kustmotiven ersätter barrträden i tre 992²-rutor på sidan för tidewatch. Det mindre vattenfallet använder samma 650²-ruta som föregångaren på sidan för smugglers. Väktarstatyn har kvar sitt ursprungliga utsnitt. Skummet följer fötterna på klippvalvet och landningen under varje vattenfall. Vid de fyra kustlägren står repstolparna längs sidomuren. Flaggorna sitter vid murfoten i norr och på klipphyllan i söder.
+
+Arbetstråden mäter avståndet till klippor och skrov. De första nio kartenheterna beräknas direkt från konturen. Två svep fyller sedan ut avståndsfältet till knappt 32 enheter i samma gröna kanal. Havet använder hela fältet för turkosa grund, skum och ljusbrytning. Markskuggan använder bara de första nio. Vågor och reflexer delar kustens befintliga material och lyktor.
+
 ### Bygg om material
 
 Kör `node tools/bake_campaign_sr.cjs <katalog-med-original>` i projektroten med Chrome och `playwright-core` tillgängliga. Använd separata PNG-original med basnamnen flagstones, ashlar, cliff, moss, timber, hull, sea, soil, trim, foliage, old-growth, headland, escarpment, tidewatch, smugglers och standard. För mark och väg finns originalen i img/harbor. Källarkivet med de övriga målningarna förvaras separat. De färdiga WebP-filerna ingår i spelet.
@@ -46,9 +61,11 @@ Verktyget lär sig förhållandet mellan små bildutsnitt och deras halverade ko
 
 ### Grafikminne
 
-Med `EXT_texture_compression_bptc` kodar motorn de tio stora färglagren inklusive sand och gräs i BC7, läge 6. Mipnivåerna kommer från de okomprimerade målningarna. Lagren tar cirka 53,3 MiB inklusive mippar jämfört med 213,3 MiB i RGBA8. Reservvägen utan tillägget använder RGBA8. Genomskinliga bladkanter och materialdata ligger kvar i RGBA8.
+Med `EXT_texture_compression_bptc` kodar motorn de tolv stora färglagren inklusive sand, gräs och murskiffer i BC7, läge 6. Mipnivåerna kommer från de okomprimerade målningarna. Lagren tar cirka 64 MiB inklusive mippar jämfört med 256 MiB i RGBA8. Reservvägen utan tillägget använder RGBA8. Genomskinliga bladkanter och materialdata ligger kvar i RGBA8.
 
 De fem stora texturarrayerna tog före lägertillägget cirka 427 MiB med BC7 och cirka 555 MiB utan tillägget. Sand och gräs lägger till cirka 13,3 MiB med BC7 eller 45,3 MiB utan, inklusive de två nya 512²-lagren för normaler, råhet och AO. Palmerna och ankaret ryms i den befintliga växtatlasen. Detta avser texturlagring och utesluter exempelvis renderingsbuffertar, drivrutinens extra minne och CPU-kopior.
+
+Emerald Corsair lägger därutöver till cirka 13,3 MiB med BC7 eller 45,3 MiB med RGBA8 för skiffer, smaragdgräs och deras reliefkartor. Växtatlaserna har kvar sex sidor och vattnet använder samma tvåkanaliga textur som tidigare.
 
 ## Verifiering
 

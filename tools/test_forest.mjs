@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
-import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,firs,cascade,
-  palm,vinePalm,anchorPlate,heliconia} from "../js/forest-groves.js";
+import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,palmRidge,cascade,
+  palm,vinePalm,anchorPlate,heliconia,fanPalm,windPalm,banana,curtainPalm,rootSpur} from "../js/forest-groves.js";
+import {bronze} from "../js/forest-corsair.js";
 import {palmCamps,sandCamps,grassCamps,tideLine} from "../js/forest-paths.js";
 import {compressColor} from "../js/coast-bc7.js";
 import {RISE} from "../js/quay-geometry.js";
@@ -40,11 +41,13 @@ let vaults=0;
 for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   const b=batches[i];
   assert(Math.hypot(b.x-x,b.y-y)<.01&&b.w>=w/2&&b.h>=d/2,"Drift from cover footprint");
-  let low=Infinity,high=-Infinity,timber=false,rockTop=0;
+  let low=Infinity,high=-Infinity,timber=false,rockTop=0,slate=false,bound=false;
   for(let j=b.start;j<b.start+b.count;j++){
     const z=vertices[indices[j]*stride+2];
     if(vertices[indices[j]*stride+11]===15)timber=true;
     const material=vertices[indices[j]*stride+11];
+    if(material===bronze)bound=true;
+    if(material===23)slate=true;
     if(material===21||material===22)rockTop=Math.max(rockTop,(z-baseZ(indices[j]*stride))/world.scale);
     low=Math.min(low,z);
     high=Math.max(high,z);
@@ -60,7 +63,25 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
-  if(kind==="ruin")assert(high>=floorZ+37*world.scale);
+  if(kind==="ruin"){
+    assert(high>=floorZ+37*world.scale);
+    assert(slate&&bound,"Every ruin must use both wall stone and bronze");
+  }
+  if(kind==="ruin"&&w>130*world.scale){
+    // The rope posts belong beside the short return, below the capstones
+    // and well clear of the two guard ranks, including on the low terrace.
+    let posts=0;
+    for(let j=b.start;j<b.start+b.count;j++){
+      const k=indices[j]*stride;
+      if(vertices[k+11]!==2)continue;
+      const dx=(vertices[k]-x)/world.scale;
+      const dy=(vertices[k+1]-RISE*floorZ-y)/world.scale;
+      assert(Math.abs(dx)>w/(2*world.scale)&&Math.abs(dy)>65,"Mooring on the long wall");
+      assert(vertices[k+2]<=floorZ+11*world.scale,"Floating mooring post");
+      posts++;
+    }
+    assert(posts>0,"Coast camp missing its mooring");
+  }
   if(kind==="ruin"&&w/world.scale>75&&w/world.scale<=130){
     assert(high<=floorZ+40*world.scale,"Captain's wall must end at the parapet");
   }
@@ -233,7 +254,7 @@ for(const sign of [-1,1]){
 const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
 const species=new Set(),faces=new Set(),treesByLayer=new Set(),anchors=[];
-const flags=[],crowns=[];
+const flags=[],crowns=[],palms=[],rootPanels=[],spillways=[];
 let next=0,layers=0;
 const S=world.scale;
 const coves=new Map();
@@ -267,8 +288,16 @@ for(const patch of patches){
       "Culling a patch must not hide a visible leaf");
     // Compare the projected panels, including trees painted on the distant cliffs.
     if(id===banner)flags.push([x,y-RISE*z,w,h]);
+    if(id===cascade)spillways.push([x,y-RISE*z]);
     const frond=id===palm||id===vinePalm;
-    if(isCedar(id)||id===firs||id===arch||id===cascade||frond)crowns.push([x,y-RISE*z,w,h]);
+    const treePalm=id===fanPalm||id===windPalm;
+    if(treePalm){
+      palms.push([x,y]);
+      assert.equal(instances[i+11],3,"The roots stay fixed during crown sway");
+    }
+    if(id===rootSpur)rootPanels.push([x,y]);
+    if(isCedar(id)||id===palmRidge||id===arch||id===cascade||frond||treePalm||id===banana||id===curtainPalm)
+      crowns.push([x,y-RISE*z,w,h]);
     if(frond||id===anchorPlate||id===heliconia){
       const cove=[...coves.values()].find(c=>Math.abs(c.x-x)<130*S&&Math.abs(c.y-y+RISE*z)<90*S);
       assert(cove,"Tropical decoration outside the two selected camps");
@@ -312,8 +341,21 @@ for(const t of mesh.trees){
   for(const [a,b,r,d,k] of world.cover)if(k==="base"||k==="ruin"||k==="cliff")
     assert(Math.abs(a-x)>r*.5||Math.abs(b-y)>d*.5,"Tree on masonry");
 }
-assert(trees>=20);
+assert(trees+palms.length>=35,"Preserve the planted banks when replacing coastal cedars");
+assert(!mesh.trees.some(t=>Math.abs(t.y-midY/S)>506),"Cedar on a tropical headland");
+for(const sx of [-1,1])assert(palms.some(([x,y])=>Math.abs((x-midX)/S-sx*152)<15&&y<midY-510*S),
+  "Missing palm at a north camp");
+for(const id of [arch,cascade,palmRidge])assert.equal(leaves[id][0],"Emerald_Reef");
+assert.equal(flags.filter(([x,y])=>Math.abs((y-midY)/S+539)<1&&Math.abs(x-midX)<290*S).length,2,
+  "North coast signals should be on the ground behind the last guard rank");
 assert.equal(flags.length,24);
+for(const [x,y] of palms)for(const [a,b] of rootPanels)
+  assert(Math.hypot(x-a,y-b)>9*S,"Do not layer two root systems on the same ledge");
+for(const sx of [-1,1])for(const sy of [-1,1]){
+  const quadrant=palms.filter(([x,y])=>sx*(x-midX)>0&&sy*(y-midY)>0);
+  assert(quadrant.some(([x])=>Math.abs(x-midX)>550*S),"Missing coastal palm");
+  assert(quadrant.some(([x])=>Math.abs(x-midX)<400*S),"Missing inland palm");
+}
 for(const [x,y,w,h] of flags)for(const [a,b,r,d] of crowns){
   const gap=3*S; // Allow for moving fabric and swaying branches.
   assert(Math.abs(a-x)>(w+r)*.5+gap||b<y-h-gap||y<b-d-gap,
@@ -341,7 +383,23 @@ assert.equal(roots.width*2%4,0,"RG8 texture rows must be aligned for upload");
 assert.equal(roots.data.length,2*roots.width*roots.height);
 assert(roots.data.some((v,i)=>i%2===0&&v>240));
 const waterContact=(x,y)=>roots.data[(Math.floor(y/S)*roots.width+Math.floor(x/S))*2+1];
+assert.equal(spillways.length,1);
+for(const [x,y] of spillways){
+  assert(y<midY-582*S,"Palm waterfall must clear the northern capstones");
+  assert(waterContact(x,y)>190,"No surf where the cascade meets the sea");
+}
 for(const [x,y] of world.runes.concat([world.objective]))assert.equal(waterContact(x,y),0);
+// From open water towards each berth the shallow-water falloff must reach
+// beyond the breaking foam, without a hard transition to deep water.
+for(const sx of [-1,1])for(const sy of [-1,1]){
+  let previous=0;
+  for(let u=650;u>530&&previous<185;u--){
+    const level=waterContact(midX+(sx*u+.5)*S,midY+(sy*486+.5)*S);
+    assert(Math.abs(previous-level)<=9,"Shoreline gradient has a discontinuity");
+    previous=level;
+  }
+  assert(previous>=185,"No breakers on the outer reef");
+}
 const contacts=new Set();
 for(let i=0;i<vertices.length;i+=stride){
   const kind=vertices[i+11];
@@ -406,7 +464,8 @@ assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
 {
   // Material array sizes, opposed normals and four-channel repeat edges.
   assert.equal(paintSize*2,4096);
-  assert.deepEqual(coastNames.slice(paintCount-2,paintCount),["sand","grass"]);
+  assert.deepEqual(coastNames.slice(0,2),["flags","slate"],"Original road layers stay in place");
+  assert.deepEqual(coastNames.slice(paintCount-4,paintCount),["wall","turf","sand","grass"]);
   assert.equal(paintCount+2*(coastNames.length-paintCount),reliefCount);
   const m=reliefSize,colour=new Uint8ClampedArray(m*m*4),surface=new Uint8ClampedArray(colour.length);
   for(let y=0;y<m;y++)for(let x=0;x<m;x++){
@@ -425,6 +484,7 @@ assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
     }
     roughness[name]=sample(33,47,2);
   }
+  assert(roughness.turf>roughness.wall&&roughness.wall>roughness.brass);
   assert(roughness.moss>roughness.slate&&roughness.slate>roughness.brass);
   assert(roughness.grass>roughness.sand&&roughness.sand>roughness.slate);
   colour.fill(27);
@@ -463,5 +523,5 @@ for(const wild of [false,true]){
   }
   assert.deepEqual(Array.from(rgb(44,44)),[41,52,48]);
 }
-console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",trees,"trees,",
+console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",trees,"cedars,",palms.length,"palms,",
   crystals.length,"crystal clusters,",flags.length,"flags,",instances.length/floats,"instances in",patches.length,"patches");

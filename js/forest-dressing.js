@@ -1,4 +1,5 @@
 import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck,awning,rushes,isSignalGrove} from "./forest-groves.js";
+import {bronze,cornice} from "./forest-corsair.js";
 
 const {cos,sin,PI}=Math;
 const iron=0x293342,brass=0xb88a4d,slate=0x67788a,stone=23,moss=22,metal=1,timber=2;
@@ -26,7 +27,7 @@ export function glowGrid(sources,w,h,S){
 
 // All placement is relative to existing cover. Mirrored lanes share clearance,
 // but the local stories differ between the four watches.
-export function dressing({cx,cy,column,block,tube,line,rope,plant,ivy,lantern,crystals}){
+export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lantern,crystals}){
   function vein(x,y,z,purple=false,k=1){
     const mat=purple?27:24;
     // Retain the purple mineral's own facets. Jade clusters use a
@@ -48,14 +49,15 @@ export function dressing({cx,cy,column,block,tube,line,rope,plant,ivy,lantern,cr
     course(3,14,2,0x969da0);
     course(5,12,h-8,slate);
     course(7,12.7,1.3,iron,metal);
-    course(h-6,13,1.2,brass,metal);
+    course(h-6,13,1.2,brass,bronze);
     if(broken){
       for(const q of [-1,1])block(x+q*3,y,z+h-4,6,11,q<0?4:8,0x6a8278,moss,turn,.94);
       plant(fern,x-1,y+2,z+h+.6,14,10);
     }else{
       course(h-4,14,2,iron);
       course(h-2,16,3,0x88969d);
-      course(h+1,13,1,0x638163,moss);
+      course(h+1,13,1,0x638163,stone);
+      cornice(quad,x,y,z+h+2,13,13*.91,turn);
     }
     if(h>21)ivy(x-4,y+6,z+h-2,h*.67);
   }
@@ -72,9 +74,9 @@ export function dressing({cx,cy,column,block,tube,line,rope,plant,ivy,lantern,cr
       tube(a(6*q,-4),a(7*q,0),1.85*k,0,0xd4a35e,metal,4);
     }
   }
-  function moor(x,y,z,q){
+  function moor(x,y,z,q,posts=[[-10,-1,18],[8,1,12],[16,-2,8]]){
     let tip;
-    for(const [u,v,h] of [[-10,-1,18],[8,1,12],[16,-2,8]]){
+    for(const [u,v,h] of posts){
       const a=[x+u*q,y+v,z-3],b=[a[0]+q*1.6,a[1],z+h];
       tube(a,b,2.1,1.85,0x745139,timber,7);
       for(const n of [1,2.1,4.6])column(b[0],b[1],b[2]-n,2.08,2.08,.72,n>3?brass:iron,metal);
@@ -92,12 +94,17 @@ export function dressing({cx,cy,column,block,tube,line,rope,plant,ivy,lantern,cr
       plant(fern,x+sx*14,front+3,0,17,11);
       plant(caps,x-sx*14,front+4,0,10,9);
     }else if(w>130){
-      // The coast camp holds seized cargo below its signal mast.
-      plant(banner,x+sx*18,front,24,40,47,sx<0);
-      plant(crate,x-sx*25,front+1,1,31,24,sx<0);
-      plant(port?cask:snag,x-sx*44,front+3,1,24,21,sx>0);
-      moor(x-sx*21,y,28,sx);
-      plant(berry,x-sx*33,front+6,0,15,10);
+      // Plant the signal at the wall foot behind the guard ranks. The
+      // staggered rope posts follow the lamp return instead of the coping.
+      if(sy<0){
+        plant(banner,x-(port?48:17),front+9,0,34,40,sx<0);
+        plant(port?cask:crate,x-sx*54,front+7,0,22,18,sx>0);
+        plant(berry,x-sx*45,front+9,0,15,10);
+      }else{
+        // The near shore faces out to sea. Root the pole on its basalt shelf.
+        plant(banner,x+sx*29,front+8,15,32,38,sx<0);
+      }
+      moor(x-sy*94,y-sy*81,0,-sy,[[-5,-7,10],[1,1,9],[5,8,8]]);
       plant(rushes,x-sx*64,y-sy*100,1,port?37:30,port?31:25,sx>0);
       ivy(x+sx*47,front,29,25);
     }else if(d>120){

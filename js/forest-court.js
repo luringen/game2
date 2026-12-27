@@ -1,4 +1,5 @@
 import {RISE} from "./quay-geometry.js";
+import {bronze} from "./forest-corsair.js";
 
 // Gameplay coordinates are the orthographic ground chart. A chart point
 // (x,y) at level z is rendered at (x,y+RISE*z,z) without moving its hitbox.
@@ -36,7 +37,8 @@ export function groundZ(world,x,y){
 // in the south. The chart UVs and the three playable terraces stay fixed.
 export const openSea=84;
 export function courtGround(quad,cx,cy,w,h){
-  const columns=[-cx,-flank,-throat,throat,flank,w-cx];
+  // Separate offshore strips preserve interpolation across the coastal roads.
+  const columns=[-cx-openSea,-cx,-flank,-throat,throat,flank,w-cx,w-cx+openSea];
   const count=steps*2;
   function column(u){
     const k=spread(u),a=start(k),b=end(k),rows=[-cy-openSea];
@@ -95,7 +97,7 @@ export function flight({block},cx,cy,sign,tone){
     for(const q of [-1,1]){
       const x=cx+q*w;
       block(x,y,low-1,6,d+.08,z-low+4,0x485453,23,0,.38);
-      block(x,y,z+3,1,d,.24,0xb18a4a,1);
+      block(x,y,z+3,1,d,.24,0xb67a38,bronze);
     }
   }
 }

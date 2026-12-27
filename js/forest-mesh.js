@@ -4,6 +4,7 @@ import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
 import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,caps,torch,banner,groveInstances,
   palm,vinePalm,heliconia,anchorPlate} from "./forest-groves.js";
+import {bronze,cornice,tropicalBanks} from "./forest-corsair.js";
 import {palmCamps} from "./forest-paths.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
 import {tidalGate,gateFrame} from "./harbor-shrines.js";
@@ -61,9 +62,20 @@ function rootShade(plantings,waterlines,width,height,world){
         const k=Math.max(0,Math.min(1,(a*dx+c*dy)/len2));
         const d=Math.sqrt((a-k*dx)**2+(c-k*dy)**2);
         const p=2*(j*width+i)+1;
-        data[p]=Math.max(data[p],Math.round(255*(1-d/range)));
+        data[p]=Math.max(data[p],255-Math.round(d*8));
       }
       x=u;y=v;
+    }
+  }
+  // Keep the exact first nine units for breaking waves. Spread only the
+  // shallower gradient further into open water with two chamfer sweeps.
+  const row=width*2;
+  for(const s of [1,-1]){
+    for(let y=s>0?1:height-2;y>0&&y<height-1;y+=s){
+      for(let x=s>0?1:width-2;x>0&&x<width-1;x+=s){
+        const i=row*y+x*2+1,j=i-s*row;
+        if(data[i]<183)data[i]=Math.max(data[i],data[i-2*s]-8,data[j]-8,data[j-2]-11,data[j+2]-11);
+      }
     }
   }
   return {data,width,height};
@@ -97,7 +109,11 @@ export function forestMesh(layout){
     const reef=watchReef({...parts,crystals,waterlines,fern:fronds});
     const rockFaces=world.cover.filter(row=>["grove","cliff","rock"].includes(row[4]));
     function lantern(x,y,z,k){
+      // Keep the flame and the light source registered to the larger cage.
+      k*=1.11;
       lamp(x,y,z,k);
+      for(const h of [6,26.5])column(x,y,z+h*k,10.8*k,10.6*k,1.52*k,0xc58237,bronze,6);
+      column(x,y,z+31*k,14*k,13*k,1.5*k,0xdf9942,bronze,6);
       // Quay geometry emits four vertices per six quad indices.
       glass.push({x,z,k,end:index()/6*4});
     }
@@ -131,9 +147,22 @@ export function forestMesh(layout){
     }
     function sconce(x,y,z){
       column(x,y,z-4,5.9,4.35,5,0x516071,stone,8);
-      column(x,y,z,4.5,5,1.3,brass,1,8);
+      column(x,y,z,4.5,5,1.3,brass,bronze,8);
       lantern(x,y,z+1.3,.32);
       lights.at(-1)[1]+=3.3;
+    }
+    // The upper socket and return share the wall's opaque batch. Hang
+    // the flame out from the stone so its light reaches both faces.
+    function bracket(x,y,sign){
+      const at=(u,h)=>[x+sign*u,y,h];
+      block(x,y,19,1.28,3.8,11,iron,1,0,.24);
+      block(x,y,26,1.72,4.14,2.1,brass,bronze,0,.22);
+      const hook=[[0,21],[2.5,23],[3.6,26.8],[5.3,29],[7.2,29.3],[8.6,28],[8.2,26],[6.9,25.6]];
+      for(let j=1;j<hook.length;j++)
+        tube(at(...hook[j-1]),at(...hook[j]),.54,.48,0xb67a38,bronze,6,false);
+      line(at(7,25.5),at(7,23.2),.33,brass,bronze);
+      lantern(x+sign*7,y,7.7,.28);
+      lights.at(-1)[1]+=2.8;
     }
     // On the coast sink the outer shelf into the surf. The tilt breaks
     // up the waterline without altering the navigable shoreline.
@@ -181,24 +210,47 @@ export function forestMesh(layout){
       brick(0,0,z-1,L,D,5,0x38465c);
       brick(0,0,z+3,L-.4,D*.91,2.1,slate);
       brick(0,0,z+4,L-1,D*.64,13.4,0x333a37);
+      // The short gate returns use a single inset slab between the two
+      // corner posts. Keep the broken bond of the longer ruined walls.
+      const gateReturn=vertical&&Math.abs(y-cy)>420;
       const n=Math.max(2,Math.round(L/14));
       for(let j=0;j<3;j++){
         for(let i=0;i<n+j%2;i++){
           const a=Math.max(0,i-.5*(j%2)),b=Math.min(n,i+1-.5*(j%2));
           const u=((a+b)/n-1)*L*.5;
-          const missing=j===2&&Math.abs(u)<L*.24&&rand()<.46;
+          // Keep the high tide wall intact. Consume the same masonry seed
+          // as broken inland parapets so the rest of the garden stays fixed.
+          const missing=j===2&&Math.abs(u)<L*.24&&rand()<.46&&w<=130;
           ashlar(quad,...pt(u,0),z+6.5+j*6.76,L*(b-a)/n-.12,D*.76+rand(),missing?3.4:6.76,
             tone([0x626963,0x656e68,0x545e5d,0x65706b]),vertical);
-          if(j===2&&!missing)brick(u,0,z+20.5,L*(b-a)/n-.1,D*.93,2.38,0x8793a7,.5);
+          if(j===2&&!missing&&!gateReturn){
+            const width=L*(b-a)/n-.1;
+            brick(u,0,z+20.5,width,D*.93,2.38,0x8793a7,.5);
+            if(Math.abs(u)<L*.5-11)
+              cornice(quad,...pt(u,0),z+22.88*1.3,width,D*.93,vertical?PI/2:0);
+          }
         }
+      }
+      if(gateReturn){
+        brick(0,0,z+17.9,L-23,D*.87,4.7,0x354351,.32);
+        brick(0,0,z+22.1,L-24,D*.925,1.3,0x9a622e,.24,bronze);
+        brick(0,0,z+23.4,L-24,D*.91,1.65,0x738399,.5);
+        cornice(quad,x,y,z+25.05*1.3,L-24,D*.91,PI/2,true);
       }
       for(const q of [-1,1]){
         const u=(L/2-6)*q;
         brick(u,0,z,12,D,25,0x526479);
         brick(u,0,z+21.6,13,D+1,1.5,iron,.24);
-        brick(u,0,z+23,14,D+1.4,1.5,brass,.3,1);
+        brick(u,0,z+23,14,D+1.4,1.5,0xb67a38,.3,bronze);
+        brick(u,0,z+3.7,12.5,D+.55,.85,0x935729,.19,bronze);
+        // Engaged corner strips terminate inside the upper and lower bands.
+        for(const sign of [-1,1]){
+          const [a,b]=pt(u+sign*5.77,D*.5-.16);
+          block(a,b,z+5.7,.73,.77,22.5,0xad6e36,bronze,0,.12);
+        }
         brick(u,0,z+24.5,14.4,D+1.8,3,trim);
         brick(u,0,z+27,11.8,D,2.2,0x536e78);
+        cornice(quad,...pt(u,0),z+29.2*1.3,11.8,D,vertical?PI/2:0,true);
         const [ax,ay]=pt(q*L/2,0);
         if(!z&&rockFaces.some(([a,b,r,d])=>Math.hypot(
             Math.max(0,Math.abs(a/S-ax)-r/(2*S)),Math.max(0,Math.abs(b/S-ay)-d/(2*S)))<14)){
@@ -208,7 +260,10 @@ export function forestMesh(layout){
         }
         if(lit&&q===Math.sign(x-cx)){
           if(z>0)lantern(...pt(u,0),z+37.8,.32);
-          else{
+          else if(gateReturn){
+            const sign=Math.sign(x-cx);
+            bracket(...pt(u,sign*D*.5),-sign);
+          }else{
             const [px,py]=pt(u,vertical?Math.sign(x-cx)*(D*.5+3.45):D*.52);
             block(px,py,0,9,10,9,slate,stone,0,.7);
             sconce(px,py,12);
@@ -321,7 +376,7 @@ export function forestMesh(layout){
       column(x,y,8,9,7.6,29,0x50687f,stone,8);
       for(const z of [9,31,36]){
         column(x,y,z,9.3,9.3,1.9,iron,1);
-        column(x,y,z+1.9,9.2,9,.72,brass,1);
+        column(x,y,z+1.9,9.2,9,.87,brass,bronze);
       }
       for(const sign of [-1,1]){
         line([x+sign*3.4,y+8.1,13],[x+sign*3.4,y+7.5,31],.46,brass);
@@ -415,11 +470,7 @@ export function forestMesh(layout){
           if(cove){
             const front=y+d*.5,south=y>cy;
             plant(anchorPlate,x,front+.7,south?12:5,south?9.6:12,south?17:23,false);
-            if(south){
-              line([x+9,front-1,31],[x+9,front+8,31],.72,iron,1);
-              line([x+9,front+7,31],[x+9,front+7,27],.47,brass,1);
-              lantern(x+9,front+7,14,.28);
-            }
+            if(south)bracket(x+w*.5,front-2,1);
           }
         }else crag(x,y,w,d,kind);
         if(kind!=="cliff")verge(x,y,w,d);
@@ -449,7 +500,7 @@ export function forestMesh(layout){
     }
     seed=864896004; // Keep the coastline independent of the four gate gardens.
     // Close the shelf along the outer shore, keeping portal approaches clear.
-    const rim=layout[0][0];
+    const rim=layout[0][0],banks=[];
     let lastX=-100,lastY=-100;
     for(let i=0;i<rim.length;i++){
       const [ax,ay]=rim[i].map(n=>n/S),[bx,by]=rim[(i+1)%rim.length].map(n=>n/S);
@@ -469,6 +520,7 @@ export function forestMesh(layout){
         const rockY=sill?y-Math.sign(y-cy)*11:y;
         section(rockX,rockY,atDock?57:46,atDock?85:82,()=>{
           const cap=shelf(rockX,rockY,36+rand()*5,(sill?13:34)+rand()*5,-1,h);
+          if(atDock&&u>549&&v>435&&v<536)banks.push(cap);
           const reach=14+rand()*9,px=x+dy/d*reach,py=y-dx/d*reach;
           if(rand()<.69){
             shelf(px,py,12+rand()*9,14+rand()*9,-2,5+rand()*7);
@@ -498,21 +550,28 @@ export function forestMesh(layout){
           if(!clear&&Math.hypot(x-lastX,y-lastY)>38&&rand()<.84){
             const span=.7+rand()*.18,variant=Math.floor(5*rand());
             const side=rand()<.5?-1:1;
-            // Leave a clear backdrop for the four coastal signal flags.
-            if(!atDock&&!(u>319&&v>506))growCedar(garden,cap,side,variant,span);
+            if(!atDock){
+              if(v<=506)growCedar(garden,cap,side,variant,span);
+              else if(u<160)banks.push(cap);
+            }
             lastX=x;lastY=y;
           }else{
+            // The low shore shelf passes underneath the long parapets.
+            // Keep its sprouts from cutting through the capstones.
+            const underWall=v>546&&u>148&&u<312;
             if(rand()<.72){
               const w=18+rand()*9,d=12+rand()*7,flip=rand()<.5;
-              if(!atDock)tuft(x,y,h-1,w,d,flip);
-              else if(!headland&&!mooring){
+              if(!atDock){
+                if(!underWall)tuft(x,y,h-1,w,d,flip);
+              }else if(!headland&&!mooring){
                 shoreFern(plant,cap[0]-side*5,cap[1]+8,cap[2]+3,w*.79,!flip,flip);
               }
             }
             if(rand()<.17){
               const flip=rand()<.5;
-              if(!atDock)plant(caps,x-5,y+7,h-3,10,9,flip);
-              else if(!mooring)reef.bloom(cap[0]-4,cap[1]+6,cap[2]-.6,.79);
+              if(!atDock){
+                if(!underWall)plant(caps,x-5,y+7,h-3,10,9,flip);
+              }else if(!mooring)reef.bloom(cap[0]-4,cap[1]+6,cap[2]-.6,.79);
             }
           }
         });
@@ -524,8 +583,8 @@ export function forestMesh(layout){
       const [x,y]=camp.center.map(n=>n/S),side=Math.sign(x-cx);
       plant(heliconia,x-side*98,y+42,0,28,21,side<0);
       plant(heliconia,x+side*99,y+36,0,29,21,side>0);
-      plant(palm,x+side*91,y-17,7,48,38,side<0);
-      plant(vinePalm,x-side*92,y-12,5,44,41,side>0);
+      plant(palm,x+side*75,y-20,7,43,34,side<0);
+      plant(vinePalm,x-side*85,y-15,5,43,40,side>0);
       if(side>0){
         plant(vinePalm,x+68,y-43,3,36,34,false);
         plant(palm,x-74,y-41,4,41,33,true);
@@ -534,6 +593,7 @@ export function forestMesh(layout){
         plant(vinePalm,x-68,y+61,19,32,31,true);
       }
     }
+    tropicalBanks(rockFaces,banks,S,cx,cy,foliage,plant,RISE);
     solidEnd=index();
     // The projected crown and this low-cost caster share one footprint.
     // The gaps between its lobes let light through at the tree's edge.
@@ -556,7 +616,7 @@ export function forestMesh(layout){
     parts.moving(0);
     gates.count=index()-gates.start;
     const w=layout[2]/S,h=layout[5]/S;
-    section(w/2,h/2,w/2,h/2+openSea,()=>courtGround(quad,cx,cy,w,h));
+    section(w/2,h/2,w/2+openSea,h/2+openSea,()=>courtGround(quad,cx,cy,w,h));
     for(const list of [lights,magic,crystals,capLights])for(const point of list){
       seat(point);
       if(list===lights||list===magic)for(let i=0;i<3;i++)point[i]*=S;

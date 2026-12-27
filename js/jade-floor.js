@@ -269,11 +269,19 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
         verge*(.59+.41*grainy.a),vec3(1.09,1.04,.98),bed,relief);
       // Only replace the soft ground. Preserve the cut stones, their edge
       // relief, wall contacts and the portal floor on top of it.
+      // Pockets of longer grass run out into moss away from the sand.
+      if(zone.b>.36&&zone.b<.68&&bank<0.){
+        float tufted=smoothstep(.35,.76,wet+.13*grainy.a)*smoothstep(.0,.24,-bank)
+          *smoothstep(.36,.5,zone.b)*(1.-smoothstep(.51,.68,zone.b));
+        vec2 st=bend/106.;
+        bed=mix(bed,textureGrad(pigment,vec3(st,turfID),dx/106.,dy/106.).rgb,.57*tufted);
+        relief=mix(relief,textureGrad(coast,vec3(st,turfID),dx/106.,dy/106.),.42*tufted);
+      }
       if(zone.b>.51){
         bool outer=abs(chart.y)>${tideLine}.;
         bool shore=outer&&chart.x*chart.y>0.;
-        float id=shore?sandID:grassID;
-        vec2 span=shore?vec2(192.,137.):vec2(124.,101.);
+        float id=shore?sandID:outer?turfID:grassID;
+        vec2 span=shore?vec2(192.,137.):outer?vec2(101.,94.):vec2(124.,101.);
         if(chart.y>0.)span.x=-span.x;
         // Offset the tidal ridges to put the pebbles near the margins.
         // Bend the tufts in broad sweeps across the inland clearings.
@@ -284,7 +292,11 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
         if(span.x<0.)finish.r=256./255.-finish.r;
         float cover=smoothstep(.56,.91,zone.b+.14*(fine.a-.5)+.22*(grainy.a-.5));
         if(!shore)cover*=.95-.25*exp(-abs(bank)*7.);
-        vec3 tint=outer?vec3(1.13,1.07,.91):vec3(.87,.86,1.14);
+        vec3 tint=outer?vec3(1.11,1.07,1.03):vec3(.87,.91,1.07);
+        if(outer&&!shore){
+          // A slightly denser cut breaks up the long leaves between lanterns.
+          surface*=.91+.28*grainy.a+.17*(finish.a-.75);
+        }
         bed=mix(bed,surface*(shore?vec3(.94,1.05,1.12):tint),cover);
         finish.a*=shore?.55:.47;
         relief=mix(relief,finish,cover);
