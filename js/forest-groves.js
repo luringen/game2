@@ -2,14 +2,20 @@
 // One compact record per planted surface, including its palette and yaw.
 export const crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
   snag=9,banner=10,cask=11,keeper=12,wreck=13,ivyTrail=16,rootsTrail=17,jade=18,fernRock=19;
-export const sprays=[0,1,14,15];
-export const isSpray=id=>sprays.includes(id);
+// A layer occupies one array slice, with an independent mip chain.
+// Keep the original material indices of the gate garden and pirate props.
+export const cedars=[0,1,14,15],basalt=20,coastalFern=26;
+export const spire=28;
+export const isCedar=id=>cedars.includes(id)||id===spire||id===spire+1;
+export const isCliff=id=>id>=basalt&&id<coastalFern;
 export const leaves=[
-  ["windward",0],["windward",1],["salvage",1],
+  ["old-growth",0],["old-growth",1],["salvage",1],
   ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],
   ["salvage",5],["salvage",2],["salvage",0],["moongrove",4],["isle-crags",4],
-  ["cedar-sprays",2],["cedar-sprays",3],
-  ...[0,1,2,3].map(i=>["ruin-garden",i])
+  ["old-growth",2],["old-growth",3],
+  ...[0,1,2,3].map(i=>["ruin-garden",i]),
+  ...["escarpment","headland"].flatMap(name=>[0,1,2,3].map(i=>[name,i])),
+  ["spire-cedars",0],["spire-cedars",1]
 ];
 export const stride=12;
 
@@ -22,22 +28,21 @@ export function groveInstances(foliage,S,rise){
     p.items.push(item);
     // Include the bend of the crown, yaw, and the maximum wind excursion.
     p.l=Math.min(p.l,x-w*.57-2);p.r=Math.max(p.r,x+w*.57+2);
-    const canopy=isSpray(item[0]);
-    p.t=Math.min(p.t,y-rise*z-h*(canopy?1.46:1.18)-w*.18-2);
-    p.b=Math.max(p.b,y-rise*z+h*(canopy?.34:.14)+w*.18+2);
+    p.t=Math.min(p.t,y-rise*z-h*1.18-w*.18-2);
+    p.b=Math.max(p.b,y-rise*z+h*.14+w*.18+2);
   }
   let offset=0;
   const cells=[];
   for(const {items,l,r,t,b} of patches.values()){
     const start=offset;
     for(const [id,x,y,z,w,h,flip,sky=1] of items){
-      const tree=isSpray(id),green=id>=berry&&id<=torch,trail=id===ivyTrail||id===rootsTrail;
+      const tree=isCedar(id),green=id>=berry&&id<=torch||id===coastalFern||id===coastalFern+1,trail=id===ivyTrail||id===rootsTrail;
       const hash=Math.floor(x*8+y*3)&3;
-      const tint=tree?[0xd3e0c8,0xd4e7ba,0xdde8c1,0xb7d4be][hash]:
+      const tint=tree?[0xf2fbf1,0xf5f9e9,0xfefdfa,0xeaf5f2][hash]:
         green?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][hash]:0xffffff;
-      const yaw=tree?.28*Math.sin(x*11+y):green?.19*Math.cos(y):trail?.12*Math.sin(x):0;
+      const yaw=green?.19*Math.cos(y):trail?.12*Math.sin(x):0;
       instances.set([x*S,y*S,z*S,id+30,w*S,h*S,flip?-1:1,yaw,
-        (tint>>16)*sky/255,(tint>>8&255)*sky/255,(tint&255)*sky/255,tree?2:green&&id!==caps?1:0],offset);
+        (tint>>16)*sky/255,(tint>>8&255)*sky/255,(tint&255)*sky/255,tree?3:isCliff(id)?4:green&&id!==caps?1:0],offset);
       offset+=stride;
     }
     cells.push({l:l*S,r:r*S,t:t*S,b:b*S,start,end:offset});

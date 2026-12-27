@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
-import {leaves,stride as floats,isSpray,banner} from "../js/forest-groves.js";
+import {leaves,stride as floats,isCedar,isCliff,banner} from "../js/forest-groves.js";
 import {RISE} from "../js/quay-geometry.js";
 import {coastNames,coastRelief,paintCount,paintSize,reliefCount,reliefSize} from "../js/coast-paint.js";
 import {slateMap} from "../js/forest-materials.js";
@@ -37,20 +37,22 @@ let vaults=0;
 for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   const b=batches[i];
   assert(Math.hypot(b.x-x,b.y-y)<.01&&b.w>=w/2&&b.h>=d/2,"Drift from cover footprint");
-  let low=Infinity,high=-Infinity,timber=false,rockTop=0,root=false,branch=false;
+  let low=Infinity,high=-Infinity,timber=false,rockTop=0;
   for(let j=b.start;j<b.start+b.count;j++){
     const z=vertices[indices[j]*stride+2];
     if(vertices[indices[j]*stride+11]===15)timber=true;
     const material=vertices[indices[j]*stride+11];
     if(material===21||material===22)rockTop=Math.max(rockTop,(z-baseZ(indices[j]*stride))/world.scale);
-    if(material===10&&z-baseZ(indices[j]*stride)<2*world.scale)root=true;
-    if(material===10&&vertices[indices[j]*stride+12]<0)branch=true;
     low=Math.min(low,z);
     high=Math.max(high,z);
   }
   const floorZ=groundZ(world,x,y);
   assert(low<=floorZ&&high>floorZ+world.scale*8,"Every wall must meet its walk plane and have visible height");
-  if(kind==="grove")assert(root&&branch&&rockTop>=17.5,"Cedar needs roots, wind and a raised shelf");
+  if(kind==="grove"){
+    assert(rockTop>=17.5,"Keep the 3D shelf under each rooted crown");
+    assert(mesh.trees.some(t=>Math.abs(x-t.x*world.scale)<w/2&&Math.abs(y-t.y*world.scale)<d/2),
+      "Missing cedar on a grove");
+  }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
   if(kind==="ruin")assert(high>=floorZ+37*world.scale);
@@ -72,10 +74,7 @@ for(const b of batches){
     const material=vertices[i+11],motion=vertices[i+12];
     kinds.add(material);
     if(material===6)planks.push(i);
-    if(motion<0){
-      assert(material===10||material===8,"Pine wind must stay on the bole and branches");
-      pines.add(quadrant);
-    }
+    assert(motion>=0,"No old branch mesh behind a painted crown");
     if(motion>1){
       assert([13,16,17,19].includes(material),"Only sail fabric, trim and heraldry may billow");
       if(material===17)sails.add(motion);
@@ -111,6 +110,10 @@ for(const b of batches){
   }
 }
 assert.deepEqual(berths,new Set(world.bases.map(b=>[b.side,b.approach].join())));
+for(const t of mesh.trees.filter(t=>t.headland)){
+  const [cx,cy]=world.objective;
+  pines.add([Math.sign(cx-t.x*world.scale),Math.sign(cy-t.y*world.scale)].join());
+}
 assert.deepEqual(pines,berths);
 execFileSync("python",["-B","-c","import json,sys,harbor; assert not any(harbor.dry(x,y) for x,y in json.load(sys.stdin))"],
   {input:JSON.stringify(hullPoints)});
@@ -139,6 +142,7 @@ for(const i of indices.subarray(start,start+count)){
 }
 const portalIds=Object.values(gateMaterials);
 assert.equal(new Set(portalIds).size,portalIds.length);
+assert(Math.min(...portalIds)>=30+leaves.length,"Portal and grove materials must never overlap");
 for(const k of portalIds)assert(gateKinds.has(k));
 for(const [i,[x,y,c,s]] of poses.entries()){
   assert.deepEqual([x,y],world.runes[i]);
@@ -225,7 +229,7 @@ for(const sign of [-1,1]){
 }
 const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
-const species=new Set();
+const species=new Set(),faces=new Set(),treesByLayer=new Set(),anchors=[];
 let next=0,layers=0,flags=0;
 const S=world.scale;
 for(const patch of patches){
@@ -240,9 +244,16 @@ for(const patch of patches){
     assert(x-w*.5>=patch.l&&x+w*.5<=patch.r&&y-RISE*z-h*1.1>=patch.t&&y-RISE*z<=patch.b,
       "Culling a patch must not hide a visible leaf");
     if(id===banner)flags++;
-    if(isSpray(id)){
+    if(isCliff(id)){
+      faces.add(id);
+      assert.equal(instances[i+11],4,"Rock faces must stay wind-free");
+    }
+    if(isCedar(id)){
+      treesByLayer.add(id);
+      assert.equal(instances[i+11],3,"Only the crown of the cedar bends in the wind");
+      anchors.push([x,y-RISE*z,w,h]);
       layers++;
-      assert(h<w*.5,"Keep the sprays low and wide");
+      assert(h>=w*.70&&h<w*1.14,"Preserve the painted tree aspect");
       for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-(y-RISE*groundZ(world,a,b)))>w/2+29*S,"Branch over a portal");
     }
   }
@@ -251,7 +262,13 @@ for(const patch of patches){
 assert.equal(next,instances.length);
 const trees=mesh.trees.length;
 assert.equal(new Set(mesh.trees.map(t=>t.variant)).size,5);
-assert(layers>=trees*10);
+assert.equal(layers,trees,"Every tree should have one coherent silhouette");
+assert.equal(faces.size,6);
+assert.equal(treesByLayer.size,6);
+for(const {x,y,z,w,h} of mesh.trees){
+  assert(anchors.some(([a,b,r,d])=>Math.abs(a/S-x)<5&&Math.abs(b/S-(y-RISE*z))<40&&
+    Math.abs(r/S-w)<.001&&Math.abs(d/S-h)<.001),"Detached cedar");
+}
 for(const t of mesh.trees){
   const x=t.x*S,y=t.y*S;
   for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-y)>80*S,"Tree on portal");

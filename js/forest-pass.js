@@ -15,7 +15,7 @@ import {makeGroves,leaves} from "./forest-groves.js";
 import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
 
-const prepared=new WeakMap(),plantSize=384;
+const prepared=new WeakMap(),plantSize=512;
 async function plan(layout){
   if(prepared.has(layout))return;
   const job={};
@@ -146,13 +146,15 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     terrainAtlas(15,reliefSize,reliefCount,relief);
     create(1);
     gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(tex);
     create(2,array);
     const n=plantSize;
-    gl.texStorage3D(array,9,gl.RGBA8,n,n,leaves.length);
+    gl.texStorage3D(array,1+Math.floor(Math.log2(n)),gl.RGBA8,n,n,leaves.length);
     gl.texSubImage3D(array,0,0,0,0,n,n,leaves.length,gl.RGBA,gl.UNSIGNED_BYTE,plants||plantPixels(leaves,n));
     gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(array);
 
     create(3);

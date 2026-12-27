@@ -1,17 +1,18 @@
-// Offline packaging of the ten generated paintings. Provide a directory
+// Offline packaging of painted materials and transparent scenery. Provide a directory
 // of named PNG originals and playwright-core on NODE_PATH. No DCC runtime.
-// node tools/pack_coast.mjs path/to/originals
+// node tools/pack_coast.mjs path/to/originals [--groves]
 import {createRequire} from "node:module";
 import {readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
-const names=["flagstones","ashlar","cliff","moss","timber","hull","sea","soil","trim","foliage"];
+const groves=process.argv.includes("--groves");
+const names=groves?["old-growth","escarpment","headland","spire-cedars"]:["flagstones","ashlar","cliff","moss","timber","hull","sea","soil","trim","foliage"];
 const browser=await chromium.launch({channel:"chrome",headless:true});
 try{
   const page=await browser.newPage();
   page.on("console",m=>console.log(m.text()));
   const files=names.map(name=>"data:image/png;base64,"+readFileSync(join(process.argv[2],name+".png")).toString("base64"));
-  const atlas=await page.evaluate(pack,files);
+  const atlas=await page.evaluate(pack,{files,cutouts:groves?names:null});
   for(const [name,url] of Object.entries(atlas)){
     const bytes=Buffer.from(url.split(",")[1],"base64");
     writeFileSync("img/harbor/"+name,bytes);
@@ -19,7 +20,7 @@ try{
   }
 }finally{await browser.close()}
 
-async function pack(files){
+async function pack({files,cutouts}){
   const sources=await Promise.all(files.map(async url=>{
     const i=new Image();i.src=url;await i.decode();
     console.log(i.width+" × "+i.height);
@@ -31,6 +32,16 @@ async function pack(files){
     const c=sheet.getContext("2d",{willReadFrequently:true});
     c.imageSmoothingQuality="high";
     return c;
+  }
+  if(cutouts){
+    return Object.fromEntries(sources.map((image,i)=>{
+      const sheet=document.createElement("canvas"),ctx=sheet.getContext("2d");
+      sheet.width=image.width;
+      sheet.height=image.height;
+      ctx.drawImage(image,0,0);
+      if(ctx.getImageData(0,0,1,1).data[3])throw Error(cutouts[i]+" needs real transparency");
+      return [cutouts[i]+".webp",ctx.canvas.toDataURL("image/webp",.98)];
+    }));
   }
   const albedo=[canvas(2048),canvas(2048)],trimSheet=canvas(1024);
   const channel=canvas(512),large=canvas(1024);

@@ -5,12 +5,10 @@ const crewGrid=[edges,edges];
 export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
 export const coastSheets=["quarry","dockyard","rigging"];
 const terrainSheets=["Forest_Ground","cut-slate","ruin-cut","ruin-rock",...forestSheets];
+const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
+  "windward","cedars","ruin-garden","greenwake"];
 const sheets={
-  windward:null,...Object.fromEntries(coastSheets.map(name=>[name,null])),
-  cedars:null,
-  "cedar-sprays":null,
-  "ruin-garden":null,
-  greenwake:null,
+  ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
   grove:null,
   moongrove:null,...Object.fromEntries(terrainSheets.map(name=>[name,null])),
   "cursed-isle":null,"isle-crags":null,"isle-moss":null,
@@ -24,10 +22,13 @@ const sheets={
 const quarters=n=>Array.from({length:4},(_,i)=>[n*(i%2),n*(i>>1),n,n]);
 const pieces={
   quarry:quarters(1024),dockyard:quarters(1024),rigging:quarters(512),
+  "old-growth":[[0,72,630,487],[638,70,616,516],[10,649,573,533],[590,696,664,490]],
+  "spire-cedars":[[13,3,868,878],[900,0,869,881]],
+  headland:[[12,106,595,463],[628,170,608,381],[32,695,577,468],[675,813,509,317]],
+  escarpment:[[30,166,581,316],[636,76,588,444],[39,658,538,526],[634,651,592,528]],
   windward:[[0,178,628,270],[633,151,621,305],[1,699,625,454],[630,698,623,456]],
   "ruin-garden":[[48,33,530,561],[654,29,561,574],[46,665,533,548],[660,739,558,445]],
   cedars:[[2,13,574,423],[582,16,548,420]],
-  "cedar-sprays":Array.from({length:4},(_,i)=>[1024*(i%2),1024*(i>>1),1024,1024]),
   // Transparent gutters are irregular. Keep all the roots and leaf tips
   // inside their own layer when generating the GPU mip chain.
   greenwake:[
@@ -83,10 +84,22 @@ export async function groundImages(plants){
 }
 export function plantPixels(plants,size){
   const tile=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
-  tile.width=size;tile.height=plants.length*size;
+  // Bound the canvas height even on devices with an 8192px side limit.
+  const rows=Math.min(8,plants.length),stride=4*size*size;
+  const rgba=new Uint8Array(stride*plants.length);
+  tile.width=size;tile.height=rows*size;
   const pen=tile.getContext("2d",{willReadFrequently:true});
-  plants.forEach(([sheet,id],layer)=>paint(pen,sheet,id,size/2,(layer+1)*size,size,size));
-  return new Uint8Array(pen.getImageData(0,0,tile.width,tile.height).data.buffer);
+  pen.imageSmoothingQuality="high";
+  for(let page=0;page<plants.length;page+=rows){
+    pen.clearRect(0,0,tile.width,tile.height);
+    const count=Math.min(rows,plants.length-page);
+    for(let i=0;i<count;i++){
+      const [sheet,id]=plants[page+i];
+      paint(pen,sheet,id,size/2,(i+1)*size,size,size);
+    }
+    rgba.set(pen.getImageData(0,0,size,count*size).data,page*stride);
+  }
+  return rgba;
 }
 export function useGroundImages(images){
   for(const [sheet,id,image] of images){
@@ -149,7 +162,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=coastSheets.includes(name)||name==="windward"||grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars"||name==="cedar-sprays"||name==="ruin-garden";
+    const webp=grid===crewGrid||name.startsWith("watch-")||paintedSheets.includes(name);
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];

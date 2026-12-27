@@ -5,7 +5,7 @@ import {buildQuay,RISE} from "./quay-geometry.js";
 const {sin,cos,PI}=Math,tau=2*PI;
 // Keep the gate separate from the grove atlas (30 + layer), including
 // barrels, carved guardians and wrecks. Mesh, chart and GLSL share IDs.
-export const gateMaterials=Object.freeze({water:50,pool:51,bronze:52,stone:53,glass:54,spray:55});
+export const gateMaterials=Object.freeze({water:60,pool:61,bronze:62,stone:63,glass:64,spray:65});
 const {stone,bronze,water,pool,glass,spray}=gateMaterials;
 const rim=0xb3945c,patina=0x8c724d;
 export function gateFrame(world,i){

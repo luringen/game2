@@ -25,18 +25,33 @@ Använd lokal gyllene belysning från lanternor och ett kort turkost ljusfall kr
 
 ## Material i WebGL2
 
-Tio original skapades med det inbyggda bildgenereringsverktyget. De levererades i 1254 × 1254, även när prompten angav 2048. Originalen har sparats separat. Spelet behöver bara de packade WebP-filerna under [img/harbor](img/harbor). Deras sammanlagda filstorlek är 2 052 804 byte.
+De första tio originalen skapades med det inbyggda bildgenereringsverktyget. De levererades i 1254 × 1254, även när prompten angav 2048. Originalen har sparats separat. Spelet behöver bara de packade WebP-filerna under [img/harbor](img/harbor). Den första uppsättningens fyra filer upptar 2 052 804 byte.
 
 | Fil | Mått | Innehåll i läsordning |
 | --- | --- | --- |
 | [quarry.webp](img/harbor/quarry.webp) | 2048 × 2048 | Fyra rutor à 1024 × 1024 för hällar, huggen skiffer, klippa och mossa |
 | [dockyard.webp](img/harbor/dockyard.webp) | 2048 × 2048 | Fyra rutor à 1024 × 1024 för ek, skrov, vågor och jord |
 | [rigging.webp](img/harbor/rigging.webp) | 1024 × 1024 | Fyra rutor à 512 × 512 för mässing, hampa, segelduk och skum |
-| [windward.webp](img/harbor/windward.webp) | 1254 × 1254 | Två lager cedertall, en ormbunke och en buske med alfa |
+| [windward.webp](img/harbor/windward.webp) | 1254 × 1254 | Ormbunke och buske med alfa. De två äldre kronlagren används inte längre |
 
 Kör `node tools/pack_coast.mjs <katalog-med-original>` i projektroten med Chrome och `playwright-core` tillgängliga. Namnen i promptlistan är verktygets indata. Kontrollera beskärningen i `js/harbor-sprites.js` när växtbilder ändras. Kontrollera även att varje ruta innehåller rätt material och att inga kantpixlar har hämtats från en granne.
 
-`js/forest-bake.js` förbereder lagren i en worker. `js/forest-pass.js` kan också bygga dem i huvudtråden. `js/coast-paint.js` beräknar normalens XY, råhet och lokal ocklusion från målad ljushet i olika skalor med materialspecifika vikter. Det är uppskattningar av relief och håligheter. I reliefens RGBA ligger XY i RG, råhet i B och ocklusion i A. Metallhalten sätts per material i shadern. Den nya färgarrayen har åtta lager à 1024². Den andra har tolv relieflager och fyra färglager à 512². Tillsammans upptar de 48 MiB före mipmaps och cirka 64 MiB med mipmaps i RGBA8. De ersätter tidigare texturer och delar på de befintliga 16 texturenheterna. Växtlagren har egna mipkedjor på 384². Huvudvägens sammansatta färg och relief är 2048².
+### Träd och klippfronter
+
+Ytterligare fyra original med transparent bakgrund skapades i det inbyggda bildverktyget med hamnen som referens. Spara dem i PNG med samma basnamn som i tabellen. Kör `node tools/pack_coast.mjs <katalog-med-original> --groves` för att koda dem i WebP med kvalitet 0,98 och bibehållna mått. De fyra filerna upptar 2 345 510 byte.
+
+| Fil | Original och WebP | Utsnitt i pixlar |
+| --- | --- | --- |
+| [old-growth.webp](img/harbor/old-growth.webp) | 1254 × 1254 | Fyra kustträd, 630 × 487, 616 × 516, 573 × 533 och 664 × 490 |
+| [escarpment.webp](img/harbor/escarpment.webp) | 1254 × 1254 | Fyra klippfronter, 581 × 316, 588 × 444, 538 × 526 och 592 × 528 |
+| [headland.webp](img/harbor/headland.webp) | 1254 × 1254 | Klippor på 595 × 463 och 608 × 381, ormbunkar på 577 × 468 och 509 × 317 |
+| [spire-cedars.webp](img/harbor/spire-cedars.webp) | 1774 × 887 | Två träd med rötter längs sten, 868 × 878 och 869 × 881 |
+
+Varje träd har en sammanhängande silhuett. Anpassa fästpunkt och proportioner i `forest-cedar.js` efter klippans höjd och bredd. Bilden följer ett böjt rutnät i djupet. Rötterna sitter fast och kronans rörelse ökar mot spetsarna. Låt skuggans höjd följa bladverket även när bilden börjar nere vid marken. För dessa transparenta ytor uppskattar shadern lokala normaler med ljushetsgradienter. Den använder bladfärg, höjd och ljushet för att skilja bark, blad, mossa och sten.
+
+### Materialdata och filtrering
+
+`js/forest-bake.js` förbereder lagren i en worker. `js/forest-pass.js` kan också bygga dem i huvudtråden. `js/coast-paint.js` beräknar normalens XY, råhet och lokal ocklusion från målad ljushet i olika skalor med materialspecifika vikter. Det är uppskattningar av relief och håligheter. I reliefens RGBA ligger XY i RG, råhet i B och ocklusion i A. Metallhalten sätts per material i shadern. Den nya färgarrayen har åtta lager à 1024². Den andra har tolv relieflager och fyra färglager à 512². Tillsammans upptar de 48 MiB före mipmaps och cirka 64 MiB med mipmaps i RGBA8. De ersätter tidigare texturer och delar på de befintliga 16 texturenheterna. De 30 instansierade dekorlagren har egna mipkedjor från 512² till 1² med trilinjär filtrering, cirka 40 MiB mot tidigare 15 MiB för 20 lager på 384². Vid uppladdning bearbetas upp till åtta utsnitt åt gången. Terrängens repeterande texturer använder upp till 8× anisotropi när drivrutinen stöder det. Huvudvägens sammansatta färg och relief är 2048².
 
 `js/forest-materials.js` och `js/jade-floor.js` använder samma ytor och ljus. Färgvärden i sRGB avkodas inför linjär ljusberäkning med GGX, omgivningsljus och lokala skuggor. Normaler, råhet, metallhalt och AO är linjära data. `js/ship-bloom.js` tonmappar Campaign separat efter en begränsad mängd bloom. Gör en enda omvandling till sRGB för visning. Håll gränssnitt, lobby och Deathmatch utanför Campaigns färgjustering.
 
@@ -60,7 +75,23 @@ Det lokala testet kördes i Chrome med WebGL2, ANGLE D3D11 och RTX 5070 Ti på U
 | Trappan | 3,19 | 3,04 |
 | Genomsnitt | 3,65 | 3,34 |
 
-## Bildprompter
+### Jämförelse med 32092ba
+
+Kontrollen började vid Home Chest. De första klippfronterna upprepades för tätt, och de breda rötterna nådde ut över gångytan vid portalerna. Två extra kustfronter, två lodräta rotpartier och justerad skugghöjd löste de tydligaste problemen. Granskningen omfattade sedan 24 platser på både Low och Ultra, inklusive reservvägen utan worker.
+
+Vid 1800 × 874 var bildytan på Ultra 2970 × 1442 med kantutjämning. WebGL-bufferten mätte 2974 × 1446 inklusive skyddskant. Spelbilden förminskades vid visning. Den tidigare filtreringen av dekoren valde närmaste texel inom varje mipnivå. Nu interpoleras både inom och mellan nivåer för de målade utsnitten och materialens kornstruktur. En liten negativ mipförskjutning bevarar bladkanter. Campaign har även snävare bloom och begränsad lokal skärpa på Ultra.
+
+Samma mätmetod som ovan gav följande medelvärden i millisekunder. Skillnaden i snitt ligger inom spridningen mellan körningarna. WebGL rapporterade inga fel och de 24 repeterande lagrens kanter stämde överens i samtliga kanaler.
+
+| Plats | Före | Efter |
+| --- | ---: | ---: |
+| Nordvästra basen | 3,65 | 3,62 |
+| Norra portalen | 3,33 | 3,35 |
+| Vägskäl | 3,33 | 3,37 |
+| Trappan | 3,04 | 3,11 |
+| Genomsnitt | 3,34 | 3,36 |
+
+## Bildprompter för grundmaterialen
 
 För de första nio originalen används följande gemensamma inledning följd av respektive beskrivning. Den sista bilden har en fristående prompt och transparent bakgrund.
 
@@ -105,3 +136,21 @@ A 2 by 2 square MATERIAL ATLAS, four different swatches, each fills exactly one 
 **foliage.png**
 
 Production sprite atlas for a premium hand painted fantasy pirate game, true TRANSPARENT BACKGROUND, square 2048x2048, exactly four separate cutouts, each centered inside its own quadrant, two rows two columns, clean empty transparent margin all around and between each, no labels, shadows on ground, borders, soil or props. Orthographic camera looking slightly down at a 40 degree angle. TOP LEFT and TOP RIGHT are two variations of an isolated low, broad, horizontal tier of cedar pine foliage seen on a fantasy windswept pine, wide flattened umbrella of dense little overlapping pointed olive and jade green leaves clustered in little bunches, dark shadowy green undersides below bright olive tips. Each about twice as wide as high. No trunks or branches. BOTTOM LEFT a whole leafy low jungle fern with fresh lime olive tips, layered spreading feathery patterned fronds growing out from one base. BOTTOM RIGHT a small dense rounded bush of tapered dark forest green glossy leaves with sage green accents and a few tiny ochre buds. Lush rich round volumes, deep shadows under leaves, painterly controlled highlights, beautifully sharp stylized game art.
+
+## Bildprompter för träd, klippor och ormbunkar
+
+**old-growth.png**
+
+From the supplied game image extract and reillustrate the windswept coastal tree to the right of the ship's gate, creating a production game asset sheet on true transparent alpha. ONE SQUARE CANVAS maximum resolution, 2x2 sprite sheet of FOUR ISOLATED complete trees in this exact same premium hand-painted 2.5D style. Each quadrant contains one wide, low coastal cedar with its full majestic canopy, sculptural dark brown grooved wood trunk and long exposed spreading roots that finish in tapered points. NO ground, NO base, NO pedestal, NO rocks at all. Clean transparent negative space between branches and around each freestanding tree, thin empty margin between the four cutouts, nothing overlapping. Same gameplay perspective gently looking down as reference, no horizon. The top left tree is a faithful detailed replica of the reference tree with the lovely S-curved thick twisting trunk bending up and right, roots cascading left, elongated branches reaching out to the left, bright olive leaf tips over incredibly dark green, almost black jade shadows, dense expressive groups of pointed tiny stylized leaflets. Match its layered pads and strong asymmetry, width about 1.6 times height. Top right variation with stout leaning opposite trunk, broad tiers, exposed roots. Bottom left a compact slightly more vertical forked cedar. Bottom right a richly windswept lower angular canopy with distinct layered sprays. Keep roots and canopies clearly visible. All matching art direction, soft directional highlights from top left, deep shadow in the leaf clusters, clean painterly edges and carving. NO text, UI, characters, people, frames, shadows on ground, pots, sky or environment. Just FOUR isolated leafy full trees with transparent background.
+
+**escarpment.png**
+
+Produce a beautiful, ultra clean transparent production game sprite sheet for the supplied top-down fantasy pirate game. Reillustrate the dark coastal cliff formation visible under the tree and also along the left edge of the reference. EXACTLY FOUR DIFFERENT fully isolated rocky outcrops in a precise 2 by 2 square grid with generous 6% transparent gutters. All on true transparent background, no labels, shadows on ground, borders, soil, UI, characters, water, sky or structures. One SQUARE canvas maximum resolution. Match extremely polished hand painted slightly graphic style of the original concept. Each sprite is a contiguous outcrop of fractured dark charcoal basalt with 3-5 heavy angular slanted rock buttresses joined at their base, sharp layered cleavage planes, handpainted narrow chipped edge accents and fine natural deep vertical cracks, dark internal fissures. Sparse sharp olive green cushion moss grows along ridges and cracks and a few tiny ferns peeking from crevices. Very dark neutral cool charcoal near-black faces at base, medium charcoal tops, muted leaf-green highlights, no blurry moss spots. Strong bold and readable at small scale. Not piles of rounded boulders, NO pebbles, no low-poly look. Orthographic camera looking down at 40° as in reference with top and front faces visible. TOP LEFT a wide, low coastal rock shelf with a sloping dark face angled to the left. TOP RIGHT a broad skewed outcrop of dark columnar basalt with a split rising to the right. BOTTOM LEFT a taller, nearly square vertical crag with deep clefts and green moss on the upper edge. BOTTOM RIGHT a stepped irregular outcrop with a steep exposed cliff at its front. Irregular silhouettes and distinct angles on all, standing on same invisible plane. Leave empty margins, NO CUT OFF edges, no overlap. Do not depict anything except the four bedrock formations.
+
+**headland.png**
+
+Use this exact fantasy pirate game artwork as style reference. Repaint the dark rocks on the left of the wooden gate and to the right BELOW the tree and the FERNS sprouting out of them, as isolated assets on TRUE TRANSPARENT background. Square canvas divided into a TWO BY TWO sprite sheet with four totally isolated objects with empty transparent margins around all of them. No frame or labels. TOP LEFT a single bulky slate cliff ledge, front-facing angular charcoal basalt with a broad flat top of velvety green moss cut through by a deep crack, 2 sharply chiseled dark front faces, vertical fissures, hand painted chipped edges, top edge slopes left. TOP RIGHT a different jet black slate rock ledge, a wide irregular coastal buttress, low and scalloped with 3 strong distinct vertical planar rock faces, deep black crevices, soft narrow golden reflected light, lush sharp small moss and few tufts of fern growing in the cracks. Both rocks are a little wider than tall. Massive and grounded, sculptural vertical facets, NO steps or diagonal slabs, NO piles of pebbles, no ground or water. BOTTOM LEFT a lush isolated small COASTAL FERN with 14 broad, tapering, bright olive-green and deep jade striped painterly leaves in a fountain-like spray as in reference. BOTTOM RIGHT a SECOND fern, different variation, shorter darker leaves curled outwards with dramatic shadows and vivid yellow tips. ONLY the plants in bottom row, no rocks there. Looking down on the 4 objects from exactly the same camera angle as reference, 40 degrees down. Same contrast and rich painted shadows, elegant crisp hand-painted confident brushwork and highest quality detailed foliage and stone as original concept. NO ground plane, shadows outside objects, scenery, trees, UI, text or borders. Each quadrant has a safe padding and the whole object fits inside the quadrant with no clipping.
+
+**spire-cedars.png**
+
+From the supplied top-down fantasy pirate game artwork reillustrate the leafy windswept tree on the right, with its supporting rock. Deliver two highly finished isolated props, TWO separate different tall compact coastal cedars each with roots tightly wrapped around a narrow upright rock spur, side by side on TRANSPARENT background. Wide landscape canvas, 2 columns, one complete tree in each column, generous empty transparent gutter, no overlap, no cut-off, safe padding on all four sides. Both sprites are taller than wide. Both should look like they belong to the supplied game, done in exactly the same lush hand painted style and perspective. Keep the wide layered dark green and olive-gold canopy at the TOP HALF, slightly asymmetric heavy twisted dark brown bark, and a single steep narrow (half canopy width) roughly rectangular dark basalt crag in the LOWER half with long gnarled roots running DOWN ITS VERTICAL FACE in chiseled fissures until they disappear into rock. No dangling roots or airborne floating sticks. Rock ends at same level at the bottom, flush with invisible ground, a few wild emerald fern leaves and patches of moss ON the stone, not around it. Dark charcoal, clean distinct angular facets, same style as the rocks in the reference. First tree twists to left and curves back into its layered crown reaching to right, like a low powerful Japanese black pine with dense clusters of small tapered jade leaves. Second tree is distinctly different, asymmetrical, forked trunk, sloping to one side with strong sweeping limbs. Rich crisp detail and controlled high contrast from above. Keep the upper foliage lush, windswept and broad. NO UI, no environment, no labels, no borders, no soil, no surrounding ground or shadows on ground, no urns, no water. Just the TWO isolated trees tightly rooted over two steep vertical rock spurs.

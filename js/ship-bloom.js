@@ -77,8 +77,14 @@ void main(){
   vec3 light=decodeLight(pixel.rgb);
   vec2 st=(at+vec2(offset))*.5/vec2(textureSize(glow,0));
   // Hardware trilinear reconstruction blends six mip levels with three taps.
-  vec3 spill=1.44*textureLod(glow,st,.83).rgb+1.56*textureLod(glow,st,2.45).rgb+
-             textureLod(glow,st,4.22).rgb;
+  vec3 spill;
+  if(island){
+    spill=1.77*textureLod(glow,st,.49).rgb+1.09*textureLod(glow,st,1.92).rgb+
+          .47*textureLod(glow,st,3.62).rgb;
+  }else{
+    spill=1.44*textureLod(glow,st,.83).rgb+1.56*textureLod(glow,st,2.45).rgb+
+          textureLod(glow,st,4.22).rgb;
+  }
   float coverage=moored?pixel.a:1.;
   if(loungeQuality>=2){
     if(loungeQuality>=3&&pixel.a>.99){
@@ -89,7 +95,7 @@ void main(){
         textureLod(scene,uv-vec2(d.x,0.),0.).rgb+
         textureLod(scene,uv+vec2(0.,d.y),0.).rgb+
         textureLod(scene,uv-vec2(0.,d.y),0.).rgb);
-      vec3 detail=clamp(.24*(pixel.rgb-softness),-.009,.012);
+      vec3 detail=clamp((island?.42:.24)*(pixel.rgb-softness),island?-.015:-.009,island?.017:.012);
       light=decodeLight(clamp(pixel.rgb+detail,0.,1.));
     }
   }

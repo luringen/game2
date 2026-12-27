@@ -18,7 +18,8 @@ Inga aktiva fristående Blender-genererade dekormodeller kunde beläggas med des
 
 | Område | Grafik och val av teknik |
 | --- | --- |
-| Skog och passager | Fem cederformer använder böjda stammar och rötter från `forest-cedar.js` och fyra transparenta lager från `windward.webp` och `cedar-sprays.webp`. Rötterna följer stenens yta. Kronans lager har separat djup och vind. |
+| Skog och passager | `forest-cedar.js` förankrar fyra hela trädsilhuetter från `old-growth.webp` på breda klippor. Två varianter från `spire-cedars.webp` har rötter längs smalare klippväggar. Vind i shadern påverkar kronorna medan rötterna stannar på plats. |
+| Klippfronter | `escarpment.webp` och `headland.webp` innehåller sex skiktade klippfronter och två ormbunkar. De följer befintlig 3D-terräng med djupkontroll och kontaktskugga. |
 | Ruiner och läger | `windward.webp` ger ormbunkar och buskar. `greenwake.webp` innehåller bland annat svampar och undervegetation. `salvage.png` innehåller bland annat tunnor, gods och flaggor. `moongrove.png` och `isle-crags.png` används till statyer och vrak. Ny murgröna, hängande rötter, turkosa kristaller och små mossiga klippor ersätter eller kompletterar enklare WebGL-detaljer. |
 | Kust och baser | `watch-reef.js`, `watch-dock.js`, `forest-vault.js` och `watch-carving.js` bygger strand, skepp, grind och landgång. Formerna som följer skrov, däck, kaj och skumkant behåller sitt djup, inklusive last på däcket. WebGL2 animerar vågor, skum och reflexer i `forest-materials.js`. `harbor-water.js` ritar reservvyn i 2D. |
 | Portaler | `harbor-shrines.js` och `tidal-surface.js` delar en roterbar båge, bassäng och vattenvirvel. Bevarade fästen och ljus runt portalen. |
@@ -27,7 +28,7 @@ Inga aktiva fristående Blender-genererade dekormodeller kunde beläggas med des
 
 ## Material och höjd
 
-[Grafikstandarden](DREADWAKE_ART_DIRECTION.md) beskriver material, ljus, upplösningar och visuell kontroll. `quarry.webp` och `dockyard.webp` innehåller varsin uppsättning med fyra målade ytor. `rigging.webp` ger mässing, rep, duk och skum. I `coast-paint.js` får varje material ett eget lager för normalens XY, råhet och lokal ocklusion. Den äldre `faultstone.webp` används inte längre i Campaigns terrängshader. Den separata atlasen `ruin-garden.webp` är 1254 × 1254 i generatorns originalupplösning. Lager för små detaljer laddas med separata mipkedjor på 384 × 384. De delar en instansierad ritning, med enklare geometri på låg detaljnivå.
+[Grafikstandarden](DREADWAKE_ART_DIRECTION.md) beskriver material, ljus, upplösningar och visuell kontroll. `quarry.webp` och `dockyard.webp` innehåller varsin uppsättning med fyra målade ytor. `rigging.webp` ger mässing, rep, duk och skum. I `coast-paint.js` får varje material ett eget lager för normalens XY, råhet och lokal ocklusion. Den äldre `faultstone.webp` används inte längre i Campaigns terrängshader. Den separata atlasen `ruin-garden.webp` är 1254 × 1254 i generatorns originalupplösning. Lager för små detaljer laddas med separata mipkedjor på 512 × 512. De delar en instansierad ritning, med enklare geometri på låg detaljnivå.
 
 Den ortografiska kameran visar en 3D-punkt som `(x, y − 0.86 z)`. För en kartpunkt `(u, v)` på höjden `z` använder terrängen därför `(u, v + 0.86 z, z)`. Detta håller muspekare, områdeseffekter, projektiler, skuggor och fötter registrerade mot samma träffytor. Visuellt djup och ljus beräknas i 3D. Serverns förflyttning och kollisioner förblir tvådimensionella.
 
