@@ -16,9 +16,12 @@ const forward=[0,-1,0],identity=[0,0,0,1],rad=Math.PI/180;
 
 // Tip the head away from the pack lid. The shallower side pose leaves
 // room under the health bar when the runner leans forward.
-const packTilt=identity.slice(),profileTilt=identity.slice();
+const packTilt=identity.slice(),profileTilt=identity.slice(),runTilt=identity.slice();
 turn(packTilt,0,-.15,-.085);
 turn(profileTilt,0,0,-.07);
+// Lean the upper striking face toward the shoulder. Sweep the shaft
+// back around the sling so the high corner clears the runner's face.
+turn(runTilt,-28*rad,19*rad,-.07);
 
 const overhead=[[9,-70,38,-30,.36,-.25,32],[17,-58,81,-21,.39,.15,18],
   [24,-32,102,-14,.27,.39,0],[28,-15,73,-9,.41,.19,0],[33,0,-25,0,.52,-.30,0],[42,38,-17,30,.38,-.34,25]];
@@ -501,12 +504,16 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     // Ease out the chest pitch and twist in right profile, where the head
     // otherwise swings across the face. Keep some motion from each stride.
     const c=Math.cos(a),sideRun=dualBlades?0:ease((c-.5)*2)*gait*(1-fall);
-    // Without a pack the usual grip trails the shoulder by almost a head
-    // width at full stride. Slide it forward without tipping the shaft.
-    if(!f.pack)pivot[1]-=.22*sideRun*running*ease((c-.87)/.13);
+    const profileRun=running*ease((c-.87)/.13);
+    // Keep the grip near the shoulder when there is no pack to anchor it.
+    if(!f.pack)pivot[1]-=.17*sideRun*profileRun;
     const slingRot=rot[spine].slice();
     if(f.pack)multiply(slingRot,rot[spine],packTilt);
-    if(sideRun)blend(slingRot,profileTilt,.91*sideRun);
+    if(sideRun){
+      const target=profileTilt.slice();
+      blend(target,runTilt,profileRun);
+      blend(slingRot,target,.91*sideRun);
+    }
     const backAxis=rotate(slingRot,[-.72,0,.694]);
     const backEdge=rotate(slingRot,[-.694,0,-.72]);
     const back=f.pack?add(pivot,backAxis,-.28):pivot;

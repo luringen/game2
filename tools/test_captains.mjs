@@ -127,16 +127,18 @@ for(const [hero,profile] of Object.entries(profiles)){
       head.push(sized);
       assert.ok(raw.subarray(i+9,i+24).equals(hammer.subarray(i+9,i+24)));
     }
-    // At right profile screen X is -Y. Check the entire striking head,
-    // including its enlarged corners, through a full run cycle.
+    // At right profile screen X is -Y. Project the upper striking face
+    // (local -X) through the same camera as the running character.
     const weapon=joints*16;
     for(const pack of [null,{fill:1}])for(let i=0;i<24;i++){
       const f={gait:1,runWeight:1,stride:i*Math.PI/12,pack};
       const p=move(f,.33,0).pose;
       const face=point(p,index("Head"),anchors.Head)[1];
-      assert.ok(Math.abs(p[weapon+9])<.075,"upright shaft");
+      const up=-.484*p[weapon]-.875*p[weapon+2];
+      const tilt=Math.atan2(p[weapon+1],up)*180/Math.PI;
+      assert.ok(tilt>28&&tilt<33,"hammer leans forward along the running torso");
       const gap=point(p,weapon,[0,0,headCenter])[1]-face;
-      assert.ok(gap>.22&&gap<.38,"hammer follows shoulder in profile");
+      assert.ok(gap>.41&&gap<.54,"hammer follows shoulder in profile");
       for(const [x,y,z] of head){
         const depth=p[weapon+13]+p[weapon+1]*x+p[weapon+5]*y+p[weapon+9]*z;
         assert.ok(depth>face+.05,"hammer clear of face");
