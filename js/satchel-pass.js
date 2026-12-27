@@ -10,7 +10,6 @@ layout(location=2) in vec4 info;
 uniform mat4 socket;
 uniform vec3 path[22];
 uniform vec2 view;
-uniform float projection;
 uniform vec4 cargo;
 uniform float drop;
 out vec3 world;
@@ -64,7 +63,7 @@ void main(){
   p.z-=drop;
   float f=dot(p.xy,view);
   world=vec3(dot(p.xy,vec2(view.y,-view.x)),.875*p.z+.484*f,.484*p.z-.875*f);
-  gl_Position=vec4(world.xy*projection/2.5,-world.z/4.,1.);
+  gl_Position=vec4(world.xy/2.5,-world.z/4.,1.);
 }`;
 
 const fragment=`#version 300 es
@@ -177,7 +176,6 @@ export function preparePack(gl,hero,anchors,main){
     gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(program);
     gl.uniform1i(loc("hideMap"),7);
-    gl.uniform1f(loc("projection"),hero==="wraith"?.75:1);
     gl.useProgram(main);
 
     draw=(p,motion,a,t,field,depth,hit,fx)=>{

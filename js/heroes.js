@@ -1,3 +1,4 @@
+import {combat} from "./combat-rules.js";
 import {syncVeil,veilEvent} from "./veil-state.js";
 import {hall} from "./grand-hall.js";
 import {beginReaverCast} from "./warlord.js";
@@ -17,31 +18,34 @@ for(const [key,color] of [
 ]){
   const [name,desc,n,delay,art]=spells[key];
   const base=[[name,desc,n,0,delay,art],key==="wick"
-    ?["Soul Hook","Catch and reel in a target, then stun for 1s.",8,0,8,"hook"]
+    ?["Soul Hook","Reel in over 0.55s. Refund on a Campaign takedown within 2s.",0,0,0,"hook"]
     :["Short Fuse","Place a barrel. Shoot it or wait for the explosion.",54,0,8,"bomb"]];
   const skills=arsenal[key].slice(0,3).map((s,i)=>s?[s[0],s[1],0,0,s[2],s[3]]:base[i]);
-  if(key==="jarl")skills[1]=["Thunderfall","After 1s, deal 44 damage and stun for 0.8s.",44,0,5,"arc"];
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
 Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
-kits.wick.skills[0]=["Soul Scatter","Launch 7 souls up to 920 units in a 54° fan for 7 damage each. Pull enemies close for maximum damage.",49,0,7,"wave"];
+kits.wick.skills[0]=["Soul Scatter","Fan of 7 souls. Close the gap for more hits.",0,0,0,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
-kits.wraith={color:"#55ff97",gun:"axe",basic:"Spectral Slash",secondary:"Dread Curse",hz:148,
-  slashHelp:"15 base damage. Every third hit strikes for 160%. +10 Fury per swing that lands.",
-  curseHelp:"Curse nearby enemies for 3s. Retreating slows them by 35%.",
-  skills:arsenal.wraith.map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.rogue={color:"#a476ff",gun:"pistol",basic:"Shadow Bolt",secondary:"Phantom Shot",hz:206,
-  move:arsenal.rogue[3],skills:arsenal.rogue.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,i===0?16:0,0,cd,art])};
+  move:arsenal.rogue[3],skills:arsenal.rogue.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.king={color:"#8c78b4",gun:"pistol",basic:"Ruby Shot",secondary:"Dark Matter",hz:165,
-  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[0,35,44][i],0,cd,art])};
+  move:arsenal.king[3],skills:arsenal.king.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercing Tide",hz:235,
   skills:[["Locked","Unavailable",0,0,1,"curse"],["Locked","Unavailable",0,0,1,"curse"],
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
-  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[20,15,10][i],0,cd,art])};
+  move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.rift={color:"#26c9c2",gun:"axe",basic:"Triple Strike",secondary:"Shockwave",hz:122,
-  move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art],i)=>[name,desc,[19,28,52][i],0,cd,art])};
+  move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
+// The guide, quick bar and practice panel start from the same rank-one values.
+for(const [key,kit] of Object.entries(combat.kits)){
+  for(const [i,slot] of ["q","e","r"].entries()){
+    const entry=kits[key].skills[i];
+    entry[2]=kit[slot][0][0];
+    entry[4]=kit[slot][1][0];
+  }
+}
 export const gates=[[1],[1],[1]],portGates=gates;
 
 // Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
@@ -72,15 +76,6 @@ export function syncHero(g,f,p,phase,port=g.port){
   }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
   if(phase==="play"&&p.hero.harbor&&!port?.stage&&!port?.locked)campaignProgress(g,f,p);
-  if(p.look==="wraith"){
-    if(p.hero.spin&&!prev?.spin)f.spinAt=g.time-.4+p.hero.spin;
-    if(prev?.spin&&!p.hero.spin){
-      if(f.isPlayer){f.x=f.tx=p.x;f.y=f.ty=p.y}
-      f.spinAt=undefined;
-    }
-    if(p.hero.deathless)f.deathlessAt=g.time-3+p.hero.deathless;
-    if(!p.hp)f.swordAt=f.spinAt=f.feastAt=f.curseAt=f.deathlessAt=undefined;
-  }
   if(f.stopRush&&!p.hero.flight&&(prev?.flight||!p.hp)){
     if(prev?.flight>.13||!p.hp)f.stopRush();
     f.stopRush=null;
@@ -194,6 +189,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     }
   }
   const send=(slot,a=f.angle,range=d,drag=a)=>{
+    if(h.ranks?.[slot==="thunder"?"e":slot]===0)return;
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     const msg={t:"cast",slot,a,d:Math.round(range),drag};
     if(key==="ember"&&slot==="r"){
@@ -221,19 +217,6 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  // Briefly buffer a weapon skill pressed during contact. A held M1 must
-  // never eat a new Cyclone or Curse input on the same frame.
-  if(key==="wraith"){
-    if(mouse.secondaryTap||touch?.taps.has("Mouse2"))f.queuedBlade={slot:"s",until:g.time+.32};
-    if(!interact&&pressed("KeyE")&&!f.helde)f.queuedBlade={slot:"e",until:g.time+.32,a:f.angle};
-    const queued=f.queuedBlade;
-    if(queued&&g.time>queued.until)f.queuedBlade=null;
-    if(f.queuedBlade&&g.time-(f.swordAt??-1)>=.25&&g.time-(f.curseAt??-1)>=.3){
-      send(queued.slot,queued.a??f.angle);
-      f.queuedBlade=null;
-      f.primaryRetry=g.time+.08;
-    }
-  }
   // Don't lose a single button press to a held Shadow Bolt or a pending
   // release. Keep its original world target even if the caster is strafing.
   // A held M1 must not sneak a normal burst ahead of Firestorm on the same frame.
@@ -263,7 +246,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(!prioritise&&!h.spin&&!f.queuedBlade&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
+  if(!prioritise&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -271,7 +254,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f.primaryRetry=g.time+(key==="rift"?.045:.11);
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
-  if(key!=="wraith"&&!h.firestorm&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
+  if(!h.firestorm&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
   }
@@ -295,7 +278,6 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       send(slot,touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
     }
-    if(key==="wraith"&&slot!=="q")continue;
     if(slot==="e"&&key==="jarl"){
       send("thunder",touch?f.angle:Math.atan2(cursor.y-f.y,cursor.x-f.x));
       continue;
@@ -342,6 +324,19 @@ export function heroEvent(g,m){
     if(f?.isPlayer)rogueSound(f,m);
     return veilEvent(g,f,m);
   }
+  if(m.kind==="rebirth"){
+    if(!g.calm)g.spark(m.x,m.y,"#a2ffe4",14);
+    if(f?.isPlayer)sfx.feedback("rebirth");
+    return;
+  }
+  if(m.kind==="fork"){
+    if(!g.calm&&g.port){
+      const arcs=g.farmArcs??=[];
+      arcs.push({...m,color:k?.color||"#65ffee",at:g.time,revision:g.port.revision});
+      if(arcs.length>12)arcs.shift();
+    }
+    return;
+  }
   if(m.kind==="bounty"){
     if(f&&g.port)bounty(g,f,m);
     return;
@@ -349,36 +344,6 @@ export function heroEvent(g,m){
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
   const beard=(m.look??f?.look.key)==="king";
   const color=beard&&m.slot==="a"?"#187d78":beard&&m.slot==="r"&&!["darkfall","void"].includes(m.kind)?"#24efdb":dark?"#6e66ac":k?.color||"#ffb274";
-  if(m.kind==="wraithCast"&&f){
-    if(m.slot==="a"){
-      f.swordAt=g.time;f.swordSide=-(f.swordSide||-1);f.swordAim=m.a;
-      f.empowered=!!m.heavy;
-    }else if(m.slot==="e"){
-      f.spinAt=g.time;f.spinAim=m.a;f.swordAt=undefined;
-    }else if(m.slot==="s"){
-      f.curseAt=g.time;f.swordAt=undefined;
-    }else if(m.slot==="q")f.feastAt=g.time;
-    if(f.isPlayer){
-      if(m.slot==="a")primarySound(f,"wraith");
-      else sfx.wraithCast(m.slot,m.heavy);
-    }
-    return;
-  }
-  if(m.kind==="soulHit"){
-    g.spark(m.x,m.y,m.heavy?"#bdff91":"#45ffac",m.heavy?12:6);
-    if(f?.isPlayer&&m.first)sfx.wraithCast("hit",m.heavy);
-    return;
-  }
-  if(m.kind==="dreadWave"||m.kind==="feast"||m.kind==="deathless"||m.kind==="soulReturn"){
-    if(f){
-      if(m.kind==="dreadWave")f.dreadWave={...m,at:g.time};
-      else if(m.kind==="deathless")f.deathlessAt=g.time;
-      else f.healPulse=g.time;
-      if(f.isPlayer)sfx.wraithCast(m.kind);
-    }
-    g.spark(m.x,m.y,"#68ffbf",m.kind==="deathless"?16:6);
-    return;
-  }
   if(m.kind==="trainingKill"){
     const look=crew[m.look];
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};

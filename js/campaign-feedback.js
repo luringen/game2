@@ -28,9 +28,16 @@ export function bagDisplay(f,now){
   return {value:Math.round(mix(b.from,b.to,out(u*1.6))),pulse:Math.sin(Math.PI*u)};
 }
 
+export function healthFill(f,now){
+  const h=f.restored;
+  return h&&f.hp===h.to?mix(h.from,h.to,out((now-h.at)/.25)):f.hp;
+}
+
 export function campaignProgress(g,f,p){
   const prev=f.hero,h=p.hero;
-  if(!prev?.harbor){f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=0;return}
+  if(!prev?.harbor){f.restored=f.vitality=f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=0;return}
+  if(p.hp!==f.hp)f.restored=!g.calm&&p.hp>f.hp&&f.hp>0?
+    {at:g.time,from:healthFill(f,g.time),to:p.hp}:null;
   if(h.wallet>prev.wallet){
     // Crew bounties arrive before the next snapshot. A pickup or winner's
     // prize has no bounty event, so display only the remaining difference.
@@ -167,8 +174,53 @@ function nearPlate(g,x,y){
   return false;
 }
 
+function recovery(c,g,f){
+  c.save();
+  c.globalCompositeOperation="lighter";
+  for(const a of g.farmArcs||[]){
+    const u=(g.time-a.at)/.17;
+    if(u<0||u>=1||g.port?.revision!==a.revision)continue;
+    c.globalAlpha=(1-u)*.74;c.lineWidth=4-3*u;c.strokeStyle=a.color;
+    c.beginPath();c.moveTo(a.x,a.y-18);
+    c.quadraticCurveTo((a.x+a.tx)/2,(a.y+a.ty)/2-52,a.tx,a.ty-17);c.stroke();
+  }
+  const v=f?.vitality;
+  if(!v||g.port?.revision!==v.revision||!f.hp||g.time-v.at>1){c.restore();return}
+  const age=g.time-v.at;
+  if(!g.calm){
+    for(const orb of v.orbs){
+      const t=(g.time-orb.at)/.48;
+      if(t<0||t>1)continue;
+      for(let i=4;i>=0;i--){
+        const u=Math.max(0,t-i*.042),arc=Math.sin(u*Math.PI);
+        const x=mix(orb.x,f.x,u*u)+orb.curve*arc,y=mix(orb.y-17,f.y-26,u*u)-64*arc;
+        c.globalAlpha=(1-i*.19)*clamp((1-t)*7);
+        if(!i){
+          const bloom=c.createRadialGradient(x,y,0,x,y,orb.size*4);
+          bloom.addColorStop(0,"#50ffac");bloom.addColorStop(.33,"#14f18585");bloom.addColorStop(1,"#08ee6700");
+          c.fillStyle=bloom;c.fillRect(x-48,y-48,96,96);
+        }
+        c.beginPath();c.arc(x,y,orb.size*(1-i*.18),0,2*Math.PI);
+        c.fillStyle=i?"#0eb162":"#edffcf";c.fill();
+      }
+    }
+    const u=clamp((age-.3)/.55);
+    c.globalAlpha=Math.sin(u*Math.PI)*.68;
+    c.strokeStyle="#4effac";c.lineWidth=4-3*u;
+    c.beginPath();c.ellipse(f.x,f.y+12,26+43*u,10+19*u,0,0,Math.PI*2);c.stroke();
+  }
+  c.restore();
+  if(v.gain){
+    c.save();c.globalAlpha=clamp((1-age)*4);c.font="bold 17px Arial,sans-serif";
+    c.fillStyle="#80ffba";c.strokeStyle="#04281a";c.lineWidth=4;c.textAlign="center";
+    const text="+"+v.gain+" HP",y=f.y-56-(g.calm?0:age*34);
+    c.strokeText(text,f.x+60,y);c.fillText(text,f.x+60,y);c.restore();
+  }
+}
+
 export function battleText(c,g,legacyLabels=true){
   const f=g.player,age=g.time-f?.ascend;
+  recovery(c,g,f);
   c.save();
   c.textAlign="center";c.lineJoin="round";c.strokeStyle="#100a1a";c.lineWidth=4;
   for(const item of g.campaignText||[]){
@@ -218,6 +270,19 @@ export function bounty(g,f,m){
     f.bountyGold=(f.bountyGold||0)+m.gold;
   }
   if(!f.isPlayer)return;
+  if(m.heal!=null){
+    const revision=g.port.revision;
+    if(!f.vitality||f.vitality.revision!==revision||g.time-f.vitality.at>.32)
+      f.vitality={orbs:[],gain:0,revision};
+    const v=f.vitality;
+    v.at=g.time;v.gain+=m.heal;
+    if(!g.calm){
+      v.orbs.push({x:origin.x,y:origin.y,at:g.time,size:m.tier==="boss"?10:m.tier?8:6,
+        curve:v.orbs.length%2?-36:36});
+      if(v.orbs.length>6)v.orbs.shift();
+    }
+    if(m.heal)sfx.feedback("mend",m.tier?1.28:.85);
+  }
   if(m.gems||m.xp){
     const entry=caption(g,origin,"loot",1.08);
     entry.gems+=m.gems||0;entry.xp+=m.xp||0;
@@ -239,6 +304,7 @@ export function campaignImpact(g,f,m){
     actor.heavy=m.heavy||m.lethal;
     actor.critical=m.crit;
     if(f?.isPlayer&&actor.heavy&&!g.calm){
+      if(m.heavy&&m.lethal)g.shake=Math.max(g.shake||0,1.8);
       actor.holdUntil=g.time+effects.hitStop;
       actor.heldFrame=actor.frame;
     }

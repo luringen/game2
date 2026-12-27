@@ -1,5 +1,7 @@
+import {detail,slots} from "./build.js";
+import {combat} from "./combat-rules.js";
 import {inPractice} from "./map.js";
-import {wraithPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -41,7 +43,6 @@ export const icons={
   barrage:"M2 3L12 13 9 16 6 13 3 16 1 13 5 9 1 5ZM22 3L12 13 15 16 18 13 21 16 23 13 19 9 23 5ZM9 20L12 17 15 20",
   anchor:"M15 5A3 3 0 1 1 9 5A3 3 0 1 1 15 5M12 8V22M6 10H18M2 13Q3 20 12 22Q21 20 22 13M2 13L6 15M22 13L18 15",
   hull:"M4 10V4L8 7 12 2 16 7 20 4V10M2 14L12 10 22 14 18 20 12 23 6 20ZM12 10V22M6 16L8 17M18 16L16 17",
-  dread:"M2 4L9 8L12 4L15 8L22 4L19 14L12 21L5 14ZM7 11L10 13M17 11L14 13",
   curse:"M5 10Q2 2 12 2Q22 2 19 10L16 12V15H8V12ZM9 8L10 9M15 8L14 9M6 16Q-3 19 12 22Q27 19 18 16",
   vortex:"M3 21C24 24 27 3 13 4S1 22 13 18Q21 15 15 10Q10 7 9 13L12 14M2 9Q4 3 10 2",
   jet:"M2 15L22 4 11 19 12 13ZM3 21L8 17M15 21L21 13",
@@ -82,7 +83,6 @@ for(const image of portraitSources)image.addEventListener("load",()=>portraits.c
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
-  if(r.look.key==="wraith"&&wraithPortrait.naturalWidth)return wraithPortrait;
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
@@ -151,20 +151,19 @@ export function abilities(h){
   const k=kits[f.look.key];
   if(!k)return [];
   const state=f.hero;
-  const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift",wraith=f.look.key==="wraith";
+  const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(wraith||f.look.key==="jarl"?.6:rift?.25:.7);
+  const max=scope?state.roundMax:state?.m1Max??(f.look.key==="jarl"?.6:rift?.25:.7);
   const cd=rift?0:Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
   const firestorm=Math.max(0,(state?.firestorm||0)-elapsed);
   add("primary","M1","Mouse1",cd,max,scope||firestorm>0);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Hold to repeat · 3 forward hits × 20 damage · 140 range":(wraith?k.slashHelp:
-      f.look.key==="king"?"3 shots × 9 damage · 850 range":"Straight shot · 10 damage · 850 range")+" · "+max+"s",
-    icon:scope?"scope":wraith?"blade":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Hold to repeat":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    icon:scope?"scope":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
-  if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"shadebolt",desc:"12 damage · 880 range · 0.42s",max:.42});
+  if(f.look.key==="rogue")list.at(-1).icon="shadebolt";
   if(firestorm)Object.assign(list.at(-1),{name:"Inferno Burst",icon:"lance",desc:"2 fireballs + 1 Inferno Lance · "+max+"s"});
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
@@ -185,7 +184,7 @@ export function abilities(h){
     }
     if(i===0&&state?.shade){
       const left=Math.max(0,state.shade-elapsed);
-      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/10});
+      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/combat.shade.duration});
     }
     if(i===2&&scope)Object.assign(list.at(-1),{on:true,cd:0,timer:String(state.rounds),fill:state.scope/6});
     if(i===2&&wrath){
@@ -193,21 +192,13 @@ export function abilities(h){
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/beamDuration});
     }
     if(state?.recast===key.toLowerCase())Object.assign(list.at(-1),{on:true,timer:"↻",cd:0,fill:1,recast:"RECAST"});
-    if(wraith){
-      const left=Math.max(0,([0,state?.spin,state?.deathless][i]||0)-elapsed);
-      const item=list.at(-1);
-      Object.assign(item,{rank:1,passive:i===2});
-      if(left)Object.assign(item,{on:true,cd:0,timer:left.toFixed(1),fill:left/(i===2?3:.4)});
-      continue;
-    }
-    if(name==="Locked"||state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
+    if(name==="Locked"||!state?.ranks&&state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
   add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
-  if(wraith)Object.assign(list.at(-1),{name:k.secondary,desc:k.curseHelp,icon:"dread",max:12});
-  else Object.assign(list.at(-1),{name:k.secondary,desc:(rift?"24 damage · 750 range":"39 damage · 1275 range")+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
+  Object.assign(list.at(-1),{name:k.secondary,desc:"Precision shot"+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
   if(firestorm)Object.assign(list.at(-1),{locked:true,timer:firestorm.toFixed(1),fill:firestorm/7,desc:"Locked during Firestorm"});
-  if(f.look.key==="rogue")Object.assign(list.at(-1),{icon:"phantom",desc:"Charge for 0.26s · 32 damage · 1100 range · 2.8s"});
+  if(f.look.key==="rogue")list.at(-1).icon="phantom";
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
@@ -228,11 +219,14 @@ export function abilities(h){
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
+  if(combat.kits[f.look.key]&&!scope){
+    for(const [i,slot] of slots.entries()){
+      if(firestorm>0&&["a","s"].includes(slot))continue;
+      detail(list[i],f.look.key,slot,f);
+    }
+  }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
-  }
-  if(state?.spin)for(const item of list)if(item.key==="M1"||item.key==="SHIFT"){
-    Object.assign(item,{locked:true,desc:"Unavailable during Phantom Cyclone"});
   }
   if(wrath)for(const item of list)if(item.key!=="R"){
     Object.assign(item,{on:false,locked:true,desc:"Unavailable while channeling",timer:"—",fill:0});
@@ -333,6 +327,13 @@ function skillTile(c,a,i,x,y,hero,color){
     c.fillStyle="#020609e8";c.beginPath();c.roundRect(45-w,-46,w,27,6);c.fill();
     label(c,time,45-w/2,-31,23,a.on&&!waiting?mint:"white",w-4);
   }
+  if(a.slot&&a.rank!=null){
+    const count=combat.gates[a.slot].length;
+    for(let i=0;i<count;i++){
+      c.fillStyle=i<a.rank?"#ffe09c":"#2d363c";
+      c.fillRect(-41+i*10,-41,7,5);
+    }
+  }
   if(a.bars){
     c.fillStyle="#040609e6";c.fillRect(-42,29,84,11);
     a.bars.forEach((v,j)=>line(c,-38+j*40,33,36,v,v>=1?mint:gold));
@@ -405,9 +406,9 @@ function bar(c,h,w,height){
   if(hover){
     c.scale(1/barScale,1/barScale);
     skillTip(c,hover,(y-58)*barScale);
-  }else if(s.blood||s.bloodHits||s.fury||formCooldown(f,h.time)>0){
+  }else if(s.blood||s.bloodHits||formCooldown(f,h.time)>0){
     const status=s.blood?"BLOOD AURA  "+s.blood.toFixed(1)+"s":s.bloodHits?"BLOOD AURA  "+s.bloodHits+"/3":
-      s.fury?"FURY  "+Math.floor(s.fury)+"/100":tempestForm(f).bonus;
+      tempestForm(f).bonus;
     plaque(c,-88,y-83,176,24);label(c,status,0,y-70,14,mint);
   }
   c.restore();

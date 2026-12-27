@@ -1,5 +1,5 @@
 import {rankOf} from "./ranks.js";
-import {bagDisplay,trailHp} from "./campaign-feedback.js";
+import {bagDisplay,trailHp,healthFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
 
 const gold="#f4d28a",mint="#5effed",ivory="#fff5db";
@@ -164,7 +164,8 @@ export function captainHud(c,h,w,height,art){
     ribbon(c,83,74,242,30);
     text(c,score(f,h.mode),201,90,14,ivory,177);
   }
-  health(c,f.hp/cap,h.port?trailHp(f,f.hp,h.time)/cap:f.hp/cap);
+  const display=h.port&&!h.port.stage?healthFill(f,h.time):f.hp;
+  health(c,display/cap,h.port?trailHp(f,display,h.time)/cap:f.hp/cap);
   c.textAlign="left";
   text(c,"LV "+(f.level||1),134,28,18,gold,57);
   text(c,f.name.toUpperCase(),200,28,19,ivory,156);

@@ -29,11 +29,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 42
+HERO_PROTOCOL = 43
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","king","wraith","rogue")
+LOOKS = ("jarl","rift","wick","ember","king","rogue")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1415,7 +1415,6 @@ async def on_state(room, player, msg):
         speed=(PLAYER["speed"]+PLAYER["validationMargin"])*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
         elif player.get("dash_end",0)>now:speed=990
-        else:speed*=heroes.dread_factor(room,player,now,player["x"]-old[0],player["y"]-old[1])
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
         d=math.dist(old,position(player))
         if d>budget:
@@ -1490,7 +1489,10 @@ def kill_player(room, victim, attacker):
         if not victim["alive"] or port.locked:return ""
         port.fallen(victim,combat_time(room))
         if not port.boarded and attacker and attacker is not victim and not attacker.get("npc"):
-            attacker["wallet"]+=harbor.RULES["killGold"]
+            now=combat_time(room)
+            prey=attacker["prey"]
+            if now>=prey.get(victim["id"],0):attacker["wallet"]+=harbor.RULES["killGold"]
+            prey[victim["id"]]=now+harbor.ECONOMY["repeat"]
         room["battle"].refund_hook(victim,combat_time(room))
     # Check the lead before applying the frag, including a kill that ties the score.
     if attacker and attacker is not victim and attacker["alive"] and bounty_target(room) == victim["id"]:
@@ -1513,8 +1515,6 @@ def kill_player(room, victim, attacker):
         victim["respawn_at"]=0
     elif victim.get("bot") or room["mode"] in ("hill",*HERO_MODES):
         victim["respawn_at"] = combat_time(room) + (harbor.RESPAWN if room.get("portgame") else 5.0 if room["mode"]=="hill" else RESPAWN_DELAY)
-    if victim["look"]=="wraith" and room["mode"] in HERO_MODES:
-        victim.update(dodge=False,dash_end=0,dodge_until=0,rope=None,hook_until=0,caught=None)
     victim["hp"] = 0
     victim["deaths"] += 1
     victim["streak"] = 0
@@ -1676,18 +1676,11 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
     if amount>0 and victim.get("blood_end",0)>combat_time(room):amount=max(1,round(amount*.8))
     now=combat_time(room)
-    wraith=victim.get("hero_key")=="wraith" and room["mode"] in HERO_MODES and not victim.get("npc")
-    if wraith:heroes.settle_souls(broadcast,room,victim,now)
     before=victim["hp"]
     soaked = absorb(victim, amount)
-    if wraith and (soaked or victim["hp"]<before):
-        victim["combat_at"]=now
-        if not victim["hp"]:
-            if now>=victim["cd"].get("r",0):
-                victim.update(deathless_end=now+3,souls=0)
-                victim["cd"]["r"]=now+heroes.WRAITH["r"][1]
-                broadcast(room,dict(t="hero",kind="deathless",id=victim["id"],x=victim["x"],y=victim["y"]))
-            if now<victim["deathless_end"]:victim["hp"]=1
+    if (attacker and attacker is not victim and victim.get("learning") and attacker.get("learning")
+            and (soaked or victim["hp"]<before)):
+        attacker["pvp_until"]=victim["pvp_until"]=now+harbor.RECOVERY["combat"]
     if soaked or victim["hp"]<before:victim.pop("disorient",None)
     if victim.get("training_bot"):
         apply_lifesteal(room,attacker,before-victim["hp"],combat_time(room))
@@ -2308,7 +2301,7 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(path[0][1]-y,path[0][0]-x)
     elif target:
         dx,dy = target["x"]-x,target["y"]-y
-        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(106 if bot["look"] in ("rook","wraith") else 290))/115,-1,1)
+        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(106 if bot["look"]=="rook" else 290))/115,-1,1)
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
@@ -2323,8 +2316,7 @@ def move_bot(room, bot, dt, now):
         travel=speed*dt
     for offset in (0,.62,-.62,1.35,-1.35):
         dx,dy=math.cos(angle+offset),math.sin(angle+offset)
-        stride=travel*(1 if bot["dodge"] else heroes.dread_factor(room,bot,now,dx,dy))
-        nx,ny=x+dx*stride,y+dy*stride
+        nx,ny=x+dx*travel,y+dy*travel
         if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         if room.get("repairs"):
             if not deck_clear(room,pos,(nx,ny),RADIUS):continue
@@ -2333,7 +2325,7 @@ def move_bot(room, bot, dt, now):
                 # Project oblique steps onto the wall like player movement.
                 # A head-on hit still needs the alternate steering angles.
                 nx,ny=port.nav.slide(pos,(nx,ny))
-                if math.dist(pos,(nx,ny))<stride*.25 or not port.nav.clear(pos,(nx,ny)):continue
+                if math.dist(pos,(nx,ny))<travel*.25 or not port.nav.clear(pos,(nx,ny)):continue
                 if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         elif not routes.get(room["mode"],navigation).clear(pos,(nx,ny)):
             continue
@@ -2494,22 +2486,16 @@ def tick_bots(room, dt, now):
             priority=("r","q","e","thunder","s","a")
             if bot["look"]=="wick":
                 priority=("r","e","q","s","a")
-            elif bot["look"]=="wraith":
-                priority=("q","a","s","e") if d<360 else ()
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             elif bot["look"]=="rift":priority=("move","r","q","e","s","a")
             for slot in priority:
-                if bot["look"]=="wraith":
-                    if slot=="q" and (bot["fury"]<20 or bot["hp"]>heroes.cap(bot)-12):continue
-                    if slot=="s" and d>heroes.WRAITH["s"][2]:continue
-                    if slot=="e" and d<130:continue
                 if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"] or sum(t>now for t in bot["rushes"])>=2):continue
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
-                if slot=="q" and bot["look"]!="wraith" and d>heroes.spec(bot,"q")[2]:continue
+                if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
@@ -3692,7 +3678,7 @@ async def handle_message(session, writer, host, raw):
             if room["phase"]=="play":
                 port.interact(player,msg,port.clock(now))
             return
-        if port.locked and kind!="say" and not (kind=="state" and port.phase=="gate"):return
+        if port.locked and kind!="say" and not (kind in ("state","train") and port.phase=="gate"):return
         if kind=="cast" and msg.get("voyage")!=port.revision:return
         now=port.clock(now)
     if room["phase"] in ("ready","score","highlight","freeze","reveal","versus","triumph","outro") and kind!="say":
@@ -3707,6 +3693,18 @@ async def handle_message(session, writer, host, raw):
     if room["phase"] in ("play","hub"):
         if kind=="hallGate":
             hall_portal(room,player,combat_time(room))
+            return
+        if kind=="train":
+            battle=room.get("battle")
+            if not battle or player.get("hero_key")!=player["look"]:return
+            if battle.practice and room["phase"]=="hub":
+                area=CABIN["range"]
+                x,y=position(player)
+                if not (area["north"][0]<=x<=area["east"][0] and
+                        area["north"][1]+area["north"][3]<=y<=area["south"][1]):return
+            elif (not battle.port or battle.port.phase not in ("gate","islands")
+                  or msg.get("voyage")!=battle.port.revision or not player.get("learning")):return
+            heroes.combat.train(player,msg.get("slot"),msg.get("rank"),msg.get("step",1))
             return
         if kind=="cast":
             battle=room.get("battle")

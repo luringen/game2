@@ -1,4 +1,3 @@
-import {spectralGround} from "./wraith.js";
 import {syncLoading,loadingFrame} from "./voyage-loading.js";
 import {movement} from "./movement.js";
 import {stormFrame} from "./storm-assets.js";
@@ -19,6 +18,7 @@ import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {prepareActorLight} from "./captain-light.js";
 import {carryTreasure} from "./satchel.js";
 import {CaptainHUD} from "./captain-hud.js";
+import {campaign} from "./campaign-rules.js";
 import {battleText,trailDamage} from "./campaign-feedback.js";
 import {battleArt,weaponArt,prepareBattle} from "./battle.js";
 import {matterLight} from "./matter-vfx.js";
@@ -78,7 +78,7 @@ function pitContact(x,y,r,actor){
   if(actor){actor.x=cx+(x-cx)/d;actor.y=cy+(y-cy)/d}
   return true;
 }
-const respawnDelay = mode => mode === "harbor" || mode === "trial" || mode === "hill" ? 5 : RESPAWN_DELAY;
+const respawnDelay = mode => mode === "harbor" || mode === "trial" ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => !f.hero && f.level>=5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -392,7 +392,7 @@ export class Game {
 
   view() {
     // Keep landscape framing. Reserve enough lateral visibility in portrait.
-    const spanW = this.grounded||this.port&&!this.port.stage ? HUB_W : this.port||wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
+    const spanW = this.grounded||this.port ? HUB_W : wideDeck(this.mode) ? this.bounds.w : INNER_R - INNER_X;
     const spanH = this.bounds.h;
     const originX = this.grounded || wideDeck(this.mode) ? 0 : INNER_X;
     if (this.phase !== "play") {
@@ -403,9 +403,9 @@ export class Game {
     const heightScale=this.cssH/CAMERA_HEIGHT;
     const baseScale = this.input.touch ? Math.max(this.cssW/spanW,Math.min(heightScale,this.cssW/480))
       : Math.max(heightScale,this.cssW/spanW)*.85;
-    // Widen the playfield without changing rig scale, HUD or pointer coordinates.
+    // World-only zoom. Campaign and both Trial entry points share one lens.
     const framing=this.place==="hub"||this.port ? .8 : 1;
-    const scale=baseScale*this.combatZoom*framing;
+    const scale=baseScale*this.combatZoom*framing*1.15;
     if(this.port&&this.player){
       const special=harborView(this,scale);
       if(special)return special;
@@ -423,7 +423,7 @@ export class Game {
   }
 
   get pitchScale(){
-    return !this.input.touch&&(this.grounded||this.port&&!this.port.stage||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
+    return !this.input.touch&&(this.grounded||this.port||isDeathmatch(this.mode)&&!this.chase) ? .91 : 1;
   }
 
   screenToWorld(cssX, cssY) {
@@ -845,10 +845,6 @@ export class Game {
       return;
     }
     let speed = f.hero?PLAYER_SPEED*(f.hero.move??1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
-    if(f.hero?.dread){
-      const source=this.fighters.find(v=>v.id===f.hero.dread);
-      if(source&&!source.down&&(f.x-source.x)*mx+(f.y-source.y)*my>0)speed*=.65;
-    }
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -874,7 +870,6 @@ export class Game {
         if(!f.grapple&&this.phaseName!=="podium")this.fireGrapple(f);
       }else f.hookIntent=this.time+.11;
     }
-    if(f.hero?.spin)f.hookIntent=0;
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
       f.dashIntent=0;
       this.startDodge(f,mx,my);
@@ -2128,6 +2123,7 @@ export class Game {
           if(f.isPlayer){this.sentStates.length=0;sfx.chime([294,440,659])}
         }
         f.life=p.life;
+        f.vitality=f.restored=null;
         if(p.hp>0){f.respawn=0;f.down=false;f.hp=p.hp;f.moving=false}
         if(f.isPlayer){this.spawnWait=0;this.camera=null}
         f.x=f.tx=p.x;f.y=f.ty=p.y;f.shore=[p.x,p.y];
@@ -2634,7 +2630,7 @@ export class Game {
       });
       if (f.isPlayer && !msg.regen) {
         this.healFlash = 0.35;
-        if(!msg.drain&&!msg.spectral)sfx.heal();
+        if(!msg.drain)sfx.heal();
       }
     }
   }
@@ -2665,6 +2661,8 @@ export class Game {
     this.player.y = msg.y;
     if(this.online){
       this.player.spawnAt=this.time;
+      sfx.feedback("rebirth");
+      if(!this.calm)this.spark(msg.x,msg.y,"#a2ffe4",14);
       Object.assign(this.player,{respawn:0,invuln:1.15,cooldown:.25,sniperTime:0,tide:0});
       this.player.angle=Math.atan2(672-msg.y,1400-msg.x);
     }
@@ -3662,7 +3660,6 @@ export class Game {
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     const plates=this.phase==="play"&&(this.place==="hub"||this.port&&!this.port.locked)?this.captainHUD.begin(this):null;
     battleArt(ctx,this,{...view,halfW,halfH},plates);
-    for(const f of this.fighters)if(f.look.key==="wraith"&&!f.respawn&&!f.hero?.hidden)spectralGround(ctx,f,this.time,this.calm);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
       this.ripples=this.ripples.filter(r=>r.end>this.time);

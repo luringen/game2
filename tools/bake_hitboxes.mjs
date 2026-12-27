@@ -61,7 +61,7 @@ function fit(){
   return discs;
 }
 
-for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"king",wraith:"wraith",rogue:"rogue"})){
+for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"king",rogue:"rogue"})){
   if(only&&only!==key)continue;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
   const body=parts[0],profile=profiles[model],move=rigFor(anchors,profile,skeleton);

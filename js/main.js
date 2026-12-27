@@ -1,3 +1,4 @@
+import {training} from "./training.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
 import {loadScenery} from "./harbor-sprites.js";
@@ -43,6 +44,7 @@ const input = {
 
 const game = new Game(canvas, input);
 const social=socialMenu(game,canvas);
+const builds=training(game);
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(button && !button.matches("[data-pirate]") && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
@@ -210,6 +212,7 @@ window.addEventListener("keydown", (event) => {
   if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
   const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
   if (typing) return;
+  if(builds.key(event)){event.preventDefault();return}
   if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
     game.net.send({t:"leave_harbor"});return;
   }
@@ -623,6 +626,7 @@ function frame(now) {
   input.touch?.taps.clear();input.buffer?.clear();
   // Don't paint the legacy title or a second set of captains under the menu.
   if(game.phase!=="title"&&!changing)game.draw();
+  builds.update();
   meter(now);
   placeChat();
   requestAnimationFrame(frame);

@@ -40,7 +40,7 @@ class Shadowstep(TestCase):
     def test_mobile_release_and_cooldown(self):
         p=self.p
         self.sim.cast(p,"a",0)
-        self.advance(.08)
+        self.advance(.07)
         self.assertFalse(self.sim.shots)
         p["x"]+=20
         self.advance(.01)
@@ -48,7 +48,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(self.sim.shots[0]["x"],1120+.005*1550)
         self.sim.cast(p,"a",0)
         self.advance(.2)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-12)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-15)
         self.assertFalse(p.get("veil_action"))
         self.assertFalse(self.sim.shots)
 
@@ -57,7 +57,7 @@ class Shadowstep(TestCase):
         self.sim.cast(p,"e",0)
         p["x"]=1500
         self.sim.cast(p,"s",pi)
-        self.advance(.25)
+        self.advance(.17)
         self.assertFalse(self.sim.shots)
         self.advance(.02)
         self.assertEqual(len(self.sim.shots),2)
@@ -66,7 +66,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(echo["a"],0)
         self.assertIsNot(main,echo)
         self.advance(.2)
-        for v in (self.target,self.other):self.assertEqual(v["hp"],heroes.cap(v)-32)
+        for v,damage in ((self.target,22),(self.other,30)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
         self.sim.cast(p,"e",0)
         self.assertEqual((p["x"],p["y"]),(1100,1220))
         self.assertNotIn("double",p)
@@ -81,12 +81,12 @@ class Shadowstep(TestCase):
         self.sim.cast(p,"s",0,200)
         self.assertAlmostEqual(p["veil_action"]["cue"]["echo"],pi/4)
         self.target["y"]-=50
-        self.advance(.27)
+        self.advance(.19)
         self.assertEqual(len(self.sim.shots),2)
         main,echo=self.sim.shots
         self.assertEqual(main["a"],0)
         self.assertAlmostEqual(echo["a"],pi/4)
-        self.assertEqual(echo["damage"],main["damage"])
+        self.assertEqual(echo["damage"],round(.75*main["damage"]))
 
     def test_double_uses_world_click_between_movement_packets(self):
         p=self.p
@@ -98,7 +98,7 @@ class Shadowstep(TestCase):
         packet=json.dumps(dict(t="cast",slot="s",a=0,d=200,aimX=1300,aimY=1420))
         asyncio.run(server.handle_message(dict(room="test",id=p["id"]),None,None,packet))
         self.assertAlmostEqual(p["veil_action"]["cue"]["echo"],pi/4)
-        self.advance(.27)
+        self.advance(.19)
         self.assertAlmostEqual(self.sim.shots[1]["a"],pi/4)
 
     def test_double_expires_and_cannot_cross_rounds(self):
@@ -121,7 +121,7 @@ class Shadowstep(TestCase):
         self.advance(.1)
         self.assertLess(self.p["x"],1100)
         self.assertGreater(self.target["x"],1220)
-        self.assertGreater(self.target["stun_end"],self.now+.85)
+        self.assertGreater(self.target["stun_end"],self.now+.4)
         self.assertEqual(self.other["hp"],heroes.cap(self.other))
         self.advance(.45)
         self.assertAlmostEqual(self.p["x"],915)
@@ -135,10 +135,10 @@ class Shadowstep(TestCase):
         self.advance(.4)
         self.assertEqual(v["hp"],heroes.cap(v)-5)
         self.advance(.15)
-        self.assertEqual(v["hp"],heroes.cap(v)-5-round(.7*heroes.cap(v)))
+        self.assertEqual(v["hp"],heroes.cap(v)-5-39)
         self.assertEqual(self.target["hp"],heroes.cap(self.target))
         self.assertAlmostEqual(self.p["x"],v["x"]-43)
-        self.assertGreater(heroes.public(self.p,self.now)["cds"][3],44)
+        self.assertGreater(heroes.public(self.p,self.now)["cds"][3],31)
         self.assertEqual(sum(m.get("kind")=="veilHit" for m in self.messages),1)
 
     def test_ambush_miss_and_dodge(self):

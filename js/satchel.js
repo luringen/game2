@@ -51,7 +51,6 @@ const tailoring={
   king:    [.336,.327,1.1,.217,.535,.298,.306,.05],
   rogue:   [.077,.333,.84,.115,.543,.194,.155,.145],
   corsair: [.123,.291,.83,.117,.485,.184,.16,.062],
-  wraith:  [.279,-.094,1.0,.192,.094,.19,.228,-.30],
 };
 export function packFrame(hero,anchors){
   const fit=tailoring[hero];

@@ -1,0 +1,38 @@
+#training {
+  position:fixed; z-index:6; bottom:clamp(34px,7vh,74px);
+  left:max(14px,env(safe-area-inset-left)); color:#ffe3a2;
+  font: bold 15px Georgia,serif; text-align:left; pointer-events:auto;
+}
+#training [hidden],#training[hidden]{display:none}
+#training button {
+  width:auto; text-shadow:0 1px #000; min-width:32px; min-height:32px; padding:3px 8px; margin:0;
+  color:#ffe3a2; font:bold 20px Georgia,serif; border:1px solid #ad8448;
+  background:linear-gradient(#19323a,#07151c); border-radius:6px; cursor:pointer;
+  box-shadow:0 2px 6px #0009;
+}
+#training button:hover:enabled,#training button:focus-visible {border-color:#fff2b3;background:#165553}
+#training button:disabled {opacity:.34;cursor:default}
+#training #build-toggle {font-size:14px;padding-inline:14px}
+#training.earned #build-toggle {color:#ebffeb;border-color:#64ffce;box-shadow:0 0 15px #21e4bb66,inset 0 0 16px #0e896870}
+#build-panel {
+  position:absolute; bottom:40px; left:0; width:min(418px,92vw); max-height:78vh;
+  overflow:auto; overscroll-behavior:contain; padding:9px 13px; border:1px solid #dcb575; border-radius:11px;
+  background:linear-gradient(125deg,#0d292af7,#04131cf7 64%,#08161afc); box-shadow:0 10px 32px #000a,inset 0 0 0 3px #201d19;
+}
+#build-panel header,#build-panel>div>div {display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #e1b06a40}
+#build-panel header {justify-content:space-between;font-size:17px}
+#build-panel canvas {position:static;width:42px;height:42px;pointer-events:none}
+#build-panel>div>div>div {flex:1}
+#build-panel small,#build-panel em {display:block;color:#ced7d9;font:12px/1.35 Arial,sans-serif}
+#build-panel em {color:#60edd5}
+#build-panel footer {text-align:center;color:#ddcaa3;font:13px Georgia,serif;padding:10px 0 3px}
+@media (max-width:820px),(max-height:540px){
+  #training {left:6px;bottom:40px}
+  #build-panel {max-height:calc(100dvh - 92px);padding:6px 9px}
+  #build-panel canvas {display:none}
+  #build-panel>div>div {padding:4px 0}
+}
+@media(pointer:coarse){
+  #training {left:50%;bottom:8%;transform:translateX(-50%)}
+  #build-panel {left:50%;transform:translateX(-50%)}
+}

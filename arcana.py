@@ -1,6 +1,6 @@
 """Shared arena skill simulation. All coordinates and damage are server-owned."""
 import json
-import hitboxes
+import hitboxes, combat
 from math import atan2, cos, sin, dist, pi, ceil
 from pathlib import Path
 
@@ -173,7 +173,7 @@ class Magic:
             if key=="hex":
                 b=self.fire(p,"orb",a,0,710,325,15,button=slot)
                 p["recasts"]=[b]
-            elif key=="jarl":self.fire(p,"gale",a,19,710,930,54)
+            elif key=="jarl":self.fire(p,"gale",a,combat.spec(p,"q")[0],combat.spec(p,"q")[2],*combat.SHOTS["gale"])
             elif key=="rook":self.fire(p,"harpoon",a,21,735,1030,8)
             elif key=="riptide":
                 self.fx(p,"kick",o,a,175,0,.24)
@@ -283,7 +283,8 @@ class Magic:
                                     t[0]-o[0],t[1]-o[1],b["r"]) is None:continue
                 b["hits"].add(v["id"])
                 if not self.strike(p,v,b["damage"],a):continue
-                if k=="gale":stop(v,self.now+.95,.95)
+                if k=="gale" and combat.control(v,self.now,combat.CC["gale"]):
+                    stop(v,self.now+combat.CC["gale"],combat.CC["gale"])
                 if k=="venom":v["brine"]=self.now+2
                 if k=="pulse":self.displace(v,b["direction"],205)
                 if k=="tide":self.bind(p,[v],b["link"])

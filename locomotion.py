@@ -131,7 +131,7 @@ def waypoint(nav, v, goal, now):
     return path[0] if len(path)>1 else goal
 
 
-def advance(nav, magic, v, goal, crew, speed, dt, now, modifier):
+def advance(nav, magic, v, goal, crew, speed, dt, now):
     """Steer towards a visible waypoint, then sweep a collision-safe stride."""
     here = x,y = v["x"],v["y"]
     u,w = waypoint(nav, v, goal, now)
@@ -175,7 +175,7 @@ def advance(nav, magic, v, goal, crew, speed, dt, now, modifier):
     for offset in offsets:
         a = heading + offset*side
         cx,cy = cos(a),sin(a)
-        step = travel*modifier(cx,cy)
+        step = travel
         nx,ny = x+cx*step,y+cy*step
         # Reject nearly tangential shuffles that only close a fraction
         # of a pixel. They otherwise alternate sides in a packed crowd.

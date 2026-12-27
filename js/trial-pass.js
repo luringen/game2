@@ -101,7 +101,9 @@ void main(){
   float t=pulse.x;
   vec2 d=max(-uv,uv-vec2(1672.,941.));
   bool stage=relief<0.;
-  if(stage)texel=clamp(uv,vec2(.5),vec2(1671.5,940.5));
+  // Do not stretch the last row of the painting across the sky when
+  // a local camera follows a pirate into a corner.
+  if(stage)texel=clamp(uv,vec2(1.),vec2(1671.,940.));
   vec3 c=texture(atlas,texel/vec2(1672.,1136.)).rgb;
   vec2 p=world-vec2(837.,454.);
   float r=length(p*vec2(.87,1.4));
@@ -121,9 +123,11 @@ void main(){
   }
   if(stage){
     float edge=max(d.x,d.y);
-    float mist=.5+.25*sin(uv.y*.022+sin(.019*uv.x+t*.13))+.25*sin(uv.x*.031-t*.2+uv.y*.008);
-    c=mix(c,vec3(.003,.0008,.006)+vec3(.04,.001,.006)*mist,smoothstep(-18.,45.,edge));
-    c*=1.-.95*smoothstep(32.,245.,edge);
+    float mist=.5+.24*sin(uv.y*.022+sin(.019*uv.x+t*.13))+.24*sin(uv.x*.031-t*.2+uv.y*.008);
+    mist+=.10*sin(.081*uv.y+sin(uv.x*.038)+t*.19);
+    vec3 sky=vec3(.006,.001,.012)+vec3(.16,.006,.035)*mist*mist;
+    c=mix(c,sky,smoothstep(-36.,1.,edge));
+    c*=1.-.94*smoothstep(0.,305.,edge);
   }
   color=vec4(display(c),1.);
 }`;

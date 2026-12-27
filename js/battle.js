@@ -76,7 +76,6 @@ function unit(c,[id,kind,x,y,hp,max,a,wind,caught,slow,stun,air=0],t,g,plates){
     animateCrew(f,dt);
     f.hitFlash=hp<f.hp?1:Math.max(0,(f.hitFlash||0)-dt*6);f.hp=hp;
     f.brine=slow;f.stun=stun;f.air=air;
-    f.hero.dread=g.battle.cursed?.includes(id);
     f.hero.disoriented=g.battle.disoriented?.includes(id);
     if(caught)g.wickLinks.push([caught,f.x,f.y]);
     f.name=look.name;f.maxHp=max;

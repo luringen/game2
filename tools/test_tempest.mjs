@@ -7,7 +7,7 @@ const {tempestForm,formCooldown}=await import("../js/tempest-forms.js");
 const {sfx}=await import("../js/audio.js");
 
 const heard=[];
-for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect","kingCast","chime","powerup","wraithCast"]){
+for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","infernoLance","playEffect","kingCast","chime","powerup"]){
   sfx[effect]=clip=>{
     heard.push([effect,clip]);
     return ()=>heard.push(["stop",clip]);
@@ -16,20 +16,19 @@ for(const effect of ["cue","pulse","brush","thump","hook","shotgun","fireball","
 const player={id:1,isPlayer:true,look:{key:"jarl"},x:0,y:0};
 const remote={id:2,x:1,y:0,isPlayer:false};
 const g={player,fighters:[player,remote],time:1,spark(){},battle:{zones:[[2,"thunder",0,0,128,.98]]}};
-// Level gains and kills are visual only. Keep the actual strike audible.
+// Level gains and kills are visual only.
 {
-  const actor={id:3,isPlayer:true,look:{key:"wraith"},x:0,y:0,level:1};
+  const actor={id:3,isPlayer:true,look:{key:"wick"},x:0,y:0,level:1};
   const match={...g,player:actor,fighters:[actor],floaters:[],fallFX(){}};
   for(let level=2;level<=15;level++){
     heroEvent(match,{id:3,kind:"pickup",x:0,y:0,xp:55,level});
-    syncHero(match,actor,{id:3,look:"wraith",level,hero:{cap:128,dash:[]}},"play");
+    syncHero(match,actor,{id:3,look:"wick",level,hero:{cap:112,dash:[]}},"play");
     actor.level=level;
   }
   assert.equal(actor.ascend,match.time);
   assert.equal(match.floaters.length,14);
-  heroEvent(match,{id:3,kind:"soulHit",first:true,x:0,y:0});
   heroEvent(match,{id:3,kind:"trainingKill",target:42,look:"jarl",x:0,y:0});
-  assert.deepEqual(heard,[["wraithCast","hit"]]);
+  assert.deepEqual(heard,[]);
   heard.length=0;
 }
 for(const look of ["ember","wick","rift","jarl","corsair"]){
@@ -80,7 +79,7 @@ heard.length=0;
   sfx.pulse=(...args)=>heard.push(["pulse",...args]);
   for(const look of Object.keys(kits)){
     const f={id:5,isPlayer:true,look:{key:look}};
-    const kind=look==="wraith"?"wraithCast":look==="rift"?"riftCast":"cast";
+    const kind=look==="rift"?"riftCast":"cast";
     const match={...g,fighters:[f]};
     heroEvent(match,{id:5,kind,look,slot:"a",n:1,a:0,duration:kind==="riftCast"?.15:undefined});
     const expected=look==="ember"?["fireball",undefined]:look==="rift"?["playEffect","swing-1"]:["pulse",kits.wick.hz,.09,.11];

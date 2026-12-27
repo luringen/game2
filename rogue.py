@@ -2,11 +2,12 @@
 from math import cos, sin, pi, dist, ceil
 from arcana import skill, xy, point, angle, stop
 
-KIT = {"a": (12, .42, 880), "s": (32, 2.8, 1100)}
-for slot, damage, reach in (("q",16,170), ("e",0,0), ("r",70,570), ("move",0,220)):
-    KIT[slot] = (damage, skill("rogue",slot)[2], reach)
+import combat
+
+KIT = {slot:combat.stats("rogue",slot) for slot in combat.GATES}
+KIT["move"]=(0,skill("rogue","move")[2],220)
 # Time until release, travel duration. Shots allow normal movement while casting.
-TIMING = {"a":(.085,0), "s":(.26,0), "q":(.09,.46), "r":(.19,.235)}
+TIMING = {"a":(combat.RULES["boltWind"],0), "s":(combat.RULES["phantomWind"],0), "q":(.09,.46), "r":(.19,.235)}
 CLONE_LIFE = 8
 
 
@@ -72,7 +73,7 @@ def cast(sim,p,slot,a,d):
     now=sim.now
     if (slot not in KIT or (p.get("veil_action") and slot!="move") or p.get("caught") or p.get("dodge")
             or now<p.get("stun_end",0) or p.get("pull")):return
-    damage,cd,reach=KIT[slot]
+    damage,cd,reach=KIT[slot] if slot=="move" else combat.spec(p,slot)
     origin=xy(p)
     if p.get("double") and p["double"]["end"]<=now:expire(sim,p)
     if slot=="e" and (clone:=p.get("double")):
@@ -123,6 +124,7 @@ def cast(sim,p,slot,a,d):
         p["veil_action"]=dict(start=now,end=now+wait+travel,cue=cue,
                               target=target["id"] if target else None)
         sim.emit("veilCast",id=p["id"],**cue)
+    if not sim.practice and slot!="move":p["safe"]=0
     p["hidden"]=0
     if slot=="a":p["cd"][slot]=now+cd
     else:sim.start_cooldown(p,slot,cd)
@@ -130,7 +132,7 @@ def cast(sim,p,slot,a,d):
 
 def fire(sim,p,cue,elapsed):
     heavy=cue["slot"]=="s"
-    damage,_,length=KIT[cue["slot"]]
+    damage,_,length=combat.spec(p,cue["slot"])
     for echo in (False,True):
         source=p
         a=cue["a"]
@@ -138,7 +140,7 @@ def fire(sim,p,cue,elapsed):
             if "echo" not in cue or not (source:=p.get("double")):break
             a=cue["echo"]
         bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
-                            damage,length,1260 if heavy else 1550,10 if heavy else 6)
+                            round(damage*combat.RULES["echoPower"]) if echo else damage,length,*combat.SHOTS["phantom" if heavy else "bolt"])
         bolt.update(x=source["x"],y=source["y"],first_dt=max(0,elapsed))
         sim.emit("veilFire",id=p["id"],shot=bolt["id"],slot=cue["slot"],echo=echo,
                  x=bolt["x"],y=bolt["y"],a=a)
@@ -154,14 +156,13 @@ def strike(sim,p,action,cap):
     if v and dist(xy(p),xy(v))<=radius and visible(sim,xy(p),xy(v)):
         a=angle(xy(p),xy(v))
         if slot=="q":
-            hit=sim.hit(p,v,KIT["q"][0],"repulsion",a)
-            if hit and v["hp"]>0:
-                stop(v,sim.now+1)
+            hit=sim.hit(p,v,combat.spec(p,"q")[0],"repulsion",a)
+            if hit and v["hp"]>0 and combat.control(v,sim.now,combat.CC["repulse"]):
+                stop(v,sim.now+combat.CC["repulse"])
                 if v.get("training_bot"):v["returning"]=True
                 v["repelled"]=(sim.now,a,0)
         else:
-            hp=v["cap"] if v.get("npc") else cap(v)
-            hit=sim.hit(p,v,(hp*7+5)//10,"ambush",a)
+            hit=sim.hit(p,v,combat.spec(p,"r")[0],"ambush",a)
     x,y=xy(v) if slot=="r" and hit else xy(p)
     sim.emit("veilHit",id=p["id"],slot=slot,x=x,y=y,a=a,hit=hit)
 

@@ -257,9 +257,9 @@ class PortTest(unittest.TestCase):
         self.a["x"]=v["x"]-40
         self.sim.tick(.05,self.now+.45)
         self.assertEqual(self.a["hp"],hp)
-        self.sim.tick(.05,self.now+1.4)
-        self.sim.tick(.05,self.now+1.85)
-        self.assertEqual(self.a["hp"],hp-9)
+        self.sim.tick(.05,self.now+1.45)
+        self.sim.tick(.05,self.now+1.9)
+        self.assertEqual(self.a["hp"],hp-8)
 
     def test_only_melee_and_ranged_guards(self):
         self.assertEqual(len(self.sim.units),96)
@@ -298,6 +298,7 @@ class PortTest(unittest.TestCase):
         p=self.a
         p.update(look="king",safe=0)
         heroes.reset(p)
+        self.assertTrue(heroes.combat.train(p,"q",0))
         self.sim.units=self.sim.units[:5]
         x,y=self.sim.units[0]["camp"]["center"]
         p.update(x=x-140,y=y)
@@ -305,14 +306,14 @@ class PortTest(unittest.TestCase):
             v.update(x=x-80+i*50,y=y,hp=50)
         self.sim.cast(p,"q",0)
         self.sim.cast(p,"a",0)
-        self.assertAlmostEqual(p["cd"]["a"],self.sim.now+.2)
+        self.assertAlmostEqual(p["cd"]["a"],self.sim.now+.42)
         shot=self.sim.shots[0]
         for _ in range(20):
             if not self.sim.advance(shot,.05):break
-        self.assertEqual([v["hp"] for v in self.sim.units],[41,41,41,41,50])
+        self.assertEqual([v["hp"] for v in self.sim.units],[41,41,41,50,50])
         self.sim.now+=.15
         self.sim.primary_burst(p)
-        self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[3,3])
+        self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[2,2])
 
     def test_home_and_rival_bounties(self):
         for owner in self.room["players"].values():
@@ -345,7 +346,7 @@ class PortTest(unittest.TestCase):
             self.assertEqual(len(pirates),8)
             self.assertEqual(len({v["home"] for v in pirates}),len(pirates))
             self.assertEqual([v["npc"] for v in pirates],camp["mechanics"])
-            self.assertTrue(all(v["respawn"]==23 and v["cap"]<=64 for v in pirates))
+            self.assertTrue(all(v["respawn"]==23 and v["cap"]<=64 for v in pirates if not v["tier"]))
             center=camp["center"]
             self.assertGreater(min(dist(center,b) for b in centers if b!=center),camp["aggro"]*2)
             for start in harbor.PORTS:self.assertGreater(dist(center,start),camp["reset"])
@@ -616,7 +617,7 @@ class PortTest(unittest.TestCase):
             if i==0:self.assertEqual(v["state"],"recovery")
         self.assertNotIn(shot,self.sim.shots)
         self.assertEqual(self.b["hp"],other)
-        self.assertEqual(self.a["hp"],hp-10)
+        self.assertEqual(self.a["hp"],hp-8)
         self.b["safe"]=self.now+10
         self.sim.tick(.05,self.now+1.6)
         self.assertEqual(v["state"],"chase")
@@ -660,7 +661,7 @@ class PortTest(unittest.TestCase):
         v.update(x=x+18,y=y+49,hp=60,cap=60)
         bullet=self.sim.projectile(self.a,0,"a",20,650,925,6)
         self.assertFalse(self.sim.advance(bullet,.05,{v["id"]:(0,58)}))
-        self.assertEqual(v["hp"],36)
+        self.assertEqual(v["hp"],37)
         with patch.object(self.sim,"emit") as events:
             self.sim.hit(self.a,v,40,"magic",0,critical=True)
         self.assertTrue(events.call_args.kwargs["crit"])
@@ -677,7 +678,7 @@ class PortTest(unittest.TestCase):
                 for i in range(120):
                     prev=heroes.pos(v)
                     advance_crew(harbor.nav,self.sim.magic,v,end,Neighbours([v]),
-                                 CREW["speed"]["raider"],.05,i*.05,lambda a,b:1)
+                                 CREW["speed"]["raider"],.05,i*.05)
                     self.assertTrue(harbor.nav.clear(prev,heroes.pos(v)))
                     if dist(heroes.pos(v),end)<7:break
                 self.assertLess(dist(heroes.pos(v),end),7)
@@ -765,7 +766,7 @@ class PortTest(unittest.TestCase):
                     for step in range(160):
                         prev=heroes.pos(unit)
                         advance_crew(harbor.nav,self.sim.magic,unit,end,Neighbours([unit]),
-                                     CREW["speed"][role],.05,step*.05,lambda a,b:1)
+                                     CREW["speed"][role],.05,step*.05)
                         self.assertTrue(harbor.nav.clear(prev,heroes.pos(unit)))
                         if dist(heroes.pos(unit),end)<7:break
                     self.assertLess(dist(heroes.pos(unit),end),7,(role,index))
@@ -1044,10 +1045,10 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.a["objective"],secured)
         self.a.update(wallet=41,gems=2)
         server.kill_player(self.room,self.a,self.b)
-        self.assertEqual((self.a["wallet"],self.a["gems"],self.a["objective"]),(0,0,secured))
+        self.assertEqual((self.a["wallet"],self.a["gems"],self.a["objective"]),(18,0,secured))
         self.b.update(x=x+280,y=y)
         self.act(self.b,"pickup",2)
-        self.assertEqual((self.b["wallet"],self.b["gems"]),(41+harbor.RULES["killGold"],2))
+        self.assertEqual((self.b["wallet"],self.b["gems"]),(23+harbor.RULES["killGold"],2))
         self.act(self.b,"bank")
         self.assertEqual(self.b["objective"],0)
         self.advance(5.1)
@@ -1102,9 +1103,8 @@ class PortTest(unittest.TestCase):
         for phase in ("homefade","return","islands"):self.next_phase(phase)
         self.assertEqual(sum(p["wallet"] for p in self.game.players.values()),2000)
 
-    @patch("harbor.choice",return_value="speed")
     @patch("harbor.random",return_value=0)
-    def test_hook_refund_and_last_hit_speed(self,roll,bonus):
+    def test_hook_refund_and_last_hit_speed(self,roll):
         p=self.a
         p.update(look="wick")
         heroes.reset(p)
@@ -1126,12 +1126,12 @@ class PortTest(unittest.TestCase):
 
     def test_heal_goes_to_killer_once_and_caps_at_max(self):
         for p in (self.a,self.b):p["hp"]=40
-        with patch("harbor.random",return_value=0),patch("harbor.choice",return_value="heal"):
+        with patch("harbor.random",return_value=0):
             target=self.sim.units[0]
             self.sim.hit(self.b,target,10,"a",0)
             self.sim.hit(self.a,target,target["hp"],"a",0)
             self.sim.hit(self.b,target,10,"a",0)
-            self.assertEqual((self.a["hp"],self.b["hp"]),(40+harbor.HEAL,40))
+            self.assertEqual((self.a["hp"],self.b["hp"]),(40+round(.055*heroes.cap(self.a)),40))
             self.a["hp"]=heroes.cap(self.a)-1
             self.sim.hit(self.a,self.sim.units[1],500,"a",0)
             self.assertEqual(self.a["hp"],heroes.cap(self.a))

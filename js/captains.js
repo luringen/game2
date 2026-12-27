@@ -8,7 +8,6 @@ import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
 import {tempestMaterial} from "./tempest-material.js";
-import {bladeFX,cycloneEcho} from "./wraith.js";
 import {hammerCharge} from "./reaver.js";
 import {bloodfangMaterial} from "./bloodfang-material.js";
 import {shapeHammer} from "./warhammer.js";
@@ -86,7 +85,6 @@ uniform int tempestForm;
 uniform bool stormField;
 uniform float stormRush;
 uniform float shadowform;
-uniform vec2 spectral;
 uniform float submerge;
 uniform sampler2D normalMap,metalMap;
 
@@ -379,22 +377,6 @@ void main(){
     steel+=vec3(.108,.065,.09)*edge;
     lit=mix(steel,vec3(.035,1.,.91)*(.55+.68*base.r+.28*light.y+.11*sin(5.*storm.x+rest.x*15.))+.4*glint,gem);
   }
-  if(storm.y==-4.){
-    // Animate the inlays in Thunderblade's albedo, leaving the silver filigree
-    // and leather grip lit by the normal and roughness maps.
-    float jade=smoothstep(.095,.37,base.g-base.b)*smoothstep(.20,.52,base.g);
-    float wave=.5+.5*cos(rest.z*13.-storm.x*6.2);
-    float energy=(.24+.25*wave+.34*light.y)*jade;
-    lit+=energy*vec3(.18,1.,.38)*(1.+spectral.x*.95+spectral.y*1.35)+jade*base*.18;
-    lit+=vec3(.12,.21,.23)*glint*(1.-jade)*rm.y;
-  }
-  if(storm.y==-5.){
-    float soul=smoothstep(.15,.55,base.g-base.r);
-    float eyes=smoothstep(.22,.31,rest.z)*(1.-smoothstep(.52,.61,rest.z))*
-      (1.-smoothstep(.16,.27,abs(rest.x)))*smoothstep(.12,.27,-rest.y);
-    lit+=spectral.y*vec3(.07,1.,.48)*(soul*(.39+eyes*1.8)+rim*rim*.53);
-    lit+=soul*vec3(.02,.42,.18)*(.69+.26*sin(storm.x*5.+rest.z*4.)+.4*light.y);
-  }
   if(storm.y==6.){
     float cut=max(0.,key);
     float shine=pow(max(0.,dot(N,normalize(vec3(-.29,.54,.79)))),18.);
@@ -560,7 +542,6 @@ export async function makeCaptain(hero,game){
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const ink=gl.getUniformLocation(program,"inkCharge");
   const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
-  const spectral=gl.getUniformLocation(program,"spectral");
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const surge=profile.pistol?gl.getUniformLocation(program,"surge"):null;
   const phased=gl.getUniformLocation(program,"phased");
@@ -577,7 +558,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.rogue?7:profile.wraith?(p.weapon?-4:-5):profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -608,10 +589,8 @@ export async function makeCaptain(hero,game){
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
-    const spinAge=t-(f.spinAt??-10);
-    const turn=Math.min(1,Math.max(0,spinAge/.4));
     const heading=hero==="tempest"?f.archonFacing:undefined;
-    const a=(heading??f.visualAim??f.angle)+(profile.wraith?2*Math.PI*turn*turn*(3-2*turn):0);
+    const a=heading??f.visualAim??f.angle;
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
@@ -659,7 +638,6 @@ export async function makeCaptain(hero,game){
         motion.ink=inkGlow(f,t);
         gl.uniform1f(ink,motion.ink);
       }
-      if(profile.wraith)gl.uniform2f(spectral,(f.hero?.fury||0)/100,glide);
       if(profile.pistol){
         gl.uniform1f(shadowform,glide);
         gl.uniform1f(surge,tip.cast);
@@ -688,7 +666,7 @@ export async function makeCaptain(hero,game){
       if(tide&&!f.fallen&&!black&&!depth)tide(tip.arm,a,game.calm?0:t,tip.cast);
       if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       const screen=c.getTransform();
-      const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(profile.wraith?208:156/zoom);
+      const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(156/zoom);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field);
       if(idle){
         if(!cached||cached.image.width!==size){
@@ -715,7 +693,7 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,profile.wraith?208:156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
+    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
     if(!f.echo&&!f.fallen&&!glide&&!leap&&!depth&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
       for(const boot of boots)sole(c,pose,boot,a);
     }
@@ -725,7 +703,7 @@ export async function makeCaptain(hero,game){
       f.pack.screen=[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f];
     }
     if(f.trialDepth){
-      const half=profile.wraith?104:78/zoom;
+      const half=78/zoom;
       c.drawImage(model,-half,-8-half,2*half,2*half);
       c.restore();
       return tip;
@@ -736,16 +714,8 @@ export async function makeCaptain(hero,game){
       if(black)shadowPool(c,f,t,depth,false);
       else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
     }
-    if(profile.wraith){
-      if(!game.calm)cycloneEcho(c,f,t,model);
-      bladeFX(c,f,motion,t,false,game.calm,scale);
-      c.drawImage(model,-104,-112,208,208);
-      bladeFX(c,f,motion,t,true,game.calm,scale);
-    }
-    else{
-      const half=78/zoom;
-      c.drawImage(model,-half,-8-half,2*half,2*half);
-    }
+    const half=78/zoom;
+    c.drawImage(model,-half,-8-half,2*half,2*half);
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,true);
       else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,true);

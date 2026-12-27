@@ -40,10 +40,9 @@ function paintSkills(f,details,guide){
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     const icon=glyph.cloneNode();
     icon.getContext("2d").drawImage(glyph,0,0);
-    const seconds=i>=1&&i<=3?kits[look.key].skills[i-1][4]:i===5||look.key==="rift"&&i===6?a.max:null;
+    const seconds=i>=5?a.max:null;
     title.textContent=slot.title+(seconds?" · "+seconds+"s":"");
     body.textContent=a.desc;
-    if(look.key==="rift"&&i===0)body.textContent+=". Every 3 landed swings grant Blood Aura (20% damage reduction for 5s).";
     row.append(icon,title,body);summary.append(row);
   }
 }

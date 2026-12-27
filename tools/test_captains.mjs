@@ -620,40 +620,6 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
       continue;
     }
-    if(profile.wraith){
-      const blade=parts.find(part=>part.name==="wraith-weapon");
-      assert.deepEqual(Object.keys(blade.maps).sort(),["color","metal","normal"]);
-      const f={walkX:1,gait:1,runWeight:1};
-      const rest=move({},0,0).socket;
-      for(const [attack,start,end] of [[{swordAt:0,swordSide:1},.125,.35],
-          [{swordAt:0,swordSide:-1,empowered:true},.125,.35],[{spinAt:0},.066,.324],[{curseAt:0},.1,.2]]){
-        for(let frame=0;frame<fps*.6;frame++){
-          const t=frame/fps;
-          const {pose,socket}=move({...f,...attack,stride:t*17},t,Math.PI/2);
-          assert.ok(pose.every(Number.isFinite));
-          const weapon=pose.length-16;
-          assert.ok(dist(socket,point(pose,weapon,[0,0,-.94]))>2.6);
-
-          for(const [side,sign] of [["Right",-1],["Left",1]]){
-            const wrist=index(side+"Hand");
-            for(const i of [wrist,wrist+4,wrist+8])assert.ok(Math.abs(Math.hypot(...pose.slice(i,i+3))-1)<1e-5);
-            if(t<start||t>end)continue;
-            const palm=point(pose,wrist,anchors[side+"Hand"]);
-            assert.ok(dist(palm,point(pose,weapon,[0,0,-.686-sign*.105]))<1e-5);
-          }
-        }
-      }
-      assert.ok(dist(rest,move({swordAt:0},.2,0).socket)>1.5);
-      assert.deepEqual(rest,move({swordAt:0},0,0).socket);
-      assert.ok(dist(move({swordAt:0,swordSide:1},.15,0).socket,move({swordAt:0,swordSide:-1},.15,0).socket)>3);
-      for(const age of [0,.15,1,2.95,3.125,3.25]){
-        const motion=move({...f,deathlessAt:0},age,0);
-        if(age===0||age===3.25)assert.equal(motion.hover,0);
-        else if(age<=3)assert.ok(motion.hover>.34&&motion.hover<.4);
-        else assert.ok(motion.hover>0&&motion.hover<.25);
-      }
-      continue;
-    }
   }
   console.log(hero,"OK");
 }

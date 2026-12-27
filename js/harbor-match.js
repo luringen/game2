@@ -117,24 +117,22 @@ export function harborClick(g,x,y){
 }
 
 export function harborView(g,scale){
-  const p=g.port,f=g.player,[cx,cy]=arenaCenter,k=progress(p);
-  const view=(camX,camY,s=scale)=>({camX,camY,scale:s});
+  const p=g.port,f=g.player;
+  const view=(camX,camY)=>({camX,camY,scale});
   if(p.stage){
-    const target=g.fighters.find(q=>q.id===p.champion)||
-      (mine(p,f)?.alive?f:g.fighters.find(q=>mine(p,q)?.alive))||f;
-    // Show the entire court in landscape. Track the living fighter on narrow screens.
-    const fit=Math.min(g.cssW/1300,g.cssH/trial.height);
-    const center=(v,span,w)=>w>=span?span/2:Math.max(w/2,Math.min(span-w/2,v));
-    const x=center(target.x,trial.width,g.cssW/fit);
-    const y=trial.height/2;
-    if(p.champion){
-      return view(center(target.x,trial.width,g.cssW/scale),
-        center(target.y,trial.height,g.cssH/scale),scale);
+    // During the launch the server already holds the landing coordinates.
+    // Track the same interpolated position used by liftPirate.
+    if(p.phase==="scatter"){
+      const [x,y]=g.layout[7].rules.muster[mine(p,f).port],u=ease(progress(p));
+      return view(mix(x,f.x,u),mix(y,f.y,u));
     }
-    const intro=["speech","muster","scatter"].includes(p.phase);
-    const focus=p.phase==="scatter"?ease(k):intro?0:1;
-    return view(mix(cx,x,focus),mix(cy-45,y,focus),
-      mix(Math.min(g.cssW/940,g.cssH/740),fit,focus));
+    // Let Game.view use the local player's normal campaign tracking,
+    // including aim lead, leaps, and the snap on each new life.
+    if(p.champion||(!mine(p,f)?.alive&&["last","sudden"].includes(p.phase))){
+      const target=g.fighters.find(q=>q.id===p.champion)||g.fighters.find(q=>mine(p,q)?.alive);
+      if(target)return view(target.x,target.y);
+    }
+    return null;
   }
   if(p.locked)return view(f.x,f.y-40);
   return null;
@@ -262,9 +260,9 @@ export function backpack(c,g,f){
         const x=mix(b.x,point.x,u)+(i-1)*18*arc;
         const y=mix(b.y-10,point.y,u)-(62+i*9)*arc;
         if(i===treasure){
-          const heal=b.bonus==="heal",col=heal?"#67ffa9":"#c19aff";
+          const col="#c19aff";
           flare(c,x,y,24,col);
-          label(c,heal?"+":"»",x,y,25,col);
+          label(c,"»",x,y,25,col);
           continue;
         }
         flare(c,x,y,15,gem?ice:gold);

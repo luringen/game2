@@ -1,0 +1,237 @@
+"""Live server benchmarks. Run tools/combat_lab.py [--json | --duels | --camps | --raid]."""
+import json
+import math
+import random
+import statistics
+from contextlib import ExitStack
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import heroes, harbor, server
+
+DT = .05
+COMBOS = {
+    "jarl": "esqra", "wick": "erqsa", "king": "eqsra", "ember": "qesra",
+    "rift": "eqsra", "rogue": "esraq"
+}
+
+
+def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
+        attacks=None, defender_level=None, site_index=None, group=0):
+    random.seed(23)
+    now = 4000.
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(server.time, "monotonic", lambda: now))
+        room = server.fresh_room()
+        for i, look in enumerate((key, opponent or "wick", "rift", "ember")):
+            name = str(i)
+            room["players"][name] = server.new_player(room,name,name,(0,0),look=look)
+        server._setup_match(room,"harbor",now)
+        now = room["started"]+.1
+        port, sim = room["portgame"], room["battle"]
+        port.start_forest(now)
+        p, v, *idle = room["players"].values()
+        for q in idle:
+            q["alive"] = False
+        for q, tier in [(p,level),(v,defender_level or level)]:
+            q.update(safe=0,level=tier,peak=tier,xp=heroes.CAMPAIGN["levels"][tier-1])
+            if "ranks" in q:
+                heroes.auto_train(q,order if q is p else "reqsa")
+        if opponent:
+            sim.units = []
+            x,y = harbor.CENTER
+            p.update(x=x-(160 if moving else 50),y=y)
+            v.update(x=x+(160 if moving else 50),y=y,a=math.pi)
+            targets = [v]
+        else:
+            v["alive"] = False
+            site = (harbor.CAMPS[site_index] if site_index is not None
+                    else next(c for c in harbor.CAMPS if c["kind"]==camp))
+            center = site["groups"][group]["center"]
+            targets = sim.units = [u for u in sim.units if u["camp"] is site and u["guard"]==center]
+            x,y = center
+            spot = min((pt for pt in (heroes.arcana.point(center,i*math.pi/12,115) for i in range(24))
+                        if port.walk(*pt)),key=lambda pt:sum(not server.clear_shot(room,pt,heroes.pos(u)) for u in targets))
+            p.update(x=spot[0],y=spot[1],port=site["biome"],hp=round(heroes.cap(p)*.8))
+        damage, burst, healing, cc = {}, 0, 0, 0
+        start, xp = now,p["xp"]
+        # Credit positive health changes at the point of impact, even on a tick
+        # where another hit consumes the heal before the next snapshot.
+        recover = harbor.recovery
+        def count_heal(source,stats,at):
+            nonlocal healing
+            gain = recover(source,stats,at)
+            if source is p:healing += gain
+            return gain
+        stack.enter_context(patch.object(harbor,"recovery",count_heal))
+        original = sim.hit
+
+        def record(source,target,amount,slot,a,**kw):
+            nonlocal burst
+            before = target["hp"]
+            result = original(source,target,amount,slot,a,**kw)
+            if source is p:
+                loss = max(0,before-target["hp"])
+                damage[slot] = damage.get(slot,0)+loss
+                if now-start<=1.00001:
+                    burst += loss
+            return result
+        sim.hit = record
+        for i in range(1,401):
+            alive = [u for u in targets if u["hp"]>0]
+            target = min(alive,key=lambda u:math.dist(heroes.pos(p),heroes.pos(u)))
+            dist = math.dist(heroes.pos(p),heroes.pos(target))
+            aim = heroes.arcana.angle(heroes.pos(p),heroes.pos(target))
+            if moving and max(v.get("root",0),v.get("stun_end",0))<=now and not heroes.disoriented(v,now):
+                dy = max(-14,min(14,y+105*math.sin(2.7*i*DT)-v["y"]))
+                if port.nav.clear(heroes.pos(v),(v["x"],v["y"]+dy)):v["y"]+=dy
+            if key=="rift" and dist>105 and max(p.get("root",0),p.get("stun_end",0))<=now:
+                pt=heroes.arcana.point(heroes.pos(p),aim,14)
+                if port.nav.clear(heroes.pos(p),pt):
+                    p.update(x=pt[0],y=pt[1])
+            p["a"] = aim
+            if i%2:
+                for s in attacks or COMBOS[key]:
+                    if s=="e" and key=="rogue" and p.get("double"):continue
+                    slot = "thunder" if key=="jarl" and s=="e" else s
+                    if not heroes.rank(p,slot) or p["cd"].get(slot,0)>now:continue
+                    view=(x-900,y-600,x+900,y+600,target["x"],target["y"],1)
+                    sim.cast(p,slot,aim,dist,fire_view=view)
+                    if p["cd"].get(slot,0)>now:break
+            now = start+i*DT
+            sim.tick(DT,now)
+            cc += DT*int(max(target.get("root",0),target.get("stun_end",0))>now or heroes.disoriented(target,now))
+            if not p["alive"] or all(u["hp"]<=0 for u in targets):break
+        seconds = round(now-start,2)
+        return dict(time=seconds,clear=all(u["hp"]<=0 for u in targets),burst=burst,
+                    dps=round(sum(damage.values())/seconds,1),healing=healing,cc=round(cc,2),
+                    xpMin=round((p["xp"]-xp)*60/seconds),goldMin=round(p["wallet"]*60/seconds),
+                    damage=damage,hp=p["hp"])
+
+
+def benchmark(key):
+    rows = {style:{v:run(key,v,**kwargs) for v in server.LOOKS} for style,kwargs in [
+        ("combo",{}),("strafe",dict(moving=True)),("early",dict(level=1)),
+        ("spells",dict(order="rqesa",level=8)),("behind",dict(level=5,defender_level=11))]}
+    rows["farm"] = {f"{camp}-{level}":run(key,level=level,camp=camp,attacks="a")
+                    for camp in ("small","elite","boss") for level in (1,8,15)}
+    return rows
+
+
+def duel(left,right,spacing,level):
+    """Two active fighters. Swap sides to expose tick order and starting-distance bias."""
+    random.seed(23)
+    now=4000.
+    with patch.object(server.time,"monotonic",lambda:now):
+        room=server.fresh_room()
+        for i,key in enumerate((left,right,"rift","ember")):
+            room["players"][str(i)]=server.new_player(room,str(i),key,(0,0),look=key)
+        server._setup_match(room,"harbor",now)
+        now=room["started"]+.1
+        port,sim=room["portgame"],room["battle"]
+        port.start_forest(now)
+        sim.units=[]
+        a,b,*idle=room["players"].values()
+        for p in idle:p["alive"]=False
+        x,y=harbor.CENTER
+        for p,sign in [(a,-1),(b,1)]:
+            p.update(safe=0,x=x+sign*spacing/2,y=y,level=level,peak=level,
+                     xp=heroes.CAMPAIGN["levels"][level-1])
+            heroes.auto_train(p)
+        for i in range(240):
+            for p,v in [(a,b),(b,a)]:
+                if not p["alive"] or not v["alive"]:break
+                key=p["look"]
+                d=math.dist(heroes.pos(p),heroes.pos(v))
+                aim=heroes.arcana.angle(heroes.pos(p),heroes.pos(v))
+                if heroes.channeling(p,now):
+                    p["beam_goal"]=aim
+                    continue
+                if max(p.get("root",0),p.get("stun_end",0))>now or heroes.disoriented(p,now):continue
+                if not heroes.stationary(p,now):
+                    # Close to melee or kite across the central lane using the real collision mesh.
+                    melee=key=="rift"
+                    step=14*heroes.movement(p,now)
+                    if melee and d<90:step=0
+                    if not melee and d<400:aim_step=aim+(1.95 if p is a else -1.95)
+                    else:aim_step=aim
+                    dest=heroes.arcana.point(heroes.pos(p),aim_step,step)
+                    if port.nav.clear(heroes.pos(p),dest):p.update(x=dest[0],y=dest[1])
+                p["a"]=aim
+                if i%3:continue
+                if key=="rift" and d>390 and len(p["rushes"])<2:
+                    sim.cast(p,"move",aim,d)
+                    continue
+                for s in COMBOS[key]:
+                    if s=="e" and key=="rogue" and p.get("double"):continue
+                    slot="thunder" if key=="jarl" and s=="e" else s
+                    if not heroes.rank(p,slot) or p["cd"].get(slot,0)>now:continue
+                    reach=heroes.spec(p,slot)[2]
+                    if reach and d>reach+20:continue
+                    view=(x-900,y-600,x+900,y+600,v["x"],v["y"],1)
+                    sim.cast(p,slot,aim,d,fire_view=view)
+                    if p["cd"].get(slot,0)>now:break
+            now+=DT
+            sim.tick(DT,now)
+            if not a["alive"] or not b["alive"]:break
+        return dict(winner=a["look"] if not b["alive"] else b["look"] if not a["alive"] else None,
+                    time=round((i+1)*DT,2),hp=[a["hp"],b["hp"]])
+
+
+def raid(seconds=360,seed=23):
+    """Three live bots and one idle connected player. Include the Trial and travel."""
+    random.seed(seed)
+    now=4000.
+    with patch.object(server.time,"monotonic",lambda:now):
+        room=server.fresh_room()
+        room["players"]["idle"]=server.new_player(room,"idle","idle",(0,0),look="jarl")
+        server._setup_match(room,"harbor",now)
+        port=room["portgame"]
+        snapshots=[]
+        for i in range(1,round(seconds/DT)+1):
+            now=4000.+i*DT
+            room["next_snap"]=now+5
+            server.update_match(room,DT,now)
+            if i%round(60/DT)==0 or port.finished:
+                rows=[]
+                for pid,p in room["players"].items():
+                    if pid=="idle":continue
+                    body=port.saved.get(pid,p)
+                    rows.append(dict(hero=p["look"],level=body["level"],xp=body["xp"],
+                                     bank=body["objective"],bag=body["wallet"],deaths=body["deaths"]))
+                snapshots.append(dict(at=round(i*DT,2),phase=port.phase,bots=rows))
+            if port.finished:break
+        return snapshots
+
+
+if __name__=="__main__" and "--camps" in sys.argv:
+    # Groups are separate pulls. Do not mix travel or respawns into M1 times.
+    for index,camp in enumerate(harbor.CAMPS):
+        for key in server.LOOKS:
+            rows=[run(key,site_index=index,group=i,attacks="a")
+                  for i in range(len(camp["groups"]))]
+            print(index,camp["name"],key,"clear" if all(r["clear"] for r in rows) else "incomplete",
+                  round(sum(r["time"] for r in rows),2),[r["time"] for r in rows])
+elif __name__=="__main__" and "--duels" in sys.argv:
+    for level in (5,15):
+        for spacing in (110,410):
+            matches=[duel(a,b,spacing,level) for a in server.LOOKS for b in server.LOOKS if a!=b]
+            print(level,spacing,"median",statistics.median(m["time"] for m in matches),
+                  "wins",{k:sum(r["winner"]==k for r in matches) for k in (*server.LOOKS,None)})
+elif __name__=="__main__" and "--raid" in sys.argv:
+    for row in raid(1200):print(json.dumps(row))
+elif __name__=="__main__":
+    report={key:benchmark(key) for key in server.LOOKS}
+    if "--json" in sys.argv:
+        print(json.dumps(report,indent=2))
+    else:
+        print("Seconds to kill (median) and 1s damage vs stationary targets. X = dead or unfinished.")
+        print("hero       combo strafe early spell behind burst | M1 small, elite, boss (1/8/15)")
+        for key,rows in report.items():
+            duels = [statistics.median(r["time"] if r["clear"] else 20 for r in runs.values())
+                     for style,runs in rows.items() if style!="farm"]
+            print(f"{key:9}",*(f"{t:5.2f}" for t in duels),
+                  f'{statistics.median(r["burst"] for r in rows["combo"].values()):4} |',
+                  *(f'{r["time"]:5.2f}' if r["clear"] else "    X" for r in rows["farm"].values()))

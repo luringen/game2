@@ -2,7 +2,7 @@
 in chart coordinates. The server and chart receive the same world units.
 """
 from math import atan2, hypot, dist
-from random import uniform, shuffle, choice, random
+from random import uniform, shuffle, random
 import heroes
 import json
 from pathlib import Path
@@ -88,7 +88,29 @@ def barrier(x,y,w,h,kind=None):
 
 # A post holds a mixed pair or a front line of two with two gunners behind.
 # Each quadrant has four squads and four pairs, including half the arena flank.
-HEALTH={"swabbie":55,"gunner":64}
+ECONOMY=heroes.CAMPAIGN["economy"]
+RECOVERY=heroes.CAMPAIGN["recovery"]
+LEADERS=heroes.CAMPAIGN["leaders"]
+
+def crew_stats(v):
+    base=heroes.CAMPAIGN["roles"][v["npc"]]
+    if not v.get("tier"):return base
+    return {**base,**LEADERS[v["tier"]], "attack":"salvo" if v["tier"]=="boss" else "cutlass"}
+
+def recovery(p,stats,now):
+    if not p["alive"] or p["hp"]<=0:return 0
+    cap=heroes.cap(p)
+    combat=now<p.get("pvp_until",0)
+    recent=[(t,n) for t,n in p["recovery"] if now-t<RECOVERY["window"]]
+    remaining=round(cap*RECOVERY["pvpBudget" if combat else "budget"])-sum(n for _,n in recent)
+    amount=round(cap*stats["heal"]*(RECOVERY["pvpScale"] if combat else 1))
+    gain=max(0,min(cap-p["hp"],remaining,amount))
+    if gain:
+        p["hp"]+=gain
+        recent.append((now,gain))
+    p["recovery"]=recent
+    return gain
+
 
 def inhabitants():
     for index,c in enumerate(CAMPS):
@@ -97,10 +119,15 @@ def inhabitants():
             for _ in range(group["count"]):
                 role=c["mechanics"][lane]
                 x,y=c["spawns"][lane]
-                hp=HEALTH[role]
+                # Promote the front melee at each elite post and one
+                # gunner per boss camp. Keep the existing 96 berths.
+                tier=("elite" if c["kind"]=="elite" and lane in (0,4)
+                      else "boss" if c["kind"]=="boss" and lane==1 else None)
+                stats=LEADERS.get(tier,heroes.CAMPAIGN["roles"][role])
+                hp=stats["hp"]
                 yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
                            guard=group["center"],rest_angle=group["facing"],
-                           respawn=c["respawn"],
+                           tier=tier,respawn=stats.get("respawn",c["respawn"]),
                            base=hp,hp=hp,cap=hp,a=group["facing"],wind=0,brine=0,next=0,phase=index+lane*2,
                            state="idle",spawn=0)
                 lane+=1
@@ -322,7 +349,7 @@ GATES=[line for base in BASES for line in sills(base)]
 gate_nav=Field(FOREST,nav.data["solids"]+[["cliff",*a,*b] for a,b in GATES])
 REACH,BANK_REACH=150,360
 LOOT_LIFETIME=100
-HEAL,BOOST_DURATION,BOOST_SPEED=24,6,1.2
+BOOST_DURATION,BOOST_SPEED=3,1.12
 MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
 DECK_PHASES={"muster","speech","scatter","battle","last","sudden","prize","homefade"}
 OPEN_PHASES={"islands","battle","last","sudden"}
@@ -337,6 +364,7 @@ def layout(standalone=False):
                 dict(collision=[None,trial_nav.data],rules=dict(muster=MUSTER,respawn=RESPAWN))]
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
+            leaders={u["id"]:u["tier"] for u in inhabitants() if u["tier"]},
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
             arenaCover=ARENA_COVER,collision=[nav.data,trial_nav.data],gates=GATES,portalZones=PORTAL_ZONES,
             links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
@@ -409,8 +437,9 @@ class Harbor:
 
     def revive(self,p,spot,now):
         self.move(p,spot)
+        self.room["battle"].emit("rebirth",id=p["id"],x=p["x"],y=p["y"])
         p.update(alive=True,hp=heroes.cap(p),xp_budget=heroes.cap(p),respawn_at=0,
-                 life=p.get("life",0)+1,safe=now+1.5,shield=0)
+                 life=p.get("life",0)+1,safe=now+heroes.CAMPAIGN["spawnShield"],shield=0,resolve_until=0)
 
     def clock(self,real):
         # Countdown and trial deadlines use monotonic time. The island has
@@ -444,31 +473,26 @@ class Harbor:
         # A life can be settled only once, including simultaneous AoE hits.
         if v.get("paid")==v["spawn"]:return
         v["paid"]=v["spawn"]
-        stats=heroes.CAMPAIGN["roles"][v["npc"]]
+        stats=crew_stats(v)
         before=p["xp"]
         heroes.award(self.room,p,stats["xp"])
         xp=p["xp"]-before
         home=p["port"]==v["camp"]["biome"]
         gold,gems=stats["gold"]*RULES["mobGoldScale"],stats["gems"]
-        if not home:gold=round(gold*1.5)
+        if not home:gold=round(gold*ECONOMY["away"])
         x,y=v["x"],v["y"]
         if not home and not gems and gold and random()<.08:gems=1
         p["wallet"]+=gold
         p["gems"]+=gems
-        # Resolve the original bonus roll on the killing hit, even on repeat
-        # home kills. Delayed damage must never revive a dead attacker.
-        bonus=""
-        if p["alive"] and p["hp"]>0 and (random()<.35 or not gold):
-            bonus=choice(("heal","speed"))
-            if bonus=="heal":
-                heroes.soul_heal(self.room["battle"].api.broadcast,self.room,p,HEAL,"harbor")
-            else:
-                p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
-        self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,bonus=bonus,
+        heal=recovery(p,stats,now)
+        speed=p["alive"] and p["hp"]>0 and now>=p.get("pvp_until",0) and random()<.12
+        if speed:p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
+        self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,
+                                 bonus="speed" if speed else "",heal=heal,tier=v.get("tier"),
                                  xp=xp,target=v["id"],spawn=v["spawn"])
 
     def fallen(self,p,now):
-        gold,gems=p["wallet"],p["gems"]
+        gold,gems=round(p["wallet"]*ECONOMY["lost"]),p["gems"]
         if self.boarded:return
         self.hunt.pop(p["id"],None)
         p["wallet"]-=gold
@@ -600,6 +624,7 @@ class Harbor:
         if now-self.hunt[pid]<RULES["huntHold"]:return
         p=self.players[pid]
         p["wallet"]+=RULES["huntGold"]
+        heroes.award(self.room,p,ECONOMY["huntXP"])
         self.taken=(pid,now)
         self.hunt.clear()
         self.hunt_start=None

@@ -353,8 +353,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Follow the feet while running, then face the cursor for the strike.
   const travel=lord&&d>dt*4?Math.atan2(dy/.484,dx):a;
   const focused=rogue&&f.veilCast&&time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel+.09;
-  const aim=focused?f.veilCast.a:f.look?.key==="wraith"&&time-f.spinAt<.4?f.spinAim??a:
-    f.look?.key==="wraith"&&time-f.swordAt<.26?f.swordAim:exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
+  const aim=focused?f.veilCast.a:
+    exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
     hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):travel;
   const turning=lord&&!hold?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;

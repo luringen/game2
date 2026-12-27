@@ -1,11 +1,10 @@
 import {compass} from "./compass-ring.js";
-import {dreadMark} from "./wraith.js";
 import {healthPlate} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
-import {drawRogue,drawWraith,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
+import {drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer,tempestReady} from "./graphics.js";
@@ -2497,9 +2496,9 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   const socketView=(f.look.key==="rogue"||f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
-  const grounded=f.look.key==="rogue"||f.look.key==="jarl"||f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
+  const grounded=f.look.key==="rogue"||f.look.key==="jarl"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
-  const bodyScale=f.look.key==="wraith"?profiles.wraith.bodyScale:f.look.key==="rift"?profiles.ghoststep.bodyScale:1;
+  const bodyScale=f.look.key==="rift"?profiles.ghoststep.bodyScale:1;
   const shadowScale=worldScale*bodyScale;
   contact(ctx,f.x+6*bodyScale,groundY,42*shadowScale,17*shadowScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*shadowScale,10*shadowScale,grounded?.4:.25);
@@ -2618,7 +2617,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   if(look.key==="jarl"&&!stormRenderer)tempestReady?.();
-  const tip=look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="wraith"?drawWraith(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(socketView&&look.key==="rogue"){
       const m=socketView.multiply(ctx.getTransform());
@@ -2786,14 +2785,12 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
 }
 
 function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
-  if(f.hero?.dread)dreadMark(ctx,f.x,plateY-((f.hero.shade||f.hero.blood||f.hero.deathless)?49:24),time);
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,starsY,time);
-  if(f.hero?.deathless||f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
+  if(f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
     ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
     const y=plateY-(f.stun||f.brine?35:17);
-    const text=f.hero.deathless?"DEATHLESS "+Math.max(0,f.hero.deathless-(time-f.heroAt)).toFixed(1)+"s":
-      f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
+    const text=f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
     if(f.hero.blood)ctx.fillStyle="#58f5e9";
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }
@@ -2826,7 +2823,7 @@ function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
 
 export function plateExtras(ctx,f,time,top){
   drawStatus(ctx,f,time,top,29);
-  drawSay(ctx,f,top-((f.bounty||f.stun||f.brine||f.hero?.blood||f.hero?.shade||f.hero?.dread)?48:8));
+  drawSay(ctx,f,top-((f.bounty||f.stun||f.brine||f.hero?.blood||f.hero?.shade)?48:8));
 }
 
 function wrapLines(ctx, text, maxW) {

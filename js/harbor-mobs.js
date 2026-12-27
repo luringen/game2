@@ -1,4 +1,3 @@
-import {dreadMark} from "./wraith.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {paint,crewFallbackReady,castShadow} from "./harbor-sprites.js";
 import {crewPose,newCrewActor} from "./harbor-motion.js";
@@ -98,6 +97,8 @@ export function prepareCrew(c,g,units,visible){
       actors.set(id,f=newCrewActor(u,g.time));
       f.skin=tideLook(id,role);
     }
+    const tier=g.layout[7].leaders?.[id];
+    f.height=pirates[role][0]*(tier==="boss"?1.25:tier==="elite"?1.12:1);
     crewPose(f,u,g.time,g.battleAt??g.time,g.calm,g.battle.disoriented?.includes(id));
     f.light=actorLight(g,f);
     batch.push(f);
@@ -112,14 +113,14 @@ export function prepareCrew(c,g,units,visible){
     c.globalAlpha*=Math.min(1,(1-age)*2);
     if(f.tile){
       c.save();c.globalAlpha*=.5*(1-age);
-      drawTide(c,f,pirates[f.role][0],true);
+      drawTide(c,f,f.height,true);
       c.restore();
     }
     const start=f.holdUntil>=f.fell?f.heldFrame:f.frame;
     c.save();
     if(g.time-f.hurt<effects.flash)c.filter="brightness(1.28)";
-    if(f.tile)drawTide(c,f,pirates[f.role][0]);
-    else transition(c,f,f.view*48+40+Math.floor(age*8),pirates[f.role][0],start,age*8);
+    if(f.tile)drawTide(c,f,f.height);
+    else transition(c,f,f.view*48+40+Math.floor(age*8),f.height,start,age*8);
     c.restore();
     if(g.detail&&g.time-f.hurt<.5){
       c.translate(0,-29);
@@ -156,7 +157,7 @@ function attackLight(c,f,gun,size){
   const barrel=gun&&f.tile?.model===5&&f.muzzle;
   if(barrel){
     const [x,y]=muzzle(f);
-    c.translate(x*pirates[f.role][0],y*pirates[f.role][0]);
+    c.translate(x*f.height,y*f.height);
   }else c.translate(0,-14*size);
   c.rotate(f.angle);
   if(barrel)c.translate(-25,0);
@@ -192,10 +193,10 @@ function attackLight(c,f,gun,size){
 export function inhabitant(c,unit,t,g){
   if(g.port?.stage)return;
   const [id,role,,,hp,max,a,wind,caught,slow,stun,air,i]=unit;
-  const [mid]=palettes[i],boss=role==="warden",gun=boss||role==="gunner";
-  const [height,pixels]=pirates[role];
-  const size=height/96;
+  const tier=g.layout[7].leaders?.[id],elite=tier==="elite";
+  const [mid]=palettes[i],boss=tier==="boss"||role==="warden",gun=boss||role==="gunner";
   const f=g.harborActors.get(id);
+  const height=f.height,pixels=pirates[role][1],size=height/96;
   const dizzy=g.battle.disoriented?.includes(id);
   const held=f.holdUntil>g.time&&f.heldFrame!=null;
   const index=held?f.heldFrame:f.frame;
@@ -222,7 +223,7 @@ export function inhabitant(c,unit,t,g){
     c.strokeStyle="#ffdda5";c.fillStyle="#da202567";c.lineWidth=2;
     if(boss){
       for(const angle of [-.48,-.24,0,.24,.48]){
-        c.save();c.rotate(angle);c.fillRect(22,-9,468,18);c.fillRect(22,-3,468,6);c.restore();
+        c.save();c.rotate(angle);c.fillRect(22,-9,campaign.attacks.salvo.range-22,18);c.fillRect(22,-3,campaign.attacks.salvo.range-22,6);c.restore();
       }
     }else if(gun){
       const charge=1-unit[13]/(1000*campaign.attacks.seeker.windup);
@@ -258,15 +259,14 @@ export function inhabitant(c,unit,t,g){
   if(!g.calm)attackLight(c,f,gun,size);
   if(!g.calm&&g.detail)sparks(c,f,since/.23,f.critical?"#ff8b57":gun?"#60ffed":"#ffcf76");
   if(g.port?.locked){c.restore();return}
-  const top=-size*90-(dizzy?28:0),width=boss?128:58;
-  if(g.battle.cursed?.includes(id))dreadMark(c,0,top-16,t);
+  const top=-size*90-(dizzy?28:0),width=boss?128:elite?78:58;
   if(dizzy)dizzyStars(c,0,top+20,t);
   const current=Math.min(hp,f.confirmedHp??hp);
   healthPlate(c,f,g.time,0,top,width,current,max,slow?"#92efff":wind?"#ffb260":null);
-  if(boss||stun||current<max&&!dizzy&&!g.battle.cursed?.includes(id)){
-    const name=stun?"✦ ✦ ✦":boss?g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name:String(current);
+  if(boss||elite||stun||current<max&&!dizzy&&!g.battle.cursed?.includes(id)){
+    const name=stun?"✦ ✦ ✦":boss?g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name:elite?"Elite":String(current);
     c.font="bold 14px Arial,sans-serif";c.textAlign="center";c.lineWidth=3;c.strokeStyle="#100920";
-    c.strokeText(name,0,top-7);c.fillStyle=boss||stun?"#fff0b8":"#ffffff";c.fillText(name,0,top-7);
+    c.strokeText(name,0,top-7);c.fillStyle=elite?"#edb7ff":boss||stun?"#fff0b8":"#ffffff";c.fillText(name,0,top-7);
   }
   c.restore();
 }

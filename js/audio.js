@@ -10,9 +10,27 @@ const feedbackClips={
   heavy:["strike-3",.32,.84,.35,.12,2],
   critical:["storm-bolt-2",.40,1.22,.32,.13,3],
   fallen:["latch",.48,1.28,.32,.11,3],
-  gold:["brass",.62,1.22,.18,.095,4],
-  level:[35,.85,1,.62,.45,5]
+  gold:["coin",.42,1,.18,.12,4],
+  mend:["mend",.33,1,.31,.16,4],
+  rebirth:["rebirth",.46,1,.52,.45,5],
+  level:["ascend",.52,1,.58,.45,5]
 };
+
+// Short inharmonic glass transients. Render once per audio context and reuse
+// the same priority, gain and voice budget as impact sounds.
+const transients={coin:[1730,33,26],mend:[380,490,14],rebirth:[196,510,8],ascend:[545,740,7]};
+function transient(ctx,key,length){
+  const [base,sweep,decay]=transients[key];
+  const buffer=ctx.createBuffer(1,Math.ceil(length*ctx.sampleRate),ctx.sampleRate);
+  const samples=buffer.getChannelData(0);
+  for(let i=0;i<samples.length;i++){
+    const t=i/ctx.sampleRate;
+    const phase=2*Math.PI*(base*t+sweep*(t+Math.expm1(-10*t)/10));
+    const env=Math.min(t*280,1)*Math.exp(-t*decay);
+    samples[i]=env*(.65*Math.sin(phase)+.23*Math.sin(phase*1.516)+.12*Math.sin(phase*2.71));
+  }
+  return buffer;
+}
 
 export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
@@ -453,44 +471,6 @@ export class Sfx {
     this.playEffect(look==="jarl"?"slipstream":look==="rift"?"veil-step":34);
   }
 
-  // Emerald steel: a short blade transient and a quieter E-minor overtone.
-  wraithCast(action,heavy=false){
-    const c=this.ctx;
-    if(!c)return;
-    const ring=(hz,end,duration,volume,delay=0)=>{
-      const t=c.currentTime+delay,voice=c.createOscillator();
-      voice.frequency.setValueAtTime(hz,t);
-      voice.frequency.exponentialRampToValueAtTime(end,t+duration);
-      voice.connect(envGain(c,t,duration,volume)).connect(this.master);
-      voice.start(t);voice.stop(t+duration);
-    };
-    switch(action){
-      case "hit":
-        this.thump(heavy?177:225,heavy?38:64,heavy?.29:.16,heavy?.25:.17);
-        this.brush(.095,4800,710,.25);
-        ring(1320,1318,.24,.048);ring(1976,1968,.17,.028);
-        break;
-      case "q":
-        this.brush(.22,164,2150,.21);ring(165,659,.22,.11);break;
-      case "feast":
-        ring(659,660,.34,.086);ring(987,988,.33,.06,.044);break;
-      case "s":
-        ring(392,104,.34,.13);ring(398,109,.34,.09);break;
-      case "dreadWave":
-        this.brush(.35,2380,113,.24);this.thump(135,45,.4,.18);break;
-      case "e":
-        this.brush(.21,250,2650,.22);this.brush(.23,3100,190,.27,.17);
-        ring(330,1318,.18,.082);ring(1318,165,.23,.087,.17);break;
-      case "deathless":
-        this.thump(164,34,.68,.27);this.brush(.55,155,2420,.2);
-        for(const [i,hz] of [165,247,392,659].entries())ring(hz*.65,hz,.98,.088,i*.045);
-        break;
-      case "soulReturn":
-        ring(659,330,.42,.09);ring(494,165,.51,.077,.055);
-        this.brush(.28,1170,115,.13);break;
-    }
-  }
-
   // A low D drone, glass partials and filtered noise. Schedule on the audio
   // clock so individual attacks and tails stay smooth at low frame rates.
   kingCast(action){
@@ -572,6 +552,7 @@ export class Sfx {
     const ctx=this.ctx;
     if(!ctx||ctx.state!=="running"||volume<=0)return;
     const [key,gain,rate,length,interval,priority]=feedbackClips[kind];
+    if(transients[key])this.buffers[key]??=transient(ctx,key,length);
     const buffer=this.buffers[key],now=ctx.currentTime;
     if(!buffer||now<(this.feedbackTimes.get(kind)??0))return;
     const {effects}=campaign,voices=this.feedbackVoices;
