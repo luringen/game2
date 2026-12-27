@@ -12,7 +12,7 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
       const j=Math.floor(i/step),a=rim[j],b=rim[(j+1)%rim.length],c=rim[(j+rim.length-1)%rim.length];
       const ang=i*tau/n,t=i/step-j;
       const bend=k=>t?(a[k]+b[k])*.5:.75*a[k]+.125*(b[k]+c[k]);
-      const flute=sin(3*ang+origin)*.08+.053*cos(5*ang-y);
+      const flute=sin(3*ang+origin)*.095+.069*cos(5*ang-y);
       const u=bend(0),v=bend(1),slant=.12*cos(ang+origin)+.055*sin(ang*3.+x);
       function add(k,r,f,lift){
         const scale=r+flute*(1-.39*f);
@@ -20,8 +20,8 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
           y+d*.5*(v*scale+tilt*f+.072*cos(3*ang+y)*f),
           z+h*(f+slant*f+lift*flute)]);
       }
-      add(0,1.095,0,0);add(1,1.035,.25,.37);
-      add(2,.94,.67,-.94);add(3,.74,.96,.58);add(4,.41,1.06,.22);
+      add(0,1.075,0,0);add(1,1.023,.25,.37);
+      add(2,.94,.71,-.94);add(3,.76,.98,.58);add(4,.39,1.04,.22);
     }
     const peak=[x+w*shift*.49,y+d*tilt*.49,z+h*1.09];
     // Waterline of each segment including low rocks partly below sea level.
@@ -34,16 +34,17 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
     const stone=((cap&0xfefefe)+(face&0xfefefe))>>1;
     for(let i=0;i<n;i++){
       const j=(i+1)%n;
-      const normal=(k,s)=>{
+      const normal=(k,s,nz)=>{
         const a=rings[k][i],b=rings[k][j];
         const nx=(a[0]*(1-s)+b[0]*s-x)/w,ny=(a[1]*(1-s)+b[1]*s-y)/d;
-        const nz=[.11,.16,.29,.62,1.12][k],len=Math.hypot(nx,ny,nz);
+        const len=Math.hypot(nx,ny,nz);
         return [nx/len,ny/len,nz/len];
       };
       for(let k=0;k<4;k++){
-        const a=rings[k],b=rings[k+1],f=k<2?.22:.1;
+        const a=rings[k],b=rings[k+1],f=k<2?.41:.34;
+        const bottom=[.08,.14,.31,.88][k],top=[.14,.2,.53,1.08][k];
         quad(a[i],a[j],b[j],b[i],stone,reef,[uv[k],uv[k],uv[k+1],uv[k+1]],
-          [normal(k,f),normal(k,1-f),normal(k+1,1-f),normal(k+1,f)]);
+          [normal(k,f,bottom),normal(k,1-f,bottom),normal(k+1,1-f,top),normal(k+1,f,top)]);
       }
       quad(rings[4][i],rings[4][j],peak,peak,stone,reef,[uv[4],uv[4],uv[4],uv[4]]);
     }
@@ -81,11 +82,16 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
   // where it turns down into the seams between neighbouring boulders.
   function pine(x,y,z,side){
     const p=(u,v,h)=>[x+u*side,y+v,z+h];
-    const barkTones=[0x836043,0x59422e,0x93724d,0x6a4830,0x493423,0x775538];
+    const barkTones=[0x755a41,0x594636,0x917455,0x654b36,0x473527,0x775940];
+    const unit=v=>{
+      const len=Math.hypot(...v)||1;
+      return v.map(q=>q/len);
+    };
+    const cross=([u,v,w],[l,m,h])=>[v*h-w*m,w*l-u*h,u*m-v*l];
     function wood(spine,radii,n=7){
       // Round the bends of the exposed roots and bole while leaving
       // branch attachments at the authored junctions.
-      if(n>=8){
+      if(n>=7){
         const path=spine,widths=radii;
         const smooth=(i,f)=>i===0||i===path.length-1?f(i):
           (f(i-1)+6*f(i)+f(i+1))/8;
@@ -99,25 +105,33 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
           radii.push(smooth(i,j=>widths[j]));
         }
       }
-      let prev;
+      let prev,prevN;
+      let across=[0,1,0];
       for(let j=0;j<spine.length;j++){
         const a=spine[Math.max(0,j-1)],b=spine[Math.min(spine.length-1,j+1)];
-        const yaw=Math.atan2(b[1]-a[1],b[0]-a[0]);
-        const pitch=Math.atan2(Math.hypot(b[1]-a[1],b[0]-a[0]),b[2]-a[2]);
-        const ring=Array.from({length:n},(_,i)=>{
-          const phi=tau*i/n+(n>=8?.153:.25)*j-yaw;
-          const radius=radii[j]*(i%2?.83:1.04),u=cos(phi)*radius,v=sin(phi)*radius;
-          return p(spine[j][0]+cos(yaw)*u*cos(pitch)-sin(yaw)*v,
-            spine[j][1]+sin(yaw)*u*cos(pitch)+cos(yaw)*v,spine[j][2]-u*sin(pitch));
+        // Transport the last section's axes through the bends. Recomputing
+        // yaw at every bend made the bark fold back over itself.
+        const dir=unit(b.map((v,i)=>v-a[i])),along=unit(cross(across,dir));
+        across=cross(dir,along);
+        const ns=Array.from({length:n},(_,i)=>{
+          const phi=tau*i/n+.076*j;
+          return along.map((v,k)=>(cos(phi)*v+sin(phi)*across[k])*(k?1:side));
+        });
+        const center=p(...spine[j]);
+        const ring=ns.map((normal,i)=>{
+          const radius=radii[j]*(i%2?.88:1.05);
+          return center.map((v,k)=>v+normal[k]*radius);
         });
         if(prev)for(let i=0;i<n;i++){
           const k=(i+1)%n,top=j/(spine.length-1),lo=(j-1)/(spine.length-1);
-          quad(prev[i],prev[k],ring[k],ring[i],barkTones[i%6],bark,[[0,lo],[1,lo],[1,top],[0,top]]);
+          quad(prev[i],prev[k],ring[k],ring[i],barkTones[i%6],bark,
+            [[i/n,lo],[(i+1)/n,lo],[(i+1)/n,top],[i/n,top]],
+            [prevN[i],prevN[k],ns[k],ns[i]]);
         }
-        prev=ring;
+        prev=ring;prevN=ns;
       }
     }
-    for(const [u,v,h] of [[-12,16,-9],[6,14,-12],[21,-7,-12],[-19,7,-9],[-4,-13,-6]]){
+    for(const [u,v,h] of [[-12,16,-9],[6,14,-12],[24,-7,-12],[-19,7,-9],[-4,-13,-6]]){
       wood([[3,0,9],[.25*u,.19*v,3],[.49*u,.53*v,.5],[.79*u,.7*v,-1.7],[u,v,h]],
         [3.8,3.45,2.1,1.42,.24],8);
     }
@@ -127,47 +141,55 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
       [3.9,3.6,2.78,2.15,1.82,1.19,.25],9);
     wood([[8,3,1],[9,6,.22],[11,8,-2],[10,9,-7],[8,7,-15]],[1.81,1.77,1.27,.94,.13],8);
     fern(...p(12,5,-2.81),.61,x);
-    const trunk=[[0,0,-3],[3,0,6],[4,1,11],[1,0,16],[-6,-.2,21],[-9,-2,28],[-8,-1,33],[-12,-1,39],[-14,-2,45]];
-    // The negative tag encodes the root plane. Only the upper trunk,
-    // attached limbs and their tips move in the Campaign wind shader.
+    const trunk=[[0,0,-3],[3,0,4],[-1,0,9],[-8,-1,13],[-12,-2,17],
+      [-11,-3,21],[-7,-4,25],[-1,-4,28],[-7,-5,33],[-15,-4,36],[-19,-4,40]];
+    // All the forks and sprays bend with the same world-space wind field.
     moving(-z-1);
-    wood(trunk,[6.7,5.3,4.35,3.92,3.32,2.76,2.2,1.2,.53],14);
-    function spray(u,v,h,r,phase){
-      // Low, scalloped pads, with a dark skirt and long folded fans. The
-      // leeward side reaches past each limb, leaving the elbow exposed.
-      const mid=p(u,v,h+2.6);
-      const edge=a=>p(u+r*(cos(a)-.17),v+r*.5*sin(a),h-1.6+.67*sin(a*5+phase));
-      for(let i=0;i<12;i++){
-        const a=i*tau/12,b=a+tau/12;
-        quad(mid,edge(a),edge(b),mid,0x223d26,needle);
-      }
-      for(let j=0;j<14;j++){
-        const a=j*2.4+phase,f=j<9?.77:.38;
-        const l=u+r*(cos(a)-.27)*f,m=v+r*sin(a)*.45*f;
-        const base=h+3.3-5*f*f+.8*cos(j*71);
-        const hue=[0x597721,0x36592a,0x75902e,0x50732a][j%4];
-        for(let i=-3;i<=3;i++){
-          const ang=a+i*.28,dx=cos(ang)-.37,dy=sin(ang)*.5;
-          const length=(r*.49+1.9)*(1-.041*i*i+.14*sin(23*j+i));
-          const pt=(t,w,d)=>p(l+t*length*dx-w*sin(ang),m+t*length*dy+.56*w*cos(ang),base+d);
-          const tip=pt(1,0,-2.3+.67*sin(i+phase)),rib=pt(.42,0,.26),start=pt(-.37,0,.48);
-          const tone=hue+(j<9?-0x0d1004:0x15120a);
-          quad(start,pt(.39,-.95,-.37),tip,rib,tone,needle,[[0,0],[.55,-1],[1,0],[.56,0]]);
-          quad(start,rib,tip,pt(.39,.95,-.37),tone-0x181b06,needle,[[0,0],[.56,0],[1,0],[.55,1]]);
+    wood(trunk,[6.7,5.75,4.96,4.5,4.08,3.54,3.02,2.4,1.81,1.28,.6],14);
+    // Each limb carries small clusters of folded needle fans. Their ribs
+    // and fine, uneven tips are resolved in the material at gameplay scale.
+    function spray(u,v,h,r){
+      const phase=x*.37+u;
+      for(let j=0;j<13;j++){
+        const a=j*2.4+phase,f=j<8?.81:.39;
+        const l=u+r*cos(a)*f,m=v+r*sin(a)*.37*f;
+        const base=h+1.12-2.21*f*f+.44*cos(j*71);
+        const hue=[0x919c42,0x758135,0x9ca74b,0x8a9238][j%4];
+        for(let i=-1;i<=1;i++){
+          const ang=i*.74+cos(a)*.43;
+          const len=r*(.48+.071*sin(23*j+i));
+          const pt=(t,w,d)=>p(l+len*1.25*(t*sin(ang)+w*cos(ang)),m+d+.51*w,base+.86*len*(t*cos(ang)-w*sin(ang)));
+          const foot=pt(-.32,0,-.7),rib=pt(.89,0,-.6);
+          const tone=hue+(j<8?-0x161b06:0x15120a);
+          for(const s of [-1,1]){
+            quad(foot,pt(.01,.46*s,.38),pt(.64,.62*s,.01),rib,tone,8,
+              [[0,0],[s,.07],[s,1],[0,1]]);
+          }
         }
       }
     }
-    for(const [j,u,v,h,r] of [[3,16,-3,19,9.5],[4,-18,3,20,8],[4,-13,-8,24,9],
-        [5,8,1,29,10.5],[6,-18,0,34,8],[6,-5,-4,36,9],[7,-13,-1,44,10]]){
-      const [a,b,c]=trunk[j];
-      wood([trunk[j],[a+(u-a)*.36,b+(v-b)*.42,c-1.7],[u*.83,v*.75,h-3],[u,v,h]],[2.25,1.8,1.15,.42]);
-      spray(u,v,h,r,x*.29+j);
-    }
+    // A long low branch into the wind, shorter stepped forks above it.
+    const bough=(j,path,r)=>{
+      wood([trunk[j],...path],[1.63,1.28,.94,.61,.21],7);
+      spray(...path.at(-1),r);
+    };
+    bough(5,[[-4,-3,21],[4,-3,20],[11,-3,22],[16,-4,24]],8.1);
+    bough(6,[[3,1,17],[12,1,20],[20,1,14],[30,1,16]],7.3);
+    bough(6,[[-11,-3,22],[-17,-4,24],[-20,-5,27],[-23,-5,29]],6.5);
+    bough(7,[[5,-6,30],[9,-6,29],[15,-7,29],[20,-7,31]],7.3);
+    bough(8,[[-5,1,33],[-1,2,34],[1,2,37],[5,1,38]],6.6);
+    bough(9,[[-18,1,32],[-22,0,35],[-26,1,36],[-28,1,37]],6.3);
+    spray(-19,-4,41,8.6);
+    spray(-8,-4,36,6.1);
+    spray(20,1,17,5.3);
+    spray(24,-2,25,7.8);
+    spray(-5,-6,39,7.4);
     moving(0);
   }
   function breakwater(x,y,sx,sy){
     const rim=Array.from({length:7},(_,i)=>[cos(i*tau/7),sin(i*tau/7)]);
-    for(const [u,v,w,d,h] of [[-68,13,27,24,13],[-42,14,31,26,13],[-54,9,24,29,13],[29,7,23,26,9],[42,4,21,22,9]]){
+    for(const [u,v,w,d,h] of [[-68,8,27,15,12],[-42,9,36,19,14],[-57,10,26,18,12],[29,7,23,16,9],
+        [42,4,21,18,9],[-58,17,29,15,12],[-35,16,23,14,12],[94,-16,28,21,9],[81,-10,24,19,11]]){
       ledge(x-u*sx,y+v*sy,w,d,-1,h,rim,.15,.12*sx,0x465269,0x7f887c);
     }
     fern(x+52*sx,y+sy*7,15,.84,x);

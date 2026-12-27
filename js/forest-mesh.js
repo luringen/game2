@@ -133,6 +133,9 @@ export function forestMesh(layout){
       const cap=tone([0x657e92,0x8294aa,0x71899c,0x678094]);
       const wall=tone([0x495b73,0x435877,0x50687c,0x3b566a]);
       if(face===brine&&Math.abs(x-cx)>345&&Math.abs(y-cy)>404){
+        // Clear outlying skerries from the channel without shifting
+        // the deterministic vegetation seed along the rest of the coast.
+        if(w<23&&Math.abs(y-cy)>535)return;
         return reef.ledge(x,y,w,d,z,h,rim,tilt,shift,wall,cap);
       }
       const mid=[x+shift*w*.5,y+tilt*d*.5,z+h*1.04];
@@ -392,7 +395,7 @@ export function forestMesh(layout){
       });
     }
     for(const [x,y,sx,sy] of moorings){
-      section(x-sx*30,y+sy*71,120,106,()=>{
+      section(x-sx*39,y+sy*86,155,130,()=>{
         reef.breakwater(x,y,sx,sy);
         yard.ship(x,y,sx,sy);
       });
@@ -421,8 +424,11 @@ export function forestMesh(layout){
         const atDock=u>345&&v>404,underBridge=v>525&&Math.abs(u-469)<21;
         const mooring=v>530&&u>406&&u<504;
         const h=(7+rand()*12)*(underBridge?.16:mooring?.36:quay&&u<548?.79:1);
-        section(x,y,46,atDock?82:52,()=>{
-          const cap=shelf(x,y,36+rand()*5,34+rand()*5,-1,h,true,brine);
+        const sill=atDock&&v>556&&u<540;
+        const rockX=atDock&&u>548?x-Math.sign(x-cx)*5:x;
+        const rockY=sill?y-Math.sign(y-cy)*11:y;
+        section(rockX,rockY,atDock?57:46,atDock?85:52,()=>{
+          const cap=shelf(rockX,rockY,36+rand()*5,(sill?13:34)+rand()*5,-1,h,true,brine);
           const reach=14+rand()*9,px=x+dy/d*reach,py=y-dx/d*reach;
           if(rand()<.69){
             shelf(px,py,12+rand()*9,14+rand()*9,-2,5+rand()*7,false,brine);
@@ -435,7 +441,7 @@ export function forestMesh(layout){
           const headland=atDock&&Math.abs(u-370)<2&&v>520;
           if(headland){
             const side=Math.sign(x-cx);
-            reef.pine(cap[0]+side*10,cap[1]-1,cap[2]-.7,side);
+            reef.pine(cap[0]+side*4,cap[1]-1,cap[2]-.7,side);
             reef.fern(cap[0]-5,cap[1]+6,cap[2]-.7,.91,y);
           }
           if(!clear&&Math.hypot(x-lastX,y-lastY)>38&&rand()<.84){

@@ -141,7 +141,7 @@ void main(){
 // projectile lighting and soft HDR resolve as the cabin. Only the surface
 // recipe and the outdoor key/fill balance differ.
 export const forestFragment=worldHeader+pbr+contactLight+`
-uniform sampler2D soil,grain,roots,glowCells;
+uniform sampler2D soil,grain,roots,glowCells,watchAtlas;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 uniform bool beaconVisible;
@@ -155,27 +155,42 @@ vec3 skyKey(Surface m,vec3 v,float sun){
   return light*m.ao;
 }
 
+// Mirrored sampling inside each hand-painted swatch. Leave a guard band
+// for the mip filter and use the unwrapped gradients at mirror seams.
+vec3 paint(vec2 tile,vec2 p){
+  vec2 q=1.-abs(2.*fract(.5*p)-1.);
+  return textureGrad(watchAtlas,.5*tile+.009+.482*q,.482*dFdx(p),.482*dFdy(p)).rgb;
+}
+
 // Draw through the sea cut-out of the existing ground pass. A field
 // measured from the keel and rock contours gives a continuous shoreline
 // even where neighbouring meshes intersect. Alpha goes to the HDR resolve.
 vec4 surf(float contact){
-  if(contact<.03)discard;
   vec2 q=pos.xy/court.z;
+  vec2 edgeDist=abs((pos.xy-court.xy)/court.z);
+  float cove=smoothstep(328.,399.,edgeDist.x)*smoothstep(396.,496.,edgeDist.y);
+  if(contact<.03&&cove<.01)discard;
   float phase=time*1.48+q.x*.26+q.y*.21;
   vec2 flow=vec2(.82*time,-.32*time);
   float swell=texture(grain,(q+flow)/63.).a;
   float lace=texture(grain,(q-flow*.64)/23.).a;
   float d=1.-contact+.26*(swell-.5)+.095*(lace-.5);
-  float wave=.26+.12*sin(phase)+.048*sin(phase*1.7+lace);
-  float crest=1.-smoothstep(.013,.079,abs(d-wave));
+  float wave=.138+.072*sin(phase)+.046*sin(phase*1.7+lace);
+  float crest=1.-smoothstep(.018,.101,abs(d-wave));
   float backwash=1.-smoothstep(.008,.045,abs(d-wave-.23-.08*swell));
-  float spray=smoothstep(.6,.81,lace+.12*swell);
+  float spray=smoothstep(.62,.85,lace+.12*swell)*(1.-smoothstep(.15,.55,d));
   float foam=clamp(crest*(.31+.69*smoothstep(.19,.62,lace))+
-                   backwash*.47*smoothstep(.37,.69,swell)+spray*.74,0.,1.);
+                   backwash*.39*smoothstep(.37,.69,swell)+spray*.7,0.,1.);
   float edge=smoothstep(.06,.32,contact);
-  float coverage=edge*(.36*contact+.57*foam+.09);
-  vec3 sea=mix(vec3(.003,.051,.078),vec3(.017,.24,.31),smoothstep(.07,.49,d));
-  return vec4(encodeLight(mix(sea,vec3(.47,.95,1.),foam*foam)),coverage);
+  // Two lengths of broken, slowly crossing wakes in the lee of the ship.
+  vec2 current=vec2(q.x+.86*time,q.y+.31*sin(q.x*.32+time*.6)+.87*time);
+  float ripple=texture(grain,current/vec2(126.,22.)+.044*swell).a;
+  float glint=smoothstep(.6,.9,ripple)*(.06+.86*lace);
+  float shallow=(1.-smoothstep(551.,603.,max(edgeDist.x,edgeDist.y)))*.85;
+  vec3 sea=mix(vec3(.001,.008,.015),vec3(.001,.048,.062),shallow+.14*swell);
+  sea+=vec3(.018,.083,.086)*glint+contact*vec3(.001,.032,.039);
+  float coverage=max(cove*.85,edge*(.4+.55*foam));
+  return vec4(encodeLight(mix(sea,vec3(.38,.81,.88),foam*foam*.89)),coverage);
 }
 
 void main(){
@@ -239,6 +254,18 @@ void main(){
       return;
     }
     stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
+  }else if(kind==8){
+    // Fine, tapered needles spreading outwards from the folded rib.
+    float axis=uv.x/(.53+uv.y);
+    float needle=sin(39.*axis+.83*sin(axis*47.));
+    float end=.82+.135*needle-.22*abs(uv.x)+.05*cos(axis*14.);
+    if(uv.y>end)discard;
+    float tip=smoothstep(.09,.85,uv.y);
+    color*=(.5+tip*.84)*(.96+.15*needle);
+    emit=decodeSRGB(color)*.12;
+    normal=normalize(vec3(.44*N.x,.36,.91));
+    ao=.67+.31*tip;
+    rough=.91;lampGain=.31;
   }else if(kind==11||kind==12){
     if(dot(normal,eye)<0.)normal=-normal;
     normal=normalize(normal+vec3(0.,.26,.46));
@@ -251,11 +278,6 @@ void main(){
       float leafTint=leafSample.a;
       color*=.55+.33*sky+.45*leafTint;
       ao=.64+.36*sky;
-      // The folded pine fans share the fern shader. Only these fans
-      // have a longitudinal UV with a central rib and two signed flanks.
-      float rib=abs(uv.y);
-      float vein=smoothstep(.71,.99,cos(30.*uv.x-4.*rib+leafTint*3.));
-      color*=1.+smoothstep(.14,.83,uv.x)*(.37+.17*vein-.19*rib);
       normal=normalize(normal+vec3(leafSample.rg-.5,0.)*.29);
     }
   }else if(kind==26){
@@ -286,31 +308,72 @@ void main(){
     vec2 bump=veins.rg-.5+.47*(grit.rg-.5);
     float verdigris=0.;
     if(length(abs((pos.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
-    if(kind==14){
+    if(kind==4){
+      // Rivets in the two iron wales track the hull's changing sheer.
+      if(dot(normal,eye)<0.)normal=-normal;
+      vec2 rivet=vec2(fract(uv.x/5.)-.5,uv.y<4.?uv.y-2.196:uv.y-7.068)*vec2(5.,4.);
+      float edge=1.-smoothstep(.26,.42,length(rivet));
+      vec3 brass=paint(vec2(1.),p/178.);
+      color=mix(color*(.54+.55*brass.g),brass*(1.14-.65*rivet.y),edge);
+      metal=.62;rough=.49;lampGain=.13;
+      emit=decodeSRGB(color)*(.23+.24*edge);
+    }else if(kind==5){
+      // Rope lay in local length and angle, independent of sag.
+      if(dot(normal,eye)<0.)normal=-normal;
+      float twist=6.283185*(uv.x*1.47-uv.y*3.);
+      float thread=.5+.5*cos(twist);
+      float lay=mix(.85,.28+.95*sqrt(thread),1.-smoothstep(2.,5.5,fwidth(twist)));
+      color*=lay*(.86+.18*grit.b+.12*sin(3.*twist));
+      ao=.83+.17*thread;rough=.79;lampGain=.15;
+      emit=decodeSRGB(color)*.13;
+    }else if(kind==6){
+      if(dot(normal,eye)<0.)normal=-normal;
+      vec3 plank=paint(vec2(0.),uv/vec2(39.,12.));
+      float edge=1.-smoothstep(.008,.1,fract(uv.y));
+      float border=smoothstep(6.8,10.4,abs(uv.x));
+      color*=.31+1.89*plank.r+.21*edge;
+      emit=decodeSRGB(color)*(.21-.16*border);
+      ao=(1.-.49*border)*(.65+.35*smoothstep(0.,6.,uv.y));
+      lampGain=.18;rough=.65+.22*grit.a;
+      bump*=.42;
+    }else if(kind==13){
+      if(dot(normal,eye)<0.)normal=-normal;
+      vec3 alloy=paint(vec2(1.),p/137.);
+      color*=vec3(1.,.92,.74)*(.35+1.01*alloy.r);
+      metal=.68;rough=.31+.23*alloy.b;lampGain=.13;
+      float polish=pow(max(0.,dot(normal,normalize(vec3(-.36,.71,.61)))),22.);
+      emit=decodeSRGB(color)*(.165+.34*max(normal.z,0.)+1.34*polish);
+      bump*=.36;
+    }else if(kind==14){
       // A single continuous material from dark damp foot to mossy crown.
       // Only a seaward toe catches blue light. Land-facing faces stay dry.
       if(dot(normal,eye)<0.)normal=-normal;
       float height=uv.x;
-      float moss=smoothstep(.375,.85,.59*height+.6*lush+.11*normal.z-.22);
-      vec3 lichen=mix(vec3(.087,.15,.043),vec3(.45,.54,.116),smoothstep(.36,.86,lush));
+      vec3 crag=paint(vec2(0.,1.),vec2(pos.x,pos.y-.61*pos.z)/221.);
+      float moss=smoothstep(.46,.79,.64*height+.52*lush+.11*normal.z-.23+.51*(crag.g-crag.b));
+      vec3 lichen=mix(vec3(.11,.15,.043),vec3(.51,.57,.122),smoothstep(.36,.8,lush));
       float stratum=.78+.38*smoothstep(.2,.87,height+.26*grit.a-.105);
-      color=mix(color*vec3(.81,.8,.76)*(.67+.42*veins.b)*stratum,lichen,moss*.93);
+      vec3 mineral=color*vec3(.7,.74,.72)*(.58+.35*veins.b)*stratum;
+      color=mix(mineral,lichen,moss*.88)*(.6+1.64*crag.g);
+      color=mix(color,crag,.33*height);
+      emit=decodeSRGB(color)*(.045+.28*moss*height);
       float sea=1.-textureLod(soil,pos.xy/(2.*extent.xy),3.).a;
       float wet=sea*(1.-smoothstep(.02,.49,height*mix(.49,1.,uv.y)+grit.a*.23-.13));
       color*=mix(vec3(1.),vec3(.52,.75,.91),wet);
       ao=(.42+.58*smoothstep(.02,.68,height))*(.81+.22*grit.b);
       rough=mix(.69+.19*moss+.052*veins.a,.39,wet);
-      emit=vec3(.001,.028,.045)*wet*(.32+.54*grit.a);
+      emit+=vec3(.001,.028,.045)*wet*(.32+.54*grit.a);
       bump*=.63;
     }else if(kind==10){
       if(dot(normal,eye)<0.)normal=-normal;
-      float ridge=sin(3.14159*uv.x);
-      float furrow=.5+.5*cos(uv.x*12.566+sin(uv.y*8.)+grit.a*3.);
-      color*=.62+.37*ridge+.32*furrow+.41*(veins.a-.4);
+      vec3 bark=paint(vec2(1.,0.),uv);
+      float ridge=smoothstep(.12,.65,bark.r);
+      color=mix(color,bark*.81,.38)*(.48+.82*ridge);
       color=mix(color,vec3(.21,.26,.07),.51*smoothstep(.47,.78,lush)*max(0.,normal.z));
       ao=.63+.33*ridge;
+      emit=decodeSRGB(color)*(.12+.18*ridge);
       rough=.83;
-      bump.x+=.23*cos(3.14159*uv.x)+.14*furrow;
+      bump.x+=.19*(ridge-.5);
     }else if(kind==9){
       // The deck coordinates run down the ship regardless of berth.
       // Local contact shadows pin cargo and the mainmast to the sheer.
@@ -321,7 +384,7 @@ void main(){
       float edge=1.-smoothstep(8.,65.,contact);
       float fibre=sin(uv.y*4.65+veins.a*4.+grit.a*1.8);
       ao=1.-.63*edge;
-      color*=(.89+.31*(veins.a-.4)+.05*fibre)*(1.-.27*edge);
+      color*=(.31+1.49*paint(vec2(0.),uv/51.).r+.04*fibre)*(1.-.27*edge);
       rough=.66+.16*grit.a;
       bump=vec2(.03*bump.x,.32*bump.y+.083*fibre);
       lampGain=.09;
@@ -329,12 +392,15 @@ void main(){
       // Stained broadside planking, a cool wet waterline and a satin lip.
       if(dot(normal,eye)<0.)normal=-normal;
       float fibre=sin(p.y*1.14+grit.a*3.+veins.a*4.);
-      float wet=1.-smoothstep(0.,36.,pos.z);
-      color*=vec3(.97,.98,1.03)*(.84+.083*fibre+.21*veins.b);
+      float wet=1.-smoothstep(3.,69.,pos.z);
+      float oak=paint(vec2(0.),uv/vec2(58.,9.)).r;
+      color*=vec3(.91,.93,.95)*(.48+.99*oak+.043*fibre+.12*veins.b);
+      color*=mix(.53,1.,smoothstep(.01,.065,fract(uv.y)));
+      color=mix(color,vec3(.36,.29,.12),smoothstep(.57,.78,grit.a+.25*oak)*wet);
       rough=.67+.09*grit.a-.28*wet;
       bump=vec2(.08*bump.x,.33*bump.y+.11*fibre);
       lampGain=.2;
-      emit=vec3(.001,.013,.024)*wet*(.41+grit.a);
+      emit=vec3(.001,.004,.007)*wet*(.41+grit.a)+decodeSRGB(color)*.21;
     }else if(kind==19){
       // Cast relief needs a soft fill on the camera side of the transom.
       if(dot(normal,eye)<0.)normal=-normal;
@@ -354,7 +420,9 @@ void main(){
       float split=smoothstep(.78,.97,fibre)*smoothstep(.26,.65,veins.a);
       color*=(.73+.24*fibre-.39*split+.23*grit.b)*mix(.65,1.,smoothstep(0.,39.,pos.z));
       bump+=vec2(post?1.:0.,post?0.:1.)*.14*cos(banding);
-      color*=.779+.35*grainLine.a;
+      vec3 grainTint=paint(vec2(0.),board.yx/vec2(251.,158.));
+      color*=(.32+1.45*grainTint.r)*(.89+.22*grainLine.a);
+      emit=decodeSRGB(color)*(.046+.092*max(normal.z,0.));
       lampGain=.104;
       rough=.64+.18*grit.a+.06*split;
       ao=1.-.24*split;
@@ -368,6 +436,7 @@ void main(){
     }else if(kind==18){
       if(dot(normal,eye)<0.)normal=-normal;
       color*=.76+.4*veins.b;
+      emit=decodeSRGB(color)*.19;
       metal=.6;rough=.42+.21*grit.a;lampGain=.16;
     }else if(kind==1){
       if(lampGain<1.)lampGain=.27;
@@ -419,7 +488,7 @@ void main(){
   // from the solid hull without brightening the ground beneath them.
   if(kind>=30&&kind<=31)daylight=.64+.36*daylight;
   else if(kind==10)daylight=.23+.77*daylight;
-  else if(kind==11)daylight=.32+.68*daylight;
+  else if(kind==11||kind==8)daylight=.32+.68*daylight;
   else if(kind>=33&&kind<=38)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
   if(kind==25)light+=courtLight(m,eye);

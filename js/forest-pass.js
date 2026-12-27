@@ -14,14 +14,26 @@ import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
 
 const prepared=new WeakMap(),plantSize=384;
+let watchPaint;
+async function loadWatchPaint(){
+  const image=new Image();
+  image.src="img/harbor/watch-materials.png";
+  try{await image.decode();return image}
+  catch(error){console.warn("Using unpainted watch materials",error);return null}
+}
 async function plan(layout){
   if(prepared.has(layout))return;
   const job={};
   prepared.set(layout,job);
+  const paint=watchPaint??=loadWatchPaint();
+  async function ready(data){
+    data.paint=await paint;
+    job.data=data;
+  }
   let worker;
   function fallback(){
     worker?.terminate();
-    try{job.data={mesh:forestMesh(layout),grain:slateMap()}}
+    try{ready({mesh:forestMesh(layout),grain:slateMap()})}
     catch(error){job.error=error}
   }
   try{
@@ -31,7 +43,7 @@ async function plan(layout){
     worker.onmessage=({data})=>{
       if(data.error){console.warn("Using main-thread forest bake",data.error);fallback();return}
       worker.terminate();
-      job.data=data;
+      ready(data);
     };
     worker.onerror=e=>{console.warn("Using main-thread forest bake",e.message);e.preventDefault();fallback()};
     worker.onmessageerror=fallback;
@@ -69,10 +81,10 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
     [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],[10,"causeway",array],
-    [12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
+    [11,"watchAtlas"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
-  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants}){
+  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants,paint}){
     const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
     const groves=makeGroves(gl,mesh.groves);
     gl.bindVertexArray(vao);
@@ -128,6 +140,11 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     }
     terrainAtlas(8,pavingSize,pavingLayers,paving||bakePaving());
     terrainAtlas(10,roadSize,2,road||bakeRoad());
+    create(11);
+    if(paint)gl.texImage2D(tex,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paint);
+    else gl.texImage2D(tex,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([99,78,54,255]));
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(tex);
     create(1);
     gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
     gl.generateMipmap(tex);

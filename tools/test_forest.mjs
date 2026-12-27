@@ -50,19 +50,20 @@ assert.equal(vaults,4);
 // independently of the shorter gate. Check the hulls against server land.
 const hullPoints=[],berths=new Set(),pines=new Set();
 for(const b of batches){
-  const kinds=new Set(),sails=new Set();
+  const kinds=new Set(),sails=new Set(),planks=[];
   const [cx,cy]=world.objective;
   const quadrant=[Math.sign(cx-b.x),Math.sign(cy-b.y)].join();
   for(let j=b.start;j<b.start+b.count;j+=6){
     const i=indices[j]*stride;
     const material=vertices[i+11],motion=vertices[i+12];
     kinds.add(material);
+    if(material===6)planks.push(i);
     if(motion<0){
-      assert(material===10||material===11,"Pine wind must stay on the bole and branches");
+      assert(material===10||material===8,"Pine wind must stay on the bole and branches");
       pines.add(quadrant);
     }
     if(motion>1){
-      assert([16,17,19].includes(material),"Only sail fabric, trim and heraldry may billow");
+      assert([13,16,17,19].includes(material),"Only sail fabric, trim and heraldry may billow");
       if(material===17)sails.add(motion);
     }
     if(material===29)for(const k of [0,1,2,5]){
@@ -72,6 +73,21 @@ for(const b of batches){
   }
   if(!kinds.has(29))continue;
   assert(kinds.has(17)&&kinds.has(19)&&kinds.has(3),"Missing sails, fittings or deck lamps");
+  assert([4,5,13].every(k=>kinds.has(k)),"Missing hull bands, rigging or gilt carvings");
+  assert(planks.length>=16,"Missing gangplank");
+  // The four corners of each plank share the same centreline even as
+  // its width tapers. Neither end can miss the gate or the deck opening.
+  const gate=world.cover.find(([x,y,w,,type])=>type==="base"&&w/world.scale>30&&w/world.scale<=55&&
+    Math.sign(x-cx)===Math.sign(b.x-cx)&&Math.sign(y-cy)===Math.sign(b.y-cy));
+  assert(gate,"No matching gate for berth");
+  for(const i of planks){
+    for(const [a,d] of [[0,3],[1,2]]){
+      assert(Math.abs((vertices[i+a*stride]+vertices[i+d*stride])/2-gate[0])<.01,"Gangplank off centre");
+    }
+    assert(vertices[i+stride+2]>vertices[i+2],"Gangplank dips on the way to the deck");
+  }
+  const end=planks.at(-1)+stride;
+  assert(Math.abs(vertices[end+2]/world.scale-(b.y<cy?37:31))<.25,"Gangplank misses the deck");
   assert.equal(sails.size,2,"Both the mainsail and pointed sail must move");
   berths.add(quadrant);
   for(let j=b.start;j<b.start+b.count;j++){
