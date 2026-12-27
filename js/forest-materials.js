@@ -240,6 +240,11 @@ vec3 skyKey(Surface m,vec3 v,float sun){
   return light*m.ao;
 }
 
+// The contact map includes offshore rows beyond the playable ground.
+vec2 rootContact(vec2 ground){
+  return texture(roots,ground/(court.z*vec2(textureSize(roots,0)))).rg;
+}
+
 // The wake follows actual hull and reef contours. The two water samples
 // travel in different directions. Only the broken crests reflect lanterns.
 vec4 surf(float contact){
@@ -477,7 +482,7 @@ void main(){
   }else if(kind==25){
     vec4 ground=texture(soil,uv);
     if(ground.a<.5){
-      outColor=surf(texture(roots,uv).g);
+      outColor=surf(rootContact(uv*(2.*extent.xy)).g);
       return;
     }
     stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
@@ -767,7 +772,7 @@ void main(){
   vec2 st=(ground-extent.xy)/extent.zw*.5+.5;
   if(kind<30){
     ao*=roomAO(ground);
-    vec2 foot=texture(roots,ground/(2.*extent.xy)).rg;
+    vec2 foot=rootContact(ground);
     float shadeRoot=foot.r*(kind==25?1.:1.-smoothstep(5.,65.,local.z));
     if(kind==25){
       // The wider underwater falloff must not extend AO onto the paths.

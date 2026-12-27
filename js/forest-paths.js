@@ -35,7 +35,7 @@ export const grassCamps=new Set(["black-sails","admiral-keel","blue-marauders"])
 
 export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
   const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),roots=new Path2D();
-  const sand=new Path2D(),grass=new Path2D();
+  const sand=new Path2D(),grass=new Path2D(),shortGrass=new Path2D();
   for(const [x,y,a,b,kind] of footings){
     if(kind==="base"||Math.hypot(x-cx,(y-cy)/.754)<179)continue;
     const skirt=kind==="grove"?15:kind==="ruin"?6:10;
@@ -52,6 +52,14 @@ export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
       pool(cover,x,y,a*.48,b*.47,.11*lean);
       pool(cover,x-.22*a,y+.09*b*lean,a*.26,b*.35,-.32*lean);
       pool(cover,x+.23*a,y-.08*b*lean,a*.25,b*.31,.22*lean);
+      // Let the moss beneath the long blades and tidal sand show through
+      // in curved swathes, merging into the short grass at the path edge.
+      const sx=Math.sign(x-cx),sy=Math.sign(y-cy);
+      if(sandCamps.has(id)||palmCamps.has(id)){
+        bank(shortGrass,x,y,sx,sy,[[-45,-52,14],[-27,-26,34],[4,-9,45],[28,14,30],[37,32,8]]);
+      }else if(sx<0){
+        bank(shortGrass,x,y,sx,sy,[[-47,16,12],[-12,8,35],[24,-3,44],[61,12,24],[83,7,9]]);
+      }
     }
   }
   for(const {court:[x,y]} of bases)pool(road,x,y,102,84);
@@ -94,7 +102,7 @@ export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
       draw(moss,[369,102,17],[437,79,44],[481,14,9]);
     }
   }
-  return {road,flags,moss,roots,sand,grass};
+  return {road,flags,moss,roots,sand,grass,shortGrass};
 }
 
 // The lower half of blue protects the portals. Use the upper half for
@@ -108,7 +116,12 @@ export function paintZones(c,plan,runes){
   c.fillStyle="#006800";c.fill(plan.moss);
   c.fillStyle="#00d600";c.fill(plan.flags);
   c.fillStyle="#00007f";c.fill(plan.sand);c.fill(plan.grass);
+  // Lower only blue, retaining the road and clearing channels beneath.
+  c.globalCompositeOperation="darken";
+  c.filter="blur(12px)";
+  c.fillStyle="#ffff80";c.fill(plan.shortGrass);
   c.globalCompositeOperation="source-over";
+  c.filter="blur(7px)";
   c.fillStyle="#000080";c.fill(plan.roots);
   c.filter="none";
   for(const [x,y] of runes){

@@ -120,25 +120,38 @@ def camp(i,name,kind,center,sx,sy):
     roles=FORMATIONS[kind].split()
 
     def post(a,b,vertical,slots):
-        # Slots in chart units, relative to the wall. The longer patrol
-        # axis follows the rank. Patrol radii are in server movement units.
+        # Each cluster detects players at its own post. Mirror both the
+        # post and its slots, keeping patrol radii in server units.
         groups.append(dict(center=offset(sx*a,sy*b),count=len(slots),
                            patrol=(5,11) if vertical else (11,5)))
         for along,depth in slots:
             dx,dy=(depth,along) if vertical else (along,depth)
             spawns.append(offset(sx*(a+dx),sy*(b+dy)))
 
+    pair=[(-11,-2),(11,2)]
     if kind=="small":
-        post(232,524 if sy<0 else 504,False,
-             [(-36,-10),(-13,-10),(10,-10),(33,-10),(-29,10),(-8,10),(13,10),(34,10)])
+        # Two pairs on each shoulder, opening towards the lane. The south
+        # coping projects over the back row, so keep that rank further in.
+        back=513 if sy<0 else 500
+        post(180 if sy<0 else 200,back,False,pair)
+        post(263,back,False,pair)
+        post(294,back-34,False,pair)
+        post(161,back-34,False,pair)
     elif kind=="elite":
-        post(527,216 if sy<0 else 209,True,
-             [(-40,10),(0,10),(40,10),(-20,10),(20,10),(-30,-10),(-10,-10),(10,-10),(30,-10)])
+        # Three staggered trios along the outer wall, captain in the centre.
+        trio=[(-12,6),(0,-12),(12,6)]
+        middle=217 if sy<0 else 205
+        spacing=42 if sy<0 else 44
+        post(528,middle,True,trio)
+        post(504,middle-spacing,True,trio)
+        post(504,middle+spacing,True,trio)
     else:
-        # The admiral between two gunners, raiders on the perpendicular wall.
-        # The south wall's tall arch projects over the near side of the rank.
-        post(270,334 if sy<0 else 303,False,[(-18,2),(0,-3),(18,2 if sy<0 else -3)])
-        post(325,274 if sy<0 else 264,True,[(-15,-5),(0,5),(15,-5)])
+        # The admiral and escort guard the long wall. A pair covers each
+        # of the other two walls, leaving the middle of the clearing open.
+        back=315 if sy<0 else 297
+        post(274,back,False,[(-14,2),(14,-2)])
+        post(192 if sy<0 else 207,back,False,pair)
+        post(316,258,True,pair)
         # Each half of a central flank belongs to the nearest admiral.
         # The two halves meet without exchanging IDs, loot or return points.
         post(264,20,True,[(-10,-9),(-10,9),(10,-9),(10,9)])
@@ -188,7 +201,8 @@ def quadrant(i,side,approach,names):
     # Leave room to turn from the side lane into base above the elite camp.
     # Mirror the setback at both ends of the island, including collision.
     wall(475,304,64,21)
-    wall(474,95,64,21)
+    # Mirror the setback across each side portal for equal approach routes.
+    wall(474,112,64,21)
     wall(275,361,85,19)
     wall(169,353,45,18)
     wall(130,326,31,43,"rock")

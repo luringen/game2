@@ -687,7 +687,9 @@ export function forestMesh(layout){
     }
     b.w+=7;b.h+=7;
   }
-  const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S),world);
+  // The southern berths extend past the playable chart. Include the
+  // offshore strip so the breakers follow both sides of each keel.
+  const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S)+openSea,world);
   const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
   const groves=groveInstances(foliage,S,RISE);
   return {...mesh,elevation,gates,trees,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves,courtLamps};

@@ -108,7 +108,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
         plant(banner,x+sx*29,front+8,15,32,38,sx<0);
       }
       moor(x-sy*94,y-sy*81,0,-sy,[[-5,-7,10],[1,1,9],[5,8,8]]);
-      plant(rushes,x-sx*64,y-sy*100,1,port?37:30,port?31:25,sx>0);
+      plant(rushes,x-sx*64,y+(sy<0?114:-100),1,port?37:30,port?31:25,sx>0);
       // Frame the two black-sand clearings with one tall clump by the
       // guard line and a loose pair of shorter rushes along the path.
       if(port){

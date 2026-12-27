@@ -232,7 +232,7 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
   }
 
   function ship(x,y,sx,sy){
-    const near=sy>0,off=near?85:76,deckZ=near?31:37;
+    const near=sy>0,off=near?133:76,deckZ=near?31:37;
     // The gunport, the gate and the entire gangway share local X = 0.
     // The belly rolls under near the water, with a gentler sheer amidships.
     const stations=near?
@@ -319,10 +319,28 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
     // The southern walk rises to the aft rail, then stays level all
     // the way across the deck. Posts and stringers use the same bend.
     const sill=near?southSill:0,start=sill+3,reach=near?off+16:off-28;
-    const landing=near?(off-15-start)/(reach-start):1;
+    const railAt=near?off-15.5:reach;
+    const landing=(railAt-start)/(reach-start);
     block(...pt(0,8,-1.3),35,13,3.8,tar,rail,0,.42);
     const ramp=(u,t,lift=0)=>pt(u*(near?.9+.1*t:2.18-1.18*t),
       start+t*(reach-start),2.6+(deckZ-2.4)*Math.min(t/landing,1)+lift);
+    // Break the long southern span on a pair of lantern piles. Keep a
+    // post at the ship's rail for the two hawsers, then cross the flat deck.
+    const bays=near?2*Math.round((railAt-start)/18):6;
+    const posts=near?bays+3:bays;
+    const station=j=>j<=bays?landing*j/bays:landing+(1-landing)*(j-bays)/(posts-bays);
+    if(near){
+      const [a,b,z]=ramp(0,station(bays/2));
+      block(a,b,z-2.1,32,4.2,2,cutwood,rail,0,.32);
+      for(const s of [-1,1]){
+        const u=a+s*13.7;
+        column(u,b,-1,2.24,2.06,z+5.4,0x71412a,oak,10);
+        waterlines.push(Array.from({length:10},(_,i)=>[u+2.24*cos(i*PI/5),b+2.24*sin(i*PI/5)]));
+        for(const h of [1,z-2,z+3.4])column(u,b,h,2.36,2.36,.91,strap,iron,10);
+        column(u,b,z+4.3,2.31,2.13,.46,patina,brass,10);
+        lantern(u,b,z+4.76,.19);
+      }
+    }
     const steps=Math.ceil((reach-sill)/2.3),width=near?11.2:8.67;
     for(let i=0;i<steps;i++){
       const a=i/steps,b=(i+.94)/steps,c=(i+1)/steps;
@@ -342,10 +360,9 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
       };
       span(0,landing);
       if(near)span(landing,1);
-      const posts=near?10:6;
       let prev;
       for(let j=0;j<=posts;j++){
-        const [u,v,h]=ramp(edge,j/posts);
+        const [u,v,h]=ramp(edge,station(j));
         const postTop=near?6.78:9.31;
         block(u,v,h-.83,1.81,1.81,postTop+1.74,0xa36b3f,oak,0,.29);
         block(u,v,h+.71,2.03,2.03,1.46,strap,iron,0,.22);

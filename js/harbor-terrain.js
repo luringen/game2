@@ -253,7 +253,7 @@ function plan(layout){
     ink.scale(size,size);
     const [,roots,moss,road]=scene.textures;
     const sand=preview?"#282624":surface(ink,5,222),grass=preview?"#162c1e":surface(ink,6,137);
-    for(const [key,fill] of [["moss",moss],["flags",moss],["sand",sand],["grass",grass],["road",road],["roots",roots]]){
+    for(const [key,fill] of [["moss",moss],["flags",moss],["sand",sand],["grass",grass],["shortGrass",moss],["road",road],["roots",roots]]){
       ink.fillStyle=fill;
       ink.globalAlpha=key==="moss"?.58:1;
       ink.fill(scene.pathsPlan[key]);

@@ -341,8 +341,8 @@ class PortTest(unittest.TestCase):
 
     def test_pirates_surround_target_without_alerting_adjacent_camp(self):
         camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
-        first,second,flank=camp["groups"]
-        x,y=[(a+b)/2 for a,b in zip(first["center"],second["center"])]
+        _,inner,outer,flank=camp["groups"]
+        x,y=[(a+b)/2 for a,b in zip(inner["center"],outer["center"])]
         self.a.update(x=x,y=y,safe=0,hp=1000)
         for _ in range(70):
             self.now+=.05
@@ -358,8 +358,8 @@ class PortTest(unittest.TestCase):
 
     def test_pursuit_crowd_settles_and_returns(self):
         camp=next(c for c in harbor.CAMPS if c["kind"]=="boss")
-        first,second,flank=camp["groups"]
-        x,y=[(a+b)/2 for a,b in zip(first["center"],second["center"])]
+        _,inner,outer,flank=camp["groups"]
+        x,y=[(a+b)/2 for a,b in zip(inner["center"],outer["center"])]
         crew=[v for v in self.sim.units if v["camp"] is camp and v["guard"]!=flank["center"]]
         self.assertEqual(len(crew),6)
         self.a.update(x=x,y=y,safe=0,hp=10000)
@@ -509,8 +509,11 @@ class PortTest(unittest.TestCase):
         self.assertEqual(len({v["home"] for v in guards}),108)
         for camp in harbor.CAMPS:
             groups=camp["groups"]
-            counts={"small":[8],"elite":[9],"boss":[3,3,4]}
+            counts={"small":[2,2,2,2],"elite":[3,3,3],"boss":[2,2,2,4]}
             self.assertEqual([g["count"] for g in groups],counts[camp["kind"]])
+            for i,group in enumerate(groups):
+                for other in groups[:i]:
+                    self.assertGreater(dist(group["center"],other["center"]),30*harbor.SCALE)
             for group in groups:
                 crew=[v for v in guards if v["camp"] is camp and v["guard"]==group["center"]]
                 self.assertEqual(len(crew),group["count"])
@@ -811,6 +814,16 @@ class PortTest(unittest.TestCase):
                     self.assertTrue(harbor.nav.clear(at(398,v),at(496,v)),(sx,sy,v))
                 for u in range(465,500,2):
                     self.assertTrue(harbor.nav.clear(at(u,319),at(u,456)),(sx,sy,u))
+
+    def test_side_portal_passages(self):
+        for side in (-1,1):
+            def at(x,y):
+                return harbor.offset(side*x,y)
+            for y in (-112,112):
+                self.assertFalse(harbor.walk(*at(474,y)))
+                self.assertFalse(harbor.nav.clear(at(474,y-20),at(474,y+20)))
+            for y in range(-97,98):
+                self.assertTrue(harbor.nav.clear(at(425,y),at(505,y)),(side,y))
 
     def test_north_landing_crossing(self):
         # Leave both exits from the stair apron open all the way to the

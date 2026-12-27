@@ -120,7 +120,7 @@ assert.equal(forks,4);
 // independently of the shorter gate. Check the hulls against server land.
 const hullPoints=[],berths=new Set();
 for(const b of batches){
-  const kinds=new Set(),sails=new Set(),planks=[];
+  const kinds=new Set(),sails=new Set(),planks=[],deck=[];
   const [cx,cy]=world.objective;
   const quadrant=[Math.sign(cx-b.x),Math.sign(cy-b.y)].join();
   for(let j=b.start;j<b.start+b.count;j+=6){
@@ -128,6 +128,7 @@ for(const b of batches){
     const material=vertices[i+11],motion=vertices[i+12];
     kinds.add(material);
     if(material===6)planks.push(i);
+    if(material===9)deck.push(i,i+stride,i+2*stride,i+3*stride);
     assert(motion>=0,"No old branch mesh behind a painted crown");
     if(motion>1){
       assert([13,16,17,19].includes(material),"Only sail fabric, trim and heraldry may billow");
@@ -156,8 +157,16 @@ for(const b of batches){
   const end=planks.at(-1)+stride;
   if(b.y>cy){
     const run=i=>(vertices[i+1]-RISE*baseZ(i)-gate[1])/world.scale;
-    assert(run(end)>99,"South gangplank must extend across the deck");
-    assert(planks.every(i=>run(i)<71||Math.abs(vertices[i+2]-vertices[end+2])<.01));
+    const opening=deck.filter(i=>Math.abs(vertices[i]-gate[0])<14*world.scale).map(run);
+    const first=Math.min(...opening),last=Math.max(...opening);
+    assert(first>110&&run(planks[0])<14,"South bridge must span open water from the gate");
+    assert(Math.abs(run(end)-last)<1,"South bridge must reach the far rail");
+    assert(planks.every(i=>run(i)<first||Math.abs(vertices[i+2]-vertices[end+2])<.01),
+      "Keep the crossing level on deck");
+    const spanLights=lights.filter(([x,y,z])=>Math.abs(x-gate[0])<16*world.scale&&
+      Math.abs((y-RISE*z-gate[1])/world.scale-50)<12);
+    assert.deepEqual(new Set(spanLights.map(([x])=>Math.sign(x-gate[0]))),new Set([-1,1]),
+      "A lantern on each side of the southern span");
   }
   assert(Math.abs((vertices[end+2]-baseZ(end))/world.scale-(b.y<cy?37:31))<.25,"Gangplank misses the deck");
   assert.equal(sails.size,b.y>cy?1:2,"South pennant and north sails must move");
