@@ -40,3 +40,21 @@ Följ alltid användarens senaste instruktion om publicering.
   batchning. Granska hela berörda kartan från ordinarie spelkamera.
   Bevara layout, gångbredder, kamera och spelmekanik om användaren inte
   uttryckligen beställer en sådan förändring.
+
+### Material och ljus
+
+- Följ [Dreadwakes grafikstandard](DREADWAKE_ART_DIRECTION.md) för alla
+  nya miljöassets. Stäm av mot målbilden av den nordvästra basen i
+  ordinarie spelkamera. Kontrollera även övriga baser, kust, läger,
+  portaler, vägar, trappor och arena i Campaign.
+- Bildgenerera handmålade färgtexturer och transparenta växtlager.
+  Sikta på äkta 2K och använd 4K där skillnaden syns i spel. Spara
+  originalen och ange både källans och varje materials upplösning.
+  Undvik uppskalning och enkla procedurtexturer som slutmaterial.
+- Håll skiffern neutral, vegetationen skogsgrön och havet mörkt petrol.
+  Låt lokalt lyktljus, turkos magi och kontaktskuggor forma miljön.
+  Separera sRGB-färg från linjära materialdata. Ljusberäkningen ska
+  vara linjär med en enda sRGB-kodning vid visning.
+- Jämför bilder från samma kameravy före och efter, justera och granska
+  igen. Kontrollera sömmar, mipmaps, Low och Ultra samt renderingstid.
+  Håll Campaigns tonkurva separat från övriga lägen och gränssnittet.

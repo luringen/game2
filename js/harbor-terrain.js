@@ -475,8 +475,8 @@ function effects(c,s,t,visible,g,relief=false){
     if(!visible(x,y-lift,r*1.6))continue;
     const warm=col==="#ffab50",violet=col==="#ae79fe";
     c.globalAlpha=warm?.81+.055*sin(t*4.9+x)+.035*cos(t*7.2+y):.71+.1*sin(t*1.82+x*s.S*.015);
-    if(warm&&Math.abs(x-s.center[0])>350&&Math.abs(y-s.center[1])>412)c.globalAlpha*=.71;
-    pool(c,x,y-lift,r*.91,r*.83,warm?"#ff761546":violet?"#943cff42":"#10e7fb43");
+    if(warm)c.globalAlpha*=Math.abs(x-s.center[0])>350&&Math.abs(y-s.center[1])>412?.49:.73;
+    pool(c,x,y-lift,r*.81,r*.73,warm?"#ff761546":violet?"#943cff42":"#10e7fb43");
     pool(c,x,y-lift,6,8,warm?"#ffb233a1":violet?"#cd93ff51":"#61ecee56");
     if(detail>1)for(let i=0;i<5;i++){
       const u=(t*.23+x*.75+i*.618)%1;

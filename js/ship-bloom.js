@@ -37,7 +37,17 @@ void main(){
 
 const resolve=header+outputTransform+`
 uniform highp sampler2D glow;
-uniform bool moored;
+uniform bool moored,island;
+// Neutral black point for Campaign slate. Roll off only the brightest
+// amber and cyan radiance, leaving dark pigment differences legible.
+vec3 islandGrade(vec3 light){
+  vec3 c=tone(light);
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  float toe=smoothstep(.001,.061,l);
+  vec3 balance=mix(vec3(1.015,.993,.94),vec3(1.035,1.,.965),toe);
+  return max(vec3(0.),mix(vec3(l),c,1.04-.08*smoothstep(.39,.94,l)))*
+         balance*mix(.83,1.07,toe)+vec3(.00052,.00061,.00058);
+}
 uniform int loungeQuality;
 // Scene-referred grade. Use the same soft shoulder as the deck, then
 // a split tone before the single sRGB conversion, never on the HUD.
@@ -82,8 +92,10 @@ void main(){
       vec3 detail=clamp(.24*(pixel.rgb-softness),-.009,.012);
       light=decodeLight(clamp(pixel.rgb+detail,0.,1.));
     }
-    result=vec4(display(grade(light+gain_bloom*.74*spill))*coverage,coverage);
-  }else result=vec4(display(tone(light+gain_bloom*spill))*coverage,coverage);
+  }
+  vec3 mapped=island?islandGrade(light+gain_bloom*.42*spill):
+    loungeQuality>=2?grade(light+gain_bloom*.74*spill):tone(light+gain_bloom*spill);
+  result=vec4(display(mapped)*coverage,coverage);
 }`;
 
 // The coarsest glow texel covers 2 * 2^5 scene pixels. Anchor all six
@@ -106,6 +118,7 @@ export function makeBloom(gl){
   }
   const down=program(extract),up=program(resolve);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
+  const island=gl.getUniformLocation(up,"island");
   const mooring=gl.getUniformLocation(up,"moored"),quality=gl.getUniformLocation(up,"loungeQuality");
   const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");
   const rect=gl.getUniformLocation(up,"worldRect"),fields=new Float32Array(16);
@@ -120,7 +133,7 @@ export function makeBloom(gl){
     if(mips)gl.texParameteri(tex,gl.TEXTURE_MAX_LEVEL,lastLevel);
   }
   let width=0,height=0;
-  return (x,y,spanX,spanY,moored,positions,detail=0)=>{
+  return (x,y,spanX,spanY,moored,positions,detail=0,campaign=false)=>{
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const [dx,dy,u,v]=bloomGrid(Math.round(x*w/spanX),Math.round(y*h/spanY),w,h);
     const resize=w!==width||h!==height;
@@ -156,6 +169,7 @@ export function makeBloom(gl){
       gl.uniform4fv(lenses,fields);
     }
     gl.uniform1i(mooring,moored?1:0);
+    gl.uniform1i(island,campaign?1:0);
     gl.uniform1i(quality,detail);
     gl.uniform2i(upOffset,dx,dy);
     gl.drawArrays(gl.TRIANGLES,0,3);

@@ -1,13 +1,13 @@
 import {paint,forestSheets} from "./harbor-sprites.js";
 
 export const pavingSize=1254,roadSize=2048;
-// Layers 0–4 hold the court's slate, courses, treasury and coastal ridge.
+// Court courses and coastal ridge occupy layers 0–2.
 export function forestLayer(name){
   const i=forestSheets.indexOf(name);
   if(i<0)throw Error("Unknown forest material: "+name);
-  return 5+2*i;
+  return 3+2*i;
 }
-export const pavingLayers=5+2*forestSheets.length,yardSpan=216;
+export const pavingLayers=3+2*forestSheets.length;
 // Spans in Campaign chart units at the normal gameplay zoom.
 export const cutSpan=[266,242];
 export const courtSpan=432;
@@ -149,48 +149,6 @@ export function wrapStone(rgb,n,wild){
   }
 }
 
-// Set the broad, nearly flush harbour slabs against one another. Clip
-// each stone to its neighbours' bisectors, then round the chipped corners.
-export function layYard(c){
-  let seed=739;
-  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
-  const stones=[];
-  for(let j=-5;j<=5;j++)for(let i=-4;i<=4;i++){
-    stones.push([(i+(j%2)*.44+rand()*.46)*31,(j+rand()*.5)*24]);
-  }
-  c.fillStyle="#363636";c.fillRect(-108,-108,216,216);
-  for(const [x,y] of stones){
-    let rim=[[-128,-128],[128,-128],[128,128],[-128,128]];
-    for(const [a,b] of stones){
-      const u=a-x,v=b-y,d=Math.hypot(u,v);
-      if(!d||d>81)continue;
-      const distance=([i,j])=>((i-x)*u+(j-y)*v)/d-d/2+.24;
-      const next=[];
-      for(let k=0;k<rim.length;k++){
-        const p=rim[k],q=rim[(k+1)%rim.length],m=distance(p),n=distance(q);
-        if(m<=0)next.push(p);
-        if((m<=0)!==(n<=0))next.push([p[0]+(q[0]-p[0])*m/(m-n),p[1]+(q[1]-p[1])*m/(m-n)]);
-      }
-      rim=next;
-    }
-    if(!rim.length)continue;
-    const path=new Path2D();
-    for(let i=0;i<rim.length;i++){
-      const [a,b]=rim[i],[u,v]=rim[(i+1)%rim.length];
-      const [l,t]=rim[(i+rim.length-1)%rim.length];
-      const f=.11+rand()*.16;
-      path.lineTo(a+(l-a)*f,b+(t-b)*f);
-      path.quadraticCurveTo(a,b,a+(u-a)*f,b+(v-b)*f);
-    }
-    path.closePath();
-    const grey=Math.round(134+rand()*36);
-    c.fillStyle="rgb("+grey+","+grey+","+grey+")";c.fill(path);
-    c.lineJoin="round";
-    c.strokeStyle="#c6c6c6";c.lineWidth=.87;c.stroke(path);
-    c.strokeStyle="#444444";c.lineWidth=.29;c.stroke(path);
-  }
-}
-
 function tileContext(n){
   const tile=typeof document==="undefined"?new OffscreenCanvas(n,n):document.createElement("canvas");
   tile.width=tile.height=n;
@@ -233,11 +191,11 @@ export function bakeRoad(){
 
 // Keep full colour on every painted surface. Only the matching physical
 // properties share channels (tangent slope, roughness and height for AO).
-export function wrapVerge(rgb,n){
+export function wrapVerge(rgb,n,channels=3){
   const band=Math.max(2,n>>5);
   for(const step of [4,4*n]){
     const across=step===4?n*4:4;
-    for(let row=0;row<n;row++)for(let d=0;d<band;d++)for(let k=0;k<3;k++){
+    for(let row=0;row<n;row++)for(let d=0;d<band;d++)for(let k=0;k<channels;k++){
       const a=k+row*across+step*d,b=k+row*across+step*(n-1-d);
       const delta=(rgb[b]-rgb[a])*.5*(1-d/band)**2;
       rgb[a]=Math.round(rgb[a]+delta);
@@ -249,13 +207,8 @@ export function wrapVerge(rgb,n){
 export function bakePaving(){
   const n=pavingSize,stride=n*n*4,c=tileContext(n);
   const data=new Uint8Array(pavingLayers*stride);
-  // Only the centre engraving still needs a sample of the old uncut slate.
-  paint(c,"wild-slate",0,n/2,n,n,n);
-  const face=c.getImageData(0,0,n,n).data;
-  wrapStone(face,n,true);
-  data.set(face);
   for(const name of ["ruin-rock",...forestSheets]){
-    const ridge=name==="ruin-rock",i=ridge?3:forestLayer(name);
+    const ridge=name==="ruin-rock",i=ridge?1:forestLayer(name);
     paint(c,name,0,n/2,n,n,n);
     const rgb=c.getImageData(0,0,n,n).data;
     wrapVerge(rgb,n);
@@ -265,9 +218,6 @@ export function bakePaving(){
   }
   c.translate(n/2,n/2);c.scale(n/courtSpan,n/courtSpan);
   layCourt(c);
-  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),stride);
-  c.scale(courtSpan/yardSpan,courtSpan/yardSpan);
-  layYard(c);
-  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),2*stride);
+  data.set(packRelief(c.getImageData(0,0,n,n).data,n,true),0);
   return data;
 }

@@ -1,3 +1,4 @@
+import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
 import {contactLight} from "./ship-shaders.js";
@@ -171,12 +172,13 @@ void main(){
 // projectile lighting and soft HDR resolve as the cabin. Only the surface
 // recipe and the outdoor key/fill balance differ.
 export const forestFragment=worldHeader+pbr+contactLight+`
-uniform sampler2D soil,grain,roots,glowCells,watchAtlas,faultstone;
+uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 uniform bool beaconVisible;
 uniform vec4 flashHeight;
 in float footing;
+${coastPaint}
 ${jadeFloor}
 ${tidalSurface}
 // Shots and ground FX already use projected chart XY. Reconstruct the
@@ -193,50 +195,51 @@ vec3 courtFlash(Surface m,vec3 eye){
   return light;
 }
 vec3 skyKey(Surface m,vec3 v,float sun){
-  vec3 light=indirect(m,v)*vec3(.13,.19,.19);
-  light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.29,2.12,1.59))*(.08+.92*sun);
-  light+=direct(m,v,normalize(vec3(.44,.77,.34)),vec3(.26,.45,.48));
-  light+=direct(m,v,normalize(vec3(-.76,.62,.08)),vec3(.18,.31,.38));
+  vec3 light=indirect(m,v)*vec3(.16,.18,.145);
+  light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.37,2.15,1.85))*(.08+.92*sun);
+  light+=direct(m,v,normalize(vec3(.44,.77,.34)),vec3(.34,.398,.395));
+  light+=direct(m,v,normalize(vec3(-.76,.62,.08)),vec3(.22,.28,.29));
   return light*m.ao;
 }
 
-// Mirrored sampling inside each hand-painted swatch. Leave a guard band
-// for the mip filter and use the unwrapped gradients at mirror seams.
-vec3 paint(vec2 tile,vec2 p){
-  vec2 q=1.-abs(2.*fract(.5*p)-1.);
-  return textureGrad(watchAtlas,.5*tile+.009+.482*q,.482*dFdx(p),.482*dFdy(p)).rgb;
-}
-
-// Draw through the sea cut-out of the existing ground pass. A field
-// measured from the keel and rock contours gives a continuous shoreline
-// even where neighbouring meshes intersect. Alpha goes to the HDR resolve.
+// The wake follows actual hull and reef contours. The two water samples
+// travel in different directions. Only the broken crests reflect lanterns.
 vec4 surf(float contact){
   vec2 bed=pos.xy-vec2(0.,rise*pos.z);
   vec2 q=bed/court.z;
-  vec2 edgeDist=abs((bed-court.xy)/court.z);
-  float cove=smoothstep(328.,399.,edgeDist.x)*smoothstep(396.,496.,edgeDist.y);
-  if(contact<.03&&cove<.01)discard;
-  float phase=time*1.48+q.x*.26+q.y*.21;
-  vec2 flow=vec2(.82*time,-.32*time);
-  float swell=texture(grain,(q+flow)/63.).a;
-  float lace=texture(grain,(q-flow*.64)/23.).a;
-  float d=1.-contact+.26*(swell-.5)+.095*(lace-.5);
-  float wave=.138+.072*sin(phase)+.046*sin(phase*1.7+lace);
-  float crest=1.-smoothstep(.018,.101,abs(d-wave));
-  float backwash=1.-smoothstep(.008,.045,abs(d-wave-.23-.08*swell));
-  float spray=smoothstep(.62,.85,lace+.12*swell)*(1.-smoothstep(.15,.55,d));
-  float foam=clamp(crest*(.31+.69*smoothstep(.19,.62,lace))+
-                   backwash*.39*smoothstep(.37,.69,swell)+spray*.7,0.,1.);
-  float edge=smoothstep(.06,.32,contact);
-  // Two lengths of broken, slowly crossing wakes in the lee of the ship.
-  vec2 current=vec2(q.x+.86*time,q.y+.31*sin(q.x*.32+time*.6)+.87*time);
-  float ripple=texture(grain,current/vec2(126.,22.)+.044*swell).a;
-  float glint=smoothstep(.6,.9,ripple)*(.06+.86*lace);
-  float shallow=(1.-smoothstep(551.,603.,max(edgeDist.x,edgeDist.y)))*.85;
-  vec3 sea=mix(vec3(.001,.008,.015),vec3(.001,.048,.062),shallow+.14*swell);
-  sea+=vec3(.018,.083,.086)*glint+contact*vec3(.001,.032,.039);
-  float coverage=max(cove*.85,edge*(.4+.55*foam));
-  return vec4(encodeLight(mix(sea,vec3(.38,.81,.88),foam*foam*.89)),coverage);
+  vec2 flow=vec2(1.03,-.28)*time;
+  vec2 shear=vec2(1.7*sin(q.y*.11+time*.33),.82*sin(q.x*.096+time*.27));
+  vec2 st=(q+flow+shear)/vec2(107.,58.);
+  vec4 swell=wearAt(seaID,st);
+  vec2 offset=reliefAt(swell)*1.12;
+  vec3 waves=dye(seaID,st+.012*offset);
+  vec3 chop=dye(seaID,(q-flow*.77+offset-shear)/vec2(-62.,37.));
+  float peak=.71*waves.g+.48*chop.g;
+  vec3 sea=mix(vec3(.0006,.0065,.012),vec3(.001,.027,.036),smoothstep(.085,.42,peak));
+  sea+=.26*decodeSRGB(waves*.61+chop*.39)*vec3(.42,.91,.72);
+  if(contact>.01){
+    float lace=trimAt(foamID,(q-flow*.59+offset)/19.).g;
+    float wave=.13+.067*sin(time*1.41+q.x*.42+q.y*.38);
+    float d=1.-contact+.39*(peak-.25)+.12*(lace-.45);
+    float crest=1.-smoothstep(.02,.158,abs(d-wave));
+    float foam=crest*(.21+.53*lace)+lace*(1.-smoothstep(.05,.52,d))*.69;
+    sea+=vec3(.001,.015,.017)*contact;
+    sea=mix(sea,vec3(.44,.74,.72),min(.91,foam*foam));
+  }
+  // Project the harbour lamps into short gold trails. Broaden the
+  // reflection in the distance and break it up across travelling ripples.
+  if(peak>.18){
+    uvec4 ids=texelFetch(cells,clamp(ivec2((pos.xy+2048.)/96.),ivec2(0),textureSize(cells,0)-1),0);
+    for(int j=0;j<4;j++){
+      int i=int(ids[j])-1;if(i<0)break;
+      vec2 d=(pos.xy-lights[i].xy)/court.z;
+      d.x+=offset.x*4.+sin(q.y*3.+time)*1.4;
+      float falloff=max(0.,1.-dot(d*d,vec2(.007,.00038)));
+      sea+=vec3(.64,.28,.044)*falloff*falloff*smoothstep(.18,.49,peak);
+    }
+  }
+  float edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+  return vec4(encodeLight(sea),smoothstep(.0,.015,edge));
 }
 
 void main(){
@@ -257,19 +260,22 @@ void main(){
   }else if(kind==${gate.bronze}||kind==${gate.stone}||kind==${gate.glass}){
     if(dot(normal,eye)<0.)normal=-normal;
     vec2 p=abs(normal.z)>.65?pos.xy:vec2(abs(normal.x)>.7?pos.y:pos.x,-pos.z);
-    vec4 wear=texture(causeway,vec3(p/576.,0.));
+    bool bronze=kind==${gate.bronze};
+    vec2 sampleUV=p/(bronze?142.:303.);
+    vec4 wear=wearAt(bronze?brassID:slateID,sampleUV);
     vec4 veins=texture(grain,p/127.);
-    color*=.49+1.12*wear.g+.19*veins.b;
-    normal=normalize(normal+vec3(veins.rg-.5,0.)*.29);
-    rough=.83;
-    if(kind==${gate.bronze}){
-      rough=.52;metal=.59;
+    vec3 surface=bronze?trimAt(brassID,sampleUV):dye(slateID,sampleUV);
+    color*=bronze?.56+.62*surface.r:.41+2.06*surface.g;
+    normal=normalize(normal+vec3(reliefAt(wear),0.)*.47);
+    rough=wear.b;ao=wear.a;
+    if(bronze){
+      metal=.65;
       color=mix(color,vec3(.16,.29,.26),.45*smoothstep(.59,.87,veins.a));
       emit=color*vec3(.125,.098,.064);
     }else if(kind==${gate.glass}){
       emit=vec3(.015,.72,.69)*(.71+.12*sin(tideState.x*1.34)+tideState.y);
     }else{
-      color*=.89+.31*(veins.a-.4);
+      color=mix(color,vec3(dot(color,vec3(.28,.59,.13))),.62)*(.92+.26*(veins.a-.4));
       color=mix(color,vec3(.18,.28,.13),.77*smoothstep(.55,.84,veins.a)*max(0.,normal.z));
       lampGain=.68;
     }
@@ -280,9 +286,12 @@ void main(){
     ao=mix(.42,1.,smoothstep(0.,.49,uv.y));
     rough=.89;
     if(kind<=31||kind==44||kind==45){
-      float sky=smoothstep(.13,.86,uv.y);
-      color*=mix(vec3(.74,.87,.90),vec3(1.19,1.24,1.13),sky);
-      ao=.69+.31*sky;
+      float sky=smoothstep(.04,.77,uv.y);
+      color*=mix(vec3(.78,.89,.82),vec3(1.21,1.24,1.02),sky);
+      vec2 fold=vec2(dFdx(leaf.g),dFdy(leaf.g));
+      normal=normalize(normal+vec3(-fold.x,0.,fold.y)*.53);
+      ao=.74+.26*sky;
+      emit=decodeSRGB(color)*(.074+.086*sky);
       rough=.83;
       lampGain=.49;
     }else if(kind>=46){
@@ -304,6 +313,12 @@ void main(){
     }else if(kind>=33&&kind<=38){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
+      if(kind==34||kind==35){
+        normal=normalize(normal+vec3(-dFdx(leaf.g),0.,dFdy(leaf.g))*.74);
+        color*=kind==34?vec3(.92,.91,.86):vec3(1.05,1.12,1.);
+        lampGain=.49;
+        emit=decodeSRGB(color)*.104;
+      }
       // Only the turquoise caps emit light. Stems and surrounding leaves
       // retain their shaded side under the trees.
       if(kind==37){
@@ -331,7 +346,8 @@ void main(){
     float end=.82+.135*needle-.22*abs(uv.x)+.05*cos(axis*14.);
     if(uv.y>end)discard;
     float tip=smoothstep(.09,.85,uv.y);
-    color*=(.5+tip*.84)*(.96+.15*needle);
+    vec3 tuft=texture(plants,vec3(.5+.32*uv.x,.85-.63*uv.y,0.)).rgb;
+    color*=(.34+tip*.76)*(.65+.88*tuft.g+.065*needle)*vec3(.81,.98,.79);
     emit=decodeSRGB(color)*.12;
     normal=normalize(vec3(.44*N.x,.36,.91));
     ao=.67+.31*tip;
@@ -346,7 +362,8 @@ void main(){
       float sky=smoothstep(.06,.9,normal.z);
       vec4 leafSample=texture(grain,pos.xy/111.);
       float leafTint=leafSample.a;
-      color*=.55+.33*sky+.45*leafTint;
+      color*=.56+.31*sky+.39*leafTint;
+      emit=decodeSRGB(color)*(.059+.108*sky);
       ao=.64+.36*sky;
       normal=normalize(normal+vec3(leafSample.rg-.5,0.)*.29);
     }
@@ -359,7 +376,7 @@ void main(){
     float h=uv.y+.05*sin(1.34*t);
     float x=uv.x-.5-.095*h*sin(t+5.*h);
     float fire=1.-smoothstep(.04,.44,abs(x)+.33*h*h);
-    emit=mix(vec3(1.65,.31,.033),vec3(13.,6.7,1.28),fire)*(.96+.04*sin(t));
+    emit=mix(vec3(1.6,.38,.013),vec3(10.,5.2,.69),fire)*(.96+.04*sin(t));
   }else if(kind==24||kind==27){
     float pulse=.91+.09*sin(1.82*time+pos.x*.015);
     vec3 glyph=kind==27?vec3(.62,.094,1.63):vec3(.038,1.52,1.33);
@@ -376,14 +393,15 @@ void main(){
     vec4 grit=texture(grain,p/151.);
     float lush=.67*veins.a+.33*grit.a;
     vec2 bump=veins.rg-.5+.47*(grit.rg-.5);
-    float verdigris=0.;
+    vec4 finish=vec4(.5,.5,.75,1.);
     if(length(abs((local.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
     if(kind==4){
       // Rivets in the two iron wales track the hull's changing sheer.
       if(dot(normal,eye)<0.)normal=-normal;
       vec2 rivet=vec2(fract(uv.x/5.)-.5,uv.y<4.?uv.y-2.196:uv.y-7.068)*vec2(5.,4.);
       float edge=1.-smoothstep(.26,.42,length(rivet));
-      vec3 brass=paint(vec2(1.),p/178.);
+      vec3 brass=trimAt(brassID,p/178.);
+      finish=wearAt(brassID,p/178.);
       color=mix(color*(.54+.55*brass.g),brass*(1.14-.65*rivet.y),edge);
       metal=.62;rough=.49;lampGain=.13;
       emit=decodeSRGB(color)*(.23+.24*edge);
@@ -393,40 +411,50 @@ void main(){
       float twist=6.283185*(uv.x*1.47-uv.y*3.);
       float thread=.5+.5*cos(twist);
       float lay=mix(.85,.28+.95*sqrt(thread),1.-smoothstep(2.,5.5,fwidth(twist)));
-      color*=lay*(.86+.18*grit.b+.12*sin(3.*twist));
+      vec2 hemp=vec2(uv.y*.125+.19,uv.x*.065);
+      finish=wearAt(hempID,hemp);
+      color*=mix(1.02,lay,.65)*(.91+.63*trimAt(hempID,hemp).g);
       ao=.83+.17*thread;rough=.79;lampGain=.15;
-      emit=decodeSRGB(color)*.13;
+      emit=decodeSRGB(color)*.21;
     }else if(kind==6){
       if(dot(normal,eye)<0.)normal=-normal;
-      vec3 plank=paint(vec2(0.),uv/vec2(39.,12.));
+      vec2 plankUV=vec2(uv.x/43.+.18,uv.y/8.);
+      vec3 plank=dye(oakID,plankUV);
+      finish=wearAt(oakID,plankUV);
       float edge=1.-smoothstep(.008,.1,fract(uv.y));
       float border=smoothstep(6.8,10.4,abs(uv.x));
-      color*=.31+1.89*plank.r+.21*edge;
+      color*=(.27+1.94*plank.r+.12*edge)*vec3(1.08,1.03,.96);
       emit=decodeSRGB(color)*(.21-.16*border);
       ao=(1.-.49*border)*(.65+.35*smoothstep(0.,6.,uv.y));
-      lampGain=.18;rough=.65+.22*grit.a;
+      lampGain=.27;rough=.55+.19*grit.a;
       bump*=.42;
     }else if(kind==13){
       if(dot(normal,eye)<0.)normal=-normal;
-      vec3 alloy=paint(vec2(1.),p/137.);
-      color*=vec3(1.,.92,.74)*(.35+1.01*alloy.r);
+      vec3 alloy=trimAt(brassID,p/137.);
+      finish=wearAt(brassID,p/137.);
+      color*=vec3(1.09,.995,.77)*(.51+.74*alloy.r);
       metal=.68;rough=.31+.23*alloy.b;lampGain=.13;
-      float polish=pow(max(0.,dot(normal,normalize(vec3(-.36,.71,.61)))),22.);
-      emit=decodeSRGB(color)*(.165+.34*max(normal.z,0.)+1.34*polish);
+      vec3 polishAxis=normalize(vec3(-.32,.81,.56));
+      float polish=pow(max(0.,dot(normal,polishAxis)),18.);
+      float lip=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+      color*=.87+.28*alloy.r;
+      emit=decodeSRGB(color)*(.17+.49*max(normal.z,0.)+1.31*polish+.28*lip);
       bump*=.36;
     }else if(kind==14){
       // A single continuous material from dark damp foot to mossy crown.
       // Only a seaward toe catches blue light. Land-facing faces stay dry.
       if(dot(normal,eye)<0.)normal=-normal;
       float height=uv.x;
-      vec3 crag=paint(vec2(0.,1.),vec2(local.x,local.y-.61*local.z)/221.);
-      float moss=smoothstep(.46,.79,.64*height+.52*lush+.11*normal.z-.23+.51*(crag.g-crag.b));
-      vec3 lichen=mix(vec3(.11,.15,.043),vec3(.51,.57,.122),smoothstep(.36,.8,lush));
-      float stratum=.78+.38*smoothstep(.2,.87,height+.26*grit.a-.105);
-      vec3 mineral=color*vec3(.7,.74,.72)*(.58+.35*veins.b)*stratum;
-      color=mix(mineral,lichen,moss*.88)*(.6+1.64*crag.g);
-      color=mix(color,crag,.33*height);
-      emit=decodeSRGB(color)*(.045+.28*moss*height);
+      vec2 rockUV=vec2(local.x-.36*local.z,local.y-.82*local.z)/249.;
+      vec3 crag=dye(cliffID,rockUV);
+      finish=wearAt(cliffID,rockUV);
+      vec3 mossPaint=dye(mossID,rockUV*.84);
+      float moss=smoothstep(.54,.77,.48*height+.35*lush+.14*normal.z+.86*(mossPaint.g-.24));
+      vec3 mineral=mix(color,vec3(dot(color,vec3(.3,.55,.15))),.84);
+      mineral*=(.19+2.32*crag.g)*(.70+.29*height);
+      vec3 lichen=mossPaint*vec3(1.52,1.28,.92);
+      color=mix(mineral,lichen,.86*moss);
+      emit=decodeSRGB(color)*(.069+.16*moss*height);
       float sea=1.-textureLod(soil,local.xy/(2.*extent.xy),3.).a;
       float wet=sea*(1.-smoothstep(.02,.49,height*mix(.49,1.,uv.y)+grit.a*.23-.13));
       color*=mix(vec3(1.),vec3(.52,.75,.91),wet);
@@ -436,13 +464,15 @@ void main(){
       bump*=.63;
     }else if(kind==10){
       if(dot(normal,eye)<0.)normal=-normal;
-      vec3 bark=paint(vec2(1.,0.),uv);
-      float ridge=smoothstep(.12,.65,bark.r);
-      color=mix(color,bark*.77,.43)*(.52+.55*ridge);
+      vec2 fibre=vec2(uv.y,uv.x+.019*sin(uv.y*13.));
+      vec3 bark=dye(tarID,fibre);
+      finish=wearAt(tarID,fibre);
+      float ridge=smoothstep(.07,.25,bark.r);
+      color=mix(color,bark*1.77,.33)*(.71+.74*ridge);
       float patina=smoothstep(.39,.73,lush+.15*normal.z)*(1.-smoothstep(70.,175.,local.z));
       color=mix(color,vec3(.21,.265,.094),.65*patina);
-      ao=.63+.33*ridge;
-      emit=decodeSRGB(color)*(.09+.11*ridge);
+      ao=.80+.18*ridge;
+      emit=decodeSRGB(color)*(.12+.18*ridge);
       rough=.83;
       bump.x+=.19*(ridge-.5);
     }else if(kind==9){
@@ -455,7 +485,9 @@ void main(){
       float edge=1.-smoothstep(8.,65.,contact);
       float fibre=sin(uv.y*4.65+veins.a*4.+grit.a*1.8);
       ao=1.-.63*edge;
-      color*=(.31+1.49*paint(vec2(0.),uv/51.).r+.04*fibre)*(1.-.27*edge);
+      vec2 deckUV=uv/vec2(69.,34.);
+      finish=wearAt(oakID,deckUV);
+      color*=(.49+1.45*dye(oakID,deckUV).r+.04*fibre)*(1.-.27*edge);
       rough=.66+.16*grit.a;
       bump=vec2(.03*bump.x,.32*bump.y+.083*fibre);
       lampGain=.09;
@@ -464,10 +496,12 @@ void main(){
       if(dot(normal,eye)<0.)normal=-normal;
       float fibre=sin(p.y*1.14+grit.a*3.+veins.a*4.);
       float wet=1.-smoothstep(3.,69.,local.z);
-      float oak=paint(vec2(0.),uv/vec2(58.,9.)).r;
-      color*=vec3(.91,.93,.95)*(.48+.99*oak+.043*fibre+.12*veins.b);
-      color*=mix(.53,1.,smoothstep(.01,.065,fract(uv.y)));
-      color=mix(color,vec3(.36,.29,.12),smoothstep(.57,.78,grit.a+.25*oak)*wet);
+      vec2 broadside=uv/vec2(62.,6.);
+      float oak=dye(tarID,broadside).r;
+      finish=wearAt(tarID,broadside);
+      color*=vec3(1.08,.88,.69)*(.21+5.45*oak+.038*fibre+.12*veins.b);
+      color*=mix(.47,1.,smoothstep(.01,.079,fract(uv.y)));
+      color=mix(color,vec3(.21,.16,.09),smoothstep(.65,.97,grit.a+.27*oak)*wet);
       rough=.67+.09*grit.a-.28*wet;
       bump=vec2(.08*bump.x,.33*bump.y+.11*fibre);
       lampGain=.2;
@@ -476,34 +510,29 @@ void main(){
       // Cast relief needs a soft fill on the camera side of the transom.
       if(dot(normal,eye)<0.)normal=-normal;
       rough=.36+.19*veins.a;metal=.68;lampGain=.14;
-      color*=.81+.38*veins.b;
+      finish=wearAt(brassID,p/135.);
+      color*=(.54+.79*trimAt(brassID,p/135.).r)*vec3(1.07,1.,.88);
       emit=decodeSRGB(color)*(.12+.18*max(normal.z,0.));
     }else if(kind==15||kind==16){
       if(dot(normal,eye)<0.)normal=-normal;
-      // Plank fibres run along the rails, vertically on uprights and
-      // around the end grain on the exposed heads of mooring piles.
+      // Turn the wood grain lengthwise on horizontal rails and upright posts.
       bool post=kind==15;
       vec2 board=post?vec2(p.x,p.y):vec2(p.y,p.x);
-      vec4 grainLine=texture(grain,board/vec2(79.,457.));
-      float knot=veins.a-.5;
-      float banding=board.x*.67+2.7*knot+grit.a*.83+grainLine.a*.96;
-      float fibre=.5+.5*sin(banding+1.26*sin(banding*.62));
-      float split=smoothstep(.78,.97,fibre)*smoothstep(.26,.65,veins.a);
-      color*=(.73+.24*fibre-.39*split+.23*grit.b)*mix(.65,1.,smoothstep(0.,39.,local.z));
-      bump+=vec2(post?1.:0.,post?0.:1.)*.14*cos(banding);
-      vec3 grainTint=paint(vec2(0.),board.yx/vec2(251.,158.));
-      color*=(.32+1.45*grainTint.r)*(.89+.22*grainLine.a);
-      emit=decodeSRGB(color)*(.046+.092*max(normal.z,0.));
-      lampGain=.104;
-      rough=.64+.18*grit.a+.06*split;
-      ao=1.-.24*split;
-      bump*=.65;
+      vec2 woodUV=board.yx/vec2(271.,118.);
+      finish=wearAt(tarID,woodUV);
+      vec3 wood=dye(tarID,woodUV);
+      color*=vec3(.96,.95,.93)*(.31+4.*wood.r)*mix(.69,1.,smoothstep(0.,39.,local.z));
+      emit=decodeSRGB(color)*(.082+.082*max(normal.z,0.));
+      lampGain=.097;
+      rough=finish.b;
+      bump*=.34;
     }else if(kind==17){
       if(dot(normal,eye)<0.)normal=-normal;
-      color*=.87+.34*grit.b;
-      emit=color*vec3(.007,.062,.042);
-      color*=.99+.075*sin(local.x*.144+2.2*veins.a+local.z*.041);
-      rough=.94;lampGain=.25;
+      vec2 weave=p/152.;
+      finish=wearAt(clothID,weave);
+      color*=.58+1.78*trimAt(clothID,weave).g;
+      emit=decodeSRGB(color)*vec3(.17,.32,.28);
+      rough=finish.b;lampGain=.25;
     }else if(kind==18){
       if(dot(normal,eye)<0.)normal=-normal;
       color*=.76+.4*veins.b;
@@ -511,34 +540,41 @@ void main(){
       metal=.6;rough=.42+.21*grit.a;lampGain=.16;
     }else if(kind==1){
       if(lampGain<1.)lampGain=.27;
-      metal=.81;rough=.32;
+      finish=wearAt(brassID,p/128.);
+      color*=.39+.81*trimAt(brassID,p/128.).r;
+      metal=.76;rough=.34;
     }else if(kind==2){
-      rough=.83;
+      finish=wearAt(tarID,p/192.);
+      color*=.51+3.28*dye(tarID,p/192.).r;
+      rough=.72;
     }else{
       float rim=clamp(normal.z,0.,1.);
       // Measure weathering from the local stone footing, never sea level.
       float altitude=kind==20?68.:local.z;
       float foot=1.-smoothstep(0.,45.,altitude);
-      // Oblique projection keeps the veins continuous across the bevel
-      // between the upright and the cap. A second scale breaks up long runs.
+      // Project across the bevel between the upright and cap.
       vec2 faultUV=(local.xy-local.z*vec2(.61,.84))/342.;
-      vec4 fault=texture(faultstone,faultUV);
-      float pit=1.-smoothstep(.28,.65,fault.b);
-      float cover=kind==22?.18:kind==23?-.13:kind==20?-.21:.0;
-      float velvet=.56*fault.a+.31*lush+.13*grit.a;
-      verdigris=smoothstep(.63,.81,velvet+cover+.14*rim+.08*foot+.09*pit);
-      vec3 lichen=mix(vec3(.053,.102,.056),vec3(.35,.47,.108),smoothstep(.41,.89,velvet));
-      vec3 mineral=color*vec3(.84,.84,.73)*(.54+.68*fault.b+.23*(veins.b-.63));
-      color=mix(mineral,lichen,verdigris*.91);
-      color*=.85+.24*rim;
-      ao=(.95-.23*pit)*mix(.57,1.,smoothstep(0.,68.,altitude)+rim*foot);
-      rough=.66+.16*verdigris+.095*grit.a;
-      bump=.45*bump+1.68*(fault.rg-.5);
+      bool crag=kind==21||kind==22||kind==28;
+      float layer=crag?cliffID:slateID;
+      vec3 fault=dye(layer,faultUV);
+      finish=wearAt(layer,faultUV);
+      float pit=1.-finish.a;
+      float cover=kind==22?.19:kind==23?-.043:kind==20?-.067:.0;
+      vec3 velvet=dye(mossID,faultUV*.83);
+      float verdigris=smoothstep(.57,.74,.58*lush+.76*velvet.g+cover+.14*rim+.055*foot+.09*pit);
+      vec3 mineral=mix(color,vec3(dot(color,vec3(.31,.57,.12))),.84);
+      mineral*=vec3(.986,1.,.992)*(crag?.26+2.19*fault.g:max(.31,3.54*fault.g-.22));
+      color=mix(mineral,velvet*vec3(1.34,1.25,1.06),verdigris*.91);
+      color*=.85+.22*rim;
+      if(!crag)color*=.90+.17*grit.b;
+      ao=mix(.59,1.,clamp(smoothstep(0.,68.,altitude)+rim*foot,0.,1.));
+      rough=finish.b+.12*verdigris;
+      bump*=.29;
       if(kind==20){
         // North and south now expose the same stone risers to the camera.
         float grade=clamp(1.+local.z/(${drop}.0*court.z),0.,1.);
-        color*=mix(.76,1.04,grade);
-        emit=decodeSRGB(color)*(.16+.27*(1.-rim));
+        color*=mix(.89,1.,grade)*vec3(.92,.97,.91);
+        emit=decodeSRGB(color)*(.16+.52*(1.-rim));
       }else if(kind==28){
         float tide=8.+4.*sin(time*1.6+local.x*.033+local.y*.019)+grit.a*9.;
         float wet=1.-smoothstep(tide,tide+24.,local.z);
@@ -547,6 +583,9 @@ void main(){
         emit=vec3(.001,.027,.039)*wet*wet*(.21+grit.a);
       }
     }
+    ao*=finish.a;
+    rough=clamp(mix(rough,finish.b,.23),.24,.97);
+    bump+=reliefAt(finish)*(kind==6||kind==29?.74:1.);
     normal=normalize(normal+(tangent*bump.x+bitangent*bump.y)*(metal>.5?.14:.51));
   }
   vec2 ground=pos.xy-vec2(0.,rise*pos.z);
@@ -555,8 +594,11 @@ void main(){
     ao*=roomAO(ground);
     vec2 foot=texture(roots,ground/(2.*extent.xy)).rg;
     float shadeRoot=foot.r*(kind==25?1.:1.-smoothstep(5.,65.,local.z));
-    if(kind==25)ao*=1.-.61*foot.g*foot.g;
-    ao*=1.-.72*shadeRoot;
+    if(kind==25){
+      ao*=1.-.61*foot.g*foot.g;
+      lampGain*=1.-.36*shadeRoot;
+    }
+    ao*=1.-.70*shadeRoot;
     color*=mix(vec3(1.),vec3(.51,.68,.38),shadeRoot);
   }
   Surface m=Surface(decodeSRGB(color),normal,rough,metal,ao);
@@ -568,12 +610,12 @@ void main(){
   // Diffuse sky transmitted through leaf clusters softens self-shadowing
   // from the solid hull without brightening the ground beneath them.
   if((kind>=30&&kind<=31)||kind==44||kind==45)daylight=.49+.51*daylight;
-  else if(kind==10)daylight=.23+.77*daylight;
+  else if(kind==10)daylight=.41+.59*daylight;
   else if(kind==11||kind==8)daylight=.32+.68*daylight;
   else if((kind>=33&&kind<=38)||kind>=46)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
   if(kind==25)light+=courtLight(m,eye);
-  light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)*lampGain;
+  light+=nearby(m,eye,ao,3.27)*vec3(1.08,1.02,.68)*lampGain*(.53+.47*ao);
   if(flash[0].w>.5)light+=any(lessThan(flashHeight,vec4(0.)))||pos.z<-.5?
     courtFlash(m,eye):shotLight(m,eye,pos.xy);
   ivec2 cell=clamp(ivec2(pos.xy/96.),ivec2(0),textureSize(glowCells,0)/ivec2(3,1)-1);

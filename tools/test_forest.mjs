@@ -5,6 +5,7 @@ import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
 import {leaves,stride as floats,isSpray,banner} from "../js/forest-groves.js";
 import {RISE} from "../js/quay-geometry.js";
+import {coastNames,coastRelief,paintCount,paintSize,reliefCount,reliefSize} from "../js/coast-paint.js";
 import {slateMap} from "../js/forest-materials.js";
 import {packRelief,wrapStone,wrapVerge,forestLayer,pavingLayers,roadSize,pavingSize} from "../js/paving.js";
 import {forestSheets} from "../js/harbor-sprites.js";
@@ -309,8 +310,36 @@ assert.equal(sample(44,44,1),128);
 assert(sample(44,44,2)<sample(14,14,2));
 assert(sample(44,44,3)>sample(14,14,3));
 assert(roadSize>=2048&&pavingSize>=1024);
-assert.equal(forestSheets.length,5);
+assert.deepEqual(forestSheets,["Dense_Moss","Mossy_Rock","Forest_Detail"]);
 assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
+{
+  // Material array sizes, opposed normals and four-channel repeat edges.
+  assert.equal(paintSize*2,2048);
+  assert.equal(paintCount+2*(coastNames.length-paintCount),reliefCount);
+  const m=reliefSize,colour=new Uint8ClampedArray(m*m*4),surface=new Uint8ClampedArray(colour.length);
+  for(let y=0;y<m;y++)for(let x=0;x<m;x++){
+    const i=4*(y*m+x);
+    colour.fill(38+(x*19+y*41)%41,i,i+3);
+    colour[i+3]=255;
+  }
+  const sample=(x,y,k)=>surface[4*(y*m+x)+k];
+  const roughness={};
+  wrapVerge(colour,m);
+  for(const [id,name] of coastNames.entries()){
+    coastRelief(colour,surface,id);
+    for(let j=0;j<m;j++)for(let k=0;k<4;k++){
+      assert.equal(sample(j,0,k),sample(j,m-1,k),name+" vertical seam in channel "+k);
+      assert.equal(sample(0,j,k),sample(m-1,j,k),name+" horizontal seam in channel "+k);
+    }
+    roughness[name]=sample(33,47,2);
+  }
+  assert(roughness.moss>roughness.slate&&roughness.slate>roughness.brass);
+  colour.fill(27);
+  for(let i=m/2;i<m*m;i+=m)colour.fill(91,4*i,4*(i+32));
+  coastRelief(colour,surface,0);
+  assert(sample(m/2,36,0)<128&&sample(m/2+31,36,0)>128);
+  assert(sample(m/2-1,36,3)<sample(m/2+7,36,3));
+}
 const turf=paint.slice();
 wrapVerge(turf,n);
 for(let i=0;i<n;i++)for(let channel=0;channel<3;channel++){

@@ -5,8 +5,8 @@ export const crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
 export const sprays=[0,1,14,15];
 export const isSpray=id=>sprays.includes(id);
 export const leaves=[
-  ["cedar-sprays",0],["cedar-sprays",1],["salvage",1],
-  ...Array.from({length:6},(_,i)=>["greenwake",i+3]),
+  ["windward",0],["windward",1],["salvage",1],
+  ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],
   ["salvage",5],["salvage",2],["salvage",0],["moongrove",4],["isle-crags",4],
   ["cedar-sprays",2],["cedar-sprays",3],
   ...[0,1,2,3].map(i=>["ruin-garden",i])
@@ -33,7 +33,7 @@ export function groveInstances(foliage,S,rise){
     for(const [id,x,y,z,w,h,flip,sky=1] of items){
       const tree=isSpray(id),green=id>=berry&&id<=torch,trail=id===ivyTrail||id===rootsTrail;
       const hash=Math.floor(x*8+y*3)&3;
-      const tint=tree?[0xb3debd,0xbee6a9,0xc0dea8,0x99d1ae][hash]:
+      const tint=tree?[0xd3e0c8,0xd4e7ba,0xdde8c1,0xb7d4be][hash]:
         green?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][hash]:0xffffff;
       const yaw=tree?.28*Math.sin(x*11+y):green?.19*Math.cos(y):trail?.12*Math.sin(x):0;
       instances.set([x*S,y*S,z*S,id+30,w*S,h*S,flip?-1:1,yaw,

@@ -24,7 +24,10 @@ function wavelet(){
 let ripples;
 
 export function outerTide(c,s,t,l,u,w,h,visible,relief=false){
-  c.fillStyle="#031528";c.fillRect(l,u,w,h);
+  // WebGL covers the chart with the painted sea and animated wakes.
+  // Leave just a matching deep-water underlay outside the chart bounds.
+  c.fillStyle=relief?"#01141b":"#031528";c.fillRect(l,u,w,h);
+  if(relief)return;
   if(l>132&&u>132&&l+w<s.width-132&&u+h<s.height-132)return;
   ripples??=wavelet();
   s.wavePattern??=c.createPattern(ripples,"repeat");
@@ -55,8 +58,6 @@ export function outerTide(c,s,t,l,u,w,h,visible,relief=false){
   c.globalCompositeOperation="source-over";
   for(const [x,y,a,phase] of s.foam){
     if(!visible(x,y,48))continue;
-    // At the four watches the 3D waterline replaces these chart strokes.
-    if(relief&&Math.abs(x-s.center[0])>345&&Math.abs(y-s.center[1])>404)continue;
     const dx=cos(a),dy=sin(a),lift=sin(t*1.33+(x+y)*.039);
     for(let i=0;i<3;i++){
       // Break on the seaward face of the stepped shelf, past its toe.

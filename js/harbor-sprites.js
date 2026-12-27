@@ -2,9 +2,11 @@ import {loadTidebound} from "./tidebound.js";
 // Fallback crew atlases from tools/harbor_crew.py. Each four-row block is one view.
 const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
-export const forestSheets=["Forest_Ground","Dense_Moss","Forest_Soil","Mossy_Rock","Forest_Detail"];
-const terrainSheets=["wild-slate","cut-slate","ruin-cut","ruin-rock",...forestSheets];
+export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
+export const coastSheets=["quarry","dockyard","rigging"];
+const terrainSheets=["Forest_Ground","cut-slate","ruin-cut","ruin-rock",...forestSheets];
 const sheets={
+  windward:null,...Object.fromEntries(coastSheets.map(name=>[name,null])),
   cedars:null,
   "cedar-sprays":null,
   "ruin-garden":null,
@@ -19,7 +21,10 @@ const sheets={
   earth:null,
   salvage:null,
 };
+const quarters=n=>Array.from({length:4},(_,i)=>[n*(i%2),n*(i>>1),n,n]);
 const pieces={
+  quarry:quarters(1024),dockyard:quarters(1024),rigging:quarters(512),
+  windward:[[0,178,628,270],[633,151,621,305],[1,699,625,454],[630,698,623,456]],
   "ruin-garden":[[48,33,530,561],[654,29,561,574],[46,665,533,548],[660,739,558,445]],
   cedars:[[2,13,574,423],[582,16,548,420]],
   "cedar-sprays":Array.from({length:4},(_,i)=>[1024*(i%2),1024*(i>>1),1024,1024]),
@@ -67,7 +72,7 @@ const atlas={};
 export async function groundImages(plants){
   await loadScenery();
   if(!ready)throw Error("Campaign atlas unavailable");
-  const cells={"isle-moss":[0],...Object.fromEntries(terrainSheets.map(name=>[name,[0]])),"watch-vault":[0],
+  const cells={...Object.fromEntries(coastSheets.map(name=>[name,[0,1,2,3]])),"isle-moss":[0],...Object.fromEntries(terrainSheets.map(name=>[name,[0]])),"watch-vault":[0],
     "cursed-isle":[4,5],salvage:[0,6]};
   for(const [sheet,id] of plants){
     const ids=cells[sheet]??=[];
@@ -144,7 +149,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars"||name==="cedar-sprays"||name==="ruin-garden";
+    const webp=coastSheets.includes(name)||name==="windward"||grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars"||name==="cedar-sprays"||name==="ruin-garden";
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];

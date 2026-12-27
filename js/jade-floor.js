@@ -1,4 +1,4 @@
-import {courtAspect,courtSpan,forestLayer,cutSpan,yardSpan} from "./paving.js";
+import {courtAspect,courtSpan,forestLayer,cutSpan} from "./paving.js";
 
 export const jadeFloor=`
 uniform highp sampler2DArray paving,causeway;
@@ -180,6 +180,15 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     if(edge>-.24){
       block=textureGrad(causeway,vec3(cut,1.),cx,cy);
       cutColor=textureGrad(causeway,vec3(cut,0.),cx,cy).rgb;
+      // The rectangular courses keep their silhouettes. A different
+      // physical repeat gives adjacent faces distinct chips and fissures.
+      vec2 hewn=chart/79.;
+      vec3 face=textureGrad(pigment,vec3(hewn,slateID),dx/79.,dy/79.).rgb;
+      vec4 chip=textureGrad(coast,vec3(hewn,slateID),dx/79.,dy/79.);
+      cutColor=mix(cutColor,vec3(dot(cutColor,vec3(.29,.57,.14))),.54)*(.38+2.32*face.g);
+      block.rg+=.28*reliefAt(chip);
+      block.b=mix(block.b,chip.b,.41);
+      block.a*=chip.a;
     }
     float bank=edge+.24*(block.a-.8)+.026*(fine.a-.5);
     float built=smoothstep(-.022,.028,bank);
@@ -194,23 +203,24 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
       vec2 bend=chart+vec2(4.,3.)*sin(chart.yx*.038+chart*.019);
       vec2 turf=bend/94.;
       vec2 felt=(chart+6.*sin(chart.yx*.032)+grainy.aa*1.7)/69.;
-      const float sod=${forestLayer("Forest_Ground")}.,moss=${forestLayer("Dense_Moss")}.;
-      vec3 bed=textureGrad(paving,vec3(turf,sod),dx/94.,dy/94.).rgb;
-      vec4 relief=textureGrad(paving,vec3(turf,sod+1.),dx/94.,dy/94.);
+      const float moss=${forestLayer("Dense_Moss")}.;
+      vec3 bed=textureGrad(pigment,vec3(turf,mossID),dx/94.,dy/94.).rgb;
+      vec4 relief=textureGrad(coast,vec3(turf,mossID),dx/94.,dy/94.);
+      relief.a*=.47+.27*bed.g;
       vec3 pile=textureGrad(paving,vec3(felt,moss),dx/69.,dy/69.).rgb;
       vec4 tuft=textureGrad(paving,vec3(felt,moss+1.),dx/69.,dy/69.);
       float wet=.36*drift.a+.43*grainy.a+.21*fine.a;
       float plush=smoothstep(.36,.75,wet+.41*(tuft.a-relief.a)-.075*clearing);
-      bed=mix(bed*vec3(.94,1.03,.82),pile*vec3(1.09,1.04,.93),plush);
+      bed=mix(bed*vec3(.89,.71,1.13),pile*vec3(1.04,.93,.91),plush);
       relief=mix(relief,tuft,plush);
       // A little exposed earth in the darker, more heavily trodden hollows.
       float worn=smoothstep(.64,.94,1.-wet+.19*clearing+.08*exp(-abs(bank)*4.));
       if(worn>0.){
-        const float earth=${forestLayer("Forest_Soil")}.;
         vec2 trail=(bend+.9*fine.aa)/83.;
-        vec3 dirt=textureGrad(paving,vec3(trail,earth),dx/83.,dy/83.).rgb;
-        vec4 furrow=textureGrad(paving,vec3(trail,earth+1.),dx/83.,dy/83.);
-        bed=mix(bed,dirt,worn*.56);
+        vec3 dirt=textureGrad(pigment,vec3(trail,loamID),dx/83.,dy/83.).rgb;
+        vec4 furrow=textureGrad(coast,vec3(trail,loamID),dx/83.,dy/83.);
+        furrow.a*=.43;
+        bed=mix(bed,dirt*vec3(.72,.84,.83),worn*.67);
         relief=mix(relief,furrow,worn*.56);
       }
       float verge=1.-smoothstep(-.31,-.025,bank);
@@ -231,8 +241,8 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
       vec2 rockUV=vec2(chart.x,chart.y+8.*sin(chart.x*.046+chart.y*.032)+
         3.*sin(chart.x*.078)+4.*ledge)/vec2(148.,86.);
       vec2 rx=dx/vec2(148.,86.),ry=dy/vec2(148.,86.);
-      vec3 vein=textureGrad(paving,vec3(rockUV,3.),rx,ry).rgb;
-      vec4 ridge=textureGrad(paving,vec3(rockUV,4.),rx,ry);
+      vec3 vein=textureGrad(paving,vec3(rockUV,1.),rx,ry).rgb;
+      vec4 ridge=textureGrad(paving,vec3(rockUV,2.),rx,ry);
       shelf=smoothstep(-.036,.036,ledge+.31*(ridge.a-.5));
       rock=mix(rock,vein*vec3(1.02,.98,.89),shelf);
       material=mix(material,ridge,shelf);
@@ -249,33 +259,33 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     vec2 yard=abs(chart)-home;
     float dist=length(yard*vec2(.96,1.04));
     if(dist<103.){
-      const float spanYard=${yardSpan}.;
-      vec2 chip=(grainy.rg-.5)*.61+vec2(grainy.a,drift.a)*1.13;
-      vec4 slab=textureGrad(paving,vec3((yard+chip)/spanYard+.5,2.),dx/spanYard,dy/spanYard);
-      float weight=1.-smoothstep(66.,96.,dist+mottling*25.+2.*slab.a);
+      const vec2 spanYard=vec2(128.,104.);
+      vec2 pad=(yard+1.15*drift.aa+grainy.aa*.24)/spanYard+vec2(.43,.58);
+      vec2 tx=dx/spanYard,ty=dy/spanYard;
+      vec3 flag=textureGrad(pigment,vec3(pad,flagsID),tx,ty).rgb;
+      vec4 slab=textureGrad(coast,vec3(pad,flagsID),tx,ty);
+      float weight=1.-smoothstep(68.,100.,dist+mottling*25.);
       quay=weight;
       float damp=smoothstep(.33,.86,drift.a*.8+fine.a*.31);
-      vec3 cap=vec3(.207,.22,.187)*(.39+1.04*slab.b)*shade;
+      float stone=dot(flag,vec3(.36,.52,.12));
+      vec3 cap=vec3(.97,.982,.951)*(.69*stone+.052)*shade;
       cap*=.91+.14*grainy.b+.16*mottling;
-      float edge=1.-smoothstep(.48,.99,slab.a+damp*.08);
-      vec3 seam=mix(vec3(.083,.068,.043),growth*1.52,damp);
-      cap*=1.-.24*smoothstep(42.,79.,dist);
-      albedo=mix(albedo,mix(cap,seam,edge),weight);
-      slope=mix(slope,sign(chart)*(slab.rg-128./255.)*.86,weight);
-      rough=mix(rough,.72+.10*(1.-slab.a),weight);
-      ao=mix(ao,.44+.38*slab.a,weight);
+      cap*=1.-.19*smoothstep(42.,79.,dist);
+      albedo=mix(albedo,cap,weight);
+      slope=mix(slope,sign(chart)*reliefAt(slab)*.59,weight);
+      rough=mix(rough,slab.b+.035-.114*damp,weight);
+      ao=mix(ao,.92*slab.a,weight);
     }
   }
   if(apron>0.){
     const vec2 span=vec2(${courtSpan}.,${courtSpan}.*${courtAspect});
     vec2 chip=(drift.rg-.5)*.89+(grainy.rg-.5)*.52+vec2(grainy.a,drift.a)*.68;
-    vec4 slab=textureGrad(paving,vec3((chart+chip)/span+.5,1.),dx/span,dy/span);
-    // Sample an unbroken face between the joints of the painted slate.
-    vec2 faceUV=vec2(.291,.17)+vec2(.13,.054)*
-                sin(chart*vec2(.025,.037)+chart.yx*vec2(.012,-.011));
-    vec3 face=textureGrad(paving,vec3(faceUV,0.),dx/160.,dy/185.).rgb;
+    vec4 slab=textureGrad(paving,vec3((chart+chip)/span+.5,0.),dx/span,dy/span);
+    vec2 faceUV=(chart+chip)/112.;
+    vec3 face=textureGrad(pigment,vec3(faceUV,slateID),dx/112.,dy/112.).rgb;
+    vec4 wear=textureGrad(coast,vec3(faceUV,slateID),dx/112.,dy/112.);
     float patina=smoothstep(.45,.79,drift.a*.71+grainy.a*.29)*(1.-slab.a);
-    vec3 beds=face*vec3(.26,.73,.81)*mix(1.,.86,smoothstep(86.,194.,r));
+    vec3 beds=face*vec3(.48,.69,.69)*mix(1.,.86,smoothstep(86.,194.,r));
     beds*=.46+.81*slab.b;
     float vein=smoothstep(.67,.96,grainy.a)*smoothstep(.41,.78,drift.a);
     beds+=vec3(.019,.052,.054)*vein*(1.+.62*fine.b);
@@ -283,9 +293,9 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     beds=mix(beds,beds*vec3(.62,1.08,1.12),lichen*smoothstep(67.,130.,r));
     beds=mix(beds,vec3(.12,.17,.052),patina);
     albedo=mix(albedo,beds*clamp(ground.g*4.,.52,1.),apron);
-    slope=mix(slope,(slab.rg-128./255.)*.9,apron);
-    ao=mix(ao,.26+.35*slab.a,apron);
-    rough=mix(rough,.55+.13*(1.-slab.a)+.11*grainy.a,apron);
+    slope=mix(slope,(slab.rg-128./255.)*.9+.32*reliefAt(wear),apron);
+    ao=mix(ao,(.32+.41*slab.a)*wear.a,apron);
+    rough=mix(rough,wear.b-.14*slab.a+.06*grainy.a,apron);
     inlay(q,r,aa,grainy,albedo,slope,metal,rough,ao,emit);
     ao=mix(ao,.94,metal);
     emit+=currents(q,r,aa);
@@ -294,7 +304,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
   slope+=(grainy.rg-.5)*.31+(fine.rg-.5)*.124;
   // The cut-stone normal rides the actual grade on the flanking paths.
   normal=normalize(normal+vec3(slope,0.));
-  lampGain=1.-.39*apron*(1.-metal)-.49*quay;
+  lampGain=1.-.39*apron*(1.-metal)-.51*quay;
 }
 
 // Direct jade and amethyst spill uses the final roughness and normal of
