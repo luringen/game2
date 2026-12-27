@@ -1,5 +1,5 @@
 import {crate,cedars,basalt,coastalFern,spire,arch,palmRidge,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
-  palm,vinePalm,anchorPlate,fanPalm,curtainPalm} from "./forest-groves.js";
+  palm,vinePalm,anchorPlate,fanPalm,curtainPalm,capstone,inset,pendant} from "./forest-groves.js";
 import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
@@ -8,7 +8,7 @@ import {drop,openSea} from "./forest-court.js";
 import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
 import {tidalSurface} from "./tidal-surface.js";
-import {gateMaterials as gate} from "./harbor-shrines.js";
+import {gateMaterials as gate,southLean,southRise} from "./harbor-shrines.js";
 import {deckCargo,skiffCargo} from "./watch-dock.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
@@ -124,6 +124,11 @@ void main(){
     }else if(kind==${30+anchorPlate}){
       pos=root.xyz+vec3(x,0.,shape.y*v);
       N=vec3(0.,1.,.04);
+    }else if(kind==${30+pendant}){
+      // The glass bows out from the fixed scroll. The hook is rigid.
+      float bow=sin(u*3.141593)*(.2+.8*(1.-smoothstep(.42,.7,v)));
+      pos=root.xyz+vec3(x,shape.x*.13*bow,shape.y*v);
+      N=vec3((u-.5)*1.15,1.,.28);
     }else if(kind==46||kind==47){
       // Fix the crown of the ivy to the coping, leaving only the tips free.
       float tip=1.-v;
@@ -149,7 +154,9 @@ void main(){
     footing=-elevation*(${drop}.0/127.)*court.z;
     pos=position-vec3(0.,rise*footing,footing);
     N=normal;kind=int(surface.x);uv=st;base=color;
-    if(surface.y==1.){
+    if(kind==${30+capstone}||kind==${30+inset}){
+      panel=gallery[kind-30];
+    }else if(abs(surface.y)==1.){
       vec4 gate=gatePose[gl_InstanceID];
       footing=gateBed[gl_InstanceID];
       mat2 turn=mat2(gate.zw,-gate.w,gate.z);
@@ -165,6 +172,11 @@ void main(){
         pos.y+=age*27.+13.*sin(st.x*14.+t);
         pos.x*=1.-power*.66;
         base*=sin(age*3.14159265);
+      }
+      if(surface.y<0.&&gate.z<-.99){
+        pos.y-=pos.z*${southLean};
+        pos.z*=${southRise};
+        N.z=(N.z+N.y*${southLean})/${southRise};
       }
       pos.xy=gate.xy+turn*pos.xy;
       N.xy=turn*N.xy;
@@ -243,14 +255,14 @@ vec4 surf(float contact){
   float peak=.71*waves.g+.48*chop.g;
   // Long petrol troughs, short wind ripples. The waterline is baked from
   // the real contours of rocks and hulls in chart units, even on terraces.
-  vec3 sea=mix(vec3(.0006,.009,.014),vec3(.001,.043,.049),smoothstep(.085,.42,peak));
-  sea+=.26*decodeSRGB(waves*.61+chop*.39)*vec3(.39,.92,.72);
+  vec3 sea=mix(vec3(.0006,.008,.006),vec3(.001,.031,.023),smoothstep(.085,.42,peak));
+  sea+=decodeSRGB(waves*.61+chop*.39)*vec3(.105,.153,.083);
   if(contact>.015){
     float distanceToReef=(1.-contact)*(255./8.);
     float surge=sin(time*1.14+q.x*.26+q.y*.31+1.9*peak);
     float depth=distanceToReef+1.1*surge-6.*(peak-.26);
     float shoal=1.-smoothstep(-2.,30.,depth);
-    sea+=vec3(.0,.093,.092)*shoal*(.26+2.42*peak);
+    sea+=vec3(.0008,.026,.018)*shoal*(.26+2.42*peak);
     // Refract the painted foam into two different swells. Only crests
     // fold over into light foam, letting the aquamarine show through.
     vec2 eddy=offset*1.4+.66*shear;
@@ -259,7 +271,7 @@ vec4 surf(float contact){
     float caustic=sin(lens.x+.43*time)+sin(lens.y-.58*time)
       +.7*sin(lens.x-lens.y+.32*time);
     float thread=1.-smoothstep(.01,.29,abs(caustic));
-    sea+=vec3(.004,.235,.20)*thread*shoal*shoal*(.33+1.9*peak);
+    sea+=vec3(.003,.060,.045)*thread*shoal*shoal*(.33+1.9*peak);
     float lace=trimAt(foamID,(q-flow*.59+eddy)/vec2(52.,39.)).g;
     float backwash=trimAt(foamID,(q+flow*1.13-eddy)/vec2(-71.,52.)).g;
     float water=distanceToReef+2.2*(peak-.25)+.85*(lace-.45);
@@ -267,10 +279,10 @@ vec4 surf(float contact){
     float inner=1.-smoothstep(.3,10.8,depth);
     float web=smoothstep(.22,.74,lace+.39*backwash);
     float wash=smoothstep(.28,.78,backwash+.57*peak);
-    sea+=vec3(.001,.29,.26)*inner*(.65+.37*surge+.72*web);
-    sea+=vec3(.002,.17,.16)*wash*shoal*shoal;
+    sea+=vec3(.005,.084,.066)*inner*(.65+.37*surge+.72*web);
+    sea+=vec3(.002,.052,.037)*wash*shoal*shoal;
     float foam=crest*(.21+.53*web)+inner*web*.49+wash*shoal*peak*.43;
-    sea=mix(sea,vec3(.46,.93,.89),min(.93,foam*(.19+foam)));
+    sea=mix(sea,vec3(.23,.60,.48),min(.93,foam*(.25+foam)));
   }
   // Fragment the sky streaks and lantern reflections with the same moving
   // normals as the surface. The warm glints stay in world space.
@@ -395,13 +407,25 @@ void main(){
         lampGain=.66;
       }
       emit=decodeSRGB(color)*(.09+.07*ridge);
-    }else if(kind==${30+anchorPlate}){
-      normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*1.4);
-      metal=.68*smoothstep(.04,.33,leaf.r-leaf.b);
-      rough=.76-.48*metal;
-      ao=.9;
-      emit=decodeSRGB(color)*(.06+.36*metal);
-      lampGain=.84;
+    }else if(kind==${30+anchorPlate}||(kind>=${30+capstone}&&kind<=${30+pendant})){
+      // Shared bronze relief on the horizontal stone, vertical moulding
+      // and the embossed anchor. Keep the mineral interior matte.
+      vec2 ridge=clamp(gradient,vec2(-.18),vec2(.18));
+      vec3 across=abs(normal.z)>.65?vec3(0.,-1.,0.):vec3(0.,0.,1.);
+      normal=normalize(normal+1.15*(vec3(ridge.x,0.,0.)+across*ridge.y));
+      float brass=smoothstep(.06,.32,leaf.r-leaf.b);
+      color*=mix(vec3(.92,1.,1.16),vec3(1.),brass);
+      metal=.61*brass;
+      rough=.81-.46*brass;
+      ao=.78+.22*smoothstep(.02,.31,value);
+      lampGain=.65;
+      emit=decodeSRGB(color)*(.11+.55*brass);
+      if(kind==${30+pendant}){
+        float flame=smoothstep(.43,.88,leaf.r)*(1.-smoothstep(.39,.5,uv.y))*smoothstep(.1,.2,uv.y);
+        float fire=1.+.064*sin(4.6*time+pos.x*.032)+.036*sin(10.3*time+pos.y*.056);
+        emit+=decodeSRGB(color)*(fire*flame*2.35);
+        lampGain=.17;
+      }
     }else if(kind>=${30+fanPalm}&&kind<=${30+curtainPalm}){
       vec2 ridge=clamp(gradient,vec2(-.21),vec2(.21));
       normal=normalize(normal+vec3(ridge.x,0.,ridge.y)*1.24);

@@ -1,6 +1,61 @@
-import {banana,banner,curtainPalm,fanPalm,isCedar,rootSpur,windPalm} from "./forest-groves.js";
+import {banana,banner,capstone,curtainPalm,fanPalm,inset,isCedar,rootSpur,windPalm} from "./forest-groves.js";
 
 export const bronze=7;
+
+// Wrap the painted slab over a solid, stepped cornice. Each course has
+// a height, overhang, texture row and horizontal crop. The front follows
+// the camera on both axes so the drip edge always faces the courtyard.
+export function pierCap(quad,x,y,z,w,d){
+  const layer=30+capstone;
+  const courses=[
+    [0,.62,.012,.091],[-.18,.27,.54,.028],[-.74,0,.60,.014],
+    [-2.42,.19,.669,.032],[-2.8,.78,.70,.053],[-6.57,1.34,.83,.10],
+    [-6.91,1.14,.86,.11],[-7.61,1.27,.89,.12],[-8.26,1.76,.92,.15],[-10,1.8,.98,.158]
+  ];
+  const edge=(side,i)=>{
+    const [h,r]=courses[i];
+    return [x+side*(w*.5-r),y+d*.5-r,z+h];
+  };
+  const uv=(side,i)=>[side<0?courses[i][3]:1-courses[i][3],1-courses[i][2]];
+  const back=side=>[x+side*(w*.5-.62),y-d*.5+.62,z];
+  // Use the taller stone painting on narrow end piers to retain the
+  // proportions of the metal corner shoes.
+  const tall=d>w;
+  quad(back(-1),back(1),edge(1,1),edge(-1,1),0xffffff,tall?30+inset:layer,
+    tall?[[.01,.99],[.99,.99],[.99,.01],[.01,.01]]:[uv(-1,0),uv(1,0),uv(1,1),uv(-1,1)]);
+  for(let i=1;i<courses.length-1;i++){
+    const j=i+1;
+    quad(edge(-1,i),edge(1,i),edge(1,j),edge(-1,j),0xffffff,layer,
+      [uv(-1,i),uv(1,i),uv(1,j),uv(-1,j)]);
+  }
+  // Return the profile on the other three sides for depth and sun casting.
+  const rim=(side,i)=>{
+    const [h,r]=courses[i];
+    return [x+side*(w*.5-r),y-d*.5+r,z+h];
+  };
+  for(let i=1;i<courses.length-1;i++){
+    const j=i+1,color=i===1||i===5?0xc78642:i===2?0x764421:0x393336;
+    const a=side=>i===1?back(side):rim(side,i);
+    quad(a(-1),a(1),rim(1,j),rim(-1,j),color,bronze);
+    for(const side of [-1,1])quad(a(side),edge(side,i),edge(side,j),rim(side,j),color,bronze);
+  }
+}
+
+// Keep the panel inside the two projecting caps. The front cap hides
+// more of the bed than the rear one in the fixed game projection.
+export function insetSlab(quad,x,y,z,length,depth,vertical){
+  const w=vertical?depth-.35:length-25;
+  const d=vertical?length-37.5:depth*.93-1.6;
+  const cy=vertical?y-4.25:y;
+  const a=w*.5,b=d*.5;
+  const left=[x-a,cy-b,z],right=[x+a,cy-b,z],front=[x+a,cy+b,z],end=[x-a,cy+b,z];
+  const flip=Math.sin(x*.31+y*.63)<0;
+  const u=flip?.99:.01;
+  quad(left,right,front,end,0xffffff,30+inset,[[u,.99],[1-u,.99],[1-u,.01],[u,.01]]);
+  const bottom=p=>[p[0],p[1],p[2]-.83];
+  for(const [p,q] of [[left,right],[right,front],[front,end],[end,left]])
+    quad(p,q,bottom(q),bottom(p),p===front?0xb87a3b:0x5a321d,bronze);
+}
 
 // The four jade lights have a dark ribbed cap, open glass and a drop
 // ring in place of the cross-braced harbour lantern's square plinth.
@@ -48,45 +103,22 @@ export function wallCoping(quad,pt,z,length,depth,sections){
 
 // Sloping metal lip, corner shoes and a recessed stone centre. Follow
 // the bevel on the existing block, including its rotated end stones.
-export function cornice(quad,x,y,z,w,d,angle,heavy=false){
+export function cornice(quad,x,y,z,w,d,angle){
   const c=Math.cos(angle),s=Math.sin(angle);
   const pt=(u,v,h)=>[x+c*u-s*v,y+s*u+c*v,z+h];
-  const seat=heavy?.74:.49,lip=heavy?.4:.23;
+  const seat=.49,lip=.23;
   const rim=(inset,h)=>{
-    const a=w/2-inset,b=d/2-inset,r=heavy?.85:.54;
+    const a=w/2-inset,b=d/2-inset,r=.54;
     return [[-a+r,-b],[a-r,-b],[a,-b+r],[a,b-r],[a-r,b],[-a+r,b],[-a,b-r],[-a,-b+r]]
       .map(([u,v])=>pt(u,v,h));
   };
   const shoulder=rim(-.04,-seat),ridge=rim(seat,.21),inner=rim(seat+lip,.09);
-  const channel=rim(seat+lip+.26,.026),reveal=rim(seat+lip+.52,.035);
+  const channel=rim(seat+lip+.26,.026);
   for(let i=0;i<8;i++){
     const j=(i+1)%8;
-    quad(shoulder[i],shoulder[j],ridge[j],ridge[i],i%2?0xd2964b:heavy?0x754026:0x512d1d,bronze);
-    quad(ridge[i],ridge[j],inner[j],inner[i],i%2?0xf7ba66:heavy?0xe1a557:0x9a6636,bronze);
+    quad(shoulder[i],shoulder[j],ridge[j],ridge[i],i%2?0xd2964b:0x512d1d,bronze);
+    quad(ridge[i],ridge[j],inner[j],inner[i],i%2?0xf7ba66:0x9a6636,bronze);
     quad(inner[i],inner[j],channel[j],channel[i],0x37221c,bronze);
-    if(heavy)quad(channel[i],channel[j],reveal[j],reveal[i],0xa37039,bronze);
-    if(heavy&&i%2){
-      const a=i<4?1:-1,b=i===1||i===7?-1:1;
-      const shoe=(u,v,h)=>pt(a*(w/2-seat-lip-u),b*(d/2-seat-lip-v),h);
-      quad(shoe(0,.1,.1),shoe(1.86,.1,.1),shoe(.85,.85,.23),shoe(.1,1.86,.1),0x935126,bronze);
-      quad(shoe(.22,.62,.27),shoe(.62,.22,.27),shoe(1,.62,.27),shoe(.62,1,.27),0xf2bc71,bronze);
-    }
-  }
-  // Fine, tapered repairs across selected slate faces. Both lips meet
-  // at the tip and stop inside the rebate, keeping the long walls clear.
-  const seed=Math.sin(x*.31+y*.63);
-  if(heavy&&(w>24||seed>.36)){
-    const mark=(a,b,h)=>pt((a-.5)*(w-3.4),(b-.5)*(d-3.4),h);
-    const t=.51+.14*seed;
-    const vein=[[0,t+.21],[.13,t+.12],[.19,t+.14],[.25,t+.06],[.32,t+.04],[.48,t-.16],[.55,t-.17],[.72,t-.38]];
-    for(let i=1;i<vein.length;i++){
-      const at=(j,s)=>{
-        const [u,v]=vein[j];
-        return mark(u,v+s*(1-j/7)/d,.06+(s===0?.054:0));
-      };
-      quad(at(i-1,-.38),at(i,-.38),at(i,0),at(i-1,0),0x231e1a,bronze);
-      quad(at(i-1,0),at(i,0),at(i,.32),at(i-1,.32),i<3?0xe0a14b:0xaf8d61,bronze);
-    }
   }
 }
 

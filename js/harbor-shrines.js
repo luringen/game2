@@ -3,6 +3,13 @@ import {buildQuay,RISE} from "./quay-geometry.js";
 // The gate is built once, with +Y towards the playable side. All four
 // copies use the same local coordinates, including the water and its UVs.
 const {sin,cos,PI}=Math,tau=2*PI;
+// Lean only the south arch seaward. Keep each horizontal course level
+// and the entire sill fixed at the original crossing. The instanced
+// shader uses the same basis as the chart, foliage and shadow hull.
+export const southLean=sin(35*PI/180),southRise=cos(35*PI/180);
+export function archSection(c,v,h){
+  return c<-.99?[v-h*southLean,h*southRise]:[v,h];
+}
 // Keep the gate separate from the grove atlas (30 + layer), including
 // barrels, carved guardians and wrecks. Mesh, chart and GLSL share IDs.
 export const gateMaterials=Object.freeze({water:80,pool:81,bronze:82,stone:83,glass:84,spray:85});
@@ -31,7 +38,8 @@ export function tidePower(layout,i,time){
   return a*a*(3-2*a)*(1-b*b*(3-2*b));
 }
 
-export function tidalGate({block,quad,line,tube}){
+export function tidalGate({block,quad,line,tube,moving}){
+  moving(1);
   // Concentric courses sit just above the wet, engraved bed.
   const pad=(a,r,z)=>[r*cos(a),r*sin(a),z];
   for(let i=0;i<24;i++){
@@ -52,6 +60,8 @@ export function tidalGate({block,quad,line,tube}){
     quad(middle,p(a,26,2.23),p(b,26,2.23),middle,0x30474a,pool,[[0,0],uv(a),uv(b),[0,0]]);
   }
 
+  // Distinguish the arch from the flat pad within the same instance.
+  moving(-1);
   const y=-20,z=29;
   for(const s of [-1,1]){
     const x=s*28;
@@ -148,12 +158,14 @@ export function tidalGate({block,quad,line,tube}){
     quad(...v,side>0?0xffffff:0,water,v.map(([x,,h])=>[x/22.8,(h-27)/24.7]));
   }
   // Small drops are part of the same mesh and inherit its instance frame.
+  moving(1);
   for(let j=0;j<23;j++){
     const a=j*2.4,r=19+6*sin(4*j);
     const p=[cos(a)*r,-6+sin(j*3.1)*12,3+Math.abs(sin(a))*16];
     const v=(u,h)=>[p[0]+u,p[1]+u*.76,p[2]+h];
     quad(v(-.28,0),v(0,.66),v(.28,0),v(0,-.66),0x74ffec,spray,Array(4).fill([j*.618,0]));
   }
+  moving(0);
 }
 
 // The chart and loading fallback project the same local gate mesh. No
@@ -168,9 +180,10 @@ export function chartGate(ctx,x,y,i){
     const points=[];
     let depth=0;
     for(let j=k;j<k+52;j+=13){
-      const f=s*v[j]+c*v[j+1];
-      points.push([c*v[j]-s*v[j+1],f-RISE*v[j+2]]);
-      depth+=f*RISE+v[j+2];
+      const [u,h]=archSection(v[j+12]<0?c:1,v[j+1],v[j+2]);
+      const f=s*v[j]+c*u;
+      points.push([c*v[j]-s*u,f-RISE*h]);
+      depth+=f*RISE+h;
     }
     const tone=type===water?"#119898":type===pool?"#1a4748":type===glass?"#48e6dc":
       "rgb("+[8,9,10].map(b=>Math.floor(v[k+b]*(type===bronze?200:136)))+")";

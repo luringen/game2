@@ -4,7 +4,8 @@ import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
 import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,palmRidge,cascade,
-  palm,vinePalm,anchorPlate,heliconia,fanPalm,windPalm,banana,curtainPalm,rootSpur,awning,rushes} from "../js/forest-groves.js";
+  palm,vinePalm,anchorPlate,heliconia,fanPalm,windPalm,banana,curtainPalm,rootSpur,awning,rushes,
+  pendant,capstone,inset,fern,berry,caps} from "../js/forest-groves.js";
 import {bronze} from "../js/forest-corsair.js";
 import {palmCamps,sandCamps,grassCamps,tideLine} from "../js/forest-paths.js";
 import {compressColor} from "../js/coast-bc7.js";
@@ -13,7 +14,7 @@ import {coastNames,coastRelief,paintCount,paintSize,reliefCount,reliefSize} from
 import {slateMap} from "../js/forest-materials.js";
 import {packRelief,wrapStone,wrapVerge,forestLayer,pavingLayers,roadSize,pavingSize} from "../js/paving.js";
 import {forestSheets} from "../js/harbor-sprites.js";
-import {gateMaterials,wakeGates,tidePower} from "../js/harbor-shrines.js";
+import {gateMaterials,wakeGates,tidePower,archSection} from "../js/harbor-shrines.js";
 import {casterCells} from "../js/pbr-light.js";
 
 const raw=execFileSync("python",["-B","-c","import json,harbor;print(json.dumps(harbor.layout()))"],{encoding:"utf8"});
@@ -40,19 +41,26 @@ for(let i=0;i<vertices.length;i+=stride)if(vertices[i+11]===3){
   glass++;
   for(const uv of vertices.subarray(i+6,i+8))assert(uv>=-.01&&uv<=1.01,"Flame UV outside lantern");
 }
-assert(glass>=lights.length*24);
 assert.equal(magic.length+world.runes.length,8);
-let vaults=0;
+const wallLayers=new Set();
+let vaults=0,forks=0;
 for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   const b=batches[i];
   assert(Math.hypot(b.x-x,b.y-y)<.01&&b.w>=w/2&&b.h>=d/2,"Drift from cover footprint");
-  let low=Infinity,high=-Infinity,timber=false,rockTop=0,slate=false,bound=false;
+  let low=Infinity,high=-Infinity,timber=false,rockTop=0,slate=false,bound=false,cap=false,panel=false;
   for(let j=b.start;j<b.start+b.count;j++){
     const z=vertices[indices[j]*stride+2];
     if(vertices[indices[j]*stride+11]===15)timber=true;
     const material=vertices[indices[j]*stride+11];
     if(material===bronze)bound=true;
     if(material===23)slate=true;
+    if(material===30+capstone||material===30+inset){
+      wallLayers.add(material-30);
+      if(material===30+capstone)cap=true;
+      else panel=true;
+      const k=indices[j]*stride;
+      for(const uv of vertices.subarray(k+6,k+8))assert(uv>=0&&uv<=1,"Wall UV outside its atlas tile");
+    }
     if(material===21||material===22)rockTop=Math.max(rockTop,(z-baseZ(indices[j]*stride))/world.scale);
     low=Math.min(low,z);
     high=Math.max(high,z);
@@ -68,21 +76,15 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
-  if(kind==="rock"&&x<world.objective[0]-430*world.scale&&Math.abs(y-world.objective[1])>370*world.scale){
-    let rail=false;
-    for(let j=b.start;j<b.start+b.count;j++){
-      const k=indices[j]*stride;
-      if(vertices[k+11]!==2)continue;
-      rail=true;
-      assert(vertices[k]<x-w*.5+world.scale&&vertices[k+1]-RISE*floorZ<y-d*.5,
-        "Western rope rail must clear the top of the rock");
-      assert(vertices[k+2]<floorZ+14*world.scale,"Western rail must stand on the path");
-    }
-    assert(rail,"Western fork missing its rope rail");
+  if(kind==="rock"&&Math.abs(x-world.objective[0])>430*world.scale&&Math.abs(y-world.objective[1])>370*world.scale){
+    forks++;
+    for(let j=b.start;j<b.start+b.count;j++)
+      assert.notEqual(vertices[indices[j]*stride+11],2,"Keep the spawn exit free of rope posts");
   }
   if(kind==="ruin"){
     assert(high>=floorZ+37*world.scale);
-    assert(slate&&bound,"Every ruin must use both wall stone and bronze");
+    assert(slate&&bound&&cap,"Every ruin needs slate, bronze and painted coping");
+    if(Math.max(w,d)<120*world.scale)assert(panel,"Missing inset slab");
   }
   if(kind==="ruin"&&w>130*world.scale){
     // The rope posts belong beside the short return, below the capstones
@@ -112,6 +114,7 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   }
 }
 assert.equal(vaults,4);
+assert.equal(forks,4);
 // The ship batches must be culled by their whole projected silhouette,
 // independently of the shorter gate. Check the hulls against server land.
 const hullPoints=[],berths=new Set();
@@ -188,7 +191,10 @@ assert.equal(start+count,ground.start);
 const gateKinds=new Set();
 for(const i of indices.subarray(start,start+count)){
   gateKinds.add(vertices[i*stride+11]);
-  assert.equal(vertices[i*stride+12],1,"Gate must rotate as one instance");
+  const motion=vertices[i*stride+12];
+  assert.equal(Math.abs(motion),1,"Gate must rotate as one instance");
+  if(vertices[i*stride+11]===gateMaterials.water)assert.equal(motion,-1);
+  if(vertices[i*stride+11]===gateMaterials.pool)assert.equal(motion,1);
 }
 const portalIds=Object.values(gateMaterials);
 assert.equal(new Set(portalIds).size,portalIds.length);
@@ -198,6 +204,10 @@ for(const [i,[x,y,c,s]] of poses.entries()){
   assert.deepEqual([x,y],world.runes[i]);
   const [dx,dy]=world.objective.map((v,k)=>v-world.runes[i][k]);
   assert.equal(-s*dx+c*dy,Math.hypot(dx,dy),"Gate faces away from the court");
+  assert.deepEqual(archSection(c,-20,0),[-20,0],"Keep the sill on the crossing");
+  const [v,z]=archSection(c,-20,65);
+  if(c===-1)assert(-v-RISE*z>5&&-v-RISE*z<20,"South arch must expose the pad");
+  else assert.deepEqual([v,z],[-20,65],"Only the south arch should lean");
   const t=i*2;
   assert.equal(tidePower(layout,i,t),0);
   wakeGates(layout,x+60,y,t);
@@ -293,7 +303,7 @@ assert(instances.every(Number.isFinite));
 const species=new Set(),faces=new Set(),treesByLayer=new Set(),anchors=[];
 const flags=[],crowns=[],palms=[],rootPanels=[],spillways=[];
 const guardians=[],tents=[],flowers=[];
-let next=0,layers=0;
+let next=0,layers=0,pendants=0;
 const S=world.scale;
 const coves=new Map();
 for(const {id,center:[x,y]} of world.camps){
@@ -317,6 +327,15 @@ for(const patch of patches){
     assert(id>=0&&id<leaves.length,"Invalid foliage layer");
     assert(!gateKinds.has(kind),`Portal shader would replace scenery layer ${leaves[id]}`);
     species.add(id);
+    if(id===pendant){
+      pendants++;
+      assert(lights.some(([a,b,c])=>Math.abs(a-x)<S&&Math.abs(b-y-2*S)<.1&&Math.abs(c-z-9.5*S)<.1),
+        "Hanging lamp missing its flame light");
+    }
+    if(id===berry||id===fern||id===caps){
+      const u=Math.abs(x-midX)/S,v=(y-RISE*z-midY)/S;
+      if(Math.abs(u-74)<12)assert(Math.abs(v-184)>5&&Math.abs(v+132)>5,"Keep stair lamp bases clear");
+    }
     if(id===keeper||id===awning||id===rushes){
       const u=(x-midX)/S,v=(y-RISE*z-midY)/S,base=groundZ(world,x,y-RISE*z);
       (id===keeper?guardians:id===awning?tents:flowers).push([u,v,(z-base)/S]);
@@ -366,9 +385,11 @@ for(const patch of patches){
   next=patch.end;
 }
 assert.equal(next,instances.length);
+assert(pendants>0&&glass>=(lights.length-pendants)*24);
 assert.equal(guardians.length,4,"Only the four cliff guardians belong in Campaign");
-assert.equal(tents.length,4);
-assert(tents.some(([x,y,z])=>Math.abs(x+333)<1&&Math.abs(y-303)<1&&Math.abs(z)<.01));
+assert.equal(tents.length,2,"Keep the tents only at Storm and Keel");
+assert(tents.some(([x,y,z])=>Math.abs(x+338.5)<1&&Math.abs(y-259)<1&&Math.abs(z)<.01));
+assert(tents.some(([x,y,z])=>Math.abs(x-361)<1&&Math.abs(y+297)<1&&Math.abs(z-30.6)<.01));
 for(const sx of [-1,1])for(const sy of [-1,1]){
   assert(guardians.some(([x,y])=>Math.abs(x*sx-187)<1&&Math.abs(y*sy-103)<38));
   const groups=flowers.filter(([x,y,z])=>x*sx>250&&x*sx<310&&y*sy>440&&y*sy<510&&Math.abs(z)<.01);
@@ -405,8 +426,9 @@ assert.equal(flags.filter(([x,y])=>Math.abs((y-midY)/S+539)<1&&Math.abs(x-midX)<
 assert.equal(flags.length,24);
 for(const [site,u,v] of [
   ["Violet Watch reef",-378,-502],["Southwest reef",-395,523],
-  ["Black Sails grass",-547.5,-198],["Vane's lantern pier",-328.5,-334.5],
-  ["Storm's short wall",-171,325.5]
+  ["Black Sails grass",-547.5,-198],["Vane's right flank",-225.5,-339.5],
+  ["Storm's grass",-177,300],["Ash's outcrop",341,257],["Salt Dogs",-171,517],
+  ["Emerald Watch fork",447,-431]
 ]){
   assert(flags.some(([x,y])=>Math.abs((x-midX)/S-u)<1&&Math.abs((y-midY)/S-v)<1),
     `Missing flag at ${site}`);
@@ -423,7 +445,7 @@ for(const [x,y,w,h] of flags)for(const [a,b,r,d] of crowns){
   assert(Math.abs(a-x)>(w+r)*.5+gap||b<y-h-gap||y<b-d-gap,
     `Tree overlaps flag near ${Math.round((x-midX)/S)},${Math.round((y-midY)/S)}`);
 }
-for(const id of leaves.keys())if(!isCedar(id))assert(species.has(id),`Missing scenery layer ${id}`);
+for(const id of leaves.keys())if(!isCedar(id))assert(species.has(id)||wallLayers.has(id),`Missing scenery layer ${id}`);
 assert.equal(paintings.length,gallery.rects.length);
 assert.equal(gallery.rects.at(-1)[3],sailLayer);
 assert.equal(gallery.size,2048);
@@ -477,7 +499,7 @@ const casters=casterCells(mesh);
 assert(casters.cells.length>0);
 assert(casters.indices.every(i=>{
   const kind=vertices[i*stride+11];
-  return kind!==25&&kind<30;
+  return kind!==25&&(kind<30||kind===30+capstone||kind===30+inset);
 }),"Floor and rectangular plant panels must never cast shadows");
 const grain=slateMap();
 assert.equal(grain.length,512*512*4);

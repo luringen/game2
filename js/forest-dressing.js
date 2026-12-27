@@ -85,7 +85,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       tip=end;
     }
   }
-  function masonry(x,y,w,d,copingHeight){
+  function masonry(x,y,w,d){
     const sx=Math.sign(x-cx),sy=Math.sign(y-cy),u=Math.abs(x-cx),v=Math.abs(y-cy);
     const front=y+d*.5,port=sx===sy;
     const southwest=sx<0&&sy>0;
@@ -97,9 +97,12 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       // Plant the signal at the wall foot behind the guard ranks. The
       // staggered rope posts follow the lamp return instead of the coping.
       if(sy<0){
-        plant(banner,x-(port?48:17),front+9,0,34,40,sx<0);
+        plant(banner,x-(port?42:17),front+9,0,34,40,sx<0);
         plant(port?cask:crate,x-sx*54,front+7,0,22,18,sx>0);
         plant(berry,x-sx*45,front+9,0,15,10);
+      }else if(southwest){
+        // The Salt Dogs' banner faces the portal from inside the camp.
+        plant(banner,x+59,y-42,0,27,33,false);
       }else{
         // The near shore faces out to sea. Root the pole on its basalt shelf.
         plant(banner,x+sx*29,front+8,15,32,38,sx<0);
@@ -123,24 +126,25 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       plant(shrub,x-sx*13,y+sy*30+6,1,19,12);
       plant(caps,x-sx*16,y-8,0,13,12);
     }else if(w>75){
-      // Vane's signal sits on the grass outside the lantern pier.
+      // Keep the admiral's front rank and the gap between walls clear.
       plant(fern,x+sx*(w/2-6),y+2,37.6,14,10);
-      if(sx<0&&sy<0)plant(banner,x-w*.5-11,front+17,0,27,34,true);
-      else if(!southwest)plant(banner,x-16,front+2,21,30,37,false);
+      if(sx<0&&sy<0)plant(banner,x+w*.5+7,front+12,0,24,30,false);
+      else if(sy<0)plant(banner,x-16,front+2,21,30,37,false);
       plant(port?snag:crate,x+sx*13,front+3,1,24,17,sy<0);
       plant(fern,x+sx*21,front+7,1,17,11);
     }else if(d>70){
       if(southwest){
-        // Admiral Storm's tent, barrel and crate share one painted footprint.
-        // Tuck the left pole against the camp side of the wall.
-        plant(awning,x+w*.5+16,y+29,0,31,29,false);
-      }else{
+        // Storm's tent and Ash's signal sit below the rocky head of the wall.
+        plant(awning,x+w*.5+10.5,y-15,0,21,19.5,false);
+      }else if(sy>0){
+        plant(banner,x-w*.5-8,y-17,0,20,25,true);
+      }else if(!port){
         for(const q of [-1,1]){
           line([x+q*10,y,13],[x+q*18,y,27],1.45,0x694331,timber);
           block(x+q*16,y,26,3,16,2,iron,metal,0,.2);
         }
-        for(let j=-1;j<=1;j++)block(x,y+j*4.8,28,40,4.76,2,0x73503b,timber,0,.29);
-        plant(awning,x,y+3,30,42,39,sx>0);
+        for(let j=-1;j<=1;j++)block(x,y+j*4.8,28.6,40,4.76,2,0x73503b,timber,0,.29);
+        plant(awning,x,y+3,30.6,42,39,sx>0);
       }
       vein(x-sx*7,y+16,31,port,.85);
       plant(fern,x,y+18,30,18,11);
@@ -157,8 +161,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       else plant(caps,x-sx*10,y+9,1,12,10);
       tuftWall(x,front);
     }else if(southwest&&v>300&&u<200){
-      // Storm's banner is mounted on the short wall east of the gap.
-      plant(banner,x-2,y-2,copingHeight,28,34,true);
+      plant(banner,x-8,y-d*.5-44,0,28,34,true);
     }else if(port)vein(x,front-3,28,false,.73);
   }
   function tuftWall(x,y){
@@ -188,18 +191,16 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
         // The landmark overlooking the split immediately outside spawn.
         pier(x+q*8,y+5,z-3,19,.08*q);
         lantern(x+q*8,y+5,z+18,.3);
-        // The western signals stand at the edge of their home reefs.
+        // Keep the flag clear of the brazier at the fork.
         if(q<0&&y<cy)plant(banner,cx-378,cy-502,0,39,45,false);
         else if(q<0)plant(banner,cx-395,cy+523,0,35,41,false);
+        else if(y<cy)plant(banner,cx+447,cy-431,0,33,39,false);
         else plant(banner,x-q*6,y+9,z-2,39,45,q>0);
         plant(fern,x+q*6,y+10,z,20,13);
       }else if(u>200&&u<300){
         plant(snag,x+q*17,y+14,z-4,26,17,q>0);
       }
     }else if(u>430&&v>370){
-      // Follow the bank on the left of the fork with a low rope rail.
-      if(q<0)moor(cx-473,cy+(y<cy?-422:375),0,q,[[-13,-2,13],[1,0,11],[15,1,10]]);
-      else moor(x,y,z-3,q);
       plant(crate,x,y+d*.46,1,22,17);
     }else if(u>500){
       if(v>200)moor(x,y,z-3,q);

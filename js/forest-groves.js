@@ -9,6 +9,7 @@ export const spire=28;
 export const arch=30,cascade=31,palmRidge=32,awning=33,rushes=34,falls=35,rootSpur=36;
 export const palm=37,vinePalm=38,heliconia=39,anchorPlate=40;
 export const fanPalm=41,windPalm=42,banana=43,curtainPalm=44;
+export const capstone=45,inset=46,pendant=47;
 export const isCedar=id=>cedars.includes(id)||id===spire||id===spire+1;
 export const isCliff=id=>id>=basalt&&id<coastalFern;
 // In chart units relative to the compass. Reserve each spawn lookout for its flag.
@@ -23,7 +24,9 @@ export const leaves=[
   ["spire-cedars",0],["spire-cedars",1],
   ["Emerald_Reef",0],["Emerald_Reef",1],["Emerald_Reef",2],
   ["smugglers",0],["smugglers",1],["Emerald_Reef",3],["smugglers",3],
-  ...["Emerald_Cove","Emerald_Palms"].flatMap(name=>[0,1,2,3].map(i=>[name,i]))
+  ...[0,1,2].map(i=>["Emerald_Cove",i]),["Corsair_Foundry",2],
+  ...[0,1,2,3].map(i=>["Emerald_Palms",i]),
+  ...[0,1,3].map(i=>["Corsair_Foundry",i])
 ];
 // Cloth shares the texture array, but is sampled on the ship's curved sail mesh.
 export const paintings=[...leaves,["standard",0]];
@@ -35,10 +38,15 @@ const size=2048;
 let small=0;
 const rects=paintings.map(([sheet,cell])=>{
   if(sheet==="standard")return [0,0,1,sailLayer];
-  // Split the last empty 512px square above the two spires. Keep an
-  // independent mip gutter around each cutout without adding a page.
-  if(sheet==="Emerald_Cove")
-    return [(.75+(cell%2)*.125)+8/size,.25+(cell>>1)*.125+8/size,240/size,1];
+  // The plaque replaces the old anchor. Split the vacant ninth slot on
+  // the coastal page between the two masonry surfaces and the lantern.
+  if(sheet==="Corsair_Foundry"&&cell!==2)
+    return [(1376+cell%2*341)/size,(1376+(cell>>1)*341)/size,317/size,2+largePages.indexOf("smugglers")];
+  // Four small cutouts above the two spires, each with its own mip gutter.
+  if(sheet==="Emerald_Cove"||sheet==="Corsair_Foundry"){
+    const slot=sheet==="Corsair_Foundry"?3:cell;
+    return [(.75+(slot%2)*.125)+8/size,.25+(slot>>1)*.125+8/size,240/size,1];
+  }
   // Three columns on the coastal props page keep both sets near native
   // resolution with 16px gutters and no additional texture array layer.
   if(sheet==="smugglers"||sheet==="Emerald_Palms"||sheet==="Emerald_Reef"&&cell===3){

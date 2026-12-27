@@ -11,9 +11,9 @@ export const coastCells={
 };
 const coastSheets=Object.keys(coastCells);
 const terrainSheets=["Forest_Ground","cut-slate","ruin-cut",...forestSheets];
-const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward","Emerald_Cove","Emerald_Palms","Emerald_Reef"]);
+const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"]);
 const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
-  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove","Emerald_Palms","Emerald_Reef"];
+  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"];
 const sheets={
   ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
   grove:null,
@@ -34,6 +34,7 @@ const pieces={
   standard:[],
   quarry:quarters(2048),dockyard:quarters(2048),
   Corsair_Slate:[],Corsair_Grass:[],Emerald_Palms:quarters(1024),
+  Corsair_Foundry:enlarged([[10,166,604,293],[696,15,488,570],[133,640,361,572],[791,628,278,601]]),
   Emerald_Reef:enlarged([[6,75,614,530],[634,10,612,619],[8,640,609,609],[629,701,620,527]]),
   Black_Sand:[],Bent_Grass:[],
   Emerald_Cove:enlarged([[12,70,609,482],[625,28,615,579],[12,707,609,472],[784,627,316,578]]),

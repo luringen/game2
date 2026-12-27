@@ -10,7 +10,7 @@ import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {groundZ} from "./forest-court.js";
 import {forestMesh} from "./forest-mesh.js";
-import {tidePower} from "./harbor-shrines.js";
+import {tidePower,archSection} from "./harbor-shrines.js";
 import {makeGroves,paintings,gallery} from "./forest-groves.js";
 import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
@@ -203,8 +203,10 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform4iv(loc("courtLamps"),mesh.courtLamps);
     const beds=mesh.gates.poses.map(([x,y])=>groundZ(g.layout[7],x,y));
     gl.uniform4fv(loc("gateBed"),beds);
-    const portals=mesh.gates.poses.map(([x,y,a,b],i)=>
-      [x+b*11*s.S,y-a*11*s.S+beds[i]*RISE,21*s.S+beds[i],1]);
+    const portals=mesh.gates.poses.map(([x,y,a,b],i)=>{
+      const [v,z]=archSection(a,-11,21);
+      return [x-b*v*s.S,y+a*v*s.S+beds[i]*RISE,z*s.S+beds[i],1];
+    });
     s.meshRunes=s.runes.map(([u,v],i)=>[u,v+beds[i]*RISE/s.S]);
     gl.uniform4fv(loc("gatePose[0]"),new Float32Array(mesh.gates.poses.flat()));
     const beacons=mesh.magic.concat(portals);

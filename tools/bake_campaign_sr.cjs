@@ -114,7 +114,7 @@ async function reconstruct({src,size,cell}){
     for(const name of [...newArt,"old-growth","escarpment","headland"])jobs[name]=[name];
     for(const name of ["ruin-rock","Dense_Moss","Forest_Detail","Mossy_Rock","Forest_Ground",
                        "Black_Sand","Bent_Grass","Emerald_Cove","cut-slate","ruin-cut",
-                       "Corsair_Slate","Corsair_Grass","Emerald_Palms","Emerald_Reef"])
+                       "Corsair_Slate","Corsair_Grass","Emerald_Palms","Emerald_Reef","Corsair_Foundry"])
       jobs[name]=[name];
     // Supply a sheet name to rebuild one material without rewriting the rest.
     const only=process.argv[3];

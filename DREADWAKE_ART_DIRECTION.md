@@ -27,6 +27,33 @@ Använd lokal gyllene belysning från lanternor och ett kort turkost ljusfall kr
 
 Se [aktuella material, texeldensitet, bildprompter och FPS-mätningar](DREADWAKE-TIDEWATCH.md). Bygg dagens texturer med `tools/bake_campaign_sr.cjs`. Spelet läser de färdiga filerna i [img/harbor](img/harbor).
 
+### Corsair Foundry
+
+Det inbyggda bildverktyget skapade [originalet](img/harbor/Corsair_Foundry.png) i 1254 × 1254 med användarens bild av skiffermuren som referens. [Spelfilen](img/harbor/Corsair_Foundry-sr.webp) är en transparent WebP på 605 524 byte. Den har fått 2048 × 2048 pixlar genom kantanpassad superupplösning. Bygg om den med `node tools/bake_campaign_sr.cjs img/harbor Corsair_Foundry`.
+
+| Del | Originalutsnitt | Utsnitt efter superupplösning | Texturyta i WebGL2 |
+| --- | ---: | ---: | ---: |
+| Krönsten med profillist | 604 × 293 | 986 × 479 | 317 × 317 |
+| Infälld skiffer | 488 × 570 | 797 × 931 | 317 × 317 |
+| Ankare | 361 × 572 | 590 × 934 | 240 × 240 |
+| Hänglykta med krok | 278 × 601 | 454 × 982 | 317 × 317 |
+
+Krönsten och infällning följer 3D-murens ytor. Ankaret och lyktan följer pelaren som separata bildlager. De delar sex befintliga textursidor på 2048 × 2048 med övrig dekor. Varje utsnitt har egen marginal för mipmaps. Filtreringen använder upp till 2× anisotropi när drivrutinen stöder det.
+
+<details>
+<summary>Bildprompt för Corsair Foundry</summary>
+
+```text
+Create a single square 2048 by 2048 high resolution game texture atlas with four separate isolated hand-painted modular building elements from the attached small concept for Dreadwake. True transparent background. Match these exact visual motifs, proportions, dark values, restrained warm glints, edge quality, sculpted depth and brushwork, like premium handpainted 3D pirate action RPG architecture. Repaint in high definition with finely controlled edges and luminous polished highlights. The four objects must be separate, one centered in each quadrant of a precise equal 2 by 2 grid. Each object fills as much of its own quadrant as possible with a little transparent margin all around. Never connect them. No lines between cells.
+UPPER LEFT: The wide horizontal rectangular projecting capstone from above the anchor, viewed as in reference. 1.8 times as wide as high. A broad bare graphite slate top surface with chipped angled corners and diagonal stone grain, very subtle hairline crack, carefully bevelled narrow aged golden bronze metal around its four edges with little triangular bronze corner details, polished edge catching light, slightly projecting golden lip over deep shadowed stepped mouldings at the very bottom. No plants.
+UPPER RIGHT: The large central rectangular inset slate stone surface from the middle of the reference. Nearly square, slightly taller than wide. Straight-on flat orthographic texture with very narrow recessed warm antique bronze border and delicate gold shoe corners. Important: large empty smooth charcoal slate center with a small number of beautiful angular natural diagonal stone veins and a single long branching fine crack crossing from the lower left up towards the top right. No emblem, no foliage. No perspective.
+LOWER LEFT: The vertical rectangular anchor relief panel from the bottom center of the reference. Front view. Rich golden bronze stock anchor with ring, straight crossbar and two curved flukes in relief on a recessed, nearly black charcoal slate field, elegant stepped rectangular bronze moulding with small gold corner curls, deep contact shadows. Framed anchor panel only. Tall rectangle, height 1.4 times the width.
+LOWER RIGHT: Only the single illuminated hanging pirate lantern and integrated curled ornate scroll hook from the bottom right corner of the reference. The hook begins on the left side, curls around itself in a tight gold spiral, the lantern hangs directly beneath. A 3/4 view from slightly above. Pointed bronze hat, sculpted finial loop, thin dark bronze vertical cage ribs around radiant warm amber glass, warm yellow-white flame core and orange glass shadows, stepped bronze base with small pointed finial. No outer glow on the transparent background, light stays inside the glass.
+All rectangles aligned perfectly to the horizontal and vertical axes with straight parallel sides, no rotation, never isometric. No backgrounds, no text, no shadows outside the objects, no watermarks, no vegetation, no structures beyond these four exact parts.
+```
+
+</details>
+
 ### Tidigare grundpaket
 
 De första tio originalen skapades med det inbyggda bildgenereringsverktyget. De levererades i 1254 × 1254, även när prompten angav 2048. Originalen har sparats separat. Följande två tabeller dokumenterar det tidigare paketet och dess utsnitt.
