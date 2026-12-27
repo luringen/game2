@@ -7,7 +7,7 @@ import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide} from "./harbor-water.js";
 import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
 import {terrainPlan,paintZones} from "./forest-paths.js";
-import {isSignalGrove} from "./forest-groves.js";
+import {isSignalGrove,isPortalPier,isSouthPass} from "./forest-groves.js";
 
 const tau=Math.PI*2;
 const scenes=new WeakMap();
@@ -123,6 +123,7 @@ function plan(layout){
     const cliff=kind==="cliff",ruin=kind==="ruin"||kind==="base";
     if(ruin){
       walls.push([x,y,w,h,side<0]);
+      if(isPortalPier(x-cx,y-cy))continue;
       const horiz=w>=h;
       const u=x+(horiz?w*.31*side:0),v=y+(horiz?0:h*.37*end);
       if(horiz){
@@ -154,7 +155,8 @@ function plan(layout){
       }
       if(kind==="grove"){
         const id=(x-cx)*(y-cy)>0?0:1;
-        if(!isSignalGrove(x-cx,y-cy))place(id,x,y+3,60,id?50:44,"cedars",side>0);
+        if(!isSignalGrove(x-cx,y-cy)&&!isSouthPass(x-cx,y-cy))
+          place(id,x,y+3,60,id?50:44,"cedars",side>0);
         place(7,x+side*(w*.5+4),y+5,13,12,"greenwake");
       }else if(cliff&&Math.abs(x-cx)>200){
         if(end<0)place(4,x,y+22,56,81,"moongrove",side>0);

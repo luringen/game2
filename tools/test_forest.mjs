@@ -71,8 +71,9 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
     assert(rockTop>=17.5,"Keep the 3D shelf under each grove");
     const [cx,cy]=world.objective;
     const lookout=Math.abs(x-cx)>400*world.scale&&Math.abs(y-cy)>380*world.scale;
+    const southPass=Math.abs(x-cx)<100*world.scale&&Math.abs((y-cy)/world.scale-313)<1;
     const hasTree=mesh.trees.some(t=>Math.abs(x-t.x*world.scale)<w/2&&Math.abs(y-t.y*world.scale)<d/2);
-    assert.equal(hasTree,!lookout,"Only the four flag lookouts should be clear of cedars");
+    assert.equal(hasTree,!lookout&&!southPass,"Keep the lookouts and southern pass clear of cedars");
   }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
@@ -418,8 +419,15 @@ for(const t of mesh.trees){
 }
 assert(trees+palms.length>=35,"Preserve the planted banks when replacing coastal cedars");
 assert(!mesh.trees.some(t=>Math.abs(t.y-midY/S)>506),"Cedar on a tropical headland");
-for(const sx of [-1,1])assert(palms.some(([x,y])=>Math.abs((x-midX)/S-sx*152)<15&&y<midY-510*S),
-  "Missing palm at a north camp");
+for(const sx of [-1,1]){
+  for(const u of [152,385])
+    assert(palms.some(([x,y])=>Math.abs((x-midX)/S-sx*u)<15&&y<midY-510*S),
+      "Missing palm at a north camp or dock");
+  for(const [v,kind] of [[-454,"ruin"],[-313,"grove"],[313,"grove"],[454,"grove"]]){
+    const site=world.cover.find(([x,y])=>Math.abs((x-midX)/S-sx*74)<1&&Math.abs((y-midY)/S-v)<1);
+    assert.equal(site?.[4],kind,"Only the north portal should have stone piers on the inner lane");
+  }
+}
 for(const id of [arch,cascade,palmRidge])assert.equal(leaves[id][0],"Emerald_Reef");
 assert.equal(flags.filter(([x,y])=>Math.abs((y-midY)/S+539)<1&&Math.abs(x-midX)<290*S).length,2,
   "North coast signals should be on the ground behind the last guard rank");

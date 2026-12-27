@@ -14,6 +14,10 @@ export const isCedar=id=>cedars.includes(id)||id===spire||id===spire+1;
 export const isCliff=id=>id>=basalt&&id<coastalFern;
 // In chart units relative to the compass. Reserve each spawn lookout for its flag.
 export const isSignalGrove=(x,y)=>Math.abs(x)>400&&Math.abs(y)>380;
+// The inner lane has four distinct pairs of obstacles. Only the two
+// northern portal piers and the southern camp rocks are free of trees.
+export const isPortalPier=(x,y)=>Math.round(Math.abs(x))===74&&Math.round(y)===-454;
+export const isSouthPass=(x,y)=>Math.round(Math.abs(x))===74&&Math.round(y)===313;
 export const leaves=[
   ["old-growth",0],["old-growth",1],["salvage",1],
   ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],

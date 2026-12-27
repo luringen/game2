@@ -185,7 +185,9 @@ def quadrant(i,side,approach,names):
     wall(571,207,31,168)
     wall(537,307,49,37,"rock")
     wall(535,107,48,40,"rock")
-    wall(475,318,64,21)
+    # Leave room to turn from the side lane into base above the elite camp.
+    # Mirror the setback at both ends of the island, including collision.
+    wall(475,304,64,21)
     wall(474,95,64,21)
     wall(275,361,85,19)
     wall(169,353,45,18)
@@ -196,7 +198,8 @@ def quadrant(i,side,approach,names):
     wall(413,413,49,42,"grove")
     wall(442,395,34,32,"rock")
     wall(403,114,30,43,"grove")
-    wall(74,454,34,40,"grove")
+    # Keep the original footprint on both sides of the north portal.
+    wall(74,454,34,40,"ruin" if approach<0 else "grove")
     # A hooked outcrop splits the approach from each inner camp. Leave
     # the outer end clear for a retreat behind the captain's parapet.
     wall(74,313,36,36,"grove")

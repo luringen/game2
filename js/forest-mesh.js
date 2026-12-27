@@ -3,7 +3,7 @@ import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-c
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
 import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,caps,torch,banner,groveInstances,
-  palm,vinePalm,heliconia,anchorPlate,pendant} from "./forest-groves.js";
+  palm,vinePalm,heliconia,anchorPlate,pendant,isPortalPier,isSouthPass} from "./forest-groves.js";
 import {bronze,pierCap,insetSlab,tropicalBanks,wallCoping,courtLantern} from "./forest-corsair.js";
 import {palmCamps} from "./forest-paths.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
@@ -202,6 +202,18 @@ export function forestMesh(layout){
       return mid;
     }
 
+    // The short returns by the north portal fit one solid cap. The
+    // neighbouring camp walls already light both sides of the passage.
+    function portalPier(x,y,w,d){
+      block(x,y,-1,w,d,5,0x38465c,stone,0,.68);
+      block(x,y,4,w-.5,d-.5,1.3,0xad6e36,bronze,0,.22);
+      block(x,y,5,w-1.6,d-1.6,26,slate,stone,0,.45);
+      for(const q of [-1,1])
+        block(x+q*(w*.5-1.5),y+d*.5-.85,5,.9,.9,24,0xad6e36,bronze,0,.14);
+      pierCap(quad,x,y,29.2*1.3,w+1,d+1);
+      plant(anchorPlate,x,y+d*.5-.2,5.6,15,23.5,false);
+    }
+
     // Stagger the bond and raise the end stones. End piers also provide
     // light on the side of the ruin facing into each fighting area.
     function parapet(x,y,w,d,z,lit){
@@ -345,8 +357,11 @@ export function forestMesh(layout){
           const variant=threshold?(side>0?2:0):Math.abs(origin+Math.round(y))%5;
           const wind=threshold?-side:side*Math.sign(y-cy);
           const headroom=Math.abs(x-cx)>200?1.05:.88;
-          growCedar(garden,peak,wind,variant,threshold?1.09:headroom+rand()*.16,
-            narrow?[x,y+d*.5]:null);
+          // Sample the height even on bare rocks so the vegetation beyond
+          // the pass keeps its existing placement.
+          const scale=threshold?1.09:headroom+rand()*.16;
+          if(!isSouthPass(x-cx,y-cy))
+            growCedar(garden,peak,wind,variant,scale,narrow?[x,y+d*.5]:null);
         }
         plant(caps,x+side*(w*.5+4),y+5,0,13,12);
       }
@@ -466,7 +481,9 @@ export function forestMesh(layout){
         continue;
       }
       section(x,y,w/2+32,d/2+92,()=>{
-        if(kind==="ruin"){
+        if(kind==="ruin"&&isPortalPier(x-cx,y-cy)){
+          portalPier(x,y,w,d);
+        }else if(kind==="ruin"){
           parapet(x,y,w,d,0,true);
           tuft(x-w*.28,y+d*.49+3,0,16,12);
           tuft(x+w*.25,y+d*.48+4,0,15,12);
@@ -545,6 +562,7 @@ export function forestMesh(layout){
             cliffFace(plant,i,rockX,rockY+15,2,34,cos(x+y)>0);
           }
           if(headland){
+            if(y<cy)banks.push(cap);
             cliffFace(plant,4,cap[0]+side*13,cap[1]+13,3,38,side<0);
             shoreFern(plant,cap[0]+side*7,cap[1]+19,cap[2]+2,18,false,side<0);
             shoreFern(plant,cap[0]+side*19,cap[1]+12,cap[2]+2,12,true,side>0);

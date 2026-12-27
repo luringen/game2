@@ -192,7 +192,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
         pier(x+q*8,y+5,z-3,19,.08*q);
         lantern(x+q*8,y+5,z+18,.3);
         // Keep the flag clear of the brazier at the fork.
-        if(q<0&&y<cy)plant(banner,cx-378,cy-502,0,39,45,false);
+        if(q<0&&y<cy)plant(banner,cx-378,cy-502,0,31,36,false);
         else if(q<0)plant(banner,cx-395,cy+523,0,35,41,false);
         else if(y<cy)plant(banner,cx+447,cy-431,0,33,39,false);
         else plant(banner,x-q*6,y+9,z-2,39,45,q>0);

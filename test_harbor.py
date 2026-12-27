@@ -799,6 +799,19 @@ class PortTest(unittest.TestCase):
         for a,b,r in server.SHIP_BASES:
             self.assertFalse(harbor.on_deck(x+a,y+b))
 
+    def test_side_lane_into_each_base(self):
+        for sx in (-1,1):
+            for sy in (-1,1):
+                def at(x,y):
+                    return harbor.offset(sx*x,sy*y)
+                self.assertFalse(harbor.walk(*at(475,304)))
+                # Sweep the widened turn past the wall, then the outer
+                # lane on both sides of the route marker up to spawn.
+                for v in range(319,376):
+                    self.assertTrue(harbor.nav.clear(at(398,v),at(496,v)),(sx,sy,v))
+                for u in range(465,500,2):
+                    self.assertTrue(harbor.nav.clear(at(u,319),at(u,456)),(sx,sy,u))
+
     def test_north_landing_crossing(self):
         # Leave both exits from the stair apron open all the way to the
         # captains' courts, including the space for passing other players.

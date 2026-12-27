@@ -143,10 +143,15 @@ export function tropicalBanks(rocks,banks,S,cx,cy,foliage,plant,rise){
     }
     plant(id,x,y,z,w,h,flip);
   }
-  for(const [x,y,z] of banks)if(Math.abs(x-cx)<160){
-    // Lean away from the crystals, leaving a clear view of the whitewater.
-    const east=x>cx;
-    sprout(east?windPalm:fanPalm,x+(east?9:-1),y+4,z-2,46,46,east);
+  for(const [x,y,z] of banks){
+    const u=Math.abs(x-cx),east=x>cx;
+    if(u<160){
+      // Lean away from the crystals, leaving a clear view of the whitewater.
+      sprout(east?windPalm:fanPalm,x+(east?9:-1),y+4,z-2,46,46,east);
+    }else if(u<400){
+      // Mirror the outer palm on the inner lip of each northern dock.
+      sprout(fanPalm,x+(east?14:-14),y-4,z+2,43,43,!east);
+    }
   }
   for(const sx of [-1,1])for(const sy of [-1,1]){
     const shelves=banks.filter(([x,y])=>(x-cx)*sx>540&&(y-cy)*sy>0);
