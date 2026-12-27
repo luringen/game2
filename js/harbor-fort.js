@@ -2,6 +2,7 @@
 // terrain tiles as the shore. Every parapet uses its simulation footprint.
 import {paint} from "./harbor-sprites.js";
 import {courtAspect,layCourt} from "./paving.js";
+import {steps,foot,lip} from "./forest-court.js";
 
 const tau=Math.PI*2;
 function field(c,y,height,...colors){
@@ -21,13 +22,13 @@ function arc(c,r,w,color,start=0,end=tau){
 
 function stair(c,sign,pool){
   c.save();
-  c.scale(1,sign);
-  pool(c,0,155,90,54,"#08152adf");
-  // Flared stair at the lip of the bowl. Risers face the camera at the
-  // far gate, while the near gate exposes the pale tread noses.
-  for(let i=0;i<9;i++){
-    const y=128+i*5.9,w=55-i*.94;
-    const stone=field(c,y,6,...(sign<0?["#1c344f","#617e9d","#a4bdd2"]:["#829dbb","#526d91","#364461"]));
+  // Translate the same northbound flight for the chart and fallback.
+  c.translate(0,sign<0?-foot:lip);
+  c.scale(1,-(lip-foot)/(steps*5.9));
+  pool(c,0,29,90,54,"#08152adf");
+  for(let i=0;i<steps;i++){
+    const y=i*5.9,w=53-i*.71;
+    const stone=field(c,y,6,"#1c344f","#617e9d","#a4bdd2");
     patch(c,"#142c44",-w,y-1,w,y-1,w-1,y+6,-w+1,y+6);
     patch(c,stone,-w+1,y+1,w-1,y+1,w-2,y+5.9,-w+2,y+5.9);
     c.fillStyle="#182b486a";

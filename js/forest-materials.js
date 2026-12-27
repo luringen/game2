@@ -50,6 +50,9 @@ layout(location=4) in vec2 surface;
 layout(location=5) in vec4 root;
 layout(location=6) in vec4 shape;
 layout(location=7) in vec4 tint;
+layout(location=8) in float elevation;
+uniform vec4 gateBed;
+out float footing;
 uniform vec4 view;
 uniform vec3 court;
 uniform float time;
@@ -62,6 +65,7 @@ flat out int kind;
 void main(){
   const float rise=${RISE};
   tideState=vec2(0.);
+  footing=0.;
   if(instanced){
     float u=float(gl_VertexID%7)/6.,v=float(gl_VertexID/7)*.25;
     uv=vec2(shape.z<0.?1.-u:u,v);
@@ -109,9 +113,14 @@ void main(){
       base*=1.+freeEdge*ripple*.13;
     }
   }else{
-    pos=position;N=normal;kind=int(surface.x);uv=st;base=color;
+    // Animate and texture each structure in its original local frame.
+    // Restore world coordinates before depth, lights and shadows.
+    footing=-elevation*(${drop}.0/127.)*court.z;
+    pos=position-vec3(0.,rise*footing,footing);
+    N=normal;kind=int(surface.x);uv=st;base=color;
     if(surface.y==1.){
       vec4 gate=gatePose[gl_InstanceID];
+      footing=gateBed[gl_InstanceID];
       mat2 turn=mat2(gate.zw,-gate.w,gate.z);
       float t=time+float(gl_InstanceID)*1.79;
       float power=tide[gl_InstanceID];
@@ -151,6 +160,7 @@ void main(){
       pos.z+=1.67*free*cos(phase);
       N.x+=free*.13*cos(phase);
     }
+    pos+=vec3(0.,rise*footing,footing);
   }
   vec2 ground=pos.xy-vec2(0.,pos.z*rise);
   gl_Position=vec4((ground-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
@@ -166,10 +176,11 @@ uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 uniform bool beaconVisible;
 uniform vec4 flashHeight;
+in float footing;
 ${jadeFloor}
 ${tidalSurface}
 // Shots and ground FX already use projected chart XY. Reconstruct the
-// physical emitter on that ray before measuring light falloff in the bowl.
+// physical emitter on that ray before measuring light falloff across the three terraces.
 vec3 courtFlash(Surface m,vec3 eye){
   vec3 light=vec3(0.);
   for(int j=0;j<4;j++){
@@ -200,8 +211,9 @@ vec3 paint(vec2 tile,vec2 p){
 // measured from the keel and rock contours gives a continuous shoreline
 // even where neighbouring meshes intersect. Alpha goes to the HDR resolve.
 vec4 surf(float contact){
-  vec2 q=pos.xy/court.z;
-  vec2 edgeDist=abs((pos.xy-court.xy)/court.z);
+  vec2 bed=pos.xy-vec2(0.,rise*pos.z);
+  vec2 q=bed/court.z;
+  vec2 edgeDist=abs((bed-court.xy)/court.z);
   float cove=smoothstep(328.,399.,edgeDist.x)*smoothstep(396.,496.,edgeDist.y);
   if(contact<.03&&cove<.01)discard;
   float phase=time*1.48+q.x*.26+q.y*.21;
@@ -230,6 +242,7 @@ vec4 surf(float contact){
 void main(){
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 normal=normalize(N),color=base;
+  vec3 local=pos-vec3(0.,rise*footing,footing);
   float ao=1.,rough=.72,metal=0.,lampGain=1.;
   vec3 emit=vec3(0.);
   if(kind==${gate.water}){
@@ -307,7 +320,7 @@ void main(){
     stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
     if(pos.z<-.5){
       vec2 q=abs((pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z);
-      float rim=smoothstep(141.,195.,length(q*vec2(1.,1.36)));
+      float rim=smoothstep(141.,195.,length(q*vec2(1.,1.36)))*(1.-smoothstep(127.,173.,q.y))*(1.-smoothstep(183.,218.,q.x));
       ao*=.97-.25*rim;
       color*=mix(vec3(.99,1.,.98),vec3(.76,.84,.77),rim);
     }
@@ -355,7 +368,7 @@ void main(){
   }else{
     // Project in world space so the grain continues around joined faces.
     vec3 n=abs(normal);
-    vec2 p=n.z>.64?pos.xy:n.x>n.y?vec2(pos.y,-pos.z):vec2(pos.x,-pos.z);
+    vec2 p=n.z>.64?local.xy:n.x>n.y?vec2(local.y,-local.z):vec2(local.x,-local.z);
     vec3 tangent=n.z<=.64&&n.x>n.y?vec3(0,1,0):vec3(1,0,0);
     vec3 bitangent=normalize(cross(normal,tangent));
     tangent=cross(bitangent,normal);
@@ -364,7 +377,7 @@ void main(){
     float lush=.67*veins.a+.33*grit.a;
     vec2 bump=veins.rg-.5+.47*(grit.rg-.5);
     float verdigris=0.;
-    if(length(abs((pos.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
+    if(length(abs((local.xy-court.xy)/court.z)-home)<97.)lampGain=.43;
     if(kind==4){
       // Rivets in the two iron wales track the hull's changing sheer.
       if(dot(normal,eye)<0.)normal=-normal;
@@ -406,7 +419,7 @@ void main(){
       // Only a seaward toe catches blue light. Land-facing faces stay dry.
       if(dot(normal,eye)<0.)normal=-normal;
       float height=uv.x;
-      vec3 crag=paint(vec2(0.,1.),vec2(pos.x,pos.y-.61*pos.z)/221.);
+      vec3 crag=paint(vec2(0.,1.),vec2(local.x,local.y-.61*local.z)/221.);
       float moss=smoothstep(.46,.79,.64*height+.52*lush+.11*normal.z-.23+.51*(crag.g-crag.b));
       vec3 lichen=mix(vec3(.11,.15,.043),vec3(.51,.57,.122),smoothstep(.36,.8,lush));
       float stratum=.78+.38*smoothstep(.2,.87,height+.26*grit.a-.105);
@@ -414,7 +427,7 @@ void main(){
       color=mix(mineral,lichen,moss*.88)*(.6+1.64*crag.g);
       color=mix(color,crag,.33*height);
       emit=decodeSRGB(color)*(.045+.28*moss*height);
-      float sea=1.-textureLod(soil,pos.xy/(2.*extent.xy),3.).a;
+      float sea=1.-textureLod(soil,local.xy/(2.*extent.xy),3.).a;
       float wet=sea*(1.-smoothstep(.02,.49,height*mix(.49,1.,uv.y)+grit.a*.23-.13));
       color*=mix(vec3(1.),vec3(.52,.75,.91),wet);
       ao=(.42+.58*smoothstep(.02,.68,height))*(.81+.22*grit.b);
@@ -426,7 +439,7 @@ void main(){
       vec3 bark=paint(vec2(1.,0.),uv);
       float ridge=smoothstep(.12,.65,bark.r);
       color=mix(color,bark*.77,.43)*(.52+.55*ridge);
-      float patina=smoothstep(.39,.73,lush+.15*normal.z)*(1.-smoothstep(70.,175.,pos.z));
+      float patina=smoothstep(.39,.73,lush+.15*normal.z)*(1.-smoothstep(70.,175.,local.z));
       color=mix(color,vec3(.21,.265,.094),.65*patina);
       ao=.63+.33*ridge;
       emit=decodeSRGB(color)*(.09+.11*ridge);
@@ -450,7 +463,7 @@ void main(){
       // Stained broadside planking, a cool wet waterline and a satin lip.
       if(dot(normal,eye)<0.)normal=-normal;
       float fibre=sin(p.y*1.14+grit.a*3.+veins.a*4.);
-      float wet=1.-smoothstep(3.,69.,pos.z);
+      float wet=1.-smoothstep(3.,69.,local.z);
       float oak=paint(vec2(0.),uv/vec2(58.,9.)).r;
       color*=vec3(.91,.93,.95)*(.48+.99*oak+.043*fibre+.12*veins.b);
       color*=mix(.53,1.,smoothstep(.01,.065,fract(uv.y)));
@@ -476,7 +489,7 @@ void main(){
       float banding=board.x*.67+2.7*knot+grit.a*.83+grainLine.a*.96;
       float fibre=.5+.5*sin(banding+1.26*sin(banding*.62));
       float split=smoothstep(.78,.97,fibre)*smoothstep(.26,.65,veins.a);
-      color*=(.73+.24*fibre-.39*split+.23*grit.b)*mix(.65,1.,smoothstep(0.,39.,pos.z));
+      color*=(.73+.24*fibre-.39*split+.23*grit.b)*mix(.65,1.,smoothstep(0.,39.,local.z));
       bump+=vec2(post?1.:0.,post?0.:1.)*.14*cos(banding);
       vec3 grainTint=paint(vec2(0.),board.yx/vec2(251.,158.));
       color*=(.32+1.45*grainTint.r)*(.89+.22*grainLine.a);
@@ -489,7 +502,7 @@ void main(){
       if(dot(normal,eye)<0.)normal=-normal;
       color*=.87+.34*grit.b;
       emit=color*vec3(.007,.062,.042);
-      color*=.99+.075*sin(pos.x*.144+2.2*veins.a+pos.z*.041);
+      color*=.99+.075*sin(local.x*.144+2.2*veins.a+local.z*.041);
       rough=.94;lampGain=.25;
     }else if(kind==18){
       if(dot(normal,eye)<0.)normal=-normal;
@@ -504,12 +517,11 @@ void main(){
     }else{
       float rim=clamp(normal.z,0.,1.);
       // Measure weathering from the local stone footing, never sea level.
-      vec2 q=abs((pos.xy-court.xy)/court.z);
-      float altitude=kind==20?68.:pos.z+(q.x<128.&&q.y<94.?${drop}.0*court.z:0.);
+      float altitude=kind==20?68.:local.z;
       float foot=1.-smoothstep(0.,45.,altitude);
       // Oblique projection keeps the veins continuous across the bevel
       // between the upright and the cap. A second scale breaks up long runs.
-      vec2 faultUV=(pos.xy-pos.z*vec2(.61,.84))/342.;
+      vec2 faultUV=(local.xy-local.z*vec2(.61,.84))/342.;
       vec4 fault=texture(faultstone,faultUV);
       float pit=1.-smoothstep(.28,.65,fault.b);
       float cover=kind==22?.18:kind==23?-.13:kind==20?-.21:.0;
@@ -523,17 +535,13 @@ void main(){
       rough=.66+.16*verdigris+.095*grit.a;
       bump=.45*bump+1.68*(fault.rg-.5);
       if(kind==20){
-        // The near treads show their upper surfaces. A bevel catches
-        // light at the downhill edge and a narrow shadow sits uphill.
-        float tread=uv.y*224.+.24;
-        float grade=clamp(1.+pos.z/(${drop}.0*court.z),0.,1.);
-        float joint=pos.y>court.y?smoothstep(2.6,5.4,tread):0.;
-        color*=mix(.73,1.04,grade)*(1.-.52*joint);
+        // North and south now expose the same stone risers to the camera.
+        float grade=clamp(1.+local.z/(${drop}.0*court.z),0.,1.);
+        color*=mix(.76,1.04,grade);
         emit=decodeSRGB(color)*(.16+.27*(1.-rim));
-        ao*=1.-.28*joint;
       }else if(kind==28){
-        float tide=8.+4.*sin(time*1.6+pos.x*.033+pos.y*.019)+grit.a*9.;
-        float wet=1.-smoothstep(tide,tide+24.,pos.z);
+        float tide=8.+4.*sin(time*1.6+local.x*.033+local.y*.019)+grit.a*9.;
+        float wet=1.-smoothstep(tide,tide+24.,local.z);
         color*=mix(vec3(1.),vec3(.54,.77,.89),wet);
         rough=mix(rough,.23,wet);
         emit=vec3(.001,.027,.039)*wet*wet*(.21+grit.a);
@@ -546,14 +554,17 @@ void main(){
   if(kind<30){
     ao*=roomAO(ground);
     vec2 foot=texture(roots,ground/(2.*extent.xy)).rg;
-    float shadeRoot=foot.r*(kind==25?1.:1.-smoothstep(5.,65.,pos.z));
+    float shadeRoot=foot.r*(kind==25?1.:1.-smoothstep(5.,65.,local.z));
     if(kind==25)ao*=1.-.61*foot.g*foot.g;
     ao*=1.-.72*shadeRoot;
     color*=mix(vec3(1.),vec3(.51,.68,.38),shadeRoot);
   }
   Surface m=Surface(decodeSRGB(color),normal,rough,metal,ao);
   float daylight=kind==25?mix(textureLod(shipLight,st,1.3).g,textureLod(shipLight,st,3.1).g,.56):shade(pos+N*1.5);
-  if(kind==25&&pos.z<-.5)daylight=.24+.76*daylight;
+  if(kind==25&&pos.z<-.5){
+    float fill=.24*(1.-smoothstep(130.,201.,length((ground-court.xy)/court.z)));
+    daylight=mix(daylight,1.,fill);
+  }
   // Diffuse sky transmitted through leaf clusters softens self-shadowing
   // from the solid hull without brightening the ground beneath them.
   if((kind>=30&&kind<=31)||kind==44||kind==45)daylight=.49+.51*daylight;

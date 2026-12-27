@@ -292,7 +292,8 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
   }
   albedo*=1.+mottling*1.18+.36*(grainy.b-.76)+.13*(fine.b-.76);
   slope+=(grainy.rg-.5)*.31+(fine.rg-.5)*.124;
-  normal=normalize(vec3(slope,1.));
+  // The cut-stone normal rides the actual grade on the flanking paths.
+  normal=normalize(normal+vec3(slope,0.));
   lampGain=1.-.39*apron*(1.-metal)-.49*quay;
 }
 

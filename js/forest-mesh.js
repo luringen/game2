@@ -71,7 +71,14 @@ export function forestMesh(layout){
   const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
   const trees=[],crystals=[],capLights=[],glass=[],waterlines=[];
   let seed=381,shadowEnd,solidEnd;
-  const lowered=[];
+  // Everything outside the two stair assemblies follows the local bank.
+  // The gates are rigid, with their own treads measured from the top landing.
+  const landings=[],fixed=new Map();
+  function seat(item,i=0){
+    const z=fixed.get(item)??heightAt(item[i]-cx,item[i+1]-cy);
+    item[i+1]+=z*RISE;
+    item[i+2]+=z;
+  }
   const gates={poses:world.runes.map((_,i)=>gateFrame(world,i))};
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   const tone=colors=>colors[Math.floor(rand()*colors.length)];
@@ -309,7 +316,7 @@ export function forestMesh(layout){
         const a=tau*j/5;
         tube([x+5*cos(a),y+5*sin(a),42],[x+6*cos(a),y+6*sin(a),50],1.3,.24,brass,1,5);
       }
-      magic.push([x*S,y*S,48*S,1]);
+      magic.push([x,y,48,1]);
     }
     function gate(sign){
       flight(parts,cx,cy,sign,tone);
@@ -326,7 +333,8 @@ export function forestMesh(layout){
         const a=cx+q*74,b=v+(sign<0?19:24);
         // A corbel under the lamp returns into the wall. A straight
         // pillar down to the court would project into the clear lane.
-        if(sign<0)block(a,b-3.4,-5,10,9,5,0x46534d,stone,0,.65);
+        block(a,b-3.4,-5,10,9,5,0x46534d,stone,0,.65);
+        if(sign>0)block(a,b-9,-10,9,13,7,0x364044,stone,0,.7);
         block(a,b,-1,12,11,12,0x5a677b,stone,0,.89);
         sconce(a,b+1,14);
         plant(berry,a+q*8,b+6,0,18,14);
@@ -375,10 +383,6 @@ export function forestMesh(layout){
         seed=landscape[i];
         continue;
       }
-      // Move each of the four freestanding obstacles as one rigid
-      // assembly, including its light, foliage and shadow casters.
-      const sunken=kind==="ruin"&&heightAt(x-cx,y-cy)===-drop;
-      const n=lights.length,m=foliage.length,o=capLights.length;
       section(x,y,w/2+32,d/2+92,()=>{
         if(kind==="ruin"){
           parapet(x,y,w,d,0,true);
@@ -388,15 +392,6 @@ export function forestMesh(layout){
         }else crag(x,y,w,d,kind);
         if(kind!=="cliff")verge(x,y,w,d);
       });
-      if(sunken){
-        lowered.push(batches.at(-1));
-        for(const [list,first,offset] of [[lights,n,0],[foliage,m,1],[capLights,o,0]]){
-          for(let j=first;j<list.length;j++){
-            list[j][offset+1]-=drop*RISE;
-            list[j][offset+2]-=drop;
-          }
-        }
-      }
     }
     for(const [x,y,sx,sy] of moorings){
       section(x-sx*39,y+sy*86,155,130,()=>{
@@ -405,8 +400,16 @@ export function forestMesh(layout){
       });
     }
     for(const sign of [-1,1]){
-      section(cx,cy+sign*155,175,104,()=>gate(sign));
-      section(cx,cy+sign*97,205,105,()=>retainingWall(parts,cx,cy,sign));
+      const z=sign<0?0:-drop,start=index();
+      const sets=[lights,foliage,magic,crystals,capLights],from=sets.map(list=>list.length);
+      section(cx,cy+sign*155,175,104,()=>{
+        gate(sign);
+        retainingWall(parts,cx,cy,sign);
+      });
+      landings.push({start:start/6*4,end:index()/6*4,z});
+      sets.forEach((list,k)=>{
+        for(let i=from[k];i<list.length;i++)fixed.set(list[i],z);
+      });
       section(cx+sign*289,cy+604,55,80,()=>decor.flotsam(sign));
     }
     for(const pose of gates.poses){
@@ -491,12 +494,20 @@ export function forestMesh(layout){
     gates.count=index()-gates.start;
     const w=layout[2]/S,h=layout[5]/S;
     section(w/2,h/2,w/2,h/2,()=>courtGround(quad,cx,cy,w,h));
-    for(const light of lights)for(let i=0;i<3;i++)light[i]*=S;
+    for(const list of [lights,magic,crystals,capLights])for(const point of list){
+      seat(point);
+      if(list===lights||list===magic)for(let i=0;i<3;i++)point[i]*=S;
+    }
+    for(const item of foliage)seat(item,1);
     // The quay lamp is authored in world units, our gate lamps in chart units.
     for(const light of lights)light[3]=Math.min(1.31,light[3]*S*.81);
   }
   const mesh=buildQuay(null,{kind:"forest",build});
   const v=mesh.vertices;
+  // A byte per vertex keeps wet rock, wood grain and wind relative to
+  // their own footing while the light and shadow passes use world XYZ.
+  const elevation=new Uint8Array(v.length/13);
+  let landing=0;
   // Project one flame across all the glass faces of each lantern.
   let pane=0;
   for(let i=0;i<v.length;i+=13){
@@ -506,12 +517,16 @@ export function forestMesh(layout){
       v[i+6]=.5+(v[i]-x)/(20*k);
       v[i+7]=((v[i+2]-z)/k-6)/22;
     }
-    v[i]*=S;v[i+1]*=S;v[i+2]*=S;
-  }
-  for(const {start,count} of lowered){
-    for(let i=start/6*52,end=(start+count)/6*52;i<end;i+=13){
-      v[i+1]-=drop*RISE*S;v[i+2]-=drop*S;
+    const j=i/13;
+    if(j<shadowEnd/6*4){
+      if(landing<landings.length&&j>=landings[landing].end)landing++;
+      const z=landing<landings.length&&j>=landings[landing].start?
+        landings[landing].z:heightAt(v[i]-cx,v[i+1]-cy);
+      v[i+1]+=z*RISE;
+      v[i+2]+=z;
+      elevation[j]=Math.round(-z*127/drop);
     }
+    v[i]*=S;v[i+1]*=S;v[i+2]*=S;
   }
   // Fit each cover batch to its projected vertices once in the worker.
   // Keep the entire footprint plus a wind margin when the camera pans.
@@ -528,5 +543,5 @@ export function forestMesh(layout){
   const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S),world);
   const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
   const groves=groveInstances(foliage,S,RISE);
-  return {...mesh,gates,trees,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
+  return {...mesh,elevation,gates,trees,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
 }

@@ -190,11 +190,11 @@ export function keyLight(s,x,y,t,lights=s.lights,z=0){
     dx+=weight*(u-x)/(d+4);dy+=weight*(v-y)/(d+4);
     red+=weight*(rgb>>16);green+=weight*(rgb>>8&255);blue+=weight*(rgb&255);
   }
-  const below=Math.min(1,-z/6);
   for(const [u,v,r,col,lift] of lights){
-    if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u),lift==null?0:below*(lift/RISE-z-16));
+    if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u),lift==null?0:lift/RISE-z-16);
   }
-  for(const [u,v] of s.runes){
+  const runes=lights===s.meshLights&&s.meshRunes?s.meshRunes:s.runes;
+  for(const [u,v] of runes){
     consider(u,v,86,"#35e4db",1.08);
   }
   const k=Math.min(.93,power*1.6),mix=k/(sum||1),moon=1-k;

@@ -22,7 +22,7 @@ Inga aktiva fristående Blender-genererade dekormodeller kunde beläggas med des
 | Ruiner och läger | `greenwake.webp` står för buskar, ormbunkar och svampar. `salvage.png` innehåller bland annat tunnor, gods och flaggor. `moongrove.png` och `isle-crags.png` används till statyer och vrak. Ny murgröna, hängande rötter, turkosa kristaller och små mossiga klippor ersätter eller kompletterar enklare WebGL-detaljer. |
 | Kust och baser | `watch-reef.js`, `watch-dock.js`, `forest-vault.js` och `watch-carving.js` bygger strand, skepp, grind och landgång. Formerna som följer skrov, däck, kaj och skumkant behåller sitt djup, inklusive last på däcket. Vattnet animeras i `harbor-water.js` och materialshadern. |
 | Portaler | `harbor-shrines.js` och `tidal-surface.js` delar en roterbar båge, bassäng och vattenvirvel. Bevarade fästen och ljus runt portalen. |
-| Centralarena | `forest-court.js` bygger trappsteg, stödmurar, övre mark och nedsänkt golv. Hindren, deras belysning och växtlighet följer golvet. `jade-floor.js` förankrar kompassen i kartans koordinater. |
+| Centralarena | `forest-court.js` bygger trappsteg, stödmurar och tre terrasser med arenan på mellannivån. Hindren, deras belysning och växtlighet följer golvet. `jade-floor.js` förankrar kompassen i kartans koordinater. |
 | Skeppsdäck och översiktskarta | Befintlig däcksrendering och kartans förenklade 2D-vy behålls. Höjdmodellen gäller i WebGL2 under spel på ön. |
 
 ## Material och höjd
@@ -31,4 +31,6 @@ Inga aktiva fristående Blender-genererade dekormodeller kunde beläggas med des
 
 Den ortografiska kameran visar en 3D-punkt som `(x, y − 0.86 z)`. För en kartpunkt `(u, v)` på höjden `z` använder terrängen därför `(u, v + 0.86 z, z)`. Detta håller muspekare, områdeseffekter, projektiler, skuggor och fötter registrerade mot samma träffytor. Visuellt djup och ljus beräknas i 3D. Serverns förflyttning och kollisioner förblir tvådimensionella.
 
-Arenagolvet ligger 20 kartenheter under omgivningen. Båda trapporna har tio steg. En kontinuerlig höjdkurva med mjuka ändar används för rörliga figurer och ljus. Kör `node tools/test_forest.mjs` och `python -B -m unittest test_harbor` från projektroten för att kontrollera geometri och passager.
+Från söder till norr går spelaren upp 20 kartenheter till arenan och sedan ytterligare 20 till norra vägen. Båda trapporna har tio steg med sättstegen vända mot söder. Norr är höjdens nollpunkt. Arenan och sidoportalerna ligger på −20 och de södra baserna på −40. Sidovägarna stiger över längre sträckor. Terräng, figurer, projektilbelysning och skuggor använder samma höjdkurva. Material och vind beräknas relativt varje objekts underlag.
+
+Kör `node tools/test_forest.mjs` och `python -B -m unittest test_harbor` från projektroten för att kontrollera geometri och passager.

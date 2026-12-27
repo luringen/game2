@@ -123,6 +123,12 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     buffers.push(gl.getParameter(gl.ARRAY_BUFFER_BINDING),gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING));
     gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+    const elevations=gl.createBuffer();
+    buffers.push(elevations);
+    gl.bindBuffer(gl.ARRAY_BUFFER,elevations);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.elevation,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(8);
+    gl.vertexAttribPointer(8,1,gl.UNSIGNED_BYTE,false,0,0);
     gl.bindBuffer(gl.ARRAY_BUFFER,before);
 
     if(!floor)({ground:floor,zones}=base(s));
@@ -199,7 +205,11 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform2fv(loc("home"),s.bases[0].court.map((n,i)=>Math.abs(n-s.center[i])));
     gl.uniform1f(loc("exposure"),1.);
     gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
-    const portals=mesh.gates.poses.map(([x,y,a,b])=>[x+b*11*s.S,y-a*11*s.S,21*s.S,1]);
+    const beds=mesh.gates.poses.map(([x,y])=>groundZ(g.layout[7],x,y));
+    gl.uniform4fv(loc("gateBed"),beds);
+    const portals=mesh.gates.poses.map(([x,y,a,b],i)=>
+      [x+b*11*s.S,y-a*11*s.S+beds[i]*RISE,21*s.S+beds[i],1]);
+    s.meshRunes=s.runes.map(([u,v],i)=>[u,v+beds[i]*RISE/s.S]);
     gl.uniform4fv(loc("gatePose[0]"),new Float32Array(mesh.gates.poses.flat()));
     const beacons=mesh.magic.concat(portals);
     gl.uniform4fv(loc("beacons[0]"),new Float32Array(beacons.flat()));

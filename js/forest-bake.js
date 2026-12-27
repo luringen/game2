@@ -15,7 +15,7 @@ self.onmessage=({data})=>{
     const mesh=forestMesh(layout),grain=slateMap(),plants=plantPixels(leaves,size);
     mesh.casters=casterCells(mesh);
     self.postMessage({mesh,grain,floor,zones,paving,road,plants},[floor,zones,paving.buffer,road.buffer,plants.buffer,grain.buffer,mesh.vertices.buffer,
-      mesh.indices.buffer,mesh.casters.indices.buffer,mesh.roots.data.buffer,
+      mesh.indices.buffer,mesh.elevation.buffer,mesh.casters.indices.buffer,mesh.roots.data.buffer,
       mesh.groves.instances.buffer,mesh.glow.data.buffer]);
   }catch(error){self.postMessage({error:error.message})}
 };

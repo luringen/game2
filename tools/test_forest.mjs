@@ -15,7 +15,9 @@ const raw=execFileSync("python",["-B","-c","import json,harbor;print(json.dumps(
 const layout=JSON.parse(raw),world=layout[7];
 const mesh=forestMesh(layout),stride=13;
 assert.deepEqual(layout,JSON.parse(raw),"Building scenery must not move any game object");
-const {vertices,indices,lights,batches,shadowEnd,solidEnd,magic}=mesh;
+const {vertices,indices,lights,batches,shadowEnd,solidEnd,magic,elevation}=mesh;
+assert.equal(elevation.length,vertices.length/stride);
+const baseZ=i=>-elevation[i/stride]*drop*world.scale/127;
 assert.equal(vertices.length%stride,0);
 assert(vertices.every(Number.isFinite));
 assert(indices.every(i=>i<vertices.length/stride));
@@ -39,13 +41,13 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
     const z=vertices[indices[j]*stride+2];
     if(vertices[indices[j]*stride+11]===15)timber=true;
     const material=vertices[indices[j]*stride+11];
-    if(material===21||material===22)rockTop=Math.max(rockTop,z/world.scale);
-    if(material===10&&z<2*world.scale)root=true;
+    if(material===21||material===22)rockTop=Math.max(rockTop,(z-baseZ(indices[j]*stride))/world.scale);
+    if(material===10&&z-baseZ(indices[j]*stride)<2*world.scale)root=true;
     if(material===10&&vertices[indices[j]*stride+12]<0)branch=true;
     low=Math.min(low,z);
     high=Math.max(high,z);
   }
-  const floorZ=kind==="ruin"?groundZ(world,x,y):0;
+  const floorZ=groundZ(world,x,y);
   assert(low<=floorZ&&high>floorZ+world.scale*8,"Every wall must meet its walk plane and have visible height");
   if(kind==="grove")assert(root&&branch&&rockTop>=17.5,"Cedar needs roots, wind and a raised shelf");
   if(kind==="cliff")assert(rockTop>=35);
@@ -98,7 +100,7 @@ for(const b of batches){
     assert(vertices[i+stride+2]>vertices[i+2],"Gangplank dips on the way to the deck");
   }
   const end=planks.at(-1)+stride;
-  assert(Math.abs(vertices[end+2]/world.scale-(b.y<cy?37:31))<.25,"Gangplank misses the deck");
+  assert(Math.abs((vertices[end+2]-baseZ(end))/world.scale-(b.y<cy?37:31))<.25,"Gangplank misses the deck");
   assert.equal(sails.size,2,"Both the mainsail and pointed sail must move");
   berths.add(quadrant);
   for(let j=b.start;j<b.start+b.count;j++){
@@ -155,13 +157,18 @@ const levels=new Set();
 for(const i of indices.subarray(ground.start)){
   const [x,y,z,,,,u,v]=vertices.subarray(i*stride,i*stride+8);
   levels.add(z);
+  assert(Math.abs(z-groundZ(world,x,y-z*RISE))<.002,"Floor and walking surface disagree");
   assert(Math.abs(u*layout[2]-x)<.002&&Math.abs(v*layout[5]-(y-z*RISE))<.002,
     "Floor UVs must land on the original gameplay coordinates");
   assert.equal(vertices[i*stride+11],25);
 }
 const [midX,midY]=world.objective;
 const bed=-drop*world.scale;
-assert.deepEqual(levels,new Set([0,bed]));
+assert.equal(Math.max(...levels),0);
+assert.equal(Math.min(...levels),2*bed);
+assert(levels.has(bed));
+for(const [x,y] of world.runes)assert.equal(groundZ(world,x,y),y<midY?0:y>midY?2*bed:bed);
+for(const {chest:[x,y]} of world.bases)assert.equal(groundZ(world,x,y),y<midY?0:2*bed);
 assert.equal(groundZ(world,midX,midY),bed);
 assert.equal(world.arenaCover.length,4);
 for(const i of world.arenaCover){
@@ -169,36 +176,51 @@ for(const i of world.arenaCover){
   for(const n of [50,100,150])for(let k=0;k<=20;k++){
     const u=x-n+(w+2*n)*k/20,v=y-n+(h+2*n)*k/20;
     for(const [a,b] of [[u,y-n],[u,y+h+n],[x-n,v],[x+w+n,v]]){
-      assert.equal(groundZ(world,a,b),bed,"All four kiting loops stay on the lower floor");
+      assert.equal(groundZ(world,a,b),bed,"All four kiting loops stay on the middle terrace");
     }
   }
 }
-for(const sign of [-1,1]){
-  let prev=0;
-  for(let i=0;i<=200;i++){
-    const y=lip-(lip-foot)*i/200,z=heightAt(0,sign*y);
-    assert(z<=prev&&prev-z<drop/150,"Smooth descent, no jump between treads");
-    assert.equal(heightAt(throat-1,sign*y),z);
-    assert.equal(heightAt(0,-sign*y),z);
+// Walk north along the centre, both edges of the flights and the flanks.
+// A mirrored dip would meet the end constraints of a single stair test.
+for(const u of [0,throat-1,74,129,190,224,310,455,530]){
+  let prev=-2*drop,climbs=0,climbing=false;
+  for(let i=2600;i>=-2600;i--){
+    const v=i/10,z=heightAt(u,v);
+    assert(z>=prev&&z-prev<.05,"Northbound travel must always be level or uphill");
+    assert.equal(heightAt(-u,v),z,"The west and east lanes must agree");
+    if(Math.abs(v)<=100)assert.equal(z,-drop);
+    if(u<=throat)assert.equal(heightAt(0,v),z);
+    if(z>prev&&!climbing)climbs++;
+    climbing=z>prev;
     prev=z;
   }
-  assert.equal(prev,-drop);
-  // Measure the actual horizontal tops in the WebGL mesh. Both
-  // flights climb outward, and neither can protrude above the rim.
+  assert.equal(climbs,2);
+  assert.equal(prev,0);
+}
+for(const sign of [-1,1]){
   const tops=new Map();
   for(let i=0;i<vertices.length;i+=stride*4){
-    if(vertices[i+11]!==20||vertices[i+5]<.999)continue;
+    if(vertices[i+11]!==20)continue;
     const z=vertices[i+2];
-    const distance=sign*(vertices[i+1]-z*RISE-midY)/world.scale;
-    if(distance>0)tops.set(z,distance);
+    const y=(vertices[i+1]-z*RISE-midY)/world.scale;
+    if(sign*y<0)continue;
+    if(vertices[i+5]>.999)tops.set(z,y);
+    else if(Math.abs(vertices[i+4])>.999){
+      const front=vertices[i+4]>0;
+      const edge=sign<0?-foot:lip;
+      // The visible face of every riser points down the southward slope.
+      // The supporting stone is embedded 0.54 units into the lower step.
+      if(front)assert(y<=edge+.54*RISE+.02&&y>=edge-(lip-foot)-.1);
+    }
   }
   assert.equal(tops.size,steps);
-  let low=bed;
-  for(const [z,d] of [...tops].sort((a,b)=>a[1]-b[1])){
-    assert(z>low&&z<=0&&d>=foot-.5&&d<=lip+.5);
+  let low=sign<0?bed:2*bed;
+  for(const [z,y] of [...tops].sort((a,b)=>b[1]-a[1])){
+    assert(z>low&&Math.abs(y)>=foot-.5&&Math.abs(y)<=lip+.5);
+    assert(Math.abs(z-heightAt(0,y)*world.scale)<1,"Each tread meets the smooth grade at its uphill edge");
     low=z;
   }
-  assert.equal(low,0);
+  assert.equal(low,sign<0?0:bed);
 }
 const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
@@ -220,7 +242,7 @@ for(const patch of patches){
     if(isSpray(id)){
       layers++;
       assert(h<w*.5,"Keep the sprays low and wide");
-      for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-y)>w/2+29*S,"Branch over a portal");
+      for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-(y-RISE*groundZ(world,a,b)))>w/2+29*S,"Branch over a portal");
     }
   }
   next=patch.end;
@@ -253,8 +275,8 @@ for(const [x,y] of world.runes.concat([world.objective]))assert.equal(waterConta
 const contacts=new Set();
 for(let i=0;i<vertices.length;i+=stride){
   const kind=vertices[i+11];
-  if((kind===29||kind===14)&&vertices[i+2]<0&&waterContact(vertices[i],vertices[i+1])>195){
-    contacts.add([kind,...world.objective.map((v,k)=>Math.sign(v-vertices[i+k]))].join());
+  if((kind===29||kind===14)&&vertices[i+2]<baseZ(i)&&waterContact(vertices[i],vertices[i+1]-RISE*baseZ(i))>195){
+    contacts.add([kind,...world.objective.map((v,k)=>Math.sign(v-vertices[i+k]+(k?RISE*baseZ(i):0)))].join());
   }
 }
 for(const quadrant of berths)for(const kind of [14,29])
