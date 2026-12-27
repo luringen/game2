@@ -500,7 +500,10 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     const pivot=add(pos[spine],rotate(rot[spine],sling));
     // Ease out the chest pitch and twist in right profile, where the head
     // otherwise swings across the face. Keep some motion from each stride.
-    const c=Math.cos(a),sideRun=ease((c-.5)*2)*gait*(1-fall);
+    const c=Math.cos(a),sideRun=dualBlades?0:ease((c-.5)*2)*gait*(1-fall);
+    // Without a pack the usual grip trails the shoulder by almost a head
+    // width at full stride. Slide it forward without tipping the shaft.
+    if(!f.pack)pivot[1]-=.22*sideRun*running*ease((c-.87)/.13);
     const slingRot=rot[spine].slice();
     if(f.pack)multiply(slingRot,rot[spine],packTilt);
     if(sideRun)blend(slingRot,profileTilt,.91*sideRun);

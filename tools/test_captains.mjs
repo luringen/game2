@@ -135,9 +135,11 @@ for(const [hero,profile] of Object.entries(profiles)){
       const p=move(f,.33,0).pose;
       const face=point(p,index("Head"),anchors.Head)[1];
       assert.ok(Math.abs(p[weapon+9])<.075,"upright shaft");
+      const gap=point(p,weapon,[0,0,headCenter])[1]-face;
+      assert.ok(gap>.22&&gap<.38,"hammer follows shoulder in profile");
       for(const [x,y,z] of head){
         const depth=p[weapon+13]+p[weapon+1]*x+p[weapon+5]*y+p[weapon+9]*z;
-        assert.ok(depth>face+.12,"hammer clear of face");
+        assert.ok(depth>face+.05,"hammer clear of face");
       }
     }
     for(const swing of [0,1,2,3]){
