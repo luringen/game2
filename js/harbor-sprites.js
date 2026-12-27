@@ -5,8 +5,9 @@ const crewGrid=[edges,edges];
 export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
 export const coastSheets=["quarry","dockyard","rigging"];
 const terrainSheets=["Forest_Ground","cut-slate","ruin-cut","ruin-rock",...forestSheets];
+const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward"]);
 const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
-  "windward","cedars","ruin-garden","greenwake"];
+  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard"];
 const sheets={
   ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
   grove:null,
@@ -20,13 +21,18 @@ const sheets={
   salvage:null,
 };
 const quarters=n=>Array.from({length:4},(_,i)=>[n*(i%2),n*(i>>1),n,n]);
+const enlarged=boxes=>boxes.map(box=>box.map(x=>Math.round(x*2048/1254)));
 const pieces={
-  quarry:quarters(1024),dockyard:quarters(1024),rigging:quarters(512),
-  "old-growth":[[0,72,630,487],[638,70,616,516],[10,649,573,533],[590,696,664,490]],
+  tidewatch:enlarged([[0,15,638,566],[665,0,575,633],[113,610,397,640],[636,638,591,604]]),
+  smugglers:enlarged([[6,0,615,572],[623,20,613,500],[6,605,753,626],[763,525,459,718]]),
+  standard:[],
+  quarry:quarters(2048),dockyard:quarters(2048),
+  rigging:quarters(1024).map(([x,y])=>[x+8,y+8,1008,1008]),
+  "old-growth":enlarged([[0,72,630,487],[638,70,616,516],[10,649,573,533],[590,696,664,490]]),
   "spire-cedars":[[13,3,868,878],[900,0,869,881]],
-  headland:[[12,106,595,463],[628,170,608,381],[32,695,577,468],[675,813,509,317]],
-  escarpment:[[30,166,581,316],[636,76,588,444],[39,658,538,526],[634,651,592,528]],
-  windward:[[0,178,628,270],[633,151,621,305],[1,699,625,454],[630,698,623,456]],
+  headland:enlarged([[12,106,595,463],[628,170,608,381],[32,695,577,468],[675,813,509,317]]),
+  escarpment:enlarged([[30,166,581,316],[636,76,588,444],[39,658,538,526],[634,651,592,528]]),
+  windward:enlarged([[0,178,628,270],[633,151,621,305],[1,699,625,454],[630,698,623,456]]),
   "ruin-garden":[[48,33,530,561],[654,29,561,574],[46,665,533,548],[660,739,558,445]],
   cedars:[[2,13,574,423],[582,16,548,420]],
   // Transparent gutters are irregular. Keep all the roots and leaf tips
@@ -82,22 +88,20 @@ export async function groundImages(plants){
   return Promise.all(Object.entries(cells).flatMap(([sheet,ids])=>ids.map(async id=>
     [sheet,id,await createImageBitmap(...atlas[sheet][id])])));
 }
-export function plantPixels(plants,size){
+export function plantPixels(plants,{size,pages,rects}){
   const tile=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
-  // Bound the canvas height even on devices with an 8192px side limit.
-  const rows=Math.min(8,plants.length),stride=4*size*size;
-  const rgba=new Uint8Array(stride*plants.length);
-  tile.width=size;tile.height=rows*size;
+  const stride=4*size*size;
+  const rgba=new Uint8Array(stride*pages);
+  tile.width=tile.height=size;
   const pen=tile.getContext("2d",{willReadFrequently:true});
   pen.imageSmoothingQuality="high";
-  for(let page=0;page<plants.length;page+=rows){
+  for(let page=0;page<pages;page++){
     pen.clearRect(0,0,tile.width,tile.height);
-    const count=Math.min(rows,plants.length-page);
-    for(let i=0;i<count;i++){
-      const [sheet,id]=plants[page+i];
-      paint(pen,sheet,id,size/2,(i+1)*size,size,size);
-    }
-    rgba.set(pen.getImageData(0,0,size,count*size).data,page*stride);
+    plants.forEach(([sheet,id],i)=>{
+      const [u,v,w,layer]=rects[i];
+      if(layer===page)paint(pen,sheet,id,(u+w*.5)*size,(v+w)*size,w*size,w*size);
+    });
+    rgba.set(pen.getImageData(0,0,size,size).data,page*stride);
   }
   return rgba;
 }
@@ -163,7 +167,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 async function loadSheet([name,grid]){
     const image=new Image();
     const webp=grid===crewGrid||name.startsWith("watch-")||paintedSheets.includes(name);
-    image.src="img/harbor/"+name+(webp?".webp":".png");
+    image.src="img/harbor/"+name+(srSheets.has(name)?"-sr.webp":webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
     if(!grid){

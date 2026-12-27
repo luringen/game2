@@ -11,12 +11,12 @@ import {shotColor} from "./combat-light.js";
 import {groundZ} from "./forest-court.js";
 import {forestMesh} from "./forest-mesh.js";
 import {tidePower} from "./harbor-shrines.js";
-import {makeGroves,leaves} from "./forest-groves.js";
+import {makeGroves,paintings,gallery} from "./forest-groves.js";
 import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
 
-const prepared=new WeakMap(),plantSize=512;
-async function plan(layout){
+const prepared=new WeakMap();
+async function plan(layout,bc7){
   if(prepared.has(layout))return;
   const job={};
   prepared.set(layout,job);
@@ -25,12 +25,12 @@ async function plan(layout){
     worker?.terminate();
     try{
       await loadScenery();
-      job.data={mesh:forestMesh(layout),grain:slateMap(),...bakeCoast()};
+      job.data={mesh:forestMesh(layout),grain:slateMap(),...bakeCoast(bc7)};
     }catch(error){job.error=error}
   }
   try{
     if(!globalThis.Worker||!globalThis.OffscreenCanvas||!globalThis.createImageBitmap)return fallback();
-    const images=await groundImages(leaves);
+    const images=await groundImages(paintings);
     worker=new Worker(new URL("./forest-bake.js",import.meta.url),{type:"module"});
     worker.onmessage=({data})=>{
       if(data.error){console.warn("Using main-thread forest bake",data.error);fallback();return}
@@ -39,7 +39,7 @@ async function plan(layout){
     };
     worker.onerror=e=>{console.warn("Using main-thread forest bake",e.message);e.preventDefault();fallback()};
     worker.onmessageerror=fallback;
-    worker.postMessage({layout,images,size:plantSize},images.map(cell=>cell[2]));
+    worker.postMessage({layout,images,bc7},images.map(cell=>cell[2]));
   }catch(error){console.warn("Using main-thread forest bake",error);fallback()}
 }
 
@@ -80,7 +80,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     [15,"coast",array]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
-  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants,pigment,relief}){
+  const bptc=gl.getExtension("EXT_texture_compression_bptc");
+  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants,pigment,relief,levels}){
     const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
     const groves=makeGroves(gl,mesh.groves);
     gl.bindVertexArray(vao);
@@ -130,28 +131,41 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.generateMipmap(tex);
     }
     const af=gl.getExtension("EXT_texture_filter_anisotropic");
-    function terrainAtlas(unit,size,layers,pixels){
+    function terrainAtlas(unit,size,layers,pixels,mips){
       create(unit,array);
-      gl.texStorage3D(array,1+Math.floor(Math.log2(size)),gl.RGBA8,size,size,layers);
-      gl.texSubImage3D(array,0,0,0,0,size,size,layers,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      if(mips){
+        const format=bptc.COMPRESSED_RGBA_BPTC_UNORM_EXT;
+        gl.texStorage3D(array,mips.length,format,size,size,layers);
+        mips.forEach(({d,stride,start},i)=>{
+          gl.compressedTexSubImage3D(array,i,0,0,0,d,d,layers,format,pixels.subarray(start,start+stride*layers));
+        });
+      }else{
+        gl.texStorage3D(array,1+Math.floor(Math.log2(size)),gl.RGBA8,size,size,layers);
+        gl.texSubImage3D(array,0,0,0,0,size,size,layers,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        gl.generateMipmap(array);
+      }
       gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.REPEAT);
       gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.REPEAT);
       gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       if(af)gl.texParameterf(array,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      gl.generateMipmap(array);
     }
     terrainAtlas(8,pavingSize,pavingLayers,paving||bakePaving());
     terrainAtlas(10,roadSize,2,road||bakeRoad());
-    terrainAtlas(11,paintSize,paintCount,pigment);
+    terrainAtlas(11,paintSize,paintCount,pigment,levels);
     terrainAtlas(15,reliefSize,reliefCount,relief);
     create(1);
     gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
     gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(tex);
     create(2,array);
-    const n=plantSize;
-    gl.texStorage3D(array,1+Math.floor(Math.log2(n)),gl.RGBA8,n,n,leaves.length);
-    gl.texSubImage3D(array,0,0,0,0,n,n,leaves.length,gl.RGBA,gl.UNSIGNED_BYTE,plants||plantPixels(leaves,n));
+    const {size:n,pages,rects}=gallery;
+    gl.uniform4fv(loc("gallery[0]"),rects.slice(0,-1).flat());
+    gl.texStorage3D(array,6,gl.RGBA8,n,n,pages);
+    gl.texSubImage3D(array,0,0,0,0,n,n,pages,gl.RGBA,gl.UNSIGNED_BYTE,plants||plantPixels(paintings,gallery));
+    gl.texParameteri(array,gl.TEXTURE_MAX_LEVEL,5);
+    // Painted panels face the fixed camera. Their most elongated screen
+    // footprint needs only 2x, unlike the raking angles on the shore.
+    if(af)gl.texParameterf(array,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(2,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -231,14 +245,14 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     const fresh=current?.scene!==s;
     try{
       if(fresh){
-        plan(g.layout);
+        plan(g.layout,!!bptc);
         const job=prepared.get(g.layout);
         if(job.error)throw job.error;
         if(!job.data)return false;
         release?.();upload(g,s,base,job.data);
         prepared.delete(g.layout);
       }
-      const ratio=Math.min(1,[960,1366,2304,3328][g.detail]/Math.max(g.canvas.width,g.canvas.height));
+      const ratio=Math.min(1,[960,1366,2304,4096][g.detail]/Math.max(g.canvas.width,g.canvas.height));
       const [x,y,w,h,W,H]=shipRaster(left*s.S,top*s.S,width*s.S,height*s.S,
         Math.max(1,Math.round(g.canvas.width*ratio)),Math.max(1,Math.round(g.canvas.height*ratio)));
       Object.assign(current,{x,y,w,h,W,H});
@@ -299,7 +313,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       return false;
     }
   }
-  draw.plan=plan;
+  draw.plan=layout=>plan(layout,!!bptc);
   draw.pending=layout=>!failed&&prepared.has(layout);
   return draw;
 }

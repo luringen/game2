@@ -17,7 +17,7 @@ Använd lokal gyllene belysning från lanternor och ett kort turkost ljusfall kr
 
 ## Nya miljöbilder
 
-1. Bildgenerera stiliserade, handmålade material i ortografiskt perspektiv och jämnt ljus. Lämna kastskuggor och riktade reflexer till motorn. Spara originalen i faktisk upplösning. Sikta på 2048 × 2048 per viktigt material och 4096 × 4096 där större ytor får synligt bättre detalj. Undvik uppskalning. Ange separat mått för original, atlas och enskild yta.
+1. Bildgenerera stiliserade, handmålade material i ortografiskt perspektiv och jämnt ljus. Lämna kastskuggor och riktade reflexer till motorn. Spara originalen i faktisk upplösning. Använd 2048 × 2048 per viktigt material och 4096 × 4096 där större ytor får synligt bättre detalj. Om originalet är mindre, använd detaljbevarande superupplösning som lär sig materialets strukturer. Enkel interpolation räcker inte. Ange separat mått för original, atlas och enskild yta.
 2. Använd transparenta 2,5D-lager för exempelvis bladverk, ormbunkar och buskar. Matcha perspektiv och silhuett, fäst lagren i terrängen och låt vinden påverka främst fria spetsar. Kontrollera djup, lokal belysning, kontakt och skymning på båda sidor om objektet.
 3. Bevara importerade modeller. Skapa inga objekt i Blender utan uttryckligt uppdrag. Se [projektreglerna](AGENTS.md) och [inventeringen av miljögrafik](CAMPAIGN-ART.md). Behåll 3D för höjd, murar, trappor, terräng, kollision och dynamisk skymning. Ändra aldrig spelkameran eller gångytorna för att kompensera för ett materialproblem.
 4. Använd målad färg som grund. Kodgenererade masker får styra övergångar, relief, rörelse och placering av fogar. Bevara RGB för växtlighet och sten. Packa linjära materialvärden separat och jämför kanterna i alla kanaler efter avkodning.
@@ -25,7 +25,11 @@ Använd lokal gyllene belysning från lanternor och ett kort turkost ljusfall kr
 
 ## Material i WebGL2
 
-De första tio originalen skapades med det inbyggda bildgenereringsverktyget. De levererades i 1254 × 1254, även när prompten angav 2048. Originalen har sparats separat. Spelet behöver bara de packade WebP-filerna under [img/harbor](img/harbor). Den första uppsättningens fyra filer upptar 2 052 804 byte.
+Se [aktuella material, texeldensitet, bildprompter och FPS-mätningar](DREADWAKE-TIDEWATCH.md). Bygg dagens texturer med `tools/bake_campaign_sr.cjs`. Spelet läser de färdiga filerna i [img/harbor](img/harbor).
+
+### Tidigare grundpaket
+
+De första tio originalen skapades med det inbyggda bildgenereringsverktyget. De levererades i 1254 × 1254, även när prompten angav 2048. Originalen har sparats separat. Följande två tabeller dokumenterar det tidigare paketet och dess utsnitt.
 
 | Fil | Mått | Innehåll i läsordning |
 | --- | --- | --- |
@@ -51,7 +55,9 @@ Varje träd har en sammanhängande silhuett. Anpassa fästpunkt och proportioner
 
 ### Materialdata och filtrering
 
-`js/forest-bake.js` förbereder lagren i en worker. `js/forest-pass.js` kan också bygga dem i huvudtråden. `js/coast-paint.js` beräknar normalens XY, råhet och lokal ocklusion från målad ljushet i olika skalor med materialspecifika vikter. Det är uppskattningar av relief och håligheter. I reliefens RGBA ligger XY i RG, råhet i B och ocklusion i A. Metallhalten sätts per material i shadern. Den nya färgarrayen har åtta lager à 1024². Den andra har tolv relieflager och fyra färglager à 512². Tillsammans upptar de 48 MiB före mipmaps och cirka 64 MiB med mipmaps i RGBA8. De ersätter tidigare texturer och delar på de befintliga 16 texturenheterna. De 30 instansierade dekorlagren har egna mipkedjor från 512² till 1² med trilinjär filtrering, cirka 40 MiB mot tidigare 15 MiB för 20 lager på 384². Vid uppladdning bearbetas upp till åtta utsnitt åt gången. Terrängens repeterande texturer använder upp till 8× anisotropi när drivrutinen stöder det. Huvudvägens sammansatta färg och relief är 2048².
+`js/forest-bake.js` förbereder lagren i en worker. `js/forest-pass.js` kan också bygga dem i huvudtråden. `js/coast-paint.js` beräknar normalens XY, råhet och lokal ocklusion från målad ljushet i olika skalor med materialspecifika vikter. Det är uppskattningar av relief och håligheter. I reliefens RGBA ligger XY i RG, råhet i B och ocklusion i A. Metallhalten sätts per material i shadern.
+
+Åtta färglager på 2048² delar texturarray med separata mipkedjor för varje yta. Motorn använder BC7 där det stöds och RGBA8 i övriga fall. Tolv relieflager och fyra mindre detaljfärger ligger i en separat array på 512². Huvudvägens sammansatta färg och relief är 2048². Terrängens repeterande texturer använder trilinjär filtrering och upp till 8× anisotropi. De instansierade dekorationerna och segelduken delar sex sidor på 2048² med upp till 2× anisotropi och mipnivåerna 0–5.
 
 `js/forest-materials.js` och `js/jade-floor.js` använder samma ytor och ljus. Färgvärden i sRGB avkodas inför linjär ljusberäkning med GGX, omgivningsljus och lokala skuggor. Normaler, råhet, metallhalt och AO är linjära data. `js/ship-bloom.js` tonmappar Campaign separat efter en begränsad mängd bloom. Gör en enda omvandling till sRGB för visning. Håll gränssnitt, lobby och Deathmatch utanför Campaigns färgjustering.
 

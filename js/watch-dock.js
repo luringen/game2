@@ -179,7 +179,7 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
     }
     tube(pt(124,off,38),pt(184,off,62),1.85,.62,0xa26b39,rail,8);
     rope(pt(183,off,62),pt(150,off,36),4,.33,ropeTan);
-    const mast=pt(39,off,near?87:106);
+    const mast=pt(39,off,near?104:106);
     tube(pt(39,off,31),mast,2.36,1.17,0x69412a,oak,10);
     for(const h of [1,3,5])column(...pt(39,off,deckZ+h),3.24,2.91,1,h===3?gold:strap,h===3?brass:iron,9);
     for(const s of [-1,1]){
@@ -202,7 +202,8 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
         for(let j=0;j<7;j++){
           const v=j/7,t=(j+1)/7;
           quad(panel(a,v),panel(b,v),panel(b,t),panel(a,t),
-            [0x145568,0x134e5d,0x135465,0x15576a][i%4],canvas);
+            [0x145568,0x134e5d,0x135465,0x15576a][i%4],canvas,
+            pointed?null:[[2+a,v],[2+b,v],[2+b,t],[2+a,t]]);
         }
         line(panel(a,1),panel(b,1),.29,0xbc8c48,rail);
       }
@@ -225,7 +226,7 @@ export function watchDock({quad,line,tube,column,block,lantern,barrel,hook,post,
       moving(0);
       if(pointed)for(const a of [0,1])rope(panel(a,0),mast,1,.28);
     }
-    sail(near?55:39,off,mast[2]-5,near?69:82,near?38:58,false);
+    sail(near?55:39,off,mast[2]-5,near?64:69,near?55:61,false);
     sail(132,off+sy*22,60,31,40,true);
 
     // Gilt relief runs along the camera-facing broadside in both berths.

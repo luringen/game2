@@ -2,21 +2,41 @@
 // One compact record per planted surface, including its palette and yaw.
 export const crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
   snag=9,banner=10,cask=11,keeper=12,wreck=13,ivyTrail=16,rootsTrail=17,jade=18,fernRock=19;
-// A layer occupies one array slice, with an independent mip chain.
+// Material IDs are stable even when the atlas packing changes.
 // Keep the original material indices of the gate garden and pirate props.
 export const cedars=[0,1,14,15],basalt=20,coastalFern=26;
 export const spire=28;
+export const arch=30,cascade=31,firs=32,awning=33,rushes=34,falls=35,rootSpur=36;
 export const isCedar=id=>cedars.includes(id)||id===spire||id===spire+1;
 export const isCliff=id=>id>=basalt&&id<coastalFern;
 export const leaves=[
   ["old-growth",0],["old-growth",1],["salvage",1],
   ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],
-  ["salvage",5],["salvage",2],["salvage",0],["moongrove",4],["isle-crags",4],
+  ["salvage",5],["salvage",2],["salvage",0],["tidewatch",2],["isle-crags",4],
   ["old-growth",2],["old-growth",3],
   ...[0,1,2,3].map(i=>["ruin-garden",i]),
   ...["escarpment","headland"].flatMap(name=>[0,1,2,3].map(i=>[name,i])),
-  ["spire-cedars",0],["spire-cedars",1]
+  ["spire-cedars",0],["spire-cedars",1],
+  ["tidewatch",0],["tidewatch",1],["tidewatch",3],
+  ...[0,1,2,3].map(i=>["smugglers",i])
 ];
+// Cloth shares the texture array, but is sampled on the ship's curved sail mesh.
+export const paintings=[...leaves,["standard",0]];
+// Large trees share the same texel density as the landscape paintings.
+// Put the two tall cedars in the half-page left over from the small props.
+const largePages=["old-growth","tidewatch","smugglers"];
+export const sailLayer=2+largePages.length;
+const size=2048;
+let small=0;
+const rects=paintings.map(([sheet,cell])=>{
+  if(sheet==="standard")return [0,0,1,sailLayer];
+  const index=largePages.indexOf(sheet),spirePair=sheet==="spire-cedars";
+  const cols=index>=0||spirePair?2:4,margin=16/size;
+  const page=index>=0?2+index:spirePair?1:small>>4;
+  const i=index>=0?cell:spirePair?2+cell:small++%16;
+  return [(i%cols)/cols+margin,Math.floor(i/cols)/cols+margin,1/cols-2*margin,page];
+});
+export const gallery={size,pages:sailLayer+1,rects};
 export const stride=12;
 
 export function groveInstances(foliage,S,rise){
@@ -36,7 +56,9 @@ export function groveInstances(foliage,S,rise){
   for(const {items,l,r,t,b} of patches.values()){
     const start=offset;
     for(const [id,x,y,z,w,h,flip,sky=1] of items){
-      const tree=isCedar(id),green=id>=berry&&id<=torch||id===coastalFern||id===coastalFern+1,trail=id===ivyTrail||id===rootsTrail;
+      const tree=isCedar(id)||id===arch||id===firs;
+      const green=id>=berry&&id<=torch||id===coastalFern||id===coastalFern+1||id===rushes;
+      const trail=id===ivyTrail||id===rootsTrail;
       const hash=Math.floor(x*8+y*3)&3;
       const tint=tree?[0xf2fbf1,0xf5f9e9,0xfefdfa,0xeaf5f2][hash]:
         green?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][hash]:0xffffff;

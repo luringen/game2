@@ -1,9 +1,9 @@
-import {cedars,basalt,coastalFern,spire} from "./forest-groves.js";
+import {cedars,basalt,coastalFern,spire,arch,firs,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves} from "./forest-groves.js";
 import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
 import {contactLight} from "./ship-shaders.js";
-import {drop} from "./forest-court.js";
+import {drop,openSea} from "./forest-court.js";
 import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
 import {tidalSurface} from "./tidal-surface.js";
@@ -47,6 +47,8 @@ bool onSpur(int k){return k==${30+spire}||k==${31+spire};}
 bool isCedar(int k){return ${cedars.map(i=>"k=="+(30+i)).join("||")}||onSpur(k);}
 bool isCliff(int k){return k>=${30+basalt}&&k<${30+coastalFern};}
 bool isShoreFern(int k){return k==${30+coastalFern}||k==${31+coastalFern};}
+bool isFall(int k){return k==${30+cascade}||k==${30+falls};}
+bool isHeadland(int k){return k==${30+arch}||k==${30+firs};}
 `;
 
 // The same pitch and depth convention as the quay. Keep the lower trunk
@@ -68,6 +70,8 @@ uniform vec3 court;
 uniform float time;
 uniform bool instanced;
 uniform vec4 gatePose[4],tide;
+uniform vec4 gallery[${leaves.length}];
+flat out vec4 panel;
 flat out vec2 tideState;
 out vec3 pos,N,base;
 out vec2 uv;
@@ -76,11 +80,13 @@ ${groveKinds}
 void main(){
   const float rise=${RISE};
   tideState=vec2(0.);
+  panel=vec4(0.);
   footing=0.;
   if(instanced){
     float u=float(gl_VertexID%7)/6.,v=float(gl_VertexID/7)*.25;
     uv=vec2(shape.z<0.?1.-u:u,v);
     kind=int(root.w);
+    panel=gallery[kind-30];
     float a=shape.w,co=cos(a),si=sin(a);
     float arc=tint.w>.5?.09:.042;
     float d=shape.y*(arc*(sin(3.141593*u)-.64)-.12*v);
@@ -101,7 +107,7 @@ void main(){
       pos=root.xyz+vec3(x,shape.y*(rise*lift-v),shape.y*lift);
       N=vec3((u-.5)*.88,.96-.61*v,.37+v);
       if(cedar){
-        float bend=smoothstep(onSpur(kind)?.54:.35,1.,v);
+        float bend=smoothstep(isHeadland(kind)?.69:onSpur(kind)?.54:.35,1.,v);
         pos.x+=shape.y*bend*.009*(sin(wind)+.32*sin(time*1.91+phase+4.*u+v*3.));
         pos.z+=shape.y*bend*.004*cos(6.*u+wind*1.2);
       }
@@ -181,6 +187,7 @@ void main(){
 export const forestFragment=worldHeader+pbr+contactLight+`
 uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
+flat in vec4 panel;
 uniform vec4 beacons[8];
 uniform bool beaconVisible;
 uniform vec4 flashHeight;
@@ -217,22 +224,24 @@ vec4 surf(float contact){
   vec2 q=bed/court.z;
   vec2 flow=vec2(1.03,-.28)*time;
   vec2 shear=vec2(1.7*sin(q.y*.11+time*.33),.82*sin(q.x*.096+time*.27));
-  vec2 st=(q+flow+shear)/vec2(107.,58.);
+  vec2 st=(q+flow+shear)/vec2(158.,96.);
   vec4 swell=wearAt(seaID,st);
   vec2 offset=reliefAt(swell)*1.12;
   vec3 waves=dye(seaID,st+.012*offset);
-  vec3 chop=dye(seaID,(q-flow*.77+offset-shear)/vec2(-62.,37.));
+  vec3 chop=dye(seaID,(q-flow*.77+offset-shear)/vec2(-81.,57.));
   float peak=.71*waves.g+.48*chop.g;
   vec3 sea=mix(vec3(.0006,.0065,.012),vec3(.001,.027,.036),smoothstep(.085,.42,peak));
-  sea+=.26*decodeSRGB(waves*.61+chop*.39)*vec3(.42,.91,.72);
+  sea+=.17*decodeSRGB(waves*.61+chop*.39)*vec3(.42,.91,.72);
   if(contact>.01){
     float lace=trimAt(foamID,(q-flow*.59+offset)/19.).g;
     float wave=.13+.067*sin(time*1.41+q.x*.42+q.y*.38);
     float d=1.-contact+.39*(peak-.25)+.12*(lace-.45);
     float crest=1.-smoothstep(.02,.158,abs(d-wave));
     float foam=crest*(.21+.53*lace)+lace*(1.-smoothstep(.05,.52,d))*.69;
-    sea+=vec3(.001,.015,.017)*contact;
-    sea=mix(sea,vec3(.44,.74,.72),min(.91,foam*foam));
+    float wash=1.-smoothstep(.06,.32,abs(d-wave-.27-.05*sin(q.y*.7+time)));
+    foam+=.39*wash*smoothstep(.22,.81,lace+peak*.31);
+    sea+=vec3(.001,.022,.024)*contact;
+    sea=mix(sea,vec3(.44,.74,.72),min(.91,foam*(.23+foam)));
   }
   // Project the harbour lamps into short gold trails. Broaden the
   // reflection in the distance and break it up across travelling ripples.
@@ -246,7 +255,7 @@ vec4 surf(float contact){
       sea+=vec3(.91,.42,.071)*falloff*falloff*smoothstep(.18,.46,peak);
     }
   }
-  float edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+  float edge=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5)+${openSea}.*court.z/(2.*extent.y));
   return vec4(encodeLight(sea),smoothstep(.0,.015,edge));
 }
 
@@ -289,21 +298,47 @@ void main(){
     }
   }else if(kind>=30){
     bool cedar=isCedar(kind);
-    vec4 leaf=texture(plants,vec3(uv.x,1.-uv.y,float(kind-30)),(cedar||isCliff(kind)||isShoreFern(kind))?-.32:-.12);
+    vec2 sampleUV=panel.xy+vec2(uv.x,1.-uv.y)*panel.z;
+    vec4 leaf=texture(plants,vec3(sampleUV,panel.w),(cedar||isCliff(kind)||isShoreFern(kind)||isHeadland(kind))?-.32:-.12);
+    // Take derivatives across the complete quad before rejecting the
+    // transparent texels. The same gradient supplies relief on every prop.
+    float value=dot(leaf.rgb,vec3(.26,.64,.1));
+    vec2 gradient=vec2(-dFdx(value),dFdy(value));
+    if(leaf.a<.42)discard;
     bool spur=onSpur(kind);
     color=leaf.rgb*base;
     ao=mix(.42,1.,smoothstep(0.,.49,uv.y));
     rough=.89;
-    if(cedar||isCliff(kind)){
+    if(isFall(kind)||isHeadland(kind)||kind==${30+keeper}||kind==${30+awning}||kind==${30+rootSpur}){
+      vec2 ridge=clamp(gradient,vec2(-.18),vec2(.18));
+      normal=normalize(normal+vec3(ridge.x,0.,ridge.y)*1.23);
+      float ledge=smoothstep(.04,.44,value);
+      ao=(.67+.33*ledge)*(.74+.26*smoothstep(.015,.39,uv.y));
+      rough=.83-.13*ledge;
+      lampGain=.72;
+      emit=decodeSRGB(color)*(.09+.08*ledge);
+      if(isFall(kind)){
+        // Moving ribbons in the painted whitewater only. Keep the rock,
+        // foliage and the alpha boundary still, including at the waterline.
+        float water=smoothstep(.04,.17,leaf.b-leaf.r+.09*value)*smoothstep(.28,.65,value);
+        float phase=uv.y*46.+time*5.6+pos.x*.026;
+        float streams=sin(phase+2.2*sin(102.*uv.x))+.53*sin(phase*1.74+53.*uv.x);
+        float froth=1.-smoothstep(.04,.24,uv.y);
+        color*=mix(vec3(1.),vec3(.49,.74,.85),water);
+        emit+=vec3(.08,.31,.38)*water*(.35+.19*streams+.47*froth);
+        rough=mix(rough,.29,water);
+      }else if(kind==${30+keeper}){
+        metal=.48*smoothstep(.05,.23,leaf.r-leaf.b);
+        rough-=metal*.52;
+      }
+    }else if(cedar||isCliff(kind)){
       float moss=smoothstep(.0,.11,leaf.g-leaf.r);
-      float lightness=dot(leaf.rgb,vec3(.28,.60,.12));
-      vec2 relief=vec2(dFdx(lightness),dFdy(lightness));
-      normal=normalize(normal+vec3(-relief.x,0.,relief.y)*(cedar?1.18:1.75));
-      float ridge=smoothstep(.06,.41,lightness);
+      normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*(cedar?1.18:1.75));
+      float ridge=smoothstep(.06,.41,value);
       float top=smoothstep(.01,.65,uv.y);
       ao=(.74+.26*ridge)*(.62+.38*top);
       if(cedar){
-        color*=mix(vec3(1.05,1.,.98),vec3(.89,1.,1.02),moss);
+        color*=mix(vec3(1.12,1.05,.99),vec3(.98,1.1,1.03),moss);
         if(spur)color*=mix(vec3(.74,.82,.83),vec3(.92,.97,.98),smoothstep(.0,.56,uv.y));
         rough=.82+.09*moss;
         lampGain=spur?.82:.55;
@@ -315,8 +350,7 @@ void main(){
       emit=decodeSRGB(color)*(.09+.07*ridge);
     }else if(kind>=46){
       float top=smoothstep(.04,.8,uv.y);
-      vec2 relief=vec2(dFdx(leaf.g),dFdy(leaf.g));
-      normal=normalize(normal+vec3(-relief.x,0.,relief.y)*.65);
+      normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*.65);
       ao=.63+.37*top;
       lampGain=.61;
       if(kind==48){
@@ -333,7 +367,7 @@ void main(){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
       if(kind==34||kind==35){
-        normal=normalize(normal+vec3(-dFdx(leaf.g),0.,dFdy(leaf.g))*.74);
+        normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*.74);
         color*=kind==34?vec3(.92,.91,.86):vec3(1.05,1.12,1.);
         lampGain=.49;
         emit=decodeSRGB(color)*.104;
@@ -345,8 +379,6 @@ void main(){
         emit=vec3(.024,1.14,.91)*cap*(.94+.14*sin(time*1.72+pos.x*.016));
       }
     }
-    // Derivatives above need all lanes, including the edge of a leaf.
-    if(leaf.a<.42)discard;
   }else if(kind==25){
     vec4 ground=texture(soil,uv);
     if(ground.a<.5){
@@ -529,8 +561,15 @@ void main(){
       if(dot(normal,eye)<0.)normal=-normal;
       vec2 weave=p/152.;
       finish=wearAt(clothID,weave);
+      // The main yard spans U=2..3. The pointed pennant and the lock jewel
+      // retain their original unprinted fabric material.
+      if(uv.x>=2.){
+        vec3 printColor=texture(plants,vec3(uv.x-2.,uv.y,${sailLayer}.),-.24).rgb;
+        color=printColor*vec3(1.09,.98,.92)*(.89+base.g*.46);
+        metal=.22*smoothstep(.16,.62,printColor.r-printColor.b);
+      }
       color*=.58+1.78*trimAt(clothID,weave).g;
-      emit=decodeSRGB(color)*vec3(.17,.32,.28);
+      emit=decodeSRGB(color)*mix(vec3(.17,.32,.28),vec3(.47,.31,.11),metal*4.);
       rough=finish.b;lampGain=.25;
     }else if(kind==18){
       if(dot(normal,eye)<0.)normal=-normal;
@@ -567,7 +606,7 @@ void main(){
       vec3 mineral=mix(color,vec3(dot(color,vec3(.31,.57,.12))),.84);
       mineral*=vec3(.986,1.,.992)*(crag?.11+2.79*fault.g:max(.27,4.24*fault.g-.39));
       color=mix(mineral,velvet*vec3(1.34,1.25,1.06),verdigris*.91);
-      color*=.85+.22*rim;
+      color*=.93+.23*rim;
       if(!crag)color*=(.86+.22*grit.b)*(1.-.23*smoothstep(.05,.24,pit));
       ao=mix(.59,1.,clamp(smoothstep(0.,68.,altitude)+rim*foot,0.,1.));
       rough=finish.b+.12*verdigris;
@@ -611,13 +650,14 @@ void main(){
     daylight=mix(daylight,1.,fill);
   }
   // Soft sky transmission keeps the crown readable inside its own caster.
-  if(isCedar(kind))daylight=.66+.34*daylight;
+  if(isCedar(kind)||isHeadland(kind))daylight=.66+.34*daylight;
+  else if(isFall(kind)||kind==${30+keeper})daylight=.49+.51*daylight;
   else if(isCliff(kind))daylight=.48+.52*daylight;
   else if((kind>=33&&kind<=38)||(kind>=46&&kind<=49)||isShoreFern(kind))
     daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
   if(kind==25)light+=courtLight(m,eye);
-  light+=nearby(m,eye,ao,3.27)*vec3(1.08,1.02,.68)*lampGain*(.53+.47*ao);
+  light+=nearby(m,eye,ao,3.55)*vec3(1.12,1.04,.68)*lampGain*(.53+.47*ao);
   if(flash[0].w>.5)light+=any(lessThan(flashHeight,vec4(0.)))||pos.z<-.5?
     courtFlash(m,eye):shotLight(m,eye,pos.xy);
   ivec2 cell=clamp(ivec2(pos.xy/96.),ivec2(0),textureSize(glowCells,0)/ivec2(3,1)-1);

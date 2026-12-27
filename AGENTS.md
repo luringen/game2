@@ -50,7 +50,9 @@ Följ alltid användarens senaste instruktion om publicering.
 - Bildgenerera handmålade färgtexturer och transparenta växtlager.
   Sikta på äkta 2K och använd 4K där skillnaden syns i spel. Spara
   originalen och ange både källans och varje materials upplösning.
-  Undvik uppskalning och enkla procedurtexturer som slutmaterial.
+  För mindre original, använd detaljbevarande superupplösning och
+  redovisa den separat. Enkel interpolation räcker inte. Undvik enkla
+  procedurtexturer som slutmaterial.
 - Håll skiffern neutral, vegetationen skogsgrön och havet mörkt petrol.
   Låt lokalt lyktljus, turkos magi och kontaktskuggor forma miljön.
   Separera sRGB-färg från linjära materialdata. Ljusberäkningen ska

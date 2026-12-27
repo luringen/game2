@@ -12,6 +12,26 @@ float strokeAt(float d,float w,float aa){
 const vec3 jade=vec3(.012,.89,.73);
 const vec3 lilac=vec3(.65,.16,1.);
 
+// Tapered channel cut on each side of the wind rose. Project onto the
+// control chord then refine the nearest point on the curved centreline.
+float scrollCut(vec2 p,vec2 a,vec2 b,vec2 c,float w0,float w1){
+  vec2 step0=b-a,turn=(c-b)-step0,chord=c-a;
+  float t=clamp(dot(p-a,chord)/dot(chord,chord),0.,1.);
+  for(int j=0;j<3;j++){
+    vec2 delta=a+t*(2.*step0+t*turn)-p,velocity=2.*(step0+t*turn);
+    t=clamp(t-dot(delta,velocity)/max(1.,dot(velocity,velocity)+2.*dot(turn,delta)),0.,1.);
+  }
+  return length(a+t*(2.*step0+t*turn)-p)-mix(w0,w1,t);
+}
+float krakenScroll(vec2 p){
+  float d=scrollCut(p,vec2(144.,6.),vec2(127.,68.),vec2(83.,76.),.12,4.7);
+  d=min(d,scrollCut(p,vec2(83.,76.),vec2(39.,84.),vec2(30.,107.),4.7,3.8));
+  d=min(d,scrollCut(p,vec2(30.,107.),vec2(21.,130.),vec2(44.,131.),3.8,2.1));
+  d=min(d,scrollCut(p,vec2(44.,131.),vec2(63.,132.),vec2(61.,117.),2.1,1.3));
+  d=min(d,scrollCut(p,vec2(61.,117.),vec2(59.,107.),vec2(50.,113.),1.3,.17));
+  return d;
+}
+
 // All distances in this engraving are in chart units. Shape the metal
 // before GGX lighting, leaving only the gemstones and current emissive.
 void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
@@ -19,20 +39,38 @@ void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
   float a=atan(q.y,q.x+.00001);
   vec2 dir=q/max(r,.001);
   float nearRing=r<81.?76.:86.5;
-  float ring=r<115.?nearRing:(r<163.?155.:170.);
+  float ring=r<66.?55.:(r<115.?nearRing:(r<163.?155.:170.));
   float d=r-ring;
-  float width=ring==155.?.19:.31;
+  float width=ring==155.?.28:.49;
   float bevel=strokeAt(d,width,aa);
   float cavity=strokeAt(d,width+.37,aa+.09);
   float shine=.74+.25*wear.b+.12*cos(5.*a);
   float ridge=strokeAt(d+.14,.083,aa);
   albedo*=1.-.58*cavity;
-  albedo=mix(albedo,(vec3(.43,.38,.28)*shine+vec3(.28,.26,.23)*ridge)*(ring>100.?.74:1.),bevel);
+  albedo=mix(albedo,(vec3(.62,.44,.23)*shine+vec3(.28,.26,.23)*ridge)*(ring>100.?.85:1.),bevel);
   metal=bevel*.67;
   rough=mix(rough,.43,bevel);
   slope+=dir*clamp(d*1.5,-.4,.4)*cavity;
   ao*=1.-.33*(cavity-bevel);
-  if(r>99.)return;
+  vec2 p=abs(q);
+  vec2 axis=vec2(max(p.x,p.y),min(p.x,p.y));
+  if(r>87.&&r<151.){
+    float cut=krakenScroll(p);
+    float inset=1.-smoothstep(-aa,aa,cut);
+    float edge=strokeAt(cut,.53,aa);
+    float recess=strokeAt(cut-.31,1.25,aa);
+    albedo=mix(albedo,vec3(.074,.21,.205)*shine,inset);
+    albedo*=1.-.65*recess;
+    albedo=mix(albedo,vec3(.71,.48,.21)*shine,edge);
+    metal=max(metal,edge*.65);
+    ao*=1.-.48*recess*(1.-edge);
+    rough=mix(rough,.45,edge);
+    emit+=jade*.016*inset*(.67+.33*sin(.18*r-time*.42));
+  }
+  float spoke=strokeAt(axis.y,.42,aa)*smoothstep(20.,51.,r)*(1.-smoothstep(168.,171.,r));
+  albedo=mix(albedo,vec3(.63,.39,.18)*shine,spoke);
+  metal=max(metal,.55*spoke);
+  if(r>99.&&abs(r-169.)>14.)return;
 
   // A slow current travels through the outer wire, with two softer wakes.
   float flow=4.*a-time*.44;
@@ -42,8 +80,6 @@ void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
   float pulse=(head*.59+wake*.15)*chain;
   emit+=jade*pulse*(strokeAt(r-86.5,.18,aa)+.1*exp(-abs(r-86.5)*.8));
 
-  vec2 p=abs(q);
-  vec2 axis=vec2(max(p.x,p.y),min(p.x,p.y));
   // Four engraved curls and pairs of small sea-glass rivets.
   if(r>66.&&r<82.){
     vec2 k=vec2((axis.x-axis.y)*.7071,r-76.);
@@ -57,7 +93,7 @@ void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
 
   // Opposed, long gold lancets around the four amethyst settings.
   if(r>69.){
-    vec2 g=abs(axis-vec2(p.y>p.x?79.:84.,0.));
+    vec2 g=abs(axis-vec2(r>100.?169.:p.y>p.x?79.:84.,0.))*.61;
     float needle=min(g.x*.073+g.y,g.x+g.y*.35);
     float gem=.68*(sqrt(g.x)+sqrt(g.y))+.32*.63*(g.x+g.y);
     float bed=min(needle-.81,gem-2.04);
@@ -73,7 +109,10 @@ void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
                   vec3(.84,.51,.81)*(edgeLight+exp(-dot(g,g)*2.)));
     return;
   }
-  if(r>30.)return;
+  if(r>54.)return;
+  r*=.52;
+  axis*=.52;
+  aa*=.52;
 
   // Fold into eight octants. A separate facet on either side of each
   // needle catches the light, then disappears into the central bezel.
@@ -86,7 +125,7 @@ void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
   float lip=strokeAt(gap+.12,.105,aa);
   float flank=smoothstep(-aa,aa,sin(a*8.)*r*.12);
   albedo*=.32+.68*smoothstep(.03,.54,gap);
-  vec3 brass=mix(vec3(.32,.235,.147),vec3(.64,.53,.35),flank);
+  vec3 brass=mix(vec3(.38,.244,.125),vec3(.81,.59,.29),flank);
   brass+=vec3(.32,.28,.21)*(lip+.7*strokeAt(tip.y,.13,aa));
   albedo=mix(albedo,brass,ray);
   metal=max(metal,ray*.62);
@@ -312,6 +351,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
 vec3 courtLight(Surface m,vec3 eye){
   vec2 q=(pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z/vec2(1.,${courtAspect});
   vec2 target=abs(q.x)>abs(q.y)?vec2(sign(q.x)*84.,0.):vec2(0.,sign(q.y)*79.);
+  if(dot(q,q)>14400.)target=normalize(target)*169.;
   bool hub=dot(q,q)<900.;
   vec3 delta=vec3(((hub?vec2(0.):target)-q)*vec2(1.,${courtAspect}),hub?5.:2.5);
   float f=max(0.,1.-dot(delta,delta)/(hub?900.:190.));

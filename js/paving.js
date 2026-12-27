@@ -1,6 +1,6 @@
 import {paint,forestSheets} from "./harbor-sprites.js";
 
-export const pavingSize=1254,roadSize=2048;
+export const pavingSize=2048,roadSize=2048;
 // Court courses and coastal ridge occupy layers 0–2.
 export function forestLayer(name){
   const i=forestSheets.indexOf(name);
@@ -162,8 +162,8 @@ function tileContext(n){
 // course lengths and pairings keep neighbouring chipped corners distinct.
 export function bakeRoad(){
   const n=roadSize,c=tileContext(n),source=tileContext(pavingSize);
-  paint(source,"ruin-cut",0,627,1254,1254,1254);
-  const extra=source.getImageData(0,0,1254,1254);
+  paint(source,"ruin-cut",0,n/2,n,n,n);
+  const extra=source.getImageData(0,0,n,n);
   for(let i=0;i<extra.data.length;i+=4){
     const p=extra.data,v=p[i+1];
     // Match the second painting to the original grey-green mineral pigment.
@@ -172,11 +172,11 @@ export function bakeRoad(){
     p[i+2]=.79*v;
   }
   source.putImageData(extra,0,0);
-  const courses=[0,164,305,453,586,715,846,976,1109,1254];
+  const courses=[0,164,305,453,586,715,846,976,1109,1254].map(y=>Math.round(y*n/1254));
   let y=0;
   for(const [left,right,join,h] of [[0,6,968,145],[4,2,1145,133],[7,1,1000,123],
                                    [3,8,926,129],[5,0,1128,140],[8,4,1020,124]]){
-    const row=(i,x,w)=>c.drawImage(source.canvas,0,courses[i],1254,courses[i+1]-courses[i],x,y,w,h);
+    const row=(i,x,w)=>c.drawImage(source.canvas,0,courses[i],n,courses[i+1]-courses[i],x,y,w,h);
     row(left,0,join);row(right,join,n-join);
     y+=h;
   }

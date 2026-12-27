@@ -751,6 +751,21 @@ class PortTest(unittest.TestCase):
         for a,b,r in server.SHIP_BASES:
             self.assertFalse(harbor.on_deck(x+a,y+b))
 
+    def test_north_landing_crossing(self):
+        # Leave both exits from the stair apron open all the way to the
+        # captains' courts, including the space for passing other players.
+        world=harbor.layout()[7]
+        x,y=world["objective"]
+        s=world["scale"]
+        for offset in range(195,271,5):
+            v=y-offset*s
+            for side in (-1,1):
+                end=x+side*280*s
+                self.assertTrue(harbor.nav.clear((x,v),(end,v)))
+                self.assertFalse(harbor.crosses_cliff((x,v),(end,v)))
+                for u in range(0,281,2):
+                    self.assertTrue(harbor.walk(x+side*u*s,v))
+
     def test_clearings(self):
         self.assertEqual(len({c["id"] for c in harbor.CAMPS}),12)
         for camp in harbor.CAMPS:

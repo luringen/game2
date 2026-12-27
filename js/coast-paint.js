@@ -1,10 +1,11 @@
 import {paint,coastSheets} from "./harbor-sprites.js";
 import {wrapVerge} from "./paving.js";
+import {compressColor} from "./coast-bc7.js";
 
-// The two 2K colour atlases are split into eight isolated array layers.
+// The two 4K colour atlases are split into eight isolated 2K array layers.
 // The 512 array carries their relief, then four trim reliefs and their colours.
 // No blending between neighbouring swatches, even in the final 1x1 mip.
-export const paintSize=1024,reliefSize=512;
+export const paintSize=2048,reliefSize=512;
 export const coastNames=["flags","slate","cliff","moss","oak","tar","sea","loam","brass","hemp","cloth","foam"];
 export const paintCount=8,reliefCount=16;
 export function coastRelief(a,b,id){
@@ -36,8 +37,9 @@ export function coastRelief(a,b,id){
   wrapVerge(b,reliefSize,4);
 }
 
-export function bakeCoast(){
-  const pigment=new Uint8Array(4*paintSize**2*paintCount);
+export function bakeCoast(bc7=false){
+  const pack=bc7?compressColor(paintSize,paintCount):null;
+  const pigment=pack?.data??new Uint8Array(4*paintSize**2*paintCount);
   const relief=new Uint8ClampedArray(4*reliefSize**2*reliefCount);
   const c=typeof document==="undefined"?new OffscreenCanvas(1,1):document.createElement("canvas");
   c.width=c.height=paintSize;
@@ -50,7 +52,8 @@ export function bakeCoast(){
       paint(pen,name,cell,paintSize/2,paintSize,paintSize,paintSize);
       const data=pen.getImageData(0,0,paintSize,paintSize).data;
       wrapVerge(data,paintSize);
-      pigment.set(data,id*data.length);
+      if(pack)pack.write(data,id);
+      else pigment.set(data,id*data.length);
     }
     paint(pen,name,cell,reliefSize/2,reliefSize,reliefSize,reliefSize);
     const data=pen.getImageData(0,0,reliefSize,reliefSize).data;
@@ -58,7 +61,7 @@ export function bakeCoast(){
     if(id>=paintCount)relief.set(data,(id+4)*length);
     coastRelief(data,relief.subarray(id*length,(id+1)*length),id);
   }
-  return {pigment,relief:new Uint8Array(relief.buffer)};
+  return {pigment,levels:pack?.levels,relief:new Uint8Array(relief.buffer)};
 }
 
 // Albedo enters in the same authored sRGB space as mesh tints. Normals,

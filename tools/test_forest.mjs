@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
-import {leaves,stride as floats,isCedar,isCliff,banner} from "../js/forest-groves.js";
+import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch} from "../js/forest-groves.js";
+import {compressColor} from "../js/coast-bc7.js";
 import {RISE} from "../js/quay-geometry.js";
 import {coastNames,coastRelief,paintCount,paintSize,reliefCount,reliefSize} from "../js/coast-paint.js";
 import {slateMap} from "../js/forest-materials.js";
@@ -241,6 +242,11 @@ for(const patch of patches){
     assert(id>=0&&id<leaves.length,"Invalid foliage layer");
     assert(!gateKinds.has(kind),`Portal shader would replace scenery layer ${leaves[id]}`);
     species.add(id);
+    if(id===keeper||id>=arch){
+      const u=Math.abs(x-midX)/S,bottom=(y-RISE*z-midY)/S;
+      assert(u-w*.5/S>217||bottom< -264||bottom-1.1*h/S> -230,
+        "New scenery crosses the sightline between the north stairs and camps");
+    }
     assert(x-w*.5>=patch.l&&x+w*.5<=patch.r&&y-RISE*z-h*1.1>=patch.t&&y-RISE*z<=patch.b,
       "Culling a patch must not hide a visible leaf");
     if(id===banner)flags++;
@@ -278,6 +284,15 @@ for(const t of mesh.trees){
 }
 assert(trees>=20&&flags>=12);
 assert.equal(species.size,leaves.length);
+assert.equal(paintings.length,gallery.rects.length);
+assert.equal(gallery.rects.at(-1)[3],sailLayer);
+assert.equal(gallery.size,2048);
+for(const [i,[u,v,w,page]] of gallery.rects.entries()){
+  assert(page<gallery.pages&&u>=0&&v>=0&&u+w<=1&&v+w<=1);
+  for(const [x,y,size,other] of gallery.rects.slice(0,i)){
+    assert(page!==other||u+w<x||x+size<u||v+w<y||y+size<v,"Overlapping atlas cells");
+  }
+}
 assert.equal(glow.data.length,glow.width*glow.height*4);
 assert(glow.data.every(Number.isFinite));
 assert(crystals.some(c=>c[3]<0)&&crystals.some(c=>c[3]>0));
@@ -326,12 +341,33 @@ assert.equal(sample(44,44,0),128);
 assert.equal(sample(44,44,1),128);
 assert(sample(44,44,2)<sample(14,14,2));
 assert(sample(44,44,3)>sample(14,14,3));
-assert(roadSize>=2048&&pavingSize>=1024);
+assert(roadSize>=2048&&pavingSize>=2048);
+{
+  // Verify BC7 mode, endpoint order (including a reversed anchor), layer
+  // offsets and the padded 2x2 and 1x1 tail of each mip chain.
+  const {data,levels,write}=compressColor(8,2);
+  assert.deepEqual(levels.map(m=>m.start),[0,128,160,192]);
+  assert.equal(data.byteLength,224);
+  for(const layer of [0,1]){
+    const rgb=new Uint8Array(8*8*4);
+    for(let i=0;i<64;i++){
+      const v=(i%2===layer)?191:31;
+      rgb.set([v,v-10,v+4,255],4*i);
+    }
+    write(rgb,layer);
+    const value=new DataView(data.buffer).getBigUint64(64*layer,true);
+    assert.equal(value&127n,64n);
+    assert.equal((value>>7n)&127n,layer?15n:95n);
+    assert.equal((value>>35n)&127n,layer?17n:97n);
+    assert.equal(data[64*layer+8],0xf1);
+    for(const {start,stride} of levels)assert.equal(data[start+layer*stride]&127,64);
+  }
+}
 assert.deepEqual(forestSheets,["Dense_Moss","Mossy_Rock","Forest_Detail"]);
 assert.equal(forestLayer(forestSheets.at(-1))+2,pavingLayers);
 {
   // Material array sizes, opposed normals and four-channel repeat edges.
-  assert.equal(paintSize*2,2048);
+  assert.equal(paintSize*2,4096);
   assert.equal(paintCount+2*(coastNames.length-paintCount),reliefCount);
   const m=reliefSize,colour=new Uint8ClampedArray(m*m*4),surface=new Uint8ClampedArray(colour.length);
   for(let y=0;y<m;y++)for(let x=0;x<m;x++){

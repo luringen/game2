@@ -1,4 +1,4 @@
-import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck} from "./forest-groves.js";
+import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,wreck,awning,rushes} from "./forest-groves.js";
 
 const {cos,sin,PI}=Math;
 const iron=0x293342,brass=0xb88a4d,slate=0x67788a,stone=23,moss=22,metal=1,timber=2;
@@ -117,6 +117,7 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       plant(port?cask:snag,x-sx*44,front+3,1,24,21,sx>0);
       moor(x-sx*21,y,28,sx);
       plant(berry,x-sx*33,front+6,0,15,10);
+      plant(rushes,x-sx*64,y-sy*100,1,port?37:30,port?31:25,sx>0);
       ivy(x+sx*47,front,29,25);
     }else if(d>120){
       plant(banner,x-sx*8,y-sy*36,22,35,43,sx>0);
@@ -131,12 +132,18 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       plant(port?snag:crate,x+sx*13,front+3,1,24,17,sy<0);
       plant(fern,x+sx*21,front+7,1,17,11);
     }else if(d>70){
-      plant(banner,x,y-6,25,33,41,sx<0);
+      // The canvas and both feet sit on a timber lookout on the old wall.
+      for(const q of [-1,1]){
+        line([x+q*10,y,13],[x+q*18,y,27],1.45,0x694331,timber);
+        block(x+q*16,y,26,3,16,2,iron,metal,0,.2);
+      }
+      for(let j=-1;j<=1;j++)block(x,y+j*4.8,28,40,4.76,2,0x73503b,timber,0,.29);
+      plant(awning,x,y+3,30,42,39,sx>0);
       vein(x-sx*7,y+16,31,port,.85);
       plant(fern,x,y+18,30,18,11);
     }else if(u>425){
       if(v>200){
-        plant(keeper,x-sx*3,y,24,30,42,sx<0);
+        plant(keeper,x-sx*3,y,26,29,47,sx>0);
         plant(fern,x,front+4,0,19,12);
         plant(caps,x+sx*16,front+6,0,12,10);
       }else{
@@ -165,7 +172,7 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
         anchor(x,y+7,z+5,.67);
         plant(fern,x-q*9,y+6,z,19,14);
       }else if(u>170){
-        plant(keeper,x,y+2,z-3,33,44,q<0);
+        plant(keeper,x,y+6,z-1,32,53,q>0);
         plant(fern,x+10*q,y+4,z,16,11);
         plant(caps,x-7*q,y+6,z,11,9);
       }
@@ -176,6 +183,7 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
         // The landmark overlooking the split immediately outside spawn.
         pier(x+q*8,y+5,z-3,19,.08*q);
         lantern(x+q*8,y+5,z+18,.3);
+        plant(banner,x-q*6,y+9,z-2,39,45,q>0);
         plant(fern,x+q*6,y+10,z,20,13);
       }else if(u>200&&u<300){
         plant(snag,x+q*17,y+14,z-4,26,17,q>0);

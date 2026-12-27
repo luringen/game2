@@ -1,5 +1,5 @@
 import {buildQuay,RISE} from "./quay-geometry.js";
-import {courtGround,flight,retainingWall,heightAt,drop} from "./forest-court.js";
+import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-court.js";
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
 import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
@@ -7,6 +7,7 @@ import {dressing,glowGrid} from "./forest-dressing.js";
 import {tidalGate,gateFrame} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
 import {watchReef} from "./watch-reef.js";
+import {dressHeadlands} from "./tidewatch.js";
 
 // Chart-space masonry. These are rendering materials, never physics layers.
 // Kinds 1, 2 and 3 are the quay's metal, timber and lantern glass.
@@ -277,7 +278,8 @@ export function forestMesh(layout){
         const threshold=Math.abs(x-cx)<100&&Math.abs(y-cy)>400;
         const variant=threshold?(side>0?2:0):Math.abs(origin+Math.round(y))%5;
         const wind=threshold?-side:side*Math.sign(y-cy);
-        growCedar(garden,peak,wind,variant,threshold?1.09:entry?.82:.81+rand()*.16,
+        const headroom=Math.abs(x-cx)>200?1.05:.88;
+        growCedar(garden,peak,wind,variant,threshold?1.09:entry?.94:headroom+rand()*.16,
           false,narrow?[x,y+d*.5]:null);
         plant(caps,x+side*(w*.5+4),y+5,0,13,12);
       }
@@ -502,6 +504,7 @@ export function forestMesh(layout){
         });
       }
     }
+    dressHeadlands(cx,cy,plant,waterlines);
     solidEnd=index();
     // The projected crown and this low-cost caster share one footprint.
     // The gaps between its lobes let light through at the tree's edge.
@@ -524,7 +527,7 @@ export function forestMesh(layout){
     parts.moving(0);
     gates.count=index()-gates.start;
     const w=layout[2]/S,h=layout[5]/S;
-    section(w/2,h/2,w/2,h/2,()=>courtGround(quad,cx,cy,w,h));
+    section(w/2,h/2,w/2,h/2+openSea,()=>courtGround(quad,cx,cy,w,h));
     for(const list of [lights,magic,crystals,capLights])for(const point of list){
       seat(point);
       if(list===lights||list===magic)for(let i=0;i<3;i++)point[i]*=S;

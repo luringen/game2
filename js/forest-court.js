@@ -32,14 +32,17 @@ export function groundZ(world,x,y){
 
 // All three terraces share vertices at their boundaries with the two
 // grades. The side roads follow longer, gentler banks outside the cliffs.
+// Continue the sea behind the tall northern masts and just past the keel
+// in the south. The chart UVs and the three playable terraces stay fixed.
+export const openSea=84;
 export function courtGround(quad,cx,cy,w,h){
   const columns=[-cx,-flank,-throat,throat,flank,w-cx];
   const count=steps*2;
   function column(u){
-    const k=spread(u),a=start(k),b=end(k),rows=[-cy];
+    const k=spread(u),a=start(k),b=end(k),rows=[-cy-openSea];
     for(let i=0;i<=count;i++)rows.push(-b+(b-a)*i/count);
     for(let i=0;i<=count;i++)rows.push(a+(b-a)*i/count);
-    rows.push(h-cy);
+    rows.push(h-cy+openSea);
     return rows.map(v=>{
       const z=heightAt(u,v),x=cx+u,y=cy+v;
       const dx=heightAt(u+.5,v)-heightAt(u-.5,v);
