@@ -7,7 +7,7 @@ import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide} from "./harbor-water.js";
 import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
 import {terrainPlan,paintZones} from "./forest-paths.js";
-import {isSignalGrove,isPortalPier,isSouthPass} from "./forest-groves.js";
+import {isSignalGrove,isPortalPier,isSouthPass,runeSites} from "./forest-groves.js";
 
 const tau=Math.PI*2;
 const scenes=new WeakMap();
@@ -157,7 +157,8 @@ function plan(layout){
         const id=(x-cx)*(y-cy)>0?0:1;
         if(!isSignalGrove(x-cx,y-cy)&&!isSouthPass(x-cx,y-cy))
           place(id,x,y+3,id?49:43,51,"tropical-trees",side>0);
-        place(7,x+side*(w*.5+4),y+5,13,12,"greenwake");
+        rand(); // Keep the original scenery seed while the glyph stays upright.
+        place(0,x+side*(w*.5+4),y+5,20.54,20.54,"emerald-rune",false);
       }else if(cliff&&Math.abs(x-cx)>200){
         if(end<0)place(4,x,y+22,56,81,"moongrove",side>0);
         else place(5,x,y+3,55,69,"isle-crags",side<0);
@@ -172,6 +173,7 @@ function plan(layout){
     }
     if(!ruin&&w>=30)reeds.push([x,y+h*.5+3,w*.83,12+rand()*6,1]);
   }
+  runeSites(cx,cy,(x,y,w)=>place(0,x,y,w*1.58,w*1.58,"emerald-rune",false));
   const coverEnd=objects.length,coverReeds=reeds.length;
   // Keep the chart and fallback lanterns on the same end piers as the
   // 3D ruins, including when a passage opens behind a wall.
@@ -477,13 +479,13 @@ function effects(c,s,t,visible,g,relief=false){
     pool(c,u,v,3.8,3.8,"#ff910049");
     disc(c,u,v,.43,"#ffdf67");
   }
-  if(relief&&detail)for(const [x,y,size] of s.spores){
+  if(relief&&detail)for(const [x,y,size] of s.sparks){
     if(!visible(x,y,size*1.6))continue;
-    c.globalAlpha=.72+.13*sin(t*1.7+x);
-    pool(c,x,y,size*.92,size*.67,"#00efbe46");
+    c.globalAlpha=.65+.11*sin(t*1.82+x*.015*s.S);
+    pool(c,x,y,size*.63,size*.51,"#16ee5232");
     for(let i=0;i<3;i++){
       const age=(x*.19+i/3+t*.21)%1;
-      disc(c,x+size*.43*cos(y+i*15+age),y-size*age,.46*sin(Math.PI*age),"#96ffde");
+      disc(c,x+size*.27*cos(y+i*15+age),y-size*.59*age,.32*sin(Math.PI*age),"#adff94");
     }
   }
   // The shoreline clips ground motes, but raised lamps and the new

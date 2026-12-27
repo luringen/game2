@@ -4,6 +4,7 @@ import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
 import {preloadSatchel} from "./satchel-pass.js";
+import {drawCollisions} from "./harbor-collision.js";
 
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -77,6 +78,10 @@ function nearPortal(world,f){
 export function harborKey(g,key){
   const p=g.port;
   if(!p)return false;
+  if(key==="F8"){
+    g.collisionOverlay=g.collisionOverlay?null:drawCollisions;
+    return true;
+  }
   if(p.phase==="draft"){
     if(key==="Enter")preview(g,p.hover,true);
     else if(/^Digit[1-6]$/.test(key))preview(g,p.roster[+key[5]-1],false);

@@ -2,7 +2,7 @@ import {buildQuay,RISE} from "./quay-geometry.js";
 import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-court.js";
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
-import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,caps,torch,banner,groveInstances,
+import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,emerald,runeSites,torch,banner,groveInstances,
   palm,vinePalm,heliconia,anchorPlate,pendant,isPortalPier,isSouthPass} from "./forest-groves.js";
 import {bronze,pierCap,insetSlab,tropicalBanks,wallCoping,courtLantern} from "./forest-corsair.js";
 import {palmCamps} from "./forest-paths.js";
@@ -85,8 +85,8 @@ function rootShade(plantings,waterlines,width,height,world){
 // the elevation transform. Rendering never needs to collect these outlines.
 export function forestMesh(layout,footprints=null){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
-  const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
-  const trees=[],crystals=[],capLights=[],glass=[],waterlines=[],courtLamps=[];
+  const batches=[],foliage=[],magic=[],runeLights=[],sparks=[],glimmers=[];
+  const trees=[],crystals=[],glass=[],waterlines=[],courtLamps=[];
   let seed=381,shadowEnd,solidEnd;
   // Everything outside the two stair assemblies follows the local bank.
   // The gates are rigid, with their own treads measured from the top landing.
@@ -127,14 +127,17 @@ export function forestMesh(layout,footprints=null){
     }
     function plant(id,x,y,z,size,height=size,flip=rand()<.5){
       // The adjacent outcrops also scatter plants under the stair sconces.
-      // Reject them before baking contact shade, spores and mushroom light.
+      // Reject them before baking contact shade and rune light.
       if(z<=0&&id>=berry&&id<=torch&&Math.abs(Math.abs(x-cx)-stairLampX)<12&&
         Math.abs(y-stairLampY(y-cy))<10)return;
-      foliage.push([id,x,y,z,size,height,flip]);
-      if(id===caps){
-        spores.push([x,y-RISE*(z+height*.56),size]);
-        capLights.push([x,y,z+height*.64,size*1.14]);
+      if(id===emerald){
+        // The rune always reads the same way, even on mirrored shores.
+        size*=1.58;
+        height=size;
+        flip=false;
+        runeLights.push([x,y,z+height*.74,size*1.15,true]);
       }
+      foliage.push([id,x,y,z,size,height,flip]);
     }
     // Sample the understorey independently of the masonry seed. Ferns
     // spill off high ledges, flowering and berry bushes grow at the toe.
@@ -347,7 +350,7 @@ export function forestMesh(layout,footprints=null){
       const high=kind==="cliff",grove=kind==="grove",side=Math.sign(x-cx);
       const h=1.30*(high?28+rand()*6:grove?14:19+rand()*6);
       const {peak,surface,sections}=outcrop(quad,x,y,w,d,h);
-      footprints?.rock(kind,sections);
+      footprints?.rock(kind,sections,x,y,w,d);
       const origin=Math.floor(x*19+y*13);
       // Build out the nearest shoulder. Keep the rear edge, collision
       // ledge and walking plane on the original continuous 3D terrain.
@@ -367,7 +370,7 @@ export function forestMesh(layout,footprints=null){
           if(!isSouthPass(x-cx,y-cy))
             growCedar(garden,peak,wind,variant,scale,narrow?[x,y+d*.5]:null);
         }
-        plant(caps,x+side*(w*.5+4),y+5,0,13,12);
+        plant(emerald,x+side*(w*.5+4),y+5,0,13);
       }
       // Plant at a sampled fault or corner, leaving some rock uninterrupted.
       for(const i of [8.6,12.9]){
@@ -393,7 +396,7 @@ export function forestMesh(layout,footprints=null){
         ivy(a-3,Math.max(b,y+d*.46),z,h*.78);
         if(!high&&origin%3===0)plant(fernRock,x-side*w*.27,y+d*.49+2,-.44,18,14.4,side<0);
         if(high||w>40)fronds(...surface(13.5,4),.84,origin);
-        if(rand()<.4)plant(caps,x+w*.29,y+d*.49+6,0,12,10);
+        if(rand()<.4)plant(emerald,x+w*.29,y+d*.49+6,0,12);
       }
       decor.outcrop(x,y,w,d,h,kind);
     }
@@ -504,7 +507,7 @@ export function forestMesh(layout,footprints=null){
     }
     for(const sign of [-1,1]){
       const z=sign<0?0:-drop,start=index();
-      const sets=[lights,foliage,magic,crystals,capLights],from=sets.map(list=>list.length);
+      const sets=[lights,foliage,magic,crystals,runeLights],from=sets.map(list=>list.length);
       section(cx,cy+sign*155,175,104,()=>{
         gate(sign);
         retainingWall(parts,cx,cy,sign);
@@ -594,7 +597,12 @@ export function forestMesh(layout,footprints=null){
             if(rand()<.17){
               const flip=rand()<.5;
               if(!atDock){
-                if(!underWall)plant(caps,x-5,y+7,h-3,10,9,flip);
+                if(!underWall){
+                  const u=x-5,v=y+7;
+                  // Keep neighbouring shoreline gems from stacking in projection.
+                  const overlap=runeLights.some(([a,b,z])=>Math.hypot(u-a,v-b-RISE*(h+6-z))<14);
+                  plant(emerald,u,overlap?v-16:v,h-3,10,10,flip);
+                }
               }else if(!mooring)reef.bloom(cap[0]-4,cap[1]+6,cap[2]-.6,.79);
             }
           }
@@ -618,6 +626,7 @@ export function forestMesh(layout,footprints=null){
       }
     }
     tropicalBanks(rockFaces,banks,S,cx,cy,foliage,plant,RISE);
+    runeSites(cx,cy,(x,y,w)=>plant(emerald,x,y,0,w,w,false));
     solidEnd=index();
     // The projected crown and this low-cost caster share one footprint.
     // The gaps between its lobes let light through at the tree's edge.
@@ -645,7 +654,8 @@ export function forestMesh(layout,footprints=null){
     gates.count=index()-gates.start;
     const w=layout[2]/S,h=layout[5]/S;
     section(w/2,h/2,w/2+openSea,h/2+openSea,()=>courtGround(quad,cx,cy,w,h));
-    for(const list of [lights,magic,crystals,capLights])for(const point of list){
+    for(const [x,y,z,r] of runeLights)sparks.push([x,y-RISE*z,r/1.15]);
+    for(const list of [lights,magic,crystals,runeLights])for(const point of list){
       seat(point);
       if(list===lights||list===magic)for(let i=0;i<3;i++)point[i]*=S;
     }
@@ -695,7 +705,7 @@ export function forestMesh(layout,footprints=null){
   // The southern berths extend past the playable chart. Include the
   // offshore strip so the breakers follow both sides of each keel.
   const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S)+openSea,world);
-  const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
+  const glow=glowGrid([...crystals,...runeLights],layout[2],layout[5],S);
   const groves=groveInstances(foliage,S,RISE);
-  return {...mesh,elevation,gates,trees,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves,courtLamps};
+  return {...mesh,elevation,gates,trees,solidEnd,shadowEnd,batches,magic,sparks,glimmers,roots,glow,crystals,groves,courtLamps};
 }

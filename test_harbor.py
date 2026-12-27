@@ -1,7 +1,7 @@
 import asyncio
 import json
 import unittest
-from math import dist, sin, cos
+from math import dist, sin, cos, pi
 from locomotion import CREW, Neighbours, advance as advance_crew
 from unittest.mock import patch
 import server
@@ -81,27 +81,84 @@ class PortTest(unittest.TestCase):
 
     def test_server_diagonal_dash_and_bot_at_same_wall(self):
         x,y=harbor.offset(100,49)
-        start=(x,y-90)
-        end=(x+90,y+85)
+        # From behind the raised east pier, aim beyond its front edge.
+        start=(x+75,y-192)
+        end=(x+90,y+64)
         self.assertTrue(harbor.walk(*start) and harbor.walk(*end))
-        self.a.update(x=x,y=y-90,dash_end=self.now+1,last_state=self.now-.2,travel=264)
+        self.a.update(x=start[0],y=start[1],dash_end=self.now+1,last_state=self.now-.2,travel=264)
         def move(u,v):
             msg=dict(x=u,y=v,life=self.a.get("life",0),voyage=self.game.revision)
             asyncio.run(server.on_state(self.room,self.a,msg))
         move(*end)
         self.assertAlmostEqual(self.a["x"],x+90,places=2)
-        self.assertAlmostEqual(self.a["y"],y-60,places=2)
+        self.assertAlmostEqual(self.a["y"],y-190,places=2)
         # Continued diagonal input should slide off the right end, not stick.
         for i in range(10):
             self.now+=.04
             move(self.a["x"]+9,self.a["y"]+7)
             self.assertTrue(harbor.walk(*server.position(self.a)))
-        self.assertGreater(self.a["y"],y-30)
-        self.b.update(x=x,y=y-90,path=[],dodge_until=self.now+1,strafe=1,target=dict(x=x+100,y=y-90))
+        self.assertGreater(self.a["y"],y-150)
+        self.b.update(x=start[0],y=start[1],path=[],dodge_until=self.now+1,strafe=1,
+                      target=dict(x=x+100,y=start[1]))
         server.move_bot(self.room,self.b,175/server.BOT["dodge"],self.now)
         self.assertNotEqual(server.position(self.b),start)
         self.assertTrue(self.game.nav.clear(start,server.position(self.b)))
         self.assertLess(self.b["y"],y)
+
+    def test_sliding_past_raised_piers(self):
+        # Start on the low run, keep a diagonal held and clear either end.
+        # Include the four central walls and all four long camp walls.
+        for x,y,w,d,kind in harbor.COVER:
+            if kind!="ruin" or round(w/harbor.SCALE) not in (43,85):continue
+            start=(x,y-d/2-170)
+            self.assertTrue(harbor.walk(*start))
+            contact=harbor.nav.slide(start,(x,y))
+            for side in (-1,1):
+                for stride in (2,7,18):
+                    u,v=contact
+                    for _ in range(round((w/2+150)/stride)):
+                        u,v=harbor.nav.slide((u,v),(u+side*stride,v+stride))
+                        self.assertTrue(harbor.walk(u,v))
+                    self.assertGreater((u-x)*side,w/2+server.RADIUS)
+
+    def test_chart_passages(self):
+        # Centres of the 96 marks on the annotated 1042 x 1065 island.
+        # Register against the four vaults, portals and stair landings.
+        marks=[
+            (292,156),(749,156),(377,160),(669,163),(387,168),(281,169),(746,172),(396,176),
+            (662,176),(374,177),(762,178),(774,180),(293,180),(264,181),(641,186),(661,189),
+            (738,300),(304,300),(283,300),(758,301),(388,305),(661,306),(651,316),(390,321),
+            (794,333),(248,336),(120,344),(923,346),(795,348),(945,349),(96,349),(248,353),
+            (936,362),(107,362),(959,362),(84,363),(79,416),(98,420),(941,422),(965,422),
+            (931,431),(115,432),(83,434),(955,435),(313,518),(725,529),(314,540),(726,545),
+            (728,558),(314,558),(727,569),(315,570),(932,659),(105,660),(951,662),(86,665),
+            (937,674),(115,675),(97,676),(957,677),(791,727),(78,728),(100,731),(944,731),
+            (959,736),(261,738),(926,741),(82,742),(101,744),(947,745),(792,747),(259,757),
+            (652,773),(396,775),(668,778),(380,782),(742,787),(761,788),(290,788),(308,791),
+            (268,908),(402,910),(643,911),(384,913),(292,916),(767,917),(748,919),(657,921),
+            (638,922),(394,923),(280,925),(650,928),(761,929),(383,929),(748,934),(293,938),
+        ]
+        self.assertEqual(len(set(marks)),96)
+        # Sample the stone faces, raised ends, tree roots and lookout
+        # interiors independently of the generated collision data.
+        for px,py in [(109,303),(134,324),(222,308),(223,369),(266,262),
+                      (286,281),(324,267),(376,280),(367,269),(393,287),
+                      (423,154),(430,210),(459,183),(459,217),(147,264),
+                      (168,247),(197,253),(190,474),(323,477),(111,448),
+                      (150,469),(432,513),(440,583),(599,512),(602,585)]:
+            p=harbor.offset((px-519.87)/.8218,(py-553.64)/.74804)
+            self.assertFalse(harbor.walk(*p),(px,py))
+        for px,py in marks:
+            x,y=harbor.offset((px-519.87)/.8218,(py-553.64)/.74804)
+            self.assertTrue(harbor.walk(x,y),(px,py))
+            # Cross the mark by at least a full body width either side.
+            for i in range(32):
+                dx,dy=40*cos(i*pi/32),40*sin(i*pi/32)
+                a,b=(x-dx,y-dy),(x+dx,y+dy)
+                if harbor.nav.clear(a,b):break
+            else:self.fail(f"Isolated passage at {px}, {py}")
+            for start,end in ((a,b),(b,a)):
+                self.assertLess(dist(end,harbor.nav.slide(start,end)),1e-6)
 
     def test_full_satchel_movement(self):
         for p in self.room["players"].values():
@@ -297,7 +354,7 @@ class PortTest(unittest.TestCase):
             totals=[sum(heroes.CAMPAIGN["roles"][role][key] for c in camps for role in c["mechanics"])
                     for key in ("gold","xp","gems")]
             results.append((lengths,totals))
-        # Asymmetric physical cargo can require a detour of up to one body.
+        # Even with raised end piers the routes must agree within one body.
         for _,totals in results:
             self.assertEqual(totals,results[0][1])
         for routes in zip(*(lengths for lengths,_ in results)):
@@ -429,7 +486,7 @@ class PortTest(unittest.TestCase):
             self.assertFalse(self.game.crosses_cliff(start,blink))
         # Two simultaneous pairs, one using low cover and one in the open.
         def duel(x,p,v):
-            a,b=harbor.offset(x,37),harbor.offset(x,117)
+            a,b=harbor.offset(x,10),harbor.offset(x,117)
             p.update(x=a[0],y=a[1],safe=0)
             v.update(x=b[0],y=b[1],safe=0)
             self.sim.projectile(p,1.57079633,"a",12,650,925,6)
@@ -600,7 +657,7 @@ class PortTest(unittest.TestCase):
 
     def test_crew_routes_cover_both_ways(self):
         # Circumnavigate a courtyard wall and the outer-lane grove both ways.
-        for a,b in [(harbor.offset(100,27),harbor.offset(100,82)),
+        for a,b in [(harbor.offset(100,10),harbor.offset(100,82)),
                     (harbor.offset(378,113),harbor.offset(437,113))]:
             self.assertFalse(harbor.nav.clear(a,b))
             for start,end in [(a,b),(b,a)]:
@@ -676,9 +733,12 @@ class PortTest(unittest.TestCase):
             for a,b,r,d in harbor.CLIFFS:
                 gap=dist((0,0),(max(0,a-u,x-a-r),max(0,b-v,y-b-d)))
                 self.assertGreater(gap,10*server.RADIUS)
-            # Two players can pass in opposite directions on either side.
-            for margin in (50,100,150):
-                ring=[(x-margin,y-margin),(u+margin,y-margin),
+            # The rear of the two projecting piers sits 24 chart units
+            # behind the footing. Leave three tracks clear around both.
+            rear=y-round(24*harbor.SCALE)
+            self.assertFalse(harbor.walk(x+32,rear+10))
+            for margin in (50,90,125):
+                ring=[(x-margin,rear-margin),(u+margin,rear-margin),
                       (u+margin,v+margin),(x-margin,v+margin)]
                 for start,end in zip(ring,ring[1:]+ring[:1]):
                     self.assertTrue(server.clear_shot(self.room,start,end))
@@ -686,7 +746,7 @@ class PortTest(unittest.TestCase):
                     self.assertEqual(harbor.nav.slide(end,start),start)
             # Exercise the actual crew steering for melee and ranged guards
             # around a blocked line without changing their combat leashes.
-            ends=[(x+w/2,y-90),(x+w/2,v+90)]
+            ends=[(x+w/2,rear-90),(x+w/2,v+90)]
             for role in ("swabbie","gunner"):
                 for start,end in (ends,ends[::-1]):
                     unit=dict(x=start[0],y=start[1],phase=1,hp=1)
@@ -702,12 +762,13 @@ class PortTest(unittest.TestCase):
         for path in harbor.ROUTES:
             for a,b in zip(path,path[1:]):
                 if harbor.nav.clear(a,b):continue
-                # Only the northern barrels brush the painted road's centre line.
-                self.assertEqual((abs(a[0]-harbor.CENTER[0]),a[1],b[1]),(2074,945,1193))
+                # The northern pier shoulders touch the painted centre line.
+                self.assertIn((a[1],b[1]),[(harbor.offset(0,u)[1],harbor.offset(0,v)[1])
+                                           for u,v in [(-389,-400),(-400,-395),(-395,-381)]])
                 bypass=harbor.nav.smooth(a,harbor.nav.route(a,b,connected=True))
                 self.assertTrue(bypass and bypass[-1]==b,(a,b))
                 for u,v in zip([a]+bypass,bypass):self.assertTrue(harbor.nav.clear(u,v))
-                self.assertLess(sum(map(dist,[a]+bypass,bypass)),dist(a,b)+2*server.RADIUS)
+                self.assertLess(sum(map(dist,[a]+bypass,bypass)),dist(a,b)+server.RADIUS)
         for start in harbor.PORTS[1:]:
             self.assertTrue(harbor.nav.route(start,harbor.PORTS[0]))
         for marker in harbor.RUNES+[camp["center"] for camp in harbor.CAMPS]:
@@ -951,10 +1012,13 @@ class PortTest(unittest.TestCase):
                 self.assertFalse(harbor.walk(*at(475,304)))
                 # Sweep the widened turn past the wall, then the outer
                 # lane on both sides of the route marker up to spawn.
-                for v in range(319,376):
-                    self.assertTrue(harbor.nav.clear(at(398,v),at(496,v)),(sx,sy,v))
+                first,last=(343,375) if sy<0 else (319,369)
+                for v in range(first,last+1):
+                    a,b=at(398,v),at(496,v)
+                    self.assertEqual(harbor.nav.slide(a,b),b,(sx,sy,v))
+                    self.assertEqual(harbor.nav.slide(b,a),a,(sx,sy,v))
                 for u in range(465,500,2):
-                    self.assertTrue(harbor.nav.clear(at(u,319),at(u,456)),(sx,sy,u))
+                    self.assertTrue(harbor.nav.clear(at(u,first),at(u,456)),(sx,sy,u))
 
     def test_side_portal_passages(self):
         for side in (-1,1):
@@ -963,12 +1027,11 @@ class PortTest(unittest.TestCase):
             for y in (-112,112):
                 self.assertFalse(harbor.walk(*at(474,y)))
                 self.assertFalse(harbor.nav.clear(at(474,y-20),at(474,y+20)))
-            for y in range(-97,98):
-                # The west crate and east log occupy the northern rim.
-                if y<(-94 if side<0 else -95):
-                    self.assertFalse(harbor.nav.clear(at(425,y),at(505,y)))
-                    self.assertTrue(harbor.nav.clear(at(425,y),at(505,-92)))
-                else:self.assertTrue(harbor.nav.clear(at(425,y),at(505,y)),(side,y))
+            # Loose salvage along the north wall no longer catches feet.
+            for y in range(-97,74):
+                self.assertTrue(harbor.nav.clear(at(425,y),at(505,y)),(side,y))
+            for y in (-98,74):
+                self.assertFalse(harbor.nav.clear(at(425,y),at(505,y)))
 
     def test_north_landing_crossing(self):
         # Leave both exits from the stair apron open all the way to the
@@ -991,9 +1054,14 @@ class PortTest(unittest.TestCase):
             area=harbor.prepare(camp["boundary"])
             x,y=camp["center"]
             w,h=camp["size"]
-            # Shore rocks and cargo can overlap the edge of a painted clearing.
+            # The grass masks extend under the masonry. Measure clear floor
+            # up to the visible rear shoulder of each bordering wall.
+            limit={"small":520,"elite":265 if y>harbor.CENTER[1] else -151,
+                   "boss":313 if y>harbor.CENTER[1] else -200}[camp["kind"]]
+            edge=harbor.offset(0,limit)[1]
             for point in camp["boundary"]:
                 inner=tuple(.1*a+.9*b for a,b in zip((x,y),point))
+                inner=inner[0],min(edge,inner[1])
                 self.assertTrue(harbor.nav.clear((x,y),inner),(camp["name"],point))
             for v in self.sim.units:
                 if v["camp"] is not camp:continue
@@ -1008,7 +1076,7 @@ class PortTest(unittest.TestCase):
             total=free=0
             for u in range(x-w//2,x+w//2,20):
                 for v in range(y-h//2,y+h//2,20):
-                    if harbor.inside(u,v,area):
+                    if v<=edge and harbor.inside(u,v,area):
                         total+=1
                         free+=harbor.walk(u,v)
             self.assertGreater(free/total,.96,camp["name"])

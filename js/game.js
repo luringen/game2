@@ -3776,7 +3776,9 @@ export class Game {
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
     if(this.port)battleText(ctx,this,!plates);
-    if(this.collisionOverlay&&!this.input.keys.has("KeyM"))this.collisionOverlay(ctx,this.layout[7],this.port.stage);
+    if(this.port&&this.collisionOverlay&&!this.input.keys.has("KeyM")){
+      this.collisionOverlay(ctx,this.layout[7],this.port.stage,false,this.player);
+    }
     ctx.restore();
     if(this.score){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
@@ -3812,6 +3814,7 @@ export class Game {
 
     const {mouse,touch} = this.input;
     const hud = {chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked,port:this.port,layout:this.layout,
+      collisionOverlay:this.collisionOverlay,
       harborHint:this.harborHint,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
       fight:(!this.port&&this.phaseName==="play"&&this.matchTime<.85)||(this.chase&&this.mode==="monster"&&this.time<this.huntGo),

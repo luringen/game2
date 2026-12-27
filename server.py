@@ -2306,7 +2306,12 @@ def move_bot(room, bot, dt, now):
         if room.get("repairs"):
             if not deck_clear(room,pos,(nx,ny),RADIUS):continue
         elif port:=room.get("portgame"):
-            if not port.nav.clear(pos,(nx,ny)):continue
+            if not port.nav.clear(pos,(nx,ny)):
+                # Project oblique steps onto the wall like player movement.
+                # A head-on hit still needs the alternate steering angles.
+                nx,ny=port.nav.slide(pos,(nx,ny))
+                if math.dist(pos,(nx,ny))<stride*.25 or not port.nav.clear(pos,(nx,ny)):continue
+                if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         elif not routes.get(room["mode"],navigation).clear(pos,(nx,ny)):
             continue
         if any(other is not bot and other["alive"] and math.dist((nx,ny),position(other)) < 39

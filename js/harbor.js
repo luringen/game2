@@ -126,7 +126,7 @@ export function portHud(c,h,w,height){
   }
   const preview=big&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
-  const collisions=big&&showCollisions;
+  const collisions=big&&h.collisionOverlay;
   const debugging=big&&!collisions&&showCamps&&!h.port.stage;
   if(collisions){
     c.save();c.beginPath();c.rect(0,0,span,high);c.clip();c.scale(k,k);

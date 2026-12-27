@@ -24,6 +24,7 @@ def inside(x, y, ring):
 
 class Field(Navigation):
     """The same static geometry serves navigation, motion, and the client's overlay."""
+
     def __init__(self, boundary, solids, step=44):
         super().__init__(self.walk)
         self.step = step
@@ -43,6 +44,13 @@ class Field(Navigation):
                 for key in cells(min(xs), min(ys), max(xs), max(ys)):
                     self.interiors.setdefault(key, []).append((kind, points))
         self.ring("coast", boundary)
+        # A complete winding test is only needed in cells touched by the
+        # coastline. Interior cells are very hot during crew pathfinding.
+        xs, ys = zip(*boundary)
+        self.shore = {key for key, ids in self.grid.items()
+                      if any(self.edges[i][0] == "coast" for i in ids)}
+        self.land = {(i,j) for i,j in cells(min(xs),min(ys),max(xs),max(ys))
+                     if (i,j) not in self.shore and inside(i*CELL,j*CELL,boundary)}
 
     def ring(self, kind, points):
         for i, (x, y) in enumerate(points):
@@ -76,7 +84,14 @@ class Field(Navigation):
                    for kind,ring in self.interiors.get((x//CELL,y//CELL), ()))
 
     def walk(self, x, y, flying=False):
-        return not self.blocked(x,y,self.radius,True,flying) and inside(x,y,self.data["boundary"])
+        key = (x//CELL,y//CELL)
+        dry = key in self.land or key in self.shore and inside(x,y,self.data["boundary"])
+        return dry and not self.blocked(x,y,self.radius,True,flying)
+
+    def link_clear(self, cell, dest):
+        # Both endpoints were validated by the navigation grid. Still
+        # sweep the link for narrow fences, posts and diagonal contacts.
+        return not self.sweep(cell,dest)
 
     def sweep(self, start, end, radius=20, *, flying=False, coast=True):
         """First time of impact and contact normal for a disc starting in free space.

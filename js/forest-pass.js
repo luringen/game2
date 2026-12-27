@@ -211,7 +211,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform4fv(loc("gatePose[0]"),new Float32Array(mesh.gates.poses.flat()));
     const beacons=mesh.magic.concat(portals);
     gl.uniform4fv(loc("beacons[0]"),new Float32Array(beacons.flat()));
-    s.spores=mesh.spores;
+    s.sparks=mesh.sparks;
     s.glimmers=mesh.glimmers;
     s.meshLights=mesh.lights.map(([x,y,z,k],i)=>[x/s.S,y/s.S,26*k,
       mesh.courtLamps.includes(i)?"#4bf0a5":"#ffab50",z/s.S*RISE]);

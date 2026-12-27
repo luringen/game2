@@ -263,7 +263,8 @@ def dry(x,y):
 
 
 # Generated from the rendering geometry by tools/bake_harbor_colliders.mjs.
-nav=Field(FOREST,json.loads(Path(__file__).with_name("harbor-colliders.json").read_text()))
+nav=Field(FOREST,json.loads(Path(__file__).with_name("harbor-colliders.json").read_text()),
+          step=round(5*SCALE))
 deck_nav=Field([(OX+x,OY+y) for x,y,_,_ in SHIP_PLANES],
                [["cabin",OX+x,OY+y,OX+x+w,OY+y,OX+x+w,OY+y+h,OX+x,OY+y+h]
                 for x,y,w,h in CABIN_COVER]+[["statue",OX+x,OY+y,r] for x,y,r in SHIP_BASES],33)

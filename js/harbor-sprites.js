@@ -16,7 +16,7 @@ const paintedSheets=[...coastSheets,"headland","escarpment",
   "windward","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"];
 const sheets={
   ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
-  grove:null,"tropical-trees":null,
+  grove:null,"tropical-trees":null,"emerald-rune":null,
   moongrove:null,...Object.fromEntries(terrainSheets.map(name=>[name,null])),
   "cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,gunner:crewGrid,
@@ -31,7 +31,7 @@ const enlarged=boxes=>boxes.map(box=>box.map(x=>Math.round(x*2048/1254)));
 const pieces={
   tidewatch:enlarged([[0,15,638,566],[665,0,575,633],[113,610,397,640],[636,638,591,604]]),
   smugglers:enlarged([[6,0,615,572],[623,20,613,500],[6,605,753,626],[763,525,459,718]]),
-  standard:[],
+  standard:[],"emerald-rune":[],
   quarry:quarters(2048),dockyard:quarters(2048),
   Corsair_Slate:[],Corsair_Grass:[],Emerald_Palms:quarters(1024),
   Corsair_Foundry:enlarged([[10,166,604,293],[696,15,488,570],[133,640,361,572],[791,628,278,601]]),

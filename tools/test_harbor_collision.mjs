@@ -58,3 +58,34 @@ for(const [data,trials] of cases){
 }
 assert(hits>1000);
 console.log("Campaign client/server parity",{checked,steps,hits});
+
+// A legal blink or landing should never strand the player between fixtures.
+// Flood the island at one tenth of a player diameter. Sweep each link, so a
+// diagonal with two dry endpoints can't jump over a narrow strip of stone.
+const field=new CampaignField(cases[0][0]);
+const stride=field.data.radius/5;
+const edge=Math.max(...field.data.boundary.flat());
+const size=Math.ceil(edge/stride)+2;
+const open=new Uint8Array(size*size);
+let total=0;
+for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  if(field.walk(x*stride,y*stride)){open[x+y*size]=1;total++}
+}
+const queue=new Uint32Array(total),first=open.indexOf(1);
+assert(first>=0);
+queue[0]=first;open[first]=0;
+const deltas=[1,-1,size,-size,size+1,size-1,-size+1,-size-1];
+let reached=1;
+for(let i=0;i<reached;i++){
+  const u=queue[i],x=u%size,y=Math.floor(u/size);
+  for(const delta of deltas){
+    const v=u+delta;
+    if(!open[v])continue;
+    const dx=(v%size-x)*stride,dy=(Math.floor(v/size)-y)*stride;
+    if(field.sweep(x*stride,y*stride,dx,dy))continue;
+    open[v]=0;queue[reached++]=v;
+  }
+}
+const missed=open.indexOf(1);
+assert.equal(reached,total,`Isolated pocket at ${missed%size*stride}, ${Math.floor(missed/size)*stride}`);
+console.log("Campaign connected floor",{stride,reached,total});

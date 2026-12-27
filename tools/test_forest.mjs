@@ -5,7 +5,7 @@ import {forestMesh} from "../js/forest-mesh.js";
 import {heightAt,groundZ,drop,lip,foot,steps,throat} from "../js/forest-court.js";
 import {leaves,stride as floats,isCedar,isCliff,banner,gallery,paintings,sailLayer,keeper,arch,palmRidge,cascade,
   palm,vinePalm,anchorPlate,heliconia,fanPalm,windPalm,banana,curtainPalm,rootSpur,awning,rushes,
-  pendant,capstone,inset,fern,berry,caps} from "../js/forest-groves.js";
+  pendant,capstone,inset,fern,berry,emerald} from "../js/forest-groves.js";
 import {bronze} from "../js/forest-corsair.js";
 import {palmCamps,sandCamps,grassCamps,tideLine} from "../js/forest-paths.js";
 import {compressColor} from "../js/coast-bc7.js";
@@ -342,7 +342,7 @@ for(const patch of patches){
       assert(lights.some(([a,b,c])=>Math.abs(a-x)<S&&Math.abs(b-y-2*S)<.1&&Math.abs(c-z-9.5*S)<.1),
         "Hanging lamp missing its flame light");
     }
-    if(id===berry||id===fern||id===caps){
+    if(id===berry||id===fern||id===emerald){
       const u=Math.abs(x-midX)/S,v=(y-RISE*z-midY)/S;
       if(Math.abs(u-74)<12)assert(Math.abs(v-184)>5&&Math.abs(v+132)>5,"Keep stair lamp bases clear");
     }
@@ -511,7 +511,18 @@ for(let i=0;i<vertices.length;i+=stride){
 }
 for(const quadrant of berths)for(const kind of [14,29])
   assert(contacts.has(kind+","+quadrant),"Missing rock or keel waterline at "+quadrant);
-assert(mesh.glimmers.length>0&&mesh.spores.length>0);
+assert(mesh.glimmers.length>0);
+assert.deepEqual(leaves[emerald],["emerald-rune",0]);
+assert.equal(mesh.sparks.length,96);
+const emeraldLights=new Set();
+for(let k=0;k<glow.data.length;k+=4){
+  if(glow.data[k]<0)emeraldLights.add([-glow.data[k],glow.data[k+1],glow.data[k+2]].join());
+}
+assert.equal(emeraldLights.size,mesh.sparks.length);
+for(let i=0;i<mesh.sparks.length;i++){
+  const [x,y]=mesh.sparks[i];
+  for(const [a,b] of mesh.sparks.slice(i+1))assert(Math.hypot(a-x,b-y)>14);
+}
 assert(patches.length<instances.length/floats,"Group nearby plants into shared draw calls");
 const casters=casterCells(mesh);
 assert(casters.cells.length>0);

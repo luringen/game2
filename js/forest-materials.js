@@ -1,4 +1,4 @@
-import {crate,cedars,basalt,coastalFern,spire,arch,palmRidge,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
+import {crate,emerald,cedars,basalt,coastalFern,spire,arch,palmRidge,cascade,falls,keeper,awning,rootSpur,sailLayer,leaves,
   palm,vinePalm,anchorPlate,fanPalm,curtainPalm,capstone,inset,pendant} from "./forest-groves.js";
 import {coastPaint} from "./coast-paint.js";
 import {worldHeader} from "./quay-shaders.js";
@@ -470,6 +470,14 @@ void main(){
       // between the four close lamps at the southern landings.
       lampGain=.18;
       rough=.83;
+    }else if(kind==${30+emerald}){
+      // Only saturated emerald facets and the inset glyph are emissive.
+      float fire=smoothstep(.12,.48,leaf.g-max(leaf.r,leaf.b));
+      float pulse=.95+.13*sin(time*1.82+pos.x*.015);
+      normal=normalize(normal+vec3(gradient.x,0.,gradient.y)*.65);
+      rough=mix(.88,.24,smoothstep(.49,.6,uv.y));
+      lampGain=.42;
+      emit=decodeSRGB(color)*.18+vec3(.014,.95,.18)*fire*pulse;
     }else if(kind>=33&&kind<=38){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
@@ -478,12 +486,6 @@ void main(){
         color*=kind==34?vec3(.92,.91,.86):vec3(1.05,1.12,1.);
         lampGain=.49;
         emit=decodeSRGB(color)*.104;
-      }
-      // Only the turquoise caps emit light. Stems and surrounding leaves
-      // retain their shaded side under the trees.
-      if(kind==37){
-        float cap=smoothstep(.31,.74,leaf.b)*smoothstep(.10,.39,leaf.g-leaf.r);
-        emit=vec3(.024,1.14,.91)*cap*(.94+.14*sin(time*1.72+pos.x*.016));
       }
     }
   }else if(kind==25){
@@ -815,10 +817,12 @@ void main(){
   for(int i=0;i<3;i++){
     vec4 source=texelFetch(glowCells,ivec2(cell.x*3+i,cell.y),0);
     if(source.w==0.)break;
+    bool rune=source.x<0.;
+    source.x=abs(source.x);
     vec3 delta=source.xyz-pos;
     float f=max(0.,1.-dot(delta,delta)/(source.w*source.w));
     if(f==0.)continue;
-    vec3 hue=source.w<0.?vec3(.54,.18,.96):vec3(.042,.86,.81);
+    vec3 hue=rune?vec3(.038,.7,.14):source.w<0.?vec3(.54,.18,.96):vec3(.042,.86,.81);
     float pulse=.91+.09*sin(time*1.82+source.x*.015);
     float power=abs(source.w)<105.?1.45:3.85;
     light+=direct(m,eye,normalize(delta+vec3(0.,0.,.01)),hue*power*pulse*f*f);

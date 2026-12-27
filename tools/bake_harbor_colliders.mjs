@@ -6,7 +6,8 @@ import {forestMesh} from "../js/forest-mesh.js";
 import {gateFrame} from "../js/harbor-shrines.js";
 import {foot,lip} from "../js/forest-court.js";
 import {southSill} from "../js/watch-dock.js";
-import {banner,cask,crate,snag,awning,fanPalm,windPalm} from "../js/forest-groves.js";
+import {RISE} from "../js/quay-geometry.js";
+import {awning,fanPalm,windPalm} from "../js/forest-groves.js";
 
 const layout=JSON.parse(execFileSync("python",["-B","-c","import json,harbor;print(json.dumps(harbor.layout()))"]));
 const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
@@ -43,10 +44,57 @@ function contour(kind,points){
   polygon(kind,ring);
 }
 
+// Actors move in the fixed camera's ground chart. Cover the visible stone
+// from its front footing to the back shoulder below the overhanging trim.
+// The gap between the two tall end piers stays usable along the lower run.
+function masonry(x,y,w,d,kind="wall"){
+  const left=x-w/2,right=x+w/2,front=y+d/2,back=y-d/2;
+  // The outside returns at the four spawns flank a playable crossing
+  // behind the overhang. Trace the low band there to keep both exits fair.
+  const entrance=d>w&&Math.round(Math.abs(x-cx))===347;
+  const pier=back-RISE*(entrance?9.5:29.2*1.3-10),run=back-RISE*(22.88*1.3-7);
+  const top=[[left+2,pier]];
+  if(w>d){
+    // A 45-degree input must slide past the step on both sides. A
+    // vertical notch here catches the disc at the foot of the pier.
+    top.push([left+10,pier],[left+20,run],[right-20,run],[right-10,pier]);
+  }
+  polygon(kind,[
+    [left,front-1],[left,pier+2],...top,[right-2,pier],[right,pier+2],
+    [right,front-1],[right-1,front],[left+1,front]
+  ]);
+  // Close the sub-diameter seams where the short coastal walls abut
+  // their outcrops. Stop at the front face, leaving the turn clear.
+  if(w>d&&Math.abs(x-cx)>440){
+    const side=Math.sign(x-cx);
+    box(kind,x+side*(w/2+5),y,14,d);
+  }
+}
+
 forestMesh(layout,{
-  rock(kind,sections){
-    // Intersect the actual sloping faces with the local ground plane.
-    contour(kind,sections.map(([[x,y,z],[u,v,h]])=>[x+(u-x)*-z/(h-z),y+(v-y)*-z/(h-z)]));
+  rock(kind,sections,x0,y0,w,d){
+    const foot=sections.map(([[x,y,z],[u,v,h]])=>[x+(u-x)*-z/(h-z),y+(v-y)*-z/(h-z)]);
+    // Trace the upper rock shoulder only on the far side. Do not extend
+    // into the approach at the foot of the rock or follow overhanging leaves.
+    const side=Math.sign(x0-cx),end=Math.sign(y0-cy);
+    const returnRock=Math.round(Math.abs(x0-cx))===345&&Math.round(Math.abs(y0-cy))===219;
+    const ring=foot.map(([x,y],i)=>{
+      const [,low,mid]=sections[i];
+      const weight=Math.max(0,Math.min(1,(y0-y)/12));
+      const back=Math.max(y-6,Math.min(y,low[1]-RISE*low[2],mid[1]-RISE*mid[2]));
+      return [x,y+(back-y)*weight];
+    });
+    if(!returnRock)return contour(kind,ring);
+    // At the four camp returns the low inner spur is covered by walkable
+    // moss. Clip this corner along the diagonal up to the vertical face.
+    const clearance=([x,y])=>side*(x-x0)-end*(y-y0)+.27*(w+d);
+    const clipped=[];
+    for(const [i,p] of ring.entries()){
+      const prev=ring.at(i-1),a=clearance(prev),b=clearance(p);
+      if((a<0)!==(b<0))clipped.push(prev.map((v,k)=>v+(p[k]-v)*a/(a-b)));
+      if(b>=0)clipped.push(p);
+    }
+    contour(kind,clipped);
   },
   shore(ring,h){
     if(h>4&&ring.some(nearLand))contour("reef",ring);
@@ -62,23 +110,15 @@ forestMesh(layout,{
     }
   },
   dressing(foliage,trees){
-    // Sprites are pivoted at the bottom centre. Only the planted root,
-    // pole or cargo touches the ground, never the sail or leaf silhouette.
+    // Loose salvage, lanterns and banner sprites are dressing. Only
+    // planted roots and the actual supports of the tent obstruct a lane.
     for(const {x,y,w} of trees)if(nearLand([x,y]))circle("trunk",x,y,w*.085);
-    for(const [id,x,y,z,w,h,flip] of foliage){
-      const sign=flip?-1:1;
+    for(const [id,x,y,z,w,h] of foliage){
       if(id===fanPalm||id===windPalm){
         if(nearLand([x,y-h*.09]))circle("trunk",x,y-h*.09,w*.084);
-      }else if(z<5&&nearLand([x,y])){
-        if(id===banner)circle("post",x-sign*w*.32,y-h*.045,w*.075);
-        if(id===cask)circle("barrel",x,y-h*.23,w*.29);
-        if(id===crate)box("crate",x,y-h*.21,w*.69,h*.37,-.13*sign);
-        // Fallen timber slopes back into the wall. Leave the fern tips open.
-        if(id===snag)box("log",x-sign*w*.08,y-h*.34,w*.76,h*.31,-.34*sign);
-        if(id===awning){
-          for(const q of [-1,1])circle("post",x+q*w*.43,y-h*.06,1.4);
-          box("crate",x,y-h*.15,w*.46,h*.28);
-        }
+      }else if(id===awning&&z<5&&nearLand([x,y])){
+        for(const q of [-1,1])circle("post",x+q*w*.43,y-h*.06,1.4);
+        box("crate",x,y-h*.15,w*.46,h*.28);
       }
     }
   }
@@ -86,7 +126,7 @@ forestMesh(layout,{
 
 for(const [a,b,r,h,kind] of world.cover){
   const x=a/S,y=b/S,w=r/S,d=h/S;
-  if(kind==="ruin")box("wall",x,y,w,d);
+  if(kind==="ruin")masonry(x,y,w,d);
   if(kind==="base"){
     const sy=Math.sign(y-cy),sx=Math.sign(x-cx);
     if(w>30&&w<55){
@@ -100,7 +140,8 @@ for(const [a,b,r,h,kind] of world.cover){
 }
 for(const {chest:[a,b],approach} of world.bases){
   const x=a/S,y=b/S;
-  box("vault",x,y,28,16);
+  // The iron side bands meet the rail within one player diameter.
+  box("vault",x,y,30.6,17);
   if(approach>0){
     box("base",x,y-10.5,37,4);
     for(const q of [-1,1])box("post",x+q*18.5,y-10.5,7.1,7.1);
@@ -109,7 +150,7 @@ for(const {chest:[a,b],approach} of world.bases){
 for(const q of [-1,1])for(const sign of [-1,1]){
   const v=cy+sign*156,y0=cy+(sign<0?-lip:foot),y1=cy+(sign<0?-foot:lip);
   box("cliff",cx+q*59,v+4,20,20);
-  box("cliff",cx+q*97,v,58,14);
+  masonry(cx+q*97,v,58,14,"cliff");
   box("pier",cx+q*74,cy+(sign<0?-137:180),12,11);
   polygon("cliff",[[43.6,y0],[58,y0],[58,y1],[50,y1]].map(([u,y])=>[cx+q*u,y]));
 }

@@ -42,6 +42,9 @@ class Navigation:
             options.reverse()
         return next((p for p in options if p!=start and self.clear(start,p)),start)
 
+    def link_clear(self, cell, dest):
+        return self.step <= 32 or self.clear(cell, dest)
+
     @lru_cache(maxsize=4096)
     def neighbors(self, cell):
         x, y = cell
@@ -53,7 +56,7 @@ class Navigation:
                     continue
                 if dx and dy and not (self.valid((x+dx, y)) and self.valid((x, y+dy))):
                     continue
-                if self.step > 32 and not self.clear(cell, dest):
+                if not self.link_clear(cell, dest):
                     continue
                 options.append((dest, math.hypot(dx, dy)))
         return options

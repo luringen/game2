@@ -1,15 +1,15 @@
-import {jade,fern,shrub,berry,sedge,caps,crate,banner,cask,snag,keeper,ivyTrail,wreck,awning,rushes,isSignalGrove} from "./forest-groves.js";
+import {jade,fern,shrub,berry,sedge,emerald,crate,banner,cask,snag,keeper,ivyTrail,wreck,awning,rushes,isSignalGrove} from "./forest-groves.js";
 import {bronze,cornice} from "./forest-corsair.js";
 
 const {cos,sin,PI}=Math;
 const iron=0x293342,brass=0xb88a4d,slate=0x67788a,stone=23,moss=22,metal=1,timber=2;
 
-// Crystal vents and cap clusters use a much smaller radius than the
+// Crystal vents and emerald stones use a much smaller radius than the
 // shadow-casting lanterns. Bin them once rather than scan the whole island.
 export function glowGrid(sources,w,h,S){
   const pitch=96,cols=Math.ceil(w/pitch),height=Math.ceil(h/pitch),width=cols*3;
   const data=new Float32Array(width*height*4);
-  for(const [a,b,z,r] of sources){
+  for(const [a,b,z,r,rune] of sources){
     const x=a*S,y=b*S,d=Math.abs(r)*S;
     for(let j=Math.max(0,Math.floor((y-d)/pitch));j<height&&j*pitch<=y+d;j++)
       for(let i=Math.max(0,Math.floor((x-d)/pitch));i<cols&&i*pitch<=x+d;i++){
@@ -18,7 +18,9 @@ export function glowGrid(sources,w,h,S){
         if(dx*dx+dy*dy>d*d)continue;
         const k=(i+j*cols)*12;
         for(let l=k;l<k+12;l+=4)if(!data[l+3]){
-          data.set([x,y,z*S,r*S],l);break;
+          // X is positive on the island. Its sign encodes the emerald
+          // light without another texture or a fourth grid sample.
+          data.set([rune?-x:x,y,z*S,r*S],l);break;
         }
       }
   }
@@ -125,7 +127,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       pier(x,y+sy*18,27,22,.05,true);
       plant(cask,x-sx*15,y+sy*30,0,23,22);
       plant(shrub,x-sx*13,y+sy*30+6,1,19,12);
-      plant(caps,x-sx*16,y-8,0,13,12);
+      plant(emerald,x-sx*16,y-8,0,13,12);
     }else if(w>75){
       // Keep the admiral's front rank and the gap between walls clear.
       plant(fern,x+sx*(w/2-6),y+2,37.6,14,10);
@@ -152,14 +154,14 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
     }else if(u>425){
       if(v>200){
         plant(fern,x,front+4,0,19,12);
-        plant(caps,x+sx*16,front+6,0,12,10);
+        plant(emerald,x+sx*16,front+6,0,12,10);
       }else{
         pier(x+sx*10,y,27,15,.07,true);
         plant(port?crate:snag,x-sx*8,front+3,0,26,18);
       }
     }else if(v>420){
       if(u>200)plant(cask,x+sx*16,front+4,0,19,17);
-      else plant(caps,x-sx*10,y+9,1,12,10);
+      else plant(emerald,x-sx*10,y+9,1,12,10);
       tuftWall(x,front);
     }else if(southwest&&v>300&&u<200){
       plant(banner,x-8,y-d*.5-44,0,28,34,true);
@@ -183,7 +185,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       }else if(u>170){
         plant(keeper,x,y+6,z-1,32,53,q>0);
         plant(fern,x+10*q,y+4,z,16,11);
-        plant(caps,x-7*q,y+6,z,11,9);
+        plant(emerald,x-7*q,y+6,z,11,9);
       }
       return;
     }

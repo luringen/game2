@@ -135,18 +135,23 @@ function overlay(data,world,stage){
 }
 
 const overlays=new WeakMap();
-export function drawCollisions(c,world,stage,map=false){
+export function drawCollisions(c,world,stage,map=false,player=null){
   const data=world.collision[stage];
   if(!overlays.has(data))overlays.set(data,overlay(data,world,stage));
   const {land,sea,red,yellow}=overlays.get(data);
   c.save();
   c.fillStyle="#17ff733d";c.fill(land);
   c.fillStyle="#f520364d";c.fill(sea,"evenodd");
-  c.lineJoin="round";c.lineWidth=data.radius*2;c.strokeStyle="#ff002f55";c.stroke(land);
+  // The translucent rim is the clearance required by the player's feet.
+  c.lineJoin="round";c.lineWidth=data.radius*2;c.strokeStyle="#ff002f7a";c.stroke(land);
   c.fillStyle="#ff083677";
   for(const path of red){c.fill(path);c.stroke(path)}
   c.lineWidth=3;c.strokeStyle="#ff3447";c.stroke(land);
   for(const path of red)c.stroke(path);
   c.strokeStyle="#ffe12d";c.lineWidth=map?14:5;c.stroke(yellow);
+  if(player){
+    c.beginPath();c.arc(player.x,player.y,data.radius,0,Math.PI*2);
+    c.lineWidth=2;c.strokeStyle="#ffffff";c.stroke();
+  }
   c.restore();
 }

@@ -1,6 +1,6 @@
 // The vertex attributes of the original masonry stream stay untouched.
 // One compact record per planted surface, including its palette and yaw.
-export const crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
+export const crate=2,berry=3,fern=4,shrub=5,sedge=6,emerald=7,torch=8,
   snag=9,banner=10,cask=11,keeper=12,wreck=13,ivyTrail=16,rootsTrail=17,jade=18,fernRock=19;
 // Material IDs are stable even when the atlas packing changes.
 // Keep the original material indices of the gate garden and pirate props.
@@ -20,7 +20,7 @@ export const isPortalPier=(x,y)=>Math.round(Math.abs(x))===74&&Math.round(y)===-
 export const isSouthPass=(x,y)=>Math.round(Math.abs(x))===74&&Math.round(y)===313;
 export const leaves=[
   ["tropical-trees",0],["tropical-trees",1],["salvage",1],
-  ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],
+  ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["emerald-rune",0],["greenwake",8],
   ["salvage",5],["salvage",2],["salvage",0],["tidewatch",2],["isle-crags",4],
   ["tropical-trees",2],["tropical-trees",3],
   ...[0,1,2,3].map(i=>["ruin-garden",i]),
@@ -34,6 +34,17 @@ export const leaves=[
 ];
 // Cloth shares the texture array, but is sampled on the ship's curved sail mesh.
 export const paintings=[...leaves,["standard",0]];
+
+// Keep the bases at the stone edges, always on the camera-facing side.
+// Explicit headings leave the seeded terrain and planted roots unchanged.
+export function runeSites(cx,cy,place){
+  for(const sx of [-1,1])for(const sy of [-1,1]){
+    for(const [x,y,front,w] of [[395,114,32,14],[250,84,26,14],[388,413,14,12],
+                               [246,361,16,11],[331,480,29,13],[119,326,18,12]]){
+      place(cx+sx*x,cy+sy*y+front,w);
+    }
+  }
+}
 // Large trees share the same texel density as the landscape paintings.
 // Reuse the two palm paintings on the narrow spires.
 const largePages=["tropical-trees","tidewatch","smugglers"];
@@ -89,14 +100,14 @@ export function groveInstances(foliage,S,rise){
     const start=offset;
     for(const [id,x,y,z,w,h,flip,sky=1] of items){
       const tree=isCedar(id)||id===arch||id===palmRidge||id===fanPalm||id===windPalm;
-      const green=id>=berry&&id<=torch||id===coastalFern||id===coastalFern+1||id===rushes||id===heliconia||id===banana;
+      const green=id>=berry&&id<=torch&&id!==emerald||id===coastalFern||id===coastalFern+1||id===rushes||id===heliconia||id===banana;
       const trail=id===ivyTrail||id===rootsTrail;
       const hash=Math.floor(x*8+y*3)&3;
       const tint=tree?[0xf2fbf1,0xf5f9e9,0xfefdfa,0xeaf5f2][hash]:
         green?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][hash]:0xffffff;
       const yaw=green?.19*Math.cos(y):trail?.12*Math.sin(x):0;
       instances.set([x*S,y*S,z*S,id+30,w*S,h*S,flip?-1:1,yaw,
-        (tint>>16)*sky/255,(tint>>8&255)*sky/255,(tint&255)*sky/255,tree?3:isCliff(id)?4:green&&id!==caps?1:0],offset);
+        (tint>>16)*sky/255,(tint>>8&255)*sky/255,(tint&255)*sky/255,tree?3:isCliff(id)?4:green?1:0],offset);
       offset+=stride;
     }
     cells.push({l:l*S,r:r*S,t:t*S,b:b*S,start,end:offset});
