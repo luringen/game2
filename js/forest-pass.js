@@ -1,5 +1,5 @@
 import {linkAsync} from "./captain-pass.js";
-import {vertex,shadowFragment} from "./quay-shaders.js";
+import {shadowFragment} from "./quay-shaders.js";
 import {bakeShipLight} from "./lounge-light.js";
 import {shipRaster,RISE} from "./quay-geometry.js";
 import {bindMesh} from "./ship-battery.js";
@@ -7,8 +7,9 @@ import {bakeLocal} from "./pbr-light.js";
 import {plantPixels,groundImages} from "./harbor-sprites.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
-import {forestMesh,leaves} from "./forest-mesh.js";
-import {slateMap,forestFragment} from "./forest-materials.js";
+import {forestMesh} from "./forest-mesh.js";
+import {makeGroves,leaves} from "./forest-groves.js";
+import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 
 const prepared=new WeakMap(),plantSize=384;
 async function plan(layout){
@@ -30,10 +31,10 @@ async function plan(layout){
       worker.terminate();
       job.data=data;
     };
-    worker.onerror=e=>{e.preventDefault();fallback()};
+    worker.onerror=e=>{console.warn("Using main-thread forest bake",e.message);e.preventDefault();fallback()};
     worker.onmessageerror=fallback;
     worker.postMessage({layout,images,size:plantSize},images.map(cell=>cell[2]));
-  }catch{fallback()}
+  }catch(error){console.warn("Using main-thread forest bake",error);fallback()}
 }
 
 // Actors live in a separate pass. Draw their upright foot planes against the
@@ -57,18 +58,19 @@ void main(){color=vec4(0.);}`;
 // Let the original world renderer retain its buffers, texture bindings,
 // prefiltered sky and material library across island/deck transitions.
 export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
-  const [program,plane]=await Promise.all([linkAsync(gl,vertex,forestFragment),linkAsync(gl,planeVertex,clearFragment)]);
+  const [program,plane]=await Promise.all([linkAsync(gl,forestVertex,forestFragment),linkAsync(gl,planeVertex,clearFragment)]);
   const planeView=gl.getUniformLocation(plane,"view"),rect=gl.getUniformLocation(plane,"rect");
   const loc=name=>gl.getUniformLocation(program,name);
-  const frame=["view","time","flash[0]","flashColor[0]","loungeQuality"].map(loc);
+  const frame=["view","time","flash[0]","flashColor[0]","loungeQuality","instanced"].map(loc);
   const shots=new Float32Array(16),colors=new Float32Array(12);
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
-    [7,"cells"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
+    [6,"glowCells"],[7,"cells"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
   function upload(g,s,base,{mesh,grain,floor,plants}){
     const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
+    const groves=makeGroves(gl,mesh.groves);
     gl.bindVertexArray(vao);
     const before=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
     gl.useProgram(program);
@@ -79,6 +81,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       previous.push([i,target,gl.getParameter(target===array?gl.TEXTURE_BINDING_2D_ARRAY:gl.TEXTURE_BINDING_2D)]);
     }
     function dispose(){
+      groves.dispose();
       for(const [i,target,texture] of previous){select(i);gl.bindTexture(target,texture)}
       for(const texture of textures)gl.deleteTexture(texture);
       for(const buffer of buffers)gl.deleteBuffer(buffer);
@@ -123,6 +126,10 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 
+    create(6);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texImage2D(tex,0,gl.RGBA32F,mesh.glow.width,mesh.glow.height,0,gl.RGBA,gl.FLOAT,mesh.glow.data);
     const grid=lightGrid(mesh.lights,w,h,true);
     create(7);
     gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
@@ -144,7 +151,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     s.glimmers=mesh.glimmers;
     s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
-    current={scene:s,vao,batches:mesh.batches};
+    for(const [x,y,z,r] of mesh.crystals)s.meshLights.push([x,y,Math.abs(r)*.59,r<0?"#ae79fe":"#32ffe3",z*RISE]);
+    current={scene:s,vao,batches:mesh.batches,groves};
     g.releaseForest=()=>{g.releaseForest=g.forestCover=null;release?.()};
     g.forestCover=(ctx,f,local=false)=>{
       if(!current||f.leap||f.airborne)return;
@@ -205,6 +213,9 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
         if(batch.x+batch.w<x||batch.x-batch.w>x+w||batch.y+batch.h<y||batch.y-batch.h>y+h)continue;
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,batch.start*4);
       }
+      gl.uniform1i(frame[5],1);
+      current.groves.draw(x,y,w,h,g.detail);
+      gl.uniform1i(frame[5],0);
       gl.bindVertexArray(null);
       ship.bloom(x,y,w,h,true,shots,g.detail);
       gl.useProgram(main);

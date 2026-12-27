@@ -1,0 +1,94 @@
+// The vertex attributes of the original masonry stream stay untouched.
+// One compact record per planted surface, including its palette and yaw.
+export const cedar=0,fir=1,crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
+  snag=9,banner=10,cask=11,keeper=12,wreck=13;
+export const leaves=[
+  ["cedars",0],["cedars",1],["salvage",1],
+  ...Array.from({length:6},(_,i)=>["greenwake",i+3]),
+  ["salvage",5],["salvage",2],["salvage",0],["moongrove",4],["isle-crags",4]
+];
+export const stride=12;
+
+export function groveInstances(foliage,S,rise){
+  const patches=new Map(),instances=new Float32Array(foliage.length*stride);
+  for(const item of foliage){
+    const [,x,y,z,w,h]=item,key=Math.floor(x/62)+Math.floor(y/62)*128;
+    if(!patches.has(key))patches.set(key,{items:[],l:Infinity,r:-Infinity,t:Infinity,b:-Infinity});
+    const p=patches.get(key);
+    p.items.push(item);
+    // Include the bend of the crown, yaw, and the maximum wind excursion.
+    p.l=Math.min(p.l,x-w*.57-2);p.r=Math.max(p.r,x+w*.57+2);
+    p.t=Math.min(p.t,y-rise*z-h*1.18-w*.18-2);
+    p.b=Math.max(p.b,y-rise*z+h*.14+w*.18+2);
+  }
+  let offset=0;
+  const cells=[];
+  for(const {items,l,r,t,b} of patches.values()){
+    const start=offset;
+    for(const [id,x,y,z,w,h,flip] of items){
+      const tree=id<=fir,green=id>=berry&&id<=torch;
+      const hash=Math.floor(x*8+y*3)&3;
+      const tint=tree?[0x8dd3b6,0xace3a7,0xa6c798,0x76beb6][hash]:
+        green?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][hash]:0xffffff;
+      const yaw=tree?.28*Math.sin(x*11+y):green?.19*Math.cos(y):0;
+      instances.set([x*S,y*S,z*S,id+30,w*S,h*S,flip?-1:1,yaw,
+        (tint>>16)/255,(tint>>8&255)/255,(tint&255)/255,tree?2:green&&id!==caps?1:0],offset);
+      offset+=stride;
+    }
+    cells.push({l:l*S,r:r*S,t:t*S,b:b*S,start,end:offset});
+  }
+  return {instances,cells};
+}
+
+// Compact just the visible patches on a change of cell set. The same
+// subdivided grid draws foliage, attached flags and decorative panels.
+export function makeGroves(gl,{instances,cells}){
+  const vao=gl.createVertexArray(),buffer=gl.createBuffer(),grid=gl.createBuffer();
+  const prev=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,instances.byteLength,gl.DYNAMIC_DRAW);
+  for(let i=0;i<3;i++){
+    gl.enableVertexAttribArray(i+5);
+    gl.vertexAttribPointer(i+5,4,gl.FLOAT,false,stride*4,i*16);
+    gl.vertexAttribDivisor(i+5,1);
+  }
+  const indices=[];
+  // Index a fixed 6 x 4 grid at full or half resolution.
+  for(const step of [2,1])for(let j=0;j<4;j+=step)for(let i=0;i<6;i+=step){
+    const a=7*j+i,b=a+step,c=a+7*step;
+    indices.push(b,a,c,b,c,c+step);
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(indices),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,prev);
+  const visible=new Float32Array(instances.length);
+  let length=0;
+  return {
+    draw(x,y,w,h,detail){
+      let dirty=false;
+      for(const cell of cells){
+        const show=cell.l<x+w&&cell.r>x&&cell.t<y+h&&cell.b>y;
+        if(show!==cell.show){dirty=true;cell.show=show}
+      }
+      if(dirty){
+        length=0;
+        for(const cell of cells)if(cell.show){
+          visible.set(instances.subarray(cell.start,cell.end),length);
+          length+=cell.end-cell.start;
+        }
+        if(length){
+          gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+          gl.bufferSubData(gl.ARRAY_BUFFER,0,visible,0,length);
+          gl.bindBuffer(gl.ARRAY_BUFFER,null);
+        }
+      }
+      if(!length)return;
+      gl.bindVertexArray(vao);
+      gl.drawElementsInstanced(gl.TRIANGLES,detail<2?36:144,gl.UNSIGNED_BYTE,detail<2?0:36,length/stride);
+    },
+    dispose(){
+      gl.deleteVertexArray(vao);gl.deleteBuffer(buffer);gl.deleteBuffer(grid);
+    }
+  };
+}

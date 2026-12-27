@@ -1,16 +1,12 @@
 import {buildQuay,RISE} from "./quay-geometry.js";
+import {cedar,fir,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
+import {dressing,glowGrid} from "./forest-dressing.js";
 
 // Chart-space masonry. These are rendering materials, never physics layers.
 // Kinds 1, 2 and 3 are the quay's metal, timber and lantern glass.
 const brass=0xc38d49,edge=0xf0c07b,iron=0x203046,slate=0x657894,trim=0x96a6b9;
 const {sin,cos,PI}=Math,tau=PI*2;
-const rock=21,moss=22,stone=23,rune=24,ground=25,leaf=26,amethyst=27;
-const oak=0,pine=1,fig=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8;
-const snag=9,banner=10;
-export const leaves=[
-  ...Array.from({length:9},(_,i)=>["greenwake",i]),
-  ["salvage",5],["salvage",2]
-];
+const rock=21,moss=22,stone=23,rune=24,ground=25,leaf=26,amethyst=27,brine=28;
 
 // Use the fixed camera projection for plant contact shade.
 // The same footprint works on vertical rock, ledges and ground. One R8
@@ -18,8 +14,8 @@ export const leaves=[
 function rootShade(plantings,width,height){
   const data=new Uint8Array(width*height);
   for(const [id,x,y,z,w,h] of plantings){
-    if(id>torch)continue;
-    const r=w*(id<=fig?.48:.61),d=h*(id<=fig?.15:.37);
+    if(id===banner)continue;
+    const r=w*(id<=fir?.48:.61),d=h*(id<=fir?.15:.37);
     const v=y-z*RISE-.04*h;
     for(let b=Math.max(0,Math.floor(v-d));b<=v+d&&b<height;b++){
       const fall=1-((b+.5-v)/d)**2;
@@ -36,11 +32,19 @@ function rootShade(plantings,width,height){
 export function forestMesh(layout){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
   const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
+  const crystals=[],capLights=[],glass=[];
   let seed=381,shadowEnd,solidEnd;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   const tone=colors=>colors[Math.floor(rand()*colors.length)];
 
-  function build({quad,block,tube,line,column,lamp,lights,moving},index){
+  function build(parts,index){
+    const {quad,block,tube,line,column,lamp,lights}=parts;
+    const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals});
+    function lantern(x,y,z,k){
+      lamp(x,y,z,k);
+      // Quay geometry emits four vertices per six quad indices.
+      glass.push({x,z,k,end:index()/6*4});
+    }
     function section(x,y,w,h,fn){
       const start=index();
       fn();
@@ -48,8 +52,11 @@ export function forestMesh(layout){
     }
     function plant(id,x,y,z,size,height=size,flip=rand()<.5){
       foliage.push([id,x,y,z,size,height,flip]);
-      if(id===caps)spores.push([x,y-RISE*(z+height*.56),size]);
-      if(id<=fig)glimmers.push([x,y-RISE*(z+height*.27),size]);
+      if(id===caps){
+        spores.push([x,y-RISE*(z+height*.56),size]);
+        capLights.push([x,y,z+height*.64,size*1.14]);
+      }
+      if(id<=fir)glimmers.push([x,y-RISE*(z+height*.27),size]);
     }
     // Sample the understorey independently of the masonry seed. Ferns
     // spill off high ledges, flowering and berry bushes grow at the toe.
@@ -85,12 +92,12 @@ export function forestMesh(layout){
     function sconce(x,y,z){
       column(x,y,z-4,5.9,4.35,5,0x516071,stone,8);
       column(x,y,z,4.5,5,1.3,brass,1,8);
-      lamp(x,y,z+1.3,.32);
+      lantern(x,y,z+1.3,.32);
       lights.at(-1)[1]+=3.3;
     }
     // A chipped, sloping shelf with continuous side faces. Each ring
     // shares vertices with the courses above and below it.
-    function shelf(x,y,w,d,z,h,wet=false){
+    function shelf(x,y,w,d,z,h,wet=false,face=rock){
       const shift=(rand()-.5)*.24,tilt=(rand()-.5)*.28;
       const shape=[[-.68,-1],[.35,-1],[.9,-.72],[1,.21],[.72,.91],
         [.26,1],[-.65,.92],[-1,.47],[-.94,-.58]];
@@ -105,8 +112,8 @@ export function forestMesh(layout){
       const mid=[x+shift*w*.5,y+tilt*d*.5,z+h*1.04];
       for(let i=0;i<rim.length;i++){
         const j=(i+1)%rim.length;
-        quad(foot[i],foot[j],belly[j],belly[i],0x384657,rock);
-        quad(belly[i],belly[j],lip[j],lip[i],i%3?wall:0x55647c,rock);
+        quad(foot[i],foot[j],belly[j],belly[i],0x384657,face);
+        quad(belly[i],belly[j],lip[j],lip[i],i%3?wall:0x55647c,face);
         quad(lip[i],lip[j],top[j],top[i],cap,rock);
         quad(top[i],top[j],mid,mid,cap,wet?moss:rock);
       }
@@ -115,7 +122,7 @@ export function forestMesh(layout){
 
     // Stagger the bond and raise the end stones. End piers also provide
     // light on the side of the ruin facing into each fighting area.
-    function parapet(x,y,w,d,z,lantern){
+    function parapet(x,y,w,d,z,lit){
       const vertical=d>w,L=Math.max(w,d),D=Math.min(w,d);
       const pt=(i,j)=>vertical?[x-j,y+i]:[x+i,y+j];
       const brick=(u,v,b,a,t,h,color,bevel=.68,m=stone)=>
@@ -140,10 +147,10 @@ export function forestMesh(layout){
         brick(u,0,z+23,14,D+1.4,1.5,brass,.3,1);
         brick(u,0,z+24.5,14.4,D+1.8,3,trim);
         brick(u,0,z+27,11.8,D,2.2,0x536e78);
-        if(lantern&&q===Math.sign(x-cx)){
-          if(z>0)lamp(...pt(u,0),z+29,.32);
+        if(lit&&q===Math.sign(x-cx)){
+          if(z>0)lantern(...pt(u,0),z+29,.32);
           else{
-            const [px,py]=pt(u,vertical?Math.sign(x-cx)*D*.49:D*.52);
+            const [px,py]=pt(u,vertical?Math.sign(x-cx)*(D*.5+3.45):D*.52);
             block(px,py,0,9,10,9,slate,stone,0,.7);
             sconce(px,py,12);
           }
@@ -236,21 +243,21 @@ export function forestMesh(layout){
           const v=y+d*(j-1)*.32;
           shelf(x+side*w*.38,v,17+rand()*6,d*.48,0,17+rand()*17,true);
         }
-        if(Math.abs(x-cx)>170&&Math.abs(y-cy)>8){
-          plant(Math.abs(y-cy)>80?pine:tone([oak,fig,pine]),x,y,height-3,49+rand()*15,57);
-          roots(x,y,height,w*.54);
-        }
       }else if(grove){
-        roots(x,y,height,w*.64);
         const side=Math.sign(x-cx),windward=side*Math.sign(y-cy)>0;
-        const span=Math.min(62,w*.57+35);
-        plant(windward?oak:fig,x-side*3,y+7,crown[2]-1,span,span*(windward?.98:1.04),side>0);
+        const spur=Math.abs(x-cx)<100,entry=Math.abs(x-cx)>400&&Math.abs(y-cy)>380;
+        const u=x-side*(entry?10:3),v=y+5;
+        roots(u,v,height,w*.57);
+        const species=windward!==entry?cedar:fir;
+        const span=(entry?48:spur?59:63)+rand()*8;
+        plant(species,u,v,crown[2]-1,span,span*((species===cedar?.76:.85)+rand()*.1),side>0);
         tuft(x+side*w*.32,y+6,height,19,15);
         plant(caps,x+side*(w*.5+4),y+5,0,13,12);
       }else{
-        tuft(...crown,23,16);
-        plant(sedge,crown[0]+w*.2,crown[1]-1,crown[2]-.8,13,9,x<cx);
+        tuft(crown[0]-w*.25,crown[1]-2,crown[2]-.6,16,11);
+        plant(sedge,crown[0]+w*.27,crown[1]+1,crown[2]-.8,13,9,x<cx);
       }
+      decor.outcrop(x,y,w,d,crown[2],kind);
       if(!grove&&rand()<.4)plant(caps,x+w*.29,y+d*.49+10,0,12,10);
     }
 
@@ -299,17 +306,17 @@ export function forestMesh(layout){
         const v=cy+sign*156;
         pylon(cx+q*59,v+4);
         parapet(cx+q*97,v,58,14,26,true);
-        plant(banner,cx+q*93,v+8,31,33,37,q<0);
+        plant(banner,cx+q*93,v+12,31,33,37,q<0);
         plant(fern,cx+q*75,v+10,29,21,15);
         plant(caps,cx+q*68,v+26,1,14,12);
         plant(sedge,cx+q*61,v+25,0,15,12);
-        plant(q<0?oak:pine,cx+q*136,v-3,24,64,59);
+        plant(fern,cx+q*133,v-3,26,27,17);
+        plant(shrub,cx+q*144,v+4,25,24,15);
         const a=cx+q*74;
         block(a,v+23,-1,12,11,12,0x5a677b,stone,0,.89);
         sconce(a,v+24,14);
         plant(berry,a+q*8,v+30,0,18,14);
         plant(fern,a-q*8,v+28,0,16,12);
-        roots(cx+q*132,v,26,25);
       }
     }
 
@@ -374,98 +381,70 @@ export function forestMesh(layout){
         plant(fern,x+q*22,v+6,53,18,11);
         ivy(x+q*26,v+8,49,20);
       }
+      decor.threshold(x,y,purple);
     }
 
     for(const [a,b,r,h,kind] of world.cover){
       const x=a/S,y=b/S,w=r/S,d=h/S;
-      section(x,y,w/2+24,d/2+56,()=>{
+      section(x,y,w/2+25,d/2+78,()=>{
         if(kind==="ruin"||kind==="base"){
           parapet(x,y,w,d,0,true);
           tuft(x-w*.28,y+d*.49+3,0,16,12);
           tuft(x+w*.25,y+d*.48+4,0,15,12);
-          if(w>73||d>63){
-            const side=Math.sign(x-cx),x0=x-side*w*.25;
-            if(w>d)plant(banner,x0,y+3,19,32,38,side<0);
-            else plant(caps,x+side*w*.49,y+7,2,16,14,side<0);
-            const u=x+side*w*.17,v=y+d*.28;
-            shelf(u,v,17,15,0,12,true);
-            plant(snag,u+5,v+6,3,26,17);
-          }
-          if(w>72||d>105||kind==="base"&&w>50){
-            const u=x+Math.sign(x-cx)*w*.19,v=y-d*.26;
-            plant(tone([oak,fig,pine,pine]),u,v,12,45+rand()*16,57);
-          }
+          decor.masonry(x,y,w,d,kind==="base");
         }else crag(x,y,w,d,kind);
         verge(x,y,w,d);
       });
     }
-    for(const sign of [-1,1])section(cx,cy+sign*155,175,84,()=>gate(sign));
+    for(const sign of [-1,1]){
+      section(cx,cy+sign*155,175,84,()=>gate(sign));
+      section(cx+sign*289,cy+604,55,80,()=>decor.flotsam(sign));
+    }
     for(const [i,[u,v]] of world.runes.entries()){
       section(u/S,v/S,60,101,()=>arch(u/S,v/S,i%2));
     }
     // Close the shelf along the outer shore. Keep the low seaward face
     // clear of the waterfalls and the portal approaches.
     const rim=layout[0][0];
-    let previousTree=-1;
+    let lastX=-100,lastY=-100;
     for(let i=0;i<rim.length;i++){
       const [ax,ay]=rim[i].map(n=>n/S),[bx,by]=rim[(i+1)%rim.length].map(n=>n/S);
       const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy),n=Math.ceil(d/30);
       for(let j=0;j<n;j++){
         const x=ax+dx*(j+.5)/n+dy/d*10,y=ay+dy*(j+.5)/n-dx/d*10;
         const h=7+rand()*12;
-        section(x,y,30,38,()=>{
-          shelf(x,y,37,35,-1,h,true);
-          if(rand()<.67){
-            let species=tone([oak,fig,pine]);
-            if(species===previousTree)species=(species+1)%3;
-            previousTree=species;
-            const span=48+rand()*19;
-            plant(species,x,y,h-2,species===pine?span*.78:span,span*.86+rand()*14);
-          }else tuft(x,y,h-1,24,17);
+        section(x,y,46,52,()=>{
+          shelf(x,y,36+rand()*5,34+rand()*5,-1,h,true,brine);
+          const reach=14+rand()*9,px=x+dy/d*reach,py=y-dx/d*reach;
+          if(rand()<.69){
+            shelf(px,py,12+rand()*9,14+rand()*9,-2,5+rand()*7,false,brine);
+            shelf(px+dy/d*6+5,py-dx/d*5,9,10,-1,4.7,false,brine);
+          }
+          const u=Math.abs(x-cx),v=Math.abs(y-cy);
+          // No trees behind portal arches, corner flags, waterfalls or
+          // camp walls. The near shore uses low grass for visibility.
+          const clear=u<136||v<105||u>408&&v>399||y>cy+480||
+            u>524&&(v<308||Math.abs(v-355)<41)||v>495&&u>144&&u<340;
+          if(!clear&&Math.hypot(x-lastX,y-lastY)>38&&rand()<.84){
+            const span=52+rand()*16,species=rand()<.48?cedar:fir;
+            plant(species,x,y,h-1,span,span*((species===cedar?.74:.82)+rand()*.1));
+            lastX=x;lastY=y;
+          }else{
+            if(rand()<.72)tuft(x,y,h-1,18+rand()*9,12+rand()*7);
+            if(rand()<.17)plant(caps,x-5,y+7,h-3,10,9);
+          }
         });
       }
     }
     solidEnd=index();
     // Small lobed shadow hulls avoid rectangular shadows on alpha cards.
-    for(const [id,x,y,z,w,h] of foliage)if(id<=fig){
+    for(const [id,x,y,z,w,h] of foliage)if(id<=fir){
       for(let j=-1;j<=1;j++){
         const a=x+j*w*.24,b=y-.06*h;
         column(a,b,z+h*(.62-.13*Math.abs(j)),w*.18,w*.12,h*.18,slate,rock,6);
       }
     }
     shadowEnd=index();
-    // Clip-test a patch of foliage at a time. Alpha cutouts write depth,
-    // so the plants in a patch need no back-to-front sorting.
-    const patches=new Map();
-    for(const item of foliage){
-      const [,x,y,z,w,h]=item;
-      const key=Math.floor(x/62)+Math.floor(y/62)*128;
-      if(!patches.has(key))patches.set(key,{items:[],l:Infinity,r:-Infinity,t:Infinity,b:-Infinity});
-      const p=patches.get(key);
-      p.items.push(item);
-      p.l=Math.min(p.l,x-w*.5);p.r=Math.max(p.r,x+w*.5);
-      p.t=Math.min(p.t,y-RISE*z-h*1.1-1);p.b=Math.max(p.b,y-RISE*z+h*.08+1);
-    }
-    for(const {items,l,r,t,b} of patches.values()){
-      section((l+r)*.5,(t+b)*.5,(r-l)*.5,(b-t)*.5,()=>{
-        for(const [id,x,y,z,w,h,flip] of items){
-          const tree=id<=fig,isPlant=id<=torch;
-          if(isPlant&&id!==caps)moving(-1);
-          const arc=tree?.16:.09;
-          const point=(u,t)=>[x+w*(u-.5),y+h*(arc*(sin(PI*u)-.64)-.12*t),z+h*t];
-          const st=(u,t)=>[flip?1-u:u,t];
-          const n=u=>[(u-.5)*1.12,.79,.61];
-          const pigment=isPlant?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][Math.floor(x*8+y*3)&3]:0xffffff;
-          const steps=tree?6:3;
-          for(let i=0;i<steps;i++){
-            const a=i/steps,b=(i+1)/steps;
-            quad(point(b,0),point(a,0),point(a,1),point(b,1),pigment,30+id,
-              [st(b,0),st(a,0),st(a,1),st(b,1)],[n(b),n(a),n(a),n(b)]);
-          }
-          moving(0);
-        }
-      });
-    }
     const w=layout[2]/S,h=layout[5]/S;
     section(w/2,h/2,w/2,h/2,()=>quad([0,0,0],[w,0,0],[w,h,0],[0,h,0],0xffffff,ground,
       [[0,0],[1,0],[1,1],[0,1]]));
@@ -475,7 +454,19 @@ export function forestMesh(layout){
   }
   const mesh=buildQuay(null,{kind:"forest",build});
   const v=mesh.vertices;
-  for(let i=0;i<v.length;i+=13){v[i]*=S;v[i+1]*=S;v[i+2]*=S}
+  // Project one flame across all the glass faces of each lantern.
+  let pane=0;
+  for(let i=0;i<v.length;i+=13){
+    if(v[i+11]===3){
+      while(i/13>=glass[pane].end)pane++;
+      const {x,z,k}=glass[pane];
+      v[i+6]=.5+(v[i]-x)/(20*k);
+      v[i+7]=((v[i+2]-z)/k-6)/22;
+    }
+    v[i]*=S;v[i+1]*=S;v[i+2]*=S;
+  }
   const roots=rootShade(foliage,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S));
-  return {...mesh,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots};
+  const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
+  const groves=groveInstances(foliage,S,RISE);
+  return {...mesh,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
 }

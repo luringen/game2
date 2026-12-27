@@ -1,4 +1,5 @@
-import {forestMesh,leaves} from "./forest-mesh.js";
+import {forestMesh} from "./forest-mesh.js";
+import {leaves} from "./forest-groves.js";
 import {slateMap} from "./forest-materials.js";
 import {casterCells} from "./pbr-light.js";
 import {bakeForestGround} from "./harbor-terrain.js";
@@ -13,6 +14,7 @@ self.onmessage=({data})=>{
     const mesh=forestMesh(layout),grain=slateMap(),plants=plantPixels(leaves,size);
     mesh.casters=casterCells(mesh);
     self.postMessage({mesh,grain,floor,plants},[floor,plants.buffer,grain.buffer,mesh.vertices.buffer,
-      mesh.indices.buffer,mesh.casters.indices.buffer,mesh.roots.data.buffer]);
+      mesh.indices.buffer,mesh.casters.indices.buffer,mesh.roots.data.buffer,
+      mesh.groves.instances.buffer,mesh.glow.data.buffer]);
   }catch(error){self.postMessage({error:error.message})}
 };

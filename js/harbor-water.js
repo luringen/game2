@@ -87,18 +87,21 @@ export function outerTide(c,s,t,l,u,w,h,visible,pool){
     c.fillStyle=s.wavePattern;
     c.fillRect(-12000,-12000,24000,24000);c.restore();
   }
-  c.restore();
+  c.globalCompositeOperation="source-over";
   for(const [x,y,a,phase] of s.foam){
-    if(!visible(x,y,24))continue;
-    const dx=cos(a),dy=sin(a);
+    if(!visible(x,y,48))continue;
+    const dx=cos(a),dy=sin(a),lift=sin(t*1.33+(x+y)*.039);
     for(let i=0;i<3;i++){
-      const drift=sin(phase+t*1.6+i*2),r=12+phase+i*3+drift*2;
+      // Break on the seaward face of the stepped shelf, past its toe.
+      const drift=sin(phase+t*1.6+i*2),r=26+phase*.6+i*4+lift*3+drift*1.9;
       const bx=x+dy*r,by=y-dx*r;
+      c.globalAlpha=(.41+.24*lift+.13*drift)*(1.-i*.24);
       c.beginPath();c.moveTo(bx-dx*5,by-dy*5);
-      c.quadraticCurveTo(bx+dy*drift*5,by-dx*drift*5,bx+dx*4,by+dy*4);
-      c.strokeStyle=i===0?"#9affffbc":"#78efef74";c.lineWidth=i?.51:1.55;c.stroke();
+      c.quadraticCurveTo(bx+dy*drift*2,by-dx*drift*2,bx+dx*4,by+dy*4);
+      c.strokeStyle=i===0?"#9affffbc":"#78efef74";c.lineWidth=i?.42:.87;c.stroke();
     }
   }
+  c.restore();
 }
 
 export function waterfalls(c,s,t,visible,pool){

@@ -101,10 +101,12 @@ function plan(layout){
       if(rand()<.73)bush(u+5,v+(b>cy?15:3),25,17);
       if(rand()<.47){
         const span=48+rand()*54;
-        const id=rand()<.11?1:rand()<.64?0:2;
+        const id=rand()<.49?0:1;
         const tx=a+dy*30,ty=b-dx*30+(b>cy?span*.58:14);
         place(4,tx,ty+10,span*.89,span*.67,"cursed-isle",dx<0);
-        place(id,tx,ty,span,span*.96,"greenwake");
+        if(Math.abs(tx-cx)>100&&Math.abs(ty-cy)>70&&
+           (Math.abs(tx-cx)<418||Math.abs(ty-cy)<408))
+          place(id,tx,ty,span,span*(id?.81:.72),"cedars");
       }
     }
   }
@@ -159,12 +161,13 @@ function plan(layout){
         if(cliff&&rand()<.58)place(3,u+1,v,size*.73,size*1.35);
       }
       if(kind==="grove"){
-        place((x-cx)*(y-cy)>0?0:2,x,y+3,56,61,"greenwake",side>0);
+        const id=(x-cx)*(y-cy)>0?0:1;
+        place(id,x,y+3,60,id?50:44,"cedars",side>0);
         place(7,x+side*(w*.5+4),y+5,13,12,"greenwake");
       }else if(cliff&&Math.abs(x-cx)>200){
         if(end<0)place(4,x,y+22,56,81,"moongrove",side>0);
         else place(5,x,y+3,55,69,"isle-crags",side<0);
-      }else if(!cliff&&rand()<.78)place(1,x+side*7,y+6,32,45,"greenwake");
+      }else if(!cliff&&rand()<.78)bush(x+side*7,y+6,25,17);
     }
     const n=Math.ceil((w+h)/9);
     for(let i=0;i<n;i++){
@@ -213,8 +216,8 @@ function plan(layout){
   }
   // The relief pass has its own lamps, vegetation, gate and masonry.
   // The coast is volumetric too. Only bake the small off-lane decorations.
-  const shore=objects.slice(coverEnd).filter(([x,y])=>
-    Math.abs(x-cx)>200||Math.abs(y-cy)>207).sort((a,b)=>a[1]-b[1]);
+  const shore=objects.slice(coverEnd).filter(([x,y,,,,,atlas])=>
+    atlas==="greenwake"&&(Math.abs(x-cx)>200||Math.abs(y-cy)>207)).sort((a,b)=>a[1]-b[1]);
   objects.sort((a,b)=>a[1]-b[1]);
   const ferns=new Set();
   for(const obj of objects){
@@ -516,13 +519,13 @@ function effects(c,s,t,visible,g,relief=false){
   }
   if(relief)for(const [x,y,r,col,lift] of s.meshLights){
     if(!visible(x,y-lift,r*1.6))continue;
-    const warm=col==="#ffab50";
-    c.globalAlpha=.81+.055*sin(t*4.9+x)+.035*cos(t*7.2+y);
-    pool(c,x,y-lift,r*.91,r*.83,warm?"#ff761546":"#10e7fb43");
-    pool(c,x,y-lift,6,8,warm?"#ffb233a1":"#61ecee56");
+    const warm=col==="#ffab50",violet=col==="#ae79fe";
+    c.globalAlpha=warm?.81+.055*sin(t*4.9+x)+.035*cos(t*7.2+y):.71+.1*sin(t*1.82+x*s.S*.015);
+    pool(c,x,y-lift,r*.91,r*.83,warm?"#ff761546":violet?"#943cff42":"#10e7fb43");
+    pool(c,x,y-lift,6,8,warm?"#ffb233a1":violet?"#cd93ff51":"#61ecee56");
     if(detail>1)for(let i=0;i<5;i++){
       const u=(t*.23+x*.75+i*.618)%1;
-      disc(c,x+sin(t*.72+y+i)*u*9,y-lift-u*21,.4*sin(u*Math.PI),warm?"#ffe298":"#77fff6");
+      disc(c,x+sin(t*.72+y+i)*u*9,y-lift-u*21,.4*sin(u*Math.PI),warm?"#ffe298":violet?"#dfbcff":"#77fff6");
     }
   }
   if(!relief)for(const [x,y,r,col,type] of s.lights){

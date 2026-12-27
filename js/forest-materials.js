@@ -1,6 +1,7 @@
 import {worldHeader} from "./quay-shaders.js";
 import {pbr} from "./pbr-shading.js";
 import {contactLight} from "./ship-shaders.js";
+import {RISE} from "./quay-geometry.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
 // gradients once. RG = tangent normal, B = cavity, A = wet moss coverage.
@@ -33,11 +34,65 @@ export function slateMap(n=512){
   return new Uint8Array(data.buffer);
 }
 
+// The same pitch and depth convention as the quay. Keep the lower trunk
+// and the flagpole fixed, bending the crown and the loose end of the cloth.
+export const forestVertex=`#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 st;
+layout(location=3) in vec3 color;
+layout(location=4) in vec2 surface;
+layout(location=5) in vec4 root;
+layout(location=6) in vec4 shape;
+layout(location=7) in vec4 tint;
+uniform vec4 view;
+uniform float time;
+uniform bool instanced;
+out vec3 pos,N,base;
+out vec2 uv;
+flat out int kind;
+void main(){
+  const float rise=${RISE};
+  if(instanced){
+    float u=float(gl_VertexID%7)/6.,v=float(gl_VertexID/7)*.25;
+    uv=vec2(shape.z<0.?1.-u:u,v);
+    kind=int(root.w);
+    float a=shape.w,co=cos(a),si=sin(a);
+    bool tree=tint.w>1.5;
+    float arc=tree?.16:tint.w>.5?.09:.042;
+    float d=shape.y*(arc*(sin(3.141593*u)-.64)-.12*v);
+    float x=shape.x*(u-.5);
+    pos=root.xyz+vec3(co*x-si*d,si*x+co*d,shape.y*v);
+    N=vec3((u-.5)*1.12-si,.57,.64+v*.7);
+    base=tint.rgb;
+    float phase=root.x*.013+root.y*.006;
+    float wind=time*1.14+phase;
+    if(tint.w>.5){
+      float weight=tree?smoothstep(.22,1.,v):v*v;
+      float sway=sin(wind)+.32*sin(time*1.91+phase+4.*u+v*3.);
+      pos.x+=shape.y*weight*(tree?.015:.049)*sway;
+      pos.z+=weight*(2.5*sin(2.4*u+wind*1.45)+1.2*sin(8.*u-wind));
+    }else if(kind==40){
+      float freeEdge=smoothstep(.20,.96,uv.x)*(1.-smoothstep(.72,.93,v));
+      float ripple=sin(wind*1.92-uv.x*6.+v*1.5)+.28*sin(wind*3.1-uv.x*11.);
+      pos.y+=freeEdge*8.*ripple;
+      pos.z+=freeEdge*4.5*sin(2.*wind-uv.x*5.);
+      N.y+=freeEdge*ripple*.48;
+      base*=1.+freeEdge*ripple*.13;
+    }
+  }else{
+    pos=position;N=normal;kind=int(surface.x);uv=st;base=color;
+  }
+  vec2 ground=pos.xy-vec2(0.,pos.z*rise);
+  gl_Position=vec4((ground-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
+                  -((pos.y-view.y)*rise+pos.z)/max(5000.,view.w+1500.),1.);
+}`;
+
 // Same orthographic vertex/depth convention, GGX, IBL, lamp shadow cubes,
 // projectile lighting and soft HDR resolve as the cabin. Only the surface
 // recipe and the outdoor key/fill balance differ.
 export const forestFragment=worldHeader+pbr+contactLight+`
-uniform sampler2D soil,grain,roots;
+uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 float heightAt(vec2 tc){
@@ -59,10 +114,14 @@ void main(){
     vec4 leaf=texture(plants,vec3(uv.x,1.-uv.y,float(kind-30)));
     if(leaf.a<.42)discard;
     color=leaf.rgb*base;
-    normal=normalize(vec3(N.x,.55,.64+uv.y*.7));
     ao=mix(.42,1.,smoothstep(0.,.49,uv.y));
     rough=.89;
-    if(kind<=38){
+    if(kind<=31){
+      float needles=smoothstep(.01,.105,leaf.g-leaf.r*.86);
+      color*=mix(vec3(1.53,1.26,1.05),vec3(1.10,1.18,1.31),needles);
+      color*=1.+.26*smoothstep(.22,.88,uv.y);
+      ao=.64+.36*smoothstep(.14,.83,uv.y);
+    }else if(kind>=33&&kind<=38){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
       // Only the turquoise caps emit light. Stems and surrounding leaves
@@ -100,10 +159,18 @@ void main(){
   }else if(kind==26){
     normal=normalize(normal*.36+vec3(0.,.56,.86));
     color*=vec3(.91,1.06,.88);
-  }else if(kind==3||kind==24||kind==27){
-    float pulse=.94+.06*sin(5.*time+pos.x*.05);
+  }else if(kind==3){
+    // Glass UVs span the whole lantern, not each side of its cage.
+    float t=time*5.+floor(pos.x*.01);
+    float h=uv.y+.05*sin(1.34*t);
+    float x=uv.x-.5-.095*h*sin(t+5.*h);
+    float fire=1.-smoothstep(.04,.44,abs(x)+.33*h*h);
+    emit=mix(vec3(1.65,.31,.033),vec3(13.,6.7,1.28),fire)*(.96+.04*sin(t));
+  }else if(kind==24||kind==27){
+    float pulse=.91+.09*sin(1.82*time+pos.x*.015);
     vec3 glyph=kind==27?vec3(.62,.094,1.63):vec3(.038,1.52,1.33);
-    emit=(kind==3?vec3(12.,4.7,.78):glyph*(.65+.76*abs(N.x)))*pulse;
+    float facet=.45+.55*max(dot(normal,normalize(vec3(-.72,.59,.56))),0.);
+    emit=glyph*(.17+.99*base.g+.51*abs(N.x))*pulse*facet;
   }else{
     // Project in world space so the grain continues around joined faces.
     vec3 n=abs(normal);
@@ -131,6 +198,13 @@ void main(){
       color=mix(color,lichen,verdigris);
       ao=(.58+.42*veins.b)*mix(.53,1.,smoothstep(0.,56.,pos.z)+rim*foot);
       rough=.53+.23*grit.a;
+      if(kind==28){
+        float tide=8.+4.*sin(time*1.6+pos.x*.033+pos.y*.019)+grit.a*9.;
+        float wet=1.-smoothstep(tide,tide+24.,pos.z);
+        color*=mix(vec3(1.),vec3(.54,.77,.89),wet);
+        rough=mix(rough,.23,wet);
+        emit=vec3(.005,.134,.18)*wet*wet*(.21+grit.a);
+      }
     }
     normal=normalize(normal+(tangent*bump.x+bitangent*bump.y)*(metal>.5?.14:.51));
   }
@@ -146,9 +220,22 @@ void main(){
   float daylight=kind==25?mix(textureLod(shipLight,st,1.3).g,textureLod(shipLight,st,3.1).g,.56):shade(pos+N*1.5);
   // Diffuse sky transmitted through leaf clusters softens self-shadowing
   // from the solid hull without brightening the ground beneath them.
-  if(kind>=30&&kind<=38)daylight=.35+.65*daylight;
+  if(kind>=30&&kind<=31)daylight=.64+.36*daylight;
+  else if(kind>=33&&kind<=38)daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
   light+=nearby(m,eye,ao,3.04)*vec3(1.08,.94,.71)+shotLight(m,eye,pos.xy);
+  ivec2 cell=clamp(ivec2(pos.xy/96.),ivec2(0),textureSize(glowCells,0)/ivec2(3,1)-1);
+  for(int i=0;i<3;i++){
+    vec4 source=texelFetch(glowCells,ivec2(cell.x*3+i,cell.y),0);
+    if(source.w==0.)break;
+    vec3 delta=source.xyz-pos;
+    float f=max(0.,1.-dot(delta,delta)/(source.w*source.w));
+    if(f==0.)continue;
+    vec3 hue=source.w<0.?vec3(.59,.16,1.):vec3(.031,.88,.72);
+    float pulse=.91+.09*sin(time*1.82+source.x*.015);
+    float power=abs(source.w)<105.?1.45:3.85;
+    light+=direct(m,eye,normalize(delta+vec3(0.,0.,.01)),hue*power*pulse*f*f);
+  }
   for(int i=0;i<8;i++){
     vec3 delta=beacons[i].xyz-pos;
     float r2=dot(delta,delta);

@@ -3,6 +3,7 @@ import {loadTidebound} from "./tidebound.js";
 const edges=Array.from({length:13},(_,i)=>i*192);
 const crewGrid=[edges,edges];
 const sheets={
+  cedars:null,
   greenwake:null,
   grove:null,
   moongrove:null,moonstone:null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
@@ -15,6 +16,7 @@ const sheets={
   salvage:null,
 };
 const pieces={
+  cedars:[[2,13,574,423],[582,16,548,420]],
   // Transparent gutters are irregular. Keep all the roots and leaf tips
   // inside their own layer when generating the GPU mip chain.
   greenwake:[
@@ -137,7 +139,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone"||name==="greenwake";
+    const webp=grid===crewGrid||name.startsWith("watch-")||name==="moonstone"||name==="greenwake"||name==="cedars";
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];
