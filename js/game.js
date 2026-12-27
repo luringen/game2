@@ -15,6 +15,7 @@ import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./h
 import {travelOffset} from "./veil-state.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {prepareActorLight} from "./captain-light.js";
+import {carryTreasure} from "./satchel.js";
 import {CaptainHUD} from "./captain-hud.js";
 import {battleText,trailDamage} from "./campaign-feedback.js";
 import {battleArt,weaponArt,prepareBattle} from "./battle.js";
@@ -3682,6 +3683,7 @@ export class Game {
       else {
         f.loungeShadow=this.grounded;
         prepareActorLight(this,f);
+        carryTreasure(f,this.port,this.layout?.[7]?.rules?.goal,this.time,this.calm);
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         const cushion=this.place==="hub"&&deckSeats[f.seat];
         if(cushion){

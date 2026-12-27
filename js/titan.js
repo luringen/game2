@@ -481,9 +481,11 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
     const {pos,rot}=world;
     // Rigid diagonal sling in chest space. Leave the running arms untouched.
     const spine=ids.Spine2;
-    const back=add(pos[spine],rotate(rot[spine],[.21,.224,-.39]));
-    const backAxis=rotate(rot[spine],[-.72,0,.694]);
-    const backEdge=rotate(rot[spine],[-.694,0,-.72]);
+    // Stow beside the pack, keeping the in-hand transforms unchanged.
+    const sling=f.pack?[-.23,.28+.058*f.pack.fill,-.39]:[.21,.224,-.39];
+    const back=add(pos[spine],rotate(rot[spine],sling));
+    const backAxis=rotate(rot[spine],f.pack?[-.39,0,.9208]:[-.72,0,.694]);
+    const backEdge=rotate(rot[spine],f.pack?[-.9208,0,-.39]:[-.694,0,-.72]);
     let axis=backAxis,edge=backEdge,handle=back;
     for(const l of limbs){
       if(!dualBlades){

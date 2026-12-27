@@ -42,6 +42,18 @@ export function prepareActorLight(g,f){
 // back into the same working space as the existing additive effects.
 export const captainLight=`
 uniform int sceneDetail;
+// Actor-only exposure in the painted working space. Keep bright coloured
+// runes above the bloom threshold and protect the deepest fabric tones.
+vec3 finishDye(vec3 lit,vec3 N){
+  float peak=max(lit.r,max(lit.g,lit.b));
+  float luminous=smoothstep(.72,1.12,peak)*smoothstep(.18,.59,peak-min(lit.r,min(lit.g,lit.b)));
+  float tone=dot(lit,vec3(.235,.68,.085));
+  vec3 pigment=mix(vec3(tone),lit,1.055);
+  pigment*=mix(.78,.948,smoothstep(-.86,.47,N.y));
+  pigment+=vec3(.008,.011,.016)*(1.-smoothstep(.02,.23,tone));
+  pigment-=.26*max(pigment-.68,0.);
+  return mix(max(pigment,0.),lit,luminous);
+}
 vec3 paintLight(vec3 rgb,vec3 normal,vec2 rm,float facing,float edge){
   vec3 p=max(rgb,vec3(0.));
   vec3 albedo=mix(pow((p+.055)/1.055,vec3(2.4)),p/12.92,lessThanEqual(p,vec3(.04045)));
@@ -54,7 +66,7 @@ vec3 paintLight(vec3 rgb,vec3 normal,vec2 rm,float facing,float edge){
   vec3 tone=albedo*diffuse+vec3(.001,.002,.005)*(1.-polished);
   // Broad fabric sheen, a cool cut on steel and warm leather bounce.
   tone+=vec3(.034,.059,.096)*edge*(.22+.78*side)*(.72+.56*cloth);
-  tone+=vec3(.15,.199,.27)*polished*smoothstep(.76,.97,side);
+  tone+=vec3(.077,.106,.157)*polished*smoothstep(.71,.99,side);
   tone+=vec3(.017,.009,.006)*max(0.,-normal.y)*warmth;
   vec3 source=harborTint;
   if(max(source.r,max(source.g,source.b))>0.){

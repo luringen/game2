@@ -4,6 +4,7 @@ import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
 import {bagDisplay} from "./campaign-feedback.js";
+import {preloadSatchel} from "./satchel-pass.js";
 
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -33,10 +34,11 @@ export function portSync(g,p){
   const prev=g.port;
   if(prev?.phase==="islands"&&p?.phase!=="islands")g.releaseForest?.();
   if(!!prev!==!!p){
+    if(p&&typeof createImageBitmap==="function")preloadSatchel();
     g.campaignText=null;
     g.harborActors?.clear();
     for(const f of g.fighters){
-      f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=null;
+      f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=null;
       f.bountyGold=0;
       f.damageAt=-Infinity;
     }
@@ -228,15 +230,9 @@ export function liftPirate(c,g,f){
 }
 
 export function backpack(c,g,f){
-  const base=mine(g.port,f);
-  if(!base||g.port.phase==="draft"||g.port.phase==="tour")return;
-  const value=f.powerups+base.gems*g.layout[7].rules.gem;
-  const size=Math.min(1,value/110);
-  const dt=Math.max(0,g.time-(f.packAt??g.time));
-  f.packSize=mix(f.packSize??size,size,1-Math.exp(-7.7*dt));
-  f.packAt=g.time;
-  const side=Math.cos(f.angle)<0?1:-1;
-  if(f.lootFlights?.length){
+  if(f.pack&&f.lootFlights?.length){
+    const [u,v]=f.pack.screen||[];
+    const point=f.pack.target&&u!=null?c.getTransform().inverse().transformPoint({x:u,y:v}):{x:f.x,y:f.y-57};
     c.save();
     f.lootFlights=f.lootFlights.filter(b=>{
       const age=g.time-b.at;
@@ -246,8 +242,8 @@ export function backpack(c,g,f){
         const t=(age-i*.045)/.52;
         if(t<0||t>=1)continue;
         const gem=b.gems&&i===treasure-1,arc=Math.sin(Math.PI*t),u=ease(t);
-        const x=mix(b.x,f.x+side*32,u)+(i-1)*18*arc;
-        const y=mix(b.y-10,f.y-57,u)-(62+i*9)*arc;
+        const x=mix(b.x,point.x,u)+(i-1)*18*arc;
+        const y=mix(b.y-10,point.y,u)-(62+i*9)*arc;
         if(i===treasure){
           const heal=b.bonus==="heal",col=heal?"#67ffa9":"#c19aff";
           flare(c,x,y,24,col);
@@ -267,20 +263,6 @@ export function backpack(c,g,f){
     });
     c.restore();
   }
-  c.save();c.translate(f.x+side*32,f.y-43+(f.moving?1.7*Math.sin(g.time*11):0));
-  c.rotate(.1*side);c.scale(.7+.4*f.packSize,.72+.5*f.packSize);
-  const leather=c.createLinearGradient(-17,0,16,0);
-  leather.addColorStop(0,"#311b1b");leather.addColorStop(.4,"#9f5532");leather.addColorStop(1,"#432122");
-  plate(c,-17,-15,34,36,"#261316",leather);
-  if(value){
-    for(let i=0;i<Math.min(8,1+Math.ceil(value/12));i++){
-      oval(c,Math.sin(i*4.4)*10,-16-i*1.2,5,4,"#a4510a");oval(c,Math.sin(i*4.4)*10,-17-i*1.2,4,3,"#ffe066");
-    }
-    if(base.gems){flare(c,5,-21,14,"#43f2ff");label(c,"♦",6,-22,18,ice)}
-  }
-  plate(c,-17,-15,34,16,"#bf8149","#673227");
-  for(const x of [-10,8]){c.fillStyle="#321c1b";c.fillRect(x,-15,4,34);c.fillStyle="#e1ad5f";c.fillRect(x,1,4,5)}
-  label(c,"✦",0,-6,12);c.restore();
 }
 
 function gate(c,g,owner){

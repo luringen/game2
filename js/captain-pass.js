@@ -13,6 +13,7 @@ uniform highp sampler2D depths;
 uniform sampler2D albedo;
 uniform bool showcase;
 uniform int fidelity;
+uniform float inkWidth;
 uniform bool charged;
 #ifdef EMBER
 uniform vec4 coals[2];
@@ -87,29 +88,36 @@ void main(){
     vec3 excess=max(pixel.rgb-.74,0.);
     pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
   }
-  const vec2 stepXY=vec2(.004,.006);
   const vec2 dirs[8]=vec2[](vec2(1,0),vec2(.707,.707),vec2(0,1),vec2(-.707,.707),
     vec2(-1,0),vec2(-.707,-.707),vec2(0,-1),vec2(.707,-.707));
-  if(pixel.a<.999){
+  // Only solid fragments write depth. The additive trails, fire and bloom
+  // share this colour buffer but must never contribute to a silhouette.
+  float z=texture(depths,uv).r;
+  if(z>=.99999){
     float edge=0.;
     for(int i=0;i<8;i+=2)
-      edge=max(edge,texture(albedo,uv+dirs[i]*stepXY).a);
-    if(fidelity>=2){
-      vec3 shade=vec3(.014,.023,.049);
-      float cover=(1.-pixel.a)*edge*.54;
-      result=pixel+vec4(shade,1.)*cover;
-    }else result=pixel+vec4(.019,.016,.045,showcase?.52:.85)*(1.-pixel.a)*edge;
+      edge+=1.-step(.99999,texture(depths,uv+dirs[i]*inkWidth).r);
+    float cover=(1.-pixel.a)*min(.67,edge*.49);
+    result=pixel+vec4(.013,.016,.032,1.)*cover;
     return;
   }
-  float z=texture(depths,uv).r;
-  float occlusion=0.,rim=0.;
+  float occlusion=0.,rim=0.,crease=0.;
+  // Share the nearest horizon samples between AO and ink. Opposing
+  // depths reject the continuous gradient across a blade or sleeve.
+  vec2 nearPair[4];
+  for(int i=0;i<4;i++){
+    vec2 d=dirs[i]*inkWidth;
+    vec2 h=z-vec2(texture(depths,uv+d).r,texture(depths,uv-d).r);
+    nearPair[i]=h;
+    crease=max(crease,smoothstep(.014,.049,max(h.x,h.y))*smoothstep(.006,.026,h.x+h.y));
+  }
   if(fidelity>=2){
     // Paired depth horizons cancel on sloped fabric. Only recesses
     // darken, and a distant limb can't stamp a black outline on a face.
     vec3 detail=vec3(0.);
     for(int i=0;i<4;i++){
       vec2 dir=dirs[i],stepUV=dir*.0052;
-      vec2 h=z-vec2(texture(depths,uv+stepUV).r,texture(depths,uv-stepUV).r);
+      vec2 h=nearPair[i];
       vec2 slope=h*inversesqrt(h*h+.000022);
       occlusion+=max(0.,slope.x+slope.y);
       rim+=smoothstep(.009,.051,-h.x)*max(0.,dir.y-.38*dir.x);
@@ -124,15 +132,15 @@ void main(){
     }
     vec3 pigment=pixel.rgb+clamp(.083*detail,vec3(-.038),vec3(.053));
     float exposure=1.-smoothstep(.51,.91,max(pigment.b,max(pigment.r,pigment.g)));
-    pigment*=1.-min(.36,occlusion*.061)*(.5+.5*exposure);
-    pigment+=vec3(.063,.086,.128)*rim*(.52+.48*exposure);
-    result=vec4(pigment,1.);
+    pigment*=1.-min(.41,occlusion*.074)*(.62+.38*exposure);
+    pigment+=vec3(.047,.063,.095)*rim*(.52+.48*exposure);
+    result=vec4(pigment*(1.-.235*crease),1.);
     return;
   }
   for(int i=0;i<8;i++){
     vec2 dir=dirs[i];
     float d=z-texture(depths,uv+.011*dir).r;
-    float nearD=z-texture(depths,uv+.0045*dir).r;
+    float nearD=nearPair[i%4][i/4];
     // A projecting shoulder casts a short shadow on the coat. Depth
     // discontinuities on the exposed upper side pick up a fine edge light.
     occlusion+=smoothstep(.004,.019,d)*(1.-smoothstep(.086,.18,d))*(1.+.45*dir.y);
@@ -149,7 +157,7 @@ void main(){
   vec3 color=pixel.rgb+clamp(.065*details,vec3(-.045),vec3(.055));
   color*=1.-min(.48,occlusion*.046);
   color+=vec3(.066,.082,.108)*rim;
-  result=vec4(color,1.);
+  result=vec4(color*(1.-.235*crease),1.);
 }`;
 
 // Queue the whole program before querying status. A shader status query
@@ -196,6 +204,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
   gl.uniform1i(gl.getUniformLocation(resolve,"charged"),charged?1:0);
   const showcase=gl.getUniformLocation(resolve,"showcase");
   const fidelity=gl.getUniformLocation(resolve,"fidelity");
+  const ink=gl.getUniformLocation(resolve,"inkWidth");
   const blur=gl.getUniformLocation(resolve,"shadowBlur");
   const coals=fire&&gl.getUniformLocation(resolve,"coals[0]");
   const crop=fire&&gl.getUniformLocation(resolve,"crop");
@@ -225,7 +234,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(speed=0,angle=0,centres,quality=0){
+    finish(speed=0,angle=0,centres,quality=0,span=320){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
@@ -235,6 +244,7 @@ export function portraitPass(gl,size,program,charged=false,fire=false){
       }
       gl.uniform1i(showcase,gl.drawingBufferWidth>size&&!quality?1:0);
       gl.uniform1i(fidelity,quality);
+      gl.uniform1f(ink,Math.max(.00135,Math.min(.0047,1.08/Math.max(1,span))));
       gl.uniform2f(blur,.071*speed*Math.cos(angle),-.071*speed*Math.sin(angle));
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);

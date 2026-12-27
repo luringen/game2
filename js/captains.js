@@ -1,4 +1,5 @@
 import {captainLight} from "./captain-light.js";
+import {preparePack} from "./satchel-pass.js";
 import {tideArm} from "./tide-arm.js";
 import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
@@ -113,7 +114,7 @@ void main(){
   float glint=0.;
   if(materials){
     rm=texture(metalMap,tex).gb;
-    glint=pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(50.,7.,rm.x));
+    glint=.72*pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(36.,6.,rm.x));
     lit+=base*.08+mix(vec3(.045),base*.43,rm.y)*glint;
   }
   lit+=rim*(materials?vec3(.27,.14,.15):vec3(.18,.22,.46))*(.55+.45*N.y);
@@ -388,7 +389,7 @@ void main(){
     lit*=vec3(.87,.86,.89);
     lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x));
   }
-  result=vec4(phased?vec3(0.):lit,1.);
+  result=vec4(phased?vec3(0.):finishDye(lit,N),1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 // Project each boot's sole with the same basis as the vertex shader, but
@@ -554,6 +555,7 @@ export async function makeCaptain(hero,game){
     crescent.getContext("2d").drawImage(canvas,2.1*px,1.84*px,.8*px,.8*px,0,0,96,96);
   }
   const trainingFrames=new WeakMap();
+  let pack;
   let replacement;
   canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
@@ -622,6 +624,10 @@ export async function makeCaptain(hero,game){
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
       for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
+      if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
+        pack??=preparePack(gl,hero,data.anchors,program);
+        pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash);
+      }
       if(fire&&!f.fallen)fire.draw();
       if(current&&!f.fallen)current(f,motion,a,game.calm);
       if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
@@ -633,7 +639,9 @@ export async function makeCaptain(hero,game){
       }
       if(tide&&!f.fallen&&!black&&!depth)tide(tip.arm,a,game.calm?0:t,tip.cast);
       if(orb&&!black&&!f.fallen&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
-      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality);
+      const screen=c.getTransform();
+      const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(profile.wraith?208:156/zoom);
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
@@ -665,6 +673,10 @@ export async function makeCaptain(hero,game){
         sole(c,pose,keys.indexOf(foot)*16,data.anchors[foot][0],a,profile.warlord?-.01:undefined);
     }
     c.translate(0,-29*leap);
+    if(f.pack?.target&&!f.echo&&f.lootFlights?.length){
+      const [x,y]=f.pack.target,m=c.getTransform();
+      f.pack.screen=[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f];
+    }
     if(lantern)soulFire(c,motion,f,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(armed)reaver(c,f,motion,a,game.calm?0:t,false);
