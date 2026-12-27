@@ -1,4 +1,5 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {tideclawRig} from "./tideclaw.js";
 import {campaign} from "./campaign-rules.js";
 import {linkAsync} from "./captain-pass.js";
 
@@ -88,6 +89,7 @@ layout(location=7) in vec3 incident;
 layout(location=8) in vec4 joints;
 layout(location=9) in vec4 weights;
 uniform highp sampler2D bones;
+uniform vec4 modelSpace;
 uniform vec2 grid;
 out vec3 N,P;
 out vec2 tex,local;
@@ -101,7 +103,7 @@ mat4 joint(int i){
 void main(){
   mat4 skin=joint(int(joints.x))*weights.x;
   for(int i=1;i<4;i++)if(weights[i]>0.)skin+=joint(int(joints[i]))*weights[i];
-  vec3 p=((skin*vec4(position/16384.,1.)).xyz-vec3(${pivot.join(",")}))/${height};
+  vec3 p=((skin*vec4(position/16384.,1.)).xyz-modelSpace.xyz)/modelSpace.w;
   vec3 n=mat3(skin)*normal;
   float upper=smoothstep(.12,.72,p.z);
   mat2 bank=rot(.14*light.w*upper);
@@ -147,24 +149,29 @@ void main(){
   result=vec4(mix(lit,vec3(.048,.054,.062),.73*smoothstep(.61,.98,rim)),1.);
 }`;
 
-export async function loadGillblaster(){
-  const response=await fetch("img/harbor/gillblaster.json");
-  if(!response.ok)throw Error("Missing Gillblaster rig");
+export const loadGillblaster=()=>loadGuard("gillblaster",gillRig,pivot,height);
+export const loadTideclaw=()=>loadGuard("tideclaw",tideclawRig,[0,0,-.95],1.90);
+
+async function loadGuard(name,rig,origin,scale){
+  const response=await fetch("img/harbor/"+name+".json");
+  if(!response.ok)throw Error("Missing rig "+name);
   const asset=await response.json(),{body}=asset;
   const images=await Promise.all(["color","normal","metal"].map(async key=>{
     const image=new Image();
     image.src="img/"+body.maps[key];await image.decode();
     return image;
   }));
-  const pose=gillRig(asset),width=asset.skeleton.parents.length*4;
+  const pose=rig(asset),width=asset.skeleton.parents.length*4;
   const vertices=bytes(body.vertices),triangles=new Uint16Array(bytes(body.indices).buffer);
   return async (gl,capacity)=>{
     const program=await linkAsync(gl,vertex,fragment);
     gl.useProgram(program);
-    const target=gl.TEXTURE_2D;
+    gl.uniform4f(gl.getUniformLocation(program,"modelSpace"),...origin,scale);
+    const target=gl.TEXTURE_2D,textures=[];
     for(const [i,name] of ["pigment","detail","finish","bones"].entries()){
       gl.activeTexture(gl.TEXTURE0+i);
-      gl.bindTexture(target,gl.createTexture());
+      textures[i]=gl.createTexture();
+      gl.bindTexture(target,textures[i]);
       gl.uniform1i(gl.getUniformLocation(program,name),i);
       if(i<3){
         gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,images[i]);
@@ -178,6 +185,11 @@ export async function loadGillblaster(){
     // One row of bone matrices per visible monster, one instanced draw.
     const rows=new Float32Array(width*4*capacity);
     function animate(group,g){
+      // Both rigs draw into one atlas. Leave the bone texture active for its update.
+      for(let i=0;i<textures.length;i++){
+        gl.activeTexture(gl.TEXTURE0+i);
+        gl.bindTexture(target,textures[i]);
+      }
       for(let i=0;i<group.length;i++)rows.set(pose(group[i],g.time,g.calm),i*width*4);
       gl.texSubImage2D(target,0,0,0,width,group.length,gl.RGBA,gl.FLOAT,rows);
     }

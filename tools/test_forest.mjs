@@ -73,7 +73,7 @@ for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
     const lookout=Math.abs(x-cx)>400*world.scale&&Math.abs(y-cy)>380*world.scale;
     const southPass=Math.abs(x-cx)<100*world.scale&&Math.abs((y-cy)/world.scale-313)<1;
     const hasTree=mesh.trees.some(t=>Math.abs(x-t.x*world.scale)<w/2&&Math.abs(y-t.y*world.scale)<d/2);
-    assert.equal(hasTree,!lookout&&!southPass,"Keep the lookouts and southern pass clear of cedars");
+    assert.equal(hasTree,!lookout&&!southPass,"Keep the lookouts and southern pass clear of trees");
   }
   if(kind==="cliff")assert(rockTop>=35);
   if(kind==="rock")assert(rockTop>=23);
@@ -385,7 +385,8 @@ for(const patch of patches){
     }
     if(isCedar(id)){
       treesByLayer.add(id);
-      assert.equal(instances[i+11],3,"Only the crown of the cedar bends in the wind");
+      assert.equal(leaves[id][0],"tropical-trees");
+      assert.equal(instances[i+11],3,"Only the tree crown bends in the wind");
       anchors.push([x,y-RISE*z,w,h]);
       layers++;
       assert(h>=w*.70&&h<w*1.14,"Preserve the painted tree aspect");
@@ -413,11 +414,11 @@ const trees=mesh.trees.length;
 assert.equal(new Set(mesh.trees.map(t=>t.variant)).size,5);
 assert.equal(layers,trees,"Every tree should have one coherent silhouette");
 assert.equal(faces.size,6);
-// The fourth old-growth painting used to occur only at flag lookouts.
+assert.equal(new Set([...treesByLayer].map(id=>leaves[id][1])).size,4);
 assert(treesByLayer.size>=5);
 for(const {x,y,z,w,h} of mesh.trees){
   assert(anchors.some(([a,b,r,d])=>Math.abs(a/S-x)<5&&Math.abs(b/S-(y-RISE*z))<40&&
-    Math.abs(r/S-w)<.001&&Math.abs(d/S-h)<.001),"Detached cedar");
+    Math.abs(r/S-w)<.001&&Math.abs(d/S-h)<.001),"Detached tree");
 }
 for(const t of mesh.trees){
   const x=t.x*S,y=t.y*S;
@@ -624,5 +625,5 @@ for(const wild of [false,true]){
   }
   assert.deepEqual(Array.from(rgb(44,44)),[41,52,48]);
 }
-console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",trees,"cedars,",palms.length,"palms,",
+console.log("Campaign terrain OK",world.cover.length,"walls,",lights.length,"lamps,",trees,"tropical trees,",palms.length,"palms,",
   crystals.length,"crystal clusters,",flags.length,"flags,",instances.length/floats,"instances in",patches.length,"patches");

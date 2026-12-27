@@ -16,7 +16,7 @@ const palettes=[
   ["#e85242","#ffcd7c"],["#439deb","#ace7ff"]
 ];
 // Target body height and rendered height within the padded 190 px cell.
-const pirates={swabbie:[82,97],raider:[95,97],gunner:[94,103],captain:[112,108],warden:[148,114]};
+const pirates={swabbie:[94,103],raider:[95,97],gunner:[94,103],captain:[112,108],warden:[148,114]};
 
 function sprite(c,f,index,height,flip=f.flip){
   if(f.tile)return drawTide(c,f,height);

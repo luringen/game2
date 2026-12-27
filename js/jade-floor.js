@@ -100,22 +100,15 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     // Keep analytic gradients at UV phase changes and material boundaries.
     const vec2 courses=vec2(${cutSpan});
     vec2 cut=(chart+vec2(4.,2.)*sin(chart*.024)+vec2(.55,.21)*sin(chart.yx*.049))/courses;
-    cut.x+=.382*floor(cut.y);
+    // Keep joints continuous across whole tiles, including the north seam.
+    cut+=vec2(.032,.023)*sin(chart.yx*.016);
     vec2 cx=dx/courses,cy=dy/courses;
     vec4 block=vec4(.5,.5,.81,.8);
     vec3 cutColor=vec3(0.);
     if(edge>-.24){
       block=textureGrad(causeway,vec3(cut,1.),cx,cy);
       cutColor=textureGrad(causeway,vec3(cut,0.),cx,cy).rgb;
-      // The rectangular courses keep their silhouettes. A different
-      // physical repeat gives adjacent faces distinct chips and fissures.
-      vec2 hewn=chart/79.;
-      vec3 face=textureGrad(pigment,vec3(hewn,slateID),dx/79.,dy/79.).rgb;
-      vec4 chip=textureGrad(coast,vec3(hewn,slateID),dx/79.,dy/79.);
-      cutColor=mix(cutColor,vec3(dot(cutColor,vec3(.29,.57,.14))),.54)*(.38+2.32*face.g);
-      block.rg+=.28*reliefAt(chip);
-      block.b=mix(block.b,chip.b,.41);
-      block.a*=chip.a;
+      cutColor*=vec3(1.31,1.19,1.16)*(.94+.14*drift.a);
     }
     float bank=edge+.24*(block.a-.8)+.026*(fine.a-.5);
     float built=smoothstep(-.022,.028,bank);
@@ -157,19 +150,20 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
         verge*(.59+.41*grainy.a),vec3(1.09,1.04,.98),bed,relief);
       // Only replace the soft ground. Preserve the cut stones, their edge
       // relief, wall contacts and the portal floor on top of it.
-      // Pockets of longer grass run out into moss away from the sand.
+      // Short and long blades share the new turf pigment. The original
+      // verge mask keeps bare hollows, decorative roots and sand intact.
       if(zone.b>.36&&zone.b<.68&&bank<0.){
-        float tufted=smoothstep(.35,.76,wet+.13*grainy.a)*smoothstep(.0,.24,-bank)
+        float tufted=(.55+.45*smoothstep(.31,.75,wet+.13*grainy.a))*smoothstep(.0,.19,-bank)
           *smoothstep(.36,.5,zone.b)*(1.-smoothstep(.51,.68,zone.b));
-        vec2 st=bend/106.;
-        bed=mix(bed,textureGrad(pigment,vec3(st,turfID),dx/106.,dy/106.).rgb,.57*tufted);
-        relief=mix(relief,textureGrad(coast,vec3(st,turfID),dx/106.,dy/106.),.42*tufted);
+        vec2 st=bend/144.;
+        bed=mix(bed,textureGrad(pigment,vec3(st,grassID),dx/144.,dy/144.).rgb*vec3(1.11,1.08,1.21),.89*tufted);
+        relief=mix(relief,textureGrad(coast,vec3(st,grassID),dx/144.,dy/144.),.66*tufted);
       }
       if(zone.b>.51){
         bool outer=abs(chart.y)>${tideLine}.;
         bool shore=outer&&chart.x*chart.y>0.;
-        float id=shore?sandID:outer?turfID:grassID;
-        vec2 span=shore?vec2(192.,137.):outer?vec2(101.,94.):vec2(124.,101.);
+        float id=shore?sandID:grassID;
+        vec2 span=shore?vec2(192.,137.):vec2(154.,139.);
         if(chart.y>0.)span.x=-span.x;
         // Offset the tidal ridges to put the pebbles near the margins.
         // Bend the tufts in broad sweeps across the inland clearings.
@@ -180,7 +174,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
         if(span.x<0.)finish.r=256./255.-finish.r;
         float cover=smoothstep(.56,.91,zone.b+.14*(fine.a-.5)+.22*(grainy.a-.5));
         if(!shore)cover*=.95-.25*exp(-abs(bank)*7.);
-        vec3 tint=outer?vec3(1.11,1.07,1.03):vec3(.87,.91,1.07);
+        vec3 tint=vec3(1.05,1.02,1.27);
         if(outer&&!shore){
           // A slightly denser cut breaks up the long leaves between lanterns.
           surface*=.91+.28*grainy.a+.17*(finish.a-.75);
@@ -189,6 +183,9 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
         finish.a*=shore?.55:.47;
         relief=mix(relief,finish,cover);
       }
+      // Low moss at the boundary, with tufts breaking up the silhouette.
+      float fringe=(1.-smoothstep(.028,.16,abs(bank)))*smoothstep(.23,.58,wet);
+      bed=mix(bed,pile*vec3(1.69,1.49,.88),fringe*.93);
       float cavity=.69+.27*relief.a;
       bed*=1.-.29*exp(-abs(bank)*8.);
       rock=mix(bed,rock,built);

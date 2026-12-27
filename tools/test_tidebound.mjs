@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {tideMeshes,tideLook} from "../js/tidebound.js";
+import {tideclawRig} from "../js/tideclaw.js";
 import {gillRig,muzzle} from "../js/gillblaster.js";
 import {newCrewActor,crewPose} from "../js/harbor-motion.js";
 const data=JSON.parse(readFileSync(new URL("../img/harbor/tidebound.json",import.meta.url)));
@@ -18,11 +19,10 @@ for(let i=0;i<12;i++){
   const id="isle"+i+"-0";
   const get=role=>tideLook(id,role);
   camps.add(get("swabbie").tint.join());
-  assert.equal(get("warden").model,4);
-  for(const role of ["swabbie","raider","gunner","captain"])assert.equal(get(role).model,5);
-  assert.equal(get("raider").fallback,3);
+  assert.equal(get("swabbie").model,6);
+  assert.equal(get("gunner").model,5);
   assert.equal(get("swabbie").fallback,2);
-  assert.deepEqual(new Set([get("gunner").fallback,tideLook("isle"+i+"-2","gunner").fallback]),new Set([0,1]));
+  assert.equal(get("gunner").fallback,0);
   const unit=[id,"swabbie",10,10,55,55,0,1,null,0,0,0,0,150,0];
   const f=newCrewActor(unit,0);
   crewPose(f,unit,0,0);
@@ -38,6 +38,72 @@ for(let i=0;i<12;i++){
   assert.equal(f.actionTime,Infinity);
 }
 assert.equal(camps.size,12);
+
+const tide=JSON.parse(readFileSync(new URL("../img/harbor/tideclaw.json",import.meta.url)));
+const melee=tideclawRig(tide);
+const fighter={role:"swabbie",step:0,run:0,seed:0,actionTime:Infinity};
+const ankleNames=["LeftFoot","RightFoot"];
+const anchor=(palette,name,xyz)=>{
+  const j=Object.keys(tide.anchors).indexOf(name)*16;
+  const [x,y,z]=xyz??tide.anchors[name];
+  return [0,1,2].map(n=>palette[j+12+n]+palette[j+n]*x+palette[j+4+n]*y+palette[j+8+n]*z);
+};
+const rest=melee(fighter,0,false).slice();
+// Check the four skin weights of actual sole vertices as well as the ankles.
+// The bind-space ground is z = -.95, positions are packed in units of 1/16384.
+const mesh=Buffer.from(tide.body.vertices,"base64"),soles=[];
+for(let i=0;i<mesh.length;i+=24){
+  const [x,y,z]=[0,2,4].map(n=>mesh.readInt16LE(i+n)/16384);
+  if(z>-.94)continue;
+  soles.push({x,y,z,bones:[0,1,2,3].map(n=>[mesh[i+14+n]*16,mesh[i+18+n]/255])});
+}
+function soleHeight(pose,side){
+  let low=Infinity;
+  for(const {x,y,z,bones} of soles){
+    if(side*x<0)continue;
+    let height=0;
+    for(const [j,w] of bones)height+=w*(x*pose[j+2]+y*pose[j+6]+z*pose[j+10]+pose[j+14]);
+    low=Math.min(low,height);
+  }
+  return low;
+}
+let breath=0;
+for(let frame=0;frame<=220;frame++){
+  const pose=melee(fighter,frame/tide.skeleton.fps,false);
+  for(const side of [-1,1])assert.ok(Math.abs(soleHeight(pose,side)+.95)<.001);
+  for(const name of ankleNames){
+    const xyz=tide.anchors[name].slice();
+    xyz[2]=-.95;
+    const foot=anchor(pose,name,xyz);
+    assert.ok(Math.abs(foot[2]+.95)<1e-5);
+    assert.ok(Math.hypot(...foot.map((v,k)=>v-anchor(rest,name,xyz)[k]))<1e-5);
+  }
+  breath=Math.max(breath,Math.abs(anchor(pose,"Head")[2]-anchor(rest,"Head")[2]));
+}
+assert.ok(breath>.001);
+for(const speed of [.36,1]){
+  fighter.run=speed;
+  const lift=[];
+  for(let n=0;n<64;n++){
+    fighter.step=n/64;
+    const pose=melee(fighter,10+n/64,false);
+    assert.ok(pose.every(Number.isFinite));
+    for(const side of [-1,1])assert.ok(soleHeight(pose,side)>-.951);
+    lift.push(anchor(pose,"LeftFoot")[2]-tide.anchors.LeftFoot[2]);
+  }
+  assert.ok(Math.min(...lift)>-1e-5&&Math.max(...lift)>.04);
+}
+fighter.run=0;
+const reach=[-.25,0,.2].map(t=>{
+  fighter.actionTime=t;
+  return anchor(melee(fighter,11+t,false),"LeftForeArm")[1];
+});
+assert.ok(reach[1]<reach[0]&&reach[1]<reach[2]);
+const held=fighter.tidePose.slice();
+fighter.holdUntil=11.4;
+fighter.actionTime=Infinity;
+assert.deepEqual(melee(fighter,11.3,false),held);
+console.log("Tideclaw Idle_10, foot plant, stride, elbow contact and hit stop OK");
 
 const gizmo=JSON.parse(readFileSync(new URL("../img/harbor/gillblaster.json",import.meta.url)));
 const count=gizmo.skeleton.parents.length;

@@ -161,7 +161,7 @@ function caption(g,m,kind,life){
 function nearPlate(g,x,y){
   for(const f of g.harborActors.values()){
     if(f.fell!=null||Math.abs(x-f.x)>(f.role==="warden"?80:49))continue;
-    const top=f.y-(f.role==="warden"?139:f.role==="swabbie"?77:94);
+    const top=f.y-(f.role==="warden"?139:94);
     if(y>=top-35&&y<=top+47)return true;
   }
   return false;

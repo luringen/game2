@@ -7,19 +7,19 @@ export const forestSheets=["Dense_Moss","Mossy_Rock","Forest_Detail"];
 export const coastCells={
   quarry:["flags","slate","cliff","moss"],dockyard:["oak","tar","sea","loam"],
   Corsair_Slate:["wall"],Corsair_Grass:["turf"],
-  Black_Sand:["sand"],Bent_Grass:["grass"],rigging:["brass","hemp","cloth","foam"]
+  Black_Sand:["sand"],"tide-turf":["grass"],rigging:["brass","hemp","cloth","foam"]
 };
 const coastSheets=Object.keys(coastCells);
-const terrainSheets=["Forest_Ground","cut-slate","ruin-cut",...forestSheets];
-const srSheets=new Set([...coastSheets,...terrainSheets,"old-growth","escarpment","headland","windward","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"]);
-const paintedSheets=[...coastSheets,"old-growth","spire-cedars","headland","escarpment",
-  "windward","cedars","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"];
+const terrainSheets=["Forest_Ground","tide-slate",...forestSheets];
+const srSheets=new Set([...coastSheets,...terrainSheets,"tropical-trees","escarpment","headland","windward","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"]);
+const paintedSheets=[...coastSheets,"headland","escarpment",
+  "windward","ruin-garden","greenwake","tidewatch","smugglers","standard","Emerald_Cove","Emerald_Palms","Emerald_Reef","Corsair_Foundry"];
 const sheets={
   ...Object.fromEntries(paintedSheets.map(name=>[name,null])),
-  grove:null,
+  grove:null,"tropical-trees":null,
   moongrove:null,...Object.fromEntries(terrainSheets.map(name=>[name,null])),
   "cursed-isle":null,"isle-crags":null,"isle-moss":null,
-  swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
+  swabbie:crewGrid,gunner:crewGrid,
   forest:null,
   "watch-vault":[Array.from({length:7},(_,i)=>i*384),Array.from({length:5},(_,i)=>i*384)],
   corsairs:[[0,418,836,1254],[0,363,744,1254]],
@@ -36,16 +36,15 @@ const pieces={
   Corsair_Slate:[],Corsair_Grass:[],Emerald_Palms:quarters(1024),
   Corsair_Foundry:enlarged([[10,166,604,293],[696,15,488,570],[133,640,361,572],[791,628,278,601]]),
   Emerald_Reef:enlarged([[6,75,614,530],[634,10,612,619],[8,640,609,609],[629,701,620,527]]),
-  Black_Sand:[],Bent_Grass:[],
+  Black_Sand:[],"tide-turf":[],
   Emerald_Cove:enlarged([[12,70,609,482],[625,28,615,579],[12,707,609,472],[784,627,316,578]]),
   rigging:quarters(1024).map(([x,y])=>[x+8,y+8,1008,1008]),
-  "old-growth":enlarged([[0,72,630,487],[638,70,616,516],[10,649,573,533],[590,696,664,490]]),
-  "spire-cedars":[[13,3,868,878],[900,0,869,881]],
+  // Original 1254-square transparent artwork. Tight crops keep roots planted.
+  "tropical-trees":enlarged([[104,4,490,594],[650,4,590,594],[41,635,579,594],[674,635,514,594]]),
   headland:enlarged([[12,106,595,463],[628,170,608,381],[32,695,577,468],[675,813,509,317]]),
   escarpment:enlarged([[30,166,581,316],[636,76,588,444],[39,658,538,526],[634,651,592,528]]),
   windward:enlarged([[0,178,628,270],[633,151,621,305],[1,699,625,454],[630,698,623,456]]),
   "ruin-garden":[[48,33,530,561],[654,29,561,574],[46,665,533,548],[660,739,558,445]],
-  cedars:[[2,13,574,423],[582,16,548,420]],
   // Transparent gutters are irregular. Keep all the roots and leaf tips
   // inside their own layer when generating the GPU mip chain.
   greenwake:[
@@ -222,12 +221,17 @@ function wash(sheet,ids){
     atlas[sheet][id]=[tile,0,0,w,h];
   }
 }
+let decoded=0,total=1;
+export const sceneryProgress=()=>ready?1:decoded/total;
 export function loadScenery(){
+  if(pending)return pending;
   const entries=Object.entries(sheets);
+  const scenery=entries.filter(([,grid])=>grid!==crewGrid);
+  decoded=0;total=scenery.length+1;
   const fallback=()=>Promise.all(entries.filter(([,grid])=>grid===crewGrid).map(loadSheet));
   return pending??=Promise.all([
-    ...entries.filter(([,grid])=>grid!==crewGrid).map(loadSheet),
-    loadTidebound(fallback).then(ok=>ok||fallback())
+    ...scenery.map(async entry=>{await loadSheet(entry);decoded++}),
+    loadTidebound(fallback).then(ok=>ok||fallback()).then(()=>{decoded++})
   ]).then(()=>{
     atlas.flags=[[.73,.02,1.18],[0,.86,.54],[1.26,.08,.04],[.04,.42,1.26]].map(watchFlag);
     // Recolour violet blooms on the carved guardian only.
@@ -298,7 +302,7 @@ export function surface(c,id,span){
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=atlas[["earth","Forest_Ground","Dense_Moss","cut-slate","isle-moss","Black_Sand","Bent_Grass"][id]][0];
+  const source=atlas[["earth","Forest_Ground","Dense_Moss","tide-slate","isle-moss","Black_Sand","tide-turf"][id]][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){

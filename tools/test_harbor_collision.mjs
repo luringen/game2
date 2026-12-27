@@ -1,0 +1,60 @@
+// Exercise both solvers on every Campaign footprint, including the boarding deck.
+import {execFileSync} from "node:child_process";
+import assert from "node:assert/strict";
+import {CampaignField} from "../js/harbor-collision.js";
+
+const source=String.raw`
+import harbor, json, math
+out=[]
+for nav in (harbor.nav,harbor.deck_nav):
+    trials=[]
+    for kind,*shape in nav.data["solids"]+[["coast",*p,0] for p in nav.data["boundary"]]:
+        if len(shape)==3:
+            x,y,r=shape
+        else:
+            xs,ys=shape[::2],shape[1::2]
+            x,y=sum(xs)/len(xs),sum(ys)/len(ys)
+            r=max(math.hypot(u-x,v-y) for u,v in zip(xs,ys))
+        for i in range(12):
+            a=i*math.pi/6
+            dx,dy=(r+63)*math.cos(a),(r+63)*math.sin(a)
+            start=(x+dx,y+dy)
+            valid=nav.walk(*start)
+            end=(x-dx,y-dy)
+            if valid:
+                hit=nav.sweep(start,end)
+                dest=nav.slide(start,end)
+                assert nav.walk(*dest), (kind,start,end,dest)
+                if hit:
+                    # Even a dash aimed beyond the far side must stop on first contact.
+                    stop=nav.slide(start,end,stop=True)
+                    assert math.dist(start,stop)<=math.dist(start,end)*hit[0]+1e-6
+                    assert nav.clear(start,stop)
+                fly=nav.slide(start,end,flying=True)
+                trials.append([kind,*start,*end,dest,fly,bool(hit)])
+            else:trials.append([kind,*start])
+    out.append([nav.data,trials])
+print(json.dumps(out))
+`;
+const cases=JSON.parse(execFileSync("python",["-B","-c",source],{maxBuffer:12<<20}));
+let checked=0,hits=0,steps=0;
+for(const [data,trials] of cases){
+  const field=new CampaignField(data);
+  for(const [kind,x,y,u,v,dest,fly,hit] of trials){
+    checked++;
+    assert.equal(field.walk(x,y),!!dest,kind);
+    if(!dest)continue;
+    const dx=u-x,dy=v-y;
+    assert.equal(!!field.sweep(x,y,dx,dy),hit,kind);
+    if(hit)hits++;
+    for(const airborne of [false,true]){
+      const [a,b]=field.slide(x,y,dx,dy,airborne);
+      const [i,j]=airborne?fly:dest;
+      assert(Math.hypot(a-i,b-j)<.00001,`${kind}: ${x} ${y} -> ${a} ${b} != ${i} ${j}`);
+      assert(field.walk(a,b,airborne),kind);
+      steps++;
+    }
+  }
+}
+assert(hits>1000);
+console.log("Campaign client/server parity",{checked,steps,hits});

@@ -9,7 +9,7 @@ export function forestLayer(name){
 }
 export const pavingLayers=1+2*forestSheets.length;
 // Spans in Campaign chart units at the normal gameplay zoom.
-export const cutSpan=[266,242];
+export const cutSpan=[208,225];
 export const courtSpan=432;
 export const courtAspect=.754;
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -163,33 +163,13 @@ function tileContext(n){
   return c;
 }
 
-// Lay the interlocking olive sheet intact, then cut six extra courses on
-// the painted mortar lines. Both halves meet at vertical joints. Different
-// course lengths and pairings keep neighbouring chipped corners distinct.
+// Keep the full painting intact. The same edge-matched pigment drives
+// the contact shadows, roughness and normal map at every mip level.
 export function bakeRoad(){
-  const n=roadSize,c=tileContext(n),source=tileContext(pavingSize);
-  paint(source,"ruin-cut",0,n/2,n,n,n);
-  const extra=source.getImageData(0,0,n,n);
-  for(let i=0;i<extra.data.length;i+=4){
-    const p=extra.data,v=p[i+1];
-    // Match the second painting to the original grey-green mineral pigment.
-    p[i]=.79*v+1;
-    p[i+1]=.90*v+1;
-    p[i+2]=.79*v;
-  }
-  source.putImageData(extra,0,0);
-  const courses=[0,164,305,453,586,715,846,976,1109,1254].map(y=>Math.round(y*n/1254));
-  let y=0;
-  for(const [left,right,join,h] of [[0,6,968,145],[4,2,1145,133],[7,1,1000,123],
-                                   [3,8,926,129],[5,0,1128,140],[8,4,1020,124]]){
-    const row=(i,x,w)=>c.drawImage(source.canvas,0,courses[i],n,courses[i+1]-courses[i],x,y,w,h);
-    row(left,0,join);row(right,join,n-join);
-    y+=h;
-  }
-  paint(c,"cut-slate",0,560,n,1120,n-y);
-  paint(c,"cut-slate",0,1584,n,928,n-y);
+  const n=roadSize,c=tileContext(n);
+  paint(c,"tide-slate",0,n/2,n,n,n);
   const rgb=c.getImageData(0,0,n,n).data;
-  wrapStone(rgb,n,false);
+  wrapVerge(rgb,n);
   const data=new Uint8Array(8*n*n);
   data.set(rgb);data.set(packRelief(rgb,n),rgb.length);
   return data;

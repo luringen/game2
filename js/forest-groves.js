@@ -19,13 +19,13 @@ export const isSignalGrove=(x,y)=>Math.abs(x)>400&&Math.abs(y)>380;
 export const isPortalPier=(x,y)=>Math.round(Math.abs(x))===74&&Math.round(y)===-454;
 export const isSouthPass=(x,y)=>Math.round(Math.abs(x))===74&&Math.round(y)===313;
 export const leaves=[
-  ["old-growth",0],["old-growth",1],["salvage",1],
+  ["tropical-trees",0],["tropical-trees",1],["salvage",1],
   ["greenwake",3],["windward",2],["windward",3],["greenwake",6],["greenwake",7],["greenwake",8],
   ["salvage",5],["salvage",2],["salvage",0],["tidewatch",2],["isle-crags",4],
-  ["old-growth",2],["old-growth",3],
+  ["tropical-trees",2],["tropical-trees",3],
   ...[0,1,2,3].map(i=>["ruin-garden",i]),
   ...["escarpment","headland"].flatMap(name=>[0,1,2,3].map(i=>[name,i])),
-  ["spire-cedars",0],["spire-cedars",1],
+  ["tropical-trees",0],["tropical-trees",3],
   ["Emerald_Reef",0],["Emerald_Reef",1],["Emerald_Reef",2],
   ["smugglers",0],["smugglers",1],["Emerald_Reef",3],["smugglers",3],
   ...[0,1,2].map(i=>["Emerald_Cove",i]),["Corsair_Foundry",2],
@@ -35,12 +35,12 @@ export const leaves=[
 // Cloth shares the texture array, but is sampled on the ship's curved sail mesh.
 export const paintings=[...leaves,["standard",0]];
 // Large trees share the same texel density as the landscape paintings.
-// Put the two tall cedars in the half-page left over from the small props.
-const largePages=["old-growth","tidewatch","smugglers"];
+// Reuse the two palm paintings on the narrow spires.
+const largePages=["tropical-trees","tidewatch","smugglers"];
 export const sailLayer=2+largePages.length;
 const size=2048;
 let small=0;
-const rects=paintings.map(([sheet,cell])=>{
+const rects=paintings.map(([sheet,cell],id)=>{
   if(sheet==="standard")return [0,0,1,sailLayer];
   // The plaque replaces the old anchor. Split the vacant ninth slot on
   // the coastal page between the two masonry surfaces and the lantern.
@@ -62,10 +62,10 @@ const rects=paintings.map(([sheet,cell])=>{
     const slot=cell===2?3:cell;
     return [(slot%2)*.5+16/size,(slot>>1)*.5+16/size,992/size,2+largePages.indexOf("tidewatch")];
   }
-  const index=largePages.indexOf(sheet),spirePair=sheet==="spire-cedars";
+  const spirePair=id===spire||id===spire+1,index=spirePair?-1:largePages.indexOf(sheet);
   const cols=index>=0||spirePair?2:4,margin=16/size;
   const page=index>=0?2+index:spirePair?1:small>>4;
-  const i=index>=0?cell:spirePair?2+cell:small++%16;
+  const i=index>=0?cell:spirePair?2+id-spire:small++%16;
   return [(i%cols)/cols+margin,Math.floor(i/cols)/cols+margin,1/cols-2*margin,page];
 });
 export const gallery={size,pages:sailLayer+1,rects};

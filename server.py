@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 39
+HERO_PROTOCOL = 40
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -389,8 +389,8 @@ def blockers(room):
     return room.get("deck") or FIELDS.get(room["mode"],BLOCKERS)
 
 def room_blocked(room,x,y,r):
-    if room.get("portgame") and not room["portgame"].boarded and r<=20:
-        return any(circle_hits(x,y,r,b) for b in harbor.forest_cells.get((x//512,y//512),()))
+    if port:=room.get("portgame"):
+        return port.nav.blocked(x,y,r)
     if room["mode"]=="pit" and outside_pit(x,y,r):return True
     if room["mode"]=="deck" and ship_contact(x,y,r):return True
     if room["mode"]=="dm" and outside_hull(x,y,r):return True
@@ -847,6 +847,7 @@ def public_player(room, p, ult=False):
         "name": p["name"],
         "look": p["look"],
         "hero":heroes.public(p,now),
+        **({"party":sorted(p["party"])} if room["phase"]=="hub" and p.get("party") else {}),
         "ack":p.get("state_ack",0),
         "armed": p.get("armed", "pistol"),
         "rating": p.get("session",{}).get("rating"),
@@ -861,8 +862,8 @@ def public_player(room, p, ult=False):
         "root":left(p,"root"),"gold":p.get("gold",False),
         "wall": left(p,"wall_end"), "wallCd": left(p,"wall_ready"),
         "bombCd": left(p,"bomb_ready"), "safe": left(p,"safe"),
-        "x": round(p["x"]),
-        "y": round(p["y"]),
+        "x": p["x"] if room.get("portgame") else round(p["x"]),
+        "y": p["y"] if room.get("portgame") else round(p["y"]),
         "a": round(p["a"], 3),
         "hp": p["hp"],
         "eaten": not p["alive"] and room["phase"] in ("chase","triumph","outro"),
@@ -953,6 +954,7 @@ def match_blob(room):
     return {
         "e": round(elapsed, 3),
         "port":room["portgame"].snapshot(now) if room.get("portgame") else None,
+        **({"loading":room["loading"],"loaded":sorted(room["loaded"])} if room.get("loading") else {}),
         "layout":harbor.layout() if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
@@ -1056,7 +1058,8 @@ def broadcast(room, obj, skip=None):
     for pid, player in list(room["players"].items()):
         if pid == skip:
             continue
-        enqueue(player, raw, obj.get("t") == "snap")
+        # Never coalesce the only copy of the immutable Campaign layout.
+        enqueue(player, raw, obj.get("t") == "snap" and not obj.get("match",{}).get("layout"))
 
 
 async def pump(player):
@@ -1111,6 +1114,7 @@ async def remove_player(code, pid):
     player = room["players"].pop(pid, None)
     if player is None:
         return
+    leave_party(player)
     print(f"{player['name']} left {code}", flush=True)
     task = player.get("pump")
     if task:
@@ -1403,10 +1407,7 @@ async def on_state(room, player, msg):
         player["travel"]=max(0,budget-d)
         if heroes.flying(player,now):
             if room.get("portgame"):
-                steps=max(1,math.ceil(d/6))
-                if room["portgame"].crosses_cliff(old,position(player)) or any(not room["portgame"].dry(old[0]+(player["x"]-old[0])*i/steps,
-                                      old[1]+(player["y"]-old[1])*i/steps) for i in range(1,steps+1)):
-                    player["x"],player["y"]=old
+                player["x"],player["y"]=room["portgame"].nav.slide(old,position(player),flying=True)
             elif room["mode"]=="deck" and off_ship(*position(player),RADIUS):
                 player["x"],player["y"]=old
             elif room["mode"]=="pit" and outside_pit(*position(player),RADIUS):
@@ -2143,6 +2144,8 @@ beast_routes={m:Navigation(lambda x,y,mode=m:beast_path(x,y,mode)) for m in ("mo
 
 
 def clear_shot(room, start, end, ignore=None):
+    if port:=room.get("portgame"):
+        return not port.nav.sweep(start,end,4,coast=False)
     # Clip the sight line against each rectangular blocker.
     x, y = start
     dx, dy = end[0]-x, end[1]-y
@@ -2267,8 +2270,9 @@ def plan_bot(room, bot, now):
     elif room.get("repairs") and math.dist(pos,goal)<350 and deck_clear(room,pos,goal,RADIUS):
         bot["path"]=[goal]
     elif not bot["path"] or math.dist(bot["path"][-1], goal) > 85:
-        nav=routes.get(room["mode"],navigation)
-        bot["path"] = nav.smooth(pos,nav.route(pos,goal))
+        port=room.get("portgame")
+        nav=port.nav if port else routes.get(room["mode"],navigation)
+        bot["path"] = nav.smooth(pos,nav.route(pos,goal,connected=bool(port)))
 
 
 def move_bot(room, bot, dt, now):
@@ -2301,6 +2305,8 @@ def move_bot(room, bot, dt, now):
         if room.get("battle") and room["battle"].magic.crossed(pos,(nx,ny),19):continue
         if room.get("repairs"):
             if not deck_clear(room,pos,(nx,ny),RADIUS):continue
+        elif port:=room.get("portgame"):
+            if not port.nav.clear(pos,(nx,ny)):continue
         elif not routes.get(room["mode"],navigation).clear(pos,(nx,ny)):
             continue
         if any(other is not bot and other["alive"] and math.dist((nx,ny),position(other)) < 39
@@ -2526,6 +2532,7 @@ def begin_match(room, mode, now):
 
 
 def _setup_match(room,mode,now):
+    room.pop("loading",None)
     room.pop("portgame",None)
     room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck","pit") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
     room["place"] = "arena"
@@ -2581,6 +2588,8 @@ def _setup_match(room,mode,now):
         room["portgame"]=harbor.Harbor(room,LOOKS,now)
         room["portgame"].start_forest(now)
         room.update(phase="play",deadline=now+600)
+        if any(p.get("session") for p in players):
+            room.update(loading=secrets.token_hex(8),loaded=set(),load_deadline=now+50)
     else:
         for p in players:p["harbor"]=False
     room["battle"]=heroes.Arena(sys.modules[__name__],room)
@@ -2745,6 +2754,16 @@ def update_match(room, dt, now):
             room["next_snap"] = now + 0.045
             broadcast(room, snap_of(room))
         return
+    if room.get("loading"):
+        waiting={pid for pid,p in room["players"].items() if p.get("session")}-room["loaded"]
+        if waiting and now<room["load_deadline"]:return
+        # Nobody can move, aggro camps or lose raid time during asset upload.
+        room.pop("loading")
+        port=room["portgame"]
+        port.until+=now-port.start
+        port.start=room["started"]=room["battle"].now=now
+        room["deadline"]=now+600
+        room["next_snap"]=0
     if room["phase"] in FINALS:
         finale(room,dt,now)
         return
@@ -3424,7 +3443,7 @@ def restart_lobby(room):
         pid = old["id"]
         player = new_player(room, pid, old["name"], HUB_SPAWNS[i%len(HUB_SPAWNS)],look=old["look"])
         player.update(session=old["session"],special=old["special"],look=old["look"], writer=old["writer"], queue=old["queue"],
-                      pump=old["pump"], resetting=True)
+                      pump=old["pump"], resetting=True,party=old.get("party"))
         old.clear()
         old.update(player)
         room["players"][pid] = old
@@ -3457,6 +3476,42 @@ def console_message(room, player, msg):
         return
     command(room)
     enqueue(player, {"t": "console", "text": "Lobby reset for everyone."})
+
+
+def leave_party(player):
+    group=player.pop("party",None)
+    if group:
+        group.discard(player["id"])
+        if len(group)<2:group.clear()
+
+
+def party_action(room,player,msg,now):
+    """Lobby-only invitations. Membership follows a connection back from a match."""
+    if room["phase"]!="hub":return
+    action=msg.get("action")
+    pid=player["id"]
+    if action=="leave":
+        leave_party(player)
+        return
+    if action=="decline":
+        player.pop("party_offer",None)
+        return
+    target=msg.get("id")
+    other=room["players"].get(target) if isinstance(target,str) else None
+    if not other or other is player or other.get("bot"):return
+    if action=="invite":
+        if now<player.get("next_party",0) or other.get("party") or len(player.get("party") or ())>=MATCH_SIZE:return
+        if other.get("party_offer",(None,0))[1]>now:return
+        player["next_party"]=now+1
+        other["party_offer"]=(pid,now+30)
+        enqueue(other,dict(t="party",id=pid,name=player["name"]))
+    elif action=="accept" and not player.get("party"):
+        sender,expiry=player.pop("party_offer",(None,0))
+        if sender!=target or now>=expiry:return
+        group=other.get("party") or {target}
+        if len(group)>=MATCH_SIZE:return
+        group.add(pid)
+        player["party"]=other["party"]=group
 
 
 async def handle_message(session, writer, host, raw):
@@ -3497,6 +3552,14 @@ async def handle_message(session, writer, host, raw):
     if not player:
         return
     room = rooms[code]
+    if kind=="party":
+        party_action(room,player,msg,time.monotonic())
+        return
+    if room.get("loading"):
+        if kind=="assets_ready" and msg.get("token")==room["loading"] and player["id"] not in room["loaded"]:
+            room["loaded"].add(player["id"])
+            broadcast(room,snap_of(room))
+        if kind not in ("leave_harbor","say"):return
     if kind=="outfit":
         if (room["phase"]=="hub" and not room.get("invite")
                 and isinstance(msg.get("look"),str) and msg["look"] in LOOKS
@@ -3536,7 +3599,7 @@ async def handle_message(session, writer, host, raw):
         home=below_deck()
         pid=player["id"]
         fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player.get("lobby_look",player["look"]))
-        fresh.update({key:player[key] for key in ("session","special","writer","queue","pump")})
+        fresh.update({key:player[key] for key in ("session","special","writer","queue","pump")},party=player.get("party"))
         player.clear()
         player.update(fresh,resetting=True)
         session["room"]=HUB_CODE

@@ -48,7 +48,7 @@ export function outcrop(quad,x,y,w,d,h){
     const j=Math.floor(i),n=sections.length;
     return interpolate(sections[j%n][k],sections[(j+1)%n][k],i-j);
   };
-  return {peak,surface};
+  return {peak,surface,sections};
 }
 
 // Where a curtain wall ends against live rock, carry a sloped course

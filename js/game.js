@@ -1,4 +1,5 @@
 import {spectralGround} from "./wraith.js";
+import {syncLoading,loadingFrame} from "./voyage-loading.js";
 import {movement} from "./movement.js";
 import {stormFrame} from "./storm-assets.js";
 import {crewLighting} from "./combat-light.js";
@@ -577,7 +578,7 @@ export class Game {
       this.bombs=this.bombs.filter(g=>g.life>0);
     }
 
-    if(this.frozen||this.port?.locked){
+    if(this.frozen||this.port?.locked||this.loading){
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
           p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -614,10 +615,11 @@ export class Game {
     if (this.online) {
       const me = this.player;
       if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.plant && !me.hero?.disoriented) {
+        const beforePush=this.port?[me.x,me.y]:null;
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
         }
-        this.solve(me);
+        this.solve(me,beforePush);
       }
     } else {
       for (let i = 0; i < living.length; i++) {
@@ -1683,21 +1685,30 @@ export class Game {
   }
 
   moveEntity(ent, dx, dy) {
+    if(this.port){
+      const start=[ent.x,ent.y];
+      ent.x+=dx;ent.y+=dy;
+      this.solve(ent,start);
+      return;
+    }
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
     for (let i = 0; i < steps; i++) {
-      if(!this.port||dry(this,ent.x+dx/steps,ent.y))ent.x += dx / steps;
-      if(!this.port||dry(this,ent.x,ent.y+dy/steps))ent.y += dy / steps;
+      ent.x += dx / steps;
+      ent.y += dy / steps;
       this.solve(ent);
     }
   }
 
-  solve(ent) {
+  solve(ent,start) {
     const b = this.bounds || boundsFor(this.place, this.mode);
+    const field=this.port&&this.portCollision[this.port.stage];
+    const flying=ent.look?.key==="astra"&&ent.hero?.storm>0&&ent.hero.storm<=1.8;
+    if(field&&start)[ent.x,ent.y]=field.slide(...start,ent.x-start[0],ent.y-start[1],flying);
     for (let i = 0; i < 2; i++) {
       ent.x = clamp(ent.x, b.minX + ent.r, b.maxX - ent.r);
       ent.y = clamp(ent.y, b.minY + ent.r, b.maxY - ent.r);
-      const flying=ent.look?.key==="astra"&&ent.hero?.storm>0&&ent.hero.storm<=1.8;
-      if(!flying)for (const box of this.blocks) {
+      const x0=ent.x,y0=ent.y;
+      if(!field&&!flying)for (const box of this.blocks) {
         if(ent.x+ent.r<=box.x||ent.x-ent.r>=box.x+box.w||ent.y+ent.r<=box.y||ent.y-ent.r>=box.y+box.h)continue;
         pushOut(ent,box);
       }
@@ -1711,10 +1722,11 @@ export class Game {
       if(this.place==="arena"&&this.mode==="dm")hullContact(ent.x,ent.y,ent.r,ent);
       if(this.grounded)shipContact(ent.x,ent.y,ent.r,ent);
       if(this.mode==="pit"){pitContact(ent.x,ent.y,ent.r,ent);continue}
-      if(this.port&&!dry(this,ent.x,ent.y)&&ent.shore){
-        [ent.x,ent.y]=ent.shore;
+      if(field){
+        if(x0===ent.x&&y0===ent.y)return;
+        [ent.x,ent.y]=field.slide(x0,y0,ent.x-x0,ent.y-y0,flying);
+        continue;
       }
-      if(this.port&&dry(this,ent.x,ent.y))ent.shore=[ent.x,ent.y];
       if (!this.grounded) {
         if(!this.port&&this.mode!=="dm2"&&!wideDeck(this.mode))for (const lagoon of (this.mode==="dm"?DM_LAGOONS:LAGOONS)) {
           const dx = (ent.x - lagoon.x) / (lagoon.rx + ent.r * 0.65);
@@ -1981,6 +1993,7 @@ export class Game {
       return;
     }
     if(msg.t==="rating"){if(this.victory)this.victory.rating=msg;return}
+    if(msg.t==="party")return this.partyOffer?.(msg);
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
     if(msg.t==="launch"){
@@ -2101,6 +2114,7 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
+      f.party=p.party;
       const portalHop=msg.match?.port?.phase==="islands"&&f.life!==p.life&&
         msg.match.port.ships.some(s=>s.id===p.id&&s.portalLife===p.life);
       if(crossing||(msg.match?.port&&f.life!==p.life)){
@@ -3082,9 +3096,10 @@ export class Game {
       let water=false;
       for(let d=8;d<=range;d+=8){
         const u=x+d*Math.cos(angle),v=y+d*Math.sin(angle);
-        if(this.blocks.some(b=>circleHitsBox(u,v,7,b)))return water?null:{x:u,y:v,solid:true};
+        const field=this.portCollision[this.port.stage];
+        if(field.blocked(u,v,7))return water?null:{x:u,y:v,solid:true};
         if(!dry(this,u,v))water=true;
-        else if(water&&!this.blocks.some(b=>circleHitsBox(u,v,20,b)))return {x:u,y:v};
+        else if(water&&field.walk(u,v))return {x:u,y:v};
       }
       return null;
     }
@@ -3358,6 +3373,7 @@ export class Game {
     // Ready snapshots repeat the same immutable map. Keep its scenery cache.
     if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
     portSync(this,msg.port);
+    syncLoading(this,msg);
     this.setScene(place, mode, msg.map);
     this.mode = mode;
     this.vaultOpen=msg.phase==="hub"&&!!msg.vaultOpen||msg.port?.phase==="prize";
@@ -3760,6 +3776,7 @@ export class Game {
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
     if(this.port)battleText(ctx,this,!plates);
+    if(this.collisionOverlay&&!this.input.keys.has("KeyM"))this.collisionOverlay(ctx,this.layout[7],this.port.stage);
     ctx.restore();
     if(this.score){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
@@ -3783,7 +3800,7 @@ export class Game {
       .sort((a,b)=>(this.port||this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
         id:f.id, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
-        name: f.name, team:f.team, objective:f.objective||0,hero:f.hero,
+        name: f.name, team:f.team, objective:f.objective||0,hero:f.hero,hp:f.hp,
         frags: f.frags,
         deaths: f.deaths,
         bounties: f.bounties,
@@ -3843,6 +3860,11 @@ export class Game {
       slot: this.player.slot || 0,
       podium: this.podiumRows,
     };
+    if(this.loading){
+      hud.loading=loadingFrame(this);
+      arenaHud(ctx,hud,this.cssW,this.cssH);
+      return;
+    }
     if(this.port?.locked){
       arenaHud(ctx,hud,this.cssW,this.cssH);
       return;

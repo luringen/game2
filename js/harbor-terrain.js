@@ -106,7 +106,7 @@ function plan(layout){
         place(4,tx,ty+10,span*.89,span*.67,"cursed-isle",dx<0);
         if(Math.abs(tx-cx)>100&&Math.abs(ty-cy)>70&&
            (Math.abs(tx-cx)<418||Math.abs(ty-cy)<408))
-          place(id,tx,ty,span,span*(id?.81:.72),"cedars");
+          place(id,tx,ty,span*.82,span*.86,"tropical-trees");
       }
     }
   }
@@ -156,7 +156,7 @@ function plan(layout){
       if(kind==="grove"){
         const id=(x-cx)*(y-cy)>0?0:1;
         if(!isSignalGrove(x-cx,y-cy)&&!isSouthPass(x-cx,y-cy))
-          place(id,x,y+3,60,id?50:44,"cedars",side>0);
+          place(id,x,y+3,id?49:43,51,"tropical-trees",side>0);
         place(7,x+side*(w*.5+4),y+5,13,12,"greenwake");
       }else if(cliff&&Math.abs(x-cx)>200){
         if(end<0)place(4,x,y+22,56,81,"moongrove",side>0);
@@ -253,7 +253,7 @@ function plan(layout){
     ink.scale(size,size);
     const [,roots,moss,road]=scene.textures;
     const sand=preview?"#282624":surface(ink,5,222),grass=preview?"#162c1e":surface(ink,6,137);
-    for(const [key,fill] of [["moss",moss],["flags",moss],["sand",sand],["grass",grass],["shortGrass",moss],["road",road],["roots",roots]]){
+    for(const [key,fill] of [["moss",moss],["flags",moss],["sand",sand],["grass",grass],["shortGrass",grass],["road",road],["roots",roots]]){
       ink.fillStyle=fill;
       ink.globalAlpha=key==="moss"?.58:1;
       ink.fill(scene.pathsPlan[key]);

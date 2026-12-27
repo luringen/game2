@@ -81,7 +81,9 @@ function rootShade(plantings,waterlines,width,height,world){
   return {data,width,height};
 }
 
-export function forestMesh(layout){
+// The offline collision bake observes geometry in chart coordinates before
+// the elevation transform. Rendering never needs to collect these outlines.
+export function forestMesh(layout,footprints=null){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
   const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
   const trees=[],crystals=[],capLights=[],glass=[],waterlines=[],courtLamps=[];
@@ -101,13 +103,13 @@ export function forestMesh(layout){
 
   function build(parts,index){
     const {quad,block,tube,line,column,lamp,lights}=parts;
-    const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals});
+    const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals,footprints});
     const yard=vaultYard({...parts,plant,lantern,waterlines});
     const garden={foliage,glimmers,trees};
     function fronds(x,y,z,k,phase){
       shoreFern(plant,x,y+2,z,19*k,cos(phase)<0,sin(phase)>0);
     }
-    const reef=watchReef({...parts,crystals,waterlines,fern:fronds});
+    const reef=watchReef({...parts,crystals,waterlines,fern:fronds,footprints});
     const rockFaces=world.cover.filter(row=>["grove","cliff","rock"].includes(row[4]));
     function lantern(x,y,z,k){
       // Keep the flame and the light source registered to the larger cage.
@@ -191,6 +193,7 @@ export function forestMesh(layout){
       }
       const foot=course(0,1.08),belly=course(.38,1),lip=course(.79,.81),top=course(.98,.55);
       waterlines.push(foot.map(([a,b])=>[a,b]));
+      footprints?.shore(waterlines.at(-1),h);
       const mid=[x+shift*w*.5,y+tilt*d*.5,z+h*1.07];
       for(let i=0;i<rim.length;i++){
         const j=(i+1)%rim.length;
@@ -343,7 +346,8 @@ export function forestMesh(layout){
     function crag(x,y,w,d,kind){
       const high=kind==="cliff",grove=kind==="grove",side=Math.sign(x-cx);
       const h=1.30*(high?28+rand()*6:grove?14:19+rand()*6);
-      const {peak,surface}=outcrop(quad,x,y,w,d,h);
+      const {peak,surface,sections}=outcrop(quad,x,y,w,d,h);
+      footprints?.rock(kind,sections);
       const origin=Math.floor(x*19+y*13);
       // Build out the nearest shoulder. Keep the rear edge, collision
       // ledge and walking plane on the original continuous 3D terrain.
@@ -645,6 +649,7 @@ export function forestMesh(layout){
       seat(point);
       if(list===lights||list===magic)for(let i=0;i<3;i++)point[i]*=S;
     }
+    footprints?.dressing(foliage,trees);
     for(const item of foliage)seat(item,1);
     // The quay lamp is authored in world units, our gate lamps in chart units.
     for(const light of lights)light[3]=Math.min(1.31,light[3]*S*.81);

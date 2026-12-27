@@ -12,6 +12,7 @@ import { DM_H, nearbyMap, overGate } from "./map.js";
 import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { createShowcase } from "./picker.js";
+import {socialMenu} from "./social.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
@@ -41,6 +42,7 @@ const input = {
 };
 
 const game = new Game(canvas, input);
+const social=socialMenu(game,canvas);
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(button && !button.matches("[data-pirate]") && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
@@ -197,6 +199,7 @@ function closeChat() {
 
 window.addEventListener("keydown", (event) => {
   if (modes.open || records.open || !lobby.classList.contains("hidden")) return;
+  if(social.key(event))return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat) {
       event.preventDefault();
@@ -323,6 +326,7 @@ for(const button of choices)button.onclick=()=>{
   showcase.warmSelected();
 };
 const showcase=createShowcase(picker,lobby,calmInput,guide);
+game.prepareRoster=keys=>showcase.prepareRoster(keys);
 function selectLook(look) {
   selected=look;
   for(const button of choices)button.setAttribute("aria-pressed",button.dataset.pirate===look.key);
@@ -602,6 +606,7 @@ function frame(now) {
     }
   }
   const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
+  social.update(hub&&!changing&&!game.chatOpen&&!game.consoleOpen&&!game.invite);
   if(changing&&(!hub||game.invite))finishChange();
   outfit.hidden=!hub||game.chatOpen||!!game.invite||changing||game.consoleOpen;
   stats.hidden=changing||!accountsEnabled||!hub||game.chatOpen||!!game.invite;

@@ -3,8 +3,6 @@ import {crew} from "./crew.js";
 import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
-import {bagDisplay} from "./campaign-feedback.js";
-import {campaign} from "./campaign-rules.js";
 import {preloadSatchel} from "./satchel-pass.js";
 
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
@@ -44,7 +42,7 @@ export function portSync(g,p){
       f.damageAt=-Infinity;
     }
   }
-  if(!p){g.port=null;g.portBlocks=null;return}
+  if(!p){g.port=null;g.portBlocks=g.portCollision=g.collisionOverlay=null;return}
   if(g.portBlocks&&prev?.stage!==p.stage)g.blocks=g.baseBlocks=g.portBlocks[p.stage];
   p.received=performance.now();
   if(p.phase!==prev?.phase){
@@ -391,18 +389,6 @@ export function phaseHud(c,h,w,height){
     if(text[p.phase])hint(text[p.phase]);
   }else{
     if(!home)return;
-    const compact=w<970;
-    const x=compact?10:17,y=compact?86:104;
-    const width=compact?174:217;
-    plate(c,x,y,width,54);
-    label(c,"BANK    "+f.objective+" / "+rules.goal,x+width/2,y+15,15,gold);
-    const bag=bagDisplay(f,h.time);
-    label(c,"BAG    "+bag.value+" gold    "+home.gems+" ♦",x+width/2,y+38,15+bag.pulse*2,bag.pulse>.1?gold:ice,width-6);
-    if(home.speed>0)label(c,"Speed  +20%    "+home.speed.toFixed(1),x+width/2,y+71,14,"#d1b3ff");
-    if((f.hero?.wallet??f.powerups??0)>=campaign.satchel.fullGold){
-      const penalty=Math.round((1-campaign.satchel.moveFactor)*100);
-      label(c,"Heavy bag  −"+penalty+"% speed",x+width/2,y+(home.speed>0?91:71),14,gold,width-6);
-    }
     const rune=p.phase==="islands"&&!f.down?nearPortal(world,f):-1;
     if(rune>=0){
       hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,85);

@@ -1,11 +1,14 @@
+import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
+import {frame} from "./nautical-hud.js";
 import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
-  loadScenery();
-  g.prepareForest?.(g.layout);
+  if(!g.loading){loadScenery();g.prepareForest?.(g.layout)}
   g.harborActors=new Map();
   const [floor,walls,size,,,height]=g.layout;
+  g.portCollision=g.layout[7].collision.map(data=>new CampaignField(data));
+  g.collisionOverlay=showCollisions?drawCollisions:null;
   g.portBlocks=[walls,g.layout[7].deckWalls].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
   g.blocks=g.baseBlocks=g.portBlocks[g.port.stage];
   g.bounds={w:size,h:height,minX:0,minY:0,maxX:size,maxY:height};
@@ -28,12 +31,10 @@ export function dry(g,x,y){
     }
     if(inside)land=true;
   }
-  if(land&&!deck&&g.player?.hero?.storm>0){
-    for(const [a,b,w,h] of g.layout[7].cliffs)if(x>=a&&x<=a+w&&y>=b&&y<=b+h)return false;
-  }
   return land;
 }
 
+const showCollisions=new URLSearchParams(location.search).has("collisions");
 const showCamps=new URLSearchParams(location.search).has("camps");
 // ?camps shows the authoritative home positions, clear floor, solid
 // footprints and the extra exclusion band for a player's centre.
@@ -43,11 +44,11 @@ export function campOverlay(c,layout,radius=20){
   c.lineJoin="round";
   c.fillStyle="#30c8af29";
   for(const area of floor)c.fill(polygon(area));
-  const walls=new Path2D();
-  for(const box of blocks)walls.rect(...box);
-  c.lineWidth=2*radius;c.strokeStyle="#ff92604d";c.stroke(walls);
-  c.fillStyle="#230f20b5";c.fill(walls);
-  c.lineWidth=4;c.strokeStyle="#ffac85c9";c.stroke(walls);
+  const walls=footprints(world.collision[0]);
+  c.lineWidth=2*radius;c.strokeStyle="#ff92604d";c.fillStyle="#230f20b5";
+  for(const wall of walls){c.stroke(wall);c.fill(wall)}
+  c.lineWidth=4;c.strokeStyle="#ffac85c9";
+  for(const wall of walls)c.stroke(wall);
   c.strokeStyle="#ffdf4f";c.lineWidth=9;
   for(const index of world.arenaCover||[]){
     const [x,y,w,h]=blocks[index];
@@ -55,9 +56,9 @@ export function campOverlay(c,layout,radius=20){
   }
   for(const camp of world.camps){
     for(const [i,[x,y]] of camp.spawns.entries()){
-      const large=["warden","captain"].includes(camp.mechanics[i]);
-      c.beginPath();c.arc(x,y,large?32:22,0,Math.PI*2);
-      c.fillStyle=large?"#ffb526":"#ff314d";
+      const ranged=camp.mechanics[i]==="gunner";
+      c.beginPath();c.arc(x,y,22,0,Math.PI*2);
+      c.fillStyle=ranged?"#ffb526":"#ff314d";
       c.fill();c.strokeStyle="#fff6de";c.lineWidth=5;c.stroke();
     }
   }
@@ -93,7 +94,7 @@ function chart(layout){
     c.beginPath();for(const [x,y] of path)c.lineTo(x,y);c.stroke();
   }
   c.fillStyle="#101e30";
-  for(const wall of layout[1])c.fillRect(...wall);
+  for(const wall of footprints(world.collision[0]))c.fill(wall);
   c.save();c.translate(...world.objective);c.scale(S,S);c.rotate(Math.PI/4);
   c.fillStyle="#e4bc73";c.fillRect(-21,-21,42,42);
   c.fillStyle="#123b4e";c.fillRect(-12,-12,24,24);c.restore();
@@ -113,23 +114,35 @@ export function portHud(c,h,w,height){
     caption(c,"Respawns end in  "+time,w/2,65,15,remaining<=10?"#7ffff6":"#ffe1a3");
   }
   const [,,width,ports,,depth,,world]=h.layout;
-  const big=h.chart,span=big?Math.min(w*.94,(height-118)*width/depth):Math.min(218,w*.3);
-  const k=span/width,high=k*depth,x=big?(w-span)/2:w-span-20,y=big?(height-high)/2:18;
+  const big=h.chart,span=big?Math.min(w*.94,(height-118)*width/depth):Math.min(216,w*.215,height*.25);
+  const k=span/width,high=k*depth,x=big?(w-span)/2:w-span-27,y=big?(height-high)/2:23;
   c.save();c.translate(x,y);
-  c.fillStyle="#071424ef";c.fillRect(-6,-6,span+12,high+36);
-  c.strokeStyle="#cf9957";c.lineWidth=2;c.strokeRect(0,0,span,high);
+  if(big)frame(c,-6,-6,span+12,high+42,13);
+  else{
+    frame(c,-5,high+8,span+10,29,9);
+    // Rounded compass with room for all four corner spawns.
+    frame(c,-8,-8,span+16,high+16,span*.32);
+    c.save();c.beginPath();c.roundRect(0,0,span,high,span*.29);c.clip();
+  }
   const preview=big&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
-  const debugging=big&&showCamps&&!h.port.stage;
+  const collisions=big&&showCollisions;
+  const debugging=big&&!collisions&&showCamps&&!h.port.stage;
+  if(collisions){
+    c.save();c.beginPath();c.rect(0,0,span,high);c.clip();c.scale(k,k);
+    if(h.port.stage){c.fillStyle="#081623";c.fillRect(0,0,width,depth)}
+    drawCollisions(c,world,h.port.stage,true);
+    c.restore();
+  }
   if(debugging){
     c.save();c.scale(k,k);campOverlay(c,h.layout,h.player?.r);c.restore();
   }
-  if(h.port.stage){
+  if(!collisions&&h.port.stage){
     c.save();c.scale(k,k);c.translate(...h.layout[4]);
     c.scale(world.deckScale,world.deckScale);c.translate(-h.layout[4][0],-h.layout[4][1]);
     c.fillStyle="#905133";c.fill(polygon(world.deck));
     c.restore();
-  }else for(const [i,[u,v]] of world.runes.entries()){
+  }else if(!collisions)for(const [i,[u,v]] of world.runes.entries()){
     c.beginPath();c.arc(u*k,v*k,big?8:4,0,2*Math.PI);
     c.fillStyle="#081326";c.fill();
     c.strokeStyle=i%2?"#df91ff":"#37fff1";c.lineWidth=big?4:2;c.stroke();
@@ -144,24 +157,32 @@ export function portHud(c,h,w,height){
       c.lineWidth=1.5;c.strokeStyle="#ffe1a3";c.stroke();
     }
   }
-  if(big&&!h.port.stage&&!debugging)for(const camp of world.camps){
+  if(big&&!h.port.stage&&!debugging&&!collisions)for(const camp of world.camps){
     const [a,b]=camp.center;
     caption(c,camp.difficulty+" · "+camp.name,a*k,b*k+11,Math.min(14,span/61),"#fff4d8");
   }
-  for(const {chest:[u,v],color} of world.bases){
+  if(!collisions)for(const {chest:[u,v],color} of world.bases){
     const s=big?10:5;
     c.fillStyle=color;c.fillRect(u*k-s/2,v*k-s/2,s,s);
   }
-  const [cx,cy]=h.layout[4],factor=h.port.stage?world.deckScale:1;
+  const [cx,cy]=h.layout[4],factor=h.port.stage&&!collisions?world.deckScale:1;
   c.beginPath();c.arc((cx+(player.x-cx)*factor)*k,(cy+(player.y-cy)*factor)*k,big?7:4,0,Math.PI*2);
   c.fillStyle="white";c.fill();c.strokeStyle="#071424";c.stroke();
-  if(debugging){
-    const key=[["Crew","#ff314d"],["Leaders","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
+  if(!big){
+    c.restore();
+    for(const [letter,u,v] of [["N",.5,0],["E",1,.5],["S",.5,1],["W",0,.5]]){
+      const a=u*(span+10)-5,b=v*(high+10)-5;
+      frame(c,a-10,b-10,20,20);caption(c,letter,a,b,12,"#f7d58d");
+    }
+  }
+  if(debugging||collisions){
+    const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
+      [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else caption(c,big?"1 Crew     3 Elite     5 Boss      ·      Walk through portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
+  }else caption(c,big?"1 Crew     3 Elite     5 Stronghold      ·      Walk through portals":"M  Chart     /     L  Lobby",span/2,high+20,big?Math.min(15,span/30):Math.min(13,span/12));
   if(!big&&!h.port.stage){
     const camp=world.camps.find(({center:[a,b],size:[u,v]})=>Math.hypot((player.x-a)/u,(player.y-b)/v)<.52);
-    if(camp)caption(c,camp.name+"  /  "+camp.kind,span/2,high+54,15);
+    if(camp)caption(c,camp.name+"  /  "+(camp.kind==="boss"?"stronghold":camp.kind),span/2,high+54,15);
   }
   c.restore();
 }

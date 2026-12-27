@@ -2,7 +2,7 @@
 // space and generated once by the forest worker. No physics surfaces.
 const {sin,cos,PI}=Math,tau=PI*2;
 const reef=14,bud=12;
-export function watchReef({quad,tube,crystals,waterlines,fern}){
+export function watchReef({quad,tube,crystals,waterlines,fern,footprints}){
   // Round the original footprint, then offset the upper strata, cutting a
   // few longer shelves instead of stacking identical concentric bevels.
   function ledge(x,y,w,d,z,h,rim,tilt,shift,face,cap){
@@ -30,6 +30,7 @@ export function watchReef({quad,tube,crystals,waterlines,fern}){
       const t=Math.min(1,-z/Math.max(.001,q[2]-z));
       return [p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])];
     }));
+    footprints?.shore(waterlines.at(-1),h);
     const uv=[0,.21,.56,.84,1].map(f=>[f,Math.min(1,h/10)]);
     const stone=((cap&0xfefefe)+(face&0xfefefe))>>1;
     for(let i=0;i<n;i++){

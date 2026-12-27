@@ -1,19 +1,18 @@
 import {linkAsync} from "./captain-pass.js";
 import {campaign} from "./campaign-rules.js";
-import {loadGillblaster} from "./gillblaster.js";
+import {loadGillblaster,loadTideclaw} from "./gillblaster.js";
 
 // One instance per visible actor. The island name determines the livery even
-// while chasing across a border. Only the admirals keep their original mesh.
+// while chasing across a border.
 const liveries=[
   0x9652ba,0x505887,0xa12a5c, 0x7db346,0x27baa1,0x19a6c4,
   0xf55c46,0xca2047,0xee8d36, 0x4275e0,0x4caacf,0x8687ed
 ];
 export function tideLook(id,role){
-  const [camp,lane]=id.slice(4).split("-").map(Number);
-  const fallback=role==="warden"?4:role==="gunner"?(camp+(lane>0?1:0))%2:
-    role==="raider"?3:2;
+  const camp=parseInt(id.slice(4),10),gun=role==="gunner";
+  const fallback=gun?0:2;
   const pigment=liveries[camp]??0x539ac8;
-  return {model:role==="warden"?4:5,fallback,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
+  return {model:gun?5:6,fallback,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
 }
 
 const vertex=`#version 300 es
@@ -145,28 +144,30 @@ export function tideMeshes(buffer){
 let render,loading;
 const capacity=144;
 export function loadTidebound(fallback){
-  return loading??=Promise.all([fetch("img/harbor/tidebound.json").then(r=>{
-    if(!r.ok)throw Error("Missing Tidebound mesh");
-    return r.json();
-  }),loadGillblaster().catch(e=>console.warn("Using original Tidebound crew",e))]).then(async ([{mesh},gill])=>{
+  return loading??=Promise.all([loadGillblaster(),loadTideclaw()]).catch(async error=>{
+    console.warn("Using original Tidebound crew",error);
+    const response=await fetch("img/harbor/tidebound.json");
+    if(!response.ok)throw Error("Missing Tidebound mesh");
+    const {mesh}=await response.json();
     const data=Uint8Array.fromBase64?Uint8Array.fromBase64(mesh).buffer:
       Uint8Array.from(atob(mesh),v=>v.charCodeAt(0)).buffer;
+    return [null,null,tideMeshes(data)];
+  }).then(async ([gill,claw,legacy])=>{
     const canvas=document.createElement("canvas");
     const gl=canvas.getContext("webgl2",{alpha:true,antialias:false});
     if(!gl)throw Error("WebGL2 unavailable");
     canvas.width=canvas.height=1536;
     async function build(){
-      const program=await linkAsync(gl,vertex,fragment);
-      gl.useProgram(program);
+      const program=legacy?await linkAsync(gl,vertex,fragment):null;
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
-      const model=gl.getUniformLocation(program,"model");
+      const model=program&&gl.getUniformLocation(program,"model");
       const stride=19;
       const instances=new Float32Array(capacity*stride);
-      const bodies=tideMeshes(data);
-      if(gill)bodies.push(await gill(gl,capacity));
+      const bodies=legacy??Array(5);
+      if(gill)bodies.push(await gill(gl,capacity),await claw(gl,capacity));
       const meshes=bodies.map(({vertices,triangles,program:shader=program,animate},i)=>{
-        if(gill&&i<4)return null;
+        if(legacy&&i!==0&&i!==2)return null;
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         const v=gl.ARRAY_BUFFER;
         gl.bindBuffer(v,gl.createBuffer());gl.bufferData(v,vertices,gl.STATIC_DRAW);
@@ -203,7 +204,7 @@ export function loadTidebound(fallback){
         let cursor=0;
         for(const [i,m] of meshes.entries()){
           if(!m?.group.length)continue;
-          const zoom=[.59,.66,.68,.59,.63,.54][i];
+          const zoom=[.59,.66,.68,.59,.63,.54,.63][i];
           let offset=0;
           for(const f of m.group){
             const x=cursor%cols,y=Math.floor(cursor/cols),l=f.light;

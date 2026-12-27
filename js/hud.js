@@ -5,13 +5,14 @@ import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {draftHud,phaseHud} from "./harbor-match.js";
-import {trailHp,xpFill} from "./campaign-feedback.js";
+import {captainHud,muster,frame,gauge,nameplate,helm,gem} from "./nautical-hud.js";
+import {xpFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
 import {kits,xp,beamDuration,beamLive,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
-import {drawCharacter,compassSight,SPRITES,musicPanelY} from "./draw.js";
+import {drawCharacter,compassSight,musicPanelY} from "./draw.js";
 import {CHASE_HOOK_CD,WALL_TIME,WALL_CD} from "./power.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
@@ -242,81 +243,9 @@ export function abilities(h){
   }
   return list;
 }
-let scene,sceneKey;
-function crewArt(look){
-  if(look.key==="rogue"||look.key==="wraith"||look.key==="king"||look.key==="corsair"||look.key==="ember"||look.key==="wick"||look.key==="rift"||look.key==="jarl")return;
-  if(!look.name)return;
-  if(sceneKey!==look.key){
-    sceneKey=look.key;
-    scene=new Image();
-    scene.src="img/crew/"+look.name.toLowerCase()+".webp";
-  }
-  return scene.naturalWidth?scene:null;
-}
 function label(c,value,x,y,n,color="#fff6e2",width=500){
   c.font="bold "+n+"px Georgia, serif";c.fillStyle=color;
   c.fillText(value,x,y,width);
-}
-function gilt(c,y,h){
-  const g=c.createLinearGradient(0,y,0,y+h);
-  ["#fff2c0","#c68839","#ffdf92","#83552b","#ffdb83"].forEach((v,i)=>g.addColorStop(i/4,v));
-  return g;
-}
-function plaque(c,key,x,y,w,h){
-  if(SPRITES[key])c.drawImage(SPRITES[key],x,y,w,h);
-  else panel(c,x,y,w,h,gold);
-}
-function meter(c,x,y,w,h,ratio,danger=false,trail=ratio){
-  c.beginPath();c.roundRect(x,y,w,h,h/2);
-  c.fillStyle="#030912";c.fill();c.strokeStyle=gilt(c,y,h);c.lineWidth=1.25;c.stroke();
-  c.save();c.beginPath();c.roundRect(x+2,y+2,w-4,h-4,h/2);c.clip();
-  const g=c.createLinearGradient(x,y,x+w,y+h);
-  g.addColorStop(0,danger?"#d32e3a":"#00869a");g.addColorStop(1,danger?"#ff7662":"#02d5ae");
-  if(trail>ratio){c.fillStyle="#ffe372";c.fillRect(x,y,w*Math.min(1,trail),h)}
-  c.fillStyle=g;c.fillRect(x,y,w*Math.max(0,Math.min(1,ratio)),h);
-  c.fillStyle="#ffffff55";c.fillRect(x+3,y+2,(w-6)*Math.min(1,Math.max(0,ratio)),1.6);c.restore();
-}
-function vitals(c,h,w,art){
-  const f=h.player,s=f.hero;
-  c.save();
-  const scale=h.lounge?Math.min(1,w/1080):Math.min(.9,(w/2-384)/432);
-  const narrow=w<650;
-  c.translate(h.touch&&h.lounge?46:0,h.lounge?(narrow?40:0):w<1360?54:0);
-  const size=narrow?Math.min(.66,(w-50)/432):Math.max(.66,scale);
-  c.scale(size,size);
-  if(SPRITES.portrait){
-    // Preserve the round bezel while shortening its nameplate to fit the level.
-    c.drawImage(SPRITES.portrait,0,0,178,156,5,0,134,111);
-    c.drawImage(SPRITES.portrait,280,0,87,156,139,0,55,111);
-  }else panel(c,15,32,175,46,gold);
-  plaque(c,"xp",161,34,270,41);
-  meter(c,181,43,231,23,f.hp/s.cap,f.hp/s.cap<.35,h.port?trailHp(f,f.hp,h.time)/s.cap:undefined);
-  c.shadowColor="#020711";c.shadowBlur=4;
-  label(c,"Lv "+(f.level||1),143,54,18,gold,48);
-  label(c,f.hp+" / "+s.cap+(f.shield?"  +"+f.shield:""),297,55,17,"#fff6e2",221);
-  c.beginPath();c.arc(65,55,33,0,Math.PI*2);c.clip();c.shadowBlur=0;
-  if(f.look.key==="rogue"||f.look.key==="wraith"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="ember"||f.look.key==="wick"||f.look.key==="rift"||f.look.key==="jarl")c.drawImage(portraitArt(f),32,22,66,66);
-  else if(art)c.drawImage(art,749,565,174,174,32,22,66,66);
-  else c.drawImage(portraitArt(f),32,22,66,66);
-  c.restore();
-}
-function lobbyTitle(c,w){
-  c.save();c.translate(w/2,22);
-  if(w<650)c.scale(.77,.77);
-  c.shadowColor="#000";c.shadowBlur=5;
-  label(c,"L  O  B  B  Y",0,0,19);
-  for(const d of [-1,1]){
-    c.save();c.scale(d,1);
-    for(const [x,y,length] of [[78,0,37],[0,24,112]]){
-      const g=c.createLinearGradient(x,y,x+length,y);
-      g.addColorStop(0,"#ffd587");g.addColorStop(1,"#ae733000");
-      c.fillStyle=g;c.fillRect(x,y,length,1.5);
-      c.save();c.translate(x,y+1);c.rotate(Math.PI/4);c.fillStyle=gold;c.fillRect(-3,-3,6,6);
-      c.fillStyle="#7a471c";c.fillRect(-1.5,-1.5,3,3);c.restore();
-    }
-    c.restore();
-  }
-  c.restore();
 }
 // The action bar and the roster share the same glyphs. Bake small metal
 // surrounds once instead of building gradients and bloom every frame.
@@ -378,6 +307,8 @@ function skillTile(c,a,i,x,y,h,col){
     c.shadowColor=ready?gold:mint;
   }
   if(a.locked)c.globalAlpha=.68;
+  frame(c,x-36,y-36,72,72);
+  c.beginPath();c.arc(x,y,31.5,0,Math.PI*2);c.clip();
   skillArt(c,a,i,x,y,h.player.look.key,col);
   c.shadowBlur=0;c.globalAlpha=1;
   if(a.cd>0&&!a.locked){
@@ -389,7 +320,7 @@ function skillTile(c,a,i,x,y,h,col){
   if(a.on||ready||a.flash){
     c.globalCompositeOperation="lighter";
     c.globalAlpha=ready ? .16+.34*pulse:.56;
-    if(SPRITES.border)c.drawImage(SPRITES.border,x-38,y-37,76,74);
+    c.strokeStyle=ready?gold:mint;c.lineWidth=4;c.beginPath();c.arc(x,y,31,0,7);c.stroke();
     c.globalCompositeOperation="source-over";c.globalAlpha=1;
     if(a.on)line(c,x-21,y-27,42,1,mint);
   }
@@ -416,19 +347,16 @@ function formBar(c,f,time){
 function bar(c,h,w,height){
   const f=h.player,k=kits[f.look.key],level=f.level||1,s=f.hero;
   if(!k||!s)return;
-  const art=crewArt(f.look);
-  vitals(c,h,w,art);
-  c.save();c.translate(w/2,height-8);
-  const scale=Math.min(1,w/(h.touch?1060:670),height/575);c.scale(scale,scale);
+  captainHud(c,h,w,height,portrait);
+  c.save();c.translate(w/2,height-16);
+  const scale=Math.min(1.22,w/(h.touch?1060:755),height/670);c.scale(scale,scale);
   const practice=h.lounge&&inPractice(f.x,f.y);
-  plaque(c,"panel",-245,practice?-128:-154,490,34);
+  helm(c,practice);
   if(!practice){
     const thresholds=h.port?campaign.levels:xp;
     const ratio=h.port?xpFill(f,h.time):level>=15?1:(s.xp-xp[level-1])/(xp[level]-xp[level-1]);
-    plaque(c,"panel",-245,-122,490,26);
     label(c,level>=15?"XP   MAX LEVEL":"XP   "+s.xp+" / "+thresholds[level],-182,-107,13,gold,108);
-    plaque(c,"xp",-127,-118,363,18);
-    line(c,-101,-111,312,ratio);
+    gauge(c,-117,-116,347,12,ratio);
   }
 
   const list=abilities(h);
@@ -443,8 +371,9 @@ function bar(c,h,w,height){
       label(c,a.timer,x+16,y+19,15,"#fff9e2",27);
     }
     if(a.bars)a.bars.forEach((v,j)=>line(c,x-24+j*25,y+25,22,v));
-    label(c,a.recast||a.key,x,-11,15,a.on?mint:gold,75);
-    if(Math.abs(h.crosshair?.x-w/2-x*scale)<34*scale&&Math.abs(h.crosshair.y-height+8-y*scale)<31*scale){
+    frame(c,x-30,-26,60,21,8);
+    label(c,a.recast||a.key,x,-15,13,a.on?mint:gold,55);
+    if(Math.abs(h.crosshair?.x-w/2-x*scale)<34*scale&&Math.abs(h.crosshair.y-height+16-y*scale)<31*scale){
       panel(c,-219,-211,438,56,col);label(c,a.name,0,-194,16,col);text(c,a.desc,0,-172,13,"white",420);
     }
   }
@@ -459,7 +388,10 @@ function bar(c,h,w,height){
   }
   else if(s.shade)label(c,"SHADOWFORM   ·   "+s.shade.toFixed(1)+"s",0,-137,14,"#d1daff",455);
   else if(s.blood)label(c,"BLOOD AURA   ·   20% REDUCTION   ·   "+s.blood.toFixed(1)+"s",0,-137,14,"#58f5e9",455);
-  else if(s.bloodHits)label(c,"BLOOD AURA   ·   "+s.bloodHits+"/3 M1",0,-137,14,"#58f5e9",455);
+  else if(s.bloodHits){
+    label(c,"BLOOD  AURA",-41,-137,14,mint);
+    for(let i=0;i<3;i++)gem(c,39+22*i,-137,6,i<s.bloodHits);
+  }
   else if(f.look.key==="wraith"){
     const left=Math.max(0,s.deathless-(h.time-f.heroAt));
     const fury=s.fury||0;
@@ -480,37 +412,13 @@ function bar(c,h,w,height){
 }
 function header(c,h,w){
   if(h.lounge){
-    if(!inPractice(h.player.x,h.player.y))lobbyTitle(c,w);
+    if(!inPractice(h.player.x,h.player.y))nameplate(c,h,w,portrait,"LOBBY");
     if(h.player.drain>0)label(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",w/2,65,14,mint);
     return;
   }
-  const tiny=w<600, mid=w/2, tw=tiny?64:100, width=Math.min(158,(w-tw-14)/4);
-  const seconds=Math.max(0,Math.ceil(h.remaining||0)), urgent=!h.port&&!h.lounge&&seconds<=10;
-  const col=urgent||h.chase?hot:mint;
-  if(urgent&&!h.calm){ c.shadowColor=hot; c.shadowBlur=13+8*Math.sin(h.time*10); }
-  plaque(c,"clock",mid-tw/2-2,2,tw+4,49);c.shadowBlur=0;
-  text(c,h.port?(h.port.stage?"PvP":"RAID"):h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),mid,27,tiny?19:25,col);
-  h.rows.slice(0,4).forEach((r,i)=>{
-    const x=mid+(i%2?tw/2+3: -tw/2-width)-(i%2?-1:1)*Math.floor(i/2)*width;
-    const color=r.team==="red"?hot:r.team==="blue"?"#68bdff":r.isPlayer?mint:r.monster?hot:"#f5faff";
-    if(r.isPlayer){c.shadowColor=mint;c.shadowBlur=6}
-    plaque(c,"score",x,4,width-3,44);c.shadowBlur=0;
-    portrait(c,r,x+width*.16,tiny?19:25,Math.min(width*.216,tiny?23:33));
-    if(h.mode==="dm"&&h.phase==="play"&&h.player.nemeses?.includes(r.id)){
-      panel(c,x+3,39,width-9,15,"#fa5974","#681636");
-      text(c,"NEMESIS",x+width/2,47,10,"#fff",width-13);
-    }
-    const showLevel=!tiny&&!h.chase&&(h.lounge||h.mode==="dm"||h.mode==="dm2"||h.mode==="deck"||h.mode==="pit");
-    text(c,r.name,tiny?x+width/2:x+width*.56,tiny?36:showLevel?19:25,tiny?10:14,color,tiny?width-12:width*.52);
-    if(showLevel)text(c,r.level===15?"MAX · 15":"LV "+r.level,x+width*.56,34,10,gold);
-    text(c,r.monster?"☠":h.mode==="hill"||h.port?Math.floor(r.objective):h.mode==="ctf"?r.objective:r.frags,x+width-18,tiny?19:25,15,r.monster?hot:gold);
-    if(r.team && !h.lounge){
-      c.fillStyle=r.team==="blue"?"#429aff":hot;
-      c.fillRect(x+8,43,width-19,3);
-    }
-    c.fillStyle=h.linked?mint:hot;c.beginPath();c.arc(x+5,11,3,0,7);c.fill();
-    if(r.bounty&&!h.lounge&&!h.chase)text(c,"♛",x+27,10,16,gold);
-  });
+  const mid=w/2,seconds=Math.max(0,Math.ceil(h.remaining||0));
+  const mode=h.port?(h.port.stage?"PvP":"RAID"):h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+  nameplate(c,h,w,portrait,mode);
   if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&!h.chest&&!h.player.drain){
     const chapter=chapters[Math.min(3,Math.max(0,Math.floor((300-seconds)/75)))];
     panel(c,mid-84,56,168,22,chapter.light,"#071522e6");
@@ -623,6 +531,7 @@ function intro(c,h,w,height){
 // Open compass rose: stationary center, brass bezel and a red north needle.
 export function arenaHud(c,h,w,height){
   c.save();c.textAlign="center";c.textBaseline="middle";
+  if(h.loading){muster(c,h,w,height,portrait);c.restore();return}
   if(h.port?.locked){
     if(h.port.phase==="draft")draftHud(c,h,w,height,portrait);
     else phaseHud(c,h,w,height);

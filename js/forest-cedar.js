@@ -17,7 +17,8 @@ export function shoreFern(plant,x,y,z,width,short,flip){
 export function growCedar({foliage,glimmers,trees},peak,side,variant,scale,ledge=null){
   const [x,y,z]=peak;
   const [cell,span,aspect]=forms[variant];
-  const w=ledge?59*scale:span*scale,h=w*(ledge?1.09:aspect);
+  const h=ledge?60*scale:span*scale*aspect;
+  const w=h/(ledge||cell===0||cell===3?1.12:1.02);
   const flip=(side<0)!==(variant===4);
   const reach=Math.min(10,h*.21);
   const offset=side*(cell===0?-2:1);

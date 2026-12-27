@@ -112,7 +112,7 @@ async function reconstruct({src,size,cell}){
     const jobs={quarry:["flagstones","ashlar","cliff","moss"],dockyard:["timber","hull","sea","soil"],
       rigging:["trim"],windward:["foliage"]};
     for(const name of [...newArt,"old-growth","escarpment","headland"])jobs[name]=[name];
-    for(const name of ["ruin-rock","Dense_Moss","Forest_Detail","Mossy_Rock","Forest_Ground",
+    for(const name of ["tide-slate","tide-turf","tropical-trees","ruin-rock","Dense_Moss","Forest_Detail","Mossy_Rock","Forest_Ground",
                        "Black_Sand","Bent_Grass","Emerald_Cove","cut-slate","ruin-cut",
                        "Corsair_Slate","Corsair_Grass","Emerald_Palms","Emerald_Reef","Corsair_Foundry"])
       jobs[name]=[name];

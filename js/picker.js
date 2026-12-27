@@ -215,6 +215,8 @@ export function createShowcase(picker,lobby,calm,guide){
     // Rapid keyboard navigation should not compile every intermediate rig.
     const current=f;
     requestAnimationFrame(()=>{if(f===current)profiles[current.look.key].ready()});
+  },async prepareRoster(keys){
+    await Promise.all([...new Set(keys)].map(key=>profiles[key]?.ready()));
   },async prepareCrew(){
     release();
     await profiles[f.look.key].ready();

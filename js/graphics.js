@@ -32,7 +32,8 @@ export function graphics(game){
     forest??=game.prepareWorld().then(async()=>{
       if(world)game.drawForest=await world.prepareForest();
     }).catch(error=>console.warn("Using chart terrain",error)).finally(()=>{compiled=true});
-    if(layout)forest.then(()=>game.drawForest?.plan(layout));
+    if(layout)return forest.then(()=>game.drawForest?.plan(layout));
+    return forest;
   };
   game.maskKraken=(ctx,f)=>world?.kraken?.(ctx,f);
   let pitReady,pitDraw,preview;

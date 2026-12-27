@@ -4,7 +4,9 @@ in chart coordinates. The server and chart receive the same world units.
 from math import atan2, hypot, dist
 from random import uniform, shuffle, choice, random
 import heroes
-from navigation import Navigation
+import json
+from pathlib import Path
+from campaign_collision import Field
 from ship_layout import SHIP_PLANES, SHIP_BASES, CABIN_COVER
 
 SCALE=5.4
@@ -84,13 +86,13 @@ def barrier(x,y,w,h,kind=None):
     if kind=="cliff":CLIFFS.append(box)
     return box
 
-# The order fixes each spawn's identity, bounty and role across respawns.
+# Keep all 108 guard posts. Pairs split roles and trios screen one gunner.
 FORMATIONS={
-    "small":"swabbie captain swabbie raider gunner raider swabbie swabbie",
-    "elite":"gunner captain gunner raider swabbie raider swabbie raider swabbie",
-    "boss":"gunner warden gunner raider raider raider swabbie swabbie swabbie swabbie",
+    "small":"swabbie gunner "*4,
+    "elite":"swabbie gunner swabbie "*3,
+    "boss":"swabbie gunner "*3+"swabbie swabbie gunner gunner",
 }
-HEALTH={"swabbie":55,"raider":80,"gunner":64,"captain":144,"warden":360}
+HEALTH={"swabbie":55,"gunner":64}
 
 def inhabitants():
     for index,c in enumerate(CAMPS):
@@ -102,7 +104,7 @@ def inhabitants():
                 hp=HEALTH[role]
                 yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
                            guard=group["center"],rest_angle=group["facing"],
-                           respawn=55 if role=="warden" else c["respawn"],
+                           respawn=c["respawn"],
                            base=hp,hp=hp,cap=hp,a=group["facing"],wind=0,brine=0,next=0,phase=index+lane*2,
                            state="idle",spawn=0)
                 lane+=1
@@ -141,7 +143,7 @@ def camp(i,name,kind,center,sx,sy):
         post(294,back-34,False,pair)
         post(161,back-34,False,pair)
     elif kind=="elite":
-        # Three staggered trios along the outer wall, captain in the centre.
+        # Three staggered trios along the outer wall.
         trio=[(-12,6),(0,-12),(12,6)]
         middle=217 if sy<0 else 205
         spacing=42 if sy<0 else 44
@@ -149,7 +151,7 @@ def camp(i,name,kind,center,sx,sy):
         post(504,middle-spacing,True,trio)
         post(504,middle+spacing,True,trio)
     else:
-        # The admiral and escort guard the long wall. A pair covers each
+        # A mixed pair guards the long wall. A pair covers each
         # of the other two walls, leaving the middle of the clearing open.
         back=315 if sy<0 else 297
         post(274,back,False,[(-14,2),(14,-2)])
@@ -269,47 +271,22 @@ def dry(x,y):
     return inside(x,y,AREAS[0])
 
 
-# Restrict frequent movement checks to nearby solid footprints.
-def blocker_index(walls):
-    cells={}
-    for a,b,w,h in walls:
-        for x in range((a-20)//512,(a+w+20)//512+1):
-            for y in range((b-20)//512,(b+h+20)//512+1):
-                cells.setdefault((x,y),[]).append((a,b,w,h))
-    return cells
-
-forest_cells=blocker_index(WALLS)
-deck_cells=blocker_index(DECK_WALLS)
-
-def clear(x,y,cells):
-    return all((x-max(a,min(x,a+w)))**2+(y-max(b,min(y,b+h)))**2>=20**2
-        for a,b,w,h in cells.get((x//512,y//512),()))
-
-def walk(x,y):
-    return dry(x,y) and clear(x,y,forest_cells)
+# Generated from the rendering geometry by tools/bake_harbor_colliders.mjs.
+nav=Field(FOREST,json.loads(Path(__file__).with_name("harbor-colliders.json").read_text()))
+deck_nav=Field([(OX+x,OY+y) for x,y,_,_ in SHIP_PLANES],
+               [["cabin",OX+x,OY+y,OX+x+w,OY+y,OX+x+w,OY+y+h,OX+x,OY+y+h]
+                for x,y,w,h in CABIN_COVER]+[["statue",OX+x,OY+y,r] for x,y,r in SHIP_BASES],33)
+walk=nav.walk
+on_deck=deck_nav.walk
 
 def crosses_cliff(a,b):
-    # Even long blinks must pass through one of the two stair gates.
-    return any(segment_hits(a,b,box) for box in CLIFFS)
+    # Blinks can clear low cover, but cannot bypass the stair gates.
+    return bool(nav.sweep(a,b,.01,flying=True,coast=False))
 
-def segment_hits(a,b,box):
-    lo,hi=0,1
-    for start,end,edge,span in zip(a,b,box,box[2:]):
-        if start==end:
-            if not edge<=start<=edge+span:return False
-        else:
-            t=(edge-start)/(end-start)
-            u=(edge+span-start)/(end-start)
-            lo,hi=max(lo,min(t,u)),min(hi,max(t,u))
-            if lo>hi:return False
-    return True
+PORTAL_ZONES=[[(x+nx*d-ny*w,y+ny*d+nx*w) for d,w in (
+    (front,-width),(PORTAL_BACK,-width),(PORTAL_BACK,width),(front,width))]
+    for (x,y),(nx,ny),front,width in zip(RUNES,PORTAL_AXES,PORTAL_FRONT,PORTAL_HALF_WIDTH)]
 
-def on_deck(x,y):
-    return inside(x,y,DECK_AREA) and clear(x,y,deck_cells)
-
-nav=Navigation(walk)
-nav.step=44  # Fits the narrowest shortcuts around the campsite parapets.
-deck_nav=Navigation(on_deck)
 DECK_SPAWNS=[(OX+x,OY+y) for x,y in [(1550,-181),(3700,-181),(3700,1510),(1550,1510)]]
 # Harbor playtest rules. Durations are in seconds, distances in deck units.
 PVE_WINDOW=(60,180)
@@ -335,7 +312,7 @@ def layout():
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
-            arenaCover=ARENA_COVER,
+            arenaCover=ARENA_COVER,collision=[nav.data,deck_nav.data],portalZones=PORTAL_ZONES,
             links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
                        vault=VAULT,muster=MUSTER,respawn=RESPAWN))]

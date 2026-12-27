@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/dreadwake.css" />
   <link rel="stylesheet" href="css/crew.css" />
+  <link rel="stylesheet" href="css/social.css" />
 </head>
 <body>
   <output id="frame-meter" hidden aria-live="off"></output>
@@ -99,6 +100,15 @@
   <button id="outfit" hidden>Change Pirate</button>
   <button id="stats" hidden>🏆 Leaderboard</button>
   <button id="ready" hidden></button>
+  <button id="friends" hidden><kbd>P</kbd> Friends</button>
+  <dialog id="social" aria-labelledby="social-title">
+    <header><h2 id="social-title">Friends &amp; Party</h2><button id="social-close" aria-label="Close">×</button></header>
+    <section id="party-members"></section>
+    <form id="friend-add"><input aria-label="Player name" maxlength="32" required placeholder="Player name" autocomplete="off"><button>Add friend</button></form>
+    <div id="friend-feedback" role="status"></div>
+    <section id="friend-list"></section>
+    <section id="other-players"></section>
+  </dialog>
   <dialog id="modes" aria-labelledby="mode-title">
     <header><h2 id="mode-title">Start Game</h2><button aria-label="Close">×</button></header>
     <div>

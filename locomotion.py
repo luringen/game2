@@ -167,14 +167,19 @@ def advance(nav, magic, v, goal, crew, speed, dt, now, modifier):
     travel = min(d,travel)
     if v.get("blocked",0):
         heading = atan2(ay,ax)
-    for offset in (0, .49, -.49, .98, -.98, 1.36, -1.36, 1.55, -1.55):
+    # A returning guard may have to go around a neighbour already on its
+    # post. Allow lateral travel until it can resume making forward progress.
+    bypass = neighbours and v.get("state")=="return" and d>CREW["spacing"] and v.get("blocked",0)>=3
+    offsets=(0, .49, -.49, .98, -.98, 1.36, -1.36, 1.55, -1.55)
+    if bypass:offsets+= (1.8, -1.8, 2.12, -2.12)
+    for offset in offsets:
         a = heading + offset*side
         cx,cy = cos(a),sin(a)
         step = travel*modifier(cx,cy)
         nx,ny = x+cx*step,y+cy*step
         # Reject nearly tangential shuffles that only close a fraction
         # of a pixel. They otherwise alternate sides in a packed crowd.
-        if neighbours and (nx-u)**2+(ny-w)**2 >= (d-step*.11)**2:
+        if neighbours and not bypass and (nx-u)**2+(ny-w)**2 >= (d-step*.11)**2:
             continue
         if any(hypot(nx-bx,ny-by)<gap for bx,by,gap in neighbours):
             continue

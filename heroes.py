@@ -379,7 +379,7 @@ class Arena:
         for _ in range(ceil(length/7)):
             step=min(7,length)
             x,y=v["x"]+step*cos(a),v["y"]+step*sin(a)
-            if self.blocked(x,y,20) or (not self.practice and self.water(x,y,20)):
+            if (self.port and self.port.nav.sweep(pos(v),(x,y))) or self.blocked(x,y,20) or (not self.practice and self.water(x,y,20)):
                 if stun:v["stun_end"]=self.now+.57
                 break
             v.update(x=x,y=y)
