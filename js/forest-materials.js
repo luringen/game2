@@ -4,6 +4,7 @@ import {contactLight} from "./ship-shaders.js";
 import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
 import {tidalSurface} from "./tidal-surface.js";
+import {gateMaterials as gate} from "./harbor-shrines.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
 // gradients once. RG = tangent normal, B = cavity, A = wet moss coverage.
@@ -93,10 +94,10 @@ void main(){
       float t=time+float(gl_InstanceID)*1.79;
       float power=tide[gl_InstanceID];
       tideState=vec2(t,power);
-      if(kind==41){
+      if(kind==${gate.water}){
         float weight=max(0.,1.-dot(st,st));
         pos.y+=weight*(3.4*sin(t*1.8+st.y*6.+st.x*4.)-11.*power)*base.r;
-      }else if(kind==46){
+      }else if(kind==${gate.spray}){
         float age=fract(st.x+t*.37);
         pos.z+=age*117.;
         pos.y+=age*27.+13.*sin(st.x*14.+t);
@@ -133,16 +134,16 @@ void main(){
   vec3 normal=normalize(N),color=base;
   float ao=1.,rough=.72,metal=0.,lampGain=1.;
   vec3 emit=vec3(0.);
-  if(kind==41){
+  if(kind==${gate.water}){
     outColor=finishPBR(gateWater(uv,tideState.x,tideState.y));
     return;
-  }else if(kind==46){
+  }else if(kind==${gate.spray}){
     if(base.g<.08)discard;
     outColor=finishPBR(base*(.69+tideState.y));
     return;
-  }else if(kind==42){
+  }else if(kind==${gate.pool}){
     tideBasin(uv,tideState.x,tideState.y,color,emit,metal,rough,normal);
-  }else if(kind>=43){
+  }else if(kind==${gate.bronze}||kind==${gate.stone}||kind==${gate.glass}){
     if(dot(normal,eye)<0.)normal=-normal;
     vec2 p=abs(normal.z)>.65?pos.xy:vec2(abs(normal.x)>.7?pos.y:pos.x,-pos.z);
     vec4 wear=texture(causeway,vec3(p/576.,0.));
@@ -150,11 +151,11 @@ void main(){
     color*=.49+1.12*wear.g+.19*veins.b;
     normal=normalize(normal+vec3(veins.rg-.5,0.)*.29);
     rough=.83;
-    if(kind==43){
+    if(kind==${gate.bronze}){
       rough=.52;metal=.59;
       color=mix(color,vec3(.16,.29,.26),.45*smoothstep(.59,.87,veins.a));
       emit=color*vec3(.125,.098,.064);
-    }else if(kind==45){
+    }else if(kind==${gate.glass}){
       emit=vec3(.015,.72,.69)*(.71+.12*sin(tideState.x*1.34)+tideState.y);
     }else{
       color*=.89+.31*(veins.a-.4);

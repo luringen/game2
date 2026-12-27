@@ -1,6 +1,4 @@
-import {paint} from "./harbor-sprites.js";
-
-const {sin,cos,PI}=Math;
+const {sin,cos}=Math;
 // A repeating field of broken, fine capillary highlights. The two
 // surface layers drift independently in world space.
 function wavelet(){
@@ -23,42 +21,9 @@ function wavelet(){
   return tile;
 }
 
-function plunge(c,x,y,w,t,pool){
-  const scale=w/50;
-  c.save();c.translate(x,y);c.scale(scale,scale);
-  pool(c,0,-3,24,10,"#6afaff80");
-  c.lineCap="round";
-  const water=new Path2D(),spray=new Path2D();
-  for(let i=0;i<33;i++){
-    const u=(t*(.86+.069*(i%9))+i*.618)%1;
-    const dx=sin(i*79)*5;
-    const drop=-28+23*u*u;
-    const a=dx+1.6*cos(i)*u;
-    water.moveTo(a,drop);
-    water.lineTo(a-.25,drop+(2+3*u)*sin(PI*u));
-    const b=dx*(1+u*1.7),v=-2-(4+(i%6))*sin(PI*u);
-    spray.moveTo(b,v);spray.lineTo(b+.12,v+.7);
-  }
-  c.strokeStyle="#b9efffab";c.lineWidth=.4;c.stroke(water);
-  c.strokeStyle="#e3ffffce";c.lineWidth=.58;c.stroke(spray);
-  for(let i=0;i<4;i++){
-    const u=(t*.46+i*.25)%1;
-    const r=6+u*20;
-    c.globalAlpha=.58*sin(PI*u);
-    c.beginPath();
-    for(let n=0;n<35;n++){
-      const a=.1+n*.086;
-      const d=r+.6*sin(12*a+t*3)+.21*cos(26*a);
-      c.lineTo(d*cos(a),-2+d*.34*sin(a));
-    }
-    c.lineWidth=.64-u*.38;c.stroke();
-  }
-  c.restore();
-}
-
 let ripples;
 
-export function outerTide(c,s,t,l,u,w,h,visible,pool){
+export function outerTide(c,s,t,l,u,w,h,visible){
   c.fillStyle="#031528";c.fillRect(l,u,w,h);
   if(l>132&&u>132&&l+w<s.width-132&&u+h<s.height-132)return;
   ripples??=wavelet();
@@ -102,12 +67,4 @@ export function outerTide(c,s,t,l,u,w,h,visible,pool){
     }
   }
   c.restore();
-}
-
-export function waterfalls(c,s,t,visible,pool){
-  for(const [x,y,w] of s.falls){
-    if(!visible(x,y,w))continue;
-    paint(c,"moongrove",5,x,y,w,w*.93,x>s.center[0]);
-    plunge(c,x,y-2,w,t+x,pool);
-  }
 }

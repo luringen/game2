@@ -179,10 +179,9 @@ export function loadScenery(){
     loadTidebound(fallback).then(ok=>ok||fallback())
   ]).then(()=>{
     atlas.flags=[[.73,.02,1.18],[0,.86,.54],[1.26,.08,.04],[.04,.42,1.26]].map(watchFlag);
-    // Keep the carved statues and falls. Replace violet blooms on these
-    // two pieces only, leaving water, team colours and portals intact.
-    for(const i of [4,5]){
-      const source=atlas.moongrove[i];
+    // Recolour violet blooms on the carved guardian only.
+    {
+      const source=atlas.moongrove[4];
       const tile=document.createElement("canvas");
       tile.width=source[3];tile.height=source[4];
       const ink=tile.getContext("2d");
@@ -195,7 +194,7 @@ export function loadScenery(){
         }
       }
       ink.putImageData(pixels,0,0);
-      atlas.moongrove[i]=[tile,0,0,tile.width,tile.height];
+      atlas.moongrove[4]=[tile,0,0,tile.width,tile.height];
     }
     wash("cursed-isle",[3,4,5]);
     wash("isle-crags",[0,1,2,3,4,5]);

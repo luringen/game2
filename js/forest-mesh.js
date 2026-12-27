@@ -375,8 +375,7 @@ export function forestMesh(layout){
       section(pose[0]/S,pose[1]/S,62,107,()=>dressGate(pose));
     }
     seed=864896004; // Keep the coastline independent of the four gate gardens.
-    // Close the shelf along the outer shore. Keep the low seaward face
-    // clear of the waterfalls and the portal approaches.
+    // Close the shelf along the outer shore, keeping portal approaches clear.
     const rim=layout[0][0];
     let lastX=-100,lastY=-100;
     for(let i=0;i<rim.length;i++){
@@ -397,7 +396,7 @@ export function forestMesh(layout){
             shelf(px+dy/d*6+5,py-dx/d*5,9,10,-1,4.7,false,brine);
           }
           const u=Math.abs(x-cx),v=Math.abs(y-cy);
-          // No trees behind portal arches, corner flags, waterfalls or
+          // No trees behind portal arches, corner flags or
           // camp walls. The near shore uses low grass for visibility.
           const clear=u<136||v<105||u>408&&v>399||y>cy+480||
             u>524&&(v<308||Math.abs(v-355)<41)||v>495&&u>144&&u<340;

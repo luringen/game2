@@ -2,7 +2,7 @@ import {paint,packed,surface,castShadow,watchBanner} from "./harbor-sprites.js";
 import {chartGate,gateFrame} from "./harbor-shrines.js";
 import {nightAir,keyLight} from "./harbor-light.js";
 import {drawReeds,festoon} from "./harbor-fringe.js";
-import {outerTide,waterfalls} from "./harbor-water.js";
+import {outerTide} from "./harbor-water.js";
 import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
 import {terrainPlan,paintZones} from "./forest-paths.js";
 
@@ -67,7 +67,7 @@ function plan(layout){
   const debris=[],lights=[],objects=[],foam=[];
   const place=(id,x,y,w,h,atlas="cursed-isle",flip=rand()>.5)=>objects.push([x,y,w,h,id,flip,atlas]);
   const bush=(x,y,w,h)=>place(3+Math.abs(Math.floor(x*19+y*13))%4,x,y,w,h,"greenwake");
-  const ropes=[],reeds=[],falls=[],walls=[];
+  const ropes=[],reeds=[],walls=[];
   const lanes=[];
   for(const route of world.routes){
     const road=route.map(chart);
@@ -106,16 +106,8 @@ function plan(layout){
     }
   }
   for(const sx of [-1,1]){
-    for(const sy of [-1,1]){
-      const x=cx+sx*437,y=cy+sy*568;
-      if(sy<0)falls.push([x+sx*29,y-2,72]);
-      else{
-        falls.push([cx+sx*373,y+37,87]);
-        place(4,cx+sx*276,cy+636,103,92,"isle-crags",sx<0);
-        ropes.push([cx+sx*244,cy+603,101]);
-      }
-      falls.push([cx+sx*589,cy+sy*355+18,61]);
-    }
+    place(4,cx+sx*276,cy+636,103,92,"isle-crags",sx<0);
+    ropes.push([cx+sx*244,cy+603,101]);
   }
   function beacon(x,y,blue=false){
     place(8,x,y,blue?23:13,blue?30:24,blue?"cursed-isle":"corsairs");
@@ -239,7 +231,7 @@ function plan(layout){
       tussocks.push([u,v,6+rand()*8,3+rand()*4,i%2?0:2,rand()*3]);
     }
   }
-  const scene={shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,falls,
+  const scene={shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,
     center,tiles:new Map(),S,width:width/S,height:height/S};
   scene.pathsPlan=terrainPlan(scene);
   // Give the temporary chart and the permanent 2D fallback the same banks.
@@ -551,9 +543,8 @@ export function forestChart(layout){
       s.chart=chart;
     }
     c.imageSmoothingQuality="medium";
-    outerTide(c,s,0,0,0,s.width,s.height,all,pool);
+    outerTide(c,s,0,0,0,s.width,s.height,all);
     terrain(c,s,all);
-    waterfalls(c,s,0,all,pool);
     effects(c,s,0,all);
   }
   return s.chart;
@@ -602,14 +593,13 @@ export function harborTerrain(c,g,left,top,w,h){
   const wide=r-l>570||b-t>420||g.port.phase==="tour";
   c.save();
   c.translate(cx*(1-factor),cy*(1-factor));c.scale(unit,unit);
-  outerTide(c,s,time,l,t,r-l,b-t,visible,pool);
+  outerTide(c,s,time,l,t,r-l,b-t,visible);
   const relief=s.ready&&g.port.phase==="islands"&&g.drawForest?.(c,g,s,l,t,r-l,b-t,forestBase);
   s.activeLights=relief?s.meshLights:s.lights;
   if(!relief){
     if(s.preview&&s.ready&&!baking)s.refresh(c);
     staticLand(c,s,l,t,r,b,wide,g);
   }
-  waterfalls(c,s,time,visible,pool);
   effects(c,s,time,visible,g,relief);
   c.restore();
   if(reveal>0){

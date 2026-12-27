@@ -3,7 +3,10 @@ import {buildQuay,RISE} from "./quay-geometry.js";
 // The gate is built once, with +Y towards the playable side. All four
 // copies use the same local coordinates, including the water and its UVs.
 const {sin,cos,PI}=Math,tau=2*PI;
-const stone=44,bronze=43,water=41,pool=42,glass=45,spray=46;
+// Keep the gate separate from the grove atlas (30 + layer), including
+// barrels, carved guardians and wrecks. Mesh, chart and GLSL share IDs.
+export const gateMaterials=Object.freeze({water:50,pool:51,bronze:52,stone:53,glass:54,spray:55});
+const {stone,bronze,water,pool,glass,spray}=gateMaterials;
 const rim=0xb3945c,patina=0x8c724d;
 export function gateFrame(world,i){
   const [x,y]=world.runes[i],dx=world.objective[0]-x,dy=world.objective[1]-y;
@@ -161,7 +164,7 @@ export function chartGate(ctx,x,y,i){
   const v=chart.vertices,c=cos(i*PI/2),s=sin(i*PI/2),faces=[];
   for(let k=0;k<v.length;k+=52){
     const type=v[k+11];
-    if(type===46)continue;
+    if(type===spray)continue;
     const points=[];
     let depth=0;
     for(let j=k;j<k+52;j+=13){
@@ -169,8 +172,8 @@ export function chartGate(ctx,x,y,i){
       points.push([c*v[j]-s*v[j+1],f-RISE*v[j+2]]);
       depth+=f*RISE+v[j+2];
     }
-    const tone=type===41?"#119898":type===42?"#1a4748":type===45?"#48e6dc":
-      "rgb("+[8,9,10].map(b=>Math.floor(v[k+b]*(type===43?200:136)))+")";
+    const tone=type===water?"#119898":type===pool?"#1a4748":type===glass?"#48e6dc":
+      "rgb("+[8,9,10].map(b=>Math.floor(v[k+b]*(type===bronze?200:136)))+")";
     faces.push({depth,points,tone});
   }
   ctx.save();ctx.translate(x,y);
