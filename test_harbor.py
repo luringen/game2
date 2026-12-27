@@ -251,16 +251,19 @@ class PortTest(unittest.TestCase):
             self.assertEqual(server.position(p),origin)
             p.update(stun_end=0)
             life=p.get("life",0)
-            self.act(p,"portal")
+            self.game.interact(p,dict(action="portal",life=life,voyage=self.game.revision),self.now)
             target=harbor.RUNES[(i+2)%4]
             self.assertEqual(server.position(p),target)
             self.assertTrue(self.game.walk(*target))
             self.assertEqual((p["hp"],p["wallet"],p["safe"]),(73,35,0))
-            self.act(p,"portal")
+            self.game.interact(p,dict(action="portal",life=life,voyage=self.game.revision),self.now)
+            self.assertEqual(server.position(p),target)
             self.now+=.1
             asyncio.run(server.on_state(self.room,p,dict(x=origin[0],y=origin[1],life=life,voyage=self.game.revision)))
             self.assertEqual(server.position(p),target)
-            self.now+=harbor.PORTAL_WAIT
+            self.game.interact(p,dict(action="portal",life=life+1,voyage=self.game.revision),self.now)
+            self.assertEqual(server.position(p),origin)
+            self.assertEqual(p["life"],life+2)
         self.board()
         origin=server.position(p)
         self.act(p,"portal")
@@ -270,8 +273,9 @@ class PortTest(unittest.TestCase):
         p=self.a
         for i,(dx,dy) in enumerate(((0,-1),(1,0),(0,1),(-1,0))):
             x,y=harbor.RUNES[i]
-            for start,end in ((44,64),(136,114)):
-                self.now+=harbor.PORTAL_WAIT+.1
+            approach=(44,64) if i==0 else (4,15)
+            for start,end in (approach,(136,114)):
+                self.now+=.1
                 p.update(x=x+start*dx,y=y+start*dy,last_state=self.now-.1,travel=66)
                 life=p.get("life",0)
                 msg=dict(x=x+end*dx,y=y+end*dy,life=life,voyage=self.game.revision,seq=13)
@@ -282,22 +286,55 @@ class PortTest(unittest.TestCase):
                 self.now+=.1
                 asyncio.run(server.on_state(self.room,p,msg))
                 self.assertEqual(server.position(p),target)
-                self.now+=harbor.PORTAL_WAIT
                 asyncio.run(server.on_state(self.room,p,dict(msg,x=target[0],y=target[1],life=life+1)))
                 self.assertEqual(p["life"],life+1)
 
+    def test_south_portal_immediate_return(self):
+        x,y=harbor.RUNES[2]
+        self.assertIsNone(harbor.portal_crossing((x,y-50),(x,y+5)))
+        self.assertEqual(harbor.portal_crossing((x,y),(x,y+12)),2)
+        self.assertIsNone(harbor.portal_crossing((x+135,y),(x+135,y+12)))
+        p=self.a
+        p.update(x=harbor.RUNES[0][0],y=harbor.RUNES[0][1])
+        self.act(p,"portal")
+        self.assertEqual(server.position(p),(x,y))
+        p.update(last_state=self.now,travel=0)
+        self.now+=.05
+        msg=dict(x=x,y=y+12,life=p["life"],voyage=self.game.revision,seq=1)
+        asyncio.run(server.on_state(self.room,p,msg))
+        self.assertEqual(server.position(p),harbor.RUNES[0])
+        ship=next(s for s in self.game.snapshot(self.now)["ships"] if s["id"]==p["id"])
+        self.assertEqual(ship["portalLife"],p["life"])
+        self.assertNotIn("portal",ship)
+
     def test_portal_approach_and_limits(self):
         x,y=harbor.RUNES[3]
-        self.assertIsNone(harbor.portal_crossing((x+44,y),(x-34,y)))
-        self.assertIsNone(harbor.portal_crossing((x-25,y+120),(x-80,y+120)))
+        self.assertIsNone(harbor.portal_crossing((x+44,y),(x-8,y)))
+        self.assertIsNone(harbor.portal_crossing((x-25,y+140),(x-80,y+140)))
         self.assertEqual(harbor.portal_crossing((x,y),(x-165,y)),3)
         p=self.a
-        for key in ("portal_until","stun_end","dash_end","hook_until","root"):
+        for key in ("stun_end","dash_end","hook_until","root"):
             p.update(x=x-67,y=y)
             p[key]=self.now+1
-            self.game.cross_portal(p,self.now,previous=(x-42,y))
+            self.game.cross_portal(p,self.now,previous=(x,y))
             self.assertEqual(server.position(p),(x-67,y),key)
             p[key]=0
+
+    def test_wide_portal_entry(self):
+        x,y=harbor.RUNES[0]
+        self.assertIsNone(harbor.portal_crossing((x,y),(x,y-50)))
+        self.assertIsNone(harbor.portal_crossing((x+120,y),(x+120,y-70)))
+        for i in (1,2,3):
+            x,y=harbor.RUNES[i]
+            nx,ny=harbor.PORTAL_AXES[i]
+            def at(depth,side):
+                return x+depth*nx+side*ny,y+depth*ny-side*nx
+            for sign in (-1,1):
+                with self.subTest(portal=i,side=sign):
+                    self.assertEqual(harbor.portal_crossing(at(0,120*sign),at(12,120*sign)),i)
+                    self.assertEqual(harbor.portal_crossing(at(0,148*sign),at(35,118*sign)),i)
+                    self.assertIsNone(harbor.portal_crossing(at(0,140*sign),at(80,140*sign)))
+                    self.assertIsNone(harbor.portal_crossing(at(0,0),at(-80,0)))
 
     def test_simultaneous_portal_landings(self):
         landings=[]
@@ -306,6 +343,8 @@ class PortTest(unittest.TestCase):
             self.act(player,"portal")
             point=server.position(player)
             self.assertLess(dist(point,harbor.RUNES[2]),harbor.PORTAL_REACH)
+            self.assertLessEqual(point[1],harbor.RUNES[2][1])
+            self.assertIsNone(harbor.portal_crossing(point,(point[0],point[1]-100)))
             self.assertTrue(all(dist(point,other)>=2*server.RADIUS for other in landings))
             landings.append(point)
 

@@ -88,7 +88,7 @@ export function harborKey(g,key){
   if(key!=="KeyF")return false;
   const action=p.phase==="prize"?"claim":
     p.phase==="islands"&&g.player&&nearPortal(g.layout[7],g.player)>=0?"portal":"bank";
-  g.net.send({t:"harbor",action,voyage:p.revision});
+  g.net.send({t:"harbor",action,voyage:p.revision,life:g.player?.life});
   return true;
 }
 
@@ -108,7 +108,7 @@ export function harborClick(g,x,y){
     return true;
   }
   const pos=g.screenToWorld(x,y),rules=g.layout[7].rules;
-  const send=(action,item)=>g.net.send({t:"harbor",action,item,voyage:p.revision});
+  const send=(action,item)=>g.net.send({t:"harbor",action,item,voyage:p.revision,life:f.life});
   if(p.phase==="prize"){
     if(p.champion===g.netId&&(distance(pos,...rules.vault)<190||
         (Math.abs(x-g.cssW/2)<185&&Math.abs(y-g.cssH*.75)<28)))send("claim");
@@ -405,9 +405,7 @@ export function phaseHud(c,h,w,height){
     }
     const rune=p.phase==="islands"&&!f.down?nearPortal(world,f):-1;
     if(rune>=0){
-      const wait=Math.max(0,home.portal-(performance.now()-p.received)/1000);
-      hint(wait?"Portal ready in "+wait.toFixed(1)+" s":"Walk through  →  "+directions[world.links[rune]],
-           rune%2?"#dfbaff":ice,85);
+      hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,85);
     }else if(p.phase==="last"){
       const line=f.down?"Eliminated   ·   Spectating":seconds?"Last pirate standing   ·   Curse in "+seconds:"The curse drains your life";
       hint(line,"#ffd5ba",83);

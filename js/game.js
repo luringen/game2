@@ -2102,7 +2102,7 @@ export class Game {
       }
       f.rating=p.rating;
       const portalHop=msg.match?.port?.phase==="islands"&&f.life!==p.life&&
-        msg.match.port.ships.some(s=>s.id===p.id&&s.portal>0);
+        msg.match.port.ships.some(s=>s.id===p.id&&s.portalLife===p.life);
       if(crossing||(msg.match?.port&&f.life!==p.life)){
         if(portalHop){
           wakeGates(this.layout,p.x,p.y,this.time);

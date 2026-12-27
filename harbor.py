@@ -52,25 +52,28 @@ PORTAL_AXES=((0,-1),(1,0),(0,1),(-1,0))
 RUNES=[offset(508*dx,508*dy) for dx,dy in PORTAL_AXES]
 LINKS=(2,3,0,1)
 PORTAL_REACH=165
-PORTAL_WAIT=1.5
-# Chart bounds of the water curtain in harbor-shrines.js, measured from
-# the centre of the landing pad towards the sea. Leave the pad walkable.
-PORTAL_FRONT=10*SCALE
+# Distances from pad centre towards the sea. The three edge-on arches
+# catch the player's feet near centre, allowing for their body radius.
+PORTAL_FRONT=(10*SCALE,2*SCALE,2*SCALE,2*SCALE)
 PORTAL_BACK=23*SCALE
-PORTAL_HALF_WIDTH=20*SCALE
+PORTAL_HALF_WIDTH=(20*SCALE,24*SCALE,24*SCALE,24*SCALE)
 
 def portal_crossing(start,end):
-    """Sweep accepted movement through either face, even between packets."""
+    """Sweep accepted movement across the opening, even between packets."""
     for i,((x,y),(nx,ny)) in enumerate(zip(RUNES,PORTAL_AXES)):
         a=(start[0]-x)*nx+(start[1]-y)*ny
         b=(end[0]-x)*nx+(end[1]-y)*ny
-        if a<PORTAL_FRONT<=b:edge=PORTAL_FRONT
-        elif a>PORTAL_BACK>=b:edge=PORTAL_BACK
-        else:continue
-        t=(edge-a)/(b-a)
-        dx=start[0]+(end[0]-start[0])*t-x
-        dy=start[1]+(end[1]-start[1])*t-y
-        if abs(dx*ny-dy*nx)<=PORTAL_HALF_WIDTH:return i
+        front,width=PORTAL_FRONT[i],PORTAL_HALF_WIDTH[i]
+        if max(a,b)<front or min(a,b)>PORTAL_BACK:continue
+        u=(start[0]-x)*ny-(start[1]-y)*nx
+        v=(end[0]-x)*ny-(end[1]-y)*nx
+        if a<front<=b or a>PORTAL_BACK>=b:
+            edge=front if a<front else PORTAL_BACK
+            if abs(u+(v-u)*(edge-a)/(b-a))<=width:return i
+        # A diagonal approach can miss the front then enter from the side.
+        if i!=0 and (u < -width <= v or u > width >= v):
+            edge=-width if u<0 else width
+            if front<=a+(b-a)*(edge-u)/(v-u)<=PORTAL_BACK:return i
 
 def barrier(x,y,w,h,kind=None):
     a,b=point(x-w/2,y-h/2)
@@ -489,7 +492,7 @@ class Harbor:
         p.update(quick_until=0,respawn_at=now+RESPAWN)
 
     def cross_portal(self,p,now,previous=None):
-        if self.phase!="islands" or self.finished or not p["alive"] or p.get("portal_until",0)>now:return
+        if self.phase!="islands" or self.finished or not p["alive"]:return
         origin=p["x"],p["y"]
         if previous is None:
             source=next((i for i,pt in enumerate(RUNES) if dist(origin,pt)<=PORTAL_REACH),None)
@@ -500,13 +503,15 @@ class Harbor:
                 or p.get("hook_until",0)>now or p.get("dash_end",0)>now
                 or p.get("pull") or p.get("dive") or heroes.channeling(p,now)
                 or p.get("veil_action") or heroes.disoriented(p,now) or heroes.flying(p,now)):return
-        tx,ty=RUNES[LINKS[source]]
+        destination=LINKS[source]
+        tx,ty=RUNES[destination]
+        nx,ny=PORTAL_AXES[destination]
         battle=self.room["battle"]
         if battle.magic.crossed(origin,RUNES[source],19):return
-        # Two clients pushed out of an identical landing point would keep
-        # correcting each other. Reserve a clear place on the receiving pad.
-        for dx,dy in ((0,0),(-60,0),(60,0),(0,60),(0,-60)):
-            target=tx+dx,ty+dy
+        # Reserve a separate spot for each arrival, always on the island
+        # side of the trigger so walking away never sends the player back.
+        for side,inward in ((0,0),(-60,0),(60,0),(0,60),(-60,60),(60,60)):
+            target=tx+side*ny-inward*nx,ty-side*nx-inward*ny
             if not battle.valid_gate(*target):continue
             if any(q is not p and q["alive"] and dist((q["x"],q["y"]),target)<2*battle.api.RADIUS
                    for q in self.players.values()):continue
@@ -514,8 +519,9 @@ class Harbor:
         else:return
         # A new movement generation discards in-flight coordinates from the
         # old shore. Do not revive, clear debuffs or move the other clients.
+        life=p.get("life",0)+1
         p.update(x=target[0],y=target[1],last_pos=target,travel=0,state_ack=0,
-                 life=p.get("life",0)+1,portal_until=now+PORTAL_WAIT,rope=None)
+                 life=life,portal_life=life,rope=None)
         battle.previous_targets.pop(p["id"],None)
 
     def interact(self,p,msg,now):
@@ -528,7 +534,10 @@ class Harbor:
             return
         if self.locked or p.get("stun_end",0)>now or p.get("root",0)>now:return
         pos=(p["x"],p["y"])
-        if action=="portal":return self.cross_portal(p,now)
+        if action=="portal":
+            # A click sent before an automatic crossing belongs to the old shore.
+            if "life" not in msg or msg["life"]==p.get("life",0):self.cross_portal(p,now)
+            return
         if action=="bank" and self.phase=="islands":
             cx,cy=BASES[p["port"]]["chest"]
             if dist(pos,(cx,cy))>BANK_REACH:return
@@ -625,7 +634,7 @@ class Harbor:
                   locked=self.locked,champion=self.champion,
                   drops=[v for deck,end,v in self.loot.values() if deck==self.boarded and end>now],
                   ships=[dict(id=p["id"],port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
-                              portal=round(max(0,p.get("portal_until",0)-now),2),
+                              portalLife=p.get("portal_life"),
                               shore=self.ashore.get(p["id"]) if self.phase=="return" else None)
                          for p in self.players.values()])
         if self.phase=="draft":
