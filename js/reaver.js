@@ -1,4 +1,5 @@
 import {link} from "./captain-pass.js";
+import {headZ,headWidth,headDepth,headHeight,neck} from "./warhammer.js";
 
 // Two histories per fighter, each with sixteen heel/tip pairs in camera
 // space. A cast can end or be interrupted without connecting separate cuts.
@@ -31,7 +32,7 @@ export function sampleEdges(history,f,m,a,t){
   for(let hand=0;hand<(hammer?1:2);hand++){
     const j=pose.length-(hammer?48:32)+16*hand,k=hand*stride;
     for(let i=0;i<2;i++){
-      const v=hammer?(i?1.19:.704):i?.83:spin?.43:.15;
+      const v=hammer?(i?headZ(1.19):.704):i?.83:spin?.43:.15;
       const x=pose[j+12]+pose[j+8]*v,y=pose[j+13]+pose[j+9]*v,z=pose[j+14]+pose[j+10]*v;
       const depth=-d*x-s*y;
       data[k+i*4]=s*x-d*y;
@@ -61,6 +62,9 @@ uniform vec4 sweep;
 out vec3 uv;
 out float gain;
 flat out float ribbon;
+vec3 headPoint(vec3 p){
+  return vec3(p.x*${headWidth},p.y*${headDepth},${neck}+(p.z-${neck})*${headHeight});
+}
 void main(){
   float x=float(gl_VertexID%2)*2.-1., u=float(gl_VertexID/2)/48.;
   float layer=float(gl_InstanceID%3);
@@ -71,7 +75,7 @@ void main(){
   float width=(layer==0.?.17:.067)+.065*charge.y;
   vec3 local=vec3(radius*vec2(1.8*cos(twist),sin(twist)),h);
   mat4 socket=joints[${bodyJoints}];
-  vec3 p=(socket*vec4(local,1.)).xyz;
+  vec3 p=(socket*vec4(headPoint(local),1.)).xyz;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   mat3 cam=transpose(mat3(side,.875*vec3(0,0,1)-.484*forward,.484*vec3(0,0,1)+.875*forward));
   vec3 q=cam*p, axis=cam*socket[2].xyz;
@@ -90,7 +94,7 @@ void main(){
       q=cam*(joint+vec3(.132*cos(spin),.132*sin(spin),.043*phase));
     }else{
       vec3 off=vec3(.32*cos(seed*8.),.128*sin(seed*8.),.94+phase*.28);
-      q=cam*(socket*vec4(off,1.)).xyz;
+      q=cam*(socket*vec4(headPoint(off),1.)).xyz;
     }
     vec2 st=vec2(x,float(gl_VertexID/2)*2.-1.);
     q.xy+=vec2(.019,.032)*st*z;
@@ -124,7 +128,7 @@ void main(){
     float flicker=sin(floor(cycle*22.)*5.77+floor(u*13.)*12.971);
     vec3 bolt=vec3(mix(-.29,.29,u),gl_InstanceID==3?.115:-.115,
       .95+.171*cos(cycle*2.21)+sin(u*3.14159)*(.053*flicker+.055*sin(u*19.+cycle)));
-    q=cam*(socket*vec4(bolt,1.)).xyz;
+    q=cam*(socket*vec4(headPoint(bolt),1.)).xyz;
     vec2 dir=(cam*socket[0].xyz).xy;
     q.xy+=x*.023*vec2(dir.y,-dir.x)/max(.25,length(dir));
     gain=sin(3.14159*u)*(1.-smoothstep(.0,.24+.19*charge.y,fract(cycle)));

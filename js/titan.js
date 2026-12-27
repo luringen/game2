@@ -1,6 +1,7 @@
 import {blend,closeLoop,worldPose,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 import {reaverMotion} from "./warlord.js";
 import {cuts,hammerArc,sampleTrack} from "./titan-combo.js";
+import {headCenter,headZ,headWidth,headDepth} from "./warhammer.js";
 
 const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>clamp(v)**2*(3-2*clamp(v));
@@ -523,9 +524,13 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
         axis=direction(heading,pitch);
         edge=add(cross(axis,side).map(x=>-x*Math.cos(roll)),side,Math.sin(roll));
         handle=grip(world,limbs,add(desired,axis,slide),axis,front,slide);
-        const bottom=handle[2]+1.12*axis[2]-.34*Math.abs(edge[2])-.108*Math.abs(Math.sin(roll));
-        if(bottom>=-.947||pitch>=0)break;
-        pitch+=(-.944-bottom)/(1.08+slide);
+        // The wider cheek may still touch the floor just past horizontal.
+        // On the upswing the nearest corner is at the base of the head.
+        const corner=axis[2]<0?headZ(1.12):headZ(.75);
+        const bottom=handle[2]+corner*axis[2]-.34*headWidth*Math.abs(edge[2])
+                     -.108*headDepth*Math.abs(Math.sin(roll));
+        if(bottom>=-.947)break;
+        pitch+=(-.944-bottom)/(headZ(1.08)+slide);
       }
       if(draw<1){
         // Swing clear of the right shoulder and keep the socket orthonormal.
@@ -537,7 +542,7 @@ export function titanRig(anchors,{parents,offsets,clips},dualBlades=false){
       }
     }
     storeWeapon(pose,count,{handle,axis,edge});
-    let socket=add(handle,axis,.95);
+    let socket=add(handle,axis,headCenter);
     for(const [i,l] of limbs.entries()){
       if(draw>0&&draw<1){
         const {arm,fore,hand,upperBind,lowerBind}=l;

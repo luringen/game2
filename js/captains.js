@@ -10,6 +10,7 @@ import {tempestForm} from "./tempest-forms.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {hammerCharge} from "./reaver.js";
 import {ghostTeal} from "./ghost-teal.js";
+import {shapeHammer} from "./warhammer.js";
 import {inkGlow} from "./warlord.js";
 import {showSwordSockets} from "./titan.js";
 import {linkAsync,portraitPass} from "./captain-pass.js";
@@ -478,8 +479,9 @@ export async function makeCaptain(hero,game){
       return texture;
     }));
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
-    const index=bytes(part.indices);
-    for(const [type,raw] of [[gl.ARRAY_BUFFER,bytes(part.vertices)],[gl.ELEMENT_ARRAY_BUFFER,index]]){
+    const index=bytes(part.indices),vertices=bytes(part.vertices);
+    if(part.name==="ghoststep-weapon")shapeHammer(vertices);
+    for(const [type,raw] of [[gl.ARRAY_BUFFER,vertices],[gl.ELEMENT_ARRAY_BUFFER,index]]){
       gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,raw,gl.STATIC_DRAW);
     }
     function attr(i,n,type,unit,offset){

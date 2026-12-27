@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
 import {sampleEdges} from "../js/reaver.js";
+import {shapeHammer,headCenter,neck} from "../js/warhammer.js";
 import {beginReaverCast,reaverMotion} from "../js/warlord.js";
 import {animateCrew,floorFX} from "../js/lighting.js";
 import {handSockets,trackHands} from "../js/fire-gauntlets.js";
@@ -112,6 +113,21 @@ for(const [hero,profile] of Object.entries(profiles)){
     continue;
   }
   if(profile.warlord){
+    const raw=Buffer.from(parts[1].vertices,"base64"),hammer=Buffer.from(raw);
+    shapeHammer(hammer);
+    const head=[];
+    let oldWidth=0,width=0;
+    for(let i=0;i<raw.length;i+=24){
+      if(raw.readInt16LE(i+4)/16384<neck){
+        assert.ok(raw.subarray(i,i+24).equals(hammer.subarray(i,i+24)));
+        continue;
+      }
+      head.push([0,2,4].map(k=>hammer.readInt16LE(i+k)/16384));
+      oldWidth=Math.max(oldWidth,raw.readInt16LE(i));
+      width=Math.max(width,hammer.readInt16LE(i));
+      assert.ok(raw.subarray(i+9,i+24).equals(hammer.subarray(i+9,i+24)));
+    }
+    assert.ok(Math.abs(width/oldWidth-1.30)<.001);
     for(const swing of [0,1,2,3]){
       const t=swing===3?.34:.18;
       const f={riftCast:{slot:"a",swing,time:0,duration:t}};
@@ -132,6 +148,11 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(m.pose.every(Number.isFinite));
         assert.equal(m.bladeDraw,0);
         if(j>=9&&j<=240)assert.equal(m.draw,1);
+        if(i===0&&j%3===0){
+          const p=m.pose,k=joints*16;
+          for(const [x,y,z] of head)
+            assert.ok(p[k+14]+p[k+2]*x+p[k+6]*y+p[k+10]*z>=-.955,"combo above deck");
+        }
         if([18,42,102].includes(k)&&j<240){
           assert.ok(m.socket[1]<-1.25&&Math.abs(m.socket[0])<.25);
           if(k===102)assert.equal(reaverMotion(f,j/120).layers[0].name,"Axe_Spin_Attack");
@@ -663,7 +684,7 @@ function checkWarrior(anchors,skeleton,parts,move){
     const socketOffset=joints*16;
     assert.equal(p.length,socketOffset+48);
     assert.ok(!draw||!bladeDraw,"one weapon set at a time");
-    if(!bladeDraw)assert.ok(dist(socket,point(p,socketOffset,[0,0,.95]))<1e-5);
+    if(!bladeDraw)assert.ok(dist(socket,point(p,socketOffset,[0,0,headCenter]))<1e-5);
     if(!draw){
       const back=point(p,index("Spine2"),anchors.Spine2.map((x,i)=>x+[.21,.224,-.39][i]));
       assert.ok(dist(back,point(p,socketOffset,[0,0,0]))<1e-5,"back socket");
@@ -701,6 +722,7 @@ function checkWarrior(anchors,skeleton,parts,move){
   }
   // Sample the mesh itself to catch an inverted socket or floor clipping.
   const buffer=Buffer.from(parts[1].vertices,"base64"),vertices=[];
+  shapeHammer(buffer);
   for(let i=0;i<buffer.length;i+=24)vertices.push([0,2,4].map(k=>buffer.readInt16LE(i+k)/16384));
   assert.ok(Math.max(...vertices.map(v=>v[2]))-Math.min(...vertices.map(v=>v[2]))>1.75);
   const bladeVertices=[];

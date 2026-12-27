@@ -1,3 +1,5 @@
+import {headCenter,headWidth,headHeight} from "./warhammer.js";
+
 // The Titan's original painted pigment is also the emission mask. Evaluate
 // in bind space so a twist of the spine cannot make a strap light up.
 export const ghostTeal=`
@@ -47,7 +49,7 @@ vec3 ghostSurface(vec3 paint,vec3 N,float key,float rim,inout vec2 rm){
     lit+=vec3(.015,.237,.256)*inkCharge*spill;
     return mix(lit,mix(idle,chargedDye,inkCharge),mask);
   }
-  // The head is centred at z=.95 with an X striking axis. Preserve the
+  // The head has an X striking axis. Preserve the
   // painted fractures and bevels, including the little pommel stone.
   float head=smoothstep(.69,.75,z);
   float wrap=(1.-head)*smoothstep(-.46,-.38,z);
@@ -66,7 +68,7 @@ vec3 ghostSurface(vec3 paint,vec3 N,float key,float rim,inout vec2 rm){
   vec3 violet=vec3(.475,.361,1.);
   vec3 energy=mix(violet,vec3(.722,.722,1.39),core*core)*charge;
   // Inset forked glyph on each side cap, with anti-aliased strokes.
-  vec2 q=vec2(x-.26,z-.95);
+  vec2 q=vec2(x/${headWidth}-.26,(z-${headCenter})/${headHeight});
   float line=min(abs(q.x),abs(abs(q.x)-.036+abs(q.y-.018)));
   float glyph=(1.-smoothstep(.002,.005+fwidth(q.x),line))*
     (1.-smoothstep(.028,.047,length(q)))*smoothstep(.056,.087,abs(rest.y));
