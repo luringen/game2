@@ -3,6 +3,7 @@ import {pbr} from "./pbr-shading.js";
 import {contactLight} from "./ship-shaders.js";
 import {RISE} from "./quay-geometry.js";
 import {jadeFloor} from "./jade-floor.js";
+import {tidalSurface} from "./tidal-surface.js";
 
 // Tileable mineral veins and a worn, striated slate normal map. Bake the
 // gradients once. RG = tangent normal, B = cavity, A = wet moss coverage.
@@ -49,11 +50,14 @@ layout(location=7) in vec4 tint;
 uniform vec4 view;
 uniform float time;
 uniform bool instanced;
+uniform vec4 gatePose[4],tide;
+flat out vec2 tideState;
 out vec3 pos,N,base;
 out vec2 uv;
 flat out int kind;
 void main(){
   const float rise=${RISE};
+  tideState=vec2(0.);
   if(instanced){
     float u=float(gl_VertexID%7)/6.,v=float(gl_VertexID/7)*.25;
     uv=vec2(shape.z<0.?1.-u:u,v);
@@ -83,6 +87,25 @@ void main(){
     }
   }else{
     pos=position;N=normal;kind=int(surface.x);uv=st;base=color;
+    if(surface.y==1.){
+      vec4 gate=gatePose[gl_InstanceID];
+      mat2 turn=mat2(gate.zw,-gate.w,gate.z);
+      float t=time+float(gl_InstanceID)*1.79;
+      float power=tide[gl_InstanceID];
+      tideState=vec2(t,power);
+      if(kind==41){
+        float weight=max(0.,1.-dot(st,st));
+        pos.y+=weight*(3.4*sin(t*1.8+st.y*6.+st.x*4.)-11.*power)*base.r;
+      }else if(kind==46){
+        float age=fract(st.x+t*.37);
+        pos.z+=age*117.;
+        pos.y+=age*27.+13.*sin(st.x*14.+t);
+        pos.x*=1.-power*.66;
+        base*=sin(age*3.14159265);
+      }
+      pos.xy=gate.xy+turn*pos.xy;
+      N.xy=turn*N.xy;
+    }
   }
   vec2 ground=pos.xy-vec2(0.,pos.z*rise);
   gl_Position=vec4((ground-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),
@@ -97,6 +120,7 @@ uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 ${jadeFloor}
+${tidalSurface}
 vec3 skyKey(Surface m,vec3 v,float sun){
   vec3 light=indirect(m,v)*vec3(.13,.19,.19);
   light+=direct(m,v,normalize(vec3(-.73,-.48,1.)),vec3(2.29,2.12,1.59))*(.08+.92*sun);
@@ -109,7 +133,35 @@ void main(){
   vec3 normal=normalize(N),color=base;
   float ao=1.,rough=.72,metal=0.,lampGain=1.;
   vec3 emit=vec3(0.);
-  if(kind>=30){
+  if(kind==41){
+    outColor=finishPBR(gateWater(uv,tideState.x,tideState.y));
+    return;
+  }else if(kind==46){
+    if(base.g<.08)discard;
+    outColor=finishPBR(base*(.69+tideState.y));
+    return;
+  }else if(kind==42){
+    tideBasin(uv,tideState.x,tideState.y,color,emit,metal,rough,normal);
+  }else if(kind>=43){
+    if(dot(normal,eye)<0.)normal=-normal;
+    vec2 p=abs(normal.z)>.65?pos.xy:vec2(abs(normal.x)>.7?pos.y:pos.x,-pos.z);
+    vec4 wear=texture(causeway,vec3(p/576.,0.));
+    vec4 veins=texture(grain,p/127.);
+    color*=.49+1.12*wear.g+.19*veins.b;
+    normal=normalize(normal+vec3(veins.rg-.5,0.)*.29);
+    rough=.83;
+    if(kind==43){
+      rough=.52;metal=.59;
+      color=mix(color,vec3(.16,.29,.26),.45*smoothstep(.59,.87,veins.a));
+      emit=color*vec3(.125,.098,.064);
+    }else if(kind==45){
+      emit=vec3(.015,.72,.69)*(.71+.12*sin(tideState.x*1.34)+tideState.y);
+    }else{
+      color*=.89+.31*(veins.a-.4);
+      color=mix(color,vec3(.18,.28,.13),.77*smoothstep(.55,.84,veins.a)*max(0.,normal.z));
+      lampGain=.68;
+    }
+  }else if(kind>=30){
     vec4 leaf=texture(plants,vec3(uv.x,1.-uv.y,float(kind-30)));
     if(leaf.a<.42)discard;
     color=leaf.rgb*base;
@@ -240,7 +292,8 @@ void main(){
     float r2=dot(delta,delta);
     if(r2>80000.)continue;
     float f=1.-r2/80000.;
-    vec3 hue=beacons[i].w>0.?vec3(.021,.87,.96):vec3(.47,.12,1.);
+    vec3 hue=vec3(.021,.87,.96);
+    if(i>=4)hue=vec3(.026,.73,.68)*(.59+.75*tide[i-4]);
     light+=direct(m,eye,normalize(delta),hue*(f*f*78000./(r2+3500.)));
   }
   outColor=finishPBR(light+emit);

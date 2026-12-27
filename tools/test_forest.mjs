@@ -7,6 +7,7 @@ import {RISE} from "../js/quay-geometry.js";
 import {slateMap} from "../js/forest-materials.js";
 import {packRelief,wrapStone,wrapVerge,forestLayer,pavingLayers,roadSize,pavingSize} from "../js/paving.js";
 import {forestSheets} from "../js/harbor-sprites.js";
+import {wakeGates,tidePower} from "../js/harbor-shrines.js";
 import {casterCells} from "../js/pbr-light.js";
 
 const raw=execFileSync("python",["-B","-c","import json,harbor;print(json.dumps(harbor.layout()))"],{encoding:"utf8"});
@@ -54,6 +55,29 @@ for(const {start,count} of batches){
   assert(start>=shadowEnd||start+count<=solidEnd,"Crown shadow proxies must not appear in the visible pass");
 }
 const ground=batches.at(-1);
+const {poses,start,count}=mesh.gates;
+assert.equal(poses.length,4);
+assert.equal(start,shadowEnd);
+assert.equal(start+count,ground.start);
+const gateKinds=new Set();
+for(const i of indices.subarray(start,start+count)){
+  gateKinds.add(vertices[i*stride+11]);
+  assert.equal(vertices[i*stride+12],1,"Gate must rotate as one instance");
+}
+for(const k of [41,42,43,44,45,46])assert(gateKinds.has(k));
+for(const [i,[x,y,c,s]] of poses.entries()){
+  assert.deepEqual([x,y],world.runes[i]);
+  const [dx,dy]=world.objective.map((v,k)=>v-world.runes[i][k]);
+  assert.equal(-s*dx+c*dy,Math.hypot(dx,dy),"Gate faces away from the court");
+  const t=i*2;
+  assert.equal(tidePower(layout,i,t),0);
+  wakeGates(layout,x+60,y,t);
+  assert(tidePower(layout,i,t+.09)>0&&tidePower(layout,i,t+.09)<1);
+  for(let j=0;j<4;j++)assert.equal(tidePower(layout,j,t+.18),+(i===j||j===world.links[i]));
+  assert(tidePower(layout,i,t+.8)<1);
+  assert.equal(tidePower(layout,i,t+1.25),0);
+}
+assert.deepEqual(layout,JSON.parse(raw),"The tide is entirely visual");
 assert.equal(ground.count,6);
 for(const i of indices.subarray(ground.start)){
   assert.equal(vertices[i*stride+2],0);

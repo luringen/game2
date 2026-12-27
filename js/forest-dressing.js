@@ -191,20 +191,11 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
       else pier(x,y,z-4,16,-.09,true);
     }
   }
-  function threshold(x,y,purple){
-    for(const q of [-1,1]){
-      const u=x+q*47,v=y-13;
-      pier(u,v,0,17,.15*q,true);
-      vein(u+q*3,v+4,14,purple,.82);
-      plant(fern,u-q*3,v+10,1,17,12);
-      plant(shrub,u+q*3,v+12,0,15,10);
-    }
-  }
   function flotsam(q){
     const x=cx+q*289,y=cy+604;
     plant(wreck,x,y,0,82,71,q<0);
     moor(x+q*25,y-17,1,q);
     plant(snag,x+q*39,y-4,1,30,18,q<0);
   }
-  return {masonry,outcrop,threshold,flotsam};
+  return {masonry,outcrop,pier,vein,flotsam};
 }

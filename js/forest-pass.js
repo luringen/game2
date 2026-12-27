@@ -8,6 +8,7 @@ import {plantPixels,groundImages} from "./harbor-sprites.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {forestMesh} from "./forest-mesh.js";
+import {tidePower} from "./harbor-shrines.js";
 import {makeGroves,leaves} from "./forest-groves.js";
 import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
@@ -63,7 +64,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const planeView=gl.getUniformLocation(plane,"view"),rect=gl.getUniformLocation(plane,"rect");
   const loc=name=>gl.getUniformLocation(program,name);
   const frame=["view","time","flash[0]","flashColor[0]","loungeQuality","instanced"].map(loc);
-  const shots=new Float32Array(16),colors=new Float32Array(12);
+  const shots=new Float32Array(16),colors=new Float32Array(12),pulse=new Float32Array(4);
+  const tide=loc("tide");
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
     [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],[10,"causeway",array],
@@ -165,14 +167,15 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     gl.uniform2fv(loc("home"),s.bases[0].court.map((n,i)=>Math.abs(n-s.center[i])));
     gl.uniform1f(loc("exposure"),1.);
     gl.uniform4fv(loc("lights[0]"),new Float32Array(mesh.lights.flat()));
-    const portals=g.layout[7].runes.map(([x,y],i)=>[x,y,65,i%2?-1:1]);
+    const portals=mesh.gates.poses.map(([x,y,a,b])=>[x+b*11*s.S,y-a*11*s.S,21*s.S,1]);
+    gl.uniform4fv(loc("gatePose[0]"),new Float32Array(mesh.gates.poses.flat()));
     gl.uniform4fv(loc("beacons[0]"),new Float32Array(mesh.magic.concat(portals).flat()));
     s.spores=mesh.spores;
     s.glimmers=mesh.glimmers;
     s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
     for(const [x,y,z,r] of mesh.crystals)s.meshLights.push([x,y,Math.abs(r)*.59,r<0?"#ae79fe":"#32ffe3",z*RISE]);
-    current={scene:s,vao,batches:mesh.batches,groves};
+    current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates};
     g.releaseForest=()=>{g.releaseForest=g.forestCover=null;release?.()};
     g.forestCover=(ctx,f,local=false)=>{
       if(!current||f.leap||f.airborne)return;
@@ -229,10 +232,19 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
         if(++j===4)break;
       }
       gl.uniform4fv(frame[2],shots);gl.uniform3fv(frame[3],colors);
+      const gates=current.gates;
+      let nearGate=false;
+      for(let i=0;i<gates.poses.length;i++){
+        const [u,v]=gates.poses[i];
+        if(u>x-352&&u<x+w+352&&v>y-352&&v<y+h+580)nearGate=true;
+        pulse[i]=g.calm?0:tidePower(g.layout,i,g.time);
+      }
+      gl.uniform4fv(tide,pulse);
       for(const batch of current.batches){
         if(batch.x+batch.w<x||batch.x-batch.w>x+w||batch.y+batch.h<y||batch.y-batch.h>y+h)continue;
         gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,batch.start*4);
       }
+      if(nearGate)gl.drawElementsInstanced(gl.TRIANGLES,gates.count,gl.UNSIGNED_INT,gates.start*4,gates.poses.length);
       gl.uniform1i(frame[5],1);
       current.groves.draw(x,y,w,h,g.detail);
       gl.uniform1i(frame[5],0);

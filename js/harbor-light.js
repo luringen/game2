@@ -192,8 +192,8 @@ export function keyLight(s,x,y,t,lights=s.lights){
   for(const [u,v,r,col] of lights){
     if(Math.abs(x-u)<r*2.35)consider(u,v,r*2.35,col,1+.035*sin(4*t+u));
   }
-  for(const [i,[u,v]] of s.runes.entries()){
-    consider(u,v,86,i%2?"#cd80ff":"#35ffec",1.24);
+  for(const [u,v] of s.runes){
+    consider(u,v,86,"#35e4db",1.08);
   }
   const k=Math.min(.93,power*1.6),mix=k/(sum||1),moon=1-k;
   return {x:-.52*moon+dx*mix,y:-.86*moon+dy*mix,power:k,

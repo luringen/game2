@@ -1,5 +1,5 @@
 import {paint,packed,surface,castShadow,watchBanner} from "./harbor-sprites.js";
-import {altar,current} from "./harbor-shrines.js";
+import {chartGate,gateFrame} from "./harbor-shrines.js";
 import {nightAir,keyLight} from "./harbor-light.js";
 import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide,waterfalls} from "./harbor-water.js";
@@ -204,10 +204,11 @@ function plan(layout){
     place(5,x,y+15,37,29,"cursed-isle",i%2===0);
     bush(x+2,y,27,17);
   }
-  for(const [x,y] of runes){
+  for(const [i,[x,y]] of runes.entries()){
+    const [,,c,s]=gateFrame(world,i);
     for(const side of [-1,1]){
-      place(4,x+side*46,y+6,27,19);
-      bush(x+side*45,y+7,23,14);
+      place(4,x+c*side*46+s*12,y+s*side*46-c*12,27,19);
+      bush(x+c*side*45+s*11,y+s*side*45-c*11,23,14);
     }
   }
   for(const {chest:[x,y],side,approach} of bases){
@@ -372,8 +373,8 @@ function terrain(c,s,visible,relief=false){
   for(const w of [120,96,72,48,24])stroke(c,woods,w,"#02101d0d");
   c.restore();
 
-  for(const [i,[x,y]] of s.runes.entries()){
-    if(visible(x,y,83))altar(c,x,y,i%2,pool,!relief);
+  if(!relief)for(const [i,[x,y]] of s.runes.entries()){
+    if(visible(x,y,99))chartGate(c,x,y,i);
   }
 }
 
@@ -492,9 +493,6 @@ function effects(c,s,t,visible,g,relief=false){
     }
   }
   c.restore();
-  for(const [i,[x,y]] of s.runes.entries()){
-    if(visible(x,y,98))current(c,x,y,i%2,t,pool,detail);
-  }
   for(const base of s.bases){
     const {chest:[x,y],side}=base,frame=vaultFrame(g,base);
     if(!relief&&visible(x+side*35,y-30,55))watchBanner(c,base,t);

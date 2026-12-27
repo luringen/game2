@@ -1,13 +1,14 @@
 import {buildQuay,RISE} from "./quay-geometry.js";
 import {cedar,fir,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
+import {tidalGate,gateFrame} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
 
 // Chart-space masonry. These are rendering materials, never physics layers.
 // Kinds 1, 2 and 3 are the quay's metal, timber and lantern glass.
-const brass=0xc38d49,edge=0xf0c07b,iron=0x203046,slate=0x657894,trim=0x96a6b9;
+const brass=0xc38d49,iron=0x203046,slate=0x657894,trim=0x96a6b9;
 const {sin,cos,PI}=Math,tau=PI*2;
-const rock=21,moss=22,stone=23,rune=24,ground=25,leaf=26,amethyst=27,brine=28;
+const rock=21,moss=22,stone=23,rune=24,ground=25,leaf=26,brine=28;
 
 // Use the fixed camera projection for plant contact shade.
 // The same footprint works on vertical rock, ledges and ground. One R8
@@ -35,6 +36,7 @@ export function forestMesh(layout){
   const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
   const crystals=[],capLights=[],glass=[];
   let seed=381,shadowEnd,solidEnd;
+  const gates={poses:world.runes.map((_,i)=>gateFrame(world,i))};
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   const tone=colors=>colors[Math.floor(rand()*colors.length)];
 
@@ -322,68 +324,23 @@ export function forestMesh(layout){
       }
     }
 
-    function arch(x,y,purple){
-      const ink=purple?amethyst:rune,glow=purple?0xb076ef:0x42c8bb;
-      const v=y-22,z=31;
-      // The portal is flush with the path. Set a low bevel around the
-      // painted aperture so light grazes the individual threshold stones.
-      const step=(a,r,h)=>[x+r*cos(a),y-5.5+.62*r*sin(a)+3*RISE,h];
-      for(let j=0;j<20;j++){
-        const a=tau*j/20+.004,b=tau*(j+1)/20-.004;
-        const r=j%5===0?44:41+.95*sin(j*13),h=3+.37*cos(j*17);
-        const inner=step(a,28.5,h),next=step(b,28.5,h);
-        const l=step(a,r-1,h),q=step(b,r-1,h);
-        const p=step(a,r,h-.92),s=step(b,r,h-.92);
-        quad(inner,l,q,next,j%5===0?0x405373:0x4c5d76,stone);
-        quad(l,p,s,q,slate,stone);
-        quad(step(a,r,-.15),step(b,r,-.15),s,p,0x35485f,rock);
-        quad(step(b,28.5,0),step(a,28.5,0),inner,next,iron,stone);
-        line(inner,next,.45,brass);
-        if(j%5===0){
-          const m=(a+b)*.5;
-          quad(step(a+.04,36,h+.2),step(m,41,h+.2),step(b-.04,36,h+.2),step(m,31,h+.2),glow,ink);
-        }
-      }
+    // Place foliage and real shadow-casting lights in the same frame
+    // as the instanced stonework. Keep the low shore outside the footpad.
+    function dressGate([x,y,c,s]){
+      const at=(u,v)=>[x/S+c*u-s*v,y/S+s*u+c*v];
       for(const q of [-1,1]){
-        const u=x+q*28;
-        block(u,v,0,18,19,6,0x536076,stone,0,1.1);
-        for(let i=0;i<4;i++)block(u,v,6+i*6,13,14,6,slate,stone,0,.59);
-        block(u,v,29.5,16,16,2,brass,1,0,.34);
-        block(u,v,31,17,17,4,trim,stone,0,.75);
-        block(u,v+7,9,5,1.1,18,iron,1,0,.42);
-        line([u,v+8,11],[u,v+8,25],.57,glow,ink);
-        sconce(u+q*6,v+10,5);
-        lights.at(-1)[3]*=.48;
-        plant(shrub,u+q*9,v+14,.4,20,17);
-        plant(fern,u-q*2,v+12,0,17,11);
+        const lamp=at(q*32,-9);
+        column(...lamp,0,5.1,4.7,5,0x596566,stone,8);
+        lantern(...lamp,5,.31);
+        lights.at(-1)[3]*=.62;
+        const foot=at(q*43,-17);
+        decor.pier(...foot,0,10,Math.atan2(s,c)+.17*q,true);
+        decor.vein(...at(q*45,-15),11,false,.96);
+        plant(shrub,...at(q*42,-5),0,17,13);
+        plant(fern,...at(q*34,-4),0,16,11);
+        plant(fern,...at(q*21,-20),51,16,11);
+        plant(sedge,...at(q*28,-16),42,11,12);
       }
-      // Wedge-shaped voussoirs, with a continuous brass inner archivolt.
-      const at=(a,r,t)=>[x+r*cos(a),v+t,z+r*sin(a)];
-      const n=15;
-      for(let j=0;j<n;j++){
-        const a=PI*j/n,b=PI*(j+1)/n,key=j===7;
-        const R=key?39:33+rand()*2,D=key?10:7.3;
-        const col=key?0x495c76:tone([slate,trim,0x6a8297,0x526576]);
-        const l=at(a,21,D),r=at(b,21,D),u=at(a,R-1,D),w=at(b,R-1,D);
-        const p=at(a,R,D-1),q=at(b,R,D-1);
-        quad(l,u,w,r,col,stone);
-        quad(u,p,q,w,trim,stone);
-        quad(p,at(a,R,-D),at(b,R,-D),q,col,stone);
-        quad(r,at(b,21,-D),at(a,21,-D),l,slate,stone);
-        quad(at(a,21,-D),at(a,R,-D),p,l,iron,stone);
-        quad(r,q,at(b,R,-D),at(b,21,-D),iron,stone);
-        line(l,r,.7,glow,ink);line(at(a,23,D),at(b,23,D),.55,brass);
-        line(l,u,.24,iron);
-      }
-      // Small forged anchor set into the keystone.
-      const pt=(u,h)=>[x+u,v+11,z+h];
-      line(pt(0,25),pt(0,36),.91,edge);line(pt(-4,33),pt(4,33),.7,edge);
-      for(const q of [-1,1]){
-        line(pt(0,25),pt(q*4,27),.82,edge);line(pt(q*4,27),pt(q*5,30),.86,edge);
-        plant(fern,x+q*22,v+6,53,18,11);
-        ivy(x+q*26,v+8,49,20);
-      }
-      decor.threshold(x,y,purple);
     }
 
     // Keep each quadrant's original landscape seed independent of how
@@ -414,9 +371,10 @@ export function forestMesh(layout){
       section(cx,cy+sign*155,175,84,()=>gate(sign));
       section(cx+sign*289,cy+604,55,80,()=>decor.flotsam(sign));
     }
-    for(const [i,[u,v]] of world.runes.entries()){
-      section(u/S,v/S,60,101,()=>arch(u/S,v/S,i%2));
+    for(const pose of gates.poses){
+      section(pose[0]/S,pose[1]/S,62,107,()=>dressGate(pose));
     }
+    seed=864896004; // Keep the coastline independent of the four gate gardens.
     // Close the shelf along the outer shore. Keep the low seaward face
     // clear of the waterfalls and the portal approaches.
     const rim=layout[0][0];
@@ -462,7 +420,20 @@ export function forestMesh(layout){
         column(a,b,z+h*(.62-.13*Math.abs(j)),w*.18,w*.12,h*.18,slate,rock,6);
       }
     }
+    // Shadow-only arch hulls. The visible gate has one vertex/index range
+    // shared by all four instances and never enters a static shadow bake.
+    for(const [x,y,c,s] of gates.poses){
+      const at=(u,h)=>[x/S+c*u+s*20,y/S+s*u-c*20,h];
+      for(const q of [-1,1])block(...at(q*28,0),10.7,11,30,slate,stone,Math.atan2(s,c));
+      const arc=i=>at(28*cos(i*PI/10),29+28*sin(i*PI/10));
+      for(let j=0;j<10;j++)tube(arc(j),arc(j+1),5.5,5.5,slate,stone,6,false);
+    }
     shadowEnd=index();
+    gates.start=index();
+    parts.moving(1);
+    tidalGate(parts);
+    parts.moving(0);
+    gates.count=index()-gates.start;
     const w=layout[2]/S,h=layout[5]/S;
     section(w/2,h/2,w/2,h/2,()=>quad([0,0,0],[w,0,0],[w,h,0],[0,h,0],0xffffff,ground,
       [[0,0],[1,0],[1,1],[0,1]]));
@@ -486,5 +457,5 @@ export function forestMesh(layout){
   const roots=rootShade(foliage,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S));
   const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
   const groves=groveInstances(foliage,S,RISE);
-  return {...mesh,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
+  return {...mesh,gates,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
 }

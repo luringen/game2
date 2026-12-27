@@ -11,6 +11,7 @@ import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {buildPort,dry,portArt} from "./harbor.js";
+import {wakeGates} from "./harbor-shrines.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
 import {travelOffset} from "./veil-state.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
@@ -2104,7 +2105,8 @@ export class Game {
         msg.match.port.ships.some(s=>s.id===p.id&&s.portal>0);
       if(crossing||(msg.match?.port&&f.life!==p.life)){
         if(portalHop){
-          const tint=Math.abs(p.x-this.layout[4][0])<100?"#36fff1":"#c887ff";
+          wakeGates(this.layout,p.x,p.y,this.time);
+          const tint="#52ecde";
           this.spark(f.x,f.y,tint,14);this.spark(p.x,p.y,tint,21);
           if(f.isPlayer){this.sentStates.length=0;sfx.chime([294,440,659])}
         }
