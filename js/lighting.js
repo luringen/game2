@@ -431,7 +431,9 @@ export function animateCrew(f,dt,time,zoom=.8){
   const king=f.look?.key==="king";
   // Voidstorm's left toe travels .58 units over running frames 6..9
   // and .79 over walking frames 10..22.
-  const length=ember?scale*profiles.ember.bodyScale*(1.72+1.79*f.runWeight):
+  // Sentinel's Run_02 toes travel .72 and .75 units over the four
+  // planted intervals on each side of the 21-interval loop.
+  const length=ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
     king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.

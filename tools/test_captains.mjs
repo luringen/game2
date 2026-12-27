@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
+import {closeLoop,decode,sample as sampleClip,worldPose} from "../js/skin.js";
 import {sampleEdges} from "../js/reaver.js";
 import {shapeHammer,headCenter,neck} from "../js/warhammer.js";
 import {beginReaverCast,reaverMotion} from "../js/warlord.js";
@@ -452,6 +453,23 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
     assert.equal(Buffer.from(skeleton.clips.Charged_Spell_Cast_1,"base64").length,130*(12+8*joints));
     assert.equal(Buffer.from(skeleton.clips.mage_soell_cast,"base64").length,69*(12+8*joints));
+    // At normal speed the feet must follow the same Run_02 keys as at
+    // boosted speed. The ground correction changes only their height.
+    const run=closeLoop(decode(skeleton.clips.Run_02,joints));
+    const frame=()=>({rot:Array.from({length:joints},()=>[0,0,0,1]),root:[0,0,0],pos:[]});
+    const local=frame(),world=frame();
+    for(let i=0;i<run.length-1;i++){
+      sampleClip(local,run,i/21,1);
+      local.root[0]=anchors.Hips[0];local.root[1]=anchors.Hips[1];
+      worldPose(local,skeleton.parents,skeleton.offsets,world);
+      for(const stepSpeed of [322.575,460]){
+        const {pose}=move({gait:1,runWeight:1,stepSpeed,stride:(i-12.4)*2*Math.PI/21},i/30,0);
+        for(const name of ["LeftToeBase","RightToeBase"]){
+          const k=index(name),toe=point(pose,k,anchors[name]);
+          assert.ok(dist(toe.slice(0,2),world.pos[k/16].slice(0,2))<1e-5,"Inferna runs with Run_02");
+        }
+      }
+    }
     const mage=move({hero:{firestorm:6.6}},1,0);
     assert.ok(mage.socket[2]>.93,"R lifts the hand with the original casting take");
     const hands=handSockets(anchors);

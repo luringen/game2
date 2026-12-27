@@ -19,8 +19,9 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
   const takes={};
   for(const [name,data] of Object.entries(clips)){
+    if(name==="Running")continue;
     const clip=decode(data,count);
-    takes[name]=["Running","Walking","Run_02","RunFast","Idle_8"].includes(name)?closeLoop(clip):clip;
+    takes[name]=["Walking","Run_02","RunFast","Idle_8"].includes(name)?closeLoop(clip):clip;
   }
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0]});
   const local=frame(),stride=frame(),world={...frame(),pos:[]};
@@ -87,14 +88,12 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     const s=Math.sin(a),c=Math.cos(a);
     const dash=f.dashLean||0,blaze=f.blazeLean||0;
     const rush=Math.max(dash,blaze);
-    const fast=ease(((f.stepSpeed||0)-310)/120);
     const moving=Math.max(g,rush);
     sample(local,takes.Idle_8,(t+(Number(f.id)||0)*.63)/8,1);
     if(moving){
       // Right mid-stance measured on each take before the stride blend.
       sample(stride,takes.Walking,phase,1);
-      sample(stride,takes.Running,phase+17/19,r);
-      sample(stride,takes.Run_02,phase+12.4/21,r*fast);
+      sample(stride,takes.Run_02,phase+12.4/21,r);
       sample(stride,takes.RunFast,phase+9/14,rush);
       for(let i=0;i<count;i++)blend(local.rot[i],stride.rot[i],moving);
       local.root[2]+=(stride.root[2]-local.root[2])*moving;
