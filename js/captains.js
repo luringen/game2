@@ -7,6 +7,7 @@ import {ascended} from "./ascended.js";
 import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
+import {tempestMaterial} from "./tempest-material.js";
 import {bladeFX,cycloneEcho} from "./wraith.js";
 import {hammerCharge} from "./reaver.js";
 import {ghostTeal} from "./ghost-teal.js";
@@ -98,6 +99,7 @@ ${captainLight}
 out vec4 result;
 ${fire?lavaMaterial:""}
 ${titan?ghostTeal:""}
+${tempestMaterial}
 void main(){
   // The cut stones use flat face normals to catch the light as the chest turns.
   vec3 N=storm.y==6.?normalize(cross(dFdx(world),dFdy(world))):normalize(n);
@@ -105,6 +107,15 @@ void main(){
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
   vec3 base=texture(skinMap,tex,stormField?.17:portrait?-.52:-.38).rgb;
+  vec2 rm=materials?texture(metalMap,tex).gb:vec2(0.);
+  float plate=0.,shirt=0.;
+  if(storm.y==1.){
+    plate=stormPlate(base,rm.y);
+    shirt=stormShirt(base,rm.y);
+    // Replace both the emissive pigment and baked highlight on the cap.
+    base=mix(base,vec3(.062,.077,.102),plate);
+    rm.x=mix(rm.x,.57,plate);
+  }
   if(materials){
     // Reconstruct tangent space from UV derivatives, including mirrored islands.
     vec3 dp=dFdx(world),dq=dFdy(world);
@@ -113,15 +124,15 @@ void main(){
     vec3 T=a*du.x+b*dv.x,B=a*du.y+b*dv.y;
     float scale=inversesqrt(max(1.e-12,max(dot(T,T),dot(B,B))));
     vec3 detail=texture(normalMap,tex,portrait?.32:0.).xyz*2.-1.;
+    // Suppress the old engraved normal without flattening the actual shell.
+    detail.xy*=1.-plate-.63*shirt;
     N=normalize(N+(stormField?.24:portrait?.43:.55)*scale*(T*detail.x-B*detail.y));
   }
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
   float rim=pow(1.-abs(N.z),2.);
   vec3 lit=base*(.55+.72*smoothstep(-.6,.85,key));
-  vec2 rm=vec2(0.);
   float glint=0.;
   if(materials){
-    rm=texture(metalMap,tex).gb;
     glint=.72*pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(36.,6.,rm.x));
     lit+=base*.08+mix(vec3(.045),base*.43,rm.y)*glint;
   }
@@ -185,12 +196,18 @@ void main(){
     vec3 silverHair=vec3(176.,185.,201.)/255.*value*1.16;
     float diffuse=.57+.55*smoothstep(-.76,.86,key);
     float armor=(1.-flesh)*(1.-hair);
+    vec3 cloth=stormWeave(value);
+    vec3 shell=vec3(.066,.082,.112)*(.72+.29*smoothstep(.52,.67,z));
     rm.x=mix(rm.x,mix(.84,.71,steel),armor);
     rm.y=mix(rm.y,.51*steel,armor);
+    rm=mix(rm,vec2(.94,0.),shirt);
+    rm=mix(rm,vec2(.57,.61),plate);
     lit=mix(navy,silver,steel)*diffuse;
     lit=mix(lit,base*(portrait?vec3(.92,.90,.80):vec3(.95,.90,.86))*diffuse,flesh);
     vec3 strands=silverHair*(.65+.44*diffuse)+.025*glint;
     lit=mix(lit,strands,hair);
+    lit=mix(lit,cloth*diffuse,shirt);
+    lit=mix(lit,shell*diffuse+vec3(.068,.086,.11)*glint,plate);
     float fresnel=rim*(.65+.35*N.y);
     if(stormField){
       // Broad warm key, cool bounce, and a roughness-bounded GGX lobe.
@@ -204,10 +221,12 @@ void main(){
       float disc=a2/(3.14159*den*den);
       float vis=.25/(mix(nv,1.,k)*mix(max(0.,nl),1.,k));
       vec3 F0=mix(vec3(.032),vec3(.23,.26,.31),steel);
+      F0=mix(mix(F0,vec3(.012),shirt),vec3(.095,.119,.155),plate);
       vec3 F=F0+(1.-F0)*pow(1.-dot(V,H),5.);
       vec3 mat=mix(navy,silver,steel);
       mat=mix(mat,base*vec3(1.,.94,.89),flesh);
       mat=mix(mat,silverHair,hair);
+      mat=mix(mix(mat,cloth,shirt),shell,plate);
       float ao=.81+.12*smoothstep(-.86,.24,z)+.07*smoothstep(-.54,.07,N.y);
       vec3 fill=vec3(.56,.64,.76)+vec3(.13,.092,.057)*max(0.,-N.y);
       lit=mat*ao*(fill+vec3(.81,.72,.59)*smoothstep(-.44,.88,nl));
@@ -220,7 +239,7 @@ void main(){
     // falls across the lids, but stops before the silver fringe.
     vec3 socket=(vec3(x,rest.y,z-.34*(x-.033))-vec3(.033,-.143,.805))/vec3(.023,.017,.009);
     float eyes=exp(-dot(socket,socket));
-    float rune=max(ink,crystal)*(1.-hem);
+    float rune=max(ink,crystal)*(1.-hem)*(1.-plate);
     float curl=sin(19.*rest.y+t*2.7+sin(25.*z-4.1*t));
     float flow=.5+.5*cos(30.*x-19.*z-5.3*t+curl);
     float pulse=.85+.14*sin(4.5*t-7.*z)+.58*light.y;
@@ -234,7 +253,7 @@ void main(){
       float spark=pow(.5+.5*cos(z*12.-t*18.+1.8*curl),4.);
       lit+=stormRush*(rim*(.19+.44*spark)+rune*.18)*vec3(.09,.56,1.17);
     }
-    base=navy;
+    base=mix(mix(navy,cloth,shirt),shell,plate);
   }else if(storm.y==5.){
     float azure=smoothstep(.12,.45,base.b-base.r);
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
