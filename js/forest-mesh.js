@@ -1,5 +1,7 @@
 import {buildQuay,RISE} from "./quay-geometry.js";
-import {cedar,fir,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
+import {growCedar} from "./forest-cedar.js";
+import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
+import {isSpray,berry,fern,shrub,sedge,caps,torch,banner,groveInstances} from "./forest-groves.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
 import {tidalGate,gateFrame} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
@@ -14,11 +16,11 @@ const rock=21,moss=22,stone=23,rune=24,ground=25,leaf=26,brine=28;
 // Use the fixed camera projection for plant contact shade.
 // R is projected plant shade. G stores proximity to the actual waterline
 // in chart space. Bake once in the forest worker, never trace on a frame.
-function rootShade(plantings,waterlines,width,height){
+function rootShade(plantings,waterlines,width,height,world){
   const data=new Uint8Array(width*height*2);
   for(const [id,x,y,z,w,h] of plantings){
-    if(id===banner)continue;
-    const r=w*(id<=fir?.48:.61),d=h*(id<=fir?.15:.37);
+    if(id===banner||isSpray(id))continue;
+    const r=w*.61,d=h*.37;
     const v=y-z*RISE-.04*h;
     for(let b=Math.max(0,Math.floor(v-d));b<=v+d&&b<height;b++){
       const fall=1-((b+.5-v)/d)**2;
@@ -28,6 +30,20 @@ function rootShade(plantings,waterlines,width,height){
         data[i]=Math.max(data[i],Math.round(255*k*k));
       }
     }
+  }
+  // Rounded contact penumbra, registered to the existing cover feet.
+  for(const [x,y,w,d,kind] of world.cover){
+    if(kind==="base")continue;
+    const a=x/world.scale,b=y/world.scale,u=w/(2*world.scale),v=d/(2*world.scale);
+    const radius=kind==="ruin"?2:Math.min(u,v)*.41;
+    for(let j=Math.max(0,Math.floor(b-v-9));j<height&&j<=b+v+9;j++)
+      for(let i=Math.max(0,Math.floor(a-u-9));i<width&&i<=a+u+9;i++){
+        const dx=Math.max(0,Math.abs(i+.5-a)-u+radius);
+        const dy=Math.max(0,Math.abs(j+.5-b)-v+radius);
+        const distance=Math.max(0,Math.hypot(dx,dy)-radius);
+        const at=2*(j*width+i),shade=Math.max(0,1-distance/9);
+        data[at]=Math.max(data[at],Math.round(shade*shade*157));
+      }
   }
   const range=9;
   for(const path of waterlines){
@@ -52,7 +68,7 @@ function rootShade(plantings,waterlines,width,height){
 export function forestMesh(layout){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
   const batches=[],foliage=[],magic=[],spores=[],glimmers=[];
-  const crystals=[],capLights=[],glass=[],waterlines=[];
+  const trees=[],crystals=[],capLights=[],glass=[],waterlines=[];
   let seed=381,shadowEnd,solidEnd;
   const gates={poses:world.runes.map((_,i)=>gateFrame(world,i))};
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
@@ -63,6 +79,8 @@ export function forestMesh(layout){
     const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals});
     const yard=vaultYard({...parts,plant,lantern,waterlines});
     const reef=watchReef({...parts,crystals,waterlines});
+    const garden={reef,moving:parts.moving,foliage,glimmers,trees};
+    const rockFaces=world.cover.filter(row=>["grove","cliff","rock"].includes(row[4]));
     function lantern(x,y,z,k){
       lamp(x,y,z,k);
       // Quay geometry emits four vertices per six quad indices.
@@ -79,7 +97,6 @@ export function forestMesh(layout){
         spores.push([x,y-RISE*(z+height*.56),size]);
         capLights.push([x,y,z+height*.64,size*1.14]);
       }
-      if(id<=fir)glimmers.push([x,y-RISE*(z+height*.27),size]);
     }
     // Sample the understorey independently of the masonry seed. Ferns
     // spill off high ledges, flowering and berry bushes grow at the toe.
@@ -98,7 +115,8 @@ export function forestMesh(layout){
         const n=Math.floor(length*(.4+rand()*.63)/1.8);
         for(let i=0;i<n;i++){
           const q=[p[0]+rand()*1.7-.85,p[1]+.27,p[2]-1.8];
-          line(p,q,.17,0x526131,2);
+          quad([p[0]-.17,p[1],p[2]],[q[0]-.14,q[1],q[2]],
+            [q[0]+.14,q[1],q[2]],[p[0]+.17,p[1],p[2]],0x4c6035,leaf);
           const dx=(i%2?1:-1)*(.78+rand()*1.16);
           const col=tone([0x5c8a47,0x436e4c,0x799548,0x3d8662]);
           const a=[q[0]+dx,q[1]+.46,q[2]+1.21];
@@ -118,33 +136,38 @@ export function forestMesh(layout){
       lantern(x,y,z+1.3,.32);
       lights.at(-1)[1]+=3.3;
     }
-    // A chipped, sloping shelf with continuous side faces. Each ring
-    // shares vertices with the courses above and below it.
-    function shelf(x,y,w,d,z,h,wet=false,face=rock){
+    // On the coast sink the outer shelf into the surf. The tilt breaks
+    // up the waterline without altering the navigable shoreline.
+    function shelf(x,y,w,d,z,h){
       const shift=(rand()-.5)*.24,tilt=(rand()-.5)*.28;
       const shape=[[-.68,-1],[.35,-1],[.9,-.72],[1,.21],[.72,.91],
         [.26,1],[-.65,.92],[-1,.47],[-.94,-.58]];
       const rim=shape.map(([a,b])=>[a*(.88+rand()*.23),b*(.89+rand()*.2),rand()*.11-.06]);
-      function course(t,r){
-        return rim.map(([a,b,e])=>[x+w*.5*(a*r+t*shift),y+d*.5*(b*r+t*tilt),
-          z+h*t*(1+e+a*shift*.4+b*tilt*.23)]);
-      }
-      const foot=course(0,1.08),belly=course(.32,1),lip=course(.91,.9),top=course(1,.76);
       const cap=tone([0x657e92,0x8294aa,0x71899c,0x678094]);
       const wall=tone([0x495b73,0x435877,0x50687c,0x3b566a]);
-      if(face===brine&&Math.abs(x-cx)>345&&Math.abs(y-cy)>404){
+      if(Math.abs(x-cx)>345&&Math.abs(y-cy)>404){
         // Clear outlying skerries from the channel without shifting
         // the deterministic vegetation seed along the rest of the coast.
         if(w<23&&Math.abs(y-cy)>535)return;
         return reef.ledge(x,y,w,d,z,h,rim,tilt,shift,wall,cap);
       }
-      const mid=[x+shift*w*.5,y+tilt*d*.5,z+h*1.04];
+      function course(t,r){
+        return rim.map(([a,b,e],i)=>{
+          const rake=.18*sin(i*1.4+x)+.11*cos(i*2.7+y);
+          const span=r+t*rake;
+          return [x+w*.5*(a*span+shift*t),y+d*.5*(b*span+tilt*t),
+            z+h*t*(1+e+.43*rake+a*shift+b*tilt)];
+        });
+      }
+      const foot=course(0,1.08),belly=course(.38,1),lip=course(.79,.81),top=course(.98,.55);
+      waterlines.push(foot.map(([a,b])=>[a,b]));
+      const mid=[x+shift*w*.5,y+tilt*d*.5,z+h*1.07];
       for(let i=0;i<rim.length;i++){
         const j=(i+1)%rim.length;
-        quad(foot[i],foot[j],belly[j],belly[i],0x384657,face);
-        quad(belly[i],belly[j],lip[j],lip[i],i%3?wall:0x55647c,face);
+        quad(foot[i],foot[j],belly[j],belly[i],0x384657,brine);
+        quad(belly[i],belly[j],lip[j],lip[i],i%3?wall:0x55647c,brine);
         quad(lip[i],lip[j],top[j],top[i],cap,rock);
-        quad(top[i],top[j],mid,mid,cap,wet?moss:rock);
+        quad(top[i],top[j],mid,mid,cap,w<23?rock:moss);
       }
       return mid;
     }
@@ -155,17 +178,18 @@ export function forestMesh(layout){
       const vertical=d>w,L=Math.max(w,d),D=Math.min(w,d);
       const pt=(i,j)=>vertical?[x-j,y+i]:[x+i,y+j];
       const brick=(u,v,b,a,t,h,color,bevel=.68,m=stone)=>
-        block(...pt(u,v),b,a,t,h,color,m,vertical?PI/2:0,bevel);
+        block(...pt(u,v),z+(b-z)*1.3,a,t,h*1.3,color,m,vertical?PI/2:0,bevel);
       brick(0,0,z-1,L,D,5,0x38465c);
       brick(0,0,z+3,L-.4,D*.91,2.1,slate);
+      brick(0,0,z+4,L-1,D*.64,13.4,0x333a37);
       const n=Math.max(2,Math.round(L/14));
       for(let j=0;j<3;j++){
         for(let i=0;i<n+j%2;i++){
           const a=Math.max(0,i-.5*(j%2)),b=Math.min(n,i+1-.5*(j%2));
           const u=((a+b)/n-1)*L*.5;
           const missing=j===2&&Math.abs(u)<L*.24&&rand()<.46;
-          brick(u,0,z+5+j*5.2,L*(b-a)/n-.15,D*.76+rand(),missing?2.6:5.2,
-            tone([0x596981,0x6a7892,0x546a82,0x637b8d]));
+          ashlar(quad,...pt(u,0),z+6.5+j*6.76,L*(b-a)/n-.12,D*.76+rand(),missing?3.4:6.76,
+            tone([0x626963,0x656e68,0x545e5d,0x65706b]),vertical);
           if(j===2&&!missing)brick(u,0,z+20.5,L*(b-a)/n-.1,D*.93,2.38,0x8793a7,.5);
         }
       }
@@ -176,31 +200,26 @@ export function forestMesh(layout){
         brick(u,0,z+23,14,D+1.4,1.5,brass,.3,1);
         brick(u,0,z+24.5,14.4,D+1.8,3,trim);
         brick(u,0,z+27,11.8,D,2.2,0x536e78);
+        const [ax,ay]=pt(q*L/2,0);
+        if(!z&&rockFaces.some(([a,b,r,d])=>Math.hypot(
+            Math.max(0,Math.abs(a/S-ax)-r/(2*S)),Math.max(0,Math.abs(b/S-ay)-d/(2*S)))<14)){
+          abutment(quad,pt,q,L,D);
+          plant(fern,...pt(u-q*6,.48*D),13,14,9,q>0);
+          plant(sedge,...pt(u-q*12,.51*D),2,11,8,q<0);
+        }
         if(lit&&q===Math.sign(x-cx)){
-          if(z>0)lantern(...pt(u,0),z+29,.32);
+          if(z>0)lantern(...pt(u,0),z+37.8,.32);
           else{
             const [px,py]=pt(u,vertical?Math.sign(x-cx)*(D*.5+3.45):D*.52);
             block(px,py,0,9,10,9,slate,stone,0,.7);
             sconce(px,py,12);
           }
         }else{
-          tuft(...pt(u,5),z+28,11+rand()*5,8+rand()*3);
-          if(!vertical)ivy(x+u-3,y+D*.58,z+27,20);
+          tuft(...pt(u,5),z+36.7,11+rand()*5,8+rand()*3);
+          if(!vertical)ivy(x+u-3,y+D*.58,z+35,28);
         }
       }
-      if(!vertical)ivy(x+L*.08,y+D*.48,z+22,16);
-    }
-
-    function roots(x,y,z,reach){
-      for(let a=0;a<5;a++){
-        let p=[x,y,z+1];
-        const turn=.24+rand()*2.68;
-        for(let k=1;k<=5;k++){
-          const t=k/5,angle=turn+.18*sin(k*1.4+a);
-          const next=[x+cos(angle)*reach*t,y+sin(angle)*reach*t*.62,z*(1-t*t)+rand()*1.4];
-          tube(p,next,1.8-t*1.55,1.55*(1-t),0x554341,2,5,false);p=next;
-        }
-      }
+      if(!vertical)ivy(x+L*.08,y+D*.48,z+28.6,22);
     }
 
     // Narrow, uneven skirts of slate chips and bent, tapered blades. Use a
@@ -220,13 +239,13 @@ export function forestMesh(layout){
             column(a+r,b+1,-.2,r*.59,r*.42,.97,0x4c6069,moss,5);
           }
           const height=1.5+noise()*4;
-          for(let k=0;k<14;k++){
-            const t=k/13-.5,h=height*(1.15-Math.abs(t))*(.44+noise()*.76);
+          for(let k=0;k<8;k++){
+            const t=k/7-.5,h=height*(1.15-Math.abs(t))*(.44+noise()*.76);
             const px=a+t*10,py=b+noise()*3,lean=t*6+noise()*2-1;
             const bend=[px+lean*.34-.24,py-.19,h*.63];
             const ridge=[bend[0]+.51,py+.18,h*.62];
             const tip=[px+lean,py+noise()-.6,h];
-            const p=[px-.36,py,0],q=[px+.36,py,0];
+            const p=[px-.52,py,0],q=[px+.52,py,0];
             quad(q,p,bend,ridge,0x2a503a,leaf);
             quad(ridge,bend,tip,tip,k%3?tint:0x659681,leaf);
           }
@@ -246,48 +265,40 @@ export function forestMesh(layout){
       }
     }
 
-    // An unbroken spine under the broken faces seals the joins between
-    // neighbouring cliff sections. Grow the smaller ledges out of its toe.
     function crag(x,y,w,d,kind){
-      const high=kind==="cliff",grove=kind==="grove";
-      const height=high?28+rand()*6:grove?14:19+rand()*6;
-      block(x,y,-1,w*.91,d*.87,height*.57,0x374659,rock,0,3.8);
-      const crown=shelf(x,y,w,d,-1,height,true);
-      const count=Math.ceil(w/19);
-      for(let i=0;i<count;i++){
-        const u=x+w*((i+.5)/count-.5),v=y+d*(.36+rand()*.05);
-        const h=height*(.55+rand()*.59);
-        const ledge=shelf(u,v,w/count+4,d*.31,-.8,h,rand()<.54);
-        if(rand()<.72)tuft(ledge[0],ledge[1]+1,ledge[2]-.7,14+rand()*8,9+rand()*6);
-        if(i%2===0)ivy(u-3,v+d*.17,h-2,h*.74);
-        for(let j=0;j<2;j++){
-          const a=u+(rand()-.5)*16,b=y+d*.46;
-          shelf(a,b,6+rand()*10,7+rand()*6,-1,4+rand()*7,true);
-          tuft(a+4,b+8,0,12+rand()*10,8+rand()*7);
-        }
-      }
-      if(high){
-        const side=Math.sign(x-cx);
-        for(let j=0;j<3;j++){
-          const v=y+d*(j-1)*.32;
-          shelf(x+side*w*.38,v,17+rand()*6,d*.48,0,17+rand()*17,true);
-        }
-      }else if(grove){
-        const side=Math.sign(x-cx),windward=side*Math.sign(y-cy)>0;
-        const spur=Math.abs(x-cx)<100,entry=Math.abs(x-cx)>400&&Math.abs(y-cy)>380;
-        const u=x-side*(entry?10:3),v=y+5;
-        roots(u,v,height,w*.57);
-        const species=windward!==entry?cedar:fir;
-        const span=(entry?48:spur?59:63)+rand()*8;
-        plant(species,u,v,crown[2]-1,span,span*((species===cedar?.76:.85)+rand()*.1),side>0);
-        tuft(x+side*w*.32,y+6,height,19,15);
+      const high=kind==="cliff",grove=kind==="grove",side=Math.sign(x-cx);
+      const h=1.30*(high?28+rand()*6:grove?14:19+rand()*6);
+      const {peak,surface}=outcrop(quad,x,y,w,d,h);
+      const origin=Math.floor(x*19+y*13);
+      if(grove){
+        const entry=Math.abs(x-cx)>400&&Math.abs(y-cy)>380;
+        const threshold=Math.abs(x-cx)<100&&Math.abs(y-cy)>400;
+        const variant=threshold?(side>0?2:0):Math.abs(origin+Math.round(y))%5;
+        const wind=threshold?-side:side*Math.sign(y-cy);
+        growCedar(garden,peak,surface,wind,variant,threshold?1.09:entry?.82:.81+rand()*.16);
         plant(caps,x+side*(w*.5+4),y+5,0,13,12);
-      }else{
-        tuft(crown[0]-w*.25,crown[1]-2,crown[2]-.6,16,11);
-        plant(sedge,crown[0]+w*.27,crown[1]+1,crown[2]-.8,13,9,x<cx);
       }
-      decor.outcrop(x,y,w,d,crown[2],kind);
-      if(!grove&&rand()<.4)plant(caps,x+w*.29,y+d*.49+10,0,12,10);
+      // Plant at a sampled fault or corner, leaving some rock uninterrupted.
+      for(const i of [8.6,12.9]){
+        const [a,b]=surface(i,1);
+        tuft(a,b+2,0,14+rand()*7,9+rand()*5);
+        if((origin+Math.floor(i))%3){
+          const p=surface(i,4);
+          tuft(p[0],p[1],p[2]-.7,13+rand()*6,9+rand()*4);
+        }
+      }
+      if(grove){
+        const seam=surface(origin%2?13.8:8.6,3);
+        ivy(seam[0]-2,seam[1]+.56,seam[2],12);
+        plant(fern,peak[0]-side*6,peak[1]+4,h,15,11,side>0);
+      }else{
+        const edge=origin%2?9:12;
+        const [a,b,z]=surface(edge,3);
+        ivy(a-3,b+1,z,h*.78);
+        if(high||w>40)reef.fern(...surface(13.5,4),.84,origin);
+        if(rand()<.4)plant(caps,x+w*.29,y+d*.49+6,0,12,10);
+      }
+      decor.outcrop(x,y,w,d,h,kind);
     }
 
     function pylon(x,y){
@@ -334,13 +345,13 @@ export function forestMesh(layout){
       for(const q of [-1,1]){
         const v=cy+sign*156;
         pylon(cx+q*59,v+4);
-        parapet(cx+q*97,v,58,14,26,true);
-        plant(banner,cx+q*93,v+12,31,33,37,q<0);
-        plant(fern,cx+q*75,v+10,29,21,15);
+        parapet(cx+q*97,v,58,14,33.8,true);
+        plant(banner,cx+q*93,v+12,44,33,37,q<0);
+        plant(fern,cx+q*75,v+10,37,21,15);
         plant(caps,cx+q*68,v+26,1,14,12);
         plant(sedge,cx+q*61,v+25,0,15,12);
-        plant(fern,cx+q*133,v-3,26,27,17);
-        plant(shrub,cx+q*144,v+4,25,24,15);
+        plant(fern,cx+q*133,v-3,34,27,17);
+        plant(shrub,cx+q*144,v+4,33,24,15);
         const a=cx+q*74;
         block(a,v+23,-1,12,11,12,0x5a677b,stone,0,.89);
         sconce(a,v+24,14);
@@ -384,7 +395,7 @@ export function forestMesh(layout){
         seed=landscape[i];
         continue;
       }
-      section(x,y,w/2+25,d/2+78,()=>{
+      section(x,y,w/2+32,d/2+92,()=>{
         if(kind==="ruin"){
           parapet(x,y,w,d,0,true);
           tuft(x-w*.28,y+d*.49+3,0,16,12);
@@ -423,16 +434,16 @@ export function forestMesh(layout){
         const u=Math.abs(x-cx),v=Math.abs(y-cy);
         const atDock=u>345&&v>404,underBridge=v>525&&Math.abs(u-469)<21;
         const mooring=v>530&&u>406&&u<504;
-        const h=(7+rand()*12)*(underBridge?.16:mooring?.36:quay&&u<548?.79:1);
+        const h=(7+rand()*12)*(underBridge?.16:mooring?.36:quay&&u<548?.79:atDock?1:1.28);
         const sill=atDock&&v>556&&u<540;
         const rockX=atDock&&u>548?x-Math.sign(x-cx)*5:x;
         const rockY=sill?y-Math.sign(y-cy)*11:y;
-        section(rockX,rockY,atDock?57:46,atDock?85:52,()=>{
-          const cap=shelf(rockX,rockY,36+rand()*5,(sill?13:34)+rand()*5,-1,h,true,brine);
+        section(rockX,rockY,atDock?57:46,atDock?85:82,()=>{
+          const cap=shelf(rockX,rockY,36+rand()*5,(sill?13:34)+rand()*5,-1,h);
           const reach=14+rand()*9,px=x+dy/d*reach,py=y-dx/d*reach;
           if(rand()<.69){
-            shelf(px,py,12+rand()*9,14+rand()*9,-2,5+rand()*7,false,brine);
-            shelf(px+dy/d*6+5,py-dx/d*5,9,10,-1,4.7,false,brine);
+            shelf(px,py,12+rand()*9,14+rand()*9,-2,5+rand()*7);
+            shelf(px+dy/d*6+5,py-dx/d*5,9,10,-1,4.7);
           }
           // No trees behind portal arches, corner flags or
           // camp walls. The near shore uses low grass for visibility.
@@ -445,10 +456,9 @@ export function forestMesh(layout){
             reef.fern(cap[0]-5,cap[1]+6,cap[2]-.7,.91,y);
           }
           if(!clear&&Math.hypot(x-lastX,y-lastY)>38&&rand()<.84){
-            const span=52+rand()*16,species=rand()<.48?cedar:fir;
-            const height=span*((species===cedar?.74:.82)+rand()*.1);
-            const flip=rand()<.5;
-            if(!atDock)plant(species,x,y,h-1,span,height,flip);
+            const span=.7+rand()*.18,variant=Math.floor(5*rand());
+            const side=rand()<.5?-1:1;
+            if(!atDock)growCedar(garden,cap,null,side,variant,span);
             lastX=x;lastY=y;
           }else{
             if(rand()<.72){
@@ -466,12 +476,10 @@ export function forestMesh(layout){
       }
     }
     solidEnd=index();
-    // Small lobed shadow hulls avoid rectangular shadows on alpha cards.
-    for(const [id,x,y,z,w,h] of foliage)if(id<=fir){
-      for(let j=-1;j<=1;j++){
-        const a=x+j*w*.24,b=y-.06*h;
-        column(a,b,z+h*(.62-.13*Math.abs(j)),w*.18,w*.12,h*.18,slate,rock,6);
-      }
+    // Each cedar casts a single lobed silhouette, independent of the
+    // number of small cutout sprays carried by its forks.
+    for(const {x,y,z,scale:k} of trees)for(let j=-1;j<=1;j++){
+      column(x+j*18*k,y-2,z+k*(34-9*Math.abs(j)),14*k,10*k,8*k,slate,rock,6);
     }
     // Shadow-only arch hulls. The visible gate has one vertex/index range
     // shared by all four instances and never enters a static shadow bake.
@@ -507,8 +515,20 @@ export function forestMesh(layout){
     }
     v[i]*=S;v[i+1]*=S;v[i+2]*=S;
   }
-  const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S));
+  // Fit each cover batch to its projected vertices once in the worker.
+  // Keep the entire footprint plus a wind margin when the camera pans.
+  for(const [i,[,,width,depth,kind]] of world.cover.entries()){
+    if(kind==="base")continue;
+    const b=batches[i];
+    b.w=width/2;b.h=depth/2;
+    for(let j=b.start/6*52,end=(b.start+b.count)/6*52;j<end;j+=13){
+      b.w=Math.max(b.w,Math.abs(v[j]-b.x));
+      b.h=Math.max(b.h,Math.abs(v[j+1]-RISE*v[j+2]-b.y));
+    }
+    b.w+=7;b.h+=7;
+  }
+  const roots=rootShade(foliage,waterlines,Math.ceil(layout[2]/S),Math.ceil(layout[5]/S),world);
   const glow=glowGrid([...crystals,...capLights],layout[2],layout[5],S);
   const groves=groveInstances(foliage,S,RISE);
-  return {...mesh,gates,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
+  return {...mesh,gates,trees,solidEnd,shadowEnd,batches,magic,spores,glimmers,roots,glow,crystals,groves};
 }

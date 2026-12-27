@@ -14,20 +14,22 @@ import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
 import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
 
 const prepared=new WeakMap(),plantSize=384;
-let watchPaint;
-async function loadWatchPaint(){
+let watchPaint,faults;
+async function loadPaint(name){
   const image=new Image();
-  image.src="img/harbor/watch-materials.png";
+  image.src="img/harbor/"+name;
   try{await image.decode();return image}
-  catch(error){console.warn("Using unpainted watch materials",error);return null}
+  catch(error){console.warn("Missing Campaign surface",name,error);return null}
 }
 async function plan(layout){
   if(prepared.has(layout))return;
   const job={};
   prepared.set(layout,job);
-  const paint=watchPaint??=loadWatchPaint();
+  const paint=watchPaint??=loadPaint("watch-materials.png");
+  const stone=faults??=loadPaint("faultstone.webp");
   async function ready(data){
     data.paint=await paint;
+    data.stone=await stone;
     job.data=data;
   }
   let worker;
@@ -81,10 +83,11 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
     [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],[10,"causeway",array],
-    [11,"watchAtlas"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
+    [11,"watchAtlas"],[12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array],
+    [15,"faultstone"]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
-  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants,paint}){
+  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants,paint,stone}){
     const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
     const groves=makeGroves(gl,mesh.groves);
     gl.bindVertexArray(vao);
@@ -148,6 +151,13 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     create(1);
     gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
     gl.generateMipmap(tex);
+    create(15);
+    const stoneMap=textures.at(-1);
+    if(stone)gl.texImage2D(tex,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,stone);
+    else gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    if(af)gl.texParameterf(tex,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.generateMipmap(tex);
     create(2,array);
     const n=plantSize;
     gl.texStorage3D(array,9,gl.RGBA8,n,n,leaves.length);
@@ -193,7 +203,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     s.meshLights=mesh.lights.map(([x,y,z,k])=>[x/s.S,y/s.S,26*k,"#ffab50",z/s.S*RISE]);
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
     for(const [x,y,z,r] of mesh.crystals)s.meshLights.push([x,y,Math.abs(r)*.59,r<0?"#ae79fe":"#32ffe3",z*RISE]);
-    current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates,beacons};
+    current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates,beacons,stoneMap};
     g.releaseForest=()=>{g.releaseForest=g.forestCover=null;release?.()};
     g.forestCover=(ctx,f,local=false)=>{
       if(!current||f.leap||f.airborne)return;
@@ -209,9 +219,9 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.depthMask(true);
       gl.useProgram(main);
       ctx.save();
-      // Keep the controlled fighter readable under the wider canopies.
-      // Retain full foreground depth and the usual cover on other actors.
-      ctx.globalAlpha*=f.isPlayer?.28:.81;
+      // Only composite a light veil over captains beneath tall cover.
+      // The mob pass uses local coordinates and retains its normal depth.
+      ctx.globalAlpha*=local?.81:f.isPlayer?.16:.32;
       if(local)ctx.translate(-f.x,-f.y);
       ctx.drawImage(gl.canvas,(u-x)*W/w,(v-y)*H/h,2*r*W/w,d*H/h,u,v,2*r,d);
       ctx.restore();
@@ -238,6 +248,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.bindVertexArray(current.vao);gl.useProgram(program);
       gl.uniform1i(frame[4],g.detail);
+      // The bloom resolve borrows units 4 and 15 after the terrain pass.
+      select(15);gl.bindTexture(tex,current.stoneMap);
       select(4);gl.bindTexture(tex,ship.lut);
       gl.uniform4f(frame[0],x,y,w,h);gl.uniform1f(frame[1],g.calm?0:g.time);
       shots.fill(0);

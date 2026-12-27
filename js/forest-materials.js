@@ -67,7 +67,7 @@ void main(){
     kind=int(root.w);
     float a=shape.w,co=cos(a),si=sin(a);
     bool tree=tint.w>1.5;
-    float arc=tree?.16:tint.w>.5?.09:.042;
+    float arc=tree?.28:tint.w>.5?.09:.042;
     float d=shape.y*(arc*(sin(3.141593*u)-.64)-.12*v);
     float x=shape.x*(u-.5);
     pos=root.xyz+vec3(co*x-si*d,si*x+co*d,shape.y*v);
@@ -76,6 +76,14 @@ void main(){
     float phase=root.x*.013+root.y*.006;
     float wind=time*1.14+phase;
     if(tint.w>.5){
+      if(tree){
+        // A folded, drooping fan with a deep underside. Keep the centre
+        // of the lower edge at the branch socket in every gust.
+        float flank=2.*u-1.;
+        pos.z+=shape.y*(.14-.32*flank*flank)*sin(v*3.14159);
+        pos.y+=shape.y*(.21-.56*v);
+        N=vec3(flank*.66-si,.88-.69*v,.29+1.23*v);
+      }
       float weight=tree?smoothstep(.22,1.,v):v*v;
       float sway=sin(wind)+.32*sin(time*1.91+phase+4.*u+v*3.);
       pos.x+=shape.y*weight*(tree?.015:.049)*sway;
@@ -141,7 +149,7 @@ void main(){
 // projectile lighting and soft HDR resolve as the cabin. Only the surface
 // recipe and the outdoor key/fill balance differ.
 export const forestFragment=worldHeader+pbr+contactLight+`
-uniform sampler2D soil,grain,roots,glowCells,watchAtlas;
+uniform sampler2D soil,grain,roots,glowCells,watchAtlas,faultstone;
 uniform highp sampler2DArray plants;
 uniform vec4 beacons[8];
 uniform bool beaconVisible;
@@ -232,11 +240,12 @@ void main(){
     color=leaf.rgb*base;
     ao=mix(.42,1.,smoothstep(0.,.49,uv.y));
     rough=.89;
-    if(kind<=31){
-      float needles=smoothstep(.01,.105,leaf.g-leaf.r*.86);
-      color*=mix(vec3(1.53,1.26,1.05),vec3(1.10,1.18,1.31),needles);
-      color*=1.+.26*smoothstep(.22,.88,uv.y);
-      ao=.64+.36*smoothstep(.14,.83,uv.y);
+    if(kind<=31||kind==44||kind==45){
+      float sky=smoothstep(.13,.86,uv.y);
+      color*=mix(vec3(.74,.87,.90),vec3(1.19,1.24,1.13),sky);
+      ao=.69+.31*sky;
+      rough=.83;
+      lampGain=.49;
     }else if(kind>=33&&kind<=38){
       float green=smoothstep(.0,.13,leaf.g-leaf.r);
       color*=mix(vec3(1.05,.97,.86),vec3(.84,1.09,1.15),green);
@@ -368,10 +377,11 @@ void main(){
       if(dot(normal,eye)<0.)normal=-normal;
       vec3 bark=paint(vec2(1.,0.),uv);
       float ridge=smoothstep(.12,.65,bark.r);
-      color=mix(color,bark*.81,.38)*(.48+.82*ridge);
-      color=mix(color,vec3(.21,.26,.07),.51*smoothstep(.47,.78,lush)*max(0.,normal.z));
+      color=mix(color,bark*.77,.43)*(.52+.55*ridge);
+      float patina=smoothstep(.39,.73,lush+.15*normal.z)*(1.-smoothstep(70.,175.,pos.z));
+      color=mix(color,vec3(.21,.265,.094),.65*patina);
       ao=.63+.33*ridge;
-      emit=decodeSRGB(color)*(.12+.18*ridge);
+      emit=decodeSRGB(color)*(.09+.11*ridge);
       rough=.83;
       bump.x+=.19*(ridge-.5);
     }else if(kind==9){
@@ -446,28 +456,27 @@ void main(){
     }else{
       float rim=clamp(normal.z,0.,1.);
       float foot=1.-smoothstep(0.,45.,pos.z);
-      float cover=kind==22?.87:kind==21?.54:.16;
-      verdigris=smoothstep(.49,.82,lush+.45*cover+.16*rim+.17*foot-.29);
-      if(kind==22)verdigris=max(verdigris,.56);
-      color*=vec3(.83,.79,.69)*(.71+.36*veins.b+.28*(grit.a-.45));
-      vec3 lichen=mix(vec3(.055,.122,.061),vec3(.39,.54,.117),smoothstep(.36,.88,lush));
-      vec2 bank=abs((pos.xy-court.xy)/court.z);
-      float headland=smoothstep(343.,377.,bank.x)*smoothstep(402.,433.,bank.y);
-      if(headland>0.&&(kind==21||kind==22||kind==28)){
-        float velvet=smoothstep(.38,.84,lush+.13*grit.b);
-        lichen=mix(lichen,mix(vec3(.09,.17,.057),vec3(.48,.57,.122),velvet),headland);
-        verdigris=max(verdigris,smoothstep(.38,.91,rim)*velvet*headland);
-        if(kind==22)verdigris=max(.81*headland,verdigris);
-      }
-      color=mix(color,lichen,verdigris);
-      ao=(.58+.42*veins.b)*mix(.53,1.,smoothstep(0.,56.,pos.z)+rim*foot);
-      rough=.53+.23*grit.a;
+      // Oblique projection keeps the veins continuous across the bevel
+      // between the upright and the cap. A second scale breaks up long runs.
+      vec2 faultUV=(pos.xy-pos.z*vec2(.61,.84))/342.;
+      vec4 fault=texture(faultstone,faultUV);
+      float pit=1.-smoothstep(.28,.65,fault.b);
+      float cover=kind==22?.18:kind==23?-.13:.0;
+      float velvet=.56*fault.a+.31*lush+.13*grit.a;
+      verdigris=smoothstep(.63,.81,velvet+cover+.14*rim+.08*foot+.09*pit);
+      vec3 lichen=mix(vec3(.053,.102,.056),vec3(.35,.47,.108),smoothstep(.41,.89,velvet));
+      vec3 mineral=color*vec3(.84,.84,.73)*(.54+.68*fault.b+.23*(veins.b-.63));
+      color=mix(mineral,lichen,verdigris*.91);
+      color*=.85+.24*rim;
+      ao=(.95-.23*pit)*mix(.57,1.,smoothstep(0.,68.,pos.z)+rim*foot);
+      rough=.66+.16*verdigris+.095*grit.a;
+      bump=.45*bump+1.68*(fault.rg-.5);
       if(kind==28){
         float tide=8.+4.*sin(time*1.6+pos.x*.033+pos.y*.019)+grit.a*9.;
         float wet=1.-smoothstep(tide,tide+24.,pos.z);
         color*=mix(vec3(1.),vec3(.54,.77,.89),wet);
         rough=mix(rough,.23,wet);
-        emit=vec3(.005,.134,.18)*wet*wet*(.21+grit.a);
+        emit=vec3(.001,.027,.039)*wet*wet*(.21+grit.a);
       }
     }
     normal=normalize(normal+(tangent*bump.x+bitangent*bump.y)*(metal>.5?.14:.51));
@@ -477,7 +486,7 @@ void main(){
   if(kind<30){
     ao*=roomAO(ground);
     vec2 foot=texture(roots,ground/(2.*extent.xy)).rg;
-    float shadeRoot=foot.r;
+    float shadeRoot=foot.r*(kind==25?1.:1.-smoothstep(5.,65.,pos.z));
     if(kind==25)ao*=1.-.61*foot.g*foot.g;
     ao*=1.-.72*shadeRoot;
     color*=mix(vec3(1.),vec3(.51,.68,.38),shadeRoot);
@@ -486,7 +495,7 @@ void main(){
   float daylight=kind==25?mix(textureLod(shipLight,st,1.3).g,textureLod(shipLight,st,3.1).g,.56):shade(pos+N*1.5);
   // Diffuse sky transmitted through leaf clusters softens self-shadowing
   // from the solid hull without brightening the ground beneath them.
-  if(kind>=30&&kind<=31)daylight=.64+.36*daylight;
+  if((kind>=30&&kind<=31)||kind==44||kind==45)daylight=.49+.51*daylight;
   else if(kind==10)daylight=.23+.77*daylight;
   else if(kind==11||kind==8)daylight=.32+.68*daylight;
   else if(kind>=33&&kind<=38)daylight=.35+.65*daylight;

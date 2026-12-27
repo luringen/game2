@@ -1,11 +1,14 @@
 // The vertex attributes of the original masonry stream stay untouched.
 // One compact record per planted surface, including its palette and yaw.
-export const cedar=0,fir=1,crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
+export const crate=2,berry=3,fern=4,shrub=5,sedge=6,caps=7,torch=8,
   snag=9,banner=10,cask=11,keeper=12,wreck=13;
+export const sprays=[0,1,14,15];
+export const isSpray=id=>sprays.includes(id);
 export const leaves=[
-  ["cedars",0],["cedars",1],["salvage",1],
+  ["cedar-sprays",0],["cedar-sprays",1],["salvage",1],
   ...Array.from({length:6},(_,i)=>["greenwake",i+3]),
-  ["salvage",5],["salvage",2],["salvage",0],["moongrove",4],["isle-crags",4]
+  ["salvage",5],["salvage",2],["salvage",0],["moongrove",4],["isle-crags",4],
+  ["cedar-sprays",2],["cedar-sprays",3]
 ];
 export const stride=12;
 
@@ -18,21 +21,22 @@ export function groveInstances(foliage,S,rise){
     p.items.push(item);
     // Include the bend of the crown, yaw, and the maximum wind excursion.
     p.l=Math.min(p.l,x-w*.57-2);p.r=Math.max(p.r,x+w*.57+2);
-    p.t=Math.min(p.t,y-rise*z-h*1.18-w*.18-2);
-    p.b=Math.max(p.b,y-rise*z+h*.14+w*.18+2);
+    const canopy=isSpray(item[0]);
+    p.t=Math.min(p.t,y-rise*z-h*(canopy?1.46:1.18)-w*.18-2);
+    p.b=Math.max(p.b,y-rise*z+h*(canopy?.34:.14)+w*.18+2);
   }
   let offset=0;
   const cells=[];
   for(const {items,l,r,t,b} of patches.values()){
     const start=offset;
-    for(const [id,x,y,z,w,h,flip] of items){
-      const tree=id<=fir,green=id>=berry&&id<=torch;
+    for(const [id,x,y,z,w,h,flip,sky=1] of items){
+      const tree=isSpray(id),green=id>=berry&&id<=torch;
       const hash=Math.floor(x*8+y*3)&3;
-      const tint=tree?[0x8dd3b6,0xace3a7,0xa6c798,0x76beb6][hash]:
+      const tint=tree?[0xb3debd,0xbee6a9,0xc0dea8,0x99d1ae][hash]:
         green?[0xccecd3,0xe3f6b8,0xfffcde,0xd2fff6][hash]:0xffffff;
       const yaw=tree?.28*Math.sin(x*11+y):green?.19*Math.cos(y):0;
       instances.set([x*S,y*S,z*S,id+30,w*S,h*S,flip?-1:1,yaw,
-        (tint>>16)/255,(tint>>8&255)/255,(tint&255)/255,tree?2:green&&id!==caps?1:0],offset);
+        (tint>>16)*sky/255,(tint>>8&255)*sky/255,(tint&255)*sky/255,tree?2:green&&id!==caps?1:0],offset);
       offset+=stride;
     }
     cells.push({l:l*S,r:r*S,t:t*S,b:b*S,start,end:offset});

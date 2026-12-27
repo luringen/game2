@@ -80,15 +80,14 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
 
   // Swept maritime pine. All ridges share rings, including the root flare
   // where it turns down into the seams between neighbouring boulders.
-  function pine(x,y,z,side){
-    const p=(u,v,h)=>[x+u*side,y+v,z+h];
+  function branchBuilder(p,side){
     const barkTones=[0x755a41,0x594636,0x917455,0x654b36,0x473527,0x775940];
     const unit=v=>{
       const len=Math.hypot(...v)||1;
       return v.map(q=>q/len);
     };
     const cross=([u,v,w],[l,m,h])=>[v*h-w*m,w*l-u*h,u*m-v*l];
-    function wood(spine,radii,n=7){
+    return function wood(spine,radii,n=7){
       // Round the bends of the exposed roots and bole while leaving
       // branch attachments at the authored junctions.
       if(n>=7){
@@ -111,7 +110,9 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
         const a=spine[Math.max(0,j-1)],b=spine[Math.min(spine.length-1,j+1)];
         // Transport the last section's axes through the bends. Recomputing
         // yaw at every bend made the bark fold back over itself.
-        const dir=unit(b.map((v,i)=>v-a[i])),along=unit(cross(across,dir));
+        const dir=unit(b.map((v,i)=>v-a[i]));
+        if(Math.abs(dir.reduce((sum,v,i)=>sum+v*across[i],0))>.997)across=[0,0,1];
+        const along=unit(cross(across,dir));
         across=cross(dir,along);
         const ns=Array.from({length:n},(_,i)=>{
           const phi=tau*i/n+.076*j;
@@ -131,6 +132,10 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
         prev=ring;prevN=ns;
       }
     }
+  }
+  function pine(x,y,z,side){
+    const p=(u,v,h)=>[x+u*side,y+v,z+h];
+    const wood=branchBuilder(p,side);
     for(const [u,v,h] of [[-12,16,-9],[6,14,-12],[24,-7,-12],[-19,7,-9],[-4,-13,-6]]){
       wood([[3,0,9],[.25*u,.19*v,3],[.49*u,.53*v,.5],[.79*u,.7*v,-1.7],[u,v,h]],
         [3.8,3.45,2.1,1.42,.24],8);
@@ -194,5 +199,5 @@ export function watchReef({quad,tube,crystals,moving,waterlines}){
     }
     fern(x+52*sx,y+sy*7,15,.84,x);
   }
-  return {ledge,fern,bloom,pine,breakwater};
+  return {ledge,fern,bloom,pine,breakwater,branchBuilder};
 }

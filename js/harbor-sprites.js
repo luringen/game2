@@ -6,6 +6,7 @@ export const forestSheets=["Forest_Ground","Dense_Moss","Forest_Soil","Mossy_Roc
 const terrainSheets=["wild-slate","cut-slate","ruin-cut","ruin-rock",...forestSheets];
 const sheets={
   cedars:null,
+  "cedar-sprays":null,
   greenwake:null,
   grove:null,
   moongrove:null,...Object.fromEntries(terrainSheets.map(name=>[name,null])),
@@ -19,6 +20,7 @@ const sheets={
 };
 const pieces={
   cedars:[[2,13,574,423],[582,16,548,420]],
+  "cedar-sprays":Array.from({length:4},(_,i)=>[1024*(i%2),1024*(i>>1),1024,1024]),
   // Transparent gutters are irregular. Keep all the roots and leaf tips
   // inside their own layer when generating the GPU mip chain.
   greenwake:[
@@ -140,7 +142,7 @@ export function watchBanner(c,{chest:[x,y],side,index},t){
 
 async function loadSheet([name,grid]){
     const image=new Image();
-    const webp=grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars";
+    const webp=grid===crewGrid||name.startsWith("watch-")||name==="greenwake"||name==="cedars"||name==="cedar-sprays";
     image.src="img/harbor/"+name+(webp?".webp":".png");
     await image.decode();
     const sprites=atlas[name]=[];

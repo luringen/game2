@@ -104,47 +104,47 @@ export function dressing({cx,cy,column,block,tube,line,rope,quad,plant,ivy,lante
     const front=y+d*.5,port=sx===sy;
     if(u<125&&v<100){
       // Low reliquaries inside the compass court leave the stairs clear.
-      anchor(x,front+1,12,.78);
+      anchor(x,front+1,15,.87);
       plant(fern,x+sx*14,front+3,0,17,11);
       plant(caps,x-sx*14,front+4,0,10,9);
     }else if(w>130){
       // The coast camp holds seized cargo below its signal mast.
-      plant(banner,x+sx*18,front,18,40,47,sx<0);
+      plant(banner,x+sx*18,front,24,40,47,sx<0);
       plant(crate,x-sx*25,front+1,1,31,24,sx<0);
       plant(port?cask:snag,x-sx*44,front+3,1,24,21,sx>0);
-      moor(x-sx*21,y,22,sx);
+      moor(x-sx*21,y,28,sx);
       plant(berry,x-sx*33,front+6,0,15,10);
-      ivy(x+sx*47,front,22,18);
+      ivy(x+sx*47,front,29,25);
     }else if(d>120){
-      plant(banner,x-sx*8,y-sy*36,16,35,43,sx>0);
-      pier(x,y+sy*18,21,22,.05,true);
+      plant(banner,x-sx*8,y-sy*36,22,35,43,sx>0);
+      pier(x,y+sy*18,27,22,.05,true);
       plant(cask,x-sx*15,y+sy*30,0,23,22);
       plant(shrub,x-sx*13,y+sy*30+6,1,19,12);
       plant(caps,x-sx*16,y-8,0,13,12);
     }else if(w>75){
       // Inner captain's court. One surviving arch on the high ledge.
-      brokenArch(x+sx*15,y,21,sx);
-      plant(banner,x-sx*16,front+2,15,30,37,sx<0);
+      brokenArch(x+sx*15,y,27,sx);
+      plant(banner,x-sx*16,front+2,21,30,37,sx<0);
       plant(port?snag:crate,x+sx*13,front+3,1,24,17,sy<0);
       plant(fern,x+sx*21,front+7,1,17,11);
     }else if(d>70){
-      plant(banner,x,y-6,19,33,41,sx<0);
-      vein(x-sx*7,y+16,24,port,.85);
-      plant(fern,x,y+18,23,18,11);
+      plant(banner,x,y-6,25,33,41,sx<0);
+      vein(x-sx*7,y+16,31,port,.85);
+      plant(fern,x,y+18,30,18,11);
     }else if(u>425){
       if(v>200){
-        plant(keeper,x-sx*3,y,18,30,42,sx<0);
+        plant(keeper,x-sx*3,y,24,30,42,sx<0);
         plant(fern,x,front+4,0,19,12);
         plant(caps,x+sx*16,front+6,0,12,10);
       }else{
-        pier(x+sx*10,y,21,15,.07,true);
+        pier(x+sx*10,y,27,15,.07,true);
         plant(port?crate:snag,x-sx*8,front+3,0,26,18);
       }
     }else if(v>420){
       if(u>200)plant(cask,x+sx*6,front+4,0,23,21);
       else plant(caps,x-sx*10,y+9,1,12,10);
       tuftWall(x,front);
-    }else if(port)vein(x,front-3,22,false,.73);
+    }else if(port)vein(x,front-3,28,false,.73);
   }
   function tuftWall(x,y){
     plant(fern,x-6,y+5,0,16,11);plant(sedge,x+7,y+4,0,12,10);

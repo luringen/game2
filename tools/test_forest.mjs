@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {forestMesh} from "../js/forest-mesh.js";
-import {leaves,stride as floats,cedar,fir,banner} from "../js/forest-groves.js";
+import {leaves,stride as floats,isSpray,banner} from "../js/forest-groves.js";
 import {RISE} from "../js/quay-geometry.js";
 import {slateMap} from "../js/forest-materials.js";
 import {packRelief,wrapStone,wrapVerge,forestLayer,pavingLayers,roadSize,pavingSize} from "../js/paving.js";
@@ -32,14 +32,22 @@ let vaults=0;
 for(const [i,[x,y,w,d,kind]] of world.cover.entries()){
   const b=batches[i];
   assert(Math.hypot(b.x-x,b.y-y)<.01&&b.w>=w/2&&b.h>=d/2,"Drift from cover footprint");
-  let low=Infinity,high=-Infinity,timber=false;
+  let low=Infinity,high=-Infinity,timber=false,rockTop=0,root=false,branch=false;
   for(let j=b.start;j<b.start+b.count;j++){
     const z=vertices[indices[j]*stride+2];
     if(vertices[indices[j]*stride+11]===15)timber=true;
+    const material=vertices[indices[j]*stride+11];
+    if(material===21||material===22)rockTop=Math.max(rockTop,z/world.scale);
+    if(material===10&&z<2*world.scale)root=true;
+    if(material===10&&vertices[indices[j]*stride+12]<0)branch=true;
     low=Math.min(low,z);
     high=Math.max(high,z);
   }
   assert(low<=0&&high>world.scale*8,"Every wall must meet the walk plane and have visible height");
+  if(kind==="grove")assert(root&&branch&&rockTop>=17.5,"Cedar needs roots, wind and a raised shelf");
+  if(kind==="cliff")assert(rockTop>=35);
+  if(kind==="rock")assert(rockTop>=23);
+  if(kind==="ruin")assert(high>=37*world.scale);
   if(kind==="base"){
     assert(timber,"Every base section needs an oak frame");
     if(w>55*world.scale)vaults++;
@@ -108,6 +116,11 @@ for(const {start,count} of batches){
   assert(count>0&&count%3===0&&start+count<=indices.length);
   assert(start>=shadowEnd||start+count<=solidEnd,"Crown shadow proxies must not appear in the visible pass");
 }
+for(const b of batches)for(let j=b.start;j<b.start+b.count;j++){
+  const i=indices[j]*stride;
+  assert(Math.abs(vertices[i]-b.x)<=b.w+.01&&Math.abs(vertices[i+1]-RISE*vertices[i+2]-b.y)<=b.h+.01,
+    "A raised wall or branch leaves its culling bounds");
+}
 const ground=batches.at(-1);
 const {poses,start,count}=mesh.gates;
 assert.equal(poses.length,4);
@@ -142,7 +155,7 @@ for(const i of indices.subarray(ground.start)){
 const {roots,glow,crystals,groves:{instances,cells:patches}}=mesh;
 assert(instances.every(Number.isFinite));
 const species=new Set();
-let next=0,trees=0,flags=0;
+let next=0,layers=0,flags=0;
 const S=world.scale;
 for(const patch of patches){
   assert.equal(patch.start,next);
@@ -156,18 +169,25 @@ for(const patch of patches){
     assert(x-w*.5>=patch.l&&x+w*.5<=patch.r&&y-RISE*z-h*1.1>=patch.t&&y-RISE*z<=patch.b,
       "Culling a patch must not hide a visible leaf");
     if(id===banner)flags++;
-    if(id===cedar||id===fir){
-      trees++;
-      assert(h<w,"Keep the trees low and wide");
-      for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-y)>80*S,"Tree on portal");
-      for(const {chest:[a,b]} of world.bases)assert(Math.hypot(a-x,b-y)>70*S,"Tree on vault");
-      for(const [a,b,r,d,k] of world.cover)if(k==="base"||k==="ruin"||k==="cliff")
-        assert(Math.abs(a-x)>r*.5||Math.abs(b-y)>d*.5,"Tree on masonry");
+    if(isSpray(id)){
+      layers++;
+      assert(h<w*.5,"Keep the sprays low and wide");
+      for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-y)>w/2+29*S,"Branch over a portal");
     }
   }
   next=patch.end;
 }
 assert.equal(next,instances.length);
+const trees=mesh.trees.length;
+assert.equal(new Set(mesh.trees.map(t=>t.variant)).size,5);
+assert(layers>=trees*10);
+for(const t of mesh.trees){
+  const x=t.x*S,y=t.y*S;
+  for(const [a,b] of world.runes)assert(Math.hypot(a-x,b-y)>80*S,"Tree on portal");
+  for(const {chest:[a,b]} of world.bases)assert(Math.hypot(a-x,b-y)>70*S,"Tree on vault");
+  for(const [a,b,r,d,k] of world.cover)if(k==="base"||k==="ruin"||k==="cliff")
+    assert(Math.abs(a-x)>r*.5||Math.abs(b-y)>d*.5,"Tree on masonry");
+}
 assert(trees>=20&&flags>=12);
 assert.equal(species.size,leaves.length);
 assert.equal(glow.data.length,glow.width*glow.height*4);
