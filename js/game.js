@@ -3681,7 +3681,7 @@ export class Game {
       else {
         f.loungeShadow=this.grounded;
         prepareActorLight(this,f);
-        carryTreasure(f,this.port,this.layout?.[7]?.rules?.goal,this.time,this.calm);
+        carryTreasure(f,this.port,this.time,this.calm);
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         const cushion=this.place==="hub"&&deckSeats[f.seat];
         if(cushion){

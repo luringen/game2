@@ -4,6 +4,7 @@ import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
 import {bagDisplay} from "./campaign-feedback.js";
+import {campaign} from "./campaign-rules.js";
 import {preloadSatchel} from "./satchel-pass.js";
 
 const gold="#ffdc8a",ice="#64fff3",tau=Math.PI*2;
@@ -398,6 +399,10 @@ export function phaseHud(c,h,w,height){
     const bag=bagDisplay(f,h.time);
     label(c,"BAG    "+bag.value+" gold    "+home.gems+" ♦",x+width/2,y+38,15+bag.pulse*2,bag.pulse>.1?gold:ice,width-6);
     if(home.speed>0)label(c,"Speed  +20%    "+home.speed.toFixed(1),x+width/2,y+71,14,"#d1b3ff");
+    if((f.hero?.wallet??f.powerups??0)>=campaign.satchel.fullGold){
+      const penalty=Math.round((1-campaign.satchel.moveFactor)*100);
+      label(c,"Heavy bag  −"+penalty+"% speed",x+width/2,y+(home.speed>0?91:71),14,gold,width-6);
+    }
     const rune=p.phase==="islands"&&!f.down?nearPortal(world,f):-1;
     if(rune>=0){
       const wait=Math.max(0,home.portal-(performance.now()-p.received)/1000);

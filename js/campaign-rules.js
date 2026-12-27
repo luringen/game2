@@ -3,6 +3,7 @@
 export const campaign = {
   "levels": [0,40,90,150,220,300,390,490,600,720,850,995,1155,1340,1550],
   "damagePerLevel": 0.015,
+  "satchel": {"fullGold":500, "moveFactor":0.8},
   "roles": {
     "swabbie": {"gold":5, "xp":10, "gems":0, "attack":"cutlass", "damage":9},
     "raider": {"gold":7, "xp":14, "gems":0, "attack":"cutlass", "damage":9},

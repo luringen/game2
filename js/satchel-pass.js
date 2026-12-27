@@ -38,7 +38,7 @@ void main(){
     p.z+=.089*curl*sin(v*2.35)+.022*open*v;
     p.x*=1.-.19*curl;
   }else if(kind==4||kind==5){
-    float rise=kind==4?smoothstep(.30+.015*item,.46+.015*item,fill)
+    float rise=kind==4?smoothstep(.11+.021*item,.27+.021*item,fill)
                       :smoothstep(item-.88,item,cargo.z);
     if(rise<.001){gl_Position=vec4(3.,3.,3.,1.);return;}
     p.z-=.16*(1.-rise)+.094*(1.-open);

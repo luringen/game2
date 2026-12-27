@@ -1,13 +1,15 @@
+import {campaign} from "./campaign-rules.js";
+
 // Client-only pose state. The wallet and gem count always come from the
 // same fighter and ship as the overhead HUD, including remote captains.
 const clamp=x=>Math.min(1,Math.max(0,x));
 const approach=(a,b,k)=>a+(b-a)*k;
-export function carryTreasure(f,port,goal,time,calm=false){
+export function carryTreasure(f,port,time,calm=false){
   const ship=port?.ships.find(row=>row.id===f.id);
-  if(!ship||!goal||port.phase==="draft"||port.phase==="tour"||f.echo||f.hero?.hidden){
+  if(!ship||port.phase==="draft"||port.phase==="tour"||f.echo||f.hero?.hidden){
     f.pack=null;return;
   }
-  const coins=Math.max(0,f.hero?.wallet??f.powerups??0),fill=clamp(coins/goal);
+  const coins=Math.max(0,f.hero?.wallet??f.powerups??0),fill=clamp(coins/campaign.satchel.fullGold);
   const gems=Math.min(3,Math.max(0,ship.gems|0));
   let p=f.pack;
   if(!p||p.hero!==f.look.key||p.revision!==port.revision){
@@ -82,14 +84,17 @@ export function packFrame(hero,anchors){
   const at=(m,j,k,x,y,z)=>m[j+k+12]+x*m[j+k]+y*m[j+k+4]+z*m[j+k+8];
   function update(pose,p){
     const fill=p.fill,scale=size*(1+p.inflate);
+    // The full mesh already doubles in depth. Broaden and lengthen the
+    // body as it fills, leaving the collar and strap widths independent.
+    const width=scale*(1+.30*fill),height=scale*(1+.35*fill);
     const c=Math.cos(p.roll),s=Math.sin(p.roll),a=Math.cos(p.pitch),b=Math.sin(p.pitch);
     for(let k=0;k<3;k++){
       const i=socket+k,X=pose[i],Y=pose[i+4],Z=pose[i+8];
-      box[k]=(c*X-s*Z)*scale;
+      box[k]=(c*X-s*Z)*width;
       box[k+4]=(a*Y+b*(s*X+c*Z))*scale;
-      box[k+8]=(-b*Y+a*(s*X+c*Z))*scale;
+      box[k+8]=(-b*Y+a*(s*X+c*Z))*height;
       // Anchor the upper inside edge. Extra volume grows down and out.
-      box[k+12]=at(pose,socket,k,cx,back,lip-.061*fill+p.lifted);
+      box[k+12]=at(pose,socket,k,cx,back,lip-.04*fill+p.lifted);
     }
     box[15]=1;
     for(let side=0;side<2;side++)for(let i=0;i<11;i++){

@@ -38,6 +38,28 @@ class PortTest(unittest.TestCase):
         self.assertEqual(looks,[p["look"] for p in game.players.values()])
         self.assertGreaterEqual(game.until-game.start,60)
 
+    def test_full_satchel_movement(self):
+        for p in self.room["players"].values():
+            with self.subTest(hero=p["look"]):
+                normal=heroes.movement(p,self.now)
+                p.update(gems=3,objective=270)
+                for wallet,factor in [(300,1),(499,1),(500,.8),(701,.8),(499,1)]:
+                    p["wallet"]=wallet
+                    self.assertAlmostEqual(heroes.public(p,self.now)["move"],normal*factor)
+                p.update(wallet=500,quick_until=self.now+5,quick_speed=harbor.BOOST_SPEED)
+                self.assertAlmostEqual(heroes.movement(p,self.now),normal*harbor.BOOST_SPEED*.8)
+                self.assertEqual(heroes.movement(dict(p,harbor=False),self.now),normal)
+
+    def test_full_satchel_banking_restores_speed(self):
+        p=self.a
+        normal=heroes.movement(p,self.now)
+        x,y=harbor.BASES[0]["chest"]
+        p.update(x=x+280,y=y,wallet=500)
+        self.assertAlmostEqual(heroes.movement(p,self.now),normal*.8)
+        self.act(p,"bank")
+        self.assertEqual((p["wallet"],p["objective"]),(0,500))
+        self.assertEqual(heroes.movement(p,self.now),normal)
+
     def test_shared_combat_tempo(self):
         for p in self.room["players"].values():
             with self.subTest(hero=p["look"]):

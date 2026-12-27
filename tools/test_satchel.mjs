@@ -23,15 +23,18 @@ assert.deepEqual([...straps],[-1,1]);
 // Same snapshot in both client orders. Banked totals and the price of
 // gems never contribute to the volume of unbanked gold.
 const f={id:"a",angle:0,look:{key:"jarl"},hero:{wallet:0},objective:200};
-const remote={id:"b",angle:0,look:{key:"rift"},powerups:150};
+const remote={id:"b",angle:0,look:{key:"rift"},powerups:250};
 const port={phase:"islands",revision:1,ships:[{id:"b",gems:0},{id:"a",gems:3}]};
-const update=(t,calm)=>carryTreasure(f,port,300,t,calm);
+const update=(t,calm)=>carryTreasure(f,port,t,calm);
 assert.equal(update(0).fill,0);
 assert.equal(f.pack.stones,3);
-assert.equal(carryTreasure(remote,port,300,0).fill,.5);
+assert.equal(carryTreasure(remote,port,0).fill,.5);
+for(const [wallet,fill] of [[300,.6],[499,.998],[500,1],[750,1]]){
+  assert.equal(carryTreasure({...remote,hero:{wallet},pack:null},port,0).fill,fill);
+}
 assert.equal(remote.pack.stones,0);
 port.ships.reverse();
-f.hero.wallet=300;
+f.hero.wallet=500;
 assert.ok(update(.016).fill>0&&f.pack.fill<.2);
 assert.ok(update(.1).inflate>0);
 assert.ok(update(1).fill>.999);
@@ -47,7 +50,7 @@ f.dashLean=0;
 update(2.09);
 assert.equal(f.pack.land,2.09);
 assert.equal(update(2.1,true).roll,0);
-carryTreasure(f,null,300,3);
+carryTreasure(f,null,3);
 assert.equal(f.pack,null);
 
 for(const [hero,profile] of Object.entries(profiles)){
@@ -55,18 +58,24 @@ for(const [hero,profile] of Object.entries(profiles)){
   const move=rigFor(anchors,profile,skeleton),attach=packFrame(hero,anchors);
   const index=16*Object.keys(anchors).indexOf(anchors.Spine2?"Spine2":"Spine");
   assert.ok(index>=0&&attach,hero);
+  let lastWidth=0,lastHeight=0;
   for(let j=0;j<=4;j++){
-    const actor={id:"a",angle:0,look:{key:hero},powerups:75*j};
+    const actor={id:"a",angle:0,look:{key:hero},powerups:125*j};
     for(let i=0;i<64;i++){
       const angle=Math.floor(i/8)*Math.PI/4,run=i%8>=2;
       Object.assign(actor,{angle,walkX:run?Math.cos(angle):0,walkY:run?Math.sin(angle):0,
         gait:+run,runWeight:+run,stride:i*.31,dashLean:i%8===7?.86:0});
-      const pack=carryTreasure(actor,port,300,i/60);
+      const pack=carryTreasure(actor,port,i/60);
       assert.equal(pack.fill,j/4);
       const {pose}=move(actor,i/60,angle);
       const {box,guides}=attach(pose,pack);
       assert.ok(box.every(Number.isFinite)&&guides.every(Number.isFinite),hero);
       assert.equal(guides.length,66);
+      if(i===0){
+        const width=Math.hypot(...box.subarray(0,3)),height=Math.hypot(...box.subarray(8,11));
+        assert.ok(width>lastWidth&&height>lastHeight,hero);
+        lastWidth=width;lastHeight=height;
+      }
       // A translation of the actual spine bone moves the pack by the
       // identical amount, even on a different run phase or facing.
       const prev=box[12],shift=pose.slice();

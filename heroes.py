@@ -226,7 +226,10 @@ def slow_factor(p,now):
 
 def movement(p,now):
     slow=slow_factor(p,now)
-    if p.get("harbor") and now<p.get("quick_until",0):slow*=p["quick_speed"]
+    if p.get("harbor"):
+        if now<p.get("quick_until",0):slow*=p["quick_speed"]
+        pack=CAMPAIGN["satchel"]
+        if p.get("wallet",0)>=pack["fullGold"]:slow*=pack["moveFactor"]
     if in_shadowform(p,now):return 1.15*slow
     if p.get("flight_end",0)>now or active(p,"ember",now):return 1.8*slow
     if p.get("tempest_form")==TEMPEST_GOLD:return 1.10*slow
