@@ -6,7 +6,8 @@ const sheets={
   cedars:null,
   greenwake:null,
   grove:null,
-  moongrove:null,"wild-slate":null,"cut-slate":null,"cursed-isle":null,"isle-crags":null,"isle-moss":null,
+  moongrove:null,"wild-slate":null,"cut-slate":null,"ruin-cut":null,"ruin-grass":null,"ruin-rock":null,
+  "cursed-isle":null,"isle-crags":null,"isle-moss":null,
   swabbie:crewGrid,raider:crewGrid,gunner:crewGrid,captain:crewGrid,warden:crewGrid,
   forest:null,
   "watch-vault":[Array.from({length:7},(_,i)=>i*384),Array.from({length:5},(_,i)=>i*384)],
@@ -28,7 +29,7 @@ const pieces={
     [6,400,410,424],[419,384,403,455],[830,426,416,384],
     [0,842,408,406],[416,875,418,342],[881,814,322,435]
   ],
-  "wild-slate":[],"cut-slate":[],
+  "wild-slate":[],"cut-slate":[],"ruin-cut":[],"ruin-grass":[],"ruin-rock":[],
   "cursed-isle":[
     [0,0,418,416],[430,19,413,387],[860,0,394,419],
     [17,420,377,405],[422,472,414,326],[850,428,400,397],
@@ -60,7 +61,7 @@ const atlas={};
 export async function groundImages(plants){
   await loadScenery();
   if(!ready)throw Error("Campaign atlas unavailable");
-  const cells={"isle-moss":[0],"wild-slate":[0],"cut-slate":[0],"watch-vault":[0],
+  const cells={"isle-moss":[0],"wild-slate":[0],"cut-slate":[0],"ruin-cut":[0],"ruin-grass":[0],"ruin-rock":[0],"watch-vault":[0],
     "cursed-isle":[4,5],salvage:[0,6]};
   for(const [sheet,id] of plants){
     const ids=cells[sheet]??=[];
@@ -245,7 +246,7 @@ export function surface(c,id,span){
   const size=768;
   tile.width=tile.height=size*2;
   const ink=tile.getContext("2d");
-  const source=atlas[["earth","isle-moss","wild-slate","cut-slate"][id]][0];
+  const source=atlas[["earth","ruin-grass","wild-slate","cut-slate","ruin-rock","isle-moss"][id]][0];
   if(id===0)ink.filter="contrast(1.03) brightness(1.98) saturate(.26)";
   if(id===1)ink.filter="brightness(1.12) saturate(.88)";
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -253,6 +254,6 @@ export function surface(c,id,span){
     ink.drawImage(...source,0,0,size,size);
   }
   const p=c.createPattern(tile,"repeat");
-  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0][id]).scaleSelf(span/size));
+  p.setTransform(new DOMMatrix().translateSelf(19,15).rotateSelf([17,11,14,0,-12,11][id]).scaleSelf(span/size));
   return p;
 }

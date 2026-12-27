@@ -1,7 +1,7 @@
 import {courtAspect,courtSpan,wildSpan,cutSpan,yardSpan} from "./paving.js";
 
 export const jadeFloor=`
-uniform highp sampler2DArray paving;
+uniform highp sampler2DArray paving,causeway;
 uniform sampler2D zones;
 uniform vec3 court; // world centre and world units per chart unit
 uniform vec2 home;
@@ -143,52 +143,87 @@ void stoneFloor(inout vec3 albedo,inout vec3 normal,inout float rough,
   vec2 dx=dFdx(chart),dy=dFdy(chart);
   if(apron<1.){
     vec3 zone=textureGrad(zones,uv,dx*court.z/(2.*extent.xy),dy*court.z/(2.*extent.xy)).rgb;
-    // Curl the natural courses with the trail. Keep the masons' courses
-    // level but let their lengths and spacing vary along the approach.
-    const vec2 span=vec2(${wildSpan}),courses=vec2(${cutSpan});
-    // Phase the centre of a broad flagstone under the northern crossing.
-    vec2 p=chart+vec2(0.,337.);
-    vec2 wild=vec2(.583,.679)+(p+vec2(13.,10.)*sin(p.yx*.015+p*.006)+
-               vec2(14.,11.)*sin(p*.012-p.yx*.006)+
-               vec2(1.4,1.25)*sin(p*.034+p.yx*.051))/span;
-    vec2 cut=(chart+vec2(7.,3.)*sin(chart*.022)+vec2(.4,.14)*sin(chart.yx*.051))/courses;
-    // Break up repeated courses at their uninterrupted moss/mortar bed.
-    wild.x+=.382*floor(wild.y);
-    cut.x+=.382*floor(cut.y);
-    vec2 wx=dx/span,wy=dy/span;
-    vec2 cx=dx/courses,cy=dy/courses;
-    vec4 flag=vec4(0.),block=vec4(0.);
-    vec3 fieldColor=vec3(0.),cutColor=vec3(0.);
-    if(zone.r<.999){
-      flag=textureGrad(paving,vec3(wild,2.),wx,wy);
-      fieldColor=textureGrad(paving,vec3(wild,0.),wx,wy).rgb;
-    }
-    if(zone.r>.001){
-      block=textureGrad(paving,vec3(cut,3.),cx,cy);
-      cutColor=textureGrad(paving,vec3(cut,1.),cx,cy).rgb;
-    }
-    float border=4.*zone.r*(1.-zone.r);
-    float choice=zone.r+border*(mottling*1.32+.25*(block.a-flag.a));
-    float built=smoothstep(.27,.75,choice);
-    float level=mix(flag.a,block.a,built);
-    float path=smoothstep(.22,.86,max(zone.r,zone.g)+mottling+.28*(level-.68));
-    vec3 rock=mix(fieldColor,cutColor,built);
-    vec3 verge=ground.rgb*vec3(.62,.85,.53);
-    float shade=clamp(ground.g*4.1,.36,1.09);
-    float moss=(1.-built)*(1.-smoothstep(.26,.64,flag.a));
-    rock*=mix(vec3(.94,1.01,.954),vec3(1.26,1.31,1.),moss);
-    rock*=.91+.09*smoothstep(.18,.66,level);
-    // Let moss fill the joint between broken courses and field stones
-    // rather than crossfading two conflicting bevels on top of each other.
-    float joint=1.-smoothstep(.04,.44,abs(choice-.5));
+    // Disturb only the banks, on three scales. At the outer lip the
+    // mortar erodes first and the exposed tops cast a narrow contact shade.
+    float undulation=.22*sin(dot(chart,vec2(.064,.037)))+
+                       .14*sin(dot(chart,vec2(-.047,.113)))+
+                       .11*(grainy.a-.5)+.055*(fine.a-.5);
+    float edge=zone.r-.46+undulation;
+    float ledge=(zone.b-.5)*2.-.55+.46*undulation;
+    float clearing=zone.g+.26*undulation;
+    float shade=clamp(.27+ground.g*3.1,.42,1.05);
     vec3 growth=vec3(.143,.19,.076)*(.56+.36*fine.a+.37*grainy.a);
-    rock=mix(rock,growth,joint*(.72+.21*drift.a));
-    path*=1.-zone.b;
-    albedo=mix(verge,rock*vec3(1.,1.04,1.)*shade,path);
-    slope=mix(flag.rg,block.rg,built)-128./255.;
-    slope*=path*1.06*(1.-joint);
-    rough=mix(.89,mix(flag.b,block.b,built),path*(1.-joint));
-    ao=mix(.60,.66+.24*level,path)*(1.-.26*joint);
+    // Keep analytic gradients at UV phase changes and material boundaries.
+    const vec2 span=vec2(${wildSpan}),courses=vec2(${cutSpan});
+    vec2 cut=(chart+vec2(4.,2.)*sin(chart*.024)+vec2(.55,.21)*sin(chart.yx*.049))/courses;
+    cut.x+=.382*floor(cut.y);
+    vec2 cx=dx/courses,cy=dy/courses;
+    vec4 block=vec4(.5,.5,.81,.8);
+    vec3 cutColor=vec3(0.);
+    if(edge>-.24){
+      block=textureGrad(causeway,vec3(cut,1.),cx,cy);
+      cutColor=textureGrad(causeway,vec3(cut,0.),cx,cy).rgb;
+    }
+    float bank=edge+.24*(block.a-.8)+.026*(fine.a-.5);
+    float built=smoothstep(-.022,.028,bank);
+    float shelf=0.;
+    vec4 material=block;
+    float seam=(1.-smoothstep(.21,.89,block.a))*smoothstep(.44,.8,grainy.a+.21*drift.a-.35*edge);
+    vec3 rock=mix(cutColor*vec3(1.,1.035,.967),growth*1.1,seam*.58);
+    float occlusion=.70+.21*block.a;
+    if(built<1.){
+      // Soft broken tufts and moss roots at the toe of the masonry.
+      vec2 turf=(chart+4.*sin(chart.yx*.056+chart*.037))/91.;
+      vec3 grass=textureGrad(paving,vec3(turf,1.),dx/91.,dy/91.).rgb;
+      vec4 soilMap=textureGrad(paving,vec3(turf,3.),dx/91.,dy/91.);
+      float tuft=.23*(grass.g-.25)+.027*(fine.a-.5);
+      grass*=vec3(.93,1.08,1.16)*(.92+.20*drift.a);
+      vec3 bed=grass;
+      vec4 relief=soilMap;
+      float cavity=.68+.24*soilMap.a;
+      if(clearing>.08){
+        vec2 p=chart+vec2(0.,337.);
+        vec2 wild=vec2(.583,.679)+(p+vec2(8.,7.)*sin(p.yx*.017+p*.006)+
+          vec2(9.,6.)*sin(p*.012-p.yx*.007)+vec2(1.4,1.25)*sin(p*.034+p.yx*.051))/span;
+        wild.x+=.382*floor(wild.y);
+        vec4 slab=textureGrad(paving,vec3(wild,0.),dx/span,dy/span);
+        vec4 flag=textureGrad(paving,vec3(wild,2.),dx/span,dy/span);
+        float age=1.-smoothstep(.36,.88,clearing);
+        float retreat=smoothstep(-.28,-.015,bank);
+        float inset=slab.a-.045-1.42*(1.-smoothstep(.08,.52,clearing))-tuft-1.05*retreat;
+        float cap=smoothstep(-.023,.031,inset);
+        float lip=1.-smoothstep(.015,.13,abs(inset));
+        vec3 moss=mix(grass,slab.rgb*vec3(1.,1.24,1.13),.50*(1.-flag.a));
+        vec3 face=slab.rgb*vec3(1.06,1.13,1.01);
+        face=mix(face,growth*1.32,age*(1.-smoothstep(.04,.55,inset))*(.33+.58*grainy.a));
+        bed=mix(moss,face,cap)*(1.-.21*lip+.12*exp(-abs(inset-.09)*29.));
+        relief=mix(relief,flag,cap);
+        cavity=mix(cavity,.69+.26*flag.a,cap)*(1.-.17*lip);
+      }
+      bed*=1.-.29*exp(-abs(bank)*8.);
+      rock=mix(bed,rock,built);
+      material=mix(relief,block,built);
+      occlusion=mix(cavity,occlusion,built);
+    }
+    // A few hand-drawn stone spurs break through the banks. Deflect the
+    // stratification with the contours, thinning it towards either end.
+    if(ledge>-.09){
+      vec2 rockUV=vec2(chart.x,chart.y+8.*sin(chart.x*.046+chart.y*.032)+
+        3.*sin(chart.x*.078)+4.*ledge)/vec2(148.,86.);
+      vec2 rx=dx/vec2(148.,86.),ry=dy/vec2(148.,86.);
+      vec3 vein=textureGrad(paving,vec3(rockUV,6.),rx,ry).rgb;
+      vec4 ridge=textureGrad(paving,vec3(rockUV,7.),rx,ry);
+      shelf=smoothstep(-.036,.036,ledge+.31*(ridge.a-.5));
+      rock=mix(rock,vein*vec3(1.02,.98,.89),shelf);
+      material=mix(material,ridge,shelf);
+      occlusion=mix(occlusion,.53+.42*ridge.a,shelf);
+      occlusion*=1.-.26*exp(-abs(ledge)*12.);
+    }
+    float portal=1.-smoothstep(.16,.42,zone.b);
+    albedo=mix(rock*shade,ground.rgb,portal);
+    slope=(material.rg-128./255.)*.86;
+    rough=clamp(material.b+.048,.71,.99);
+    ao=occlusion*(1.-.21*exp(-abs(bank)*18.)*(1.-shelf));
     // The four treasury aprons use closer fitted blocks of the same
     // slate. Blend back into the cut courses before the open entrances.
     vec2 yard=abs(chart)-home;

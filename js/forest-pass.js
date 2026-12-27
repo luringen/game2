@@ -10,7 +10,7 @@ import {shotColor} from "./combat-light.js";
 import {forestMesh} from "./forest-mesh.js";
 import {makeGroves,leaves} from "./forest-groves.js";
 import {slateMap,forestVertex,forestFragment} from "./forest-materials.js";
-import {bakePaving,pavingSize,pavingLayers} from "./paving.js";
+import {bakePaving,pavingSize,pavingLayers,bakeRoad,roadSize} from "./paving.js";
 
 const prepared=new WeakMap(),plantSize=384;
 async function plan(layout){
@@ -66,11 +66,11 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
   const shots=new Float32Array(16),colors=new Float32Array(12);
   const tex=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
   const slots=[[0,"soil"],[1,"grain"],[2,"plants",array],[3,"roots"],[4,"brdfTable"],[5,"depths"],
-    [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],
+    [6,"glowCells"],[7,"cells"],[8,"paving",array],[9,"zones"],[10,"causeway",array],
     [12,"shipLight"],[13,"roomProbe",gl.TEXTURE_CUBE_MAP],[14,"lampDepth",array]];
   const select=i=>gl.activeTexture(gl.TEXTURE0+i);
   let current,failed=false,release;
-  function upload(g,s,base,{mesh,grain,floor,zones,paving,plants}){
+  function upload(g,s,base,{mesh,grain,floor,zones,paving,road,plants}){
     const vao=gl.createVertexArray(),textures=[],buffers=[],previous=[];
     const groves=makeGroves(gl,mesh.groves);
     gl.bindVertexArray(vao);
@@ -113,15 +113,19 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.generateMipmap(tex);
     }
-    create(8,array);
-    gl.texStorage3D(array,1+Math.log2(pavingSize),gl.RGBA8,pavingSize,pavingSize,pavingLayers);
-    gl.texSubImage3D(array,0,0,0,0,pavingSize,pavingSize,pavingLayers,gl.RGBA,gl.UNSIGNED_BYTE,paving||bakePaving());
-    gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.REPEAT);
-    gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.REPEAT);
-    gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     const af=gl.getExtension("EXT_texture_filter_anisotropic");
-    if(af)gl.texParameterf(array,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-    gl.generateMipmap(array);
+    function terrainAtlas(unit,size,layers,pixels){
+      create(unit,array);
+      gl.texStorage3D(array,1+Math.floor(Math.log2(size)),gl.RGBA8,size,size,layers);
+      gl.texSubImage3D(array,0,0,0,0,size,size,layers,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.REPEAT);
+      gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.REPEAT);
+      gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      if(af)gl.texParameterf(array,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.generateMipmap(array);
+    }
+    terrainAtlas(8,pavingSize,pavingLayers,paving||bakePaving());
+    terrainAtlas(10,roadSize,2,road||bakeRoad());
     create(1);
     gl.texImage2D(tex,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grain);
     gl.generateMipmap(tex);

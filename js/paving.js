@@ -1,10 +1,9 @@
 import {paint} from "./harbor-sprites.js";
 
-export const pavingSize=1024;
-export const pavingLayers=6,yardSpan=216;
-// Spans in Campaign chart units. The long field stones span about four
-// standing fighters, and the dressed courses are about half a fighter high.
-export const wildSpan=[158,146],cutSpan=[160,149];
+export const pavingSize=1254,roadSize=2048;
+export const pavingLayers=8,yardSpan=216;
+// Spans in Campaign chart units at the normal gameplay zoom.
+export const wildSpan=[102,98],cutSpan=[266,242];
 export const courtSpan=432;
 export const courtAspect=.754;
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -55,10 +54,18 @@ export function layCourt(c){
 // RG stores the tangent slope; B is roughness (course tint for the bowl),
 // A is relief for height-aware blending. Blue separates the cold rock
 // from bright yellow-green moss much better than luminance does here.
-export function packRelief(rgb,n,course=false){
+export function packRelief(rgb,n,course=false,material="stone"){
   const count=n*n,height=new Float32Array(count),map=new Uint8ClampedArray(4*count);
   for(let i=0;i<count;i++){
     const k=4*i,b=rgb[k+2];
+    if(material!=="stone"){
+      const grass=material==="grass";
+      const value=clamp((rgb[k+1]-24)/78);
+      height[i]=.34+value*.48;
+      map[k+2]=(grass?246:224)-value*25;
+      map[k+3]=height[i]*255;
+      continue;
+    }
     const stone=clamp((b-19)/22);
     height[i]=course?clamp(b/150):.81*stone+.19*b/64;
     map[k+2]=course?b:230-54*stone+12*clamp((rgb[k+1]-b-5)/25);
@@ -69,7 +76,7 @@ export function packRelief(rgb,n,course=false){
     const l=x?i-1:i,r=x<n-1?i+1:i,t=y?i-n:i,b=y<n-1?i+n:i;
     const dx=height[l]-height[r],dy=height[t]-height[b];
     // Wider slopes on the cut bevels, flat normals on painted brushwork.
-    const gain=course?64:94;
+    const gain=course?64:material==="stone"?94:55;
     map[k]=128+gain*(dx*.66+(height[x>1?l-1:l]-height[x<n-2?r+1:r])*.34);
     map[k+1]=128+gain*(dy*.66+(height[y>1?t-n:t]-height[y<n-2?b+n:b])*.34);
   }
@@ -162,18 +169,90 @@ export function layYard(c){
   }
 }
 
-export function bakePaving(){
-  const n=pavingSize,stride=n*n*4;
+function tileContext(n){
   const tile=typeof document==="undefined"?new OffscreenCanvas(n,n):document.createElement("canvas");
   tile.width=tile.height=n;
   const c=tile.getContext("2d",{willReadFrequently:true});
+  c.imageSmoothingQuality="high";
+  return c;
+}
+
+// Lay the interlocking olive sheet intact, then cut six extra courses on
+// the painted mortar lines. Both halves meet at vertical joints. Different
+// course lengths and pairings keep neighbouring chipped corners distinct.
+export function bakeRoad(){
+  const n=roadSize,c=tileContext(n),source=tileContext(pavingSize);
+  paint(source,"ruin-cut",0,627,1254,1254,1254);
+  const extra=source.getImageData(0,0,1254,1254);
+  for(let i=0;i<extra.data.length;i+=4){
+    const p=extra.data,v=p[i+1];
+    // Match the second painting to the original grey-green mineral pigment.
+    p[i]=.79*v+1;
+    p[i+1]=.90*v+1;
+    p[i+2]=.79*v;
+  }
+  source.putImageData(extra,0,0);
+  const courses=[0,164,305,453,586,715,846,976,1109,1254];
+  let y=0;
+  for(const [left,right,join,h] of [[0,6,968,145],[4,2,1145,133],[7,1,1000,123],
+                                   [3,8,926,129],[5,0,1128,140],[8,4,1020,124]]){
+    const row=(i,x,w)=>c.drawImage(source.canvas,0,courses[i],1254,courses[i+1]-courses[i],x,y,w,h);
+    row(left,0,join);row(right,join,n-join);
+    y+=h;
+  }
+  paint(c,"cut-slate",0,560,n,1120,n-y);
+  paint(c,"cut-slate",0,1584,n,928,n-y);
+  const rgb=c.getImageData(0,0,n,n).data;
+  wrapStone(rgb,n,false);
+  const data=new Uint8Array(8*n*n);
+  data.set(rgb);data.set(packRelief(rgb,n),rgb.length);
+  return data;
+}
+
+// Keep full colour on every painted surface. Only the matching physical
+// properties share channels (tangent slope, roughness and height for AO).
+export function wrapVerge(rgb,n){
+  const band=Math.max(2,n>>5);
+  for(const step of [4,4*n]){
+    const across=step===4?n*4:4;
+    for(let row=0;row<n;row++)for(let d=0;d<band;d++)for(let k=0;k<3;k++){
+      const a=k+row*across+step*d,b=k+row*across+step*(n-1-d);
+      const delta=(rgb[b]-rgb[a])*.5*(1-d/band)**2;
+      rgb[a]=Math.round(rgb[a]+delta);
+      rgb[b]=Math.round(rgb[b]-delta);
+    }
+  }
+}
+
+// Chamfer distance inside each individual flagstone. Retreat along its own
+// bevel where the grass takes over, instead of fading one road into another.
+export function flagInset(rgb,relief,n){
+  // The eastern stone continues over the western seam. Extend one
+  // distance radius into the adjacent copy on each side before sweeping.
+  const pad=85,w=n+2*pad,d=new Uint8Array(w*n);
+  for(let y=1;y<n-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x,j=y*n+(x+n-pad)%n;
+    if(relief[j*4+3]<134)continue;
+    d[i]=Math.min(255,d[i-1]+3,d[i-w]+3,d[i-w-1]+4,d[i-w+1]+4);
+  }
+  for(let i=d.length-1;i>=0;i--){
+    if(d[i])d[i]=Math.min(d[i],d[i+1]+3,d[i+w]+3,d[i+w+1]+4,d[i+w-1]+4);
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)rgb[4*(y*n+x)+3]=d[y*w+x+pad];
+}
+
+export function bakePaving(){
+  const n=pavingSize,stride=n*n*4,c=tileContext(n);
   const data=new Uint8Array(pavingLayers*stride);
-  for(const [i,name] of ["wild-slate","cut-slate"].entries()){
+  for(const [name,i,material] of [["wild-slate",0,"stone"],["ruin-grass",1,"grass"],["ruin-rock",6,"rock"]]){
     paint(c,name,0,n/2,n,n,n);
     const rgb=c.getImageData(0,0,n,n).data;
-    wrapStone(rgb,n,i===0);
+    if(i===0)wrapStone(rgb,n,true);
+    else wrapVerge(rgb,n);
+    const relief=packRelief(rgb,n,false,material);
+    if(i===0)flagInset(rgb,relief,n);
     data.set(rgb,i*stride);
-    data.set(packRelief(rgb,n),(i+2)*stride);
+    data.set(relief,(i===6?7:i+2)*stride);
   }
   c.translate(n/2,n/2);c.scale(n/courtSpan,n/courtSpan);
   layCourt(c);
