@@ -1,3 +1,4 @@
+import {steer} from "./combat-camera.js";
 import {movement} from "./movement.js";
 const {player,camera}=movement;
 // Time-based filters. Aim uses exactly the transform used to render the world.
@@ -38,11 +39,7 @@ export function follow(g,dt){
   const f=g.phaseName==="triumph"?g.fighters.find(p=>p.monster):(g.chase&&g.watching)||g.player;
   if(!f)return;
   const cam=g.camera??={x:f.x,y:f.y,leadX:0,leadY:0};
-  const m=g.input.mouse,disabled=g.calm||g.input.touch||f.respawn>0||g.frozen;
-  const x=disabled?0:m.cssX-g.cssW/2,y=disabled?0:m.cssY-g.cssH/2;
-  const gain=Math.min(1,Math.hypot(x,y)/140)*camera.lookAhead;
-  const k=1-Math.exp(-dt*camera.lead);
-  cam.leadX+=(x*gain-cam.leadX)*k;cam.leadY+=(y*gain-cam.leadY)*k;
+  steer(g,cam,f,dt);
   if(f.riseView&&!g.calm){
     // Ease the camera across the gap while the body is still below deck.
     const u=Math.min(1,(g.time-f.riseView.start)/.12),s=u*u*(3-2*u);
@@ -55,7 +52,7 @@ export function follow(g,dt){
   const rate=1-Math.exp(-dt*tracking);
   const focus=f.leap||f;
   const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);
-  const a=dist>300||g.calm?1:Math.max(rate,1-camera.maxLag/(dist||1));
+  const a=dist>300||g.calm||g.combatCamera?.mode==="locked"?1:Math.max(rate,1-camera.maxLag/(dist||1));
   cam.x+=(focus.x-cam.x)*a;cam.y+=(focus.y-cam.y)*a;
 }
 

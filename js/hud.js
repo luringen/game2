@@ -7,7 +7,7 @@ import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
-import {captainHud,muster,plaque,cutCorners,experienceBar} from "./nautical-hud.js";
+import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
 import {kits,xp,beamDuration,gates as baseGates,portGates} from "./heroes.js";
@@ -371,22 +371,22 @@ function skillTip(c,a,y){
 function bar(c,h,w,height){
   const f=h.player,hero=f.look.key,k=kits[hero],level=f.level||1,s=f.hero;
   if(!k||!s)return;
-  captainHud(c,h,w,height,portraitArt);
   const showXp=!h.port?.stage&&!(h.lounge&&inPractice(f.x,f.y));
-  const barScale=h.touch?1:.75;
-  const scale=Math.min(1.16,w/(w<650?735:h.touch?1340:900),height/865)*barScale;
-  const bottom=height-28*scale;
-  c.save();c.translate(w/2,bottom);c.scale(scale,scale);
   if(showXp){
     const thresholds=h.port?campaign.levels:xp;
     const maxed=level>=thresholds.length;
-    const ratio=maxed?1:h.port?xpFill(f,h.time):
-      (s.xp-xp[level-1])/(xp[level]-xp[level-1]);
-    experienceBar(c,maxed?"MAX":s.xp+" / "+thresholds[level],ratio);
+    h.xpLabel=maxed?"MAX":(s.xp??0)+" / "+thresholds[level];
+    h.xpRatio=maxed?1:h.port?xpFill(f,h.time):
+      ((s.xp??0)-xp[level-1])/(xp[level]-xp[level-1]);
   }
-  // The touchscreen has its own tappable skill buttons and movement controls.
-  if(h.touch){c.restore();return}
-  const y=showXp?-95:-61;
+  captainHud(c,h,w,height,portraitArt);
+  // The touchscreen keeps its own tappable skill buttons.
+  if(h.touch)return;
+  const base=Math.min(1.16,w/(w<650?735:900),height/865);
+  const barScale=Math.min(.75*(h.abilityScale??1),w/(640*base));
+  const scale=base*barScale,bottom=height-28*scale;
+  c.save();c.translate(w/2,bottom);c.scale(scale,scale);
+  const y=-61;
   const fade=c.createLinearGradient(-318,0,318,0);
   for(const [at,col] of [[0,"#00000000"],[.11,"#020708d6"],[.89,"#020708d6"],[1,"#00000000"]])fade.addColorStop(at,col);
   c.fillStyle=fade;c.fillRect(-318,y-45,636,113);

@@ -256,7 +256,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   if(h.scope||key==="rogue"){f.vector=null;return}
   if(!h.firestorm&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
     const point=touch?null:mouse.secondaryPoint;
-    send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle);
+    send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle,
+      point?Math.hypot(point.y-f.y,point.x-f.x):d);
   }
   if(f.vector&&(h.skillsPaused||f.vector.key!==key))f.vector=null;
   if(f.vector){

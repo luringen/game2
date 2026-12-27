@@ -78,16 +78,16 @@ export function plaque(c,x,y,w,h,r=8){
   cutCorners(c,x+2,y+2,w-4,h-4,r-1);
   c.strokeStyle="#76928b52";c.lineWidth=.85;c.stroke();
 }
-export function experienceBar(c,value,fraction){
-  plaque(c,-274,-12,548,24,11);
-  for(const d of [-1,1])gem(c,d*273,0,3,false);
-  text(c,"XP",-238,1,17,gold);
-  text(c,value,-174,1,17,ivory,84);
-  const x=-120,w=358;
-  box(c,x-1,-6,w+2,13,7,"#685479");
-  box(c,x,-5,w,11,6,"#080610");
-  if(fraction>0)box(c,x+2,-4,(w-4)*Math.min(1,fraction),9,5,
-    gradient(c,-4,9,["#7b29d7","#e8bcff","#be63ff","#8f2af8","#6423ba"]));
+function experienceBar(c,value,fraction){
+  const x=126,y=81;
+  plaque(c,x,y,282,20,8);
+  gem(c,x,91,2,false);gem(c,x+282,91,2,false);
+  text(c,"XP",149,92,13,gold);
+  text(c,value,199,92,13,ivory,70);
+  box(c,242,86,151,10,5,"#65506c");
+  box(c,243,87,149,8,4,"#090711");
+  if(fraction>0)box(c,244,88,147*Math.min(1,fraction),6,3,
+    gradient(c,88,6,["#7635c9","#ecbbff","#be63ff","#8f2af8","#6423ba"]));
 }
 
 function ribbon(c,x,y,w,h){
@@ -143,6 +143,9 @@ export function captainHud(c,h,w,height,art){
   const cap=s.cap||100,goal=h.port&&h.layout[7].rules.goal;
   c.save();c.translate(h.touch&&h.lounge?46:10,6);c.scale(scale,scale);
   ribbon(c,59,7,356,49);
+  const xpHeight=h.xpLabel?26:0;
+  c.save();
+  c.translate(0,xpHeight);
   if(mine&&!h.port.stage){
     ribbon(c,82,70,332,78);
     const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>campaign.satchel.fullGold;
@@ -164,6 +167,8 @@ export function captainHud(c,h,w,height,art){
     ribbon(c,83,74,242,30);
     text(c,score(f,h.mode),201,90,14,ivory,177);
   }
+  c.restore();
+  if(h.xpLabel)experienceBar(c,h.xpLabel,h.xpRatio);
   const display=h.port&&!h.port.stage?healthFill(f,h.time):f.hp;
   health(c,display/cap,h.port?trailHp(f,display,h.time)/cap:f.hp/cap);
   c.textAlign="left";
@@ -175,7 +180,7 @@ export function captainHud(c,h,w,height,art){
   c.shadowBlur=0;
   bust(c,f,64,57,art);
   if(h.port?.stage){c.restore();return}
-  let y=mine?187:h.lounge?Math.max(159,55/scale+94):143;
+  let y=mine?187+xpHeight:h.lounge?Math.max(189,55/scale+120):143+xpHeight;
   for(const r of h.rows.filter(r=>!r.isPlayer&&(!h.lounge||f.party?.includes(r.id))).slice(0,3)){
     ribbon(c,58,y-21,324,41);
     bust(c,r,59,y,art,true);

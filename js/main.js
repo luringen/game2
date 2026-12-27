@@ -5,6 +5,7 @@ import {loadScenery} from "./harbor-sprites.js";
 import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
+import {installCamera} from "./combat-camera.js";
 import {quality} from "./helm.js";
 import {rankLabel,rankOf,ranks} from "./ranks.js";
 import { installConsole } from "./console.js";
@@ -43,6 +44,8 @@ const input = {
 };
 
 const game = new Game(canvas, input);
+const preferences=document.getElementById("preferences");
+installCamera(game,preferences);
 const social=socialMenu(game,canvas);
 const builds=training(game);
 document.addEventListener("click",event=>{
@@ -66,8 +69,8 @@ game.closeChat = closeChat;
 
 function pointerPos(event) {
   const rect = canvas.getBoundingClientRect();
-  input.mouse.cssX = event.clientX - rect.left;
-  input.mouse.cssY = event.clientY - rect.top;
+  input.mouse.cssX=(event.clientX-rect.left)*game.cssW/rect.width;
+  input.mouse.cssY=(event.clientY-rect.top)*game.cssH/rect.height;
 }
 
 window.addEventListener("pointermove", (event) => {
@@ -128,7 +131,7 @@ window.addEventListener("pointerdown", (event) => {
     }
   }
   if(event.button===0 && event.target===canvas && game.phaseName==="hub" && !game.invite && game.player){
-    const pos=game.screenToWorld(event.clientX,event.clientY);
+    const pos=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
     const pad=nearbyMap(game.player);
     if(pad && overGate(pos,pad)){
       game.chooseMode(pad.id);
@@ -201,6 +204,17 @@ function closeChat() {
 
 window.addEventListener("keydown", (event) => {
   if (modes.open || records.open || !lobby.classList.contains("hidden")) return;
+  if(preferences.open)return;
+  if(event.code==="F7"&&!event.repeat&&!game.menuOpen&&!game.consoleOpen&&!game.chatOpen&&!game.victory){
+    event.preventDefault();
+    game.menuOpen=true;
+    input.clear();
+    preferences.addEventListener("close",()=>{
+      game.menuOpen=false;input.clear();canvas.focus();
+    },{once:true});
+    preferences.showModal();
+    return;
+  }
   if(social.key(event))return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat) {

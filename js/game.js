@@ -24,6 +24,7 @@ import {battleArt,weaponArt,prepareBattle} from "./battle.js";
 import {matterLight} from "./matter-vfx.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
+import {cameraView} from "./combat-camera.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
 import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
@@ -413,12 +414,7 @@ export class Game {
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
       (this.chase&&this.watching)||this.player;
     const cam=this.camera;
-    if(cam){
-      const shake=this.calm?0:Math.min(3,this.shake||0);
-      const kick=this.calm||this.input.touch?0:Math.min(2.6,(focus?.recoil||0)**2*.045);
-      return {scale,camX:cam.x+(cam.leadX-kick*Math.cos(focus?.angle||0)-Math.sin(this.time*93)*shake)/scale,
-        camY:cam.y+(cam.leadY-kick*Math.sin(focus?.angle||0)-Math.cos(this.time*111)*shake)/scale};
-    }
+    if(cam)return cameraView(this,cam,scale);
     return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
   }
 
@@ -608,6 +604,8 @@ export class Game {
       }
     }
 
+    this.cameraStep=realDt;
+    this.pendingControls=null;
     for (const f of this.fighters) {
       f.frameX=f.x;f.frameY=f.y;
       this.updateFighter(f, dt);
@@ -630,8 +628,16 @@ export class Game {
       for (const f of living) this.solve(f);
     }
 
-    // Use solved positions so pushing into a wall cannot drive a running cycle.
-    follow(this,dt);
+    // Resolve contact before choosing the aim origin. Movement skills which
+    // need the cursor earlier in this tick have already sampled the same view.
+    this.advanceCamera();
+    if(this.pendingControls){
+      const f=this.player,{mouse,touch}=this.input;
+      this.aimPlayer(f);
+      controls(this,f,this.pendingControls,this.pendingFire,touch,mouse,
+        this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f)));
+      this.pendingControls=null;
+    }
     for(const f of this.fighters)animateCrew(f,dt,this.time,this.combatZoom);
     this.updateBullets(dt);
     this.updateGrenades(dt);
@@ -773,6 +779,19 @@ export class Game {
     }
   }
 
+  advanceCamera(){
+    if(this.cameraStep==null)return;
+    follow(this,this.cameraStep);
+    this.cameraStep=null;
+  }
+
+  aimPlayer(f){
+    if(this.input.touch)return;
+    const mouse=this.input.mouse;
+    const target=this.screenToWorld(mouse.cssX,mouse.cssY);
+    f.angle=Math.atan2(target.y-f.y,target.x-f.x);
+  }
+
   updatePlayer(f, dt) {
     if(f.hero?.disoriented){
       // Follow server-authored footwork with the same interpolation as remote actors.
@@ -827,9 +846,10 @@ export class Game {
       }
     }
 
-    if(!touch) {
-      const cursor=this.screenToWorld(mouse.cssX,mouse.cssY);
-      f.angle=Math.atan2(cursor.y-f.y,cursor.x-f.x);
+    if(!this.online||hook||dash||f.hookIntent>this.time||f.dashIntent>this.time||
+       f.root>0||f.wall>0||this.chase||f.hero?.scope||f.hero?.wrath||f.hero?.plant){
+      this.advanceCamera();
+      this.aimPlayer(f);
     }
     if(f.root>0){
       if(f.hero?.vortex){
@@ -887,11 +907,8 @@ export class Game {
         const step=dashStep||dashDistance(f,dt);
         this.moveEntity(f,f.dodgeVx*step,f.dodgeVy*step);
       }else run(this,f,mx,my,speed,dt);
-      if(!touch){
-        const target=this.screenToWorld(mouse.cssX,mouse.cssY);
-        f.angle=Math.atan2(target.y-f.y,target.x-f.x);
-      }
-      controls(this,f,pressed,firing,touch,mouse,this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f)));
+      this.pendingControls=pressed;
+      this.pendingFire=firing;
       return;
     }
     // V remains available when E is reserved for an arcade or the map table.
@@ -3821,7 +3838,7 @@ export class Game {
       }));
 
     const {mouse,touch} = this.input;
-    const hud = {calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
+    const hud = {abilityScale:(this.combatCamera?.scale??100)/100,calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
       collisionOverlay:this.collisionOverlay,
       harborHint:this.harborHint,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,

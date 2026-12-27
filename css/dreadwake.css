@@ -226,9 +226,29 @@ body > .hatch {
   animation:seal-flash .6s ease-out forwards;
 }
 @keyframes seal-flash {0%,100%{opacity:0} 48%{opacity:1}}
+#camera-settings {
+  margin:16px 0 0;padding:10px 14px 14px;min-width:0;
+  background:linear-gradient(115deg,#06171c,#0d1018);border:1px solid #866139;border-radius:8px;
+}
+#camera-settings legend {font:700 14px Georgia,serif;color:#ffda8c;letter-spacing:.06em;padding:0 6px}
+#camera-settings label {
+  display:grid;grid-template-columns: minmax(94px,1fr) 1fr 54px;gap:8px;align-items:center;
+  text-align:left;margin:6px 0;color:#ffebc9;font:14px Georgia,serif;
+}
+#camera-settings select {
+  grid-column:2/-1;width:100%;padding:5px 9px;border-radius:6px;
+  background:#10232b;color:#77fbe3;font:inherit;border:1px solid #736140;
+}
+#camera-settings input[type=range] {
+  width:100%;min-width:0;height:24px;padding:0;border:0;margin:0;
+  box-shadow:none;background:none;accent-color:#21d6bf;cursor:pointer;
+}
+#camera-settings output {margin:0;text-align:right;font:600 12px system-ui;color:#7bf7df}
+#camera-settings small {font-size:12px;line-height:1.35;text-align:left}
+#preferences .controls {font-size:12px;margin:12px 0}
 /* Match the canvas vitals in the top left. */
 body #stats,body #outfit {
-  top:calc(12px + min(8.7vw,10vh,95px));left:clamp(79.2px,11.111vw,120px);
+  top:calc(12px + min(10.7vw,12.4vh,118px));left:clamp(79.2px,11.111vw,120px);
   width:clamp(93px,13.05vw,141px);height:clamp(24px,3.15vw,34px);
   padding:0;margin:0;color:#fffbef;background:linear-gradient(#121a22ee,#030813eb);
   border:1px solid #bb9457;border-radius:8px;
@@ -240,7 +260,7 @@ body #outfit::before {content:"\21C4";color:#ffda80;margin-right:.45em}
 body :is(#outfit,#stats):enabled:hover {color:#ffe59c;border-color:#ffe3a2;background:#163038}
 body.touch-mode :is(#stats,#outfit) {translate:36px 0}
 @media(max-width:649px) {
-  body :is(#stats,#outfit) {top:min(11.9vw + 10px,10vh + 12px);font-size:10px;white-space:nowrap}
+  body :is(#stats,#outfit) {top:min(14vw + 10px,12.4vh + 12px);font-size:10px;white-space:nowrap}
 }
 @media(max-width:335px) {
   body.touch-mode :is(#stats,#outfit) {translate:22px 0}

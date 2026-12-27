@@ -84,6 +84,21 @@
     <label><input id="show-fps" type="checkbox"> Show FPS · F9</label>
     <label>Graphics <select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
     <label><input id="calm" type="checkbox"> Reduce lighting effects</label>
+    <fieldset id="camera-settings">
+      <legend>Combat camera · F7</legend>
+      <label>Camera mode
+        <select data-camera="mode">
+          <option value="locked">Locked</option>
+          <option value="adaptive" selected>Adaptive</option>
+          <option value="dynamic">Dynamic</option>
+        </select>
+      </label>
+      <label>Sensitivity <input data-camera="sensitivity" type="range" min="50" max="175" step="5"><output></output></label>
+      <label>Smoothing <input data-camera="smoothing" type="range" min="60" max="300" step="10"><output></output></label>
+      <label>Ability HUD scale <input data-camera="scale" type="range" min="75" max="150" step="5"><output></output></label>
+      <label>Camera shake <input data-camera="shake" type="range" min="0" max="100" step="5"><output></output></label>
+      <small>Locked stays centered. Adaptive follows your aim. Dynamic looks farther ahead and reacts faster.</small>
+    </fieldset>
     <p class="controls">WASD · Move　 LMB · Basic attack | RMB · Power shot　 Q / E · Skills<br>　 Space · Dash　 Shift · Movement or hook | R · Ultimate</p>
     <p class="controls">Storm · Stormbeard Captain by Meshy AI 6 Lite · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a><br>Adapted mesh, textures, rig and animation by Dreadwake</p>
     <button data-close>Done</button>
