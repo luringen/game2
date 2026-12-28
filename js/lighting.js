@@ -296,7 +296,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
   const colossus=f.look?.key==="wick";
-  const mage=colossus||!!combat.variants[f.look?.key]||f.look?.key==="king";
+  const dread=f.look?.key==="king";
+  const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
@@ -327,6 +328,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
     if(rogue||ember||mage){f.legYaw=0;f.reverseStep=false}
+    if(dread)f.voidStep=null;
     if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
     if(lord)f.legYaw=f.reverseStep=0;
@@ -437,7 +439,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   // planted intervals on each side of the 21-interval loop.
   const length=ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
-    colossus?scale*(2.15+2.55*f.runWeight):
+    colossus?scale*(2.15+2.55*f.runWeight):dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage;
@@ -447,7 +449,16 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(tempest&&harbor){
+    if(dread){
+      // The feet use a signed travel vector. Keep the cycle continuous
+      // across broadside instead of reversing and swapping the knees.
+      const step=f.voidStep??={x:0,y:0};
+      // Keep the last direction while the gait fades out at a stop.
+      const k=d?-Math.expm1(-dt*38):0;
+      step.x+=(x-step.x)*k;step.y+=(y-step.y)*k;
+      step.length=length/scale;
+      f.legYaw=0;f.reverseStep=false;
+    }else if(tempest&&harbor){
       // A single, forward-running phase drives both legs. Retarget the
       // foot paths in pelvis space instead of crossfading opposite knees.
       const step=f.stormStep,angle=facing-step.axis;

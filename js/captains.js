@@ -2,6 +2,7 @@ import {tidalFocus} from "./water-magic.js";
 import {captainLight,bindActorLights} from "./captain-light.js";
 import {preparePack} from "./satchel-pass.js";
 import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
+import {bindMantle,mantleSkin,voidSurface} from "./void-mantle.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
@@ -16,7 +17,7 @@ import {showSwordSockets} from "./titan.js";
 import {linkAsync,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus)=>`#version 300 es
+const vertex=(largeRig,fire,colossus,shadow)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -31,6 +32,7 @@ out vec2 tex;
 out vec3 world;
 out vec3 rest;
 uniform vec2 stormHands;
+${shadow?"uniform vec4 mantle; layout(location=3) in float skirt; out float panel;":""}
 ${fire?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
@@ -54,11 +56,11 @@ void main(){
   vec4 right=step(gloveBones.z,bone)*step(bone,vec4(gloveBones.w));
   handWeight=dot(weight,left+right);`:""}
   vec3 local=rest;
-  if(storm.y==-2.){
+  ${shadow?mantleSkin:`if(storm.y==-2.){
     // Only the loose ends flutter. Grip, sleeves and boots stay on the rig.
     float hem=smoothstep(.22,.51,abs(rest.x))*smoothstep(.26,.64,-rest.z);
     local.y+=.018*hem*sin(rest.x*21.+storm.x*3.4);
-  }
+  }`}
   vec3 p=(skin*vec4(local,1.)).xyz;
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
@@ -70,13 +72,14 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=(fire,titan,colossus)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
 in vec3 world;
 in vec3 rest;
 in float handWeight;
+${shadow?"in float panel;":""}
 uniform vec2 storm;
 uniform vec2 veil;
 uniform bool materials,phased;
@@ -101,7 +104,7 @@ void main(){
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
-  vec3 base=texture(skinMap,tex,stormField?.17:portrait?-.52:-.38).rgb;
+  vec3 base=texture(skinMap,tex,${shadow?"portrait?.15:.44":"stormField?.17:portrait?-.52:-.38"}).rgb;
   vec2 rm=materials?texture(metalMap,tex).gb:vec2(.78,.0);
   float plate=0.,shirt=0.;
   if(storm.y==1.){
@@ -118,10 +121,10 @@ void main(){
     vec3 a=cross(dq,N),b=cross(N,dp);
     vec3 T=a*du.x+b*dv.x,B=a*du.y+b*dv.y;
     float scale=inversesqrt(max(1.e-12,max(dot(T,T),dot(B,B))));
-    vec3 detail=texture(normalMap,tex,portrait?.32:0.).xyz*2.-1.;
+    vec3 detail=texture(normalMap,tex,${shadow?".68":"portrait?.32:0."}).xyz*2.-1.;
     // Suppress the old engraved normal without flattening the actual shell.
     detail.xy*=1.-plate-.63*shirt;
-    ${colossus?"detail.xy*=.52;":""}
+    ${colossus?"detail.xy*=.52;":shadow?"detail.xy*=.42;":""}
     N=normalize(N+(stormField?.24:portrait?.43:.55)*scale*(T*detail.x-B*detail.y));
   }
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
@@ -341,8 +344,9 @@ void main(){
     lit+=vec3(.035,.27,.20)*aura*pulse;
     lit=mix(lit,energy*pulse,max(magic,aura));
   }`:""}
+  ${shadow?voidSurface:""}
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
-  if(storm.y==-2.){
+  ${shadow?"":`if(storm.y==-2.){
     float purple=smoothstep(.036,.26,base.b-base.g)*smoothstep(.012,.065,base.b-base.r);
     float silver=smoothstep(.24,.62,base.g)*(1.-smoothstep(.035,.12,abs(base.r-base.b)));
     float pulse=.72+.18*sin(3.*storm.x-rest.z*6.)+.55*surge;
@@ -353,7 +357,7 @@ void main(){
     lit+=violet*(.11+.18*handWeight)*rim*rim;
     lit+=violet*handWeight*(.14+.27*rim)*pulse;
     rm=mix(vec2(.73,.04),vec2(.36,.65),silver);
-  }
+  }`}
   if(storm.y==-3.){
     float gem=smoothstep(.12,.36,base.r-base.g)*(1.-smoothstep(.015,.14,base.g-base.b));
     float edge=smoothstep(.08,.38,base.g-base.b);
@@ -375,7 +379,7 @@ void main(){
   if(previewRim.r>0.){
     // The preview is lit by lanterns, with a much softer fill than the arena.
     lit*=vec3(.87,.86,.89);
-    lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x))${colossus?"*.35":""};
+    lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x))${colossus?"*.35":shadow?"*.22":""};
   }
   result=vec4(phased?vec3(0.):lit,1.);
 }`;
@@ -458,7 +462,8 @@ export async function makeCaptain(hero,game){
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus),fragment(profile.casting,profile.warlord,profile.colossus));
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow),
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -469,7 +474,7 @@ export async function makeCaptain(hero,game){
   }
   const pass=portraitPass(gl,canvas.width,program,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
-  const mist=dark?shadowFlames(gl):null;
+  const mist=dark?shadowFlames(gl,profile.shadow):null;
   const orb=dark?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   const taps=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
@@ -498,7 +503,8 @@ export async function makeCaptain(hero,game){
       return texture;
     }
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
-    const index=bytes(part.indices),vertices=bytes(part.vertices);
+    const vertices=bytes(part.vertices),rawIndex=bytes(part.indices);
+    const index=profile.shadow?bindMantle(vertices,rawIndex):rawIndex;
     if(part.name==="ghoststep-weapon")shapeHammer(vertices);
     for(const [type,raw] of [[gl.ARRAY_BUFFER,vertices],[gl.ELEMENT_ARRAY_BUFFER,index]]){
       gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,raw,gl.STATIC_DRAW);
@@ -507,6 +513,7 @@ export async function makeCaptain(hero,game){
       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,unit,part.floatWeights?36:24,offset);
     }
     attr(0,3,gl.SHORT,false,0);attr(1,3,gl.BYTE,true,6);attr(2,2,gl.UNSIGNED_SHORT,true,10);
+    if(profile.shadow)attr(3,1,gl.UNSIGNED_BYTE,true,9);
     attr(4,4,gl.UNSIGNED_BYTE,false,14);
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
@@ -527,6 +534,7 @@ export async function makeCaptain(hero,game){
   const ink=gl.getUniformLocation(program,"inkCharge");
   const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
   const shadowform=gl.getUniformLocation(program,"shadowform");
+  const mantle=profile.shadow?gl.getUniformLocation(program,"mantle"):null;
   const surge=dark?gl.getUniformLocation(program,"surge"):null;
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
@@ -608,6 +616,10 @@ export async function makeCaptain(hero,game){
         motion.ink=inkGlow(f,t);
         gl.uniform1f(ink,motion.ink);
       }
+      if(mantle){
+        const x=f.trailX||0,y=f.trailY||0,c=Math.cos(a),s=Math.sin(a);
+        gl.uniform4f(mantle,s*x-c*y,c*x+s*y,f.gait||0,f.turnLean||0);
+      }
       if(dark){
         gl.uniform1f(shadowform,glide);
         gl.uniform1f(surge,tip.cast);
@@ -679,7 +691,7 @@ export async function makeCaptain(hero,game){
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(dark){
       if(black)shadowPool(c,f,t,depth,false);
-      else if(!f.fallen)sparks(c,tip,game.calm?0:t,glide,lift,!!f.previewRim);
+      else if(!f.fallen)sparks(c,tip,game.calm?0:t,glide,lift,!!f.previewRim,profile.shadow);
     }
     const half=78/zoom;
     c.drawImage(model,-half,-8-half,2*half,2*half);

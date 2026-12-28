@@ -1,4 +1,5 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {voidStride} from "./void-stride.js";
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -9,11 +10,13 @@ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 
 // Meshy exports positions in character space. Keep the original rigs
 // separate and share only the sampler, upper body mask and floor correction.
-export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,volcanic}){
+export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,volcanic,shadow}){
   const elemental=water||volcanic,bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const id=Object.fromEntries(names.map((k,i)=>[k,i]));
+  const stride=shadow?voidStride(bind,id,offsets):null;
   const takes={};
   for(const [name,bytes] of Object.entries(clips)){
+    if(shadow&&/^(Walk|Run)/.test(name))continue;
     const take=decode(bytes,count);
     takes[name]=/^(Walk|Run|Idle)/.test(name)?closeLoop(take):take;
   }
@@ -60,10 +63,10 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,
         }
       }
     }else sample(local,takes.Idle_02,t*30/(takes.Idle_02.length-1),1);
-    if(gait){
+    if(gait&&stride)stride(local,f,phase,gait,running,c,s);
+    else if(gait){
       sample(local,takes.Walking,phase,gait);
-      sample(local,elemental?takes.Running:takes.Run_02,phase+(elemental?.02:.53),running*gait);
-      if(!elemental)sample(local,takes.Run_03,phase,dash*gait);
+      sample(local,takes.Running,phase+.02,running*gait);
     }
     const yaw=(f.legYaw||0)*gait;
     turn(local.rot[0],yaw,0,0);
@@ -89,6 +92,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,
     }
     const power=Math.max(fire,wave,beam,slam,glide);
     if(volcanic)turn(local.rot[id.Neck],0,-.18+.04*power,0);
+    else if(shadow)turn(local.rot[id.Neck],.38*(1-gait),-.49+.24*gait+.07*power,0);
     else turn(local.rot[id.Neck],water?.23:.38,(water?-.28:-.49)+.11*gait+.07*power,0);
     if(fall&&takes.Dead)sample(local,takes.Dead,fall,ease(fall*5),false);
     local.root[0]=0;local.root[1]=0;
@@ -97,6 +101,9 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,
     worldPose(local,parents,offsets,world);
     let floor=Infinity;
     for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
+    // During the airborne part of a stride both soles should be free.
+    // Pulling the higher foot to ground early causes a skid on landing.
+    if(shadow&&floor>0)floor*=1-gait;
     const lift=hover+Math.max(-.13,Math.min(.15,-floor))*(1-ease(fall*3));
     for(const p of world.pos)p[2]+=lift;
     let orb;
@@ -127,7 +134,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,
       depth:.484*z-.875*(c*x+s*y)});
     const right=world.pos[id.RightHandMiddle1],left=world.pos[id.LeftHandMiddle1];
     const hand=project(right),offhand=project(left);
-    const tip={...hand,hand,offhand,cast:Math.max(fire,wave,glide),
+    const tip={...hand,hand,offhand,cast:shadow?power:Math.max(fire,wave,glide),
       shoulders:[id.RightArm,id.LeftArm].map(i=>project(sum(world.pos[i],[i===id.LeftArm?.12:-.12,0,.07])))};
     if(water)tip.orb=project(orb);
     if(elemental){
