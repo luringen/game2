@@ -490,8 +490,8 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
     if(fortune){
-      // run_fast_2 covers 3.97 units in 16 frames at 30 Hz. Keep even
-      // Shift below its recorded 1.875 cycles/s in every direction.
+      // Blend Running into RunFast on the same foot phase. Limit
+      // Heart Rush cadence without reducing movement speed.
       strideTravel=Math.min(strideTravel,length*dt*1.56);
     }
     if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;

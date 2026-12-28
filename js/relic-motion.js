@@ -1,7 +1,7 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {plantFeet} from "./sovereign.js";
 import {tempestRun} from "./tempest-run.js";
-import {amoraWalk} from "./amora-walk.js";
+import {amoraStride} from "./amora-walk.js";
 
 const pi=Math.PI;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -24,30 +24,12 @@ function rig(anchors,sk){
   return {bind,id,n,frame,local,world,clip,marker,skin,project};
 }
 
-// Round the abrupt knee extension into heel strike once, before sampling.
-function smoothLegs(cycle,firstLeg){
-  const end=cycle.length-1;
-  return cycle.map(({root,rot},i)=>{
-    const prev=cycle[(i+end-1)%end].rot,next=cycle[(i+1)%end].rot;
-    const out=rot.slice();
-    for(let k=4*firstLeg;k<out.length;k+=4){
-      const neighbors=prev.slice(k,k+4);
-      blend(neighbors,next.subarray(k,k+4),.5);
-      blend(out.subarray(k,k+4),neighbors,.5);
-    }
-    return {root,rot:out};
-  });
-}
-
-// The Fortune Teller has two casting takes and no separate idle. Use the
-// opening stance for breathing and keep movement on its own distance clock.
+// Layer both supplied spell takes over the continuing foot cycle.
 export function fortuneRig(anchors,sk){
-  const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
+  const {bind,id,n,frame,local,world,clip,skin,marker,project}=rig(anchors,sk);
   const pose=new Float32Array(16*n),cast=frame();
-  const boots={walk:.095,run:.11,support:-.08,walkSupport:-.04,midStep:.50};
-  const walk=amoraWalk(sk,id,frame,clip("Walking")),raise=clip("mage_soell_cast"),sweep=clip("mage_soell_cast_4");
-  const run=smoothLegs(closeLoop(clip("run_fast_2")),id.LeftUpLeg);
-  const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
+  const {stride,ground}=amoraStride(sk,id,clip,local,world,bind,marker);
+  const raise=clip("mage_soell_cast_5"),sweep=clip("mage_soell_cast_4");
   const pulse=(age,start,hold,end)=>ease(age/start)*(1-ease((age-hold)/(end-hold)));
   function upper(take,key,weight){
     if(weight<=0)return;
@@ -64,18 +46,7 @@ export function fortuneRig(anchors,sk){
     const age=t-(f.beamAt??-10),beam=f.hero?.wrath?ease(age/.32)*ease(f.hero.wrath/.2):0;
     const fire=pulse(shot,.09,.16,.41),wave=pulse(q,.10,.26,.56),fall=pulse(e,.21,.97,1.34);
     const power=Math.max(fire,wave,fall,beam);
-    const breath=Math.sin(t*2.35);
-    sample(local,raise,0,1,false);
-    turn(local.rot[id.Spine],.023*breath,.026*breath,0);
-    turn(local.rot[id.RightForeArm],0,.055*breath,0);
-    turn(local.rot[id.RightArm],0,.38,.16);
-    sample(local,walk,phase,gait);
-    // Ease into the existing fast take without carrying its deep lumbar
-    // arch into the normal stride. Keep the extra kick for Heart Rush.
-    const fast=gait*running*(.68+.21*ease(((f.stepSpeed||0)-330)/200));
-    sample(local,run,phase-1/16,fast);
-    turn(local.rot[id.Spine],0,-.29*fast,0);
-    turn(local.rot[id.Spine2],0,.36*fast,0);
+    const fast=stride(f,t,phase,gait,running);
     const pivot=(f.legYaw||0)*gait;
     // Unwind around world up, not the tilted local pelvis axis. Otherwise
     // a sidestep bends the waist in opposite directions on each side.
@@ -86,24 +57,16 @@ export function fortuneRig(anchors,sk){
       turn(chest,.15*pivot,0,0);
       multiply(spine,[-hip[0],-hip[1],-hip[2],hip[3]],chest);
     }
-    // Catch the raised jewel at the one-second strike. The other take
-    // sweeps across the chest and extends one hand for the projected beam.
-    upper(raise,e<.8?e*30:24+(e-.8)*52,fall);
-    upper(sweep,42+Math.min(22,q*56),wave);
-    upper(sweep,12+Math.min(9,shot*67),fire);
+    // The last phrase of take 5 raises the palm for Heartfall. In take 4
+    // the left hand sweeps out for Q and the right leads the bolt and beam.
+    upper(raise,270+Math.min(70,36*e+16*Math.max(0,e-1)),fall);
+    upper(sweep,41+Math.min(18,q*52),wave);
+    upper(sweep,12+Math.min(12,shot*67),fire);
     upper(sweep,age<.4?5+age*35:19+.8*Math.sin(age*10),beam);
-    turn(local.rot[id.Neck],(.50*(1-gait)-.21*beam)*(1-wave)*(1-fire),-.14-.24*(1-gait)*(1-power),0);
-    turn(local.rot[id.Spine],0,.27*(f.dashLean||0),0);
-    // run_fast_2 translates nearly four rig units. The server owns travel.
-    local.root[0]=local.root[1]=0;
-    worldPose(local,sk.parents,sk.offsets,world);
-    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.airborne||f.fallen||f.dodgeT>0?0:gait,
-      running,0,id,world.pos,world.rot,bind,sk.parents,sk.offsets,boots);
-    let floor=Infinity;
-    for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
-    const flight=.012+.065*gait*running;
-    const correction=floor-flight*Math.tanh(Math.max(floor,0)/flight);
-    for(const p of world.pos)p[2]-=correction;
+    // Lift her gaze into the gameplay view without tipping the whole torso.
+    turn(local.rot[id.Neck],0,-.15,0);
+    turn(local.rot[id.Head],0,-.15+.065*power,0);
+    ground(f,t,a,phase,gait,running,fast);
     skin(pose);
     const hand=project(world.pos[id.RightHandMiddle1],a);
     const offhand=project(world.pos[id.LeftHandMiddle1],a);

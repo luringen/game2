@@ -67,6 +67,22 @@ for(const [hero,profile] of Object.entries(profiles)){
         gait:+run,runWeight:+run,stride:i*.31,dashLean:i%8===7?.86:0});
       const pack=carryTreasure(actor,port,i/60);
       assert.equal(pack.fill,j/4);
+      if(profile.fortune&&i===0){
+        // Measure the actual back panel as Amora rolls across it.
+        const roll={...actor,rangerRoll:{at:0,a:angle,duration:1}};
+        for(const t of [.55,.6,.625,.65]){
+          const {box}=attach(move(roll,t,angle).pose,pack);
+          const v=mesh.vertices;
+          let low=Infinity;
+          for(let k=0;k<v.length;k+=10){
+            if(v[k+8]!==0)continue;
+            let z=box[14]+.95;
+            for(let d=0;d<3;d++)z+=box[4*d+2]*(v[k+d]*(1-pack.fill)+v[k+3+d]*pack.fill);
+            low=Math.min(low,z);
+          }
+          assert.ok(Math.abs(low)<.06,"Amora satchel ground contact");
+        }
+      }
       const {pose}=move(actor,i/60,angle);
       const {box,guides}=attach(pose,pack);
       assert.ok(box.every(Number.isFinite)&&guides.every(Number.isFinite),hero);

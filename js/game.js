@@ -1004,7 +1004,7 @@ export class Game {
       f.dodgeVy = Math.sin(f.angle);
     }
     f.dodgeT = DODGE_TIME;
-    if(f.look?.key==="shadowgem")f.rangerRoll={at:this.time,a:Math.atan2(f.dodgeVy,f.dodgeVx),dash:true,duration:DODGE_TIME+.055};
+    if(f.look?.key==="shadowgem"||f.look?.key==="amora")f.rangerRoll={at:this.time,a:Math.atan2(f.dodgeVy,f.dodgeVx),dash:true,duration:DODGE_TIME+.055};
     if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",a:f.angle});
     if (f.hero || this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
@@ -2281,7 +2281,7 @@ export class Game {
       f.specialCd=p.specialCd;f.active=p.active;f.gold=p.gold;f.root=p.root;
       f.brine=p.brine;f.stun=p.stun;
       if(f.stun)f.tow=null;
-      if(f.look?.key==="shadowgem"){
+      if(f.look?.key==="shadowgem"||f.look?.key==="amora"){
         if(transition||!p.hp||p.stun||f.life!==p.life)f.rangerRoll=null;
         else if(!f.isPlayer&&p.dodge&&!f.wasDodging){
           const a=Math.hypot(p.y-f.y,p.x-f.x)>1?Math.atan2(p.y-f.y,p.x-f.x):p.a;

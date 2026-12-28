@@ -30,10 +30,29 @@ for(const runWeight of [0,.5,1]){
     const u=(chest[2]-hip[2])/(neck[2]-hip[2]);
     assert.ok(Math.abs(chest[1]-hip[1]*(1-u)-neck[1]*u)<.025,"Amora lower back");
     if(!runWeight){
-      const shoe=i/96>=.3&&i/96<.8?"LeftFoot":"RightFoot";
-      const sole=shoe==="RightFoot"?[.055,-.213,-.949]:[-.073,.155,-.95];
-      assert.ok(Math.abs(amora.point(pose,shoe,sole)[2]+.95)<.02,shoe+" contact");
+      const soles=["Left","Right"].map((side,j)=>{
+        const sign=j?-1:1;
+        return .95+Math.min(amora.point(pose,side+"Foot",[sign*.108,-.009,-.949])[2],
+          amora.point(pose,side+"ToeBase",[sign*.111,-.164,-.95])[2]);
+      });
+      assert.ok(Math.abs(Math.min(...soles))<.02,"Amora planted shoe");
+      if(i===5)assert.ok(soles[1]<soles[0],"Amora right foot supports walk");
+      if(i===53)assert.ok(soles[0]<soles[1],"Amora left foot supports walk");
     }
+  }
+}
+
+// The roll is in-place in the renderer. Only the game moves the player.
+for(let i=0;i<8;i++){
+  const a=i*tau/8,duration=.225;
+  const f={rangerRoll:{at:0,a,duration}};
+  for(let j=0;j<=32;j++){
+    const t=j*duration/32,{pose}=amora.move(f,t,a);
+    assert.ok(pose.every(Number.isFinite));
+    const [x,y,z]=amora.point(pose,"Hips");
+    assert.ok(Math.hypot(x,y)<1e-5,"Amora roll root drift");
+    if(j===16)assert.ok(amora.point(pose,"Head")[2]<z-.3,"Amora rolls over");
+    if(j===0||j===32)assert.deepEqual(pose.slice(),amora.move({},t,a).pose);
   }
 }
 

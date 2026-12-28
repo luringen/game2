@@ -18,7 +18,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const model=(profile.asset??hero)+".json";
   const source=readFileSync(new URL("../img/"+model,import.meta.url),"utf8").trim();
   const {anchors,parts,skeleton}=JSON.parse(source);
-  if(hero==="siren"||hero==="shadowform"||hero==="moonclaw"){
+  if(hero==="siren"||hero==="shadowform"||hero==="moonclaw"||hero==="amora"){
     // Detect a reused revision when the rig, UVs or artwork have changed.
     const images=[hero+"-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
     const hash=createHash("sha256").update(source);
@@ -106,7 +106,9 @@ for(const [hero,profile] of Object.entries(profiles)){
     continue;
   }
   if(profile.fortune){
-    assert.deepEqual(Object.keys(skeleton.clips).sort(),["Walking","mage_soell_cast","mage_soell_cast_4","run_fast_2"]);
+    assert.equal(joints,52);
+    assert.deepEqual(Object.keys(skeleton.clips).sort(),
+      ["Idle_12","Roll_Dodge_1","RunFast","Running","Walking","mage_soell_cast_4","mage_soell_cast_5"]);
     const times=[{firedAt:.88},{galeAt:.85},{fallAt:.31},{beamAt:.4,hero:{wrath:2}}];
     for(const fps of [30,60,144]){
       const f={look:{key:hero},angle:0,x:0,y:0};
@@ -119,7 +121,7 @@ for(const [hero,profile] of Object.entries(profiles)){
           const phase=f.stride||0;
           animateCrew(f,1/fps,d+i/fps);
           const delta=f.stride-phase,cycles=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))*fps/(2*Math.PI);
-          assert.ok(cycles<=1.561&&cycles>.9,"slower than the original 30/16 Hz cycle");
+          assert.ok(cycles<=1.561&&cycles>.9,"controlled cadence during Heart Rush");
           const pose=move(f,1,0).pose.slice();
           const hip=point(pose,index("Hips"),anchors.Hips);
           assert.ok(Math.hypot(hip[0],hip[1])<1e-5,"no doubled root movement");
