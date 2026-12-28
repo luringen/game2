@@ -63,7 +63,7 @@ export function drawEmber(c,f,t,flash){
   return {x:0,y:0};
 }
 export const wickPortrait=new Image();
-wickPortrait.src="img/wick-face.png";
+wickPortrait.src="img/colossus-face.png";
 let wick;
 let wickLoad;
 export const wickReady=()=>wickLoad??=makeCaptain("wick",{}).then(fn=>wick=fn).catch(console.warn);

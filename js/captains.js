@@ -5,7 +5,6 @@ import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
-import {soulFire} from "./astral.js";
 import {stormCurrent} from "./tempest-current.js";
 import {tempestForm} from "./tempest-forms.js";
 import {tempestMaterial} from "./tempest-material.js";
@@ -17,7 +16,7 @@ import {showSwordSockets} from "./titan.js";
 import {linkAsync,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire)=>`#version 300 es
+const vertex=(largeRig,fire,colossus)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -40,6 +39,12 @@ void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
+  ${colossus?`// The last chain links share weights with the left boot in the
+  // export. Keep the hanging shackle rigidly on the closed hand when running.
+  if(rest.x>.605 && rest.y<-.376 && rest.z<-.33){
+    float chain=smoothstep(.33,.51,-rest.z);
+    skin=skin*(1.-chain)+joints[int(stormHands.x)]*chain;
+  }`:""}
   handWeight=0.;
   if(storm.y==1.||storm.y==-2.){
     handWeight=dot(weight,vec4(equal(bone,vec4(stormHands.x)))+vec4(equal(bone,vec4(stormHands.y))));
@@ -65,7 +70,7 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=(fire,titan)=>`#version 300 es
+const fragment=(fire,titan,colossus)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -116,6 +121,7 @@ void main(){
     vec3 detail=texture(normalMap,tex,portrait?.32:0.).xyz*2.-1.;
     // Suppress the old engraved normal without flattening the actual shell.
     detail.xy*=1.-plate-.63*shirt;
+    ${colossus?"detail.xy*=.52;":""}
     N=normalize(N+(stormField?.24:portrait?.43:.55)*scale*(T*detail.x-B*detail.y));
   }
   float key=dot(N,normalize(vec3(-.44,.68,.65)));
@@ -309,31 +315,32 @@ void main(){
   }
   lit=lit*1.08-vec3(.022,.019,.012);
   ${titan?"lit=bloodfangSurface(base,N,key,rim,rm);":""}
-  if(storm.y==2.||storm.y==3.){
-    // Separate the warm engraved trim from the original lantern glass.
-    float soul=smoothstep(.04,.31,min(base.g,base.b)-base.r);
-    float warm=smoothstep(.019,.15,base.r-base.b)*smoothstep(.13,.41,base.r);
-    float brass=max(warm,smoothstep(.24,.49,base.r)*smoothstep(-.14,.0,base.r-base.b));
-    float value=max(0.,dot(lit,vec3(.26,.55,.19)));
-    vec3 cloth=vec3(.009,.021,.024)+value*vec3(.41,.54,.56)+rim*vec3(.05,.074,.067);
-    vec3 bronze=value*vec3(1.08,.928,.696)+vec3(.062,.04,.019);
-    vec3 metal=mix(bronze,lit*vec3(.96,.96,.96),warm)+glint*vec3(.22,.15,.06);
-    float shimmer=.065*sin(4.*storm.x+6.*rest.z)+.31*light.y;
-    float heat=max(base.g,base.b)*(.92+shimmer)+.17*glint;
-    vec3 emerald=vec3(.015,1.16,.61)*heat+vec3(.44,.34,.34)*pow(heat,5.);
-    if(storm.y==2. && rest.z>.32 && rest.z<.59){
-      float pane=(1.-smoothstep(.107,.141,abs(rest.x)))*(1.-smoothstep(-.18,-.135,rest.y));
-      float relief=smoothstep(.49,.98,base.g)*(.66+.34*base.g);
-      vec3 bone=mix(vec3(.006,.13,.073),vec3(.37,1.08,.64),relief);
-      vec2 eye=vec2(abs(rest.x)-.055,rest.z-.49);
-      eye.y-=eye.x*.41;
-      float d=length(eye*vec2(21.,35.));
-      bone*=.21+.79*smoothstep(.9,1.35,d);
-      bone+=vec3(.73,1.45,.95)*(1.-smoothstep(.44,.9,d))*(1.+shimmer);
-      emerald=mix(emerald*.66,bone,pane);
-    }
-    lit=mix(mix(cloth,metal,brass),emerald,soul)+rim*soul*vec3(.02,.18,.07);
-  }
+  ${colossus?`{
+    // Use pigment as a mask only. Keep the relief, lose the baked brown
+    // lighting. The three plate dyes are #111419, #252D33 and #46525B.
+    float value=dot(base,vec3(.25,.55,.20));
+    float trim=smoothstep(.235,.39,value);
+    float steel=smoothstep(.088,.21,value);
+    float enamel=smoothstep(.02,.13,value);
+    vec3 armor=mix(vec3(17,20,25),vec3(37,45,51),steel);
+    armor=mix(armor,vec3(70,82,91),trim)/255.;
+    rm=vec2(clamp(.43+.25*rm.x-.12*trim,.4,.6),.54+.27*trim+.25*rm.y);
+    float sheen=pow(max(0.,dot(N,normalize(vec3(-.32,.48,1.)))),28.);
+    lit=armor*(.64+.47*enamel)*(.68+.46*smoothstep(-.44,.95,key));
+    lit+=vec3(.76,.87,1.)*(.17*rim+.25*sheen)*(.47+.53*enamel);
+    // Keep the eye mask in bind coordinates, including when knocked up.
+    float green=base.g-max(base.r,base.b*.74);
+    float magic=smoothstep(.042,.143,green)*smoothstep(.069,.207,base.g);
+    vec3 visor=rest-vec3(.038,-.204,.615);
+    visor.z+=.24*visor.x-.46*(abs(visor.x)-.04);
+    float eye=1.-smoothstep(.56,1.,length(visor*vec3(10.,15.,32.)));
+    float pulse=1.+.066*sin(storm.x*2.7+2.8*rest.z)+.09*light.y;
+    vec3 energy=mix(vec3(0,217,162),vec3(159,255,224),eye)/255.;
+    // A small falloff inside the visor keeps the eyes legible at game scale.
+    float aura=eye*smoothstep(.02,.094,green);
+    lit+=vec3(.035,.27,.20)*aura*pulse;
+    lit=mix(lit,energy*pulse,max(magic,aura));
+  }`:""}
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
     float purple=smoothstep(.036,.26,base.b-base.g)*smoothstep(.012,.065,base.b-base.r);
@@ -368,13 +375,12 @@ void main(){
   if(previewRim.r>0.){
     // The preview is lit by lanterns, with a much softer fill than the arena.
     lit*=vec3(.87,.86,.89);
-    lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x));
+    lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x))${colossus?"*.35":""};
   }
   result=vec4(phased?vec3(0.):lit,1.);
 }`;
 const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 // Rig coordinates vary between captains. Bind once between heel and toe.
-// The floating Soulkeeper has no feet and only casts the broad shadow.
 function bindSoles(keys,anchors){
   const boots=[];
   for(const side of ["Left","Right"]){
@@ -436,10 +442,15 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
   c.restore();
 }
 export async function makeCaptain(hero,game){
-  const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
+  const profile=profiles[hero],ghost=profile.locomotion==="ground";
   const asset=file=>new URL("../img/"+file,import.meta.url);
   const loadPart=async name=>(await fetch(asset(name+".json"))).json();
-  const [data,blades]=await Promise.all([loadPart(profile.asset??hero),profile.dualBlades?loadPart("emberfang"):null]);
+  const [data,blades,crescent]=await Promise.all([
+    loadPart(profile.asset??hero),profile.dualBlades?loadPart("emberfang"):null,
+    // The supplied axe is integral to the body. Only the projectile needs
+    // the original crescent, rendered once from the former weapon pass.
+    profile.colossus?fetch(asset("wick-crescent.png")).then(r=>r.blob()).then(b=>createImageBitmap(b)):null
+  ]);
   if(blades)data.parts.push(blades);
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
@@ -447,7 +458,7 @@ export async function makeCaptain(hero,game){
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting),fragment(profile.casting,profile.warlord));
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus),fragment(profile.casting,profile.warlord,profile.colossus));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -508,7 +519,7 @@ export async function makeCaptain(hero,game){
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
-  if(hero==="tempest"||dark){
+  if(hero==="tempest"||dark||profile.colossus){
     gl.uniform2f(gl.getUniformLocation(program,"stormHands"),keys.indexOf("LeftHand"),keys.indexOf("RightHand"));
   }
   const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
@@ -531,7 +542,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -540,20 +551,6 @@ export async function makeCaptain(hero,game){
     }
     if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,p.instances);
     else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
-  }
-  // Render the actual crescent once, face-on, to launch its spectral
-  // counterpart on the chain without loading a second weapon asset.
-  let crescent;
-  if(lantern){
-    const bind=new Float32Array((keys.length+1)*16);
-    bind.set([1,0,0,0,0,.875,-.484,0,0,.484,.875,0,0,0,0,1],keys.length*16);
-    gl.uniformMatrix4fv(joints,false,bind);
-    gl.uniform2f(view,0,1);gl.uniform2f(light,0,.55);
-    pass.begin();paint(parts.find(p=>p.weapon),0);pass.finish();
-    crescent=game.previewWorker?new OffscreenCanvas(96,96):document.createElement("canvas");
-    crescent.width=crescent.height=96;
-    const px=canvas.width/5;
-    crescent.getContext("2d").drawImage(canvas,2.1*px,1.84*px,.8*px,.8*px,0,0,96,96);
   }
   const trainingFrames=new WeakMap();
   let pack;
@@ -652,7 +649,7 @@ export async function makeCaptain(hero,game){
       }else if(cached)cached.tick=-Infinity;
     }else model=cached.image;
     if(motion.hands)tip.hands=motion.hands;
-    if(lantern&&!f.unarmed)tip.crescent=crescent;
+    if(crescent&&!f.unarmed)tip.crescent=crescent;
     c.save();
     c.imageSmoothingEnabled=true;
     c.imageSmoothingQuality="high";
@@ -679,7 +676,6 @@ export async function makeCaptain(hero,game){
       c.restore();
       return tip;
     }
-    if(lantern)soulFire(c,motion,f,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(dark){
       if(black)shadowPool(c,f,t,depth,false);
@@ -690,7 +686,6 @@ export async function makeCaptain(hero,game){
     if(black)shadowPool(c,f,t,depth,true);
     if(profile.water&&!f.unarmed&&!f.fallen)tidalFocus(c,tip,game.calm?0:t,power,game.calm);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
-    if(lantern)soulFire(c,motion,f,true,game.calm);
     c.restore();
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;

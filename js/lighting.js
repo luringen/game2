@@ -295,7 +295,8 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
-  const mage=!!combat.variants[f.look?.key]||f.look?.key==="king";
+  const colossus=f.look?.key==="wick";
+  const mage=colossus||!!combat.variants[f.look?.key]||f.look?.key==="king";
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
@@ -436,6 +437,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   // planted intervals on each side of the 21-interval loop.
   const length=ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
+    colossus?scale*(2.15+2.55*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage;
@@ -511,7 +513,7 @@ export function floorFX(c,g,drawCharacter){
   const t=g.time;
   const marks=g.marks??=[];
   for(const f of g.fighters){
-    if(f.respawn||f.monster||f.hero?.shade||f.look?.key==="wick"||f.look?.key==="jarl"||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
+    if(f.respawn||f.monster||f.hero?.shade||f.look?.key==="jarl"||!(f.gait>=.5)||t<(f.printAt||0)||!g.detail)continue;
     f.printAt=t+.15;
     marks.push({x:f.x,y:f.y+12,at:t,type:"print",angle:f.angle+Math.atan2(f.strafe,f.forward)});
   }

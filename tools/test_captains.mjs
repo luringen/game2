@@ -15,7 +15,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+(profile.asset??hero)+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -83,6 +83,43 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(step>0&&Math.abs(step-ref)<1e-8,hero+" directional stride");
       }
     }
+  }
+  if(profile.colossus){
+    assert.deepEqual(Object.keys(skeleton.clips).sort(),["Running","Walking","mage_soell_cast","mage_soell_cast_4"]);
+    const vertex=Buffer.from(parts[0].vertices,"base64"),base=389*24;
+    const edge=[0,2,4].map(d=>vertex.readInt16LE(base+d)/16384);
+    const feet=new Set([index("LeftFoot")/16,index("RightFoot")/16]);
+    const boots=[];
+    for(let i=0;i<vertex.length;i+=24){
+      if(feet.has(vertex[i+14])&&vertex[i+18]>175)boots.push(i);
+    }
+    for(let i=0;i<180;i++){
+      const t=i/60;
+      const {pose,tip,socket}=move({hookAt:0,scatterAt:1,firedAt:.7,prisonAt:1.75,
+        gait:1,runWeight:Math.min(t,1),stride:t*7,legYaw:Math.cos(t*2)},t,i*.05);
+      assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
+      const blade=[0,0,0];
+      for(let k=0;k<4;k++){
+        const p=point(pose,vertex[base+14+k]*16,edge);
+        for(let j=0;j<3;j++)blade[j]+=p[j]*vertex[base+18+k]/255;
+      }
+      assert.ok(dist(socket,blade)<.0002,"hook follows skinned blade");
+      if(i%3===0){
+        let lowest=Infinity;
+        for(const v of boots){
+          let z=0;
+          for(let k=0;k<4;k++){
+            const m=vertex[v+14+k]*16+2;
+            z+=vertex[v+18+k]/255*((pose[m]*vertex.readInt16LE(v)+pose[m+4]*vertex.readInt16LE(v+2)
+              +pose[m+8]*vertex.readInt16LE(v+4))/16384+pose[m+12]);
+          }
+          lowest=Math.min(lowest,z);
+        }
+        assert.ok(Math.abs(lowest+.95)<.012,"boots grounded through stride and casts");
+      }
+    }
+    console.log(hero,"OK");
+    continue;
   }
   if(profile.mage){
     const water=hero==="siren";
@@ -564,25 +601,6 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,socket,tip}=move({firedAt:Math.floor(t),walkX:1,gait:1,stride:t*12},t,t*3);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       assert.ok(dist(socket,point(pose,index("RightHandMiddle1"),anchors.RightHandMiddle1))<1e-5);
-    }
-    console.log(hero,"OK");
-    continue;
-  }
-  if(locomotion==="lantern"){
-    for(const a of [0,1.57,3.14,-1.57]){
-      for(const t of [0,1.7]){
-        const {socket,pose}=move({firedAt:1},t,a);
-        const palm=point(pose,index("RightHand"),anchors.RightHand);
-        assert.ok(socket[2]-palm[2]>.4,"crescent held up");
-        assert.ok(socket[1]-palm[1]<-.55&&Math.abs(socket[0]-palm[0])<.25,"points forward");
-      }
-    }
-    for(let i=0;i<120;i++){
-      const {pose,tip,socket}=move({hookAt:0,scatterAt:1,firedAt:.7,walkX:1},i/60,i*.05);
-      assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
-      const palm=point(pose,index("RightHand"),anchors.RightHand);
-      assert.ok(dist(palm,point(pose,joints*16,[0,0,-.34]))<.00001);
-      assert.ok(dist(socket,point(pose,joints*16,[0,0,.585]))<1e-5);
     }
     console.log(hero,"OK");
     continue;

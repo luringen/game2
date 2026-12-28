@@ -1,4 +1,5 @@
-"""Convert the supplied Meshy Siren Mage, Shadowform Caster and Magma Titan GLBs.
+"""Convert the supplied Meshy Siren Mage, Shadowform Caster, Magma Titan and Soulkeeper GLBs.
+python -B tools/pack_mages.py --soulkeeper Emerald_Hellforged_Colossus.glb
 python -B tools/pack_mages.py Siren_animate.glb Shadowform_animate.glb [Magma_Titan.glb]
 """
 import base64
@@ -94,10 +95,24 @@ def pack(path, name):
                 skeleton=animations(rig),parts=[body])
     if name == "siren":
         data["parts"], data["skeleton"]["grip"] = split_staff(rig,body)
+    if name == "colossus":
+        # Reference the same packed vertices as the GPU. Sampled extrema
+        # of both boots over Walk, Run and blended strides, plus the axe tip.
+        raw = base64.b64decode(body["vertices"])
+        def socket(index):
+            start = index*24
+            p = [v/16384 for v in struct.unpack_from("<3h",raw,start)]
+            joints = raw[start+14:start+18]
+            return [p,[[j,w/255] for j,w in zip(joints,raw[start+18:start+22]) if w]]
+        soles = [6325,11470,8435,6342,6975,5854,30316,34122,34685,34538,34082,34431,32628,28976]
+        data["skeleton"].update(soles=list(map(socket,soles)),blade=socket(389))
     (OUT/(name+".json")).write_text(json.dumps(data,separators=(",",":"))+"\n")
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--soulkeeper":
+        pack(Path(sys.argv[2]), "colossus")
+        sys.exit(0)
     pack(Path(sys.argv[1]), "siren")
     pack(Path(sys.argv[2]), "shadowform")
     if len(sys.argv)>3:

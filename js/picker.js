@@ -13,7 +13,7 @@ import {menuLoop,still} from "./portraits.js";
 const profiles={
   jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#71e7bf",scale:7.35,ground:26,angle:1.55},
   rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#ffa634",rim:"#ffa84b",scale:6.95,ground:24,angle:1.31},
-  wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
+  wick:{ready:()=>wickReady(),face:"wick",portrait:"colossus",accent:"#00d9a2",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
   magma:{ready:magmaReady,face:"magma",accent:"#ff6726",rim:"#ff5812",scale:7.8,ground:29,angle:1.55},
@@ -90,7 +90,7 @@ export function createShowcase(picker,lobby,calm,guide){
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
-    portrait.src="img/"+profile.face+"-face.png";
+    portrait.src="img/"+(profile.portrait??profile.face)+"-face.png";
     portrait.alt="";portrait.draggable=false;
     // Independent crops in the supplied 1671 x 941 artwork. Keep names,
     // keyboard focus, frames and selection state live at every resolution.
@@ -106,7 +106,9 @@ export function createShowcase(picker,lobby,calm,guide){
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
     };
-    if(key==="magma"){
+    if(key==="wick"){
+      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087858,#031a1a 78%)`;
+    }else if(key==="magma"){
       symbol.style.filter="hue-rotate(29deg)";
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#dc5c09,#240e12 78%)`;
     }else if(key==="siren"){

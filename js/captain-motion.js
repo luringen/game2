@@ -1,4 +1,5 @@
 import {combat} from "./combat-rules.js";
+import {colossusRig} from "./colossus.js";
 import {mageRig} from "./mage-motion.js";
 import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
@@ -84,7 +85,7 @@ export const profiles={
   corsair:{locomotion:"ground",rifle:true},
   ghoststep:{locomotion:"ground",warlord:true,dualBlades:false,bodyScale:1.07},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
-  wick:{locomotion:"lantern"},
+  wick:{locomotion:"ground",asset:"colossus",colossus:true},
   tempest:{locomotion:"sovereign"}
 };
 
@@ -209,7 +210,8 @@ export function shadowGlide(f,t){
 }
 
 export function rigFor(anchors,profile,skeleton){
-  if(profile.locomotion==="lantern")return lanternRig(anchors);
+  // The historical nine-joint rig remains the reference for hitbox baking.
+  if(profile.colossus)return skeleton?colossusRig(anchors,skeleton):lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
   if(profile.mage)return mageRig(anchors,skeleton,shadowGlide,profile);
   if(profile.casting)return sentinelRig(anchors,skeleton);
