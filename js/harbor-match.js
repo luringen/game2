@@ -745,11 +745,11 @@ export function phaseHud(c,h,w,height){
   }else if(phase==="ritual"){
     hint("THE  DEMON’S  TRIAL    ◆    "+Math.max(1,seconds),"#ffe4b9",height*.12,21);
     label(c,"Fight for my amusement, mortals!",mid,height*.85,20,"#ffce94");
-  }else if(phase==="prize"||phase==="victory"){
+  }else if(phase==="prize"&&!p.standalone){
     const row=find(p.winner||p.champion);
-    hint(phase==="victory"?island+"    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);
+    hint("DEMON’S  CHAMPION",gold,height*.12,28);
     if(row)hint(row.name+"    ·    "+row.look.name,ice,height*.12+63,20);
-    if(!p.standalone&&phase==="prize")hint("+"+p.prizePaid.toLocaleString("en-US")+" GOLD",gold,height*.82,25);
+    hint("+"+p.prizePaid.toLocaleString("en-US")+" GOLD",gold,height*.82,25);
   }else if(phase==="recall"){
     hint("+"+p.prizePaid.toLocaleString("en-US")+" GOLD    ·    "+(find(p.champion)?.name||"Champion"),gold,height*.12,20);
   }else if(p.stage&&!p.locked){

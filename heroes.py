@@ -92,6 +92,7 @@ def rewind_wait(p,now):
 def clear_darkness(p):
     rogue.clear(p)
     p.pop("repelled",None)
+    p.pop("disorient",None)
     dive=p.pop("dive",None)
     if dive and p.get("root")==dive["end"]:p["root"]=0
     p.pop("step_end",None)
@@ -107,7 +108,6 @@ def clear_darkness(p):
 def reset(p, practice=False):
     if practice or not p.get("harbor"):p.pop("maelstrom",None)
     combat.reset(p, p.get("harbor",False) and not practice)
-    p.pop("disorient",None)
     clear_darkness(p)
     p.update(scope_end=0,rounds=0)
     key=p["look"]
@@ -148,7 +148,7 @@ BURST_PIRATES = frozenset(("king","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 HOMING=frozenset(combat.RULES["homing"])
-VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = 210, CC["pull"], CC["vortex"]
+VORTEX_RADIUS, PULL_DURATION, VORTEX_STUN = CC["vortexRadius"], CC["pull"], CC["vortex"]
 SHADE=combat.RULES["shade"]
 UNDERTOW=combat.RULES["undertow"]
 
@@ -218,8 +218,7 @@ def movement(p,now):
         if p.get("maelstrom") and p["level"]>=CAMPAIGN["maelstrom"]["maxLevel"]:
             slow*=CAMPAIGN["maelstrom"]["speed"]
         if now<p.get("quick_until",0):slow*=p["quick_speed"]
-    if p.get("flight_end",0)>now:return TEMPO["stormflight"]*slow
-    if active(p,"ember",now):return TEMPO["flight"]*slow
+    if p.get("flight_end",0)>now or active(p,"ember",now):return TEMPO["stormflight"]*slow
     if p.get("tempest_form")==TEMPEST_GOLD:return TEMPO["gold"]*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost*slow
@@ -396,7 +395,7 @@ class Arena:
             owner["cd"].pop("e",None)
             self.emit("hookRefund",id=owner["id"],look="wick",x=owner["x"],y=owner["y"])
 
-    def hit(self,p,v,damage,slot,a,*,critical=False,secondary=0):
+    def hit(self,p,v,damage,slot,a,*,critical=False):
         now=self.now
         if self.port:
             if self.port.locked or (self.port.boarded and (p.get("npc") or v.get("npc"))):return False
@@ -412,7 +411,7 @@ class Arena:
         if (hero in combat.PROFILES and not p.get("npc") and (not v.get("npc") or v.get("training_bot"))
                 and v.get("look") in combat.PROFILES):
             if "attackers" not in v:combat.clear_life(v)
-            damage,event=combat.player_hit(p,v,damage,slot,now,self.port and self.port.boarded,secondary)
+            damage,event=combat.player_hit(p,v,damage,slot,now,self.port and self.port.boarded)
             if event:self.emit(event,id=p["id"],target=v["id"],look=hero,x=v["x"],y=v["y"])
             if not damage:
                 if p.get("learning") and v.get("learning"):
@@ -440,12 +439,12 @@ class Arena:
                 if draining(p,now):
                     self.api.apply_lifesteal(self.room,p,min(damage,v["hp"]),now)
                 v["hp"]=max(0,v["hp"]-damage)
-                if damage>0:v.pop("disorient",None)
                 if self.port:
                     if v.get("alert",0)<=now:
                         v["quarry"]=p["id"]
                     v["alert"]=now+4
             if not v["hp"]:
+                v.pop("disorient",None)
                 if self.port:self.port.crew_fallen(v,now)
                 else:v["return_at"]=now+3
                 if not self.practice:
@@ -954,7 +953,7 @@ class Arena:
                 self.zones[:]=[z for z in self.zones if z["p"] is not v or not z["slot"].startswith("rift_")]
             v.update(wrath_end=0,scope_end=0,rounds=0,rift_busy=0,jump_until=0,rope=None,
                      hook_until=0,dash_end=0,flight_end=0,storm_end=0,wind=0,rewind=None)
-            arcana.stop(v,self.now+CC["breath"])
+            v.update(dodge=False,disorient=dict(start=self.now,elapsed=0,facing=v.get("a",0)))
             if v.get("training_bot"):v["returning"]=True
 
     def stagger(self,v):
@@ -1322,7 +1321,7 @@ class Arena:
                 if b["slot"]=="round":
                     health=v["cap"] if v.get("npc") else cap(v)
                     damage=(health*7+5)//10
-                landed=self.hit(p,v,damage,b["slot"],a,secondary=b.get("secondary",0))
+                landed=self.hit(p,v,damage,b["slot"],a)
                 if landed and b["slot"] in ("shadebolt","phantom"):
                     self.emit("veilHit",id=p["id"],slot=b["slot"],x=x,y=y,a=a)
                 if landed and b["slot"]=="arc":

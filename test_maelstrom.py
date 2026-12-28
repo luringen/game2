@@ -184,6 +184,26 @@ class MaelstromTests(unittest.TestCase):
             g.tick(self.now)
             self.assertEqual(g.phase,phase)
 
+    def test_match_report_counts_actual_hits_and_only_pirate_kills(self):
+        room,g,a,b,c,d=self.room,self.game,self.a,self.b,self.c,self.d
+        self.now=g.start+75
+        b["shield"]=5
+        hp=b["hp"]
+        server.hurt_player(room,b,c,15)
+        server.hurt_player(room,b,a,999)
+        server.hurt_player(room,b,a,999)
+        server.hurt_player(room,d,None,999)
+        self.assertNotIn("killFeed",server.match_blob(room))
+        server.end_match(room,self.now)
+        report=room["locked"]
+        rows={r["id"]:r for r in report["rows"]}
+        self.assertEqual(report["killFeed"],[[75,a["id"],b["id"]]])
+        self.assertEqual(rows[a["id"]]["killsByVictim"],{b["id"]:1})
+        self.assertEqual(rows[b["id"]]["damageTaken"],hp+5)
+        self.assertEqual(rows[a["id"]]["damage"],hp-10)
+        self.assertEqual(rows[c["id"]]["assists"],1)
+        self.assertEqual(rows[d["id"]]["deaths"],1)
+
     def test_trial_transfers_survive_return(self):
         g,a,b=self.game,self.a,self.b
         g.credit(a,5000,0,self.now)
@@ -211,6 +231,13 @@ class MaelstromTests(unittest.TestCase):
         self.balance(a,4050)
         self.balance(b,950+harbor.RULES["bonus"])
         self.assertEqual(a["level"],1)
+        server.end_match(self.room,self.now)
+        result=self.room["locked"]
+        self.assertEqual(result["rows"][0]["id"],a["id"])
+        row=next(r for r in result["rows"] if r["id"]==b["id"])
+        self.assertEqual(row["frags"],4)
+        self.assertEqual(row["killsByVictim"][a["id"]],2)
+        self.assertEqual(len(result["killFeed"]),4)
 
     def test_champion_crosses_goal_but_everyone_finishes_recall(self):
         g,b=self.game,self.b
@@ -245,6 +272,7 @@ class MaelstromTests(unittest.TestCase):
         g,a,b=self.game,self.a,self.b
         g.credit(a,5000,0,self.now)
         g.credit(b,9500,0,self.now)
+        server.kill_player(self.room,self.c,b)
         self.trial()
         server.kill_player(self.room,a,b)
         self.balance(b,10000)
@@ -254,3 +282,4 @@ class MaelstromTests(unittest.TestCase):
         self.assertTrue(g.finished)
         server.end_match(self.room,self.now+1.5)
         self.assertEqual(self.room["locked"]["winners"],[b["id"]])
+        self.assertEqual(self.room["locked"]["rows"][0]["frags"],2)

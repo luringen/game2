@@ -6,7 +6,7 @@ import combat
 import hitboxes
 
 KIT = {slot:combat.stats("rogue",slot) for slot in combat.GATES}
-KIT["move"]=(0,skill("rogue","move")[2],220)
+KIT["move"]=(0,skill("rogue","move")[2],combat.RULES["flashRange"])
 # Time until release, travel duration. Shots allow normal movement while casting.
 TIMING = {"a":(combat.RULES["boltWind"],0), "s":(0,0), "q":(.09,.46), "r":(.19,.235)}
 CLONE_LIFE = 8
@@ -88,7 +88,7 @@ def cast(sim,p,slot,a,d):
         return
     if now<p["cd"].get(slot,0):return
     if slot=="move":
-        dest=sweep(sim,origin,a,reach)
+        dest=sweep(sim,origin,a,max(0,min(d,reach)))
         if dist(origin,dest)<2:return
         if p.pop("veil_action",None):sim.emit("veilCancel",id=p["id"])
         blink(sim,p,slot,dest,a)
@@ -150,7 +150,6 @@ def fire(sim,p,cue,elapsed):
             a=cue["echo"]
         bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
                             round(damage*combat.RULES["echoPower"]) if echo else damage,length,*combat.SHOTS["phantom" if heavy else "bolt"])
-        if echo:bolt["secondary"]=combat.RULES["echoPower"]
         bolt.update(x=source["x"],y=source["y"])
         if elapsed>0:bolt["first_dt"]=elapsed
         sim.emit("veilFire",id=p["id"],shot=bolt["id"],slot=cue["slot"],echo=echo,
@@ -183,8 +182,14 @@ def recoil(sim,v):
     u=min(1,max(0,(sim.now-start)/.19))
     progress=1-(1-u)**3
     if v["hp"]>0 and sim.now<v.get("stun_end",0):
-        v["x"],v["y"]=sweep(sim,xy(v),a,(progress-prev)*155)
-        if u<1:
+        distance=(progress-prev)*combat.CC["repulseRange"]
+        origin=xy(v)
+        dest=sweep(sim,origin,a,distance)
+        v["x"],v["y"]=dest
+        if dist(origin,dest)+1e-6<distance:
+            stop(v,sim.now+combat.CC["repulseWall"])
+            v["resolve_until"]=v["stun_end"]+combat.TEMPO["grace"]
+        elif u<1:
             v["repelled"]=(start,a,progress)
             return
     del v["repelled"]

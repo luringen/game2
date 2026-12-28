@@ -335,13 +335,9 @@ export class Sfx {
     if (pending && pending.catch) pending.catch(() => {});
   }
 
-  setVictory(active) {
+  matchCue(name) {
     stopCue(this.results);
-    this.results=null;
-    if(active){
-      this.pauseBackground(true);
-      this.results=this.cue(28);
-    }
+    this.results=name?this.cue(name):null;
   }
 
   toggleMusic() {
@@ -381,6 +377,7 @@ export class Sfx {
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
+        ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
         ["inferna-beam","ember/inferna-beam.wav"],
         ["soul-prison","wick/soul-prison.wav"],
@@ -395,8 +392,8 @@ export class Sfx {
         fetch("sfx/"+path,{priority:i==="brass"||i==="oak"?"high":"low"}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
       }
-      const clips={25:"arc-pulse",26:"void-strike",28:"results"};
-      for(const i of [1,4,5,6,7,23,24,25,26,28])fetch("sfx/update/"+(clips[i]??i)+".mp3",{priority:"low"})
+      const clips={25:"arc-pulse",26:"void-strike"};
+      for(const i of [1,4,5,6,7,23,24,25,26])fetch("sfx/update/"+(clips[i]??i)+".mp3",{priority:"low"})
         .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
         .then(b=>{
           this.buffers[i]=b;

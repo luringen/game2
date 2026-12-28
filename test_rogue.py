@@ -69,7 +69,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(echo["a"],0)
         self.assertIsNot(main,echo)
         self.advance(.2)
-        for v,damage in ((self.target,30),(self.other,40)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
+        for v,damage in ((self.target,20),(self.other,40)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
         self.sim.cast(p,"e",0)
         self.assertEqual((p["x"],p["y"]),(1100,1220))
         self.assertNotIn("double",p)
@@ -88,7 +88,7 @@ class Shadowstep(TestCase):
         main,echo=self.sim.shots
         self.assertEqual(main["a"],0)
         self.assertAlmostEqual(echo["a"],pi/4)
-        self.assertEqual(echo["damage"],round(.75*main["damage"]))
+        self.assertEqual(echo["damage"],round(.5*main["damage"]))
 
     def test_double_uses_world_click_between_movement_packets(self):
         p=self.p
@@ -150,6 +150,23 @@ class Shadowstep(TestCase):
         self.advance(.3)
         self.assertEqual(self.target["hp"],heroes.cap(self.target))
 
+    def test_flash_follows_cursor_with_550_limit(self):
+        for d in (68,900):
+            self.p.update(x=1100,y=1220,cd={})
+            with patch.object(self.sim,"valid_gate",return_value=True):
+                self.sim.cast(self.p,"move",0,d)
+            self.assertAlmostEqual(self.p["x"],1100+min(550,d))
+
+    def test_repulsion_stuns_on_wall_from_impact(self):
+        with patch.object(self.sim,"blocked",lambda x,y,r:x>=1410):
+            self.sim.cast(self.p,"q",0)
+            self.advance(.35)
+        self.assertTrue(1404<self.target["x"]<1410)
+        self.assertNotIn("repelled",self.target)
+        impact=self.target["stun_end"]-1.5
+        self.assertTrue(self.now-.25<impact<=self.now)
+        self.assertEqual(self.target["root"],self.target["stun_end"])
+
     def test_blink_stops_at_cover_and_rejects_stale_input(self):
         with patch.object(self.sim,"blocked",lambda x,y,r:x>=1180):
             self.sim.cast(self.p,"move",0)
@@ -168,7 +185,7 @@ class Shadowstep(TestCase):
         self.advance(.1)
         self.sim.cast(self.p,"move",pi)
         self.advance(.3)
-        self.assertAlmostEqual(self.p["x"],880)
+        self.assertAlmostEqual(self.p["x"],800)
         self.assertFalse(self.sim.shots)
         self.assertEqual(self.target["hp"],heroes.cap(self.target)-40)
 

@@ -1171,8 +1171,8 @@ class Deathmatch(TestCase):
             self.assertAlmostEqual(breath[0]["half"],math.radians(50))
             self.assertEqual(breath[0]["r"],350)
         self.assertEqual(p["cd"]["e"],self.now+9)
-        self.assertEqual([u["hp"] for u in (v,w,out)],[before[0]-15,before[1]-15,before[2]])
-        self.assertTrue(all(u["stun_end"]>self.now for u in (v,w)))
+        self.assertEqual([u["hp"] for u in (v,w,out)],[before[0]-5,before[1]-5,before[2]])
+        self.assertTrue(all(heroes.disoriented(u,self.now) for u in (v,w)))
         self.assertNotIn("scorched",out)
         self.now+=9
         self.sim.now=self.now
@@ -1185,16 +1185,30 @@ class Deathmatch(TestCase):
             self.assertLessEqual(emit.call_args.kwargs["rays"][12],40)
         self.assertEqual([u["hp"] for u in (v,w,out)],hp)
 
-    def test_breath_stuns_and_marks_only_the_next_meteor(self):
+    def test_disorientation_ends_on_death(self):
+        p,v=self.wick,self.rook
+        p.update(look="ember")
+        heroes.reset(p)
+        self.sim.cast(p,"e",0)
+        self.assertTrue(heroes.disoriented(v,self.now))
+        self.sim.hit(p,v,500,"s",0)
+        self.assertFalse(v["alive"])
+        self.assertFalse(heroes.disoriented(v,self.now))
+
+    def test_breath_disorients_and_marks_only_the_next_meteor(self):
         p,v=self.wick,self.rook
         p.update(look="ember")
         heroes.reset(p)
         self.sim.cast(p,"e",0)
         self.assertIn(p["id"],v["scorched"])
-        end=v["stun_end"]
+        self.assertLessEqual(v["stun_end"],self.now)
         self.sim.hit(p,v,3,"a",0)
-        self.assertEqual(v["stun_end"],end)
+        self.assertTrue(heroes.disoriented(v,self.now+1.99))
+        self.assertFalse(heroes.disoriented(v,self.now+2))
+        old=server.position(v)
         self.advance(7)
+        self.assertNotEqual(server.position(v),old)
+        self.advance(34)
         for bonus in (5,0):
             hp=v["hp"]
             self.sim.cast(p,"q",0,80)
@@ -1227,10 +1241,10 @@ class Deathmatch(TestCase):
         self.advance(7)
         self.assertEqual(v["hp"],hp)
         self.advance(20)
-        self.assertEqual(v["hp"],hp-25)
+        self.assertEqual(v["hp"],hp-50)
         p["stun_end"]=self.now+.8
         self.advance(35)
-        self.assertEqual(v["hp"],hp-25)
+        self.assertEqual(v["hp"],hp-50)
         self.assertFalse(heroes.channeling(p,self.now))
 
     def test_inferna_practice_full_fire_beam(self):
@@ -1240,9 +1254,9 @@ class Deathmatch(TestCase):
         heroes.reset(p,True)
         sim.now=self.now
         sim.cast(p,"r",0)
-        hp=v["hp"]
+        hp=v["hp"]=200  # enough health to receive all twelve ticks
         for i in range(1,60):sim.tick(.05,self.now+.05*i)
-        self.assertEqual(hp-v["hp"],60)
+        self.assertEqual(hp-v["hp"],120)
 
     def test_emberclaw_run(self):
         p=self.wick
@@ -1252,7 +1266,7 @@ class Deathmatch(TestCase):
         self.assertNotIn("hook",p["cd"])
         self.sim.cast(p,"move",0,200)
         self.assertEqual(p["cd"]["move"],self.now+8)
-        self.assertEqual(heroes.movement(p,self.now+1.99),1.35)
+        self.assertEqual(heroes.movement(p,self.now+1.99),2)
         self.assertEqual(heroes.movement(p,self.now+2),1)
 
     def test_playable_roster(self):
@@ -1381,7 +1395,7 @@ class Deathmatch(TestCase):
         self.assertEqual(self.hex["brine"],self.now+1)
         self.assertFalse(self.hex.get("stun_end",0)>self.now)
         for other in (p,self.pearl,v):self.assertLessEqual(other.get("brine",0),self.now)
-        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["blackVortex",1340,1220,210,1])
+        self.assertEqual(self.sim.snapshot()["zones"][0][1:6],["blackVortex",1340,1220,225,1])
         self.advance(19)
         self.assertEqual(self.hex["x"],1390)
         self.hex["x"]=1620
@@ -1398,7 +1412,7 @@ class Deathmatch(TestCase):
         self.advance(3)
         self.assertAlmostEqual(v["x"],1340)
         self.assertEqual(v["hp"],hp)
-        self.assertAlmostEqual(v["stun_end"],self.now+.48)
+        self.assertAlmostEqual(v["stun_end"],self.now+2)
         self.assertEqual(v["stun_end"],v["root"])
         self.assertFalse(heroes.in_vortex(v,self.now))
         self.assertLessEqual(self.hex.get("stun_end",0),self.now)

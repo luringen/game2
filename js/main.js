@@ -1,4 +1,5 @@
 import {training} from "./training.js";
+import {matchReport} from "./match-report.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
 import {loadScenery} from "./harbor-sprites.js";
@@ -597,8 +598,11 @@ game.records=data=>{
   if(rivals.length)table("Your duels",rivals,[0,3,4,5]);
 };
 const continueButton=document.getElementById("continue-game");
+const report=document.getElementById("match-report");
+let reportView,reportedRating;
 function advanceResult(){
   const v=game.victory;
+  if(v?.report)return game.continueToHub();
   if(!v||game.time-v.started<1.6)return;
   if(v.progressAt!=null)return game.continueToHub();
   v.progressAt=game.time;
@@ -619,9 +623,21 @@ function frame(now) {
   adapt((now-last)/1000);
   const dt = Math.max(0,Math.min(movement.frameLimit,(now-last)/1000));
   last = now;
-  const reveal=!!game.victory&&game.time-game.victory.started>=1.6;
+  const v=game.victory;
+  const reveal=!!v&&(v.report||game.time-v.started>=1.6);
+  if(v?.report&&(v!==reportView||v.rating!==reportedRating)){
+    matchReport(report,v,game.netId,guest);
+    reportView=v;reportedRating=v.rating;
+  }
+  if(reportView&&!v?.report){
+    report.replaceChildren();
+    reportView=reportedRating=null;
+  }
   if (victoryActions.hidden === reveal) {
+    victoryActions.classList.toggle("report-view",!!v?.report);
+    victoryActions.classList.toggle("calm",game.calm);
     victoryActions.hidden = !reveal;
+    if(v?.report)victoryActions.scrollTop=0;
     document.body.classList.toggle("victory",!!game.victory);
     if (game.victory) {
       continueButton.textContent="Return to lobby";

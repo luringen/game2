@@ -25,10 +25,11 @@ function play(name,a,b,gain=1,rate=1){
 }
 export function riftSound(prev,p){
   const warning=p?.huntIn!=null&&(prev?.huntIn==null||p.huntSerial!==prev.huntSerial);
-  if(!p||warning||p.phase==="dusk"&&prev?.phase!=="dusk"){
+  const finished=!p||p.phase==="victory"||p.standalone&&p.phase==="prize";
+  if(finished||warning||p.phase==="dusk"&&prev?.phase!=="dusk"){
     for(const src of active)src.stop();
     active.clear();
-    if(!p)return;
+    if(finished)return;
   }
   const voice=(a,b,rate=.94)=>play("herald",a,b,1.08,rate);
   const fx=(a,b,gain=.6)=>play("events",a,b,gain);
@@ -68,6 +69,5 @@ export function riftSound(prev,p){
     case "prize":sfx.feedback("gold");sfx.brush(2.85,220,2100,.21);sfx.thump(95,165,.65,.31);break;
     case "recall":fx(13.85,15.21,.65);break;
     case "return":sfx.brush(.53,190,2700,.4);break;
-    case "victory":fx(3,6.4);break;
   }
 }

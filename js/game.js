@@ -2047,7 +2047,7 @@ export class Game {
       this.effects=[];
       sfx.phaseSound("hub");this.range=null;
       this.closeChat();
-      if (this.victory) sfx.setVictory(false);
+      sfx.matchCue(null);
       if (this.player?.laserOn) sfx.laserStop();
       this.victory = this.result = this.beam = null;
       this.partyUntil = this.waiting = 0;
@@ -2384,10 +2384,10 @@ export class Game {
       this.player.laserOn = false;
       if (this.place === "hub" && this.result?.rows?.length) {
         this.input.clear();
-        this.victory = {result:this.result, started:this.time};
+        this.victory = {result:this.result, started:this.time, report:["harbor","maelstrom","trial"].includes(this.result.mode)};
         this.feed = [];
         this.vignette = 0;
-        sfx.setVictory(!isDeathmatch(this.result.mode));
+        sfx.matchCue(this.result.winners.includes(this.netId)?"treasure":"anchor");
       }
       const me = (msg.players || []).find((p) => p.id === this.netId);
       if (me) {
@@ -3142,9 +3142,10 @@ export class Game {
       const {mouse,touch}=this.input;
       const point=touch?null:this.screenToWorld(mouse.cssX,mouse.cssY);
       const a=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
-      const d=point?Math.hypot(point.x-f.x,point.y-f.y):310;
+      const d=point?Math.hypot(point.x-f.x,point.y-f.y):f.look.key==="rogue"?combat.flashRange:310;
       if(this.stateAcc>=.033){this.stateAcc=.05;this.sendState(0)}
-      this.net?.send({t:"cast",slot:"move",a,d:Math.round(d)});
+      this.net?.send({t:"cast",slot:"move",a,d:Math.round(d),
+        ...(point&&f.look.key==="rogue"?{aimX:point.x,aimY:point.y}:{})});
       return;
     }
     if(kits[f.look.key]?.move){
@@ -3414,10 +3415,7 @@ export class Game {
     if(this.score)this.shake=0;
     if(changed&&this.score){
       this.input.clear();
-      if(!isDeathmatch(this.score.mode??msg.mode)){
-        sfx.pulse(88,.85,.32);
-        sfx.chime(this.score.draw?[392,494,392]:this.score.winners.includes(this.netId)?[392,494,587,784]:[330,247,165]);
-      }
+      sfx.matchCue("last-bell");
     }
     this.remaining=msg.remaining;
     this.phaseEnd=performance.now()+1000*(msg.remaining||0);
@@ -3573,11 +3571,11 @@ export class Game {
   }
 
   continueToHub() {
-    if (!this.victory || this.time-this.victory.started<1.6) return;
+    if (!this.victory || (!this.victory.report&&this.time-this.victory.started<1.6)) return;
     this.victory = null;
     this.partyUntil = this.time + 25;
     this.input.clear();
-    sfx.setVictory(false);
+    sfx.matchCue(null);
     this.net?.send({t:"continue"});
   }
 
@@ -3608,6 +3606,7 @@ export class Game {
       return;
     }
     if (this.victory) {
+      if(this.victory.report)return; // The report is a responsive DOM overlay.
       if(this.victory.progressAt!=null)return rankScreen(ctx,this);
       drawVictory(ctx,this.cssW,this.cssH,this.victory.result,this.netId,this.time-this.victory.started,this.calm);
       return;

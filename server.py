@@ -1257,7 +1257,7 @@ def forget_player(room, pid):
 def prepare_fighter(p):
     p.update(brine=0,stun_end=0,vortex_safe=0,gate_at=0)
     p.update(drain_end=0,tide_until=0,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
-    p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
+    p.update(damage=0,damageTaken=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
     p["pending_shots"] = {}
     p["shot_ready"] = 0
 
@@ -1572,6 +1572,8 @@ def kill_player(room, victim, attacker):
         killed=victim.get("session",{}).get("user")
         if killer and killed:
             room["duels"].append((killer,killed))
+        if port:=room.get("portgame"):
+            port.record_kill(attacker["id"],victim["id"],time.monotonic())
         attacker["frags"] += 1
         attacker["streak"] += 1
         now = combat_time(room)
@@ -1724,7 +1726,8 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
             and (soaked or victim["hp"]<before)):
         attacker["pvp_until"]=victim["pvp_until"]=now+harbor.RECOVERY["combat"]
     if soaked or victim["hp"]<before:
-        victim.pop("disorient",None)
+        if room.get("portgame"):
+            victim["damageTaken"]=victim.get("damageTaken",0)+before-victim["hp"]+soaked
         if attacker is not victim and room.get("portgame"):
             room["portgame"].interrupt_bank(victim,now)
     if victim.get("training_bot"):
@@ -2748,6 +2751,12 @@ def final_score(room):
         detail=f'{room["eaten"]} lives taken'
     result=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
                         comeback=comeback,rows=standings)
+    if port:=room.get("portgame"):
+        # Keep the gameplay ranking untouched. Only merge stats for display.
+        standings=result["rows"]=[dict(row,damageTaken=room["players"][row["id"]].get("damageTaken",0))
+                                   for row in standings]
+        port.finish_report(standings)
+        result["killFeed"]=port.kill_feed.copy()
     awards=[]
     if mode!="monster":
         # Medal ties are shared. They never affect the team or solo win conditions.
@@ -3787,7 +3796,7 @@ async def handle_message(session, writer, host, raw):
                 battle.now=combat_time(room)
                 slot=msg.get("slot")
                 a,d=num(msg.get("a")),num(msg.get("d"),300)
-                if slot=="s":
+                if slot=="s" or (slot=="move" and player["look"]=="rogue"):
                     # Rebase a shared world-space aim on the authoritative origin.
                     x,y=num(msg.get("aimX"),None),num(msg.get("aimY"),None)
                     if x is not None and y is not None:

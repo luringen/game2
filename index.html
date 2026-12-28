@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="css/social.css" />
   <link rel="stylesheet" href="css/training.css" />
   <link rel="stylesheet" href="css/modes.css" />
+  <link rel="stylesheet" href="css/match-report.css" />
+  <link rel="preload" as="image" href="img/entry/honors.webp" fetchpriority="low" />
 </head>
 <body>
   <output id="frame-meter" hidden aria-live="off"></output>
@@ -153,6 +155,7 @@
   </form>
   <div id="mobile-log" role="log"></div>
   <div id="victory-actions" hidden>
+    <div id="match-report" aria-live="polite"></div>
     <output id="rank-result"></output>
     <button id="continue-game" type="button">Return to lobby</button>
   </div>

@@ -82,7 +82,7 @@ function icon(c,key,x,y,size,color){
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
-function portraitArt(r){
+export function portraitArt(r){
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
   if(r.look.key==="magma"&&magmaPortrait.naturalWidth)return magmaPortrait;
   if(r.look.key==="siren"&&sirenPortrait.naturalWidth)return sirenPortrait;

@@ -406,6 +406,11 @@ class Harbor:
         self.hunt={}
         self.banking={}
         self.pack_timers={}
+        # Account duels omit guests and bots. Keep a separate match report
+        # across the temporary Trial bodies, including guests and bots.
+        self.kill_feed=[]
+        self.kill_matrix={}
+        self.trial_totals={}
         self.hunt_start=None
         self.hunt_serial=0
         self.taken=None
@@ -548,6 +553,25 @@ class Harbor:
         self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,
                                  bonus="speed" if speed else "",heal=heal,tier=v.get("tier"),
                                  xp=xp,target=v["id"],spawn=v["spawn"])
+
+    REPORT_FIELDS=("frags","deaths","assists","damage","damageTaken")
+
+    def record_kill(self,killer,victim,real):
+        counts=self.kill_matrix.setdefault(killer,{})
+        counts[victim]=counts.get(victim,0)+1
+        self.kill_feed.insert(0,[max(0,int(real-self.room["started"])),killer,victim])
+        del self.kill_feed[6:]
+
+    def finish_report(self,rows):
+        # A carried bank can hit the goal during the Trial itself. Merge
+        # the saved island stats in that case, or the Trial stats on land.
+        extra=self.saved if self.boarded else self.trial_totals
+        for row in rows:
+            pid=row["id"]
+            prior=extra.get(pid,{})
+            for key in self.REPORT_FIELDS:
+                row[key]=row.get(key,0)+prior.get(key,0)
+            row["killsByVictim"]=self.kill_matrix.get(pid,{}).copy()
 
     def fallen(self,p,now,killer=None):
         if self.boarded and not self.carried:return
@@ -858,6 +882,7 @@ class Harbor:
         self.room["duels"]=self.duels
         for pid,p in self.players.items():
             life=p["life"]+1
+            self.trial_totals[pid]={k:p.get(k,0) for k in self.REPORT_FIELDS}
             keep={k:p[k] for k in IDENTITY if k in p}
             if self.carried:keep.update(wallet=p["wallet"],objective=p["wallet"])
             p.clear()
@@ -896,7 +921,9 @@ class Harbor:
                 self.next_curse=real+1
                 for p in living:
                     if p.get("god"):continue
-                    p["hp"]=max(0,p["hp"]-6-3*int(real-self.sudden_at))
+                    loss=min(p["hp"],6+3*int(real-self.sudden_at))
+                    p["damageTaken"]=p.get("damageTaken",0)+loss
+                    p["hp"]-=loss
                     if not p["hp"]:self.room["battle"].api.kill_player(self.room,p,None)
                 living=[p for p in living if p["alive"]]
         if len(living)>1 and (self.phase!="sudden" or real<self.until):

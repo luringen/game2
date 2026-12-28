@@ -33,19 +33,16 @@ def clear_life(p):
     p.pop("evaded_at",None)
 
 
-def player_hit(p,v,damage,effect,now,arena,secondary=0):
+def player_hit(p,v,damage,effect,now,arena):
     """Fixed hits and direct M2 count toward pressure but keep their listed
     damage before defenses. Only scaled damage can consume leftover fractions."""
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
     cap=KITS[v["look"]]["hp"]
     direct=0
-    if profile.get("fixedDamage"):
+    if profile.get("fixedDamage") or slot=="s":
+        # The clone is already scaled at launch. Both use the same defenses.
         direct,power=damage,0
-    elif slot=="s":
-        # Phantom's double has already scaled the projectile at launch.
-        direct=0 if secondary else damage
-        power=damage if secondary else 0
     else:
         power=damage*profile["player"].get(slot,1)
     if not direct and not power:return 0,None

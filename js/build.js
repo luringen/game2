@@ -9,8 +9,7 @@ const {control:cc,farm}=combat;
 const controls={
   jarl:{q:["lift & stun",cc.gale],e:["stun",cc.thunder]},
   rift:{q:["lift",cc.slam],e:["stun",cc.jump]},
-  rogue:{q:["stun",cc.repulse]},king:{e:["stun after pull",cc.vortex]},
-  wick:{q:["wall stun",cc.wallStun],e:["stun after pull",cc.hook]},ember:{q:["stun",cc.thunder],e:["stun",cc.breath]}
+  wick:{q:["wall stun",cc.wallStun],e:["stun after pull",cc.hook]},ember:{q:["stun",cc.thunder]}
 };
 export function values(key,slot,rank,level=1,hero){
   const [power,delay,range]=combat.kits[key][slot],i=Math.max(0,rank-1);

@@ -8,7 +8,7 @@ export const combat = {
   "order":{"jarl":"qers","wick":"eqrs","rift":"esaqr","rogue":"qser","king":"qesr","ember":"eqrs"},
   "tempo":{"grace":1.25,"pressure":0.32,"recharge":0.075,"overflow":0.46,"focusWindow":1.25,
     "focusScale":0.58,"arena":1.15,"recovery":{"a":0.14,"s":0.38,"q":0.31,"e":0.30,"r":0.40},
-    "dodge":4,"chainWindow":3,"stormflight":2,"flight":1.35,"gold":1.05,
+    "dodge":4,"chainWindow":3,"stormflight":2,"gold":1.05,
     "exitSpeed":0.8,"exitSlow":1.5,"shockSlow":0.75,"aura":3,"potion":30,"potionDelay":20,"buffer":0.24},
   "profiles":{
     "jarl":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
@@ -21,11 +21,11 @@ export const combat = {
   },
   "shots":{"burst":[820,8],"precision":[1220,5],"tempest":[10,6],
     "scatter":[1050,9],"hook":[940,10],"gale":[820,53],"bolt":[1440,7],"phantom":[1510,10]},
-  "control":{"gale":2,"thunder":0.48,"reel":0.55,"hook":0.55,"wallStun":0.75,"breath":0.85,"vortex":0.48,"pull":0.3,
-    "rush":0.36,"slam":0.58,"jump":0.42,"repulse":0.52,"knockback":300},
+  "control":{"gale":2,"thunder":0.48,"reel":0.55,"hook":0.55,"wallStun":0.75,"breath":2,"vortex":2,"vortexRadius":225,"pull":0.3,
+    "rush":0.36,"slam":0.58,"jump":0.42,"repulse":0.52,"repulseRange":260,"repulseWall":1.5,"knockback":300},
   "homing":["wick","ember"],
   "hammerContact":[0.15,0.10,0.35],"hammerArc":160,"shipbreaker":{"innerRadius":140,"outerDamage":40},
-  "beamInterval":0.2,"echoPower":0.75,"boltWind":0.075,"meteorBonus":5,
+  "beamInterval":0.2,"echoPower":0.5,"flashRange":550,"boltWind":0.075,"meteorBonus":5,
   "shade":{"duration":1.24,"volleys":[0.22,0.4,0.96],"spacing":32,"speed":1950,"recoil":22},
   "undertow":{"step":90,"interval":0.075,"width":200},
   "farm":{"bounceReach":280,"rangedTargets":3,"hammerReach":16},
@@ -41,7 +41,7 @@ export const combat = {
     "king":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[25,25,25,25],[16,15,14,13],1080],"e":[[0,0,0,0],[9,8.5,8,7.5],720],"r":[[35,35,35],[36,33,30],1600]},
     "ember":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
-      "q":[[25,25,25,25],[5.5,5.2,4.9,4.6],670],"e":[[15,16,17,18],[9,8.6,8.2,7.8],350],"r":[[5,5,5],[38,35,32],960]}
+      "q":[[25,25,25,25],[5.5,5.2,4.9,4.6],670],"e":[[5,5,5,5],[9,8.6,8.2,7.8],350],"r":[[10,10,10],[38,35,32],960]}
   }
 };
 
