@@ -157,10 +157,10 @@ export function abilities(h){
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
   const max=scope?state.roundMax:state?.m1Max??(rift?combat.kits.rift.a[1][0]:.7);
   const cd=rift?0:Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
-  add("primary","M1","Mouse1",cd,max||1,scope);
+  add("primary",rift?"AUTO":"M1",rift?null:"Mouse1",cd,max||1,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Hold to repeat":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Automatic cleave":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
     icon:scope?"scope":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
@@ -371,7 +371,7 @@ function skillTip(c,a,y){
   label(c,a.name,0,top+17,17,gold);
 }
 function shotKeys(h){
-  return !h.touch&&combat.profiles[h.player.look.key]?.primary===false?"M1/M2":"M2";
+  return !h.touch&&combat.kits[h.player.look.key]?"M1/M2":"M2";
 }
 // Use CSS pixels at the projected feet, independent of world zoom and pitch.
 export function reloadMeter(c,feet,remaining,duration,locked,scale,keys="M2"){

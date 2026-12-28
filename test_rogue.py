@@ -47,7 +47,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(self.sim.shots[0]["x"],1100+.025*1510)
         self.sim.cast(p,"s",0)
         self.advance(.2)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-50)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-40)
         self.assertFalse(p.get("veil_action"))
         self.assertFalse(self.sim.shots)
 
@@ -69,7 +69,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(echo["a"],0)
         self.assertIsNot(main,echo)
         self.advance(.2)
-        for v,damage in ((self.target,38),(self.other,50)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
+        for v,damage in ((self.target,30),(self.other,40)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
         self.sim.cast(p,"e",0)
         self.assertEqual((p["x"],p["y"]),(1100,1220))
         self.assertNotIn("double",p)
@@ -170,7 +170,7 @@ class Shadowstep(TestCase):
         self.advance(.3)
         self.assertAlmostEqual(self.p["x"],880)
         self.assertFalse(self.sim.shots)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-50)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-40)
 
     def test_allies_and_obstructed_enemies_are_not_candidates(self):
         self.p["team"]=self.target["team"]="port"
@@ -195,4 +195,4 @@ class Shadowstep(TestCase):
         self.advance(.4)
         self.assertFalse(self.sim.shots)
         self.assertNotIn("veil_action",self.p)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-50)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-40)

@@ -39,7 +39,7 @@ const captains=[...html.matchAll(/data-pirate="(\w+)"/g)].map(m=>m[1]);
 assert.ok(captains.length);
 for(const key of captains){
   const list=abilities(state(key));
-  assert.deepEqual(list.map(a=>a.key),["M1","Q","E","R",key==="rift"?"M2":"M1/M2","SHIFT","SPACE"]);
+  assert.deepEqual(list.map(a=>a.key),[key==="rift"?"AUTO":"M1","Q","E","R","M1/M2","SHIFT","SPACE"]);
   assert.equal(abilities({...state(key),touch:true})[4].key,"M2");
   list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i>=1&&i<=5));
 }

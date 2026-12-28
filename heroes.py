@@ -638,7 +638,7 @@ class Arena:
 
     def heavy_shot(self,p,a,origin,damage,length):
         wave=p["look"]=="rift"
-        radius=SHOTS["shockwaveRadius"] if wave else SHOTS["tempest"][1] if p["look"] in combat.STORM_MAGES else VOID[2]
+        radius=SHOTS["tempest"][1] if wave or p["look"] in combat.STORM_MAGES else VOID[2]
         shot=self.projectile(p,a,"shockwave" if wave else "r",damage,length,VOID[0],radius)
         shot.update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
         return shot
@@ -719,8 +719,9 @@ class Arena:
         if salvo:=p.get("salvo"):self.pistol_salvo(p,salvo)
 
     def request_cast(self,p,slot,a,d,drag,fire_view=None):
-        # Buffer at most one manual tap. Held M1 can never replace a spell.
+        # The hammer is server-driven. A legacy manual M1 shares the shot cooldown.
         if not isinstance(slot,str):return
+        if slot=="a" and p["look"]=="rift":slot="s"
         wait=p.get("recover_at",0)-self.now
         if (not self.practice and slot in ("q","e","thunder","r") and p["alive"]
                 and 0<wait<=TEMPO["buffer"] and p.get("last_attack")!="a"
@@ -1016,6 +1017,29 @@ class Arena:
             p["beam_hits"][v["id"]]=(due if now-due<dt+1e-6 else now)+BEAM_INTERVAL
             self.hit(p,v,spec(p,"r")[0],"beam",a)
 
+    def auto_hammer(self,p):
+        # Manual skills take priority. Never break spawn protection automatically.
+        now=self.now
+        if (not p["alive"] or p["dodge"] or p.get("tap") or p.get("caught")
+                or p.get("seat") is not None or disoriented(p,now)
+                or max(p.get("safe",0),p.get("stun_end",0),p.get("root",0),
+                       p.get("rift_busy",0),p["cd"].get("a",0))>now+1e-8):
+            return
+        origin=pos(p)
+        reach=spec(p,"a")[2]
+        closest=float("inf")
+        aim=None
+        for v in self.targets(p):
+            spot=pos(v)
+            distance=dist(origin,spot)
+            if distance>=closest or distance>reach+210:continue
+            if self.api.allies(p,v) or v.get("hidden",0)>now:continue
+            angle=atan2(spot[1]-origin[1],spot[0]-origin[0])
+            if not hitboxes.in_swing(v,now,origin,angle,self.melee_reach(p,v,reach),HAMMER_HALF_ANGLE):continue
+            if not self.api.clear_shot(self.room,origin,spot) or self.magic.crossed(origin,spot,0):continue
+            closest,aim=distance,angle
+        if aim is not None:self.cast(p,"a",aim)
+
     def cancel_hammer(self,p):
         p.pop("hammer_step",None)
         self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
@@ -1024,13 +1048,13 @@ class Arena:
         damage,cd,reach=spec(p,slot)
         x,y=pos(p)
         if slot=="a":
-            # A held input requests each swing separately. Only the animation cycles.
+            # The swing owns its facing. Mouse aim stays available for manual shots.
             start,last=p.get("rift_ink",(self.now,self.now))
             swing=(p.get("hammer_step",-1)+1)%len(HAMMER_CONTACT) if self.now-last<.65 else 0
             delay=HAMMER_CONTACT[swing]
             p["cd"]["a"]=max(p["cd"]["a"],self.now+delay)
             if self.now>last+7:start=self.now-max(0,last+9-self.now)
-            p.update(a=a,hammer_step=swing,rift_ink=(start,self.now))
+            p.update(hammer_step=swing,rift_ink=(start,self.now))
             self.zones.append(dict(p=p,slot="rift_a",x=x,y=y,r=reach,end=self.now+delay,
                                    a=a,damage=damage,duration=delay,swing=swing))
             self.emit("riftCast",id=p["id"],look="rift",slot="a",a=a,x=x,y=y,swing=swing,duration=delay)
@@ -1102,8 +1126,7 @@ class Arena:
             z["x"],z["y"]=pos(p)
         if self.now+1e-8<z["end"]:return True
         x,y=pos(z)
-        if slot=="a":z["a"]=p["a"]
-        else:self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
+        if slot!="a":self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
         contacts=[]
         for v in list(self.targets(p)):
@@ -1246,7 +1269,7 @@ class Arena:
                     self.sonic_burst(b)
                     return False
                 continue
-            if (b["slot"]!="r" or self.port) and self.blocked(x,y,5):
+            if (b["slot"] not in ("r","shockwave") or self.port) and self.blocked(x,y,5):
                 if not self.port and not self.practice and self.room["mode"]=="dm" and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
@@ -1273,7 +1296,7 @@ class Arena:
                 contact=hitboxes.sweep(shape,dx,dy,vx,vy,b["r"])
                 if contact is None or contact>=first:continue
                 point=(start_x+sx*contact,start_y+sy*contact)
-                if (b["slot"]!="r" or self.port) and not self.api.clear_shot(self.room,point,pos(v)):continue
+                if (b["slot"] not in ("r","shockwave") or self.port) and not self.api.clear_shot(self.room,point,pos(v)):continue
                 if v.get("dodge"):
                     if (not p.get("npc") and v.get("dashes") and v.get("dash_end",0)>self.now
                             and v.get("evaded_at")!=v["dash_end"]):
@@ -1593,6 +1616,9 @@ class Arena:
         # Rebuild the union of active prisons.
         for v in [*self.room["players"].values(),*units]:v["caged"]=False
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
+        # Resolve the prior contact before starting the next swing.
+        for p in self.room["players"].values():
+            if p["look"]=="rift":self.auto_hammer(p)
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
             if "collector" in coin:

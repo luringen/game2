@@ -230,10 +230,13 @@ export function rubyRound(c,x,y,angle,t,id){
   c.restore();
 }
 
-// A forged, split-edged crescent. The wing tips track the server hit radius.
+// A forged, split-edged crescent around the precision shot.
 export function shockBlade(c,x,y,angle,r,t){
   c.save();
-  c.translate(x,y);c.rotate(angle);c.scale(r/28,r/28);
+  c.translate(x,y);c.rotate(angle);
+  // Keep the magical trail readable around the narrower precision hit.
+  const scale=(r+12)/28;
+  c.scale(scale,scale);
   c.save();
   c.globalCompositeOperation="lighter";
   halo(c,-7,0,43,"#6857ef90");

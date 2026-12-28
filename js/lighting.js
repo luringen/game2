@@ -340,10 +340,9 @@ export function animateCrew(f,dt,time,zoom=.8){
   const blend=-Math.expm1(-dt*(harbor?pose.weightRate:gaitConfig.gaitRate));
   const approach=(value,target)=>(value||0)+(target-(value||0))*blend;
   const previous=f.visualAim??a;
-  // Track the swing through impact, then smoothly release back to the cursor.
+  // Hold the automatic swing direction through impact, then return to the cursor.
   // Never mix two wrapped angles in the model renderer.
   const cast=lord&&f.riftCast;
-  if(cast?.hammer&&time-cast.time<windTime(cast)&&cast.freezeAt==null)cast.a=a;
   const hold=cast&&time-cast.time<(cast.slot==="a"?windTime(cast)+(cast.swing===2?.18:.16):
     cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;
@@ -353,7 +352,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const stormCast=tempest&&(time-f.galeAt<.43||time-f.fallAt<1.38);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
-  // Follow the feet while running, then face the cursor for the strike.
+  // Follow the feet while running, then face the server-selected strike.
   const travel=lord&&d>dt*4?Math.atan2(dy/.484,dx):a;
   const focused=rogue&&f.veilCast&&time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel+.09;
   const aim=focused?f.veilCast.a:

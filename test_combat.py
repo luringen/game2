@@ -176,6 +176,10 @@ class Combat(unittest.TestCase):
         heroes.award(self.room,p,heroes.CAMPAIGN["levels"][level-1])
         # A player and a bot stand closer than the next monster, directly
         # on the second leg. The third monster is also within bounce range.
+        # Use passive bystanders so their automatic cleaves don't hit the pack.
+        for pirate in (self.b,self.d):
+            pirate["look"]="jarl"
+            heroes.reset(pirate)
         self.port.move(self.b,(x,y-60))
         self.port.move(self.d,(x,y-115))
         self.sim.units=self.sim.units[:4]
@@ -225,7 +229,7 @@ class Combat(unittest.TestCase):
                         self.assertFalse(self.fire_once("a"))
                         self.assertNotIn("a",self.a["cd"])
                     self.assertEqual(len(self.fire_once()),2)
-                    self.assertEqual([u["hp"] for u in pack],[70,70,120,70])
+                    self.assertEqual([u["hp"] for u in pack],[80,80,120,80])
                     for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
 
     def test_bounce_chooses_nearest_live_visible_crew_and_respects_range(self):
@@ -237,23 +241,23 @@ class Combat(unittest.TestCase):
             return clear(room,start,end)
         with patch.object(server,"clear_shot",cover):
             self.assertEqual(len(self.fire_once()),2)
-        self.assertEqual([u["hp"] for u in (near,far,last)],[120,70,70])
+        self.assertEqual([u["hp"] for u in (near,far,last)],[120,80,80])
         first,near,far,last=self.ranged_lane()
         near.update(hp=0)
         far["x"]=last["x"]=first["x"]+combat.FARM["bounceReach"]+1
         self.assertFalse(self.fire_once())
-        self.assertEqual(first["hp"],70)
+        self.assertEqual(first["hp"],80)
 
     def test_m2_bounces_after_kill_but_never_revisits(self):
         self.play()
         first,near,far,last=self.ranged_lane()
         first["hp"]=1
         self.assertEqual(len(self.fire_once()),2)
-        self.assertEqual(near["hp"],70)
+        self.assertEqual(near["hp"],80)
         first,near,far,last=self.ranged_lane("jarl",1)
         far["hp"]=last["hp"]=0
         self.assertEqual(len(self.fire_once()),1)
-        self.assertEqual([first["hp"],near["hp"]],[70,70])
+        self.assertEqual([first["hp"],near["hp"]],[80,80])
 
     def test_tempest_gale_hits_for_five_lifts_and_stuns(self):
         self.play()
@@ -288,7 +292,7 @@ class Combat(unittest.TestCase):
         self.sim.units=[]
         x,y=harbor.CENTER
         for p,v,offset,aim,follow,damage in (
-                (self.a,self.b,(-220,0),0,"s",50),
+                (self.a,self.b,(-220,0),0,"s",40),
                 (self.b,self.a,(0,155),-heroes.pi/2,"a",3)):
             with self.subTest(pirate=p["look"]):
                 for actor in (p,v):
@@ -325,14 +329,15 @@ class Combat(unittest.TestCase):
             with self.subTest(key=key):
                 first,*_=self.ranged_lane(key,1)
                 self.b.update(hp=heroes.cap(self.b))
+                self.port.move(self.a,(first["x"]-400,first["y"]))
                 self.port.move(self.b,(first["x"]-100,first["y"]))
                 self.assertFalse(self.fire_once())
-                self.assertEqual(self.b["hp"],heroes.cap(self.b)-50)
+                self.assertEqual(self.b["hp"],heroes.cap(self.b)-40)
                 self.assertTrue(all(u["hp"]==u["cap"] for u in self.sim.units))
 
     def test_monster_sides_and_torso_hit_but_ground_and_players_stay_unchanged(self):
         self.play()
-        for offset,loss in ((-45,50),(75,50),(-56,0),(88,0)):
+        for offset,loss in ((-45,40),(75,40),(-56,0),(88,0)):
             with self.subTest(offset=offset):
                 first,*_=self.ranged_lane("jarl",1)
                 self.sim.units=[first]
@@ -369,8 +374,37 @@ class Combat(unittest.TestCase):
         near.update(x=x+28,y=y-157)
         far.update(x=x+215,y=y)
         last.update(x=x-60,y=y-130)
-        self.assertFalse(self.fire_once("a"))
+        # Isolate a single swing before the automatic follow-up.
+        self.sim.cast(self.a,"a",0)
+        with patch.object(self.sim,"npcs"):
+            for _ in range(3):
+                self.now+=.05
+                self.sim.tick(.05,self.now)
+        self.assertFalse(self.sim.shots)
         self.assertEqual([u["cap"]-u["hp"] for u in (first,near,far,last)],[3,3,0,0])
+
+    def test_bloodfang_walks_into_a_camp_and_auto_cleaves_while_aiming_away(self):
+        self.play()
+        first,near,far,last=self.ranged_lane("rift",1)
+        p=self.a
+        x,y=harbor.CENTER
+        self.port.move(p,(x-380,y))
+        p["a"]=heroes.pi
+        first.update(x=x,y=y)
+        near.update(x=x+15,y=y+60)
+        far.update(x=x+180,y=y)
+        last.update(x=x+200,y=y+75)
+        with patch.object(self.sim,"npcs"):
+            self.sim.tick(.05,self.now)
+            self.assertFalse(self.sim.zones)
+            for i in range(1,21):
+                self.now+=.05
+                p["x"]=min(x-135,p["x"]+16)
+                self.sim.tick(.05,self.now)
+        self.assertEqual(p["blood_hits"],2)
+        self.assertEqual([u["hp"] for u in self.sim.units],[114,114,120,120])
+        self.assertFalse(self.sim.shots)
+        self.assertNotIn("s",p["cd"])
 
     def test_full_rotation_against_idle_hero(self):
         from tools.combat_lab import run
@@ -393,17 +427,17 @@ class Combat(unittest.TestCase):
         for key in server.LOOKS:
             for target in ("jarl","rift","wick"):
                 with self.subTest(key=key,target=target):
-                    for body,look,dx in ((p,key,-110),(v,target,0)):
+                    for body,look,dx in ((p,key,-310),(v,target,0)):
                         body.update(look=look,safe=0,shield=0)
                         heroes.reset(body)
                         self.port.move(body,(x+dx,y))
-                    sim.cast(p,"s",0,110)
+                    sim.cast(p,"s",0,310)
                     for i in range(10):
                         self.now+=.05
                         sim.tick(.05,self.now)
                     maximum=heroes.cap(v)
                     self.assertEqual(maximum,118)
-                    self.assertEqual(maximum-v["hp"],50)
+                    self.assertEqual(maximum-v["hp"],40)
                     self.assertEqual(heroes.public(p,self.now)["sniper"],1.5)
 
     def test_m2_rank_and_defenses_under_pressure(self):
@@ -415,17 +449,17 @@ class Combat(unittest.TestCase):
                 combat.clear_life(v)
                 combat.player_hit(self.a,v,500,"a",self.now,arena)
                 hit,_=combat.player_hit(p,v,combat.spec(p,"s")[0],"r",self.now,arena)
-                self.assertEqual(hit,50)
+                self.assertEqual(hit,40)
         p["ranks"]["s"]=1
         v["blood_end"]=self.now+1
         self.sim.hit(p,v,combat.spec(p,"s")[0],"phantom",0)
-        self.assertEqual(heroes.cap(v)-v["hp"],round(50*.8))
+        self.assertEqual(heroes.cap(v)-v["hp"],round(40*.8))
 
     def test_fixed_damage_survives_pressure_and_farming_levels(self):
         for key in ("rift","jarl","king","wick","ember"):
             a,b=self.a,self.b
             a.update(look=key,level=15)
-            for slot,amount in [("a",3 if key=="rift" else 0),("s",50),("q",5 if key=="jarl" else 25)]:
+            for slot,amount in [("a",3 if key=="rift" else 0),("s",40),("q",5 if key=="jarl" else 25)]:
                 self.assertEqual(combat.spec(a,slot)[0],amount)
                 self.assertEqual(combat.monster_hit(a,{"tier":"boss"},amount,slot,.8),amount)
                 for i in range(6):

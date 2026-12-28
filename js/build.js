@@ -26,7 +26,7 @@ export function values(key,slot,rank,level=1,hero){
     parts.push(+pvp.toFixed(1)+" PvP damage");
   }
   const cd=delay[i];
-  parts.push(slot==="a"&&key==="rift"?"Hold M1 · No reload":cd+"s CD");
+  parts.push(slot==="a"&&key==="rift"?"Automatic · No reload":cd+"s CD");
   if(slot==="s")parts.push("Up to "+farm.rangedTargets+" PvE targets for full damage");
   if(power[i]&&slot!=="s"&&!profile.fixedDamage&&(hero?.learning||hero?.practice)){
     const gain=1+(level-1)*campaign.damagePerLevel;
@@ -43,9 +43,9 @@ export function detail(a,key,slot,f){
   const cc=controls[combat.variants[key]??key]?.[slot];
   const locked=rank===0;
   let desc=a.desc;
-  if(slot==="a")desc="Cleave toward the cursor. Land three for 20% damage reduction for 3s.";
+  if(slot==="a")desc="Automatically cleave toward the nearest enemy in reach. Land three for 20% damage reduction for 3s.";
   if(slot==="s")desc=key==="rogue"?`Fire instantly. Your double echoes ${Math.round(combat.echoPower*100)}%.`:
-    key==="rift"?"Release a wide shockwave.":"Fire one high-speed precision shot.";
+    key==="rift"?"Fire a high-speed shockwave.":"Fire one high-speed precision shot.";
   const [start,finish,bonus,name]=combat.profiles[key].chain??[];
   const label=s=>s==="s"?"M2":s.toUpperCase();
   if(slot===start||slot===finish)desc+=" "+name+" · "+label(start)+" → "+label(finish)+" in "+combat.tempo.chainWindow+"s for +"+bonus+" before defenses.";

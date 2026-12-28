@@ -838,7 +838,7 @@ export class Game {
     const hook = !shiftLocked(f)&&(pressed("ShiftLeft")||pressed("ShiftRight"));
     const dash = pressed("Space");
     const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
-    const firing = mouse.shotTap || ((!f.hero||combat.profiles[f.look.key]?.primary!==false) &&
+    const firing = mouse.shotTap || ((!f.hero||!combat.kits[f.look.key]) &&
       (mouse.down || touch?.firing));
     if(f.hero?.diveLeft){
       f.spaceLock=!!dash;f.hookLock=!!hook;
@@ -2614,7 +2614,7 @@ export class Game {
         const by=this.fighters.find(f=>f.id===msg.attacker);
         const key=by?.look?.key;
         const slot=key&&msg.source.startsWith(key)?msg.source.slice(key.length):msg.source;
-        const ability={sniper:"M2",s:"M2",shockwave:"M2",phantom:"M2",a:"M1",rift_a:"M1",shadebolt:"M1",
+        const ability={sniper:"M1/M2",s:"M1/M2",shockwave:"M1/M2",phantom:"M1/M2",a:"M1",rift_a:"Auto",shadebolt:"M1",
           magic:"Q",undertow:"Q",buck:"Q",rift_q:"Q",repulsion:"Q",cinderfall:"Q",q:"Q",e:"E",rift_e:"E",thunder:"E",
           beam:"R",salvo:"R",rift_r:"R",prison:"R",escape:"R",ambush:"R",twister:"R",r:"R"}[slot];
         const text=msg.source==="creep"?"Camp guard":by?.name;

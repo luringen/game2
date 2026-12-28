@@ -232,16 +232,12 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f["heldForm"+i]=down;
     }
   }
-  // Tap at the original aim point. Held swings use live aim and the
-  // authoritative cooldown, with a retry interval for rejected inputs.
-  const hammer=key==="rift";
-  const tap=!hammer&&(mouse.shotTap||(touch?.firing&&!f.wasFiring));
-  const held=hammer?(mouse.down||touch?.firing):firing;
+  // All current captains share one aimed shot across both mouse buttons.
+  // Bloodfang's melee swings arrive from the server independently of aim.
+  const sharedShot=!!combat.kits[key];
+  const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  // Ranged pirates send one M2 cast for either click. Prefer the right
-  // button on a chord and use its own mouse-down position, even for Phantom.
-  const sharedShot=combat.profiles[key]?.primary===false;
   const secondary=!!(mouse.secondaryTap||touch?.taps.has("Mouse2")||(sharedShot&&mouse.shotTap));
   const shotPoint=touch?null:(mouse.secondaryTap?mouse.secondaryPoint:mouse.targetPoint)??cursor;
   let prioritise=secondary||(stormMage(key)||key==="ember"||key==="king")&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
@@ -269,7 +265,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(!sharedShot&&!prioritise&&(tap||(held&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
+  if(!sharedShot&&!prioritise&&(tap||(firing&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
