@@ -37,7 +37,8 @@ def frame(v, now, *, ground=False):
             stance_id = 5
     body = frames[heading*count+stance_id]
     lift = 0
-    if v.get("air",0)>now:
+    # Q knock-ups animate the model while follow-up attacks use the same silhouette on the ground.
+    if v.get("air",0)>now and v.get("lift_hitbox",True):
         lift = 62*sin(pi*min(1,(v["air"]-now)/v["air_duration"]))
     if v.get("jump_until",0)>now:
         lift += 64*sin(pi*min(1,(v["jump_until"]-now)/.5))

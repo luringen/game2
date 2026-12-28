@@ -9,6 +9,7 @@ from unittest.mock import patch
 import combat
 import harbor
 import heroes
+import hitboxes
 import server
 
 
@@ -259,6 +260,42 @@ class Combat(unittest.TestCase):
         self.sim.now=v["air"]+.01
         self.sim.cast(v,"s",0)
         self.assertIn("s",v["cd"])
+
+    def test_q_lift_keeps_target_hittable_at_the_ground_position(self):
+        self.play()
+        self.sim.units=[]
+        x,y=harbor.CENTER
+        for p,v,offset,aim,follow,damage in (
+                (self.a,self.b,(-220,0),0,"s",50),
+                (self.b,self.a,(0,155),-heroes.pi/2,"a",3)):
+            with self.subTest(pirate=p["look"]):
+                for actor in (p,v):
+                    heroes.reset(actor)
+                    actor.update(safe=0,stun_end=0,root=0)
+                self.port.move(p,(x+offset[0],y+offset[1]))
+                self.port.move(v,(x,y))
+                heroes.award(self.room,p,heroes.CAMPAIGN["levels"][1])
+                ground=hitboxes.frame(v,self.now)
+                self.sim.cast(p,"q",aim)
+                for _ in range(10):
+                    self.now+=.05
+                    self.sim.tick(.05,self.now)
+                    if v["air"]>self.now:break
+                self.assertGreater(v["air"],self.now)
+                hp=v["hp"]
+                # Place the follow-up impact near the peak of the visible lift.
+                for _ in range(7 if follow=="s" else 3):
+                    self.now+=.05
+                    self.sim.tick(.05,self.now)
+                self.sim.cast(p,follow,aim)
+                for _ in range(4):
+                    self.now+=.05
+                    self.sim.tick(.05,self.now)
+                self.assertGreater(v["air"],self.now)
+                self.assertEqual(v["hp"],hp-damage)
+                for fraction in (.1,.5,.9):
+                    at=v["air"]-v["air_duration"]*fraction
+                    self.assertEqual(hitboxes.frame(v,at),ground)
 
     def test_tempest_m2_hits_up_to_three_distinct_monsters_from_level_one(self):
         self.play()

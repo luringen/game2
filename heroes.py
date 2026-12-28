@@ -1121,7 +1121,7 @@ class Arena:
                 contacts.append((round(v["x"]),round(v["y"])))
             if not v["hp"]:continue
             if slot=="q" and combat.control(v,self.now,CC["slam"]):
-                arcana.stop(v,self.now+CC["slam"],CC["slam"])
+                arcana.stop(v,self.now+CC["slam"],CC["slam"],lift_hitbox=False)
             elif slot=="e" and combat.control(v,self.now,CC["jump"]):arcana.stop(v,self.now+CC["jump"])
             elif slot=="r":v["rift_slow"]=self.now+1.5
         if contacts:
@@ -1349,7 +1349,7 @@ class Arena:
                     continue
                 if self.api.blocks_shot(self.room,v,z["a"],0):continue
                 until=self.now+LIFT_TIME
-                v.update(air_duration=LIFT_TIME,air=max(v.get("air",0),until),root=max(v.get("root",0),until),stun_end=max(v.get("stun_end",0),until),
+                v.update(air_duration=LIFT_TIME,lift_hitbox=True,air=max(v.get("air",0),until),root=max(v.get("root",0),until),stun_end=max(v.get("stun_end",0),until),
                          rope=None,hook_until=0,dash_end=0,vortex_end=0)
         return now+1e-7<z["end"]
 

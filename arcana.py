@@ -17,10 +17,10 @@ def clamp(d,r):return min(max(0,d),r)
 def along(o,a,t):return (t[0]-o[0])*cos(a)+(t[1]-o[1])*sin(a)
 def line(o,a,d,t):return dist(t,point(o,a,clamp(along(o,a,t),d)))
 
-def stop(v,end,air=0):
+def stop(v,end,air=0,*,lift_hitbox=True):
     v.update(root=max(end,v.get("root",0)),stun_end=max(end,v.get("stun_end",0)),
              dodge=False,dash_end=0,hook_until=0,rope=None)
-    if air:v.update(air=end,air_duration=air)
+    if air:v.update(air=end,air_duration=air,lift_hitbox=lift_hitbox)
 
 def freeze(v,end):
     stop(v,end)
@@ -284,7 +284,7 @@ class Magic:
                 b["hits"].add(v["id"])
                 if not self.strike(p,v,b["damage"],a):continue
                 if k=="gale" and combat.control(v,self.now,combat.CC["gale"]):
-                    stop(v,self.now+combat.CC["gale"],combat.CC["gale"])
+                    stop(v,self.now+combat.CC["gale"],combat.CC["gale"],lift_hitbox=False)
                 if k=="venom":v["brine"]=self.now+2
                 if k=="pulse":self.displace(v,b["direction"],205)
                 if k=="tide":self.bind(p,[v],b["link"])
@@ -319,7 +319,7 @@ class Magic:
             if line(o,a,length,xy(v))<z["r"]+21:
                 z["hits"].add(v["id"])
                 if launch:
-                    stop(v,self.now+.75,.75)
+                    stop(v,self.now+.75,.75,lift_hitbox=False)
                     self.strike(p,v,20,a)
                 else:z["carried"].append(v)
         for v in z.get("carried",[]):
