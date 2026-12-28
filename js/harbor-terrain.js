@@ -64,7 +64,7 @@ function random(seed){
 function plan(layout){
   const [floor,,width,,,height,,world]=layout,S=world.scale;
   const rand=random(1343),chart=p=>p.map(x=>x/S);
-  const reach=world.island==="maelstrom",challenge=isChallenge(world.island);
+  const hero=world.island==="hero",challenge=isChallenge(world.island);
   const outer=floor[0].map(chart),woods=polygon(outer);
   const center=chart(world.objective),[cx,cy]=center;
   const bases=world.bases.map(({chest,court,side,approach},index)=>({
@@ -113,7 +113,7 @@ function plan(layout){
       }
     }
   }
-  if(!reach)for(const sx of [-1,1]){
+  if(!challenge)for(const sx of [-1,1]){
     place(4,cx+sx*276,cy+636,103,92,"isle-crags",sx<0);
     ropes.push([cx+sx*244,cy+603,101]);
   }
@@ -176,7 +176,7 @@ function plan(layout){
     }
     if(!ruin&&w>=30)reeds.push([x,y+h*.5+3,w*.83,12+rand()*6,1]);
   }
-  if(!reach)runeSites(cx,cy,(x,y,w)=>place(0,x,y,w*1.58,w*1.58,"emerald-rune",false));
+  if(!challenge)runeSites(cx,cy,(x,y,w)=>place(0,x,y,w*1.58,w*1.58,"emerald-rune",false));
   const coverEnd=objects.length,coverReeds=reeds.length;
   // Keep the chart and fallback lanterns on the same end piers as the
   // 3D ruins, including when a passage opens behind a wall.
@@ -191,7 +191,7 @@ function plan(layout){
     }else beacon(cx+sx*148,cy+sy*79+3);
     place(2,x+sx*40,y+9,44,55,"salvage",sx<0);
     lights.push([x+sx*34,y-12,31,"#ffa83d8c"]);
-    if(reach)continue;
+    if(challenge)continue;
     place(6,cx+sx*404,cy+sy*410+25,32,41,"salvage",sx>0);
     lights.push([cx+sx*408,cy+sy*410+9,21,"#ffab626a"]);
     // Outlying spits mark the bends of the open paths, never the main lane.
@@ -205,7 +205,7 @@ function plan(layout){
 
   // Hold a continuous lip along the shallow bank under the southern gate.
   for(let i=-6;i<=6;i++){
-    const x=cx+i*16,y=cy+(reach?397:589)-Math.abs(i)*3;
+    const x=cx+i*16,y=cy+(hero?478:challenge?397:589)-Math.abs(i)*3;
     place(5,x,y+15,37,29,"cursed-isle",i%2===0);
     bush(x+2,y,27,17);
   }
@@ -247,7 +247,7 @@ function plan(layout){
       tussocks.push([u,v,6+rand()*8,3+rand()*4,i%2?0:2,rand()*3]);
     }
   }
-  const scene={reach,challenge,shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,
+  const scene={hero,challenge,shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,
     center,tiles:new Map(),S,width:width/S,height:height/S};
   scene.pathsPlan=terrainPlan(scene);
   // Give the temporary chart and the permanent 2D fallback the same banks.

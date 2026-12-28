@@ -70,10 +70,10 @@ class ChallengeChecks:
         self.assertEqual(g.layout()[7]["island"],self.mode)
         self.assertEqual(server.arena_width(self.room),m.size)
         self.assertEqual(len(self.room["battle"].units),self.packs*self.pack_size)
-        self.assertEqual(len(m.camps),12)
+        self.assertEqual(len(m.camps),self.packs)
         for camp in m.camps:
             crew=[v for v in self.room["battle"].units if v["camp"] is camp]
-            self.assertEqual(len(camp["groups"]),self.packs//12)
+            self.assertEqual(len(camp["groups"]),1)
             for group in camp["groups"]:
                 self.assertEqual(group["count"],self.pack_size)
                 self.assertTrue(m.nav.route(m.center,group["center"],connected=True))
@@ -300,17 +300,32 @@ class MaelstromTests(ChallengeChecks,unittest.TestCase):
 class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
     mode="hero"
     chart=harbor.HERO_CHART
-    packs,pack_size=24,4
-    portal_positions=((660,210),(1122,660),(660,1110),(198,660))
+    packs,pack_size=20,4
+    portal_positions=((580,214),(976,580),(580,946),(184,580))
 
-    def test_pacific_lanes_with_independent_portal_geometry(self):
+    def test_middle_ground_and_all_marked_lanes(self):
         chart=self.game.chart
-        self.assertEqual(chart.size,harbor.PACIFIC.size)
-        self.assertGreater(chart.size,harbor.REACH_CHART.size)
-        self.assertEqual(chart.camps,harbor.PACIFIC.camps)
-        for new,old in zip(chart.runes,harbor.PACIFIC.runes):
-            self.assertLess(harbor.dist(chart.center,new),harbor.dist(chart.center,old))
-            self.assertTrue(any(new in road for road in chart.routes))
-            self.assertFalse(any(old in road for road in chart.routes))
-            self.assertTrue(harbor.nav.walk(*old))
-            self.assertFalse(chart.nav.walk(*old))
+        self.assertEqual(2*chart.size,harbor.PACIFIC.size+harbor.REACH_CHART.size)
+        for road in chart.routes:
+            for a,b in zip(road,road[1:]):
+                self.assertTrue(chart.nav.clear(a,b),(a,b))
+        for portal in chart.runes:
+            self.assertTrue(any(portal in road for road in chart.routes))
+        for i in range(4):
+            camps=[c for c in chart.camps if c["biome"]==i]
+            self.assertEqual(len(camps),5)
+            self.assertEqual(sum(bool(c.get("goldBonus")) for c in camps),1)
+
+    def test_neutral_crowns_offer_equal_gold_and_draw_bots(self):
+        g=self.game
+        crown=[v for v in self.room["battle"].units if v["camp"].get("goldBonus")]
+        self.assertEqual(len(crown),16)
+        for bot,v in zip(self.room["players"].values(),crown[::4]):
+            bot.update(xp=88,path=[],bot=True)
+            g.plan(bot,self.now)
+            self.assertIn(bot["path"][-1],[heroes.pos(q) for q in crown])
+            g.reward(bot,v,self.now)
+            self.balance(bot,60)
+        for bot,v in zip(self.room["players"].values(),crown[2::4]):
+            g.reward(bot,v,self.now)
+            self.balance(bot,132)

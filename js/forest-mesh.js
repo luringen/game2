@@ -86,9 +86,11 @@ function rootShade(plantings,waterlines,width,height,world){
 // the elevation transform. Rendering never needs to collect these outlines.
 export function forestMesh(layout,footprints=null){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
-  const reach=world.island==="maelstrom";
-  // The new berths reuse the vault carpentry 133 units in and 182 up the bank.
-  const dockX=reach?133:0,dockY=reach?182:0;
+  const reach=isChallenge(world.island),hero=world.island==="hero";
+  // The landing carpentry is identical on each island. Anchor its reef
+  // to the actual pier rather than resizing the cliff and the ship.
+  const [pierX,pierY]=world.cover.find(([, ,w,,kind])=>kind==="base"&&w/S>30&&w/S<=55);
+  const dockX=469-Math.round(Math.abs(pierX/S-cx)),dockY=542-Math.round(Math.abs(pierY/S-cy));
   const batches=[],foliage=[],magic=[],runeLights=[],sparks=[],glimmers=[];
   const trees=[],crystals=[],glass=[],waterlines=[],courtLamps=[];
   let seed=381,shadowEnd,solidEnd;
@@ -557,7 +559,7 @@ export function forestMesh(layout,footprints=null){
           }
           // No trees behind portal arches, corner flags or
           // camp walls. The near shore uses low grass for visibility.
-          const clear=reach?(u<184||v<257||atDock||y>cy+329):u<136||v<105||u>408&&v>399||y>cy+480||
+          const clear=reach?(u<184||v<257||atDock||y>cy+511-dockY):u<136||v<105||u>408&&v>399||y>cy+480||
             u>524&&(v<308||Math.abs(v-355)<41)||v>495&&u>144&&u<340;
           const headland=!reach&&atDock&&Math.abs(u-370)<2&&v>520;
           const side=Math.sign(x-cx);
@@ -618,13 +620,13 @@ export function forestMesh(layout,footprints=null){
     if(reach){
       // Frame the compass gates without growing palms into their sight lines.
       for(const q of [-1,1]){
-        plant(palmRidge,cx+q*93,cy-369,7,63,63,q>0);
-        plant(q<0?cascade:falls,cx+q*92,cy+417,0,66,56,q>0);
+        plant(palmRidge,cx+q*93,cy-551+dockY,7,63,63,q>0);
+        plant(q<0?cascade:falls,cx+q*92,cy+599-dockY,0,66,56,q>0);
         for(const sy of [-1,1]){
-          plant(q===sy?fanPalm:windPalm,cx+q*418,cy+sy*304+9,9,48,48,q<0);
-          plant(emerald,cx+q*291,cy+sy*201+8,.5,12,12);
+          plant(q===sy?fanPalm:windPalm,cx+q*(551-dockX),cy+sy*(486-dockY)+9,9,48,48,q<0);
+          plant(emerald,cx+q*(hero?351:291),cy+sy*(hero?314:201)+8,.5,12,12);
           plant(emerald,cx+q*194,cy+sy*115+11,8,11,11);
-          plant(heliconia,cx+q*88,cy+sy*308+9,0,23,19,q<0);
+          plant(heliconia,cx+q*88,cy+sy*(hero?399:308)+9,0,23,19,q<0);
         }
       }
     }else dressHeadlands(cx,cy,plant,waterlines);
@@ -645,7 +647,7 @@ export function forestMesh(layout,footprints=null){
     }
     tropicalBanks(rockFaces,reach?[]:banks,S,cx,cy,foliage,plant,RISE);
     if(!reach)runeSites(cx,cy,(x,y,w)=>plant(emerald,x,y,0,w,w,false));
-    if(isChallenge(world.island))for(const [a,b,c,s] of gates.poses){
+    if(reach)for(const [a,b,c,s] of gates.poses){
       const x=a/S,y=b/S;
       section(x+s*75,y-c*75,92,155,()=>{
         let j=0;

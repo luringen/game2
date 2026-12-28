@@ -150,6 +150,23 @@ export function reachArt(c,g,s,t,visible){
   }
   const [x,y]=s.center;
   if(visible(x,y,170)){
+    // Only the four neutral crews have a gilded floor seal. It goes dark
+    // with the last guard and returns with the pack, with no countdown.
+    for(const camp of world.camps){
+      if(!camp.goldBonus)continue;
+      const [u,v]=camp.center;
+      if(g.port.camps?.some(([a,b])=>u===a&&v===b))continue;
+      c.save();c.translate(u/s.S,v/s.S);c.scale(1,.82);
+      const pulse=g.calm?0:Math.sin(t*2.7+u);
+      halo(c,0,0,42,"#ffab213d");
+      c.strokeStyle="#f1bb66";c.lineWidth=.55;c.globalAlpha=.72+pulse*.11;
+      for(let j=0;j<4;j++){
+        c.rotate(Math.PI/2);
+        c.beginPath();c.arc(0,0,29,.15,1.42);c.stroke();
+        c.fillStyle="#ffe699";spark(c,0,29,1.65);
+      }
+      c.restore();
+    }
     c.save();c.translate(x,y);c.globalCompositeOperation="lighter";
     c.fillStyle="#91ffe8";
     for(let j=0;j<(g.detail?64:24);j++){

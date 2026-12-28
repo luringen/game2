@@ -166,7 +166,17 @@ export function portHud(c,h,w,height){
     }
   }
   if(!debugging&&!collisions){
-    if(big)for(const camp of world.camps)for(const {center:[x,y]} of camp.groups){
+    for(const camp of world.camps)for(const {center:[x,y]} of camp.groups){
+      if(camp.goldBonus){
+        const spent=h.port.camps?.some(([u,v])=>x===u&&y===v);
+        c.save();c.translate(x*k,y*k);c.rotate(Math.PI/4);
+        const r=big?6:2.6;
+        c.fillStyle=spent?"#364951":"#ffbd30";c.strokeStyle=spent?"#6a7a78":"#fff2a1";
+        c.lineWidth=big?1.7:1;
+        c.fillRect(-r,-r,r*2,r*2);c.strokeRect(-r,-r,r*2,r*2);
+        c.restore();continue;
+      }
+      if(!big)continue;
       c.fillStyle="#ffe4a3";c.strokeStyle="#181321";c.lineWidth=1.5;
       c.beginPath();c.arc(x*k,y*k,4,0,Math.PI*2);c.fill();c.stroke();
     }
@@ -216,6 +226,10 @@ export function portHud(c,h,w,height){
     const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
       [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else if(big)caption(c,(world.island==="maelstrom"?"3":"2")+" Melee + 2 Ranged     ·     Walk through portals",span/2,high+20,Math.min(15,span/30));
+  }else if(big){
+    const bonus=world.camps.find(camp=>camp.goldBonus)?.goldBonus;
+    const hint=bonus?"◆  Crown camps  +"+bonus+"% gold":"Walk through portals";
+    caption(c,(world.island==="maelstrom"?"3":"2")+" Melee + 2 Ranged     ·     "+hint,span/2,high+20,Math.min(15,span/32));
+  }
   c.restore();
 }

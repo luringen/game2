@@ -373,19 +373,8 @@ def challenge(chart):
     return chart
 
 
-def build_hero():
-    # Keep Pacific's land, forts and double camps. Move the four arches
-    # inland far enough for the new basalt banks and reconnect their roads.
-    chart=SimpleNamespace(**vars(PACIFIC))
-    chart.name="hero"
-    chart.runes=[offset(462*dx,450*dy) for dx,dy in PORTAL_AXES]
-    moved=dict(zip(RUNES,chart.runes))
-    chart.routes=[[moved.get(tuple(p),p) for p in road] for road in ROUTES]
-    return challenge(chart)
-
-
 REACH_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"])))
-HERO_CHART=build_hero()
+HERO_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"],hero=True)))
 ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":HERO_CHART}
 
 
@@ -554,9 +543,13 @@ class Harbor:
         xp=p["xp"]-before
         home=p["port"]==v["camp"]["biome"]
         gold,gems=stats["gold"]*RULES["mobGoldScale"],stats["gems"]
-        if not home:gold=round(gold*ECONOMY["away"])
+        # A neutral Crown pack pays every player equally, with no second
+        # invasion multiplier or random gem on top of the guaranteed bonus.
+        bonus=v["camp"].get("goldBonus",0)
+        if bonus:gold=round(gold*(100+bonus)/100)
+        elif not home:gold=round(gold*ECONOMY["away"])
         x,y=v["x"],v["y"]
-        if not home and not gems and gold and random()<.08:gems=1
+        if not bonus and not home and not gems and gold and random()<.08:gems=1
         gold,gems=self.credit(p,gold,gems,now)
         heal=recovery(p,stats,now)
         speed=p["alive"] and p["hp"]>0 and now>=p.get("pvp_until",0) and random()<.12
@@ -716,6 +709,11 @@ class Harbor:
                 bot.update(path=[],hold=True,target=None)
                 return
         units=[q for q in self.room["battle"].units if q["hp"]>0] if not self.boarded else []
+        # Healthy captains who have farmed two packs may risk the court.
+        # After clearing it, fan back out. Nearby PvP always takes priority.
+        if self.chart is HERO_CHART and units and not rivals and bot["xp"]>=88 and bot["hp"]>=heroes.cap(bot)*.7:
+            crown=[q for q in units if q["camp"].get("goldBonus")]
+            if crown:units=crown
         target=min(rivals or (enemies if self.boarded else units),key=distance,default=None)
         heading_home=not self.carried and not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
         # Let wounded bots contest nearby potions without crossing walls.

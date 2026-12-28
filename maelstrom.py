@@ -1,15 +1,15 @@
-"""Campaign 2 — Maelstrom Reach. Chart coordinates are relative to the hunt."""
+"""Gold and Hero Challenge islands. Chart coordinates are relative to the hunt."""
 from math import atan2
 
 
-def build(point, pack_respawn):
-    mid = 500
+def build(point, pack_respawn, *, hero=False):
+    mid = 580 if hero else 500
 
     def at(x, y):
         return point(mid+x, mid+y)
 
     # Traverse the shore clockwise so the renderer grows reefs out to sea.
-    coast = [(0,-405),(60,-395),(96,-378),(153,-386),(200,-376),
+    coast = HERO_COAST if hero else [(0,-405),(60,-395),(96,-378),(153,-386),(200,-376),
              (223,-358),(260,-364),(293,-353),(343,-366),(395,-366),
              (420,-353),(429,-322),(414,-275),(428,-248),(411,-205),
              (418,-158),(415,-75),(430,-47),(441,0)]
@@ -19,7 +19,7 @@ def build(point, pack_respawn):
     heals = []
     # Keep side pads in line with the berths and the other pair at the
     # mouths of the two coves. Their approach routes end on the pads.
-    side_pad, end_pad = 331, 280
+    side_pad, end_pad = (396,366) if hero else (331,280)
     runes = [at(0,-end_pad),at(side_pad,0),at(0,end_pad),at(-side_pad,0)]
 
     def wall(x,y,w,d,kind="ruin"):
@@ -48,9 +48,10 @@ def build(point, pack_respawn):
         def road(*path):
             routes.append([pt(x,y) for x,y in path])
 
-        def camp(label,kind,x,y,w,d,side=False):
-            # Three shields in a shallow arc, with two gunners in the gaps.
-            formation = [(-24,-8),(0,-14),(24,-8),(-13,13),(13,13)]
+        def camp(label,kind,x,y,w,d,side=False,*,premium=False):
+            formation = ([(-14,-10),(10,-12),(-10,12),(14,10)] if hero else
+                         [(-24,-8),(0,-14),(24,-8),(-13,13),(13,13)])
+            count = len(formation)
             spawns = [pt(x+u,y+v) for u,v in
                       ((b,a) if side else (a,b) for a,b in formation)]
             facing = atan2(0,-sx) if side else atan2(-sy,0)
@@ -60,20 +61,43 @@ def build(point, pack_respawn):
                          (.46,.36),(.21,.5),(-.34,.45),(-.5,.21))]
             camps.append(dict(id=(name+"-"+label).lower(), name=name+" "+label,
                 kind=kind, biome=i, center=center, size=point(w,d), boundary=boundary,
-                spawns=spawns, groups=[dict(center=center,count=5,facing=facing)],
-                mechanics=["swabbie"]*3+["gunner"]*2, difficulty=1,
+                spawns=spawns, groups=[dict(center=center,count=count,facing=facing)],
+                mechanics=["swabbie"]*(count-2)+["gunner"]*2, difficulty=1,
                 aggro=335, leash=400, reset=495, respawn=pack_respawn, loot=["xp","coins"]))
+            if premium:
+                camps[-1]["goldBonus"]=50
 
-        ports.append(pt(331,296))
+        # Move the whole berth, keeping the ship, vault and landing aligned.
+        dx,dy = (66,91) if hero else (0,0)
+        ports.append(pt(331+dx,296+dy))
         parapet = []
         # Preserve the berth's relative measurements, including the near sill.
         for x,y,w,d in ((413,306,19,80),(386,366,66,17),(336,360,36,17),(404,353,25,26)):
+            x,y=x+dx,y+dy
             wall(sx*x,sy*y,w,d,"base")
             parapet.append((*pt(x,y),point(w,0)[0]))
-        vault = (379,348) if sy<0 else (381,334)
-        bases.append(dict(name=name+" Watch",color=color,chest=pt(*vault),court=pt(347,304),
+        vault = (379+dx,348+dy) if sy<0 else (381+dx,334+dy)
+        bases.append(dict(name=name+" Watch",color=color,chest=pt(*vault),court=pt(347+dx,304+dy),
                           walls=parapet,side=-sx,approach=-sy))
         wall(sx*vault[0],sy*vault[1],25,17,None)
+        if hero:
+            # Two safe opening choices, a fork in the lane, a shared flank
+            # near each side portal and an equally valuable pack per corner
+            # of the central court. Keep both stair approaches clear.
+            camp("Watch","small",195,397,176,112)
+            camp("Shoal","elite",417,174,108,151,True)
+            camp("Crossing","small",226,222,117,78)
+            camp("Narrows","elite",291,61,83,84,True)
+            camp("Crown","boss",98,61,96,80,premium=True)
+            for x,y,w,d,kind in HERO_COVER:
+                wall(sx*x,sy*y,w,d,kind)
+            gates.extend([(pt(295,400),pt(332,327)),(pt(332,327),pt(496,306))])
+            heals.extend(pt(x,y) for x,y in ((130,329),(325,142),(145,208),(43,101)))
+            for path in HERO_LANES:
+                road(*path)
+            if sx>0:
+                road((0,end_pad),(0,295),(0,156),(0,0))
+            continue
         # North/south coves, side pockets and four parties inside the crater.
         camp("Watch","small",168,290 if sy<0 else 280,148,100)
         camp("Shoal","elite",328,126 if sy<0 else 109,92,102,True)
@@ -99,6 +123,38 @@ def build(point, pack_respawn):
         road((98,60),(37,57),(0,0))
         if sx>0:
             road((0,end_pad),(0,223),(0,156),(0,0))
-    return dict(name="maelstrom",size=point(mid*2,mid*2)[0],center=at(0,0),rim=rim,
+    return dict(name="hero" if hero else "maelstrom",size=point(mid*2,mid*2)[0],center=at(0,0),rim=rim,
                 ports=ports,bases=bases,walls=walls,cover=cover,cliffs=cliffs,arena=court,
                 camps=camps,gates=gates,routes=routes,heals=heals,runes=runes)
+
+
+# Only the outside lanes expand. The arena, steps, weapon ranges, creature
+# sizes and clearances between the masonry use the normal world scale.
+HERO_COAST = [(0,-482),(65,-474),(106,-457),(156,-473),(236,-468),
+              (275,-456),(313,-440),(345,-447),(382,-457),(459,-457),
+              (481,-440),(486,-403),(479,-359),(495,-316),(479,-280),
+              (497,-232),(493,-147),(477,-103),(489,-61),(503,0)]
+
+HERO_COVER = [
+    (205,458,136,20,"ruin"),(117,448,46,39,"rock"),(284,444,42,37,"grove"),
+    (295,415,23,54,"ruin"),(76,401,25,71,"ruin"),(73,452,38,38,"rock"),
+    (332,327,44,40,"grove"),(366,334,30,27,"rock"),
+    (425,275,71,20,"ruin"),(467,274,34,37,"rock"),(477,187,21,121,"ruin"),
+    (459,96,42,34,"rock"),(412,92,60,18,"ruin"),
+    # Stagger the short walls to leave two turns around each flank camp.
+    (347,208,22,72,"ruin"),(342,101,30,36,"grove"),
+    (230,293,72,18,"ruin"),(130,271,39,35,"grove"),(71,280,31,34,"rock"),
+    (211,43,51,92,"cliff"),(187,103,54,54,"cliff"),
+    (149,134,54,53,"cliff"),(97,156,78,43,"cliff"),
+    (213,86,33,40,"grove"),(159,151,35,29,"rock")
+]
+
+HERO_LANES = [
+    [(397,387),(322,368),(297,344),(197,343),(115,332),(50,319),(0,276)],
+    [(397,387),(420,321),(387,320),(370,296),(379,239),(417,174)],
+    [(297,344),(290,278),(370,296)],
+    [(290,278),(298,197),(287,128),(291,61),(291,0),(396,0)],
+    [(287,128),(365,137),(417,174)],
+    [(197,339),(195,397)],[(298,197),(226,222),(150,212),(0,231)],
+    [(0,108),(98,61)],[(0,108),(0,0)]
+]

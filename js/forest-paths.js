@@ -33,7 +33,7 @@ export const palmCamps=new Set(["bilge-rats","salt-dogs"]);
 export const sandCamps=new Set(["violet-mutiny","red-knives"]);
 export const grassCamps=new Set(["black-sails","emerald-guard","blue-marauders"]);
 
-export function terrainPlan({reach,center:[cx,cy],bases,camps,runes,footings}){
+export function terrainPlan({challenge,hero,center:[cx,cy],bases,camps,runes,footings}){
   const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),roots=new Path2D();
   const sand=new Path2D(),grass=new Path2D(),shortGrass=new Path2D();
   for(const [x,y,a,b,kind] of footings){
@@ -43,7 +43,7 @@ export function terrainPlan({reach,center:[cx,cy],bases,camps,runes,footings}){
     pool(roots,x+4*lean,y+2,a*.54+skirt,b*.52+skirt,.17*lean);
     if(kind==="grove"||kind==="rock")pool(moss,x-5*lean,y+4,a*.59+24,b*.55+19,-.32*lean);
   }
-  if(reach){
+  if(challenge){
     // Wide stone promenade around the crater. Grass only fills the eight
     // outer bays. Keep the four inner parties on the dark slate compass.
     for(const [x,y,w,h] of camps){
@@ -58,6 +58,14 @@ export function terrainPlan({reach,center:[cx,cy],bases,camps,runes,footings}){
     for(const {court:[x,y]} of bases)pool(road,x,y,102,86);
     for(const [x,y] of runes)pool(road,x,y,67,61);
     for(const sx of [-1,1])for(const sy of [-1,1]){
+      if(hero){
+        bank(road,cx,cy,sx,sy,[[0,282,58],[112,316,37],[203,338,34],[284,335,35],[338,371,45],[413,392,61]]);
+        bank(road,cx,cy,sx,sy,[[399,369,46],[380,301,43],[296,282,34],[292,190,38],[291,120,31],[291,0,50]]);
+        bank(road,cx,cy,sx,sy,[[397,0,45],[326,0,35],[267,0,34]]);
+        bank(road,cx,cy,sx,sy,[[0,130,48],[0,235,66],[0,310,48],[0,384,39]]);
+        bank(moss,cx,cy,sx,sy,[[253,117,18],[275,148,19],[349,179,26]]);
+        continue;
+      }
       bank(road,cx,cy,sx,sy,[[0,223,56],[88,218,49],[185,212,37],[247,246,29],[324,289,57]]);
       bank(road,cx,cy,sx,sy,[[284,0,53],[279,69,34],[247,136,36],[224,186,29],[231,227,35]]);
       bank(road,cx,cy,sx,sy,[[0,142,40],[0,226,64],[0,315,38]]);
