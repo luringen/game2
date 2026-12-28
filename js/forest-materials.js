@@ -241,6 +241,30 @@ vec3 skyKey(Surface m,vec3 v,float sun){
   return light*m.ao;
 }
 
+// The cloud shadow in Maelstrom Reach ends on the rocky rim. Chart XY
+// follows the stairs and terraces independently of camera position and zoom.
+float reachSun(vec2 ground){
+  vec2 q=abs(ground-court.xy)/court.z;
+  vec2 rim=max(q-vec2(86.,60.),0.)/vec2(105.,68.);
+  return smoothstep(1.,2.2,dot(rim,rim));
+}
+
+// Extra sky irradiance on exposed surfaces. Keep contact shadows and the
+// local colour of lanterns, portal light, spell flashes and emission.
+vec3 reachSky(Surface m,vec3 sky,float daylight,float grassCover,float basalt){
+  vec3 gain;
+  if(kind==25){
+    gain=mix(vec3(.57,1.42,3.04),vec3(.45,1.66,1.37),grassCover);
+  }else{
+    float leaf=smoothstep(.002,.047,m.color.g-max(m.color.r,m.color.b));
+    vec3 fill=mix(vec3(.51,.68,.94),vec3(.68,1.04,.71),leaf);
+    gain=mix(fill,vec3(.82,1.22,2.35),basalt);
+    gain=mix(gain,vec3(.82,.66,.37),m.metal);
+  }
+  float bounce=(.08+.13*max(0.,m.n.z))*(1.-m.metal);
+  return sky*gain*(.88+.12*daylight)+m.color*m.ao*bounce;
+}
+
 // The contact map includes offshore rows beyond the playable ground.
 vec2 rootContact(vec2 ground){
   return texture(roots,ground/(court.z*vec2(textureSize(roots,0)))).rg;
@@ -263,6 +287,17 @@ vec4 surf(float contact){
   // the real contours of rocks and hulls in chart units, even on terraces.
   vec3 sea=mix(vec3(.0003,.0036,.0042),vec3(.0006,.012,.014),smoothstep(.12,.48,peak));
   sea+=decodeSRGB(waves*.61+chop*.39)*vec3(.054,.087,.088);
+  vec2 chart=q-court.xy/court.z;
+  if(maelstrom){
+    // Windward crests catch the open sky between the northern ships.
+    // The breakers and amber reflections are added separately below.
+    sea*=vec3(.84,1.65,3.8);
+    float crest=smoothstep(.15,.55,peak+.16*offset.y);
+    vec2 gap=(chart-vec2(offset.x*10.,-515.))/vec2(95.,99.);
+    float silver=max(0.,1.-dot(gap,gap));
+    sea+=vec3(.01,.064,.13)*crest*crest;
+    sea+=silver*silver*(vec3(.001,.022,.064)+vec3(.58,.91,1.15)*crest*crest*crest);
+  }
   if(contact>.015){
     float distanceToReef=(1.-contact)*(255./8.);
     float surge=sin(time*1.14+q.x*.26+q.y*.31+1.9*peak);
@@ -292,11 +327,11 @@ vec4 surf(float contact){
   }
   // Fragment the sky streaks and lantern reflections with the same moving
   // normals as the surface. The warm glints stay in world space.
-  vec2 chart=q-court.xy/court.z;
   float facet=.76*waves.g+.46*chop.g+.22*offset.y;
   float glint=smoothstep(.235,.455,facet);
   float shift=offset.x*6.+sin(q.y*2.3+time)*1.5;
-  vec2 beam=(abs(chart)-vec2(606.+shift,554.))/vec2(23.,68.);
+  vec2 berth=maelstrom?vec2(392.,417.):vec2(606.,554.);
+  vec2 beam=(abs(chart)-vec2(berth.x+shift,berth.y))/vec2(23.,68.);
   float sky=max(0.,1.-dot(beam,beam));
   sea+=vec3(1.63,.74,.18)*sky*sky*(.001+glint*glint*glint*glint);
   if(glint>0.&&contact>.015){
@@ -318,7 +353,7 @@ void main(){
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 normal=normalize(N),color=base;
   vec3 local=pos-vec3(0.,rise*footing,footing);
-  float ao=1.,rough=.72,metal=0.,lampGain=1.,basaltMask=0.;
+  float ao=1.,rough=.72,metal=0.,lampGain=1.,basaltMask=0.,grassCover=0.;
   vec3 emit=vec3(0.);
   if(kind==${gate.water}){
     outColor=finishPBR(gateWater(uv,tideState.x,tideState.y));
@@ -495,7 +530,7 @@ void main(){
       outColor=surf(rootContact(uv*(2.*extent.xy)).g);
       return;
     }
-    stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
+    stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain,grassCover);
     if(maelstrom&&pos.z<-.5){
       vec2 p=(pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z;
       float radius=length(p*vec2(1.,1.24));
@@ -822,6 +857,11 @@ void main(){
   else if((kind>=33&&kind<=38)||(kind>=46&&kind<=49)||isShoreFern(kind))
     daylight=.35+.65*daylight;
   vec3 light=skyKey(m,eye,daylight);
+  if(maelstrom){
+    float sun=reachSun(ground);
+    light+=sun*reachSky(m,light,daylight,grassCover,basaltMask);
+    lampGain*=1.+.18*sun;
+  }
   light+=nearby(m,eye,ao,3.55)*vec3(1.12,1.04,.68)*lampGain*(.53+.47*ao);
   if(flash[0].w>.5)light+=any(lessThan(flashHeight,vec4(0.)))||pos.z<-.5?
     courtFlash(m,eye):shotLight(m,eye,pos.xy);

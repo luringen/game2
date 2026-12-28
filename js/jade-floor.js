@@ -69,7 +69,7 @@ void scatterBed(float layer,vec2 p,vec2 dx,vec2 dy,float strength,vec3 tint,
 }
 
 void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float rough,
-                inout float metal,inout float ao,inout vec3 emit,out float lampGain){
+                inout float metal,inout float ao,inout vec3 emit,out float lampGain,out float grassCover){
   // Use projected ground coordinates so the compass, its emission and
   // all combat marks stay coincident across the change in elevation.
   vec2 bed=pos.xy-vec2(0.,rise*pos.z);
@@ -84,6 +84,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
   vec2 slope=vec2(0.);
   float apron=1.-smoothstep(174.,199.,r+mottling*28.);
   float quay=0.;
+  grassCover=0.;
   // Keep the gradients valid at the edge of each branch.
   vec2 dx=dFdx(chart),dy=dFdy(chart);
   if(apron<1.){
@@ -193,6 +194,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
       occlusion=mix(cavity,occlusion,built);
     }
     float portal=1.-smoothstep(.16,.42,zone.b);
+    grassCover=(1.-built)*(1.-portal)*(1.-apron);
     albedo=mix(rock*shade,ground.rgb,portal);
     slope=(material.rg-128./255.)*.86;
     rough=clamp(material.b+.048,.71,.99);
@@ -209,6 +211,7 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
       vec4 slab=textureGrad(coast,vec3(pad,flagsID),tx,ty);
       float weight=1.-smoothstep(68.,100.,dist+mottling*25.);
       quay=weight;
+      grassCover*=1.-weight;
       float damp=smoothstep(.33,.86,drift.a*.8+fine.a*.31);
       float stone=dot(flag,vec3(.36,.52,.12));
       vec3 cap=vec3(.97,.982,.951)*(.69*stone+.052)*shade;

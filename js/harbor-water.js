@@ -26,7 +26,7 @@ let ripples;
 export function outerTide(c,s,t,l,u,w,h,visible,relief=false){
   // WebGL covers the chart with the painted sea and animated wakes.
   // Leave just a matching deep-water underlay outside the chart bounds.
-  c.fillStyle="#011115";c.fillRect(l,u,w,h);
+  c.fillStyle=s.reach?"#011a34":"#011115";c.fillRect(l,u,w,h);
   if(relief)return;
   if(l>132&&u>132&&l+w<s.width-132&&u+h<s.height-132)return;
   ripples??=wavelet();
