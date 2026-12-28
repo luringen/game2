@@ -15,7 +15,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+(profile.asset??hero)+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.rogue||profile.casting||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.shadow||profile.rogue||profile.casting||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -43,7 +43,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
   if(skeleton?.clips?.Dead||profile.pistol){
-    const look={key:({tempest:"jarl",ghoststep:"rift"})[hero]??hero};
+    const look={key:({shadowform:"king",tempest:"jarl",ghoststep:"rift"})[hero]??hero};
     const pose={look,fallen:true,angle:0,hero:{buff:[0,0,0,0]}};
     const scene={fighters:[],marks:[{type:"fall",pose,look,at:0,angle:0,x:0,y:0}]};
     const ctx={save(){},restore(){},translate(){},rotate(){},fillRect(){}};
@@ -66,7 +66,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   // Equal travel must advance the same phase, including through turns.
   for(const fps of [30,60,144]){
     for(const zoom of [.8,1]){
-      const runner=()=>({look:{key:({tempest:"jarl",ghoststep:"rift"})[hero]||hero},angle:0,x:0,y:0});
+      const runner=()=>({look:{key:({shadowform:"king",tempest:"jarl",ghoststep:"rift"})[hero]||hero},angle:0,x:0,y:0});
       const lateral=runner(),turning=runner();
       function advance(f,angle,i){
         const prev=f.stride||0;
@@ -83,6 +83,26 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(step>0&&Math.abs(step-ref)<1e-8,hero+" directional stride");
       }
     }
+  }
+  if(profile.mage){
+    const water=hero==="siren";
+    const grip=skeleton.grip;
+    for(let n=0;n<180;n++){
+      const t=n/60;
+      const f={gait:1,runWeight:1,stride:t*8,firedAt:.22,galeAt:.76,fallAt:1,beamAt:1.75,
+        vortexAt:.3,shadeAt:.9,hero:water&&t>=1.75?{wrath:3.4-t}:{}};
+      const {pose,tip}=move(f,t,2*t);
+      assert.ok(pose.every(Number.isFinite));
+      assert.ok(Number.isFinite(tip.x+tip.y));
+      if(water){
+        const weapon=joints*16;
+        assert.ok(dist(point(pose,index("LeftHand"),grip),point(pose,weapon,grip))<1e-5);
+        assert.ok(Math.abs(dist(point(pose,weapon,[0,0,-1]),point(pose,weapon,[0,0,1]))-2)<1e-5);
+        assert.ok(Number.isFinite(tip.orb.x+tip.orb.y));
+      }
+    }
+    console.log(hero,"OK");
+    continue;
   }
   if(profile.rogue){
     assert.equal(joints,88);
@@ -286,7 +306,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   for(const fps of [30,60,144]){
-    const key=({tempest:"jarl",ghoststep:"rift"})[hero]||hero;
+    const key=({shadowform:"king",tempest:"jarl",ghoststep:"rift"})[hero]||hero;
     const f={angle:1.1,x:0,y:0,look:{key},hero:{storm:0}};
     let time=0;
     function travel(seconds,speed,direction=0){

@@ -100,7 +100,7 @@ export function sampleRemote(f,p,now,reset){
   // of restarting the movement clock whenever a packet arrives early.
   // Absorb arrival jitter in the remote presentation clock only. The local
   // predicted player, dash correction and collision solver bypass this.
-  const storm=f.hero?.harbor&&f.look?.key==="jarl"&&!f.isPlayer;
+  const storm=f.hero?.harbor&&(f.look?.key==="jarl"||f.look?.key==="siren")&&!f.isPlayer;
   if(storm)f.packetJitter=(f.packetJitter||0)*.86+.14*Math.min(.04,Math.abs(gap-TICK));
   const reserve=.016+(storm?Math.min(.022,1.4*f.packetJitter):0);
   const s=f.segment??={x:f.x,y:f.y,age:-reserve,queue:[]};

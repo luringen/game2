@@ -9,11 +9,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import heroes, harbor, server
+import combat, heroes, harbor, server
 
 DT = .05
 COMBOS = {
-    "jarl": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
+    "jarl": "esqr", "siren": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
     "rift": "eqsra", "rogue": "esrq"
 }
 
@@ -112,7 +112,7 @@ def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
             if i%2:
                 for s in attacks or COMBOS[key]:
                     if s=="e" and key=="rogue" and p.get("double"):continue
-                    slot = "thunder" if key=="jarl" and s=="e" else s
+                    slot = "thunder" if key in combat.STORM_MAGES and s=="e" else s
                     if not heroes.rank(p,slot) or p["cd"].get(slot,0)>now or (once and s in fired):continue
                     view=(x-900,y-600,x+900,y+600,target["x"],target["y"],1)
                     sim.cast(p,slot,aim,dist,fire_view=view)
@@ -197,7 +197,7 @@ def duel(left,right,spacing,level,style="even",gap=0):
                     continue
                 for s in COMBOS[key]:
                     if s=="e" and key=="rogue" and p.get("double"):continue
-                    slot="thunder" if key=="jarl" and s=="e" else s
+                    slot="thunder" if key in combat.STORM_MAGES and s=="e" else s
                     if not heroes.rank(p,slot) or p["cd"].get(slot,0)>now:continue
                     reach=heroes.spec(p,slot)[2]
                     if reach and d>reach+20:continue

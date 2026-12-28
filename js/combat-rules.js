@@ -1,6 +1,7 @@
 // Python and the browser read the same JSON. Slot = [power by rank, cooldown in seconds, reach].
 // Power is per projectile, slash or tick.
 export const combat = {
+  "variants":{"siren":"jarl"},
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},
@@ -43,3 +44,9 @@ export const combat = {
       "q":[[25,25,25,25],[5.5,5.2,4.9,4.6],670],"e":[[15,16,17,18],[9,8.6,8.2,7.8],350],"r":[[5,5,5],[38,35,32],960]}
   }
 };
+
+// Gameplay tables are shared by reference. Events and art keep the actor ID.
+for(const [hero,base] of Object.entries(combat.variants)){
+  for(const table of [combat.profiles,combat.kits,combat.order])table[hero]=table[base];
+}
+export const stormMage=key=>(combat.variants[key]??key)==="jarl";

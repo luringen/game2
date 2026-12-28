@@ -6,7 +6,7 @@ Use python server.py --local for loopback multiplayer with local accounts.
 import asyncio
 import gzip
 from functools import lru_cache
-import heroes, harbor
+import heroes, harbor, combat
 from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VAULT,
                          CABIN_COVER, DECK_COVER, DECK_NO_HOOK)
 import sys
@@ -29,11 +29,11 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 53
+HERO_PROTOCOL = 54
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","king","rogue")
+LOOKS = ("jarl","rift","wick","ember","king","rogue","siren")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1592,7 +1592,7 @@ def save_moment(room,now,event=None):
             bits=sum(1<<i for i,v in enumerate((p["dodge"],p["knife"],False,  # Reserved replay bit.
                 p.get("gold"),p["safe"]>now,p.get("active",0)>now,p.get("drain_end",0)>now)) if v)
             # Bits 7–8 store Tempest's form. Older recordings decode as white.
-            if p["look"]=="jarl":bits|=(p.get("tempest_form",1)-1)<<7
+            if p["look"] in combat.STORM_MAGES:bits|=(p.get("tempest_form",1)-1)<<7
             actors[pid]=[round(p["x"]),round(p["y"]),round(p["a"],3),p["hp"],p["level"],
                          p.get("armed") or "pistol",bits,p.get("rope"),round(max(0,p["wall_end"]-now),2),p["deaths"]]
             if room["phase"]=="chase":
@@ -1695,7 +1695,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if not victim["alive"] or heroes.shadowstep(victim,combat_time(room)):return
     if heroes.active(victim,"astra",combat_time(room)):return
     if knife and heroes.active(victim,"echo",combat_time(room)):return
-    if heroes.active(victim,"jarl",combat_time(room)):amount=max(1,round(amount*.65))
+    if victim.get("look") in combat.STORM_MAGES and heroes.active(victim,victim["look"],combat_time(room)):amount=max(1,round(amount*.65))
     if amount>0 and victim.get("blood_end",0)>combat_time(room):amount=max(1,round(amount*.8))
     now=combat_time(room)
     before=victim["hp"]
@@ -2518,7 +2518,7 @@ def tick_bots(room, dt, now):
                 if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"]):continue
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
-                if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
+                if slot=="thunder" and (bot["look"] not in combat.STORM_MAGES or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
                 if slot=="q" and bot["look"]!="king" and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="rogue" and bot.get("double"):continue

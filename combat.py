@@ -3,7 +3,11 @@ import json
 from pathlib import Path
 
 RULES = json.loads(Path(__file__).with_name("js").joinpath("combat-rules.js")
-                   .read_text(encoding="utf-8-sig").split("export const combat =",1)[1].strip().rstrip(";"))
+                   .read_text(encoding="utf-8-sig").split("export const combat =",1)[1].split(";",1)[0].strip())
+for variant, base in RULES["variants"].items():
+    for table in ("profiles","kits","order"):
+        RULES[table][variant] = RULES[table][base]
+STORM_MAGES = frozenset({"jarl"} | {key for key, base in RULES["variants"].items() if base=="jarl"})
 KITS = RULES["kits"]
 SHOTS = RULES["shots"]
 CC = RULES["control"]

@@ -1,3 +1,4 @@
+import {tidalFocus} from "./water-magic.js";
 import {captainLight,bindActorLights} from "./captain-light.js";
 import {preparePack} from "./satchel-pass.js";
 import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
@@ -129,6 +130,12 @@ void main(){
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
+  if(storm.y==8.){
+    float sea=smoothstep(.04,.31,base.b-base.r)*smoothstep(.10,.51,base.g);
+    float crest=sea*(.18+.09*sin(storm.x*3.1+rest.z*9.)+.36*light.y);
+    lit+=vec3(.035,.57,.99)*crest*(.48+rim);
+    lit+=vec3(.04,.18,.25)*rim*rim;
+  }
   if(storm.y==7.){
     float t=storm.x;
     float w=sin(9.*rest.x+4.*sin(7.*rest.y+2.*t)+13.*rest.z-5.*t);
@@ -432,7 +439,8 @@ export async function makeCaptain(hero,game){
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
-  const large=profile.warlord||profile.rogue;
+  const large=profile.warlord||profile.rogue||profile.mage;
+  const dark=profile.pistol||profile.shadow;
   const program=await linkAsync(gl,vertex(large,profile.casting),fragment(profile.casting,profile.warlord));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
@@ -444,14 +452,19 @@ export async function makeCaptain(hero,game){
   }
   const pass=portraitPass(gl,canvas.width,program,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
-  const mist=profile.pistol?shadowFlames(gl):null;
-  const orb=profile.pistol?makeMatterOrb(gl):null;
+  const mist=dark?shadowFlames(gl):null;
+  const orb=dark?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   const taps=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  const maps=new Map();
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
-    const textures=await Promise.all(files.map(async file=>{
+    const textures=await Promise.all(files.map(file=>{
+      if(!maps.has(file))maps.set(file,upload(file));
+      return maps.get(file);
+    }));
+    async function upload(file){
       let img;
       if(game.previewWorker){
         const response=await fetch(asset(file));
@@ -466,7 +479,7 @@ export async function makeCaptain(hero,game){
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,taps);
       return texture;
-    }));
+    }
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
     const index=bytes(part.indices),vertices=bytes(part.vertices);
     if(part.name==="ghoststep-weapon")shapeHammer(vertices);
@@ -489,7 +502,7 @@ export async function makeCaptain(hero,game){
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
-  if(hero==="tempest"||profile.pistol){
+  if(hero==="tempest"||dark){
     gl.uniform2f(gl.getUniformLocation(program,"stormHands"),keys.indexOf("LeftHand"),keys.indexOf("RightHand"));
   }
   const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
@@ -497,7 +510,7 @@ export async function makeCaptain(hero,game){
   const ink=gl.getUniformLocation(program,"inkCharge");
   const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
   const shadowform=gl.getUniformLocation(program,"shadowform");
-  const surge=profile.pistol?gl.getUniformLocation(program,"surge"):null;
+  const surge=dark?gl.getUniformLocation(program,"surge"):null;
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
   const veil=profile.rogue&&gl.getUniformLocation(program,"veil");
@@ -512,7 +525,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){
@@ -548,8 +561,8 @@ export async function makeCaptain(hero,game){
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
-    const black=profile.pistol&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
-    const depth=f.trialDepth||(profile.pistol?submersion(f,t):0);
+    const black=dark&&(f.hero?.stepLeft>0||f.hero?.diveLeft>0);
+    const depth=f.trialDepth||(dark?submersion(f,t):0);
     const drop=depth*(2.35+hover);
     // Only the static practice dummies can skip a skinning pass. The
     // live hand sockets, hit reactions, effects and camera stay frame-rate
@@ -592,11 +605,11 @@ export async function makeCaptain(hero,game){
         motion.ink=inkGlow(f,t);
         gl.uniform1f(ink,motion.ink);
       }
-      if(profile.pistol){
+      if(dark){
         gl.uniform1f(shadowform,glide);
         gl.uniform1f(surge,tip.cast);
       }
-      if(profile.pistol)gl.uniform1i(phased,black?1:0);
+      if(dark)gl.uniform1i(phased,black?1:0);
       gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
@@ -662,13 +675,14 @@ export async function makeCaptain(hero,game){
     }
     if(lantern)soulFire(c,motion,f,false,game.calm);
     const armed=hero==="ghoststep"&&!f.unarmed;
-    if(profile.pistol){
+    if(dark){
       if(black)shadowPool(c,f,t,depth,false);
       else if(!f.fallen)sparks(c,tip,game.calm?0:t,glide,lift,!!f.previewRim);
     }
     const half=78/zoom;
     c.drawImage(model,-half,-8-half,2*half,2*half);
     if(black)shadowPool(c,f,t,depth,true);
+    if(profile.water&&!f.unarmed&&!f.fallen)tidalFocus(c,tip,game.calm?0:t,power,game.calm);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     c.restore();

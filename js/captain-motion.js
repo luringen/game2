@@ -1,4 +1,5 @@
 import {combat} from "./combat-rules.js";
+import {mageRig} from "./mage-motion.js";
 import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
@@ -75,6 +76,8 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
+  siren:{locomotion:"ground",mage:true,water:true},
+  shadowform:{locomotion:"ground",mage:true,shadow:true},
   rogue:{locomotion:"rogue",rogue:true},
   king:{locomotion:"ground",pistol:true,asset:"dreadbeard"},
   corsair:{locomotion:"ground",rifle:true},
@@ -207,6 +210,7 @@ export function shadowGlide(f,t){
 export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
+  if(profile.mage)return mageRig(anchors,skeleton,shadowGlide);
   if(profile.casting)return sentinelRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);
   if(profile.warlord)return titanRig(anchors,skeleton,profile.dualBlades);

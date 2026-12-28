@@ -1,7 +1,7 @@
 import {detail,slots,shiftLocked} from "./build.js";
-import {combat} from "./combat-rules.js";
+import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
-import {kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -84,6 +84,7 @@ const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
+  if(r.look.key==="siren"&&sirenPortrait.naturalWidth)return sirenPortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
   if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
@@ -167,7 +168,7 @@ export function abilities(h){
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
-    const thunder=i===1&&f.look.key==="jarl";
+    const thunder=i===1&&stormMage(f.look.key);
     const cd=Math.max(0,((thunder?state?.thunder:state?.cds[i+1])||0)-elapsed), key="QER"[i];
     const max=delay||1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
@@ -242,13 +243,16 @@ function label(c,value,x,y,n,color="#fff6e2",width=500){
 const skillRows=["ember","rift","jarl","wick","king","rogue"];
 const sheet=new Image();
 sheet.src=new URL("../img/hud/abilities.png",import.meta.url);
-export const skillSheetReady=sheet.decode().catch(()=>{});
+const waterSheet=new Image();
+waterSheet.src=new URL("../img/hud/siren.png",import.meta.url);
+export const skillSheetReady=Promise.allSettled([sheet.decode(),waterSheet.decode()]);
 export function paintedSkill(c,hero,i,x,y,size){
-  const row=skillRows.indexOf(hero);
-  if(row<0||i<0||i>=5||!sheet.naturalWidth||!sheet.complete)return false;
-  const w=sheet.naturalWidth/5,h=sheet.naturalHeight/skillRows.length;
+  const water=hero==="siren",image=water?waterSheet:sheet;
+  const row=water?0:skillRows.indexOf(hero);
+  if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
+  const w=image.naturalWidth/5,h=image.naturalHeight/(water?1:skillRows.length);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
-  c.drawImage(sheet,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
+  c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
   return true;
 }
 const medallions=new Map();

@@ -27,12 +27,14 @@ STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,pro
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
+KITS["siren"] = KITS["jarl"]
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 for key,kit in combat.KITS.items():
     KITS[key]=(kit["hp"],KITS[key][1],kit["e"][1][0])
 M2_COOLDOWN = combat.stats("jarl","s")[1]
 CAGE_RADIUS, CAGE_HEIGHT = 360, 232  # Horizontal radius and vertical half-span on the floor
 CAGE_DURATION, CAGE_INTERVAL = 5, 1
+BEAM_CASTERS = combat.STORM_MAGES | {"ember"}
 BEAM_CHARGE, BEAM_DURATION = .4, 2.4
 BEAM_RANGE, BEAM_RADIUS = combat.stats("jarl","r")[2], 19
 BEAM_DAMAGE, BEAM_INTERVAL = combat.stats("jarl","r")[0], combat.RULES["beamInterval"]
@@ -110,7 +112,7 @@ def reset(p, practice=False):
     p.update(scope_end=0,rounds=0)
     key=p["look"]
     p.pop("blue_heal_at",None)
-    if key=="jarl":p["tempest_form"]=TEMPEST_WHITE
+    if key in combat.STORM_MAGES:p["tempest_form"]=TEMPEST_WHITE
     else:p.pop("tempest_form",None)
     p["timeline"]=deque() if key=="tick" else None
     if practice:p.update(training_streak=0,training_combo=0,training_until=0,drain_credit=0)
@@ -132,10 +134,10 @@ def rank(p,slot):
     if p["look"] in combat.KITS:
         if p.get("learning") and slot in ("hook","move"):
             return int(p["level"]>=combat.RULES["shiftLevel"])
-        if p["look"]=="jarl" and slot=="e":return 0  # cast only through thunder
+        if p["look"] in combat.STORM_MAGES and slot=="e":return 0  # cast only through thunder
         if slot in combat.GATES or slot=="thunder":return combat.rank(p,slot)
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
-    if slot in ("q","r") and p["look"]=="jarl":return 1
+    if slot in ("q","r") and p["look"] in combat.STORM_MAGES:return 1
     return int(slot not in ("q","e","r") or p["look"] in ACTIVE_KITS)
 
 BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
@@ -187,7 +189,7 @@ def scoped(p,now):
     return p.get("look")=="corsair" and p.get("scope_end",0)>now and p.get("rounds",0)>0
 
 def channeling(p,now):
-    return p.get("look") in ("jarl","ember") and p.get("wrath_end",0)>now+1e-6
+    return p.get("look") in BEAM_CASTERS and p.get("wrath_end",0)>now+1e-6
 
 def disoriented(p,now):
     return "disorient" in p and now+1e-8<p["disorient"]["start"]+DISORIENT_DURATION
@@ -236,7 +238,7 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
-    if p["look"]=="jarl":
+    if p["look"] in combat.STORM_MAGES:
         darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
     if p["look"]=="king":
         darkness=dict(shade=left(p["shade_end"]))
@@ -259,7 +261,7 @@ def public(p,now):
             darkness["ink"]=[round(min(2,now-ink[0]),3),round(now-ink[1],3)]
     return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=spec(p,"s")[1],**scope,**beam,
                 ranks=p["ranks"],points=combat.points(p),arena=bool(p.get("harbor") and not p.get("learning")),learning=p["learning"],
-                skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"thunder" if p["look"]=="jarl" else "e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
+                skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"thunder" if p["look"] in combat.STORM_MAGES else "e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 recovery=left(p.get("recover_at",0)),move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
                 flight=left(p.get("flight_end",0)),dashMax=dash_cd(p["level"],p["look"]),cds=cds,vortex=in_vortex(p,now),
                 buff=[left(p["barrage"]),left(p["air"])*.75/p.get("air_duration",.75),left(p["shadow"]),left(p["dance"])],
@@ -600,7 +602,7 @@ class Arena:
             self.zones.append(dict(p=p,slot="undertow",x=p["x"],y=p["y"],a=a,r=UNDERTOW["width"]/2,
                                    lanes=(1<<WAVE_LANES)-1,at=now,end=now+duration,hits=set(),
                                    damage=spec(p,"q")[0],start=now,step=0))
-            self.emit("gather",id=p["id"],look="king")
+            self.emit("gather",id=p["id"],look="king",slot=slot)
         elif slot=="r":
             p.pop("primary_burst",None)
             p.update(shade_end=now+SHADE["duration"],a=a,salvo=dict(start=now,aim=a,index=0))
@@ -610,7 +612,7 @@ class Arena:
             zone=dict(p=p,slot="blackVortex",x=point[0],y=point[1],r=VORTEX_RADIUS,end=now+1)
             self.zones.append(zone)
             self.black_vortex(zone)
-            self.emit("gather",id=p["id"],look="king")
+            self.emit("gather",id=p["id"],look="king",slot=slot)
         else:
             p["step_end"]=now+STEP_WINDOW
         if not self.practice and slot!="move":p["safe"]=0
@@ -636,7 +638,7 @@ class Arena:
 
     def heavy_shot(self,p,a,origin,damage,length):
         wave=p["look"]=="rift"
-        radius=SHOTS["shockwaveRadius"] if wave else SHOTS["tempest"][1] if p["look"]=="jarl" else VOID[2]
+        radius=SHOTS["shockwaveRadius"] if wave else SHOTS["tempest"][1] if p["look"] in combat.STORM_MAGES else VOID[2]
         shot=self.projectile(p,a,"shockwave" if wave else "r",damage,length,VOID[0],radius)
         shot.update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
         return shot
@@ -762,15 +764,15 @@ class Arena:
         # Match the contact timer tolerance when a tick lands on the combo boundary.
         ready_at=now+1e-8 if key=="rift" and slot=="a" else now
         if key=="rift" and (p.get("stun_end",0)>now or ready_at<p.get("rift_busy",0) and slot=="a"):return
-        if channeling(p,now) or (slot=="thunder" and key!="jarl"):return
-        if key=="jarl" and slot in TEMPEST_FORMS:
+        if channeling(p,now) or (slot=="thunder" and key not in combat.STORM_MAGES):return
+        if key in combat.STORM_MAGES and slot in TEMPEST_FORMS:
             if p.get("stun_end",0)>now:return
             return self.switch_form(p,TEMPEST_FORMS[slot])
         if slot=="a" and (p["dodge"] or p.get("stun_end",0)>now):return
         if slot not in ("a","s","thunder","round","q","e","r","dash","hook","move"):return
         if scoped(p,now)!=(slot=="round"):return
-        if key=="jarl" and slot=="r" and (p["dodge"] or p.get("caught")):return
-        if (key=="corsair" and slot in ("r","round")) or (key in ("jarl","ember") and slot=="r"):
+        if key in combat.STORM_MAGES and slot=="r" and (p["dodge"] or p.get("caught")):return
+        if (key=="corsair" and slot in ("r","round")) or (key in BEAM_CASTERS and slot=="r"):
             if p.get("stun_end",0)>now or p["dash_end"]>now or p["hook_until"]>now:return
         if slot=="hook" and arcana.skill(key,"move"):return
         if slot=="move" and not arcana.skill(key,"move"):return
@@ -832,7 +834,7 @@ class Arena:
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if key=="rift" and slot!="a":self.cancel_hammer(p)
-        if key=="jarl" and slot=="thunder":
+        if key in combat.STORM_MAGES and slot=="thunder":
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0
         if key=="ember" and slot=="a":p["ember_hand"]=1-p.get("ember_hand",1)
@@ -869,7 +871,7 @@ class Arena:
             self.prison(cage)
             self.emit("prison",id=p["id"],look=key,x=x,y=y,a=a)
             return
-        if slot=="r" and key in ("jarl","ember"):
+        if slot=="r" and key in BEAM_CASTERS:
             p.update(wrath_end=now+BEAM_CHARGE+BEAM_DURATION,beam_goal=a,a=a,
                      beam_length=self.beam_length(p,a),beam_hits={},flight_end=0,rope=None)
             p.pop("seat",None)

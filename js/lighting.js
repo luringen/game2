@@ -294,6 +294,7 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
+  const mage=f.look?.key==="siren"||f.look?.key==="king";
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
@@ -311,7 +312,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(f.look?.key==="king"&&f.respawn>0){
       f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=undefined;
     }
-    if(tempest){
+    if(tempest||f.look?.key==="siren"){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
       f.beamAt=f.beamRelease=undefined;
       f.archonFacing=a;
@@ -323,7 +324,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
     }
-    if(rogue||ember){f.legYaw=0;f.reverseStep=false}
+    if(rogue||ember||mage){f.legYaw=0;f.reverseStep=false}
     if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
     if(lord)f.legYaw=f.reverseStep=0;
@@ -347,7 +348,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const palm=f.fireAngle!=null&&((tempest||ember||f.look?.key==="king")&&time-f.firedAt<(tempest?.245:.115));
+  const palm=f.fireAngle!=null&&((tempest||ember||mage)&&time-f.firedAt<(tempest?.245:.115));
   const stormCast=tempest&&(time-f.galeAt<.43||time-f.fallAt<1.38);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
@@ -429,16 +430,15 @@ export function animateCrew(f,dt,time,zoom=.8){
   const c=Math.cos(facing),s=Math.sin(facing);
   // Meshy in-place cycles travel a different distance under each boot.
   // Use the same model-to-world scale as drawCharacter, including zoom.
-  const king=f.look?.key==="king";
   // Voidstorm's left toe travels .58 units over running frames 6..9
   // and .79 over walking frames 10..22.
   // Sentinel's Run_02 toes travel .72 and .75 units over the four
   // planted intervals on each side of the 21-interval loop.
   const length=ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
-    king?scale*(1.48+.92*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
+    mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
-  const stepping=tempest||lord||rogue||ember;
+  const stepping=tempest||lord||rogue||ember||mage;
   const limit=f.dodgeT>0?(stepping?525:0):700;
   let strideTravel=air||f.grapple||lord&&f.leap?0:Math.min(speed,limit)*dt;
   if(stepping){
@@ -452,7 +452,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       step.length=length;
       f.legYaw=approach(f.legYaw,Math.asin(.78*Math.sin(angle)));
       f.reverseStep=0;
-    }else if(rogue||ember){
+    }else if(rogue||ember||mage){
       if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
       const sign=f.reverseStep?-1:1;
       const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));
@@ -461,7 +461,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
-    if((rogue||ember)&&f.reverseStep)strideTravel*=-1;
+    if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
   }
   if(tempest){
     const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;

@@ -40,7 +40,7 @@ export function values(key,slot,rank,level=1,hero){
 export function detail(a,key,slot,f){
   const rank=f.hero?.ranks?.[slot]??1,tiers=combat.gates[slot];
   const stats=values(key,slot,rank,f.level,f.hero);
-  const cc=controls[key]?.[slot];
+  const cc=controls[combat.variants[key]??key]?.[slot];
   const locked=rank===0;
   let desc=a.desc;
   if(slot==="a")desc="Cleave toward the cursor. Land three for 20% damage reduction for 3s.";

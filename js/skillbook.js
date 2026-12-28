@@ -22,6 +22,11 @@ export const arsenal = {
     ["Groundbreaker","Leap and stun enemies within 130 of landing.",8,"anchor"],
     ["Shipbreaker","Wind up for 0.65s. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
+  "siren":[
+    ["Waterspout","Lift and stun enemies in a line with a moving waterspout.",7,"vortex"],
+    ["Geyser","Erupt after 1s at the target. You can move during the cast.",6,"wave"],
+    ["Ocean's Wrath","Steer a torrent. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
+    ["Surge","Surf forward at 100% extra speed for 2 seconds.",8,"jet"]],
   "jarl":[
     ["Storm Spiral","Strike, lift and stun enemies in a line.",7,"vortex"],
     ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],

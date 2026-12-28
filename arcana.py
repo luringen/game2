@@ -157,7 +157,7 @@ class Magic:
         o=xy(p)
         target=point(o,a,clamp(d,580))
         if slot=="move":
-            if key=="jarl":p["flight_end"]=self.now+2
+            if key in combat.STORM_MAGES:p["flight_end"]=self.now+2
             elif key=="astra":p.update(storm_end=self.now+2,flight_origin=o)
             elif key=="ember":p["storm_end"]=self.now+2
             elif key=="jet":p["storm_end"]=self.now+1
@@ -173,7 +173,7 @@ class Magic:
             if key=="hex":
                 b=self.fire(p,"orb",a,0,710,325,15,button=slot)
                 p["recasts"]=[b]
-            elif key=="jarl":self.fire(p,"gale",a,combat.spec(p,"q")[0],combat.spec(p,"q")[2],*combat.SHOTS["gale"])
+            elif key in combat.STORM_MAGES:self.fire(p,"gale",a,combat.spec(p,"q")[0],combat.spec(p,"q")[2],*combat.SHOTS["gale"])
             elif key=="rook":self.fire(p,"harpoon",a,21,735,1030,8)
             elif key=="riptide":
                 self.fx(p,"kick",o,a,175,0,.24)
@@ -187,7 +187,7 @@ class Magic:
             return
         if slot=="e":
             if key=="hex":self.beam(p,o,a,840,11,"needle")
-            elif key=="jarl":
+            elif key in combat.STORM_MAGES:
                 length=self.displace(p,a,375*(1.3 if p.pop("extended",False) else 1))
                 self.fx(p,"cut",o,a,length,26,.24)
                 for v in self.each(p):
@@ -209,7 +209,7 @@ class Magic:
                 self.sim.zones.append(dict(p=p,x=o[0],y=o[1],slot="wave",a=a,r=120,end=self.now+.9,at=self.now,hits=set(),lanes=32767))
             return
         if key=="hex":self.fx(p,"rift",point(target,drag,-240),drag,480,108,.6)
-        elif key=="jarl":self.fx(p,"cross",target,pi/4,295,49,.46)
+        elif key in combat.STORM_MAGES:self.fx(p,"cross",target,pi/4,295,49,.46)
         elif key=="rook":self.fire(p,"tide",a,32,925,510,147,link=self.bind(p,[]))
         elif key=="riptide":
             stop(p,self.now+.4)

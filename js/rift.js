@@ -4,11 +4,21 @@ import {drawEffects} from "./spell-vfx.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
+export const sirenPortrait=new Image();
+sirenPortrait.src="img/siren-face.png";
+let siren,sirenLoad;
+export const sirenReady=()=>sirenLoad??=makeCaptain("siren",{}).then(fn=>siren=fn).catch(console.warn);
+export function drawSiren(c,f,t,flash){
+  if(siren)return siren(c,f,t,null,flash);
+  sirenReady();
+  if(sirenPortrait.naturalWidth)c.drawImage(sirenPortrait,-36,-48,72,72);
+  return {x:0,y:0};
+}
 export const kingPortrait=new Image();
-kingPortrait.src="img/dreadbeard-face.png";
+kingPortrait.src="img/shadowform-face.png";
 let king,kingReady;
 export function loadKing(){
-  return kingReady??=makeCaptain("king",{}).then(fn=>king=fn).catch(console.warn);
+  return kingReady??=makeCaptain("shadowform",{}).then(fn=>king=fn).catch(console.warn);
 }
 export function drawKing(c,f,t,flash){
   if(!king)loadKing();

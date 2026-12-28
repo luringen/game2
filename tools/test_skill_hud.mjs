@@ -10,6 +10,14 @@ globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Image=class {
   naturalWidth=png.readUInt32BE(16);
   naturalHeight=png.readUInt32BE(20);
+  set src(value){
+    this.url=String(value);
+    if(this.url.endsWith("/hud/siren.png")){
+      const water=readFileSync(new URL(value));
+      this.naturalWidth=water.readUInt32BE(16);
+      this.naturalHeight=water.readUInt32BE(20);
+    }
+  }
   complete=true;
   addEventListener(){}
   async decode(){}
@@ -20,7 +28,7 @@ const cells=new Set();
 const pen={drawImage(img,x,y,w,h){
   assert.ok(x>=0&&y>=0&&x+w<=img.naturalWidth&&y+h<=img.naturalHeight);
   assert.ok(w>=200&&Math.abs(w-h)<2);
-  cells.add(x+","+y);
+  cells.add(img.url+":"+x+","+y);
 }};
 function state(key,extra={}){
   const hero={cds:[0,0,0,0],buff:[0,0,0,0],...extra};
@@ -37,6 +45,8 @@ for(const key of captains){
 }
 assert.equal(cells.size,captains.length*5);
 
+const compare=key=>abilities(state(key,{cds:[0,2,0,6],thunder:1,sniper:3})).map(({timer,fill,key,locked})=>[timer,fill,key,locked]);
+assert.deepEqual(compare("siren"),compare("jarl"));
 const storm=state("jarl",{cds:[0,2,0,6],thunder:1,sniper:3});
 storm.time+=.75;
 assert.deepEqual(abilities(storm).slice(1,5).map(a=>a.timer),[2,"0.3",6,3]);

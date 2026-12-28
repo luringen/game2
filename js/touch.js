@@ -1,4 +1,5 @@
 import {abilities,icons,paintedSkill,skillSheetReady} from "./hud.js";
+import {stormMage} from "./combat-rules.js";
 import {tempestForms,tempestForm,formCooldown} from "./tempest-forms.js";
 const svg=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`;
 import { sfx } from "./audio.js";
@@ -238,7 +239,7 @@ export function installTouch(input, game, openChat) {
 
       if(a.bars)b.querySelectorAll("i").forEach((el,i)=>el.style.setProperty("--fill",100*a.bars[i]+"%"));
     }
-    forms.hidden=hud.chase||f.look.key!=="jarl"||!f.hero;
+    forms.hidden=hud.chase||!stormMage(f.look.key)||!f.hero;
     if(!forms.hidden){
       const active=tempestForm(f),left=formCooldown(f,hud.time);
       for(const form of tempestForms){
