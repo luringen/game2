@@ -3,7 +3,8 @@
 import {tidePower} from "./harbor-shrines.js";
 
 const TAU=Math.PI*2;
-const spires=[[-59,-193],[361,-14],[59,109],[-361,-15],[59,-193],[-59,109]];
+// Offsets from the court, or from the indexed portal for the side strikes.
+const spires=[[-59,-193],[0,-14,1],[59,109],[0,-15,3],[59,-193],[-59,109]];
 const proximity=(g,x,y)=>g.player?Math.max(0,1-Math.hypot(g.player.x-x,g.player.y-y)/1640):0;
 
 export function reachSync(g,prev,p,sfx){
@@ -13,8 +14,9 @@ export function reachSync(g,prev,p,sfx){
   }
   const cycle=Math.floor((p.elapsed+7)/13);
   if(prev?.phase==="islands"&&cycle>Math.floor((prev.elapsed+7)/13)){
-    const [dx,dy]=spires[(cycle-1)%spires.length];
-    const {scale:S,objective:[cx,cy]}=g.layout[7],x=cx/S+dx,y=cy/S+dy;
+    const [dx,dy,gate]=spires[(cycle-1)%spires.length];
+    const {scale:S,objective,runes}=g.layout[7];
+    const [cx,cy]=gate==null?objective:runes[gate],x=cx/S+dx,y=cy/S+dy;
     const k=proximity(g,x*S,y*S);
     g.reachStorm={x,y,at:g.time,cycle,paths:[]};
     // Attenuate the crack over distance. Leave only rolling surf far away.

@@ -1,4 +1,5 @@
 """Campaign 2 rules and cross-stage regression checks."""
+import asyncio
 from collections import Counter
 import unittest
 from unittest.mock import patch
@@ -25,6 +26,38 @@ class MaelstromTests(unittest.TestCase):
         self.a,self.b,self.c,self.d=room["players"].values()
         self.now=self.game.until+.01
         self.game.tick(self.now)
+
+    def test_inset_portals_match_their_arch_and_allow_through_traffic(self):
+        g,p=self.game,self.a
+        chart=g.chart
+        world=g.layout()[7]
+        self.assertEqual(world["runes"],[harbor.point(x,y) for x,y in
+                         ((500,220),(831,500),(500,780),(169,500))])
+        self.assertEqual(world["portalZones"],harbor.portal_zones(chart.runes))
+        for i,((x,y),(nx,ny)) in enumerate(zip(chart.runes,harbor.PORTAL_AXES)):
+            with self.subTest(portal=i):
+                def at(depth,side=0):
+                    return x+nx*depth+ny*side,y+ny*depth-nx*side
+                # Both posts block movement only at their new positions.
+                for side in (-151,151):
+                    self.assertFalse(chart.nav.walk(*at(108,side)))
+                    self.assertTrue(chart.nav.walk(*at(108+round((30 if nx else 57)*harbor.SCALE),side)))
+                a,b=at(-250,-360),at(-250,360)
+                self.assertTrue(chart.nav.clear(a,b))
+                self.assertIsNone(harbor.portal_crossing(a,b,chart.runes))
+                # Walk through the actual server movement handler in short steps.
+                g.move(p,at(-120))
+                p.update(last_state=self.now,travel=0)
+                for seq,depth in enumerate(range(-100,81,20),1):
+                    self.now+=.08
+                    u,v=at(depth)
+                    msg=dict(x=u,y=v,life=p.get("life",0),voyage=g.revision,seq=seq)
+                    asyncio.run(server.on_state(self.room,p,msg))
+                    if depth>=harbor.PORTAL_FRONT[i]:
+                        self.assertEqual(server.position(p),chart.runes[harbor.LINKS[i]])
+                        break
+                    self.assertEqual(server.position(p),(u,v))
+                else:self.fail("No crossing on the portal approach")
 
     def test_island(self):
         g=self.game

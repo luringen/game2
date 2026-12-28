@@ -17,7 +17,10 @@ def build(point, pack_respawn):
            for x,y in (coast[:-1] if sx==sy else coast[:0:-1])]
     walls, ports, bases, cover, cliffs, routes, camps, gates = ([] for _ in range(8))
     heals = []
-    runes = [at(0,-337),at(361,0),at(0,337),at(-361,0)]
+    # Keep side pads in line with the berths and the other pair at the
+    # mouths of the two coves. Their approach routes end on the pads.
+    side_pad, end_pad = 331, 280
+    runes = [at(0,-end_pad),at(side_pad,0),at(0,end_pad),at(-side_pad,0)]
 
     def wall(x,y,w,d,kind="ruin"):
         a,b = at(x-w/2,y-d/2)
@@ -89,13 +92,13 @@ def build(point, pack_respawn):
         gates.extend([(pt(244,271),pt(269,214)),(pt(269,214),pt(435,231))])
         heals.extend(pt(x,y) for x,y in ((113,235),(272,58),(224,187),(48,94)))
         road((331,296),(272,262),(238,232),(158,215),(76,227),(0,223))
-        road((331,296),(356,248),(385,218),(397,155),(400,72),(361,0))
-        road((238,232),(232,182),(263,138),(275,70),(282,0),(361,0))
+        road((331,296),(356,248),(385,218),(397,155),(400,72),(side_pad,0))
+        road((238,232),(232,182),(263,138),(275,70),(282,0),(side_pad,0))
         road((275,70),(295,112),(328,126 if sy<0 else 109))
         road((158,215),(168,290))
         road((98,60),(37,57),(0,0))
         if sx>0:
-            road((0,337),(0,223),(0,156),(0,0))
+            road((0,end_pad),(0,223),(0,156),(0,0))
     return dict(name="maelstrom",size=point(mid*2,mid*2)[0],center=at(0,0),rim=rim,
                 ports=ports,bases=bases,walls=walls,cover=cover,cliffs=cliffs,arena=court,
                 camps=camps,gates=gates,routes=routes,heals=heals,runes=runes)
