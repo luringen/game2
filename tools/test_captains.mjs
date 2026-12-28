@@ -18,7 +18,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const model=(profile.asset??hero)+".json";
   const source=readFileSync(new URL("../img/"+model,import.meta.url),"utf8").trim();
   const {anchors,parts,skeleton}=JSON.parse(source);
-  if(hero==="siren"||hero==="shadowform"){
+  if(hero==="siren"||hero==="shadowform"||hero==="moonclaw"){
     // Detect a reused revision when the rig, UVs or artwork have changed.
     const images=[hero+"-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
     const hash=createHash("sha256").update(source);
@@ -29,7 +29,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -58,7 +58,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const move=rigFor(anchors,profile,skeleton);
   const index=name=>Object.keys(anchors).indexOf(name)*16;
   if(skeleton?.clips?.Dead||profile.pistol){
-    const look={key:({shadowform:"king",tempest:"jarl",ghoststep:"rift"})[hero]??hero};
+    const look={key:({shadowform:"king",tempest:"jarl",moonclaw:"rift",ghoststep:"rift"})[hero]??hero};
     const pose={look,fallen:true,angle:0,hero:{buff:[0,0,0,0]}};
     const scene={fighters:[],marks:[{type:"fall",pose,look,at:0,angle:0,x:0,y:0}]};
     const ctx={save(){},restore(){},translate(){},rotate(){},fillRect(){}};
@@ -81,7 +81,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   // Equal travel must advance the same phase, including through turns.
   for(const fps of [30,60,144]){
     for(const zoom of [.8,1]){
-      const runner=()=>({look:{key:({shadowform:"king",tempest:"jarl",ghoststep:"rift"})[hero]||hero},angle:0,x:0,y:0});
+      const runner=()=>({look:{key:({shadowform:"king",tempest:"jarl",moonclaw:"rift",ghoststep:"rift"})[hero]||hero},angle:0,x:0,y:0});
       const lateral=runner(),turning=runner();
       function advance(f,angle,i){
         const prev=f.stride||0;
@@ -98,6 +98,12 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(step>0&&Math.abs(step-ref)<1e-8,hero+" directional stride");
       }
     }
+  }
+  if(profile.moonclaw){
+    assert.equal(joints,30);
+    assert.ok(point(move({fallPhase:1},0,0).pose,index("Head"),anchors.Head)[2]<0,"fallen Moonclaw");
+    console.log(hero,"OK");
+    continue;
   }
   if(profile.fortune){
     assert.deepEqual(Object.keys(skeleton.clips).sort(),["Walking","mage_soell_cast","mage_soell_cast_4","run_fast_2"]);
@@ -431,7 +437,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   for(const fps of [30,60,144]){
-    const key=({shadowform:"king",tempest:"jarl",ghoststep:"rift"})[hero]||hero;
+    const key=({shadowform:"king",tempest:"jarl",moonclaw:"rift",ghoststep:"rift"})[hero]||hero;
     const f={angle:1.1,x:0,y:0,look:{key},hero:{storm:0}};
     let time=0;
     function travel(seconds,speed,direction=0){

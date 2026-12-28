@@ -7,6 +7,7 @@ import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
 import {coralActions} from "./coralbeard.js";
 import {kingRun,kingBank} from "./coral-tracks.js";
+import {moonclawRig} from "./moonclaw.js";
 import {titanRig} from "./titan.js";
 
 function adjust(pose,group,pivot,yaw,pitch,roll,dx,dy,dz){
@@ -85,6 +86,7 @@ export const profiles={
   rogue:{locomotion:"rogue",rogue:true},
   king:{locomotion:"ground",pistol:true,asset:"dreadbeard"},
   corsair:{locomotion:"ground",rifle:true},
+  moonclaw:{locomotion:"ground",moonclaw:true,bodyScale:1.07},
   ghoststep:{locomotion:"ground",warlord:true,dualBlades:false,bodyScale:1.07},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
   wick:{locomotion:"ground",asset:"juggernaut",colossus:true},
@@ -219,6 +221,7 @@ export function rigFor(anchors,profile,skeleton){
   if(profile.mage)return mageRig(anchors,skeleton,shadowGlide,profile);
   if(profile.casting)return sentinelRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);
+  if(profile.moonclaw)return moonclawRig(anchors,skeleton,profile.bodyScale);
   if(profile.warlord)return titanRig(anchors,skeleton,profile.dualBlades);
   const bones=Object.keys(anchors),weapon=bones.length*16;
   const coral=profile.pistol?coralActions(anchors):null;

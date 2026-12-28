@@ -430,7 +430,9 @@ function bar(c,h,w,height){
     const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
     const remaining=Math.max(0,(s.sniper||0)-elapsed);
     const locked=!!(s.wrath||s.shade||s.scope);
-    reloadMeter(c,h.feet,remaining,s.m2Max||2,locked,h.abilityScale??1,shotKeys(h));
+    // Leave room for Moonclaw's outstretched front paws at full stride.
+    const feet=hero==="rift"?{...h.feet,y:h.feet.y+16*(f.gait||0)}:h.feet;
+    reloadMeter(c,feet,remaining,s.m2Max||2,locked,h.abilityScale??1,shotKeys(h));
   }
   // The touchscreen keeps its own tappable skill buttons.
   if(h.touch)return;

@@ -2500,7 +2500,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   ctx.save();
   const grounded=stormMage(f.look.key)||f.look.key==="rogue"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
-  const bodyScale=f.look.key==="rift"?profiles.ghoststep.bodyScale:1;
+  const bodyScale=f.look.key==="rift"?profiles.moonclaw.bodyScale:1;
   const shadowScale=worldScale*bodyScale;
   contact(ctx,f.x+6*bodyScale,groundY,42*shadowScale,17*shadowScale,grounded?.58:.48);
   contact(ctx,f.x,groundY,28*shadowScale,10*shadowScale,grounded?.4:.25);

@@ -16,7 +16,7 @@ const profiles={
   ...Object.fromEntries(Object.entries(legends).map(([key,l])=>[key,{...l,
     ready:legendModels[key].ready,face:key,scale:key==="drake"?6.95:7.55,ground:29,angle:1.52} ])),
   jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#71e7bf",scale:7.35,ground:26,angle:1.55},
-  rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#ffa634",rim:"#ffa84b",scale:6.95,ground:24,angle:1.31},
+  rift:{ready:()=>riftReady(),face:"moonclaw",accent:"#59caff",rim:"#5db9ff",scale:6.95,ground:24,angle:1.31},
   wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
@@ -95,7 +95,7 @@ export function createShowcase(picker,lobby,calm,guide){
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
-    portrait.src=captainAsset(key==="king"?"shadowform":key,(profile.portrait??profile.face)+"-face.png");
+    portrait.src=captainAsset(profile.face,(profile.portrait??profile.face)+"-face.png");
     portrait.alt="";portrait.draggable=false;
     // Independent crops in the supplied 1671 x 941 artwork. Keep names,
     // keyboard focus, frames and selection state live at every resolution.
@@ -111,7 +111,7 @@ export function createShowcase(picker,lobby,calm,guide){
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
     };
-    if(legends[key]||key==="amora"){
+    if(legends[key]||key==="amora"||key==="rift"){
       face.style.background=`url("${portrait.src}") center 45%/cover no-repeat,radial-gradient(ellipse at 50% 62%,${profile.accent},#080a16 76%)`;
     }else if(key==="wick"){
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087858,#031a1a 78%)`;

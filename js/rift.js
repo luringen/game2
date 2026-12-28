@@ -3,7 +3,7 @@ import {captainAsset,makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
-riftPortrait.src="img/ghoststep-face.png";
+riftPortrait.src=captainAsset("moonclaw","moonclaw-face.png");
 function elementalModel(key){
   const portrait=new Image();
   portrait.src=captainAsset(key,key+"-face.png");
@@ -84,7 +84,7 @@ export function drawRift(c,f,t,flash){
   return {x:0,y:0};
 }
 let riftLoad;
-export const riftReady=()=>riftLoad??=makeCaptain("ghoststep",{}).then(fn=>render=fn).catch(console.warn);
+export const riftReady=()=>riftLoad??=makeCaptain("moonclaw",{}).then(fn=>render=fn).catch(console.warn);
 
 // Match the server's radii and warning clocks in world units.
 const tau=2*Math.PI;

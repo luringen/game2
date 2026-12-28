@@ -100,7 +100,17 @@ function action(cast,t){
     raise:weight*(1-ease(after/.25)),power:weight*(.34+.66*cut)};
 }
 
+// Preserve Moonclaw's current height across interrupted attacks, without
+// retaining the previous cast or changing its server-controlled timing.
+export function stance(cast,t){
+  if(!cast)return 0;
+  const age=t-cast.time,wind=windTime(cast),from=cast.stance??0;
+  if(cast.slot==="move")return from*(1-ease(age/.11));
+  return (from+(1-from)*ease(age/Math.min(.205,wind+.04)))*(1-ease((age-wind-.14)/.34));
+}
+
 export function beginReaverCast(f,cast){
+  cast.stance=stance(f.riftCast,cast.time);
   if(cast.hammer&&cast.slot==="a")wakeInk(f,cast.time);
   if(f.riftCast){
     const from=reaverMotion(f,cast.time);

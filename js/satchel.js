@@ -45,6 +45,7 @@ export function carryTreasure(f,port,time,calm=false){
 //                                      back  lip   scale  neck  shoulder   chest  ribs   waist
 const tailoring={
   tempest: [.235,.425,1.04,.167,.689,.265,.245,.173],
+  moonclaw:[.47,.473,.95,.18,.72,.175,.273,.17],
   ghoststep:[.18,.374,.94,.145,.565,.182,.199,.135],
   wick:    [.414,.341,1.06,.205,.604,.302,.345,.033],
   ember:   [.088,.397,.91,.139,.558,.242,.181,.151],

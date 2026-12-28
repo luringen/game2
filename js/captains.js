@@ -140,6 +140,11 @@ void main(){
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
+  if(storm.y==10.){
+    lit+=vec3(.070,.073,.105)*rim+vec3(.03,.025,.052)*glint;
+    float claw=smoothstep(.46,.59,abs(rest.x))*smoothstep(-.05,.17,-rest.z)*smoothstep(-.54,-.41,rest.z);
+    lit+=vec3(.93,.27,.055)*claw*light.y*(.18+.63*rim+.52*glint);
+  }
   if(storm.y==9.){
     float veins=smoothstep(.22,.62,base.r-base.b)*smoothstep(.20,.64,base.r);
     float lava=.57+.13*sin(3.1*storm.x+rest.z*11.)+.57*light.y;
@@ -423,13 +428,12 @@ function bindSoles(keys,anchors){
 }
 
 // Project with the skinning camera, keeping the receiver on the floor.
-function sole(c,pose,{i,x,y},a){
-  const z=-.95;
+function sole(c,pose,{i,x,y,z=-.95},a){
   const px=pose[i]*x+pose[i+4]*y+pose[i+8]*z+pose[i+12];
   const py=pose[i+1]*x+pose[i+5]*y+pose[i+9]*z+pose[i+13];
-  const height=Math.max(0,pose[i+2]*x+pose[i+6]*y+pose[i+10]*z+pose[i+14]-z);
+  const height=Math.max(0,pose[i+2]*x+pose[i+6]*y+pose[i+10]*z+pose[i+14]+.95);
   const s=Math.sin(a),d=Math.cos(a);
-  const u=(s*px-d*py)*31.2,v=(-.484*(d*px+s*py)-.875*z)*31.2-8;
+  const u=(s*px-d*py)*31.2,v=(-.484*(d*px+s*py)+.875*.95)*31.2-8;
   const weight=Math.exp(-10*height);
   if(weight<.025)return;
   contact(c,u,v,11+3*Math.abs(d),6.2,.65*weight);
@@ -472,7 +476,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={shadowform:"7f4bed7eb57d",siren:"cefd1e62d58e"};
+const revisions={moonclaw:"614b5802bad7",shadowform:"7f4bed7eb57d",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(revisions[hero])url.searchParams.set("v",revisions[hero]);
@@ -588,7 +592,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.moonclaw?10:profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<Math.max(3,p.textures.length);i++){
@@ -714,7 +718,7 @@ export async function makeCaptain(hero,game){
     c.scale(1.2,1.2);
     if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.trialLift&&!f.airborne&&f.seat==null)castShadow(c,model,156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
     if(!f.echo&&!f.fallen&&!glide&&!leap&&!depth&&!f.trialLift&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
-      for(const boot of boots)sole(c,pose,boot,a);
+      for(const boot of motion.contacts??boots)sole(c,pose,boot,a);
     }
     c.translate(0,-29*leap);
     if(f.pack?.target&&!f.echo&&f.lootFlights?.length){
