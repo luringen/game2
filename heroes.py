@@ -27,7 +27,7 @@ STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,pro
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
-KITS["siren"] = KITS["jarl"]
+for variant, base in combat.RULES["variants"].items():KITS[variant] = KITS[base]
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
 for key,kit in combat.KITS.items():
     KITS[key]=(kit["hp"],KITS[key][1],kit["e"][1][0])

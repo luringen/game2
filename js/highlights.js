@@ -1,3 +1,4 @@
+import {stormMage} from "./combat-rules.js";
 import {drawHall} from "./hall-art.js";
 import {portArt} from "./harbor.js";
 import {battleArt} from "./battle.js";
@@ -218,7 +219,7 @@ function sample(r,t){
     }
     const elapsed=t-(f.lastPose??t);
     f.slots[0].kind=weapon;
-    if(f.look.key==="jarl"||f.look.key==="siren")f.replayForm=1+((bits>>7)&3);
+    if(stormMage(f.look.key))f.replayForm=1+((bits>>7)&3);
     Object.assign(f,{frameX:f.x??x,frameY:f.y??y,x:mix(x,q[0],u),y:mix(y,q[1],u),
       angle:a+Math.atan2(Math.sin(da),Math.cos(da))*u,moving:Math.hypot(x-q[0],y-q[1])>1,
       stun:p[14],boost:p[10],tired:p[11],slam:p[12]||0,ward:p[13],hp,level,life,wall,respawn:0,bounty:id===bounty,unarmed:!!(wall||bits&8),

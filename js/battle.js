@@ -1,4 +1,5 @@
-import {geyser,splash,torrent,waterShot} from "./water-magic.js";
+import {stormMage} from "./combat-rules.js";
+import {elementArt} from "./elemental.js";
 import {undertow,spectralPistols,infernoBeam} from "./combat-effects.js";
 import {campaign} from "./campaign-rules.js";
 import {prepareActorLight} from "./captain-light.js";
@@ -182,7 +183,7 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       const k=Math.max(0,1-(g.time-event.at)/.09)**2;
       x+=(event.origin.x-x)*k;y+=(event.origin.y-y)*k;
     }
-  }else if(source&&(key==="jarl"||key==="siren")&&(slot==="a"||slot==="r"||slot==="gale")){
+  }else if(source&&stormMage(key)&&(slot==="a"||slot==="r"||slot==="gale")){
     const launch=source.launches?.find(m=>m.id===id);
     const age=g.time-launch?.at;
     if(age<releaseTime[slot]+.055&&!launch.origin)return;
@@ -264,7 +265,7 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
-  if(key==="siren")return waterShot(c,s,t,g.calm);
+  if(elementArt[key])return elementArt[key].shot(c,s,t,g.calm);
   if(slot==="seeker"){
     c.save();c.translate(x,y);c.rotate(a);
     const bend=g.calm?0:Math.sin(t*18+id)*4;
@@ -441,7 +442,7 @@ export function weaponArt(c,g){
     if(f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
     if(f.stormImpactAt!=null)stormImpact(c,f.x,f.y,g.time-f.stormImpactAt,g.calm);
     if(f.hero?.shade)spectralPistols(c,f,g.time,g.calm);
-    if(f.hero?.wrath&&f.look.key!=="ember"&&f.look.key!=="siren"){
+    if(f.hero?.wrath&&f.look.key!=="ember"&&!elementArt[f.look.key]){
       const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
       stormBeam(c,f,g.time,beamLive-left,g.calm,true);
     }
@@ -702,9 +703,10 @@ export function battleArt(c,g,view,plates=null){
       continue;
     }
     if(z[1]==="blackVortex"||z[1]==="darkfall")continue;
-    if(z[1]==="thunder"&&g.fighters.find(f=>f.id===z[0])?.look.key==="siren"){
+    const fx=z[1]==="thunder"&&elementArt[g.fighters.find(f=>f.id===z[0])?.look.key];
+    if(fx){
       const dt=Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time)));
-      if(onDeck(view,z[2],z[3],z[4]+50))geyser(c,z[2],z[3],z[4],Math.min(-.001,dt-z[5]),t,z[0]!==g.netId,g.calm);
+      if(onDeck(view,z[2],z[3],z[4]+50))fx.ground(c,z[2],z[3],z[4],Math.min(-.001,dt-z[5]),t,z[0]!==g.netId,g.calm);
       continue;
     }
     if((z[1]==="thunder"||z[1]==="cinderfall")&&(fields||!onDeck(view,z[2],z[3],z[4]+50)))continue;
@@ -727,8 +729,9 @@ export function battleArt(c,g,view,plates=null){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.kind==="thunder"&&g.fighters.find(f=>f.id===m.id)?.look.key==="siren"){
-      if(onDeck(view,m.x,m.y,350))geyser(c,m.x,m.y,m.r||128,age,t,false,g.calm);
+    const fx=m.kind==="thunder"&&elementArt[g.fighters.find(f=>f.id===m.id)?.look.key];
+    if(fx){
+      if(onDeck(view,m.x,m.y,350))fx.ground(c,m.x,m.y,m.r||128,age,t,false,g.calm);
       continue;
     }
     if(!fields&&m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
@@ -750,13 +753,13 @@ export function battleArt(c,g,view,plates=null){
     if(!f.hero?.wrath||f.respawn||!onDeck(view,f.x,f.y,f.hero.beamLength+90))continue;
     const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
     if(f.look.key==="ember")infernoBeam(c,f,g.time,beamLive-left,g.calm);
-    else if(f.look.key==="siren")torrent(c,f,t,beamLive-left,g.calm);
+    else if(elementArt[f.look.key])elementArt[f.look.key].beam(c,f,t,beamLive-left,g.calm);
     else if(!rays||left>beamLive)stormBeam(c,f,g.time,beamLive-left,g.calm,false);
   }
   // Keep the tall funnel behind training actors and nameplates, just as in PvP.
   const lances=drawEffects(c,g.elements.lances,g);
   for(const s of b.shots){
-    if((s[2]==="siren"||s[2]==="jarl"&&!(lances&&s[3]==="r"))&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
+    if((elementArt[s[2]]||s[2]==="jarl"&&!(lances&&s[3]==="r"))&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
   }
   const visiblePirates=[];
   for(const u of b.units){
@@ -773,7 +776,7 @@ export function battleArt(c,g,view,plates=null){
   visiblePirates.sort((a,b)=>a[3]-b[3]);
   for(const u of visiblePirates)inhabitant(c,u,t,g);
   const veil=drawVeil(c,g,view);
-  for(const s of b.shots)if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&s[2]!=="jarl"&&s[2]!=="siren"&&!isMatter(s))shot(c,s,g,t);
+  for(const s of b.shots)if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&!stormMage(s[2])&&!isMatter(s))shot(c,s,g,t);
   drawMatter(c,g);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   const maxLevel=g.port?.carriedBank?campaign.maelstrom.maxLevel:15;
@@ -802,8 +805,8 @@ export function battleArt(c,g,view,plates=null){
     if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
-    if(f?.look.key==="siren"&&(m.kind==="impact"||m.kind==="void")){
-      splash(c,m.x,m.y,age,g.calm);continue;
+    if(elementArt[f?.look.key]&&(m.kind==="impact"||m.kind==="void")){
+      elementArt[f.look.key].hit(c,m.x,m.y,age,g.calm);continue;
     }
     if(fields&&m.kind==="void"&&f?.look.key==="jarl")continue;
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);

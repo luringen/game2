@@ -1,7 +1,7 @@
 // Python and the browser read the same JSON. Slot = [power by rank, cooldown in seconds, reach].
 // Power is per projectile, slash or tick.
 export const combat = {
-  "variants":{"siren":"jarl"},
+  "variants":{"siren":"jarl","magma":"jarl"},
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},

@@ -13,7 +13,7 @@ import combat, heroes, harbor, server
 
 DT = .05
 COMBOS = {
-    "jarl": "esqr", "siren": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
+    "jarl": "esqr", "siren": "esqr", "magma": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
     "rift": "eqsra", "rogue": "esrq"
 }
 

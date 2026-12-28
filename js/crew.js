@@ -20,6 +20,8 @@ export const crew = Object.fromEntries(designs.map(([key,body,cloth,accent,skin,
   [key,{key,name:({wick:"Soulkeeper",brine:"Shiver",dredge:"Bell",rook:"Blackcrown",pearl:"Moon"})[key]||key[0].toUpperCase()+key.slice(1),body,cloth,accent,skin,frame,index,
     boot:key==="gull"?"#f69923":"#492738",gun:"#343047",gunTrim:accent}]));
 
+crew.magma={key:"magma",name:"Magma Titan",body:"#db3914",cloth:"#342028",accent:"#ff9627",skin:"#392328",
+  boot:"#261421",gun:"#472a20",gunTrim:"#ffa024"};
 crew.siren={key:"siren",name:"Siren",body:"#29cfff",cloth:"#10274d",accent:"#49ffe9",skin:"#ca8866",
   boot:"#231932",gun:"#141c38",gunTrim:"#ffc472"};
 crew.king={key:"king",name:"Dreadbeard",body:"#45384d",cloth:"#25142f",skin:"#bd8865",

@@ -1,7 +1,7 @@
 import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
-import {sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {magmaPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -84,6 +84,7 @@ const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 function portraitArt(r){
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
+  if(r.look.key==="magma"&&magmaPortrait.naturalWidth)return magmaPortrait;
   if(r.look.key==="siren"&&sirenPortrait.naturalWidth)return sirenPortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
   if(r.look.key==="corsair"&&corsairPortrait.naturalWidth)return corsairPortrait;
@@ -243,14 +244,18 @@ function label(c,value,x,y,n,color="#fff6e2",width=500){
 const skillRows=["ember","rift","jarl","wick","king","rogue"];
 const sheet=new Image();
 sheet.src=new URL("../img/hud/abilities.png",import.meta.url);
-const waterSheet=new Image();
-waterSheet.src=new URL("../img/hud/siren.png",import.meta.url);
-export const skillSheetReady=Promise.allSettled([sheet.decode(),waterSheet.decode()]);
+const extraSheets=new Map();
+for(const key of Object.keys(combat.variants)){
+  const image=new Image();
+  image.src=new URL("../img/hud/"+key+".png",import.meta.url);
+  extraSheets.set(key,image);
+}
+export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode()));
 export function paintedSkill(c,hero,i,x,y,size){
-  const water=hero==="siren",image=water?waterSheet:sheet;
-  const row=water?0:skillRows.indexOf(hero);
+  const image=extraSheets.get(hero)??sheet;
+  const row=image===sheet?skillRows.indexOf(hero):0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
-  const w=image.naturalWidth/5,h=image.naturalHeight/(water?1:skillRows.length);
+  const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:1);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
   c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
   return true;

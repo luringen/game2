@@ -4,16 +4,21 @@ import {drawEffects} from "./spell-vfx.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
-export const sirenPortrait=new Image();
-sirenPortrait.src="img/siren-face.png";
-let siren,sirenLoad;
-export const sirenReady=()=>sirenLoad??=makeCaptain("siren",{}).then(fn=>siren=fn).catch(console.warn);
-export function drawSiren(c,f,t,flash){
-  if(siren)return siren(c,f,t,null,flash);
-  sirenReady();
-  if(sirenPortrait.naturalWidth)c.drawImage(sirenPortrait,-36,-48,72,72);
-  return {x:0,y:0};
+function elementalModel(key){
+  const portrait=new Image();
+  portrait.src="img/"+key+"-face.png";
+  let paint,pending;
+  const ready=()=>pending??=makeCaptain(key,{}).then(fn=>paint=fn).catch(console.warn);
+  function draw(c,f,t,flash){
+    if(paint)return paint(c,f,t,null,flash);
+    ready();
+    if(portrait.naturalWidth)c.drawImage(portrait,-36,-48,72,72);
+    return {x:0,y:0};
+  }
+  return {portrait,ready,draw};
 }
+export const {portrait:sirenPortrait,ready:sirenReady,draw:drawSiren}=elementalModel("siren");
+export const {portrait:magmaPortrait,ready:magmaReady,draw:drawMagma}=elementalModel("magma");
 export const kingPortrait=new Image();
 kingPortrait.src="img/shadowform-face.png";
 let king,kingReady;

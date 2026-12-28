@@ -76,6 +76,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
+  magma:{locomotion:"ground",mage:true,volcanic:true},
   siren:{locomotion:"ground",mage:true,water:true},
   shadowform:{locomotion:"ground",mage:true,shadow:true},
   rogue:{locomotion:"rogue",rogue:true},
@@ -210,7 +211,7 @@ export function shadowGlide(f,t){
 export function rigFor(anchors,profile,skeleton){
   if(profile.locomotion==="lantern")return lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
-  if(profile.mage)return mageRig(anchors,skeleton,shadowGlide);
+  if(profile.mage)return mageRig(anchors,skeleton,shadowGlide,profile);
   if(profile.casting)return sentinelRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);
   if(profile.warlord)return titanRig(anchors,skeleton,profile.dualBlades);

@@ -22,6 +22,11 @@ export const arsenal = {
     ["Groundbreaker","Leap and stun enemies within 130 of landing.",8,"anchor"],
     ["Shipbreaker","Wind up for 0.65s. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
+  "magma":[
+    ["Ash Cyclone","Send a column of ash and lava forward, lifting and stunning enemies.",7,"vortex"],
+    ["Eruption","Split the ground after 1s. You can move during the cast.",6,"eruption"],
+    ["Molten Core","Steer a jet of lava. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
+    ["Lava Rush","Rush forward at 100% extra speed for 2 seconds.",8,"jet"]],
   "siren":[
     ["Waterspout","Lift and stun enemies in a line with a moving waterspout.",7,"vortex"],
     ["Geyser","Erupt after 1s at the target. You can move during the cast.",6,"wave"],

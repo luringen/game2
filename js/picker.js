@@ -4,7 +4,7 @@ import {abilities,skillArt,skillSheetReady} from "./hud.js";
 import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
-import {loadKing,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
+import {loadKing,magmaReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 
@@ -16,6 +16,7 @@ const profiles={
   wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
+  magma:{ready:magmaReady,face:"magma",accent:"#ff6726",rim:"#ff5812",scale:7.8,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:7.7,ground:29,angle:1.55},
   king:{ready:loadKing,face:"shadowform",accent:"#bd54ff",rim:"#cb73ff",scale:7.6,ground:29,angle:1.54}
 };
@@ -95,7 +96,7 @@ export function createShowcase(picker,lobby,calm,guide){
     // keyboard focus, frames and selection state live at every resolution.
     const [x,width,cx]={
       jarl:[114,238,233],rift:[376,214,484],wick:[613,220,724],
-      ember:[856,216,966],king:[1097,220,1207],siren:[0,0,1207],rogue:[1342,220,1453]
+      ember:[856,216,966],king:[1097,220,1207],siren:[0,0,1207],magma:[0,0,484],rogue:[1342,220,1453]
     }[key];
     const label=document.createElement("span"),face=document.createElement("i");
     const symbol=document.createElement("i"),gem=document.createElement("b");
@@ -105,7 +106,10 @@ export function createShowcase(picker,lobby,calm,guide){
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
     };
-    if(key==="siren"){
+    if(key==="magma"){
+      symbol.style.filter="hue-rotate(29deg)";
+      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#dc5c09,#240e12 78%)`;
+    }else if(key==="siren"){
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087bb8,#06142c 78%)`;
     }else if(key==="king"){
       symbol.style.filter="hue-rotate(95deg)";

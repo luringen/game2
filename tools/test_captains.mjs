@@ -15,7 +15,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+(profile.asset??hero)+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.shadow||profile.rogue||profile.casting||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -90,7 +90,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     for(let n=0;n<180;n++){
       const t=n/60;
       const f={gait:1,runWeight:1,stride:t*8,firedAt:.22,galeAt:.76,fallAt:1,beamAt:1.75,
-        vortexAt:.3,shadeAt:.9,hero:water&&t>=1.75?{wrath:3.4-t}:{}};
+        vortexAt:.3,shadeAt:.9,hero:!profile.shadow&&t>=1.75?{wrath:3.4-t}:{}};
       const {pose,tip}=move(f,t,2*t);
       assert.ok(pose.every(Number.isFinite));
       assert.ok(Number.isFinite(tip.x+tip.y));

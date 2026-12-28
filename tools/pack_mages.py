@@ -1,5 +1,5 @@
-"""Convert the supplied Meshy Siren Mage and Shadowform Caster GLBs.
-python -B tools/pack_mages.py Siren_animate.glb Shadowform_animate.glb
+"""Convert the supplied Meshy Siren Mage, Shadowform Caster and Magma Titan GLBs.
+python -B tools/pack_mages.py Siren_animate.glb Shadowform_animate.glb [Magma_Titan.glb]
 """
 import base64
 from collections import defaultdict
@@ -100,3 +100,5 @@ def pack(path, name):
 if __name__ == "__main__":
     pack(Path(sys.argv[1]), "siren")
     pack(Path(sys.argv[2]), "shadowform")
+    if len(sys.argv)>3:
+        pack(Path(sys.argv[3]), "magma")

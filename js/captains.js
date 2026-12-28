@@ -130,6 +130,12 @@ void main(){
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
+  if(storm.y==9.){
+    float veins=smoothstep(.22,.62,base.r-base.b)*smoothstep(.20,.64,base.r);
+    float lava=.57+.13*sin(3.1*storm.x+rest.z*11.)+.57*light.y;
+    lit+=veins*lava*vec3(.94,.15+.31*base.g,.006);
+    lit+=vec3(.29,.048,.009)*rim*rim*(.52+light.y);
+  }
   if(storm.y==8.){
     float sea=smoothstep(.04,.31,base.b-base.r)*smoothstep(.10,.51,base.g);
     float crest=sea*(.18+.09*sin(storm.x*3.1+rest.z*9.)+.36*light.y);
@@ -525,7 +531,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):lantern?(p.weapon?3:2):1);
     gl.uniform1i(materials,p.textures.length===3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<3;i++){

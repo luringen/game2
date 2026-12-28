@@ -1,3 +1,4 @@
+import {combat,stormMage} from "./combat-rules.js";
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
 import {windTime} from "./warlord.js";
 import {movement} from "./movement.js";
@@ -294,7 +295,7 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
-  const mage=f.look?.key==="siren"||f.look?.key==="king";
+  const mage=!!combat.variants[f.look?.key]||f.look?.key==="king";
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
@@ -312,7 +313,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(f.look?.key==="king"&&f.respawn>0){
       f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=undefined;
     }
-    if(tempest||f.look?.key==="siren"){
+    if(stormMage(f.look?.key)){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
       f.beamAt=f.beamRelease=undefined;
       f.archonFacing=a;

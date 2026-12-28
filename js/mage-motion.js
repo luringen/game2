@@ -7,10 +7,10 @@ const identity=[0,0,0,1];
 const sum=(a,b)=>a.map((x,i)=>x+b[i]);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 
-// Meshy exports positions in character space. Keep the two original rigs
+// Meshy exports positions in character space. Keep the original rigs
 // separate and share only the sampler, upper body mask and floor correction.
-export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide){
-  const water=!!grip,bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
+export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide,{water,volcanic}){
+  const elemental=water||volcanic,bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const id=Object.fromEntries(names.map((k,i)=>[k,i]));
   const takes={};
   for(const [name,bytes] of Object.entries(clips)){
@@ -19,7 +19,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide){
   }
   const frame=()=>({rot:bind.map(()=>identity.slice()),root:[0,0,0]});
   const local=frame(),cast=frame(),world={...frame(),pos:[]};
-  const pose=new Float32Array(16*(count+Number(water)));
+  const pose=new Float32Array(16*(count+Number(!!water)));
   const upper=names.map((_,i)=>i).filter(i=>{
     while(i>0&&i!==id.Spine)i=parents[i];
     return i===id.Spine;
@@ -41,38 +41,45 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide){
   }
   return (f,t,a)=>{
     const phase=(f.stride||0)/(2*Math.PI),s=Math.sin(a),c=Math.cos(a);
-    const fall=f.fallPhase||0,glide=water?0:shadowGlide(f,t);
-    const dash=Math.max(f.dashLean||0,water&&f.hero?.flight?1:0);
+    const fall=f.fallPhase||0,glide=elemental?0:shadowGlide(f,t);
+    const dash=Math.max(f.dashLean||0,elemental&&f.hero?.flight?1:0);
     const gait=ease(Math.max(f.gait||0,dash))*(1-glide);
     const running=ease(Math.max(f.runWeight||0,dash));
     const breath=Math.sin(t*2.35);
-    // Siren's source has no idle take. Use her relaxed grip and a small
-    // motion in the chest without playing the first walking step on a loop.
-    if(water){
+    // Neither elemental has an idle take. Breathe in the rest pose
+    // without playing the first walking step on a loop.
+    if(elemental){
       for(const q of local.rot){q[0]=q[1]=q[2]=0;q[3]=1}
       local.root=bind[0].slice();
       turn(local.rot[id.Spine],.023*breath,.019*breath,0);
       turn(local.rot[id.RightArm],-.05,.05*breath,0);
+      if(volcanic){
+        for(const [side,k] of [["Left",1],["Right",-1]]){
+          turn(local.rot[id[side+"Arm"]],k*.12,.07*breath,.084*k);
+          turn(local.rot[id[side+"ForeArm"]],0,.27+.04*breath,0);
+        }
+      }
     }else sample(local,takes.Idle_02,t*30/(takes.Idle_02.length-1),1);
     if(gait){
       sample(local,takes.Walking,phase,gait);
-      sample(local,water?takes.Running:takes.Run_02,phase+(water?.02:.53),running*gait);
-      if(!water)sample(local,takes.Run_03,phase,dash*gait);
+      sample(local,elemental?takes.Running:takes.Run_02,phase+(elemental?.02:.53),running*gait);
+      if(!elemental)sample(local,takes.Run_03,phase,dash*gait);
     }
     const yaw=(f.legYaw||0)*gait;
     turn(local.rot[0],yaw,0,0);
     turn(local.rot[id.Spine],-yaw,0,0);
     const shot=t-(f.firedAt??-10),q=t-(f.galeAt??-10);
-    const e=t-((water?f.fallAt:f.vortexAt)??-10);
-    const age=t-(water?f.beamAt??-10:f.shadeAt??-10);
-    const beam=water&&f.hero?.wrath?ease(age/.26)*ease(f.hero.wrath/.2):0;
-    const slam=water?pulse(e,.23,1.04,1.36):pulse(t-(f.undertowAt??-10),.12,.28,.57);
-    const wave=water?pulse(q,.105,.27,.54):pulse(e,.18,.58,.96);
+    const e=t-((elemental?f.fallAt:f.vortexAt)??-10);
+    const age=t-(elemental?f.beamAt??-10:f.shadeAt??-10);
+    const beam=elemental&&f.hero?.wrath?ease(age/.26)*ease(f.hero.wrath/.2):0;
+    const slam=elemental?pulse(e,.23,1.04,1.36):pulse(t-(f.undertowAt??-10),.12,.28,.57);
+    const wave=elemental?pulse(q,.105,.27,.54):pulse(e,.18,.58,.96);
     const fire=pulse(shot,.055,.17,.41);
-    if(water){
+    if(elemental){
       layer(takes.Charged_Spell_Cast,49+Math.min(24,Math.max(0,q)*55),wave);
       layer(takes.Charged_Ground_Slam,e<.86?14+e*29:39+(e-.86)*79,slam*.86);
-      layer(takes.mage_soell_cast_3,24+Math.min(25,shot*90),fire*.83);
+      if(volcanic)layer(takes.mage_soell_cast_1,28+Math.min(36,shot*105),fire);
+      else layer(takes.mage_soell_cast_3,24+Math.min(25,shot*90),fire*.83);
       layer(takes.mage_soell_cast_3,20+Math.min(54,Math.max(0,age)*21)+6*ease(age/.4),beam);
     }else{
       layer(takes.Charged_Ground_Slam,39+(t-(f.undertowAt??-10))*50,.72*slam);
@@ -81,7 +88,8 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide){
       layer(takes.Charged_Ground_Slam,43+shot*33,fire*.76);
     }
     const power=Math.max(fire,wave,beam,slam,glide);
-    turn(local.rot[id.Neck],water?.23:.38,(water?-.28:-.49)+.11*gait+.07*power,0);
+    if(volcanic)turn(local.rot[id.Neck],0,-.18+.04*power,0);
+    else turn(local.rot[id.Neck],water?.23:.38,(water?-.28:-.49)+.11*gait+.07*power,0);
     if(fall&&takes.Dead)sample(local,takes.Dead,fall,ease(fall*5),false);
     local.root[0]=0;local.root[1]=0;
     const hover=glide*(.34+.035*Math.sin(t*3));
@@ -121,8 +129,8 @@ export function mageRig(anchors,{parents,offsets,clips,grip},shadowGlide){
     const hand=project(right),offhand=project(left);
     const tip={...hand,hand,offhand,cast:Math.max(fire,wave,glide),
       shoulders:[id.RightArm,id.LeftArm].map(i=>project(sum(world.pos[i],[i===id.LeftArm?.12:-.12,0,.07])))};
-    if(water){
-      tip.orb=project(orb);
+    if(water)tip.orb=project(orb);
+    if(elemental){
       tip.hands=[hand,hand].map(p=>({x:p.x/1.2,y:p.y/1.2}));
     }
     return {pose,tip,socket:right,power,leap:0,raise:0,glide,hover};

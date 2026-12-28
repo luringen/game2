@@ -12,10 +12,10 @@ globalThis.Image=class {
   naturalHeight=png.readUInt32BE(20);
   set src(value){
     this.url=String(value);
-    if(this.url.endsWith("/hud/siren.png")){
-      const water=readFileSync(new URL(value));
-      this.naturalWidth=water.readUInt32BE(16);
-      this.naturalHeight=water.readUInt32BE(20);
+    if(/\/hud\/(siren|magma)\.png$/.test(this.url)){
+      const atlas=readFileSync(new URL(value));
+      this.naturalWidth=atlas.readUInt32BE(16);
+      this.naturalHeight=atlas.readUInt32BE(20);
     }
   }
   complete=true;
@@ -46,6 +46,7 @@ for(const key of captains){
 assert.equal(cells.size,captains.length*5);
 
 const compare=key=>abilities(state(key,{cds:[0,2,0,6],thunder:1,sniper:3})).map(({timer,fill,key,locked})=>[timer,fill,key,locked]);
+assert.deepEqual(compare("magma"),compare("jarl"));
 assert.deepEqual(compare("siren"),compare("jarl"));
 const storm=state("jarl",{cds:[0,2,0,6],thunder:1,sniper:3});
 storm.time+=.75;

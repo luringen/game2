@@ -1,3 +1,4 @@
+import {elementArt} from "./elemental.js";
 import {twisterLifetime} from "./firestorm.js";
 
 // Frame-local batches. Positions and lifetimes always come from the same
@@ -14,8 +15,9 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
   function field(owner,element,x,y,r,age){
     if(!visible(x,y,375))return;
     const fire=element==="cinderfall";
-    if(!fire&&g.fighters.find(f=>f.id===owner)?.look.key==="siren"){
-      light(x,y,"#16efff",age<0?.12+.47*(1+age)**2:.93*(1-age/.59)**2,185);
+    const fx=!fire&&elementArt[g.fighters.find(f=>f.id===owner)?.look.key];
+    if(fx){
+      light(x,y,fx.light,age<0?.12+.47*(1+age)**2:.93*(1-age/.59)**2,185);
       return;
     }
     const seed=(x*.27+y*.31)%6.28;
@@ -76,9 +78,10 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
     if(age<0)continue;
     const a=f.hero.beamAim??f.visualAim;
     const fire=f.look?.key==="ember";
-    if(!fire&&f.look?.key!=="siren")rays.push({element:"wrath",a,x:f.x,y:f.y,age,seed:(f.beamAt||0)%6.28,r:length,enemy:!f.isPlayer,
+    const fx=elementArt[f.look?.key];
+    if(!fire&&!fx)rays.push({element:"wrath",a,x:f.x,y:f.y,age,seed:(f.beamAt||0)%6.28,r:length,enemy:!f.isPlayer,
       frame:{x:42,y:82,width:length+125,height:164}});
-    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a)-(fire?42:0),fire?"#ff681f":"#42afff",.5,148);
+    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a)-(fire?42:0),fire?"#ff681f":fx?.light||"#42afff",.5,148);
   }
   for(const data of g.battle.shots||[]){
     const bolt=data[2]==="jarl"&&data[3]==="r",soul=data[2]==="wick"&&data[3]==="buck";

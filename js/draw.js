@@ -1,11 +1,12 @@
-import {surf} from "./water-magic.js";
+import {stormMage} from "./combat-rules.js";
+import {elementArt} from "./elemental.js";
 import {compass} from "./compass-ring.js";
 import {healthPlate} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
-import {drawSiren,drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
+import {drawMagma,drawSiren,drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer,tempestReady} from "./graphics.js";
@@ -2493,11 +2494,11 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   // World passes supply camera zoom. Keep portraits and menu previews at native size.
   const worldScale=zoom==null?1:1.32;
   zoom??=1;
-  const casting=(f.look.key==="siren"||f.look.key==="jarl")&&(f.hero?.wrath||time-f.firedAt<.22||time-f.galeAt<.22);
+  const casting=stormMage(f.look.key)&&(f.hero?.wrath||time-f.firedAt<.22||time-f.galeAt<.22);
   const socketView=(f.look.key==="rogue"||f.look.key==="wick"||f.look.key==="king"||casting)&&!f.unarmed?ctx.getTransform().inverse():null;
   if(f.look.key!=="king"&&time-f.firedAt<.085&&f.muzzle?.at!==f.firedAt)f.shotView=socketView??ctx.getTransform().inverse();
   ctx.save();
-  const grounded=f.look.key==="siren"||f.look.key==="rogue"||f.look.key==="jarl"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
+  const grounded=stormMage(f.look.key)||f.look.key==="rogue"||f.look.key==="king"||f.look.key==="corsair"||f.look.key==="rift"||f.look.key==="ember";
   const groundY=f.y+(grounded?25:31)*worldScale;
   const bodyScale=f.look.key==="rift"?profiles.ghoststep.bodyScale:1;
   const shadowScale=worldScale*bodyScale;
@@ -2543,9 +2544,9 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
   const wrath=f.hero?.wrath?Math.max(0,f.hero.wrath-Math.min(.08,Math.max(0,time-(f.heroAt??time)))):0;
   const liftOff=Math.min(1,wrath*5,Math.max(0,beamDuration-wrath)*6);
-  if(look.key==="siren"&&f.hero?.flight>0){
+  if(f.hero?.flight>0&&elementArt[look.key]){
     const a=f.walkX||f.walkY?Math.atan2(f.walkY,f.walkX):f.angle;
-    surf(ctx,f.x,f.y+12,a,time,!time);
+    elementArt[look.key].rush(ctx,f.x,f.y+12,a,time,!time);
   }
   if(wrath&&time&&look.key==="jarl")tempest(ctx,f,time,liftOff);
   if(liftOff){
@@ -2621,7 +2622,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   if(look.key==="jarl"&&!stormRenderer)tempestReady?.();
-  const tip=look.key==="siren"?drawSiren(ctx,f,time,flash):look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=look.key==="magma"?drawMagma(ctx,f,time,flash):look.key==="siren"?drawSiren(ctx,f,time,flash):look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
   if(tip){
     if(socketView&&look.key==="rogue"){
       const m=socketView.multiply(ctx.getTransform());

@@ -71,7 +71,7 @@ class Combat(unittest.TestCase):
                     self.assertEqual(heroes.spec(p,"s")[1],2)
                     self.assertEqual(bool(heroes.rank(p,"hook")),level>=4)
                     for slot,gate in zip("asqer",(1,1,2,3,5)):
-                        wire="thunder" if key in ("jarl","siren") and slot=="e" else slot
+                        wire="thunder" if key in ("jarl","siren","magma") and slot=="e" else slot
                         self.assertEqual(bool(heroes.rank(p,wire)),level>=gate and (key=="rift" or slot!="a"))
                     self.assertEqual(combat.points(p),0)
                     self.assertEqual(p["ranks"]["r"],sum(level>=gate for gate in combat.GATES["r"]))
@@ -209,7 +209,7 @@ class Combat(unittest.TestCase):
             if slot=="r":self.assertTrue(heroes.channeling(p,self.now))
             if slot=="form3":self.assertEqual(p["tempest_form"],heroes.TEMPEST_GOLD)
             return shots,zones,info,p["cd"].copy()
-        for key in ("siren",):
+        for key in ("siren","magma"):
             for slot in ("s","q","thunder","move","r","form3"):
                 with self.subTest(key=key,slot=slot):
                     self.assertEqual(trace(key,slot),trace("jarl",slot))
@@ -345,7 +345,7 @@ class Combat(unittest.TestCase):
 
     def test_area_attacks_clip_monster_edges_but_not_players_outside(self):
         self.play()
-        for key,slot,width in (("jarl","thunder",128),("siren","thunder",128),("ember","q",128),("king","q",100)):
+        for key,slot,width in (("jarl","thunder",128),("siren","thunder",128),("magma","thunder",128),("ember","q",128),("king","q",100)):
             with self.subTest(key=key):
                 group=self.ranged_lane(key,5)
                 for i,v in enumerate(group):
