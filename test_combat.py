@@ -192,16 +192,16 @@ class Combat(unittest.TestCase):
                 self.sim.tick(.025,self.now)
             return [e.kwargs for e in events.call_args_list if e.args[0]=="fork"]
 
-    def test_ranged_m2_hits_up_to_three_distinct_monsters_from_level_one(self):
+    def test_every_m2_hits_up_to_three_distinct_monsters_from_level_one(self):
         self.play()
         for key in server.LOOKS:
-            if key=="rift":continue
             for level in (1,2,15):
                 with self.subTest(key=key,level=level):
                     pack=self.ranged_lane(key,level)
-                    self.assertFalse(combat.train(self.a,"a",0))
-                    self.assertFalse(self.fire_once("a"))
-                    self.assertNotIn("a",self.a["cd"])
+                    if key!="rift":
+                        self.assertFalse(combat.train(self.a,"a",0))
+                        self.assertFalse(self.fire_once("a"))
+                        self.assertNotIn("a",self.a["cd"])
                     self.assertEqual(len(self.fire_once()),2)
                     self.assertEqual([u["hp"] for u in pack],[70,70,120,70])
                     for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
@@ -292,10 +292,9 @@ class Combat(unittest.TestCase):
                     at=v["air"]-v["air_duration"]*fraction
                     self.assertEqual(hitboxes.frame(v,at),ground)
 
-    def test_ranged_m2_does_not_chain_from_pvp(self):
+    def test_m2_does_not_chain_from_pvp(self):
         self.play()
         for key in server.LOOKS:
-            if key=="rift":continue
             with self.subTest(key=key):
                 first,*_=self.ranged_lane(key,1)
                 self.b.update(hp=heroes.cap(self.b))
@@ -377,7 +376,7 @@ class Combat(unittest.TestCase):
                         sim.tick(.05,self.now)
                     maximum=heroes.cap(v)
                     self.assertEqual(maximum,118)
-                    self.assertEqual(maximum-v["hp"],25 if key=="rift" else 50)
+                    self.assertEqual(maximum-v["hp"],50)
                     self.assertEqual(heroes.public(p,self.now)["sniper"],1.5)
 
     def test_m2_rank_and_defenses_under_pressure(self):
@@ -399,7 +398,7 @@ class Combat(unittest.TestCase):
         for key in ("rift","jarl","king","wick","ember"):
             a,b=self.a,self.b
             a.update(look=key,level=15)
-            for slot,amount in [("a",3 if key=="rift" else 0),("s",25 if key=="rift" else 50),("q",5 if key=="jarl" else 25)]:
+            for slot,amount in [("a",3 if key=="rift" else 0),("s",50),("q",5 if key=="jarl" else 25)]:
                 self.assertEqual(combat.spec(a,slot)[0],amount)
                 self.assertEqual(combat.monster_hit(a,{"tier":"boss"},amount,slot,.8),amount)
                 for i in range(6):

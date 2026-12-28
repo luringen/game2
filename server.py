@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 52
+HERO_PROTOCOL = 53
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -2515,7 +2515,7 @@ def tick_bots(room, dt, now):
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
             elif bot["look"]=="rift":priority=("move","r","q","e","s","a")
             for slot in priority:
-                if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"] or sum(t>now for t in bot["rushes"])>=2):continue
+                if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"]):continue
                 if bot["look"]=="rift" and (slot=="thunder" or d>heroes.spec(bot,slot)[2]):continue
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue

@@ -21,7 +21,7 @@ export const arsenal = {
     ["Upheaval","Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Leap and stun enemies within 130 of landing.",8,"anchor"],
     ["Shipbreaker","Wind up for 0.65s. Slow by 25% for 1.5s.",24,"hull"],
-    ["Hellrush","Rush 630 and launch enemies for 0.36s. Two charges, 2s per charge.",2,"jet"]],
+    ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
   "jarl":[
     ["Storm Spiral","Strike, lift and stun enemies in a line.",7,"vortex"],
     ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],

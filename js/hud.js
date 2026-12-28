@@ -205,14 +205,9 @@ export function abilities(h){
     const left=Math.max(0,state.diveLeft-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
   }
-  if(rift){
-    const rushes=state?.rushes?.filter(t=>t>elapsed)??[],available=2-rushes.length;
-    const next=Math.max(0,(rushes[0]||0)-elapsed);
-    const bars=[0,1].map(i=>i<available?1:i===available?1-next/move[2]:0);
-    Object.assign(list.at(-1),{bars,on:f.leap?.cast.slot==="move"});
-  }
+  if(rift)list.at(-1).on=f.leap?.cast.slot==="move";
   if(shiftLocked(f)){
-    Object.assign(list.at(-1),{locked:true,on:false,bars:null,timer:"L"+combat.shiftLevel,
+    Object.assign(list.at(-1),{locked:true,on:false,timer:"L"+combat.shiftLevel,
       fill:0,desc:"Unlock at Lv "+combat.shiftLevel+" · "+move[1]});
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
@@ -335,10 +330,6 @@ function skillTile(c,a,i,x,y,hero,color){
       c.fillStyle=i<a.rank?"#ffe09c":"#2d363c";
       c.fillRect(-41+i*10,-41,7,5);
     }
-  }
-  if(a.bars){
-    c.fillStyle="#040609e6";c.fillRect(-42,29,84,11);
-    a.bars.forEach((v,j)=>line(c,-38+j*40,33,36,v,v>=1?mint:gold));
   }
   if(a.recast&&!a.locked&&!waiting){
     c.fillStyle="#040609e6";c.fillRect(-47,16,94,23);

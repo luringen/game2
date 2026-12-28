@@ -817,9 +817,10 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"move",0,10)
         self.assertEqual(self.sim.snapshot()["zones"],[])
         self.assertAlmostEqual(self.sim.zones[0]["duration"],.27)
-        self.assertEqual(heroes.public(p,self.now)["rushes"],[2])
-        self.assertEqual(heroes.public(p,self.now)["dash"],[])
-        self.assertEqual(heroes.public(p,self.now)["hook"],0)
+        hud=heroes.public(p,self.now)
+        self.assertEqual(hud["dash"],[])
+        self.assertEqual((hud["hook"],hud["hookMax"]),(8,8))
+        self.assertEqual(hud["hookMax"],heroes.spec(dict(p,look="jarl"),"move")[1])
         self.advance(2)
         until=v["air"]
         self.assertGreater(until,self.now)
@@ -836,19 +837,27 @@ class Deathmatch(TestCase):
         self.advance(3)
         self.sim.cast(p,"move",3.14159)
         hud=heroes.public(p,self.now)
-        self.assertEqual((hud["rushes"],hud["hook"]),([1.5,3.5],1.5))
-        self.advance(10)
-        self.sim.cast(p,"move",0)
+        self.assertEqual(hud["hook"],7.5)
         self.assertFalse(self.sim.zones)
         self.sim.cast(p,"dash",0)
         self.assertTrue(p["dodge"])
+        self.assertEqual(heroes.public(p,self.now)["dash"],[4])
+        self.advance(20)
+        self.assertEqual(heroes.public(p,self.now)["hook"],6.5)
+        self.sim.now=p["cd"]["move"]-.01
+        self.sim.cast(p,"move",math.pi)
         self.assertFalse(self.sim.zones)
-        hud=heroes.public(p,self.now)
-        self.assertEqual((hud["dash"],hud["dashMax"],hud["rushes"]),([4],4,[1,3]))
-        self.advance(21)
-        self.sim.cast(p,"move",0)
+        self.sim.now=p["cd"]["move"]
+        self.sim.cast(p,"move",math.pi)
         self.assertEqual(self.sim.zones[0]["slot"],"rift_move")
-        self.assertEqual(heroes.public(p,self.now)["dash"],[2.95])
+        self.assertEqual(heroes.public(p,self.sim.now)["hook"],8)
+
+    def test_blocked_hellrush_keeps_shift_ready(self):
+        p=self.spawn_rift()
+        with patch.object(self.sim,"blocked",return_value=True):
+            self.sim.cast(p,"move",0)
+        self.assertFalse(self.sim.zones)
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
 
     def test_rift_dodge_does_not_consume_or_trigger_hellrush(self):
         p=self.spawn_rift()
@@ -857,17 +866,17 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(p["dash_end"]-self.now,.17)
         self.sim.cast(p,"move",0)
         self.assertFalse(self.sim.zones)
-        self.assertEqual(heroes.public(p,self.now)["rushes"],[])
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
         self.advance(4)
         self.assertFalse(p["dodge"])
         self.assertFalse(self.rook["air"])
         self.sim.cast(p,"dash",0)
         self.assertFalse(p["dodge"])
         self.sim.cast(p,"move",0)
-        self.assertEqual(heroes.public(p,self.now)["rushes"],[2])
+        self.assertEqual(heroes.public(p,self.now)["hook"],8)
         self.assertEqual(heroes.public(p,self.now)["dash"],[3.8])
         heroes.reset(p)
-        self.assertFalse(p["rushes"] or p["dashes"])
+        self.assertFalse(p["cd"].get("move") or p["dashes"])
 
     def test_blood_aura_reduces_all_sources_and_expires(self):
         p=self.spawn_rift()
@@ -965,7 +974,7 @@ class Deathmatch(TestCase):
         wave=self.sim.shots[0]
         self.assertEqual((wave["slot"],wave["left"],wave["speed"]),("shockwave",1150,1220))
         self.advance(7)
-        self.assertEqual(self.rook["hp"],hp-25)
+        self.assertEqual(self.rook["hp"],hp-50)
         self.assertAlmostEqual(p["cd"]["s"]-self.now,1.65)
 
     def test_shockwave_and_thunderpiercer_match_trajectories(self):

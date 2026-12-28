@@ -192,7 +192,7 @@ def duel(left,right,spacing,level,style="even",gap=0):
                 if p is a and style=="defend" and d<360 and i%18==0:
                     sim.cast(p,"dash",aim+1.57,d)
                 if p is a and style=="novice" and i%9==0:aim+=.68
-                if key=="rift" and d>390 and len(p["rushes"])<2:
+                if key=="rift" and d>390 and now>=p["cd"].get("move",0):
                     sim.cast(p,"move",aim,d)
                     continue
                 for s in COMBOS[key]:

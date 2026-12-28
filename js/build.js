@@ -27,7 +27,7 @@ export function values(key,slot,rank,level=1,hero){
   }
   const cd=delay[i];
   parts.push(slot==="a"&&key==="rift"?"Hold M1 · No reload":cd+"s CD");
-  if(slot==="s"&&profile.primary===false)parts.push("Up to "+farm.rangedTargets+" PvE targets for full damage");
+  if(slot==="s")parts.push("Up to "+farm.rangedTargets+" PvE targets for full damage");
   if(power[i]&&slot!=="s"&&!profile.fixedDamage&&(hero?.learning||hero?.practice)){
     const gain=1+(level-1)*campaign.damagePerLevel;
     const mob=power[i]*gain*(profile.monster[slot]??1);

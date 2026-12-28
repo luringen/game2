@@ -96,8 +96,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.ok(a.desc.includes(s==="a"&&key==="rift"?"No reload":a.max+"s CD"));
       if(s==="s"){
         assert.equal(a.max,2);
-        if(key!=="rift")assert.match(a.desc,/50 damage.*3 PvE targets/);
-        else assert.match(a.desc,/25 damage/);
+        assert.match(a.desc,/50 damage.*3 PvE targets/);
       }
     }
   }

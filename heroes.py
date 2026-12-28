@@ -117,7 +117,7 @@ def reset(p, practice=False):
     p.update(stance=0,jump_until=0,caged=False,rift_slow=0,rift_busy=0,wrath_end=0,flight_end=0,recasts=[],extended=False,pin=0,frozen=0,air_duration=.75,rewind=None,flight_origin=None,storm_end=0,xp=0,level=1,peak=1,vortex_end=0,weapon=1,hidden=0,caught=None,
              wallet=0,kit={},armed=KITS[key][1],hp=KITS[key][0],cd={},heat=0,
              iron=0,curse={},last_pos=pos(p),xp_budget=KITS[key][0],
-             shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],rushes=[],dash_end=0,
+             shadow=0,steps=0,combo_end=0,barrage=0,air=0,dance=0,dashes=[],dash_end=0,
              iron_end=0,heat_end=0,hero_key=key,practice=practice,ram=0,hook_until=0,travel=66)
 
 
@@ -257,9 +257,6 @@ def public(p,now):
         if (ink:=p.get("rift_ink")) and now<ink[1]+9:
             # Recover the ramp on a late join, even if the last swing missed.
             darkness["ink"]=[round(min(2,now-ink[0]),3),round(now-ink[1],3)]
-        rushes=[left(t) for t in p["rushes"] if t>now]
-        darkness["rushes"]=rushes
-        wait=rushes[0] if len(rushes)>=2 else 0
     return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=spec(p,"s")[1],**scope,**beam,
                 ranks=p["ranks"],points=combat.points(p),arena=bool(p.get("harbor") and not p.get("learning")),learning=p["learning"],
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"thunder" if p["look"]=="jarl" else "e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
@@ -505,9 +502,9 @@ class Arena:
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
                                left=length,speed=speed,r=radius,hits=set(),back=False))
         shot=self.shots[-1]
-        # Both precision shots and Phantom bolts can chain from the first level.
+        # All M2 variants chain on island crews, independently of the M1 type.
         if (self.port and self.port.phase=="islands" and p.get("learning")
-                and slot in ("r","phantom") and combat.basic_attack(p["look"])=="s"):
+                and combat.slot_of(slot)=="s" and p["look"] in combat.KITS):
             shot["bounces"]=FARM["rangedTargets"]-1
         return shot
 
@@ -781,11 +778,6 @@ class Arena:
             if slot=="dash":
                 if p.get("veil_action"):return
             else:return rogue.cast(self,p,slot,a,d)
-        if key=="rift" and slot=="move":
-            p["rushes"]=[t for t in p["rushes"] if t>now]
-            if len(p["rushes"])>=2 or now<p["dash_end"]:return
-            self.cancel_hammer(p)
-            return self.rift_cast(p,slot,a,d)
         again=arcana.cast_again(p,slot)
         if again:
             self.magic.detonate(again)
@@ -803,6 +795,9 @@ class Arena:
             self.emit("blink",id=p["id"],x=p["x"],y=p["y"])
             return
         if ready_at<p["cd"].get(slot,0):return
+        if key=="rift" and slot=="move":
+            if now<p["dash_end"]:return
+            return self.rift_cast(p,slot,a,d)
         if slot=="hook":
             escaping=in_vortex(p,now)
             water=False
@@ -1024,7 +1019,7 @@ class Arena:
         self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
 
     def rift_cast(self,p,slot,a,d):
-        damage,_,reach=spec(p,slot)
+        damage,cd,reach=spec(p,slot)
         x,y=pos(p)
         if slot=="a":
             # A held input requests each swing separately. Only the animation cycles.
@@ -1058,10 +1053,9 @@ class Arena:
                 if slot=="move":
                     distance=dist(pos(p),(x,y))
                     if not distance:return
-                    if not self.practice:
-                        # Hellrush recharges sequentially, independently of Space.
-                        start=p["rushes"][-1] if p["rushes"] else self.now
-                        p["rushes"].append(start+RIFT["move"][1])
+                    # A blocked rush must not spend Shift or interrupt the swing.
+                    self.cancel_hammer(p)
+                    self.start_cooldown(p,slot,cd)
                     delay=max(.05,delay*distance/reach)
                 else:p["jump_until"]=self.now+delay
             if travel or slot=="r":
