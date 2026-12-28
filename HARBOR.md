@@ -6,11 +6,12 @@ Välj Campaign i lobbyn. Som standard fylls lediga platser med botar så att ni 
 
 - Laddskärmen visar de fyra hörnbaserna. Servern inväntar varje klients bekräftelse på att laddningen är klar. Om laddningen tar mer än 120 sekunder avbryts starten.
 - Under de första 20 sekunderna kan du röra dig i basen. Matchklockan högst upp i mitten börjar gå när spjuten sänks. Den visar aktiv tid på ön och står stilla under demonfasen.
-- Alla börjar på nivå 1 med M2. Alla utom Tempest har även M1. På nivå 2 får du Q, på nivå 3 E, på nivå 4 Shift och på nivå 5 R. Space är tillgänglig från start och har fyra sekunders nedkylning.
-- Säkra **10 000 guld** före de andra. När du står nära din egen kista töms ryggsäcken automatiskt med **250 guld per sekund**. En diamant är värd 25 guld. Om du går därifrån stannar insättningen. En träff pausar den i två sekunder från senaste träffen. Det som redan hunnit in i kistan är säkert.
+- Alla börjar på nivå 1 med M2. Bloodfang har även M1. På nivå 2 får du Q, på nivå 3 E, på nivå 4 Shift och på nivå 5 R. Space är tillgänglig från start och har fyra sekunders nedkylning.
+- Säkra **10 000 guld** före de andra. När du står nära din egen kista töms ryggsäcken automatiskt med **500 guld per sekund**. En diamant är värd 25 guld. Om du går därifrån stannar insättningen. En träff pausar den i två sekunder från senaste träffen. Det som redan hunnit in i kistan är säkert.
 - Ön har **24 grupper** med två närstridsmonster och två skyttar i varje. När det fjärde monstret dör startar en gemensam nedräkning på **2 minuter**. Den visas på platsen och på kartan när du håller **M**. Tiden står stilla under demonfasen. Monster på någon annans mark ger 20 procent extra guld.
 - Den som sätter sista träffen på en annan spelare får allt obankat guld från dennes ryggsäck. Bonusen på 140 guld har 35 sekunders spärr mot samma motståndare. Du tappar ädelstenarna när du dör. Dör du utan att en annan spelare får sista träffen tappar du även 45 procent av det obankade guldet på marken. Klicka på tappade skatter i närheten för att ta dem.
-- Du återuppstår i basen efter tre sekunder. Ryggsäcken når sin största storlek vid 1 000 guld. Mängden guld påverkar inte farten.
+- Ön har 16 röda hälsodrycker. Gå över en dryck för att läka 30 % av max-HP, högst upp till full hälsa. En använd dryck återkommer efter 20 sekunders speltid på ön.
+- Du återuppstår i basen efter 0,5 sekunder. Ryggsäcken når sin största storlek vid 1 000 guld. Mängden guld påverkar inte farten.
 - Vid **09:30** syns och hörs en varning. Vid **10:00** dyker kistan upp i mitten. Stanna i cirkeln i åtta sekunder i sträck. Den första som lyckas får 1 000 guld i ryggsäcken. En ny kista dyker upp tio spelminuter efter att föregående öppnats.
 
 ## The Demon’s Trial
@@ -21,7 +22,7 @@ I Campaign pausas ön vid **05:00**. Efter blixten bromsas rörelsen till stilla
 
 I arenan börjar alla på nivå 15. Sex vinklade murar och fyra runpelare ger skydd. Det står två gröna hälsodrycker på vardera sidan. Gå över en dryck för att läka upp till 30 HP. Vid full hälsa ligger drycken kvar. Den som tar en dryck förbrukar den för alla i 20 sekunder.
 
-1. De första 60 sekunderna återuppstår döda spelare på avstånd från motståndarna.
+1. De första 60 sekunderna återuppstår döda spelare efter 0,5 sekunder på avstånd från motståndarna.
 2. Under 30 sekunders Final Stand får utslagna spelare följa de överlevande. Den sista överlevande vinner direkt.
 3. Finns flera kvar tar de ökande skada under högst tolv sekunders Sudden Death. Vid tidsgränsen avgör kvarvarande hälsa. Vid lika hälsa eller samtidiga elimineringar avgör utdelad skada, sedan antal dödade och slutligen en förlottad ordning.
 4. Alla återvänder till sina platser och får tillbaka sina värden från ön. Vinnaren får 2 000 guld i ryggsäcken när spelet återupptas. Återkomstskyddet varar i 2,5 sekunder.

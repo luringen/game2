@@ -48,7 +48,7 @@ for(const touch of [false,true]){
   assert.equal(a.view().camX,3010);
 }
 // A tap already released before the frame must not queue a hammer combo.
-for(const key of ["rift","jarl"]){
+for(const key of Object.keys(combat.kits)){
   const events=[];
   const game={time:1,screenToWorld:(x,y)=>({x,y}),net:{send:m=>events.push(m)},input:{keys:new Set()}};
   const f={look:{key},hero:{cds:[0,0,0,0]},x:0,y:0,heroAt:1,angle:0};
@@ -63,17 +63,16 @@ for(const key of ["rift","jarl"]){
 for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};
   const get=()=>abilities({player,port:{},calm:true,time:0});
-  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[key==="jarl",true,true,true,false],key);
+  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[key!=="rift",true,true,true,false],key);
   assert.equal(get().find(a=>a.key==="SPACE").max,4);
   for(let n=1;n<=5;n++){
     player.level=n;
     assert.equal(!!get()[5].locked,n<4,key);
-    assert.equal(get()[0].desc.includes("Lv 2 unlocks PvE bounce"),!["rift","jarl"].includes(key)&&n===1,key);
-    assert.equal(get()[0].desc.includes("bounces once"),!["rift","jarl"].includes(key)&&n>=2,key);
+    assert.equal(!!get()[0].unbound,key!=="rift",key);
   }
   player.level=15;
   for(const [i,s] of slots.entries()){
-    if(key==="jarl"&&s==="a"){
+    if(key!=="rift"&&s==="a"){
       assert.ok(get()[0].unbound);
       continue;
     }
@@ -87,8 +86,8 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.ok(a.desc.includes(s==="a"&&key==="rift"?"No reload":a.max+"s CD"));
       if(s==="s"){
         assert.equal(a.max,2);
-        if(key==="jarl")assert.match(a.desc,/50 damage.*3 PvE targets/);
-        else assert.ok(a.desc.includes(combat.profiles[key].fixedDamage?"25 damage":combat.m2HealthPercent[n-1]+"% max HP in PvP"));
+        if(key!=="rift")assert.match(a.desc,/50 damage.*3 PvE targets/);
+        else assert.match(a.desc,/25 damage/);
       }
     }
   }

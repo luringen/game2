@@ -192,7 +192,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(p["objective"],0)
         self.now+=1
         self.game.tick(self.now)
-        self.assertEqual((p["wallet"],p["objective"]),(751,250))
+        self.assertEqual((p["wallet"],p["objective"]),(501,500))
         server.hurt_player(self.room,p,self.b,3)
         self.assertNotIn(p["id"],self.game.banking)
         self.assertEqual(self.game.snapshot(self.now)["ships"][0]["bankWait"],2)
@@ -200,20 +200,20 @@ class PortTest(unittest.TestCase):
         server.hurt_player(self.room,p,None,5,source="npc")
         self.now+=1.9
         self.game.tick(self.now)
-        self.assertEqual(p["objective"],250)
+        self.assertEqual(p["objective"],500)
         self.now+=.1
         self.game.tick(self.now)
         self.now+=.4
         self.game.tick(self.now)
-        self.assertEqual(p["objective"],350)
+        self.assertEqual(p["objective"],700)
         p["x"]+=500
         self.game.tick(self.now+.5)
         p["x"]-=500
         self.game.tick(self.now+1)
-        self.assertEqual(p["objective"],350)
-        self.game.tick(self.now+3.62)
+        self.assertEqual(p["objective"],700)
+        self.game.tick(self.now+1.61)
         self.assertEqual((p["wallet"],p["gems"],p["objective"]),(0,1,1001))
-        self.game.tick(self.now+3.71)
+        self.game.tick(self.now+1.66)
         self.assertEqual((p["wallet"],p["gems"],p["objective"]),(0,0,1026))
         self.assertFalse(self.game.banking)
 
@@ -251,7 +251,8 @@ class PortTest(unittest.TestCase):
         self.now+=25
         server.update_match(self.room,.05,self.now)
         self.assertEqual(self.room["phase"],"play")
-        self.assertFalse(self.sim.coins or self.room["items"])
+        self.assertFalse(self.room["items"])
+        self.assertEqual([server.position(c) for c in self.sim.coins if c["heal"]],harbor.ISLAND_HEALS)
         self.assertEqual(len(self.sim.units),96)
         self.assertEqual({v["camp"]["id"] for v in self.sim.units},{c["id"] for c in harbor.CAMPS})
         self.assertTrue(all(harbor.walk(v["x"],v["y"]) for v in self.sim.units))
@@ -1147,6 +1148,42 @@ class PortTest(unittest.TestCase):
             self.assertFalse(field.walk(*edge))
             self.assertTrue(field.walk(*field.slide(start,edge)))
 
+    def test_island_potions_are_accessible_and_restore_thirty_percent(self):
+        self.assertEqual(len(set(harbor.ISLAND_HEALS)),16)
+        self.assertEqual(len(self.sim.snapshot()["coins"]),16)
+        for pot in self.sim.coins:
+            xy=server.position(pot)
+            with self.subTest(position=xy):
+                self.assertTrue(harbor.walk(*xy))
+                self.assertFalse(harbor.nav.blocked(*xy,90,coast=True))
+                self.assertTrue(harbor.nav.route(harbor.CENTER,xy,connected=True))
+                self.assertGreater(min(dist(xy,v["home"]) for v in self.sim.units),300)
+                self.game.move(self.a,xy)
+                self.a["hp"]=heroes.cap(self.a)
+                self.advance(.05)
+                self.assertEqual(pot["at"],0)
+                self.a["hp"]=40
+                self.advance(.05)
+                self.assertEqual(self.a["hp"],75)
+                self.assertAlmostEqual(pot["at"],self.now+20)
+        self.assertEqual(self.sim.snapshot()["coins"],[])
+        self.a["hp"]=heroes.cap(self.a)-3
+        self.advance(19.9)
+        self.assertEqual(self.a["hp"],heroes.cap(self.a)-3)
+        self.advance(.11)
+        self.assertEqual(self.a["hp"],heroes.cap(self.a))
+
+    def test_half_second_respawn_on_island_and_in_trial(self):
+        for phase in ("islands","battle"):
+            if phase=="battle":self.board()
+            self.assertEqual(self.game.phase,phase)
+            server.kill_player(self.room,self.b,self.a)
+            self.advance(.49)
+            self.assertFalse(self.b["alive"])
+            self.advance(.01)
+            self.assertTrue(self.b["alive"])
+            self.assertEqual(self.b["hp"],heroes.cap(self.b))
+
     def test_trial_potions_are_shared_capped_and_regrow(self):
         self.board()
         arena=self.room["battle"]
@@ -1167,7 +1204,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.b["hp"],heroes.cap(self.b)-5)
         self.advance(.2)
         self.assertEqual(self.b["hp"],heroes.cap(self.b))
-        self.assertFalse(self.sim.coins)
+        self.assertEqual([server.position(c) for c in self.sim.coins],harbor.ISLAND_HEALS)
 
     def test_pvp_transfer_and_return(self):
         self.a.update(x=self.a["x"]+80,xp=35,wallet=12,hp=90,objective=220)

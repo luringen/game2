@@ -5,7 +5,9 @@ from pathlib import Path
 
 _DATA = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
 _HEADINGS = _DATA["headings"]
-NPC_RADIUS = 24
+GROUND_RADIUS = 24
+MONSTER_RADIUS = 48
+MONSTER_HEIGHT = 32
 
 
 def _bounds(discs):
@@ -14,7 +16,9 @@ def _bounds(discs):
 
 
 _FRAMES = {key: [_bounds(d) for d in poses] for key,poses in _DATA["bodies"].items()}
-_DEFAULT = _bounds([(0,0,NPC_RADIUS)])
+_DEFAULT = _bounds([(0,0,GROUND_RADIUS)])
+# The feet and torso are combat targets only. Navigation still uses ground positions.
+_MONSTER = _bounds([(0,0,MONSTER_RADIUS),(0,-MONSTER_HEIGHT,MONSTER_RADIUS)])
 
 
 def stance(v, dx, dy):
@@ -23,7 +27,14 @@ def stance(v, dx, dy):
     return 1 + round((atan2(dy,dx)-v.get("a",0))*2/pi) % 4
 
 
+def monster_radius(v):
+    # Training opponents are pirates with normal skinned hitboxes.
+    return MONSTER_RADIUS if v.get("npc") and not v.get("look") else 0
+
+
 def frame(v, now, *, ground=False):
+    if not ground and monster_radius(v):
+        return _MONSTER, 0
     frames = _FRAMES.get(v.get("look"))
     if ground or not frames:
         return _DEFAULT, 0

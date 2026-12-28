@@ -9,7 +9,7 @@ export const campaign = {
   "spawnShield":1.6,
   "satchel": {"fullGold":1000},
   "rift": {
-    "goal":10000, "bankRate":250, "bankDelay":2, "gate":20, "respawn":3, "killGold":140, "mobGoldScale":8,
+    "goal":10000, "bankRate":500, "bankDelay":2, "gate":20, "respawn":0.5, "potionFraction":0.30, "killGold":140, "mobGoldScale":8,
     "huntWarning":30, "huntInterval":600, "huntRadius":169, "huntHold":8, "huntGold":1000,
     "awakening":300, "dusk":3, "lift":2.2, "extract":0.65, "linger":3,
     "fade":1, "rise":1, "speech":2.65,

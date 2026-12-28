@@ -39,10 +39,9 @@ def player_hit(p,v,damage,effect,now,arena,secondary=0):
     if profile.get("fixedDamage"):
         direct,power=damage,0
     elif slot=="s":
-        percent=RULES["m2HealthPercent"][rank(p,"s")-1]
-        share=(cap*percent+99)//100
-        direct=0 if secondary else share
-        power=share*secondary
+        # Phantom's double has already scaled the projectile at launch.
+        direct=0 if secondary else damage
+        power=damage if secondary else 0
     else:
         power=damage*profile["player"].get(slot,1)
     if not direct and not power:return 0,None
@@ -77,11 +76,10 @@ def player_hit(p,v,damage,effect,now,arena,secondary=0):
 def monster_hit(p,v,damage,effect,level_bonus):
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
-    if profile.get("fixedDamage"):return damage
-    bonus=FARM["bonus"][rank(p,"a")-1] if slot=="a" else 0
+    if profile.get("fixedDamage") or slot=="s":return damage
     scale=profile["monster"].get(effect,profile["monster"].get(slot,1))
     if v.get("tier")=="boss":scale*=profile["boss"]
-    return round(damage*(1+bonus+level_bonus)*scale)
+    return round(damage*(1+level_bonus)*scale)
 
 
 def stats(key, slot, rank=1):

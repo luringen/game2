@@ -52,6 +52,10 @@ CLIFFS=[]
 ARENA_COVER=[]
 PORTAL_AXES=((0,-1),(1,0),(0,1),(-1,0))
 RUNES=[offset(508*dx,508*dy) for dx,dy in PORTAL_AXES]
+# Three lane pickups per quadrant and one on each approach from the portals.
+ISLAND_HEALS=[offset(sx*x,sy*y) for sx in (-1,1) for sy in (-1,1)
+              for x,y in ((196,414),(402,228),(120,230))]
+ISLAND_HEALS.extend(offset(370*dx,376*dy) for dx,dy in PORTAL_AXES)
 LINKS=(2,3,0,1)
 PORTAL_REACH=165
 # Distances from pad centre towards the sea. The three edge-on arches
@@ -620,8 +624,8 @@ class Harbor:
         heading_home=not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
         # Let wounded bots contest nearby potions without crossing walls.
         potion=None
-        if self.boarded and bot["hp"]<heroes.cap(bot)*.65:
-            potion=min((q for q in self.room["battle"].coins if q["at"]<=now
+        if bot["hp"]<heroes.cap(bot)*.65:
+            potion=min((q for q in self.room["battle"].coins if q.get("heal") and q["at"]<=now
                         and distance(q)<570 and self.nav.clear(here,(q["x"],q["y"]))),
                        key=distance,default=None)
         if potion:

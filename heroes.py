@@ -73,7 +73,7 @@ def best(p):
     return 1
 
 # Ground areas keep their original radius. Directed attacks use the visible body.
-BODY_RADIUS = hitboxes.NPC_RADIUS
+BODY_RADIUS = hitboxes.GROUND_RADIUS
 
 def pos(p):
     return p["x"],p["y"]
@@ -402,7 +402,6 @@ class Arena:
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         if self.port and p.get("look")=="wick" and slot=="e":v["wick_hook"]=(p["id"],now+2)
         if not damage and (slot in ("rift_e","blackVortex") or
-                (slot=="magic" and p.get("look")=="jarl") or
                 (slot=="e" and p.get("look") in ("wick","king"))):return True
         hp_before=v["hp"]
         hero=p.get("look")
@@ -485,7 +484,7 @@ class Arena:
         b.update(id=self.seq,x=first["x"],y=first["y"],a=arcana.angle(origin,pos(nearest)),
                  left=reach,flight=reach/b["speed"],guided=(nearest,nearest.get("life")))
         self.emit("fork",id=b["p"]["id"],x=b["x"],y=b["y"],tx=nearest["x"],ty=nearest["y"],
-                  shot=b["id"],duration=max(0,reach-hitboxes.NPC_RADIUS-b["r"])/b["speed"])
+                  shot=b["id"],duration=max(0,reach-hitboxes.MONSTER_RADIUS-b["r"])/b["speed"])
         return True
 
     def melee_reach(self,p,v,radius):
@@ -498,13 +497,10 @@ class Arena:
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
                                left=length,speed=speed,r=radius,hits=set(),back=False))
         shot=self.shots[-1]
-        # Check character level at launch. A kill that unlocks level 2
-        # cannot retroactively add a bounce to a level 1 bullet.
-        if self.port and self.port.phase=="islands" and p.get("learning"):
-            if slot=="r" and p["look"]=="jarl":
-                shot["bounces"]=FARM["tempestTargets"]-1
-            elif slot in ("a","shadebolt") and p["look"]!="rift" and p["level"]>=FARM["bounceLevel"]:
-                shot["bounces"]=1
+        # Both precision shots and Phantom bolts can chain from the first level.
+        if (self.port and self.port.phase=="islands" and p.get("learning")
+                and slot in ("r","phantom") and combat.basic_attack(p["look"])=="s"):
+            shot["bounces"]=FARM["rangedTargets"]-1
         return shot
 
     def clear_attacks(self,p):
@@ -1110,7 +1106,7 @@ class Arena:
             distance=dist((x,y),pos(v))
             if slot=="a":
                 if distance>z["r"]+210 or not hitboxes.in_swing(v,self.now,(x,y),z["a"],self.melee_reach(p,v,z["r"]),HAMMER_HALF_ANGLE):continue
-            elif distance>z["r"]:continue
+            elif distance>z["r"]+hitboxes.monster_radius(v):continue
             if not self.api.clear_shot(self.room,(x,y),pos(v)) or self.magic.crossed((x,y),pos(v),0):continue
             angle=atan2(v["y"]-y,v["x"]-x)
             rings=combat.RULES["shipbreaker"]
@@ -1220,15 +1216,15 @@ class Arena:
         # sweeps. Include both ends of a moving disc. Player silhouettes and
         # the admiral's ground-disc salvo still use the full test below.
         motion=motion or {}
-        radius=hitboxes.NPC_RADIUS+max(b["r"],14)
+        radius=hitboxes.MONSTER_RADIUS+max(b["r"],14)
         reach_x=radius+abs(sx*count)
-        reach_y=radius+abs(sy*count)
+        reach_y=radius+hitboxes.MONSTER_HEIGHT+abs(sy*count)
         targets=[]
         for v in candidates:
             if self.api.allies(p,v):continue
             if b["slot"]=="buck" and v["id"] in b["hits"]:continue
             delta=motion.get(v["id"],(0,0))
-            if self.port and v.get("npc") and not v.get("look") and (
+            if self.port and hitboxes.monster_radius(v) and (
                     abs(v["x"]-b["x"])>reach_x+abs(delta[0]) or
                     abs(v["y"]-b["y"])>reach_y+abs(delta[1])):continue
             targets.append((v,delta,hitboxes.frame(v,self.now,ground=b["slot"]=="npc")))
@@ -1340,8 +1336,17 @@ class Arena:
             for v in self.targets(z["p"]):
                 if v["id"] in z["hits"]:continue
                 dx,dy=v["x"]-z["x"],v["y"]-z["y"]
-                if abs(dx*ux+dy*uy)>22:continue
-                lane=int((dy*ux-dx*uy+z["r"])//stride)
+                along=abs(dx*ux+dy*uy)
+                if along>hitboxes.MONSTER_RADIUS:continue
+                side=dy*ux-dx*uy
+                radius=hitboxes.monster_radius(v)
+                if radius:
+                    if along**2+max(0,abs(side)-z["r"])**2>radius**2:continue
+                    # An edge hit still needs an unobstructed section of the wave.
+                    side=max(-z["r"],min(z["r"]-.001,side))
+                    if not self.api.clear_shot(self.room,(z["x"]-uy*side,z["y"]+ux*side),pos(v)):continue
+                elif along>22:continue
+                lane=int((side+z["r"])//stride)
                 if not 0<=lane<WAVE_LANES or not z["lanes"]&(1<<lane):continue
                 z["hits"].add(v["id"])
                 if shadow:
@@ -1384,7 +1389,7 @@ class Arena:
 
     def vortex_targets(self,z):
         for v in self.targets(z["p"]):
-            if self.api.allies(z["p"],v) or dist(pos(v),pos(z))>z["r"]:continue
+            if self.api.allies(z["p"],v) or dist(pos(v),pos(z))>z["r"]+hitboxes.monster_radius(v):continue
             if self.api.clear_shot(self.room,pos(z),pos(v)):yield v
 
     def black_vortex(self,z):
@@ -1412,7 +1417,7 @@ class Arena:
         u=arcana.clamp(age/PULL_DURATION,1)
         progress=u*u*(3-2*u)
         for v in z["caught"]:
-            if not v["hp"] or dist(pos(v),pos(z))>z["r"]+1:continue
+            if not v["hp"] or dist(pos(v),pos(z))>z["r"]+hitboxes.monster_radius(v)+1:continue
             travel=dist(pos(v),pos(z))*(progress-z["progress"])/max(1e-8,1-z["progress"])
             if travel>0:self.push(v,arcana.angle(pos(v),pos(z)),travel,patrol=True)
         z["progress"]=progress
@@ -1427,7 +1432,7 @@ class Arena:
             owner=z["p"]
             self.emit(z["slot"],id=owner["id"],look=owner["look"],x=z["x"],y=z["y"],r=z["r"])
             for v in list(self.targets(owner)):
-                if dist(pos(v),pos(z))<=z["r"]:
+                if dist(pos(v),pos(z))<=z["r"]+hitboxes.monster_radius(v):
                     angle=atan2(v["y"]-z["y"],v["x"]-z["x"])
                     damage=z["damage"]
                     marked=z["slot"]=="cinderfall" and owner["id"] in v.get("scorched",())
@@ -1594,8 +1599,12 @@ class Arena:
                 if p["alive"] and p["id"]!=coin.get("collector") and dist(pos(coin),pos(p))<56:
                     if coin.get("heal"):
                         if p["hp"]>=cap(p):continue
-                        p["hp"]=min(cap(p),p["hp"]+(TEMPO["potion"] if self.port else 45))
-                        self.emit("coin",id=p["id"],x=coin["x"],y=coin["y"])
+                        amount=TEMPO["potion"] if self.port else 45
+                        if self.port and not self.port.boarded:
+                            amount=round(cap(p)*CAMPAIGN["rift"]["potionFraction"])
+                        gain=min(cap(p)-p["hp"],amount)
+                        p["hp"]+=gain
+                        self.emit("coin",id=p["id"],x=coin["x"],y=coin["y"],gain=gain)
                     elif coin.get("drain"):
                         p.update(drain_end=now+10,drain_credit=0)
                         self.emit("drain",id=p["id"],x=coin["x"],y=coin["y"])
@@ -1624,10 +1633,9 @@ class Arena:
 
     def populate(self):
         if self.port:
-            if self.port.boarded:
-                self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in self.api.harbor.TRIAL_HEALS]
-                return
-            self.units.extend(self.api.harbor.inhabitants())
+            spots=self.api.harbor.TRIAL_HEALS if self.port.boarded else self.api.harbor.ISLAND_HEALS
+            self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in spots]
+            if not self.port.boarded:self.units.extend(self.api.harbor.inhabitants())
             return
         if self.practice:
             for i,(x,y) in enumerate(self.api.CABIN["practiceBots"],start=1):

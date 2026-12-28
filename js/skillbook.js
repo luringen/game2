@@ -23,7 +23,7 @@ export const arsenal = {
     ["Shipbreaker","Wind up for 0.65s. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s. Two charges, 2s per charge.",2,"jet"]],
   "jarl":[
-    ["Storm Spiral","Lift and stun enemies in a line without dealing damage.",7,"vortex"],
+    ["Storm Spiral","Strike, lift and stun enemies in a line.",7,"vortex"],
     ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],
     ["Thunder God's Wrath","Channel a steerable beam. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
     ["Stormflight","Sprint 100% faster for 2 seconds.",8,"jet"]],

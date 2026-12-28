@@ -13,8 +13,8 @@ import heroes, harbor, server
 
 DT = .05
 COMBOS = {
-    "jarl": "esqr", "wick": "erqsa", "king": "eqsra", "ember": "qesra",
-    "rift": "eqsra", "rogue": "esraq"
+    "jarl": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
+    "rift": "eqsra", "rogue": "esrq"
 }
 
 
@@ -277,7 +277,7 @@ elif __name__=="__main__":
         print(json.dumps(report,indent=2))
     else:
         print("Seconds to kill (median) and 1s damage vs stationary targets. X = dead or unfinished.")
-        print("hero       combo strafe early spell behind burst | Basic attack (Tempest M2) small, elite, boss (1/8/15)")
+        print("hero       combo strafe early spell behind burst | Basic attack (M2, Bloodfang M1) small, elite, boss (1/8/15)")
         for key,rows in report.items():
             duels = [statistics.median(r["time"] if r["clear"] else 45 for r in runs.values())
                      for style,runs in rows.items() if style!="farm"]

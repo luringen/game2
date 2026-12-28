@@ -3,6 +3,7 @@ from math import cos, sin, pi, dist, ceil
 from arcana import skill, xy, point, angle, stop
 
 import combat
+import hitboxes
 
 KIT = {slot:combat.stats("rogue",slot) for slot in combat.GATES}
 KIT["move"]=(0,skill("rogue","move")[2],220)
@@ -38,7 +39,7 @@ def choose(sim,p,origin,reach,aim):
     for v in sim.targets(p):
         if sim.api.allies(p,v):continue
         pos=xy(v)
-        if dist(origin,pos)>reach:continue
+        if dist(origin,pos)>reach+hitboxes.monster_radius(v):continue
         d=dist(aim,pos)
         if d<score and visible(sim,origin,pos):
             best,score=v,d
@@ -163,7 +164,7 @@ def strike(sim,p,action,cap):
     radius=170 if slot=="q" else 115
     hit=False
     a=cue["a"]
-    if v and dist(xy(p),xy(v))<=radius and visible(sim,xy(p),xy(v)):
+    if v and dist(xy(p),xy(v))<=radius+hitboxes.monster_radius(v) and visible(sim,xy(p),xy(v)):
         a=angle(xy(p),xy(v))
         if slot=="q":
             hit=sim.hit(p,v,combat.spec(p,"q")[0],"repulsion",a)

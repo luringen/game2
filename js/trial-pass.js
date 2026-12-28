@@ -109,6 +109,24 @@ function embers(c,t,fires){
   c.restore();
 }
 
+// Cache a second palette for the island pickup. Only emerald glass changes
+// colour, leaving the brass rim, cork and white cross on the same sprite.
+function islandPotion(sprite){
+  const tile=document.createElement("canvas");
+  tile.width=sprite.naturalWidth;tile.height=sprite.naturalHeight;
+  const c=tile.getContext("2d");
+  c.drawImage(sprite,0,0);
+  const pixels=c.getImageData(0,0,tile.width,tile.height),p=pixels.data;
+  for(let i=0;i<p.length;i+=4){
+    const glass=Math.max(0,p[i+1]-Math.max(p[i],p[i+2]));
+    p[i]+=glass*1.35;
+    p[i+1]-=glass*1.12;
+    p[i+2]+=glass*.09;
+  }
+  c.putImageData(pixels,0,0);
+  return tile;
+}
+
 export async function makeTrial(gl){
   const art=new Image(),pot=new Image();
   art.src="img/harbor/trial-atlas.webp";pot.src="img/harbor/trial-potion.webp";
@@ -137,6 +155,7 @@ export async function makeTrial(gl){
   let frame=false,left,top,width,height;
   return {
     pot:pot.naturalWidth?pot:null,
+    islandPot:pot.naturalWidth?islandPotion(pot):null,
     gpu:!!draw,
     preview:()=>overview,
     chartPoint:(u,v)=>[(u/unit-chartBounds.x)/chartBounds.w,(v/unit-chartBounds.y)/chartBounds.h],

@@ -221,7 +221,7 @@ export function abilities(h){
     for(const [i,slot] of slots.entries()){
       // Keep slot indices stable for the atlas, hotbar and touch controls.
       if(slot==="a"&&combat.profiles[f.look.key].primary===false){
-        Object.assign(list[i],{locked:true,unbound:true,desc:"",fill:0});
+        Object.assign(list[i],{locked:true,unbound:true,name:"Unbound",desc:"",fill:0});
         continue;
       }
       detail(list[i],f.look.key,slot,f);

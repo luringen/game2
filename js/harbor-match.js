@@ -54,7 +54,7 @@ export function portSync(g,p){
   if(p.phase!==prev?.phase){
     if(p.phase!=="dusk")g.input.clear();
     g.harborHint=null;
-    if(p.stage&&!prev?.stage&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
+    if((!prev||p.stage)&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
     if(g.portBlocks){
       g.blocks=g.baseBlocks=g.portBlocks[p.stage];
       g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;

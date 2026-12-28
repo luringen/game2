@@ -628,14 +628,21 @@ export function battleArt(c,g,view,plates=null){
       continue;
     }
     if(!type){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
-    if(g.port?.stage&&g.port.locked)continue;
-    if(g.port?.stage&&g.trialScene?.pot){
+    if(g.port){
+      if(g.port.locked||!onDeck(view,x,y,100))continue;
+      const island=!g.port.stage,pot=island?g.trialScene?.islandPot:g.trialScene?.pot;
       c.save();c.translate(x,y);
       oval(c,0,5,39,14,"#120516ba");
-      glow(c,0,-12,71,"#09fa7b73");
-      c.strokeStyle="#6efba8";c.lineWidth=2;
+      glow(c,0,-12,71,island?"#fa183b70":"#09fa7b73");
+      c.strokeStyle=island?"#ff7261":"#6efba8";c.lineWidth=2;
       c.beginPath();c.ellipse(0,3,33,12,0,0,tau);c.stroke();
-      c.drawImage(g.trialScene.pot,-42,-78+4*Math.sin(2.6*t+x),84,84);
+      const bob=g.calm?0:4*Math.sin(2.6*t+x);
+      if(pot)c.drawImage(pot,-42,-78+bob,84,84);
+      else{
+        oval(c,0,-24+bob,22,22,island?"#c0152a":"#147142");
+        line(c,"#fff8df",7,-13,-24+bob,13,-24+bob);
+        line(c,"#fff8df",7,0,-37+bob,0,-11+bob);
+      }
       c.restore();continue;
     }
     if(g.v2||g.mode==="deck"){
@@ -830,10 +837,16 @@ export function battleArt(c,g,view,plates=null){
         c.restore();
       }
     }else if(m.kind==="drain"&&f)drainCoin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
-    else if(m.kind==="coin"&&g.port?.stage&&f){
+    else if(m.kind==="coin"&&g.port&&f){
       c.translate((f.x-m.x)*u,(f.y-m.y)*u-84*u);
       glow(c,0,0,55,"#09fa7b8c");
-      line(c,"#ceffcf",7,-13,0,13,0);line(c,"#ceffcf",7,0,-13,0,13);
+      if(!g.port.stage&&m.gain){
+        c.font="bold 23px Georgia";c.textAlign="center";
+        c.lineWidth=4;c.strokeStyle="#071812";c.fillStyle="#ceffcf";
+        c.strokeText("+"+m.gain,0,0);c.fillText("+"+m.gain,0,0);
+      }else{
+        line(c,"#ceffcf",7,-13,0,13,0);line(c,"#ceffcf",7,0,-13,0,13);
+      }
     }
     else if((m.kind==="pickup"||m.kind==="coin")&&f)coin(c,(f.x-m.x)*u,(f.y-m.y)*u-28*Math.sin(u*Math.PI),t);
     else if(m.kind==="sonic"){
