@@ -141,6 +141,7 @@ def fire(sim,p,cue,elapsed):
             a=cue["echo"]
         bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
                             round(damage*combat.RULES["echoPower"]) if echo else damage,length,*combat.SHOTS["phantom" if heavy else "bolt"])
+        if echo:bolt["secondary"]=combat.RULES["echoPower"]
         bolt.update(x=source["x"],y=source["y"],first_dt=max(0,elapsed))
         sim.emit("veilFire",id=p["id"],shot=bolt["id"],slot=cue["slot"],echo=echo,
                  x=bolt["x"],y=bolt["y"],a=a)

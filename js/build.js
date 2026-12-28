@@ -17,7 +17,9 @@ const unit={
 export function values(key,slot,rank,level=1,hero){
   const [power,delay,range]=combat.kits[key][slot],i=Math.max(0,rank-1);
   const parts=[],profile=combat.profiles[key];
-  if(power[i]){
+  if(slot==="s"){
+    parts.push(combat.m2HealthPercent[i]+"% max HP in PvP before defenses");
+  }else if(power[i]){
     const volley=slot==="a"&&!["rift","rogue"].includes(key);
     const pvp=power[i]*profile.player[slot]*(hero?.arena?combat.tempo.arena:1);
     parts.push(+pvp.toFixed(1)+" PvP "+(volley?"× 3 damage":unit[key]?.[slot]||"damage"));
@@ -27,7 +29,7 @@ export function values(key,slot,rank,level=1,hero){
   if(slot==="a"&&key==="jarl"&&hero?.tempestForm>1)cd=+(cd+combat.tempestDelay).toFixed(2);
   if(key==="king"&&hero?.shade){
     if(slot==="a")cd=combat.shade.interval[Math.max(0,(hero.ranks?.q??1)-1)];
-    if(slot==="s")cd/=2;
+    if(slot==="s")cd=+(cd*combat.shade.m2Cooldown).toFixed(3);
   }
   parts.push(cd+"s CD");
   if(power[i]&&(hero?.learning||hero?.practice)){

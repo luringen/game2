@@ -30,13 +30,21 @@ def clear_life(p):
     p.pop("evaded_at",None)
 
 
-def player_hit(p,v,damage,effect,now,arena):
-    """Single victim-wide pressure budget, continuous across ticks, pellets and attackers.
-    Exhausted pressure scales excess damage only. Every hit still contributes."""
+def player_hit(p,v,damage,effect,now,arena,secondary=0):
+    """Direct M2 always delivers its health share before defensive abilities.
+    Follow-up damage, echoes and combo rewards use the normal burst budget."""
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
-    power=damage*profile["player"].get(slot,1)
-    if not power:return 0,None
+    cap=KITS[v["look"]]["hp"]
+    direct=0
+    if slot=="s":
+        percent=RULES["m2HealthPercent"][rank(p,"s")-1]
+        share=(cap*percent+99)//100
+        direct=0 if secondary else share
+        power=share*secondary
+    else:
+        power=damage*profile["player"].get(slot,1)
+    if not direct and not power:return 0,None
     first,second,bonus,name=profile["chain"]
     key=p["id"]
     event=None
@@ -51,8 +59,8 @@ def player_hit(p,v,damage,effect,now,arena):
     v["attackers"]={pid:t for pid,t in v["attackers"].items() if now-t<TEMPO["focusWindow"]}
     v["attackers"][key]=now
     if len(v["attackers"])>1:power*=TEMPO["focusScale"]
-    cap=KITS[v["look"]]["hp"]
     spent=max(0,v["pressure"]-max(0,now-v["pressure_at"])*cap*TEMPO["recharge"])
+    spent=min(cap*TEMPO["pressure"],spent+direct)
     room=max(0,cap*TEMPO["pressure"]-spent)
     full=min(room,power)
     v["pressure"]=spent+full
@@ -60,7 +68,7 @@ def player_hit(p,v,damage,effect,now,arena):
     amount=full+(power-full)*TEMPO["overflow"]+v["fraction"]
     loss=int(amount+0.5)
     v["fraction"]=amount-loss
-    return loss,event
+    return direct+loss,event
 
 
 def monster_hit(p,v,damage,effect,level_bonus):

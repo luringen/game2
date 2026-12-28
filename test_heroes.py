@@ -501,11 +501,11 @@ class PausedSkills(TestCase):
         sim.now+=.45
         sim.advance(sim.shots[0],.45)
         for bot in (v,other):
-            self.assertEqual(bot["hp"],bot["cap"]-5)
+            self.assertEqual(bot["hp"],bot["cap"]-7)
             self.assertGreater(bot["air"],101)
         sim.now=101
         sim.update_zone(sim.zones[0],.05)
-        self.assertEqual(v["hp"],v["cap"]-5-11)
+        self.assertEqual(v["hp"],v["cap"]-7-17)
 
 
 class GrandHall(TestCase):
@@ -920,7 +920,7 @@ class Deathmatch(TestCase):
         self.assertFalse(self.sim.snapshot()["zones"])
         self.advance(24)
         self.assertEqual(self.rook["hp"],120)
-        self.assertEqual(self.hex["hp"],hp-2)
+        self.assertEqual(self.hex["hp"],hp-3)
 
     def test_rift_shipbreaker(self):
         p=self.spawn_rift()
@@ -972,7 +972,7 @@ class Deathmatch(TestCase):
         self.sim.cast(p,"s",0)
         self.advance(7)
         self.assertEqual(self.rook["hp"],hp-25)
-        self.assertAlmostEqual(p["cd"]["s"]-self.now,2.45)
+        self.assertAlmostEqual(p["cd"]["s"]-self.now,3.45)
 
     def test_storm_crew(self):
         p=self.wick
@@ -1161,7 +1161,7 @@ class Deathmatch(TestCase):
         self.assertFalse(heroes.channeling(v,self.now) or self.sim.zones or w["jump_until"])
         self.assertFalse(heroes.disoriented(dead,self.now))
         self.advance(3)
-        self.assertEqual(v["hp"],heroes.cap(v)-4)
+        self.assertEqual(v["hp"],heroes.cap(v)-5)
         self.assertTrue(heroes.disoriented(v,self.now))
         server.hurt_player(self.room,v,None,1,source="kraken")
         self.assertFalse(heroes.disoriented(v,self.now))
@@ -1505,14 +1505,14 @@ class Deathmatch(TestCase):
         hud=heroes.public(p,self.now)
         self.assertEqual(p["cd"]["q"],self.now+16)
         self.assertEqual(hud["m1Max"],.5)
-        self.assertEqual((hud["shade"],hud["move"],hud["sniper"],hud["m2Max"]),(5,1.08,1.8,1.8))
+        self.assertEqual((hud["shade"],hud["move"],hud["sniper"],hud["m2Max"]),(5,1.08,2.88,2.88))
         self.assertFalse(heroes.stationary(p,self.now))
         hp=p["hp"]
         self.sim.hit(self.rook,p,10,"a",0)
         self.assertEqual(p["hp"],hp-10)
-        self.advance(37)
+        self.advance(58)
         self.sim.cast(p,"s",0)
-        self.assertEqual(heroes.public(p,self.now)["sniper"],1.8)
+        self.assertEqual(heroes.public(p,self.now)["sniper"],2.88)
         self.advance(172)
         self.assertEqual(heroes.movement(p,self.now),1)
         self.sim.cast(p,"s",0)
@@ -2272,7 +2272,7 @@ class Deathmatch(TestCase):
         v=sim.units[0]
         v.update(hp=300,cap=300)
         for i in range(1,60):sim.tick(.05,self.now+.05*i)
-        self.assertEqual(v["hp"],274)  # Twelve ticks, no extra hit at expiry.
+        self.assertEqual(v["hp"],265)  # Twelve ticks, no extra hit at expiry.
         self.assertFalse(heroes.stationary(p,sim.now))
 
     def test_storm_flight_and_single_dash(self):
@@ -2334,7 +2334,7 @@ class Deathmatch(TestCase):
         self.assertEqual(v["hp"],hp)
         sim.now=self.now+1
         self.assertFalse(sim.update_zone(zone,.05))
-        self.assertEqual(v["hp"],hp-8)
+        self.assertEqual(v["hp"],hp-13)
         self.assertAlmostEqual(v["stun_end"]-sim.now,.48)
         self.assertEqual(v["root"],v["stun_end"])
         self.assertLessEqual(sim.units[1].get("stun_end",0),sim.now)

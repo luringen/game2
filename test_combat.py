@@ -2,6 +2,7 @@
 import asyncio
 from collections import Counter
 import json
+import random
 import unittest
 from unittest.mock import patch
 
@@ -149,7 +150,7 @@ class Combat(unittest.TestCase):
         self.assertGreater(b["safe"],self.now)
         self.sim.cast(b,"a",0)
         self.assertEqual(b["safe"],0)
-        self.sim.hit(a,b,3000,"s",0)
+        self.sim.hit(a,b,3000,"a",0)
         self.assertFalse(b["alive"])
         self.assertEqual((a["wallet"],a["xp"]),receipt)
 
@@ -172,17 +173,85 @@ class Combat(unittest.TestCase):
         self.assertLess(other["hp"],hp)
         self.assertEqual(b["hp"],heroes.cap(b))
 
+    def test_full_rotation_against_idle_hero(self):
+        from tools.combat_lab import run
+        self.addCleanup(random.setstate,random.getstate())
+        for key in server.LOOKS:
+            # At level five spend points on all three spells before M1 / M2.
+            for level,order,trial in ((5,"rqesa",False),(15,"asqer",False),(15,"asqer",True)):
+                with self.subTest(key=key,level=level,trial=trial):
+                    result=run(key,"jarl",level,order,duration=7,trial=trial)
+                    self.assertTrue(result["clear"])
+                    self.assertGreaterEqual(result["time"],4)
+                    self.assertLessEqual(result["time"],6)
+
+    def test_m2_cast_removes_a_quarter_of_each_health_pool(self):
+        self.play()
+        sim,p,v=self.sim,self.a,self.b
+        x,y=harbor.CENTER
+        sim.units=[]
+        self.c["alive"]=self.d["alive"]=False
+        for key in server.LOOKS:
+            for target in ("jarl","rift","wick"):
+                with self.subTest(key=key,target=target):
+                    for body,look,dx in ((p,key,-110),(v,target,0)):
+                        body.update(look=look,safe=0,shield=0)
+                        heroes.reset(body)
+                        self.port.move(body,(x+dx,y))
+                    sim.cast(p,"s",0,110)
+                    for i in range(10):
+                        self.now+=.05
+                        sim.tick(.05,self.now)
+                    maximum=heroes.cap(v)
+                    self.assertEqual(maximum-v["hp"],(maximum+3)//4)
+
+    def test_m2_rank_and_defenses_under_pressure(self):
+        self.play()
+        p,v=self.a,self.b
+        for arena in (False,True):
+            for rank,percent in enumerate((25,26,27,28),1):
+                p["ranks"]["s"]=rank
+                combat.clear_life(v)
+                combat.player_hit(self.c,v,500,"a",self.now,arena)
+                hit,_=combat.player_hit(p,v,combat.spec(p,"s")[0],"r",self.now,arena)
+                self.assertEqual(hit,(heroes.cap(v)*percent+99)//100)
+        p["ranks"]["s"]=1
+        v["blood_end"]=self.now+1
+        self.sim.hit(p,v,35,"r",0)
+        self.assertEqual(heroes.cap(v)-v["hp"],round(34*.8))
+
+    def test_firestorm_lance_is_not_a_free_full_m2(self):
+        self.play()
+        p,v=self.a,self.b
+        p["look"]="ember"
+        heroes.reset(p)
+        combat.train(p,"q",0)
+        p["firestorm_end"]=self.now+5
+        sim=self.sim
+        self.c["alive"]=self.d["alive"]=False
+        sim.units=[]
+        x,y=harbor.CENTER
+        self.port.move(p,(x-170,y))
+        self.port.move(v,(x,y))
+        sim.cast(p,"a",0)
+        for i in range(16):
+            self.now+=.05
+            sim.tick(.05,self.now)
+        loss=heroes.cap(v)-v["hp"]
+        self.assertGreater(loss,10)
+        self.assertLess(loss,20)
+
     def test_burst_budget_shared_and_recharged(self):
         self.play()
         a,b,c=self.a,self.b,self.c
         for p in (a,c):p["look"]="jarl"
         def take(p):
             return combat.player_hit(p,b,100,"a",self.now,False)[0]
-        self.assertEqual(take(a),18)
-        self.assertLess(take(c),18)
-        self.assertLess(take(a),10)
+        self.assertEqual(take(a),26)
+        self.assertLess(take(c),26)
+        self.assertLess(take(a),16)
         self.now+=8
-        self.assertEqual(take(a),18)
+        self.assertEqual(take(a),26)
         self.port.revive(b,harbor.CENTER,self.now)
         self.assertEqual(b["pressure"],0)
         self.assertFalse(b["attackers"])
@@ -209,7 +278,7 @@ class Combat(unittest.TestCase):
         opening=[combat.player_hit(a,b,1,"a",self.now,False)[0] for _ in range(10)]
         self.assertEqual(sum(opening),round(10*combat.PROFILES["jarl"]["player"]["a"]))
         self.assertGreater(combat.monster_hit(a,{},10,"a",0),sum(opening))
-        self.assertEqual(combat.player_hit(a,b,10,"a",self.now,True)[0],2)
+        self.assertEqual(combat.player_hit(a,b,10,"a",self.now,True)[0],3)
 
     def test_windup_cancel_and_single_tap_buffer(self):
         self.play()

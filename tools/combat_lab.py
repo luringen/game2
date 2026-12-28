@@ -19,7 +19,7 @@ COMBOS = {
 
 
 def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
-        attacks=None, defender_level=None, site_index=None, group=0, duration=45, once=False):
+        attacks=None, defender_level=None, site_index=None, group=0, duration=45, once=False, trial=False):
     random.seed(23)
     now = 4000.
     with ExitStack() as stack:
@@ -28,10 +28,14 @@ def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
         for i, look in enumerate((key, opponent or "wick", "rift", "ember")):
             name = str(i)
             room["players"][name] = server.new_player(room,name,name,(0,0),look=look)
-        server._setup_match(room,"harbor",now)
+        server._setup_match(room,"trial" if trial else "harbor",now)
         now = room["started"]+.1
         port, sim = room["portgame"], room["battle"]
-        port.start_forest(now)
+        if trial:
+            port.transfer("battle",now)
+            sim.now=now
+        else:
+            port.start_forest(now)
         p, v, *idle = room["players"].values()
         for q in idle:
             q["alive"] = False
@@ -41,7 +45,7 @@ def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
                 heroes.auto_train(q,order if q is p else "reqsa")
         if opponent:
             sim.units = []
-            x,y = harbor.CENTER
+            x,y = (harbor.cx,harbor.cy) if trial else harbor.CENTER
             p.update(x=x-(160 if moving else 50),y=y)
             v.update(x=x+(160 if moving else 50),y=y,a=math.pi)
             targets = [v]

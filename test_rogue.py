@@ -45,10 +45,10 @@ class Shadowstep(TestCase):
         p["x"]+=20
         self.advance(.01)
         self.assertEqual(len(self.sim.shots),1)
-        self.assertAlmostEqual(self.sim.shots[0]["x"],1120+.005*1320)
+        self.assertAlmostEqual(self.sim.shots[0]["x"],1120+.005*1440)
         self.sim.cast(p,"a",0)
         self.advance(.2)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-3)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-4)
         self.assertFalse(p.get("veil_action"))
         self.assertFalse(self.sim.shots)
 
@@ -57,7 +57,7 @@ class Shadowstep(TestCase):
         self.sim.cast(p,"e",0)
         p["x"]=1500
         self.sim.cast(p,"s",pi)
-        self.advance(.21)
+        self.advance(.17)
         self.assertFalse(self.sim.shots)
         self.advance(.02)
         self.assertEqual(len(self.sim.shots),2)
@@ -66,7 +66,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(echo["a"],0)
         self.assertIsNot(main,echo)
         self.advance(.2)
-        for v,damage in ((self.target,5),(self.other,7)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
+        for v,damage in ((self.target,22),(self.other,29)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
         self.sim.cast(p,"e",0)
         self.assertEqual((p["x"],p["y"]),(1100,1220))
         self.assertNotIn("double",p)
@@ -125,7 +125,7 @@ class Shadowstep(TestCase):
         self.assertEqual(self.other["hp"],heroes.cap(self.other))
         self.advance(.45)
         self.assertAlmostEqual(self.p["x"],915)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-4)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-6)
         self.assertFalse(self.target.get("repelled"))
 
     def test_ambush_lands_once_on_selected_target(self):
@@ -135,7 +135,7 @@ class Shadowstep(TestCase):
         self.advance(.4)
         self.assertEqual(v["hp"],heroes.cap(v)-5)
         self.advance(.15)
-        self.assertEqual(v["hp"],heroes.cap(v)-5-11)
+        self.assertEqual(v["hp"],heroes.cap(v)-5-16)
         self.assertEqual(self.target["hp"],heroes.cap(self.target))
         self.assertAlmostEqual(self.p["x"],v["x"]-43)
         self.assertGreater(heroes.public(self.p,self.now)["cds"][3],31)

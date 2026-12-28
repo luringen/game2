@@ -2515,6 +2515,9 @@ export class Game {
     const victim = this.fighters.find((f) => f.id === msg.id);
     if (!victim) return;
     if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
+    const before=victim.hp;
+    const dealt=Math.max(0,Math.round(before-msg.hp));
+    const heavy=!!victim.hero&&dealt>=victim.maxHp*.20;
     if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
       const killer=this.fighters.find(f=>f.id===msg.attacker);
       if(killer?.look.key==="jarl"&&!msg.soaked)victim.stormImpactAt=this.time;
@@ -2529,9 +2532,9 @@ export class Game {
           const text=msg.combo>1?msg.combo+" × TAKEDOWN":killer.hp<=killer.maxHp*.1?"LAST BREATH":"TAKEDOWN";
           this.floaters.push({x:killer.x,y:killer.y-90,vy:-24,text,life:1,max:1,color:"#ffd98d",size:18});
           sfx.feedback("critical");
-        }else if(killer.hero&&msg.source&&this.time>=(killer.impactSoundAt||0)){
+        }else if(killer.hero&&msg.source&&(heavy||this.time>=(killer.impactSoundAt||0))){
           killer.impactSoundAt=this.time+.16;
-          sfx.feedback(msg.source==="sniper"?"heavy":"hit",.65);
+          sfx.feedback(heavy?"heavy":"hit",heavy ? .9 : .65);
         }
       }
     }
@@ -2539,13 +2542,11 @@ export class Game {
       const attacker=this.fighters.find(f=>f.id===msg.attacker);
       if(attacker)victim.hitDirection=Math.atan2(victim.y-attacker.y,victim.x-attacker.x);
     }else victim.hitDirection=null;
-    const before = victim.hp;
     if(this.port&&msg.hp<before){
       trailDamage(victim,msg.hp,this.time);
       if(victim.isPlayer&&msg.source==="creep")sfx.feedback("hit",.82);
     }
     const soaked = msg.soaked || 0;
-    const dealt = Math.max(0, Math.round(before - msg.hp));
     if (msg.knife || dealt > 0 || soaked > 0) {
       victim.hitFlash = 1;
       this.spark(victim.x,victim.y,soaked?"#6efbff":"#fffaf0",7);
@@ -2557,8 +2558,8 @@ export class Game {
         text: blocked ? String(soaked) : msg.knife ? "KNIFE" : String(dealt),
         life: 0.65,
         max: 0.65,
-        color: blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
-        size: msg.knife ? 18 : 16,
+        color: blocked ? "#2f6fbf" : heavy ? "#ffda80" : msg.knife ? "#f2f6fb" : "#8a2e22",
+        size: heavy ? 23 : msg.knife ? 18 : 16,
       });
       if (victim.isPlayer && !blocked) this.vignette = Math.min(1, this.vignette + (victim.hero?Math.min(.48,.04+dealt*.025):.62));
     }

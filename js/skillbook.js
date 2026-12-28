@@ -7,12 +7,12 @@ export const arsenal = {
     ["Shadow Flash","Blink 220 units in the aimed direction. Stops at cover.",7,"flash"]
   ],
   "king":[
-    ["Shadowform","Faster volleys, +8% speed and half M2 cooldown for 5s. Shots ricochet to two nearby monsters.",16,"shade"],
+    ["Shadowform","Faster volleys, +8% speed and 20% shorter M2 cooldown for 5s. Shots ricochet to two nearby monsters.",16,"shade"],
     ["Black Vortex","Slow by 37% for 1s. Pull and stun those still inside.",9,"singularity"],
     ["Darkfall","13 marked eruptions across 5s. Each warns for 1s and deals extra damage to airborne targets.",36,"darkfall"],
     ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
-  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","100° cone. Further damage breaks disorient.",9,"breath"],["Firestorm","Two seekers at 0s and 3s, each hitting for 3s at 0.25s intervals. For 7s M1 ends in a 55% lance and M2 is locked.",38,"twister"],["Blaze Run","Run 35% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
+  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","100° cone. Further damage breaks disorient.",9,"breath"],["Firestorm","Two seekers at 0s and 3s, each hitting for 3s at 0.25s intervals. For 7s M1 ends in a lance (36% of M2 in PvP, 55% vs crew) and M2 is locked.",38,"twister"],["Blaze Run","Run 35% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],

@@ -310,7 +310,7 @@ class PortTest(unittest.TestCase):
         shot=self.sim.shots[0]
         for _ in range(20):
             if not self.sim.advance(shot,.05):break
-        self.assertEqual([v["hp"] for v in self.sim.units],[45,45,45,50,50])
+        self.assertEqual([v["hp"] for v in self.sim.units],[44,44,44,50,50])
         self.sim.now+=.15
         self.sim.primary_burst(p)
         self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[2,2])

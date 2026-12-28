@@ -6,11 +6,13 @@
 
 ## Vad som styr striden
 
-De gamla skadevärdena räckte för att tömma 116 HP under en enda öppning med alla sex hjältar. Skott, överlappande områden och flera angripare kunde träffa innan spelaren hann svara. Samma skada behövdes fortfarande för att rensa läger. Därför räknar servern ut skadan per måltyp och samlar belastningen på den som träffas.
+Sikta på att fälla en oskyddad spelare som står kvar på nära håll på ungefär fem sekunder. Håll igång M1 mellan specialförmågorna och sikta om när en träff flyttar motståndaren.
 
-* Varje hjälte har en egen faktor per attack mot spelare. Under en kort följd av träffar går skada upp till 23 % av max-HP igenom till fullt värde. Överskjutande skada räknas till 36 %. Utrymmet för full skada återhämtas med 4,3 % av max-HP per sekund. Bråktal följer med till nästa träff, även mellan hagel och enskilda pulser.
-* Om fler än en fiende har träffat under de senaste 1,25 sekunderna skalas den aktuella träffen till 75 % före ovanstående beräkning. Efter hård kontroll har hjälten ett skyddsfönster på ytterligare 1,25 sekunder mot ny hård kontroll. Avstånd, linje till målet och täckning spelar fortfarande roll.
-* M2 laddas normalt i 0,20 s. En turkos linje visar den egna riktningen och en röd linje varnar för motståndaren. Phantom har sin egen markering och 0,22 s laddning. Att undvika eller bli avbruten under en vanlig M2 kostar skottets cooldown. Väggar och pelare i Campaign och Trial stoppar även precisionsskott.
+* En direkt M2 tar **25, 26, 27 eller 28 % av målets max-HP** beroende på rank, avrundat uppåt. På rank 1 tappar en oskyddad Tempest 29 HP, Soulkeeper 28 och Bloodfang 34. Sköld, Blood Aura och osårbarhet skyddar fortfarande. En träff som tar minst en femtedel av max-HP markeras med en större guldsiffra.
+* M2 ger hela sin grundskada även om målet nyss tagit skada. Den räknas in när servern dämpar efterföljande träffar. Kombinationsbonusar, Phantoms kopia och Infernas extra eldlans följer samma dämpning som vanliga attacker. Kopian utgår från 75 % av M2 och eldlansen från 36 % i PvP.
+* Varje hjälte har egna skadevärden mot spelare. Under en kort följd av träffar går skada upp till 32 % av max-HP igenom till fullt värde. Överskjutande skada räknas till 46 %. Utrymmet för full skada återhämtas med 7,5 % av max-HP per sekund. Bråktal följer med till nästa träff, även mellan hagel och enskilda pulser.
+* Om flera fiender träffar inom 1,25 sekunder räknas vanliga träffar till 58 % före dämpningen. Efter hård kontroll har hjälten ett skyddsfönster på ytterligare 1,25 sekunder mot ny hård kontroll.
+* M2 laddas normalt i 0,20 s. En turkos linje visar den egna riktningen och en röd linje varnar för motståndaren. Phantom har sin egen markering och 0,18 s laddning. Att undvika eller bli avbruten under en vanlig M2 kostar skottets cooldown. Väggar och pelare i Campaign och Trial stoppar även precisionsskott.
 * Återhämtning efter en attack begränsar nästa anfall utan att låsa vanlig rörelse. M1 har 0,14 s och kan avlösas av en specialförmåga. M2 har 0,38 s, Q 0,31 s, E 0,30 s och R 0,40 s med undantag för bland annat förstärkningar och klonbyten. Servern kan spara ett manuellt tryck under de sista 0,24 sekunderna och kontrollerar villkoren igen vid avfyrning.
 * Alla har gemensam acceleration, inbromsning och grundfart på 322,575 enheter/s före klassfaktorn. Nivån ger ingen permanent fartökning. Space har 7 s cooldown och 0,17 s undanmanöver. Bonusen för perfekt undanmanöver gäller en gång per Space mot en annan hjältes direkta projektil. Ett skott som träffade någon annan först ger ingen bonus.
 * Klienten visar möjlig PvP-skada per projektil eller puls före försvaret och visar separata lägervärden. Träffar ger kort återkoppling med ljud. Vid död visas angriparens namn och den avgörande attacken när den går att identifiera. En seger med högst 10 % HP ger texten *Last Breath*.
@@ -25,7 +27,7 @@ Träffa samma fiende med båda förmågorna inom tre sekunder. Markeringen tillh
 | Bloodfang ★★ | 134 | 105 % | M2 → E, +6 | Hindra flykt med chockvågen och landa nära målet. Tre träffade svingar ger 20 % skydd i tre sekunder. Spara en av två rusningar. Undvik mitten av R under dess 0,65 s uppladdning och skapa avstånd när rusningarna är slut. |
 | Soulkeeper ★★ | 112 | 102 % | E → Q, +5 | Dra in med kroken och sprid sju skott på kort håll. En krokad besättning som besegras inom två sekunder återställer kroken. Ta skydd eller lämna R tidigt om du har råd med utträdesskadan. Shift använder terrängen. |
 | Inferna ★ | 116 | 100 % | E → Q, +7 | E desorienterar i upp till 0,85 s. Skada bryter effekten. Förutse var fienden lämnar konen och placera Q där. Under R ersätts M2 av en svagare lans i slutet av M1. Spring ur de sökande virvlarna och utnyttja att Shift nu ger 35 % fart. |
-| Dreadbeard ★★★ | 116 | 100 % | E → M2, +5 | Q ger snabbare salvor, 8 % fart, halverad M2-tid och två studsar mot monster. Lämna virveln före indragningen och gå mellan R-markeringarna. Vänta ut första delen av Shadowstep innan du riktar nästa skott. |
+| Dreadbeard ★★★ | 116 | 100 % | E → M2, +5 | Q ger snabbare salvor, 8 % fart, 20 % kortare nedkylning på M2 och två studsar mot monster. Lämna virveln före indragningen och gå mellan R-markeringarna. Vänta ut första delen av Shadowstep innan du riktar nästa skott. |
 | Phantom ★★★ | 116 | 104 % | M2 → R, +7 | E skapar en kopia som upprepar M2 med 75 % effekt och tillåter platsbyte. Q skapar avstånd och Shift stannar vid skydd. Vänta på anfallsmarkeringen och använd Space för att undvika R. |
 
 ## Pacific Rift
@@ -45,77 +47,41 @@ Vanliga fiender kommer tillbaka efter 90, 110 eller 130 sekunder beroende på l�
 
 **Skattjakten** annonseras med ljud, HUD, karta och en ring i världen när det är 30 sekunder kvar på öns klocka. Första varningen kommer vid 45 s och första kistan vid 75 s efter grindöppning. Stanna i cirkeln åtta sekunder för 1 000 guld i väskan och 100 grund-XP. Nästa kista kommer 75 s efter erövring. Serverklockan pausas i demonfasen. Nätfördröjning kan förskjuta första synliga bildrutan.
 
-**The Demon's Trial** börjar med lika villkor på nivå 15 med rank 1. Skada mot spelare multipliceras med 1,30 innan skyddet mot koncentrerad skada. Hälsodrycker ger 30 HP och återkommer efter 20 s. Efter 60 s med återkomst följer 30 s Final Stand utan återkomst och vid behov Sudden Death. Ön återupptas med sparade ranker, tider och väska. Mästaren bär hem 2 000 extra guld. Över 1 000 guld i väskan sänker farten med 20 %. Först till 10 000 i banken vinner.
+**The Demon's Trial** börjar med lika villkor på nivå 15 med rank 1. I arenan multipliceras vanlig skada mot spelare med 1,15 före dämpningen. Direkt M2 har samma procentvärde i båda lägena. Hälsodrycker ger 30 HP och återkommer efter 20 s. Efter 60 s med återkomst följer 30 s Final Stand utan återkomst och vid behov Sudden Death. Ön återupptas med sparade ranker, tider och väska. Mästaren bär hem 2 000 extra guld. Över 1 000 guld i väskan sänker farten med 20 %. Först till 10 000 i banken vinner.
 
 ## Verifiering och mätresultat
 
-Jämförelsen utgår från den lokala återställningspunkten `before-gameplay-overhaul-20261228` vid `f9b6d8c`. Samma mätprogram kördes mot den versionens serverregler och de nya reglerna. Simuleringen använder riktiga serveranrop och 50 ms steg. Kampanjen och arenan testades också med Chrome. Tiderna nedan är simulerade sekunder.
+### Tid till utslagning
 
-### Dueller
+Tabellen visar sekunder från första knapptryckning till utslagning. Ett fullfriskt mål står utan egna inmatningar 100 enheter bort. Angriparen siktar om, använder hela sin rotation och fortsätter med M1 och förmågor när de blir tillgängliga. Spelets server kör i steg om 50 ms.
 
-Alla 36 ordnade par inklusive spegelmatcher spelades på fyra nivåer och två startavstånd, 110 och 410 enheter. Båda deltagarna rör sig, siktar och använder förmågor. Hjältarna följer fasta prioriteringar med automatisk poängfördelning på vald nivå. Spegelmatcherna exkluderas i tabellen. Vid samtidig död räknas matchen som oavgjord.
+På nivå 15 testades alla sex angripare mot alla sex mål i båda lägena. Campaign prioriterar M1 och M2 vid automatisk fördelning av poäng. Trial använder matchens ordinarie rank 1 på alla förmågor. För att få med tidig Campaign testades även nivå 5 med R, Q och E upplåsta mot Tempest. Jämförelsen mot Tempest på nivå 15 utgår från den tidigare spelversionen `40d0e72`.
 
-| Nivå | Median före | Median efter | Inom 15–25 s | Kortast–längst efter |
+| Angripare | Före mot Tempest | Nivå 5 mot Tempest | Nivå 15 mot alla | Trial mot alla |
 |---|---:|---:|---:|---:|
-| 1 | 2,40 | 19,10 | 57/60 | 17,35–27,85 |
-| 5 | 1,90 | 17,80 | 59/60 | 15,80–34,40 |
-| 10 | 1,65 | 16,80 | 57/60 | 14,05–21,25 |
-| 15 | 1,55 | 16,20 | 50/60 | 13,05–19,65 |
+| Tempest | 11,60 | 5,15 | 4,40–5,05 | 5,05–5,20 |
+| Bloodfang | 14,40 | 5,80 | 4,70 | 5,00–5,80 |
+| Soulkeeper | 12,95 | 5,15 | 4,40–5,30 | 4,70–5,15 |
+| Inferna | 11,40 | 5,75 | 5,20–5,60 | 5,50–5,55 |
+| Dreadbeard | 12,40 | 4,80 | 4,60–4,80 | 4,80–4,85 |
+| Phantom | 12,60 | 4,40 | 4,30–4,35 | 4,40–4,45 |
 
-Medianen över 240 dueller gick från 1,95 till 17,53 s. 223 av 240 hamnade i målintervallet. Bloodfang vann 20 av 40 från kort håll och 21 av 40 från långt håll. Botens avståndsmål sänktes från 290 till 96 enheter och poängordningen prioriterar M2 och M1 tidigare. I de sista körningarna ändrades även motståndarnas ordning.
+Medianen på nivå 15 var **4,65 s i Campaign** och **5,00 s i Trial**. Fem sekunder är ett mål för balansen. Missar, skydd, nedkylningar, avstånd och spelarens val av ranker påverkar tiden.
 
-Vid 410 enheters startavstånd vann en sida som medvetet siktade fel ibland och avstod från framförhållning 2/30, en stillastående sida 3/30, defensiv användning av Space 13/30 och nivå 8 mot 10 vann 10/30. Testet av Space mäter skyddsfönstret med förenklad sidoförflyttning. Det simulerar inte en människas reaktionstid.
+### Rörliga dueller och flera angripare
 
-### Skada, kontroll och precision
+I 240 skriptade dueller mellan olika hjältar sjönk medianen från 17,53 s till **7,30 s**. Båda deltagarna rör sig och attackerar. Startavstånden var 110 och 410 enheter, nivåerna 1, 5, 10 och 15. Bloodfang vann 53 av sina 80 dueller. Han var särskilt stark på nivå 5 och 10 med 15 vinster av 20 på vardera nivån. Prova detta med mänskliga spelare som kan välja när de vill skapa avstånd.
 
-Öppningarna provades mot en stillastående Tempest på 116 HP från 100 enheter vid nivå 15. Alla 120 prioriteringsordningar per hjälte kördes i tre sekunder, med högst en aktivering av vardera M1, M2, Q, E och R. Det blir 720 försök. Den starkaste observerade öppningen var tidigare dödlig för samtliga hjältar. Tabellen visar största observerade skadan efter ändringen och högsta sammanlagda kontrolltid under tre sekunder. Kolumnerna för första sekunden och DPS gäller en separat kontinuerlig rotation. M1-kolumnen mäter träffkontakter per avfyrad projektil eller påbörjad sving under åtta sekunder mot ett sidledes rörligt mål. Skott i luften vid slutet ingår i nämnaren.
+I 720 öppningar med högst en aktivering av vardera M1, M2, Q, E och R under tre sekunder var högsta skadan 84 av 116 HP. Tre angripare som samordnade sig mot ett stillastående mål kunde däremot fälla det på 1,45–4,35 s. I sex matcher i Trial med fyra aktiva botar inträffade första dödsfallet efter 10,00–11,95 s från matchstart och totalt registrerades 12–14 dödsfall per match.
 
-| Hjälte | Högsta öppning | Kontroll i s | Skada första s | DPS före → efter | M1-kontakter | Vinster i rörliga dueller |
-|---|---:|---:|---:|---:|---:|---:|
-| Tempest | 45 HP · 39 % | 0,70 | 27 | 116 → 10,0 | 20/42 | 41/80 |
-| Bloodfang | 38 HP · 33 % | 1,05 | 11 | 80 → 8,1 | 20/22 | 41/80 |
-| Soulkeeper | 35 HP · 30 % | 0,75 | 16 | 100,9 → 9,0 | 17/36 | 38/80 |
-| Inferna | 38 HP · 33 % | 0,80 | 27 | 116 → 10,2 | 17/36 | 49/80 |
-| Dreadbeard | 34 HP · 29 % | 0,80 | 15 | 116 → 9,4 | 20/42 | 37/80 |
-| Phantom | 37 HP · 32 % | 0,55 | 31 | 128,9 → 9,2 | 12/20 | 31/80 |
+### Läger och klienter
 
-Detta är uppmätta öppningar med en viss uppgradering, startposition och rangordning. Andra avstånd, flera M1, förberedda områdesattacker, olika ranker och kombinationer med Shift kan ge andra värden. Resultaten sätter ingen hård gräns för skada.
+Samma grundskada per träff mot monster gäller för M2. Längre nedkylningar för Phantom, Bloodfang och Dreadbeard under Shadowform påverkar också hur ofta man kan skjuta i läger. För att kompensera för färre skott under Shadowform höjdes Dreadbeards M1-faktor mot monster från 0,66 till 0,74. Alla 72 lägertester klarades. Tre Campaign-matcher med tre aktiva botar och en passiv plats nådde bankmålet efter 558–730 s.
 
-### Läger och ekonomi
-
-Varje kolumn summerar tiden mot den första gruppen i ett litet läger, ett elitläger och ett bossläger. Varje försök börjar med 80 % HP och tillgängliga förmågor vid lägret. Alla 72 grupper klarades. Avstånd mellan läger, bankresor, spelardöd och tävlan om skatt ingår separat i matchtesterna.
-
-| Hjälte | Nivå 1 | Nivå 5 | Nivå 10 | Nivå 15 | Nivå 15 före |
-|---|---:|---:|---:|---:|---:|
-| Tempest | 16,3 | 11,2 | 8,4 | 11,7 | 7,8 |
-| Bloodfang | 15,9 | 11,8 | 8,1 | 8,2 | 5,8 |
-| Soulkeeper | 16,4 | 12,4 | 9,2 | 10,6 | 6,8 |
-| Inferna | 13,9 | 11,2 | 8,8 | 7,8 | 5,4 |
-| Dreadbeard | 16,2 | 11,2 | 12,3 | 7,7 | 3,9 |
-| Phantom | 14,6 | 11,6 | 10,2 | 8,7 | 8,7 |
-
-Tre hela Campaign-matcher med tre aktiva botar och en passiv plats använde startvärdena 23, 92 och 111. Vid en minut var botarna i första matchen på nivå 2–3 jämfört med 5–6 tidigare. Efter fem minuter var de på nivå 6 jämfört med 11–12. Ingen nådde maxnivån i de två kortaste matcherna. I den tredje nåddes nivå 15 vid 623,65, 631,25 och 677,70 s. Tidigare nådde samtliga nio den vid 374,65–450,65 s. XP per minut mäts på slutlig XP och påverkas av nivåtaken. Nettoguld per minut räknar bank och väska efter förluster.
-
-| Startvärde | Till bankmål före → efter | XP/min efter | Nettoguld/min efter | Varning / kista på ön |
-|---|---:|---:|---:|---:|
-| 23 | 493,6 → 602,7 | 158–182 | 458–1 064 | 45 / 75 |
-| 92 | 468,5 → 616,9 | 170–185 | 578–989 | 45 / 75 |
-| 111 | 530,0 → 707,7 | 163 | 726–899 | 45 / 75 |
-
-### Arena och verkliga klienter
-
-I sex 90-sekundersmatcher med fyra aktiva botar kom första dödsfallet efter 17,10–24,85 s och antalet dödsfall låg på 7–10. Tidigare var motsvarande 1,90–4,30 s och 21–23 dödsfall. I ett separat test anföll tre hjältar samma stillastående mål på nära håll. Tiden till första död gick från 0,35–1,00 s till 6,30–8,95 s. Det är en pressad situation utan flykt eller skydd.
-
-Fyra automatiserade Chrome-klienter spelade tillsammans med egna kameror, rörelser, sikte, nedkylningar, WebGL2 och träffar. Ett separat klienttest med påskyndade fasbyten kontrollerade Practice Range, poängfördelning, belöning, varning, aktiv kista, Trial och återgång med öns ranker. Ett syntetiskt dödsmeddelande kontrollerade att klienten visar spelare och M2. Servertesterna täcker även ogiltiga val, matchversion, kollision med skydd, status, avbrott, återkomst, kombinationer, belöningar och pausad ötid.
+Fyra automatiserade Chrome-klienter provade rörelser, sikte och förmågor i samma arena. I ett separat test med förinställda startpositioner visade alla fyra klienter att Bloodfang gick från 134 till 100 HP efter ett högerklick från Tempest. Resultaten beskriver lokala tester. Nätfördröjning, motspelares reaktioner och andra förmågeval kan ge andra tider.
 
 ### Kör igen
 
 * [Stridsregler](js/combat-rules.js) och [Campaign-regler](js/campaign-rules.js) läses av både server och webbläsare. [combat.py](combat.py) räknar på spelarens liv och ranker. [heroes.py](heroes.py) hanterar attacker och [harbor.py](harbor.py) matchfaser, läger och bank.
-* `python -B tools/balance_matrix.py --full` kör jämförelsen. Lägg till `--json` för rådata eller använd `--read resultat.json` för att sammanfatta en sparad körning. [Mätprogrammet](tools/balance_matrix.py) använder [combat_lab.py](tools/combat_lab.py), som även kan köras med `--duels`, `--raid` eller `--camps`. Det sistnämnda isolerar M1 och ger andra tider än tabellen.
+* `python -B tools/balance_matrix.py --full` kör jämförelsen. Lägg till `--json` för rådata eller använd `--read resultat.json` för att sammanfatta en sparad körning. [Mätprogrammet](tools/balance_matrix.py) använder [combat_lab.py](tools/combat_lab.py), som även kan köras med `--duels`, `--raid` eller `--camps`. Det sistnämnda isolerar M1.
 * `python -B -m unittest` kör servertesterna. Kör även `node tools/test_campaign_feedback.mjs`, `node tools/test_build.mjs`, `node tools/test_combat_camera.mjs` och övriga `tools/test*.mjs` för klienten.
-
-### Kvar för mänskliga speltester
-
-1. Byt sida mellan lika skickliga spelare. Följ Infernas zonkontroll och Phantoms sena dueller. Skriptet utnyttjar inte avsiktliga klonbyten, bluffar eller varierad framförhållning fullt ut. Prova Dreadbeards svaga öppning på nivå 1.
-2. Jämför samma lägerrutt med Tempest, Soulkeeper och Bloodfang. Kontrollera varför vissa fasta rotationer tar längre tid på nivå 15 än 10. Mät särskilt hur ofta Bloodfang tappar guld på hemvägen. Hans lägertider var konkurrenskraftiga men nettoguldet blev lågt i båda hans matcher.
-3. Prova fyra människor med normal nätfördröjning. Bedöm om M2-varningen, ljudnivån, kameran, perfekta undanmanövrer och möjligheten att vända en strid med lite HP fungerar även i trängsel. Bedöm om nivå 15 hinner ge en meningsfull fördel och om matchrytmen motiverar en ny match.

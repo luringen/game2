@@ -150,6 +150,9 @@ DARKFALL_WAVES = (3,2,3,2,3)
 SHADE_DURATION = combat.RULES["shade"]["duration"]
 SHADE_BOUNCES, SHADE_REACH = combat.RULES["shade"]["bounces"], 240
 
+def shade_m2(p):
+    return round(spec(p,"s")[1]*combat.RULES["shade"]["m2Cooldown"],3)
+
 def shade_interval(p):
     return combat.RULES["shade"]["interval"][max(0,combat.rank(p,"q")-1)]
 
@@ -271,7 +274,7 @@ def public(p,now):
         rushes=[left(t) for t in p["rushes"] if t>now]
         darkness["rushes"]=rushes
         wait=rushes[0] if len(rushes)>=2 else 0
-    return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=spec(p,"s")[1]/(2 if in_shadowform(p,now) else 1),**scope,**beam,
+    return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=shade_m2(p) if in_shadowform(p,now) else spec(p,"s")[1],**scope,**beam,
                 ranks=p["ranks"],points=combat.points(p),arena=bool(p.get("harbor") and not p.get("learning")),learning=p["learning"],
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
                 recovery=left(p.get("recover_at",0)),move=movement(p,now),storm=left(p.get("storm_end",0)),hookRange=HOOK_RANGE,hookSpeed=hook_speed(p["level"]),hookMax=move[2] if move else hook_cd(p),
@@ -375,7 +378,7 @@ class Arena:
             owner["cd"].pop("e",None)
             self.emit("hookRefund",id=owner["id"],look="wick",x=owner["x"],y=owner["y"])
 
-    def hit(self,p,v,damage,slot,a,*,critical=False):
+    def hit(self,p,v,damage,slot,a,*,critical=False,secondary=0):
         now=self.now
         if self.port:
             if self.port.locked or (self.port.boarded and (p.get("npc") or v.get("npc"))):return False
@@ -389,7 +392,7 @@ class Arena:
         if (hero in combat.PROFILES and not p.get("npc") and (not v.get("npc") or v.get("training_bot"))
                 and v.get("look") in combat.PROFILES):
             if "attackers" not in v:combat.clear_life(v)
-            damage,event=combat.player_hit(p,v,damage,slot,now,self.port and self.port.boarded)
+            damage,event=combat.player_hit(p,v,damage,slot,now,self.port and self.port.boarded,secondary)
             if event:self.emit(event,id=p["id"],target=v["id"],look=hero,x=v["x"],y=v["y"])
             if not damage:
                 if p.get("learning") and v.get("learning"):
@@ -573,8 +576,8 @@ class Arena:
             p["shade_end"]=now+SHADE_DURATION
             if p["cd"].get("a",0)>now+shade_interval(p):
                 p["cd"]["a"]=now+shade_interval(p)
-            if p["cd"].get("s",0)>now+spec(p,"s")[1]/2:
-                p["cd"]["s"]=now+spec(p,"s")[1]/2
+            if p["cd"].get("s",0)>now+shade_m2(p):
+                p["cd"]["s"]=now+shade_m2(p)
         elif slot=="r":
             if p.get("darkfall"):return
             p["darkfall"]=dict(start=now,wave=0,aim=a)
@@ -656,6 +659,7 @@ class Arena:
             if finisher:
                 power,_,reach=spec(p,"s")
                 shot=self.heavy_shot(p,burst["aim"],pos(p),round(power*combat.RULES["infernoPower"]),reach)
+                shot["secondary"]=combat.RULES["infernoPvP"]
             else:
                 shot=self.projectile(p,burst["aim"],"a",damage,length,BASIC_SPEED,SHOTS["tempest"][0] if key=="jarl" else SHOTS["burst"][1])
             if burst["shade"]:shot["bounces"]=SHADE_BOUNCES
@@ -810,7 +814,7 @@ class Arena:
         damage,cd,length=spec(p,slot)
         if key=="king" and slot in ("q","e","move","r"):return self.king_spell(p,slot,a,d,cd,length)
         if not self.practice and slot!="move":p["safe"]=0
-        if slot=="s" and in_shadowform(p,now):cd/=2
+        if slot=="s" and in_shadowform(p,now):cd=shade_m2(p)
         if slot=="a" and in_shadowform(p,now):cd=shade_interval(p)
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
@@ -1283,7 +1287,7 @@ class Arena:
                 if b["slot"]=="round":
                     health=v["cap"] if v.get("npc") else cap(v)
                     damage=(health*7+5)//10
-                landed=self.hit(p,v,damage,b["slot"],a)
+                landed=self.hit(p,v,damage,b["slot"],a,secondary=b.get("secondary",0))
                 if landed and b["slot"] in ("shadebolt","phantom"):
                     self.emit("veilHit",id=p["id"],slot=b["slot"],x=x,y=y,a=a)
                 if landed and b.get("bounces"):

@@ -61,6 +61,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.equal(a.damage,kit[s][0][n-1]);
       assert.equal(a.max,kit[s][1][n-1]);
       assert.ok(a.desc.includes(a.max+"s CD"));
+      if(s==="s")assert.ok(a.desc.includes(combat.m2HealthPercent[n-1]+"% max HP in PvP"));
     }
   }
 }

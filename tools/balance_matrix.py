@@ -77,6 +77,10 @@ def measure(full):
             row["strafe"]=run(a,"jarl",level,moving=True)
             row["farm"]=[run(a,level=level,camp=k) for k in ("small","elite","boss")]
         if full:
+            # One full rotation against each health pool. Trial uses its real
+            # level-15 body with rank-one skills and live arena modifiers.
+            results["stationary"]={mode:{b:run(a,b,trial=mode=="trial")["time"] for b in KEYS}
+                                   for mode in ("campaign","trial")}
             hits=[]
             for order in itertools.permutations(COMBOS[a]):
                 r=run(a,"jarl",attacks=order,once=True,duration=3)
@@ -105,6 +109,8 @@ def summary(data):
         print(key,*(r[k]["time"] for k in ("target","strafe")),r["target"]["opening"],
               rows.get("peak"),"farm totals",*[round(sum(m["time"] for m in rows[str(i)]["farm"]),1) for i in LEVELS])
         print("  M1 in 8s",rows["aim"],"max CC in opener",rows.get("maxControl"))
+        if "stationary" in rows:
+            print("  full HP stationary, seconds",rows["stationary"])
     for style in data["heroes"][KEYS[0]].get("styles",{}):
         matchups=[(a,b,m) for a,row in data["heroes"].items()
                   for b,m in zip(KEYS,row["styles"][style]) if a!=b]
