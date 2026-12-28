@@ -245,27 +245,26 @@ function label(c,value,x,y,n,color="#fff6e2",width=500){
 // Keep the vector art for other slots and while the sheet is loading.
 const skillRows=["ember","rift","jarl","wick","king","rogue"];
 const sheet=new Image(),legendSheet=new Image();
-const legendRows=["samurai","kalestra","aelthira","drake"];
 legendSheet.src=new URL("../img/hud/legends.png",import.meta.url);
 sheet.src=new URL("../img/hud/abilities.png",import.meta.url);
 const extraSheets=new Map();
-for(const key of [...Object.keys(combat.variants),"runeshell","shadowgem","lyra"]){
+for(const key of [...Object.keys(combat.variants),"siren","shadowgem"]){
   const image=new Image();
   image.src=new URL("../img/hud/"+key+".png",import.meta.url);
   extraSheets.set(key,image);
 }
 export const skillSheetReady=Promise.allSettled([sheet,legendSheet,...extraSheets.values()].map(image=>image.decode()));
 export function paintedSkill(c,hero,i,x,y,size){
-  const legendRow=legendRows.indexOf(hero);
+  const legendRow=hero==="drake"?3:-1;
   const image=legendRow>=0?legendSheet:extraSheets.get(hero)??sheet;
   const row=image===sheet?skillRows.indexOf(hero):legendRow>=0?legendRow:0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
-  if(hero==="runeshell"||hero==="shadowgem"||hero==="lyra"||hero==="amora"){
+  if(hero==="shadowgem"||hero==="amora"){
     const w=image.naturalWidth/3,h=image.naturalHeight/2;
     c.drawImage(image,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;
   }
-  const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:image===legendSheet?legendRows.length:1);
+  const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:image===legendSheet?4:1);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
   c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
   return true;

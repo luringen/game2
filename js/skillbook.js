@@ -22,36 +22,11 @@ export const arsenal = {
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
     ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630. Deal 10 damage and launch enemies for 0.36s. Hitting an enemy resets Hellrush.",8,"jet"]],
-  "runeshell":[
-    ["Fault Line","Crack the ground in a wide arc.",5,"slam"],
-    ["Runestone","Raise a stone at your cursor, stunning foes for 1.35s.",9,"eruption"],
-    ["Aftershocks","Unleash four quakes that move with you.",32,"wave"],
-    ["Boulder Rush","Charge swiftly toward the cursor.",7,"jet"]],
-  "lyra":[
-    ["Sun Disc","Cast a burning sun disc that pierces enemies in a straight line.",5.5,"pierce"],
-    ["Gilded Bind","Lock enemies in a solar seal at the cursor for 1.5s.",10,"prison"],
-    ["High Noon","Radiate three waves of sunlight as you move.",33,"wave"],
-    ["Dawnstride","Rush toward your cursor in a streak of gold.",8,"jet"]],
   "shadowgem":[
     ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],
     ["Meteor Rain","Rain down four volleys of astral arrows.",33,"barrage"],
     ["Eclipse Step","Roll forward, then blink farther along your aim. Walls stop both.",8,"mist"]],
-  "samurai":[
-    ["Ash Splitter","Slice through a line of enemies.",5,"pierce"],
-    ["Iron Bell","Stun nearby enemies for 1.5s.",9,"slam"],
-    ["Thousand Cuts","Carve three crossing strikes into a marked circle.",31,"barrage"],
-    ["Sheath Step","Burst forward in a flash of embers.",7,"jet"]],
-  "kalestra":[
-    ["Double Hex","A blood seal erupts twice at the target.",6,"curse"],
-    ["Crimson Bind","Drag foes toward the seal and stun them for 1.3s.",10,"prison"],
-    ["Forbidden Tome","A widening vortex pulls enemies into five pulses.",34,"twister"],
-    ["Rose Veil","Slip toward your cursor in a swirl of pages.",8,"mist"]],
-  "aelthira":[
-    ["Moonfall","Call down a silver star at your cursor.",5.5,"eruption"],
-    ["Winterglass","Freeze enemies in a line for 1.7s.",10,"wave"],
-    ["Celestial Tide","Three overlapping starfalls advance toward your aim.",32,"bomb"],
-    ["Comet Trail","Glide along a beam of starlight.",8,"jet"]],
   "drake":[
     ["Scale Rake","Rend all foes in a wide arc.",5,"breath"],
     ["Skybreaker","Roar, repel and stun nearby foes for 1.4s.",9,"wave"],

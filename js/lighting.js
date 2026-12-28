@@ -296,9 +296,8 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
-  const colossus=f.look?.key==="wick",shell=f.look?.key==="runeshell";
+  const colossus=f.look?.key==="wick";
   const ranger=f.look?.key==="shadowgem",fortune=f.look?.key==="amora";
-  const sourceGait=shell||f.look?.key==="lyra";
   const siren=f.look?.key==="siren";
   const dread=f.look?.key==="king"||siren||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
@@ -452,7 +451,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const length=fortune?scale*(1.72+2.25*f.runWeight):
     ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(stormStride||lord)?scale*(2.04+1.63*f.runWeight):
-    shell?scale*2.85:dread?scale*(1.9+1.28*f.runWeight):
+    dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage;
@@ -462,7 +461,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(dread&&!sourceGait&&!stormStride){
+    if(dread&&!stormStride){
       // The feet use a signed travel vector. Keep the cycle continuous
       // across broadside instead of reversing and swapping the knees.
       const step=f.voidStep??={x:0,y:0};
@@ -491,7 +490,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       // run_fast_2 covers 3.97 units in 16 frames at 30 Hz. Keep even
       // Shift below its recorded 1.875 cycles/s in every direction.
       strideTravel=Math.min(strideTravel,length*dt*1.56);
-    }else if(sourceGait)strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
+    }
     if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
   }
   if(tempest){

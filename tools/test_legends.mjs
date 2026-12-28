@@ -8,8 +8,10 @@ import {combat} from "../js/combat-rules.js";
 import {arsenal} from "../js/skillbook.js";
 import {packFrame} from "../js/satchel.js";
 
-for(const key of ["siren","aelthira"])assert.match(values(key,"r",1).text,/24 damage × 3/);
-assert.equal(combat.kits.siren,combat.kits.aelthira);
+assert.match(values("siren","r",1).text,/24 damage × 3/);
+for(const key of ["samurai","kalestra","aelthira","runeshell","lyra"]){
+  assert.ok(!legends[key]&&!combat.kits[key]&&!arsenal[key]);
+}
 
 function checkRun(key,move,anchors){
   const bone=key=>16*Object.keys(anchors).indexOf(key);

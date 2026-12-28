@@ -147,20 +147,8 @@ export function legendBolt(c,{x,y,a,r,key},t,calm){
   c.fillStyle=fire;c.beginPath();c.moveTo(-length,0);c.lineTo(0,-size*.57);c.lineTo(size,0);
   c.lineTo(0,size*.57);c.fill();
   halo(c,0,0,2.4*size,p.accent+"bf");
-  if(key==="lyra"){
-    lens(c,0,0,size*1.35,size*.66,0,"#ffbe53");
-    lens(c,0,0,size*.9,size*.46,0,"#5bf9e8");
-    for(const s of [-1,1])lens(c,-size*1.85,s*size*.68,size*1.23,1.8,s*.14,p.rim);
-  }
   if(key==="shadowgem")arrow(c,length,p);
-  if(key==="runeshell")for(let j=0;j<5;j++)lens(c,-j*7,Math.sin(j*4)*9,11,6,t*6+j,p.rim);
-  if(key==="samurai")cut(c,size*1.6,0,.62,p);
-  if(key==="kalestra"){
-    arc(c,size*.93,0,tau,p.rim,1.8);
-    arc(c,size*1.3,t*7,4.4,p.accent,2);
-  }
   if(key==="drake")lightning(c,-length,Math.floor(t*28),p);
-  if(key==="aelthira")lens(c,0,0,size*1.45,3,Math.PI/2,p.rim);
   lens(c,0,0,size*1.28,size*.39,0,white);
   if(!calm)for(let i=0;i<7;i++){
     const u=(t*4+i*.29)%1;
@@ -190,30 +178,12 @@ export function beginLegend(g,f,m){
     if(big)for(let i=0;i<m.count;i++)sfx.thump(158,52,.28,.16,m.delay+i*m.gap);
     return;
   }
-  if(m.look==="lyra"){
-    sfx.brush(rush?.22:.34,rush?2450:470,rush?180:2290,.11);
-    for(let i=0;i<m.count;i++){
-      const when=m.delay+i*m.gap;
-      sfx.thump(big?170:315,big?45:94,big?.34:.17,big?.16:.09,when);
-      if(!rush)sfx.brush(.23,3100,560,.07,when);
-    }
-  }else if(m.look==="runeshell"){
-    for(let i=0;i<m.count;i++)sfx.thump(109,34,.39,.2,m.delay+i*m.gap);
-    sfx.brush(rush?.46:.26,1090,120,.16);
-  }else if(m.look==="shadowgem"){
+  if(m.look==="shadowgem"){
     sfx.pulse(510,.19,.05);sfx.brush(.27,3210,370,.10);
     for(let i=0;i<m.count;i++)sfx.brush(.22,2380,280,.13,m.delay+i*m.gap);
-  }else if(m.look==="samurai"){
-    sfx.brush(.24,3200,210,.17);
-    for(let i=0;i<m.count;i++)sfx.brush(.17,840,3480,.13,m.delay+i*m.gap);
-  }else if(m.look==="kalestra"){
-    sfx.brush(big?1.8:.5,137,1420,.14);sfx.thump(175,51,.36,.19);
   }else if(m.look==="drake"){
     sfx.thump(136,31,big?.87:.42,.24);
     for(let i=0;i<m.count;i++)sfx.brush(.31,1700,126,.13,m.delay+i*m.gap);
-  }else{
-    sfx.brush(.39,430,3300,.11);sfx.pulse(892,.32,.052);
-    sfx.brush(.32,2360,520,.08,m.delay);
   }
   if(!rush)sfx.thump(big?181:112,46,.24,big?.24:.12,m.delay);
 }
@@ -226,55 +196,12 @@ function seal(c,m,x,y,r,u,age,p,calm,index){
   arc(c,r,0,tau,p.accent+"c0",2.4);
   arc(c,r*.95,-1.57,tau*charge,p.rim,2);
   halo(c,0,0,r*(.42+.7*charge),p.accent+(u<0?"55":"ae"));
-  const ice=m.look==="aelthira",blood=m.look==="kalestra";
-  const count=ice?6:blood?8:4;
+  const count=4;
   for(let i=0;i<count;i++){
-    const a=i*tau/count+(calm?0:age*(blood?1.6:-.58));
+    const a=i*tau/count+(calm?0:age*-.58);
     c.save();c.rotate(a);
     arc(c,r*.81,.05,tau/count-.12,p.accent+"ac",3);
     lens(c,r*.91,0,11,5,0,p.rim);
-    if(ice){
-      lens(c,r*.48,0,r*.34,3,0,p.rim+"a0");
-      for(const sign of [-1,1])lens(c,r*.56,sign*10,14,2,sign*.77,p.rim);
-    }else if(blood){
-      const orbit=r*(1-.82*charge);
-      c.beginPath();c.moveTo(r*.82,0);c.quadraticCurveTo(orbit,-r*.55,orbit,0);
-      stroke(c,p.accent+"cc",2.6);
-      if(!calm)lens(c,orbit,0,11,5,age*4,p.rim);
-    }
-    c.restore();
-  }
-  if(m.look==="lyra"){
-    c.save();
-    if(m.slot==="e"){
-      // Two converging chains around the jade stone. Their outer circle
-      // remains fixed on the actual stun radius until the seal breaks.
-      const rise=(1-burst)*charge;
-      c.translate(0,-38*rise);
-      for(const sign of [-1,1]){
-        for(let j=0;j<13;j++){
-          const x=j/6-1;
-          const h=sign*rise*52*x+20*x*x;
-          const y=h+(1-charge)*26*sign;
-          c.beginPath();c.ellipse(x*r*.72,y,11,j%2?3:6,.46*sign+.26*x,0,tau);
-          stroke(c,j%2?"#ff962c":p.rim,2.4);
-        }
-      }
-      // Keep the crystal's jade core opaque within the additive field.
-      c.globalCompositeOperation="source-over";
-      lens(c,0,0,21,34,0,p.rim);
-      lens(c,0,0,17,29,0,"#049d92");
-      lens(c,-3,-5,7,18,.24,"#a0fff0");
-    }else{
-      const k=burst**.5,orbit=r*(.21+.79*k);
-      c.rotate(index*.38+(calm?0:age*.57));
-      for(let j=0;j<12;j++){
-        c.rotate(tau/12);
-        lens(c,r*.8,0,r*.17,6,0,"#ff6c36aa");
-        lens(c,orbit*.75,0,orbit*.24,4*fade,0,p.rim+"cb");
-        arc(c,orbit*.83,.04,.39,"#ff6523a3",3.5);
-      }
-    }
     c.restore();
   }
   if(m.look==="shadowgem"&&m.slot==="r"&&!calm){
@@ -286,7 +213,7 @@ function seal(c,m,x,y,r,u,age,p,calm,index){
       c.rotate(1.99);arrow(c,35,p);c.restore();
     }
   }
-  if(m.look==="runeshell"||m.look==="shadowgem"&&m.slot==="e"){
+  if(m.look==="shadowgem"&&m.slot==="e"){
     const rise=charge*(1-burst);
     for(let j=0;j<7;j++){
       const a=j*tau/7,x=r*.74*Math.cos(a),y=r*.74*Math.sin(a);
@@ -296,20 +223,15 @@ function seal(c,m,x,y,r,u,age,p,calm,index){
       lens(c,x+3,y-h*.97,4,h*.3,a*.08,p.rim);
     }
   }
-  if(ice&&u<0){
-    const y=-330*(1-charge*charge);
-    lens(c,0,y,52,10,Math.PI/2,white);halo(c,0,y,42,p.rim+"de");
-  }
   if(u>=0){
     arc(c,r*(.21+.79*Math.sqrt(burst)),0,tau,p.rim+"af",8*fade+.5);
-    if(m.look==="samurai")cut(c,r*1.18,m.a+index*2.15,burst,p);
     if(m.look==="drake")for(let i=0;i<7;i++){
       c.rotate(tau/7);lightning(c,r*(.6+.4*burst),Math.floor(age*21),p);
     }
     if(!calm)for(let i=0;i<18;i++){
       const a=i*2.4,d=r*(.22+.73*burst)*(.77+.21*Math.sin(i*47));
       const h=Math.sin(Math.PI*burst)*(38+30*Math.cos(8*i));
-      lens(c,d*Math.cos(a),d*Math.sin(a)-h,ice?14:7,3,ice?1.54+.33*Math.sin(i):a,p.rim);
+      lens(c,d*Math.cos(a),d*Math.sin(a)-h,7,3,a,p.rim);
     }
   }
   c.restore();
@@ -324,26 +246,8 @@ function lane(c,m,u,age,p,calm){
     c.fillStyle=p.accent+"22";c.fill();stroke(c,p.rim+"a0",1.7);
     lens(c,L/2,0,L*.53,5+charge*6,0,p.accent+"be");
     lens(c,L/2,0,L*.54,charge*4,0,white);
-    if(m.look==="lyra"){
-      c.save();c.translate(L*charge,0);c.scale(1,.72);
-      c.rotate(calm?0:age*12);
-      const r=width*.81;
-      arc(c,r,0,tau,"#ee5d2f",7);arc(c,r*.85,0,tau,p.rim,2);
-      for(let i=0;i<8;i++){
-        c.rotate(tau/8);lens(c,r*.79,0,r*.39,4,.57,p.rim);
-      }
-      halo(c,0,0,r,p.accent);lens(c,0,0,r*.35,r*.35,0,white);
-      c.restore();
-    }else for(let i=0;i<11;i++){
-      const x=L*(i+.5)/11;
-      if(m.look==="shadowgem"){
-        if(i<3){
-          c.save();c.translate(L*charge, (i-1)*width*.59);arrow(c,Math.min(L*charge,158),p);c.restore();
-        }
-      }else if(u>=0&&m.look==="aelthira")lens(c,x,0,width*(.4+.5*fade),7,1.14,p.rim);
-      else if(charge>i/11){
-        c.save();c.translate(x,0);cut(c,width*.7,0,charge,p);c.restore();
-      }
+    for(let i=0;i<3;i++){
+      c.save();c.translate(L*charge, (i-1)*width*.59);arrow(c,Math.min(L*charge,158),p);c.restore();
     }
   }else{
     c.beginPath();c.moveTo(0,0);c.arc(0,0,L,-width,width);c.closePath();
@@ -382,11 +286,6 @@ export function legendFields(c,g,view,visible){
       const dx=f.x-m.x,dy=f.y-m.y,d=Math.hypot(dx,dy);
       c.translate(m.x,m.y);c.rotate(Math.atan2(dy,dx));
       c.globalAlpha*=1-age/m.life;
-      if(m.look==="lyra")for(const sign of [-1,1]){
-        c.beginPath();c.moveTo(0,0);
-        c.bezierCurveTo(.36*d,sign*67,.69*d,-sign*54,d,0);
-        stroke(c,sign>0?"#fa4841":"#ffe67b",5);
-      }
       lens(c,d*.5,0,d*.5,18,0,p.accent+"9b");lens(c,d*.5,0,d*.5,3,0,p.rim);
       if(!g.calm)for(let i=0;i<21;i++){
         const w=i/21;

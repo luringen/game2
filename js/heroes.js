@@ -31,10 +31,8 @@ kits.wick.skills[0]=["Soul Scatter","Cleave and repel enemies in a fan. Slam the
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 for(const [key,color,secondary,hz] of [
   ["amora","#ff5792","Cupid’s Kiss",625],
-  ["lyra","#ffbc49","Helios Bolt",486],
-  ["runeshell","#22efbc","Rune Shard",125],["shadowgem","#bc79ff","Astral Arrow",390],
-  ["samurai","#ff6738","Cinder Edge",143],["drake","#a582ff","Storm Fang",98],
-  ["aelthira","#54eaff","Starlance",362],["kalestra","#ff478d","Scarlet Quill",208],
+  ["shadowgem","#bc79ff","Astral Arrow",390],
+  ["drake","#a582ff","Storm Fang",98],
   ["siren","#3ce6ff","Tide Lance",255],["magma","#ff8027","Lava Bomb",104]
 ]){
   kits[key]={color,gun:"pistol",basic:"Unbound",secondary,hz,move:arsenal[key][3],
@@ -569,7 +567,7 @@ export function heroEvent(g,m){
       if(f.isPlayer){
         g.shake=4;
         if(m.look==="wick")sfx.playEffect("crescent-lance");
-        else if(!["ember","siren","shadowgem","runeshell","lyra","king"].includes(m.look)&&!stormMage(m.look))sfx.cue(26);
+        else if(!["ember","siren","shadowgem","king"].includes(m.look)&&!stormMage(m.look))sfx.cue(26);
       }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
@@ -591,15 +589,9 @@ export function heroEvent(g,m){
         sfx.brush(.13,3400,485,.12,.035);
       }else if(m.look==="siren"){
         sfx.playEffect("siren-s",.69);
-      }else if(m.look==="lyra"){
-        sfx.brush(.18,2400,680,.12);
-        sfx.thump(520,175,.12,.08);
       }else if(m.look==="shadowgem"){
         sfx.brush(.20,3900,560,.15);
         sfx.thump(440,88,.085,.12);
-      }else if(m.look==="runeshell"){
-        sfx.thump(180,46,.18,.19);
-        sfx.brush(.25,1460,260,.14);
       }else if(m.look==="jarl"&&m.slot==="mobility"){
         f.stopRush?.();
         f.stopRush=sfx.playEffect("stormflight",1,{interruptible:true});
@@ -668,7 +660,7 @@ export function heroEvent(g,m){
     if(f?.isPlayer){sfx.pulse(78,.36,.19);g.shake=3}
   }else if(m.kind==="void"){
     if(f?.look.key==="king")m={...m,matter:true,a:f.fireAngle||0};
-    else g.spark(m.x,m.y,f?.look.key==="wick"||combat.variants[f?.look.key]?color:f?.look.key==="jet"?"#caff75":"#da9cff",16);
+    else g.spark(m.x,m.y,f?.look.key==="wick"||combat.variants[f?.look.key]||f?.look.key==="siren"?color:f?.look.key==="jet"?"#caff75":"#da9cff",16);
   }
   else if(m.kind==="pickup"){
     g.spark(m.x,m.y,"#62fff2",18);

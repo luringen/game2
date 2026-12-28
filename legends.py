@@ -4,29 +4,19 @@ import arcana
 import combat
 import hitboxes
 
-HEROES = frozenset(("samurai", "kalestra", "aelthira", "drake", "runeshell", "shadowgem", "lyra", "siren"))
+HEROES = frozenset(("drake", "shadowgem", "siren"))
 
 # Shape, radius (or line half-width / cone half-angle), windup, hits, spacing.
 PATTERNS = {
-    "samurai": {"q": ("line", 57, .15, 1, 0), "e": ("ring", 204, .18, 1, 0),
-                "r": ("seal", 160, .32, 3, .31)},
-    "kalestra": {"q": ("seal", 119, .27, 2, .36), "e": ("seal", 144, .36, 1, 0),
-                 "r": ("maelstrom", 142, .35, 5, .42)},
-    "aelthira": {"q": ("seal", 134, .38, 1, 0), "e": ("line", 76, .27, 1, 0),
+    "siren": {"q": ("seal", 134, .38, 1, 0), "e": ("line", 76, .27, 1, 0),
                  "r": ("stars", 171, .46, 3, .32)},
-    "runeshell": {"q": ("cone", 1.04, .20, 1, 0), "e": ("seal", 139, .34, 1, 0),
-                  "r": ("quake", 250, .25, 4, .45)},
-    "lyra": {"q": ("line", 72, .24, 1, 0), "e": ("seal", 135, .30, 1, 0),
-             "r": ("quake", 226, .28, 3, .46)},
     "shadowgem": {"q": ("line", 68, .21, 1, 0), "e": ("seal", 129, .32, 1, 0),
                   "r": ("seal", 205, .42, 4, .34)},
     "drake": {"q": ("cone", .95, .15, 1, 0), "e": ("ring", 250, .20, 1, 0),
               "r": ("breath", .56, .26, 6, .29)},
 }
-STUN = {"samurai": 1.5, "kalestra": 1.3, "aelthira": 1.7, "drake": 1.4,
-        "runeshell": 1.35, "shadowgem": 1.55, "lyra": 1.5}
-TRAVEL = {"samurai": .18, "kalestra": .22, "aelthira": .29, "drake": .26,
-          "runeshell": .36, "shadowgem": .34, "lyra": .23}
+STUN = {"siren": 1.7, "drake": 1.4, "shadowgem": 1.55}
+TRAVEL = {"siren": .29, "drake": .26, "shadowgem": .34}
 # Eclipse Step spends the first part on foot, then blinks along the same ray.
 ROLL_FRACTION = .62
 
@@ -142,9 +132,5 @@ def strike(battle, z):
         if button == "e" and combat.control(v, battle.now, STUN[kit]):
             if key == "drake":
                 battle.push(v, direction, 94, patrol=True)
-            elif key == "kalestra":
-                battle.push(v, arcana.angle(target,center), max(0,distance-24), patrol=True)
-            stop = arcana.freeze if kit=="aelthira" else arcana.stop
+            stop = arcana.freeze if kit=="siren" else arcana.stop
             stop(v, battle.now+STUN[kit])
-        elif shape == "maelstrom" and not combat.stun_immune(v,battle.now):
-            battle.push(v, arcana.angle(target,center), min(34,max(0,distance-24)), patrol=True)

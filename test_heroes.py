@@ -388,7 +388,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"king":"","rift":"","wick":"","jarl":"e","siren":"","magma":"e","amora":"e","corsair":"qe","ember":"","rogue":"","samurai":"","kalestra":"","aelthira":"","drake":"","runeshell":"","shadowgem":"","lyra":""}.get(key,"qer")
+                locked={"king":"","rift":"","wick":"","jarl":"e","siren":"","magma":"e","amora":"e","corsair":"qe","ember":"","rogue":"","drake":"","shadowgem":""}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -1229,8 +1229,8 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","magma","samurai","kalestra","aelthira","drake","runeshell","shadowgem","lyra","amora"))
-        expected.update(("rift","ember","corsair","king","rogue","siren","magma","samurai","kalestra","aelthira","drake","runeshell","shadowgem","lyra","amora"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","magma","drake","shadowgem","amora"))
+        expected.update(("rift","ember","corsair","king","rogue","siren","magma","drake","shadowgem","amora"))
         self.assertEqual(set(heroes.KITS),expected)
 
     def test_ranged_primary_never_queues_a_volley_or_delays_m2(self):

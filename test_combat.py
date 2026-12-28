@@ -420,23 +420,19 @@ class Combat(unittest.TestCase):
                     self.assertGreaterEqual(result["time"],1)
                     self.assertLessEqual(result["time"],6)
 
-    def test_siren_uses_oracle_timing_with_own_effects(self):
+    def test_siren_keeps_water_spell_timing(self):
         self.play()
         sim,p=self.sim,self.a
-        self.assertEqual(combat.RULES["kits"]["siren"],combat.RULES["kits"]["aelthira"])
-        for slot in ("q","e","r","move"):
-            strikes=[]
-            for look in ("aelthira","siren"):
-                p.update(look=look,stun_end=0,root=0)
-                heroes.reset(p)
-                p["level"]=5
-                combat.auto_train(p)
-                self.port.move(p,harbor.CENTER)
-                sim.cast(p,slot,.48,220)
-                z=sim.zones.pop()
-                self.assertEqual(z["key"],look)
-                strikes.append(tuple(z[k] for k in ("shape","reach","r","damage","delay","gap","count")))
-            self.assertEqual(*strikes)
+        for slot,shape,delay,count in (("q","seal",.38,1),("e","line",.27,1),
+                                       ("r","stars",.46,3),("move","dash",.29,1)):
+            p.update(look="siren",stun_end=0,root=0)
+            heroes.reset(p)
+            p["level"]=5
+            combat.auto_train(p)
+            self.port.move(p,harbor.CENTER)
+            sim.cast(p,slot,.48,220)
+            z=sim.zones.pop()
+            self.assertEqual((z["key"],z["shape"],z["delay"],z["count"]),("siren",shape,delay,count))
 
     def test_shadowgem_roll_and_blink(self):
         self.play()
@@ -488,9 +484,7 @@ class Combat(unittest.TestCase):
         x,y=harbor.CENTER
         sim.units=[]
         self.c["alive"]=self.d["alive"]=False
-        for key,q,ultimate in (("samurai",30,69),("kalestra",32,70),
-                               ("aelthira",31,72),("drake",33,72),("siren",31,72),
-                               ("runeshell",32,72),("shadowgem",31,72),("lyra",32,72)):
+        for key,q,ultimate in (("drake",33,72),("siren",31,72),("shadowgem",31,72)):
             for slot,damage in (("q",q),("e",5),("r",ultimate)):
                 with self.subTest(key=key,slot=slot):
                     for body,look,dx in ((p,key,-140),(v,"jarl",0)):

@@ -24,46 +24,6 @@ function rig(anchors,sk){
   return {bind,id,n,frame,local,world,clip,marker,skin,project};
 }
 
-export function shellRig(anchors,sk){
-  const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
-  const pose=new Float32Array(16*n),attack=frame(),swing=clip("swing");
-  const run=closeLoop(clip("Run_02"));
-  const feet=[id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
-  return (f,t,a)=>{
-    const gait=ease(f.gait||0),breath=Math.sin(2.56*t);
-    const age=t-(f.legendAt??-10),shot=t-(f.firedAt??-10);
-    const rush=f.legendSlot==="move";
-    const impact=rush?shot:Math.min(age,shot);
-    const cast=ease(impact/.12)*(1-ease((impact-.24)/.28));
-    const quake=f.legendSlot==="r"&&age>=0&&age<1.89?.5+.5*Math.cos((age-.25)*2*pi/.45):0;
-    const power=Math.max(rush&&age<.36?gait*.5:0,cast,quake);
-    for(const q of local.rot){q[0]=q[1]=q[2]=0;q[3]=1}
-    turn(local.rot[id.Spine],.027*breath,.034*breath,0);
-    turn(local.rot[id.Head],-.03*breath,-.11+.019*breath,0);
-    for(const side of ["Left","Right"])turn(local.rot[id[side+"ForeArm"]],0,-.17+.045*breath,0);
-    local.root=bind[0].slice();
-    sample(local,run,(f.stride||0)/(2*pi),gait);
-    // Keep the clip's weight transfer, but let game displacement drive travel.
-    local.root[0]=local.root[1]=0;
-    if(cast){
-      sample(attack,swing,(22+Math.min(23,impact*62))/(swing.length-1),1,false);
-      // The Mixamo arm and spine tracks precede the legs on this rig.
-      for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],attack.rot[i],cast*.82);
-    }
-    const pivot=(f.legYaw||0)*gait;
-    turn(local.rot[0],pivot,0,0);
-    turn(local.rot[id.Spine],-pivot*.85,0,0);
-    worldPose(local,sk.parents,sk.offsets,world);
-    let floor=Infinity;
-    for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
-    // Allow both feet off the deck briefly during the flight phase.
-    const correction=gait?floor-.055*Math.tanh(Math.max(floor,0)/.055):0;
-    for(const p of world.pos)p[2]-=correction;
-    skin(pose);
-    return {pose,tip:project(world.pos[id.RightHand],a),power,raise:0,leap:0};
-  };
-}
-
 // Round the abrupt knee extension into heel strike once, before sampling.
 function smoothLegs(cycle,firstLeg){
   const end=cycle.length-1;
