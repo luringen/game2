@@ -1,7 +1,7 @@
 import {captainLight,bindActorLights} from "./captain-light.js";
 import {preparePack} from "./satchel-pass.js";
-import {tideArm} from "./tide-arm.js";
-import {kingMist,makeMatterOrb,makeRubyClasp,shadowPool,submersion} from "./dark-matter.js";
+import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
+import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
 import {soulFire} from "./astral.js";
@@ -30,10 +30,7 @@ out vec3 n;
 out vec2 tex;
 out vec3 world;
 out vec3 rest;
-uniform float handJoint;
 uniform vec2 stormHands;
-uniform vec2 tideJoints;
-out float tideWeight;
 ${fire?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
@@ -42,9 +39,8 @@ void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
-  tideWeight=storm.y==-2.?dot(weight,step(vec4(tideJoints.x),bone)*step(bone,vec4(tideJoints.y))):0.;
-  handWeight=storm.y==-2.?dot(weight,vec4(equal(bone,vec4(handJoint)))):0.;
-  if(storm.y==1.){
+  handWeight=0.;
+  if(storm.y==1.||storm.y==-2.){
     handWeight=dot(weight,vec4(equal(bone,vec4(stormHands.x)))+vec4(equal(bone,vec4(stormHands.y))));
   }
   ${fire?`// Bind the mask to the same weighted joints as the mesh.
@@ -53,10 +49,9 @@ void main(){
   handWeight=dot(weight,left+right);`:""}
   vec3 local=rest;
   if(storm.y==-2.){
-    // Animate the outer tendrils, keeping the fist and shoulder socket stable.
-    float w=smoothstep(.525,.69,-rest.x)*smoothstep(-.16,.035,rest.z);
-    float phase=storm.x*4.2-rest.z*13.+rest.x*9.;
-    local+=w*vec3(.026*sin(phase),.021*cos(phase),.018*sin(phase*.8));
+    // Only the loose ends flutter. Grip, sleeves and boots stay on the rig.
+    float hem=smoothstep(.22,.51,abs(rest.x))*smoothstep(.26,.64,-rest.z);
+    local.y+=.018*hem*sin(rest.x*21.+storm.x*3.4);
   }
   vec3 p=(skin*vec4(local,1.)).xyz;
   p.z-=submerge;
@@ -78,7 +73,6 @@ in vec3 rest;
 in float handWeight;
 uniform vec2 storm;
 uniform vec2 veil;
-in float tideWeight;
 uniform bool materials,phased;
 uniform float surge;
 uniform int tempestForm;
@@ -97,8 +91,7 @@ ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
 ${tempestMaterial}
 void main(){
-  // The cut stones use flat face normals to catch the light as the chest turns.
-  vec3 N=storm.y==6.?normalize(cross(dFdx(world),dFdy(world))):normalize(n);
+  vec3 N=normalize(n);
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
@@ -330,44 +323,16 @@ void main(){
   }
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   if(storm.y==-2.){
-    // Dye the sculpt in rest space so its borders follow the moving coat.
-    float x=abs(rest.x),y=rest.y,z=rest.z;
-    float value=max(0.,dot(lit,vec3(.25,.6,.15)));
-    float cloth=smoothstep(.018,.085,base.g-base.r);
-    float warmth=smoothstep(.08,.19,base.r-base.g);
-    float brass=smoothstep(.03,.11,base.g*2.-base.r-base.b);
-    float chest=(1.-smoothstep(.096,.14,x))*smoothstep(-.13,-.055,-y)*smoothstep(.134,.164,z);
-    chest*=1.-smoothstep(.255,.285,-y)*(1.-smoothstep(.215,.24,z));
-    float skin=max(chest*warmth*(1.-brass),smoothstep(.08,.38,handWeight)*smoothstep(.012,.076,base.r-base.g));
-    skin*=1.-smoothstep(.239,.26,-y)*smoothstep(.305,.345,z)*(1.-smoothstep(.51,.55,z));
-    float hair=max(smoothstep(.405,.54,z),smoothstep(.12,.23,y)*smoothstep(.27,.36,z));
-    hair*=1.-smoothstep(.04,.135,abs(base.r-base.g)+abs(base.b-base.g));
-    float cape=max(cloth,smoothstep(.04,.11,y))*(1.-smoothstep(.22,.38,z));
-    vec3 graphite=vec3(1.,.96,.98)*(.033+.305*value+.075*glint+.029*rim);
-    vec3 velvet=vec3(.018+.146*value+.026*rim);
-    vec3 dye=mix(graphite,velvet,cape);
-    dye=mix(dye,lit*vec3(.43,.35,.30),skin);
-    rm=mix(rm,vec2(.81,.018),max(cape,hair));
-    // Keep one dark charcoal tone across the hair and beard. A travelling
-    // shadow rolls through the locks without tinting the face or jewellery.
-    float curl=9.*rest.x+4.*sin(8.*z-1.6*storm.x)+10.*y;
-    float veil=.5+.5*sin(curl+2.*storm.x);
-    vec3 charcoal=vec3(1.,.95,.965)*(.035+.235*value/(.33+value));
-    dye=mix(dye,charcoal*(1.-.24*veil*veil),hair);
-    if(x>.119 && x<.19 && z>.625 && z<.72 && y<-.035){
-      float hoops=smoothstep(.07,.18,base.r-base.b)*smoothstep(.21,.56,base.g);
-      dye=mix(dye,vec3(1.,.63,.19)*(.09+.79*value)+vec3(.36,.3,.12)*glint,hoops);
-    }
-    // Flow along the coral ridges in bind space. Keep the valleys ink black.
-    float arm=max(smoothstep(.12,.79,tideWeight),smoothstep(.26,.46,-rest.x)*smoothstep(.14,.31,z)*(1.-smoothstep(.50,.62,z)));
-    float wave=sin(15.*y+6.*z+2.*storm.x)+.55*sin(22.*z-1.6*storm.x+11.*rest.x);
-    float ribbon=sin(35.*rest.x+24.*y+9.*z+1.65*wave);
-    float pulse=.68+.24*sin(storm.x*3.1+z*13.+wave)+.48*surge;
-    float crest=smoothstep(.54,.98,ribbon)*(.32+.68*smoothstep(.12,.65,value));
-    float glow=arm*pulse*(.84*rim+1.16*crest+.28*glint);
-    vec3 obsidian=vec3(.014,.02,.026)+vec3(.13,.15,.16)*value+.24*glint;
-    lit=mix(dye,obsidian,arm)+glow*vec3(.016,1.21,1.12)
-        +arm*vec3(.55,1.,.98)*smoothstep(.85,1.22,glow);
+    float purple=smoothstep(.036,.26,base.b-base.g)*smoothstep(.012,.065,base.b-base.r);
+    float silver=smoothstep(.24,.62,base.g)*(1.-smoothstep(.035,.12,abs(base.r-base.b)));
+    float pulse=.72+.18*sin(3.*storm.x-rest.z*6.)+.55*surge;
+    vec3 violet=vec3(.49,.08,1.18);
+    float glint=pow(max(0.,dot(N,normalize(vec3(-.43,.67,.68)))),23.);
+    lit+=silver*(.1+.44*glint)*vec3(.85,.76,.98);
+    lit+=violet*purple*pulse*(.18+1.23*smoothstep(.39,.84,base.b));
+    lit+=violet*(.11+.18*handWeight)*rim*rim;
+    lit+=violet*handWeight*(.14+.27*rim)*pulse;
+    rm=mix(vec2(.73,.04),vec2(.36,.65),silver);
   }
   if(storm.y==-3.){
     float gem=smoothstep(.12,.36,base.r-base.g)*(1.-smoothstep(.015,.14,base.g-base.b));
@@ -375,13 +340,7 @@ void main(){
     vec3 steel=vec3(.012,.012,.014)+vec3(.13,.133,.142)*max(lit.r,lit.g);
     steel+=vec3(.31,.244,.27)*glint+vec3(.053,.046,.057)*rim;
     steel+=vec3(.108,.065,.09)*edge;
-    lit=mix(steel,vec3(.035,1.,.91)*(.55+.68*base.r+.28*light.y+.11*sin(5.*storm.x+rest.x*15.))+.4*glint,gem);
-  }
-  if(storm.y==6.){
-    float cut=max(0.,key);
-    float shine=pow(max(0.,dot(N,normalize(vec3(-.29,.54,.79)))),18.);
-    vec3 ruby=vec3(.055,.058,.06)*(.47+1.42*cut)+vec3(.08,.084,.085)*max(0.,-N.y);
-    lit=mix(vec3(.26,.24,.25)*(.28+cut),ruby,tex.x)*tex.y+vec3(.44,.30,.29)*shine;
+    lit=mix(steel,vec3(.65,.16,1.24)*(.55+.68*base.r+.28*light.y+.11*sin(5.*storm.x+rest.x*15.))+.4*glint,gem);
   }
   lit=paintLight(lit,N,rm,key,rim);
   if(shadowform>0.){
@@ -467,7 +426,7 @@ export async function makeCaptain(hero,game){
   const profile=profiles[hero],ghost=profile.locomotion==="ground",lantern=hero==="wick";
   const asset=file=>new URL("../img/"+file,import.meta.url);
   const loadPart=async name=>(await fetch(asset(name+".json"))).json();
-  const [data,blades]=await Promise.all([loadPart(hero),profile.dualBlades?loadPart("emberfang"):null]);
+  const [data,blades]=await Promise.all([loadPart(profile.asset??hero),profile.dualBlades?loadPart("emberfang"):null]);
   if(blades)data.parts.push(blades);
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
@@ -485,7 +444,7 @@ export async function makeCaptain(hero,game){
   }
   const pass=portraitPass(gl,canvas.width,program,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
-  const tide=profile.pistol?tideArm(gl):null;
+  const mist=profile.pistol?shadowFlames(gl):null;
   const orb=profile.pistol?makeMatterOrb(gl):null;
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   const taps=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
@@ -530,15 +489,10 @@ export async function makeCaptain(hero,game){
   const move=rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
-  if(hero==="tempest"){
+  if(hero==="tempest"||profile.pistol){
     gl.uniform2f(gl.getUniformLocation(program,"stormHands"),keys.indexOf("LeftHand"),keys.indexOf("RightHand"));
   }
   const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
-  const clasp=profile.pistol?makeRubyClasp(gl,keys.indexOf("Spine")):null;
-  if(profile.pistol){
-    gl.uniform1f(gl.getUniformLocation(program,"handJoint"),keys.indexOf("LeftHand"));
-    gl.uniform2f(gl.getUniformLocation(program,"tideJoints"),keys.indexOf("RightArm"),keys.indexOf("RightFingers"));
-  }
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
   const ink=gl.getUniformLocation(program,"inkCharge");
   const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
@@ -646,24 +600,22 @@ export async function makeCaptain(hero,game){
       gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
-      for(const p of parts)if(!p.weapon||!f.unarmed)paint(p,t);
+      for(const p of parts){
+        if(p.weapon&&(f.unarmed||profile.pistol&&!motion.armed))continue;
+        paint(p,t);
+      }
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
         pack??=preparePack(gl,hero,data.anchors,program);
         pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash,f.matterLight);
       }
       // Hand and weapon glows use separate passes above the ground plane.
       if(!f.trialDepth){
+        if(mist&&!black&&!f.fallen&&!depth)mist(tip,game.calm?0:t,glide);
         if(fire&&!f.fallen)fire.draw();
         if(current&&!f.fallen)current(f,motion,a,game.calm);
         if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
         if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       }
-      if(clasp){
-        gl.uniform2f(storm,t,6);
-        gl.uniform1i(materials,0);
-        clasp();
-      }
-      if(tide&&!f.fallen&&!black&&!depth)tide(tip.arm,a,game.calm?0:t,tip.cast);
       if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       const screen=c.getTransform();
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(156/zoom);
@@ -712,14 +664,11 @@ export async function makeCaptain(hero,game){
     const armed=hero==="ghoststep"&&!f.unarmed;
     if(profile.pistol){
       if(black)shadowPool(c,f,t,depth,false);
-      else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,false);
+      else if(!f.fallen)sparks(c,tip,game.calm?0:t,glide,lift,!!f.previewRim);
     }
     const half=78/zoom;
     c.drawImage(model,-half,-8-half,2*half,2*half);
-    if(profile.pistol){
-      if(black)shadowPool(c,f,t,depth,true);
-      else if(!f.fallen)kingMist(c,tip,f,game.calm?0:t,glide,lift,true);
-    }
+    if(black)shadowPool(c,f,t,depth,true);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     if(lantern)soulFire(c,motion,f,true,game.calm);
     c.restore();
@@ -731,8 +680,8 @@ export async function makeCaptain(hero,game){
       c.globalCompositeOperation="lighter";
       const r=4+power*13;
       const flare=c.createRadialGradient(0,0,0,0,0,r);
-      flare.addColorStop(0,profile.pistol?"#ebfffd":"#fff4bb");flare.addColorStop(.26,profile.pistol?"#14ffe6e3":"#62eaffb0");
-      flare.addColorStop(1,profile.pistol?"#00857900":"#1997ff00");
+      flare.addColorStop(0,profile.pistol?"#fbeaff":"#fff4bb");flare.addColorStop(.26,profile.pistol?"#c054ffe3":"#62eaffb0");
+      flare.addColorStop(1,profile.pistol?"#5e008500":"#1997ff00");
       c.fillStyle=flare;c.fillRect(-r,-r,r*2,r*2);
       c.restore();
     }

@@ -5,7 +5,7 @@ import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
 export const kingPortrait=new Image();
-kingPortrait.src="img/king-face.png";
+kingPortrait.src="img/dreadbeard-face.png";
 let king,kingReady;
 export function loadKing(){
   return kingReady??=makeCaptain("king",{}).then(fn=>king=fn).catch(console.warn);

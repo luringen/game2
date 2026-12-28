@@ -76,7 +76,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 
 export const profiles={
   rogue:{locomotion:"rogue",rogue:true},
-  king:{locomotion:"ground",pistol:true},
+  king:{locomotion:"ground",pistol:true,asset:"dreadbeard"},
   corsair:{locomotion:"ground",rifle:true},
   ghoststep:{locomotion:"ground",warlord:true,dualBlades:false,bodyScale:1.07},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
@@ -345,7 +345,7 @@ export function rigFor(anchors,profile,skeleton){
     }
 
     if(profile.pistol){
-      // Relax the coral arm beside the coat, then bring it forward
+      // Relax the casting arm beside the coat, then bring it forward
       // on the Dark Matter release.
       const [orb,gun]=limbs;
       const cast=pulse(t-(f.matterAt??-1),0,.085,.43);
@@ -354,7 +354,7 @@ export function rigFor(anchors,profile,skeleton){
         -.19-sink+.022*breath+.016*pass+.027*tuck+.218*cast];
       if(track)cradle[1]+=strideMix*.46*(track[6]+.12)*(1-cast);
       reach(pose,orb,point(chest[0],orb.arm),cradle,twist);
-      rotate(orb.glove,orb.hand,.08*sway,-.93+.085*breath+.44*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
+      rotate(orb.glove,orb.hand,.08*sway,.12+.065*breath-.75*cast,.12*tuck-.09*turn,...sub(cradle,orb.hand));
       const ready=1-aim;
       const palm=[shift+.528-.16*aim,advance-.286-.383*aim+.061*recoil+.095*counter*ready,
         -.182-sink-.065*ready*Math.max(0,c)+.205*aim+.025*breath+.032*pass*ready+.038*recoil];
@@ -382,9 +382,10 @@ export function rigFor(anchors,profile,skeleton){
         depth:.484*w-.875*(c*u+s*v)});
       const arm=[point(orb.upperArm[0],orb.arm),point(orb.lowerArm[0],orb.fore),point(orb.glove[0],orb.hand)];
       const hand=project(point(orb.glove[0],anchors.RightFingers));
-      const hem=[-1,0,1].map(side=>project(point(tails[0],[side*.415,side?.23:.49,-.55])));
-      const locks=[-1,0,1].map(side=>project(point(hair[0],[side*.327,side?.012:.015,side?.696:.902])));
-      return {pose,power:recoil,leap:0,raise:0,glide,hover,socket,tip:{...project(socket),hand,arm,cast:Math.max(cast,vortex),hem,locks}};
+      const shoulders=limbs.map(({upperArm,sign,arm})=>project(point(upperArm[0],[sign*.47,arm[1],.39])));
+      const offhand=project(point(gun.glove[0],anchors.LeftFingers));
+      return {pose,power:recoil,leap:0,raise:0,glide,hover,socket,armed:pistolAge<3.32,
+        tip:{...project(socket),hand,offhand,shoulders,arm,cast:Math.max(cast,vortex)}};
     }
     if(profile.rifle){
       // The sculpt already grips the stock. Turn it as a rigid unit, then

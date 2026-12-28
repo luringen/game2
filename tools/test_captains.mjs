@@ -13,7 +13,7 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const point=(p,i,v)=>v.map((_,j)=>p[i+j]*v[0]+p[i+j+4]*v[1]+p[i+j+8]*v[2]+p[i+j+12]);
 for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
-  const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+hero+".json",import.meta.url)));
+  const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+(profile.asset??hero)+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
   assert.equal(parts.length,hero==="tempest"||profile.rogue||profile.casting||profile.rifle?1:2);
   for(const part of parts){
@@ -32,7 +32,11 @@ for(const [hero,profile] of Object.entries(profiles)){
       }
     }
     for(let i=0;i<indices.length;i+=2)assert.ok(indices.readUInt16LE(i)<vertices.length/stride);
-    for(const map of Object.values(part.maps)){
+    if(part.name==="dreadbeard"){
+      const paint=readFileSync(new URL("../img/dreadbeard.png",import.meta.url));
+      assert.equal(paint.toString("ascii",1,4),"PNG");
+      assert.deepEqual([paint.readUInt32BE(16),paint.readUInt32BE(20)],[1024,1536]);
+    }else for(const map of Object.values(part.maps)){
       assert.equal(readFileSync(new URL("../img/"+map,import.meta.url)).toString("ascii",8,12),"WEBP");
     }
   }
@@ -341,6 +345,8 @@ for(const [hero,profile] of Object.entries(profiles)){
           f.stride=n*.19;
           const {pose,tip}=move(f,1+n/60,angle);
           assert.ok(pose.every(Number.isFinite));
+          const offhand=point(pose,index("LeftHand"),anchors.LeftFingers);
+          assert.ok(Math.abs(tip.offhand.x-37.44*(Math.sin(angle)*offhand[0]-Math.cos(angle)*offhand[1]))<1e-4);
           if(n===34)assert.ok(tip.arm[2][2]>.75,"mage raises his arm");
           if(n===90)assert.equal(tip.cast,0);
           const palm=point(pose,index("LeftHand"),anchors.LeftHand);
@@ -401,8 +407,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       const t=i/100, firedAt=gunSlot==="r"?0:Math.floor(t/.7)*.7;
       const {pose,socket,tip}=move({drawAt:0,firedAt,gunSlot,lastPistol:gunSlot==="a"?firedAt:-5,
         matterAt:gunSlot==="r"?firedAt:-5,gait:1,walkX:1,stride:t*17},t,t*6);
-      assert.equal(tip.locks.length,3);
-      assert.ok(tip.locks.every(lock=>Number.isFinite(lock.x+lock.y+lock.depth)));
+      assert.equal(tip.shoulders.length,2);
+      assert.ok(tip.shoulders.every(p=>Number.isFinite(p.x+p.y+p.depth)));
       const hand=point(pose,index("RightHand"),anchors.RightFingers);
       assert.ok(Math.abs(tip.hand.x-37.44*(Math.sin(t*6)*hand[0]-Math.cos(t*6)*hand[1]))<1e-4);
       const forward=Math.cos(t*6)*hand[0]+Math.sin(t*6)*hand[1];

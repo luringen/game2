@@ -41,7 +41,6 @@ export function fighterFX(grid,lobby,calm){
       const side=i%2,phase=t*1.6+i*2.7;
       const x=side?266:32,y=300+62*Math.sin(phase*.6);
       if(key==="rift"||fire||soul||king){
-        if(king&&!side)continue;
         c.strokeStyle=glow;c.globalAlpha=.18+.16*pulse;c.lineWidth=2+i;
         c.shadowBlur=13;c.beginPath();c.moveTo(x,409);
         c.bezierCurveTo(x+52*Math.sin(phase),350,x-37*Math.sin(phase+.8),y,x+12*Math.sin(phase),y-70);
@@ -52,12 +51,12 @@ export function fighterFX(grid,lobby,calm){
         mist(x+18*Math.cos(phase),y,89,king?.47:.19,king?"#020611":glow);
         c.globalCompositeOperation="lighter";
       }
-      if(!king||side)mist(x,y,62,.13+.07*pulse);
+      mist(x,y,62,.13+.07*pulse);
     }
     for(let i=0;i<(fire?31:17);i++){
       const u=(i*.618+t*(fire?.65:.28)*(1+.28*Math.sin(i*13)))%1;
       const sign=i%2?1:-1;
-      const x=150+(king?1:sign)*(84+42*Math.sin(i*18)+17*Math.sin(i+u*5));
+      const x=150+sign*(84+42*Math.sin(i*18)+17*Math.sin(i+u*5));
       const y=410-u*(220+100*Math.cos(i));
       const strength=Math.sin(u*Math.PI);
       if(soul&&i%3===0){

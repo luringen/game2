@@ -16,7 +16,7 @@ const profiles={
   wick:{ready:()=>wickReady(),face:"wick",accent:"#11c97b",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
-  king:{ready:loadKing,face:"king",accent:"#21caba",rim:"#67ccc4",scale:7.6,ground:29,angle:1.34}
+  king:{ready:loadKing,face:"king",accent:"#bd54ff",rim:"#cb73ff",scale:7.6,ground:29,angle:1.54}
 };
 
 function paintSkills(f,details,guide){
@@ -33,7 +33,7 @@ function paintSkills(f,details,guide){
     const pen=glyph.getContext("2d");
     pen.scale(2,2);
     const color=i<3?kits[look.key].color:i<5?"#ffda79":"#55ffe1";
-    const kingInk=i===0||i===4?"#24efdb":i<6?"#ccd0f6":color;
+    const kingInk=i===0||i===4?"#bc56ff":i<6?"#ccd0f6":color;
     skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color);
     slot.title=a.key+" · "+a.name;
     slot.append(glyph,a.key);details.append(slot);
@@ -88,7 +88,7 @@ export function createShowcase(picker,lobby,calm,guide){
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
-    portrait.src="img/"+profile.face+"-face.png";
+    portrait.src="img/"+(key==="king"?"dreadbeard":profile.face)+"-face.png";
     portrait.alt="";portrait.draggable=false;
     // Independent crops in the supplied 1671 x 941 artwork. Keep names,
     // keyboard focus, frames and selection state live at every resolution.
@@ -104,7 +104,10 @@ export function createShowcase(picker,lobby,calm,guide){
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
     };
-    crop(face,x,284,width,316);
+    if(key==="king"){
+      symbol.style.filter="hue-rotate(95deg)";
+      face.style.background=`url("${portrait.src}") center bottom/133% auto no-repeat,radial-gradient(ellipse at 50% 62%,#8c33bf,#180d28 78%)`;
+    }else crop(face,x,284,width,316);
     crop(symbol,cx-31,650,62,58);
     button.style.setProperty("--gem",profile.accent);
     button.replaceChildren(face,label,symbol,gem);

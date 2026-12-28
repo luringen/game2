@@ -1,7 +1,7 @@
 import {shadeLifetime} from "./captain-motion.js";
 import {link} from "./captain-pass.js";
 
-// Crimson King's off-hand magic. Silhouettes and cold edges stay legible on
+// Dreadbeard's off-hand magic. Silhouettes and cold edges stay legible on
 // the dark deck without additive bloom turning the black smoke into light.
 const tau=2*Math.PI;
 const {sin,cos}=Math;
@@ -20,40 +20,6 @@ function tongue(c,x,y,w,h,lean,phase){
   c.bezierCurveTo(x+w*.6,y-h*.31,x+w*2,y-h*.19,x,y);
   c.fillStyle=ink;c.fill();
 }
-// Two small cuts set into the existing necklace. Render the facets with
-// the body joints and depth buffer so hair, beard and coat can occlude them.
-export function makeRubyClasp(gl,spine){
-  const vertices=[];
-  function setting(z,rx,rz,sides){
-    // Section through the bevelled silver rim and inset ruby crown.
-    const rings=[[1,-.256],[1,-.287],[.89,-.298],[.71,-.294],[.66,-.302],[.38,-.311],[0,-.314]];
-    function point(i,j){
-      const [r,y]=rings[j],a=tau*i/sides;
-      return [(-.022+rx*r*sin(a))*16384,y*16384,(z+rz*r*cos(a))*16384];
-    }
-    for(let i=0;i<sides;i++)for(let j=1;j<rings.length;j++){
-      const a=point(i,j-1),b=point(i+1,j-1),c=point(i,j),d=point(i+1,j);
-      const put=p=>vertices.push(...p,Number(j>3),.87+.13*cos(i*2.7+j));
-      put(a);put(b);put(c);
-      if(j<rings.length-1){put(c);put(b);put(d)}
-    }
-  }
-  setting(.44,.037,.041,16);
-  setting(.365,.022,.038,4);
-  const vao=gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
-  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,20,12);
-  return ()=>{
-    gl.bindVertexArray(vao);
-    gl.vertexAttrib4f(4,spine,0,0,0);
-    gl.vertexAttrib4f(5,1,0,0,0);
-    gl.drawArrays(gl.TRIANGLES,0,vertices.length/5);
-  };
-}
-
 // The orb shares the character's depth buffer. Its near hemisphere can
 // cover a fingertip while its far orbit passes behind the hand and coat.
 const orbVertex=`#version 300 es
@@ -78,7 +44,7 @@ void main(){
   float a=r<.001?0.:atan(p.y,p.x);
   float z=sqrt(max(0.,1.-r*r));
   float wave=sin(3.*a+5.*t+6.*r);
-  vec3 ice=mix(vec3(.19,1.,.92),vec3(.72,1.47,1.42),clockCast.z);
+  vec3 ice=mix(vec3(.63,.12,1.21),vec3(1.22,.65,1.64),clockCast.z);
   float shimmer=.5+.5*cos(a-3.*t+.37*wave);
   float h=r+.025*wave+.024*sin(5.*a-4.*t);
   float glow=exp(-6.*abs(h-1.));
@@ -196,116 +162,6 @@ export function shadeWake(c,f,t,groundY){
     }
   }
   c.restore();
-}
-
-export function kingMist(c,tip,f,t,glide,lift,front){
-  const hand=tip.hand;
-  c.save();
-  // Emit from posed coat points so the wisps follow turns and trail runs.
-  const opacity=c.globalAlpha;
-  // Backlight the silhouette with a few soft smoke curls from the crown
-  // and outer locks. Always draw behind the head to keep the face clear.
-  if(!front)for(const [i,p] of tip.locks.entries()){
-    for(let j=0;j<3;j++){
-      const seed=i*3+j,u=(t*(.55+.08*sin(seed))+seed*.618)%1;
-      const drift=(i-1)*u*3.4+1.2*sin(t*2+seed)-4*u*(f.walkX||0);
-      const x=p.x/1.2+drift,y=p.y/1.2-2*u;
-      c.globalAlpha=opacity*.36*sin(Math.PI*u);
-      halo(c,x,y,5+2*u,"#030207cd");
-      tongue(c,x,y,1.05,5+1.6*cos(seed),drift*.52,t*2.7+seed);
-    }
-  }
-  for(const [i,p] of tip.hem.entries()){
-    if((p.depth>0)!==front)continue;
-    for(let j=0;j<4;j++){
-      const seed=i*4+j,u=(t*(.64+.1*sin(seed))+seed*.618)%1;
-      const drift=(i-1)*u*9+3*sin(t*3+seed)-12*u*(f.walkX||0);
-      const x=p.x/1.2+drift,y=p.y/1.2-u*(14+10*(f.walkY||0));
-      c.globalAlpha=opacity*.85*sin(Math.PI*u);
-      halo(c,x,y,7+4*u,"#010005ee");
-      tongue(c,x,y,1.9,10+6*cos(seed),drift*.55,t*4+seed);
-      if(j===0){
-        c.fillStyle="#898da0";
-        c.fillRect(x,y-9,.74,1.4);
-      }
-    }
-  }
-  c.globalAlpha=opacity;
-  if(!front){
-    halo(c,0,1-lift,39,"#03040acc");
-    if(glide){
-      c.globalAlpha=opacity*glide;
-      halo(c,0,-lift,43,"#37205599");
-      // Keep a low veil of mist between the rising boots and deck shadow.
-      c.save();c.translate(0,20-lift*.45);c.scale(1,.49);
-      for(let i=0;i<7;i++){
-        const a=t*(1.4+.23*sin(i))+i*2.4;
-        halo(c,cos(a)*18,sin(a)*7,16+4*sin(2*a),"#11091ee0");
-      }
-      c.restore();
-    }
-    for(let i=0;i<(glide?10:4);i++){
-      const u=(t*.68+i*.382)%1,a=i*2.4+.24*sin(t*2+i);
-      c.globalAlpha=opacity*(i<4?.57:.6*glide)*sin(Math.PI*u);
-      tongue(c,cos(a)*(17+6*u),20+6*sin(a)-28*u-lift*.65,2.6+1.18*cos(i),
-        13+8*sin(a)+7*glide,6*sin(t*2+i),a+t*4);
-    }
-    c.globalAlpha=opacity;
-  }
-  // Split the orbit at the silhouette, keeping foreground smoke below the face.
-  if(glide)for(let i=0;i<14;i++){
-    const a=t*(1.9+.22*sin(i))+i*2.4,z=sin(a);
-    if((z>0)!==front)continue;
-    const x=(28+4*cos(i))*cos(a),y=3-lift+14*z+6*sin(2*a+i);
-    c.globalAlpha=opacity*glide*(front?.66:.94)*Math.min(1,5*Math.abs(z));
-    halo(c,x,y,12,"#020107ec");
-    tongue(c,x,y,2.4,8+4*cos(i),7*z,a);
-    if(i%5===0){
-      halo(c,x,y,4,"#cf1026bb");
-      c.fillStyle="#ff3445";
-      c.beginPath();c.ellipse(x,y,.48,1.35,a,0,tau);c.fill();
-    }
-  }
-  c.globalAlpha=opacity;
-  if((hand.depth>0)===front){
-    c.translate(hand.x/1.2,hand.y/1.2);
-    // The smoke is part of the mesh. Only shed a few motes at the tips.
-    const opacity=c.globalAlpha;
-    for(let i=0;i<5;i++){
-      const u=(t*.88+i*.382)%1,a=i*2.4+t*2.6;
-      c.globalAlpha=opacity*(.55+.45*tip.cast)*sin(Math.PI*u);
-      c.fillStyle=i%2?"#080914":tip.cast>.25?"#affff6":"#30d8cb";
-      c.beginPath();
-      const spiral=1-.6*tip.cast;
-      c.ellipse((7*cos(a)+2*sin(u*5))*spiral,(-3-u*13)*spiral,.55,.95+tip.cast,.56*sin(a),0,tau);
-      c.fill();
-    }
-  }
-  c.restore();
-  if(front&&glide){
-    c.save();c.scale(1,.38);c.lineWidth=1.6;
-    c.globalAlpha*=glide;
-    const onset=Math.min(1,Math.max(0,(t-(f.shadeAt??t-1))*1.5));
-    if(onset<1){
-      c.save();c.translate(0,44);c.globalAlpha*=1-onset;
-      for(let j=0;j<8;j++)stream(c,23+36*onset,t*3+j*tau/8,.24,1.7,6,"#a98bff");
-      c.restore();
-    }
-    // Wisps rise from the contact shadow. Leave the centre and boots visible.
-    c.restore();
-    c.save();
-    const alpha=c.globalAlpha*glide;
-    for(let j=0;j<9;j++){
-      const u=(t*.72+j*.618)%1,side=j%2?1:-1;
-      const x=side*(8+10*u+3*sin(j*4+t*2)),y=21+3*sin(t*3+j)-12*u;
-      c.globalAlpha=alpha*sin(Math.PI*u);
-      halo(c,x,y,6+3*u,"#160d25df");
-      c.beginPath();c.moveTo(x-side*4,y+3);
-      c.bezierCurveTo(x+side*6,y+3,x-side*3,y-3,x+side*4,y-8*u);
-      c.lineWidth=.5+.4*(1-u);c.strokeStyle="#71538f88";c.stroke();
-    }
-    c.restore();
-  }
 }
 
 export function darkLance(c,x,y,a,time,id){
