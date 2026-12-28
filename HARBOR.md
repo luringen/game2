@@ -4,7 +4,7 @@ Välj Campaign i lobbyn. Som standard fylls lediga platser med botar så att ni 
 
 ## Campaign 2 – Maelstrom Reach
 
-Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och två trappor till den nedsänkta mittarenan. Varje läger består av tre närstridsmonster och två skyttar. De tolv grupperna återkommer 40 sekunder efter att deras sista monster dött. Ingen lägertimer visas.
+Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och två trappor till den nedsänkta mittarenan. Varje läger består av tre närstridsmonster och två skyttar. De tolv grupperna återkommer 60 sekunder efter att deras sista monster dött. Ingen lägertimer visas.
 
 - Ryggsäcken är banken. Först till 10 000 guld vinner direkt, även under The Demon’s Trial. Om det är själva vinstbelöningen som tar dig över gränsen visas segern efter återresan. Ädelstenar växlas direkt till guld. Du behöver aldrig lämna in bytet.
 - Varje död kostar 10 % av saldot, avrundat till närmaste hela mynt med halva mynt uppåt. Den som får sista träffen får hela beloppet. Om ett monster eller miljön dödar dig försvinner beloppet.
@@ -17,7 +17,7 @@ Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och tv
 - Under de första 20 sekunderna kan du röra dig i basen. Matchklockan högst upp i mitten börjar gå när spjuten sänks. Den visar aktiv tid på ön och står stilla under demonfasen.
 - Alla börjar på nivå 1 med M2. Distanspirater skjuter samma skott med vänster- och högerklick. Bloodfang svingar hammaren med vänsterklick. På nivå 2 får du Q, på nivå 3 E, på nivå 4 Shift och på nivå 5 R. Space är tillgänglig från start och har fyra sekunders nedkylning.
 - Säkra **10 000 guld** före de andra. När du står nära din egen kista töms ryggsäcken automatiskt med **500 guld per sekund**. En diamant är värd 25 guld. Om du går därifrån stannar insättningen. En träff pausar den i två sekunder från senaste träffen. Det som redan hunnit in i kistan är säkert.
-- Ön har **24 grupper** med två närstridsmonster och två skyttar i varje. Hela gruppen återkommer **40 sekunder** efter att det fjärde monstret har dött. Ingen lägertimer visas. Tiden står stilla under demonfasen. Monster på någon annans mark ger 20 procent extra guld.
+- Ön har **24 grupper** med två närstridsmonster och två skyttar i varje. Hela gruppen återkommer **60 sekunder** efter att det fjärde monstret har dött. Ingen lägertimer visas. Tiden står stilla under demonfasen. Monster på någon annans mark ger 20 procent extra guld.
 - Den som sätter sista träffen på en annan spelare får allt obankat guld från dennes ryggsäck. Bonusen på 140 guld har 35 sekunders spärr mot samma motståndare. Du tappar ädelstenarna när du dör. Dör du utan att en annan spelare får sista träffen tappar du även 45 procent av det obankade guldet på marken. Klicka på tappade skatter i närheten för att ta dem.
 - Ön har 16 röda hälsodrycker. Gå över en dryck för att läka 30 % av max-HP, högst upp till full hälsa. En använd dryck återkommer efter 20 sekunders speltid på ön.
 - Du återuppstår i basen efter 0,5 sekunder. Ryggsäcken når sin största storlek vid 1 000 guld. Mängden guld påverkar inte farten.

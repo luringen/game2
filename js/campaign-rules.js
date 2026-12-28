@@ -4,7 +4,7 @@ export const campaign = {
   "levels": [0,170,356,558,776,1010,1260,1526,1808,2106,2420,2750,3096,3458,3836],
   "maelstrom": {"maxLevel":6,"speed":1.05},
   "damagePerLevel": 0.009,
-  "packRespawn":40,
+  "packRespawn":60,
   "recovery":{"combat":4,"pvpScale":0.2,"window":2,"budget":0.22,"pvpBudget":0.04},
   "economy":{"lost":0.45,"away":1.2,"huntXP":100,"comeback":0.11,"cap":0.44,"repeat":35},
   "spawnShield":1.6,

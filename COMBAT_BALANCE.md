@@ -30,10 +30,10 @@ Alla sex pirater gör **50 skada med M2**. Grundskadan per träff är fast före
 
 | Fiende | HP | Skada | Intervall / förvarning i s | XP | Guld hemma | Läkning | Återkomst i s |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Närstrid | 55 | 6 | 1,60 / 0,50 | 10 | 40 | 5,5 % | 40 |
-| Skytt | 64 | 6 | 2,20 / 0,50 | 12 | 48 | 6 % | 40 |
+| Närstrid | 55 | 6 | 1,60 / 0,50 | 10 | 40 | 5,5 % | 60 |
+| Skytt | 64 | 6 | 2,20 / 0,50 | 12 | 48 | 6 % | 60 |
 
-Grupperna har två skyttar och två närstridsmonster i Campaign 1 eller tre närstridsmonster i Campaign 2. Hela gruppen återkommer 40 sekunder efter sista dödsfallet. Läkning begränsas till 22 % under två sekunder. I fyra sekunder efter PvP får man 20 % av vanlig lägerläkning med ett tak på 4 % under två sekunder. Främmande läger ger 20 % mer guld.
+Grupperna har två skyttar och två närstridsmonster i Campaign 1 eller tre närstridsmonster i Campaign 2. Hela gruppen återkommer 60 sekunder efter sista dödsfallet. Läkning begränsas till 22 % under två sekunder. I fyra sekunder efter PvP får man 20 % av vanlig lägerläkning med ett tak på 4 % under två sekunder. Främmande läger ger 20 % mer guld.
 
 Sista träffen mot en spelare på ön ger allt guld i motståndarens ryggsäck. Bonusen på 140 guld har en spärr på 35 sekunder per motståndare. Guldet påverkar inte farten. Den egna kistan tar emot 500 guld per sekund och pausar i två sekunder vid träff. Se [reglerna för insättning och tappade skatter](HARBOR.md).
 

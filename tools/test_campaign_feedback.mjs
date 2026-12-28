@@ -140,7 +140,7 @@ assert.match(labels.at(-1),/interrupted.*1.6s/);
 g.port.ships[0].bankWait=0;
 phaseHud(c,g,1440,900);
 assert.match(labels.at(-1),/Banking/);
-assert.equal(campaign.packRespawn,40);
+assert.equal(campaign.packRespawn,60);
 g.rows=[{id:player.id,name:"Tempest",look:{name:"Storm"}}];
 g.input=new Set();
 g.port.ships[0].alive=true;

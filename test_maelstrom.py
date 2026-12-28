@@ -94,9 +94,9 @@ class MaelstromTests(unittest.TestCase):
         camps=self.game.snapshot(self.now)["camps"]
         self.assertEqual(len(camps),12)
         self.assertTrue(all(len(camp)==2 for camp in camps))
-        sim.tick(.05,self.now+39.99)
+        sim.tick(.05,self.now+59.99)
         self.assertFalse(any(mob["hp"] for mob in sim.units))
-        sim.tick(.05,self.now+40)
+        sim.tick(.05,self.now+60)
         self.assertTrue(all(mob["hp"]==mob["cap"] and mob["spawn"]==1 for mob in sim.units))
         self.assertFalse(self.game.pack_timers)
 
@@ -108,7 +108,7 @@ class MaelstromTests(unittest.TestCase):
             mob["hp"]=0
             g.crew_fallen(mob,self.now)
         self.assertEqual(g.snapshot(self.now)["camps"],[list(pack[0]["guard"])])
-        self.assertAlmostEqual(g.pack_timers[pack[0]["guard"]],self.now+40)
+        self.assertAlmostEqual(g.pack_timers[pack[0]["guard"]],self.now+60)
         g.credit(a,harbor.GOAL-harbor.RULES["huntGold"],0,self.now)
         g.move(a,g.chart.center)
         g.warn_chest(self.now)
