@@ -1,4 +1,7 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {plantFeet} from "./sovereign.js";
+import {tempestRun} from "./tempest-run.js";
+import {amoraWalk} from "./amora-walk.js";
 
 const pi=Math.PI;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -81,7 +84,8 @@ function smoothLegs(cycle,firstLeg){
 export function fortuneRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
   const pose=new Float32Array(16*n),cast=frame();
-  const walk=closeLoop(clip("Walking")),raise=clip("mage_soell_cast"),sweep=clip("mage_soell_cast_4");
+  const boots={walk:.095,run:.11,support:-.08,walkSupport:-.04,midStep:.50};
+  const walk=amoraWalk(sk,id,frame,clip("Walking")),raise=clip("mage_soell_cast"),sweep=clip("mage_soell_cast_4");
   const run=smoothLegs(closeLoop(clip("run_fast_2")),id.LeftUpLeg);
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
   const pulse=(age,start,hold,end)=>ease(age/start)*(1-ease((age-hold)/(end-hold)));
@@ -106,11 +110,22 @@ export function fortuneRig(anchors,sk){
     turn(local.rot[id.RightForeArm],0,.055*breath,0);
     turn(local.rot[id.RightArm],0,.38,.16);
     sample(local,walk,phase,gait);
-    // Right foot passes the root one frame before the end of the fast take.
-    sample(local,run,phase-1/16,gait*running*.92);
+    // Ease into the existing fast take without carrying its deep lumbar
+    // arch into the normal stride. Keep the extra kick for Heart Rush.
+    const fast=gait*running*(.68+.21*ease(((f.stepSpeed||0)-330)/200));
+    sample(local,run,phase-1/16,fast);
+    turn(local.rot[id.Spine],0,-.29*fast,0);
+    turn(local.rot[id.Spine2],0,.36*fast,0);
     const pivot=(f.legYaw||0)*gait;
-    turn(local.rot[0],pivot,0,0);
-    turn(local.rot[id.Spine],-pivot*.85,0,0);
+    // Unwind around world up, not the tilted local pelvis axis. Otherwise
+    // a sidestep bends the waist in opposite directions on each side.
+    if(pivot){
+      const hip=local.rot[0],spine=local.rot[id.Spine],chest=[];
+      multiply(chest,hip,spine);
+      turn(hip,pivot,0,0);
+      turn(chest,.15*pivot,0,0);
+      multiply(spine,[-hip[0],-hip[1],-hip[2],hip[3]],chest);
+    }
     // Catch the raised jewel at the one-second strike. The other take
     // sweeps across the chest and extends one hand for the projected beam.
     upper(raise,e<.8?e*30:24+(e-.8)*52,fall);
@@ -122,6 +137,8 @@ export function fortuneRig(anchors,sk){
     // run_fast_2 translates nearly four rig units. The server owns travel.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
+    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.airborne||f.fallen||f.dodgeT>0?0:gait,
+      running,0,id,world.pos,world.rot,bind,sk.parents,sk.offsets,boots);
     let floor=Infinity;
     for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
     const flight=.012+.065*gait*running;
@@ -141,8 +158,8 @@ export function rangerRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
   const pose=new Float32Array(16*(n+2)),archery=clip("Draw_and_Shoot_from_Back");
   const walk=closeLoop(clip("Walking")),aim=frame();
-  let run=closeLoop(clip("Run_03"));
-  for(let pass=0;pass<2;pass++)run=smoothLegs(run,id.LeftUpLeg);
+  const run=tempestRun(closeLoop(clip("Run_03")),id,sk.parents,sk.offsets);
+  const boots={walk:.21,run:.15,support:-.096};
   const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
   const gripOrigin=[0,0,0];
@@ -170,13 +187,17 @@ export function rangerRig(anchors,sk){
       turn(local.rot[leg],side==="Left"?.15:-.14,side==="Left"?.13:-.11,0);
     }
     sample(local,walk,phase,gait);
-    // Right foot passes under the hip at key 2 of 24, vs. key 0 on the walk.
     const running=gait*ease(f.runWeight||0);
-    sample(local,run,phase+2/24,running);
-    for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],aim.rot[i],1-.22*gait*(1-cast));
+    sample(local,run,phase,running);
+    for(let i=id.Spine;i<id.LeftUpLeg;i++){
+      const rearArm=i>=id.RightShoulder&&i<=id.RightHand;
+      blend(local.rot[i],aim.rot[i],1-(rearArm?.46:.25)*gait*(1-cast));
+    }
     const pivot=(f.legYaw||0)*gait;
     turn(local.rot[0],pivot,0,0);
-    turn(local.rot[id.Spine],-pivot*.85,0,0);
+    const drive=running*(1-cast)*(1-tuck);
+    turn(local.rot[id.Spine],-pivot*.58,.135*drive,.045*(f.bank||0)*drive);
+    turn(local.rot[id.Spine1],-pivot*.27,0,0);
     if(tuck){
       // The short dodge travels diagonally in the source clip. Rotate
       // the hips back onto the authoritative dash ray before blending.
@@ -188,6 +209,8 @@ export function rangerRig(anchors,sk){
     // Never double the distance by applying the FBX/GLB root translation.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
+    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(tuck*3)),
+      f.runWeight||0,0,id,world.pos,world.rot,bind,sk.parents,sk.offsets,boots);
     blend(world.rot[id.Head],yaw(-.03),.86*(1-tuck));
     turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-tuck),0);
     let floor=Infinity;

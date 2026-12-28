@@ -1,12 +1,13 @@
 import {blend,closeLoop,decode,matrix,multiply,sample,turn,worldPose} from "./skin.js";
+import {plantFeet} from "./sovereign.js";
+import {tempestRun} from "./tempest-run.js";
 
 const clamp=x=>Math.max(0,Math.min(x,1));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const pulse=(t,rise,hold,end)=>ease(t/rise)*(1-ease((t-hold)/(end-hold)));
 const identity=()=>[0,0,0,1];
 
-// Juggernaut uses heel and toe joints. Keep the rig braced at rest and
-// use the lower, longer strides of Run_03 to support the heavy armour.
+// The Juggernaut needs a wider stance than Tempest to clear the greaves.
 export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
   const bind=Object.values(anchors),count=bind.length;
   const id=Object.fromEntries(Object.keys(anchors).map((name,i)=>[name,i]));
@@ -14,7 +15,9 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
   const local=frame(),spell=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*count);
   const take=name=>decode(clips[name],count);
-  const idle=closeLoop(take("Idle_02")),walk=closeLoop(take("Walking")),run=closeLoop(take("Run_03"));
+  const idle=closeLoop(take("Idle_02")),walk=closeLoop(take("Walking"));
+  const run=tempestRun(closeLoop(take("Run_03")),id,parents,offsets);
+  const boots={walk:.29,run:.22,support:-.107};
   const invoke=take("mage_soell_cast_5"),sweep=take("mage_soell_cast_6");
   function coordinate([[x,y,z],weights],axis){
     let value=0;
@@ -49,17 +52,19 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
     turn(local.rot[id.Neck],.12,-.22,0);
     sample(local,idle,t*.39,.22);
     sample(local,walk,phase,gait);
-    sample(local,run,phase+.16,gait*ease(f.runWeight||0));
+    const running=gait*ease(f.runWeight||0);
+    sample(local,run,phase,running);
     // The exported sprint swings the heavy chain through the knees.
     // Retain full leg travel while reducing the shoulder arc.
     for(const side of ["Left","Right"]){
-      blend(local.rot[id[side+"Arm"]],identity(),.42*gait);
-      blend(local.rot[id[side+"ForeArm"]],identity(),.24*gait);
+      blend(local.rot[id[side+"Arm"]],identity(),.52*gait);
+      blend(local.rot[id[side+"ForeArm"]],identity(),.31*gait);
     }
     local.root[0]=local.root[1]=0;
     const yaw=gait*(f.legYaw||0);
     turn(local.rot[0],yaw,0,0);
-    turn(local.rot[id.Spine],-yaw,0,0);
+    turn(local.rot[id.Spine],-yaw*.62,.07*running,.044*(f.bank||0)*running);
+    turn(local.rot[id.Spine1],-yaw*.38,0,0);
     const shot=t-(f.firedAt??-10),q=t-(f.scatterAt??-10);
     const e=t-(f.hookAt??-10),r=t-(f.prisonAt??-10),catchAge=t-(f.caughtAt??-10);
     const thrust=pulse(shot,.07,.17,.46),wave=pulse(q,.11,.29,.64);
@@ -78,6 +83,8 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
       q[0]=q[1]=q[2]=0;q[3]=1;
     }
     worldPose(local,parents,offsets,world);
+    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.grapple||f.airborne||f.fallen||f.dodgeT>0?0:gait,
+      f.runWeight||0,0,id,world.pos,world.rot,bind,parents,offsets,boots);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     let floor=Infinity;
     for(const sole of soles)floor=Math.min(floor,coordinate(sole,2));

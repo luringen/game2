@@ -75,13 +75,13 @@ function layerArm(rot,limb,track,age,weight){
 // Redirect the imported leg swing, then hold the supporting boot against the
 // chart. All offsets are in the original bind space. Never move the actor root
 // in world space, stretch a bone, or advance phase on a second render pass.
-function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,offsets){
+export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,offsets,boots){
   const c=Math.cos(a),s=Math.sin(a),scale=step.scale;
   const relative=a-step.axis,side=Math.sin(relative),forward=Math.cos(relative);
   const thighYaw=f.legYaw*weight;
   for(let i=0;i<2;i++){
     const sign=i?-1:1,hip=i?ids.RightUpLeg:ids.LeftUpLeg,knee=hip+1,ankle=hip+2,toe=hip+3;
-    const support=mix(.55,.397,run)+i*.5;
+    const support=mix(.55,boots?.midStep??.397,run)+i*.5;
     const u=phase-support-Math.round(phase-support);
     const reach=mix(.251,.148,run)-.015*sprint;
     const contact=weight*ease((reach-Math.abs(u))/.09);
@@ -96,7 +96,8 @@ function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,o
     const delta=dist*weight*(.81-.29*Math.abs(side));
     let dx=delta*(Math.sin(thighYaw)-side),dy=delta*(forward-Math.cos(thighYaw));
     dx=sign*Math.max(.052,sign*(A[0]+dx))-A[0];
-    const ball=add(pos[toe],rotate(rot[toe],sub([sign*.32,-.206,-.94],bind[toe])));
+    const marker=boots?[0,-.045,-.94-bind[toe][2]]:sub([sign*.32,-.206,-.94],bind[toe]);
+    const ball=add(pos[toe],rotate(rot[toe],marker));
     if(contact>0){
       const x=ball[0]+dx,y=ball[1]+dy;
       if(!plant){
@@ -104,7 +105,8 @@ function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,o
         // the forward reach is needed on both sides of the contact frame.
         const heading=Math.atan2(.484*Math.sin(step.axis),Math.cos(step.axis));
         const span=u*step.length;
-        const midX=sign*(mix(.27,.174,run)+.106*Math.abs(side)),midY=mix(-.22,-.044,run);
+        const midX=sign*(mix(boots?.walk??.27,boots?.run??.174,run)+.106*Math.abs(side));
+        const midY=mix(boots?.walkSupport??-.22,boots?.support??-.044,run);
         plant=step.plants[i]={
           x:f.x-span*Math.cos(heading)+scale*(s*midX-c*midY),
           y:f.y-span*Math.sin(heading)-scale*.484*(c*midX+s*midY)
@@ -121,10 +123,18 @@ function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,o
       const clearance=.046-.17*run*Math.abs(side);
       dx=sign*Math.max(clearance,sign*(A[0]+dx))-A[0];
     }
-    const dz=Math.max(-.065,Math.min(.04,-.941-ball[2]))*contact;
+    // The retargeted rigs resolve the floor from their own soles after IK.
+    // On the foreshortened axis a plant can be beyond a short leg's reach.
+    // Release horizontally there instead of yanking the hips downwards.
+    const dz=boots?0:Math.max(-.065,Math.min(.04,-.941-ball[2]))*contact;
     if(Math.hypot(dx,dy,dz)<.0001)continue;
     const upper=sub(K,H),lower=sub(A,K),l=Math.hypot(...upper),r=Math.hypot(...lower);
     const axis=sub([A[0]+dx,A[1]+dy,A[2]+dz],H);
+    if(boots){
+      const span=Math.sqrt(Math.max(0,(l+r)**2-Math.max(0,Math.abs(axis[2])-.012)**2));
+      const k=Math.min(1,span/(Math.hypot(axis[0],axis[1])||1));
+      axis[0]*=k;axis[1]*=k;
+    }
     const d=Math.min(l+r-.0001,Math.max(Math.abs(l-r)+.001,Math.hypot(...axis)));
     const n=unit(axis),along=(l*l-r*r+d*d)/(2*d);
     const bend=Math.sqrt(Math.max(0,l*l-along*along));
@@ -139,7 +149,9 @@ function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,o
     multiply(rot[hip],hipQ,rot[hip]);multiply(rot[knee],kneeQ,rot[knee]);
     pos[knee]=add(H,thigh);pos[ankle]=add(pos[knee],shin);
     // Preserve the animated foot orientation and repair the calf/cloth helpers.
-    for(let b=toe;b<hip+6;b++){
+    // Tempest has two helper bones after the toe. Mixamo ends at Toe_End.
+    const end=boots?toe+2:hip+6;
+    for(let b=toe;b<end;b++){
       const parent=parents[b];
       pos[b]=add(pos[parent],rotate(rot[parent],offsets[b]));
       if(parent===knee||parent===hip)multiply(rot[b],parent===knee?kneeQ:hipQ,rot[b]);

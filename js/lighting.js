@@ -298,10 +298,11 @@ export function animateCrew(f,dt,time,zoom=.8){
   const lord=f.look?.key==="rift";
   const colossus=f.look?.key==="wick",shell=f.look?.key==="runeshell";
   const ranger=f.look?.key==="shadowgem",fortune=f.look?.key==="amora";
-  const sourceGait=shell||ranger||f.look?.key==="lyra";
+  const sourceGait=shell||f.look?.key==="lyra";
   const dread=f.look?.key==="king"||f.look?.key==="siren"||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
+  const stormStride=tempest||ranger||colossus||fortune;
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -326,6 +327,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.restFade=null;
       f.archonRest=f.legYaw=f.reverseStep=0;
     }
+    if(ranger||colossus){f.stormStep=null;f.archonFacing=a}
     if(f.look?.key==="wick"){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
@@ -356,7 +358,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
   const palm=f.fireAngle!=null&&((tempest||ember||mage)&&time-f.firedAt<(tempest?.245:.115));
-  const stormCast=tempest&&(time-f.galeAt<.43||time-f.fallAt<1.38);
+  const stormCast=(tempest||fortune)&&(time-f.galeAt<.43||time-f.fallAt<1.38);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
   // Follow the feet while running, then face the server-selected strike.
@@ -402,12 +404,12 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
-  if(tempest){
+  if(stormStride){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
     let heading=moving?Math.atan2(dy/.484,dx):aim;
     let response=turning;
-    if(harbor){
+    if(harbor||!tempest){
       // The torso can track a cast independently of the feet. Ignore tiny
       // residual braking velocities and keep a burst on a single heading.
       const step=f.stormStep??={axis:heading,plants:[],lastMove:-10};
@@ -415,14 +417,17 @@ export function animateCrew(f,dt,time,zoom=.8){
         step.lastMove=time;
         step.axis=followAim(step.axis,Math.atan2(dy/.484,dx),dt,gaitConfig);
       }
-      const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32;
+      const archery=ranger&&(f.legendSlot!=="move"&&time-f.legendAt<.52||
+        f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
+      const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||time-f.hookAt<.59);
+      const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook;
       const target=aim??a;
       heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
       if(casting)response=stormCastTurn;
       step.scale=scale;
     }else f.stormStep=null;
     f.archonFacing=followAim(f.archonFacing??heading,heading,dt,response);
-    if(harbor){
+    if(harbor&&tempest){
       const step=f.stormStep;
       const gap=f.archonFacing-heading;
       // Let the shoulders lead a snap cast, then give the turn back to the
@@ -433,7 +438,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       step.lead=(step.lead||0)+(desired-(step.lead||0))*k;
     }
   }
-  const facing=tempest?f.archonFacing:f.visualAim;
+  const facing=stormStride?f.archonFacing:f.visualAim;
   const c=Math.cos(facing),s=Math.sin(facing);
   // Meshy in-place cycles travel a different distance under each boot.
   // Use the same model-to-world scale as drawCharacter, including zoom.
@@ -441,12 +446,11 @@ export function animateCrew(f,dt,time,zoom=.8){
   // and .79 over walking frames 10..22.
   // Sentinel's Run_02 toes travel .72 and .75 units over the four
   // planted intervals on each side of the 21-interval loop.
-  // Voidstalker's planted foot moves about .16 units per Run_03 key.
-  // Match the blend in rangerRig so slowing down never swaps the planted leg.
-  const length=fortune?scale*(1.72+2.25*f.runWeight):ranger?scale*(1.70+2.14*f.runWeight*f.runWeight*(3-2*f.runWeight)):
+  // The retargeted runners share Tempest's distance clock in all directions.
+  const length=fortune?scale*(1.72+2.25*f.runWeight):
     ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
-    rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
-    shell?scale*2.85:colossus?scale*(2.15+2.55*f.runWeight):dread?scale*(1.9+1.28*f.runWeight):
+    rogue?scale*(1.8+2*f.runWeight):(stormStride||lord)?scale*(2.04+1.63*f.runWeight):
+    shell?scale*2.85:dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage;
@@ -456,7 +460,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(dread&&!sourceGait){
+    if(dread&&!sourceGait&&!stormStride){
       // The feet use a signed travel vector. Keep the cycle continuous
       // across broadside instead of reversing and swapping the knees.
       const step=f.voidStep??={x:0,y:0};
@@ -465,7 +469,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       step.x+=(x-step.x)*k;step.y+=(y-step.y)*k;
       step.length=length/scale;
       f.legYaw=0;f.reverseStep=false;
-    }else if(tempest&&harbor){
+    }else if(stormStride&&f.stormStep){
       // A single, forward-running phase drives both legs. Retarget the
       // foot paths in pelvis space instead of crossfading opposite knees.
       const step=f.stormStep,angle=facing-step.axis;
@@ -485,10 +489,6 @@ export function animateCrew(f,dt,time,zoom=.8){
       // run_fast_2 covers 3.97 units in 16 frames at 30 Hz. Keep even
       // Shift below its recorded 1.875 cycles/s in every direction.
       strideTravel=Math.min(strideTravel,length*dt*1.56);
-    }else if(ranger){
-      // A full inverse camera projection used to double the cadence up-screen.
-      // Keep some depth compensation, bounded even during a quick roll.
-      strideTravel=Math.min(strideTravel*Math.hypot(x,1.25*y),length*dt*1.6);
     }else if(sourceGait)strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
     if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
   }
