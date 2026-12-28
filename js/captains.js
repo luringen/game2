@@ -16,6 +16,8 @@ import {inkGlow} from "./warlord.js";
 import {showSwordSockets} from "./titan.js";
 import {linkAsync,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
+import {legends} from "./legends.js";
+import {legendRig} from "./legend-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
 const vertex=(largeRig,fire,colossus,shadow)=>`#version 300 es
 layout(location=0) in vec3 position;
@@ -41,12 +43,6 @@ void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   rest=position/16384.;
-  ${colossus?`// The last chain links share weights with the left boot in the
-  // export. Keep the hanging shackle rigidly on the closed hand when running.
-  if(rest.x>.605 && rest.y<-.376 && rest.z<-.33){
-    float chain=smoothstep(.33,.51,-rest.z);
-    skin=skin*(1.-chain)+joints[int(stormHands.x)]*chain;
-  }`:""}
   handWeight=0.;
   if(storm.y==1.||storm.y==-2.){
     handWeight=dot(weight,vec4(equal(bone,vec4(stormHands.x)))+vec4(equal(bone,vec4(stormHands.y))));
@@ -72,7 +68,7 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=(fire,titan,colossus,shadow)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow,legend)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -104,7 +100,9 @@ void main(){
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
-  vec3 base=texture(skinMap,tex,${shadow?"portrait?.15:.44":"stormField?.17:portrait?-.52:-.38"}).rgb;
+  vec4 texel=texture(skinMap,tex,${shadow?"portrait?.15:.44":"stormField?.17:portrait?-.52:-.38"});
+  vec3 base=texel.rgb;
+  ${legend?"if(texel.a<.32)discard;":""}
   vec2 rm=materials?texture(metalMap,tex).gb:vec2(.78,.0);
   float plate=0.,shirt=0.;
   if(storm.y==1.){
@@ -345,6 +343,13 @@ void main(){
     lit=mix(lit,energy*pulse,max(magic,aura));
   }`:""}
   ${shadow?voidSurface:""}
+  ${legend?`
+  vec3 hue=vec3(${legend.glow});
+  float edgeBand=1.-smoothstep(.06,.42,abs(dot(N,vec3(0.,-.48,.875))));
+  float rune=smoothstep(.15,.83,texture(metalMap,tex).r);
+  float energy=.52+.09*sin(storm.x*3.9)+light.y*.75;
+  lit=lit*vec3(.98,.985,1.02)+hue*(energy*rune+edgeBand*(.12+.16*light.y));
+  `:""}
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   ${shadow?"":`if(storm.y==-2.){
     float purple=smoothstep(.036,.26,base.b-base.g)*smoothstep(.012,.065,base.b-base.r);
@@ -446,7 +451,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
   c.restore();
 }
 export async function makeCaptain(hero,game){
-  const profile=profiles[hero],ghost=profile.locomotion==="ground";
+  const profile=legends[hero]?{legend:legends[hero],locomotion:"ground"}:profiles[hero],ghost=profile.locomotion==="ground";
   const asset=file=>new URL("../img/"+file,import.meta.url);
   const loadPart=async name=>(await fetch(asset(name+".json"))).json();
   const [data,blades,crescent]=await Promise.all([
@@ -463,7 +468,7 @@ export async function makeCaptain(hero,game){
   const large=profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow));
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -517,13 +522,13 @@ export async function makeCaptain(hero,game){
     attr(4,4,gl.UNSIGNED_BYTE,false,14);
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
-    return {vao,textures,count:index.length/2,instances:part.instances,weapon:part.name.endsWith("-weapon")};
+    return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }));
 
   const fire=profile.casting?fireGauntlets(gl,program,data.anchors):null;
   const aura=profile.rogue?ascended(gl,data.anchors):null;
   gl.useProgram(program);
-  const move=rigFor(data.anchors,profile,data.skeleton);
+  const move=profile.legend?legendRig(data.anchors,hero):rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
   if(hero==="tempest"||dark||profile.colossus){
@@ -557,8 +562,8 @@ export async function makeCaptain(hero,game){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
-    if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0,p.instances);
-    else gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
+    if(p.instances)gl.drawElementsInstanced(gl.TRIANGLES,p.count,p.indexType,0,p.instances);
+    else gl.drawElements(gl.TRIANGLES,p.count,p.indexType,0);
   }
   const trainingFrames=new WeakMap();
   let pack;

@@ -1,7 +1,7 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
 import random
-import spells, arcana, hitboxes, rogue, combat
+import spells, arcana, hitboxes, rogue, combat, legends
 from combat import TEMPO, CC, FARM, SHOTS, auto_train
 from locomotion import CREW, Neighbours, advance, turn
 from collections import deque
@@ -25,6 +25,7 @@ KITS = {
 _catalog=Path(__file__).with_name("js").joinpath("fleet.js").read_text(encoding="utf-8-sig")
 STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,profile in
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
+KITS.update({key:(118,"pistol",9) for key in legends.HEROES})
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
 KITS["rift"] = (148,"axe",8)
 for variant, base in combat.RULES["variants"].items():KITS[variant] = KITS[base]
@@ -103,6 +104,7 @@ def clear_darkness(p):
     p.pop("primary_burst",None)
     p.pop("rift_ink",None)
     p.pop("hammer_step",None)
+    p.pop("legend_until",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0,jump_until=0,shipbreaker_until=0)
 
 def reset(p, practice=False):
@@ -128,7 +130,7 @@ def cap(p):
 
 
 # Add pirate keys here as their Q/E/R kits are approved again.
-ACTIVE_KITS = {"rift","wick","king","rogue","ember"}
+ACTIVE_KITS = legends.HEROES | {"rift","wick","king","rogue","ember"}
 
 def rank(p,slot):
     if p["look"] in combat.KITS:
@@ -158,6 +160,8 @@ def spec(p,slot):
     key=p["look"]
     if key in combat.KITS and slot in combat.GATES:
         return combat.spec(p,slot)
+    if key in legends.HEROES and slot=="move":
+        return 0,arcana.skill(key,slot)[2],combat.KITS[key]["move"][2]
     if key=="rogue" and slot=="move":return rogue.KIT[slot]
     if key=="king" and slot=="move":return 0,arcana.skill(key,slot)[2],720
     if p["look"]=="corsair":
@@ -237,6 +241,8 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
+    if p["look"] in legends.HEROES:
+        darkness=dict(legendStep=p.get("legend_step",0),legendTravel=p.get("legend_until",0)>now)
     if p["look"] in combat.STORM_MAGES:
         darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
     if p["look"]=="king":
@@ -531,7 +537,7 @@ class Arena:
             for name in ("scorched","soul_push","hook_combo","exit_slow","wick_hook"):v.pop(name,None)
             v.pop("repelled",None)
         for p in self.room["players"].values():
-            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","hammer_step","disorient","pull","step_end","wick_hook"):
+            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","hammer_step","disorient","pull","step_end","wick_hook","legend_until"):
                 p.pop(name,None)
             rogue.clear(p)
             p.pop("repelled",None)
@@ -720,7 +726,7 @@ class Arena:
     def request_cast(self,p,slot,a,d,drag,fire_view=None):
         # The hammer is server-driven. A legacy manual M1 shares the shot cooldown.
         if not isinstance(slot,str):return
-        if slot=="a" and p["look"]=="rift":slot="s"
+        if slot=="a" and (p["look"]=="rift" or p["look"] in legends.HEROES):slot="s"
         wait=p.get("recover_at",0)-self.now
         if (not self.practice and slot in ("q","e","thunder","r") and p["alive"]
                 and 0<wait<=TEMPO["buffer"] and p.get("last_attack")!="a"
@@ -758,6 +764,9 @@ class Arena:
         if p.get("dive") or in_shadowform(p,now):return
         if p.get("root",0)>now and not (slot=="hook" and in_vortex(p,now)):return
         key=p["look"]
+        if p.get("legend_until",0)>now:return
+        if key in legends.HEROES and slot=="move":
+            if p["dodge"] or p.get("caught") or p.get("stun_end",0)>now:return
         if key=="king" and slot=="move":
             if p["dodge"] or p.get("caught") or p.get("stun_end",0)>now:return
             if shadowstep(p,now):return self.recast_step(p,a,d)
@@ -837,6 +846,8 @@ class Arena:
         if key in combat.STORM_MAGES and slot=="thunder":
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0
+        if key in legends.HEROES and slot in ("q","e","r","move"):
+            return legends.cast(self,p,slot,a,d,damage,length)
         if key=="ember" and slot=="a":p["ember_hand"]=1-p.get("ember_hand",1)
         if slot=="a" and key in BURST_PIRATES:
             burst=p["primary_burst"]=dict(start=now,aim=a,fired=0)
@@ -1457,6 +1468,7 @@ class Arena:
         return u<1-1e-8
 
     def update_zone(self,z,dt,motion=None):
+        if z["slot"]=="legend":return legends.tick(self,z)
         if z["slot"]=="blackVortex":return self.black_vortex(z)
         if z["slot"]=="prison":return self.prison(z)
         if z["slot"].startswith("rift_"):return self.rift_zone(z,motion)
@@ -1854,5 +1866,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"] in ("wave","undertow") else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move") and "caught" not in z],
+                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"] in ("wave","undertow") else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move","legend") and "caught" not in z],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])

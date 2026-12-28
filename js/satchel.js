@@ -48,6 +48,10 @@ const tailoring={
   ghoststep:[.18,.374,.94,.145,.565,.182,.199,.135],
   wick:    [.414,.341,1.06,.205,.604,.302,.345,.033],
   ember:   [.088,.397,.91,.139,.558,.242,.181,.151],
+  samurai: [.212,.4,.92,.16,.565,.228,.222,.1],
+  kalestra:[.183,.35,.85,.138,.482,.197,.191,.078],
+  aelthira:[.225,.351,.83,.145,.506,.19,.207,.069],
+  drake:   [.26,.316,.94,.18,.482,.235,.249,.037],
   magma:   [.255,.365,1.1,.19,.542,.247,.257,.069],
   siren:   [.197,.41,.92,.161,.531,.199,.206,.109],
   shadowform:[.14,.36,1,.173,.538,.259,.221,.1],
@@ -60,7 +64,7 @@ export function packFrame(hero,anchors){
   if(!fit)return;
   const [back,lip,size,neck,top,chest,ribs,waist]=fit;
   const keys=Object.keys(anchors);
-  const spine=keys.indexOf("Spine2")>=0?"Spine2":"Spine";
+  const spine=keys.indexOf("Spine2")>=0?"Spine2":anchors.Chest?"Chest":"Spine";
   const bone=name=>Math.max(0,keys.indexOf(anchors[name]?name:spine))*16;
   const socket=bone(spine),mid=bone("Spine1"),cx=anchors[spine][0];
   const box=new Float32Array(16),guides=new Float32Array(22*3);

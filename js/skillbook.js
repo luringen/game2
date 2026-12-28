@@ -22,6 +22,26 @@ export const arsenal = {
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
     ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
+  "samurai":[
+    ["Ash Splitter","Slice through a line of enemies.",5,"pierce"],
+    ["Iron Bell","Stun nearby enemies for 1.5s.",9,"slam"],
+    ["Thousand Cuts","Carve three crossing strikes into a marked circle.",31,"barrage"],
+    ["Sheath Step","Burst forward in a flash of embers.",7,"jet"]],
+  "kalestra":[
+    ["Double Hex","A blood seal erupts twice at the target.",6,"curse"],
+    ["Crimson Bind","Drag foes toward the seal and stun them for 1.3s.",10,"prison"],
+    ["Forbidden Tome","A widening vortex pulls enemies into five pulses.",34,"twister"],
+    ["Rose Veil","Slip toward your cursor in a swirl of pages.",8,"mist"]],
+  "aelthira":[
+    ["Moonfall","Call down a silver star at your cursor.",5.5,"eruption"],
+    ["Winterglass","Freeze enemies in a line for 1.7s.",10,"wave"],
+    ["Celestial Tide","Three overlapping starfalls advance toward your aim.",32,"bomb"],
+    ["Comet Trail","Glide along a beam of starlight.",8,"jet"]],
+  "drake":[
+    ["Scale Rake","Rend all foes in a wide arc.",5,"breath"],
+    ["Skybreaker","Roar, repel and stun nearby foes for 1.4s.",9,"wave"],
+    ["Storm Breath","Breathe six surges of lightning into a cone. Move to chase.",33,"barrage"],
+    ["Wingbeat","Surge toward your aim on outstretched wings.",8,"jet"]],
   "magma":[
     ["Ash Cyclone","Send a column of ash and lava forward, lifting and stunning enemies.",7,"vortex"],
     ["Eruption","Split the ground after 1s. You can move during the cast.",6,"eruption"],

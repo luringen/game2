@@ -815,7 +815,7 @@ export class Game {
   }
 
   updatePlayer(f, dt) {
-    if(f.hero?.disoriented){
+    if(f.hero?.disoriented||f.hero?.legendTravel){
       // Follow server-authored footwork with the same interpolation as remote actors.
       const keys=this.input.keys;
       f.spaceLock=keys.has("Space");
@@ -1958,7 +1958,7 @@ export class Game {
   sendState(dt) {
     if (!this.online || !this.net || !this.player || this.linkLost) return;
     if (this.spawnWait > 0) this.spawnWait = Math.max(0, this.spawnWait - dt);
-    if(this.player.respawn>0||this.player.hero?.disoriented)return;
+    if(this.player.respawn>0||this.player.hero?.disoriented||this.player.hero?.legendTravel)return;
     this.stateAcc += dt;
     if (this.stateAcc < movement.tick) return;
     this.stateAcc %= movement.tick;
@@ -1969,7 +1969,7 @@ export class Game {
     const x=this.port?p.x:Math.round(p.x),y=this.port?p.y:Math.round(p.y);
     this.sentStates[seq%32]={seq,at:performance.now(),x,y,seat:p.seat,scene:this.room};
     this.net.send({
-      t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,
+      t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,legendStep:p.hero?.legendStep,
       x,y,echoAim:p.double?.angle,
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
@@ -2189,8 +2189,9 @@ export class Game {
       }
       if(msg.match?.port?.phase==="dusk"){
         f.tx=p.x;f.ty=p.y;f.ta=p.a;
-      }else if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){
-        if(p.hero?.disoriented)sampleRemote(f,p,this.time,!f.hero?.disoriented);
+      }else if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented||p.hero?.legendTravel||f.hero?.legendTravel||
+               (p.hero?.legendStep!=null&&p.hero.legendStep!==f.hero?.legendStep))){
+        if(p.hero?.disoriented||p.hero?.legendTravel)sampleRemote(f,p,this.time,!f.hero?.disoriented&&!f.hero?.legendTravel);
         else{
           f.segment=null;
           f.x=f.tx=p.x;f.y=f.ty=p.y;
@@ -3138,15 +3139,16 @@ export class Game {
 
   fireGrapple(f) {
     if(shiftLocked(f))return;
-    if(f.look.key==="king"||f.look.key==="rogue"){
+    const legend=combat.kits[f.look.key]?.move;
+    if(legend||f.look.key==="king"||f.look.key==="rogue"){
       if(f.dodgeT>0)return;
       const {mouse,touch}=this.input;
       const point=touch?null:this.screenToWorld(mouse.cssX,mouse.cssY);
       const a=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
-      const d=point?Math.hypot(point.x-f.x,point.y-f.y):f.look.key==="rogue"?combat.flashRange:310;
+      const d=point?Math.hypot(point.x-f.x,point.y-f.y):legend?.[2]??(f.look.key==="rogue"?combat.flashRange:310);
       if(this.stateAcc>=.033){this.stateAcc=.05;this.sendState(0)}
       this.net?.send({t:"cast",slot:"move",a,d:Math.round(d),
-        ...(point&&f.look.key==="rogue"?{aimX:point.x,aimY:point.y}:{})});
+        ...(point&&(legend||f.look.key==="rogue")?{aimX:point.x,aimY:point.y}:{})});
       return;
     }
     if(kits[f.look.key]?.move){

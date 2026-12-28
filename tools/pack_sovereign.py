@@ -67,11 +67,11 @@ class Glb:
         assert not a.get("byteOffset")
         return list(struct.iter_unpack(f"<{width}{fmt}", self.view(a["bufferView"])))
 
-    def maps(self, name, resolution=2048):
+    def maps(self, name, resolution=2048, normal_size=1024):
         mat = self.doc["materials"][self.doc["meshes"][0]["primitives"][0]["material"]]
         pbr = mat["pbrMetallicRoughness"]
         maps = {}
-        for key, ref, size in [("color", pbr["baseColorTexture"],resolution), ("normal",mat["normalTexture"],1024),
+        for key, ref, size in [("color", pbr["baseColorTexture"],resolution), ("normal",mat["normalTexture"],normal_size),
                                ("metal",pbr["metallicRoughnessTexture"],1024)]:
             src = self.doc["textures"][ref["index"]]["source"]
             image = Image.open(io.BytesIO(self.view(self.doc["images"][src]["bufferView"])))
@@ -183,7 +183,7 @@ class Rig(Glb):
             packed[-stride:] = packed[:stride]
         return b64(packed)
 
-    def body(self, name="tempest-body", float_weights=False):
+    def body(self, name="tempest-body", float_weights=False, resolution=2048, normal_size=1024):
         mesh = self.doc["meshes"][0]["primitives"][0]
         pos, normal, uv, joints, weights = [self.read(mesh["attributes"][k])
             for k in ("POSITION","NORMAL","TEXCOORD_0","JOINTS_0","WEIGHTS_0")]
@@ -199,8 +199,13 @@ class Rig(Glb):
                 weights8 = [round(255*w/sum(ws)) for w in ws]
                 weights8[ws.index(max(ws))] += 255-sum(weights8)
                 vertices.extend(struct.pack("<4B2x", *weights8))
-        indices = b"".join(struct.pack("<H", i) for i, in faces)
-        part = dict(name=name, vertices=b64(vertices), indices=b64(indices), maps=self.maps(name))
+        wide = len(pos)>65535
+        fmt = "<I" if wide else "<H"
+        indices = b"".join(struct.pack(fmt, i) for i, in faces)
+        part = dict(name=name, vertices=b64(vertices), indices=b64(indices),
+                    maps=self.maps(name,resolution,normal_size))
+        if wide:
+            part["index32"] = True
         if float_weights:
             part["floatWeights"] = True
         return part

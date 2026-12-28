@@ -10,7 +10,7 @@ const mul=(v,k)=>v.map(x=>x*k);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const unit=v=>mul(v,1/(Math.hypot(...v)||1));
 const identity=[0,0,0,1];
-function swing(from,to){
+export function swing(from,to){
   const [x,y,z]=unit(from),[a,b,c]=unit(to);
   return unit([y*c-z*b,z*a-x*c,x*b-y*a,1+x*a+y*b+z*c]);
 }
@@ -30,7 +30,7 @@ function footTravel(u,span,plant){
   return -Math.sign(u)*reach;
 }
 
-export function voidStride(bind,id,offsets){
+export function voidStride(bind,id,offsets,legsOnly=false){
   const limbs=["Left","Right"].map((side,i)=>{
     const hip=id[side+"UpLeg"],knee=id[side+"Leg"],ankle=id[side+"Foot"];
     return {hip,knee,ankle,sign:i?-1:1,arm:id[side+"Arm"],fore:id[side+"ForeArm"],
@@ -48,11 +48,13 @@ export function voidStride(bind,id,offsets){
     turn(root,.33*across*forward+.09*beat*forward,0,.033*beat);
     turn(spine,-.10*beat*forward,.09+(.055+.052*run)*forward,.12*across+.04*bank);
     blend(pose.rot[0],root,gait);
-    blend(pose.rot[id.Spine],relative(root,spine),gait);
-    blend(pose.rot[id.Spine1],identity,.96*gait);
-    blend(pose.rot[id.Spine2],identity,.96*gait);
-    blend(pose.rot[id.Neck],identity,gait);
-    blend(pose.rot[id.Head],identity,gait);
+    if(!legsOnly){
+      blend(pose.rot[id.Spine],relative(root,spine),gait);
+      blend(pose.rot[id.Spine1],identity,.96*gait);
+      blend(pose.rot[id.Spine2],identity,.96*gait);
+      blend(pose.rot[id.Neck],identity,gait);
+      blend(pose.rot[id.Head],identity,gait);
+    }
     // Strip horizontal root translation before solving for the ankles.
     pose.root[0]=pose.root[1]=0;
     pose.root[2]+=gait*(bind[0][2]-.056-.018*run+.025*beat*beat-pose.root[2]);
@@ -77,10 +79,11 @@ export function voidStride(bind,id,offsets){
       const femur=add(mul(axis,reach),mul(pole,Math.sqrt(Math.max(0,thigh*thigh-reach*reach))));
       const high=swing(offsets[knee],femur),low=swing(offsets[ankle],sub(mul(axis,d),femur));
       const shoe=identity.slice();
-      turn(shoe,-.48*sign+.33*across*forward,flight*(.41+.16*Math.sin(tau*u)),0);
+      turn(shoe,(legsOnly?0:-.48)*sign+.33*across*forward,flight*(.41+.16*Math.sin(tau*u)),0);
       blend(pose.rot[hip],relative(pelvis,high),gait);
       blend(pose.rot[knee],relative(high,low),gait);
       blend(pose.rot[ankle],relative(low,shoe),gait);
+      if(legsOnly)continue;
       blend(pose.rot[toe],identity,gait);
 
       // Each arm swings forward as its same-side foot travels back.

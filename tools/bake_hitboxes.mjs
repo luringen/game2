@@ -2,6 +2,8 @@
 // Project each skinned body through the combat camera. Fit overlapping discs
 // so the server can sweep shots continuously without loading models or WebGL.
 import {readFileSync,writeFileSync} from "node:fs";
+import {legends} from "../js/legends.js";
+import {legendRig} from "../js/legend-motion.js";
 import {rigFor,profiles} from "../js/captain-motion.js";
 
 const size=144, cell=2, origin=size/2, headings=16;
@@ -61,13 +63,34 @@ function fit(){
   return discs;
 }
 
-for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",magma:"magma",rogue:"rogue"})){
+for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",magma:"magma",rogue:"rogue",...Object.fromEntries(Object.keys(legends).map(k=>[k,k]))})){
   if(only&&only!==key)continue;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
-  const body=parts[0],profile=profiles[model],move=rigFor(anchors,profile,skeleton);
+  const body=parts[0],profile=profiles[model]??{},move=legends[key]?legendRig(anchors,key):rigFor(anchors,profile,skeleton);
   const vertices=Buffer.from(body.vertices,"base64"),indices=Buffer.from(body.indices,"base64");
   const mesh={vertices,indices,stride:body.floatWeights?36:24,xy:new Float32Array(vertices.length/12)};
+  const bodies=[mesh];
   const poses=[[0,0],[1,0],[0,1],[-1,0],[0,-1]];
+  if(legends[key]){
+    // Ignore accessories, wing tips, trailing fabric and tail. These are
+    // decorative and would give the widest costumes an unfair disadvantage.
+    bodies.length=0;
+    for(const part of parts){
+      const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
+      const tris=[];
+      for(let i=0;i<indices.length;i+=6){
+        const tri=indices.subarray(i,i+6);
+        if([0,2,4].every(n=>{
+          const j=tri.readUInt16LE(n)*24;
+          const bone=vertices[j+14];
+          if(bone>=15&&bone<24)return false;
+          const x=vertices.readInt16LE(j)/16384,y=vertices.readInt16LE(j+2)/16384;
+          return vertices.readInt16LE(j+4)>-3000||Math.hypot(x,y)<.36;
+        }))tris.push(tri);
+      }
+      bodies.push({vertices,indices:Buffer.concat(tris),stride:24,xy:new Float32Array(vertices.length/12)});
+    }
+  }
   if(profile.rifle){
     // The rifle shares the body mesh. Ignore its silhouette, just as we do
     // the separate axe and glaive. Include a stationary aiming stance.
@@ -95,7 +118,7 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
         if(special==="scope")f.hero={scope:5};
         if(special==="blaze")f.blazeLean=f.runWeight=1;
         const {pose}=move(f,stride/2.7,a);
-        project(mesh,pose,a,profile.bodyScale??1);
+        for(const bodyMesh of bodies)project(bodyMesh,pose,a,profile.bodyScale??1);
       }
       const discs=fit();
       if(!discs.length||mask.includes(1))throw Error("Incomplete body "+key+" "+i);

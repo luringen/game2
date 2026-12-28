@@ -418,6 +418,32 @@ class Combat(unittest.TestCase):
                     self.assertGreaterEqual(result["time"],1)
                     self.assertLessEqual(result["time"],6)
 
+    def test_legend_strikes_and_control(self):
+        self.play()
+        sim,p,v=self.sim,self.a,self.b
+        x,y=harbor.CENTER
+        sim.units=[]
+        self.c["alive"]=self.d["alive"]=False
+        for key,q,ultimate in (("samurai",30,69),("kalestra",32,70),
+                               ("aelthira",31,72),("drake",33,72)):
+            for slot,damage in (("q",q),("e",5),("r",ultimate)):
+                with self.subTest(key=key,slot=slot):
+                    for body,look,dx in ((p,key,-140),(v,"jarl",0)):
+                        body.update(look=look,safe=0,shield=0,root=0,stun_end=0)
+                        heroes.reset(body)
+                        self.port.move(body,(x+dx,y))
+                    p["level"]=5
+                    combat.auto_train(p)
+                    sim.cast(p,slot,0,140)
+                    zone=sim.zones.pop()
+                    self.assertTrue(sim.update_zone(zone,.01))
+                    self.assertEqual(v["hp"],118)
+                    # A late frame must resolve every due hit exactly once.
+                    sim.now+=2.1
+                    self.assertFalse(sim.update_zone(zone,2.1))
+                    self.assertEqual(118-v["hp"],damage)
+                    self.assertEqual(v["stun_end"]>sim.now,slot=="e")
+
     def test_m2_cast_uses_fixed_damage(self):
         self.play()
         sim,p,v=self.sim,self.a,self.b

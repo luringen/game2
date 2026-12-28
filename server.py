@@ -34,11 +34,11 @@ TUNNEL = __name__ == "__main__" and "--tunnel" in sys.argv
 if LOCAL_ONLY and TUNNEL:
     raise SystemExit("Choose either --local or --tunnel.")
 PORT = 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 54
+HERO_PROTOCOL = 55
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","king","rogue","siren","magma")
+LOOKS = ("jarl","rift","wick","ember","king","rogue","siren","magma","samurai","kalestra","aelthira","drake")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1404,6 +1404,8 @@ async def on_state(room, player, msg):
     now=combat_time(room,now)
     if player.get("root",0)>now or heroes.disoriented(player,now):return
     # Ignore stale movement in transit from before a server-driven leap or blink.
+    if player["look"] in heroes.legends.HEROES:
+        if player.get("legend_until",0)>now or player.get("legend_step",0)!=msg.get("legendStep",0):return
     if player["look"]=="rogue":
         if player.get("veil_step",0)!=msg.get("veilStep",0):return
         if (clone:=player.get("double")) and not player.get("veil_action"):
@@ -3796,7 +3798,7 @@ async def handle_message(session, writer, host, raw):
                 battle.now=combat_time(room)
                 slot=msg.get("slot")
                 a,d=num(msg.get("a")),num(msg.get("d"),300)
-                if slot=="s" or (slot=="move" and player["look"]=="rogue"):
+                if slot=="s" or (slot=="move" and (player["look"]=="rogue" or player["look"] in heroes.legends.HEROES)):
                     # Rebase a shared world-space aim on the authoritative origin.
                     x,y=num(msg.get("aimX"),None),num(msg.get("aimY"),None)
                     if x is not None and y is not None:

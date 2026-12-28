@@ -85,7 +85,7 @@ export const profiles={
   corsair:{locomotion:"ground",rifle:true},
   ghoststep:{locomotion:"ground",warlord:true,dualBlades:false,bodyScale:1.07},
   ember:{locomotion:"ground",casting:true,bodyScale:.94},
-  wick:{locomotion:"ground",asset:"colossus",colossus:true},
+  wick:{locomotion:"ground",asset:"juggernaut",colossus:true},
   tempest:{locomotion:"sovereign"}
 };
 

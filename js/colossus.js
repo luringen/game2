@@ -5,8 +5,8 @@ const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const pulse=(t,rise,hold,end)=>ease(t/rise)*(1-ease((t-hold)/(end-hold)));
 const identity=()=>[0,0,0,1];
 
-// The supplied Mixamo take has no idle or toe joints. Its rest stance is
-// already braced, with the right foot back. Track the actual heel and claws.
+// Juggernaut uses heel and toe joints. Keep the rig braced at rest and
+// use the lower, longer strides of Run_03 to support the heavy armour.
 export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
   const bind=Object.values(anchors),count=bind.length;
   const id=Object.fromEntries(Object.keys(anchors).map((name,i)=>[name,i]));
@@ -14,8 +14,8 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
   const local=frame(),spell=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*count);
   const take=name=>decode(clips[name],count);
-  const walk=closeLoop(take("Walking")),run=closeLoop(take("Running"));
-  const invoke=take("mage_soell_cast"),sweep=take("mage_soell_cast_4");
+  const idle=closeLoop(take("Idle_02")),walk=closeLoop(take("Walking")),run=closeLoop(take("Run_03"));
+  const invoke=take("mage_soell_cast_5"),sweep=take("mage_soell_cast_6");
   function coordinate([[x,y,z],weights],axis){
     let value=0;
     for(const [bone,w] of weights){
@@ -25,6 +25,7 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
     return value;
   }
   const upper=[];
+  const fingers=Object.keys(anchors).flatMap((name,i)=>/Hand.+\d$/.test(name)?[i]:[]);
   for(let i=1;i<count;i++){
     let j=i;
     while(j>0&&j!==id.Spine)j=parents[j];
@@ -46,8 +47,15 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
     local.root=bind[0].slice();
     turn(local.rot[id.Spine],.23,.023*breath,0);
     turn(local.rot[id.Neck],.12,-.22,0);
+    sample(local,idle,t*.39,.22);
     sample(local,walk,phase,gait);
-    sample(local,run,phase+.1,gait*ease(f.runWeight||0));
+    sample(local,run,phase+.16,gait*ease(f.runWeight||0));
+    // The exported sprint swings the heavy chain through the knees.
+    // Retain full leg travel while reducing the shoulder arc.
+    for(const side of ["Left","Right"]){
+      blend(local.rot[id[side+"Arm"]],identity(),.42*gait);
+      blend(local.rot[id[side+"ForeArm"]],identity(),.24*gait);
+    }
     local.root[0]=local.root[1]=0;
     const yaw=gait*(f.legYaw||0);
     turn(local.rot[0],yaw,0,0);
@@ -57,11 +65,18 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
     const thrust=pulse(shot,.07,.17,.46),wave=pulse(q,.11,.29,.64);
     const hook=pulse(e,.08,.28,.59),pull=pulse(catchAge,.07,.18,.43);
     const summon=pulse(r,.24,.64,1.08);
-    layer(sweep,15+Math.min(6,shot*28),thrust*.78);
-    layer(sweep,12+Math.min(16,q*40),wave*.86);
-    layer(sweep,14+Math.min(6,e*29),hook*.91);
-    layer(invoke,38+catchAge*40,pull*.7);
-    layer(invoke,10+r*34,summon);
+    // The right hand reaches full extension on frame 27. Blend only the
+    // upper body, leaving the feet driven by the current movement cycle.
+    layer(sweep,24+Math.min(5,shot*28),thrust*.8);
+    layer(sweep,21+Math.min(10,q*29),wave*.84);
+    layer(sweep,24+Math.min(4,e*24),hook*.94);
+    layer(sweep,29+catchAge*27,pull*.72);
+    layer(invoke,287+r*42,summon*.9);
+    // The exported sprint opens the grip around the fused handle.
+    for(const i of fingers){
+      const q=local.rot[i];
+      q[0]=q[1]=q[2]=0;q[3]=1;
+    }
     worldPose(local,parents,offsets,world);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     let floor=Infinity;

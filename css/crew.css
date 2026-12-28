@@ -29,7 +29,7 @@
 }
 #picker h2::before,#picker h2::after {content:"";width:11cqw;height:.76cqw;background:linear-gradient(90deg,transparent,#dfd3bf);clip-path:polygon(0 45%,88% 40%,93% 0,100% 50%,93% 100%,88% 60%,0 55%)}
 #picker h2::after {scale:-1 1}
-#pirate-choice {position:absolute;inset:32% 2.7% 28%;display:grid;grid-template-columns:repeat(8,1fr);gap:.72cqw}
+#pirate-choice {position:absolute;inset:29% 12.6% 21%;display:grid;grid-template-columns:repeat(6,1fr);gap:1.15cqw 1cqw}
 #lobby #pirate-choice button {
   position:relative;isolation:isolate;min-width:0;overflow:visible;
   --cut:polygon(10% 0,90% 0,100% 5%,100% 95%,90% 100%,10% 100%,0 95%,0 5%);
@@ -49,7 +49,7 @@
   mask-image:linear-gradient(black 89%,transparent 99%);
 }
 #pirate-choice span {
-  position:absolute;top:74.5%;left:5%;width:90%;font:600 1.11cqw/2.95cqw Georgia,serif;
+  position:absolute;top:76%;left:5%;width:90%;font:600 1.04cqw/3.2cqw Georgia,serif;
   text-transform:uppercase;letter-spacing:.018em;border-top:1px solid #bfaba0;white-space:nowrap;
   background:linear-gradient(black,transparent);
 }
@@ -60,7 +60,7 @@
 }
 #pirate-choice span::before {width:.83cqw}
 #pirate-choice .sigil {
-  position:absolute;bottom:1.4%;left:36%;width:28%;aspect-ratio:62/58;background-image:var(--art);
+  display:none;position:absolute;bottom:1.4%;left:36%;width:28%;aspect-ratio:62/58;background-image:var(--art);
   mask-image:radial-gradient(ellipse,#000 54%,transparent 76%);
 }
 #lobby #pirate-choice button:is(:hover,:focus-visible) {

@@ -1,3 +1,5 @@
+import {legends} from "./legends.js";
+import {legendFields,legendBolt} from "./legend-effects.js";
 import {stormMage} from "./combat-rules.js";
 import {elementArt} from "./elemental.js";
 import {undertow,spectralPistols,infernoBeam} from "./combat-effects.js";
@@ -265,6 +267,7 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
+  if(legends[key])return legendBolt(c,s,t,g.calm);
   if(elementArt[key])return elementArt[key].shot(c,s,t,g.calm);
   if(slot==="seeker"){
     c.save();c.translate(x,y);c.rotate(a);
@@ -559,6 +562,7 @@ export function battleArt(c,g,view,plates=null){
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
   }
   magicArt(c,g,t);
+  legendFields(c,g,view,onDeck);
   for(const f of g.fighters){
     if(f.look.key==="rift"&&!g.calm&&!f.respawn)ghostWake(c,f,g.time);
     const blaze=f.look.key==="ember";

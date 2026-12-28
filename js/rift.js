@@ -17,6 +17,8 @@ function elementalModel(key){
   }
   return {portrait,ready,draw};
 }
+import {legends} from "./legends.js";
+export const legendModels=Object.fromEntries(Object.keys(legends).map(k=>[k,elementalModel(k)]));
 export const {portrait:sirenPortrait,ready:sirenReady,draw:drawSiren}=elementalModel("siren");
 export const {portrait:magmaPortrait,ready:magmaReady,draw:drawMagma}=elementalModel("magma");
 export const kingPortrait=new Image();
@@ -63,7 +65,7 @@ export function drawEmber(c,f,t,flash){
   return {x:0,y:0};
 }
 export const wickPortrait=new Image();
-wickPortrait.src="img/colossus-face.png";
+wickPortrait.src="img/juggernaut-face.png";
 let wick;
 let wickLoad;
 export const wickReady=()=>wickLoad??=makeCaptain("wick",{}).then(fn=>wick=fn).catch(console.warn);

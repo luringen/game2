@@ -31,7 +31,8 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.equal(vertices[i+18],255);
       }
     }
-    for(let i=0;i<indices.length;i+=2)assert.ok(indices.readUInt16LE(i)<vertices.length/stride);
+    const width=part.index32?4:2;
+    for(let i=0;i<indices.length;i+=width)assert.ok(indices.readUIntLE(i,width)<vertices.length/stride);
     if(part.name==="dreadbeard"){
       const paint=readFileSync(new URL("../img/dreadbeard.png",import.meta.url));
       assert.equal(paint.toString("ascii",1,4),"PNG");
@@ -85,10 +86,17 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   if(profile.colossus){
-    assert.deepEqual(Object.keys(skeleton.clips).sort(),["Running","Walking","mage_soell_cast","mage_soell_cast_4"]);
-    const vertex=Buffer.from(parts[0].vertices,"base64"),base=389*24;
+    assert.deepEqual(Object.keys(skeleton.clips).sort(),["Idle_02","Run_03","Walking","mage_soell_cast_5","mage_soell_cast_6"]);
+    const vertex=Buffer.from(parts[0].vertices,"base64"),base=skeleton.bladeIndex*24;
+    assert.ok(parts[0].index32 && vertex.length/24>65535);
+    // Axe, shackle and toe overlap in the exported rest pose.
+    for(const [sample,joint] of [[125739,"RightHand"],[139168,"RightHand"],[0,"LeftHand"]]){
+      assert.equal(vertex[sample*24+14],index(joint)/16);
+      assert.equal(vertex[sample*24+18],255);
+    }
+    assert.notEqual(vertex[6201*24+14],index("LeftHand")/16);
     const edge=[0,2,4].map(d=>vertex.readInt16LE(base+d)/16384);
-    const feet=new Set([index("LeftFoot")/16,index("RightFoot")/16]);
+    const feet=new Set(["LeftFoot","RightFoot","LeftToeBase","RightToeBase"].map(name=>index(name)/16));
     const boots=[];
     for(let i=0;i<vertex.length;i+=24){
       if(feet.has(vertex[i+14])&&vertex[i+18]>175)boots.push(i);

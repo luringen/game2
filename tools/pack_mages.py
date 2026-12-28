@@ -1,10 +1,12 @@
 """Convert the supplied Meshy Siren Mage, Shadowform Caster, Magma Titan and Soulkeeper GLBs.
+python -B tools/pack_mages.py --juggernaut Armored_Behemoth_Juggernaut.glb
 python -B tools/pack_mages.py --soulkeeper Emerald_Hellforged_Colossus.glb
 python -B tools/pack_mages.py Siren_animate.glb Shadowform_animate.glb [Magma_Titan.glb]
 """
 import base64
 from collections import defaultdict
 import json
+import math
 from pathlib import Path
 import struct
 import sys
@@ -88,16 +90,72 @@ def split_staff(rig, part):
     return out, point(grip)
 
 
+def juggernaut_skin(body, rig):
+    # The export assigns part of the blade and the hanging links to the boots.
+    # Preserve the shape and UVs, binding both pieces rigidly to their grips.
+    raw = bytearray(base64.b64decode(body["vertices"]))
+    # Boots overlap the weapon in rest pose. Weld UV seams for connectivity
+    # only, then exclude the entire connected lower armour from grip edits.
+    roots = list(range(len(raw)//24))
+    def root(i):
+        while roots[i] != i:
+            roots[i] = roots[roots[i]]
+            i = roots[i]
+        return i
+
+    positions = rig.doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+    welded = {}
+    for i,pos in enumerate(rig.read(positions)):
+        roots[i] = welded.setdefault(tuple(round(v,5) for v in pos),i)
+    heights = [struct.unpack_from("<h",raw,24*i+4)[0]/16384 for i in range(len(roots))]
+    for a,b,c in struct.iter_unpack("<3I",base64.b64decode(body["indices"])):
+        # Cut below the hip where the hands separate from the body.
+        if max(heights[a],heights[b],heights[c]) > -.265:
+            continue
+        roots[root(b)] = roots[root(c)] = root(a)
+    boots = {root(i) for i,h in enumerate(heights) if h < -.94}
+    assert len(boots) == 2
+    heels = defaultdict(list)
+    for i in range(len(raw)//24):
+        start = i*24
+        x,y,z = [v/16384 for v in struct.unpack_from("<3h",raw,start)]
+        on_leg = root(i) in boots
+        chain = not on_leg and x>.61 and y<-.19 and z<-.255
+        axe = not on_leg and (x<-.53 and y<-.065 and z<.315 or x<-.40 and z<-.10)
+        if chain or axe:
+            bone = rig.names.index("LeftHand" if chain else "RightHand")
+            struct.pack_into("<8B",raw,start+14,bone,0,0,0,255,0,0,0)
+        elif raw[start+14] in (34,35,39,40) and z<-.73:
+            heels[raw[start+14]].append((x,y,z,i))
+    body["vertices"] = b64(raw)
+    # The extreme points of each toe/heel stay cheap to evaluate during skinning.
+    soles = set()
+    for points in heels.values():
+        for j in range(24):
+            angle = j*math.pi/12
+            for slope in (0,.12,.43,1,2.4):
+                a,b = slope*math.cos(angle),slope*math.sin(angle)
+                soles.add(min(points,key=lambda v:v[2]+a*v[0]+b*v[1])[3])
+    return sorted(soles)
+
+
 def pack(path, name):
     rig = Rig(path)
-    body = rig.body(name)
+    hd = name == "juggernaut"
+    if hd:
+        wanted = {"Walking", "Idle_02", "Run_03",
+                  "mage_soell_cast_5", "mage_soell_cast_6"}
+        rig.doc["animations"] = [a for a in rig.doc["animations"] if a["name"] in wanted]
+    body = rig.body(name, resolution=4096, normal_size=2048) if hd else rig.body(name)
     data = dict(anchors={k:point(p) for k,(p,_) in zip(rig.names,rig.rest)},
                 skeleton=animations(rig),parts=[body])
     if name == "siren":
         data["parts"], data["skeleton"]["grip"] = split_staff(rig,body)
-    if name == "colossus":
+    if name == "colossus" or hd:
         # Reference the same packed vertices as the GPU. Sampled extrema
         # of both boots over Walk, Run and blended strides, plus the axe tip.
+        if hd:
+            hd_soles = juggernaut_skin(body, rig)
         raw = base64.b64decode(body["vertices"])
         def socket(index):
             start = index*24
@@ -105,11 +163,20 @@ def pack(path, name):
             joints = raw[start+14:start+18]
             return [p,[[j,w/255] for j,w in zip(joints,raw[start+18:start+22]) if w]]
         soles = [6325,11470,8435,6342,6975,5854,30316,34122,34685,34538,34082,34431,32628,28976]
-        data["skeleton"].update(soles=list(map(socket,soles)),blade=socket(389))
+        blade = 389
+        if hd:
+            blade = 137869
+            soles = hd_soles
+        data["skeleton"].update(soles=list(map(socket,soles)),blade=socket(blade))
+        if hd:
+            data["skeleton"]["bladeIndex"] = blade
     (OUT/(name+".json")).write_text(json.dumps(data,separators=(",",":"))+"\n")
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--juggernaut":
+        pack(Path(sys.argv[2]), "juggernaut")
+        sys.exit(0)
     if sys.argv[1] == "--soulkeeper":
         pack(Path(sys.argv[2]), "colossus")
         sys.exit(0)

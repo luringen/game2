@@ -17,7 +17,7 @@ TEMPO = RULES["tempo"]
 PROFILES = RULES["profiles"]
 
 # A shot's internal tag names its visual effect. M2 is historically called "r".
-IMPACTS = {"r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
+IMPACTS = {"legend_ultimate":"r","r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
            "repulsion":"q","cinderfall":"q","shadebolt":"a",
            "thunder":"e","beam":"r","prison":"r","escape":"r","twister":"r",
            "salvo":"r","undertow":"q","ambush":"r"}

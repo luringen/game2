@@ -1,7 +1,7 @@
 import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
-import {magmaPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {legendModels,magmaPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -84,6 +84,7 @@ const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 export function portraitArt(r){
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
+  if(legendModels[r.look.key]?.portrait.naturalWidth)return legendModels[r.look.key].portrait;
   if(r.look.key==="magma"&&magmaPortrait.naturalWidth)return magmaPortrait;
   if(r.look.key==="siren"&&sirenPortrait.naturalWidth)return sirenPortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
@@ -242,7 +243,9 @@ function label(c,value,x,y,n,color="#fff6e2",width=500){
 // The atlas has one row per captain, with Q, E, R, secondary and movement in order.
 // Keep the vector art for other slots and while the sheet is loading.
 const skillRows=["ember","rift","jarl","wick","king","rogue"];
-const sheet=new Image();
+const sheet=new Image(),legendSheet=new Image();
+const legendRows=["samurai","kalestra","aelthira","drake"];
+legendSheet.src=new URL("../img/hud/legends.png",import.meta.url);
 sheet.src=new URL("../img/hud/abilities.png",import.meta.url);
 const extraSheets=new Map();
 for(const key of Object.keys(combat.variants)){
@@ -250,12 +253,13 @@ for(const key of Object.keys(combat.variants)){
   image.src=new URL("../img/hud/"+key+".png",import.meta.url);
   extraSheets.set(key,image);
 }
-export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode()));
+export const skillSheetReady=Promise.allSettled([sheet,legendSheet,...extraSheets.values()].map(image=>image.decode()));
 export function paintedSkill(c,hero,i,x,y,size){
-  const image=extraSheets.get(hero)??sheet;
-  const row=image===sheet?skillRows.indexOf(hero):0;
+  const legendRow=legendRows.indexOf(hero);
+  const image=legendRow>=0?legendSheet:extraSheets.get(hero)??sheet;
+  const row=image===sheet?skillRows.indexOf(hero):legendRow>=0?legendRow:0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
-  const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:1);
+  const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:image===legendSheet?legendRows.length:1);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
   c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
   return true;

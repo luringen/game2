@@ -6,7 +6,7 @@ import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
-import {drawMagma,drawSiren,drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
+import {legendModels,drawMagma,drawSiren,drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer,tempestReady} from "./graphics.js";
@@ -2622,7 +2622,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   if(look.key==="jarl"&&!stormRenderer)tempestReady?.();
-  const tip=look.key==="magma"?drawMagma(ctx,f,time,flash):look.key==="siren"?drawSiren(ctx,f,time,flash):look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash);
+  const tip=legendModels[look.key]?.draw(ctx,f,time,flash)??(look.key==="magma"?drawMagma(ctx,f,time,flash):look.key==="siren"?drawSiren(ctx,f,time,flash):look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash));
   if(tip){
     if(socketView&&look.key==="rogue"){
       const m=socketView.multiply(ctx.getTransform());

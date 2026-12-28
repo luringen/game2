@@ -1,3 +1,4 @@
+import {legends} from "./legends.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
 import {windTime} from "./warlord.js";
@@ -296,7 +297,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
   const colossus=f.look?.key==="wick";
-  const dread=f.look?.key==="king";
+  const dread=f.look?.key==="king"||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.

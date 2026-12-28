@@ -1,3 +1,4 @@
+import {beginLegend} from "./legend-effects.js";
 import {campaign} from "./campaign-rules.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {syncVeil,veilEvent} from "./veil-state.js";
@@ -29,6 +30,8 @@ Object.assign(kits.jarl,{basic:"Unbound",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Cleave and repel enemies in a fan. Slam them into cover to stun.",0,0,0,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 for(const [key,color,secondary,hz] of [
+  ["samurai","#ff6738","Cinder Edge",143],["drake","#a582ff","Storm Fang",98],
+  ["aelthira","#54eaff","Starlance",362],["kalestra","#ff478d","Scarlet Quill",208],
   ["siren","#3ce6ff","Tide Lance",255],["magma","#ff8027","Lava Bomb",104]
 ]){
   kits[key]={color,gun:"pistol",basic:"Unbound",secondary,hz,move:arsenal[key][3],
@@ -360,6 +363,7 @@ function combatCue(g,f,m){
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
+  if(m.kind==="legend")return beginLegend(g,f,m);
   if(["prime","finish","interrupt","evade"].includes(m.kind))return combatCue(g,f,m);
   if(m.kind?.startsWith("veil")){
     if(f?.isPlayer)rogueSound(f,m);

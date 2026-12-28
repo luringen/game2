@@ -4,16 +4,19 @@ import {abilities,skillArt,skillSheetReady} from "./hud.js";
 import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
-import {loadKing,magmaReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
+import {legends} from "./legends.js";
+import {legendModels,loadKing,magmaReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the deck, in preview pixels.
 const profiles={
+  ...Object.fromEntries(Object.entries(legends).map(([key,l])=>[key,{...l,
+    ready:legendModels[key].ready,face:key,scale:key==="drake"?6.95:7.55,ground:29,angle:1.52} ])),
   jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#71e7bf",scale:7.35,ground:26,angle:1.55},
   rift:{ready:()=>riftReady(),face:"ghoststep",accent:"#ffa634",rim:"#ffa84b",scale:6.95,ground:24,angle:1.31},
-  wick:{ready:()=>wickReady(),face:"wick",portrait:"colossus",accent:"#00d9a2",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
+  wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
   magma:{ready:magmaReady,face:"magma",accent:"#ff6726",rim:"#ff5812",scale:7.8,ground:29,angle:1.55},
@@ -97,7 +100,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const [x,width,cx]={
       jarl:[114,238,233],rift:[376,214,484],wick:[613,220,724],
       ember:[856,216,966],king:[1097,220,1207],siren:[0,0,1207],magma:[0,0,484],rogue:[1342,220,1453]
-    }[key];
+    }[key]??[0,0,1207];
     const label=document.createElement("span"),face=document.createElement("i");
     const symbol=document.createElement("i"),gem=document.createElement("b");
     label.textContent=button.textContent;
@@ -106,7 +109,9 @@ export function createShowcase(picker,lobby,calm,guide){
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
     };
-    if(key==="wick"){
+    if(legends[key]){
+      face.style.background=`url("${portrait.src}") center 45%/cover no-repeat,radial-gradient(ellipse at 50% 62%,${profile.accent},#080a16 76%)`;
+    }else if(key==="wick"){
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087858,#031a1a 78%)`;
     }else if(key==="magma"){
       symbol.style.filter="hue-rotate(29deg)";
