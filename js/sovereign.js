@@ -149,8 +149,8 @@ export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,pa
     multiply(rot[hip],hipQ,rot[hip]);multiply(rot[knee],kneeQ,rot[knee]);
     pos[knee]=add(H,thigh);pos[ankle]=add(pos[knee],shin);
     // Preserve the animated foot orientation and repair the calf/cloth helpers.
-    // Tempest has two helper bones after the toe. Mixamo ends at Toe_End.
-    const end=boots?toe+2:hip+6;
+    // Some exports stop at ToeBase, others include a terminal toe joint.
+    const end=boots?(ids[i?"RightToe_End":"LeftToe_End"]??toe)+1:hip+6;
     for(let b=toe;b<end;b++){
       const parent=parents[b];
       pos[b]=add(pos[parent],rotate(rot[parent],offsets[b]));

@@ -163,6 +163,17 @@ for(const [hero,profile] of Object.entries(profiles)){
       const f={look:{key:"siren"},x:0,y:0,frameX:0,frameY:0,angle:0};
       const rest=move(f,0,0).pose.slice();
       assert.notDeepEqual(move(f,.6,0).pose,rest,"Idle breath");
+      for(const [name,count] of Object.entries({Idle_11:57,Running:20,Walking:32})){
+        assert.equal(decode(skeleton.clips[name],joints).length,count);
+      }
+      const period=56/skeleton.fps;
+      for(let frame=0;frame<=56;frame++){
+        const {pose}=move(f,frame/skeleton.fps,0);
+        const hand=point(pose,index("LeftHand"),grip);
+        assert.ok(hand[2]>point(pose,index("LeftForeArm"),anchors.LeftForeArm)[2]+.1,"raised staff hand");
+        assert.ok(dist(hand,point(pose,joints*16,grip))<1e-5);
+      }
+      assert.ok(dist(rest,move(f,period,0).pose)<1e-5,"Siren idle loop");
       for(let i=0;i<8;i++){
         const heading=i*Math.PI/4;
         for(let j=0;j<90;j++){
@@ -172,8 +183,12 @@ for(const [hero,profile] of Object.entries(profiles)){
           f.x+=Math.cos(heading)*d;f.y+=Math.sin(heading)*d;
           if(j===21)f[["firedAt","galeAt","fallAt","beamAt","surfAt"][i%5]]=t;
           animateCrew(f,1/60,t,.8);
-          const {pose,tip}=move(f,t,f.visualAim);
+          const {pose,tip}=move(f,t,f.archonFacing);
           assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.orb.x+tip.orb.y));
+          const [x,y,z]=point(pose,joints*16,skeleton.focus);
+          const c=Math.cos(f.archonFacing),s=Math.sin(f.archonFacing);
+          assert.ok(Math.abs(tip.orb.x-37.44*(s*x-c*y))<1e-4);
+          assert.ok(Math.abs(tip.orb.y+37.44*(.484*(c*x+s*y)+.875*z)+9.6)<1e-4);
           assert.ok(dist(point(pose,index("LeftHand"),grip),point(pose,joints*16,grip))<1e-5);
         }
         assert.ok(f.gait<.05,"Siren settles at rest");

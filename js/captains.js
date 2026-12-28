@@ -507,7 +507,7 @@ export async function makeCaptain(hero,game){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const maps=new Map();
   const parts=await Promise.all(data.parts.map(async part=>{
-    const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
+    const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal].filter(Boolean):[part.name+".png"];
     const textures=await Promise.all(files.map(file=>{
       if(!maps.has(file))maps.set(file,upload(file));
       return maps.get(file);
@@ -597,7 +597,7 @@ export async function makeCaptain(hero,game){
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
-    const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune?f.archonFacing:undefined;
+    const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water?f.archonFacing:undefined;
     const a=heading??f.visualAim??f.angle;
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
@@ -659,7 +659,7 @@ export async function makeCaptain(hero,game){
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
       for(const p of parts){
-        if(p.weapon&&(f.unarmed||profile.pistol&&!motion.armed))continue;
+        if(p.weapon&&(f.unarmed||profile.water&&f.fallen||profile.pistol&&!motion.armed))continue;
         paint(p,t);
       }
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){

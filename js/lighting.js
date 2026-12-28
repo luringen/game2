@@ -299,10 +299,11 @@ export function animateCrew(f,dt,time,zoom=.8){
   const colossus=f.look?.key==="wick",shell=f.look?.key==="runeshell";
   const ranger=f.look?.key==="shadowgem",fortune=f.look?.key==="amora";
   const sourceGait=shell||f.look?.key==="lyra";
-  const dread=f.look?.key==="king"||f.look?.key==="siren"||!!legends[f.look?.key];
+  const siren=f.look?.key==="siren";
+  const dread=f.look?.key==="king"||siren||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
-  const stormStride=tempest||ranger||colossus||fortune;
+  const stormStride=tempest||ranger||colossus||fortune||siren;
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -319,7 +320,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     if(f.look?.key==="king"&&f.respawn>0){
       f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=undefined;
     }
-    if(stormMage(f.look?.key)){
+    if(stormMage(f.look?.key)||siren){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
       f.beamAt=f.beamRelease=undefined;
       f.archonFacing=a;
@@ -358,7 +359,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
   const palm=f.fireAngle!=null&&((tempest||ember||mage)&&time-f.firedAt<(tempest?.245:.115));
-  const stormCast=(tempest||fortune)&&(time-f.galeAt<.43||time-f.fallAt<1.38);
+  const stormCast=(tempest||fortune)&&(time-f.galeAt<.43||time-f.fallAt<1.38)||
+    siren&&(time-f.galeAt<.54||time-f.fallAt<.64||time-f.beamAt<1.38||time-f.surfAt<.45);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
   // Follow the feet while running, then face the server-selected strike.
@@ -534,7 +536,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
 }
 // Render the full one-shot independently of respawn and the shorter hit flash.
-const deathClips=new Set(["jarl","ember","rift","rogue","king"]);
+const deathClips=new Set(["jarl","ember","rift","rogue","king","siren"]);
 const fallTime=1.24,fadeTime=.32;
 export function floorFX(c,g,drawCharacter){
   const t=g.time;
