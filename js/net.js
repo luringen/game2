@@ -19,9 +19,54 @@ export function authenticate(name,password,create,guest){
     socket.onclose=()=>reject(Error("Connection closed"));
   });
 }
+// Each binary snapshot flushes one JSON line in this connection's zlib stream.
+// Keep plain events in order with the asynchronous decoder, including on resume.
+function listen(socket,receive){
+  socket.binaryType="arraybuffer";
+  let writer,reader,decoder;
+  async function line(){
+    let result="";
+    for(;;){
+      const {value,done}=await reader.read();
+      if(done)throw Error("Incomplete game snapshot");
+      const more=value[value.length-1]!==10;
+      result+=decoder.decode(value,{stream:more});
+      if(!more)return result;
+    }
+  }
+  async function unpack(data){
+    if(!reader){
+      const stream=new DecompressionStream("deflate");
+      writer=stream.writable.getWriter();
+      reader=stream.readable.getReader();
+      decoder=new TextDecoder();
+    }
+    const [,json]=await Promise.all([writer.write(data),line()]);
+    return json;
+  }
+  let pending=Promise.resolve();
+  socket.onmessage=({data})=>{
+    pending=pending.then(async()=>{
+      if(socket!==ws)return;
+      let msg;
+      try{
+        msg=JSON.parse(typeof data==="string"?data:await unpack(data));
+      }catch(error){
+        console.error("Could not read game update",error);
+        socket.close();
+        return;
+      }
+      if(socket===ws)receive(msg);
+    }).catch(error=>{
+      console.error("Could not apply game update",error);
+    });
+  };
+}
+
 export function connectGame(game,{look,special}){
   return new Promise((resolve,reject)=>{
     let socket=ws,token,stopped=false,until=0;
+    const snapshots=typeof DecompressionStream==="function"?"zlib1":undefined;
     if(socket?.readyState!==1)return reject(Error("Sign in again"));
     const net={
       send(obj){
@@ -42,13 +87,12 @@ export function connectGame(game,{look,special}){
       setTimeout(()=>{
         if(stopped||socket!==ws||game.net!==net)return;
         socket=ws=new WebSocket(socket.url);
-        socket.onopen=()=>socket.send(JSON.stringify({t:"resume",token,heroProtocol}));
-        socket.onmessage=receive;
+        socket.onopen=()=>socket.send(JSON.stringify({t:"resume",token,heroProtocol,snapshots}));
+        listen(socket,receive);
         socket.onclose=reconnect;
       },750);
     }
-    function receive(e){
-      const msg=JSON.parse(e.data);
+    function receive(msg){
       if(msg.t==="welcome"){
         if(msg.heroProtocol!==heroProtocol){reject(Error(versionError));socket.close();return}
         token=msg.resume;
@@ -66,7 +110,7 @@ export function connectGame(game,{look,special}){
       }
     }
     socket.onclose=()=>game.net===net?reconnect():reject(Error("Sign in again"));
-    socket.onmessage=receive;
-    net.send({t:"hello",look,special,heroProtocol});
+    listen(socket,receive);
+    net.send({t:"hello",look,special,heroProtocol,snapshots});
   });
 }

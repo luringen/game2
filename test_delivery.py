@@ -1,6 +1,8 @@
 import asyncio
 import gzip
 import unittest
+from unittest.mock import patch
+import zlib
 
 import server
 
@@ -14,6 +16,41 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([await queue.get() for _ in range(3)], [b"before", b"cast", b"after"])
         queue.send(b"next", True)
         self.assertEqual(queue.get_nowait(), b"next")
+
+    def test_compression_only_sees_delivered_snapshots(self):
+        queue = server.Outbox(deflate=True)
+        plain = server.Outbox()
+        decoder = zlib.decompressobj()
+        first = server.encode_frame("players" * 800)
+        second = server.encode_frame("players" * 12000)
+        event = server.encode_frame("cast" * 200)
+        for q in (queue, plain):
+            q.send(server.encode_frame("stale" * 300), True)
+            q.send(first, True)
+            q.send(event, False)
+            q.send(first, True)
+            q.send(second, True)
+        for original, header in [(first, 4), (event, None), (second, 10)]:
+            self.assertEqual(plain.get_nowait(), original)
+            packet = queue.get_nowait()
+            if header is None:
+                self.assertEqual(packet, original)
+                continue
+            self.assertEqual(packet[0], 0x82)
+            offset = {126: 4, 127: 10}.get(packet[1], 2)
+            self.assertEqual(decoder.decompress(packet[offset:]), original[header:] + b"\n")
+
+    @patch.object(server, "TUNNEL", True)
+    async def test_guest_tunnel_only_serves_game_and_denies_login(self):
+        self.assertIsNotNone(server.safe_file("/"))
+        self.assertIsNotNone(server.safe_file("/js/main.js?v=1"))
+        for path in ("/package-lock.json", "/js/../turn-check.png", "/tools/check.js", "/.git/config"):
+            self.assertIsNone(server.safe_file(path))
+        self.assertEqual(server.share_origin("play.example.org"), "https://play.example.org")
+        with patch.object(server, "send_json") as reply, patch.object(server.accounts, "login") as login:
+            await server.handle_message({"id": None}, None, "play.example.org", '{"t":"account"}')
+            login.assert_not_called()
+            self.assertEqual(reply.await_args.args[1]["t"], "error")
 
     async def test_cached_asset_and_pipelined_requests(self):
         listener = await asyncio.start_server(server.handle, "127.0.0.1", 0)

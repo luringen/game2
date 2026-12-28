@@ -1859,6 +1859,10 @@ export class Game {
     this.netId = msg.id;
     this.roomCode = msg.room || "";
     this.shareLink = msg.share || "";
+    // A lobby reset can arrive a frame before the next snapshot. Retire the
+    // island units together with their actors, even on a delayed connection.
+    this.battle = msg.battle ?? null;
+    this.battleAt = 0;
     this.linkLost = false;
     this.spawnWait = 0;
     this.stateAcc = 0;

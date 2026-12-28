@@ -1,10 +1,12 @@
 """Game room server. Serves the files and connects browsers over WebSocket.
 
 Use python server.py --local for loopback multiplayer with local accounts.
+Use python server.py --tunnel for a separate, guest-only HTTPS tunnel origin.
 """
 
 import asyncio
 import gzip
+import zlib
 from functools import lru_cache
 import heroes, harbor, combat
 from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VAULT,
@@ -28,7 +30,10 @@ from locomotion import PLAYER, BOT, TUNING, steer
 from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
-PORT = 8734
+TUNNEL = __name__ == "__main__" and "--tunnel" in sys.argv
+if LOCAL_ONLY and TUNNEL:
+    raise SystemExit("Choose either --local or --tunnel.")
+PORT = 8735 if TUNNEL else 8734
 HERO_PROTOCOL = 54
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -677,7 +682,7 @@ def share_origin(host_header=""):
     lowered = host.lower()
     local = lowered.startswith("localhost") or lowered.startswith("127.0.0.1") or lowered.startswith("[::1]")
     if host and not local:
-        return "http://" + host
+        return ("https://" if TUNNEL else "http://") + host
     # Only advertise an address this computer actually owns. A VPN exit IP
     # accepts the lookup but does not forward players back here.
     if PUBLIC_IP:
@@ -1012,14 +1017,17 @@ def snap_of(room):
 
 
 def encode_frame(text):
-    payload = text.encode("utf-8")
+    return encode_payload(text.encode("utf-8"))
+
+
+def encode_payload(payload, first=0x81):
     n = len(payload)
     if n < 126:
-        header = bytes((0x81, n))
+        header = bytes((first, n))
     elif n < 65536:
-        header = bytes((0x81, 126)) + struct.pack("!H", n)
+        header = bytes((first, 126)) + struct.pack("!H", n)
     else:
-        header = bytes((0x81, 127)) + struct.pack("!Q", n)
+        header = bytes((first, 127)) + struct.pack("!Q", n)
     return header + payload
 
 
@@ -1030,13 +1038,16 @@ async def send_json(writer, obj):
 
 class Outbox(asyncio.Queue):
     """Coalesce consecutive snapshots without crossing reliable events."""
-    pending = None
+    def __init__(self, *, deflate=False):
+        super().__init__()
+        self.pending = None
+        self.compressor = zlib.compressobj(2, zlib.DEFLATED, 15, 6) if deflate else None
 
     def send(self, raw, snapshot):
         if snapshot and self.pending is not None:
             self.pending[0] = raw
             return
-        entry = [raw]
+        entry = [raw, snapshot]
         self.pending = entry if snapshot else None
         self.put_nowait(entry)
 
@@ -1044,7 +1055,16 @@ class Outbox(asyncio.Queue):
         entry = super().get_nowait()
         if entry is self.pending:
             self.pending = None
-        return entry[0]
+        raw, snapshot = entry
+        # Compress after coalescing so the stream only references delivered frames.
+        # Keep credentials, resume tokens and reliable events out of the stream.
+        if self.compressor and snapshot and len(raw) >= 512:
+            header = 10 if raw[1] == 127 else 4
+            # Flush each JSON line immediately. Binary frames survive proxies
+            # that strip WebSocket compression extensions.
+            data = self.compressor.compress(raw[header:] + b"\n")
+            return encode_payload(data + self.compressor.flush(zlib.Z_SYNC_FLUSH), 0x82)
+        return raw
 
 
 def enqueue(player, obj, snapshot=False):
@@ -1327,7 +1347,7 @@ async def on_hello(session, writer, msg, host):
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot,look=msg["look"])
     player.update(session=session,special=special,resume=secrets.token_urlsafe(32))
-    player.update(writer=writer, queue=Outbox())
+    player.update(writer=writer, queue=Outbox(deflate=TUNNEL and msg.get("snapshots") == "zlib1"))
     player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player
     session["id"] = pid
@@ -3603,7 +3623,8 @@ async def handle_message(session, writer, host, raw):
             for pid,p in room["players"].items():
                 if not token or not p.get("absent") or p.get("resume")!=token:continue
                 session.update(p["session"])
-                p.update(session=session,writer=writer,queue=Outbox(),bot=False,travel=0,state_ack=0)
+                p.update(session=session,writer=writer,bot=False,travel=0,state_ack=0,
+                         queue=Outbox(deflate=TUNNEL and msg.get("snapshots") == "zlib1"))
                 p.pop("absent")
                 p["pump"]=asyncio.create_task(pump(p))
                 if room.get("loading"):
@@ -3621,7 +3642,7 @@ async def handle_message(session, writer, host, raw):
         await send_json(writer,dict(t="account",name=session["account"]))
         return
     if kind=="account" and not session["id"]:
-        if not accounts.available():
+        if TUNNEL or not accounts.available():
             await send_json(writer,dict(t="error",msg="Account storage unavailable. Reload for guest mode."))
             return
         if time.monotonic()<session.get("retry",0):
@@ -3664,7 +3685,7 @@ async def handle_message(session, writer, host, raw):
             player.update(look=msg["look"],special=msg["special"],gold=False,active=0)
             broadcast(room,snap_of(room))
         return
-    if kind=="stats" and room["phase"]=="hub" and accounts.available():
+    if kind=="stats" and room["phase"]=="hub" and not TUNNEL and accounts.available():
         if not now_stats(player):
             enqueue(player,player.get("recent_stats",dict(t="stats",error="Try again in one second.")))
             return
@@ -3896,9 +3917,17 @@ def safe_file(url_path):
     raw = unquote(url_path.split("?", 1)[0])
     if raw in ("", "/"):
         raw = "/index.html"
+    if TUNNEL and ("\\" in raw or ":" in raw or "\0" in raw or ".." in raw.split("/")):
+        return None
     target = (ROOT / raw.lstrip("/")).resolve()
     if not target.is_relative_to(ROOT) or not target.is_file():
         return None
+    if TUNNEL:
+        parts = target.relative_to(ROOT).parts
+        if parts != ("index.html",) and parts[0] not in {"js", "css", "img", "sfx"}:
+            return None
+        if any(part.startswith(".") for part in parts):
+            return None
     if target.suffix.lower() not in TYPES:
         return None
     return target
@@ -3923,12 +3952,12 @@ def accepts_gzip(value):
 
 async def serve_static(writer, url_path, headers=None, keep=False):
     if url_path=="/storage":
-        body=json.dumps({"accounts":accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}).encode()
+        body=json.dumps({"accounts":not TUNNEL and accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"+body)
         await writer.drain()
         return
     if url_path.split("?", 1)[0] == "/whoami":
-        origin = share_origin()
+        origin = share_origin((headers or {}).get("host", "") if TUNNEL else "")
         body = json.dumps({
             "ip": PUBLIC_IP,
             "port": PORT,
@@ -4041,7 +4070,7 @@ async def discover_sharing():
 
 
 async def main():
-    host = "127.0.0.1" if LOCAL_ONLY else "0.0.0.0"
+    host = "127.0.0.1" if LOCAL_ONLY or TUNNEL else "0.0.0.0"
     if LOCAL_ONLY:
         accounts.cloud = False
         accounts.url = accounts.api_key = accounts.token = ""
@@ -4053,7 +4082,7 @@ async def main():
     print(f"Hero Arena v{HERO_PROTOCOL} | Deathmatch & Campaign", flush=True)
     print(f"Listening on {host}:{PORT}", flush=True)
     print(f"Local game: http://127.0.0.1:{PORT}/", flush=True)
-    if not LOCAL_ONLY:
+    if not LOCAL_ONLY and not TUNNEL:
         print("Checking public address and router in the background ...", flush=True)
         asyncio.create_task(discover_sharing())
     asyncio.create_task(ensure_packs())
