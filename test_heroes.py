@@ -411,7 +411,7 @@ class PausedSkills(TestCase):
         sim.now=100
         for x in (1820,3100):
             p["x"]=x
-            sim.now+=2
+            sim.now+=10
             sim.units[0].update(x=x+100,y=p["y"])
             shots,zones=len(sim.shots),len(sim.zones)
             for _ in range(2):
@@ -433,12 +433,12 @@ class PausedSkills(TestCase):
             self.assertEqual(p["dash_end"],end)  # Active movement cannot stack.
             sim.now=end+.01
             sim.cast(p,"dash",0)
-            self.assertGreater(p["dash_end"],sim.now)
+            self.assertEqual(p["dash_end"],end)
             sim.now+=.2
             sim.tick(.2,sim.now)
             state=heroes.public(p,sim.now)
             self.assertGreater(state["sniper"],0)
-            self.assertEqual((state["cds"],state["dash"],state["hook"]),([0]*4,[],0))
+            self.assertEqual((state["cds"],state["dash"],state["hook"]),([0]*4,[9.62],0))
         server._setup_match(room,"dm",sim.now)
         match=room["battle"]
         match.now=room["started"]
@@ -839,11 +839,11 @@ class Deathmatch(TestCase):
         self.assertTrue(p["dodge"])
         self.assertFalse(self.sim.zones)
         hud=heroes.public(p,self.now)
-        self.assertEqual((hud["dash"],hud["dashMax"],hud["rushes"]),([7],7,[1,3]))
+        self.assertEqual((hud["dash"],hud["dashMax"],hud["rushes"]),([10],10,[1,3]))
         self.advance(21)
         self.sim.cast(p,"move",0)
         self.assertEqual(self.sim.zones[0]["slot"],"rift_move")
-        self.assertEqual(heroes.public(p,self.now)["dash"],[5.95])
+        self.assertEqual(heroes.public(p,self.now)["dash"],[8.95])
 
     def test_rift_dodge_does_not_consume_or_trigger_hellrush(self):
         p=self.spawn_rift()
@@ -860,7 +860,7 @@ class Deathmatch(TestCase):
         self.assertFalse(p["dodge"])
         self.sim.cast(p,"move",0)
         self.assertEqual(heroes.public(p,self.now)["rushes"],[2])
-        self.assertEqual(heroes.public(p,self.now)["dash"],[6.8])
+        self.assertEqual(heroes.public(p,self.now)["dash"],[9.8])
         heroes.reset(p)
         self.assertFalse(p["rushes"] or p["dashes"])
 
@@ -2108,12 +2108,12 @@ class Deathmatch(TestCase):
         self.assertEqual(heroes.movement(p,now+1.99),1.35)
         self.assertEqual(heroes.movement(p,now+2),1)
         self.sim.cast(p,"dash",0)
-        self.sim.now+=6.9
+        self.sim.now+=9.99
         self.sim.cast(p,"dash",0)
-        self.assertEqual(p["dashes"],[now+7])
-        self.sim.now=now+7
+        self.assertEqual(p["dashes"],[now+10])
+        self.sim.now=now+10
         self.sim.cast(p,"dash",0)
-        self.assertEqual(p["dashes"],[now+14])
+        self.assertEqual(p["dashes"],[now+20])
 
     def test_homing_prefers_cursor_tracks_and_does_not_hit_bystanders(self):
         for key in ("jarl","wick","ember"):
@@ -2293,7 +2293,7 @@ class Deathmatch(TestCase):
             self.assertEqual(p["level"],level)
             self.assertEqual(p["weapon"],1)
             h=heroes.public(p,self.now)
-            self.assertEqual((h["move"],h["hookMax"],h["hookRange"],h["hookSpeed"],h["dashMax"]),(1.02,7.5,780,1120,7))
+            self.assertEqual((h["move"],h["hookMax"],h["hookRange"],h["hookSpeed"],h["dashMax"]),(1.02,7.5,780,1120,10))
             self.assertEqual(heroes.spec(p,"s"),(25,2,1150))
             self.assertEqual(heroes.spec(p,"q")[1],7)
             for weapon in (1,2):self.assertEqual(heroes.spec(dict(p,weapon=weapon),"a")[:2],(3,.65))

@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 46
+HERO_PROTOCOL = 47
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1233,7 +1233,23 @@ def forget_player(room, pid):
     room["bot_shots"] = [s for s in room.get("bot_shots", []) if s["owner"] != pid]
 
 
+def prepare_fighter(p):
+    p.update(brine=0,stun_end=0,vortex_safe=0,gate_at=0)
+    p.update(drain_end=0,tide_until=0,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
+    p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
+    p["pending_shots"] = {}
+    p["shot_ready"] = 0
+
+
 def remove_bot(room, pid):
+    bot=room["players"][pid]
+    if room.get("battle"):
+        room["battle"].clear_attacks(bot)
+        bot.update(alive=False,hp=0)
+    if room.get("portgame"):
+        room["portgame"].remove_bot(pid)
+        room.get("loaded",set()).discard(pid)
+        room.get("load_progress",{}).pop(pid,None)
     drop_flag(room,room["players"][pid],combat_time(room))
     drop_coins(room, room["players"][pid])
     release_items(room, pid)
@@ -1242,12 +1258,11 @@ def remove_bot(room, pid):
 
 
 def fill_bots(room, now):
-    if room.get("portgame"):return
     if room["phase"] in FINALS or room["place"] != "arena":
         return
-    bots = [pid for pid, p in room["players"].items() if p.get("bot")]
+    bots = [pid for pid, p in room["players"].items() if p.get("bot") and not p.get("absent")]
     humans = len(room["players"]) - len(bots)
-    target = MATCH_SIZE if room["mode"] in PORT_MODES else min(MATCH_SIZE, humans + room["bot_limit"])
+    target = min(MATCH_SIZE, humans + room["bot_limit"])
     while len(room["players"]) > target:
         remove_bot(room, bots.pop())
     for i, name in enumerate(("Koko", "Fenris", "Mango")):
@@ -1266,7 +1281,14 @@ def fill_bots(room, now):
         elif room["mode"]=="hill":
             bot["x"],bot["y"]=respawn_spot(room,bot)
         room["players"][pid] = bot
-        heroes.reset(bot)
+        prepare_fighter(bot)
+        bot.update(objective=0)
+        if room.get("portgame"):
+            room["portgame"].add_bot(bot)
+            if room.get("loading"):
+                room["loaded"].add(pid)
+                room["load_progress"][pid]=100
+        else:heroes.reset(bot)
 
 
 def below_deck():
@@ -1414,7 +1436,7 @@ async def on_state(room, player, msg):
         # can exceed running speed for sustained movement.
         speed=(PLAYER["speed"]+PLAYER["validationMargin"])*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
-        elif player.get("dash_end",0)>now:speed=990
+        elif player.get("dash_end",0)>now:speed=BOT["dodge"]*1.18+PLAYER["validationMargin"]
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
         d=math.dist(old,position(player))
         if d>budget:
@@ -1484,6 +1506,7 @@ def rivalry(room,victim,attacker):
 
 
 def kill_player(room, victim, attacker):
+    if victim.get("god"):return ""
     if room.get("portgame"):
         port=room["portgame"]
         if not victim["alive"] or port.locked:return ""
@@ -1670,6 +1693,7 @@ def apply_lifesteal(room,attacker,lost,now):
 
 
 def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
+    if victim.get("god"):return
     if room.get("portgame") and room["portgame"].locked:return
     if attacker and victim is not attacker and allies(victim,attacker):return
     if not victim["alive"] or heroes.shadowstep(victim,combat_time(room)):return
@@ -2588,13 +2612,9 @@ def _setup_match(room,mode,now):
         random.shuffle(pit_starts)
     for i, p in enumerate(players):
         p.pop("seat",None)
-        p.update(brine=0,stun_end=0,vortex_safe=0,gate_at=0)
-        p.update(drain_end=0,tide_until=0,skill_at=0,active=0,gold=False,pull=None,root=0,wall_end=0,wall_ready=0,bomb_ready=0,safe=0,dodge=False,knife=False)
-        p.update(damage=0,assists=0,helpers={},losses={},bestRun=0,combo=0, combo_until=0,blade_ready=0,orbit_ready=0,last_knife=0)
+        prepare_fighter(p)
         if p.get("bot"):
             p.update(think=0,path=[],target=None,fire_at=now+READY+.5,dodge_until=0,dodge_ready=now+READY+1)
-        p["pending_shots"] = {}
-        p["shot_ready"] = 0
         p["team"] = ("blue" if i % 2 == 0 else "red") if mode == "ctf" else ""
         spots = pit_starts if mode=="pit" else TEAM_SPAWNS[p["team"]] if mode == "ctf" else HILL_START if mode=="hill" else spawns(room)
         spot = spots[i//2 if mode=="ctf" else i % len(spots)]
@@ -3491,13 +3511,16 @@ CONSOLE_COMMANDS = {"lobby": restart_lobby}
 
 def console_message(room, player, msg):
     name = msg.get("command")
-    if room.get("portgame"):return
+    if not LOCAL_ONLY:
+        enqueue(player,dict(t="console",text="Test commands are only available on localhost."))
+        return
     if name in ("bot0", "bot1", "bot2", "bot3"):
         limit = room["bot_limit"] = int(name[-1])
+        if HUB_CODE in rooms:rooms[HUB_CODE]["bot_limit"]=limit
         if room["place"] == "arena" and room["phase"] in ("ready","play"):
-            fill_bots(room, time.monotonic())
+            fill_bots(room, combat_time(room))
             broadcast(room, snap_of(room))
-            count = sum(bool(p.get("bot")) for p in room["players"].values())
+            count = sum(1 for p in room["players"].values() if p.get("bot") and not p.get("absent"))
             text = f"Bots in match: {count}."
             if count < limit:
                 text += f" Max {limit} when more slots open."
@@ -3505,6 +3528,23 @@ def console_message(room, player, msg):
             text = f"Next match allows up to {limit} bots."
         enqueue(player, {"t": "console", "text": text})
         return
+    if name=="god":
+        player["god"]=not player.get("god")
+        enqueue(player,dict(t="console",text="God mode "+("ON" if player["god"] else "OFF")))
+        return
+    if name in ("demon","chest"):
+        port=room.get("portgame")
+        if not port or port.standalone or room["phase"]!="play" or port.phase not in ("gate","islands"):
+            enqueue(player,dict(t="console",text="Only available on the Campaign island."))
+            return
+        now=time.monotonic()
+        if port.phase=="gate":port.start_forest(now)
+        if name=="demon":port.lift(now)
+        else:port.warn_chest(now)
+        broadcast(room,snap_of(room))
+        enqueue(player,dict(t="console",text="The Awakening" if name=="demon" else "Treasure chest in 30 seconds!"))
+        return
+    if room.get("portgame"):return
     command = CONSOLE_COMMANDS.get(name) if isinstance(name, str) else None
     if command is None:
         enqueue(player, {"t": "console", "text": "Unknown command."})
@@ -3617,7 +3657,7 @@ async def handle_message(session, writer, host, raw):
                 room["load_progress"][pid]=percent
                 if percent==100:room["loaded"].add(pid)
                 broadcast(room,snap_of(room))
-        if kind not in ("leave_harbor","say"):return
+        if kind not in ("leave_harbor","say","console_command"):return
     if kind=="outfit":
         if (room["phase"]=="hub" and not room.get("invite")
                 and isinstance(msg.get("look"),str) and msg["look"] in LOOKS
@@ -3651,7 +3691,7 @@ async def handle_message(session, writer, host, raw):
         code=player["session"]["room"]
         # Voluntary departure hands the slot to a permanent bot.
         replacement=player.copy()
-        for key in ("writer","pump","queue","session","party","resume"):replacement.pop(key,None)
+        for key in ("writer","pump","queue","session","party","resume","god"):replacement.pop(key,None)
         replacement.update(bot=True,think=0,fire_at=0,path=[],aim_error=0,strafe=1,dodge_ready=0,dodge_until=0)
         room["players"][player["id"]]=replacement
         if room.get("loading"):
@@ -3659,6 +3699,7 @@ async def handle_message(session, writer, host, raw):
             room["load_progress"][player["id"]]=100
         room["battle"].clear_attacks(player)
         if any(not q.get("bot") or q.get("absent") for q in room["players"].values()):
+            fill_bots(room,combat_time(room))
             broadcast(room,snap_of(room))
         else:rooms.pop(code,None)
         home=below_deck()
@@ -3684,6 +3725,10 @@ async def handle_message(session, writer, host, raw):
     now=time.monotonic()
     if room.get("portgame"):
         port=room["portgame"]
+        if kind=="drift":
+            if port.phase=="dusk" and msg.get("voyage")==port.revision:
+                port.drift[player["id"]]=(clamp(num(msg.get("x")),-1,1),clamp(num(msg.get("y")),-1,1))
+            return
         if kind=="harbor":
             if room["phase"]=="play":
                 port.interact(player,msg,port.clock(now))

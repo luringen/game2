@@ -311,7 +311,7 @@ class Combat(unittest.TestCase):
         self.assertNotIn("windup",p)
         self.assertGreater(p["cd"]["s"],sim.now)
 
-    def test_perfect_dodge_requires_actual_overlap_and_refunds_once(self):
+    def test_perfect_dodge_preserves_full_ten_second_cooldown(self):
         self.play()
         sim,p,v=self.sim,self.a,self.b
         x,y=harbor.CENTER
@@ -326,7 +326,7 @@ class Combat(unittest.TestCase):
             sim.advance(shot,.14)
             if angle:self.assertEqual(v["dashes"][0],end)
         self.assertEqual(v["hp"],hp)
-        self.assertEqual(v["dashes"][0],end-combat.TEMPO["dodgeRefund"])
+        self.assertEqual(v["dashes"][0],self.now+10)
 
     def test_bot_reacts_to_visible_aim_with_real_dodge(self):
         self.play()

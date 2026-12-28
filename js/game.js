@@ -82,7 +82,7 @@ function pitContact(x,y,r,actor){
 }
 const respawnDelay = mode => mode === "harbor" || mode === "trial" ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
-const dashSpeed = f => !f.hero && f.level>=5 ? 815 : 740;
+const dashSpeed = f => f.hero ? movement.bot.dodge : f.level>=5 ? 815 : 740;
 const DODGE_TIME = 0.17;
 function dashDistance(f,dt){
   // Integrate a front-loaded speed curve. Its area is exactly the original dash.
@@ -580,6 +580,23 @@ export class Game {
     }
 
     if(this.frozen||this.port?.locked||this.loading){
+      if(this.port?.phase==="dusk"){
+        const {keys,touch}=this.input;
+        const blocked=this.consoleOpen||this.chatOpen||this.menuOpen;
+        const x=blocked?0:(touch?.x||0)+keys.has("KeyD")-keys.has("KeyA");
+        const y=blocked?0:(touch?.y||0)+keys.has("KeyS")-keys.has("KeyW");
+        if(this.time>=(this.nextDrift||0)){
+          this.net?.send({t:"drift",voyage:this.port.revision,x,y});
+          this.nextDrift=this.time+movement.tick;
+        }
+        const blend=1-Math.exp(-movement.player.remoteFollow*dt);
+        for(const f of this.fighters){
+          f.x+=(f.tx-f.x)*blend;
+          f.y+=(f.ty-f.y)*blend;
+          f.angle=lerpAngle(f.angle,f.ta,blend);
+          animateCrew(f,dt,this.time,this.combatZoom);
+        }
+      }
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
           p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -884,7 +901,7 @@ export class Game {
       return;
     }
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
-    if(dash&&!f.spaceLock)f.dashIntent=this.time+.11;
+    if(dash&&!f.spaceLock&&this.port?.phase!=="gate")f.dashIntent=this.time+.11;
     if(hook&&!f.hookLock){
       // Recasts use a fresh press and the cursor at that instant. Never
       // queue an early press to teleport when the initial half-second ends.
@@ -982,7 +999,7 @@ export class Game {
     }
     f.dodgeT = DODGE_TIME;
     if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",a:f.angle});
-    if (this.place !== "hub") {
+    if (f.hero || this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {
         f.dodgeCdMax = this.chase ? .78 : (f.hero?.dashMax??DODGE_CD);
@@ -2157,7 +2174,9 @@ export class Game {
         }
         f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
       }
-      if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){
+      if(msg.match?.port?.phase==="dusk"){
+        f.tx=p.x;f.ty=p.y;f.ta=p.a;
+      }else if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented)){
         if(p.hero?.disoriented)sampleRemote(f,p,this.time,!f.hero?.disoriented);
         else{
           f.segment=null;

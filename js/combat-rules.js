@@ -7,7 +7,7 @@ export const combat = {
   "order":{"jarl":"qersa","wick":"eqras","rift":"esaqr","rogue":"qaser","king":"qaesr","ember":"eqrsa"},
   "tempo":{"grace":1.25,"pressure":0.32,"recharge":0.075,"overflow":0.46,"focusWindow":1.25,
     "focusScale":0.58,"arena":1.15,"wind":0.20,"recovery":{"a":0.14,"s":0.38,"q":0.31,"e":0.30,"r":0.40},
-    "dodge":7,"dodgeRefund":1.5,"chainWindow":3,"flight":1.35,"gold":1.05,
+    "dodge":10,"chainWindow":3,"flight":1.35,"gold":1.05,
     "exitSpeed":0.8,"exitSlow":1.5,"shockSlow":0.75,"aura":3,"potion":30,"potionDelay":20,"buffer":0.24},
   "m2HealthPercent":[25,26,27,28],
   "profiles":{

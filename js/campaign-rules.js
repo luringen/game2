@@ -1,7 +1,7 @@
 // Also read by heroes.py. Keep this object valid JSON. Times in seconds.
 // Period is measured from the start of one windup to the next.
 export const campaign = {
-  "levels": [0,85,178,279,388,505,630,763,904,1053,1210,1375,1548,1729,1918],
+  "levels": [0,170,356,558,776,1010,1260,1526,1808,2106,2420,2750,3096,3458,3836],
   "damagePerLevel": 0.009,
   "respawns":{"small":90,"elite":110,"boss":130},
   "recovery":{"combat":4,"pvpScale":0.2,"window":2,"budget":0.22,"pvpBudget":0.04},
@@ -12,8 +12,9 @@ export const campaign = {
   "satchel": {"fullGold":1000, "moveFactor":0.8},
   "rift": {
     "goal":10000, "gate":20, "respawn":3, "killGold":140, "mobGoldScale":8,
-    "huntWarning":30, "huntInterval":75, "huntRadius":169, "huntHold":8, "huntGold":1000,
-    "awakening":120, "lift":5, "extract":4, "fade":2, "rise":4, "speech":10,
+    "huntWarning":30, "huntInterval":600, "huntRadius":169, "huntHold":8, "huntGold":1000,
+    "awakening":300, "dusk":3, "lift":2.2, "extract":0.65, "linger":3,
+    "fade":1, "rise":1, "speech":2.65,
     "scatter":1.1, "battle":60, "last":30, "sudden":12, "prize":6,
     "bonus":2000, "return":4, "protection":2.5, "loadTimeout":120
   },

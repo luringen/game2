@@ -1,4 +1,4 @@
-export const heroProtocol=46;
+export const heroProtocol=47;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}
@@ -52,7 +52,7 @@ export function connectGame(game,{look,special}){
       if(msg.t==="welcome"){
         if(msg.heroProtocol!==heroProtocol){reject(Error(versionError));socket.close();return}
         token=msg.resume;
-        game.beginOnline(msg,net);resolve(net);
+        game.beginOnline(msg,net);game.flushConsole?.();resolve(net);
       }else if(msg.t==="no_resume")socket.close();
       else if(msg.t==="error")reject(Error(msg.msg));
       else{

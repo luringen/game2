@@ -16,21 +16,21 @@ function snap(wallet,xp,level,f=player){
   syncHero(g,f,{look:"wick",level,hero:{harbor:true,cap:112,dash:[],wallet,xp}},"play");
   f.level=level;f.powerups=wallet;
 }
-snap(8,68,1); // Join a fight in progress.
-snap(7,28,1,rival);snap(24,60,2,rival);
+snap(8,136,1); // Join a fight in progress.
+snap(7,28,1,rival);snap(24,170,2,rival);
 assert.deepEqual(heard,[]);
 const reward={id:1,kind:"bounty",x:20,y:10,target:"crew",spawn:0,xp:10,gold:5};
 heroEvent(g,reward);heroEvent(g,reward);
 assert.equal(player.lootFlights.length,1);
 assert.deepEqual(heard,["fallen"]);
-snap(13,106,2);snap(13,106,2);
+snap(13,191,2);snap(13,191,2);
 assert.deepEqual(heard,["fallen","gold","level"]);
 assert.equal(xpFill(player,1),.8);
 assert(Math.abs(xpFill(player,1.5)-21/(campaign.levels[2]-campaign.levels[1]))<1e-6);
 assert.equal(bagDisplay(player,1).value,8);
 assert(bagDisplay(player,1.1).pulse>0);
 assert.equal(bagDisplay(player,1.5).value,13);
-snap(0,106,2); // Bank, no new gold sound.
+snap(0,191,2); // Bank, no new gold sound.
 assert.deepEqual(bagDisplay(player,1.1),{value:0,pulse:0});
 assert.equal(heard.length,3);
 const event={kind:"impact",slot:"a",x:40,y:8,id:1,target:"crew",n:9,hp:31,a:0};
@@ -106,10 +106,10 @@ function treasure(state){
 treasure({});
 assert.deepEqual(notes,[]);
 treasure({huntIn:30});
-assert.match(labels.at(-1),/CENTER.*30s/);
+assert.match(labels.at(-1),/Treasure chest in 30 seconds/);
 treasure({huntIn:29.25});
 treasure({huntIn:1});
-assert.match(labels.at(-1),/CENTER.*1s/);
+assert.match(labels.at(-1),/Treasure chest in 1 second$/);
 treasure({hunt:0});
 assert.ok(labels.some(label=>label.includes("TREASURE HUNT")));
 assert.equal(notes.length,1);

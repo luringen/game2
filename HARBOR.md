@@ -1,27 +1,43 @@
 # Campaign – Pacific Rift
 
-Välj Campaign i lobbyn. Varje match har fyra deltagare. Lediga platser fylls med botar. Vid ett kort nätavbrott tar en bot över spelarens plats medan klienten försöker återansluta i upp till 20 sekunder. Den som lämnar frivilligt med **L** återvänder till lobbyn och lämnar sin plats till en bot.
+Välj Campaign i lobbyn. Som standard fylls lediga platser med botar så att ni blir fyra. Vid ett kort nätavbrott styr en bot spelarens karaktär medan klienten försöker återansluta i upp till 20 sekunder. Tryck **L** för att återvända till lobbyn.
 
 ## På ön
 
 - Laddskärmen visar de fyra hörnbaserna. Servern inväntar varje klients bekräftelse på att laddningen är klar. Om laddningen tar mer än 120 sekunder avbryts starten.
-- Under de första 20 sekunderna kan du röra dig i basen. Matchklockan börjar när spjuten sänks.
+- Under de första 20 sekunderna kan du röra dig i basen. Matchklockan högst upp i mitten börjar gå när spjuten sänks. Den visar aktiv tid på ön och står stilla under demonfasen.
+- Alla börjar på nivå 1 med M1 och M2. På nivå 2 får du Q, på nivå 3 E, på nivå 4 Shift och på nivå 5 R. Space är tillgänglig från start och har tio sekunders nedkylning.
 - Säkra **10 000 guld** före de andra. Klicka på din egen kista eller tryck **F** i närheten. En diamant är värd 25 guld. Håll **M** för att se kartan.
-- Besegra monster och andra pirater. Ett monster på någon annans mark ger 50 procent extra guld. Du får 120 guld för varje motståndare du besegrar på ön.
-- Vid död tappar du innehållet i ryggsäcken och återuppstår i basen efter fem sekunder. Pengar på banken är säkra. Klicka på tappade skatter i närheten för att ta dem.
+- Besegra monster och andra pirater. Ett monster på någon annans mark ger 20 procent extra guld. Du får 140 guld för att besegra en annan spelare på ön, med 35 sekunders spärr för samma motståndare.
+- Vid död tappar du ädelstenarna och 45 procent av guldet i ryggsäcken. Du återuppstår i basen efter tre sekunder. Pengar på banken är säkra. Klicka på tappade skatter i närheten för att ta dem.
 - Ryggsäcken når sin största storlek vid 1 000 guld. Över den gränsen rör du dig 20 procent långsammare.
-- Efter 75 sekunder dyker en kista upp i mitten. Stanna i cirkeln i åtta sekunder i sträck. Den första som lyckas får 1 000 guld i ryggsäcken. Nästa kista dyker upp 75 sekunder efter att föregående öppnats.
+- Vid **09:30** syns och hörs en varning. Vid **10:00** dyker kistan upp i mitten. Stanna i cirkeln i åtta sekunder i sträck. Den första som lyckas får 1 000 guld i ryggsäcken. En ny kista dyker upp tio spelminuter efter att föregående öppnats.
 
 ## The Demon’s Trial
 
 Välj **The Demon’s Trial** i lobbyns **Start Game** för en fristående match. Lediga platser fylls med botar. Efter laddningen samlas spelarna direkt i arenan. Striden följer steg 1–3 nedan. Vinnaren utses till Demon’s Champion och matchen avslutas med resultat och återgång till lobbyn. Guld och steg 4 gäller bara i Campaign.
 
-Två minuter efter att baserna öppnats pausas ön en gång. Alla fyra börjar på nivå 15 i en separat demonarena med varsin startplats i hörnen. Sex vinklade murar och fyra runpelare ger skydd. Det står två gröna hälsodrycker på vardera sidan. Gå över en dryck för att läka upp till 45 HP. Vid full hälsa ligger drycken kvar. Den som tar en dryck förbrukar den för alla i 15 sekunder.
+I Campaign pausas ön vid **05:00**. Efter blixten bromsas rörelsen till stillastående under tre sekunder. Pentagrammet växer fram under 2,2 sekunder och drar ner piraten på 0,65 sekunder. Kameran stannar kvar i tre sekunder. Övergången till arenan tar två sekunder. Domaren ger en kort uppmaning och skickar iväg spelarna till varsitt hörn.
+
+I arenan börjar alla på nivå 15. Sex vinklade murar och fyra runpelare ger skydd. Det står två gröna hälsodrycker på vardera sidan. Gå över en dryck för att läka upp till 30 HP. Vid full hälsa ligger drycken kvar. Den som tar en dryck förbrukar den för alla i 20 sekunder.
 
 1. De första 60 sekunderna återuppstår döda spelare på avstånd från motståndarna.
 2. Under 30 sekunders Final Stand får utslagna spelare följa de överlevande. Den sista överlevande vinner direkt.
 3. Finns flera kvar tar de ökande skada under högst tolv sekunders Sudden Death. Vid tidsgränsen avgör kvarvarande hälsa. Vid lika hälsa eller samtidiga elimineringar avgör utdelad skada, sedan antal dödade och slutligen en förlottad ordning.
 4. Alla återvänder till sina platser och får tillbaka sina värden från ön. Vinnaren får 2 000 guld i ryggsäcken när spelet återupptas. Återkomstskyddet varar i 2,5 sekunder.
+
+## Lokal testkonsol
+
+Starta med `python -B server.py --local` och tryck **§** eller tangenten till vänster om 1. Skriv ett kommando och tryck Enter. Esc stänger konsolen. Servern avvisar konsolkommandon i publika matcher.
+
+| Kommando | Effekt |
+| --- | --- |
+| `bot0`, `bot1`, `bot2`, `bot3` | Välj antal botar redan i startmenyn, i lobbyn eller direkt i matchen. Inställningen följer med till nästa match. Mänskliga spelare har förtur till de fyra platserna. |
+| `god` | Slå på eller av odödlighet för din egen pirat. Du kan också förbereda den i startmenyn. |
+| `demon` | Starta hela demonförloppet på Campaign-ön direkt. Kommandot ersätter den automatiska starten och kan upprepas när du är tillbaka på ön. |
+| `chest` | Starta en ny 30-sekundersnedräkning för kistan på Campaign-ön. Den ersätter den pågående skattjakten. |
+
+Om du använder `demon` eller `chest` under förberedelserna öppnas grindarna direkt.
 
 ## Utveckling
 

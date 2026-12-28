@@ -801,7 +801,7 @@ class Arena:
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if p["dashes"] or now<p["dash_end"]:return
-            if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
+            p["dashes"].append(now+dash_cd(p["level"],p["look"]))
             if key=="rift":self.cancel_hammer(p)
             p.update(dash_end=now+.17,dodge=True)
             return
@@ -1224,7 +1224,7 @@ class Arena:
         candidates=self.targets(p,include_dodge=True)
         if "guided" in b:
             # Steer only this bolt. Keep the normal swept collision, cover,
-            # dodge refund and shield checks, without hitting bystanders.
+            # dodge and shield checks, without hitting bystanders.
             target,life=b["guided"]
             if (target.get("life")!=life or target.get("hidden",0)>self.now
                     or not any(v is target for v in candidates)):return False
@@ -1318,7 +1318,6 @@ class Arena:
                 for contact,v in dodged:
                     if contact>=first:continue
                     v["evaded_at"]=v["dash_end"]
-                    v["dashes"][-1]=max(self.now,v["dashes"][-1]-TEMPO["dodgeRefund"])
                     self.emit("evade",id=v["id"],x=v["x"],y=v["y"])
                 if "guided" in b:return False
             u=end

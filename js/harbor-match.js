@@ -51,7 +51,8 @@ export function portSync(g,p){
   if(!p){g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
   p.received=performance.now();
   if(p.phase!==prev?.phase){
-    g.input.clear();g.harborHint=null;
+    if(p.phase!=="dusk")g.input.clear();
+    g.harborHint=null;
     if(p.stage&&!prev?.stage&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
     if(g.portBlocks){
       g.blocks=g.baseBlocks=g.portBlocks[p.stage];
@@ -174,18 +175,40 @@ export function liftPirate(c,g,f){
     c.translate((x-f.x)*(1-ease(k)),(y-f.y)*(1-ease(k))-Math.sin(Math.PI*k)*142);
   }
   if(p.phase==="fade")return true;
-  if(!["lift","extract","muster","return"].includes(p.phase))return false;
-  const lift=p.phase==="lift",sink=p.phase==="extract";
-  const depth=lift?0:sink?ease(k):ease(1-k);
-  const a=lift?ease(k):sink?1-ease(k*2):0;
-  ward(c,f.x,f.y+32,t,106,lift?"#5027bf":"#186dff",lift?.63*ease(k):sink?1:1-ease((k-.76)*4.2));
-  if(depth>.995)return true;
-  if(!lift){
+  if(["lift","extract","linger"].includes(p.phase)){
+    const charge=p.phase==="lift",sink=p.phase==="extract",empty=p.phase==="linger";
+    const strength=charge?ease(4*k):empty?1-ease(k*1.35):1;
+    const r=charge?125*(.52+.48*ease(4*k)) : sink?125-42*ease(k):83-55*ease(k);
+    const spin=g.calm?0:t+(sink?k*k:0);
+    if(strength>0){
+      ward(c,f.x,f.y+32,spin,r,"#b61750",strength);
+      // A widening rift beneath the star draws a spiral of embers into its core.
+      c.save();c.translate(f.x,f.y+32);c.scale(1,.65);c.globalAlpha=strength;
+      const core=charge?ease(k)*.29:sink?.29+.33*ease(k):.62*(1-ease(k*2));
+      oval(c,0,0,r*core,r*core,"#06020e");
+      c.globalCompositeOperation="lighter";
+      const speed=g.calm?0:t*.61+(sink?k*k*.84:empty?.84:0);
+      for(let i=0;i<35;i++){
+        const u=(speed+i*.618)%1,theta=i*tau/5+u*2.7;
+        c.save();c.rotate(theta);c.globalAlpha=strength*Math.sin(Math.PI*u);
+        c.strokeStyle=i%3?"#ff4652":"#ffc080";c.lineWidth=i%3?1.6:2.4;
+        const x=r*(1.46-u*1.41);
+        c.beginPath();c.moveTo(x,0);c.lineTo(x+7,-x*(sink?.27:.1));c.stroke();
+        c.restore();
+      }
+      c.restore();
+    }
+    f.trialDepth=empty?1:sink?ease(k):0;
+    if(f.trialDepth>.995)return true;
+  }else if(p.phase==="muster"||p.phase==="return"){
+    f.trialDepth=ease(1-k);
+    ward(c,f.x,f.y+32,t,106,"#186dff",1-ease((k-.76)*4.2));
+    if(f.trialDepth>.995)return true;
+  }else return false;
+  // Cut the character and satchel at ground level during extraction and arrival.
+  if(f.trialDepth>0){
     c.beginPath();c.rect(f.x-260,f.y-390,520,426);c.clip();
   }
-  // Dreadbeard’s dive shader cuts the skinned mesh and satchel at ground level.
-  f.trialDepth=depth;
-  c.translate(0,-a*(67+Math.sin(t*3)*6));
 }
 
 // A hand-painted apparition over a world-space summoning circle.
@@ -294,7 +317,7 @@ function gate(c,g,[a,b]){
   }
   for(let i=0;i<=n;i++){
     c.save();c.translate(mix(a[0],b[0],i/n),mix(a[1],b[1],i/n));
-    oval(c,0,4,22,10,"#07070ec0");
+    c.globalAlpha=1-fall;oval(c,0,4,22,10,"#07070ec0");c.globalAlpha=1;
     if(age>0){
       c.globalAlpha=1-ease(age/1.2);
       flare(c,Math.sin(i)*age*32,-age*52,26+age*28,"#b48761");
@@ -353,7 +376,7 @@ export function portObjects(c,g,view,halfW,halfH){
   c.save();
   const k=progress(p);
   if(p.locked&&p.phase!=="victory"){
-    const fade=p.phase==="lift"?ease(k):p.phase==="return"||p.phase==="scatter"?1-ease(k):1;
+    const fade=p.phase==="dusk"?.38+.62*ease(k*1.9):p.phase==="return"||p.phase==="scatter"?1-ease(k):1;
     c.fillStyle="rgba(2,3,19,"+(.42*fade)+")";
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
@@ -419,19 +442,21 @@ export function portObjects(c,g,view,halfW,halfH){
   c.restore();
 }
 
-function tempest(c,w,h,t,strength,calm){
+function tempest(c,w,h,t,age,calm){
+  const strength=.48+.52*ease(age*1.5);
   c.save();c.globalAlpha=strength;
-  const shade=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.66);
-  shade.addColorStop(0,"#00021800");shade.addColorStop(1,"#010721ed");
+  const shade=c.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.min(w,h)*.69);
+  shade.addColorStop(0,"#08021900");shade.addColorStop(.24,"#08021a29");
+  shade.addColorStop(.56,"#040314ca");shade.addColorStop(1,"#01020afc");
   c.fillStyle=shade;c.fillRect(0,0,w,h);
-  c.globalAlpha*=.28;
+  c.globalAlpha*=.095;
   for(let i=0;i<14;i++){
     const u=(i*.382+t*.076)%1;
     flare(c,(u*1.6-.3)*w,(.48+.5*Math.sin(i*2))*h,w*.31,"#47497c");
   }
   if(!calm){
-    const bolt=Math.floor(t*.86),flash=Math.max(0,1-(t*.86-bolt)*6);
-    c.globalAlpha=strength*flash*.6;
+    const bolt=age<.34?1:2,flash=Math.max(0,1-(bolt===1?age:age-.34)*4.7);
+    c.globalAlpha=flash*.82;
     if(flash>0){
       c.fillStyle="#a6cfff50";c.fillRect(0,0,w,h);
       c.beginPath();const start=w*(.5+.4*Math.sin(bolt*52));
@@ -439,7 +464,7 @@ function tempest(c,w,h,t,strength,calm){
       for(let j=1;j<=18;j++)c.lineTo(start+Math.sin(j*21+bolt)*23-j*4,h*.032*j);
       c.strokeStyle="#b4eaff";c.shadowColor="#036bff";c.lineWidth=3;c.shadowBlur=15;c.stroke();
     }
-    c.shadowBlur=0;c.globalAlpha=.46*strength;c.fillStyle="#95abff";
+    c.shadowBlur=0;c.globalAlpha=.34*strength;c.fillStyle="#95abff";
     for(let i=0;i<84;i++)c.fillRect(((i*.618+t*.44)%1)*w,((i*.371+t*.175)%1)*h,7,1);
   }
   c.restore();
@@ -462,27 +487,26 @@ export function phaseHud(c,h,w,height){
     const rune=!f.down?nearPortal(world,f):-1;
     if(p.huntIn!=null){
       const left=Math.max(1,Math.ceil(p.huntIn-(performance.now()-p.received)/1000));
-      hint("TREASURE AT CENTER    ◆    "+left+"s",left<=5?gold:ice,38,16);
+      hint("Treasure chest in "+left+(left===1?" second":" seconds"),left<=5?gold:ice,68,16);
     }else if(p.hunt!=null){
-      hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,38,16);
+      hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,68,16);
       if(home.progress>0){
         const span=Math.min(300,w*.52);
         plate(c,mid-span/2,height*.65,span,21);
         c.fillStyle="#ecae38";c.fillRect(mid-span/2+3,height*.65+3,(span-6)*home.progress,15);
         label(c,"Hold the circle   ·   "+Math.ceil((1-home.progress)*campaign.rift.huntHold)+"s",mid,height*.65+10,15,"#fff");
-      }else if(p.hunt<5)hint("A treasure has appeared at the center!",ice,85,16);
-    }else if(p.taken)hint((find(p.taken)?.name||"Pirate")+" claimed the treasure!",gold,40);
-    if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,83);
-    else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,85);
+      }else if(p.hunt<5)hint("A treasure has appeared at the center!",ice,114,16);
+    }else if(p.taken)hint((find(p.taken)?.name||"Pirate")+" claimed the treasure!",gold,68);
+    const at=p.hunt!=null&&p.hunt<5?159:p.huntIn!=null||p.hunt!=null||p.taken?115:70;
+    if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,at);
+    else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,at);
     else if(!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)
-      hint(f.powerups||home.gems?"F    Bank "+(f.powerups+home.gems*rules.gem)+" gold":"Your treasure is secure",ice,84);
-  }else if(["lift","extract","fade"].includes(phase)){
-    tempest(c,w,height,h.time,phase==="lift"?ease(k*2):1,h.calm);
-    hint(phase==="lift"?"THE  AWAKENING":"DEMONIC  EXTRACTION","#a8ccff",height*.13,23);
+      hint(f.powerups||home.gems?"F    Bank "+(f.powerups+home.gems*rules.gem)+" gold":"Your treasure is secure",ice,at);
+  }else if(["dusk","lift","extract","linger","fade"].includes(phase)){
+    tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm);
+    if(phase==="dusk")hint("THE  AWAKENING","#a8ccff",height*.13,23);
   }else if(phase==="speech"){
-    const lines=["Greed has brought you here.","Four souls, bound by their lust for treasure.",
-      "Fight for my amusement, mortals.","Only one shall claim my fortune!"];
-    hint(lines[k<.2?0:k<.49?1:k<.74?2:3],"#ffe4b9",height*.85,20);
+    hint("Fight for my amusement, mortals!","#ffe4b9",height*.85,20);
     label(c,"T H E    A B Y S S A L    J U D G E",mid,height*.85-42,16,"#ff9354");
   }else if(phase==="prize"||phase==="homefade"||phase==="victory"){
     const row=find(p.winner||p.champion);

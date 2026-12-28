@@ -354,7 +354,7 @@ MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
 DECK_PHASES={"muster","speech","scatter","battle","last","sudden","prize","homefade"}
 OPEN_PHASES={"islands","battle","last","sudden"}
 # These fields belong to the connection, even across a temporary arena body.
-IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","id","name","look","resume","absent")
+IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","id","name","look","resume","absent","god")
 
 
 def layout(standalone=False):
@@ -381,6 +381,7 @@ class Harbor:
         self.saved={}
         self.hunt={}
         self.hunt_start=None
+        self.hunt_serial=0
         self.taken=None
         self.next_hunt=RULES["huntInterval"]
         self.winner=None
@@ -644,7 +645,15 @@ class Harbor:
         self.hunt_start=None
         self.next_hunt=elapsed+RULES["huntInterval"]
 
+    def warn_chest(self,real):
+        elapsed=self.clock(real)-self.start
+        self.hunt.clear()
+        self.taken=self.hunt_start=None
+        self.hunt_serial+=1
+        self.next_hunt=elapsed+RULES["huntWarning"]
+
     def lift(self,real):
+        self.champion=None
         self.tried=True
         self.frozen_at=real
         self.island=self.room["battle"]
@@ -654,12 +663,34 @@ class Harbor:
         # can survive a dimension change. Preserve the island simulation itself.
         boosts={pid:p["quick_until"] for pid,p in self.players.items()}
         self.island.break_travel()
-        self.transfer("lift",real)
+        self.transfer("dusk",real)
+        self.drift={}
+        self.drift_at=real
         for pid,p in self.players.items():
+            if p.get("bot") and self.clock(real)-p.get("stepped",-1)<.15:
+                self.drift[pid]=(cos(p["heading"]),sin(p["heading"]))
             self.ashore[pid]=p["x"],p["y"]
             p["quick_until"]=boosts[pid]
             self.saved[pid]={k:v for k,v in p.items() if k not in IDENTITY}
             p.update(alive=True,hp=max(1,p["hp"]),respawn_at=0)
+
+    def drift_step(self,real):
+        # Integrate the deceleration on the real clock while the island is paused.
+        # Only directions come from the client. Never accept a teleport during the cut.
+        t0=max(0,self.until-self.drift_at)
+        t1=max(0,self.until-real)
+        self.drift_at=real
+        stride=self.island.api.PLAYER["speed"]*.58*(t0**3-t1**3)/(3*self.duration**2)
+        for pid,p in self.players.items():
+            if not self.saved[pid]["alive"]:continue
+            dx,dy=self.drift.get(pid,(0,0))
+            if not (dx or dy):continue
+            length=stride/max(1,hypot(dx,dy))
+            origin=(p["x"],p["y"])
+            dest=self.nav.slide(origin,(p["x"]+dx*length,p["y"]+dy*length))
+            p.update(x=dest[0],y=dest[1],a=atan2(dy,dx))
+            self.ashore[pid]=dest
+            self.saved[pid].update(x=dest[0],y=dest[1],a=p["a"])
 
     def summon(self,real):
         self.transfer("muster",real)
@@ -681,9 +712,37 @@ class Harbor:
         self.room["battle"]=heroes.Arena(api,self.room)
         self.equip_trial()
 
+    def add_bot(self,p):
+        # A late arrival needs a real island body as well as a Trial body.
+        occupied={q["port"] for q in self.players.values() if q is not p}
+        i=next(i for i in range(len(PORTS)) if i not in occupied)
+        p.update(port=i,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0)
+        self.move(p,PORTS[i])
+        heroes.reset(p)
+        if self.frozen_at is not None:
+            self.saved[p["id"]]={k:v for k,v in p.items() if k not in IDENTITY}
+            self.ashore[p["id"]]=PORTS[i]
+        if self.boarded:
+            p["life"]+=1
+            self.move(p,MUSTER[i] if self.phase in ("loading","muster","speech") else self.spawn(p))
+            heroes.combat.reset(p)
+            self.equip_challenger(p)
+            if self.phase in ("last","sudden"):
+                self.contenders.append(p["id"])
+                self.tie[p["id"]]=max(self.tie.values(),default=-1)+1
+
+    def remove_bot(self,pid):
+        for group in (self.saved,self.ashore,self.hunt,getattr(self,"drift",{}),getattr(self,"tie",{})):
+            group.pop(pid,None)
+        if pid in getattr(self,"contenders",()):self.contenders.remove(pid)
+        if self.champion==pid:self.champion=None
+        if self.taken and self.taken[0]==pid:self.taken=None
+
     def equip_trial(self):
-        for p in self.players.values():
-            p.update(level=15,peak=15,xp=heroes.CAMPAIGN["levels"][-1],safe=0,
+        for p in self.players.values():self.equip_challenger(p)
+
+    def equip_challenger(self,p):
+        p.update(level=15,peak=15,xp=heroes.CAMPAIGN["levels"][-1],safe=0,
                      a=atan2(cy-p["y"],cx-p["x"]))
 
     def restore(self,real):
@@ -728,6 +787,7 @@ class Harbor:
             if real>=self.next_curse:
                 self.next_curse=real+1
                 for p in living:
+                    if p.get("god"):continue
                     p["hp"]=max(0,p["hp"]-6-3*int(real-self.sudden_at))
                     if not p["hp"]:self.room["battle"].api.kill_player(self.room,p,None)
                 living=[p for p in living if p["alive"]]
@@ -766,10 +826,13 @@ class Harbor:
                 self.set_phase("sudden",self.until,RULES["sudden"])
             self.settle(real)
             return
+        if self.phase=="dusk":self.drift_step(real)
         if real<self.until:return
         at=self.until
-        if self.phase=="lift":self.transfer("extract",at)
-        elif self.phase=="extract":self.transfer("fade",at)
+        if self.phase=="dusk":self.transfer("lift",at)
+        elif self.phase=="lift":self.transfer("extract",at)
+        elif self.phase=="extract":self.transfer("linger",at)
+        elif self.phase=="linger":self.transfer("fade",at)
         elif self.phase=="fade":self.summon(at)
         elif self.phase=="muster":self.transfer("speech",at)
         elif self.phase=="speech":
@@ -796,11 +859,11 @@ class Harbor:
 
     def snapshot(self,real):
         now=self.clock(real)
-        elapsed=max(0,(self.frozen_at or real)-self.paused-(self.start or real))
+        elapsed=0 if self.start is None else max(0,(self.frozen_at if self.frozen_at is not None else real)-self.paused-self.start)
         hunting=self.hunt_start is not None and self.phase=="islands"
         remaining=self.next_hunt-elapsed
         warning=self.phase=="islands" and not hunting and 0<remaining<=RULES["huntWarning"]
-        return dict(huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
+        return dict(huntSerial=self.hunt_serial,huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
                     left=round(max(0,self.until-real),3),duration=self.duration,elapsed=round(elapsed,2),
                     locked=self.locked and self.phase!="gate",champion=self.champion,winner=self.winner,
                     hunt=round(now-self.hunt_start,2) if hunting else None,

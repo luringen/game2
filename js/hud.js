@@ -216,7 +216,7 @@ export function abilities(h){
       fill:0,desc:"Unlock at Lv "+combat.shiftLevel+" · "+move[1]});
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
-  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Dodge a shot to recover 1.5s.",rank:1,max:state?.dashMax??combat.tempo.dodge,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||combat.tempo.dodge):0)});
+  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Recharge in "+combat.tempo.dodge+"s.",rank:1,max:state?.dashMax??combat.tempo.dodge,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||combat.tempo.dodge):0)});
   if(combat.kits[f.look.key]&&!scope){
     for(const [i,slot] of slots.entries()){
       detail(list[i],f.look.key,slot,f);
@@ -452,9 +452,15 @@ function header(c,h,w){
     return;
   }
   const mid=w/2,seconds=Math.max(0,Math.ceil(h.remaining||0));
-  if(!h.port){
-    const mode=h.overtime?"OT":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
-    plaque(c,mid-42,10,84,29);label(c,mode,mid,25,18,seconds<=10?hot:gold);
+  if(h.port?.phase!=="gate"){
+    const p=h.port;
+    const running=p&&(p.phase==="islands"||p.standalone);
+    const sinceSync=running?Math.min(.25,Math.max(0,(performance.now()-p.received)/1000)):0;
+    const time=p?Math.floor((p.elapsed||0)+(sinceSync||0)):seconds;
+    const display=h.overtime?"OT":String(Math.floor(time/60)).padStart(2,"0")+":"+String(time%60).padStart(2,"0");
+    plaque(c,mid-49,9,98,31);
+    label(c,"◆",mid-37,25,9,mint);label(c,"◆",mid+37,25,9,mint);
+    label(c,display,mid,25,18,!p&&seconds<=10?hot:gold);
   }
   if(!h.lounge&&h.mode==="dm"&&h.phase==="play"&&!h.chest&&!h.player.drain){
     const chapter=chapters[Math.min(3,Math.max(0,Math.floor((300-seconds)/75)))];
