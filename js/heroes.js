@@ -246,7 +246,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(!prioritise&&(tap||(firing&&!h.scope&&ready&&g.time>=(f.primaryRetry??0)))){
+  if(!prioritise&&(tap||(firing&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -319,8 +319,37 @@ function rogueSound(f,m){
   }
 }
 
+function combatCue(g,f,m){
+  if(!f)return;
+  if(m.kind==="telegraph"){
+    f.aimLine={...m,at:g.time};
+    if(f.isPlayer)sfx.brush(.12,600,2400,.08);
+    return;
+  }
+  if(m.kind==="interrupt")f.aimLine=null;
+  if(!f.isPlayer)return;
+  const chain=combat.profiles[m.look]?.chain;
+  const trigger=chain?.[1]==="s"?"M2":chain?.[1]?.toUpperCase();
+  const cues={
+    prime:["◆  "+trigger,"#f9d79c"],finish:[chain?.[3],"#ffd275"],
+    interrupt:["INTERRUPTED","#ffad86"],evade:["PERFECT DODGE","#71fff2"],
+    bank:["BANK  +"+m.gold,"#ffdf89"]
+  };
+  const [text,color]=cues[m.kind];
+  const local=m.kind==="bank"||m.kind==="evade"||m.kind==="interrupt";
+  const x=local?f.x:m.x,y=local?f.y:m.y;
+  g.floaters.push({x,y:y-72,vy:-32,text,life:.87,max:.87,color,size:16});
+  if(m.kind==="prime")return;
+  if(m.kind==="bank")sfx.feedback("gold");
+  else if(m.kind==="finish")sfx.feedback("critical");
+  else if(m.kind==="evade")sfx.chime([790,1185]);
+  else sfx.thump(175,80,.11,.08);
+  if(!g.calm)g.spark(x,y,color,9);
+}
+
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
+  if(["telegraph","prime","finish","interrupt","evade","bank"].includes(m.kind))return combatCue(g,f,m);
   if(m.kind?.startsWith("veil")){
     if(f?.isPlayer)rogueSound(f,m);
     return veilEvent(g,f,m);

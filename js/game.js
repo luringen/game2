@@ -1433,7 +1433,7 @@ export class Game {
       color: soaked > 0 && hpHit <= 0 ? "#2f6fbf" : knife ? "#f2f6fb" : "#8a2e22",
       size: knife ? 18 : 16,
     });
-    if (victim.isPlayer && hpHit > 0) this.vignette = Math.min(1, this.vignette + 0.62);
+    if (victim.isPlayer && hpHit > 0) this.vignette = Math.min(1, this.vignette + (victim.hero?Math.min(.48,.04+hpHit*.025):.62));
     if (victim.hp > 0) return;
     this.fallFX(victim);
     this.clearKit(victim);
@@ -2525,6 +2525,14 @@ export class Game {
       if(killer?.isPlayer){
         this.hitUntil=this.time+.16;
         this.finisher=msg.hp<=0;
+        if(killer.hero&&this.finisher){
+          const text=msg.combo>1?msg.combo+" × TAKEDOWN":killer.hp<=killer.maxHp*.1?"LAST BREATH":"TAKEDOWN";
+          this.floaters.push({x:killer.x,y:killer.y-90,vy:-24,text,life:1,max:1,color:"#ffd98d",size:18});
+          sfx.feedback("critical");
+        }else if(killer.hero&&msg.source&&this.time>=(killer.impactSoundAt||0)){
+          killer.impactSoundAt=this.time+.16;
+          sfx.feedback(msg.source==="sniper"?"heavy":"hit",.65);
+        }
       }
     }
     if(msg.attacker){
@@ -2552,13 +2560,24 @@ export class Game {
         color: blocked ? "#2f6fbf" : msg.knife ? "#f2f6fb" : "#8a2e22",
         size: msg.knife ? 18 : 16,
       });
-      if (victim.isPlayer && !blocked) this.vignette = Math.min(1, this.vignette + 0.62);
+      if (victim.isPlayer && !blocked) this.vignette = Math.min(1, this.vignette + (victim.hero?Math.min(.48,.04+dealt*.025):.62));
     }
     if (typeof msg.shield === "number") victim.shield = msg.shield;
     victim.hp = Math.max(0, msg.hp);
     if (msg.hp <= 0) {
       if(this.mode==="dm"&&this.phaseName==="play"&&msg.rivalry==="revenge"&&msg.attacker===this.netId){
         this.spark(victim.x,victim.y,"#ffcc61",18);
+      }
+      if(victim.isPlayer&&victim.hero&&msg.source){
+        const by=this.fighters.find(f=>f.id===msg.attacker);
+        const key=by?.look?.key;
+        const slot=key&&msg.source.startsWith(key)?msg.source.slice(key.length):msg.source;
+        const ability={sniper:"M2",s:"M2",shockwave:"M2",phantom:"M2",a:"M1",rift_a:"M1",shadebolt:"M1",
+          magic:"Q",buck:"Q",rift_q:"Q",repulsion:"Q",cinderfall:"Q",q:"Q",e:"E",rift_e:"E",thunder:"E",
+          beam:"R",rift_r:"R",prison:"R",escape:"R",ambush:"R",twister:"R",r:"R"}[slot];
+        const text=msg.source==="creep"?"Camp guard":by?.name;
+        if(text)this.floaters.push({x:victim.x,y:victim.y-50,vy:-14,text:text+(ability?"  ·  "+ability:""),
+          life:1.8,max:1.8,color:"#ffac87",size:16});
       }
       this.noteDeath(victim, {
         attackerId: msg.attacker,
@@ -2602,7 +2621,7 @@ export class Game {
       else victim.deaths += 1;
       if (victim.isPlayer) {
         victim.streak = 0;
-        this.vignette = Math.min(1, this.vignette + 0.62);
+        this.vignette = Math.min(1, this.vignette + .62);
       }
     } else if (typeof info.deaths === "number") {
       victim.deaths = info.deaths;

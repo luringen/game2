@@ -47,7 +47,7 @@ class Combat(unittest.TestCase):
         self.assertEqual(p["ranks"],dict(a=1,s=1,e=1,q=0,r=0))
         old=self.port.revision
         self.play()
-        heroes.award(self.room,p,35)
+        heroes.award(self.room,p,heroes.CAMPAIGN["levels"][1])
         self.send(slot="q",rank=0,voyage=old)
         self.assertEqual(combat.points(p),1)
         self.send(slot="q",rank=0,voyage=self.port.revision)
@@ -85,7 +85,7 @@ class Combat(unittest.TestCase):
         p=self.a
         for intent in [("r",0),("a",1),("q",True),("q",0,2),([],0),("q",0,-1),("thunder",0)]:
             self.assertFalse(combat.train(p,*intent))
-        heroes.award(self.room,p,215)
+        heroes.award(self.room,p,heroes.CAMPAIGN["levels"][4])
         self.assertTrue(combat.train(p,"r",0))
         self.assertTrue(combat.train(p,"a",1))
         self.assertFalse(combat.train(p,"a",2))
@@ -132,13 +132,13 @@ class Combat(unittest.TestCase):
         a,b=self.a,self.b
         self.assertTrue(combat.control(b,self.now,.5))
         self.assertFalse(combat.control(b,self.now+.9,3))
-        self.assertTrue(combat.control(b,self.now+1.06,.4))
-        b.update(wallet=1000,objective=500,level=7,peak=7,xp=390)
-        self.sim.hit(a,b,500,"a",0)
-        self.assertEqual((b["wallet"],b["objective"],b["level"]),(450,500,7))
+        self.assertTrue(combat.control(b,self.now+1.76,.4))
+        b.update(wallet=1000,objective=500,level=7,peak=7,xp=heroes.CAMPAIGN["levels"][6])
+        self.sim.hit(a,b,3000,"a",0)
+        self.assertEqual((b["wallet"],b["objective"],b["level"]),(550,500,7))
         self.assertEqual(b["respawn_at"],self.now+3)
         receipt=a["wallet"],a["xp"]
-        self.assertEqual(receipt[0],160)
+        self.assertEqual(receipt[0],140)
         self.assertGreater(a["xp"],35)
         self.now+=3.05
         self.port.tick(self.now)
@@ -149,7 +149,7 @@ class Combat(unittest.TestCase):
         self.assertGreater(b["safe"],self.now)
         self.sim.cast(b,"a",0)
         self.assertEqual(b["safe"],0)
-        self.sim.hit(a,b,500,"s",0)
+        self.sim.hit(a,b,3000,"s",0)
         self.assertFalse(b["alive"])
         self.assertEqual((a["wallet"],a["xp"]),receipt)
 
@@ -163,7 +163,7 @@ class Combat(unittest.TestCase):
         hp=other["hp"]
         self.sim.hit(a,first,1,"a",0)
         self.assertEqual(other["hp"],hp)
-        heroes.award(self.room,a,85)
+        heroes.award(self.room,a,heroes.CAMPAIGN["levels"][2])
         self.assertTrue(combat.train(a,"a",1))
         with patch.object(server,"clear_shot",return_value=False):
             self.sim.hit(a,first,9,"a",0)
@@ -171,6 +171,126 @@ class Combat(unittest.TestCase):
         self.sim.hit(a,first,9,"a",0)
         self.assertLess(other["hp"],hp)
         self.assertEqual(b["hp"],heroes.cap(b))
+
+    def test_burst_budget_shared_and_recharged(self):
+        self.play()
+        a,b,c=self.a,self.b,self.c
+        for p in (a,c):p["look"]="jarl"
+        def take(p):
+            return combat.player_hit(p,b,100,"a",self.now,False)[0]
+        self.assertEqual(take(a),18)
+        self.assertLess(take(c),18)
+        self.assertLess(take(a),10)
+        self.now+=8
+        self.assertEqual(take(a),18)
+        self.port.revive(b,harbor.CENTER,self.now)
+        self.assertEqual(b["pressure"],0)
+        self.assertFalse(b["attackers"])
+
+    def test_marks_are_personal_single_use_and_expire(self):
+        self.play()
+        for key,kit in combat.PROFILES.items():
+            a,b,c=self.a,self.b,self.c
+            a["look"]=c["look"]=key
+            combat.clear_life(b)
+            first,second,_,_=kit["chain"]
+            def mark(p,s,dt=0):
+                return combat.player_hit(p,b,12,"rift_"+s,self.now+dt,False)[1]
+            self.assertEqual(mark(a,first),"prime")
+            self.assertIsNone(mark(c,second))
+            self.assertEqual(mark(a,second),"finish")
+            self.assertIsNone(mark(a,second))
+            mark(a,first)
+            self.assertIsNone(mark(a,second,3.01))
+
+    def test_hit_budget_carries_fractions_and_ignores_crews(self):
+        self.play()
+        a,b=self.a,self.b
+        opening=[combat.player_hit(a,b,1,"a",self.now,False)[0] for _ in range(10)]
+        self.assertEqual(sum(opening),round(10*combat.PROFILES["jarl"]["player"]["a"]))
+        self.assertGreater(combat.monster_hit(a,{},10,"a",0),sum(opening))
+        self.assertEqual(combat.player_hit(a,b,10,"a",self.now,True)[0],2)
+
+    def test_windup_cancel_and_single_tap_buffer(self):
+        self.play()
+        sim,p=self.sim,self.a
+        port=self.port
+        port.move(p,harbor.CENTER)
+        sim.units=[]
+        self.assertTrue(combat.train(p,"q",0))
+        sim.cast(p,"s",0)
+        self.assertIn("windup",p)
+        self.assertFalse(sim.shots)
+        self.assertFalse(heroes.stationary(p,self.now))
+        sim.now+=.19
+        sim.request_cast(p,"q",0,250,0)
+        self.assertIn("tap",p)
+        sim.request_cast(p,"a",1,100,1)
+        self.assertNotIn("a",p["cd"])
+        sim.tick(.05,sim.now+.05)
+        self.assertEqual(sim.shots[0]["slot"],"r")
+        sim.tick(.05,sim.now+.18)
+        self.assertIn("q",p["cd"])
+        self.assertNotIn("tap",p)
+        sim.now+=5
+        sim.cast(p,"s",0)
+        p["stun_end"]=sim.now+.6
+        with patch.object(sim,"emit") as event:
+            sim.release(p)
+            event.assert_called_once_with("interrupt",id=p["id"],x=p["x"],y=p["y"])
+        self.assertNotIn("windup",p)
+        self.assertGreater(p["cd"]["s"],sim.now)
+
+    def test_perfect_dodge_requires_actual_overlap_and_refunds_once(self):
+        self.play()
+        sim,p,v=self.sim,self.a,self.b
+        x,y=harbor.CENTER
+        sim.units=[]
+        self.port.move(p,(x-85,y))
+        self.port.move(v,(x,y))
+        sim.cast(v,"dash",0)
+        end=v["dashes"][0]
+        hp=v["hp"]
+        for angle in (3.14,0,0):
+            shot=sim.projectile(p,angle,"a",9,500,950,9)
+            sim.advance(shot,.14)
+            if angle:self.assertEqual(v["dashes"][0],end)
+        self.assertEqual(v["hp"],hp)
+        self.assertEqual(v["dashes"][0],end-combat.TEMPO["dodgeRefund"])
+
+    def test_bot_reacts_to_visible_aim_with_real_dodge(self):
+        self.play()
+        sim,p,v=self.sim,self.a,self.b
+        x,y=harbor.CENTER
+        self.port.move(p,(x-170,y))
+        self.port.move(v,(x,y))
+        v.update(bot=True,think=0,path=[],target=None,strafe=1)
+        sim.cast(p,"s",0)
+        self.port.plan(v,self.now)
+        self.assertTrue(v["dodge"])
+        self.assertEqual(v["dashes"],[self.now+combat.TEMPO["dodge"]])
+        server.move_bot(self.room,v,.05,self.now)
+        self.assertNotEqual(v["y"],y)
+        sim.tick(.05,self.now+.21)
+        self.assertFalse(v["dodge"])
+
+    def test_projectile_consumed_before_dodger_does_not_refund(self):
+        self.play()
+        sim,p,v,shield=self.sim,self.a,self.b,self.c
+        x,y=harbor.CENTER
+        sim.units=[]
+        self.port.move(p,(x-85,y))
+        self.port.move(v,(x,y))
+        self.d['safe']=sim.now+2
+        self.port.move(shield,(x-2,y))
+        sim.cast(v,"dash",0)
+        end=v["dashes"][0]
+        shot=sim.projectile(p,0,"a",9,500,950,9)
+        # Both contacts fall in the same 8-unit substep. Test the farther one first.
+        with patch("hitboxes.sweep",side_effect=[.8,.25]),patch.object(sim,"hit") as hit:
+            sim.advance(shot,.005)
+        self.assertIs(hit.call_args.args[1],shield)
+        self.assertEqual(v["dashes"][0],end)
 
     def test_retired_pirate_cannot_join_or_spawn(self):
         self.assertNotIn("wraith",heroes.KITS)

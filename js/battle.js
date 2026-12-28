@@ -483,6 +483,16 @@ export function battleArt(c,g,view,plates=null){
   if(g.matter?.at!==g.time)prepareBattle(g,view);
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
+    const cue=f.aimLine;
+    if(cue&&!f.respawn&&!f.down&&g.time>=cue.at&&g.time<cue.at+cue.duration){
+      const progress=(g.time-cue.at)/cue.duration;
+      c.save();c.translate(f.x,f.y);c.rotate(cue.a);
+      c.globalAlpha=.46+.37*progress;
+      c.strokeStyle=f.isPlayer?"#70eee0":"#ff7357";
+      c.lineWidth=cue.look==="rift"?12:3;
+      c.setLineDash([14,7]);c.beginPath();c.moveTo(20,0);c.lineTo(cue.reach,0);c.stroke();
+      c.restore();
+    }
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
   }
   magicArt(c,g,t);

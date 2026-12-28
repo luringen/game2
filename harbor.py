@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import atan2, hypot, dist
+from math import atan2, hypot, dist, sin, cos
 from random import uniform, shuffle, random
 import heroes
 import json
@@ -183,7 +183,7 @@ def camp(i,name,kind,center,sx,sy):
         center=at(0,0),size=point(h,w) if side else point(w,h),boundary=corners,spawns=spawns,
         difficulty={"small":1,"elite":3,"boss":5}[kind],
         aggro=365 if kind!="boss" else 380,leash=440 if kind!="boss" else 480,
-        reset=520 if kind!="boss" else 570,respawn=23,loot=["xp","coins"],mechanics=roles,
+        reset=520 if kind!="boss" else 570,respawn=heroes.CAMPAIGN["respawns"][kind],loot=["xp","coins"],mechanics=roles,
         groups=groups))
 
 def quadrant(i,side,approach,names):
@@ -437,6 +437,7 @@ class Harbor:
 
     def revive(self,p,spot,now):
         self.move(p,spot)
+        heroes.combat.clear_life(p)
         self.room["battle"].emit("rebirth",id=p["id"],x=p["x"],y=p["y"])
         p.update(alive=True,hp=heroes.cap(p),xp_budget=heroes.cap(p),respawn_at=0,
                  life=p.get("life",0)+1,safe=now+heroes.CAMPAIGN["spawnShield"],shield=0,resolve_until=0)
@@ -545,7 +546,9 @@ class Harbor:
         if action=="bank" and self.phase=="islands":
             cx,cy=BASES[p["port"]]["chest"]
             if dist(pos,(cx,cy))>BANK_REACH:return
-            p["objective"]+=p["wallet"]+p["gems"]*GEM_VALUE
+            deposit=p["wallet"]+p["gems"]*GEM_VALUE
+            if deposit:self.room["battle"].emit("bank",id=p["id"],gold=deposit)
+            p["objective"]+=deposit
             p["wallet"]=p["gems"]=0
             if p["objective"]>=GOAL:
                 self.finished=True
@@ -587,12 +590,23 @@ class Harbor:
         elif heading_home:
             port=bot["port"]
             goal=tuple((a+b)/2 for a,b in zip(PORTS[port],BASES[port]["chest"]))
-        elif not self.boarded and self.hunt_start is not None:
+        elif not self.boarded and (self.hunt_start is not None or (
+                self.start is not None and 0<self.next_hunt-(now-self.start)<8
+                and bot["hp"]>heroes.cap(bot)*.55 and bot["wallet"]<600)):
             goal=CENTER
         elif target:
             goal=(target["x"],target["y"])
         else:goal=(cx,cy) if self.boarded else CENTER
         bot["target"]=target if target and distance(target)<640 and self.nav.clear(here,(target["x"],target["y"])) else None
+        # React only to a visible windup on a normal AI decision tick. A bot
+        # can miss the cue or be baited into spending its real Space cooldown.
+        if (bot["target"] and not target.get("npc") and (cue:=target.get("windup"))
+                and not bot.get("windup") and not heroes.stationary(bot,now)):
+            dx,dy=here[0]-target["x"],here[1]-target["y"]
+            along=cos(cue["a"])*dx+sin(cue["a"])*dy
+            across=cos(cue["a"])*dy-sin(cue["a"])*dx
+            if 0<along<cue["length"] and abs(across)<48:
+                self.room["battle"].cast(bot,"dash",0)
         if goal==CENTER and dist(here,goal)<90:
             bot.update(path=[],hold=True)
             return
@@ -611,8 +625,8 @@ class Harbor:
     def treasure(self,now):
         elapsed=now-self.start
         if self.hunt_start is None:
-            if elapsed<self.next_hunt:return
-            self.hunt_start=now
+            if elapsed+1e-8<self.next_hunt:return
+            self.hunt_start=self.start+self.next_hunt
             self.taken=None
         for pid,p in self.players.items():
             if not p["alive"] or dist((p["x"],p["y"]),CENTER)>RULES["huntRadius"]:
@@ -784,7 +798,9 @@ class Harbor:
         now=self.clock(real)
         elapsed=max(0,(self.frozen_at or real)-self.paused-(self.start or real))
         hunting=self.hunt_start is not None and self.phase=="islands"
-        return dict(stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
+        remaining=self.next_hunt-elapsed
+        warning=self.phase=="islands" and not hunting and 0<remaining<=RULES["huntWarning"]
+        return dict(huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
                     left=round(max(0,self.until-real),3),duration=self.duration,elapsed=round(elapsed,2),
                     locked=self.locked and self.phase!="gate",champion=self.champion,winner=self.winner,
                     hunt=round(now-self.hunt_start,2) if hunting else None,

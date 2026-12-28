@@ -175,6 +175,14 @@ export function portHud(c,h,w,height){
     c.fillStyle=color;c.fillRect(u*k-s/2,v*k-s/2,s,s);
   }
   const [cx,cy]=h.layout[4];
+  if(h.port.huntIn!=null){
+    c.save();c.translate(cx*k,cy*k);c.rotate(Math.PI/4);
+    c.fillStyle="#151218df";c.strokeStyle="#ffda71";c.lineWidth=2;
+    const r=big?12:7;
+    c.fillRect(-r,-r,r*2,r*2);c.strokeRect(-r,-r,r*2,r*2);
+    c.restore();
+    caption(c,String(Math.ceil(h.port.huntIn)),cx*k,cy*k,big?15:10,"#fff1c0");
+  }
   if(h.port.hunt!=null){
     c.save();c.translate(cx*k,cy*k);c.scale(big?1.5:1,big?1.5:1);
     c.shadowBlur=12;c.shadowColor="#ffba26";

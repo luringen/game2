@@ -16,10 +16,11 @@ const unit={
 
 export function values(key,slot,rank,level=1,hero){
   const [power,delay,range]=combat.kits[key][slot],i=Math.max(0,rank-1);
-  const parts=[];
+  const parts=[],profile=combat.profiles[key];
   if(power[i]){
     const volley=slot==="a"&&!["rift","rogue"].includes(key);
-    parts.push(power[i]+" "+(volley?"× 3 damage":unit[key]?.[slot]||"damage"));
+    const pvp=power[i]*profile.player[slot]*(hero?.arena?combat.tempo.arena:1);
+    parts.push(+pvp.toFixed(1)+" PvP "+(volley?"× 3 damage":unit[key]?.[slot]||"damage"));
   }
   if(key==="king"&&slot==="q")parts.push(combat.shade.interval[i]+"s per burst");
   let cd=delay[i];
@@ -29,10 +30,15 @@ export function values(key,slot,rank,level=1,hero){
     if(slot==="s")cd/=2;
   }
   parts.push(cd+"s CD");
+  if(power[i]&&(hero?.learning||hero?.practice)){
+    const bonus=slot==="a"?farm.bonus[i]:0;
+    const gain=1+bonus+(level-1)*campaign.damagePerLevel;
+    const shade=hero.shade&&slot==="a"?combat.tempo.shadeFarm:1;
+    const mob=power[i]*gain*(profile.monster[slot]??1)*shade;
+    parts.push("Crew "+Math.round(mob)+" / boss "+Math.round(mob*profile.boss));
+  }
   if(slot==="a"&&(hero?.learning||hero?.practice)){
     const [label,radius,limit]=farm[key];
-    const gain=Math.round((farm.bonus[i]+(level-1)*campaign.damagePerLevel)*100);
-    parts.push("PvE +"+gain+"%");
     if(i>0)parts.push(limit?label+" ×"+Math.min(i,limit):"+"+radius*i+" reach");
   }
   return {damage:power[i],cd,range,text:parts.join(" · ")};
@@ -45,11 +51,15 @@ export function detail(a,key,slot,f){
   const locked=rank===0;
   let desc=a.desc;
   if(slot==="a"){
-    desc=key==="rift"?"Three aimed swings. Land three for 20% damage reduction for 5s.":
+    desc=key==="rift"?"Three aimed swings. Land three for 20% damage reduction for 3s.":
       key==="rogue"?`Fire one straight bolt after ${combat.boltWind}s.`:"Fire three straight shots along your aim.";
   }
   if(slot==="s")desc=key==="rogue"?`Charge for ${combat.phantomWind}s. Your double echoes ${Math.round(combat.echoPower*100)}%.`:
     key==="rift"?"Release a wide shockwave.":"Fire one high-speed precision shot.";
+  const [start,finish,bonus,name]=combat.profiles[key].chain;
+  const label=s=>s==="s"?"M2":s.toUpperCase();
+  if(slot===start||slot===finish)desc+=" "+name+" · "+label(start)+" → "+label(finish)+" in "+combat.tempo.chainWindow+"s for +"+bonus+" before defenses.";
+  if(slot==="s"&&key!=="rogue")desc+=" Windup "+combat.tempo.wind+"s.";
   if(cc)desc+=" "+cc[0]+" "+cc[1]+"s.";
   if(stats.range)desc+=" Range "+stats.range+".";
   const next=tiers[rank];

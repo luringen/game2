@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 43
+HERO_PROTOCOL = 44
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1503,7 +1503,9 @@ def kill_player(room, victim, attacker):
     if room["mode"]=="dm" and room["phase"]=="play" and victim["level"]>=3 and room.get("battle"):
         now=combat_time(room)
         room["battle"].coins.append(dict(x=victim["x"],y=victim["y"],at=now,expires=now+8))
-    if victim.get("hero_key") and room["mode"] in HERO_MODES:heroes.lose(victim)
+    if victim.get("hero_key") and room["mode"] in HERO_MODES:
+        heroes.lose(victim)
+        heroes.combat.clear_life(victim)
     victim.update(barrage=0,air=0,shadow=0,steps=0,ram=0,iron=0,heat=0,dance=0)
     if victim.get("timeline"):victim["timeline"].clear()
     victim.update(rewind=None,storm_end=0,brine=0,stun_end=0,vortex_safe=0,combo=0, combo_until=0,drain_end=0)
@@ -2294,14 +2296,14 @@ def plan_bot(room, bot, now):
 def move_bot(room, bot, dt, now):
     x,y = pos = position(bot)
     path, target = bot["path"], bot.get("target")
-    bot["dodge"] = bot["dodge_until"] > now
+    if not room.get("portgame"):bot["dodge"] = bot["dodge_until"] > now
     while path and math.dist(pos,path[0]) < 15:
         path.pop(0)
     if path and not bot["dodge"]:
         angle = math.atan2(path[0][1]-y,path[0][0]-x)
     elif target:
         dx,dy = target["x"]-x,target["y"]-y
-        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(106 if bot["look"]=="rook" else 290))/115,-1,1)
+        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(96 if bot["look"]=="rift" else 106 if bot["look"]=="rook" else 290))/115,-1,1)
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
@@ -2461,11 +2463,11 @@ def tick_bots(room, dt, now):
             set_level(bot,bot["level"])
             bot.update(weapon=heroes.best(bot),x=x,y=y,hp=heroes.cap(bot),xp_budget=heroes.cap(bot),alive=True,tide_until=0,safe=now+SAFE_TIME,path=[],think=0,
                        target=None,fire_at=now+.45,dodge_until=0)
-        if now<bot.get("root",0) or heroes.disoriented(bot,now):continue
+        if now<max(bot.get("root",0),bot.get("stun_end",0)) or heroes.disoriented(bot,now):continue
         if now >= bot["think"]:
             if port:=room.get("portgame"):port.plan(bot,now)
             else:plan_bot(room,bot,now)
-        if not bot.get('hold') and not heroes.stationary(bot,now):move_bot(room,bot,dt,now)
+        if (not bot.get('hold') or bot['dodge']) and not heroes.stationary(bot,now):move_bot(room,bot,dt,now)
         for i, spot in enumerate(() if room["mode"] in HERO_MODES else pack_spots(room)):
             if bot["hp"] < 88 and room["packs"][i]["ready"] and math.dist(position(bot),spot)<42:
                 on_pack(room,bot,{"i":i})
@@ -2495,14 +2497,22 @@ def tick_bots(room, dt, now):
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"]!="jarl" or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
-                if slot=="q" and d>heroes.spec(bot,"q")[2]:continue
+                if slot=="q" and bot["look"]!="king" and d>heroes.spec(bot,"q")[2]:continue
+                if slot=="e" and bot["look"]=="rogue" and bot.get("double"):continue
                 if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
                     hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])
                     if slot=="q" and d>125 and (target.get("caught") or hook_age<1.25):continue
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
-                    room["battle"].cast(bot,slot,bot["a"],d)
+                    # Inferna needs a real aim point for her seekers. A failed
+                    # ability (e.g. behind a pillar) may fall back to a normal attack.
+                    view=None
+                    if slot=="r" and bot["look"]=="ember":
+                        x,y=position(bot)
+                        view=(x-850,y-650,x+850,y+650,target["x"],target["y"],1)
+                    room["battle"].cast(bot,slot,bot["a"],d,fire_view=view)
+                    if slot!="move" and bot["cd"].get(slot,0)<=now:continue
                     bot["fire_at"]=now+.17
                     break
     room["bot_shots"] = [s for s in room["bot_shots"] if advance_bot_shot(room,s,dt,now)]
@@ -3725,7 +3735,7 @@ async def handle_message(session, writer, host, raw):
                     if isinstance(raw_view,list) and len(raw_view)==7:
                         view=tuple(num(n,None) for n in raw_view)
                         if None in view:view=None
-                battle.cast(player,slot,a,d,num(msg.get("drag"),a),fire_view=view)
+                battle.request_cast(player,slot,a,d,num(msg.get("drag"),a),fire_view=view)
             return
         if kind not in ("state","spawn","mode","say"):return
         if kind=="spawn" and room["phase"]!="play":return

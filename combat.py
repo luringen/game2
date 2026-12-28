@@ -9,6 +9,67 @@ SHOTS = RULES["shots"]
 CC = RULES["control"]
 FARM = RULES["farm"]
 GATES = RULES["gates"]
+TEMPO = RULES["tempo"]
+PROFILES = RULES["profiles"]
+
+# A shot's internal tag names its visual effect. M2 is historically called "r".
+IMPACTS = {"r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
+           "repulsion":"q","cinderfall":"q","shadebolt":"a","cleave":"a",
+           "thunder":"e","beam":"r","prison":"r","escape":"r","twister":"r",
+           "darkfall":"r","ambush":"r"}
+
+
+def slot_of(effect):
+    return IMPACTS.get(effect,effect.removeprefix("rift_"))
+
+
+def clear_life(p):
+    p.update(recover_at=0,pressure=0,pressure_at=0,attackers={},links={},fraction=0)
+    p.pop("windup",None)
+    p.pop("tap",None)
+    p.pop("evaded_at",None)
+
+
+def player_hit(p,v,damage,effect,now,arena):
+    """Single victim-wide pressure budget, continuous across ticks, pellets and attackers.
+    Exhausted pressure scales excess damage only. Every hit still contributes."""
+    profile=PROFILES[p["look"]]
+    slot=slot_of(effect)
+    power=damage*profile["player"].get(slot,1)
+    if not power:return 0,None
+    first,second,bonus,name=profile["chain"]
+    key=p["id"]
+    event=None
+    links=v["links"]
+    if slot==first:
+        links[key]=now+TEMPO["chainWindow"]
+        event="prime"
+    elif slot==second and links.pop(key,0)>now:
+        power+=bonus
+        event="finish"
+    if arena:power*=TEMPO["arena"]
+    v["attackers"]={pid:t for pid,t in v["attackers"].items() if now-t<TEMPO["focusWindow"]}
+    v["attackers"][key]=now
+    if len(v["attackers"])>1:power*=TEMPO["focusScale"]
+    cap=KITS[v["look"]]["hp"]
+    spent=max(0,v["pressure"]-max(0,now-v["pressure_at"])*cap*TEMPO["recharge"])
+    room=max(0,cap*TEMPO["pressure"]-spent)
+    full=min(room,power)
+    v["pressure"]=spent+full
+    v["pressure_at"]=now
+    amount=full+(power-full)*TEMPO["overflow"]+v["fraction"]
+    loss=int(amount+0.5)
+    v["fraction"]=amount-loss
+    return loss,event
+
+
+def monster_hit(p,v,damage,effect,level_bonus):
+    profile=PROFILES[p["look"]]
+    slot=slot_of(effect)
+    bonus=FARM["bonus"][rank(p,"a")-1] if slot=="a" and effect!="cleave" else 0
+    scale=profile["monster"].get(effect,profile["monster"].get(slot,1))
+    if v.get("tier")=="boss":scale*=profile["boss"]
+    return round(damage*(1+bonus+level_bonus)*scale)
 
 
 def stats(key, slot, rank=1):
@@ -27,6 +88,7 @@ def rank(p,slot):
 
 
 def reset(p, island=False):
+    clear_life(p)
     p.update(ranks=RULES["start"].copy() if island else dict.fromkeys(GATES,1),
              learning=island,resolve_until=0,pvp_until=0,recovery=[],prey={})
     if island and p.get("bot"):auto_train(p)
@@ -60,5 +122,5 @@ def control(v,now,duration):
     """The first hard disable owns its duration plus a short escape window."""
     if v.get("npc"):return True
     if now<v.get("resolve_until",0):return False
-    v["resolve_until"]=now+duration+CC["grace"]
+    v["resolve_until"]=now+duration+TEMPO["grace"]
     return True

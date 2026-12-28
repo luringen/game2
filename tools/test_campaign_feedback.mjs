@@ -10,27 +10,27 @@ sfx.feedback=kind=>heard.push(kind);
 const player={id:1,isPlayer:true,look:{key:"wick"},x:8,y:4,level:1};
 const rival={...player,id:2,isPlayer:false};
 const monster={hp:40,frame:22};
-const g={player,fighters:[player,rival],time:1,port:{revision:1},spark(){},
+const g={floaters:[],player,fighters:[player,rival],time:1,port:{revision:1},spark(){},
   harborActors:new Map([["crew",monster]])};
 function snap(wallet,xp,level,f=player){
   syncHero(g,f,{look:"wick",level,hero:{harbor:true,cap:112,dash:[],wallet,xp}},"play");
   f.level=level;f.powerups=wallet;
 }
-snap(8,28,1); // Join a fight in progress.
+snap(8,68,1); // Join a fight in progress.
 snap(7,28,1,rival);snap(24,60,2,rival);
 assert.deepEqual(heard,[]);
 const reward={id:1,kind:"bounty",x:20,y:10,target:"crew",spawn:0,xp:10,gold:5};
 heroEvent(g,reward);heroEvent(g,reward);
 assert.equal(player.lootFlights.length,1);
 assert.deepEqual(heard,["fallen"]);
-snap(13,46,2);snap(13,46,2);
+snap(13,106,2);snap(13,106,2);
 assert.deepEqual(heard,["fallen","gold","level"]);
 assert.equal(xpFill(player,1),.8);
-assert(Math.abs(xpFill(player,1.5)-.22)<1e-6);
+assert(Math.abs(xpFill(player,1.5)-21/(campaign.levels[2]-campaign.levels[1]))<1e-6);
 assert.equal(bagDisplay(player,1).value,8);
 assert(bagDisplay(player,1.1).pulse>0);
 assert.equal(bagDisplay(player,1.5).value,13);
-snap(0,46,2); // Bank, no new gold sound.
+snap(0,106,2); // Bank, no new gold sound.
 assert.deepEqual(bagDisplay(player,1.1),{value:0,pulse:0});
 assert.equal(heard.length,3);
 const event={kind:"impact",slot:"a",x:40,y:8,id:1,target:"crew",n:9,hp:31,a:0};
@@ -79,6 +79,7 @@ g.calm=false;
 player.hp=40;
 const heal={...reward,target:"boss",tier:"boss",heal:16};
 heroEvent(g,heal);heroEvent(g,heal);
+assert.equal(g.floaters.length,1);
 assert.equal(player.vitality.gain,16);
 assert.equal(player.vitality.orbs.length,1);
 for(let i=0;i<8;i++)heroEvent(g,{...heal,target:"crew"+i,heal:1});
@@ -92,4 +93,40 @@ assert.ok(healthFill(player,g.time+.12)>40&&healthFill(player,g.time+.12)<64);
 assert.equal(healthFill(player,g.time+.25),64);
 player.hp=20;
 assert.equal(healthFill(player,g.time+.12),20);
-console.log("Campaign hitstop, damage and rewards, replay safety, BAG, XP and local level audio OK");
+const {phaseHud,portSync}=await import("../js/harbor-match.js");
+const notes=[],labels=[];
+sfx.chime=chord=>notes.push(chord);
+const c={beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},fillText(msg){labels.push(msg)}};
+g.layout={7:{rules:campaign.rift,runes:[],bases:[{chest:[1300,1500]}]}};
+g.port={phase:"islands",ships:[{id:player.id,port:0}]};
+function treasure(state){
+  portSync(g,{phase:"islands",ships:g.port.ships,...state});
+  phaseHud(c,g,1440,900);
+}
+treasure({});
+assert.deepEqual(notes,[]);
+treasure({huntIn:30});
+assert.match(labels.at(-1),/CENTER.*30s/);
+treasure({huntIn:29.25});
+treasure({huntIn:1});
+assert.match(labels.at(-1),/CENTER.*1s/);
+treasure({hunt:0});
+assert.ok(labels.some(label=>label.includes("TREASURE HUNT")));
+assert.equal(notes.length,1);
+treasure({huntIn:30});
+assert.equal(notes.length,2);
+const cue={id:player.id,look:"wick",x:25,y:18};
+heroEvent(g,{...cue,kind:"prime"});
+assert.match(g.floaters.at(-1).text,/Q/);
+heroEvent(g,{...cue,kind:"finish"});
+assert.equal(g.floaters.at(-1).text,"Broadside");
+heroEvent(g,{...cue,kind:"evade"});
+assert.equal(g.floaters.at(-1).text,"PERFECT DODGE");
+heroEvent(g,{...cue,kind:"bank",gold:222});
+assert.match(g.floaters.at(-1).text,/222/);
+heroEvent(g,{...cue,kind:"telegraph",id:rival.id});
+assert.equal(rival.aimLine.at,g.time);
+heroEvent(g,{...cue,kind:"interrupt",id:rival.id});
+assert.equal(rival.aimLine,null);
+assert.match(g.floaters.at(-1).text,/222/);
+console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");

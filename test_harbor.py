@@ -255,11 +255,11 @@ class PortTest(unittest.TestCase):
         v=self.encounter("swabbie")
         hp=self.a["hp"]
         self.a["x"]=v["x"]-40
-        self.sim.tick(.05,self.now+.45)
+        self.sim.tick(.05,self.now+.55)
         self.assertEqual(self.a["hp"],hp)
-        self.sim.tick(.05,self.now+1.45)
-        self.sim.tick(.05,self.now+1.9)
-        self.assertEqual(self.a["hp"],hp-8)
+        self.sim.tick(.05,self.now+1.65)
+        self.sim.tick(.05,self.now+2.2)
+        self.assertEqual(self.a["hp"],hp-6)
 
     def test_only_melee_and_ranged_guards(self):
         self.assertEqual(len(self.sim.units),96)
@@ -274,7 +274,7 @@ class PortTest(unittest.TestCase):
 
     def test_interrupted_crew_windup_has_no_strike(self):
         v=self.encounter("swabbie")
-        self.assertEqual(self.sim.snapshot()["units"][0][13:], [400])
+        self.assertEqual(self.sim.snapshot()["units"][0][13:], [500])
         v["stun_end"]=self.now+1
         self.sim.tick(.05,self.now+.45)
         self.assertFalse(v["wind"])
@@ -284,13 +284,13 @@ class PortTest(unittest.TestCase):
         v=self.encounter("gunner")
         self.a["port"]=v["camp"]["biome"]
         wallet=self.a["wallet"]
-        self.sim.projectile(self.a,3.14159,"a",64,300,900,6)
+        self.sim.projectile(self.a,3.14159,"a",90,300,900,6)
         self.sim.tick(.05,self.now+.05)
         self.assertFalse(self.sim.snapshot()["units"])
         self.assertFalse(any(d[3] or d[4] for _,_,d in self.game.loot.values()))
         self.assertEqual(self.a["wallet"],wallet+6*harbor.RULES["mobGoldScale"])
         self.assertGreater(self.a["xp"],0)
-        self.sim.tick(.05,self.now+24)
+        self.sim.tick(.05,self.now+v["respawn"]+.1)
         self.assertEqual(v["hp"],v["cap"])
         self.assertEqual(len(self.sim.snapshot()["units"]),1)
 
@@ -306,11 +306,11 @@ class PortTest(unittest.TestCase):
             v.update(x=x-80+i*50,y=y,hp=50)
         self.sim.cast(p,"q",0)
         self.sim.cast(p,"a",0)
-        self.assertAlmostEqual(p["cd"]["a"],self.sim.now+.42)
+        self.assertAlmostEqual(p["cd"]["a"],self.sim.now+.5)
         shot=self.sim.shots[0]
         for _ in range(20):
             if not self.sim.advance(shot,.05):break
-        self.assertEqual([v["hp"] for v in self.sim.units],[41,41,41,50,50])
+        self.assertEqual([v["hp"] for v in self.sim.units],[45,45,45,50,50])
         self.sim.now+=.15
         self.sim.primary_burst(p)
         self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[2,2])
@@ -346,7 +346,7 @@ class PortTest(unittest.TestCase):
             self.assertEqual(len(pirates),8)
             self.assertEqual(len({v["home"] for v in pirates}),len(pirates))
             self.assertEqual([v["npc"] for v in pirates],camp["mechanics"])
-            self.assertTrue(all(v["respawn"]==23 and v["cap"]<=64 for v in pirates if not v["tier"]))
+            self.assertTrue(all(v["respawn"]==heroes.CAMPAIGN["respawns"][camp["kind"]] and v["cap"]<=64 for v in pirates if not v["tier"]))
             center=camp["center"]
             self.assertGreater(min(dist(center,b) for b in centers if b!=center),camp["aggro"]*2)
             for start in harbor.PORTS:self.assertGreater(dist(center,start),camp["reset"])
@@ -601,7 +601,7 @@ class PortTest(unittest.TestCase):
         self.a.update(x=x+260,y=y,safe=0,dodge=False)
         self.sim.tick(.05,self.now)
         self.assertEqual(v["state"],"windup")
-        self.sim.tick(.05,self.now+.4)
+        self.sim.tick(.05,self.now+.5)
         self.assertEqual(v["state"],"attack")
         self.assertEqual(len(self.sim.shots),1)
         return v,self.sim.shots[0]
@@ -613,11 +613,11 @@ class PortTest(unittest.TestCase):
         hp,other=self.a["hp"],self.b["hp"]
         for i in range(21):
             self.a["y"]+=19
-            self.sim.tick(.05,self.now+.45+i*.05)
+            self.sim.tick(.05,self.now+.55+i*.05)
             if i==0:self.assertEqual(v["state"],"recovery")
         self.assertNotIn(shot,self.sim.shots)
         self.assertEqual(self.b["hp"],other)
-        self.assertEqual(self.a["hp"],hp-8)
+        self.assertEqual(self.a["hp"],hp-6)
         self.b["safe"]=self.now+10
         self.sim.tick(.05,self.now+1.6)
         self.assertEqual(v["state"],"chase")
@@ -642,11 +642,11 @@ class PortTest(unittest.TestCase):
             self.game.reward(self.b,v,self.now)
         earned=[call.kwargs for call in events.call_args_list if call.args==("bounty",)]
         self.assertEqual([(e["xp"],e["gold"]) for e in earned],[(10,40)])
-        self.assertEqual((self.a["xp"],self.a["level"],self.a["wallet"]),(46,2,40))
+        self.assertEqual((self.a["xp"],self.a["level"],self.a["wallet"]),(46,1,40))
         self.assertEqual((self.b["xp"],self.b["wallet"]),(0,0))
         self.assertEqual(v["state"],"death")
         self.assertEqual(events.call_args.kwargs["n"],3)
-        self.sim.tick(.05,self.now+24)
+        self.sim.tick(.05,self.now+v["respawn"]+.1)
         self.assertEqual(v["spawn"],1)
         self.sim.hit(self.a,v,100,"a",0)
         self.assertEqual((self.a["xp"],self.a["wallet"]),(56,80))
@@ -661,9 +661,9 @@ class PortTest(unittest.TestCase):
         v.update(x=x+18,y=y+49,hp=60,cap=60)
         bullet=self.sim.projectile(self.a,0,"a",20,650,925,6)
         self.assertFalse(self.sim.advance(bullet,.05,{v["id"]:(0,58)}))
-        self.assertEqual(v["hp"],37)
+        self.assertEqual(v["hp"],41)
         with patch.object(self.sim,"emit") as events:
-            self.sim.hit(self.a,v,40,"magic",0,critical=True)
+            self.sim.hit(self.a,v,50,"magic",0,critical=True)
         self.assertTrue(events.call_args.kwargs["crit"])
         self.assertEqual(events.call_args_list[0].kwargs["xp"],3)
         self.assertEqual(self.a["level"],15)
@@ -826,6 +826,25 @@ class PortTest(unittest.TestCase):
         self.next_phase("islands")
         self.assertIs(g.nav,harbor.nav)
         self.assertEqual(g.start,self.now-.01)
+
+    def test_warning_tracks_active_island_seconds(self):
+        g=self.game
+        start=g.start
+        self.assertIsNone(g.snapshot(start+44.999)["huntIn"])
+        self.assertEqual(g.snapshot(start+45)["huntIn"],30)
+        self.assertEqual(g.snapshot(start+74.75)["huntIn"],.25)
+        g.treasure(start+75.02)
+        self.assertEqual(g.hunt_start,start+75)
+        self.assertIsNone(g.snapshot(start+75.02)["huntIn"])
+        g.move(self.a,harbor.CENTER)
+        g.treasure(start+75.5)
+        g.treasure(start+83.5)
+        self.assertEqual(g.snapshot(start+128.5)["huntIn"],30)
+        g.set_phase("lift",start+120,5)
+        self.assertIsNone(g.snapshot(start+121)["huntIn"])
+        g.paused=120
+        g.set_phase("islands",start+240,120)
+        self.assertEqual(g.snapshot(start+248.5)["huntIn"],30)
 
     def test_treasure_continuous_hold_and_single_payment(self):
         g=self.game
@@ -990,10 +1009,10 @@ class PortTest(unittest.TestCase):
         self.game.move(self.b,server.position(pot))
         self.a["hp"]=self.b["hp"]=30
         self.advance(.05)
-        self.assertEqual((self.a["hp"],self.b["hp"]),(75,30))
+        self.assertEqual((self.a["hp"],self.b["hp"]),(60,30))
         self.game.move(self.a,harbor.TRIAL_SPAWNS[0])
         self.b["hp"]=heroes.cap(self.b)-5
-        self.advance(14.9)
+        self.advance(19.9)
         self.assertEqual(self.b["hp"],heroes.cap(self.b)-5)
         self.advance(.2)
         self.assertEqual(self.b["hp"],heroes.cap(self.b))
@@ -1045,10 +1064,10 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.a["objective"],secured)
         self.a.update(wallet=41,gems=2)
         server.kill_player(self.room,self.a,self.b)
-        self.assertEqual((self.a["wallet"],self.a["gems"],self.a["objective"]),(18,0,secured))
+        self.assertEqual((self.a["wallet"],self.a["gems"],self.a["objective"]),(23,0,secured))
         self.b.update(x=x+280,y=y)
         self.act(self.b,"pickup",2)
-        self.assertEqual((self.b["wallet"],self.b["gems"]),(23+harbor.RULES["killGold"],2))
+        self.assertEqual((self.b["wallet"],self.b["gems"]),(18+harbor.RULES["killGold"],2))
         self.act(self.b,"bank")
         self.assertEqual(self.b["objective"],0)
         self.advance(5.1)
@@ -1120,7 +1139,7 @@ class PortTest(unittest.TestCase):
         self.assertGreater(self.b["wallet"],0)
         self.assertNotIn("e",p["cd"])
         self.assertFalse(self.game.loot)
-        self.assertEqual(heroes.movement(p,self.sim.now),1)
+        self.assertEqual(heroes.movement(p,self.sim.now),1.02)
         self.assertEqual(heroes.movement(self.b,self.sim.now),harbor.BOOST_SPEED)
         self.assertEqual(heroes.movement(self.b,self.sim.now+harbor.BOOST_DURATION),1)
 
@@ -1129,7 +1148,7 @@ class PortTest(unittest.TestCase):
         with patch("harbor.random",return_value=0):
             target=self.sim.units[0]
             self.sim.hit(self.b,target,10,"a",0)
-            self.sim.hit(self.a,target,target["hp"],"a",0)
+            self.sim.hit(self.a,target,500,"a",0)
             self.sim.hit(self.b,target,10,"a",0)
             self.assertEqual((self.a["hp"],self.b["hp"]),(40+round(.055*heroes.cap(self.a)),40))
             self.a["hp"]=heroes.cap(self.a)-1

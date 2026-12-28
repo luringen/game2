@@ -367,6 +367,18 @@ export function portObjects(c,g,view,halfW,halfH){
     for(const edge of world.gates)if(distance(f,...edge[0])<halfW+halfH+650)gate(c,g,edge);
   }
   if(p.phase==="islands"){
+    if(p.huntIn!=null){
+      const [cx,cy]=g.layout[4],r=campaign.rift.huntRadius;
+      c.save();c.translate(cx,cy);
+      const left=Math.max(1,Math.ceil(p.huntIn));
+      c.fillStyle="#e8aa2010";c.strokeStyle="#ffc454aa";c.lineWidth=2;
+      c.beginPath();c.arc(0,0,r,0,tau);c.fill();
+      c.setLineDash([12,10]);c.stroke();c.setLineDash([]);
+      c.beginPath();c.arc(0,0,r-6,-tau/4,tau*(.75-p.huntIn/campaign.rift.huntWarning));
+      c.lineWidth=4;c.strokeStyle=gold;c.stroke();
+      label(c,"◆  "+left+"s",0,-r-24,20);
+      c.restore();
+    }
     if(p.hunt!=null||p.taken)vault(c,g,...g.layout[4],p.hunt??5,p.claimAge||0,false);
     const [x,y]=homeChest(g);
     if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
@@ -448,7 +460,10 @@ export function phaseHud(c,h,w,height){
     hint("Bank "+rules.goal.toLocaleString("en-US")+" gold to win   ·   Gates open in "+seconds+"s",ice,102,16);
   }else if(phase==="islands"){
     const rune=!f.down?nearPortal(world,f):-1;
-    if(p.hunt!=null){
+    if(p.huntIn!=null){
+      const left=Math.max(1,Math.ceil(p.huntIn-(performance.now()-p.received)/1000));
+      hint("TREASURE AT CENTER    ◆    "+left+"s",left<=5?gold:ice,38,16);
+    }else if(p.hunt!=null){
       hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,38,16);
       if(home.progress>0){
         const span=Math.min(300,w*.52);

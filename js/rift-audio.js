@@ -31,6 +31,7 @@ export function riftSound(prev,p){
   const voice=(a,b,rate=.94)=>play("herald",a,b,1.08,rate);
   const fx=(a,b,gain=.6)=>play("events",a,b,gain);
   if(p.phase==="gate"&&p.left<=5&&prev?.left>5)voice(12+5-p.left,17,1);
+  if(p.huntIn!=null&&prev?.huntIn==null)sfx.chime([523,784,1046]);
   if(p.hunt!=null&&prev?.hunt==null&&p.hunt<2)voice(21,24);
   if(p.taken&&p.taken!==prev?.taken)fx(3,6.35,.95);
   if(prev?.phase===p.phase)return;

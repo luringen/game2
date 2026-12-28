@@ -50,7 +50,7 @@ for(const role of ["swabbie","raider","gunner","captain","warden"]){
   assert.ok(turning.blend<1&&turning.view===1);
   assert.equal(Math.floor(turning.prior/48),turning.view);
   u[7]=1;
-  u[13]=role==="warden"?720:400;
+  u[13]=role==="warden"?720:500;
   assert.equal(draw(.3),22);
   u[13]=30;
   assert.equal(draw(.69),27);

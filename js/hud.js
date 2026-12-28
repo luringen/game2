@@ -217,8 +217,8 @@ export function abilities(h){
     const bars=[0,1].map(i=>i<available?1:i===available?1-next/move[2]:0);
     Object.assign(list.at(-1),{bars,on:f.leap?.cast.slot==="move"});
   }
-  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||10,f.dodgeT>0);
-  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction.",rank:1,max:state?.dashMax??10,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||10):0)});
+  add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
+  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Dodge a shot to recover 1.5s.",rank:1,max:state?.dashMax??combat.tempo.dodge,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||combat.tempo.dodge):0)});
   if(combat.kits[f.look.key]&&!scope){
     for(const [i,slot] of slots.entries()){
       if(firestorm>0&&["a","s"].includes(slot))continue;

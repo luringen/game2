@@ -270,6 +270,10 @@ export function bounty(g,f,m){
     f.bountyGold=(f.bountyGold||0)+m.gold;
   }
   if(!f.isPlayer)return;
+  if(m.tier==="boss"){
+    sfx.feedback("critical");
+    g.floaters.push({x:m.x,y:m.y-92,vy:-24,text:"ADMIRAL DEFEATED",life:1.2,max:1.2,color:"#ffcf75",size:18});
+  }
   if(m.heal!=null){
     const revision=g.port.revision;
     if(!f.vitality||f.vitality.revision!==revision||g.time-f.vitality.at>.32)
