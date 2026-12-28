@@ -63,14 +63,14 @@ export function finalScore(c,g){
   const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
   const sub=["dm","dm2","deck","pit"].includes(r.mode)?(r.mode==="dm2"||r.mode==="pit"?"DEATHMATCH 2":"DEATHMATCH")+"   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
-    r.mode==="harbor"?"CAMPAIGN   /   "+row.objective+" GOLD SECURED":
+    r.mode==="harbor"||r.mode==="maelstrom"?"CAMPAIGN   /   "+row.objective+" GOLD SECURED":
     r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" PTS":
     row.id===r.hunter?"KRAKEN   /   "+row.objective+" LIVES TAKEN":"CREW   /   "+row.damage+" DAMAGE";
   c.save();
   const fade=c.createRadialGradient(w/2,h*.46,0,w/2,h*.46,Math.hypot(w,h)*.54);
   fade.addColorStop(0,"#031222a6");fade.addColorStop(1,"#010919db");
   c.fillStyle=fade;c.fillRect(0,0,w,h);
-  if(r.mode==="harbor"||r.mode==="trial"){riftVictory(c,g,r,t);c.restore();return}
+  if(r.mode==="harbor"||r.mode==="maelstrom"||r.mode==="trial"){riftVictory(c,g,r,t);c.restore();return}
   c.translate(w/2,h*.48);
   const k=Math.min(w/810,h/490,1.48);c.scale(k,k);
   c.globalAlpha=rise(t*3);

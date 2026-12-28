@@ -23,7 +23,8 @@ export function syncLoading(g,msg){
   }).finally(()=>{job[name]=true});
   const artwork=src=>{const img=new Image();img.src=src;return img};
   job.trial=!!msg.port?.standalone;
-  if(!job.trial)job.map=artwork("img/harbor/pacific.webp");
+  job.reach=g.layout?.[7]?.island==="maelstrom";
+  if(!job.trial)job.map=artwork(job.reach?"img/harbor/maelstrom.webp":"img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
   task("rift",Promise.allSettled([loadVoices(),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{

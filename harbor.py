@@ -4,6 +4,8 @@ in chart coordinates. The server and chart receive the same world units.
 from math import atan2, hypot, dist, sin, cos, ceil
 from random import uniform, shuffle, random
 import heroes
+import maelstrom
+from types import SimpleNamespace
 import json
 from pathlib import Path
 from campaign_collision import Field
@@ -64,9 +66,9 @@ PORTAL_FRONT=(10*SCALE,2*SCALE,2*SCALE,2*SCALE)
 PORTAL_BACK=23*SCALE
 PORTAL_HALF_WIDTH=(20*SCALE,24*SCALE,24*SCALE,24*SCALE)
 
-def portal_crossing(start,end):
+def portal_crossing(start,end,runes=RUNES):
     """Sweep accepted movement across the opening, even between packets."""
-    for i,((x,y),(nx,ny)) in enumerate(zip(RUNES,PORTAL_AXES)):
+    for i,((x,y),(nx,ny)) in enumerate(zip(runes,PORTAL_AXES)):
         a=(start[0]-x)*nx+(start[1]-y)*ny
         b=(end[0]-x)*nx+(end[1]-y)*ny
         front,width=PORTAL_FRONT[i],PORTAL_HALF_WIDTH[i]
@@ -113,8 +115,8 @@ def recovery(p,stats,now):
     return gain
 
 
-def inhabitants():
-    for index,c in enumerate(CAMPS):
+def inhabitants(camps=CAMPS):
+    for index,c in enumerate(camps):
         lane=0
         for group in c["groups"]:
             for _ in range(group["count"]):
@@ -297,9 +299,12 @@ def crosses_cliff(a,b):
     # Blinks can clear low cover, but cannot bypass the stair gates.
     return bool(nav.sweep(a,b,.01,flying=True,coast=False))
 
-PORTAL_ZONES=[[(x+nx*d-ny*w,y+ny*d+nx*w) for d,w in (
+def portal_zones(runes):
+    return [[(x+nx*d-ny*w,y+ny*d+nx*w) for d,w in (
     (front,-width),(PORTAL_BACK,-width),(PORTAL_BACK,width),(front,width))]
-    for (x,y),(nx,ny),front,width in zip(RUNES,PORTAL_AXES,PORTAL_FRONT,PORTAL_HALF_WIDTH)]
+    for (x,y),(nx,ny),front,width in zip(runes,PORTAL_AXES,PORTAL_FRONT,PORTAL_HALF_WIDTH)]
+
+PORTAL_ZONES=portal_zones(RUNES)
 
 DECK_SPAWNS=[(OX+x,OY+y) for x,y in [(1550,-181),(3700,-181),(3700,1510),(1550,1510)]]
 # Harbor playtest rules. Durations are in seconds, distances in deck units.
@@ -349,19 +354,42 @@ MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
 DECK_PHASES={"muster","speech","scatter","battle","last","sudden","prize","homefade"}
 OPEN_PHASES={"islands","battle","last","sudden"}
 # These fields belong to the connection, even across a temporary arena body.
-IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","id","name","look","resume","absent","god")
+IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","maelstrom","id","name","look","resume","absent","god")
 
 
-def layout(standalone=False):
+# Per-room chart references keep simultaneous voyages on independent terrain.
+PACIFIC=SimpleNamespace(name="harbor",size=SIZE,center=CENTER,rim=FOREST,area=AREAS[0],
+    ports=PORTS,bases=BASES,walls=WALLS,cover=COVER,cliffs=CLIFFS,arena=ARENA_COVER,
+    camps=CAMPS,gates=GATES,routes=ROUTES,heals=ISLAND_HEALS,runes=RUNES,
+    nav=nav,gate_nav=gate_nav,zones=PORTAL_ZONES)
+
+
+def build_reach():
+    chart=SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"]))
+    chart.area=prepare(chart.rim)
+    chart.zones=portal_zones(chart.runes)
+    solids=json.loads(Path(__file__).with_name("maelstrom-colliders.json").read_text())
+    chart.nav=Field(chart.rim,solids,step=round(5*SCALE))
+    chart.gate_nav=Field(chart.rim,solids+[["cliff",*a,*b] for a,b in chart.gates])
+    return chart
+
+
+REACH_CHART=build_reach()
+ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART}
+
+
+def layout(standalone=False,chart=PACIFIC):
     if standalone:
         # Preserve stage index 1 without sending island meshes and navigation.
         return [[],[],TRIAL["width"],TRIAL_SPAWNS,(cx,cy),TRIAL["height"],[],
                 dict(collision=[None,trial_nav.data],rules=dict(muster=MUSTER,respawn=RESPAWN))]
-    return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
+    return [[chart.rim],chart.walls,chart.size,chart.ports,chart.center,chart.size,[],
+            dict(scale=SCALE,island=chart.name,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
-            camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
-            arenaCover=ARENA_COVER,collision=[nav.data,trial_nav.data],gates=GATES,portalZones=PORTAL_ZONES,
-            links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
+            camps=chart.camps,bases=chart.bases,routes=chart.routes,runes=chart.runes,
+            cover=chart.cover,cliffs=chart.cliffs,arenaCover=chart.arena,
+            collision=[chart.nav.data,trial_nav.data],gates=chart.gates,portalZones=chart.zones,
+            links=LINKS,portalReach=PORTAL_REACH,objective=chart.center,
             rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,prize=PRIZE,
                        muster=MUSTER,respawn=RESPAWN))]
 
@@ -369,7 +397,9 @@ def layout(standalone=False):
 class Harbor:
     def __init__(self,room,roster,now):
         self.room=room
+        self.carried=room["mode"]=="maelstrom"
         self.standalone=room["mode"]=="trial"
+        self.chart=ISLANDS.get(room["mode"],PACIFIC)
         self.paused=0
         self.frozen_at=None
         self.saved={}
@@ -383,7 +413,7 @@ class Harbor:
         self.winner=None
         self.tried=False
         self.revision=0
-        self.nav=nav
+        self.nav=self.chart.nav
         self.ashore={}
         self.start=None
         self.champion=None
@@ -393,9 +423,12 @@ class Harbor:
         self.spots=TRIAL_SPAWNS
         self.set_phase("loading",now,RULES["loadTimeout"])
         for i,p in enumerate(self.players.values()):
-            x,y=(MUSTER if self.standalone else PORTS)[i]
-            p.update(port=i,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
+            x,y=(MUSTER if self.standalone else self.chart.ports)[i]
+            p.update(port=i,maelstrom=self.carried,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
                      lobby_look=p["look"],respawn_at=0,bank_after=0)
+
+    def layout(self):
+        return layout(self.standalone,self.chart)
 
     @property
     def players(self):
@@ -403,7 +436,7 @@ class Harbor:
 
     @property
     def boarded(self):
-        return self.standalone or self.phase in DECK_PHASES
+        return self.standalone or self.phase in DECK_PHASES or (self.phase=="victory" and self.frozen_at is not None)
 
     @property
     def locked(self):
@@ -414,20 +447,20 @@ class Harbor:
         self.phase=phase
         self.until=now+duration
         self.duration=duration
-        self.nav=trial_nav if self.boarded else gate_nav if phase=="gate" else nav
-        self.room["deck"]=[] if self.boarded else WALLS
+        self.nav=trial_nav if self.boarded else self.chart.gate_nav if phase=="gate" else self.chart.nav
+        self.room["deck"]=[] if self.boarded else self.chart.walls
 
     def dry(self,x,y):
-        return inside(x,y,TRIAL_AREA) if self.boarded else dry(x,y)
+        return inside(x,y,TRIAL_AREA) if self.boarded else inside(x,y,self.chart.area)
 
     def crosses_cliff(self,a,b):
-        return not self.boarded and crosses_cliff(a,b)
+        return not self.boarded and bool(self.chart.nav.sweep(a,b,.01,flying=True,coast=False))
 
     def walk(self,x,y):
         return self.nav.walkable(x,y)
 
     def spawn(self,p):
-        return (self.spots if self.boarded else PORTS)[p["port"]]
+        return (self.spots if self.boarded else self.chart.ports)[p["port"]]
 
     def move(self,p,spot):
         p.update(x=spot[0],y=spot[1],last_pos=spot,travel=0,state_ack=0,
@@ -454,7 +487,7 @@ class Harbor:
         self.revision+=1
         self.set_phase("gate",now,GATE_TIME)
         self.room["started"]=self.until
-        for p in self.players.values():self.move(p,PORTS[p["port"]])
+        for p in self.players.values():self.move(p,self.chart.ports[p["port"]])
 
     def start_forest(self,now):
         self.start=self.room["started"]=now
@@ -479,7 +512,22 @@ class Harbor:
         self.pack_timers[guard]=until
         for u in pack:u["return_at"]=until
 
+    def credit(self,p,gold,gems,now):
+        if self.carried:
+            gold+=gems*GEM_VALUE
+            gems=0
+        p["wallet"]+=gold
+        p["gems"]+=gems
+        if self.carried:
+            p["objective"]=p["wallet"]
+            if p["wallet"]>=GOAL and self.winner is None:
+                # Lock the result immediately, let the last coins fly home.
+                self.winner=p["id"]
+                self.set_phase("victory",now if self.boarded else now+self.paused,1.45)
+        return gold,gems
+
     def reward(self,p,v,now):
+        if self.winner is not None:return
         # A life can be settled only once, including simultaneous AoE hits.
         if v.get("paid")==v["spawn"]:return
         v["paid"]=v["spawn"]
@@ -492,8 +540,7 @@ class Harbor:
         if not home:gold=round(gold*ECONOMY["away"])
         x,y=v["x"],v["y"]
         if not home and not gems and gold and random()<.08:gems=1
-        p["wallet"]+=gold
-        p["gems"]+=gems
+        gold,gems=self.credit(p,gold,gems,now)
         heal=recovery(p,stats,now)
         speed=p["alive"] and p["hp"]>0 and now>=p.get("pvp_until",0) and random()<.12
         if speed:p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
@@ -502,12 +549,24 @@ class Harbor:
                                  xp=xp,target=v["id"],spawn=v["spawn"])
 
     def fallen(self,p,now,killer=None):
-        if self.boarded:return
+        if self.boarded and not self.carried:return
         pid=p["id"]
         self.banking.pop(pid,None)
         self.hunt.pop(pid,None)
+        last_hit=killer and killer is not p and self.players.get(killer["id"]) is killer and not killer.get("npc")
+        if self.carried:
+            # One integer transfer, rounded to the closest coin (half up).
+            take=(p["wallet"]+5)//10
+            p["wallet"]-=take
+            p.update(objective=p["wallet"],quick_until=0)
+            if last_hit and take:
+                self.credit(killer,take,0,now)
+                killer["prey"][pid]=now+ECONOMY["repeat"]
+                self.room["battle"].emit("plunder",id=killer["id"],target=pid,gold=take,
+                                         x=p["x"],y=p["y"],voyage=self.revision)
+            return
         gold=round(p["wallet"]*ECONOMY["lost"])
-        if killer and killer is not p and self.players.get(killer["id"]) is killer and not killer.get("npc"):
+        if last_hit:
             # Only the last hit loots the bag. Repeat protection applies to
             # newly minted kill gold, never to the victim's existing coins.
             prey=killer["prey"]
@@ -524,17 +583,19 @@ class Harbor:
         p.update(wallet=p["wallet"]-gold,gems=0,quick_until=0,respawn_at=now+RESPAWN)
 
     def interrupt_bank(self,p,now):
+        if self.carried:return
         if self.phase=="islands":
             self.banking.pop(p["id"],None)
             p["bank_after"]=now+RULES["bankDelay"]
 
     def settle_banks(self,now):
+        if self.carried:return
         # Use the match clock, not the number of frames or interaction packets.
         # Whole gems consume the same budget as their gold equivalent.
         for pid,p in self.players.items():
             ready=max(p.get("bank_after",0),p.get("stun_end",0),p.get("root",0))
             if (not p["alive"] or not (p["wallet"] or p["gems"]) or now<ready
-                    or dist((p["x"],p["y"]),BASES[p["port"]]["chest"])>BANK_REACH):
+                    or dist((p["x"],p["y"]),self.chart.bases[p["port"]]["chest"])>BANK_REACH):
                 self.banking.pop(pid,None)
                 continue
             start,paid=self.banking.get(pid,(now,0))
@@ -557,19 +618,19 @@ class Harbor:
         if self.phase!="islands" or self.finished or not p["alive"]:return
         origin=p["x"],p["y"]
         if previous is None:
-            source=next((i for i,pt in enumerate(RUNES) if dist(origin,pt)<=PORTAL_REACH),None)
+            source=next((i for i,pt in enumerate(self.chart.runes) if dist(origin,pt)<=PORTAL_REACH),None)
         else:
-            source=portal_crossing(previous,origin)
+            source=portal_crossing(previous,origin,self.chart.runes)
         if source is None:return
         if (p.get("stun_end",0)>now or p.get("root",0)>now or p.get("caught")
                 or p.get("hook_until",0)>now or p.get("dash_end",0)>now
                 or p.get("pull") or p.get("dive") or heroes.channeling(p,now)
                 or p.get("veil_action") or heroes.disoriented(p,now) or heroes.flying(p,now)):return
         destination=LINKS[source]
-        tx,ty=RUNES[destination]
+        tx,ty=self.chart.runes[destination]
         nx,ny=PORTAL_AXES[destination]
         battle=self.room["battle"]
-        if battle.magic.crossed(origin,RUNES[source],19):return
+        if battle.magic.crossed(origin,self.chart.runes[source],19):return
         # Reserve a separate spot for each arrival, always on the island
         # side of the trigger so walking away never sends the player back.
         for side,inward in ((0,0),(-60,0),(60,0),(0,60),(-60,60),(60,60)):
@@ -600,8 +661,7 @@ class Harbor:
             if type(n)!=int or n not in self.loot:return
             deck,end,(_,x,y,gold,gems)=self.loot[n]
             if deck!=self.boarded or now>=end or dist(pos,(x,y))>REACH:return
-            p["wallet"]+=gold
-            p["gems"]+=gems
+            self.credit(p,gold,gems,now)
             del self.loot[n]
 
     def plan(self,bot,now):
@@ -621,7 +681,7 @@ class Harbor:
                 return
         units=[q for q in self.room["battle"].units if q["hp"]>0] if not self.boarded else []
         target=min(rivals or (enemies if self.boarded else units),key=distance,default=None)
-        heading_home=not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
+        heading_home=not self.carried and not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
         # Let wounded bots contest nearby potions without crossing walls.
         potion=None
         if bot["hp"]<heroes.cap(bot)*.65:
@@ -632,14 +692,14 @@ class Harbor:
             goal=potion["x"],potion["y"]
         elif heading_home:
             port=bot["port"]
-            goal=tuple((a+b)/2 for a,b in zip(PORTS[port],BASES[port]["chest"]))
+            goal=tuple((a+b)/2 for a,b in zip(self.chart.ports[port],self.chart.bases[port]["chest"]))
         elif not self.boarded and (self.hunt_start is not None or (
                 self.start is not None and 0<self.next_hunt-(now-self.start)<8
-                and bot["hp"]>heroes.cap(bot)*.55 and bot["wallet"]<600)):
-            goal=CENTER
+                and bot["hp"]>heroes.cap(bot)*.55 and (self.carried or bot["wallet"]<600))):
+            goal=self.chart.center
         elif target:
             goal=(target["x"],target["y"])
-        else:goal=(cx,cy) if self.boarded else CENTER
+        else:goal=(cx,cy) if self.boarded else self.chart.center
         bot["target"]=target if target and distance(target)<640 and self.nav.clear(here,(target["x"],target["y"])) else None
         # M2 has no windup. A bot can dodge a visible incoming shot only
         # on its normal decision tick and spends its real Space cooldown.
@@ -652,11 +712,11 @@ class Harbor:
                 if 0<along<shot["left"] and abs(across)<48:
                     self.room["battle"].cast(bot,"dash",0)
                     break
-        if goal==CENTER and dist(here,goal)<90:
+        if goal==self.chart.center and dist(here,goal)<90:
             bot.update(path=[],hold=True)
             return
         bot["hold"]=False
-        if not potion and bot["target"] and distance(target)<min(300,heroes.spec(bot,heroes.combat.basic_attack(bot["look"]))[2]*.74) and goal!=CENTER and not heading_home:
+        if not potion and bot["target"] and distance(target)<min(300,heroes.spec(bot,heroes.combat.basic_attack(bot["look"]))[2]*.74) and goal!=self.chart.center and not heading_home:
             bot["path"]=[]
         elif self.nav.clear(here,goal):
             bot["path"]=[goal]
@@ -674,7 +734,7 @@ class Harbor:
             self.hunt_start=self.start+self.next_hunt
             self.taken=None
         for pid,p in self.players.items():
-            if not p["alive"] or dist((p["x"],p["y"]),CENTER)>RULES["huntRadius"]:
+            if not p["alive"] or dist((p["x"],p["y"]),self.chart.center)>RULES["huntRadius"]:
                 self.hunt.pop(pid,None)
             else:
                 self.hunt.setdefault(pid,now)
@@ -682,7 +742,7 @@ class Harbor:
         pid=min(self.hunt,key=self.hunt.get)
         if now-self.hunt[pid]<RULES["huntHold"]:return
         p=self.players[pid]
-        p["wallet"]+=RULES["huntGold"]
+        self.credit(p,RULES["huntGold"],0,now)
         heroes.award(self.room,p,ECONOMY["huntXP"])
         self.taken=(pid,now)
         self.hunt.clear()
@@ -755,17 +815,19 @@ class Harbor:
                      fire_at=real,think=0,path=[],aim_error=0,strafe=1,dodge_ready=0,dodge_until=0)
         self.room["battle"]=heroes.Arena(api,self.room)
         self.equip_trial()
+        if self.carried:
+            for p in self.players.values():p["wallet"]=p["objective"]=self.saved[p["id"]]["wallet"]
 
     def add_bot(self,p):
         # A late arrival needs a real island body as well as a Trial body.
         occupied={q["port"] for q in self.players.values() if q is not p}
-        i=next(i for i in range(len(PORTS)) if i not in occupied)
-        p.update(port=i,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
-        self.move(p,PORTS[i])
+        i=next(i for i in range(len(self.chart.ports)) if i not in occupied)
+        p.update(port=i,maelstrom=self.carried,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
+        self.move(p,self.chart.ports[i])
         heroes.reset(p)
         if self.frozen_at is not None:
             self.saved[p["id"]]={k:v for k,v in p.items() if k not in IDENTITY}
-            self.ashore[p["id"]]=PORTS[i]
+            self.ashore[p["id"]]=self.chart.ports[i]
         if self.boarded:
             p["life"]+=1
             self.move(p,MUSTER[i] if self.phase in ("loading","muster","speech") else self.spawn(p))
@@ -786,7 +848,8 @@ class Harbor:
         for p in self.players.values():self.equip_challenger(p)
 
     def equip_challenger(self,p):
-        p.update(level=15,peak=15,xp=heroes.CAMPAIGN["levels"][-1],safe=0,
+        levels=heroes.thresholds(p)
+        p.update(level=len(levels),peak=len(levels),xp=levels[-1],safe=0,
                      a=atan2(cy-p["y"],cx-p["x"]))
 
     def restore(self,real):
@@ -796,6 +859,7 @@ class Harbor:
         for pid,p in self.players.items():
             life=p["life"]+1
             keep={k:p[k] for k in IDENTITY if k in p}
+            if self.carried:keep.update(wallet=p["wallet"],objective=p["wallet"])
             p.clear()
             p.update(self.saved[pid])
             p.update(keep)
@@ -813,7 +877,7 @@ class Harbor:
         self.set_phase("islands",real,0)
         for pid,p in self.players.items():
             saved=self.saved[pid]
-            if pid==self.champion:p["wallet"]+=RULES["bonus"]
+            if pid==self.champion:self.credit(p,RULES["bonus"],0,now)
             p.update(alive=saved["alive"],hp=saved["hp"],respawn_at=saved["respawn_at"],
                      safe=max(saved["safe"],now+RULES["protection"]),think=0,path=[])
         self.saved.clear()
@@ -849,6 +913,9 @@ class Harbor:
 
     def tick(self,real):
         if self.finished:return
+        if self.phase=="victory":
+            self.finished=real>=self.until
+            return
         if self.phase=="gate" and real>=self.until:self.start_forest(self.until)
         if self.phase=="islands":
             self.settle_banks(self.clock(real if self.tried else min(real,self.until)))
@@ -909,13 +976,13 @@ class Harbor:
         hunting=self.hunt_start is not None and self.phase=="islands"
         remaining=self.next_hunt-elapsed
         warning=self.phase=="islands" and not hunting and 0<remaining<=RULES["huntWarning"]
-        return dict(huntSerial=self.hunt_serial,huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
+        return dict(carriedBank=self.carried,huntSerial=self.hunt_serial,huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
                     left=round(max(0,self.until-real),3),duration=self.duration,elapsed=round(elapsed,2),
                     locked=self.locked and self.phase!="gate",champion=self.champion,winner=self.winner,
                     hunt=round(now-self.hunt_start,2) if hunting else None,
                     claimAge=round(now-self.taken[1],2) if self.taken else 0,
                     taken=self.taken[0] if self.phase=="islands" and self.taken and now-self.taken[1]<3 else None,
-                    camps=[[x,y,ceil(end-now)] for (x,y),end in self.pack_timers.items()
+                    camps=[[x,y,max(1,ceil(end-now-1e-8))] for (x,y),end in self.pack_timers.items()
                            if self.phase=="islands" and end>now],
                     drops=[[*v,round(now+LOOT_LIFETIME-end,3)] for deck,end,v in self.loot.values() if not self.boarded and end>now],
                     ships=[dict(id=pid,port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),

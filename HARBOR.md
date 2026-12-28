@@ -2,7 +2,16 @@
 
 Välj Campaign i lobbyn. Som standard fylls lediga platser med botar så att ni blir fyra. Vid ett kort nätavbrott styr en bot spelarens karaktär medan klienten försöker återansluta i upp till 20 sekunder. Tryck **L** för att återvända till lobbyn.
 
-## På ön
+## Campaign 2 – Maelstrom Reach
+
+Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och två trappor till den nedsänkta mittarenan. Varje läger består av tre närstridsmonster och två skyttar. De tolv grupperna återkommer 120 sekunder efter att deras sista monster dött.
+
+- Ryggsäcken är banken. Först till 10 000 guld vinner direkt, även under The Demon’s Trial. Ädelstenar växlas direkt till guld. Du behöver aldrig lämna in bytet.
+- Varje död kostar 10 % av saldot, avrundat till närmaste hela mynt med halva mynt uppåt. Den som får sista träffen får hela beloppet. Om ett monster eller miljön dödar dig försvinner beloppet.
+- Nivå 6 är max och ger 5 % högre rörelsehastighet. Q, E, Shift och R låses upp på nivå 2–5. Tryck **K** för att se förmågorna.
+- Under demonfasen används tillfälligt nivå 6 med alla förmågor. När du återvänder till ön får du tillbaka din tidigare nivå och behåller ditt nya saldo.
+
+## På ön i Pacific Rift
 
 - Laddskärmen visar de fyra hörnbaserna. Servern inväntar varje klients bekräftelse på att laddningen är klar. Om laddningen tar mer än 120 sekunder avbryts starten.
 - Under de första 20 sekunderna kan du röra dig i basen. Matchklockan högst upp i mitten börjar gå när spjuten sänks. Den visar aktiv tid på ön och står stilla under demonfasen.

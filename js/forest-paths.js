@@ -33,7 +33,7 @@ export const palmCamps=new Set(["bilge-rats","salt-dogs"]);
 export const sandCamps=new Set(["violet-mutiny","red-knives"]);
 export const grassCamps=new Set(["black-sails","emerald-guard","blue-marauders"]);
 
-export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
+export function terrainPlan({reach,center:[cx,cy],bases,camps,runes,footings}){
   const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),roots=new Path2D();
   const sand=new Path2D(),grass=new Path2D(),shortGrass=new Path2D();
   for(const [x,y,a,b,kind] of footings){
@@ -42,6 +42,29 @@ export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
     const lean=Math.sin(.04*x+.07*y);
     pool(roots,x+4*lean,y+2,a*.54+skirt,b*.52+skirt,.17*lean);
     if(kind==="grove"||kind==="rock")pool(moss,x-5*lean,y+4,a*.59+24,b*.55+19,-.32*lean);
+  }
+  if(reach){
+    // Wide stone promenade around the crater. Grass only fills the eight
+    // outer bays. Keep the four inner parties on the dark slate compass.
+    for(const [x,y,w,h] of camps){
+      if(Math.abs(x-cx)<115)continue;
+      const lean=Math.sign((x-cx)*(y-cy));
+      pool(moss,x,y,w*.55,h*.53,.22*lean);
+      pool(flags,x,y,w*.42,h*.43,.14*lean);
+      pool(grass,x,y,w*.44,h*.4,.21*lean);
+      pool(grass,x+w*.25,y-h*.09*lean,w*.23,h*.28,-.38*lean);
+      pool(shortGrass,x-w*.26,y+h*.08*lean,w*.24,h*.32,.4*lean);
+    }
+    for(const {court:[x,y]} of bases)pool(road,x,y,102,86);
+    for(const [x,y] of runes)pool(road,x,y,67,61);
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      bank(road,cx,cy,sx,sy,[[0,223,56],[88,218,49],[185,212,37],[247,246,29],[324,289,57]]);
+      bank(road,cx,cy,sx,sy,[[284,0,53],[279,69,34],[247,136,36],[224,186,29],[231,227,35]]);
+      bank(road,cx,cy,sx,sy,[[0,142,40],[0,226,64],[0,315,38]]);
+      bank(moss,cx,cy,sx,sy,[[51,344,22],[85,314,26],[135,290,18]]);
+      bank(moss,cx,cy,sx,sy,[[376,176,21],[340,139,32],[349,62,20]]);
+    }
+    return {road,flags,moss,roots,sand,grass,shortGrass};
   }
   for(const [x,y,a,b,id] of camps){
     const lean=Math.sign((x-cx)*(y-cy));

@@ -410,7 +410,7 @@ function bar(c,h,w,height){
   const showXp=!h.port?.stage&&!(h.lounge&&inPractice(f.x,f.y));
   if(showXp){
     const thresholds=h.port?campaign.levels:xp;
-    const maxed=level>=thresholds.length;
+    const maxed=level>=(h.port?.carriedBank?campaign.maelstrom.maxLevel:thresholds.length);
     h.xpLabel=maxed?"MAX":(s.xp??0)+" / "+thresholds[level];
     h.xpRatio=maxed?1:h.port?xpFill(f,h.time):
       ((s.xp??0)-xp[level-1])/(xp[level]-xp[level-1]);
@@ -633,7 +633,7 @@ export function arenaHud(c,h,w,height){
         const cy=-51+i*42;
         portrait(c,r,-174,cy,38);
         text(c,r.name,-80,cy-7,15,r.isPlayer?mint:"white",136);
-        text(c,"LV "+r.level+"  •  "+(r.level>=15?"MAX":r.xp+" XP"),-80,cy+10,12,gold,134);
+        text(c,"LV "+r.level+"  •  "+(r.level>=(h.port?.carriedBank?campaign.maelstrom.maxLevel:15)?"MAX":r.xp+" XP"),-80,cy+10,12,gold,134);
         text(c,h.port||["hill","ctf"].includes(h.mode)?Math.floor(r.objective):r.frags,27,cy,17,gold);
         text(c,r.deaths,88,cy,16);
         text(c,h.port?r.level:r.powerups,156,cy,17,mint);

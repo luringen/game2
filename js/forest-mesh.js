@@ -3,7 +3,7 @@ import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-c
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
 import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,emerald,runeSites,torch,banner,groveInstances,
-  palm,vinePalm,heliconia,anchorPlate,pendant,isPortalPier,isSouthPass} from "./forest-groves.js";
+  fanPalm,windPalm,cascade,falls,palmRidge,palm,vinePalm,heliconia,anchorPlate,pendant,isPortalPier,isSouthPass} from "./forest-groves.js";
 import {bronze,pierCap,insetSlab,tropicalBanks,wallCoping,courtLantern} from "./forest-corsair.js";
 import {palmCamps} from "./forest-paths.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
@@ -85,6 +85,9 @@ function rootShade(plantings,waterlines,width,height,world){
 // the elevation transform. Rendering never needs to collect these outlines.
 export function forestMesh(layout,footprints=null){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
+  const reach=world.island==="maelstrom";
+  // The new berths reuse the vault carpentry 133 units in and 182 up the bank.
+  const dockX=reach?133:0,dockY=reach?182:0;
   const batches=[],foliage=[],magic=[],runeLights=[],sparks=[],glimmers=[];
   const trees=[],crystals=[],glass=[],waterlines=[],courtLamps=[];
   let seed=381,shadowEnd,solidEnd;
@@ -103,7 +106,7 @@ export function forestMesh(layout,footprints=null){
 
   function build(parts,index){
     const {quad,block,tube,line,column,lamp,lights}=parts;
-    const decor=dressing({...parts,cx,cy,plant,ivy,lantern,crystals,footprints});
+    const decor=dressing({...parts,cx,cy,reach,plant,ivy,lantern,crystals,footprints});
     const yard=vaultYard({...parts,plant,lantern,waterlines});
     const garden={foliage,glimmers,trees};
     function fronds(x,y,z,k,phase){
@@ -180,10 +183,10 @@ export function forestMesh(layout,footprints=null){
       const rim=shape.map(([a,b])=>[a*(.88+rand()*.23),b*(.89+rand()*.2),rand()*.11-.06]);
       const cap=tone([0x657e92,0x8294aa,0x71899c,0x678094]);
       const wall=tone([0x495b73,0x435877,0x50687c,0x3b566a]);
-      if(Math.abs(x-cx)>345&&Math.abs(y-cy)>404){
+      if(Math.abs(x-cx)>345-dockX&&Math.abs(y-cy)>404-dockY){
         // Clear outlying skerries from the channel without shifting
         // the deterministic vegetation seed along the rest of the coast.
-        if(w<23&&Math.abs(y-cy)>535)return;
+        if(w<23&&Math.abs(y-cy)>535-dockY)return;
         return reef.ledge(x,y,w,d,z,h,rim,tilt,shift,wall,cap);
       }
       function course(t,r){
@@ -277,7 +280,7 @@ export function forestMesh(layout,footprints=null){
           const dir=outward?side:-side;
           bracket(...pt(u,-dir*D*.5),dir);
         }
-        if(lit&&q===side){
+        if(lit&&(q===side||reach&&court)){
           if(z>0)lantern(...pt(u,0),z+37.8,.32);
           else if(court){
             const [px,py]=pt(u,D*.5+3.45);
@@ -516,7 +519,7 @@ export function forestMesh(layout,footprints=null){
       sets.forEach((list,k)=>{
         for(let i=from[k];i<list.length;i++)fixed.set(list[i],z);
       });
-      section(cx+sign*289,cy+604,55,80,()=>decor.flotsam(sign));
+      if(!reach)section(cx+sign*289,cy+604,55,80,()=>decor.flotsam(sign));
     }
     for(const pose of gates.poses){
       section(pose[0]/S,pose[1]/S,62,107,()=>dressGate(pose));
@@ -531,11 +534,11 @@ export function forestMesh(layout,footprints=null){
       for(let j=0;j<n;j++){
         const shoreX=ax+dx*(j+.5)/n,shoreY=ay+dy*(j+.5)/n;
         // Keep the seaward shelf under the sill of each timber wall.
-        const quay=Math.abs(shoreX-cx)>428&&Math.abs(shoreY-cy)>435;
+        const quay=Math.abs(shoreX-cx)>428-dockX&&Math.abs(shoreY-cy)>435-dockY;
         const reachOut=quay?19:10;
         const x=shoreX+dy/d*reachOut,y=shoreY-dx/d*reachOut;
-        const u=Math.abs(x-cx),v=Math.abs(y-cy);
-        const atDock=u>345&&v>404;
+        const u=Math.abs(x-cx)+dockX,v=Math.abs(y-cy)+dockY;
+        const atDock=reach?u>399&&v>421:u>345&&v>404;
         const underBridge=v>525&&Math.abs(u-469)<21;
         const mooring=v>530&&u>406&&u<504;
         const h=(7+rand()*12)*(underBridge?.16:mooring?.36:quay&&u<548?.79:atDock?1:1.28);
@@ -545,16 +548,16 @@ export function forestMesh(layout,footprints=null){
         section(rockX,rockY,atDock?57:46,atDock?85:82,()=>{
           const cap=shelf(rockX,rockY,36+rand()*5,(sill?13:34)+rand()*5,-1,h);
           if(atDock&&u>549&&v>435&&v<536)banks.push(cap);
-          const reach=14+rand()*9,px=x+dy/d*reach,py=y-dx/d*reach;
+          const scatter=14+rand()*9,px=x+dy/d*scatter,py=y-dx/d*scatter;
           if(rand()<.69){
             shelf(px,py,12+rand()*9,14+rand()*9,-2,5+rand()*7);
             shelf(px+dy/d*6+5,py-dx/d*5,9,10,-1,4.7);
           }
           // No trees behind portal arches, corner flags or
           // camp walls. The near shore uses low grass for visibility.
-          const clear=u<136||v<105||u>408&&v>399||y>cy+480||
+          const clear=reach?(u<184||v<257||atDock||y>cy+329):u<136||v<105||u>408&&v>399||y>cy+480||
             u>524&&(v<308||Math.abs(v-355)<41)||v>495&&u>144&&u<340;
-          const headland=atDock&&Math.abs(u-370)<2&&v>520;
+          const headland=!reach&&atDock&&Math.abs(u-370)<2&&v>520;
           const side=Math.sign(x-cx);
           if(atDock&&u>380&&u<418&&v>520&&y<cy){
             cliffFace(plant,1,rockX+side*2,rockY+15,1,36,side>0);
@@ -578,7 +581,8 @@ export function forestMesh(layout,footprints=null){
             const span=.7+rand()*.18,variant=Math.floor(5*rand());
             const side=rand()<.5?-1:1;
             if(!atDock){
-              if(v<=506)growCedar(garden,cap,side,variant,span);
+              if(reach)plant(variant%2?windPalm:fanPalm,cap[0],cap[1]+13,cap[2]-.6,46*span,46*span,side>0);
+              else if(v<=506)growCedar(garden,cap,side,variant,span);
               else if(u<160)banks.push(cap);
             }
             lastX=x;lastY=y;
@@ -609,7 +613,19 @@ export function forestMesh(layout,footprints=null){
         });
       }
     }
-    dressHeadlands(cx,cy,plant,waterlines);
+    if(reach){
+      // Frame the compass gates without growing palms into their sight lines.
+      for(const q of [-1,1]){
+        plant(palmRidge,cx+q*93,cy-369,7,63,63,q>0);
+        plant(q<0?cascade:falls,cx+q*92,cy+417,0,66,56,q>0);
+        for(const sy of [-1,1]){
+          plant(q===sy?fanPalm:windPalm,cx+q*418,cy+sy*304+9,9,48,48,q<0);
+          plant(emerald,cx+q*291,cy+sy*201+8,.5,12,12);
+          plant(emerald,cx+q*194,cy+sy*115+11,8,11,11);
+          plant(heliconia,cx+q*88,cy+sy*308+9,0,23,19,q<0);
+        }
+      }
+    }else dressHeadlands(cx,cy,plant,waterlines);
     // Keep the fronds on the flanks, away from guard ranks and flags.
     for(const camp of coves){
       const [x,y]=camp.center.map(n=>n/S),side=Math.sign(x-cx);
@@ -625,8 +641,8 @@ export function forestMesh(layout,footprints=null){
         plant(vinePalm,x-68,y+61,19,32,31,true);
       }
     }
-    tropicalBanks(rockFaces,banks,S,cx,cy,foliage,plant,RISE);
-    runeSites(cx,cy,(x,y,w)=>plant(emerald,x,y,0,w,w,false));
+    tropicalBanks(rockFaces,reach?[]:banks,S,cx,cy,foliage,plant,RISE);
+    if(!reach)runeSites(cx,cy,(x,y,w)=>plant(emerald,x,y,0,w,w,false));
     solidEnd=index();
     // The projected crown and this low-cost caster share one footprint.
     // The gaps between its lobes let light through at the tree's edge.

@@ -120,7 +120,7 @@ def unlock(p):
 
 def points(p):
     # Derive the budget from earned levels. Never accept a balance from a client.
-    if not p["learning"]:return 0
+    if not p["learning"] or p.get("maelstrom"):return 0
     spent=sum(max(0,n-1) for n in p["ranks"].values())
     return max(0,p["level"]-GATES["r"][0]-spent)
 

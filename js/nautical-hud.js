@@ -146,7 +146,22 @@ export function captainHud(c,h,w,height,art){
   const xpHeight=h.xpLabel?26:0;
   c.save();
   c.translate(0,xpHeight);
-  if(mine&&!h.port.stage){
+  if(mine&&h.port.carriedBank){
+    const bag=bagDisplay(f,h.time),loss=f.goldLoss&&h.time-f.goldLoss.at<1.6;
+    ribbon(c,82,70,332,78);
+    purse(c,139,96);
+    c.textAlign="left";
+    text(c,"BANK",161,96,16);
+    c.textAlign="center";
+    text(c,bag.value.toLocaleString("en-US")+" / "+goal.toLocaleString("en-US"),294,96,16+bag.pulse*2,ivory,144);
+    c.fillStyle="#554530";c.fillRect(127,111,237,3);
+    c.fillStyle=gold;c.fillRect(127,111,237*Math.min(1,bag.value/goal),3);
+    const risk=Math.floor((f.powerups+5)/10);
+    text(c,loss?"−"+f.goldLoss.value+" GOLD":"AT RISK   "+risk,181,130,14,loss?"#ff856f":gold,115);
+    if(f.level>=campaign.maelstrom.maxLevel)text(c,"+5% SPEED",301,130,14,mint);
+    else text(c,"10% ON DEATH",301,130,13,ivory);
+    if(mine.speed>0)text(c,"↑ "+mine.speed.toFixed(1)+"s",389,130,12,mint,46);
+  }else if(mine&&!h.port.stage){
     ribbon(c,82,70,332,78);
     const bag=bagDisplay(f,h.time);
     coins(c,138,97);purse(c,138,130);
@@ -255,7 +270,7 @@ export function muster(c,h,w,height,portrait){
   }else text(c,"DREADWAKE",0,-367,54,gold);
   wings(c,0,-291,378,.94);
   frame(c,-191,-307,382,32,14);
-  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
+  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":job.reach?"C A M P A I G N   2    ◆    MAELSTROM REACH":"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
   const [, ,size,ports,,depth]=h.layout;
   for(const ship of h.port.ships){
     const i=ship.port,row=h.rows.find(r=>r.id===ship.id);
@@ -264,7 +279,7 @@ export function muster(c,h,w,height,portrait){
     const y=top?-257:65,col=["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
     const [u,v]=ports[i];
     const [ux,uy]=job.chartPoint?job.chartPoint(u,v):[u/size,v/depth];
-    const px=(ux-.5)*(job.trial?700:675),py=54+(uy-.5)*(job.trial?394:675);
+    const px=(ux-.5)*(job.trial?700:job.reach?728:675),py=54+(uy-.5)*(job.trial?394:job.reach?655.2:675);
     const anchor=y+(top?94:192);
     c.save();c.shadowBlur=10;c.shadowColor=col;
     c.beginPath();c.moveTo(side*352,anchor);c.lineTo(side*303,anchor);c.lineTo(px,py);
@@ -328,7 +343,7 @@ export function riftVictory(c,g,score,t){
   }
   c.globalAlpha=progress;
   wings(c,0,-234,440,1.7);frame(c,-237,-256,474,44,21);
-  text(c,trial?"T H E   D E M O N ’ S   T R I A L":"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold);
+  text(c,trial?"T H E   D E M O N ’ S   T R I A L":score.mode==="maelstrom"?"MAELSTROM REACH   ◆   VICTORY":"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold);
   c.shadowBlur=15;c.shadowColor="#e9a23c";
   text(c,win.name,0,-148,65,ivory,720);
   c.shadowBlur=0;

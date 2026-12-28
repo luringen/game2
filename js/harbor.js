@@ -184,7 +184,8 @@ export function portHud(c,h,w,height){
       }
     }
   }
-  if(!collisions)for(const {chest:[u,v],color} of world.bases){
+  if(!collisions)for(const [i,{chest,color}] of world.bases.entries()){
+    const [u,v]=h.port.carriedBank?ports[i]:chest;
     const s=big?10:5;
     c.fillStyle=color;c.fillRect(u*k-s/2,v*k-s/2,s,s);
   }

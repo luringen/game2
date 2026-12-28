@@ -29,7 +29,7 @@ export function glowGrid(sources,w,h,S){
 
 // All placement is relative to existing cover. Mirrored lanes share clearance,
 // but the local stories differ between the four watches.
-export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lantern,crystals,footprints}){
+export function dressing({cx,cy,reach,quad,column,block,tube,line,rope,plant,ivy,lantern,crystals,footprints}){
   function vein(x,y,z,purple=false,k=1){
     const mat=purple?27:24;
     // Retain the purple mineral's own facets. Jade clusters use a
@@ -163,7 +163,7 @@ export function dressing({cx,cy,quad,column,block,tube,line,rope,plant,ivy,lante
       if(u>200)plant(cask,x+sx*16,front+4,0,19,17);
       else plant(emerald,x-sx*10,y+9,1,12,10);
       tuftWall(x,front);
-    }else if(southwest&&v>300&&u<200){
+    }else if(!reach&&southwest&&v>300&&u<200){
       plant(banner,x-8,y-d*.5-44,0,28,34,true);
     }else if(port)vein(x,front-3,28,false,.73);
   }

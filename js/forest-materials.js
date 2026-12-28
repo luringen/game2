@@ -207,6 +207,7 @@ void main(){
 export const forestFragment=worldHeader+`
 #define CAMPAIGN
 uniform ivec4 courtLamps;
+uniform bool maelstrom;
 `+pbr+contactLight+`
 uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
@@ -495,6 +496,17 @@ void main(){
       return;
     }
     stoneFloor(ground,color,normal,rough,metal,ao,emit,lampGain);
+    if(maelstrom&&pos.z<-.5){
+      vec2 p=(pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z;
+      float radius=length(p*vec2(1.,1.24));
+      if(radius<157.){
+        float spin=atan(p.y,p.x+.0001)*5.-time*1.24+radius*.12;
+        float foam=pow(max(0.,cos(spin+normal.x*2.)),7.);
+        float belt=smoothstep(42.,86.,radius)*(1.-smoothstep(102.,157.,radius));
+        float rune=1.-smoothstep(.15,.83,abs(radius-48.));
+        emit+=vec3(.002,.106,.083)*(belt*foam*.46+rune*(.38+.23*sin(spin)));
+      }
+    }
     if(pos.z<-.5){
       vec2 q=abs((pos.xy-vec2(0.,rise*pos.z)-court.xy)/court.z);
       float rim=smoothstep(141.,195.,length(q*vec2(1.,1.36)))*(1.-smoothstep(127.,173.,q.y))*(1.-smoothstep(183.,218.,q.x));

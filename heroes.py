@@ -55,7 +55,9 @@ CAMPAIGN=json.loads(Path(__file__).with_name("js").joinpath("campaign-rules.js")
                     .read_text(encoding="utf-8-sig").split("=",1)[1].strip().rstrip(";"))
 
 def thresholds(p):
-    return CAMPAIGN["levels"] if p.get("harbor") else XP
+    if not p.get("harbor"):return XP
+    if p.get("maelstrom"):return CAMPAIGN["levels"][:CAMPAIGN["maelstrom"]["maxLevel"]]
+    return CAMPAIGN["levels"]
 # Original projectile speed, lifetime, radius, damage and reload.
 VOID=(SHOTS["precision"][0],.85,SHOTS["precision"][1],39,M2_COOLDOWN)
 ARC=(690,1.65,8,58,.59)  # Only flight time extends the original 1.32s.
@@ -101,6 +103,7 @@ def clear_darkness(p):
     p.update(blood_end=0,blood_hits=0,shade_end=0)
 
 def reset(p, practice=False):
+    if practice or not p.get("harbor"):p.pop("maelstrom",None)
     combat.reset(p, p.get("harbor",False) and not practice)
     p.pop("disorient",None)
     clear_darkness(p)
@@ -210,6 +213,8 @@ def slow_factor(p,now):
 def movement(p,now):
     slow=slow_factor(p,now)*combat.PROFILES.get(p["look"],{}).get("speed",1)
     if p.get("harbor"):
+        if p.get("maelstrom") and p["level"]>=CAMPAIGN["maelstrom"]["maxLevel"]:
+            slow*=CAMPAIGN["maelstrom"]["speed"]
         if now<p.get("quick_until",0):slow*=p["quick_speed"]
     if p.get("flight_end",0)>now:return TEMPO["stormflight"]*slow
     if active(p,"ember",now):return TEMPO["flight"]*slow
@@ -429,7 +434,10 @@ class Arena:
             else:
                 # Campaign progression only affects damage dealt to crews.
                 if self.port and p.get("learning") and hero in combat.PROFILES:
-                    damage=combat.monster_hit(p,v,damage,slot,(p["level"]-1)*CAMPAIGN["damagePerLevel"])
+                    # Reach's final level grants movement only.
+                    steps=p["level"]-1
+                    if p.get("maelstrom"):steps=min(steps,CAMPAIGN["maelstrom"]["maxLevel"]-2)
+                    damage=combat.monster_hit(p,v,damage,slot,steps*CAMPAIGN["damagePerLevel"])
                 if draining(p,now):
                     self.api.apply_lifesteal(self.room,p,min(damage,v["hp"]),now)
                 v["hp"]=max(0,v["hp"]-damage)
@@ -1633,9 +1641,9 @@ class Arena:
 
     def populate(self):
         if self.port:
-            spots=self.api.harbor.TRIAL_HEALS if self.port.boarded else self.api.harbor.ISLAND_HEALS
+            spots=self.api.harbor.TRIAL_HEALS if self.port.boarded else self.port.chart.heals
             self.coins=[dict(x=x,y=y,at=0,heal=True) for x,y in spots]
-            if not self.port.boarded:self.units.extend(self.api.harbor.inhabitants())
+            if not self.port.boarded:self.units.extend(self.api.harbor.inhabitants(self.port.chart.camps))
             return
         if self.practice:
             for i,(x,y) in enumerate(self.api.CABIN["practiceBots"],start=1):

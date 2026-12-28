@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 50
+HERO_PROTOCOL = 51
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -189,7 +189,7 @@ def wall_boxes(width=WORLD_W):
     )
 
 
-PORT_MODES = ("harbor","trial")
+PORT_MODES = (*harbor.ISLANDS,"trial")
 MODES = (*PORT_MODES,"deck")
 # Combat rules are also exercised by the archived arena simulations.
 HERO_MODES = (*MODES,"dm","dm2","pit")
@@ -217,6 +217,7 @@ def arena_x(room):
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
+    if room["mode"] in harbor.ISLANDS:return harbor.ISLANDS[room["mode"]].size
     if room["mode"]=="trial":return harbor.TRIAL["width"]
     if room["mode"]=="pit":return PIT["width"]
     if room["mode"]=="deck":return SHIP_RIGHT-SHIP_LEFT
@@ -343,7 +344,7 @@ def arena_height(room):
     if room["mode"]=="pit":return PIT["height"]
     if room["mode"]=="deck":return SHIP_BOTTOM-SHIP_TOP
     if room["mode"]=="dm2":return HALL_H
-    if room["mode"]=="harbor":return harbor.HEIGHT
+    if room["mode"] in harbor.ISLANDS:return harbor.ISLANDS[room["mode"]].size
     return DM_H if room["mode"]=="dm" else WORLD_H
 
 def spawns(room):
@@ -358,7 +359,7 @@ def horizontal_limits(mode):
     if mode=="pit":return 0,PIT["width"]
     if mode=="deck":return SHIP_LEFT,SHIP_RIGHT
     if mode=="dm2":return WALL,HALL_W-WALL
-    if mode=="harbor":return 0,harbor.SIZE
+    if mode in harbor.ISLANDS:return 0,harbor.ISLANDS[mode].size
     if mode=="dm":
         return DM_X+WALL,DM_X+DM_W-WALL
     return (WALL,FORT_WIDTH-WALL) if mode in WIDE else (INNER_X,INNER_R)
@@ -961,7 +962,7 @@ def match_blob(room):
         "e": round(elapsed, 3),
         "port":room["portgame"].snapshot(real) if room.get("portgame") else None,
         **({"loading":room["loading"],"loaded":sorted(room["loaded"]),"progress":room["load_progress"]} if room.get("loading") else {}),
-        "layout":harbor.layout(room["mode"]=="trial") if room.get("portgame") and phase=="ready" else None,
+        "layout":room["portgame"].layout() if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
         "practiceClock":round(now-room["started"],3) if phase=="hub" else None,
         **({"vaultOpen":True} if phase=="hub" and vault_open(room) else {}),
@@ -2647,7 +2648,7 @@ def _setup_match(room,mode,now):
         room.update(phase="freeze",deadline=now+FREEZE,items=[],standings=ranking(room))
     snap=snap_of(room)
     if mode in PORT_MODES:
-        snap["match"]["layout"]=harbor.layout(room["mode"]=="trial")
+        snap["match"]["layout"]=room["portgame"].layout()
     broadcast(room,snap)
 
 
@@ -2715,7 +2716,7 @@ def final_score(room):
         detail=f'Blue {scores["blue"]}  Â·  {scores["red"]} Red'
     elif mode=="trial":
         detail="Demon’s Champion"
-    elif mode=="harbor" and standings:
+    elif mode in harbor.ISLANDS and standings:
         detail=f'{standings[0]["objective"]} gold secured'
     elif mode=="hill" and standings:
         detail=f'{standings[0]["objective"]:.2f} control points'
@@ -2746,7 +2747,7 @@ def publish_result(room):
     mode,standings,winners,draw=(result[k] for k in ("mode","rows","winners","draw"))
     room.update(bombs=[],deadline=0,monster="")
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
-    ranked=mode!="harbor" and len(finishers)>=2 and bool(standings) and not draw
+    ranked=mode not in harbor.ISLANDS and len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
     if ranked:
         entries=[(p["session"],p,30 if p["id"] in winners else 10)
@@ -3609,7 +3610,7 @@ async def handle_message(session, writer, host, raw):
                     room["loaded"].discard(pid)
                     room["load_progress"][pid]=0
                 snap=snap_of(room)
-                snap["match"]["layout"]=harbor.layout(room["mode"]=="trial")
+                snap["match"]["layout"]=room["portgame"].layout()
                 enqueue(p,snap)
                 return
         await send_json(writer,dict(t="no_resume"))

@@ -45,7 +45,7 @@ export function campaignProgress(g,f,p){
   // Drive the chest stream only from gold already secured by the server.
   // Aggregate consecutive snapshots, including gem-only deposits.
   const paid=p.objective-f.objective;
-  if(paid>0&&g.port?.phase==="islands"){
+  if(paid>0&&!g.port?.carriedBank&&g.port?.phase==="islands"){
     let b=f.deposit;
     if(!b||g.time-b.at>.28||b.revision!==g.port.revision){
       b=f.deposit={revision:g.port.revision,start:g.time,total:0,coins:[],sound:-1};
@@ -67,7 +67,13 @@ export function campaignProgress(g,f,p){
       f.bagGain=g.calm?null:{at:g.time,from:prev.wallet,to:h.wallet};
       if(!f.plunder?.some(b=>g.time-b.at<.15))sfx.feedback("gold");
     }
-  }else if(h.wallet<prev.wallet)f.bagGain=null;
+  }else if(h.wallet<prev.wallet){
+    f.bagGain=null;
+    if(g.port?.carriedBank&&f.isPlayer){
+      f.goldLoss={at:g.time,value:prev.wallet-h.wallet};
+      sfx.feedback("fallen");
+    }
+  }
   f.bountyGold=0;
   if(h.xp!==prev.xp){
     f.experience=g.calm||h.xp<prev.xp?null:{at:g.time,from:position(f,g.time),to:progress(h.xp)};
@@ -272,7 +278,7 @@ export function battleText(c,g,legacyLabels=true){
 export function plunder(g,f,m){
   const flights=f.plunder??=[];
   if(flights.length>=4)flights.shift();
-  flights.push({x:m.x,y:m.y-38,at:g.time,gold:m.gold,revision:m.voyage});
+  flights.push({x:m.x,y:m.y-38,at:g.time,gold:m.gold,revision:m.voyage,stage:g.port?.stage});
   f.bountyGold=(f.bountyGold||0)+m.gold;
   if(f.isPlayer)sfx.feedback("fallen");
 }

@@ -196,6 +196,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     textures.push(bakeLocal(gl,mesh,null,g.detail>=2?128:80));
     gl.useProgram(program);
     gl.uniform4fv(loc("extent"),extent);
+    gl.uniform1i(loc("maelstrom"),s.reach?1:0);
     gl.uniform3f(loc("court"),s.center[0]*s.S,s.center[1]*s.S,s.S);
     gl.uniform2fv(loc("home"),s.bases[0].court.map((n,i)=>Math.abs(n-s.center[i])));
     gl.uniform1f(loc("exposure"),1.);
@@ -277,6 +278,13 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
         shots.set([b.x,b.y,b.radius??113,1+(b.lens||0)],4*j);
         colors.set([(rgb>>16)*k,(rgb>>8&255)*k,(rgb&255)*k],3*j);
         if(++j===4)break;
+      }
+      // Gameplay effects have priority over the weather.
+      if(s.storm&&j<4&&g.detail){
+        const {x:u,y:v,power:k}=s.storm;
+        shotZ[j]=groundZ(g.layout[7],u*s.S,v*s.S)+95;
+        shots.set([u*s.S,v*s.S,585,1],4*j);
+        colors.set([95*k,221*k,255*k],3*j);
       }
       gl.uniform4fv(flashHeight,shotZ);
       gl.uniform4fv(frame[2],shots);gl.uniform3fv(frame[3],colors);

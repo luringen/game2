@@ -3,6 +3,7 @@ import {campTime} from "./campaign-feedback.js";
 import {riftSound} from "./rift-audio.js";
 import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
+import {reachSync,goldBurst} from "./maelstrom.js";
 import {sfx} from "./audio.js";
 import {paint} from "./harbor-sprites.js";
 import {actorLight} from "./harbor-terrain.js";
@@ -38,12 +39,13 @@ export function portSync(g,p){
   const prev=g.port;
   if(prev&&!p)g.releaseForest?.();
   riftSound(prev,p);
+  if(p?.carriedBank||prev?.carriedBank)reachSync(g,prev,p,sfx);
   if(!!prev!==!!p){
     if(p&&!p.standalone&&typeof createImageBitmap==="function")preloadSatchel();
     g.campaignText=null;
     g.harborActors?.clear();
     for(const f of g.fighters){
-      f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=f.deposit=f.plunder=null;
+      f.goldLoss=f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=f.deposit=f.plunder=null;
       f.bountyGold=0;
       f.damageAt=-Infinity;
       f.trialHidden=false;f.trialDepth=0;
@@ -60,7 +62,7 @@ export function portSync(g,p){
       g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;
       g.room=p.stage?trial:{width:g.layout[2],height:g.layout[5]};
     }
-    for(const f of g.fighters){f.trialHidden=p.locked;f.trialDepth=0}
+    for(const f of g.fighters){f.trialHidden=p.locked&&p.phase!=="victory";f.trialDepth=0}
   }
   g.port=p;
 }
@@ -100,7 +102,7 @@ export function harborClick(g,x,y){
     distance(f,u,v)<=world.portalReach&&Math.hypot((pos.x-u)/32,(pos.y-v+unit*20)/46)<unit)){
     send("portal");return true;
   }
-  if(!p.stage&&chest&&Math.abs(pos.x-chest[0])<17*unit&&Math.abs(pos.y-chest[1]+5*unit)<15*unit){
+  if(!p.carriedBank&&!p.stage&&chest&&Math.abs(pos.x-chest[0])<17*unit&&Math.abs(pos.y-chest[1]+5*unit)<15*unit){
     if(distance(f,...chest)>rules.bank)g.harborHint={text:"Move closer to your chest",end:g.time+1.3};
     return true;
   }
@@ -299,12 +301,14 @@ function treasureTrails(c,g,f,bag){
   const now=g.time,revision=g.port.revision;
   if(f.plunder?.length)f.plunder=f.plunder.filter(b=>{
     const age=now-b.at;
-    if(age<0||age>1.45||b.revision!==revision)return false;
-    const count=Math.min(18,9+Math.floor(b.gold/125));
+    const reach=g.port.carriedBank;
+    if(age<0||age>1.45||(reach?b.stage!==g.port.stage:b.revision!==revision))return false;
+    const count=reach?Math.min(24,10+Math.floor(Math.sqrt(b.gold)*.5)):Math.min(18,9+Math.floor(b.gold/125));
     if(!g.calm){
+      if(reach)goldBurst(c,b,bag,age);
       for(let i=0;i<count;i++){
         const t=(age-i*.018)/(.51+.06*Math.sin(i));
-        if(t>=0&&t<1)flyingCoin(c,b,bag,t,i,76);
+        if(t>=0&&t<1)flyingCoin(c,b,bag,t,i,reach?108:76);
       }
       if(age>.42&&age<.96){
         const u=(age-.42)/.54;
@@ -318,7 +322,14 @@ function treasureTrails(c,g,f,bag){
     if(age>.46&&!b.arrived){
       b.arrived=true;
       f.pack.bump=now;
-      if(f.isPlayer)sfx.feedback("gold",1.24);
+      if(f.isPlayer){
+        sfx.feedback("gold",1.24);
+        if(reach){
+          sfx.brush(.18,6200,1700,.12,.06);
+          sfx.brush(.24,7100,3450,.09,.16);
+          sfx.thump(2130,2050,.23,.041);
+        }
+      }
     }
     if(age>.46){
       c.save();c.globalAlpha=Math.min(1,(1.45-age)*4);
@@ -498,7 +509,7 @@ export function portObjects(c,g,view,halfW,halfH){
     }
     if(p.hunt!=null||p.taken)vault(c,g,...g.layout[4],p.hunt??5,p.claimAge||0,false);
     const [x,y]=homeChest(g);
-    if(Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
+    if(!p.carriedBank&&Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
       if(!can)label(c,"HOME CHEST",x,y-28*world.scale,23);
       // Keep the proximity marker on the paving, clear of the lock and lid.
@@ -574,9 +585,10 @@ export function phaseHud(c,h,w,height){
     label(c,line,x,y+1,size,color,span-16);
   };
   if(!home)return;
+  const island=world.island==="maelstrom"?"MAELSTROM REACH":"PACIFIC RIFT";
   if(phase==="gate"){
-    hint("PACIFIC RIFT   ·   "+seconds,gold,48,21);
-    hint("Bank "+rules.goal.toLocaleString("en-US")+" gold to win   ·   Gates open in "+seconds+"s",ice,102,16);
+    hint(island+"   ·   "+seconds,gold,48,21);
+    hint(p.carriedBank?"Carry 10,000 gold to win   ·   Lose 10% on death   ·   Gates in "+seconds+"s":"Bank "+rules.goal.toLocaleString("en-US")+" gold to win   ·   Gates open in "+seconds+"s",ice,102,16);
   }else if(phase==="islands"){
     const rune=!f.down?nearPortal(world,f):-1;
     if(p.huntIn!=null){
@@ -594,7 +606,7 @@ export function phaseHud(c,h,w,height){
     const at=p.hunt!=null&&p.hunt<5?159:p.huntIn!=null||p.hunt!=null||p.taken?115:70;
     if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,at);
     else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,at);
-    else if(!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)
+    else if(!p.carriedBank&&!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)
       hint(!f.powerups&&!home.gems?"Your treasure is secure":
         home.bankWait>0?"Bank interrupted  ·  "+home.bankWait.toFixed(1)+"s":
         "Banking  ·  "+(f.powerups+home.gems*rules.gem)+" gold left",home.bankWait>0?"#ffa07a":ice,at);
@@ -606,7 +618,7 @@ export function phaseHud(c,h,w,height){
     label(c,"T H E    A B Y S S A L    J U D G E",mid,height*.85-42,16,"#ff9354");
   }else if(phase==="prize"||phase==="homefade"||phase==="victory"){
     const row=find(p.winner||p.champion);
-    hint(phase==="victory"?"PACIFIC RIFT    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);
+    hint(phase==="victory"?island+"    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);
     if(row)hint(row.name+"    ·    "+row.look.name,ice,height*.12+63,20);
     if(!p.standalone&&phase!=="victory"&&(k>.19||phase==="homefade"))hint("+"+rules.prize[0].toLocaleString("en-US")+" GOLD",gold,height*.82,25);
   }else if(p.stage&&!p.locked){

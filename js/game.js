@@ -81,7 +81,7 @@ function pitContact(x,y,r,actor){
   if(actor){actor.x=cx+(x-cx)/d;actor.y=cy+(y-cy)/d}
   return true;
 }
-const respawnDelay = mode => mode === "harbor" || mode === "trial" ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
+const respawnDelay = mode => mode === "harbor" || mode === "maelstrom" || mode === "trial" ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.hero ? movement.bot.dodge : f.level>=5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -1799,7 +1799,7 @@ export class Game {
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
-    if((nextMode==="harbor"||nextMode==="trial")&&place==="arena"){
+    if((nextMode==="harbor"||nextMode==="maelstrom"||nextMode==="trial")&&place==="arena"){
       buildPort(this);
       return;
     }
@@ -2160,7 +2160,13 @@ export class Game {
           wakeGates(this.layout,p.x,p.y,this.time);
           const tint="#52ecde";
           this.spark(f.x,f.y,tint,14);this.spark(p.x,p.y,tint,21);
-          if(f.isPlayer){this.sentStates.length=0;sfx.chime([294,440,659])}
+          if(f.isPlayer){
+            this.sentStates.length=0;sfx.chime([294,440,659]);
+            if(msg.match.port.carriedBank){
+              sfx.brush(.32,175,4200,.29);sfx.brush(.67,3900,260,.23,.17);
+              sfx.thump(174,49,.46,.24);
+            }
+          }
         }
         f.life=p.life;
         f.vitality=f.restored=null;

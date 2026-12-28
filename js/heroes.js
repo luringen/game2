@@ -1,3 +1,4 @@
+import {campaign} from "./campaign-rules.js";
 import {combat} from "./combat-rules.js";
 import {syncVeil,veilEvent} from "./veil-state.js";
 import {hall} from "./grand-hall.js";
@@ -75,7 +76,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     }
   }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
-  if(phase==="play"&&p.hero.harbor&&!port?.stage&&!port?.locked)campaignProgress(g,f,p);
+  if(phase==="play"&&p.hero.harbor&&(port?.carriedBank||(!port?.stage&&!port?.locked)))campaignProgress(g,f,p);
   if(f.stopRush&&!p.hero.flight&&(prev?.flight||!p.hp)){
     if(prev?.flight>.13||!p.hp)f.stopRush();
     f.stopRush=null;
@@ -160,7 +161,7 @@ export function syncHero(g,f,p,phase,port=g.port){
   if((phase==="play"&&!port?.stage&&!port?.locked||phase==="hub"&&prev)&&p.level>f.level){
     f.ascend=g.time;
     if(f.isPlayer)sfx.feedback("level");
-    if(!g.calm)g.spark(f.x,f.y,"#ffcf5a",p.level===15?38:18);
+    if(!g.calm)g.spark(f.x,f.y,"#ffcf5a",p.level===(port?.carriedBank?campaign.maelstrom.maxLevel:15)?38:18);
   }
   if(phase==="hub"&&f.isPlayer){
     if(p.level<f.level)f.ascend=undefined;

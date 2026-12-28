@@ -1,0 +1,176 @@
+"""Campaign 2 rules and cross-stage regression checks."""
+from collections import Counter
+import unittest
+from unittest.mock import patch
+
+import combat
+import harbor
+import heroes
+import server
+
+
+class MaelstromTests(unittest.TestCase):
+    def setUp(self):
+        self.now=2000.
+        clock=patch.object(server.time,"monotonic",lambda:self.now)
+        clock.start()
+        self.addCleanup(clock.stop)
+        room=self.room=server.fresh_room()
+        for key in ("jarl","rift","wick","ember"):
+            p=server.new_player(room,key,key,(0,0))
+            p.update(look=key)
+            room["players"][key]=p
+        server.begin_match(room,"maelstrom",self.now)
+        self.game=room["portgame"]
+        self.a,self.b,self.c,self.d=room["players"].values()
+        self.now=self.game.until+.01
+        self.game.tick(self.now)
+
+    def test_island(self):
+        g=self.game
+        m=g.chart
+        self.assertIs(m,harbor.REACH_CHART)
+        self.assertEqual(g.layout()[7]["island"],"maelstrom")
+        self.assertEqual(server.arena_width(self.room),m.size)
+        self.assertEqual(len(self.room["battle"].units),60)
+        self.assertEqual(len(m.camps),12)
+        for camp in m.camps:
+            crew=[v for v in self.room["battle"].units if v["camp"] is camp]
+            self.assertEqual(Counter(v["npc"] for v in crew),{"swabbie":3,"gunner":2})
+            self.assertTrue(all(m.nav.walk(*heroes.pos(v)) for v in crew))
+            self.assertTrue(m.nav.route(m.center,camp["center"],connected=True))
+        for pt in m.ports:
+            self.assertFalse(m.gate_nav.route(pt,m.center,connected=True))
+            self.assertTrue(m.nav.route(pt,m.center,connected=True))
+        for pt in m.heals:
+            self.assertTrue(m.nav.walk(*pt))
+        for i,pt in enumerate(m.runes):
+            g.move(self.a,pt)
+            g.cross_portal(self.a,self.now)
+            self.assertTrue(g.walk(*heroes.pos(self.a)))
+            self.assertNotEqual(pt,heroes.pos(self.a))
+            self.assertEqual(harbor.LINKS[i],min(range(4),key=lambda j:harbor.dist(m.runes[j],heroes.pos(self.a))))
+
+    def test_cap_speed_only(self):
+        for p in self.game.players.values():
+            p.update(xp=775,level=4)
+            heroes.award(self.room,p,1)
+            self.assertEqual(p["level"],5)
+            ranks=dict(p["ranks"])
+            speed=heroes.movement(p,self.now)
+            for _ in range(3):heroes.award(self.room,p,10000)
+            self.assertEqual((p["level"],p["peak"],p["xp"]),(6,6,1010))
+            self.assertEqual(p["ranks"],ranks)
+            self.assertEqual(combat.points(p),0)
+            self.assertAlmostEqual(heroes.public(p,self.now)["move"],speed*1.05)
+        server.begin_match(self.room,"harbor",self.now)
+        heroes.award(self.room,self.a,10000)
+        self.assertEqual(self.a["level"],15)
+        self.assertFalse(self.room["portgame"].carried)
+
+    def balance(self,p,amount):
+        self.assertEqual((p["objective"],p["wallet"],p["gems"]),(amount,amount,0))
+
+    def test_immediate_credit_and_no_deposit(self):
+        g,p=self.game,self.a
+        self.assertTrue(g.snapshot(self.now)["carriedBank"])
+        v=self.room["battle"].units[0]
+        g.reward(p,v,self.now)
+        amount=p["wallet"]
+        self.assertGreater(amount,0)
+        g.reward(p,v,self.now)
+        self.balance(p,amount)
+        g.credit(p,12,1,self.now)
+        g.move(p,g.chart.bases[0]["chest"])
+        for t in (1,5,10):g.settle_banks(self.now+t)
+        self.balance(p,amount+12+harbor.GEM_VALUE)
+        self.assertFalse(g.banking)
+
+    def test_full_pack_timer_and_treasure_win(self):
+        g,a=self.game,self.a
+        pack=self.room["battle"].units[:5]
+        for mob in pack:
+            self.assertFalse(g.pack_timers)
+            mob["hp"]=0
+            g.crew_fallen(mob,self.now)
+        self.assertEqual(g.snapshot(self.now)["camps"],[[*pack[0]["guard"],120]])
+        g.credit(a,harbor.GOAL-harbor.RULES["huntGold"],0,self.now)
+        g.move(a,g.chart.center)
+        g.warn_chest(self.now)
+        arrive=self.now+harbor.RULES["huntWarning"]
+        g.tick(arrive)
+        g.tick(arrive+harbor.RULES["huntHold"]+.01)
+        self.balance(a,harbor.GOAL)
+        self.assertEqual(g.phase,"victory")
+        self.assertEqual(g.winner,a["id"])
+
+    def test_plunder_once_per_life(self):
+        g,a,b=self.game,self.a,self.b
+        g.credit(a,5000,0,self.now)
+        a["helpers"][self.c["id"]]=self.now
+        with patch.object(self.room["battle"],"emit") as emit:
+            server.kill_player(self.room,a,b)
+            server.kill_player(self.room,a,self.c)
+            transfers=[m for m in emit.call_args_list if m.args[0]=="plunder"]
+            self.assertEqual(len(transfers),1)
+            self.assertEqual(transfers[0].kwargs["gold"],500)
+        self.balance(a,4500)
+        self.balance(b,500)
+        self.balance(self.c,0)
+        self.now+=.55
+        g.tick(self.now)
+        self.assertTrue(a["alive"])
+        server.kill_player(self.room,a,b)
+        self.balance(a,4050)
+        self.balance(b,950)
+        self.assertFalse(g.loot)
+
+    def trial(self):
+        g=self.game
+        for phase in ("dusk","lift","extract","linger","fade","muster","speech","scatter","battle"):
+            self.now=g.until+.01
+            g.tick(self.now)
+            self.assertEqual(g.phase,phase)
+
+    def test_trial_transfers_survive_return(self):
+        g,a,b=self.game,self.a,self.b
+        g.credit(a,5000,0,self.now)
+        self.trial()
+        self.assertEqual(a["level"],6)
+        self.balance(a,5000)
+        server.kill_player(self.room,a,b)
+        self.balance(a,4500)
+        self.balance(b,500)
+        self.now=g.until+.01
+        g.tick(self.now)
+        self.assertEqual(g.phase,"last")
+        server.kill_player(self.room,a,b)
+        self.balance(a,4050)
+        self.balance(b,950)
+        g.champion=b["id"]
+        g.restore(self.now+1)
+        g.land(self.now+2)
+        self.balance(a,4050)
+        self.balance(b,950+harbor.RULES["bonus"])
+        self.assertEqual(a["level"],1)
+
+    def test_no_killer_no_payout(self):
+        self.game.credit(self.a,1235,0,self.now)
+        server.kill_player(self.room,self.a,None)
+        self.balance(self.a,1111)
+        self.balance(self.b,0)
+        self.assertFalse(self.game.loot)
+
+    def test_victory_from_trial_last_hit(self):
+        g,a,b=self.game,self.a,self.b
+        g.credit(a,5000,0,self.now)
+        g.credit(b,9500,0,self.now)
+        self.trial()
+        server.kill_player(self.room,a,b)
+        self.balance(b,10000)
+        self.assertEqual(g.winner,b["id"])
+        self.assertTrue(g.locked and g.boarded)
+        g.tick(self.now+1.5)
+        self.assertTrue(g.finished)
+        server.end_match(self.room,self.now+1.5)
+        self.assertEqual(self.room["locked"]["winners"],[b["id"]])

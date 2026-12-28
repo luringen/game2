@@ -38,15 +38,17 @@ export function training(game){
       if(!panel.hidden)show(false);
       return;
     }
-    const next=[key,practice,f.level,s.points,s.tempestForm,!!s.shade,...slots.map(k=>s.ranks[k])].join("/");
+    const reach=!!game.port?.carriedBank;
+    const next=[key,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,...slots.map(k=>s.ranks[k])].join("/");
     if(next===signature)return;
     if(!panel.hidden&&signature&&!game.calm)sfx.feedback("gold",.45);
     signature=next;
     root.classList.toggle("earned",s.points>0);
-    toggle.textContent=practice?"K  ·  Test ranks":s.points?"K  ·  "+s.points+" skill point"+(s.points===1?"":"s"):"K  ·  Build";
+    toggle.textContent=practice?"K  ·  Test ranks":reach?"K  ·  Abilities":s.points?"K  ·  "+s.points+" skill point"+(s.points===1?"":"s"):"K  ·  Build";
     if(panel.hidden)return;
-    panel.querySelector("strong").textContent=practice?"Practice Range":f.look.name+"  ·  "+s.points+" available";
+    panel.querySelector("strong").textContent=practice?"Practice Range":reach?f.look.name+"  ·  Lv "+f.level:f.look.name+"  ·  "+s.points+" available";
     panel.querySelector("footer").textContent=practice?"Free ranks  ·  Cooldowns shown for matches":
+      reach?"Q 2  ·  E 3  ·  Shift 4  ·  R 5  ·  Lv 6  +5% speed":
       f.level<=combat.gates.r[0]?"Auto unlocks  ·  Q 2  ·  E 3  ·  Shift 4  ·  R 5":`1–${combat.profiles[key].primary===false?4:5} to invest  ·  Choices last this raid`;
     const moves=abilities({player:f,port:game.port,time:game.time,calm:true,lounge:practice});
     list.replaceChildren();
@@ -60,16 +62,17 @@ export function training(game){
       const can=gate!=null&&(practice||s.points>0&&f.level>=gate);
       minus.hidden=!practice;
       minus.disabled=rank<=combat.start[slot];
+      plus.hidden=reach;
       plus.disabled=!can;
       for(const b of [minus,plus])b.setAttribute("aria-label",b.textContent+" "+a.name);
       minus.onclick=()=>spend(i,-1);
       plus.onclick=()=>spend(i,1);
       const pen=row.querySelector("canvas").getContext("2d");
       skillArt(pen,a,i-1,40,40,key,kits[key].color);
-      row.querySelector("b").textContent=(list.childElementCount+1)+"  "+a.key+" · "+a.name+"   "+rank+"/"+gates.length;
+      row.querySelector("b").textContent=reach?a.key+" · "+a.name:(list.childElementCount+1)+"  "+a.key+" · "+a.name+"   "+rank+"/"+gates.length;
       const stats=n=>values(key,slot,n,f.level,s).text;
       row.querySelector("small").textContent=rank?stats(rank):"Locked";
-      row.querySelector("em").textContent=gate==null?"Max rank":
+      row.querySelector("em").textContent=reach?(rank?"Ready at Lv "+gates[0]:"Unlocks at Lv "+gate):gate==null?"Max rank":
         (practice||f.level>=gate?"→ ":"Lv "+gate+"  ·  ")+stats(rank+1);
       list.append(row);
     }

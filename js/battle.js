@@ -1,4 +1,5 @@
 import {undertow,spectralPistols,infernoBeam} from "./combat-effects.js";
+import {campaign} from "./campaign-rules.js";
 import {prepareActorLight} from "./captain-light.js";
 import {twisterLifetime} from "./firestorm.js";
 import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
@@ -488,7 +489,7 @@ function onDeck(view,x,y,pad){
 
 // A double wave at the feet, a rising fan of light, then a short title
 // above the nameplate. Keep the centre clear for the character silhouette.
-function levelRise(c,f,age,calm){
+function levelRise(c,f,age,calm,maxLevel){
   const fade=Math.min(1,(2.1-age)*2.5),local=f.isPlayer;
   c.save();c.translate(f.x,f.y);
   if(!calm&&age<1.65){
@@ -529,7 +530,7 @@ function levelRise(c,f,age,calm){
   if(local){
     c.globalAlpha=fade;
     const y=calm?-174:-166-16*Math.min(1,age*2.8);
-    const title=(f.level===15?"MAX LEVEL":"LEVEL UP")+"  ·  "+f.level;
+    const title=(f.level===maxLevel?"MAX LEVEL":"LEVEL UP")+"  ·  "+f.level;
     c.font="bold 26px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
     const width=c.measureText(title).width/2;
     const band=c.createLinearGradient(-width-52,0,width+52,0);
@@ -763,13 +764,14 @@ export function battleArt(c,g,view,plates=null){
   for(const s of b.shots)if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&s[2]!=="jarl"&&!isMatter(s))shot(c,s,g,t);
   drawMatter(c,g);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
+  const maxLevel=g.port?.carriedBank?campaign.maelstrom.maxLevel:15;
   for(const f of g.fighters){
     if(f.hero?.caught)g.wickLinks.push([f.hero.caught,f.x,f.y]);
     const age=g.time-f.ascend;
     if(age>=0&&age<2.1&&!f.down&&!(f.respawn>0)){
-      levelRise(c,f,age,g.calm);
+      levelRise(c,f,age,g.calm,maxLevel);
     }else if(g.time-f.spawnAt>=0&&g.time-f.spawnAt<1.6){
-      const age=g.time-f.spawnAt,max=f.level===15;
+      const age=g.time-f.spawnAt,max=f.level===maxLevel;
       c.save();c.translate(f.x,f.y);c.globalAlpha=1-age/1.6;
       const col=max?"#ffdb68":"#70ffe6";
       for(let j=0;j<(max?18:9);j++){
