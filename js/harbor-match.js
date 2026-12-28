@@ -1,5 +1,4 @@
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
-import {campTime} from "./campaign-feedback.js";
 import {riftSound} from "./rift-audio.js";
 import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
@@ -48,7 +47,7 @@ export function portSync(g,p){
       f.goldLoss=f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=f.deposit=f.plunder=null;
       f.bountyGold=0;
       f.damageAt=-Infinity;
-      f.trialHidden=false;f.trialDepth=0;
+      f.trialHidden=false;f.trialDepth=f.trialLift=0;
     }
   }
   if(!p){g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
@@ -62,7 +61,7 @@ export function portSync(g,p){
       g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;
       g.room=p.stage?trial:{width:g.layout[2],height:g.layout[5]};
     }
-    for(const f of g.fighters){f.trialHidden=p.locked&&p.phase!=="victory";f.trialDepth=0}
+    for(const f of g.fighters){f.trialHidden=p.locked&&p.phase!=="victory";f.trialDepth=f.trialLift=0}
   }
   g.port=p;
 }
@@ -122,11 +121,10 @@ export function harborView(g,scale){
   const p=g.port,f=g.player;
   const view=(camX,camY)=>({camX,camY,scale});
   if(p.stage){
-    // During the launch the server already holds the landing coordinates.
-    // Track the same interpolated position used by liftPirate.
-    if(p.phase==="scatter"){
-      const [x,y]=g.layout[7].rules.muster[mine(p,f).port],u=ease(progress(p));
-      return view(mix(x,f.x,u),mix(y,f.y,u));
+    if(p.phase==="recall")return view(f.x,f.y-40);
+    if(["muster","ritual","scatter"].includes(p.phase)){
+      const [x,y]=arenaCenter,u=p.phase==="scatter"?ease(progress(p)):0;
+      return view(mix(x,f.x,u),mix(y-44,f.y,u));
     }
     // Let Game.view use the local player's normal campaign tracking,
     // including aim lead, leaps, and the snap on each new life.
@@ -135,6 +133,10 @@ export function harborView(g,scale){
       if(target)return view(target.x,target.y);
     }
     return null;
+  }
+  if(p.phase==="slam"){
+    const k=progress(p),t=k*p.duration,power=g.calm?0:(g.combatCamera?.shake??100)*.01*(1-k)**2;
+    return view(f.x+12*power*Math.sin(t*91),f.y-40+19*power*Math.cos(t*73));
   }
   if(p.locked)return view(f.x,f.y-40);
   return null;
@@ -150,10 +152,12 @@ function ward(c,x,y,t,r,col,opacity=1){
   for(const a of [74,79,99]){
     c.beginPath();c.arc(0,0,a,0,tau);c.strokeStyle=col;c.stroke();
   }
+  c.beginPath();
   for(let n=0;n<25;n++){
     c.rotate(tau/25);
-    c.beginPath();c.moveTo(-2,-95);c.lineTo(-2,-82);c.lineTo(3,-90);c.lineTo(-5,n%2?-93:-86);c.stroke();
+    c.moveTo(-2,-95);c.lineTo(-2,-82);c.lineTo(3,-90);c.lineTo(-5,n%2?-93:-86);
   }
+  c.stroke();
   c.rotate(-t*.73);c.lineWidth=2.2;c.strokeStyle="#acdfff";
   c.beginPath();
   for(let i=0;i<5;i++)c.lineTo(74*Math.sin(i*tau*.4),-74*Math.cos(i*tau*.4));
@@ -161,7 +165,7 @@ function ward(c,x,y,t,r,col,opacity=1){
   c.restore();
   c.save();c.translate(x,y);c.globalAlpha*=opacity;
   for(let i=0;i<32;i++){
-    const a=2.4*i+t*1.4,u=(t*.54+i*.617)%1;
+    const a=2.4*i+t*1.4,u=(t*.54+i*.431)%1;
     const px=Math.cos(a)*r*(.5+.32*Math.sin(i)),py=Math.sin(a)*r*.36-r*1.5*u;
     c.globalAlpha=opacity*Math.sin(u*Math.PI);
     if(i%4===0)flare(c,px,py,r*.42,col);
@@ -169,52 +173,154 @@ function ward(c,x,y,t,r,col,opacity=1){
   }
   c.restore();
 }
-export function liftPirate(c,g,f){
-  const p=g.port,k=progress(p),t=g.time;
-  if(p.phase==="scatter"){
-    const [x,y]=g.layout[7].rules.muster[mine(p,f).port];
-    c.translate((x-f.x)*(1-ease(k)),(y-f.y)*(1-ease(k))-Math.sin(Math.PI*k)*142);
-  }
-  if(p.phase==="fade")return true;
-  if(["lift","extract","linger"].includes(p.phase)){
-    const charge=p.phase==="lift",sink=p.phase==="extract",empty=p.phase==="linger";
-    const strength=charge?ease(4*k):empty?1-ease(k*1.35):1;
-    const r=charge?125*(.52+.48*ease(4*k)) : sink?125-42*ease(k):83-55*ease(k);
-    const spin=g.calm?0:t+(sink?k*k:0);
-    if(strength>0){
-      ward(c,f.x,f.y+32,spin,r,"#b61750",strength);
-      // A widening rift beneath the star draws a spiral of embers into its core.
-      c.save();c.translate(f.x,f.y+32);c.scale(1,.65);c.globalAlpha=strength;
-      const core=charge?ease(k)*.29:sink?.29+.33*ease(k):.62*(1-ease(k*2));
-      oval(c,0,0,r*core,r*core,"#06020e");
-      c.globalCompositeOperation="lighter";
-      const speed=g.calm?0:t*.61+(sink?k*k*.84:empty?.84:0);
-      for(let i=0;i<35;i++){
-        const u=(speed+i*.618)%1,theta=i*tau/5+u*2.7;
-        c.save();c.rotate(theta);c.globalAlpha=strength*Math.sin(Math.PI*u);
-        c.strokeStyle=i%3?"#ff4652":"#ffc080";c.lineWidth=i%3?1.6:2.4;
-        const x=r*(1.46-u*1.41);
-        c.beginPath();c.moveTo(x,0);c.lineTo(x+7,-x*(sink?.27:.1));c.stroke();
-        c.restore();
-      }
-      c.restore();
+// Power-up rings rise from the deck. Draw the near half of the helix over the
+// pirate, so the gold folds into their body instead of passing behind them.
+export function championAura(c,g,f,front=false){
+  const k=progress(g.port),t=k*g.port.duration;
+  const pulse=g.calm?.35:(1-(t*2)%1)**2,opacity=ease(k*12);
+  c.save();c.translate(f.x,f.y+28);c.globalAlpha=opacity;
+  if(!front){
+    c.globalCompositeOperation="lighter";
+    flare(c,0,-55,175+35*pulse,"#cc6b11");
+    const shaft=c.createLinearGradient(0,0,0,-295);
+    shaft.addColorStop(0,"#ffb02488");shaft.addColorStop(1,"#e68c0300");
+    c.fillStyle=shaft;
+    for(let i=0;i<11;i++){
+      const x=Math.sin(5.3*i+(g.calm?0:t))*83;
+      c.beginPath();c.moveTo(.4*x,0);c.lineTo(x-15,-295);c.lineTo(x+15,-295);c.closePath();c.fill();
     }
-    f.trialDepth=empty?1:sink?ease(k):0;
-    if(f.trialDepth>.995)return true;
-  }else if(p.phase==="muster"||p.phase==="return"){
-    f.trialDepth=ease(1-k);
-    ward(c,f.x,f.y+32,t,106,"#186dff",1-ease((k-.76)*4.2));
-    if(f.trialDepth>.995)return true;
-  }else return false;
-  // Cut the character and satchel at ground level during extraction and arrival.
-  if(f.trialDepth>0){
-    c.beginPath();c.rect(f.x-260,f.y-390,520,426);c.clip();
+    for(let j=0;j<3;j++){
+      const u=g.calm?j/3:(t+j/3)%1;
+      c.globalAlpha=opacity*(1-u);c.lineWidth=3.5-2*u;c.strokeStyle="#ffcb4b";
+      c.beginPath();c.ellipse(0,-6-u*152,62+u*50,24+u*15,0,0,tau);c.stroke();
+    }
   }
+  c.globalCompositeOperation="source-over";
+  const count=g.calm?12:36;
+  for(let i=0;i<count;i++){
+    const u=(t*(g.calm?.45:1.04)+i/count)%1;
+    const a=i*tau/3+u*(g.calm?0:4.7);
+    if((Math.sin(a)>0)!==front)continue;
+    const r=150-133*u,px=Math.cos(a)*r,py=Math.sin(a)*r*.47-96*u-64*Math.sin(u*Math.PI);
+    const w=2+5*Math.abs(Math.sin(a+7*u));
+    c.globalAlpha=opacity*ease(u*5)*ease((1-u)*4);
+    flare(c,px,py,21,"#ef8a09");
+    oval(c,px,py+1,w+1,8,"#9c4804");oval(c,px,py,w,7,"#ffec70");
+    oval(c,px,py,w*.68,5,"#f89d12");oval(c,px,py-2,w*.4,2,"#fff9b4");
+  }
+  if(front){
+    c.globalCompositeOperation="lighter";c.globalAlpha=opacity;
+    for(const side of [-1,1]){
+      const x=side*81,y=-104-9*pulse;
+      for(let j=0;j<3;j++){
+        c.strokeStyle=j===0?"#fff7b0":"#fa9e24";c.lineWidth=4-j;
+        c.beginPath();c.moveTo(x-13,y+15*j);c.lineTo(x,y-10+15*j);c.lineTo(x+13,y+15*j);c.stroke();
+      }
+    }
+    flare(c,0,-72,35+42*pulse,"#e69318");
+  }
+  c.restore();
+}
+
+// Flatten the rings into the foot plane. The impact spokes and the smoke
+// converge on that same point during the dive.
+function rupture(c,x,y,k,col,calm){
+  c.save();c.translate(x,y);c.scale(1,.65);c.globalCompositeOperation="lighter";
+  c.globalAlpha=(1-k)*(calm?.35:1);flare(c,0,0,203,col);
+  c.strokeStyle="#ffb479";c.lineWidth=5-4*k;
+  c.beginPath();c.arc(0,0,40+218*(1-(1-k)**3),0,tau);c.stroke();
+  c.beginPath();
+  for(let j=0;j<20;j++){
+    c.rotate(tau/20);
+    const r=(.69+.25*Math.sin(j*21))*(70+235*Math.sqrt(k));
+    c.moveTo(r*.29,0);c.lineTo(r*.67,10);c.lineTo(r*.73,1);c.lineTo(r,-7);
+  }
+  c.lineWidth=2;c.strokeStyle=col;c.stroke();c.restore();
+}
+
+function vortex(c,x,y,t,depth,col){
+  c.save();c.translate(x,y);c.scale(1,.65);
+  oval(c,0,0,68*depth,68*depth,"#06020e");
+  c.globalCompositeOperation="lighter";
+  for(let i=0;i<30;i++){
+    const u=((t*1.6+i*.618)%1+1)%1,a=i*tau/5+u*2.7;
+    c.save();c.rotate(a);c.globalAlpha=Math.sin(Math.PI*u);
+    c.strokeStyle=i%3?col:"#ffe6bb";c.lineWidth=i%3?1.8:2.5;
+    const r=164-145*u;
+    c.beginPath();c.moveTo(r,0);c.quadraticCurveTo(r+12,-r*.09,r+14,-r*.31);c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+
+export function liftPirate(c,g,f){
+  const p=g.port,k=progress(p),t=g.calm?0:g.time,x=f.x,y=f.y+32;
+  const ember="#db1949",sea="#14cbb7";
+  switch(p.phase){
+    case "stun":
+      c.save();c.translate(x,y-153);
+      c.strokeStyle="#ffcd5b";c.lineWidth=2;
+      c.beginPath();c.ellipse(0,0,44,13,0,0,tau);c.stroke();
+      for(let i=0;i<4;i++){
+        const a=t*7+i*tau/4,px=44*Math.cos(a),py=13*Math.sin(a);
+        flare(c,px,py,22,"#ff9420");c.fillStyle="#ffffbb";
+        c.fillRect(px-2,py-9,4,18);c.fillRect(px-7,py-2,14,4);
+      }
+      c.restore();break;
+    case "lift":case "seal":{
+      const up=p.phase==="lift";
+      const height=up?ease(k):1-Math.max(0,(k-.73)/.27)**2;
+      f.trialLift=148*height;
+      oval(c,x,y,49-16*height,19-6*height,"#00000085");
+      if(!up)ward(c,x,y,t,46+79*ease(k*2.5),ember,ease(k*4));
+      c.save();c.globalCompositeOperation="lighter";c.globalAlpha=height;
+      flare(c,x,y-54,140,"#7e1749");
+      for(let i=0;i<22;i++){
+        const a=i*2.4+t*2,u=(t*1.6+i*.463)%1;
+        oval(c,x+Math.cos(a)*60,y-u*189+Math.sin(a)*30,1.3,2+u*7,i%3?ember:"#ffb880");
+      }
+      c.restore();c.translate(0,-f.trialLift);break;
+    }
+    case "slam":
+      ward(c,x,y,t,125,ember);rupture(c,x,y,k,"#ff4632",g.calm);break;
+    case "extract":case "recall":{
+      const home=p.phase==="recall",col=home?(f.id===p.champion?"#f59e23":sea):ember;
+      const open=home?ease(k/.28):1;
+      f.trialDepth=ease(home?(k-.28)/.72:k);
+      ward(c,x,y,t,125-22*f.trialDepth,col,open);
+      if(open===1)vortex(c,x,y,t,f.trialDepth,col);
+      break;
+    }
+    case "muster":case "return":{
+      const home=p.phase==="return",col=home?sea:ember;
+      f.trialDepth=ease(1-k);
+      ward(c,x,y,t,103-21*ease(k),col,home?1-ease((k-.55)/.45):1);
+      if(k<.63)vortex(c,x,y,-t,f.trialDepth,col);
+      break;
+    }
+    case "ritual":
+      ward(c,x,y,t,82+9*Math.sin(t*tau),ember);
+      break;
+    case "scatter":{
+      const [sx,sy]=g.layout[7].rules.muster[mine(p,f).port];
+      f.trialLift=Math.sin(Math.PI*k)*142;
+      const dx=(sx-x)*(1-ease(k)),dy=(sy-f.y)*(1-ease(k));
+      oval(c,x+dx,y+dy,39,14,"#00000070");
+      c.translate(dx,dy-f.trialLift);
+      flare(c,x,y-56,96,"#296fde");break;
+    }
+    case "prize":if(f.id===p.champion)championAura(c,g,f);break;
+  }
+  if(f.trialDepth>.995)return true;
+  if(f.trialDepth>0){
+    c.beginPath();c.rect(x-260,f.y-390,520,426);c.clip();
+  }
+  return false;
 }
 
 // A hand-painted apparition over a world-space summoning circle.
 function tribunal(c,g,k){
-  const [x,y]=arenaCenter,t=g.time,p=g.port.phase,blast=p==="scatter";
+  const [x,y]=arenaCenter,t=g.calm?0:g.time,p=g.port.phase,blast=p==="scatter";
   c.save();c.translate(x,y);
   if(blast){
     c.globalAlpha=1-ease(k);
@@ -224,8 +330,31 @@ function tribunal(c,g,k){
     }
     c.globalAlpha=1-ease(k*2);
   }else if(p==="muster")c.globalAlpha=ease(k*2);
-  ward(c,0,0,t,119,"#aa154c",c.globalAlpha);
-  const charge=blast?1-ease(k*2):p==="speech"?ease((k-.72)/.28):0;
+  const chant=p==="ritual"?k:blast?1:0,charge=ease((chant-.68)/.32);
+  const beat=chant*5%1;
+  ward(c,0,0,t,119+30*charge,"#bd1645");
+  if(p==="ritual"){
+    c.save();c.scale(1,.65);c.globalCompositeOperation="lighter";
+    const r=172+22*charge;
+    c.rotate(t*.19);
+    for(let i=0;i<5;i++){
+      c.rotate(tau/5);
+      const lit=chant*5>=i;
+      c.strokeStyle=lit?"#ff8b57":"#9d3564";c.lineWidth=2.8;
+      c.beginPath();c.moveTo(0,-r-19);c.lineTo(11,-r);c.lineTo(0,-r+19);c.lineTo(-11,-r);c.closePath();c.stroke();
+      if(lit)flare(c,0,-r,30+17*(1-beat),"#fa343e");
+    }
+    c.restore();
+    // Five pulses brighten the tethers before the judge hurls the crew apart.
+    c.save();c.globalCompositeOperation="lighter";c.lineWidth=2+3*charge;
+    for(const a of g.port.ships){
+      const [sx,sy]=g.layout[7].rules.muster[a.port],dx=sx-x,dy=sy-y+32;
+      c.strokeStyle="#ff345ba0";
+      c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(dx*.52,dy*.5-36,dx,dy);c.stroke();
+      if(!g.calm)flare(c,dx*beat,dy*beat-72*beat*(1-beat),26+24*charge,"#ffc45c");
+    }
+    c.restore();
+  }
   const pulse=.5+.5*Math.sin(t*3.4);
   c.translate(0,-153+Math.sin(2*t)*7);
   c.globalCompositeOperation="lighter";
@@ -245,21 +374,21 @@ function tribunal(c,g,k){
   flare(c,1,-46,25+23*pulse+103*charge,"#008eff");
   c.restore();
 }
-function vault(c,g,x,y,age,claim,ceremony){
-  const t=g.time,col=ceremony&&age<1?"#4837e9":"#f5a222",r=ceremony?126:campaign.rift.huntRadius;
+function vault(c,g,x,y,age,claim){
+  const t=g.time,col="#f5a222",r=campaign.rift.huntRadius;
   const u=ease(age/.55);
   c.save();c.translate(x,y);
   c.strokeStyle=col;c.lineWidth=3;c.shadowBlur=13;c.shadowColor=col;
   c.beginPath();c.arc(0,0,r,0,tau);c.stroke();c.shadowBlur=0;
   flare(c,0,-22,r*1.28,col);oval(c,0,15,80,23,"#10071388");
-  const size=(ceremony?235:183)*u;
+  const size=183*u;
   paint(c,"watch-vault",Math.min(13,Math.floor(claim*15)),0,62-115*(1-u),size,size);
   for(let i=0;i<32;i++){
     const a=i*2.4+t,v=(t*.7+i*.41)%1;
     if(claim>0){
       const k=ease((claim-.026*i)/1.07);
       if(k===0||k===1)continue;
-      const arc=Math.sin(k*Math.PI),px=Math.cos(i*1.43)*r*arc,py=-38-arc*(122+i*4)+(ceremony?-150*k:Math.sin(i)*r*.7*k);
+      const arc=Math.sin(k*Math.PI),px=Math.cos(i*1.43)*r*arc,py=-38-arc*(122+i*4)+Math.sin(i)*r*.7*k;
       oval(c,px,py,2+5*Math.abs(Math.sin(a*4)),7,"#da6817");oval(c,px,py-2,5,6,"#ffec82");
     }else{
       c.globalAlpha=Math.sin(v*Math.PI);oval(c,r*Math.cos(a)*.87,r*Math.sin(a)*.85-v*83,2,4,gold);
@@ -474,27 +603,11 @@ export function portObjects(c,g,view,halfW,halfH){
     c.fillStyle="rgba(2,3,19,"+(.42*fade)+")";
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
-  if(["muster","speech","scatter"].includes(p.phase))tribunal(c,g,k);
-  if(p.stage&&p.champion&&!p.standalone){
-    const target=g.fighters.find(q=>q.id===p.champion);
-    const age=k*p.duration+(p.phase==="homefade"?campaign.rift.prize:0);
-    if(target)vault(c,g,target.x,target.y+126,age,Math.max(0,age-1),true);
-  }
+  if(["muster","ritual","scatter"].includes(p.phase))tribunal(c,g,k);
   if(p.phase==="gate"||p.phase==="islands"&&p.elapsed<1.2){
     for(const edge of world.gates)if(distance(f,...edge[0])<halfW+halfH+650)gate(c,g,edge);
   }
   if(p.phase==="islands"){
-    for(const [x,y,left] of p.camps||[]){
-      if(Math.abs(x-view.camX)>halfW+85||Math.abs(y-view.camY)>halfH+60)continue;
-      c.save();c.translate(x,y);
-      const color=left<=10?ice:gold;
-      plate(c,-55,-18,110,36,left<=10?"#2d9189":"#966832");
-      c.strokeStyle=color;c.lineWidth=2.5;
-      c.beginPath();c.arc(-32,0,10,-tau/4,tau*(left/campaign.packRespawn-.25));c.stroke();
-      c.beginPath();c.moveTo(-32,-7);c.lineTo(-32,0);c.lineTo(-27,3);c.stroke();
-      label(c,campTime(left),13,1,22,color);
-      c.restore();
-    }
     if(p.huntIn!=null){
       const [cx,cy]=g.layout[4],r=campaign.rift.huntRadius;
       c.save();c.translate(cx,cy);
@@ -507,7 +620,7 @@ export function portObjects(c,g,view,halfW,halfH){
       label(c,"◆  "+left+"s",0,-r-24,20);
       c.restore();
     }
-    if(p.hunt!=null||p.taken)vault(c,g,...g.layout[4],p.hunt??5,p.claimAge||0,false);
+    if(p.hunt!=null||p.taken)vault(c,g,...g.layout[4],p.hunt??5,p.claimAge||0);
     const [x,y]=homeChest(g);
     if(!p.carriedBank&&Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
@@ -560,17 +673,28 @@ function tempest(c,w,h,t,age,calm){
     flare(c,(u*1.6-.3)*w,(.48+.5*Math.sin(i*2))*h,w*.31,"#47497c");
   }
   if(!calm){
-    const bolt=age<.34?1:2,flash=Math.max(0,1-(bolt===1?age:age-.34)*4.7);
-    c.globalAlpha=flash*.82;
+    const bolt=age<1.9?0:age<4.6?1:2;
+    const flash=Math.max(0,1-(age-[0,1.9,4.6][bolt])*3.6);
     if(flash>0){
-      c.fillStyle="#a6cfff50";c.fillRect(0,0,w,h);
-      c.beginPath();const start=w*(.5+.4*Math.sin(bolt*52));
-      c.moveTo(start,0);
-      for(let j=1;j<=18;j++)c.lineTo(start+Math.sin(j*21+bolt)*23-j*4,h*.032*j);
+      c.globalAlpha=flash*.73;c.fillStyle="#a6cfff50";c.fillRect(0,0,w,h);
+      const start=w*[.22,.81,.3][bolt],side=bolt===1?-1:1;
+      c.beginPath();c.moveTo(start,0);
+      for(let j=1;j<=18;j++){
+        const x=start+Math.sin(j*21+bolt)*23+j*4*side,y=h*.032*j;
+        c.lineTo(x,y);
+        if(j%5===0){
+          c.lineTo(x+31*side,y+9);c.lineTo(x+23*side,y+21);c.lineTo(x+58*side,y+41);c.moveTo(x,y);
+        }
+      }
       c.strokeStyle="#b4eaff";c.shadowColor="#036bff";c.lineWidth=3;c.shadowBlur=15;c.stroke();
     }
-    c.shadowBlur=0;c.globalAlpha=.34*strength;c.fillStyle="#95abff";
-    for(let i=0;i<84;i++)c.fillRect(((i*.618+t*.44)%1)*w,((i*.371+t*.175)%1)*h,7,1);
+    c.shadowBlur=0;c.globalAlpha=.31*strength;c.strokeStyle="#95abff";c.lineWidth=1.3;
+    c.beginPath();
+    for(let i=0;i<130;i++){
+      const x=w*((i*.618+t*.44)%1),y=h*((i*.371+t*1.16)%1);
+      c.moveTo(x,y);c.lineTo(x+8,y+16);
+    }
+    c.stroke();
   }
   c.restore();
 }
@@ -610,17 +734,19 @@ export function phaseHud(c,h,w,height){
       hint(!f.powerups&&!home.gems?"Your treasure is secure":
         home.bankWait>0?"Bank interrupted  ·  "+home.bankWait.toFixed(1)+"s":
         "Banking  ·  "+(f.powerups+home.gems*rules.gem)+" gold left",home.bankWait>0?"#ffa07a":ice,at);
-  }else if(["dusk","lift","extract","linger","fade"].includes(phase)){
+  }else if(["dusk","stun","lift","seal","slam","extract"].includes(phase)){
     tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm);
     if(phase==="dusk")hint("THE  AWAKENING","#a8ccff",height*.13,23);
-  }else if(phase==="speech"){
-    hint("Fight for my amusement, mortals!","#ffe4b9",height*.85,20);
-    label(c,"T H E    A B Y S S A L    J U D G E",mid,height*.85-42,16,"#ff9354");
-  }else if(phase==="prize"||phase==="homefade"||phase==="victory"){
+  }else if(phase==="ritual"){
+    hint("THE  DEMON’S  TRIAL    ◆    "+Math.max(1,seconds),"#ffe4b9",height*.12,21);
+    if(k<.55)label(c,"Fight for my amusement, mortals!",mid,height*.85,20,"#ffce94");
+  }else if(phase==="prize"||phase==="victory"){
     const row=find(p.winner||p.champion);
     hint(phase==="victory"?island+"    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);
     if(row)hint(row.name+"    ·    "+row.look.name,ice,height*.12+63,20);
-    if(!p.standalone&&phase!=="victory"&&(k>.19||phase==="homefade"))hint("+"+rules.prize[0].toLocaleString("en-US")+" GOLD",gold,height*.82,25);
+    if(!p.standalone&&phase==="prize")hint("+"+p.prizePaid.toLocaleString("en-US")+" GOLD",gold,height*.82,25);
+  }else if(phase==="recall"){
+    hint("+"+p.prizePaid.toLocaleString("en-US")+" GOLD    ·    "+(find(p.champion)?.name||"Champion"),gold,height*.12,20);
   }else if(p.stage&&!p.locked){
     const last=phase!=="battle",time=seconds+(last?0:campaign.rift.last);
     const title=phase==="last"?"FINAL STAND":last?"SUDDEN DEATH":"THE DEMON’S TRIAL";
@@ -635,8 +761,10 @@ export function phaseHud(c,h,w,height){
       hint((home.alive?"Alive":"Spectating")+"    /    "+names,ice,83,15,true);
     }
   }
-  if(["fade","muster","homefade","return"].includes(phase)){
-    c.save();c.globalAlpha=phase==="fade"||phase==="homefade"?ease(k):1-ease(k*p.duration/campaign.rift.fade);
-    c.fillStyle="#000";c.fillRect(0,0,w,height);c.restore();
+  if(["extract","muster","recall","return"].includes(phase)){
+    const enter=phase==="muster"||phase==="return";
+    c.save();c.globalAlpha=ease(1-(enter?k:1-k)*p.duration/.12);
+    c.fillStyle=phase==="return"||phase==="recall"?"#041d22":"#24071d";
+    c.fillRect(0,0,w,height);c.restore();
   }
 }

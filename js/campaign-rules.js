@@ -4,7 +4,7 @@ export const campaign = {
   "levels": [0,170,356,558,776,1010,1260,1526,1808,2106,2420,2750,3096,3458,3836],
   "maelstrom": {"maxLevel":6,"speed":1.05},
   "damagePerLevel": 0.009,
-  "packRespawn":120,
+  "packRespawn":40,
   "recovery":{"combat":4,"pvpScale":0.2,"window":2,"budget":0.22,"pvpBudget":0.04},
   "economy":{"lost":0.45,"away":1.2,"huntXP":100,"comeback":0.11,"cap":0.44,"repeat":35},
   "spawnShield":1.6,
@@ -12,10 +12,10 @@ export const campaign = {
   "rift": {
     "goal":10000, "bankRate":500, "bankDelay":2, "gate":20, "respawn":0.5, "potionFraction":0.30, "killGold":140, "mobGoldScale":8,
     "huntWarning":30, "huntInterval":600, "huntRadius":169, "huntHold":8, "huntGold":1000,
-    "awakening":300, "dusk":3, "lift":2.2, "extract":0.65, "linger":3,
-    "fade":1, "rise":1, "speech":2.65,
-    "scatter":1.1, "battle":60, "last":30, "sudden":12, "prize":6,
-    "bonus":2000, "return":4, "protection":2.5, "loadTimeout":120
+    "awakening":300, "dusk":5, "stun":0.48, "lift":0.62, "seal":0.7,
+    "slam":0.36, "extract":0.42, "muster":0.45, "ritual":5, "scatter":0.55,
+    "battle":60, "last":30, "sudden":12, "prize":3, "bonus":2000,
+    "recall":0.78, "return":0.52, "protection":2.5, "loadTimeout":120
   },
   "roles": {
     "swabbie": {"hp":55,"heal":0.055,"gold":5, "xp":10, "gems":0, "attack":"cutlass", "damage":6},

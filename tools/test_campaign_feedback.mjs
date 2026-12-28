@@ -93,7 +93,7 @@ assert.ok(healthFill(player,g.time+.12)>40&&healthFill(player,g.time+.12)<64);
 assert.equal(healthFill(player,g.time+.25),64);
 player.hp=20;
 assert.equal(healthFill(player,g.time+.12),20);
-const {phaseHud,portSync}=await import("../js/harbor-match.js");
+const {phaseHud,portSync,harborView,liftPirate}=await import("../js/harbor-match.js");
 const notes=[],labels=[];
 sfx.chime=chord=>notes.push(chord);
 const c={beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},fillText(msg){labels.push(msg)}};
@@ -140,7 +140,47 @@ assert.match(labels.at(-1),/interrupted.*1.6s/);
 g.port.ships[0].bankWait=0;
 phaseHud(c,g,1440,900);
 assert.match(labels.at(-1),/Banking/);
-const {campTime}=await import("../js/campaign-feedback.js");
-assert.deepEqual([120,61,9].map(campTime),["2:00","1:01","0:09"]);
+assert.equal(campaign.packRespawn,40);
+g.rows=[{id:player.id,name:"Tempest",look:{name:"Storm"}}];
+g.input=new Set();
+g.port.ships[0].alive=true;
+const state=(phase,left,extra={})=>portSync(g,{phase,locked:true,ships:g.port.ships,
+  duration:campaign.rift[phase],left,...extra});
+state("slam",campaign.rift.slam);
+assert.notEqual(harborView(g,1).camY,player.y-40);
+g.combatCamera={shake:0};
+assert.equal(harborView(g,1).camY,player.y-40);
+g.combatCamera.shake=100;g.calm=true;
+assert.equal(harborView(g,1).camY,player.y-40);
+const canvas=new Proxy({createRadialGradient(){return {addColorStop(){}}}},{
+  get:(target,key)=>target[key]??(()=>{})
+});
+state("seal",.42);
+liftPirate(canvas,g,player);
+assert.equal(player.trialLift,148);
+state("extract",0);
+assert.equal(liftPirate(canvas,g,player),true);
+assert.equal(player.trialLift,0);
+state("muster",0,{stage:1});
+assert.equal(liftPirate(canvas,g,player),false);
+assert.equal(player.trialDepth,0);
+state("ritual",4.9,{stage:1});
+phaseHud(c,g,1440,900);
+assert.ok(labels.some(label=>label.includes("TRIAL")&&label.includes("5")));
+const amount={stage:1,champion:player.id,prizePaid:1000};
+state("prize",1.5,amount);
+phaseHud(c,g,1440,900);
+assert.equal(labels.at(-1),"+1,000 GOLD");
+const heardBeforePrize=heard.length;
+syncHero(g,player,{look:"wick",hp:20,level:6,objective:1002,hero:{...player.hero,wallet:1002}},
+  "play",{...g.port,carriedBank:true});
+assert.equal(heard.length,heardBeforePrize);
+assert.equal(player.bagGain,null);
+state("recall",.05,{...amount,champion:rival.id,prizePaid:2000});
+assert.equal(harborView(g,1).camX,player.x);
+liftPirate(canvas,g,player);
+assert.ok(player.trialDepth>.95);
+state("return",0);
+assert.equal(player.trialDepth,0);
 
 console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");

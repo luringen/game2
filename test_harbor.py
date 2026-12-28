@@ -370,7 +370,7 @@ class PortTest(unittest.TestCase):
             self.assertEqual(len(pirates),8)
             self.assertEqual(len({v["home"] for v in pirates}),len(pirates))
             self.assertEqual([v["npc"] for v in pirates],camp["mechanics"])
-            self.assertTrue(all(v["respawn"]==120 and v["cap"]<=64 and not v["tier"] for v in pirates))
+            self.assertTrue(all(v["respawn"]==40 and v["cap"]<=64 and not v["tier"] for v in pirates))
             center=camp["center"]
             self.assertGreater(min(dist(center,b) for b in centers if b!=center),camp["aggro"]*2)
             for start in harbor.PORTS:self.assertGreater(dist(center,start),camp["reset"])
@@ -760,17 +760,17 @@ class PortTest(unittest.TestCase):
         self.assertTrue(all(not v["hp"] for v in a[:3]))
         self.assertFalse(self.game.snapshot(self.now+125)["camps"])
         self.sim.hit(self.b,a[3],500,"a",0)
-        self.assertEqual(self.game.snapshot(self.now+125)["camps"],[[*a[0]["guard"],120]])
+        self.assertEqual(self.game.snapshot(self.now+125)["camps"],[list(a[0]["guard"])])
         self.sim.tick(.05,self.now+132)
         for u in b:self.sim.hit(self.a,u,500,"a",0)
-        self.assertEqual([s[-1] for s in self.game.snapshot(self.now+132)["camps"]],[113,120])
-        self.sim.tick(.05,self.now+244.99)
+        self.assertEqual(self.game.snapshot(self.now+132)["camps"],[list(a[0]["guard"]),list(b[0]["guard"])])
+        self.sim.tick(.05,self.now+164.99)
         self.assertTrue(all(not v["hp"] for v in a+b))
-        self.sim.tick(.05,self.now+245)
+        self.sim.tick(.05,self.now+165)
         self.assertTrue(all(v["hp"]==v["cap"] and v["spawn"]==1 for v in a))
         self.assertTrue(all(not v["hp"] for v in b))
-        self.assertEqual(self.game.snapshot(self.now+245)["camps"],[[*b[0]["guard"],7]])
-        self.sim.tick(.05,self.now+252)
+        self.assertEqual(self.game.snapshot(self.now+165)["camps"],[list(b[0]["guard"])])
+        self.sim.tick(.05,self.now+172)
         self.assertFalse(self.game.pack_timers)
     def test_compass_ruins_are_freestanding(self):
         self.assertEqual(len(harbor.ARENA_COVER),4)
@@ -843,7 +843,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.game.phase,expected)
 
     def board(self):
-        for phase in ("dusk","lift","extract","linger","fade","muster","speech","scatter","battle"):
+        for phase in ("dusk","stun","lift","seal","slam","extract","muster","ritual","scatter","battle"):
             self.next_phase(phase)
 
     def test_gate_encloses_only_the_four_bases(self):
@@ -925,7 +925,7 @@ class PortTest(unittest.TestCase):
         g.tick(self.now)
         self.assertEqual(g.phase,"prize")
         command("bot1")
-        for phase in ("homefade","return","islands"):
+        for phase in ("recall","return","islands"):
             self.now=g.until+.01
             server.update_match(room,.05,self.now)
             self.assertEqual(g.phase,phase)
@@ -940,7 +940,7 @@ class PortTest(unittest.TestCase):
         self.assertIsNotNone(g.hunt_start)
 
     @patch.object(server,"LOCAL_ONLY",True)
-    def test_dusk_decelerates_to_standstill_and_respects_walls(self):
+    def test_storm_movement_stops_at_stun_and_respects_walls(self):
         g=self.game
         g.move(self.a,harbor.CENTER)
         x,y,width,_=harbor.WALLS[harbor.ARENA_COVER[0]]
@@ -957,20 +957,17 @@ class PortTest(unittest.TestCase):
             drift(g.revision)
             self.assertEqual(g.drift[self.a["id"]],(1,0))
         g.drift[self.b["id"]]=(0,1)
-        points=[self.a["x"]]
-        for _ in range(3):
-            self.advance(1)
-            points.append(self.a["x"])
-        steps=[b-a for a,b in zip(points,points[1:])]
-        self.assertTrue(steps[0]>steps[1]>steps[2]>0)
-        self.assertAlmostEqual(sum(steps),server.PLAYER["speed"]*.58)
+        start=self.a["x"]
+        self.advance(.5)
+        self.assertAlmostEqual(self.a["x"]-start,server.PLAYER["speed"]*.58*.5)
         self.assertTrue(g.walk(*server.position(self.b)))
-        self.assertTrue(0<self.b["y"]-wall_start[1]<sum(steps))
-        self.assertEqual(g.phase,"lift")
-        self.advance(1)
-        self.assertEqual(self.a["x"],points[-1])
+        self.assertTrue(0<self.b["y"]-wall_start[1]<self.a["x"]-start)
+        self.next_phase("stun")
+        position=server.position(self.a)
+        self.next_phase("lift")
+        self.assertEqual(server.position(self.a),position)
         self.assertEqual(g.ashore[self.a["id"]],server.position(self.a))
-        self.assertEqual(g.saved[self.a["id"]]["x"],points[-1])
+        self.assertEqual(g.saved[self.a["id"]]["x"],position[0])
 
     def test_warning_tracks_active_island_seconds(self):
         g=self.game
@@ -1019,7 +1016,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(g.until-g.start,300)
         self.advance(299)
         for v in self.sim.units[:4]:self.sim.hit(self.a,v,500,"a",0)
-        self.assertEqual(g.snapshot(self.now)["camps"][0][-1],120)
+        self.assertEqual(g.snapshot(self.now)["camps"],[list(self.sim.units[0]["guard"])])
         g.drop(*harbor.CENTER,self.now,111,0)
         self.assertIn(self.b,list(self.sim.targets(self.a)))
         self.assertTrue(self.sim.hit(self.a,self.b,10,"a",0))
@@ -1027,8 +1024,8 @@ class PortTest(unittest.TestCase):
         frozen=g.clock(self.now)
         self.assertEqual(frozen,g.start+300)
         self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
-        for phase,seconds in [("dusk",3),("lift",2.2),("extract",.65),("linger",3),
-                              ("fade",1),("muster",1),("speech",2.65),("scatter",1.1)]:
+        for phase,seconds in [("dusk",5),("stun",.48),("lift",.62),("seal",.7),("slam",.36),
+                              ("extract",.42),("muster",.45),("ritual",5),("scatter",.55)]:
             self.assertEqual(g.phase,phase)
             self.assertTrue(g.locked)
             self.assertEqual(g.duration,seconds)
@@ -1043,7 +1040,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(g.duration,30)
         self.next_phase("sudden")
         self.next_phase("prize")
-        self.next_phase("homefade")
+        self.next_phase("recall")
         self.next_phase("return")
         self.assertEqual(g.clock(self.now),frozen)
         self.next_phase("islands")
@@ -1051,7 +1048,7 @@ class PortTest(unittest.TestCase):
         self.assertTrue(g.loot)
         self.assertTrue(self.sim.snapshot()["units"])
         self.assertEqual(g.snapshot(self.now)["elapsed"],300.01)
-        self.assertEqual(g.snapshot(self.now)["camps"][0][-1],120)
+        self.assertEqual(g.snapshot(self.now)["camps"],[list(self.sim.units[0]["guard"])])
         self.advance(180)
         self.assertFalse(g.loot)
         self.assertEqual(g.phase,"islands")
@@ -1085,7 +1082,7 @@ class PortTest(unittest.TestCase):
             asyncio.run(server.handle_message(player["session"],None,None,msg))
         server.update_match(room,.03,self.now+6)
         self.assertEqual(game.phase,"muster")
-        for phase in ("speech","scatter","battle"):
+        for phase in ("ritual","scatter","battle"):
             server.update_match(room,.03,game.until+.01)
             self.assertEqual(game.phase,phase)
         self.assertEqual(game.duration,60)
@@ -1096,7 +1093,7 @@ class PortTest(unittest.TestCase):
         server.begin_match(self.room,"trial",self.now)
         self.game=self.room["portgame"]
         self.assertEqual(self.game.phase,"muster")
-        for phase in ("speech","scatter","battle"):
+        for phase in ("ritual","scatter","battle"):
             self.next_phase(phase)
         server.kill_player(self.room,self.b,self.a)
         self.advance(harbor.RESPAWN+.1)
@@ -1225,7 +1222,7 @@ class PortTest(unittest.TestCase):
         for p in list(self.room["players"].values())[1:]:server.kill_player(self.room,p,self.a)
         self.advance(.1)
         self.assertEqual(self.game.phase,"prize")
-        self.next_phase("homefade")
+        self.next_phase("recall")
         self.next_phase("return")
         self.next_phase("islands")
         self.assertEqual(server.position(self.a),loc)
@@ -1288,9 +1285,16 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.game.phase,"prize")
         self.act(self.a,"claim")
         self.act(self.a,"claim")
-        self.next_phase("homefade")
+        self.assertEqual(self.game.duration,3)
+        self.advance(1.5)
+        self.assertEqual(self.game.prize_paid,1000)
+        self.assertEqual(self.game.saved[self.a["id"]]["wallet"],1015)
+        self.game.tick(self.now)
+        self.assertEqual(self.game.prize_paid,1000)
+        self.next_phase("recall")
+        self.assertTrue(all(p["alive"] for p in self.game.players.values()))
         self.next_phase("return")
-        self.assertEqual(self.a["wallet"],15)
+        self.assertEqual(self.a["wallet"],2015)
         self.next_phase("islands")
         self.advance(.5)
         self.assertEqual(self.a["wallet"],2015)
@@ -1308,7 +1312,7 @@ class PortTest(unittest.TestCase):
             server.kill_player(self.room,p,None)
         self.advance(.05)
         self.assertEqual(self.game.champion,self.b["id"])
-        for phase in ("homefade","return","islands"):self.next_phase(phase)
+        for phase in ("recall","return","islands"):self.next_phase(phase)
         self.assertEqual(sum(p["wallet"] for p in self.game.players.values()),2000)
 
     @patch("harbor.random",return_value=0)
@@ -1479,7 +1483,7 @@ class PortTest(unittest.TestCase):
             for p in list(self.game.players.values()):
                 if p is not self.b:server.kill_player(self.room,p,self.b)
             self.advance(.05)
-            for phase in ("homefade","return","islands"):self.next_phase(phase)
+            for phase in ("recall","return","islands"):self.next_phase(phase)
             self.assertIs(self.game.players[pid],self.a)
             self.assertEqual(len(self.game.players),4)
             self.assertFalse(self.a["bot"])

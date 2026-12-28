@@ -4,9 +4,9 @@ Välj Campaign i lobbyn. Som standard fylls lediga platser med botar så att ni 
 
 ## Campaign 2 – Maelstrom Reach
 
-Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och två trappor till den nedsänkta mittarenan. Varje läger består av tre närstridsmonster och två skyttar. De tolv grupperna återkommer 120 sekunder efter att deras sista monster dött.
+Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och två trappor till den nedsänkta mittarenan. Varje läger består av tre närstridsmonster och två skyttar. De tolv grupperna återkommer 40 sekunder efter att deras sista monster dött. Ingen lägertimer visas.
 
-- Ryggsäcken är banken. Först till 10 000 guld vinner direkt, även under The Demon’s Trial. Ädelstenar växlas direkt till guld. Du behöver aldrig lämna in bytet.
+- Ryggsäcken är banken. Först till 10 000 guld vinner direkt, även under The Demon’s Trial. Om det är själva vinstbelöningen som tar dig över gränsen visas segern efter återresan. Ädelstenar växlas direkt till guld. Du behöver aldrig lämna in bytet.
 - Varje död kostar 10 % av saldot, avrundat till närmaste hela mynt med halva mynt uppåt. Den som får sista träffen får hela beloppet. Om ett monster eller miljön dödar dig försvinner beloppet.
 - Nivå 6 är max och ger 5 % högre rörelsehastighet. Q, E, Shift och R låses upp på nivå 2–5. Tryck **K** för att se förmågorna.
 - Under demonfasen används tillfälligt nivå 6 med alla förmågor. När du återvänder till ön får du tillbaka din tidigare nivå och behåller ditt nya saldo.
@@ -17,7 +17,7 @@ Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och tv
 - Under de första 20 sekunderna kan du röra dig i basen. Matchklockan högst upp i mitten börjar gå när spjuten sänks. Den visar aktiv tid på ön och står stilla under demonfasen.
 - Alla börjar på nivå 1 med M2. Distanspirater skjuter samma skott med vänster- och högerklick. Bloodfang svingar hammaren med vänsterklick. På nivå 2 får du Q, på nivå 3 E, på nivå 4 Shift och på nivå 5 R. Space är tillgänglig från start och har fyra sekunders nedkylning.
 - Säkra **10 000 guld** före de andra. När du står nära din egen kista töms ryggsäcken automatiskt med **500 guld per sekund**. En diamant är värd 25 guld. Om du går därifrån stannar insättningen. En träff pausar den i två sekunder från senaste träffen. Det som redan hunnit in i kistan är säkert.
-- Ön har **24 grupper** med två närstridsmonster och två skyttar i varje. När det fjärde monstret dör startar en gemensam nedräkning på **2 minuter**. Den visas på platsen och på kartan när du håller **M**. Tiden står stilla under demonfasen. Monster på någon annans mark ger 20 procent extra guld.
+- Ön har **24 grupper** med två närstridsmonster och två skyttar i varje. Hela gruppen återkommer **40 sekunder** efter att det fjärde monstret har dött. Ingen lägertimer visas. Tiden står stilla under demonfasen. Monster på någon annans mark ger 20 procent extra guld.
 - Den som sätter sista träffen på en annan spelare får allt obankat guld från dennes ryggsäck. Bonusen på 140 guld har 35 sekunders spärr mot samma motståndare. Du tappar ädelstenarna när du dör. Dör du utan att en annan spelare får sista träffen tappar du även 45 procent av det obankade guldet på marken. Klicka på tappade skatter i närheten för att ta dem.
 - Ön har 16 röda hälsodrycker. Gå över en dryck för att läka 30 % av max-HP, högst upp till full hälsa. En använd dryck återkommer efter 20 sekunders speltid på ön.
 - Du återuppstår i basen efter 0,5 sekunder. Ryggsäcken når sin största storlek vid 1 000 guld. Mängden guld påverkar inte farten.
@@ -27,14 +27,14 @@ Välj **Campaign 2** för en mindre ö med fyra hörnbaser, fyra portaler och tv
 
 Välj **The Demon’s Trial** i lobbyns **Start Game** för en fristående match. Lediga platser fylls med botar. Efter laddningen samlas spelarna direkt i arenan. Striden följer steg 1–3 nedan. Vinnaren utses till Demon’s Champion och matchen avslutas med resultat och återgång till lobbyn. Guld och steg 4 gäller bara i Campaign.
 
-I Campaign pausas ön vid **05:00**. Efter blixten bromsas rörelsen till stillastående under tre sekunder. Pentagrammet växer fram under 2,2 sekunder och drar ner piraten på 0,65 sekunder. Kameran stannar kvar i tre sekunder. Övergången till arenan tar två sekunder. Domaren ger en kort uppmaning och skickar iväg spelarna till varsitt hörn.
+I båda Campaign-lägena pausas ön vid **05:00**. Du kan röra dig i motvind i fem sekunder. Sedan bedövas du och lyfts upp. Ett pentagram tänds under dig. Du slår i marken och dras ner genom sigillet direkt till arenan. Efter fem sekunders ritual kastar domaren ut spelarna till varsitt hörn och striden börjar.
 
-I arenan börjar alla på nivå 15. Sex vinklade murar och fyra runpelare ger skydd. Det står två gröna hälsodrycker på vardera sidan. Gå över en dryck för att läka upp till 30 HP. Vid full hälsa ligger drycken kvar. Den som tar en dryck förbrukar den för alla i 20 sekunder.
+I arenan börjar alla på maxnivå, 6 i Campaign 2 och 15 i övriga lägen. Sex vinklade murar och fyra runpelare ger skydd. Det står två gröna hälsodrycker på vardera sidan. Gå över en dryck för att läka upp till 30 HP. Vid full hälsa ligger drycken kvar. Den som tar en dryck förbrukar den för alla i 20 sekunder.
 
 1. De första 60 sekunderna återuppstår döda spelare efter 0,5 sekunder på avstånd från motståndarna.
 2. Under 30 sekunders Final Stand får utslagna spelare följa de överlevande. Den sista överlevande vinner direkt.
 3. Finns flera kvar tar de ökande skada under högst tolv sekunders Sudden Death. Vid tidsgränsen avgör kvarvarande hälsa. Vid lika hälsa eller samtidiga elimineringar avgör utdelad skada, sedan antal dödade och slutligen en förlottad ordning.
-4. Alla återvänder till sina platser och får tillbaka sina värden från ön. Vinnaren får 2 000 guld i ryggsäcken när spelet återupptas. Återkomstskyddet varar i 2,5 sekunder.
+4. Vinnaren får 2 000 guld i ryggsäcken under tre sekunder. Alla reser sedan tillbaka genom pentagram till platsen där de bedövades. De får tillbaka sin tidigare nivå och hälsa. Återkomstskyddet varar i 2,5 sekunder.
 
 ## Lokal testkonsol
 

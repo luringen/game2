@@ -6,10 +6,6 @@ const clamp=u=>Math.max(0,Math.min(1,u));
 const out=u=>1-(1-clamp(u))**3;
 const mix=(from,to,u)=>from+(to-from)*u;
 
-export function campTime(seconds){
-  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
-}
-
 // Animate in fractional levels so the bar finishes and rolls over even
 // when several pirates fall in the same server update.
 function progress(xp){
@@ -37,7 +33,7 @@ export function healthFill(f,now){
   return h&&f.hp===h.to?mix(h.from,h.to,out((now-h.at)/.25)):f.hp;
 }
 
-export function campaignProgress(g,f,p){
+export function campaignProgress(g,f,p,port=g.port){
   const prev=f.hero,h=p.hero;
   if(!prev?.harbor){f.restored=f.vitality=f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=0;return}
   if(p.hp!==f.hp)f.restored=!g.calm&&p.hp>f.hp&&f.hp>0?
@@ -58,9 +54,12 @@ export function campaignProgress(g,f,p){
       if(b.coins.length>24)b.coins.splice(0,b.coins.length-24);
     }
   }
-  if(h.wallet>prev.wallet){
-    // Crew bounties arrive before the next snapshot. A pickup or winner's
-    // prize has no bounty event, so display only the remaining difference.
+  if(port?.locked&&port.champion===f.id){
+    // The ritual owns this continuous stream, including its sound and total.
+    f.bagGain=null;
+  }else if(h.wallet>prev.wallet){
+    // Crew bounties arrive before the next snapshot. Only display the balance
+    // that was not already accounted for by a bounty event.
     const other=h.wallet-prev.wallet-(f.bountyGold||0);
     if(other>0)coins(f,other,g.time);
     if(f.isPlayer){

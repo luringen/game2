@@ -25,7 +25,7 @@ export function reachSync(g,prev,p,sfx){
     sfx.thump(109,32,.76,gain*.54);
   }
   if(prev?.phase!=="islands")return;
-  // Only react to transitions. A respawn countdown is sent on every snapshot.
+  // The server sends only the positions of cleared camps.
   for(const [x,y] of p.camps){
     const k=proximity(g,x,y);
     if(k&&!prev.camps.some(c=>c[0]===x&&c[1]===y)){
@@ -33,9 +33,9 @@ export function reachSync(g,prev,p,sfx){
       sfx.thump(1450,2180,.32,.052*k);
     }
   }
-  for(const [x,y,left] of prev.camps){
+  for(const [x,y] of prev.camps){
     const k=proximity(g,x,y);
-    if(k&&left<=1&&!p.camps.some(c=>c[0]===x&&c[1]===y)){
+    if(k&&!p.camps.some(c=>c[0]===x&&c[1]===y)){
       sfx.brush(.48,1750,215,.18*k);
       sfx.thump(198,53,.28,.19*k);
     }

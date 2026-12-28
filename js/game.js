@@ -14,7 +14,7 @@ import {shiftLocked} from "./build.js";
 import {combat} from "./combat-rules.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {wakeGates} from "./harbor-shrines.js";
-import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
+import {portSync,harborView,portObjects,liftPirate,championAura,backpack,watchMark} from "./harbor-match.js";
 import {travelOffset} from "./veil-state.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
 import {prepareActorLight} from "./captain-light.js";
@@ -2176,7 +2176,7 @@ export class Game {
         f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=null;
         f.ghostInk=null;
         if(msg.match?.port?.locked){
-          f.ascend=undefined;
+          f.ascend=undefined;f.hitFlash=0;
           f.angle=f.ta=f.visualAim=p.a;f.viewIndex=p.a*4/Math.PI;
           f.walkX=f.walkY=f.gait=f.runWeight=0;
         }
@@ -3457,7 +3457,7 @@ export class Game {
     syncLoading(this,msg);
     this.setScene(place, mode, msg.map);
     this.mode = mode;
-    this.vaultOpen=msg.phase==="hub"&&!!msg.vaultOpen||msg.port?.phase==="prize";
+    this.vaultOpen=msg.phase==="hub"&&!!msg.vaultOpen;
     if(place==="arena" && mode==="dm" && msg.cargo?.length){
       if(!this.cargo || msg.cargo.some((hp,i)=>hp!==this.cargo[i])){
         if(this.cargo)msg.cargo.forEach((hp,i)=>{
@@ -3791,6 +3791,7 @@ export class Game {
             moving:false,gait:0,runWeight:0,unarmed:true},this.time,this.sky,this.combatZoom,plates,f);
         }else drawCharacter(ctx,f,this.time,crewLighting(this,f),this.combatZoom,plates);
         if(this.port&&!f.hero?.hidden)backpack(ctx,this,f);
+        if(this.port?.phase==="prize"&&this.port.champion===f.id)championAura(ctx,this,f,true);
         if(hallMatch)hallFire(ctx,f,this,false);
         else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,false,dm,1284,304+rearShift);
         if(f.wall)barrier(ctx,f,this.time,this.calm);

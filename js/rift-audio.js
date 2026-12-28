@@ -39,19 +39,31 @@ export function riftSound(prev,p){
   }
   if(p.hunt!=null&&prev?.hunt==null&&p.hunt<2)voice(21,24);
   if(p.taken&&p.taken!==prev?.taken)fx(3,6.35,.95);
-  if(prev?.phase===p.phase)return;
+  if(p.phase==="prize"&&Math.floor(p.prizePaid/200)>Math.floor((prev?.prizePaid||0)/200))sfx.feedback("gold",.65);
+  if(prev?.phase===p.phase){
+    if(p.phase==="ritual"&&Math.ceil(prev.left)>Math.ceil(p.left)&&p.left>0)sfx.thump(172,47,.32,.32);
+    if(p.phase==="dusk"&&[1.9,4.6].some(t=>p.duration-prev.left<t&&p.duration-p.left>=t)){
+      sfx.brush(.18,4800,190,.3);sfx.brush(.85,350,55,.47);
+    }
+    return;
+  }
   switch(p.phase){
     case "gate":voice(0,11,.85);break;
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
     case "dusk":fx(7.4,12.95,1);break;
+    case "stun":sfx.thump(190,46,.38,.55);sfx.brush(.18,2900,420,.36);break;
     case "lift":fx(13.85,15.2,.53);break;
-    case "extract":case "muster":case "homefade":fx(13.85,16.35);break;
-    case "speech":play("judge",4.96,7.48,1.08);break;
+    case "seal":sfx.brush(.52,380,2700,.35);sfx.brush(.19,2400,90,.52,.52);break;
+    case "slam":sfx.thump(210,30,.54,.79);sfx.brush(.28,2400,90,.63);break;
+    case "extract":sfx.brush(.42,3400,130,.47);break;
+    case "muster":fx(14.1,15.32);break;
+    case "ritual":play("judge",4.96,7.48,1.08);sfx.thump(172,47,.32,.32);break;
     case "scatter":fx(16.42,20.9);voice(29.8,33);break;
     case "last":voice(33.7,38.65);break;
     case "sudden":fx(7,13);break;
-    case "prize":if(!p.standalone)voice(39.1,43.3);fx(3,6.4);break;
-    case "return":voice(43.7,48);break;
+    case "prize":sfx.feedback("gold");sfx.brush(2.85,220,2100,.21);sfx.thump(95,165,.65,.31);break;
+    case "recall":fx(13.85,15.21,.65);break;
+    case "return":sfx.brush(.53,190,2700,.4);break;
     case "victory":fx(3,6.4);break;
   }
 }

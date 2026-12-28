@@ -1,4 +1,4 @@
-export const heroProtocol=51;
+export const heroProtocol=52;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}

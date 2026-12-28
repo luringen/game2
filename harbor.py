@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import atan2, hypot, dist, sin, cos, ceil
+from math import atan2, hypot, dist, sin, cos
 from random import uniform, shuffle, random
 import heroes
 import maelstrom
@@ -351,7 +351,7 @@ REACH,BANK_REACH=150,360
 LOOT_LIFETIME=100
 BOOST_DURATION,BOOST_SPEED=3,1.12
 MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
-DECK_PHASES={"muster","speech","scatter","battle","last","sudden","prize","homefade"}
+DECK_PHASES={"muster","ritual","scatter","battle","last","sudden","prize","recall"}
 OPEN_PHASES={"islands","battle","last","sudden"}
 # These fields belong to the connection, even across a temporary arena body.
 IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","maelstrom","id","name","look","resume","absent","god")
@@ -417,6 +417,7 @@ class Harbor:
         self.ashore={}
         self.start=None
         self.champion=None
+        self.prize_paid=0
         self.finished=False
         self.loot={}
         self.serial=0
@@ -725,7 +726,7 @@ class Harbor:
 
     def transfer(self,phase,now):
         self.revision+=1
-        self.set_phase(phase,now,RULES[{"muster":"rise","homefade":"fade"}.get(phase,phase)])
+        self.set_phase(phase,now,RULES[phase])
 
     def treasure(self,now):
         elapsed=now-self.start
@@ -779,12 +780,11 @@ class Harbor:
             p.update(alive=True,hp=max(1,p["hp"]),respawn_at=0)
 
     def drift_step(self,real):
-        # Integrate the deceleration on the real clock while the island is paused.
-        # Only directions come from the client. Never accept a teleport during the cut.
-        t0=max(0,self.until-self.drift_at)
-        t1=max(0,self.until-real)
-        self.drift_at=real
-        stride=self.island.api.PLAYER["speed"]*.58*(t0**3-t1**3)/(3*self.duration**2)
+        # Movement continues against the wind until the instant of the stun.
+        # Integrate only the part of this real-time step before that boundary.
+        stop=min(self.until,real)
+        stride=self.island.api.PLAYER["speed"]*.58*max(0,stop-self.drift_at)
+        self.drift_at=stop
         for pid,p in self.players.items():
             if not self.saved[pid]["alive"]:continue
             dx,dy=self.drift.get(pid,(0,0))
@@ -830,7 +830,7 @@ class Harbor:
             self.ashore[p["id"]]=self.chart.ports[i]
         if self.boarded:
             p["life"]+=1
-            self.move(p,MUSTER[i] if self.phase in ("loading","muster","speech") else self.spawn(p))
+            self.move(p,MUSTER[i] if self.phase in ("loading","muster","ritual") else self.spawn(p))
             heroes.combat.reset(p)
             self.equip_challenger(p)
             if self.phase in ("last","sudden"):
@@ -877,7 +877,7 @@ class Harbor:
         self.set_phase("islands",real,0)
         for pid,p in self.players.items():
             saved=self.saved[pid]
-            if pid==self.champion:self.credit(p,RULES["bonus"],0,now)
+            if self.carried and pid==self.champion and p["wallet"]>=GOAL:self.credit(p,0,0,now)
             p.update(alive=saved["alive"],hp=saved["hp"],respawn_at=saved["respawn_at"],
                      safe=max(saved["safe"],now+RULES["protection"]),think=0,path=[])
         self.saved.clear()
@@ -909,7 +909,33 @@ class Harbor:
         self.champion=winner["id"]
         self.room["battle"].break_travel()
         if not winner["alive"]:self.revive(winner,(winner["x"],winner["y"]),real)
+        self.prize_paid=0
         self.transfer("prize",real)
+
+    def pay_champion(self,real):
+        # Cumulative integer entitlement makes a skipped frame, reconnect or
+        # repeated snapshot harmless. Only the server changes the real balance.
+        if self.standalone or self.champion not in self.players:return
+        total=RULES["bonus"]
+        due=int(total*(1-max(0,self.until-real)/self.duration))
+        if due<=self.prize_paid:return
+        p=self.players[self.champion]
+        p["wallet"]+=due-self.prize_paid
+        if self.carried:
+            # Let everyone complete the return before resolving the gold goal.
+            p["objective"]=p["wallet"]
+        else:
+            self.saved[self.champion]["wallet"]+=due-self.prize_paid
+        self.prize_paid=due
+
+    def recall(self,at):
+        # Show even eliminated pirates leaving through their own seal. Only
+        # these temporary bodies change, never their paused island health.
+        self.transfer("recall",at)
+        for p in self.players.values():
+            if not p["alive"]:
+                p.update(alive=True,hp=heroes.cap(p),life=p["life"]+1,respawn_at=0)
+
 
     def tick(self,real):
         if self.finished:return
@@ -939,16 +965,18 @@ class Harbor:
                 self.set_phase("sudden",self.until,RULES["sudden"])
             self.settle(real)
             return
+        if self.phase=="prize":self.pay_champion(real)
         if self.phase=="dusk":self.drift_step(real)
         if real<self.until:return
         at=self.until
-        if self.phase=="dusk":self.transfer("lift",at)
-        elif self.phase=="lift":self.transfer("extract",at)
-        elif self.phase=="extract":self.transfer("linger",at)
-        elif self.phase=="linger":self.transfer("fade",at)
-        elif self.phase=="fade":self.summon(at)
-        elif self.phase=="muster":self.transfer("speech",at)
-        elif self.phase=="speech":
+        if self.phase=="dusk":self.transfer("stun",at)
+        elif self.phase=="stun":self.transfer("lift",at)
+        elif self.phase=="lift":self.transfer("seal",at)
+        elif self.phase=="seal":self.transfer("slam",at)
+        elif self.phase=="slam":self.transfer("extract",at)
+        elif self.phase=="extract":self.summon(at)
+        elif self.phase=="muster":self.transfer("ritual",at)
+        elif self.phase=="ritual":
             self.transfer("scatter",at)
             for p in self.players.values():self.move(p,self.spawn(p))
         elif self.phase=="scatter":
@@ -966,8 +994,8 @@ class Harbor:
             if self.standalone:
                 self.winner=self.champion
                 self.finished=True
-            else:self.transfer("homefade",at)
-        elif self.phase=="homefade":self.restore(at)
+            else:self.recall(at)
+        elif self.phase=="recall":self.restore(at)
         elif self.phase=="return":self.land(at)
 
     def snapshot(self,real):
@@ -982,7 +1010,8 @@ class Harbor:
                     hunt=round(now-self.hunt_start,2) if hunting else None,
                     claimAge=round(now-self.taken[1],2) if self.taken else 0,
                     taken=self.taken[0] if self.phase=="islands" and self.taken and now-self.taken[1]<3 else None,
-                    camps=[[x,y,max(1,ceil(end-now-1e-8))] for (x,y),end in self.pack_timers.items()
+                    prizePaid=self.prize_paid if self.phase in ("prize","recall") else 0,
+                    camps=[[x,y] for (x,y),end in self.pack_timers.items()
                            if self.phase=="islands" and end>now],
                     drops=[[*v,round(now+LOOT_LIFETIME-end,3)] for deck,end,v in self.loot.values() if not self.boarded and end>now],
                     ships=[dict(id=pid,port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),

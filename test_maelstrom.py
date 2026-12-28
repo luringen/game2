@@ -86,6 +86,20 @@ class MaelstromTests(unittest.TestCase):
         self.balance(p,amount+12+harbor.GEM_VALUE)
         self.assertFalse(g.banking)
 
+    def test_all_twelve_packs_return_together_without_a_public_countdown(self):
+        sim=self.room["battle"]
+        for mob in sim.units:
+            mob["hp"]=0
+            self.game.crew_fallen(mob,self.now)
+        camps=self.game.snapshot(self.now)["camps"]
+        self.assertEqual(len(camps),12)
+        self.assertTrue(all(len(camp)==2 for camp in camps))
+        sim.tick(.05,self.now+39.99)
+        self.assertFalse(any(mob["hp"] for mob in sim.units))
+        sim.tick(.05,self.now+40)
+        self.assertTrue(all(mob["hp"]==mob["cap"] and mob["spawn"]==1 for mob in sim.units))
+        self.assertFalse(self.game.pack_timers)
+
     def test_full_pack_timer_and_treasure_win(self):
         g,a=self.game,self.a
         pack=self.room["battle"].units[:5]
@@ -93,7 +107,8 @@ class MaelstromTests(unittest.TestCase):
             self.assertFalse(g.pack_timers)
             mob["hp"]=0
             g.crew_fallen(mob,self.now)
-        self.assertEqual(g.snapshot(self.now)["camps"],[[*pack[0]["guard"],120]])
+        self.assertEqual(g.snapshot(self.now)["camps"],[list(pack[0]["guard"])])
+        self.assertAlmostEqual(g.pack_timers[pack[0]["guard"]],self.now+40)
         g.credit(a,harbor.GOAL-harbor.RULES["huntGold"],0,self.now)
         g.move(a,g.chart.center)
         g.warn_chest(self.now)
@@ -127,7 +142,7 @@ class MaelstromTests(unittest.TestCase):
 
     def trial(self):
         g=self.game
-        for phase in ("dusk","lift","extract","linger","fade","muster","speech","scatter","battle"):
+        for phase in ("dusk","stun","lift","seal","slam","extract","muster","ritual","scatter","battle"):
             self.now=g.until+.01
             g.tick(self.now)
             self.assertEqual(g.phase,phase)
@@ -147,12 +162,40 @@ class MaelstromTests(unittest.TestCase):
         server.kill_player(self.room,a,b)
         self.balance(a,4050)
         self.balance(b,950)
-        g.champion=b["id"]
-        g.restore(self.now+1)
-        g.land(self.now+2)
+        for p in [self.c,self.d]:server.kill_player(self.room,p,b)
+        g.tick(self.now)
+        self.assertEqual(g.champion,b["id"])
+        g.tick(self.now+1.5)
+        self.balance(b,1950)
+        for phase in ("recall","return","islands"):
+            self.now=g.until+.01
+            g.tick(self.now)
+            self.assertEqual(g.phase,phase)
         self.balance(a,4050)
         self.balance(b,950+harbor.RULES["bonus"])
         self.assertEqual(a["level"],1)
+
+    def test_champion_crosses_goal_but_everyone_finishes_recall(self):
+        g,b=self.game,self.b
+        g.credit(b,9000,0,self.now)
+        places={k:server.position(p) for k,p in g.players.items()}
+        self.trial()
+        self.now=g.until+.01
+        g.tick(self.now)
+        for p in (self.a,self.c,self.d):server.kill_player(self.room,p,b)
+        g.tick(self.now)
+        self.assertEqual(g.phase,"prize")
+        for _ in range(2):g.tick(self.now+1.5)
+        self.balance(b,10000)
+        self.assertIsNone(g.winner)
+        for phase in ("recall","return","victory"):
+            self.now=g.until+.01
+            g.tick(self.now)
+            self.assertEqual(g.phase,phase)
+            self.assertTrue(all(p["alive"] for p in g.players.values()))
+            self.balance(b,11000)
+        self.assertEqual(g.winner,b["id"])
+        self.assertEqual({k:server.position(p) for k,p in g.players.items()},places)
 
     def test_no_killer_no_payout(self):
         self.game.credit(self.a,1235,0,self.now)

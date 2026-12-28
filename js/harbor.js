@@ -1,5 +1,3 @@
-import {campaign} from "./campaign-rules.js";
-import {campTime} from "./campaign-feedback.js";
 import {trial} from "./trial-layout.js";
 import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
 import {frame,plaque} from "./nautical-hud.js";
@@ -172,17 +170,6 @@ export function portHud(c,h,w,height){
       c.fillStyle="#ffe4a3";c.strokeStyle="#181321";c.lineWidth=1.5;
       c.beginPath();c.arc(x*k,y*k,4,0,Math.PI*2);c.fill();c.stroke();
     }
-    for(const [x,y,left] of h.port.camps||[]){
-      if(big){
-        // Keep the countdown legible when the player stands on the spawn.
-        const dx=(player.x-x)*k,dy=(player.y-y)*k;
-        const cy=y*k+(Math.abs(dx)<24&&Math.abs(dy)<17?(dy<0?18:-18):0);
-        frame(c,x*k-16,cy-9,32,18,6);
-        caption(c,campTime(left),x*k,cy+4,11,"#ffdc96");
-      }else{
-        c.fillStyle="#0d1d2c";c.beginPath();c.arc(x*k,y*k,3,0,Math.PI*2);c.fill();
-      }
-    }
   }
   if(!collisions)for(const [i,{chest,color}] of world.bases.entries()){
     const [u,v]=h.port.carriedBank?ports[i]:chest;
@@ -229,6 +216,6 @@ export function portHud(c,h,w,height){
     const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
       [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else if(big)caption(c,"2 Melee + 2 Ranged     ·     Respawn "+campTime(campaign.packRespawn)+"     ·     Walk through portals",span/2,high+20,Math.min(15,span/30));
+  }else if(big)caption(c,(h.port.carriedBank?"3":"2")+" Melee + 2 Ranged     ·     Walk through portals",span/2,high+20,Math.min(15,span/30));
   c.restore();
 }

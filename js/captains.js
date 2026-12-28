@@ -693,8 +693,8 @@ export async function makeCaptain(hero,game){
       c.scale(scale,scale);
     }
     c.scale(1.2,1.2);
-    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.airborne&&f.seat==null)castShadow(c,model,156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
-    if(!f.echo&&!f.fallen&&!glide&&!leap&&!depth&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
+    if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.trialLift&&!f.airborne&&f.seat==null)castShadow(c,model,156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
+    if(!f.echo&&!f.fallen&&!glide&&!leap&&!depth&&!f.trialLift&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
       for(const boot of boots)sole(c,pose,boot,a);
     }
     c.translate(0,-29*leap);

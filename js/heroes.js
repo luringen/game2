@@ -76,7 +76,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     }
   }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
-  if(phase==="play"&&p.hero.harbor&&(port?.carriedBank||(!port?.stage&&!port?.locked)))campaignProgress(g,f,p);
+  if(phase==="play"&&p.hero.harbor&&(port?.carriedBank||(!port?.stage&&!port?.locked)))campaignProgress(g,f,p,port);
   if(f.stopRush&&!p.hero.flight&&(prev?.flight||!p.hp)){
     if(prev?.flight>.13||!p.hp)f.stopRush();
     f.stopRush=null;
