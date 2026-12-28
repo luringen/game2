@@ -61,10 +61,27 @@ export function shellRig(anchors,sk){
   };
 }
 
+// Round the abrupt knee extension into heel strike once, before sampling.
+function smoothLegs(cycle,firstLeg){
+  const end=cycle.length-1;
+  return cycle.map(({root,rot},i)=>{
+    const prev=cycle[(i+end-1)%end].rot,next=cycle[(i+1)%end].rot;
+    const out=rot.slice();
+    for(let k=4*firstLeg;k<out.length;k+=4){
+      const neighbors=prev.slice(k,k+4);
+      blend(neighbors,next.subarray(k,k+4),.5);
+      blend(out.subarray(k,k+4),neighbors,.5);
+    }
+    return {root,rot:out};
+  });
+}
+
 export function rangerRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
   const pose=new Float32Array(16*(n+2)),archery=clip("Draw_and_Shoot_from_Back");
-  const walk=closeLoop(clip("Walking")),run=closeLoop(clip("Running")),aim=frame();
+  const walk=closeLoop(clip("Walking")),aim=frame();
+  let run=closeLoop(clip("Run_03"));
+  for(let pass=0;pass<2;pass++)run=smoothLegs(run,id.LeftUpLeg);
   const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
   const gripOrigin=[0,0,0];
@@ -92,7 +109,9 @@ export function rangerRig(anchors,sk){
       turn(local.rot[leg],side==="Left"?.15:-.14,side==="Left"?.13:-.11,0);
     }
     sample(local,walk,phase,gait);
-    sample(local,run,phase,gait*ease(f.runWeight||0));
+    // Right foot passes under the hip at key 2 of 24, vs. key 0 on the walk.
+    const running=gait*ease(f.runWeight||0);
+    sample(local,run,phase+2/24,running);
     for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],aim.rot[i],1-.22*gait*(1-cast));
     const pivot=(f.legYaw||0)*gait;
     turn(local.rot[0],pivot,0,0);
@@ -117,7 +136,10 @@ export function rangerRig(anchors,sk){
       floor=Math.min(floor,world.pos[id.Head][2]+.71,world.pos[id.Spine2][2]+.72,
         world.pos[0][2]+.74,world.pos[id.LeftHand][2]+.86,world.pos[id.RightHand][2]+.86);
     }
-    const correction=floor-(tuck?.13:.052)*Math.tanh(Math.max(floor,0)/(tuck?.13:.052));
+    // Stick to the ground during support but allow a short flight between steps.
+    const flight=.018+.034*running*(1-Math.cos(4*pi*phase));
+    const lift=flight+(.13-flight)*tuck;
+    const correction=floor-lift*Math.tanh(Math.max(floor,0)/lift);
     for(const p of world.pos)p[2]-=correction;
     skin(pose);
     const hand=world.pos[id.LeftHand],finger=world.pos[id.LeftHandMiddle4];

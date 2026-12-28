@@ -11,7 +11,7 @@ import {packFrame} from "../js/satchel.js";
 for(const key of ["siren","aelthira"])assert.match(values(key,"r",1).text,/24 damage × 3/);
 assert.equal(combat.kits.siren,combat.kits.aelthira);
 
-function checkRun(move,anchors){
+function checkRun(key,move,anchors){
   const bone=key=>16*Object.keys(anchors).indexOf(key);
   const height=(pose,key)=>{
     const m=bone(key),[x,y,z]=anchors[key];
@@ -19,26 +19,42 @@ function checkRun(move,anchors){
   };
   const phases=[];
   for(const fps of [30,60,120]){
-    const f={look:{key:"runeshell"},angle:0,x:0,y:0};
+    const ranger=key==="shadowgem";
+    const f={look:{key},angle:0,x:0,y:0};
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
-      let left=false,right=false;
+      let left=false,right=false,cycles=0,plants=0;
       for(let j=0;j<fps;j++){
         const t=i+j/fps;
         f.frameX=f.x;f.frameY=f.y;
         f.x+=300*Math.cos(a)/fps;f.y+=300*Math.sin(a)/fps;
         if(j===0){f.legendSlot=i%2?"move":"r";f.legendAt=t}
+        const previous=f.stride||0;
         animateCrew(f,1/fps,t);
+        const delta=f.stride-previous;
+        cycles+=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))/(2*Math.PI);
         const {pose}=move(f,t,f.visualAim);
         const l=Math.min(height(pose,"LeftToeBase"),height(pose,"LeftToe_End"));
         const r=Math.min(height(pose,"RightToeBase"),height(pose,"RightToe_End"));
-        assert.ok(height(pose,"Neck")>.25&&height(pose,"Hips")<.16,"Shell stays upright");
-        assert.ok(Math.min(l,r)>-.951&&Math.min(l,r)<-.894,"Toe contact");
+        assert.ok(height(pose,"Neck")>.25&&height(pose,"Hips")<.16,key+" stays upright");
+        if(ranger){
+          // A heel can land first. Use the actual ankle and toe offsets and
+          // permit brief flight between the two grounded halves of the cycle.
+          const clearance=Math.min(...["LeftFoot","RightFoot","LeftToeBase","RightToeBase","LeftToe_End","RightToe_End"]
+            .map(name=>height(pose,name)-anchors[name][2]));
+          assert.ok(clearance>-.001&&clearance<.087,"Boot clearance");
+          if(clearance<.024)plants++;
+        }else assert.ok(Math.min(l,r)>-.951&&Math.min(l,r)<-.894,"Toe contact");
         if(l<r-.15)left=true;
         if(r<l-.15)right=true;
       }
       assert.ok(left&&right,"Both feet take a step");
-      if(!i)phases.push(f.stride);
+      if(ranger){
+        assert.ok(plants>=fps/4,"Boots touch down each stride");
+        assert.ok(cycles>1&&cycles<=1.601,"Run_03 cadence "+cycles);
+      }
+      if(!i&&!ranger)phases.push(f.stride);
+      if(i===1&&ranger)phases.push(cycles);
     }
     for(let j=0;j<fps;j++){
       f.frameX=f.x;f.frameY=f.y;
@@ -52,7 +68,7 @@ for(const key of Object.keys(legends)){
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+key+".json",import.meta.url)));
   assert.ok(packFrame(key,anchors));
   const move=legendRig(anchors,key,skeleton),kit=combat.kits[key];
-  if(key==="runeshell")checkRun(move,anchors);
+  if(key==="runeshell"||key==="shadowgem")checkRun(key,move,anchors);
   assert.deepEqual(kit.s,combat.kits.jarl.s);
   for(const [i,slot] of ["q","e","r","move"].entries()){
     assert.equal(kit[slot][1][0],arsenal[key][i][2]);
@@ -83,6 +99,7 @@ for(const key of Object.keys(legends)){
     assert(parts.every(part=>part.skin8&&!part.name.includes("weapon")));
   }
   if(key==="shadowgem"){
+    assert.ok(skeleton.clips.Run_03&&!skeleton.clips.Running);
     assert.deepEqual(mounts,new Set([0,1]));
     assert.equal(parts[1].name,"shadowgem-weapon");
     for(const dash of [false,true])for(let i=0;i<8;i++){

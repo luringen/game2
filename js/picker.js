@@ -242,7 +242,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const profile=profiles[look.key];
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
       firedAt:-20,grappleCd:0,angle:profile.angle,
-      previewRim:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
+      previewRim:look.key==="shadowgem"?[.76,.76,.76]:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
     if(look.key==="jarl")current.previewForm=tempestForms[0];
     picker.querySelector("h1").textContent=look.name;
     picker.querySelector("#play").setAttribute("aria-label","Lock In · "+look.name);

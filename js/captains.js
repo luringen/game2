@@ -94,7 +94,6 @@ uniform vec2 light;
 uniform vec3 previewRim;
 ${captainLight}
 out vec4 result;
-${legend?.galaxy?"uniform sampler2D galaxyMap;":""}
 ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
 ${tempestMaterial}
@@ -353,27 +352,7 @@ void main(){
     lit=mix(lit,energy*pulse,max(magic,aura));
   }`:""}
   ${shadow?voidSurface:""}
-  ${legend?.galaxy?`
-  // Project the supplied nebula in bind space. Irregular offsets stop the
-  // front and side panels from sharing the same star at each seam.
-  vec2 atlas=vec2(rest.x+.61*rest.y,-rest.z+.26*rest.y);
-  vec3 stars=texture(galaxyMap,atlas*vec2(1.33,1.10)+vec2(.57,.84),-.62).rgb;
-  float value=dot(base,vec3(.26,.64,.10));
-  float jewel=smoothstep(.04,.21,base.g-base.b)*smoothstep(.20,.55,base.g);
-  float metal=smoothstep(.018,.19,base.r-base.b);
-  float pulse=.86+.095*sin(storm.x*2.7+rest.z*6.)+.45*light.y;
-  vec3 nebula=stars*stars*vec3(1.28,1.04,1.63);
-  lit=vec3(.016,.012,.030)+vec3(.12,.115,.18)*value;
-  lit+=nebula*pulse*(.54+.53*smoothstep(-.42,.65,key));
-  lit+=vec3(.26,.24,.39)*(.65*metal+.55*rim+glint*.81);
-  lit+=vec3(.75,.35,1.18)*jewel*pulse;
-  rm=vec2(.51,.43+.28*metal);
-  if(storm.y==10.){
-    // Retain the supplied bow's painted limbs under the caster's starlight.
-    lit=mix(lit,base*(.55+.6*max(0.,key))+.17*glint,.74);
-    lit+=vec3(.21,.08,.42)*rim*pulse;
-  }
-  `:legend?.solar?`
+  ${legend?.solar?`
   // Authored emissive mask, roughness, metallic and occlusion share one map.
   vec4 mask=texture(metalMap,tex);
   lit*=mix(.42,.82,mask.a);
@@ -384,7 +363,7 @@ void main(){
   float pulse=.66+.16*sin(storm.x*3.1+rest.z*4.)+.64*light.y;
   lit*=vec3(.86,1.02,1.03);
   lit+=vec3(.08,1.05,.82)*sigil*pulse+vec3(.13,.25,.23)*rim;
-  `:legend?`
+  `:legend?.glow?`
   vec3 hue=vec3(${legend.glow});
   float edgeBand=1.-smoothstep(.06,.42,abs(dot(N,vec3(0.,-.48,.875))));
   float rune=smoothstep(.15,.83,texture(metalMap,tex).r);
@@ -506,7 +485,7 @@ export async function makeCaptain(hero,game){
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
   const skin8=!!data.parts[0].skin8;
-  const large=skin8||profile.legend?.galaxy||profile.warlord||profile.rogue||profile.mage;
+  const large=skin8||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend));
@@ -528,7 +507,6 @@ export async function makeCaptain(hero,game){
   const maps=new Map();
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
-    if(profile.legend?.galaxy)files.push("shadowgem-galaxy.png");
     const textures=await Promise.all(files.map(file=>{
       if(!maps.has(file))maps.set(file,upload(file));
       return maps.get(file);
@@ -600,9 +578,8 @@ export async function makeCaptain(hero,game){
   const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
-  if(profile.legend?.galaxy)gl.uniform1i(gl.getUniformLocation(program,"galaxyMap"),3);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.legend?.galaxy&&p.weapon?10:profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<Math.max(3,p.textures.length);i++){
@@ -751,7 +728,7 @@ export async function makeCaptain(hero,game){
     if(profile.water&&!f.unarmed&&!f.fallen)tidalFocus(c,tip,game.calm?0:t,power,game.calm);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     c.restore();
-    if(profile.legend?.galaxy&&motion.draw>.02&&!f.fallen&&!f.unarmed){
+    if(hero==="shadowgem"&&motion.draw>.02&&!f.fallen&&!f.unarmed){
       const dx=tip.x-tip.nock.x,dy=tip.y-tip.nock.y;
       c.save();
       c.globalAlpha*=motion.draw;
