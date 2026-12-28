@@ -19,7 +19,7 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {legendRig} from "./legend-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus,shadow,shell)=>`#version 300 es
+const vertex=(largeRig,fire,colossus,shadow)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -29,7 +29,6 @@ layout(location=5) in vec4 weight;
 ${largeRig?"layout(std140) uniform Warrior { mat4 joints[130]; };":"uniform mat4 joints[61];"}
 uniform float submerge;
 uniform vec2 view;
-${shell?"uniform float tuck;":""}
 out vec3 n;
 out vec2 tex;
 out vec3 world;
@@ -59,14 +58,6 @@ void main(){
     local.y+=.018*hem*sin(rest.x*21.+storm.x*3.4);
   }`}
   vec3 p=(skin*vec4(local,1.)).xyz;
-  ${shell?`
-  // Round the exposed elbows and tuck the tail against the curled shell.
-  vec3 center=vec3(0.,0.,-.203);
-  vec3 offset=p-center;
-  float r=max(length(offset),.001);
-  float limit=mix(1.7,.747,tuck);
-  p=center+offset*(min(r,limit)/r);
-  `:""}
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
@@ -497,7 +488,7 @@ export async function makeCaptain(hero,game){
   if(!gl)throw Error("WebGL2 unavailable");
   const large=profile.legend?.galaxy||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,profile.legend?.shell),
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
@@ -585,7 +576,6 @@ export async function makeCaptain(hero,game){
   const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
-  const tuck=profile.legend?.shell?gl.getUniformLocation(program,"tuck"):null;
   if(profile.legend?.galaxy)gl.uniform1i(gl.getUniformLocation(program,"galaxyMap"),3);
   function paint(p,t){
     gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
@@ -644,7 +634,6 @@ export async function makeCaptain(hero,game){
       else gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
-      if(tuck)gl.uniform1f(tuck,motion.tuck);
       if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
       if(form){
         gl.uniform1i(fieldLocation,!!f.hero?.harbor);
@@ -671,7 +660,7 @@ export async function makeCaptain(hero,game){
         if(p.weapon&&(f.unarmed||profile.pistol&&!motion.armed))continue;
         paint(p,t);
       }
-      if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim&&!(motion.tuck>.38)){
+      if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
         pack??=preparePack(gl,hero,data.anchors,program);
         pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash,f.matterLight);
       }

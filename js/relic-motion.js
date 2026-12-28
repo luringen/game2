@@ -1,39 +1,11 @@
-import {blend,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {voidStride} from "./void-stride.js";
 
 const pi=Math.PI;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const identity=()=>[0,0,0,1];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]);
-function product(q,r){const out=[];multiply(out,q,r);return out}
 function yaw(a){return [0,0,Math.sin(.5*a),Math.cos(.5*a)]}
-const radius=.747;
-
-// Integrate the actual displacement in the projected ground plane, once per
-// simulation frame. A change of aim never reverses the shell or rolls it in place.
-export function rollStep(f,dx,dy,dt,scale){
-  const roll=f.shellRoll??={spin:identity(),tuck:0,rest:0,heading:0};
-  const travel=Math.hypot(dx,dy/.484);
-  if(travel>dt*7&&!f.airborne&&!f.fallen&&!f.seat){
-    if(!roll.tuck)roll.heading=pi/2-(f.visualAim??f.angle??0);
-    roll.rest=0;
-    roll.tuck=Math.min(1,roll.tuck+dt/.155);
-    const half=travel*ease(roll.tuck)/(2*scale*radius);
-    const k=Math.sin(half)/travel;
-    const delta=[dy/.484*k,dx*k,0,Math.cos(half)];
-    multiply(roll.spin,delta,roll.spin);
-    const norm=Math.hypot(...roll.spin);
-    for(let i=0;i<4;i++)roll.spin[i]/=norm;
-  }else if(roll.tuck){
-    roll.rest+=dt;
-    // Bridge short gaps between snapshots before opening the shell.
-    if(roll.rest>.044){
-      const prev=roll.tuck;
-      roll.tuck=Math.max(0,prev-dt/.225);
-      blend(roll.spin,identity(),1-ease(roll.tuck)/ease(prev));
-    }
-  }
-}
 
 function rig(anchors,sk){
   const names=Object.keys(anchors),bind=Object.values(anchors),n=bind.length;
@@ -52,40 +24,41 @@ function rig(anchors,sk){
 
 export function shellRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
-  const pose=new Float32Array(16*n),curl=frame(),swing=clip("swing");
-  const dodge=clip("Roll_Dodge");
-  // Use the tightly folded instant of the supplied dodge. Discard its authored
-  // somersault and translation so repeated rolls have no seam or recovery hop.
-  sample(curl,dodge,32/(dodge.length-1),1,false);
-  const foldedCenter=[.087,-.245,.085];
+  const pose=new Float32Array(16*n),attack=frame(),swing=clip("swing");
+  const run=closeLoop(clip("Run_02"));
+  const feet=[id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
   return (f,t,a)=>{
-    const roll=f.shellRoll,tuck=ease(roll?.tuck||0),breath=Math.sin(2.56*t);
+    const gait=ease(f.gait||0),breath=Math.sin(2.56*t);
     const age=t-(f.legendAt??-10),shot=t-(f.firedAt??-10);
-    const impact=Math.min(age,shot),cast=ease(impact/.12)*(1-ease((impact-.24)/.28));
+    const rush=f.legendSlot==="move";
+    const impact=rush?shot:Math.min(age,shot);
+    const cast=ease(impact/.12)*(1-ease((impact-.24)/.28));
     const quake=f.legendSlot==="r"&&age>=0&&age<1.89?.5+.5*Math.cos((age-.25)*2*pi/.45):0;
-    const power=Math.max(.31*tuck,cast,quake);
-    local.root=bind[0].slice();
+    const power=Math.max(rush&&age<.36?gait*.5:0,cast,quake);
     for(const q of local.rot){q[0]=q[1]=q[2]=0;q[3]=1}
     turn(local.rot[id.Spine],.027*breath,.034*breath,0);
     turn(local.rot[id.Head],-.03*breath,-.11+.019*breath,0);
     for(const side of ["Left","Right"])turn(local.rot[id[side+"ForeArm"]],0,-.17+.045*breath,0);
-    sample(local,swing,(22+Math.min(23,impact*62))/(swing.length-1),cast*.82,false);
-    local.root=[0,0,bind[0][2]];
-    local.rot[0]=identity();
-    if(tuck){
-      for(let i=1;i<n;i++)blend(local.rot[i],curl.rot[i],tuck);
-      const facing=pi/2-a;
-      const align=Math.atan2(Math.sin(roll.heading-facing),Math.cos(roll.heading-facing));
-      const q=product(yaw(-facing),product(roll.spin,yaw(facing+align*tuck)));
-      local.rot[0]=q;
-      const center=rotate(q,foldedCenter);
-      local.root=local.root.map((x,i)=>x+tuck*((i===2?radius-.95:0)-center[i]-x));
+    local.root=bind[0].slice();
+    sample(local,run,(f.stride||0)/(2*pi),gait);
+    // Keep the clip's weight transfer, but let game displacement drive travel.
+    local.root[0]=local.root[1]=0;
+    if(cast){
+      sample(attack,swing,(22+Math.min(23,impact*62))/(swing.length-1),1,false);
+      // The Mixamo arm and spine tracks precede the legs on this rig.
+      for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],attack.rot[i],cast*.82);
     }
+    const pivot=(f.legYaw||0)*gait;
+    turn(local.rot[0],pivot,0,0);
+    turn(local.rot[id.Spine],-pivot*.85,0,0);
     worldPose(local,sk.parents,sk.offsets,world);
+    let floor=Infinity;
+    for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
+    // Allow both feet off the deck briefly during the flight phase.
+    const correction=gait?floor-.055*Math.tanh(Math.max(floor,0)/.055):0;
+    for(const p of world.pos)p[2]-=correction;
     skin(pose);
-    const palm=project(world.pos[id.RightHand],a);
-    const tip={x:palm.x*(1-tuck),y:palm.y*(1-tuck)-5*tuck};
-    return {pose,tip,power,tuck,raise:0,leap:0};
+    return {pose,tip:project(world.pos[id.RightHand],a),power,raise:0,leap:0};
   };
 }
 

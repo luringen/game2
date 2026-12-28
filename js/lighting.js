@@ -1,4 +1,3 @@
-import {rollStep} from "./relic-motion.js";
 import {legends} from "./legends.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
@@ -297,7 +296,7 @@ const impactHold={s:.2,q:.43,e:.55,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
-  const colossus=f.look?.key==="wick";
+  const colossus=f.look?.key==="wick",shell=f.look?.key==="runeshell";
   const dread=f.look?.key==="king"||f.look?.key==="siren"||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
@@ -331,7 +330,6 @@ export function animateCrew(f,dt,time,zoom=.8){
     }
     if(rogue||ember||mage){f.legYaw=0;f.reverseStep=false}
     if(dread)f.voidStep=null;
-    if(f.shellRoll)f.shellRoll=null;
     if(f.surfAt!=null)f.surfAt=undefined;
     if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
@@ -402,7 +400,6 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
-  if(f.look?.key==="runeshell")rollStep(f,dx,dy,dt,scale);
   if(tempest){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
@@ -444,7 +441,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   // planted intervals on each side of the 21-interval loop.
   const length=ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
-    colossus?scale*(2.15+2.55*f.runWeight):dread?scale*(1.9+1.28*f.runWeight):
+    shell?scale*2.85:colossus?scale*(2.15+2.55*f.runWeight):dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage;
@@ -454,7 +451,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(dread){
+    if(dread&&!shell){
       // The feet use a signed travel vector. Keep the cycle continuous
       // across broadside instead of reversing and swapping the knees.
       const step=f.voidStep??={x:0,y:0};
@@ -479,6 +476,8 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
+    // Run_02 travels .40 units over three contact frames out of 21.
+    if(shell)strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
     if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
   }
   if(tempest){

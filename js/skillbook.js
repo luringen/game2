@@ -25,8 +25,8 @@ export const arsenal = {
   "runeshell":[
     ["Fault Line","Crack the ground in a wide arc.",5,"slam"],
     ["Runestone","Raise a stone at your cursor, stunning foes for 1.35s.",9,"eruption"],
-    ["Aftershocks","Roll into the fight with four quakes centered on you.",32,"wave"],
-    ["Boulder Rush","Curl up and roll swiftly toward the cursor.",7,"jet"]],
+    ["Aftershocks","Unleash four quakes that move with you.",32,"wave"],
+    ["Boulder Rush","Charge swiftly toward the cursor.",7,"jet"]],
   "shadowgem":[
     ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],

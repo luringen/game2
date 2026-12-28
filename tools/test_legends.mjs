@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {rollStep} from "../js/relic-motion.js";
+import {animateCrew} from "../js/lighting.js";
 import {values} from "../js/build.js";
 import {legends} from "../js/legends.js";
 import {legendRig} from "../js/legend-motion.js";
@@ -10,18 +10,49 @@ import {packFrame} from "../js/satchel.js";
 
 for(const key of ["siren","aelthira"])assert.match(values(key,"r",1).text,/24 damage × 3/);
 assert.equal(combat.kits.siren,combat.kits.aelthira);
-for(const fps of [30,60,120]){
-  const f={visualAim:1.55};
-  rollStep(f,40,0,.2,69);
-  for(let i=0;i<fps;i++)rollStep(f,180/fps,0,1/fps,69);
-  assert.ok(Math.abs(f.shellRoll.spin[1]-Math.sin(220/(2*69*.747)))<1e-6);
-  for(let i=0;i<fps;i++)rollStep(f,0,0,1/fps,69);
-  assert.equal(f.shellRoll.tuck,0);
+
+function checkRun(move,anchors){
+  const bone=key=>16*Object.keys(anchors).indexOf(key);
+  const height=(pose,key)=>{
+    const m=bone(key),[x,y,z]=anchors[key];
+    return pose[m+2]*x+pose[m+6]*y+pose[m+10]*z+pose[m+14];
+  };
+  const phases=[];
+  for(const fps of [30,60,120]){
+    const f={look:{key:"runeshell"},angle:0,x:0,y:0};
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      let left=false,right=false;
+      for(let j=0;j<fps;j++){
+        const t=i+j/fps;
+        f.frameX=f.x;f.frameY=f.y;
+        f.x+=300*Math.cos(a)/fps;f.y+=300*Math.sin(a)/fps;
+        if(j===0){f.legendSlot=i%2?"move":"r";f.legendAt=t}
+        animateCrew(f,1/fps,t);
+        const {pose}=move(f,t,f.visualAim);
+        const l=Math.min(height(pose,"LeftToeBase"),height(pose,"LeftToe_End"));
+        const r=Math.min(height(pose,"RightToeBase"),height(pose,"RightToe_End"));
+        assert.ok(height(pose,"Neck")>.25&&height(pose,"Hips")<.16,"Shell stays upright");
+        assert.ok(Math.min(l,r)>-.951&&Math.min(l,r)<-.894,"Toe contact");
+        if(l<r-.15)left=true;
+        if(r<l-.15)right=true;
+      }
+      assert.ok(left&&right,"Both feet take a step");
+      if(!i)phases.push(f.stride);
+    }
+    for(let j=0;j<fps;j++){
+      f.frameX=f.x;f.frameY=f.y;
+      animateCrew(f,1/fps,8+j/fps);
+    }
+    assert.ok(f.gait<.01);
+  }
+  assert.ok(Math.max(...phases)-Math.min(...phases)<1e-5,"Stride follows distance");
 }
 for(const key of Object.keys(legends)){
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+key+".json",import.meta.url)));
   assert.ok(packFrame(key,anchors));
   const move=legendRig(anchors,key,skeleton),kit=combat.kits[key];
+  if(key==="runeshell")checkRun(move,anchors);
   assert.deepEqual(kit.s,combat.kits.jarl.s);
   for(const [i,slot] of ["q","e","r","move"].entries()){
     assert.equal(kit[slot][1][0],arsenal[key][i][2]);
@@ -52,7 +83,6 @@ for(const key of Object.keys(legends)){
     f.voidStep.x+=(Math.cos(dir)-f.voidStep.x)*.46;
     f.voidStep.y+=(Math.sin(dir)-f.voidStep.y)*.46;
     f.stride=(f.stride+.17*f.gait)%(2*Math.PI);
-    if(key==="runeshell")rollStep(f,4*f.gait*Math.cos(dir),4*f.gait*Math.sin(dir),1/60,69);
     const {pose,tip}=move(f,t,a);
     assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
     if(last)delta=Math.max(delta,Math.hypot(last.x-tip.x,last.y-tip.y));
@@ -63,8 +93,7 @@ for(const key of Object.keys(legends)){
       low=Math.min(low,z);high=Math.max(high,z);
     }
   }
-  // The colossus tucks his hand into the shell during the roll.
-  assert.ok(delta<(key==="runeshell"?11:6),key+" weapon socket jumped between frames");
+  assert.ok(delta<6,key+" weapon socket jumped between frames");
   if(key==="drake"||key==="samurai"){
     assert.ok(low>-.99&&high<-.87,key+" foot plane during stride");
   }

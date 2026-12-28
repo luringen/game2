@@ -14,7 +14,7 @@ const area=size*size;
 const mask=new Uint8Array(area);
 const distance=new Float32Array(area);
 
-function project(mesh,pose,a,modelScale,rolled){
+function project(mesh,pose,a,modelScale){
   const {vertices,indices,xy}=mesh;
   const c=Math.cos(a),s=Math.sin(a);
   for(let i=0,n=0;i<vertices.length;i+=mesh.stride){
@@ -26,11 +26,6 @@ function project(mesh,pose,a,modelScale,rolled){
       u+=k*(pose[m]*x+pose[m+4]*y+pose[m+8]*z+pose[m+12]);
       v+=k*(pose[m+1]*x+pose[m+5]*y+pose[m+9]*z+pose[m+13]);
       w+=k*(pose[m+2]*x+pose[m+6]*y+pose[m+10]*z+pose[m+14]);
-    }
-    if(rolled){
-      // Match the curled vertex envelope in captains.js, including the tail.
-      const k=.747/Math.max(.747,Math.hypot(u,v,w+.203));
-      u*=k;v*=k;w=(w+.203)*k-.203;
     }
     const px=37.44*(s*u-c*v),py=-37.44*(.484*(c*u+s*v)+.875*w)-9.6;
     xy[n++]=origin+scale*modelScale*px/cell;
@@ -120,14 +115,14 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
-        if(key==="runeshell"&&gait)f.shellRoll={tuck:1,heading:Math.PI/2-a,spin:[Math.sin(stride/2),0,0,Math.cos(stride/2)]};
+        if(key==="runeshell")f.legYaw=-y*1.48;
         if(profile.rogue){
           f.legYaw=-y*1.48;
         }
         if(special==="scope")f.hero={scope:5};
         if(special==="blaze")f.blazeLean=f.runWeight=1;
         const {pose}=move(f,stride/2.7,a);
-        for(const bodyMesh of bodies)project(bodyMesh,pose,a,profile.bodyScale??1,f.shellRoll);
+        for(const bodyMesh of bodies)project(bodyMesh,pose,a,profile.bodyScale??1);
       }
       const discs=fit();
       if(!discs.length||mask.includes(1))throw Error("Incomplete body "+key+" "+i);

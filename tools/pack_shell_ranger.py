@@ -48,7 +48,7 @@ def equip(part, rig):
 def pack(path, key):
     rig = Rig(path)
     shell = key == "runeshell"
-    wanted = {"Roll_Dodge","swing"} if shell else {"Draw_and_Shoot_from_Back"}
+    wanted = {"Run_02","swing"} if shell else {"Draw_and_Shoot_from_Back"}
     rig.doc["animations"] = [a for a in rig.doc["animations"] if a["name"] in wanted]
     part = rig.body(key, resolution=4096 if shell else 2048, normal_size=2048)
     if not shell:
