@@ -448,6 +448,10 @@ export function heroEvent(g,m){
       if(f){
         beginReaverCast(f,{slot:m.slot,hammer:m.slot==="a",a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
+          if(m.slot==="e"){
+            f.riftCast.distance=Math.hypot(m.tx-m.x,m.ty-m.y);
+            if(!g.calm)f.riftCast.trail=[];
+          }
           f.leap={fromX:f.x,fromY:f.y,x:f.x,y:f.y,tx:m.tx,ty:m.ty,
             duration:m.duration,start:performance.now(),cast:f.riftCast};
         }
@@ -468,6 +472,7 @@ export function heroEvent(g,m){
         f.segment=null;
         if(f.leap){
           f.leap.tx=m.x;f.leap.ty=m.y;f.leap.landed=true;
+          if(m.slot==="e")f.leap.cast.contact=g.time;
         }
       }
       if(m.slot==="a"){

@@ -292,7 +292,7 @@ export function followAim(current,target,dt,tuning=gaitConfig){
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
 }
-const impactHold={s:.2,q:.43,e:.55,r:.7};
+const impactHold={s:.2,q:.43,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
@@ -354,7 +354,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Never mix two wrapped angles in the model renderer.
   const cast=lord&&f.riftCast;
   const hold=cast&&time-cast.time<(cast.slot==="a"?windTime(cast)+(cast.swing===2?.18:.16):
-    cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
+    cast.slot==="e"?windTime(cast)+.05:cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
@@ -369,9 +369,10 @@ export function animateCrew(f,dt,time,zoom=.8){
   const focused=rogue&&f.veilCast&&time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel+.09;
   const aim=focused?f.veilCast.a:
     f.hero?.shade?(f.hero.shadeAim??a):exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
+    hold&&cast.slot==="e"?Math.atan2(Math.sin(cast.a)/.484,Math.cos(cast.a)):
     hold?cast.a:volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):travel;
-  const turning=lord&&!hold?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
+  const turning=lord&&(!hold||cast.slot==="e")?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
   f.visualAim=followAim(previous,aim,dt,turning);
   const turn=f.visualAim-previous;
   const deltaAngle=Math.atan2(Math.sin(turn),Math.cos(turn));
@@ -393,7 +394,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.turnLean=approach(f.turnLean,Math.max(-1,Math.min(1,omega*.065)));
 
   // One continuous distance clock for idle, walking, sprinting and changing direction.
-  const speed=Math.min(gaitConfig.strideLimit,d/dt);
+  const speed=lord&&f.leap?.cast.slot==="e"?0:Math.min(gaitConfig.strideLimit,d/dt);
   const delta=(speed-(f.stepSpeed??0))*(-Math.expm1(-dt*(harbor?pose.stepRate:20)));
   f.stepSpeed=(f.stepSpeed??0)+delta;
   const gait=Math.min(1,f.stepSpeed/150);
@@ -507,9 +508,9 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
   if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*2*Math.PI/length)%(2*Math.PI);
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
-  if(harbor){
+  if(harbor||lord){
     // Let the planted foot lead the heavier torso into a change of heading.
-    const foot=-Math.expm1(-dt*pose.footRate),drive=Math.min(1,speed/150);
+    const foot=-Math.expm1(-dt*(lord?34:pose.footRate)),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }

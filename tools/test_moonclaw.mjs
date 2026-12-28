@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
+import {updateLeap} from "../js/helm.js";
 import {animateCrew} from "../js/lighting.js";
 import {beginReaverCast} from "../js/warlord.js";
 
@@ -37,52 +38,121 @@ function clearance(pose){
   return mins;
 }
 
-for(const angle of [0,Math.PI/2]){
-  const reach=Array.from({length:4},()=>[]),heights=[];
-  for(let i=0;i<=96;i++){
-    const {pose,contacts}=move({gait:1,runWeight:1,stride:i*Math.PI/48},i/96,angle);
-    heights.push(clearance(pose));
+const tau=2*Math.PI;
+for(let j=0;j<8;j++){
+  const dir=j*tau/8,a=Math.atan2(Math.sin(dir)/.484,Math.cos(dir));
+  const span=3.67/profiles.moonclaw.bodyScale/Math.hypot(Math.cos(a),.484*Math.sin(a));
+  const head=[],toe=[],arm=[];
+  for(let i=-48;i<=48;i++){
+    const phase=i/96;
+    const {pose,contacts}=move({gait:1,runWeight:1,stride:phase*tau},phase,a);
     assert.equal(contacts.length,4);
-    assert.ok(point(pose,"Head")[1]<point(pose,"Hips")[1]-.58,"head ahead of shoulders");
-    for(const [j,key] of ["LeftHand","RightHand","LeftToeBase","RightToeBase"].entries()){
-      reach[j].push(point(pose,key)[1]);
-    }
-    for(const sign of [-1,1]){
-      const wrist=sign>0?"LeftHand":"RightHand";
-      assert.ok(sign*(point(pose,wrist+"Middle1")[0]-point(pose,wrist)[0])>.1,"outward claw");
+    const heights=clearance(pose);
+    assert.ok(Math.min(...heights.slice(0,2))>.24,"both fists above the ground");
+    const muzzle=point(pose,"Head"),hip=point(pose,"Hips");
+    assert.ok(muzzle[2]>hip[2]+.45&&muzzle[1]<hip[1]-.45,"upright forward drive");
+    head.push(muzzle[2]);
+    toe.push(point(pose,"LeftToeBase")[1]);
+    arm.push(point(pose,"LeftHand")[1]);
+    for(const [side,k] of [["Left",0],["Right",1]]){
+      const offset=phase+k*.5-Math.round(phase+k*.5);
+      if(Math.abs(offset)*span<.30){
+        const pad=point(pose,side+"ToeBase");
+        assert.ok(heights[k+2]<.01,"toe contact "+heights);
+        assert.ok(Math.abs(pad[1]-.015-offset*span)<.003,"boot sliding");
+      }
+      if(Math.abs(offset)>.43)assert.ok(heights[k+2]>.14,"folded knee");
     }
   }
-  for(const [j,path] of reach.entries()){
-    const h=heights.map(row=>row[j]);
-    assert.ok(Math.min(...h)<.025&&Math.max(...h)>.16,"lift and plant all four paws");
-    assert.ok(Math.max(...path)-Math.min(...path)>.49,"full stride");
-  }
+  assert.ok(Math.max(...head)-Math.min(...head)<.055,"stable head");
+  assert.ok(Math.max(...toe)-Math.min(...toe)>.705,"extended stride");
+  assert.ok(arm[24]>arm[72]+.53&&toe[24]<toe[72],"opposing arm drive");
 }
 
 for(const fps of [30,60,144]){
   for(let j=0;j<8;j++){
-    const dir=j*Math.PI/4;
+    const dir=j*tau/8;
     const f={x:0,y:0,look:{key:"rift"},hero:{harbor:j%2===0},angle:dir};
-    let high=-1,previous;
+    let previous;
     for(let i=0;i<fps*3;i++){
       const t=i/fps,sign=t<2?1:t<2.5?-1:0;
       f.frameX=f.x;f.frameY=f.y;
       f.x+=sign*320*Math.cos(dir)/fps;f.y+=sign*320*Math.sin(dir)/fps;
-      if(i===fps)beginReaverCast(f,{slot:"s",time:t,a:dir});
+      if(i===fps)beginReaverCast(f,{slot:"s",time:t,a:dir+Math.PI/2});
       const input=[f.x,f.y,f.angle];
       animateCrew(f,1/fps,t);
       const {pose}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite));
       assert.deepEqual([f.x,f.y,f.angle],input);
       const head=point(pose,"Head")[2];
-      if(t>.85&&t<1)assert.ok(head<0,"low gallop");
-      if(t>=1&&t<1.38)high=Math.max(high,head);
-      if(previous!=null)assert.ok(Math.abs(head-previous)<.51,"snap at "+t);
+      if(previous!=null)assert.ok(Math.abs(head-previous)<.38,"snap at "+t);
       previous=head;
     }
-    assert.ok(high>.46&&f.gait<.05,"rear up to attack and settle at rest");
+    assert.ok(f.gait<.05,"settle to idle");
+
+    let lastPeak=0;
+    for(const distance of [0,95,450]){
+      const tx=distance*Math.cos(dir),ty=distance*Math.sin(dir);
+      const cast={time:0,slot:"e",a:dir,duration:.5,distance,trail:[]};
+      const leap={fromX:0,fromY:0,tx,ty,start:0,duration:.5,cast};
+      const actor={x:0,y:0,frameX:0,frameY:0,angle:dir+Math.PI,look:{key:"rift"},riftCast:cast,leap};
+      let peak=0;
+      for(let i=0;i<=fps/2;i++){
+        const t=i/fps,u=2*t;
+        if(i===fps/2){leap.landed=true;cast.contact=t}
+        updateLeap(actor,t,t*1000);
+        actor.frameX=actor.x;actor.frameY=actor.y;
+        actor.x=leap.x;actor.y=leap.y;
+        animateCrew(actor,1/fps,t);
+        const {pose,leap:lift,tip}=move(actor,t,actor.visualAim);
+        assert.ok(pose.every(Number.isFinite));
+        assert.ok(Math.hypot(actor.x-u*tx,actor.y-u*ty)<1e-6);
+        peak=Math.max(peak,lift);
+        const head=point(pose,"Head"),hip=point(pose,"Hips");
+        if(u>.44&&u<.65){
+          assert.ok(Math.abs(head[2]-hip[2])<.33&&head[1]<hip[1]-.58);
+          assert.ok(Math.cos(actor.visualAim-Math.atan2(Math.sin(dir)/.484,Math.cos(dir)))>.99);
+          assert.ok(point(pose,"RightHand")[1]<head[1]&&point(pose,"LeftToeBase")[1]>hip[1]+.55);
+          assert.equal(tip.claws.length,2);
+        }
+        if(u===1){
+          const h=clearance(pose);
+          assert.equal(lift,0);
+          assert.ok(hip[2]<-.24&&h[2]<.015&&h[3]<.015,"low, grounded landing");
+          assert.ok(point(pose,"LeftToeBase")[0]>.4,"wide landing");
+        }
+      }
+      assert.ok(peak>lastPeak&&peak<.45,"low arc scales with approved distance");
+      lastPeak=peak;
+      assert.equal(actor.leap,null);
+      const before=move(actor,.62,dir).pose.slice();
+      beginReaverCast(actor,{time:.62,slot:"s",a:dir});
+      assert.deepEqual(move(actor,.62,dir).pose,before,"continuous attack after landing");
+    }
   }
 }
+
+// Simulate confirmations one tick either side of the projected landing.
+// Impact follows the packet, while interpolation still owns horizontal travel.
+for(const hit of [.46,.55]){
+  const cast={time:0,slot:"e",a:0,duration:.5,distance:250,trail:[]};
+  const leap={fromX:0,fromY:0,tx:250,ty:0,start:0,duration:.5,cast};
+  const actor={x:0,y:0,riftCast:cast,leap};
+  updateLeap(actor,hit-.012,hit*1000-12);
+  assert.ok(move(actor,hit-.012,0).leap>0);
+  cast.contact=hit;
+  leap.landed=true;
+  updateLeap(actor,hit,hit*1000);
+  const contact=move(actor,hit,0);
+  assert.ok(contact.tip.claws.every(p=>Number.isFinite(p.x+p.y)));
+  assert.equal(contact.leap,0);
+  const h=point(contact.pose,"Hips")[2];
+  assert.ok(point(move(actor,hit+.022,0).pose,"Hips")[2]<h-.015,"absorb landing");
+  if(actor.leap)updateLeap(actor,hit+.06,(hit+.06)*1000);
+  assert.equal(leap.x,250);
+  assert.ok(point(move(actor,hit+.175,0).pose,"Head")[2]>.5);
+}
+
 for(const slot of ["s","q","e","r","move"]){
   const f={gait:1,runWeight:1};
   beginReaverCast(f,{slot,time:0,a:0});
@@ -92,4 +162,4 @@ for(const slot of ["s","q","e","r","move"]){
     clearance(pose);
   }
 }
-console.log("Moonclaw contact, attack transitions and all eight directions OK");
+console.log("Bloodfang biped, contact, airborne attack and 8-way recovery OK");

@@ -77,9 +77,50 @@ export function drawWick(c,f,t,flash){
   return {x:0,y:0};
 }
 let render;
-export function drawRift(c,f,t,flash){
+// Sample the skinned claws, compensating for deck travel in the local
+// drawing space. A short tapered pair of ribbons follows each wrist.
+function clawTrails(c,f,t,claws,scale){
+  const cast=f.riftCast,trail=cast?.trail;
+  if(!trail||f.echo||f.fallen)return;
+  const {x,y}=f.leap||f;
+  while(trail.length&&t-trail[0].t>.085)trail.shift();
+  if(!trail.length||t-trail.at(-1).t>.005)trail.push({t,x,y,claws});
+  if(trail.length<2)return;
+  const hit=cast.contact??(cast.time+cast.duration);
+  const alpha=c.globalAlpha*clamp((t-cast.time-.11)*12)*(1-clamp((t-hit)/.072));
+  c.save();
+  c.globalCompositeOperation="lighter";
+  c.lineCap="round";
+  for(let hand=0;hand<2;hand++){
+    let last;
+    for(const frame of trail){
+      const p=frame.claws[hand];
+      const px=p.x+(frame.x-x)/scale,py=p.y+(frame.y-y)/scale;
+      const k=1-(t-frame.t)/.085;
+      if(last){
+        const dx=px-last.x,dy=py-last.y;
+        const r=Math.hypot(dx,dy);
+        if(r>.1&&r<60){
+          c.globalAlpha=alpha*k*k;
+          c.beginPath();c.moveTo(last.x,last.y);c.lineTo(px,py);
+          stroke(c,"#16cfff40",3.9*k);stroke(c,"#92f3ffb0",1.02*k);
+          const ox=dy/r*2.35,oy=-dx/r*2.35;
+          c.beginPath();c.moveTo(last.x+ox,last.y+oy);c.lineTo(px+ox,py+oy);
+          stroke(c,"#45deff96",.74*k);
+        }
+      }
+      last={x:px,y:py};
+    }
+  }
+  c.restore();
+}
+export function drawRift(c,f,t,flash,scale=1){
   if(!render)riftReady();
-  if(render)return render(c,f,t,null,flash);
+  if(render){
+    const tip=render(c,f,t,null,flash);
+    if(tip.claws)clawTrails(c,f,t,tip.claws,scale);
+    return tip;
+  }
   if(riftPortrait.naturalWidth)c.drawImage(riftPortrait,-33,-48,85,85);
   return {x:0,y:0};
 }
@@ -163,20 +204,17 @@ export function bloodWake(c,f,t,calm){
   }
 }
 
-// World-space ribbons behind the hammer. Sample rendered travel, not network
+// World-space ribbons during Hellrush and dodges. Sample travel, not network
 // steps, and discard older samples on a teleport.
 export function ghostWake(c,f,t){
   const leap=f.leap,x=leap?.x??f.x,y=leap?.y??f.y;
-  const rush=leap?.cast.slot==="move",jump=leap?.cast.slot==="e";
+  const rush=leap?.cast.slot==="move";
   if(!leap&&!f.dodgeT&&!f.ghostTrail?.length)return;
   const trail=f.ghostTrail??=[];
   while(trail.length&&t-trail[0].t>.25)trail.shift();
   const prev=trail.at(-1);
   if(prev&&Math.hypot(x-prev.x,y-prev.y)>165)trail.length=0;
-  if((leap||f.dodgeT)&&(!prev||t-prev.t>.012)){
-    const lift=jump?36*Math.sin(Math.PI*clamp((t-leap.cast.time)/leap.duration)):0;
-    trail.push({x,y,t,lift,rush});
-  }
+  if((rush||f.dodgeT)&&(!prev||t-prev.t>.012))trail.push({x,y,t,rush});
   if(trail.length<2)return;
   c.save();c.globalCompositeOperation="lighter";
   for(let i=1;i<trail.length;i++){
@@ -185,12 +223,12 @@ export function ghostWake(c,f,t){
     c.globalAlpha=opacity*.75;
     for(const side of [-1,1]){
       const dx=-Math.sin(angle)*side*17,dy=Math.cos(angle)*side*17;
-      c.beginPath();c.moveTo(a.x+dx,a.y-a.lift+dy);
-      c.lineTo(b.x+dx,b.y-b.lift+dy);
+      c.beginPath();c.moveTo(a.x+dx,a.y+dy);
+      c.lineTo(b.x+dx,b.y+dy);
       stroke(c,b.rush?"#ff58126b":"#ff9e2687",10*opacity);
       stroke(c,b.rush?"#fff0b0":"#ffe5a0",2*opacity);
     }
-    if(i%3===0)shard(c,b.x,b.y-b.lift+10-55*(1-opacity),2,6,angle+.5);
+    if(i%3===0)shard(c,b.x,b.y+10-55*(1-opacity),2,6,angle+.5);
   }
   c.restore();
 }
@@ -378,8 +416,31 @@ export function hammerImpact(c,m,age,calm){
   }
 }
 
-// Hellrush keeps its short ground fracture. Q, E and R resolve in the aura.
+// Short landing accents inside the existing damage indicator.
 export function fissure(c,m,age,calm){
+  // This pass receives only confirmed hits. Keep the existing area cue
+  // visible around the short, directional shock at the landing point.
+  if(m.slot==="e"&&!calm&&age<.19){
+    const u=clamp(age/.19),radius=m.r||130,r=radius*(.21+.53*(1-(1-u)**3));
+    c.save();c.translate(m.x,m.y);c.rotate(m.a);
+    c.globalCompositeOperation="lighter";c.globalAlpha*=(1-u)**2;
+    halo(c,0,0,r*.91,"#69efff94","#097fd500");
+    // Three narrow claw cuts stop inside the telegraphed hit radius.
+    for(let i=-1;i<=1;i++){
+      const end=radius*(.61+.28*u-.053*Math.abs(i));
+      c.beginPath();
+      c.moveTo(end*.39,14*i);
+      c.quadraticCurveTo(end*.7,17*i-6,end,21*i+3);
+      stroke(c,"#00acff59",6*(1-u));
+      stroke(c,"#8afaffdf",1.85*(1-u));
+    }
+    for(let i=0;i<8;i++){
+      const a=i*tau/8-.21;
+      c.beginPath();c.arc(0,0,r*(1+.07*Math.sin(i*17)),a,a+.47);
+      stroke(c,"#0aaafa49",6);stroke(c,"#a4fcffd5",1.55);
+    }
+    c.restore();
+  }
   if(m.slot!=="move")return;
   const r=59,u=clamp(age/.28);
   if(u>=1)return;
