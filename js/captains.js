@@ -470,9 +470,18 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
   c.drawImage(shadeMask.canvas,0,0,res,res,-size/2,-size/2-28+lift,size,size);
   c.restore();
 }
+// A new UV layout needs a new cache key for the whole set, including
+// the menu portrait. test_captains checks the revision against the files.
+const revisions={siren:"cefd1e62d58e"};
+export function captainAsset(hero,file){
+  const url=new URL("../img/"+file,import.meta.url);
+  if(revisions[hero])url.searchParams.set("v",revisions[hero]);
+  return url;
+}
+
 export async function makeCaptain(hero,game){
   const profile=legends[hero]?{legend:legends[hero],locomotion:"ground"}:profiles[hero],ghost=profile.locomotion==="ground";
-  const asset=file=>new URL("../img/"+file,import.meta.url);
+  const asset=file=>captainAsset(hero,file);
   const loadPart=async name=>(await fetch(asset(name+".json"))).json();
   const [data,blades,crescent]=await Promise.all([
     loadPart(profile.asset??hero),profile.dualBlades?loadPart("emberfang"):null,

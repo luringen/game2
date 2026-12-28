@@ -1,3 +1,4 @@
+import {captainAsset} from "./captains.js";
 import {fighterFX} from "./fighter-fx.js";
 import {sfx} from "./audio.js";
 import {abilities,skillArt,skillSheetReady} from "./hud.js";
@@ -94,7 +95,7 @@ export function createShowcase(picker,lobby,calm,guide){
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
-    portrait.src="img/"+(profile.portrait??profile.face)+"-face.png";
+    portrait.src=captainAsset(key,(profile.portrait??profile.face)+"-face.png");
     portrait.alt="";portrait.draggable=false;
     // Independent crops in the supplied 1671 x 941 artwork. Keep names,
     // keyboard focus, frames and selection state live at every resolution.

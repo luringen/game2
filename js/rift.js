@@ -1,12 +1,12 @@
 import {combat} from "./combat-rules.js";
-import {makeCaptain} from "./captains.js";
+import {captainAsset,makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src="img/ghoststep-face.png";
 function elementalModel(key){
   const portrait=new Image();
-  portrait.src="img/"+key+"-face.png";
+  portrait.src=captainAsset(key,key+"-face.png");
   let paint,pending;
   const ready=()=>pending??=makeCaptain(key,{}).then(fn=>paint=fn).catch(console.warn);
   function draw(c,f,t,flash){

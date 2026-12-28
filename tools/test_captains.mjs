@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {captainAsset} from "../js/captains.js";
 import {rigFor,profiles} from "../js/captain-motion.js";
 import {closeLoop,decode,sample as sampleClip,worldPose} from "../js/skin.js";
 import {sampleEdges} from "../js/reaver.js";
@@ -13,7 +15,19 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const point=(p,i,v)=>v.map((_,j)=>p[i+j]*v[0]+p[i+j+4]*v[1]+p[i+j+8]*v[2]+p[i+j+12]);
 for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
-  const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+(profile.asset??hero)+".json",import.meta.url)));
+  const model=(profile.asset??hero)+".json";
+  const source=readFileSync(new URL("../img/"+model,import.meta.url),"utf8").trim();
+  const {anchors,parts,skeleton}=JSON.parse(source);
+  if(hero==="siren"){
+    // Detect a reused revision when the rig, UVs or artwork have changed.
+    const images=["siren-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
+    const hash=createHash("sha256").update(source);
+    for(const file of images)hash.update(readFileSync(new URL("../img/"+file,import.meta.url)));
+    const revision=hash.digest("hex").slice(0,12);
+    for(const file of [model,...images]){
+      assert.equal(captainAsset(hero,file).searchParams.get("v"),revision,"Update the Siren revision in captains.js");
+    }
+  }
   const joints=Object.keys(anchors).length;
   assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
   for(const part of parts){
