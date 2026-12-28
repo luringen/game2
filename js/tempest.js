@@ -1,3 +1,4 @@
+import {isChallenge,isVoyage} from "./challenges.js";
 import {finalBell} from "./final-bell.js";
 import {rankOf,ranks} from "./ranks.js";
 import {sfx,stormFade} from "./audio.js";
@@ -57,14 +58,14 @@ function inscription(c,word,y,size,ink,glow){
 export function finalScore(c,g){
   const r=g.score,w=g.cssW,h=g.cssH,t=Math.max(0,4-g.remaining);
   if(!r)return;
-  if(["harbor","maelstrom","trial"].includes(r.mode))return finalBell(c,g);
+  if(isVoyage(r.mode))return finalBell(c,g);
   const row=r.rows.find(p=>p.id===g.netId);
   if(!row)return;
   const win=r.winners.includes(row.id),color=r.draw?aqua:win?gold:"#ff6a5a";
   const title=r.draw?"DRAW":win?"VICTORY!":"DEFEAT";
   const sub=["dm","dm2","deck","pit"].includes(r.mode)?(r.mode==="dm2"||r.mode==="pit"?"DEATHMATCH 2":"DEATHMATCH")+"   /   "+(r.draw?"TIED":r.title.toUpperCase()+" WINS"):
     r.mode==="ctf"?row.team.toUpperCase()+" CREW   /   "+r.detail.toUpperCase():
-    r.mode==="harbor"||r.mode==="maelstrom"?"CAMPAIGN   /   "+row.objective+" GOLD SECURED":
+    r.mode==="harbor"||isChallenge(r.mode)?"CAMPAIGN   /   "+row.objective+" GOLD SECURED":
     r.mode==="hill"?"KING OF THE HILL   /   "+row.objective.toFixed(1)+" PTS":
     row.id===r.hunter?"KRAKEN   /   "+row.objective+" LIVES TAKEN":"CREW   /   "+row.damage+" DAMAGE";
   c.save();

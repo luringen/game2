@@ -1,3 +1,4 @@
+import {isVoyage} from "./challenges.js";
 import {syncLoading,loadingFrame} from "./voyage-loading.js";
 import {movement} from "./movement.js";
 import {stormFrame} from "./storm-assets.js";
@@ -81,7 +82,7 @@ function pitContact(x,y,r,actor){
   if(actor){actor.x=cx+(x-cx)/d;actor.y=cy+(y-cy)/d}
   return true;
 }
-const respawnDelay = mode => mode === "harbor" || mode === "maelstrom" || mode === "trial" ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
+const respawnDelay = mode => isVoyage(mode) ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.hero ? movement.bot.dodge : f.level>=5 ? 815 : 740;
 const DODGE_TIME = 0.17;
@@ -1799,7 +1800,7 @@ export class Game {
     this.mode = nextMode;
     this.bounds = boundsFor(place, nextMode);
     this.cargo=null;
-    if((nextMode==="harbor"||nextMode==="maelstrom"||nextMode==="trial")&&place==="arena"){
+    if(isVoyage(nextMode)&&place==="arena"){
       buildPort(this);
       return;
     }
@@ -2384,7 +2385,7 @@ export class Game {
       this.player.laserOn = false;
       if (this.place === "hub" && this.result?.rows?.length) {
         this.input.clear();
-        this.victory = {result:this.result, started:this.time, report:["harbor","maelstrom","trial"].includes(this.result.mode)};
+        this.victory = {result:this.result, started:this.time, report:isVoyage(this.result.mode)};
         this.feed = [];
         this.vignette = 0;
         sfx.matchCue(this.result.winners.includes(this.netId)?"treasure":"anchor");

@@ -1,4 +1,5 @@
 import {reachArt,stormFrame} from "./maelstrom.js";
+import {isChallenge} from "./challenges.js";
 import {paint,packed,surface,castShadow,watchBanner} from "./harbor-sprites.js";
 import {chartGate,gateFrame,gateRidge} from "./harbor-shrines.js";
 import {groundZ} from "./forest-court.js";
@@ -63,7 +64,7 @@ function random(seed){
 function plan(layout){
   const [floor,,width,,,height,,world]=layout,S=world.scale;
   const rand=random(1343),chart=p=>p.map(x=>x/S);
-  const reach=world.island==="maelstrom";
+  const reach=world.island==="maelstrom",challenge=isChallenge(world.island);
   const outer=floor[0].map(chart),woods=polygon(outer);
   const center=chart(world.objective),[cx,cy]=center;
   const bases=world.bases.map(({chest,court,side,approach},index)=>({
@@ -210,7 +211,7 @@ function plan(layout){
   }
   for(const [i,[x,y]] of runes.entries()){
     const [,,c,s]=gateFrame(world,i);
-    if(reach)gateRidge(x,y,c,s,(u,v,w,d,h)=>{
+    if(challenge)gateRidge(x,y,c,s,(u,v,w,d,h)=>{
       place(4,u,v+d*.5,w*1.14,d+h*.6,"isle-crags",u<cx);
     });
     for(const side of [-1,1]){
@@ -246,7 +247,7 @@ function plan(layout){
       tussocks.push([u,v,6+rand()*8,3+rand()*4,i%2?0:2,rand()*3]);
     }
   }
-  const scene={reach,shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,
+  const scene={reach,challenge,shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,
     center,tiles:new Map(),S,width:width/S,height:height/S};
   scene.pathsPlan=terrainPlan(scene);
   // Give the temporary chart and the permanent 2D fallback the same banks.
@@ -541,11 +542,11 @@ function effects(c,s,t,visible,g,relief=false){
   }
   c.restore();
   for(const base of s.bases){
-    const {chest:[x,y],side}=base,frame=s.reach?0:vaultFrame(g,base);
+    const {chest:[x,y],side}=base,frame=s.challenge?0:vaultFrame(g,base);
     if(!relief&&visible(x+side*35,y-30,55))watchBanner(c,base,t);
     if(!visible(x,y,48))continue;
     if(relief)pool(c,x,y+4,20,8,"#100900e5");
-    if(s.reach){
+    if(s.challenge){
       paint(c,"emerald-rune",0,x,y+7,30,30);
       pool(c,x,y-11,19+3*Math.sin(t*2),19,"#38ff814d");
       continue;
@@ -622,7 +623,7 @@ export function harborTerrain(c,g,left,top,w,h){
   c.save();
   c.scale(S,S);
   outerTide(c,s,time,l,t,r-l,b-t,visible,!g.port.stage&&!!g.forestCover);
-  if(s.reach)s.storm=stormFrame(g);
+  if(s.challenge)s.storm=stormFrame(g);
   const relief=s.ready&&!g.port.stage&&g.drawForest?.(c,g,s,l,t,r-l,b-t,forestBase);
   s.activeLights=relief?s.meshLights:s.lights;
   if(!relief){
@@ -630,6 +631,6 @@ export function harborTerrain(c,g,left,top,w,h){
     staticLand(c,s,l,t,r,b,wide,g);
   }
   effects(c,s,time,visible,g,relief);
-  if(s.reach)reachArt(c,g,s,time,visible);
+  if(s.challenge)reachArt(c,g,s,time,visible);
   c.restore();
 }

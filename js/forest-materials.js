@@ -208,6 +208,7 @@ export const forestFragment=worldHeader+`
 #define CAMPAIGN
 uniform ivec4 courtLamps;
 uniform bool maelstrom;
+uniform vec2 berth;
 `+pbr+contactLight+`
 uniform sampler2D soil,grain,roots,glowCells;
 uniform highp sampler2DArray plants;
@@ -293,7 +294,7 @@ vec4 surf(float contact){
     // The breakers and amber reflections are added separately below.
     sea*=vec3(.84,1.65,3.8);
     float crest=smoothstep(.15,.55,peak+.16*offset.y);
-    vec2 gap=(chart-vec2(offset.x*10.,-515.))/vec2(95.,99.);
+    vec2 gap=(chart-vec2(offset.x*10.,-berth.y-98.))/vec2(95.,99.);
     float silver=max(0.,1.-dot(gap,gap));
     sea+=vec3(.01,.064,.13)*crest*crest;
     sea+=silver*silver*(vec3(.001,.022,.064)+vec3(.58,.91,1.15)*crest*crest*crest);
@@ -330,7 +331,6 @@ vec4 surf(float contact){
   float facet=.76*waves.g+.46*chop.g+.22*offset.y;
   float glint=smoothstep(.235,.455,facet);
   float shift=offset.x*6.+sin(q.y*2.3+time)*1.5;
-  vec2 berth=maelstrom?vec2(392.,417.):vec2(606.,554.);
   vec2 beam=(abs(chart)-vec2(berth.x+shift,berth.y))/vec2(23.,68.);
   float sky=max(0.,1.-dot(beam,beam));
   sea+=vec3(1.63,.74,.18)*sky*sky*(.001+glint*glint*glint*glint);

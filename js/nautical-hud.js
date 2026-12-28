@@ -1,3 +1,4 @@
+import {challengeTitle} from "./challenges.js";
 import {rankOf} from "./ranks.js";
 import {bagDisplay,trailHp,healthFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
@@ -270,16 +271,16 @@ export function muster(c,h,w,height,portrait){
   }else text(c,"DREADWAKE",0,-367,54,gold);
   wings(c,0,-291,378,.94);
   frame(c,-191,-307,382,32,14);
-  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":job.reach?"DREADWAKE 4v4 GOLD CHALLENGE":"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
+  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":job.challenge?challengeTitle(job.challenge):"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
   const [, ,size,ports,,depth]=h.layout;
   for(const ship of h.port.ships){
     const i=ship.port,row=h.rows.find(r=>r.id===ship.id);
     if(!row)continue;
     const side=i===1||i===2?1:-1,top=i<2;
-    const y=top?-257:65,col=["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
+    const y=top?-257:65,col=job.challenge==="hero"?h.layout[7].bases[i].color:["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
     const [u,v]=ports[i];
     const [ux,uy]=job.chartPoint?job.chartPoint(u,v):[u/size,v/depth];
-    const px=(ux-.5)*(job.trial?700:job.reach?728:675),py=54+(uy-.5)*(job.trial?394:job.reach?655.2:675);
+    const px=(ux-.5)*(job.trial?700:job.challenge?728:675),py=54+(uy-.5)*(job.trial?394:job.challenge?655.2:675);
     const anchor=y+(top?94:192);
     c.save();c.shadowBlur=10;c.shadowColor=col;
     c.beginPath();c.moveTo(side*352,anchor);c.lineTo(side*303,anchor);c.lineTo(px,py);

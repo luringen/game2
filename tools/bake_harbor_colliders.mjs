@@ -1,5 +1,5 @@
 // Run from the project root after changing Campaign geometry.
-// node tools/bake_harbor_colliders.mjs [--check]
+// node tools/bake_harbor_colliders.mjs [--hero | --maelstrom] [--check]
 import {execFileSync} from "node:child_process";
 import {readFileSync,writeFileSync} from "node:fs";
 import {forestMesh} from "../js/forest-mesh.js";
@@ -10,7 +10,8 @@ import {RISE} from "../js/quay-geometry.js";
 import {awning,fanPalm,windPalm} from "../js/forest-groves.js";
 
 const reach=process.argv.includes("--maelstrom");
-const chart=reach?"REACH_CHART":"PACIFIC";
+const hero=process.argv.includes("--hero");
+const chart=reach?"REACH_CHART":hero?"HERO_CHART":"PACIFIC";
 const layout=JSON.parse(execFileSync("python",["-B","-c",
   "import json,harbor;print(json.dumps(harbor.layout(False,harbor."+chart+")))"]));
 const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
@@ -169,7 +170,7 @@ for(let i=0;i<world.runes.length;i++){
   }
 }
 const data="[\n"+solids.map(row=>"  "+JSON.stringify(row)).join(",\n")+"\n]\n";
-const name=reach?"maelstrom-colliders.json":"harbor-colliders.json";
+const name=world.island+"-colliders.json";
 if(process.argv.includes("--check")){
   if(readFileSync(name,"utf8").replaceAll("\r\n","\n")!==data)throw Error("Rebuild "+name);
 }else writeFileSync(name,data);

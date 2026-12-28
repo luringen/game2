@@ -3,7 +3,8 @@ import {matchReport} from "./match-report.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
 import {loadScenery} from "./harbor-sprites.js";
-import {loadReachMap} from "./voyage-loading.js";
+import {challenges,isChallenge} from "./challenges.js";
+import {loadIslandMap} from "./voyage-loading.js";
 import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
@@ -503,7 +504,7 @@ document.querySelector("#play").onclick=async()=>{
 };
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
-const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",maelstrom:"Dreadwake 4v4 Gold Challenge"};
+const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",...challenges};
 modes.onpointerdown=e=>e.stopPropagation();
 const modeCards=modes.querySelectorAll("[data-mode]");
 for(const card of modeCards){
@@ -520,7 +521,7 @@ game.chooseMode=map=>{
   modeCards.forEach(b=>b.onclick=()=>{
     sfx.fighterSelect();
     if(b.dataset.mode==="trial")game.prepareTrial?.().catch(error=>console.warn("Trial preload",error));
-    if(b.dataset.mode==="maelstrom"){loadReachMap();loadScenery();game.prepareForest?.()}
+    if(isChallenge(b.dataset.mode)){loadIslandMap(b.dataset.mode);loadScenery();game.prepareForest?.()}
     game.net.send({t:"mode",map,mode:b.dataset.mode});
     modes.close();
   });

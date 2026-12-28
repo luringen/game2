@@ -216,6 +216,6 @@ export function portHud(c,h,w,height){
     const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
       [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else if(big)caption(c,(h.port.carriedBank?"3":"2")+" Melee + 2 Ranged     ·     Walk through portals",span/2,high+20,Math.min(15,span/30));
+  }else if(big)caption(c,(world.island==="maelstrom"?"3":"2")+" Melee + 2 Ranged     ·     Walk through portals",span/2,high+20,Math.min(15,span/30));
   c.restore();
 }

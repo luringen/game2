@@ -1,4 +1,5 @@
 import {buildQuay,RISE} from "./quay-geometry.js";
+import {isChallenge} from "./challenges.js";
 import {courtGround,flight,retainingWall,heightAt,drop,openSea} from "./forest-court.js";
 import {cliffFace,growCedar,shoreFern} from "./forest-cedar.js";
 import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
@@ -644,7 +645,7 @@ export function forestMesh(layout,footprints=null){
     }
     tropicalBanks(rockFaces,reach?[]:banks,S,cx,cy,foliage,plant,RISE);
     if(!reach)runeSites(cx,cy,(x,y,w)=>plant(emerald,x,y,0,w,w,false));
-    if(reach)for(const [a,b,c,s] of gates.poses){
+    if(isChallenge(world.island))for(const [a,b,c,s] of gates.poses){
       const x=a/S,y=b/S;
       section(x+s*75,y-c*75,92,155,()=>{
         let j=0;

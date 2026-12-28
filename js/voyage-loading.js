@@ -1,16 +1,20 @@
+import {isChallenge} from "./challenges.js";
 import {loadVoices} from "./rift-audio.js";
 import {loadScenery,packed,sceneryProgress} from "./harbor-sprites.js";
 import {preloadSatchel} from "./satchel-pass.js";
 
 // Get the loading screen on its way before the terrain fills the request queue.
-let reachMap;
-export function loadReachMap(){
-  if(!reachMap || (reachMap.complete && !reachMap.naturalWidth)){
-    reachMap=new Image();
-    reachMap.fetchPriority="high";
-    reachMap.src="img/harbor/maelstrom.webp";
+const maps=new Map();
+export function loadIslandMap(mode){
+  if(!isChallenge(mode))return;
+  let chart=maps.get(mode);
+  if(!chart || (chart.complete && !chart.naturalWidth)){
+    chart=new Image();
+    chart.fetchPriority="high";
+    chart.src="img/harbor/"+mode+".webp";
+    maps.set(mode,chart);
   }
-  return reachMap;
+  return chart;
 }
 
 // Rendering continues behind the roster. The terrain upload runs in the
@@ -34,8 +38,9 @@ export function syncLoading(g,msg){
   }).finally(()=>{job[name]=true});
   const artwork=src=>{const img=new Image();img.src=src;return img};
   job.trial=!!msg.port?.standalone;
-  job.reach=g.layout?.[7]?.island==="maelstrom";
-  if(!job.trial)job.map=job.reach?loadReachMap():artwork("img/harbor/pacific.webp");
+  const island=g.layout?.[7]?.island;
+  job.challenge=isChallenge(island)?island:null;
+  if(!job.trial)job.map=loadIslandMap(island)??artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
   task("rift",Promise.allSettled([loadVoices(),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{

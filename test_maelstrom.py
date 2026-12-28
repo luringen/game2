@@ -1,4 +1,4 @@
-"""Campaign 2 rules and cross-stage regression checks."""
+"""Shared challenge rules and cross-stage regression checks on both islands."""
 import asyncio
 from collections import Counter
 import unittest
@@ -10,7 +10,7 @@ import heroes
 import server
 
 
-class MaelstromTests(unittest.TestCase):
+class ChallengeChecks:
     def setUp(self):
         self.now=2000.
         clock=patch.object(server.time,"monotonic",lambda:self.now)
@@ -21,7 +21,7 @@ class MaelstromTests(unittest.TestCase):
             p=server.new_player(room,key,key,(0,0))
             p.update(look=key)
             room["players"][key]=p
-        server.begin_match(room,"maelstrom",self.now)
+        server.begin_match(room,self.mode,self.now)
         self.game=room["portgame"]
         self.a,self.b,self.c,self.d=room["players"].values()
         self.now=self.game.until+.01
@@ -32,7 +32,7 @@ class MaelstromTests(unittest.TestCase):
         chart=g.chart
         world=g.layout()[7]
         self.assertEqual(world["runes"],[harbor.point(x,y) for x,y in
-                         ((500,220),(831,500),(500,780),(169,500))])
+                         self.portal_positions])
         self.assertEqual(world["portalZones"],harbor.portal_zones(chart.runes))
         for i,((x,y),(nx,ny)) in enumerate(zip(chart.runes,harbor.PORTAL_AXES)):
             with self.subTest(portal=i):
@@ -66,14 +66,19 @@ class MaelstromTests(unittest.TestCase):
     def test_island(self):
         g=self.game
         m=g.chart
-        self.assertIs(m,harbor.REACH_CHART)
-        self.assertEqual(g.layout()[7]["island"],"maelstrom")
+        self.assertIs(m,self.chart)
+        self.assertEqual(g.layout()[7]["island"],self.mode)
         self.assertEqual(server.arena_width(self.room),m.size)
-        self.assertEqual(len(self.room["battle"].units),60)
+        self.assertEqual(len(self.room["battle"].units),self.packs*self.pack_size)
         self.assertEqual(len(m.camps),12)
         for camp in m.camps:
             crew=[v for v in self.room["battle"].units if v["camp"] is camp]
-            self.assertEqual(Counter(v["npc"] for v in crew),{"swabbie":3,"gunner":2})
+            self.assertEqual(len(camp["groups"]),self.packs//12)
+            for group in camp["groups"]:
+                self.assertEqual(group["count"],self.pack_size)
+                self.assertTrue(m.nav.route(m.center,group["center"],connected=True))
+            self.assertEqual(Counter(v["npc"] for v in crew),
+                             {"swabbie":(self.pack_size-2)*len(camp["groups"]),"gunner":2*len(camp["groups"])})
             self.assertTrue(all(m.nav.walk(*heroes.pos(v)) for v in crew))
             self.assertTrue(m.nav.route(m.center,camp["center"],connected=True))
         for pt in m.ports:
@@ -123,13 +128,13 @@ class MaelstromTests(unittest.TestCase):
         self.balance(p,amount+12+harbor.GEM_VALUE)
         self.assertFalse(g.banking)
 
-    def test_all_twelve_packs_return_together_without_a_public_countdown(self):
+    def test_all_packs_return_together_without_a_public_countdown(self):
         sim=self.room["battle"]
         for mob in sim.units:
             mob["hp"]=0
             self.game.crew_fallen(mob,self.now)
         camps=self.game.snapshot(self.now)["camps"]
-        self.assertEqual(len(camps),12)
+        self.assertEqual(len(camps),self.packs)
         self.assertTrue(all(len(camp)==2 for camp in camps))
         sim.tick(.05,self.now+59.99)
         self.assertFalse(any(mob["hp"] for mob in sim.units))
@@ -139,7 +144,7 @@ class MaelstromTests(unittest.TestCase):
 
     def test_full_pack_timer_and_treasure_win(self):
         g,a=self.game,self.a
-        pack=self.room["battle"].units[:5]
+        pack=self.room["battle"].units[:self.pack_size]
         for mob in pack:
             self.assertFalse(g.pack_timers)
             mob["hp"]=0
@@ -283,3 +288,29 @@ class MaelstromTests(unittest.TestCase):
         server.end_match(self.room,self.now+1.5)
         self.assertEqual(self.room["locked"]["winners"],[b["id"]])
         self.assertEqual(self.room["locked"]["rows"][0]["frags"],2)
+
+
+class MaelstromTests(ChallengeChecks,unittest.TestCase):
+    mode="maelstrom"
+    chart=harbor.REACH_CHART
+    packs,pack_size=12,5
+    portal_positions=((500,220),(831,500),(500,780),(169,500))
+
+
+class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
+    mode="hero"
+    chart=harbor.HERO_CHART
+    packs,pack_size=24,4
+    portal_positions=((660,210),(1122,660),(660,1110),(198,660))
+
+    def test_pacific_lanes_with_independent_portal_geometry(self):
+        chart=self.game.chart
+        self.assertEqual(chart.size,harbor.PACIFIC.size)
+        self.assertGreater(chart.size,harbor.REACH_CHART.size)
+        self.assertEqual(chart.camps,harbor.PACIFIC.camps)
+        for new,old in zip(chart.runes,harbor.PACIFIC.runes):
+            self.assertLess(harbor.dist(chart.center,new),harbor.dist(chart.center,old))
+            self.assertTrue(any(new in road for road in chart.routes))
+            self.assertFalse(any(old in road for road in chart.routes))
+            self.assertTrue(harbor.nav.walk(*old))
+            self.assertFalse(chart.nav.walk(*old))

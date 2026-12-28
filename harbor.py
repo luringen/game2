@@ -364,18 +364,29 @@ PACIFIC=SimpleNamespace(name="harbor",size=SIZE,center=CENTER,rim=FOREST,area=AR
     nav=nav,gate_nav=gate_nav,zones=PORTAL_ZONES)
 
 
-def build_reach():
-    chart=SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"]))
+def challenge(chart):
     chart.area=prepare(chart.rim)
     chart.zones=portal_zones(chart.runes)
-    solids=json.loads(Path(__file__).with_name("maelstrom-colliders.json").read_text())
+    solids=json.loads(Path(__file__).with_name(chart.name+"-colliders.json").read_text())
     chart.nav=Field(chart.rim,solids,step=round(5*SCALE))
     chart.gate_nav=Field(chart.rim,solids+[["cliff",*a,*b] for a,b in chart.gates])
     return chart
 
 
-REACH_CHART=build_reach()
-ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART}
+def build_hero():
+    # Keep Pacific's land, forts and double camps. Move the four arches
+    # inland far enough for the new basalt banks and reconnect their roads.
+    chart=SimpleNamespace(**vars(PACIFIC))
+    chart.name="hero"
+    chart.runes=[offset(462*dx,450*dy) for dx,dy in PORTAL_AXES]
+    moved=dict(zip(RUNES,chart.runes))
+    chart.routes=[[moved.get(tuple(p),p) for p in road] for road in ROUTES]
+    return challenge(chart)
+
+
+REACH_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"])))
+HERO_CHART=build_hero()
+ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":HERO_CHART}
 
 
 def layout(standalone=False,chart=PACIFIC):
@@ -397,7 +408,7 @@ def layout(standalone=False,chart=PACIFIC):
 class Harbor:
     def __init__(self,room,roster,now):
         self.room=room
-        self.carried=room["mode"]=="maelstrom"
+        self.carried=room["mode"] in ("maelstrom","hero")
         self.standalone=room["mode"]=="trial"
         self.chart=ISLANDS.get(room["mode"],PACIFIC)
         self.paused=0

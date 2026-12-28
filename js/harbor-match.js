@@ -1,3 +1,4 @@
+import {challengeTitle,isChallenge} from "./challenges.js";
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
 import {riftSound} from "./rift-audio.js";
 import {trial} from "./trial-layout.js";
@@ -714,7 +715,7 @@ export function phaseHud(c,h,w,height){
     label(c,line,x,y+1,size,color,span-16);
   };
   if(!home)return;
-  const island=world.island==="maelstrom"?"DREADWAKE 4v4 GOLD CHALLENGE":"PACIFIC RIFT";
+  const island=isChallenge(world.island)?challengeTitle(world.island):"PACIFIC RIFT";
   if(phase==="gate"){
     hint(island+"   ·   "+seconds,gold,48,21);
     hint(p.carriedBank?"Carry 10,000 gold to win   ·   Lose 10% on death   ·   Gates in "+seconds+"s":"Bank "+rules.goal.toLocaleString("en-US")+" gold to win   ·   Gates open in "+seconds+"s",ice,102,16);

@@ -196,7 +196,8 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     textures.push(bakeLocal(gl,mesh,null,g.detail>=2?128:80));
     gl.useProgram(program);
     gl.uniform4fv(loc("extent"),extent);
-    gl.uniform1i(loc("maelstrom"),s.reach?1:0);
+    gl.uniform1i(loc("maelstrom"),s.challenge?1:0);
+    gl.uniform2f(loc("berth"),s.reach?392:606,s.reach?417:554);
     gl.uniform3f(loc("court"),s.center[0]*s.S,s.center[1]*s.S,s.S);
     gl.uniform2fv(loc("home"),s.bases[0].court.map((n,i)=>Math.abs(n-s.center[i])));
     gl.uniform1f(loc("exposure"),1.);
