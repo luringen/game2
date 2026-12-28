@@ -18,19 +18,6 @@ function angles(yaw,pitch,roll){
   return q;
 }
 
-// One cycle per measured stride. Through stance the paw goes backwards at
-// deck speed. Ease out to toe-off, fold the knee and reach for the next step.
-function step(phase,span){
-  const u=phase-Math.round(phase),t=Math.abs(u),plant=Math.min(.17,.305/span);
-  const reach=span*plant,brake=.55*plant;
-  const coast=clamp((t-plant)/brake);
-  const swing=clamp((t-plant-brake)/(.5-plant-brake));
-  const travel=t<plant?span*t:
-    (reach+span*brake*coast*(1-.5*coast))*Math.cos(.5*Math.PI*swing);
-  const lift=ease((t-plant)/(.44-plant));
-  return {travel:Math.sign(u)*travel,lift,roll:lift*(u>0?.77:-.21)*ease((.5-t)/.16)};
-}
-
 export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodyScale){
   const names=Object.keys(anchors),bind=Object.values(anchors),count=bind.length;
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
@@ -38,7 +25,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   const rest=identity();
   const local=frame(),low=frame(),world=frame(),pose=new Float32Array(count*16);
   const takes=Object.fromEntries(Object.entries(clips).map(([name,data])=>[name,decode(data,count)]));
-  const idle=closeLoop(takes.Combat_Stance);
+  const idle=closeLoop(takes.Combat_Stance),sprint=closeLoop(takes.RunFast);
   const contacts=[];
   const pads=new Map(Object.entries(supports).map(([name,points])=>{
     const i=id[name];
@@ -67,7 +54,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     world.rot[i]=q;
     world.pos[i]=add(world.pos[parents[i]],rotate(world.rot[parents[i]],offsets[i]));
   }
-  function solve(i,end,pole){
+  function solve(i,end,pole,authored=0){
     const start=add(world.pos[parents[i]],rotate(world.rot[parents[i]],offsets[i]));
     const k=i+1,upper=Math.hypot(...offsets[k]),lower=Math.hypot(...offsets[k+1]);
     const v=sub(end,start),axis=unit(v);
@@ -75,8 +62,13 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     const along=(upper*upper-lower*lower+d*d)/(2*d);
     const side=unit(sub(pole,scale(axis,dot(axis,pole))));
     const bone=add(scale(axis,along),scale(side,Math.sqrt(Math.max(0,upper*upper-along*along))));
-    setWorld(i,swing(offsets[k],bone));
-    setWorld(k,swing(offsets[k+1],sub(scale(axis,d),bone)));
+    const thigh=swing(offsets[k],bone),shin=swing(offsets[k+1],sub(scale(axis,d),bone));
+    if(authored){
+      blend(thigh,world.rot[i],authored);
+      blend(shin,world.rot[k],authored);
+    }
+    setWorld(i,thigh);
+    setWorld(k,shin);
   }
   function begin(root,hips,spine,chest,neck,head){
     for(const q of low.rot){q[0]=q[1]=q[2]=0;q[3]=1}
@@ -106,33 +98,43 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     setWorld(toe-1,ankle);
     setWorld(toe,foot);
   }
+  // Meshy's Sprint 3 is exported as RunFast. Play its 14 intervals once
+  // per world stride, so even full-speed running is slower than 30 fps.
+  // The left pad supports at key 1.65 and the right half a cycle later.
   function run(phase,span,bank,forward,lateral){
-    const beat=Math.cos(2*tau*phase),drive=Math.sin(tau*phase);
-    const shift=Math.cos(tau*phase);
-    begin([.024*shift,.17,-.092-.021*beat],
-      angles(.165*drive,.08,.04*shift+.055*bank),
-      angles(.028*drive,.157+.018*beat,.075*bank),
-      angles(-.154*drive-.075*bank,.217-.023*beat,-.04*shift+.11*bank),
-      angles(.03*bank,-.19-.03*beat,.045*bank),
-      angles(.07*bank,-.72+.018*beat,.035*bank));
+    sample(low,sprint,phase+1.65/(sprint.length-1),1);
+    low.root[1]-=.085;
+    low.root[2]-=.092;
+    turn(low.rot[id.Spine2],-.04*bank,0,.07*bank);
+    // Keep the deep chest lean, looking ahead instead of into the deck.
+    turn(low.rot[id.Neck],0,-.28,0);
+    turn(low.rot[id.Head],0,-.7,0);
+    worldPose(low,parents,offsets,world,0,1);
     for(const sign of [-1,1]){
-      const arm=sign>0?id.LeftArm:id.RightArm;
       const hip=sign>0?id.LeftUpLeg:id.RightUpLeg;
-      const paw=step(phase+(sign<0?.5:0),span);
-      // Keep the planted leg moving with the deck even when a strike
-      // turns the upper body away from the travel direction.
-      const along=paw.travel*forward;
-      const across=sign*paw.travel*lateral;
-      const width=.253+.038*paw.lift+.085*Math.abs(lateral)-Math.min(.2,across);
-      plantLeg(hip,sign,width,.015+along,
-        paw.lift*(.228+.064*drive*sign),paw.roll*forward,-.39+.65*along+.28*paw.lift);
-      // Counter-swing on the same side as the driving leg. Lead with the
-      // shoulder, then elbow and wrist, with a slightly stronger right arm.
-      const pump=sign*Math.sin(tau*phase-.09)*(.955-.045*sign);
-      setWorld(arm-1,angles(-.31*drive-.065*bank,.14,sign*.15));
-      setWorld(arm,swing(offsets[arm+1],[sign*.35,.27-.94*pump,-.83+.28*Math.max(0,-pump)]));
-      setWorld(arm+1,swing(offsets[arm+2],[sign*.09,-.61-.49*pump,-.55+.58*pump]));
-      setWorld(arm+2,angles(.075*sign,-.37-.5*pump,-.31*sign));
+      const half=phase+(sign<0?.5:0),u=half-Math.round(half);
+      const plant=Math.min(.143,.304/span),t=Math.abs(u);
+      const swingWeight=ease((t-plant)/(.312-plant));
+      if(t>=.375)continue;
+      // Preserve the GLB's knee lift and trailing kick. Lock the pad to
+      // deck speed through support, blending back into the authored swing.
+      const toe=hip+3;
+      worldPose(low,parents,offsets,world,hip,toe+1);
+      const travel=span*Math.sign(u)*(Math.min(t,plant)+.05*(1-Math.exp(-Math.max(0,t-plant)/.05)));
+      const along=travel*forward;
+      const width=.195+.105*Math.abs(lateral)-Math.min(.185,sign*travel*lateral);
+      const foot=angles(.06*sign,0,.02*sign);
+      const ankle=angles(.05*sign,-.235+.42*along,.025*sign);
+      blend(foot,world.rot[toe],swingWeight);
+      blend(ankle,world.rot[toe-1],swingWeight);
+      const pad=world.pos[toe],heel=height(toe,foot);
+      const clearance=.124*ease((t-plant)/(.222-plant));
+      pad[0]=sign*width*(1-swingWeight)+pad[0]*swingWeight;
+      pad[1]=(.044+along)*(1-swingWeight)+pad[1]*swingWeight;
+      pad[2]=-.947-heel+Math.max(clearance,(pad[2]+heel+.947)*swingWeight);
+      solve(hip,sub(pad,rotate(ankle,offsets[toe])),[sign*.16,-1,-.15],ease((t-.257)/.118));
+      setWorld(toe-1,ankle);
+      setWorld(toe,foot);
     }
   }
 

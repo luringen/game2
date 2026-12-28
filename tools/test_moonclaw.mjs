@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
+import {closeLoop,decode,sample,worldPose} from "../js/skin.js";
 import {updateLeap} from "../js/helm.js";
 import {animateCrew} from "../js/lighting.js";
 import {beginReaverCast} from "../js/warlord.js";
@@ -39,6 +40,22 @@ function clearance(pose){
 }
 
 const tau=2*Math.PI;
+const sprint=closeLoop(decode(skeleton.clips.RunFast,names.length));
+assert.equal(sprint.length,15);
+// Verify that the authored arm swing survives the contact corrections.
+const frame=()=>({rot:names.map(()=>[0,0,0,1]),pos:[],root:[0,0,0]});
+const local=frame(),world=frame();
+for(let i=0;i<14;i++){
+  const phase=(i-1.65)/14;
+  sample(local,sprint,i/14,1);
+  worldPose(local,skeleton.parents,skeleton.offsets,world);
+  const {pose}=move({gait:1,runWeight:1,stride:phase*tau},0,0);
+  for(const name of ["LeftHand","RightHand"]){
+    const hand=point(pose,name),hip=point(pose,"Hips");
+    const wrist=world.pos[names.indexOf(name)];
+    for(let k=0;k<3;k++)assert.ok(Math.abs((hand[k]-hip[k])-(wrist[k]-world.pos[0][k]))<.001);
+  }
+}
 for(let j=0;j<8;j++){
   const dir=j*tau/8,a=Math.atan2(Math.sin(dir)/.484,Math.cos(dir));
   const span=3.67/profiles.moonclaw.bodyScale/Math.hypot(Math.cos(a),.484*Math.sin(a));
@@ -48,9 +65,9 @@ for(let j=0;j<8;j++){
     const {pose,contacts}=move({gait:1,runWeight:1,stride:phase*tau},phase,a);
     assert.equal(contacts.length,4);
     const heights=clearance(pose);
-    assert.ok(Math.min(...heights.slice(0,2))>.24,"both fists above the ground");
+    assert.ok(Math.min(...heights.slice(0,2))>.18,"both fists above the ground");
     const muzzle=point(pose,"Head"),hip=point(pose,"Hips");
-    assert.ok(muzzle[2]>hip[2]+.45&&muzzle[1]<hip[1]-.45,"upright forward drive");
+    assert.ok(muzzle[2]>hip[2]+.30&&muzzle[2]<hip[2]+.44&&muzzle[1]<hip[1]-.59,"Sprint 3 lean");
     head.push(muzzle[2]);
     toe.push(point(pose,"LeftToeBase")[1]);
     arm.push(point(pose,"LeftHand")[1]);
@@ -59,13 +76,13 @@ for(let j=0;j<8;j++){
       if(Math.abs(offset)*span<.30){
         const pad=point(pose,side+"ToeBase");
         assert.ok(heights[k+2]<.01,"toe contact "+heights);
-        assert.ok(Math.abs(pad[1]-.015-offset*span)<.003,"boot sliding");
+        assert.ok(Math.abs(pad[1]-.044-offset*span)<.003,"boot sliding");
       }
       if(Math.abs(offset)>.43)assert.ok(heights[k+2]>.14,"folded knee");
     }
   }
-  assert.ok(Math.max(...head)-Math.min(...head)<.055,"stable head");
-  assert.ok(Math.max(...toe)-Math.min(...toe)>.705,"extended stride");
+  assert.ok(Math.max(...head)-Math.min(...head)<.12,"Sprint 3 head travel");
+  assert.ok(Math.max(...toe)-Math.min(...toe)>1.21,"extended stride");
   assert.ok(arm[24]>arm[72]+.53&&toe[24]<toe[72],"opposing arm drive");
 }
 
@@ -79,8 +96,13 @@ for(const fps of [30,60,144]){
       f.frameX=f.x;f.frameY=f.y;
       f.x+=sign*320*Math.cos(dir)/fps;f.y+=sign*320*Math.sin(dir)/fps;
       if(i===fps)beginReaverCast(f,{slot:"s",time:t,a:dir+Math.PI/2});
-      const input=[f.x,f.y,f.angle];
+      const input=[f.x,f.y,f.angle],stride=f.stride||0;
       animateCrew(f,1/fps,t);
+      if(t>.75&&t<2){
+        const delta=(f.stride-stride+tau)%tau;
+        const rate=delta*fps/tau*(sprint.length-1)/skeleton.fps;
+        assert.ok(rate>.55&&rate<.70,"slower than the exported sprint");
+      }
       const {pose}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite));
       assert.deepEqual([f.x,f.y,f.angle],input);

@@ -34,7 +34,7 @@ def supports(rig):
 
 def pack(path):
     rig = Rig(path)
-    keep = {"Combat_Stance", "Running", "Right_Hand_Sword_Slash", "Triple_Combo_Attack",
+    keep = {"Combat_Stance", "Running", "RunFast", "Right_Hand_Sword_Slash", "Triple_Combo_Attack",
             "Basic_Jump", "idle_to_push_up"}
     rig.doc["animations"] = [a for a in rig.doc["animations"] if a["name"] in keep]
     skeleton = animations(rig)
