@@ -2,6 +2,17 @@ import {loadVoices} from "./rift-audio.js";
 import {loadScenery,packed,sceneryProgress} from "./harbor-sprites.js";
 import {preloadSatchel} from "./satchel-pass.js";
 
+// Get the loading screen on its way before the terrain fills the request queue.
+let reachMap;
+export function loadReachMap(){
+  if(!reachMap || (reachMap.complete && !reachMap.naturalWidth)){
+    reachMap=new Image();
+    reachMap.fetchPriority="high";
+    reachMap.src="img/harbor/maelstrom.webp";
+  }
+  return reachMap;
+}
+
 // Rendering continues behind the roster. The terrain upload runs in the
 // existing draw pass, which also primes the visible rigs, shadows and lights.
 export function syncLoading(g,msg){
@@ -24,7 +35,7 @@ export function syncLoading(g,msg){
   const artwork=src=>{const img=new Image();img.src=src;return img};
   job.trial=!!msg.port?.standalone;
   job.reach=g.layout?.[7]?.island==="maelstrom";
-  if(!job.trial)job.map=artwork(job.reach?"img/harbor/maelstrom.webp":"img/harbor/pacific.webp");
+  if(!job.trial)job.map=job.reach?loadReachMap():artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
   task("rift",Promise.allSettled([loadVoices(),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{

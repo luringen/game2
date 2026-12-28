@@ -129,22 +129,22 @@
 @media(prefers-reduced-motion:reduce){#lobby #pirate-choice button {transition:none}}
 
 /* The same navy lacquer, brass lips and aqua selection across dialogs. */
-body dialog:is(#modes,#records) {
+body dialog#records {
   background:linear-gradient(180deg,#0d2132eb,#040c17fa 65%),url("../img/temple/cavern.webp") center/cover;
   color:#e4edf1;border:2px solid #c5985e;border-radius:16px;
   box-shadow:inset 0 0 0 4px #07111c,inset 0 0 0 5px #90633388,0 16px 70px #000b;
 }
-body dialog:is(#modes,#records) h2 {color:#ffe2a1;font-family:Georgia,serif;text-shadow:0 2px 2px #251208}
-body :is(#records,#modes,#victory-actions) button,
+body dialog#records h2 {color:#ffe2a1;font-family:Georgia,serif;text-shadow:0 2px 2px #251208}
+body :is(#records,#victory-actions) button,
 body :is(#stats,#outfit) {
   border-radius:8px;color:#ffecc7;background:linear-gradient(#173346,#07111d 60%);
   border:1px solid #b78a4c;box-shadow:inset 0 1px #ffefce38,0 3px 6px #0207149e;font-family:Georgia,serif;
 }
-body #modes [data-mode],body #records nav button {
+body #records nav button {
   background:linear-gradient(130deg,#142c40,#0b1928);
   color:#ffebb9;border-radius:9px;border-color:#976b3c;font-family:Georgia,serif;
 }
-body #modes [data-mode]:is(:focus,:hover),body #records nav [aria-pressed=true],
+body #records nav [aria-pressed=true],
 body :is(#records,#victory-actions) button:hover {
   background:linear-gradient(#134550,#092532);box-shadow:inset 0 0 18px #29efd419;
   border-color:#4cd8cd;color:#84fff5;transform:none;

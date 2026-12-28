@@ -2,6 +2,7 @@ import {training} from "./training.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
 import {loadScenery} from "./harbor-sprites.js";
+import {loadReachMap} from "./voyage-loading.js";
 import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
@@ -50,7 +51,7 @@ const social=socialMenu(game,canvas);
 const builds=training(game);
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
-  if(button && !button.matches("[data-pirate]") && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
+  if(button && !button.matches("[data-pirate], [data-mode]") && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
 },true);
 document.addEventListener("keydown",()=>sfx.unlock(),{once:true});
 document.addEventListener("pointerdown",()=>sfx.unlock(),{once:true});
@@ -501,8 +502,13 @@ document.querySelector("#play").onclick=async()=>{
 };
 for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
-const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",maelstrom:"Campaign 2"};
+const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",maelstrom:"Dreadwake 4v4 Gold Challenge"};
 modes.onpointerdown=e=>e.stopPropagation();
+const modeCards=modes.querySelectorAll("[data-mode]");
+for(const card of modeCards){
+  card.onpointerenter=event=>{if(event.pointerType==="mouse")sfx.fighterHover()};
+  card.onfocus=()=>{if(card.matches(":focus-visible"))sfx.fighterHover()};
+}
 modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
 game.chooseMode=map=>{
@@ -510,9 +516,10 @@ game.chooseMode=map=>{
   game.menuOpen=true;
   input.clear();
   modes.showModal();
-  modes.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+  modeCards.forEach(b=>b.onclick=()=>{
+    sfx.fighterSelect();
     if(b.dataset.mode==="trial")game.prepareTrial?.().catch(error=>console.warn("Trial preload",error));
-    if(b.dataset.mode==="harbor"||b.dataset.mode==="maelstrom"){loadScenery();game.prepareForest?.()}
+    if(b.dataset.mode==="maelstrom"){loadReachMap();loadScenery();game.prepareForest?.()}
     game.net.send({t:"mode",map,mode:b.dataset.mode});
     modes.close();
   });

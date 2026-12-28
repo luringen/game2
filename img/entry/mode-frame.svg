@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 700" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#fff5a8"/><stop offset=".18" stop-color="#d28321"/>
+      <stop offset=".39" stop-color="#ffdc72"/><stop offset=".57" stop-color="#8f4b11"/>
+      <stop offset=".8" stop-color="#ffe787"/><stop offset="1" stop-color="#ab661b"/>
+    </linearGradient>
+    <g id="corner">
+      <path d="M1 43V16Q1 1 16 1H43Q19 5 11 22Q6 26 1 43Z" fill="#31190a" stroke="url(#gold)" stroke-width="2"/>
+      <path d="M2 32Q1 16 16 11L31 2L22 11Q16 22 2 32ZM32 2Q16 1 11 16L2 31L11 22Q22 16 32 2Z" fill="url(#gold)" fill-rule="evenodd"/>
+      <path d="M4 5Q15 6 22 23Q6 16 4 5Z" fill="#592e0d" stroke="#fdd572" stroke-width="1.7"/>
+      <path d="M8 9L13 11L18 18L11 14Z" fill="#ffe894"/>
+    </g>
+  </defs>
+  <rect x="1.5" y="1.5" width="397" height="697" rx="33" stroke="url(#gold)" stroke-width="2.5"/>
+  <rect x="5" y="5" width="390" height="690" rx="31" stroke="#fff1a884"/>
+  <use href="#corner"/><use href="#corner" transform="translate(400 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 700) scale(1 -1)"/><use href="#corner" transform="translate(400 700) scale(-1)"/>
+</svg>

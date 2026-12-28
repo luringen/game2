@@ -270,7 +270,7 @@ export function muster(c,h,w,height,portrait){
   }else text(c,"DREADWAKE",0,-367,54,gold);
   wings(c,0,-291,378,.94);
   frame(c,-191,-307,382,32,14);
-  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":job.reach?"C A M P A I G N   2    ◆    MAELSTROM REACH":"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
+  text(c,job.trial?"T H E    D E M O N ’ S    T R I A L":job.reach?"DREADWAKE 4v4 GOLD CHALLENGE":"P A C I F I C   R I F T     ◆     4  P L A Y E R   R A I D",0,-290,14,ivory);
   const [, ,size,ports,,depth]=h.layout;
   for(const ship of h.port.ships){
     const i=ship.port,row=h.rows.find(r=>r.id===ship.id);
@@ -343,7 +343,7 @@ export function riftVictory(c,g,score,t){
   }
   c.globalAlpha=progress;
   wings(c,0,-234,440,1.7);frame(c,-237,-256,474,44,21);
-  text(c,trial?"T H E   D E M O N ’ S   T R I A L":score.mode==="maelstrom"?"MAELSTROM REACH   ◆   VICTORY":"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold);
+  text(c,trial?"T H E   D E M O N ’ S   T R I A L":score.mode==="maelstrom"?"DREADWAKE 4v4 GOLD CHALLENGE":"P A C I F I C   R I F T     ◆     V I C T O R Y",0,-233,21,gold,428);
   c.shadowBlur=15;c.shadowColor="#e9a23c";
   text(c,win.name,0,-148,65,ivory,720);
   c.shadowBlur=0;

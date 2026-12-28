@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 72" fill="none">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6bb"/><stop offset=".36" stop-color="#d18125"/>
+      <stop offset=".55" stop-color="#fff8b6"/><stop offset=".75" stop-color="#ce8625"/>
+      <stop offset="1" stop-color="#ffdc76"/>
+    </linearGradient>
+    <g id="sword" stroke="#522409">
+      <path d="M58 50Q17 33 4 8Q5 33 54 55Z" fill="url(#gold)"/>
+      <path d="M8 16Q20 36 57 52" stroke="#ffedac" stroke-width="1.6"/>
+      <path d="M57 50L74 57L71 62L54 54Z" fill="url(#gold)"/>
+      <path d="M48 59Q57 54 60 41L64 43Q60 57 48 62Z" fill="url(#gold)"/>
+      <circle cx="73" cy="60" r="3.6" fill="url(#gold)"/>
+    </g>
+    <path id="horn" d="M121 61L116 48L103 43L97 34L103 36C80 23 84 13 92 3C88 23 108 25 112 31L116 20L120 27L120 61Z" fill="url(#gold)" stroke="#7b4316"/>
+  </defs>
+  <use href="#sword"/><use href="#sword" transform="translate(80 0) scale(-1 1)"/>
+  <use href="#horn"/><use href="#horn" transform="translate(240 0) scale(-1 1)"/>
+  <path d="M105 34L116 39L117 45L108 41ZM135 34L124 39L123 45L132 41Z" fill="#36190a"/>
+  <path d="M120 18L125 30L120 37L115 30Z" fill="#8a4812" stroke="#ffe59a"/>
+  <path d="M120 24L122 30L120 33L118 30Z" fill="#ffdb72"/>
+  <path d="M114 43L120 38L126 43L120 65Z" fill="url(#gold)"/>
+</svg>
