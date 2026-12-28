@@ -189,7 +189,7 @@ export function abilities(h){
     if(name==="Locked"||!state?.ranks&&state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2);
+  add("hook",shotKeys(h),"Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2);
   Object.assign(list.at(-1),{name:k.secondary,desc:"Precision shot"+(h.lounge?"":" · "+(state?.m2Max??2)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
 
   if(f.look.key==="rogue")list.at(-1).icon="phantom";
@@ -370,15 +370,20 @@ function skillTip(c,a,y){
   lines.forEach((line,i)=>c.fillText(line,0,top+40+19*i));
   label(c,a.name,0,top+17,17,gold);
 }
+function shotKeys(h){
+  return !h.touch&&combat.profiles[h.player.look.key]?.primary===false?"M1/M2":"M2";
+}
 // Use CSS pixels at the projected feet, independent of world zoom and pitch.
-export function reloadMeter(c,feet,remaining,duration,locked,scale){
+export function reloadMeter(c,feet,remaining,duration,locked,scale,keys="M2"){
   const progress=Math.max(0,1-remaining/duration);
   const ready=!locked&&remaining<=0;
   c.save();
   c.translate(Math.round(feet.x),Math.round(feet.y+Math.max(20,feet.radius)+26));
   const size=Math.max(.82,Math.min(1.2,scale));
   c.scale(size,size);
-  plaque(c,-68,-10,136,20,7);
+  const extra=keys==="M1/M2"?11:0;
+  plaque(c,-68-extra,-10,136+2*extra,20,7);
+  c.translate(extra,0);
   cutCorners(c,-40,-5,74,10,3);c.fillStyle="#041416";c.fill();
   c.lineWidth=1;c.strokeStyle=ready?"#a7f6d4":"#70573c";c.stroke();
   c.save();c.clip();
@@ -394,7 +399,7 @@ export function reloadMeter(c,feet,remaining,duration,locked,scale){
   }
   c.restore();
   c.font="bold 11px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
-  c.fillStyle="#f8d494";c.fillText("M2",-54,1);
+  c.fillStyle="#f8d494";c.fillText(keys,-54-extra,1);
   c.font="bold 11px Arial,sans-serif";c.fillStyle=ready?"#82ffde":"#fff2ca";
   c.fillText(remaining>0?(Math.ceil(remaining*10)/10).toFixed(1):locked?"—":"RDY",49,1);
   c.restore();
@@ -415,7 +420,7 @@ function bar(c,h,w,height){
     const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
     const remaining=Math.max(0,(s.sniper||0)-elapsed);
     const locked=!!(s.wrath||s.shade||s.scope);
-    reloadMeter(c,h.feet,remaining,s.m2Max||2,locked,h.abilityScale??1);
+    reloadMeter(c,h.feet,remaining,s.m2Max||2,locked,h.abilityScale??1,shotKeys(h));
   }
   // The touchscreen keeps its own tappable skill buttons.
   if(h.touch)return;

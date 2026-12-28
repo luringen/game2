@@ -1,8 +1,8 @@
 # Dreadwake · Strid, progression och speltester
 
-**Speltips.** Bloodfang svingar hammaren när du håller M1. De fem distanspiraterna använder bara M2 som grundattack. M2 avfyras direkt vid högerklick mot punkten du siktar på. Mätaren under piraten visar när M2 är redo. Du ser nedkylningen för Space längst till höger i förmågeraden.
+**Speltips.** Bloodfang svingar hammaren när du håller M1. Alla fem distanspirater kan skjuta samma M2 med vänsterklick eller högerklick. Båda knapparna har gemensam omladdning och avfyrar skottet direkt mot klickpunkten. Mätaren under piraten visar när M2 är redo. Du ser nedkylningen för Space längst till höger i förmågeraden.
 
-**K** öppnar förmågepanelen i Campaign och på Practice Range. Klicka på plus eller använd **1–5** för Bloodfangs M1, Q, E, R och M2. Distanspiraterna använder **1–4** för Q, E, R och M2. När panelen är stängd kan Tempest växla form med siffertangenterna. **F7** öppnar kamerainställningarna. Den vanliga förmågeraden ligger längst ned och XP syns under hälsan. Varje spelare har egen följkamera även i The Demon's Trial.
+**K** öppnar förmågepanelen i Campaign och på Practice Range. Klicka på plus eller använd **1–5** för Bloodfangs M1, Q, E, R och M2. Distanspiraterna använder **1–4** för Q, E, R och det gemensamma skottet M1/M2. När panelen är stängd kan Tempest växla form med siffertangenterna. **F7** öppnar kamerainställningarna. Den vanliga förmågeraden ligger längst ned och XP syns under hälsan. Varje spelare har egen följkamera även i The Demon's Trial.
 
 ## Vad som styr striden
 
@@ -14,7 +14,7 @@ Tempest, Soulkeeper, Inferna, Dreadbeard och Phantom gör **50 skada med M2**. B
 
 | Hjälte | Angrepp och kombinationer |
 | --- | --- |
-| Tempest | M1 är avstängd. M2 träffar upp till tre olika monster för 50 vardera från nivå 1. Q gör 5 skada och lyfter och bedövar i 0,95 sekunder. Träffytan ligger kvar på marken under lyftet. E gör 25 och kan användas i rörelse. R ger 10 var 0,2 sekund, upp till 120 skada. Shift fördubblar farten i två sekunder. |
+| Tempest | M2 träffar upp till tre olika monster för 50 vardera från nivå 1. Q gör 5 skada och lyfter och bedövar i 0,95 sekunder. Träffytan ligger kvar på marken under lyftet. E gör 25 och kan användas i rörelse. R ger 10 var 0,2 sekund, upp till 120 skada. Shift fördubblar farten i två sekunder. |
 | Bloodfang | Håll M1 för att svinga mot siktet utan omladdning. Varje slag gör 3 skada i en 160° sektor med 165 i grundräckvidd. M2 har samma hastighet och räckvidd som Tempests M2. Q ger 25 i en svepande attack. E har ingen skada. R ger 65 i den inre cirkeln och 40 i den yttre. |
 | Soulkeeper | E drar in och bedövar utan skada. Q knuffar bort alla träffade, gör 25 och bedövar vid väggträff. Följ upp med M2 för totalt 75. R ger 25 per sekund i buren. Utpassage ger 25 och sänker farten 20 procent i 1,5 sekunder. |
 | Inferna | E bedövar i 0,85 sekunder och markerar träffade mål. Q gör 25 och nästa meteor mot ett markerat mål gör 5 extra. R är en eldstråle med 25 skada per sekund. |
@@ -22,7 +22,7 @@ Tempest, Soulkeeper, Inferna, Dreadbeard och Phantom gör **50 skada med M2**. B
 | Phantom | E skapar en kopia som upprepar M2 med 75 procents effekt och tillåter platsbyte. Kombinera M2 och R inom tre sekunder för 7 extra skada. Q skapar avstånd och Shift stannar vid skydd. |
 ## Pacific Rift
 
-* M2 och Space är tillgängliga från start. Bloodfang har även M1. Q, E, Shift och R öppnas automatiskt på nivå 2, 3, 4 respektive 5. Från nivå 6 får du en poäng per nivå. M1, M2, Q och E kan höjas vid nivå 6, 7 och 10. R kan höjas vid 9 och 13. Dina val överlever dödsfall.
+* M2 och Space är tillgängliga från start. Bloodfang har en separat närstridsattack på M1. Q, E, Shift och R öppnas automatiskt på nivå 2, 3, 4 respektive 5. Från nivå 6 får du en poäng per nivå. M1, M2, Q och E kan höjas vid nivå 6, 7 och 10. R kan höjas vid 9 och 13. Dina val överlever dödsfall.
 * Från **nivå 1** kan distanspiraternas M2 träffa upp till tre olika monster. Varje studs väljer närmaste levande monster med fri sikt inom 280 enheter. Spelare och spelarbotar kan varken utlösa eller träffas av studsen.
 * Monster har en träffradie på 48 enheter vid fötterna och bålen. Deras rörelsekollisioner är oförändrade.
 * De 16 röda dryckerna återställer 30 % av max-HP, avrundat till 35 av 118 HP. De återkommer efter 20 sekunder. Du återuppstår efter 0,5 sekunder på ön och under demonarenans första stridsminut.

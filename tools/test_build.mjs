@@ -54,11 +54,21 @@ for(const key of Object.keys(combat.kits)){
   const f={look:{key},hero:{cds:[0,0,0,0]},x:0,y:0,heroAt:1,angle:0};
   const frame=(down,shotTap,x)=>controls(game,f,()=>false,down||shotTap,null,{down,shotTap,cssX:x,cssY:0},false);
   frame(false,true,70);
-  assert.equal(events.length,0);
+  assert.deepEqual(events.map(m=>m.slot),key==="rift"?[]:["s"]);
   frame(true,false,70);
   game.time+=.4;frame(true,false,-70);
   game.time+=.4;frame(false,false,70);
-  assert.deepEqual(events.map(m=>[m.slot,m.a]),key==="rift"?[["a",0],["a",Math.PI]]:[]);
+  assert.deepEqual(events.map(m=>[m.slot,m.a]),key==="rift"?[["a",0],["a",Math.PI]]:[["s",0]]);
+  if(key!=="rift"){
+    const left=events[0];
+    const click={cssX:-35,cssY:20,secondaryTap:true,secondaryPoint:{x:70,y:0}};
+    controls(game,f,()=>false,false,null,click,false);
+    assert.deepEqual(events[1],left);
+    controls(game,f,()=>false,true,null,{...click,shotTap:true,targetPoint:{x:3,y:9}},false);
+    assert.deepEqual(events,[left,left,left]); // Both buttons on the same frame produce one shot.
+    controls(game,f,()=>false,false,{firing:true,taps:new Set()}, {},false);
+    assert.equal(events.length,3); // Touch aim alone must never fire a shot.
+  }
 }
 for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};

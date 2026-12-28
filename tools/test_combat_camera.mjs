@@ -98,8 +98,13 @@ for(const mode of ["locked","adaptive","dynamic"]){
   near(f.x+cast.d*Math.cos(cast.a),m.secondaryPoint.x,.501);
   near(f.y+cast.d*Math.sin(cast.a),m.secondaryPoint.y,.501);
   f.look.key="ember";m.secondaryTap=false;m.shotTap=true;m.targetPoint=g.screenToWorld(m.cssX,m.cssY);
+  tick(g,.04,.89);
   const before=g.sent.length;
   controls(g,f,()=>false,true,null,m,false);
-  assert.equal(g.sent.length,before);
+  assert.equal(g.sent.length,before+1);
+  const left=g.sent.at(-1);
+  assert.equal(left.slot,"s");
+  near(left.aimX,m.targetPoint.x,1e-6);
+  near(left.aimY,m.targetPoint.y,1e-6);
 }
 console.log("Camera limits, aim, queued M2 and AoE OK");

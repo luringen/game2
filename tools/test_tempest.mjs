@@ -184,7 +184,7 @@ controls(g,player,()=>true,true,null,{shotTap:true,secondaryTap:true},false);
 assert.equal(sent.length,1);
 player.hero.disoriented=false;
 controls(g,player,()=>false,true,null,{shotTap:true},false);
-assert.equal(sent.length,1);
+assert.equal(sent.at(-1).slot,"s");
 controls(g,player,()=>false,false,null,{secondaryTap:true},false);
 assert.equal(sent.at(-1).slot,"s");
 console.log("Dragon's Breath cast, local sound and Disorient input lock OK");
@@ -193,7 +193,7 @@ player.hero.skillsPaused=false;
 const savedProjection=g.screenToWorld;
 Object.assign(g,{cssW:800,cssH:600,pitchScale:.8,screenToWorld:(x,y)=>({x:x+100,y:y/.8})});
 controls(g,player,key=>key==="KeyR",true,null,{shotTap:true,cssX:310,cssY:240},false);
-assert.deepEqual(sent.map(s=>s.slot),["r"]);
+assert.deepEqual(sent.map(s=>s.slot),["s","r"]);
 assert.equal(sent[0].fireView,undefined);
 g.screenToWorld=savedProjection;
 for(const f of [remote,player])syncHero(g,f,{id:f.id,x:f.x,y:f.y,look:"ember",hp:118,hero:{

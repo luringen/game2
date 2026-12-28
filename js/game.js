@@ -838,8 +838,8 @@ export class Game {
     const hook = !shiftLocked(f)&&(pressed("ShiftLeft")||pressed("ShiftRight"));
     const dash = pressed("Space");
     const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
-    const firing = (!f.hero||combat.profiles[f.look.key]?.primary!==false) &&
-      (mouse.down || mouse.shotTap || touch?.firing);
+    const firing = mouse.shotTap || ((!f.hero||combat.profiles[f.look.key]?.primary!==false) &&
+      (mouse.down || touch?.firing));
     if(f.hero?.diveLeft){
       f.spaceLock=!!dash;f.hookLock=!!hook;
       return;

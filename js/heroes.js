@@ -219,10 +219,11 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const held=hammer?(mouse.down||touch?.firing):firing;
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  // Don't lose a single button press to a held Shadow Bolt or a pending
-  // release. Keep its original world target even if the caster is strafing.
-  // A held M1 must not sneak a normal burst ahead of a beam or volley on the same frame.
-  const secondary=!!(mouse.secondaryTap||touch?.taps.has("Mouse2"));
+  // Ranged pirates send one M2 cast for either click. Prefer the right
+  // button on a chord and use its own mouse-down position, even for Phantom.
+  const sharedShot=combat.profiles[key]?.primary===false;
+  const secondary=!!(mouse.secondaryTap||touch?.taps.has("Mouse2")||(sharedShot&&mouse.shotTap));
+  const shotPoint=touch?null:(mouse.secondaryTap?mouse.secondaryPoint:mouse.targetPoint)??cursor;
   let prioritise=secondary||["ember","king","jarl"].includes(key)&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
   if(key==="rogue"){
     let action=secondary?"s":null;
@@ -234,7 +235,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       }
       f["held"+slot]=down;
     }
-    const point=action==="s"?mouse.secondaryPoint||cursor:cursor;
+    const point=action==="s"?shotPoint:cursor;
     if(action)f.queuedVeil={slot:action,until:g.time+.33,point:touch?null:point};
     if(f.queuedVeil&&f.queuedVeil.until<g.time)f.queuedVeil=null;
     const cast=f.veilCast;
@@ -248,7 +249,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(combat.profiles[key]?.primary!==false&&!prioritise&&(tap||(held&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
+  if(!sharedShot&&!prioritise&&(tap||(held&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -257,7 +258,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
   if(secondary){
-    const point=touch?null:mouse.secondaryPoint||cursor;
+    const point=shotPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle,
       point?Math.hypot(point.y-f.y,point.x-f.x):d);
   }
