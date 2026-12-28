@@ -6,6 +6,7 @@ export function shiftLocked(f){
   return f.hero?.learning&&f.level<combat.shiftLevel;
 }
 const {control:cc,farm}=combat;
+const ultHits={samurai:3,kalestra:5,aelthira:3,drake:6,runeshell:4,shadowgem:4};
 const controls={
   jarl:{q:["lift & stun",cc.gale],e:["stun",cc.thunder]},
   rift:{q:["lift",cc.slam],e:["stun",cc.jump]},
@@ -13,10 +14,11 @@ const controls={
 };
 export function values(key,slot,rank,level=1,hero){
   const [power,delay,range]=combat.kits[key][slot],i=Math.max(0,rank-1);
-  const parts=[],profile=combat.profiles[key];
+  const parts=[],profile=combat.profiles[key],hits=ultHits[combat.variants[key]??key];
   if(profile.fixedDamage||slot==="s"){
     if(slot==="r"&&key==="rift")parts.push(power[i]+" inner / "+combat.shipbreaker.outerDamage+" outer damage");
     else if(slot==="r"&&key==="king")parts.push(power[i]+" damage per bullet × 3 × 3");
+    else if(slot==="r"&&hits)parts.push(power[i]+" damage × "+hits);
     else if(slot==="r")parts.push(power[i]/(key==="wick"?1:combat.beamInterval)+" damage/s");
     else if(slot==="a"&&key==="rift")parts.push(power[i]+" damage per swing");
     else parts.push(power[i]+" damage");

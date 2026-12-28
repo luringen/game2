@@ -14,7 +14,7 @@ const area=size*size;
 const mask=new Uint8Array(area);
 const distance=new Float32Array(area);
 
-function project(mesh,pose,a,modelScale){
+function project(mesh,pose,a,modelScale,rolled){
   const {vertices,indices,xy}=mesh;
   const c=Math.cos(a),s=Math.sin(a);
   for(let i=0,n=0;i<vertices.length;i+=mesh.stride){
@@ -26,6 +26,11 @@ function project(mesh,pose,a,modelScale){
       u+=k*(pose[m]*x+pose[m+4]*y+pose[m+8]*z+pose[m+12]);
       v+=k*(pose[m+1]*x+pose[m+5]*y+pose[m+9]*z+pose[m+13]);
       w+=k*(pose[m+2]*x+pose[m+6]*y+pose[m+10]*z+pose[m+14]);
+    }
+    if(rolled){
+      // Match the curled vertex envelope in captains.js, including the tail.
+      const k=.747/Math.max(.747,Math.hypot(u,v,w+.203));
+      u*=k;v*=k;w=(w+.203)*k-.203;
     }
     const px=37.44*(s*u-c*v),py=-37.44*(.484*(c*u+s*v)+.875*w)-9.6;
     xy[n++]=origin+scale*modelScale*px/cell;
@@ -66,7 +71,8 @@ function fit(){
 for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",magma:"magma",rogue:"rogue",...Object.fromEntries(Object.keys(legends).map(k=>[k,k]))})){
   if(only&&only!==key)continue;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
-  const body=parts[0],profile=profiles[model]??{},move=legends[key]?legendRig(anchors,key):rigFor(anchors,profile,skeleton);
+  const jointCount=Object.keys(anchors).length;
+  const body=parts[0],profile=profiles[model]??{},move=legends[key]?legendRig(anchors,key,skeleton):rigFor(anchors,profile,skeleton);
   const vertices=Buffer.from(body.vertices,"base64"),indices=Buffer.from(body.indices,"base64");
   const mesh={vertices,indices,stride:body.floatWeights?36:24,xy:new Float32Array(vertices.length/12)};
   const bodies=[mesh];
@@ -83,6 +89,8 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
         if([0,2,4].every(n=>{
           const j=tri.readUInt16LE(n)*24;
           const bone=vertices[j+14];
+          if(key==="shadowgem")return bone<jointCount;
+          if(key==="runeshell")return vertices.readInt16LE(j+2)<.55*16384;
           if(bone>=15&&bone<24)return false;
           const x=vertices.readInt16LE(j)/16384,y=vertices.readInt16LE(j+2)/16384;
           return vertices.readInt16LE(j+4)>-3000||Math.hypot(x,y)<.36;
@@ -112,13 +120,14 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
+        if(key==="runeshell"&&gait)f.shellRoll={tuck:1,heading:Math.PI/2-a,spin:[Math.sin(stride/2),0,0,Math.cos(stride/2)]};
         if(profile.rogue){
           f.legYaw=-y*1.48;
         }
         if(special==="scope")f.hero={scope:5};
         if(special==="blaze")f.blazeLean=f.runWeight=1;
         const {pose}=move(f,stride/2.7,a);
-        for(const bodyMesh of bodies)project(bodyMesh,pose,a,profile.bodyScale??1);
+        for(const bodyMesh of bodies)project(bodyMesh,pose,a,profile.bodyScale??1,f.shellRoll);
       }
       const discs=fit();
       if(!discs.length||mask.includes(1))throw Error("Incomplete body "+key+" "+i);

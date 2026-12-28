@@ -30,6 +30,7 @@ Object.assign(kits.jarl,{basic:"Unbound",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Cleave and repel enemies in a fan. Slam them into cover to stun.",0,0,0,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 for(const [key,color,secondary,hz] of [
+  ["runeshell","#22efbc","Rune Shard",125],["shadowgem","#bc79ff","Astral Arrow",390],
   ["samurai","#ff6738","Cinder Edge",143],["drake","#a582ff","Storm Fang",98],
   ["aelthira","#54eaff","Starlance",362],["kalestra","#ff478d","Scarlet Quill",208],
   ["siren","#3ce6ff","Tide Lance",255],["magma","#ff8027","Lava Bomb",104]
@@ -71,8 +72,7 @@ function primarySound(f,look){
 }
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral"};
 function gatherSound(look,offset){
-  if(look==="siren")sfx.brush(Math.max(.04,1-offset),190,1740,.15);
-  else if(look==="magma")sfx.brush(Math.max(.04,1-offset),73,685,.27);
+  if(look==="magma")sfx.brush(Math.max(.04,1-offset),73,685,.27);
   else sfx.playEffect("gather",1,{offset});
 }
 export const beamDuration=2.8,beamLive=2.4;
@@ -118,11 +118,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     else f.beamAt+=.12*(start-f.beamAt);
   }
   if(p.hero.wrath&&!prev?.wrath){
-    if(f.isPlayer&&p.look==="siren"){
-      sfx.brush(.41,230,2600,.17);
-      sfx.brush(p.hero.wrath,2450,300,.24);
-      sfx.thump(158,58,.65,.14);
-    }else if(f.isPlayer&&p.look==="magma"){
+    if(f.isPlayer&&p.look==="magma"){
       sfx.thump(103,36,.52,.33);
       sfx.brush(p.hero.wrath,235,840,.26);
       sfx.brush(.68,1220,117,.25,.36);
@@ -571,7 +567,7 @@ export function heroEvent(g,m){
       if(f.isPlayer){
         g.shake=4;
         if(m.look==="wick")sfx.playEffect("crescent-lance");
-        else if(m.look!=="ember"&&!stormMage(m.look)&&m.look!=="king")sfx.cue(26);
+        else if(!["ember","siren","shadowgem","runeshell","king"].includes(m.look)&&!stormMage(m.look))sfx.cue(26);
       }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
@@ -588,10 +584,13 @@ export function heroEvent(g,m){
         sfx.brush(rush?.85:gale?.65:.27,1300,106,.22);
         sfx.brush(.13,3400,485,.12,.035);
       }else if(m.look==="siren"){
-        const rush=m.slot==="mobility",gale=m.slot==="q";
-        sfx.brush(rush?.92:gale?.48:.29,rush?520:2860,rush?2570:260,.19);
-        sfx.thump(gale?117:216,54,.24,.14);
-        sfx.thump(475,1030,.11,.07);
+        sfx.playEffect("siren-s",.69);
+      }else if(m.look==="shadowgem"){
+        sfx.brush(.20,3900,560,.15);
+        sfx.thump(440,88,.085,.12);
+      }else if(m.look==="runeshell"){
+        sfx.thump(180,46,.18,.19);
+        sfx.brush(.25,1460,260,.14);
       }else if(m.look==="jarl"&&m.slot==="mobility"){
         f.stopRush?.();
         f.stopRush=sfx.playEffect("stormflight",1,{interruptible:true});
@@ -645,9 +644,7 @@ export function heroEvent(g,m){
       sfx.kingCast("fall");
     }
   }else if(m.kind==="thunder"){
-    if(f?.isPlayer&&f.look.key==="siren"){
-      sfx.brush(.62,3490,155,.32);sfx.thump(145,38,.44,.28);
-    }else if(f?.isPlayer&&f.look.key==="magma"){
+    if(f?.isPlayer&&f.look.key==="magma"){
       sfx.thump(133,29,.57,.45);sfx.brush(.59,2200,73,.34);
       sfx.brush(.23,3100,160,.12,.19);
     }else if(f?.isPlayer)sfx.playEffect("thunderfall");

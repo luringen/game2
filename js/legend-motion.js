@@ -1,4 +1,5 @@
 import {matrix,turn,multiply,rotate} from "./skin.js";
+import {shellRig,rangerRig} from "./relic-motion.js";
 import {voidStride,swing} from "./void-stride.js";
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -10,7 +11,9 @@ function pulse(t,d){
 
 // Anchors and weights are in the same model space as the packed vertices.
 // Solve feet from actual travel, then layer upper-body casts without restarting gait.
-export function legendRig(anchors,key){
+export function legendRig(anchors,key,skeleton){
+  if(key==="runeshell")return shellRig(anchors,skeleton);
+  if(key==="shadowgem")return rangerRig(anchors,skeleton);
   const bind=Object.values(anchors),id=Object.fromEntries(Object.keys(anchors).map((k,i)=>[k,i]));
   const parents=[-1,0,1,1,3,4,1,6,7,0,9,10,0,12,13,1,15,1,17,0,19,8,6,3,0];
   const offsets=bind.map((v,i)=>i?sub(v,bind[parents[i]]):v);

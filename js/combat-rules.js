@@ -1,11 +1,11 @@
 // Python and the browser read the same JSON. Slot = [power by rank, cooldown in seconds, reach].
 // Power is per projectile, slash or tick.
 export const combat = {
-  "variants":{"siren":"jarl","magma":"jarl"},
+  "variants":{"siren":"aelthira","magma":"jarl"},
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},
-  "order":{"samurai":"eqrs","kalestra":"eqrs","aelthira":"eqrs","drake":"qres","jarl":"qers","wick":"eqrs","rift":"esaqr","rogue":"qser","king":"qesr","ember":"eqrs"},
+  "order":{"samurai":"eqrs","kalestra":"eqrs","aelthira":"eqrs","drake":"qres","runeshell":"qers","shadowgem":"eqrs","jarl":"qers","wick":"eqrs","rift":"esaqr","rogue":"qser","king":"qesr","ember":"eqrs"},
   "tempo":{"grace":1.25,"pressure":0.32,"recharge":0.075,"overflow":0.46,"focusWindow":1.25,
     "focusScale":0.58,"arena":1.15,"recovery":{"a":0.14,"s":0.38,"q":0.31,"e":0.30,"r":0.40},
     "dodge":4,"chainWindow":3,"stormflight":2,"gold":1.05,
@@ -14,6 +14,8 @@ export const combat = {
     "samurai":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "kalestra":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "aelthira":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
+    "runeshell":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
+    "shadowgem":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "drake":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "jarl":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "rift":{"speed":1.05,"fixedDamage":true,"monster":{}},
@@ -40,6 +42,10 @@ export const combat = {
       "q":[[16,16,16,16],[6,6,6,6],685],"e":[[5,5,5,5],[10,10,10,10],630],"r":[[14,14,14],[34,34,34],640],"move":[[0,0,0,0],[8,8,8,8],350]},
     "aelthira":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],740],"e":[[5,5,5,5],[10,10,10,10],645],"r":[[24,24,24],[32,32,32],680],"move":[[0,0,0,0],[8,8,8,8],420]},
+    "runeshell":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
+      "q":[[32,32,32,32],[5,5,5,5],375],"e":[[5,5,5,5],[9,9,9,9],548],"r":[[18,18,18],[32,32,32],250],"move":[[0,0,0,0],[7,7,7,7],465]},
+    "shadowgem":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
+      "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],835],"e":[[5,5,5,5],[10,10,10,10],662],"r":[[18,18,18],[33,33,33],760],"move":[[0,0,0,0],[8,8,8,8],396]},
     "drake":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[33,33,33,33],[5,5,5,5],390],"e":[[5,5,5,5],[9,9,9,9],250],"r":[[12,12,12],[33,33,33],530],"move":[[0,0,0,0],[8,8,8,8],460]},
     "jarl":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],

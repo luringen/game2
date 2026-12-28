@@ -1,3 +1,4 @@
+import {rollStep} from "./relic-motion.js";
 import {legends} from "./legends.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
@@ -297,7 +298,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
   const colossus=f.look?.key==="wick";
-  const dread=f.look?.key==="king"||!!legends[f.look?.key];
+  const dread=f.look?.key==="king"||f.look?.key==="siren"||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   // A short world-space history lets the vapour keep curving through turns.
@@ -330,6 +331,8 @@ export function animateCrew(f,dt,time,zoom=.8){
     }
     if(rogue||ember||mage){f.legYaw=0;f.reverseStep=false}
     if(dread)f.voidStep=null;
+    if(f.shellRoll)f.shellRoll=null;
+    if(f.surfAt!=null)f.surfAt=undefined;
     if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     f.stepSpeed=0;f.hipTrail=0;
     if(lord)f.legYaw=f.reverseStep=0;
@@ -399,6 +402,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
+  if(f.look?.key==="runeshell")rollStep(f,dx,dy,dt,scale);
   if(tempest){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);

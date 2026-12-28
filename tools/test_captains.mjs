@@ -132,6 +132,26 @@ for(const [hero,profile] of Object.entries(profiles)){
   if(profile.mage){
     const water=hero==="siren";
     const grip=skeleton.grip;
+    if(water){
+      const f={look:{key:"siren"},x:0,y:0,frameX:0,frameY:0,angle:0};
+      const rest=move(f,0,0).pose.slice();
+      assert.notDeepEqual(move(f,.6,0).pose,rest,"Idle breath");
+      for(let i=0;i<8;i++){
+        const heading=i*Math.PI/4;
+        for(let j=0;j<90;j++){
+          const t=(90*i+j)/60;
+          f.frameX=f.x;f.frameY=f.y;
+          const d=j<44?5:j<58?-5:0;
+          f.x+=Math.cos(heading)*d;f.y+=Math.sin(heading)*d;
+          if(j===21)f[["firedAt","galeAt","fallAt","beamAt","surfAt"][i%5]]=t;
+          animateCrew(f,1/60,t,.8);
+          const {pose,tip}=move(f,t,f.visualAim);
+          assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.orb.x+tip.orb.y));
+          assert.ok(dist(point(pose,index("LeftHand"),grip),point(pose,joints*16,grip))<1e-5);
+        }
+        assert.ok(f.gait<.05,"Siren settles at rest");
+      }
+    }
     for(let n=0;n<180;n++){
       const t=n/60;
       const f={gait:1,runWeight:1,stride:t*8,firedAt:.22,galeAt:.76,fallAt:1,beamAt:1.75,

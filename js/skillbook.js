@@ -22,6 +22,16 @@ export const arsenal = {
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
     ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
+  "runeshell":[
+    ["Fault Line","Crack the ground in a wide arc.",5,"slam"],
+    ["Runestone","Raise a stone at your cursor, stunning foes for 1.35s.",9,"eruption"],
+    ["Aftershocks","Roll into the fight with four quakes centered on you.",32,"wave"],
+    ["Boulder Rush","Curl up and roll swiftly toward the cursor.",7,"jet"]],
+  "shadowgem":[
+    ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
+    ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],
+    ["Meteor Rain","Rain down four volleys of astral arrows.",33,"barrage"],
+    ["Eclipse Step","Dash toward your aim in a flash of starlight.",8,"mist"]],
   "samurai":[
     ["Ash Splitter","Slice through a line of enemies.",5,"pierce"],
     ["Iron Bell","Stun nearby enemies for 1.5s.",9,"slam"],
@@ -48,10 +58,10 @@ export const arsenal = {
     ["Molten Core","Steer a jet of lava. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
     ["Lava Rush","Rush forward at 100% extra speed for 2 seconds.",8,"jet"]],
   "siren":[
-    ["Waterspout","Lift and stun enemies in a line with a moving waterspout.",7,"vortex"],
-    ["Geyser","Erupt after 1s at the target. You can move during the cast.",6,"wave"],
-    ["Ocean's Wrath","Steer a torrent. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
-    ["Surge","Surf forward at 100% extra speed for 2 seconds.",8,"jet"]],
+    ["Geyser","Burst from below with a column of seawater.",5.5,"eruption"],
+    ["Riptide","Freeze enemies in a line for 1.7s.",10,"wave"],
+    ["Tidal Surge","Send three overlapping breakers toward your aim.",32,"barrage"],
+    ["Surf","Glide toward your aim on a crest of foam.",8,"jet"]],
   "jarl":[
     ["Storm Spiral","Strike, lift and stun enemies in a line.",7,"vortex"],
     ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],

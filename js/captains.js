@@ -19,7 +19,7 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {legendRig} from "./legend-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus,shadow)=>`#version 300 es
+const vertex=(largeRig,fire,colossus,shadow,shell)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -29,6 +29,7 @@ layout(location=5) in vec4 weight;
 ${largeRig?"layout(std140) uniform Warrior { mat4 joints[130]; };":"uniform mat4 joints[61];"}
 uniform float submerge;
 uniform vec2 view;
+${shell?"uniform float tuck;":""}
 out vec3 n;
 out vec2 tex;
 out vec3 world;
@@ -58,6 +59,14 @@ void main(){
     local.y+=.018*hem*sin(rest.x*21.+storm.x*3.4);
   }`}
   vec3 p=(skin*vec4(local,1.)).xyz;
+  ${shell?`
+  // Round the exposed elbows and tuck the tail against the curled shell.
+  vec3 center=vec3(0.,0.,-.203);
+  vec3 offset=p-center;
+  float r=max(length(offset),.001);
+  float limit=mix(1.7,.747,tuck);
+  p=center+offset*(min(r,limit)/r);
+  `:""}
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
@@ -92,6 +101,7 @@ uniform vec2 light;
 uniform vec3 previewRim;
 ${captainLight}
 out vec4 result;
+${legend?.galaxy?"uniform sampler2D galaxyMap;":""}
 ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
 ${tempestMaterial}
@@ -343,7 +353,27 @@ void main(){
     lit=mix(lit,energy*pulse,max(magic,aura));
   }`:""}
   ${shadow?voidSurface:""}
-  ${legend?`
+  ${legend?.galaxy?`
+  // Project the supplied nebula in bind space. Irregular offsets stop the
+  // front and side panels from sharing the same star at each seam.
+  vec2 atlas=vec2(rest.x+.61*rest.y,-rest.z+.26*rest.y);
+  vec3 stars=texture(galaxyMap,atlas*vec2(1.33,1.10)+vec2(.57,.84),-.62).rgb;
+  float value=dot(base,vec3(.26,.64,.10));
+  float jewel=smoothstep(.04,.21,base.g-base.b)*smoothstep(.20,.55,base.g);
+  float metal=smoothstep(.018,.19,base.r-base.b);
+  float pulse=.86+.095*sin(storm.x*2.7+rest.z*6.)+.45*light.y;
+  vec3 nebula=stars*stars*vec3(1.28,1.04,1.63);
+  lit=vec3(.016,.012,.030)+vec3(.12,.115,.18)*value;
+  lit+=nebula*pulse*(.54+.53*smoothstep(-.42,.65,key));
+  lit+=vec3(.26,.24,.39)*(.65*metal+.55*rim+glint*.81);
+  lit+=vec3(.75,.35,1.18)*jewel*pulse;
+  rm=vec2(.51,.43+.28*metal);
+  `:legend?.shell?`
+  float sigil=smoothstep(.085,.35,min(base.g,base.b)-base.r)*smoothstep(.3,.72,base.g);
+  float pulse=.66+.16*sin(storm.x*3.1+rest.z*4.)+.64*light.y;
+  lit*=vec3(.86,1.02,1.03);
+  lit+=vec3(.08,1.05,.82)*sigil*pulse+vec3(.13,.25,.23)*rim;
+  `:legend?`
   vec3 hue=vec3(${legend.glow});
   float edgeBand=1.-smoothstep(.06,.42,abs(dot(N,vec3(0.,-.48,.875))));
   float rune=smoothstep(.15,.83,texture(metalMap,tex).r);
@@ -465,9 +495,9 @@ export async function makeCaptain(hero,game){
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
-  const large=profile.warlord||profile.rogue||profile.mage;
+  const large=profile.legend?.galaxy||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow),
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,profile.legend?.shell),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 8.125 KiB block even at WebGL2's minimum limit.
@@ -487,6 +517,7 @@ export async function makeCaptain(hero,game){
   const maps=new Map();
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal]:[part.name+".png"];
+    if(profile.legend?.galaxy)files.push("shadowgem-galaxy.png");
     const textures=await Promise.all(files.map(file=>{
       if(!maps.has(file))maps.set(file,upload(file));
       return maps.get(file);
@@ -528,7 +559,7 @@ export async function makeCaptain(hero,game){
   const fire=profile.casting?fireGauntlets(gl,program,data.anchors):null;
   const aura=profile.rogue?ascended(gl,data.anchors):null;
   gl.useProgram(program);
-  const move=profile.legend?legendRig(data.anchors,hero):rigFor(data.anchors,profile,data.skeleton);
+  const move=profile.legend?legendRig(data.anchors,hero,data.skeleton):rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
   if(hero==="tempest"||dark||profile.colossus){
@@ -554,11 +585,13 @@ export async function makeCaptain(hero,game){
   const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
+  const tuck=profile.legend?.shell?gl.getUniformLocation(program,"tuck"):null;
+  if(profile.legend?.galaxy)gl.uniform1i(gl.getUniformLocation(program,"galaxyMap"),3);
   function paint(p,t){
     gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
-    gl.uniform1i(materials,p.textures.length===3);
+    gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
-    for(let i=0;i<3;i++){
+    for(let i=0;i<Math.max(3,p.textures.length);i++){
       gl.activeTexture(gl.TEXTURE0+i);
       gl.bindTexture(gl.TEXTURE_2D,p.textures[i]||p.textures[0]);
     }
@@ -611,6 +644,7 @@ export async function makeCaptain(hero,game){
       else gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(light,flash||0,power);
+      if(tuck)gl.uniform1f(tuck,motion.tuck);
       if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
       if(form){
         gl.uniform1i(fieldLocation,!!f.hero?.harbor);
@@ -637,7 +671,7 @@ export async function makeCaptain(hero,game){
         if(p.weapon&&(f.unarmed||profile.pistol&&!motion.armed))continue;
         paint(p,t);
       }
-      if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
+      if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim&&!(motion.tuck>.38)){
         pack??=preparePack(gl,hero,data.anchors,program);
         pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash,f.matterLight);
       }
@@ -704,6 +738,18 @@ export async function makeCaptain(hero,game){
     if(profile.water&&!f.unarmed&&!f.fallen)tidalFocus(c,tip,game.calm?0:t,power,game.calm);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     c.restore();
+    if(profile.legend?.galaxy&&motion.draw>.02&&!f.fallen&&!f.unarmed){
+      const dx=tip.x-tip.nock.x,dy=tip.y-tip.nock.y;
+      c.save();
+      c.globalAlpha*=motion.draw;
+      c.globalCompositeOperation="lighter";
+      c.translate(tip.x,tip.y);c.rotate(Math.atan2(dy,dx));
+      c.beginPath();c.moveTo(-Math.hypot(dx,dy),0);c.lineTo(11,0);
+      c.strokeStyle="#6723ce";c.lineWidth=3.1;c.stroke();
+      c.strokeStyle="#e1cfff";c.lineWidth=.9;c.stroke();
+      c.fillStyle="#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
+      c.restore();
+    }
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;
     tip.y=(tip.y-29*1.2*leap)*scale+offset;

@@ -29,7 +29,7 @@
 }
 #picker h2::before,#picker h2::after {content:"";width:11cqw;height:.76cqw;background:linear-gradient(90deg,transparent,#dfd3bf);clip-path:polygon(0 45%,88% 40%,93% 0,100% 50%,93% 100%,88% 60%,0 55%)}
 #picker h2::after {scale:-1 1}
-#pirate-choice {position:absolute;inset:29% 12.6% 21%;display:grid;grid-template-columns:repeat(6,1fr);gap:1.15cqw 1cqw}
+#pirate-choice {position:absolute;inset:29% 6.3% 21%;display:grid;grid-template-columns:repeat(7,1fr);gap:1.15cqw 1cqw}
 #lobby #pirate-choice button {
   position:relative;isolation:isolate;min-width:0;overflow:visible;
   --cut:polygon(10% 0,90% 0,100% 5%,100% 95%,90% 100%,10% 100%,0 95%,0 5%);
@@ -109,7 +109,8 @@
   .masthead {inset:0 -17% auto;aspect-ratio:1671/941}
   #picker h2 {top:14%;font-size:2.6cqw}
   #pirate-choice {inset:20% 4% 14%;grid-template-columns:repeat(4,1fr);gap:3.3cqw 1.8cqw}
-  #pirate-choice span {font-size:2cqw;line-height:5.7cqw}
+  #pirate-choice span {font-size:1.88cqw;line-height:4.15cqw}
+  #pirate-choice button:nth-child(13) {grid-column:2}
   #pirate-choice b {width:2.25cqw}
   #lobby #play {width:42%;height:7.6%;left:29%;top:88%}
   #picker footer {inset:auto 2% 1%;justify-content:space-between;font-size:clamp(11px,2.7vw,16px)}
@@ -119,8 +120,8 @@
 }
 @media(max-aspect-ratio:3/4){
   .muster {aspect-ratio:1/1.56}
-  #pirate-choice {inset:18% 2% 14%;gap:4cqw 1.6cqw}
-  #pirate-choice span {font-size:2.06cqw;line-height:7cqw}
+  #pirate-choice {inset:18% 2% 14%;gap:2.6cqw 1.6cqw}
+  #pirate-choice span {font-size:2.06cqw;line-height:5.35cqw}
   #pirate-choice b {width:3.3cqw}
   #lobby #play {width:54%;height:7.6%;left:23%;top:89%}
   #picker h2 {top:11%;font-size:3.1cqw}

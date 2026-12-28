@@ -3,6 +3,7 @@ import {gridMesh,tile} from "./vfx-pass.js";
 import {strikeVertex,strikeFragment} from "./sky-strikes.js";
 import {streamVertex,streamFragment} from "./spell-streams.js";
 import {infernoVertex,infernoFragment,twisterVertex,twisterFragment} from "./firestorm.js";
+import {tideVertex,tideFragment} from "./tide-shaders.js";
 import {makeDrake} from "./fire-drake.js";
 
 const header=`#version 300 es
@@ -79,7 +80,7 @@ void main(){
   float shade=0.;
 `;
 
-const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister","inferno"];
+const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister","inferno","geyser","breaker"];
 async function material(gl,vs,fs){
   const program=await linkAsync(gl,header+vertex+vs+"\nlocal=p;gl_Position=project(p);}",
     header+fragment+fs+"\nresult=vec4(light*.25*mix(.63,1.,anim.w),shade);}");
@@ -102,10 +103,10 @@ async function material(gl,vs,fs){
 }
 
 export async function makeElementEmitter(gl){
-  const [field,stream,drake,inferno,twister]=await Promise.all([
+  const [field,stream,drake,inferno,twister,tide]=await Promise.all([
     material(gl,strikeVertex,strikeFragment),material(gl,streamVertex,streamFragment),
     makeDrake(gl,header),material(gl,infernoVertex,infernoFragment),
-    material(gl,twisterVertex,twisterFragment)
+    material(gl,twisterVertex,twisterFragment),material(gl,tideVertex,tideFragment)
   ]);
   const plane=(u,v)=>[u*2-1,v*2-1,0];
   const quad=gridMesh(gl,1,1,plane),ribbon=gridMesh(gl,52,2,plane);
@@ -122,6 +123,11 @@ export async function makeElementEmitter(gl){
     gl.depthMask(false);
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     switch(element){
+      case "geyser":case "breaker":
+        tide.use(fx,box,calm);
+        tide.draw(0,fan);
+        if(!calm)tide.draw(1,quad,full?54:24);
+        break;
       case "inferno":
         inferno.use(fx,box,calm);
         inferno.draw(0,quad);

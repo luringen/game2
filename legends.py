@@ -1,10 +1,10 @@
-"""Server-owned telegraphs, strikes and swept movement for the four legends."""
+"""Server-owned telegraphs, strikes and swept movement for the legends."""
 from math import cos, dist
 import arcana
 import combat
 import hitboxes
 
-HEROES = frozenset(("samurai", "kalestra", "aelthira", "drake"))
+HEROES = frozenset(("samurai", "kalestra", "aelthira", "drake", "runeshell", "shadowgem", "siren"))
 
 # Shape, radius (or line half-width / cone half-angle), windup, hits, spacing.
 PATTERNS = {
@@ -14,11 +14,17 @@ PATTERNS = {
                  "r": ("maelstrom", 142, .35, 5, .42)},
     "aelthira": {"q": ("seal", 134, .38, 1, 0), "e": ("line", 76, .27, 1, 0),
                  "r": ("stars", 171, .46, 3, .32)},
+    "runeshell": {"q": ("cone", 1.04, .20, 1, 0), "e": ("seal", 139, .34, 1, 0),
+                  "r": ("quake", 250, .25, 4, .45)},
+    "shadowgem": {"q": ("line", 68, .21, 1, 0), "e": ("seal", 129, .32, 1, 0),
+                  "r": ("seal", 205, .42, 4, .34)},
     "drake": {"q": ("cone", .95, .15, 1, 0), "e": ("ring", 250, .20, 1, 0),
               "r": ("breath", .56, .26, 6, .29)},
 }
-STUN = {"samurai": 1.5, "kalestra": 1.3, "aelthira": 1.7, "drake": 1.4}
-TRAVEL = {"samurai": .18, "kalestra": .22, "aelthira": .29, "drake": .26}
+STUN = {"samurai": 1.5, "kalestra": 1.3, "aelthira": 1.7, "drake": 1.4,
+        "runeshell": 1.35, "shadowgem": 1.55}
+TRAVEL = {"samurai": .18, "kalestra": .22, "aelthira": .29, "drake": .26,
+          "runeshell": .36, "shadowgem": .21}
 
 
 def clear(battle, start, end):
@@ -40,16 +46,17 @@ def clip(battle, start, a, reach):
 
 def cast(battle, p, button, a, d, damage, reach):
     key, origin = p["look"], arcana.xy(p)
+    kit = combat.RULES["variants"].get(key,key)
     if button == "move":
-        shape, radius, delay, count, gap = "dash", 0, TRAVEL[key], 1, 0
+        shape, radius, delay, count, gap = "dash", 0, TRAVEL[kit], 1, 0
         reach = arcana.clamp(d, reach)
         p.update(legend_step=p.get('legend_step',0)+1, legend_until=battle.now+delay)
         p.pop('seat', None)
     else:
-        shape, radius, delay, count, gap = PATTERNS[key][button]
+        shape, radius, delay, count, gap = PATTERNS[kit][button]
         if shape in ("seal", "maelstrom", "stars"):
             reach = arcana.clamp(d, reach-110 if shape=="stars" else reach)
-        if shape == "ring":
+        if shape in ("ring","quake"):
             reach = 0
     if shape not in ("cone", "breath", "ring"):
         reach = clip(battle, origin, a, reach)
@@ -90,6 +97,7 @@ def tick(battle, z):
 
 def strike(battle, z):
     p, key, button, shape, a = (z[k] for k in ("p","key","button","shape","a"))
+    kit = combat.RULES["variants"].get(key,key)
     center, radius, i = arcana.xy(z), z["r"], z["index"]
     if shape == "stars":
         offset = max(-z["reach"], (i-1)*110)
@@ -98,7 +106,7 @@ def strike(battle, z):
             return
     elif shape == "maelstrom":
         radius += i*14
-    elif shape == "breath":
+    elif shape in ("breath","quake"):
         center = arcana.xy(p)
     for v in list(battle.targets(p)):
         target = arcana.xy(v)
@@ -118,12 +126,12 @@ def strike(battle, z):
         effect = "legend_ultimate" if button=="r" else button
         if not battle.hit(p, v, z["damage"], effect, direction) or not v["hp"]:
             continue
-        if button == "e" and combat.control(v, battle.now, STUN[key]):
+        if button == "e" and combat.control(v, battle.now, STUN[kit]):
             if key == "drake":
                 battle.push(v, direction, 94, patrol=True)
             elif key == "kalestra":
                 battle.push(v, arcana.angle(target,center), max(0,distance-24), patrol=True)
-            stop = arcana.freeze if key=="aelthira" else arcana.stop
-            stop(v, battle.now+STUN[key])
+            stop = arcana.freeze if kit=="aelthira" else arcana.stop
+            stop(v, battle.now+STUN[kit])
         elif shape == "maelstrom" and not combat.stun_immune(v,battle.now):
             battle.push(v, arcana.angle(target,center), min(34,max(0,distance-24)), patrol=True)

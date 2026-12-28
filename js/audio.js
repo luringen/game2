@@ -380,6 +380,7 @@ export class Sfx {
         ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
         ["inferna-beam","ember/inferna-beam.wav"],
+        ...["s","q","e","r","move"].map(slot=>["siren-"+slot,"siren/"+slot+".wav"]),
         ["soul-prison","wick/soul-prison.wav"],
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],

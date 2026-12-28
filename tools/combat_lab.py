@@ -15,7 +15,8 @@ DT = .05
 COMBOS = {
     "jarl": "esqr", "siren": "esqr", "magma": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
     "rift": "eqsra", "rogue": "esrq",
-    "samurai":"eqsr", "kalestra":"eqsr", "aelthira":"eqsr", "drake":"qser"
+    "samurai":"eqsr", "kalestra":"eqsr", "aelthira":"eqsr", "drake":"qser",
+    "runeshell":"qers", "shadowgem":"eqsr"
 }
 
 
