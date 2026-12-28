@@ -213,8 +213,6 @@ def movement(p,now):
     slow=slow_factor(p,now)*combat.PROFILES.get(p["look"],{}).get("speed",1)
     if p.get("harbor"):
         if now<p.get("quick_until",0):slow*=p["quick_speed"]
-        pack=CAMPAIGN["satchel"]
-        if p.get("wallet",0)>pack["fullGold"]:slow*=pack["moveFactor"]
     if p.get("flight_end",0)>now or active(p,"ember",now):return TEMPO["flight"]*slow
     if p.get("tempest_form")==TEMPEST_GOLD:return TEMPO["gold"]*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
@@ -444,7 +442,8 @@ class Arena:
                         v["quarry"]=p["id"]
                     v["alert"]=now+4
             if not v["hp"]:
-                v["return_at"]=now+(v["respawn"] if self.port else 3)
+                if self.port:self.port.crew_fallen(v,now)
+                else:v["return_at"]=now+3
                 if not self.practice:
                     if self.port:
                         v["state"]="death"
@@ -524,7 +523,7 @@ class Arena:
             for name in ("scorched","soul_push","hook_combo","exit_slow","wick_hook"):v.pop(name,None)
             v.pop("repelled",None)
         for p in self.room["players"].values():
-            for name in ("tap","windup","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook"):
+            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook"):
                 p.pop(name,None)
             rogue.clear(p)
             p.pop("repelled",None)
@@ -713,7 +712,7 @@ class Arena:
         # Buffer at most one manual tap. Held M1 can never replace a spell.
         if not isinstance(slot,str):return
         wait=p.get("recover_at",0)-self.now
-        if (not self.practice and slot in ("s","q","e","thunder","r") and p["alive"]
+        if (not self.practice and slot in ("q","e","thunder","r") and p["alive"]
                 and 0<wait<=TEMPO["buffer"] and p.get("last_attack")!="a"
                 and p["cd"].get(slot,0)<=self.now and rank(p,slot)
                 and max(p.get("stun_end",0),p.get("root",0))<=self.now and not disoriented(p,self.now)):
@@ -731,7 +730,7 @@ class Arena:
                 and p["look"] in combat.PROFILES):
             if p.get("stun_end",0)>self.now or p.get("dodge"):return
             gated=self.now+1e-8<p.get("recover_at",0) and (attack=="a" or p.get("last_attack")!="a")
-            if (gated or p.get("windup")) and not (
+            if gated and attack!="s" and not (
                     p["look"]=="rogue" and slot=="e" and p.get("double")):return
             before=p["cd"].get(slot,0)
             self._cast(p,slot,a,d,drag,fire_view=fire_view)
@@ -740,24 +739,6 @@ class Arena:
                 p["recover_at"]=self.now+TEMPO["recovery"][attack]
             return
         return self._cast(p,slot,a,d,drag,fire_view=fire_view)
-
-    def release(self,p):
-        w=p.get("windup")
-        if not w:return
-        if (not p["alive"] or p["dodge"] or disoriented(p,self.now) or
-                max(p.get("stun_end",0),p.get("root",0),p.get("dash_end",0))>self.now):
-            del p["windup"]
-            if p["alive"]:self.emit("interrupt",id=p["id"],x=p["x"],y=p["y"])
-            return
-        if self.now+1e-8<w["end"]:return
-        del p["windup"]
-        a=w["a"]
-        if p["look"]=="rift":
-            self.rift_cast(p,"s",a,w["length"])
-        else:
-            self.emit("cast",firstShot=self.seq+1,pellets=1,id=p["id"],look=p["look"],
-                      slot="r",x=p["x"],y=p["y"],a=a,n=1)
-            self.heavy_shot(p,a,pos(p),w["power"],w["length"])
 
     def _cast(self,p,slot,a,d,drag,*,fire_view):
         if self.port and self.port.locked:return
@@ -845,15 +826,6 @@ class Arena:
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if key=="rift" and slot!="a":self.cancel_hammer(p)
-        if slot=="s" and not self.practice and key in combat.PROFILES:
-            p["windup"]=dict(a=a,power=damage,length=length,end=now+TEMPO["wind"])
-            p.update(hidden=0)
-            if self.port:
-                contact=self.port.nav.sweep(pos(p),arcana.point(pos(p),a,length),5)
-                if contact:length*=contact[0]
-            self.emit("telegraph",id=p["id"],look=key,x=p["x"],y=p["y"],a=a,
-                      reach=length,duration=TEMPO["wind"])
-            return
         if key=="jarl" and slot=="thunder":
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0
@@ -926,7 +898,7 @@ class Arena:
                 if any(dist((x,y),pos(v))<=38 for v in self.targets(p)):self.explode(bomb)
         else:
             origins=[pos(p)]
-            if p["shadow"]>now:origins.append(p["origin"])
+            if slot!="s" and p["shadow"]>now:origins.append(p["origin"])
             for origin in origins:
                 if slot=="s":
                     self.heavy_shot(p,a,origin,damage,length)
@@ -1550,7 +1522,6 @@ class Arena:
                 reset(p,self.practice)
             if p.get("flight_origin") and not active(p,"astra",now):self.land(p)
             if p.get("rewind"):self.rewind(p)
-            if p.get("windup"):self.release(p)
             if p.get("tap") and now>=p["recover_at"]:
                 until,slot,a,d,drag,view=p.pop("tap")
                 if now<=until:self.cast(p,slot,a,d,drag,fire_view=view)
@@ -1788,6 +1759,7 @@ class Arena:
                              stun_end=0,brine=0,x=v["home"][0],y=v["home"][1])
                     reset(v,True)
                 if self.port:
+                    self.port.pack_timers.pop(v["guard"],None)
                     v.update(leash=False,alert=0,brine=0,root=0,stun_end=0,caught=None,next=now+.8,
                              pace=0,course=[],planAt=0,quarry=None,state="idle",recover=0,spawn=v["spawn"]+1)
                     v.pop("strike",None)

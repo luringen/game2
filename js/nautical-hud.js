@@ -148,20 +148,16 @@ export function captainHud(c,h,w,height,art){
   c.translate(0,xpHeight);
   if(mine&&!h.port.stage){
     ribbon(c,82,70,332,78);
-    const bag=bagDisplay(f,h.time),heavy=(s.wallet??f.powerups)>campaign.satchel.fullGold;
+    const bag=bagDisplay(f,h.time);
     coins(c,138,97);purse(c,138,130);
     c.textAlign="left";
     text(c,"BANK",161,98,16);text(c,"BAG",161,131,16);
     c.textAlign="center";
     text(c,f.objective+" / "+goal,270,98,16,ivory,115);
-    text(c,bag.value+" GOLD",281,131,16+bag.pulse*2,heavy?"#ffb273":ivory,100);
+    text(c,bag.value+" GOLD",281,131,16+bag.pulse*2,ivory,100);
     c.fillStyle="#b3977459";c.fillRect(123,113,204,1);
     // Keep temporary bonuses and carried gems out of the way when empty.
     if(mine.gems)text(c,"♦ "+mine.gems,352,130,16,mint);
-    if(heavy){
-      purse(c,346,97);
-      text(c,"−"+Math.round((1-campaign.satchel.moveFactor)*100)+"%",379,98,14,"#ffb273");
-    }
     if(mine.speed>0)text(c,"↑ "+mine.speed.toFixed(1)+"s",389,130,13,mint,46);
   }else if(!h.lounge&&!h.port?.stage){
     ribbon(c,83,74,242,30);

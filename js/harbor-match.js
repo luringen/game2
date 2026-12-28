@@ -1,4 +1,5 @@
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
+import {campTime} from "./campaign-feedback.js";
 import {riftSound} from "./rift-audio.js";
 import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
@@ -42,7 +43,7 @@ export function portSync(g,p){
     g.campaignText=null;
     g.harborActors?.clear();
     for(const f of g.fighters){
-      f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=null;
+      f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=f.deposit=f.plunder=null;
       f.bountyGold=0;
       f.damageAt=-Infinity;
       f.trialHidden=false;f.trialDepth=0;
@@ -76,9 +77,8 @@ export function harborKey(g,key){
     return true;
   }
   if(key!=="KeyF"||p.stage)return false;
-  const action=
-    p.phase==="islands"&&g.player&&nearPortal(g.layout[7],g.player)>=0?"portal":"bank";
-  g.net.send({t:"harbor",action,voyage:p.revision,life:g.player?.life});
+  if(p.phase!=="islands"||!g.player||nearPortal(g.layout[7],g.player)<0)return false;
+  g.net.send({t:"harbor",action:"portal",voyage:p.revision,life:g.player.life});
   return true;
 }
 
@@ -101,8 +101,7 @@ export function harborClick(g,x,y){
     send("portal");return true;
   }
   if(!p.stage&&chest&&Math.abs(pos.x-chest[0])<17*unit&&Math.abs(pos.y-chest[1]+5*unit)<15*unit){
-    if(distance(f,...chest)<=rules.bank)send("bank");
-    else g.harborHint={text:"Move closer to your chest",end:g.time+1.3};
+    if(distance(f,...chest)>rules.bank)g.harborHint={text:"Move closer to your chest",end:g.time+1.3};
     return true;
   }
   let best=39,selected;
@@ -267,12 +266,96 @@ function vault(c,g,x,y,age,claim,ceremony){
   c.restore();
 }
 
+// Use the projected socket of the skinned bag. Incoming arcs track it each
+// frame. Outgoing coins keep their launch point if the pirate walks away.
+function flyingCoin(c,from,to,t,seed,spread){
+  const turn=seed*2.4,drift=spread*Math.cos(turn),lift=60+spread*(.7+.5*Math.sin(turn));
+  const trace=u=>{
+    const arc=Math.sin(Math.PI*u),k=ease(u);
+    return [mix(from.x,to.x,k)+drift*arc,mix(from.y,to.y,k)-lift*arc];
+  };
+  const [x,y]=trace(t);
+  c.save();
+  c.lineCap="round";
+  for(let i=3;i>0;i--){
+    const [a,b]=trace(Math.max(0,t-i*.046));
+    c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.lineWidth=7-i*1.5;
+    c.strokeStyle=["","#fff0a9ce","#ffbe4066","#f083222e"][i];c.stroke();
+  }
+  c.translate(x,y);
+  const spin=.24+.76*Math.abs(Math.cos(t*13+turn)),r=7+2*Math.sin(turn);
+  flare(c,0,0,r*2.45,"#ffa21d");
+  c.rotate(.4*Math.sin(turn+t*8));
+  c.scale(spin,1);
+  oval(c,0,1.3,r+1,r+1,"#863907");
+  oval(c,0,0,r,r,"#fff5b4");
+  oval(c,0,.8,r-1,r-1,"#f99e0e");
+  oval(c,0,0,r*.65,r*.65,"#bc5b08");
+  c.rotate(t*4);c.fillStyle="#fff1a0";c.fillRect(-2.8,-2.8,5.6,5.6);
+  c.restore();
+}
+
+function treasureTrails(c,g,f,bag){
+  const now=g.time,revision=g.port.revision;
+  if(f.plunder?.length)f.plunder=f.plunder.filter(b=>{
+    const age=now-b.at;
+    if(age<0||age>1.45||b.revision!==revision)return false;
+    const count=Math.min(18,9+Math.floor(b.gold/125));
+    if(!g.calm){
+      for(let i=0;i<count;i++){
+        const t=(age-i*.018)/(.51+.06*Math.sin(i));
+        if(t>=0&&t<1)flyingCoin(c,b,bag,t,i,76);
+      }
+      if(age>.42&&age<.96){
+        const u=(age-.42)/.54;
+        c.save();c.globalAlpha=.72*Math.sin(Math.PI*u);
+        flare(c,bag.x,bag.y,52,"#ffab19");
+        c.strokeStyle="#ffe192";c.lineWidth=3*(1-u);
+        c.beginPath();c.arc(bag.x,bag.y,10+u*47,0,tau);c.stroke();
+        c.restore();
+      }
+    }
+    if(age>.46&&!b.arrived){
+      b.arrived=true;
+      f.pack.bump=now;
+      if(f.isPlayer)sfx.feedback("gold",1.24);
+    }
+    if(age>.46){
+      c.save();c.globalAlpha=Math.min(1,(1.45-age)*4);
+      label(c,"+"+b.gold+" GOLD",f.x+124,f.y-48-(g.calm?0:age*12),21,"#ffdb60");
+      c.restore();
+    }
+    return true;
+  });
+  const b=f.deposit;
+  if(!b)return;
+  if(now-b.at>1.15||b.revision!==revision){f.deposit=null;return}
+  const owner=mine(g.port,f);
+  if(!owner)return;
+  const [x,y]=g.layout[7].bases[owner.port].chest;
+  const chest={x,y:y-2*g.layout[7].scale};
+  for(const coin of b.coins){
+    const t=(now-coin.at)/.4;
+    if(t<0||t>=1)continue;
+    coin.from??=bag;
+    if(!g.calm)flyingCoin(c,coin.from,chest,t,coin.seed,24);
+  }
+  if(now-b.start>.32){
+    c.save();c.globalAlpha=Math.min(1,(1.15-(now-b.at))*2);
+    if(!g.calm&&now-b.at<.5)flare(c,x,chest.y,32+6*Math.cos(now*22),"#ffce44");
+    label(c,"+"+b.total,x,y-94,22);
+    c.restore();
+    if(f.isPlayer&&now-b.at<.5&&now-b.sound>.25){sfx.feedback("gold",.64);b.sound=now}
+  }
+}
+
 export function backpack(c,g,f){
-  if(f.pack&&f.lootFlights?.length){
+  if(f.pack&&(f.lootFlights?.length||f.deposit||f.plunder?.length)){
     const [u,v]=f.pack.screen||[];
     const point=f.pack.target&&u!=null?c.getTransform().inverse().transformPoint({x:u,y:v}):{x:f.x,y:f.y-57};
     c.save();
-    f.lootFlights=f.lootFlights.filter(b=>{
+    treasureTrails(c,g,f,point);
+    f.lootFlights=f.lootFlights?.filter(b=>{
       const age=g.time-b.at;
       if(age<0||age>.72||b.revision!==g.port.revision)return false;
       const treasure=(b.gold?3:0)+(b.gems?1:0),count=treasure+(b.bonus?1:0);
@@ -390,6 +473,17 @@ export function portObjects(c,g,view,halfW,halfH){
     for(const edge of world.gates)if(distance(f,...edge[0])<halfW+halfH+650)gate(c,g,edge);
   }
   if(p.phase==="islands"){
+    for(const [x,y,left] of p.camps||[]){
+      if(Math.abs(x-view.camX)>halfW+85||Math.abs(y-view.camY)>halfH+60)continue;
+      c.save();c.translate(x,y);
+      const color=left<=10?ice:gold;
+      plate(c,-55,-18,110,36,left<=10?"#2d9189":"#966832");
+      c.strokeStyle=color;c.lineWidth=2.5;
+      c.beginPath();c.arc(-32,0,10,-tau/4,tau*(left/campaign.packRespawn-.25));c.stroke();
+      c.beginPath();c.moveTo(-32,-7);c.lineTo(-32,0);c.lineTo(-27,3);c.stroke();
+      label(c,campTime(left),13,1,22,color);
+      c.restore();
+    }
     if(p.huntIn!=null){
       const [cx,cy]=g.layout[4],r=campaign.rift.huntRadius;
       c.save();c.translate(cx,cy);
@@ -501,7 +595,9 @@ export function phaseHud(c,h,w,height){
     if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,at);
     else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,at);
     else if(!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)
-      hint(f.powerups||home.gems?"F    Bank "+(f.powerups+home.gems*rules.gem)+" gold":"Your treasure is secure",ice,at);
+      hint(!f.powerups&&!home.gems?"Your treasure is secure":
+        home.bankWait>0?"Bank interrupted  ·  "+home.bankWait.toFixed(1)+"s":
+        "Banking  ·  "+(f.powerups+home.gems*rules.gem)+" gold left",home.bankWait>0?"#ffa07a":ice,at);
   }else if(["dusk","lift","extract","linger","fade"].includes(phase)){
     tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm);
     if(phase==="dusk")hint("THE  AWAKENING","#a8ccff",height*.13,23);

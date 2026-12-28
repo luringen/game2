@@ -7,7 +7,7 @@ import {spells} from "./spells.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
-import {bounty,campaignProgress,campaignImpact,hitNumber} from "./campaign-feedback.js";
+import {bounty,plunder,campaignProgress,campaignImpact,hitNumber} from "./campaign-feedback.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export const kits={};
@@ -159,7 +159,8 @@ export function syncHero(g,f,p,phase,port=g.port){
   }
   if((phase==="play"&&!port?.stage&&!port?.locked||phase==="hub"&&prev)&&p.level>f.level){
     f.ascend=g.time;
-    g.spark(f.x,f.y,kits[p.look].color,p.level===15?38:18);
+    if(f.isPlayer)sfx.feedback("level");
+    if(!g.calm)g.spark(f.x,f.y,"#ffcf5a",p.level===15?38:18);
   }
   if(phase==="hub"&&f.isPlayer){
     if(p.level<f.level)f.ascend=undefined;
@@ -196,7 +197,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       const aim={x:f.x+Math.cos(a)*range,y:f.y+Math.sin(a)*range};
       msg.fireView=[lo.x,lo.y,hi.x,hi.y,aim.x,aim.y,g.pitchScale];
     }
-    if(key==="rogue"&&slot==="s"&&f.double){
+    if(slot==="s"&&!touch){
       // Capture the queued click in world space, even between movement packets.
       msg.aimX=f.x+Math.cos(a)*range;
       msg.aimY=f.y+Math.sin(a)*range;
@@ -219,13 +220,13 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   // Don't lose a single button press to a held Shadow Bolt or a pending
   // release. Keep its original world target even if the caster is strafing.
   // A held M1 must not sneak a normal burst ahead of a beam or volley on the same frame.
-  let prioritise=["ember","king","jarl"].includes(key)&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
+  const secondary=!!(mouse.secondaryTap||touch?.taps.has("Mouse2"));
+  let prioritise=secondary||["ember","king","jarl"].includes(key)&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
   if(key==="rogue"){
-    const secondary=mouse.secondaryTap||touch?.taps.has("Mouse2");
     let action=secondary?"s":null;
     for(const slot of ["q","e","r"]){
       const down=pressed("Key"+slot.toUpperCase());
-      if(down&&!f["held"+slot]){
+      if(!secondary&&down&&!f["held"+slot]){
         if(slot==="e"&&interact&&!h.double)g.tryUse(f);
         else action=slot;
       }
@@ -235,7 +236,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(action)f.queuedVeil={slot:action,until:g.time+.33,point:touch?null:point};
     if(f.queuedVeil&&f.queuedVeil.until<g.time)f.queuedVeil=null;
     const cast=f.veilCast;
-    const busy=cast&&g.time-cast.at<cast.wind+cast.travel&&cast.slot!=="e";
+    const busy=cast&&g.time-cast.at<cast.wind+cast.travel&&cast.slot!=="e"&&!(secondary&&cast.slot==="a");
     prioritise=busy||!!f.queuedVeil;
     if(f.queuedVeil&&!busy){
       const {slot,point}=f.queuedVeil;
@@ -253,8 +254,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f.primaryRetry=g.time+.11;
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
-  if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
-    const point=touch?null:mouse.secondaryPoint;
+  if(secondary){
+    const point=touch?null:mouse.secondaryPoint||cursor;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle,
       point?Math.hypot(point.y-f.y,point.x-f.x):d);
   }
@@ -299,8 +300,8 @@ function rogueSound(f,m){
   }
   switch(m.kind){
     case "veilCast":
-      if(m.slot==="s"||m.slot==="r"){
-        f.stopVeilCharge=sfx.playEffect(m.slot==="s"?"rogue-charge":"rogue-ambush",.48,{interruptible:true});
+      if(m.slot==="r"){
+        f.stopVeilCharge=sfx.playEffect("rogue-ambush",.48,{interruptible:true});
       }
       break;
     case "veilFire":
@@ -320,27 +321,19 @@ function rogueSound(f,m){
 
 function combatCue(g,f,m){
   if(!f)return;
-  if(m.kind==="telegraph"){
-    f.aimLine={...m,at:g.time};
-    if(f.isPlayer)sfx.brush(.12,600,2400,.08);
-    return;
-  }
-  if(m.kind==="interrupt")f.aimLine=null;
   if(!f.isPlayer)return;
   const chain=combat.profiles[m.look]?.chain;
   const trigger=m.look==="ember"?"Q":chain?.[1]==="s"?"M2":chain?.[1]?.toUpperCase();
   const cues={
     prime:["◆  "+trigger,"#f9d79c"],finish:[m.look==="ember"?"METEOR +5":chain?.[3],"#ffd275"],
-    interrupt:["INTERRUPTED","#ffad86"],evade:["PERFECT DODGE","#71fff2"],
-    bank:["BANK  +"+m.gold,"#ffdf89"]
+    interrupt:["INTERRUPTED","#ffad86"],evade:["PERFECT DODGE","#71fff2"]
   };
   const [text,color]=cues[m.kind];
-  const local=m.kind==="bank"||m.kind==="evade"||m.kind==="interrupt";
+  const local=m.kind==="evade"||m.kind==="interrupt";
   const x=local?f.x:m.x,y=local?f.y:m.y;
   g.floaters.push({x,y:y-72,vy:-32,text,life:.87,max:.87,color,size:16});
   if(m.kind==="prime")return;
-  if(m.kind==="bank")sfx.feedback("gold");
-  else if(m.kind==="finish")sfx.feedback("critical");
+  if(m.kind==="finish")sfx.feedback("critical");
   else if(m.kind==="evade")sfx.chime([790,1185]);
   else sfx.thump(175,80,.11,.08);
   if(!g.calm)g.spark(x,y,color,9);
@@ -348,7 +341,7 @@ function combatCue(g,f,m){
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
-  if(["telegraph","prime","finish","interrupt","evade","bank"].includes(m.kind))return combatCue(g,f,m);
+  if(["prime","finish","interrupt","evade"].includes(m.kind))return combatCue(g,f,m);
   if(m.kind?.startsWith("veil")){
     if(f?.isPlayer)rogueSound(f,m);
     return veilEvent(g,f,m);
@@ -364,6 +357,10 @@ export function heroEvent(g,m){
       arcs.push({...m,color:k?.color||"#65ffee",at:g.time,revision:g.port.revision});
       if(arcs.length>12)arcs.shift();
     }
+    return;
+  }
+  if(m.kind==="plunder"){
+    if(f&&g.port?.revision===m.voyage)plunder(g,f,m);
     return;
   }
   if(m.kind==="bounty"){

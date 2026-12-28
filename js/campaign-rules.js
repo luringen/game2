@@ -3,15 +3,13 @@
 export const campaign = {
   "levels": [0,170,356,558,776,1010,1260,1526,1808,2106,2420,2750,3096,3458,3836],
   "damagePerLevel": 0.009,
-  "respawns":{"small":90,"elite":110,"boss":130},
+  "packRespawn":120,
   "recovery":{"combat":4,"pvpScale":0.2,"window":2,"budget":0.22,"pvpBudget":0.04},
   "economy":{"lost":0.45,"away":1.2,"huntXP":100,"comeback":0.11,"cap":0.44,"repeat":35},
-  "leaders":{"elite":{"hp":110,"damage":10,"gold":11,"xp":25,"heal":0.09,"respawn":120},
-             "boss":{"hp":220,"damage":12,"gold":24,"xp":52,"heal":0.14,"respawn":150}},
   "spawnShield":1.6,
-  "satchel": {"fullGold":1000, "moveFactor":0.8},
+  "satchel": {"fullGold":1000},
   "rift": {
-    "goal":10000, "gate":20, "respawn":3, "killGold":140, "mobGoldScale":8,
+    "goal":10000, "bankRate":250, "bankDelay":2, "gate":20, "respawn":3, "killGold":140, "mobGoldScale":8,
     "huntWarning":30, "huntInterval":600, "huntRadius":169, "huntHold":8, "huntGold":1000,
     "awakening":300, "dusk":3, "lift":2.2, "extract":0.65, "linger":3,
     "fade":1, "rise":1, "speech":2.65,

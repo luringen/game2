@@ -61,9 +61,9 @@ export function rogueRig(anchors,{parents,clips}){
     const cue=f.veilCast,age=t-(cue?.at??-10),slot=cue?.slot;
     let power=0,flight=0,dissolve=f.fade||0;
     if(cue&&age>=0&&age<1){
-      const rel=age-cue.wind,progress=saturate(age/cue.wind);
+      const rel=age-cue.wind,progress=cue.wind?saturate(age/cue.wind):1;
       const release=slot==="r"?rel-cue.travel:rel;
-      const weight=ease(age/Math.min(.075,cue.wind))*(1-ease(release/(slot==="a"?.155:.255)));
+      const weight=(cue.wind?ease(age/Math.min(.075,cue.wind)):1)*(1-ease(release/(slot==="a"?.155:.255)));
       power=weight*(.4+.6*progress);
       if(slot==="a"||slot==="s"||slot==="e"){
         const heavy=slot==="s";

@@ -216,7 +216,7 @@ export function abilities(h){
       fill:0,desc:"Unlock at Lv "+combat.shiftLevel+" · "+move[1]});
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
-  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Recharge in "+combat.tempo.dodge+"s.",rank:1,max:state?.dashMax??combat.tempo.dodge,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||combat.tempo.dodge):0)});
+  Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Recharge in "+combat.tempo.dodge+"s.",rank:1,max:state?.dashMax??combat.tempo.dodge});
   if(combat.kits[f.look.key]&&!scope){
     for(const [i,slot] of slots.entries()){
       detail(list[i],f.look.key,slot,f);
@@ -256,7 +256,7 @@ export function skillArt(c,a,i,x,y,hero,col){
   if(paintedSkill(c,hero,i,x-36,y-36,72))return;
   if(hero==="rogue"&&!a.locked)col=i===1||i===4?"#51f8df":"#b58aff";
   if(hero==="wick"&&!a.locked)col=kits.wick.color;
-  if(hero==="jarl"&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
+  if((hero==="jarl"||a.id==="dash")&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
   const key=a.icon||a.id;
   const stamp=key+col;
   let art=medallions.get(stamp);
@@ -344,7 +344,7 @@ function skillTile(c,a,i,x,y,hero,color){
     cutCorners(c,-48,-48,96,96,8);
     c.strokeStyle=a.flash?"#fff1a7":mint;c.lineWidth=3;c.stroke();
   }
-  const w=a.key==="SHIFT"?78:66;
+  const w=a.key.length>=5?78:66;
   plaque(c,-w/2,42,w,26,10);
   label(c,a.key,0,56,19,a.locked||waiting?"#b2b9bc":lit?mint:"#fff9ee",w-10);
   c.restore();
@@ -415,23 +415,23 @@ function bar(c,h,w,height){
   // The touchscreen keeps its own tappable skill buttons.
   if(h.touch)return;
   const base=Math.min(1.16,w/(w<650?735:900),height/865);
-  const barScale=Math.min(.75*(h.abilityScale??1),w/(528*base));
+  const barScale=Math.min(.75*(h.abilityScale??1),w/(640*base));
   const scale=base*barScale,bottom=height-28*scale;
   c.save();c.translate(w/2,bottom);c.scale(scale,scale);
   const y=-61;
-  const fade=c.createLinearGradient(-262,0,262,0);
+  const fade=c.createLinearGradient(-318,0,318,0);
   for(const [at,col] of [[0,"#00000000"],[.11,"#020708d6"],[.89,"#020708d6"],[1,"#00000000"]])fade.addColorStop(at,col);
-  c.fillStyle=fade;c.fillRect(-262,y-45,524,113);
+  c.fillStyle=fade;c.fillRect(-318,y-45,636,113);
   for(const d of [-1,1]){
-    c.save();c.translate(d*234,y+12);c.scale(d,1);
+    c.save();c.translate(d*290,y+12);c.scale(d,1);
     c.beginPath();c.moveTo(0,-29);c.quadraticCurveTo(10,-8,28,0);
     c.quadraticCurveTo(10,8,0,29);c.lineTo(15,0);c.closePath();
     c.strokeStyle="#af905c";c.lineWidth=1.2;c.fillStyle="#060b0f";c.fill();c.stroke();c.restore();
   }
   let hover;
   const list=abilities(h);
-  for(const [column,i] of [0,1,2,4].entries()){
-    const a=list[i+1],x=(column-1.5)*112;
+  for(const [column,i] of [0,1,2,4,5].entries()){
+    const a=list[i+1],x=(column-2)*112;
     skillTile(c,a,i,x,y,hero,k.color);
     if(Math.abs((h.crosshair?.x-w/2)/scale-x)<49&&Math.abs((h.crosshair.y-bottom)/scale-y-9)<59)hover=a;
   }

@@ -31,7 +31,7 @@ function pool(path,x,y,a,b,angle=0){
 export const tideLine=390;
 export const palmCamps=new Set(["bilge-rats","salt-dogs"]);
 export const sandCamps=new Set(["violet-mutiny","red-knives"]);
-export const grassCamps=new Set(["black-sails","admiral-keel","blue-marauders"]);
+export const grassCamps=new Set(["black-sails","emerald-guard","blue-marauders"]);
 
 export function terrainPlan({center:[cx,cy],bases,camps,runes,footings}){
   const road=new Path2D(),flags=new Path2D(),moss=new Path2D(),roots=new Path2D();

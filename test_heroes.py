@@ -1202,8 +1202,6 @@ class Deathmatch(TestCase):
             self.assertEqual(emit.call_args.kwargs["pellets"],1)
         self.assertAlmostEqual(p["cd"]["a"],self.now+.65)
         self.sim.cast(p,"s",.1)
-        self.sim.now+=.21
-        self.sim.release(p)
         self.assertEqual([s["slot"] for s in self.sim.shots],["a","r"])
         self.assertEqual(self.sim.shots[-1]["damage"],25)
         self.assertAlmostEqual(heroes.public(p,self.now+.35)["pistolAge"],.35)
@@ -2144,10 +2142,13 @@ class Deathmatch(TestCase):
             p=self.wick
             p.update(look=key)
             heroes.reset(p)
-            self.sim.cast(p,"s",0)
-            self.sim.now+=.23
-            self.sim.release(p)
-            if key=="rogue":heroes.rogue.tick(self.sim,p,heroes.cap,heroes.disoriented)
+            count=len(self.sim.shots)
+            self.sim.request_cast(p,"s",.46,200,.46)
+            self.assertEqual(len(self.sim.shots),count+1)
+            self.assertAlmostEqual(self.sim.shots[-1]["a"],.46)
+            self.assertAlmostEqual(p["cd"]["s"],self.sim.now+2)
+            self.sim.request_cast(p,"s",0,200,0)
+            self.assertEqual(len(self.sim.shots),count+1)
             shot=self.sim.shots[-1]
             self.assertGreater(shot["speed"],heroes.BASIC_SPEED)
             self.assertGreater(shot["damage"],heroes.spec(p,"a")[0])
@@ -2300,9 +2301,6 @@ class Deathmatch(TestCase):
 
     def test_weapon_switch_cannot_skip_reload(self):
         for slot in ("a","2","a","s","s"):self.sim.cast(self.wick,slot,0)
-        self.assertIn("windup",self.wick)
-        self.sim.now+=.21
-        self.sim.release(self.wick)
         self.assertEqual([b["slot"] for b in self.sim.shots],["a","r"])
         self.assertEqual(self.wick["weapon"],1)
 
@@ -2481,6 +2479,5 @@ class Deathmatch(TestCase):
                     self.assertGreater(p["cd"][slot],self.now)
                     self.now+=.5
                     self.sim.now=self.now
-                    self.sim.release(p)
         with patch.dict(server.rooms,{"test":self.room}):
             asyncio.run(play())

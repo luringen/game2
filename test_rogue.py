@@ -52,14 +52,18 @@ class Shadowstep(TestCase):
         self.assertFalse(p.get("veil_action"))
         self.assertFalse(self.sim.shots)
 
+    def test_secondary_fires_immediately_while_holding_primary(self):
+        self.sim.cast(self.p,"a",0)
+        self.sim.cast(self.p,"s",.6)
+        self.assertEqual([b["slot"] for b in self.sim.shots],["shadebolt","phantom"])
+        self.assertEqual(self.sim.shots[-1]["a"],.6)
+        self.assertNotIn("veil_action",self.p)
+
     def test_double_converges_on_aim_and_recasts(self):
         p=self.p
         self.sim.cast(p,"e",0)
         p["x"]=1500
         self.sim.cast(p,"s",pi)
-        self.advance(.17)
-        self.assertFalse(self.sim.shots)
-        self.advance(.02)
         self.assertEqual(len(self.sim.shots),2)
         main,echo=self.sim.shots
         self.assertAlmostEqual(main["a"],pi)
@@ -74,14 +78,13 @@ class Shadowstep(TestCase):
         self.sim.cast(p,"e",0)
         self.assertNotIn("double",p)
 
-    def test_double_does_not_snap_to_nearest_enemy_on_windup_or_release(self):
+    def test_double_does_not_snap_to_nearest_enemy_on_release(self):
         p=self.p
         self.sim.cast(p,"e",0)
         p["y"]+=200
         self.sim.cast(p,"s",0,200)
-        self.assertAlmostEqual(p["veil_action"]["cue"]["echo"],pi/4)
+        self.assertAlmostEqual(self.sim.shots[1]["a"],pi/4)
         self.target["y"]-=50
-        self.advance(.23)
         self.assertEqual(len(self.sim.shots),2)
         main,echo=self.sim.shots
         self.assertEqual(main["a"],0)
@@ -97,8 +100,6 @@ class Shadowstep(TestCase):
         self.enterContext(patch.dict(server.rooms,{"test":self.room}))
         packet=json.dumps(dict(t="cast",slot="s",a=0,d=200,aimX=1300,aimY=1420))
         asyncio.run(server.handle_message(dict(room="test",id=p["id"]),None,None,packet))
-        self.assertAlmostEqual(p["veil_action"]["cue"]["echo"],pi/4)
-        self.advance(.23)
         self.assertAlmostEqual(self.sim.shots[1]["a"],pi/4)
 
     def test_double_expires_and_cannot_cross_rounds(self):
@@ -163,14 +164,14 @@ class Shadowstep(TestCase):
         asyncio.run(server.on_state(self.room,self.p,dict(x=1180,y=1220,veilStep=1)))
         self.assertEqual(self.p["x"],1180)
 
-    def test_flash_interrupts_charge_without_a_delayed_projectile(self):
+    def test_flash_does_not_cancel_an_inflight_secondary(self):
         self.sim.cast(self.p,"s",0)
         self.advance(.1)
         self.sim.cast(self.p,"move",pi)
         self.advance(.3)
         self.assertAlmostEqual(self.p["x"],880)
         self.assertFalse(self.sim.shots)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target))
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-30)
 
     def test_allies_and_obstructed_enemies_are_not_candidates(self):
         self.p["team"]=self.target["team"]="port"
@@ -179,15 +180,20 @@ class Shadowstep(TestCase):
             self.sim.cast(self.p,"r",0,240)
             self.assertNotIn("veil_action",self.p)
         self.sim.cast(self.p,"s",pi)
-        self.assertAlmostEqual(self.p["veil_action"]["cue"]["echo"],pi)
+        self.assertAlmostEqual(self.sim.shots[1]["a"],pi)
         self.advance(.5)
         self.assertEqual(self.target["hp"],heroes.cap(self.target))
         self.assertEqual(self.other["hp"],heroes.cap(self.other))
 
-    def test_interrupt_prevents_release(self):
+    def test_stun_blocks_new_secondary_without_recalling_previous_shot(self):
+        self.p["stun_end"]=self.now+.1
         self.sim.cast(self.p,"s",0)
+        self.assertFalse(self.sim.shots)
+        self.advance(.2)
+        self.sim.cast(self.p,"s",0)
+        self.assertEqual(len(self.sim.shots),1)
         self.p["stun_end"]=self.now+.5
         self.advance(.4)
         self.assertFalse(self.sim.shots)
         self.assertNotIn("veil_action",self.p)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target))
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-30)

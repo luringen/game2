@@ -288,9 +288,13 @@ function vaultFrame(g,base){
   const owner=g.port.ships.find(a=>a.port===base.index);
   const total=owner&&g.fighters.find(f=>f.id===owner.id)?.objective;
   if(total==null)return 0;
-  if(base.owner===owner.id&&total>base.stored)base.deposit=g.time;
+  if(base.owner===owner.id&&total>base.stored){
+    if(g.time-(base.lastCoin??-Infinity)>.35)base.deposit=g.time;
+    base.lastCoin=g.time;
+  }
   base.stored=total;base.owner=owner.id;
-  const age=g.time-(base.deposit??-Infinity);
+  // Hold the open frame while the stream arrives, then close the lid once.
+  const age=Math.min(g.time-(base.deposit??-Infinity),1.3+Math.max(0,g.time-(base.lastCoin??-Infinity)-.44));
   if(age<0||age>=1.3+29/30)return 0;
   if(age<1.3)return Math.round(age*10);
   return 14+Math.round((age-1.3)*9*30/29);

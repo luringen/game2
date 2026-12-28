@@ -7,10 +7,10 @@ Välj Campaign i lobbyn. Som standard fylls lediga platser med botar så att ni 
 - Laddskärmen visar de fyra hörnbaserna. Servern inväntar varje klients bekräftelse på att laddningen är klar. Om laddningen tar mer än 120 sekunder avbryts starten.
 - Under de första 20 sekunderna kan du röra dig i basen. Matchklockan högst upp i mitten börjar gå när spjuten sänks. Den visar aktiv tid på ön och står stilla under demonfasen.
 - Alla börjar på nivå 1 med M1 och M2. På nivå 2 får du Q, på nivå 3 E, på nivå 4 Shift och på nivå 5 R. Space är tillgänglig från start och har tio sekunders nedkylning.
-- Säkra **10 000 guld** före de andra. Klicka på din egen kista eller tryck **F** i närheten. En diamant är värd 25 guld. Håll **M** för att se kartan.
-- Besegra monster och andra pirater. Ett monster på någon annans mark ger 20 procent extra guld. Du får 140 guld för att besegra en annan spelare på ön, med 35 sekunders spärr för samma motståndare.
-- Vid död tappar du ädelstenarna och 45 procent av guldet i ryggsäcken. Du återuppstår i basen efter tre sekunder. Pengar på banken är säkra. Klicka på tappade skatter i närheten för att ta dem.
-- Ryggsäcken når sin största storlek vid 1 000 guld. Över den gränsen rör du dig 20 procent långsammare.
+- Säkra **10 000 guld** före de andra. När du står nära din egen kista töms ryggsäcken automatiskt med **250 guld per sekund**. En diamant är värd 25 guld. Om du går därifrån stannar insättningen. En träff pausar den i två sekunder från senaste träffen. Det som redan hunnit in i kistan är säkert.
+- Ön har **24 grupper** med två närstridsmonster och två skyttar i varje. När det fjärde monstret dör startar en gemensam nedräkning på **2 minuter**. Den visas på platsen och på kartan när du håller **M**. Tiden står stilla under demonfasen. Monster på någon annans mark ger 20 procent extra guld.
+- Den som sätter sista träffen på en annan spelare får allt obankat guld från dennes ryggsäck. Bonusen på 140 guld har 35 sekunders spärr mot samma motståndare. Du tappar ädelstenarna när du dör. Dör du utan att en annan spelare får sista träffen tappar du även 45 procent av det obankade guldet på marken. Klicka på tappade skatter i närheten för att ta dem.
+- Du återuppstår i basen efter tre sekunder. Ryggsäcken når sin största storlek vid 1 000 guld. Mängden guld påverkar inte farten.
 - Vid **09:30** syns och hörs en varning. Vid **10:00** dyker kistan upp i mitten. Stanna i cirkeln i åtta sekunder i sträck. Den första som lyckas får 1 000 guld i ryggsäcken. En ny kista dyker upp tio spelminuter efter att föregående öppnats.
 
 ## The Demon’s Trial

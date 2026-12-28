@@ -7,7 +7,7 @@ import combat
 KIT = {slot:combat.stats("rogue",slot) for slot in combat.GATES}
 KIT["move"]=(0,skill("rogue","move")[2],220)
 # Time until release, travel duration. Shots allow normal movement while casting.
-TIMING = {"a":(combat.RULES["boltWind"],0), "s":(combat.RULES["phantomWind"],0), "q":(.09,.46), "r":(.19,.235)}
+TIMING = {"a":(combat.RULES["boltWind"],0), "s":(0,0), "q":(.09,.46), "r":(.19,.235)}
 CLONE_LIFE = 8
 
 
@@ -71,7 +71,9 @@ def blink(sim,p,slot,dest,a):
 
 def cast(sim,p,slot,a,d):
     now=sim.now
-    if (slot not in KIT or (p.get("veil_action") and slot!="move") or p.get("caught") or p.get("dodge")
+    action=p.get("veil_action")
+    interrupt_bolt=slot=="s" and action and action["cue"]["slot"]=="a"
+    if (slot not in KIT or (action and slot!="move" and not interrupt_bolt) or p.get("caught") or p.get("dodge")
             or now<p.get("stun_end",0) or p.get("pull")):return
     damage,cd,reach=KIT[slot] if slot=="move" else combat.spec(p,slot)
     origin=xy(p)
@@ -117,13 +119,19 @@ def cast(sim,p,slot,a,d):
             cue["focus"]=xy(target)
             cue["focusId"]=target["id"]
         if slot=="s" and (clone:=p.get("double")):
-            # Both origins converge at the cast point. Never retarget during windup.
+            # Both origins converge at the cast point.
             aim=point(origin,a,max(0,min(11000,d)))
             clone["a"]=angle(xy(clone),aim) if dist(xy(clone),aim)>.001 else a
             cue["echo"]=clone["a"]
-        p["veil_action"]=dict(start=now,end=now+wait+travel,cue=cue,
-                              target=target["id"] if target else None)
+        if interrupt_bolt:
+            # Finish the committed primary without delaying the right click.
+            fire(sim,p,action["cue"],0)
+            p.pop("veil_action",None)
+        if slot!="s":
+            p["veil_action"]=dict(start=now,end=now+wait+travel,cue=cue,
+                                  target=target["id"] if target else None)
         sim.emit("veilCast",id=p["id"],**cue)
+        if slot=="s":fire(sim,p,cue,0)
     if not sim.practice and slot!="move":p["safe"]=0
     p["hidden"]=0
     if slot=="a":p["cd"][slot]=now+cd
@@ -142,7 +150,8 @@ def fire(sim,p,cue,elapsed):
         bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
                             round(damage*combat.RULES["echoPower"]) if echo else damage,length,*combat.SHOTS["phantom" if heavy else "bolt"])
         if echo:bolt["secondary"]=combat.RULES["echoPower"]
-        bolt.update(x=source["x"],y=source["y"],first_dt=max(0,elapsed))
+        bolt.update(x=source["x"],y=source["y"])
+        if elapsed>0:bolt["first_dt"]=elapsed
         sim.emit("veilFire",id=p["id"],shot=bolt["id"],slot=cue["slot"],echo=echo,
                  x=bolt["x"],y=bolt["y"],a=a)
 

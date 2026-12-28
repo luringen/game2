@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import atan2, hypot, dist, sin, cos
+from math import atan2, hypot, dist, sin, cos, ceil
 from random import uniform, shuffle, random
 import heroes
 import json
@@ -86,16 +86,13 @@ def barrier(x,y,w,h,kind=None):
     if kind=="cliff":CLIFFS.append(box)
     return box
 
-# A post holds a mixed pair or a front line of two with two gunners behind.
-# Each quadrant has four squads and four pairs, including half the arena flank.
+# Each quadrant has six independent parties of two melee and two ranged.
 ECONOMY=heroes.CAMPAIGN["economy"]
 RECOVERY=heroes.CAMPAIGN["recovery"]
-LEADERS=heroes.CAMPAIGN["leaders"]
 
 def crew_stats(v):
-    base=heroes.CAMPAIGN["roles"][v["npc"]]
-    if not v.get("tier"):return base
-    return {**base,**LEADERS[v["tier"]], "attack":"salvo" if v["tier"]=="boss" else "cutlass"}
+    return heroes.CAMPAIGN["roles"][v["npc"]]
+
 
 def recovery(p,stats,now):
     if not p["alive"] or p["hp"]<=0:return 0
@@ -119,15 +116,11 @@ def inhabitants():
             for _ in range(group["count"]):
                 role=c["mechanics"][lane]
                 x,y=c["spawns"][lane]
-                # Promote the front melee at each elite post and one
-                # gunner per boss camp. Keep the existing 96 berths.
-                tier=("elite" if c["kind"]=="elite" and lane in (0,4)
-                      else "boss" if c["kind"]=="boss" and lane==1 else None)
-                stats=LEADERS.get(tier,heroes.CAMPAIGN["roles"][role])
+                stats=heroes.CAMPAIGN["roles"][role]
                 hp=stats["hp"]
                 yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
                            guard=group["center"],rest_angle=group["facing"],
-                           tier=tier,respawn=stats.get("respawn",c["respawn"]),
+                           tier=None,respawn=c["respawn"],
                            base=hp,hp=hp,cap=hp,a=group["facing"],wind=0,brine=0,next=0,phase=index+lane*2,
                            state="idle",spawn=0)
                 lane+=1
@@ -173,17 +166,15 @@ def camp(i,name,kind,center,sx,sy):
         post(512,258 if north else 233,True,[(-7,-12),(17,-12),(-17,10),(7,10)])
         post(514,181 if north else 156,True,[(-17,-12),(7,-12),(-7,10),(17,10)])
     else:
-        # Three pairs along the long wall, the inner rock and the side wall.
-        post(275,331 if north else 316,False,[(-12,-1),(12,1)])
-        post(173 if north else 199,315 if north else 291,True,[(12,3),(-12,-3)],outward=True)
-        post(325 if north else 310,274 if north else 257,True,[(-12,-1),(12,1)])
-        # Opposite quadrants share a single file of four beside the arena.
-        post(256,22,True,[(11,0),(-11,0)],outward=True)
+        # One formation in the inner clearing and one beside the arena.
+        # The latter faces away from the wall, shielding its gunners.
+        post(268,316 if north else 300,False,[(-16,-10),(8,-10),(-8,10),(16,10)])
+        post(273,40,True,[(-8,10),(16,10),(-16,-10),(8,-10)],outward=True)
     CAMPS.append(dict(id=name.lower().replace(" ","-"),name=name,kind=kind,biome=i,
         center=at(0,0),size=point(h,w) if side else point(w,h),boundary=corners,spawns=spawns,
         difficulty={"small":1,"elite":3,"boss":5}[kind],
         aggro=365 if kind!="boss" else 380,leash=440 if kind!="boss" else 480,
-        reset=520 if kind!="boss" else 570,respawn=heroes.CAMPAIGN["respawns"][kind],loot=["xp","coins"],mechanics=roles,
+        reset=520 if kind!="boss" else 570,respawn=heroes.CAMPAIGN["packRespawn"],loot=["xp","coins"],mechanics=roles,
         groups=groups))
 
 def quadrant(i,side,approach,names):
@@ -265,10 +256,10 @@ def quadrant(i,side,approach,names):
     if side==1:road((0,508),(0,384),(0,235),(0,156),(0,0))
 
 for i,entry in enumerate([
-        ("Violet Watch","#cd8aff","Violet Mutiny","Black Sails","Admiral Vane"),
-        ("Emerald Watch","#4de6a1","Bilge Rats","Green Corsairs","Admiral Keel"),
-        ("Crimson Watch","#ff6353","Red Knives","Blood Tide","Admiral Ash"),
-        ("Sapphire Watch","#4fbfff","Salt Dogs","Blue Marauders","Admiral Storm")]):
+        ("Violet Watch","#cd8aff","Violet Mutiny","Black Sails","Violet Guard"),
+        ("Emerald Watch","#4de6a1","Bilge Rats","Green Corsairs","Emerald Guard"),
+        ("Crimson Watch","#ff6353","Red Knives","Blood Tide","Crimson Guard"),
+        ("Sapphire Watch","#4fbfff","Salt Dogs","Blue Marauders","Sapphire Guard")]):
     quadrant(i,-1 if i in (0,3) else 1,-1 if i<2 else 1,entry)
 
 def prepare(poly):
@@ -364,7 +355,6 @@ def layout(standalone=False):
                 dict(collision=[None,trial_nav.data],rules=dict(muster=MUSTER,respawn=RESPAWN))]
     return [FLOOR,WALLS,SIZE,PORTS,CENTER,HEIGHT,[],dict(scale=SCALE,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
-            leaders={u["id"]:u["tier"] for u in inhabitants() if u["tier"]},
             camps=CAMPS,bases=BASES,routes=ROUTES,runes=RUNES,cover=COVER,cliffs=CLIFFS,
             arenaCover=ARENA_COVER,collision=[nav.data,trial_nav.data],gates=GATES,portalZones=PORTAL_ZONES,
             links=LINKS,portalReach=PORTAL_REACH,objective=CENTER,
@@ -380,6 +370,8 @@ class Harbor:
         self.frozen_at=None
         self.saved={}
         self.hunt={}
+        self.banking={}
+        self.pack_timers={}
         self.hunt_start=None
         self.hunt_serial=0
         self.taken=None
@@ -399,7 +391,7 @@ class Harbor:
         for i,p in enumerate(self.players.values()):
             x,y=(MUSTER if self.standalone else PORTS)[i]
             p.update(port=i,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
-                     lobby_look=p["look"],respawn_at=0)
+                     lobby_look=p["look"],respawn_at=0,bank_after=0)
 
     @property
     def players(self):
@@ -414,6 +406,7 @@ class Harbor:
         return self.phase not in OPEN_PHASES or self.finished
 
     def set_phase(self,phase,now,duration):
+        if phase!="islands":self.banking.clear()
         self.phase=phase
         self.until=now+duration
         self.duration=duration
@@ -471,6 +464,17 @@ class Harbor:
         self.loot[self.serial]=(self.boarded,now+LOOT_LIFETIME,
                                 [self.serial,round(x),round(y),gold,gems])
 
+    def crew_fallen(self,v,now):
+        # The guard point identifies one pack, even if it is chasing away
+        # from home. No individual respawn while any pack member is alive.
+        guard=v["guard"]
+        v["return_at"]=float("inf")
+        pack=[u for u in self.room["battle"].units if u["guard"]==guard]
+        if any(u["hp"] for u in pack):return
+        until=now+v["respawn"]
+        self.pack_timers[guard]=until
+        for u in pack:u["return_at"]=until
+
     def reward(self,p,v,now):
         # A life can be settled only once, including simultaneous AoE hits.
         if v.get("paid")==v["spawn"]:return
@@ -493,14 +497,57 @@ class Harbor:
                                  bonus="speed" if speed else "",heal=heal,tier=v.get("tier"),
                                  xp=xp,target=v["id"],spawn=v["spawn"])
 
-    def fallen(self,p,now):
-        gold,gems=round(p["wallet"]*ECONOMY["lost"]),p["gems"]
+    def fallen(self,p,now,killer=None):
         if self.boarded:return
-        self.hunt.pop(p["id"],None)
-        p["wallet"]-=gold
-        p["gems"]-=gems
-        self.drop(p["x"],p["y"],now,gold,gems)
-        p.update(quick_until=0,respawn_at=now+RESPAWN)
+        pid=p["id"]
+        self.banking.pop(pid,None)
+        self.hunt.pop(pid,None)
+        gold=round(p["wallet"]*ECONOMY["lost"])
+        if killer and killer is not p and self.players.get(killer["id"]) is killer and not killer.get("npc"):
+            # Only the last hit loots the bag. Repeat protection applies to
+            # newly minted kill gold, never to the victim's existing coins.
+            prey=killer["prey"]
+            bonus=RULES["killGold"] if now>=prey.get(pid,0) else 0
+            prey[pid]=now+ECONOMY["repeat"]
+            take=p["wallet"]+bonus
+            killer["wallet"]+=take
+            gold=0
+            p["wallet"]=0
+            if take:
+                self.room["battle"].emit("plunder",id=killer["id"],target=pid,gold=take,
+                                         x=p["x"],y=p["y"],voyage=self.revision)
+        self.drop(p["x"],p["y"],now,gold,p["gems"])
+        p.update(wallet=p["wallet"]-gold,gems=0,quick_until=0,respawn_at=now+RESPAWN)
+
+    def interrupt_bank(self,p,now):
+        if self.phase=="islands":
+            self.banking.pop(p["id"],None)
+            p["bank_after"]=now+RULES["bankDelay"]
+
+    def settle_banks(self,now):
+        # Use the match clock, not the number of frames or interaction packets.
+        # Whole gems consume the same budget as their gold equivalent.
+        for pid,p in self.players.items():
+            ready=max(p.get("bank_after",0),p.get("stun_end",0),p.get("root",0))
+            if (not p["alive"] or not (p["wallet"] or p["gems"]) or now<ready
+                    or dist((p["x"],p["y"]),BASES[p["port"]]["chest"])>BANK_REACH):
+                self.banking.pop(pid,None)
+                continue
+            start,paid=self.banking.get(pid,(now,0))
+            budget=max(0,int((now-start)*RULES["bankRate"]+1e-6)-paid)
+            coins=min(p["wallet"],budget)
+            gems=min(p["gems"],(budget-coins)//GEM_VALUE)
+            amount=coins+gems*GEM_VALUE
+            p["wallet"]-=coins
+            p["gems"]-=gems
+            p["objective"]+=amount
+            if p["objective"]>=GOAL:
+                self.finished=True
+                self.winner=pid
+                self.set_phase("victory",now,4)
+                return
+            if not (p["wallet"] or p["gems"]):del self.banking[pid]
+            else:self.banking[pid]=(start,paid+amount)
 
     def cross_portal(self,p,now,previous=None):
         if self.phase!="islands" or self.finished or not p["alive"]:return
@@ -544,18 +591,7 @@ class Harbor:
             # A click sent before an automatic crossing belongs to the old shore.
             if "life" not in msg or msg["life"]==p.get("life",0):self.cross_portal(p,now)
             return
-        if action=="bank" and self.phase=="islands":
-            cx,cy=BASES[p["port"]]["chest"]
-            if dist(pos,(cx,cy))>BANK_REACH:return
-            deposit=p["wallet"]+p["gems"]*GEM_VALUE
-            if deposit:self.room["battle"].emit("bank",id=p["id"],gold=deposit)
-            p["objective"]+=deposit
-            p["wallet"]=p["gems"]=0
-            if p["objective"]>=GOAL:
-                self.finished=True
-                self.winner=p["id"]
-                self.set_phase("victory",now,4)
-        elif action=="pickup":
+        if action=="pickup":
             n=msg.get("item")
             if type(n)!=int or n not in self.loot:return
             deck,end,(_,x,y,gold,gems)=self.loot[n]
@@ -576,7 +612,9 @@ class Harbor:
         if not self.boarded:
             for n,(_,_,(_,x,y,_,_)) in list(self.loot.items()):
                 if dist(here,(x,y))<=REACH:interact("pickup",item=n)
-            if bot["wallet"]:interact("bank")
+            if bot["id"] in self.banking:
+                bot.update(path=[],hold=True,target=None)
+                return
         units=[q for q in self.room["battle"].units if q["hp"]>0] if not self.boarded else []
         target=min(rivals or (enemies if self.boarded else units),key=distance,default=None)
         heading_home=not self.boarded and bot["wallet"]>=heroes.CAMPAIGN["satchel"]["fullGold"]
@@ -599,15 +637,17 @@ class Harbor:
             goal=(target["x"],target["y"])
         else:goal=(cx,cy) if self.boarded else CENTER
         bot["target"]=target if target and distance(target)<640 and self.nav.clear(here,(target["x"],target["y"])) else None
-        # React only to a visible windup on a normal AI decision tick. A bot
-        # can miss the cue or be baited into spending its real Space cooldown.
-        if (bot["target"] and not target.get("npc") and (cue:=target.get("windup"))
-                and not bot.get("windup") and not heroes.stationary(bot,now)):
-            dx,dy=here[0]-target["x"],here[1]-target["y"]
-            along=cos(cue["a"])*dx+sin(cue["a"])*dy
-            across=cos(cue["a"])*dy-sin(cue["a"])*dx
-            if 0<along<cue["length"] and abs(across)<48:
-                self.room["battle"].cast(bot,"dash",0)
+        # M2 has no windup. A bot can dodge a visible incoming shot only
+        # on its normal decision tick and spends its real Space cooldown.
+        if bot["target"] and not target.get("npc") and not heroes.stationary(bot,now):
+            for shot in self.room["battle"].shots:
+                if shot["p"] is not target or shot["slot"] not in ("r","shockwave","phantom"):continue
+                dx,dy=here[0]-shot["x"],here[1]-shot["y"]
+                along=cos(shot["a"])*dx+sin(shot["a"])*dy
+                across=cos(shot["a"])*dy-sin(shot["a"])*dx
+                if 0<along<shot["left"] and abs(across)<48:
+                    self.room["battle"].cast(bot,"dash",0)
+                    break
         if goal==CENTER and dist(here,goal)<90:
             bot.update(path=[],hold=True)
             return
@@ -716,7 +756,7 @@ class Harbor:
         # A late arrival needs a real island body as well as a Trial body.
         occupied={q["port"] for q in self.players.values() if q is not p}
         i=next(i for i in range(len(PORTS)) if i not in occupied)
-        p.update(port=i,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0)
+        p.update(port=i,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
         self.move(p,PORTS[i])
         heroes.reset(p)
         if self.frozen_at is not None:
@@ -732,7 +772,7 @@ class Harbor:
                 self.tie[p["id"]]=max(self.tie.values(),default=-1)+1
 
     def remove_bot(self,pid):
-        for group in (self.saved,self.ashore,self.hunt,getattr(self,"drift",{}),getattr(self,"tie",{})):
+        for group in (self.saved,self.ashore,self.hunt,self.banking,getattr(self,"drift",{}),getattr(self,"tie",{})):
             group.pop(pid,None)
         if pid in getattr(self,"contenders",()):self.contenders.remove(pid)
         if self.champion==pid:self.champion=None
@@ -807,6 +847,8 @@ class Harbor:
         if self.finished:return
         if self.phase=="gate" and real>=self.until:self.start_forest(self.until)
         if self.phase=="islands":
+            self.settle_banks(self.clock(real if self.tried else min(real,self.until)))
+            if self.finished:return
             if not self.tried and real>=self.until:
                 self.lift(self.until)
                 return
@@ -869,8 +911,11 @@ class Harbor:
                     hunt=round(now-self.hunt_start,2) if hunting else None,
                     claimAge=round(now-self.taken[1],2) if self.taken else 0,
                     taken=self.taken[0] if self.phase=="islands" and self.taken and now-self.taken[1]<3 else None,
+                    camps=[[x,y,ceil(end-now)] for (x,y),end in self.pack_timers.items()
+                           if self.phase=="islands" and end>now],
                     drops=[[*v,round(now+LOOT_LIFETIME-end,3)] for deck,end,v in self.loot.values() if not self.boarded and end>now],
                     ships=[dict(id=pid,port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
+                                banking=pid in self.banking,bankWait=round(max(0,p.get("bank_after",0)-now),2),
                                 progress=round((now-self.hunt[pid])/RULES["huntHold"],3) if hunting and pid in self.hunt else 0,
                                 alive=p["alive"],bot=p.get("bot",False),portalLife=p.get("portal_life"))
                            for pid,p in self.players.items()])

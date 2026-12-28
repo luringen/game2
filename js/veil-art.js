@@ -26,7 +26,7 @@ export function prepareVeil(g,view,positionShot){
   function wind(f){
     const cue=f.veilCast;
     if(!cue||!visible(view,f.x,f.y))return;
-    const age=g.time-cue.at,u=age/cue.wind;
+    const age=g.time-cue.at,u=cue.wind?age/cue.wind:1;
     if(u<1){
       const size=cue.slot==="s"?62:cue.slot==="a"?30:44;
       const palm=hand(f);

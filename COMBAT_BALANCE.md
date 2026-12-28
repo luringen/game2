@@ -1,6 +1,6 @@
 # Dreadwake · Strid, progression och speltester
 
-**Speltips.** Håll M1 för att sätta press. Vänta in en öppning för M2. Mätaren under piraten visar när M2 är redo. Spara Space till motståndarens uppladdning.
+**Speltips.** Håll M1 för att sätta press. M2 avfyras direkt vid högerklick mot punkten du siktar på. Mätaren under piraten visar när M2 är redo. Du ser nedkylningen för Space längst till höger i förmågeraden.
 
 **K** öppnar förmågepanelen i Campaign och på Practice Range. Klicka på plus eller använd **1–5** för M1, Q, E, R och M2. När panelen är stängd kan Tempest växla form med siffertangenterna. **F7** öppnar kamerainställningarna. Den vanliga förmågeraden ligger längst ned och XP syns under hälsan. Varje spelare har egen följkamera även i The Demon's Trial.
 
@@ -27,12 +27,12 @@ Tempest, Bloodfang, Soulkeeper, Inferna och Dreadbeard gör **25 skada med M2**.
 
 | Fiende | HP | Skada | Intervall / förvarning i s | XP | Guld hemma | Läkning | Återkomst i s |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Närstrid | 55 | 6 | 1,60 / 0,50 | 10 | 40 | 5,5 % | 90 / 110 / 130 |
-| Skytt | 64 | 6 | 2,20 / 0,50 | 12 | 48 | 6 % | 90 / 110 / 130 |
-| Elit | 110 | 10 | 1,60 / 0,50 | 25 | 88 | 9 % | 120 |
-| Boss | 220 | 12 per skott | 2,60 / 0,72 | 52 | 192 | 14 % | 150 |
+| Närstrid | 55 | 6 | 1,60 / 0,50 | 10 | 40 | 5,5 % | 120 |
+| Skytt | 64 | 6 | 2,20 / 0,50 | 12 | 48 | 6 % | 120 |
 
-Vanliga fiender kommer tillbaka efter 90, 110 eller 130 sekunder beroende på läger. Läkning begränsas till 22 % under två sekunder. I fyra sekunder efter PvP får man 20 % av vanlig lägerläkning med ett tak på 4 % under två sekunder. Främmande läger ger 20 % mer guld. En spelarseger ger 140 guld med 35 sekunders spärr mot upprepad belöning på samma offer. Vid död tappar man 45 % av obankat guld och ädelstenarna. Banken är säker.
+Varje grupp har två av varje sort. Gruppen återkommer två minuter efter sista dödsfallet. Läkning begränsas till 22 % under två sekunder. I fyra sekunder efter PvP får man 20 % av vanlig lägerläkning med ett tak på 4 % under två sekunder. Främmande läger ger 20 % mer guld.
+
+Sista träffen mot en spelare på ön ger allt guld i motståndarens ryggsäck. Bonusen på 140 guld har en spärr på 35 sekunder per motståndare. Guldet påverkar inte farten. Den egna kistan tar emot 250 guld per sekund och pausar i två sekunder vid träff. Se [reglerna för insättning och tappade skatter](HARBOR.md).
 
 **Skattjakten** annonseras vid 09:30 med röst, nedräkning, kartmarkering och en ring i världen. Första kistan dyker upp vid 10:00. Stanna i cirkeln i åtta sekunder för 1 000 guld i väskan och 100 grund-XP. Nästa kista kommer tio minuter efter erövring.
 
@@ -46,12 +46,12 @@ Mätningen använder `tools.combat_lab.run` med standardordningen `asqer` mot en
 
 | Angripare | Campaign nivå 5 | Campaign nivå 15 | Trial |
 |---|---:|---:|---:|
-| Tempest | 4,10 | 4,10 | 4,10 |
-| Bloodfang | 2,35 | 2,35 | 2,35 |
-| Soulkeeper | 2,65 | 2,55 | 2,65 |
-| Inferna | 3,30 | 3,30 | 3,30 |
-| Dreadbeard | 1,35 | 1,35 | 1,35 |
-| Phantom | 3,20 | 2,50 | 2,50 |
+| Tempest | 3,75 | 3,75 | 3,75 |
+| Bloodfang | 2,05 | 2,05 | 2,05 |
+| Soulkeeper | 2,45 | 2,35 | 2,45 |
+| Inferna | 3,00 | 3,00 | 3,00 |
+| Dreadbeard | 1,15 | 1,15 | 1,15 |
+| Phantom | 3,20 | 2,35 | 2,35 |
 ### Kör igen
 
 * [Stridsregler](js/combat-rules.js) och [Campaign-regler](js/campaign-rules.js) läses av både server och webbläsare. [combat.py](combat.py) räknar på spelarens liv och ranker. [heroes.py](heroes.py) hanterar attacker och [harbor.py](harbor.py) matchfaser, läger och bank.

@@ -33,7 +33,7 @@ class Combat(unittest.TestCase):
 
     def send(self,**msg):
         session={"room":"lab","id":self.a["id"]}
-        asyncio.run(server.handle_message(session,None,"",json.dumps(dict(t="train",**msg))))
+        asyncio.run(server.handle_message(session,None,"",json.dumps({"t":"train",**msg})))
 
     def test_gate_and_stale_voyage(self):
         p=self.a
@@ -110,20 +110,19 @@ class Combat(unittest.TestCase):
         self.assertEqual(p["ranks"],ranks)
         self.assertEqual(combat.points(p),0)
 
-    def test_enemy_tiers_and_recovery_budget(self):
+    def test_regular_crews_and_recovery_budget(self):
         self.play()
         p=self.a
         self.assertEqual(len(self.sim.units),96)
-        leaders=harbor.layout()[7]["leaders"]
-        self.assertEqual(Counter(leaders.values()),{"boss":4,"elite":8})
-        boss=next(u for u in self.sim.units if u["tier"]=="boss")
-        self.assertEqual(harbor.crew_stats(boss)["attack"],"salvo")
-        self.assertEqual(boss["npc"],"gunner")
+        self.assertEqual(Counter(u["npc"] for u in self.sim.units),{"gunner":48,"swabbie":48})
+        self.assertTrue(all(u["tier"] is None for u in self.sim.units))
+        gunner=next(u for u in self.sim.units if u["npc"]=="gunner")
+        self.assertEqual(harbor.crew_stats(gunner)["attack"],"seeker")
         p["hp"]=10
-        self.sim.hit(p,boss,500,"a",0)
+        self.sim.hit(p,gunner,500,"a",0)
         receipt=p["hp"],p["wallet"],p["xp"]
-        self.assertEqual(receipt[0],27)
-        self.port.reward(p,boss,self.now)
+        self.assertEqual(receipt[0],17)
+        self.port.reward(p,gunner,self.now)
         self.assertEqual(receipt,(p["hp"],p["wallet"],p["xp"]))
         for u in self.sim.units[:12]:self.sim.hit(p,u,500,"s",0)
         self.assertEqual(p["hp"],10+round(heroes.cap(p)*.22))
@@ -135,7 +134,7 @@ class Combat(unittest.TestCase):
         for u in self.sim.units[12:22]:self.sim.hit(p,u,500,"s",0)
         self.assertEqual(p["hp"]-before,round(heroes.cap(p)*.04))
         p.update(alive=False,hp=0)
-        self.assertEqual(harbor.recovery(p,harbor.crew_stats(boss),self.now+6),0)
+        self.assertEqual(harbor.recovery(p,harbor.crew_stats(gunner),self.now+6),0)
 
     def test_cc_death_and_repeat_kills(self):
         self.play()
@@ -145,10 +144,10 @@ class Combat(unittest.TestCase):
         self.assertTrue(combat.control(b,self.now+1.76,.4))
         b.update(wallet=1000,objective=500,level=7,peak=7,xp=heroes.CAMPAIGN["levels"][6])
         self.sim.hit(a,b,3000,"a",0)
-        self.assertEqual((b["wallet"],b["objective"],b["level"]),(550,500,7))
+        self.assertEqual((b["wallet"],b["objective"],b["level"]),(0,500,7))
         self.assertEqual(b["respawn_at"],self.now+3)
         receipt=a["wallet"],a["xp"]
-        self.assertEqual(receipt[0],140)
+        self.assertEqual(receipt[0],1000+harbor.RULES["killGold"])
         self.assertGreater(a["xp"],35)
         self.now+=3.05
         self.port.tick(self.now)
@@ -281,7 +280,7 @@ class Combat(unittest.TestCase):
         self.assertGreater(combat.monster_hit(a,{},10,"a",0),sum(opening))
         self.assertEqual(combat.player_hit(a,b,10,"a",self.now,True)[0],3)
 
-    def test_windup_cancel_and_single_tap_buffer(self):
+    def test_instant_secondary_and_single_tap_buffer(self):
         self.play()
         sim,p=self.sim,self.a
         port=self.port
@@ -289,8 +288,8 @@ class Combat(unittest.TestCase):
         sim.units=[]
         heroes.award(self.room,p,heroes.CAMPAIGN["levels"][1])
         sim.cast(p,"s",0)
-        self.assertIn("windup",p)
-        self.assertFalse(sim.shots)
+        self.assertEqual([shot["slot"] for shot in sim.shots],["r"])
+        self.assertEqual(p["cd"]["s"],sim.now+2)
         self.assertFalse(heroes.stationary(p,self.now))
         sim.now+=.19
         sim.request_cast(p,"q",0,250,0)
@@ -303,13 +302,51 @@ class Combat(unittest.TestCase):
         self.assertIn("q",p["cd"])
         self.assertNotIn("tap",p)
         sim.now+=5
-        sim.cast(p,"s",0)
         p["stun_end"]=sim.now+.6
-        with patch.object(sim,"emit") as event:
-            sim.release(p)
-            event.assert_called_once_with("interrupt",id=p["id"],x=p["x"],y=p["y"])
-        self.assertNotIn("windup",p)
-        self.assertGreater(p["cd"]["s"],sim.now)
+        count=len(sim.shots)
+        sim.cast(p,"s",0)
+        self.assertEqual(len(sim.shots),count)
+        self.assertLess(p["cd"]["s"],sim.now)
+
+    def test_m2_uses_mouse_down_during_recovery(self):
+        self.play()
+        p=self.a
+        self.port.move(p,harbor.CENTER)
+        p.update(last_attack="q",recover_at=self.now+.21)
+        self.send(t="cast",voyage=self.port.revision,slot="s",a=0,d=200,aimX=p["x"],aimY=p["y"]+185)
+        self.assertAlmostEqual(self.sim.shots[-1]["a"],1.57079633)
+        self.assertNotIn("tap",p)
+
+    def test_last_hit_gets_bag_once_even_with_assist(self):
+        self.play()
+        a,b,c=self.a,self.b,self.c
+        b.update(hp=12,wallet=720,objective=500,gems=1)
+        self.sim.hit(a,b,10,"a",0)
+        with patch.object(self.sim,"emit") as event:
+            self.sim.hit(c,b,500,"a",0)
+            self.assertFalse(b["alive"])
+            server.kill_player(self.room,b,a)
+            receipts=[m.kwargs for m in event.call_args_list if m.args==("plunder",)]
+        self.assertEqual(len(receipts),1)
+        self.assertEqual((receipts[0]["id"],receipts[0]["gold"]),(c["id"],720+harbor.RULES["killGold"]))
+        self.assertEqual((a["wallet"],b["wallet"],c["wallet"]),(0,0,720+harbor.RULES["killGold"]))
+        self.assertEqual(b["objective"],500)
+        self.assertEqual(next(iter(self.port.loot.values()))[2][-2:],[0,1])
+
+    def test_mid_deposit_death_only_transfers_remainder(self):
+        self.play()
+        a,b=self.a,self.b
+        x,y=harbor.BASES[b["port"]]["chest"]
+        b.update(x=x-250,y=y,wallet=700)
+        a["prey"][b["id"]]=self.now+20
+        self.port.tick(self.now)
+        self.now+=1
+        self.port.tick(self.now)
+        self.sim.now=self.now
+        self.sim.hit(a,b,500,"a",0)
+        self.assertNotIn(b["id"],self.port.banking)
+        self.assertEqual((a["wallet"],b["wallet"],b["objective"]),(450,0,250))
+        self.assertFalse(self.port.loot)
 
     def test_perfect_dodge_preserves_full_ten_second_cooldown(self):
         self.play()

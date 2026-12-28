@@ -486,22 +486,72 @@ function onDeck(view,x,y,pad){
   return !view||Math.abs(x-view.camX)<=view.halfW+pad&&Math.abs(y-view.camY)<=view.halfH+pad;
 }
 
+// A double wave at the feet, a rising fan of light, then a short title
+// above the nameplate. Keep the centre clear for the character silhouette.
+function levelRise(c,f,age,calm){
+  const fade=Math.min(1,(2.1-age)*2.5),local=f.isPlayer;
+  c.save();c.translate(f.x,f.y);
+  if(!calm&&age<1.65){
+    c.globalCompositeOperation="lighter";
+    const strength=(local?1:.54)*Math.min(1,(1.65-age)*1.5);
+    c.globalAlpha=strength;
+    glow(c,0,0,100,"#ff9b2b87");
+    for(const delay of [0,.19]){
+      const u=(age-delay)/.88;
+      if(u<0||u>=1)continue;
+      c.globalAlpha=(1-u)*strength;c.lineWidth=3.5-u*2;
+      const r=28+105*(1-(1-u)**3);
+      oval(c,0,4,r,r*.44,"#0000","#ffcd52");
+      oval(c,0,4,r-7,(r-7)*.44,"#0000","#ffecb2");
+    }
+    const beam=c.createLinearGradient(0,0,0,-210);
+    beam.addColorStop(0,"#ffaf2b8a");beam.addColorStop(.4,"#ffe98244");beam.addColorStop(1,"#ffdd5100");
+    c.fillStyle=beam;
+    for(let i=0;i<14;i++){
+      const a=i*2.4+age*2,x=Math.cos(a)*49;
+      c.globalAlpha=strength*(.33+.65*Math.abs(x)/49);
+      c.beginPath();c.moveTo(x-6,5);c.lineTo(x*1.55-9,-208);
+      c.lineTo(x*1.55+9,-208);c.lineTo(x+5,5);c.fill();
+    }
+    for(let i=0;i<32;i++){
+      const u=(age-(i%8)*.076)/1.07;
+      if(u<=0||u>=1)continue;
+      const a=i*2.4+u*3.1,r=36+34*u;
+      const x=r*Math.cos(a),y=r*.4*Math.sin(a)-u*(138+54*Math.sin(i));
+      const size=2+5*Math.sin(Math.PI*u)**2;
+      c.globalAlpha=strength*Math.sin(Math.PI*u);
+      line(c,"#ffb83b",2,x,y,x,y+size*2);
+      line(c,"#fff9cf",1.7,x-size*.62,y,x+size*.62,y);
+      line(c,"#fff9cf",1.7,x,y-size,x,y+size);
+    }
+    c.globalCompositeOperation="source-over";
+  }
+  if(local){
+    c.globalAlpha=fade;
+    const y=calm?-174:-166-16*Math.min(1,age*2.8);
+    const title=(f.level===15?"MAX LEVEL":"LEVEL UP")+"  ·  "+f.level;
+    c.font="bold 26px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
+    const width=c.measureText(title).width/2;
+    const band=c.createLinearGradient(-width-52,0,width+52,0);
+    for(const [k,col] of [[0,"#14090400"],[.22,"#140904da"],[.78,"#140904da"],[1,"#14090400"]])band.addColorStop(k,col);
+    c.fillStyle=band;c.fillRect(-width-52,y-20,2*width+104,40);
+    c.lineWidth=4;c.strokeStyle="#381802";c.strokeText(title,0,y);
+    c.fillStyle="#ffdf79";c.fillText(title,0,y);
+    for(const d of [-1,1]){
+      const x=d*(width+20);
+      line(c,"#e8ac46",2,x-7,y,x+7,y);
+      line(c,"#fff3b9",2,x,y-7,x,y+7);
+    }
+  }
+  c.restore();
+}
+
 export function battleArt(c,g,view,plates=null){
   (g.wickLinks??=[]).length=0;
   const b=g.battle;if(!b)return;
   if(g.matter?.at!==g.time)prepareBattle(g,view);
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
-    const cue=f.aimLine;
-    if(cue&&!f.respawn&&!f.down&&g.time>=cue.at&&g.time<cue.at+cue.duration){
-      const progress=(g.time-cue.at)/cue.duration;
-      c.save();c.translate(f.x,f.y);c.rotate(cue.a);
-      c.globalAlpha=.46+.37*progress;
-      c.strokeStyle=f.isPlayer?"#70eee0":"#ff7357";
-      c.lineWidth=cue.look==="rift"?12:3;
-      c.setLineDash([14,7]);c.beginPath();c.moveTo(20,0);c.lineTo(cue.reach,0);c.stroke();
-      c.restore();
-    }
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
   }
   magicArt(c,g,t);
@@ -708,9 +758,11 @@ export function battleArt(c,g,view,plates=null){
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   for(const f of g.fighters){
     if(f.hero?.caught)g.wickLinks.push([f.hero.caught,f.x,f.y]);
-    const age=g.time-Math.max(f.ascend??-2,f.spawnAt??-2);
-    if(age>=0&&age<1.6){
-      const max=f.level===15;
+    const age=g.time-f.ascend;
+    if(age>=0&&age<2.1&&!f.down&&!(f.respawn>0)){
+      levelRise(c,f,age,g.calm);
+    }else if(g.time-f.spawnAt>=0&&g.time-f.spawnAt<1.6){
+      const age=g.time-f.spawnAt,max=f.level===15;
       c.save();c.translate(f.x,f.y);c.globalAlpha=1-age/1.6;
       const col=max?"#ffdb68":"#70ffe6";
       for(let j=0;j<(max?18:9);j++){
@@ -718,20 +770,6 @@ export function battleArt(c,g,view,plates=null){
         line(c,col,2,x,y,x,y-14);
       }
       oval(c,0,10,28+age*64,13+age*31,"#0000",col);
-      c.fillStyle=col;
-      if(f.ascend>=g.time-1.6){
-        glow(c,0,-12,84*(1-age/1.6),col+"7a");
-        for(let i=0;i<8;i++){
-          const a=i*tau/8+age*1.6,r=23+age*40;
-          const x=r*Math.cos(a),y=r*.52*Math.sin(a)-age*45;
-          line(c,"#ffe4a0",2,x-4,y,x+4,y);line(c,"#fff5cd",2,x,y-6,x,y+6);
-        }
-        c.fillStyle=col;c.strokeStyle="#091828";c.lineWidth=4;
-        if(!plates&&!f.hero?.harbor){
-          const title="LEVEL "+f.level+(max?" · MAX":"");
-          c.strokeText(title,0,-107);c.fillText(title,0,-107);
-        }
-      }
       c.restore();
     }
   }

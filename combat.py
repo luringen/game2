@@ -25,7 +25,6 @@ def slot_of(effect):
 
 def clear_life(p):
     p.update(recover_at=0,pressure=0,pressure_at=0,attackers={},links={},fraction=0)
-    p.pop("windup",None)
     p.pop("tap",None)
     p.pop("evaded_at",None)
 

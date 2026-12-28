@@ -13,7 +13,7 @@ const feedbackClips={
   gold:["coin",.42,1,.18,.12,4],
   mend:["mend",.33,1,.31,.16,4],
   rebirth:["rebirth",.46,1,.52,.45,5],
-  level:["ascend",.52,1,.58,.45,5]
+  level:["ascend",.68,1,1.35,.45,5]
 };
 
 // Short inharmonic glass transients. Render once per audio context and reuse
@@ -28,6 +28,15 @@ function transient(ctx,key,length){
     const phase=2*Math.PI*(base*t+sweep*(t+Math.expm1(-10*t)/10));
     const env=Math.min(t*280,1)*Math.exp(-t*decay);
     samples[i]=env*(.65*Math.sin(phase)+.23*Math.sin(phase*1.516)+.12*Math.sin(phase*2.71));
+  }
+  if(key==="ascend"){
+    // Rising shimmer over a low impact, then a long metallic ring.
+    for(let i=0;i<samples.length;i++){
+      const t=i/ctx.sampleRate,u=Math.max(0,t-.11);
+      samples[i]=.52*samples[i]+.37*Math.sin(2*Math.PI*(66*t+2.6*(1-Math.exp(-38*t))))*Math.exp(-9*t)
+        +Math.min(1,80*u)*Math.exp(-3.1*u)*(.32*Math.sin(2*Math.PI*880*u)
+        +.18*Math.sin(2*Math.PI*1322*u)+.12*Math.sin(2*Math.PI*2212*u));
+    }
   }
   return buffer;
 }

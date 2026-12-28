@@ -2554,7 +2554,8 @@ export class Game {
         this.finisher=msg.hp<=0;
         if(killer.hero&&this.finisher){
           const text=msg.combo>1?msg.combo+" × TAKEDOWN":killer.hp<=killer.maxHp*.1?"LAST BREATH":"TAKEDOWN";
-          this.floaters.push({x:killer.x,y:killer.y-90,vy:-24,text,life:1,max:1,color:"#ffd98d",size:18});
+          const at=this.port?.phase==="islands"?victim:killer;
+          this.floaters.push({x:at.x,y:at.y-90,vy:-24,text,life:1,max:1,color:"#ffd98d",size:18});
           sfx.feedback("critical");
         }else if(killer.hero&&msg.source&&(heavy||this.time>=(killer.impactSoundAt||0))){
           killer.impactSoundAt=this.time+.16;

@@ -6,6 +6,10 @@ const clamp=u=>Math.max(0,Math.min(1,u));
 const out=u=>1-(1-clamp(u))**3;
 const mix=(from,to,u)=>from+(to-from)*u;
 
+export function campTime(seconds){
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+}
+
 // Animate in fractional levels so the bar finishes and rolls over even
 // when several pirates fall in the same server update.
 function progress(xp){
@@ -38,6 +42,22 @@ export function campaignProgress(g,f,p){
   if(!prev?.harbor){f.restored=f.vitality=f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=0;return}
   if(p.hp!==f.hp)f.restored=!g.calm&&p.hp>f.hp&&f.hp>0?
     {at:g.time,from:healthFill(f,g.time),to:p.hp}:null;
+  // Drive the chest stream only from gold already secured by the server.
+  // Aggregate consecutive snapshots, including gem-only deposits.
+  const paid=p.objective-f.objective;
+  if(paid>0&&g.port?.phase==="islands"){
+    let b=f.deposit;
+    if(!b||g.time-b.at>.28||b.revision!==g.port.revision){
+      b=f.deposit={revision:g.port.revision,start:g.time,total:0,coins:[],sound:-1};
+    }
+    b.at=g.time;
+    b.total+=paid;
+    if(!g.calm){
+      const count=Math.min(6,Math.ceil(paid/18));
+      for(let i=0;i<count;i++)b.coins.push({at:g.time+i*.028,seed:b.total+i*37});
+      if(b.coins.length>24)b.coins.splice(0,b.coins.length-24);
+    }
+  }
   if(h.wallet>prev.wallet){
     // Crew bounties arrive before the next snapshot. A pickup or winner's
     // prize has no bounty event, so display only the remaining difference.
@@ -45,14 +65,13 @@ export function campaignProgress(g,f,p){
     if(other>0)coins(f,other,g.time);
     if(f.isPlayer){
       f.bagGain=g.calm?null:{at:g.time,from:prev.wallet,to:h.wallet};
-      sfx.feedback("gold");
+      if(!f.plunder?.some(b=>g.time-b.at<.15))sfx.feedback("gold");
     }
   }else if(h.wallet<prev.wallet)f.bagGain=null;
   f.bountyGold=0;
   if(h.xp!==prev.xp){
     f.experience=g.calm||h.xp<prev.xp?null:{at:g.time,from:position(f,g.time),to:progress(h.xp)};
   }
-  if(f.isPlayer&&p.level>f.level)sfx.feedback("level");
 }
 
 // Only the yellow loss strip lags. Hold the old edge briefly, then pull it
@@ -217,7 +236,7 @@ function recovery(c,g,f){
 }
 
 export function battleText(c,g,legacyLabels=true){
-  const f=g.player,age=g.time-f?.ascend;
+  const f=g.player;
   if(g.port)recovery(c,g,f);
   c.save();
   c.textAlign="center";c.lineJoin="round";c.strokeStyle="#100a1a";c.lineWidth=4;
@@ -238,14 +257,15 @@ export function battleText(c,g,legacyLabels=true){
   if(g.port&&legacyLabels){
     for(const hero of g.fighters)if(!hero.hero?.hidden||hero.isPlayer)earnings(c,g,hero);
   }
-  if(g.port&&age>=.1&&age<1.18){
-    const title=f.level===levels.length?"MAX LEVEL!":"LEVEL UP!";
-    const y=f.y+40-(g.calm?0:out(age-.1)*24);
-    c.globalAlpha=clamp((1.18-age)*3.6);
-    c.fillStyle="#65eeff";c.font="900 22px Arial,sans-serif";
-    c.strokeText(title,f.x,y);c.fillText(title,f.x,y);
-  }
   c.restore();
+}
+
+export function plunder(g,f,m){
+  const flights=f.plunder??=[];
+  if(flights.length>=4)flights.shift();
+  flights.push({x:m.x,y:m.y-38,at:g.time,gold:m.gold,revision:m.voyage});
+  f.bountyGold=(f.bountyGold||0)+m.gold;
+  if(f.isPlayer)sfx.feedback("fallen");
 }
 
 export function bounty(g,f,m){

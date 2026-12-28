@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 47
+HERO_PROTOCOL = 48
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1510,12 +1510,7 @@ def kill_player(room, victim, attacker):
     if room.get("portgame"):
         port=room["portgame"]
         if not victim["alive"] or port.locked:return ""
-        port.fallen(victim,combat_time(room))
-        if not port.boarded and attacker and attacker is not victim and not attacker.get("npc"):
-            now=combat_time(room)
-            prey=attacker["prey"]
-            if now>=prey.get(victim["id"],0):attacker["wallet"]+=harbor.RULES["killGold"]
-            prey[victim["id"]]=now+harbor.ECONOMY["repeat"]
+        port.fallen(victim,combat_time(room),attacker)
         room["battle"].refund_hook(victim,combat_time(room))
     # Check the lead before applying the frag, including a kill that ties the score.
     if attacker and attacker is not victim and attacker["alive"] and bounty_target(room) == victim["id"]:
@@ -1707,7 +1702,10 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if (attacker and attacker is not victim and victim.get("learning") and attacker.get("learning")
             and (soaked or victim["hp"]<before)):
         attacker["pvp_until"]=victim["pvp_until"]=now+harbor.RECOVERY["combat"]
-    if soaked or victim["hp"]<before:victim.pop("disorient",None)
+    if soaked or victim["hp"]<before:
+        victim.pop("disorient",None)
+        if attacker is not victim and room.get("portgame"):
+            room["portgame"].interrupt_bank(victim,now)
     if victim.get("training_bot"):
         apply_lifesteal(room,attacker,before-victim["hp"],combat_time(room))
         return  # Arena handles practice respawns without match stats or rewards.
@@ -3767,7 +3765,7 @@ async def handle_message(session, writer, host, raw):
                 battle.now=combat_time(room)
                 slot=msg.get("slot")
                 a,d=num(msg.get("a")),num(msg.get("d"),300)
-                if slot=="s" and player["look"]=="rogue" and player.get("double"):
+                if slot=="s":
                     # Rebase a shared world-space aim on the authoritative origin.
                     x,y=num(msg.get("aimX"),None),num(msg.get("aimY"),None)
                     if x is not None and y is not None:

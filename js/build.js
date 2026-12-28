@@ -55,12 +55,11 @@ export function detail(a,key,slot,f){
       key==="rift"?"One press swings three times in a cone. Land three for 20% damage reduction for 3s.":
       key==="rogue"?`Fire one straight bolt after ${combat.boltWind}s.`:"Fire three straight shots along your aim.";
   }
-  if(slot==="s")desc=key==="rogue"?`Charge for ${combat.phantomWind}s. Your double echoes ${Math.round(combat.echoPower*100)}%.`:
+  if(slot==="s")desc=key==="rogue"?`Fire instantly. Your double echoes ${Math.round(combat.echoPower*100)}%.`:
     key==="rift"?"Release a wide shockwave.":"Fire one high-speed precision shot.";
   const [start,finish,bonus,name]=combat.profiles[key].chain??[];
   const label=s=>s==="s"?"M2":s.toUpperCase();
   if(slot===start||slot===finish)desc+=" "+name+" · "+label(start)+" → "+label(finish)+" in "+combat.tempo.chainWindow+"s for +"+bonus+" before defenses.";
-  if(slot==="s"&&key!=="rogue")desc+=" Windup "+combat.tempo.wind+"s.";
   if(cc)desc+=" "+cc[0]+" "+cc[1]+"s.";
   if(stats.range)desc+=" Range "+stats.range+".";
   const next=tiers[rank];
