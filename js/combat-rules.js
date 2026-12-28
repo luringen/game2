@@ -19,8 +19,8 @@ export const combat = {
       "chain":["s","r",7,"Death mark"]}
   },
   "shots":{"burst":[820,8],"precision":[1220,5],"tempest":[10,6],
-    "scatter":[1050,9],"hook":[940,10],"gale":[930,46],"shockwaveRadius":28,"bolt":[1440,7],"phantom":[1510,10]},
-  "control":{"gale":0.95,"thunder":0.48,"reel":0.55,"hook":0.55,"wallStun":0.75,"breath":0.85,"vortex":0.48,"pull":0.3,
+    "scatter":[1050,9],"hook":[940,10],"gale":[820,53],"shockwaveRadius":28,"bolt":[1440,7],"phantom":[1510,10]},
+  "control":{"gale":2,"thunder":0.48,"reel":0.55,"hook":0.55,"wallStun":0.75,"breath":0.85,"vortex":0.48,"pull":0.3,
     "rush":0.36,"slam":0.58,"jump":0.42,"repulse":0.52,"knockback":300},
   "homing":["wick","ember"],
   "hammerContact":[0.15,0.10,0.35],"hammerArc":160,"shipbreaker":{"innerRadius":140,"outerDamage":40},

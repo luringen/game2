@@ -508,9 +508,9 @@ class PausedSkills(TestCase):
         for bot in (v,other):
             self.assertEqual(bot["hp"],bot["cap"]-5)
             self.assertGreater(bot["stun_end"],101)
-            self.assertAlmostEqual(bot["air"],sim.now+.95)
+            self.assertAlmostEqual(bot["air"],sim.now+2)
             self.assertAlmostEqual(bot["stun_end"],bot["air"])
-            self.assertAlmostEqual(bot["air_duration"],.95)
+            self.assertAlmostEqual(bot["air_duration"],2)
         sim.now=101
         sim.update_zone(sim.zones[0],.05)
         self.assertEqual(v["hp"],v["cap"]-30)
@@ -2109,7 +2109,7 @@ class Deathmatch(TestCase):
         self.assertFalse(heroes.channeling(p,self.now))
         p["dodge"]=False
         sim.cast(p,"q",0)
-        self.assertEqual(sim.shots.pop()["r"],46)
+        self.assertEqual(sim.shots.pop()["r"],53)
         sim.cast(p,"r",0)
         v=sim.units[0]
         v.update(hp=300,cap=300)

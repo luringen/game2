@@ -242,14 +242,19 @@ class Combat(unittest.TestCase):
         self.port.move(v,(x,y))
         heroes.award(self.room,p,heroes.CAMPAIGN["levels"][1])
         self.sim.cast(p,"q",0)
+        gale=next(b for b in self.sim.shots if b["slot"]=="gale")
+        self.assertEqual((gale["speed"],gale["r"],gale["left"]),(820,53,710))
+        view=next(b for b in self.sim.snapshot()["shots"] if b[3]=="gale")
+        self.assertEqual(view[7:9],[53,820])
         for _ in range(10):
             self.now+=.05
             self.sim.tick(.05,self.now)
             if v.get("air"):break
         self.assertEqual(v["hp"],heroes.cap(v)-5)
-        self.assertAlmostEqual(v["air"],self.now+.95)
+        self.assertAlmostEqual(v["air"],self.now+2)
         self.assertEqual(v["stun_end"],v["air"])
         self.assertGreater(heroes.public(v,self.now)["buff"][1],0)
+        self.sim.now=v["air"]-.01
         self.sim.cast(v,"s",0)
         self.assertNotIn("s",v["cd"])
         self.sim.now=v["air"]+.01
@@ -279,7 +284,7 @@ class Combat(unittest.TestCase):
                 self.assertGreater(v["air"],self.now)
                 hp=v["hp"]
                 # Place the follow-up impact near the peak of the visible lift.
-                for _ in range(7 if follow=="s" else 3):
+                for _ in range(17 if follow=="s" else 3):
                     self.now+=.05
                     self.sim.tick(.05,self.now)
                 self.sim.cast(p,follow,aim)
