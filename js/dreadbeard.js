@@ -50,8 +50,8 @@ void main(){
   float trail=exp(-19.*abs(d+.052))*fade*smoothstep(.35,1.18,f);
   float core=exp(-18.*abs(r-.28+.15*(.75-f)))*(1.-rise)*hands;
   float aura=exp(-8.*r*r)*hands;
-  ${focused?`float pulse=1.+.13*sin(2.2*t)+.48*clock.y;
-  vec3 violet=vec3(121,88,240)/255.,lilac=vec3(181,161,255)/255.;
+  ${focused?`float pulse=.92+.10*sin(2.2*t)+.48*clock.y;
+  vec3 violet=vec3(.78,.049,.245),lilac=vec3(1.,.43,.67);
   float spark=trail*.74+core*.95+aura*.38;
   vec3 fire=mix(vec3(.018,.012,.05),violet*.35,f*max(.12,1.-y))*smoke;
   fire+=(violet*min(spark,.79)+lilac*max(0.,spark-.79))*pulse;
@@ -60,11 +60,12 @@ void main(){
   float spark=trail*(1.+clock.z)+core*(1.08+clock.y)+.32*aura;
   fire+=spark*violet+vec3(.47,.35,.55)*max(0.,spark-1.);
   float alpha=max(smoke*.89,min(1.,spark*.7));`}
-  color=vec4(fire,alpha)*(1.-smoothstep(.78,.97,abs(p.x)));
+  color=vec4(fire,alpha)*(1.-smoothstep(.78,.97,abs(p.x)))${focused?"*clock.y":""};
 }`);
   const pos=gl.getUniformLocation(program,"sockets[0]"),clock=gl.getUniformLocation(program,"clock");
   const count=focused?2:4,points=new Float32Array(3*count);
   return (tip,t,glide)=>{
+    if(focused&&tip.cast<.01)return;
     for(let i=0;i<count;i++){
       const p=i===0?tip.hand:i===1?tip.offhand:tip.shoulders[i-2];
       points[i*3]=p.x/37.44;
@@ -89,8 +90,8 @@ export function sparks(c,tip,t,glide,lift,preview,focused=false){
     const u=(t*.63+.618*i)%1;
     const p=!focused&&i<8?tip.shoulders[i%2]:i%2?tip.hand:tip.offhand;
     const x=p.x/1.2+6*sin(27*i+4*u)+(i%2?1:-1)*u*3;
-    c.globalAlpha=opacity*Math.sin(u*PI)*(focused?.56+.28*tip.cast:.89);
-    c.fillStyle=focused?(i%3?"#7958f0":"#b5a1ff"):i%3?"#c34bff":"#f8cfff";
+    c.globalAlpha=opacity*Math.sin(u*PI)*(focused?.8*tip.cast:.89);
+    c.fillStyle=focused?(i%3?"#fa305e":"#ffafd0"):i%3?"#c34bff":"#f8cfff";
     c.beginPath();c.ellipse(x,p.y/1.2-(i<8?11:19)*u,.19,.38,i,0,2*PI);c.fill();
   }
   if(glide){

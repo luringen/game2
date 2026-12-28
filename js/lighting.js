@@ -299,10 +299,11 @@ export function animateCrew(f,dt,time,zoom=.8){
   const colossus=f.look?.key==="wick";
   const ranger=f.look?.key==="shadowgem",fortune=f.look?.key==="amora";
   const siren=f.look?.key==="siren";
-  const dread=f.look?.key==="king"||siren||!!legends[f.look?.key];
+  const reaper=f.look?.key==="king";
+  const dread=reaper||siren||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
-  const stormStride=tempest||ranger||colossus||fortune||siren;
+  const stormStride=tempest||ranger||colossus||fortune||siren||reaper;
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -317,9 +318,9 @@ export function animateCrew(f,dt,time,zoom=.8){
     f.viewIndex=a*4/Math.PI;
     f.land=f.brace=f.airborne=0;f.firedAt=undefined;
     if(f.look?.key==="king"&&f.respawn>0){
-      f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=undefined;
+      f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=f.undertowAt=f.shadeAt=undefined;
     }
-    if(stormMage(f.look?.key)||siren){
+    if(stormMage(f.look?.key)||siren||reaper){
       f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
       f.beamAt=f.beamRelease=undefined;
       f.archonFacing=a;
@@ -359,6 +360,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
   const palm=f.fireAngle!=null&&((tempest||ember||mage)&&time-f.firedAt<(tempest?.245:.115));
   const stormCast=(tempest||fortune)&&(time-f.galeAt<.43||time-f.fallAt<1.38)||
+    reaper&&(time-f.undertowAt<.57||time-f.vortexAt<.96||f.hero?.shade>0)||
     siren&&(time-f.galeAt<.54||time-f.fallAt<.64||time-f.beamAt<1.38||time-f.surfAt<.45);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
@@ -525,7 +527,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
   // Use actual travel relative to the rendered facing, including remote players.
   // A grapple shares the lunge animation but does not trigger a dash pose.
-  const ahead=Math.max(0,tempest?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
+  const ahead=Math.max(0,tempest||reaper?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
   f.dashLean=approach(f.dashLean,f.dodgeT>0?ahead:0);
   if(f.look?.key==="ember")f.blazeLean=approach(f.blazeLean,f.hero?.storm>0?ahead:0);
   f.kick=approach(f.kick,Math.min(1,(f.recoil||0)/6));

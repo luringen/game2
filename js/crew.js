@@ -30,8 +30,8 @@ crew.magma={key:"magma",name:"Magma Titan",body:"#db3914",cloth:"#342028",accent
   boot:"#261421",gun:"#472a20",gunTrim:"#ffa024"};
 crew.siren={key:"siren",name:"Siren",body:"#29cfff",cloth:"#10274d",accent:"#49ffe9",skin:"#ca8866",
   boot:"#231932",gun:"#141c38",gunTrim:"#ffc472"};
-crew.king={key:"king",name:"Dreadbeard",body:"#45384d",cloth:"#25142f",skin:"#bd8865",
-  accent:"#ba57ff",boot:"#251e2f",gun:"#19111e",gunTrim:"#b648ff"};
+crew.king={key:"king",name:"Dreadbeard",body:"#343441",cloth:"#201c28",skin:"#bd8865",
+  accent:"#fa395f",boot:"#211e2c",gun:"#19111e",gunTrim:"#777de4"};
 crew.corsair={key:"corsair",name:"Midnight Corsair",body:"#61e7ff",cloth:"#262042",skin:"#e5b699",
   accent:"#e9ba62",boot:"#302647",gun:"#633aaf",gunTrim:"#ffa84b"};
 crew.rogue={key:"rogue",name:"Phantom",body:"#8c63d8",cloth:"#1a1539",skin:"#ad826a",

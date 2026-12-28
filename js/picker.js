@@ -23,7 +23,7 @@ const profiles={
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
   magma:{ready:magmaReady,face:"magma",accent:"#ff6726",rim:"#ff5812",scale:7.8,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:7.7,ground:29,angle:1.55},
-  king:{ready:loadKing,face:"shadowform",accent:"#bd54ff",rim:"#cb73ff",scale:7.6,ground:29,angle:1.54}
+  king:{ready:loadKing,face:"shadowform",accent:"#f54668",rim:"#ed587a",scale:7.6,ground:29,angle:1.54}
 };
 
 function paintSkills(f,details,guide){
@@ -95,7 +95,7 @@ export function createShowcase(picker,lobby,calm,guide){
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
     const portrait=portraits[key]=new Image();
-    portrait.src=captainAsset(key,(profile.portrait??profile.face)+"-face.png");
+    portrait.src=captainAsset(key==="king"?"shadowform":key,(profile.portrait??profile.face)+"-face.png");
     portrait.alt="";portrait.draggable=false;
     // Independent crops in the supplied 1671 x 941 artwork. Keep names,
     // keyboard focus, frames and selection state live at every resolution.
@@ -122,7 +122,7 @@ export function createShowcase(picker,lobby,calm,guide){
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087bb8,#06142c 78%)`;
     }else if(key==="king"){
       symbol.style.filter="hue-rotate(95deg)";
-      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#8c33bf,#180d28 78%)`;
+      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#9e264e,#150f23 78%)`;
     }else crop(face,x,284,width,316);
     crop(symbol,cx-31,650,62,58);
     button.style.setProperty("--gem",profile.accent);

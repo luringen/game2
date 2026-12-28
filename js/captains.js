@@ -3,7 +3,7 @@ import {tidalFocus} from "./water-magic.js";
 import {captainLight,bindActorLights} from "./captain-light.js";
 import {preparePack} from "./satchel-pass.js";
 import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
-import {bindMantle,mantleSkin,voidSurface} from "./void-mantle.js";
+import {mantleSkin,voidSurface} from "./void-mantle.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
@@ -103,7 +103,7 @@ void main(){
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
-  vec4 texel=texture(skinMap,tex,${shadow?"portrait?.15:.44":"stormField?.17:portrait?-.52:-.38"});
+  vec4 texel=texture(skinMap,tex,stormField?.17:portrait?-.52:-.38);
   vec3 base=texel.rgb;
   ${legend?"if(texel.a<.32)discard;":""}
   vec2 rm=materials?texture(metalMap,tex).gb:vec2(.78,.0);
@@ -122,7 +122,7 @@ void main(){
     vec3 a=cross(dq,N),b=cross(N,dp);
     vec3 T=a*du.x+b*dv.x,B=a*du.y+b*dv.y;
     float scale=inversesqrt(max(1.e-12,max(dot(T,T),dot(B,B))));
-    vec3 detail=texture(normalMap,tex,${shadow?".68":"portrait?.32:0."}).xyz*2.-1.;
+    vec3 detail=texture(normalMap,tex,portrait?.32:0.).xyz*2.-1.;
     // Suppress the old engraved normal without flattening the actual shell.
     detail.xy*=1.-plate-.63*shirt;
     ${colossus?"detail.xy*=.52;":shadow?"detail.xy*=.42;":""}
@@ -472,7 +472,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={siren:"cefd1e62d58e"};
+const revisions={shadowform:"7f4bed7eb57d",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(revisions[hero])url.searchParams.set("v",revisions[hero]);
@@ -538,8 +538,7 @@ export async function makeCaptain(hero,game){
       return texture;
     }
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
-    const vertices=bytes(part.vertices),rawIndex=bytes(part.indices);
-    const index=profile.shadow?bindMantle(vertices,rawIndex):rawIndex;
+    const vertices=bytes(part.vertices),index=bytes(part.indices);
     if(part.name==="ghoststep-weapon")shapeHammer(vertices);
     for(const [type,raw] of [[gl.ARRAY_BUFFER,vertices],[gl.ELEMENT_ARRAY_BUFFER,index]]){
       gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,raw,gl.STATIC_DRAW);
@@ -606,7 +605,7 @@ export async function makeCaptain(hero,game){
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
-    const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water?f.archonFacing:undefined;
+    const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
     const a=heading??f.visualAim??f.angle;
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
@@ -668,7 +667,7 @@ export async function makeCaptain(hero,game){
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
       for(const p of parts){
-        if(p.weapon&&(f.unarmed||profile.water&&f.fallen||profile.pistol&&!motion.armed))continue;
+        if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
         paint(p,t);
       }
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
@@ -683,7 +682,8 @@ export async function makeCaptain(hero,game){
         if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
         if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       }
-      if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&tip.cast>.01)orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
+      if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&(tip.strike??tip.cast)>.01)
+        orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       const screen=c.getTransform();
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(156/zoom);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field);

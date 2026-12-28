@@ -8,7 +8,7 @@ const tau=2*Math.PI;
 function actor(key,asset){
   const {anchors,skeleton}=JSON.parse(readFileSync(new URL("../img/"+asset+".json",import.meta.url)));
   const move=key==="shadowgem"?legendRig(anchors,key,skeleton):
-    rigFor(anchors,profiles[key==="jarl"?"tempest":key],skeleton);
+    rigFor(anchors,profiles[key==="jarl"?"tempest":key==="king"?"shadowform":key],skeleton);
   const names=Object.keys(anchors);
   const point=(pose,name,v=anchors[name])=>{
     const i=16*names.indexOf(name);
@@ -37,7 +37,7 @@ for(const runWeight of [0,.5,1]){
   }
 }
 
-const runners=[actor("jarl","tempest"),actor("shadowgem","shadowgem"),actor("wick","juggernaut"),actor("siren","siren"),amora];
+const runners=[actor("jarl","tempest"),actor("shadowgem","shadowgem"),actor("wick","juggernaut"),actor("siren","siren"),actor("king","shadowform"),amora];
 for(const fps of [30,60,144]){
   const states=runners.map(({key})=>({look:{key},hero:{harbor:true},angle:0,x:0,y:0}));
   const contacts=runners.map(()=>new Set());

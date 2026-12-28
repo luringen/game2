@@ -81,7 +81,7 @@ class Glb:
         return maps
 
 
-def animations(rig):
+def animations(rig, offset_tolerance=1e-5):
     # Rest-relative local quaternions in captain axes.
     clips = {}
     offsets = None
@@ -104,7 +104,7 @@ def animations(rig):
             # Verify they are constant before sharing them across frames.
             if offsets is None:
                 offsets = local_offsets
-            assert all(math.dist(a, b) < 1e-5 for a, b in zip(offsets, local_offsets))
+            assert all(math.dist(a, b) < offset_tolerance for a, b in zip(offsets, local_offsets))
         clips[name] = b64(data)
     return dict(parents=rig.parents, offsets=[[0,0,0], *offsets], clips=clips, fps=30)
 

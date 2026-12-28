@@ -23,7 +23,7 @@ export const {portrait:sirenPortrait,ready:sirenReady,draw:drawSiren}=elementalM
 export const {portrait:amoraPortrait,ready:amoraReady,draw:drawAmora}=elementalModel("amora");
 export const {portrait:magmaPortrait,ready:magmaReady,draw:drawMagma}=elementalModel("magma");
 export const kingPortrait=new Image();
-kingPortrait.src="img/shadowform-face.png";
+kingPortrait.src=captainAsset("shadowform","shadowform-face.png");
 let king,kingReady;
 export function loadKing(){
   return kingReady??=makeCaptain("shadowform",{}).then(fn=>king=fn).catch(console.warn);

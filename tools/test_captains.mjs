@@ -18,18 +18,18 @@ for(const [hero,profile] of Object.entries(profiles)){
   const model=(profile.asset??hero)+".json";
   const source=readFileSync(new URL("../img/"+model,import.meta.url),"utf8").trim();
   const {anchors,parts,skeleton}=JSON.parse(source);
-  if(hero==="siren"){
+  if(hero==="siren"||hero==="shadowform"){
     // Detect a reused revision when the rig, UVs or artwork have changed.
-    const images=["siren-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
+    const images=[hero+"-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
     const hash=createHash("sha256").update(source);
     for(const file of images)hash.update(readFileSync(new URL("../img/"+file,import.meta.url)));
     const revision=hash.digest("hex").slice(0,12);
     for(const file of [model,...images]){
-      assert.equal(captainAsset(hero,file).searchParams.get("v"),revision,"Update the Siren revision in captains.js");
+      assert.equal(captainAsset(hero,file).searchParams.get("v"),revision,"Update the "+hero+" revision in captains.js");
     }
   }
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -215,6 +215,10 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,tip}=move(f,t,2*t);
       assert.ok(pose.every(Number.isFinite));
       assert.ok(Number.isFinite(tip.x+tip.y));
+      if(profile.shadow){
+        assert.ok(dist(point(pose,index("RightHand"),grip),point(pose,joints*16,grip))<1e-5);
+        assert.ok(Number.isFinite(tip.blade.x+tip.blade.y));
+      }
       if(water){
         const weapon=joints*16;
         assert.ok(dist(point(pose,index("LeftHand"),grip),point(pose,weapon,grip))<1e-5);
