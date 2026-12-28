@@ -76,6 +76,67 @@ function smoothLegs(cycle,firstLeg){
   });
 }
 
+// The Fortune Teller has two casting takes and no separate idle. Use the
+// opening stance for breathing and keep movement on its own distance clock.
+export function fortuneRig(anchors,sk){
+  const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
+  const pose=new Float32Array(16*n),cast=frame();
+  const walk=closeLoop(clip("Walking")),raise=clip("mage_soell_cast"),sweep=clip("mage_soell_cast_4");
+  const run=smoothLegs(closeLoop(clip("run_fast_2")),id.LeftUpLeg);
+  const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
+  const pulse=(age,start,hold,end)=>ease(age/start)*(1-ease((age-hold)/(end-hold)));
+  function upper(take,key,weight){
+    if(weight<=0)return;
+    sample(cast,take,key/(take.length-1),1,false);
+    // Preserve the recorded shoulder direction as the legs turn under it.
+    const [x,y,z,w]=local.rot[0],spine=cast.rot[id.Spine];
+    multiply(spine,cast.rot[0],spine);
+    multiply(spine,[-x,-y,-z,w],spine);
+    for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],cast.rot[i],weight);
+  }
+  return (f,t,a)=>{
+    const phase=(f.stride||0)/(2*pi),gait=ease(f.gait||0),running=ease(f.runWeight||0);
+    const shot=t-(f.firedAt??-10),q=t-(f.galeAt??-10),e=t-(f.fallAt??-10);
+    const age=t-(f.beamAt??-10),beam=f.hero?.wrath?ease(age/.32)*ease(f.hero.wrath/.2):0;
+    const fire=pulse(shot,.09,.16,.41),wave=pulse(q,.10,.26,.56),fall=pulse(e,.21,.97,1.34);
+    const power=Math.max(fire,wave,fall,beam);
+    const breath=Math.sin(t*2.35);
+    sample(local,raise,0,1,false);
+    turn(local.rot[id.Spine],.023*breath,.026*breath,0);
+    turn(local.rot[id.RightForeArm],0,.055*breath,0);
+    turn(local.rot[id.RightArm],0,.38,.16);
+    sample(local,walk,phase,gait);
+    // Right foot passes the root one frame before the end of the fast take.
+    sample(local,run,phase-1/16,gait*running*.92);
+    const pivot=(f.legYaw||0)*gait;
+    turn(local.rot[0],pivot,0,0);
+    turn(local.rot[id.Spine],-pivot*.85,0,0);
+    // Catch the raised jewel at the one-second strike. The other take
+    // sweeps across the chest and extends one hand for the projected beam.
+    upper(raise,e<.8?e*30:24+(e-.8)*52,fall);
+    upper(sweep,42+Math.min(22,q*56),wave);
+    upper(sweep,12+Math.min(9,shot*67),fire);
+    upper(sweep,age<.4?5+age*35:19+.8*Math.sin(age*10),beam);
+    turn(local.rot[id.Neck],(.50*(1-gait)-.21*beam)*(1-wave)*(1-fire),-.14-.24*(1-gait)*(1-power),0);
+    turn(local.rot[id.Spine],0,.27*(f.dashLean||0),0);
+    // run_fast_2 translates nearly four rig units. The server owns travel.
+    local.root[0]=local.root[1]=0;
+    worldPose(local,sk.parents,sk.offsets,world);
+    let floor=Infinity;
+    for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
+    const flight=.012+.065*gait*running;
+    const correction=floor-flight*Math.tanh(Math.max(floor,0)/flight);
+    for(const p of world.pos)p[2]-=correction;
+    skin(pose);
+    const hand=project(world.pos[id.RightHandMiddle1],a);
+    const offhand=project(world.pos[id.LeftHandMiddle1],a);
+    const source=wave>fire?offhand:hand;
+    const tip={...source,hand,offhand,cast:power,
+      hands:[hand,offhand].map(p=>({x:p.x/1.2,y:p.y/1.2}))};
+    return {pose,tip,power,leap:0,raise:0};
+  };
+}
+
 export function rangerRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
   const pose=new Float32Array(16*(n+2)),archery=clip("Draw_and_Shoot_from_Back");

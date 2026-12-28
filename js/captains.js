@@ -1,3 +1,4 @@
+import {charm} from "./heart-magic.js";
 import {tidalFocus} from "./water-magic.js";
 import {captainLight,bindActorLights} from "./captain-light.js";
 import {preparePack} from "./satchel-pass.js";
@@ -725,6 +726,7 @@ export async function makeCaptain(hero,game){
     const half=78/zoom;
     c.drawImage(model,-half,-8-half,2*half,2*half);
     if(black)shadowPool(c,f,t,depth,true);
+    if(profile.fortune&&!f.fallen)charm(c,tip,game.calm?0:t,power);
     if(profile.water&&!f.unarmed&&!f.fallen)tidalFocus(c,tip,game.calm?0:t,power,game.calm);
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     c.restore();

@@ -24,6 +24,8 @@ for(const [key,{accent,name,rim}] of Object.entries(legends)){
   crew[key]={key,name,body:accent,cloth:"#242236",accent,skin:"#d6b69e",boot:"#171923",gun:"#21232a",gunTrim:rim};
 }
 import {legends} from "./legends.js";
+crew.amora={key:"amora",name:"Amora",body:"#e53565",cloth:"#501039",accent:"#ff7aa7",skin:"#e19476",
+  boot:"#491739",gun:"#631430",gunTrim:"#ffce80"};
 crew.magma={key:"magma",name:"Magma Titan",body:"#db3914",cloth:"#342028",accent:"#ff9627",skin:"#392328",
   boot:"#261421",gun:"#472a20",gunTrim:"#ffa024"};
 crew.siren={key:"siren",name:"Siren",body:"#29cfff",cloth:"#10274d",accent:"#49ffe9",skin:"#ca8866",

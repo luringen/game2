@@ -57,6 +57,11 @@ export const arsenal = {
     ["Skybreaker","Roar, repel and stun nearby foes for 1.4s.",9,"wave"],
     ["Storm Breath","Breathe six surges of lightning into a cone. Move to chase.",33,"barrage"],
     ["Wingbeat","Surge toward your aim on outstretched wings.",8,"jet"]],
+  "amora":[
+    ["Rose Spiral","Send a whirlwind of petals forward, lifting and stunning foes for 2s.",7,"vortex"],
+    ["Heartfall","Call down a heartstone after 1s. You can move during the cast.",6,"eruption"],
+    ["Soulmates","Steer a beam of rose light. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
+    ["Heart Rush","Sprint 100% faster for 2 seconds in a trail of petals.",8,"jet"]],
   "magma":[
     ["Ash Cyclone","Send a column of ash and lava forward, lifting and stunning enemies.",7,"vortex"],
     ["Eruption","Split the ground after 1s. You can move during the cast.",6,"eruption"],

@@ -6,7 +6,7 @@ import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
-import {legendModels,drawMagma,drawSiren,drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
+import {legendModels,drawAmora,drawMagma,drawSiren,drawRogue,drawKing,drawCorsair,drawEmber,drawRift,drawWick} from "./rift.js";
 import {tempest,windTrail} from "./storm-weather.js";
 import {stormFrame} from "./storm-assets.js";
 import {stormRenderer,tempestReady} from "./graphics.js";
@@ -2552,12 +2552,13 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   if(liftOff){
     const fire=look.key==="ember";
     ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff*.49;
-    glow(ctx,0,0,44,fire?"#ff631577":"#53bcff77");
+    const rose=look.key==="amora";
+    glow(ctx,0,0,44,rose?"#ff397b77":fire?"#ff631577":"#53bcff77");
     ctx.scale(1,.42);
     for(let i=0;i<3;i++){
       const a=time*7+i*2.094;
       ctx.beginPath();ctx.arc(0,0,30+3*Math.sin(a),a,a+1.5);
-      ctx.strokeStyle=i?(fire?"#ff8431":"#7edaff"):"#fff2b7";ctx.lineWidth=3;ctx.stroke();
+      ctx.strokeStyle=i?(rose?"#ff8eaf":fire?"#ff8431":"#7edaff"):"#fff2b7";ctx.lineWidth=3;ctx.stroke();
     }
     ctx.restore();
   }
@@ -2622,7 +2623,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   ctx.scale(1.22*modelScale,1.22*modelScale);
   const armed=!f.unarmed || (f.gold&&!f.wall);
   if(look.key==="jarl"&&!stormRenderer)tempestReady?.();
-  const tip=legendModels[look.key]?.draw(ctx,f,time,flash)??(look.key==="magma"?drawMagma(ctx,f,time,flash):look.key==="siren"?drawSiren(ctx,f,time,flash):look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash));
+  const tip=legendModels[look.key]?.draw(ctx,f,time,flash)??(look.key==="amora"?drawAmora(ctx,f,time,flash):look.key==="magma"?drawMagma(ctx,f,time,flash):look.key==="siren"?drawSiren(ctx,f,time,flash):look.key==="rogue"?drawRogue(ctx,f,time,flash):look.key==="king"?drawKing(ctx,f,time,flash):look.key==="corsair"?drawCorsair(ctx,f,time,flash):look.key==="ember"?drawEmber(ctx,f,time,flash):look.key==="wick"?drawWick(ctx,f,time,flash):look.key==="rift"?drawRift(ctx,f,time,flash):look.key==="jarl"&&stormRenderer?.(ctx,f,time,sky,flash));
   if(tip){
     if(socketView&&look.key==="rogue"){
       const m=socketView.multiply(ctx.getTransform());

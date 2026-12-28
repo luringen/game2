@@ -1,3 +1,4 @@
+import {roseRing} from "./heart-magic.js";
 import {violetRing} from "./dreadbeard.js";
 import {linkAsync} from "./captain-pass.js";
 
@@ -98,7 +99,8 @@ export function compass(c,x,y,local,time,hero){
   c.globalAlpha*=local?1:.48;
   const first=hero==="rift"?24:hero==="jarl"?36:0;
   const r=local?56:46,h=r*(first?.52:.575);
-  if(hero==="king")violetRing(c,0,0,r*.72,time);
+  if(hero==="amora")roseRing(c,r*.72,time);
+  else if(hero==="king")violetRing(c,0,0,r*.72,time);
   else if(sheet){
     const i=first?first+Math.floor(time*6)%12:Math.floor(time*12)%24;
     c.drawImage(sheet,i%6*168,Math.floor(i/6)*144,168,144,-r,-h,r*2,h*2);

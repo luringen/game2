@@ -13,7 +13,7 @@ import combat, heroes, harbor, server
 
 DT = .05
 COMBOS = {
-    "jarl": "esqr", "siren": "esqr", "magma": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
+    "jarl": "esqr", "siren": "esqr", "magma": "esqr", "amora": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
     "rift": "eqsr", "rogue": "esrq",
     "samurai":"eqsr", "kalestra":"eqsr", "aelthira":"eqsr", "drake":"qser",
     "runeshell":"qers", "shadowgem":"eqsr", "lyra":"eqsr"

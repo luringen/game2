@@ -1,5 +1,6 @@
 import {combat} from "./combat-rules.js";
 import {colossusRig} from "./colossus.js";
+import {fortuneRig} from "./relic-motion.js";
 import {mageRig} from "./mage-motion.js";
 import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
@@ -77,6 +78,7 @@ function plant(pose,limb,hip,target,yaw,roll){
 }
 
 export const profiles={
+  amora:{locomotion:"ground",fortune:true},
   magma:{locomotion:"ground",mage:true,volcanic:true},
   siren:{locomotion:"ground",mage:true,water:true},
   shadowform:{locomotion:"ground",mage:true,shadow:true},
@@ -213,6 +215,7 @@ export function rigFor(anchors,profile,skeleton){
   // The historical nine-joint rig remains the reference for hitbox baking.
   if(profile.colossus)return skeleton?colossusRig(anchors,skeleton):lanternRig(anchors);
   if(profile.locomotion==="sovereign")return sovereignRig(anchors,skeleton);
+  if(profile.fortune)return fortuneRig(anchors,skeleton);
   if(profile.mage)return mageRig(anchors,skeleton,shadowGlide,profile);
   if(profile.casting)return sentinelRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);

@@ -196,6 +196,8 @@ class Combat(unittest.TestCase):
             return [e.kwargs for e in events.call_args_list if e.args[0]=="fork"]
 
     def test_elemental_cast_parity(self):
+        self.assertIn("amora",combat.STORM_MAGES)
+        self.assertIs(combat.KITS["amora"],combat.KITS["jarl"])
         self.play()
         def trace(key, slot):
             self.ranged_lane(key,5)
@@ -348,7 +350,7 @@ class Combat(unittest.TestCase):
 
     def test_area_attacks_clip_monster_edges_but_not_players_outside(self):
         self.play()
-        for key,slot,width in (("jarl","thunder",128),("magma","thunder",128),("ember","q",128),("king","q",100)):
+        for key,slot,width in (("jarl","thunder",128),("magma","thunder",128),("amora","thunder",128),("ember","q",128),("king","q",100)):
             with self.subTest(key=key):
                 group=self.ranged_lane(key,5)
                 for i,v in enumerate(group):

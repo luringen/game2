@@ -297,7 +297,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
   const colossus=f.look?.key==="wick",shell=f.look?.key==="runeshell";
-  const ranger=f.look?.key==="shadowgem";
+  const ranger=f.look?.key==="shadowgem",fortune=f.look?.key==="amora";
   const sourceGait=shell||ranger||f.look?.key==="lyra";
   const dread=f.look?.key==="king"||f.look?.key==="siren"||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
@@ -443,7 +443,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   // planted intervals on each side of the 21-interval loop.
   // Voidstalker's planted foot moves about .16 units per Run_03 key.
   // Match the blend in rangerRig so slowing down never swaps the planted leg.
-  const length=ranger?scale*(1.70+2.14*f.runWeight*f.runWeight*(3-2*f.runWeight)):
+  const length=fortune?scale*(1.72+2.25*f.runWeight):ranger?scale*(1.70+2.14*f.runWeight*f.runWeight*(3-2*f.runWeight)):
     ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(tempest||lord)?scale*(2.04+1.63*f.runWeight):
     shell?scale*2.85:colossus?scale*(2.15+2.55*f.runWeight):dread?scale*(1.9+1.28*f.runWeight):
@@ -481,7 +481,11 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
-    if(ranger){
+    if(fortune){
+      // run_fast_2 covers 3.97 units in 16 frames at 30 Hz. Keep even
+      // Shift below its recorded 1.875 cycles/s in every direction.
+      strideTravel=Math.min(strideTravel,length*dt*1.56);
+    }else if(ranger){
       // A full inverse camera projection used to double the cadence up-screen.
       // Keep some depth compensation, bounded even during a quick roll.
       strideTravel=Math.min(strideTravel*Math.hypot(x,1.25*y),length*dt*1.6);

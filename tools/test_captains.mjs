@@ -15,7 +15,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const {locomotion}=profile;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+(profile.asset??hero)+".json",import.meta.url)));
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.shadow||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -84,6 +84,33 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(step>0&&Math.abs(step-ref)<1e-8,hero+" directional stride");
       }
     }
+  }
+  if(profile.fortune){
+    assert.deepEqual(Object.keys(skeleton.clips).sort(),["Walking","mage_soell_cast","mage_soell_cast_4","run_fast_2"]);
+    const times=[{firedAt:.88},{galeAt:.85},{fallAt:.31},{beamAt:.4,hero:{wrath:2}}];
+    for(const fps of [30,60,144]){
+      const f={look:{key:hero},angle:0,x:0,y:0};
+      for(let d=0;d<8;d++){
+        const a=d*Math.PI/4;
+        for(let i=0;i<fps;i++){
+          f.frameX=f.x;f.frameY=f.y;
+          const speed=i<fps*.75?322.575:645.15;
+          f.x+=speed*Math.cos(a)/fps;f.y+=speed*Math.sin(a)/fps;
+          const phase=f.stride||0;
+          animateCrew(f,1/fps,d+i/fps);
+          const delta=f.stride-phase,cycles=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))*fps/(2*Math.PI);
+          assert.ok(cycles<=1.561&&cycles>.9,"slower than the original 30/16 Hz cycle");
+          const pose=move(f,1,0).pose.slice();
+          const hip=point(pose,index("Hips"),anchors.Hips);
+          assert.ok(Math.hypot(hip[0],hip[1])<1e-5,"no doubled root movement");
+          const cast=move({...f,...times[i%times.length]},1,0);
+          assert.ok(cast.power>.65&&cast.tip.hands.every(p=>Number.isFinite(p.x+p.y)));
+          assert.deepEqual(cast.pose.subarray(index("LeftUpLeg")),pose.subarray(index("LeftUpLeg")));
+        }
+      }
+    }
+    console.log(hero,"OK");
+    continue;
   }
   if(profile.colossus){
     assert.deepEqual(Object.keys(skeleton.clips).sort(),["Idle_02","Run_03","Walking","mage_soell_cast_5","mage_soell_cast_6"]);

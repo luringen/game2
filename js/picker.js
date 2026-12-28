@@ -5,7 +5,7 @@ import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
 import {legends} from "./legends.js";
-import {legendModels,loadKing,magmaReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
+import {legendModels,loadKing,amoraReady,magmaReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 
@@ -19,6 +19,7 @@ const profiles={
   wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
+  amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
   magma:{ready:magmaReady,face:"magma",accent:"#ff6726",rim:"#ff5812",scale:7.8,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:7.7,ground:29,angle:1.55},
   king:{ready:loadKing,face:"shadowform",accent:"#bd54ff",rim:"#cb73ff",scale:7.6,ground:29,angle:1.54}
@@ -109,7 +110,7 @@ export function createShowcase(picker,lobby,calm,guide){
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
     };
-    if(legends[key]){
+    if(legends[key]||key==="amora"){
       face.style.background=`url("${portrait.src}") center 45%/cover no-repeat,radial-gradient(ellipse at 50% 62%,${profile.accent},#080a16 76%)`;
     }else if(key==="wick"){
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087858,#031a1a 78%)`;

@@ -64,7 +64,7 @@ function fit(){
   return discs;
 }
 
-for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",magma:"magma",rogue:"rogue",...Object.fromEntries(Object.keys(legends).map(k=>[k,k]))})){
+for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",magma:"magma",amora:"amora",rogue:"rogue",...Object.fromEntries(Object.keys(legends).map(k=>[k,k]))})){
   if(only&&only!==key)continue;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
   const jointCount=Object.keys(anchors).length;
@@ -117,7 +117,7 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
-        if(key==="runeshell"||key==="lyra"||key==="shadowgem")f.legYaw=-y*1.48;
+        if(key==="runeshell"||key==="lyra"||key==="shadowgem"||key==="amora")f.legYaw=-y*1.48;
         if(profile.rogue){
           f.legYaw=-y*1.48;
         }

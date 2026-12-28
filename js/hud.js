@@ -1,7 +1,7 @@
 import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
-import {legendModels,magmaPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {legendModels,amoraPortrait,magmaPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -85,6 +85,7 @@ tempestPortrait.src="img/tempest-face.png";
 export function portraitArt(r){
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
   if(legendModels[r.look.key]?.portrait.naturalWidth)return legendModels[r.look.key].portrait;
+  if(r.look.key==="amora"&&amoraPortrait.naturalWidth)return amoraPortrait;
   if(r.look.key==="magma"&&magmaPortrait.naturalWidth)return magmaPortrait;
   if(r.look.key==="siren"&&sirenPortrait.naturalWidth)return sirenPortrait;
   if(r.look.key==="king"&&kingPortrait.naturalWidth)return kingPortrait;
@@ -259,7 +260,7 @@ export function paintedSkill(c,hero,i,x,y,size){
   const image=legendRow>=0?legendSheet:extraSheets.get(hero)??sheet;
   const row=image===sheet?skillRows.indexOf(hero):legendRow>=0?legendRow:0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
-  if(hero==="runeshell"||hero==="shadowgem"||hero==="lyra"){
+  if(hero==="runeshell"||hero==="shadowgem"||hero==="lyra"||hero==="amora"){
     const w=image.naturalWidth/3,h=image.naturalHeight/2;
     c.drawImage(image,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;
