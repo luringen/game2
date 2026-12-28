@@ -39,9 +39,9 @@ void main(){
   float inside=1.-smoothstep(.91,1.055,r);
   float shadow=inside*(.5+.18*fog+.15*bell((r-.78)*5.));
   float heart=bell(2.07*r);
-  vec3 light=vec3(.026,.031,.082)*inside*(.49+fog)+
-    vec3(.082,.036,.31)*heart*(.76+.56*fog+.29*charge);
-  light+=vec3(.014,.115,.127)*fog*fog*inside;
+  vec3 light=vec3(.068,.024,.012)*inside*(.49+fog)+
+    vec3(.34,.088,.012)*heart*(.76+.56*fog+.29*charge);
+  light+=vec3(.2,.077,.012)*fog*fog*inside;
   if(abs(field.w)>.5){
     // Keep the ground cue in the real forward hit sector, even when
     // the hammer traces a complete circle above it.
@@ -54,12 +54,12 @@ void main(){
     float line=bell(side*37.)+.32*bell(side*11.);
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
-    vec3 wake=mix(vec3(.29,.145,.79),vec3(.018,.73,.68),step(.0,field.w))*(splash+.29*fog);
-    vec3 frost=vec3(.63,.969,1.)*streak*(.7+fog);
-    result=vec4((wake+frost)*(field.w>1.5?.36:.25),.25*splash+.17*streak)*strength*sector;
+    vec3 wake=mix(vec3(.91,.17,.015),vec3(1.,.51,.045),step(.0,field.w))*(splash+.29*fog);
+    vec3 fire=vec3(1.,.87,.46)*streak*(.7+fog);
+    result=vec4((wake+fire)*(field.w>1.5?.36:.25),.25*splash+.17*streak)*strength*sector;
     return;
   }
-  // Spectral tongues curve up from the perimeter. The wisps flow
+  // Flame tongues curve up from the perimeter. The wisps flow
   // independently of the hit boundary, which stays at the exact radius.
   vec2 n=turn(-t*2.35)*polar;
   float s=2.*n.x*n.y,c=n.x*n.x-n.y*n.y;
@@ -72,18 +72,18 @@ void main(){
   float haze=exp(-19.*abs(1.-r));
   float shimmer=.82+.20*c+.24*fog;
   float flare=(.67+.27*charge+.33*heat)*shimmer*(1.-smoothstep(.0,.45,u));
-  vec3 edge=mix(vec3(.22,1.58,1.51),vec3(1.21,.58,2.),field.z);
-  light+=edge*rim*flare+vec3(.17,.082,.48)*haze*flare;
-  light+=vec3(.194,.837,.92)*flame*(.82+.39*charge);
+  vec3 edge=mix(vec3(1.95,1.02,.16),vec3(2.15,.28,.055),field.z);
+  light+=edge*rim*flare+vec3(.52,.127,.018)*haze*flare;
+  light+=vec3(1.04,.36,.027)*flame*(.82+.39*charge);
   // Growing arc doubles as a wind-up clock. Shipbreaker's 140-unit inner
   // damage tier stays readable even when the image is in reduced motion.
   float arc=atan(p.x,p.y+.00001)*.15915494+.5;
-  light+=vec3(.14,.28,.31)*rim*step(arc,charge)*(1.-impact);
-  if(field.y>0.)light+=vec3(.51,.338,1.)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
+  light+=vec3(.35,.26,.12)*rim*step(arc,charge)*(1.-impact);
+  if(field.y>0.)light+=vec3(1.32,.81,.24)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
   float pressure=1.-pow(1.-min(1.,u*2.05),3.);
   float shock=bell((r-pressure)*10.)*heat;
-  light+=vec3(.27,.63,.77)*shock*(.41+fog);
-  light+=vec3(.10,.065,.25)*heat*inside*(.49+fog);
+  light+=vec3(1.,.44,.044)*shock*(.41+fog);
+  light+=vec3(.28,.075,.011)*heat*inside*(.49+fog);
   // The smoke breaks into brush strokes on release, leaving the floor clear.
   float dissolve=1.-smoothstep(.86,1.33,u*.95+.26*r+.23*(1.-fog));
   float gain=fade*dissolve;
@@ -120,7 +120,7 @@ out vec4 result;
 void main(){
   float mask=(1.-smoothstep(.12,1.,abs(st.y)+.94*abs(st.x)))*ash.x;
   float hot=smoothstep(.35,.91,ash.y);
-  result=vec4(mix(vec3(.034,.031,.078),vec3(.23,.48,.54),hot),.87*(1.-hot))*mask;
+  result=vec4(mix(vec3(.053,.021,.009),vec3(.74,.34,.036),hot),.87*(1.-hot))*mask;
 }`;
 
 export async function makeAuraEmitter(gl){

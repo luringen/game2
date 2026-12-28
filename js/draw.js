@@ -2512,7 +2512,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
     ctx.rotate(dashAngle);
     const tint=kits[f.look.key]?.color||"#62eaff";
     const trail=ctx.createLinearGradient(-94,0,-8,0);
-    trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,"#e3fffd");
+    trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,f.look.key==="rift"?"#ffe4a0":"#e3fffd");
     ctx.globalCompositeOperation="lighter";
     for(const d of [-1,1]){
       const curl=3*Math.sin(time*29+d);
@@ -2796,7 +2796,7 @@ function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
     const y=plateY-(f.stun||f.brine?35:17);
     const text=f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
-    if(f.hero.blood)ctx.fillStyle="#58f5e9";
+    if(f.hero.blood)ctx.fillStyle=f.look.accent;
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }
   if(f.stun>0||f.brine>0){

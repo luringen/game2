@@ -977,6 +977,55 @@ class Deathmatch(TestCase):
         self.assertLessEqual(self.rook.get("stun_end",0),self.now)
         self.assertAlmostEqual(p["cd"]["r"]-self.now,23.35)
 
+    def test_groundbreaker_takes_gale_damage_but_finishes_the_leap(self):
+        p=self.spawn_rift()
+        caster=self.hex
+        caster.update(look="jarl",x=1360)
+        heroes.reset(caster)
+        self.sim.cast(p,"e",0,160)
+        self.sim.cast(caster,"q",math.pi)
+        self.advance(7)
+        self.assertEqual(p["hp"],113)
+        self.assertGreater(p["x"],1100)
+        self.assertLessEqual(max(p["air"],p["stun_end"],p["resolve_until"]),self.now)
+        self.advance(3)
+        self.assertAlmostEqual(p["x"],1260)
+        self.assertGreater(caster["stun_end"],self.now)
+        self.assertTrue(heroes.combat.control(p,self.now,.4))
+
+    def test_shipbreaker_survives_vortex_and_stuns_work_again_after_impact(self):
+        p=self.spawn_rift()
+        caster=self.hex
+        caster.update(look="king",x=1340)
+        heroes.reset(caster)
+        self.sim.cast(caster,"e",math.pi,200)
+        self.advance(10)
+        self.sim.cast(p,"r",0)
+        hp=self.rook["hp"]
+        self.advance(11)
+        self.assertLessEqual(p["stun_end"],self.now)
+        self.assertEqual(p["x"],1100)
+        self.assertFalse(heroes.combat.control(p,self.now,.2,chained=True))
+        self.advance(2)
+        self.assertEqual(self.rook["hp"],hp-65)
+        self.sim.magic.area(caster,heroes.pos(p),100,1,stun=.6)
+        self.assertAlmostEqual(p["stun_end"],self.now+.6)
+
+    def test_breaker_control_window_ends_at_impact_and_on_transfer(self):
+        p=self.spawn_rift()
+        for slot in ("e","r"):
+            self.sim.cast(p,slot,0,60)
+            until=self.now+heroes.RIFT_DELAY[slot]
+            self.assertTrue(heroes.combat.stun_immune(p,self.now))
+            self.assertTrue(heroes.combat.stun_immune(p,until-.001))
+            self.assertFalse(heroes.combat.stun_immune(p,until))
+            self.sim.break_travel()
+            self.assertFalse(heroes.combat.stun_immune(p,self.now))
+            self.advance(15)
+        self.sim.cast(p,"q",0)
+        self.assertIn("q",p["cd"])
+        self.assertTrue(heroes.combat.control(p,self.now,.5))
+
     def test_rift_engage(self):
         p=self.spawn_rift()
         v=self.rook

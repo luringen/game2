@@ -32,8 +32,8 @@ crew.rogue={key:"rogue",name:"Phantom",body:"#8c63d8",cloth:"#1a1539",skin:"#ad8
   accent:"#49ffe4",boot:"#171228",gun:"#472088",gunTrim:"#69fce2"};
 crew.ember={key:"ember",name:"Inferna",body:"#ff7134",cloth:"#242034",skin:"#e0440a",
   accent:"#ffc051",boot:"#421f19",gun:"#ed3c07",gunTrim:"#ffc051"};
-crew.rift={key:"rift",name:"Bloodfang",body:"#26c9c2",cloth:"#141e2a",skin:"#81747b",
-  accent:"#58f5e9",boot:"#22252c",gun:"#414a58",gunTrim:"#795cff"};
+crew.rift={key:"rift",name:"Bloodfang",body:"#ff9027",cloth:"#211919",skin:"#ac6e47",
+  accent:"#ffcf64",boot:"#291f1d",gun:"#46322b",gunTrim:"#ff6721"};
 crew.riptide={key:"riptide",name:"Riptide",body:"#4edefb",cloth:"#223456",skin:"#7288c8",
   accent:"#e9ba62",boot:"#452c36",gun:"#244563",gunTrim:"#69ffff"};
 

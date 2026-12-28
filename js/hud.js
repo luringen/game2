@@ -265,7 +265,8 @@ export function skillArt(c,a,i,x,y,hero,col){
   if(paintedSkill(c,hero,i,x-36,y-36,72))return;
   if(hero==="rogue"&&!a.locked)col=i===1||i===4?"#51f8df":"#b58aff";
   if(hero==="wick"&&!a.locked)col=kits.wick.color;
-  if((hero==="jarl"||a.id==="dash")&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
+  if(hero==="rift"&&a.id==="dash"&&!a.locked)col=kits.rift.color;
+  if((hero==="jarl"||a.id==="dash"&&hero!=="rift")&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
   const key=a.icon||a.id;
   const stamp=key+col;
   let art=medallions.get(stamp);
@@ -452,7 +453,7 @@ function bar(c,h,w,height){
   }else if(s.blood||s.bloodHits||formCooldown(f,h.time)>0){
     const status=s.blood?"BLOOD AURA  "+s.blood.toFixed(1)+"s":s.bloodHits?"BLOOD AURA  "+s.bloodHits+"/3":
       tempestForm(f).bonus;
-    plaque(c,-88,y-83,176,24);label(c,status,0,y-70,14,mint);
+    plaque(c,-88,y-83,176,24);label(c,status,0,y-70,14,f.look.key==="rift"?f.look.accent:mint);
   }
   c.restore();
 }

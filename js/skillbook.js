@@ -19,8 +19,8 @@ export const arsenal = {
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "rift":[
     ["Upheaval","Cleave and launch nearby enemies.",7.5,"vortex"],
-    ["Groundbreaker","Leap and stun enemies within 130 of landing.",8,"anchor"],
-    ["Shipbreaker","Wind up for 0.65s. Slow by 25% for 1.5s.",24,"hull"],
+    ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
+    ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
   "magma":[
     ["Ash Cyclone","Send a column of ash and lava forward, lifting and stunning enemies.",7,"vortex"],

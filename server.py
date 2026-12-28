@@ -842,7 +842,7 @@ def storm_tick(room,now):
                 hurt_player(room,p,None,12,source="kraken")
     if 6.5<=age<duration-3:
         for p in room["players"].values():
-            if not vulnerable(p) or now<max(p.get("vortex_safe",0),p.get("hook_until",0)):continue
+            if not vulnerable(p) or combat.stun_immune(p,now) or now<max(p.get("vortex_safe",0),p.get("hook_until",0)):continue
             if any(math.hypot(p["x"]-x,p["y"]-y)<41 for x,y in vortices):
                 p.update(pull=None,root=now+2.7,vortex_end=now+2.7,stun_end=now+2.7,vortex_safe=now+6,dodge=False,rope=None)
 

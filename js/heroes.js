@@ -43,7 +43,7 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
-kits.rift={color:"#26c9c2",gun:"axe",basic:"Hammer Cleave",secondary:"Shockwave",hz:122,
+kits.rift={color:crew.rift.body,gun:"axe",basic:"Hammer Cleave",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 // The guide, quick bar and practice panel start from the same rank-one values.
 for(const [key,kit] of Object.entries(combat.kits)){
@@ -430,7 +430,7 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="launch"&&m.look==="rift"){
-    g.spark(m.x,m.y,"#a3f7ff",12);
+    g.spark(m.x,m.y,crew.rift.accent,12);
     return;
   }
   if(m.kind==="blink"&&f){

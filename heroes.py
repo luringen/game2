@@ -103,7 +103,7 @@ def clear_darkness(p):
     p.pop("primary_burst",None)
     p.pop("rift_ink",None)
     p.pop("hammer_step",None)
-    p.update(blood_end=0,blood_hits=0,shade_end=0)
+    p.update(blood_end=0,blood_hits=0,shade_end=0,jump_until=0,shipbreaker_until=0)
 
 def reset(p, practice=False):
     if practice or not p.get("harbor"):p.pop("maelstrom",None)
@@ -366,7 +366,7 @@ class Arena:
         if not self.hit(p,v,b["damage"],"buck",angle) or not v["hp"]:return
         hook=v.get("hook_combo")
         chained=hook and hook[0]==p["id"] and self.now<=hook[1]
-        if not chained and not combat.control(v,self.now,.2):return
+        if not combat.control(v,self.now,.2,chained=chained):return
         v.pop("hook_combo",None)
         v.update(caught=None,rope=None,hook_until=0,dash_end=0,soul_push=(self.now,angle,0),
                  root=max(v.get("root",0),self.now+.2))
@@ -537,7 +537,7 @@ class Arena:
             p.pop("repelled",None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
-                     hook_until=0,dash_end=0,dodge=False,jump_until=0,rift_busy=0,root=0,
+                     hook_until=0,dash_end=0,dodge=False,jump_until=0,shipbreaker_until=0,rift_busy=0,root=0,
                      stun_end=0,vortex_end=0,wrath_end=0,shade_end=0,air=0,
                      flight_end=0,storm_end=0,scope_end=0,rounds=0,recasts=[],
                      quick_until=0)
@@ -951,7 +951,7 @@ class Arena:
                     if z["p"] is v and z["slot"] in ("rift_move","rift_e","rift_r") and v.get("root")==z["end"]+.09:
                         v["root"]=v.get("stun_end",0)
                 self.zones[:]=[z for z in self.zones if z["p"] is not v or not z["slot"].startswith("rift_")]
-            v.update(wrath_end=0,scope_end=0,rounds=0,rift_busy=0,jump_until=0,rope=None,
+            v.update(wrath_end=0,scope_end=0,rounds=0,rift_busy=0,jump_until=0,shipbreaker_until=0,rope=None,
                      hook_until=0,dash_end=0,flight_end=0,storm_end=0,wind=0,rewind=None)
             v.update(dodge=False,disorient=dict(start=self.now,elapsed=0,facing=v.get("a",0)))
             if v.get("training_bot"):v["returning"]=True
@@ -1083,6 +1083,7 @@ class Arena:
                     self.start_cooldown(p,slot,cd)
                     delay=max(.05,delay*distance/reach)
                 else:p["jump_until"]=self.now+delay
+            elif slot=="r":p["shipbreaker_until"]=self.now+delay
             if travel or slot=="r":
                 p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
             zone=dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
@@ -1112,8 +1113,12 @@ class Arena:
     def rift_zone(self,z,motion=None):
         p=z["p"]
         slot=z["slot"][5:]
-        if not p["alive"] or p["look"]!="rift" or p.get("stun_end",0)>self.now:
-            p["jump_until"]=0
+        # A stun applied on the landing tick can lock recovery but cannot
+        # retroactively cancel the leap or the hammer strike.
+        landing=slot in ("e","r") and self.now+1e-8>=z["end"]
+        if not p["alive"] or p["look"]!="rift" or (p.get("stun_end",0)>self.now and not landing):
+            if slot=="e":p["jump_until"]=0
+            if slot=="r":p["shipbreaker_until"]=0
             return False
         if slot=="a" and (p["dodge"] or disoriented(p,self.now)):return False
         if slot in ("e","move"):
@@ -1125,6 +1130,8 @@ class Arena:
             z["x"],z["y"]=pos(p)
         if self.now+1e-8<z["end"]:return True
         x,y=pos(z)
+        if slot=="e":p["jump_until"]=0
+        if slot=="r":p["shipbreaker_until"]=0
         if slot!="a":self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
         contacts=[]
@@ -1166,7 +1173,7 @@ class Arena:
         for v in list(self.targets(p)):
             if dist(pos(v),pos(b))>215:continue
             a=atan2(v["y"]-b["y"],v["x"]-b["x"])
-            if self.hit(p,v,16,"sonic",a) and v["hp"]:
+            if self.hit(p,v,16,"sonic",a) and v["hp"] and not combat.stun_immune(v,self.now):
                 self.push(v,a,175)
                 v.update(rope=None,hook_until=0,stun_end=max(self.now+.65,v.get("stun_end",0)))
                 v["root"]=max(v.get("root",0),v["stun_end"])
@@ -1378,7 +1385,7 @@ class Arena:
                 if shadow:
                     self.hit(z["p"],v,z["damage"],"undertow",z["a"])
                     continue
-                if self.api.blocks_shot(self.room,v,z["a"],0):continue
+                if self.api.blocks_shot(self.room,v,z["a"],0) or combat.stun_immune(v,self.now):continue
                 until=self.now+LIFT_TIME
                 v.update(air_duration=LIFT_TIME,lift_hitbox=True,air=max(v.get("air",0),until),root=max(v.get("root",0),until),stun_end=max(v.get("stun_end",0),until),
                          rope=None,hook_until=0,dash_end=0,vortex_end=0)

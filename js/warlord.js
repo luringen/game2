@@ -28,7 +28,7 @@ const finisher=["Axe_Spin_Attack",1,24.5,39,.15,.39];
 // and stretches the take to the longer server wind-up.
 const jump=["Basic_Jump",39,71.5,108];
 const casts={
-  s:["Attack",24,33,39,.09,.31],
+  s:["Attack",24,33,39,.105,.34],
   q:["Axe_Spin_Attack",1,29,39,.18,.44],
   e:[...jump,.145,.49],
   r:[...jump,.19,.63]

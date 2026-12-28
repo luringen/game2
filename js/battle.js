@@ -302,7 +302,7 @@ function shot(c,data,g,t){
   if(key==="jarl"&&slot==="gale"){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
-  if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
+  if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t,g.calm);
   if(slot==="salvo"){
     c.save();c.translate(x,y-54);c.rotate(a);
     glow(c,0,0,28,"#bb77ffbe");line(c,"#6b1dbd99",13,-94,0,6,0);
@@ -809,6 +809,11 @@ export function battleArt(c,g,view,plates=null){
       elementArt[f.look.key].hit(c,m.x,m.y,age,g.calm);continue;
     }
     if(fields&&m.kind==="void"&&f?.look.key==="jarl")continue;
+    if(m.kind==="impact"&&m.slot==="shockwave"&&f?.look.key==="rift"){
+      const a=m.a??Math.atan2(m.y-f.y,m.x-f.x);
+      hammerImpact(c,{a,contacts:[[m.x,m.y]]},age,g.calm);
+      continue;
+    }
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
     if(m.kind==="sigil"){sigil(c,m.look,0,0,m.a,m.color,u,true)}

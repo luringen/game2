@@ -89,7 +89,7 @@ const clamp=n=>Math.min(1,Math.max(0,n));
 function stroke(c,color,width){
   c.strokeStyle=color;c.lineWidth=width;c.stroke();
 }
-function halo(c,x,y,r,color,edge="#24204f00"){
+function halo(c,x,y,r,color,edge="#47201300"){
   const g=c.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color);g.addColorStop(1,edge);
   c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
@@ -101,10 +101,10 @@ function ring(c,r,color,width,end=tau){
 function shard(c,x,y,w,h,a,ruby=false){
   c.save();c.translate(x,y);c.rotate(a);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(0,h*.56);c.lineTo(-w,0);c.closePath();
-  c.fillStyle=ruby?"#010507":"#24204f";c.fill();stroke(c,ruby?"#24beaf":"#795cff",.95);
+  c.fillStyle=ruby?"#010507":"#472013";c.fill();stroke(c,ruby?"#24beaf":"#ff5812",.95);
   c.beginPath();c.moveTo(0,-h);c.lineTo(w,0);c.lineTo(-w*.5,h*.22);
-  c.fillStyle=ruby?"#061f23":"#26c9c2";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
-  stroke(c,ruby?"#75e9d8":"#a3f7ff",1.3);c.restore();
+  c.fillStyle=ruby?"#061f23":"#ff9e26";c.fill();c.beginPath();c.moveTo(-w,0);c.lineTo(0,-h);
+  stroke(c,ruby?"#75e9d8":"#ffe5a0",1.3);c.restore();
 }
 
 export function riftAuras(c,g,view){
@@ -115,16 +115,16 @@ export function riftAuras(c,g,view){
     if(fx.slot==="a")continue;
     c.save();c.translate(fx.x,fx.y);
     c.globalAlpha*=1-Math.max(0,fx.release);
-    halo(c,0,0,fx.r,"#37269688");
-    ring(c,fx.r,fx.enemy?"#b8a5ff":"#26c9c2",2.5);
-    ring(c,fx.r-3,"#a3f7ff",1.5,fx.charge*tau);
-    if(fx.slot==="r")ring(c,combat.shipbreaker.innerRadius,"#795cffaa",1.5);
+    halo(c,0,0,fx.r,"#862c0988");
+    ring(c,fx.r,fx.enemy?"#ff4825":"#ff9e26",2.5);
+    ring(c,fx.r-3,"#ffe5a0",1.5,fx.charge*tau);
+    if(fx.slot==="r")ring(c,combat.shipbreaker.innerRadius,"#ff5812aa",1.5);
     c.restore();
   }
 }
 
 // Sample alternating footfalls by distance so remote interpolation and frame rate
-// don't change the spacing. The smoke and ghost sparks stay on the deck.
+// don't change the spacing. The smoke and sparks stay on the deck.
 export function bloodWake(c,f,t,calm){
   const x=f.leap?.x??f.x,y=(f.leap?.y??f.y)+26;
   const steps=f.bloodSteps??=[];
@@ -144,26 +144,31 @@ export function bloodWake(c,f,t,calm){
   for(const foot of steps){
     const u=(t-foot.t)/.38;
     c.save();c.translate(foot.x,foot.y);c.rotate(foot.a);
-    c.globalAlpha=.56*(1-u);c.fillStyle="#090817";
+    c.globalAlpha=.56*(1-u);c.fillStyle="#180c08";
     c.beginPath();c.ellipse(-5*u,0,13+7*u,6+3*u,0,0,Math.PI*2);c.fill();
-    c.shadowColor="#5868ea";c.shadowBlur=6;
+    c.shadowColor="#f2500b";c.shadowBlur=6;
     for(let i=-1;i<=1;i++){
       c.save();c.translate(-12*u-6*Math.abs(i),i*(3+7*u));c.rotate(.77);
-      c.fillStyle=i?"#1d8b93":"#6ae5e2";c.fillRect(-2,-2,4,4);c.restore();
+      c.fillStyle=i?"#e65e15":"#ffe695";c.fillRect(-2,-2,4,4);c.restore();
     }
     c.restore();
+  }
+  const swing=f.riftCast;
+  if(swing?.slot==="s"&&!f.stun&&!f.down){
+    const u=(t-swing.time)/.305;
+    if(u>=0&&u<1)releaseWave(c,f.x,f.y,swing.a,u,calm);
   }
   if(!f.hero?.blood)return;
   c.save();c.translate(x,y-20);c.scale(1,.76);
   const a=calm?0:t*3;
   const aura=c.createRadialGradient(0,0,5,0,0,58);
-  aura.addColorStop(0,"#3f34942b");aura.addColorStop(.52,"#24204f33");aura.addColorStop(1,"#141e2a00");
+  aura.addColorStop(0,"#eb580c2b");aura.addColorStop(.52,"#47201333");aura.addColorStop(1,"#20141200");
   c.fillStyle=aura;c.fillRect(-84,-84,168,168);
   for(let j=0;j<7;j++){
     c.rotate(Math.PI*2/7);const r=50+6*Math.cos(a+j);
     c.beginPath();c.arc(0,0,r,a,a+.66);
-    c.strokeStyle="#16132e9c";c.lineWidth=11;c.stroke();
-    c.strokeStyle="#58f5e9a1";c.lineWidth=2;c.stroke();
+    c.strokeStyle="#28130d9c";c.lineWidth=11;c.stroke();
+    c.strokeStyle="#ffcb62a1";c.lineWidth=2;c.stroke();
   }
   c.restore();
 }
@@ -192,8 +197,8 @@ export function ghostWake(c,f,t){
       const dx=-Math.sin(angle)*side*17,dy=Math.cos(angle)*side*17;
       c.beginPath();c.moveTo(a.x+dx,a.y-a.lift+dy);
       c.lineTo(b.x+dx,b.y-b.lift+dy);
-      stroke(c,b.rush?"#795cff6b":"#26c9c287",10*opacity);
-      stroke(c,b.rush?"#b8b8ff":"#a3f7ff",2*opacity);
+      stroke(c,b.rush?"#ff58126b":"#ff9e2687",10*opacity);
+      stroke(c,b.rush?"#fff0b0":"#ffe5a0",2*opacity);
     }
     if(i%3===0)shard(c,b.x,b.y-b.lift+10-55*(1-opacity),2,6,angle+.5);
   }
@@ -230,58 +235,78 @@ export function rubyRound(c,x,y,angle,t,id){
   c.restore();
 }
 
-// A forged, split-edged crescent around the precision shot.
-export function shockBlade(c,x,y,angle,r,t){
-  c.save();
-  c.translate(x,y);c.rotate(angle);
-  // Keep the magical trail readable around the narrower precision hit.
-  const scale=(r+12)/28;
-  c.scale(scale,scale);
-  c.save();
+// Two sweeps meet at the fists, then open into the travelling wave.
+function releaseWave(c,x,y,angle,u,calm){
+  const reach=1-(1-u)**3,r=26+55*reach;
+  c.save();c.translate(x,y-8);c.rotate(angle);
+  c.globalAlpha*=Math.sin(Math.PI*(u**.63))*(calm?.42:.88);
   c.globalCompositeOperation="lighter";
-  halo(c,-7,0,43,"#6857ef90");
-  for(const sign of [-1,1]){
-    for(let i=0;i<3;i++){
-      const u=(t*3.4+i/3)%1;
-      const x=-22-94*u, y=sign*(21+9*Math.sin(u*4+i+t*6));
-      c.globalAlpha=1-u;
-      c.beginPath();c.moveTo(-2,sign*17);
-      c.quadraticCurveTo(-47,sign*42,x,y);stroke(c,"#24d5c867",3-i*.6);
-      shard(c,x,y,1.8,6,1.57+sign*u);
-    }
-  }
-  c.restore();
-  const trail=c.createLinearGradient(-68,0,17,0);
-  trail.addColorStop(0,"#24204f00");trail.addColorStop(.72,"#795cff99");trail.addColorStop(1,"#58f5e9");
+  halo(c,r*.68,0,39,"#ff6c1399");
   for(const sign of [-1,1]){
     c.save();c.scale(1,sign);
-    c.fillStyle=trail;c.beginPath();c.moveTo(15,0);
-    c.quadraticCurveTo(8,21,-24,28);c.lineTo(-64,23);c.lineTo(-17,16);
-    c.lineTo(-75,4);c.lineTo(-16,0);c.fill();
-    c.beginPath();c.moveTo(20,0);c.quadraticCurveTo(11,22,-24,28);
-    c.lineTo(-8,15);c.lineTo(-16,14);c.quadraticCurveTo(-3,12,2,0);
-    c.fillStyle="#342571";c.fill();
-    c.lineWidth=2;c.strokeStyle="#26c9c2";c.stroke();
-    c.beginPath();c.moveTo(20,0);c.quadraticCurveTo(11,22,-24,28);
-    c.quadraticCurveTo(3,18,11,0);c.fillStyle="#a3f7ff";c.fill();
-    c.strokeStyle="#d9fffc";c.lineWidth=1.1;c.stroke();
-    c.globalCompositeOperation="lighter";
-    for(let i=0;i<4;i++){
-      const u=(i*.25+t*3)%1;
-      c.fillStyle="#58f5e9";c.fillRect(-14-42*u,4+i*6+Math.sin(7*u+i)*2,7*(1-u),1.6);
+    const start=.95*(1-reach),end=1.48-.46*reach;
+    c.beginPath();c.arc(-6,0,r,start,end);
+    c.arc(-6,0,r-7*(1-u),end,start,true);
+    const glow=c.createLinearGradient(0,0,0,r);
+    glow.addColorStop(0,"#fffaaf");glow.addColorStop(.42,"#ffae22");
+    glow.addColorStop(1,"#e32c0000");c.fillStyle=glow;c.fill();
+    if(!calm){
+      c.beginPath();c.arc(-6,0,r+6,.16,end);stroke(c,glow,1.3);
     }
     c.restore();
   }
-  c.beginPath();c.moveTo(13,0);c.lineTo(0,-8);c.lineTo(-12,0);c.lineTo(0,8);c.closePath();
-  c.fillStyle="#795cff";c.fill();c.strokeStyle="#a3f7ff";c.lineWidth=2;c.stroke();
-  c.fillStyle="#fff";c.fillRect(-2,-2,5,4);c.restore();
+  c.restore();
+}
+
+// The glowing wings are a wake. Only the bright central jewel marks the
+// projectile itself, including when a PvE bounce changes direction.
+export function shockBlade(c,x,y,angle,r,t,calm=false){
+  c.save();c.translate(x,y);c.rotate(angle);
+  const pulse=calm?0:Math.sin(t*23);
+  const wake=c.createLinearGradient(-115,0,r,0);
+  wake.addColorStop(0,"#84240000");wake.addColorStop(.55,"#e3420044");
+  wake.addColorStop(.89,"#ff8b16b8");wake.addColorStop(1,"#fff1a4");
+  const molten=c.createLinearGradient(-58,0,r,0);
+  molten.addColorStop(0,"#c9360000");molten.addColorStop(.29,"#ed4808");
+  molten.addColorStop(.72,"#ffb32b");molten.addColorStop(1,"#fff9c9");
+  c.save();c.globalCompositeOperation="lighter";
+  halo(c,-12,0,58,"#ff6a0a9c");c.restore();
+  for(const sign of [-1,1]){
+    c.save();c.scale(1,sign*(1+pulse*.028));
+    c.beginPath();c.moveTo(r,0);c.bezierCurveTo(-3,34,-42,49,-119,38);
+    c.quadraticCurveTo(-74,34,-34,19);c.lineTo(-110,5);c.lineTo(-7,0);
+    c.fillStyle=wake;c.fill();
+    // A bronze spine between a hot edge and the curling secondary arc.
+    c.beginPath();c.moveTo(r,0);c.bezierCurveTo(2,24,-22,42,-55,46);
+    c.quadraticCurveTo(-29,36,-23,23);c.lineTo(-42,26);
+    c.quadraticCurveTo(-16,15,-14,0);c.fillStyle="#481704";c.fill();
+    stroke(c,molten,1.4);
+    c.beginPath();c.moveTo(r,0);c.bezierCurveTo(2,24,-22,42,-55,46);
+    c.quadraticCurveTo(-13,31,-4,0);c.fillStyle=molten;c.fill();
+    c.globalCompositeOperation="lighter";
+    c.beginPath();c.moveTo(r,0);c.bezierCurveTo(2,24,-22,42,-55,46);
+    stroke(c,wake,5);stroke(c,molten,1.4);
+    c.beginPath();c.moveTo(-13,4);c.quadraticCurveTo(-23,32,-91,32+pulse*5);
+    stroke(c,wake,2);
+    if(!calm)for(let i=0;i<8;i++){
+      const u=(i*.373+t*3.1+sign*.16+1)%1;
+      const d=(i*17)%47,px=-d*.68-88*u,py=d+13*u+3*Math.sin(i+u*7);
+      c.fillStyle=i%2?"#ff8523":"#ffe792";
+      c.globalAlpha=1-u;c.fillRect(px,py,(5+i)*(1-u),i%3?.95:1.9);
+    }
+    c.restore();
+  }
+  c.beginPath();c.moveTo(r,0);c.lineTo(-3,-r);c.lineTo(-20,0);c.lineTo(-3,r);c.closePath();
+  c.fillStyle="#ff8f10";c.fill();stroke(c,"#fff4bf",2);
+  c.globalCompositeOperation="lighter";halo(c,-2,0,17,"#ffb642");
+  c.restore();
 }
 
 // Split the deck along branching seams. Each fork keeps its shape while
-// the pressure front expands and the cyan core cools.
+// the pressure front expands and the molten core cools.
 function splitDeck(c,r,big,count,flight){
   c.save();
-  halo(c,0,0,r,"#24204fba");
+  halo(c,0,0,r,"#472013ba");
   const width=flight*(big?5:3),n=Math.ceil(count*.61);
   for(let i=0;i<n;i++){
     c.rotate(tau/n);
@@ -296,17 +321,17 @@ function splitDeck(c,r,big,count,flight){
         c.moveTo(x,y);
       }
     }
-    stroke(c,"#0b1128d9",width*2.7+1);stroke(c,"#795cffd8",width*1.35+.3);
-    stroke(c,"#26c9c2",width*.52+.32);stroke(c,"#a3f7ff7a",.78);
+    stroke(c,"#190e0cd9",width*2.7+1);stroke(c,"#ff5812d8",width*1.35+.3);
+    stroke(c,"#ff9e26",width*.52+.32);stroke(c,"#ffe5a07a",.78);
     // Detached chunks rise on the lit edge of the fault.
     for(let j=0;j<3;j++){
       const x=(j+1)*len*.245,h=width*(1.4+Math.sin(j*95+i*2.8));
       const y=.1*len*Math.sin(i*19+j*2.4)-h*2;
       c.beginPath();c.moveTo(x-h*1.4,y);c.lineTo(x-.5*h,y-h);
       c.lineTo(x+h*1.6,y-.74*h);c.lineTo(x+h*.3,y+h*.8);c.closePath();
-      c.fillStyle=j%2?"#24204f":"#141e2a";c.fill();
+      c.fillStyle=j%2?"#472013":"#201412";c.fill();
       c.beginPath();c.moveTo(x-h*1.4,y);c.lineTo(x+h*.3,y+h*.8);
-      c.lineTo(x+h*1.6,y-.74*h);stroke(c,"#26c9c2",1.3);
+      c.lineTo(x+h*1.6,y-.74*h);stroke(c,"#ff9e26",1.3);
     }
   }
   c.restore();
@@ -317,17 +342,17 @@ export function hellfire(c,x,y,u,t,born){
   const n=born*541,h=(21+16*Math.sin(n))*u,lean=8*Math.sin(n*2+t*9);
   c.save();c.translate(x,y);
   c.globalCompositeOperation="lighter";
-  halo(c,0,0,24*u,"#795cff53");
+  halo(c,0,0,24*u,"#ff581253");
   c.beginPath();c.moveTo(-14,1);c.lineTo(1,-5);c.lineTo(13,0);c.lineTo(0,3);
-  c.fillStyle="#26c9c285";c.fill();
+  c.fillStyle="#ff9e2685";c.fill();
   for(let k=0;k<2;k++){
     const width=k?4:9,reach=k?h*.64:h;
     c.beginPath();c.moveTo(-width,0);
     c.bezierCurveTo(-13,-reach*.54,lean+7,-reach*.54,lean,-reach);
     c.quadraticCurveTo(lean+17,-reach*.45,width,0);
-    c.fillStyle=k?"#a3f7ffce":"#5943c3cc";c.fill();
+    c.fillStyle=k?"#ffe5a0ce":"#f15d0acc";c.fill();
   }
-  c.fillStyle="#58f5e9";c.fillRect(lean-40*(1-u),-h-34*(1-u),1.9,3);
+  c.fillStyle="#ffcb62";c.fillRect(lean-40*(1-u),-h-34*(1-u),1.9,3);
   c.restore();
 }
 
@@ -341,8 +366,8 @@ export function hammerImpact(c,m,age,calm){
     c.scale(1,m.swing===1?-1:1);
     c.globalAlpha*=fade;
     c.globalCompositeOperation="lighter";
-    halo(c,0,0,(spin?54:36)*(.52+.48*reach),"#795cffbc");
-    halo(c,0,0,(spin?28:20)*(1-.67*u),"#a3f7ffec");
+    halo(c,0,0,(spin?54:36)*(.52+.48*reach),"#ff5812bc");
+    halo(c,0,0,(spin?28:20)*(1-.67*u),"#ffe5a0ec");
     if(!calm){
       for(let j=0;j<(spin?13:8);j++){
         const a=j*2.4+.22,b=a-.24;
@@ -350,8 +375,8 @@ export function hammerImpact(c,m,age,calm){
         const endX=Math.cos(a)*d,endY=Math.sin(a)*d-14*u;
         c.beginPath();c.moveTo(endX,endY);
         c.quadraticCurveTo(endX*.73,endY*.84,d*Math.cos(b)*reach*.62,d*Math.sin(b)*reach*.62);
-        stroke(c,j%2?"#58f5e9":"#795cff",2.4*(1-u));
-        stroke(c,"#a3f7ff",.88);
+        stroke(c,j%2?"#ffcb62":"#ff5812",2.4*(1-u));
+        stroke(c,"#ffe5a0",.88);
       }
       c.globalCompositeOperation="source-over";
       for(let j=0;j<5;j++){
@@ -376,21 +401,21 @@ export function fissure(c,m,age,calm){
   c.restore();
   c.globalCompositeOperation="lighter";
   if(!calm){
-    halo(c,0,0,r*.8,"#26c9c254");
-    if(u<.5)halo(c,0,0,Math.max(1,r*(1-2*u)),"#b8b8ffbd");
+    halo(c,0,0,r*.8,"#ff9e2654");
+    if(u<.5)halo(c,0,0,Math.max(1,r*(1-2*u)),"#fff0b0bd");
   }
-  ring(c,size,"#795cff37",10);ring(c,size,"#26c9c287",4);ring(c,size,"#a3f7ffb9",1.4);
+  ring(c,size,"#ff581237",10);ring(c,size,"#ff9e2687",4);ring(c,size,"#ffe5a0b9",1.4);
   if(!calm){
     // Wind-shorn arcs shear off from the moving pressure front.
     for(let i=0;i<9;i++){
       const a=i*tau/9+u*.88;
       c.beginPath();c.arc(0,0,size*(.95+.035*Math.sin(i*49)),a,a+.47);
-      stroke(c,"#795cff68",3.3);stroke(c,"#a3f7ffba",1);
+      stroke(c,"#ff581268",3.3);stroke(c,"#ffe5a0ba",1);
       const px=size*Math.cos(a),py=size*Math.sin(a);
-      halo(c,px,py,22,"#26c9c273");
+      halo(c,px,py,22,"#ff9e2673");
       for(let j=0;j<4;j++){
         const d=size*(.87+.22*Math.sin(i+j*43));
-        c.fillStyle=j%2?"#58f5e9":"#b8b8ff";
+        c.fillStyle=j%2?"#ffcb62":"#fff0b0";
         c.fillRect(d*Math.cos(a+j*.14),d*Math.sin(a+j*.14)-u*j*12,2.7,1.5);
       }
     }
@@ -403,8 +428,8 @@ export function fissure(c,m,age,calm){
       c.globalCompositeOperation="source-over";
       shard(c,x,y-h,k,k*2.6,a+u*6);
       c.globalCompositeOperation="lighter";
-      halo(c,x,y-h,13,"#795cff90");
-      c.fillStyle="#a3f7ff";c.fillRect(x*.8+6,y-h*.69,1.7,4.5);
+      halo(c,x,y-h,13,"#ff581290");
+      c.fillStyle="#ffe5a0";c.fillRect(x*.8+6,y-h*.69,1.7,4.5);
     }
   }
   c.restore();

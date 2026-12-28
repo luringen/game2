@@ -147,9 +147,16 @@ def auto_train(p,order=None):
         if not any(train(p,s,rank(p,s)) for s in choices):break
 
 
-def control(v,now,duration):
+def stun_immune(v,now):
+    """Groundbreaker and Shipbreaker resist stuns until impact, not during recovery."""
+    return v.get("look")=="rift" and now+1e-8<max(v.get("jump_until",0),v.get("shipbreaker_until",0))
+
+
+def control(v,now,duration,*,chained=False):
     """The first hard disable owns its duration plus a short escape window."""
-    if v.get("npc"):return True
+    # A rejected disable must not grant grace after touchdown.
+    if stun_immune(v,now):return False
+    if chained or v.get("npc"):return True
     if now<v.get("resolve_until",0):return False
     v["resolve_until"]=now+duration+TEMPO["grace"]
     return True

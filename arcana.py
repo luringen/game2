@@ -149,6 +149,7 @@ class Magic:
             a=angle(o,xy(v))
             crit=d<46 if critical=="center" else critical and v.get(critical,0)>self.now
             if not self.strike(p,v,n*(2 if crit else 1),a,critical=bool(crit)):continue
+            if combat.stun_immune(v,self.now):continue
             if pull:self.displace(v,a+pi,d*.93)
             if stun or (crit and critical=="center"):stop(v,self.now+(stun or .75))
 
@@ -292,7 +293,7 @@ class Magic:
                     second=min((q for q in self.each(p) if q is not v and dist(xy(q),xy(v))<310),
                                key=lambda q:dist(xy(q),xy(v)),default=None)
                     if second:self.bind(p,[v,second])
-                if k=="spear" and self.displace(v,a,316)<314:
+                if k=="spear" and not combat.stun_immune(v,self.now) and self.displace(v,a,316)<314:
                     stop(v,self.now+1.5)
                     v["pin"]=self.now+1.5
                 if k not in ("gale","venom","pulse","tide","knife"):
@@ -319,9 +320,9 @@ class Magic:
             if line(o,a,length,xy(v))<z["r"]+21:
                 z["hits"].add(v["id"])
                 if launch:
-                    stop(v,self.now+.75,.75,lift_hitbox=False)
+                    if not combat.stun_immune(v,self.now):stop(v,self.now+.75,.75,lift_hitbox=False)
                     self.strike(p,v,20,a)
-                else:z["carried"].append(v)
+                elif not combat.stun_immune(v,self.now):z["carried"].append(v)
         for v in z.get("carried",[]):
             if v["hp"]:
                 v.update(x=actor["x"],y=actor["y"])
@@ -355,14 +356,14 @@ class Magic:
         elif k=="dome":
             self.fx(p,"burst",o,a,0,r,.26)
             for v in self.each(p):
-                if dist(o,xy(v))<r+16:freeze(v,self.now+1.2)
+                if dist(o,xy(v))<r+16 and not combat.stun_immune(v,self.now):freeze(v,self.now+1.2)
         elif k=="cross":
             for u in (a,a+pi/2):
                 self.fx(p,"cut",point(o,u,-d),u,2*d,r,.26)
             for v in self.each(p):
                 if min(line(point(o,u,-d),u,2*d,xy(v)) for u in (a,a+pi/2))>r+16:continue
                 air=v.get("air",0)>self.now
-                if self.strike(p,v,90 if air else 45,a) and air:
+                if self.strike(p,v,90 if air else 45,a) and air and not combat.stun_immune(v,self.now):
                     v["air"]=0
                     stop(v,self.now+1)
         elif k in ("rift","fracture","omega","chrono","repeat"):
@@ -375,7 +376,7 @@ class Magic:
                     m=point(o,a,d/2)
                     self.displace(v,angle(xy(v),m),dist(xy(v),m)*.9)
                 elif k=="chrono":
-                    freeze(v,self.now+2)
+                    if not combat.stun_immune(v,self.now):freeze(v,self.now+2)
                     repeat["stored"][v["id"]]=0
                 elif k=="repeat":self.strike(p,v,42+z["stored"].get(v["id"],0),a)
                 elif k=="omega":

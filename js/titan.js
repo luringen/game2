@@ -216,8 +216,19 @@ function punch(world,l,hold,strokes){
   const guard=add(add(pos[arm],front,.31),lateral,-sign*.06);
   guard[2]+=.04;
   let target=guard;
-  for(const {hand:active,key,weight,slot,swing} of strokes){
+  for(const {hand:active,key,weight,slot,swing,frame} of strokes){
     if(active*sign<0)continue;
+    if(slot==="s"){
+      // Open both arms on the backswing, sweep forward together, then recoil.
+      // Keep the hands on the same anatomical side through the whole cast.
+      const drive=ease((frame-27)/6),release=ease((frame-33)/6);
+      const spread=.43-.37*drive+.25*release;
+      const push=.22+.43*drive-.3*release;
+      const fist=add(add(pos[arm],front,push),lateral,sign*spread);
+      fist[2]+=.14-.18*drive-.17*release;
+      target=add(target,sub(fist,guard),weight);
+      continue;
+    }
     const spin=slot==="a"&&swing===3;
     const yaw=key[3]*rad*(swing===2?-sign:1);
     const dir=spin?lateral.map(v=>v*sign):direction(yaw,0);
