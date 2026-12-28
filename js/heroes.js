@@ -7,7 +7,7 @@ import {spells} from "./spells.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
-import {bounty,campaignProgress,campaignImpact} from "./campaign-feedback.js";
+import {bounty,campaignProgress,campaignImpact,hitNumber} from "./campaign-feedback.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
 export const kits={};
@@ -18,14 +18,14 @@ for(const [key,color] of [
 ]){
   const [name,desc,n,delay,art]=spells[key];
   const base=[[name,desc,n,0,delay,art],key==="wick"
-    ?["Soul Hook","Reel in over 0.55s. Refund on a Campaign takedown within 2s.",0,0,0,"hook"]
+    ?["Soul Hook","Stun and reel in over 0.55s. Refund on a Campaign takedown within 2s.",0,0,0,"hook"]
     :["Short Fuse","Place a barrel. Shoot it or wait for the explosion.",54,0,8,"bomb"]];
   const skills=arsenal[key].slice(0,3).map((s,i)=>s?[s[0],s[1],0,0,s[2],s[3]]:base[i]);
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
 Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
 Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
-kits.wick.skills[0]=["Soul Scatter","Fan of 7 souls. Close the gap for more hits.",0,0,0,"wave"];
+kits.wick.skills[0]=["Soul Scatter","Cleave and repel enemies in a fan. Slam them into cover to stun.",0,0,0,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 kits.rogue={color:"#a476ff",gun:"pistol",basic:"Shadow Bolt",secondary:"Phantom Shot",hz:206,
   move:arsenal.rogue[3],skills:arsenal.rogue.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
@@ -103,7 +103,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     else f.beamAt+=.12*(start-f.beamAt);
   }
   if(p.hero.wrath&&!prev?.wrath){
-    if(f.isPlayer)f.stopBeam=sfx.playEffect("storm-beam",1,{
+    if(f.isPlayer)f.stopBeam=sfx.playEffect(p.look==="ember"?"inferna-beam":"storm-beam",1,{
       offset:Math.max(0,beamDuration-p.hero.wrath),interruptible:true
     });
   }else if(!p.hero.wrath&&prev?.wrath){
@@ -134,19 +134,18 @@ export function syncHero(g,f,p,phase,port=g.port){
       }
     }else f.riseView=null;
     if(h.shade&&!prev?.shade){
-      f.shadeAt=g.time-(10-h.shade);
+      f.shadeAt=g.time-(combat.shade.duration-h.shade);
       f.matterAt=g.time;
       if(f.isPlayer)sfx.kingCast("shade");
     }
   }
   else f.riseView=null;
   if(p.hero.blood>(prev?.blood||0)&&f.isPlayer)sfx.thump(158,47,.48,.21);
-  if(p.hero.scope||p.hero.wrath||p.hero.plant){
+  if(p.hero.scope||p.hero.wrath||p.hero.shade){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){
       f.x=f.tx=p.x;f.y=f.ty=p.y;f.dashIntent=f.hookIntent=0;
       f.grapple=null;f.dodgeT=0;f.seat=null;
-      if(p.hero.plant)f.paceX=f.paceY=0;
     }
   }else if(prev?.scope){
     f.loweredAt=g.time;
@@ -177,7 +176,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(!f.stun&&!f.down&&g.time-swing.time<swing.duration)primarySound(f,"rift");
   }
   const key=f.look.key,k=kits[key],h=f.hero;
-  if(!h||!k||h.wrath||h.disoriented)return;
+  if(!h||!k||h.wrath||h.shade||h.disoriented)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
   if(key==="rogue"&&f.double){
@@ -192,9 +191,9 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(h.ranks?.[slot==="thunder"?"e":slot]===0)return;
     if(g.stateAcc>=.033){g.stateAcc=.05;g.sendState(0)}
     const msg={t:"cast",slot,a,d:Math.round(range),drag};
-    if(key==="ember"&&slot==="r"){
+    if(combat.homing.includes(key)&&slot==="a"){
       const lo=g.screenToWorld(0,0),hi=g.screenToWorld(g.cssW,g.cssH);
-      const aim=touch?{x:f.x+Math.cos(a)*range,y:f.y+Math.sin(a)*range}:cursor;
+      const aim={x:f.x+Math.cos(a)*range,y:f.y+Math.sin(a)*range};
       msg.fireView=[lo.x,lo.y,hi.x,hi.y,aim.x,aim.y,g.pitchScale];
     }
     if(key==="rogue"&&slot==="s"&&f.double){
@@ -219,8 +218,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
   // Don't lose a single button press to a held Shadow Bolt or a pending
   // release. Keep its original world target even if the caster is strafing.
-  // A held M1 must not sneak a normal burst ahead of Firestorm on the same frame.
-  let prioritise=key==="ember"&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
+  // A held M1 must not sneak a normal burst ahead of a beam or volley on the same frame.
+  let prioritise=["ember","king","jarl"].includes(key)&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
   if(key==="rogue"){
     const secondary=mouse.secondaryTap||touch?.taps.has("Mouse2");
     let action=secondary?"s":null;
@@ -251,10 +250,10 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
     send(h.scope?"round":"a",angle,range);
-    f.primaryRetry=g.time+(key==="rift"?.045:.11);
+    f.primaryRetry=g.time+.11;
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
-  if(!h.firestorm&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
+  if(mouse.secondaryTap||touch?.taps.has("Mouse2")){
     const point=touch?null:mouse.secondaryPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle,
       point?Math.hypot(point.y-f.y,point.x-f.x):d);
@@ -329,9 +328,9 @@ function combatCue(g,f,m){
   if(m.kind==="interrupt")f.aimLine=null;
   if(!f.isPlayer)return;
   const chain=combat.profiles[m.look]?.chain;
-  const trigger=chain?.[1]==="s"?"M2":chain?.[1]?.toUpperCase();
+  const trigger=m.look==="ember"?"Q":chain?.[1]==="s"?"M2":chain?.[1]?.toUpperCase();
   const cues={
-    prime:["◆  "+trigger,"#f9d79c"],finish:[chain?.[3],"#ffd275"],
+    prime:["◆  "+trigger,"#f9d79c"],finish:[m.look==="ember"?"METEOR +5":chain?.[3],"#ffd275"],
     interrupt:["INTERRUPTED","#ffad86"],evade:["PERFECT DODGE","#71fff2"],
     bank:["BANK  +"+m.gold,"#ffdf89"]
   };
@@ -394,15 +393,8 @@ export function heroEvent(g,m){
     if(f.isPlayer)sfx.playEffect("gather");
     return;
   }
-  if(m.kind==="firestormEcho"){
-    if(f){
-      f.firestormEchoAt=g.time;
-      if(f.isPlayer)sfx.playEffect("firestorm",.62,{offset:.08,fadeAt:.73});
-    }
-    return;
-  }
-  if(m.kind==="firestorm"){
-    if(f?.isPlayer)sfx.playEffect("firestorm");
+  if(m.kind==="broadside"){
+    if(f?.isPlayer){sfx.kingCast("matter");sfx.thump(115,38,.22,.21)}
     return;
   }
   if(m.kind==="breath"){
@@ -647,6 +639,7 @@ export function heroEvent(g,m){
     else if(!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))
       g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
+      if(!g.port||m.target==null)hitNumber(g,m);
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
     }
   }else g.spark(m.x,m.y,color,13);

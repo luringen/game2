@@ -192,24 +192,19 @@ const savedProjection=g.screenToWorld;
 Object.assign(g,{cssW:800,cssH:600,pitchScale:.8,screenToWorld:(x,y)=>({x:x+100,y:y/.8})});
 controls(g,player,key=>key==="KeyR",true,null,{shotTap:true,cssX:310,cssY:240},false);
 assert.deepEqual(sent.map(s=>s.slot),["r"]);
-assert.deepEqual(sent[0].fireView,[100,0,900,750,410,300,.8]);
+assert.equal(sent[0].fireView,undefined);
 g.screenToWorld=savedProjection;
-for(const id of [remote.id,player.id]){
-  heroEvent(g,{kind:"firestorm",look:"ember",id});
-}
-assert.deepEqual(heard.map(a=>a[1]),["firestorm"]);
-for(const id of [remote.id,player.id])heroEvent(g,{kind:"firestormEcho",look:"ember",id});
-assert.equal(player.firestormEchoAt,g.time);
-assert.equal(remote.firestormEchoAt,g.time);
-assert.deepEqual(heard.map(a=>a[1]),["firestorm","firestorm"]);
-player.hero.firestorm=7;
+for(const f of [remote,player])syncHero(g,f,{id:f.id,x:f.x,y:f.y,look:"ember",hp:118,hero:{
+  ...f.hero,wrath:2.8,cap:118,dash:[]
+}},"play");
+assert.deepEqual(heard.map(a=>a[1]),["inferna-beam"]);
 sent.length=0;
 controls(g,player,()=>false,false,null,{secondaryTap:true},false);
 assert.equal(sent.length,0);
-delete player.hero.firestorm;
+delete player.hero.wrath;
 controls(g,player,()=>false,false,null,{secondaryTap:true},false);
 assert.equal(sent.at(-1).slot,"s");
-console.log("Firestorm activation, secondary lock and local sound OK");
+console.log("Inferna beam activation, secondary lock and local sound OK");
 
 heard.length=sent.length=0;
 player.look={key:"king"};
@@ -224,29 +219,25 @@ controls(g,player,key=>key==="KeyR",false,null,{},false);
 player.hero.diveLeft=.35;
 controls(g,player,()=>true,true,null,{shotTap:true},false);
 player.hero.diveLeft=0;
-player.hero.shade=10;
+player.hero.shade=1;
 controls(g,player,()=>false,true,null,{shotTap:true,secondaryTap:true},false);
-assert.deepEqual(sent.map(m=>m.slot),["q","e","r","a","s"]);
+assert.deepEqual(sent.map(m=>m.slot),["q","e","r"]);
 player.hero.shade=0;
 player.launches=[];
-for(const [id,slot] of [[85,"a"],[86,"r"]]){
-  g.time+=.05;
-  heroEvent(g,{id:player.id,kind:"cast",look:"king",slot,a:0,firstShot:id});
-}
-assert.equal(player.lastPistol,g.time-.05);
-assert.equal(player.matterAt,g.time);
-assert.deepEqual(player.launches.map(m=>m.id),[85,86]);
-assert.deepEqual(heard,[["pulse",kits.wick.hz],["kingCast","matter"]]);
+heroEvent(g,{id:player.id,kind:"cast",look:"king",slot:"a",a:0,firstShot:85});
+assert.equal(player.lastPistol,g.time);
+assert.deepEqual(player.launches.map(m=>m.id),[85]);
+assert.deepEqual(heard,[["pulse",kits.wick.hz]]);
 heard.length=0;
 remote.look={key:"king"};
-for(const kind of ["cast","gather","darkfall"]){
-  heroEvent(g,{id:remote.id,kind,look:"king",slot:"r",x:20,y:10,a:0});
+for(const f of [remote,player]){
+  syncHero(g,f,{id:f.id,x:f.x,y:f.y,look:"king",hp:118,hero:{
+    shade:1.24,shadeAim:0,cap:118,dash:[]
+  }},"play");
+  for(let i=0;i<3;i++)heroEvent(g,{id:f.id,kind:"broadside",look:"king",x:20,y:10,a:0});
 }
-assert.deepEqual(heard,[]);
-for(const kind of ["gather","collapse","darkCharge","darkfall","darkfall"]){
-  heroEvent(g,{id:player.id,kind,look:"king",x:20,y:10});
-}
-assert.deepEqual(heard.map(([,clip])=>clip),["gather","collapse","darkCharge","fall"]);
+assert.equal(player.shadeAt,g.time);
+assert.deepEqual(heard.filter(([action])=>action==="kingCast").map(([,clip])=>clip),["shade","matter","matter","matter"]);
 const {submersion}=await import("../js/dark-matter.js");
 const dive={heroAt:0,hero:{diveLeft:.4}};
 assert.equal(submersion(dive,0),0);
@@ -255,4 +246,4 @@ assert.equal(submersion(dive,.25),1);
 dive.hero.surfacing=true;
 assert.ok(Math.abs(submersion(dive,.3)-.5)<.00001);
 assert.equal(submersion(dive,.4),0);
-console.log("Crimson King aimed vortex, Darkfall audio, Shadowstep and separate cast hands OK");
+console.log("Dreadbeard aimed vortex, triple volley audio and Shadowstep OK");

@@ -66,7 +66,7 @@ class Shadowstep(TestCase):
         self.assertAlmostEqual(echo["a"],0)
         self.assertIsNot(main,echo)
         self.advance(.2)
-        for v,damage in ((self.target,22),(self.other,29)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
+        for v,damage in ((self.target,23),(self.other,30)):self.assertEqual(v["hp"],heroes.cap(v)-damage)
         self.sim.cast(p,"e",0)
         self.assertEqual((p["x"],p["y"]),(1100,1220))
         self.assertNotIn("double",p)

@@ -1,3 +1,4 @@
+import {combat} from "./combat-rules.js";
 import {makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
 import {collectAuras} from "./ghost-aura.js";
@@ -102,7 +103,7 @@ export function riftAuras(c,g,view){
     halo(c,0,0,fx.r,"#37269688");
     ring(c,fx.r,fx.enemy?"#b8a5ff":"#26c9c2",2.5);
     ring(c,fx.r-3,"#a3f7ff",1.5,fx.charge*tau);
-    if(fx.slot==="r")ring(c,140,"#795cffaa",1.5);
+    if(fx.slot==="r")ring(c,combat.shipbreaker.innerRadius,"#795cffaa",1.5);
     c.restore();
   }
 }

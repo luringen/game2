@@ -29,7 +29,7 @@ from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
 PORT = 8734
-HERO_PROTOCOL = 45
+HERO_PROTOCOL = 46
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1368,7 +1368,7 @@ async def on_state(room, player, msg):
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
-    if heroes.scoped(player,now) or heroes.storm_planted(player,now):
+    if heroes.scoped(player,now):
         # Stationary casts still allow aim updates.
         player["a"]=num(msg.get("a"),player["a"])
         return
@@ -1512,7 +1512,7 @@ def kill_player(room, victim, attacker):
     lower_wall(victim,combat_time(room))
     victim.update(active=0,gold=False,pull=None,root=0)
     heroes.clear_darkness(victim)
-    victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0,storm_plant_end=0)
+    victim.update(alive=False,scope_end=0,rounds=0,wrath_end=0)
     if room.get("portgame") and room["portgame"].phase in ("last","sudden"):
         victim["respawn_at"]=0
     elif victim.get("bot") or room["mode"] in ("hill",*HERO_MODES):
@@ -1716,7 +1716,7 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
         "id": victim["id"],
         "hp": victim["hp"],
         "shield": int(victim.get("shield") or 0),
-        "soaked": soaked,
+        "soaked": soaked, "dealt": before-victim["hp"],
         "attacker": attacker["id"] if attacker else "",
         "knife": knife,
         "frags": attacker["frags"] if attacker else 0,
@@ -2505,10 +2505,10 @@ def tick_bots(room, dt, now):
                     hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])
                     if slot=="q" and d>125 and (target.get("caught") or hook_age<1.25):continue
                 if bot["cd"].get(slot,0)<=now and heroes.rank(bot,slot):
-                    # Inferna needs a real aim point for her seekers. A failed
+                    # A guided volley needs the target in screen bounds. A failed
                     # ability (e.g. behind a pillar) may fall back to a normal attack.
                     view=None
-                    if slot=="r" and bot["look"]=="ember":
+                    if slot=="a" and bot["look"] in heroes.HOMING:
                         x,y=position(bot)
                         view=(x-850,y-650,x+850,y+650,target["x"],target["y"],1)
                     room["battle"].cast(bot,slot,bot["a"],d,fire_view=view)
@@ -3730,7 +3730,7 @@ async def handle_message(session, writer, host, raw):
                         d=math.hypot(dx,dy)
                         if d>.001:a=math.atan2(dy,dx)
                 view=None
-                if slot=="r" and player["look"]=="ember":
+                if slot=="a" and player["look"] in heroes.HOMING:
                     raw_view=msg.get("fireView")
                     if isinstance(raw_view,list) and len(raw_view)==7:
                         view=tuple(num(n,None) for n in raw_view)

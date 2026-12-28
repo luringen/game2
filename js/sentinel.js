@@ -110,17 +110,14 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     const kick=heavy?pulse(shot,.095,.115,.42):pulse(shot,.044,.048,.075);
     const summon=pulse(t-(f.cinderAt??-10),.28,.72,1.05)*(1-fall);
     const breath=pulse(t-(f.breath?.start??-10),.09,.39,.69)*(1-fall);
-    const inferno=Math.max(0,(f.hero?.firestorm||0)-Math.max(0,t-(f.heroAt??t)));
-    const ignite=pulse(7-inferno,.135,.39,.84)*(1-fall);
+    const inferno=Math.max(0,(f.hero?.wrath||0)-Math.max(0,t-(f.heroAt??t)));
+    const beamAge=inferno?t-(f.beamAt??t):0;
+    const ignite=ease(beamAge/.16)*ease(inferno/.14)*(1-fall);
+    const channel=ignite*ease((beamAge-.27)/.17);
     const castAge=age;
     const charged=!heavy?pulse(castAge,.044,.235,.47)*(1-fall):0;
     const left=!!f.emberHand;
-    // The second funnel is a short left-hand sweep. Leave the legs and
-    // the opposite casting hand free while the player is moving or firing.
-    const echoAge=t-(f.firestormEchoAt??-10);
-    const echo=pulse(echoAge,.09,.22,.59)*(1-fall)*(1-Math.max(breath,summon,heavy?fire:left?charged:0));
-    const sweep=ease((echoAge-.08)/.22);
-    const power=Math.max(fire,summon,breath,rush*.65,ignite,charged,echo);
+    const power=Math.max(fire,summon,breath,rush*.65,ignite,charged);
     turn(local.rot[0],yaw,0,0);
     turn(local.rot[id.Spine],-yaw*.67,lean+.095*breath,.065*(f.turnLean||0));
     turn(local.rot[id.Spine2],-yaw*.33+.27*fire-.24*summon,
@@ -128,19 +125,18 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     turn(local.rot[id.Neck],-.2*fire+.17*summon,-.17+.29*moving-.12*breath+.05*kick,0);
     // Meshy's mage hand peaks at frame 24. Frames 53–62 of Charged
     // are the thrust, 62–86 the release, then the natural withdrawal.
-    upperCast(takes.mage_soell_cast,(7-inferno)*60,pulse(7-inferno,.14,.81,1.14)*(1-fall));
+    upperCast(takes.mage_soell_cast,Math.min(24,beamAge*96),ignite);
     const release=.061;
     const key=castAge<release?53+9*castAge/release:castAge<.235?
       62+24*(castAge-release)/(.235-release):86+22*(castAge-.235)/.235;
     upperCast(takes.Charged_Spell_Cast_1,key,charged,left);
-    turn(local.rot[id.Spine2],echo*(.23-.52*sweep),-.12*echo,.08*echo);
+    turn(local.rot[id.Spine2],0,channel*(.16+.025*Math.sin(t*23)),0);
     if(fall){
       sample(local,takes.Dead,f.fallPhase,fall,false);
       local.root[0]=bind[0][0];local.root[1]=bind[0][1];
     }
     worldPose(local,parents,offsets,world);
-    gesture(arms[1],"lift",echo);
-    gesture(arms[1],"throw",sweep*echo);
+    for(const arm of arms)gesture(arm,"throw",channel);
     gesture(arms[0],"spread",breath);
     gesture(arms[1],"spread",breath);
     gesture(arms[1],"lift",summon);
@@ -157,7 +153,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     const tip={x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6};
     // Follow each arm's cast envelope independently, including M2's brace.
     const rightHeat=Math.max(heavy?fire:0,breath,rush*.65,ignite,left?.16*charged:charged);
-    const leftHeat=Math.max(echo*1.6,heavy?fire:0,summon,breath,rush*.65,ignite,left?charged:.16*charged);
+    const leftHeat=Math.max(heavy?fire:0,summon,breath,rush*.65,ignite,left?charged:.16*charged);
     return {pose,tip,socket,power,rightHeat,leftHeat,inferno,leap:0,raise:0,cut:0};
   };
 }

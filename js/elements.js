@@ -71,9 +71,10 @@ export function collectElements(g,view,positionShot,beamLive,breathDuration){
     // Keep the existing aim guide for the entire server-side charge.
     if(age<0)continue;
     const a=f.hero.beamAim??f.visualAim;
-    rays.push({element:"wrath",a,x:f.x,y:f.y,age,seed:(f.beamAt||0)%6.28,r:length,enemy:!f.isPlayer,
+    const fire=f.look?.key==="ember";
+    if(!fire)rays.push({element:"wrath",a,x:f.x,y:f.y,age,seed:(f.beamAt||0)%6.28,r:length,enemy:!f.isPlayer,
       frame:{x:42,y:82,width:length+125,height:164}});
-    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a),"#42afff",.5,148);
+    for(const d of [length*.25,length*.73])light(f.x+d*Math.cos(a),f.y+d*Math.sin(a)-(fire?42:0),fire?"#ff681f":"#42afff",.5,148);
   }
   for(const data of g.battle.shots||[]){
     const bolt=data[2]==="jarl"&&data[3]==="r",soul=data[2]==="wick"&&data[3]==="buck";

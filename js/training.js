@@ -46,7 +46,8 @@ export function training(game){
     toggle.textContent=practice?"K  ·  Test ranks":s.points?"K  ·  "+s.points+" skill point"+(s.points===1?"":"s"):"K  ·  Build";
     if(panel.hidden)return;
     panel.querySelector("strong").textContent=practice?"Practice Range":f.look.name+"  ·  "+s.points+" available";
-    panel.querySelector("footer").textContent=practice?"Free ranks  ·  Cooldowns shown for matches":"1–5 to invest  ·  Choices last this raid";
+    panel.querySelector("footer").textContent=practice?"Free ranks  ·  Cooldowns shown for matches":
+      f.level<=combat.gates.r[0]?"Auto unlocks  ·  Q 2  ·  E 3  ·  Shift 4  ·  R 5":"1–5 to invest  ·  Choices last this raid";
     const moves=abilities({player:f,port:game.port,time:game.time,calm:true,lounge:practice});
     list.replaceChildren();
     for(const [i,slot] of slots.entries()){

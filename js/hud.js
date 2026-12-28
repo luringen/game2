@@ -1,4 +1,4 @@
-import {detail,slots} from "./build.js";
+import {detail,slots,shiftLocked} from "./build.js";
 import {combat} from "./combat-rules.js";
 import {inPractice} from "./map.js";
 import {kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
@@ -153,10 +153,9 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(f.look.key==="jarl"?.6:rift?.25:.7);
-  const cd=rift?0:Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
-  const firestorm=Math.max(0,(state?.firestorm||0)-elapsed);
-  add("primary","M1","Mouse1",cd,max,scope||firestorm>0);
+  const max=scope?state.roundMax:state?.m1Max??(rift?1.5:.7);
+  const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
+  add("primary","M1","Mouse1",cd,max,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
     desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Hold to repeat":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
@@ -164,7 +163,7 @@ export function abilities(h){
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   if(f.look.key==="rogue")list.at(-1).icon="shadebolt";
-  if(firestorm)Object.assign(list.at(-1),{name:"Inferno Burst",icon:"lance",desc:"2 fireballs + 1 Inferno Lance · "+max+"s"});
+
   for(let i=0;i<3;i++){
     const [name,desc,base,step,delay,art]=k.skills[i];
     const rank=gates[i].filter(v=>v<=f.level).length;
@@ -177,12 +176,7 @@ export function abilities(h){
       const left=Math.max(0,state.double[3]-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/8,recast:"RETURN"});
     }
-    if(i===2&&firestorm)Object.assign(list.at(-1),{on:true,cd:0,timer:firestorm.toFixed(1),fill:firestorm/7});
-    if(i===2&&state?.darkfall){
-      const left=Math.max(0,state.darkfall-elapsed);
-      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/5});
-    }
-    if(i===0&&state?.shade){
+    if(i===2&&state?.shade){
       const left=Math.max(0,state.shade-elapsed);
       Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/combat.shade.duration});
     }
@@ -195,9 +189,9 @@ export function abilities(h){
     if(name==="Locked"||!state?.ranks&&state?.skillsPaused&&!thunder&&!(i===0&&state.qReady)&&!(i===1&&state.eReady))Object.assign(list.at(-1),{locked:true,desc:"Temporarily disabled",timer:"—",fill:0});
     else if(!rank)Object.assign(list.at(-1),{timer:"L"+gates[i][0],fill:0,locked:true});
   }
-  add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2.8);
-  Object.assign(list.at(-1),{name:k.secondary,desc:"Precision shot"+(h.lounge?"":" · "+(state?.m2Max??2.8)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
-  if(firestorm)Object.assign(list.at(-1),{locked:true,timer:firestorm.toFixed(1),fill:firestorm/7,desc:"Locked during Firestorm"});
+  add("hook","M2","Mouse2",Math.max(0,(state?.sniper||0)-elapsed),state?.m2Max??2);
+  Object.assign(list.at(-1),{name:k.secondary,desc:"Precision shot"+(h.lounge?"":" · "+(state?.m2Max??2)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
+
   if(f.look.key==="rogue")list.at(-1).icon="phantom";
   const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
@@ -217,18 +211,21 @@ export function abilities(h){
     const bars=[0,1].map(i=>i<available?1:i===available?1-next/move[2]:0);
     Object.assign(list.at(-1),{bars,on:f.leap?.cast.slot==="move"});
   }
+  if(shiftLocked(f)){
+    Object.assign(list.at(-1),{locked:true,on:false,bars:null,timer:"L"+combat.shiftLevel,
+      fill:0,desc:"Unlock at Lv "+combat.shiftLevel+" · "+move[1]});
+  }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Dodge a shot to recover 1.5s.",rank:1,max:state?.dashMax??combat.tempo.dodge,bars:[0].map(i=>i<n?1:i===n?1-d/(f.dodgeCdMax||combat.tempo.dodge):0)});
   if(combat.kits[f.look.key]&&!scope){
     for(const [i,slot] of slots.entries()){
-      if(firestorm>0&&["a","s"].includes(slot))continue;
       detail(list[i],f.look.key,slot,f);
     }
   }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
   }
-  if(wrath)for(const item of list)if(item.key!=="R"){
+  if(wrath||state?.shade)for(const item of list)if(item.key!=="R"){
     Object.assign(item,{on:false,locked:true,desc:"Unavailable while channeling",timer:"—",fill:0});
   }
   if(scope)for(const item of list)if(["M2","SHIFT","SPACE"].includes(item.key)){
@@ -368,6 +365,35 @@ function skillTip(c,a,y){
   lines.forEach((line,i)=>c.fillText(line,0,top+40+19*i));
   label(c,a.name,0,top+17,17,gold);
 }
+// Use CSS pixels at the projected feet, independent of world zoom and pitch.
+export function reloadMeter(c,feet,remaining,duration,locked,scale){
+  const progress=Math.max(0,1-remaining/duration);
+  const ready=!locked&&remaining<=0;
+  c.save();
+  c.translate(Math.round(feet.x),Math.round(feet.y+Math.max(20,feet.radius)+26));
+  const size=Math.max(.82,Math.min(1.2,scale));
+  c.scale(size,size);
+  plaque(c,-68,-10,136,20,7);
+  cutCorners(c,-40,-5,74,10,3);c.fillStyle="#041416";c.fill();
+  c.lineWidth=1;c.strokeStyle=ready?"#a7f6d4":"#70573c";c.stroke();
+  c.save();c.clip();
+  const grad=c.createLinearGradient(0,-5,0,5);
+  grad.addColorStop(0,ready?"#cdfffc":"#fff0ad");
+  grad.addColorStop(.35,ready?"#29efce":"#ffba43");
+  grad.addColorStop(1,ready?"#02857d":"#b44b12");
+  c.fillStyle=locked?"#505969":grad;c.fillRect(-40,-5,74*progress,10);
+  if(!locked){
+    c.fillStyle="#ffffffcc";c.fillRect(-42+74*progress,-5,2,10);
+    c.fillStyle="#09252785";
+    for(let i=1;i<4;i++)c.fillRect(-40+i*18.5,-5,1,4);
+  }
+  c.restore();
+  c.font="bold 11px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
+  c.fillStyle="#f8d494";c.fillText("M2",-54,1);
+  c.font="bold 11px Arial,sans-serif";c.fillStyle=ready?"#82ffde":"#fff2ca";
+  c.fillText(remaining>0?(Math.ceil(remaining*10)/10).toFixed(1):locked?"—":"RDY",49,1);
+  c.restore();
+}
 function bar(c,h,w,height){
   const f=h.player,hero=f.look.key,k=kits[hero],level=f.level||1,s=f.hero;
   if(!k||!s)return;
@@ -380,25 +406,32 @@ function bar(c,h,w,height){
       ((s.xp??0)-xp[level-1])/(xp[level]-xp[level-1]);
   }
   captainHud(c,h,w,height,portraitArt);
+  if(f.hp>0&&!f.down&&!(f.respawn>0)&&h.feet){
+    const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
+    const remaining=Math.max(0,(s.sniper||0)-elapsed);
+    const locked=!!(s.wrath||s.shade||s.scope);
+    reloadMeter(c,h.feet,remaining,s.m2Max||2,locked,h.abilityScale??1);
+  }
   // The touchscreen keeps its own tappable skill buttons.
   if(h.touch)return;
   const base=Math.min(1.16,w/(w<650?735:900),height/865);
-  const barScale=Math.min(.75*(h.abilityScale??1),w/(640*base));
+  const barScale=Math.min(.75*(h.abilityScale??1),w/(528*base));
   const scale=base*barScale,bottom=height-28*scale;
   c.save();c.translate(w/2,bottom);c.scale(scale,scale);
   const y=-61;
-  const fade=c.createLinearGradient(-318,0,318,0);
+  const fade=c.createLinearGradient(-262,0,262,0);
   for(const [at,col] of [[0,"#00000000"],[.11,"#020708d6"],[.89,"#020708d6"],[1,"#00000000"]])fade.addColorStop(at,col);
-  c.fillStyle=fade;c.fillRect(-318,y-45,636,113);
+  c.fillStyle=fade;c.fillRect(-262,y-45,524,113);
   for(const d of [-1,1]){
-    c.save();c.translate(d*290,y+12);c.scale(d,1);
+    c.save();c.translate(d*234,y+12);c.scale(d,1);
     c.beginPath();c.moveTo(0,-29);c.quadraticCurveTo(10,-8,28,0);
     c.quadraticCurveTo(10,8,0,29);c.lineTo(15,0);c.closePath();
     c.strokeStyle="#af905c";c.lineWidth=1.2;c.fillStyle="#060b0f";c.fill();c.stroke();c.restore();
   }
   let hover;
-  for(const [i,a] of abilities(h).slice(1,6).entries()){
-    const x=(i-2)*112;
+  const list=abilities(h);
+  for(const [column,i] of [0,1,2,4].entries()){
+    const a=list[i+1],x=(column-1.5)*112;
     skillTile(c,a,i,x,y,hero,k.color);
     if(Math.abs((h.crosshair?.x-w/2)/scale-x)<49&&Math.abs((h.crosshair.y-bottom)/scale-y-9)<59)hover=a;
   }

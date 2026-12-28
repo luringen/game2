@@ -10,6 +10,7 @@ import {fireCast,stairShadow} from "./nocturne.js";
 import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
+import {shiftLocked} from "./build.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {wakeGates} from "./harbor-shrines.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
@@ -19,7 +20,7 @@ import {prepareActorLight} from "./captain-light.js";
 import {carryTreasure} from "./satchel.js";
 import {CaptainHUD} from "./captain-hud.js";
 import {campaign} from "./campaign-rules.js";
-import {battleText,trailDamage} from "./campaign-feedback.js";
+import {battleText,trailDamage,hitNumber} from "./campaign-feedback.js";
 import {battleArt,weaponArt,prepareBattle} from "./battle.js";
 import {matterLight} from "./matter-vfx.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
@@ -338,6 +339,7 @@ export class Game {
     this.bullets = [];
     this.particles = [];
     this.floaters = [];
+    this.campaignText=null;
     this.feed = [];
     this.chat = [];
     this.chatOpen = false;
@@ -454,6 +456,7 @@ export class Game {
     this.bullets = [];
     this.particles = [];
     this.floaters = [];
+    this.campaignText=null;
     this.feed = [];
     this.chat = [];
     this.chatOpen = false;
@@ -614,7 +617,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.plant && !me.hero?.disoriented) {
+      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.shade && !me.hero?.disoriented) {
         const beforePush=this.port?[me.x,me.y]:null;
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
@@ -814,7 +817,7 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
-    const hook = pressed("ShiftLeft")||pressed("ShiftRight");
+    const hook = !shiftLocked(f)&&(pressed("ShiftLeft")||pressed("ShiftRight"));
     const dash = pressed("Space");
     const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
     const firing = mouse.down || mouse.shotTap || touch?.firing;
@@ -847,7 +850,7 @@ export class Game {
     }
 
     if(!this.online||hook||dash||f.hookIntent>this.time||f.dashIntent>this.time||
-       f.root>0||f.wall>0||this.chase||f.hero?.scope||f.hero?.wrath||f.hero?.plant){
+       f.root>0||f.wall>0||this.chase||f.hero?.scope||f.hero?.wrath||f.hero?.shade){
       this.advanceCamera();
       this.aimPlayer(f);
     }
@@ -859,7 +862,7 @@ export class Game {
       }
       return;
     }
-    if(f.hero?.scope||f.hero?.wrath||f.hero?.plant){
+    if(f.hero?.scope||f.hero?.wrath||f.hero?.shade){
       f.spaceLock=!!dash;f.hookLock=!!hook;
       controls(this,f,pressed,firing,touch,mouse,false);
       return;
@@ -1845,6 +1848,7 @@ export class Game {
     this.bullets = [];
     this.particles = [];
     this.floaters = [];
+    this.campaignText=null;
     this.feed = [];
     this.chat = (msg.chat || []).slice(-6).map((row) => ({
       name: String(row.name || ""),
@@ -2338,6 +2342,7 @@ export class Game {
       this.hooks = [];
       this.particles = [];
       this.floaters = [];
+      this.campaignText=null;
       this.beam = null;
       this.player.grapple = null;
       this.player.respawn = this.player.dodgeT = this.player.knifeT = 0;
@@ -2516,7 +2521,7 @@ export class Game {
     if (!victim) return;
     if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
     const before=victim.hp;
-    const dealt=Math.max(0,Math.round(before-msg.hp));
+    const dealt=Math.max(0,Math.round(msg.dealt??(before-msg.hp)));
     const heavy=!!victim.hero&&dealt>=victim.maxHp*.20;
     if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
       const killer=this.fighters.find(f=>f.id===msg.attacker);
@@ -2551,7 +2556,11 @@ export class Game {
       victim.hitFlash = 1;
       this.spark(victim.x,victim.y,soaked?"#6efbff":"#fffaf0",7);
       const blocked = soaked > 0 && dealt <= 0;
-      this.floaters.push({
+      if(victim.hero&&!blocked&&!msg.knife){
+        if(victim.isPlayer||msg.attacker===this.netId){
+          hitNumber(this,{x:victim.x,y:victim.y,target:victim.id,n:dealt,heavy,incoming:victim.isPlayer});
+        }
+      }else this.floaters.push({
         x: victim.x + (Math.random() - 0.5) * 12,
         y: victim.y - 20,
         vy: -28,
@@ -2574,8 +2583,8 @@ export class Game {
         const key=by?.look?.key;
         const slot=key&&msg.source.startsWith(key)?msg.source.slice(key.length):msg.source;
         const ability={sniper:"M2",s:"M2",shockwave:"M2",phantom:"M2",a:"M1",rift_a:"M1",shadebolt:"M1",
-          magic:"Q",buck:"Q",rift_q:"Q",repulsion:"Q",cinderfall:"Q",q:"Q",e:"E",rift_e:"E",thunder:"E",
-          beam:"R",rift_r:"R",prison:"R",escape:"R",ambush:"R",twister:"R",r:"R"}[slot];
+          magic:"Q",undertow:"Q",buck:"Q",rift_q:"Q",repulsion:"Q",cinderfall:"Q",q:"Q",e:"E",rift_e:"E",thunder:"E",
+          beam:"R",salvo:"R",rift_r:"R",prison:"R",escape:"R",ambush:"R",twister:"R",r:"R"}[slot];
         const text=msg.source==="creep"?"Camp guard":by?.name;
         if(text)this.floaters.push({x:victim.x,y:victim.y-50,vy:-14,text:text+(ability?"  ·  "+ability:""),
           life:1.8,max:1.8,color:"#ffac87",size:16});
@@ -3095,6 +3104,7 @@ export class Game {
   }
 
   fireGrapple(f) {
+    if(shiftLocked(f))return;
     if(f.look.key==="king"||f.look.key==="rogue"){
       if(f.dodgeT>0)return;
       const {mouse,touch}=this.input;
@@ -3820,7 +3830,7 @@ export class Game {
     if(this.jumps?.length)this.jumps=drawJumps(ctx,this.jumps,this.time);
     for (const g of this.grenades) drawBullet(ctx, g);
     for (const fl of this.floaters) drawFloater(ctx, fl);
-    if(this.port&&!this.port.locked)battleText(ctx,this,!plates);
+    if(!this.port?.locked&&(this.port||this.campaignText))battleText(ctx,this,!plates);
     if(this.port&&this.collisionOverlay&&!this.input.keys.has("KeyM")){
       this.collisionOverlay(ctx,this.layout[7],this.port.stage,false,this.player,this.port.phase==="gate");
     }
@@ -3858,7 +3868,9 @@ export class Game {
       }));
 
     const {mouse,touch} = this.input;
-    const hud = {abilityScale:(this.combatCamera?.scale??100)/100,calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
+    const feet={x:(this.player.x-view.camX)*view.scale+this.cssW/2,
+      y:(this.player.y-view.camY)*view.scale*this.pitchScale+this.cssH/2,radius:36*view.scale*this.pitchScale};
+    const hud = {feet,abilityScale:(this.combatCamera?.scale??100)/100,calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
       collisionOverlay:this.collisionOverlay,
       harborHint:this.harborHint,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,
@@ -3929,8 +3941,7 @@ export class Game {
     // Keep world rendering and device pixel ratio identical. Scale only the HUD.
     const scale = Math.min(1,this.cssH/600,this.cssW/620);
     const distance = Math.min(95,this.cssH*.19);
-    const x = (this.player.x-view.camX)*view.scale + this.cssW/2;
-    const y = (this.player.y-view.camY)*view.scale*this.pitchScale + this.cssH/2;
+    const {x,y}=feet;
     hud.crosshair = this.player.respawn > 0 ? null : {
       x:(x+Math.cos(this.player.angle)*distance)/scale,
       y:(y+Math.sin(this.player.angle)*distance)/scale,

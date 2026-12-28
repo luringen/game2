@@ -16,7 +16,7 @@ PROFILES = RULES["profiles"]
 IMPACTS = {"r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
            "repulsion":"q","cinderfall":"q","shadebolt":"a","cleave":"a",
            "thunder":"e","beam":"r","prison":"r","escape":"r","twister":"r",
-           "darkfall":"r","ambush":"r"}
+           "salvo":"r","undertow":"q","ambush":"r"}
 
 
 def slot_of(effect):
@@ -31,13 +31,15 @@ def clear_life(p):
 
 
 def player_hit(p,v,damage,effect,now,arena,secondary=0):
-    """Direct M2 always delivers its health share before defensive abilities.
-    Follow-up damage, echoes and combo rewards use the normal burst budget."""
+    """Fixed hits and direct M2 count toward pressure but keep their listed
+    damage before defenses. Only scaled damage can consume leftover fractions."""
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
     cap=KITS[v["look"]]["hp"]
     direct=0
-    if slot=="s":
+    if profile.get("fixedDamage"):
+        direct,power=damage,0
+    elif slot=="s":
         percent=RULES["m2HealthPercent"][rank(p,"s")-1]
         share=(cap*percent+99)//100
         direct=0 if secondary else share
@@ -45,16 +47,17 @@ def player_hit(p,v,damage,effect,now,arena,secondary=0):
     else:
         power=damage*profile["player"].get(slot,1)
     if not direct and not power:return 0,None
-    first,second,bonus,name=profile["chain"]
     key=p["id"]
     event=None
-    links=v["links"]
-    if slot==first:
-        links[key]=now+TEMPO["chainWindow"]
-        event="prime"
-    elif slot==second and links.pop(key,0)>now:
-        power+=bonus
-        event="finish"
+    if "chain" in profile:
+        first,second,bonus,_=profile["chain"]
+        links=v["links"]
+        if slot==first:
+            links[key]=now+TEMPO["chainWindow"]
+            event="prime"
+        elif slot==second and links.pop(key,0)>now:
+            power+=bonus
+            event="finish"
     if arena:power*=TEMPO["arena"]
     v["attackers"]={pid:t for pid,t in v["attackers"].items() if now-t<TEMPO["focusWindow"]}
     v["attackers"][key]=now
@@ -65,6 +68,7 @@ def player_hit(p,v,damage,effect,now,arena,secondary=0):
     full=min(room,power)
     v["pressure"]=spent+full
     v["pressure_at"]=now
+    if not power:return direct,event
     amount=full+(power-full)*TEMPO["overflow"]+v["fraction"]
     loss=int(amount+0.5)
     v["fraction"]=amount-loss
@@ -74,6 +78,7 @@ def player_hit(p,v,damage,effect,now,arena,secondary=0):
 def monster_hit(p,v,damage,effect,level_bonus):
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
+    if profile.get("fixedDamage"):return damage
     bonus=FARM["bonus"][rank(p,"a")-1] if slot=="a" and effect!="cleave" else 0
     scale=profile["monster"].get(effect,profile["monster"].get(slot,1))
     if v.get("tier")=="boss":scale*=profile["boss"]
@@ -99,12 +104,21 @@ def reset(p, island=False):
     clear_life(p)
     p.update(ranks=RULES["start"].copy() if island else dict.fromkeys(GATES,1),
              learning=island,resolve_until=0,pvp_until=0,recovery=[],prey={})
-    if island and p.get("bot"):auto_train(p)
+
+
+def unlock(p):
+    """First ranks are granted by Campaign level, independently of spending."""
+    if p.get("learning"):
+        for slot,gates in GATES.items():
+            if p["level"]>=gates[0] and not p["ranks"][slot]:
+                p["ranks"][slot]=1
 
 
 def points(p):
     # Derive the budget from earned levels. Never accept a balance from a client.
-    return p["level"]+sum(RULES["start"].values())-sum(p["ranks"].values()) if p["learning"] else 0
+    if not p["learning"]:return 0
+    spent=sum(max(0,n-1) for n in p["ranks"].values())
+    return max(0,p["level"]-GATES["r"][0]-spent)
 
 
 def train(p,slot,current,step=1):
@@ -112,7 +126,7 @@ def train(p,slot,current,step=1):
     if current!=rank(p,slot) or not 0<=current+step<=len(GATES[slot]):return False
     if p.get("practice"):
         if step not in (-1,1) or current+step<RULES["start"][slot]:return False
-    elif (step!=1 or not p["learning"] or points(p)<=0 or
+    elif (not current or step!=1 or not p["learning"] or points(p)<=0 or
           p["level"]<GATES[slot][current]):return False
     p["ranks"][slot]+=step
     return True
@@ -120,6 +134,7 @@ def train(p,slot,current,step=1):
 
 def auto_train(p,order=None):
     if not p.get("learning"):return
+    unlock(p)
     priority=order or RULES["order"].get(p["look"],"qeras")
     while points(p)>0:
         choices=priority if order else "r"+priority

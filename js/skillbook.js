@@ -7,24 +7,24 @@ export const arsenal = {
     ["Shadow Flash","Blink 220 units in the aimed direction. Stops at cover.",7,"flash"]
   ],
   "king":[
-    ["Shadowform","Faster volleys, +8% speed and 20% shorter M2 cooldown for 5s. Shots ricochet to two nearby monsters.",16,"shade"],
+    ["Undertow","A stepped wave of shadow hands. Each target is hit once. Cover breaks the wave.",16,"shade"],
     ["Black Vortex","Slow by 37% for 1s. Pull and stun those still inside.",9,"singularity"],
-    ["Darkfall","13 marked eruptions across 5s. Each warns for 1s and deals extra damage to airborne targets.",36,"darkfall"],
+    ["Shadowform","Three spectral pistols fire twice, pause, then fire together again. Each bullet pierces enemies and cover.",36,"darkfall"],
     ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",6,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
-  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","100° cone. Further damage breaks disorient.",9,"breath"],["Firestorm","Two seekers at 0s and 3s, each hitting for 3s at 0.25s intervals. For 7s M1 ends in a lance (36% of M2 in PvP, 55% vs crew) and M2 is locked.",38,"twister"],["Blaze Run","Run 35% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
+  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","Stun enemies in a 100° cone and mark each for +5 on your next meteor.",9,"breath"],["Inferno Beam","Charge for 0.4s, then steer a jet of fire for 2.4s.",38,"twister"],["Blaze Run","Run 35% faster for 2 seconds, leaving a fiery trail.",8,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "rift":[
-    ["Upheaval","Launch nearby enemies.",7.5,"vortex"],
+    ["Upheaval","Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Leap and stun enemies within 130 of landing.",8,"anchor"],
-    ["Shipbreaker","Wind up for 0.65s. Outer ring deals 10 less. Slow by 25% for 1.5s.",24,"hull"],
+    ["Shipbreaker","Wind up for 0.65s. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630 and launch enemies for 0.36s. Two charges, 2s per charge.",2,"jet"]],
   "jarl":[
-    ["Storm Spiral","Lift enemies in a line. Follow with Thunderfall for bonus damage while airborne.",7,"vortex"],
-    ["Thunderfall","Call lightning after 1s. Casting roots you for 0.45s.",6,"arc"],
+    ["Storm Spiral","Stun enemies in a line without dealing damage.",7,"vortex"],
+    ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],
     ["Thunder God's Wrath","Channel a steerable beam. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
     ["Stormflight","Sprint 35% faster for 2 seconds.",8,"jet"]],
   "rook":[
@@ -55,7 +55,7 @@ export const arsenal = {
     ["Void Volley","Seven orbs. Pin first or close the distance for maximum damage.",5,"barrage"],
     ["Omega Beam","Pierce the whole map after 0.7s. Execute pinned or stunned targets.",27,"sniper"],
     ["Night Pounce","Leap forward toward your aim.",7,"jet"]],
-  "wick":[null,null,["Soul Prison","Slow by 26% for 5s. Damage each second. Breaking out costs about 6% HP before defenses.",32,"prison"]],
+  "wick":[null,null,["Soul Prison","A 5s cage. Leaving deals 25 damage and slows by 20% for 1.5s.",32,"prison"]],
   "dredge":[null,null,["Abyssal Barrage","Three overlapping depth blasts across your aim line.",25,"bomb"]],
   "jet":[null,["Venom Star","Throw a piercing star that slows targets for 2s.",6,"pierce"],["Jade Tempest","Three staggered fans of throwing stars.",22,"barrage"],["Rocket Boots","Sprint for 1s at 235% speed.",8,"jet"]],
   "astra":[null,["Tidal Wall","A wave launches enemies for 0.75s.",10,"wave"],["Shellquake","Pull enemies in, then stun them with a second shockwave.",25,"slam"],["Sky Ascension","Fly for 2s with invulnerability and 55% extra speed.",16,"wave"]]

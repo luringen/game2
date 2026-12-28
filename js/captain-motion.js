@@ -1,3 +1,4 @@
+import {combat} from "./combat-rules.js";
 import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
@@ -199,7 +200,7 @@ export const shadeLifetime=1.5;
 export function shadowGlide(f,t){
   if(!f.hero?.shade)return 0;
   const left=f.hero.shade-Math.max(0,t-(f.heroAt??t));
-  const age=f.shadeAt==null?10-left:t-f.shadeAt;
+  const age=f.shadeAt==null?combat.shade.duration-left:t-f.shadeAt;
   return ease(age/.52)*ease(left/.56);
 }
 

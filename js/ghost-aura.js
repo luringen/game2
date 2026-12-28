@@ -1,3 +1,4 @@
+import {combat} from "./combat-rules.js";
 import {linkAsync} from "./captain-pass.js";
 import {windTime} from "./warlord.js";
 
@@ -131,7 +132,7 @@ export async function makeAuraEmitter(gl){
     gl.useProgram(program);gl.bindVertexArray(null);
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     gl.uniform4f(timing,calm?0:fx.time,fx.charge,fx.release,calm?0:1);
-    gl.uniform4f(field,Math.max(.009,2.1/fx.r),fx.slot==="r"?140/fx.r:0,fx.enemy?1:0,fx.side||0);
+    gl.uniform4f(field,Math.max(.009,2.1/fx.r),fx.slot==="r"?combat.shipbreaker.innerRadius/fx.r:0,fx.enemy?1:0,fx.side||0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(!calm&&fx.slot!=="a"&&detail>0){
       gl.enable(gl.BLEND);

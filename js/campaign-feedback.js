@@ -133,15 +133,13 @@ function earnings(c,g,f){
   c.restore();
 }
 
-// One running damage total per rapid burst, one two-line receipt per
-// nearby group of drops. Never merge across a critical hit.
+// Combine nearby drops only. Each confirmed hit gets its own number.
 function caption(g,m,kind,life){
   const pool=g.campaignText??=Array.from({length:36},()=>({end:-1}));
   const loot=kind==="loot",now=g.time;
-  for(const entry of pool){
+  if(loot)for(const entry of pool){
     if(entry.kind!==kind||entry.end<=now)continue;
-    if(loot?Math.hypot(entry.originX-m.x,entry.originY-m.y)<166
-           :entry.target===m.target&&now-entry.at<.23){
+    if(Math.hypot(entry.originX-m.x,entry.originY-m.y)<166){
       entry.at=now;entry.end=now+life;
       return entry;
     }
@@ -159,7 +157,7 @@ function caption(g,m,kind,life){
       !loot&&g.harborActors&&nearPlate(g,x,y);
     if(!overlap)break;
     if(loot)y-=65;
-    else x+=side*36;
+    else {x=m.x+side*(42+38*((i+1)%3));y=m.y-49-32*Math.floor((i+1)/3)}
   }
   return Object.assign(pool[index],{kind,life,target:m.target,x,y,originX:m.x,originY:m.y,
     start:now,at:now,end:now+life,n:0,heavy:false,gems:0,xp:0,second:""});
@@ -220,7 +218,7 @@ function recovery(c,g,f){
 
 export function battleText(c,g,legacyLabels=true){
   const f=g.player,age=g.time-f?.ascend;
-  recovery(c,g,f);
+  if(g.port)recovery(c,g,f);
   c.save();
   c.textAlign="center";c.lineJoin="round";c.strokeStyle="#100a1a";c.lineWidth=4;
   for(const item of g.campaignText||[]){
@@ -237,10 +235,10 @@ export function battleText(c,g,legacyLabels=true){
       c.strokeText(item.second,x,y+21);c.fillText(item.second,x,y+21);
     }
   }
-  if(legacyLabels){
+  if(g.port&&legacyLabels){
     for(const hero of g.fighters)if(!hero.hero?.hidden||hero.isPlayer)earnings(c,g,hero);
   }
-  if(age>=.1&&age<1.18){
+  if(g.port&&age>=.1&&age<1.18){
     const title=f.level===levels.length?"MAX LEVEL!":"LEVEL UP!";
     const y=f.y+40-(g.calm?0:out(age-.1)*24);
     c.globalAlpha=clamp((1.18-age)*3.6);
@@ -297,6 +295,15 @@ export function bounty(g,f,m){
   sfx.feedback("fallen");
 }
 
+export function hitNumber(g,m){
+  if(!(m.n>0)||!g.player)return;
+  const entry=caption(g,m,m.crit?"critical":"damage",.68);
+  entry.n=m.n;entry.heavy=m.heavy;
+  entry.text=String(m.n)+(m.crit?"!":"");
+  entry.color=m.incoming?"#ff9679":m.crit?"#ff9857":m.heavy?"#ffe072":"#fff7d6";
+  entry.size=m.crit?28:m.heavy?25:21;
+}
+
 export function campaignImpact(g,f,m){
   const actor=g.harborActors?.get(m.target);
   if(actor){
@@ -314,11 +321,7 @@ export function campaignImpact(g,f,m){
     }
   }
   if(!f?.isPlayer)return;
-  const entry=caption(g,m,m.crit?"critical":"damage",.55);
-  entry.n+=m.n;entry.heavy||=m.heavy;
-  entry.text=entry.n+(m.crit?"!":"");
-  entry.color=m.crit?"#ff9857":entry.heavy?"#ffe072":"#fff7d6";
-  entry.size=m.crit?27:entry.heavy?23:18;
+  hitNumber(g,m);
   if(m.crit)sfx.feedback("critical");
   else if(m.heavy)sfx.feedback("heavy");
   else if(!m.lethal)sfx.feedback(m.slot==="a"?"hit":"spell");

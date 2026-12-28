@@ -2542,17 +2542,16 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   const breath=Math.sin(time*(2.25+personality*.085)+personality);
   const wrath=f.hero?.wrath?Math.max(0,f.hero.wrath-Math.min(.08,Math.max(0,time-(f.heroAt??time)))):0;
   const liftOff=Math.min(1,wrath*5,Math.max(0,beamDuration-wrath)*6);
-  if(wrath){
-    if(time)tempest(ctx,f,time,liftOff);
-  }
+  if(wrath&&time&&look.key==="jarl")tempest(ctx,f,time,liftOff);
   if(liftOff){
+    const fire=look.key==="ember";
     ctx.save();ctx.translate(f.x,f.y+12);ctx.globalAlpha*=liftOff*.49;
-    glow(ctx,0,0,44,"#53bcff77");
+    glow(ctx,0,0,44,fire?"#ff631577":"#53bcff77");
     ctx.scale(1,.42);
     for(let i=0;i<3;i++){
       const a=time*7+i*2.094;
       ctx.beginPath();ctx.arc(0,0,30+3*Math.sin(a),a,a+1.5);
-      ctx.strokeStyle=i?"#7edaff":"#fff2b7";ctx.lineWidth=3;ctx.stroke();
+      ctx.strokeStyle=i?(fire?"#ff8431":"#7edaff"):"#fff2b7";ctx.lineWidth=3;ctx.stroke();
     }
     ctx.restore();
   }

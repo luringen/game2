@@ -1,3 +1,4 @@
+import {undertow,spectralPistols,infernoBeam} from "./combat-effects.js";
 import {prepareActorLight} from "./captain-light.js";
 import {twisterLifetime} from "./firestorm.js";
 import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
@@ -147,6 +148,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
     chargeGround(c,r,charge,color,t,calm);
     c.restore();return;
   }
+  if(slot==="undertow")return undertow(c,[owner,slot,x,y,r,left,a,mask,count],me,t,calm);
   if(slot==="wave")return tidalWall(c,x,y,r,a,mask,count,t,left,owner===me);
   if(slot==="ice"||slot==="r")return field(c,x,y,r,left,slot==="ice",owner===me,t);
   c.save();c.translate(x,y);
@@ -297,6 +299,12 @@ function shot(c,data,g,t){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
   if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t);
+  if(slot==="salvo"){
+    c.save();c.translate(x,y-54);c.rotate(a);
+    glow(c,0,0,28,"#bb77ffbe");line(c,"#6b1dbd99",13,-94,0,6,0);
+    line(c,"#cb92ff",6,-63,0,6,0);line(c,"#f8f2ff",3,-32,0,8,0);
+    c.restore();return;
+  }
   if(key==="king")return rubyRound(c,x,y,a,t,id);
   if(key==="corsair"){
     const salvo=slot==="round",heavy=salvo||slot==="r";
@@ -429,7 +437,8 @@ export function weaponArt(c,g){
   for(const f of g.fighters){
     if(f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
     if(f.stormImpactAt!=null)stormImpact(c,f.x,f.y,g.time-f.stormImpactAt,g.calm);
-    if(f.hero?.wrath){
+    if(f.hero?.shade)spectralPistols(c,f,g.time,g.calm);
+    if(f.hero?.wrath&&f.look.key!=="ember"){
       const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
       stormBeam(c,f,g.time,beamLive-left,g.calm,true);
     }
@@ -671,7 +680,8 @@ export function battleArt(c,g,view,plates=null){
     }
     if(!f.hero?.wrath||f.respawn||!onDeck(view,f.x,f.y,f.hero.beamLength+90))continue;
     const left=f.hero.wrath-Math.min(.08,Math.max(0,g.time-f.heroAt));
-    if(!rays||left>beamLive)stormBeam(c,f,g.time,beamLive-left,g.calm,false);
+    if(f.look.key==="ember")infernoBeam(c,f,g.time,beamLive-left,g.calm);
+    else if(!rays||left>beamLive)stormBeam(c,f,g.time,beamLive-left,g.calm,false);
   }
   // Keep the tall funnel behind training actors and nameplates, just as in PvP.
   const lances=drawEffects(c,g.elements.lances,g);
@@ -794,15 +804,13 @@ export function battleArt(c,g,view,plates=null){
         oval(c,0,0,radius,radius,"#f759ff13",j?"#ff8bff":"white");
       }
     }
-    else if(m.kind==="impact"){
-      c.fillStyle="#fff6ad";if(m.n&&(!g.port||m.target==null))c.fillText(m.n,0,-30-u*40);
-    }else if(m.kind==="cast"){
+    else if(m.kind==="cast"){
       if(m.slot!=="a")glow(c,0,0,84,m.color+"a0");
       if(m.slot==="e"&&m.look!=="hex"&&m.look!=="riptide"){
         c.rotate(m.a);
         for(const d of [-1,1])line(c,m.color,4,0,d*20,48,d*30,82,d*8);
       }
-    }else{
+    }else if(m.kind!=="impact"){
       const r=(m.r||43)*Math.sqrt(u);
       glow(c,0,0,r+1,m.color+"88");
       for(let j=0;j<10;j++){c.rotate(tau/10);line(c,m.color,3,r*.4,0,r,5,r*.86,9)}

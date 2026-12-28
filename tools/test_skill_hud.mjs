@@ -50,7 +50,7 @@ const shift=abilities(rush)[5];
 assert.deepEqual(shift.bars,[1,0]);
 assert.equal(shift.cd,0);
 assert.equal(shift.flash,true);
-const inferna=abilities(state("ember",{firestorm:5,cds:[0,0,0,38]}));
+const inferna=abilities(state("ember",{wrath:2,cds:[0,0,0,38]}));
 assert.equal(inferna[3].on,true);
 assert.equal(inferna[4].locked,true);
 const clone=abilities(state("rogue",{double:[0,0,0,4],cds:[0,0,12,0]}))[2];

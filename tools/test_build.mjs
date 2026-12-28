@@ -51,6 +51,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};
   const get=()=>abilities({player,port:{},calm:true,time:0});
   assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[false,true,true,true,false],key);
+  for(let n=1;n<=5;n++){player.level=n;assert.equal(!!get()[5].locked,n<4,key)}
   player.level=15;
   for(const [i,s] of slots.entries()){
     for(let n=1;n<=combat.gates[s].length;n++){
@@ -61,7 +62,10 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.equal(a.damage,kit[s][0][n-1]);
       assert.equal(a.max,kit[s][1][n-1]);
       assert.ok(a.desc.includes(a.max+"s CD"));
-      if(s==="s")assert.ok(a.desc.includes(combat.m2HealthPercent[n-1]+"% max HP in PvP"));
+      if(s==="s"){
+        assert.equal(a.max,2);
+        assert.ok(a.desc.includes(combat.profiles[key].fixedDamage?"25 damage":combat.m2HealthPercent[n-1]+"% max HP in PvP"));
+      }
     }
   }
 }

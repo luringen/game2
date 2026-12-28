@@ -294,26 +294,24 @@ class PortTest(unittest.TestCase):
         self.assertEqual(v["hp"],v["cap"])
         self.assertEqual(len(self.sim.snapshot()["units"]),1)
 
-    def test_shadowform_ricochets(self):
+    def test_undertow_advances_in_steps_once_per_crew(self):
         p=self.a
         p.update(look="king",safe=0)
         heroes.reset(p)
-        self.assertTrue(heroes.combat.train(p,"q",0))
+        heroes.award(self.room,p,heroes.CAMPAIGN["levels"][1])
         self.sim.units=self.sim.units[:5]
-        x,y=self.sim.units[0]["camp"]["center"]
+        x,y=harbor.CENTER
         p.update(x=x-140,y=y)
         for i,v in enumerate(self.sim.units):
             v.update(x=x-80+i*50,y=y,hp=50)
         self.sim.cast(p,"q",0)
-        self.sim.cast(p,"a",0)
-        self.assertAlmostEqual(p["cd"]["a"],self.sim.now+.5)
-        shot=self.sim.shots[0]
-        for _ in range(20):
-            if not self.sim.advance(shot,.05):break
-        self.assertEqual([v["hp"] for v in self.sim.units],[44,44,44,50,50])
-        self.sim.now+=.15
-        self.sim.primary_burst(p)
-        self.assertEqual([b["bounces"] for b in self.sim.shots[1:]],[2,2])
+        wave=self.sim.zones[-1]
+        for elapsed in (.04,.075,.15,.23,.31):
+            self.sim.now=wave["start"]+elapsed
+            self.sim.advance_wave(wave)
+            if elapsed<.075:self.assertEqual(wave["x"],x-140)
+            if elapsed==.075:self.assertEqual(wave["x"],x-50)
+        self.assertEqual([v["hp"] for v in self.sim.units],[25]*5)
 
     def test_home_and_rival_bounties(self):
         for owner in self.room["players"].values():
@@ -661,7 +659,7 @@ class PortTest(unittest.TestCase):
         v.update(x=x+18,y=y+49,hp=60,cap=60)
         bullet=self.sim.projectile(self.a,0,"a",20,650,925,6)
         self.assertFalse(self.sim.advance(bullet,.05,{v["id"]:(0,58)}))
-        self.assertEqual(v["hp"],41)
+        self.assertEqual(v["hp"],40)
         with patch.object(self.sim,"emit") as events:
             self.sim.hit(self.a,v,50,"magic",0,critical=True)
         self.assertTrue(events.call_args.kwargs["crit"])
