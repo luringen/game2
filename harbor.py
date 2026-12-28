@@ -780,7 +780,7 @@ class Harbor:
             p.update(alive=True,hp=max(1,p["hp"]),respawn_at=0)
 
     def drift_step(self,real):
-        # Movement continues against the wind until the instant of the stun.
+        # Movement continues against the wind until the lift begins.
         # Integrate only the part of this real-time step before that boundary.
         stop=min(self.until,real)
         stride=self.island.api.PLAYER["speed"]*.58*max(0,stop-self.drift_at)
@@ -969,9 +969,9 @@ class Harbor:
         if self.phase=="dusk":self.drift_step(real)
         if real<self.until:return
         at=self.until
-        if self.phase=="dusk":self.transfer("stun",at)
-        elif self.phase=="stun":self.transfer("lift",at)
-        elif self.phase=="lift":self.transfer("seal",at)
+        if self.phase=="dusk":self.transfer("lift",at)
+        elif self.phase=="lift":self.transfer("stun",at)
+        elif self.phase=="stun":self.transfer("seal",at)
         elif self.phase=="seal":self.transfer("slam",at)
         elif self.phase=="slam":self.transfer("extract",at)
         elif self.phase=="extract":self.summon(at)

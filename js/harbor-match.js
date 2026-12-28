@@ -257,29 +257,35 @@ export function liftPirate(c,g,f){
   const p=g.port,k=progress(p),t=g.calm?0:g.time,x=f.x,y=f.y+32;
   const ember="#db1949",sea="#14cbb7";
   switch(p.phase){
-    case "stun":
-      c.save();c.translate(x,y-153);
-      c.strokeStyle="#ffcd5b";c.lineWidth=2;
-      c.beginPath();c.ellipse(0,0,44,13,0,0,tau);c.stroke();
-      for(let i=0;i<4;i++){
-        const a=t*7+i*tau/4,px=44*Math.cos(a),py=13*Math.sin(a);
-        flare(c,px,py,22,"#ff9420");c.fillStyle="#ffffbb";
-        c.fillRect(px-2,py-9,4,18);c.fillRect(px-7,py-2,14,4);
-      }
-      c.restore();break;
-    case "lift":case "seal":{
-      const up=p.phase==="lift";
-      const height=up?ease(k):1-Math.max(0,(k-.73)/.27)**2;
+    case "lift":case "stun":case "seal":{
+      // Hold the pirate at the apex while the seal opens on the ground.
+      const stunned=p.phase==="stun";
+      const height=p.phase==="lift"?ease(k):stunned?1:1-k*k;
       f.trialLift=148*height;
       oval(c,x,y,49-16*height,19-6*height,"#00000085");
-      if(!up)ward(c,x,y,t,46+79*ease(k*2.5),ember,ease(k*4));
+      if(stunned||p.phase==="seal"){
+        const open=stunned?ease(k*1.6):1;
+        ward(c,x,y,t,46+79*open,ember,open);
+      }
       c.save();c.globalCompositeOperation="lighter";c.globalAlpha=height;
       flare(c,x,y-54,140,"#7e1749");
       for(let i=0;i<22;i++){
         const a=i*2.4+t*2,u=(t*1.6+i*.463)%1;
         oval(c,x+Math.cos(a)*60,y-u*189+Math.sin(a)*30,1.3,2+u*7,i%3?ember:"#ffb880");
       }
-      c.restore();c.translate(0,-f.trialLift);break;
+      c.restore();c.translate(0,-f.trialLift);
+      if(stunned){
+        c.save();c.translate(x,y-153);
+        c.strokeStyle="#ffcd5b";c.lineWidth=2;
+        c.beginPath();c.ellipse(0,0,44,13,0,0,tau);c.stroke();
+        for(let i=0;i<4;i++){
+          const a=t*7+i*tau/4,px=44*Math.cos(a),py=13*Math.sin(a);
+          flare(c,px,py,22,"#ff9420");c.fillStyle="#ffffbb";
+          c.fillRect(px-2,py-9,4,18);c.fillRect(px-7,py-2,14,4);
+        }
+        c.restore();
+      }
+      break;
     }
     case "slam":
       ward(c,x,y,t,125,ember);rupture(c,x,y,k,"#ff4632",g.calm);break;
@@ -599,7 +605,7 @@ export function portObjects(c,g,view,halfW,halfH){
   c.save();
   const k=progress(p);
   if(p.locked&&p.phase!=="victory"){
-    const fade=p.phase==="dusk"?.38+.62*ease(k*1.9):p.phase==="return"||p.phase==="scatter"?1-ease(k):1;
+    const fade=p.phase==="dusk"?.55+.45*ease(k*5):p.phase==="return"||p.phase==="scatter"?1-ease(k):1;
     c.fillStyle="rgba(2,3,19,"+(.42*fade)+")";
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
@@ -661,7 +667,7 @@ export function portObjects(c,g,view,halfW,halfH){
 }
 
 function tempest(c,w,h,t,age,calm){
-  const strength=.48+.52*ease(age*1.5);
+  const strength=.58+.42*ease(age*5);
   c.save();c.globalAlpha=strength;
   const shade=c.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.min(w,h)*.69);
   shade.addColorStop(0,"#08021900");shade.addColorStop(.24,"#08021a29");
@@ -673,17 +679,16 @@ function tempest(c,w,h,t,age,calm){
     flare(c,(u*1.6-.3)*w,(.48+.5*Math.sin(i*2))*h,w*.31,"#47497c");
   }
   if(!calm){
-    const bolt=age<1.9?0:age<4.6?1:2;
-    const flash=Math.max(0,1-(age-[0,1.9,4.6][bolt])*3.6);
+    const flash=Math.max(0,1-age*3.6);
     if(flash>0){
       c.globalAlpha=flash*.73;c.fillStyle="#a6cfff50";c.fillRect(0,0,w,h);
-      const start=w*[.22,.81,.3][bolt],side=bolt===1?-1:1;
+      const start=w*.22;
       c.beginPath();c.moveTo(start,0);
       for(let j=1;j<=18;j++){
-        const x=start+Math.sin(j*21+bolt)*23+j*4*side,y=h*.032*j;
+        const x=start+Math.sin(j*21)*23+j*4,y=h*.032*j;
         c.lineTo(x,y);
         if(j%5===0){
-          c.lineTo(x+31*side,y+9);c.lineTo(x+23*side,y+21);c.lineTo(x+58*side,y+41);c.moveTo(x,y);
+          c.lineTo(x+31,y+9);c.lineTo(x+23,y+21);c.lineTo(x+58,y+41);c.moveTo(x,y);
         }
       }
       c.strokeStyle="#b4eaff";c.shadowColor="#036bff";c.lineWidth=3;c.shadowBlur=15;c.stroke();
@@ -734,12 +739,12 @@ export function phaseHud(c,h,w,height){
       hint(!f.powerups&&!home.gems?"Your treasure is secure":
         home.bankWait>0?"Bank interrupted  ·  "+home.bankWait.toFixed(1)+"s":
         "Banking  ·  "+(f.powerups+home.gems*rules.gem)+" gold left",home.bankWait>0?"#ffa07a":ice,at);
-  }else if(["dusk","stun","lift","seal","slam","extract"].includes(phase)){
+  }else if(["dusk","lift","stun","seal","slam","extract"].includes(phase)){
     tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm);
     if(phase==="dusk")hint("THE  AWAKENING","#a8ccff",height*.13,23);
   }else if(phase==="ritual"){
     hint("THE  DEMON’S  TRIAL    ◆    "+Math.max(1,seconds),"#ffe4b9",height*.12,21);
-    if(k<.55)label(c,"Fight for my amusement, mortals!",mid,height*.85,20,"#ffce94");
+    label(c,"Fight for my amusement, mortals!",mid,height*.85,20,"#ffce94");
   }else if(phase==="prize"||phase==="victory"){
     const row=find(p.winner||p.champion);
     hint(phase==="victory"?island+"    ◆    VICTORY":"DEMON’S  CHAMPION",gold,height*.12,28);

@@ -12,8 +12,8 @@ export const campaign = {
   "rift": {
     "goal":10000, "bankRate":500, "bankDelay":2, "gate":20, "respawn":0.5, "potionFraction":0.30, "killGold":140, "mobGoldScale":8,
     "huntWarning":30, "huntInterval":600, "huntRadius":169, "huntHold":8, "huntGold":1000,
-    "awakening":300, "dusk":5, "stun":0.48, "lift":0.62, "seal":0.7,
-    "slam":0.36, "extract":0.42, "muster":0.45, "ritual":5, "scatter":0.55,
+    "awakening":300, "dusk":1, "lift":0.62, "stun":0.48, "seal":0.2,
+    "slam":0.36, "extract":0.42, "muster":0.45, "ritual":2.4, "scatter":0.55,
     "battle":60, "last":30, "sudden":12, "prize":3, "bonus":2000,
     "recall":0.78, "return":0.52, "protection":2.5, "loadTimeout":120
   },
