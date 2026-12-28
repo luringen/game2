@@ -156,13 +156,13 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(rift?combat.kits.rift.a[1][0]:.7);
-  const cd=rift?0:Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
-  add("primary",rift?"AUTO":"M1",rift?null:"Mouse1",cd,max||1,scope);
+  const max=scope?state.roundMax:state?.m1Max??.7;
+  const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
+  add("primary","M1","Mouse1",cd,max||1,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
-    desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Automatic cleave":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
-    icon:scope?"scope":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":rift?"blade":"bolt",max,
+    desc:scope?"70% of max HP · 1800 range · Click for each shot":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
+    icon:scope?"scope":f.look.key==="king"?"ruby":f.look.key==="ember"?"flame":"bolt",max,
     timer:cd?(Math.ceil(cd*10)/10).toFixed(1):""
   });
   if(f.look.key==="rogue")list.at(-1).icon="shadebolt";
@@ -459,10 +459,8 @@ function bar(c,h,w,height){
   if(hover){
     c.scale(1/barScale,1/barScale);
     skillTip(c,hover,(y-58)*barScale);
-  }else if(s.blood||s.bloodHits||formCooldown(f,h.time)>0){
-    const status=s.blood?"BLOOD AURA  "+s.blood.toFixed(1)+"s":s.bloodHits?"BLOOD AURA  "+s.bloodHits+"/3":
-      tempestForm(f).bonus;
-    plaque(c,-88,y-83,176,24);label(c,status,0,y-70,14,f.look.key==="rift"?f.look.accent:mint);
+  }else if(formCooldown(f,h.time)>0){
+    plaque(c,-88,y-83,176,24);label(c,tempestForm(f).bonus,0,y-70,14,mint);
   }
   c.restore();
 }

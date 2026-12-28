@@ -47,7 +47,7 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
-kits.rift={color:crew.rift.body,gun:"axe",basic:"Hammer Cleave",secondary:"Shockwave",hz:122,
+kits.rift={color:crew.rift.body,gun:"axe",basic:"Unbound",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 // The guide, quick bar and practice panel start from the same rank-one values.
 for(const [key,kit] of Object.entries(combat.kits)){
@@ -83,11 +83,6 @@ export function syncHero(g,f,p,phase,port=g.port){
   if(p.look==="rift"){
     if(!p.hp||p.stun)f.riftCast=null;
     if(!p.hp)f.ghostInk=null;
-    else if(p.hero.ink){
-      const [rise,age]=p.hero.ink,last=g.time-age;
-      if(!f.ghostInk||Math.abs(last-f.ghostInk.last)>.22)
-        f.ghostInk={start:g.time-rise,last};
-    }
   }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
   if(phase==="play"&&p.hero.harbor&&(port?.carriedBank||(!port?.stage&&!port?.locked)))campaignProgress(g,f,p,port);
@@ -159,7 +154,6 @@ export function syncHero(g,f,p,phase,port=g.port){
     }
   }
   else f.riseView=null;
-  if(p.hero.blood>(prev?.blood||0)&&f.isPlayer)sfx.thump(158,47,.48,.21);
   if(p.hero.scope||p.hero.wrath||p.hero.shade){
     if(p.hero.scope&&!prev?.scope)f.scopeAt=g.time;
     if(f.isPlayer){

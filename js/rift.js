@@ -160,19 +160,6 @@ export function bloodWake(c,f,t,calm){
     const u=(t-swing.time)/.305;
     if(u>=0&&u<1)releaseWave(c,f.x,f.y,swing.a,u,calm);
   }
-  if(!f.hero?.blood)return;
-  c.save();c.translate(x,y-20);c.scale(1,.76);
-  const a=calm?0:t*3;
-  const aura=c.createRadialGradient(0,0,5,0,0,58);
-  aura.addColorStop(0,"#eb580c2b");aura.addColorStop(.52,"#47201333");aura.addColorStop(1,"#20141200");
-  c.fillStyle=aura;c.fillRect(-84,-84,168,168);
-  for(let j=0;j<7;j++){
-    c.rotate(Math.PI*2/7);const r=50+6*Math.cos(a+j);
-    c.beginPath();c.arc(0,0,r,a,a+.66);
-    c.strokeStyle="#28130d9c";c.lineWidth=11;c.stroke();
-    c.strokeStyle="#ffcb62a1";c.lineWidth=2;c.stroke();
-  }
-  c.restore();
 }
 
 // World-space ribbons behind the hammer. Sample rendered travel, not network

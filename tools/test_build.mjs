@@ -71,16 +71,16 @@ for(const key of Object.keys(combat.kits)){
 for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};
   const get=()=>abilities({player,port:{},calm:true,time:0});
-  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[key!=="rift",true,true,true,false],key);
+  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[true,true,true,true,false],key);
   assert.equal(get().find(a=>a.key==="SPACE").max,4);
   for(let n=1;n<=5;n++){
     player.level=n;
     assert.equal(!!get()[5].locked,n<4,key);
-    assert.equal(!!get()[0].unbound,key!=="rift",key);
+    assert.equal(!!get()[0].unbound,true,key);
   }
   player.level=15;
   for(const [i,s] of slots.entries()){
-    if(key!=="rift"&&s==="a"){
+    if(s==="a"){
       assert.ok(get()[0].unbound);
       continue;
     }
@@ -91,7 +91,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.equal(a.rank,n);
       assert.equal(a.damage,kit[s][0][n-1]);
       assert.equal(a.max,kit[s][1][n-1]);
-      assert.ok(a.desc.includes(s==="a"&&key==="rift"?"No reload":a.max+"s CD"));
+      assert.ok(a.desc.includes(a.max+"s CD"));
       if(s==="s"){
         assert.equal(a.max,2);
         assert.match(a.desc,/40 damage.*3 PvE targets/);

@@ -345,7 +345,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const blend=-Math.expm1(-dt*(harbor?pose.weightRate:gaitConfig.gaitRate));
   const approach=(value,target)=>(value||0)+(target-(value||0))*blend;
   const previous=f.visualAim??a;
-  // Hold the automatic swing direction through impact, then return to the cursor.
+  // Hold the committed attack direction through impact.
   // Never mix two wrapped angles in the model renderer.
   const cast=lord&&f.riftCast;
   const hold=cast&&time-cast.time<(cast.slot==="a"?windTime(cast)+(cast.swing===2?.18:.16):

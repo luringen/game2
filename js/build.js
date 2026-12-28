@@ -20,21 +20,19 @@ export function values(key,slot,rank,level=1,hero){
     else if(slot==="r"&&key==="king")parts.push(power[i]+" damage per bullet × 3 × 3");
     else if(slot==="r"&&hits)parts.push(power[i]+" damage × "+hits);
     else if(slot==="r")parts.push(power[i]/(key==="wick"?1:combat.beamInterval)+" damage/s");
-    else if(slot==="a"&&key==="rift")parts.push(power[i]+" damage per swing");
     else parts.push(power[i]+" damage");
   }else if(power[i]){
     const pvp=power[i]*profile.player[slot]*(hero?.arena?combat.tempo.arena:1);
     parts.push(+pvp.toFixed(1)+" PvP damage");
   }
   const cd=delay[i];
-  parts.push(slot==="a"&&key==="rift"?"Automatic · No reload":cd+"s CD");
+  parts.push(cd+"s CD");
   if(slot==="s")parts.push("Up to "+farm.rangedTargets+" PvE targets for full damage");
   if(power[i]&&slot!=="s"&&!profile.fixedDamage&&(hero?.learning||hero?.practice)){
     const gain=1+(level-1)*campaign.damagePerLevel;
     const mob=power[i]*gain*(profile.monster[slot]??1);
     parts.push("Crew "+Math.round(mob)+" / boss "+Math.round(mob*profile.boss));
   }
-  if(slot==="a"&&key==="rift"&&i>0&&(hero?.learning||hero?.practice))parts.push("+"+farm.hammerReach*i+" reach");
   return {damage:power[i],cd,range,text:parts.join(" · ")};
 }
 
@@ -44,7 +42,6 @@ export function detail(a,key,slot,f){
   const cc=controls[combat.variants[key]??key]?.[slot];
   const locked=rank===0;
   let desc=a.desc;
-  if(slot==="a")desc="Automatically cleave toward the nearest enemy in reach. Land three for 20% damage reduction for 3s.";
   if(slot==="s")desc=key==="rogue"?`Fire instantly. Your double echoes ${Math.round(combat.echoPower*100)}%.`:
     key==="rift"?"Fire a high-speed shockwave.":"Fire one high-speed precision shot.";
   const [start,finish,bonus,name]=combat.profiles[key].chain??[];

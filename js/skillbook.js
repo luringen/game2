@@ -21,7 +21,7 @@ export const arsenal = {
     ["Upheaval","Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
     ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
-    ["Hellrush","Rush 630 and launch enemies for 0.36s.",8,"jet"]],
+    ["Hellrush","Rush 630. Deal 10 damage and launch enemies for 0.36s. Hitting an enemy resets Hellrush.",8,"jet"]],
   "runeshell":[
     ["Fault Line","Crack the ground in a wide arc.",5,"slam"],
     ["Runestone","Raise a stone at your cursor, stunning foes for 1.35s.",9,"eruption"],

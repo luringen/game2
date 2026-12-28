@@ -1720,7 +1720,6 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if heroes.active(victim,"astra",combat_time(room)):return
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if victim.get("look") in combat.STORM_MAGES and heroes.active(victim,victim["look"],combat_time(room)):amount=max(1,round(amount*.65))
-    if amount>0 and victim.get("blood_end",0)>combat_time(room):amount=max(1,round(amount*.8))
     now=combat_time(room)
     before=victim["hp"]
     soaked = absorb(victim, amount)

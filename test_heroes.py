@@ -399,7 +399,7 @@ class PausedSkills(TestCase):
                 self.assertEqual(sim.snapshot(),before)
                 self.assertFalse(p["cd"])
                 for slot in ("a","s","dash","move","hook"):
-                    self.assertEqual(bool(heroes.rank(p,slot)),slot!="a" or key=="rift" or key not in server.LOOKS)
+                    self.assertEqual(bool(heroes.rank(p,slot)),slot!="a" or key not in server.LOOKS)
 
 
     def test_lobby_and_range_recasts_stop_at_match_start(self):
@@ -448,7 +448,7 @@ class PausedSkills(TestCase):
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
 
     def test_practice_basic_recovers_at_match_cadence(self):
-        for look,slot,delay in (("ember","s",2),("rift","a",.25)):
+        for look,slot,delay in (("ember","s",2),("rift","s",2)):
             with self.subTest(look=look):
                 room=server.fresh_room()
                 room.update(phase="hub",place="hub")
@@ -737,52 +737,20 @@ class Deathmatch(TestCase):
         self.assertEqual(p["hp"],118)
         return p
 
-    def test_rift_nearest_enemy_drives_automatic_cleave_without_moving_aim(self):
+    def test_rift_proximity_does_not_attack_or_change_aim(self):
         p=self.spawn_rift()
         p["a"]=0
         self.hex.update(x=1040,y=1220)
         self.pearl.update(x=1020,y=1260)
-        front,back,side=self.rook["hp"],self.hex["hp"],self.pearl["hp"]
-        self.advance(3)
-        self.assertEqual(self.hex["hp"],back)
-        self.advance()
-        self.assertEqual(self.rook["hp"],front)
-        self.assertEqual(self.hex["hp"],back-3)
-        self.assertEqual(self.pearl["hp"],side-3)
+        enemies=(self.rook,self.hex,self.pearl)
+        hp=[v["hp"] for v in enemies]
+        self.advance(35)
+        self.assertEqual([v["hp"] for v in enemies],hp)
         self.assertEqual(p["a"],0)
-        self.hex.update(x=1650)
-        self.pearl.update(x=1710)
-        self.advance(4)
-        self.assertEqual(self.rook["hp"],front-3)
+        self.assertFalse(self.sim.zones or self.sim.shots)
 
-    def test_rift_waits_for_a_valid_visible_enemy_and_checks_cover_at_impact(self):
+    def test_rift_manual_clicks_share_one_shot(self):
         p=self.spawn_rift()
-        p.update(team="blue")
-        self.rook.update(team="blue")
-        self.hex.update(x=1900)
-        self.pearl.update(safe=self.now+5)
-        self.advance(10)
-        self.assertNotIn("a",p["cd"])
-        self.rook.update(team="red")
-        with patch.object(server,"clear_shot",return_value=False):
-            self.advance(10)
-        self.assertNotIn("a",p["cd"])
-        p.update(stun_end=self.now+.45)
-        self.advance(7)
-        self.assertFalse(self.sim.zones)
-        p.update(stun_end=0)
-        self.advance()
-        self.assertEqual(self.sim.zones[0]["slot"],"rift_a")
-        hp=self.rook["hp"]
-        with patch.object(server,"clear_shot",return_value=False):
-            self.advance(5)
-        self.assertEqual(self.rook["hp"],hp)
-        self.assertFalse(self.sim.zones)
-
-    def test_rift_manual_clicks_share_one_shot_even_during_auto_swing(self):
-        p=self.spawn_rift()
-        self.advance()
-        self.assertEqual(len(self.sim.zones),1)
         self.sim.request_cast(p,"a",math.pi,500,0)
         self.sim.request_cast(p,"s",0,500,0)
         self.assertFalse(self.sim.zones)
@@ -792,68 +760,16 @@ class Deathmatch(TestCase):
                          (math.pi,40,1220,heroes.SHOTS["tempest"][1]))
         self.assertEqual(p["cd"]["s"],self.now+2)
         self.advance(13)
-        self.assertGreater(p["blood_hits"],0)
+        self.assertNotIn("a",p["cd"])
 
-    def test_rift_hammer_interrupted(self):
-        p=self.spawn_rift()
-        hp=self.rook["hp"]
-        self.sim.cast(p,"a",0)
-        self.advance()
-        self.sim.cast(p,"move",3.14)
-        self.advance(14)
-        self.assertEqual(self.rook["hp"],hp)
-        self.assertEqual(p["blood_hits"],0)
-
-    def test_rift_automatic_swings_cycle_without_reload(self):
-        p=self.spawn_rift()
-        hp=self.rook["hp"]
-        with patch.object(self.sim,"emit") as emit:
-            self.advance(35)
-        swings=[c.kwargs["swing"] for c in emit.call_args_list if c.args==("riftCast",)]
-        self.assertEqual(swings,[0,1,2,0,1,2,0])
-        self.assertEqual(self.rook["hp"],hp-18)
-        self.assertEqual(len(self.sim.zones),1)  # seventh swing has begun
-
-    def test_rift_interrupt_does_not_queue_late_hits(self):
-        p=self.spawn_rift()
-        hp=self.rook["hp"]
-        self.sim.cast(p,"a",0)
-        self.advance()
-        self.assertEqual(self.sim.zones[0]["slot"],"rift_a")
-        self.sim.cast(p,"q",0)
-        self.advance(8)
-        self.assertEqual(self.rook["hp"],hp-25)
-        self.assertNotIn("primary_burst",p)
-
-    def test_rift_ink_is_independent_of_damage_and_chain(self):
-        p=self.spawn_rift()
-        for v in (self.rook,self.hex,self.pearl):v.update(x=1800)
-        start=self.now
-        self.sim.cast(p,"a",math.pi)
-        self.advance(5)
-        self.sim.cast(p,"a",math.pi)
-        self.advance(5)
-        self.sim.cast(p,"a",math.pi)
-        self.advance(30)
-        self.assertEqual(heroes.public(p,self.now)["ink"],[2,1.5])
-        self.assertEqual(p["blood_hits"],0)
-        self.assertEqual(p["blood_end"],0)
-        self.assertEqual(p["rift_ink"][0],start)
-        self.advance(130)
-        self.assertEqual(heroes.public(p,self.now)["ink"],[2,8])
-        self.sim.cast(p,"a",math.pi)
-        self.assertEqual(heroes.public(p,self.now)["ink"],[1,0])
-        self.assertNotIn("ink",heroes.public(p,self.now+9))
-        heroes.reset(p)
-        self.assertNotIn("ink",heroes.public(p,self.now))
-
-    def test_rift_charge_crosses_enemies_once_without_damage(self):
+    def test_hellrush_damages_once_per_target_and_refunds_on_contact(self):
         p=self.spawn_rift()
         v=self.rook
         v.update(x=1170,y=1220)
         self.hex.update(x=1670,y=1220)
         self.pearl.update(x=1250,y=1060)
         hp=v["hp"]
+        second,miss=self.hex["hp"],self.pearl["hp"]
         self.sim.cast(p,"move",0,10)
         self.assertEqual(self.sim.snapshot()["zones"],[])
         self.assertAlmostEqual(self.sim.zones[0]["duration"],.27)
@@ -866,31 +782,35 @@ class Deathmatch(TestCase):
         self.assertGreater(until,self.now)
         self.assertAlmostEqual(v["air_duration"],.36)
         self.assertEqual(v["stun_end"],until)
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
+        self.sim.cast(p,"move",math.pi)
+        self.assertEqual(len(self.sim.zones),1)
         self.advance(5)
         self.assertAlmostEqual(p["x"],1730)
-        self.assertEqual((v["air"],v["hp"]),(until,hp))
+        self.assertEqual((v["air"],v["hp"]),(until,hp-10))
         self.assertGreater(self.hex["air"],self.now)
-        self.assertEqual(self.pearl["air"],0)
-        self.assertFalse(p["dodge"])
-        self.assertFalse(self.sim.zones)
-
+        self.assertEqual(self.hex["hp"],second-10)
+        self.assertEqual(self.pearl["hp"],miss)
+        self.assertFalse(p["dodge"] or self.sim.zones)
         self.advance(3)
-        self.sim.cast(p,"move",3.14159)
-        hud=heroes.public(p,self.now)
-        self.assertEqual(hud["hook"],7.5)
-        self.assertEqual([z["slot"] for z in self.sim.zones],["rift_a"])
-        self.sim.cast(p,"dash",0)
-        self.assertTrue(p["dodge"])
-        self.assertEqual(heroes.public(p,self.now)["dash"],[4])
-        self.advance(20)
-        self.assertEqual(heroes.public(p,self.now)["hook"],6.5)
-        self.sim.now=p["cd"]["move"]-.01
+        self.sim.cast(p,"move",math.pi)
+        self.assertEqual(heroes.public(p,self.now)["hook"],8)
+        self.advance(7)
+        self.assertEqual(v["hp"],hp-20)
+        self.assertEqual(self.hex["hp"],second-20)
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
+
+    def test_missed_hellrush_keeps_full_cooldown(self):
+        p=self.spawn_rift()
+        for v in (self.rook,self.hex,self.pearl):v.update(y=1550)
+        self.sim.cast(p,"move",0)
+        self.advance(10)
+        self.assertEqual(heroes.public(p,self.now)["hook"],7.5)
         self.sim.cast(p,"move",math.pi)
         self.assertFalse(self.sim.zones)
         self.sim.now=p["cd"]["move"]
         self.sim.cast(p,"move",math.pi)
         self.assertEqual(self.sim.zones[0]["slot"],"rift_move")
-        self.assertEqual(heroes.public(p,self.sim.now)["hook"],8)
 
     def test_blocked_hellrush_keeps_shift_ready(self):
         p=self.spawn_rift()
@@ -918,25 +838,13 @@ class Deathmatch(TestCase):
         heroes.reset(p)
         self.assertFalse(p["cd"].get("move") or p["dashes"])
 
-    def test_blood_aura_reduces_all_sources_and_expires(self):
+    def test_hellrush_refunds_even_on_a_killing_blow(self):
         p=self.spawn_rift()
-        hp=p["hp"]
-        self.hex.update(x=self.rook["x"],y=self.rook["y"])
-        for count,ticks in [(1,5),(2,5),(0,8)]:
-            self.advance(ticks)
-            hud=heroes.public(p,self.now)
-            self.assertEqual(hud["bloodHits"],count)
-            self.assertEqual(bool(hud["blood"]),count==0)
-        self.assertTrue(2.5<hud["blood"]<=3)
-        server.hurt_player(self.room,p,None,10)
-        self.sim.hit(self.rook,p,15,"a",0)
-        self.assertEqual(p["hp"],hp-20)
-        for v in (self.rook,self.hex,self.pearl):v.update(x=1800)
-        self.advance(101)
+        self.rook.update(hp=10)
         self.sim.cast(p,"move",0)
-        self.assertFalse(heroes.public(p,self.now)["blood"])
-        server.hurt_player(self.room,p,None,10)
-        self.assertEqual(p["hp"],hp-30)
+        self.advance(2)
+        self.assertFalse(self.rook["alive"])
+        self.assertNotIn("move",p["cd"])
 
     def test_charge_stops_at_cover_and_respects_dodge(self):
         p=self.spawn_rift()
@@ -948,18 +856,19 @@ class Deathmatch(TestCase):
             self.advance(6)
         self.assertEqual(p["x"],1175)
         self.assertFalse(self.rook["air"] or self.hex["air"])
+        self.assertIn("move",p["cd"])
 
-    def test_rift_swing_reaches_body_but_shows_no_zone(self):
+    def test_groundbreaker_damage_only_on_landing(self):
         p=self.spawn_rift()
-        self.rook.update(x=1239)
-        self.hex.update(x=1250,y=1240,look="wick",a=0)
-        heroes.reset(self.hex)
-        hp=self.hex["hp"]
-        self.sim.cast(p,"a",0)
-        self.assertFalse(self.sim.snapshot()["zones"])
-        self.advance(3)
-        self.assertEqual(self.rook["hp"],136-3)
-        self.assertEqual(self.hex["hp"],hp-3)
+        self.hex.update(x=1290,y=1220)
+        self.pearl.update(x=1550,y=1220)
+        enemies=(self.rook,self.hex,self.pearl)
+        hp=[v["hp"] for v in enemies]
+        self.sim.cast(p,"e",0,100)
+        self.advance(9)
+        self.assertEqual([v["hp"] for v in enemies],hp)
+        self.advance(5)
+        self.assertEqual([v["hp"] for v in enemies],[hp[0]-10,hp[1]-10,hp[2]])
 
     def test_rift_shipbreaker(self):
         p=self.spawn_rift()
@@ -1036,12 +945,12 @@ class Deathmatch(TestCase):
         self.assertEqual((event["tx"],event["ty"],event["duration"]),(1200,1220,.5))
         self.advance(10)
         self.assertAlmostEqual(p["x"],1200)
-        self.assertEqual(v["hp"],hp)
+        self.assertEqual(v["hp"],hp-10)
         self.assertAlmostEqual(v["stun_end"]-self.now,.42)
         self.advance(2)
         self.sim.cast(p,"q",0)
         self.advance(7)
-        self.assertEqual(v["hp"],hp-25)
+        self.assertEqual(v["hp"],hp-35)
         self.assertLessEqual(v["air"],self.now)  # grace prevents a second disable
         self.assertLessEqual(v["stun_end"],self.now)
 
@@ -1327,7 +1236,6 @@ class Deathmatch(TestCase):
     def test_ranged_primary_never_queues_a_volley_or_delays_m2(self):
         p=self.wick
         for key in server.LOOKS:
-            if key=="rift":continue
             with self.subTest(key=key):
                 self.sim.shots.clear()
                 p.update(look=key,dodge=False)
@@ -2034,21 +1942,14 @@ class Deathmatch(TestCase):
             sim.tick(.05,self.now+i*.05)
             for v in sim.units:self.assertEqual(heroes.pos(v),v["home"])
 
-    def test_only_bloodfang_autoattacks(self):
+    def test_no_hero_autoattacks(self):
         for key in server.LOOKS:
             p=self.wick
             p.update(look=key,dodge=False)
             heroes.reset(p)
             self.advance(25)
             self.assertNotIn("s",p["cd"])
-            self.assertEqual("a" in p["cd"],key=="rift")
-            if key=="rift":
-                self.assertIn("hammer_step",p)
-                self.assertEqual(heroes.public(p,self.now)["sniper"],0)
-                for v in (self.rook,self.hex,self.pearl):v.update(x=1850)
-                self.advance(10)
-                self.assertLess(p["cd"]["a"],self.now)
-                self.rook.update(x=1180)
+            self.assertNotIn("a",p["cd"])
             self.assertFalse(self.sim.shots or self.sim.zones)
 
     def test_tempest_forms_and_shared_lockout(self):
@@ -2581,7 +2482,7 @@ class Deathmatch(TestCase):
             for p in self.room["players"].values():
                 p.update(bot=False,y=200+300*list(heroes.KITS).index(p["look"]))
                 await send(p,"a")
-                if p["look"] in server.LOOKS and p["look"]!="rift":
+                if p["look"] in server.LOOKS:
                     self.assertNotIn("a",p["cd"])
                 else:
                     self.assertGreater(p["cd"]["a"],self.now)

@@ -398,7 +398,6 @@ void main(){
     vec3 shade=vec3(.013,.009,.023)+gleam*vec3(.38,.31,.52)+vec3(.34,.21,.56)*rim*rim;
     lit=mix(lit,shade,shadowform);
   }
-  // Defensive Blood Aura is a separate ground cue.
   // Recover the vertical coordinate from the orthographic basis. This
   // clips the moving mesh at deck level, including the angled barrel.
   if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;

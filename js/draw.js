@@ -2791,12 +2791,11 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
 
 function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
   if(f.hero?.disoriented)dizzyStars(ctx,f.x,starsY,time);
-  if(f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade||f.hero?.blood){
+  if(f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade){
     ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
     const y=plateY-(f.stun||f.brine?35:17);
-    const text=f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":f.hero.blood?"BLOOD AURA":"SHADOWFORM";
-    if(f.hero.blood)ctx.fillStyle=f.look.accent;
+    const text=f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":"SHADOWFORM";
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }
   if(f.stun>0||f.brine>0){
@@ -2828,7 +2827,7 @@ function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
 
 export function plateExtras(ctx,f,time,top){
   drawStatus(ctx,f,time,top,29);
-  drawSay(ctx,f,top-((f.bounty||f.stun||f.brine||f.hero?.blood||f.hero?.shade)?48:8));
+  drawSay(ctx,f,top-((f.bounty||f.stun||f.brine||f.hero?.shade)?48:8));
 }
 
 function wrapLines(ctx, text, maxW) {

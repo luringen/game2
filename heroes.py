@@ -44,11 +44,8 @@ TEMPEST_WHITE, TEMPEST_BLUE, TEMPEST_GOLD = 1, 2, 3
 TEMPEST_FORMS = {"form1":TEMPEST_WHITE, "form2":TEMPEST_BLUE, "form3":TEMPEST_GOLD}
 FORM_COOLDOWN, BLUE_INTERVAL, BLUE_HEAL = 2, 5, 5
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
-RIFT={s:combat.stats("rift",s) for s in combat.GATES}
-RIFT["move"]=(0,arcana.skill("rift","move")[2],630)
+RIFT={s:combat.stats("rift",s) for s in ("s","q","e","r","move")}
 RIFT_DELAY = {"move":.27,"q":.35,"e":.5,"r":.65}
-HAMMER_CONTACT = combat.RULES["hammerContact"]
-HAMMER_HALF_ANGLE = pi*combat.RULES["hammerArc"]/360
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -102,10 +99,8 @@ def clear_darkness(p):
     p.pop("ember_hand",None)
     p.pop("pistol_at",None)
     p.pop("primary_burst",None)
-    p.pop("rift_ink",None)
-    p.pop("hammer_step",None)
     p.pop("legend_until",None)
-    p.update(blood_end=0,blood_hits=0,shade_end=0,jump_until=0,shipbreaker_until=0)
+    p.update(shade_end=0,jump_until=0,shipbreaker_until=0)
 
 def reset(p, practice=False):
     if practice or not p.get("harbor"):p.pop("maelstrom",None)
@@ -258,12 +253,6 @@ def public(p,now):
             darkness["pistolAge"]=round(now-p["pistol_at"],3)
     dash=[left(t) for t in p["dashes"] if t>now]
     m1_max=spec(p,"a")[1]
-    if p["look"]=="rift":
-        if "hammer_step" in p:m1_max=max(m1_max,HAMMER_CONTACT[p["hammer_step"]])
-        darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
-        if (ink:=p.get("rift_ink")) and now<ink[1]+9:
-            # Recover the ramp on a late join, even if the last swing missed.
-            darkness["ink"]=[round(min(2,now-ink[0]),3),round(now-ink[1],3)]
     return dict(disoriented=disoriented(p,now),**darkness,m1Max=m1_max,m2Max=spec(p,"s")[1],**scope,**beam,
                 ranks=p["ranks"],points=combat.points(p),arena=bool(p.get("harbor") and not p.get("learning")),learning=p["learning"],
                 skillsPaused=not rank(p,"r"),qReady=bool(rank(p,"q")),eReady=bool(rank(p,"thunder" if p["look"] in combat.STORM_MAGES else "e")),harbor=p.get("harbor",False),steps=steps,window=left(p["combo_end"]),wallet=p["wallet"],xp=int(p["xp"]),cap=cap(p),
@@ -410,7 +399,7 @@ class Arena:
         if not v.get("npc") and v.get("safe",0)>now:return False
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         if self.port and p.get("look")=="wick" and slot=="e":v["wick_hook"]=(p["id"],now+2)
-        if not damage and (slot in ("rift_e","blackVortex") or
+        if not damage and (slot=="blackVortex" or
                 (slot=="e" and p.get("look") in ("wick","king"))):return True
         hp_before=v["hp"]
         hero=p.get("look")
@@ -499,11 +488,6 @@ class Arena:
                   shot=b["id"],duration=max(0,reach-hitboxes.MONSTER_RADIUS-b["r"])/b["speed"])
         return True
 
-    def melee_reach(self,p,v,radius):
-        if self.port and v.get("npc") and p.get("learning"):
-            return radius+FARM["hammerReach"]*(rank(p,"a")-1)
-        return radius
-
     def projectile(self,p,a,slot,damage,length,speed,radius):
         self.seq+=1
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
@@ -537,7 +521,7 @@ class Arena:
             for name in ("scorched","soul_push","hook_combo","exit_slow","wick_hook"):v.pop(name,None)
             v.pop("repelled",None)
         for p in self.room["players"].values():
-            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","hammer_step","disorient","pull","step_end","wick_hook","legend_until"):
+            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook","legend_until"):
                 p.pop(name,None)
             rogue.clear(p)
             p.pop("repelled",None)
@@ -724,7 +708,7 @@ class Arena:
         if salvo:=p.get("salvo"):self.pistol_salvo(p,salvo)
 
     def request_cast(self,p,slot,a,d,drag,fire_view=None):
-        # The hammer is server-driven. A legacy manual M1 shares the shot cooldown.
+        # Legacy M1 inputs use the same shot and cooldown as M2.
         if not isinstance(slot,str):return
         if slot=="a" and (p["look"]=="rift" or p["look"] in legends.HEROES):slot="s"
         wait=p.get("recover_at",0)-self.now
@@ -770,9 +754,7 @@ class Arena:
         if key=="king" and slot=="move":
             if p["dodge"] or p.get("caught") or p.get("stun_end",0)>now:return
             if shadowstep(p,now):return self.recast_step(p,a,d)
-        # Match the contact timer tolerance when a tick lands on the combo boundary.
-        ready_at=now+1e-8 if key=="rift" and slot=="a" else now
-        if key=="rift" and (p.get("stun_end",0)>now or ready_at<p.get("rift_busy",0) and slot=="a"):return
+        if key=="rift" and p.get("stun_end",0)>now:return
         if channeling(p,now) or (slot=="thunder" and key not in combat.STORM_MAGES):return
         if key in combat.STORM_MAGES and slot in TEMPEST_FORMS:
             if p.get("stun_end",0)>now:return
@@ -797,7 +779,6 @@ class Arena:
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if p["dashes"] or now<p["dash_end"]:return
             p["dashes"].append(now+dash_cd(p["level"],p["look"]))
-            if key=="rift":self.cancel_hammer(p)
             p.update(dash_end=now+.17,dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
@@ -805,7 +786,7 @@ class Arena:
             p.update(x=p["origin"][0],y=p["origin"][1],root=now+.16,shadow=0,hidden=0)
             self.emit("blink",id=p["id"],x=p["x"],y=p["y"])
             return
-        if ready_at<p["cd"].get(slot,0):return
+        if now<p["cd"].get(slot,0):return
         if key=="rift" and slot=="move":
             if now<p["dash_end"]:return
             return self.rift_cast(p,slot,a,d)
@@ -842,7 +823,6 @@ class Arena:
         if not self.practice and slot!="move":p["safe"]=0
         if slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
-        if key=="rift" and slot!="a":self.cancel_hammer(p)
         if key in combat.STORM_MAGES and slot=="thunder":
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0
@@ -1027,48 +1007,9 @@ class Arena:
             p["beam_hits"][v["id"]]=(due if now-due<dt+1e-6 else now)+BEAM_INTERVAL
             self.hit(p,v,spec(p,"r")[0],"beam",a)
 
-    def auto_hammer(self,p):
-        # Manual skills take priority. Never break spawn protection automatically.
-        now=self.now
-        if (not p["alive"] or p["dodge"] or p.get("tap") or p.get("caught")
-                or p.get("seat") is not None or disoriented(p,now)
-                or max(p.get("safe",0),p.get("stun_end",0),p.get("root",0),
-                       p.get("rift_busy",0),p["cd"].get("a",0))>now+1e-8):
-            return
-        origin=pos(p)
-        reach=spec(p,"a")[2]
-        closest=float("inf")
-        aim=None
-        for v in self.targets(p):
-            spot=pos(v)
-            distance=dist(origin,spot)
-            if distance>=closest or distance>reach+210:continue
-            if self.api.allies(p,v) or v.get("hidden",0)>now:continue
-            angle=atan2(spot[1]-origin[1],spot[0]-origin[0])
-            if not hitboxes.in_swing(v,now,origin,angle,self.melee_reach(p,v,reach),HAMMER_HALF_ANGLE):continue
-            if not self.api.clear_shot(self.room,origin,spot) or self.magic.crossed(origin,spot,0):continue
-            closest,aim=distance,angle
-        if aim is not None:self.cast(p,"a",aim)
-
-    def cancel_hammer(self,p):
-        p.pop("hammer_step",None)
-        self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
-
     def rift_cast(self,p,slot,a,d):
         damage,cd,reach=spec(p,slot)
         x,y=pos(p)
-        if slot=="a":
-            # The swing owns its facing. Mouse aim stays available for manual shots.
-            start,last=p.get("rift_ink",(self.now,self.now))
-            swing=(p.get("hammer_step",-1)+1)%len(HAMMER_CONTACT) if self.now-last<.65 else 0
-            delay=HAMMER_CONTACT[swing]
-            p["cd"]["a"]=max(p["cd"]["a"],self.now+delay)
-            if self.now>last+7:start=self.now-max(0,last+9-self.now)
-            p.update(hammer_step=swing,rift_ink=(start,self.now))
-            self.zones.append(dict(p=p,slot="rift_a",x=x,y=y,r=reach,end=self.now+delay,
-                                   a=a,damage=damage,duration=delay,swing=swing))
-            self.emit("riftCast",id=p["id"],look="rift",slot="a",a=a,x=x,y=y,swing=swing,duration=delay)
-            return
         if slot=="s":
             self.heavy_shot(p,a,(x,y),damage,reach)
         else:
@@ -1089,8 +1030,7 @@ class Arena:
                 if slot=="move":
                     distance=dist(pos(p),(x,y))
                     if not distance:return
-                    # A blocked rush must not spend Shift or interrupt the swing.
-                    self.cancel_hammer(p)
+                    if not self.practice:p["safe"]=0
                     self.start_cooldown(p,slot,cd)
                     delay=max(.05,delay*distance/reach)
                 else:p["jump_until"]=self.now+delay
@@ -1107,7 +1047,7 @@ class Arena:
 
     def charge_contacts(self,z,start,motion):
         p=z["p"]
-        for v in self.targets(p):
+        for v in list(self.targets(p)):
             if v["id"] in z["hits"] or self.api.allies(p,v):continue
             mx,my=motion.get(v["id"],(0,0))
             hit=hitboxes.sweep(hitboxes.frame(v,self.now),
@@ -1115,9 +1055,12 @@ class Arena:
                 p["x"]-start[0]-mx,p["y"]-start[1]-my,20)
             if hit is None:continue
             spot=tuple(u+(w-u)*hit for u,w in zip(start,pos(p)))
-            if not self.api.clear_shot(self.room,spot,pos(v)):continue
+            if not self.api.clear_shot(self.room,spot,pos(v)) or self.magic.crossed(spot,pos(v),0):continue
             z["hits"].add(v["id"])
-            if not combat.control(v,self.now,CC["rush"]):continue
+            if not self.hit(p,v,z["damage"],"rift_move",z["a"]):continue
+            # A killing hit or an enemy immune to launch still refunds the rush.
+            p["cd"].pop("move",None)
+            if not v["hp"] or not combat.control(v,self.now,CC["rush"]):continue
             arcana.stop(v,self.now+CC["rush"],CC["rush"])
             self.emit("launch",id=p["id"],look="rift",x=v["x"],y=v["y"])
 
@@ -1131,7 +1074,6 @@ class Arena:
             if slot=="e":p["jump_until"]=0
             if slot=="r":p["shipbreaker_until"]=0
             return False
-        if slot=="a" and (p["dodge"] or disoriented(p,self.now)):return False
         if slot in ("e","move"):
             u=max(0,min(1,1-(z["end"]-self.now)/z["duration"]))
             start=pos(p)
@@ -1143,32 +1085,21 @@ class Arena:
         x,y=pos(z)
         if slot=="e":p["jump_until"]=0
         if slot=="r":p["shipbreaker_until"]=0
-        if slot!="a":self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
+        self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
-        contacts=[]
         for v in list(self.targets(p)):
             distance=dist((x,y),pos(v))
-            if slot=="a":
-                if distance>z["r"]+210 or not hitboxes.in_swing(v,self.now,(x,y),z["a"],self.melee_reach(p,v,z["r"]),HAMMER_HALF_ANGLE):continue
-            elif distance>z["r"]+hitboxes.monster_radius(v):continue
+            if distance>z["r"]+hitboxes.monster_radius(v):continue
             if not self.api.clear_shot(self.room,(x,y),pos(v)) or self.magic.crossed((x,y),pos(v),0):continue
             angle=atan2(v["y"]-y,v["x"]-x)
             rings=combat.RULES["shipbreaker"]
             damage=rings["outerDamage"] if slot=="r" and distance>rings["innerRadius"] else z["damage"]
-            before=v["hp"]
             if not self.hit(p,v,damage,"rift_"+slot,angle):continue
-            if slot=="a" and v["hp"]<before and len(contacts)<8:
-                contacts.append((round(v["x"]),round(v["y"])))
             if not v["hp"]:continue
             if slot=="q" and combat.control(v,self.now,CC["slam"]):
                 arcana.stop(v,self.now+CC["slam"],CC["slam"],lift_hitbox=False)
             elif slot=="e" and combat.control(v,self.now,CC["jump"]):arcana.stop(v,self.now+CC["jump"])
             elif slot=="r":v["rift_slow"]=self.now+1.5
-        if contacts:
-            self.emit("riftHit",id=p["id"],look="rift",slot="a",x=x,y=y,r=z["r"],a=z["a"],
-                      swing=z["swing"],contacts=contacts)
-            p["blood_hits"]=(p["blood_hits"]+1)%3
-            if not p["blood_hits"]:p["blood_end"]=self.now+TEMPO["aura"]
         return False
 
     def explode(self,b):
@@ -1634,9 +1565,6 @@ class Arena:
         # Rebuild the union of active prisons.
         for v in [*self.room["players"].values(),*units]:v["caged"]=False
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
-        # Resolve the prior contact before starting the next swing.
-        for p in self.room["players"].values():
-            if p["look"]=="rift":self.auto_hammer(p)
         self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
             if "collector" in coin:
@@ -1866,5 +1794,5 @@ class Arena:
                             round(b["x"]),round(b["y"]),round(b["a"],3),b["r"],b["speed"]]
                            for b in self.shots],
                     zones=[[z["p"]["id"],z["slot"],round(z["x"]),round(z["y"]),z["r"],round(z["end"]-self.now,2)]
-                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"] in ("wave","undertow") else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_a","rift_move","legend") and "caught" not in z],
+                           +([CAGE_HEIGHT,CAGE_DURATION] if z["slot"]=="prison" else [z["a"]] if z["slot"].startswith("rift_") else [z["a"],z["lanes"],WAVE_LANES] if z["slot"] in ("wave","undertow") else [z["key"],z["a"],z["delay"]] if z["slot"]=="sigil" else []) for z in self.zones if z["slot"] not in ("rift_move","legend") and "caught" not in z],
                     coins=[[c["x"],c["y"],2 if c.get("drain") else int(c.get("heal",False)),round(c["expires"]-self.now,2) if "expires" in c else 0] for c in self.coins if c["at"]<=self.now<c.get("expires",self.now+1)])
