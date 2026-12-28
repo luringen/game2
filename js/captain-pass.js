@@ -137,10 +137,11 @@ void main(){
     vec4 tap=texture(albedo,uv+.0039*cardinal[i]);
     detail+=pixel.rgb*tap.a-tap.rgb;
   }
-  vec3 pigment=pixel.rgb+clamp(.092*detail,vec3(-.042),vec3(.048));
+  bool cabin=sources[2].w>.5;
+  vec3 pigment=pixel.rgb+clamp((cabin?.064:.092)*detail,vec3(-.042),vec3(.048));
   float lit=1.-smoothstep(.51,.91,max(pigment.b,max(pigment.r,pigment.g)));
   pigment*=1.-min(.36,ao*(fidelity>=2?.079:.119))*(.44+.56*lit);
-  pigment*=1.-.255*crease;
+  pigment*=1.-(cabin?.19:.255)*crease;
   // A small cut of reflected colour on the lit edge. Deep shade on
   // the back of a silhouette stays neutral. No rim on the empty side.
   vec2 facing=horizon*.42;
@@ -148,7 +149,7 @@ void main(){
   float magic=clamp(dot(facing,sources[1].xy),0.,1.)*sources[1].w;
   float sky=clamp(dot(facing,vec2(-.51,.76)),0.,1.);
   pigment+=(vec3(.045,.056,.067)*sky+vec3(.71,.376,.095)*amber+
-    .34*sources[2].rgb*magic)*(.35+.65*lit)*(1.-.51*crease);
+    .34*sources[2].rgb*magic)*(.35+.65*lit)*(1.-.51*crease)*(cabin?.61:1.);
   result=vec4(pigment,1.);
 }`;
 

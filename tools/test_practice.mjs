@@ -5,7 +5,7 @@ import {packLayer,readLibrary,describe} from "../js/pbr-materials.js";
 import {addProps,bindDeck,mountProps,shipBatches} from "../js/ship-materials.js";
 import {makeBattery} from "../js/ship-battery.js";
 import {deckGuns,shipBounds,shipContact} from "../js/ship.js";
-import {teakFragment,shipFragment,seaFragment} from "../js/ship-shaders.js";
+import {teakFragment,shipFragment,displayFragment,seaFragment} from "../js/ship-shaders.js";
 import {buildQuay,RISE,shipRaster} from "../js/quay-geometry.js";
 import {bloomGrid} from "../js/ship-bloom.js";
 
@@ -130,6 +130,8 @@ assert.equal(batches.filter(b=>b.name==="deck").length,1);
 for(const role of ["rug","runner","bronze","lantern","beam","wall","rail","hull","screen","pillar","leather","glb2"]){
   assert.ok(batches.some(b=>b.name===role),role);
 }
+assert.match(displayFragment,/vec3 deepTide\(/);
+assert.doesNotMatch(shipFragment,/deepTide\(/);
 for(const shader of [teakFragment,shipFragment,seaFragment]){
   assert.match(shader,/vec3 direct\(Surface/);
   assert.match(shader,/finishPBR\(/);

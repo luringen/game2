@@ -68,7 +68,8 @@ void main(){
   float t=time*gain_drift;
   float u=float(gl_VertexID/2)/32.,side=float(2*(gl_VertexID&1)-1);
   vec2 start=a.xy,curve=a.zw,end=b.xy;
-  if(duelDeck&&i>=${arcs.length-4}&&i<${arcs.length-2}){
+  bool keystone=i>=${arcs.length-4}&&i<${arcs.length-2};
+  if(duelDeck&&keystone){
     start.y+=${matchDeck.rearShift}.;
     curve.y+=${matchDeck.rearShift}.;
     end.y+=${matchDeck.rearShift}.;
@@ -81,6 +82,7 @@ void main(){
   }
   float beat=.5+.5*sin(.97*t+seed+1.68*sin(.71*t+seed*3.));
   float power=.07+.93*smoothstep(.44,.94,beat);
+  if(refit&&keystone)power*=.18;
   float taper=sin(3.141593*u);
   vec2 p=mix(mix(start,curve,u),mix(curve,end,u),u);
   vec2 dir=normalize(end-start);
@@ -113,7 +115,7 @@ void main(){
     p=l.xy-vec2(0.,l.z*${RISE});
     size=52.*l.w;
     float f=.94+.04*sin(5.*t+l.x)+.02*sin(8.7*t+l.y);
-    flux=vec4(1.,.31,.025,gain_lantern*f*(duelDeck?1.45:refit?.35:1.));
+    flux=vec4(1.,refit?.42:.31,refit?.042:.025,gain_lantern*f*(duelDeck?1.45:refit?.42:1.));
   }else{
     float id=float(i);
     float h=hash(id+8.),w=hash(id*1.17+2.);
@@ -126,6 +128,14 @@ void main(){
     if(i<45){
       p=vec2(2300.,210.+rearShift)+(67.+19.*w)*spin;
       p.y-=age*age*(142.+w*89.);
+      if(refit){
+        // Tight undercurrent, with a few soft droplets rising off the lip.
+        float radius=(18.+63.*w)*(1.-age*.54);
+        p=vec2(2300.,210.)+radius*spin;
+        if(i<14)p+=vec2(38.*spin.x,-age*109.);
+        hue=vec3(.04,.69,.8);
+        power*=.83;
+      }
       power*=gain_portal;
     }else if(i<74||i>=238){
       vec3 chart=i<74?loungeChart:rangeChart;

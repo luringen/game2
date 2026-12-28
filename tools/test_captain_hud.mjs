@@ -85,7 +85,14 @@ const aboard={x:5285,y:3360};
 const layout=[];
 layout[7]={ship:[4000,3000]};
 prepareActorLight({place:"harbor",layout,port:{stage:1},detail:3},aboard);
-assert.deepEqual(aboard.deckLight,captain.deckLight);
+assert.equal(captain.deckLight.sources[11],1);
+const expected=captain.deckLight.sources.slice();
+expected[11]=0; // The moored ship uses the same hearth without the lounge shader.
+assert.deepEqual(aboard.deckLight,{...captain.deckLight,sources:expected});
+captain.x=2250;captain.y=447;
+prepareActorLight({place:"hub",detail:3},captain);
+assert(captain.deckLight.sources[7]>.25);
+assert(captain.deckLight.blue>captain.deckLight.red);
 prepareActorLight({place:"dm",detail:3},captain);
 assert.equal(captain.sceneDetail,0);
 assert.equal(captain.deckLight,null);

@@ -72,10 +72,22 @@ vec3 accents(Surface m,vec3 eye){
     light+=pool(m,eye,inside+vec3(20.,-65.,77.),176.,vec3(2.2,1.14,.33)*vaultOpening);
   }
   if(pos.x<2700.&&pos.y<1100.){
-    if(refit)light+=pool(m,eye,vec3(2493.,350.,162.),226.,vec3(.12,3.75,1.72)*tidePulse(1.));
+    if(refit)light+=pool(m,eye,vec3(2493.,350.,162.),205.,vec3(.05,2.25,1.53)*tidePulse(1.))*(1.-.84*m.metal);
     vec3 hearth=vec3(1.,.345,.075)*gain_hearth*(1.+.037*sin(time*6.)+.04*sin(time*9.3));
     light+=pool(m,eye,vec3(1278.,359.+rearShift,79.),369.,hearth*6.);
-    light+=pool(m,eye,vec3(2300.,390.+rearShift,111.),335.,hue_teal*(gain_portal*(refit?6.5:14.)*tidePulse(1.)));
+    if(refit){
+      // A low spill on the stone risers, with a softer wrap on the arch.
+      // Turquoise direct specular on yellow brass otherwise clips to lime.
+      float gate=tidePulse(1.)*gain_portal;
+      float frame=1.-smoothstep(140.,211.,pos.z);
+      vec3 spill=pool(m,eye,vec3(2300.,369.,88.),275.,vec3(.034,4.2,5.2));
+      light+=spill*gate*frame*mix(1.,.065,m.metal);
+      if(pos.z>0.&&pos.z<150.&&abs(pos.x-2300.)<132.){
+        float falloff=max(0.,1.-length((pos-vec3(2300.,322.,40.))*vec3(.78,1.26,.9))/121.);
+        float surface=.63+.37*max(0.,m.n.z);
+        light+=gate*falloff*falloff*vec3(.024,.55,.57)*surface*(1.12-.72*m.metal);
+      }
+    }else light+=pool(m,eye,vec3(2300.,390.+rearShift,111.),335.,hue_teal*(gain_portal*14.*tidePulse(1.)));
     light+=pool(m,eye,vec3(1510.,599.,183.),383.,emerald()*1.12);
   }
   vec3 chart=pos.x<2600.?loungeChart:rangeChart;

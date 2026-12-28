@@ -155,7 +155,7 @@ function platformWalls(){
 export const HUB_W = 4320;
 export const HUB_H = 1340;
 export const HUB_MAPS = [
-  { id:"riviera",label:"START GAME",x:2206,y:292,w:188,h:64,light:"#58ffec",dark:"#006857" }
+  { id:"riviera",label:"Enter Portal",x:2206,y:292,w:188,h:64,light:"#58ffec",dark:"#006857" }
 ];
 export function overGate(point,pad){
   return point.x>=pad.x && point.x<=pad.x+pad.w && point.y>=105 && point.y<=pad.y+pad.h;

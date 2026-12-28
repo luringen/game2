@@ -37,7 +37,7 @@ void main(){
 
 const resolve=header+outputTransform+`
 uniform highp sampler2D glow;
-uniform bool moored,island;
+uniform bool moored,island,cabin;
 // Neutral black point for Campaign slate. Roll off only the brightest
 // amber and cyan radiance, leaving dark pigment differences legible.
 vec3 islandGrade(vec3 light){
@@ -51,6 +51,16 @@ vec3 islandGrade(vec3 light){
 uniform int loungeQuality;
 // Scene-referred grade. Use the same soft shoulder as the deck, then
 // a split tone before the single sRGB conversion, never on the HUD.
+vec3 cabinGrade(vec3 light){
+  vec3 c=tone(light);
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  float mid=smoothstep(.006,.22,l);
+  // Walnut shadows, warm brass above mid grey and a protected cyan shoulder.
+  vec3 balance=mix(vec3(.94,.94,.975),vec3(1.05,1.,.945),mid);
+  float contrast=mix(.82,1.065,smoothstep(.002,.17,l));
+  vec3 pigment=mix(vec3(l),c,1.06-.065*smoothstep(.18,.8,l));
+  return max(pigment,vec3(0.))*balance*contrast+vec3(.00055,.00072,.00105)*(1.-mid);
+}
 vec3 grade(vec3 linearRGB){
   vec3 c=tone(linearRGB);
   float l=dot(c,vec3(.2126,.7152,.0722));
@@ -100,6 +110,7 @@ void main(){
     }
   }
   vec3 mapped=island?islandGrade(light+gain_bloom*.42*spill):
+    cabin?cabinGrade(light+gain_bloom*.49*spill):
     loungeQuality>=2?grade(light+gain_bloom*.74*spill):tone(light+gain_bloom*spill);
   result=vec4(display(mapped)*coverage,coverage);
 }`;
@@ -124,7 +135,7 @@ export function makeBloom(gl){
   }
   const down=program(extract),up=program(resolve);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
-  const island=gl.getUniformLocation(up,"island");
+  const island=gl.getUniformLocation(up,"island"),cabin=gl.getUniformLocation(up,"cabin");
   const mooring=gl.getUniformLocation(up,"moored"),quality=gl.getUniformLocation(up,"loungeQuality");
   const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");
   const rect=gl.getUniformLocation(up,"worldRect"),fields=new Float32Array(16);
@@ -139,7 +150,7 @@ export function makeBloom(gl){
     if(mips)gl.texParameteri(tex,gl.TEXTURE_MAX_LEVEL,lastLevel);
   }
   let width=0,height=0;
-  return (x,y,spanX,spanY,moored,positions,detail=0,campaign=false)=>{
+  return (x,y,spanX,spanY,moored,positions,detail=0,campaign=false,lobby=false)=>{
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const [dx,dy,u,v]=bloomGrid(Math.round(x*w/spanX),Math.round(y*h/spanY),w,h);
     const resize=w!==width||h!==height;
@@ -176,6 +187,7 @@ export function makeBloom(gl){
     }
     gl.uniform1i(mooring,moored?1:0);
     gl.uniform1i(island,campaign?1:0);
+    gl.uniform1i(cabin,lobby?1:0);
     gl.uniform1i(quality,detail);
     gl.uniform2i(upOffset,dx,dy);
     gl.drawArrays(gl.TRIANGLES,0,3);

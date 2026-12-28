@@ -31,7 +31,7 @@ import { rug, furnishClub, arcadeScreens, clubFloor } from "./lounge.js";
 import {kits,beamDuration} from "./heroes.js";
 import { crew, pirateBody } from "./crew.js";
 import { wash, glow, crown, sand, motes } from "./scenery.js";
-import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, INNER_X, INNER_W, HUB_MAPS, overGate, nearbyMap, HUB_DUMMY } from "./map.js";
+import { WORLD_W, WORLD_H, WALL, terrain, wideDeck, FORT_WIDTH, PACK_SPOTS, PLATEAUS, itemPoint, SAND, ARENA, LAGOONS, LAMPS, sealWalls, HUB_W, HUB_H, INNER_X, INNER_W, HUB_DUMMY } from "./map.js";
 
 const INK = "#242238";
 
@@ -3155,7 +3155,7 @@ export function drawBeachLife(ctx, scene) {
   const time = scene.time || 0;
   if (scene.place === "hub") {
     if (!scene.calm) motes(ctx,HUB_W,HUB_H,time);
-    drawHubLife(ctx, scene);
+    saloonLife(ctx,scene);
     return;
   }
   const calm = !!scene.calm;
@@ -3276,28 +3276,6 @@ function drawWater(ctx, time, lagoon) {
     ctx.stroke();
   }
   ctx.restore();
-}
-
-function drawHubLife(ctx, scene) {
-  const time = scene.time || 0;
-  saloonLife(ctx,scene);
-  const m=scene.cursor;
-  const hover=m && HUB_MAPS.find(b=>overGate(m,b));
-  const pad = scene.player && !scene.waiting && (hover || nearbyMap(scene.player));
-  if (pad) {
-    ctx.save();
-    ctx.strokeStyle = pad.light;
-    ctx.lineWidth = scene.calm ? 3 : 4+Math.sin(time*5);
-    for(const d of [-1,1]){
-      const x=pad.x+94+d*(111+(scene.calm?0:5*Math.sin(time*5)));
-      ctx.beginPath();ctx.moveTo(x+d*10,pad.y+21);ctx.lineTo(x,pad.y+32);
-      ctx.lineTo(x+d*10,pad.y+43);ctx.stroke();
-    }
-    glow(ctx,pad.x+94,pad.y+32,135,"#52ffed42");
-    roundBox(ctx,pad.x-5,pad.y-5,pad.w+10,pad.h+10,22);
-    ctx.stroke();
-    ctx.restore();
-  }
 }
 
 // Place the live arena artwork on a world map, bow east by default.

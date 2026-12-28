@@ -49,8 +49,8 @@ export function saloonLife(c,scene){
     for(const x of [1059,1472,2164,2591,3120,3700,east[0]+east[2]/2]){
       if(x+49<scene.left||x-49>scene.right)continue;
       c.globalAlpha=.84+.056*Math.sin(5.5*t+x);
-      glow(c,x,157,49,"#ff7b162b");
-      glow(c,x,157,16,"#ffbc4732");
+      glow(c,x,173,38,"#ff8b193d");
+      glow(c,x,173,11,"#ffb84d86");
     }
     for(const x of [2855,3990])for(const s of [-1,1]){
       if(x+124<scene.left||x-124>scene.right)continue;
@@ -64,7 +64,7 @@ export function saloonLife(c,scene){
   c.save();
   c.globalCompositeOperation="lighter";
   if(scene.top<540){
-    for(let i=0;i<32;i++){
+    if(!scene.grounded)for(let i=0;i<32;i++){
       const p=(t*.35+i*.134)%1,a=t*.86+i*12+p*1.93;
       const r=71-p*44;
       const x=2300+Math.cos(a)*r,y=213+Math.sin(a)*r;
@@ -79,7 +79,7 @@ export function saloonLife(c,scene){
       else glow(c,x,y,13+17*p,"#a477581c");
     }
     c.globalAlpha=.8;
-    for(const x of [1472,2162])glow(c,x,281,34+5*Math.sin(2.35*t+x),x>2000?"#28d29289":"#15cde9a3");
+    glow(c,1472,281,34+5*Math.sin(2.35*t+1472),"#15cde9a3");
     // Centre the ripple on the armillary's suspended crystal.
     glow(c,2493,211,38+5*Math.sin(t*1.6),"#2bffb64f");
     for(const [x,y] of [[1154,303],[1398,303],[1197,115],[1211,108],[1907,596],[1733,684]]){
@@ -89,8 +89,8 @@ export function saloonLife(c,scene){
     }
     c.globalAlpha=.6+.1*Math.sin(t*6.6);
     glow(c,1278,289,84,"#ff701f69");
-    glow(c,2300,287,68+7*Math.sin(t*2),"#21dbd575");
-    for(let i=0;i<4;i++){
+    if(!scene.grounded)glow(c,2300,287,68+7*Math.sin(t*2),"#21dbd575");
+    if(!scene.grounded)for(let i=0;i<4;i++){
       c.save();c.translate(2300,286+i*2.7);c.scale(1,.08);
       glow(c,8*Math.sin(t*3+i),0,58,"#59ffeb70");c.restore();
     }

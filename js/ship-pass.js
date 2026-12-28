@@ -1,7 +1,7 @@
 import {linkAsync} from "./captain-pass.js";
 import {vertex} from "./quay-shaders.js";
 import {RISE} from "./quay-geometry.js";
-import {shipFragment,teakFragment,seaFragment} from "./ship-shaders.js";
+import {shipFragment,teakFragment,seaFragment,displayFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
 import {bindKit,bindFinishes,addProps,shipBatches} from "./ship-materials.js";
 import {matchDeck} from "./lobby-plan.js";
@@ -56,7 +56,7 @@ function pipeline(gl,fragment,exposure,program){
 }
 
 export async function prepareShipPass(gl){
-  const sources=[shipFragment,teakFragment,seaFragment];
+  const sources=[shipFragment,teakFragment,seaFragment,displayFragment];
   const programs=await Promise.all(sources.map(fs=>linkAsync(gl,vertex,fs)));
   return kit=>{
     const passes=sources.map((fs,i)=>pipeline(gl,fs,kit.exposure,programs[i]));
@@ -64,7 +64,7 @@ export async function prepareShipPass(gl){
   };
 }
 
-function makeShipPass(gl,kit,solid,deck,sea){
+function makeShipPass(gl,kit,solid,deck,sea,display){
   const setMaps=bindKit(gl,kit),finishes=bindFinishes(gl,kit.finishes);
   const lobbyGuns=kit.gun&&makeBattery(gl,kit.gun,RISE);
   const matchGuns=kit.matchGun&&makeBattery(gl,kit.matchGun,RISE,matchDeck.battery);
@@ -102,11 +102,11 @@ function makeShipPass(gl,kit,solid,deck,sea){
       shadows=bakeLocal(gl,mesh,battery,size);
       const lights=new Float32Array(mesh.lights.flat());
       sparks.setup(lights,duel);
-      for(const p of [solid,deck,sea])p.setup(extent,lights,duel);
+      for(const p of [solid,deck,sea,display])p.setup(extent,lights,duel);
       batches=mesh.batches.map(group=>{
         const material=kit.library.materials.get(group.name);
         if(!material&&group.name!=="deck")throw Error("Missing material "+group.name);
-        const shader=group.name==="deck"?deck:group.name==="sea"?sea:solid;
+        const shader=group.name==="deck"?deck:group.name==="sea"?sea:material.type===15?display:solid;
         return {...group,material,shader};
       });
     },
@@ -149,7 +149,7 @@ function makeShipPass(gl,kit,solid,deck,sea){
       }
       sparks.draw(x,y,w,h,t,pose,refitted);
       gl.bindSampler(8,null);
-      bloom(x,y,w,h,moored,positions,detail);
+      bloom(x,y,w,h,moored,positions,detail,false,refitted);
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,saved);
     }
   };

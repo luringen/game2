@@ -1,5 +1,5 @@
 import {worldHeader} from "./quay-shaders.js";
-import {shipEffects} from "./lounge-shaders.js";
+import {shipEffects,surfaceNoise} from "./lounge-shaders.js";
 import {joinery,wake,upholstery} from "./lounge-finish.js";
 import {pbr} from "./pbr-shading.js";
 
@@ -71,7 +71,8 @@ void main(){
     fill+=direct(m,eye,normalize(vec3(-.2,-.91,.24)),vec3(.2,.41,.39))*occlusion;
     fill+=accents(m,eye)*mix(.15,1.,ao);
     fill*=mix(.45,1.,weight);
-    fill+=nearby(m,eye,ao,3.32)*mix(.52,1.,occlusion)+shotLight(m,eye,p);
+    fill+=nearby(m,eye,ao,2.77)*mix(.52,1.,occlusion)+shotLight(m,eye,p);
+    fill+=tideReflection(m,eye)*ao;
     fill*=furnitureShade(p)*socketShade(p);
     outColor=finishPBR(fill+cabinAir(p));
     return;
@@ -143,7 +144,7 @@ Surface surface(vec3 n){
     vec2 q=.012+.976*(1.-abs(mod(g,2.)-1.));
     vec3 oak=texture(cabinArt,vec3(q,0.)).rgb;
     float l=sqrt(dot(oak,vec3(.38,.48,.14)));
-    m.color=mix(color,oak,.55)*(.42+1.06*base.r)*(.54+1.28*l);
+    m.color=mix(color,oak,.63)*vec3(1.,.85,.72)*(.39+1.07*base.r)*(.56+1.39*l);
     slope=clamp(vec2(dFdx(l),dFdy(l))*.84,vec2(-.14),vec2(.14));
     m.rough=clamp(.65-.24*l+.07*grain,.32,.78);
   }else if(style==1){
@@ -166,9 +167,19 @@ Surface surface(vec3 n){
       m.color=mix(m.color,paint,.56)*.78;
       m.rough=.52;
     }
+    if(refit&&style==2){
+      // Preserve the artist's dark bronze, pale gold and blackened iron
+      // within a single batched material. Brushed edges stay smoother.
+      float gilt=smoothstep(.1,.45,base.r-base.b);
+      float polish=smoothstep(.48,.92,base.r);
+      m.color=mix(m.color,paint,.47)*mix(vec3(.74,.81,.87),vec3(1.02,1.02,.92),gilt);
+      m.color*=.8+.26*wear;
+      m.rough=clamp(.51-.18*polish+.07*grain+.084*etch,.32,.6);
+      slope*=.72;
+    }
     if(refit&&m.color.r>1.3*m.color.g){
       float tarnish=smoothstep(.57,.84,wear+.18*grain);
-      m.color=mix(m.color*vec3(1.17,1.04,.72),vec3(.04,.081,.054),.57*tarnish);
+      m.color=mix(m.color*vec3(1.08,1.04,.84),vec3(.04,.068,.054),.41*tarnish);
       m.rough=clamp(m.rough+.12*tarnish,.27,.68);
     }
     if(style==13){
@@ -254,10 +265,21 @@ Surface surface(vec3 n){
     m.color*=vec3(.73,1.26,1.14)*(1.08+.36*grain);
     m.rough+=.16*grain;
     slope=.13*vec2(grain,lace(st*96.)-.5);
+    if(refit){
+      float hide=lace(st*vec2(13.,8.));
+      m.color*=vec3(.88,1.03,1.11)*(.81+.34*hide);
+      m.rough=clamp(.61+.12*grain-.14*hide,.45,.72);
+      slope*=.65;
+    }
   }else if(style==12){
     float fleck=lace(st*13.);
     m.color=paint*(.76+.56*fleck+.43*grain);
     slope=vec2(.23*grain,.16*(fleck-.5));
+    if(refit){
+      m.color=mix(m.color,vec3(dot(m.color,vec3(.25,.55,.2))),.55)*vec3(.85,.96,.93);
+      slope*=.62;
+      m.rough=.66+.15*grain;
+    }
   }
   if(mapped){
     vec4 c=texture(albedoMaps,vec3(st,0.)),d=texture(surfaceMaps,vec3(st,0.));
@@ -292,6 +314,7 @@ vec3 emission(Surface m,vec3 eye){
       return factors.w*vec3(1.,.38,.006)*(.94+9.*pane*pane)*cabin*pulse;
     }
     float face=abs(dot(m.n,eye));
+    if(refit)return factors.w*vec3(1.,.345,.035)*pulse*(.56+1.32*face*face);
     return factors.w*vec3(1.,.40,.061)*pulse*(.58+1.3*face*face);
   }
   if(style==8)return factors.w*m.color*pulse*(.66+.86*abs(dot(eye,m.n)));
@@ -312,7 +335,10 @@ vec3 emission(Surface m,vec3 eye){
   return vec3(0.);
 }
 `;
-export const shipFragment=worldHeader+pbr+shipLight+shipEffects+solids+conductor+`
+// The portal, flames and screens are already distinct mesh batches. Avoid
+// compiling their flow fields into the opaque material and shadow program.
+export const displayFragment=worldHeader+pbr+nightLights+shipEffects+`
+uniform vec4 factors;
 vec3 moonrise(){
   // Only the two flat cabin TVs face due south. The curved deck screens
   // have native-aspect geometry and continuous UVs in arc length.
@@ -329,21 +355,48 @@ vec3 moonrise(){
   return art*vec3(.88,.9,.83)*(1.+.12*shimmer*smoothstep(.82,.98,st.y));
 }
 void main(){
-  // Self-lit displays and volumetric effects supply their own radiance.
-  if(style==15){
-    vec3 content=kind==24?(refit?moonrise():broadcast()):kind==11?panes():kind==14?whirl():embers();
-    if(kind==14){
-      vec2 q=2.08*(uv-.5);
-      float a=atan(q.y,q.x),t=time*gain_drift;
-      vec2 v=vec2(cos(a-.6*t),sin(a-.6*t));
-      float phase=lace(v*5.+.33*t)+.47*lace(v*16.-.83*t);
-      float line=exp(-abs(length(q)-.877-.1*phase)*101.);
-      float spark=line*smoothstep(.49,.94,phase);
-      content=(content*vec3(.81,1.27,1.36)+spark*vec3(.72,1.55,1.67))*gain_portal*tidePulse(2.);
-    }
-    outColor=finishPBR(decodeSRGB(max(content,vec3(0.)))*factors.w);
+  if(refit&&kind==14){
+    if(uv.y<.5&&length((uv-.5)*vec2(2.07,2.08))>1.015)discard;
+    outColor=finishPBR(deepTide(time*gain_drift)*gain_portal*tidePulse(2.));
     return;
   }
+  vec3 content=kind==24?(refit?moonrise():broadcast()):kind==11?panes():kind==14?whirl():embers();
+  if(kind==14){
+    vec2 q=2.08*(uv-.5);
+    float a=atan(q.y,q.x),t=time*gain_drift;
+    vec2 v=vec2(cos(a-.6*t),sin(a-.6*t));
+    float phase=lace(v*5.+.33*t)+.47*lace(v*16.-.83*t);
+    float line=exp(-abs(length(q)-.877-.1*phase)*101.);
+    float spark=line*smoothstep(.49,.94,phase);
+    content=(content*vec3(.81,1.27,1.36)+spark*vec3(.72,1.55,1.67))*gain_portal*tidePulse(2.);
+  }
+  if(refit&&kind==11)content*=vec3(.29,.38,.32);
+  outColor=finishPBR(decodeSRGB(max(content,vec3(0.)))*factors.w);
+}`;
+
+export const shipFragment=worldHeader+pbr+shipLight+surfaceNoise+solids+conductor+`
+// Inset luminous glyphs on the front plane of the iron archivolt.
+// The local arc length sets character spacing, independent of resolution.
+vec3 archScript(){
+  vec2 q=pos.xz-vec2(2300.,118.);
+  q.y*=.956;
+  float angle=atan(q.y,q.x);
+  float pitch=angle*(19./3.14159265);
+  float mark=floor(pitch);
+  vec2 s=vec2((fract(pitch)-.5)*14.,length(q)-86.5);
+  vec2 d=abs(s);
+  float stem=max(d.x-.61,d.y-4.);
+  float type=mod(mark,4.);
+  float stroke=type<1.?max(abs(d.x+.72*d.y-3.)-.74,d.y-4.):
+    type<2.?min(stem,max(abs(s.y-2.+d.x)-.84,d.x-3.)):
+    type<3.?min(stem,max(abs(d.y-2.+.55*s.x)-.71,d.x-3.)):
+    max(abs(max(d.x*.94,d.y*.72)-2.5)-.69,s.x<0.?-1.:.96-d.y);
+  float line=1.-smoothstep(-.49,.47,stroke);
+  float halo=exp(-1.35*max(stroke,0.));
+  float f=.76+.24*cos(time*1.35-mark*.84);
+  return vec3(.016,.44,.47)*f*(line+.19*halo)*smoothstep(.25,.36,abs(cos(angle)));
+}
+void main(){
   vec2 p=pos.xy-vec2(0.,rise*pos.z);
   vec3 eye=normalize(vec3(0.,rise,1.));
   vec3 n=dot(N,N)>.01?normalize(N):vec3(0.,0.,1.);
@@ -367,9 +420,35 @@ void main(){
     if(kind==25)light+=m.color*vec3(.72,.41,.13);
   }
   if(refit){
+    if(kind==1&&abs(pos.y-321.)<.02&&abs(pos.x-2300.)<101.&&pos.z>=118.)light+=archScript();
     if(style==3)light+=m.color*vec3(.24,.155,.05);
-    if(style==7&&pos.z>0.)light+=vec3(1.7,.98,.12);
-    if(style==10)light*=vec3(.85,1.12,.88);
+    if(style==7&&pos.z>0.)light=light*.12+vec3(1.6,.59,.042);
+    if(style==10)light*=vec3(.76,1.01,.91);
+    if(kind==0&&pos.z>0.&&pos.z<=30.&&abs(pos.x-2300.)<122.&&abs(pos.y-324.)<50.){
+      // A broken reflection from the gate grazes the three worn stone treads.
+      vec2 stepUV=(pos.xy-vec2(2300.,314.))/vec2(61.,47.);
+      float through=exp(-dot(stepUV,stepUV))*smoothstep(.38,.95,m.n.z);
+      float ripples=lace(pos.xy*vec2(.045,.147)+vec2(.19*time*gain_drift,0.));
+      float textureWeight=.57+.49*ripples+clamp(m.n.x,-.14,.14);
+      light=light*textureWeight+vec3(.008,.24,.21)*through*ripples;
+    }
+    if(style==2){
+      // Constrain the hottest point-light response without lifting iron.
+      float gold=smoothstep(.058,.29,m.color.r-m.color.b);
+      float hot=max(light.r,max(light.g,light.b));
+      light/=1.+.71*hot;
+      light*=mix(.63,1.,contact)*mix(vec3(.86,.87,.9),vec3(1.14,1.01,.79),gold);
+      float facet=smoothstep(.42,.93,dot(m.n,normalize(vec3(.38,.84,.38))));
+      light+=vec3(.106,.066,.023)*(edge+.72*facet*gold)*m.metal*contact;
+      // Local grazes across the curved bronze rings and their fasteners.
+      if(abs(pos.x-2300.)<321.&&pos.y<421.){
+        float band=.5+.5*cos(pos.x*.071+pos.z*.11+1.1*m.n.z);
+        float glint=pow(band,5.)*gold;
+        light*=1.-.38*smoothstep(.72,.99,m.n.z);
+        light+=vec3(.23,.144,.049)*glint*(.27+.73*facet)*contact;
+      }
+    }
+    if(pos.z>20.&&style!=7)light*=mix(.58,1.,contact);
     if(pos.z>=0.&&pos.z<20.)light*=mix(.62,1.,contact);
     if(pos.z>=0.&&pos.z<=28.)light*=socketShade(pos.xy);
   }
@@ -419,7 +498,7 @@ void main(){
     // Broad sky reflection on the upper edge of bevels. Suppress the
     // near-white glints from the much rougher textile and leather.
     float bevel=smoothstep(.06,.68,m.metal)*smoothstep(.23,.91,m.n.z);
-    light+=vec3(.087,.132,.197)*bevel*(1.-m.rough)*contact;
+    light+=(refit?vec3(.057,.048,.035):vec3(.087,.132,.197))*bevel*(1.-m.rough)*contact;
     if(style==6||style==10)light*=vec3(.87,.86,.98);
     light*=.81+.19*contact;
   }
@@ -428,7 +507,7 @@ void main(){
 
 // Waves advect in world space. Shore distance affects foam and absorption,
 // while the shared probe and roughness determine the reflected sky.
-export const seaFragment=worldHeader+pbr+shipEffects+nightLights+wake+`
+export const seaFragment=worldHeader+pbr+surfaceNoise+nightLights+wake+`
 uniform vec3 tint;
 uniform vec4 factors;
 void main(){

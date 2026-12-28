@@ -330,6 +330,13 @@ void main(){
     float sheen=pow(max(0.,dot(N,normalize(vec3(-.32,.48,1.)))),28.);
     lit=armor*(.64+.47*enamel)*(.68+.46*smoothstep(-.44,.95,key));
     lit+=vec3(.76,.87,1.)*(.17*rim+.25*sheen)*(.47+.53*enamel);
+    if(sources[2].w>.5){
+      // Soft enamel under the lanterns. Retain the original relief,
+      // with a thin bronze glint on the existing raised trim.
+      float curved=smoothstep(.12,.78,rim);
+      lit*=vec3(1.03,.95,.89);
+      lit+=vec3(.18,.112,.049)*trim*(.4+curved);
+    }
     // Keep the eye mask in bind coordinates, including when knocked up.
     float green=base.g-max(base.r,base.b*.74);
     float magic=smoothstep(.042,.143,green)*smoothstep(.069,.207,base.g);
@@ -457,7 +464,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
   c.translate(2,20);
   // A second, slightly sheared silhouette softens the penumbra away
   // from the boots without a full-frame blur or a second model pass.
-  const alpha=c.globalAlpha*(lounge?.76:1);
+  const alpha=c.globalAlpha*(deck?.sources?.[11] ? .91 : lounge?.76:1);
   // Undo the levitation inside the projection. Its receiver stays on deck.
   if(field)c.transform(.85,.04,.94*field.x,.42*field.y,0,0);
   else if(deck)c.transform(.85,.055,-.35+deck.x*.45,-.26+deck.y*.26,0,0);

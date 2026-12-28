@@ -33,7 +33,13 @@ float furnitureShade(vec2 p){
   float ambient=falloffBox(p,sofa,17.,22.)+falloffBox(p,table,25.,20.);
   vec2 offsetPos=p-vec2(16.,13.);
   float shadow=falloffBox(offsetPos,sofa,15.,32.)+falloffBox(offsetPos,table,24.,27.);
-  return max(.23,(1.-.49*ambient)*(1.-.38*shadow));
+  float shade=(1.-.56*ambient)*(1.-.43*shadow);
+  if(aft&&p.y<480.){
+    shade*=1.-.65*falloffBox(p,vec4(2300.,325.,121.,46.),18.,18.);
+    shade*=1.-.66*(1.-smoothstep(74.,105.,length(p-vec2(2493.,354.))));
+    shade*=1.-.42*falloffBox(p,vec4(1278.,317.,165.,39.),7.,38.);
+  }
+  return max(.17,shade);
 }
 `;
 
@@ -44,6 +50,22 @@ float timberSeed(vec2 id){
   vec3 p=fract(id.xyx*vec3(.1031,.1030,.0973));
   p+=dot(p,p.yzx+33.33);
   return fract((p.x+p.y)*p.z);
+}
+// Intersect the reflected eye ray with the aperture. The short reflection
+// breaks along grain and bevel normals, with a wider lobe on rough boards.
+vec3 tideReflection(Surface m,vec3 eye){
+  vec2 local=pos.xy-vec2(2300.,320.);
+  if(abs(local.x)>194.||local.y<0.||local.y>311.)return vec3(0.);
+  vec3 ray=reflect(-eye,m.n);
+  vec2 at=vec2(local.x,0.)+ray.xz*(local.y/max(.31,-ray.y));
+  float spread=max(.0,m.rough-.33);
+  float dist=length((at-vec2(0.,110.))*vec2(1.,.53));
+  float arc=exp(-abs(dist-55.)/(7.+79.*spread));
+  float pool=1.-smoothstep(7.,116.,dist);
+  float tail=1.-smoothstep(99.,298.,local.y);
+  float shine=clamp(1.94-3.1*m.rough,.04,.94);
+  float swell=.85+.15*sin(.08*at.x+.065*at.y+time*gain_drift*1.74);
+  return vec3(.008,.35,.36)*gain_portal*tail*swell*shine*(.61*arc+.61*pool*pool);
 }
 Surface planking(vec2 p){
   // The cut water and quarterdeck share a long fore-and-aft oak run.
@@ -93,9 +115,13 @@ Surface planking(vec2 p){
   vec2 at=vec2(.05+(.9-span.x)*tone,(cut[j]+7.)/1254.)+span*(.5+mirror*(local/size-.5));
   vec2 scale=span*mirror/size;
   vec2 dx=vec2(u.x,v.x)*scale*dFdx(p.x),dy=vec2(u.y,v.y)*scale*dFdy(p.y);
+  // Match the footprint of the painted board, even across a mitre. The
+  // derivative of the final pixel colour would turn a seam into a ridge.
+  dx*=.84;dy*=.84;
   vec3 grain=textureGrad(cabinArt,vec3(at,0.),dx,dy).rgb;
-  float l=dot(grain,vec3(.34,.53,.13));
-  vec3 stain=parquet?vec3(.97,.83,.69):drill?vec3(.55,.65,.7):vec3(.66,.62,.56);
+  const vec3 lum=vec3(.34,.53,.13);
+  float l=dot(grain,lum);
+  vec3 stain=parquet?vec3(.94,.78,.62):drill?vec3(.66,.65,.64):vec3(.73,.65,.56);
   vec3 color=mix(grain,vec3(l),drill?.42:.2)*stain*(.72+.57*tone);
   vec2 d=min(local,size-local);
   float joint=min(d.x,d.y),w=parquet?.48:.93;
@@ -103,8 +129,17 @@ Surface planking(vec2 p){
   vec2 slope=sign(.5*size-local)*(1.-smoothstep(vec2(.2),vec2(w+2.),d));
   float wear=smoothstep(w,1.9+w,joint)*(1.-smoothstep(w+1.9,w+4.,joint));
   float pore=sqrt(max(0.,l));
-  vec2 relief=vec2(dFdx(pore),dFdy(pore));
-  vec2 bevel=(slope.x*u+slope.y*v)*.26+clamp(relief*1.14,vec2(-.14),vec2(.14));
+  vec2 relief=vec2(dFdx(pore),-dFdy(pore));
+  if(loungeQuality>=2){
+    vec2 sampleStep=scale*vec2(1.38,.91);
+    float along=dot(textureGrad(cabinArt,vec3(at+vec2(sampleStep.x,0.),0.),dx,dy).rgb,lum);
+    float across=dot(textureGrad(cabinArt,vec3(at+vec2(0.,sampleStep.y),0.),dx,dy).rgb,lum);
+    vec2 grad=sqrt(max(vec2(0.),vec2(along,across)))-pore;
+    relief=u*grad.x*.46+v*grad.y*1.24;
+  }
+  vec2 bevel=(slope.x*u+slope.y*v)*.30+clamp(relief,vec2(-.12),vec2(.12));
+  bevel+=v*(tone-.5)*.046;
+  color*=mix(.93,1.08,smoothstep(.04,.25,pore));
   float nail=parquet||trim?0.:1.-smoothstep(1.35,2.4,length(d-vec2(9.,8.)));
   color*=mix(.12,1.,cavity)*(.88+.12*smoothstep(0.,5.,joint))*(1.+wear*.31);
   color=mix(color,vec3(.032,.023,.016),nail);
@@ -114,7 +149,7 @@ Surface planking(vec2 p){
     color=mix(color*vec3(.44,.38,.32),vec3(.61,.32,.086),gold);
     metal=gold*.77;
   }
-  float rough=clamp((parquet?.56:drill?.73:.66)+.095*(seed-.5)-.12*pore-.19*metal,.32,.85);
+  float rough=clamp((parquet?.487:drill?.68:.625)+.108*(seed-.5)-.23*pore-.19*metal,.32,.85);
   return Surface(color,normalize(vec3(-bevel,1.)),rough,metal,.65+.35*cavity);
 }
 `;

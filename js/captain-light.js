@@ -3,7 +3,7 @@ import {cabin} from "./cabin.js";
 // Sources shared with the deck lighting rig. Mesh lamps are supplied by
 // the active ship, not the adjacent Deathmatch deck or a previous room.
 const accents=[
-  [1278,359,369,1,.35,.08],[2300,390,335,.01,.89,.86],
+  [1278,359,369,1,.35,.08],
   [1510,599,383,.26,.13,.61],[3770,695,445,.02,.53,.63],
   ...cabin.tables.map(([x,y,w,h])=>[x+w/2,y+h/2,245*w/272,.02,.83,.86])
 ];
@@ -66,7 +66,16 @@ export function prepareActorLight(g,f){
     collectLight(pair,15,68,35,glow,1,.27,.055);
     if(g.port.locked)collectLight(pair,0,4,-42,.68,.09,.38,1);
   }
-  if(cabinView)for(const light of accents)add(...light);
+  // The spare component of the tint vector selects the lounge lighting
+  // only. Other decks, Campaign, portraits and ability previews stay neutral.
+  if(cabinView){
+    for(const light of accents)add(...light);
+    if(g.place==="hub"){
+      pair[11]=1;
+      add(2300,341,313,.04,.79,.87,113);
+      add(2493,350,207,.08,.72,.56,162);
+    }else add(2300,390,335,.01,.89,.86);
+  }
   if(g.deckLamps)for(const [x,y,z,k] of g.deckLamps){
     const range=265*k;
     if(Math.abs(x-px)<range&&Math.abs(y-py)<range)add(x,y,range,1,.46,.146,z);
@@ -132,6 +141,12 @@ vec3 actorLamp(vec3 dye,vec3 n,vec4 lamp,vec3 hue,vec2 rm,float edge){
   vec3 spec=min(vec3(.36),gloss*f0*max(nl,0.));
   float incidence=smoothstep(-.31,.91,nl);
   float cut=edge*smoothstep(-.05,.72,dot(n.xy,l.xy));
+  if(sources[2].w>.5){
+    // Wide leather response, tighter rolling highlight on forged edges.
+    float bevel=pow(max(0.,dot(n,h)),mix(10.,34.,rm.y));
+    return hue*lamp.w*((dye*(1.49-.38*rm.y)+.012)*incidence+
+      .91*spec+bevel*(.015+.108*rm.y)+cut*(.17+.28*rm.y+.32*dye));
+  }
   return hue*lamp.w*((dye*(1.15-.36*rm.y)+.009)*incidence+spec+
     cut*(.43+.34*rm.y+.35*dye));
 }
@@ -155,6 +170,14 @@ vec3 paintLight(vec3 rgb,vec3 n,vec2 material,float key,float edge){
   float side=max(0.,dot(n,normalize(vec3(.73,.55,.44))));
   tone+=vec3(.021,.036,.048)*edge*side*(.83+.28*fabric);
   tone+=vec3(.091,.10,.118)*polished*smoothstep(.73,1.,side);
+  if(sources[2].w>.5){
+    // Broad cabin fill with a brass bounce from below the shoulders.
+    // Avoid a uniform white outline on dark armour.
+    tone=mix(tone,tone*vec3(.87,.86,.82),.9);
+    float ridge=smoothstep(.57,.98,dot(n,normalize(vec3(-.44,.63,.74))));
+    tone+=vec3(.077,.059,.037)*ridge*polished;
+    tone+=dye*vec3(.19,.084,.027)*(1.-up);
+  }
   tone+=actorLamp(dye,n,sources[0],goldLight,rm,edge);
   tone+=actorLamp(dye,n,sources[1],magicTint(),rm,edge);
   if(any(greaterThan(fxLight,vec3(0.)))){

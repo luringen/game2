@@ -15,7 +15,7 @@ export const loungeMotion=`
 `;
 
 
-export const shipEffects=`
+export const surfaceNoise=`
 uniform sampler2D inlayAtlas;
 float lace(vec2 p){
   vec2 i=floor(p),f=fract(p);
@@ -23,6 +23,8 @@ float lace(vec2 p){
   return mix(mix(noise(i),noise(i+vec2(1.,0.)),f.x),
              mix(noise(i+vec2(0.,1.)),noise(i+1.),f.x),f.y);
 }
+`;
+export const shipEffects=surfaceNoise+`
 vec3 embers(){
   vec2 q=vec2(uv.x,1.-uv.y);
   float heat=1.-q.y;
@@ -42,6 +44,35 @@ vec3 embers(){
     return vec3(1.,.51,.1)*(.5+2.7*ember);
   }
   return mix(vec3(.79,.12,.005),vec3(1.,1.,.63),smoothstep(-.10,.64,f)) + vec3(.24,.08,.008)*smoothstep(.02,.24,f);
+}
+// Linear radiance for the lobby's recessed tide. Sample the rotating field
+// on a circle so neither the ribbons nor the noise jump at +/- pi.
+vec3 deepTide(float t){
+  vec2 q=(uv-.5)*vec2(2.07,2.08);
+  float r=length(q);
+  float a=atan(q.y,q.x+.00001)+r*(6.55-2.23*r)-t*.57;
+  vec2 spin=vec2(cos(a),sin(a));
+  float swell=lace(spin*3.1+r*2.7+t*.18);
+  float filaments=lace(spin*13.8+vec2(r*6.-t*.32,r*9.));
+  float w=a+.31*(swell-.5)+.091*filaments;
+  float flow=sin(w*3.+1.06*swell)+.56*sin(w*5.-r*2.4+t*.39)+.24*sin(w*8.+1.5*r);
+  float stream=smoothstep(.03,1.32,flow);
+  float mist=(.13+.84*swell*swell)*(.63+.52*filaments);
+  float body=smoothstep(.18,.75,r)*(1.-smoothstep(.71,1.02,r));
+  float threads=pow(max(0.,cos(14.*w+3.1*swell+1.35*filaments)),6.);
+  float foam=lace(vec2(32.*r,8.*sin(a*3.+r-t*.22)));
+  float eddy=pow(max(0.,sin(8.*a+2.7*filaments+.8*foam)),5.);
+  float lip=exp(-43.*abs(r-.84-.045*flow));
+  float crest=pow(stream,4.)*(.21+filaments*.49+.41*foam);
+  vec3 water=vec3(.0009,.006,.011)+vec3(.001,.022,.035)*mist;
+  water+=vec3(.001,.19,.23)*mist*body*(.36+1.52*stream);
+  water+=vec3(.01,.56,.63)*body*(crest+.52*threads*(.12+stream)+.27*eddy*foam);
+  water+=vec3(.028,.76,.72)*lip*(.06+.85*stream)*filaments;
+  water+=vec3(.31,.91,1.)*crest*crest*threads*body;
+  water+=vec3(.012,.137,.134)*smoothstep(.28,.99,r)*filaments*(1.-smoothstep(.87,1.05,r));
+  float foot=exp(-abs(q.y-.87+.018*sin(q.x*20.+t*2.))*10.);
+  water+=vec3(.023,.53,.49)*foot*(.72+.65*filaments)*(1.-smoothstep(.18,1.,abs(q.x)));
+  return water;
 }
 vec3 whirl(){
   vec2 q=(uv-.5)*vec2(2.09,2.08);

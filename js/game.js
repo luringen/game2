@@ -46,7 +46,8 @@ import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
-import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
+import {portalFade,portalSign} from "./portal-sign.js";
+import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_MAPS, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
   LOOKS,
@@ -357,6 +358,7 @@ export class Game {
     this.bombs = [];
     this.flags = [];
     this.prompt = "";
+    this.portalFade = 0;
     this.result = null;
     this.victory = null;
     this.partyUntil = 0;
@@ -679,6 +681,7 @@ export class Game {
       else fighter.surf = 0;
     }
     this.prompt = this.promptText();
+    this.portalFade = this.place==="hub"?portalFade(this.portalFade,this.prompt===HUB_MAPS[0].label,realDt):0;
     this.expireUlt();
     const damping=Math.pow(.9,60*dt);
     let aliveParticles=0;
@@ -3593,7 +3596,7 @@ export class Game {
       if (this.phaseName === "result") return "";
       const button = nearbyMap(f);
       if(atArcade(f,this.grounded))return this.input.touch?"Stats":"E · Rivals";
-      if (button) return this.input.touch ? "START GAME" : "E  ·  START GAME";
+      if (button && !this.invite && !this.menuOpen && !this.consoleOpen) return button.label;
       return "";
     }
     return "";
@@ -3699,7 +3702,6 @@ export class Game {
       place: this.place,
       alarm: false,
       danger:this.chase||["versus","triumph","outro"].includes(this.phaseName),
-      cursor:this.place==="hub"&&!this.input.touch?this.screenToWorld(this.input.mouse.cssX,this.input.mouse.cssY):null,
       calm: this.calm,
       player: this.player,
 
@@ -3888,6 +3890,7 @@ export class Game {
       return;
     }
 
+    portalSign(ctx,this,view);
     const rows = [...this.fighters]
       .sort((a,b)=>(this.port||this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
@@ -3917,7 +3920,7 @@ export class Game {
       showCoins: COINS_ON,
 
       surf: this.player.surf || 0,
-      prompt: this.prompt,
+      prompt: !touch&&this.prompt===HUB_MAPS[0].label?"":this.prompt,
       chest:this.treasure,
       hit:this.hitUntil>this.time,finisher:this.finisher,
       flagMessage:this.time<this.flagUntil?this.flagMessage:"",overtime:this.overtime,
