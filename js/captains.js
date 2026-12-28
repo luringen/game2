@@ -366,6 +366,11 @@ void main(){
   lit+=vec3(.26,.24,.39)*(.65*metal+.55*rim+glint*.81);
   lit+=vec3(.75,.35,1.18)*jewel*pulse;
   rm=vec2(.51,.43+.28*metal);
+  if(storm.y==10.){
+    // Retain the supplied bow's painted limbs under the caster's starlight.
+    lit=mix(lit,base*(.55+.6*max(0.,key))+.17*glint,.74);
+    lit+=vec3(.21,.08,.42)*rim*pulse;
+  }
   `:legend?.shell?`
   float sigil=smoothstep(.085,.35,min(base.g,base.b)-base.r)*smoothstep(.3,.72,base.g);
   float pulse=.66+.16*sin(storm.x*3.1+rest.z*4.)+.64*light.y;
@@ -584,7 +589,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   if(profile.legend?.galaxy)gl.uniform1i(gl.getUniformLocation(program,"galaxyMap"),3);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
+    gl.uniform2f(storm,game.calm?0:t,profile.legend?.galaxy&&p.weapon?10:profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<Math.max(3,p.textures.length);i++){

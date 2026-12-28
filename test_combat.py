@@ -436,6 +436,50 @@ class Combat(unittest.TestCase):
                 strikes.append(tuple(z[k] for k in ("shape","reach","r","damage","delay","gap","count")))
             self.assertEqual(*strikes)
 
+    def test_shadowgem_roll_and_blink(self):
+        self.play()
+        sim,p=self.sim,self.a
+        p.update(look="shadowgem")
+        heroes.reset(p)
+        p["level"]=5
+        combat.auto_train(p)
+        x,y=harbor.CENTER
+        self.port.move(p,(x-140,y))
+        sim.cast(p,"move",0,200)
+        zone=sim.zones.pop()
+        self.assertEqual(zone["reach"],200)
+        sim.now+=zone["delay"]*.96
+        self.assertTrue(sim.update_zone(zone,.02))
+        self.assertAlmostEqual(p["x"],x-140+200*.62*.96)
+        sim.now+=.03
+        with patch.object(sim,"emit") as send:
+            self.assertFalse(sim.update_zone(zone,.03))
+            self.assertEqual(send.call_args.args[0],"blink")
+            self.assertAlmostEqual(send.call_args.kwargs["fromX"],x-16)
+        self.assertAlmostEqual(p["x"],x+60)
+        self.assertNotIn("legend_until",p)
+        self.assertGreater(p["cd"]["move"],sim.now)
+
+    def test_shadowgem_cannot_blink_through_blocker_or_stun(self):
+        self.play()
+        sim,p=self.sim,self.a
+        x,y=harbor.CENTER
+        for stun in (False,True):
+            p.update(look="shadowgem")
+            heroes.reset(p)
+            p["level"]=5
+            combat.auto_train(p)
+            self.port.move(p,(x-140,y))
+            sim.cast(p,"move",0,200)
+            zone=sim.zones.pop()
+            sim.now+=1
+            if stun:p["stun_end"]=sim.now+1
+            with patch.object(sim,"blocked",side_effect=lambda u,v,r: x<=u<=x+14):
+                self.assertFalse(sim.update_zone(zone,1))
+            self.assertNotIn("legend_until",p)
+            if stun:self.assertEqual(p["x"],x-140)
+            else:self.assertTrue(x-8<=p["x"]<x)
+
     def test_legend_strikes_and_control(self):
         self.play()
         sim,p,v=self.sim,self.a,self.b

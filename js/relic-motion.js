@@ -1,5 +1,4 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
-import {voidStride} from "./void-stride.js";
 
 const pi=Math.PI;
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -63,54 +62,73 @@ export function shellRig(anchors,sk){
 }
 
 export function rangerRig(anchors,sk){
-  const {bind,id,n,local,world,clip,skin,marker,project}=rig(anchors,sk);
-  const pose=new Float32Array(16*(n+3)),archery=clip("Draw_and_Shoot_from_Back");
-  const stride=voidStride(bind,id,sk.offsets,true);
-  const bow=[-.614,0,.365],quiver=[.613,.083,.46];
+  const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
+  const pose=new Float32Array(16*(n+2)),archery=clip("Draw_and_Shoot_from_Back");
+  const walk=closeLoop(clip("Walking")),run=closeLoop(clip("Running")),aim=frame();
+  const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
+  const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
+  const gripOrigin=[0,0,0];
   return (f,t,a)=>{
     const gait=ease(f.gait||0),phase=(f.stride||0)/(2*pi),breath=Math.sin(2.42*t);
     const slot=f.legendSlot,age=t-(f.legendAt??-10),shot=t-(f.firedAt??-10);
+    const rollState=f.rangerRoll;
+    const u=rollState?(t-rollState.at)/rollState.duration:2;
+    const tuck=ease(u/.17)*(1-ease((u-.83)/.17));
     const fire=slot==="move"?shot:Math.min(age,shot);
-    const cast=ease(fire/.09)*(1-ease((fire-.26)/.30)),release=ease((fire-.118)/.06);
-    const draw=cast*(1-release),power=cast*(.74+.26*release);
-    // Keep an arrow ready. The export contains several seconds of preparation
-    // and aim hold, so use the draw and release keys with a short recovery.
-    const key=108+cast*(26+64*release);
-    sample(local,archery,key/(archery.length-1),1,false);
-    sample(local,archery,0,.81*(1-cast),false);
+    const cast=ease(fire/.12)*(1-ease((fire-.26)/.30)),release=ease((fire-.133)/.075);
+    const draw=cast*(1-release)*(1-tuck),power=cast*(.74+.26*release)+.3*tuck;
+    // Keep an arrow ready. The full take includes reaching behind the back,
+    // a several-second hold and recovery. Play the draw and release keys.
+    sample(aim,archery,(108+cast*(26+64*release))/(archery.length-1),1,false);
+    sample(aim,archery,0,.81*(1-cast),false);
+    multiply(aim.rot[id.Spine],aim.rot[0],aim.rot[id.Spine]);
+    turn(aim.rot[id.Spine],-.30-.66*cast+.035*breath,.02*breath+.085*gait,0);
+    sample(local,archery,0,1,false);
     local.root=[0,0,bind[0][2]-.024];
-    const spine=local.rot[id.Spine];
-    multiply(spine,local.rot[0],spine);
     local.rot[0]=identity();
-    turn(spine,-.30-.66*cast+.035*breath,.02*breath+.085*gait,0);
-    turn(local.rot[id.Neck],0,-.09,0);
     for(const side of ["Left","Right"]){
       const leg=id[side+"UpLeg"];
-      for(let i=leg;i<=leg+3;i++)local.rot[i]=identity();
+      for(let i=leg;i<=leg+4;i++)local.rot[i]=identity();
       turn(local.rot[leg],side==="Left"?.15:-.14,side==="Left"?.13:-.11,0);
     }
-    stride(local,f,phase,gait,f.runWeight||0,Math.cos(a),Math.sin(a));
-    worldPose(local,sk.parents,sk.offsets,world);
-    blend(world.rot[id.Head],yaw(-.03),.86);
-    turn(world.rot[id.Head],0,-.16+.025*breath,0);
-    let floor=Infinity;
-    for(const i of [id.LeftToeBase,id.RightToeBase,id.LeftFoot,id.RightFoot]){
-      floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
+    sample(local,walk,phase,gait);
+    sample(local,run,phase,gait*ease(f.runWeight||0));
+    for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],aim.rot[i],1-.22*gait*(1-cast));
+    const pivot=(f.legYaw||0)*gait;
+    turn(local.rot[0],pivot,0,0);
+    turn(local.rot[id.Spine],-pivot*.85,0,0);
+    if(tuck){
+      // The short dodge travels diagonally in the source clip. Rotate
+      // the hips back onto the authoritative dash ray before blending.
+      const fast=rollState.dash;
+      sample(local,fast?dodge:roll,fast?(3+42*u)/49:(11+44*u)/55,tuck,false);
+      const offset=a-rollState.a-(fast?pi/4:.09);
+      turn(local.rot[0],Math.atan2(Math.sin(offset),Math.cos(offset))*tuck,0,0);
     }
-    for(const p of world.pos)p[2]-=floor;
+    // Never double the distance by applying the FBX/GLB root translation.
+    local.root[0]=local.root[1]=0;
+    worldPose(local,sk.parents,sk.offsets,world);
+    blend(world.rot[id.Head],yaw(-.03),.86*(1-tuck));
+    turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-tuck),0);
+    let floor=Infinity;
+    for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
+    if(tuck){
+      // During inversion the shoulders or hood touch first, not the boots.
+      floor=Math.min(floor,world.pos[id.Head][2]+.71,world.pos[id.Spine2][2]+.72,
+        world.pos[0][2]+.74,world.pos[id.LeftHand][2]+.86,world.pos[id.RightHand][2]+.86);
+    }
+    const correction=floor-(tuck?.13:.052)*Math.tanh(Math.max(floor,0)/(tuck?.13:.052));
+    for(const p of world.pos)p[2]-=correction;
     skin(pose);
-    const hand=world.pos[id.LeftHand],finger=world.pos[id.LeftHandMiddle1];
-    const grip=hand.map((v,i)=>v+.72*(finger[i]-v));
+    const hand=world.pos[id.LeftHand],finger=world.pos[id.LeftHandMiddle4];
+    const grip=hand.map((v,i)=>v+.36*(finger[i]-v));
     const weapon=yaw(pi/2);
-    turn(weapon,0,.02+.12*(1-cast),.10+.47*(1-cast)+.08*gait*Math.sin(phase*2*pi));
-    matrix(pose,n*16,weapon,bow,grip);
-    const back=marker(id.Spine2,[-.032,.204,.27]);
-    const sling=world.rot[id.Spine2].slice();
-    multiply(sling,sling,[0,-.265,0,.96425]);
-    matrix(pose,(n+1)*16,sling,quiver,back);
-    const rest=add(grip,rotate(weapon,[0,.15,0]));
-    const pull=world.pos[id.RightHandMiddle1].map((v,i)=>draw*(v-rest[i]));
-    matrix(pose,(n+2)*16,weapon,bow,add(grip,pull));
+    const tilt=(.68+.54*gait)*(1-cast);
+    turn(weapon,0,.02+.12*(1-cast),tilt+(pi*.5-tilt)*tuck+.07*gait*Math.sin(phase*2*pi));
+    matrix(pose,n*16,weapon,gripOrigin,grip);
+    const rest=add(grip,rotate(weapon,[.268,0,0]));
+    const pull=world.pos[id.RightHand].map((v,i)=>draw*(v-rest[i]));
+    matrix(pose,(n+1)*16,weapon,gripOrigin,add(grip,pull));
     const tip=project(grip,a);
     tip.nock=project(add(rest,pull),a);
     return {pose,tip,power,draw,leap:0,raise:0};

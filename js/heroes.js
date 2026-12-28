@@ -428,7 +428,7 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="blink"&&f){
-    g.spark(f.x,f.y,"#a289ff",12);
+    g.spark(m.fromX??f.x,m.fromY??f.y,"#a289ff",12);
     f.x=f.tx=m.x;f.y=f.ty=m.y;f.segment=f.grapple=f.seat=null;f.dodgeT=0;
     if(f.isPlayer)sfx.brush(.27,1750,80,.23);
     g.spark(m.x,m.y,"#c0afff",18);return;

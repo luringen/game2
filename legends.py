@@ -24,7 +24,9 @@ PATTERNS = {
 STUN = {"samurai": 1.5, "kalestra": 1.3, "aelthira": 1.7, "drake": 1.4,
         "runeshell": 1.35, "shadowgem": 1.55}
 TRAVEL = {"samurai": .18, "kalestra": .22, "aelthira": .29, "drake": .26,
-          "runeshell": .36, "shadowgem": .21}
+          "runeshell": .36, "shadowgem": .34}
+# Eclipse Step spends the first part on foot, then blinks along the same ray.
+ROLL_FRACTION = .62
 
 
 def clear(battle, start, end):
@@ -81,9 +83,18 @@ def tick(battle, z):
         return False
     if shape == "dash":
         progress = min(1, elapsed/z["delay"])
-        travel = z["reach"]*(1-(1-progress)**2)
+        blink = key=="shadowgem"
+        travel = z["reach"]*(ROLL_FRACTION*progress if blink else 1-(1-progress)**2)
         blocked = battle.push(p, z["a"], travel-z["moved"], patrol=True)
         z["moved"] = travel
+        if blink and not blocked and progress>=1:
+            # Sweep the blink in the same substeps as the roll. A moving
+            # blocker or an island corner may have closed the destination.
+            before = arcana.xy(p)
+            battle.push(p, z["a"], z["reach"]-travel, patrol=True)
+            if dist(before, arcana.xy(p))>1:
+                battle.emit("blink", id=p["id"], x=p["x"], y=p["y"],
+                            fromX=before[0], fromY=before[1])
         if blocked or progress>=1:
             p.pop("legend_until",None)
             return False

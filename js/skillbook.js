@@ -31,7 +31,7 @@ export const arsenal = {
     ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],
     ["Meteor Rain","Rain down four volleys of astral arrows.",33,"barrage"],
-    ["Eclipse Step","Dash toward your aim in a flash of starlight.",8,"mist"]],
+    ["Eclipse Step","Roll forward, then blink farther along your aim. Walls stop both.",8,"mist"]],
   "samurai":[
     ["Ash Splitter","Slice through a line of enemies.",5,"pierce"],
     ["Iron Bell","Stun nearby enemies for 1.5s.",9,"slam"],

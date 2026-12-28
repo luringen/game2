@@ -170,7 +170,10 @@ export function beginLegend(g,f,m){
     const stamp={q:"fallAt",e:"galeAt",r:"beamAt",move:"surfAt"}[m.slot];
     f[stamp]=g.time;
   }
-  if(f){f.legendSlot=m.slot;f.legendAt=g.time}
+  if(f){
+    f.legendSlot=m.slot;f.legendAt=g.time;
+    if(m.look==="shadowgem"&&m.slot==="move")f.rangerRoll={at:g.time,a:m.a,duration:m.delay};
+  }
   const list=g.legendSpells??=[];
   if(list.length>=48)list.shift();
   list.push({...m,start:g.time,life:m.delay+(m.count-1)*m.gap+(water?.59:.4),actor:f});

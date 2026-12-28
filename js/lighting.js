@@ -451,7 +451,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(dread&&!shell){
+    if(dread&&!shell&&f.look.key!=="shadowgem"){
       // The feet use a signed travel vector. Keep the cycle continuous
       // across broadside instead of reversing and swapping the knees.
       const step=f.voidStep??={x:0,y:0};
@@ -477,7 +477,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
     // Run_02 travels .40 units over three contact frames out of 21.
-    if(shell)strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
+    if(shell||f.look?.key==="shadowgem")strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
     if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
   }
   if(tempest){
