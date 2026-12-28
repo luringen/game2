@@ -33,6 +33,36 @@ void inlay(vec2 q,float r,float aa,vec4 wear,inout vec3 albedo,inout vec2 slope,
   ao*=1.-.22*groove;
 }
 
+// A tarnished compass cut into the Reach flagstones. Recess the cuts in
+// the same surface as the rock and break the brass at the slab joints.
+void reachCompass(vec2 q,float r,float aa,vec4 slab,vec4 grainy,
+                  inout vec3 color,inout vec2 slope,inout float metal,
+                  inout float rough,inout float ao){
+  if(r<42.||r>103.)return;
+  vec2 p=abs(q);
+  vec2 axis=vec2(max(p.x,p.y),min(p.x,p.y));
+  vec2 diag=vec2(axis.x+axis.y,axis.x-axis.y)*.707107;
+  float tip=axis.x+axis.y*4.3-98.;
+  float blade=max(tip*.2265,61.-axis.x);
+  float small=max((diag.x+diag.y*4.7-85.)*.208,59.-diag.x);
+  float edge=min(blade,small);
+  float ring=min(abs(r-62.)-.59,abs(r-67.)-.29);
+  float seam=min(ring,abs(edge)-.49)+.28*(grainy.a-.5);
+  float groove=strokeAt(seam-.48,.41,aa+.08);
+  float line=1.-smoothstep(-aa,aa,seam);
+  float wear=smoothstep(.25,.78,slab.a)*(.32+.68*smoothstep(.24,.74,grainy.a));
+  float facet=step(0.,(p.x-p.y)*q.x*q.y);
+  groove*=wear;
+  color*=1.-.32*groove;
+  color=mix(color,vec3(.11,.32,.28)*(.68+.56*facet),step(edge,0.)*.63*wear);
+  vec3 brass=mix(vec3(.12,.29,.23),vec3(.52,.46,.24),smoothstep(.21,.76,grainy.a));
+  color=mix(color,brass,line*wear*.79);
+  ao*=1.-.34*groove;
+  slope+=q/r*groove*.2;
+  metal=max(metal,.3*line*wear);
+  rough=mix(rough,.47,line*wear);
+}
+
 // Rotate the whole noise field in Cartesian space. No angular seam or
 // respawn boundary, even as the fine vapour shears past the denser banks.
 vec3 courtMist(vec2 q,float r){
@@ -238,11 +268,22 @@ void stoneFloor(vec4 ground,inout vec3 albedo,inout vec3 normal,inout float roug
     float lichen=smoothstep(.57,.74,drift.a+.22*(fine.a-.5));
     beds=mix(beds,beds*vec3(.74,1.08,.94),lichen*smoothstep(67.,130.,r));
     beds=mix(beds,vec3(.12,.17,.052),patina);
+    if(maelstrom){
+      // Polished green slate, with mineral flecks along the worn edges.
+      float rock=dot(face,vec3(.25,.58,.17));
+      float joint=smoothstep(.23,.82,slab.a);
+      beds=mix(beds,vec3(.26,.86,.75)*rock,.62)*(.73+.67*slab.b);
+      beds*=vec3(.79,1.01,.98)*(.46+.62*joint);
+      beds+=vec3(.026,.085,.064)*vein;
+      float lip=length(slab.rg-.5);
+      beds+=vec3(.1,.22,.15)*smoothstep(.15,.43,lip)*(.4+.6*grainy.a);
+    }
     albedo=mix(albedo,beds*clamp(ground.g*4.,.52,1.),apron);
     slope=mix(slope,(slab.rg-128./255.)*.9+.32*reliefAt(wear),apron);
     ao=mix(ao,(.32+.41*slab.a)*wear.a,apron);
     rough=mix(rough,wear.b-.14*slab.a+.06*grainy.a,apron);
     inlay(q,r,aa,grainy,albedo,slope,metal,rough,ao);
+    if(maelstrom)reachCompass(q,r,aa,slab,grainy,albedo,slope,metal,rough,ao);
     ao=mix(ao,.94,metal);
     emit+=courtMist(q,r);
   }

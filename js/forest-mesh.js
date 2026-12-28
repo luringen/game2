@@ -7,7 +7,7 @@ import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,sh
 import {bronze,pierCap,insetSlab,tropicalBanks,wallCoping,courtLantern} from "./forest-corsair.js";
 import {palmCamps} from "./forest-paths.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
-import {tidalGate,gateFrame,archSection} from "./harbor-shrines.js";
+import {tidalGate,gateFrame,gateRidge,archSection} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
 import {watchReef} from "./watch-reef.js";
 import {dressHeadlands} from "./tidewatch.js";
@@ -176,7 +176,7 @@ export function forestMesh(layout,footprints=null){
     }
     // On the coast sink the outer shelf into the surf. The tilt breaks
     // up the waterline without altering the navigable shoreline.
-    function shelf(x,y,w,d,z,h){
+    function shelf(x,y,w,d,z,h,inland=false){
       const shift=(rand()-.5)*.24,tilt=(rand()-.5)*.28;
       const shape=[[-.68,-1],[.35,-1],[.9,-.72],[1,.21],[.72,.91],
         [.26,1],[-.65,.92],[-1,.47],[-.94,-.58]];
@@ -198,8 +198,9 @@ export function forestMesh(layout,footprints=null){
         });
       }
       const foot=course(0,1.08),belly=course(.38,1),lip=course(.79,.81),top=course(.98,.55);
-      waterlines.push(foot.map(([a,b])=>[a,b]));
-      footprints?.shore(waterlines.at(-1),h);
+      const ring=foot.map(([a,b])=>[a,b]);
+      if(!inland)waterlines.push(ring);
+      footprints?.shore(ring,h);
       const mid=[x+shift*w*.5,y+tilt*d*.5,z+h*1.07];
       for(let i=0;i<rim.length;i++){
         const j=(i+1)%rim.length;
@@ -643,6 +644,27 @@ export function forestMesh(layout,footprints=null){
     }
     tropicalBanks(rockFaces,reach?[]:banks,S,cx,cy,foliage,plant,RISE);
     if(!reach)runeSites(cx,cy,(x,y,w)=>plant(emerald,x,y,0,w,w,false));
+    if(reach)for(const [a,b,c,s] of gates.poses){
+      const x=a/S,y=b/S;
+      section(x+s*75,y-c*75,92,155,()=>{
+        let j=0;
+        gateRidge(x,y,c,s,(u,v,w,d,h)=>{
+          const [px,py,pz]=shelf(u,v,w,d,-1,h,true);
+          const flip=(u<cx)!==(v<cy);
+          const front=v+d*.45;
+          if(c>=0||j<3)cliffFace(plant,[2,4,3,1,5,0][j],u,front,1,w*.89,flip);
+          shoreFern(plant,px+6,py+5,pz-.7,15+j%3*3,j%2===0,flip);
+          if(j<2){
+            const width=c<0?40:54;
+            plant(j?windPalm:fanPalm,px,py+10,pz-5,width,width,j===0);
+            plant(fernRock,px,py+14,pz-6,29,21,j!==0);
+            plant(berry,px+(j?-9:9),py+13,pz-4,17,11,j===0);
+          }
+          if(j===3||j===4)plant(shrub,u,front,1,21,14,flip);
+          j++;
+        });
+      });
+    }
     solidEnd=index();
     // The projected crown and this low-cost caster share one footprint.
     // The gaps between its lobes let light through at the tree's edge.

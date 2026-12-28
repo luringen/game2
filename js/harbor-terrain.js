@@ -1,6 +1,6 @@
 import {reachArt,stormFrame} from "./maelstrom.js";
 import {paint,packed,surface,castShadow,watchBanner} from "./harbor-sprites.js";
-import {chartGate,gateFrame} from "./harbor-shrines.js";
+import {chartGate,gateFrame,gateRidge} from "./harbor-shrines.js";
 import {groundZ} from "./forest-court.js";
 import {RISE} from "./quay-geometry.js";
 import {nightAir,keyLight} from "./harbor-light.js";
@@ -210,6 +210,9 @@ function plan(layout){
   }
   for(const [i,[x,y]] of runes.entries()){
     const [,,c,s]=gateFrame(world,i);
+    if(reach)gateRidge(x,y,c,s,(u,v,w,d,h)=>{
+      place(4,u,v+d*.5,w*1.14,d+h*.6,"isle-crags",u<cx);
+    });
     for(const side of [-1,1]){
       place(4,x+c*side*46+s*12,y+s*side*46-c*12,27,19);
       bush(x+c*side*45+s*11,y+s*side*45-c*11,23,14);

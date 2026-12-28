@@ -38,10 +38,14 @@ class MaelstromTests(unittest.TestCase):
             with self.subTest(portal=i):
                 def at(depth,side=0):
                     return x+nx*depth+ny*side,y+ny*depth-nx*side
-                # Both posts block movement only at their new positions.
+                # The sill and approach stay open. Past the arch the staggered
+                # rock courses meet both walls all the way to the coast.
+                self.assertTrue(chart.nav.clear(at(-250),at(96)))
                 for side in (-151,151):
                     self.assertFalse(chart.nav.walk(*at(108,side)))
-                    self.assertTrue(chart.nav.walk(*at(108+round((30 if nx else 57)*harbor.SCALE),side)))
+                for depth in range(34,107,6):
+                    for side in range(-54,55,6):
+                        self.assertFalse(chart.nav.walk(*at(round(depth*harbor.SCALE),round(side*harbor.SCALE))))
                 a,b=at(-250,-360),at(-250,360)
                 self.assertTrue(chart.nav.clear(a,b))
                 self.assertIsNone(harbor.portal_crossing(a,b,chart.runes))

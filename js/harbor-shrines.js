@@ -21,6 +21,22 @@ export function gateFrame(world,i){
   return [x,y,dy/length,-dx/length];
 }
 
+// The Reach arches sit inland. Two interlocking courses fill the recess
+// from the back of their footings to the irregular coastal shelf. Keep the
+// front course low under the south arch, which leans over its own bank.
+export function gateRidge(x,y,c,s,place){
+  const south=c<0;
+  function ledge(u,d,w,h,z){
+    place(x+c*u+s*d,y+s*u-c*d,c?w:h,c?h:w,z);
+  }
+  ledge(-41,84,59,68,south?26:41);
+  ledge( 42,83,56,66,south?29:36);
+  ledge(  4,91,67,72,south?23:46);
+  ledge(-39,49,49,49,south?13:24);
+  ledge( 39,49,49,49,south?12:28);
+  ledge( -3,54,55,47,south?10:33);
+}
+
 // Only a confirmed server crossing fires the two ends of the same link.
 const surge=new WeakMap();
 export function wakeGates(layout,x,y,time){
