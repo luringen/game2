@@ -1,3 +1,4 @@
+import {lyraRig} from "./lyra-motion.js";
 import {matrix,turn,multiply,rotate} from "./skin.js";
 import {shellRig,rangerRig} from "./relic-motion.js";
 import {voidStride,swing} from "./void-stride.js";
@@ -13,6 +14,7 @@ function pulse(t,d){
 // Solve feet from actual travel, then layer upper-body casts without restarting gait.
 export function legendRig(anchors,key,skeleton){
   if(key==="runeshell")return shellRig(anchors,skeleton);
+  if(key==="lyra")return lyraRig(anchors,skeleton);
   if(key==="shadowgem")return rangerRig(anchors,skeleton);
   const bind=Object.values(anchors),id=Object.fromEntries(Object.keys(anchors).map((k,i)=>[k,i]));
   const parents=[-1,0,1,1,3,4,1,6,7,0,9,10,0,12,13,1,15,1,17,0,19,8,6,3,0];

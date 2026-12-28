@@ -297,6 +297,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
   const colossus=f.look?.key==="wick",shell=f.look?.key==="runeshell";
+  const sourceGait=shell||f.look?.key==="shadowgem"||f.look?.key==="lyra";
   const dread=f.look?.key==="king"||f.look?.key==="siren"||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
@@ -451,7 +452,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     const direction=Math.atan2(y/.484,x),relative=facing-direction;
     // Change the clock's sign instead of jumping to another phase. Use
     // hysteresis about broadside so a small reticle motion can't flip legs.
-    if(dread&&!shell&&f.look.key!=="shadowgem"){
+    if(dread&&!sourceGait){
       // The feet use a signed travel vector. Keep the cycle continuous
       // across broadside instead of reversing and swapping the knees.
       const step=f.voidStep??={x:0,y:0};
@@ -477,7 +478,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
     // Run_02 travels .40 units over three contact frames out of 21.
-    if(shell||f.look?.key==="shadowgem")strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
+    if(sourceGait)strideTravel=Math.min(strideTravel*Math.hypot(x,y/.484),length*dt*2.55);
     if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
   }
   if(tempest){

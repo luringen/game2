@@ -19,14 +19,15 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {legendRig} from "./legend-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus,shadow)=>`#version 300 es
+const vertex=(largeRig,fire,colossus,shadow,skin8)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
 
 layout(location=4) in vec4 bone;
 layout(location=5) in vec4 weight;
-${largeRig?"layout(std140) uniform Warrior { mat4 joints[130]; };":"uniform mat4 joints[61];"}
+${skin8?"layout(location=6) in vec4 extraBone; layout(location=7) in vec4 extraWeight;":""}
+${largeRig?`layout(std140) uniform Warrior { mat4 joints[${skin8?159:130}]; };`:"uniform mat4 joints[61];"}
 uniform float submerge;
 uniform vec2 view;
 out vec3 n;
@@ -42,6 +43,7 @@ uniform vec2 storm;
 void main(){
   mat4 skin=mat4(0.);
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
+  ${skin8?"for(int i=0;i<4;i++) skin+=joints[int(extraBone[i])]*extraWeight[i];":""}
   rest=position/16384.;
   handWeight=0.;
   if(storm.y==1.||storm.y==-2.){
@@ -371,6 +373,12 @@ void main(){
     lit=mix(lit,base*(.55+.6*max(0.,key))+.17*glint,.74);
     lit+=vec3(.21,.08,.42)*rim*pulse;
   }
+  `:legend?.solar?`
+  // Authored emissive mask, roughness, metallic and occlusion share one map.
+  vec4 mask=texture(metalMap,tex);
+  lit*=mix(.42,.82,mask.a);
+  lit+=vec3(.19,.13,.066)*rm.y*(glint+.44*rim);
+  lit+=mask.r*(base+.23)*(.76+.16*sin(2.4*storm.x)+.62*light.y);
   `:legend?.shell?`
   float sigil=smoothstep(.085,.35,min(base.g,base.b)-base.r)*smoothstep(.3,.72,base.g);
   float pulse=.66+.16*sin(storm.x*3.1+rest.z*4.)+.64*light.y;
@@ -497,17 +505,18 @@ export async function makeCaptain(hero,game){
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
-  const large=profile.legend?.galaxy||profile.warlord||profile.rogue||profile.mage;
+  const skin8=!!data.parts[0].skin8;
+  const large=skin8||profile.legend?.galaxy||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow),
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend));
   // Share the skinning palette with the hammer ribbons. The largest rig
-  // fits in one 8.125 KiB block even at WebGL2's minimum limit.
+  // fits in one 9.94 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
   if(palette){
     gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
-    gl.bufferData(gl.UNIFORM_BUFFER,130*64,gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.UNIFORM_BUFFER,(skin8?159:130)*64,gl.DYNAMIC_DRAW);
   }
   const pass=portraitPass(gl,canvas.width,program,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
   const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
@@ -548,11 +557,15 @@ export async function makeCaptain(hero,game){
       gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,raw,gl.STATIC_DRAW);
     }
     function attr(i,n,type,unit,offset){
-      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,unit,part.floatWeights?36:24,offset);
+      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,unit,part.floatWeights?36:part.skin8?32:24,offset);
     }
     attr(0,3,gl.SHORT,false,0);attr(1,3,gl.BYTE,true,6);attr(2,2,gl.UNSIGNED_SHORT,true,10);
     if(profile.shadow)attr(3,1,gl.UNSIGNED_BYTE,true,9);
     attr(4,4,gl.UNSIGNED_BYTE,false,14);
+    if(part.skin8){
+      attr(6,4,gl.UNSIGNED_BYTE,false,22);
+      attr(7,4,gl.UNSIGNED_BYTE,true,26);
+    }
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
     return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,instances:part.instances,weapon:part.name.endsWith("-weapon")};

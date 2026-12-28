@@ -27,6 +27,11 @@ export const arsenal = {
     ["Runestone","Raise a stone at your cursor, stunning foes for 1.35s.",9,"eruption"],
     ["Aftershocks","Unleash four quakes that move with you.",32,"wave"],
     ["Boulder Rush","Charge swiftly toward the cursor.",7,"jet"]],
+  "lyra":[
+    ["Sun Disc","Cast a burning sun disc that pierces enemies in a straight line.",5.5,"pierce"],
+    ["Gilded Bind","Lock enemies in a solar seal at the cursor for 1.5s.",10,"prison"],
+    ["High Noon","Radiate three waves of sunlight as you move.",33,"wave"],
+    ["Dawnstride","Rush toward your cursor in a streak of gold.",8,"jet"]],
   "shadowgem":[
     ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],

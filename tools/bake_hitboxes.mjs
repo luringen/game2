@@ -20,8 +20,9 @@ function project(mesh,pose,a,modelScale){
   for(let i=0,n=0;i<vertices.length;i+=mesh.stride){
     const x=vertices.readInt16LE(i)/16384,y=vertices.readInt16LE(i+2)/16384,z=vertices.readInt16LE(i+4)/16384;
     let u=0,v=0,w=0;
-    for(let j=0;j<4;j++){
-      const m=16*vertices[i+14+j],k=mesh.stride===36?vertices.readFloatLE(i+20+4*j):vertices[i+18+j]/255;
+    for(let j=0;j<(mesh.stride===32?8:4);j++){
+      const b=i+j+(j>=4?4:0);
+      const m=16*vertices[b+14],k=mesh.stride===36?vertices.readFloatLE(i+20+4*j):vertices[b+18]/255;
       if(!k)continue;
       u+=k*(pose[m]*x+pose[m+4]*y+pose[m+8]*z+pose[m+12]);
       v+=k*(pose[m+1]*x+pose[m+5]*y+pose[m+9]*z+pose[m+13]);
@@ -78,12 +79,13 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
     bodies.length=0;
     for(const part of parts){
       const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
-      const tris=[];
+      const tris=[],stride=part.skin8?32:24;
       for(let i=0;i<indices.length;i+=6){
         const tri=indices.subarray(i,i+6);
         if([0,2,4].every(n=>{
-          const j=tri.readUInt16LE(n)*24;
+          const j=tri.readUInt16LE(n)*stride;
           const bone=vertices[j+14];
+          if(key==="lyra")return part.name!=="lyra-tail";
           if(key==="shadowgem")return bone<jointCount;
           if(key==="runeshell")return vertices.readInt16LE(j+2)<.55*16384;
           if(bone>=15&&bone<24)return false;
@@ -91,7 +93,7 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
           return vertices.readInt16LE(j+4)>-3000||Math.hypot(x,y)<.36;
         }))tris.push(tri);
       }
-      bodies.push({vertices,indices:Buffer.concat(tris),stride:24,xy:new Float32Array(vertices.length/12)});
+      bodies.push({vertices,indices:Buffer.concat(tris),stride,xy:new Float32Array(vertices.length/stride*2)});
     }
   }
   if(profile.rifle){
@@ -115,7 +117,7 @@ for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"w
       mask.fill(0);
       for(const stride of [0,1.57,3.14,4.71]){
         const f={stride,gait,runWeight:gait*.76,walkX:x*Math.cos(a)-y*Math.sin(a),walkY:x*Math.sin(a)+y*Math.cos(a)};
-        if(key==="runeshell")f.legYaw=-y*1.48;
+        if(key==="runeshell"||key==="lyra"||key==="shadowgem")f.legYaw=-y*1.48;
         if(profile.rogue){
           f.legYaw=-y*1.48;
         }

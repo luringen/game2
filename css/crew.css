@@ -29,7 +29,9 @@
 }
 #picker h2::before,#picker h2::after {content:"";width:11cqw;height:.76cqw;background:linear-gradient(90deg,transparent,#dfd3bf);clip-path:polygon(0 45%,88% 40%,93% 0,100% 50%,93% 100%,88% 60%,0 55%)}
 #picker h2::after {scale:-1 1}
-#pirate-choice {position:absolute;inset:29% 6.3% 21%;display:grid;grid-template-columns:repeat(7,1fr);gap:1.15cqw 1cqw}
+#pirate-choice {position:absolute;inset:29% 6.3% 21%;display:grid;grid-template-columns:repeat(16,1fr);gap:1.15cqw .92cqw}
+#pirate-choice button {grid-column:span 2}
+#pirate-choice button:nth-child(9) {grid-column:2 / span 2}
 #lobby #pirate-choice button {
   position:relative;isolation:isolate;min-width:0;overflow:visible;
   --cut:polygon(10% 0,90% 0,100% 5%,100% 95%,90% 100%,10% 100%,0 95%,0 5%);
@@ -49,7 +51,7 @@
   mask-image:linear-gradient(black 89%,transparent 99%);
 }
 #pirate-choice span {
-  position:absolute;top:76%;left:5%;width:90%;font:600 1.04cqw/3.2cqw Georgia,serif;
+  position:absolute;top:76%;left:5%;width:90%;font:600 .94cqw/3.2cqw Georgia,serif;
   text-transform:uppercase;letter-spacing:.018em;border-top:1px solid #bfaba0;white-space:nowrap;
   background:linear-gradient(black,transparent);
 }
@@ -108,9 +110,10 @@
   .muster {aspect-ratio:1/1.15}
   .masthead {inset:0 -17% auto;aspect-ratio:1671/941}
   #picker h2 {top:14%;font-size:2.6cqw}
-  #pirate-choice {inset:20% 4% 14%;grid-template-columns:repeat(4,1fr);gap:3.3cqw 1.8cqw}
+  #pirate-choice {inset:20% 4% 14%;grid-template-columns:repeat(8,1fr);gap:3.3cqw 1.8cqw}
   #pirate-choice span {font-size:1.88cqw;line-height:4.15cqw}
-  #pirate-choice button:nth-child(13) {grid-column:2}
+  #pirate-choice button:nth-child(9) {grid-column:span 2}
+  #pirate-choice button:nth-child(13) {grid-column:2 / span 2}
   #pirate-choice b {width:2.25cqw}
   #lobby #play {width:42%;height:7.6%;left:29%;top:88%}
   #picker footer {inset:auto 2% 1%;justify-content:space-between;font-size:clamp(11px,2.7vw,16px)}

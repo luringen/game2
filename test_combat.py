@@ -488,7 +488,7 @@ class Combat(unittest.TestCase):
         self.c["alive"]=self.d["alive"]=False
         for key,q,ultimate in (("samurai",30,69),("kalestra",32,70),
                                ("aelthira",31,72),("drake",33,72),("siren",31,72),
-                               ("runeshell",32,72),("shadowgem",31,72)):
+                               ("runeshell",32,72),("shadowgem",31,72),("lyra",32,72)):
             for slot,damage in (("q",q),("e",5),("r",ultimate)):
                 with self.subTest(key=key,slot=slot):
                     for body,look,dx in ((p,key,-140),(v,"jarl",0)):

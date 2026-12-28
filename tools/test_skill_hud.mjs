@@ -12,7 +12,7 @@ globalThis.Image=class {
   naturalHeight=png.readUInt32BE(20);
   set src(value){
     this.url=String(value);
-    if(/\/hud\/(siren|magma|legends|shadowgem|runeshell)\.png$/.test(this.url)){
+    if(/\/hud\/(siren|magma|legends|shadowgem|runeshell|lyra)\.png$/.test(this.url)){
       const atlas=readFileSync(new URL(value));
       this.naturalWidth=atlas.readUInt32BE(16);
       this.naturalHeight=atlas.readUInt32BE(20);

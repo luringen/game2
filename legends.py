@@ -4,7 +4,7 @@ import arcana
 import combat
 import hitboxes
 
-HEROES = frozenset(("samurai", "kalestra", "aelthira", "drake", "runeshell", "shadowgem", "siren"))
+HEROES = frozenset(("samurai", "kalestra", "aelthira", "drake", "runeshell", "shadowgem", "lyra", "siren"))
 
 # Shape, radius (or line half-width / cone half-angle), windup, hits, spacing.
 PATTERNS = {
@@ -16,15 +16,17 @@ PATTERNS = {
                  "r": ("stars", 171, .46, 3, .32)},
     "runeshell": {"q": ("cone", 1.04, .20, 1, 0), "e": ("seal", 139, .34, 1, 0),
                   "r": ("quake", 250, .25, 4, .45)},
+    "lyra": {"q": ("line", 72, .24, 1, 0), "e": ("seal", 135, .30, 1, 0),
+             "r": ("quake", 226, .28, 3, .46)},
     "shadowgem": {"q": ("line", 68, .21, 1, 0), "e": ("seal", 129, .32, 1, 0),
                   "r": ("seal", 205, .42, 4, .34)},
     "drake": {"q": ("cone", .95, .15, 1, 0), "e": ("ring", 250, .20, 1, 0),
               "r": ("breath", .56, .26, 6, .29)},
 }
 STUN = {"samurai": 1.5, "kalestra": 1.3, "aelthira": 1.7, "drake": 1.4,
-        "runeshell": 1.35, "shadowgem": 1.55}
+        "runeshell": 1.35, "shadowgem": 1.55, "lyra": 1.5}
 TRAVEL = {"samurai": .18, "kalestra": .22, "aelthira": .29, "drake": .26,
-          "runeshell": .36, "shadowgem": .34}
+          "runeshell": .36, "shadowgem": .34, "lyra": .23}
 # Eclipse Step spends the first part on foot, then blinks along the same ray.
 ROLL_FRACTION = .62
 

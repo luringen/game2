@@ -60,15 +60,27 @@ for(const key of Object.keys(legends)){
   const joints=Object.keys(anchors).length, mounts=new Set(),soles=[];
   for(const part of parts){
     const v=Buffer.from(part.vertices,"base64"),ib=Buffer.from(part.indices,"base64");
-    for(let i=0;i<ib.length;i+=2)assert.ok(ib.readUInt16LE(i)*24<v.length);
-    for(let i=0;i<v.length;i+=24){
-      assert.equal(v[i+18]+v[i+19]+v[i+20]+v[i+21],255);
+    const stride=part.skin8?32:24;
+    for(let i=0;i<ib.length;i+=2)assert.ok(ib.readUInt16LE(i)*stride<v.length);
+    for(let i=0;i<v.length;i+=stride){
+      let sum=v[i+18]+v[i+19]+v[i+20]+v[i+21];
+      if(part.skin8){
+        for(let j=22;j<=25;j++)assert(v[i+j]<joints);
+        sum+=v[i+26]+v[i+27]+v[i+28]+v[i+29];
+      }
+      assert.equal(sum,255);
       for(let j=14;j<=17;j++)assert.ok(v[i+j]<joints+(key==="shadowgem"?2:0));
       for(let j=14;j<=17;j++)if(v[i+j]>=joints&&v[i+j+4])mounts.add(v[i+j]-joints);
       if(v.readInt16LE(i+4)<-.8*16384&&[11,14].includes(v[i+14])&&v[i+18]>210){
         soles.push([v[i+14]*16,...[0,2,4].map(d=>v.readInt16LE(i+d)/16384)]);
       }
     }
+  }
+  if(key==="lyra"){
+    assert.equal(joints,159);
+    assert.deepEqual(Object.keys(skeleton.clips).sort(),["Attack_Light_01","CombatIdle","Idle","Run_F","Walk_F"]);
+    assert.equal(parts.length,5);
+    assert(parts.every(part=>part.skin8&&!part.name.includes("weapon")));
   }
   if(key==="shadowgem"){
     assert.deepEqual(mounts,new Set([0,1]));

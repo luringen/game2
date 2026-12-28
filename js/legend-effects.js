@@ -147,6 +147,11 @@ export function legendBolt(c,{x,y,a,r,key},t,calm){
   c.fillStyle=fire;c.beginPath();c.moveTo(-length,0);c.lineTo(0,-size*.57);c.lineTo(size,0);
   c.lineTo(0,size*.57);c.fill();
   halo(c,0,0,2.4*size,p.accent+"bf");
+  if(key==="lyra"){
+    lens(c,0,0,size*1.35,size*.66,0,"#ffbe53");
+    lens(c,0,0,size*.9,size*.46,0,"#5bf9e8");
+    for(const s of [-1,1])lens(c,-size*1.85,s*size*.68,size*1.23,1.8,s*.14,p.rim);
+  }
   if(key==="shadowgem")arrow(c,length,p);
   if(key==="runeshell")for(let j=0;j<5;j++)lens(c,-j*7,Math.sin(j*4)*9,11,6,t*6+j,p.rim);
   if(key==="samurai")cut(c,size*1.6,0,.62,p);
@@ -185,7 +190,14 @@ export function beginLegend(g,f,m){
     if(big)for(let i=0;i<m.count;i++)sfx.thump(158,52,.28,.16,m.delay+i*m.gap);
     return;
   }
-  if(m.look==="runeshell"){
+  if(m.look==="lyra"){
+    sfx.brush(rush?.22:.34,rush?2450:470,rush?180:2290,.11);
+    for(let i=0;i<m.count;i++){
+      const when=m.delay+i*m.gap;
+      sfx.thump(big?170:315,big?45:94,big?.34:.17,big?.16:.09,when);
+      if(!rush)sfx.brush(.23,3100,560,.07,when);
+    }
+  }else if(m.look==="runeshell"){
     for(let i=0;i<m.count;i++)sfx.thump(109,34,.39,.2,m.delay+i*m.gap);
     sfx.brush(rush?.46:.26,1090,120,.16);
   }else if(m.look==="shadowgem"){
@@ -229,6 +241,39 @@ function seal(c,m,x,y,r,u,age,p,calm,index){
       c.beginPath();c.moveTo(r*.82,0);c.quadraticCurveTo(orbit,-r*.55,orbit,0);
       stroke(c,p.accent+"cc",2.6);
       if(!calm)lens(c,orbit,0,11,5,age*4,p.rim);
+    }
+    c.restore();
+  }
+  if(m.look==="lyra"){
+    c.save();
+    if(m.slot==="e"){
+      // Two converging chains around the jade stone. Their outer circle
+      // remains fixed on the actual stun radius until the seal breaks.
+      const rise=(1-burst)*charge;
+      c.translate(0,-38*rise);
+      for(const sign of [-1,1]){
+        for(let j=0;j<13;j++){
+          const x=j/6-1;
+          const h=sign*rise*52*x+20*x*x;
+          const y=h+(1-charge)*26*sign;
+          c.beginPath();c.ellipse(x*r*.72,y,11,j%2?3:6,.46*sign+.26*x,0,tau);
+          stroke(c,j%2?"#ff962c":p.rim,2.4);
+        }
+      }
+      // Keep the crystal's jade core opaque within the additive field.
+      c.globalCompositeOperation="source-over";
+      lens(c,0,0,21,34,0,p.rim);
+      lens(c,0,0,17,29,0,"#049d92");
+      lens(c,-3,-5,7,18,.24,"#a0fff0");
+    }else{
+      const k=burst**.5,orbit=r*(.21+.79*k);
+      c.rotate(index*.38+(calm?0:age*.57));
+      for(let j=0;j<12;j++){
+        c.rotate(tau/12);
+        lens(c,r*.8,0,r*.17,6,0,"#ff6c36aa");
+        lens(c,orbit*.75,0,orbit*.24,4*fade,0,p.rim+"cb");
+        arc(c,orbit*.83,.04,.39,"#ff6523a3",3.5);
+      }
     }
     c.restore();
   }
@@ -279,7 +324,17 @@ function lane(c,m,u,age,p,calm){
     c.fillStyle=p.accent+"22";c.fill();stroke(c,p.rim+"a0",1.7);
     lens(c,L/2,0,L*.53,5+charge*6,0,p.accent+"be");
     lens(c,L/2,0,L*.54,charge*4,0,white);
-    for(let i=0;i<11;i++){
+    if(m.look==="lyra"){
+      c.save();c.translate(L*charge,0);c.scale(1,.72);
+      c.rotate(calm?0:age*12);
+      const r=width*.81;
+      arc(c,r,0,tau,"#ee5d2f",7);arc(c,r*.85,0,tau,p.rim,2);
+      for(let i=0;i<8;i++){
+        c.rotate(tau/8);lens(c,r*.79,0,r*.39,4,.57,p.rim);
+      }
+      halo(c,0,0,r,p.accent);lens(c,0,0,r*.35,r*.35,0,white);
+      c.restore();
+    }else for(let i=0;i<11;i++){
       const x=L*(i+.5)/11;
       if(m.look==="shadowgem"){
         if(i<3){
@@ -327,6 +382,11 @@ export function legendFields(c,g,view,visible){
       const dx=f.x-m.x,dy=f.y-m.y,d=Math.hypot(dx,dy);
       c.translate(m.x,m.y);c.rotate(Math.atan2(dy,dx));
       c.globalAlpha*=1-age/m.life;
+      if(m.look==="lyra")for(const sign of [-1,1]){
+        c.beginPath();c.moveTo(0,0);
+        c.bezierCurveTo(.36*d,sign*67,.69*d,-sign*54,d,0);
+        stroke(c,sign>0?"#fa4841":"#ffe67b",5);
+      }
       lens(c,d*.5,0,d*.5,18,0,p.accent+"9b");lens(c,d*.5,0,d*.5,3,0,p.rim);
       if(!g.calm)for(let i=0;i<21;i++){
         const w=i/21;

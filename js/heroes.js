@@ -30,6 +30,7 @@ Object.assign(kits.jarl,{basic:"Unbound",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Cleave and repel enemies in a fan. Slam them into cover to stun.",0,0,0,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 for(const [key,color,secondary,hz] of [
+  ["lyra","#ffbc49","Helios Bolt",486],
   ["runeshell","#22efbc","Rune Shard",125],["shadowgem","#bc79ff","Astral Arrow",390],
   ["samurai","#ff6738","Cinder Edge",143],["drake","#a582ff","Storm Fang",98],
   ["aelthira","#54eaff","Starlance",362],["kalestra","#ff478d","Scarlet Quill",208],
@@ -561,7 +562,7 @@ export function heroEvent(g,m){
       if(f.isPlayer){
         g.shake=4;
         if(m.look==="wick")sfx.playEffect("crescent-lance");
-        else if(!["ember","siren","shadowgem","runeshell","king"].includes(m.look)&&!stormMage(m.look))sfx.cue(26);
+        else if(!["ember","siren","shadowgem","runeshell","lyra","king"].includes(m.look)&&!stormMage(m.look))sfx.cue(26);
       }
     }
     if(m.look==="tick"&&m.slot==="mobility")return;
@@ -579,6 +580,9 @@ export function heroEvent(g,m){
         sfx.brush(.13,3400,485,.12,.035);
       }else if(m.look==="siren"){
         sfx.playEffect("siren-s",.69);
+      }else if(m.look==="lyra"){
+        sfx.brush(.18,2400,680,.12);
+        sfx.thump(520,175,.12,.08);
       }else if(m.look==="shadowgem"){
         sfx.brush(.20,3900,560,.15);
         sfx.thump(440,88,.085,.12);
