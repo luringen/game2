@@ -11,6 +11,7 @@ import {matchDeck} from "./lobby-plan.js";
 import {shipContact} from "./ship.js";
 import {byVault,vaultX,vaultY} from "./captains-vault.js";
 import {shiftLocked} from "./build.js";
+import {combat} from "./combat-rules.js";
 import {buildPort,dry,portArt} from "./harbor.js";
 import {wakeGates} from "./harbor-shrines.js";
 import {portSync,harborView,portObjects,liftPirate,backpack,watchMark} from "./harbor-match.js";
@@ -837,7 +838,8 @@ export class Game {
     const hook = !shiftLocked(f)&&(pressed("ShiftLeft")||pressed("ShiftRight"));
     const dash = pressed("Space");
     const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
-    const firing = mouse.down || mouse.shotTap || touch?.firing;
+    const firing = (!f.hero||combat.profiles[f.look.key]?.primary!==false) &&
+      (mouse.down || mouse.shotTap || touch?.firing);
     if(f.hero?.diveLeft){
       f.spaceLock=!!dash;f.hookLock=!!hook;
       return;

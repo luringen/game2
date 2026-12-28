@@ -14,7 +14,7 @@ PROFILES = RULES["profiles"]
 
 # A shot's internal tag names its visual effect. M2 is historically called "r".
 IMPACTS = {"r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
-           "repulsion":"q","cinderfall":"q","shadebolt":"a","cleave":"a",
+           "repulsion":"q","cinderfall":"q","shadebolt":"a",
            "thunder":"e","beam":"r","prison":"r","escape":"r","twister":"r",
            "salvo":"r","undertow":"q","ambush":"r"}
 
@@ -78,7 +78,7 @@ def monster_hit(p,v,damage,effect,level_bonus):
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
     if profile.get("fixedDamage"):return damage
-    bonus=FARM["bonus"][rank(p,"a")-1] if slot=="a" and effect!="cleave" else 0
+    bonus=FARM["bonus"][rank(p,"a")-1] if slot=="a" else 0
     scale=profile["monster"].get(effect,profile["monster"].get(slot,1))
     if v.get("tier")=="boss":scale*=profile["boss"]
     return round(damage*(1+bonus+level_bonus)*scale)
@@ -94,7 +94,12 @@ def spec(p,slot):
     return stats(p["look"],slot,p.get("ranks",{}).get(slot,1))
 
 
+def basic_attack(key):
+    return "a" if PROFILES.get(key,{}).get("primary",True) else "s"
+
+
 def rank(p,slot):
+    if slot=="a" and basic_attack(p.get("look"))!="a":return 0
     if slot=="thunder":slot="e"
     return p.get("ranks",{}).get(slot,1)
 
@@ -103,12 +108,14 @@ def reset(p, island=False):
     clear_life(p)
     p.update(ranks=RULES["start"].copy() if island else dict.fromkeys(GATES,1),
              learning=island,resolve_until=0,pvp_until=0,recovery=[],prey={})
+    if basic_attack(p.get("look"))!="a":p["ranks"]["a"]=0
 
 
 def unlock(p):
     """First ranks are granted by Campaign level, independently of spending."""
     if p.get("learning"):
         for slot,gates in GATES.items():
+            if slot=="a" and basic_attack(p.get("look"))!="a":continue
             if p["level"]>=gates[0] and not p["ranks"][slot]:
                 p["ranks"][slot]=1
 
@@ -122,6 +129,7 @@ def points(p):
 
 def train(p,slot,current,step=1):
     if not isinstance(slot,str) or slot not in GATES or type(current)!=int or type(step)!=int:return False
+    if slot=="a" and basic_attack(p.get("look"))!="a":return False
     if current!=rank(p,slot) or not 0<=current+step<=len(GATES[slot]):return False
     if p.get("practice"):
         if step not in (-1,1) or current+step<RULES["start"][slot]:return False

@@ -153,9 +153,9 @@ export function abilities(h){
   const state=f.hero;
   const scope=!!state?.scope,wrath=!!state?.wrath,rift=f.look.key==="rift";
   const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-  const max=scope?state.roundMax:state?.m1Max??(rift?1.5:.7);
-  const cd=Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
-  add("primary","M1","Mouse1",cd,max,scope);
+  const max=scope?state.roundMax:state?.m1Max??(rift?combat.kits.rift.a[1][0]:.7);
+  const cd=rift?0:Math.max(0,((scope?state.roundCd:state?.cds[0])||0)-elapsed);
+  add("primary","M1","Mouse1",cd,max||1,scope);
   Object.assign(list.at(-1),{
     name:scope?k.skills[2][0]:k.basic,
     desc:scope?"70% of max HP · 1800 range · Click for each shot":rift?"Hold to repeat":("Straight shot · 10 damage · 850 range")+" · "+max+"s",
@@ -219,6 +219,11 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Recharge in "+combat.tempo.dodge+"s.",rank:1,max:state?.dashMax??combat.tempo.dodge});
   if(combat.kits[f.look.key]&&!scope){
     for(const [i,slot] of slots.entries()){
+      // Keep slot indices stable for the atlas, hotbar and touch controls.
+      if(slot==="a"&&combat.profiles[f.look.key].primary===false){
+        Object.assign(list[i],{locked:true,unbound:true,desc:"",fill:0});
+        continue;
+      }
       detail(list[i],f.look.key,slot,f);
     }
   }

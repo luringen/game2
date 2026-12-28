@@ -7,7 +7,7 @@ export function shiftLocked(f){
 }
 const {control:cc,farm}=combat;
 const controls={
-  jarl:{q:["stun",cc.gale],e:["stun",cc.thunder]},
+  jarl:{q:["lift & stun",cc.gale],e:["stun",cc.thunder]},
   rift:{q:["lift",cc.slam],e:["stun",cc.jump]},
   rogue:{q:["stun",cc.repulse]},king:{e:["stun after pull",cc.vortex]},
   wick:{q:["wall stun",cc.wallStun],e:["stun after pull",cc.hook]},ember:{q:["stun",cc.thunder],e:["stun",cc.breath]}
@@ -19,7 +19,8 @@ export function values(key,slot,rank,level=1,hero){
     if(slot==="r"&&key==="rift")parts.push(power[i]+" inner / "+combat.shipbreaker.outerDamage+" outer damage");
     else if(slot==="r"&&key==="king")parts.push(power[i]+" damage per bullet × 3 × 3");
     else if(slot==="r")parts.push(power[i]/(key==="wick"?1:combat.beamInterval)+" damage/s");
-    else if(slot==="a")parts.push(power[i]+" damage × 3 "+(key==="rift"?"cleaving swings":key==="king"?"shots":"homing bolts"));
+    else if(slot==="a"&&key==="rift")parts.push(power[i]+" damage per swing");
+    else if(slot==="a")parts.push(power[i]+" damage × 3 "+(key==="king"?"shots":"homing bolts"));
     else parts.push(power[i]+" damage");
   }else if(slot==="s"){
     parts.push(combat.m2HealthPercent[i]+"% max HP in PvP before defenses");
@@ -28,18 +29,19 @@ export function values(key,slot,rank,level=1,hero){
     const pvp=power[i]*profile.player[slot]*(hero?.arena?combat.tempo.arena:1);
     parts.push(+pvp.toFixed(1)+" PvP "+(volley?"× 3 damage":"damage"));
   }
-  let cd=delay[i];
-  if(slot==="a"&&key==="jarl"&&hero?.tempestForm>1)cd=+(cd+combat.tempestDelay).toFixed(2);
-  parts.push(cd+"s CD");
+  const cd=delay[i];
+  parts.push(slot==="a"&&key==="rift"?"Hold M1 · No reload":cd+"s CD");
+  if(slot==="s"&&key==="jarl")parts.push("Up to "+farm.tempestTargets+" PvE targets for full damage");
   if(power[i]&&!profile.fixedDamage&&(hero?.learning||hero?.practice)){
     const bonus=slot==="a"?farm.bonus[i]:0;
     const gain=1+bonus+(level-1)*campaign.damagePerLevel;
     const mob=power[i]*gain*(profile.monster[slot]??1);
     parts.push("Crew "+Math.round(mob)+" / boss "+Math.round(mob*profile.boss));
   }
-  if(slot==="a"&&(hero?.learning||hero?.practice)){
-    const [label,radius,limit]=farm[key];
-    if(i>0)parts.push(limit?label+" ×"+Math.min(i,limit):"+"+radius*i+" reach");
+  if(slot==="a"&&key==="rift"&&i>0&&(hero?.learning||hero?.practice))parts.push("+"+farm.hammerReach*i+" reach");
+  if(slot==="a"&&key!=="rift"&&profile.primary!==false&&hero?.learning){
+    parts.push(level<farm.bounceLevel?"Lv "+farm.bounceLevel+" unlocks PvE bounce":
+      "Each shot bounces once to the nearest visible monster for full damage");
   }
   return {damage:power[i],cd,range,text:parts.join(" · ")};
 }
@@ -52,7 +54,7 @@ export function detail(a,key,slot,f){
   let desc=a.desc;
   if(slot==="a"){
     desc=combat.homing.includes(key)?"Lock onto the visible enemy closest to the cursor. Cover blocks bolts.":
-      key==="rift"?"One press swings three times in a cone. Land three for 20% damage reduction for 3s.":
+      key==="rift"?"Cleave toward the cursor. Land three for 20% damage reduction for 3s.":
       key==="rogue"?`Fire one straight bolt after ${combat.boltWind}s.`:"Fire three straight shots along your aim.";
   }
   if(slot==="s")desc=key==="rogue"?`Fire instantly. Your double echoes ${Math.round(combat.echoPower*100)}%.`:

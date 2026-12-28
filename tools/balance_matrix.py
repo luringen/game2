@@ -64,8 +64,8 @@ def measure(full):
                 data["duels"].append(dict(a=a,b=b,level=level,distance=spacing,**duel(a,b,spacing,level)))
     for a in KEYS:
         results=data["heroes"][a]={}
-        # Fire M1 alone across the same lane. Count impacts per trigger, including misses.
-        probe=run(a,"jarl",level=15,moving=True,attacks="a",duration=8)
+        # Fire the basic attack alone across the same lane. Count impacts per trigger, including misses.
+        probe=run(a,"jarl",level=15,moving=True,attacks=heroes.combat.basic_attack(a),duration=8)
         results["aim"]={k:probe[k] for k in ("hits","casts","contacts","launched","dps")}
         for level in LEVELS:
             row=results[level]={}
@@ -108,7 +108,7 @@ def summary(data):
         r=rows["15"]
         print(key,*(r[k]["time"] for k in ("target","strafe")),r["target"]["opening"],
               rows.get("peak"),"farm totals",*[round(sum(m["time"] for m in rows[str(i)]["farm"]),1) for i in LEVELS])
-        print("  M1 in 8s",rows["aim"],"max CC in opener",rows.get("maxControl"))
+        print("  Basic attack in 8s",rows["aim"],"max CC in opener",rows.get("maxControl"))
         if "stationary" in rows:
             print("  full HP stationary, seconds",rows["stationary"])
     for style in data["heroes"][KEYS[0]].get("styles",{}):

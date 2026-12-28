@@ -24,7 +24,7 @@ for(const [key,color] of [
   kits[key]={color,gun:"pistol",basic:"Pistol",skills,move:arsenal[key][3],hz:180+Object.keys(kits).length*38};
 }
 Object.assign(kits.wick,{basic:"Soul Bolt",secondary:"Crescent Lance"});
-Object.assign(kits.jarl,{basic:"Storm Bolt",secondary:"Thunderpiercer"});
+Object.assign(kits.jarl,{basic:"Unbound",secondary:"Thunderpiercer"});
 kits.wick.skills[0]=["Soul Scatter","Cleave and repel enemies in a fan. Slam them into cover to stun.",0,0,0,"wave"];
 const [salvo,scopeHelp,scopeCd,scopeIcon]=arsenal.corsair[2];
 kits.rogue={color:"#a476ff",gun:"pistol",basic:"Shadow Bolt",secondary:"Phantom Shot",hz:206,
@@ -36,7 +36,7 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
-kits.rift={color:"#26c9c2",gun:"axe",basic:"Triple Strike",secondary:"Shockwave",hz:122,
+kits.rift={color:"#26c9c2",gun:"axe",basic:"Hammer Cleave",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 // The guide, quick bar and practice panel start from the same rank-one values.
 for(const [key,kit] of Object.entries(combat.kits)){
@@ -214,7 +214,9 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   }
   // Tap at the original aim point. Held swings use live aim and the
   // authoritative cooldown, with a retry interval for rejected inputs.
-  const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
+  const hammer=key==="rift";
+  const tap=!hammer&&(mouse.shotTap||(touch?.firing&&!f.wasFiring));
+  const held=hammer?(mouse.down||touch?.firing):firing;
   f.wasFiring=!!firing;
   const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
   // Don't lose a single button press to a held Shadow Bolt or a pending
@@ -246,7 +248,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(!prioritise&&(tap||(firing&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
+  if(combat.profiles[key]?.primary!==false&&!prioritise&&(tap||(held&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -454,8 +456,10 @@ export function heroEvent(g,m){
       if(m.slot==="a"){
         if(!m.contacts?.length)return;
         const cast=f?.riftCast;
-        if(!g.calm&&cast?.hammer&&cast.swing===m.swing)
-          cast.freezeAt=Math.max(cast.duration,g.time-cast.time);
+        if(cast?.hammer&&cast.swing===m.swing){
+          cast.a=m.a;
+          if(!g.calm)cast.freezeAt=Math.max(cast.duration,g.time-cast.time);
+        }
         if(local){
           sfx.impact(m.swing===2?.8:.48);
           if(m.swing===2)sfx.thump(131,36,.19,.16);
@@ -509,7 +513,7 @@ export function heroEvent(g,m){
       launches.push({id:m.firstShot,count:m.pellets,a:m.a,slot:m.slot,at});
     }
     if(m.look==="jarl"&&["a","r","q"].includes(m.slot)){
-      // Only a confirmed Storm Bolt consumes a hand in the alternating pair.
+      // Preserve alternating hands when playing back old Storm Bolt highlights.
       if(m.slot==="a")f.castHand=f.castHand===0?1:0;
       if(m.slot==="q")f.galeAt=g.time;
       const launches=f.launches??=[];

@@ -341,6 +341,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Track the swing through impact, then smoothly release back to the cursor.
   // Never mix two wrapped angles in the model renderer.
   const cast=lord&&f.riftCast;
+  if(cast?.hammer&&time-cast.time<windTime(cast)&&cast.freezeAt==null)cast.a=a;
   const hold=cast&&time-cast.time<(cast.slot==="a"?windTime(cast)+(cast.swing===2?.18:.16):
     cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
   const volley=f.look?.key==="wick"&&f.wickAim;

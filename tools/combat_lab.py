@@ -13,7 +13,7 @@ import heroes, harbor, server
 
 DT = .05
 COMBOS = {
-    "jarl": "esqra", "wick": "erqsa", "king": "eqsra", "ember": "qesra",
+    "jarl": "esqr", "wick": "erqsa", "king": "eqsra", "ember": "qesra",
     "rift": "eqsra", "rogue": "esraq"
 }
 
@@ -74,7 +74,7 @@ def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
         stack.enter_context(patch.object(harbor,"recovery",count_heal))
         original = sim.hit
         shots = contacts = 0
-        if attacks == "a":
+        if attacks in ("a","s"):
             fire = sim.projectile
             def record_shot(source,*args,**kwargs):
                 nonlocal shots
@@ -135,7 +135,7 @@ def benchmark(key):
     rows = {style:{v:run(key,v,**kwargs) for v in server.LOOKS} for style,kwargs in [
         ("combo",{}),("strafe",dict(moving=True)),("early",dict(level=1)),
         ("spells",dict(order="rqesa",level=8)),("behind",dict(level=5,defender_level=11))]}
-    rows["farm"] = {f"{camp}-{level}":run(key,level=level,camp=camp,attacks="a")
+    rows["farm"] = {f"{camp}-{level}":run(key,level=level,camp=camp,attacks=heroes.combat.basic_attack(key))
                     for camp in ("small","elite","boss") for level in (1,8,15)}
     return rows
 
@@ -256,10 +256,10 @@ def raid(seconds=360,seed=23):
 
 
 if __name__=="__main__" and "--camps" in sys.argv:
-    # Groups are separate pulls. Do not mix travel or respawns into M1 times.
+    # Groups are separate pulls. Do not mix travel or respawns into basic attack times.
     for index,camp in enumerate(harbor.CAMPS):
         for key in server.LOOKS:
-            rows=[run(key,site_index=index,group=i,attacks="a")
+            rows=[run(key,site_index=index,group=i,attacks=heroes.combat.basic_attack(key))
                   for i in range(len(camp["groups"]))]
             print(index,camp["name"],key,"clear" if all(r["clear"] for r in rows) else "incomplete",
                   round(sum(r["time"] for r in rows),2),[r["time"] for r in rows])
@@ -277,7 +277,7 @@ elif __name__=="__main__":
         print(json.dumps(report,indent=2))
     else:
         print("Seconds to kill (median) and 1s damage vs stationary targets. X = dead or unfinished.")
-        print("hero       combo strafe early spell behind burst | M1 small, elite, boss (1/8/15)")
+        print("hero       combo strafe early spell behind burst | Basic attack (Tempest M2) small, elite, boss (1/8/15)")
         for key,rows in report.items():
             duels = [statistics.median(r["time"] if r["clear"] else 45 for r in runs.values())
                      for style,runs in rows.items() if style!="farm"]

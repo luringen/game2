@@ -213,9 +213,9 @@ export function installTouch(input, game, openChat) {
     if(!use.hidden)label(use,hud.chase?"NEXT":hud.prompt.replace("Press E to ","").toUpperCase());
     const list=abilities(hud);
     const aim=find(".aim span");
-    label(aim,pad.firing&&!f.monster&&!f.wall?"FIRE":"AIM");
+    label(aim,pad.firing&&!list[0]?.unbound&&!f.monster&&!f.wall?"FIRE":"AIM");
     for(const b of buttons){
-      const a=list.find(v=>v.id===b.dataset.id);
+      const a=list.find(v=>!v.unbound&&v.id===b.dataset.id);
       if(b.hidden!==!a)b.hidden=!a;
       if(!a)continue;
       const art=f.look.key+":"+a.icon;

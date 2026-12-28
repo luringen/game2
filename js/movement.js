@@ -18,7 +18,7 @@ export const movement = {
     "crewBlend": 0.105, "maxBend": 1.25
   },
   "bot": {
-    "speed": 265, "offline": 175, "dodge": 851, "acceleration": 16, "turnLimit": 16,
+    "speed": 265, "offline": 175, "dodge": 1702, "acceleration": 16, "turnLimit": 16,
     "chaseBaseSpeed": 379.5, "chaseScale": 1.12
   },
   "crew": {

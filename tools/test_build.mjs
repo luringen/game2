@@ -10,7 +10,7 @@ const {abilities}=await import("../js/hud.js");
 const {combat}=await import("../js/combat-rules.js");
 const {slots}=await import("../js/build.js");
 const {crew}=await import("../js/crew.js");
-const {kits}=await import("../js/heroes.js");
+const {kits,controls}=await import("../js/heroes.js");
 for(const catalog of [crew,kits,combat.kits,combat.farm,combat.order]){
   assert.ok(!Object.hasOwn(catalog,"wraith"));
 }
@@ -47,13 +47,36 @@ for(const touch of [false,true]){
   a.port.phase="last";a.port.ships[0].alive=false;
   assert.equal(a.view().camX,3010);
 }
+// A tap already released before the frame must not queue a hammer combo.
+for(const key of ["rift","jarl"]){
+  const events=[];
+  const game={time:1,screenToWorld:(x,y)=>({x,y}),net:{send:m=>events.push(m)},input:{keys:new Set()}};
+  const f={look:{key},hero:{cds:[0,0,0,0]},x:0,y:0,heroAt:1,angle:0};
+  const frame=(down,shotTap,x)=>controls(game,f,()=>false,down||shotTap,null,{down,shotTap,cssX:x,cssY:0},false);
+  frame(false,true,70);
+  assert.equal(events.length,0);
+  frame(true,false,70);
+  game.time+=.4;frame(true,false,-70);
+  game.time+=.4;frame(false,false,70);
+  assert.deepEqual(events.map(m=>[m.slot,m.a]),key==="rift"?[["a",0],["a",Math.PI]]:[]);
+}
 for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};
   const get=()=>abilities({player,port:{},calm:true,time:0});
-  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[false,true,true,true,false],key);
-  for(let n=1;n<=5;n++){player.level=n;assert.equal(!!get()[5].locked,n<4,key)}
+  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[key==="jarl",true,true,true,false],key);
+  assert.equal(get().find(a=>a.key==="SPACE").max,4);
+  for(let n=1;n<=5;n++){
+    player.level=n;
+    assert.equal(!!get()[5].locked,n<4,key);
+    assert.equal(get()[0].desc.includes("Lv 2 unlocks PvE bounce"),!["rift","jarl"].includes(key)&&n===1,key);
+    assert.equal(get()[0].desc.includes("bounces once"),!["rift","jarl"].includes(key)&&n>=2,key);
+  }
   player.level=15;
   for(const [i,s] of slots.entries()){
+    if(key==="jarl"&&s==="a"){
+      assert.ok(get()[0].unbound);
+      continue;
+    }
     for(let n=1;n<=combat.gates[s].length;n++){
       player.hero.ranks[s]=n;
       const a=get()[i];
@@ -61,10 +84,11 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.equal(a.rank,n);
       assert.equal(a.damage,kit[s][0][n-1]);
       assert.equal(a.max,kit[s][1][n-1]);
-      assert.ok(a.desc.includes(a.max+"s CD"));
+      assert.ok(a.desc.includes(s==="a"&&key==="rift"?"No reload":a.max+"s CD"));
       if(s==="s"){
         assert.equal(a.max,2);
-        assert.ok(a.desc.includes(combat.profiles[key].fixedDamage?"25 damage":combat.m2HealthPercent[n-1]+"% max HP in PvP"));
+        if(key==="jarl")assert.match(a.desc,/50 damage.*3 PvE targets/);
+        else assert.ok(a.desc.includes(combat.profiles[key].fixedDamage?"25 damage":combat.m2HealthPercent[n-1]+"% max HP in PvP"));
       }
     }
   }

@@ -652,7 +652,7 @@ class Harbor:
             bot.update(path=[],hold=True)
             return
         bot["hold"]=False
-        if not potion and bot["target"] and distance(target)<min(300,heroes.spec(bot,"a")[2]*.74) and goal!=CENTER and not heading_home:
+        if not potion and bot["target"] and distance(target)<min(300,heroes.spec(bot,heroes.combat.basic_attack(bot["look"]))[2]*.74) and goal!=CENTER and not heading_home:
             bot["path"]=[]
         elif self.nav.clear(here,goal):
             bot["path"]=[goal]

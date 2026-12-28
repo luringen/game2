@@ -41,7 +41,7 @@ class Combat(unittest.TestCase):
         self.assertEqual(combat.points(p),0)
         self.assertFalse(heroes.rank(p,"thunder"))
         self.send(slot="e",rank=0,voyage=self.port.revision)
-        self.assertEqual(p["ranks"],dict(a=1,s=1,e=0,q=0,r=0))
+        self.assertEqual(p["ranks"],dict(a=0,s=1,e=0,q=0,r=0))
         old=self.port.revision
         self.play()
         for level in range(2,7):
@@ -71,7 +71,7 @@ class Combat(unittest.TestCase):
                     self.assertEqual(bool(heroes.rank(p,"hook")),level>=4)
                     for slot,gate in zip("asqer",(1,1,2,3,5)):
                         wire="thunder" if key=="jarl" and slot=="e" else slot
-                        self.assertEqual(bool(heroes.rank(p,wire)),level>=gate)
+                        self.assertEqual(bool(heroes.rank(p,wire)),level>=gate and (key,slot)!=("jarl","a"))
                     self.assertEqual(combat.points(p),0)
                     self.assertEqual(p["ranks"]["r"],sum(level>=gate for gate in combat.GATES["r"]))
                     for slot,gates in combat.GATES.items():
@@ -80,15 +80,18 @@ class Combat(unittest.TestCase):
                         self.assertEqual(len(gates),len(power))
                         self.assertLessEqual(combat.rank(p,slot),sum(level>=gate for gate in gates))
                 combat.reset(p)
-                self.assertTrue(all(n==1 for n in p["ranks"].values()))
+                self.assertEqual(p["ranks"],{s:int((key,s)!=("jarl","a")) for s in combat.GATES})
                 self.assertFalse(combat.train(p,"q",1))
                 p["practice"]=True
                 for slot,gates in combat.GATES.items():
+                    if key=="jarl" and slot=="a":
+                        self.assertFalse(combat.train(p,slot,0))
+                        continue
                     for rank in range(1,len(gates)):self.assertTrue(combat.train(p,slot,rank))
                     self.assertFalse(combat.train(p,slot,len(gates)))
                     for rank in range(len(gates),combat.RULES["start"][slot],-1):
                         self.assertTrue(combat.train(p,slot,rank,-1))
-                self.assertEqual(p["ranks"],combat.RULES["start"])
+                self.assertEqual(p["ranks"],dict(combat.RULES["start"],a=int(key!="jarl")))
 
     def test_reject_invalid_spends_and_restore_build(self):
         self.play()
@@ -97,14 +100,15 @@ class Combat(unittest.TestCase):
             self.assertFalse(combat.train(p,*intent))
         heroes.award(self.room,p,heroes.CAMPAIGN["levels"][5])
         self.assertFalse(combat.train(p,"r",0))
-        self.assertTrue(combat.train(p,"a",1))
-        self.assertFalse(combat.train(p,"a",2))
+        self.assertFalse(combat.train(p,"a",0))
+        self.assertTrue(combat.train(p,"s",1))
+        self.assertFalse(combat.train(p,"s",2))
         ranks=p["ranks"].copy()
         self.port.lift(self.now)
         self.port.summon(self.now+10)
         self.assertFalse(p["learning"])
-        self.assertEqual(set(p["ranks"].values()),{1})
-        self.assertFalse(combat.train(p,"a",1))
+        self.assertEqual(p["ranks"],dict(a=0,s=1,e=1,q=1,r=1))
+        self.assertFalse(combat.train(p,"s",1))
         self.port.restore(self.now+100)
         self.port.land(self.now+105)
         self.assertEqual(p["ranks"],ranks)
@@ -162,24 +166,135 @@ class Combat(unittest.TestCase):
         self.assertFalse(b["alive"])
         self.assertEqual((a["wallet"],a["xp"]),receipt)
 
-    def test_m1_splash_requires_impact_and_clear_line(self):
-        self.play()
-        a,b=self.a,self.b
+    def m1_lane(self,key="wick",level=2):
         x,y=harbor.CENTER
-        first,other=self.sim.units[:2]
-        self.sim.units=[first,other]
-        for q,dx in [(a,-100),(b,25),(first,0),(other,50)]:q.update(x=x+dx,y=y)
-        hp=other["hp"]
-        self.sim.hit(a,first,1,"a",0)
-        self.assertEqual(other["hp"],hp)
-        heroes.award(self.room,a,heroes.CAMPAIGN["levels"][5])
-        self.assertTrue(combat.train(a,"a",1))
-        with patch.object(server,"clear_shot",return_value=False):
-            self.sim.hit(a,first,9,"a",0)
-            self.assertEqual(other["hp"],hp)
-        self.sim.hit(a,first,9,"a",0)
-        self.assertLess(other["hp"],hp)
-        self.assertEqual(b["hp"],heroes.cap(b))
+        p=self.a
+        p["look"]=key
+        heroes.reset(p)
+        self.port.move(p,(x-220,y))
+        heroes.award(self.room,p,heroes.CAMPAIGN["levels"][level-1])
+        # A player and a bot stand closer than the next monster, directly
+        # on the second leg. The third monster is also within bounce range.
+        self.port.move(self.b,(x,y-60))
+        self.port.move(self.d,(x,y-115))
+        self.sim.units=self.sim.units[:4]
+        for u,(dx,dy) in zip(self.sim.units,[(0,0),(0,-170),(200,0),(200,-170)]):
+            u.update(x=x+dx,y=y+dy,hp=u["cap"])
+        return self.sim.units
+
+    def fire_once(self,slot="a"):
+        # Freeze NPC decisions but exercise the real burst and projectile ticks.
+        with patch.object(self.sim,"npcs"),patch.object(self.sim,"emit",wraps=self.sim.emit) as events:
+            self.sim.cast(self.a,slot,0,220)
+            for _ in range(40):
+                self.now+=.025
+                self.sim.tick(.025,self.now)
+            return [e.kwargs for e in events.call_args_list if e.args[0]=="fork"]
+
+    def test_m1_bounces_once_per_round_from_level_two(self):
+        self.play()
+        for key in ("wick","king","ember","rogue"):
+            for level in (1,2,15):
+                with self.subTest(key=key,level=level):
+                    pack=self.m1_lane(key,level)
+                    if level==15:
+                        for rank in (1,2,3):self.assertTrue(combat.train(self.a,"a",rank))
+                    forks=self.fire_once()
+                    count=1 if key=="rogue" else 3
+                    self.assertEqual(len(forks),count if level>=2 else 0)
+                    damage=[u["cap"]-u["hp"] for u in pack]
+                    self.assertGreater(damage[0],0)
+                    if key!="rogue":self.assertEqual(damage[0],9)
+                    self.assertEqual(damage[1:],[damage[0] if level>=2 else 0,0,0])
+                    for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
+
+    def test_bounce_chooses_nearest_live_visible_crew_and_respects_range(self):
+        self.play()
+        first,near,far,last=self.m1_lane()
+        clear=server.clear_shot
+        def cover(room,start,end):
+            if start==heroes.pos(first) and end==heroes.pos(near):return False
+            return clear(room,start,end)
+        with patch.object(server,"clear_shot",cover):
+            self.assertEqual(len(self.fire_once()),3)
+        self.assertEqual([u["cap"]-u["hp"] for u in (near,far,last)],[0,9,0])
+        near.update(hp=0)
+        far["x"]=last["x"]=first["x"]+combat.FARM["bounceReach"]+1
+        self.assertFalse(self.fire_once())
+
+    def test_bounce_on_kill_but_never_from_player_or_wick_m2(self):
+        self.play()
+        first,near,far,last=self.m1_lane()
+        first["hp"]=1
+        self.assertEqual(len(self.fire_once()),1)
+        self.assertEqual(near["hp"],near["cap"]-3)
+        first,near,far,last=self.m1_lane()
+        self.assertFalse(self.fire_once("s"))
+        self.assertEqual(first["hp"],first["cap"]-25)
+        self.port.move(self.b,heroes.pos(first))
+        first["y"]-=100
+        self.assertFalse(self.fire_once())
+        self.assertEqual(self.b["hp"],heroes.cap(self.b)-9)
+        self.assertEqual(near["hp"],near["cap"])
+
+    def test_tempest_gale_lifts_and_stuns_pirate_without_damage(self):
+        self.play()
+        p,v=self.a,self.b
+        x,y=harbor.CENTER
+        self.sim.units=[]
+        self.port.move(p,(x-220,y))
+        self.port.move(v,(x,y))
+        heroes.award(self.room,p,heroes.CAMPAIGN["levels"][1])
+        self.sim.cast(p,"q",0)
+        for _ in range(10):
+            self.now+=.05
+            self.sim.tick(.05,self.now)
+            if v.get("air"):break
+        self.assertEqual(v["hp"],heroes.cap(v))
+        self.assertAlmostEqual(v["air"],self.now+.95)
+        self.assertEqual(v["stun_end"],v["air"])
+        self.assertGreater(heroes.public(v,self.now)["buff"][1],0)
+        self.sim.cast(v,"s",0)
+        self.assertNotIn("s",v["cd"])
+        self.sim.now=v["air"]+.01
+        self.sim.cast(v,"s",0)
+        self.assertIn("s",v["cd"])
+
+    def test_tempest_m2_hits_up_to_three_distinct_monsters_from_level_one(self):
+        self.play()
+        for level in (1,2,15):
+            pack=self.m1_lane("jarl",level)
+            for u in pack:u.update(hp=120,cap=120)
+            self.assertFalse(self.fire_once())
+            self.assertNotIn("a",self.a["cd"])
+            self.assertEqual(len(self.fire_once("s")),2)
+            self.assertEqual([u["hp"] for u in pack],[70,70,120,70])
+            for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
+        first,near,far,last=self.m1_lane("jarl",1)
+        first.update(hp=150,cap=150)
+        far["hp"]=last["hp"]=0
+        self.assertEqual(len(self.fire_once("s")),1)
+        self.assertEqual(first["hp"],100)
+
+    def test_tempest_m2_does_not_chain_from_pvp(self):
+        self.play()
+        first,near,far,last=self.m1_lane("jarl",1)
+        self.port.move(self.b,(first["x"]-100,first["y"]))
+        self.assertFalse(self.fire_once("s"))
+        self.assertEqual(self.b["hp"],heroes.cap(self.b)-50)
+        self.assertTrue(all(u["hp"]==u["cap"] for u in self.sim.units))
+
+    def test_bloodfang_keeps_cleave_without_bounce(self):
+        self.play()
+        first,near,far,last=self.m1_lane("rift")
+        x,y=heroes.pos(self.a)
+        # 24-unit NPC bodies. First is beyond the old reach, near is at 80°.
+        first.update(x=x+180,y=y)
+        near.update(x=x+28,y=y-157)
+        far.update(x=x+195,y=y)
+        last.update(x=x-60,y=y-130)
+        self.assertFalse(self.fire_once())
+        self.assertEqual([u["cap"]-u["hp"] for u in (first,near,far,last)],[3,3,0,0])
 
     def test_full_rotation_against_idle_hero(self):
         from tools.combat_lab import run
@@ -212,7 +327,7 @@ class Combat(unittest.TestCase):
                         sim.tick(.05,self.now)
                     maximum=heroes.cap(v)
                     self.assertEqual(maximum,118)
-                    self.assertEqual(maximum-v["hp"],30 if key=="rogue" else 25)
+                    self.assertEqual(maximum-v["hp"],{"rogue":30,"jarl":50}.get(key,25))
                     self.assertEqual(heroes.public(p,self.now)["sniper"],1.5)
 
     def test_m2_rank_and_defenses_under_pressure(self):
@@ -234,7 +349,7 @@ class Combat(unittest.TestCase):
         for key in ("rift","jarl","king","wick","ember"):
             a,b=self.a,self.b
             a.update(look=key,level=15)
-            for slot,amount in [("a",3),("s",25),("q",0 if key=="jarl" else 25)]:
+            for slot,amount in [("a",0 if key=="jarl" else 3),("s",50 if key=="jarl" else 25),("q",0 if key=="jarl" else 25)]:
                 self.assertEqual(combat.spec(a,slot)[0],amount)
                 self.assertEqual(combat.monster_hit(a,{"tier":"boss"},amount,slot,.8),amount)
                 for i in range(6):
@@ -348,7 +463,18 @@ class Combat(unittest.TestCase):
         self.assertEqual((a["wallet"],b["wallet"],b["objective"]),(450,0,250))
         self.assertFalse(self.port.loot)
 
-    def test_perfect_dodge_preserves_full_ten_second_cooldown(self):
+    def test_all_pirates_share_dash_reach_and_cooldown(self):
+        self.play()
+        p=self.a
+        for key in server.LOOKS:
+            p.update(look=key,dodge=False)
+            heroes.reset(p)
+            self.sim.cast(p,"dash",0)
+            self.assertAlmostEqual((p["dash_end"]-self.now)*server.BOT["dodge"],289.34)
+            self.assertEqual(heroes.public(p,self.now)["dash"],[4])
+            self.assertEqual(heroes.public(p,self.now)["dashMax"],4)
+
+    def test_perfect_dodge_preserves_full_four_second_cooldown(self):
         self.play()
         sim,p,v=self.sim,self.a,self.b
         x,y=harbor.CENTER
@@ -363,7 +489,7 @@ class Combat(unittest.TestCase):
             sim.advance(shot,.14)
             if angle:self.assertEqual(v["dashes"][0],end)
         self.assertEqual(v["hp"],hp)
-        self.assertEqual(v["dashes"][0],self.now+10)
+        self.assertEqual(v["dashes"][0],self.now+4)
 
     def test_bot_reacts_to_visible_aim_with_real_dodge(self):
         self.play()

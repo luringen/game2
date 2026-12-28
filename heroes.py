@@ -44,8 +44,8 @@ SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
 RIFT={s:combat.stats("rift",s) for s in combat.GATES}
 RIFT["move"]=(0,arcana.skill("rift","move")[2],630)
 RIFT_DELAY = {"move":.27,"q":.35,"e":.5,"r":.65}
-HAMMER_SWINGS = combat.RULES["hammerSwings"]  # (start offset, time to contact)
-HAMMER_DURATION = sum(HAMMER_SWINGS[-1])
+HAMMER_CONTACT = combat.RULES["hammerContact"]
+HAMMER_HALF_ANGLE = pi*combat.RULES["hammerArc"]/360
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -97,6 +97,7 @@ def clear_darkness(p):
     p.pop("pistol_at",None)
     p.pop("primary_burst",None)
     p.pop("rift_ink",None)
+    p.pop("hammer_step",None)
     p.update(blood_end=0,blood_hits=0,shade_end=0)
 
 def reset(p, practice=False):
@@ -138,7 +139,7 @@ BREATH_HALF_ANGLE, BREATH_HEIGHT = 50*pi/180, 42
 SCATTER_RANGE, SCATTER_HALF_ANGLE, SCATTER_RADIUS = combat.stats("wick","q")[2], 27*pi/180, SHOTS["scatter"][1]
 DISORIENT_DURATION, STAGGER_STEP = CC["breath"], .4
 BASIC_SPEED = SHOTS["burst"][0]
-BURST_PIRATES = frozenset(("king","jarl","wick","ember"))
+BURST_PIRATES = frozenset(("king","wick","ember"))
 PRIMARY_BURST = (0, .075, .15)
 THUNDER_RADIUS = 128
 HOMING=frozenset(combat.RULES["homing"])
@@ -151,10 +152,7 @@ STEP_WINDOW, STEP_LOCK, DIVE_LEG = 2, .5, .2
 def spec(p,slot):
     key=p["look"]
     if key in combat.KITS and slot in combat.GATES:
-        power,cd,reach=combat.spec(p,slot)
-        if key=="jarl" and slot=="a" and p.get("tempest_form",TEMPEST_WHITE)!=TEMPEST_WHITE:
-            cd=round(cd+combat.RULES["tempestDelay"],2)
-        return power,cd,reach
+        return combat.spec(p,slot)
     if key=="rogue" and slot=="move":return rogue.KIT[slot]
     if key=="king" and slot=="move":return 0,arcana.skill(key,slot)[2],720
     if p["look"]=="corsair":
@@ -213,7 +211,8 @@ def movement(p,now):
     slow=slow_factor(p,now)*combat.PROFILES.get(p["look"],{}).get("speed",1)
     if p.get("harbor"):
         if now<p.get("quick_until",0):slow*=p["quick_speed"]
-    if p.get("flight_end",0)>now or active(p,"ember",now):return TEMPO["flight"]*slow
+    if p.get("flight_end",0)>now:return TEMPO["stormflight"]*slow
+    if active(p,"ember",now):return TEMPO["flight"]*slow
     if p.get("tempest_form")==TEMPEST_GOLD:return TEMPO["gold"]*slow
     boost=2.35 if active(p,"jet",now) else 1.55 if active(p,"astra",now) else 1
     return boost*slow
@@ -248,7 +247,7 @@ def public(p,now):
     dash=[left(t) for t in p["dashes"] if t>now]
     m1_max=spec(p,"a")[1]
     if p["look"]=="rift":
-        m1_max+=HAMMER_DURATION
+        if "hammer_step" in p:m1_max=max(m1_max,HAMMER_CONTACT[p["hammer_step"]])
         darkness=dict(blood=left(p["blood_end"]),bloodHits=p["blood_hits"])
         if (ink:=p.get("rift_ink")) and now<ink[1]+9:
             # Recover the ramp on a late join, even if the last swing missed.
@@ -405,7 +404,6 @@ class Arena:
         if not damage and (slot in ("rift_e","blackVortex") or
                 (slot=="magic" and p.get("look")=="jarl") or
                 (slot=="e" and p.get("look") in ("wick","king"))):return True
-        base_damage=damage
         hp_before=v["hp"]
         hero=p.get("look")
         if (hero in combat.PROFILES and not p.get("npc") and (not v.get("npc") or v.get("training_bot"))
@@ -465,41 +463,49 @@ class Arena:
                           hp=v["hp"],cap=v["cap"])
             self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],
                       n=hp_before-v["hp"],lethal=not v["hp"],**info)
-        if (self.port and p.get("learning") and v.get("npc") and slot in ("a","shadebolt")
-                and hero in (*BURST_PIRATES,"rogue") and rank(p,"a")>1):
-            self.splash(p,v,a,base_damage)
         return True
 
-    def splash(self,p,first,a,damage):
-        # Only a successful aimed M1 may trigger PvE splash. No player
-        # targeting, recursion, auto-aim or secondary damage through cover.
-        tier=rank(p,"a")-1
-        key=p["look"]
-        _,reach,limit=FARM[key]
-        hits=[]
-        for u in self.units:
-            if u is first or u["hp"]<=0:continue
-            dx,dy=u["x"]-first["x"],u["y"]-first["y"]
-            if abs(dx)>reach or abs(dy)>reach or hypot(dx,dy)>reach:continue
-            if key=="rogue" and (dx*cos(a)+dy*sin(a)<=0 or abs(dx*sin(a)-dy*cos(a))>32):continue
-            if not self.api.clear_shot(self.room,pos(first),pos(u)) or self.magic.crossed(pos(first),pos(u),0):continue
-            hits.append(u)
-        scale=FARM["splash"][tier]
-        if key=="rogue":scale+=.26
-        for u in sorted(hits,key=lambda v:dist(pos(v),pos(first)))[:min(limit,tier)]:
-            if self.hit(p,u,round(damage*scale),"cleave",a):
-                self.emit("fork",id=p["id"],x=first["x"],y=first["y"],tx=u["x"],ty=u["y"])
+    def bounce_pve(self,b,first):
+        # Keep the shot's damage and owner. Never revisit a previous target.
+        b["hits"].add(first["id"])
+        b["bounces"]-=1
+        origin=pos(first)
+        nearest=None
+        reach=FARM["bounceReach"]
+        for v in self.units:
+            if v["id"] in b["hits"] or v["hp"]<=0 or v.get("npc") not in CAMPAIGN["roles"]:continue
+            if abs(v["x"]-first["x"])>reach or abs(v["y"]-first["y"])>reach:continue
+            gap=dist(origin,pos(v))
+            if gap>reach or v.get("hidden",0)>self.now:continue
+            if not self.api.clear_shot(self.room,origin,pos(v)) or self.magic.crossed(origin,pos(v),5):continue
+            nearest,reach=v,gap
+        if nearest is None:return False
+        # A fresh visual ID prevents muzzle interpolation back to the shooter.
+        self.seq+=1
+        b.update(id=self.seq,x=first["x"],y=first["y"],a=arcana.angle(origin,pos(nearest)),
+                 left=reach,flight=reach/b["speed"],guided=(nearest,nearest.get("life")))
+        self.emit("fork",id=b["p"]["id"],x=b["x"],y=b["y"],tx=nearest["x"],ty=nearest["y"],
+                  shot=b["id"],duration=max(0,reach-hitboxes.NPC_RADIUS-b["r"])/b["speed"])
+        return True
 
     def melee_reach(self,p,v,radius):
         if self.port and v.get("npc") and p.get("learning"):
-            return radius+FARM[p["look"]][1]*(rank(p,"a")-1)
+            return radius+FARM["hammerReach"]*(rank(p,"a")-1)
         return radius
 
     def projectile(self,p,a,slot,damage,length,speed,radius):
         self.seq+=1
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
                                left=length,speed=speed,r=radius,hits=set(),back=False))
-        return self.shots[-1]
+        shot=self.shots[-1]
+        # Check character level at launch. A kill that unlocks level 2
+        # cannot retroactively add a bounce to a level 1 bullet.
+        if self.port and self.port.phase=="islands" and p.get("learning"):
+            if slot=="r" and p["look"]=="jarl":
+                shot["bounces"]=FARM["tempestTargets"]-1
+            elif slot in ("a","shadebolt") and p["look"]!="rift" and p["level"]>=FARM["bounceLevel"]:
+                shot["bounces"]=1
+        return shot
 
     def clear_attacks(self,p):
         clear_darkness(p)
@@ -523,7 +529,7 @@ class Arena:
             for name in ("scorched","soul_push","hook_combo","exit_slow","wick_hook"):v.pop(name,None)
             v.pop("repelled",None)
         for p in self.room["players"].values():
-            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook"):
+            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","hammer_step","disorient","pull","step_end","wick_hook"):
                 p.pop(name,None)
             rogue.clear(p)
             p.pop("repelled",None)
@@ -628,7 +634,9 @@ class Arena:
         if not in_shadowform(p,self.now):del p["salvo"]
 
     def heavy_shot(self,p,a,origin,damage,length):
-        shot=self.projectile(p,a,"r",damage,length,VOID[0],SHOTS["tempest"][1] if p["look"]=="jarl" else VOID[2])
+        wave=p["look"]=="rift"
+        radius=SHOTS["shockwaveRadius"] if wave else SHOTS["tempest"][1] if p["look"]=="jarl" else VOID[2]
+        shot=self.projectile(p,a,"shockwave" if wave else "r",damage,length,VOID[0],radius)
         shot.update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
         return shot
 
@@ -674,7 +682,6 @@ class Arena:
             or channeling(p,now) or max(p["wall_end"],p.get("root",0),p.get("stun_end",0))>now):
             del p["primary_burst"]
             return
-        if key=="rift":return self.hammer_burst(p,burst)
         damage,_,length=spec(p,"a")
         while now+1e-8>=burst["start"]+PRIMARY_BURST[burst["fired"]]:
             if "guided" in burst:
@@ -1009,35 +1016,26 @@ class Arena:
             self.hit(p,v,spec(p,"r")[0],"beam",a)
 
     def cancel_hammer(self,p):
-        p.pop("primary_burst",None)
+        p.pop("hammer_step",None)
         self.zones[:]=[z for z in self.zones if z["p"] is not p or z["slot"]!="rift_a"]
-
-    def hammer_burst(self,p,burst):
-        while burst["fired"]<len(HAMMER_SWINGS):
-            swing=burst["fired"]
-            offset,delay=HAMMER_SWINGS[swing]
-            at=burst["start"]+offset
-            if self.now+1e-8<at:return
-            x,y=pos(p)
-            a=burst["aim"]
-            self.zones.append(dict(p=p,slot="rift_a",x=x,y=y,r=burst["reach"],end=at+delay,
-                                   a=a,damage=burst["damage"],duration=delay,swing=swing))
-            self.emit("riftCast",id=p["id"],look="rift",slot="a",a=a,x=x,y=y,swing=swing,duration=delay)
-            start,last=p.get("rift_ink",(at,at))
-            if at>last+7:start=at-max(0,last+9-at)
-            p["rift_ink"]=(start,at)
-            burst["fired"]+=1
-        del p["primary_burst"]
 
     def rift_cast(self,p,slot,a,d):
         damage,_,reach=spec(p,slot)
         x,y=pos(p)
         if slot=="a":
-            p["cd"]["a"]+=HAMMER_DURATION
-            p["primary_burst"]=dict(start=self.now,aim=a,fired=0,damage=damage,reach=reach)
-            return self.primary_burst(p)
+            # A held input requests each swing separately. Only the animation cycles.
+            start,last=p.get("rift_ink",(self.now,self.now))
+            swing=(p.get("hammer_step",-1)+1)%len(HAMMER_CONTACT) if self.now-last<.65 else 0
+            delay=HAMMER_CONTACT[swing]
+            p["cd"]["a"]=max(p["cd"]["a"],self.now+delay)
+            if self.now>last+7:start=self.now-max(0,last+9-self.now)
+            p.update(a=a,hammer_step=swing,rift_ink=(start,self.now))
+            self.zones.append(dict(p=p,slot="rift_a",x=x,y=y,r=reach,end=self.now+delay,
+                                   a=a,damage=damage,duration=delay,swing=swing))
+            self.emit("riftCast",id=p["id"],look="rift",slot="a",a=a,x=x,y=y,swing=swing,duration=delay)
+            return
         if slot=="s":
-            self.projectile(p,a,"shockwave",damage,reach,*SHOTS["shockwave"])
+            self.heavy_shot(p,a,(x,y),damage,reach)
         else:
             delay=RIFT_DELAY[slot]
             travel=slot in ("e","move")
@@ -1104,13 +1102,14 @@ class Arena:
             z["x"],z["y"]=pos(p)
         if self.now+1e-8<z["end"]:return True
         x,y=pos(z)
-        if slot!="a":self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
+        if slot=="a":z["a"]=p["a"]
+        else:self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
         contacts=[]
         for v in list(self.targets(p)):
             distance=dist((x,y),pos(v))
             if slot=="a":
-                if distance>z["r"]+210 or not hitboxes.in_swing(v,self.now,(x,y),z["a"],self.melee_reach(p,v,z["r"])):continue
+                if distance>z["r"]+210 or not hitboxes.in_swing(v,self.now,(x,y),z["a"],self.melee_reach(p,v,z["r"]),HAMMER_HALF_ANGLE):continue
             elif distance>z["r"]:continue
             if not self.api.clear_shot(self.room,(x,y),pos(v)) or self.magic.crossed((x,y),pos(v),0):continue
             angle=atan2(v["y"]-y,v["x"]-x)
@@ -1202,7 +1201,7 @@ class Arena:
                     or not any(v is target for v in candidates)):return False
             candidates=(target,)
             gap=dist(pos(b),pos(target))
-            if gap>spec(p,"a")[2]+200:return False  # A portal crossing breaks the lock.
+            if gap>(FARM["bounceReach"] if b["hits"] else spec(p,"a")[2])+200:return False  # A portal crossing breaks the lock.
             a=b["a"]=arcana.angle(pos(b),pos(target))
             b["speed"]=max(b["speed"],gap/max(dt,b["flight"],.001))
             b["left"]=gap
@@ -1307,6 +1306,8 @@ class Arena:
                     self.api.arc_jump(self.room,p,v,self.now,self)
                 if landed and b["slot"]=="r":
                     self.emit("void",id=p["id"],x=x,y=y)
+                if landed and b.get("bounces") and v.get("npc") in CAMPAIGN["roles"]:
+                    return self.bounce_pve(b,v)
                 if landed and b["slot"]=="e" and v["hp"] and combat.control(v,self.now,CC["reel"]+CC["hook"]):
                     v.update(caught=(p,self.now,0),hook_combo=(p["id"],self.now+2))
                     arcana.stop(v,self.now+CC["reel"]+CC["hook"])

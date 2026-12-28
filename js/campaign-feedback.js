@@ -195,11 +195,20 @@ function recovery(c,g,f){
   c.save();
   c.globalCompositeOperation="lighter";
   for(const a of g.farmArcs||[]){
-    const u=(g.time-a.at)/.17;
-    if(u<0||u>=1||g.port?.revision!==a.revision)continue;
-    c.globalAlpha=(1-u)*.74;c.lineWidth=4-3*u;c.strokeStyle=a.color;
+    // Trace the redirected round behind its live position. Short hops can
+    // finish between snapshots, so animate their trail from the impact event.
+    const age=g.time-a.at,travel=Math.max(.065,a.duration??.17);
+    if(age<0||age>=travel+.1||g.port?.revision!==a.revision)continue;
+    const shot=g.battle?.shots?.find(s=>s[0]===a.shot);
+    const t=clamp(age/travel),fade=1-clamp((age-travel)/.1);
+    const x=shot?.[4]??mix(a.x,a.tx,t),y=shot?.[5]??mix(a.y,a.ty,t);
+    c.globalAlpha=.68*fade;c.strokeStyle=a.color;c.lineWidth=2.6*fade;
     c.beginPath();c.moveTo(a.x,a.y-18);
-    c.quadraticCurveTo((a.x+a.tx)/2,(a.y+a.ty)/2-52,a.tx,a.ty-17);c.stroke();
+    c.quadraticCurveTo((a.x+x)/2,(a.y+y)/2-18-22*t,x,y-18);c.stroke();
+    if(age<.12){
+      c.globalAlpha=1-age/.12;
+      c.beginPath();c.arc(a.x,a.y-18,5+age*107,0,Math.PI*2);c.stroke();
+    }
   }
   const v=f?.vitality;
   if(!v||g.port?.revision!==v.revision||!f.hp||g.time-v.at>1){c.restore();return}

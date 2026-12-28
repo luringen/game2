@@ -47,11 +47,12 @@ export function training(game){
     if(panel.hidden)return;
     panel.querySelector("strong").textContent=practice?"Practice Range":f.look.name+"  ·  "+s.points+" available";
     panel.querySelector("footer").textContent=practice?"Free ranks  ·  Cooldowns shown for matches":
-      f.level<=combat.gates.r[0]?"Auto unlocks  ·  Q 2  ·  E 3  ·  Shift 4  ·  R 5":"1–5 to invest  ·  Choices last this raid";
+      f.level<=combat.gates.r[0]?"Auto unlocks  ·  Q 2  ·  E 3  ·  Shift 4  ·  R 5":`1–${combat.profiles[key].primary===false?4:5} to invest  ·  Choices last this raid`;
     const moves=abilities({player:f,port:game.port,time:game.time,calm:true,lounge:practice});
     list.replaceChildren();
     for(const [i,slot] of slots.entries()){
       const a=moves[i],rank=s.ranks[slot],gates=combat.gates[slot],gate=gates[rank];
+      if(a.unbound)continue;
       const row=document.createElement("div");
       row.innerHTML=`<canvas width="80" height="80"></canvas><div><b></b><small></small><em></em></div><button>−</button><button>+</button>`;
       row.title=a.desc;
@@ -65,7 +66,7 @@ export function training(game){
       plus.onclick=()=>spend(i,1);
       const pen=row.querySelector("canvas").getContext("2d");
       skillArt(pen,a,i-1,40,40,key,kits[key].color);
-      row.querySelector("b").textContent=(i+1)+"  "+a.key+" · "+a.name+"   "+rank+"/"+gates.length;
+      row.querySelector("b").textContent=(list.childElementCount+1)+"  "+a.key+" · "+a.name+"   "+rank+"/"+gates.length;
       const stats=n=>values(key,slot,n,f.level,s).text;
       row.querySelector("small").textContent=rank?stats(rank):"Locked";
       row.querySelector("em").textContent=gate==null?"Max rank":

@@ -284,7 +284,7 @@ class Magic:
                 b["hits"].add(v["id"])
                 if not self.strike(p,v,b["damage"],a):continue
                 if k=="gale" and combat.control(v,self.now,combat.CC["gale"]):
-                    stop(v,self.now+combat.CC["gale"])
+                    stop(v,self.now+combat.CC["gale"],combat.CC["gale"])
                 if k=="venom":v["brine"]=self.now+2
                 if k=="pulse":self.displace(v,b["direction"],205)
                 if k=="tide":self.bind(p,[v],b["link"])
