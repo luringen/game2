@@ -209,7 +209,7 @@ assert.equal(player.trialDepth,0);
 
 // Audio follows the match phase, including delayed snapshots and reconnects.
 const {loadVoices,riftSound}=await import("../js/rift-audio.js");
-const cues=[],verdicts=[],tracks=[];
+const cues=[],verdicts=[],tracks=[],thunder=[];
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
 sfx.ctx={
@@ -217,6 +217,7 @@ sfx.ctx={
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
     start(when,offset,length){
+      if(this.buffer==="sfx/rift-events.wav"&&offset===7.56)thunder.push({length,src:this});
       if(this.buffer==="sfx/rift-battle.mp3")tracks.push({when,offset,src:this});
       if(this.buffer.startsWith("sfx/rift-descent.mp3"))cues.push({offset,length,src:this});
       if(this.buffer.startsWith("sfx/rift-verdict.mp3"))verdicts.push({offset,length,src:this});
@@ -230,8 +231,11 @@ sfx.music.pause=()=>{};
 await loadVoices();
 globalThis.fetch=oldFetch;
 const rise={phase:"lift",left:campaign.rift.lift-.2},impact={phase:"slam",left:campaign.rift.slam-.2};
-const sink={phase:"extract",left:2},emerge={phase:"muster",left:campaign.rift.muster},hush={phase:"hush",left:1.2};
-riftSound(null,rise);
+const sink={phase:"extract",left:2},emerge={phase:"muster",left:campaign.rift.muster},hush={phase:"hush",left:campaign.rift.hush};
+const dusk={phase:"dusk",left:campaign.rift.dusk};
+riftSound(null,dusk);
+riftSound(dusk,rise);
+assert.ok(thunder[0].length>5.9&&!thunder[0].src.stopped);
 riftSound(rise,impact);
 riftSound(impact,impact);
 riftSound(impact,sink);
@@ -239,12 +243,12 @@ riftSound(sink,emerge);
 assert.equal(tracks.length,0);
 riftSound(emerge,hush);
 assert.equal(tracks.length,1);
-assert.ok(Math.abs(tracks[0].when-(hush.left-.45))<1e-6);
+assert.ok(Math.abs(tracks[0].when-(hush.left-1.5))<1e-6);
 assert.equal(tracks[0].offset,.4);
 assert.equal(sfx.musicMuted,false);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
-assert.ok(Math.abs(cues[0].offset+cues[0].length-22.88)<1e-6);
+assert.ok(Math.abs(cues[0].offset+cues[0].length-23.08)<1e-6);
 assert.ok(!cues[0].src.stopped);
 riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
@@ -279,10 +283,10 @@ assert.equal(cues.length,3);
 riftSound(ritual,null);
 
 // Reconnect halfway between the ground impact and the start of Domi Reversi.
-const grounded={phase:"slam",left:campaign.rift.slam-1.5};
+const grounded={phase:"slam",left:campaign.rift.slam-1.25};
 riftSound(null,grounded);
 assert.equal(cues.length,4);
-assert.ok(Math.abs(cues[3].offset-9.27)<1e-6);
+assert.ok(Math.abs(cues[3].offset-9.72)<1e-6);
 riftSound(grounded,sink);
 assert.equal(cues.length,4);
 riftSound(sink,null);
@@ -291,7 +295,7 @@ riftSound(sink,null);
 const battle={phase:"battle",left:55},last={phase:"last",left:30},sudden={phase:"sudden",left:12};
 riftSound(null,battle);
 const track=tracks.at(-1),trackCount=tracks.length;
-assert.ok(Math.abs(track.offset-(.4+.45+2.4+.55+5))<1e-6);
+assert.ok(Math.abs(track.offset-(.4+1.5+2.4+.55+5))<1e-6);
 sfx.toggleMusic();
 assert.equal(sfx.trialMusic.volume.gain.value,0);
 sfx.setMusicVolume(.25);

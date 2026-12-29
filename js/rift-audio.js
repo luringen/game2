@@ -9,7 +9,7 @@ export function loadVoices(standalone=false){
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=7":key==="verdict"||key==="battle"?".mp3":".wav";
+    const extension=key==="descent"?".mp3?v=8":key==="verdict"||key==="battle"?".mp3":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
@@ -31,9 +31,8 @@ function play(name,a,b,gain=1,rate=1){
 }
 
 // One recording keeps the fall, impact and speech sample-locked even if a
-// snapshot is late. From liftoff: speech 1.65–7.31, impact 7.77, Domi 10.77,
-// bell and extraction 13.84. Don't trigger a second impact on the slam packet.
-// The final second leaves room for the music pickup before the verdict.
+// snapshot is late. From liftoff: speech 2.35–8.01, impact 8.47, Domi 10.97,
+// bell and extraction 14.04. Don't trigger a second impact on the slam packet.
 // Seek once, including on a mid-transition reconnect.
 const cueEnds=new Map();
 let cueLength=0;
@@ -53,20 +52,22 @@ function syncDescent(p){
 }
 // Standalone skips hush and goes straight from muster into the verdict.
 // Both paths use one continuous recording through the last possible fight.
-const lead=.45,scoreEnds=new Map();
-let scoreLength=lead;
+const scoreEnds=new Map();
+let scoreLength=0;
 for(const phase of ["ritual","scatter","battle","last","sudden"]){
   scoreLength+=campaign.rift[phase];
   scoreEnds.set(phase,scoreLength);
 }
 function syncTrialMusic(p){
   const before=p?.phase==="hush"||p?.phase==="muster"&&p.standalone;
-  const end=before?lead:scoreEnds.get(p?.phase);
+  const end=before?0:scoreEnds.get(p?.phase);
   if(end==null){
     sfx.stopTrialMusic();
     return;
   }
-  sfx.startTrialMusic(clips.get("battle"),end-p.left,scoreEnds.get("ritual"));
+  // Start under the fading rumble. Standalone has only its short muster.
+  const lead=p.standalone?campaign.rift.standaloneMuster:1.5;
+  sfx.startTrialMusic(clips.get("battle"),lead+end-p.left,lead+scoreEnds.get("ritual"));
 }
 export function riftSound(prev,p){
   syncTrialMusic(p);
@@ -96,7 +97,7 @@ export function riftSound(prev,p){
   switch(p.phase){
     case "gate":voice(0,11,.85);break;
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
-    case "dusk":fx(7.56,8.56,1);sfx.brush(p.left,190,1150,.14);break;
+    case "dusk":fx(7.56,13.55,1);sfx.brush(p.left,190,1150,.14);break;
     case "lift":fx(13.85,15.2,.32);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{

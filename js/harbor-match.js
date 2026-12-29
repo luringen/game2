@@ -398,13 +398,12 @@ function apparitionArt(art){
 
 function omen(c,g,view,halfW,halfH,k){
   if(!g.riftLord?.naturalWidth)return;
-  // Keep the ground still for three seconds after impact. The eyes follow
-  // "Domi" and "Reversi" and fade before the extraction bell.
-  const age=k*g.port.duration-3;
+  // The final 3.07 seconds of slam contain "Domi Reversi" up to the bell.
+  const speech=3.07,age=speech-(1-k)*g.port.duration;
   if(age<0)return;
   const voice=ease(age/.18)*ease((.83-age)/.43)+ease((age-.96)/.28)*ease((2.43-age)/.58);
   const opacity=ease(age/.39)*ease((2.93-age)/.83);
-  const size=Math.min(halfW*1.14,halfH*1.95)*(g.calm?1:.91+.14*age/(g.port.duration-3));
+  const size=Math.min(halfW*1.14,halfH*1.95)*(g.calm?1:.91+.14*age/speech);
   c.save();c.translate(view.camX,view.camY-halfH*.84);
   c.scale(size/512,size/512);
   c.globalAlpha=opacity*(g.calm?.21:.27+.13*voice);
