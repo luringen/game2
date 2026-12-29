@@ -77,14 +77,20 @@ heard.length=0;
 {
   const pulse=sfx.pulse;
   sfx.pulse=(...args)=>heard.push(["pulse",...args]);
+  const shots={king:"dreadbeard-shot",siren:"siren-tide-lance",shadowgem:"shadowgem-arrow",amora:"amora-kiss"};
   for(const look of Object.keys(kits)){
     const f={id:5,isPlayer:true,look:{key:look}};
     const kind=look==="rift"?"riftCast":"cast";
     const match={...g,fighters:[f]};
     heroEvent(match,{id:5,kind,look,slot:"a",n:1,a:0,duration:kind==="riftCast"?.15:undefined});
-    const expected=look==="ember"?["fireball",undefined]:look==="rift"?["playEffect","swing-1"]:["pulse",kits.wick.hz,.09,.11];
+    const expected=shots[look]?["playEffect",shots[look]]:look==="ember"?["fireball",undefined]:look==="rift"?["playEffect","swing-1"]:["pulse",kits.wick.hz,.09,.11];
     assert.deepEqual(heard,[expected],look);
     heard.length=0;
+    if(shots[look]){
+      heroEvent(match,{id:5,kind,look,slot:"r",n:1,a:0});
+      assert.deepEqual(heard,[expected],look+" shared mouse shot");
+      heard.length=0;
+    }
   }
   sfx.pulse=pulse;
 }
@@ -229,7 +235,7 @@ player.launches=[];
 heroEvent(g,{id:player.id,kind:"cast",look:"king",slot:"a",a:0,firstShot:85});
 assert.equal(player.lastPistol,g.time);
 assert.deepEqual(player.launches.map(m=>m.id),[85]);
-assert.deepEqual(heard,[["pulse",kits.wick.hz]]);
+assert.deepEqual(heard,[["playEffect","dreadbeard-shot"]]);
 heard.length=0;
 remote.look={key:"king"};
 for(const f of [remote,player]){

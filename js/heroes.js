@@ -60,8 +60,14 @@ export const gates=[[1],[1],[1]],portGates=gates;
 
 // Secondary attacks use the server's "r" cast tag. The ultimate has its own events.
 const ghostCasts={s:"shockwave",q:"upheaval",e:"groundbreaker",r:"shipbreaker"};
+// Both mouse buttons use "r" on the wire. Replays can still send "a".
+const shotClips={king:"dreadbeard-shot",siren:"siren-tide-lance",shadowgem:"shadowgem-arrow",amora:"amora-kiss"};
+function heroShot(look){
+  sfx.playEffect(shotClips[look],.84,{rate:.968+Math.random()*.064});
+}
 function primarySound(f,look){
-  if(look==="ember"){
+  if(shotClips[look])heroShot(look);
+  else if(look==="ember"){
     sfx.fireball(f.fireballAlt);
     f.fireballAlt=!f.fireballAlt;
   }else if(look==="rift"){
@@ -71,7 +77,7 @@ function primarySound(f,look){
 }
 const tempestCasts={r:"thunderpiercer",q:"storm-spiral"};
 function gatherSound(look,offset){
-  if(look==="amora")sfx.brush(Math.max(.04,1-offset),480,2380,.105);
+  if(look==="amora")sfx.playEffect("amora-heartfall",.78,{offset});
   else sfx.playEffect("gather",1,{offset});
 }
 export const beamDuration=2.8,beamLive=2.4;
@@ -112,11 +118,8 @@ export function syncHero(g,f,p,phase,port=g.port){
     else f.beamAt+=.12*(start-f.beamAt);
   }
   if(p.hero.wrath&&!prev?.wrath){
-    if(f.isPlayer&&p.look==="amora"){
-      sfx.brush(.38,325,2160,.13);
-      sfx.thump(880,300,.25,.085);
-      sfx.brush(p.hero.wrath,1250,560,.12);
-    }else if(f.isPlayer)f.stopBeam=sfx.playEffect(p.look==="ember"?"inferna-beam":"storm-beam",1,{
+    const beam=p.look==="amora"?"amora-soulmates":p.look==="ember"?"inferna-beam":"storm-beam";
+    if(f.isPlayer)f.stopBeam=sfx.playEffect(beam,1,{
       offset:Math.max(0,beamDuration-p.hero.wrath),interruptible:true
     });
   }else if(!p.hero.wrath&&prev?.wrath){
@@ -303,7 +306,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 }
 
 // Follow server events, never snapshot restores or predicted inputs.
-function rogueSound(f,m){
+function rogueSound(f,m,now){
   // An older projectile may land in the middle of the next charge.
   if(m.kind==="veilCancel"||m.kind==="veilFire"||(m.kind==="veilHit"&&m.slot==="r")||m.kind==="veilBlink"){
     f.stopVeilCharge?.();
@@ -316,16 +319,20 @@ function rogueSound(f,m){
       }
       break;
     case "veilFire":
-      if(m.echo)sfx.playEffect("rogue-bolt",.28);
-      else if(m.slot==="a")sfx.playEffect("rogue-bolt",.49);
-      else sfx.playEffect("rogue-phantom",.69);
+      // Separate the double from the attack without stacking both transients.
+      if(m.echo)sfx.playEffect("rogue-bolt",.25,{delay:.055,rate:1.13});
+      else if(m.slot==="a")sfx.playEffect("rogue-bolt",.52);
+      else sfx.playEffect("rogue-phantom",.78,{rate:.97+Math.random()*.06});
       break;
     case "veilCopy":sfx.playEffect("rogue-clone",.56);break;
     case "veilBlink":sfx.playEffect(m.slot==="e"?"rogue-swap":"rogue-flash",.6);break;
     case "veilHit":
       if(m.slot==="q")sfx.playEffect("rogue-repulse",m.hit?.72:.45);
       else if(m.slot==="r")sfx.playEffect(m.hit?"rogue-execute":"rogue-flash",m.hit?.83:.4);
-      else sfx.playEffect("rogue-hit",m.slot==="phantom"?.48:.31);
+      else if(now>=(f.nextVeilHitSound??0)){
+        f.nextVeilHitSound=now+.085;
+        sfx.playEffect("rogue-hit",m.slot==="phantom"?.4:.27);
+      }
       break;
   }
 }
@@ -355,7 +362,7 @@ export function heroEvent(g,m){
   if(m.kind==="legend")return beginLegend(g,f,m);
   if(["prime","finish","interrupt","evade"].includes(m.kind))return combatCue(g,f,m);
   if(m.kind?.startsWith("veil")){
-    if(f?.isPlayer)rogueSound(f,m);
+    if(f?.isPlayer)rogueSound(f,m,g.time);
     return veilEvent(g,f,m);
   }
   if(m.kind==="rebirth"){
@@ -429,7 +436,10 @@ export function heroEvent(g,m){
   if(m.kind==="blink"&&f){
     g.spark(m.fromX??f.x,m.fromY??f.y,"#a289ff",12);
     f.x=f.tx=m.x;f.y=f.ty=m.y;f.segment=f.grapple=f.seat=null;f.dodgeT=0;
-    if(f.isPlayer)sfx.brush(.27,1750,80,.23);
+    if(f.isPlayer){
+      if(f.look.key==="shadowgem")sfx.playEffect("shadowgem-blink",.78);
+      else sfx.brush(.27,1750,80,.23);
+    }
     g.spark(m.x,m.y,"#c0afff",18);return;
   }
   if(m.kind==="land"&&f){
@@ -575,17 +585,13 @@ export function heroEvent(g,m){
       if(m.slot==="a"){
         if(m.finisher)sfx.infernoLance();
         else primarySound(f,m.look);
+      }else if(m.slot==="r"&&shotClips[m.look]){
+        heroShot(m.look);
       }else if(m.look==="king"){
         sfx.kingCast("matter");
       }else if(m.look==="amora"){
-        const rush=m.slot==="mobility",gale=m.slot==="q";
-        sfx.brush(rush?.67:gale?.55:.18,rush?470:1980,rush?1800:530,.12);
-        sfx.thump(gale?670:1100,gale?200:536,.17,.065);
-      }else if(m.look==="siren"){
-        sfx.playEffect("siren-s",.69);
-      }else if(m.look==="shadowgem"){
-        sfx.brush(.20,3900,560,.15);
-        sfx.thump(440,88,.085,.12);
+        if(m.slot==="q")sfx.playEffect("amora-spiral",.86);
+        if(m.slot==="mobility")sfx.playEffect("amora-rush",.8);
       }else if(m.look==="jarl"&&m.slot==="mobility"){
         f.stopRush?.();
         f.stopRush=sfx.playEffect("stormflight",1,{interruptible:true});
@@ -640,8 +646,7 @@ export function heroEvent(g,m){
     }
   }else if(m.kind==="thunder"){
     if(f?.isPlayer&&f.look.key==="amora"){
-      sfx.thump(208,64,.28,.19);sfx.brush(.39,2650,610,.135);
-      sfx.thump(1370,735,.17,.035);
+      sfx.playEffect("amora-bloom",.88);
     }else if(f?.isPlayer)sfx.playEffect("thunderfall");
     if(Math.hypot(m.x-g.player.x,m.y-g.player.y)<860){
       g.spark(m.x,m.y,f?.look.key==="amora"?"#ff8dac":"#8afaff",14);

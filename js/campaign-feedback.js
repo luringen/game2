@@ -358,5 +358,9 @@ export function campaignImpact(g,f,m){
   hitNumber(g,m);
   if(m.crit)sfx.feedback("critical");
   else if(m.heavy)sfx.feedback("heavy");
-  else if(!m.lethal)sfx.feedback(m.slot==="a"?"hit":"spell");
+  else if(!m.lethal){
+    // Phantom already has a short weapon impact. Avoid layering the generic wind burst.
+    if(f.look?.key==="rogue")sfx.feedback("hit",.45);
+    else sfx.feedback(m.slot==="a"?"hit":"spell");
+  }
 }

@@ -52,7 +52,13 @@ const ghostClips=[
   "swing-1","swing-2","swing-3","shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
 ];
 
-const rogueClips=["bolt","charge","phantom","hit","repulse","clone","swap","ambush","execute","flash"];
+const heroClips={
+  rogue:["bolt","phantom","hit","repulse","clone","swap","ambush","execute","flash","dash"],
+  dreadbeard:["shot"],
+  siren:["tide-lance","q","e","r","move"],
+  shadowgem:["arrow","starflight","snare","bind","meteor-rain","meteor","roll","blink"],
+  amora:["kiss","spiral","heartfall","bloom","soulmates","rush","dash"]
+};
 
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
@@ -419,14 +425,14 @@ export class Sfx {
         ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
         ["inferna-beam","ember/inferna-beam.wav"],
-        ...["s","q","e","r","move"].map(slot=>["siren-"+slot,"siren/"+slot+".wav"]),
+        ...Object.entries(heroClips).flatMap(([hero,names])=>
+          names.map(name=>[hero+"-"+name,hero+"/"+name+".wav"+(hero==="rogue"?"?v=2":"")])),
         ["soul-prison","wick/soul-prison.wav"],
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],
         ["hook-catch","wick/hook-catch.wav"],
         ["thunderpiercer","attacks/thunderpiercer.wav"],
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
-        ...rogueClips.map(name=>["rogue-"+name,"rogue/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
       ]){
         fetch("sfx/"+path,{priority:i==="brass"||i==="oak"?"high":"low"}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
@@ -514,6 +520,8 @@ export class Sfx {
 
   dodge(look) {
     if(look==="king")return this.kingCast("dash");
+    if(look==="shadowgem")return this.playEffect("shadowgem-roll",.68,{rate:1.13});
+    if(look==="amora"||look==="rogue")return this.playEffect(look+"-dash",.73);
     this.playEffect(look==="jarl"?"slipstream":look==="rift"?"veil-step":34);
   }
 
@@ -642,29 +650,31 @@ export class Sfx {
     this.playEffect(38,volume*.76,{fadeAt:1});
   }
 
-  playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false}={}) {
+  playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false,delay=0,rate=1}={}) {
     const buffer=this.buffers[index];
     if(!buffer||offset>=buffer.duration||volume<=0)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
+    const start=this.ctx.currentTime+delay;
+    if(rate!==1)source.playbackRate.value=rate;
     let gain;
     if(volume===1&&fadeAt==null&&!offset&&!interruptible)source.connect(this.master);
     else{
       gain=this.ctx.createGain();
       gain.gain.value=volume;
       if(offset){
-        gain.gain.setValueAtTime(0,this.ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(volume,this.ctx.currentTime+.012);
+        gain.gain.setValueAtTime(0,start);
+        gain.gain.linearRampToValueAtTime(volume,start+.012);
       }
       if(fadeAt!=null){
-        const fade=this.ctx.currentTime+fadeAt;
+        const fade=start+fadeAt;
         gain.gain.setValueAtTime(volume,fade);
         gain.gain.linearRampToValueAtTime(0,fade+.25);
       }
       source.connect(gain);gain.connect(this.master);
     }
-    source.start(0,offset);
-    if(fadeAt!=null)source.stop(this.ctx.currentTime+fadeAt+.25);
+    source.start(start,offset);
+    if(fadeAt!=null)source.stop(start+fadeAt+.25);
     if(interruptible)return ()=>{
       const now=this.ctx.currentTime;
       gain.gain.cancelScheduledValues(now);

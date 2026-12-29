@@ -151,11 +151,22 @@ export function beginLegend(g,f,m){
     if(big)for(let i=0;i<m.count;i++)sfx.thump(158,52,.28,.16,m.delay+i*m.gap);
     return;
   }
-  if(m.look==="shadowgem"){
-    sfx.pulse(510,.19,.05);sfx.brush(.27,3210,370,.10);
-    for(let i=0;i<m.count;i++)sfx.brush(.22,2380,280,.13,m.delay+i*m.gap);
+  if(m.look!=="shadowgem")return;
+  if(rush)return sfx.playEffect("shadowgem-roll",.78);
+  if(m.slot==="q")return sfx.playEffect("shadowgem-starflight",.85);
+  if(m.slot==="e"){
+    sfx.playEffect("shadowgem-snare",.7);
+    sfx.playEffect("shadowgem-bind",.8,{delay:m.delay});
+  }else if(big){
+    sfx.playEffect("shadowgem-meteor-rain",.82);
+    // Schedule on the audio clock using the same beats as the server strikes.
+    for(let i=0;i<m.count;i++){
+      const last=i===m.count-1;
+      sfx.playEffect("shadowgem-meteor",last?.83:.64,{
+        delay:m.delay+i*m.gap,rate:last?.84:1.1-.06*i
+      });
+    }
   }
-  if(!rush)sfx.thump(big?181:112,46,.24,big?.24:.12,m.delay);
 }
 
 function seal(c,m,x,y,r,u,age,p,calm,index){

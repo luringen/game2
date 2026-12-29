@@ -18,7 +18,9 @@ send("Cast","s");
 send("Hit","shadebolt");
 send("Fire","s");
 send("Fire","s",{echo:true});
+g.time+=.25;
 send("Hit","phantom");
+send("Hit","phantom"); // Coalesce overlapping hits from the double.
 send("Blink","e");
 send("Hit","q",{hit:true});
 send("Cast","r");
