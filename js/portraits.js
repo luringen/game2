@@ -66,10 +66,10 @@ export async function shutters(host,swap){
     return door.animate([
       {transform:"translateX("+(i?101:-101)+"%)"},
       {transform:"translateX(0)"}
-    ],{duration:515,easing:"cubic-bezier(.5,0,.76,.5)"}).finished;
+    ],{duration:515,easing:"cubic-bezier(.5,0,.76,.5)"});
   });
   try{
-    await Promise.all(closing);
+    await play("close",closing);
     gate.classList.add("sealed");
     // Let the seal paint before loading the world. The swap awaits the
     // renderer, the selected rig and the server's welcome packet.

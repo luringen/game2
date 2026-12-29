@@ -316,23 +316,39 @@ export class Sfx {
   async sealMotion(phase,animation){
     const c=this.ctx;
     if(!c)return;
-    if(phase==="sealed"){
-      this.thump(182,34,.5,.68);
-      this.brush(.2,4600,250,.44);
-      for(const hz of [339,576,907])this.thump(hz,hz*.97,.5,.106);
-      this.playEffect("latch",.8,{fadeAt:.26});
-      const rise=animation.effect.getTiming().duration*.00048;
-      this.brush(rise,380,2450,.24);
-    }else{
+    if(phase==="open"){
       this.brush(.58,235,2850,.37);
       this.brush(.56,2450,180,.33,.06);
     }
-    const buffer=await this.shutterClips?.[phase];
+    const buffer=await this.shutterClips?.[phase==="open"?"open":"close"];
     if(!buffer)return;
     if(c.state==="suspended")await c.resume().catch(()=>{});
     if(c.state!=="running"||animation.playState!=="running")return;
     const elapsed=animation.currentTime/1000,now=c.currentTime;
     const duration=animation.effect.getTiming().duration/1000;
+    if(phase==="close"||phase==="sealed"){
+      // One recording, split just before the impact. Only the frame that
+      // lights the eyes can trigger the lock, even during a slow first load.
+      const impact=.505,sliding=phase==="close";
+      const rate=sliding?impact/duration:1;
+      // The document timeline can still show the last frame during decoding.
+      const age=sliding&&animation.startTime!=null?Math.max(elapsed,(performance.now()-animation.startTime)/1000):elapsed;
+      const offset=sliding?age*rate:impact;
+      const length=sliding?duration-age:buffer.duration-impact;
+      if(length<.012)return;
+      const src=c.createBufferSource(),level=c.createGain();
+      src.buffer=buffer;
+      src.playbackRate.value=rate;
+      level.gain.setValueAtTime(0,now);
+      level.gain.linearRampToValueAtTime(.83,now+.006);
+      if(sliding){
+        level.gain.setValueAtTime(.83,now+length-.006);
+        level.gain.linearRampToValueAtTime(0,now+length);
+      }
+      src.connect(level).connect(this.master);
+      src.start(now,offset,length*rate);
+      return;
+    }
     // Seek into both the recording and its envelope if decoding took a frame.
     const glide=(offset,rate,attack,length,volume,hz,endPan)=>{
       if(elapsed+.005>=length)return;
@@ -352,22 +368,8 @@ export class Sfx {
       src.start(now,offset+elapsed*rate);
       src.stop(end);
     };
-    if(phase==="open"){
-      glide(.05,.86,duration*.3,duration,.49,3500,-.84);
-      glide(.12,.57,duration*.39,duration,.46,2200,.84);
-      return;
-    }
-    if(elapsed>=buffer.duration)return;
-    const src=c.createBufferSource(),level=c.createGain();
-    src.buffer=buffer;
-    // Soften the initial thump without turning down the eyes' later swell.
-    const offset=elapsed<.05?0:elapsed;
-    const fade=Math.max(0,.3-offset);
-    level.gain.setValueAtTime(0,now);
-    level.gain.linearRampToValueAtTime(.48-.34*fade/.3,now+.005);
-    if(fade>.005)level.gain.linearRampToValueAtTime(.48,now+fade);
-    src.connect(level).connect(this.master);
-    src.start(now,offset);
+    glide(.05,.86,duration*.3,duration,.49,3500,-.84);
+    glide(.12,.57,duration*.39,duration,.46,2200,.84);
   }
 
   fighterHover(){
@@ -430,7 +432,7 @@ export class Sfx {
         .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
         .catch(()=>console.warn("Missing menu sound",name));
       this.shutterClips={
-        sealed:loadMenu("SkullGlow"),
+        close:loadMenu("SkullClose"),
         open:loadMenu("SkullLatch")
       };
       this.shutterClips.open.then(buffer=>this.buffers.latch=buffer);
