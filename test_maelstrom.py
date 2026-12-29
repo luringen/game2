@@ -63,6 +63,20 @@ class ChallengeChecks:
                     self.assertEqual(server.position(p),(u,v))
                 else:self.fail("No crossing on the portal approach")
 
+    def test_each_watch_has_two_gates_across_clear_ground(self):
+        m=self.game.chart
+        self.assertEqual(len(m.gates),2*len(m.ports))
+        for a,b in m.gates:
+            for post in (a,b):
+                # Socket sits beside the masonry or rock, never buried inside
+                # it and never more than one player's radius away.
+                self.assertFalse(m.nav.blocked(*post,1,coast=True),post)
+                self.assertFalse(m.nav.walk(*post),post)
+            for fraction in (.35,.5,.65):
+                point=tuple(x+(y-x)*fraction for x,y in zip(a,b))
+                self.assertTrue(m.nav.walk(*point),(a,b,point))
+                self.assertFalse(m.gate_nav.walk(*point),(a,b,point))
+
     def test_island(self):
         g=self.game
         m=g.chart

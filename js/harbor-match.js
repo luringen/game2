@@ -136,7 +136,7 @@ export function harborView(g,scale){
     return null;
   }
   if(p.phase==="slam"){
-    const k=progress(p),t=k*p.duration,power=g.calm?0:(g.combatCamera?.shake??100)*.01*(1-k)**2;
+    const t=progress(p)*p.duration,power=g.calm?0:(g.combatCamera?.shake??100)*.01*Math.max(0,1-t/.36)**2;
     return view(f.x+12*power*Math.sin(t*91),f.y-40+19*power*Math.cos(t*73));
   }
   if(p.locked)return view(f.x,f.y-40);
@@ -245,7 +245,7 @@ function vortex(c,x,y,t,depth,col){
   c.globalCompositeOperation="lighter";
   for(let i=0;i<30;i++){
     const u=((t*1.6+i*.618)%1+1)%1,a=i*tau/5+u*2.7;
-    c.save();c.rotate(a);c.globalAlpha=Math.sin(Math.PI*u);
+    c.save();c.rotate(a);c.globalAlpha*=Math.sin(Math.PI*u);
     c.strokeStyle=i%3?col:"#ffe6bb";c.lineWidth=i%3?1.8:2.5;
     const r=164-145*u;
     c.beginPath();c.moveTo(r,0);c.quadraticCurveTo(r+12,-r*.09,r+14,-r*.31);c.stroke();
@@ -259,15 +259,11 @@ export function liftPirate(c,g,f){
   const ember="#db1949",sea="#14cbb7";
   switch(p.phase){
     case "lift":case "stun":case "seal":{
-      // Hold the pirate at the apex while the seal opens on the ground.
+      // The ground seal stays dark until impact.
       const stunned=p.phase==="stun";
       const height=p.phase==="lift"?ease(k):stunned?1:1-k*k;
-      f.trialLift=148*height;
+      f.trialLift=148*height+(stunned&&!g.calm?4*Math.sin(k*tau*2):0);
       oval(c,x,y,49-16*height,19-6*height,"#00000085");
-      if(stunned||p.phase==="seal"){
-        const open=stunned?ease(k*1.6):1;
-        ward(c,x,y,t,46+79*open,ember,open);
-      }
       c.save();c.globalCompositeOperation="lighter";c.globalAlpha=height;
       flare(c,x,y-54,140,"#7e1749");
       for(let i=0;i<22;i++){
@@ -288,21 +284,30 @@ export function liftPirate(c,g,f){
       }
       break;
     }
-    case "slam":
-      ward(c,x,y,t,125,ember);rupture(c,x,y,k,"#ff4632",g.calm);break;
+    case "slam":{
+      const age=k*p.duration,open=ease(age/.32);
+      const pulse=g.calm?0:Math.sin(k*tau*2)**2;
+      ward(c,x,y,t,68+57*open+6*pulse,ember,.68+.23*open+.09*pulse);
+      if(age<.5)rupture(c,x,y,age/.5,"#ff4632",g.calm);
+      break;
+    }
     case "extract":case "recall":{
       const home=p.phase==="recall",col=home?(f.id===p.champion?"#f59e23":sea):ember;
       const open=home?ease(k/.28):1;
-      f.trialDepth=ease(home?(k-.28)/.72:k);
+      f.trialDepth=home?ease((k-.28)/.72):mix(k,ease(k),.5);
       ward(c,x,y,t,125-22*f.trialDepth,col,open);
       if(open===1)vortex(c,x,y,t,f.trialDepth,col);
       break;
     }
     case "muster":case "return":{
       const home=p.phase==="return",col=home?sea:ember;
-      f.trialDepth=ease(1-k);
+      f.trialDepth=home||p.standalone?ease(1-k):mix(1-k,ease(1-k),.5);
       ward(c,x,y,t,103-21*ease(k),col,home?1-ease((k-.55)/.45):1);
-      if(k<.63)vortex(c,x,y,-t,f.trialDepth,col);
+      if(k<.63){
+        c.save();c.globalAlpha*=1-ease((k-.4)/.23);
+        vortex(c,x,y,-t,f.trialDepth,col);
+        c.restore();
+      }
       break;
     }
     case "ritual":
@@ -533,38 +538,98 @@ export function backpack(c,g,f){
   }
 }
 
+// The same two sockets define the server barrier, feet and ironwork.
+// Only the rails follow the slope of the lane. Spears stand upright.
+function gatePier(c,x,y){
+  c.save();c.translate(x,y);
+  const metal=c.createLinearGradient(-18,0,18,0);
+  for(const [u,col] of [[0,"#321a0b"],[.16,"#ed9f3c"],[.29,"#fff3a2"],[.48,"#bb6922"],[.78,"#754113"],[1,"#e09a47"]])metal.addColorStop(u,col);
+  const shape=(fill,...points)=>{
+    c.beginPath();c.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++)c.lineTo(...points[i]);
+    c.closePath();c.fillStyle=fill;c.fill();
+  };
+  const course=(v,w,h)=>{
+    shape("#0c0b10",[-w,v],[-w,v+h],[0,v+h+6],[w,v+h],[w,v]);
+    shape(metal,[-w,v],[-w,v+2],[0,v+8],[w,v+2],[w,v],[0,v+6]);
+    shape("#26170d",[-w,v],[0,v-6],[w,v],[0,v+6]);
+    shape(metal,[-w,v],[0,v-6],[w,v],[0,v+5]);
+    shape("#49301c",[3-w,v],[0,v-4],[w-3,v],[0,v+3]);
+  };
+  shape("#0b0c11",[-14,-78],[14,-78],[14,-8],[0,-3],[-14,-8]);
+  shape("#302827",[-13,-72],[-9,-69],[-9,-10],[-13,-13]);
+  for(const s of [-1,1]){
+    c.fillStyle=s<0?"#db9237":"#89521f";c.fillRect(11*s,-70,1.4,57);
+  }
+  course(-13,18,9);course(-19,15,5);
+  // Inlaid brass anchor and a small emerald below the cap.
+  c.strokeStyle="#f1b85a";c.lineWidth=1.65;
+  c.beginPath();c.arc(0,-48,2.4,0,tau);c.moveTo(0,-46);c.lineTo(0,-29);
+  c.moveTo(-5,-42);c.lineTo(5,-42);c.moveTo(-7,-36);
+  c.quadraticCurveTo(0,-23,7,-36);c.stroke();
+  for(const s of [-1,1])shape("#ffcd68",[s*8,-37],[s*3,-35],[s*7,-32]);
+  shape(metal,[-6,-60],[0,-67],[6,-60],[0,-54]);
+  shape("#09655a",[-4,-60],[0,-65],[4,-60],[0,-56]);
+  shape("#9bfff1",[-3,-60],[0,-64],[0,-58]);
+  course(-75,16,6);course(-81,18,5);
+  shape("#633314",[-8,-81],[0,-99],[8,-81],[0,-76]);
+  shape("#ffc353",[-8,-81],[0,-99],[0,-76]);
+  shape("#ffefae",[-7,-81],[0,-99],[-3,-82]);
+  shape("#d68b2a",[0,-99],[8,-81],[4,-82]);
+  c.restore();
+}
 function gate(c,g,[a,b]){
   const age=g.port.phase==="gate"?0:g.port.elapsed+(performance.now()-g.port.received)/1000;
-  if(age>1.2)return;
-  const n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/33);
-  const fall=ease(age*2.35);
-  for(const h of [99,32]){
-    if(168*fall>h)continue;
-    for(const [color,width] of [["#140e11",17],["#a06b2c",14],["#413837",10],["#231d24",6]]){
-      c.strokeStyle=color;c.lineWidth=width;c.beginPath();
-      c.moveTo(a[0],a[1]-h+168*fall);c.lineTo(b[0],b[1]-h+168*fall);c.stroke();
+  if(age>.62)return;
+  if(a[1]>b[1])[a,b]=[b,a];
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  const n=Math.max(4,Math.round(length/24));
+  const drop=ease(age/.42);
+  c.save();
+  const bar=(h,col,width)=>{
+    c.strokeStyle=col;c.lineWidth=width;c.beginPath();
+    c.moveTo(a[0],a[1]-h);c.lineTo(b[0],b[1]-h);c.stroke();
+  };
+  if(drop<1){
+    c.globalAlpha=1-drop;
+    bar(-2,"#07070d55",15);bar(-4,"#08060ac7",5);
+    for(const [x,y] of [a,b]){
+      oval(c,x,y,27,13,"#08040b59");oval(c,x,y,19,8,"#05030bbf");
     }
-  }
-  for(let i=0;i<=n;i++){
-    c.save();c.translate(mix(a[0],b[0],i/n),mix(a[1],b[1],i/n));
-    c.globalAlpha=1-fall;oval(c,0,4,22,10,"#07070ec0");c.globalAlpha=1;
-    if(age>0){
-      c.globalAlpha=1-ease(age/1.2);
-      flare(c,Math.sin(i)*age*32,-age*52,26+age*28,"#b48761");
-      oval(c,Math.sin(i*42)*age*70,-Math.sin(Math.PI*age)*52,2,3,gold);
-      c.globalAlpha=1;
+    c.save();
+    // Clip the lowering grille at its actual diagonal ground line.
+    c.beginPath();
+    for(const [x,y] of [a,b])c.lineTo(x,y+3);
+    c.lineTo(b[0],b[1]-125);c.lineTo(a[0],a[1]-125);c.closePath();c.clip();
+    c.translate(0,drop*106);
+    for(let i=1;i<n;i++){
+      const x=a[0]+dx*i/n,y=a[1]+dy*i/n;
+      c.save();c.translate(x,y);
+      c.fillStyle="#0a0a11";c.fillRect(-2.8,-60,5.6,61);
+      c.fillStyle="#52515b";c.fillRect(-1.6,-59,1.25,56);
+      c.fillStyle="#ca8435";c.fillRect(-4,-61,8,4);
+      c.beginPath();c.moveTo(-5,-62);c.lineTo(0,-77);c.lineTo(5,-62);c.lineTo(0,-59);c.closePath();
+      c.fillStyle="#a65c19";c.fill();c.strokeStyle="#321709";c.lineWidth=1.3;c.stroke();
+      c.beginPath();c.moveTo(-5,-62);c.lineTo(0,-77);c.lineTo(0,-59);
+      c.fillStyle="#ffda74";c.fill();
+      c.restore();
     }
-    c.beginPath();c.rect(-18,-171,36,175);c.clip();c.translate(0,fall*169);
-    const steel=c.createLinearGradient(-14,0,14,0);
-    for(const [a,col] of [[0,"#171528"],[.28,"#acb8bb"],[.48,"#ffdfaa"],[.51,"#544e58"],[1,"#070918"]])steel.addColorStop(a,col);
-    c.fillStyle=steel;c.beginPath();c.moveTo(-9,6);c.lineTo(-9,-98);c.lineTo(-16,-109);c.lineTo(0,-158);
-    c.lineTo(16,-109);c.lineTo(9,-98);c.lineTo(9,6);c.fill();
-    for(const v of [-105,-38]){
-      plate(c,-10,v,20,12,"#bf904e","#4d3430");
-      oval(c,0,v+6,3,3,"#f7d092");
+    for(const h of [6,54]){
+      bar(h,"#080911",9);bar(h+2,"#7f5828",3);bar(h+3,"#d49f57",.9);
+      for(let i=1;i<n;i++)oval(c,a[0]+dx*i/n,a[1]+dy*i/n-h,1.4,1.6,"#d9b677");
     }
     c.restore();
+    gatePier(c,a[0],a[1]);gatePier(c,b[0],b[1]);
   }
+  if(age>0&&!g.calm){
+    c.globalAlpha=1-ease(age/.62);
+    for(let i=0;i<=n;i++){
+      const x=a[0]+dx*i/n,y=a[1]+dy*i/n;
+      flare(c,x,y,22,"#c68737");
+      oval(c,x+Math.sin(i*42)*age*55,y-Math.sin(Math.PI*age/.62)*44,1.4,2,gold);
+    }
+  }
+  c.restore();
 }
 
 export function watchMark(c,g,f){
@@ -611,8 +676,12 @@ export function portObjects(c,g,view,halfW,halfH){
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
   if(["muster","ritual","scatter"].includes(p.phase))tribunal(c,g,k);
-  if(p.phase==="gate"||p.phase==="islands"&&p.elapsed<1.2){
-    for(const edge of world.gates)if(distance(f,...edge[0])<halfW+halfH+650)gate(c,g,edge);
+  if(p.phase==="gate"||p.phase==="islands"&&p.elapsed<.62){
+    for(const [a,b] of world.gates){
+      if(Math.min(a[0],b[0])>view.camX+halfW+30||Math.max(a[0],b[0])<view.camX-halfW-30||
+         Math.min(a[1],b[1])>view.camY+halfH+105||Math.max(a[1],b[1])<view.camY-halfH-20)continue;
+      gate(c,g,[a,b]);
+    }
   }
   if(p.phase==="islands"){
     if(p.huntIn!=null){
@@ -680,10 +749,11 @@ function tempest(c,w,h,t,age,calm){
     flare(c,(u*1.6-.3)*w,(.48+.5*Math.sin(i*2))*h,w*.31,"#47497c");
   }
   if(!calm){
-    const flash=Math.max(0,1-age*3.6);
+    const second=age>=2.65;
+    const flash=Math.max(0,second?.62-(age-2.65)*2.8:1-age*3.6);
     if(flash>0){
       c.globalAlpha=flash*.73;c.fillStyle="#a6cfff50";c.fillRect(0,0,w,h);
-      const start=w*.22;
+      const start=w*(second?.74:.22);
       c.beginPath();c.moveTo(start,0);
       for(let j=1;j<=18;j++){
         const x=start+Math.sin(j*21)*23+j*4,y=h*.032*j;
@@ -769,7 +839,8 @@ export function phaseHud(c,h,w,height){
   }
   if(["extract","muster","recall","return"].includes(phase)){
     const enter=phase==="muster"||phase==="return";
-    c.save();c.globalAlpha=ease(1-(enter?k:1-k)*p.duration/.12);
+    const fade=!p.standalone&&(phase==="muster"||phase==="extract")?.35:.12;
+    c.save();c.globalAlpha=ease(1-(enter?k:1-k)*p.duration/fade);
     c.fillStyle=phase==="return"||phase==="recall"?"#041d22":"#24071d";
     c.fillRect(0,0,w,height);c.restore();
   }

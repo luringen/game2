@@ -195,4 +195,38 @@ assert.ok(player.trialDepth>.95);
 state("return",0);
 assert.equal(player.trialDepth,0);
 
+// Audio follows the match phase, including delayed snapshots and reconnects.
+const {loadVoices,riftSound}=await import("../js/rift-audio.js");
+const cues=[];
+const oldFetch=globalThis.fetch;
+globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
+sfx.ctx={
+  currentTime:0,decodeAudioData:async path=>path,
+  createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
+  createBufferSource:()=>({playbackRate:{},connect(){},
+    start(_,offset,length){if(this.buffer==="sfx/rift-descent.mp3")cues.push({offset,length,src:this})},
+    stop(){this.stopped=true}})
+};
+sfx.master={};
+sfx.thump=()=>{};
+await loadVoices();
+globalThis.fetch=oldFetch;
+const impact={phase:"slam",left:campaign.rift.slam-.2},sink={phase:"extract",left:2};
+const emerge={phase:"muster",left:campaign.rift.muster};
+riftSound(null,impact);
+riftSound(impact,impact);
+riftSound(impact,sink);
+riftSound(sink,emerge);
+assert.equal(cues.length,1);
+assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
+assert.ok(Math.abs(cues[0].length-9.25)<1e-6);
+assert.ok(!cues[0].src.stopped);
+riftSound(emerge,null);
+assert.ok(cues[0].src.stopped);
+riftSound(null,sink);
+assert.equal(cues[1].length,2+campaign.rift.muster);
+riftSound(sink,null);
+riftSound(null,{...emerge,standalone:true,left:campaign.rift.standaloneMuster});
+assert.equal(cues.length,2);
+
 console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");

@@ -962,8 +962,14 @@ class PortTest(unittest.TestCase):
         self.assertAlmostEqual(self.a["x"]-start,server.PLAYER["speed"]*.58*.5)
         self.assertTrue(g.walk(*server.position(self.b)))
         self.assertTrue(0<self.b["y"]-wall_start[1]<self.a["x"]-start)
+        g.drift[self.a["id"]]=(0,0)
+        self.advance(3)
+        self.assertEqual(g.phase,"dusk")
+        self.assertFalse(self.sim.hit(self.b,self.a,10,"a",0))
+        g.drift[self.a["id"]]=(-1,0)
         self.next_phase("lift")
         position=server.position(self.a)
+        self.assertAlmostEqual(position[0],start)
         self.next_phase("stun")
         self.assertEqual(server.position(self.a),position)
         self.assertEqual(g.ashore[self.a["id"]],server.position(self.a))
@@ -1044,11 +1050,13 @@ class PortTest(unittest.TestCase):
         frozen=g.clock(self.now)
         self.assertEqual(frozen,g.start+300)
         self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
-        for phase,seconds in [("dusk",1),("lift",.62),("stun",.48),("seal",.2),("slam",.36),
-                              ("extract",.42),("muster",.45),("ritual",2.4),("scatter",.55)]:
+        for phase,seconds in [("dusk",4),("lift",1.65),("stun",5),("seal",.46),("slam",3.36),
+                              ("extract",3.04),("muster",3.05),("ritual",2.4),("scatter",.55)]:
             self.assertEqual(g.phase,phase)
             self.assertTrue(g.locked)
             self.assertEqual(g.duration,seconds)
+            if phase=="slam":impact=g.until-g.duration
+            if phase=="muster":self.assertAlmostEqual(g.until-impact,9.45)
             self.advance(g.until-self.now+.01)
         trial=self.room["battle"]
         self.assertIsNot(trial,self.sim)
@@ -1102,6 +1110,7 @@ class PortTest(unittest.TestCase):
             asyncio.run(server.handle_message(player["session"],None,None,msg))
         server.update_match(room,.03,self.now+6)
         self.assertEqual(game.phase,"muster")
+        self.assertEqual(game.duration,.45)
         for phase in ("ritual","scatter","battle"):
             server.update_match(room,.03,game.until+.01)
             self.assertEqual(game.phase,phase)

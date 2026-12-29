@@ -91,7 +91,12 @@ def build(point, pack_respawn, *, hero=False):
             camp("Crown","boss",98,61,96,80,premium=True)
             for x,y,w,d,kind in HERO_COVER:
                 wall(sx*x,sy*y,w,d,kind)
-            gates.extend([(pt(295,400),pt(332,327)),(pt(332,327),pt(496,306))])
+            # Two independent openings. The south-facing masonry overhangs
+            # its footing, so the two shores need different end sockets.
+            if sy < 0:
+                gates.extend([(pt(291,385),pt(312,353)),(pt(355,317),pt(387,287))])
+            else:
+                gates.extend([(pt(308,363),pt(324,348)),(pt(376,313),pt(388,285))])
             heals.extend(pt(x,y) for x,y in ((130,329),(325,142),(145,208),(43,101)))
             for path in HERO_LANES:
                 road(*path)
@@ -112,8 +117,12 @@ def build(point, pack_respawn, *, hero=False):
             (149,134,54,53,"cliff"),(97,156,78,43,"cliff"),
             (213,86,33,40,"grove"),(159,151,35,29,"rock")):
             wall(sx*x,sy*y,w,d,kind)
-        # Each barrier ends inside solid cover, including the outer sea edge.
-        gates.extend([(pt(244,271),pt(269,214)),(pt(269,214),pt(435,231))])
+        # The second exit is between the far wall pier and the shore
+        # outcrop. The wall itself already seals the middle of the base.
+        if sy < 0:
+            gates.extend([(pt(246,261),pt(266,239)),(pt(373,215),pt(396,232))])
+        else:
+            gates.extend([(pt(255,245),pt(277,233)),(pt(371,210),pt(389,232))])
         heals.extend(pt(x,y) for x,y in ((113,235),(272,58),(224,187),(48,94)))
         road((331,296),(272,262),(238,232),(158,215),(76,227),(0,223))
         road((331,296),(356,248),(385,218),(397,155),(400,72),(side_pad,0))

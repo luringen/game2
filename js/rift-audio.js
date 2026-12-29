@@ -1,11 +1,15 @@
 import {sfx} from "./audio.js";
+import {campaign} from "./campaign-rules.js";
 
 const clips=new Map(),active=new Set();
-export function loadVoices(){
+let descent=null;
+export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
-  return Promise.all(["herald","judge","events","chest"].map(async key=>{
+  const keys=["herald","judge","events","chest"];
+  if(!standalone)keys.push("descent");
+  return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const res=await fetch("sfx/rift-"+key+".wav");
+    const res=await fetch("sfx/rift-"+key+(key==="descent"?".mp3":".wav"));
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
   }));
@@ -22,6 +26,22 @@ function play(name,a,b,gain=1,rate=1){
   src.connect(volume);volume.connect(sfx.master);
   active.add(src);src.onended=()=>active.delete(src);
   src.start(0,a,b-a);
+  return src;
+}
+
+// One continuous cue from the island impact to the judge's first word.
+// Use the server clock even when the first packet arrives mid-transition.
+function syncDescent(p){
+  if(p.standalone||!["slam","extract","muster"].includes(p.phase)){
+    if(descent&&active.has(descent))descent.stop();
+    descent=null;
+    return;
+  }
+  if(descent)return;
+  const {slam,extract,muster}=campaign.rift;
+  const end=slam+extract+muster;
+  const remaining=p.left+(p.phase==="slam"?extract+muster:p.phase==="extract"?muster:0);
+  if(remaining>0)descent=play("descent",Math.max(0,end-remaining),end);
 }
 export function riftSound(prev,p){
   const warning=p?.huntIn!=null&&(prev?.huntIn==null||p.huntSerial!==prev.huntSerial);
@@ -29,8 +49,10 @@ export function riftSound(prev,p){
   if(finished||warning||p.phase==="dusk"&&prev?.phase!=="dusk"){
     for(const src of active)src.stop();
     active.clear();
+    descent=null;
     if(finished)return;
   }
+  syncDescent(p);
   const voice=(a,b,rate=.94)=>play("herald",a,b,1.08,rate);
   const fx=(a,b,gain=.6)=>play("events",a,b,gain);
   if(p.phase==="gate"&&p.left<=5&&prev?.left>5)voice(12+5-p.left,17,1);
@@ -48,13 +70,12 @@ export function riftSound(prev,p){
   switch(p.phase){
     case "gate":voice(0,11,.85);break;
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
-    case "dusk":fx(7.56,8.56,1);break;
+    case "dusk":fx(7.56,8.56,1);sfx.brush(p.left,190,1150,.14);break;
     case "lift":fx(13.85,15.2,.53);break;
     case "stun":sfx.thump(190,46,.38,.55);sfx.brush(.43,380,2700,.35);break;
-    case "seal":sfx.brush(.19,2400,90,.52);break;
-    case "slam":sfx.thump(210,30,.54,.79);sfx.brush(.28,2400,90,.63);break;
-    case "extract":sfx.brush(.42,3400,130,.47);break;
-    case "muster":fx(14.1,15.32);break;
+    case "seal":sfx.brush(campaign.rift.seal,2400,90,.42);break;
+    case "slam":sfx.thump(175,32,.2,.43);break;
+    case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{
       // The line occupies 5.00–7.40 in the judge reel. Seek past elapsed
       // time on a late first snapshot so the last word lands on scatter.

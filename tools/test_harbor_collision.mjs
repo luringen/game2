@@ -6,7 +6,8 @@ import {CampaignField} from "../js/harbor-collision.js";
 const source=String.raw`
 import harbor, json, math
 out=[]
-for nav in (harbor.nav,harbor.gate_nav,harbor.trial_nav,harbor.REACH_CHART.nav,harbor.REACH_CHART.gate_nav):
+for nav in (harbor.nav,harbor.gate_nav,harbor.trial_nav,harbor.REACH_CHART.nav,harbor.REACH_CHART.gate_nav,
+            harbor.HERO_CHART.nav,harbor.HERO_CHART.gate_nav):
     trials=[]
     for kind,*shape in nav.data["solids"]+[["coast",*p,0] for p in nav.data["boundary"]]:
         if len(shape)==3:

@@ -759,7 +759,8 @@ class Harbor:
 
     def transfer(self,phase,now):
         self.revision+=1
-        self.set_phase(phase,now,RULES[phase])
+        duration=RULES["standaloneMuster" if phase=="muster" and self.standalone else phase]
+        self.set_phase(phase,now,duration)
 
     def treasure(self,now):
         elapsed=now-self.start

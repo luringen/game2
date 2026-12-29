@@ -371,9 +371,10 @@ export function forestMesh(layout,footprints=null){
           const variant=threshold?(side>0?2:0):Math.abs(origin+Math.round(y))%5;
           const wind=threshold?-side:side*Math.sign(y-cy);
           const headroom=Math.abs(x-cx)>200?1.05:.88;
-          // Sample the height even on bare rocks so the vegetation beyond
-          // the pass keeps its existing placement.
-          const scale=threshold?1.09:headroom+rand()*.16;
+          // Keep the north Gold Challenge crowns below the gateposts, without
+          // changing the placement of their roots or the random sequence.
+          const gatePalm=reach&&!hero&&narrow&&Math.abs(Math.abs(x-cx)-269)<1&&Math.abs(y-cy+214)<1;
+          const scale=threshold?1.09:(headroom+rand()*.16)*(gatePalm?.61:1);
           if(!isSouthPass(x-cx,y-cy))
             growCedar(garden,peak,wind,variant,scale,narrow?[x,y+d*.5]:null);
         }

@@ -43,7 +43,7 @@ export function syncLoading(g,msg){
   if(!job.trial)job.map=loadIslandMap(island)??artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
-  task("rift",Promise.allSettled([loadVoices(),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{
+  task("rift",Promise.allSettled([loadVoices(job.trial),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{
     job.fallback||=results.some(r=>r.status==="rejected");
     if(job.trial&&g.trialScene){
       job.arena=g.trialScene.preview();
