@@ -3,7 +3,34 @@ import {readFileSync} from "node:fs";
 globalThis.Image=globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
 const {heroEvent,syncHero}=await import("../js/heroes.js");
-const {sfx}=await import("../js/audio.js");
+const {sfx,Sfx}=await import("../js/audio.js");
+
+// Exercise the real playback path before mocking the event calls below.
+const sampler=new Sfx(),heard=[];
+sampler.ctx={
+  currentTime:1,
+  createBufferSource(){return {connect(){},start(t){heard.push([this.buffer.id,t])}}}
+};
+for(const [name,count] of [
+  ["dreadbeard-shot",2],["siren-tide-lance",3],["rogue-phantom",2],
+  ["shadowgem-arrow",3],["shadowgem-meteor",3],["amora-kiss",2]
+]){
+  for(let id=1;id<=count;id++){
+    const key=name+(id===1?"":"-"+id);
+    const wav=readFileSync(new URL("../sfx/"+key.replace("-","/")+".wav",import.meta.url));
+    assert.equal(wav.toString("ascii",8,12),"WAVE");
+    sampler.buffers[key]={id,duration:1};
+  }
+  heard.length=0;
+  for(let i=0;i<=count;i++)sampler.playEffect(name,1,{delay:i/4});
+  assert.deepEqual(heard,Array.from({length:count+1},(_,i)=>[i%count+1,1+i/4]));
+}
+for(const missing of ["shadowgem-arrow-2","shadowgem-arrow"]){
+  delete sampler.buffers[missing];
+  const before=heard.length;
+  sampler.playEffect("shadowgem-arrow");
+  assert.deepEqual(heard.slice(before),[[3,1]]);
+}
 
 const calls=[];
 sfx.playEffect=(name,volume,{delay=0,rate=1,offset=0,interruptible=false}={})=>{

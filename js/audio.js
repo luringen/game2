@@ -60,6 +60,22 @@ const heroClips={
   amora:["kiss","spiral","heartfall","bloom","soulmates","rush","dash"]
 };
 
+// Keep one event per attack. Alternate the actual takes, including impacts
+// scheduled together for a volley, before applying the existing pitch variation.
+const takeCounts={
+  "dreadbeard-shot":2, "siren-tide-lance":3, "rogue-phantom":2,
+  "shadowgem-arrow":3, "shadowgem-meteor":3, "amora-kiss":2
+};
+const heroFiles=Object.entries(heroClips).flatMap(([hero,names])=>
+  names.flatMap(name=>{
+    const key=hero+"-"+name;
+    return Array.from({length:takeCounts[key]??1},(_,i)=>{
+      const suffix=i?"-"+(i+1):"";
+      return [key+suffix,hero+"/"+name+suffix+".wav?v=3"];
+    });
+  })
+);
+
 function envGain(ctx, time, duration, peak) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, time);
@@ -108,6 +124,7 @@ export class Sfx {
     this.feedbackVoices=new Set();
     this.feedbackTimes=new Map();
     this.buffers=Object.create(null);
+    this.nextTake=Object.create(null);
     this.ctx = null;
     this.master = null;
     this.noise = null;
@@ -425,8 +442,7 @@ export class Sfx {
         ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
         ["inferna-beam","ember/inferna-beam.wav"],
-        ...Object.entries(heroClips).flatMap(([hero,names])=>
-          names.map(name=>[hero+"-"+name,hero+"/"+name+".wav"+(hero==="rogue"?"?v=2":"")])),
+        ...heroFiles,
         ["soul-prison","wick/soul-prison.wav"],
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],
@@ -651,7 +667,17 @@ export class Sfx {
   }
 
   playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false,delay=0,rate=1}={}) {
-    const buffer=this.buffers[index];
+    let buffer=this.buffers[index];
+    const count=takeCounts[index];
+    if(count&&volume>0){
+      // The first cast can arrive before all the alternate WAVs have loaded.
+      for(let i=0;i<count;i++){
+        const take=this.nextTake[index]??1;
+        this.nextTake[index]=take%count+1;
+        buffer=this.buffers[take===1?index:index+"-"+take];
+        if(buffer)break;
+      }
+    }
     if(!buffer||offset>=buffer.duration||volume<=0)return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
