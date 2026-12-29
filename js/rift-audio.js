@@ -5,11 +5,11 @@ const clips=new Map(),active=new Set();
 let descent=null;
 export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
-  const keys=["herald","verdict","events","chest"];
+  const keys=["herald","verdict","events","chest","battle"];
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=6":key==="verdict"?".mp3":".wav";
+    const extension=key==="descent"?".mp3?v=6":key==="verdict"||key==="battle"?".mp3":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
@@ -32,7 +32,7 @@ function play(name,a,b,gain=1,rate=1){
 
 // The Japanese opening ends at 6.31 s. Hold the charged seal after the
 // fifth heartbeat. Impact at 9.02 s, first syllable of "Domi" at 9.31 s.
-// The final second of hush is silent before the verdict.
+// The final second leaves room for the music pickup before the verdict.
 // Seek once, including on a mid-transition reconnect.
 const cueEnds=new Map();
 let cueLength=0;
@@ -50,7 +50,25 @@ function syncDescent(p){
   const offset=Math.max(0,cueEnds.get(p.phase)-p.left);
   if(offset<cueLength)descent=play("descent",offset,cueLength);
 }
+// Standalone skips hush and goes straight from muster into the verdict.
+// Both paths use one continuous recording through the last possible fight.
+const lead=.45,scoreEnds=new Map();
+let scoreLength=lead;
+for(const phase of ["ritual","scatter","battle","last","sudden"]){
+  scoreLength+=campaign.rift[phase];
+  scoreEnds.set(phase,scoreLength);
+}
+function syncTrialMusic(p){
+  const before=p?.phase==="hush"||p?.phase==="muster"&&p.standalone;
+  const end=before?lead:scoreEnds.get(p?.phase);
+  if(end==null){
+    sfx.stopTrialMusic();
+    return;
+  }
+  sfx.startTrialMusic(clips.get("battle"),end-p.left,scoreEnds.get("ritual"));
+}
 export function riftSound(prev,p){
+  syncTrialMusic(p);
   const warning=p?.huntIn!=null&&(prev?.huntIn==null||p.huntSerial!==prev.huntSerial);
   const finished=!p||p.phase==="victory"||p.standalone&&p.phase==="prize";
   if(finished||warning||p.phase==="dusk"&&prev?.phase!=="dusk"){

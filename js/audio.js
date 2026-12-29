@@ -110,7 +110,8 @@ export class Sfx {
       equip: this.makeClip("sfx/equip.mp3"),
     };
     this.voicesReady = false;
-    this.musicMuted = true;
+    this.musicMuteOverride = null;
+    this.trialMusic = null;
     this.musicVolume = 0.4;
     this.backgroundPaused=false;
     this.music=new Audio("sfx/update/theme.mp3");
@@ -121,9 +122,47 @@ export class Sfx {
     this.tap.volume=.43;
   }
 
+  // The lobby theme starts muted. The Trial has its own score, audible by
+  // default unless the player has explicitly muted music.
+  get musicMuted() {
+    return this.musicMuteOverride ?? !this.trialMusic;
+  }
+
   setMusicVolume(amount) {
     this.musicVolume = Math.max(0, Math.min(1, amount));
     if (this.music) this.music.volume = this.musicVolume;
+    if (this.trialMusic) this.trialMusic.volume.gain.value = this.musicMuted ? 0 : this.musicVolume;
+  }
+
+  startTrialMusic(buffer,elapsed,voiceEnd) {
+    const ctx=this.ctx;
+    if(this.trialMusic||!buffer||!ctx||!this.master)return;
+    // Skip the MP3's leading silence. Negative elapsed schedules the downbeat
+    // on the audio clock instead of waiting for another server snapshot.
+    const offset=Math.max(0,elapsed),when=ctx.currentTime+Math.max(0,-elapsed);
+    const seek=.4+offset;
+    if(seek>=buffer.duration)return;
+    const source=ctx.createBufferSource(),mix=ctx.createGain(),volume=ctx.createGain();
+    source.buffer=buffer;
+    source.connect(mix);mix.connect(volume);volume.connect(this.master);
+    this.trialMusic={source,volume};
+    volume.gain.value=this.musicMuted?0:this.musicVolume;
+    // Keep the voice in front, then bring up the score as the pirates scatter.
+    const level=t=>.4+.34*Math.min(1,Math.max(0,(t-voiceEnd)/.55));
+    mix.gain.setValueAtTime(0,when);
+    mix.gain.linearRampToValueAtTime(level(offset+.025),when+.025);
+    if(offset+.025<voiceEnd)mix.gain.setValueAtTime(.4,when+voiceEnd-offset);
+    if(offset+.025<voiceEnd+.55)mix.gain.linearRampToValueAtTime(.74,when+voiceEnd+.55-offset);
+    source.start(when,seek);
+  }
+
+  stopTrialMusic() {
+    if(!this.trialMusic)return;
+    const {source,volume}=this.trialMusic,now=this.ctx.currentTime;
+    this.trialMusic=null;
+    volume.gain.setValueAtTime(volume.gain.value,now);
+    volume.gain.linearRampToValueAtTime(0,now+.18);
+    source.stop(now+.18);
   }
 
   cinematic(slow,t,duration){
@@ -330,7 +369,7 @@ export class Sfx {
   }
 
   startMusic() {
-    if (this.backgroundPaused || this.musicMuted || !this.music.paused) return;
+    if (this.backgroundPaused || this.trialMusic || this.musicMuted || !this.music.paused) return;
     const pending = this.music.play();
     if (pending && pending.catch) pending.catch(() => {});
   }
@@ -341,7 +380,7 @@ export class Sfx {
   }
 
   toggleMusic() {
-    this.musicMuted = !this.musicMuted;
+    this.musicMuteOverride = !this.musicMuted;
     this.setMusicVolume(this.musicVolume);
     if (this.musicMuted) {
       this.music.pause();

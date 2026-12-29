@@ -209,14 +209,15 @@ assert.equal(player.trialDepth,0);
 
 // Audio follows the match phase, including delayed snapshots and reconnects.
 const {loadVoices,riftSound}=await import("../js/rift-audio.js");
-const cues=[],verdicts=[];
+const cues=[],verdicts=[],tracks=[];
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
 sfx.ctx={
   currentTime:0,decodeAudioData:async path=>path,
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
-    start(_,offset,length){
+    start(when,offset,length){
+      if(this.buffer==="sfx/rift-battle.mp3")tracks.push({when,offset,src:this});
       if(this.buffer.startsWith("sfx/rift-descent.mp3"))cues.push({offset,length,src:this});
       if(this.buffer.startsWith("sfx/rift-verdict.mp3"))verdicts.push({offset,length,src:this});
     },
@@ -224,6 +225,8 @@ sfx.ctx={
 };
 sfx.master={};
 sfx.thump=()=>{};
+sfx.brush=()=>{};
+sfx.music.pause=()=>{};
 await loadVoices();
 globalThis.fetch=oldFetch;
 const rise={phase:"lift",left:campaign.rift.lift-.2},impact={phase:"slam",left:campaign.rift.slam-.2};
@@ -233,13 +236,20 @@ riftSound(rise,impact);
 riftSound(impact,impact);
 riftSound(impact,sink);
 riftSound(sink,emerge);
+assert.equal(tracks.length,0);
 riftSound(emerge,hush);
+assert.equal(tracks.length,1);
+assert.ok(Math.abs(tracks[0].when-(hush.left-.45))<1e-6);
+assert.equal(tracks[0].offset,.4);
+assert.equal(sfx.musicMuted,false);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
 assert.ok(Math.abs(cues[0].offset+cues[0].length-21.42)<1e-6);
 assert.ok(!cues[0].src.stopped);
 riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
+assert.ok(tracks[0].src.stopped);
+assert.equal(sfx.musicMuted,true);
 riftSound(null,sink);
 assert.ok(Math.abs(cues[1].length-(2+campaign.rift.muster+campaign.rift.hush))<1e-6);
 riftSound(sink,null);
@@ -249,15 +259,19 @@ assert.equal(verdicts.length,0);
 riftSound(hush,null);
 riftSound(null,{...emerge,standalone:true,left:campaign.rift.standaloneMuster});
 assert.equal(cues.length,3);
+assert.equal(tracks.length,3);
+assert.equal(tracks[2].when,0);
 const ritual={phase:"ritual",left:campaign.rift.ritual};
 riftSound(hush,ritual);
 riftSound(ritual,{...ritual,left:1.55});
+assert.equal(tracks.length,3);
 assert.equal(verdicts.length,1);
 assert.equal(verdicts[0].offset,0);
 assert.equal(verdicts[0].length,2.4);
 riftSound(ritual,null);
 assert.ok(verdicts[0].src.stopped);
 riftSound(null,{...ritual,standalone:true,left:1.4});
+assert.ok(Math.abs(tracks.at(-1).offset-1.85)<1e-6);
 assert.equal(verdicts.length,2);
 assert.equal(verdicts[1].offset,1);
 assert.equal(verdicts[1].length,1.4);
@@ -272,5 +286,28 @@ assert.ok(Math.abs(cues[3].offset-8)<1e-6);
 riftSound(suspension,impact);
 assert.equal(cues.length,4);
 riftSound(impact,null);
+
+// One uninterrupted track, even while muted or in Sudden Death.
+const battle={phase:"battle",left:55},last={phase:"last",left:30},sudden={phase:"sudden",left:12};
+riftSound(null,battle);
+const track=tracks.at(-1),trackCount=tracks.length;
+assert.ok(Math.abs(track.offset-(.4+.45+2.4+.55+5))<1e-6);
+sfx.toggleMusic();
+assert.equal(sfx.trialMusic.volume.gain.value,0);
+sfx.setMusicVolume(.25);
+assert.equal(sfx.trialMusic.volume.gain.value,0);
+sfx.toggleMusic();
+assert.equal(sfx.trialMusic.volume.gain.value,.25);
+riftSound(battle,last);
+riftSound(last,sudden);
+assert.equal(tracks.length,trackCount);
+assert.ok(!track.src.stopped);
+riftSound(sudden,{phase:"prize",standalone:true});
+assert.ok(track.src.stopped);
+assert.equal(sfx.trialMusic,null);
+riftSound(null,battle);
+riftSound(battle,{phase:"prize"});
+assert.ok(tracks.at(-1).src.stopped);
+assert.equal(sfx.trialMusic,null);
 
 console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");

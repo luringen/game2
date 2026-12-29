@@ -1845,6 +1845,7 @@ export class Game {
   }
 
   leaveNet() {
+    sfx.stopTrialMusic();
     const net = this.net;
     this.net = null;
     this.online = false;
@@ -2004,6 +2005,7 @@ export class Game {
     if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);
     if (!this.online && msg.t !== "closed") return;
     if (msg.t === "closed") {
+      sfx.stopTrialMusic();
       this.player?.stopBeam?.();
       sfx.cinematic(false,null);
       if (!this.online) return;
