@@ -5,8 +5,6 @@ import {campaign} from "./campaign-rules.js";
 const feedbackClips={
   swing:["swing-2",.19,1.21,.33,.14,0],
   launch:["strike-1",.18,1.24,.26,.15,0],
-  hit:["oak",.43,1.09,.15,.094,1],
-  heavy:["strike-3",.32,.84,.35,.12,2],
   critical:["storm-bolt-2",.40,1.22,.32,.13,3],
   fallen:["latch",.48,1.28,.32,.11,3],
   mob:["mob-tap",.39,1,.21,.115,1],
@@ -54,7 +52,7 @@ const ghostClips=[
 ];
 
 const heroClips={
-  rogue:["bolt","phantom","hit","repulse","clone","swap","ambush","execute","flash","dash"],
+  rogue:["bolt","phantom","repulse","clone","swap","ambush","execute","flash","dash"],
   dreadbeard:["shot"],
   siren:["tide-lance","q","e","r","move"],
   shadowgem:["arrow","starflight","snare","bind","meteor-rain","meteor","roll","blink"],
@@ -625,6 +623,11 @@ export class Sfx {
     this.playEffect(35);
   }
 
+  // One shared retrigger limit for cleaves, bounced shots and PvP damage ticks.
+  confirmHit(damage,heavy=false){
+    if(damage>0)this.feedback("mob",heavy||damage>=campaign.effects.heavyDamage?1.13:1);
+  }
+
   feedback(kind,volume=1){
     const ctx=this.ctx;
     if(!ctx||ctx.state!=="running"||volume<=0)return;
@@ -673,9 +676,10 @@ export class Sfx {
     this.playEffect(38,volume*.76,{fadeAt:1});
   }
 
-  playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false,delay=0,rate=1}={}) {
+  playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false,delay=0,rate=1,pan}={}) {
     let buffer=this.buffers[index];
-    const count=takeCounts[index];
+    // Distant casts should not advance the local player's take sequence.
+    const count=pan==null&&takeCounts[index];
     if(count&&volume>0){
       // The first cast can arrive before all the alternate WAVs have loaded.
       for(let i=0;i<count;i++){
@@ -690,8 +694,13 @@ export class Sfx {
     source.buffer=buffer;
     const start=this.ctx.currentTime+delay;
     if(rate!==1)source.playbackRate.value=rate;
-    let gain;
-    if(volume===1&&fadeAt==null&&!offset&&!interruptible)source.connect(this.master);
+    let gain,output=this.master;
+    if(pan!=null&&this.ctx.createStereoPanner){
+      output=this.ctx.createStereoPanner();
+      output.pan.value=pan;
+      output.connect(this.master);
+    }
+    if(volume===1&&fadeAt==null&&!offset&&!interruptible)source.connect(output);
     else{
       gain=this.ctx.createGain();
       gain.gain.value=volume;
@@ -704,7 +713,7 @@ export class Sfx {
         gain.gain.setValueAtTime(volume,fade);
         gain.gain.linearRampToValueAtTime(0,fade+.25);
       }
-      source.connect(gain);gain.connect(this.master);
+      source.connect(gain);gain.connect(output);
     }
     source.start(start,offset);
     if(fadeAt!=null)source.stop(start+fadeAt+.25);

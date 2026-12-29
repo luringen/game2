@@ -2566,14 +2566,12 @@ export class Game {
       if(killer?.isPlayer){
         this.hitUntil=this.time+.16;
         this.finisher=msg.hp<=0;
+        if(killer.hero)sfx.confirmHit(dealt);
         if(killer.hero&&this.finisher){
           const text=msg.combo>1?msg.combo+" × TAKEDOWN":killer.hp<=killer.maxHp*.1?"LAST BREATH":"TAKEDOWN";
           const at=this.port?.phase==="islands"?victim:killer;
           this.floaters.push({x:at.x,y:at.y-90,vy:-24,text,life:1,max:1,color:"#ffd98d",size:18});
           sfx.feedback("kill"+Math.min(5,Math.max(1,msg.streak||1)));
-        }else if(killer.hero&&msg.source&&(heavy||this.time>=(killer.impactSoundAt||0))){
-          killer.impactSoundAt=this.time+.16;
-          sfx.feedback(heavy?"heavy":"hit",heavy ? .9 : .65);
         }
       }
     }

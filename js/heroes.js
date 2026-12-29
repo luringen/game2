@@ -10,6 +10,7 @@ import {spells} from "./spells.js";
 import {crew} from "./crew.js";
 import {fleet} from "./fleet.js";
 import {sfx} from "./audio.js";
+import {nearbyCast} from "./nearby-audio.js";
 import {bounty,plunder,campaignProgress,campaignImpact,hitNumber} from "./campaign-feedback.js";
 
 export const xp=[0,55,120,185,255,325,400,480,565,655,750,850,1030,1270,1580];
@@ -123,6 +124,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     if(f.isPlayer)f.stopBeam=sfx.playEffect(beam,1,{
       offset:Math.max(0,beamDuration-p.hero.wrath),interruptible:true
     });
+    else if(prev&&p.hero.wrath>beamDuration-.35)nearbyCast(g,f,{kind:"beam",look:p.look});
   }else if(!p.hero.wrath&&prev?.wrath){
     if(prev.wrath>.12||!p.hp)f.stopBeam?.();
     f.stopBeam=null;
@@ -307,7 +309,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
 }
 
 // Follow server events, never snapshot restores or predicted inputs.
-function rogueSound(f,m,now){
+function rogueSound(f,m){
   // An older projectile may land in the middle of the next charge.
   if(m.kind==="veilCancel"||m.kind==="veilFire"||(m.kind==="veilHit"&&m.slot==="r")||m.kind==="veilBlink"){
     f.stopVeilCharge?.();
@@ -330,10 +332,6 @@ function rogueSound(f,m,now){
     case "veilHit":
       if(m.slot==="q")sfx.playEffect("rogue-repulse",m.hit?.72:.45);
       else if(m.slot==="r")sfx.playEffect(m.hit?"rogue-execute":"rogue-flash",m.hit?.83:.4);
-      else if(now>=(f.nextVeilHitSound??0)){
-        f.nextVeilHitSound=now+.085;
-        sfx.playEffect("rogue-hit",m.slot==="phantom"?.4:.27);
-      }
       break;
   }
 }
@@ -360,10 +358,11 @@ function combatCue(g,f,m){
 
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
+  if(f&&!f.isPlayer)nearbyCast(g,f,m);
   if(m.kind==="legend")return beginLegend(g,f,m);
   if(["prime","finish","interrupt","evade"].includes(m.kind))return combatCue(g,f,m);
   if(m.kind?.startsWith("veil")){
-    if(f?.isPlayer)rogueSound(f,m,g.time);
+    if(f?.isPlayer)rogueSound(f,m);
     return veilEvent(g,f,m);
   }
   if(m.kind==="rebirth"){
@@ -680,6 +679,7 @@ export function heroEvent(g,m){
     else if(m.slot!=="undertow"&&!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))
       g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
+      sfx.confirmHit(m.n,m.heavy||m.crit);
       if(!g.port||m.target==null)hitNumber(g,m);
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
     }

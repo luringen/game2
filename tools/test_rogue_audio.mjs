@@ -20,7 +20,7 @@ send("Fire","s");
 send("Fire","s",{echo:true});
 g.time+=.25;
 send("Hit","phantom");
-send("Hit","phantom"); // Coalesce overlapping hits from the double.
+send("Hit","phantom"); // Damage confirmation owns the tap, never the clone VFX.
 send("Blink","e");
 send("Hit","q",{hit:true});
 send("Cast","r");
@@ -28,6 +28,6 @@ send("Hit","r",{hit:true});
 send("Cast","s");
 send("Cancel");
 send("Blink","move");
-assert.deepEqual(heard,["bolt","clone","hit","phantom","bolt","hit","swap",
+assert.deepEqual(heard,["bolt","clone","phantom","bolt","swap",
   "repulse","ambush","stop","execute","flash"].map(k=>k==="stop"?k:"rogue-"+k));
 console.log("Rogue casts, clone, late hits, interrupts and remote silence OK");

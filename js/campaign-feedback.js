@@ -354,5 +354,4 @@ export function campaignImpact(g,f,m){
   }
   if(!f?.isPlayer)return;
   hitNumber(g,m);
-  if(m.n>0)sfx.feedback("mob",m.heavy||m.crit?1.13:1);
 }
