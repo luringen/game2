@@ -34,8 +34,10 @@ function pattern(j,t){
 export function skirtMesh(anchors){
   const vertices=new Float32Array(cols*(rows+1)*8),indices=new Uint16Array(rows*(cols-1)*6);
   const [hx,hy,hz]=anchors.Hips;
-  const feet=["LeftFoot","RightFoot"].map((key,i)=>({
-    joint:16*Object.keys(anchors).indexOf(key),x:i?-.11:.11
+  const bones=Object.keys(anchors);
+  const feet=["Left","Right"].map((side,i)=>({
+    joint:16*bones.indexOf(side+"Foot"),x:i?-.11:.11,
+    knee:16*bones.indexOf(side+"Leg"),point:anchors[side+"Leg"]
   }));
   const cut=[],lines=[];
   let at=0;
@@ -64,19 +66,24 @@ export function skirtMesh(anchors){
     const gait=f.gait||0,sprint=ease(((f.stepSpeed||0)-355)/172);
     const run=gait*mix(.32,1,f.runWeight||0),stride=f.stride||0;
     const crosswind=Math.sin(a)*(f.trailX||0)-Math.cos(a)*(f.trailY||0);
-    const sway=-.16*crosswind+.09*(f.turnLean||0);
+    const sway=-.08*crosswind+.05*(f.turnLean||0);
     const height=pose[2]*hx+pose[6]*hy+pose[10]*hz+pose[14];
     const yaw=Math.atan2(pose[1],pose[0])*.34;
-    const c=Math.cos(yaw),s=Math.sin(yaw),lift=run*(.36+.14*sprint);
+    const c=Math.cos(yaw),s=Math.sin(yaw),lift=run*(.295+.045*sprint);
     // The heel briefly comes up to belt height during Running. Use its
-    // animated sole rather than guessing which leg leads from the clock.
-    let heelY=0,heelZ=-2,heelX=0;
-    for(const {joint:k,x} of feet){
-      const z=pose[k+2]*x+pose[k+6]*.02-pose[k+10]*.95+pose[k+14];
-      if(z<=heelZ)continue;
-      heelZ=z;
-      heelY=pose[k+1]*x+pose[k+5]*.02-pose[k+9]*.95+pose[k+13];
-      heelX=pose[k]*x+pose[k+4]*.02-pose[k+8]*.95+pose[k+12];
+    // animated sole and shin to lift only the section above the bent leg.
+    // Sample both legs continuously. Switching to whichever heel was
+    // higher caused a discontinuity at the middle of every stride.
+    let stretch=0;
+    for(const foot of feet){
+      const {joint:k,x,knee:h,point:[px,py,pz]}=foot;
+      foot.xHeel=pose[k]*x+pose[k+4]*.02-pose[k+8]*.95+pose[k+12];
+      foot.yHeel=pose[k+1]*x+pose[k+5]*.02-pose[k+9]*.95+pose[k+13];
+      foot.zHeel=pose[k+2]*x+pose[k+6]*.02-pose[k+10]*.95+pose[k+14];
+      foot.xKnee=pose[h]*px+pose[h+4]*py+pose[h+8]*pz+pose[h+12];
+      foot.yKnee=pose[h+1]*px+pose[h+5]*py+pose[h+9]*pz+pose[h+13];
+      foot.zKnee=pose[h+2]*px+pose[h+6]*py+pose[h+10]*pz+pose[h+14];
+      stretch=Math.max(stretch,ease((foot.yHeel-.53)/.29));
     }
     let at=0;
     for(const {t,flare,loose,wind} of lines){
@@ -84,8 +91,8 @@ export function skirtMesh(anchors){
       const breeze=Math.sin(time*2.56-t*4.4);
       const width=(.175+.079*flare+.19*t+.074*wind)*(1-.32*tuck*loose-.105*run*wind);
       const release=mix(loose,ease(t/.22),run)*(1-tuck);
-      const support=run*(1-tuck)*ease(t/.18)*(1-.9*(1-sprint)*ease((t-.72)/.28));
-      const flutter=(.011+.022*run)*wind;
+      const support=run*(1-tuck)*ease(t/.16);
+      const flutter=(.011+.011*run)*wind;
       for(const {u,r,side,back,pleat,curl,length} of cut){
         const fold=(.09+.91*t)*pleat;
         const roll=curl*.057*loose;
@@ -96,14 +103,20 @@ export function skirtMesh(anchors){
         const dx=pose[0]*px+pose[4]*py+pose[8]*pz+pose[12];
         const dy=pose[1]*px+pose[5]*py+pose[9]*pz+pose[13];
         const dz=pose[2]*px+pose[6]*py+pose[10]*pz+pose[14];
-        const trail=y+run*(.57+.08*back+.1*(1-t))*t+flutter*(breeze+u*swing);
-        const drop=z+height+lift*t+flutter*(breeze-u*swing)+run*(.03*back-.13*r*r*t);
+        // Keep the train close to the thighs. Only the raised heel needs room.
+        const trail=y+run*(.19+.04*sprint+.135*back*stretch+.055*(1-t))*t+flutter*(breeze+u*swing);
+        const drop=z+height+lift*t+flutter*(breeze-u*swing)+run*(.024*back-.08*r*r*t);
         const clothX=mix(dx,c*x-s*trail,release),clothY=mix(dy,s*x+c*trail,release);
-        const overHeel=heelZ+.06-1.42*(clothY-heelY)**2-1.6*(clothX-heelX)**2;
         const clothZ=mix(dz,drop,release);
+        let clearance=clothZ;
+        if(support)for(const leg of feet){
+          const overHeel=leg.zHeel+.059-4.1*(clothY-leg.yHeel)**2-1.32*(clothX-leg.xHeel)**2;
+          const overShin=leg.zKnee+.142-1.52*(clothY-leg.yKnee)**2-1.32*(clothX-leg.xKnee)**2;
+          clearance=Math.max(clearance,overHeel,overShin);
+        }
         vertices[at]=clothX;
         vertices[at+1]=clothY;
-        vertices[at+2]=Math.max(-.936,clothZ+support*Math.max(0,overHeel-clothZ));
+        vertices[at+2]=Math.max(-.936,mix(clothZ,clearance,support));
         at+=8;
       }
     }

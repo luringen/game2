@@ -629,7 +629,7 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
-    const zoom=f.previewRim?(profile.warlord?1.34:1.625):profile.warlord?.94:1;
+    const zoom=f.previewRim?(profile.warlord?1.34:hero==="drake"?1.42:1.625):profile.warlord?.94:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;

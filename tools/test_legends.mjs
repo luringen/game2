@@ -143,7 +143,26 @@ for(const key of Object.keys(legends)){
     }
   }
   assert.ok(delta<6,key+" weapon socket jumped between frames");
-  if(key==="drake"||key==="samurai"){
+  if(key==="drake"){
+    assert.ok(low>-.83&&high<-.54,"Varkos stays slightly above deck while moving and casting");
+    const fly={gait:1,trailX:1,trailY:0};
+    const idle=move({},.5,0).pose.slice();
+    const {pose,glide,hover}=move(fly,.5,0);
+    const flight=pose.slice();
+    assert.ok(glide&&hover>.2);
+    assert.deepEqual(move({...fly,stride:Math.PI},.5,0).pose,flight,"no ground step cycle");
+    assert.equal(move({fallen:true},.5,0).hover,0);
+    const joint=(p,name,d)=>{
+      const i=Object.keys(anchors).indexOf(name)*16+d,[x,y,z]=anchors[name];
+      return p[i]*x+p[i+4]*y+p[i+8]*z+p[i+12];
+    };
+    assert.ok(joint(flight,"Head",1)<joint(idle,"Head",1)-.10,"leans into flight");
+    for(const p of [idle,flight])for(const side of ["Left","Right"]){
+      assert.ok(joint(p,side+"Hand",2)<joint(p,side+"ForeArm",2)-.15,"wrists hang below elbows");
+      const hand=Object.keys(anchors).indexOf(side+"Hand")*16;
+      assert.ok(p[hand+2]*(side==="Left"?1:-1)<-.78,"claws point down at rest");
+    }
+  }else if(key==="samurai"){
     assert.ok(low>-.99&&high<-.87,key+" foot plane during stride");
   }
   console.log(key,"OK");

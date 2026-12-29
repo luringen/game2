@@ -2562,7 +2562,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
     }
     ctx.restore();
   }
-  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"||look.key==="wick"||grounded?0:
+  const bob=-liftOff*(14+2*Math.sin(time*8))+(look.key==="jarl"||look.key==="wick"||look.key==="drake"||grounded?0:
     (1-gait)*breath*.95+gait*Math.cos(phase*2)*(.8+(f.runWeight??1)*.95));
   const step=Math.sin(phase)*gait;
 

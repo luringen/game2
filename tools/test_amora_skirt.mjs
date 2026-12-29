@@ -27,14 +27,20 @@ function overFoot(x,y){
 const feet=["LeftFoot","RightFoot"].map(name=>16*Object.keys(anchors).indexOf(name));
 for(const speed of [0,322,440,600,"roll"]){
   const rolling=speed==="roll",duration=.225;
-  let covered=0;
-  for(let i=0;i<96;i++){
-    const t=i/96*(rolling?duration:1),a=Math.PI/4;
-    const f={gait:+!!speed,stepSpeed:rolling?640:speed,runWeight:1,stride:i*Math.PI/48};
+  const samples=192,covered=[0,0],previous=v.slice();
+  let farthest=0;
+  for(let i=0;i<samples;i++){
+    const t=i/samples*(rolling?duration:1),a=Math.PI/4;
+    const f={gait:+!!speed,stepSpeed:rolling?640:speed,runWeight:1,stride:i*2*Math.PI/samples};
     if(rolling)f.rangerRoll={at:0,a,duration};
     const {pose,tuck}=move(f,t,a);
     drape(f,pose,t,a,tuck);
-    for(let k=0;k<v.length;k+=8)assert.ok(v[k+2]>=-.95,"hem below deck");
+    for(let k=0;k<v.length;k+=8){
+      assert.ok(v[k+2]>=-.95,"hem below deck");
+      farthest=Math.max(farthest,v[k+1]);
+      if(i&&!rolling)assert.ok(Math.abs(v[k+2]-previous[k+2])<.09,"hem jumps on support change");
+    }
+    previous.set(v);
     assert.ok(v.every(Number.isFinite));
     if(!speed||rolling)continue;
     for(const [j,k] of feet.entries()){
@@ -42,11 +48,18 @@ for(const speed of [0,322,440,600,"roll"]){
       const at=d=>pose[k+d]*x+pose[k+d+4]*.02-pose[k+d+8]*.95+pose[k+d+12];
       if(at(1)<.235)continue;
       const cloth=overFoot(at(0),at(1));
-      if(!Number.isFinite(cloth))continue;
+      if(!Number.isFinite(cloth)){
+        // A fully extended foot can now trail beyond the shortened hem.
+        assert.ok(at(1)>.55,"gap in the cloth near the thigh");
+        continue;
+      }
       assert.ok(cloth>at(2),"raised heel through skirt");
-      covered++;
+      covered[j]++;
     }
   }
-  if(speed&&!rolling)assert.ok(covered>75,"both legs pass under the skirt");
+  if(speed&&!rolling){
+    assert.ok(covered.every(n=>n>=60),"each leg passes under the shortened skirt");
+    assert.ok(farthest<(speed===322?.86:.91),"train extends too far behind hips");
+  }
 }
 console.log("Amora skirt, heel clearance and roll OK");
