@@ -6,14 +6,13 @@ const feedbackClips={
   swing:["swing-2",.19,1.21,.33,.14,0],
   launch:["strike-1",.18,1.24,.26,.15,0],
   critical:["storm-bolt-2",.40,1.22,.32,.13,3],
-  fallen:["latch",.48,1.28,.32,.11,3],
-  mob:["mob-tap",.39,1,.21,.115,1],
-  gold:["purse",.61,1,.406,.19,4],
-  campCoins:["camp-coins",.64,1,.294,.16,4],
-  plunder:["plunder",.83,1,.675,.29,5],
-  ...Object.fromEntries([1,2,3,4,5].map(i=>["kill"+i,["takedown-"+i,.76,1,1.8,.12,5]])),
+  mob:["mob-tap",.57,1,.21,.115,1],
+  gold:["purse",.73,1,.406,.19,4],
+  campCoins:["camp-coins",.68,1,.294,.16,4],
+  plunder:["plunder",.70,1,.675,.29,5],
+  ...Object.fromEntries([1,2,3,4,5].map(i=>["kill"+i,["takedown-"+i,.86,1,Infinity,.10,6]])),
   mend:["mend",.33,1,.31,.16,4],
-  rebirth:["respawn",.65,1,.882,.45,5],
+  rebirth:["respawn",.48,1,.882,.45,5],
   level:["ascend",.68,1,1.35,.45,5]
 };
 
@@ -67,6 +66,27 @@ const takeCounts={
   "dreadbeard-shot":2, "siren-tide-lance":3, "rogue-phantom":2,
   "shadowgem-arrow":3, "shadowgem-meteor":3, "amora-kiss":2
 };
+// Local casts only. Match short-term levels across kits while keeping the
+// wind-up, release and tails within each recording intact. Remote casts use
+// their own measured excerpts and distance falloff in nearby-audio.js.
+const castGain={
+  34:1.75,38:.54,"dreadbeard-shot":.8,"siren-tide-lance":1.18,
+  shockwave:1.65,"crescent-lance":1.18,"thunderpiercer":.83,"storm-spiral":.78,
+  "storm-beam":.93,"siren-e":1.26,"siren-move":1.18,"siren-q":1.12,
+  "rogue-execute":.8,"dragon-breath":.9,"amora-soulmates":.9,
+  "shadowgem-bind":.84,"hook-catch":.8
+};
+
+// Keep the signal linear below the loudest overlaps. Only round peaks
+// when several casters, a takedown and the Trial score coincide.
+function peakGuard(ctx){
+  const guard=ctx.createWaveShaper();
+  guard.curve=Float32Array.from({length:2049},(_,i)=>{
+    const x=i/1024-1,a=Math.abs(x);
+    return a<=.62?x:Math.sign(x)*(.62+.31*Math.tanh((a-.62)/.31));
+  });
+  return guard;
+}
 const heroFiles=Object.entries(heroClips).flatMap(([hero,names])=>
   names.flatMap(name=>{
     const key=hero+"-"+name;
@@ -245,10 +265,10 @@ export class Sfx {
     node.playbackRate.value=this.slow ? .68 : 1;
     node.loop=i===5;
     node.level=c.createGain();
-    node.level.gain.value=i===5 ? .85 : i===25||i===26 ? .58 : .4;
+    node.level.gain.value=i==="anchor" ? .75 : i==="last-bell" ? .53 : i===5 ? .85 : i===25||i===26 ? .58 : .4;
     if(i>=30)node.level.gain.value=1;
     node.connect(node.level);
-    node.level.connect(c.destination);
+    node.level.connect(this.output);
     const start=Math.max(c.currentTime,when),seek=i===9?.5:offset;
     const duration=Math.min(i===4?.65:Infinity,(node.buffer.duration-seek)/node.playbackRate.value);
     if(duration<=0)return;
@@ -341,9 +361,9 @@ export class Sfx {
       src.buffer=buffer;
       src.playbackRate.value=rate;
       level.gain.setValueAtTime(0,now);
-      level.gain.linearRampToValueAtTime(.83,now+.006);
+      level.gain.linearRampToValueAtTime(.64,now+.006);
       if(sliding){
-        level.gain.setValueAtTime(.83,now+length-.006);
+        level.gain.setValueAtTime(.64,now+length-.006);
         level.gain.linearRampToValueAtTime(0,now+length);
       }
       src.connect(level).connect(this.master);
@@ -449,7 +469,7 @@ export class Sfx {
         ["mob-tap","feedback/tap.wav"],["purse","feedback/purse.wav"],
         ["plunder","feedback/plunder.wav"],["camp-coins","feedback/camp-coins.wav"],
         ["respawn","feedback/respawn.wav"],
-        ...[1,2,3,4,5].map(i=>["takedown-"+i,"feedback/takedown-"+i+".wav"]),
+        ...[1,2,3,4,5].map(i=>["takedown-"+i,"feedback/takedown-"+i+".wav?v=2"]),
         ["inferna-beam","ember/inferna-beam.wav"],
         ["cinderfall-descent","ember/cinderfall-descent.wav"],
         ["cinderfall-impact","ember/cinderfall-impact.wav"],
@@ -475,7 +495,10 @@ export class Sfx {
       this.master = ctx.createGain();
       this.master.gain.value = 0.55;
       this.filter=ctx.createBiquadFilter();this.filter.frequency.value=20000;
-      this.master.connect(this.filter);this.filter.connect(ctx.destination);
+      this.output=peakGuard(ctx);
+      this.master.connect(this.filter);
+      this.filter.connect(this.output);
+      this.output.connect(ctx.destination);
       const len = Math.floor(ctx.sampleRate * 0.25);
       const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -642,6 +665,14 @@ export class Sfx {
     const buffer=this.buffers[key],now=ctx.currentTime;
     if(!buffer||now<(this.feedbackTimes.get(kind)??0))return;
     const {effects}=campaign,voices=this.feedbackVoices;
+    const takedown=key.startsWith("takedown-");
+    // Let the full stereo clip ring out between kills. A rapid follow-up
+    // replaces the previous tail instead of summing two bass transients.
+    if(takedown)for(const voice of voices){
+      if(!voice.takedown)continue;
+      voice.node.stop(release(voice.gain));
+      voices.delete(voice);
+    }
     // Let a level or bounty cut through a crowd without stacking hits.
     if(voices.size>=effects.voices){
       let quiet;
@@ -656,16 +687,16 @@ export class Sfx {
     this.feedbackTimes.set(kind,now+interval);
     const node=ctx.createBufferSource(),level=ctx.createGain();
     node.buffer=buffer;
-    const pitch=rate*(1+(Math.random()*2-1)*effects.pitchVariation);
+    const pitch=takedown?1:rate*(1+(Math.random()*2-1)*effects.pitchVariation);
     node.playbackRate.value=pitch;
     const start=now+delay,end=start+Math.min(length,buffer.duration)/pitch;
-    const peak=volume*gain*effects.volume*(.93+Math.random()*.14);
+    const peak=volume*gain*effects.volume*(takedown?1:.93+Math.random()*.14);
     level.gain.setValueAtTime(0,start);
     level.gain.linearRampToValueAtTime(peak,start+.003);
     level.gain.setValueAtTime(peak,end-.044);
     level.gain.linearRampToValueAtTime(0,end);
     node.connect(level);level.connect(this.master);
-    const voice={node,gain:level,priority};
+    const voice={node,gain:level,priority,takedown};
     voices.add(voice);
     node.onended=()=>voices.delete(voice);
     node.start(start);node.stop(end);
@@ -683,6 +714,7 @@ export class Sfx {
   }
 
   playEffect(index,volume=1,{fadeAt,offset=0,interruptible=false,delay=0,rate=1,pan}={}) {
+    if(pan==null)volume*=castGain[index]??1;
     let buffer=this.buffers[index];
     // Distant casts should not advance the local player's take sequence.
     const count=pan==null&&takeCounts[index];
@@ -801,21 +833,6 @@ export class Sfx {
     gain2.connect(this.master);
     osc2.start(t + 0.06);
     osc2.stop(t + 0.24);
-  }
-
-  down() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(340, t);
-    osc.frequency.exponentialRampToValueAtTime(90, t + 0.28);
-    const gain = envGain(ctx, t, 0.3, 0.2);
-    osc.connect(gain);
-    gain.connect(this.master);
-    osc.start(t);
-    osc.stop(t + 0.32);
   }
 
   splinter(volume){

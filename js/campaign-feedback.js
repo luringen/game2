@@ -71,7 +71,6 @@ export function campaignProgress(g,f,p,port=g.port){
     f.bagGain=null;
     if(g.port?.carriedBank&&f.isPlayer){
       f.goldLoss={at:g.time,value:prev.wallet-h.wallet};
-      sfx.feedback("fallen");
     }
   }
   f.bountyGold=f.plunderGold=0;

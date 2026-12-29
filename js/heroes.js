@@ -173,6 +173,10 @@ export function syncHero(g,f,p,phase,port=g.port){
     f.loweredAt=g.time;
   }
   f.hero=p.hero;f.maxHp=p.hero.cap;f.heroAt=g.time;
+  // Only a fresh, visible Space dash. Restored cooldowns must stay quiet.
+  if(!f.isPlayer&&phase==="play"&&p.hp>0&&p.dodge&&prev?.dash?.length===0&&
+      p.hero.dash?.[0]>p.hero.dashMax-.25)
+    nearbyCast(g,f,{kind:"dodge",x:p.x,y:p.y});
   if(f.isPlayer){
     f.dodgeCdMax=p.hero.dashMax;
     f.dodgeCharges=1-p.hero.dash.length;

@@ -6,6 +6,8 @@ globalThis.Path2D=class {lineTo(){} moveTo(){} arc(){} rect(){} bezierCurveTo(){
 const {Game}=await import("../js/game.js");
 const {heroEvent,syncHero}=await import("../js/heroes.js");
 const {sfx}=await import("../js/audio.js");
+const {nearbyCast}=await import("../js/nearby-audio.js");
+const {campaignProgress}=await import("../js/campaign-feedback.js");
 const me={id:1,isPlayer:true,look:{key:"jarl"},hero:{},x:0,y:0,hp:118,maxHp:118};
 const enemy={...me,id:2,isPlayer:false,x:190};
 const rival={...enemy,id:3,x:-180,look:{key:"siren"}};
@@ -26,7 +28,26 @@ hurt(10,{attacker:3});
 assert.equal(hits.length,4);
 hurt(enemy.hp,{streak:3});
 assert.deepEqual(hits.slice(-2),[["mob",1.13],["kill3",1]]);
+for(const streak of [1,2,3,4,5,6]){
+  enemy.hp=40;
+  hurt(40,{streak});
+  assert.equal(hits.at(-1)[0],"kill"+Math.min(streak,5));
+}
 enemy.hp=118;
+
+// Neither the local death nor the accompanying loss of carried gold plays a cue.
+const deadGame={...game,fallFX(){},clearKit(){},noteDeath:Game.prototype.noteDeath,
+  port:{phase:"islands",carriedBank:true}};
+const before=hits.length;
+for(const attacker of [null,2]){
+  const self={...me,hero:{harbor:true,wallet:5000},hp:40,deaths:0};
+  deadGame.fighters=[self,enemy];
+  Game.prototype.onHurt.call(deadGame,{id:1,attacker,hp:0,dealt:40,source:attacker?"sniper":"creep"});
+  campaignProgress(deadGame,self,{hp:0,hero:{wallet:4500}});
+  assert(self.down);
+  assert.equal(self.goldLoss.value,500);
+}
+assert.equal(hits.length,before);
 
 sfx.ctx={state:"running",currentTime:1};
 for(const k of ["thunderpiercer","siren-r","storm-beam","rogue-phantom","dreadbeard-shot"])sfx.buffers[k]={};
@@ -43,6 +64,7 @@ fire(190);fire(190);
 assert.equal(casts.length,1);
 assert.equal(casts[0].name,"thunderpiercer");
 assert(casts[0].pan>0);
+assert(casts[0].volume>.55);
 sfx.ctx.currentTime+=.16;
 ult();ult();fire(190);
 assert.equal(casts.length,2);
@@ -60,4 +82,31 @@ for(const interval of [.22,.18,.56]){
   heroEvent(game,{kind:"broadside",id:3,look:"king",x:40,y:20});
 }
 assert.equal(casts.filter(c=>c.name==="dreadbeard-shot").length,1);
+// The impact point can be in earshot even when the caster is offscreen.
+sfx.ctx.currentTime+=1;
+sfx.buffers.thunderfall={};
+nearbyCast(game,{...enemy,x:1450},{kind:"thunder",x:-80,y:0});
+assert.equal(casts.at(-1).name,"thunderfall");
+assert(casts.at(-1).pan<0);
+const n=casts.length;
+for(let i=0;i<80;i++){
+  sfx.ctx.currentTime+=.02;
+  fire(180);
+  ult();
+  nearbyCast(game,enemy,{kind:"thunder",x:-80,y:0});
+}
+assert(casts.length-n<=8);
+const dodge=(dash,dodge=1)=>syncHero(game,enemy,{id:2,x:-140,y:0,hp:118,look:"jarl",dodge,
+  hero:{cap:118,dash,dashMax:4}},"play");
+sfx.ctx.currentTime+=1;
+const start=casts.length;
+dodge([3.95]); // Reconnect mid-dash.
+dodge([],0);
+dodge([3.91]);
+dodge([3.85]);
+assert.equal(casts.length,start+1);
+assert.equal(casts.at(-1).name,34);
+assert(casts.at(-1).pan<0);
+fire(190);
+assert.equal(casts.at(-1).name,"thunderpiercer");
 console.log("Shared hit sound, directional proximity, hidden players, overlapping casts and volley limits OK");

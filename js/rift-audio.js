@@ -2,32 +2,48 @@ import {sfx} from "./audio.js";
 import {campaign} from "./campaign-rules.js";
 
 const clips=new Map(),active=new Set();
-let descent=null;
+let descent=null,gateTake=null;
 export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
   const keys=["herald","verdict","events","chest","battle"];
   if(!standalone)keys.push("welcome","prepare","descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=10":key==="verdict"||key==="battle"?".mp3":".wav";
+    const extension=key==="descent"?".mp3?v=10":key==="verdict"||key==="battle"?".mp3":
+      key==="prepare"?".wav?v=2":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
   }));
 }
-function play(name,a,b,gain=1,rate=1){
+function play(name,a,b,gain=1,rate=1,delay=0){
   const ctx=sfx.ctx,buffer=clips.get(name);
   if(!buffer||!ctx||!sfx.master)return;
   const src=ctx.createBufferSource(),volume=ctx.createGain();
   src.buffer=buffer;src.playbackRate.value=rate;
-  const end=ctx.currentTime+(b-a)/rate;
-  volume.gain.setValueAtTime(gain,ctx.currentTime);
-  volume.gain.setValueAtTime(gain,Math.max(ctx.currentTime,end-.09));
+  const start=ctx.currentTime+delay,end=start+(b-a)/rate;
+  volume.gain.setValueAtTime(gain,start);
+  volume.gain.setValueAtTime(gain,Math.max(start,end-.09));
   volume.gain.linearRampToValueAtTime(0,end);
   src.connect(volume);volume.connect(sfx.master);
   active.add(src);src.onended=()=>active.delete(src);
-  src.start(0,a,b-a);
+  src.start(start,a,b-a);
   return src;
+}
+
+// Rhea at 10s, then the original gate herald at 5, 4, 3, 2 and 1.
+// Schedule slightly ahead on the audio clock. Joining late skips elapsed
+// words instead of playing half a syllable or shifting the gate opening.
+function syncGate(p){
+  if(p?.phase!=="gate"){
+    if(active.has(gateTake))gateTake.stop();
+    gateTake=null;
+    return;
+  }
+  if(gateTake||p.left>11||p.left<=0)return;
+  const elapsed=10-p.left;
+  const offset=elapsed<=.06?0:Math.max(5,Math.ceil(elapsed-.045));
+  if(offset<10)gateTake=play("prepare",offset,10,.96,1,Math.max(0,offset-elapsed));
 }
 
 // One recording keeps the fall, impact and speech sample-locked even if a
@@ -71,6 +87,7 @@ function syncTrialMusic(p){
 }
 export function riftSound(prev,p){
   syncTrialMusic(p);
+  syncGate(p);
   const warning=p?.huntIn!=null&&(prev?.huntIn==null||p.huntSerial!==prev.huntSerial);
   const finished=!p||p.phase==="victory"||p.standalone&&p.phase==="prize";
   if(finished||warning||p.phase==="dusk"&&prev?.phase!=="dusk"){
@@ -82,15 +99,12 @@ export function riftSound(prev,p){
   syncDescent(p);
   const voice=(a,b,rate=.94)=>play("herald",a,b,1.08,rate);
   const fx=(a,b,gain=.6)=>play("events",a,b,gain);
-  // Prepare and each number sit on one-second boundaries in a single take.
-  if(p.phase==="gate"&&p.left>0&&p.left<=6&&(!prev||prev.phase!=="gate"||prev.left>6))
-    play("prepare",6-p.left,6,.86);
   if(warning){
     sfx.chime([523,784,1046]);
-    if(p.huntIn>28)play("chest",0,3.5,1.08);
+    if(p.huntIn>28)play("chest",0,3.5,1.65);
   }
   if(p.hunt!=null&&prev?.hunt==null&&p.hunt<2)voice(21,24);
-  if(p.taken&&p.taken!==prev?.taken)fx(3,6.35,.95);
+  if(p.taken&&p.taken!==prev?.taken)fx(3,6.35,.58);
   if(p.phase==="prize"&&Math.floor(p.prizePaid/200)>Math.floor((prev?.prizePaid||0)/200))sfx.feedback("gold",.65);
   if(prev?.phase===p.phase){
     if(p.phase==="ritual"&&Math.ceil(prev.left)>Math.ceil(p.left)&&p.left>0)sfx.thump(172,47,.32,.32);
@@ -99,11 +113,11 @@ export function riftSound(prev,p){
   switch(p.phase){
     case "gate":{
       const welcome=clips.get("welcome");
-      if(p.left>10.2&&welcome)play("welcome",0,welcome.duration||4.13,.97);
+      if(welcome&&p.left>10+(welcome.duration||4.13))play("welcome",0,welcome.duration||4.13,.92);
       break;
     }
-    case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
-    case "dusk":fx(7.56,13.55,1);sfx.brush(p.left,190,1150,.14);break;
+    case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4,.39);play("herald",17.8,20.45,.76,.94)}break;
+    case "dusk":fx(7.56,13.55,.76);sfx.brush(p.left,190,1150,.14);break;
     // Let the rumble fill 2.35 s without catching the next metallic strike.
     case "lift":play("events",13.85,15.93,.32,2.08/2.35);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
@@ -115,7 +129,7 @@ export function riftSound(prev,p){
       sfx.thump(172,47,.32,.32);
       break;
     }
-    case "scatter":fx(16.42,20.9);break;
+    case "scatter":fx(16.42,20.9,.45);break;
     case "last":voice(33.7,38.65);break;
     case "sudden":fx(7,13);break;
     case "prize":sfx.feedback("gold");sfx.brush(2.85,220,2100,.21);sfx.thump(95,165,.65,.31);break;

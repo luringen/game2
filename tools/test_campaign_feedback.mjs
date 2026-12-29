@@ -217,7 +217,7 @@ sfx.ctx={
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
     start(when,offset,length){
-      if(/rift-(welcome|prepare|herald)\.wav/.test(this.buffer))gates.push([this.buffer,offset,length]);
+      if(/rift-(welcome|prepare|herald)\.wav/.test(this.buffer))gates.push([this.buffer,offset,length,when,this]);
       if(this.buffer==="sfx/rift-events.wav"&&offset===7.56)thunder.push({length,src:this});
       if(this.buffer==="sfx/rift-events.wav"&&offset===13.85){
         assert.ok(offset+length<15.94);
@@ -237,13 +237,24 @@ await loadVoices();
 globalThis.fetch=oldFetch;
 const gate=left=>({phase:"gate",left});
 riftSound(null,gate(20));
-riftSound(gate(6.1),gate(5.96));
+riftSound(gate(11.04),gate(10.96));
+riftSound(gate(10.96),gate(9.98));
 riftSound(gate(5.96),gate(4.99));
 riftSound(gate(.01),{phase:"islands"});
-assert.deepEqual(gates.map(g=>g[0]),["sfx/rift-welcome.wav","sfx/rift-prepare.wav","sfx/rift-herald.wav"]);
-assert(Math.abs(gates[1][1]-.04)<.001);
-assert.equal(gates[1][2],5.96);
+assert.deepEqual(gates.map(g=>g[0]),["sfx/rift-welcome.wav","sfx/rift-prepare.wav?v=2","sfx/rift-herald.wav"]);
+assert.equal(gates[1][1],0);
+assert.equal(gates[1][2],10);
+assert(Math.abs(gates[1][3]-.96)<.001);
 assert.equal(gates[2][1],17.8);
+assert.equal(gates[2][4].playbackRate.value,.94);
+riftSound(null,gate(3.54)); // Joining between "four" and "three".
+assert.deepEqual(gates.at(-1).slice(1,3),[7,3]);
+assert(Math.abs(gates.at(-1)[3]-.54)<.001);
+riftSound(gate(3.54),null);
+assert(gates.at(-1)[4].stopped);
+riftSound(null,gate(8));
+assert.deepEqual(gates.at(-1).slice(1,4),[5,5,3]);
+riftSound(gate(8),null);
 const rise={phase:"lift",left:campaign.rift.lift-.2},impact={phase:"slam",left:campaign.rift.slam-.2};
 const sink={phase:"extract",left:2},emerge={phase:"muster",left:campaign.rift.muster},hush={phase:"hush",left:campaign.rift.hush};
 const dusk={phase:"dusk",left:campaign.rift.dusk};

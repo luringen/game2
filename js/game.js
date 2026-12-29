@@ -1457,9 +1457,11 @@ export class Game {
     if (victim.isPlayer) victim.streak = 0;
     if (attacker && attacker !== victim) {
       attacker.frags += 1;
-      if (attacker.isPlayer) attacker.streak += 1;
+      if (attacker.isPlayer) {
+        attacker.streak += 1;
+        sfx.feedback("kill"+Math.min(5,attacker.streak));
+      }
     }
-    if (victim.isPlayer && !attacker?.isPlayer) sfx.down();
   }
 
   burst(f) {
@@ -2584,7 +2586,7 @@ export class Game {
     }else victim.hitDirection=null;
     if(this.port&&msg.hp<before){
       trailDamage(victim,msg.hp,this.time);
-      if(victim.isPlayer&&msg.source==="creep")sfx.feedback("mob",.85);
+      if(victim.isPlayer&&msg.hp>0&&msg.source==="creep")sfx.feedback("mob",.85);
     }
     const soaked = msg.soaked || 0;
     this.blood?.hurt(this,victim,msg,dealt);
@@ -2673,18 +2675,13 @@ export class Game {
       victim.deaths = info.deaths;
     }
     if (victim.announced) return;
-    if (!info.attackerId) {
-      victim.announced = true;
-      if (victim.isPlayer) sfx.down();
-      return;
-    }
     victim.announced = true;
+    if (!info.attackerId) return;
     const attacker = this.fighters.find((f) => f.id === info.attackerId);
     if (attacker && attacker !== victim) {
       if (typeof info.frags === "number") attacker.frags = info.frags;
       if (typeof info.streak === "number") attacker.streak = info.streak;
     }
-    if (victim.isPlayer && !attacker?.isPlayer) sfx.down();
   }
 
   onHealed(msg) {

@@ -9,6 +9,7 @@ const {sfx,Sfx}=await import("../js/audio.js");
 const sampler=new Sfx(),heard=[];
 sampler.ctx={
   currentTime:1,
+  createGain(){return {gain:{value:1},connect(){}}},
   createBufferSource(){return {connect(){},start(t){heard.push([this.buffer.id,t])}}}
 };
 for(const [name,count] of [
@@ -30,6 +31,32 @@ for(const missing of ["shadowgem-arrow-2","shadowgem-arrow"]){
   const before=heard.length;
   sampler.playEffect("shadowgem-arrow");
   assert.deepEqual(heard.slice(before),[[3,1]]);
+}
+
+// Stingers use the full take at the authored pitch, even for the longer
+// fifth kill. A follow-up should release the previous bass tail.
+const kills=new Sfx();
+kills.ctx={
+  currentTime:0,state:"running",
+  createGain(){return {context:this,connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},
+    cancelAndHoldAtTime(){},setTargetAtTime(){}}}},
+  createBufferSource(){return {playbackRate:{},connect(){},start(t){this.at=t},stop(t){this.end=t}}}
+};
+let previous;
+for(let i=1;i<=5;i++){
+  const file=readFileSync(new URL("../sfx/feedback/takedown-"+i+".wav",import.meta.url));
+  assert.equal(file.readUInt16LE(22),2);
+  const duration=file.readUInt32LE(40)/file.readUInt32LE(28);
+  assert.ok(Math.abs(duration-(i===5?6.583:2.743))<.01);
+  kills.buffers["takedown-"+i]={duration};
+  kills.ctx.currentTime+=.25;
+  assert(kills.feedback("kill"+i));
+  assert.equal(kills.feedbackVoices.size,1);
+  if(previous)assert(previous.end<=kills.ctx.currentTime+.04);
+  const [{node}]=kills.feedbackVoices;
+  assert.equal(node.playbackRate.value,1);
+  assert.ok(Math.abs(node.end-node.at-duration)<.001);
+  previous=node;
 }
 
 const calls=[];
