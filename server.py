@@ -34,7 +34,7 @@ TUNNEL = __name__ == "__main__" and "--tunnel" in sys.argv
 if LOCAL_ONLY and TUNNEL:
     raise SystemExit("Choose either --local or --tunnel.")
 PORT = 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 64
+HERO_PROTOCOL = 65
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -3755,10 +3755,6 @@ async def handle_message(session, writer, host, raw):
     now=time.monotonic()
     if room.get("portgame"):
         port=room["portgame"]
-        if kind=="drift":
-            if port.phase=="dusk" and msg.get("voyage")==port.revision:
-                port.drift[player["id"]]=(clamp(num(msg.get("x")),-1,1),clamp(num(msg.get("y")),-1,1))
-            return
         if kind=="harbor":
             if room["phase"]=="play":
                 port.interact(player,msg,port.clock(now))

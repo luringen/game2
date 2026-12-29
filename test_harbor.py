@@ -940,40 +940,25 @@ class PortTest(unittest.TestCase):
         self.assertIsNotNone(g.hunt_start)
 
     @patch.object(server,"LOCAL_ONLY",True)
-    def test_storm_movement_stops_at_lift_and_respects_walls(self):
+    def test_storm_locks_positions_from_first_dark_frame(self):
         g=self.game
         g.move(self.a,harbor.CENTER)
-        x,y,width,_=harbor.WALLS[harbor.ARENA_COVER[0]]
-        wall_start=x+width/2,y-200
-        g.move(self.b,wall_start)
+        positions={pid:server.position(p) for pid,p in g.players.items()}
         server.console_message(self.room,self.a,dict(command="demon"))
         session=dict(room="test",id=self.a["id"])
-        def drift(revision):
-            raw=json.dumps(dict(t="drift",voyage=revision,x=500,y=0))
-            asyncio.run(server.handle_message(session,None,None,raw))
-        with patch.dict(server.rooms,{"test":self.room}):
-            drift(g.revision-1)
-            self.assertNotIn(self.a["id"],g.drift)
-            drift(g.revision)
-            self.assertEqual(g.drift[self.a["id"]],(1,0))
-        g.drift[self.b["id"]]=(0,1)
-        start=self.a["x"]
-        self.advance(.5)
-        self.assertAlmostEqual(self.a["x"]-start,server.PLAYER["speed"]*.58*.5)
-        self.assertTrue(g.walk(*server.position(self.b)))
-        self.assertTrue(0<self.b["y"]-wall_start[1]<self.a["x"]-start)
-        g.drift[self.a["id"]]=(0,0)
-        self.advance(3)
         self.assertEqual(g.phase,"dusk")
+        with patch.dict(server.rooms,{"test":self.room}):
+            for kind in ("drift","state"):
+                raw=json.dumps(dict(t=kind,voyage=g.revision,x=self.a["x"]+50,y=self.a["y"],dodge=1))
+                asyncio.run(server.handle_message(session,None,None,raw))
+                self.advance(.5)
+                self.assertEqual({pid:server.position(p) for pid,p in g.players.items()},positions)
         self.assertFalse(self.sim.hit(self.b,self.a,10,"a",0))
-        g.drift[self.a["id"]]=(-1,0)
-        self.next_phase("lift")
-        position=server.position(self.a)
-        self.assertAlmostEqual(position[0],start)
-        self.next_phase("stun")
-        self.assertEqual(server.position(self.a),position)
-        self.assertEqual(g.ashore[self.a["id"]],server.position(self.a))
-        self.assertEqual(g.saved[self.a["id"]]["x"],position[0])
+        for phase in ("lift","stun","seal","slam","extract"):
+            self.next_phase(phase)
+            self.assertEqual({pid:server.position(p) for pid,p in g.players.items()},positions)
+            self.assertEqual(g.ashore,positions)
+            self.assertEqual(server.position(g.saved[self.a["id"]]),positions[self.a["id"]])
 
     def test_warning_tracks_active_island_seconds(self):
         g=self.game
@@ -1054,17 +1039,22 @@ class PortTest(unittest.TestCase):
         frozen=g.clock(self.now)
         self.assertEqual(frozen,g.start+300)
         self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
-        for phase,seconds in [("dusk",4),("lift",1.65),("stun",6.91),("seal",.46),("slam",3.36),
+        for phase,seconds in [("dusk",4),("lift",1.65),("stun",5.66),("seal",.46),("slam",6.07),
                               ("extract",3.04),("muster",3.05),("hush",2.95),("ritual",2.4),("scatter",.55)]:
             self.assertEqual(g.phase,phase)
             self.assertTrue(g.locked)
             self.assertEqual(g.duration,seconds)
-            if phase=="lift":cue=g.until-g.duration
+            if phase=="lift":
+                cue=g.until-g.duration
+                self.assertAlmostEqual(g.until-cue,1.65)
+            if phase=="stun":self.assertAlmostEqual(g.until-cue,7.31)
             if phase=="slam":
                 impact=g.until-g.duration
-                self.assertAlmostEqual(impact-cue,9.02)
-            if phase=="muster":self.assertAlmostEqual(g.until-impact,9.45)
-            if phase=="hush":self.assertAlmostEqual(g.until-cue,21.42)
+                self.assertAlmostEqual(impact-cue,7.77)
+                self.assertAlmostEqual(10.77-(impact-cue),3)
+                self.assertAlmostEqual(g.until-cue,13.84)
+            if phase=="muster":self.assertAlmostEqual(g.until-impact,12.16)
+            if phase=="hush":self.assertAlmostEqual(g.until-cue,22.88)
             self.advance(g.until-self.now+.01)
         trial=self.room["battle"]
         self.assertIsNot(trial,self.sim)

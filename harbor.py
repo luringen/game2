@@ -803,32 +803,12 @@ class Harbor:
         boosts={pid:p["quick_until"] for pid,p in self.players.items()}
         self.island.break_travel()
         self.transfer("dusk",real)
-        self.drift={}
-        self.drift_at=real
+        # Freeze the island immediately. These exact spots are also the return points.
         for pid,p in self.players.items():
-            if p.get("bot") and self.clock(real)-p.get("stepped",-1)<.15:
-                self.drift[pid]=(cos(p["heading"]),sin(p["heading"]))
             self.ashore[pid]=p["x"],p["y"]
             p["quick_until"]=boosts[pid]
             self.saved[pid]={k:v for k,v in p.items() if k not in IDENTITY}
             p.update(alive=True,hp=max(1,p["hp"]),respawn_at=0)
-
-    def drift_step(self,real):
-        # Movement continues against the wind until the lift begins.
-        # Integrate only the part of this real-time step before that boundary.
-        stop=min(self.until,real)
-        stride=self.island.api.PLAYER["speed"]*.58*max(0,stop-self.drift_at)
-        self.drift_at=stop
-        for pid,p in self.players.items():
-            if not self.saved[pid]["alive"]:continue
-            dx,dy=self.drift.get(pid,(0,0))
-            if not (dx or dy):continue
-            length=stride/max(1,hypot(dx,dy))
-            origin=(p["x"],p["y"])
-            dest=self.nav.slide(origin,(p["x"]+dx*length,p["y"]+dy*length))
-            p.update(x=dest[0],y=dest[1],a=atan2(dy,dx))
-            self.ashore[pid]=dest
-            self.saved[pid].update(x=dest[0],y=dest[1],a=p["a"])
 
     def summon(self,real):
         self.transfer("muster",real)
@@ -872,7 +852,7 @@ class Harbor:
                 self.tie[p["id"]]=max(self.tie.values(),default=-1)+1
 
     def remove_bot(self,pid):
-        for group in (self.saved,self.ashore,self.hunt,self.banking,getattr(self,"drift",{}),getattr(self,"tie",{})):
+        for group in (self.saved,self.ashore,self.hunt,self.banking,getattr(self,"tie",{})):
             group.pop(pid,None)
         if pid in getattr(self,"contenders",()):self.contenders.remove(pid)
         if self.champion==pid:self.champion=None
@@ -1003,7 +983,6 @@ class Harbor:
             self.settle(real)
             return
         if self.phase=="prize":self.pay_champion(real)
-        if self.phase=="dusk":self.drift_step(real)
         if real<self.until:return
         at=self.until
         if self.phase=="dusk":self.transfer("lift",at)

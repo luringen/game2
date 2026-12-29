@@ -584,23 +584,6 @@ export class Game {
     }
 
     if(this.frozen||this.port?.locked||this.loading){
-      if(this.port?.phase==="dusk"){
-        const {keys,touch}=this.input;
-        const blocked=this.consoleOpen||this.chatOpen||this.menuOpen;
-        const x=blocked?0:(touch?.x||0)+keys.has("KeyD")-keys.has("KeyA");
-        const y=blocked?0:(touch?.y||0)+keys.has("KeyS")-keys.has("KeyW");
-        if(this.time>=(this.nextDrift||0)){
-          this.net?.send({t:"drift",voyage:this.port.revision,x,y});
-          this.nextDrift=this.time+movement.tick;
-        }
-        const blend=1-Math.exp(-movement.player.remoteFollow*dt);
-        for(const f of this.fighters){
-          f.x+=(f.tx-f.x)*blend;
-          f.y+=(f.ty-f.y)*blend;
-          f.angle=lerpAngle(f.angle,f.ta,blend);
-          animateCrew(f,dt,this.time,this.combatZoom);
-        }
-      }
       if(this.phaseName==="versus"){
         this.particles=this.particles.filter(p=>{
           p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -2193,8 +2176,9 @@ export class Game {
         }
         f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
       }
-      if(msg.match?.port?.phase==="dusk"){
-        f.tx=p.x;f.ty=p.y;f.ta=p.a;
+      if(msg.match?.port?.locked){
+        // Do not reconcile pre-storm movement against a frozen scene.
+        f.x=f.tx=p.x;f.y=f.ty=p.y;f.angle=f.ta=p.a;f.moving=false;
       }else if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented||p.hero?.legendTravel||f.hero?.legendTravel||
                (p.hero?.legendStep!=null&&p.hero.legendStep!==f.hero?.legendStep))){
         if(p.hero?.disoriented||p.hero?.legendTravel)sampleRemote(f,p,this.time,!f.hero?.disoriented&&!f.hero?.legendTravel);

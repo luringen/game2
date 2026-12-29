@@ -244,7 +244,7 @@ assert.equal(tracks[0].offset,.4);
 assert.equal(sfx.musicMuted,false);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
-assert.ok(Math.abs(cues[0].offset+cues[0].length-21.42)<1e-6);
+assert.ok(Math.abs(cues[0].offset+cues[0].length-22.88)<1e-6);
 assert.ok(!cues[0].src.stopped);
 riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
@@ -278,14 +278,14 @@ assert.equal(verdicts[1].length,1.4);
 assert.equal(cues.length,3);
 riftSound(ritual,null);
 
-// A reconnect during the three-second gap must not replay the Japanese intro.
-const suspension={phase:"stun",left:.56};
-riftSound(null,suspension);
+// Reconnect halfway between the ground impact and the start of Domi Reversi.
+const grounded={phase:"slam",left:campaign.rift.slam-1.5};
+riftSound(null,grounded);
 assert.equal(cues.length,4);
-assert.ok(Math.abs(cues[3].offset-8)<1e-6);
-riftSound(suspension,impact);
+assert.ok(Math.abs(cues[3].offset-9.27)<1e-6);
+riftSound(grounded,sink);
 assert.equal(cues.length,4);
-riftSound(impact,null);
+riftSound(sink,null);
 
 // One uninterrupted track, even while muted or in Sudden Death.
 const battle={phase:"battle",left:55},last={phase:"last",left:30},sudden={phase:"sudden",left:12};

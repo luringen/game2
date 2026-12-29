@@ -9,7 +9,7 @@ export function loadVoices(standalone=false){
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=6":key==="verdict"||key==="battle"?".mp3":".wav";
+    const extension=key==="descent"?".mp3?v=7":key==="verdict"||key==="battle"?".mp3":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
@@ -30,8 +30,9 @@ function play(name,a,b,gain=1,rate=1){
   return src;
 }
 
-// The Japanese opening ends at 6.31 s. Hold the charged seal after the
-// fifth heartbeat. Impact at 9.02 s, first syllable of "Domi" at 9.31 s.
+// One recording keeps the fall, impact and speech sample-locked even if a
+// snapshot is late. From liftoff: speech 1.65–7.31, impact 7.77, Domi 10.77,
+// bell and extraction 13.84. Don't trigger a second impact on the slam packet.
 // The final second leaves room for the music pickup before the verdict.
 // Seek once, including on a mid-transition reconnect.
 const cueEnds=new Map();
@@ -97,8 +98,6 @@ export function riftSound(prev,p){
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
     case "dusk":fx(7.56,8.56,1);sfx.brush(p.left,190,1150,.14);break;
     case "lift":fx(13.85,15.2,.32);break;
-    case "seal":sfx.brush(campaign.rift.seal,2400,90,.33);break;
-    case "slam":sfx.thump(175,32,.2,.43);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{
       // The isolated verdict fills the ritual, including in standalone Trial.
