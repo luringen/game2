@@ -4,7 +4,7 @@ import {sfx} from "./audio.js";
 // attacks of the original clips. Skip quiet lead-ins on a few longer effects.
 const shots={
   jarl:["thunderpiercer",.75], wick:["crescent-lance",.76], ember:[38,.24],
-  king:["dreadbeard-shot",.39], amora:["amora-kiss",.53], siren:["siren-tide-lance",1.24,.15],
+  king:["dreadbeard-shot",.39], amora:["amora-kiss",.53], siren:["siren-tide-lance",.78],
   shadowgem:["shadowgem-arrow",.49], rogue:["rogue-phantom",.53], rift:["shockwave",1.08]
 };
 const controls={

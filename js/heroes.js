@@ -88,6 +88,10 @@ export function syncHero(g,f,p,phase,port=g.port){
   if(!p.hero?.cap)return;
   const prev=f.hero;
   const step=f.rangerRoll;
+  if(p.look==="siren"&&f.surfAt!=null&&f.surfStop==null&&!p.hero.legendTravel&&
+     (prev?.legendTravel||p.stun||!p.hp||p.hero.legendStep!==prev?.legendStep)){
+    f.surfStop=g.time;
+  }
   if(p.look==="shadowgem"&&step?.roll&&step.stop==null&&g.time-step.at<step.duration+.1){
     // Only cue the burst when a snapshot confirms travel beyond the roll.
     const along=(p.x-step.x)*Math.cos(step.a)+(p.y-step.y)*Math.sin(step.a);

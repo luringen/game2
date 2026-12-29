@@ -387,6 +387,7 @@ def layout(standalone=False,chart=PACIFIC):
             dict(scale=SCALE,island=chart.name,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
             camps=chart.camps,bases=chart.bases,routes=chart.routes,runes=chart.runes,
+            bridges=getattr(chart,"bridges",[]),
             cover=chart.cover,cliffs=chart.cliffs,arenaCover=chart.arena,
             collision=[chart.nav.data,trial_nav.data],gates=chart.gates,portalZones=chart.zones,
             links=LINKS,portalReach=PORTAL_REACH,objective=chart.center,

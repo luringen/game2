@@ -11,7 +11,7 @@ export function loadIslandMap(mode){
   if(!chart || (chart.complete && !chart.naturalWidth)){
     chart=new Image();
     chart.fetchPriority="high";
-    chart.src="img/harbor/"+mode+".webp";
+    chart.src="img/harbor/"+mode+".webp"+(mode==="hero"?"?v=2":"");
     maps.set(mode,chart);
   }
   return chart;

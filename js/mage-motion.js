@@ -129,7 +129,9 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const phase=(f.stride||0)/(2*Math.PI),s=Math.sin(a),c=Math.cos(a);
     const fall=f.fallPhase||0,glide=water?0:shadowGlide(f,t);
     const dash=Math.max(f.dashLean||0,water&&f.hero?.flight?1:0);
-    const surfAge=t-(f.surfAt??-10),surf=water?pulse(surfAge,.07,.23,.45):0;
+    const surfAge=t-(f.surfAt??-10),duration=combat.surf.duration;
+    const surf=water?pulse(surfAge,.07,duration-.075,duration+.12)*
+      (f.surfStop==null?1:1-ease((t-f.surfStop)/.13)):0;
     const gait=ease(Math.max(f.gait||0,dash))*(1-glide)*(1-surf);
     const running=ease(Math.max(f.runWeight||0,dash));
     const idlePhase=water?t*fps/(takes.Idle_11.length-1):0;
@@ -171,7 +173,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
       layer(takes.mage_soell_cast_3,36+Math.min(23,galeAge*69),wave);
       layer(takes.mage_soell_cast,13+Math.min(27,impactAge*59),slam);
       layer(takes.mage_soell_cast_7,18+Math.min(17,age*48)+Math.max(0,age-1)*32,beam);
-      layer(takes.mage_soell_cast_2,20+surfAge*38,surf*.5);
+      layer(takes.mage_soell_cast_2,20+surfAge*24,surf*.5);
     }else{
       // Borrow only the upper body, keeping contact and travel continuous.
       // The first pass of the sword crosses the aim line around key 16.
@@ -191,7 +193,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     else turn(local.rot[id.Neck],0,-.18+.08*gait+.07*power-.16*(1-gait)*(1-power),0);
     if(fall&&takes.Dead)sample(local,takes.Dead,fall,ease(fall*5),false);
     local.root[0]=0;local.root[1]=0;
-    const hover=glide*(.34+.035*Math.sin(t*3))+.123*surf;
+    const hover=glide*(.34+.035*Math.sin(t*3))+(.12+.08*Math.sin(Math.PI*surfAge/duration))*surf;
     if(glide)turn(local.rot[0],0,-.21*glide*((f.walkX||0)*c+(f.walkY||0)*s),0);
     worldPose(local,parents,offsets,world);
     if((water||shadow)&&f.stormStep)plantFeet(f.stormStep,f,t,a,phase,

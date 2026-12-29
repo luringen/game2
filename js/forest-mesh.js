@@ -6,7 +6,7 @@ import {outcrop,ashlar,abutment} from "./forest-outcrop.js";
 import {ivyTrail,rootsTrail,fernRock,isCedar,isCliff,isSignalGrove,berry,fern,shrub,sedge,emerald,runeSites,torch,banner,groveInstances,
   fanPalm,windPalm,cascade,falls,palmRidge,palm,vinePalm,heliconia,anchorPlate,pendant,isPortalPier,isSouthPass} from "./forest-groves.js";
 import {bronze,pierCap,insetSlab,tropicalBanks,wallCoping,courtLantern} from "./forest-corsair.js";
-import {palmCamps} from "./forest-paths.js";
+import {palmCamps,bridgeInlets} from "./forest-paths.js";
 import {dressing,glowGrid} from "./forest-dressing.js";
 import {tidalGate,gateFrame,gateRidge,archSection} from "./harbor-shrines.js";
 import {vaultYard} from "./forest-vault.js";
@@ -86,7 +86,7 @@ function rootShade(plantings,waterlines,width,height,world){
 // the elevation transform. Rendering never needs to collect these outlines.
 export function forestMesh(layout,footprints=null){
   const world=layout[7],S=world.scale,[cx,cy]=world.objective.map(n=>n/S);
-  const reach=isChallenge(world.island),hero=world.island==="hero";
+  const reach=isChallenge(world.island)||world.island==="maelstrom",hero=world.island==="hero";
   // The landing carpentry is identical on each island. Anchor its reef
   // to the actual pier rather than resizing the cliff and the ship.
   const [pierX,pierY]=world.cover.find(([, ,w,,kind])=>kind==="base"&&w/S>30&&w/S<=55);
@@ -109,7 +109,7 @@ export function forestMesh(layout,footprints=null){
 
   function build(parts,index){
     const {quad,block,tube,line,column,lamp,lights}=parts;
-    const decor=dressing({...parts,cx,cy,reach,plant,ivy,lantern,crystals,footprints});
+    const decor=dressing({...parts,cx,cy,reach,hero,plant,ivy,lantern,crystals,footprints});
     const yard=vaultYard({...parts,plant,lantern,waterlines});
     const garden={foliage,glimmers,trees};
     function fronds(x,y,z,k,phase){
@@ -510,8 +510,24 @@ export function forestMesh(layout,footprints=null){
     for(const [x,y,sx,sy] of moorings){
       section(x-sx*(sy>0?0:39),y+sy*86,sy>0?168:155,130,()=>{
         reef.breakwater(x,y,sx,sy);
-        yard.ship(x,y,sx,sy);
+        yard.ship(x,y,sx,sy,hero?(sy>0?111:82):undefined);
       });
+    }
+    for(const {center:[a,b],size:[w,d]} of world.bridges??[]){
+      const x=a/S,y=b/S,width=w/S,depth=d/S,prior=seed;
+      seed=1709+Math.round(x);
+      section(x,y,width/2+34,depth/2+28,()=>{
+        for(const bank of bridgeInlets(x,y,width,depth)){
+          waterlines.push(bank);
+          for(let i=1;i<bank.length-1;i++){
+            const [u,v]=bank[i];
+            shelf(u,v,8+i%3,10,-1,4.6+i%3,true);
+            if(i%2)plant(i===3?shrub:fern,u,v+3,2,13,10);
+          }
+        }
+        yard.bridge(x,y,width,depth);
+      });
+      seed=prior;
     }
     for(const sign of [-1,1]){
       const z=sign<0?0:-drop,start=index();

@@ -399,7 +399,7 @@ class PausedSkills(TestCase):
                 self.assertEqual(sim.snapshot(),before)
                 self.assertFalse(p["cd"])
                 for slot in ("a","s","dash","move","hook"):
-                    self.assertEqual(bool(heroes.rank(p,slot)),slot!="a" or key not in server.LOOKS)
+                    self.assertEqual(bool(heroes.rank(p,slot)),slot!="a" or key not in heroes.combat.KITS)
 
 
     def test_lobby_and_range_recasts_stop_at_match_start(self):
@@ -1229,7 +1229,7 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","shadowgem","amora"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","shadowgem"))
         expected.update(("rift","ember","corsair","king","rogue","siren","shadowgem","amora"))
         self.assertEqual(set(heroes.KITS),expected)
 

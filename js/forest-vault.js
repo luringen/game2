@@ -77,7 +77,7 @@ export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,wate
     }
   }
 
-  const {gate,ship}=watchDock({plant,block,quad,line,tube,column,lantern,barrel,hook,post,moving,waterlines});
+  const {gate,ship,bridge}=watchDock({plant,block,quad,line,tube,column,lantern,barrel,hook,post,moving,waterlines});
 
   function build(x,y,w,d,sx,sy,[ax,ay],colors){
     // The almost-square corner buttress is not a second run of fencing.
@@ -177,5 +177,5 @@ export function vaultYard({block,quad,line,tube,column,plant,lantern,moving,wate
       plant(fern,x-sx*4,y-sy*9,3,11,8,sx>0);
     }
   }
-  return {build,ship};
+  return {build,ship,bridge};
 }

@@ -8,7 +8,7 @@ import {nightAir,keyLight} from "./harbor-light.js";
 import {drawReeds,festoon} from "./harbor-fringe.js";
 import {outerTide} from "./harbor-water.js";
 import {compassCourt,courtMotes,parapet} from "./harbor-fort.js";
-import {terrainPlan,paintZones} from "./forest-paths.js";
+import {terrainPlan,paintZones,bridgeInlets} from "./forest-paths.js";
 import {isSignalGrove,isPortalPier,isSouthPass,runeSites} from "./forest-groves.js";
 
 const tau=Math.PI*2;
@@ -72,6 +72,7 @@ function plan(layout){
   }));
   const camps=world.camps.map(({center,size,id})=>[...chart(center),...chart(size),id]);
   const runes=world.runes.map(chart);
+  const bridges=(world.bridges??[]).map(({center,size})=>[...chart(center),...chart(size)]);
   const debris=[],lights=[],objects=[],foam=[];
   const place=(id,x,y,w,h,atlas="cursed-isle",flip=rand()>.5)=>objects.push([x,y,w,h,id,flip,atlas]);
   const bush=(x,y,w,h)=>place(3+Math.abs(Math.floor(x*19+y*13))%4,x,y,w,h,"greenwake");
@@ -247,7 +248,7 @@ function plan(layout){
       tussocks.push([u,v,6+rand()*8,3+rand()*4,i%2?0:2,rand()*3]);
     }
   }
-  const scene={hero,challenge,shore,coverReeds,tussocks,footings,woods,bases,camps,runes,objects,ferns,foam,debris,lights,ropes,reeds,walls,
+  const scene={hero,challenge,shore,coverReeds,tussocks,footings,woods,bases,camps,runes,bridges,objects,ferns,foam,debris,lights,ropes,reeds,walls,
     center,tiles:new Map(),S,width:width/S,height:height/S};
   scene.pathsPlan=terrainPlan(scene);
   // Give the temporary chart and the permanent 2D fallback the same banks.
@@ -331,6 +332,21 @@ function terrain(c,s,visible,relief=false){
   }
   for(const [x,y,w,h] of camps)if(visible(x,y,w)){
     pool(c,x,y,w*.58,h*.64,"#dbb4730f");
+  }
+  for(const [x,y,w,h] of s.bridges)if(visible(x,y,w+h)){
+    pool(c,x,y,w*.89,h*.83,"#071510d9");
+    if(relief)continue;
+    c.fillStyle="#094153";
+    for(const bank of bridgeInlets(x,y,w,h))c.fill(polygon(bank));
+    c.fillStyle="#302220";c.fillRect(x-w/2,y-h/2,w,h);
+    for(let i=0;i<15;i++){
+      c.fillStyle=i%2?"#986543":"#815434";
+      c.fillRect(x-w/2+1,y-h/2+i*h/15,w-2,h/15-.38);
+    }
+    for(const side of [-1,1]){
+      c.fillStyle="#cc9f5d";c.fillRect(x+side*w/2-1,y-h/2,2,h);
+      for(const end of [-1,1])disc(c,x+side*w/2,y+end*h/2,3,"#ffe395");
+    }
   }
   for(const base of bases)if(visible(...base.court,128))campArt(c,base);
   if(!relief&&visible(...s.center,226))compassCourt(c,...s.center,s.textures[3],pool);
@@ -602,6 +618,11 @@ function forestBase(s){
   const ground=canvas(w*2,h*2),pen=ground.getContext("2d");
   pen.scale(2,2);
   terrain(pen,{...s,paths:shade,textures:[null,surface(pen,4,134)],objects:s.shore,ferns:new Set()},()=>true,true);
+  // Reveal the normal sea pass beside the rope rails. Cut after all of
+  // the ground layers so moss and shore sprites cannot refill the coves.
+  pen.globalCompositeOperation="destination-out";
+  pen.fillStyle="#000";pen.globalAlpha=1;
+  for(const bridge of s.bridges)for(const bank of bridgeInlets(...bridge))pen.fill(polygon(bank));
   return {ground,zones};
 }
 

@@ -231,8 +231,45 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
     }
   }
 
-  function ship(x,y,sx,sy){
-    const near=sy>0,off=near?133:76,deckZ=near?31:37;
+  // The camp crossings are flush with the road. Only the two rope
+  // stringers and their piles are solid, leaving both landings open.
+  function bridge(x,y,w,d){
+    const n=Math.round(d/3.5),pitch=d/n;
+    const left=x-w/2,right=x+w/2,top=y-d/2;
+    block(x,y,-.55,w+1,d,.82,tar,rail);
+    for(let i=0;i<n;i++){
+      const v=top+i*pitch;
+      const tone=[0x805034,0x966541,0x815236,0x885738,0x78462e][i%5];
+      const h=.63+.035*sin(i*7.7),b=v+pitch-.15;
+      quad([left,v,h],[right,v,h],[right,b,h],[left,b,h],tone,6,
+        [[-w/2,i],[w/2,i],[w/2,i+1],[-w/2,i+1]]);
+      quad([left,b,h],[right,b,h],[right,b,.24],[left,b,.24],tar,oak);
+      for(const q of [-1,1])column(x+q*(w/2-3),v+pitch*.5,h,.32,.28,.09,strap,iron,6);
+    }
+    for(const q of [-1,1]){
+      const u=x+q*w/2;
+      block(u,y,-.4,2.4,d,2.45,0x623620,oak,0,.29);
+      block(u,y,2,1.9,d,.27,patina,brass);
+      let prev;
+      for(let j=0;j<=2;j++){
+        const v=top+j*d/2,h=j===1?8:9.6;
+        column(u,v,-.3,2.1,1.88,h,0x784427,oak,10);
+        // Non-shadowing brass ferrules keep the lantern above each pile
+        // from projecting a hard ring onto the road below.
+        for(const z of [1.4,h-1.6])column(u,v,z,2.26,2.26,1.19,patina,brass,10);
+        column(u,v,h-.4,2.26,2.16,.85,gold,brass,10);
+        if(j===1)column(u,v,h+.4,1.4,.15,1.5,patina,brass,6);
+        else lantern(u,v,h+.44,.185);
+        const tie=[u,v,h-2.2];
+        if(prev)rope(prev,tie,1.66,.47,ropeTan);
+        prev=tie;
+      }
+      block(x,y+q*(d*.5+1),-.2,w-4,2.35,1.06,strap,iron,0,.3);
+      block(x,y+q*(d*.5+1),.85,w-5,.38,.12,patina,brass);
+    }
+  }
+  function ship(x,y,sx,sy,offset){
+    const near=sy>0,off=offset??(near?133:76),deckZ=near?31:37;
     // The gunport, the gate and the entire gangway share local X = 0.
     // The belly rolls under near the water, with a gentler sheer amidships.
     const stations=near?
@@ -378,5 +415,5 @@ export function watchDock({plant,quad,line,tube,column,block,lantern,barrel,hook
       }
     }
   }
-  return {gate,ship};
+  return {gate,ship,bridge};
 }

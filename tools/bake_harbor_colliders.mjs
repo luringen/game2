@@ -6,6 +6,7 @@ import {forestMesh} from "../js/forest-mesh.js";
 import {gateFrame} from "../js/harbor-shrines.js";
 import {foot,lip} from "../js/forest-court.js";
 import {southSill} from "../js/watch-dock.js";
+import {bridgeInlets} from "../js/forest-paths.js";
 import {RISE} from "../js/quay-geometry.js";
 import {awning,fanPalm,windPalm} from "../js/forest-groves.js";
 
@@ -140,6 +141,14 @@ for(const [a,b,r,h,kind] of world.cover){
       box("base",x,y,w,d);
       if(d>2*w&&sy<0)circle("barrel",x-sx*8,y+sy*14,5);
     }
+  }
+}
+for(const {center:[x,y],size:[w,d]} of world.bridges??[]){
+  for(const bank of bridgeInlets(x/S,y/S,w/S,d/S))polygon("reef",bank);
+  for(const sign of [-1,1]){
+    const u=(x+sign*w/2)/S;
+    box("rope",u,y/S,2.4,d/S);
+    for(const j of [-1,0,1])circle("post",u,(y+j*d/2)/S,2.26);
   }
 }
 for(const {chest:[a,b],approach} of world.bases){

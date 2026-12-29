@@ -897,7 +897,7 @@ class PortTest(unittest.TestCase):
 
     @patch.object(server,"LOCAL_ONLY",True)
     def test_end_previews_unranked_victory_and_locks_real_stats(self):
-        for mode in ("hero","maelstrom","trial"):
+        for mode in ("hero","trial"):
             with self.subTest(mode=mode),patch.dict(server.rooms,{"test":self.room}):
                 room=self.room
                 server.begin_match(room,mode,self.now)

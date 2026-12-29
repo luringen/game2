@@ -34,11 +34,11 @@ TUNNEL = __name__ == "__main__" and "--tunnel" in sys.argv
 if LOCAL_ONLY and TUNNEL:
     raise SystemExit("Choose either --local or --tunnel.")
 PORT = 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 67
+HERO_PROTOCOL = 68
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","king","rogue","siren","shadowgem","amora")
+LOOKS = ("jarl","rift","wick","ember","king","rogue","siren","shadowgem")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -195,9 +195,9 @@ def wall_boxes(width=WORLD_W):
 
 
 PORT_MODES = (*harbor.ISLANDS,"trial")
-MODES = (*PORT_MODES,"deck")
+MODES = ("harbor","hero","trial","deck")
 # Combat rules are also exercised by the archived arena simulations.
-HERO_MODES = (*MODES,"dm","dm2","pit")
+HERO_MODES = (*PORT_MODES,"deck","dm","dm2","pit")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
 HALL_W,HALL_H=HALL["width"],HALL["height"]
 PIT=json.loads(Path(__file__).with_name("js").joinpath("pit.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))

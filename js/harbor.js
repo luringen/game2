@@ -114,6 +114,8 @@ function chart(layout){
   for(const path of world.routes){
     c.beginPath();for(const [x,y] of path)c.lineTo(x,y);c.stroke();
   }
+  c.fillStyle="#b38855";
+  for(const {center:[x,y],size:[w,d]} of world.bridges??[])c.fillRect(x-w/2,y-d/2,w,d);
   c.fillStyle="#101e30";
   for(const wall of footprints(world.collision[0]))c.fill(wall);
   c.save();c.translate(...world.objective);c.scale(S,S);c.rotate(Math.PI/4);
@@ -229,7 +231,8 @@ export function portHud(c,h,w,height){
   }else if(big){
     const bonus=world.camps.find(camp=>camp.goldBonus)?.goldBonus;
     const hint=bonus?"◆  Crown camps  +"+bonus+"% gold":"Walk through portals";
-    caption(c,(world.island==="maelstrom"?"3":"2")+" Melee + 2 Ranged     ·     "+hint,span/2,high+20,Math.min(15,span/32));
+    const pack=world.camps[0].mechanics,melee=pack.filter(role=>role==="swabbie").length;
+    caption(c,melee+" Melee + "+(pack.length-melee)+" Ranged     ·     "+hint,span/2,high+20,Math.min(15,span/32));
   }
   c.restore();
 }

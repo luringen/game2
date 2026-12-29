@@ -896,7 +896,7 @@ export class Game {
     if(hook&&!f.hookLock){
       // Recasts use a fresh press and the cursor at that instant. Never
       // queue an early press to teleport when the initial half-second ends.
-      if(f.hero?.stepLeft){
+      if(f.hero?.stepLeft||f.hero?.surfLeft>this.time-f.heroAt){
         f.hookIntent=0;
         if(!f.grapple&&this.phaseName!=="podium")this.fireGrapple(f);
       }else f.hookIntent=this.time+.11;
@@ -2191,9 +2191,8 @@ export class Game {
         else{
           // The last confirmed dash sample releases input immediately. Ease
           // the remaining interpolation gap on the model only.
-          const step=f.rangerRoll;
-          if(step?.roll&&f.hero?.legendTravel&&p.hp&&!p.stun&&Math.hypot(f.x-p.x,f.y-p.y)<100){
-            step.brake={at:this.time,x:f.x-p.x,y:f.y-p.y};
+          if(f.hero?.legendTravel&&p.hp&&!p.stun&&Math.hypot(f.x-p.x,f.y-p.y)<100){
+            f.legendBrake={at:this.time,x:f.x-p.x,y:f.y-p.y};
           }
           f.segment=null;
           f.x=f.tx=p.x;f.y=f.ty=p.y;
@@ -3780,7 +3779,7 @@ export class Game {
       ctx.save();
       if(this.port?.stage&&!this.port.ships.find(a=>a.id===f.id)?.alive||this.port?.locked&&liftPirate(ctx,this,f)){ctx.restore();continue}
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
-      const brake=f.rangerRoll?.brake;
+      const brake=f.legendBrake;
       if(brake&&this.time-brake.at<.055){
         const k=(1-(this.time-brake.at)/.055)**2;
         ctx.translate(brake.x*k,brake.y*k);

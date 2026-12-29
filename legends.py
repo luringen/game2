@@ -15,7 +15,7 @@ PATTERNS = {
 }
 STUN = {"siren": 1.7, "shadowgem": 1.55}
 STEP = combat.RULES["eclipseStep"]
-TRAVEL = {"siren": .29, "shadowgem": STEP["roll"]+STEP["dash"]}
+TRAVEL = {"siren": combat.RULES["surf"]["duration"], "shadowgem": STEP["roll"]+STEP["dash"]}
 
 
 def eclipse_progress(elapsed):
@@ -51,8 +51,6 @@ def cast(battle, p, button, a, d, damage, reach):
     kit = combat.RULES["variants"].get(key,key)
     if button == "move":
         shape, radius, delay, count, gap = "dash", 0, TRAVEL[kit], 1, 0
-        if kit != "shadowgem":
-            reach = arcana.clamp(d, reach)
         p.update(legend_step=p.get('legend_step',0)+1, legend_until=battle.now+delay)
         p.pop('seat', None)
     else:
@@ -81,11 +79,11 @@ def tick(battle, z):
         return False
     if shape == "dash":
         progress = min(1, elapsed/z["delay"])
-        if key=="shadowgem":
-            # Cover truncates the motion, never slows the whole roll down.
-            travel = min(z["reach"], combat.KITS[key]["move"][2]*eclipse_progress(elapsed))
-        else:
-            travel = z["reach"]*(1-(1-progress)**2)
+        # Cover truncates travel without slowing down the approach. Surf
+        # starts in motion, crests mid-flight and eases into a soft landing.
+        fraction = (eclipse_progress(elapsed) if key=="shadowgem" else
+                    progress*(.72+progress*(1.56-1.28*progress)))
+        travel = min(z["reach"], combat.KITS[key]["move"][2]*fraction)
         blocked = battle.push(p, z["a"], travel-z["moved"], patrol=True)
         z["moved"] = travel
         if blocked or progress>=1-1e-8 or travel>=z["reach"]:

@@ -36,7 +36,7 @@ export const arsenal = {
     ["Geyser","Burst from below with a column of seawater.",5.5,"eruption"],
     ["Riptide","Freeze enemies in a line for 1.7s.",10,"wave"],
     ["Tidal Surge","Send three overlapping breakers toward your aim.",32,"barrage"],
-    ["Surf","Glide toward your aim on a crest of foam.",8,"jet"]],
+    ["Surf","Ride a wave 800 units toward your aim. Press Shift again within 2s for a second wave. Stops at cover.",8,"jet"]],
   "jarl":[
     ["Storm Spiral","Strike, lift and stun enemies in a line.",7,"vortex"],
     ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],

@@ -36,7 +36,8 @@ function state(key,extra={}){
 }
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const captains=[...html.matchAll(/data-pirate="(\w+)"/g)].map(m=>m[1]);
-assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","shadowgem","amora"]);
+assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","shadowgem"]);
+assert.deepEqual([...html.matchAll(/data-mode="(\w+)"/g)].map(m=>m[1]),["hero","trial"]);
 for(const key of captains){
   const list=abilities(state(key));
   assert.deepEqual(list.map(a=>a.key),["M1","Q","E","R","M1/M2","SHIFT","SPACE"]);
@@ -48,6 +49,17 @@ assert.equal(cells.size,captains.length*5);
 const compare=key=>abilities(state(key,{cds:[0,2,0,6],thunder:1,sniper:3})).map(({timer,fill,key,locked})=>[timer,fill,key,locked]);
 assert.deepEqual(compare("amora"),compare("jarl"));
 assert.equal(compare("siren").length,7);
+const wave=state("siren",{hook:7.4,surfLeft:1.4,legendTravel:true});
+assert.equal(abilities(wave)[5].recast,undefined);
+wave.player.hero.legendTravel=false;
+wave.time+=.4;
+assert.equal(abilities(wave)[5].recast,"RECAST");
+assert.equal(abilities(wave)[5].timer,"1.0");
+assert.equal(abilities(wave)[5].cd,0);
+wave.time+=1.01;
+wave.player.grappleCd=6;
+assert.equal(abilities(wave)[5].recast,undefined);
+assert.equal(abilities(wave)[5].timer,6);
 const storm=state("jarl",{cds:[0,2,0,6],thunder:1,sniper:3});
 storm.time+=.75;
 assert.deepEqual(abilities(storm).slice(1,5).map(a=>a.timer),[2,"0.3",6,3]);

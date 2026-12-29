@@ -60,7 +60,8 @@ class Combat(unittest.TestCase):
         self.assertEqual(combat.rank(p,"q"),2)
 
     def test_kits_progression_and_modes(self):
-        self.assertEqual(set(combat.KITS),set(server.LOOKS))
+        # Amora retains her kit while she is out of rotation.
+        self.assertEqual(set(combat.KITS),set(server.LOOKS)|{"amora"})
         for key in server.LOOKS:
             with self.subTest(key=key):
                 p=dict(look=key,level=1,bot=True)
@@ -471,7 +472,7 @@ class Combat(unittest.TestCase):
         self.play()
         sim,p=self.sim,self.a
         for slot,shape,delay,count in (("q","seal",.38,1),("e","line",.27,1),
-                                       ("r","stars",.46,3),("move","dash",.29,1)):
+                                       ("r","stars",.46,3),("move","dash",.58,1)):
             p.update(look="siren",stun_end=0,root=0)
             heroes.reset(p)
             p["level"]=5
@@ -480,6 +481,66 @@ class Combat(unittest.TestCase):
             sim.cast(p,slot,.48,220)
             z=sim.zones.pop()
             self.assertEqual((z["key"],z["shape"],z["delay"],z["count"]),("siren",shape,delay,count))
+
+    def test_siren_surf_pair_reaims_without_extending_cooldown(self):
+        self.play()
+        sim,p=self.sim,self.a
+        p["look"]="siren"
+        heroes.reset(p)
+        p["level"]=5
+        combat.auto_train(p)
+        x,y=harbor.CENTER
+        self.port.move(p,(x,y))
+        start=sim.now
+        for offset,angle in ((0,0),(1.99,math.pi)):
+            sim.now=start+offset
+            with patch("legends.clip",side_effect=lambda b,o,a,d:d):
+                sim.cast(p,"move",angle,35)
+            zone=sim.zones.pop()
+            self.assertEqual(zone["reach"],800)
+            sim.cast(p,"move",angle)
+            self.assertFalse(sim.zones)
+            with patch.object(sim,"port",None), patch.object(sim,"blocked",return_value=False), patch.object(sim,"water",return_value=False):
+                for tick in range(1,59):
+                    sim.now=zone["start"]+tick*.01
+                    self.assertEqual(sim.update_zone(zone,.01),tick<58)
+            self.assertAlmostEqual(p["x"],x if offset else x+800)
+            self.assertAlmostEqual(p["y"],y)
+            self.assertEqual(p["cd"]["move"],start+8)
+            state=heroes.public(p,sim.now)
+            if not offset:self.assertAlmostEqual(state["surfLeft"],1.42)
+            else:self.assertNotIn("surfLeft",state)
+        sim.cast(p,"move",0)
+        self.assertFalse(sim.zones)
+        sim.now=start+8
+        sim.cast(p,"move",0)
+        self.assertEqual(len(sim.zones),1)
+
+    def test_siren_surf_cannot_chain_a_third_wave_or_save_a_recast(self):
+        self.play()
+        sim,p=self.sim,self.a
+        for elapsed in (1,2):
+            p["look"]="siren"
+            heroes.reset(p)
+            p["level"]=5
+            combat.auto_train(p)
+            self.port.move(p,harbor.CENTER)
+            sim.cast(p,"move",0)
+            zone=sim.zones.pop()
+            sim.now+=elapsed
+            with patch.object(sim,"blocked",return_value=True):
+                self.assertFalse(sim.update_zone(zone,.1))
+            self.assertEqual((p["x"],p["y"]),harbor.CENTER)
+            sim.cast(p,"move",0)
+            if elapsed==1:
+                zone=sim.zones.pop()
+                sim.now+=.7
+                sim.update_zone(zone,.1)
+                sim.cast(p,"move",0)
+            self.assertFalse(sim.zones)
+            self.assertNotIn("surfLeft",heroes.public(p,sim.now))
+            heroes.reset(p)
+            self.assertNotIn("surf_until",p)
 
     def test_shadowgem_roll_flows_into_swept_dash(self):
         self.play()

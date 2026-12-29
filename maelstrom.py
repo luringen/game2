@@ -17,10 +17,10 @@ def build(point, pack_respawn, *, hero=False):
            for x,y in (coast[:-1] if sx==sy else coast[:0:-1])]
     walls, ports, bases, cover, cliffs, routes, camps, gates = ([] for _ in range(8))
     heals = []
-    # Keep side pads in line with the berths and the other pair at the
-    # mouths of the two coves. Their approach routes end on the pads.
-    side_pad, end_pad = (396,366) if hero else (331,280)
+    # Sills, teleport exits and approach lanes share the same coordinates.
+    side_pad, end_pad = (374,366) if hero else (331,280)
     runes = [at(0,-end_pad),at(side_pad,0),at(0,end_pad),at(-side_pad,0)]
+    bridges = [dict(center=at(s*194,359),size=point(46,46)) for s in (-1,1)] if hero else []
 
     def wall(x,y,w,d,kind="ruin"):
         a,b = at(x-w/2,y-d/2)
@@ -49,8 +49,15 @@ def build(point, pack_respawn, *, hero=False):
             routes.append([pt(x,y) for x,y in path])
 
         def camp(label,kind,x,y,w,d,side=False,*,premium=False):
-            formation = ([(-14,-10),(10,-12),(-10,12),(14,10)] if hero else
-                         [(-24,-8),(0,-14),(24,-8),(-13,13),(13,13)])
+            # The side pockets are shallower than the coves. Pull in the
+            # outside rank so every guard can return past its own end pier.
+            if hero and side:
+                formation = [(-17,-8),(0,-24),(17,-8),(-11,14),(11,14)]
+            elif hero and label=="Watch" and sy>0:
+                # Leave the outer fighter clear of the lamp and palm crown.
+                formation = [(-17,-5),(0,-14),(17,-5),(-12,10),(10,10)]
+            else:
+                formation = [(-24,-8),(0,-14),(24,-8),(-13,13),(13,13)]
             count = len(formation)
             spawns = [pt(x+u,y+v) for u,v in
                       ((b,a) if side else (a,b) for a,b in formation)]
@@ -81,13 +88,16 @@ def build(point, pack_respawn, *, hero=False):
                           walls=parapet,side=-sx,approach=-sy))
         wall(sx*vault[0],sy*vault[1],25,17,None)
         if hero:
-            # Two safe opening choices, a fork in the lane, a shared flank
-            # near each side portal and an equally valuable pack per corner
-            # of the central court. Keep both stair approaches clear.
-            camp("Watch","small",195,397,176,112)
-            camp("Shoal","elite",417,174,108,151,True)
-            camp("Crossing","small",226,222,117,78)
-            camp("Narrows","elite",291,61,83,84,True)
+            # Two pairs of camps face the lanes in each quadrant. The
+            # fifth camp holds the same bonus in every corner of the court.
+            # The near doors protrude farther into the lane. Offset their
+            # first camp to equalise the walk around both sets of piers.
+            watch=232 if sy<0 else 246
+            crossing=127 if sy<0 else 135
+            camp("Watch","small",watch,398,119,107)
+            camp("Shoal","elite",414,215,112,86,True)
+            camp("Crossing","small",crossing,398,114,107)
+            camp("Narrows","elite",414,151,112,86,True)
             camp("Crown","boss",98,61,96,80,premium=True)
             for x,y,w,d,kind in HERO_COVER:
                 wall(sx*x,sy*y,w,d,kind)
@@ -97,11 +107,13 @@ def build(point, pack_respawn, *, hero=False):
                 gates.extend([(pt(291,385),pt(312,353)),(pt(355,317),pt(387,287))])
             else:
                 gates.extend([(pt(308,363),pt(324,348)),(pt(376,313),pt(388,285))])
-            heals.extend(pt(x,y) for x,y in ((130,329),(325,142),(145,208),(43,101)))
+            heals.extend(pt(x,y) for x,y in ((130,337),(325,142),(145,208),(43,101)))
             for path in HERO_LANES:
                 road(*path)
             if sx>0:
                 road((0,end_pad),(0,295),(0,156),(0,0))
+            road((291,0),(side_pad,0))
+            road((crossing,398),(194,398),(watch,398))
             continue
         # North/south coves, side pockets and four parties inside the crater.
         camp("Watch","small",168,290 if sy<0 else 280,148,100)
@@ -134,7 +146,7 @@ def build(point, pack_respawn, *, hero=False):
             road((0,end_pad),(0,223),(0,156),(0,0))
     return dict(name="hero" if hero else "maelstrom",size=point(mid*2,mid*2)[0],center=at(0,0),rim=rim,
                 ports=ports,bases=bases,walls=walls,cover=cover,cliffs=cliffs,arena=court,
-                camps=camps,gates=gates,routes=routes,heals=heals,runes=runes)
+                camps=camps,gates=gates,routes=routes,heals=heals,runes=runes,bridges=bridges)
 
 
 # Only the outside lanes expand. The arena, steps, weapon ranges, creature
@@ -152,18 +164,19 @@ HERO_COVER = [
     (459,96,42,34,"rock"),(412,92,60,18,"ruin"),
     # Stagger the short walls to leave two turns around each flank camp.
     (347,208,22,72,"ruin"),(342,101,30,36,"grove"),
-    (230,293,72,18,"ruin"),(130,271,39,35,"grove"),(71,280,31,34,"rock"),
+    (130,280,72,18,"ruin"),(71,280,31,34,"rock"),
     (211,43,51,92,"cliff"),(187,103,54,54,"cliff"),
     (149,134,54,53,"cliff"),(97,156,78,43,"cliff"),
     (213,86,33,40,"grove"),(159,151,35,29,"rock")
 ]
 
 HERO_LANES = [
-    [(397,387),(322,368),(297,344),(197,343),(115,332),(50,319),(0,276)],
-    [(397,387),(420,321),(387,320),(370,296),(379,239),(417,174)],
+    [(397,387),(322,368),(297,344),(234,318),(194,318),(168,325),(115,335),(50,319),(0,276)],
+    [(397,387),(420,321),(387,320),(370,296),(379,239),(414,215)],
     [(297,344),(290,278),(370,296)],
-    [(290,278),(298,197),(287,128),(291,61),(291,0),(396,0)],
-    [(287,128),(365,137),(417,174)],
-    [(197,339),(195,397)],[(298,197),(226,222),(150,212),(0,231)],
+    [(290,278),(298,197),(287,128),(291,61),(291,0)],
+    [(287,128),(365,137),(414,151),(414,215)],
+    [(194,318),(194,398)],
+    [(298,197),(231,247),(150,232),(0,231)],
     [(0,108),(98,61)],[(0,108),(0,0)]
 ]

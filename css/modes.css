@@ -1,7 +1,7 @@
 /* A transparent dialog keeps the live ship behind the illustrated cards. */
 #modes {
   container-type:inline-size;
-  width:min(94vw,125dvh,1440px);
+  width:min(92vw,86dvh,1020px);
   max-width:none;max-height:97dvh;
   padding:0;border:0;overflow:visible;
   background:none;color:#ffedc0;
@@ -16,12 +16,12 @@
   position:relative;margin:0 0 2.4cqw;
 }
 #modes h2 {
-  display:flex;align-items:center;gap:2.6cqw;margin:0;
-  font:bold 4.2cqw/1.1 Georgia,serif;letter-spacing:0;
+  display:flex;align-items:center;gap:4cqw;margin:0;
+  font:bold 6.36cqw/1.1 Georgia,serif;letter-spacing:0;
   color:#ffe7ac;text-shadow:0 2px 2px #160903,0 0 20px #000;
 }
 #modes h2::before,#modes h2::after {
-  content:"";width:11cqw;height:1.4cqw;
+  content:"";width:17cqw;height:2cqw;
   background:linear-gradient(90deg,transparent,#ffc75f 45%,#fff5b6) left center/88% 11% no-repeat,
              conic-gradient(from 45deg,#ffe6a1,#a35c14,#fff0ad,#be6c17,#ffe6a1) right center/11% 100% no-repeat;
   clip-path:polygon(0 43%,89% 43%,94.5% 0,100% 50%,94.5% 100%,89% 57%,0 57%);
@@ -36,18 +36,18 @@
 }
 #modes header button {
   position:absolute;right:0;
-  width:max(3.6cqw,30px);aspect-ratio:1;border-radius:50%;
-  font:bold max(3cqw,26px)/1 Georgia,serif;
+  width:max(5.5cqw,30px);aspect-ratio:1;border-radius:50%;
+  font:bold max(4.5cqw,26px)/1 Georgia,serif;
   background:radial-gradient(closest-side,#162535,#050d16 81%,#261409 82%,transparent 86%),var(--brass);
   box-shadow:0 2px 6px #000d;
 }
 #modes header button:hover {filter:brightness(1.25);transform:none}
-.mode-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2cqw}
+.mode-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3cqw}
 #modes [data-mode] {
   --side:0%;
   --aura:#21fbd6;--ink:#03161d;--button:#03625e;
   display:flex;flex-direction:column;align-items:center;justify-content:end;
-  aspect-ratio:4/7;width:100%;padding-bottom:2.7cqw;container-type:inline-size;
+  aspect-ratio:4/7;width:100%;padding-bottom:4.2cqw;container-type:inline-size;
   background:var(--ink);border-radius:8% / 4.57%;
   box-shadow:0 1.4cqw 3cqw #0009,0 0 1.4cqw color-mix(in srgb,var(--aura) 25%,transparent);
 }
@@ -109,13 +109,9 @@
 #modes [data-mode]:active {transform:scale(.986)}
 #modes button:focus-visible {outline:2px solid #fff4bf;outline-offset:4px}
 @media (max-aspect-ratio:4/5) {
-  #modes {width:min(94vw,48dvh)}
-  .mode-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:3cqw}
-  #modes [data-mode="trial"] {grid-column:1/-1;width:48.5%;justify-self:center}
   #modes header {margin-bottom:5cqw}
   #modes h2 {font-size:7cqw}
   #modes h2::before,#modes h2::after {width:11cqw}
-  #modes [data-mode] {padding-bottom:4.2cqw}
 }
 @media (prefers-reduced-motion:no-preference) {
   #modes [data-mode] {transition:filter .16s,transform .16s}

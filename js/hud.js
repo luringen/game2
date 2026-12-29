@@ -201,6 +201,10 @@ export function abilities(h){
     :"Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
+  if(state?.surfLeft>elapsed&&!state.legendTravel){
+    const left=state.surfLeft-elapsed;
+    Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/combat.surf.recast,recast:"RECAST"});
+  }
   if(state?.stepLeft){
     const left=Math.max(0,state.stepLeft-elapsed),wait=Math.max(0,state.hook-elapsed);
     Object.assign(list.at(-1),{on:true,cd:wait,timer:(wait||left).toFixed(1),

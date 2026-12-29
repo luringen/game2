@@ -38,10 +38,11 @@ function waterField(c,m,age,calm,batch,enemy){
   const t=calm?0:age,r=m.radius;
   if(m.shape==="dash"){
     const f=m.actor;
-    if(f){
-      c.save();c.globalAlpha*=1-clamp((age-m.delay)/.38);
+    if(f&&f.surfAt===m.start){
+      const end=Math.min(m.delay,(f.surfStop??Infinity)-m.start);
+      c.save();c.globalAlpha*=1-clamp((age-end)/.22);
       surf(c,f.x,f.y,m.a,t,calm);c.restore();
-      if(age<.59)batch.push({element:"breaker",age,x:f.x,y:f.y,a:0,half:m.a,r:73,extent:122,seed:1.7});
+      if(age<end+.01)batch.push({element:"breaker",age,x:f.x,y:f.y,a:0,half:m.a,r:73,extent:122,seed:1.7});
       if(!calm)splash(c,m.x,m.y,age,calm);
     }
     return;
@@ -136,9 +137,11 @@ export function beginLegend(g,f,m){
   if(water&&f){
     const stamp={q:"fallAt",e:"galeAt",r:"beamAt",move:"surfAt"}[m.slot];
     f[stamp]=g.time;
+    if(m.slot==="move"){f.surfAim=m.a;f.surfStop=null}
   }
   if(f){
     f.legendSlot=m.slot;f.legendAt=g.time;
+    if(m.slot==="move")f.legendBrake=null;
     if(m.look==="shadowgem"&&m.slot==="move"){
       f.rangerRoll={at:g.time,a:m.a,x:m.x,y:m.y,duration:m.delay,roll:combat.eclipseStep.roll};
     }

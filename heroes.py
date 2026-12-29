@@ -100,6 +100,7 @@ def clear_darkness(p):
     p.pop("pistol_at",None)
     p.pop("primary_burst",None)
     p.pop("legend_until",None)
+    p.pop("surf_until",None)
     p.update(shade_end=0,jump_until=0,shipbreaker_until=0)
 
 def reset(p, practice=False):
@@ -242,6 +243,8 @@ def public(p,now):
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
     if p["look"] in legends.HEROES:
         darkness=dict(legendStep=p.get("legend_step",0),legendTravel=p.get("legend_until",0)>now)
+        if p["look"]=="siren" and now<p.get("surf_until",0):
+            darkness["surfLeft"]=left(p["surf_until"])
     if p["look"] in combat.STORM_MAGES:
         darkness=dict(tempestForm=p["tempest_form"],formCd=left(p["cd"].get("form",0)))
     if p["look"]=="king":
@@ -537,7 +540,7 @@ class Arena:
             for name in ("scorched","soul_push","hook_combo","exit_slow","wick_hook"):v.pop(name,None)
             v.pop("repelled",None)
         for p in self.room["players"].values():
-            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook","legend_until"):
+            for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook","legend_until","surf_until"):
                 p.pop(name,None)
             rogue.clear(p)
             p.pop("repelled",None)
@@ -802,7 +805,9 @@ class Arena:
             p.update(x=p["origin"][0],y=p["origin"][1],root=now+.16,shadow=0,hidden=0)
             self.emit("blink",id=p["id"],x=p["x"],y=p["y"])
             return
-        if now<p["cd"].get(slot,0):return
+        surf=key=="siren" and slot=="move"
+        second_wave=surf and now<p.get("surf_until",0)
+        if not second_wave and now<p["cd"].get(slot,0):return
         if key=="rift" and slot=="move":
             if now<p["dash_end"]:return
             return self.rift_cast(p,slot,a,d)
@@ -851,7 +856,13 @@ class Arena:
             if not guided and not self.aimed_cargo(p,a,length):return
         if key=="king" and slot in ("q","e","move","r"):return self.king_spell(p,slot,a,d,cd,length)
         if not self.practice and slot!="move":p["safe"]=0
-        if slot=="a":p["cd"][slot]=now+cd
+        # One recast per pair. Even on the practice deck the first wave
+        # starts both clocks, and the second never restarts either one.
+        if second_wave:p.pop("surf_until")
+        elif surf:
+            p["surf_until"]=now+combat.RULES["surf"]["recast"]
+            p["cd"][slot]=now+cd
+        elif slot=="a":p["cd"][slot]=now+cd
         else:self.start_cooldown(p,slot,cd)
         if key in combat.STORM_MAGES and slot=="thunder":
             p.pop("seat",None)

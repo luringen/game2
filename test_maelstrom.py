@@ -1,6 +1,7 @@
 """Shared challenge rules and cross-stage regression checks on both islands."""
 import asyncio
 from collections import Counter
+from math import dist
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +9,7 @@ import combat
 import harbor
 import heroes
 import server
+from locomotion import advance, CREW, Neighbours
 
 
 class ChallengeChecks:
@@ -21,7 +23,14 @@ class ChallengeChecks:
             p=server.new_player(room,key,key,(0,0))
             p.update(look=key)
             room["players"][key]=p
-        server.begin_match(room,self.mode,self.now)
+        # Keep exercising shared terrain and economy on the archived small island.
+        if self.mode=="maelstrom":
+            self.assertNotIn(self.mode,server.MODES)
+            server.begin_match(room,self.mode,self.now)
+            self.assertNotEqual(room["mode"],self.mode)
+            server._setup_match(room,self.mode,self.now)
+        else:
+            server.begin_match(room,self.mode,self.now)
         self.game=room["portgame"]
         self.a,self.b,self.c,self.d=room["players"].values()
         self.now=self.game.until+.01
@@ -314,8 +323,70 @@ class MaelstromTests(ChallengeChecks,unittest.TestCase):
 class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
     mode="hero"
     chart=harbor.HERO_CHART
-    packs,pack_size=20,4
-    portal_positions=((580,214),(976,580),(580,946),(184,580))
+    packs,pack_size=20,5
+    portal_positions=((580,214),(954,580),(580,946),(206,580))
+
+    def test_equal_farming_routes_and_southern_bridges(self):
+        m=self.chart
+        distances={}
+        for camp in m.camps:
+            start=m.ports[camp["biome"]]
+            end=camp["center"]
+            path=m.nav.smooth(start,m.nav.route(start,end,connected=True))
+            self.assertEqual(path[-1],end)
+            length=sum(dist(a,b) for a,b in zip([start]+path,path))
+            distances.setdefault(camp["id"].split("-")[-1],[]).append(length)
+        for lane,lengths in distances.items():
+            self.assertEqual(len(lengths),4)
+            self.assertLess(max(lengths)/min(lengths),1.04,lane)
+        self.assertEqual(len(m.bridges),2)
+        for bridge in m.bridges:
+            x,y=bridge["center"]
+            w,h=bridge["size"]
+            for dx in (-w/3,0,w/3):
+                a,b=(x+dx,y-h/2-55),(x+dx,y+h/2+55)
+                self.assertTrue(m.nav.clear(a,b))
+                self.assertEqual(m.nav.slide(b,a),a)
+            for side in (-1,1):
+                self.assertFalse(m.nav.walk(x+side*w/2,y))
+                self.assertFalse(m.nav.walk(x+side*(w/2+42),y))
+                self.assertLess(dist((x,y),m.nav.slide((x,y),(x+side*w,y))),w/2)
+
+    def test_all_guards_can_leave_and_return(self):
+        m=self.chart
+        sim=self.room["battle"]
+        self.assertEqual(len({v["home"] for v in sim.units}),100)
+        for v in sim.units:
+            camp=v["camp"]
+            x,y=m.bases[camp["biome"]]["side"],m.bases[camp["biome"]]["approach"]
+            lane=camp["id"].split("-")[-1]
+            dx,dy={"watch":(194,319),"crossing":(194,319),"shoal":(370,286),
+                   "narrows":(305,125),"crown":(35,99)}[lane]
+            goal=harbor.point(580-x*dx,580-y*dy)
+            self.assertTrue(m.nav.clear(v["home"],camp["center"]),v["id"])
+            for leg,dest in enumerate((goal,v["home"])):
+                for tick in range(160):
+                    start=heroes.pos(v)
+                    advance(m.nav,sim.magic,v,dest,Neighbours([v]),CREW["speed"][v["npc"]],.05,leg*8+tick*.05)
+                    self.assertTrue(m.nav.clear(start,heroes.pos(v)),v["id"])
+                    if dist(heroes.pos(v),dest)<7:break
+                self.assertLess(dist(heroes.pos(v),dest),7,(camp["id"],v["id"],dest,heroes.pos(v)))
+
+    def test_all_five_return_together_for_every_pack(self):
+        sim=self.room["battle"]
+        for camp in self.chart.camps:
+            pack=[v for v in sim.units if v["camp"] is camp]
+            for v in pack[:4]:sim.hit(self.a,v,500,"a",0)
+            self.assertNotIn(camp["center"],self.game.pack_timers)
+            sim.hit(self.a,pack[-1],500,"a",0)
+        self.assertEqual(len(self.game.pack_timers),20)
+        sim.tick(.05,self.now+59.95)
+        self.assertTrue(all(not v["hp"] for v in sim.units))
+        sim.tick(.05,self.now+60)
+        self.assertFalse(self.game.pack_timers)
+        for v in sim.units:
+            self.assertEqual(v["spawn"],1)
+            self.assertEqual(heroes.pos(v),v["home"])
 
     def test_middle_ground_and_all_marked_lanes(self):
         chart=self.game.chart
@@ -333,13 +404,13 @@ class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
     def test_neutral_crowns_offer_equal_gold_and_draw_bots(self):
         g=self.game
         crown=[v for v in self.room["battle"].units if v["camp"].get("goldBonus")]
-        self.assertEqual(len(crown),16)
-        for bot,v in zip(self.room["players"].values(),crown[::4]):
+        self.assertEqual(len(crown),20)
+        for bot,v in zip(self.room["players"].values(),crown[::5]):
             bot.update(xp=88,path=[],bot=True)
             g.plan(bot,self.now)
             self.assertIn(bot["path"][-1],[heroes.pos(q) for q in crown])
             g.reward(bot,v,self.now)
             self.balance(bot,60)
-        for bot,v in zip(self.room["players"].values(),crown[2::4]):
+        for bot,v in zip(self.room["players"].values(),crown[3::5]):
             g.reward(bot,v,self.now)
             self.balance(bot,132)

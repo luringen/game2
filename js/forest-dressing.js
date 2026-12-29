@@ -29,7 +29,7 @@ export function glowGrid(sources,w,h,S){
 
 // All placement is relative to existing cover. Mirrored lanes share clearance,
 // but the local stories differ between the four watches.
-export function dressing({cx,cy,reach,quad,column,block,tube,line,rope,plant,ivy,lantern,crystals,footprints}){
+export function dressing({cx,cy,reach,hero,quad,column,block,tube,line,rope,plant,ivy,lantern,crystals,footprints}){
   function vein(x,y,z,purple=false,k=1){
     const mat=purple?27:24;
     // Retain the purple mineral's own facets. Jade clusters use a
@@ -103,7 +103,7 @@ export function dressing({cx,cy,reach,quad,column,block,tube,line,rope,plant,ivy
         plant(banner,x-(port?42:17),front+9,0,34,40,sx<0);
         plant(port?cask:crate,x-sx*54,front+7,0,22,18,sx>0);
         plant(berry,x-sx*45,front+9,0,15,10);
-      }else if(southwest){
+      }else if(southwest&&!hero){
         // The Salt Dogs' banner faces the portal from inside the camp.
         plant(banner,x+59,y-42,0,27,33,false);
       }else{

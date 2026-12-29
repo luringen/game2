@@ -361,7 +361,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const palm=f.fireAngle!=null&&((tempest||ember||mage)&&time-f.firedAt<(tempest?.245:.115));
   const stormCast=(tempest||fortune)&&(time-f.galeAt<.43||time-f.fallAt<1.38)||
     reaper&&(time-f.undertowAt<.57||time-f.vortexAt<.96||f.hero?.shade>0)||
-    siren&&(time-f.galeAt<.54||time-f.fallAt<.64||time-f.beamAt<1.38||time-f.surfAt<.45);
+    siren&&(time-f.galeAt<.54||time-f.fallAt<.64||time-f.beamAt<1.38||time-f.surfAt<combat.surf.duration);
   const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
   // Convert rendered deck travel into the actor's foreshortened plane.
   // Follow the feet while running, then face the server-selected strike.
@@ -426,7 +426,8 @@ export function animateCrew(f,dt,time,zoom=.8){
       const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||time-f.hookAt<.59);
       const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook;
       const stepAim=ranger&&f.rangerRoll?.roll&&time-f.rangerRoll.at<f.rangerRoll.duration&&f.rangerRoll.stop==null;
-      const target=stepAim?f.rangerRoll.a:aim??a;
+      const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
+      const target=stepAim?f.rangerRoll.a:surfing?f.surfAim:aim??a;
       heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
       if(casting)response=stormCastTurn;
       step.scale=scale;
