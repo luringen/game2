@@ -9,7 +9,7 @@ export function loadVoices(standalone=false){
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=8":key==="verdict"||key==="battle"?".mp3":".wav";
+    const extension=key==="descent"?".mp3?v=10":key==="verdict"||key==="battle"?".mp3":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
@@ -31,8 +31,8 @@ function play(name,a,b,gain=1,rate=1){
 }
 
 // One recording keeps the fall, impact and speech sample-locked even if a
-// snapshot is late. From liftoff: speech 2.35–8.01, impact 8.47, Domi 10.97,
-// bell and extraction 14.04. Don't trigger a second impact on the slam packet.
+// snapshot is late. From liftoff: speech 3.35–9.01, drop 9.21, impact 9.67,
+// Domi 11.97, bell and extraction 15.04. The impact is in the recording.
 // Seek once, including on a mid-transition reconnect.
 const cueEnds=new Map();
 let cueLength=0;
@@ -98,7 +98,8 @@ export function riftSound(prev,p){
     case "gate":voice(0,11,.85);break;
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
     case "dusk":fx(7.56,13.55,1);sfx.brush(p.left,190,1150,.14);break;
-    case "lift":fx(13.85,15.2,.32);break;
+    // Let the rumble fill 2.35 s without catching the next metallic strike.
+    case "lift":play("events",13.85,15.93,.32,2.08/2.35);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{
       // The isolated verdict fills the ritual, including in standalone Trial.

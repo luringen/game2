@@ -209,7 +209,7 @@ assert.equal(player.trialDepth,0);
 
 // Audio follows the match phase, including delayed snapshots and reconnects.
 const {loadVoices,riftSound}=await import("../js/rift-audio.js");
-const cues=[],verdicts=[],tracks=[],thunder=[];
+const cues=[],verdicts=[],tracks=[],thunder=[],ascents=[];
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
 sfx.ctx={
@@ -218,6 +218,10 @@ sfx.ctx={
   createBufferSource:()=>({playbackRate:{},connect(){},
     start(when,offset,length){
       if(this.buffer==="sfx/rift-events.wav"&&offset===7.56)thunder.push({length,src:this});
+      if(this.buffer==="sfx/rift-events.wav"&&offset===13.85){
+        assert.ok(offset+length<15.94);
+        ascents.push(length/this.playbackRate.value);
+      }
       if(this.buffer==="sfx/rift-battle.mp3")tracks.push({when,offset,src:this});
       if(this.buffer.startsWith("sfx/rift-descent.mp3"))cues.push({offset,length,src:this});
       if(this.buffer.startsWith("sfx/rift-verdict.mp3"))verdicts.push({offset,length,src:this});
@@ -236,6 +240,7 @@ const dusk={phase:"dusk",left:campaign.rift.dusk};
 riftSound(null,dusk);
 riftSound(dusk,rise);
 assert.ok(thunder[0].length>5.9&&!thunder[0].src.stopped);
+assert.ok(Math.abs(ascents[0]-2.35)<1e-6);
 riftSound(rise,impact);
 riftSound(impact,impact);
 riftSound(impact,sink);
@@ -248,7 +253,7 @@ assert.equal(tracks[0].offset,.4);
 assert.equal(sfx.musicMuted,false);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
-assert.ok(Math.abs(cues[0].offset+cues[0].length-23.08)<1e-6);
+assert.ok(Math.abs(cues[0].offset+cues[0].length-24.08)<1e-6);
 assert.ok(!cues[0].src.stopped);
 riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
@@ -283,10 +288,10 @@ assert.equal(cues.length,3);
 riftSound(ritual,null);
 
 // Reconnect halfway between the ground impact and the start of Domi Reversi.
-const grounded={phase:"slam",left:campaign.rift.slam-1.25};
+const grounded={phase:"slam",left:campaign.rift.slam-1.15};
 riftSound(null,grounded);
 assert.equal(cues.length,4);
-assert.ok(Math.abs(cues[3].offset-9.72)<1e-6);
+assert.ok(Math.abs(cues[3].offset-10.82)<1e-6);
 riftSound(grounded,sink);
 assert.equal(cues.length,4);
 riftSound(sink,null);
