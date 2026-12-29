@@ -34,7 +34,7 @@ TUNNEL = __name__ == "__main__" and "--tunnel" in sys.argv
 if LOCAL_ONLY and TUNNEL:
     raise SystemExit("Choose either --local or --tunnel.")
 PORT = 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 62
+HERO_PROTOCOL = 63
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

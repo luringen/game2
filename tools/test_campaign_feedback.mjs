@@ -236,7 +236,7 @@ riftSound(sink,emerge);
 riftSound(emerge,hush);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
-assert.ok(Math.abs(cues[0].length-18.31)<1e-6);
+assert.ok(Math.abs(cues[0].offset+cues[0].length-19.51)<1e-6);
 assert.ok(!cues[0].src.stopped);
 riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
@@ -245,6 +245,7 @@ assert.ok(Math.abs(cues[1].length-(2+campaign.rift.muster+campaign.rift.hush))<1
 riftSound(sink,null);
 riftSound(null,hush);
 assert.ok(Math.abs(cues[2].length-hush.left)<1e-6);
+assert.equal(verdicts.length,0);
 riftSound(hush,null);
 riftSound(null,{...emerge,standalone:true,left:campaign.rift.standaloneMuster});
 assert.equal(cues.length,3);
