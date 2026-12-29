@@ -2512,6 +2512,7 @@ def tick_bots(room, dt, now):
                 continue
             x,y = respawn_spot(room,bot)
             set_level(bot,bot["level"])
+            if room["mode"] in HERO_MODES:heroes.boost_respawn(bot,now)
             bot.update(weapon=heroes.best(bot),x=x,y=y,hp=heroes.cap(bot),xp_budget=heroes.cap(bot),alive=True,tide_until=0,safe=now+SAFE_TIME,path=[],think=0,
                        target=None,fire_at=now+.45,dodge_until=0)
         if now<max(bot.get("root",0),bot.get("stun_end",0)) or heroes.disoriented(bot,now):continue
@@ -3506,7 +3507,9 @@ async def on_spawn(room, player, msg):
     player["dodge"] = False
     player["knife"] = False
     set_level(player, player["level"])
-    player["safe"] = combat_time(room) + SAFE_TIME
+    now=combat_time(room)
+    player["safe"] = now + SAFE_TIME
+    if room["mode"] in HERO_MODES:heroes.boost_respawn(player,now)
     enqueue(player, {"t": "spawned", "x": spot[0], "y": spot[1], "level":player["level"]})
     broadcast(room, snap_of(room))
 

@@ -4,6 +4,8 @@ export const combat = {
   "variants":{"amora":"jarl"},
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
+  "groundHook":600,
+  "respawnBoost":{"speed":1.4,"duration":3},
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},
   "order":{"siren":"eqrs","shadowgem":"eqrs","jarl":"qers","wick":"eqrs","rift":"esqr","rogue":"qser","king":"qesr","ember":"eqrs"},
   "tempo":{"grace":1.25,"pressure":0.32,"recharge":0.075,"overflow":0.46,"focusWindow":1.25,

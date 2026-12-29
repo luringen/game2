@@ -1003,7 +1003,7 @@ export class Game {
         life: 0.35, max: 0.35, s: 10, color: "#ef6b4a", kind: "spark", rot: 0,
       });
     }
-    sfx.dodge(f.look.key);
+    if(f.isPlayer)sfx.dodge();
     for (let i = 0; i < 7; i++) {
       this.particles.push({
         x: f.x,
@@ -3154,8 +3154,12 @@ export class Game {
       return;
     }
     const range=f.hero?.hookRange??GRAPPLE_RANGE;
-    const hit = this.rayBlock(f.x, f.y, f.angle, range);
-    if(f.isPlayer)sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
+    const wick=f.look.key==="wick";
+    const hit = this.rayBlock(f.x,f.y,f.angle,range,wick?combat.groundHook:0);
+    if(f.isPlayer){
+      if(wick)sfx.soulGrapple(!!hit);
+      else sfx.hook(hit?Math.hypot(hit.x-f.x,hit.y-f.y)/(f.hero?.hookSpeed??GRAPPLE_SPEED):.18);
+    }
     if (!hit) {
       f.grappleCd = 0;
       this.hooks.push({
@@ -3178,21 +3182,29 @@ export class Game {
     this.stateAcc=.05;
   }
 
-  rayBlock(x, y, angle, range) {
+  rayBlock(x, y, angle, range,ground=0) {
+    const vx=Math.cos(angle),vy=Math.sin(angle);
+    ground=Math.min(ground,range);
+    const floor=()=>ground>=32?{x:x+vx*ground,y:y+vy*ground,solid:true}:null;
     if(this.port){
       let water=false;
-      for(let d=8;d<=range;d+=8){
-        const u=x+d*Math.cos(angle),v=y+d*Math.sin(angle);
-        const field=this.portCollision[this.port.stage];
-        if(field.blocked(u,v,7))return water?null:{x:u,y:v,solid:true};
-        if(!dry(this,u,v))water=true;
+      const field=this.portCollision[this.port.stage];
+      for(let sample=8;sample<range+8;sample+=8){
+        const d=Math.min(sample,range);
+        const u=x+d*vx,v=y+d*vy;
+        if(field.blocked(u,v,7)){
+          if(water)break;
+          return {x:u,y:v,solid:true};
+        }
+        if(!dry(this,u,v)){water=true;ground=Math.min(ground,d-8)}
         else if(water&&field.walk(u,v))return {x:u,y:v};
       }
-      return null;
+      while(ground>=32&&!field.walk(x+ground*vx,y+ground*vy))ground-=8;
+      return floor();
     }
     const steps = Math.ceil(range / 8);
-    const dx = Math.cos(angle) * 8;
-    const dy = Math.sin(angle) * 8;
+    const dx = vx * 8;
+    const dy = vy * 8;
     // Clip each box to the ray, then sample only its candidate steps.
     // Deathmatch hook approval samples a radius of 7 every eight pixels.
     const ship=this.place==="arena"&&this.mode==="dm";
@@ -3226,7 +3238,8 @@ export class Game {
     if(ship&&hullContact(x+dx*(nearest-1),y+dy*(nearest-1),7)){
       for(let i=1;i<nearest;i++)if(hullContact(x+i*dx,y+i*dy,7)){nearest=i;break}
     }
-    return !anchor||nearest>steps?null:{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
+    if(!anchor)return null;
+    return nearest>steps?floor():{x:x+dx*(nearest-1),y:y+dy*(nearest-1)};
   }
 
   pullGrapple(f, dt) {
@@ -3234,7 +3247,7 @@ export class Game {
     const dy = f.grapple.y - f.y;
     const dist = Math.hypot(dx, dy);
     if (dist < 28) {
-      if(f.isPlayer)sfx.impact(.55);
+      if(f.isPlayer&&f.look.key!=="wick")sfx.impact(.55);
       f.grapple = null;
       return;
     }

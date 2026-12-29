@@ -211,8 +211,12 @@ def slow_factor(p,now):
     if p.get("rift_slow",0)>now:return TEMPO["shockSlow"]
     return TEMPO["exitSpeed"] if p.get("exit_slow",0)>now else 1
 
+def boost_respawn(p,now):
+    p["respawn_boost"]=now+combat.RULES["respawnBoost"]["duration"]
+
 def movement(p,now):
     slow=slow_factor(p,now)*combat.PROFILES.get(p["look"],{}).get("speed",1)
+    if now<p.get("respawn_boost",0):slow*=combat.RULES["respawnBoost"]["speed"]
     if p.get("harbor"):
         if p.get("maelstrom") and p["level"]>=CAMPAIGN["maelstrom"]["maxLevel"]:
             slow*=CAMPAIGN["maelstrom"]["speed"]
@@ -793,21 +797,35 @@ class Arena:
         if slot=="hook":
             escaping=in_vortex(p,now)
             water=False
+            anchor=None
+            ground=combat.RULES["groundHook"] if key=="wick" else 0
             for length in range(8,HOOK_RANGE+8,8):
+                length=min(length,HOOK_RANGE)
                 x,y=p["x"]+length*cos(a),p["y"]+length*sin(a)
                 if self.blocked(x,y,7) or (self.practice and self.api.circle_hits(x,y,7,self.api.HUB_PORTAL)):
                     # The lounge permits every solid surface. Retain the
                     # competitive deck's original exclusions and water rules.
-                    if water or (self.ship and not self.practice and (self.api.ship_contact(x,y,7) or
-                            any(self.api.circle_hits(x,y,7,b) for b in self.api.DECK_NO_HOOK))):return
-                    p["hook_until"]=now+length/hook_speed(p["level"])+.14
+                    if water:break
+                    if self.ship and not self.practice and (self.api.ship_contact(x,y,7) or
+                            any(self.api.circle_hits(x,y,7,b) for b in self.api.DECK_NO_HOOK)):return
+                    anchor=length
                     break
                 if self.port:
-                    if not self.port.dry(x,y):water=True
+                    if not self.port.dry(x,y):
+                        water=True
+                        ground=min(ground,length-8)
                     elif water and self.port.walk(x,y):
                         p.update(x=x,y=y,root=now+.2)
+                        anchor=0  # Shore-to-shore traversal already moved the player.
                         break
-            else:return
+            if anchor is None:
+                # Land on the near shore if there was no valid crossing.
+                if self.port:
+                    while ground>=32 and not self.port.walk(*arcana.point(pos(p),a,ground)):
+                        ground-=8
+                if ground<32:return
+                anchor=ground
+            if anchor:p["hook_until"]=now+anchor/hook_speed(p["level"])+.14
             if escaping:
                 if in_vortex(p,now):p["root"]=0
                 if p.get("stun_end")==p["vortex_end"]:p["stun_end"]=0

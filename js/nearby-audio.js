@@ -3,7 +3,7 @@ import {sfx} from "./audio.js";
 // One recognizable excerpt per action. Gains account for differences in the
 // attacks of the original clips. Skip quiet lead-ins on a few longer effects.
 const shots={
-  jarl:["thunderpiercer",.11], wick:["crescent-lance",.13], ember:[38,.055],
+  jarl:["thunderpiercer",.18], wick:["crescent-lance",.13], ember:[38,.055],
   king:["dreadbeard-shot",.085], amora:["amora-kiss",.16], siren:["siren-tide-lance",.30,.15],
   shadowgem:["shadowgem-arrow",.20], rogue:["rogue-phantom",.20], rift:["shockwave",.24]
 };
@@ -50,7 +50,7 @@ export function nearbyCast(g,f,m){
   if(!cue)return;
   const big=group===ultimates,shot=group===shots;
   const dx=(m.x??f.x)-me.x,dy=(m.y??f.y)-me.y,d=Math.hypot(dx,dy);
-  const radius=big?840:shot?540:650;
+  const radius=big?925:shot?620:730;
   if(!(d<radius))return;
   // Nearby weapon noise is useful. Farther away only keep incoming fire.
   if(shot&&d>155&&!(dx*Math.cos(m.a)+dy*Math.sin(m.a)<-.88*d))return;
@@ -59,7 +59,7 @@ export function nearbyCast(g,f,m){
   const [clip,gain,offset=0,rate=1]=cue;
   if(!sfx.buffers[clip])return;
   const u=Math.max(0,(d-110)/(radius-110));
-  const volume=gain*(1-u*u*(3-2*u));
+  const volume=gain*1.52*(1-u*u*(3-2*u));
   const pan=.72*dx/Math.max(145,d);
   sfx.playEffect(clip,volume,{offset,pan,rate,fadeAt:big?.51:shot?.16:.26});
 

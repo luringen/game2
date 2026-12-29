@@ -196,7 +196,9 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:k.secondary,desc:"Precision shot"+(h.lounge?"":" · "+(state?.m2Max??2)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
 
   if(f.look.key==="rogue")list.at(-1).icon="phantom";
-  const move=k.move||["Grappling Hook","Pull yourself to solid cover.",7.5,"hook"];
+  const move=k.move||["Grappling Hook",f.look.key==="wick"
+    ?`Pull yourself to cover or hook the ground up to ${combat.groundHook} units ahead.`
+    :"Pull yourself to solid cover.",7.5,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
   if(state?.stepLeft){

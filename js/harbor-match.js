@@ -46,7 +46,7 @@ export function portSync(g,p){
     g.harborActors?.clear();
     for(const f of g.fighters){
       f.goldLoss=f.pack=f.receipts=f.experience=f.bagGain=f.lootFlights=f.coinsWon=f.deposit=f.plunder=null;
-      f.bountyGold=0;
+      f.bountyGold=f.plunderGold=0;
       f.damageAt=-Infinity;
       f.trialHidden=false;f.trialDepth=f.trialLift=0;
     }
@@ -585,7 +585,6 @@ function treasureTrails(c,g,f,bag){
     if(age>.46&&!b.arrived){
       b.arrived=true;
       f.pack.bump=now;
-      if(f.isPlayer)sfx.feedback("gold");
     }
     if(age>.46){
       c.save();c.globalAlpha=Math.min(1,(1.45-age)*4);

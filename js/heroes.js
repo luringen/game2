@@ -77,7 +77,7 @@ function primarySound(f,look){
     sfx.playEffect("swing-"+(step+1),step===2?.94:.76,{fadeAt:step===2?.39:.18});
   }else sfx.pulse(kits.wick.hz,.09,.11);
 }
-const tempestCasts={r:"thunderpiercer",q:"storm-spiral"};
+const tempestCasts={a:"thunderpiercer",r:"thunderpiercer",q:"storm-spiral"};
 function gatherSound(look,offset){
   if(look==="amora")sfx.playEffect("amora-heartfall",.78,{offset});
   else sfx.playEffect("gather",1,{offset});
@@ -106,7 +106,11 @@ export function syncHero(g,f,p,phase,port=g.port){
   }
   if(p.look==="ember"){
     const seal=g.battle?.zones?.findLast(z=>z[0]===p.id&&z[1]==="cinderfall");
-    if(seal&&seal[5]>(f.cinderLeft||0))f.cinderAt=g.time-1+seal[5];
+    if(seal&&seal[5]>(f.cinderLeft||0)){
+      const age=Math.max(0,1-seal[5]);
+      f.cinderAt=g.time-age;
+      if(f.isPlayer)sfx.playEffect("cinderfall-descent",.8,{offset:age});
+    }
     f.cinderLeft=seal?.[5]||0;
   }
   if(p.hero.disoriented){
@@ -465,7 +469,7 @@ export function heroEvent(g,m){
           if(m.duration<=.15)primarySound(f,"rift");
           else f.riftCast.soundPending=true;
         }
-        else if(m.slot==="move")sfx.dodge("rift");
+        else if(m.slot==="move")sfx.playEffect("veil-step");
         else if(ghostCasts[m.slot])sfx.playEffect(ghostCasts[m.slot]);
       }
     }else{
@@ -582,7 +586,9 @@ export function heroEvent(g,m){
     if(m.look==="tick"&&m.slot==="mobility")return;
     const hz=k?.hz??{wick:260,rook:112,hex:417,riptide:310,pearl:656,brine:830,dredge:88}[m.look];
     if(f.isPlayer){
-      if(m.slot==="a"){
+      if(m.look==="jarl"&&tempestCasts[m.slot]){
+        sfx.playEffect(tempestCasts[m.slot]);
+      }else if(m.slot==="a"){
         if(m.finisher)sfx.infernoLance();
         else primarySound(f,m.look);
       }else if(m.slot==="r"&&shotClips[m.look]){
@@ -595,8 +601,6 @@ export function heroEvent(g,m){
       }else if(m.look==="jarl"&&m.slot==="mobility"){
         f.stopRush?.();
         f.stopRush=sfx.playEffect("stormflight",1,{interruptible:true});
-      }else if(m.look==="jarl"&&tempestCasts[m.slot]){
-        sfx.playEffect(tempestCasts[m.slot]);
       }else if(m.look==="ember"&&m.slot==="r"){
         sfx.infernoLance();
       }else if(m.look==="wick"&&m.slot==="e"){
@@ -635,7 +639,7 @@ export function heroEvent(g,m){
     const distance=Math.hypot(m.x-g.player.x,m.y-g.player.y);
     if(distance<820)sfx.rewind(m.n,f?.isPlayer?1:.5*(1-distance/820));
   }else if(m.kind==="cinderfall"){
-    if(f?.isPlayer){sfx.thump(161,46,.3,.2);sfx.brush(.35,2800,110,.25)}
+    if(f?.isPlayer)sfx.playEffect("cinderfall-impact",.94);
   }else if(m.kind==="collapse"){
     if(f?.isPlayer)sfx.kingCast("collapse");
   }else if(m.kind==="darkfall"){

@@ -35,7 +35,7 @@ export function healthFill(f,now){
 
 export function campaignProgress(g,f,p,port=g.port){
   const prev=f.hero,h=p.hero;
-  if(!prev?.harbor){f.restored=f.vitality=f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=0;return}
+  if(!prev?.harbor){f.restored=f.vitality=f.experience=f.bagGain=f.coinsWon=null;f.bountyGold=f.plunderGold=0;return}
   if(p.hp!==f.hp)f.restored=!g.calm&&p.hp>f.hp&&f.hp>0?
     {at:g.time,from:healthFill(f,g.time),to:p.hp}:null;
   // Drive the chest stream only from gold already secured by the server.
@@ -60,11 +60,12 @@ export function campaignProgress(g,f,p,port=g.port){
   }else if(h.wallet>prev.wallet){
     // Crew bounties arrive before the next snapshot. Only display the balance
     // that was not already accounted for by a bounty event.
-    const other=h.wallet-prev.wallet-(f.bountyGold||0);
+    const other=h.wallet-prev.wallet-(f.bountyGold||0)-(f.plunderGold||0);
     if(other>0)coins(f,other,g.time);
     if(f.isPlayer){
       f.bagGain=g.calm?null:{at:g.time,from:prev.wallet,to:h.wallet};
-      if(!f.plunder?.some(b=>g.time-b.at<.15))sfx.feedback("gold");
+      if(f.bountyGold>0)sfx.feedback("campCoins");
+      else if(other>0)sfx.feedback("gold");
     }
   }else if(h.wallet<prev.wallet){
     f.bagGain=null;
@@ -73,7 +74,7 @@ export function campaignProgress(g,f,p,port=g.port){
       sfx.feedback("fallen");
     }
   }
-  f.bountyGold=0;
+  f.bountyGold=f.plunderGold=0;
   if(h.xp!==prev.xp){
     f.experience=g.calm||h.xp<prev.xp?null:{at:g.time,from:position(f,g.time),to:progress(h.xp)};
   }
@@ -278,7 +279,9 @@ export function plunder(g,f,m){
   const flights=f.plunder??=[];
   if(flights.length>=4)flights.shift();
   flights.push({x:m.x,y:m.y-38,at:g.time,gold:m.gold,revision:m.voyage,stage:g.port?.stage});
-  f.bountyGold=(f.bountyGold||0)+m.gold;
+  f.plunderGold=(f.plunderGold||0)+m.gold;
+  // Coin arrival trails the kill cue, even if the backpack is off screen.
+  if(f.isPlayer&&m.gold>0)sfx.feedback("plunder",1,.46);
 }
 
 export function bounty(g,f,m){

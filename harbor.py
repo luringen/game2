@@ -475,6 +475,7 @@ class Harbor:
     def revive(self,p,spot,now):
         self.move(p,spot)
         heroes.combat.clear_life(p)
+        if self.phase in ("islands","battle"):heroes.boost_respawn(p,now)
         self.room["battle"].emit("rebirth",id=p["id"],x=p["x"],y=p["y"])
         p.update(alive=True,hp=heroes.cap(p),xp_budget=heroes.cap(p),respawn_at=0,
                  life=p.get("life",0)+1,safe=now+heroes.CAMPAIGN["spawnShield"],shield=0,resolve_until=0)

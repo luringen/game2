@@ -1247,12 +1247,18 @@ class PortTest(unittest.TestCase):
         for phase in ("islands","battle"):
             if phase=="battle":self.board()
             self.assertEqual(self.game.phase,phase)
+            normal=heroes.movement(self.b,self.game.clock(self.now))
             server.kill_player(self.room,self.b,self.a)
             self.advance(.49)
             self.assertFalse(self.b["alive"])
+            self.assertNotIn("respawn_boost",self.b)
             self.advance(.01)
             self.assertTrue(self.b["alive"])
             self.assertEqual(self.b["hp"],heroes.cap(self.b))
+            at=self.game.clock(self.now)
+            self.assertAlmostEqual(heroes.public(self.b,at)["move"],normal*1.4)
+            self.assertAlmostEqual(heroes.movement(self.b,at+2.999),normal*1.4)
+            self.assertAlmostEqual(heroes.movement(self.b,at+3),normal)
 
     def test_trial_potions_are_shared_capped_and_regrow(self):
         self.board()
@@ -1510,6 +1516,22 @@ class PortTest(unittest.TestCase):
                         total+=1
                         free+=harbor.walk(u,v)
             self.assertGreater(free/total,.96,camp["name"])
+
+    def test_soulkeeper_shift_takes_cover_first_and_stays_on_land_on_miss(self):
+        p=self.a
+        p.update(look="wick")
+        heroes.reset(p)
+        p.update(level=4,x=0,y=0)
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:x>=700), \
+                patch.object(self.game,"dry",return_value=True) as dry:
+            self.sim.cast(p,"hook",0)
+            self.assertAlmostEqual(p["hook_until"],self.sim.now+704/1120+.14)
+            self.assertAlmostEqual(p["cd"]["hook"],self.sim.now+7)
+            p["cd"].clear()
+            dry.side_effect=lambda x,y:x<350
+            with patch.object(self.game,"walk",side_effect=lambda x,y:x<=320):
+                self.sim.cast(p,"hook",0)
+                self.assertAlmostEqual(p["hook_until"],self.sim.now+320/1120+.14)
 
     def test_hook_dash_and_shore(self):
         import math

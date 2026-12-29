@@ -1703,7 +1703,21 @@ class Deathmatch(TestCase):
         self.assertAlmostEqual(p["hook_until"],sim.now+216/heroes.hook_speed(1)+.14)
         p.update(x=1610,y=-185,hook_until=0)
         sim.cast(p,"hook",0)
-        self.assertEqual(p["hook_until"],0)
+        self.assertAlmostEqual(p["hook_until"],sim.now+600/heroes.hook_speed(1)+.14)
+        self.assertNotIn("hook",p["cd"])
+
+    def test_soulkeeper_ground_grapple_is_a_normal_cooldown(self):
+        p=self.wick
+        with patch.object(self.sim,"blocked",return_value=False):
+            self.sim.cast(p,"hook",0)
+            end=self.now+600/heroes.hook_speed(p["level"])+.14
+            self.assertAlmostEqual(p["hook_until"],end)
+            self.assertAlmostEqual(p["cd"]["hook"],self.now+7.5)
+            self.sim.now+=1
+            self.sim.cast(p,"hook",0)
+            self.assertAlmostEqual(p["hook_until"],end)
+            self.sim.cast(self.rook,"hook",0)
+            self.assertEqual(self.rook["hook_until"],0)
 
     def test_training_no_pickups_or_rewards(self):
         for refit in (False,True):

@@ -70,14 +70,18 @@ for(const [i,slot] of ["a","a","r","a"].entries()){
 const rounds=player.launches.filter(m=>m.slot==="a");
 assert.deepEqual(rounds.map(m=>m.hand),[0,1,0]);
 assert.deepEqual(rounds.map(m=>m.at),[1,1.05,1.1]);
-assert.deepEqual(heard,[["pulse",kits.wick.hz],["pulse",kits.wick.hz],["playEffect","thunderpiercer"],["pulse",kits.wick.hz]]);
+assert.deepEqual(heard,Array(4).fill(["playEffect","thunderpiercer"]));
+heard.length=0;
+heroEvent(g,{id:1,kind:"cast",slot:"q",look:"jarl",x:0,y:0,a:0});
+heroEvent(g,{id:1,kind:"thunder",look:"jarl",x:0,y:0});
+assert.deepEqual(heard,[["playEffect","storm-spiral"],["playEffect","thunderfall"]]);
 heard.length=0;
 // Exercise all three server event types. Check duration and level as well
 // as pitch, including the first accepted shot of each character.
 {
   const pulse=sfx.pulse;
   sfx.pulse=(...args)=>heard.push(["pulse",...args]);
-  const shots={king:"dreadbeard-shot",siren:"siren-tide-lance",shadowgem:"shadowgem-arrow",amora:"amora-kiss"};
+  const shots={jarl:"thunderpiercer",king:"dreadbeard-shot",siren:"siren-tide-lance",shadowgem:"shadowgem-arrow",amora:"amora-kiss"};
   for(const look of Object.keys(kits)){
     const f={id:5,isPlayer:true,look:{key:look}};
     const kind=look==="rift"?"riftCast":"cast";
@@ -129,10 +133,10 @@ for(const f of [remote,player]){
   for(const kind of ["prison","chainBreak","impact"])heroEvent(g,{kind,id:f.id,look:"wick",x:1,y:2,a:0});
   if(!f.isPlayer)assert.deepEqual(heard,[]);
 }
-sfx.dodge("rift");
+sfx.dodge();
 sfx.impact=impact;
 assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","contact","swing-2","contact","swing-3","contact",131,"shockwave",
-  "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison","veil-step"]);
+  "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison",34]);
 const sent=[];
 g.net={send:msg=>sent.push(msg)};
 g.screenToWorld=()=>({x:player.x-300,y:player.y+400});

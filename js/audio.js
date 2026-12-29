@@ -9,15 +9,17 @@ const feedbackClips={
   fallen:["latch",.48,1.28,.32,.11,3],
   mob:["mob-tap",.39,1,.21,.115,1],
   gold:["purse",.61,1,.406,.19,4],
-  ...Object.fromEntries([1,2,3,4,5].map(i=>["kill"+i,["takedown-"+i,.61,1,1.8,.12,5]])),
+  campCoins:["camp-coins",.64,1,.294,.16,4],
+  plunder:["plunder",.83,1,.675,.29,5],
+  ...Object.fromEntries([1,2,3,4,5].map(i=>["kill"+i,["takedown-"+i,.76,1,1.8,.12,5]])),
   mend:["mend",.33,1,.31,.16,4],
-  rebirth:["rebirth",.46,1,.52,.45,5],
+  rebirth:["respawn",.65,1,.882,.45,5],
   level:["ascend",.68,1,1.35,.45,5]
 };
 
 // Short inharmonic glass transients. Render once per audio context and reuse
 // the same priority, gain and voice budget as impact sounds.
-const transients={mend:[380,490,14],rebirth:[196,510,8],ascend:[545,740,7]};
+const transients={mend:[380,490,14],ascend:[545,740,7]};
 function transient(ctx,key,length){
   const [base,sweep,decay]=transients[key];
   const buffer=ctx.createBuffer(1,Math.ceil(length*ctx.sampleRate),ctx.sampleRate);
@@ -43,8 +45,8 @@ function transient(ctx,key,length){
 export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
 const tempestClips=[
-  "storm-spiral","strike-1","strike-3","storm-bolt-2",
-  "gather","thunderfall","storm-beam","stormflight","slipstream"
+  "thunderpiercer","storm-spiral",
+  "gather","thunderfall","storm-beam","stormflight"
 ];
 
 const ghostClips=[
@@ -52,11 +54,11 @@ const ghostClips=[
 ];
 
 const heroClips={
-  rogue:["bolt","phantom","repulse","clone","swap","ambush","execute","flash","dash"],
+  rogue:["bolt","phantom","repulse","clone","swap","ambush","execute","flash"],
   dreadbeard:["shot"],
   siren:["tide-lance","q","e","r","move"],
   shadowgem:["arrow","starflight","snare","bind","meteor-rain","meteor","roll","blink"],
-  amora:["kiss","spiral","heartfall","bloom","soulmates","rush","dash"]
+  amora:["kiss","spiral","heartfall","bloom","soulmates","rush"]
 };
 
 // Keep one event per attack. Alternate the actual takes, including impacts
@@ -445,16 +447,20 @@ export class Sfx {
         ["dragon-breath","ember/dragon-breath.wav"],
         ["health-potion","health/potion.wav"],
         ["mob-tap","feedback/tap.wav"],["purse","feedback/purse.wav"],
+        ["plunder","feedback/plunder.wav"],["camp-coins","feedback/camp-coins.wav"],
+        ["respawn","feedback/respawn.wav"],
         ...[1,2,3,4,5].map(i=>["takedown-"+i,"feedback/takedown-"+i+".wav"]),
         ["inferna-beam","ember/inferna-beam.wav"],
+        ["cinderfall-descent","ember/cinderfall-descent.wav"],
+        ["cinderfall-impact","ember/cinderfall-impact.wav"],
         ...heroFiles,
         ["soul-prison","wick/soul-prison.wav"],
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],
         ["hook-catch","wick/hook-catch.wav"],
-        ["thunderpiercer","attacks/thunderpiercer.wav"],
+        ["strike-1","tempest/strike-1.wav"],["storm-bolt-2","tempest/storm-bolt-2.wav"],
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
-        ...tempestClips.map(name=>[name,"tempest/"+name+".wav"])
+        ...tempestClips.map(name=>[name,"tempest/lightning/"+name+".wav"])
       ]){
         fetch("sfx/"+path,{priority:i==="brass"||i==="oak"?"high":"low"}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
           .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
@@ -539,11 +545,13 @@ export class Sfx {
     src.stop(t + 0.22);
   }
 
-  dodge(look) {
-    if(look==="king")return this.kingCast("dash");
-    if(look==="shadowgem")return this.playEffect("shadowgem-roll",.68,{rate:1.13});
-    if(look==="amora"||look==="rogue")return this.playEffect(look+"-dash",.73);
-    this.playEffect(look==="jarl"?"slipstream":look==="rift"?"veil-step":34);
+  dodge() {
+    this.playEffect(34);
+  }
+
+  soulGrapple(attached){
+    this.playEffect("hook-cast",.87,{offset:.036,rate:.90});
+    if(attached)this.playEffect("hook-catch",.47,{delay:.16,rate:.91});
   }
 
   // A low D drone, glass partials and filtered noise. Schedule on the audio
@@ -613,8 +621,6 @@ export class Sfx {
         note(46,147,.31,.14,0,.074);note(110,440,.26,.055,0,.093);
         air(170,1820,.28,.21,.06);
         break;
-      case "dash":
-        this.brush(.21,1530,180,.22);note(350,110,.25,.115);
     }
   }
 
@@ -628,7 +634,7 @@ export class Sfx {
     if(damage>0)this.feedback("mob",heavy||damage>=campaign.effects.heavyDamage?1.13:1);
   }
 
-  feedback(kind,volume=1){
+  feedback(kind,volume=1,delay=0){
     const ctx=this.ctx;
     if(!ctx||ctx.state!=="running"||volume<=0)return;
     const [key,gain,rate,length,interval,priority]=feedbackClips[kind];
@@ -652,17 +658,17 @@ export class Sfx {
     node.buffer=buffer;
     const pitch=rate*(1+(Math.random()*2-1)*effects.pitchVariation);
     node.playbackRate.value=pitch;
-    const end=now+Math.min(length,buffer.duration)/pitch;
+    const start=now+delay,end=start+Math.min(length,buffer.duration)/pitch;
     const peak=volume*gain*effects.volume*(.93+Math.random()*.14);
-    level.gain.setValueAtTime(0,now);
-    level.gain.linearRampToValueAtTime(peak,now+.003);
+    level.gain.setValueAtTime(0,start);
+    level.gain.linearRampToValueAtTime(peak,start+.003);
     level.gain.setValueAtTime(peak,end-.044);
     level.gain.linearRampToValueAtTime(0,end);
     node.connect(level);level.connect(this.master);
     const voice={node,gain:level,priority};
     voices.add(voice);
     node.onended=()=>voices.delete(voice);
-    node.start(now);node.stop(end);
+    node.start(start);node.stop(end);
     return true;
   }
 

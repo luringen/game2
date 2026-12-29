@@ -24,7 +24,7 @@ heroEvent(g,reward);heroEvent(g,reward);
 assert.equal(player.lootFlights.length,1);
 assert.deepEqual(heard,[]); // One purse sound at collection, no second latch on death.
 snap(13,191,2);snap(13,191,2);
-assert.deepEqual(heard,["gold","level"]);
+assert.deepEqual(heard,["campCoins","level"]);
 assert.equal(xpFill(player,1),.8);
 assert(Math.abs(xpFill(player,1.5)-21/(campaign.levels[2]-campaign.levels[1]))<1e-6);
 assert.equal(bagDisplay(player,1).value,8);
