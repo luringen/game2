@@ -123,7 +123,7 @@ export function harborView(g,scale){
   const view=(camX,camY)=>({camX,camY,scale});
   if(p.stage){
     if(p.phase==="recall")return view(f.x,f.y-40);
-    if(["muster","ritual","scatter"].includes(p.phase)){
+    if(["muster","hush","ritual","scatter"].includes(p.phase)){
       const [x,y]=arenaCenter,u=p.phase==="scatter"?ease(progress(p)):0;
       return view(mix(x,f.x,u),mix(y-44,f.y,u));
     }
@@ -143,7 +143,7 @@ export function harborView(g,scale){
   return null;
 }
 
-function ward(c,x,y,t,r,col,opacity=1){
+function ward(c,x,y,t,r,col,opacity=1,points=null){
   c.save();c.translate(x,y);c.scale(r/100,r/153);c.globalAlpha*=opacity;
   oval(c,0,0,93,93,"#040321cc");
   c.globalCompositeOperation="lighter";
@@ -163,16 +163,84 @@ function ward(c,x,y,t,r,col,opacity=1){
   c.beginPath();
   for(let i=0;i<5;i++)c.lineTo(74*Math.sin(i*tau*.4),-74*Math.cos(i*tau*.4));
   c.closePath();c.stroke();
+  if(points!=null){
+    // Five spears grow out of the actual star tips, in the same rotating plane.
+    c.shadowBlur=0;c.lineWidth=1.5;
+    for(let i=0;i<5;i++){
+      const lit=ease(points*5-i);
+      c.rotate(tau/5);
+      c.strokeStyle=lit>.1?"#ff8953":"#7f2846";
+      c.beginPath();c.moveTo(-14,-91);c.lineTo(0,-119);c.lineTo(14,-91);
+      c.lineTo(0,-74);c.closePath();c.stroke();
+      c.beginPath();c.moveTo(0,-85);c.lineTo(5,-96);c.lineTo(0,-109);c.lineTo(-5,-96);
+      c.closePath();c.fillStyle=lit>.1?"#ffae79":"#77234b";c.fill();
+      if(lit>0)flare(c,0,-94,13+lit*14,"#ee3820");
+    }
+  }
   c.restore();
-  c.save();c.translate(x,y);c.globalAlpha*=opacity;
+  c.save();c.translate(x,y);
+  const alpha=c.globalAlpha*opacity;
   for(let i=0;i<32;i++){
     const a=2.4*i+t*1.4,u=(t*.54+i*.431)%1;
     const px=Math.cos(a)*r*(.5+.32*Math.sin(i)),py=Math.sin(a)*r*.36-r*1.5*u;
-    c.globalAlpha=opacity*Math.sin(u*Math.PI);
+    c.globalAlpha=alpha*Math.sin(u*Math.PI);
     if(i%4===0)flare(c,px,py,r*.42,col);
     oval(c,px,py,1.4,2+u*4,i%3?col:"#cdefff");
   }
   c.restore();
+}
+
+// Each pair of heartbeats in the ascent sound lights one more point.
+function suspension(c,g,f,k,t,x,y){
+  const phase=g.port.phase,rising=phase==="lift",falling=phase==="seal";
+  const age=k*g.port.duration;
+  const pulseTime=age%1;
+  const pulse=g.calm||rising||falling?0:
+    Math.exp(-pulseTime*10)+.55*Math.exp(-Math.abs(pulseTime-.177)*16);
+  const height=rising?ease(k):falling?1-k*k:1;
+  const charge=rising?0:falling?1:Math.min(1,(Math.floor(age)+ease(pulseTime*6))/5);
+  const radius=rising?79+41*ease(age/.64):falling?120-24*k*k:120+4*pulse;
+  f.trialLift=148*height+(!rising&&!falling&&!g.calm?4*Math.sin(k*tau*2):0);
+  ward(c,x,y,t,radius,"#c20935",.67+.12*height+.2*pulse,charge);
+  oval(c,x,y,49-16*height,19-6*height,"#06011170");
+  f.riftLight={x:.22,y:1,red:152+100*pulse,green:15+22*pulse,blue:58};
+  c.save();c.translate(x,y);
+  c.globalAlpha*=height;
+  c.globalCompositeOperation="lighter";
+  const top=-f.trialLift-65;
+  const shaft=c.createLinearGradient(0,0,0,top-110);
+  shaft.addColorStop(0,"#ff202655");shaft.addColorStop(.4,"#9f092530");shaft.addColorStop(1,"#39073400");
+  c.fillStyle=shaft;
+  // The floor seal rotates at -.31 rad/s. Lift smoke and threads from its tips.
+  for(let i=0;i<5;i++){
+    const a=tau*i/5-t*.31,u=radius*.74*Math.sin(a),v=-radius*.48*Math.cos(a);
+    const bend=29*Math.sin(t*1.6+i*2.7),high=top-83+22*Math.sin(a);
+    c.beginPath();c.moveTo(u-5,v);
+    c.bezierCurveTo(u+bend,v-68,u*.41-bend,top+42,u*.73-22,high);
+    c.lineTo(u*.73+22,high);
+    c.bezierCurveTo(u*.41-bend+10,top+42,u+bend+10,v-65,u+5,v);
+    c.fill();
+    c.beginPath();c.moveTo(u,v);
+    c.bezierCurveTo(u+bend,-65,u*.48-bend,top+20,u*.52,top);
+    c.lineWidth=1.1+pulse;c.strokeStyle=i%2?"#ff5e546b":"#e22b577c";c.stroke();
+    flare(c,u,v,19+19*pulse,"#ee3833");
+  }
+  if(!g.calm)for(let i=0;i<(g.detail?36:14);i++){
+    const u=(t*.62+i*.618)%1,a=i*2.4+t*1.4+u*1.5;
+    const px=Math.cos(a)*(92-42*u),py=u*(top-76)+Math.sin(a)*27;
+    oval(c,px,py,1.3,1+3*Math.sin(u*Math.PI),i%4?"#e42645":"#ffba80");
+  }
+  // A sealed halo hangs above the head until the downward pull.
+  c.translate(0,top-89);c.scale(1,.34);
+  c.strokeStyle="#ee355e";c.lineWidth=2.2;
+  c.beginPath();c.arc(0,0,44,0,tau);c.stroke();
+  c.rotate(-t*.68);
+  for(let i=0;i<5;i++){
+    c.rotate(tau/5);c.beginPath();c.moveTo(-6,-44);c.lineTo(0,-62);c.lineTo(6,-44);c.stroke();
+    flare(c,0,-44,16+pulse*10,"#ed332d");
+  }
+  c.restore();
+  c.translate(0,-f.trialLift);
 }
 // Power-up rings rise from the deck. Draw the near half of the helix over the
 // pirate, so the gold folds into their body instead of passing behind them.
@@ -257,37 +325,15 @@ function vortex(c,x,y,t,depth,col){
 export function liftPirate(c,g,f){
   const p=g.port,k=progress(p),t=g.calm?0:g.time,x=f.x,y=f.y+32;
   const ember="#db1949",sea="#14cbb7";
+  f.riftLight=null;
   switch(p.phase){
-    case "lift":case "stun":case "seal":{
-      // The ground seal stays dark until impact.
-      const stunned=p.phase==="stun";
-      const height=p.phase==="lift"?ease(k):stunned?1:1-k*k;
-      f.trialLift=148*height+(stunned&&!g.calm?4*Math.sin(k*tau*2):0);
-      oval(c,x,y,49-16*height,19-6*height,"#00000085");
-      c.save();c.globalCompositeOperation="lighter";c.globalAlpha=height;
-      flare(c,x,y-54,140,"#7e1749");
-      for(let i=0;i<22;i++){
-        const a=i*2.4+t*2,u=(t*1.6+i*.463)%1;
-        oval(c,x+Math.cos(a)*60,y-u*189+Math.sin(a)*30,1.3,2+u*7,i%3?ember:"#ffb880");
-      }
-      c.restore();c.translate(0,-f.trialLift);
-      if(stunned){
-        c.save();c.translate(x,y-153);
-        c.strokeStyle="#ffcd5b";c.lineWidth=2;
-        c.beginPath();c.ellipse(0,0,44,13,0,0,tau);c.stroke();
-        for(let i=0;i<4;i++){
-          const a=t*7+i*tau/4,px=44*Math.cos(a),py=13*Math.sin(a);
-          flare(c,px,py,22,"#ff9420");c.fillStyle="#ffffbb";
-          c.fillRect(px-2,py-9,4,18);c.fillRect(px-7,py-2,14,4);
-        }
-        c.restore();
-      }
-      break;
-    }
+    case "lift":case "stun":case "seal":
+      suspension(c,g,f,k,t,x,y);break;
     case "slam":{
       const age=k*p.duration,open=ease(age/.32);
       const pulse=g.calm?0:Math.sin(k*tau*2)**2;
-      ward(c,x,y,t,68+57*open+6*pulse,ember,.68+.23*open+.09*pulse);
+      ward(c,x,y,t,96+29*open+6*pulse,ember,.9+.1*pulse,1);
+      f.riftLight={x:0,y:1,red:185+98*(1-open),green:31,blue:56};
       if(age<.5)rupture(c,x,y,age/.5,"#ff4632",g.calm);
       break;
     }
@@ -295,7 +341,7 @@ export function liftPirate(c,g,f){
       const home=p.phase==="recall",col=home?(f.id===p.champion?"#f59e23":sea):ember;
       const open=home?ease(k/.28):1;
       f.trialDepth=home?ease((k-.28)/.72):mix(k,ease(k),.5);
-      ward(c,x,y,t,125-22*f.trialDepth,col,open);
+      ward(c,x,y,t,125-22*f.trialDepth,col,open,home?null:1-f.trialDepth);
       if(open===1)vortex(c,x,y,t,f.trialDepth,col);
       break;
     }
@@ -310,8 +356,8 @@ export function liftPirate(c,g,f){
       }
       break;
     }
-    case "ritual":
-      ward(c,x,y,t,82+9*Math.sin(t*tau),ember);
+    case "hush":case "ritual":
+      ward(c,x,y,t,82+(p.phase==="hush"?0:8*Math.sin(k*5*Math.PI)**2),ember);
       break;
     case "scatter":{
       const [sx,sy]=g.layout[7].rules.muster[mine(p,f).port];
@@ -330,9 +376,52 @@ export function liftPirate(c,g,f){
   return false;
 }
 
+// The same painted judge appears first as a face in the storm, then as
+// a silhouette in the court. Bake the two masks once per loading screen.
+const apparitions=new WeakMap();
+function apparitionArt(art){
+  if(apparitions.has(art))return apparitions.get(art);
+  const mask=document.createElement("canvas"),face=document.createElement("canvas");
+  mask.width=mask.height=face.width=512;face.height=196;
+  const ink=mask.getContext("2d"),mist=face.getContext("2d");
+  ink.drawImage(art,0,0,512,512);
+  ink.globalCompositeOperation="source-in";ink.fillStyle="#090612";ink.fillRect(0,0,512,512);
+  mist.drawImage(art,0,0,512,512);
+  mist.globalCompositeOperation="source-atop";mist.fillStyle="#3f123883";mist.fillRect(0,0,512,196);
+  mist.globalCompositeOperation="destination-in";
+  const fade=mist.createLinearGradient(0,75,0,196);
+  fade.addColorStop(0,"#000");fade.addColorStop(.52,"#0004");fade.addColorStop(1,"transparent");
+  mist.fillStyle=fade;mist.fillRect(0,0,512,196);
+  apparitions.set(art,{face,mask});
+  return apparitions.get(art);
+}
+
+function omen(c,g,view,halfW,halfH,k){
+  if(!g.riftLord?.naturalWidth)return;
+  const age=k*g.port.duration;
+  // Two syllables light the eyes, then the vision disappears before the bell.
+  const voice=ease((age-.13)/.24)*ease((1.12-age)/.43)+ease((age-1.25)/.28)*ease((2.72-age)/.58);
+  const opacity=ease(age/.75)*ease((3.22-age)/.83);
+  const size=Math.min(halfW*1.14,halfH*1.95)*(g.calm?1:.91+.14*k);
+  c.save();c.translate(view.camX,view.camY-halfH*.84);
+  c.scale(size/512,size/512);
+  c.globalAlpha=opacity*(g.calm?.21:.27+.13*voice);
+  c.drawImage(apparitionArt(g.riftLord).face,-256,0);
+  c.globalCompositeOperation="lighter";
+  c.globalAlpha=opacity*(g.calm?.36:.28+.62*voice);
+  for(const s of [-1,1]){
+    flare(c,s*9-1,79,16,"#2096e4");
+    oval(c,s*9-1,79,3.8,1.9,"#d4f7ff");
+  }
+  c.restore();
+}
+
 // A hand-painted apparition over a world-space summoning circle.
 function tribunal(c,g,k){
   const [x,y]=arenaCenter,t=g.calm?0:g.time,p=g.port.phase,blast=p==="scatter";
+  const summoning=!g.port.standalone&&(p==="muster"||p==="hush");
+  const reveal=p==="hush"?ease((k-.22)/.69):summoning?0:1;
+  const apparition=summoning&&p==="muster"?ease((k-.36)/.64):1;
   c.save();c.translate(x,y);
   if(blast){
     c.globalAlpha=1-ease(k);
@@ -368,14 +457,46 @@ function tribunal(c,g,k){
     c.restore();
   }
   const pulse=.5+.5*Math.sin(t*3.4);
-  c.translate(0,-153+Math.sin(2*t)*7);
+  c.globalAlpha*=apparition;
+  const shroud=1-reveal;
+  c.translate(0,-153+Math.sin(2*t)*7+shroud*(22+64*(1-apparition)));
   c.globalCompositeOperation="lighter";
   flare(c,0,45,190,"#731734");
+  if(summoning){
+    c.save();c.globalAlpha*=shroud;
+    flare(c,0,-54,238,"#a00932");
+    for(let i=0;i<20;i++){
+      const u=(i*.618+t*.44)%1,side=i%2?1:-1;
+      const dx=side*(65+u*95+23*Math.sin(i+u*6)),dy=121-285*u;
+      c.save();c.globalAlpha*=Math.sin(u*Math.PI);
+      flare(c,dx,dy,32+i%4*11,i%3?"#59082a":"#7f1a1b");
+      oval(c,dx,dy,1,3,"#ff844d");c.restore();
+    }
+    c.restore();
+  }
   c.globalCompositeOperation="source-over";
-  if(g.riftLord?.naturalWidth)c.drawImage(g.riftLord,-149,-149,298,298);
+  if(g.riftLord?.naturalWidth){
+    if(shroud>0)c.drawImage(apparitionArt(g.riftLord).mask,-149,-149,298,298);
+    if(reveal>0){
+      c.save();c.globalAlpha*=reveal;
+      c.drawImage(g.riftLord,-149,-149,298,298);c.restore();
+    }
+  }
   c.globalCompositeOperation="lighter";
+  const eyes=summoning?(p==="hush"?ease(k*7):0):1;
+  if(!g.calm&&shroud>0&&eyes>0){
+    c.save();c.globalAlpha*=eyes*shroud;
+    c.translate(0,-103);c.scale(1,.056);flare(c,0,0,134,"#4ebcfe");c.restore();
+  }
   for(const s of [-1,1]){
-    flare(c,s*5-1,-103,9+4*pulse,"#15adff");
+    if(eyes>0){
+      c.save();c.globalAlpha*=eyes;
+      flare(c,s*5-1,-103,9+4*pulse+8*shroud,"#15adff");
+      oval(c,s*5-1,-103,2.4,1.4,"#e1ffff");c.restore();
+    }
+  }
+  c.globalAlpha*=reveal;
+  for(const s of [-1,1]){
     const hand=s*116;
     flare(c,hand,-28,24+8*pulse+48*charge,"#149eff");
     for(let i=0;i<13;i++){
@@ -675,7 +796,8 @@ export function portObjects(c,g,view,halfW,halfH){
     c.fillStyle="rgba(2,3,19,"+(.42*fade)+")";
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
-  if(["muster","ritual","scatter"].includes(p.phase))tribunal(c,g,k);
+  if(p.phase==="slam")omen(c,g,view,halfW,halfH,k);
+  if(["muster","hush","ritual","scatter"].includes(p.phase))tribunal(c,g,k);
   if(p.phase==="gate"||p.phase==="islands"&&p.elapsed<.62){
     for(const [a,b] of world.gates){
       if(Math.min(a[0],b[0])>view.camX+halfW+30||Math.max(a[0],b[0])<view.camX-halfW-30||
@@ -736,12 +858,12 @@ export function portObjects(c,g,view,halfW,halfH){
   c.restore();
 }
 
-function tempest(c,w,h,t,age,calm){
+function tempest(c,w,h,t,age,calm,heat){
   const strength=.58+.42*ease(age*5);
   c.save();c.globalAlpha=strength;
   const shade=c.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.min(w,h)*.69);
   shade.addColorStop(0,"#08021900");shade.addColorStop(.24,"#08021a29");
-  shade.addColorStop(.56,"#040314ca");shade.addColorStop(1,"#01020afc");
+  shade.addColorStop(.56,"rgba("+Math.round(4+33*heat)+",3,20,.79)");shade.addColorStop(1,"#01020afc");
   c.fillStyle=shade;c.fillRect(0,0,w,h);
   c.globalAlpha*=.095;
   for(let i=0;i<14;i++){
@@ -764,13 +886,52 @@ function tempest(c,w,h,t,age,calm){
       }
       c.strokeStyle="#b4eaff";c.shadowColor="#036bff";c.lineWidth=3;c.shadowBlur=15;c.stroke();
     }
-    c.shadowBlur=0;c.globalAlpha=.31*strength;c.strokeStyle="#95abff";c.lineWidth=1.3;
+    c.shadowBlur=0;c.globalAlpha=.31*strength*(1-heat);c.strokeStyle="#95abff";c.lineWidth=1.3;
     c.beginPath();
     for(let i=0;i<130;i++){
       const x=w*((i*.618+t*.44)%1),y=h*((i*.371+t*1.16)%1);
       c.moveTo(x,y);c.lineTo(x+8,y+16);
     }
     c.stroke();
+  }
+  c.restore();
+}
+
+// Keep the full combat view. The matte rolls away on the launch.
+function trialFrame(c,w,h,p,k,calm){
+  const {phase}=p,mid=w/2;
+  const amount=phase==="dusk"?ease(k*2):phase==="scatter"?1-ease(k):1;
+  const bar=Math.min(62,h*.076)*amount;
+  c.save();
+  if(p.stage){
+    const veil=phase==="muster"?1:phase==="hush"?1-ease(k):0;
+    const shade=c.createRadialGradient(mid,h*.48,h*.15,mid,h*.48,Math.min(w,h)*.69);
+    shade.addColorStop(0,"#04011800");shade.addColorStop(.59,"#09042180");shade.addColorStop(1,"#030211fb");
+    c.globalAlpha=amount*(.63+.37*veil);
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+    if(veil>0&&!calm){
+      c.globalAlpha=.19*veil;c.fillStyle="#16041d";c.fillRect(0,0,w,h);
+    }
+  }
+  c.globalAlpha=.95;c.fillStyle="#020108";
+  c.fillRect(0,0,w,bar);c.fillRect(0,h-bar,w,bar);
+  if(phase==="dusk"||phase==="ritual"){
+    const storm=phase==="dusk",u=storm?ease(k*4)*ease((1-k)*4):1;
+    const title=storm?"T H E    A W A K E N I N G":"THE  DEMON’S  TRIAL    ◆    "+Math.max(1,Math.ceil(p.duration*(1-k)));
+    c.globalAlpha=u;
+    const y=storm?h*.16:Math.max(bar/2,13),size=Math.min(19,w/18,h*.035);
+    const span=Math.min(size*8,w*.36);
+    for(const sign of [-1,1]){
+      const start=mid+sign*span,end=mid+sign*Math.min(w*.49,span+116);
+      const stroke=c.createLinearGradient(start,0,end,0);
+      stroke.addColorStop(0,storm?"#91bdf8":"#e7aa68");stroke.addColorStop(1,"#00000000");
+      c.fillStyle=stroke;c.fillRect(start,y,end-start,1);
+    }
+    label(c,title,mid,y+1,size,storm?"#bdd8ff":"#f5d0a6",span*1.88);
+    if(!storm){
+      c.globalAlpha=ease(k*14)*ease((1-k)*14);
+      label(c,"Fight for my amusement, mortals!",mid,h-y,Math.min(20,w/19,h*.037),"#ffe1bb",w*.94);
+    }
   }
   c.restore();
 }
@@ -811,9 +972,9 @@ export function phaseHud(c,h,w,height){
         home.bankWait>0?"Bank interrupted  ·  "+home.bankWait.toFixed(1)+"s":
         "Banking  ·  "+(f.powerups+home.gems*rules.gem)+" gold left",home.bankWait>0?"#ffa07a":ice,at);
   }else if(["dusk","lift","stun","seal","slam","extract"].includes(phase)){
-    tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm);
-    if(phase==="dusk")hint("THE  AWAKENING","#a8ccff",height*.13,23);
-  }else if(phase==="ritual"){
+    const heat=phase==="dusk"?0:phase==="lift"?ease(k):1;
+    tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm,heat);
+  }else if(phase==="ritual"&&p.standalone){
     hint("THE  DEMON’S  TRIAL    ◆    "+Math.max(1,seconds),"#ffe4b9",height*.12,21);
     label(c,"Fight for my amusement, mortals!",mid,height*.85,20,"#ffce94");
   }else if(phase==="prize"&&!p.standalone){
@@ -837,11 +998,27 @@ export function phaseHud(c,h,w,height){
       hint((home.alive?"Alive":"Spectating")+"    /    "+names,ice,83,15,true);
     }
   }
+  if(!p.standalone&&["dusk","lift","stun","seal","slam","extract","muster","hush","ritual","scatter"].includes(phase)){
+    trialFrame(c,w,height,p,k,h.calm);
+  }
   if(["extract","muster","recall","return"].includes(phase)){
     const enter=phase==="muster"||phase==="return";
-    const fade=!p.standalone&&(phase==="muster"||phase==="extract")?.35:.12;
-    c.save();c.globalAlpha=ease(1-(enter?k:1-k)*p.duration/fade);
-    c.fillStyle=phase==="return"||phase==="recall"?"#041d22":"#24071d";
+    const crossing=!p.standalone&&(phase==="muster"||phase==="extract");
+    const fade=crossing?.54:.12;
+    const remaining=(enter?k:1-k)*p.duration;
+    c.save();
+    if(crossing&&!h.calm&&remaining<1.17){
+      // Collapse into the island seal, then open out from the arena centre.
+      const aperture=ease(remaining/1.17),r=aperture*Math.hypot(w,height)*.58;
+      const y=height*.5+(enter?0:Math.min(height*.1,65));
+      const rim=c.createRadialGradient(mid,y,r*.54,mid,y,r+height*.18);
+      rim.addColorStop(0,"#01020b00");
+      rim.addColorStop(.45,enter?"#231d48aa":"#3f0b22aa");
+      rim.addColorStop(1,"#04020a");
+      c.fillStyle=rim;c.globalAlpha=1-aperture;c.fillRect(0,0,w,height);
+    }
+    c.globalAlpha=ease(1-remaining/fade);
+    c.fillStyle=crossing?"#04020a":phase==="return"||phase==="recall"?"#041d22":"#24071d";
     c.fillRect(0,0,w,height);c.restore();
   }
 }

@@ -351,7 +351,7 @@ REACH,BANK_REACH=150,360
 LOOT_LIFETIME=100
 BOOST_DURATION,BOOST_SPEED=3,1.12
 MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
-DECK_PHASES={"muster","ritual","scatter","battle","last","sudden","prize","recall"}
+DECK_PHASES={"muster","hush","ritual","scatter","battle","last","sudden","prize","recall"}
 OPEN_PHASES={"islands","battle","last","sudden"}
 # These fields belong to the connection, even across a temporary arena body.
 IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","maelstrom","id","name","look","resume","absent","god")
@@ -864,7 +864,7 @@ class Harbor:
             self.ashore[p["id"]]=self.chart.ports[i]
         if self.boarded:
             p["life"]+=1
-            self.move(p,MUSTER[i] if self.phase in ("loading","muster","ritual") else self.spawn(p))
+            self.move(p,MUSTER[i] if self.phase in ("loading","muster","hush","ritual") else self.spawn(p))
             heroes.combat.reset(p)
             self.equip_challenger(p)
             if self.phase in ("last","sudden"):
@@ -1012,7 +1012,8 @@ class Harbor:
         elif self.phase=="seal":self.transfer("slam",at)
         elif self.phase=="slam":self.transfer("extract",at)
         elif self.phase=="extract":self.summon(at)
-        elif self.phase=="muster":self.transfer("ritual",at)
+        elif self.phase=="muster":self.transfer("ritual" if self.standalone else "hush",at)
+        elif self.phase=="hush":self.transfer("ritual",at)
         elif self.phase=="ritual":
             self.transfer("scatter",at)
             for p in self.players.values():self.move(p,self.spawn(p))

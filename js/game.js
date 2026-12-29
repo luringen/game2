@@ -3776,7 +3776,7 @@ export class Game {
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
-      f.matterLight=matterLight(this,f);
+      f.matterLight=this.port?.locked&&f.riftLight||matterLight(this,f);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);
       if(hallMatch)hallFire(ctx,f,this,true);
       else if(this.grounded||dm)fireCast(ctx,f,this.calm?0:this.time,true,dm,1284,304+rearShift);

@@ -96,7 +96,9 @@ assert.equal(healthFill(player,g.time+.12),20);
 const {phaseHud,portSync,harborView,liftPirate}=await import("../js/harbor-match.js");
 const notes=[],labels=[];
 sfx.chime=chord=>notes.push(chord);
-const c={beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},fillText(msg){labels.push(msg)}};
+const gradient=()=>({addColorStop(){}});
+const c={beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},fillText(msg){labels.push(msg)},
+  save(){},restore(){},fillRect(){},createLinearGradient:gradient,createRadialGradient:gradient};
 g.layout={7:{rules:campaign.rift,runes:[],bases:[{chest:[1300,1500]}]}};
 g.port={phase:"islands",ships:[{id:player.id,port:0}]};
 function treasure(state){
@@ -152,15 +154,21 @@ g.combatCamera={shake:0};
 assert.equal(harborView(g,1).camY,player.y-40);
 g.combatCamera.shake=100;g.calm=true;
 assert.equal(harborView(g,1).camY,player.y-40);
-const canvas=new Proxy({createRadialGradient(){return {addColorStop(){}}}},{
+let seals=0;
+const canvas=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient,
+  arc(x,y,r){if(r===99)seals++}},{
   get:(target,key)=>target[key]??(()=>{})
 });
+state("lift",campaign.rift.lift);
+liftPirate(canvas,g,player);
+assert.equal(seals,1,"The pentagram is already visible at liftoff");
 state("lift",0);
 liftPirate(canvas,g,player);
 assert.equal(player.trialLift,148);
 state("stun",campaign.rift.stun/2);
 liftPirate(canvas,g,player);
 assert.equal(player.trialLift,148,"Stun must hold the pirate in the air");
+assert.equal(seals,3,"The pentagram stays lit during suspension");
 state("seal",campaign.rift.seal/2);
 liftPirate(canvas,g,player);
 assert.ok(player.trialLift>0&&player.trialLift<148);
@@ -173,6 +181,10 @@ assert.equal(player.trialLift,0);
 state("muster",0,{stage:1});
 assert.equal(liftPirate(canvas,g,player),false);
 assert.equal(player.trialDepth,0);
+state("hush",.9,{stage:1});
+const beforeVoice=labels.length;
+phaseHud(c,g,1440,900);
+assert.equal(labels.length,beforeVoice,"No speech or countdown during the reveal");
 state("ritual",campaign.rift.ritual,{stage:1});
 phaseHud(c,g,1440,900);
 assert.ok(labels.some(label=>label.includes("TRIAL")&&label.endsWith("3")));
@@ -204,29 +216,34 @@ sfx.ctx={
   currentTime:0,decodeAudioData:async path=>path,
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
-    start(_,offset,length){if(this.buffer==="sfx/rift-descent.mp3")cues.push({offset,length,src:this})},
+    start(_,offset,length){if(this.buffer.startsWith("sfx/rift-descent.mp3"))cues.push({offset,length,src:this})},
     stop(){this.stopped=true}})
 };
 sfx.master={};
 sfx.thump=()=>{};
 await loadVoices();
 globalThis.fetch=oldFetch;
-const impact={phase:"slam",left:campaign.rift.slam-.2},sink={phase:"extract",left:2};
-const emerge={phase:"muster",left:campaign.rift.muster};
-riftSound(null,impact);
+const rise={phase:"lift",left:campaign.rift.lift-.2},impact={phase:"slam",left:campaign.rift.slam-.2};
+const sink={phase:"extract",left:2},emerge={phase:"muster",left:campaign.rift.muster},hush={phase:"hush",left:1.2};
+riftSound(null,rise);
+riftSound(rise,impact);
 riftSound(impact,impact);
 riftSound(impact,sink);
 riftSound(sink,emerge);
+riftSound(emerge,hush);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
-assert.ok(Math.abs(cues[0].length-9.25)<1e-6);
+assert.ok(Math.abs(cues[0].length-18.31)<1e-6);
 assert.ok(!cues[0].src.stopped);
-riftSound(emerge,null);
+riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
 riftSound(null,sink);
-assert.equal(cues[1].length,2+campaign.rift.muster);
+assert.ok(Math.abs(cues[1].length-(2+campaign.rift.muster+campaign.rift.hush))<1e-6);
 riftSound(sink,null);
+riftSound(null,hush);
+assert.ok(Math.abs(cues[2].length-hush.left)<1e-6);
+riftSound(hush,null);
 riftSound(null,{...emerge,standalone:true,left:campaign.rift.standaloneMuster});
-assert.equal(cues.length,2);
+assert.equal(cues.length,3);
 
 console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");

@@ -843,7 +843,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.game.phase,expected)
 
     def board(self):
-        for phase in ("dusk","lift","stun","seal","slam","extract","muster","ritual","scatter","battle"):
+        for phase in ("dusk","lift","stun","seal","slam","extract","muster","hush","ritual","scatter","battle"):
             self.next_phase(phase)
 
     def test_gate_encloses_only_the_four_bases(self):
@@ -1020,8 +1020,12 @@ class PortTest(unittest.TestCase):
     def test_trial_launches_on_the_end_of_the_judge_line(self):
         g=self.game
         g.lift(self.now)
-        for phase in ("lift","stun","seal","slam","extract","muster","ritual"):
+        for phase in ("lift","stun","seal","slam","extract","muster","hush"):
             self.next_phase(phase)
+        self.assertTrue(g.locked and g.boarded)
+        self.assertIs(g.nav,harbor.trial_nav)
+        self.assertFalse(self.room["battle"].hit(self.a,self.b,10,"a",0))
+        self.next_phase("ritual")
         # The judge speaks from 5.00 to 7.40 in rift-judge.wav.
         launch=g.until-g.duration+2.4
         g.tick(launch-.001)
@@ -1051,12 +1055,16 @@ class PortTest(unittest.TestCase):
         self.assertEqual(frozen,g.start+300)
         self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
         for phase,seconds in [("dusk",4),("lift",1.65),("stun",5),("seal",.46),("slam",3.36),
-                              ("extract",3.04),("muster",3.05),("ritual",2.4),("scatter",.55)]:
+                              ("extract",3.04),("muster",3.05),("hush",1.95),("ritual",2.4),("scatter",.55)]:
             self.assertEqual(g.phase,phase)
             self.assertTrue(g.locked)
             self.assertEqual(g.duration,seconds)
-            if phase=="slam":impact=g.until-g.duration
+            if phase=="lift":cue=g.until-g.duration
+            if phase=="slam":
+                impact=g.until-g.duration
+                self.assertAlmostEqual(impact-cue,7.11)
             if phase=="muster":self.assertAlmostEqual(g.until-impact,9.45)
+            if phase=="hush":self.assertAlmostEqual(g.until-cue,18.51)
             self.advance(g.until-self.now+.01)
         trial=self.room["battle"]
         self.assertIsNot(trial,self.sim)

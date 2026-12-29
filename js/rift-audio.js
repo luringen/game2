@@ -9,7 +9,7 @@ export function loadVoices(standalone=false){
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const res=await fetch("sfx/rift-"+key+(key==="descent"?".mp3":".wav"));
+    const res=await fetch("sfx/rift-"+key+(key==="descent"?".mp3?v=2":".wav"));
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
   }));
@@ -29,19 +29,24 @@ function play(name,a,b,gain=1,rate=1){
   return src;
 }
 
-// One continuous cue from the island impact to the judge's first word.
-// Use the server clock even when the first packet arrives mid-transition.
+// The reverse swell and five heartbeats lead into the original recording
+// at impact, then its tail dies away as the judge appears. Seek once, even
+// when the first snapshot arrives mid-transition or after a reconnect.
+const cueEnds=new Map();
+let cueLength=0;
+for(const phase of ["lift","stun","seal","slam","extract","muster","hush"]){
+  cueLength+=campaign.rift[phase];
+  cueEnds.set(phase,cueLength);
+}
 function syncDescent(p){
-  if(p.standalone||!["slam","extract","muster"].includes(p.phase)){
+  if(p.standalone||!cueEnds.has(p.phase)){
     if(descent&&active.has(descent))descent.stop();
     descent=null;
     return;
   }
   if(descent)return;
-  const {slam,extract,muster}=campaign.rift;
-  const end=slam+extract+muster;
-  const remaining=p.left+(p.phase==="slam"?extract+muster:p.phase==="extract"?muster:0);
-  if(remaining>0)descent=play("descent",Math.max(0,end-remaining),end);
+  const offset=Math.max(0,cueEnds.get(p.phase)-p.left);
+  if(offset<cueLength)descent=play("descent",offset,cueLength);
 }
 export function riftSound(prev,p){
   const warning=p?.huntIn!=null&&(prev?.huntIn==null||p.huntSerial!==prev.huntSerial);
@@ -71,9 +76,8 @@ export function riftSound(prev,p){
     case "gate":voice(0,11,.85);break;
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
     case "dusk":fx(7.56,8.56,1);sfx.brush(p.left,190,1150,.14);break;
-    case "lift":fx(13.85,15.2,.53);break;
-    case "stun":sfx.thump(190,46,.38,.55);sfx.brush(.43,380,2700,.35);break;
-    case "seal":sfx.brush(campaign.rift.seal,2400,90,.42);break;
+    case "lift":fx(13.85,15.2,.32);break;
+    case "seal":sfx.brush(campaign.rift.seal,2400,90,.33);break;
     case "slam":sfx.thump(175,32,.2,.43);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{

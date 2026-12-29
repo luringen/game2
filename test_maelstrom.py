@@ -198,7 +198,7 @@ class ChallengeChecks:
 
     def trial(self):
         g=self.game
-        for phase in ("dusk","lift","stun","seal","slam","extract","muster","ritual","scatter","battle"):
+        for phase in ("dusk","lift","stun","seal","slam","extract","muster","hush","ritual","scatter","battle"):
             self.now=g.until+.01
             g.tick(self.now)
             self.assertEqual(g.phase,phase)
