@@ -252,6 +252,28 @@ for(const key of [...Object.keys(combat.variants),"siren","shadowgem"]){
   extraSheets.set(key,image);
 }
 export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode()));
+// Remap only Dreadbeard's original painted tiles once, including the
+// touch controls and the character picker. Leave the shared atlas intact.
+let voidTiles;
+function kingTiles(row,w,h){
+  if(voidTiles)return voidTiles;
+  const tiles=document.createElement("canvas");
+  tiles.width=sheet.naturalWidth;tiles.height=h;
+  const pen=tiles.getContext("2d");
+  pen.drawImage(sheet,0,row*h,tiles.width,h,0,0,tiles.width,h);
+  const data=pen.getImageData(0,0,tiles.width,h),pixels=data.data;
+  for(let i=0;i<pixels.length;i+=4){
+    const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+    const red=Math.max(0,r-Math.max(g,b));
+    const slot=Math.floor((i/4%tiles.width)/w);
+    const violet=slot===0||slot===2;
+    pixels[i]-=red*(violet?.39:.89);
+    pixels[i+1]+=red*(violet?.24:.81);
+    pixels[i+2]+=red;
+  }
+  pen.putImageData(data,0,0);
+  return voidTiles=tiles;
+}
 export function paintedSkill(c,hero,i,x,y,size){
   const image=extraSheets.get(hero)??sheet;
   const row=image===sheet?skillRows.indexOf(hero):0;
@@ -263,7 +285,8 @@ export function paintedSkill(c,hero,i,x,y,size){
   }
   const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:1);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
-  c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
+  if(hero==="king"&&typeof document!=="undefined")c.drawImage(kingTiles(row,w,h),i*w+2,2,w-4,h-4,x,y,size,size);
+  else c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
   return true;
 }
 const medallions=new Map();

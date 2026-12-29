@@ -1,4 +1,5 @@
 import {beginLegend} from "./legend-effects.js";
+import {grip} from "./undertow.js";
 import {campaign} from "./campaign-rules.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {syncVeil,veilEvent} from "./veil-state.js";
@@ -674,8 +675,9 @@ export function heroEvent(g,m){
     if(m.gain>0)sfx.playEffect("health-potion",.8);
   }
   else if(m.kind==="impact"){
+    if(m.slot==="undertow"&&m.n>0)grip(g,m.id,m.x,m.y,m.a);
     if(g.port&&m.target!=null)campaignImpact(g,f,m);
-    else if(!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))
+    else if(m.slot!=="undertow"&&!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))
       g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
       if(!g.port||m.target==null)hitNumber(g,m);

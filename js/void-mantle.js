@@ -17,20 +17,34 @@ export const mantleSkin=`
 export const voidSurface=`
   float pulse=.95+.045*sin(storm.x*3.4-rest.z*6.)+.36*surge;
   if(panel<0.){
-    float edge=smoothstep(.055,.34,base.b-base.r);
-    vec3 shaft=lit*vec3(.69,.53,.74);
-    vec3 blade=mix(vec3(.16,.12,.43),vec3(.56,.59,1.),smoothstep(.19,.85,base.g));
-    lit=mix(shaft,blade*pulse,edge*.86)+vec3(.12,.16,.29)*(rim+.5*glint);
+    float edge=smoothstep(.04,.31,base.b-base.r);
+    float tip=smoothstep(.63,.84,-rest.z);
+    vec3 shaft=lit*vec3(.63,.63,.74);
+    vec3 blade=mix(vec3(.39,.17,.71),vec3(.08,.93,1.18),tip);
+    lit=mix(shaft,blade*pulse*(.66+.6*base.g),max(edge*.86,tip));
+    lit+=vec3(.14,.16,.27)*(rim+.6*glint);
   }else{
-    // Preserve the artist's dark cloth and painted silver edges. Isolate
-    // red inlays from diffuse burgundy on the inside of the cloak.
-    float rune=smoothstep(.064,.35,base.r-max(base.b,base.g))*smoothstep(.22,.58,base.r);
-    float armor=(1.-panel)*smoothstep(.026,.16,base.g);
-    float spike=smoothstep(.04,.18,base.b-base.r)*smoothstep(.41,.6,rest.z);
-    lit=lit*vec3(1.05,1.10,1.12)+vec3(.014,.014,.025);
-    lit+=vec3(.66,.77,1.)*(rim*(.042+armor*.12)+glint*.11*armor);
-    lit=mix(lit,lit*vec3(.60,.54,.56)+vec3(.02,.02,.07)*rim,spike);
-    lit=mix(lit,vec3(.84,.124,.28)*pulse+base*.12,rune);
-    lit+=handWeight*surge*vec3(.43,.04,.16);
+    // Keep the baked folds, silver bevels and ambient occlusion. Use the
+    // original crimson pigment only as an inlay mask, including at lower mips.
+    float height=rest.z,side=abs(rest.x);
+    float hood=smoothstep(.59,.71,height)*(1.-smoothstep(.128,.20,side));
+    float visor=hood*(1.-smoothstep(.064,.104,side))*(1.-smoothstep(.81,.88,height))
+               *(1.-smoothstep(-.215,-.16,rest.y));
+    float cloth=max(max(panel,hood),smoothstep(.02,.105,base.r-base.g));
+    float value=dot(lit,vec3(.24,.57,.19));
+    vec3 steel=value*vec3(.94,.99,1.10)+vec3(.011,.013,.024);
+    steel+=vec3(.74,.83,1.)*(.105*rim+.12*glint)*smoothstep(.04,.19,base.g);
+    vec3 indigo=(value*.89+.018)*vec3(.54,.65,1.32)+vec3(.016,.03,.095)*rim;
+    lit=mix(steel,indigo,cloth)*(1.-.71*visor);
+    float pigment=base.r-max(base.b,base.g);
+    float inlay=smoothstep(.048,.25,pigment)*smoothstep(.24,.61,base.r);
+    float shoulder=smoothstep(.15,.26,side)*smoothstep(.40,.54,height);
+    vec3 frost=vec3(.068,.92,.99);
+    vec3 rune=mix(frost,vec3(.52,.22,.93),shoulder);
+    lit=mix(lit,rune*pulse*(.49+.43*base.r),inlay*(1.-.82*hood));
+    lit+=vec3(.24,.09,.54)*shoulder*smoothstep(.055,.22,base.b-base.r);
+    float eyes=visor*smoothstep(.038,.157,pigment)*(1.-smoothstep(.796,.819,height));
+    lit=mix(lit,vec3(.05,1.17,1.36)*pulse,eyes);
+    lit+=handWeight*surge*vec3(.24,.085,.48);
   }
 `;

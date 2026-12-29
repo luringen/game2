@@ -28,8 +28,8 @@ crew.amora={key:"amora",name:"Amora",body:"#e53565",cloth:"#501039",accent:"#ff7
   boot:"#491739",gun:"#631430",gunTrim:"#ffce80"};
 crew.siren={key:"siren",name:"Siren",body:"#29cfff",cloth:"#10274d",accent:"#49ffe9",skin:"#ca8866",
   boot:"#231932",gun:"#141c38",gunTrim:"#ffc472"};
-crew.king={key:"king",name:"Dreadbeard",body:"#343441",cloth:"#201c28",skin:"#bd8865",
-  accent:"#fa395f",boot:"#211e2c",gun:"#19111e",gunTrim:"#777de4"};
+crew.king={key:"king",name:"Dreadbeard",body:"#262936",cloth:"#181933",skin:"#bd8865",
+  accent:"#40ddef",boot:"#161924",gun:"#17162b",gunTrim:"#8c7ced"};
 crew.corsair={key:"corsair",name:"Midnight Corsair",body:"#61e7ff",cloth:"#262042",skin:"#e5b699",
   accent:"#e9ba62",boot:"#302647",gun:"#633aaf",gunTrim:"#ffa84b"};
 crew.rogue={key:"rogue",name:"Phantom",body:"#8c63d8",cloth:"#1a1539",skin:"#ad826a",

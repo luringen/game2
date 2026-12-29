@@ -5,13 +5,15 @@ import {makeMatterEmitter} from "./matter-shaders.js";
 import {makeAuraEmitter} from "./ghost-aura.js";
 import {makeShadowEmitter} from "./shadow-fields.js";
 import {makeElementEmitter} from "./element-shaders.js";
+import {makeUndertowEmitter} from "./undertow-shaders.js";
 
 async function emitters(gl){
-  const [shot,aura,shadow,element,veil]=await Promise.all([
+  const [shot,aura,shadow,element,veil,undertow]=await Promise.all([
     makeMatterEmitter(gl),makeAuraEmitter(gl),makeShadowEmitter(gl),makeElementEmitter(gl),makeVeilEmitter(gl),
-    bakeCompass(gl).catch(e=>console.warn("Compass fallback",e))
+    makeUndertowEmitter(gl),bakeCompass(gl).catch(e=>console.warn("Compass fallback",e))
   ]);
   return (fx,detail,calm,count)=>{
+    if(fx.undertow)return undertow(fx,detail,calm,count);
     const emit=fx.veil!=null?veil:fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;
     emit(fx,detail,calm,count);
   };

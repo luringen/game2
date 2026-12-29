@@ -6,11 +6,12 @@ const feedbackClips={
   swing:["swing-2",.19,1.21,.33,.14,0],
   launch:["strike-1",.18,1.24,.26,.15,0],
   hit:["oak",.43,1.09,.15,.094,1],
-  spell:["veil-step",.24,1.32,.23,.09,1],
   heavy:["strike-3",.32,.84,.35,.12,2],
   critical:["storm-bolt-2",.40,1.22,.32,.13,3],
   fallen:["latch",.48,1.28,.32,.11,3],
-  gold:["coin",.42,1,.18,.12,4],
+  mob:["mob-tap",.39,1,.21,.115,1],
+  gold:["purse",.61,1,.406,.19,4],
+  ...Object.fromEntries([1,2,3,4,5].map(i=>["kill"+i,["takedown-"+i,.61,1,1.8,.12,5]])),
   mend:["mend",.33,1,.31,.16,4],
   rebirth:["rebirth",.46,1,.52,.45,5],
   level:["ascend",.68,1,1.35,.45,5]
@@ -18,7 +19,7 @@ const feedbackClips={
 
 // Short inharmonic glass transients. Render once per audio context and reuse
 // the same priority, gain and voice budget as impact sounds.
-const transients={coin:[1730,33,26],mend:[380,490,14],rebirth:[196,510,8],ascend:[545,740,7]};
+const transients={mend:[380,490,14],rebirth:[196,510,8],ascend:[545,740,7]};
 function transient(ctx,key,length){
   const [base,sweep,decay]=transients[key];
   const buffer=ctx.createBuffer(1,Math.ceil(length*ctx.sampleRate),ctx.sampleRate);
@@ -71,7 +72,7 @@ const heroFiles=Object.entries(heroClips).flatMap(([hero,names])=>
     const key=hero+"-"+name;
     return Array.from({length:takeCounts[key]??1},(_,i)=>{
       const suffix=i?"-"+(i+1):"";
-      const version=key==="siren-tide-lance"?6:4;
+      const version=key==="siren-tide-lance"?7:4;
       return [key+suffix,hero+"/"+name+suffix+".wav?v="+version];
     });
   })
@@ -445,6 +446,8 @@ export class Sfx {
         ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
         ["health-potion","health/potion.wav"],
+        ["mob-tap","feedback/tap.wav"],["purse","feedback/purse.wav"],
+        ...[1,2,3,4,5].map(i=>["takedown-"+i,"feedback/takedown-"+i+".wav"]),
         ["inferna-beam","ember/inferna-beam.wav"],
         ...heroFiles,
         ["soul-prison","wick/soul-prison.wav"],

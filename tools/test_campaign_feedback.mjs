@@ -22,9 +22,9 @@ assert.deepEqual(heard,[]);
 const reward={id:1,kind:"bounty",x:20,y:10,target:"crew",spawn:0,xp:10,gold:5};
 heroEvent(g,reward);heroEvent(g,reward);
 assert.equal(player.lootFlights.length,1);
-assert.deepEqual(heard,["fallen"]);
+assert.deepEqual(heard,[]); // One purse sound at collection, no second latch on death.
 snap(13,191,2);snap(13,191,2);
-assert.deepEqual(heard,["fallen","gold","level"]);
+assert.deepEqual(heard,["gold","level"]);
 assert.equal(xpFill(player,1),.8);
 assert(Math.abs(xpFill(player,1.5)-21/(campaign.levels[2]-campaign.levels[1]))<1e-6);
 assert.equal(bagDisplay(player,1).value,8);
@@ -32,7 +32,7 @@ assert(bagDisplay(player,1.1).pulse>0);
 assert.equal(bagDisplay(player,1.5).value,13);
 snap(0,191,2); // Bank, no new gold sound.
 assert.deepEqual(bagDisplay(player,1.1),{value:0,pulse:0});
-assert.equal(heard.length,3);
+assert.equal(heard.length,2);
 const event={kind:"impact",slot:"a",x:40,y:8,id:1,target:"crew",n:9,hp:31,a:0};
 heroEvent(g,event);
 g.time+=.06;
@@ -44,7 +44,7 @@ assert.equal(monster.holdUntil,undefined);
 heroEvent(g,{...event,heavy:true,crit:true,hp:4,n:18});
 assert.equal(monster.heldFrame,22);
 assert.equal(monster.holdUntil,g.time+campaign.effects.hitStop);
-assert.equal(heard.at(-1),"critical");
+assert.deepEqual(heard.slice(-3),["mob","mob","mob"]);
 assert.equal(trailHp(monster,4,g.time+.10),40);
 assert.ok(Math.abs(trailHp(monster,4,g.time+.245)-22)<.2);
 assert.equal(trailHp(monster,4,g.time+.38),4);
@@ -60,7 +60,7 @@ g.time+=1;
 heroEvent(g,{...reward,spawn:1,gold:0});
 heroEvent(g,reward);
 assert.equal(player.lootFlights.length,1);
-assert.equal(heard.filter(k=>k==="fallen").length,2);
+assert.equal(heard.filter(k=>k==="fallen").length,0);
 const count=heard.length;
 monster.holdUntil=undefined;
 heroEvent(g,{...event,id:2,heavy:true});
@@ -209,7 +209,7 @@ assert.equal(player.trialDepth,0);
 
 // Audio follows the match phase, including delayed snapshots and reconnects.
 const {loadVoices,riftSound}=await import("../js/rift-audio.js");
-const cues=[],verdicts=[],tracks=[],thunder=[],ascents=[];
+const cues=[],verdicts=[],tracks=[],thunder=[],ascents=[],gates=[];
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
 sfx.ctx={
@@ -217,6 +217,7 @@ sfx.ctx={
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
     start(when,offset,length){
+      if(/rift-(welcome|prepare|herald)\.wav/.test(this.buffer))gates.push([this.buffer,offset,length]);
       if(this.buffer==="sfx/rift-events.wav"&&offset===7.56)thunder.push({length,src:this});
       if(this.buffer==="sfx/rift-events.wav"&&offset===13.85){
         assert.ok(offset+length<15.94);
@@ -234,6 +235,15 @@ sfx.brush=()=>{};
 sfx.music.pause=()=>{};
 await loadVoices();
 globalThis.fetch=oldFetch;
+const gate=left=>({phase:"gate",left});
+riftSound(null,gate(20));
+riftSound(gate(6.1),gate(5.96));
+riftSound(gate(5.96),gate(4.99));
+riftSound(gate(.01),{phase:"islands"});
+assert.deepEqual(gates.map(g=>g[0]),["sfx/rift-welcome.wav","sfx/rift-prepare.wav","sfx/rift-herald.wav"]);
+assert(Math.abs(gates[1][1]-.04)<.001);
+assert.equal(gates[1][2],5.96);
+assert.equal(gates[2][1],17.8);
 const rise={phase:"lift",left:campaign.rift.lift-.2},impact={phase:"slam",left:campaign.rift.slam-.2};
 const sink={phase:"extract",left:2},emerge={phase:"muster",left:campaign.rift.muster},hush={phase:"hush",left:campaign.rift.hush};
 const dusk={phase:"dusk",left:campaign.rift.dusk};

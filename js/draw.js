@@ -2662,6 +2662,11 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
         if(!launch.origin&&age>=.045&&age<.16)launch.origin={x,y};
       }
     }
+    if(socketView&&look.key==="king"&&tip.offhand&&time-f.undertowAt<.25){
+      const m=socketView.multiply(ctx.getTransform());
+      const palm=p=>[m.e+(m.a*p.x+m.c*p.y)/1.2,m.f+(m.b*p.x+m.d*p.y)/1.2];
+      f.undertowHands={at:time,right:palm(tip.hand),left:palm(tip.offhand)};
+    }
     if(socketView&&tip.hand&&!tip.hands&&f.launches){
       // A hand cast and a burst round can share a frame. Cache each origin
       // independently, using the posed skeleton and actual camera scale.

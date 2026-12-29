@@ -585,14 +585,7 @@ function treasureTrails(c,g,f,bag){
     if(age>.46&&!b.arrived){
       b.arrived=true;
       f.pack.bump=now;
-      if(f.isPlayer){
-        sfx.feedback("gold",1.24);
-        if(reach){
-          sfx.brush(.18,6200,1700,.12,.06);
-          sfx.brush(.24,7100,3450,.09,.16);
-          sfx.thump(2130,2050,.23,.041);
-        }
-      }
+      if(f.isPlayer)sfx.feedback("gold");
     }
     if(age>.46){
       c.save();c.globalAlpha=Math.min(1,(1.45-age)*4);

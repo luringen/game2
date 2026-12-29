@@ -279,7 +279,6 @@ export function plunder(g,f,m){
   if(flights.length>=4)flights.shift();
   flights.push({x:m.x,y:m.y-38,at:g.time,gold:m.gold,revision:m.voyage,stage:g.port?.stage});
   f.bountyGold=(f.bountyGold||0)+m.gold;
-  if(f.isPlayer)sfx.feedback("fallen");
 }
 
 export function bounty(g,f,m){
@@ -317,7 +316,7 @@ export function bounty(g,f,m){
         curve:v.orbs.length%2?-36:36});
       if(v.orbs.length>6)v.orbs.shift();
     }
-    if(m.heal)sfx.feedback("mend",m.tier?1.28:.85);
+    if(m.heal&&!m.gold)sfx.feedback("mend",.45);
   }
   if(m.gems||m.xp){
     const entry=caption(g,origin,"loot",1.08);
@@ -326,7 +325,6 @@ export function bounty(g,f,m){
     entry.text=entry.gems?"+"+entry.gems+" ♦":xp;entry.second=entry.gems?xp:"";
     entry.color=entry.gems?"#8bd3ff":"#7dffec";entry.size=19;
   }
-  sfx.feedback("fallen");
 }
 
 export function hitNumber(g,m){
@@ -356,11 +354,5 @@ export function campaignImpact(g,f,m){
   }
   if(!f?.isPlayer)return;
   hitNumber(g,m);
-  if(m.crit)sfx.feedback("critical");
-  else if(m.heavy)sfx.feedback("heavy");
-  else if(!m.lethal){
-    // Phantom already has a short weapon impact. Avoid layering the generic wind burst.
-    if(f.look?.key==="rogue")sfx.feedback("hit",.45);
-    else sfx.feedback(m.slot==="a"?"hit":"spell");
-  }
+  if(m.n>0)sfx.feedback("mob",m.heavy||m.crit?1.13:1);
 }

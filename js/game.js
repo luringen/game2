@@ -25,6 +25,7 @@ import {campaign} from "./campaign-rules.js";
 import {battleText,trailDamage,hitNumber} from "./campaign-feedback.js";
 import {battleArt,weaponArt,prepareBattle} from "./battle.js";
 import {matterLight} from "./matter-vfx.js";
+import {grip} from "./undertow.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {cameraView} from "./combat-camera.js";
@@ -2553,6 +2554,7 @@ export class Game {
     if (victim.isPlayer && this.spawnWait > 0 && msg.hp < victim.hp) return;
     const before=victim.hp;
     const dealt=Math.max(0,Math.round(msg.dealt??(before-msg.hp)));
+    if(dealt>0&&msg.source==="kingundertow")grip(this,msg.attacker,victim.x,victim.y);
     const heavy=!!victim.hero&&dealt>=victim.maxHp*.20;
     if(this.phaseName==="play"&&this.place==="arena"&&msg.attacker!==msg.id){
       const killer=this.fighters.find(f=>f.id===msg.attacker);
@@ -2568,7 +2570,7 @@ export class Game {
           const text=msg.combo>1?msg.combo+" × TAKEDOWN":killer.hp<=killer.maxHp*.1?"LAST BREATH":"TAKEDOWN";
           const at=this.port?.phase==="islands"?victim:killer;
           this.floaters.push({x:at.x,y:at.y-90,vy:-24,text,life:1,max:1,color:"#ffd98d",size:18});
-          sfx.feedback("critical");
+          sfx.feedback("kill"+Math.min(5,Math.max(1,msg.streak||1)));
         }else if(killer.hero&&msg.source&&(heavy||this.time>=(killer.impactSoundAt||0))){
           killer.impactSoundAt=this.time+.16;
           sfx.feedback(heavy?"heavy":"hit",heavy ? .9 : .65);
@@ -2581,12 +2583,12 @@ export class Game {
     }else victim.hitDirection=null;
     if(this.port&&msg.hp<before){
       trailDamage(victim,msg.hp,this.time);
-      if(victim.isPlayer&&msg.source==="creep")sfx.feedback("hit",.82);
+      if(victim.isPlayer&&msg.source==="creep")sfx.feedback("mob",.85);
     }
     const soaked = msg.soaked || 0;
     if (msg.knife || dealt > 0 || soaked > 0) {
       victim.hitFlash = 1;
-      this.spark(victim.x,victim.y,soaked?"#6efbff":"#fffaf0",7);
+      if(msg.source!=="kingundertow"||!dealt)this.spark(victim.x,victim.y,soaked?"#6efbff":"#fffaf0",7);
       const blocked = soaked > 0 && dealt <= 0;
       if(victim.hero&&!blocked&&!msg.knife){
         if(victim.isPlayer||msg.attacker===this.netId){

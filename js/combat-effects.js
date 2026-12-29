@@ -7,39 +7,7 @@ function glow(c,x,y,r,color){
   c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
 }
 
-// The travelling crest is split into the same unblocked lanes as the server.
-// Keep the fingers upright in the camera plane even when the wave turns.
-let claw,stock,barrel;
-export function undertow(c,[owner,,x,y,r,left,a,mask,count],me,time,calm){
-  const w=r*2/count,step=combat.undertow.step;
-  const phase=calm?0:time*15;
-  const rim=owner===me?"#9768ee":"#ec5a87";
-  claw??=new Path2D("M-6 2 Q-2 -10 -9 -19 L-15 -28 L-14 -34 L-11 -29 L-6 -26 L-10 -40 L-8 -47 L-6 -39 L-3 -32 L-4 -46 L-1 -54 L0 -33 L3 -45 L7 -50 L4 -30 L9 -38 L13 -39 L9 -23 Q2 -13 7 2Z");
-  c.save();c.translate(x,y);c.rotate(a);
-  const trail=c.createLinearGradient(-step*1.6,0,20,0);
-  trail.addColorStop(0,"#09031c00");trail.addColorStop(.58,"#07010ff3");
-  trail.addColorStop(.91,"#140621");trail.addColorStop(1,rim);
-  for(let i=0;i<count;i++){
-    if(!(mask&(1<<i)))continue;
-    const dy=i*w-r;
-    c.fillStyle=trail;c.fillRect(-step*1.6,dy,step*1.6+20,w+.6);
-    c.fillStyle="#030208";c.beginPath();
-    c.ellipse(6+Math.sin(phase+i)*4,dy+w/2,13,9,0,0,Math.PI*2);c.fill();
-  }
-  c.restore();
-  for(let i=1;i<count;i+=2){
-    if(!(mask&(1<<i)))continue;
-    const side=(i+.5)*w-r,d=-15+13*Math.sin(i*12);
-    c.save();c.translate(x+d*Math.cos(a)-side*Math.sin(a),y+d*Math.sin(a)+side*Math.cos(a));
-    const rise=.7+.29*Math.sin(phase+i*3.7);
-    c.rotate(.42*Math.sin(phase*.4+i));c.scale(i%4===1?1:-1,rise);
-    glow(c,0,-13,28,"#7034b8aa");
-    c.fillStyle="#05020a";c.strokeStyle=rim;c.lineWidth=1.35;c.lineJoin="round";
-    c.stroke(claw);c.fill(claw);
-    c.fillStyle="#cda7ff";c.fillRect(0,-39,1,6);
-    c.restore();
-  }
-}
+let stock,barrel;
 
 export function spectralPistols(c,f,time,calm){
   const {duration,volleys,spacing}=combat.shade;

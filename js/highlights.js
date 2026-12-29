@@ -164,7 +164,7 @@ function act(r,m){
       if(f)Object.assign(f,{impact:.3,impactY:m.offset,heavy:m.heavy});
       break;
     case "blast":g.explode({...m,cosmetic:true});break;
-    case "loot":g.spark(m.x,m.y,gold,24);if(own)sfx.chime([523,659,784,1047]);break;
+    case "loot":g.spark(m.x,m.y,gold,24);if(own)sfx.feedback("gold");break;
     case "hurt":
       if(!f)break;
       f.hitFlash=1;f.hp=m.hp;

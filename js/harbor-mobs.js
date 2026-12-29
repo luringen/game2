@@ -209,7 +209,7 @@ export function inhabitant(c,unit,t,g){
   if(f.strike<.18&&!f.fired&&g.player){
     f.fired=true;
     const distance=Math.hypot(f.x-g.player.x,f.y-g.player.y);
-    if(distance<750)sfx.feedback(gun?"launch":"swing",1-distance/750);
+    if(distance<750)sfx.feedback(gun?"launch":"swing",.58*(1-distance/750));
   }
   const light=f.light;
   if(f.tile)drawTide(c,f,height,true);

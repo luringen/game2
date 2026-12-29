@@ -1,5 +1,6 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {plantFeet} from "./sovereign.js";
+import {combat} from "./combat-rules.js";
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -159,7 +160,9 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const impactAge=t-((water?f.fallAt:f.vortexAt)??-10);
     const age=t-(water?f.beamAt??-10:f.shadeAt??-10);
     const beam=water?pulse(age,.21,1.03,1.38):0;
-    const slam=water?pulse(impactAge,.135,.34,.64):pulse(t-(f.undertowAt??-10),.12,.28,.57);
+    // The first crest leaves the caster on the first server wave step.
+    const release=combat.undertow.interval,castAge=t-(f.undertowAt??-10);
+    const slam=water?pulse(impactAge,.135,.34,.64):pulse(castAge,release,.23,.54);
     const wave=water?pulse(galeAge,.105,.27,.54):pulse(impactAge,.18,.58,.96);
     const fire=shadow?pulse(shot,.086,.205,.48):pulse(shot,.055,.17,.41);
     if(water){
@@ -173,7 +176,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
       // Borrow only the upper body, keeping contact and travel continuous.
       // The first pass of the sword crosses the aim line around key 16.
       layer(takes.Right_Hand_Sword_Slash,10+Math.min(10,shot*44),fire*.83);
-      layer(takes.mage_soell_cast_6,22+(t-f.undertowAt)*55,slam);
+      layer(takes.mage_soell_cast_6,22+10*Math.min(1,castAge/release)+Math.max(0,castAge-release)*40,slam);
       layer(takes.mage_soell_cast_5,62+impactAge*54,wave);
       layer(takes.mage_soell_cast_5,130+age*35,glide);
     }

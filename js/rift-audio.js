@@ -6,7 +6,7 @@ let descent=null;
 export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
   const keys=["herald","verdict","events","chest","battle"];
-  if(!standalone)keys.push("descent");
+  if(!standalone)keys.push("welcome","prepare","descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
     const extension=key==="descent"?".mp3?v=10":key==="verdict"||key==="battle"?".mp3":".wav";
@@ -82,7 +82,9 @@ export function riftSound(prev,p){
   syncDescent(p);
   const voice=(a,b,rate=.94)=>play("herald",a,b,1.08,rate);
   const fx=(a,b,gain=.6)=>play("events",a,b,gain);
-  if(p.phase==="gate"&&p.left<=5&&prev?.left>5)voice(12+5-p.left,17,1);
+  // Prepare and each number sit on one-second boundaries in a single take.
+  if(p.phase==="gate"&&p.left>0&&p.left<=6&&(!prev||prev.phase!=="gate"||prev.left>6))
+    play("prepare",6-p.left,6,.86);
   if(warning){
     sfx.chime([523,784,1046]);
     if(p.huntIn>28)play("chest",0,3.5,1.08);
@@ -95,7 +97,11 @@ export function riftSound(prev,p){
     return;
   }
   switch(p.phase){
-    case "gate":voice(0,11,.85);break;
+    case "gate":{
+      const welcome=clips.get("welcome");
+      if(p.left>10.2&&welcome)play("welcome",0,welcome.duration||4.13,.97);
+      break;
+    }
     case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4);voice(17.8,20.45)}break;
     case "dusk":fx(7.56,13.55,1);sfx.brush(p.left,190,1150,.14);break;
     // Let the rumble fill 2.35 s without catching the next metallic strike.

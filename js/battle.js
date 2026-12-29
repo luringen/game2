@@ -2,7 +2,8 @@ import {legends} from "./legends.js";
 import {legendFields,legendBolt} from "./legend-effects.js";
 import {stormMage} from "./combat-rules.js";
 import {elementArt} from "./elemental.js";
-import {undertow,spectralPistols,infernoBeam} from "./combat-effects.js";
+import {spectralPistols,infernoBeam} from "./combat-effects.js";
+import {prepareUndertow,connectUndertow,fallbackUndertow} from "./undertow.js";
 import {campaign} from "./campaign-rules.js";
 import {prepareActorLight} from "./captain-light.js";
 import {twisterLifetime} from "./firestorm.js";
@@ -153,7 +154,6 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
     chargeGround(c,r,charge,color,t,calm);
     c.restore();return;
   }
-  if(slot==="undertow")return undertow(c,[owner,slot,x,y,r,left,a,mask,count],me,t,calm);
   if(slot==="wave")return tidalWall(c,x,y,r,a,mask,count,t,left,owner===me);
   if(slot==="ice"||slot==="r")return field(c,x,y,r,left,slot==="ice",owner===me,t);
   c.save();c.translate(x,y);
@@ -243,6 +243,7 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
 export function prepareBattle(g,view){
   prepareMatter(g,view,positionShot);
   if(!g.battle){g.elements=null;return}
+  prepareUndertow(g,view);
   g.elements=collectElements(g,view,positionShot,beamLive,breathDuration);
   g.matter.lights.push(...g.elements.lights);
   prepareVeil(g,view,positionShot);
@@ -441,6 +442,10 @@ function shot(c,data,g,t){
 // Compose hand effects after actors to use this frame's projected sockets.
 export function weaponArt(c,g){
   const t=g.calm?0:g.time;
+  if(g.battle&&g.matter?.waves){
+    connectUndertow(g);
+    drawEffects(c,g.matter.grips,g);
+  }
   for(const f of g.fighters){
     if(f.respawn||f.hero?.hidden&&!f.isPlayer)continue;
     if(f.stormImpactAt!=null)stormImpact(c,f.x,f.y,g.time-f.stormImpactAt,g.calm);
@@ -721,13 +726,14 @@ export function battleArt(c,g,view,plates=null){
       soulPrison(c,z,enemy,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),t,g.calm);
       continue;
     }
-    if(z[1].startsWith("rift_"))continue;
+    if(z[1]==="undertow"||z[1].startsWith("rift_"))continue;
     if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);continue}
     const [id,,x,y,,left,key,a,delay]=z;
     const age=Math.max(0,g.time-(g.battleAt??g.time));
     sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
   }
   drawShadows(c,g);
+  if(!drawEffects(c,g.matter.waves,g))fallbackUndertow(c,g.matter.waves);
   riftAuras(c,g,view);
   // Ground fractures and loose chain links go beneath practice actors too.
   for(const m of g.heroFX||[]){
@@ -804,7 +810,7 @@ export function battleArt(c,g,view,plates=null){
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
-    if(m.matter||m.kind==="cast"&&m.look==="king"&&m.slot==="r")continue;
+    if(m.matter||m.slot==="undertow"||m.kind==="cast"&&m.look==="king"&&(m.slot==="r"||m.slot==="q"))continue;
     if(m.kind==="riftHit"&&m.slot==="a")hammerImpact(c,m,age,g.calm);
     if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
