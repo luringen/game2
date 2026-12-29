@@ -1,22 +1,20 @@
 """Server-owned telegraphs, strikes and swept movement for the legends."""
-from math import cos, dist
+from math import dist
 import arcana
 import combat
 import hitboxes
 
-HEROES = frozenset(("drake", "shadowgem", "siren"))
+HEROES = frozenset(("shadowgem", "siren"))
 
-# Shape, radius (or line half-width / cone half-angle), windup, hits, spacing.
+# Shape, radius (or line half-width), windup, hits, spacing.
 PATTERNS = {
     "siren": {"q": ("seal", 134, .38, 1, 0), "e": ("line", 76, .27, 1, 0),
                  "r": ("stars", 171, .46, 3, .32)},
     "shadowgem": {"q": ("line", 68, .21, 1, 0), "e": ("seal", 129, .32, 1, 0),
                   "r": ("seal", 205, .42, 4, .34)},
-    "drake": {"q": ("cone", .95, .15, 1, 0), "e": ("ring", 250, .20, 1, 0),
-              "r": ("breath", .56, .26, 6, .29)},
 }
-STUN = {"siren": 1.7, "drake": 1.4, "shadowgem": 1.55}
-TRAVEL = {"siren": .29, "drake": .26, "shadowgem": .34}
+STUN = {"siren": 1.7, "shadowgem": 1.55}
+TRAVEL = {"siren": .29, "shadowgem": .34}
 # Eclipse Step spends the first part on foot, then blinks along the same ray.
 ROLL_FRACTION = .62
 
@@ -48,14 +46,11 @@ def cast(battle, p, button, a, d, damage, reach):
         p.pop('seat', None)
     else:
         shape, radius, delay, count, gap = PATTERNS[kit][button]
-        if shape in ("seal", "maelstrom", "stars"):
+        if shape in ("seal", "stars"):
             reach = arcana.clamp(d, reach-110 if shape=="stars" else reach)
-        if shape in ("ring","quake"):
-            reach = 0
-    if shape not in ("cone", "breath", "ring"):
-        reach = clip(battle, origin, a, reach)
+    reach = clip(battle, origin, a, reach)
     x, y = origin
-    if shape in ("seal", "maelstrom", "stars"):
+    if shape in ("seal", "stars"):
         x, y = arcana.point(origin, a, reach)
     z = dict(p=p, slot="legend", key=key, button=button, a=a, shape=shape, r=radius,
              x=x, y=y, reach=reach, damage=damage, start=battle.now, delay=delay,
@@ -70,8 +65,8 @@ def tick(battle, z):
     if not p["alive"] or p["look"]!=key:
         return False
     elapsed = battle.now-z["start"]
-    if shape in ("dash", "breath") and p.get("stun_end", 0)>battle.now:
-        if shape=="dash":p.pop("legend_until",None)
+    if shape == "dash" and p.get("stun_end", 0)>battle.now:
+        p.pop("legend_until",None)
         return False
     if shape == "dash":
         progress = min(1, elapsed/z["delay"])
@@ -107,19 +102,12 @@ def strike(battle, z):
         center = arcana.point(center, a, offset)
         if not clear(battle, arcana.xy(z), center):
             return
-    elif shape == "maelstrom":
-        radius += i*14
-    elif shape in ("breath","quake"):
-        center = arcana.xy(p)
     for v in list(battle.targets(p)):
         target = arcana.xy(v)
         distance = dist(center, target)
         extra = hitboxes.monster_radius(v)
         if shape == "line":
             if arcana.line(center, a, z["reach"], target)>radius+extra:
-                continue
-        elif shape in ("cone", "breath"):
-            if distance>z["reach"]+extra or arcana.along(center, a, target)<distance*cos(radius)-extra:
                 continue
         elif distance>radius+extra:
             continue
@@ -130,7 +118,5 @@ def strike(battle, z):
         if not battle.hit(p, v, z["damage"], effect, direction) or not v["hp"]:
             continue
         if button == "e" and combat.control(v, battle.now, STUN[kit]):
-            if key == "drake":
-                battle.push(v, direction, 94, patrol=True)
             stop = arcana.freeze if kit=="siren" else arcana.stop
             stop(v, battle.now+STUN[kit])

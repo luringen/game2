@@ -21,7 +21,6 @@ import {legends} from "./legends.js";
 export const legendModels=Object.fromEntries(Object.keys(legends).map(k=>[k,elementalModel(k)]));
 export const {portrait:sirenPortrait,ready:sirenReady,draw:drawSiren}=elementalModel("siren");
 export const {portrait:amoraPortrait,ready:amoraReady,draw:drawAmora}=elementalModel("amora");
-export const {portrait:magmaPortrait,ready:magmaReady,draw:drawMagma}=elementalModel("magma");
 export const kingPortrait=new Image();
 kingPortrait.src=captainAsset("shadowform","shadowform-face.png");
 let king,kingReady;

@@ -27,21 +27,11 @@ export const arsenal = {
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],
     ["Meteor Rain","Rain down four volleys of astral arrows.",33,"barrage"],
     ["Eclipse Step","Roll forward, then blink farther along your aim. Walls stop both.",8,"mist"]],
-  "drake":[
-    ["Scale Rake","Rend all foes in a wide arc.",5,"breath"],
-    ["Skybreaker","Roar, repel and stun nearby foes for 1.4s.",9,"wave"],
-    ["Storm Breath","Breathe six surges of lightning into a cone. Move to chase.",33,"barrage"],
-    ["Wingbeat","Surge toward your aim on outstretched wings.",8,"jet"]],
   "amora":[
     ["Rose Spiral","Send a whirlwind of petals forward, lifting and stunning foes for 2s.",7,"vortex"],
     ["Heartfall","Call down a heartstone after 1s. You can move during the cast.",6,"eruption"],
     ["Soulmates","Steer a beam of rose light. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
     ["Heart Rush","Sprint 100% faster for 2 seconds in a trail of petals.",8,"jet"]],
-  "magma":[
-    ["Ash Cyclone","Send a column of ash and lava forward, lifting and stunning enemies.",7,"vortex"],
-    ["Eruption","Split the ground after 1s. You can move during the cast.",6,"eruption"],
-    ["Molten Core","Steer a jet of lava. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
-    ["Lava Rush","Rush forward at 100% extra speed for 2 seconds.",8,"jet"]],
   "siren":[
     ["Geyser","Burst from below with a column of seawater.",5.5,"eruption"],
     ["Riptide","Freeze enemies in a line for 1.7s.",10,"wave"],

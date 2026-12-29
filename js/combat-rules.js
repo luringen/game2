@@ -1,11 +1,11 @@
 // Python and the browser read the same JSON. Slot = [power by rank, cooldown in seconds, reach].
 // Power is per projectile, slash or tick.
 export const combat = {
-  "variants":{"magma":"jarl","amora":"jarl"},
+  "variants":{"amora":"jarl"},
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},
-  "order":{"siren":"eqrs","drake":"qres","shadowgem":"eqrs","jarl":"qers","wick":"eqrs","rift":"esqr","rogue":"qser","king":"qesr","ember":"eqrs"},
+  "order":{"siren":"eqrs","shadowgem":"eqrs","jarl":"qers","wick":"eqrs","rift":"esqr","rogue":"qser","king":"qesr","ember":"eqrs"},
   "tempo":{"grace":1.25,"pressure":0.32,"recharge":0.075,"overflow":0.46,"focusWindow":1.25,
     "focusScale":0.58,"arena":1.15,"recovery":{"a":0.14,"s":0.38,"q":0.31,"e":0.30,"r":0.40},
     "dodge":4,"chainWindow":3,"stormflight":2,"gold":1.05,
@@ -13,7 +13,6 @@ export const combat = {
   "profiles":{
     "siren":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "shadowgem":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
-    "drake":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "jarl":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "rift":{"primary":false,"speed":1.05,"fixedDamage":true,"monster":{}},
     "wick":{"primary":false,"speed":1.02,"fixedDamage":true,"monster":{}},
@@ -37,8 +36,6 @@ export const combat = {
       "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],740],"e":[[5,5,5,5],[10,10,10,10],645],"r":[[24,24,24],[32,32,32],680],"move":[[0,0,0,0],[8,8,8,8],420]},
     "shadowgem":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],835],"e":[[5,5,5,5],[10,10,10,10],662],"r":[[18,18,18],[33,33,33],760],"move":[[0,0,0,0],[8,8,8,8],396]},
-    "drake":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
-      "q":[[33,33,33,33],[5,5,5,5],390],"e":[[5,5,5,5],[9,9,9,9],250],"r":[[12,12,12],[33,33,33],530],"move":[[0,0,0,0],[8,8,8,8],460]},
     "jarl":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[5,5,5,5],[7,6.7,6.4,6.1],710],"e":[[25,25,25,25],[6,5.7,5.4,5.1],670],"r":[[10,10,10],[34,31,28],960]},
     "wick":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],

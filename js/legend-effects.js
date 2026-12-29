@@ -22,32 +22,6 @@ function lens(c,x,y,w,h,angle,color){
 function arc(c,r,start,len,color,w){
   c.beginPath();c.arc(0,0,r,start,start+len);stroke(c,color,w);
 }
-// A fan of staggered tapered strokes. The narrow, bright core travels with the blade.
-function cut(c,r,angle,progress,p){
-  c.save();c.rotate(angle);
-  const x=(progress-.5)*r*.9;
-  for(let i=0;i<3;i++){
-    c.beginPath();c.moveTo(x-.36*r,-r);
-    c.quadraticCurveTo(x+.58*r,0,x-.33*r,r);
-    c.quadraticCurveTo(x+(.58-[.26,.12,.04][i])*r,0,x-.36*r,-r);
-    c.fillStyle=[p.accent+"55",p.accent,white][i];c.fill();
-  }
-  c.restore();
-}
-function lightning(c,r,seed,p){
-  c.beginPath();c.moveTo(0,0);
-  const steps=24,amp=Math.min(19,Math.abs(r)*.079);
-  for(let j=1;j<=steps;j++){
-    const u=j/steps,x=r*u;
-    const y=(Math.sin(j*21.73+seed*3.1)*.52+Math.sin(j*5.31+seed)*.88)*amp*Math.sin(u*Math.PI);
-    c.lineTo(x,y);
-    if(j===9||j===17){
-      const offset=amp*Math.sin(seed+5*j);
-      c.lineTo(x+r*.039,y+offset*1.35);c.lineTo(x+r*.11,y+offset*1.9);c.moveTo(x,y);
-    }
-  }
-  stroke(c,p.accent+"30",12);stroke(c,p.rim+"92",3.4);stroke(c,white,1.25);
-}
 const foam="#b4fff7";
 function arrow(c,len,p){
   c.beginPath();c.moveTo(-len,0);c.lineTo(0,0);
@@ -148,7 +122,6 @@ export function legendBolt(c,{x,y,a,r,key},t,calm){
   c.lineTo(0,size*.57);c.fill();
   halo(c,0,0,2.4*size,p.accent+"bf");
   if(key==="shadowgem")arrow(c,length,p);
-  if(key==="drake")lightning(c,-length,Math.floor(t*28),p);
   lens(c,0,0,size*1.28,size*.39,0,white);
   if(!calm)for(let i=0;i<7;i++){
     const u=(t*4+i*.29)%1;
@@ -181,9 +154,6 @@ export function beginLegend(g,f,m){
   if(m.look==="shadowgem"){
     sfx.pulse(510,.19,.05);sfx.brush(.27,3210,370,.10);
     for(let i=0;i<m.count;i++)sfx.brush(.22,2380,280,.13,m.delay+i*m.gap);
-  }else if(m.look==="drake"){
-    sfx.thump(136,31,big?.87:.42,.24);
-    for(let i=0;i<m.count;i++)sfx.brush(.31,1700,126,.13,m.delay+i*m.gap);
   }
   if(!rush)sfx.thump(big?181:112,46,.24,big?.24:.12,m.delay);
 }
@@ -225,9 +195,6 @@ function seal(c,m,x,y,r,u,age,p,calm,index){
   }
   if(u>=0){
     arc(c,r*(.21+.79*Math.sqrt(burst)),0,tau,p.rim+"af",8*fade+.5);
-    if(m.look==="drake")for(let i=0;i<7;i++){
-      c.rotate(tau/7);lightning(c,r*(.6+.4*burst),Math.floor(age*21),p);
-    }
     if(!calm)for(let i=0;i<18;i++){
       const a=i*2.4,d=r*(.22+.73*burst)*(.77+.21*Math.sin(i*47));
       const h=Math.sin(Math.PI*burst)*(38+30*Math.cos(8*i));
@@ -236,33 +203,17 @@ function seal(c,m,x,y,r,u,age,p,calm,index){
   }
   c.restore();
 }
-function lane(c,m,u,age,p,calm){
+function lane(c,m,u,p){
   c.save();c.translate(m.x,m.y);c.rotate(m.a);
   const width=m.radius,L=m.reach;
   const fade=1-clamp(u/.4),charge=clamp(1+u/m.delay);
   c.globalAlpha*=fade;
-  if(m.shape==="line"){
-    c.beginPath();c.roundRect(-width,-width,L+width*2,width*2,width);
-    c.fillStyle=p.accent+"22";c.fill();stroke(c,p.rim+"a0",1.7);
-    lens(c,L/2,0,L*.53,5+charge*6,0,p.accent+"be");
-    lens(c,L/2,0,L*.54,charge*4,0,white);
-    for(let i=0;i<3;i++){
-      c.save();c.translate(L*charge, (i-1)*width*.59);arrow(c,Math.min(L*charge,158),p);c.restore();
-    }
-  }else{
-    c.beginPath();c.moveTo(0,0);c.arc(0,0,L,-width,width);c.closePath();
-    c.fillStyle=p.accent+"1e";c.fill();stroke(c,p.rim+"8d",2);
-    const n=calm?2:5;
-    for(let i=0;i<n;i++){
-      c.save();c.rotate(width*((2*i+1)/n-1));
-      if(u>=0&&m.shape==="cone"){
-        c.translate(L*(.68+.19*(1-fade)),0);
-        cut(c,L*.24,0,1-fade,p);
-      }else if(u>=0)lightning(c,L*(.84+.15*Math.sin(i*14+age*9)),i+Math.floor(age*19),p);
-      else lens(c,L*charge*.5,0,L*charge*.49,4,0,p.accent+"8d");
-      c.restore();
-    }
-    if(m.shape==="cone"&&u>=0)arc(c,L*(.45+.53*(1-fade)), -width,width*2,p.rim,9*fade+.3);
+  c.beginPath();c.roundRect(-width,-width,L+width*2,width*2,width);
+  c.fillStyle=p.accent+"22";c.fill();stroke(c,p.rim+"a0",1.7);
+  lens(c,L/2,0,L*.53,5+charge*6,0,p.accent+"be");
+  lens(c,L/2,0,L*.54,charge*4,0,white);
+  for(let i=0;i<3;i++){
+    c.save();c.translate(L*charge, (i-1)*width*.59);arrow(c,Math.min(L*charge,158),p);c.restore();
   }
   c.restore();
 }
@@ -274,8 +225,7 @@ export function legendFields(c,g,view,visible){
   for(let n=list.length-1;n>=0;n--){
     const m=list[n],age=g.time-m.start,p=legends[m.look],f=m.actor;
     if(age<0||age>=m.life||g.port?.locked||f?.down||f?.respawn){list.splice(n,1);continue}
-    const moving=(m.shape==="breath"||m.shape==="quake")&&f;
-    if(!visible(view,moving?f.x:m.x,moving?f.y:m.y,m.reach+260))continue;
+    if(!visible(view,m.x,m.y,m.reach+260))continue;
     if(m.look==="siren"){
       waterField(c,m,age,g.calm,water,!f?.isPlayer);
       continue;
@@ -294,14 +244,8 @@ export function legendFields(c,g,view,visible){
     }else for(let i=0;i<m.count;i++){
       const u=age-m.delay-m.gap*i;
       if(u< -m.delay||u>=.4)continue;
-      if(m.shape==="cone"||m.shape==="line"||m.shape==="breath"){
-        if(moving){m.x=f.x;m.y=f.y}
-        lane(c,m,u,t,p,g.calm);
-      }else{
-        const shift=m.shape==="stars"?Math.max(-m.reach,(i-1)*110):0;
-        const r=m.radius+(m.shape==="maelstrom"?i*14:0);
-        seal(c,m,moving?f.x:m.x+shift*Math.cos(m.a),moving?f.y:m.y+shift*Math.sin(m.a),r,u,t,p,g.calm,i);
-      }
+      if(m.shape==="line")lane(c,m,u,p);
+      else seal(c,m,m.x,m.y,m.radius,u,t,p,g.calm,i);
     }
     c.restore();
   }

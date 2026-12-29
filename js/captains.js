@@ -19,7 +19,7 @@ import {showSwordSockets} from "./titan.js";
 import {linkAsync,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
-import {legendRig} from "./legend-motion.js";
+import {rangerRig} from "./relic-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
 const vertex=(largeRig,fire,colossus,shadow,skin8,fortune)=>`#version 300 es
 layout(location=0) in vec3 position;
@@ -147,12 +147,6 @@ void main(){
     lit+=vec3(.070,.073,.105)*rim+vec3(.03,.025,.052)*glint;
     float claw=smoothstep(.46,.59,abs(rest.x))*smoothstep(-.05,.17,-rest.z)*smoothstep(-.54,-.41,rest.z);
     lit+=vec3(.93,.27,.055)*claw*light.y*(.18+.63*rim+.52*glint);
-  }
-  if(storm.y==9.){
-    float veins=smoothstep(.22,.62,base.r-base.b)*smoothstep(.20,.64,base.r);
-    float lava=.57+.13*sin(3.1*storm.x+rest.z*11.)+.57*light.y;
-    lit+=veins*lava*vec3(.94,.15+.31*base.g,.006);
-    lit+=vec3(.29,.048,.009)*rim*rim*(.52+light.y);
   }
   if(storm.y==8.){
     float sea=smoothstep(.04,.31,base.b-base.r)*smoothstep(.10,.51,base.g);
@@ -361,24 +355,6 @@ void main(){
     lit=mix(lit,energy*pulse,max(magic,aura));
   }`:""}
   ${shadow?voidSurface:""}
-  ${legend?.solar?`
-  // Authored emissive mask, roughness, metallic and occlusion share one map.
-  vec4 mask=texture(metalMap,tex);
-  lit*=mix(.42,.82,mask.a);
-  lit+=vec3(.19,.13,.066)*rm.y*(glint+.44*rim);
-  lit+=mask.r*(base+.23)*(.76+.16*sin(2.4*storm.x)+.62*light.y);
-  `:legend?.shell?`
-  float sigil=smoothstep(.085,.35,min(base.g,base.b)-base.r)*smoothstep(.3,.72,base.g);
-  float pulse=.66+.16*sin(storm.x*3.1+rest.z*4.)+.64*light.y;
-  lit*=vec3(.86,1.02,1.03);
-  lit+=vec3(.08,1.05,.82)*sigil*pulse+vec3(.13,.25,.23)*rim;
-  `:legend?.glow?`
-  vec3 hue=vec3(${legend.glow});
-  float edgeBand=1.-smoothstep(.06,.42,abs(dot(N,vec3(0.,-.48,.875))));
-  float rune=smoothstep(.15,.83,texture(metalMap,tex).r);
-  float energy=.52+.09*sin(storm.x*3.9)+light.y*.75;
-  lit=lit*vec3(.98,.985,1.02)+hue*(energy*rune+edgeBand*(.12+.16*light.y));
-  `:""}
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
   ${shadow?"":`if(storm.y==-2.){
     float purple=smoothstep(.036,.26,base.b-base.g)*smoothstep(.012,.065,base.b-base.r);
@@ -571,7 +547,7 @@ export async function makeCaptain(hero,game){
   const fire=profile.casting?fireGauntlets(gl,program,data.anchors):null;
   const aura=profile.rogue?ascended(gl,data.anchors):null;
   gl.useProgram(program);
-  const move=profile.legend?legendRig(data.anchors,hero,data.skeleton):rigFor(data.anchors,profile,data.skeleton);
+  const move=profile.legend?rangerRig(data.anchors,data.skeleton):rigFor(data.anchors,profile,data.skeleton);
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
   if(hero==="tempest"||dark||profile.colossus){
@@ -598,7 +574,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,p.skirt?11:profile.moonclaw?10:profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
+    gl.uniform2f(storm,game.calm?0:t,p.skirt?11:profile.moonclaw?10:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<Math.max(3,p.textures.length);i++){
@@ -629,7 +605,7 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
-    const zoom=f.previewRim?(profile.warlord?1.34:hero==="drake"?1.42:1.625):profile.warlord?.94:1;
+    const zoom=f.previewRim?(profile.warlord?1.34:1.625):profile.warlord?.94:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;

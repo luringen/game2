@@ -3,7 +3,7 @@
 // so the server can sweep shots continuously without loading models or WebGL.
 import {readFileSync,writeFileSync} from "node:fs";
 import {legends} from "../js/legends.js";
-import {legendRig} from "../js/legend-motion.js";
+import {rangerRig} from "../js/relic-motion.js";
 import {rigFor,profiles} from "../js/captain-motion.js";
 
 const size=144, cell=2, origin=size/2, headings=16;
@@ -64,11 +64,11 @@ function fit(){
   return discs;
 }
 
-for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",magma:"magma",amora:"amora",rogue:"rogue",...Object.fromEntries(Object.keys(legends).map(k=>[k,k]))})){
+for(const [key,model] of Object.entries({rift:"ghoststep",jarl:"tempest",wick:"wick",ember:"ember",corsair:"corsair",king:"shadowform",siren:"siren",amora:"amora",rogue:"rogue",...Object.fromEntries(Object.keys(legends).map(k=>[k,k]))})){
   if(only&&only!==key)continue;
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+model+".json",import.meta.url)));
   const jointCount=Object.keys(anchors).length;
-  const body=parts[0],profile=profiles[model]??{},move=legends[key]?legendRig(anchors,key,skeleton):rigFor(anchors,profile,skeleton);
+  const body=parts[0],profile=profiles[model]??{},move=legends[key]?rangerRig(anchors,skeleton):rigFor(anchors,profile,skeleton);
   const vertices=Buffer.from(body.vertices,"base64"),indices=Buffer.from(body.indices,"base64");
   const mesh={vertices,indices,stride:body.floatWeights?36:24,xy:new Float32Array(vertices.length/12)};
   const bodies=[mesh];

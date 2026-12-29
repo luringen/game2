@@ -350,7 +350,7 @@ class Combat(unittest.TestCase):
 
     def test_area_attacks_clip_monster_edges_but_not_players_outside(self):
         self.play()
-        for key,slot,width in (("jarl","thunder",128),("magma","thunder",128),("amora","thunder",128),("ember","q",128),("king","q",100)):
+        for key,slot,width in (("jarl","thunder",128),("amora","thunder",128),("ember","q",128),("king","q",100)):
             with self.subTest(key=key):
                 group=self.ranged_lane(key,5)
                 for i,v in enumerate(group):
@@ -484,7 +484,7 @@ class Combat(unittest.TestCase):
         x,y=harbor.CENTER
         sim.units=[]
         self.c["alive"]=self.d["alive"]=False
-        for key,q,ultimate in (("drake",33,72),("siren",31,72),("shadowgem",31,72)):
+        for key,q,ultimate in (("siren",31,72),("shadowgem",31,72)):
             for slot,damage in (("q",q),("e",5),("r",ultimate)):
                 with self.subTest(key=key,slot=slot):
                     for body,look,dx in ((p,key,-140),(v,"jarl",0)):
@@ -720,13 +720,15 @@ class Combat(unittest.TestCase):
         self.assertEqual(v["dashes"][0],end)
 
     def test_retired_pirate_cannot_join_or_spawn(self):
-        self.assertNotIn("wraith",heroes.KITS)
-        self.assertNotIn("wraith",combat.KITS)
-        self.assertNotIn("wraith",server.LOOKS)
         self.assertTrue(all(p["look"] in server.LOOKS for p in self.room["players"].values()))
-        session={"id":None,"account":"Returning"}
-        message=dict(look="wraith",special=next(iter(server.SPECIALS)),heroProtocol=server.HERO_PROTOCOL)
-        with patch.object(server,"below_deck") as join:
-            asyncio.run(server.on_hello(session,None,message,None))
-            join.assert_not_called()
-        self.assertIsNone(session["id"])
+        for key in ("wraith","magma","drake"):
+            with self.subTest(key=key):
+                self.assertNotIn(key,heroes.KITS)
+                self.assertNotIn(key,combat.KITS)
+                self.assertNotIn(key,server.LOOKS)
+                session={"id":None,"account":"Returning"}
+                message=dict(look=key,special=next(iter(server.SPECIALS)),heroProtocol=server.HERO_PROTOCOL)
+                with patch.object(server,"below_deck") as join:
+                    asyncio.run(server.on_hello(session,None,message,None))
+                    join.assert_not_called()
+                self.assertIsNone(session["id"])

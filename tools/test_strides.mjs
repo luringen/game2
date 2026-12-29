@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {animateCrew} from "../js/lighting.js";
 import {profiles,rigFor} from "../js/captain-motion.js";
-import {legendRig} from "../js/legend-motion.js";
+import {rangerRig} from "../js/relic-motion.js";
 
 const tau=2*Math.PI;
 function actor(key,asset){
   const {anchors,skeleton}=JSON.parse(readFileSync(new URL("../img/"+asset+".json",import.meta.url)));
-  const move=key==="shadowgem"?legendRig(anchors,key,skeleton):
+  const move=key==="shadowgem"?rangerRig(anchors,skeleton):
     rigFor(anchors,profiles[key==="jarl"?"tempest":key==="king"?"shadowform":key],skeleton);
   const names=Object.keys(anchors);
   const point=(pose,name,v=anchors[name])=>{

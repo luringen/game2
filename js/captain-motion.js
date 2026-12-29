@@ -80,7 +80,6 @@ function plant(pose,limb,hip,target,yaw,roll){
 
 export const profiles={
   amora:{locomotion:"ground",fortune:true},
-  magma:{locomotion:"ground",mage:true,volcanic:true},
   siren:{locomotion:"ground",mage:true,water:true},
   shadowform:{locomotion:"ground",mage:true,shadow:true},
   rogue:{locomotion:"rogue",rogue:true},

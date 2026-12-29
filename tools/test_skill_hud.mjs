@@ -12,7 +12,7 @@ globalThis.Image=class {
   naturalHeight=png.readUInt32BE(20);
   set src(value){
     this.url=String(value);
-    if(/\/hud\/(siren|magma|amora|legends|shadowgem)\.png$/.test(this.url)){
+    if(/\/hud\/(siren|amora|shadowgem)\.png$/.test(this.url)){
       const atlas=readFileSync(new URL(value));
       this.naturalWidth=atlas.readUInt32BE(16);
       this.naturalHeight=atlas.readUInt32BE(20);
@@ -36,7 +36,7 @@ function state(key,extra={}){
 }
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const captains=[...html.matchAll(/data-pirate="(\w+)"/g)].map(m=>m[1]);
-assert.equal(captains.length,11);
+assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","shadowgem","amora"]);
 for(const key of captains){
   const list=abilities(state(key));
   assert.deepEqual(list.map(a=>a.key),["M1","Q","E","R","M1/M2","SHIFT","SPACE"]);
@@ -47,7 +47,6 @@ assert.equal(cells.size,captains.length*5);
 
 const compare=key=>abilities(state(key,{cds:[0,2,0,6],thunder:1,sniper:3})).map(({timer,fill,key,locked})=>[timer,fill,key,locked]);
 assert.deepEqual(compare("amora"),compare("jarl"));
-assert.deepEqual(compare("magma"),compare("jarl"));
 assert.equal(compare("siren").length,7);
 const storm=state("jarl",{cds:[0,2,0,6],thunder:1,sniper:3});
 storm.time+=.75;

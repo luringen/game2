@@ -3,14 +3,14 @@ import {readFileSync} from "node:fs";
 import {animateCrew} from "../js/lighting.js";
 import {values} from "../js/build.js";
 import {legends} from "../js/legends.js";
-import {legendRig} from "../js/legend-motion.js";
+import {rangerRig} from "../js/relic-motion.js";
 import {combat} from "../js/combat-rules.js";
 import {arsenal} from "../js/skillbook.js";
 import {packFrame} from "../js/satchel.js";
 
 assert.match(values("siren","r",1).text,/24 damage × 3/);
-for(const key of ["samurai","kalestra","aelthira","runeshell","lyra"]){
-  assert.ok(!legends[key]&&!combat.kits[key]&&!arsenal[key]);
+for(const key of ["samurai","kalestra","aelthira","runeshell","lyra","magma","drake"]){
+  assert.ok(!legends[key]&&!combat.variants[key]&&!combat.kits[key]&&!arsenal[key]);
 }
 
 function checkRun(key,move,anchors){
@@ -69,13 +69,13 @@ function checkRun(key,move,anchors){
 for(const key of Object.keys(legends)){
   const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+key+".json",import.meta.url)));
   assert.ok(packFrame(key,anchors));
-  const move=legendRig(anchors,key,skeleton),kit=combat.kits[key];
+  const move=rangerRig(anchors,skeleton),kit=combat.kits[key];
   if(key==="runeshell"||key==="shadowgem")checkRun(key,move,anchors);
   assert.deepEqual(kit.s,combat.kits.jarl.s);
   for(const [i,slot] of ["q","e","r","move"].entries()){
     assert.equal(kit[slot][1][0],arsenal[key][i][2]);
   }
-  const joints=Object.keys(anchors).length, mounts=new Set(),soles=[];
+  const joints=Object.keys(anchors).length, mounts=new Set();
   for(const part of parts){
     const v=Buffer.from(part.vertices,"base64"),ib=Buffer.from(part.indices,"base64");
     const stride=part.skin8?32:24;
@@ -89,9 +89,6 @@ for(const key of Object.keys(legends)){
       assert.equal(sum,255);
       for(let j=14;j<=17;j++)assert.ok(v[i+j]<joints+(key==="shadowgem"?2:0));
       for(let j=14;j<=17;j++)if(v[i+j]>=joints&&v[i+j+4])mounts.add(v[i+j]-joints);
-      if(v.readInt16LE(i+4)<-.8*16384&&[11,14].includes(v[i+14])&&v[i+18]>210){
-        soles.push([v[i+14]*16,...[0,2,4].map(d=>v.readInt16LE(i+d)/16384)]);
-      }
     }
   }
   if(key==="lyra"){
@@ -122,7 +119,7 @@ for(const key of Object.keys(legends)){
   }
   // Alternate forward, back and both diagonals while the reticle stays fixed.
   const f={runWeight:1,stride:0,gait:0,voidStep:{x:0,y:0,length:3.18}};
-  let low=Infinity,high=-Infinity,delta=0,last;
+  let delta=0,last;
   for(let i=0;i<600;i++){
     const a=1.57,dir=a+[0,4,1,5,2,6,3,7][Math.floor(i/75)]*Math.PI/4;
     const t=i/60;
@@ -136,34 +133,7 @@ for(const key of Object.keys(legends)){
     assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
     if(last)delta=Math.max(delta,Math.hypot(last.x-tip.x,last.y-tip.y));
     last=tip;
-    if(soles.length&&i%3===0){
-      let z=Infinity;
-      for(const [m,x,y,h] of soles)z=Math.min(z,pose[m+2]*x+pose[m+6]*y+pose[m+10]*h+pose[m+14]);
-      low=Math.min(low,z);high=Math.max(high,z);
-    }
   }
   assert.ok(delta<6,key+" weapon socket jumped between frames");
-  if(key==="drake"){
-    assert.ok(low>-.83&&high<-.54,"Varkos stays slightly above deck while moving and casting");
-    const fly={gait:1,trailX:1,trailY:0};
-    const idle=move({},.5,0).pose.slice();
-    const {pose,glide,hover}=move(fly,.5,0);
-    const flight=pose.slice();
-    assert.ok(glide&&hover>.2);
-    assert.deepEqual(move({...fly,stride:Math.PI},.5,0).pose,flight,"no ground step cycle");
-    assert.equal(move({fallen:true},.5,0).hover,0);
-    const joint=(p,name,d)=>{
-      const i=Object.keys(anchors).indexOf(name)*16+d,[x,y,z]=anchors[name];
-      return p[i]*x+p[i+4]*y+p[i+8]*z+p[i+12];
-    };
-    assert.ok(joint(flight,"Head",1)<joint(idle,"Head",1)-.10,"leans into flight");
-    for(const p of [idle,flight])for(const side of ["Left","Right"]){
-      assert.ok(joint(p,side+"Hand",2)<joint(p,side+"ForeArm",2)-.15,"wrists hang below elbows");
-      const hand=Object.keys(anchors).indexOf(side+"Hand")*16;
-      assert.ok(p[hand+2]*(side==="Left"?1:-1)<-.78,"claws point down at rest");
-    }
-  }else if(key==="samurai"){
-    assert.ok(low>-.99&&high<-.87,key+" foot plane during stride");
-  }
   console.log(key,"OK");
 }

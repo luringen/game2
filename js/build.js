@@ -6,7 +6,7 @@ export function shiftLocked(f){
   return f.hero?.learning&&f.level<combat.shiftLevel;
 }
 const {control:cc,farm}=combat;
-const ultHits={siren:3,drake:6,shadowgem:4};
+const ultHits={siren:3,shadowgem:4};
 const controls={
   jarl:{q:["lift & stun",cc.gale],e:["stun",cc.thunder]},
   rift:{q:["lift",cc.slam],e:["stun",cc.jump]},

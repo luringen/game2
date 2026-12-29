@@ -26,7 +26,7 @@ globalThis.WebSocket=class {
 const seen=[];
 await authenticate("Captain","",false,true);
 const game={beginOnline(msg,net){this.net=net},onNet(msg){seen.push(msg)}};
-const net=await connectGame(game,{look:"magma",special:"hand"});
+const net=await connectGame(game,{look:"amora",special:"hand"});
 assert.equal(socket.binaryType,"arraybuffer");
 const z=createDeflate({level:2});
 const chunks=[];

@@ -30,7 +30,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.volcanic||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
