@@ -71,7 +71,7 @@ const heroFiles=Object.entries(heroClips).flatMap(([hero,names])=>
     const key=hero+"-"+name;
     return Array.from({length:takeCounts[key]??1},(_,i)=>{
       const suffix=i?"-"+(i+1):"";
-      const version=key==="siren-tide-lance"?5:4;
+      const version=key==="siren-tide-lance"?6:4;
       return [key+suffix,hero+"/"+name+suffix+".wav?v="+version];
     });
   })
