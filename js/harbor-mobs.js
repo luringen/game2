@@ -110,7 +110,7 @@ export function prepareCrew(c,g,units,visible){
     if(f.fell==null)continue;
     const age=Math.max(0,g.time-Math.max(f.fell,f.holdUntil??0))/effects.death;
     if(age>=1||g.calm){actors.delete(id);continue}
-    c.save();c.translate(f.x,f.y);
+    c.save();c.translate(f.x,f.y-(g.model?.height(f.x,f.y)??0));
     c.globalAlpha*=Math.min(1,(1-age)*2);
     if(f.tile){
       c.save();c.globalAlpha*=.5*(1-age);

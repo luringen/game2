@@ -6,6 +6,7 @@ import {mappedLabel} from "./controls.js";
 
 const el=id=>document.getElementById(id);
 const symbols={
+  crosshair:"M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5",
   trophy:"M6 3H18V8C18 17 6 17 6 8ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V19L7 21H17L12 19",
   anchor:"M14.4 4.5a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 1 1 4.8 0M12 7V22M5 10H19M2 14Q3 19 12 22Q21 19 22 14L18 17M2 14L6 17",
   search:"M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0M14 14L21 21",
@@ -128,6 +129,7 @@ export function portMenu(game,social,options){
     root.querySelector(".captain-face").src=captainFace(options.selectedHero());
     root.classList.toggle("live",live);
     el("switch-hero").hidden=!live;
+    el("model-map").hidden=live;
     enter.textContent=live?"Resume lobby":"Enter lobby";
     const heading=root.querySelector("h1");
     heading.title=heading.textContent=name;
@@ -154,6 +156,7 @@ export function portMenu(game,social,options){
   root.onpointerdown=e=>e.stopPropagation();
   key.onclick=()=>show(true);
   enter.onclick=()=>{hide();if(!live)options.pick()};
+  el("model-map").onclick=()=>{hide();options.pick(true)};
   el("switch-hero").onclick=()=>{hide();el("outfit").click()};
   el("career").onclick=()=>options.records();
   el("show-crew").onclick=el("manage-mates").onclick=()=>social.show();

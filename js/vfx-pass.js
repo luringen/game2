@@ -140,8 +140,11 @@ export async function effectPass(images,createEmitter){
         const left=fx.frame?frame.x:r||tile.x,top=fx.frame?frame.y:r||tile.y;
         const width=fx.frame?frame.width:r?2*r:tile.width,height=fx.frame?frame.height:r?2*r:tile.height;
         ctx.drawImage(canvas,x,y,w,h,-left,-top,width,height);
-        ctx.globalCompositeOperation="lighter";
-        ctx.drawImage(canvas,x,y+h,w,h,-left,-top,width,height);
+        // Projected terrain carries emission separately. Alpha in this half
+        // is the edge mask, not the opacity of the spell.
+        const glow=ctx.terrainLight?.()??ctx;
+        glow.globalCompositeOperation="lighter";
+        glow.drawImage(canvas,x,y+h,w,h,-left,-top,width,height);
         ctx.restore();
       }
     }

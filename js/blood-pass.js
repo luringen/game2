@@ -14,6 +14,7 @@ layout(location=4) in vec3 light;
 uniform vec4 view;
 uniform vec4 scene; // clock, rise, depth divisor, floor bias
 uniform bool pit;
+uniform bool modelMap;
 out vec2 uv;
 flat out vec4 tint;
 flat out vec3 reflection;
@@ -50,6 +51,10 @@ void main(){
   vec2 screen=p-vec2(0.,scene.y*h)+(mark?vec2(0.):offset);
   float depth=pit?.046-(p.y/1600.-1.)*.16-(h+scene.w)/1600.:
     -((p.y+z*scene.y-view.y)*scene.y+z+h+scene.w)/scene.z;
+  if(modelMap){
+    screen.y-=z;
+    depth=-(p.y+z+h+scene.w)/12000.;
+  }
   gl_Position=vec4((screen-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),depth,1.);
   uv=q;
   reflection=light;
@@ -107,7 +112,7 @@ export async function makeBloodPass(gl,main){
   const [program]=await Promise.all([linkAsync(gl,vertex,fragment),image.decode()]);
   const vao=gl.createVertexArray(),buffer=gl.createBuffer(),data=new Float32Array(stride*capacity);
   const loc=k=>gl.getUniformLocation(program,k);
-  const view=loc("view"),scene=loc("scene"),pit=loc("pit");
+  const view=loc("view"),scene=loc("scene"),pit=loc("pit"),model=loc("modelMap");
   const old=gl.getParameter(gl.ARRAY_BUFFER_BINDING),array=gl.getParameter(gl.VERTEX_ARRAY_BINDING);
   const active=gl.getParameter(gl.ACTIVE_TEXTURE),previous=gl.getParameter(gl.CURRENT_PROGRAM);
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -143,7 +148,8 @@ export async function makeBloodPass(gl,main){
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,n*stride);
     gl.uniform4f(view,f.x,f.y,f.w,f.h);
-    gl.uniform4f(scene,f.time,f.pit?.43:RISE,Math.max(5000*f.unit,f.h+1500*f.unit),f.bias);
+    gl.uniform1i(model,!!f.model);
+    gl.uniform4f(scene,f.time,f.model?1:f.pit?.43:RISE,Math.max(5000*f.unit,f.h+1500*f.unit),f.bias);
     gl.uniform1i(pit,!!f.pit);
     gl.depthMask(false);gl.enable(gl.BLEND);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);
@@ -186,7 +192,7 @@ export async function makeBloodPass(gl,main){
       const p=b.drops.items[i];
       if(!p.front)continue;
       const t=(f.time-p.born)/(p.end-p.born);
-      const x=p.x+p.dx*t,y=p.y+p.dy*t-(f.pit?.43:RISE)*(1-t)*(p.z+p.arc*t);
+      const x=p.x+p.dx*t,y=p.y+p.dy*t-(f.model?p.floor:0)-(f.model?1:f.pit?.43:RISE)*(1-t)*(p.z+p.arc*t);
       if(!b.visible(x,y,40))continue;
       const r=p.r*(p.aspect*(p.tile===-2?2.5:1.55)+1)+2;
       x0=Math.min(x0,(x-r-f.x)*W/f.w);x1=Math.max(x1,(x+r-f.x)*W/f.w);

@@ -147,7 +147,10 @@ export function captainHud(c,h,w,height,art){
   const xpHeight=h.xpLabel?26:0;
   c.save();
   c.translate(0,xpHeight);
-  if(mine&&h.port.carriedBank){
+  if(mine&&h.layout[7].model){
+    ribbon(c,82,70,260,32);
+    text(c,"MODEL MAP     /     Z "+Math.round(mine.z??0),211,87,14,ivory);
+  }else if(mine&&h.port.carriedBank){
     const bag=bagDisplay(f,h.time),loss=f.goldLoss&&h.time-f.goldLoss.at<1.6;
     ribbon(c,82,70,332,78);
     purse(c,139,96);
@@ -246,6 +249,14 @@ function loadingArt(job,key,image,x,y,w,h){
 }
 export function muster(c,h,w,height,portrait){
   const job=h.loading;
+  if(job.model){
+    c.save();c.fillStyle="#181818";c.fillRect(0,0,w,height);
+    c.translate(w/2,height/2);
+    text(c,"M O D E L    M A P",0,-36,25,"#eee");
+    c.fillStyle="#333";c.fillRect(-150,0,300,4);c.fillStyle="#ddd";
+    c.fillRect(-150,0,300*job.progress,4);
+    text(c,job.stage,0,34,15,"#ccc");c.restore();return;
+  }
   c.save();c.fillStyle="#001418";c.fillRect(0,0,w,height);
   c.translate(w/2,height/2);
   const scale=Math.min(w/1600,height/900);c.scale(scale,scale);

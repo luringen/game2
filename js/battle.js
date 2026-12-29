@@ -781,10 +781,21 @@ export function battleArt(c,g,view,plates=null){
       unit(c,u,t,g,plates);
     }
   }
-  if(g.port)prepareCrew(c,g,b.units,visiblePirates);
   // Sort just the visible pirates by their feet, never the network snapshot.
   visiblePirates.sort((a,b)=>a[3]-b[3]);
-  for(const u of visiblePirates)inhabitant(c,u,t,g);
+  if(g.model){
+    g.model.drawMonsters=base=>{
+      prepareCrew(base,g,b.units,visiblePirates);
+      for(const u of visiblePirates){
+        const f=g.harborActors.get(u[0]);
+        base.save();base.translate(0,-g.model.height(f.x,f.y));
+        inhabitant(base,u,t,g);base.restore();
+      }
+    };
+  }else{
+    if(g.port)prepareCrew(c,g,b.units,visiblePirates);
+    for(const u of visiblePirates)inhabitant(c,u,t,g);
+  }
   const veil=drawVeil(c,g,view);
   for(const s of b.shots)if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&!stormMage(s[2])&&!isMatter(s))shot(c,s,g,t);
   drawMatter(c,g);

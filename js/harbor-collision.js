@@ -4,7 +4,7 @@ import {trial} from "./trial-layout.js";
 // The server supplies world-space contours, including rotated prop footings.
 const cell=v=>Math.floor(v/216);
 const key=(x,y)=>x*65536+y;
-function inside(x,y,ring){
+export function inside(x,y,ring){
   let odd=false,[a,b]=ring.at(-1);
   for(const [u,v] of ring){
     if((b>y)!==(v>y)&&x<a+(y-b)*(u-a)/(v-b))odd=!odd;

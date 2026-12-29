@@ -5,6 +5,7 @@ from math import atan2, hypot, dist, sin, cos
 from random import uniform, shuffle, random
 import heroes
 import maelstrom
+import model_terrain
 from types import SimpleNamespace
 import json
 from pathlib import Path
@@ -375,7 +376,15 @@ def challenge(chart):
 
 REACH_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"])))
 HERO_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"],hero=True)))
-ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":HERO_CHART}
+def model_chart(values):
+    span=tuple(max(axis)-min(axis) for axis in zip(*HERO_CHART.rim))
+    chart=model_terrain.build(HERO_CHART.size,span,values,heroes.CAMPAIGN["packRespawn"])
+    chart.area=prepare(chart.rim)
+    chart.zones=portal_zones(chart.runes)
+    return chart
+
+
+ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":HERO_CHART,"model":model_chart({})}
 
 
 def layout(standalone=False,chart=PACIFIC):
@@ -383,6 +392,15 @@ def layout(standalone=False,chart=PACIFIC):
         # Preserve stage index 1 without sending island meshes and navigation.
         return [[],[],TRIAL["width"],TRIAL_SPAWNS,(cx,cy),TRIAL["height"],[],
                 dict(collision=[None,trial_nav.data],rules=dict(muster=MUSTER,respawn=RESPAWN))]
+    if chart.name=="model":
+        # The greybox has a single stage and no ship, trial or scenery data.
+        return [[chart.rim],[],chart.size,chart.ports,chart.center,chart.size,[],
+                dict(scale=SCALE,island="model",model=chart.model,camps=chart.camps,
+                     bases=chart.bases,routes=[],runes=chart.runes,cover=[],cliffs=[],arenaCover=[],
+                     collision=[chart.nav.data],gates=[],portalZones=chart.zones,links=LINKS,
+                     portalReach=PORTAL_REACH,objective=chart.center,
+                     rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,
+                                prize=PRIZE,respawn=RESPAWN))]
     return [[chart.rim],chart.walls,chart.size,chart.ports,chart.center,chart.size,[],
             dict(scale=SCALE,island=chart.name,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
@@ -398,7 +416,8 @@ def layout(standalone=False,chart=PACIFIC):
 class Harbor:
     def __init__(self,room,roster,now):
         self.room=room
-        self.carried=room["mode"] in ("maelstrom","hero")
+        self.model=room["mode"]=="model"
+        self.carried=self.model or room["mode"] in ("maelstrom","hero")
         self.standalone=room["mode"]=="trial"
         self.chart=ISLANDS.get(room["mode"],PACIFIC)
         self.paused=0
@@ -415,9 +434,9 @@ class Harbor:
         self.hunt_start=None
         self.hunt_serial=0
         self.taken=None
-        self.next_hunt=RULES["huntInterval"]
+        self.next_hunt=86400 if self.model else RULES["huntInterval"]
         self.winner=None
-        self.tried=False
+        self.tried=self.model
         self.revision=0
         self.nav=self.chart.nav
         self.ashore={}
@@ -435,7 +454,42 @@ class Harbor:
                      lobby_look=p["look"],respawn_at=0,bank_after=0)
 
     def layout(self):
-        return layout(self.standalone,self.chart)
+        data=layout(self.standalone,self.chart)
+        if self.model:data[7]["editable"]=self.room.get("edit_model",False)
+        return data
+
+    def change_model(self,values):
+        """Install one complete immutable survey for this room, including a new path cache."""
+        chart=model_chart(values)
+        factor=chart.size/self.chart.size
+        battle=self.room["battle"]
+        self.room["deck"]=chart.walls
+        self.chart,self.nav=chart,chart.nav
+        self.revision+=1
+        for p in self.players.values():
+            dest=p["x"]*factor,p["y"]*factor
+            if not self.walk(*dest):dest=self.spawn(p)
+            p.update(x=dest[0],y=dest[1],last_pos=dest,life=p.get("life",0)+1,travel=0,state_ack=0,
+                     path=[],think=0,rope=None,dive=None,pull=None,dash_end=0,hook_until=0)
+        timers={}
+        if bool(chart.camps)!=bool(battle.units):
+            battle.units=list(inhabitants(chart.camps))
+            battle.previous_targets.clear()
+            battle.shots.clear()
+        for u,base in zip(battle.units,inhabitants(chart.camps)):
+            if u["guard"] in self.pack_timers:timers[base["guard"]]=self.pack_timers[u["guard"]]
+            dest=u["x"]*factor,u["y"]*factor
+            if not self.walk(*dest):dest=base["home"]
+            u.update(x=dest[0],y=dest[1],camp=base["camp"],guard=base["guard"],home=base["home"],
+                     path=[],destination=None)
+        self.pack_timers=timers
+        if factor!=1:
+            for _,_,drop in self.loot.values():
+                drop[1]*=factor
+                drop[2]*=factor
+            battle.shots.clear()
+            battle.zones.clear()
+            battle.previous_targets.clear()
 
     @property
     def players(self):
@@ -488,6 +542,11 @@ class Harbor:
         return (self.frozen_at if self.frozen_at is not None else real)-self.paused
 
     def preparation(self,now):
+        if self.model:
+            self.start=self.room["started"]=now
+            self.revision+=1
+            self.set_phase("islands",now,86400)
+            return
         if self.standalone:
             self.start=self.room["started"]=now
             self.transfer("muster",now)
@@ -528,7 +587,7 @@ class Harbor:
         p["gems"]+=gems
         if self.carried:
             p["objective"]=p["wallet"]
-            if p["wallet"]>=GOAL and self.winner is None:
+            if not self.model and p["wallet"]>=GOAL and self.winner is None:
                 # Lock the result immediately, let the last coins fly home.
                 self.winner=p["id"]
                 self.set_phase("victory",now if self.boarded else now+self.paused,1.45)
@@ -970,7 +1029,7 @@ class Harbor:
             now=self.clock(real)
             for n,(_,expires,_) in list(self.loot.items()):
                 if now>=expires:del self.loot[n]
-            self.treasure(now)
+            if not self.model:self.treasure(now)
         if self.phase in ("islands","battle"):
             now=self.clock(real)
             for p in self.players.values():
@@ -1032,7 +1091,9 @@ class Harbor:
                     camps=[[x,y] for (x,y),end in self.pack_timers.items()
                            if self.phase=="islands" and end>now],
                     drops=[[*v,round(now+LOOT_LIFETIME-end,3)] for deck,end,v in self.loot.values() if not self.boarded and end>now],
-                    ships=[dict(id=pid,port=p["port"],gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
+                    ships=[dict(id=pid,port=p["port"],
+                                **({"z":round(self.nav.height(p["x"],p["y"]),2)} if self.model else {}),
+                                gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
                                 banking=pid in self.banking,bankWait=round(max(0,p.get("bank_after",0)-now),2),
                                 progress=round((now-self.hunt[pid])/RULES["huntHold"],3) if hunting and pid in self.hunt else 0,
                                 alive=p["alive"],bot=p.get("bot",False),portalLife=p.get("portal_life"))

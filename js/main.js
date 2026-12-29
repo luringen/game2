@@ -257,6 +257,11 @@ window.addEventListener("keydown", (event) => {
     settings("general");
     return;
   }
+  if(game.model&&!game.chatOpen&&event.code==="F6"){
+    event.preventDefault();
+    if(!event.repeat)game.model.toggle();
+    return;
+  }
   if(social.key(event))return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat && event.target!==recapButton) {
@@ -351,6 +356,7 @@ async function enterDeck(){
     const [ready]=await Promise.all([game.prepareWorld(),saloon,showcase.prepareCrew()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
     await connectGame(game,{special:"hand",look:selected.key});
+    if(directModel)game.net.send({t:"mode",mode:"model",direct:true});
     setStatus("");
     enterMatch();
   } catch(err){
@@ -478,8 +484,10 @@ async function signIn(event){
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
 }
-function showPicker(){
-  document.querySelector("#play").textContent="Enter lobby";
+let directModel=false;
+function showPicker(model=false){
+  directModel=model===true;
+  document.querySelector("#play").textContent=directModel?"Model Map":"Enter lobby";
   picker.hidden=false;
   selectLook(selected);
   backName.setAttribute("aria-label","Back to main menu");
@@ -560,7 +568,7 @@ game.chooseMode=map=>{
   modeCards.forEach(b=>b.onclick=()=>{
     sfx.fighterSelect();
     if(b.dataset.mode==="trial")game.prepareTrial?.().catch(error=>console.warn("Trial preload",error));
-    if(isChallenge(b.dataset.mode)){loadIslandMap(b.dataset.mode);loadScenery();game.prepareForest?.()}
+    if(b.dataset.mode!=="model"&&isChallenge(b.dataset.mode)){loadIslandMap(b.dataset.mode);loadScenery();game.prepareForest?.()}
     game.net.send({t:"mode",map,mode:b.dataset.mode});
     modes.close();
   });

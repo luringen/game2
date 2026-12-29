@@ -1,0 +1,280 @@
+import {ModelRenderer} from "./model-mesh.js";
+import {loadTidebound} from "./tidebound.js";
+import {inside} from "./harbor-collision.js";
+
+function path(points,shape=new Path2D()){
+  shape.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++)shape.lineTo(...points[i]);
+  shape.closePath();
+  return shape;
+}
+
+export function elevation(planes,x,y){
+  for(const [ring,a,b,c] of planes)if(inside(x,y,ring))return a*x+b*y+c;
+  return 0;
+}
+
+// Intersect the orthographic mouse ray with each candidate. The ramps inside
+// the octagon take precedence over the part of its floor they replace.
+export function unproject(planes,x,screenY){
+  for(const [poly,a,b,c] of planes){
+    const y=(screenY+a*x+c)/(1-b);
+    if(inside(x,y,poly)&&Math.abs(y-elevation(planes,x,y)-screenY)<.01)return y;
+  }
+  return screenY;
+}
+
+const names={upper:"Upper height",lower:"Lower drop",depth:"Arena depth",width:"Stair width",run:"Stair run",wall:"Wall height",scale:"Map scale"};
+const percent=new Set(["width","run","scale"]);
+function panel(g,scene){
+  const root=document.createElement("details");
+  root.id="terrain-tools";
+  root.innerHTML='<summary>Model Map <kbd>F6</kbd></summary><section><header>Terrain <output class="elevation"></output></header></section>';
+  const content=root.querySelector("section");
+  const sliders={},values={},status=root.querySelector("output");
+  const test=document.createElement("label");
+  test.innerHTML='<input type="checkbox" name="monsters">Test monsters';
+  let timer=0,dirty=false;
+  function refresh(cfg){
+    if(dirty)return;
+    test.firstChild.checked=cfg.monsters;
+    for(const [k,input] of Object.entries(sliders)){
+      input.value=cfg[k];values[k].value=cfg[k]+(percent.has(k)?"%":"");
+    }
+  }
+  function apply(){
+    dirty=false;
+    const values=Object.fromEntries(Object.entries(sliders).map(([k,input])=>[k,input.valueAsNumber]));
+    values.monsters=test.firstChild.checked;
+    g.net.send({t:"model_terrain",values});
+  }
+  const m=g.layout[7].model;
+  if(g.layout[7].editable){
+    for(const [key,label] of Object.entries(names)){
+      const [,min,max,step]=m.controls[key],line=document.createElement("label");
+      line.innerHTML=label+'<input type="range"><output></output>';
+      const input=sliders[key]=line.querySelector("input");
+      Object.assign(input,{min,max,step,name:key});
+      values[key]=line.querySelector("output");
+      input.oninput=()=>{
+        values[key].value=input.value+(percent.has(key)?"%":"");
+        if(!dirty){dirty=true;timer=setTimeout(apply,115)}
+      };
+      content.append(line);
+    }
+    refresh(m.settings);
+    const reset=document.createElement("button");
+    reset.textContent="Reset terrain";reset.type="button";
+    reset.onclick=()=>{
+      clearTimeout(timer);dirty=false;
+      refresh(Object.fromEntries(Object.entries(m.controls).map(([k,[v]])=>[k,v])));
+      timer=setTimeout(apply,120);
+    };
+    test.firstChild.onchange=()=>{
+      clearTimeout(timer);dirty=true;
+      timer=setTimeout(apply,100);
+    };
+    content.append(reset,test);
+  }
+  for(const [key,label] of [["collisions","Collision surfaces"],["heights","Height levels"],["walk","Navigable areas"],["overview","Full model"]]){
+    const line=document.createElement("label");
+    line.innerHTML='<input type="checkbox" name="'+key+'">'+label;
+    line.firstChild.onchange=e=>{scene[key]=e.target.checked;scene.chart=null};
+    content.append(line);
+  }
+  root.addEventListener("toggle",()=>{if(!root.open)g.canvas.focus({preventScroll:true})});
+  for(const type of ["pointerdown","click","mousedown","wheel"])root.addEventListener(type,e=>e.stopPropagation());
+  root.addEventListener("keydown",e=>{
+    if(e.code==="Escape"){root.open=false;g.canvas.focus();e.stopPropagation()}
+    if(e.code.startsWith("Arrow"))e.stopPropagation();
+  });
+  document.body.append(root);
+  return {root,status,refresh,dispose(){clearTimeout(timer);root.remove()}};
+}
+
+export class ModelMap {
+  constructor(game){
+    this.g=game;this.renderer=new ModelRenderer();
+    this.panel=panel(game,this);
+    this.fx=document.createElement("canvas").getContext("2d");
+    this.fx.terrainLight=()=>{
+      const f=this.fx,l=this.light??=document.createElement("canvas").getContext("2d");
+      if(!this.lit){
+        if(f.canvas.width!==l.canvas.width||f.canvas.height!==l.canvas.height){
+          l.canvas.width=f.canvas.width;l.canvas.height=f.canvas.height;
+        }else{
+          l.resetTransform();l.clearRect(0,0,l.canvas.width,l.canvas.height);
+        }
+        this.lit=true;
+      }
+      l.setTransform(f.getTransform());l.globalAlpha=f.globalAlpha;
+      return l;
+    };
+  }
+  install(layout){
+    this.layout=layout;
+    const world=layout[7];
+    this.planes=world.model.planes;
+    if(world.model.settings.monsters)loadTidebound();
+    this.footprints=null;
+    this.panel.refresh(world.model.settings);
+    this.renderer.upload(layout);
+    this.chart=null;this.camZ=null;this.grid=null;
+    this.regions=this.planes.map(([points,a,b,c])=>{
+      const projected=points.map(([x,y])=>[x,y-a*x-b*y-c]);
+      const xx=points.map(p=>p[0]),yy=[...points,...projected].map(p=>p[1]);
+      return {points,projected,a,b,c,clip:path(projected),
+        l:Math.min(...xx),r:Math.max(...xx),t:Math.min(...yy),d:Math.max(...yy)};
+    });
+    const pit=this.regions.at(-1);
+    for(const r of this.regions)if(r.a)path(r.points.map(([x,y])=>[x,y-pit.c]),pit.clip);
+    this.pad=Math.ceil(Math.max(...this.regions.map(r=>r.a||r.b?0:Math.abs(r.c))))+4;
+  }
+  dispose(){
+    this.panel.dispose();this.renderer.dispose();
+    this.fx.canvas.width=this.fx.canvas.height=1;
+    if(this.light)this.light.canvas.width=this.light.canvas.height=1;
+  }
+  toggle(){
+    this.panel.root.open=!this.panel.root.open;
+    this.g.canvas.focus({preventScroll:true});
+  }
+  height(x,y){return elevation(this.planes,x,y)}
+  aim(x,y){return unproject(this.planes,x,y)}
+  follow(view){
+    const p=this.g.player,t=this.g.time,z=this.height(p.x,p.y);
+    // Time-based, even if input asks for the view repeatedly within one tick.
+    if(this.camZ==null||this.life!==p.life)this.camZ=z;
+    else this.camZ+=(z-this.camZ)*(1-Math.exp(-Math.max(0,t-this.camTime)*18));
+    this.life=p.life;this.camTime=t;
+    return {...view,camY:view.camY-this.camZ};
+  }
+  terrain(c,x,y,right,bottom){
+    const w=right-x,h=bottom-y;
+    this.frame={x,y,w,h};
+    const panel=this.panel;
+    panel.root.hidden=!!this.g.loading||this.g.victory||this.g.menuOpen;
+    if(panel.root.open){
+      const p=this.g.player;
+      panel.status.value="Z "+Math.round(this.height(p.x,p.y));
+    }
+    this.drawMonsters=null;
+    this.visible=this.regions.filter(r=>r.l<right&&r.r>x&&r.t<bottom&&r.d>y);
+    const dpr=this.g.detail>0?1:.8;
+    const layer=this.renderer.render(Math.round(c.canvas.width*dpr),Math.round(c.canvas.height*dpr),x,y,w,h);
+    const {impacts,gl}=this.renderer,b=this.g.blood;
+    if(impacts&&b?.level&&(b.marks.n||b.drops.n)){
+      // The game's existing impact pass uses this mesh's depth buffer.
+      gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      impacts.ground(b,this.g,{x,y,w,h,model:true,bias:3,floor:(u,v)=>this.height(u,v)});
+      this.renderer.last=null;
+    }
+    c.drawImage(layer,x,y,w,h);
+  }
+  // Existing effects are issued in XY. Project the transparent effect pass
+  // piecewise onto each visible plane. Rigs are drawn separately, unwarped.
+  start(c){
+    if(!this.visible.length)return c;
+    this.base=c;this.lit=false;
+    const f=this.fx,mat=c.getTransform(),pad=Math.ceil(this.pad*mat.d);
+    const w=c.canvas.width,h=c.canvas.height+2*pad;
+    if(f.canvas.width!==w||f.canvas.height!==h){f.canvas.width=w;f.canvas.height=h}
+    f.resetTransform();f.clearRect(0,0,w,h);
+    f.setTransform(mat.a,0,0,mat.d,mat.e,mat.f+pad);
+    this.padding=pad/mat.d;
+    return f;
+  }
+  finish(f){
+    if(f!==this.fx)return f;
+    const c=this.base,{x,y,w,h}=this.frame;
+    const draw=()=>{
+      c.drawImage(f.canvas,x,y-this.padding,w,h+2*this.padding);
+      if(this.lit){
+        c.globalCompositeOperation="lighter";
+        c.drawImage(this.light.canvas,x,y-this.padding,w,h+2*this.padding);
+        c.globalCompositeOperation="source-over";
+      }
+    };
+    c.save();
+    // Subtract source surfaces and projected surfaces independently. Do
+    // not project a ground marker twice where a terrace overlaps itself.
+    for(const r of this.visible){
+      if(r.a)continue;
+      for(const points of [r.points,r.projected]){
+        const cut=path(points);cut.rect(x-1,y-1,w+2,h+2);c.clip(cut,"evenodd");
+      }
+    }
+    draw();c.restore();
+    for(const r of this.visible){
+      c.save();c.clip(r.clip,"evenodd");c.transform(1,-r.a,0,1-r.b,0,-r.c);
+      draw();c.restore();
+    }
+    return c;
+  }
+  front(ctx){
+    const blood=this.g.blood;
+    if(blood?.frame&&this.renderer.impacts){
+      this.renderer.gl.clearColor(0,0,0,0);
+      this.renderer.impacts.front(blood,ctx);
+    }
+  }
+  debug(c){
+    if(!(this.heights||this.walk||this.collisions))return;
+    c.save();
+    if(this.walk){
+      if(!this.grid){
+        const dots=this.grid=new Path2D(),size=this.layout[2],nav=this.g.portCollision[0];
+        for(let x=0;x<size;x+=42)for(let y=0;y<size;y+=42){
+          if(nav.walk(x,y))dots.rect(x-7,y-this.height(x,y)-7,14,14);
+        }
+      }
+      c.fillStyle="#1267519c";c.fill(this.grid);
+    }
+    if(this.heights){
+      for(const r of this.regions){
+        c.fillStyle=r.a||r.b?"#d0953188":r.c>0?"#1a8b7b77":"#3f488177";
+        c.fill(r.clip,"evenodd");
+        if(r.a||r.b)continue;
+        c.fillStyle="#171b20";c.font="bold 44px sans-serif";c.textAlign="center";
+        c.fillText("Z "+Math.round(r.c),(r.l+r.r)/2,(r.t+r.d-r.c)/2);
+      }
+    }
+    if(this.collisions){
+      const data=this.g.portCollision[0].data;
+      c.strokeStyle="#b91b43";c.lineWidth=5;c.fillStyle="#9f113358";
+      this.footprints??=data.solids.map((solid,i)=>{
+        const z=this.layout[7].model.floors[i];
+        return path(Array.from({length:(solid.length-1)/2},(_,j)=>
+          [solid[j*2+1],solid[j*2+2]-(Array.isArray(z)?z[j]:z)]));
+      });
+      for(const p of this.footprints){c.fill(p);c.stroke(p)}
+      c.stroke(path(data.boundary.map(([x,y])=>{
+        const r=this.regions.find(r=>r.points.some(([u,v])=>Math.abs(u-x)+Math.abs(v-y)<.02));
+        return [x,y-(r?r.a*x+r.b*y+r.c:0)];
+      })));
+    }
+    c.restore();
+  }
+  overviewImage(){
+    if(!this.chart){
+      const canvas=this.chart=document.createElement("canvas");
+      canvas.width=1536;canvas.height=1510;
+      const c=canvas.getContext("2d"),size=this.layout[2];
+      const ratio=this.layout[7].model.settings.scale/100;
+      const {upper,lower,run}=this.layout[7].model.settings;
+      const frameWidth=ratio*(5780+Math.max(0,upper-240,lower-240+(run-100)*2.65)*2);
+      const h=frameWidth*canvas.height/canvas.width/.91,y=(size-h)/2;
+      const x=(size-frameWidth)/2;
+      c.drawImage(this.renderer.render(canvas.width,canvas.height,x,y,frameWidth,h),0,0);
+      c.scale(canvas.width/frameWidth,canvas.height/h);c.translate(-x,-y);
+      this.debug(c);
+    }
+    return this.chart;
+  }
+  showOverview(c){
+    const img=this.overviewImage(),g=this.g;
+    const h=Math.min(g.cssH,g.cssW*img.height/img.width),w=h*img.width/img.height;
+    c.save();c.fillStyle="#191919";c.fillRect(0,0,g.cssW,g.cssH);
+    c.drawImage(img,(g.cssW-w)/2,(g.cssH-h)/2,w,h);c.restore();
+  }
+}

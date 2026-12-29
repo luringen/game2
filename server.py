@@ -198,7 +198,7 @@ def wall_boxes(width=WORLD_W):
 
 
 PORT_MODES = (*harbor.ISLANDS,"trial")
-MODES = ("harbor","hero","trial","deck")
+MODES = ("harbor","hero","trial","deck","model")
 # Combat rules are also exercised by the archived arena simulations.
 HERO_MODES = (*PORT_MODES,"deck","dm","dm2","pit")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
@@ -225,6 +225,7 @@ def arena_x(room):
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
+    if room["mode"]=="model" and room.get("portgame"):return room["portgame"].chart.size
     if room["mode"] in harbor.ISLANDS:return harbor.ISLANDS[room["mode"]].size
     if room["mode"]=="trial":return harbor.TRIAL["width"]
     if room["mode"]=="pit":return PIT["width"]
@@ -348,6 +349,7 @@ DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             *DM_TIMBER,*DM_HOOK_WALLS,*DM_BASTIONS,*platform_walls())
 
 def arena_height(room):
+    if room["mode"]=="model":return arena_width(room)
     if room["mode"]=="trial":return harbor.TRIAL["height"]
     if room["mode"]=="pit":return PIT["height"]
     if room["mode"]=="deck":return SHIP_BOTTOM-SHIP_TOP
@@ -1460,7 +1462,7 @@ async def on_state(room, player, msg):
         else:
             player.pop("seat",None)
     else:
-        left, right = horizontal_limits(room["mode"])
+        left, right = (0,arena_width(room)) if room["mode"]=="model" else horizontal_limits(room["mode"])
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
         top,bottom=(SHIP_TOP,SHIP_BOTTOM) if room["mode"]=="deck" else (WALL,arena_height(room)-WALL)
@@ -2634,7 +2636,8 @@ def _setup_match(room,mode,now):
         refresh_deck(room)
     room["bot_shots"] = []
     room.update(overtime=False,control="",invite=0,ready=set(),pending=set(),phase="ready",deadline=now+READY,bombs=[],monster="",eaten=0,standings=None)
-    fill_bots(room, now)
+    if mode=="model":room["bot_limit"]=0
+    else:fill_bots(room, now)
     room["started"] = now+READY
     room["ult"] = ""
     room["ult_until"] = 0.0
@@ -2670,6 +2673,7 @@ def _setup_match(room,mode,now):
         p["surf_until"] = 0.0
         p["surf_used"] = False
     if mode in PORT_MODES:
+        room["edit_model"]=mode=="model" and LOCAL_ONLY
         room["portgame"]=harbor.Harbor(room,LOOKS,now)
         room.update(phase="play",started=now,deadline=now+harbor.GATE_TIME)
         if any(p.get("session") for p in players):
@@ -2681,6 +2685,9 @@ def _setup_match(room,mode,now):
     else:
         for p in players:p["harbor"]=False
     room["battle"]=heroes.Arena(sys.modules[__name__],room)
+    if mode=="model":
+        # All five actions are available even during a solo terrain survey.
+        for p in players:heroes.award(room,p,heroes.thresholds(p)[4])
     if mode=="trial":room["portgame"].equip_trial()
     for pack in room["packs"]:pack["ready"]=False
     if mode=="monster":
@@ -2954,7 +2961,21 @@ async def on_mode(room, player, msg):
     if room.get("phase") != "hub" or room.get("place") == "arena":
         return
     mode = str(msg.get("mode") or "")
-    if mode not in MODES or room.get("starting") or room.get("invite"):
+    if mode not in MODES or room.get("starting"):
+        return
+    if mode=="model" and msg.get("direct") is True:
+        # Open a private survey without inviting or moving anyone else in the hub.
+        code=secrets.token_hex(6)
+        arena=rooms[code]=fresh_room()
+        arena["return_to"]=player["session"]["room"]
+        if room.get("battle"):room["battle"].clear_attacks(player)
+        if room.get("ready"):room["ready"].discard(player["id"])
+        arena["players"][player["id"]]=room["players"].pop(player["id"])
+        player["session"]["room"]=code
+        broadcast(room,snap_of(room))
+        begin_match(arena,mode,time.monotonic())
+        return
+    if room.get("invite"):
         return
     map_id = msg.get("map", "riviera")
     if not isinstance(map_id, str) or map_id not in MAP_BUTTONS:
@@ -3595,7 +3616,7 @@ def console_message(room, player, msg):
         return
     if name in ("demon","chest"):
         port=room.get("portgame")
-        if not port or port.standalone or room["phase"]!="play" or port.phase not in ("gate","islands"):
+        if not port or port.model or port.standalone or room["phase"]!="play" or port.phase not in ("gate","islands"):
             enqueue(player,dict(t="console",text="Only available on the Campaign island."))
             return
         now=time.monotonic()
@@ -3870,6 +3891,17 @@ async def handle_message(session, writer, host, raw):
     now=time.monotonic()
     if room.get("portgame"):
         port=room["portgame"]
+        if kind=="model_terrain":
+            if (not LOCAL_ONLY or not port.model or port.phase!="islands"
+                    or not isinstance(msg.get("values"),dict)
+                    or now<getattr(port,"next_edit",0)):return
+            port.next_edit=now+.06
+            try:port.change_model(msg["values"])
+            except ValueError:return
+            snap=snap_of(room)
+            snap["match"]["layout"]=port.layout()
+            broadcast(room,snap)
+            return
         if kind=="harbor":
             if room["phase"]=="play":
                 port.interact(player,msg,port.clock(now))

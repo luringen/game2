@@ -41,7 +41,7 @@ export function portSync(g,p){
   riftSound(prev,p);
   if(p?.carriedBank||prev?.carriedBank)reachSync(g,prev,p,sfx);
   if(!!prev!==!!p){
-    if(p&&!p.standalone&&typeof createImageBitmap==="function")preloadSatchel();
+    if(p&&!p.standalone&&!g.layout?.[7]?.model&&typeof createImageBitmap==="function")preloadSatchel();
     g.campaignText=null;
     g.harborActors?.clear();
     for(const f of g.fighters){
@@ -51,12 +51,12 @@ export function portSync(g,p){
       f.trialHidden=false;f.trialDepth=f.trialLift=0;
     }
   }
-  if(!p){g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
+  if(!p){g.model?.dispose();g.model=null;g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
   p.received=performance.now();
   if(p.phase!==prev?.phase){
     g.input.clear();
     g.harborHint=null;
-    if((!prev||p.stage)&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
+    if(!g.layout?.[7]?.model&&(!prev||p.stage)&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
     if(g.portBlocks){
       g.blocks=g.baseBlocks=g.portBlocks[p.stage];
       g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;
@@ -74,6 +74,11 @@ function nearPortal(world,f){
 export function harborKey(g,key){
   const p=g.port;
   if(!p)return false;
+  if(key==="F8"&&g.model){
+    g.model.collisions=!g.model.collisions;g.model.chart=null;
+    g.model.panel.root.querySelector('[name="collisions"]').checked=g.model.collisions;
+    return true;
+  }
   if(key==="F8"){
     g.collisionOverlay=g.collisionOverlay?null:drawCollisions;
     return true;

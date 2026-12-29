@@ -1,3 +1,4 @@
+import {ModelMap} from "./model-map.js";
 import {trial} from "./trial-layout.js";
 import {mappedLabel} from "./controls.js";
 import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
@@ -6,7 +7,9 @@ import {loadScenery} from "./harbor-sprites.js";
 import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
-  if(!g.loading&&!g.port.standalone){
+  if(g.layout[7].model){
+    (g.model??=new ModelMap(g)).install(g.layout);
+  }else if(!g.loading&&!g.port.standalone){
     loadScenery();g.prepareForest?.(g.layout);
   }
   g.harborActors=new Map();
@@ -14,7 +17,7 @@ export function buildPort(g){
   g.portCollision=g.layout[7].collision.map(data=>data&&new CampaignField(data));
   const terrain=g.layout[7].collision[0],gates=g.layout[7].gates;
   g.islandCollision=g.portCollision[0];
-  g.gateCollision=terrain&&new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
+  g.gateCollision=g.layout[7].model?g.islandCollision:terrain&&new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
   g.portCollision[0]=g.port.phase==="gate"?g.gateCollision:g.islandCollision;
   g.collisionOverlay=showCollisions?drawCollisions:null;
   g.portBlocks=[walls,[]].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
@@ -75,6 +78,7 @@ export function campOverlay(c,layout,radius=20){
 }
 
 export function portArt(c,g,left,top,right,bottom){
+  if(g.model)return g.model.terrain(c,left,top,right,bottom);
   c.save();
   if(g.port.stage){
     if(g.trialScene)g.trialScene.render(g,c,left,top,right-left,bottom-top);
@@ -111,6 +115,15 @@ function chart(layout){
   c.fillStyle="#082739";c.fillRect(0,0,layout[2],layout[5]);
   c.lineWidth=7*S;c.lineJoin=c.lineCap="round";
   c.fillStyle="#304959";c.fill(polygon(floor[0]));
+  if(world.model){
+    c.fillStyle="#a5a5a5";c.fill(polygon(floor[0]));
+    for(const [poly,a,b,h] of [...world.model.planes].reverse()){
+      c.fillStyle=a||b?"#eee":h>0?"#ccc":"#777";c.fill(polygon(poly));
+    }
+    c.fillStyle="#252525";
+    for(const wall of footprints(world.collision[0]))c.fill(wall);
+    charts.set(layout,canvas);return canvas;
+  }
   c.strokeStyle="#a5cbce70";c.lineWidth=35*S;
   for(const path of world.routes){
     c.beginPath();for(const [x,y] of path)c.lineTo(x,y);c.stroke();
@@ -141,7 +154,7 @@ export function portHud(c,h,w,height){
     frame(c,-6,-6,span+12,high+12,span*.21);
     c.save();c.beginPath();c.roundRect(0,0,span,high,span*.19);c.clip();
   }
-  const preview=big&&!h.port.stage&&forestChart(h.layout);
+  const preview=big&&!world.model&&!h.port.stage&&forestChart(h.layout);
   c.drawImage(preview||chart(h.layout),0,0,span,high);
   const collisions=big&&h.collisionOverlay;
   const debugging=big&&!collisions&&showCamps&&!h.port.stage;
@@ -229,6 +242,8 @@ export function portHud(c,h,w,height){
     const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
       [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
+  }else if(big&&world.model){
+    caption(c,"Model Map    ·    F6  Terrain    ·    F  Portal",span/2,high+20,Math.min(15,span/32));
   }else if(big){
     const bonus=world.camps.find(camp=>camp.goldBonus)?.goldBonus;
     const hint=bonus?"◆  Crown camps  +"+bonus+"% gold":"Walk through portals";

@@ -8,7 +8,7 @@ import {preloadSatchel} from "./satchel-pass.js";
 // Get the loading screen on its way before the terrain fills the request queue.
 const maps=new Map();
 export function loadIslandMap(mode){
-  if(!isChallenge(mode))return;
+  if(mode==="model"||!isChallenge(mode))return;
   let chart=maps.get(mode);
   if(!chart || (chart.complete && !chart.naturalWidth)){
     chart=new Image();
@@ -44,6 +44,11 @@ export function syncLoading(g,msg){
   job.trial=!!msg.port?.standalone;
   const island=g.layout?.[7]?.island;
   job.challenge=isChallenge(island)?island:null;
+  if(island==="model"){
+    job.model=job.rift=job.satchel=job.terrain=job.scenery=true;
+    task("heroes",g.prepareRoster?.(g.fighters.map(f=>f.look.key)));
+    return;
+  }
   if(!job.trial)job.map=loadIslandMap(island)??artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
@@ -66,15 +71,16 @@ export function loadingFrame(g){
   const job=g.loading;
   if(job.sent)return job;
   const age=performance.now()-job.started;
-  const baked=job.trial?job.rift:job.terrain&&!g.forestPending(g.layout);
+  const baked=job.model||job.trial?job.rift:job.terrain&&!g.forestPending(g.layout);
   const ready=baked&&job.rift&&job.heroes&&(job.trial||job.satchel&&job.scenery);
   if(ready)job.frames++;
   job.progress=job.trial?(job.rift?.64:0)+(job.heroes?.3:0)+Math.min(3,job.frames)*.02:
-    (job.rift?.1:0)+(job.scenery?1:sceneryProgress())*.32+(job.heroes?.14:0)+
+    (job.rift?.1:0)+(job.scenery?1:job.model?0:sceneryProgress())*.32+(job.heroes?.14:0)+
     (job.satchel?.06:0)+(job.terrain?.08:0)+(baked?.24:0)+Math.min(3,job.frames)*.02;
   job.stage=job.trial?(!job.rift?"Preparing the arena":!job.heroes?"Preparing captains":"Warming up the arena"):
     !job.scenery?"Loading textures and creatures":!job.heroes||!job.satchel?
     "Preparing captains and equipment":!baked?"Building terrain and lighting":"Warming up the island";
+  if(job.model)job.stage=job.heroes?"Building terrain":"Preparing heroes";
   const progress=Math.min(99,Math.floor(job.progress*100));
   if(progress!==job.reported){
     job.reported=progress;
@@ -82,7 +88,7 @@ export function loadingFrame(g){
   }
   if(job.frames>=3&&age>=1850){
     job.sent=true;
-    job.fallback||=job.trial?!g.trialScene:!packed()||!g.forestCover;
+    if(!job.model)job.fallback||=job.trial?!g.trialScene:!packed()||!g.forestCover;
     job.stage=job.fallback?"Using fallback artwork":"Waiting for the crew";
     g.net.send({t:"assets_ready",token:job.token});
   }

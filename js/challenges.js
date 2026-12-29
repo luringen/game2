@@ -1,5 +1,6 @@
 export const challenges=Object.freeze({
-  hero:"Dreadwake 4v4 Hero Challenge"
+  hero:"Dreadwake 4v4 Hero Challenge",
+  model:"Model Map"
 });
 export const isChallenge=mode=>Object.hasOwn(challenges,mode);
 export const isVoyage=mode=>isChallenge(mode)||mode==="harbor"||mode==="trial";

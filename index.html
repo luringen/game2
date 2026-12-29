@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/crew.css?v=summit1" />
   <link rel="stylesheet" href="css/social.css?v=summit1" />
   <link rel="stylesheet" href="css/training.css" />
-  <link rel="stylesheet" href="css/modes.css?v=summit1" />
+  <link rel="stylesheet" href="css/modes.css?v=map1" />
   <link rel="stylesheet" href="css/match-report.css?v=summit1" />
   <link rel="stylesheet" href="css/records.css?v=summit1" />
   <link rel="stylesheet" href="css/preferences.css?v=summit1" />
@@ -43,6 +43,7 @@
     <div class="wordmark" role="img" aria-label="Dreadwake"></div>
     <nav>
       <button id="board-ship" class="launch" autofocus>Enter lobby</button>
+      <button id="model-map" data-icon="crosshair">Model Map</button>
       <button data-icon="helm" id="switch-hero" hidden>Change hero</button>
       <button data-icon="trophy" id="career">Career</button>
       <button data-icon="crew" id="show-crew">Friends</button>
@@ -257,6 +258,13 @@
         <span class="mode-name">Dreadwake 4v4<br>Hero Challenge</span>
         <span class="mode-play">Play</span>
       </button>
+      <button type="button" data-mode="model">
+        <svg viewBox="0 0 120 106" width="72%" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M7 56 60 29l53 27-53 28ZM7 56v9l53 27 53-27v-9M60 84v8M40 43 23 34V18l10-5 17 9v16M23 18l17 9 10-5M40 27v16M80 43l17-9V18l-10-5-17 9v16M97 18l-17 9-10-5M80 27v16M47 48h26l12 6v5l-12 6H47l-12-6v-5Z"/>
+        </svg>
+        <span class="mode-name">Model<br>Map</span>
+        <span class="mode-play">Play</span>
+      </button>
       <button type="button" data-mode="trial">
         <span class="mode-icon" aria-hidden="true"></span>
         <span class="mode-name">The Demon’s<br>Trial</span>
@@ -331,6 +339,6 @@
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=summit1"></script>
+  <script type="module" src="js/main.js?v=map1"></script>
 </body>
 </html>

@@ -421,6 +421,7 @@ export class Game {
     const focus=this.phaseName==="triumph"?this.fighters.find(f=>f.monster):
       (this.chase&&this.watching)||this.player;
     const cam=this.camera;
+    if(this.model&&this.player)return this.model.follow(cam?cameraView(this,cam,scale):{scale,camX:focus.x,camY:focus.y});
     if(cam)return cameraView(this,cam,scale);
     return {scale,camX:focus?.x??originX+spanW/2,camY:focus?.y??spanH/2};
   }
@@ -431,10 +432,9 @@ export class Game {
 
   screenToWorld(cssX, cssY) {
     const { scale, camX, camY } = this.view();
-    return {
-      x: (cssX - this.cssW / 2) / scale + camX,
-      y: (cssY - this.cssH / 2) / (scale*this.pitchScale) + camY,
-    };
+    const x=(cssX-this.cssW/2)/scale+camX;
+    const y=(cssY-this.cssH/2)/(scale*this.pitchScale)+camY;
+    return {x,y:this.model?this.model.aim(x,y):y};
   }
 
   resetPacks() {
@@ -3475,7 +3475,11 @@ export class Game {
     const place = msg.place || (this.phaseName === "hub" || this.phaseName === "result" ? "hub" : "arena");
     const mode = msg.mode || "dm";
     // Ready snapshots repeat the same immutable map. Keep its scenery cache.
-    if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
+    if(msg.layout?.[7]?.model&&this.model){
+      this.layout=msg.layout;
+      buildPort(this);
+      this.sentStates.length=0;this.camera=null;
+    }else if(msg.layout&&(!this.port||!this.layout))this.layout=msg.layout;
     portSync(this,msg.port);
     syncLoading(this,msg);
     this.setScene(place, mode, msg.map);
@@ -3618,7 +3622,7 @@ export class Game {
   }
 
   draw() {
-    const ctx = this.ctx;
+    let ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     if(this.phase==="play"&&this.phaseName==="highlight"&&this.clip&&this.room&&this.place==="arena"){
@@ -3659,8 +3663,9 @@ export class Game {
     const halfW = this.cssW / (2*view.scale);
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
-    prepareBattle(this,{...view,halfW,halfH});
-    this.blood?.begin(this,left,top,2*halfW,2*halfH);
+    const combatView={...view,halfW,halfH:halfH+(this.model?.pad??0)};
+    prepareBattle(this,combatView);
+    this.blood?.begin(this,left,top-(this.model?.pad??0),2*halfW,2*combatView.halfH);
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
     this.deckLamps=null;
@@ -3708,8 +3713,8 @@ export class Game {
       if(dm)for(const box of CARGO)drawCargo(ctx,box,this.cargo?.[box.cargo]??90,this.room.temple?.cargo,this.v2);
     }
 
-    if(!indoor)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
-    floorFX(ctx,this,drawCharacter);
+    if(!indoor&&!this.model)lightDeck(ctx,this,left,top,halfW*2,halfH*2);
+    if(!this.model)floorFX(ctx,this,drawCharacter);
     if(!deathmatch&&!indoor&&!this.port&&!this.room.temple)drawBeachLife(ctx, {
       grounded:this.grounded,detail:this.detail,left,right:left+2*halfW,top,bottom:top+2*halfH,
       sky:this.sky,
@@ -3745,19 +3750,24 @@ export class Game {
     }
     ctx.restore();
     ctx.save();ctx.translate(view.camX-halfW,view.camY-halfH);ctx.scale(1/view.scale,1/(view.scale*this.pitchScale));
-    atmosphere(ctx,this);ctx.restore();
-    stormDeck(ctx,this.weather);
+    if(!this.model)atmosphere(ctx,this);
+    ctx.restore();
+    if(this.model){
+      this.model.debug(ctx);
+      ctx=this.model.start(ctx);
+      floorFX(ctx,this,drawCharacter);
+    }else stormDeck(ctx,this.weather);
     if(this.port)portObjects(ctx,this,view,halfW,halfH);
     if (this.place === "hub" && this.time < this.partyUntil) lobbyParty(ctx,this.time,this.calm);
     this.drawRopes(ctx);
     const me=this.player;
     for(const p of this.particles){
-      if(Math.abs(p.x-view.camX)<halfW+32&&Math.abs(p.y-view.camY)<halfH+32)drawParticle(ctx,p);
+      if(Math.abs(p.x-view.camX)<halfW+32&&Math.abs(p.y-view.camY)<combatView.halfH+32)drawParticle(ctx,p);
     }
     const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     const plates=this.phase==="play"&&(this.place==="hub"||this.port&&!this.port.locked)?this.captainHUD.begin(this):null;
-    battleArt(ctx,this,{...view,halfW,halfH},plates);
+    battleArt(ctx,this,combatView,plates);
     for (const echo of this.echoes) this.drawEcho(ctx, echo);
     if(this.ripples?.length){
       this.ripples=this.ripples.filter(r=>r.end>this.time);
@@ -3774,10 +3784,15 @@ export class Game {
       bombArt(ctx,g);
       ctx.restore();
     }
+    if(this.model){
+      ctx=this.model.finish(ctx);
+      this.model.drawMonsters?.(ctx);
+    }
     for (const f of actors) {
-      if(!this.port?.locked&&!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-view.camY)>halfH+180))continue;
+      if(!this.port?.locked&&!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-(this.model?.height(f.x,f.y)??0)-view.camY)>halfH+180))continue;
       const cover=this.grounded&&this.maskKraken?.(ctx,f);
       ctx.save();
+      if(this.model)ctx.translate(0,-this.model.height(f.x,f.y));
       if(this.port?.stage&&!this.port.ships.find(a=>a.id===f.id)?.alive||this.port?.locked&&liftPirate(ctx,this,f)){ctx.restore();continue}
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
       const brake=f.legendBrake;
@@ -3827,11 +3842,14 @@ export class Game {
       ctx.restore();
       if(cover)cover();
       if(trial&&!this.port.locked)this.trialScene?.cover(ctx,f);
-      if(this.port?.phase==="islands")this.forestCover?.(ctx,f);
+      if(!this.model&&this.port?.phase==="islands")this.forestCover?.(ctx,f);
     }
 
 
-    this.blood?.front(ctx);
+    if(this.model){
+      this.model.front(ctx);
+      ctx=this.model.start(ctx);
+    }else this.blood?.front(ctx);
     weaponArt(ctx,this);
     if(this.phaseName==="hub"&&me){
       const vault=byVault(me);
@@ -3892,6 +3910,7 @@ export class Game {
     if(this.port&&this.collisionOverlay&&!this.input.keys.has("KeyM")){
       this.collisionOverlay(ctx,this.layout[7],this.port.stage,false,this.player,this.port.phase==="gate");
     }
+    if(this.model)ctx=this.model.finish(ctx);
     ctx.restore();
     if(this.score){
       this.input.touch?.render({chat:this.chat,chatOpen:false,frozen:true});
@@ -3928,7 +3947,7 @@ export class Game {
 
     const {mouse,touch} = this.input;
     const feet={x:(this.player.x-view.camX)*view.scale+this.cssW/2,
-      y:(this.player.y-view.camY)*view.scale*this.pitchScale+this.cssH/2,radius:36*view.scale*this.pitchScale};
+      y:(this.player.y-(this.model?.height(this.player.x,this.player.y)??0)-view.camY)*view.scale*this.pitchScale+this.cssH/2,radius:36*view.scale*this.pitchScale};
     const hud = {feet,abilityScale:(this.combatCamera?.scale??100)/100,calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
       collisionOverlay:this.collisionOverlay,
       harborHint:this.harborHint,
@@ -3984,6 +4003,7 @@ export class Game {
       arenaHud(ctx,hud,this.cssW,this.cssH);
       return;
     }
+    if(this.model?.overview){this.model.showOverview(ctx);return}
     if(this.port?.locked){
       arenaHud(ctx,hud,this.cssW,this.cssH);
       return;
