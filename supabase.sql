@@ -21,11 +21,21 @@ create table if not exists brawl_private.meetings (
     primary key(player,other)
 );
 alter table brawl_private.meetings enable row level security;
+create table if not exists brawl_private.friendships (
+    a text references brawl_private.players, b text references brawl_private.players,
+    sender text references brawl_private.players, accepted boolean not null default false,
+    primary key(a,b), check(a<b)
+);
+alter table brawl_private.friendships enable row level security;
+create index if not exists friendships_b on brawl_private.friendships(b);
 create index if not exists leaderboard on brawl_private.players(rating desc,wins desc,label);
 create or replace function public.brawl(action text,payload jsonb,token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
     who text := payload->>'name';
+    target text := payload->>'other';
+    op text := payload->>'operation';
+    changed boolean := false;
     entry jsonb;
     totals jsonb := '{}'::jsonb;
     points integer;
@@ -39,6 +49,31 @@ begin
         return to_jsonb(found);
     elsif action='lookup' then
         return (select jsonb_build_array(label,salt,digest,rating) from brawl_private.players where name=who);
+    elsif action='contacts' then
+        if target<>who and target<>'' then
+            if op='request' then
+                insert into brawl_private.friendships(a,b,sender)
+                    select least(who,target),greatest(who,target),who from brawl_private.players
+                    where name=target and (select count(*) from brawl_private.friendships
+                        where sender=who and not accepted)<100 on conflict do nothing;
+                changed := found;
+            elsif op='accept' then
+                update brawl_private.friendships set accepted=true where a=least(who,target)
+                    and b=greatest(who,target) and sender=target and not accepted;
+                changed := found;
+            elsif op='remove' then
+                delete from brawl_private.friendships where a=least(who,target) and b=greatest(who,target);
+                changed := found;
+            end if;
+        end if;
+        return jsonb_build_object('changed',changed,'links',coalesce((
+            select jsonb_agg(jsonb_build_array(p.label,case when f.accepted then 'friend'
+                when f.sender=who then 'sent' else 'received' end) order by p.label)
+            from brawl_private.friendships f join brawl_private.players p on
+                p.name=case when f.a=who then f.b else f.a end where who in (f.a,f.b)),'[]'),
+            'found',coalesce((select jsonb_agg(label) from (
+                select label from brawl_private.players where op='search' and target<>'' and name<>who
+                  and strpos(name,target)>0 order by name=target desc,name limit 10) matches),'[]'));
     elsif action='record' then
         for entry in select value from jsonb_array_elements(payload->'scores') order by value->>0 loop
             update brawl_private.players set games=games+1,wins=wins+(entry->>1)::integer,

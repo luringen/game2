@@ -14,15 +14,15 @@ import {menuLoop,still} from "./portraits.js";
 // offsets register each rig's support plane to the deck, in preview pixels.
 const profiles={
   ...Object.fromEntries(Object.entries(legends).map(([key,l])=>[key,{...l,
-    ready:legendModels[key].ready,face:key,scale:7.55,ground:29,angle:1.52} ])),
-  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#71e7bf",scale:7.35,ground:26,angle:1.55},
-  rift:{ready:()=>riftReady(),face:"moonclaw",accent:"#59caff",rim:"#5db9ff",scale:6.95,ground:24,angle:1.31},
-  wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:7.05,ground:27,angle:1.46},
-  ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
-  rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
+    ready:legendModels[key].ready,face:key,scale:6.95,ground:26,angle:1.52} ])),
+  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#56defc",scale:6.67,ground:30,angle:1.08},
+  rift:{ready:()=>riftReady(),face:"moonclaw",accent:"#59caff",rim:"#5db9ff",scale:4.94,ground:32,angle:.70},
+  wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:5.85,ground:30,angle:.99},
+  ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:7.94,ground:28,angle:1.4},
+  rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.18,ground:26,angle:1.45},
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
-  siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:7.7,ground:29,angle:1.55},
-  king:{ready:loadKing,face:"shadowform",accent:"#40ddef",rim:"#817ce9",scale:7.6,ground:29,angle:1.54}
+  siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:6.95,ground:26,angle:1.55},
+  king:{ready:loadKing,face:"shadowform",accent:"#40ddef",rim:"#817ce9",scale:7.48,ground:26,angle:1.54}
 };
 
 export function captainFace(key){
@@ -37,6 +37,8 @@ const roles={
 };
 function paintSkills(f,details,guide){
   const look=f.look,summary=guide.querySelector("#hero-guide");
+  const tip=document.getElementById("skill-tip");
+  tip.hidden=true;
   details.replaceChildren();
   summary.replaceChildren();
   guide.querySelector("h2").textContent=look.name;
@@ -44,7 +46,7 @@ function paintSkills(f,details,guide){
   const moves=abilities({player:f,calm:true,time:0});
   for(const [i,a] of moves.entries()){
     if(a.name==="Locked"||a.name==="Unbound")continue;
-    const slot=document.createElement("span"),glyph=document.createElement("canvas");
+    const slot=document.createElement("button"),glyph=document.createElement("canvas");
     glyph.width=152;glyph.height=144;
     const pen=glyph.getContext("2d");
     pen.scale(2,2);
@@ -52,7 +54,9 @@ function paintSkills(f,details,guide){
     const kingInk=i===0||i===4?"#bc56ff":i<6?"#ccd0f6":color;
     skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color);
     const key=a.binding??a.key;
-    slot.title=key+" · "+a.name;
+    const label=key+" · "+a.name;
+    slot.setAttribute("aria-label",label+" · "+a.desc);
+    slot.setAttribute("aria-haspopup","dialog");
     const cap=document.createElement("kbd"),name=document.createElement("small");
     cap.textContent=key;
     name.textContent=a.name.replace(/(Thunder|Storm|Ship|Star|Shadow|Hell|Blood|Night|Ground|Cinder|Soul|Tide|Flame)(?=[a-z])/gi,"$1\u200b");
@@ -62,8 +66,15 @@ function paintSkills(f,details,guide){
     const icon=glyph.cloneNode();
     icon.getContext("2d").drawImage(glyph,0,0);
     const seconds=i>=5?a.max:null;
-    title.textContent=slot.title+(seconds?" · "+seconds+"s":"");
+    title.textContent=label+(seconds?" · "+seconds+"s":"");
     body.textContent=a.desc;
+    function show(){
+      tip.replaceChildren(title.cloneNode(true),body.cloneNode(true));
+      tip.hidden=false;
+    }
+    slot.onpointerenter=slot.onfocus=show;
+    slot.onpointerleave=slot.onblur=()=>{tip.hidden=true};
+    slot.onclick=()=>{tip.hidden=true;guide.showModal()};
     row.append(icon,title,body);summary.append(row);
   }
 }
@@ -82,6 +93,34 @@ function stage(c,key,accent,t,quiet){
   c.globalCompositeOperation="lighter";
   pool(495,682,296,85,accent+"3d");
   pool(488,420,386,360,accent+(key==="king"?"44":"24"));
+  // Backlight silhouettes in the same local space as the preview rig.
+  const beat=quiet?0:t;
+  for(const sign of [-1,1]){
+    const x=500+sign*116;
+    pool(x,410,111,200,accent+"32");
+    if(key==="jarl"){
+      const pulse=(.84*beat+(sign>0?.51:0))%1;
+      const seed=Math.floor(beat*.84+(sign>0?.51:0));
+      c.globalAlpha=quiet?.38:.17+.77*(1-pulse)**3;
+      c.beginPath();
+      for(let j=0;j<=18;j++){
+        const px=x+sign*(4*j+9*Math.sin(13*j+seed)),py=350-8*j+6*Math.cos(j*2.7+seed);
+        c.lineTo(px,py);
+        if(j===9){c.lineTo(px+sign*27,py-5);c.lineTo(px+sign*44,py-28);c.moveTo(px,py)}
+      }
+      c.lineWidth=4;c.strokeStyle="#00cbe977";c.stroke();
+      c.lineWidth=1.3;c.strokeStyle="#95ffff";c.stroke();
+    }
+    if(key==="rift"||key==="rogue"||key==="shadowgem"){
+      c.strokeStyle=accent;c.lineWidth=1.4;
+      for(let j=0;j<3;j++){
+        c.globalAlpha=.27+.18*Math.sin(beat*2+j);
+        const y=520-j*10+12*Math.sin(beat+j);
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+sign*97,y-79,x+sign*78,y-150);c.stroke();
+      }
+    }
+    c.globalAlpha=1;
+  }
   if(!quiet){
     for(let i=0;i<(key==="ember"?29:16);i++){
       const u=(t*(.09+.032*(i%4))+.618*i)%1;
@@ -93,6 +132,10 @@ function stage(c,key,accent,t,quiet){
         pool(x,y,60,28,accent+"4b");
       }else{
         pool(x,y,10,10,accent+"91");
+        if(key==="siren"){
+          c.strokeStyle="#71f6ffaa";c.lineWidth=.8;
+          c.beginPath();c.arc(x,y,2+i%4,0,Math.PI*2);c.stroke();
+        }
         c.fillStyle=i%4?accent:"#ffebcd";
         c.fillRect(x-1,y,2.4,key==="ember"?6:2.4);
       }
@@ -105,6 +148,16 @@ export function createShowcase(picker,lobby,calm,guide){
   const grid=picker.querySelector("nav"),choices=[...grid.querySelectorAll("[data-pirate]")];
   const details=picker.querySelector("#details"),canvas=picker.querySelector("#preview");
   const ctx=canvas.getContext("2d");
+  let density=1;
+  function fit(){
+    // Cap the intermediate bitmap on 4K. Full-resolution material rendering
+    // still happens in the rig's own framebuffer.
+    const next=canvas.clientHeight*devicePixelRatio>1060?1.5:1;
+    if(next===density)return;
+    density=next;
+    canvas.width=1000*density;canvas.height=800*density;
+    ctx.setTransform(density,0,0,density,0,0);
+  }
   const portraits={};
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
@@ -113,14 +166,13 @@ export function createShowcase(picker,lobby,calm,guide){
     portrait.alt="";portrait.draggable=false;
     // Independent crops in the supplied 1671 x 941 artwork. Keep names,
     // keyboard focus, frames and selection state live at every resolution.
-    const [x,width,cx]={
-      jarl:[114,238,233],rift:[376,214,484],wick:[613,220,724],
-      ember:[856,216,966],king:[1097,220,1207],siren:[0,0,1207],rogue:[1342,220,1453]
-    }[key]??[0,0,1207];
+    const [x,width]={
+      jarl:[114,238],ember:[856,216],rogue:[1342,220]
+    }[key]??[0,0];
     const label=document.createElement("span"),face=document.createElement("i");
-    const symbol=document.createElement("i"),gem=document.createElement("b");
+
     label.textContent=button.textContent;
-    face.className="portrait";symbol.className="sigil";
+    face.className="portrait";
     const crop=(el,left,top,w,h)=>{
       el.style.backgroundSize=167100/w+"% "+94100/h+"%";
       el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
@@ -132,12 +184,10 @@ export function createShowcase(picker,lobby,calm,guide){
     }else if(key==="siren"){
       face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087bb8,#06142c 78%)`;
     }else if(key==="king"){
-      symbol.style.filter="hue-rotate(95deg)";
-      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#9e264e,#150f23 78%)`;
+      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#057a9a,#070f23 78%)`;
     }else crop(face,x,284,width,316);
-    crop(symbol,cx-31,650,62,58);
     button.style.setProperty("--gem",profile.accent);
-    button.replaceChildren(face,label,symbol,gem);
+    button.replaceChildren(face,label);
     button.onpointerenter=e=>{
       if(e.pointerType==="mouse"&&button.getAttribute("aria-pressed")!=="true")sfx.fighterHover();
     };
@@ -184,12 +234,13 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function preview(t,quiet){
     if(pending)return;
+    fit();
     const {face,scale,ground}=profiles[f.look.key];
     try{
       if(!cached.has(face)&&cached.size>=3)release();
       cached.add(face);
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=tide2",import.meta.url),{type:"module"});
         worker.onerror=fallback;
         worker.onmessage=({data})=>{
           pending=false;
@@ -197,7 +248,7 @@ export function createShowcase(picker,lobby,calm,guide){
           if(data.id===selection&&visible()){
             ctx.clearRect(0,0,canvas.width,canvas.height);
             stage(ctx,f.look.key,profiles[f.look.key].accent,data.t,data.quiet);
-            ctx.drawImage(data.frame,0,0);
+            ctx.drawImage(data.frame,150,0,700,800);
             reveal();
           }
           data.frame.close();
@@ -205,13 +256,14 @@ export function createShowcase(picker,lobby,calm,guide){
         };
       }
       pending=true;
-      worker.postMessage({id:selection,hero:face,f:{...f,look:{key:f.look.key}},t,quiet,scale,ground});
+      worker.postMessage({id:selection,hero:face,f:{...f,look:{key:f.look.key}},t,quiet,scale,ground,density});
     }catch{fallback()}
   }
   function visible(){
     return !picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
   function paint(t,quiet){
+    fit();
     const key=f.look.key,{accent,scale,ground}=profiles[key];
     ctx.clearRect(0,0,canvas.width,canvas.height);
     stage(ctx,key,accent,t,quiet);
@@ -260,15 +312,21 @@ export function createShowcase(picker,lobby,calm,guide){
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
       firedAt:-20,grappleCd:0,angle:profile.angle,
       previewRim:look.key==="shadowgem"?[.76,.76,.76]:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
+    // Lower the lens on the three broad-shouldered fighters. The same
+    // projection is used for lightning sockets and boot contacts.
+    if(["jarl","rift","wick"].includes(look.key))current.previewPitch=[.982,.189];
     if(look.key==="jarl")current.previewForm=tempestForms[0];
     picker.querySelector("h1").textContent=look.name;
-    picker.querySelector("#hero-style").textContent=roles[look.key];
+    const [role,type]=roles[look.key].split(" · "),slash=document.createElement("b");
+    slash.textContent=" / ";
+    picker.querySelector("#hero-style").replaceChildren(role,slash,type);
+    picker.dataset.active=look.key;
+    canvas.style.setProperty("--center",({rift:52.55,wick:50,jarl:51.5})[look.key]??51);
     picker.style.setProperty("--aura",profile.accent);
     paintSkills(current,details,guide);
     stop?.();
     fade?.cancel();
     render=undefined;
-    ctx.clearRect(0,0,canvas.width,canvas.height);
     canvas.setAttribute("aria-busy","true");
     selection++;
     if(threaded)sync();

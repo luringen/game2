@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dreadwake</title>
   <link rel="icon" href="img/hud/coins.svg" />
-  <link rel="preload" as="image" href="img/entry/cabin.png">
+  <link rel="preload" as="image" href="img/entry/corsair.webp">
   <link rel="preload" as="image" href="img/entry/muster.png">
   <link rel="preload" as="image" href="img/entry/tide-gate.png">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/dreadwake.css" />
-  <link rel="stylesheet" href="css/port.css?v=30d0af3" />
-  <link rel="stylesheet" href="css/crew.css?v=30d0af3" />
-  <link rel="stylesheet" href="css/social.css" />
+  <link rel="stylesheet" href="css/dreadwake.css?v=tide2" />
+  <link rel="stylesheet" href="css/port.css?v=tide2" />
+  <link rel="stylesheet" href="css/crew.css?v=tide2" />
+  <link rel="stylesheet" href="css/social.css?v=tide2" />
   <link rel="stylesheet" href="css/training.css" />
-  <link rel="stylesheet" href="css/modes.css" />
+  <link rel="stylesheet" href="css/modes.css?v=tide2" />
   <link rel="stylesheet" href="css/match-report.css" />
-  <link rel="stylesheet" href="css/records.css?v=30d0af3" />
-  <link rel="stylesheet" href="css/preferences.css?v=30d0af3" />
-  <link rel="preload" as="image" href="img/entry/moonharbor.webp" />
+  <link rel="stylesheet" href="css/records.css?v=tide2" />
+  <link rel="stylesheet" href="css/preferences.css?v=tide2" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="css/fonts/barlow-800-italic.woff2">
 </head>
 <body>
   <div id="boarding" role="status">
@@ -32,46 +32,46 @@
   </div>
   <button id="port-key" hidden>☰　Menu · Esc</button>
   <dialog id="port-menu" aria-label="Captain's menu">
-    <div class="port-border"></div>
+    <div class="ocean-scene"></div>
+    <div class="quick-actions" role="group" aria-label="Quick actions">
+      <button data-icon="crew" aria-label="Friends and party"></button>
+      <button data-icon="gear" aria-label="Settings"></button>
+      <button data-icon="power" aria-label="Quit"></button>
+    </div>
     <div class="wordmark" role="img" aria-label="Dreadwake"></div>
     <nav>
-      <button id="board-ship" autofocus>Enter lobby</button>
+      <button id="board-ship" class="launch" autofocus>Enter lobby</button>
       <button data-icon="helm" id="switch-hero" hidden>Change hero</button>
-      <button data-icon="scroll" id="career">Career</button>
+      <button data-icon="trophy" id="career">Career</button>
       <button data-icon="crew" id="show-crew">Friends</button>
       <button data-icon="gear" id="port-options">Settings</button>
       <button data-icon="power" id="sign-out">Sign out</button>
     </nav>
-    <section class="captain">
-      <div class="standing"><i class="badge"></i><small>Current rank</small><strong></strong></div>
-      <img class="captain-face" alt="">
-      <div class="identity">
-        <h1></h1>
-        <div id="level-name"></div>
-        <div class="tide-track"><i></i></div>
-        <small id="level-xp"></small>
-      </div>
-    </section>
     <aside>
-      <section class="logbook">
-        <header>Player profile</header>
-        <div class="tallies">
-          <div class="standing"><i class="badge"></i><small id="skill-rating">Rank</small><strong></strong></div>
-          <div><small>Ranked matches</small><div id="win-loss"></div></div>
+      <section class="captain">
+        <div class="identity">
+          <i class="badge"></i>
+          <div class="standing"><small>Captain</small><h1></h1><strong></strong></div>
         </div>
+        <div class="tallies">
+          <div><small>Account</small><div id="level-name"></div></div>
+          <div class="standing"><i class="badge"></i><small id="skill-rating">Rank</small><strong></strong></div>
+        </div>
+        <div class="progress"><div class="tide-track"><i></i></div><small id="level-xp"></small><span id="win-loss"></span></div>
       </section>
       <section class="logbook">
-        <header>Friends <button id="add-mate" aria-label="Add friend" data-icon="add"></button><button id="manage-mates">Manage</button></header>
+        <header>Friends <span id="mate-count"></span><button id="manage-mates" aria-label="Manage friends" data-icon="crew"></button><button id="add-mate">Add friend</button></header>
         <div id="shipmates"></div>
       </section>
     </aside>
-    <button id="port-quit">Exit game</button>
+    <button id="port-quit" data-icon="exit">Exit game</button>
   </dialog>
   <output id="frame-meter" hidden aria-live="off"></output>
   <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
   <div id="lobby">
     <form id="join" aria-label="Dreadwake sign in" inert>
       <div class="credentials">
+        <div class="wordmark" role="img" aria-label="Dreadwake"></div>
         <div class="lanterns" aria-hidden="true"></div>
         <label id="user-label" for="name">Username</label>
         <input id="name" placeholder="Username" name="name" required minlength="2" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off">
@@ -89,9 +89,15 @@
       </div>
     </form>
     <section id="picker" hidden aria-label="Select your fighter">
+      <div class="ocean-scene"></div>
       <div class="muster">
-        <div class="masthead" role="img" aria-label="Dreadwake"></div>
+        <div class="wordmark" role="img" aria-label="Dreadwake"></div>
         <h2>Select your hero</h2>
+        <div class="quick-actions" role="group" aria-label="Quick actions">
+          <button data-icon="crew" aria-label="Friends and party"></button>
+          <button data-icon="gear" aria-label="Settings"></button>
+          <button data-icon="power" aria-label="Quit"></button>
+        </div>
         <nav id="pirate-choice" aria-label="Choose fighter">
           <button type="button" data-pirate="jarl" aria-pressed="true">Tempest</button>
           <button type="button" data-pirate="rift" aria-pressed="false">Bloodfang</button>
@@ -107,14 +113,15 @@
         <section id="fighter-info">
           <h1 aria-live="polite"></h1>
           <p id="hero-style"></p>
-          <button id="details" aria-haspopup="dialog"></button>
+          <div id="details" role="group"></div>
+          <div id="skill-tip" role="tooltip" hidden></div>
         </section>
-        <button id="play">Enter lobby</button>
+        <button class="launch" id="play">Enter lobby</button>
       </div>
       <footer>
         <button id="back-name"><kbd>Esc</kbd> Back</button>
         <button id="abilities" aria-haspopup="dialog"><kbd>F1</kbd> Abilities</button>
-        <button id="fighter-settings" aria-haspopup="dialog">&#9881; Settings</button>
+        <button id="fighter-settings" data-icon="gear" aria-haspopup="dialog">Settings</button>
       </footer>
       <p id="status" role="status"></p>
     </section>
@@ -131,6 +138,7 @@
     </form>
   </dialog>
   <dialog id="preferences" class="sea-menu" aria-label="Settings">
+    <div class="wordmark" role="img" aria-label="Dreadwake"></div>
     <h2>Settings</h2>
     <nav>
       <button data-page="general" data-icon="gear">General</button>
@@ -213,12 +221,19 @@
   <button id="ready" hidden></button>
   <button id="friends" hidden><kbd>P</kbd> Friends</button>
   <dialog id="social" aria-labelledby="social-title">
-    <header><h2 id="social-title">Friends &amp; Party</h2><button id="social-close" aria-label="Close">×</button></header>
-    <section id="party-members"></section>
-    <form id="friend-add"><input aria-label="Player name" maxlength="32" required placeholder="Player name" autocomplete="off"><button>Add friend</button></form>
-    <div id="friend-feedback" role="status"></div>
-    <section id="friend-list"></section>
-    <section id="other-players"></section>
+    <div class="drawer-body">
+      <header><h2 id="social-title">Friends &amp; Party</h2><button id="social-close" aria-label="Close">×</button></header>
+      <section id="party-members"></section>
+      <form id="friend-add" data-icon="search"><input aria-label="Player name" maxlength="32" required placeholder="Player name" autocomplete="off"><button>Add friend</button></form>
+      <div id="friend-feedback" role="status"></div>
+      <div class="contact-lists">
+        <section id="friend-search" hidden></section>
+        <section id="friend-requests" hidden></section>
+        <section id="friend-list"></section>
+        <section id="friend-bookmarks" hidden></section>
+        <section id="other-players"></section>
+      </div>
+    </div>
   </dialog>
   <dialog id="modes" aria-labelledby="mode-title">
     <header>
@@ -241,7 +256,8 @@
   <dialog id="records" aria-labelledby="crew-title">
     <header>
       <button type="button" class="dismiss" aria-label="Close records">×</button>
-      <h2 id="crew-title" class="gilt">Crew Records</h2>
+      <i class="anchor" data-icon="anchor"></i>
+      <h2 id="crew-title">Crew Records</h2>
       <div class="ruled">Global leaderboard</div>
     </header>
     <nav aria-label="Crew records">
@@ -284,23 +300,25 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/audio.js": "./js/audio.js?v=30d0af3",
-      "./js/controls.js": "./js/controls.js?v=30d0af3",
-      "./js/draw.js": "./js/draw.js?v=30d0af3",
-      "./js/final-bell.js": "./js/final-bell.js?v=30d0af3",
-      "./js/game.js": "./js/game.js?v=30d0af3",
-      "./js/harbor.js": "./js/harbor.js?v=30d0af3",
-      "./js/hud.js": "./js/hud.js?v=30d0af3",
-      "./js/net.js": "./js/net.js?v=30d0af3",
-      "./js/picker.js": "./js/picker.js?v=30d0af3",
-      "./js/port.js": "./js/port.js?v=30d0af3",
-      "./js/portal-sign.js": "./js/portal-sign.js?v=30d0af3",
-      "./js/preferences.js": "./js/preferences.js?v=30d0af3",
-      "./js/social.js": "./js/social.js?v=30d0af3",
-      "./js/voyage-loading.js": "./js/voyage-loading.js?v=30d0af3"
+      "./js/rank-views.js": "./js/rank-views.js?v=tide2",
+      "./js/captains.js": "./js/captains.js?v=tide2",
+      "./js/audio.js": "./js/audio.js?v=tide2",
+      "./js/controls.js": "./js/controls.js?v=tide2",
+      "./js/draw.js": "./js/draw.js?v=tide2",
+      "./js/final-bell.js": "./js/final-bell.js?v=tide2",
+      "./js/game.js": "./js/game.js?v=tide2",
+      "./js/harbor.js": "./js/harbor.js?v=tide2",
+      "./js/hud.js": "./js/hud.js?v=tide2",
+      "./js/net.js": "./js/net.js?v=tide2",
+      "./js/picker.js": "./js/picker.js?v=tide2",
+      "./js/port.js": "./js/port.js?v=tide2",
+      "./js/portal-sign.js": "./js/portal-sign.js?v=tide2",
+      "./js/preferences.js": "./js/preferences.js?v=tide2",
+      "./js/social.js": "./js/social.js?v=tide2",
+      "./js/voyage-loading.js": "./js/voyage-loading.js?v=tide2"
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=30d0af3"></script>
+  <script type="module" src="js/main.js?v=tide2"></script>
 </body>
 </html>

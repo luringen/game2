@@ -43,6 +43,7 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(home_host.access(local, True)[0], 200)
         self.assertEqual(home_host.access({"host":"dreadwake.cloud"}, False)[0], 403)
         self.assertTrue(server.safe_file("/js/net.js"))
+        self.assertTrue(server.safe_file("/css/fonts/barlow-800-italic.woff2"))
         for path in ("/server.py", "/World/players.sqlite", "/tools/DreadwakeServer.cs",
                      "/.git/config", "/img/%2e%2e/index.html", "/tunnel.bin"):
             self.assertIsNone(server.safe_file(path))
@@ -111,6 +112,41 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         if server.pending_saves:
             await asyncio.gather(*list(server.pending_saves))
         return room["result"]["ranked"]
+
+    async def test_friend_requests_need_two_accounts(self):
+        first, _ = await self.account("Sailor")
+        second, _ = await self.account("Captain")
+        guest = dict(id=None, room=None, account="Captain", user=None)
+
+        async def message(session, action, name=""):
+            session.pop("contacts_"+action, None)
+            raw = json.dumps(dict(t="contacts", action=action, name=name))
+            with patch.object(server, "send_json", new_callable=AsyncMock) as send:
+                await server.handle_message(session, None, home_host.DOMAIN, raw)
+                return send.await_args.args[1] if send.await_count else None
+
+        self.assertEqual((await message(first, "search", "APt"))["found"], ["Captain"])
+        self.assertFalse((await message(first, "request", "sailor"))["changed"])
+        self.assertFalse((await message(first, "request", "NoSuchName"))["changed"])
+        self.assertTrue((await message(first, "request", "CAPTAIN"))["changed"])
+        self.assertIsNone(await message(guest, "accept", "Sailor"))
+        self.assertFalse((await message(first, "accept", "Captain"))["changed"])
+        self.assertEqual((await message(second, "list"))["links"], [["Sailor","received"]])
+        self.assertTrue((await message(second, "accept", "Sailor"))["changed"])
+        again, _ = await self.account("SAILOR", False)
+        with patch.dict(server.active_sessions, {None:second}, clear=True):
+            self.assertEqual((await message(again, "list"))["links"],
+                             [["Captain","friend","Online",None,None]])
+            second.update(room=server.HUB_CODE, id="42")
+            room = {"players":{"42":{"look":"siren"}}}
+            with patch.dict(server.rooms, {server.HUB_CODE:room,"match":room}, clear=True):
+                self.assertEqual((await message(again, "list"))["links"][0][2:], ["In lobby","siren","42"])
+                second["room"]="match"
+                self.assertEqual((await message(again, "list"))["links"][0][2:], ["In match","siren",None])
+        self.assertEqual((await message(again, "list"))["links"], [["Captain","friend"]])
+        self.assertTrue((await message(again, "remove", "Captain"))["changed"])
+        second.update(room=None,id=None)
+        self.assertEqual((await message(second, "list"))["links"], [])
 
     async def test_briefing_before_joining(self):
         session, _ = await self.account("Sailor")

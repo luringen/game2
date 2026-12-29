@@ -514,6 +514,7 @@ def in_palm(x, y, r=12):
 TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".woff2": "font/woff2",
     ".css": "text/css; charset=utf-8",
     ".wav": "audio/wav",
     ".mp3": "audio/mpeg",
@@ -526,6 +527,7 @@ TYPES = {
 }
 
 rooms = {}
+active_sessions = {}
 PUBLIC_IP = ""
 LAN_IP = "127.0.0.1"
 PORT_OPEN = False
@@ -3648,6 +3650,60 @@ def party_action(room,player,msg,now):
         player["party"]=other["party"]=group
 
 
+async def contact_message(session, writer, msg):
+    user=session.get("user")
+    op=msg.get("action","list")
+    label=msg.get("name","")
+    if (not user or not (HOSTED or not TUNNEL) or op not in ("list","search","request","accept","remove")
+            or not isinstance(label,str) or len(label)>16 or not accounts.available()):
+        return
+    gate="contacts_"+op
+    now=time.monotonic()
+    if now<session.get(gate,0):
+        return
+    session[gate]=now+(.14 if op=="search" else .4 if op=="list" else .2)
+
+    async def deliver(sock,client,data):
+        if not client["id"]:
+            await send_json(sock,data)
+        else:
+            player=rooms.get(client["room"],{}).get("players",{}).get(client["id"])
+            if player and player.get("session") is client:
+                enqueue(player,data)
+
+    try:
+        async with accounts.gate:
+            result=await asyncio.to_thread(accounts.contacts,user,op,label.strip())
+            if not isinstance(result,dict) or not all(k in result for k in ("links","found","changed")):
+                raise ValueError("Invalid contact response")
+    except (OSError,ValueError,sqlite3.Error):
+        await deliver(writer,session,dict(t="contacts",error="Friend service unavailable."))
+        return
+    online={}
+    for client in active_sessions.values():
+        key=client.get("user")
+        if not key:
+            continue
+        player=rooms.get(client["room"],{}).get("players",{}).get(client["id"])
+        if player and not player.get("absent"):
+            hub=client["room"]==HUB_CODE
+            online[key]=["In lobby" if hub else "In match",player["look"],client["id"] if hub else None]
+        else:
+            online.setdefault(key,["Online",None,None])
+    links=[[friend,state,*(online.get(friend.casefold(),[]) if state=="friend" else [])]
+           for friend,state in result["links"]]
+    changed=result["changed"]
+    await deliver(writer,session,dict(t="contacts",links=links,action=op,query=label,
+                                      found=result["found"],changed=changed))
+    if changed:
+        for sock,client in list(active_sessions.items()):
+            if client is not session and client.get("user") in (user,label.strip().casefold()):
+                try:
+                    await deliver(sock,client,dict(t="contacts",refresh=True))
+                except (ConnectionError,OSError):
+                    pass
+
+
 async def handle_message(session, writer, host, raw):
     try:
         msg = json.loads(raw)
@@ -3656,6 +3712,9 @@ async def handle_message(session, writer, host, raw):
     if not isinstance(msg, dict):
         return
     kind = msg.get("t")
+    if kind=="contacts":
+        await contact_message(session,writer,msg)
+        return
     if kind=="resume" and not session["id"] and msg.get("heroProtocol")==HERO_PROTOCOL:
         token=msg.get("token")
         for code,room in rooms.items():
@@ -3950,6 +4009,7 @@ async def websocket(reader, writer, headers, rest, address=None):
     if sock is not None:
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     session = {"id": None, "room": None, "address": address}
+    active_sessions[writer]=session
     buf = bytearray(rest)
     host = headers.get("host", "")
     try:
@@ -3966,6 +4026,7 @@ async def websocket(reader, writer, headers, rest, address=None):
     except (ConnectionError, OSError, asyncio.IncompleteReadError, RuntimeError):
         pass
     finally:
+        active_sessions.pop(writer,None)
         if session["room"] and session["id"]:
             await remove_player(session["room"], session["id"])
         writer.close()

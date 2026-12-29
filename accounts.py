@@ -43,6 +43,10 @@ def database():
         games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS meetings(player TEXT, other TEXT, games INTEGER, wins INTEGER, PRIMARY KEY(player,other));
     CREATE TABLE IF NOT EXISTS duels(killer TEXT, victim TEXT, n INTEGER, PRIMARY KEY(killer,victim));
+    CREATE TABLE IF NOT EXISTS friendships(
+        first TEXT, second TEXT, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(first,second), CHECK(first < second));
+    CREATE INDEX IF NOT EXISTS friendships_second ON friendships(second);
     """)
     if "rating" not in {row[1] for row in db.execute("PRAGMA table_info(users)")}:
         db.execute("ALTER TABLE users ADD COLUMN rating INTEGER NOT NULL DEFAULT 0")
@@ -87,6 +91,36 @@ def record(scores,duels,teams=False):
         db.executemany("INSERT INTO duels VALUES(?,?,1) ON CONFLICT(killer,victim) DO UPDATE SET n=n+1",duels)
         return {key:db.execute("SELECT rating FROM users WHERE name=?",(key,)).fetchone()[0]
                 for key,_,_ in scores}
+
+
+def contacts(name, operation="list", label=""):
+    """One unordered pair per friendship. Only its recipient may accept."""
+    other=label.casefold()
+    if cloud:
+        return rpc("contacts",name=name,operation=operation,other=other)
+    with closing(database()) as db,db:
+        changed=False
+        if operation in ("request","accept","remove") and other and name!=other:
+            pair=sorted((name,other))
+            if operation=="request":
+                changed=db.execute("""INSERT OR IGNORE INTO friendships(first,second,sender)
+                    SELECT ?,?,? FROM users WHERE name=? AND
+                    (SELECT count(*) FROM friendships WHERE sender=? AND NOT accepted)<100""",
+                    (*pair,name,other,name)).rowcount>0
+            elif operation=="accept":
+                changed=db.execute("""UPDATE friendships SET accepted=1
+                    WHERE first=? AND second=? AND sender=? AND NOT accepted""",(*pair,other)).rowcount>0
+            else:
+                changed=db.execute("DELETE FROM friendships WHERE first=? AND second=?",pair).rowcount>0
+        links=db.execute("""SELECT label,CASE WHEN accepted THEN 'friend'
+            WHEN sender=? THEN 'sent' ELSE 'received' END
+            FROM friendships JOIN users ON name=CASE WHEN first=? THEN second ELSE first END
+            WHERE first=? OR second=? ORDER BY label""",(name,name,name,name)).fetchall()
+        found=[]
+        if operation=="search" and other:
+            found=[r[0] for r in db.execute("""SELECT label FROM users
+                WHERE name<>? AND instr(name,?)>0 ORDER BY name=? DESC,name LIMIT 10""",(name,other,other))]
+        return dict(links=links,found=found,changed=changed)
 
 
 def stats(name):

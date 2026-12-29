@@ -9,7 +9,7 @@ import {mantleSkin,voidSurface} from "./void-mantle.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {ascended} from "./ascended.js";
-import {stormCurrent} from "./tempest-current.js";
+import {stormCurrent} from "./tempest-current.js?v=tide2";
 import {tempestForm} from "./tempest-forms.js";
 import {tempestMaterial} from "./tempest-material.js";
 import {hammerCharge} from "./reaver.js";
@@ -32,7 +32,7 @@ layout(location=5) in vec4 weight;
 ${skin8?"layout(location=6) in vec4 extraBone; layout(location=7) in vec4 extraWeight;":""}
 ${largeRig?`layout(std140) uniform Warrior { mat4 joints[${skin8?159:130}]; };`:"uniform mat4 joints[61];"}
 uniform float submerge;
-uniform vec2 view;
+uniform vec2 view,pitch;
 out vec3 n;
 out vec2 tex;
 out vec3 world;
@@ -67,7 +67,7 @@ void main(){
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
-  mat3 cam=transpose(mat3(side,.875*up-.484*forward,.484*up+.875*forward));
+  mat3 cam=transpose(mat3(side,pitch.x*up-pitch.y*forward,pitch.y*up+pitch.x*forward));
   vec3 norm=mat3(skin)*normal;
   vec3 q=cam*p;
   if(storm.y<=-4.)q.xy*=.75;
@@ -388,9 +388,11 @@ void main(){
   // clips the moving mesh at deck level, including the angled barrel.
   if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;
   if(previewRim.r>0.){
-    // The preview is lit by lanterns, with a much softer fill than the arena.
-    lit*=vec3(.87,.86,.89);
-    lit+=previewRim*rim*(.11+.33*max(0.,N.y-.38*N.x))${colossus?"*.35":shadow?"*.22":""};
+    // Warm lantern key from port, cool sky and an elemental rim on the far edge.
+    float keyLight=max(0.,dot(N,vec3(-.72,.60,.34)));
+    lit*=vec3(.86,.91,.98)+keyLight*vec3(.31,.18,.07);
+    lit+=vec3(.16,.095,.044)*keyLight*keyLight*rim;
+    lit+=previewRim*rim*(.14+.49*max(0.,N.y+.46*N.x))${colossus?"*.56":shadow?"*.46":""};
   }
   result=vec4(phased?vec3(0.):lit,1.);
 }`;
@@ -409,12 +411,12 @@ function bindSoles(keys,anchors){
 }
 
 // Project with the skinning camera, keeping the receiver on the floor.
-function sole(c,pose,{i,x,y,z=-.95},a){
+function sole(c,pose,{i,x,y,z=-.95},a,projection){
   const px=pose[i]*x+pose[i+4]*y+pose[i+8]*z+pose[i+12];
   const py=pose[i+1]*x+pose[i+5]*y+pose[i+9]*z+pose[i+13];
   const height=Math.max(0,pose[i+2]*x+pose[i+6]*y+pose[i+10]*z+pose[i+14]+.95);
   const s=Math.sin(a),d=Math.cos(a);
-  const u=(s*px-d*py)*31.2,v=(-.484*(d*px+s*py)+.875*.95)*31.2-8;
+  const u=(s*px-d*py)*31.2,v=(-(projection?.[1]??.484)*(d*px+s*py)+(projection?.[0]??.875)*.95)*31.2-8;
   const weight=Math.exp(-10*height);
   if(weight<.025)return;
   contact(c,u,v,11+3*Math.abs(d),6.2,.65*weight);
@@ -571,6 +573,7 @@ export async function makeCaptain(hero,game){
   const fieldLocation=gl.getUniformLocation(program,"stormField");
   const stormRush=current&&gl.getUniformLocation(program,"stormRush");
   const materials=gl.getUniformLocation(program,"materials");
+  const pitch=gl.getUniformLocation(program,"pitch");
   const previewRim=gl.getUniformLocation(program,"previewRim");
   const illuminate=bindActorLights(gl,program);
   const detail=gl.getUniformLocation(program,"sceneDetail");
@@ -632,6 +635,7 @@ export async function makeCaptain(hero,game){
       if(palette)gl.bufferSubData(gl.UNIFORM_BUFFER,0,pose);
       else gl.uniformMatrix4fv(joints,false,pose);
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
+      gl.uniform2f(pitch,f.previewPitch?.[0]??.875,f.previewPitch?.[1]??.484);
       gl.uniform2f(light,flash||0,power);
       if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
       if(form){
@@ -705,7 +709,7 @@ export async function makeCaptain(hero,game){
     c.scale(1.2,1.2);
     if(!f.echo&&c.canvas.id==="game"&&!leap&&!depth&&!f.trialLift&&!f.airborne&&f.seat==null)castShadow(c,model,156/zoom,f.loungeShadow,lift,f.harborLight,f.deckLight);
     if(!f.echo&&!f.fallen&&!glide&&!leap&&!depth&&!f.trialLift&&!f.airborne&&!f.hero?.wrath&&f.seat==null){
-      for(const boot of motion.contacts??boots)sole(c,pose,boot,a);
+      for(const boot of motion.contacts??boots)sole(c,pose,boot,a,f.previewPitch);
     }
     c.translate(0,-29*leap);
     if(f.pack?.target&&!f.echo&&f.lootFlights?.length){

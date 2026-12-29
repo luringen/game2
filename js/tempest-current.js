@@ -114,9 +114,10 @@ export function stormCurrent(gl,body,anchors){
     const rush=calm?0:m.rush;
     const pulse=.66+.09*Math.sin(t*3.1)+.07*Math.sin(t*5.7)+.28*boost;
     let used=0;
+    const up=f.previewPitch?.[0]??.875,front=f.previewPitch?.[1]??.484;
     function project([x,y,z]){
       const fwd=x*cos+y*sin;
-      return [x*sin-y*cos,.875*z+.484*fwd,.484*z-.875*fwd];
+      return [x*sin-y*cos,up*z+front*fwd,front*z-up*fwd];
     }
     function joint(i,x=0,y=0,z=0){
       const o=i*16,p=m.pose,b=anchors[keys[i]];
@@ -200,7 +201,7 @@ export function stormCurrent(gl,body,anchors){
         }
         // Twin contacts strike only at the supporting boot. Dissipating
         // embers travel away from the contact and fade between both steps.
-        const support=Math.min(1,Math.max(0,(-.69-ankle[1]*.875-ankle[2]*.484)*6));
+        const support=Math.min(1,Math.max(0,(-.69-ankle[1]*up-ankle[2]*front)*6));
         fog(ankle,.246,rush*(.31+.64*support),seed+56);
         bolt(ankle,add(ankle,sign*.43-vx*.22,vy*.19+.02,-.05),[.023,.14,.08],.058,
           rush*support*(.55+.18*wave),seed+36,-.105*sign);
@@ -235,7 +236,7 @@ export function stormCurrent(gl,body,anchors){
       }
       const leg=joint(knee,sign*.084,0,.03);
       if(run>.12||boost>.1)bolt(leg,ankle,[.069*sign,.027,.047],.038,beat*.24+.24*boost,seed+6);
-      const height=ankle[1]*.875+ankle[2]*.484;
+      const height=ankle[1]*up+ankle[2]*front;
       const planted=run*Math.min(1,Math.max(0,(-.79-height)*9));
       if(planted>.15){
         const ground=add(ankle,0,-.015,.035);

@@ -2,11 +2,15 @@ export const heroProtocol=68;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}
-export function watchBriefing(receive,lost){
+export function contactRequest(action,name){
+  if(ws?.readyState===1)ws.send(JSON.stringify({t:"contacts",action,name}));
+}
+export function watchBriefing(receive,lost,contacts){
   const socket=ws;
   socket.onmessage=({data})=>{
     const msg=JSON.parse(data);
     if(msg.t==="briefing")receive(msg);
+    if(msg.t==="contacts")contacts(msg);
   };
   socket.onclose=()=>{if(socket===ws)lost()};
   return (board=false)=>{

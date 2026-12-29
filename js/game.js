@@ -2030,6 +2030,7 @@ export class Game {
     }
     if(msg.t==="rating"){if(this.victory)this.victory.rating=msg;return}
     if(msg.t==="party")return this.partyOffer?.(msg);
+    if(msg.t==="contacts")return this.contacts?.(msg);
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
     if(msg.t==="launch"){

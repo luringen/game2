@@ -50,6 +50,7 @@ export function preferencesFor(game,panel,choices,onApply){
     });
     const undo=document.createElement("button");
     undo.textContent="↺";undo.title="Reset "+name.toLowerCase();
+    undo.setAttribute("aria-label",undo.title);
     undo.onclick=()=>{resetRow(draft.keys,scope.value,ids);listen(null)};
     row.append(undo);list.append(row);
   }
@@ -85,6 +86,8 @@ export function preferencesFor(game,panel,choices,onApply){
     for(const range of panel.querySelectorAll("input[type=range]")){
       const unit=range.id==="aim-size"?"":range.dataset.camera==="smoothing"?" ms":"%";
       range.nextElementSibling.textContent=range.value+unit;
+      const low=Number(range.min),high=Number(range.max||100);
+      range.style.setProperty("--amount",100*(range.valueAsNumber-low)/(high-low)+"%");
     }
     const c=el("aim-preview").getContext("2d");
     c.clearRect(0,0,160,160);

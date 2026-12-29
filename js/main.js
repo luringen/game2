@@ -321,7 +321,7 @@ function setStatus(text, ok) {
 function setBusy(busy) {
   connecting = busy;
   backName.disabled = busy;
-  document.querySelector("#details").disabled=busy;
+  document.querySelector("#details").inert=busy;
   const play = document.getElementById("play");
   if (play) play.disabled = busy;
 }
@@ -419,7 +419,6 @@ document.querySelector("#create").onclick=()=>{
   registration.showModal();
 };
 registration.onclose=()=>signup.reset();
-document.querySelector("#details").onclick=()=>guide.showModal();
 document.querySelector("#settings").onclick=()=>settings();
 document.querySelector("#quit").onclick=()=>document.querySelector("#exit-game").showModal();
 document.querySelector("#confirm-quit").onclick=()=>{
@@ -473,7 +472,7 @@ async function signIn(event){
     pass.value="";
     error.textContent=accountsEnabled?"":"Guest mode · Accounts unavailable";
     form.hidden=true;
-    port.login(name,guest,()=>selected.key);
+    port.login(name,guest);
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
 }
