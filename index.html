@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/training.css" />
   <link rel="stylesheet" href="css/modes.css" />
   <link rel="stylesheet" href="css/match-report.css" />
+  <link rel="stylesheet" href="css/records.css" />
   <link rel="preload" as="image" href="img/entry/honors.webp" fetchpriority="low" />
 </head>
 <body>
@@ -154,7 +155,20 @@
       </button>
     </div>
   </dialog>
-  <dialog id="records"><button>Close</button><h2>Leaderboard</h2><nav><button>Leaderboard</button><button>Rivals</button></nav><section></section></dialog>
+  <dialog id="records" aria-labelledby="crew-title">
+    <header>
+      <button type="button" class="dismiss" aria-label="Close records">×</button>
+      <h2 id="crew-title" class="gilt">Crew Records</h2>
+      <div class="ruled">Global leaderboard</div>
+    </header>
+    <nav aria-label="Crew records">
+      <button type="button">Leaderboard</button>
+      <button type="button">Rivals</button>
+      <div class="account"></div>
+    </nav>
+    <section tabindex="0" aria-label="Player standings"></section>
+    <footer class="ruled"></footer>
+  </dialog>
   <form id="chat" class="hidden" autocomplete="off">
     <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Write a message" autocomplete="off" spellcheck="false" />
     <button type="submit">Send</button>
@@ -162,8 +176,21 @@
   <div id="mobile-log" role="log"></div>
   <div id="victory-actions" hidden>
     <div id="match-report" aria-live="polite"></div>
-    <output id="rank-result"></output>
-    <button id="continue-game" type="button">Return to lobby</button>
+    <section id="rank-result" hidden aria-live="polite">
+      <h2 class="gilt">Rank Progression</h2>
+      <div class="verdict ruled"></div>
+      <div class="insignia" aria-hidden="true"></div>
+      <div class="plate"><strong class="gilt"></strong></div>
+      <div class="gain"></div>
+      <div class="reason ruled"></div>
+      <div class="scale"><span></span><strong></strong><span></span></div>
+      <div class="track"><div><i></i></div></div>
+      <div class="next ruled"></div>
+    </section>
+    <div class="result-buttons">
+      <button id="match-recap" type="button" hidden>Match Recap</button>
+      <button id="continue-game" type="button">Rank Progression</button>
+    </div>
   </div>
   <dialog id="owner-panel" aria-label="Console">
     <header><strong>ROGUE SEAS / CONSOLE</strong><button type="button">Close · Esc</button></header>

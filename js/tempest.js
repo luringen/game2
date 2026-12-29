@@ -1,6 +1,5 @@
 import {isChallenge,isVoyage} from "./challenges.js";
 import {finalBell} from "./final-bell.js";
-import {rankOf,ranks} from "./ranks.js";
 import {sfx,stormFade} from "./audio.js";
 import {skull} from "./pirate.js";
 
@@ -274,65 +273,4 @@ export function forecast(g,msg){
       if(!g.calm&&Math.hypot(x-g.player.x,y-g.player.y)<330)g.shake=4;
     }
   }
-}
-
-export function rankScreen(c,g){
-  const {result,rating,guest,progressAt}=g.victory;
-  const w=g.cssW,h=g.cssH,room=Math.max(100,h-86);
-  const total=guest?null:rating?.total??g.player?.rating;
-  const ranked=!guest&&result.ranked;
-  const delta=ranked&&rating?.total!=null?rating.points:0;
-  const [name,metal,symbol]=total==null?["Unranked",aqua,"⚓"]:rankOf(total);
-  const next=total==null?null:ranks[Math.floor(total/500)+1];
-  const promotion=delta>0&&rankOf(total-delta)!==rankOf(total);
-  const win=result.winners.includes(g.netId);
-  const status=guest?"Guest match · Sign in to earn SR":!ranked?"Unranked match":
-    !rating?"Saving SR…":rating.total==null?"Could not save SR":promotion?"RANK UP!":"RANK PROGRESS";
-  const u=g.calm?1:rise((g.time-progressAt)*1.3);
-  c.save();
-  const bg=c.createRadialGradient(w/2,room*.48,0,w/2,room*.48,Math.hypot(w,h)*.6);
-  bg.addColorStop(0,"#265890");bg.addColorStop(.38,"#102846");bg.addColorStop(1,"#040e20");
-  c.fillStyle=bg;c.fillRect(0,0,w,h);
-  const k=Math.min(w/760,room/550,1.7);
-  c.translate(w/2,room/2);c.scale(k,k);
-  for(let i=1;i<=5;i++)oval(c,0,-12,110*i,110*i,null,"#81deff0c",13);
-  c.save();c.translate(-152,-210);
-  inscription(c,"RANK PROGRESSION",0,44,"#cfeaff","#4387ba");
-  inscription(c,result.draw?"DRAW":win?"VICTORY!":"DEFEAT",54,28,result.draw?aqua:win?gold:"#ff5571","#132942");
-  c.restore();
-  label(c,total==null?"— SR":total+" SR",238,-212,43,metal,228);
-  label(c,ranked&&rating?.total==null?status:"SR CHANGE   "+(delta>0?"+":"")+delta,238,-162,21,aqua,230);
-  c.save();c.translate(0,-25);c.scale(.88+.12*u,.88+.12*u);
-  const sheen=c.createLinearGradient(0,-100,0,105);
-  ["#ffffff",metal,"#355271",metal,"#ffffff"].forEach((col,i)=>sheen.addColorStop(i/4,col));
-  const plate=(points,fill)=>{
-    c.beginPath();for(const [x,y] of points)c.lineTo(x,y);
-    c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle="#ddfaffaa";c.lineWidth=2;c.stroke();
-  };
-  c.shadowBlur=22;c.shadowColor=metal+"88";
-  for(const d of [-1,1]){
-    c.save();c.scale(d,1);
-    plate([[51,-18],[161,-65],[138,-20],[55,17]],sheen);
-    plate([[49,30],[128,-4],[102,32],[44,62]],sheen);
-    c.restore();
-  }
-  plate([[0,-102],[78,-56],[63,39],[0,105],[-63,39],[-78,-56]],sheen);
-  c.shadowBlur=0;
-  plate([[0,-82],[59,-45],[46,30],[0,79],[-46,30],[-59,-45]],"#091b37");
-  for(let i=0;i<16;i++){
-    const a=i*tau/16;
-    line(c,31*Math.cos(a),31*Math.sin(a)-6,43*Math.cos(a),43*Math.sin(a)-6,metal,i%4?1:4);
-  }
-  label(c,symbol,0,-5,46,metal,55,"sans-serif");
-  c.restore();
-  inscription(c,name.toUpperCase(),110,36,metal,"#071522");
-  label(c,status+(next?"   ·   "+Math.floor(total%500/5)+"%":""),0,166,22,"white",630);
-  if(total!=null){
-    const end=next?total%500/500:1,start=next?Math.max(0,end-delta/500):1;
-    c.beginPath();c.roundRect(-292,193,584,19,10);c.fillStyle="#041129";c.fill();
-    c.save();c.clip();c.fillStyle=aqua;c.fillRect(-292,193,584*(start+(end-start)*u),19);
-    c.fillStyle=metal;c.fillRect(-292,193,584*start,19);c.restore();
-    label(c,next?(500-total%500)+" SR to "+next[0]:"Highest rank reached",0,242,20,"#d4eaff");
-  }
-  c.restore();
 }

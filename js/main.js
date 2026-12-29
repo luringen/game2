@@ -10,7 +10,7 @@ import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {installCamera} from "./combat-camera.js";
 import {quality} from "./helm.js";
-import {rankLabel,rankOf,ranks} from "./ranks.js";
+import {crewRecords,showProgress} from "./rank-views.js";
 import { installConsole } from "./console.js";
 import { installTouch } from "./touch.js";
 import { DM_H, nearbyMap, overGate } from "./map.js";
@@ -220,7 +220,7 @@ window.addEventListener("keydown", (event) => {
   }
   if(social.key(event))return;
   if (game.victory) {
-    if (event.code === "Enter" && !event.repeat) {
+    if (event.code === "Enter" && !event.repeat && event.target!==recapButton) {
       event.preventDefault();
       advanceResult();
     }
@@ -532,83 +532,62 @@ stats.onclick=()=>openRecords(false);
 game.openArcade=()=>openRecords(true);
 game.openBoard=()=>openRecords(false);
 records.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
+const board=crewRecords(records);
+records.querySelector(".dismiss").onclick=()=>records.close();
+records.querySelectorAll("nav button").forEach((b,i)=>b.onclick=()=>openRecords(i===1));
 function openRecords(atMachine){
-  arcade=atMachine;game.menuOpen=true;
-  records.querySelector("h2").textContent="Crew records";
-  records.querySelectorAll("nav button").forEach((b,i)=>{
-    b.setAttribute("aria-pressed",String(Boolean(i)===arcade));
-    b.onclick=()=>openRecords(Boolean(i));
-  });
-  input.clear();refresh=performance.now()+15000;
-  records.querySelector("section").textContent="Loading results…";
+  arcade=atMachine;
+  game.menuOpen=true;
+  input.clear();
+  refresh=performance.now()+15000;
+  board.open(arcade,guest,accountsEnabled);
   if(!records.open)records.showModal();
-  if(!accountsEnabled||arcade&&guest){
-    records.querySelector("section").textContent=accountsEnabled?"Sign in to track your rivals.":"Records are unavailable in guest-only mode.";
-    return;
-  }
-  game.net.send({t:"stats"});
-};
-records.querySelector("button").onclick=()=>records.close();
-let sort=7;
+  if(accountsEnabled&&!(arcade&&guest))game.net.send({t:"stats"});
+}
 game.records=data=>{
-  if(arcade && guest)return;
-  const root=records.querySelector("section");
-  root.replaceChildren();
-  if(data.error){root.textContent=data.error;return;}
-  const {rows,rivals,personal}=data;
-  function add(tag,content){
-    const el=document.createElement(tag);el.textContent=content;root.append(el);return el;
-  }
-  if(arcade){
-    add("p","Most frequent rivals first. Only ranked encounters against other accounts count.");
-    table("Rival history",rivals,[0,1,2,9,3,4,5,6]);
-    return;
-  }
-  if(personal.length){
-    const rating=personal[0][5],next=ranks[Math.floor(rating/500)+1];
-    const title=add("h3",rankLabel(rating)+" · "+rating+" SR");
-    title.style.color=rankOf(rating)[1];
-    if(next){
-      const progress=add("progress","");progress.max=500;progress.value=rating%500;
-      add("small",(500-rating%500)+" SR to "+next[0]);
-    }
-  }else if(guest)add("h3","Guest · sign in to save points");
-  add("p","Two human finishers required. Winners get 30 SR, others get 10 SR. Draws are unranked. K/D counts account duels.");
-  function table(title,list,cols,global=false){
-    add("h3",title);
-    if(!list.length){add("p","No results yet.");return;}
-    const table=add("table","");
-    function row(dataRow,head=false){
-      const tr=table.insertRow();
-      for(const i of cols){
-        const td=tr.insertCell();td.textContent=dataRow[i];
-        if(!head&&i===8)td.style.color=rankOf(dataRow[7])[1];
-        if(head&&global&&i>0&&i!==8){
-          td.onclick=()=>{sort=i;game.records(data)};td.style.cursor="pointer";
-          if(i===sort)td.append(" ↓");
-        }
-      }
-    }
-    row(["Name","Matches","Wins","Kills","Deaths","K/D","Win %","SR","Rank","Losses"],true);
-    const entries=list.map(([n,g,w,k,d,r=0])=>[n,g,w,k,d,+(k/Math.max(1,d)).toFixed(2),g?Math.round(w*100/g)+"%":"–",r,rankLabel(r),g-w]);
-    if(global)entries.sort((a,b)=>(parseFloat(b[sort])||0)-(parseFloat(a[sort])||0));
-    entries.forEach(entry=>row(entry));
-  }
-  if(personal.length)table("Your stats",personal,[0,1,2,3,4,5,6]);
-  table("Global top 100",rows,[0,8,7,1,2,3,4,5,6],true);
-  if(rivals.length)table("Your duels",rivals,[0,3,4,5]);
+  if(records.open&&accountsEnabled&&!(arcade&&guest))board.update(data);
 };
+
 const continueButton=document.getElementById("continue-game");
+const recapButton=document.getElementById("match-recap");
 const report=document.getElementById("match-report");
-let reportView,reportedRating;
+const progression=document.getElementById("rank-result");
+let reportView,reportedRating,showingProgress;
 function advanceResult(){
   const v=game.victory;
-  if(v?.report)return game.continueToHub();
-  if(!v||game.time-v.started<1.6)return;
-  if(v.progressAt!=null)return game.continueToHub();
-  v.progressAt=game.time;
-  v.guest=guest;
-  continueButton.textContent="Continue";
+  if(!v||(!v.report&&game.time-v.started<1.6))return;
+  if(v.progress){
+    if(!progression.hidden)game.continueToHub();
+    return;
+  }
+  v.progress=true;
+  sfx.menuSound();
+}
+recapButton.onclick=()=>{
+  if(game.victory)game.victory.progress=false;
+  sfx.menuSound();
+  continueButton.focus();
+};
+
+function updateResults(v){
+  const progress=!!v?.progress;
+  const changed=v!==reportView||progress!==showingProgress;
+  if(!changed&&v?.rating===reportedRating)return;
+  if(!v?.report)report.replaceChildren();
+  else if(!progress)matchReport(report,v,game.netId,guest);
+  if(progress)showProgress(progression,v,game.netId,guest,game.player?.rating,accountsEnabled);
+  if(changed){
+    report.hidden=progress||!v?.report;
+    progression.hidden=recapButton.hidden=!progress;
+    continueButton.textContent=progress?"Continue":"Rank Progression";
+    victoryActions.classList.toggle("report-view",!!v?.report&&!progress);
+    victoryActions.classList.toggle("rank-view",progress);
+    victoryActions.classList.toggle("calm",game.calm);
+    victoryActions.scrollTop=0;
+  }
+  reportView=v;
+  reportedRating=v?.rating;
+  showingProgress=progress;
 }
 let refresh=0;
 
@@ -626,22 +605,11 @@ function frame(now) {
   last = now;
   const v=game.victory;
   const reveal=!!v&&(v.report||game.time-v.started>=1.6);
-  if(v?.report&&(v!==reportView||v.rating!==reportedRating)){
-    matchReport(report,v,game.netId,guest);
-    reportView=v;reportedRating=v.rating;
-  }
-  if(reportView&&!v?.report){
-    report.replaceChildren();
-    reportView=reportedRating=null;
-  }
+  updateResults(reveal?v:null);
   if (victoryActions.hidden === reveal) {
-    victoryActions.classList.toggle("report-view",!!v?.report);
-    victoryActions.classList.toggle("calm",game.calm);
     victoryActions.hidden = !reveal;
-    if(v?.report)victoryActions.scrollTop=0;
-    document.body.classList.toggle("victory",!!game.victory);
-    if (game.victory) {
-      continueButton.textContent="Return to lobby";
+    document.body.classList.toggle("victory",reveal);
+    if (reveal) {
       closeChat();
       musicDrag = false;
     }

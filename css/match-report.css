@@ -183,17 +183,7 @@ body #victory-actions.report-view:not([hidden]) {
 #match-report .award+.award {border-left:1px solid var(--metal);color:var(--aqua);}
 #match-report .amount {font:normal 1em Calibri,sans-serif;white-space:nowrap;color:var(--shine);}
 #match-report .rating {position:absolute;right:4em;top:calc(100% + 1.7em);color:var(--shine);font-size:1.03em;}
-body #victory-actions.report-view #continue-game {
-  position:relative;z-index:1;display:block;width:25em;height:3.93em;margin:0 0 1.48em;flex:none;
-  padding:0;background:#019c90;
-  font:inherit;border:0;border-radius:0;clip-path:polygon(0 50%,6% 0,94% 0,100% 50%,94% 100%,6% 100%);
-  box-shadow:none;color:#031e21;text-shadow:none;cursor:pointer;transition:filter .18s,transform .18s;
-}
-body #victory-actions.report-view #continue-game::after {
-  content:"";position:absolute;inset:0;background:var(--art) -37.4em -50.76em / 100em 56.28em no-repeat;
-}
-body #victory-actions.report-view #continue-game:is(:hover,:focus-visible) {filter:brightness(1.25);transform:scale(1.035);}
-body #victory-actions.report-view #continue-game:active {transform:scale(.97);}
+body #victory-actions.report-view .result-buttons {margin:0 0 1.48em;flex:none;}
 @keyframes reveal-chart {from{opacity:0;transform:translateY(.4em)}to{opacity:1;transform:none}}
 @keyframes enter-report-row {from{opacity:0;transform:translateX(-1.5em)}to{opacity:1;transform:none}}
 @keyframes report-glint {from{transform:translateX(-100%)}to{transform:translateX(100%)}}
@@ -210,7 +200,7 @@ body #victory-actions.report-view #continue-game:active {transform:scale(.97);}
   #match-report .laurels {width:100%;flex-direction:column;height:6.7em;}
   #match-report .award+.award {border:0;}
   #match-report .rating {position:static;display:block;text-align:center;margin:0 auto 1em;}
-  body #victory-actions.report-view #continue-game {font-size:1.42em;}
+  body #victory-actions.report-view .result-buttons {font-size:1.42em;}
 }
 @media (prefers-reduced-motion: reduce){
   #match-report .sheet,#match-report .entry,#match-report .placement::after {animation:none;}

@@ -42,7 +42,7 @@ canvas:focus { outline: none; }
 
 .touch-mode .controls {display:none;}
 #chat input {background:#061523;color:white;border:1px solid #345f71;}
-#victory-actions #continue-game,#chat button {
+#chat button {
   background:linear-gradient(#79ffe3,#21d9bc);color:#082331;text-shadow:none;
   box-shadow:inset 0 1px #fff9,0 4px #087477,0 0 20px #32ffd725;
   border:1px solid #98ffed;border-radius:14px;
@@ -319,14 +319,6 @@ body.victory #game { cursor: default !important; }
   z-index: 5;
 }
 #victory-actions button {
-  width: auto;
-  margin: 0;
-  padding: 10px 18px;
-  font-size: clamp(15px, 2vw, 21px);
-  background: linear-gradient(#ffe797,#ffb537);
-  color: #281c40;
-  text-shadow: none;
-  box-shadow: 0 4px #402044;
   touch-action: none;
 }
 
@@ -380,10 +372,10 @@ body.victory #game { cursor: default !important; }
 }
 
 #skills output{color:#ffb58c}
-#records,#skills{background:#071926;color:white;border:1px solid #54f9dd;border-radius:20px;max-height:92dvh;max-width:96vw;padding:20px}
+#skills{background:#071926;color:white;border:1px solid #54f9dd;border-radius:20px;max-height:92dvh;max-width:96vw;padding:20px}
 dialog::backdrop{background:#02101de0}
 #skills div{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-#skills button,#records button,#outfit,#stats,#ready{background:#0b3140;border:1px solid #4eead3;color:#8effea;text-shadow:none;box-shadow:none;border-radius:12px;font-size:16px}
+#skills button,#outfit,#stats,#ready{background:#0b3140;border:1px solid #4eead3;color:#8effea;text-shadow:none;box-shadow:none;border-radius:12px;font-size:16px}
 #skills div button{margin:0;display:grid;justify-items:center;gap:6px}
 #skills small{color:white;font-size:12px}
 #outfit,#stats,#ready{position:fixed;z-index:5;width:auto;left:12px;top:56px;margin:0;padding:8px}
@@ -396,10 +388,8 @@ dialog::backdrop{background:#02101de0}
 #ready:hover:not(:disabled){filter:brightness(1.12);scale:1.02}
 #ready:disabled{background:#082c38;color:#70ffdc;border-color:#42dfbd;cursor:default}
 
-#records button{float:right;width:auto;margin:0}
-#records td{padding:7px;background:#102e3e}
-#records tr:first-child,h3{color:#6effdb}
-@media(max-width:600px){#records{padding:6px;font-size:12px}#records td{padding:3px}#skills div button{padding:8px}}
+h3{color:#6effdb}
+@media(max-width:600px){#skills div button{padding:8px}}
 
 #touch .special{bottom:calc(var(--base) + var(--gap));right:calc(var(--edge) + var(--gap)*3);color:#ffdc81}
 @media(max-width:425px){#touch .special{bottom:calc(var(--base) + var(--gap)*3);right:calc(var(--edge) + var(--gap)*3.6)}}
@@ -411,13 +401,7 @@ dialog::backdrop{background:#02101de0}
   min-width:40px; min-height:40px; font-size:21px;
 }
 
-#rank-result:empty{display:none}
-#records table{width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
-#records td:not(:first-child){text-align:right}
-#records progress{accent-color:#58ffda;width:100%;display:block}
-#records p,#records small{color:#acd3df;max-width:62ch}
-#rank-result{padding:9px 14px;background:#061426ed;border-radius:12px;font-weight:bold}
-@media(max-width:540px){#victory-actions{gap:4px}#rank-result{font-size:12px;padding:6px}}
+@media(max-width:540px){#victory-actions{gap:4px}}
 
 #harbor{width:min(94vw,540px);max-height:92dvh;overflow:auto;padding:clamp(12px,3vw,24px);background:linear-gradient(150deg,#0c2838,#04111e);color:#effcff;border:1px solid #43bba9;border-radius:22px;box-shadow:0 20px 70px #0009}
 #harbor header,#harbor footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -434,26 +418,19 @@ dialog::backdrop{background:#02101de0}
 #harbor output:not(:empty){display:block;color:#ffca88;margin-bottom:12px}
 
 #outfit{top:100px;font-size:14px}
-#records{overflow:auto;overscroll-behavior:contain}
-#records td:first-child{position:sticky;left:0}
 body:has(#lobby:not(.hidden)) #touch{visibility:hidden}
 
-#records nav{display:flex;align-items:center;gap:10px;margin:12px 0}
-#records nav button{margin:0;float:none;border:1px solid #286577;background:#0a2939;color:white;box-shadow:inset 0 1px #ffffff18;text-align:left;padding:8px 14px;border-radius:14px;font:600 15px Fredoka,sans-serif}
-#records nav [aria-pressed=true]{background:#105051;border-color:#64ffe3;color:#98ffef}
 #ready{max-width:96vw;white-space:normal;font-size:clamp(14px,2.3vw,22px)}
 
 /* Brass fittings and enamel panels share the palette of the deck HUD. */
 #quality{font:inherit;border:1px solid #357079;color:#9bffec;background:#061925;border-radius:9px;padding:5px 12px}
-dialog:is(#skills,#records,#harbor){
+dialog:is(#skills,#harbor){
  background:radial-gradient(ellipse at 0 0,#16495b66,transparent 58%),linear-gradient(152deg,#112f43fa,#051322fa 80%);
  border:1px solid #609ca1;border-top-color:#f0c67b;
  box-shadow:inset 0 0 0 4px #071a2a,inset 0 0 0 5px #c59d544d,0 20px 55px #01081799;
 }
 dialog h2{color:#ffdc94;letter-spacing:.025em;text-shadow:0 2px 2px #020f20}
 :is(#lobby,dialog) button:focus-visible,#quality:focus-visible{outline:3px solid #f7d080;outline-offset:2px}
-#records tr:nth-child(even){background:#6ee6ff08}
-#records th{color:#ffdd99}
 #touch .stick{border-color:#a9f9e8a6;background:radial-gradient(circle,#11364888,#04132280);box-shadow:inset 0 0 0 4px #05142366,inset 0 0 0 5px #87ffec55}
 #touch .stick span{box-shadow:inset 0 2px 5px #fff4,0 3px 8px #0006}
 @media (prefers-reduced-motion:no-preference){
@@ -463,7 +440,7 @@ dialog h2{color:#ffdc94;letter-spacing:.025em;text-shadow:0 2px 2px #020f20}
 }
 
 /* Hammered brass trim and dark blue enamel. */
-dialog:is(#skills,#records,#harbor){
+dialog:is(#skills,#harbor){
   background:
     radial-gradient(ellipse at 42% -20%,#21646185,transparent 58%),
     repeating-linear-gradient(117deg,#a8ffed04 0 1px,transparent 1px 5px),

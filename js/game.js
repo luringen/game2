@@ -29,7 +29,7 @@ import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {cameraView} from "./combat-camera.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
-import {rankScreen,forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
+import {forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {hall} from "./grand-hall.js";
 import {pit} from "./pit.js";
@@ -3621,8 +3621,7 @@ export class Game {
       return;
     }
     if (this.victory) {
-      if(this.victory.report)return; // The report is a responsive DOM overlay.
-      if(this.victory.progressAt!=null)return rankScreen(ctx,this);
+      if(this.victory.report || this.victory.progress)return; // Responsive DOM overlays.
       drawVictory(ctx,this.cssW,this.cssH,this.victory.result,this.netId,this.time-this.victory.started,this.calm);
       return;
     }
