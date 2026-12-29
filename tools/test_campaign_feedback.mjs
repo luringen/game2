@@ -209,14 +209,17 @@ assert.equal(player.trialDepth,0);
 
 // Audio follows the match phase, including delayed snapshots and reconnects.
 const {loadVoices,riftSound}=await import("../js/rift-audio.js");
-const cues=[];
+const cues=[],verdicts=[];
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
 sfx.ctx={
   currentTime:0,decodeAudioData:async path=>path,
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
-    start(_,offset,length){if(this.buffer.startsWith("sfx/rift-descent.mp3"))cues.push({offset,length,src:this})},
+    start(_,offset,length){
+      if(this.buffer.startsWith("sfx/rift-descent.mp3"))cues.push({offset,length,src:this});
+      if(this.buffer.startsWith("sfx/rift-verdict.mp3"))verdicts.push({offset,length,src:this});
+    },
     stop(){this.stopped=true}})
 };
 sfx.master={};
@@ -245,5 +248,19 @@ assert.ok(Math.abs(cues[2].length-hush.left)<1e-6);
 riftSound(hush,null);
 riftSound(null,{...emerge,standalone:true,left:campaign.rift.standaloneMuster});
 assert.equal(cues.length,3);
+const ritual={phase:"ritual",left:campaign.rift.ritual};
+riftSound(hush,ritual);
+riftSound(ritual,{...ritual,left:1.55});
+assert.equal(verdicts.length,1);
+assert.equal(verdicts[0].offset,0);
+assert.equal(verdicts[0].length,2.4);
+riftSound(ritual,null);
+assert.ok(verdicts[0].src.stopped);
+riftSound(null,{...ritual,standalone:true,left:1.4});
+assert.equal(verdicts.length,2);
+assert.equal(verdicts[1].offset,1);
+assert.equal(verdicts[1].length,1.4);
+assert.equal(cues.length,3);
+riftSound(ritual,null);
 
 console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");

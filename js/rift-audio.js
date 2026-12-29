@@ -5,11 +5,12 @@ const clips=new Map(),active=new Set();
 let descent=null;
 export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
-  const keys=["herald","judge","events","chest"];
+  const keys=["herald","verdict","events","chest"];
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const res=await fetch("sfx/rift-"+key+(key==="descent"?".mp3?v=2":".wav"));
+    const extension=key==="descent"?".mp3?v=3":key==="verdict"?".mp3":".wav";
+    const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
   }));
@@ -29,8 +30,8 @@ function play(name,a,b,gain=1,rate=1){
   return src;
 }
 
-// The reverse swell and five heartbeats lead into the original recording
-// at impact, then its tail dies away as the judge appears. Seek once, even
+// The two phrases during lift and stun share the heartbeat track. Domi
+// Reversi starts at impact, 7.11 s into the cue. Seek once, even
 // when the first snapshot arrives mid-transition or after a reconnect.
 const cueEnds=new Map();
 let cueLength=0;
@@ -81,10 +82,10 @@ export function riftSound(prev,p){
     case "slam":sfx.thump(175,32,.2,.43);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{
-      // The line occupies 5.00–7.40 in the judge reel. Seek past elapsed
-      // time on a late first snapshot so the last word lands on scatter.
-      const end=7.4;
-      if(p.left>0)play("judge",Math.max(5,end-p.left),end,1.08);
+      // The isolated verdict fills the ritual, including in standalone Trial.
+      // Skip elapsed speech on reconnect so the last word lands on scatter.
+      const end=campaign.rift.ritual;
+      if(p.left>0)play("verdict",Math.max(0,end-p.left),end,.94);
       sfx.thump(172,47,.32,.32);
       break;
     }
