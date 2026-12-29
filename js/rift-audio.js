@@ -9,7 +9,7 @@ export function loadVoices(standalone=false){
   if(!standalone)keys.push("descent");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=4":key==="verdict"?".mp3":".wav";
+    const extension=key==="descent"?".mp3?v=6":key==="verdict"?".mp3":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
@@ -30,8 +30,9 @@ function play(name,a,b,gain=1,rate=1){
   return src;
 }
 
-// The English opening rides over the heartbeats. Domi Reversi starts at
-// impact (7.11 s). The final second of hush is silent before the verdict.
+// The Japanese opening ends at 6.31 s. Hold the charged seal after the
+// fifth heartbeat. Impact at 9.02 s, first syllable of "Domi" at 9.31 s.
+// The final second of hush is silent before the verdict.
 // Seek once, including on a mid-transition reconnect.
 const cueEnds=new Map();
 let cueLength=0;

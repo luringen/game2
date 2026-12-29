@@ -195,7 +195,7 @@ function suspension(c,g,f,k,t,x,y){
   const phase=g.port.phase,rising=phase==="lift",falling=phase==="seal";
   const age=k*g.port.duration;
   const pulseTime=age%1;
-  const pulse=g.calm||rising||falling?0:
+  const pulse=g.calm||rising||falling||age>=5?0:
     Math.exp(-pulseTime*10)+.55*Math.exp(-Math.abs(pulseTime-.177)*16);
   const height=rising?ease(k):falling?1-k*k:1;
   const charge=rising?0:falling?1:Math.min(1,(Math.floor(age)+ease(pulseTime*6))/5);

@@ -1054,7 +1054,7 @@ class PortTest(unittest.TestCase):
         frozen=g.clock(self.now)
         self.assertEqual(frozen,g.start+300)
         self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
-        for phase,seconds in [("dusk",4),("lift",1.65),("stun",5),("seal",.46),("slam",3.36),
+        for phase,seconds in [("dusk",4),("lift",1.65),("stun",6.91),("seal",.46),("slam",3.36),
                               ("extract",3.04),("muster",3.05),("hush",2.95),("ritual",2.4),("scatter",.55)]:
             self.assertEqual(g.phase,phase)
             self.assertTrue(g.locked)
@@ -1062,9 +1062,9 @@ class PortTest(unittest.TestCase):
             if phase=="lift":cue=g.until-g.duration
             if phase=="slam":
                 impact=g.until-g.duration
-                self.assertAlmostEqual(impact-cue,7.11)
+                self.assertAlmostEqual(impact-cue,9.02)
             if phase=="muster":self.assertAlmostEqual(g.until-impact,9.45)
-            if phase=="hush":self.assertAlmostEqual(g.until-cue,19.51)
+            if phase=="hush":self.assertAlmostEqual(g.until-cue,21.42)
             self.advance(g.until-self.now+.01)
         trial=self.room["battle"]
         self.assertIsNot(trial,self.sim)

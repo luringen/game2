@@ -236,7 +236,7 @@ riftSound(sink,emerge);
 riftSound(emerge,hush);
 assert.equal(cues.length,1);
 assert.ok(Math.abs(cues[0].offset-.2)<1e-6);
-assert.ok(Math.abs(cues[0].offset+cues[0].length-19.51)<1e-6);
+assert.ok(Math.abs(cues[0].offset+cues[0].length-21.42)<1e-6);
 assert.ok(!cues[0].src.stopped);
 riftSound(hush,null);
 assert.ok(cues[0].src.stopped);
@@ -263,5 +263,14 @@ assert.equal(verdicts[1].offset,1);
 assert.equal(verdicts[1].length,1.4);
 assert.equal(cues.length,3);
 riftSound(ritual,null);
+
+// A reconnect during the three-second gap must not replay the Japanese intro.
+const suspension={phase:"stun",left:.56};
+riftSound(null,suspension);
+assert.equal(cues.length,4);
+assert.ok(Math.abs(cues[3].offset-8)<1e-6);
+riftSound(suspension,impact);
+assert.equal(cues.length,4);
+riftSound(impact,null);
 
 console.log("Campaign hits, rewards, replay safety, HUD, treasure alert, combos and dodge cues OK");
