@@ -66,14 +66,14 @@ export function fortuneRig(anchors,sk){
     // Lift her gaze into the gameplay view without tipping the whole torso.
     turn(local.rot[id.Neck],0,-.15,0);
     turn(local.rot[id.Head],0,-.15+.065*power,0);
-    ground(f,t,a,phase,gait,running,fast);
+    const tuck=ground(f,t,a,phase,gait,running,fast);
     skin(pose);
     const hand=project(world.pos[id.RightHandMiddle1],a);
     const offhand=project(world.pos[id.LeftHandMiddle1],a);
     const source=wave>fire?offhand:hand;
     const tip={...source,hand,offhand,cast:power,
       hands:[hand,offhand].map(p=>({x:p.x/1.2,y:p.y/1.2}))};
-    return {pose,tip,power,leap:0,raise:0};
+    return {pose,tip,power,tuck,leap:0,raise:0};
   };
 }
 

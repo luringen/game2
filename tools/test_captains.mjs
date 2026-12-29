@@ -21,6 +21,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   if(hero==="siren"||hero==="shadowform"||hero==="moonclaw"||hero==="amora"){
     // Detect a reused revision when the rig, UVs or artwork have changed.
     const images=[hero+"-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
+    if(profile.fortune)images.push("amora-skirt.webp");
     const hash=createHash("sha256").update(source);
     for(const file of images)hash.update(readFileSync(new URL("../img/"+file,import.meta.url)));
     const revision=hash.digest("hex").slice(0,12);

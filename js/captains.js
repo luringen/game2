@@ -1,6 +1,7 @@
 import {charm} from "./heart-magic.js";
 import {tidalFocus} from "./water-magic.js";
 import {captainLight,bindActorLights} from "./captain-light.js";
+import {amoraSkirt,skirtSurface} from "./amora-skirt.js";
 import {preparePack} from "./satchel-pass.js";
 import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
 import {mantleSkin,voidSurface} from "./void-mantle.js";
@@ -20,7 +21,7 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {legendRig} from "./legend-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus,shadow,skin8)=>`#version 300 es
+const vertex=(largeRig,fire,colossus,shadow,skin8,fortune)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -46,6 +47,7 @@ void main(){
   for(int i=0;i<4;i++) skin+=joints[int(bone[i])+gl_InstanceID]*weight[i];
   ${skin8?"for(int i=0;i<4;i++) skin+=joints[int(extraBone[i])]*extraWeight[i];":""}
   rest=position/16384.;
+  ${fortune?"if(storm.y==11.){rest=position;skin=mat4(1.);}":""}
   handWeight=0.;
   if(storm.y==1.||storm.y==-2.){
     handWeight=dot(weight,vec4(equal(bone,vec4(stormHands.x)))+vec4(equal(bone,vec4(stormHands.y))));
@@ -71,7 +73,7 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=(fire,titan,colossus,shadow,legend)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow,legend,fortune)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -100,6 +102,7 @@ ${titan?bloodfangMaterial:""}
 ${tempestMaterial}
 void main(){
   vec3 N=normalize(n);
+  ${fortune?"if(storm.y==11.&&!gl_FrontFacing)N=-N;":""}
   // Preserve filigree through the 2x character resolve. Keep normals
   // a little softer than the albedo to avoid sparkling on a moving blade.
   bool portrait=sceneDetail>=2;
@@ -397,6 +400,7 @@ void main(){
     steel+=vec3(.108,.065,.09)*edge;
     lit=mix(steel,vec3(.65,.16,1.24)*(.55+.68*base.r+.28*light.y+.11*sin(5.*storm.x+rest.x*15.))+.4*glint,gem);
   }
+  ${fortune?skirtSurface:""}
   lit=paintLight(lit,N,rm,key,rim);
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
@@ -476,7 +480,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={amora:"44cfcc8e6550",moonclaw:"fe0cbdd43e5c",shadowform:"7f4bed7eb57d",siren:"cefd1e62d58e"};
+const revisions={amora:"e67e8b60312d",moonclaw:"fe0cbdd43e5c",shadowform:"7f4bed7eb57d",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(revisions[hero])url.searchParams.set("v",revisions[hero]);
@@ -494,6 +498,7 @@ export async function makeCaptain(hero,game){
     profile.colossus?fetch(asset("wick-crescent.png")).then(r=>r.blob()).then(b=>createImageBitmap(b)):null
   ]);
   if(blades)data.parts.push(blades);
+  if(profile.fortune)data.parts.push({name:"amora-skirt",maps:{color:"amora-skirt.webp"}});
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
@@ -501,8 +506,8 @@ export async function makeCaptain(hero,game){
   const skin8=!!data.parts[0].skin8;
   const large=skin8||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend));
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune),
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 9.94 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -541,6 +546,7 @@ export async function makeCaptain(hero,game){
       if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,taps);
       return texture;
     }
+    if(part.name==="amora-skirt")return amoraSkirt(gl,textures[0],data.anchors);
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
     const vertices=bytes(part.vertices),index=bytes(part.indices);
     if(part.name==="ghoststep-weapon")shapeHammer(vertices);
@@ -592,7 +598,7 @@ export async function makeCaptain(hero,game){
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
   function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,profile.moonclaw?10:profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
+    gl.uniform2f(storm,game.calm?0:t,p.skirt?11:profile.moonclaw?10:profile.volcanic?9:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<Math.max(3,p.textures.length);i++){
@@ -672,6 +678,7 @@ export async function makeCaptain(hero,game){
       pass.begin(zoom);
       for(const p of parts){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
+        if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
         paint(p,t);
       }
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){

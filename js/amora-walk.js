@@ -66,6 +66,7 @@ export function amoraStride(sk,id,clip,local,world,bind,marker){
     // of the roll. Ease onto it before the shoulder touches the floor.
     const packLift=tuck&&f.pack?(.18+.28*f.pack.fill)*ease((u-.4)/.15)*(1-ease((u-.64)/.15)):0;
     for(const p of world.pos)p[2]+=packLift-correction;
+    return tuck;
   }
   return {stride,ground};
 }
