@@ -6,7 +6,7 @@ const {chromium}=require("playwright-core");
 
 // Learn oriented 2x subpixel prediction filters from an octave of each
 // painting. Fit luminance residuals, not colours. A flat patch stays flat.
-async function reconstruct({src,size,cell}){
+async function reconstruct({src,size,cell,lossless=false}){
   const image=new Image();
   image.src=src;
   await image.decode();
@@ -100,10 +100,11 @@ async function reconstruct({src,size,cell}){
     if(cell<3)return {n,rms};
   }
   const atlas=window.sheet||final;
-  return {n,rms,url:atlas.canvas.toDataURL("image/webp",.975)};
+  return {n,rms,url:atlas.canvas.toDataURL(lossless?"image/png":"image/webp",.975)};
 }
 
-(async()=>{
+module.exports={reconstruct};
+if(require.main===module)(async()=>{
   const sources=process.argv[2],ship=process.argv[3]==="lounge";
   const dir=ship?"img/ship/":"img/harbor/";
   if(!sources)throw Error("Pass the original material directory");

@@ -76,6 +76,21 @@ function panel(g,scene){
     };
     content.append(reset,test);
   }
+  const paint=document.createElement("label");
+  paint.innerHTML='<input type="checkbox" name="materials" checked>4K materials';
+  paint.firstChild.onchange=e=>{
+    scene.renderer.textured=e.target.checked;
+    scene.renderer.last=scene.chart=null;
+  };
+  scene.renderer.onLoad=()=>{
+    scene.chart=null;
+    paint.firstChild.disabled=!scene.renderer.loaded;
+    if(!scene.renderer.loaded){
+      paint.firstChild.checked=false;
+      paint.lastChild.textContent="4K materials unavailable";
+    }
+  };
+  content.append(paint);
   for(const [key,label] of [["collisions","Collision surfaces"],["heights","Height levels"],["walk","Navigable areas"],["overview","Full model"]]){
     const line=document.createElement("label");
     line.innerHTML='<input type="checkbox" name="'+key+'">'+label;

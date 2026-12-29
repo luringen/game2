@@ -1,5 +1,5 @@
 import {worldHeader} from "./quay-shaders.js";
-import {shipEffects,surfaceNoise} from "./lounge-shaders.js";
+import {shipEffects,surfaceNoise,portalRunes} from "./lounge-shaders.js";
 import {joinery,wake,upholstery} from "./lounge-finish.js";
 import {pbr} from "./pbr-shading.js";
 
@@ -375,27 +375,7 @@ void main(){
 }`;
 
 export const shipFragment=worldHeader+pbr+shipLight+surfaceNoise+solids+conductor+`
-// Inset luminous glyphs on the front plane of the iron archivolt.
-// The local arc length sets character spacing, independent of resolution.
-vec3 archScript(){
-  vec2 q=pos.xz-vec2(2300.,118.);
-  q.y*=.956;
-  float angle=atan(q.y,q.x);
-  float pitch=angle*(19./3.14159265);
-  float mark=floor(pitch);
-  vec2 s=vec2((fract(pitch)-.5)*14.,length(q)-86.5);
-  vec2 d=abs(s);
-  float stem=max(d.x-.61,d.y-4.);
-  float type=mod(mark,4.);
-  float stroke=type<1.?max(abs(d.x+.72*d.y-3.)-.74,d.y-4.):
-    type<2.?min(stem,max(abs(s.y-2.+d.x)-.84,d.x-3.)):
-    type<3.?min(stem,max(abs(d.y-2.+.55*s.x)-.71,d.x-3.)):
-    max(abs(max(d.x*.94,d.y*.72)-2.5)-.69,s.x<0.?-1.:.96-d.y);
-  float line=1.-smoothstep(-.49,.47,stroke);
-  float halo=exp(-1.35*max(stroke,0.));
-  float f=.76+.24*cos(time*1.35-mark*.84);
-  return vec3(.016,.44,.47)*f*(line+.19*halo)*smoothstep(.25,.36,abs(cos(angle)));
-}
+${portalRunes}
 void main(){
   vec2 p=pos.xy-vec2(0.,rise*pos.z);
   vec3 eye=normalize(vec3(0.,rise,1.));

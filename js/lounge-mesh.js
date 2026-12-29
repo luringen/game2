@@ -15,7 +15,7 @@ const blend=(a,b,t)=>a.map((p,i)=>p+t*(b[i]-p));
 const along=(p,h)=>[p[0],p[1],p[2]+h];
 
 export function furnishLounge(mesh,rise,kind){
-  const cabin=shipPlan(kind),deathmatch=kind==="deck",refit=kind==="hub",rearShift=cabin.rearShift??0;
+  const cabin=shipPlan(kind),deathmatch=kind==="deck",refit=kind==="hub"||kind==="portal",rearShift=cabin.rearShift??0;
   const {quad,block,line,tube,column,rope,lamp,lights,moving,section}=mesh;
   let seed=127;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -95,6 +95,81 @@ export function furnishLounge(mesh,rise,kind){
       if(r>=10)line(a,b,.95,brass);
     }
   }
+  function anchorPortal(){
+    // Anchor portal. Concentric voussoirs, a carved keystone and a recessed flow.
+    const px=HUB_MAPS[0].x+HUB_MAPS[0].w/2;
+    for(let i=0;i<3;i++){
+      bevel(px,324-i*7,i*10,242-i*14,94-13*i,refit?8:10,18,i%2?0x443336:slate,stone);
+      bevel(px,324-i*7,i*10+8,243-i*14,95-13*i,2,18,refit?0x4a4941:brass,refit?stone:metal);
+      if(refit){
+        const front=371.5-i*13.5,z=i*10+9,span=102-i*7;
+        line([px-span,front,z],[px+span,front,z],1.05,brass);
+      }
+    }
+    face(px,310,25,156,182,gate);
+    for(const s of sides){
+      block(px+s*76,318,27,6,12,93,0x37221c,metal,0,1.4);
+      block(px+s*79,320,29,2.4,12,79,gold,metal,0,.7);
+      block(px+s*89,315,26,38,33,10,gold,metal,0,1.1);
+    }
+    for(const s of sides){
+      for(let i=0;i<3;i++){
+        const u=px+s*(98-7*i);
+        block(u,352-13*i,i*10+10,9,13,3,brass,metal,0,1.2);
+        column(u,352-13*i,i*10+13,2.5,2,1.6,gold);
+      }
+    }
+    for(const r of [69,72])arch(px,320,118,r,r+6,1.2,13,iron);
+    for(const s of sides){
+      const x=px+s*89;
+      for(let i=0;i<4;i++)block(x,295,30+i*22,29,53,21,0x50443e,stone,0,1.8);
+      for(const z of [29,51,110])block(x,296,z,39,58,8,brass,metal,0,1.5);
+      if(refit){
+        // Fluted uprights share the step footprint. The collars catch the
+        // orange sconces above and the much cooler sill bounce from below.
+        column(x,320,36,13,12,74,iron,metal,12);
+        for(const z of [38,46,99,108]){
+          column(x,320,z,14,16,3,brass,metal,12);
+          column(x,320,z+3,16,13,2,gold,metal,12);
+        }
+        for(const d of [-1,0,1])line([x+d*8,332-Math.abs(d)*3,52],[x+d*8,332-Math.abs(d)*3,98],1.2,brass);
+        for(const z of [59,90])ball(x,334,z,2.5,2,2.5,gold);
+      }else{
+        block(x,323,59,19,4,41,iron,metal,0,1);
+        ball(x,327,80,3,3,3,gold);
+      }
+    }
+    arch(px,315,118,74,78,27,15,0x775135,metal,17);
+    for(const r of [71,98,104])arch(px,320,118,r,r+4,3,17,gold);
+    for(const [radius,y,c] of [[36,328,brass],[33,331,gold],[31,334,iron]]){
+      tube([px,320,227],[px,y,227],radius,radius,c,metal,36);
+    }
+    anchor(px,339,227,25);
+    if(refit){
+      // A recessed iron band receives the luminous engravings in shipFragment.
+      arch(px,321,118,78,82,17,5,iron,metal,19);
+      for(const [r,col] of [[75,brass],[95,brass],[97,gold]])arch(px,322,118,r,r+4,2,4,col,metal,28);
+      for(const s of sides){
+        for(const z of [114,120])column(px+89*s,312,z,22,20,5,brass,metal,14);
+        for(const z of [116,124])column(px+89*s,312,z,22,22,2,gold,metal,14);
+      }
+      for(let i=0;i<=24;i++){
+        const a=i*PI/24;
+        if(Math.abs(cos(a))>.32)ball(px+101*cos(a),323,118+105*sin(a),2.1,1.8,2.1,gold,metal,6,3);
+      }
+    }else for(let i=0;i<12;i++){
+      const a=PI*(i+.5)/12;
+      const at=y=>[px+86*cos(a),y,118+90*sin(a)];
+      ball(...at(322),4,2.3,4,iron,metal,9,4);
+      ball(...at(324),2.6,2,2.6,gold,metal,9,4);
+    }
+    for(const [r,c] of [[33,brass],[31,gold],[29,iron]]){
+      scroll(t=>[px+r*cos(t*tau),335,227+r*sin(t*tau)],40,1.1,c);
+    }
+    if(!refit)for(const s of sides)for(const z of [38,83,115])ball(px+89*s,329,z,3.8,3,3.8,gold,metal,8,4);
+    if(!refit)for(const s of sides)scroll(t=>[px+s*(22+70*t),323,210-72*t*t],15,1.3,brass);
+  }
+  if(kind==="portal"){anchorPortal();return}
   function barrel(x,y,z,r){
     const at=(v,a)=>[x+r*(.9+.105*sin(v*PI))*cos(a),y+r*(.9+.105*sin(v*PI))*sin(a),z+2.35*r*v];
     for(let j=0;j<16;j++)for(let i=0;i<3;i++){
@@ -705,78 +780,7 @@ export function furnishLounge(mesh,rise,kind){
   mantelShip(1280,294,179,.91);
   if(!deathmatch)for(const [x,y,r] of [[1111,324,24],[1142,284,24],[2573,367,24]])barrel(x,y,0,r);
   section("portal");
-  // Anchor portal. Concentric voussoirs, a carved keystone and a recessed flow.
-  const px=HUB_MAPS[0].x+HUB_MAPS[0].w/2;
-  for(let i=0;i<3;i++){
-    bevel(px,324-i*7,i*10,242-i*14,94-13*i,refit?8:10,18,i%2?0x443336:slate,stone);
-    bevel(px,324-i*7,i*10+8,243-i*14,95-13*i,2,18,refit?0x4a4941:brass,refit?stone:metal);
-    if(refit){
-      const front=371.5-i*13.5,z=i*10+9,span=102-i*7;
-      line([px-span,front,z],[px+span,front,z],1.05,brass);
-    }
-  }
-  face(px,310,25,156,182,gate);
-  for(const s of sides){
-    block(px+s*76,318,27,6,12,93,0x37221c,metal,0,1.4);
-    block(px+s*79,320,29,2.4,12,79,gold,metal,0,.7);
-    block(px+s*89,315,26,38,33,10,gold,metal,0,1.1);
-  }
-  for(const s of sides){
-    for(let i=0;i<3;i++){
-      const u=px+s*(98-7*i);
-      block(u,352-13*i,i*10+10,9,13,3,brass,metal,0,1.2);
-      column(u,352-13*i,i*10+13,2.5,2,1.6,gold);
-    }
-  }
-  for(const r of [69,72])arch(px,320,118,r,r+6,1.2,13,iron);
-  for(const s of sides){
-    const x=px+s*89;
-    for(let i=0;i<4;i++)block(x,295,30+i*22,29,53,21,0x50443e,stone,0,1.8);
-    for(const z of [29,51,110])block(x,296,z,39,58,8,brass,metal,0,1.5);
-    if(refit){
-      // Fluted uprights share the step footprint. The collars catch the
-      // orange sconces above and the much cooler sill bounce from below.
-      column(x,320,36,13,12,74,iron,metal,12);
-      for(const z of [38,46,99,108]){
-        column(x,320,z,14,16,3,brass,metal,12);
-        column(x,320,z+3,16,13,2,gold,metal,12);
-      }
-      for(const d of [-1,0,1])line([x+d*8,332-Math.abs(d)*3,52],[x+d*8,332-Math.abs(d)*3,98],1.2,brass);
-      for(const z of [59,90])ball(x,334,z,2.5,2,2.5,gold);
-    }else{
-      block(x,323,59,19,4,41,iron,metal,0,1);
-      ball(x,327,80,3,3,3,gold);
-    }
-  }
-  arch(px,315,118,74,78,27,15,0x775135,metal,17);
-  for(const r of [71,98,104])arch(px,320,118,r,r+4,3,17,gold);
-  for(const [radius,y,c] of [[36,328,brass],[33,331,gold],[31,334,iron]]){
-    tube([px,320,227],[px,y,227],radius,radius,c,metal,36);
-  }
-  anchor(px,339,227,25);
-  if(refit){
-    // A recessed iron band receives the luminous engravings in shipFragment.
-    arch(px,321,118,78,82,17,5,iron,metal,19);
-    for(const [r,col] of [[75,brass],[95,brass],[97,gold]])arch(px,322,118,r,r+4,2,4,col,metal,28);
-    for(const s of sides){
-      for(const z of [114,120])column(px+89*s,312,z,22,20,5,brass,metal,14);
-      for(const z of [116,124])column(px+89*s,312,z,22,22,2,gold,metal,14);
-    }
-    for(let i=0;i<=24;i++){
-      const a=i*PI/24;
-      if(Math.abs(cos(a))>.32)ball(px+101*cos(a),323,118+105*sin(a),2.1,1.8,2.1,gold,metal,6,3);
-    }
-  }else for(let i=0;i<12;i++){
-    const a=PI*(i+.5)/12;
-    const at=y=>[px+86*cos(a),y,118+90*sin(a)];
-    ball(...at(322),4,2.3,4,iron,metal,9,4);
-    ball(...at(324),2.6,2,2.6,gold,metal,9,4);
-  }
-  for(const [r,c] of [[33,brass],[31,gold],[29,iron]]){
-    scroll(t=>[px+r*cos(t*tau),335,227+r*sin(t*tau)],40,1.1,c);
-  }
-  if(!refit)for(const s of sides)for(const z of [38,83,115])ball(px+89*s,329,z,3.8,3,3.8,gold,metal,8,4);
-  if(!refit)for(const s of sides)scroll(t=>[px+s*(22+70*t),323,210-72*t*t],15,1.3,brass);
+  anchorPortal();
   for(const [x,c] of [[1472,0x32e6f4],[2162,refit?0x17c392:0xba61ff]]){
     column(x,336,0,23,19,42,iron);column(x,336,38,21,21,6,brass);
     for(const z of [3,8,34])column(x,336,z,22,22,2,brass);

@@ -24,27 +24,7 @@ float lace(vec2 p){
              mix(noise(i+vec2(0.,1.)),noise(i+1.),f.x),f.y);
 }
 `;
-export const shipEffects=surfaceNoise+`
-vec3 embers(){
-  vec2 q=vec2(uv.x,1.-uv.y);
-  float heat=1.-q.y;
-  vec2 w=vec2(q.x*8.,q.y*2.-time*2.6);
-  w.x+=.66*sin(w.y*1.8+w.x*.7)+.4*sin(11.*q.y+time*3.);
-  float a=lace(w)*.7+lace(w*2.1)*.38+lace(w*4.5)*.24+lace(w*8.)*.14;
-  float f=heat-1.11*abs(q.x-.5)+a*.87-.83;
-  f+=.08*sin(w.x*5.-3.*time+4.*q.y)+.076*lace(w*vec2(12.,3.));
-  f+=.105*(lace(vec2(31.*q.x-1.7*w.y,10.*w.y))-.5);
-  f-=.53*smoothstep(.35,.5,abs(q.x-.5))+.18*smoothstep(.74,.97,q.y);
-  if(f<0.){
-    // Breakaway embers use the same flow as the flame, clipped to the hearth.
-    vec2 spark=vec2(uv.x*14.+.18*sin(time*3.+uv.y*8.),q.y*4.-time*1.83);
-    float ember=(1.-smoothstep(.025,.19,length(fract(spark)-.5)))*
-      step(.78,noise(floor(spark)))*(1.-q.y);
-    if(ember<.062)discard;
-    return vec3(1.,.51,.1)*(.5+2.7*ember);
-  }
-  return mix(vec3(.79,.12,.005),vec3(1.,1.,.63),smoothstep(-.10,.64,f)) + vec3(.24,.08,.008)*smoothstep(.02,.24,f);
-}
+export const portalTide=`
 // Linear radiance for the lobby's recessed tide. Sample the rotating field
 // on a circle so neither the ribbons nor the noise jump at +/- pi.
 vec3 deepTide(float t){
@@ -74,6 +54,52 @@ vec3 deepTide(float t){
   water+=vec3(.023,.53,.49)*foot*(.72+.65*filaments)*(1.-smoothstep(.18,1.,abs(q.x)));
   return water;
 }
+`;
+export const portalRunes=`
+// Inset luminous glyphs on the front plane of the iron archivolt.
+// The local arc length sets character spacing, independent of resolution.
+vec3 archScript(){
+  vec2 q=pos.xz-vec2(2300.,118.);
+  q.y*=.956;
+  float angle=atan(q.y,q.x);
+  float pitch=angle*(19./3.14159265);
+  float mark=floor(pitch);
+  vec2 s=vec2((fract(pitch)-.5)*14.,length(q)-86.5);
+  vec2 d=abs(s);
+  float stem=max(d.x-.61,d.y-4.);
+  float type=mod(mark,4.);
+  float stroke=type<1.?max(abs(d.x+.72*d.y-3.)-.74,d.y-4.):
+    type<2.?min(stem,max(abs(s.y-2.+d.x)-.84,d.x-3.)):
+    type<3.?min(stem,max(abs(d.y-2.+.55*s.x)-.71,d.x-3.)):
+    max(abs(max(d.x*.94,d.y*.72)-2.5)-.69,s.x<0.?-1.:.96-d.y);
+  float line=1.-smoothstep(-.49,.47,stroke);
+  float halo=exp(-1.35*max(stroke,0.));
+  float f=.76+.24*cos(time*1.35-mark*.84);
+  return vec3(.016,.44,.47)*f*(line+.19*halo)*smoothstep(.25,.36,abs(cos(angle)));
+}
+`;
+export const shipEffects=surfaceNoise+`
+vec3 embers(){
+  vec2 q=vec2(uv.x,1.-uv.y);
+  float heat=1.-q.y;
+  vec2 w=vec2(q.x*8.,q.y*2.-time*2.6);
+  w.x+=.66*sin(w.y*1.8+w.x*.7)+.4*sin(11.*q.y+time*3.);
+  float a=lace(w)*.7+lace(w*2.1)*.38+lace(w*4.5)*.24+lace(w*8.)*.14;
+  float f=heat-1.11*abs(q.x-.5)+a*.87-.83;
+  f+=.08*sin(w.x*5.-3.*time+4.*q.y)+.076*lace(w*vec2(12.,3.));
+  f+=.105*(lace(vec2(31.*q.x-1.7*w.y,10.*w.y))-.5);
+  f-=.53*smoothstep(.35,.5,abs(q.x-.5))+.18*smoothstep(.74,.97,q.y);
+  if(f<0.){
+    // Breakaway embers use the same flow as the flame, clipped to the hearth.
+    vec2 spark=vec2(uv.x*14.+.18*sin(time*3.+uv.y*8.),q.y*4.-time*1.83);
+    float ember=(1.-smoothstep(.025,.19,length(fract(spark)-.5)))*
+      step(.78,noise(floor(spark)))*(1.-q.y);
+    if(ember<.062)discard;
+    return vec3(1.,.51,.1)*(.5+2.7*ember);
+  }
+  return mix(vec3(.79,.12,.005),vec3(1.,1.,.63),smoothstep(-.10,.64,f)) + vec3(.24,.08,.008)*smoothstep(.02,.24,f);
+}
+${portalTide}
 vec3 whirl(){
   vec2 q=(uv-.5)*vec2(2.09,2.08);
   float r=length(q);

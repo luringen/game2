@@ -45,7 +45,7 @@ export function syncLoading(g,msg){
   const island=g.layout?.[7]?.island;
   job.challenge=isChallenge(island)?island:null;
   if(island==="model"){
-    job.model=job.rift=job.satchel=job.terrain=job.scenery=true;
+    job.model=job.rift=job.satchel=job.terrain=true;
     task("heroes",g.prepareRoster?.(g.fighters.map(f=>f.look.key)));
     return;
   }
@@ -71,6 +71,7 @@ export function loadingFrame(g){
   const job=g.loading;
   if(job.sent)return job;
   const age=performance.now()-job.started;
+  if(job.model)job.scenery=!!g.model?.renderer.ready;
   const baked=job.model||job.trial?job.rift:job.terrain&&!g.forestPending(g.layout);
   const ready=baked&&job.rift&&job.heroes&&(job.trial||job.satchel&&job.scenery);
   if(ready)job.frames++;
@@ -80,7 +81,7 @@ export function loadingFrame(g){
   job.stage=job.trial?(!job.rift?"Preparing the arena":!job.heroes?"Preparing captains":"Warming up the arena"):
     !job.scenery?"Loading textures and creatures":!job.heroes||!job.satchel?
     "Preparing captains and equipment":!baked?"Building terrain and lighting":"Warming up the island";
-  if(job.model)job.stage=job.heroes?"Building terrain":"Preparing heroes";
+  if(job.model)job.stage=!job.scenery?"Loading 4K materials":job.heroes?"Building terrain":"Preparing heroes";
   const progress=Math.min(99,Math.floor(job.progress*100));
   if(progress!==job.reported){
     job.reported=progress;
